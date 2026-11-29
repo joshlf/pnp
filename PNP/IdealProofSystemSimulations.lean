@@ -38,11 +38,6 @@ Polynomial Identity Testing: The Ideal Proof System*, J. ACM 65(6), Article 37, 
      `ips_p_simulates_frege`).
 -/
 
-set_option maxHeartbeats 1600000
-set_option linter.unusedSimpArgs false
-set_option linter.unusedSectionVars false
-set_option linter.unusedVariables false
-
 namespace PNP.IdealProofSystem
 
 open PNP.FiniteSearch
@@ -64,30 +59,47 @@ private theorem seeded_three_le {R : Type} [CommRing R] {n : Nat} {b : AlgBuilde
     (hs : b.Seeded) : 3 ≤ b.gates.length :=
   (hs.base_wires (RingHom.id R) (fun _ => (0 : R))).1
 
+private theorem list_getD_append_left {α : Type} {xs ys : List α} {d : α} {k : Nat}
+    (hk : k < xs.length) : (xs ++ ys).getD k d = xs.getD k d := by
+  simp only [List.getD_eq_getElem?_getD, List.getElem?_append_left hk]
+
+private theorem list_getD_append_singleton_self {α : Type} {xs : List α} {x d : α} :
+    (xs ++ [x]).getD xs.length d = x := by
+  simp only [List.getD_eq_getElem?_getD, List.getElem?_append_right (Nat.le_refl _),
+    Nat.sub_self, List.getElem?_cons_zero]; rfl
+
 private theorem list_sum_le_const_mul {α : Type} (xs : List α) (B : Nat) (f : α → Nat)
     (h : ∀ a ∈ xs, f a ≤ B) : (xs.map f).sum ≤ xs.length * B := by
   induction xs with
-  | nil => simp
+  | nil => simp only [List.map_nil, List.sum_nil, List.length_nil, Nat.zero_mul, Nat.le_refl]
   | cons x xs ih =>
-      simp only [List.map_cons, List.sum_cons, List.length_cons, Nat.succ_mul]
-      have hx := h x List.mem_cons_self
-      have hxs := ih fun a ha => h a (List.mem_cons_of_mem x ha)
-      omega
+      simp only [List.map_cons, List.sum_cons, List.length_cons, Nat.succ_mul,
+        Nat.add_comm (xs.length * B) B]
+      exact Nat.add_le_add (h x List.mem_cons_self)
+        (ih fun a ha => h a (List.mem_cons_of_mem x ha))
 
 private theorem list_sum_add_fn {S : Type} [CommSemiring S] {α : Type}
     (xs : List α) (f g : α → S) :
     (xs.map fun a => f a + g a).sum = (xs.map f).sum + (xs.map g).sum := by
   induction xs with
-  | nil => simp
+  | nil => simp only [List.map_nil, List.sum_nil, add_zero]
   | cons x xs ih =>
       simp only [List.map_cons, List.sum_cons, ih]
       ac_rfl
+
+private theorem cnf_length_le_cnfSize {n : Nat} :
+    ∀ cs : CNF n, cs.length ≤ cnfSize cs
+  | [] => Nat.zero_le _
+  | _ :: tl => by
+      simp only [List.length_cons, cnfSize]
+      have := cnf_length_le_cnfSize tl
+      omega
 
 private theorem list_sum_sub_fn {S : Type} [CommRing S] {α : Type}
     (xs : List α) (f g : α → S) :
     (xs.map fun a => f a - g a).sum = (xs.map f).sum - (xs.map g).sum := by
   induction xs with
-  | nil => simp
+  | nil => simp only [List.map_nil, List.sum_nil, sub_zero]
   | cons x xs ih =>
       simp only [List.map_cons, List.sum_cons, ih]
       ring
@@ -96,7 +108,7 @@ private theorem list_mul_sum_fn {S : Type} [CommSemiring S] {α : Type}
     (c : S) (xs : List α) (f : α → S) :
     c * (xs.map f).sum = (xs.map fun a => c * f a).sum := by
   induction xs with
-  | nil => simp
+  | nil => simp only [List.map_nil, List.sum_nil, mul_zero]
   | cons x xs ih => simp only [List.map_cons, List.sum_cons, mul_add, ih]
 
 private theorem list_sum_swap {S : Type} [CommSemiring S] {α β : Type}
@@ -119,18 +131,20 @@ private theorem numGates_unitYCircuitSub (R : Type) [Zero R] [One R] {n m : Nat}
     (unitYCircuitSub R (n := n) j idx).numGates = 1 := by
   unfold unitYCircuitSub
   by_cases hx : idx.val < n
-  · simp [hx, AlgCircuit.var, AlgCircuit.numGates]
+  · simp only [hx, ↓reduceDIte, AlgCircuit.var, AlgCircuit.numGates, List.length_singleton]
   · simp only [hx, ↓reduceDIte]
-    by_cases heq : idx.val = n + j.val <;> simp [heq, AlgCircuit.const, AlgCircuit.numGates]
+    by_cases heq : idx.val = n + j.val <;>
+      simp only [heq, ↓reduceIte, AlgCircuit.const, AlgCircuit.numGates, List.length_singleton]
 
 private theorem numGates_unitZCircuitSub (R : Type) [Zero R] [One R] {n m : Nat}
     (i : Fin n) (idx : Fin (n + m + n)) :
     (unitZCircuitSub R (n := n) (m := m) i idx).numGates = 1 := by
   unfold unitZCircuitSub
   by_cases hx : idx.val < n
-  · simp [hx, AlgCircuit.var, AlgCircuit.numGates]
+  · simp only [hx, ↓reduceDIte, AlgCircuit.var, AlgCircuit.numGates, List.length_singleton]
   · simp only [hx, ↓reduceDIte]
-    by_cases heq : idx.val = n + m + i.val <;> simp [heq, AlgCircuit.const, AlgCircuit.numGates]
+    by_cases heq : idx.val = n + m + i.val <;>
+      simp only [heq, ↓reduceIte, AlgCircuit.const, AlgCircuit.numGates, List.length_singleton]
 
 /-- General syntactic size bounds for `extractIPSAndLinearIPS`: the `IPSProof` has exact size
 `b.gates.length + 1`, and the extracted `LinearIPSProof` has size bounded quadratically in
@@ -228,7 +242,8 @@ private theorem findIdxEqVal_mem {α : Type} [DecidableEq α] :
       dsimp only [findIdxEqVal]
       by_cases hyx : y = x
       · subst hyx
-        exact ⟨by simp, by simp⟩
+        exact ⟨by simp only [↓reduceIte, List.length_cons, Nat.zero_lt_succ],
+          by simp only [↓reduceIte, List.getElem_cons_zero]⟩
       · simp only [hyx, ↓reduceIte]
         have htl : x ∈ ys := (List.mem_cons.mp h).resolve_left (fun hxy => hyx hxy.symm)
         obtain ⟨hj, hget⟩ := findIdxEqVal_mem ys x htl
@@ -308,6 +323,17 @@ private def phpFirstHoleAtNat {S : Type} [CommRing S] (n : Nat) (i : Fin (n + 1)
     (x : Fin ((n + 1) * n) → S) (j : Nat) : S :=
   if hj : j < n then phpFirstHoleVal n i x ⟨j, hj⟩ else 0
 
+private theorem finRange_map_eq_range_map {α : Type} {n : Nat}
+    (f : Fin n → α) (g : Nat → α) (h : ∀ j (hj : j < n), f ⟨j, hj⟩ = g j) :
+    (List.finRange n).map f = (List.range n).map g := by
+  apply List.ext_getElem
+  · simp only [List.length_map, List.length_finRange, List.length_range]
+  · intro j hj1 _
+    have hjn : j < n :=
+      Nat.lt_of_lt_of_eq hj1 (by simp only [List.length_map, List.length_finRange])
+    simp only [List.getElem_map, List.getElem_finRange, List.getElem_range, Fin.cast_mk]
+    exact h j hjn
+
 private theorem phpFirstHole_sum_eq_one_sub {S : Type} [CommRing S] (n : Nat) (i : Fin (n + 1))
     (x : Fin ((n + 1) * n) → S) :
     ((List.finRange n).map fun j => phpFirstHoleVal n i x j).sum =
@@ -316,21 +342,17 @@ private theorem phpFirstHole_sum_eq_one_sub {S : Type} [CommRing S] (n : Nat) (i
       (((List.range k).map (phpFirstHoleAtNat n i x)).sum) = 1 - phpRowIndVal n i x k := by
     intro k
     induction k with
-    | zero => intro _; simp [phpRowIndVal]
+    | zero => intro _; simp only [List.range_zero, List.map_nil, List.sum_nil, phpRowIndVal, sub_self]
     | succ k ih =>
         intro hk
-        have hk_lt : k < n := by omega
+        have hk_lt : k < n := hk
         rw [List.range_succ, List.map_append, List.sum_append, ih (Nat.le_of_lt hk_lt)]
         simp only [List.map_singleton, List.sum_singleton, phpFirstHoleAtNat, phpFirstHoleVal,
           phpRowIndVal, hk_lt, ↓reduceDIte]
         ring
-  have hfr : ((List.finRange n).map fun j => phpFirstHoleVal n i x j) =
-      (List.range n).map (phpFirstHoleAtNat n i x) := by
-    apply List.ext_getElem (by simp)
-    intro j hj1 hj2
-    have hjn : j < n := by simpa using hj1
-    simp [phpFirstHoleAtNat, hjn]
-  rw [hfr, haux n (Nat.le_refl n)]
+  rw [finRange_map_eq_range_map _ (phpFirstHoleAtNat n i x) (fun j hj => by
+      simp only [phpFirstHoleAtNat, hj, ↓reduceDIte]),
+    haux n (Nat.le_refl n)]
 
 private theorem phpRowIndVal_eq_totality {S : Type} [CommRing S] (n : Nat) (i : Fin (n + 1))
     (ι : Rat →+* S) (x : Fin ((n + 1) * n) → S) :
@@ -340,20 +362,18 @@ private theorem phpRowIndVal_eq_totality {S : Type} [CommRing S] (n : Nat) (i : 
   have haux : ∀ k : Nat, k ≤ n → phpRowIndVal n i x k = ((List.range k).map fac).prod := by
     intro k
     induction k with
-    | zero => intro _; simp [phpRowIndVal]
+    | zero => intro _; simp only [List.range_zero, List.map_nil, List.prod_nil, phpRowIndVal]
     | succ k ih =>
         intro hk
-        have hk_lt : k < n := by omega
+        have hk_lt : k < n := hk
         rw [List.range_succ, List.map_append, List.prod_append, ← ih (Nat.le_of_lt hk_lt)]
-        simp [phpRowIndVal, fac, hk_lt]
+        simp only [List.map_singleton, List.prod_singleton, phpRowIndVal, fac, hk_lt, ↓reduceDIte]
   rw [haux n (Nat.le_refl n)]
   unfold phpTotalityClause
   rw [List.map_map]
   congr 1
-  apply List.ext_getElem (by simp)
-  intro j hj1 hj2
-  have hjn : j < n := by simpa using hj1
-  simp [fac, hjn]
+  exact (finRange_map_eq_range_map _ fac fun j hj => by
+    simp only [Function.comp_def, ↓reduceIte, fac, hj, ↓reduceDIte]).symm
 
 private def emitPigeonRow (n : Nat) (i : Fin (n + 1)) (b₀ : PHPBuilder n) :
     Nat → PHPBuilder n × Nat × Nat × List HoleEntry
@@ -412,6 +432,26 @@ private theorem holeEntryValid_mono {S : Type} [CommRing S] {n : Nat} {i : Fin (
   wby_lin := linearInYZ_mono hp h.wby_lt h.wby_lin
   wby_ev := (hp.evalWire_eq h.wby_lt ι _).trans h.wby_ev
 
+private theorem eval_phpZVar {S : Type} [CommRing S] (n : Nat) (ι : Rat →+* S)
+    (x : Fin ((n + 1) * n) → S) (v : Fin ((n + 1) * n)) :
+    (ipsAxiomSub Rat (phpAxioms n)
+      ⟨(n + 1) * n + (phpAxioms n).length + v.val,
+        Nat.add_lt_add_left v.isLt _⟩).evalHom ι x = x v ^ 2 - x v := by
+  dsimp only [ipsAxiomSub]
+  have h1 : ¬ ((n + 1) * n + (phpAxioms n).length + v.val < (n + 1) * n) :=
+    Nat.not_lt_of_ge (Nat.le_trans (Nat.le_add_right _ _) (Nat.le_add_right _ _))
+  have h2 : ¬ ((n + 1) * n + (phpAxioms n).length + v.val <
+      (n + 1) * n + (phpAxioms n).length) :=
+    Nat.not_lt_of_ge (Nat.le_add_right _ _)
+  simp only [h1, h2, ↓reduceDIte, Nat.add_sub_cancel_left, evalHom_boolAxiomCircuit]
+
+private theorem pigeonRow_alg_step {S : Type} [CommRing S] (p xv : S) :
+    (xv * xv) * (p ^ 2 - p) + p * (xv ^ 2 - xv) = (p * xv) ^ 2 - p * xv ∧
+    (1 - xv) * (1 - xv) * (p ^ 2 - p) + p * (xv ^ 2 - xv) =
+      (p * (1 - xv)) ^ 2 - p * (1 - xv) ∧
+    p - p * xv = p * (1 - xv) := by
+  refine ⟨?_, ?_, ?_⟩ <;> ring
+
 private theorem emitPigeonRow_spec {S : Type} [CommRing S] (n : Nat) (i : Fin (n + 1))
     (ι : Rat →+* S) (x : Fin ((n + 1) * n) → S) :
     let N := (n + 1) * n
@@ -438,48 +478,40 @@ private theorem emitPigeonRow_spec {S : Type} [CommRing S] (n : Nat) (i : Fin (n
       intro _ b₀ hs₀ h3N _
       have h3 := seeded_three_le hs₀
       dsimp only [emitPigeonRow, phpRowIndVal]
-      refine ⟨AlgBuilder.IsPrefix.refl b₀, by simp, by omega, (pureInX_const012 hs₀).2.1,
-        (hs₀.base_wires ι xyz_ax).2.2.1, by omega, linearInYZ_zero hs₀, ?_, rfl,
+      refine ⟨AlgBuilder.IsPrefix.refl b₀, Nat.le_refl _,
+        Nat.lt_of_lt_of_le (by decide) h3, (pureInX_const012 hs₀).2.1,
+        (hs₀.base_wires ι xyz_ax).2.2.1, Nat.zero_lt_of_lt h3, linearInYZ_zero hs₀, ?_, rfl,
         fun _ hj => False.elim (Nat.not_lt_zero _ hj)⟩
       rw [(hs₀.base_wires ι xyz_ax).2.1]; ring
   | succ k ih =>
       intro hk b₀ hs₀ h3N hpure_base
-      have hk_lt : k < n := by omega
-      have hprev := ih (Nat.le_of_lt hk_lt) hs₀ h3N hpure_base
+      have hk_lt : k < n := hk
+      obtain ⟨hp₀, hprev_len, hwP_lt, hwP_pure, hwP_ev,
+        hwBP_lt, hwBP_lin, hwBP_ev, hlen_es, hprev_holes⟩ :=
+        ih (Nat.le_of_lt hk_lt) hs₀ h3N hpure_base
       let prev := emitPigeonRow n i b₀ k
-      have hp₀ : b₀.IsPrefix prev.1 := hprev.1
       have hs : prev.1.Seeded := hs₀.mono hp₀
       let v := phpVar n i ⟨k, hk_lt⟩
       let wx := 3 + v.val
-      have hwx_lt : wx < prev.1.gates.length := by have := v.isLt; have := hp₀.length_le; omega
-      have hwx_pure : PureInX prev.1 wx := pureInX_mono hp₀ (by have := v.isLt; omega) (hpure_base v).1
+      have hwx_lt₀ : wx < b₀.gates.length :=
+        Nat.lt_of_lt_of_le (Nat.add_lt_add_left v.isLt 3) h3N
+      have hwx_lt : wx < prev.1.gates.length := Nat.lt_of_lt_of_le hwx_lt₀ hp₀.length_le
+      have hwx_pure : PureInX prev.1 wx := pureInX_mono hp₀ hwx_lt₀ (hpure_base v).1
       have hwx_ev : prev.1.evalWire ι xyz_ax wx = x v := by
-        rw [hp₀.evalWire_eq (by have := v.isLt; omega), (hpure_base v).2 xyz_ax]
+        rw [hp₀.evalWire_eq hwx_lt₀, (hpure_base v).2 xyz_ax]
         dsimp only [xyz_ax, ipsAxiomSub]
-        have hlt : v.val < (n + 1) * n := v.isLt
-        simp [N, hlt]
+        simp only [N, v.isLt, ↓reduceDIte, AlgCircuit.evalHom_var]
       let wP := prev.2.1
       let wBP := prev.2.2.1
-      have hwP_lt : wP < prev.1.gates.length := hprev.2.2.1
-      have hwP_pure : PureInX prev.1 wP := hprev.2.2.2.1
-      have hwP_ev : prev.1.evalWire ι xyz_ax wP = phpRowIndVal n i x k := hprev.2.2.2.2.1
-      have hwBP_lt : wBP < prev.1.gates.length := hprev.2.2.2.2.2.1
-      have hwBP_lin : LinearInYZ prev.1 wBP := hprev.2.2.2.2.2.2.1
-      have hwBP_ev : prev.1.evalWire ι xyz_ax wBP =
-          (phpRowIndVal n i x k) ^ 2 - phpRowIndVal n i x k := hprev.2.2.2.2.2.2.2.1
       dsimp only [emitPigeonRow]
       simp only [hk_lt, ↓reduceDIte]
-      let s_z := prev.1.emitVar ⟨N + M + v.val, by dsimp only [N, M]; have := v.isLt; omega⟩
+      let s_z := prev.1.emitVar ⟨N + M + v.val,
+        Nat.add_lt_add_left v.isLt (N + M)⟩
       have hsz := prev.1.emitVar_spec
-        ⟨N + M + v.val, by dsimp only [N, M]; have := v.isLt; omega⟩ ι xyz_ax
+        ⟨N + M + v.val, Nat.add_lt_add_left v.isLt (N + M)⟩ ι xyz_ax
       have hsz_lin : LinearInYZ s_z.1 s_z.2 := linearInYZ_emitVarZ prev.1 v
       have hsz_ev : s_z.1.evalWire ι xyz_ax s_z.2 = x v ^ 2 - x v := by
-        rw [hsz.2.2.2.1]; dsimp only [xyz_ax, ipsAxiomSub]
-        have h1 : ¬ (N + M + v.val < (n + 1) * n) := by dsimp only [N, M]; omega
-        have h2 : ¬ (N + M + v.val < (n + 1) * n + (phpAxioms n).length) := by
-          dsimp only [N, M]; omega
-        simp only [N, M] at h1 h2 ⊢
-        simp [h1, h2, Nat.add_sub_cancel_left]
+        rw [hsz.2.2.2.1]; exact eval_phpZVar n ι x v
       let s_Pz := s_z.1.emitMul wP s_z.2
       have hsPz := s_z.1.emitMul_spec wP s_z.2 ι xyz_ax
       have hsPz_lin : LinearInYZ s_Pz.1 s_Pz.2 :=
@@ -544,7 +576,7 @@ private theorem emitPigeonRow_spec {S : Type} [CommRing S] (n : Nat) (i : Fin (n
         rw [hsby.2.2.2.1, (hsx2.1.trans hsx2BP.1).evalWire_eq hsPz.2.2.1, hPz_ev,
           hsx2BP.2.2.2.1, hsx2.2.2.2.1, hp_z_Pz.evalWire_eq hwx_lt, hwx_ev,
           hp_z_x2.evalWire_eq hwBP_lt, hwBP_ev]
-        dsimp only [phpFirstHoleVal]; ring
+        exact (pigeonRow_alg_step (phpRowIndVal n i x k) (x v)).1
       have hy_ev : s_y.1.evalWire ι xyz_ax s_y.2 = phpFirstHoleVal n i x ⟨k, hk_lt⟩ := by
         rw [hsy.2.2.2.1, hp_z_by.evalWire_eq hwP_lt, hwP_ev, hp_z_by.evalWire_eq hwx_lt, hwx_ev]
         rfl
@@ -553,43 +585,45 @@ private theorem emitPigeonRow_spec {S : Type} [CommRing S] (n : Nat) (i : Fin (n
         rw [hsBP'.2.2.2.1, hp_Pz_tBP.evalWire_eq hsPz.2.2.1, hPz_ev,
           hstBP.2.2.2.1, hp_z_1mx2.evalWire_eq hwBP_lt, hwBP_ev,
           hs1mx2.2.2.2.1, hs1mx.2.2.2.1, hp_z_y.evalWire_eq hwx_lt, hwx_ev]
-        simp only [phpRowIndVal, hk_lt, ↓reduceDIte]; ring
+        simp only [phpRowIndVal, hk_lt, ↓reduceDIte]
+        exact (pigeonRow_alg_step (phpRowIndVal n i x k) (x v)).2.1
       have hP'_ev : s_P'.1.evalWire ι xyz_ax s_P'.2 = phpRowIndVal n i x (k + 1) := by
         rw [hsP'.2.2.2.1, hp_z_BP'.evalWire_eq hwP_lt, hwP_ev,
           hp_y_BP'.evalWire_eq hsy.2.2.1, hy_ev]
-        simp only [phpRowIndVal, hk_lt, ↓reduceDIte, phpFirstHoleVal]; ring
+        simp only [phpRowIndVal, hk_lt, ↓reduceDIte, phpFirstHoleVal]
+        exact (pigeonRow_alg_step (phpRowIndVal n i x k) (x v)).2.2
       have hlen_step : s_P'.1.gates.length = prev.1.gates.length + 13 := by
         change (s_BP'.1.emitSub wP s_y.2).1.gates.length = _
         rw [hsP'.2.1, hsBP'.2.1, hstBP.2.1, hs1mx2.2.1, hs1mx.2.1, hsy.2.1, hsby.2.1,
           hsx2BP.2.1, hsx2.2.1, hsPz.2.1, hsz.2.1]
-      have hprev_len : prev.1.gates.length ≤ b₀.gates.length + 13 * k := hprev.2.1
       have hBP'_lt_P' : s_BP'.2 < s_P'.1.gates.length :=
         Nat.lt_of_lt_of_le hsBP'.2.2.1 hsP'.1.length_le
       refine ⟨hp₀.trans hp_step, ?_, hsP'.2.2.1, hsP'_pure, hP'_ev,
         hBP'_lt_P', linearInYZ_mono hsP'.1 hsBP'.2.2.1 hsBP'_lin,
         (hsP'.1.evalWire_eq hsBP'.2.2.1 ι xyz_ax).trans hBP'_ev,
-        by simp [hprev.2.2.2.2.2.2.2.2.1], ?_⟩
+        ?_, ?_⟩
       · change s_P'.1.gates.length ≤ b₀.gates.length + 13 * (k + 1)
-        have h13 : 13 * (k + 1) = 13 * k + 13 := by ring
-        omega
+        rw [hlen_step, Nat.mul_succ, ← Nat.add_assoc]
+        exact Nat.add_le_add_right hprev_len 13
+      · change (prev.2.2.2 ++ [HoleEntry.mk wP s_y.2 s_by.2]).length = k + 1
+        rw [List.length_append, List.length_singleton, hlen_es]
       · intro j hj
         have hp_by_P' : s_by.1.IsPrefix s_P'.1 :=
           hsy.1.trans (hs1mx.1.trans (hs1mx2.1.trans (hstBP.1.trans (hsBP'.1.trans hsP'.1))))
         have hp_y_P' : s_y.1.IsPrefix s_P'.1 := hp_y_BP'.trans hsP'.1
-        have hlen_es : prev.2.2.2.length = k := hprev.2.2.2.2.2.2.2.2.1
         by_cases hjk : j < k
         · have hge : (prev.2.2.2 ++ [HoleEntry.mk wP s_y.2 s_by.2]).getD j defaultHoleEntry =
-              prev.2.2.2.getD j defaultHoleEntry := by
-            simp [List.getD_eq_getElem?_getD, List.getElem?_append_left (hlen_es ▸ hjk)]
+              prev.2.2.2.getD j defaultHoleEntry :=
+            list_getD_append_left (hlen_es ▸ hjk)
           change HoleEntryValid n i ⟨j, Nat.lt_of_lt_of_le hj hk⟩ ι x s_P'.1
             ((prev.2.2.2 ++ [HoleEntry.mk wP s_y.2 s_by.2]).getD j defaultHoleEntry)
           rw [hge]
-          exact holeEntryValid_mono hp_step (hprev.2.2.2.2.2.2.2.2.2 j hjk)
-        · have hjeq : j = k := by omega
+          exact holeEntryValid_mono hp_step (hprev_holes j hjk)
+        · have hjeq : j = k := Nat.le_antisymm (Nat.lt_succ_iff.mp hj) (Nat.not_lt.mp hjk)
           subst hjeq
           have hge : (prev.2.2.2 ++ [HoleEntry.mk wP s_y.2 s_by.2]).getD j defaultHoleEntry =
-              HoleEntry.mk wP s_y.2 s_by.2 := by
-            simp [List.getD_eq_getElem?_getD, ← hlen_es]
+              HoleEntry.mk wP s_y.2 s_by.2 :=
+            hlen_es ▸ list_getD_append_singleton_self
           change HoleEntryValid n i ⟨j, hk_lt⟩ ι x s_P'.1
             ((prev.2.2.2 ++ [HoleEntry.mk wP s_y.2 s_by.2]).getD j defaultHoleEntry)
           rw [hge]
@@ -615,10 +649,10 @@ private def emitAllPigeonRows (n : Nat) (b : PHPBuilder n) :
 private theorem emitAllPigeonRows_spec {S : Type} [CommRing S] (n : Nat)
     (ι : Rat →+* S) (x : Fin ((n + 1) * n) → S) :
     let N := (n + 1) * n
-    ∀ (pigs : List (Fin (n + 1))) {b : PHPBuilder n}
-      (hs : b.Seeded) (h3N : 3 + N ≤ b.gates.length)
-      (hpure_base : ∀ u : Fin N, PureInX b (3 + u.val) ∧
-        (∀ xyz, b.evalWire ι xyz (3 + u.val) = xyz ⟨u.val, by omega⟩)),
+    ∀ (pigs : List (Fin (n + 1))) {b : PHPBuilder n},
+      b.Seeded → 3 + N ≤ b.gates.length →
+      (∀ u : Fin N, PureInX b (3 + u.val) ∧
+        (∀ xyz, b.evalWire ι xyz (3 + u.val) = xyz ⟨u.val, by omega⟩)) →
       let res := emitAllPigeonRows n b pigs
       b.IsPrefix res.1 ∧
       res.1.gates.length ≤ b.gates.length + pigs.length * (13 * n) ∧
@@ -631,7 +665,7 @@ private theorem emitAllPigeonRows_spec {S : Type} [CommRing S] (n : Nat)
   | nil =>
       intro b _ _ _
       dsimp only [emitAllPigeonRows]
-      exact ⟨AlgBuilder.IsPrefix.refl b, by simp, rfl, fun _ h => by cases h⟩
+      exact ⟨AlgBuilder.IsPrefix.refl b, Nat.le_add_right _ _, rfl, fun _ h => by cases h⟩
   | cons i is ih =>
       intro b hs h3N hpure_base
       have hr := emitPigeonRow_spec n i ι x n (Nat.le_refl n) hs h3N hpure_base
@@ -668,11 +702,10 @@ private def emitInjCrossTerms (n : Nat) (j : Fin n) (i₂ : Fin (n + 1)) (wP₂ 
 private theorem emitInjCrossTerms_spec {S : Type} [CommRing S] (n : Nat) (j : Fin n)
     (i₂ : Fin (n + 1)) (wP₂ : Nat) (ι : Rat →+* S) (x : Fin ((n + 1) * n) → S) :
     let xyz_ax := fun idx => (ipsAxiomSub Rat (phpAxioms n) idx).evalHom ι x
-    ∀ (prevPigs : List (Fin (n + 1) × HoleEntry)) {b : PHPBuilder n}
-      (hs : b.Seeded)
-      (hwP₂_lt : wP₂ < b.gates.length) (hwP₂_pure : PureInX b wP₂)
-      (hwP₂_ev : b.evalWire ι xyz_ax wP₂ = phpRowIndVal n i₂ x j.val)
-      (hprev : ∀ p ∈ prevPigs, p.1.val < i₂.val ∧ HoleEntryValid n p.1 j ι x b p.2),
+    ∀ (prevPigs : List (Fin (n + 1) × HoleEntry)) {b : PHPBuilder n},
+      b.Seeded → wP₂ < b.gates.length → PureInX b wP₂ →
+      b.evalWire ι xyz_ax wP₂ = phpRowIndVal n i₂ x j.val →
+      (∀ p ∈ prevPigs, p.1.val < i₂.val ∧ HoleEntryValid n p.1 j ι x b p.2) →
       let res := emitInjCrossTerms n j i₂ wP₂ b prevPigs
       b.IsPrefix res.1 ∧
       res.1.gates.length ≤ b.gates.length + 3 * prevPigs.length ∧
@@ -688,7 +721,8 @@ private theorem emitInjCrossTerms_spec {S : Type} [CommRing S] (n : Nat) (j : Fi
       dsimp only [emitInjCrossTerms]
       exact ⟨AlgBuilder.IsPrefix.refl b, Nat.le_refl _, rfl,
         fun _ h => False.elim (List.not_mem_nil h),
-        fun _ h => False.elim (List.not_mem_nil h), by simp⟩
+        fun _ h => False.elim (List.not_mem_nil h),
+        by simp only [List.map_nil, List.sum_nil, zero_mul]⟩
   | cons p rest ih =>
       rcases p with ⟨i₁, e₁⟩
       intro b hs hwP₂_lt hwP₂_pure hwP₂_ev hprev
@@ -755,21 +789,24 @@ private def emitColAccum (n : Nat) (j : Fin n) (b : PHPBuilder n)
       let s_S' := s_D'.1.emitAdd wS e₂.wy
       emitColAccum n j s_S'.1 (prevPigs ++ [(i₂, e₂)]) s_S'.2 s_D'.2 rem
 
+private theorem colAccum_step_alg {S : Type} [CommRing S] (a b : S) :
+    (a ^ 2 - a) + (b ^ 2 - b) + (a * b + a * b) = (a + b) ^ 2 - (a + b) := by ring
+
 private theorem emitColAccum_spec {S : Type} [CommRing S] (n : Nat) (j : Fin n)
     (ι : Rat →+* S) (x : Fin ((n + 1) * n) → S) :
     let xyz_ax := fun idx => (ipsAxiomSub Rat (phpAxioms n) idx).evalHom ι x
-    ∀ (rem prevPigs : List (Fin (n + 1) × HoleEntry)) {b : PHPBuilder n} {wS wD : Nat}
-      (hs : b.Seeded)
-      (hwS_lt : wS < b.gates.length) (hwS_pure : PureInX b wS)
-      (hwS_ev : b.evalWire ι xyz_ax wS = (prevPigs.map fun p => phpFirstHoleVal n p.1 x j).sum)
-      (hwD_lt : wD < b.gates.length) (hwD_lin : LinearInYZ b wD)
-      (hwD_ev : b.evalWire ι xyz_ax wD =
+    ∀ (rem prevPigs : List (Fin (n + 1) × HoleEntry)) {b : PHPBuilder n} {wS wD : Nat},
+      b.Seeded →
+      wS < b.gates.length → PureInX b wS →
+      b.evalWire ι xyz_ax wS = (prevPigs.map fun p => phpFirstHoleVal n p.1 x j).sum →
+      wD < b.gates.length → LinearInYZ b wD →
+      b.evalWire ι xyz_ax wD =
         ((prevPigs.map fun p => phpFirstHoleVal n p.1 x j).sum) ^ 2 -
-          (prevPigs.map fun p => phpFirstHoleVal n p.1 x j).sum)
-      (hprev_ok : ∀ p ∈ prevPigs, HoleEntryValid n p.1 j ι x b p.2)
-      (hrem_ok : ∀ q ∈ rem, HoleEntryValid n q.1 j ι x b q.2)
-      (hord : (∀ p ∈ prevPigs, ∀ q ∈ rem, p.1.val < q.1.val) ∧
-        List.Pairwise (fun q₁ q₂ => q₁.1.val < q₂.1.val) rem),
+          (prevPigs.map fun p => phpFirstHoleVal n p.1 x j).sum →
+      (∀ p ∈ prevPigs, HoleEntryValid n p.1 j ι x b p.2) →
+      (∀ q ∈ rem, HoleEntryValid n q.1 j ι x b q.2) →
+      ((∀ p ∈ prevPigs, ∀ q ∈ rem, p.1.val < q.1.val) ∧
+        List.Pairwise (fun q₁ q₂ => q₁.1.val < q₂.1.val) rem) →
       let res := emitColAccum n j b prevPigs wS wD rem
       b.IsPrefix res.1 ∧
       res.1.gates.length ≤
@@ -787,7 +824,7 @@ private theorem emitColAccum_spec {S : Type} [CommRing S] (n : Nat) (j : Fin n)
       intro prevPigs b wS wD _ hwS_lt hwS_pure hwS_ev hwD_lt hwD_lin hwD_ev _ _ _
       dsimp only [emitColAccum]
       rw [List.append_nil]
-      exact ⟨AlgBuilder.IsPrefix.refl b, by simp, hwS_lt, hwS_pure, hwS_ev,
+      exact ⟨AlgBuilder.IsPrefix.refl b, Nat.le_add_right _ _, hwS_lt, hwS_pure, hwS_ev,
         hwD_lt, hwD_lin, hwD_ev⟩
   | cons q rem ih =>
       rcases q with ⟨i₂, e₂⟩
@@ -837,7 +874,7 @@ private theorem emitColAccum_spec {S : Type} [CommRing S] (n : Nat) (j : Fin n)
           he2.wby_ev, hsd1.1.evalWire_eq hs2c.2.2.1, hs2c.2.2.2.1,
           hscsum.2.2.2.1, hscr.2.2.2.2.2,
           List.map_append, List.sum_append, List.map_singleton, List.sum_singleton]
-        ring
+        exact colAccum_step_alg _ _
       have hlen_step : s_S'.1.gates.length ≤ b.gates.length + 4 * prevPigs.length + 5 := by
         have hl1 : s_cr.1.gates.length ≤ b.gates.length + 3 * prevPigs.length := hscr.2.1
         have hl2 : s_csum.1.gates.length = s_cr.1.gates.length + prevPigs.length := by
@@ -903,14 +940,21 @@ private def emitModIdemp (n : Nat) (wT wS wD : Nat) (b : PHPBuilder n) :
       let s_e' := s_ASe.1.emitAdd s_vD.2 s_ASe.2
       (s_e'.1, s_u'.2, s_v'.2, s_e'.2)
 
+private theorem modIdemp_step_alg₁ {S : Type} [CommRing S] (t r u v : S) :
+    u * (t - r) + (u + v * (t - r + 1)) = (t - r + 1) * (u + v) := by ring
+
+private theorem modIdemp_step_alg₂ {S : Type} [CommRing S] (t r sv u v e : S) :
+    u * (t - r) + (u + v * (t - r + 1)) * sv + (v * (sv ^ 2 - sv) + (t - r + sv) * e) =
+      (t - r + sv) * (u + v * sv + e) := by ring
+
 private theorem emitModIdemp_spec {S : Type} [CommRing S] (n : Nat)
     (wT wS wD : Nat) (ι : Rat →+* S) (x : Fin ((n + 1) * n) → S) :
     let xyz_ax := fun idx => (ipsAxiomSub Rat (phpAxioms n) idx).evalHom ι x
-    ∀ (rs : List Nat) {b : PHPBuilder n} (hs : b.Seeded)
-      (hwT_lt : wT < b.gates.length) (hwT_pure : PureInX b wT)
-      (hwS_lt : wS < b.gates.length) (hwS_pure : PureInX b wS)
-      (hwD_lt : wD < b.gates.length) (hwD_lin : LinearInYZ b wD)
-      (hwD_ev : b.evalWire ι xyz_ax wD = (b.evalWire ι xyz_ax wS) ^ 2 - b.evalWire ι xyz_ax wS),
+    ∀ (rs : List Nat) {b : PHPBuilder n}, b.Seeded →
+      wT < b.gates.length → PureInX b wT →
+      wS < b.gates.length → PureInX b wS →
+      wD < b.gates.length → LinearInYZ b wD →
+      b.evalWire ι xyz_ax wD = (b.evalWire ι xyz_ax wS) ^ 2 - b.evalWire ι xyz_ax wS →
       let res := emitModIdemp n wT wS wD b rs
       let T := b.evalWire ι xyz_ax wT
       let Sv := b.evalWire ι xyz_ax wS
@@ -931,12 +975,14 @@ private theorem emitModIdemp_spec {S : Type} [CommRing S] (n : Nat)
       intro b hs _ _ _ _ _ _ _
       have h3 := seeded_three_le hs
       dsimp only [emitModIdemp]
-      refine ⟨AlgBuilder.IsPrefix.refl b, by simp, by omega,
+      refine ⟨AlgBuilder.IsPrefix.refl b, Nat.le_add_right _ _, by omega,
         (pureInX_const012 hs).2.1, by omega, (pureInX_const012 hs).1,
         by omega, linearInYZ_zero hs, ?_, ?_, ?_⟩
-      · simp [(hs.base_wires ι xyz_ax).2.2.1]
-      · simp [(hs.base_wires ι xyz_ax).2.2.1, (hs.base_wires ι xyz_ax).2.1]
-      · simp [(hs.base_wires ι xyz_ax).2.2.1, (hs.base_wires ι xyz_ax).2.1]
+      · simp only [List.map_nil, List.prod_nil, (hs.base_wires ι xyz_ax).2.2.1]
+      · simp only [List.map_nil, List.prod_nil, (hs.base_wires ι xyz_ax).2.2.1,
+          (hs.base_wires ι xyz_ax).2.1, add_zero]
+      · simp only [List.map_nil, List.prod_nil, (hs.base_wires ι xyz_ax).2.2.1,
+          (hs.base_wires ι xyz_ax).2.1, zero_mul, add_zero]
   | cons r rs ih =>
       intro b hs hwT_lt hwT_pure hwS_lt hwS_pure hwD_lt hwD_lin hwD_ev
       have hprev := ih hs hwT_lt hwT_pure hwS_lt hwS_pure hwD_lt hwD_lin hwD_ev
@@ -1051,15 +1097,17 @@ private theorem emitModIdemp_spec {S : Type} [CommRing S] (n : Nat)
       · change s_e'.1.gates.length ≤ b.gates.length + 11 * (r :: rs).length
         simp only [List.length_cons]; omega
       · change s_e'.1.evalWire ι xyz_ax s_u'.2 = ((r :: rs).map (fun r : Nat => T - Nat.cast r)).prod
-        rw [hu'_ev, hprev.2.2.2.2.2.2.2.2.1, List.map_cons, List.prod_cons]; ring
+        rw [hu'_ev, hprev.2.2.2.2.2.2.2.2.1, List.map_cons, List.prod_cons, mul_comm]
       · change s_e'.1.evalWire ι xyz_ax s_u'.2 + s_e'.1.evalWire ι xyz_ax s_v'.2 =
           ((r :: rs).map (fun r : Nat => T - Nat.cast r + 1)).prod
-        rw [hu'_ev, hv'_ev, List.map_cons, List.prod_cons, ← hprev.2.2.2.2.2.2.2.2.2.1]; ring
+        rw [hu'_ev, hv'_ev, List.map_cons, List.prod_cons, ← hprev.2.2.2.2.2.2.2.2.2.1]
+        exact modIdemp_step_alg₁ T (Nat.cast r) _ _
       · change s_e'.1.evalWire ι xyz_ax s_u'.2 + s_e'.1.evalWire ι xyz_ax s_v'.2 * Sv +
           s_e'.1.evalWire ι xyz_ax s_e'.2 =
           ((r :: rs).map (fun r : Nat => T - Nat.cast r + Sv)).prod
         rw [hu'_ev, hv'_ev, he'_ev, List.map_cons, List.prod_cons,
-          ← hprev.2.2.2.2.2.2.2.2.2.2]; ring
+          ← hprev.2.2.2.2.2.2.2.2.2.2]
+        exact modIdemp_step_alg₂ T (Nat.cast r) Sv _ _ _
 
 private def fallingFactVal {S : Type} [CommRing S] (t : S) (k : Nat) : S :=
   ((List.range (k + 1)).map (fun r : Nat => t - Nat.cast r)).prod
@@ -1121,18 +1169,38 @@ private def emitFallingColumns (n : Nat) (k : Nat) (wT wW : Nat) (b : PHPBuilder
       let s_T' := s_W'.1.emitAdd wT wS
       emitFallingColumns n (k + 1) s_T'.2 s_W'.2 s_T'.1 rest
 
+private theorem falling_mid_eq {S : Type} [CommRing S] (u v t f : S) (k : Nat)
+    (hu : u = f * (t - Nat.cast (k + 1))) (huv : u + v = (t + 1) * f) :
+    v = (Nat.cast (k + 2) : S) * f := by
+  have h1 : v = (u + v) - u := by ring
+  rw [h1, huv, hu]; push_cast; ring
+
+private theorem fallingFactVal_add {S : Type} [CommRing S] (t s : S) (k : Nat) :
+    ((List.range (k + 2)).map (fun r : Nat => t - Nat.cast r + s)).prod =
+      fallingFactVal (t + s) (k + 1) := by
+  unfold fallingFactVal
+  apply congrArg List.prod; apply List.map_congr_left; intro r _; ring
+
+private theorem falling_step_alg {S : Type} [CommRing S]
+    (t sv f mu mv me ff' : S) (k : Nat)
+    (hmu : mu = f * (t - Nat.cast (k + 1)))
+    (hmv : mv = (Nat.cast (k + 2) : S) * f)
+    (hsum : mu + mv * sv + me = ff') :
+    (t - Nat.cast (k + 1) + Nat.cast (k + 2) * sv) * f + me = ff' := by
+  rw [← hsum, hmu, hmv]; ring
+
 private theorem emitFallingColumns_spec {S : Type} [CommRing S] (n : Nat)
     (ι : Rat →+* S) (x : Fin ((n + 1) * n) → S) :
     let xyz_ax := fun idx => (ipsAxiomSub Rat (phpAxioms n) idx).evalHom ι x
-    ∀ (cols : List (Nat × Nat)) (k : Nat) {b : PHPBuilder n} {wT wW : Nat}
-      (hs : b.Seeded)
-      (hwT_lt : wT < b.gates.length) (hwT_pure : PureInX b wT)
-      (hwW_lt : wW < b.gates.length) (hwW_lin : LinearInYZ b wW)
-      (hwW_ev : b.evalWire ι xyz_ax wW = fallingFactVal (b.evalWire ι xyz_ax wT) k)
-      (hcols : ∀ sd ∈ cols,
+    ∀ (cols : List (Nat × Nat)) (k : Nat) {b : PHPBuilder n} {wT wW : Nat},
+      b.Seeded →
+      wT < b.gates.length → PureInX b wT →
+      wW < b.gates.length → LinearInYZ b wW →
+      b.evalWire ι xyz_ax wW = fallingFactVal (b.evalWire ι xyz_ax wT) k →
+      (∀ sd ∈ cols,
         sd.1 < b.gates.length ∧ PureInX b sd.1 ∧
         sd.2 < b.gates.length ∧ LinearInYZ b sd.2 ∧
-        b.evalWire ι xyz_ax sd.2 = (b.evalWire ι xyz_ax sd.1) ^ 2 - b.evalWire ι xyz_ax sd.1),
+        b.evalWire ι xyz_ax sd.2 = (b.evalWire ι xyz_ax sd.1) ^ 2 - b.evalWire ι xyz_ax sd.1) →
       let res := emitFallingColumns n k wT wW b cols
       b.IsPrefix res.1 ∧
       res.1.gates.length ≤
@@ -1148,8 +1216,9 @@ private theorem emitFallingColumns_spec {S : Type} [CommRing S] (n : Nat)
   | nil =>
       intro k b wT wW _ hwT_lt hwT_pure hwW_lt hwW_lin hwW_ev _
       dsimp only [emitFallingColumns]
-      exact ⟨AlgBuilder.IsPrefix.refl b, by simp, hwT_lt, hwT_pure, by simp,
-        hwW_lt, hwW_lin, by simpa using hwW_ev⟩
+      exact ⟨AlgBuilder.IsPrefix.refl b, Nat.le_add_right _ _, hwT_lt, hwT_pure,
+        by simp only [List.map_nil, List.sum_nil, add_zero],
+        hwW_lt, hwW_lin, by simpa only [List.length_nil, Nat.add_zero] using hwW_ev⟩
   | cons sd rest ih =>
       rcases sd with ⟨wS, wD⟩
       intro k b wT wW hs hwT_lt hwT_pure hwW_lt hwW_lin hwW_ev hcols
@@ -1210,32 +1279,18 @@ private theorem emitFallingColumns_spec {S : Type} [CommRing S] (n : Nat)
           (T + 1) * fallingFactVal T k := by
         rw [hm.2.2.2.2.2.2.2.2.2.1, fallingFactVal_shift_one]
       have hv_eq : m.1.evalWire ι xyz_ax m.2.2.1 =
-          (Nat.cast (k + 2) : S) * fallingFactVal T k := by
-        have hsub : (m.1.evalWire ι xyz_ax m.2.1 + m.1.evalWire ι xyz_ax m.2.2.1) -
-            m.1.evalWire ι xyz_ax m.2.1 =
-            (T + 1) * fallingFactVal T k - fallingFactVal T k * (T - Nat.cast (k + 1)) := by
-          rw [huv_eq, hu_eq]
-        push_cast at hsub ⊢
-        calc m.1.evalWire ι xyz_ax m.2.2.1
-            = (m.1.evalWire ι xyz_ax m.2.1 + m.1.evalWire ι xyz_ax m.2.2.1) -
-                m.1.evalWire ι xyz_ax m.2.1 := by ring
-          _ = (T + 1) * fallingFactVal T k - fallingFactVal T k * (T - ((k : S) + 1)) := hsub
-          _ = ((k : S) + 2) * fallingFactVal T k := by ring
+          (Nat.cast (k + 2) : S) * fallingFactVal T k :=
+        falling_mid_eq _ _ T (fallingFactVal T k) k hu_eq huv_eq
       have hW'_ev : s_T'.1.evalWire ι xyz_ax s_W'.2 = fallingFactVal (T + Sv) (k + 1) := by
         rw [hsT'.1.evalWire_eq hsW'.2.2.1, hsW'.2.2.2.1, hscW.2.2.2.1,
           hp_b_coef.evalWire_eq hwW_lt, hwW_ev, hp_m_cW.evalWire_eq hm.2.2.2.2.2.2.1,
           hscoef.2.2.2.1, (hsk2.1.trans hsk2S.1).evalWire_eq hsTk1.2.2.1, hsTk1.2.2.2.1,
           (hm.1.trans hsk1.1).evalWire_eq hwT_lt, hsk1.2.2.2.1,
           hsk2S.2.2.2.1, hsk2.2.2.2.1, hp_b_k2.evalWire_eq hsd.1, map_natCast, map_natCast]
-        have hprod := hm.2.2.2.2.2.2.2.2.2.2
-        have hprod' : m.1.evalWire ι xyz_ax m.2.1 + m.1.evalWire ι xyz_ax m.2.2.1 * Sv +
-            m.1.evalWire ι xyz_ax m.2.2.2 = fallingFactVal (T + Sv) (k + 1) := by
-          rw [hprod]
-          unfold fallingFactVal
-          apply congrArg List.prod; apply List.map_congr_left; intro r _; ring
-        rw [hu_eq, hv_eq] at hprod'
-        rw [← hprod']
-        push_cast; ring
+        exact falling_step_alg T Sv (fallingFactVal T k)
+          (m.1.evalWire ι xyz_ax m.2.1) (m.1.evalWire ι xyz_ax m.2.2.1)
+          (m.1.evalWire ι xyz_ax m.2.2.2) (fallingFactVal (T + Sv) (k + 1)) k
+          hu_eq hv_eq (hm.2.2.2.2.2.2.2.2.2.2.trans (fallingFactVal_add T Sv k))
       have hlen_step : s_T'.1.gates.length ≤ b.gates.length + 11 * (k + 2) + 9 := by
         have hml : m.1.gates.length ≤ b.gates.length + 11 * (List.range (k + 2)).length := hm.2.1
         rw [List.length_range] at hml
@@ -1278,7 +1333,7 @@ private theorem emitFallingColumns_spec {S : Type} [CommRing S] (n : Nat)
           exact hp_step.evalWire_eq (hcols sd' (List.mem_cons_of_mem _ hsd')).1 ι xyz_ax
         rw [hmap_eq]; ring
       · rw [hih.2.2.2.2.2.2.2, show k + 1 + rest.length = k + ((wS, wD) :: rest).length by
-          simp; omega]
+          rw [List.length_cons]; omega]
 
 private def emitProdDiffTelescope (n : Nat) (A : Nat) (wT wU : Nat) (b : PHPBuilder n) :
     List Nat → PHPBuilder n × Nat × Nat
@@ -1297,13 +1352,16 @@ private def emitProdDiffTelescope (n : Nat) (A : Nat) (wT wU : Nat) (b : PHPBuil
       let s_Pi' := s_Tr.1.emitMul wPi s_Tr.2
       (s_Pi'.1, s_Del'.2, s_Pi'.2)
 
+private theorem telescope_step_alg {S : Type} [CommRing S] (a r t pa pt : S) :
+    (a - r) * (pa - pt) + pt * (a - t) = (a - r) * pa - (t - r) * pt := by ring
+
 private theorem emitProdDiffTelescope_spec {S : Type} [CommRing S] (n : Nat) (A : Nat)
     (wT wU : Nat) (ι : Rat →+* S) (x : Fin ((n + 1) * n) → S) :
     let xyz_ax := fun idx => (ipsAxiomSub Rat (phpAxioms n) idx).evalHom ι x
-    ∀ (rs : List Nat) {b : PHPBuilder n} (hs : b.Seeded)
-      (hwT_lt : wT < b.gates.length) (hwT_pure : PureInX b wT)
-      (hwU_lt : wU < b.gates.length) (hwU_lin : LinearInYZ b wU)
-      (hwU_ev : b.evalWire ι xyz_ax wU = (Nat.cast A : S) - b.evalWire ι xyz_ax wT),
+    ∀ (rs : List Nat) {b : PHPBuilder n}, b.Seeded →
+      wT < b.gates.length → PureInX b wT →
+      wU < b.gates.length → LinearInYZ b wU →
+      b.evalWire ι xyz_ax wU = (Nat.cast A : S) - b.evalWire ι xyz_ax wT →
       let res := emitProdDiffTelescope n A wT wU b rs
       let T := b.evalWire ι xyz_ax wT
       b.IsPrefix res.1 ∧
@@ -1320,10 +1378,10 @@ private theorem emitProdDiffTelescope_spec {S : Type} [CommRing S] (n : Nat) (A 
       intro b hs _ _ _ _ _
       have h3 := seeded_three_le hs
       dsimp only [emitProdDiffTelescope]
-      refine ⟨AlgBuilder.IsPrefix.refl b, by simp, by omega,
+      refine ⟨AlgBuilder.IsPrefix.refl b, Nat.le_add_right _ _, by omega,
         linearInYZ_zero hs, by omega, (pureInX_const012 hs).2.1, ?_, ?_⟩
-      · simp [(hs.base_wires ι xyz_ax).2.2.1]
-      · simp [(hs.base_wires ι xyz_ax).2.1]
+      · simp only [List.map_nil, List.prod_nil, (hs.base_wires ι xyz_ax).2.2.1]
+      · simp only [List.map_nil, List.prod_nil, (hs.base_wires ι xyz_ax).2.1, sub_self]
   | cons r rs ih =>
       intro b hs hwT_lt hwT_pure hwU_lt hwU_lin hwU_ev
       have hprev := ih hs hwT_lt hwT_pure hwU_lt hwU_lin hwU_ev
@@ -1372,7 +1430,7 @@ private theorem emitProdDiffTelescope_spec {S : Type} [CommRing S] (n : Nat) (A 
       have hp_Del'_Pi' : s_Del'.1.IsPrefix s_Pi'.1 := hsr.1.trans (hsTr.1.trans hsPi'.1)
       have hp_step : prev.1.IsPrefix s_Pi'.1 := hp_p_Tr.trans hsPi'.1
       have hcAr_ev : ι cAr = (Nat.cast A : S) - Nat.cast r := by
-        dsimp only [cAr]; push_cast; simp
+        dsimp only [cAr]; simp only [Int.cast_sub, Int.cast_natCast, map_sub, map_natCast]
       have hpl : prev.1.gates.length ≤ b.gates.length + 8 * rs.length := hprev.2.1
       have hsl : s_Pi'.1.gates.length ≤ prev.1.gates.length + 8 := by
         change (s_Tr.1.emitMul wPi s_Tr.2).1.gates.length ≤ _
@@ -1388,7 +1446,7 @@ private theorem emitProdDiffTelescope_spec {S : Type} [CommRing S] (n : Nat) (A 
           ((r :: rs).map (fun r : Nat => T - Nat.cast r)).prod
         rw [hsPi'.2.2.2.1, hp_p_Tr.evalWire_eq hprev.2.2.2.2.1, hprev.2.2.2.2.2.2.1,
           hsTr.2.2.2.1, (hp₀.trans (hp_p_Del'.trans hsr.1)).evalWire_eq hwT_lt,
-          hsr.2.2.2.1, map_natCast, List.map_cons, List.prod_cons]; ring
+          hsr.2.2.2.1, map_natCast, List.map_cons, List.prod_cons, mul_comm]
       · change s_Pi'.1.evalWire ι xyz_ax s_Del'.2 =
           ((r :: rs).map (fun r : Nat => (Nat.cast A : S) - Nat.cast r)).prod -
             ((r :: rs).map (fun r : Nat => T - Nat.cast r)).prod
@@ -1397,7 +1455,8 @@ private theorem emitProdDiffTelescope_spec {S : Type} [CommRing S] (n : Nat) (A 
           hsAr.1.evalWire_eq hprev.2.2.1, hprev.2.2.2.2.2.2.2,
           hst2.2.2.2.1, hp_p_t1.evalWire_eq hprev.2.2.2.2.1, hprev.2.2.2.2.2.2.1,
           (hp₀.trans hp_p_t1).evalWire_eq hwU_lt, hwU_ev,
-          List.map_cons, List.prod_cons, List.map_cons, List.prod_cons]; ring
+          List.map_cons, List.prod_cons, List.map_cons, List.prod_cons]
+        exact telescope_step_alg _ _ _ _ _
 
 private def emitAllColumns (n : Nat) (rows : List (Fin (n + 1) × List HoleEntry))
     (b : PHPBuilder n) : List (Fin n) → PHPBuilder n × List (Nat × Nat)
@@ -1408,28 +1467,12 @@ private def emitAllColumns (n : Nat) (rows : List (Fin (n + 1) × List HoleEntry
       let rest := emitAllColumns n rows s_col.1 js
       (rest.1, (s_col.2.1, s_col.2.2) :: rest.2)
 
-private theorem pairwise_lt_of_map_finRange {α : Type} {m : Nat} (f : α → Fin m) :
-    ∀ (xs : List α), xs.map f = List.finRange m →
-      List.Pairwise (fun a b => (f a).val < (f b).val) xs := by
-  intro xs hmap
-  have hfr : List.Pairwise (fun u v : Fin m => u.val < v.val) (List.finRange m) := by
-    have hidx : ∀ (ys : List (Fin m)),
-        (∀ (p q : Nat) (hp : p < ys.length) (hq : q < ys.length),
-          p < q → (ys[p]'hp).val < (ys[q]'hq).val) →
-        List.Pairwise (fun u v : Fin m => u.val < v.val) ys := by
-      intro ys
-      induction ys with
-      | nil => intro _; exact List.Pairwise.nil
-      | cons y ys ih =>
-          intro hord
-          refine List.Pairwise.cons ?_ (ih fun p q hp hq hpq =>
-            hord (p + 1) (q + 1) (Nat.succ_lt_succ hp) (Nat.succ_lt_succ hq) (Nat.succ_lt_succ hpq))
-          intro z hz
-          obtain ⟨q, hq, rfl⟩ := List.mem_iff_getElem.mp hz
-          exact hord 0 (q + 1) (Nat.succ_pos _) (Nat.succ_lt_succ hq) (Nat.succ_pos _)
-    apply hidx
-    intro p q hp hq hpq
-    simp [hpq]
+private theorem pairwise_lt_of_map_finRange {α : Type} {m : Nat} (f : α → Fin m)
+    (xs : List α) (hmap : xs.map f = List.finRange m) :
+    List.Pairwise (fun a b => (f a).val < (f b).val) xs := by
+  have hfr : List.Pairwise (fun u v : Fin m => u.val < v.val) (List.finRange m) :=
+    List.pairwise_iff_getElem.mpr fun _ _ _ _ hpq => by
+      simpa only [List.getElem_finRange, Fin.val_cast] using hpq
   rw [← hmap, List.pairwise_map] at hfr
   exact hfr
 
@@ -1438,9 +1481,9 @@ private theorem emitAllColumns_spec {S : Type} [CommRing S] (n : Nat)
     (hrows_fst : rows.map Prod.fst = List.finRange (n + 1))
     (ι : Rat →+* S) (x : Fin ((n + 1) * n) → S) :
     let xyz_ax := fun idx => (ipsAxiomSub Rat (phpAxioms n) idx).evalHom ι x
-    ∀ (js : List (Fin n)) {b : PHPBuilder n} (hs : b.Seeded)
-      (hrows_ok : ∀ pair ∈ rows, pair.2.length = n ∧
-        ∀ j : Fin n, HoleEntryValid n pair.1 j ι x b (pair.2.getD j.val defaultHoleEntry)),
+    ∀ (js : List (Fin n)) {b : PHPBuilder n}, b.Seeded →
+      (∀ pair ∈ rows, pair.2.length = n ∧
+        ∀ j : Fin n, HoleEntryValid n pair.1 j ι x b (pair.2.getD j.val defaultHoleEntry)) →
       let res := emitAllColumns n rows b js
       b.IsPrefix res.1 ∧
       res.1.gates.length ≤ b.gates.length + js.length * ((n + 1) * (4 * (n + 1) + 5)) ∧
@@ -1454,12 +1497,12 @@ private theorem emitAllColumns_spec {S : Type} [CommRing S] (n : Nat)
           res.1.evalWire ι xyz_ax sd.1) := by
   intro xyz_ax js
   have hrows_len : rows.length = n + 1 := by
-    have := congrArg List.length hrows_fst; simpa using this
+    simpa only [List.length_map, List.length_finRange] using congrArg List.length hrows_fst
   induction js with
   | nil =>
       intro b _ _
       dsimp only [emitAllColumns]
-      exact ⟨AlgBuilder.IsPrefix.refl b, by simp, rfl, rfl,
+      exact ⟨AlgBuilder.IsPrefix.refl b, Nat.le_add_right _ _, rfl, rfl,
         fun _ h => False.elim (List.not_mem_nil h)⟩
   | cons j js ih =>
       intro b hs hrows_ok
@@ -1468,15 +1511,15 @@ private theorem emitAllColumns_spec {S : Type} [CommRing S] (n : Nat)
       let colEntries := rows.map fun (i, es) => (i, es.getD j.val defaultHoleEntry)
       have hce_fst : colEntries.map Prod.fst = List.finRange (n + 1) := by
         calc colEntries.map Prod.fst = rows.map Prod.fst := by
-              simp [colEntries, List.map_map, Function.comp_def]
+              simp only [colEntries, List.map_map, Function.comp_def]
           _ = List.finRange (n + 1) := hrows_fst
       have hce_pw : List.Pairwise (fun q₁ q₂ => q₁.1.val < q₂.1.val) colEntries :=
         pairwise_lt_of_map_finRange Prod.fst colEntries hce_fst
       have hcol := emitColAccum_spec n j ι x colEntries [] hs
-        (by omega) (pureInX_const012 hs).1
-        (by rw [(hs.base_wires ι xyz_ax).2.1]; simp)
-        (by omega) (linearInYZ_zero hs)
-        (by rw [(hs.base_wires ι xyz_ax).2.1]; simp)
+        (Nat.zero_lt_of_lt h3) (pureInX_const012 hs).1
+        (by rw [(hs.base_wires ι xyz_ax).2.1]; rfl)
+        (Nat.lt_of_lt_of_le (by decide) h3) (linearInYZ_zero hs)
+        (by rw [(hs.base_wires ι xyz_ax).2.1]; simp only [List.map_nil, List.sum_nil]; ring)
         (fun _ h => False.elim (List.not_mem_nil h))
         (fun q hq => by
           obtain ⟨⟨i, es⟩, hmem, rfl⟩ := List.mem_map.mp hq
@@ -1488,24 +1531,23 @@ private theorem emitAllColumns_spec {S : Type} [CommRing S] (n : Nat)
         let hp0 := hrows_ok pair hpair
         ⟨hp0.1, fun j' => holeEntryValid_mono hcol_p (hp0.2 j')⟩)
       refine ⟨hcol_p.trans hih.1, ?_, ?_, ?_, ?_⟩
-      · have hce_len : colEntries.length = n + 1 := by simp [colEntries, hrows_len]
+      · have hce_len : colEntries.length = n + 1 := by
+          simp only [colEntries, List.length_map, hrows_len]
         have hl1 : s_col.1.gates.length ≤ b.gates.length + (n + 1) * (4 * (n + 1) + 5) := by
           simpa only [List.length_nil, Nat.zero_add, hce_len] using hcol_len
         have hl2 : (emitAllColumns n rows s_col.1 js).1.gates.length ≤
             s_col.1.gates.length + js.length * ((n + 1) * (4 * (n + 1) + 5)) := hih.2.1
         have hm : (j :: js).length * ((n + 1) * (4 * (n + 1) + 5)) =
             js.length * ((n + 1) * (4 * (n + 1) + 5)) + (n + 1) * (4 * (n + 1) + 5) := by
-          simp only [List.length_cons]; ring
+          rw [List.length_cons, Nat.add_mul, Nat.one_mul]
         change (emitAllColumns n rows s_col.1 js).1.gates.length ≤ _
         rw [hm]; omega
       · exact congrArg (· + 1) hih.2.2.1
       · rw [List.map_cons, hih.1.evalWire_eq hS_lt, hS_ev, List.nil_append,
           hih.2.2.2.1, List.map_cons]
         congr 1
-        have hmap_ce : (colEntries.map fun p => phpFirstHoleVal n p.1 x j) =
-            ((colEntries.map Prod.fst).map fun i => phpFirstHoleVal n i x j) := by
-          simp [List.map_map, Function.comp_def]
-        rw [hmap_ce, hce_fst]
+        conv_rhs => rw [← hce_fst, List.map_map]
+        rfl
       · intro sd hsd
         rcases List.mem_cons.mp hsd with rfl | hr
         · exact ⟨Nat.lt_of_lt_of_le hS_lt hih.1.length_le,
@@ -1542,7 +1584,8 @@ private theorem emitTotalityWires_spec {S : Type} [CommRing S] (n : Nat)
       dsimp only [emitTotalityWires]
       exact ⟨AlgBuilder.IsPrefix.refl b, Nat.le_refl _, rfl,
         fun _ h => False.elim (List.not_mem_nil h),
-        fun _ h => False.elim (List.not_mem_nil h), by simp⟩
+        fun _ h => False.elim (List.not_mem_nil h),
+        by simp only [List.map_nil, List.sum_nil]⟩
   | cons i is ih =>
       intro b
       dsimp only [emitTotalityWires]
@@ -1582,6 +1625,16 @@ private def buildPHPIPSBuilder (n : Nat) : PHPBuilder n × Nat :=
   let s_out := s_inv.1.emitMul s_inv.2 s_fact.2
   (s_out.1, s_out.2)
 
+private theorem php_gate_bound_arith (n : Nat) :
+    3 + (n + 1) * n + (n + 1) * (13 * n) + n * ((n + 1) * (4 * (n + 1) + 5)) +
+      n * (11 * (0 + n + 2) + 9) + (n + 1) + (n + 1) + 8 * (n + 1) + 3 ≤
+      48 * (n + 2) ^ 3 := by
+  have lhs_eq : 3 + (n + 1) * n + (n + 1) * (13 * n) + n * ((n + 1) * (4 * (n + 1) + 5)) +
+      n * (11 * (0 + n + 2) + 9) + (n + 1) + (n + 1) + 8 * (n + 1) + 3 =
+      4 * (n * n * n) + 38 * (n * n) + 64 * n + 16 := by ring
+  have rhs_eq : 48 * (n + 2) ^ 3 = 48 * (n * n * n) + 288 * (n * n) + 576 * n + 384 := by ring
+  omega
+
 private theorem buildPHPIPSBuilder_spec {S : Type} [CommRing S] (n : Nat)
     (ι : Rat →+* S) (x : Fin ((n + 1) * n) → S) :
     let xyz_ax := fun idx => (ipsAxiomSub Rat (phpAxioms n) idx).evalHom ι x
@@ -1605,7 +1658,7 @@ private theorem buildPHPIPSBuilder_spec {S : Type} [CommRing S] (n : Nat)
   have hfall := emitFallingColumns_spec n ι x s_cols.2 0 hs_cols
     (by omega) (pureInX_const012 hs_cols).1
     (by omega) (linearInYZ_zero hs_cols)
-    (by simp [(hs_cols.base_wires ι xyz_ax).2.1, fallingFactVal_zero])
+    (by rw [(hs_cols.base_wires ι xyz_ax).2.1, fallingFactVal_zero])
     hcols.2.2.2.2
   let s_fall := emitFallingColumns n 0 0 0 s_cols.1 s_cols.2
   have hs_fall : s_fall.1.Seeded := hs_cols.mono hfall.1
@@ -1637,12 +1690,11 @@ private theorem buildPHPIPSBuilder_spec {S : Type} [CommRing S] (n : Nat)
         apply List.map_congr_left; intro i _; exact phpFirstHole_sum_eq_one_sub n i x
       rw [hcongr, list_sum_sub_fn]
       congr 1
-      have hones : ∀ m : Nat, ((List.finRange m).map fun _ => (1 : S)).sum = Nat.cast m := by
-        intro m
-        have hlen : ((List.finRange m).map fun _ => (1 : S)) = List.replicate m (1 : S) := by
-          apply List.ext_getElem (by simp); intro k _ _; simp
-        rw [hlen, List.sum_replicate, nsmul_one]
-      exact hones (n + 1)
+      have hlen : ((List.finRange (n + 1)).map fun _ => (1 : S)) = List.replicate (n + 1) (1 : S) :=
+        List.ext_getElem
+          (by simp only [List.length_map, List.length_finRange, List.length_replicate])
+          (fun _ _ _ => by simp only [List.getElem_map, List.getElem_replicate])
+      rw [hlen, List.sum_replicate, nsmul_one]
     rw [hrow_telescopes, hsU.2.2.2.1, htots.2.2.2.2.2]
   have hU_ev : s_U.1.evalWire ι xyz_ax s_U.2 =
       (Nat.cast (n + 1) : S) - s_U.1.evalWire ι xyz_ax s_fall.2.1 := by
@@ -1670,33 +1722,18 @@ private theorem buildPHPIPSBuilder_spec {S : Type} [CommRing S] (n : Nat)
   rw [hout_eq]
   dsimp only
   refine ⟨?_, hsout_lin, ?_⟩
-  · have hl0 : b₀.gates.length = 3 + (n + 1) * n := hb₀.2.1
-    have hl1 : s_rows.1.gates.length ≤ b₀.gates.length + (n + 1) * (13 * n) := by
-      simpa using hrows.2.1
-    have hl2 : s_cols.1.gates.length ≤ s_rows.1.gates.length + n * ((n + 1) * (4 * (n + 1) + 5)) := by
-      simpa using hcols.2.1
-    have hl3 : s_fall.1.gates.length ≤ s_cols.1.gates.length + n * (11 * (0 + n + 2) + 9) := by
-      have h30 := hfall.2.1
-      rw [hcols.2.2.1, List.length_finRange] at h30
-      exact h30
-    have hl4 : s_tots.1.gates.length ≤ s_fall.1.gates.length + (n + 1) := by
-      simpa using htots.2.1
-    have hl5 : s_U.1.gates.length = s_tots.1.gates.length + (n + 1) := by
-      rw [hsU.2.1, htots.2.2.1, List.length_finRange]
-    have hl6 : s_tel.1.gates.length ≤ s_U.1.gates.length + 8 * (n + 1) := by
-      simpa using htel.2.1
+  · have hl0 := hb₀.2.1
+    have hl1 := hrows.2.1; have hl2 := hcols.2.1; have hl3 := hfall.2.1
+    have hl4 := htots.2.1; have hl5 := hsU.2.1; have hl6 := htel.2.1
+    rw [List.length_finRange] at hl1 hl2 hl4
+    rw [hcols.2.2.1, List.length_finRange] at hl3
+    rw [htots.2.2.1, List.length_finRange] at hl5
+    rw [List.length_range] at hl6
     have hl7 : s_out.1.gates.length = s_tel.1.gates.length + 3 := by
       change (s_inv.1.emitMul s_inv.2 s_fact.2).1.gates.length = _
       rw [hsout.2.1, hsinv.2.1, hsfact.2.1]
-    have hpoly : 3 + (n + 1) * n + (n + 1) * (13 * n) + n * ((n + 1) * (4 * (n + 1) + 5)) +
-        n * (11 * (0 + n + 2) + 9) + (n + 1) + (n + 1) + 8 * (n + 1) + 3 ≤
-        48 * (n + 2) ^ 3 := by
-      have lhs_eq : 3 + (n + 1) * n + (n + 1) * (13 * n) + n * ((n + 1) * (4 * (n + 1) + 5)) +
-          n * (11 * (0 + n + 2) + 9) + (n + 1) + (n + 1) + 8 * (n + 1) + 3 =
-          4 * (n * n * n) + 38 * (n * n) + 64 * n + 16 := by ring
-      have rhs_eq : 48 * (n + 2) ^ 3 =
-          48 * (n * n * n) + 288 * (n * n) + 576 * n + 384 := by ring
-      omega
+    have hpoly := php_gate_bound_arith n
+    dsimp only [b₀, s_rows, s_cols, s_fall, s_tots, s_U, s_tel, s_out] at *
     omega
   · rw [hsout.2.2.2.1, hsinv.2.2.2.1, hsinv.1.evalWire_eq hsfact.2.2.1, hsfact.2.2.2.1,
       hp_fall_tel.evalWire_eq hfall.2.2.2.2.2.1, hfall.2.2.2.2.2.2.2,
@@ -1707,14 +1744,10 @@ private theorem buildPHPIPSBuilder_spec {S : Type} [CommRing S] (n : Nat)
           ((List.range (n + 1)).map (fun r : Nat =>
             s_fall.1.evalWire ι xyz_ax s_fall.2.1 - Nat.cast r)).prod) =
         Nat.cast (Nat.factorial (n + 1)) := by
-      have h1 : (((List.range (n + 1)).map (fun r : Nat =>
-          s_fall.1.evalWire ι xyz_ax s_fall.2.1 - Nat.cast r)).prod) =
-          fallingFactVal (s_fall.1.evalWire ι xyz_ax s_fall.2.1) n := rfl
-      have h2 : (((List.range (n + 1)).map (fun r : Nat =>
-          (Nat.cast (n + 1) : S) - Nat.cast r)).prod) =
-          fallingFactVal (Nat.cast (n + 1) : S) n := rfl
-      rw [h1, h2, fallingFactVal_at_succ_eq_factorial n]
-      ring
+      change fallingFactVal (s_fall.1.evalWire ι xyz_ax s_fall.2.1) n +
+          (fallingFactVal (Nat.cast (n + 1) : S) n -
+            fallingFactVal (s_fall.1.evalWire ι xyz_ax s_fall.2.1) n) = _
+      rw [fallingFactVal_at_succ_eq_factorial n, add_sub_cancel]
     rw [hff_eq, ← map_natCast ι, ← map_mul, ratInvPos_mul_natCast, map_one]
 
 /-- Explicit `O(n^3)`-gate `IPSProof Rat` and companion polynomial-size `LinearIPSProof Rat`
@@ -1734,15 +1767,32 @@ theorem ips_proves_php_poly_size (n : Nat) :
     ∃ π : IPSProof Rat (cnfToPolySystem Rat (phpCNF n)),
       π.size ≤ 49 * (n + 2) ^ 3 := by
   refine ⟨(php_ips_and_linearIPS n).1, ?_⟩
-  unfold php_ips_and_linearIPS
-  dsimp only
+  unfold php_ips_and_linearIPS; dsimp only
+  have hspec := buildPHPIPSBuilder_spec (S := Rat) n (RingHom.id Rat) (fun _ => 0)
   have hsz := (extractIPSAndLinearIPS_size_bounds (phpAxioms n)
-    (buildPHPIPSBuilder n).1 (buildPHPIPSBuilder n).2
-    (buildPHPIPSBuilder_spec (S := Rat) n (RingHom.id Rat) (fun _ => 0)).2.1
+    (buildPHPIPSBuilder n).1 (buildPHPIPSBuilder n).2 hspec.2.1
     (fun ι x => (buildPHPIPSBuilder_spec n ι x).2.2)).1
-  have hb := (buildPHPIPSBuilder_spec (S := Rat) n (RingHom.id Rat) (fun _ => 0)).1
+  have hb := hspec.1
   have h1 : 1 ≤ (n + 2) ^ 3 := Nat.one_le_pow 3 (n + 2) (by omega)
   omega
+
+private theorem php_lin_bound_arith (n g ax : Nat)
+    (hg : g ≤ 48 * (n + 2) ^ 3) (hax : ax ≤ 4 * (n + 2) ^ 3) :
+    (ax + (n + 1) * n) * (g + 3 * ((n + 1) * n) + ax + 4) + 1 ≤ 512 * (n + 2) ^ 6 := by
+  let Z := n + 2
+  have hZ1 : 1 ≤ Z := by omega
+  have hZ23 : Z ^ 2 ≤ Z ^ 3 := Nat.pow_le_pow_right hZ1 (by decide)
+  have hnZ3 : (n + 1) * n ≤ Z ^ 3 := by
+    have := Nat.mul_le_mul (by dsimp only [Z]; omega : n + 1 ≤ Z) (by dsimp only [Z]; omega : n ≤ Z)
+    rw [← Nat.pow_two] at this; exact this.trans hZ23
+  have h4Z3 : 4 ≤ Z ^ 3 :=
+    (Nat.pow_le_pow_left (by dsimp only [Z]; omega : 2 ≤ Z) 2).trans hZ23
+  have hsum1 : ax + (n + 1) * n ≤ 5 * Z ^ 3 := by dsimp only [Z] at *; omega
+  have hsum2 : g + 3 * ((n + 1) * n) + ax + 4 ≤ 56 * Z ^ 3 := by dsimp only [Z] at *; omega
+  have hprod := Nat.mul_le_mul hsum1 hsum2
+  have h1Z6 : 1 ≤ Z ^ 6 := Nat.one_le_pow 6 Z hZ1
+  have hr : 5 * Z ^ 3 * (56 * Z ^ 3) = 280 * Z ^ 6 := by ring
+  rw [hr] at hprod; dsimp only [Z] at *; omega
 
 /-- **Polynomial-Size `IPS_LIN` Refutation of `PHP_n` (`linearIPS_proves_php_poly_size`):**
 For every `n : Nat`, `phpCNF n` admits an explicit `LinearIPSProof Rat` of size at most
@@ -1751,52 +1801,15 @@ theorem linearIPS_proves_php_poly_size (n : Nat) :
     ∃ π : LinearIPSProof Rat (cnfToPolySystem Rat (phpCNF n)),
       π.size ≤ 512 * (n + 2) ^ 6 := by
   refine ⟨(php_ips_and_linearIPS n).2, ?_⟩
-  unfold php_ips_and_linearIPS
-  dsimp only
+  unfold php_ips_and_linearIPS; dsimp only
+  have hspec := buildPHPIPSBuilder_spec (S := Rat) n (RingHom.id Rat) (fun _ => 0)
   have hsz := (extractIPSAndLinearIPS_size_bounds (phpAxioms n)
-    (buildPHPIPSBuilder n).1 (buildPHPIPSBuilder n).2
-    (buildPHPIPSBuilder_spec (S := Rat) n (RingHom.id Rat) (fun _ => 0)).2.1
+    (buildPHPIPSBuilder n).1 (buildPHPIPSBuilder n).2 hspec.2.1
     (fun ι x => (buildPHPIPSBuilder_spec n ι x).2.2)).2
-  have hb := (buildPHPIPSBuilder_spec (S := Rat) n (RingHom.id Rat) (fun _ => 0)).1
   have hax_len : (phpAxioms n).length ≤ 4 * (n + 2) ^ 3 := by
-    unfold phpAxioms cnfToPolySystem
-    rw [List.length_map]
-    have hcs := cnfSize_phpCNF_le n
-    have hlen_le : ∀ {m : Nat} (cs : CNF m), cs.length ≤ cnfSize cs := by
-      intro m cs
-      induction cs with
-      | nil => simp [cnfSize]
-      | cons c tl ih => simp only [List.length_cons, cnfSize]; omega
-    exact Nat.le_trans (hlen_le (phpCNF n)) hcs
-  let Z := n + 2
-  have hZ2 : 2 ≤ Z := by dsimp only [Z]; omega
-  have hZ1 : 1 ≤ Z := by omega
-  have hnZ3 : (n + 1) * n ≤ Z ^ 3 := by
-    dsimp only [Z]
-    have h1 : (n + 1) * n ≤ (n + 2) * (n + 2) * 1 := by
-      have : (n + 1) * n ≤ (n + 2) * (n + 2) := Nat.mul_le_mul (by omega) (by omega)
-      omega
-    have h2 : (n + 2) * (n + 2) * 1 ≤ (n + 2) * (n + 2) * (n + 2) :=
-      Nat.mul_le_mul_left _ (by omega)
-    have h3 : (n + 2) * (n + 2) * (n + 2) = (n + 2) ^ 3 := by ring
-    omega
-  have h4Z3 : 4 ≤ Z ^ 3 := by
-    calc 4 ≤ 2 * 2 := Nat.le_refl 4
-      _ ≤ Z * Z := Nat.mul_le_mul hZ2 hZ2
-      _ = Z * Z * 1 := (Nat.mul_one _).symm
-      _ ≤ Z * Z * Z := Nat.mul_le_mul_left _ hZ1
-      _ = Z ^ 3 := by ring
-  have hsum1 : (phpAxioms n).length + (n + 1) * n ≤ 5 * Z ^ 3 := by
-    dsimp only [Z] at *; omega
-  have hsum2 : (buildPHPIPSBuilder n).1.gates.length + 3 * ((n + 1) * n) +
-      (phpAxioms n).length + 4 ≤ 56 * Z ^ 3 := by
-    dsimp only [Z] at *; omega
-  have hprod := Nat.mul_le_mul hsum1 hsum2
-  have h1Z6 : 1 ≤ Z ^ 6 := Nat.one_le_pow 6 Z hZ1
-  have hr : 5 * Z ^ 3 * (56 * Z ^ 3) = 280 * Z ^ 6 := by ring
-  rw [hr] at hprod
-  dsimp only [Z] at *
-  omega
+    unfold phpAxioms cnfToPolySystem; rw [List.length_map]
+    exact Nat.le_trans (cnf_length_le_cnfSize (phpCNF n)) (cnfSize_phpCNF_le n)
+  exact Nat.le_trans hsz (php_lin_bound_arith n _ _ hspec.1 hax_len)
 
 /-! ### Part 1C: Degree-0 `NS` / `IPS_LIN` / `IPS` Refutations of Odd-Charge `Tseitin` over `ZMod 2` -/
 
@@ -1823,7 +1836,9 @@ private theorem sum_parityClausesAux_zmod2 {S : Type} [CommRing S] {n : Nat}
         (clauseToCircuit (ZMod 2) c).evalHom ι x).sum) =
         (if target then 1 else 0) + (vs.map x).sum
   | [], target => by
-      cases target <;> simp [parityClausesAux, evalHom_clauseToCircuit]
+      cases target <;>
+        simp only [parityClausesAux, List.map_nil, List.map_cons, List.sum_nil, List.sum_cons,
+          evalHom_clauseToCircuit, List.prod_nil, add_zero, Bool.false_eq_true, ↓reduceIte]
   | v :: vs, target => by
       simp only [parityClausesAux, List.map_append, List.sum_append, List.map_map]
       have h1 : (((parityClausesAux vs (!target)).map
@@ -1832,14 +1847,16 @@ private theorem sum_parityClausesAux_zmod2 {S : Type} [CommRing S] {n : Nat}
             (clauseToCircuit (ZMod 2) c).evalHom ι x).sum) := by
         rw [list_mul_sum_fn]
         apply congrArg List.sum; apply List.map_congr_left; intro c _
-        simp [Function.comp_def, evalHom_clauseToCircuit]
+        simp only [Function.comp_def, evalHom_clauseToCircuit, List.map_cons, List.prod_cons,
+          Bool.false_eq_true, ↓reduceIte]
       have h2 : (((parityClausesAux vs target).map
           ((fun c => (clauseToCircuit (ZMod 2) c).evalHom ι x) ∘ fun c => ⟨v, true⟩ :: c)).sum) =
           (1 + x v) * (((parityClausesAux vs target).map fun c =>
             (clauseToCircuit (ZMod 2) c).evalHom ι x).sum) := by
         rw [list_mul_sum_fn]
         apply congrArg List.sum; apply List.map_congr_left; intro c _
-        simp [Function.comp_def, evalHom_clauseToCircuit, zmod2_one_sub ι (x v)]
+        simp only [Function.comp_def, evalHom_clauseToCircuit, List.map_cons, List.prod_cons,
+          ↓reduceIte, zmod2_one_sub ι (x v)]
       rw [h1, h2, sum_parityClausesAux_zmod2 ι x vs (!target),
         sum_parityClausesAux_zmod2 ι x vs target, List.map_cons, List.sum_cons]
       let r := (vs.map x).sum
@@ -1867,14 +1884,15 @@ private theorem sum_finRange_two_hits_zmod2 {S : Type} [CommRing S] {V : Nat}
     by_cases h1 : v = u₁
     · subst h1
       have h2 : ¬ (u₂ = v) := fun h => hne h.symm
-      simp [hne, h2]
+      simp only [hne, h2, Bool.or_false, decide_true, decide_false, ↓reduceIte, add_zero]
     · by_cases h2 : v = u₂
       · subst h2
         have h1' : ¬ (u₁ = v) := fun h => h1 h.symm
-        simp [h1, h1']
+        simp only [h1, h1', Bool.false_or, decide_true, decide_false, ↓reduceIte, zero_add]
       · have h1' : ¬ (u₁ = v) := fun h => h1 h.symm
         have h2' : ¬ (u₂ = v) := fun h => h2 h.symm
-        simp [h1, h2, h1', h2']
+        simp only [h1, h2, h1', h2', Bool.false_or, decide_false, Bool.false_eq_true, ↓reduceIte,
+          add_zero]
   have hsingle : ∀ u : Fin V,
       ((List.finRange V).map fun v => if v = u then val else 0).sum = val := by
     intro u
@@ -1882,17 +1900,18 @@ private theorem sum_finRange_two_hits_zmod2 {S : Type} [CommRing S] {V : Nat}
         (xs.map fun v => if v = u then val else 0).sum = if u ∈ xs then val else 0 := by
       intro xs
       induction xs with
-      | nil => intro _; simp
+      | nil => intro _; simp only [List.map_nil, List.sum_nil, List.not_mem_nil, ↓reduceIte]
       | cons w ws ih =>
           intro hnd
           rw [List.nodup_cons] at hnd
           rw [List.map_cons, List.sum_cons, ih hnd.2]
           by_cases hwu : w = u
-          · subst hwu; simp [hnd.1]
+          · subst hwu
+            simp only [↓reduceIte, hnd.1, List.mem_cons, true_or, add_zero]
           · have hne' : u ≠ w := fun h => hwu h.symm
-            simp [hwu, hne']
+            simp only [hwu, ↓reduceIte, List.mem_cons, hne', false_or, zero_add]
     rw [hgen (List.finRange V) (List.nodup_finRange V)]
-    simp [List.mem_finRange]
+    simp only [List.mem_finRange, ↓reduceIte]
   rw [hsplit, list_sum_add_fn, hsingle u₁, hsingle u₂, zmod2_add_self ι val]
 
 private theorem sum_xorList_zmod2 {S : Type} [CommRing S] {α : Type}
@@ -1904,7 +1923,9 @@ private theorem sum_xorList_zmod2 {S : Type} [CommRing S] {α : Type}
   | x :: xs => by
       rw [List.map_cons, List.sum_cons, sum_xorList_zmod2 ι f xs, DAGResolutionWidthSize.xorList]
       have h11 := zmod2_add_self ι (1 : S)
-      cases f x <;> cases DAGResolutionWidthSize.xorList f xs <;> simp [h11]
+      cases f x <;> cases DAGResolutionWidthSize.xorList f xs <;>
+        simp only [Bool.bne_false, Bool.bne_true, Bool.not_false, Bool.not_true,
+          Bool.false_eq_true, ↓reduceIte, zero_add, add_zero, h11]
 
 /-- Explicit degree-`0` Hilbert Nullstellensatz refutation (`NSProof (ZMod 2)`) of any odd-charge
 Tseitin formula `tseitinCNF G charge`: every clause multiplier is the constant polynomial `1` and
@@ -1921,7 +1942,7 @@ def tseitin_ns_refutation_zmod2 (G : TseitinGraph) (charge : Fin G.numV → Bool
     have hbool : (((List.finRange G.numE).map fun i =>
         SparsePoly.evalHom ι ([] : SparsePoly (ZMod 2) G.numE) x * (x i ^ 2 - x i)).sum) = 0 := by
       apply List.sum_eq_zero; intro u hu; obtain ⟨i, _, rfl⟩ := List.mem_map.mp hu
-      simp [SparsePoly.evalHom]
+      simp only [SparsePoly.evalHom, List.map_nil, List.sum_nil, zero_mul]
     rw [hbool, add_zero]
     let rep : List (SparsePoly (ZMod 2) G.numE) :=
       List.replicate axioms.length ([(1, [])] : SparsePoly (ZMod 2) G.numE)
@@ -1935,9 +1956,12 @@ def tseitin_ns_refutation_zmod2 (G : TseitinGraph) (charge : Fin G.numV → Bool
             (rep[j.val]'(by dsimp only [rep]; rw [List.length_replicate]; exact j.isLt)) x *
             (axioms[j.val]'j.isLt).evalHom ι x) =
           axioms.map (fun C => C.evalHom ι x) := by
-        apply List.ext_getElem (by simp)
-        intro j hj1 hj2
-        simp [rep, SparsePoly.evalHom]
+        apply List.ext_getElem
+        · simp only [List.length_map, List.length_finRange]
+        · intro j hj1 _
+          simp only [rep, List.getElem_map, List.getElem_finRange, List.getElem_replicate,
+            Fin.val_cast, SparsePoly.evalHom, List.map_singleton, List.map_nil, List.prod_nil,
+            List.sum_singleton, map_one, one_mul]
       rw [hmap]
       unfold axioms cnfToPolySystem
       rw [List.map_map]; rfl
@@ -1947,7 +1971,7 @@ def tseitin_ns_refutation_zmod2 (G : TseitinGraph) (charge : Fin G.numV → Bool
         ((xs.flatMap g).map h).sum = (xs.map fun a => ((g a).map h).sum).sum := by
       intro α β xs g h
       induction xs with
-      | nil => simp
+      | nil => rfl
       | cons a as ih => rw [List.flatMap_cons, List.map_append, List.sum_append, List.map_cons,
           List.sum_cons, ih]
     rw [hflat_sum]
@@ -1961,7 +1985,7 @@ def tseitin_ns_refutation_zmod2 (G : TseitinGraph) (charge : Fin G.numV → Bool
     have hch : (((List.finRange G.numV).map fun v => if charge v then (1 : S) else 0).sum) = 1 := by
       rw [sum_xorList_zmod2 ι charge (List.finRange G.numV)]
       unfold totalCharge at hodd
-      rw [hodd]; simp
+      rw [hodd]; rfl
     have hedges : (((List.finRange G.numV).map fun v => ((incEdges G v).map x).sum).sum) = 0 := by
       have hfilter_sum : ∀ (v : Fin G.numV),
           ((incEdges G v).map x).sum =
@@ -1974,13 +1998,17 @@ def tseitin_ns_refutation_zmod2 (G : TseitinGraph) (charge : Fin G.numV → Bool
               (es.map fun e => if p e then x e else 0).sum := by
           intro es p
           induction es with
-          | nil => simp
+          | nil => rfl
           | cons e es ih =>
               rw [List.filter_cons, List.map_cons, List.sum_cons]
-              cases hp : p e <;> simp [hp, ih]
+              cases hp : p e
+              · simp only [Bool.false_eq_true, ↓reduceIte, ih, zero_add]
+              · simp only [↓reduceIte, List.map_cons, List.sum_cons, ih]
         rw [hf]
         apply congrArg List.sum; apply List.map_congr_left; intro e _
-        by_cases hc : ((G.endpoints e).1 = v || (G.endpoints e).2 = v) = true <;> simp [hc]
+        by_cases hc : ((G.endpoints e).1 = v || (G.endpoints e).2 = v) = true
+        · simp only [hc, decide_true, ↓reduceIte]
+        · simp only [hc, decide_false, Bool.false_eq_true, ↓reduceIte]
       have hcongr : (((List.finRange G.numV).map fun v => ((incEdges G v).map x).sum)) =
           (((List.finRange G.numV).map fun v =>
             ((List.finRange G.numE).map fun e =>
@@ -1997,7 +2025,11 @@ def tseitin_ns_refutation_zmod2 (G : TseitinGraph) (charge : Fin G.numV → Bool
 private theorem parityClausesAux_length_le_pow2 {n : Nat} :
     ∀ (vs : List (Fin n)) (target : Bool),
       (parityClausesAux vs target).length ≤ 2 ^ vs.length
-  | [], target => by cases target <;> simp [parityClausesAux]
+  | [], target => by
+      cases target
+      · simp only [parityClausesAux, Bool.false_eq_true, ↓reduceIte, List.length_nil, Nat.zero_le]
+      · simp only [parityClausesAux, ↓reduceIte, List.length_singleton, List.length_nil,
+          Nat.pow_zero, Nat.le_refl]
   | v :: vs, target => by
       simp only [parityClausesAux, List.length_append, List.length_map, List.length_cons,
         Nat.pow_succ]
@@ -2027,14 +2059,15 @@ private theorem gridTseitin_clause_and_cnfSize_le (m : Nat) (hm : 2 ≤ m) :
       induction vs with
       | nil =>
           intro t d hd
-          cases t <;> simp [parityClausesAux] at hd
-          subst hd; simp
+          cases t with
+          | false => exact False.elim (List.not_mem_nil hd)
+          | true => simp only [parityClausesAux, ↓reduceIte, List.mem_singleton] at hd; subst hd; rfl
       | cons u us ih =>
           intro t d hd
           simp only [parityClausesAux, List.mem_append, List.mem_map] at hd
           rcases hd with ⟨d₀, hd₀, rfl⟩ | ⟨d₀, hd₀, rfl⟩
-          · have := ih (!t) d₀ hd₀; simp; omega
-          · have := ih t d₀ hd₀; simp; omega
+          · exact Nat.succ_le_succ (ih (!t) d₀ hd₀)
+          · exact Nat.succ_le_succ (ih t d₀ hd₀)
     exact Nat.le_trans (haux _ _ c hcv) (grid4_maxDeg_le_8 m hm v)
   have hlen : (gridTseitinCNF m hm).length ≤ 256 * m ^ 4 := by
     unfold gridTseitinCNF tseitinCNF
@@ -2088,14 +2121,15 @@ theorem ips_proves_gridTseitin_poly_size (m : Nat) (hm : 2 ≤ m) :
         3 SparsePoly.symbolSize (fun p hp => by
           rw [List.mem_replicate] at hp
           rcases hp with ⟨_, rfl⟩
-          simp [SparsePoly.symbolSize])
+          simp only [SparsePoly.symbolSize, List.map_singleton, List.sum_singleton, List.length_nil]
+          decide)
       rw [List.length_replicate] at hc; omega
     have h2 : (((List.finRange (grid4Graph m hm).numE).map fun _ =>
         SparsePoly.symbolSize ([] : SparsePoly (ZMod 2) (grid4Graph m hm).numE)).sum) ≤
         (grid4Graph m hm).numE := by
       have hc := list_sum_le_const_mul (List.finRange (grid4Graph m hm).numE) 1
         (fun _ => SparsePoly.symbolSize ([] : SparsePoly (ZMod 2) (grid4Graph m hm).numE))
-        (fun _ _ => by simp [SparsePoly.symbolSize])
+        (fun _ _ => by simp only [SparsePoly.symbolSize, List.map_nil, List.sum_nil, Nat.zero_le])
       rw [List.length_finRange] at hc; omega
     omega
   obtain ⟨πL, πI, hL, hI⟩ := ips_p_simulates_ns πN
@@ -2112,54 +2146,93 @@ theorem ips_proves_gridTseitin_poly_size (m : Nat) (hm : 2 ≤ m) :
 
 /-! ### Part 1D: Unconditional Exponential Separations over `TreeRes`, `DAGRes`, & `AC⁰`-Frege -/
 
+private theorem php_not_p_simulated (S T : CNFProofSystem) (B e : Nat)
+    (hup : ∀ n : Nat, ∃ π : T.Proof (phpCNF n),
+      T.size π + cnfSize (phpCNF n) + (n + 1) * n + 2 ≤ B * (n + 2) ^ e)
+    (hlb : ∀ c k : Nat, ∃ n : Nat, ∀ π : S.Proof (phpCNF n),
+      c * B ^ k * (n + 2) ^ (e * k) < S.size π) :
+    ¬ PSimulates S T := by
+  intro ⟨c, k, hsim⟩
+  obtain ⟨n, hn⟩ := hlb c k
+  obtain ⟨πT, hπT⟩ := hup n
+  obtain ⟨πS, hπS⟩ := hsim πT
+  have hpow : c * (T.size πT + cnfSize (phpCNF n) + (n + 1) * n + 2) ^ k ≤
+      c * B ^ k * (n + 2) ^ (e * k) := by
+    calc c * (T.size πT + cnfSize (phpCNF n) + (n + 1) * n + 2) ^ k
+        ≤ c * (B * (n + 2) ^ e) ^ k := Nat.mul_le_mul_left c (Nat.pow_le_pow_left hπT k)
+      _ = c * B ^ k * (n + 2) ^ (e * k) := by rw [Nat.mul_pow, ← Nat.pow_mul, Nat.mul_assoc]
+  have := hn πS
+  omega
+
+private theorem php_var_le_cube (n : Nat) : (n + 1) * n + 2 ≤ 3 * (n + 2) ^ 3 := by
+  have hr : 3 * (n + 2) ^ 3 = 3 * (n * n * n) + 18 * (n * n) + 36 * n + 24 := by ring
+  have hl : (n + 1) * n + 2 = n * n + n + 2 := by ring
+  omega
+
+private theorem php_ips_total_le (n : Nat) :
+    ∃ π : (ipsCNFSystem Rat).Proof (phpCNF n),
+      (ipsCNFSystem Rat).size π + cnfSize (phpCNF n) + (n + 1) * n + 2 ≤ 56 * (n + 2) ^ 3 := by
+  obtain ⟨πI, hπI⟩ := ips_proves_php_poly_size n
+  have hcs := cnfSize_phpCNF_le n
+  have hn3 := php_var_le_cube n
+  exact ⟨πI, by dsimp only [ipsCNFSystem]; omega⟩
+
+private theorem php_lin_total_le (n : Nat) :
+    ∃ π : (linearIPSCNFSystem Rat).Proof (phpCNF n),
+      (linearIPSCNFSystem Rat).size π + cnfSize (phpCNF n) + (n + 1) * n + 2 ≤ 520 * (n + 2) ^ 6 := by
+  obtain ⟨πL, hπL⟩ := linearIPS_proves_php_poly_size n
+  have hcs := cnfSize_phpCNF_le n
+  have hn3 := php_var_le_cube n
+  have hZ := Nat.pow_le_pow_right (by omega : 1 ≤ n + 2) (by decide : 3 ≤ 6)
+  exact ⟨πL, by dsimp only [linearIPSCNFSystem]; omega⟩
+
 /-- **Unconditional Non-Simulation of `IPS Rat` and `IPS_LIN Rat` by Tree Resolution:**
 `treeResSystem` cannot `p`-simulate `ipsCNFSystem Rat` or `linearIPSCNFSystem Rat`, witnessed by
 the `O(n^3)` `IPS` refutations vs. `2 ^ n` tree-resolution lower bound on `phpCNF n`. -/
 theorem treeRes_cannot_p_simulate_ips_rat :
     ¬ PSimulates treeResSystem (ipsCNFSystem Rat) ∧
-    ¬ PSimulates treeResSystem (linearIPSCNFSystem Rat) := by
-  constructor
-  · intro ⟨c, k, hsim⟩
-    obtain ⟨n, _, hn⟩ := exp_dominates_poly (3 * k) (c * 56 ^ k)
-    obtain ⟨πI, hπI⟩ := ips_proves_php_poly_size n
-    obtain ⟨πT, hπT⟩ := hsim πI
-    dsimp only [treeResSystem, ipsCNFSystem] at hπT
-    have hcs := cnfSize_phpCNF_le n
-    have hbase : πI.size + cnfSize (phpCNF n) + (n + 1) * n + 2 ≤ 56 * (n + 2) ^ 3 := by
-      have hn3 : (n + 1) * n + 2 ≤ 3 * (n + 2) ^ 3 := by
-        have hr : 3 * (n + 2) ^ 3 = 3 * (n * n * n) + 18 * (n * n) + 36 * n + 24 := by ring
-        have hl : (n + 1) * n + 2 = n * n + n + 2 := by ring
-        omega
-      omega
-    have hpow : c * (πI.size + cnfSize (phpCNF n) + (n + 1) * n + 2) ^ k ≤
-        c * 56 ^ k * (n + 2) ^ (3 * k) := by
-      calc c * (πI.size + cnfSize (phpCNF n) + (n + 1) * n + 2) ^ k
-          ≤ c * (56 * (n + 2) ^ 3) ^ k := Nat.mul_le_mul_left c (Nat.pow_le_pow_left hbase k)
-        _ = c * 56 ^ k * (n + 2) ^ (3 * k) := by
-            rw [Nat.mul_pow, ← Nat.pow_mul, Nat.mul_assoc]
-    have hlb := (php_tree_resolution_exp_lower_bound n πT.tree πT.valid πT.root_nil).2.2
-    omega
-  · intro ⟨c, k, hsim⟩
-    obtain ⟨n, _, hn⟩ := exp_dominates_poly (6 * k) (c * 520 ^ k)
-    obtain ⟨πL, hπL⟩ := linearIPS_proves_php_poly_size n
-    obtain ⟨πT, hπT⟩ := hsim πL
-    dsimp only [treeResSystem, linearIPSCNFSystem] at hπT
-    have hcs := cnfSize_phpCNF_le n
-    have hZ3_le_Z6 : (n + 2) ^ 3 ≤ (n + 2) ^ 6 :=
-      Nat.pow_le_pow_right (by omega) (by decide)
-    have hbase : πL.size + cnfSize (phpCNF n) + (n + 1) * n + 2 ≤ 520 * (n + 2) ^ 6 := by
-      have hn3 : (n + 1) * n + 2 ≤ 3 * (n + 2) ^ 3 := by
-        have hr : 3 * (n + 2) ^ 3 = 3 * (n * n * n) + 18 * (n * n) + 36 * n + 24 := by ring
-        have hl : (n + 1) * n + 2 = n * n + n + 2 := by ring
-        omega
-      omega
-    have hpow : c * (πL.size + cnfSize (phpCNF n) + (n + 1) * n + 2) ^ k ≤
-        c * 520 ^ k * (n + 2) ^ (6 * k) := by
-      calc c * (πL.size + cnfSize (phpCNF n) + (n + 1) * n + 2) ^ k
-          ≤ c * (520 * (n + 2) ^ 6) ^ k := Nat.mul_le_mul_left c (Nat.pow_le_pow_left hbase k)
-        _ = c * 520 ^ k * (n + 2) ^ (6 * k) := by
-            rw [Nat.mul_pow, ← Nat.pow_mul, Nat.mul_assoc]
-    have hlb := (php_tree_resolution_exp_lower_bound n πT.tree πT.valid πT.root_nil).2.2
+    ¬ PSimulates treeResSystem (linearIPSCNFSystem Rat) :=
+  let hlb (B e c k : Nat) : ∃ n : Nat, ∀ π : treeResSystem.Proof (phpCNF n),
+      c * B ^ k * (n + 2) ^ (e * k) < treeResSystem.size π := by
+    obtain ⟨n, _, hn⟩ := exp_dominates_poly (e * k) (c * B ^ k)
+    exact ⟨n, fun π => lt_of_lt_of_le hn
+      (php_tree_resolution_exp_lower_bound n π.tree π.valid π.root_nil).2.2⟩
+  ⟨php_not_p_simulated _ _ 56 3 php_ips_total_le (hlb 56 3),
+   php_not_p_simulated _ _ 520 6 php_lin_total_le (hlb 520 6)⟩
+
+private theorem gridTseitin_arith_bound (r c k sz csz ne : Nat)
+    (hsz : sz ≤ 2 ^ 20 * (64 * (r + 2)) ^ 8)
+    (hcsz : csz ≤ 2304 * (64 * (r + 2)) ^ 4)
+    (hne : ne ≤ 4 * (64 * (r + 2)) ^ 4) :
+    c * (sz + csz + ne + 2) ^ k ≤ c * (2 ^ 21 * 64 ^ 8) ^ k * (r + 2) ^ (8 * k) ∧
+    2 ^ r ≤ 2 ^ ((64 * (r + 2)) ^ 2 / 4096) := by
+  let m := 64 * (r + 2)
+  have hm : 2 ≤ m := by dsimp only [m]; omega
+  have hm4_m8 : m ^ 4 ≤ m ^ 8 := Nat.pow_le_pow_right (by omega) (by decide)
+  have hm8_pos : 1 ≤ m ^ 8 := Nat.one_le_pow 8 m (by omega)
+  have hbase : sz + csz + ne + 2 ≤ 2 ^ 21 * m ^ 8 := by
+    have hconst : 2 ^ 20 + 2304 + 4 + 2 ≤ 2 ^ 21 := by decide
+    have h1 := Nat.mul_le_mul_left 2304 hm4_m8
+    have h2 := Nat.mul_le_mul_left 4 hm4_m8
+    change sz ≤ 2 ^ 20 * m ^ 8 at hsz
+    change csz ≤ 2304 * m ^ 4 at hcsz
+    change ne ≤ 4 * m ^ 4 at hne
+    calc sz + csz + ne + 2
+        ≤ 2 ^ 20 * m ^ 8 + 2304 * m ^ 8 + 4 * m ^ 8 + 2 * m ^ 8 := by omega
+      _ = (2 ^ 20 + 2304 + 4 + 2) * m ^ 8 := by ring
+      _ ≤ 2 ^ 21 * m ^ 8 := Nat.mul_le_mul_right _ hconst
+  have hm8_eq : m ^ 8 = 64 ^ 8 * (r + 2) ^ 8 := by dsimp only [m]; rw [Nat.mul_pow]
+  refine ⟨?_, ?_⟩
+  · calc c * (sz + csz + ne + 2) ^ k
+        ≤ c * (2 ^ 21 * m ^ 8) ^ k := Nat.mul_le_mul_left c (Nat.pow_le_pow_left hbase k)
+      _ = c * (2 ^ 21 * 64 ^ 8 * (r + 2) ^ 8) ^ k := by rw [hm8_eq, ← Nat.mul_assoc]
+      _ = c * (2 ^ 21 * 64 ^ 8) ^ k * (r + 2) ^ (8 * k) := by
+          rw [Nat.mul_pow, ← Nat.pow_mul, Nat.mul_assoc]
+  · apply Nat.pow_le_pow_right (by decide)
+    have hm2 : m ^ 2 = 4096 * (r + 2) ^ 2 := by dsimp only [m]; ring
+    change r ≤ m ^ 2 / 4096
+    rw [hm2, Nat.mul_div_cancel_left _ (by decide)]
+    have hsq : (r + 2) ^ 2 = r * r + 4 * r + 4 := by ring
     omega
 
 /-- **Unconditional Non-Simulation of `NS`, `IPS_LIN`, and `IPS` over `ZMod 2` by `DAGRes`:**
@@ -2175,39 +2248,16 @@ theorem dagRes_cannot_p_simulate_ips_zmod2 :
         ∃ π : S.Proof (gridTseitinCNF m hm), S.size π ≤ 2 ^ 20 * m ^ 8) →
       ¬ PSimulates dagResSystem S := by
     intro S hpoly ⟨c, k, hsim⟩
-    obtain ⟨r, hr2, hr_exp⟩ := exp_dominates_poly (8 * k) (c * (2 ^ 21 * 64 ^ 8) ^ k)
+    obtain ⟨r, _, hr_exp⟩ := exp_dominates_poly (8 * k) (c * (2 ^ 21 * 64 ^ 8) ^ k)
     let m := 64 * (r + 2)
     have hm : 2 ≤ m := by dsimp only [m]; omega
     obtain ⟨πS, hπS⟩ := hpoly m hm
     obtain ⟨_, hcsz, hnumE⟩ := gridTseitin_clause_and_cnfSize_le m hm
     obtain ⟨πD, hπD⟩ := hsim πS
-    have hm4_m8 : m ^ 4 ≤ m ^ 8 := Nat.pow_le_pow_right (by omega) (by decide)
-    have hm8_pos : 1 ≤ m ^ 8 := Nat.one_le_pow 8 m (by omega)
-    have hbase : S.size πS + cnfSize (gridTseitinCNF m hm) + (grid4Graph m hm).numE + 2 ≤
-        2 ^ 21 * m ^ 8 := by
-      have hconst : 2 ^ 20 + 2304 + 4 + 2 ≤ 2 ^ 21 := by decide
-      calc S.size πS + cnfSize (gridTseitinCNF m hm) + (grid4Graph m hm).numE + 2
-          ≤ 2 ^ 20 * m ^ 8 + 2304 * m ^ 8 + 4 * m ^ 8 + 2 * m ^ 8 := by omega
-        _ = (2 ^ 20 + 2304 + 4 + 2) * m ^ 8 := by ring
-        _ ≤ 2 ^ 21 * m ^ 8 := Nat.mul_le_mul_right _ hconst
-    have hm8_eq : m ^ 8 = 64 ^ 8 * (r + 2) ^ 8 := by
-      dsimp only [m]; rw [Nat.mul_pow]
-    have hup : c * (S.size πS + cnfSize (gridTseitinCNF m hm) + (grid4Graph m hm).numE + 2) ^ k ≤
-        c * (2 ^ 21 * 64 ^ 8) ^ k * (r + 2) ^ (8 * k) := by
-      calc c * (S.size πS + cnfSize (gridTseitinCNF m hm) + (grid4Graph m hm).numE + 2) ^ k
-          ≤ c * (2 ^ 21 * m ^ 8) ^ k := Nat.mul_le_mul_left c (Nat.pow_le_pow_left hbase k)
-        _ = c * (2 ^ 21 * 64 ^ 8 * (r + 2) ^ 8) ^ k := by rw [hm8_eq, ← Nat.mul_assoc]
-        _ = c * (2 ^ 21 * 64 ^ 8) ^ k * (r + 2) ^ (8 * k) := by
-            rw [Nat.mul_pow, ← Nat.pow_mul, Nat.mul_assoc]
-    have hdiv : r ≤ m ^ 2 / 4096 := by
-      have hm2 : m ^ 2 = 4096 * (r + 2) ^ 2 := by dsimp only [m]; ring
-      rw [hm2, Nat.mul_div_cancel_left _ (by decide)]
-      have hsq : (r + 2) ^ 2 = r * r + 4 * r + 4 := by ring
-      omega
-    have hpow2 : 2 ^ r ≤ 2 ^ (m ^ 2 / 4096) := Nat.pow_le_pow_right (by decide) hdiv
+    obtain ⟨hup, hpow2⟩ := gridTseitin_arith_bound r c k _ _ _ hπS hcsz hnumE
     have hlb := gridTseitin_dag_resolution_lower_bound m hm πD
-    change πD.size ≤ _ at hπD
-    omega
+    exact absurd hlb (Nat.not_le_of_lt (Nat.lt_of_le_of_lt (Nat.le_trans hπD hup)
+      (Nat.lt_of_lt_of_le hr_exp hpow2)))
   refine ⟨hnot _ (fun m hm => ?_), hnot _ (fun m hm => (ips_proves_gridTseitin_poly_size m hm).2.1),
     hnot _ (fun m hm => (ips_proves_gridTseitin_poly_size m hm).2.2)⟩
   obtain ⟨πN, hπN⟩ := (ips_proves_gridTseitin_poly_size m hm).1
@@ -2223,52 +2273,15 @@ or `linearIPSCNFSystem Rat`, combining our `O(n^3)` `IPS` refutation of `phpCNF 
 exponential `AC⁰`-Frege lower bound of `PNP.AC0FregePHPLowerBound`. -/
 theorem ac0Frege_cannot_p_simulate_ips_rat (d : Nat) :
     ¬ PSimulates (ac0PKFregeSystem d) (ipsCNFSystem Rat) ∧
-    ¬ PSimulates (ac0PKFregeSystem d) (linearIPSCNFSystem Rat) := by
-  constructor
-  · intro ⟨c, k, hsim⟩
+    ¬ PSimulates (ac0PKFregeSystem d) (linearIPSCNFSystem Rat) :=
+  ⟨php_not_p_simulated _ _ 56 3 php_ips_total_le (fun c k => by
     obtain ⟨n, _, hn⟩ := PNP.AC0FregePHPLowerBound.ac0_frege_php_superpoly_lower_bound
       d (3 * k) (c * 56 ^ k)
-    obtain ⟨πI, hπI⟩ := ips_proves_php_poly_size n
-    obtain ⟨πA, hπA⟩ := hsim πI
-    dsimp only [ac0PKFregeSystem, ipsCNFSystem] at hπA
-    have hcs := cnfSize_phpCNF_le n
-    have hbase : πI.size + cnfSize (phpCNF n) + (n + 1) * n + 2 ≤ 56 * (n + 2) ^ 3 := by
-      have hn3 : (n + 1) * n + 2 ≤ 3 * (n + 2) ^ 3 := by
-        have hr : 3 * (n + 2) ^ 3 = 3 * (n * n * n) + 18 * (n * n) + 36 * n + 24 := by ring
-        have hl : (n + 1) * n + 2 = n * n + n + 2 := by ring
-        omega
-      omega
-    have hpow : c * (πI.size + cnfSize (phpCNF n) + (n + 1) * n + 2) ^ k ≤
-        c * 56 ^ k * (n + 2) ^ (3 * k) := by
-      calc c * (πI.size + cnfSize (phpCNF n) + (n + 1) * n + 2) ^ k
-          ≤ c * (56 * (n + 2) ^ 3) ^ k := Nat.mul_le_mul_left c (Nat.pow_le_pow_left hbase k)
-        _ = c * 56 ^ k * (n + 2) ^ (3 * k) := by
-            rw [Nat.mul_pow, ← Nat.pow_mul, Nat.mul_assoc]
-    have hlb := hn πA
-    omega
-  · intro ⟨c, k, hsim⟩
+    exact ⟨n, hn⟩),
+   php_not_p_simulated _ _ 520 6 php_lin_total_le (fun c k => by
     obtain ⟨n, _, hn⟩ := PNP.AC0FregePHPLowerBound.ac0_frege_php_superpoly_lower_bound
       d (6 * k) (c * 520 ^ k)
-    obtain ⟨πL, hπL⟩ := linearIPS_proves_php_poly_size n
-    obtain ⟨πA, hπA⟩ := hsim πL
-    dsimp only [ac0PKFregeSystem, linearIPSCNFSystem] at hπA
-    have hcs := cnfSize_phpCNF_le n
-    have hZ3_le_Z6 : (n + 2) ^ 3 ≤ (n + 2) ^ 6 :=
-      Nat.pow_le_pow_right (by omega) (by decide)
-    have hbase : πL.size + cnfSize (phpCNF n) + (n + 1) * n + 2 ≤ 520 * (n + 2) ^ 6 := by
-      have hn3 : (n + 1) * n + 2 ≤ 3 * (n + 2) ^ 3 := by
-        have hr : 3 * (n + 2) ^ 3 = 3 * (n * n * n) + 18 * (n * n) + 36 * n + 24 := by ring
-        have hl : (n + 1) * n + 2 = n * n + n + 2 := by ring
-        omega
-      omega
-    have hpow : c * (πL.size + cnfSize (phpCNF n) + (n + 1) * n + 2) ^ k ≤
-        c * 520 ^ k * (n + 2) ^ (6 * k) := by
-      calc c * (πL.size + cnfSize (phpCNF n) + (n + 1) * n + 2) ^ k
-          ≤ c * (520 * (n + 2) ^ 6) ^ k := Nat.mul_le_mul_left c (Nat.pow_le_pow_left hbase k)
-        _ = c * 520 ^ k * (n + 2) ^ (6 * k) := by
-            rw [Nat.mul_pow, ← Nat.pow_mul, Nat.mul_assoc]
-    have hlb := hn πA
-    omega
+    exact ⟨n, hn⟩)⟩
 
 /-! ## Section 2: Grochow–Pitassi Polynomial-Size `IPS` Simulation of `FregeProof` & `EF` -/
 
@@ -2597,22 +2610,23 @@ theorem initBaseBoolBuilder_spec {R S : Type} [CommRing R] [CommRing S] {n : Nat
         · intro k hk
           cases k with
           | zero =>
-              simpa [List.getD_eq_getElem?_getD] using hdw_i.mono htl.1
+              rw [List.getD_eq_getElem?_getD, List.getElem?_cons_zero]
+              exact hdw_i.mono htl.1
           | succ k' =>
               have hk' : k' < is.length := Nat.lt_of_succ_lt_succ hk
-              simpa [List.getD_eq_getElem?_getD] using htl.2.2.2 k' hk'
+              rw [List.getD_eq_getElem?_getD, List.getElem?_cons_succ]
+              exact htl.2.2.2 k' hk'
   have hbase₀ : ∀ u : Fin n, PureWire axioms ι x b₀ (3 + u.val) (x u) := fun u => by
-    refine ⟨by rw [hb₀.2.1]; omega, (hb₀.2.2.1 u).1, ?_⟩
+    refine ⟨by rw [hb₀.2.1]; exact Nat.add_lt_add_left u.isLt 3, (hb₀.2.2.1 u).1, ?_⟩
     rw [hb₀.2.2.2 ι (ipsEvalAx axioms ι x) u]
     dsimp only [ipsEvalAx, ipsAxiomSub]
-    simp [u.isLt, AlgCircuit.evalHom, AlgCircuit.var, evalAlgGates, evalAlgGate]
+    simp only [u.isLt, ↓reduceDIte, AlgCircuit.evalHom_var]
   have hr := haux (List.finRange n) hb₀.1 (by rw [hb₀.2.1]) hbase₀
   dsimp only [initBaseBoolBuilder]
   refine ⟨hb₀.1.mono hr.1, ?_, by rw [hr.2.2.1, List.length_finRange], fun i => ?_⟩
   · rw [hr.2.1, hb₀.2.1, List.length_finRange]; ring
-  · have hi : i.val < (List.finRange n).length := by simp
-    have hbw := hr.2.2.2 i.val hi
-    simpa using hbw
+  · have hbw := hr.2.2.2 i.val (by rw [List.length_finRange]; exact i.isLt)
+    rwa [List.getElem_finRange] at hbw
 
 /-! ### Part 2B: Polynomial-Size `IPS` Simulation of Extended Frege (`EF`) & `FregeProof` -/
 
@@ -2682,7 +2696,7 @@ private theorem fregeFalseVal_clauseToFrege {R S : Type} [CommRing R] [CommRing 
     (ι : R →+* S) (x : Fin n → S) :
     ∀ c : Clause n,
       fregeFalseVal (fun i => 1 - x i) (clauseToFrege c) = (clauseToCircuit R c).evalHom ι x
-  | [] => by simp [clauseToFrege, fregeFalseVal, evalHom_clauseToCircuit]
+  | [] => by simp only [clauseToFrege, fregeFalseVal, evalHom_clauseToCircuit, List.map_nil, List.prod_nil]
   | l :: ls => by
       rw [evalHom_clauseToCircuit]
       simp only [clauseToFrege, fregeFalseVal, FregeFormula.neg, litToFrege,
@@ -2703,8 +2717,8 @@ private def emitFregeFormFalse {R : Type} {n N : Nat} {axioms : List (AlgCircuit
 private theorem emitFregeFormFalse_spec {R S : Type} [CommRing R] [CommRing S] {n N : Nat}
     {axioms : List (AlgCircuit R n)} {ι : R →+* S} {x : Fin n → S}
     (dwVars : Fin N → Nat × Nat) (v : Fin N → S) :
-    ∀ (φ : FregeFormula N) {b : IPSBld R axioms} (hs : b.Seeded)
-      (hvars : ∀ u : Fin N, u.val < N → BoolWire axioms ι x b (dwVars u) (v u)),
+    ∀ (φ : FregeFormula N) {b : IPSBld R axioms}, b.Seeded →
+      (∀ u : Fin N, u.val < N → BoolWire axioms ι x b (dwVars u) (v u)) →
       let res := emitFregeFormFalse dwVars b φ
       b.IsPrefix res.1 ∧
       res.1.gates.length + 7 ≤ b.gates.length + 7 * fregeFormSize φ ∧
@@ -2729,9 +2743,9 @@ private theorem emitFregeFormFalse_spec {R S : Type} [CommRing R] [CommRing S] {
 private theorem emitFregeFormFalse_spec_lt {R S : Type} [CommRing R] [CommRing S] {n N : Nat}
     {axioms : List (AlgCircuit R n)} {ι : R →+* S} {x : Fin n → S}
     (dwVars : Fin N → Nat × Nat) (v : Fin N → S) (bound : Nat) :
-    ∀ (φ : FregeFormula N) (hlt : formulaUsesVarsLt bound φ = true)
-      {b : IPSBld R axioms} (hs : b.Seeded)
-      (hvars : ∀ u : Fin N, u.val < bound → BoolWire axioms ι x b (dwVars u) (v u)),
+    ∀ (φ : FregeFormula N), formulaUsesVarsLt bound φ = true →
+      ∀ {b : IPSBld R axioms}, b.Seeded →
+      (∀ u : Fin N, u.val < bound → BoolWire axioms ι x b (dwVars u) (v u)) →
       let res := emitFregeFormFalse dwVars b φ
       b.IsPrefix res.1 ∧
       res.1.gates.length ≤ b.gates.length + 7 * fregeFormSize φ ∧
@@ -2767,8 +2781,10 @@ private theorem efExtValSeq_length {S : Type} [CommRing S] {N : Nat}
     (acc : List S) (defs : List (FregeFormula N)) :
     (efExtValSeq acc defs).length = acc.length + defs.length := by
   induction defs generalizing acc with
-  | nil => simp [efExtValSeq]
-  | cons ψ rest ih => rw [efExtValSeq, ih, List.length_append, List.length_singleton]; simp; omega
+  | nil => rfl
+  | cons ψ rest ih =>
+      rw [efExtValSeq, ih, List.length_append, List.length_singleton, List.length_cons,
+        Nat.add_assoc, Nat.add_comm 1]
 
 private theorem efExtValSeq_prefix {S : Type} [CommRing S] {N : Nat}
     (acc : List S) (defs : List (FregeFormula N)) (k : Nat) (hk : k < acc.length) :
@@ -2776,8 +2792,8 @@ private theorem efExtValSeq_prefix {S : Type} [CommRing S] {N : Nat}
   induction defs generalizing acc with
   | nil => rfl
   | cons ψ rest ih =>
-      rw [efExtValSeq, ih _ (by rw [List.length_append, List.length_singleton]; omega)]
-      simp [List.getD_eq_getElem?_getD, List.getElem?_append_left hk]
+      rw [efExtValSeq, ih _ (Nat.lt_of_lt_of_le hk (by rw [List.length_append]; exact Nat.le_add_right _ _))]
+      exact list_getD_append_left hk
 
 private def emitEFExtDefs {R : Type} {n m : Nat} {axioms : List (AlgCircuit R n)}
     (b : IPSBld R axioms) (dwAcc : List (Nat × Nat)) :
@@ -2790,12 +2806,10 @@ private def emitEFExtDefs {R : Type} {n m : Nat} {axioms : List (AlgCircuit R n)
 private theorem emitEFExtDefs_spec {R S : Type} [CommRing R] [CommRing S] {n m : Nat}
     {axioms : List (AlgCircuit R n)} {ι : R →+* S} {x : Fin n → S} :
     ∀ (defs : List (FregeFormula (n + m))) (idx : Nat)
-      (dwAcc : List (Nat × Nat)) (vAcc : List S) {b : IPSBld R axioms}
-      (hs : b.Seeded)
-      (hlen_dw : dwAcc.length = n + idx)
-      (hlen_v : vAcc.length = n + idx)
-      (hval : extDefsValid n m idx defs = true)
-      (hacc : ∀ k < n + idx, BoolWire axioms ι x b (dwAcc.getD k (1, 0)) (vAcc.getD k 1)),
+      (dwAcc : List (Nat × Nat)) (vAcc : List S) {b : IPSBld R axioms},
+      b.Seeded → dwAcc.length = n + idx → vAcc.length = n + idx →
+      extDefsValid n m idx defs = true →
+      (∀ k < n + idx, BoolWire axioms ι x b (dwAcc.getD k (1, 0)) (vAcc.getD k 1)) →
       let res := emitEFExtDefs b dwAcc defs
       let vFinal : Fin (n + m) → S := fun u => (efExtValSeq vAcc defs).getD u.val 1
       b.IsPrefix res.1 ∧
@@ -2811,7 +2825,7 @@ private theorem emitEFExtDefs_spec {R S : Type} [CommRing R] [CommRing S] {n m :
   | nil =>
       intro idx dwAcc vAcc b _ hlen_dw _ _ hacc
       dsimp only [emitEFExtDefs, efExtValSeq]
-      exact ⟨AlgBuilder.IsPrefix.refl b, by simp, by omega, hacc,
+      exact ⟨AlgBuilder.IsPrefix.refl b, Nat.le_refl _, hlen_dw, hacc,
         fun _ hj => False.elim (Nat.not_lt_zero _ hj)⟩
   | cons ψ rest ih =>
       intro idx dwAcc vAcc b hs hlen_dw hlen_v hval hacc
@@ -2828,25 +2842,22 @@ private theorem emitEFExtDefs_spec {R S : Type} [CommRing R] [CommRing S] {n m :
           BoolWire axioms ι x s.1 (dwAcc'.getD k (1, 0)) (vAcc'.getD k 1) := by
         intro k hk
         by_cases hk_lt : k < n + idx
-        · have h1 : dwAcc'.getD k (1, 0) = dwAcc.getD k (1, 0) := by
-            simp [dwAcc', List.getD_eq_getElem?_getD, List.getElem?_append_left (hlen_dw ▸ hk_lt)]
-          have h2 : vAcc'.getD k 1 = vAcc.getD k 1 := by
-            simp [vAcc', List.getD_eq_getElem?_getD, List.getElem?_append_left (hlen_v ▸ hk_lt)]
-          rw [h1, h2]
+        · rw [list_getD_append_left (hlen_dw ▸ hk_lt), list_getD_append_left (hlen_v ▸ hk_lt)]
           exact (hacc k hk_lt).mono hsψ.1
-        · have hkeq : k = n + idx := by omega
+        · have hkeq : k = n + idx := Nat.le_antisymm (Nat.lt_succ_iff.mp hk) (Nat.not_lt.mp hk_lt)
           subst hkeq
-          have h1 : dwAcc'.getD (n + idx) (1, 0) = s.2 := by
-            simp [dwAcc', List.getD_eq_getElem?_getD, ← hlen_dw]
-          have h2 : vAcc'.getD (n + idx) 1 = fregeFalseVal vCur ψ := by
-            simp [vAcc', List.getD_eq_getElem?_getD, ← hlen_v]
-          rw [h1, h2]
+          rw [show dwAcc'.getD (n + idx) (1, 0) = s.2 from
+              hlen_dw ▸ list_getD_append_singleton_self,
+            show vAcc'.getD (n + idx) 1 = fregeFalseVal vCur ψ from
+              hlen_v ▸ list_getD_append_singleton_self]
           exact hsψ.2.2
       have hih := ih (idx + 1) dwAcc' vAcc' (hs.mono hsψ.1)
-        (by simp [dwAcc', hlen_dw]; omega) (by simp [vAcc', hlen_v]; omega) hval.2 hacc'
+        (by rw [List.length_append, List.length_singleton, hlen_dw, Nat.add_assoc])
+        (by rw [List.length_append, List.length_singleton, hlen_v, Nat.add_assoc])
+        hval.2 hacc'
       refine ⟨hsψ.1.trans hih.1, ?_,
         by have hlen_ih := hih.2.2.1; dsimp only [dwAcc', s] at hlen_ih; simp only [List.length_cons]; omega,
-        fun k hk => hih.2.2.2.1 k (by simp [List.length_cons] at hk; omega), ?_⟩
+        fun k hk => hih.2.2.2.1 k (by simp only [List.length_cons] at hk; omega), ?_⟩
       · have hl1 := hsψ.2.1
         have hl2 := hih.2.1
         dsimp only [dwAcc', s] at hl2
@@ -2856,26 +2867,23 @@ private theorem emitEFExtDefs_spec {R S : Type} [CommRing R] [CommRing S] {n m :
         | zero =>
             have hpref := efExtValSeq_prefix vAcc' rest (n + idx)
               (by rw [List.length_append, List.length_singleton, hlen_v]; omega)
-            have hv0 : vAcc'.getD (n + idx) 1 = fregeFalseVal vCur ψ := by
-              simp [vAcc', List.getD_eq_getElem?_getD, ← hlen_v]
+            have hv0 : vAcc'.getD (n + idx) 1 = fregeFalseVal vCur ψ :=
+              hlen_v ▸ list_getD_append_singleton_self
             simp only [Nat.add_zero, List.getD_cons_zero]
             exact hpref.trans (hv0.trans (fregeFalseVal_congr_lt (v₁ := vCur)
               (v₂ := fun u => (efExtValSeq vAcc' rest).getD u.val 1) (fun u hu => by
                 have hu_v : u.val < vAcc.length := hlen_v ▸ hu
-                have hu_lt : u.val < vAcc'.length := by
-                  dsimp only [vAcc']; rw [List.length_append, List.length_singleton]; omega
+                have hu_lt : u.val < vAcc'.length :=
+                  Nat.lt_of_lt_of_le hu_v (by rw [List.length_append]; exact Nat.le_add_right _ _)
                 have h1 := efExtValSeq_prefix vAcc' rest u.val hu_lt
-                have h2 : vAcc'.getD u.val 1 = vAcc.getD u.val 1 := by
-                  simp [vAcc', List.getD_eq_getElem?_getD, List.getElem?_append_left hu_v]
+                have h2 : vAcc'.getD u.val 1 = vAcc.getD u.val 1 := list_getD_append_left hu_v
                 exact (h1.trans h2).symm)
               ψ hval.1))
         | succ j' =>
             have hj' : j' < rest.length := Nat.lt_of_succ_lt_succ hj
             have heq_idx : n + idx + (j' + 1) = n + (idx + 1) + j' := by omega
-            rw [heq_idx]
-            have hih_j := hih.2.2.2.2 j' hj'
-            dsimp only [vAcc', vCur] at hih_j
-            simpa [List.getD_cons_succ] using hih_j
+            rw [heq_idx, List.getD_cons_succ]
+            exact hih.2.2.2.2 j' hj'
 
 private def findClauseForFrege {n : Nat} : CNF n → FregeFormula n → Clause n
   | [], _ => []
@@ -2888,7 +2896,8 @@ private theorem findClauseForFrege_spec {n : Nat} :
   | c :: cs, φ, h => by
       dsimp only [findClauseForFrege]
       by_cases heq : clauseToFrege c = φ
-      · simp [heq]
+      · simp only [heq, ↓reduceIte, and_true]
+        exact List.mem_cons_self
       · simp only [heq, ↓reduceIte]
         have htl : φ ∈ cs.map clauseToFrege := by
           rcases List.mem_cons.mp h with hhd | hmem
@@ -2903,10 +2912,8 @@ private def emitEFStep {R : Type} [CommRing R] {n m : Nat} (cnf : CNF n)
     (b : IPSBld R (cnfToPolySystem R cnf)) :
     EFStep n m → IPSBld R (cnfToPolySystem R cnf) × Nat
   | .hyp φ => emitCNFClauseY R cnf b (findClauseForFrege cnf φ)
-  | .extFwd i =>
-      if h : i < m then linNeg b (dwVars ⟨n + i, by omega⟩).2 else (b, 0)
-  | .extBwd i =>
-      if h : i < m then linNeg b (dwVars ⟨n + i, by omega⟩).2 else (b, 0)
+  | .extFwd i | .extBwd i =>
+      if h : i < m then linNeg b (dwVars ⟨n + i, Nat.add_lt_add_left h n⟩).2 else (b, 0)
   | .axK φ ψ =>
       let sφ := emitFregeFormFalse dwVars b φ
       let sψ := emitFregeFormFalse dwVars sφ.1 ψ
@@ -2938,7 +2945,7 @@ private def emitEFStep {R : Type} [CommRing R] {n m : Nat} (cnf : CNF n)
       | _ => (b, 0)
 
 private theorem emitEFStep_spec {R S : Type} [CommRing R] [CommRing S] {n m : Nat}
-    (cnf : CNF n) (extDefs : List (FregeFormula (n + m))) (hextLen : extDefs.length = m)
+    (cnf : CNF n) (extDefs : List (FregeFormula (n + m))) (_hextLen : extDefs.length = m)
     (dwVars : Fin (n + m) → Nat × Nat) (ι : R →+* S) (x : Fin n → S)
     (vExt : Fin (n + m) → S)
     (hvBase : ∀ i : Fin n, vExt (Fin.castAdd m i) = 1 - x i)
@@ -2946,7 +2953,7 @@ private theorem emitEFStep_spec {R S : Type} [CommRing R] [CommRing S] {n m : Na
     (prev : List (FregeFormula (n + m))) (prevWires : List Nat)
     {b : IPSBld R (cnfToPolySystem R cnf)} (hs : b.Seeded)
     (hdw : ∀ u : Fin (n + m), BoolWire (cnfToPolySystem R cnf) ι x b (dwVars u) (vExt u))
-    (hpw_len : prevWires.length = prev.length)
+    (_hpw_len : prevWires.length = prev.length)
     (hpw : ∀ idx < prev.length,
       LinWire (cnfToPolySystem R cnf) ι x b (prevWires.getD idx 0)
         (fregeFalseVal vExt (prev.getD idx .falsum)))
@@ -2968,26 +2975,14 @@ private theorem emitEFStep_spec {R S : Type} [CommRing R] [CommRing S] {n m : Na
       unfold ipsEvalAx
       rw [hy.2.2.2.2, ← fregeFalseVal_clauseToFrege (R := R) ι x, hc_eq,
         ← fregeFalseVal_lift (fun i => 1 - x i) vExt hvBase φ]
-  | extFwd i =>
+  | extFwd i | extBwd i =>
       simp only [EFStep.isValid, Bool.and_eq_true] at hval
       have him : i < m := of_decide_eq_true hval.1
       dsimp only [emitEFStep, EFStep.formula]
       simp only [him, ↓reduceDIte]
-      have hn := linNeg_spec hs (hdw ⟨n + i, by omega⟩).bL
+      have hn := linNeg_spec hs (hdw ⟨n + i, Nat.add_lt_add_left him n⟩).bL
       have hpos := fregeFormSize_pos (extDefs.getD i .falsum)
-      refine ⟨hn.1, by rw [hn.2.1]; dsimp [fregeFormSize]; omega,
-        ⟨hn.2.2.lt, hn.2.2.lin, ?_⟩⟩
-      rw [hn.2.2.ev]; dsimp only [fregeFalseVal]
-      have hve := hvExt ⟨i, him⟩
-      dsimp only at hve; rw [← hve]; ring
-  | extBwd i =>
-      simp only [EFStep.isValid, Bool.and_eq_true] at hval
-      have him : i < m := of_decide_eq_true hval.1
-      dsimp only [emitEFStep, EFStep.formula]
-      simp only [him, ↓reduceDIte]
-      have hn := linNeg_spec hs (hdw ⟨n + i, by omega⟩).bL
-      have hpos := fregeFormSize_pos (extDefs.getD i .falsum)
-      refine ⟨hn.1, by rw [hn.2.1]; dsimp [fregeFormSize]; omega,
+      refine ⟨hn.1, by rw [hn.2.1]; dsimp only [fregeFormSize]; omega,
         ⟨hn.2.2.lt, hn.2.2.lin, ?_⟩⟩
       rw [hn.2.2.ev]; dsimp only [fregeFalseVal]
       have hve := hvExt ⟨i, him⟩
@@ -3003,10 +2998,8 @@ private theorem emitEFStep_spec {R S : Type} [CommRing R] [CommRing S] {n m : Na
       have hp2 := hp1.trans (hs1mb.1.trans hsprod.1)
       have hsn := linNeg_spec (hs.mono hp2) hsprod.2.2
       refine ⟨hp2.trans hsn.1, ?_, ⟨hsn.2.2.lt, hsn.2.2.lin, ?_⟩⟩
-      · have hposφ := fregeFormSize_pos φ
-        have hposψ := fregeFormSize_pos ψ
-        have hl1 := hsφ.2.1; have hl2 := hsψ.2.1
-        have hl3 := hs1mb.2.1; have hl4 := hsprod.2.1; have hl5 := hsn.2.1
+      · have := fregeFormSize_pos φ; have := fregeFormSize_pos ψ
+        have := hsφ.2.1; have := hsψ.2.1; have := hs1mb.2.1; have := hsprod.2.1; have := hsn.2.1
         dsimp only [fregeFormSize]; omega
       · rw [hsn.2.2.ev]; dsimp only [fregeFalseVal]; ring
   | axDN φ =>
@@ -3014,8 +3007,7 @@ private theorem emitEFStep_spec {R S : Type} [CommRing R] [CommRing S] {n m : Na
       have hsφ := emitFregeFormFalse_spec dwVars vExt φ hs (fun u _ => hdw u)
       have hsn := linNeg_spec (hs.mono hsφ.1) hsφ.2.2.bL
       refine ⟨hsφ.1.trans hsn.1, ?_, ⟨hsn.2.2.lt, hsn.2.2.lin, ?_⟩⟩
-      · have hposφ := fregeFormSize_pos φ
-        have hl1 := hsφ.2.1; have hl2 := hsn.2.1
+      · have := fregeFormSize_pos φ; have := hsφ.2.1; have := hsn.2.1
         dsimp only [fregeFormSize, FregeFormula.neg]; omega
       · rw [hsn.2.2.ev]; dsimp only [fregeFalseVal, FregeFormula.neg]; ring
   | axS φ ψ χ =>
@@ -3049,13 +3041,10 @@ private theorem emitEFStep_spec {R S : Type} [CommRing R] [CommRing S] {n m : Na
       have hp_nBU_n2 := hs1mU.1.trans (hsbc.1.trans (hs1mUbc.1.trans (hsterm2.1.trans hsneg2.1)))
       have hsadd := linAdd_spec (hsnegBU.2.2.mono hp_nBU_n2) hsneg2.2.2
       refine ⟨hp9.trans (hsneg2.1.trans hsadd.1), ?_, ⟨hsadd.2.2.lt, hsadd.2.2.lin, ?_⟩⟩
-      · have hposφ := fregeFormSize_pos φ
-        have hposψ := fregeFormSize_pos ψ
-        have hposχ := fregeFormSize_pos χ
-        have hl1 := hsφ.2.1; have hl2 := hsψ.2.1; have hl3 := hsχ.2.1
-        have hl4 := hsψχ.2.1; have hl5 := hsU.2.1; have hl6 := hsnegBU.2.1
-        have hl7 := hs1mU.2.1; have hl8 := hsbc.2.1; have hl9 := hs1mUbc.2.1
-        have hl10 := hsterm2.2.1; have hl11 := hsneg2.2.1; have hl12 := hsadd.2.1
+      · have := fregeFormSize_pos φ; have := fregeFormSize_pos ψ; have := fregeFormSize_pos χ
+        have := hsφ.2.1; have := hsψ.2.1; have := hsχ.2.1; have := hsψχ.2.1
+        have := hsU.2.1; have := hsnegBU.2.1; have := hs1mU.2.1; have := hsbc.2.1
+        have := hs1mUbc.2.1; have := hsterm2.2.1; have := hsneg2.2.1; have := hsadd.2.1
         dsimp only [fregeFormSize]; omega
       · rw [hsadd.2.2.ev]; dsimp only [fregeFalseVal]; ring
   | mp i j =>
@@ -3078,9 +3067,7 @@ private theorem emitEFStep_spec {R S : Type} [CommRing R] [CommRing S] {n m : Na
           rw [hgetj] at hLj
           have hsadd := linAdd_spec hLj hsm.2.2
           refine ⟨hsψ.1.trans (hsm.1.trans hsadd.1), ?_, ⟨hsadd.2.2.lt, hsadd.2.2.lin, ?_⟩⟩
-          · have hposψ := fregeFormSize_pos ψ
-            have hl1 := hsψ.2.1; have hl2 := hsm.2.1; have hl3 := hsadd.2.1
-            omega
+          · have := fregeFormSize_pos ψ; have := hsψ.2.1; have := hsm.2.1; have := hsadd.2.1; omega
           · rw [hsadd.2.2.ev]; dsimp only [fregeFalseVal]; ring
 
 private def emitEFSteps {R : Type} [CommRing R] {n m : Nat} (cnf : CNF n)
@@ -3101,13 +3088,13 @@ private theorem emitEFSteps_spec {R S : Type} [CommRing R] [CommRing S] {n m : N
     (hvBase : ∀ i : Fin n, vExt (Fin.castAdd m i) = 1 - x i)
     (hvExt : ∀ k : Fin m, vExt ⟨n + k.val, by omega⟩ = fregeFalseVal vExt (extDefs.getD k.val .falsum)) :
     ∀ (ss : List (EFStep n m)) (prev : List (FregeFormula (n + m))) (prevWires : List Nat)
-      {b : IPSBld R (cnfToPolySystem R cnf)} (hs : b.Seeded)
-      (hdw : ∀ u : Fin (n + m), BoolWire (cnfToPolySystem R cnf) ι x b (dwVars u) (vExt u))
-      (hpw_len : prevWires.length = prev.length)
-      (hpw : ∀ idx < prev.length,
+      {b : IPSBld R (cnfToPolySystem R cnf)}, b.Seeded →
+      (∀ u : Fin (n + m), BoolWire (cnfToPolySystem R cnf) ι x b (dwVars u) (vExt u)) →
+      prevWires.length = prev.length →
+      (∀ idx < prev.length,
         LinWire (cnfToPolySystem R cnf) ι x b (prevWires.getD idx 0)
-          (fregeFalseVal vExt (prev.getD idx .falsum)))
-      (hval : efStepsValid (cnf.map clauseToFrege) extDefs prev ss = true),
+          (fregeFalseVal vExt (prev.getD idx .falsum))) →
+      efStepsValid (cnf.map clauseToFrege) extDefs prev ss = true →
       let res := emitEFSteps cnf extDefs dwVars prev prevWires b ss
       b.IsPrefix res.1 ∧
       res.1.gates.length + 9 * (prev.map fregeFormSize).sum ≤
@@ -3135,27 +3122,27 @@ private theorem emitEFSteps_spec {R S : Type} [CommRing R] [CommRing S] {n m : N
             (fregeFalseVal vExt ((prev ++ [θ]).getD idx .falsum)) := by
         intro idx hidx
         by_cases hlt : idx < prev.length
-        · have h1 : (prevWires ++ [stepOut.2]).getD idx 0 = prevWires.getD idx 0 := by
-            simp [List.getD_eq_getElem?_getD, List.getElem?_append_left (hpw_len ▸ hlt)]
-          have h2 : (prev ++ [θ]).getD idx .falsum = prev.getD idx .falsum := by
-            simp [List.getD_eq_getElem?_getD, List.getElem?_append_left hlt]
-          rw [h1, h2]
+        · rw [list_getD_append_left (hpw_len ▸ hlt), list_getD_append_left hlt]
           exact (hpw idx hlt).mono hstep.1
-        · have heq : idx = prev.length := by simp at hidx; omega
+        · have heq : idx = prev.length := by
+            rw [List.length_append, List.length_singleton] at hidx
+            exact Nat.le_antisymm (Nat.lt_succ_iff.mp hidx) (Nat.not_lt.mp hlt)
           subst heq
-          have h1 : (prevWires ++ [stepOut.2]).getD prev.length 0 = stepOut.2 := by
-            simp [List.getD_eq_getElem?_getD, ← hpw_len]
-          have h2 : (prev ++ [θ]).getD prev.length .falsum = θ := by
-            simp [List.getD_eq_getElem?_getD]
-          rw [h1, h2]
+          rw [show (prevWires ++ [stepOut.2]).getD prev.length 0 = stepOut.2 from
+              hpw_len ▸ list_getD_append_singleton_self,
+            show (prev ++ [θ]).getD prev.length .falsum = θ from
+              list_getD_append_singleton_self]
           exact hstep.2.2
       have hih := ih (prev ++ [θ]) (prevWires ++ [stepOut.2]) (hs.mono hstep.1)
-        (fun u => (hdw u).mono hstep.1) (by simp [hpw_len]) hpw' hval.2
+        (fun u => (hdw u).mono hstep.1)
+        (by simp only [List.length_append, List.length_singleton, hpw_len])
+        hpw' hval.2
       refine ⟨hstep.1.trans hih.1, ?_, hih.2.2.1, hih.2.2.2⟩
       have hl1 := hstep.2.1
       have hl2 := hih.2.1
       have hsum_app : ((prev ++ [θ]).map fregeFormSize).sum =
-          (prev.map fregeFormSize).sum + fregeFormSize θ := by simp
+          (prev.map fregeFormSize).sum + fregeFormSize θ := by
+        simp only [List.map_append, List.map_singleton, List.sum_append, List.sum_singleton]
       rw [hsum_app] at hl2
       dsimp only [θ, stepOut] at *
       omega
@@ -3185,13 +3172,18 @@ private theorem compileEFProofBuilder_spec (R : Type) [CommRing R] {n : Nat} {cn
     have hbase := initBaseBoolBuilder_spec axioms ι x
     let base := initBaseBoolBuilder R axioms
     let vAcc₀ : List S := (List.finRange n).map fun i => 1 - x i
-    have hvAcc₀_len : vAcc₀.length = n + 0 := by simp [vAcc₀]
+    have hvAcc₀_len : vAcc₀.length = n + 0 := by
+      simp only [vAcc₀, List.length_map, List.length_finRange, Nat.add_zero]
     have hacc₀ : ∀ k < n + 0,
         BoolWire axioms ι x base.1 (base.2.getD k (1, 0)) (vAcc₀.getD k 1) := by
       intro k hk
-      have hk' : k < n := by omega
+      have hk' : k < n := hk
       have hget : vAcc₀.getD k 1 = 1 - x ⟨k, hk'⟩ := by
-        simp [vAcc₀, List.getD_eq_getElem?_getD, hk']
+        dsimp only [vAcc₀]
+        rw [List.getD_eq_getElem?_getD,
+          List.getElem?_eq_getElem (by rw [List.length_map, List.length_finRange]; exact hk'),
+          Option.getD_some, List.getElem_map, List.getElem_finRange]
+        rfl
       rw [hget]
       exact hbase.2.2.2 ⟨k, hk'⟩
     have hext := emitEFExtDefs_spec (m := π.extCount) (axioms := axioms) (ι := ι) (x := x)
@@ -3201,8 +3193,13 @@ private theorem compileEFProofBuilder_spec (R : Type) [CommRing R] {n : Nat} {cn
     have hvBase : ∀ i : Fin n, vExt (Fin.castAdd π.extCount i) = 1 - x i := by
       intro i
       dsimp only [vExt, Fin.val_castAdd]
-      rw [efExtValSeq_prefix vAcc₀ π.extDefs i.val (by simp [vAcc₀])]
-      simp [vAcc₀, List.getD_eq_getElem?_getD, i.isLt]
+      rw [efExtValSeq_prefix vAcc₀ π.extDefs i.val (by
+        simp only [vAcc₀, List.length_map, List.length_finRange]; exact i.isLt)]
+      dsimp only [vAcc₀]
+      rw [List.getD_eq_getElem?_getD,
+        List.getElem?_eq_getElem (by rw [List.length_map, List.length_finRange]; exact i.isLt),
+        Option.getD_some, List.getElem_map, List.getElem_finRange]
+      rfl
     have hvExt : ∀ k : Fin π.extCount,
         vExt ⟨n + k.val, by omega⟩ = fregeFalseVal vExt (π.extDefs.getD k.val .falsum) := by
       intro k
@@ -3219,7 +3216,7 @@ private theorem compileEFProofBuilder_spec (R : Type) [CommRing R] {n : Nat} {cn
       [] [] ext.1 π.steps
     have hlen_pos : 0 < π.steps.length := List.length_pos_of_ne_nil π.nonempty
     have hrun_len : (efRun π.extDefs [] π.steps).length = π.steps.length := by
-      rw [efRun_length]; simp
+      rw [efRun_length, List.length_nil, Nat.zero_add]
     have hlast_lt : π.steps.length - 1 < (efRun π.extDefs [] π.steps).length := by omega
     have hlast_wire := hsteps.2.2.2 (π.steps.length - 1) hlast_lt
     rw [π.last_eq] at hlast_wire
@@ -3229,7 +3226,7 @@ private theorem compileEFProofBuilder_spec (R : Type) [CommRing R] {n : Nat} {cn
     have hl0 := hbase.2.1
     have hl1 := hext.2.1
     have hl2 := hsteps.2.1
-    simp only [List.map_nil, List.sum_nil, Nat.add_zero] at hl2
+    simp only [List.map_nil, List.sum_nil] at hl2
     dsimp only [efDerivSymbolSize, base, ext, stepsOut, axioms] at *
     omega
   have h0 := hspec (RingHom.id R) (fun _ => 0)
@@ -3259,12 +3256,7 @@ theorem ips_simulates_efProof_poly (R : Type) [CommRing R] {n : Nat} {cnf : CNF 
     (compileEFProofBuilder R π).1 (compileEFProofBuilder R π).2 hs.2.1 hs.2.2
   have hax_len : (cnfToPolySystem R cnf).length ≤ cnfSize cnf := by
     unfold cnfToPolySystem; rw [List.length_map]
-    have hlen_le : ∀ (cs : CNF n), cs.length ≤ cnfSize cs := by
-      intro cs
-      induction cs with
-      | nil => simp [cnfSize]
-      | cons c tl ih => simp only [List.length_cons, cnfSize]; omega
-    exact hlen_le cnf
+    exact cnf_length_le_cnfSize cnf
   constructor
   · refine ⟨pair.1, ?_⟩
     dsimp only [pair, efProofToIPSAndLinearIPS]

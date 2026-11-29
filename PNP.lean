@@ -8,6 +8,9 @@ import PNP.AC0ParityLowerBound
 import PNP.APC1ApproxCountingCore
 import PNP.APC1RandomizedComplexity
 import PNP.AbstractBehavioralSwitch
+import PNP.AffineOracleMachines
+import PNP.AffineRelativizationBarrier
+import PNP.AffineRelativizationCore
 import PNP.AlgebraicNaturalProofsBarrier
 import PNP.AlgebraicNaturalProofsCore
 import PNP.AlgebrizationBarrier

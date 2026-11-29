@@ -8,6 +8,9 @@ PNP.AC0ParityLowerBound
 PNP.APC1ApproxCountingCore
 PNP.APC1RandomizedComplexity
 PNP.AbstractBehavioralSwitch
+PNP.AffineOracleMachines
+PNP.AffineRelativizationBarrier
+PNP.AffineRelativizationCore
 PNP.AlgebraicNaturalProofsBarrier
 PNP.AlgebraicNaturalProofsCore
 PNP.AlgebrizationBarrier

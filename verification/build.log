@@ -1,8 +1,9 @@
-✔ [3309/3315] Built PNP.SoftLinearLogicSound (45s)
-✔ [3310/3315] Built PNP.SpiraFormulaBalancing (62s)
-✔ [3311/3315] Built PNP.SoftLinearLogicFPEquiv (26s)
-✔ [3312/3315] Built PNP.FregeTreeAndLogDepthEquiv (64s)
-✔ [3313/3315] Built PNP (4.4s)
-ℹ [3314/3315] Built PNP.AxiomAudit (147s)
-info: PNP/AxiomAudit.lean:500:0: AXIOM_AUDIT_OK declarations=164834 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (3315 jobs).
+✔ [3311/3318] Built PNP.IdealProofSystemSimulations (14s)
+✔ [3312/3318] Built PNP.AffineRelativizationCore (29s)
+✔ [3313/3318] Built PNP.IdealProofSystemAndValiant (15s)
+✔ [3314/3318] Built PNP.AffineOracleMachines (40s)
+✔ [3315/3318] Built PNP.AffineRelativizationBarrier (30s)
+✔ [3316/3318] Built PNP (4.2s)
+ℹ [3317/3318] Built PNP.AxiomAudit (145s)
+info: PNP/AxiomAudit.lean:503:0: AXIOM_AUDIT_OK declarations=165773 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (3318 jobs).
