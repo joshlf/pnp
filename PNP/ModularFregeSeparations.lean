@@ -35,7 +35,6 @@ separations and the Master Hierarchy Theorem live in `PNP.ModularFregeHierarchy`
      `modP_modQ_pairwise_incomparability`.
 -/
 
-set_option maxHeartbeats 400000
 set_option linter.unusedSimpArgs false
 set_option linter.unusedSectionVars false
 
@@ -131,48 +130,82 @@ theorem numTerm_polyExp_pos : ∀ t : NumTerm, 1 ≤ t.polyExp
 
 /-- Every `V0ModPProof` has positive environment multiplier `1 ≤ v0EnvMult d`. -/
 theorem v0EnvMult_pos {p : Nat} : ∀ {Γ Δ : List (SigmaB0ModPForm p)} (d : V0ModPProof p Γ Δ),
-    1 ≤ v0EnvMult d
-  | _, _, .ax _ => Nat.le_refl 1
-  | _, _, .weakL _ d => v0EnvMult_pos d
-  | _, _, .weakR _ d => v0EnvMult_pos d
-  | _, _, .contrL _ d => v0EnvMult_pos d
-  | _, _, .contrR _ d => v0EnvMult_pos d
-  | _, _, .exchL _ _ d => v0EnvMult_pos d
-  | _, _, .exchR _ _ d => v0EnvMult_pos d
-  | _, _, .cut _ d₁ _ => Nat.le_trans (v0EnvMult_pos d₁) (Nat.le_max_left ..)
-  | _, _, .constFalseL => Nat.le_refl 1
-  | _, _, .constTrueR => Nat.le_refl 1
-  | _, _, .negL _ d => v0EnvMult_pos d
-  | _, _, .negR _ d => v0EnvMult_pos d
-  | _, _, .andL₁ _ _ d => v0EnvMult_pos d
-  | _, _, .andL₂ _ _ d => v0EnvMult_pos d
-  | _, _, .andR _ _ d₁ _ => Nat.le_trans (v0EnvMult_pos d₁) (Nat.le_max_left ..)
-  | _, _, .orL _ _ d₁ _ => Nat.le_trans (v0EnvMult_pos d₁) (Nat.le_max_left ..)
-  | _, _, .orR₁ _ _ d => v0EnvMult_pos d
-  | _, _, .orR₂ _ _ d => v0EnvMult_pos d
-  | _, _, .bAllL _ _ _ _ d => v0EnvMult_pos d
-  | _, _, .bAllR _ b _ _ d => Nat.mul_pos (numTerm_polyExp_pos b) (v0EnvMult_pos d)
-  | _, _, .bExL _ b _ _ d => Nat.mul_pos (numTerm_polyExp_pos b) (v0EnvMult_pos d)
-  | _, _, .bExR _ _ _ _ d => v0EnvMult_pos d
-  | _, _, .basicAddZero _ => Nat.le_refl 1
-  | _, _, .basicAddSucc _ _ => Nat.le_refl 1
-  | _, _, .basicMulZero _ => Nat.le_refl 1
-  | _, _, .basicMulSucc _ _ => Nat.le_refl 1
-  | _, _, .basicLtZero _ => Nat.le_refl 1
-  | _, _, .basicLtSucc _ _ => Nat.le_refl 1
-  | _, _, .basicLeIff _ _ => Nat.le_refl 1
-  | _, _, .basicEqRefl _ => Nat.le_refl 1
-  | _, _, .basicEqSymm _ _ => Nat.le_refl 1
-  | _, _, .basicEqTrans _ _ _ => Nat.le_refl 1
-  | _, _, .basicMemLtLen _ _ => Nat.le_refl 1
-  | _, _, .basicMemCong _ _ _ => Nat.le_refl 1
-  | _, _, .basicArith _ _ => Nat.le_refl 1
-  | _, _, .ind _ _ _ _ d₀ _ => Nat.le_trans (v0EnvMult_pos d₀) (Nat.le_max_left ..)
-  | _, _, .modPZeroEmpty _ _ => Nat.le_refl 1
-  | _, _, .modPZeroStepFalse _ _ _ => Nat.le_refl 1
-  | _, _, .modPZeroCong _ _ _ _ => Nat.le_refl 1
-  | _, _, .modPZeroExt _ _ _ _ => Nat.le_refl 1
-  | _, _, .modPZeroPeriod _ _ _ _ => Nat.le_refl 1
+    1 ≤ v0EnvMult d := by
+  intro Γ Δ d
+  induction d with
+  | cut _ d₁ _ ih₁ _ => exact Nat.le_trans ih₁ (Nat.le_max_left ..)
+  | andR _ _ d₁ _ ih₁ _ => exact Nat.le_trans ih₁ (Nat.le_max_left ..)
+  | orL _ _ d₁ _ ih₁ _ => exact Nat.le_trans ih₁ (Nat.le_max_left ..)
+  | bAllR _ b _ _ d ih => exact Nat.mul_pos (numTerm_polyExp_pos b) ih
+  | bExL _ b _ _ d ih => exact Nat.mul_pos (numTerm_polyExp_pos b) ih
+  | ind _ _ _ _ d₀ _ ih₀ _ => exact Nat.le_trans ih₀ (Nat.le_max_left ..)
+  | _ =>
+      all_goals
+        first
+        | exact Nat.le_refl 1
+        | assumption
+
+private theorem add_le_mul_of_three_le {x y : Nat} (hx : 3 ≤ x) (hy : 3 ≤ y) : x + y ≤ x * y := by
+  have h1 : 2 * x ≤ x * y := by
+    rw [Nat.mul_comm 2 x]
+    exact Nat.mul_le_mul_left x (by omega)
+  have h2 : 2 * y ≤ x * y := Nat.mul_le_mul_right y (by omega)
+  omega
+
+private theorem bq_exp_le {b e : Nat} (hb : 1 ≤ b) : b + e + 2 + 1 ≤ b * (e + 3) + 6 := by
+  have h1 : e ≤ b * e := Nat.le_mul_of_pos_left e hb
+  rw [Nat.mul_add]
+  omega
+
+private theorem mul_le_c_sq {a b c₁ c₂ c S : Nat}
+    (ha : a ≤ c₁ * S) (hb : b ≤ c₂ * S) (hc : c₁ * c₂ ≤ c) : a * b ≤ c * S * S := by
+  have h1 := Nat.mul_le_mul ha hb
+  have h2 : c₁ * S * (c₂ * S) = c₁ * c₂ * S * S := by ring
+  rw [h2] at h1
+  exact Nat.le_trans h1 (Nat.mul_le_mul_right S (Nat.mul_le_mul_right S hc))
+
+private theorem modPZeroExt_poly_bound {S M ext swap : Nat}
+    (hS : 3 ≤ S) (hM : M ≤ 200 * S + 1000)
+    (hext : ext ≤ 5 * S * (S + 12) + S * (2 * M + 160 * S * (3 * S + 12)) + (3 * S + 12))
+    (hswap : swap ≤ ext + (4 * S + 3)) : swap ≤ 5000 * S ^ 4 := by
+  have hS1 : S ≤ S * S := Nat.le_mul_of_pos_right S (by omega)
+  have hS2 : S * S ≤ S * S * S := Nat.le_mul_of_pos_right _ (by omega)
+  have hS3 : S * S * S ≤ S ^ 4 := by
+    have h := Nat.le_mul_of_pos_right (S * S * S) (show 0 < S by omega)
+    rwa [show S * S * S * S = S ^ 4 by ring] at h
+  have h9 : 9 ≤ S * S := Nat.mul_le_mul hS hS
+  have h12 : S + 12 ≤ 5 * S := by omega
+  have h312 : 3 * S + 12 ≤ 7 * S := by omega
+  have hA : 5 * S * (S + 12) ≤ 25 * (S * S) := by
+    have := Nat.mul_le_mul_left (5 * S) h12
+    rwa [show 5 * S * (5 * S) = 25 * (S * S) by ring] at this
+  have hB1 : 2 * M ≤ 650 * (S * S) := by omega
+  have hB2 : 160 * S * (3 * S + 12) ≤ 1120 * (S * S) := by
+    have := Nat.mul_le_mul_left (160 * S) h312
+    rwa [show 160 * S * (7 * S) = 1120 * (S * S) by ring] at this
+  have hB : S * (2 * M + 160 * S * (3 * S + 12)) ≤ 1770 * (S * S * S) := by
+    have := Nat.mul_le_mul_left S (Nat.add_le_add hB1 hB2)
+    rwa [show S * (650 * (S * S) + 1120 * (S * S)) = 1770 * (S * S * S) by ring] at this
+  have hS2_4 : S * S ≤ S ^ 4 := Nat.le_trans hS2 hS3
+  omega
+
+private theorem list_depth_single {α : Type*} {f : α → Nat} {a : α} {d : Nat}
+    (ha : f a ≤ d) : ∀ z ∈ [a], f z ≤ d := by
+  intro z hz; rw [List.mem_singleton.mp hz]; exact ha
+
+private theorem list_depth_pair {α : Type*} {f : α → Nat} {a b : α} {d : Nat}
+    (ha : f a ≤ d) (hb : f b ≤ d) : ∀ z ∈ [a, b], f z ≤ d := by
+  intro z hz
+  rcases List.mem_cons.mp hz with rfl | hz
+  · exact ha
+  · rw [List.mem_singleton.mp hz]; exact hb
+
+private theorem list_depth_triple {α : Type*} {f : α → Nat} {a b c : α} {d : Nat}
+    (ha : f a ≤ d) (hb : f b ≤ d) (hc : f c ≤ d) : ∀ z ∈ [a, b, c], f z ≤ d := by
+  intro z hz
+  rcases List.mem_cons.mp hz with rfl | hz
+  · exact ha
+  · exact list_depth_pair hb hc z hz
 
 /-- Environment update at `x` bounded by `B ^ (E_env * k)` when `v ≤ B ^ (E_env * k)`. -/
 theorem updateEnv_pow_le {B E_env k v : Nat} (hB : 1 ≤ B) (hk : 1 ≤ k) (ρ : Nat → Nat)
@@ -534,9 +567,8 @@ def compileModPZeroExt {p : Nat} (hp : 0 < p) {n B E_env d : Nat}
   have hw := h_swap.2
   have h_swap_le : h_swap.1.symbolSize ≤ h_ext.1.symbolSize + (4 * S + 3) := by
     rw [hw]; exact Nat.add_le_add_left h_fin_sz _
-  have h_bound : h_swap.1.symbolSize ≤ 5000 * S ^ 4 := by
-    dsimp only [M] at h_eb2
-    nlinarith only [h_swap_le, h_eb2, hS_ge3, hS1.1, hS2, hS3]
+  have h_bound : h_swap.1.symbolSize ≤ 5000 * S ^ 4 :=
+    modPZeroExt_poly_bound hS_ge3 (by dsimp only [M]; exact Nat.le_refl _) h_eb2 h_swap_le
   have h_pow_final : 5000 * S ^ 4 ≤ K ^ (E_env * (4 * (E_fg + t.polyExp + 2) + 20)) := by
     have h1 := const_mul_pow_self_le (base := E_fg + t.polyExp + 2) (m := 4) (k := 20)
       hK3 hE (by decide : 5000 ≤ 3 ^ 20)
@@ -548,6 +580,304 @@ def compileModPZeroExt {p : Nat} (hp : 0 < p) {n B E_env d : Nat}
       _ ≤ t.polyExp * (max φ.sizeExp ψ.sizeExp + 2) + 2 := Nat.le_refl _
   exact Nat.le_trans h_bound (Nat.le_trans h_pow_final
     (nat_pow_mono (by omega) (Nat.mul_le_mul_left E_env (by omega))))
+
+private def modPPeriod_tailTrueDeriv {p : Nat} (hp : 0 < p) {n d N S : Nat}
+    (x : Nat) (t : NumTerm) (φ : SigmaB0ModPForm p) (ht : t.maxVar < x)
+    (ρ : Nat → Nat) (hN : NumTerm.evalLen ρ (singleLen n) t = N)
+    (hd : φ.qdepth + 3 ≤ d)
+    (H : AC0ModPFormula p n)
+    (hH_def : H = AC0ModPCircuit.bigAnd ((List.range (N + p)).map fun i =>
+      pwTranslateModP hp n (updateEnv ρ x i) ((SigmaB0ModPForm.le t (NumTerm.var x)).imp φ)))
+    (hd_H : H.depth ≤ d) (hH_S : H.size ≤ 8 * S)
+    (hf_S : ∀ i, i < N + p → (pwTranslateModP hp n (updateEnv ρ x i) φ).size ≤ S)
+    (hd_f_all : ∀ i, (pwTranslateModP hp n (updateEnv ρ x i) φ).depth ≤ d) :
+    ∀ y ∈ (List.range p).map fun j => pwTranslateModP hp n (updateEnv ρ x (N + j)) φ,
+      { D : AC0ModPFregeDerivation p hp ([] : CNF n) d { lhs := [H], rhs := [y] } //
+        D.symbolSize ≤ 250 * S } := by
+  intro y hy
+  let f : Nat → AC0ModPFormula p n := fun i => pwTranslateModP hp n (updateEnv ρ x i) φ
+  let h : Nat → AC0ModPFormula p n :=
+    fun i => pwTranslateModP hp n (updateEnv ρ x i) ((SigmaB0ModPForm.le t (NumTerm.var x)).imp φ)
+  let hs : List (AC0ModPFormula p n) := (List.range (N + p)).map h
+  have hH_eq_def : H = AC0ModPCircuit.bigAnd hs := hH_def
+  obtain ⟨j, hj, hy_eq⟩ := findMappedNatIdx (fun j => f (N + j)) (List.range p) y hy
+  have hj_lt : j < p := List.mem_range.mp hj
+  have hidx_lt : N + j < N + p := Nat.add_lt_add_left hj_lt N
+  have ht_ev_up : NumTerm.evalLen (updateEnv ρ x (N + j)) (singleLen n) t = N := by
+    rw [numTerm_evalLen_congr (updateEnv ρ x (N + j)) ρ (singleLen n) t
+      (fun w hw => updateEnv_other ρ (N + j) (by omega)), hN]
+  have hle_true : decide (NumTerm.evalLen (updateEnv ρ x (N + j)) (singleLen n) t ≤
+      NumTerm.evalLen (updateEnv ρ x (N + j)) (singleLen n) (NumTerm.var x)) = true := by
+    rw [ht_ev_up, NumTerm.evalLen.eq_1, updateEnv_self]; exact decide_eq_true (Nat.le_add_right N j)
+  have hh_eq : h (N + j) =
+      AC0ModPCircuit.bigOr [AC0ModPCircuit.neg (AC0ModPCircuit.const true), f (N + j)] := by
+    dsimp only [h, SigmaB0ModPForm.imp]
+    rw [pwTranslateModP.eq_8, pwTranslateModP.eq_6, pwTranslateModP.eq_2, hle_true]
+  have hh_d : (h (N + j)).depth ≤ d := by
+    rw [hh_eq]
+    simp only [AC0ModPCircuit.depth.eq_4, AC0ModPCircuit.depth.listMaxDepth,
+        AC0ModPCircuit.depth.eq_3, AC0ModPCircuit.depth.eq_2]
+    have := pwTranslateModP_depth_le hp n φ (updateEnv ρ x (N + j))
+    dsimp only [f]; omega
+  let D_ax0 := AC0ModPFregeDerivation.axDeriv hp ([] : CNF n) (h (N + j))
+  let D_and0 := andLDeriv (k := N + j) (fs := hs) (Γ := []) (Δ := [h (N + j)])
+    (by rw [List.length_map, List.length_range]; exact hidx_lt)
+    (castDeriv (by
+      dsimp only [hs]
+      rw [getD_map_range (fun i => h i) (AC0ModPCircuit.const true) (N + p) (N + j) hidx_lt]) D_ax0)
+  have h_and_seq : AC0ModPSequent.mk [AC0ModPCircuit.bigAnd hs] [h (N + j)] =
+      AC0ModPSequent.mk [H] [h (N + j)] := by rw [← hH_eq_def]
+  have hd_bigH : (AC0ModPCircuit.bigAnd hs).depth ≤ d := hH_eq_def ▸ hd_H
+  let D_ax : AC0ModPFregeDerivation p hp ([] : CNF n) d (AC0ModPSequent.mk [H] [h (N + j)]) :=
+    (castDeriv h_and_seq D_and0).weakenDepth (Nat.max_le.mpr ⟨hh_d,
+      seq_depth_le_of_all (list_depth_single hd_bigH) (list_depth_single hh_d)⟩)
+  let D_neg0 := negLDeriv
+    ((AC0ModPFregeDerivation.constTrueRDeriv hp ([] : CNF n)).weakenDepth (Nat.zero_le d))
+  have hd_nt : (AC0ModPCircuit.neg (AC0ModPCircuit.const (p := p) (n := n) true)).depth ≤ d := by
+    rw [AC0ModPCircuit.depth.eq_3, AC0ModPCircuit.depth.eq_2]; exact Nat.zero_le d
+  let D_neg := pwStructWrap (d₂ := d)
+    (S₂ := AC0ModPSequent.mk [AC0ModPCircuit.neg (AC0ModPCircuit.const true), H] [f (N + j)]) hp D_neg0
+    (fun z hz => by rw [List.mem_singleton.mp hz]; exact List.mem_cons_self)
+    (fun z hz => by cases hz)
+    (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨Nat.le_refl d,
+      seq_depth_le_of_all (list_depth_single hd_nt) (fun z hz => by cases hz)⟩,
+      seq_depth_le_of_all (list_depth_pair hd_nt hd_H) (list_depth_single (hd_f_all (N + j)))⟩)
+  let D_axf := AC0ModPFregeDerivation.axDeriv hp ([] : CNF n) (f (N + j))
+  let D_self := pwStructWrap (d₂ := d)
+    (S₂ := AC0ModPSequent.mk [f (N + j), H] [f (N + j)]) hp D_axf
+    (fun z hz => by rw [List.mem_singleton.mp hz]; exact List.mem_cons_self)
+    (fun z hz => hz)
+    (Nat.max_le.mpr ⟨hd_f_all (N + j), seq_depth_le_of_all
+      (list_depth_pair (hd_f_all (N + j)) hd_H) (list_depth_single (hd_f_all (N + j)))⟩)
+  have h_or := pwOrLPair hp D_neg.1 D_self.1
+  have hd_or : (AC0ModPSequent.mk [h (N + j), H] [f (N + j)]).depth ≤ d :=
+    seq_depth_le_of_all (list_depth_pair hh_d hd_H) (list_depth_single (hd_f_all (N + j)))
+  let h_or' := (castDeriv (by rw [← hh_eq]) h_or.1).weakenDepth (Nat.max_le.mpr ⟨Nat.le_refl d, hd_or⟩)
+  have h_ax_w := pwStructWrap (d₂ := d)
+    (S₂ := AC0ModPSequent.mk [H] [h (N + j), f (N + j)]) hp D_ax (fun z hz => hz)
+    (fun z hz => by rw [List.mem_singleton.mp hz]; exact List.mem_cons_self)
+    (Nat.max_le.mpr ⟨Nat.le_refl d, seq_depth_le_of_all
+      (list_depth_single hd_H) (list_depth_pair hh_d (hd_f_all (N + j)))⟩)
+  have h_cut := pwCutWrap hp h_ax_w.1 h_or' (seq_depth_le_of_all
+    (list_depth_single hd_H) (list_depth_single (hd_f_all (N + j))))
+  refine ⟨castDeriv (by rw [hy_eq]) h_cut.1, ?_⟩
+  rw [castDeriv_symbolSize]
+  have hS_pos : 1 ≤ S := by
+    have hH1 : 1 ≤ H.size := by rw [hH_eq_def]; change 1 ≤ 1 + AC0ModPCircuit.size.listSumSize hs; omega
+    omega
+  have hsz_f : (f (N + j)).size ≤ S := hf_S (N + j) hidx_lt
+  have hsz_h : (h (N + j)).size ≤ S + 4 := by
+    rw [hh_eq]; change 1 + ((1 + 1) + ((f (N + j)).size + 0)) ≤ S + 4; omega
+  have hsz_ax : D_ax.symbolSize ≤ H.size + 3 * (h (N + j)).size + 3 := by
+    have h_eq : D_ax.symbolSize = D_ax0.symbolSize + (H.size + (h (N + j)).size + 1) := by
+      dsimp only [D_ax, D_and0]
+      rw [AC0ModPFregeDerivation.weakenDepth_symbolSize, castDeriv_symbolSize, andLDeriv_symbolSize,
+          castDeriv_symbolSize]
+      rw [← hH_eq_def]; rfl
+    have hax0 : D_ax0.symbolSize = 2 * (h (N + j)).size + 2 :=
+      AC0ModPFregeDerivation.axDeriv_symbolSize hp ([] : CNF n) (h (N + j))
+    omega
+  have hsz_neg : D_neg.1.symbolSize ≤ S + H.size + 10 := by
+    have h_eq : D_neg.1.symbolSize = D_neg0.symbolSize +
+        (AC0ModPSequent.mk [AC0ModPCircuit.neg (AC0ModPCircuit.const true), H] [f (N + j)]).size := D_neg.2
+    have hn0 : D_neg0.symbolSize = 6 := by
+      dsimp only [D_neg0]
+      rw [negLDeriv_symbolSize, AC0ModPFregeDerivation.weakenDepth_symbolSize, constTrueRDeriv_symbolSize]
+      simp only [AC0ModPSequent.size, listSumSize_cons_pw, listSumSize_nil_pw, AC0ModPCircuit.size.eq_3,
+        AC0ModPCircuit.size.eq_2]
+    have hs0 : (AC0ModPSequent.mk [AC0ModPCircuit.neg (AC0ModPCircuit.const true), H] [f (N + j)]).size =
+        2 + H.size + (f (N + j)).size + 1 := by
+      simp only [AC0ModPSequent.size, listSumSize_cons_pw, listSumSize_nil_pw, AC0ModPCircuit.size.eq_3,
+        AC0ModPCircuit.size.eq_2]; omega
+    omega
+  have hsz_self : D_self.1.symbolSize ≤ 4 * S + H.size + 4 := by
+    have h_eq : D_self.1.symbolSize = D_axf.symbolSize +
+        (AC0ModPSequent.mk [f (N + j), H] [f (N + j)]).size := D_self.2
+    have haxf : D_axf.symbolSize = 2 * (f (N + j)).size + 2 := AC0ModPFregeDerivation.axDeriv_symbolSize ..
+    have hs0 : (AC0ModPSequent.mk [f (N + j), H] [f (N + j)]).size =
+        (f (N + j)).size + H.size + (f (N + j)).size + 1 := by
+      simp only [AC0ModPSequent.size, listSumSize_cons_pw, listSumSize_nil_pw]; omega
+    omega
+  have h_or_le : h_or'.symbolSize ≤ 12 * S + 4 * H.size + 40 := by
+    dsimp only [h_or']
+    rw [AC0ModPFregeDerivation.weakenDepth_symbolSize, castDeriv_symbolSize]
+    have h1 := h_or.2
+    have hneg_val : D_neg.val.symbolSize ≤ S + H.size + 10 := hsz_neg
+    have hself_val : D_self.val.symbolSize ≤ 4 * S + H.size + 4 := hsz_self
+    have hs0 : (AC0ModPSequent.mk [AC0ModPCircuit.bigOr
+        [AC0ModPCircuit.neg (AC0ModPCircuit.const true), f (N + j)], H] [f (N + j)]).size =
+        (AC0ModPCircuit.bigOr [AC0ModPCircuit.neg (AC0ModPCircuit.const true), f (N + j)]).size +
+          H.size + (f (N + j)).size + 1 := by
+      simp only [AC0ModPSequent.size, listSumSize_cons_pw, listSumSize_nil_pw]; omega
+    have hbs : (AC0ModPCircuit.bigOr
+        [AC0ModPCircuit.neg (AC0ModPCircuit.const true), f (N + j)]).size ≤ S + 4 := by
+      change 1 + ((1 + 1) + ((f (N + j)).size + 0)) ≤ _; omega
+    omega
+  have h_axw_le : h_ax_w.1.symbolSize ≤ D_ax.symbolSize + H.size + (h (N + j)).size + (f (N + j)).size + 2 := by
+    have h1 := h_ax_w.2
+    have hs0 : (AC0ModPSequent.mk [H] [h (N + j), f (N + j)]).size =
+        H.size + (h (N + j)).size + (f (N + j)).size + 1 := by
+      simp only [AC0ModPSequent.size, listSumSize_cons_pw, listSumSize_nil_pw]; omega
+    omega
+  have h_cut_le := h_cut.2
+  have h_cs : (AC0ModPSequent.mk [H] [f (N + j)]).size = H.size + (f (N + j)).size + 1 := by
+    simp only [AC0ModPSequent.size, listSumSize_cons_pw, listSumSize_nil_pw]; omega
+  omega
+
+private def modPPeriod_iffDeriv {p : Nat} (hp : 0 < p) {n d N S : Nat}
+    (hS_pos : 1 ≤ S) (hS3 : 3 ≤ S) (hS9 : 9 ≤ S * S)
+    (H : AC0ModPFormula p n) (fs tail : List (AC0ModPFormula p n))
+    (hd_H : H.depth ≤ d) (hH_S : H.size ≤ 8 * S)
+    (hd_fs : (AC0ModPCircuit.modPGate ⟨0, hp⟩ fs).depth ≤ d)
+    (hd_all : (AC0ModPCircuit.modPGate ⟨0, hp⟩ (fs ++ tail)).depth ≤ d)
+    (hd_tail : (AC0ModPCircuit.modPGate ⟨0, hp⟩ tail).depth ≤ d)
+    (hd_tail_len : (AC0ModPCircuit.modPGate ⟨tail.length % p, Nat.mod_lt _ hp⟩ tail).depth ≤ d)
+    (hf_sum_fs : AC0ModPCircuit.size.listSumSize fs ≤ S)
+    (hf_sum_tail : AC0ModPCircuit.size.listSumSize tail ≤ S)
+    (h_len_fs : fs.length = N) (hlen_tail : tail.length = p)
+    (hp_S : p ≤ S) (hp3_N_S : 320 * p * p * p * (N + 1) ≤ S)
+    (h_iff_d : (AC0ModPSequent.mk [H]
+      [AC0ModPFormula.iff (AC0ModPCircuit.modPGate ⟨0, hp⟩ (fs ++ tail))
+        (AC0ModPCircuit.modPGate ⟨0, hp⟩ fs)]).depth ≤ d)
+    (tailTrueDeriv : ∀ y ∈ tail,
+      { D : AC0ModPFregeDerivation p hp ([] : CNF n) d { lhs := [H], rhs := [y] } //
+        D.symbolSize ≤ 250 * S }) :
+    { D : AC0ModPFregeDerivation p hp ([] : CNF n) d
+        (AC0ModPSequent.mk [H]
+          [AC0ModPFormula.iff (AC0ModPCircuit.modPGate ⟨0, hp⟩ (fs ++ tail))
+            (AC0ModPCircuit.modPGate ⟨0, hp⟩ fs)]) //
+      D.symbolSize ≤ 5000 * (S * S) } := by
+  let r0 : Fin p := ⟨0, hp⟩
+  have h_mod_eq : AC0ModPCircuit.modPGate (p := p) (n := n) ⟨0, hp⟩ tail =
+      AC0ModPCircuit.modPGate ⟨tail.length % p, Nat.mod_lt _ hp⟩ tail := by
+    congr 1; ext; simp [hlen_tail]
+  have h_cancel_raw := modPCancelZeroTailDeriv hp ([] : CNF n) r0 fs tail
+  have hd_lr : 1 + max (AC0ModPCircuit.depth.listMaxDepth fs) (AC0ModPCircuit.depth.listMaxDepth tail) ≤ d := by
+    rw [AC0ModPCircuit.depth.eq_6] at hd_fs hd_tail; omega
+  let D_cancel := pwStructWrap (d₂ := d)
+    (S₂ := AC0ModPSequent.mk [AC0ModPCircuit.modPGate r0 (fs ++ tail), AC0ModPCircuit.modPGate ⟨0, hp⟩ tail]
+      [AC0ModPCircuit.modPGate r0 fs]) hp h_cancel_raw.1
+    (fun z hz => by
+      rcases List.mem_cons.mp hz with rfl | hz
+      · exact List.mem_cons_self
+      · rw [List.mem_singleton.mp hz]; exact List.mem_cons_of_mem _ List.mem_cons_self)
+    (fun z hz => hz)
+    (Nat.max_le.mpr ⟨hd_lr, seq_depth_le_of_all (list_depth_pair hd_all hd_tail) (list_depth_single hd_fs)⟩)
+  let M_branch := 250 * S
+  have h_all_true_tail := modPAllTrueDeriv hp ([] : CNF n) d [H]
+    (list_depth_single hd_H) M_branch tail
+    (by rw [AC0ModPCircuit.depth.eq_6] at hd_tail; exact hd_tail)
+    tailTrueDeriv
+  let mkBranch (A B : AC0ModPFormula p n) (hA : A.depth ≤ d) (hB : B.depth ≤ d)
+      (D_step : AC0ModPFregeDerivation p hp ([] : CNF n) d
+        (AC0ModPSequent.mk [AC0ModPCircuit.modPGate ⟨tail.length % p, Nat.mod_lt _ hp⟩ tail, A, H] [B])) :
+      { D : AC0ModPFregeDerivation p hp ([] : CNF n) d (AC0ModPSequent.mk [A, H] [B]) //
+        D.symbolSize ≤ h_all_true_tail.1.symbolSize + D_step.symbolSize +
+          (AC0ModPSequent.mk [A, H] [AC0ModPCircuit.modPGate ⟨tail.length % p, Nat.mod_lt _ hp⟩ tail, B]).size +
+          (AC0ModPSequent.mk [A, H] [B]).size } :=
+    have h_all := pwStructWrap (d₂ := d)
+      (S₂ := AC0ModPSequent.mk [A, H] [AC0ModPCircuit.modPGate ⟨tail.length % p, Nat.mod_lt _ hp⟩ tail, B])
+      hp h_all_true_tail.1
+      (fun z hz => by rw [List.mem_singleton.mp hz]; exact List.mem_cons_of_mem _ List.mem_cons_self)
+      (fun z hz => by rw [List.mem_singleton.mp hz]; exact List.mem_cons_self)
+      (Nat.max_le.mpr ⟨Nat.le_refl d, seq_depth_le_of_all
+        (list_depth_pair hA hd_H) (list_depth_pair hd_tail_len hB)⟩)
+    have h_cut := pwCutWrap hp h_all.1 D_step (seq_depth_le_of_all (list_depth_pair hA hd_H) (list_depth_single hB))
+    ⟨h_cut.1, by have hc := h_cut.2; have ha := h_all.2; omega⟩
+  have h_cancel_w := pwStructWrap (d₂ := d)
+    (S₂ := AC0ModPSequent.mk [AC0ModPCircuit.modPGate ⟨tail.length % p, Nat.mod_lt _ hp⟩ tail,
+        AC0ModPCircuit.modPGate r0 (fs ++ tail), H] [AC0ModPCircuit.modPGate r0 fs]) hp D_cancel.1
+    (fun z hz => by
+      rcases List.mem_cons.mp hz with rfl | hz
+      · exact List.mem_cons_of_mem _ List.mem_cons_self
+      · rw [List.mem_singleton.mp hz, h_mod_eq]; exact List.mem_cons_self)
+    (fun z hz => hz)
+    (Nat.max_le.mpr ⟨Nat.le_refl d, seq_depth_le_of_all
+      (list_depth_triple hd_tail_len hd_all hd_H) (list_depth_single hd_fs)⟩)
+  have h_fwd := mkBranch (AC0ModPCircuit.modPGate r0 (fs ++ tail)) (AC0ModPCircuit.modPGate r0 fs)
+    hd_all hd_fs h_cancel_w.1
+  have h_merge_raw := modPAppendMergeDeriv hp ([] : CNF n) r0 r0 fs tail
+  have hr0_sum : r0 + r0 = r0 := by ext; simp [r0, Fin.val_add]
+  have h_merge_d := pwStructWrap (d₂ := d)
+    (S₂ := AC0ModPSequent.mk [AC0ModPCircuit.modPGate ⟨tail.length % p, Nat.mod_lt _ hp⟩ tail,
+        AC0ModPCircuit.modPGate r0 fs, H] [AC0ModPCircuit.modPGate r0 (fs ++ tail)]) hp h_merge_raw.1
+    (fun z hz => by
+      rcases List.mem_cons.mp hz with rfl | hz
+      · exact List.mem_cons_of_mem _ List.mem_cons_self
+      · rw [List.mem_singleton.mp hz, h_mod_eq]; exact List.mem_cons_self)
+    (fun z hz => by rw [List.mem_singleton.mp hz, hr0_sum]; exact List.mem_singleton.mpr rfl)
+    (Nat.max_le.mpr ⟨hd_lr, seq_depth_le_of_all
+      (list_depth_triple hd_tail_len hd_fs hd_H) (list_depth_single hd_all)⟩)
+  have h_bwd := mkBranch (AC0ModPCircuit.modPGate r0 fs) (AC0ModPCircuit.modPGate r0 (fs ++ tail))
+    hd_fs hd_all h_merge_d.1
+  have h_iff := iffIntroDeriv hp ([] : CNF n) d
+    (AC0ModPCircuit.modPGate r0 (fs ++ tail)) (AC0ModPCircuit.modPGate r0 fs) [H] []
+    h_fwd.1 h_bwd.1
+  refine ⟨h_iff.1.weakenDepth (Nat.max_le.mpr ⟨Nat.le_refl d, h_iff_d⟩), ?_⟩
+  rw [AC0ModPFregeDerivation.weakenDepth_symbolSize]
+  have h_sum_all : AC0ModPCircuit.size.listSumSize (fs ++ tail) ≤ 2 * S := by
+    rw [listSumSize_append]; omega
+  have hp2_N_S : 160 * p * p * (N + 1) ≤ S := by
+    have hle : 160 * p * p * (N + 1) ≤ 320 * p * p * p * (N + 1) := by
+      have h1 : (160 * (p * p)) * 1 * (N + 1) ≤ (320 * (p * p)) * p * (N + 1) :=
+        Nat.mul_le_mul_right (N + 1) (Nat.mul_le_mul (Nat.mul_le_mul_right (p * p) (by decide : 160 ≤ 320)) hp)
+      rwa [show (160 * (p * p)) * 1 * (N + 1) = 160 * p * p * (N + 1) by ring,
+           show (320 * (p * p)) * p * (N + 1) = 320 * p * p * p * (N + 1) by ring] at h1
+    exact Nat.le_trans hle hp3_N_S
+  let S2 := S * S
+  have hS_S2 : S ≤ S2 := Nat.le_mul_of_pos_right S hS_pos
+  have h_all_t_le : h_all_true_tail.1.symbolSize ≤ 950 * S2 := by
+    have h2 : AC0ModPCircuit.size.listSumSize [H] = H.size := by simp [AC0ModPCircuit.size.listSumSize]
+    have h1 : h_all_true_tail.1.symbolSize ≤
+        (p + 1) * (M_branch + 12 * (AC0ModPCircuit.size.listSumSize tail + H.size + 12)) := by
+      calc h_all_true_tail.1.symbolSize ≤ _ := h_all_true_tail.2
+        _ = _ := by rw [hlen_tail, h2]
+    have hm := mul_le_c_sq (by omega : p + 1 ≤ 2 * S)
+      (by dsimp only [M_branch]; omega : M_branch + 12 * (AC0ModPCircuit.size.listSumSize tail + H.size + 12) ≤ 450 * S)
+      (by decide : 2 * 450 ≤ 950)
+    rw [Nat.mul_assoc 950 S S] at hm; exact Nat.le_trans h1 hm
+  have h_canc_le : h_cancel_raw.1.symbolSize ≤ 6 * S2 := by
+    have h1 : h_cancel_raw.1.symbolSize ≤ 320 * p * p * p * (N + 1) *
+        (AC0ModPCircuit.size.listSumSize fs + AC0ModPCircuit.size.listSumSize tail + 12) := by
+      calc h_cancel_raw.1.symbolSize ≤ _ := h_cancel_raw.2
+        _ = _ := by rw [h_len_fs]
+    have hm := mul_le_c_sq (by omega : 320 * p * p * p * (N + 1) ≤ 1 * S)
+      (by omega : AC0ModPCircuit.size.listSumSize fs + AC0ModPCircuit.size.listSumSize tail + 12 ≤ 6 * S)
+      (by decide : 1 * 6 ≤ 6)
+    rw [Nat.mul_assoc 6 S S] at hm; exact Nat.le_trans h1 hm
+  have h_merg_le : h_merge_raw.1.symbolSize ≤ 12 * S2 := by
+    have h1 : h_merge_raw.1.symbolSize ≤ 160 * p * p * (N + 1) *
+        (AC0ModPCircuit.size.listSumSize fs + AC0ModPCircuit.size.listSumSize tail + 8) +
+        (2 * (AC0ModPCircuit.size.listSumSize fs + AC0ModPCircuit.size.listSumSize tail) + 16) := by
+      calc h_merge_raw.1.symbolSize ≤ _ := h_merge_raw.2
+        _ = _ := by rw [h_len_fs]
+    have hm := mul_le_c_sq (by omega : 160 * p * p * (N + 1) ≤ 1 * S)
+      (by omega : AC0ModPCircuit.size.listSumSize fs + AC0ModPCircuit.size.listSumSize tail + 8 ≤ 5 * S)
+      (by decide : 1 * 5 ≤ 5)
+    rw [Nat.mul_assoc 5 S S] at hm; omega
+  have h_g_tail : (AC0ModPCircuit.modPGate ⟨tail.length % p, Nat.mod_lt _ hp⟩ tail).size ≤ S + 1 := by
+    change 1 + AC0ModPCircuit.size.listSumSize tail ≤ S + 1; omega
+  have h_g0_tail : (AC0ModPCircuit.modPGate (⟨0, hp⟩ : Fin p) tail).size ≤ S + 1 := by
+    change 1 + AC0ModPCircuit.size.listSumSize tail ≤ S + 1; omega
+  have h_g_all : (AC0ModPCircuit.modPGate r0 (fs ++ tail)).size ≤ 2 * S + 1 := by
+    change 1 + AC0ModPCircuit.size.listSumSize (fs ++ tail) ≤ 2 * S + 1; omega
+  have h_g_fs : (AC0ModPCircuit.modPGate r0 fs).size ≤ S + 1 := by
+    change 1 + AC0ModPCircuit.size.listSumSize fs ≤ S + 1; omega
+  have h_fwd_le : h_fwd.1.symbolSize ≤ 1100 * S2 := by
+    have hc1 := D_cancel.2; have hcw := h_cancel_w.2; have hf1 := h_fwd.2
+    dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize] at hc1 hcw hf1; omega
+  have h_bwd_le : h_bwd.1.symbolSize ≤ 1100 * S2 := by
+    have hmd := h_merge_d.2; have hb1 := h_bwd.2
+    dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize] at hmd hb1; omega
+  have hi2 := h_iff.2
+  have his : (AC0ModPFormula.iff (AC0ModPCircuit.modPGate r0 (fs ++ tail))
+      (AC0ModPCircuit.modPGate r0 fs)).size ≤ 6 * S + 9 := by
+    rw [iff_size]; omega
+  have h_seq_le : (AC0ModPSequent.mk [H]
+      [AC0ModPFormula.iff (AC0ModPCircuit.modPGate r0 (fs ++ tail))
+        (AC0ModPCircuit.modPGate r0 fs)]).size ≤ 14 * S + 10 := by
+    dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize]; omega
+  omega
 
 /-- Compile `V0ModPProof.modPZeroPeriod`: when `φ` holds on `[t, t + p)`, adding `p`
 periodic instances cancels modulo `p`, preserving `MOD_p == 0`. -/
@@ -586,6 +916,7 @@ def compileModPZeroPeriod {p : Nat} (hp : 0 < p) {n B E_env d : Nat}
   let S := K ^ (E_env * e_base)
   have hS_pos : 1 ≤ S := Nat.pow_pos (by omega)
   have hS3 : 3 ≤ S := Nat.le_trans hK3 (Nat.le_self_pow (Nat.ne_of_gt (Nat.mul_pos hE he_base_pos)) K)
+  have hS9 : 9 ≤ S * S := Nat.mul_le_mul hS3 hS3
   have hSf_pos : 1 ≤ S_f := Nat.pow_pos (by omega)
   have hN_K : N ≤ K ^ (E_env * t.polyExp) :=
     Nat.le_trans hN_le (Nat.pow_le_pow_left (Nat.le_add_left B p) _)
@@ -601,7 +932,10 @@ def compileModPZeroPeriod {p : Nat} (hp : 0 < p) {n B E_env d : Nat}
   have hNp_S : N + p ≤ S :=
     Nat.le_trans hNp_K (Nat.le_trans (const_mul_pow_le hK3 hE (by decide : 2 ≤ 3 ^ 1)
       (Nat.le_refl (K ^ (E_env * (t.polyExp + 1)))))
-      (nat_pow_mono (by omega) (Nat.mul_le_mul_left E_env (by dsimp only [e_base]; nlinarith))))
+      (nat_pow_mono (by omega) (Nat.mul_le_mul_left E_env (by
+        dsimp only [e_base]
+        have hmul := Nat.le_mul_of_pos_right (t.polyExp + 1) (by omega : 0 < φ.sizeExp + 2)
+        omega))))
   have hf_Sf : ∀ i, i < N + p → (f i).size ≤ S_f := by
     intro i hi
     have ht_pos := numTerm_polyExp_pos t
@@ -612,7 +946,7 @@ def compileModPZeroPeriod {p : Nat} (hp : 0 < p) {n B E_env d : Nat}
         Nat.le_trans hK3 (Nat.le_self_pow (Nat.ne_of_gt (Nat.mul_pos hE ht_pos)) K)
       have hb : 3 ≤ K ^ E_env :=
         Nat.le_trans hK3 (Nat.le_self_pow (Nat.ne_of_gt hE) K)
-      nlinarith only [ha, hb, hpow]
+      exact hpow ▸ add_le_mul_of_three_le ha hb
     have hi_le : i ≤ K ^ (E_env * (t.polyExp + 1)) := by omega
     have hρ_K : ∀ y, ρ y ≤ K ^ E_env :=
       fun y => Nat.le_trans (hρ y) (Nat.pow_le_pow_left (Nat.le_add_left B p) _)
@@ -622,7 +956,9 @@ def compileModPZeroPeriod {p : Nat} (hp : 0 < p) {n B E_env d : Nat}
     exact pwTranslateModP_size_le_pow_env hp (by omega : n + 2 ≤ K)
       (Nat.mul_pos hE (by omega : 1 ≤ t.polyExp + 1)) (updateEnv ρ x i) hup φ
   have hSf_S : S_f ≤ S :=
-    nat_pow_mono (by omega) (Nat.mul_le_mul_left E_env (by dsimp only [e_f, e_base]; nlinarith))
+    nat_pow_mono (by omega) (Nat.mul_le_mul_left E_env (by
+      dsimp only [e_f, e_base]
+      exact Nat.le_trans (Nat.mul_le_mul_left _ (Nat.le_add_right _ 2)) (Nat.le_add_right _ 8)))
   have hf_S : ∀ i, i < N + p → (f i).size ≤ S := fun i hi => Nat.le_trans (hf_Sf i hi) hSf_S
   have hNp_Sf_S : (N + p) * S_f ≤ S := by
     have h1 : (N + p) * S_f ≤ (2 * K ^ (E_env * (t.polyExp + 1))) * K ^ (E_env * e_f) :=
@@ -634,7 +970,9 @@ def compileModPZeroPeriod {p : Nat} (hp : 0 < p) {n B E_env d : Nat}
       Nat.le_trans (const_mul_pow_le hK3 hE (by decide : 2 ≤ 3 ^ 1)
         (Nat.le_refl (K ^ (E_env * ((t.polyExp + 1) + e_f)))))
         (nat_pow_mono (by omega) (Nat.mul_le_mul_left E_env (by
-          dsimp only [e_f, e_base]; rw [Nat.mul_add]; nlinarith)))
+          dsimp only [e_f, e_base]; rw [Nat.mul_add]
+          have h12 : t.polyExp + 1 ≤ (t.polyExp + 1) * 2 := Nat.le_mul_of_pos_right _ (by decide)
+          omega)))
     exact Nat.le_trans h1 (Nat.le_trans (Nat.le_of_eq h2) h3)
   have hf_sum_fs : AC0ModPCircuit.size.listSumSize fs ≤ S := by
     have hl := AC0ModPCircuit.listSumSize_le S_f fs (fun z hz => by
@@ -663,8 +1001,8 @@ def compileModPZeroPeriod {p : Nat} (hp : 0 < p) {n B E_env d : Nat}
     have hH_eq : H.size = 1 + AC0ModPCircuit.size.listSumSize hs := rfl
     have h24 : 2 * S_f + 4 ≤ 6 * S_f := by omega
     have hmul := Nat.mul_le_mul_left (N + p) h24
-    have h6 : (N + p) * (6 * S_f) = 6 * ((N + p) * S_f) := by ring
-    nlinarith only [hls, hH_eq, hmul, h6, hNp_Sf_S, hS3]
+    rw [show (N + p) * (6 * S_f) = 6 * ((N + p) * S_f) by ring] at hmul
+    omega
   have hd_H : H.depth ≤ d := by
     have h_mem : ∀ z ∈ hs, z.depth ≤ φ.qdepth + 2 := by
       intro z hz; obtain ⟨i, _, rfl⟩ := List.mem_map.mp hz
@@ -678,297 +1016,46 @@ def compileModPZeroPeriod {p : Nat} (hp : 0 < p) {n B E_env d : Nat}
     change 1 + AC0ModPCircuit.depth.listMaxDepth hs ≤ d; omega
   have hd_f_all : ∀ i, (f i).depth ≤ d := fun i =>
     Nat.le_trans (pwTranslateModP_depth_le hp n φ _) (by omega)
-  let tailTrueDeriv : (y : AC0ModPFormula p n) → y ∈ tail →
-      { D : AC0ModPFregeDerivation p hp ([] : CNF n) d { lhs := [H], rhs := [y] } //
-        D.symbolSize ≤ 250 * S } := fun y hy => by
-    obtain ⟨j, hj, hy_eq⟩ := findMappedNatIdx (fun j => f (N + j)) (List.range p) y hy
-    have hj_lt : j < p := List.mem_range.mp hj
-    have hidx_lt : N + j < N + p := Nat.add_lt_add_left hj_lt N
-    have ht_ev_up : NumTerm.evalLen (updateEnv ρ x (N + j)) (singleLen n) t = N :=
-      numTerm_evalLen_congr _ _ _ t (fun w hw => updateEnv_other ρ (N + j) (by omega))
-    have hle_true : decide (NumTerm.evalLen (updateEnv ρ x (N + j)) (singleLen n) t ≤
-        NumTerm.evalLen (updateEnv ρ x (N + j)) (singleLen n) (NumTerm.var x)) = true := by
-      rw [ht_ev_up, NumTerm.evalLen.eq_1, updateEnv_self]; exact decide_eq_true (Nat.le_add_right N j)
-    have hh_eq : h (N + j) =
-        AC0ModPCircuit.bigOr [AC0ModPCircuit.neg (AC0ModPCircuit.const true), f (N + j)] := by
-      dsimp only [h, SigmaB0ModPForm.imp]
-      rw [pwTranslateModP.eq_8, pwTranslateModP.eq_6, pwTranslateModP.eq_2, hle_true]
-    have hh_d : (h (N + j)).depth ≤ d := by
-      rw [hh_eq]
-      simp only [AC0ModPCircuit.depth.eq_4, AC0ModPCircuit.depth.listMaxDepth,
-          AC0ModPCircuit.depth.eq_3, AC0ModPCircuit.depth.eq_2]
-      have := pwTranslateModP_depth_le hp n φ (updateEnv ρ x (N + j))
-      dsimp only [f]; omega
-    let D_ax0 := AC0ModPFregeDerivation.axDeriv hp ([] : CNF n) (h (N + j))
-    let D_and0 := andLDeriv (k := N + j) (fs := hs) (Γ := []) (Δ := [h (N + j)])
-      (by rw [List.length_map, List.length_range]; exact hidx_lt)
-      (castDeriv (by
-        dsimp only [hs]
-        rw [getD_map_range (fun i => h i) (AC0ModPCircuit.const true) (N + p) (N + j) hidx_lt]) D_ax0)
-    let D_ax : AC0ModPFregeDerivation p hp ([] : CNF n) d (AC0ModPSequent.mk [H] [h (N + j)]) :=
-      D_and0.weakenDepth (Nat.max_le.mpr ⟨hh_d,
-        seq_depth_le_of_all (fun z hz => by rw [List.mem_singleton.mp hz]; exact hd_H)
-          (fun z hz => by rw [List.mem_singleton.mp hz]; exact hh_d)⟩)
-    let D_neg0 := negLDeriv
-      ((AC0ModPFregeDerivation.constTrueRDeriv hp ([] : CNF n)).weakenDepth (Nat.zero_le d))
-    let D_neg := pwStructWrap (d₂ := d)
-      (S₂ := AC0ModPSequent.mk [AC0ModPCircuit.neg (AC0ModPCircuit.const true), H] [f (N + j)]) hp D_neg0
-      (fun z hz => by rw [List.mem_singleton.mp hz]; exact List.mem_cons_self)
-      (fun z hz => by cases hz)
-      (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨Nat.le_refl d,
-        seq_depth_le_of_all (fun z hz => by
-          rw [List.mem_singleton.mp hz, AC0ModPCircuit.depth.eq_3, AC0ModPCircuit.depth.eq_2]; exact Nat.zero_le d)
-          (fun z hz => by cases hz)⟩,
-        seq_depth_le_of_all (fun z hz => by
-          simp only [List.mem_cons, List.not_mem_nil, or_false] at hz
-          rcases hz with rfl | rfl
-          · rw [AC0ModPCircuit.depth.eq_3, AC0ModPCircuit.depth.eq_2]; exact Nat.zero_le d
-          · exact hd_H)
-          (fun z hz => by rw [List.mem_singleton.mp hz]; exact hd_f_all (N + j))⟩)
-    let D_axf := AC0ModPFregeDerivation.axDeriv hp ([] : CNF n) (f (N + j))
-    let D_self := pwStructWrap (d₂ := d)
-      (S₂ := AC0ModPSequent.mk [f (N + j), H] [f (N + j)]) hp D_axf
-      (fun z hz => by rw [List.mem_singleton.mp hz]; exact List.mem_cons_self)
-      (fun z hz => hz)
-      (Nat.max_le.mpr ⟨hd_f_all (N + j), seq_depth_le_of_all (fun z hz => by
-        simp only [List.mem_cons, List.not_mem_nil, or_false] at hz
-        rcases hz with rfl | rfl; exacts [hd_f_all (N + j), hd_H])
-        (fun z hz => by rw [List.mem_singleton.mp hz]; exact hd_f_all (N + j))⟩)
-    have h_or := pwOrLPair hp D_neg.1 D_self.1
-    have hd_or : (AC0ModPSequent.mk [h (N + j), H] [f (N + j)]).depth ≤ d :=
-      seq_depth_le_of_all
-        (fun z hz => by
-          simp only [List.mem_cons, List.not_mem_nil, or_false] at hz
-          rcases hz with rfl | rfl; exacts [hh_d, hd_H])
-        (fun z hz => by rw [List.mem_singleton.mp hz]; exact hd_f_all (N + j))
-    let h_or' := (castDeriv (by rw [← hh_eq]) h_or.1).weakenDepth (Nat.max_le.mpr ⟨Nat.le_refl d, hd_or⟩)
-    have h_ax_w := pwStructWrap (d₂ := d)
-      (S₂ := AC0ModPSequent.mk [H] [h (N + j), f (N + j)]) hp D_ax (fun z hz => hz)
-      (fun z hz => by rw [List.mem_singleton.mp hz]; exact List.mem_cons_self)
-      (Nat.max_le.mpr ⟨Nat.le_refl d, seq_depth_le_of_all
-        (fun z hz => by rw [List.mem_singleton.mp hz]; exact hd_H)
-        (fun z hz => by
-          simp only [List.mem_cons, List.not_mem_nil, or_false] at hz
-          rcases hz with rfl | rfl; exacts [hh_d, hd_f_all (N + j)])⟩)
-    have h_cut := pwCutWrap hp h_ax_w.1 h_or' (seq_depth_le_of_all
-      (fun z hz => by rw [List.mem_singleton.mp hz]; exact hd_H)
-      (fun z hz => by rw [List.mem_singleton.mp hz]; exact hd_f_all (N + j)))
-    refine ⟨castDeriv (by rw [hy_eq]) h_cut.1, ?_⟩
-    rw [castDeriv_symbolSize]
-    have hsz_f := hf_S (N + j) hidx_lt
-    have hsz_h : (h (N + j)).size ≤ S + 4 := by
-      rw [hh_eq]; change 1 + ((1 + 1) + ((f (N + j)).size + 0)) ≤ S + 4; omega
-    have hsz_ax : D_ax.symbolSize ≤ H.size + 3 * (h (N + j)).size + 3 := by
-      have h_eq : D_ax.symbolSize = D_ax0.symbolSize + (H.size + (h (N + j)).size + 1) := by
-        dsimp only [D_ax, D_and0]
-        rw [AC0ModPFregeDerivation.weakenDepth_symbolSize, andLDeriv_symbolSize, castDeriv_symbolSize]
-        rfl
-      have hax0 : D_ax0.symbolSize = 2 * (h (N + j)).size + 2 :=
-        AC0ModPFregeDerivation.axDeriv_symbolSize hp ([] : CNF n) (h (N + j))
-      omega
-    have hsz_neg : D_neg.1.symbolSize ≤ S + H.size + 10 := by
-      have h_eq : D_neg.1.symbolSize = D_neg0.symbolSize +
-          (AC0ModPSequent.mk [AC0ModPCircuit.neg (AC0ModPCircuit.const true), H] [f (N + j)]).size := D_neg.2
-      have hn0 : D_neg0.symbolSize = 6 := by
-        dsimp only [D_neg0]
-        rw [negLDeriv_symbolSize, AC0ModPFregeDerivation.weakenDepth_symbolSize, constTrueRDeriv_symbolSize]
-        simp only [AC0ModPSequent.size, listSumSize_cons_pw, listSumSize_nil_pw, AC0ModPCircuit.size.eq_3,
-          AC0ModPCircuit.size.eq_2]
-      have hs0 : (AC0ModPSequent.mk [AC0ModPCircuit.neg (AC0ModPCircuit.const true), H] [f (N + j)]).size =
-          2 + H.size + (f (N + j)).size + 1 := by
-        simp only [AC0ModPSequent.size, listSumSize_cons_pw, listSumSize_nil_pw, AC0ModPCircuit.size.eq_3,
-          AC0ModPCircuit.size.eq_2]; omega
-      omega
-    have hsz_self : D_self.1.symbolSize ≤ 4 * S + H.size + 4 := by
-      have h_eq : D_self.1.symbolSize = D_axf.symbolSize +
-          (AC0ModPSequent.mk [f (N + j), H] [f (N + j)]).size := D_self.2
-      have haxf : D_axf.symbolSize = 2 * (f (N + j)).size + 2 := AC0ModPFregeDerivation.axDeriv_symbolSize ..
-      have hs0 : (AC0ModPSequent.mk [f (N + j), H] [f (N + j)]).size =
-          (f (N + j)).size + H.size + (f (N + j)).size + 1 := by
-        simp only [AC0ModPSequent.size, listSumSize_cons_pw, listSumSize_nil_pw]; omega
-      omega
-    have h_or_le : h_or'.symbolSize ≤ 12 * S + 4 * H.size + 40 := by
-      dsimp only [h_or']
-      rw [AC0ModPFregeDerivation.weakenDepth_symbolSize, castDeriv_symbolSize]
-      have h1 := h_or.2
-      have hs0 : (AC0ModPSequent.mk [AC0ModPCircuit.bigOr
-          [AC0ModPCircuit.neg (AC0ModPCircuit.const true), f (N + j)], H] [f (N + j)]).size =
-          (AC0ModPCircuit.bigOr [AC0ModPCircuit.neg (AC0ModPCircuit.const true), f (N + j)]).size +
-            H.size + (f (N + j)).size + 1 := by
-        simp only [AC0ModPSequent.size, listSumSize_cons_pw, listSumSize_nil_pw]; omega
-      have hbs : (AC0ModPCircuit.bigOr
-          [AC0ModPCircuit.neg (AC0ModPCircuit.const true), f (N + j)]).size ≤ S + 4 := by
-        change 1 + ((1 + 1) + ((f (N + j)).size + 0)) ≤ _; omega
-      omega
-    have h_axw_le : h_ax_w.1.symbolSize ≤ D_ax.symbolSize + H.size + (h (N + j)).size + (f (N + j)).size + 2 := by
-      have h1 := h_ax_w.2
-      have hs0 : (AC0ModPSequent.mk [H] [h (N + j), f (N + j)]).size =
-          H.size + (h (N + j)).size + (f (N + j)).size + 1 := by
-        simp only [AC0ModPSequent.size, listSumSize_cons_pw, listSumSize_nil_pw]; omega
-      omega
-    have h_cut_le := h_cut.2
-    have h_cs : (AC0ModPSequent.mk [H] [f (N + j)]).size = H.size + (f (N + j)).size + 1 := by
-      simp only [AC0ModPSequent.size, listSumSize_cons_pw, listSumSize_nil_pw]; omega
-    omega
+  let tailTrueDeriv :=
+    modPPeriod_tailTrueDeriv hp x t φ ht ρ rfl hd H rfl hd_H hH_S hf_S hd_f_all
   have hd_fs : (AC0ModPCircuit.modPGate r0 fs).depth ≤ d :=
     modPGate_depth_le_of_all r0 fs (fun u hu => by
       obtain ⟨i, _, rfl⟩ := List.mem_map.mp hu; exact pwTranslateModP_depth_le hp n φ _) (by omega)
   have hd_all : (AC0ModPCircuit.modPGate r0 (fs ++ tail)).depth ≤ d :=
     modPGate_depth_le_of_all r0 (fs ++ tail) (fun u hu => by
       rw [← hf_add] at hu; obtain ⟨i, _, rfl⟩ := List.mem_map.mp hu; exact pwTranslateModP_depth_le hp n φ _) (by omega)
+  have hd_tail_list : ∀ u ∈ tail, u.depth ≤ φ.qdepth := fun u hu => by
+    obtain ⟨j, _, rfl⟩ := List.mem_map.mp hu; exact pwTranslateModP_depth_le hp n φ _
   have hd_tail : (AC0ModPCircuit.modPGate r0 tail).depth ≤ d :=
-    modPGate_depth_le_of_all r0 tail (fun u hu => by
-      obtain ⟨j, _, rfl⟩ := List.mem_map.mp hu; exact pwTranslateModP_depth_le hp n φ _) (by omega)
-  have h_cancel_raw := modPCancelZeroTailDeriv hp ([] : CNF n) r0 fs tail
-  have hd_lr : 1 + max (AC0ModPCircuit.depth.listMaxDepth fs) (AC0ModPCircuit.depth.listMaxDepth tail) ≤ d := by
-    rw [AC0ModPCircuit.depth.eq_6] at hd_fs hd_tail; omega
-  let D_cancel := pwStructWrap (d₂ := d)
-    (S₂ := AC0ModPSequent.mk [AC0ModPCircuit.modPGate r0 (fs ++ tail), AC0ModPCircuit.modPGate ⟨0, hp⟩ tail]
-      [AC0ModPCircuit.modPGate r0 fs]) hp h_cancel_raw.1
-    (fun z hz => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hz
-      rcases hz with rfl | rfl; exacts [List.mem_cons_self, List.mem_cons_of_mem _ List.mem_cons_self])
-    (fun z hz => hz)
-    (Nat.max_le.mpr ⟨hd_lr, seq_depth_le_of_all
-      (fun z hz => by
-        simp only [List.mem_cons, List.not_mem_nil, or_false] at hz
-        rcases hz with rfl | rfl; exacts [hd_all, hd_tail])
-      (fun z hz => by rw [List.mem_singleton.mp hz]; exact hd_fs)⟩)
-  let M_branch := 250 * S
-  have h_all_true_tail := modPAllTrueDeriv hp ([] : CNF n) d [H]
-    (fun z hz => by rw [List.mem_singleton.mp hz]; exact hd_H) M_branch tail
-    (by
-      have hm := AC0ModPCircuit.listMaxDepth_le φ.qdepth tail (fun z hz => by
-        obtain ⟨j, _, rfl⟩ := List.mem_map.mp hz; exact pwTranslateModP_depth_le hp n φ _)
-      omega)
-    tailTrueDeriv
-  have h_cancel_w := pwStructWrap (d₂ := d)
-    (S₂ := AC0ModPSequent.mk [AC0ModPCircuit.modPGate ⟨tail.length % p, Nat.mod_lt _ hp⟩ tail,
-        AC0ModPCircuit.modPGate r0 (fs ++ tail), H] [AC0ModPCircuit.modPGate r0 fs]) hp D_cancel.1
-    (fun z hz => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hz
-      rcases hz with rfl | rfl
-      · exact List.mem_cons_of_mem _ List.mem_cons_self
-      · convert List.mem_cons_self using 2
-        have hlen : tail.length = p := by dsimp only [tail]; rw [List.length_map, List.length_range]
-        ext; simp [r0, hlen])
-    (fun z hz => hz)
-    (Nat.max_le.mpr ⟨Nat.le_refl d, seq_depth_le_of_all
-      (fun z hz => by
-        simp only [List.mem_cons, List.not_mem_nil, or_false] at hz
-        rcases hz with rfl | rfl | rfl
-        · exact modPGate_depth_le_of_all _ tail (fun u hu => by
-            obtain ⟨j, _, rfl⟩ := List.mem_map.mp hu; exact pwTranslateModP_depth_le hp n φ _) (by omega)
-        · exact hd_all
-        · exact hd_H)
-      (fun z hz => by rw [List.mem_singleton.mp hz]; exact hd_fs)⟩)
-  have h_all_true_w := pwStructWrap (d₂ := d)
-    (S₂ := AC0ModPSequent.mk [AC0ModPCircuit.modPGate r0 (fs ++ tail), H]
-      [AC0ModPCircuit.modPGate ⟨tail.length % p, Nat.mod_lt _ hp⟩ tail, AC0ModPCircuit.modPGate r0 fs])
-    hp h_all_true_tail.1
-    (fun z hz => by rw [List.mem_singleton.mp hz]; exact List.mem_cons_of_mem _ List.mem_cons_self)
-    (fun z hz => by rw [List.mem_singleton.mp hz]; exact List.mem_cons_self)
-    (Nat.max_le.mpr ⟨Nat.le_refl d, seq_depth_le_of_all
-      (fun z hz => by
-        simp only [List.mem_cons, List.not_mem_nil, or_false] at hz
-        rcases hz with rfl | rfl; exacts [hd_all, hd_H])
-      (fun z hz => by
-        simp only [List.mem_cons, List.not_mem_nil, or_false] at hz
-        rcases hz with rfl | rfl
-        · exact modPGate_depth_le_of_all _ tail (fun u hu => by
-            obtain ⟨j, _, rfl⟩ := List.mem_map.mp hu; exact pwTranslateModP_depth_le hp n φ _) (by omega)
-        · exact hd_fs)⟩)
-  have h_fwd := pwCutWrap hp h_all_true_w.1 h_cancel_w.1 (seq_depth_le_of_all
-    (fun z hz => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hz
-      rcases hz with rfl | rfl; exacts [hd_all, hd_H])
-    (fun z hz => by rw [List.mem_singleton.mp hz]; exact hd_fs))
-  have h_merge_raw := modPAppendMergeDeriv hp ([] : CNF n) r0 r0 fs tail
-  have hr0_sum : r0 + r0 = r0 := by ext; simp [r0, Fin.val_add]
-  have h_merge_d := pwStructWrap (d₂ := d)
-    (S₂ := AC0ModPSequent.mk [AC0ModPCircuit.modPGate ⟨tail.length % p, Nat.mod_lt _ hp⟩ tail,
-        AC0ModPCircuit.modPGate r0 fs, H] [AC0ModPCircuit.modPGate r0 (fs ++ tail)]) hp h_merge_raw.1
-    (fun z hz => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hz
-      rcases hz with rfl | rfl
-      · exact List.mem_cons_of_mem _ List.mem_cons_self
-      · convert List.mem_cons_self using 2
-        have hlen : tail.length = p := by dsimp only [tail]; rw [List.length_map, List.length_range]
-        ext; simp [r0, hlen])
-    (fun z hz => by rw [List.mem_singleton.mp hz, hr0_sum]; exact List.mem_singleton.mpr rfl)
-    (Nat.max_le.mpr ⟨hd_lr, seq_depth_le_of_all
-      (fun z hz => by
-        simp only [List.mem_cons, List.not_mem_nil, or_false] at hz
-        rcases hz with rfl | rfl | rfl
-        · exact modPGate_depth_le_of_all _ tail (fun u hu => by
-            obtain ⟨j, _, rfl⟩ := List.mem_map.mp hu; exact pwTranslateModP_depth_le hp n φ _) (by omega)
-        · exact hd_fs
-        · exact hd_H)
-      (fun z hz => by rw [List.mem_singleton.mp hz]; exact hd_all)⟩)
-  have h_all_true_bwd := pwStructWrap (d₂ := d)
-    (S₂ := AC0ModPSequent.mk [AC0ModPCircuit.modPGate r0 fs, H]
-      [AC0ModPCircuit.modPGate ⟨tail.length % p, Nat.mod_lt _ hp⟩ tail, AC0ModPCircuit.modPGate r0 (fs ++ tail)])
-    hp h_all_true_tail.1
-    (fun z hz => by rw [List.mem_singleton.mp hz]; exact List.mem_cons_of_mem _ List.mem_cons_self)
-    (fun z hz => by rw [List.mem_singleton.mp hz]; exact List.mem_cons_self)
-    (Nat.max_le.mpr ⟨Nat.le_refl d, seq_depth_le_of_all
-      (fun z hz => by
-        simp only [List.mem_cons, List.not_mem_nil, or_false] at hz
-        rcases hz with rfl | rfl; exacts [hd_fs, hd_H])
-      (fun z hz => by
-        simp only [List.mem_cons, List.not_mem_nil, or_false] at hz
-        rcases hz with rfl | rfl
-        · exact modPGate_depth_le_of_all _ tail (fun u hu => by
-            obtain ⟨j, _, rfl⟩ := List.mem_map.mp hu; exact pwTranslateModP_depth_le hp n φ _) (by omega)
-        · exact hd_all)⟩)
-  have h_bwd := pwCutWrap hp h_all_true_bwd.1 h_merge_d.1 (seq_depth_le_of_all
-    (fun z hz => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hz
-      rcases hz with rfl | rfl; exacts [hd_fs, hd_H])
-    (fun z hz => by rw [List.mem_singleton.mp hz]; exact hd_all))
-  have h_iff := iffIntroDeriv hp ([] : CNF n) d
-    (AC0ModPCircuit.modPGate r0 (fs ++ tail)) (AC0ModPCircuit.modPGate r0 fs) [H] []
-    h_fwd.1 h_bwd.1
+    modPGate_depth_le_of_all r0 tail hd_tail_list (by omega)
+  have hd_tail_len : (AC0ModPCircuit.modPGate ⟨tail.length % p, Nat.mod_lt _ hp⟩ tail).depth ≤ d :=
+    modPGate_depth_le_of_all _ tail hd_tail_list (by omega)
+  have hlen_tail : tail.length = p := by dsimp only [tail]; rw [List.length_map, List.length_range]
+  have h_len_fs : fs.length = N := by dsimp only [fs]; rw [List.length_map, List.length_range]
   have h_iff_d : (AC0ModPSequent.mk [H]
       [AC0ModPFormula.iff (AC0ModPCircuit.modPGate r0 (fs ++ tail))
         (AC0ModPCircuit.modPGate r0 fs)]).depth ≤ d := by
     have ha := modPGate_depth_le_of_all r0 (fs ++ tail) (fun u hu => by
-      rw [← hf_add] at hu; obtain ⟨i, _, rfl⟩ := List.mem_map.mp hu
-      exact pwTranslateModP_depth_le hp n φ _) (Nat.le_refl _)
+      rw [← hf_add] at hu; obtain ⟨i, _, rfl⟩ := List.mem_map.mp hu; exact pwTranslateModP_depth_le hp n φ _)
+      (Nat.le_refl _)
     have hb := modPGate_depth_le_of_all r0 fs (fun u hu => by
       obtain ⟨i, _, rfl⟩ := List.mem_map.mp hu; exact pwTranslateModP_depth_le hp n φ _) (Nat.le_refl _)
     have hi := iff_depth_add2_le _ _ ha hb
-    exact seq_depth_le_of_all (fun z hz => by rw [List.mem_singleton.mp hz]; exact hd_H)
-      (fun z hz => by rw [List.mem_singleton.mp hz]; omega)
-  refine ⟨castDeriv (by
-    dsimp only [pwModPSequent]
-    simp only [List.map_cons, List.map_nil]
-    congr 1
-    · congr 1; rw [pwTranslateModP.eq_9, ht_ev]
-    · congr 1
-      dsimp only [SigmaB0ModPForm.iff, SigmaB0ModPForm.imp, AC0ModPFormula.iff, AC0ModPFormula.imp]
-      rw [pwTranslateModP.eq_7, pwTranslateModP.eq_8, pwTranslateModP.eq_8,
-          pwTranslateModP.eq_6, pwTranslateModP.eq_6, pwTranslateModP.eq_11, pwTranslateModP.eq_11,
-          ht_ev, hf_add]) (h_iff.1.weakenDepth (Nat.max_le.mpr ⟨Nat.le_refl d, h_iff_d⟩)), ?_⟩
-  rw [castDeriv_symbolSize, AC0ModPFregeDerivation.weakenDepth_symbolSize]
-  have h_len_fs : fs.length = N := by dsimp only [fs]; rw [List.length_map, List.length_range]
-  have h_len_tail : tail.length = p := by dsimp only [tail]; rw [List.length_map, List.length_range]
-  have h_sum_all : AC0ModPCircuit.size.listSumSize (fs ++ tail) ≤ 2 * S := by
-    rw [listSumSize_append]; omega
+    exact seq_depth_le_of_all (list_depth_single hd_H) (list_depth_single (by omega))
   have hp3_N_S : 320 * p * p * p * (N + 1) ≤ S := by
     have hp3 : p * p * p ≤ K ^ (E_env * 3) := by
       have h1 : p ≤ K ^ E_env := hp_Ke
       have h2 : p * p * p ≤ K ^ E_env * K ^ E_env * K ^ E_env :=
         Nat.mul_le_mul (Nat.mul_le_mul h1 h1) h1
       have hpow : K ^ E_env * K ^ E_env * K ^ E_env = K ^ (E_env * 3) := by
-        rw [← Nat.pow_add, ← Nat.pow_add]; congr 1; ring
+        rw [← Nat.pow_add, ← Nat.pow_add]; congr 1; omega
       exact hpow ▸ h2
     have hN1 : N + 1 ≤ 2 * K ^ (E_env * t.polyExp) := by
       have hpos := Nat.pow_pos (a := K) (n := E_env * t.polyExp) (by omega)
       omega
     have hmul : 320 * p * p * p * (N + 1) ≤ 640 * K ^ (E_env * (t.polyExp + 3)) := by
       have hpow : K ^ (E_env * 3) * K ^ (E_env * t.polyExp) = K ^ (E_env * (t.polyExp + 3)) := by
-        rw [← Nat.pow_add]; congr 1; ring
+        rw [← Nat.pow_add]; congr 1; rw [← Nat.mul_add, Nat.add_comm 3]
       calc 320 * p * p * p * (N + 1)
           ≤ 320 * K ^ (E_env * 3) * (2 * K ^ (E_env * t.polyExp)) := by
             have h0 : 320 * p * p * p = 320 * (p * p * p) := by ring
@@ -979,107 +1066,34 @@ def compileModPZeroPeriod {p : Nat} (hp : 0 < p) {n B E_env d : Nat}
       Nat.le_trans (const_mul_pow_le hK3 hE (by decide : 640 ≤ 3 ^ 6)
         (Nat.le_refl (K ^ (E_env * (t.polyExp + 3)))))
         (nat_pow_mono (by omega) (Nat.mul_le_mul_left E_env (by
-          dsimp only [e_base]; nlinarith [numTerm_polyExp_pos t])))
+          dsimp only [e_base]
+          have ht_pos := numTerm_polyExp_pos t
+          have hmul2 : (t.polyExp + 1) * 2 ≤ (t.polyExp + 1) * (φ.sizeExp + 2) :=
+            Nat.mul_le_mul_left _ (by omega)
+          omega)))
     exact Nat.le_trans hmul h_eb
-  have hp2_N_S : 160 * p * p * (N + 1) ≤ S := by
-    have hle : 160 * p * p * (N + 1) ≤ 320 * p * p * p * (N + 1) := by
-      have h1 : (160 * (p * p)) * 1 * (N + 1) ≤ (320 * (p * p)) * p * (N + 1) :=
-        Nat.mul_le_mul_right (N + 1) (Nat.mul_le_mul (Nat.mul_le_mul_right (p * p) (by decide : 160 ≤ 320)) hp)
-      have hL : (160 * (p * p)) * 1 * (N + 1) = 160 * p * p * (N + 1) := by ring
-      have hR : (320 * (p * p)) * p * (N + 1) = 320 * p * p * p * (N + 1) := by ring
-      rw [hL, hR] at h1; exact h1
-    exact Nat.le_trans hle hp3_N_S
-  have h_all_t_le : h_all_true_tail.1.symbolSize ≤ 950 * S * S := by
-    have h2 : AC0ModPCircuit.size.listSumSize [H] = H.size := by simp [AC0ModPCircuit.size.listSumSize]
-    have h1 : h_all_true_tail.1.symbolSize ≤
-        (p + 1) * (M_branch + 12 * (AC0ModPCircuit.size.listSumSize tail + H.size + 12)) := by
-      calc h_all_true_tail.1.symbolSize ≤ _ := h_all_true_tail.2
-        _ = _ := by rw [h_len_tail, h2]
-    have hp1 : p + 1 ≤ 2 * S := by omega
-    have hM_le : M_branch + 12 * (AC0ModPCircuit.size.listSumSize tail + H.size + 12) ≤ 450 * S := by
-      dsimp only [M_branch]; omega
-    have hmul := Nat.mul_le_mul hp1 hM_le
-    nlinarith only [h1, hmul]
-  have h_canc_le : h_cancel_raw.1.symbolSize ≤ 6 * S * S := by
-    have h1 : h_cancel_raw.1.symbolSize ≤ 320 * p * p * p * (N + 1) *
-        (AC0ModPCircuit.size.listSumSize fs + AC0ModPCircuit.size.listSumSize tail + 12) := by
-      calc h_cancel_raw.1.symbolSize ≤ _ := h_cancel_raw.2
-        _ = _ := by rw [h_len_fs]
-    have hmul := Nat.mul_le_mul hp3_N_S (by omega :
-      AC0ModPCircuit.size.listSumSize fs + AC0ModPCircuit.size.listSumSize tail + 12 ≤ 6 * S)
-    nlinarith only [h1, hmul]
-  have h_merg_le : h_merge_raw.1.symbolSize ≤ 10 * S * S := by
-    have h1 : h_merge_raw.1.symbolSize ≤ 160 * p * p * (N + 1) *
-        (AC0ModPCircuit.size.listSumSize fs + AC0ModPCircuit.size.listSumSize tail + 8) +
-        (2 * (AC0ModPCircuit.size.listSumSize fs + AC0ModPCircuit.size.listSumSize tail) + 16) := by
-      calc h_merge_raw.1.symbolSize ≤ _ := h_merge_raw.2
-        _ = _ := by rw [h_len_fs]
-    have hmul := Nat.mul_le_mul hp2_N_S (by omega :
-      AC0ModPCircuit.size.listSumSize fs + AC0ModPCircuit.size.listSumSize tail + 8 ≤ 5 * S)
-    nlinarith only [h1, hmul, hf_sum_fs, hf_sum_tail, hS3]
-  have h_g_tail : (AC0ModPCircuit.modPGate ⟨tail.length % p, Nat.mod_lt _ hp⟩ tail).size ≤ S + 1 := by
-    change 1 + AC0ModPCircuit.size.listSumSize tail ≤ S + 1; omega
-  have h_g0_tail : (AC0ModPCircuit.modPGate (⟨0, hp⟩ : Fin p) tail).size ≤ S + 1 := by
-    change 1 + AC0ModPCircuit.size.listSumSize tail ≤ S + 1; omega
-  have h_g_all : (AC0ModPCircuit.modPGate r0 (fs ++ tail)).size ≤ 2 * S + 1 := by
-    change 1 + AC0ModPCircuit.size.listSumSize (fs ++ tail) ≤ 2 * S + 1; omega
-  have h_g_fs : (AC0ModPCircuit.modPGate r0 fs).size ≤ S + 1 := by
-    change 1 + AC0ModPCircuit.size.listSumSize fs ≤ S + 1; omega
-  have h_fwd_le : h_fwd.1.symbolSize ≤ 1100 * S * S := by
-    have hc1 : D_cancel.1.symbolSize ≤ h_cancel_raw.1.symbolSize + (4 * S + 4) := by
-      have hc2 := D_cancel.2
-      dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize] at hc2
-      omega
-    have hcw : h_cancel_w.1.symbolSize ≤ D_cancel.1.symbolSize + (12 * S + 5) := by
-      have h2 := h_cancel_w.2
-      dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize] at h2
-      omega
-    have haw : h_all_true_w.1.symbolSize ≤ h_all_true_tail.1.symbolSize + (12 * S + 5) := by
-      have h3 := h_all_true_w.2
-      dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize] at h3
-      omega
-    have hf1 : h_fwd.1.symbolSize ≤ h_all_true_w.1.symbolSize + h_cancel_w.1.symbolSize + (11 * S + 3) := by
-      have h1 := h_fwd.2
-      dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize] at h1
-      omega
-    nlinarith only [hf1, haw, hcw, hc1, h_all_t_le, h_canc_le, hS3]
-  have h_bwd_le : h_bwd.1.symbolSize ≤ 1100 * S * S := by
-    have hmd : h_merge_d.1.symbolSize ≤ h_merge_raw.1.symbolSize + (12 * S + 5) := by
-      have h2 := h_merge_d.2
-      dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize] at h2
-      omega
-    have hab : h_all_true_bwd.1.symbolSize ≤ h_all_true_tail.1.symbolSize + (12 * S + 5) := by
-      have h3 := h_all_true_bwd.2
-      dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize] at h3
-      omega
-    have hb1 : h_bwd.1.symbolSize ≤ h_all_true_bwd.1.symbolSize + h_merge_d.1.symbolSize + (11 * S + 3) := by
-      have h1 := h_bwd.2
-      dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize] at h1
-      omega
-    nlinarith only [hb1, hab, hmd, h_all_t_le, h_merg_le, hS3]
-  have h_iff_le : h_iff.1.symbolSize ≤ 5000 * S * S := by
-    have hi2 := h_iff.2
-    have his : (AC0ModPFormula.iff (AC0ModPCircuit.modPGate r0 (fs ++ tail))
-        (AC0ModPCircuit.modPGate r0 fs)).size ≤ 6 * S + 9 := by
-      rw [iff_size]
-      have ha : (AC0ModPCircuit.modPGate r0 (fs ++ tail)).size ≤ 2 * S + 1 := h_g_all
-      have hb : (AC0ModPCircuit.modPGate r0 fs).size ≤ S + 1 := h_g_fs
-      omega
-    have h_seq_le : (AC0ModPSequent.mk [H]
-        [AC0ModPFormula.iff (AC0ModPCircuit.modPGate r0 (fs ++ tail))
-          (AC0ModPCircuit.modPGate r0 fs)]).size ≤ 14 * S + 10 := by
-      dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize]; omega
-    have hS_sq : S ≤ S * S := Nat.le_mul_of_pos_right S hS_pos
-    have h_const : 240 ≤ 80 * (S * S) := by nlinarith only [hS3]
-    have h1 : 14 * S + 10 ≤ 20 * S := by omega
-    have h2 : 25 * (14 * S + 10) ≤ 500 * (S * S) := by nlinarith only [h1, hS_sq]
-    nlinarith only [hi2, h_fwd_le, h_bwd_le, h_seq_le, h2, h_const]
+  have h_core := modPPeriod_iffDeriv hp hS_pos hS3 hS9 H fs tail hd_H hH_S hd_fs hd_all
+    hd_tail hd_tail_len hf_sum_fs hf_sum_tail h_len_fs hlen_tail hp_S hp3_N_S h_iff_d tailTrueDeriv
+  refine ⟨castDeriv (by
+    dsimp only [pwModPSequent]
+    simp only [List.map_cons, List.map_nil]
+    congr 1
+    · congr 1; rw [pwTranslateModP.eq_9, ht_ev]
+    · congr 1
+      dsimp only [SigmaB0ModPForm.iff, SigmaB0ModPForm.imp, AC0ModPFormula.iff, AC0ModPFormula.imp]
+      rw [pwTranslateModP.eq_7, pwTranslateModP.eq_8, pwTranslateModP.eq_8,
+          pwTranslateModP.eq_6, pwTranslateModP.eq_6, pwTranslateModP.eq_11, pwTranslateModP.eq_11,
+          ht_ev, hf_add]) h_core.1, ?_⟩
+  rw [castDeriv_symbolSize]
   have hS2_S5 : S * S ≤ S ^ 5 := by
     have h1 : S ^ 2 ≤ S ^ 5 := Nat.pow_le_pow_right hS_pos (by decide : 2 ≤ 5)
-    rw [show S * S = S ^ 2 by ring]; exact h1
+    rwa [Nat.pow_two] at h1
   have h_fin := const_mul_pow_self_le (base := e_base) (m := 5) (k := 24)
     hK3 hE (by decide : 5000 ≤ 3 ^ 24)
-  have h_bound : h_iff.1.symbolSize ≤ 5000 * S ^ 5 := by nlinarith only [h_iff_le, hS2_S5]
+  have h_bound : h_core.1.symbolSize ≤ 5000 * S ^ 5 :=
+    Nat.le_trans h_core.2 (by
+      rw [show 5000 * S ^ 5 = 5000 * S ^ 5 from rfl]
+      exact Nat.mul_le_mul_left 5000 hS2_S5)
   simpa [S] using Nat.le_trans h_bound h_fin
 
 /-- Iterate `compileV0ModPProof`'s induction step from `0` up to `m ≤ t.evalLen ρ`,
@@ -1338,212 +1352,131 @@ def compileBQuant {p : Nat} (hp : 0 < p) {n B E_env d : Nat}
     exact Nat.le_trans h1 (nat_pow_mono (by omega) h2)
   have hd_q : (pwModPSequent hp n ρ Γ_q Δ_q).depth ≤ d :=
     Nat.le_trans (pwModPSequent_depth_le hp n ρ Γ_q Δ_q) hd_seq
-  cases isAll with
-  | true =>
-      have h_br : ∀ (ψ : AC0ModPFormula p n), ψ ∈ fs →
-          { D : AC0ModPFregeDerivation p hp ([] : CNF n) d { lhs := Γ_t, rhs := ψ :: Δ_t } //
-            D.symbolSize ≤ K ^ (E_env * M_top * (e_max + 2)) } := by
-        intro ψ hψ
-        obtain ⟨i, hi, hi_eq⟩ := findMappedNatIdx (fun i => pwTranslateModP hp n (updateEnv ρ x i) φ)
-          (List.range N) ψ hψ
-        have hi_lt : i < N := List.mem_range.mp hi
-        let D_sub_cast : AC0ModPFregeDerivation p hp ([] : CNF n) d
-            (AC0ModPSequent.mk (AC0ModPCircuit.const true :: Γ_t) (ψ :: Δ_t)) :=
-          castDeriv (by
-            dsimp only [pwModPSequent, Γ_t, Δ_t]
-            simp only [↓reduceIte, List.map_cons, hlt_true_fn i hi_lt, hΓ_eq_fn i, hΔ_eq_fn i, hi_eq]
-            rfl) (hsub i hi_lt).1
-        have hd_s : (AC0ModPSequent.mk Γ_t (ψ :: Δ_t)).depth ≤ d :=
-          seq_depth_le_of_all
-            (fun z hz => (mem_depth_le_seq (S := pwModPSequent hp n ρ Γ_q Δ_q)
-              (Or.inl (by dsimp only [Γ_q]; simp only [↓reduceIte]; exact hz))).trans hd_q)
-            (fun z hz => by
-              rcases List.mem_cons.mp hz with rfl | hz
-              · rw [← hi_eq]
-                have h1 := pwTranslateModP_depth_le hp n φ (updateEnv ρ x i)
-                have h2 : φ.qdepth ≤ seqMaxQDepth Γ (SigmaB0ModPForm.bAll x b φ :: Δ) := by
-                  dsimp only [seqMaxQDepth, listMaxQDepth, SigmaB0ModPForm.qdepth]; omega
-                simp only [↓reduceIte] at hd_seq; omega
-              · exact (mem_depth_le_seq (S := pwModPSequent hp n ρ Γ_q Δ_q) (Or.inr (by
-                  dsimp only [Δ_q]; simp only [↓reduceIte]; exact List.mem_cons_of_mem _ hz))).trans hd_q)
-        have hd_ct : (AC0ModPSequent.mk Γ_t (AC0ModPCircuit.const true :: ψ :: Δ_t)).depth ≤ d :=
-          seq_depth_le_of_all
-            (fun z hz => (mem_depth_le_seq (S := AC0ModPSequent.mk Γ_t (ψ :: Δ_t)) (Or.inl hz)).trans hd_s)
-            (fun z hz => by
-              rcases List.mem_cons.mp hz with rfl | hz
-              · rw [AC0ModPCircuit.depth.eq_2]; exact Nat.zero_le d
-              · exact (mem_depth_le_seq (S := AC0ModPSequent.mk Γ_t (ψ :: Δ_t)) (Or.inr hz)).trans hd_s)
-        let D_ct_raw := emitFromConstTrue hp ([] : CNF n) Γ_t (AC0ModPCircuit.const true :: ψ :: Δ_t)
-          List.mem_cons_self
-        let D_ct := D_ct_raw.1.weakenDepth hd_ct
-        have h_cut := pwCutWrap hp D_ct D_sub_cast hd_s
-        refine ⟨h_cut.1, ?_⟩
-        have h_seq_sz : (AC0ModPSequent.mk Γ_t (ψ :: Δ_t)).size ≤ K ^ (E_env * M_top * e_max) := by
-          have h1 : (AC0ModPSequent.mk Γ_t (ψ :: Δ_t)).size ≤ (pwModPSequent hp n ρ Γ_q Δ_q).size := by
-            dsimp only [pwModPSequent, AC0ModPSequent.size, Γ_q, Δ_q, Γ_t, Δ_t]
-            simp only [↓reduceIte, List.map_cons, pwTranslateModP.eq_9]
-            rw [listSumSize_cons_pw, listSumSize_cons_pw]
-            have hψ_le := listSumSize_mem_le hψ
-            change AC0ModPCircuit.size.listSumSize Γ_t + (ψ.size + AC0ModPCircuit.size.listSumSize Δ_t) + 1 ≤
-              AC0ModPCircuit.size.listSumSize Γ_t + ((1 + AC0ModPCircuit.size.listSumSize fs) +
-                AC0ModPCircuit.size.listSumSize Δ_t) + 1
-            omega
-          exact Nat.le_trans h1 hseq_sz
-        have h_ct_sz : D_ct.symbolSize ≤ (AC0ModPSequent.mk Γ_t (ψ :: Δ_t)).size + 5 := by
-          dsimp only [D_ct]; rw [AC0ModPFregeDerivation.weakenDepth_symbolSize]
-          have hseq_ct : (AC0ModPSequent.mk Γ_t (AC0ModPCircuit.const true :: ψ :: Δ_t)).size =
-              (AC0ModPSequent.mk Γ_t (ψ :: Δ_t)).size + 1 := by
-            dsimp only [AC0ModPSequent.size]
-            rw [listSumSize_cons_pw, AC0ModPCircuit.size.eq_2]
-            omega
-          exact Nat.le_trans D_ct_raw.2 (by omega)
-        have h_sub_sz : D_sub_cast.symbolSize ≤ K ^ (E_env * M_top * e_max) := by
-          dsimp only [D_sub_cast]; rw [castDeriv_symbolSize]
-          exact Nat.le_trans (hsub i hi_lt).2 (nat_pow_mono (by omega)
-            (Nat.mul_le_mul_left _ (by dsimp only [e_max]; omega)))
-        have h_c2 := h_cut.2
-        have h_pos_k : 1 ≤ K ^ (E_env * M_top * e_max) := Nat.pow_pos (by omega)
-        exact Nat.le_trans (by omega : h_cut.1.symbolSize ≤ 9 * K ^ (E_env * M_top * e_max))
-          (const_mul_pow_le hK3 (Nat.mul_pos hE hM_top) (by decide : 9 ≤ 3 ^ 2) (Nat.le_refl _))
-      have h_and := andRDeriv hp ([] : CNF n) d fs Γ_t Δ_t (K ^ (E_env * M_top * (e_max + 2))) h_br
-      have h_eq_s : AC0ModPSequent.mk Γ_t (AC0ModPCircuit.bigAnd fs :: Δ_t) =
-          pwModPSequent hp n ρ Γ (SigmaB0ModPForm.bAll x b φ :: Δ) := by
-        dsimp only [pwModPSequent, Γ_t, Δ_t, fs, N]; simp only [List.map_cons, pwTranslateModP.eq_9]
-      refine ⟨castDeriv (by simp only [↓reduceIte]; exact h_eq_s)
-        (h_and.1.weakenDepth (Nat.max_le.mpr ⟨Nat.le_refl d, by
-          rw [h_eq_s]; dsimp only [Γ_q, Δ_q] at hd_q; simp only [↓reduceIte] at hd_q; exact hd_q⟩)), ?_⟩
-      simp only [↓reduceIte]
-      rw [castDeriv_symbolSize, AC0ModPFregeDerivation.weakenDepth_symbolSize]
-      have h_prod : fs.length * K ^ (E_env * M_top * (e_max + 2)) ≤
-          K ^ (E_env * M_top * (b.polyExp + e_max + 2)) := by
-        have hm := Nat.mul_le_mul_right (K ^ (E_env * M_top * (e_max + 2))) hN_K
-        have hp : K ^ (E_env * M_top * b.polyExp) * K ^ (E_env * M_top * (e_max + 2)) =
-            K ^ (E_env * M_top * (b.polyExp + e_max + 2)) := by
-          rw [← Nat.pow_add, ← Nat.mul_add, Nat.add_assoc]
-        exact hp ▸ hm
-      have h_sq_eq : (AC0ModPSequent.mk Γ_t (AC0ModPCircuit.bigAnd fs :: Δ_t)).size =
-          (pwModPSequent hp n ρ Γ (SigmaB0ModPForm.bAll x b φ :: Δ)).size := by
-        rw [h_eq_s]
-      have h_a2 : h_and.1.symbolSize ≤
-          fs.length * K ^ (E_env * M_top * (e_max + 2)) +
-            (pwModPSequent hp n ρ Γ (SigmaB0ModPForm.bAll x b φ :: Δ)).size + 1 := by
-        rw [← h_sq_eq]; exact h_and.2
-      have h_sq_bd : (pwModPSequent hp n ρ Γ (SigmaB0ModPForm.bAll x b φ :: Δ)).size ≤
-          K ^ (E_env * M_top * e_max) := by
-        dsimp only [Γ_q, Δ_q] at hseq_sz; simp only [↓reduceIte] at hseq_sz; exact hseq_sz
-      have h_pos1 : 1 ≤ K ^ (E_env * M_top * (b.polyExp + e_max + 2)) := Nat.pow_pos (by omega)
-      have h_le2 : K ^ (E_env * M_top * e_max) ≤ K ^ (E_env * M_top * (b.polyExp + e_max + 2)) :=
-        nat_pow_mono (by omega) (Nat.mul_le_mul_left _ (by omega))
-      have h_fin := const_mul_pow_le hK3 (Nat.mul_pos hE hM_top) (by decide : 3 ≤ 3 ^ 1)
-        (Nat.le_refl (K ^ (E_env * M_top * (b.polyExp + e_max + 2))))
-      have h_exp_le : b.polyExp + e_max + 2 + 1 ≤ b.polyExp * (e_max + 3) + 6 := by
-        have hb_pos : 1 ≤ b.polyExp := numTerm_polyExp_pos b; nlinarith
-      exact Nat.le_trans (by omega : h_and.1.symbolSize ≤ 3 * K ^ (E_env * M_top * (b.polyExp + e_max + 2)))
-        (Nat.le_trans h_fin (nat_pow_mono (by omega) (Nat.mul_le_mul_left (E_env * M_top) h_exp_le)))
-  | false =>
-      have h_br : ∀ (ψ : AC0ModPFormula p n), ψ ∈ fs →
-          { D : AC0ModPFregeDerivation p hp ([] : CNF n) d { lhs := ψ :: Γ_t, rhs := Δ_t } //
-            D.symbolSize ≤ K ^ (E_env * M_top * (e_max + 2)) } := by
-        intro ψ hψ
-        obtain ⟨i, hi, hi_eq⟩ := findMappedNatIdx (fun i => pwTranslateModP hp n (updateEnv ρ x i) φ)
-          (List.range N) ψ hψ
-        have hi_lt : i < N := List.mem_range.mp hi
-        let D_sub_cast : AC0ModPFregeDerivation p hp ([] : CNF n) d
-            (AC0ModPSequent.mk (AC0ModPCircuit.const true :: ψ :: Γ_t) Δ_t) :=
-          castDeriv (by
-            dsimp only [pwModPSequent, Γ_t, Δ_t]
-            simp only [Bool.false_eq_true, ↓reduceIte, List.map_cons, hlt_true_fn i hi_lt,
-                hΓ_eq_fn i, hΔ_eq_fn i, hi_eq]
-            rfl) (hsub i hi_lt).1
-        have hd_s : (AC0ModPSequent.mk (ψ :: Γ_t) Δ_t).depth ≤ d :=
-          seq_depth_le_of_all
-            (fun z hz => by
-              rcases List.mem_cons.mp hz with rfl | hz
-              · rw [← hi_eq]
-                have h1 := pwTranslateModP_depth_le hp n φ (updateEnv ρ x i)
-                have h2 : φ.qdepth ≤ seqMaxQDepth (SigmaB0ModPForm.bEx x b φ :: Γ) Δ := by
-                  dsimp only [seqMaxQDepth, listMaxQDepth, SigmaB0ModPForm.qdepth]; omega
-                simp only [Bool.false_eq_true, ↓reduceIte] at hd_seq; omega
-              · exact (mem_depth_le_seq (S := pwModPSequent hp n ρ Γ_q Δ_q) (Or.inl (by
-                  dsimp only [Γ_q]; simp only [Bool.false_eq_true, ↓reduceIte]
+  let mkSeq : AC0ModPFormula p n → AC0ModPSequent p n :=
+    fun α => cond isAll ⟨Γ_t, α :: Δ_t⟩ ⟨α :: Γ_t, Δ_t⟩
+  have h_br : ∀ (ψ : AC0ModPFormula p n), ψ ∈ fs →
+      { D : AC0ModPFregeDerivation p hp ([] : CNF n) d (mkSeq ψ) //
+        D.symbolSize ≤ K ^ (E_env * M_top * (e_max + 2)) } := by
+    intro ψ hψ
+    obtain ⟨i, hi, hi_eq⟩ := findMappedNatIdx (fun i => pwTranslateModP hp n (updateEnv ρ x i) φ)
+      (List.range N) ψ hψ
+    have hi_lt : i < N := List.mem_range.mp hi
+    let D_sub_cast : AC0ModPFregeDerivation p hp ([] : CNF n) d
+        (AC0ModPSequent.mk (AC0ModPCircuit.const true :: (mkSeq ψ).lhs) (mkSeq ψ).rhs) :=
+      castDeriv (by
+        cases isAll <;>
+          (dsimp only [pwModPSequent, mkSeq, Γ_t, Δ_t, cond]
+           simp only [ite_true, ite_false, eq_self, Bool.false_eq_true]
+           rw [List.map_cons, List.map_cons, hlt_true_fn i hi_lt, hΓ_eq_fn i, hΔ_eq_fn i, hi_eq]))
+        (hsub i hi_lt).1
+    have hd_ψ : ψ.depth ≤ d := by
+      rw [← hi_eq]
+      have h1 := pwTranslateModP_depth_le hp n φ (updateEnv ρ x i)
+      cases isAll <;>
+        (simp only [ite_true, ite_false, eq_self, Bool.false_eq_true] at hd_seq
+         dsimp only [seqMaxQDepth, listMaxQDepth, SigmaB0ModPForm.qdepth] at hd_seq; omega)
+    have hd_s : (mkSeq ψ).depth ≤ d := by
+      cases isAll
+      · refine seq_depth_le_of_all
+          (fun z hz => by
+            rcases List.mem_cons.mp hz with rfl | hz
+            · exact hd_ψ
+            · exact (mem_depth_le_seq (S := pwModPSequent hp n ρ Γ_q Δ_q)
+                (Or.inl (by
+                  dsimp only [Γ_q]; simp only [ite_true, ite_false, eq_self, Bool.false_eq_true]
                   exact List.mem_cons_of_mem _ hz))).trans hd_q)
-            (fun z hz => (mem_depth_le_seq (S := pwModPSequent hp n ρ Γ_q Δ_q)
-              (Or.inr (by dsimp only [Δ_q]; simp only [Bool.false_eq_true, ↓reduceIte]; exact hz))).trans hd_q)
-        have hd_ct : (AC0ModPSequent.mk (ψ :: Γ_t) (AC0ModPCircuit.const true :: Δ_t)).depth ≤ d :=
-          seq_depth_le_of_all
-            (fun z hz => (mem_depth_le_seq (S := AC0ModPSequent.mk (ψ :: Γ_t) Δ_t) (Or.inl hz)).trans hd_s)
-            (fun z hz => by
-              rcases List.mem_cons.mp hz with rfl | hz
-              · rw [AC0ModPCircuit.depth.eq_2]; exact Nat.zero_le d
-              · exact (mem_depth_le_seq (S := AC0ModPSequent.mk (ψ :: Γ_t) Δ_t) (Or.inr hz)).trans hd_s)
-        let D_ct_raw := emitFromConstTrue hp ([] : CNF n) (ψ :: Γ_t) (AC0ModPCircuit.const true :: Δ_t)
-          List.mem_cons_self
-        let D_ct := D_ct_raw.1.weakenDepth hd_ct
-        have h_cut := pwCutWrap hp D_ct D_sub_cast hd_s
-        refine ⟨h_cut.1, ?_⟩
-        have h_seq_sz : (AC0ModPSequent.mk (ψ :: Γ_t) Δ_t).size ≤ K ^ (E_env * M_top * e_max) := by
-          have h1 : (AC0ModPSequent.mk (ψ :: Γ_t) Δ_t).size ≤ (pwModPSequent hp n ρ Γ_q Δ_q).size := by
-            dsimp only [pwModPSequent, AC0ModPSequent.size, Γ_q, Δ_q, Γ_t, Δ_t]
-            simp only [Bool.false_eq_true, ↓reduceIte, List.map_cons, pwTranslateModP.eq_10]
-            rw [listSumSize_cons_pw, listSumSize_cons_pw]
-            have hψ_le := listSumSize_mem_le hψ
-            change (ψ.size + AC0ModPCircuit.size.listSumSize Γ_t) + AC0ModPCircuit.size.listSumSize Δ_t + 1 ≤
-              ((1 + AC0ModPCircuit.size.listSumSize fs) + AC0ModPCircuit.size.listSumSize Γ_t) +
-                AC0ModPCircuit.size.listSumSize Δ_t + 1
-            omega
-          exact Nat.le_trans h1 hseq_sz
-        have h_ct_sz : D_ct.symbolSize ≤ (AC0ModPSequent.mk (ψ :: Γ_t) Δ_t).size + 5 := by
-          dsimp only [D_ct]; rw [AC0ModPFregeDerivation.weakenDepth_symbolSize]
-          have hseq_ct : (AC0ModPSequent.mk (ψ :: Γ_t) (AC0ModPCircuit.const true :: Δ_t)).size =
-              (AC0ModPSequent.mk (ψ :: Γ_t) Δ_t).size + 1 := by
-            dsimp only [AC0ModPSequent.size]
-            rw [listSumSize_cons_pw, listSumSize_cons_pw, AC0ModPCircuit.size.eq_2]
-            omega
-          exact Nat.le_trans D_ct_raw.2 (by omega)
-        have h_sub_sz : D_sub_cast.symbolSize ≤ K ^ (E_env * M_top * e_max) := by
-          dsimp only [D_sub_cast]; rw [castDeriv_symbolSize]
-          exact Nat.le_trans (hsub i hi_lt).2 (nat_pow_mono (by omega)
-            (Nat.mul_le_mul_left _ (by dsimp only [e_max]; omega)))
-        have h_c2 := h_cut.2
-        have h_pos_k : 1 ≤ K ^ (E_env * M_top * e_max) := Nat.pow_pos (by omega)
-        exact Nat.le_trans (by omega : h_cut.1.symbolSize ≤ 9 * K ^ (E_env * M_top * e_max))
-          (const_mul_pow_le hK3 (Nat.mul_pos hE hM_top) (by decide : 9 ≤ 3 ^ 2) (Nat.le_refl _))
-      have h_or := orLDeriv hp ([] : CNF n) d fs Γ_t Δ_t (K ^ (E_env * M_top * (e_max + 2))) h_br
-      have h_eq_s : AC0ModPSequent.mk (AC0ModPCircuit.bigOr fs :: Γ_t) Δ_t =
-          pwModPSequent hp n ρ (SigmaB0ModPForm.bEx x b φ :: Γ) Δ := by
-        dsimp only [pwModPSequent, Γ_t, Δ_t, fs, N]; simp only [List.map_cons, pwTranslateModP.eq_10]
-      refine ⟨castDeriv (by simp only [Bool.false_eq_true, ↓reduceIte]; exact h_eq_s)
-        (h_or.1.weakenDepth (Nat.max_le.mpr ⟨Nat.le_refl d, by
-          rw [h_eq_s]; dsimp only [Γ_q, Δ_q] at hd_q; simp only [Bool.false_eq_true, ↓reduceIte] at hd_q
-          exact hd_q⟩)), ?_⟩
-      simp only [Bool.false_eq_true, ↓reduceIte]
-      rw [castDeriv_symbolSize, AC0ModPFregeDerivation.weakenDepth_symbolSize]
-      have h_prod : fs.length * K ^ (E_env * M_top * (e_max + 2)) ≤
-          K ^ (E_env * M_top * (b.polyExp + e_max + 2)) := by
-        have hm := Nat.mul_le_mul_right (K ^ (E_env * M_top * (e_max + 2))) hN_K
-        have hp : K ^ (E_env * M_top * b.polyExp) * K ^ (E_env * M_top * (e_max + 2)) =
-            K ^ (E_env * M_top * (b.polyExp + e_max + 2)) := by
-          rw [← Nat.pow_add, ← Nat.mul_add, Nat.add_assoc]
-        exact hp ▸ hm
-      have h_sq_eq : (AC0ModPSequent.mk (AC0ModPCircuit.bigOr fs :: Γ_t) Δ_t).size =
-          (pwModPSequent hp n ρ (SigmaB0ModPForm.bEx x b φ :: Γ) Δ).size := by
-        rw [h_eq_s]
-      have h_o2 : h_or.1.symbolSize ≤
-          fs.length * K ^ (E_env * M_top * (e_max + 2)) +
-            (pwModPSequent hp n ρ (SigmaB0ModPForm.bEx x b φ :: Γ) Δ).size + 1 := by
-        rw [← h_sq_eq]; exact h_or.2
-      have h_sq_bd : (pwModPSequent hp n ρ (SigmaB0ModPForm.bEx x b φ :: Γ) Δ).size ≤
-          K ^ (E_env * M_top * e_max) := by
-        dsimp only [Γ_q, Δ_q] at hseq_sz; simp only [Bool.false_eq_true, ↓reduceIte] at hseq_sz; exact hseq_sz
-      have h_pos1 : 1 ≤ K ^ (E_env * M_top * (b.polyExp + e_max + 2)) := Nat.pow_pos (by omega)
-      have h_le2 : K ^ (E_env * M_top * e_max) ≤ K ^ (E_env * M_top * (b.polyExp + e_max + 2)) :=
-        nat_pow_mono (by omega) (Nat.mul_le_mul_left _ (by omega))
-      have h_fin := const_mul_pow_le hK3 (Nat.mul_pos hE hM_top) (by decide : 3 ≤ 3 ^ 1)
-        (Nat.le_refl (K ^ (E_env * M_top * (b.polyExp + e_max + 2))))
-      have h_exp_le : b.polyExp + e_max + 2 + 1 ≤ b.polyExp * (e_max + 3) + 6 := by
-        have hb_pos : 1 ≤ b.polyExp := numTerm_polyExp_pos b; nlinarith
-      exact Nat.le_trans (by omega : h_or.1.symbolSize ≤ 3 * K ^ (E_env * M_top * (b.polyExp + e_max + 2)))
-        (Nat.le_trans h_fin (nat_pow_mono (by omega) (Nat.mul_le_mul_left (E_env * M_top) h_exp_le)))
+          (fun z hz => (mem_depth_le_seq (S := pwModPSequent hp n ρ Γ_q Δ_q) (Or.inr hz)).trans hd_q)
+      · refine seq_depth_le_of_all
+          (fun z hz => (mem_depth_le_seq (S := pwModPSequent hp n ρ Γ_q Δ_q) (Or.inl hz)).trans hd_q)
+          (fun z hz => by
+            rcases List.mem_cons.mp hz with rfl | hz
+            · exact hd_ψ
+            · exact (mem_depth_le_seq (S := pwModPSequent hp n ρ Γ_q Δ_q)
+                (Or.inr (by
+                  dsimp only [Δ_q]; simp only [ite_true, ite_false, eq_self, Bool.false_eq_true]
+                  exact List.mem_cons_of_mem _ hz))).trans hd_q)
+    have hd_ct : (AC0ModPSequent.mk (mkSeq ψ).lhs (AC0ModPCircuit.const true :: (mkSeq ψ).rhs)).depth ≤ d :=
+      seq_depth_le_of_all
+        (fun z hz => (mem_depth_le_seq (S := mkSeq ψ) (Or.inl hz)).trans hd_s)
+        (fun z hz => by
+          rcases List.mem_cons.mp hz with rfl | hz
+          · rw [AC0ModPCircuit.depth.eq_2]; exact Nat.zero_le d
+          · exact (mem_depth_le_seq (S := mkSeq ψ) (Or.inr hz)).trans hd_s)
+    let D_ct_raw := emitFromConstTrue hp ([] : CNF n) (mkSeq ψ).lhs
+      (AC0ModPCircuit.const true :: (mkSeq ψ).rhs) List.mem_cons_self
+    let D_ct := D_ct_raw.1.weakenDepth hd_ct
+    have h_cut := pwCutWrap hp D_ct D_sub_cast hd_s
+    refine ⟨h_cut.1, ?_⟩
+    have h_seq_sz : (mkSeq ψ).size ≤ K ^ (E_env * M_top * e_max) := by
+      have h1 : (mkSeq ψ).size ≤ (pwModPSequent hp n ρ Γ_q Δ_q).size := by
+        have hψ_le := listSumSize_mem_le hψ
+        cases isAll <;>
+          (dsimp only [mkSeq, pwModPSequent, AC0ModPSequent.size, Γ_q, Δ_q, Γ_t, Δ_t, cond]
+           simp only [ite_true, ite_false, eq_self, Bool.false_eq_true])
+        · rw [List.map_cons, pwTranslateModP.eq_10, listSumSize_cons_pw, listSumSize_cons_pw]
+          change (ψ.size + _) + _ + 1 ≤ ((1 + AC0ModPCircuit.size.listSumSize fs) + _) + _ + 1
+          omega
+        · rw [List.map_cons, pwTranslateModP.eq_9, listSumSize_cons_pw, listSumSize_cons_pw]
+          change _ + (ψ.size + _) + 1 ≤ _ + ((1 + AC0ModPCircuit.size.listSumSize fs) + _) + 1
+          omega
+      exact Nat.le_trans h1 hseq_sz
+    have h_ct_sz : D_ct.symbolSize ≤ (mkSeq ψ).size + 5 := by
+      dsimp only [D_ct]; rw [AC0ModPFregeDerivation.weakenDepth_symbolSize]
+      have hseq_ct : (AC0ModPSequent.mk (mkSeq ψ).lhs (AC0ModPCircuit.const true :: (mkSeq ψ).rhs)).size =
+          (mkSeq ψ).size + 1 := by
+        dsimp only [AC0ModPSequent.size]; rw [listSumSize_cons_pw, AC0ModPCircuit.size.eq_2]; omega
+      exact Nat.le_trans D_ct_raw.2 (by omega)
+    have h_sub_sz : D_sub_cast.symbolSize ≤ K ^ (E_env * M_top * e_max) := by
+      dsimp only [D_sub_cast]; rw [castDeriv_symbolSize]
+      dsimp only [K, M_top]
+      exact Nat.le_trans (hsub i hi_lt).2 (nat_pow_mono (by omega)
+        (Nat.mul_le_mul_left _ (by dsimp only [e_max]; omega)))
+    have h_c2 : h_cut.1.symbolSize ≤ D_ct.symbolSize + D_sub_cast.symbolSize + (mkSeq ψ).size := h_cut.2
+    have h_pos_k : 1 ≤ K ^ (E_env * M_top * e_max) := Nat.pow_pos (by omega)
+    exact Nat.le_trans (by omega : h_cut.1.symbolSize ≤ 9 * K ^ (E_env * M_top * e_max))
+      (const_mul_pow_le hK3 (Nat.mul_pos hE hM_top) (by decide : 9 ≤ 3 ^ 2) (Nat.le_refl _))
+  let bigGate := cond isAll (AC0ModPCircuit.bigAnd fs) (AC0ModPCircuit.bigOr fs)
+  have h_eq_s : mkSeq bigGate = pwModPSequent hp n ρ Γ_q Δ_q := by
+    cases isAll <;>
+      (dsimp only [mkSeq, bigGate, pwModPSequent, Γ_q, Δ_q, Γ_t, Δ_t, fs, N, cond]
+       simp only [ite_true, ite_false, eq_self, Bool.false_eq_true])
+    · rw [List.map_cons, pwTranslateModP.eq_10]
+    · rw [List.map_cons, pwTranslateModP.eq_9]
+  have h_big : { D : AC0ModPFregeDerivation p hp ([] : CNF n) d (mkSeq bigGate) //
+      D.symbolSize ≤ fs.length * K ^ (E_env * M_top * (e_max + 2)) + (mkSeq bigGate).size + 1 } := by
+    cases isAll with
+    | true =>
+        have h_and := andRDeriv hp ([] : CNF n) d fs Γ_t Δ_t (K ^ (E_env * M_top * (e_max + 2))) h_br
+        have h_d : (AC0ModPSequent.mk Γ_t (AC0ModPCircuit.bigAnd fs :: Δ_t)).depth ≤ d :=
+          (by dsimp only [mkSeq, bigGate, cond] at h_eq_s; exact h_eq_s) ▸ hd_q
+        refine ⟨h_and.1.weakenDepth (Nat.max_le.mpr ⟨Nat.le_refl d, h_d⟩), ?_⟩
+        rw [AC0ModPFregeDerivation.weakenDepth_symbolSize]; exact h_and.2
+    | false =>
+        have h_or := orLDeriv hp ([] : CNF n) d fs Γ_t Δ_t (K ^ (E_env * M_top * (e_max + 2))) h_br
+        have h_d : (AC0ModPSequent.mk (AC0ModPCircuit.bigOr fs :: Γ_t) Δ_t).depth ≤ d :=
+          (by dsimp only [mkSeq, bigGate, cond] at h_eq_s; exact h_eq_s) ▸ hd_q
+        refine ⟨h_or.1.weakenDepth (Nat.max_le.mpr ⟨Nat.le_refl d, h_d⟩), ?_⟩
+        rw [AC0ModPFregeDerivation.weakenDepth_symbolSize]; exact h_or.2
+  refine ⟨castDeriv h_eq_s h_big.1, ?_⟩
+  rw [castDeriv_symbolSize]
+  have h_prod : fs.length * K ^ (E_env * M_top * (e_max + 2)) ≤
+      K ^ (E_env * M_top * (b.polyExp + e_max + 2)) := by
+    have hm := Nat.mul_le_mul_right (K ^ (E_env * M_top * (e_max + 2))) hN_K
+    have hp : K ^ (E_env * M_top * b.polyExp) * K ^ (E_env * M_top * (e_max + 2)) =
+        K ^ (E_env * M_top * (b.polyExp + e_max + 2)) := by
+      rw [← Nat.pow_add, ← Nat.mul_add, Nat.add_assoc]
+    exact hp ▸ hm
+  have h_b2 : h_big.1.symbolSize ≤ fs.length * K ^ (E_env * M_top * (e_max + 2)) +
+      (pwModPSequent hp n ρ Γ_q Δ_q).size + 1 := h_eq_s ▸ h_big.2
+  have h_pos1 : 1 ≤ K ^ (E_env * M_top * (b.polyExp + e_max + 2)) := Nat.pow_pos (by omega)
+  have h_le2 : K ^ (E_env * M_top * e_max) ≤ K ^ (E_env * M_top * (b.polyExp + e_max + 2)) :=
+    nat_pow_mono (by omega) (Nat.mul_le_mul_left _ (by omega))
+  have h_fin := const_mul_pow_le hK3 (Nat.mul_pos hE hM_top) (by decide : 3 ≤ 3 ^ 1)
+    (Nat.le_refl (K ^ (E_env * M_top * (b.polyExp + e_max + 2))))
+  have h_exp_le : b.polyExp + e_max + 2 + 1 ≤ b.polyExp * (e_max + 3) + 6 :=
+    bq_exp_le (numTerm_polyExp_pos b)
+  exact Nat.le_trans (by omega : h_big.1.symbolSize ≤ 3 * K ^ (E_env * M_top * (b.polyExp + e_max + 2)))
+    (Nat.le_trans h_fin (nat_pow_mono (by omega) (Nat.mul_le_mul_left (E_env * M_top) h_exp_le)))
 
 /-- Any semantically valid sequent of arithmetic atoms (`eq`, `le`, `lt`) compiles
 constructively (choice-free) to an `AC⁰[p]`-Frege derivation under `pwTranslateModP`. -/
@@ -1568,14 +1501,17 @@ def compileBasicArith {p : Nat} (hp : 0 < p) {n B E_env d : Nat}
   | some γ =>
       have hγ := List.mem_of_find?_eq_some hfind_f
       have hγ_f : satModPArithAtom ρ (singleLen n) γ = false := by
-        have hb := List.find?_some hfind_f; simpa using hb
+        have hb := List.find?_some hfind_f
+        cases hsat : satModPArithAtom ρ (singleLen n) γ
+        · rfl
+        · rw [hsat] at hb; cases hb
       have ha := hatoms γ (List.mem_append_left _ hγ)
       have hcf : pwTranslateModP hp n ρ γ = AC0ModPCircuit.const false := by
         rw [pwTranslateModP_of_isArithAtom hp n ρ γ ha, hγ_f]
       have D0 := emitFromConstFalse hp ([] : CNF n)
         (pwModPSequent hp n ρ Γ Δ).lhs (pwModPSequent hp n ρ Γ Δ).rhs
         (by rw [← hcf]; exact List.mem_map_of_mem hγ)
-      refine ⟨D0.1.weakenDepth (by simpa [AC0ModPSequent.depth] using hd_pw), ?_⟩
+      refine ⟨D0.1.weakenDepth hd_pw, ?_⟩
       rw [AC0ModPFregeDerivation.weakenDepth_symbolSize]
       have h_le : D0.1.symbolSize ≤ (pwModPSequent hp n ρ Γ Δ).size + 4 := D0.2
       dsimp only [K] at hsz_pw h_pow4 hpos
@@ -1584,7 +1520,7 @@ def compileBasicArith {p : Nat} (hp : 0 < p) {n B E_env d : Nat}
   | none =>
       have hΓ_true : ∀ γ ∈ Γ, satModPArithAtom ρ (singleLen n) γ = true := fun γ hγ => by
         have hn := List.find?_eq_none.mp hfind_f γ hγ
-        simpa using hn
+        cases hb : satModPArithAtom ρ (singleLen n) γ <;> simp_all
       have h_ex_δ := hvalid ρ (singleLen n) hΓ_true
       obtain ⟨δ, hδ, hδ_t⟩ := findTrueArithAtom ρ (singleLen n) Δ h_ex_δ
       have ha := hatoms δ (List.mem_append_right _ hδ)
@@ -1593,12 +1529,721 @@ def compileBasicArith {p : Nat} (hp : 0 < p) {n B E_env d : Nat}
       have D0 := emitFromConstTrue hp ([] : CNF n)
         (pwModPSequent hp n ρ Γ Δ).lhs (pwModPSequent hp n ρ Γ Δ).rhs
         (by rw [← hct]; exact List.mem_map_of_mem hδ)
-      refine ⟨D0.1.weakenDepth (by simpa [AC0ModPSequent.depth] using hd_pw), ?_⟩
+      refine ⟨D0.1.weakenDepth hd_pw, ?_⟩
       rw [AC0ModPFregeDerivation.weakenDepth_symbolSize]
       have h_le : D0.1.symbolSize ≤ (pwModPSequent hp n ρ Γ Δ).size + 4 := D0.2
       dsimp only [K] at hsz_pw h_pow4 hpos
       exact Nat.le_trans h_le (Nat.le_trans (by omega : (pwModPSequent hp n ρ Γ Δ).size + 4 ≤
         5 * (p + B) ^ (E_env * seqSizeBound Γ Δ)) h_pow4)
+
+private def compileBasicArithRhs1 {p : Nat} (hp : 0 < p) {n B E_env d : Nat}
+    (hB : n + 2 ≤ B) (hE : 1 ≤ E_env) (ρ : Nat → Nat) (hρ : ∀ y, ρ y ≤ B ^ E_env)
+    (a b : NumTerm) (hd : seqMaxQDepth ([] : List (SigmaB0ModPForm p)) [SigmaB0ModPForm.eq a b] ≤ d)
+    (heq : ∀ ρ' L : Nat → Nat, NumTerm.evalLen ρ' L a = NumTerm.evalLen ρ' L b) :
+    { D : AC0ModPFregeDerivation p hp ([] : CNF n) d
+        (pwModPSequent hp n ρ [] [SigmaB0ModPForm.eq a b]) //
+      D.symbolSize ≤ (p + B) ^ (E_env * 1 * (seqSizeBound ([] : List (SigmaB0ModPForm p))
+        [SigmaB0ModPForm.eq a b] + 4)) } :=
+  compileBasicArith hp hB hE ρ hρ [] [SigmaB0ModPForm.eq a b]
+    (fun φ hφ => by rw [List.nil_append, List.mem_singleton] at hφ; subst hφ; rfl)
+    (fun ρ' L _ => ⟨_, List.mem_singleton.mpr rfl, by
+      dsimp only [satModPArithAtom]; exact decide_eq_true (heq ρ' L)⟩) hd
+
+private theorem mem_contr_map {α β : Type*} (f : α → β) {x : α} {xs : List α} {z : β}
+    (hz : z ∈ (x :: x :: xs).map f) : z ∈ (x :: xs).map f := by
+  simp only [List.mem_map, List.mem_cons] at hz ⊢
+  rcases hz with ⟨w, rfl | rfl | hw, rfl⟩
+  · exact ⟨_, Or.inl rfl, rfl⟩
+  · exact ⟨_, Or.inl rfl, rfl⟩
+  · exact ⟨w, Or.inr hw, rfl⟩
+
+private theorem mem_exch_map {α β : Type*} (f : α → β) {xs ys : List α} {a b : α} {z : β}
+    (hz : z ∈ (xs ++ b :: a :: ys).map f) : z ∈ (xs ++ a :: b :: ys).map f := by
+  simp only [List.mem_map, List.mem_append, List.mem_cons] at hz ⊢
+  rcases hz with ⟨w, hw | rfl | rfl | hw, rfl⟩
+  · exact ⟨w, Or.inl hw, rfl⟩
+  · exact ⟨_, Or.inr (Or.inr (Or.inl rfl)), rfl⟩
+  · exact ⟨_, Or.inr (Or.inl rfl), rfl⟩
+  · exact ⟨w, Or.inr (Or.inr (Or.inr hw)), rfl⟩
+
+private def pwStep_ax {p : Nat} (hp : 0 < p) {n B E_env : Nat}
+    (hB : n + 2 ≤ B) (hE : 1 ≤ E_env) (ρ : Nat → Nat) (hρ : ∀ y, ρ y ≤ B ^ E_env)
+    (φ : SigmaB0ModPForm p) :
+    { D : AC0ModPFregeDerivation p hp ([] : CNF n) (v0DepthBound (V0ModPProof.ax φ))
+        (pwModPSequent hp n ρ [φ] [φ]) //
+      D.symbolSize ≤ (p + B) ^ (E_env * v0EnvMult (V0ModPProof.ax φ) * v0SizeExp (V0ModPProof.ax φ)) } := by
+  let K := p + B
+  have hK3 : 3 ≤ K := by dsimp only [K]; omega
+  have hsz_s := pwModPSequent_size_le_pow hp hB hE ρ hρ [φ] [φ]
+  have hd_φ : (pwTranslateModP hp n ρ φ).depth ≤ v0DepthBound (V0ModPProof.ax φ) := by
+    have := pwTranslateModP_depth_le hp n φ ρ
+    rw [v0DepthBound.eq_1]; dsimp only [seqMaxQDepth, listMaxQDepth]; omega
+  let D0 := AC0ModPFregeDerivation.axDeriv hp ([] : CNF n) (pwTranslateModP hp n ρ φ)
+  have hseq_eq : AC0ModPSequent.mk [pwTranslateModP hp n ρ φ] [pwTranslateModP hp n ρ φ] =
+      pwModPSequent hp n ρ [φ] [φ] := by dsimp only [pwModPSequent]; simp
+  refine ⟨castDeriv hseq_eq (D0.weakenDepth hd_φ), ?_⟩
+  dsimp only [D0]
+  rw [castDeriv_symbolSize, AC0ModPFregeDerivation.weakenDepth_symbolSize,
+      AC0ModPFregeDerivation.axDeriv_symbolSize, v0EnvMult.eq_1, v0SizeExp.eq_1]
+  have hφ_sz : (pwTranslateModP hp n ρ φ).size ≤ K ^ (E_env * seqSizeBound [φ] [φ]) := by
+    have h1 : (pwTranslateModP hp n ρ φ).size ≤ (pwModPSequent hp n ρ [φ] [φ]).size := by
+      dsimp only [pwModPSequent, AC0ModPSequent.size]
+      simp only [List.map_singleton, listSumSize_cons_pw, listSumSize_nil_pw]; omega
+    exact Nat.le_trans h1 hsz_s
+  have hpos := Nat.pow_pos (a := K) (n := E_env * seqSizeBound [φ] [φ]) (by omega)
+  have h2 : 4 * K ^ (E_env * seqSizeBound [φ] [φ]) ≤
+      K ^ (E_env * 1 * (seqSizeBound [φ] [φ] + 4)) := by
+    rw [Nat.mul_one]; exact const_mul_pow_le hK3 hE (by decide : 4 ≤ 3 ^ 4) (Nat.le_refl _)
+  dsimp only [K] at hφ_sz hpos h2
+  omega
+
+private def pwStep_cut {p : Nat} (hp : 0 < p) {n B E_env : Nat}
+    (hB : n + 2 ≤ B) (hE : 1 ≤ E_env) (ρ : Nat → Nat) (hρ : ∀ y, ρ y ≤ B ^ E_env)
+    {Γ Δ : List (SigmaB0ModPForm p)} (φ : SigmaB0ModPForm p)
+    {d₁ : V0ModPProof p Γ (φ :: Δ)} {d₂ : V0ModPProof p (φ :: Γ) Δ}
+    (h1 : { D : AC0ModPFregeDerivation p hp ([] : CNF n) (v0DepthBound d₁)
+        (pwModPSequent hp n ρ Γ (φ :: Δ)) //
+      D.symbolSize ≤ (p + B) ^ (E_env * v0EnvMult d₁ * v0SizeExp d₁) })
+    (h2 : { D : AC0ModPFregeDerivation p hp ([] : CNF n) (v0DepthBound d₂)
+        (pwModPSequent hp n ρ (φ :: Γ) Δ) //
+      D.symbolSize ≤ (p + B) ^ (E_env * v0EnvMult d₂ * v0SizeExp d₂) }) :
+    { D : AC0ModPFregeDerivation p hp ([] : CNF n) (v0DepthBound (V0ModPProof.cut φ d₁ d₂))
+        (pwModPSequent hp n ρ Γ Δ) //
+      D.symbolSize ≤ (p + B) ^ (E_env * v0EnvMult (V0ModPProof.cut φ d₁ d₂) *
+        v0SizeExp (V0ModPProof.cut φ d₁ d₂)) } := by
+  let K := p + B
+  have hK3 : 3 ≤ K := by dsimp only [K]; omega
+  have hd1 : v0DepthBound d₁ ≤ v0DepthBound (V0ModPProof.cut φ d₁ d₂) := by
+    rw [v0DepthBound.eq_8]; exact Nat.le_trans (Nat.le_max_left ..) (Nat.le_max_right ..)
+  have hd2 : v0DepthBound d₂ ≤ v0DepthBound (V0ModPProof.cut φ d₁ d₂) := by
+    rw [v0DepthBound.eq_8]; exact Nat.le_trans (Nat.le_max_right ..) (Nat.le_max_right ..)
+  have hd_s : (AC0ModPSequent.mk (Γ.map (pwTranslateModP hp n ρ)) (Δ.map (pwTranslateModP hp n ρ))).depth ≤
+      v0DepthBound (V0ModPProof.cut φ d₁ d₂) := by
+    rw [v0DepthBound.eq_8]
+    exact Nat.le_trans (pwModPSequent_depth_le hp n ρ Γ Δ) (Nat.le_max_left ..)
+  have heq1 : pwModPSequent hp n ρ Γ (φ :: Δ) =
+      AC0ModPSequent.mk (Γ.map (pwTranslateModP hp n ρ))
+        (pwTranslateModP hp n ρ φ :: Δ.map (pwTranslateModP hp n ρ)) := by
+    dsimp only [pwModPSequent]; simp only [List.map_cons]
+  have heq2 : pwModPSequent hp n ρ (φ :: Γ) Δ =
+      AC0ModPSequent.mk (pwTranslateModP hp n ρ φ :: Γ.map (pwTranslateModP hp n ρ))
+        (Δ.map (pwTranslateModP hp n ρ)) := by
+    dsimp only [pwModPSequent]; simp only [List.map_cons]
+  let D1w := castDeriv heq1 (h1.1.weakenDepth hd1)
+  let D2w := castDeriv heq2 (h2.1.weakenDepth hd2)
+  have D_c := pwCutWrap hp D1w D2w hd_s
+  refine ⟨D_c.1, ?_⟩
+  rw [v0EnvMult.eq_8, v0SizeExp.eq_8]
+  have h1w : D1w.symbolSize = h1.1.symbolSize := by
+    dsimp only [D1w]; rw [castDeriv_symbolSize, AC0ModPFregeDerivation.weakenDepth_symbolSize]
+  have h2w : D2w.symbolSize = h2.1.symbolSize := by
+    dsimp only [D2w]; rw [castDeriv_symbolSize, AC0ModPFregeDerivation.weakenDepth_symbolSize]
+  have hc : D_c.1.symbolSize ≤ h1.1.symbolSize + h2.1.symbolSize + (pwModPSequent hp n ρ Γ Δ).size := by
+    calc D_c.1.symbolSize ≤ D1w.symbolSize + D2w.symbolSize +
+          (AC0ModPSequent.mk (Γ.map (pwTranslateModP hp n ρ)) (Δ.map (pwTranslateModP hp n ρ))).size := D_c.2
+      _ = h1.1.symbolSize + h2.1.symbolSize + (pwModPSequent hp n ρ Γ Δ).size := by
+          rw [h1w, h2w]; rfl
+  let M_top := max (v0EnvMult d₁) (v0EnvMult d₂)
+  have hM_top : 1 ≤ M_top := Nat.le_trans (v0EnvMult_pos d₁) (Nat.le_max_left ..)
+  let e_sum := max (v0SizeExp d₁) (v0SizeExp d₂) + seqSizeBound Γ Δ
+  have hs1 : h1.1.symbolSize ≤ K ^ (E_env * M_top * e_sum) := Nat.le_trans h1.2
+    (nat_pow_mono (by omega)
+      (Nat.mul_le_mul (Nat.mul_le_mul_left E_env (Nat.le_max_left ..)) (by dsimp only [e_sum]; omega)))
+  have hs2 : h2.1.symbolSize ≤ K ^ (E_env * M_top * e_sum) := Nat.le_trans h2.2
+    (nat_pow_mono (by omega)
+      (Nat.mul_le_mul (Nat.mul_le_mul_left E_env (Nat.le_max_right ..)) (by dsimp only [e_sum]; omega)))
+  have hss : (pwModPSequent hp n ρ Γ Δ).size ≤ K ^ (E_env * M_top * e_sum) :=
+    Nat.le_trans (pwModPSequent_size_le_pow hp hB hE ρ hρ Γ Δ)
+      (nat_pow_mono (by omega) (Nat.mul_le_mul (by simpa using Nat.mul_le_mul_left E_env hM_top)
+        (by dsimp only [e_sum]; omega)))
+  have h3 := const_mul_pow_le hK3 (Nat.mul_pos hE hM_top) (by decide : 3 ≤ 3 ^ 3)
+    (Nat.le_refl (K ^ (E_env * M_top * e_sum)))
+  have h_fin : h1.1.symbolSize + h2.1.symbolSize + (pwModPSequent hp n ρ Γ Δ).size ≤
+      (p + B) ^ (E_env * max (v0EnvMult d₁) (v0EnvMult d₂) *
+        (max (v0SizeExp d₁) (v0SizeExp d₂) + seqSizeBound Γ Δ + 3)) := by
+    calc h1.1.symbolSize + h2.1.symbolSize + (pwModPSequent hp n ρ Γ Δ).size
+        ≤ K ^ (E_env * M_top * e_sum) + K ^ (E_env * M_top * e_sum) +
+            K ^ (E_env * M_top * e_sum) := Nat.add_le_add (Nat.add_le_add hs1 hs2) hss
+      _ = 3 * K ^ (E_env * M_top * e_sum) := by ring
+      _ ≤ K ^ (E_env * M_top * (e_sum + 3)) := h3
+  exact Nat.le_trans hc h_fin
+
+private def pwStep_const {p : Nat} (hp : 0 < p) {n B E_env : Nat}
+    (hB : n + 2 ≤ B) (hE : 1 ≤ E_env) (ρ : Nat → Nat) (isFalse : Bool) :
+    { D : AC0ModPFregeDerivation p hp ([] : CNF n)
+        (if isFalse then v0DepthBound (V0ModPProof.constFalseL (p := p))
+         else v0DepthBound (V0ModPProof.constTrueR (p := p)))
+        (pwModPSequent hp n ρ
+          (if isFalse then [SigmaB0ModPForm.const false] else [])
+          (if isFalse then [] else [SigmaB0ModPForm.const true])) //
+      D.symbolSize ≤ (p + B) ^ (E_env *
+        (if isFalse then v0EnvMult (V0ModPProof.constFalseL (p := p))
+         else v0EnvMult (V0ModPProof.constTrueR (p := p))) *
+        (if isFalse then v0SizeExp (V0ModPProof.constFalseL (p := p))
+         else v0SizeExp (V0ModPProof.constTrueR (p := p)))) } := by
+  have hK3 : 3 ≤ p + B := by omega
+  have h34 : 3 ≤ 3 ^ 4 := by decide
+  cases isFalse with
+  | true =>
+      refine ⟨castDeriv (by dsimp only [pwModPSequent]; simp [pwTranslateModP.eq_5])
+        ((AC0ModPFregeDerivation.constFalseLDeriv hp ([] : CNF n)).weakenDepth (Nat.zero_le _)), ?_⟩
+      rw [castDeriv_symbolSize, AC0ModPFregeDerivation.weakenDepth_symbolSize, constFalseLDeriv_symbolSize,
+          v0EnvMult.eq_9, v0SizeExp.eq_9]
+      have hexp : 4 ≤ E_env * 1 * (seqSizeBound [@SigmaB0ModPForm.const p false] [] + 4) := by
+        rw [Nat.mul_one]; exact Nat.le_trans (Nat.le_add_left 4 _) (Nat.le_mul_of_pos_left _ hE)
+      exact Nat.le_trans h34
+        (Nat.le_trans (nat_le_pow_of_le_three_pow hK3 (Nat.le_refl _)) (nat_pow_mono (by omega) hexp))
+  | false =>
+      refine ⟨castDeriv (by dsimp only [pwModPSequent]; simp [pwTranslateModP.eq_5])
+        ((AC0ModPFregeDerivation.constTrueRDeriv hp ([] : CNF n)).weakenDepth (Nat.zero_le _)), ?_⟩
+      rw [castDeriv_symbolSize, AC0ModPFregeDerivation.weakenDepth_symbolSize, constTrueRDeriv_symbolSize,
+          v0EnvMult.eq_10, v0SizeExp.eq_10]
+      have hexp : 4 ≤ E_env * 1 * (seqSizeBound [] [@SigmaB0ModPForm.const p true] + 4) := by
+        rw [Nat.mul_one]; exact Nat.le_trans (Nat.le_add_left 4 _) (Nat.le_mul_of_pos_left _ hE)
+      exact Nat.le_trans h34
+        (Nat.le_trans (nat_le_pow_of_le_three_pow hK3 (Nat.le_refl _)) (nat_pow_mono (by omega) hexp))
+
+private def pwStep_neg {p : Nat} (hp : 0 < p) {n B E_env : Nat}
+    (hB : n + 2 ≤ B) (hE : 1 ≤ E_env) (ρ : Nat → Nat) (hρ : ∀ y, ρ y ≤ B ^ E_env)
+    (isLeft : Bool) {Γ Δ : List (SigmaB0ModPForm p)} (φ : SigmaB0ModPForm p)
+    {M₁ e₁ d_sub : Nat} (hM₁ : 1 ≤ M₁)
+    (h_ih : { D : AC0ModPFregeDerivation p hp ([] : CNF n) d_sub
+        (pwModPSequent hp n ρ (cond isLeft Γ (φ :: Γ)) (cond isLeft (φ :: Δ) Δ)) //
+      D.symbolSize ≤ (p + B) ^ (E_env * M₁ * e₁) }) :
+    { D : AC0ModPFregeDerivation p hp ([] : CNF n)
+        (max (seqMaxQDepth (cond isLeft (φ.neg :: Γ) Γ) (cond isLeft Δ (φ.neg :: Δ))) d_sub)
+        (pwModPSequent hp n ρ (cond isLeft (φ.neg :: Γ) Γ) (cond isLeft Δ (φ.neg :: Δ))) //
+      D.symbolSize ≤ (p + B) ^ (E_env * M₁ * (max e₁ (seqSizeBound
+        (cond isLeft (φ.neg :: Γ) Γ) (cond isLeft Δ (φ.neg :: Δ))) + 2)) } := by
+  let Γ_out := cond isLeft (φ.neg :: Γ) Γ
+  let Δ_out := cond isLeft Δ (φ.neg :: Δ)
+  have hd_s : (pwModPSequent hp n ρ Γ_out Δ_out).depth ≤ max (seqMaxQDepth Γ_out Δ_out) d_sub :=
+    Nat.le_trans (pwModPSequent_depth_le ..) (Nat.le_max_left ..)
+  cases isLeft with
+  | true =>
+      dsimp only [cond, Γ_out, Δ_out] at hd_s ⊢
+      have heq_in : pwModPSequent hp n ρ Γ (φ :: Δ) =
+          AC0ModPSequent.mk (Γ.map (pwTranslateModP hp n ρ))
+            (pwTranslateModP hp n ρ φ :: Δ.map (pwTranslateModP hp n ρ)) := by
+        dsimp only [pwModPSequent]; rw [List.map_cons]
+      let D_n := negLDeriv (castDeriv heq_in h_ih.1)
+      have hns := negLDeriv_symbolSize (castDeriv heq_in h_ih.1)
+      have heq_out : AC0ModPSequent.mk ((pwTranslateModP hp n ρ φ).neg :: Γ.map (pwTranslateModP hp n ρ))
+            (Δ.map (pwTranslateModP hp n ρ)) = pwModPSequent hp n ρ (φ.neg :: Γ) Δ := by
+        dsimp only [pwModPSequent]; rw [List.map_cons, pwTranslateModP.eq_6]
+      refine ⟨castDeriv heq_out (D_n.weakenDepth (Nat.max_le.mpr ⟨Nat.le_max_right .., heq_out ▸ hd_s⟩)), ?_⟩
+      rw [castDeriv_symbolSize, AC0ModPFregeDerivation.weakenDepth_symbolSize, hns, castDeriv_symbolSize, heq_out]
+      exact pwUnarySizeBound hB hE hM₁ ρ hρ (φ.neg :: Γ) Δ hp _ _ h_ih.2 (Nat.le_refl _)
+  | false =>
+      dsimp only [cond, Γ_out, Δ_out] at hd_s ⊢
+      have heq_in : pwModPSequent hp n ρ (φ :: Γ) Δ =
+          AC0ModPSequent.mk (pwTranslateModP hp n ρ φ :: Γ.map (pwTranslateModP hp n ρ))
+            (Δ.map (pwTranslateModP hp n ρ)) := by
+        dsimp only [pwModPSequent]; rw [List.map_cons]
+      let D_n := negRDeriv (castDeriv heq_in h_ih.1)
+      have hns := negRDeriv_symbolSize (castDeriv heq_in h_ih.1)
+      have heq_out : AC0ModPSequent.mk (Γ.map (pwTranslateModP hp n ρ))
+            ((pwTranslateModP hp n ρ φ).neg :: Δ.map (pwTranslateModP hp n ρ)) =
+          pwModPSequent hp n ρ Γ (φ.neg :: Δ) := by
+        dsimp only [pwModPSequent]; rw [List.map_cons, pwTranslateModP.eq_6]
+      refine ⟨castDeriv heq_out (D_n.weakenDepth (Nat.max_le.mpr ⟨Nat.le_max_right .., heq_out ▸ hd_s⟩)), ?_⟩
+      rw [castDeriv_symbolSize, AC0ModPFregeDerivation.weakenDepth_symbolSize, hns, castDeriv_symbolSize, heq_out]
+      exact pwUnarySizeBound hB hE hM₁ ρ hρ Γ (φ.neg :: Δ) hp _ _ h_ih.2 (Nat.le_refl _)
+
+private def pwStep_proj {p : Nat} (hp : 0 < p) {n B E_env : Nat}
+    (hB : n + 2 ≤ B) (hE : 1 ≤ E_env) (ρ : Nat → Nat) (hρ : ∀ y, ρ y ≤ B ^ E_env)
+    (isAndL isSnd : Bool) {Γ Δ : List (SigmaB0ModPForm p)} (φ ψ : SigmaB0ModPForm p)
+    {M₁ e₁ d_sub : Nat} (hM₁ : 1 ≤ M₁)
+    (h_ih : { D : AC0ModPFregeDerivation p hp ([] : CNF n) d_sub
+        (pwModPSequent hp n ρ (cond isAndL (cond isSnd ψ φ :: Γ) Γ)
+          (cond isAndL Δ (cond isSnd ψ φ :: Δ))) //
+      D.symbolSize ≤ (p + B) ^ (E_env * M₁ * e₁) }) :
+    { D : AC0ModPFregeDerivation p hp ([] : CNF n)
+        (max (seqMaxQDepth (cond isAndL (φ.and ψ :: Γ) Γ) (cond isAndL Δ (φ.or ψ :: Δ))) d_sub)
+        (pwModPSequent hp n ρ (cond isAndL (φ.and ψ :: Γ) Γ) (cond isAndL Δ (φ.or ψ :: Δ))) //
+      D.symbolSize ≤ (p + B) ^ (E_env * M₁ * (max e₁ (seqSizeBound
+        (cond isAndL (φ.and ψ :: Γ) Γ) (cond isAndL Δ (φ.or ψ :: Δ))) + 2)) } := by
+  let k := cond isSnd 1 0
+  let fs := [pwTranslateModP hp n ρ φ, pwTranslateModP hp n ρ ψ]
+  have hk_lt : k < fs.length := by cases isSnd <;> simp [k, fs]
+  cases isAndL with
+  | true =>
+      have hd_s : (pwModPSequent hp n ρ (φ.and ψ :: Γ) Δ).depth ≤
+          max (seqMaxQDepth (φ.and ψ :: Γ) Δ) d_sub :=
+        Nat.le_trans (pwModPSequent_depth_le ..) (Nat.le_max_left ..)
+      have heq_in : pwModPSequent hp n ρ (cond isSnd ψ φ :: Γ) Δ =
+          AC0ModPSequent.mk ((fs.getD k (AC0ModPCircuit.const true)) :: Γ.map (pwTranslateModP hp n ρ))
+            (Δ.map (pwTranslateModP hp n ρ)) := by
+        cases isSnd <;> simp [k, fs, pwModPSequent]
+      let D_a := andLDeriv (k := k) (fs := fs) hk_lt (castDeriv heq_in h_ih.1)
+      have has := andLDeriv_symbolSize (k := k) (fs := fs) hk_lt (castDeriv heq_in h_ih.1)
+      have heq_out : AC0ModPSequent.mk (AC0ModPCircuit.bigAnd fs :: Γ.map (pwTranslateModP hp n ρ))
+            (Δ.map (pwTranslateModP hp n ρ)) = pwModPSequent hp n ρ (φ.and ψ :: Γ) Δ := by
+        dsimp only [pwModPSequent, fs]; rw [List.map_cons, pwTranslateModP.eq_7]
+      refine ⟨castDeriv heq_out (D_a.weakenDepth (Nat.max_le.mpr ⟨Nat.le_max_right .., heq_out ▸ hd_s⟩)), ?_⟩
+      rw [castDeriv_symbolSize, AC0ModPFregeDerivation.weakenDepth_symbolSize, has, castDeriv_symbolSize, heq_out]
+      exact pwUnarySizeBound hB hE hM₁ ρ hρ (φ.and ψ :: Γ) Δ hp _ _ h_ih.2 (Nat.le_refl _)
+  | false =>
+      have hd_s : (pwModPSequent hp n ρ Γ (φ.or ψ :: Δ)).depth ≤
+          max (seqMaxQDepth Γ (φ.or ψ :: Δ)) d_sub :=
+        Nat.le_trans (pwModPSequent_depth_le ..) (Nat.le_max_left ..)
+      have heq_in : pwModPSequent hp n ρ Γ (cond isSnd ψ φ :: Δ) =
+          AC0ModPSequent.mk (Γ.map (pwTranslateModP hp n ρ))
+            ((fs.getD k (AC0ModPCircuit.const false)) :: Δ.map (pwTranslateModP hp n ρ)) := by
+        cases isSnd <;> simp [k, fs, pwModPSequent]
+      let D_o := orRDeriv (k := k) (fs := fs) hk_lt (castDeriv heq_in h_ih.1)
+      have hos := orRDeriv_symbolSize (k := k) (fs := fs) hk_lt (castDeriv heq_in h_ih.1)
+      have heq_out : AC0ModPSequent.mk (Γ.map (pwTranslateModP hp n ρ))
+            (AC0ModPCircuit.bigOr fs :: Δ.map (pwTranslateModP hp n ρ)) = pwModPSequent hp n ρ Γ (φ.or ψ :: Δ) := by
+        dsimp only [pwModPSequent, fs]; rw [List.map_cons, pwTranslateModP.eq_8]
+      refine ⟨castDeriv heq_out (D_o.weakenDepth (Nat.max_le.mpr ⟨Nat.le_max_right .., heq_out ▸ hd_s⟩)), ?_⟩
+      rw [castDeriv_symbolSize, AC0ModPFregeDerivation.weakenDepth_symbolSize, hos, castDeriv_symbolSize, heq_out]
+      exact pwUnarySizeBound hB hE hM₁ ρ hρ Γ (φ.or ψ :: Δ) hp _ _ h_ih.2 (Nat.le_refl _)
+
+private def pwStep_pair {p : Nat} (hp : 0 < p) {n B E_env : Nat}
+    (hB : n + 2 ≤ B) (hE : 1 ≤ E_env) (ρ : Nat → Nat) (hρ : ∀ y, ρ y ≤ B ^ E_env)
+    (isAndR : Bool) {Γ Δ : List (SigmaB0ModPForm p)} (φ ψ : SigmaB0ModPForm p)
+    {M₁ M₂ e₁ e₂ d₁ d₂ : Nat} (hM₁ : 1 ≤ M₁) (hM₂ : 1 ≤ M₂)
+    (h1 : { D : AC0ModPFregeDerivation p hp ([] : CNF n) d₁
+        (pwModPSequent hp n ρ (cond isAndR Γ (φ :: Γ)) (cond isAndR (φ :: Δ) Δ)) //
+      D.symbolSize ≤ (p + B) ^ (E_env * M₁ * e₁) })
+    (h2 : { D : AC0ModPFregeDerivation p hp ([] : CNF n) d₂
+        (pwModPSequent hp n ρ (cond isAndR Γ (ψ :: Γ)) (cond isAndR (ψ :: Δ) Δ)) //
+      D.symbolSize ≤ (p + B) ^ (E_env * M₂ * e₂) }) :
+    { D : AC0ModPFregeDerivation p hp ([] : CNF n)
+        (max (seqMaxQDepth (cond isAndR Γ (φ.or ψ :: Γ)) (cond isAndR (φ.and ψ :: Δ) Δ)) (max d₁ d₂))
+        (pwModPSequent hp n ρ (cond isAndR Γ (φ.or ψ :: Γ)) (cond isAndR (φ.and ψ :: Δ) Δ)) //
+      D.symbolSize ≤ (p + B) ^ (E_env * max M₁ M₂ * (max e₁ e₂ + seqSizeBound
+        (cond isAndR Γ (φ.or ψ :: Γ)) (cond isAndR (φ.and ψ :: Δ) Δ) + 3)) } := by
+  let Γ_out := cond isAndR Γ (φ.or ψ :: Γ)
+  let Δ_out := cond isAndR (φ.and ψ :: Δ) Δ
+  have hds : (pwModPSequent hp n ρ Γ_out Δ_out).depth ≤ max (seqMaxQDepth Γ_out Δ_out) (max d₁ d₂) :=
+    Nat.le_trans (pwModPSequent_depth_le ..) (Nat.le_max_left ..)
+  let D_pair : { D : AC0ModPFregeDerivation p hp ([] : CNF n)
+      (max (seqMaxQDepth Γ_out Δ_out) (max d₁ d₂)) (pwModPSequent hp n ρ Γ_out Δ_out) //
+      D.symbolSize ≤ 2 * max h1.1.symbolSize h2.1.symbolSize + (pwModPSequent hp n ρ Γ_out Δ_out).size + 1 } := by
+    cases isAndR with
+    | true =>
+        dsimp only [cond, Γ_out, Δ_out] at h1 h2 hds ⊢
+        let D1w := castDeriv (by dsimp only [pwModPSequent]) (h1.1.weakenDepth (Nat.le_max_left d₁ d₂))
+        let D2w := castDeriv (by dsimp only [pwModPSequent]) (h2.1.weakenDepth (Nat.le_max_right d₁ d₂))
+        have D_a := pwAndRPair hp D1w D2w
+        have heq_out : AC0ModPSequent.mk (Γ.map (pwTranslateModP hp n ρ))
+              (AC0ModPCircuit.bigAnd [pwTranslateModP hp n ρ φ, pwTranslateModP hp n ρ ψ] ::
+                Δ.map (pwTranslateModP hp n ρ)) = pwModPSequent hp n ρ Γ (φ.and ψ :: Δ) := by
+          dsimp only [pwModPSequent]; rw [List.map_cons, pwTranslateModP.eq_7]
+        refine ⟨castDeriv heq_out (D_a.1.weakenDepth (Nat.max_le.mpr
+          ⟨Nat.le_max_right .., heq_out ▸ hds⟩)), ?_⟩
+        rw [castDeriv_symbolSize, AC0ModPFregeDerivation.weakenDepth_symbolSize]
+        have h1w : D1w.symbolSize = h1.1.symbolSize := by
+          dsimp only [D1w]; exact (castDeriv_symbolSize _ _).trans (AC0ModPFregeDerivation.weakenDepth_symbolSize _ _)
+        have h2w : D2w.symbolSize = h2.1.symbolSize := by
+          dsimp only [D2w]; exact (castDeriv_symbolSize _ _).trans (AC0ModPFregeDerivation.weakenDepth_symbolSize _ _)
+        calc D_a.1.symbolSize ≤ 2 * max D1w.symbolSize D2w.symbolSize + _ + 1 := D_a.2
+          _ = _ := by rw [h1w, h2w, heq_out]
+    | false =>
+        dsimp only [cond, Γ_out, Δ_out] at h1 h2 hds ⊢
+        let D1w := castDeriv (by dsimp only [pwModPSequent]) (h1.1.weakenDepth (Nat.le_max_left d₁ d₂))
+        let D2w := castDeriv (by dsimp only [pwModPSequent]) (h2.1.weakenDepth (Nat.le_max_right d₁ d₂))
+        have D_o := pwOrLPair hp D1w D2w
+        have heq_out : AC0ModPSequent.mk (AC0ModPCircuit.bigOr
+              [pwTranslateModP hp n ρ φ, pwTranslateModP hp n ρ ψ] :: Γ.map (pwTranslateModP hp n ρ))
+            (Δ.map (pwTranslateModP hp n ρ)) = pwModPSequent hp n ρ (φ.or ψ :: Γ) Δ := by
+          dsimp only [pwModPSequent]; rw [List.map_cons, pwTranslateModP.eq_8]
+        refine ⟨castDeriv heq_out (D_o.1.weakenDepth (Nat.max_le.mpr
+          ⟨Nat.le_max_right .., heq_out ▸ hds⟩)), ?_⟩
+        rw [castDeriv_symbolSize, AC0ModPFregeDerivation.weakenDepth_symbolSize]
+        have h1w : D1w.symbolSize = h1.1.symbolSize := by
+          dsimp only [D1w]; exact (castDeriv_symbolSize _ _).trans (AC0ModPFregeDerivation.weakenDepth_symbolSize _ _)
+        have h2w : D2w.symbolSize = h2.1.symbolSize := by
+          dsimp only [D2w]; exact (castDeriv_symbolSize _ _).trans (AC0ModPFregeDerivation.weakenDepth_symbolSize _ _)
+        calc D_o.1.symbolSize ≤ 2 * max D1w.symbolSize D2w.symbolSize + _ + 1 := D_o.2
+          _ = _ := by rw [h1w, h2w, heq_out]
+  refine ⟨D_pair.1, ?_⟩
+  exact pwBinaryPairSizeBound hB hE hM₁ hM₂ ρ hρ Γ_out Δ_out hp _ _ _ h1.2 h2.2 D_pair.2
+
+private def pwStep_bQuantElimFalse {p : Nat} (hp : 0 < p) {n B E_env d_top M e_sub : Nat}
+    (hB : n + 2 ≤ B) (hE : 1 ≤ E_env) (hM : 1 ≤ M) (ρ : Nat → Nat) (hρ : ∀ y, ρ y ≤ B ^ E_env)
+    (s b : NumTerm) (Γ₀ Δ₀ : List (SigmaB0ModPForm p))
+    (hmem : AC0ModPCircuit.const (p := p) (n := n) false ∈
+      (pwModPSequent hp n ρ (SigmaB0ModPForm.lt s b :: Γ₀) Δ₀).lhs)
+    (hd_s : (pwModPSequent hp n ρ (SigmaB0ModPForm.lt s b :: Γ₀) Δ₀).depth ≤ d_top) :
+    { D : AC0ModPFregeDerivation p hp ([] : CNF n) d_top
+        (pwModPSequent hp n ρ (SigmaB0ModPForm.lt s b :: Γ₀) Δ₀) //
+      D.symbolSize ≤ (p + B) ^ (E_env * M * (max e_sub (seqSizeBound (SigmaB0ModPForm.lt s b :: Γ₀) Δ₀) + 4)) } := by
+  let K := p + B
+  have hK3 : 3 ≤ K := by dsimp only [K]; omega
+  let e_m := max e_sub (seqSizeBound (SigmaB0ModPForm.lt s b :: Γ₀) Δ₀)
+  have hsz_s := pwModPSequent_size_le_pow hp hB hE ρ hρ (SigmaB0ModPForm.lt s b :: Γ₀) Δ₀
+  have D0 := emitFromConstFalse hp ([] : CNF n)
+    (pwModPSequent hp n ρ (SigmaB0ModPForm.lt s b :: Γ₀) Δ₀).lhs
+    (pwModPSequent hp n ρ (SigmaB0ModPForm.lt s b :: Γ₀) Δ₀).rhs hmem
+  refine ⟨D0.1.weakenDepth (by simpa [AC0ModPSequent.depth] using hd_s), ?_⟩
+  have h1 : D0.1.symbolSize ≤ (pwModPSequent hp n ρ (SigmaB0ModPForm.lt s b :: Γ₀) Δ₀).size + 4 := D0.2
+  have h2 : (pwModPSequent hp n ρ (SigmaB0ModPForm.lt s b :: Γ₀) Δ₀).size ≤ K ^ (E_env * M * e_m) :=
+    Nat.le_trans hsz_s (nat_pow_mono (by omega)
+      (Nat.mul_le_mul (by simpa using Nat.mul_le_mul_left E_env hM) (Nat.le_max_right ..)))
+  have hpos := Nat.pow_pos (a := K) (n := E_env * M * e_m) (by omega)
+  have h5 := const_mul_pow_le hK3 (Nat.mul_pos hE hM) (by decide : 5 ≤ 3 ^ 4)
+    (Nat.le_refl (K ^ (E_env * M * e_m)))
+  dsimp only [K] at h2 hpos h5
+  exact Nat.le_trans (by omega : D0.1.symbolSize ≤ 5 * (p + B) ^ (E_env * M * e_m)) h5
+
+private def pwStep_bQuantInst {p : Nat} (hp : 0 < p) {n B E_env : Nat}
+    (hB : n + 2 ≤ B) (hE : 1 ≤ E_env) (ρ : Nat → Nat) (hρ : ∀ y, ρ y ≤ B ^ E_env)
+    (isAllL : Bool) {Γ Δ : List (SigmaB0ModPForm p)} (x : Nat) (b s : NumTerm) (φ : SigmaB0ModPForm p)
+    {d_sub M₁ e₁ : Nat} (hM₁ : 1 ≤ M₁)
+    (h_ih : { D : AC0ModPFregeDerivation p hp ([] : CNF n) d_sub
+        (pwModPSequent hp n ρ (cond isAllL (φ.substNum x s :: Γ) Γ)
+          (cond isAllL Δ (φ.substNum x s :: Δ))) //
+      D.symbolSize ≤ (p + B) ^ (E_env * M₁ * e₁) }) :
+    { D : AC0ModPFregeDerivation p hp ([] : CNF n)
+        (max (seqMaxQDepth
+          (cond isAllL (SigmaB0ModPForm.lt s b :: SigmaB0ModPForm.bAll x b φ :: Γ) (SigmaB0ModPForm.lt s b :: Γ))
+          (cond isAllL Δ (SigmaB0ModPForm.bEx x b φ :: Δ))) d_sub)
+        (pwModPSequent hp n ρ
+          (cond isAllL (SigmaB0ModPForm.lt s b :: SigmaB0ModPForm.bAll x b φ :: Γ) (SigmaB0ModPForm.lt s b :: Γ))
+          (cond isAllL Δ (SigmaB0ModPForm.bEx x b φ :: Δ))) //
+      D.symbolSize ≤ (p + B) ^ (E_env * M₁ * (max e₁ (seqSizeBound
+        (cond isAllL (SigmaB0ModPForm.lt s b :: SigmaB0ModPForm.bAll x b φ :: Γ) (SigmaB0ModPForm.lt s b :: Γ))
+        (cond isAllL Δ (SigmaB0ModPForm.bEx x b φ :: Δ))) + 4)) } := by
+  let K := p + B
+  have hK3 : 3 ≤ K := by dsimp only [K]; omega
+  let N := NumTerm.evalLen ρ (singleLen n) b
+  let sv := NumTerm.evalLen ρ (singleLen n) s
+  let Γ_out := cond isAllL (SigmaB0ModPForm.lt s b :: SigmaB0ModPForm.bAll x b φ :: Γ)
+    (SigmaB0ModPForm.lt s b :: Γ)
+  let Δ_out := cond isAllL Δ (SigmaB0ModPForm.bEx x b φ :: Δ)
+  let d_top := max (seqMaxQDepth Γ_out Δ_out) d_sub
+  have hd_s : (pwModPSequent hp n ρ Γ_out Δ_out).depth ≤ d_top :=
+    Nat.le_trans (pwModPSequent_depth_le ..) (Nat.le_max_left ..)
+  have hsz_s := pwModPSequent_size_le_pow hp hB hE ρ hρ Γ_out Δ_out
+  let e_m := max e₁ (seqSizeBound Γ_out Δ_out)
+  by_cases hlt : sv < N
+  · let fs := (List.range N).map fun i => pwTranslateModP hp n (updateEnv ρ x i) φ
+    have hd_d : d_sub ≤ d_top := Nat.le_max_right ..
+    let Γ_t := List.map (pwTranslateModP hp n ρ) Γ
+    let Δ_t := List.map (pwTranslateModP hp n ρ) Δ
+    let opGate := cond isAllL (AC0ModPCircuit.bigAnd fs) (AC0ModPCircuit.bigOr fs)
+    let subSeq : AC0ModPSequent p n := cond isAllL ⟨opGate :: Γ_t, Δ_t⟩ ⟨Γ_t, opGate :: Δ_t⟩
+    have h_op : { D : AC0ModPFregeDerivation p hp ([] : CNF n) (max d_sub subSeq.depth) subSeq //
+        D.symbolSize = h_ih.1.symbolSize + subSeq.size } := by
+      cases isAllL with
+      | true =>
+          dsimp only [cond, subSeq, opGate, Γ_t, Δ_t] at h_ih ⊢
+          have h_sub_eq : pwTranslateModP hp n ρ (φ.substNum x s) = fs.getD sv (AC0ModPCircuit.const true) := by
+            rw [pwTranslateModP_substNum]
+            exact (getD_map_range (fun i => pwTranslateModP hp n (updateEnv ρ x i) φ)
+              (AC0ModPCircuit.const true) N sv hlt).symm
+          let D_op := andLDeriv (k := sv) (fs := fs)
+            (by rw [List.length_map, List.length_range]; exact hlt)
+            (castDeriv (by dsimp only [pwModPSequent]; rw [List.map_cons, h_sub_eq]) h_ih.1)
+          have has := andLDeriv_symbolSize (k := sv) (fs := fs)
+            (by rw [List.length_map, List.length_range]; exact hlt)
+            (castDeriv (by dsimp only [pwModPSequent]; rw [List.map_cons, h_sub_eq]) h_ih.1)
+          exact ⟨D_op, has.trans (by rw [castDeriv_symbolSize])⟩
+      | false =>
+          dsimp only [cond, subSeq, opGate, Γ_t, Δ_t] at h_ih ⊢
+          have h_sub_eq : pwTranslateModP hp n ρ (φ.substNum x s) = fs.getD sv (AC0ModPCircuit.const false) := by
+            rw [pwTranslateModP_substNum]
+            exact (getD_map_range (fun i => pwTranslateModP hp n (updateEnv ρ x i) φ)
+              (AC0ModPCircuit.const false) N sv hlt).symm
+          let D_op := orRDeriv (k := sv) (fs := fs)
+            (by rw [List.length_map, List.length_range]; exact hlt)
+            (castDeriv (by dsimp only [pwModPSequent]; rw [List.map_cons, h_sub_eq]) h_ih.1)
+          have hos := orRDeriv_symbolSize (k := sv) (fs := fs)
+            (by rw [List.length_map, List.length_range]; exact hlt)
+            (castDeriv (by dsimp only [pwModPSequent]; rw [List.map_cons, h_sub_eq]) h_ih.1)
+          exact ⟨D_op, hos.trans (by rw [castDeriv_symbolSize])⟩
+    have heq_out : AC0ModPSequent.mk (pwTranslateModP hp n ρ (SigmaB0ModPForm.lt s b) :: subSeq.lhs) subSeq.rhs =
+        pwModPSequent hp n ρ Γ_out Δ_out := by
+      cases isAllL
+      · dsimp only [cond, subSeq, opGate, Γ_t, Δ_t, pwModPSequent, Γ_out, Δ_out, fs, N]
+        rw [List.map_cons, List.map_cons, pwTranslateModP.eq_10]
+      · dsimp only [cond, subSeq, opGate, Γ_t, Δ_t, pwModPSequent, Γ_out, Δ_out, fs, N]
+        rw [List.map_cons, List.map_cons, pwTranslateModP.eq_9]
+    have h_sub_d : subSeq.depth ≤ d_top := by
+      have h_sub_le : subSeq.depth ≤ (pwModPSequent hp n ρ Γ_out Δ_out).depth := by
+        rw [← heq_out]; dsimp only [AC0ModPSequent.depth, AC0ModPCircuit.depth.listMaxDepth]; omega
+      exact h_sub_le.trans hd_s
+    have D_w := pwStructWrap (d₂ := d_top) (S₂ := pwModPSequent hp n ρ Γ_out Δ_out) hp
+      (h_op.1.weakenDepth (Nat.max_le.mpr ⟨hd_d, h_sub_d⟩))
+      (fun z hz => by rw [← heq_out]; exact List.mem_cons_of_mem _ hz)
+      (fun z hz => by rw [← heq_out]; exact hz) (Nat.max_le.mpr ⟨Nat.le_refl _, hd_s⟩)
+    refine ⟨D_w.1, ?_⟩
+    have hw : D_w.1.symbolSize = h_ih.1.symbolSize + subSeq.size + (pwModPSequent hp n ρ Γ_out Δ_out).size :=
+      D_w.2.trans (by rw [AC0ModPFregeDerivation.weakenDepth_symbolSize, h_op.2])
+    have h_sub_sz : subSeq.size ≤ (pwModPSequent hp n ρ Γ_out Δ_out).size := by
+      rw [← heq_out]; dsimp only [AC0ModPSequent.size, listSumSize_cons_pw]; omega
+    have h1 : h_ih.1.symbolSize ≤ K ^ (E_env * M₁ * e_m) :=
+      Nat.le_trans h_ih.2 (nat_pow_mono (by omega) (Nat.mul_le_mul_left _ (Nat.le_max_left ..)))
+    have h2 : (pwModPSequent hp n ρ Γ_out Δ_out).size ≤ K ^ (E_env * M₁ * e_m) :=
+      Nat.le_trans hsz_s (nat_pow_mono (by omega)
+        (Nat.mul_le_mul (by simpa using Nat.mul_le_mul_left E_env hM₁) (Nat.le_max_right ..)))
+    have h3 := const_mul_pow_le hK3 (Nat.mul_pos hE hM₁) (by decide : 3 ≤ 3 ^ 4)
+      (Nat.le_refl (K ^ (E_env * M₁ * e_m)))
+    dsimp only [K] at h1 h2 h3
+    exact Nat.le_trans (by omega : D_w.1.symbolSize ≤ 3 * (p + B) ^ (E_env * M₁ * e_m)) h3
+  · have hlt_f : pwTranslateModP hp n ρ (SigmaB0ModPForm.lt s b) = AC0ModPCircuit.const false := by
+      rw [pwTranslateModP.eq_3]; simp [sv, N, hlt]
+    cases isAllL with
+    | true =>
+        dsimp only [cond, Γ_out, Δ_out, d_top] at hd_s ⊢
+        have hmem : AC0ModPCircuit.const (p := p) (n := n) false ∈
+            (pwModPSequent hp n ρ (SigmaB0ModPForm.lt s b :: SigmaB0ModPForm.bAll x b φ :: Γ) Δ).lhs := by
+          dsimp only [pwModPSequent]; rw [List.map_cons, hlt_f]; exact List.mem_cons_self
+        exact pwStep_bQuantElimFalse hp hB hE hM₁ ρ hρ s b
+          (SigmaB0ModPForm.bAll x b φ :: Γ) Δ hmem hd_s
+    | false =>
+        dsimp only [cond, Γ_out, Δ_out, d_top] at hd_s ⊢
+        have hmem : AC0ModPCircuit.const (p := p) (n := n) false ∈
+            (pwModPSequent hp n ρ (SigmaB0ModPForm.lt s b :: Γ) (SigmaB0ModPForm.bEx x b φ :: Δ)).lhs := by
+          dsimp only [pwModPSequent]; rw [List.map_cons, hlt_f]; exact List.mem_cons_self
+        exact pwStep_bQuantElimFalse hp hB hE hM₁ ρ hρ s b Γ
+          (SigmaB0ModPForm.bEx x b φ :: Δ) hmem hd_s
+
+private def pwStep_basicLtSucc {p : Nat} (hp : 0 < p) {n B E_env : Nat}
+    (hB : n + 2 ≤ B) (hE : 1 ≤ E_env) (ρ : Nat → Nat) (t₁ t₂ : NumTerm) :
+    { D : AC0ModPFregeDerivation p hp ([] : CNF n) (v0DepthBound (V0ModPProof.basicLtSucc (p := p) t₁ t₂))
+        (pwModPSequent hp n ρ [] [(SigmaB0ModPForm.lt t₁ (t₂.add NumTerm.one)).iff (SigmaB0ModPForm.le t₁ t₂)]) //
+      D.symbolSize ≤ (p + B) ^ (E_env * v0EnvMult (V0ModPProof.basicLtSucc (p := p) t₁ t₂) *
+        v0SizeExp (V0ModPProof.basicLtSucc (p := p) t₁ t₂)) } := by
+  let K := p + B; have hK3 : 3 ≤ K := by dsimp only [K]; omega
+  let b₁ := decide (NumTerm.evalLen ρ (singleLen n) t₁ < NumTerm.evalLen ρ (singleLen n) t₂ + 1)
+  let b₂ := decide (NumTerm.evalLen ρ (singleLen n) t₁ ≤ NumTerm.evalLen ρ (singleLen n) t₂)
+  let Δ : List (SigmaB0ModPForm p) := [(SigmaB0ModPForm.lt t₁ (t₂.add NumTerm.one)).iff (SigmaB0ModPForm.le t₁ t₂)]
+  have hd0 : 2 ≤ v0DepthBound (V0ModPProof.basicLtSucc (p := p) t₁ t₂) := by rw [v0DepthBound.eq_28]; omega
+  have D0 := pwConstIffSelf hp (n := n) hd0 b₁ b₂ (by simp only [b₁, b₂, decide_eq_decide, Nat.lt_succ_iff])
+  have hseq1 : AC0ModPSequent.mk [] [AC0ModPFormula.iff (p := p) (n := n) (.const b₁) (.const b₂)] =
+      pwModPSequent hp n ρ [] Δ := by
+    simp only [pwModPSequent, Δ, List.map_nil, List.map_singleton, SigmaB0ModPForm.iff, SigmaB0ModPForm.imp,
+      AC0ModPFormula.iff, AC0ModPFormula.imp, pwTranslateModP.eq_7, pwTranslateModP.eq_8, pwTranslateModP.eq_6,
+      pwTranslateModP.eq_3, pwTranslateModP.eq_2, NumTerm.evalLen.eq_5, NumTerm.evalLen.eq_3, b₁, b₂]
+  let hcast1 := castDeriv hseq1 D0.1
+  refine ⟨hcast1, ?_⟩
+  rw [show hcast1.symbolSize = D0.1.symbolSize from castDeriv_symbolSize _ D0.1,
+    v0EnvMult.eq_28, v0SizeExp.eq_28, Nat.mul_one]
+  have hpos := Nat.pow_pos (a := K) (n := E_env * seqSizeBound [] Δ) (by omega)
+  have h2 := const_mul_pow_le hK3 hE (e := seqSizeBound [] Δ) (by decide : 500 ≤ 3 ^ 8) (Nat.le_refl _)
+  exact Nat.le_trans (Nat.le_trans D0.2 (Nat.le_mul_of_pos_right 500 hpos)) h2
+
+private def pwStep_basicLeIff {p : Nat} (hp : 0 < p) {n B E_env : Nat}
+    (hB : n + 2 ≤ B) (hE : 1 ≤ E_env) (ρ : Nat → Nat) (t₁ t₂ : NumTerm) :
+    { D : AC0ModPFregeDerivation p hp ([] : CNF n) (v0DepthBound (V0ModPProof.basicLeIff (p := p) t₁ t₂))
+        (pwModPSequent hp n ρ [] [(SigmaB0ModPForm.le t₁ t₂).iff
+          ((SigmaB0ModPForm.lt t₁ t₂).or (SigmaB0ModPForm.eq t₁ t₂))]) //
+      D.symbolSize ≤ (p + B) ^ (E_env * v0EnvMult (V0ModPProof.basicLeIff (p := p) t₁ t₂) *
+        v0SizeExp (V0ModPProof.basicLeIff (p := p) t₁ t₂)) } := by
+  let K := p + B; have hK3 : 3 ≤ K := by dsimp only [K]; omega
+  let v1 := NumTerm.evalLen ρ (singleLen n) t₁; let v2 := NumTerm.evalLen ρ (singleLen n) t₂
+  let b₁ := decide (v1 ≤ v2); let b₂ := decide (v1 < v2); let b₃ := decide (v1 = v2)
+  let Δ : List (SigmaB0ModPForm p) :=
+    [(SigmaB0ModPForm.le t₁ t₂).iff ((SigmaB0ModPForm.lt t₁ t₂).or (SigmaB0ModPForm.eq t₁ t₂))]
+  have heq : b₁ = (b₂ || b₃) := by
+    dsimp only [b₁, b₂, b₃]
+    by_cases h : v1 ≤ v2
+    · rcases Nat.lt_or_eq_of_le h with hlt | heq'
+      · simp [h, hlt, Nat.ne_of_lt hlt]
+      · simp [h, heq', Nat.lt_irrefl]
+    · have h1 : ¬ (v1 < v2) := by omega
+      have h2 : ¬ (v1 = v2) := by omega
+      simp [h, h1, h2]
+  have hd0 : 3 ≤ v0DepthBound (V0ModPProof.basicLeIff (p := p) t₁ t₂) := by rw [v0DepthBound.eq_29]; omega
+  have D0 := pwConstOrIff hp (n := n) hd0 b₁ b₂ b₃ heq
+  have hseq2 : AC0ModPSequent.mk []
+      [AC0ModPFormula.iff (p := p) (n := n) (.const b₁) (.bigOr [.const b₂, .const b₃])] =
+      pwModPSequent hp n ρ [] Δ := by
+    simp only [pwModPSequent, Δ, List.map_nil, List.map_singleton, SigmaB0ModPForm.iff, SigmaB0ModPForm.imp,
+      AC0ModPFormula.iff, AC0ModPFormula.imp, pwTranslateModP.eq_7, pwTranslateModP.eq_8, pwTranslateModP.eq_6,
+      pwTranslateModP.eq_2, pwTranslateModP.eq_3, pwTranslateModP.eq_1, v1, v2, b₁, b₂, b₃]
+  let hcast2 := castDeriv hseq2 D0.1
+  refine ⟨hcast2, ?_⟩
+  rw [show hcast2.symbolSize = D0.1.symbolSize from castDeriv_symbolSize _ D0.1,
+    v0EnvMult.eq_29, v0SizeExp.eq_29, Nat.mul_one]
+  have hpos := Nat.pow_pos (a := K) (n := E_env * seqSizeBound [] Δ) (by omega)
+  have h2 := const_mul_pow_le hK3 hE (e := seqSizeBound [] Δ) (by decide : 900 ≤ 3 ^ 8) (Nat.le_refl _)
+  exact Nat.le_trans (Nat.le_trans D0.2 (Nat.le_mul_of_pos_right 900 hpos)) h2
+
+private def pwStep_basicMemLtLen {p : Nat} (hp : 0 < p) {n B E_env : Nat}
+    (hB : n + 2 ≤ B) (hE : 1 ≤ E_env) (ρ : Nat → Nat) (hρ : ∀ y, ρ y ≤ B ^ E_env)
+    (t : NumTerm) (X : Nat) :
+    { D : AC0ModPFregeDerivation p hp ([] : CNF n) (v0DepthBound (V0ModPProof.basicMemLtLen (p := p) t X))
+        (pwModPSequent hp n ρ [SigmaB0ModPForm.mem t X] [SigmaB0ModPForm.lt t (NumTerm.len X)]) //
+      D.symbolSize ≤ (p + B) ^ (E_env * v0EnvMult (V0ModPProof.basicMemLtLen (p := p) t X) *
+        v0SizeExp (V0ModPProof.basicMemLtLen (p := p) t X)) } := by
+  let K := p + B
+  have hK3 : 3 ≤ K := by dsimp only [K]; omega
+  let Γ : List (SigmaB0ModPForm p) := [SigmaB0ModPForm.mem t X]
+  let Δ : List (SigmaB0ModPForm p) := [SigmaB0ModPForm.lt t (NumTerm.len X)]
+  have hd_pw := pwModPSequent_depth_le hp n ρ Γ Δ
+  have hsz_pw := pwModPSequent_size_le_pow hp hB hE ρ hρ Γ Δ
+  have hpos := Nat.pow_pos (a := K) (n := E_env * seqSizeBound Γ Δ) (by omega)
+  have h_pow4 := const_mul_pow_le hK3 hE (by decide : 5 ≤ 3 ^ 4) (Nat.le_refl (K ^ (E_env * seqSizeBound Γ Δ)))
+  let D_base : { D : AC0ModPFregeDerivation p hp ([] : CNF n) (seqMaxQDepth Γ Δ)
+      (pwModPSequent hp n ρ Γ Δ) // D.symbolSize ≤ (pwModPSequent hp n ρ Γ Δ).size + 4 } := by
+    by_cases hcond : X = 0 ∧ NumTerm.evalLen ρ (singleLen n) t < n
+    · have hct : pwTranslateModP hp n ρ (SigmaB0ModPForm.lt t (NumTerm.len X)) = AC0ModPCircuit.const true := by
+        rw [pwTranslateModP.eq_3, NumTerm.evalLen.eq_4, hcond.1]; simp [singleLen, hcond.2]
+      have D0 := emitFromConstTrue hp ([] : CNF n) (pwModPSequent hp n ρ Γ Δ).lhs (pwModPSequent hp n ρ Γ Δ).rhs
+        (by dsimp only [pwModPSequent, Δ]; simp only [List.map_singleton, hct]; exact List.mem_singleton.mpr rfl)
+      exact ⟨D0.1.weakenDepth hd_pw, Nat.le_trans (le_of_eq (AC0ModPFregeDerivation.weakenDepth_symbolSize _ _)) D0.2⟩
+    · have hcf : pwTranslateModP hp n ρ (SigmaB0ModPForm.mem t X) = AC0ModPCircuit.const false := by
+        rw [pwTranslateModP.eq_4]
+        by_cases hX : X = 0
+        · have hlt : ¬ (NumTerm.evalLen ρ (singleLen n) t < n) := fun h => hcond ⟨hX, h⟩
+          simp [hX, hlt]
+        · simp [hX]
+      have D0 := emitFromConstFalse hp ([] : CNF n) (pwModPSequent hp n ρ Γ Δ).lhs (pwModPSequent hp n ρ Γ Δ).rhs
+        (by dsimp only [pwModPSequent, Γ]; simp only [List.map_singleton, hcf]; exact List.mem_singleton.mpr rfl)
+      exact ⟨D0.1.weakenDepth hd_pw, Nat.le_trans (le_of_eq (AC0ModPFregeDerivation.weakenDepth_symbolSize _ _)) D0.2⟩
+  refine ⟨D_base.1.weakenDepth (by rw [v0DepthBound.eq_33]), ?_⟩
+  rw [AC0ModPFregeDerivation.weakenDepth_symbolSize, v0EnvMult.eq_33, v0SizeExp.eq_33, Nat.mul_one]
+  dsimp only [K] at hsz_pw h_pow4 hpos
+  exact Nat.le_trans D_base.2 (Nat.le_trans (by omega) h_pow4)
+
+private def pwStep_congCore {p : Nat} (hp : 0 < p) {n B E_env d_top : Nat}
+    (hB : n + 2 ≤ B) (hE : 1 ≤ E_env) (ρ : Nat → Nat) (hρ : ∀ y, ρ y ≤ B ^ E_env)
+    (t₁ t₂ : NumTerm) (φ₁ φ₂ : SigmaB0ModPForm p)
+    (hd_s : (pwModPSequent hp n ρ [SigmaB0ModPForm.eq t₁ t₂, φ₁] [φ₂]).depth ≤ d_top)
+    (hf_d : (pwTranslateModP hp n ρ φ₂).depth ≤ d_top)
+    (h_congr : NumTerm.evalLen ρ (singleLen n) t₁ = NumTerm.evalLen ρ (singleLen n) t₂ →
+      pwTranslateModP hp n ρ φ₁ = pwTranslateModP hp n ρ φ₂) :
+    { D : AC0ModPFregeDerivation p hp ([] : CNF n) d_top
+        (pwModPSequent hp n ρ [SigmaB0ModPForm.eq t₁ t₂, φ₁] [φ₂]) //
+      D.symbolSize ≤ (p + B) ^ (E_env * (seqSizeBound [SigmaB0ModPForm.eq t₁ t₂, φ₁] [φ₂] + 4)) } := by
+  let K := p + B
+  have hK3 : 3 ≤ K := by dsimp only [K]; omega
+  let Γ := [SigmaB0ModPForm.eq t₁ t₂, φ₁]
+  let Δ := [φ₂]
+  have hsz_s := pwModPSequent_size_le_pow hp hB hE ρ hρ Γ Δ
+  have hpos := Nat.pow_pos (a := K) (n := E_env * seqSizeBound Γ Δ) (by omega)
+  have h_3 := const_mul_pow_le hK3 hE (by decide : 5 ≤ 3 ^ 4) (Nat.le_refl (K ^ (E_env * seqSizeBound Γ Δ)))
+  by_cases heq : NumTerm.evalLen ρ (singleLen n) t₁ = NumTerm.evalLen ρ (singleLen n) t₂
+  · have hm_eq := h_congr heq
+    let f0 := pwTranslateModP hp n ρ φ₂
+    let D_ax := AC0ModPFregeDerivation.axDeriv hp ([] : CNF n) f0
+    have D_w := pwStructWrap (d₂ := d_top) (S₂ := pwModPSequent hp n ρ Γ Δ) hp
+      (D_ax.weakenDepth hf_d)
+      (fun z hz => by
+        rw [List.mem_singleton.mp hz]; dsimp only [f0, Γ]; rw [← hm_eq]
+        exact List.mem_cons_of_mem _ List.mem_cons_self)
+      (fun z hz => by rw [List.mem_singleton.mp hz]; exact List.mem_singleton.mpr rfl)
+      (Nat.max_le.mpr ⟨Nat.le_refl _, hd_s⟩)
+    refine ⟨D_w.1, ?_⟩
+    have hw : D_w.1.symbolSize = 2 * f0.size + 2 + (pwModPSequent hp n ρ Γ Δ).size :=
+      D_w.2.trans (by rw [AC0ModPFregeDerivation.weakenDepth_symbolSize,
+        AC0ModPFregeDerivation.axDeriv_symbolSize])
+    have hf0_sz : f0.size ≤ (pwModPSequent hp n ρ Γ Δ).size := by
+      dsimp only [f0, pwModPSequent, AC0ModPSequent.size, Γ, Δ]
+      simp only [List.map_cons, List.map_nil, listSumSize_cons_pw, listSumSize_nil_pw]; omega
+    dsimp only [K] at hsz_s h_3 hpos
+    exact Nat.le_trans (by omega : D_w.1.symbolSize ≤ 5 * (p + B) ^ (E_env * seqSizeBound Γ Δ)) h_3
+  · have hcf : pwTranslateModP hp n ρ (SigmaB0ModPForm.eq t₁ t₂) = AC0ModPCircuit.const false := by
+      rw [pwTranslateModP.eq_1]; simp [heq]
+    have D0 := emitFromConstFalse hp ([] : CNF n) (pwModPSequent hp n ρ Γ Δ).lhs (pwModPSequent hp n ρ Γ Δ).rhs
+      (by dsimp only [pwModPSequent, Γ]; simp only [List.map_cons, hcf]; exact List.mem_cons_self)
+    refine ⟨D0.1.weakenDepth hd_s, ?_⟩
+    rw [AC0ModPFregeDerivation.weakenDepth_symbolSize]
+    have h1 : D0.1.symbolSize ≤ (pwModPSequent hp n ρ Γ Δ).size + 4 := D0.2
+    dsimp only [K] at hsz_s h_3 hpos
+    exact Nat.le_trans h1 (Nat.le_trans (by omega) h_3)
+
+private def pwStep_indFinish {p : Nat} (hp : 0 < p) {n B E_env : Nat}
+    (hB : n + 2 ≤ B) (hE : 1 ≤ E_env) (ρ : Nat → Nat)
+    {Γ Δ : List (SigmaB0ModPForm p)} (x : Nat) (t : NumTerm) (φ : SigmaB0ModPForm p)
+    (hfresh : (∀ γ ∈ Γ, γ.maxVar < x) ∧ ∀ δ ∈ Δ, δ.maxVar < x)
+    (d₀ : V0ModPProof p Γ (φ.substNum x NumTerm.zero :: Δ))
+    (d_step : V0ModPProof p (φ :: Γ) (φ.substNum x (NumTerm.var x |>.add NumTerm.one) :: Δ))
+    (hk_le : NumTerm.evalLen ρ (singleLen n) t ≤ B ^ (E_env * t.polyExp))
+    (D_loop : { D : AC0ModPFregeDerivation p hp ([] : CNF n) (v0DepthBound (V0ModPProof.ind x t φ hfresh d₀ d_step))
+        { lhs := Γ.map (pwTranslateModP hp n ρ),
+          rhs := pwTranslateModP hp n (updateEnv ρ x (NumTerm.evalLen ρ (singleLen n) t)) φ ::
+            Δ.map (pwTranslateModP hp n ρ) } //
+      D.symbolSize ≤ (p + B) ^ (E_env * max (v0EnvMult d₀) (t.polyExp * v0EnvMult d_step) * (v0SizeExp d₀)) +
+        NumTerm.evalLen ρ (singleLen n) t *
+          (p + B) ^ (E_env * max (v0EnvMult d₀) (t.polyExp * v0EnvMult d_step) *
+            (max (v0SizeExp d_step) (φ.sizeExp * t.polyExp + seqSizeBound Γ Δ + 3) + 2)) }) :
+    { D : AC0ModPFregeDerivation p hp ([] : CNF n) (v0DepthBound (V0ModPProof.ind x t φ hfresh d₀ d_step))
+        (pwModPSequent hp n ρ Γ (φ.substNum x t :: Δ)) //
+      D.symbolSize ≤ (p + B) ^ (E_env * v0EnvMult (V0ModPProof.ind x t φ hfresh d₀ d_step) *
+        v0SizeExp (V0ModPProof.ind x t φ hfresh d₀ d_step)) } := by
+  let K := p + B
+  have hK3 : 3 ≤ K := by dsimp only [K]; omega
+  let k := NumTerm.evalLen ρ (singleLen n) t
+  let M_top := max (v0EnvMult d₀) (t.polyExp * v0EnvMult d_step)
+  have hM_top : 1 ≤ M_top := Nat.le_trans (v0EnvMult_pos d₀) (Nat.le_max_left ..)
+  refine ⟨castDeriv (by
+    dsimp only [pwModPSequent]; simp only [List.map_cons, pwTranslateModP_substNum]) D_loop.1, ?_⟩
+  rw [castDeriv_symbolSize, v0EnvMult.eq_36, v0SizeExp.eq_36]
+  have hk_e : k ≤ K ^ (E_env * M_top * t.polyExp) :=
+    Nat.le_trans hk_le (Nat.le_trans (Nat.pow_le_pow_left (Nat.le_add_left B p) _)
+      (nat_pow_mono (by omega) (Nat.mul_le_mul_right _ (Nat.le_mul_of_pos_right E_env hM_top))))
+  let e_step_max := max (v0SizeExp d_step) (φ.sizeExp * t.polyExp + seqSizeBound Γ Δ + 3)
+  have h_prod : k * K ^ (E_env * M_top * (e_step_max + 2)) ≤
+      K ^ (E_env * M_top * (t.polyExp + (e_step_max + 2))) := by
+    have h1 := Nat.mul_le_mul_right (K ^ (E_env * M_top * (e_step_max + 2))) hk_e
+    have hp : K ^ (E_env * M_top * t.polyExp) * K ^ (E_env * M_top * (e_step_max + 2)) =
+        K ^ (E_env * M_top * (t.polyExp + (e_step_max + 2))) := by
+      rw [← Nat.pow_add, ← Nat.mul_add]
+    exact hp ▸ h1
+  let U := max (v0SizeExp d_step) (φ.sizeExp + seqSizeBound Γ (SigmaB0ModPForm.substNum x t φ :: Δ) + 4)
+  have h_exp_le : t.polyExp + (e_step_max + 2) ≤ t.polyExp * (U + 3) + 2 := by
+    have htp_pos : 1 ≤ t.polyExp := numTerm_polyExp_pos t
+    have h_seq_le : seqSizeBound Γ Δ ≤ seqSizeBound Γ (SigmaB0ModPForm.substNum x t φ :: Δ) := by
+      dsimp only [seqSizeBound, seqMaxSizeExp, listMaxSizeExp, List.length_cons]
+      have h1 : listMaxSizeExp Δ ≤
+          max (SigmaB0ModPForm.substNum x t φ).sizeExp (listMaxSizeExp Δ) := Nat.le_max_right ..
+      omega
+    have h_a : v0SizeExp d_step ≤ t.polyExp * U :=
+      Nat.le_trans (Nat.le_max_left ..) (Nat.le_mul_of_pos_left _ htp_pos)
+    have h_b : φ.sizeExp * t.polyExp + seqSizeBound Γ Δ + 3 ≤ t.polyExp * U := by
+      have h1 : φ.sizeExp + seqSizeBound Γ Δ + 4 ≤ U :=
+        Nat.le_trans (by omega : φ.sizeExp + seqSizeBound Γ Δ + 4 ≤
+          φ.sizeExp + seqSizeBound Γ (SigmaB0ModPForm.substNum x t φ :: Δ) + 4) (Nat.le_max_right ..)
+      have h2 : t.polyExp * (φ.sizeExp + seqSizeBound Γ Δ + 4) ≤ t.polyExp * U :=
+        Nat.mul_le_mul_left t.polyExp h1
+      have h3 : seqSizeBound Γ Δ ≤ t.polyExp * seqSizeBound Γ Δ :=
+        Nat.le_mul_of_pos_left _ htp_pos
+      rw [Nat.mul_add, Nat.mul_add, Nat.mul_comm t.polyExp φ.sizeExp] at h2
+      omega
+    have h_sm : e_step_max ≤ t.polyExp * U := Nat.max_le.mpr ⟨h_a, h_b⟩
+    rw [Nat.mul_add]
+    omega
+  let e_fin := max (v0SizeExp d₀) (t.polyExp * (U + 3) + 2)
+  have h_b0 : K ^ (E_env * M_top * v0SizeExp d₀) ≤ K ^ (E_env * M_top * e_fin) :=
+    nat_pow_mono (by omega) (Nat.mul_le_mul_left _ (Nat.le_max_left ..))
+  have h_bs : k * K ^ (E_env * M_top * (e_step_max + 2)) ≤ K ^ (E_env * M_top * e_fin) :=
+    Nat.le_trans h_prod (nat_pow_mono (by omega)
+      (Nat.mul_le_mul_left (E_env * M_top) (Nat.le_trans h_exp_le (Nat.le_max_right ..))))
+  have h_two := const_mul_pow_le hK3 (Nat.mul_pos hE hM_top) (by decide : 2 ≤ 3 ^ 3)
+    (Nat.le_refl (K ^ (E_env * M_top * e_fin)))
+  exact Nat.le_trans D_loop.2 (Nat.le_trans (by omega : K ^ (E_env * M_top * v0SizeExp d₀) +
+    k * K ^ (E_env * M_top * (e_step_max + 2)) ≤ 2 * K ^ (E_env * M_top * e_fin)) h_two)
+
+private def pwStep_modPZeroEmpty {p : Nat} (hp : 0 < p) {n B E_env : Nat}
+    (hB : n + 2 ≤ B) (hE : 1 ≤ E_env) (ρ : Nat → Nat) (x : Nat) (φ : SigmaB0ModPForm p) :
+    { D : AC0ModPFregeDerivation p hp ([] : CNF n) (v0DepthBound (V0ModPProof.modPZeroEmpty x φ))
+        (pwModPSequent hp n ρ [] [SigmaB0ModPForm.modP_zero x NumTerm.zero φ]) //
+      D.symbolSize ≤ (p + B) ^ (E_env * v0EnvMult (V0ModPProof.modPZeroEmpty x φ) *
+        v0SizeExp (V0ModPProof.modPZeroEmpty x φ)) } := by
+  have hK3 : 3 ≤ p + B := by omega
+  let D0 := AC0ModPFregeDerivation.ofStep hp ([] : CNF n) (.modPEmptyTrue (p := p) (n := n))
+    (by simp [AC0ModPFregeStep.isValid])
+  refine ⟨castDeriv (by
+    dsimp only [pwModPSequent]
+    simp only [List.map_nil, List.map_singleton, pwTranslateModP.eq_11, NumTerm.evalLen.eq_2]
+    rfl) (D0.weakenDepth (by
+      rw [v0DepthBound.eq_37]
+      dsimp only [AC0ModPFregeStep.sequent, AC0ModPSequent.depth, AC0ModPCircuit.depth.listMaxDepth]
+      change max 0 (max 1 0) ≤ _; omega)), ?_⟩
+  rw [castDeriv_symbolSize, AC0ModPFregeDerivation.weakenDepth_symbolSize, v0EnvMult.eq_37, v0SizeExp.eq_37]
+  have hsz : D0.symbolSize = 3 := rfl
+  rw [hsz]
+  have hexp : 8 ≤ E_env * 1 * (seqSizeBound [] [SigmaB0ModPForm.modP_zero x NumTerm.zero φ] + 8) := by
+    rw [Nat.mul_one]
+    exact Nat.le_trans (Nat.le_add_left 8 _) (Nat.le_mul_of_pos_left _ hE)
+  exact Nat.le_trans (by decide : 3 ≤ 3 ^ 8)
+    (Nat.le_trans (nat_le_pow_of_le_three_pow hK3 (Nat.le_refl _)) (nat_pow_mono (by omega) hexp))
 
 /-- **Complete Paris–Wilkie Compiler `compileV0ModPProof`:** compiles every `V0ModPProof p Γ Δ`
 proof tree into a bounded-depth `AC⁰[p]`-Frege derivation of `pwModPSequent hp n ρ Γ Δ`,
@@ -1608,32 +2253,8 @@ def compileV0ModPProof {p : Nat} (hp : 0 < p) {n B : Nat} (hB : n + 2 ≤ B)
     {E_env : Nat} (hE : 1 ≤ E_env) (ρ : Nat → Nat) (hρ : ∀ y, ρ y ≤ B ^ E_env) :
     { D : AC0ModPFregeDerivation p hp ([] : CNF n) (v0DepthBound π) (pwModPSequent hp n ρ Γ Δ) //
       D.symbolSize ≤ (p + B) ^ (E_env * v0EnvMult π * v0SizeExp π) } := by
-  let K := p + B
-  have hK3 : 3 ≤ K := by dsimp only [K]; omega
   match π with
-  | .ax φ =>
-      have hsz_s := pwModPSequent_size_le_pow hp hB hE ρ hρ [φ] [φ]
-      have hd_φ : (pwTranslateModP hp n ρ φ).depth ≤ v0DepthBound (V0ModPProof.ax φ) := by
-        have := pwTranslateModP_depth_le hp n φ ρ
-        rw [v0DepthBound.eq_1]; dsimp only [seqMaxQDepth, listMaxQDepth]; omega
-      let D0 := AC0ModPFregeDerivation.axDeriv hp ([] : CNF n) (pwTranslateModP hp n ρ φ)
-      have hseq_eq : AC0ModPSequent.mk [pwTranslateModP hp n ρ φ] [pwTranslateModP hp n ρ φ] =
-          pwModPSequent hp n ρ [φ] [φ] := by dsimp only [pwModPSequent]; simp
-      refine ⟨castDeriv hseq_eq (D0.weakenDepth hd_φ), ?_⟩
-      dsimp only [D0]
-      rw [castDeriv_symbolSize, AC0ModPFregeDerivation.weakenDepth_symbolSize,
-          AC0ModPFregeDerivation.axDeriv_symbolSize, v0EnvMult.eq_1, v0SizeExp.eq_1]
-      have hφ_sz : (pwTranslateModP hp n ρ φ).size ≤ K ^ (E_env * seqSizeBound [φ] [φ]) := by
-        have h1 : (pwTranslateModP hp n ρ φ).size ≤ (pwModPSequent hp n ρ [φ] [φ]).size := by
-          dsimp only [pwModPSequent, AC0ModPSequent.size]
-          simp only [List.map_singleton, listSumSize_cons_pw, listSumSize_nil_pw]; omega
-        exact Nat.le_trans h1 hsz_s
-      have hpos := Nat.pow_pos (a := K) (n := E_env * seqSizeBound [φ] [φ]) (by omega)
-      have h2 : 4 * K ^ (E_env * seqSizeBound [φ] [φ]) ≤
-          K ^ (E_env * 1 * (seqSizeBound [φ] [φ] + 4)) := by
-        rw [Nat.mul_one]; exact const_mul_pow_le hK3 hE (by decide : 4 ≤ 3 ^ 4) (Nat.le_refl _)
-      dsimp only [K] at hφ_sz hpos h2
-      omega
+  | .ax φ => exact pwStep_ax hp hB hE ρ hρ φ
   | .weakL φ d =>
       have h_ih := compileV0ModPProof hp hB d hE ρ hρ
       exact pwDerivCast (v0DepthBound.eq_2 ..).symm (v0EnvMult.eq_2 ..).symm (v0SizeExp.eq_2 ..).symm
@@ -1648,666 +2269,132 @@ def compileV0ModPProof {p : Nat} (hp : 0 < p) {n B : Nat} (hB : n + 2 ≤ B)
       have h_ih := compileV0ModPProof hp hB d hE ρ hρ
       exact pwDerivCast (v0DepthBound.eq_4 ..).symm (v0EnvMult.eq_4 ..).symm (v0SizeExp.eq_4 ..).symm
         (pwCompileStruct hp hB hE (v0EnvMult_pos d) ρ hρ (v0SizeExp d) h_ih.1 h_ih.2
-          (fun z hz => by
-            simp only [pwModPSequent, List.mem_map, List.mem_cons] at hz ⊢
-            rcases hz with ⟨w, hw, rfl⟩
-            rcases hw with rfl | rfl | hw
-            · exact ⟨_, Or.inl rfl, rfl⟩
-            · exact ⟨_, Or.inl rfl, rfl⟩
-            · exact ⟨w, Or.inr hw, rfl⟩)
-          (fun z hz => hz))
+          (fun _ hz => mem_contr_map _ hz) (fun z hz => hz))
   | .contrR φ d =>
       have h_ih := compileV0ModPProof hp hB d hE ρ hρ
       exact pwDerivCast (v0DepthBound.eq_5 ..).symm (v0EnvMult.eq_5 ..).symm (v0SizeExp.eq_5 ..).symm
         (pwCompileStruct hp hB hE (v0EnvMult_pos d) ρ hρ (v0SizeExp d) h_ih.1 h_ih.2
-          (fun z hz => hz)
-          (fun z hz => by
-            simp only [pwModPSequent, List.mem_map, List.mem_cons] at hz ⊢
-            rcases hz with ⟨w, hw, rfl⟩
-            rcases hw with rfl | rfl | hw
-            · exact ⟨_, Or.inl rfl, rfl⟩
-            · exact ⟨_, Or.inl rfl, rfl⟩
-            · exact ⟨w, Or.inr hw, rfl⟩))
+          (fun z hz => hz) (fun _ hz => mem_contr_map _ hz))
   | @V0ModPProof.exchL _ Γ₁ Γ₂ Δ φ ψ d =>
       have h_ih := compileV0ModPProof hp hB d hE ρ hρ
       exact pwDerivCast (v0DepthBound.eq_6 ..).symm (v0EnvMult.eq_6 ..).symm (v0SizeExp.eq_6 ..).symm
         (pwCompileStruct hp hB hE (v0EnvMult_pos d) ρ hρ (v0SizeExp d) h_ih.1 h_ih.2
-          (fun z hz => by
-            simp only [pwModPSequent, List.mem_map, List.mem_append, List.mem_cons] at hz ⊢
-            rcases hz with ⟨w, hw, rfl⟩
-            rcases hw with hw | rfl | rfl | hw
-            · exact ⟨w, Or.inl hw, rfl⟩
-            · exact ⟨_, Or.inr (Or.inr (Or.inl rfl)), rfl⟩
-            · exact ⟨_, Or.inr (Or.inl rfl), rfl⟩
-            · exact ⟨w, Or.inr (Or.inr (Or.inr hw)), rfl⟩)
-          (fun z hz => hz))
+          (fun _ hz => mem_exch_map _ hz) (fun z hz => hz))
   | @V0ModPProof.exchR _ Γ Δ₁ Δ₂ φ ψ d =>
       have h_ih := compileV0ModPProof hp hB d hE ρ hρ
       exact pwDerivCast (v0DepthBound.eq_7 ..).symm (v0EnvMult.eq_7 ..).symm (v0SizeExp.eq_7 ..).symm
         (pwCompileStruct hp hB hE (v0EnvMult_pos d) ρ hρ (v0SizeExp d) h_ih.1 h_ih.2
-          (fun z hz => hz)
-          (fun z hz => by
-            simp only [pwModPSequent, List.mem_map, List.mem_append, List.mem_cons] at hz ⊢
-            rcases hz with ⟨w, hw, rfl⟩
-            rcases hw with hw | rfl | rfl | hw
-            · exact ⟨w, Or.inl hw, rfl⟩
-            · exact ⟨_, Or.inr (Or.inr (Or.inl rfl)), rfl⟩
-            · exact ⟨_, Or.inr (Or.inl rfl), rfl⟩
-            · exact ⟨w, Or.inr (Or.inr (Or.inr hw)), rfl⟩))
+          (fun z hz => hz) (fun _ hz => mem_exch_map _ hz))
   | @V0ModPProof.cut _ Γ Δ φ d₁ d₂ =>
-      have h1 := compileV0ModPProof hp hB d₁ hE ρ hρ
-      have h2 := compileV0ModPProof hp hB d₂ hE ρ hρ
-      have hd1 : v0DepthBound d₁ ≤ v0DepthBound (V0ModPProof.cut φ d₁ d₂) := by
-        rw [v0DepthBound.eq_8]; exact Nat.le_trans (Nat.le_max_left ..) (Nat.le_max_right ..)
-      have hd2 : v0DepthBound d₂ ≤ v0DepthBound (V0ModPProof.cut φ d₁ d₂) := by
-        rw [v0DepthBound.eq_8]; exact Nat.le_trans (Nat.le_max_right ..) (Nat.le_max_right ..)
-      have hd_s : (AC0ModPSequent.mk (Γ.map (pwTranslateModP hp n ρ)) (Δ.map (pwTranslateModP hp n ρ))).depth ≤
-          v0DepthBound (V0ModPProof.cut φ d₁ d₂) := by
-        rw [v0DepthBound.eq_8]
-        exact Nat.le_trans (pwModPSequent_depth_le hp n ρ Γ Δ) (Nat.le_max_left ..)
-      have heq1 : pwModPSequent hp n ρ Γ (φ :: Δ) =
-          AC0ModPSequent.mk (Γ.map (pwTranslateModP hp n ρ))
-            (pwTranslateModP hp n ρ φ :: Δ.map (pwTranslateModP hp n ρ)) := by
-        dsimp only [pwModPSequent]; simp only [List.map_cons]
-      have heq2 : pwModPSequent hp n ρ (φ :: Γ) Δ =
-          AC0ModPSequent.mk (pwTranslateModP hp n ρ φ :: Γ.map (pwTranslateModP hp n ρ))
-            (Δ.map (pwTranslateModP hp n ρ)) := by
-        dsimp only [pwModPSequent]; simp only [List.map_cons]
-      let D1w := castDeriv heq1 (h1.1.weakenDepth hd1)
-      let D2w := castDeriv heq2 (h2.1.weakenDepth hd2)
-      have D_c := pwCutWrap hp D1w D2w hd_s
-      refine ⟨D_c.1, ?_⟩
-      rw [v0EnvMult.eq_8, v0SizeExp.eq_8]
-      have h1w : D1w.symbolSize = h1.1.symbolSize := by
-        dsimp only [D1w]; rw [castDeriv_symbolSize, AC0ModPFregeDerivation.weakenDepth_symbolSize]
-      have h2w : D2w.symbolSize = h2.1.symbolSize := by
-        dsimp only [D2w]; rw [castDeriv_symbolSize, AC0ModPFregeDerivation.weakenDepth_symbolSize]
-      have hc : D_c.1.symbolSize ≤ h1.1.symbolSize + h2.1.symbolSize + (pwModPSequent hp n ρ Γ Δ).size := by
-        calc D_c.1.symbolSize ≤ D1w.symbolSize + D2w.symbolSize +
-              (AC0ModPSequent.mk (Γ.map (pwTranslateModP hp n ρ)) (Δ.map (pwTranslateModP hp n ρ))).size := D_c.2
-          _ = h1.1.symbolSize + h2.1.symbolSize + (pwModPSequent hp n ρ Γ Δ).size := by
-              rw [h1w, h2w]; rfl
-      let M_top := max (v0EnvMult d₁) (v0EnvMult d₂)
-      have hM_top : 1 ≤ M_top := Nat.le_trans (v0EnvMult_pos d₁) (Nat.le_max_left ..)
-      let e_sum := max (v0SizeExp d₁) (v0SizeExp d₂) + seqSizeBound Γ Δ
-      have hs1 : h1.1.symbolSize ≤ K ^ (E_env * M_top * e_sum) := Nat.le_trans h1.2
-        (nat_pow_mono (by omega)
-          (Nat.mul_le_mul (Nat.mul_le_mul_left E_env (Nat.le_max_left ..)) (by dsimp only [e_sum]; omega)))
-      have hs2 : h2.1.symbolSize ≤ K ^ (E_env * M_top * e_sum) := Nat.le_trans h2.2
-        (nat_pow_mono (by omega)
-          (Nat.mul_le_mul (Nat.mul_le_mul_left E_env (Nat.le_max_right ..)) (by dsimp only [e_sum]; omega)))
-      have hss : (pwModPSequent hp n ρ Γ Δ).size ≤ K ^ (E_env * M_top * e_sum) :=
-        Nat.le_trans (pwModPSequent_size_le_pow hp hB hE ρ hρ Γ Δ)
-          (nat_pow_mono (by omega) (Nat.mul_le_mul (by simpa using Nat.mul_le_mul_left E_env hM_top)
-            (by dsimp only [e_sum]; omega)))
-      have h3 := const_mul_pow_le hK3 (Nat.mul_pos hE hM_top) (by decide : 3 ≤ 3 ^ 3)
-        (Nat.le_refl (K ^ (E_env * M_top * e_sum)))
-      have h_fin : h1.1.symbolSize + h2.1.symbolSize + (pwModPSequent hp n ρ Γ Δ).size ≤
-          (p + B) ^ (E_env * max (v0EnvMult d₁) (v0EnvMult d₂) *
-            (max (v0SizeExp d₁) (v0SizeExp d₂) + seqSizeBound Γ Δ + 3)) := by
-        calc h1.1.symbolSize + h2.1.symbolSize + (pwModPSequent hp n ρ Γ Δ).size
-            ≤ K ^ (E_env * M_top * e_sum) + K ^ (E_env * M_top * e_sum) +
-                K ^ (E_env * M_top * e_sum) := Nat.add_le_add (Nat.add_le_add hs1 hs2) hss
-          _ = 3 * K ^ (E_env * M_top * e_sum) := by ring
-          _ ≤ K ^ (E_env * M_top * (e_sum + 3)) := h3
-      exact Nat.le_trans hc h_fin
-  | .constFalseL =>
-      refine ⟨castDeriv (by dsimp only [pwModPSequent]; simp [pwTranslateModP.eq_5])
-        ((AC0ModPFregeDerivation.constFalseLDeriv hp ([] : CNF n)).weakenDepth (Nat.zero_le _)), ?_⟩
-      rw [castDeriv_symbolSize, AC0ModPFregeDerivation.weakenDepth_symbolSize, constFalseLDeriv_symbolSize,
-          v0EnvMult.eq_9, v0SizeExp.eq_9]
-      have hexp : 4 ≤ E_env * 1 * (seqSizeBound [@SigmaB0ModPForm.const p false] [] + 4) := by
-        rw [Nat.mul_one]
-        exact Nat.le_trans (Nat.le_add_left 4 _) (Nat.le_mul_of_pos_left _ hE)
-      exact Nat.le_trans (by decide : 3 ≤ 3 ^ 4)
-        (Nat.le_trans (nat_le_pow_of_le_three_pow hK3 (Nat.le_refl _)) (nat_pow_mono (by omega) hexp))
-  | .constTrueR =>
-      refine ⟨castDeriv (by dsimp only [pwModPSequent]; simp [pwTranslateModP.eq_5])
-        ((AC0ModPFregeDerivation.constTrueRDeriv hp ([] : CNF n)).weakenDepth (Nat.zero_le _)), ?_⟩
-      rw [castDeriv_symbolSize, AC0ModPFregeDerivation.weakenDepth_symbolSize, constTrueRDeriv_symbolSize,
-          v0EnvMult.eq_10, v0SizeExp.eq_10]
-      have hexp : 4 ≤ E_env * 1 * (seqSizeBound [] [@SigmaB0ModPForm.const p true] + 4) := by
-        rw [Nat.mul_one]
-        exact Nat.le_trans (Nat.le_add_left 4 _) (Nat.le_mul_of_pos_left _ hE)
-      exact Nat.le_trans (by decide : 3 ≤ 3 ^ 4)
-        (Nat.le_trans (nat_le_pow_of_le_three_pow hK3 (Nat.le_refl _)) (nat_pow_mono (by omega) hexp))
+      exact pwStep_cut hp hB hE ρ hρ φ
+        (compileV0ModPProof hp hB d₁ hE ρ hρ) (compileV0ModPProof hp hB d₂ hE ρ hρ)
+  | .constFalseL => exact pwStep_const hp hB hE ρ true
+  | .constTrueR => exact pwStep_const hp hB hE ρ false
   | @V0ModPProof.negL _ Γ Δ φ d =>
       have h_ih := compileV0ModPProof hp hB d hE ρ hρ
-      have hd_s : (pwModPSequent hp n ρ (φ.neg :: Γ) Δ).depth ≤
-          v0DepthBound (V0ModPProof.negL φ d) := by
-        rw [v0DepthBound.eq_11]; exact Nat.le_trans (pwModPSequent_depth_le ..) (Nat.le_max_left ..)
-      have heq_in : pwModPSequent hp n ρ Γ (φ :: Δ) =
-          AC0ModPSequent.mk (Γ.map (pwTranslateModP hp n ρ))
-            (pwTranslateModP hp n ρ φ :: Δ.map (pwTranslateModP hp n ρ)) := by
-        dsimp only [pwModPSequent]; simp only [List.map_cons]
-      let D_n := negLDeriv (castDeriv heq_in h_ih.1)
-      have hns := negLDeriv_symbolSize (castDeriv heq_in h_ih.1)
-      have heq_out : AC0ModPSequent.mk ((pwTranslateModP hp n ρ φ).neg :: Γ.map (pwTranslateModP hp n ρ))
-            (Δ.map (pwTranslateModP hp n ρ)) = pwModPSequent hp n ρ (φ.neg :: Γ) Δ := by
-        dsimp only [pwModPSequent]; simp only [List.map_cons, pwTranslateModP.eq_6]
-      refine ⟨castDeriv heq_out (D_n.weakenDepth (Nat.max_le.mpr ⟨by
-        rw [v0DepthBound.eq_11]; exact Nat.le_max_right .., by rw [← heq_out] at hd_s; exact hd_s⟩)), ?_⟩
-      rw [castDeriv_symbolSize, AC0ModPFregeDerivation.weakenDepth_symbolSize, v0EnvMult.eq_11, v0SizeExp.eq_11]
-      rw [hns, castDeriv_symbolSize, heq_out]
-      exact pwUnarySizeBound hB hE (v0EnvMult_pos d) ρ hρ (φ.neg :: Γ) Δ hp _ _ h_ih.2 (Nat.le_refl _)
+      exact pwDerivCast (v0DepthBound.eq_11 ..).symm (v0EnvMult.eq_11 ..).symm (v0SizeExp.eq_11 ..).symm
+        (pwStep_neg hp hB hE ρ hρ true φ (v0EnvMult_pos d) h_ih)
   | @V0ModPProof.negR _ Γ Δ φ d =>
       have h_ih := compileV0ModPProof hp hB d hE ρ hρ
-      have hd_s : (pwModPSequent hp n ρ Γ (φ.neg :: Δ)).depth ≤
-          v0DepthBound (V0ModPProof.negR φ d) := by
-        rw [v0DepthBound.eq_12]; exact Nat.le_trans (pwModPSequent_depth_le ..) (Nat.le_max_left ..)
-      have heq_in : pwModPSequent hp n ρ (φ :: Γ) Δ =
-          AC0ModPSequent.mk (pwTranslateModP hp n ρ φ :: Γ.map (pwTranslateModP hp n ρ))
-            (Δ.map (pwTranslateModP hp n ρ)) := by
-        dsimp only [pwModPSequent]; simp only [List.map_cons]
-      let D_n := negRDeriv (castDeriv heq_in h_ih.1)
-      have hns := negRDeriv_symbolSize (castDeriv heq_in h_ih.1)
-      have heq_out : AC0ModPSequent.mk (Γ.map (pwTranslateModP hp n ρ))
-            ((pwTranslateModP hp n ρ φ).neg :: Δ.map (pwTranslateModP hp n ρ)) =
-          pwModPSequent hp n ρ Γ (φ.neg :: Δ) := by
-        dsimp only [pwModPSequent]; simp only [List.map_cons, pwTranslateModP.eq_6]
-      refine ⟨castDeriv heq_out (D_n.weakenDepth (Nat.max_le.mpr ⟨by
-        rw [v0DepthBound.eq_12]; exact Nat.le_max_right .., by rw [← heq_out] at hd_s; exact hd_s⟩)), ?_⟩
-      rw [castDeriv_symbolSize, AC0ModPFregeDerivation.weakenDepth_symbolSize, v0EnvMult.eq_12, v0SizeExp.eq_12]
-      rw [hns, castDeriv_symbolSize, heq_out]
-      exact pwUnarySizeBound hB hE (v0EnvMult_pos d) ρ hρ Γ (φ.neg :: Δ) hp _ _ h_ih.2 (Nat.le_refl _)
+      exact pwDerivCast (v0DepthBound.eq_12 ..).symm (v0EnvMult.eq_12 ..).symm (v0SizeExp.eq_12 ..).symm
+        (pwStep_neg hp hB hE ρ hρ false φ (v0EnvMult_pos d) h_ih)
   | @V0ModPProof.andL₁ _ Γ Δ φ ψ d =>
       have h_ih := compileV0ModPProof hp hB d hE ρ hρ
-      have hd_s : (pwModPSequent hp n ρ (φ.and ψ :: Γ) Δ).depth ≤
-          v0DepthBound (V0ModPProof.andL₁ φ ψ d) := by
-        rw [v0DepthBound.eq_13]; exact Nat.le_trans (pwModPSequent_depth_le ..) (Nat.le_max_left ..)
-      have heq_in : pwModPSequent hp n ρ (φ :: Γ) Δ =
-          AC0ModPSequent.mk (([pwTranslateModP hp n ρ φ, pwTranslateModP hp n ρ ψ].getD 0
-              (AC0ModPCircuit.const true)) :: Γ.map (pwTranslateModP hp n ρ))
-            (Δ.map (pwTranslateModP hp n ρ)) := by
-        dsimp only [pwModPSequent]; simp only [List.map_cons, List.getD_cons_zero]
-      let D_a := andLDeriv (k := 0) (fs := [pwTranslateModP hp n ρ φ, pwTranslateModP hp n ρ ψ])
-        (by simp) (castDeriv heq_in h_ih.1)
-      have has := andLDeriv_symbolSize (k := 0) (fs := [pwTranslateModP hp n ρ φ, pwTranslateModP hp n ρ ψ])
-        (by simp) (castDeriv heq_in h_ih.1)
-      have heq_out : AC0ModPSequent.mk
-            (AC0ModPCircuit.bigAnd [pwTranslateModP hp n ρ φ, pwTranslateModP hp n ρ ψ] ::
-              Γ.map (pwTranslateModP hp n ρ))
-            (Δ.map (pwTranslateModP hp n ρ)) = pwModPSequent hp n ρ (φ.and ψ :: Γ) Δ := by
-        dsimp only [pwModPSequent]; simp only [List.map_cons, pwTranslateModP.eq_7]
-      refine ⟨castDeriv heq_out (D_a.weakenDepth (Nat.max_le.mpr ⟨by
-        rw [v0DepthBound.eq_13]; exact Nat.le_max_right .., by rw [← heq_out] at hd_s; exact hd_s⟩)), ?_⟩
-      rw [castDeriv_symbolSize, AC0ModPFregeDerivation.weakenDepth_symbolSize, v0EnvMult.eq_13, v0SizeExp.eq_13]
-      change D_a.symbolSize ≤ _; rw [has, castDeriv_symbolSize, heq_out]
-      exact pwUnarySizeBound hB hE (v0EnvMult_pos d) ρ hρ (φ.and ψ :: Γ) Δ hp _ _ h_ih.2 (Nat.le_refl _)
+      exact pwDerivCast (v0DepthBound.eq_13 ..).symm (v0EnvMult.eq_13 ..).symm (v0SizeExp.eq_13 ..).symm
+        (pwStep_proj hp hB hE ρ hρ true false φ ψ (v0EnvMult_pos d) h_ih)
   | @V0ModPProof.andL₂ _ Γ Δ φ ψ d =>
       have h_ih := compileV0ModPProof hp hB d hE ρ hρ
-      have hd_s : (pwModPSequent hp n ρ (φ.and ψ :: Γ) Δ).depth ≤
-          v0DepthBound (V0ModPProof.andL₂ φ ψ d) := by
-        rw [v0DepthBound.eq_14]; exact Nat.le_trans (pwModPSequent_depth_le ..) (Nat.le_max_left ..)
-      have heq_in : pwModPSequent hp n ρ (ψ :: Γ) Δ =
-          AC0ModPSequent.mk (([pwTranslateModP hp n ρ φ, pwTranslateModP hp n ρ ψ].getD 1
-              (AC0ModPCircuit.const true)) :: Γ.map (pwTranslateModP hp n ρ))
-            (Δ.map (pwTranslateModP hp n ρ)) := by
-        dsimp only [pwModPSequent]; simp only [List.map_cons, List.getD_cons_succ, List.getD_cons_zero]
-      let D_a := andLDeriv (k := 1) (fs := [pwTranslateModP hp n ρ φ, pwTranslateModP hp n ρ ψ])
-        (by simp) (castDeriv heq_in h_ih.1)
-      have has := andLDeriv_symbolSize (k := 1) (fs := [pwTranslateModP hp n ρ φ, pwTranslateModP hp n ρ ψ])
-        (by simp) (castDeriv heq_in h_ih.1)
-      have heq_out : AC0ModPSequent.mk
-            (AC0ModPCircuit.bigAnd [pwTranslateModP hp n ρ φ, pwTranslateModP hp n ρ ψ] ::
-              Γ.map (pwTranslateModP hp n ρ))
-            (Δ.map (pwTranslateModP hp n ρ)) = pwModPSequent hp n ρ (φ.and ψ :: Γ) Δ := by
-        dsimp only [pwModPSequent]; simp only [List.map_cons, pwTranslateModP.eq_7]
-      refine ⟨castDeriv heq_out (D_a.weakenDepth (Nat.max_le.mpr ⟨by
-        rw [v0DepthBound.eq_14]; exact Nat.le_max_right .., by rw [← heq_out] at hd_s; exact hd_s⟩)), ?_⟩
-      rw [castDeriv_symbolSize, AC0ModPFregeDerivation.weakenDepth_symbolSize, v0EnvMult.eq_14, v0SizeExp.eq_14]
-      change D_a.symbolSize ≤ _; rw [has, castDeriv_symbolSize, heq_out]
-      exact pwUnarySizeBound hB hE (v0EnvMult_pos d) ρ hρ (φ.and ψ :: Γ) Δ hp _ _ h_ih.2 (Nat.le_refl _)
+      exact pwDerivCast (v0DepthBound.eq_14 ..).symm (v0EnvMult.eq_14 ..).symm (v0SizeExp.eq_14 ..).symm
+        (pwStep_proj hp hB hE ρ hρ true true φ ψ (v0EnvMult_pos d) h_ih)
   | @V0ModPProof.andR _ Γ Δ φ ψ d₁ d₂ =>
       have h1 := compileV0ModPProof hp hB d₁ hE ρ hρ
       have h2 := compileV0ModPProof hp hB d₂ hE ρ hρ
-      have hds : (pwModPSequent hp n ρ Γ (φ.and ψ :: Δ)).depth ≤
-          v0DepthBound (V0ModPProof.andR φ ψ d₁ d₂) := by
-        rw [v0DepthBound.eq_15]; exact Nat.le_trans (pwModPSequent_depth_le ..) (Nat.le_max_left ..)
-      have heq1 : pwModPSequent hp n ρ Γ (φ :: Δ) =
-          AC0ModPSequent.mk (Γ.map (pwTranslateModP hp n ρ))
-            (pwTranslateModP hp n ρ φ :: Δ.map (pwTranslateModP hp n ρ)) := by
-        dsimp only [pwModPSequent]; simp only [List.map_cons]
-      have heq2 : pwModPSequent hp n ρ Γ (ψ :: Δ) =
-          AC0ModPSequent.mk (Γ.map (pwTranslateModP hp n ρ))
-            (pwTranslateModP hp n ρ ψ :: Δ.map (pwTranslateModP hp n ρ)) := by
-        dsimp only [pwModPSequent]; simp only [List.map_cons]
-      let D1w := castDeriv heq1 (h1.1.weakenDepth (Nat.le_max_left (v0DepthBound d₁) (v0DepthBound d₂)))
-      let D2w := castDeriv heq2 (h2.1.weakenDepth (Nat.le_max_right (v0DepthBound d₁) (v0DepthBound d₂)))
-      have D_a := pwAndRPair hp D1w D2w
-      have heq_out : AC0ModPSequent.mk (Γ.map (pwTranslateModP hp n ρ))
-            (AC0ModPCircuit.bigAnd [pwTranslateModP hp n ρ φ, pwTranslateModP hp n ρ ψ] ::
-              Δ.map (pwTranslateModP hp n ρ)) = pwModPSequent hp n ρ Γ (φ.and ψ :: Δ) := by
-        dsimp only [pwModPSequent]; simp only [List.map_cons, pwTranslateModP.eq_7]
-      refine ⟨castDeriv heq_out (D_a.1.weakenDepth (Nat.max_le.mpr ⟨by
-        rw [v0DepthBound.eq_15]; exact Nat.le_max_right .., by rw [← heq_out] at hds; exact hds⟩)), ?_⟩
-      rw [castDeriv_symbolSize, AC0ModPFregeDerivation.weakenDepth_symbolSize, v0EnvMult.eq_15, v0SizeExp.eq_15]
-      have h1w : D1w.symbolSize = h1.1.symbolSize := by
-        dsimp only [D1w]; rw [castDeriv_symbolSize, AC0ModPFregeDerivation.weakenDepth_symbolSize]
-      have h2w : D2w.symbolSize = h2.1.symbolSize := by
-        dsimp only [D2w]; rw [castDeriv_symbolSize, AC0ModPFregeDerivation.weakenDepth_symbolSize]
-      have ha2 : D_a.1.symbolSize ≤ 2 * max h1.1.symbolSize h2.1.symbolSize +
-          (pwModPSequent hp n ρ Γ (φ.and ψ :: Δ)).size + 1 := by
-        calc D_a.1.symbolSize ≤ 2 * max D1w.symbolSize D2w.symbolSize + _ + 1 := D_a.2
-          _ = 2 * max h1.1.symbolSize h2.1.symbolSize + (pwModPSequent hp n ρ Γ (φ.and ψ :: Δ)).size + 1 := by
-              rw [h1w, h2w, heq_out]
-      exact pwBinaryPairSizeBound hB hE (v0EnvMult_pos d₁) (v0EnvMult_pos d₂) ρ hρ
-        Γ (φ.and ψ :: Δ) hp _ _ _ h1.2 h2.2 ha2
+      exact pwDerivCast (v0DepthBound.eq_15 ..).symm (v0EnvMult.eq_15 ..).symm (v0SizeExp.eq_15 ..).symm
+        (pwStep_pair hp hB hE ρ hρ true φ ψ (v0EnvMult_pos d₁) (v0EnvMult_pos d₂) h1 h2)
   | @V0ModPProof.orL _ Γ Δ φ ψ d₁ d₂ =>
       have h1 := compileV0ModPProof hp hB d₁ hE ρ hρ
       have h2 := compileV0ModPProof hp hB d₂ hE ρ hρ
-      have hds : (pwModPSequent hp n ρ (φ.or ψ :: Γ) Δ).depth ≤
-          v0DepthBound (V0ModPProof.orL φ ψ d₁ d₂) := by
-        rw [v0DepthBound.eq_16]; exact Nat.le_trans (pwModPSequent_depth_le ..) (Nat.le_max_left ..)
-      have heq1 : pwModPSequent hp n ρ (φ :: Γ) Δ =
-          AC0ModPSequent.mk (pwTranslateModP hp n ρ φ :: Γ.map (pwTranslateModP hp n ρ))
-            (Δ.map (pwTranslateModP hp n ρ)) := by
-        dsimp only [pwModPSequent]; simp only [List.map_cons]
-      have heq2 : pwModPSequent hp n ρ (ψ :: Γ) Δ =
-          AC0ModPSequent.mk (pwTranslateModP hp n ρ ψ :: Γ.map (pwTranslateModP hp n ρ))
-            (Δ.map (pwTranslateModP hp n ρ)) := by
-        dsimp only [pwModPSequent]; simp only [List.map_cons]
-      let D1w := castDeriv heq1 (h1.1.weakenDepth (Nat.le_max_left (v0DepthBound d₁) (v0DepthBound d₂)))
-      let D2w := castDeriv heq2 (h2.1.weakenDepth (Nat.le_max_right (v0DepthBound d₁) (v0DepthBound d₂)))
-      have D_o := pwOrLPair hp D1w D2w
-      have heq_out : AC0ModPSequent.mk
-            (AC0ModPCircuit.bigOr [pwTranslateModP hp n ρ φ, pwTranslateModP hp n ρ ψ] ::
-              Γ.map (pwTranslateModP hp n ρ))
-            (Δ.map (pwTranslateModP hp n ρ)) = pwModPSequent hp n ρ (φ.or ψ :: Γ) Δ := by
-        dsimp only [pwModPSequent]; simp only [List.map_cons, pwTranslateModP.eq_8]
-      refine ⟨castDeriv heq_out (D_o.1.weakenDepth (Nat.max_le.mpr ⟨by
-        rw [v0DepthBound.eq_16]; exact Nat.le_max_right .., by rw [← heq_out] at hds; exact hds⟩)), ?_⟩
-      rw [castDeriv_symbolSize, AC0ModPFregeDerivation.weakenDepth_symbolSize, v0EnvMult.eq_16, v0SizeExp.eq_16]
-      have h1w : D1w.symbolSize = h1.1.symbolSize := by
-        dsimp only [D1w]; rw [castDeriv_symbolSize, AC0ModPFregeDerivation.weakenDepth_symbolSize]
-      have h2w : D2w.symbolSize = h2.1.symbolSize := by
-        dsimp only [D2w]; rw [castDeriv_symbolSize, AC0ModPFregeDerivation.weakenDepth_symbolSize]
-      have ho2 : D_o.1.symbolSize ≤ 2 * max h1.1.symbolSize h2.1.symbolSize +
-          (pwModPSequent hp n ρ (φ.or ψ :: Γ) Δ).size + 1 := by
-        calc D_o.1.symbolSize ≤ 2 * max D1w.symbolSize D2w.symbolSize + _ + 1 := D_o.2
-          _ = 2 * max h1.1.symbolSize h2.1.symbolSize + (pwModPSequent hp n ρ (φ.or ψ :: Γ) Δ).size + 1 := by
-              rw [h1w, h2w, heq_out]
-      exact pwBinaryPairSizeBound hB hE (v0EnvMult_pos d₁) (v0EnvMult_pos d₂) ρ hρ
-        (φ.or ψ :: Γ) Δ hp _ _ _ h1.2 h2.2 ho2
+      exact pwDerivCast (v0DepthBound.eq_16 ..).symm (v0EnvMult.eq_16 ..).symm (v0SizeExp.eq_16 ..).symm
+        (pwStep_pair hp hB hE ρ hρ false φ ψ (v0EnvMult_pos d₁) (v0EnvMult_pos d₂) h1 h2)
   | @V0ModPProof.orR₁ _ Γ Δ φ ψ d =>
       have h_ih := compileV0ModPProof hp hB d hE ρ hρ
-      have hd_s : (pwModPSequent hp n ρ Γ (φ.or ψ :: Δ)).depth ≤
-          v0DepthBound (V0ModPProof.orR₁ φ ψ d) := by
-        rw [v0DepthBound.eq_17]; exact Nat.le_trans (pwModPSequent_depth_le ..) (Nat.le_max_left ..)
-      have heq_in : pwModPSequent hp n ρ Γ (φ :: Δ) =
-          AC0ModPSequent.mk (Γ.map (pwTranslateModP hp n ρ))
-            (([pwTranslateModP hp n ρ φ, pwTranslateModP hp n ρ ψ].getD 0
-              (AC0ModPCircuit.const false)) :: Δ.map (pwTranslateModP hp n ρ)) := by
-        dsimp only [pwModPSequent]; simp only [List.map_cons, List.getD_cons_zero]
-      let D_o := orRDeriv (k := 0) (fs := [pwTranslateModP hp n ρ φ, pwTranslateModP hp n ρ ψ])
-        (by simp) (castDeriv heq_in h_ih.1)
-      have hos := orRDeriv_symbolSize (k := 0) (fs := [pwTranslateModP hp n ρ φ, pwTranslateModP hp n ρ ψ])
-        (by simp) (castDeriv heq_in h_ih.1)
-      have heq_out : AC0ModPSequent.mk (Γ.map (pwTranslateModP hp n ρ))
-            (AC0ModPCircuit.bigOr [pwTranslateModP hp n ρ φ, pwTranslateModP hp n ρ ψ] ::
-              Δ.map (pwTranslateModP hp n ρ)) = pwModPSequent hp n ρ Γ (φ.or ψ :: Δ) := by
-        dsimp only [pwModPSequent]; simp only [List.map_cons, pwTranslateModP.eq_8]
-      refine ⟨castDeriv heq_out (D_o.weakenDepth (Nat.max_le.mpr ⟨by
-        rw [v0DepthBound.eq_17]; exact Nat.le_max_right .., by rw [← heq_out] at hd_s; exact hd_s⟩)), ?_⟩
-      rw [castDeriv_symbolSize, AC0ModPFregeDerivation.weakenDepth_symbolSize, v0EnvMult.eq_17, v0SizeExp.eq_17]
-      change D_o.symbolSize ≤ _; rw [hos, castDeriv_symbolSize, heq_out]
-      exact pwUnarySizeBound hB hE (v0EnvMult_pos d) ρ hρ Γ (φ.or ψ :: Δ) hp _ _ h_ih.2 (Nat.le_refl _)
+      exact pwDerivCast (v0DepthBound.eq_17 ..).symm (v0EnvMult.eq_17 ..).symm (v0SizeExp.eq_17 ..).symm
+        (pwStep_proj hp hB hE ρ hρ false false φ ψ (v0EnvMult_pos d) h_ih)
   | @V0ModPProof.orR₂ _ Γ Δ φ ψ d =>
       have h_ih := compileV0ModPProof hp hB d hE ρ hρ
-      have hd_s : (pwModPSequent hp n ρ Γ (φ.or ψ :: Δ)).depth ≤
-          v0DepthBound (V0ModPProof.orR₂ φ ψ d) := by
-        rw [v0DepthBound.eq_18]; exact Nat.le_trans (pwModPSequent_depth_le ..) (Nat.le_max_left ..)
-      have heq_in : pwModPSequent hp n ρ Γ (ψ :: Δ) =
-          AC0ModPSequent.mk (Γ.map (pwTranslateModP hp n ρ))
-            (([pwTranslateModP hp n ρ φ, pwTranslateModP hp n ρ ψ].getD 1
-              (AC0ModPCircuit.const false)) :: Δ.map (pwTranslateModP hp n ρ)) := by
-        dsimp only [pwModPSequent]; simp only [List.map_cons, List.getD_cons_succ, List.getD_cons_zero]
-      let D_o := orRDeriv (k := 1) (fs := [pwTranslateModP hp n ρ φ, pwTranslateModP hp n ρ ψ])
-        (by simp) (castDeriv heq_in h_ih.1)
-      have hos := orRDeriv_symbolSize (k := 1) (fs := [pwTranslateModP hp n ρ φ, pwTranslateModP hp n ρ ψ])
-        (by simp) (castDeriv heq_in h_ih.1)
-      have heq_out : AC0ModPSequent.mk (Γ.map (pwTranslateModP hp n ρ))
-            (AC0ModPCircuit.bigOr [pwTranslateModP hp n ρ φ, pwTranslateModP hp n ρ ψ] ::
-              Δ.map (pwTranslateModP hp n ρ)) = pwModPSequent hp n ρ Γ (φ.or ψ :: Δ) := by
-        dsimp only [pwModPSequent]; simp only [List.map_cons, pwTranslateModP.eq_8]
-      refine ⟨castDeriv heq_out (D_o.weakenDepth (Nat.max_le.mpr ⟨by
-        rw [v0DepthBound.eq_18]; exact Nat.le_max_right .., by rw [← heq_out] at hd_s; exact hd_s⟩)), ?_⟩
-      rw [castDeriv_symbolSize, AC0ModPFregeDerivation.weakenDepth_symbolSize, v0EnvMult.eq_18, v0SizeExp.eq_18]
-      change D_o.symbolSize ≤ _; rw [hos, castDeriv_symbolSize, heq_out]
-      exact pwUnarySizeBound hB hE (v0EnvMult_pos d) ρ hρ Γ (φ.or ψ :: Δ) hp _ _ h_ih.2 (Nat.le_refl _)
+      exact pwDerivCast (v0DepthBound.eq_18 ..).symm (v0EnvMult.eq_18 ..).symm (v0SizeExp.eq_18 ..).symm
+        (pwStep_proj hp hB hE ρ hρ false true φ ψ (v0EnvMult_pos d) h_ih)
   | @V0ModPProof.bAllL _ Γ Δ x b s φ d =>
-      let N := NumTerm.evalLen ρ (singleLen n) b
-      let sv := NumTerm.evalLen ρ (singleLen n) s
-      let d_top := v0DepthBound (V0ModPProof.bAllL x b s φ d)
-      have hd_s : (pwModPSequent hp n ρ (SigmaB0ModPForm.lt s b :: SigmaB0ModPForm.bAll x b φ :: Γ) Δ).depth ≤
-          d_top := by
-        rw [show d_top = max (seqMaxQDepth (SigmaB0ModPForm.lt s b :: SigmaB0ModPForm.bAll x b φ :: Γ) Δ)
-            (v0DepthBound d) from v0DepthBound.eq_19 ..]
-        exact Nat.le_trans (pwModPSequent_depth_le ..) (Nat.le_max_left ..)
-      have hsz_s := pwModPSequent_size_le_pow hp hB hE ρ hρ
-        (SigmaB0ModPForm.lt s b :: SigmaB0ModPForm.bAll x b φ :: Γ) Δ
-      let e_m := max (v0SizeExp d)
-        (seqSizeBound (SigmaB0ModPForm.lt s b :: SigmaB0ModPForm.bAll x b φ :: Γ) Δ)
-      by_cases hlt : sv < N
-      · have h_ih := compileV0ModPProof hp hB d hE ρ hρ
-        let fs := (List.range N).map fun i => pwTranslateModP hp n (updateEnv ρ x i) φ
-        have h_sub_eq : pwTranslateModP hp n ρ (φ.substNum x s) = fs.getD sv (AC0ModPCircuit.const true) := by
-          rw [pwTranslateModP_substNum]
-          exact (getD_map_range (fun i => pwTranslateModP hp n (updateEnv ρ x i) φ)
-            (AC0ModPCircuit.const true) N sv hlt).symm
-        let D_and := andLDeriv (k := sv) (fs := fs)
-          (by rw [List.length_map, List.length_range]; exact hlt)
-          (castDeriv (by dsimp only [pwModPSequent]; simp only [List.map_cons, h_sub_eq]; rfl) h_ih.1)
-        have h_sub_d : (AC0ModPSequent.mk (AC0ModPCircuit.bigAnd fs :: List.map (pwTranslateModP hp n ρ) Γ)
-            (List.map (pwTranslateModP hp n ρ) Δ)).depth ≤ d_top :=
-          seq_depth_le_of_all
-            (fun z hz => by
-              rcases List.mem_cons.mp hz with rfl | hz
-              · exact (mem_depth_le_seq (S := pwModPSequent hp n ρ (SigmaB0ModPForm.lt s b ::
-                  SigmaB0ModPForm.bAll x b φ :: Γ) Δ) (Or.inl (by
-                    dsimp only [pwModPSequent]; simp only [List.map_cons, pwTranslateModP.eq_9]
-                    exact List.mem_cons_of_mem _ List.mem_cons_self))).trans hd_s
-              · exact (mem_depth_le_seq (S := pwModPSequent hp n ρ (SigmaB0ModPForm.lt s b ::
-                  SigmaB0ModPForm.bAll x b φ :: Γ) Δ) (Or.inl (by
-                    dsimp only [pwModPSequent]; simp only [List.map_cons]
-                    exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hz)))).trans hd_s)
-            (fun z hz => (mem_depth_le_seq (S := pwModPSequent hp n ρ (SigmaB0ModPForm.lt s b ::
-              SigmaB0ModPForm.bAll x b φ :: Γ) Δ) (Or.inr hz)).trans hd_s)
-        have hd_d : v0DepthBound d ≤ d_top := by
-          rw [show d_top = _ from v0DepthBound.eq_19 ..]; exact Nat.le_max_right ..
-        have heq_out : AC0ModPSequent.mk (pwTranslateModP hp n ρ (SigmaB0ModPForm.lt s b) ::
-              AC0ModPCircuit.bigAnd fs :: List.map (pwTranslateModP hp n ρ) Γ)
-            (List.map (pwTranslateModP hp n ρ) Δ) =
-            pwModPSequent hp n ρ (SigmaB0ModPForm.lt s b :: SigmaB0ModPForm.bAll x b φ :: Γ) Δ := by
-          dsimp only [pwModPSequent, fs, N]; simp only [List.map_cons, pwTranslateModP.eq_9]
-        have D_w := pwStructWrap (d₂ := d_top)
-          (S₂ := pwModPSequent hp n ρ (SigmaB0ModPForm.lt s b :: SigmaB0ModPForm.bAll x b φ :: Γ) Δ)
-          hp (D_and.weakenDepth (Nat.max_le.mpr ⟨hd_d, h_sub_d⟩))
-          (fun z hz => by rw [← heq_out]; exact List.mem_cons_of_mem _ hz)
-          (fun z hz => by rw [← heq_out]; exact hz)
-          (Nat.max_le.mpr ⟨Nat.le_refl _, hd_s⟩)
-        refine ⟨D_w.1, ?_⟩
-        rw [v0EnvMult.eq_19, v0SizeExp.eq_19]
-        have hw : D_w.1.symbolSize = D_and.symbolSize +
-            (pwModPSequent hp n ρ (SigmaB0ModPForm.lt s b :: SigmaB0ModPForm.bAll x b φ :: Γ) Δ).size := by
-          calc D_w.1.symbolSize
-              = (D_and.weakenDepth (Nat.max_le.mpr ⟨hd_d, h_sub_d⟩)).symbolSize + _ := D_w.2
-            _ = D_and.symbolSize + _ := by rw [AC0ModPFregeDerivation.weakenDepth_symbolSize]
-        have has := andLDeriv_symbolSize (k := sv) (fs := fs)
-          (by rw [List.length_map, List.length_range]; exact hlt)
-          (castDeriv (by dsimp only [pwModPSequent]; simp only [List.map_cons, h_sub_eq]; rfl) h_ih.1)
-        change D_and.symbolSize = _ at has
-        rw [has, castDeriv_symbolSize] at hw
-        have h1 : h_ih.1.symbolSize ≤ K ^ (E_env * v0EnvMult d * e_m) :=
-          Nat.le_trans h_ih.2 (nat_pow_mono (by omega) (Nat.mul_le_mul_left _ (Nat.le_max_left ..)))
-        have h2 : (pwModPSequent hp n ρ (SigmaB0ModPForm.lt s b :: SigmaB0ModPForm.bAll x b φ :: Γ) Δ).size ≤
-            K ^ (E_env * v0EnvMult d * e_m) :=
-          Nat.le_trans hsz_s (nat_pow_mono (by omega)
-            (Nat.mul_le_mul (by simpa using Nat.mul_le_mul_left E_env (v0EnvMult_pos d)) (Nat.le_max_right ..)))
-        have h_sub_sz : (AC0ModPSequent.mk (AC0ModPCircuit.bigAnd fs :: List.map (pwTranslateModP hp n ρ) Γ)
-            (List.map (pwTranslateModP hp n ρ) Δ)).size ≤
-            (pwModPSequent hp n ρ (SigmaB0ModPForm.lt s b :: SigmaB0ModPForm.bAll x b φ :: Γ) Δ).size := by
-          rw [← heq_out]; simp only [AC0ModPSequent.size, listSumSize_cons_pw]; omega
-        have h3 := const_mul_pow_le hK3 (Nat.mul_pos hE (v0EnvMult_pos d)) (by decide : 3 ≤ 3 ^ 4)
-          (Nat.le_refl (K ^ (E_env * v0EnvMult d * e_m)))
-        dsimp only [K] at h1 h2 h3
-        exact Nat.le_trans (by omega : D_w.1.symbolSize ≤ 3 * (p + B) ^ (E_env * v0EnvMult d * e_m)) h3
-      · have hlt_f : pwTranslateModP hp n ρ (SigmaB0ModPForm.lt s b) = AC0ModPCircuit.const false := by
-          rw [pwTranslateModP.eq_3]; simp [sv, N, hlt]
-        have D0 := emitFromConstFalse hp ([] : CNF n)
-          (pwModPSequent hp n ρ (SigmaB0ModPForm.lt s b :: SigmaB0ModPForm.bAll x b φ :: Γ) Δ).lhs
-          (pwModPSequent hp n ρ (SigmaB0ModPForm.lt s b :: SigmaB0ModPForm.bAll x b φ :: Γ) Δ).rhs
-          (by dsimp only [pwModPSequent]; simp only [List.map_cons, hlt_f]; exact List.mem_cons_self)
-        refine ⟨D0.1.weakenDepth (by simpa [AC0ModPSequent.depth] using hd_s), ?_⟩
-        rw [AC0ModPFregeDerivation.weakenDepth_symbolSize, v0EnvMult.eq_19, v0SizeExp.eq_19]
-        have h1 : D0.1.symbolSize ≤
-            (pwModPSequent hp n ρ (SigmaB0ModPForm.lt s b :: SigmaB0ModPForm.bAll x b φ :: Γ) Δ).size + 4 := D0.2
-        have h2 : (pwModPSequent hp n ρ (SigmaB0ModPForm.lt s b :: SigmaB0ModPForm.bAll x b φ :: Γ) Δ).size ≤
-            K ^ (E_env * v0EnvMult d * e_m) :=
-          Nat.le_trans hsz_s (nat_pow_mono (by omega)
-            (Nat.mul_le_mul (by simpa using Nat.mul_le_mul_left E_env (v0EnvMult_pos d)) (Nat.le_max_right ..)))
-        have hpos := Nat.pow_pos (a := K) (n := E_env * v0EnvMult d * e_m) (by omega)
-        have h5 := const_mul_pow_le hK3 (Nat.mul_pos hE (v0EnvMult_pos d)) (by decide : 5 ≤ 3 ^ 4)
-          (Nat.le_refl (K ^ (E_env * v0EnvMult d * e_m)))
-        dsimp only [K] at h2 hpos h5
-        exact Nat.le_trans (by omega : D0.1.symbolSize ≤ 5 * (p + B) ^ (E_env * v0EnvMult d * e_m)) h5
+      have h_ih := compileV0ModPProof hp hB d hE ρ hρ
+      exact pwDerivCast (v0DepthBound.eq_19 ..).symm (v0EnvMult.eq_19 ..).symm (v0SizeExp.eq_19 ..).symm
+        (pwStep_bQuantInst hp hB hE ρ hρ true x b s φ (v0EnvMult_pos d) h_ih)
   | @V0ModPProof.bAllR _ Γ Δ x b φ hfresh d =>
       have hres := compileBQuant hp hB hE ρ hρ true x b φ Γ Δ hfresh (v0EnvMult d) (v0SizeExp d) (v0EnvMult_pos d)
         (d := v0DepthBound (V0ModPProof.bAllR x b φ hfresh d))
         (by rw [v0DepthBound.eq_20]; exact Nat.le_max_left ..) (fun i hi => by
-          have h_up := updateEnv_pow_le (by omega) (numTerm_polyExp_pos b) ρ hρ x
-            (Nat.le_trans (Nat.le_of_lt hi) (numTerm_evalLen_le_pow hB hE ρ hρ b))
-          have h_sub := compileV0ModPProof hp hB d (Nat.mul_pos hE (numTerm_polyExp_pos b))
-            (updateEnv ρ x i) h_up
+          have h_sub := compileV0ModPProof hp hB d (Nat.mul_pos hE (numTerm_polyExp_pos b)) (updateEnv ρ x i)
+            (updateEnv_pow_le (by omega) (numTerm_polyExp_pos b) ρ hρ x
+              (Nat.le_trans (Nat.le_of_lt hi) (numTerm_evalLen_le_pow hB hE ρ hρ b)))
           refine ⟨h_sub.1.weakenDepth (by rw [v0DepthBound.eq_20]; exact Nat.le_max_right ..), ?_⟩
-          rw [AC0ModPFregeDerivation.weakenDepth_symbolSize]
-          have heq : E_env * b.polyExp * v0EnvMult d * v0SizeExp d =
-              E_env * (b.polyExp * v0EnvMult d) * v0SizeExp d := by ring
-          rw [← heq]; exact h_sub.2)
+          rw [AC0ModPFregeDerivation.weakenDepth_symbolSize, ← Nat.mul_assoc]; exact h_sub.2)
       exact pwDerivCast rfl (v0EnvMult.eq_20 ..).symm (v0SizeExp.eq_20 ..).symm hres
   | @V0ModPProof.bExL _ Γ Δ x b φ hfresh d =>
       have hres := compileBQuant hp hB hE ρ hρ false x b φ Γ Δ hfresh (v0EnvMult d) (v0SizeExp d) (v0EnvMult_pos d)
         (d := v0DepthBound (V0ModPProof.bExL x b φ hfresh d))
         (by rw [v0DepthBound.eq_21]; exact Nat.le_max_left ..) (fun i hi => by
-          have h_up := updateEnv_pow_le (by omega) (numTerm_polyExp_pos b) ρ hρ x
-            (Nat.le_trans (Nat.le_of_lt hi) (numTerm_evalLen_le_pow hB hE ρ hρ b))
-          have h_sub := compileV0ModPProof hp hB d (Nat.mul_pos hE (numTerm_polyExp_pos b))
-            (updateEnv ρ x i) h_up
+          have h_sub := compileV0ModPProof hp hB d (Nat.mul_pos hE (numTerm_polyExp_pos b)) (updateEnv ρ x i)
+            (updateEnv_pow_le (by omega) (numTerm_polyExp_pos b) ρ hρ x
+              (Nat.le_trans (Nat.le_of_lt hi) (numTerm_evalLen_le_pow hB hE ρ hρ b)))
           refine ⟨h_sub.1.weakenDepth (by rw [v0DepthBound.eq_21]; exact Nat.le_max_right ..), ?_⟩
-          rw [AC0ModPFregeDerivation.weakenDepth_symbolSize]
-          have heq : E_env * b.polyExp * v0EnvMult d * v0SizeExp d =
-              E_env * (b.polyExp * v0EnvMult d) * v0SizeExp d := by ring
-          rw [← heq]; exact h_sub.2)
+          rw [AC0ModPFregeDerivation.weakenDepth_symbolSize, ← Nat.mul_assoc]; exact h_sub.2)
       exact pwDerivCast rfl (v0EnvMult.eq_21 ..).symm (v0SizeExp.eq_21 ..).symm hres
   | @V0ModPProof.bExR _ Γ Δ x b s φ d =>
-      let N := NumTerm.evalLen ρ (singleLen n) b
-      let sv := NumTerm.evalLen ρ (singleLen n) s
-      let d_top := v0DepthBound (V0ModPProof.bExR x b s φ d)
-      have hd_s : (pwModPSequent hp n ρ (SigmaB0ModPForm.lt s b :: Γ)
-          (SigmaB0ModPForm.bEx x b φ :: Δ)).depth ≤ d_top := by
-        rw [show d_top = max (seqMaxQDepth (SigmaB0ModPForm.lt s b :: Γ) (SigmaB0ModPForm.bEx x b φ :: Δ))
-            (v0DepthBound d) from v0DepthBound.eq_22 ..]
-        exact Nat.le_trans (pwModPSequent_depth_le ..) (Nat.le_max_left ..)
-      have hsz_s := pwModPSequent_size_le_pow hp hB hE ρ hρ (SigmaB0ModPForm.lt s b :: Γ)
-        (SigmaB0ModPForm.bEx x b φ :: Δ)
-      let e_m := max (v0SizeExp d)
-        (seqSizeBound (SigmaB0ModPForm.lt s b :: Γ) (SigmaB0ModPForm.bEx x b φ :: Δ))
-      by_cases hlt : sv < N
-      · have h_ih := compileV0ModPProof hp hB d hE ρ hρ
-        let fs := (List.range N).map fun i => pwTranslateModP hp n (updateEnv ρ x i) φ
-        have h_sub_eq : pwTranslateModP hp n ρ (φ.substNum x s) = fs.getD sv (AC0ModPCircuit.const false) := by
-          rw [pwTranslateModP_substNum]
-          exact (getD_map_range (fun i => pwTranslateModP hp n (updateEnv ρ x i) φ)
-            (AC0ModPCircuit.const false) N sv hlt).symm
-        let D_or := orRDeriv (k := sv) (fs := fs)
-          (by rw [List.length_map, List.length_range]; exact hlt)
-          (castDeriv (by dsimp only [pwModPSequent]; simp only [List.map_cons, h_sub_eq]; rfl) h_ih.1)
-        have h_sub_d : (AC0ModPSequent.mk (List.map (pwTranslateModP hp n ρ) Γ)
-            (AC0ModPCircuit.bigOr fs :: List.map (pwTranslateModP hp n ρ) Δ)).depth ≤ d_top :=
-          seq_depth_le_of_all
-            (fun z hz => (mem_depth_le_seq (S := pwModPSequent hp n ρ (SigmaB0ModPForm.lt s b :: Γ)
-              (SigmaB0ModPForm.bEx x b φ :: Δ)) (Or.inl (by
-                dsimp only [pwModPSequent]; simp only [List.map_cons]; exact List.mem_cons_of_mem _ hz))).trans hd_s)
-            (fun z hz => by
-              rcases List.mem_cons.mp hz with rfl | hz
-              · exact (mem_depth_le_seq (S := pwModPSequent hp n ρ (SigmaB0ModPForm.lt s b :: Γ)
-                  (SigmaB0ModPForm.bEx x b φ :: Δ)) (Or.inr (by
-                    dsimp only [pwModPSequent]; simp only [List.map_cons, pwTranslateModP.eq_10]
-                    exact List.mem_cons_self))).trans hd_s
-              · exact (mem_depth_le_seq (S := pwModPSequent hp n ρ (SigmaB0ModPForm.lt s b :: Γ)
-                  (SigmaB0ModPForm.bEx x b φ :: Δ)) (Or.inr (by
-                    dsimp only [pwModPSequent]; simp only [List.map_cons]
-                    exact List.mem_cons_of_mem _ hz))).trans hd_s)
-        have hd_d : v0DepthBound d ≤ d_top := by
-          rw [show d_top = _ from v0DepthBound.eq_22 ..]; exact Nat.le_max_right ..
-        have heq_out : AC0ModPSequent.mk
-              (pwTranslateModP hp n ρ (SigmaB0ModPForm.lt s b) :: List.map (pwTranslateModP hp n ρ) Γ)
-              (AC0ModPCircuit.bigOr fs :: List.map (pwTranslateModP hp n ρ) Δ) =
-            pwModPSequent hp n ρ (SigmaB0ModPForm.lt s b :: Γ) (SigmaB0ModPForm.bEx x b φ :: Δ) := by
-          dsimp only [pwModPSequent, fs, N]; simp only [List.map_cons, pwTranslateModP.eq_10]
-        have D_w := pwStructWrap (d₂ := d_top)
-          (S₂ := pwModPSequent hp n ρ (SigmaB0ModPForm.lt s b :: Γ) (SigmaB0ModPForm.bEx x b φ :: Δ))
-          hp (D_or.weakenDepth (Nat.max_le.mpr ⟨hd_d, h_sub_d⟩))
-          (fun z hz => by rw [← heq_out]; exact List.mem_cons_of_mem _ hz)
-          (fun z hz => by rw [← heq_out]; exact hz)
-          (Nat.max_le.mpr ⟨Nat.le_refl _, hd_s⟩)
-        refine ⟨D_w.1, ?_⟩
-        rw [v0EnvMult.eq_22, v0SizeExp.eq_22]
-        have hw : D_w.1.symbolSize = D_or.symbolSize +
-            (pwModPSequent hp n ρ (SigmaB0ModPForm.lt s b :: Γ) (SigmaB0ModPForm.bEx x b φ :: Δ)).size := by
-          calc D_w.1.symbolSize
-              = (D_or.weakenDepth (Nat.max_le.mpr ⟨hd_d, h_sub_d⟩)).symbolSize + _ := D_w.2
-            _ = D_or.symbolSize + _ := by rw [AC0ModPFregeDerivation.weakenDepth_symbolSize]
-        have hos := orRDeriv_symbolSize (k := sv) (fs := fs)
-          (by rw [List.length_map, List.length_range]; exact hlt)
-          (castDeriv (by dsimp only [pwModPSequent]; simp only [List.map_cons, h_sub_eq]; rfl) h_ih.1)
-        change D_or.symbolSize = _ at hos
-        rw [hos, castDeriv_symbolSize] at hw
-        have h1 : h_ih.1.symbolSize ≤ K ^ (E_env * v0EnvMult d * e_m) :=
-          Nat.le_trans h_ih.2 (nat_pow_mono (by omega) (Nat.mul_le_mul_left _ (Nat.le_max_left ..)))
-        have h2 : (pwModPSequent hp n ρ (SigmaB0ModPForm.lt s b :: Γ) (SigmaB0ModPForm.bEx x b φ :: Δ)).size ≤
-            K ^ (E_env * v0EnvMult d * e_m) :=
-          Nat.le_trans hsz_s (nat_pow_mono (by omega)
-            (Nat.mul_le_mul (by simpa using Nat.mul_le_mul_left E_env (v0EnvMult_pos d)) (Nat.le_max_right ..)))
-        have h_sub_sz : (AC0ModPSequent.mk (List.map (pwTranslateModP hp n ρ) Γ)
-            (AC0ModPCircuit.bigOr fs :: List.map (pwTranslateModP hp n ρ) Δ)).size ≤
-            (pwModPSequent hp n ρ (SigmaB0ModPForm.lt s b :: Γ) (SigmaB0ModPForm.bEx x b φ :: Δ)).size := by
-          rw [← heq_out]; simp only [AC0ModPSequent.size, listSumSize_cons_pw]; omega
-        have h3 := const_mul_pow_le hK3 (Nat.mul_pos hE (v0EnvMult_pos d)) (by decide : 3 ≤ 3 ^ 4)
-          (Nat.le_refl (K ^ (E_env * v0EnvMult d * e_m)))
-        dsimp only [K] at h1 h2 h3
-        exact Nat.le_trans (by omega : D_w.1.symbolSize ≤ 3 * (p + B) ^ (E_env * v0EnvMult d * e_m)) h3
-      · have hlt_f : pwTranslateModP hp n ρ (SigmaB0ModPForm.lt s b) = AC0ModPCircuit.const false := by
-          rw [pwTranslateModP.eq_3]; simp [sv, N, hlt]
-        have D0 := emitFromConstFalse hp ([] : CNF n)
-          (pwModPSequent hp n ρ (SigmaB0ModPForm.lt s b :: Γ) (SigmaB0ModPForm.bEx x b φ :: Δ)).lhs
-          (pwModPSequent hp n ρ (SigmaB0ModPForm.lt s b :: Γ) (SigmaB0ModPForm.bEx x b φ :: Δ)).rhs
-          (by dsimp only [pwModPSequent]; simp only [List.map_cons, hlt_f]; exact List.mem_cons_self)
-        refine ⟨D0.1.weakenDepth (by simpa [AC0ModPSequent.depth] using hd_s), ?_⟩
-        rw [AC0ModPFregeDerivation.weakenDepth_symbolSize, v0EnvMult.eq_22, v0SizeExp.eq_22]
-        have h1 : D0.1.symbolSize ≤
-            (pwModPSequent hp n ρ (SigmaB0ModPForm.lt s b :: Γ) (SigmaB0ModPForm.bEx x b φ :: Δ)).size + 4 := D0.2
-        have h2 : (pwModPSequent hp n ρ (SigmaB0ModPForm.lt s b :: Γ) (SigmaB0ModPForm.bEx x b φ :: Δ)).size ≤
-            K ^ (E_env * v0EnvMult d * e_m) :=
-          Nat.le_trans hsz_s (nat_pow_mono (by omega)
-            (Nat.mul_le_mul (by simpa using Nat.mul_le_mul_left E_env (v0EnvMult_pos d)) (Nat.le_max_right ..)))
-        have hpos := Nat.pow_pos (a := K) (n := E_env * v0EnvMult d * e_m) (by omega)
-        have h5 := const_mul_pow_le hK3 (Nat.mul_pos hE (v0EnvMult_pos d)) (by decide : 5 ≤ 3 ^ 4)
-          (Nat.le_refl (K ^ (E_env * v0EnvMult d * e_m)))
-        dsimp only [K] at h2 hpos h5
-        exact Nat.le_trans (by omega : D0.1.symbolSize ≤ 5 * (p + B) ^ (E_env * v0EnvMult d * e_m)) h5
+      have h_ih := compileV0ModPProof hp hB d hE ρ hρ
+      exact pwDerivCast (v0DepthBound.eq_22 ..).symm (v0EnvMult.eq_22 ..).symm (v0SizeExp.eq_22 ..).symm
+        (pwStep_bQuantInst hp hB hE ρ hρ false x b s φ (v0EnvMult_pos d) h_ih)
   | .basicAddZero t =>
       exact pwDerivCast (v0DepthBound.eq_23 t).symm (v0EnvMult.eq_23 t).symm (v0SizeExp.eq_23 t).symm
-        (compileBasicArith hp hB hE ρ hρ [] [SigmaB0ModPForm.eq (t.add NumTerm.zero) t]
-          (fun φ hφ => by simp only [List.nil_append, List.mem_singleton] at hφ; subst hφ; rfl)
-          (fun ρ' L _ => ⟨_, List.mem_singleton.mpr rfl, by
-            simp [satModPArithAtom, NumTerm.evalLen.eq_5, NumTerm.evalLen.eq_2]⟩)
-          (Nat.le_refl _))
+        (compileBasicArithRhs1 hp hB hE ρ hρ (t.add NumTerm.zero) t (Nat.le_refl _) fun ρ' L => by
+          rw [NumTerm.evalLen.eq_5, NumTerm.evalLen.eq_2, Nat.add_zero])
   | .basicAddSucc t₁ t₂ =>
       exact pwDerivCast (v0DepthBound.eq_24 t₁ t₂).symm (v0EnvMult.eq_24 t₁ t₂).symm (v0SizeExp.eq_24 t₁ t₂).symm
-        (compileBasicArith hp hB hE ρ hρ []
-          [SigmaB0ModPForm.eq (t₁.add (t₂.add NumTerm.one)) ((t₁.add t₂).add NumTerm.one)]
-          (fun φ hφ => by simp only [List.nil_append, List.mem_singleton] at hφ; subst hφ; rfl)
-          (fun ρ' L _ => ⟨_, List.mem_singleton.mpr rfl, by
-            simp [satModPArithAtom, NumTerm.evalLen.eq_5, NumTerm.evalLen.eq_3, Nat.add_assoc]⟩)
-          (Nat.le_refl _))
+        (compileBasicArithRhs1 hp hB hE ρ hρ (t₁.add (t₂.add NumTerm.one)) ((t₁.add t₂).add NumTerm.one)
+          (Nat.le_refl _) fun ρ' L => by
+            simp only [NumTerm.evalLen.eq_5, NumTerm.evalLen.eq_3, Nat.add_assoc])
   | .basicMulZero t =>
       exact pwDerivCast (v0DepthBound.eq_25 t).symm (v0EnvMult.eq_25 t).symm (v0SizeExp.eq_25 t).symm
-        (compileBasicArith hp hB hE ρ hρ [] [SigmaB0ModPForm.eq (t.mul NumTerm.zero) NumTerm.zero]
-          (fun φ hφ => by simp only [List.nil_append, List.mem_singleton] at hφ; subst hφ; rfl)
-          (fun ρ' L _ => ⟨_, List.mem_singleton.mpr rfl, by
-            simp [satModPArithAtom, NumTerm.evalLen.eq_6, NumTerm.evalLen.eq_2]⟩)
-          (Nat.le_refl _))
+        (compileBasicArithRhs1 hp hB hE ρ hρ (t.mul NumTerm.zero) NumTerm.zero (Nat.le_refl _) fun ρ' L => by
+          rw [NumTerm.evalLen.eq_6, NumTerm.evalLen.eq_2, Nat.mul_zero])
   | .basicMulSucc t₁ t₂ =>
       exact pwDerivCast (v0DepthBound.eq_26 t₁ t₂).symm (v0EnvMult.eq_26 t₁ t₂).symm (v0SizeExp.eq_26 t₁ t₂).symm
-        (compileBasicArith hp hB hE ρ hρ []
-          [SigmaB0ModPForm.eq (t₁.mul (t₂.add NumTerm.one)) ((t₁.mul t₂).add t₁)]
-          (fun φ hφ => by simp only [List.nil_append, List.mem_singleton] at hφ; subst hφ; rfl)
-          (fun ρ' L _ => ⟨_, List.mem_singleton.mpr rfl, by
-            simp [satModPArithAtom, NumTerm.evalLen.eq_6, NumTerm.evalLen.eq_5, NumTerm.evalLen.eq_3, Nat.mul_add]⟩)
-          (Nat.le_refl _))
+        (compileBasicArithRhs1 hp hB hE ρ hρ (t₁.mul (t₂.add NumTerm.one)) ((t₁.mul t₂).add t₁)
+          (Nat.le_refl _) fun ρ' L => by
+            simp only [NumTerm.evalLen.eq_6, NumTerm.evalLen.eq_5, NumTerm.evalLen.eq_3,
+              Nat.mul_add, Nat.mul_one])
   | .basicLtZero t =>
       exact pwDerivCast (v0DepthBound.eq_27 t).symm (v0EnvMult.eq_27 t).symm (v0SizeExp.eq_27 t).symm
         (compileBasicArith hp hB hE ρ hρ [SigmaB0ModPForm.lt t NumTerm.zero] []
-          (fun φ hφ => by simp only [List.append_nil, List.mem_singleton] at hφ; subst hφ; rfl)
-          (fun ρ' L hΓ => by have := hΓ _ List.mem_cons_self; simp [satModPArithAtom, NumTerm.evalLen.eq_2] at this)
+          (fun φ hφ => by rw [List.append_nil, List.mem_singleton] at hφ; subst hφ; rfl)
+          (fun ρ' L hΓ => by
+            have := hΓ _ List.mem_cons_self
+            dsimp only [satModPArithAtom] at this
+            rw [NumTerm.evalLen.eq_2, decide_eq_true_eq] at this; exact absurd this (Nat.not_lt_zero _))
           (Nat.le_refl _))
-  | .basicLtSucc t₁ t₂ =>
-      let b₁ := decide (NumTerm.evalLen ρ (singleLen n) t₁ < NumTerm.evalLen ρ (singleLen n) t₂ + 1)
-      let b₂ := decide (NumTerm.evalLen ρ (singleLen n) t₁ ≤ NumTerm.evalLen ρ (singleLen n) t₂)
-      have hd0 : 2 ≤ v0DepthBound (V0ModPProof.basicLtSucc (p := p) t₁ t₂) := by
-        rw [v0DepthBound.eq_28]; omega
-      have D0 := pwConstIffSelf hp (n := n) hd0 b₁ b₂
-        (by simp only [b₁, b₂, decide_eq_decide, Nat.lt_succ_iff])
-      have hseq1 : AC0ModPSequent.mk []
-          [AC0ModPFormula.iff (p := p) (n := n) (.const b₁) (.const b₂)] =
-          pwModPSequent hp n ρ [] [(SigmaB0ModPForm.lt t₁ (t₂.add NumTerm.one)).iff (SigmaB0ModPForm.le t₁ t₂)] := by
-        simp only [pwModPSequent, List.map_nil, List.map_singleton,
-          SigmaB0ModPForm.iff, SigmaB0ModPForm.imp, AC0ModPFormula.iff, AC0ModPFormula.imp,
-          pwTranslateModP.eq_7, pwTranslateModP.eq_8, pwTranslateModP.eq_6,
-          pwTranslateModP.eq_3, pwTranslateModP.eq_2,
-          NumTerm.evalLen.eq_5, NumTerm.evalLen.eq_3, b₁, b₂]
-      let hcast1 := castDeriv hseq1 D0.1
-      refine ⟨hcast1, ?_⟩
-      have hcs : hcast1.symbolSize = D0.1.symbolSize := castDeriv_symbolSize _ D0.1
-      rw [hcs, v0EnvMult.eq_28, v0SizeExp.eq_28, Nat.mul_one]
-      have hpos := Nat.pow_pos (a := K) (n := E_env * seqSizeBound (p := p) []
-        [(SigmaB0ModPForm.lt t₁ (t₂.add NumTerm.one)).iff (SigmaB0ModPForm.le t₁ t₂)]) (by omega)
-      have h2 := const_mul_pow_le hK3 hE
-        (e := seqSizeBound (p := p) []
-          [(SigmaB0ModPForm.lt t₁ (t₂.add NumTerm.one)).iff (SigmaB0ModPForm.le t₁ t₂)])
-        (by decide : 500 ≤ 3 ^ 8) (Nat.le_refl _)
-      have h1 := D0.2; dsimp only [K] at hpos h2; nlinarith only [h1, h2, hpos]
-  | .basicLeIff t₁ t₂ =>
-      let v1 := NumTerm.evalLen ρ (singleLen n) t₁
-      let v2 := NumTerm.evalLen ρ (singleLen n) t₂
-      let b₁ := decide (v1 ≤ v2); let b₂ := decide (v1 < v2); let b₃ := decide (v1 = v2)
-      have heq : b₁ = (b₂ || b₃) := by
-        dsimp only [b₁, b₂, b₃]
-        by_cases h : v1 ≤ v2
-        · rcases Nat.lt_or_eq_of_le h with hlt | heq'
-          · simp [h, hlt, Nat.ne_of_lt hlt]
-          · simp [h, heq', Nat.lt_irrefl]
-        · have h1 : ¬ (v1 < v2) := by omega
-          have h2 : ¬ (v1 = v2) := by omega
-          simp [h, h1, h2]
-      have hd0 : 3 ≤ v0DepthBound (V0ModPProof.basicLeIff (p := p) t₁ t₂) := by
-        rw [v0DepthBound.eq_29]; omega
-      have D0 := pwConstOrIff hp (n := n) hd0 b₁ b₂ b₃ heq
-      have hseq2 : AC0ModPSequent.mk []
-          [AC0ModPFormula.iff (p := p) (n := n) (.const b₁) (.bigOr [.const b₂, .const b₃])] =
-          pwModPSequent hp n ρ [] [(SigmaB0ModPForm.le t₁ t₂).iff
-            ((SigmaB0ModPForm.lt t₁ t₂).or (SigmaB0ModPForm.eq t₁ t₂))] := by
-        simp only [pwModPSequent, List.map_nil, List.map_singleton,
-          SigmaB0ModPForm.iff, SigmaB0ModPForm.imp, AC0ModPFormula.iff, AC0ModPFormula.imp,
-          pwTranslateModP.eq_7, pwTranslateModP.eq_8, pwTranslateModP.eq_6,
-          pwTranslateModP.eq_2, pwTranslateModP.eq_3, pwTranslateModP.eq_1,
-          v1, v2, b₁, b₂, b₃]
-      let hcast2 := castDeriv hseq2 D0.1
-      refine ⟨hcast2, ?_⟩
-      have hcs : hcast2.symbolSize = D0.1.symbolSize := castDeriv_symbolSize _ D0.1
-      rw [hcs, v0EnvMult.eq_29, v0SizeExp.eq_29, Nat.mul_one]
-      have hpos := Nat.pow_pos (a := K) (n := E_env * seqSizeBound (p := p) []
-        [(SigmaB0ModPForm.le t₁ t₂).iff ((SigmaB0ModPForm.lt t₁ t₂).or (SigmaB0ModPForm.eq t₁ t₂))]) (by omega)
-      have h2 := const_mul_pow_le hK3 hE
-        (e := seqSizeBound (p := p) []
-          [(SigmaB0ModPForm.le t₁ t₂).iff ((SigmaB0ModPForm.lt t₁ t₂).or (SigmaB0ModPForm.eq t₁ t₂))])
-        (by decide : 900 ≤ 3 ^ 8) (Nat.le_refl _)
-      have h1 := D0.2; dsimp only [K] at hpos h2; nlinarith only [h1, h2, hpos]
+  | .basicLtSucc t₁ t₂ => exact pwStep_basicLtSucc hp hB hE ρ t₁ t₂
+  | .basicLeIff t₁ t₂ => exact pwStep_basicLeIff hp hB hE ρ t₁ t₂
   | .basicEqRefl t =>
       exact pwDerivCast (v0DepthBound.eq_30 t).symm (v0EnvMult.eq_30 t).symm (v0SizeExp.eq_30 t).symm
-        (compileBasicArith hp hB hE ρ hρ [] [SigmaB0ModPForm.eq t t]
-          (fun φ hφ => by simp only [List.nil_append, List.mem_singleton] at hφ; subst hφ; rfl)
-          (fun ρ' L _ => ⟨_, List.mem_singleton.mpr rfl, by simp [satModPArithAtom]⟩) (Nat.le_refl _))
+        (compileBasicArithRhs1 hp hB hE ρ hρ t t (Nat.le_refl _) fun _ _ => rfl)
   | .basicEqSymm t₁ t₂ =>
       exact pwDerivCast (v0DepthBound.eq_31 t₁ t₂).symm (v0EnvMult.eq_31 t₁ t₂).symm (v0SizeExp.eq_31 t₁ t₂).symm
         (compileBasicArith hp hB hE ρ hρ [SigmaB0ModPForm.eq t₁ t₂] [SigmaB0ModPForm.eq t₂ t₁]
           (fun φ hφ => by
-            simp only [List.mem_append, List.mem_singleton] at hφ
+            rw [List.mem_append, List.mem_singleton, List.mem_singleton] at hφ
             rcases hφ with rfl | rfl <;> rfl)
           (fun ρ' L hΓ => ⟨_, List.mem_singleton.mpr rfl, by
             have := hΓ _ List.mem_cons_self
-            simp only [satModPArithAtom, decide_eq_true_eq] at this ⊢; exact this.symm⟩)
+            dsimp only [satModPArithAtom] at this ⊢
+            rw [decide_eq_true_eq] at this ⊢; exact this.symm⟩)
           (Nat.le_refl _))
   | .basicEqTrans t₁ t₂ t₃ =>
       exact pwDerivCast (v0DepthBound.eq_32 t₁ t₂ t₃).symm (v0EnvMult.eq_32 t₁ t₂ t₃).symm
@@ -2320,118 +2407,23 @@ def compileV0ModPProof {p : Nat} (hp : 0 < p) {n B : Nat} (hB : n + 2 ≤ B)
           (fun ρ' L hΓ => ⟨_, List.mem_singleton.mpr rfl, by
             have h1 := hΓ _ List.mem_cons_self
             have h2 := hΓ _ (List.mem_cons_of_mem _ List.mem_cons_self)
-            simp only [satModPArithAtom, decide_eq_true_eq] at h1 h2 ⊢; exact h1.trans h2⟩) (Nat.le_refl _))
-  | .basicMemLtLen t X =>
-      have hd_pw := pwModPSequent_depth_le hp n ρ
-        [SigmaB0ModPForm.mem t X] [SigmaB0ModPForm.lt t (NumTerm.len X)]
-      have hsz_pw := pwModPSequent_size_le_pow hp hB hE ρ hρ
-        [SigmaB0ModPForm.mem t X] [SigmaB0ModPForm.lt t (NumTerm.len X)]
-      have hpos := Nat.pow_pos (a := K) (n := E_env * seqSizeBound (p := p)
-        [SigmaB0ModPForm.mem t X] [SigmaB0ModPForm.lt t (NumTerm.len X)]) (by omega)
-      have h_pow4 := const_mul_pow_le hK3 hE
-        (e := seqSizeBound (p := p)
-          [SigmaB0ModPForm.mem t X] [SigmaB0ModPForm.lt t (NumTerm.len X)])
-        (by decide : 5 ≤ 3 ^ 4) (Nat.le_refl _)
-      have hseq_eq : (AC0ModPSequent.mk
-          (pwModPSequent hp n ρ [SigmaB0ModPForm.mem t X] [SigmaB0ModPForm.lt t (NumTerm.len X)]).lhs
-          (pwModPSequent hp n ρ [SigmaB0ModPForm.mem t X] [SigmaB0ModPForm.lt t (NumTerm.len X)]).rhs).size =
-          (pwModPSequent hp n ρ [SigmaB0ModPForm.mem t X] [SigmaB0ModPForm.lt t (NumTerm.len X)]).size := rfl
-      by_cases hcond : X = 0 ∧ NumTerm.evalLen ρ (singleLen n) t < n
-      · have hct : pwTranslateModP hp n ρ (SigmaB0ModPForm.lt t (NumTerm.len X)) = AC0ModPCircuit.const true := by
-          rw [pwTranslateModP.eq_3, NumTerm.evalLen.eq_4, hcond.1]
-          simp [singleLen, hcond.2]
-        have D0 := emitFromConstTrue hp ([] : CNF n)
-          (pwModPSequent hp n ρ [SigmaB0ModPForm.mem t X] [SigmaB0ModPForm.lt t (NumTerm.len X)]).lhs
-          (pwModPSequent hp n ρ [SigmaB0ModPForm.mem t X] [SigmaB0ModPForm.lt t (NumTerm.len X)]).rhs
-          (by dsimp only [pwModPSequent]; simp only [List.map_singleton, hct]; exact List.mem_singleton.mpr rfl)
-        refine ⟨D0.1.weakenDepth (by rw [v0DepthBound.eq_33]; exact hd_pw), ?_⟩
-        rw [AC0ModPFregeDerivation.weakenDepth_symbolSize, v0EnvMult.eq_33, v0SizeExp.eq_33]
-        have h1 : D0.1.symbolSize ≤ (pwModPSequent hp n ρ
-            [SigmaB0ModPForm.mem t X] [SigmaB0ModPForm.lt t (NumTerm.len X)]).size + 4 := D0.2
-        dsimp only [K] at hsz_pw h_pow4 hpos
-        rw [Nat.mul_one]; exact Nat.le_trans h1 (Nat.le_trans (by omega) h_pow4)
-      · have hcf : pwTranslateModP hp n ρ (SigmaB0ModPForm.mem t X) = AC0ModPCircuit.const false := by
-          rw [pwTranslateModP.eq_4]
-          by_cases hX : X = 0
-          · have hlt : ¬ (NumTerm.evalLen ρ (singleLen n) t < n) := fun h => hcond ⟨hX, h⟩
-            simp [hX, hlt]
-          · simp [hX]
-        have D0 := emitFromConstFalse hp ([] : CNF n)
-          (pwModPSequent hp n ρ [SigmaB0ModPForm.mem t X] [SigmaB0ModPForm.lt t (NumTerm.len X)]).lhs
-          (pwModPSequent hp n ρ [SigmaB0ModPForm.mem t X] [SigmaB0ModPForm.lt t (NumTerm.len X)]).rhs
-          (by dsimp only [pwModPSequent]; simp only [List.map_singleton, hcf]; exact List.mem_singleton.mpr rfl)
-        refine ⟨D0.1.weakenDepth (by rw [v0DepthBound.eq_33]; exact hd_pw), ?_⟩
-        rw [AC0ModPFregeDerivation.weakenDepth_symbolSize, v0EnvMult.eq_33, v0SizeExp.eq_33]
-        have h1 : D0.1.symbolSize ≤ (pwModPSequent hp n ρ
-            [SigmaB0ModPForm.mem t X] [SigmaB0ModPForm.lt t (NumTerm.len X)]).size + 4 := D0.2
-        dsimp only [K] at hsz_pw h_pow4 hpos
-        rw [Nat.mul_one]; exact Nat.le_trans h1 (Nat.le_trans (by omega) h_pow4)
+            dsimp only [satModPArithAtom] at h1 h2 ⊢
+            rw [decide_eq_true_eq] at h1 h2 ⊢; exact h1.trans h2⟩) (Nat.le_refl _))
+  | .basicMemLtLen t X => exact pwStep_basicMemLtLen hp hB hE ρ hρ t X
   | .basicMemCong t₁ t₂ X =>
-      have hd_pw := pwModPSequent_depth_le hp n ρ
-        [SigmaB0ModPForm.eq t₁ t₂, SigmaB0ModPForm.mem t₁ X] [SigmaB0ModPForm.mem t₂ X]
-      have hsz_pw := pwModPSequent_size_le_pow hp hB hE ρ hρ
-        [SigmaB0ModPForm.eq t₁ t₂, SigmaB0ModPForm.mem t₁ X] [SigmaB0ModPForm.mem t₂ X]
-      have hpos := Nat.pow_pos (a := K) (n := E_env * seqSizeBound (p := p)
-        [SigmaB0ModPForm.eq t₁ t₂, SigmaB0ModPForm.mem t₁ X] [SigmaB0ModPForm.mem t₂ X]) (by omega)
-      have h_pow4 := const_mul_pow_le hK3 hE
-        (e := seqSizeBound (p := p)
-          [SigmaB0ModPForm.eq t₁ t₂, SigmaB0ModPForm.mem t₁ X] [SigmaB0ModPForm.mem t₂ X])
-        (by decide : 5 ≤ 3 ^ 4) (Nat.le_refl _)
-      by_cases heq : NumTerm.evalLen ρ (singleLen n) t₁ = NumTerm.evalLen ρ (singleLen n) t₂
-      · have hm_eq : pwTranslateModP hp n ρ (SigmaB0ModPForm.mem t₁ X) =
-            pwTranslateModP hp n ρ (SigmaB0ModPForm.mem t₂ X) := by
-          rw [pwTranslateModP.eq_4, pwTranslateModP.eq_4, heq]
-        let f0 := pwTranslateModP hp n ρ (SigmaB0ModPForm.mem t₂ X)
-        let D_ax := AC0ModPFregeDerivation.axDeriv hp ([] : CNF n) f0
-        have hf0_d : f0.depth ≤ seqMaxQDepth (p := p) [SigmaB0ModPForm.eq t₁ t₂, SigmaB0ModPForm.mem t₁ X]
-            [SigmaB0ModPForm.mem t₂ X] := by
-          have := pwTranslateModP_depth_le hp n (SigmaB0ModPForm.mem t₂ X) ρ
-          exact Nat.le_trans this (Nat.zero_le _)
-        have D_w := pwStructWrap (d₂ := seqMaxQDepth (p := p)
-            [SigmaB0ModPForm.eq t₁ t₂, SigmaB0ModPForm.mem t₁ X]
-            [SigmaB0ModPForm.mem t₂ X])
-          (S₂ := pwModPSequent hp n ρ [SigmaB0ModPForm.eq t₁ t₂, SigmaB0ModPForm.mem t₁ X]
-            [SigmaB0ModPForm.mem t₂ X])
-          hp (D_ax.weakenDepth hf0_d)
-          (fun z hz => by
-            rw [List.mem_singleton.mp hz]; dsimp only [f0]; rw [← hm_eq]
-            exact List.mem_cons_of_mem _ List.mem_cons_self)
-          (fun z hz => by rw [List.mem_singleton.mp hz]; exact List.mem_singleton.mpr rfl)
-          (Nat.max_le.mpr ⟨Nat.le_refl _, hd_pw⟩)
-        refine ⟨castDeriv rfl (D_w.1.weakenDepth (by rw [v0DepthBound.eq_34])), ?_⟩
-        rw [castDeriv_symbolSize, AC0ModPFregeDerivation.weakenDepth_symbolSize, v0EnvMult.eq_34, v0SizeExp.eq_34]
-        have hw : D_w.1.symbolSize = D_ax.symbolSize + (pwModPSequent hp n ρ
-            [SigmaB0ModPForm.eq t₁ t₂, SigmaB0ModPForm.mem t₁ X] [SigmaB0ModPForm.mem t₂ X]).size := by
-          calc D_w.1.symbolSize
-              = (D_ax.weakenDepth hf0_d).symbolSize + _ := D_w.2
-            _ = D_ax.symbolSize + _ := by rw [AC0ModPFregeDerivation.weakenDepth_symbolSize]
-        rw [AC0ModPFregeDerivation.axDeriv_symbolSize] at hw
-        have hf0_sz : f0.size ≤ (pwModPSequent hp n ρ
-            [SigmaB0ModPForm.eq t₁ t₂, SigmaB0ModPForm.mem t₁ X] [SigmaB0ModPForm.mem t₂ X]).size := by
-          dsimp only [f0, pwModPSequent, AC0ModPSequent.size]
-          simp only [List.map_cons, List.map_nil, listSumSize_cons_pw, listSumSize_nil_pw]; omega
-        dsimp only [K] at hsz_pw h_pow4 hpos
-        rw [Nat.mul_one]; exact Nat.le_trans (by omega) h_pow4
-      · have hcf : pwTranslateModP hp n ρ (SigmaB0ModPForm.eq t₁ t₂) = AC0ModPCircuit.const false := by
-          rw [pwTranslateModP.eq_1]; simp [heq]
-        have D0 := emitFromConstFalse hp ([] : CNF n)
-          (pwModPSequent hp n ρ [SigmaB0ModPForm.eq t₁ t₂, SigmaB0ModPForm.mem t₁ X]
-            [SigmaB0ModPForm.mem t₂ X]).lhs
-          (pwModPSequent hp n ρ [SigmaB0ModPForm.eq t₁ t₂, SigmaB0ModPForm.mem t₁ X]
-            [SigmaB0ModPForm.mem t₂ X]).rhs
-          (by dsimp only [pwModPSequent]; simp only [List.map_cons, hcf]; exact List.mem_cons_self)
-        refine ⟨D0.1.weakenDepth (by rw [v0DepthBound.eq_34]; exact hd_pw), ?_⟩
-        rw [AC0ModPFregeDerivation.weakenDepth_symbolSize, v0EnvMult.eq_34, v0SizeExp.eq_34]
-        have h1 : D0.1.symbolSize ≤ (pwModPSequent hp n ρ
-            [SigmaB0ModPForm.eq t₁ t₂, SigmaB0ModPForm.mem t₁ X] [SigmaB0ModPForm.mem t₂ X]).size + 4 := D0.2
-        dsimp only [K] at hsz_pw h_pow4 hpos
-        rw [Nat.mul_one]; exact Nat.le_trans h1 (Nat.le_trans (by omega) h_pow4)
+      let Γ₁ : List (SigmaB0ModPForm p) := [SigmaB0ModPForm.eq t₁ t₂, SigmaB0ModPForm.mem t₁ X]
+      let Δ₁ : List (SigmaB0ModPForm p) := [SigmaB0ModPForm.mem t₂ X]
+      have hres := pwStep_congCore hp hB hE ρ hρ t₁ t₂ (SigmaB0ModPForm.mem t₁ X) (SigmaB0ModPForm.mem t₂ X)
+        (pwModPSequent_depth_le hp n ρ Γ₁ Δ₁)
+        (Nat.le_trans (pwTranslateModP_depth_le hp n (SigmaB0ModPForm.mem t₂ X) ρ) (Nat.zero_le _))
+        (fun heq => by rw [pwTranslateModP.eq_4, pwTranslateModP.eq_4, heq])
+      exact pwDerivCast (v0DepthBound.eq_34 ..).symm (v0EnvMult.eq_34 ..).symm (v0SizeExp.eq_34 ..).symm
+        ⟨hres.1, Nat.le_trans hres.2 (by rw [Nat.mul_one])⟩
   | @V0ModPProof.basicArith _ Γ' Δ' hatoms hvalid =>
       exact pwDerivCast (v0DepthBound.eq_35 ..).symm (v0EnvMult.eq_35 ..).symm (v0SizeExp.eq_35 ..).symm
         (compileBasicArith hp hB hE ρ hρ Γ' Δ' hatoms hvalid (Nat.le_refl _))
   | @V0ModPProof.ind _ Γ Δ x t φ hfresh d₀ d_step =>
-      let k := NumTerm.evalLen ρ (singleLen n) t
-      have hk_le : k ≤ B ^ (E_env * t.polyExp) := numTerm_evalLen_le_pow hB hE ρ hρ t
+      have hk_le := numTerm_evalLen_le_pow hB hE ρ hρ t
       let M_top := max (v0EnvMult d₀) (t.polyExp * v0EnvMult d_step)
       have hM_top : 1 ≤ M_top := Nat.le_trans (v0EnvMult_pos d₀) (Nat.le_max_left ..)
       have hd_φ : φ.qdepth ≤ v0DepthBound (V0ModPProof.ind x t φ hfresh d₀ d_step) := by
@@ -2460,158 +2452,30 @@ def compileV0ModPProof {p : Nat} (hp : 0 < p) {n B : Nat} (hB : n + 2 ≤ B)
           rw [AC0ModPFregeDerivation.weakenDepth_symbolSize]
           have hmul : E_env * t.polyExp * v0EnvMult d_step * v0SizeExp d_step ≤
               E_env * M_top * v0SizeExp d_step := by
-            rw [show E_env * t.polyExp * v0EnvMult d_step = E_env * (t.polyExp * v0EnvMult d_step) by ring]
+            rw [Nat.mul_assoc E_env t.polyExp (v0EnvMult d_step)]
             exact Nat.mul_le_mul_right _ (Nat.mul_le_mul_left E_env (Nat.le_max_right ..))
           exact Nat.le_trans hs.2 (nat_pow_mono (by omega) hmul))
-        k (Nat.le_refl k)
-      refine ⟨castDeriv (by
-        dsimp only [pwModPSequent]; simp only [List.map_cons, pwTranslateModP_substNum]; rfl) D_loop.1, ?_⟩
-      rw [castDeriv_symbolSize, v0EnvMult.eq_36, v0SizeExp.eq_36]
-      have hk_e : k ≤ K ^ (E_env * M_top * t.polyExp) :=
-        Nat.le_trans hk_le (Nat.le_trans (Nat.pow_le_pow_left (Nat.le_add_left B p) _)
-          (nat_pow_mono (by omega) (Nat.mul_le_mul_right _ (Nat.le_mul_of_pos_right E_env hM_top))))
-      let e_step_max := max (v0SizeExp d_step) (φ.sizeExp * t.polyExp + seqSizeBound Γ Δ + 3)
-      have h_prod : k * K ^ (E_env * M_top * (e_step_max + 2)) ≤
-          K ^ (E_env * M_top * (t.polyExp + (e_step_max + 2))) := by
-        have h1 := Nat.mul_le_mul_right (K ^ (E_env * M_top * (e_step_max + 2))) hk_e
-        have hp : K ^ (E_env * M_top * t.polyExp) * K ^ (E_env * M_top * (e_step_max + 2)) =
-            K ^ (E_env * M_top * (t.polyExp + (e_step_max + 2))) := by
-          rw [← Nat.pow_add, ← Nat.mul_add]
-        exact hp ▸ h1
-      let U := max (v0SizeExp d_step) (φ.sizeExp + seqSizeBound Γ (SigmaB0ModPForm.substNum x t φ :: Δ) + 4)
-      have h_exp_le : t.polyExp + (e_step_max + 2) ≤ t.polyExp * (U + 3) + 2 := by
-        have htp_pos : 1 ≤ t.polyExp := numTerm_polyExp_pos t
-        have h_seq_le : seqSizeBound Γ Δ ≤ seqSizeBound Γ (SigmaB0ModPForm.substNum x t φ :: Δ) := by
-          dsimp only [seqSizeBound, seqMaxSizeExp, listMaxSizeExp, List.length_cons]
-          have h1 : listMaxSizeExp Δ ≤
-              max (SigmaB0ModPForm.substNum x t φ).sizeExp (listMaxSizeExp Δ) := Nat.le_max_right ..
-          omega
-        have h_a : v0SizeExp d_step ≤ t.polyExp * U :=
-          Nat.le_trans (Nat.le_max_left ..) (Nat.le_mul_of_pos_left _ htp_pos)
-        have h_b : φ.sizeExp * t.polyExp + seqSizeBound Γ Δ + 3 ≤ t.polyExp * U := by
-          have h1 : φ.sizeExp + seqSizeBound Γ Δ + 4 ≤ U :=
-            Nat.le_trans (by omega : φ.sizeExp + seqSizeBound Γ Δ + 4 ≤
-              φ.sizeExp + seqSizeBound Γ (SigmaB0ModPForm.substNum x t φ :: Δ) + 4) (Nat.le_max_right ..)
-          have h2 : t.polyExp * (φ.sizeExp + seqSizeBound Γ Δ + 4) ≤ t.polyExp * U :=
-            Nat.mul_le_mul_left t.polyExp h1
-          have h3 : seqSizeBound Γ Δ ≤ t.polyExp * seqSizeBound Γ Δ :=
-            Nat.le_mul_of_pos_left _ htp_pos
-          have h4 : 4 ≤ 4 * t.polyExp := by omega
-          have h5 : t.polyExp * (φ.sizeExp + seqSizeBound Γ Δ + 4) =
-              t.polyExp * φ.sizeExp + t.polyExp * seqSizeBound Γ Δ + 4 * t.polyExp := by ring
-          nlinarith only [h2, h3, h4, h5]
-        have h_sm : e_step_max ≤ t.polyExp * U := Nat.max_le.mpr ⟨h_a, h_b⟩
-        have h_mul : t.polyExp * (U + 3) + 2 = t.polyExp * U + 3 * t.polyExp + 2 := by ring
-        nlinarith only [htp_pos, h_sm, h_mul]
-      let e_fin := max (v0SizeExp d₀) (t.polyExp * (U + 3) + 2)
-      have h_b0 : K ^ (E_env * M_top * v0SizeExp d₀) ≤ K ^ (E_env * M_top * e_fin) :=
-        nat_pow_mono (by omega) (Nat.mul_le_mul_left _ (Nat.le_max_left ..))
-      have h_bs : k * K ^ (E_env * M_top * (e_step_max + 2)) ≤ K ^ (E_env * M_top * e_fin) :=
-        Nat.le_trans h_prod (nat_pow_mono (by omega)
-          (Nat.mul_le_mul_left (E_env * M_top) (Nat.le_trans h_exp_le (Nat.le_max_right ..))))
-      have h_two := const_mul_pow_le hK3 (Nat.mul_pos hE hM_top) (by decide : 2 ≤ 3 ^ 3)
-        (Nat.le_refl (K ^ (E_env * M_top * e_fin)))
-      exact Nat.le_trans D_loop.2 (Nat.le_trans (by omega : K ^ (E_env * M_top * v0SizeExp d₀) +
-        k * K ^ (E_env * M_top * (e_step_max + 2)) ≤ 2 * K ^ (E_env * M_top * e_fin)) h_two)
-  | .modPZeroEmpty x φ =>
-      let D0 := AC0ModPFregeDerivation.ofStep hp ([] : CNF n) (.modPEmptyTrue (p := p) (n := n))
-        (by simp [AC0ModPFregeStep.isValid])
-      refine ⟨castDeriv (by
-        dsimp only [pwModPSequent]
-        simp only [List.map_nil, List.map_singleton, pwTranslateModP.eq_11, NumTerm.evalLen.eq_2]
-        rfl) (D0.weakenDepth (by
-          rw [v0DepthBound.eq_37]
-          dsimp only [AC0ModPFregeStep.sequent, AC0ModPSequent.depth, AC0ModPCircuit.depth.listMaxDepth]
-          change max 0 (max 1 0) ≤ _; omega)), ?_⟩
-      rw [castDeriv_symbolSize, AC0ModPFregeDerivation.weakenDepth_symbolSize, v0EnvMult.eq_37, v0SizeExp.eq_37]
-      have hsz : D0.symbolSize = 3 := rfl
-      rw [hsz]
-      have hexp : 8 ≤ E_env * 1 * (seqSizeBound [] [SigmaB0ModPForm.modP_zero x NumTerm.zero φ] + 8) := by
-        rw [Nat.mul_one]
-        exact Nat.le_trans (Nat.le_add_left 8 _) (Nat.le_mul_of_pos_left _ hE)
-      exact Nat.le_trans (by decide : 3 ≤ 3 ^ 8)
-        (Nat.le_trans (nat_le_pow_of_le_three_pow hK3 (Nat.le_refl _)) (nat_pow_mono (by omega) hexp))
+        (NumTerm.evalLen ρ (singleLen n) t) (Nat.le_refl _)
+      exact pwStep_indFinish hp hB hE ρ x t φ hfresh d₀ d_step hk_le D_loop
+  | .modPZeroEmpty x φ => exact pwStep_modPZeroEmpty hp hB hE ρ x φ
   | .modPZeroStepFalse x t φ =>
       have hres := compileModPZeroStepFalse hp hB hE ρ hρ x t φ (Nat.le_refl _)
       exact pwDerivCast (by rw [v0DepthBound.eq_38, Nat.add_comm]) (v0EnvMult.eq_38 x t φ).symm
         (v0SizeExp.eq_38 x t φ).symm ⟨hres.1, Nat.le_trans hres.2 (by rw [Nat.mul_one])⟩
   | .modPZeroCong x t₁ t₂ φ =>
-      let e₁ := NumTerm.evalLen ρ (singleLen n) t₁
-      let e₂ := NumTerm.evalLen ρ (singleLen n) t₂
-      let d_top := seqMaxQDepth [SigmaB0ModPForm.eq t₁ t₂, SigmaB0ModPForm.modP_zero x t₁ φ]
-        [SigmaB0ModPForm.modP_zero x t₂ φ] + 3
-      have hd_s := Nat.le_trans (pwModPSequent_depth_le hp n ρ
-        [SigmaB0ModPForm.eq t₁ t₂, SigmaB0ModPForm.modP_zero x t₁ φ] [SigmaB0ModPForm.modP_zero x t₂ φ])
-        (Nat.le_add_right _ 3)
-      have hsz_s := pwModPSequent_size_le_pow hp hB hE ρ hρ
-        [SigmaB0ModPForm.eq t₁ t₂, SigmaB0ModPForm.modP_zero x t₁ φ] [SigmaB0ModPForm.modP_zero x t₂ φ]
-      have hpos := Nat.pow_pos (a := K) (n := E_env * seqSizeBound
-        [SigmaB0ModPForm.eq t₁ t₂, SigmaB0ModPForm.modP_zero x t₁ φ]
-        [SigmaB0ModPForm.modP_zero x t₂ φ]) (by omega)
-      have h_3 := const_mul_pow_le hK3 hE (by decide : 5 ≤ 3 ^ 4)
-        (Nat.le_refl (K ^ (E_env * seqSizeBound
-          [SigmaB0ModPForm.eq t₁ t₂, SigmaB0ModPForm.modP_zero x t₁ φ] [SigmaB0ModPForm.modP_zero x t₂ φ])))
-      by_cases heq : e₁ = e₂
-      · have hm_eq : pwTranslateModP hp n ρ (SigmaB0ModPForm.modP_zero x t₁ φ) =
-            pwTranslateModP hp n ρ (SigmaB0ModPForm.modP_zero x t₂ φ) := by
-          rw [pwTranslateModP.eq_11, pwTranslateModP.eq_11]
-          change AC0ModPCircuit.modPGate ⟨0, hp⟩ ((List.range e₁).map _) =
-              AC0ModPCircuit.modPGate ⟨0, hp⟩ ((List.range e₂).map _)
-          rw [heq]
-        let f0 := pwTranslateModP hp n ρ (SigmaB0ModPForm.modP_zero x t₂ φ)
-        let D_ax := AC0ModPFregeDerivation.axDeriv hp ([] : CNF n) f0
-        have hf0_d : f0.depth ≤ d_top := by
-          have := pwTranslateModP_depth_le hp n (SigmaB0ModPForm.modP_zero x t₂ φ) ρ
-          dsimp only [f0, d_top, seqMaxQDepth, listMaxQDepth]; omega
-        have D_w := pwStructWrap (d₂ := d_top)
-          (S₂ := pwModPSequent hp n ρ [SigmaB0ModPForm.eq t₁ t₂, SigmaB0ModPForm.modP_zero x t₁ φ]
-            [SigmaB0ModPForm.modP_zero x t₂ φ])
-          hp (D_ax.weakenDepth hf0_d)
-          (fun z hz => by
-            rw [List.mem_singleton.mp hz]; dsimp only [f0]; rw [← hm_eq]
-            exact List.mem_cons_of_mem _ List.mem_cons_self)
-          (fun z hz => by rw [List.mem_singleton.mp hz]; exact List.mem_singleton.mpr rfl)
-          (Nat.max_le.mpr ⟨Nat.le_refl _, hd_s⟩)
-        refine ⟨D_w.1.weakenDepth (by rw [v0DepthBound.eq_39]), ?_⟩
-        rw [AC0ModPFregeDerivation.weakenDepth_symbolSize, v0EnvMult.eq_39, v0SizeExp.eq_39]
-        have hw : D_w.1.symbolSize = D_ax.symbolSize + (pwModPSequent hp n ρ
-            [SigmaB0ModPForm.eq t₁ t₂, SigmaB0ModPForm.modP_zero x t₁ φ]
-            [SigmaB0ModPForm.modP_zero x t₂ φ]).size := by
-          calc D_w.1.symbolSize
-              = (D_ax.weakenDepth hf0_d).symbolSize + _ := D_w.2
-            _ = D_ax.symbolSize + _ := by rw [AC0ModPFregeDerivation.weakenDepth_symbolSize]
-        dsimp only [D_ax] at hw
-        rw [AC0ModPFregeDerivation.axDeriv_symbolSize] at hw
-        have hf0_sz : f0.size ≤ (pwModPSequent hp n ρ
-            [SigmaB0ModPForm.eq t₁ t₂, SigmaB0ModPForm.modP_zero x t₁ φ]
-            [SigmaB0ModPForm.modP_zero x t₂ φ]).size := by
-          dsimp only [f0, pwModPSequent, AC0ModPSequent.size]
-          simp only [List.map_cons, List.map_nil, listSumSize_cons_pw, listSumSize_nil_pw]; omega
-        rw [Nat.mul_one]
-        dsimp only [K] at hsz_s h_3 hpos
-        have h_dw_le : D_w.1.symbolSize ≤ 5 * (p + B) ^ (E_env * seqSizeBound
-            [SigmaB0ModPForm.eq t₁ t₂, SigmaB0ModPForm.modP_zero x t₁ φ]
-            [SigmaB0ModPForm.modP_zero x t₂ φ]) := by
-          have h_w : D_w.1.symbolSize = 2 * f0.size + 2 + (pwModPSequent hp n ρ
-              [SigmaB0ModPForm.eq t₁ t₂, SigmaB0ModPForm.modP_zero x t₁ φ]
-              [SigmaB0ModPForm.modP_zero x t₂ φ]).size := hw
-          omega
-        exact Nat.le_trans h_dw_le h_3
-      · have hcf : pwTranslateModP hp n ρ (SigmaB0ModPForm.eq t₁ t₂) = AC0ModPCircuit.const false := by
-          rw [pwTranslateModP.eq_1]; simp [e₁, e₂, heq]
-        have D0 := emitFromConstFalse hp ([] : CNF n)
-          (pwModPSequent hp n ρ [SigmaB0ModPForm.eq t₁ t₂, SigmaB0ModPForm.modP_zero x t₁ φ]
-            [SigmaB0ModPForm.modP_zero x t₂ φ]).lhs
-          (pwModPSequent hp n ρ [SigmaB0ModPForm.eq t₁ t₂, SigmaB0ModPForm.modP_zero x t₁ φ]
-            [SigmaB0ModPForm.modP_zero x t₂ φ]).rhs
-          (by dsimp only [pwModPSequent]; simp only [List.map_cons, hcf]; exact List.mem_cons_self)
-        refine ⟨D0.1.weakenDepth (by rw [v0DepthBound.eq_39]; exact hd_s), ?_⟩
-        rw [AC0ModPFregeDerivation.weakenDepth_symbolSize, v0EnvMult.eq_39, v0SizeExp.eq_39]
-        have h1 : D0.1.symbolSize ≤ (pwModPSequent hp n ρ
-            [SigmaB0ModPForm.eq t₁ t₂, SigmaB0ModPForm.modP_zero x t₁ φ]
-            [SigmaB0ModPForm.modP_zero x t₂ φ]).size + 4 := D0.2
-        dsimp only [K] at hsz_s h_3 hpos; rw [Nat.mul_one]
-        exact Nat.le_trans h1 (Nat.le_trans (by omega) h_3)
+      let Γ₁ : List (SigmaB0ModPForm p) := [SigmaB0ModPForm.eq t₁ t₂, SigmaB0ModPForm.modP_zero x t₁ φ]
+      let Δ₁ : List (SigmaB0ModPForm p) := [SigmaB0ModPForm.modP_zero x t₂ φ]
+      have hq : (SigmaB0ModPForm.modP_zero x t₂ φ).qdepth ≤ seqMaxQDepth Γ₁ Δ₁ := by
+        simp only [seqMaxQDepth, listMaxQDepth, Γ₁, Δ₁]
+        exact Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _)
+      have hres := pwStep_congCore hp hB hE ρ hρ t₁ t₂
+        (SigmaB0ModPForm.modP_zero x t₁ φ) (SigmaB0ModPForm.modP_zero x t₂ φ)
+        (Nat.le_trans (pwModPSequent_depth_le hp n ρ Γ₁ Δ₁) (Nat.le_add_right (seqMaxQDepth Γ₁ Δ₁) 3))
+        (Nat.le_trans (Nat.le_trans (pwTranslateModP_depth_le hp n (SigmaB0ModPForm.modP_zero x t₂ φ) ρ) hq)
+          (Nat.le_add_right (seqMaxQDepth Γ₁ Δ₁) 3))
+        (fun heq => by rw [pwTranslateModP.eq_11, pwTranslateModP.eq_11, heq])
+      exact pwDerivCast (v0DepthBound.eq_39 ..).symm (v0EnvMult.eq_39 ..).symm (v0SizeExp.eq_39 ..).symm
+        ⟨hres.1, Nat.le_trans hres.2 (by rw [Nat.mul_one])⟩
   | .modPZeroExt x t φ ψ =>
       have hres := compileModPZeroExt hp hB hE ρ hρ x t φ ψ (Nat.le_refl _)
       exact pwDerivCast (v0DepthBound.eq_40 x t φ ψ).symm (v0EnvMult.eq_40 x t φ ψ).symm
@@ -2633,11 +2497,7 @@ def v0ModP_translates_to_ac0ModPFrege {p : Nat} (hp : 0 < p)
     (Nat.le_refl 1) (fun _ => 0) (fun _ => Nat.zero_le _)
   refine ⟨castDeriv (by dsimp only [pwModPSequent]; simp) hres.1, ?_⟩
   rw [castDeriv_symbolSize]
-  have h_eq1 : p + (n + 2) = p + n + 2 := by ring
-  have h_eq2 : 1 * v0EnvMult π * v0SizeExp π = v0EnvMult π * v0SizeExp π := by ring
-  calc hres.1.symbolSize
-      ≤ (p + (n + 2)) ^ (1 * v0EnvMult π * v0SizeExp π) := hres.2
-    _ = (p + n + 2) ^ (v0EnvMult π * v0SizeExp π) := by rw [h_eq1, h_eq2]
+  exact Nat.le_trans hres.2 (le_of_eq (by rw [← Nat.add_assoc p n 2, Nat.one_mul]))
 
 /-- Soundness of `pwTranslateModP` via the compiled `AC⁰[p]`-Frege derivation:
 if `V0ModPProof p [] [φ]`, then `pwTranslateModP hp n (fun _ => 0) φ` evaluates to `true`

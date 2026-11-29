@@ -10,16 +10,16 @@ import PNP.GalesiKolodziejczykThapenPCRSpace
 # Shadow-Configuration Locality, `(s, 2)`-Online Matchings, & Linear `PCR` Monomial Space
 
 Formalizes the Alekhnovich–Ben-Sasson–Razborov–Wigderson (*SICOMP* 2002), Bonacina–Galesi
-(*J. ACM* 2015), and Lauria–Mikša–Nordström–Vinyals (*Theory of Computing*, Dec 2025) framework
+(*J. ACM* 2015), and Filmus–Lauria–Mikša–Nordström–Vinyals (*Theory of Computing*, Dec 2025) framework
 for linear `PCR` monomial-space lower bounds over EVERY field `[Field F]`:
 
-1. **Hall 2-Matching & Expander Online Matchings (`LMNV25 Lemma 3.8 & Theorem 3.3`):**
+1. **Hall 2-Matching & Expander Online Matchings (`FLMNV25 Lemma 3.8 & Theorem 3.3`):**
    - `exists_two_matching_of_hall`: Hall's Marriage Theorem (`Mathlib.Combinatorics.Hall.Basic`)
      yields a vertex-disjoint 2-matching whenever `|N(A)| ≥ 2 * |A|`.
    - `OnlineMatching cnf s r`, `IsBipartiteExpander cnf s r delta`, and
      `bipartite_expander_has_online_matching`: any `(2 * s, r + delta)`-bipartite expander admits a
      `(delta * s, r)`-online matching (via submodular balance `Bal_L(X) = Ass_L(X) - Lia_L(X)`).
-2. **Shadow Configurations & Locality (`LMNV25 §3`):**
+2. **Shadow Configurations & Locality (`FLMNV25 §3`):**
    - `ShadowConfig cnf L` (`D = Q ∧ M` over pairwise variable-disjoint `2`-subclauses),
      `ShadowConfig.satisfiable`, and `shadow_locality_lemma` (`|M'| ≤ 2 * cfgPCRMonomialSpace P`).
    - `pcr_online_matching_monomial_space_lb`: any `CNF n` whose clause-variable incidence graph
@@ -44,9 +44,9 @@ open PNP.DAGResolutionWidthSize PNP.PolynomialCalculusPHP
 open PNP.BlackboardProofSpaceCore
 open PNP.GalesiKolodziejczykThapenPCRSpace
 
-/-! ## Section 1: Hall `2`-Matching & Expander-to-Online-Matching (`LMNV25 Lemma 3.8 & Thm 3.3`) -/
+/-! ## Section 1: Hall `2`-Matching & Expander-to-Online-Matching (`FLMNV25 Lemma 3.8 & Thm 3.3`) -/
 
-/-- **Hall `2`-Matching Theorem (`ABRW02 / BG15 Lemma 2.4 / LMNV25 Lemma 3.8`):**
+/-- **Hall `2`-Matching Theorem (`ABRW02 / BG15 Lemma 2.4 / FLMNV25 Lemma 3.8`):**
 If every `A : Finset U` satisfies `2 * A.card ≤ (A.biUnion N).card`, then there exist injective
 maps `f₁ f₂ : U → V` with disjoint ranges such that `f₁ u ∈ N u` and `f₂ u ∈ N u` for all `u`. -/
 theorem exists_two_matching_of_hall {U V : Type} [DecidableEq U] [DecidableEq V]
@@ -132,7 +132,7 @@ theorem mem_clauseVarFinset_iff {n : Nat} {c : Clause n} {v : Fin n} :
   simp only [clauseVarFinset, List.mem_toFinset, List.mem_map]
 
 /-- An `(s, r)`-online matching family on the clause-variable incidence graph of `cnf`
-(`LMNV25 Definition 3.1`). Edges are `(ci, v) : Fin cnf.length × Fin n`. -/
+(`FLMNV25 Definition 3.1`). Edges are `(ci, v) : Fin cnf.length × Fin n`. -/
 structure OnlineMatching {n : Nat} (cnf : CNF n) (s r : Nat) where
   mem : Finset (Fin cnf.length × Fin n) → Prop
   valid_edge : ∀ {L e}, mem L → e ∈ L → e.2 ∈ clauseVarFinset (cnf[e.1])
@@ -145,7 +145,7 @@ structure OnlineMatching {n : Nat} (cnf : CNF n) (s r : Nat) where
     ∃ v : Fin n, v ∈ clauseVarFinset (cnf[ci]) ∧ (∀ e ∈ L, e.2 ≠ v) ∧ mem (insert (ci, v) L)
 
 /-- `(s_max, delta_exp)`-bipartite expander property on the clause-variable incidence graph
-of `cnf` (`LMNV25 Definition 2.3`). -/
+of `cnf` (`FLMNV25 Definition 2.3`). -/
 def IsBipartiteExpander {n : Nat} (cnf : CNF n) (s_max delta_exp : Nat) : Prop :=
   ∀ A : Finset (Fin cnf.length), A.card ≤ s_max →
     delta_exp * A.card ≤ (A.biUnion (fun ci => clauseVarFinset (cnf[ci]))).card
@@ -164,7 +164,7 @@ private def expLia {n m : Nat} (r : Nat) (L : Finset (Fin m × Fin n))
     (X : Finset (Fin m)) : Int :=
   (r : Int) * (X.card : Int) - ((L.filter (fun e => e.1 ∈ X)).card : Int)
 
-/-- Balance `Ass_L(X) - Lia_L(X)` as `Int` (`LMNV25 Appendix A`). -/
+/-- Balance `Ass_L(X) - Lia_L(X)` as `Int` (`FLMNV25 Appendix A`). -/
 private def expBal {n : Nat} (cnf : CNF n) (r : Nat) (L : Finset (Fin cnf.length × Fin n))
     (X : Finset (Fin cnf.length)) : Int :=
   ((idleNeighbors cnf L X).card : Int) - expLia r L X
@@ -232,7 +232,7 @@ private theorem expBal_submodular {n : Nat} (cnf : CNF n) (r : Nat)
     rw [← Int.mul_add, hxy', Int.mul_add]
   omega
 
-/-- Single-edge deletion balance identity (`LMNV25 Claim A.5`). -/
+/-- Single-edge deletion balance identity (`FLMNV25 Claim A.5`). -/
 private theorem expBal_erase_edge {n : Nat} (cnf : CNF n) (r : Nat)
     {L : Finset (Fin cnf.length × Fin n)} (hdegV : ∀ v, (L.filter (fun e => e.2 = v)).card ≤ 1)
     {e : Fin cnf.length × Fin n} (he : e ∈ L) (hvalid : e.2 ∈ clauseVarFinset (cnf[e.1]))
@@ -366,7 +366,7 @@ private theorem expBal_erase_edge {n : Nat} (cnf : CNF n) (r : Nat)
     rw [ha0] at hass'; rw [hb0] at hlia'; rw [hc0]
     omega
 
-/-- **Bipartite Expander → Online Matching (`LMNV25 Theorem 3.3 / Appendix A.1`):**
+/-- **Bipartite Expander → Online Matching (`FLMNV25 Theorem 3.3 / Appendix A.1`):**
 Any `(2 * s, r + delta)`-bipartite expander (`1 ≤ r`, `1 ≤ delta`) admits a `(delta * s, r)`-online
 matching on its clause-variable incidence graph. -/
 theorem bipartite_expander_has_online_matching {n : Nat} (cnf : CNF n) (s r delta : Nat)
@@ -679,7 +679,7 @@ theorem bipartite_expander_has_online_matching {n : Nat} (cnf : CNF n) (s r delt
   }⟩
 
 
-/-! ## Section 2: Shadow Configurations, Locality Lemma, & Online-Matching LB (`LMNV25 §3`) -/
+/-! ## Section 2: Shadow Configurations, Locality Lemma, & Online-Matching LB (`FLMNV25 §3`) -/
 
 /-- Twin-pair positive variable `x_v` (`v.val < n`) in `Fin (2 * n)`. -/
 def posTwinVar {n : Nat} (v : Fin n) : Fin (2 * n) :=
@@ -840,7 +840,7 @@ theorem card_pcrPolyMonomials_axiomClause {F : Type} [Field F] {n : Nat}
   rw [he, MvPolynomial.support_monomial]
   simp
 
-/-- One matched `4`-variable, `3`-clause block `(Q₁, Q₂, M)` of an `LMNV25` shadow configuration:
+/-- One matched `4`-variable, `3`-clause block `(Q₁, Q₂, M)` of an `FLMNV25` shadow configuration:
 `q₁_l₁ ∨ q₁_l₂` is a `2`-subclause of `cnf[ci₁]`, `q₂_l₁ ∨ q₂_l₂` is a `2`-subclause of `cnf[ci₂]`,
 and `m_l₁ ∨ m_l₂` pairs one variable from `{q₁_l₁, q₁_l₂}` with one from `{q₂_l₁, q₂_l₂}`. -/
 structure ShadowBlock {n : Nat} (cnf : CNF n) where
@@ -904,7 +904,7 @@ private def ShadowBlock.evalHalf {n : Nat} {cnf : CNF n} (B : ShadowBlock cnf) (
     (a : Assignment n) : Bool :=
   if side then B.q₂.eval a else B.q₁.eval a
 
-/-- List-indexed `LMNV25` shadow configuration (`D = Q ∧ M`) whose blocks use pairwise disjoint
+/-- List-indexed `FLMNV25` shadow configuration (`D = Q ∧ M`) whose blocks use pairwise disjoint
 halves (all `4 * blocks.length` variables pairwise distinct) and whose matching edges stay inside `L_mem`. -/
 structure ShadowConfig {n : Nat} (cnf : CNF n) (s : Nat) (OM : OnlineMatching cnf s 2) where
   blocks : List (ShadowBlock cnf)
@@ -1138,7 +1138,7 @@ private theorem block_eval_congr {n : Nat} {cnf : CNF n} (B : ShadowBlock cnf)
     hmem B.q₂_l₁ (by simp [ShadowBlock.vars]), hmem B.q₂_l₂ (by simp [ShadowBlock.vars]),
     hmem B.m_l₁ hm1, hmem B.m_l₂ hm2]
 
-/-- Every `ShadowConfig` is satisfiable (`LMNV25` invariant (a)). -/
+/-- Every `ShadowConfig` is satisfiable (`FLMNV25` invariant (a)). -/
 theorem ShadowConfig.satisfiable {n : Nat} {cnf : CNF n} {s : Nat}
     {OM : OnlineMatching cnf s 2} (D : ShadowConfig cnf s OM) :
     ∃ a : Assignment n, D.satisfies a := by
@@ -1377,7 +1377,7 @@ private theorem ShadowBlock.halfBlock_eval_imp {n : Nat} {cnf : CNF n} (B₁ : S
       Bool.or_false, Bool.false_eq_true, ↓reduceIte, Bool.and_eq_true, Bool.or_eq_true] at hev ⊢ <;>
     tauto
 
-/-- **Shadow-Configuration Locality Lemma (`LMNV25 Lemma 3.6`):**
+/-- **Shadow-Configuration Locality Lemma (`FLMNV25 Lemma 3.6`):**
 If `D` implies `cfg`, then there exists a compressed `D'` using a subset of `D`'s edges
 (`D'.edgeFinset ⊆ D.edgeFinset`, hence `OM.mem D'.edgeFinset`) that still implies `cfg` and
 satisfies `D'.blocks.length ≤ 2 * cfgPCRMonomialSpace cfg`. -/
@@ -1799,7 +1799,7 @@ private theorem onlineMatching_pick_two_lits {n : Nat} {cnf : CNF n} {s : Nat}
   refine ⟨l₁, l₂, hl₁_mem, hl₂_mem, hv₁₂, hv₁_fresh, hv₂_L, hL₂, ?_⟩
   rw [Finset.card_insert_of_notMem hnin₂, hL₁_card]
 
-/-- **Online-Matching → Linear `PCR` Monomial-Space Lower Bound (`LMNV25 Theorem 3.2` / `ABRW02`):**
+/-- **Online-Matching → Linear `PCR` Monomial-Space Lower Bound (`FLMNV25 Theorem 3.2` / `ABRW02`):**
 If the clause-variable incidence graph of `cnf` admits an `(s, 2)`-online matching, then over EVERY
 field `[Field F]`, every `PCRSpaceProof F cnf` requires `s / 8 < pcrMonomialSpace π`. -/
 theorem pcr_online_matching_monomial_space_lb {F : Type} [Field F] {n : Nat} {cnf : CNF n}
@@ -2214,7 +2214,7 @@ theorem pcr_online_matching_monomial_space_lb {F : Type} [Field F] {n : Nat} {cn
   rw [← eval₂Hom_sparsePolyToMvPoly (RingHom.id F), hp_one, map_one] at hev
   exact one_ne_zero hev
 
-/-- **Bipartite Expander → Linear `PCR` Monomial-Space Lower Bound (`LMNV25 Corollary 3.4`):**
+/-- **Bipartite Expander → Linear `PCR` Monomial-Space Lower Bound (`FLMNV25 Corollary 3.4`):**
 Every `(2 * s, 2 + delta)`-bipartite expander (`1 ≤ delta`) requires `(delta * s) / 8 < pcrMonomialSpace π`
 over EVERY field `[Field F]`. -/
 theorem pcr_bipartite_expander_monomial_space_lb {F : Type} [Field F] {n : Nat} {cnf : CNF n}

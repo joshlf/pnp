@@ -1,5 +1,5 @@
 {
-  "verified_at_utc": "2026-11-29T20:39:21.382100+00:00",
+  "verified_at_utc": "2026-11-29T21:54:05.108376+00:00",
   "command": "./scripts/check.sh",
   "proof_inputs_sha256": {
     "PNP.lean": "e76ce3a60dace35004b54f80d8682fed4829cd22e8c1f29975a52af5bef1e953",
@@ -33,7 +33,7 @@
     "PNP/AlgebraicNaturalProofsCore.lean": "c61e63f70a49f081e06f72d78433269fc55888a48cbc94f0a251690f90f98c09",
     "PNP/AlgebraicPCRVerifier.lean": "cc32a915ef13ed5428194d345182509483c0cb41abd9fa8d5885bb3f7f168d0a",
     "PNP/AlgebraicProofCore.lean": "8df4a50ad2219d1477bbc564bd8d52f5578a566f9fd789f3d17b5a30bbc45c1f",
-    "PNP/AlgebraicProofSimulations.lean": "74b8a8c9b3dfa9fcf6d12a34fc9f359133fb3782f88f6fcfb0042646e93583bf",
+    "PNP/AlgebraicProofSimulations.lean": "51323eb21999a16550018241bfa69bca13294f51137480701b44d85a6c5a8e63",
     "PNP/AlgebraicProofVerifiers.lean": "616d5f8f359782c7056772a7e64d426ce9b1f7276bab6e2e46f2c9f887d91add",
     "PNP/AlgebraicVsSemiAlgebraicSpaceAtlas.lean": "b95df9a65f8404ac38f625c4996bb1c249005f622b2639a834a330da1043fa8e",
     "PNP/AlgebrizationBarrier.lean": "fb0080659bc18138acaa2c065e8120ac9b62d6193604bb06d01c845f80e328b5",
@@ -371,7 +371,7 @@
     "PNP/ModularFregeHierarchy.lean": "b4b7cdccfa2258e3bb18f23b558907cbe2d1cb7b397f37242553d62aae2c5fb6",
     "PNP/ModularFregeParisWilkie.lean": "0bb8d69296de0d8978417e59ac7e0902a47f227fff14ad0624275eacab00b5d2",
     "PNP/ModularFregeRefutations.lean": "7eb879c1c818fcad2259aec93df41b401c69409af615691f0d16c3bab1d9a755",
-    "PNP/ModularFregeSeparations.lean": "b45232713a5129fce445643951defed9e087eb4d8c57f2907732899e053247e5",
+    "PNP/ModularFregeSeparations.lean": "d8572a520a4a9b1d73d1bb48c68d6a8e39ea148d8bc87a1d24e35da9248a115b",
     "PNP/ModularFregeTranslation.lean": "22a7ee5023877ff3fd50cf7882f9826987c185b6598e69d82fcad0d6415520a2",
     "PNP/ModularFregeXorFlatCore.lean": "f950ba17dbef4f69ca19e9d409bbe0e8f27f4adbf638e52bd4e836586c3fcba6",
     "PNP/MonotoneAlgebraicCore.lean": "1cee87867334370712ada1a8a5ffbb55f91cf53b8844552862619227630c6c5a",
@@ -453,7 +453,7 @@
     "PNP/OracleTapePrimitive.lean": "012a77d5e743daa517caf72592dc3cd6a9442c0abccb3187028873f930967653",
     "PNP/OracleTrigger.lean": "2b668719ff236aa4f31eb85e363d4a49161d1ef1e09d807979c85c1a77068d42",
     "PNP/OrderingPrincipleSeparation.lean": "cccb403c1c0399550ddd990476651741d70bc998f67b5270f8acbff8af584dc0",
-    "PNP/PCRShadowLocalityAndMatching.lean": "1421e0e2b369d08cedbaae00981ffd0c201241c5c4e96876994a84150cc99fe9",
+    "PNP/PCRShadowLocalityAndMatching.lean": "e98a58cddec030bacbb2559a56d86b141fc463e249abe048e41806fed75e92e8",
     "PNP/PRSimulatesInER.lean": "ba3e71f5b367f9a8f72a98065dec45490c1bd0b2402b2129355518ec100ba410",
     "PNP/PRWithoutNewVarsEquiv.lean": "7d0426c2c1d33b0d6f31977acf6a139536c714c9462ace9c7fda7593112b281d",
     "PNP/PV1BoundedArithmetic.lean": "40724f5c0c871d75ac80ff9779fda0e9f983c131dee304af5a4c1f8b9a291f2d",

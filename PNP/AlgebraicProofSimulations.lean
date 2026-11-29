@@ -73,6 +73,87 @@ private theorem pcrClausePoly_append {R : Type} [CommRing R] {n : Nat} (c₁ c�
     pcrClausePoly R (c₁ ++ c₂) = pcrClausePoly R c₁ * pcrClausePoly R c₂ := by
   simp [pcrClausePoly, List.map_append, List.prod_append]
 
+private theorem mem_map_sum_le {α : Type*} (f : α → Nat) {x : α} {xs : List α}
+    (hx : x ∈ xs) : f x ≤ (xs.map f).sum := by
+  induction xs with
+  | nil => cases hx
+  | cons y ys ih =>
+      rw [List.map_cons, List.sum_cons]
+      rcases List.mem_cons.mp hx with rfl | htl
+      · exact Nat.le_add_right _ _
+      · exact le_trans (ih htl) (Nat.le_add_left _ _)
+
+private theorem list_map_sum_le_mul {α : Type*} (f : α → Nat) (K : Nat) (xs : List α)
+    (h : ∀ x ∈ xs, f x ≤ K) : (xs.map f).sum ≤ xs.length * K := by
+  induction xs with
+  | nil => simp
+  | cons y ys ih =>
+      rw [List.map_cons, List.sum_cons, List.length_cons, Nat.succ_mul, Nat.add_comm (ys.length * K) K]
+      exact Nat.add_le_add (h y List.mem_cons_self) (ih fun z hz => h z (List.mem_cons_of_mem y hz))
+
+private theorem list_sum_map_mul_right {α : Type*} (xs : List α) (f : α → Nat) (c : Nat) :
+    c * (xs.map f).sum = (xs.map fun x => f x * c).sum := by
+  induction xs with
+  | nil => simp
+  | cons x xs ih =>
+      rw [List.map_cons, List.sum_cons, Nat.mul_add, ih, List.map_cons, List.sum_cons, Nat.mul_comm c (f x)]
+
+private theorem list_map_sum_le_of_le {α : Type*} (xs : List α) (f g : α → Nat)
+    (hfg : ∀ x ∈ xs, f x ≤ g x) : (xs.map f).sum ≤ (xs.map g).sum := by
+  induction xs with
+  | nil => simp
+  | cons x xs ih =>
+      simp only [List.map_cons, List.sum_cons]
+      exact Nat.add_le_add (hfg x List.mem_cons_self) (ih fun y hy => hfg y (List.mem_cons_of_mem x hy))
+
+private theorem list_filter_split_length {α : Type*} (xs : List α) (p : α → Bool) :
+    xs.length = (xs.filter p).length + (xs.filter fun x => !p x).length := by
+  induction xs with
+  | nil => simp
+  | cons x xs ih =>
+      rw [List.length_cons, List.filter_cons, List.filter_cons]
+      cases p x <;> simp <;> omega
+
+private theorem list_getD_append_left {α : Type*} (d : α) {xs ys : List α} {k : Nat}
+    (hk : k < xs.length) : (xs ++ ys).getD k d = xs.getD k d := by
+  rw [List.getD_eq_getElem?_getD, List.getElem?_append_left hk, ← List.getD_eq_getElem?_getD]
+
+private theorem list_getD_append_cons {α : Type*} (d : α) (xs : List α) (y : α) (ys : List α) :
+    (xs ++ y :: ys).getD xs.length d = y := by
+  rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (le_refl _),
+    Nat.sub_self, List.getElem?_cons_zero, Option.getD_some]
+
+private theorem list_getD_append_cons_succ {α : Type*} (d : α) (xs : List α) (y z : α) (ys : List α) :
+    (xs ++ y :: z :: ys).getD (xs.length + 1) d = z := by
+  rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (Nat.le_succ _),
+    Nat.succ_sub (le_refl _), Nat.sub_self, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.getD_some]
+
+private theorem mv_support_neg {R : Type} [CommRing R] {σ : Type*} (p : MvPolynomial σ R) :
+    (-p).support = p.support := by
+  ext m; simp [MvPolynomial.mem_support_iff]
+
+private theorem polySize_neg {R : Type} [CommRing R] {n : Nat} (p : MvPolynomial (Fin n) R) :
+    polySize (-p) = polySize p := by
+  dsimp only [polySize]; rw [mv_support_neg]
+
+private theorem polyDeg_neg {R : Type} [CommRing R] {n : Nat} (p : MvPolynomial (Fin n) R) :
+    polyDeg (-p) = polyDeg p := by
+  dsimp only [polyDeg, MvPolynomial.totalDegree]; rw [mv_support_neg]
+
+private theorem emitTermList_sum_eq {R : Type} [CommRing R] {n : Nat}
+    (q b : MvPolynomial (Fin n) R) :
+    (q.support.toList.map fun μ => MvPolynomial.monomial μ (q.coeff μ) * b).sum = q * b := by
+  have htoList : (q.support.toList.map fun μ => MvPolynomial.monomial μ (q.coeff μ) * b).sum =
+      ∑ μ ∈ q.support, MvPolynomial.monomial μ (q.coeff μ) * b := by
+    dsimp only [Finset.toList]; rw [← Multiset.sum_coe, ← Multiset.map_coe, Multiset.coe_toList]; rfl
+  rw [htoList, ← Finset.sum_mul, ← MvPolynomial.as_sum q]
+
+private theorem clausePoly_append_snoc {R : Type} [CommRing R] {n : Nat}
+    (c₁ c₂ : Clause n) (l : Lit n) :
+    clausePoly R (c₁ ++ (c₂ ++ [l])) = clausePoly R (c₁ ++ c₂) * litPoly R l := by
+  rw [clausePoly_append c₁ (c₂ ++ [l]), clausePoly_append c₂ [l],
+    clausePoly_append c₁ c₂, show clausePoly R [l] = litPoly R l by simp [clausePoly], mul_assoc]
+
 private theorem clausePoly_filter_partition {R : Type} [CommRing R] {n : Nat}
     (p : Lit n → Bool) (c : Clause n) :
     clausePoly R c = clausePoly R (c.filter p) * clausePoly R (c.filter fun l => !(p l)) := by
@@ -340,6 +421,17 @@ private theorem verif_polySize_monomial_le {R : Type} [CommRing R] {m : Nat}
     rw [Finset.mem_singleton.mp (MvPolynomial.support_monomial_subset ha),
       Finset.mem_singleton.mp (MvPolynomial.support_monomial_subset hb)]
 
+private theorem polySize_boolAx_le {R : Type} [CommRing R] {n : Nat} (v : Fin n) :
+    polySize (MvPolynomial.X v ^ 2 - MvPolynomial.X v : MvPolynomial (Fin n) R) ≤ 2 := by
+  rw [sub_eq_add_neg]
+  refine le_trans (polySize_add_le _ _) ?_
+  have h1 := polySize_X_le (R := R) (n := n) v
+  have h2 : polySize (MvPolynomial.X v ^ 2 : MvPolynomial (Fin n) R) ≤ 1 := by
+    rw [MvPolynomial.X_pow_eq_monomial]; exact verif_polySize_monomial_le _ 1
+  have h3 : polySize (-MvPolynomial.X v : MvPolynomial (Fin n) R) ≤ 1 := by
+    rw [polySize_neg]; exact h1
+  omega
+
 private theorem verif_polySize_monomial_mul_le {R : Type} [CommRing R] {m : Nat}
     (μ : Fin m →₀ Nat) (r : R) (p : MvPolynomial (Fin m) R) :
     polySize (MvPolynomial.monomial μ r * p) ≤ polySize p := by
@@ -463,6 +555,148 @@ private noncomputable def verif_pcrEmitVarStep {R : Type} [CommRing R] {n : Nat}
       else
         verif_pcrEmitVarStep cnf v c_lt c_gt (done ++ [l]) todo curIdx nextIdx
 
+private theorem verif_pcrEmitVarStep_true_step {R : Type} [CommRing R] {n : Nat}
+    (cnf : CNF n) (c : Clause n) (v : Fin n) (c_lt c_gt done todo : Clause n) (l : Lit n)
+    (hlt_sz : polySize (clausePoly R c_lt) ≤ polySize (clausePoly R c))
+    (hdeg_lt : polyDeg (clausePoly R c_lt) ≤ c_lt.length) (M : Nat)
+    (hM_bd : 3 * polySize (clausePoly R c) * (c.length + 1) + 3 ≤ M)
+    (hdone_v : ∀ x ∈ done, x.var = v) (hlv : l.var = v) (hsign : l.sign = true)
+    (hdone_v' : ∀ x ∈ done ++ [l], x.var = v)
+    (hlen_sum : c_lt.length + done.length + (todo.length + 1) + c_gt.length ≤ c.length)
+    (acc : List (MvPolynomial (Fin (2 * n)) R)) (curIdx : Nat) (hcur : curIdx < acc.length)
+    (hacc : ∀ q ∈ acc, polySize q ≤ M)
+    (hcur_eq : acc.getD curIdx 0 =
+      pcToPcrHom R n (clausePoly R (c_lt ++ done)) * pcrClausePoly R (l :: todo ++ c_gt)) :
+    let axioms := pcrAxioms R cnf
+    let Q := pcToPcrHom R n (clausePoly R (c_lt ++ done)) * pcrClausePoly R (todo ++ c_gt)
+    let termRes := algCore_pcEmitTermList Q acc.length Q.support.toList (acc.length + 1) (acc.length + 2)
+    let nextCurIdx := acc.length + 2 + termRes.1.length
+    let acc3 := pcLinesAux axioms acc
+      ([.axiomStep (cnf.length + v.val), .lincomb 0 0 0 0] ++ termRes.1 ++
+        [.lincomb 1 curIdx (-1) termRes.2])
+    acc3.length = nextCurIdx + 1 ∧
+      (∀ q ∈ acc3, polySize q ≤ M) ∧
+      acc3.getD nextCurIdx 0 =
+        pcToPcrHom R n (clausePoly R (c_lt ++ (done ++ [l]))) * pcrClausePoly R (todo ++ c_gt) ∧
+      termRes.1.length + 3 ≤
+        polySize (clausePoly R c) * (c.length + 1) * (c.length + 2) + 3 := by
+  let Q := pcToPcrHom R n (clausePoly R (c_lt ++ done)) * pcrClausePoly R (todo ++ c_gt)
+  have hQ_sz : polySize Q ≤ polySize (clausePoly R c) * (c.length + 1) := by
+    obtain ⟨μ, hμ, _⟩ := verif_pcrClausePoly_monomial (R := R) (todo ++ c_gt)
+    dsimp only [Q]
+    rw [mul_comm (pcToPcrHom R n _), hμ]
+    refine le_trans (verif_polySize_monomial_mul_le μ 1 _) ?_
+    rw [polySize_pcToPcrHom, clausePoly_append]
+    refine le_trans (polySize_mul_le _ _) (Nat.mul_le_mul hlt_sz ?_)
+    exact le_trans (verif_polySize_clausePoly_sameVar v done hdone_v) (by omega)
+  have hQ_deg : polyDeg Q ≤ c.length := by
+    dsimp only [Q]
+    refine le_trans (verif_polyDeg_mul_le _ _) ?_
+    have hd1 : polyDeg (pcToPcrHom R n (clausePoly R (c_lt ++ done))) ≤ c_lt.length + done.length := by
+      dsimp only [pcToPcrHom]
+      refine le_trans (MvPolynomial.totalDegree_rename_le _ _) ?_
+      rw [clausePoly_append]
+      exact le_trans (verif_polyDeg_mul_le _ _) (Nat.add_le_add hdeg_lt (polyDeg_clausePoly_le R done))
+    have hd2 : polyDeg (pcrClausePoly R (todo ++ c_gt)) ≤ todo.length + c_gt.length := by
+      refine le_trans (verif_polyDeg_pcrClausePoly_le _) ?_
+      rw [List.length_append]
+    omega
+  let axioms := pcrAxioms R cnf
+  let acc1 := acc ++ [twinBoolAx R v, 0]
+  have hacc1_len : acc1.length = acc.length + 2 := by simp [acc1]
+  have hacc1_bd : ∀ q ∈ acc1, polySize q ≤ M := by
+    intro q hq
+    rcases List.mem_append.mp hq with hq0 | hq1
+    · exact hacc q hq0
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hq1
+      rcases hq1 with rfl | rfl
+      · have ht := verif_polySize_twinBoolAx_le (R := R) v
+        omega
+      · simp [polySize]
+  let termRes := algCore_pcEmitTermList Q acc.length Q.support.toList (acc.length + 1) (acc.length + 2)
+  have hterm := algCore_pcEmitTermList_spec axioms Q (twinBoolAx R v) acc.length c.length
+    hQ_deg Q.support.toList (fun μ hμ => Finset.mem_toList.mp hμ) acc1 (acc.length + 1) 0
+    (by omega) (by omega) (list_getD_append_cons 0 acc _ [0])
+    (list_getD_append_cons_succ 0 acc (twinBoolAx R v) 0 [])
+  rw [hacc1_len] at hterm
+  let acc2 := pcLinesAux axioms acc1 termRes.1
+  have hacc2_len : acc2.length = acc.length + 2 + termRes.1.length := by
+    rw [pcLinesAux_length_eq, hacc1_len, add_assoc]
+  have hacc2_bd : ∀ q ∈ acc2, polySize q ≤ M := by
+    intro q hq
+    rcases hterm.2.1 q hq with hq1 | ⟨t, hqt, ht_bd⟩
+    · exact hacc1_bd q hq1
+    · have h0_sz : polySize (0 : MvPolynomial (Fin (2 * n)) R) = 0 := by simp [polySize]
+      rw [h0_sz, zero_add, Finset.length_toList] at ht_bd
+      have htwin := verif_polySize_twinBoolAx_le (R := R) v
+      have ht3 : polySize t ≤ polySize Q * 3 := le_trans ht_bd (Nat.mul_le_mul_left _ htwin)
+      have hq_max : polySize q ≤ max 3 (polySize Q * 3) := le_trans hqt (max_le_max htwin ht3)
+      have hq_mul : polySize Q * 3 ≤ 3 * polySize (clausePoly R c) * (c.length + 1) := by
+        calc polySize Q * 3 = 3 * polySize Q := Nat.mul_comm _ _
+          _ ≤ 3 * (polySize (clausePoly R c) * (c.length + 1)) := Nat.mul_le_mul_left 3 hQ_sz
+          _ = 3 * polySize (clausePoly R c) * (c.length + 1) := (Nat.mul_assoc ..).symm
+      omega
+  have hterm_val : acc2.getD termRes.2 0 = Q * twinBoolAx R v := by
+    rw [hterm.2.2.2, zero_add, emitTermList_sum_eq]
+  have hcur_pres : acc2.getD curIdx 0 = Q * MvPolynomial.X (pcrVar v false) := by
+    rw [pcLinesAux_getD_lt axioms acc1 termRes.1 curIdx (by omega), list_getD_append_left 0 hcur, hcur_eq]
+    dsimp only [Q]
+    rw [List.cons_append, pcrClausePoly, List.map_cons, List.prod_cons]
+    simp only [pcrClausePoly, hlv, hsign, Bool.not_true]
+    ring
+  let nextPoly := pcToPcrHom R n (clausePoly R (c_lt ++ (done ++ [l]))) * pcrClausePoly R (todo ++ c_gt)
+  have hsub_eq : acc2.getD curIdx 0 + (-1 : R) • acc2.getD termRes.2 0 = nextPoly := by
+    rw [hcur_pres, hterm_val, neg_one_smul]
+    have hlit : pcToPcrHom R n (litPoly R l) = 1 - MvPolynomial.X (pcrVar v true) := by
+      simp [litPoly, hlv, hsign, pcToPcrHom]
+    dsimp only [nextPoly, Q, twinBoolAx]
+    rw [clausePoly_append_snoc c_lt done l, map_mul, hlit]
+    ring
+  have hacc3_eq : pcLinesAux axioms acc
+      ([.axiomStep (cnf.length + v.val), .lincomb 0 0 0 0] ++ termRes.1 ++
+        [.lincomb 1 curIdx (-1) termRes.2]) = acc2 ++ [nextPoly] := by
+    rw [pcLinesAux_append, pcLinesAux_append]
+    have hs0 : pcLinesAux axioms acc [.axiomStep (cnf.length + v.val), .lincomb 0 0 0 0] = acc1 := by
+      simp only [pcLinesAux, pcEvalStep, axioms]
+      rw [verif_pcrAxioms_twin]
+      simp [acc1]
+    rw [hs0]
+    change pcLinesAux axioms acc2 [.lincomb 1 curIdx (-1) termRes.2] = acc2 ++ [nextPoly]
+    simp only [pcLinesAux, pcEvalStep, one_smul]
+    rw [hsub_eq]
+  have hterm_len : termRes.1.length + 3 ≤
+      polySize (clausePoly R c) * (c.length + 1) * (c.length + 2) + 3 := by
+    have h1 := hterm.1
+    rw [hacc2_len, Finset.length_toList] at h1
+    have hmul := Nat.mul_le_mul_right (c.length + 2) hQ_sz
+    change Q.support.card * (c.length + 2) ≤
+      polySize (clausePoly R c) * (c.length + 1) * (c.length + 2) at hmul
+    omega
+  dsimp only
+  dsimp only [axioms, Q, termRes] at hacc3_eq hterm_len
+  rw [hacc3_eq]
+  refine ⟨by rw [List.length_append, List.length_singleton, hacc2_len], ?_, ?_, hterm_len⟩
+  · intro q hq
+    rcases List.mem_append.mp hq with h2 | h3
+    · exact hacc2_bd q h2
+    · rw [List.mem_singleton.mp h3]
+      obtain ⟨μ, hμ, _⟩ := verif_pcrClausePoly_monomial (R := R) (todo ++ c_gt)
+      dsimp only [nextPoly]
+      rw [mul_comm (pcToPcrHom R n _), hμ]
+      refine le_trans (verif_polySize_monomial_mul_le μ 1 _) ?_
+      rw [polySize_pcToPcrHom, clausePoly_append]
+      refine le_trans (polySize_mul_le _ _) ?_
+      have hdn1 := verif_polySize_clausePoly_sameVar (R := R) v (done ++ [l]) hdone_v'
+      have hdl : (done ++ [l]).length + 1 ≤ c.length + 1 := by simp; omega
+      have hmul_bd := Nat.mul_le_mul hlt_sz (le_trans hdn1 hdl)
+      have hmul3 : polySize (clausePoly R c) * (c.length + 1) ≤
+          3 * polySize (clausePoly R c) * (c.length + 1) := by
+        rw [Nat.mul_assoc]
+        exact Nat.le_mul_of_pos_left _ (by decide)
+      omega
+  · rw [← hacc2_len]
+    exact list_getD_append_cons 0 acc2 nextPoly []
+
 private theorem verif_pcrEmitVarStep_spec {R : Type} [CommRing R] {n : Nat}
     (cnf : CNF n) (c : Clause n) (v : Fin n) (c_lt c_gt : Clause n)
     (hlt_sz : polySize (clausePoly R c_lt) ≤ polySize (clausePoly R c))
@@ -506,193 +740,33 @@ private theorem verif_pcrEmitVarStep_spec {R : Type} [CommRing R] {n : Nat}
         rw [List.length_cons] at hlen_sum
         omega
       by_cases hsign : l.sign = true
-      · let Q := pcToPcrHom R n (clausePoly R (c_lt ++ done)) * pcrClausePoly R (todo ++ c_gt)
-        have hQ_sz : polySize Q ≤ polySize (clausePoly R c) * (c.length + 1) := by
-          obtain ⟨μ, hμ, _⟩ := verif_pcrClausePoly_monomial (R := R) (todo ++ c_gt)
-          dsimp only [Q]
-          rw [mul_comm (pcToPcrHom R n _), hμ]
-          refine le_trans (verif_polySize_monomial_mul_le μ 1 _) ?_
-          rw [polySize_pcToPcrHom, clausePoly_append]
-          refine le_trans (polySize_mul_le _ _) ?_
-          refine Nat.mul_le_mul hlt_sz ?_
-          have hdl_le : done.length ≤ c.length := by
-            rw [List.length_cons] at hlen_sum; omega
-          exact le_trans (verif_polySize_clausePoly_sameVar v done hdone_v) (Nat.succ_le_succ hdl_le)
-        have hQ_deg : polyDeg Q ≤ c.length := by
-          dsimp only [Q]
-          refine le_trans (verif_polyDeg_mul_le _ _) ?_
-          have hd1 : polyDeg (pcToPcrHom R n (clausePoly R (c_lt ++ done))) ≤ c_lt.length + done.length := by
-            dsimp only [pcToPcrHom]
-            refine le_trans (MvPolynomial.totalDegree_rename_le _ _) ?_
-            rw [clausePoly_append]
-            refine le_trans (verif_polyDeg_mul_le _ _) ?_
-            exact Nat.add_le_add hdeg_lt (polyDeg_clausePoly_le R done)
-          have hd2 : polyDeg (pcrClausePoly R (todo ++ c_gt)) ≤ todo.length + c_gt.length := by
-            refine le_trans (verif_polyDeg_pcrClausePoly_le _) ?_
-            rw [List.length_append]
-          rw [List.length_cons] at hlen_sum
-          omega
-        let axioms := pcrAxioms R cnf
-        let acc1 := acc ++ [twinBoolAx R v, 0]
-        have hacc1_len : acc1.length = acc.length + 2 := by simp [acc1]
-        have hacc1_bd : ∀ q ∈ acc1, polySize q ≤ M := by
-          intro q hq
-          rcases List.mem_append.mp hq with hq0 | hq1
-          · exact hacc q hq0
-          · simp only [List.mem_cons, List.not_mem_nil, or_false] at hq1
-            rcases hq1 with rfl | rfl
-            · have ht := verif_polySize_twinBoolAx_le (R := R) v; omega
-            · simp [polySize]
-        let axTwinIdx := acc.length
-        let zeroIdx := acc.length + 1
-        have hax_lt : axTwinIdx < acc1.length := by dsimp only [axTwinIdx]; omega
-        have hzero_lt : zeroIdx < acc1.length := by dsimp only [zeroIdx]; omega
-        have hax_eq : acc1.getD axTwinIdx 0 = twinBoolAx R v := by
-          rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (le_refl _),
-            Nat.sub_self, List.getElem?_cons_zero, Option.getD_some]
-        have hzero_eq : acc1.getD zeroIdx 0 = 0 := by
-          rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by omega),
-            show zeroIdx - acc.length = 1 by dsimp only [zeroIdx]; omega]
-          rfl
-        let termRes := algCore_pcEmitTermList Q axTwinIdx Q.support.toList zeroIdx (acc.length + 2)
-        have hterm := algCore_pcEmitTermList_spec axioms Q (twinBoolAx R v) axTwinIdx c.length
-          hQ_deg Q.support.toList (fun μ hμ => Finset.mem_toList.mp hμ) acc1 zeroIdx 0
-          hax_lt hzero_lt hax_eq hzero_eq
-        rw [hacc1_len] at hterm
-        let acc2 := pcLinesAux axioms acc1 termRes.1
-        have hacc2_len : acc2.length = acc.length + 2 + termRes.1.length := by
-          rw [pcLinesAux_length_eq, hacc1_len, add_assoc]
-        have hacc2_bd : ∀ q ∈ acc2, polySize q ≤ M := by
-          intro q hq
-          rcases hterm.2.1 q hq with hq1 | ⟨t, hqt, ht_bd⟩
-          · exact hacc1_bd q hq1
-          · have h0_sz : polySize (0 : MvPolynomial (Fin (2 * n)) R) = 0 := by simp [polySize]
-            rw [h0_sz, zero_add, Finset.length_toList] at ht_bd
-            have htwin := verif_polySize_twinBoolAx_le (R := R) v
-            have ht3 : polySize t ≤ polySize Q * 3 := le_trans ht_bd (Nat.mul_le_mul_left _ htwin)
-            have hq_max : polySize q ≤ max 3 (polySize Q * 3) :=
-              le_trans hqt (max_le_max htwin ht3)
-            have hq_mul : polySize Q * 3 ≤ 3 * polySize (clausePoly R c) * (c.length + 1) := by
-              calc polySize Q * 3 = 3 * polySize Q := Nat.mul_comm _ _
-                _ ≤ 3 * (polySize (clausePoly R c) * (c.length + 1)) := Nat.mul_le_mul_left 3 hQ_sz
-                _ = 3 * polySize (clausePoly R c) * (c.length + 1) := (Nat.mul_assoc ..).symm
-            omega
-        have hterm_val : acc2.getD termRes.2 0 = Q * twinBoolAx R v := by
-          have htoList :
-              (Q.support.toList.map fun μ =>
-                MvPolynomial.monomial μ (Q.coeff μ) * twinBoolAx R v).sum =
-              ∑ μ ∈ Q.support, MvPolynomial.monomial μ (Q.coeff μ) * twinBoolAx R v := by
-            dsimp only [Finset.toList]
-            rw [← Multiset.sum_coe, ← Multiset.map_coe, Multiset.coe_toList]
-            rfl
-          rw [hterm.2.2.2, zero_add, htoList, ← Finset.sum_mul, ← MvPolynomial.as_sum Q]
-        have hcur_pres : acc2.getD curIdx 0 = Q * MvPolynomial.X (pcrVar v false) := by
-          have hcur1 : acc1.getD curIdx 0 = acc.getD curIdx 0 := by
-            rw [List.getD_eq_getElem?_getD, List.getElem?_append_left hcur, ← List.getD_eq_getElem?_getD]
-          rw [pcLinesAux_getD_lt axioms acc1 termRes.1 curIdx (by omega), hcur1, hcur_eq]
-          dsimp only [Q]
-          rw [List.cons_append, pcrClausePoly, List.map_cons, List.prod_cons]
-          simp only [pcrClausePoly, hlv, hsign, Bool.not_true]
-          ring
-        let nextCurIdx := acc.length + 2 + termRes.1.length
-        let nextPoly := pcToPcrHom R n (clausePoly R (c_lt ++ (done ++ [l]))) *
-          pcrClausePoly R (todo ++ c_gt)
-        have hsub_eq : acc2.getD curIdx 0 + (-1 : R) • acc2.getD termRes.2 0 = nextPoly := by
-          rw [hcur_pres, hterm_val, neg_one_smul]
-          have hlit : pcToPcrHom R n (litPoly R l) = 1 - MvPolynomial.X (pcrVar v true) := by
-            simp [litPoly, hlv, hsign, pcToPcrHom]
-          have hc1 : clausePoly R (c_lt ++ (done ++ [l])) =
-              clausePoly R (c_lt ++ done) * litPoly R l := by
-            rw [clausePoly_append c_lt (done ++ [l]), clausePoly_append done [l],
-              clausePoly_append c_lt done, show clausePoly R [l] = litPoly R l by simp [clausePoly]]
-            ring
-          dsimp only [nextPoly, Q, twinBoolAx]
-          rw [hc1, map_mul, hlit]
-          ring
-        let acc3 := acc2 ++ [nextPoly]
-        have hacc3_len : acc3.length = nextCurIdx + 1 := by
-          dsimp only [acc3, nextCurIdx]; rw [List.length_append, List.length_singleton, hacc2_len]
-        have hacc3_bd : ∀ q ∈ acc3, polySize q ≤ M := by
-          intro q hq
-          rcases List.mem_append.mp hq with h2 | h3
-          · exact hacc2_bd q h2
-          · rw [List.mem_singleton.mp h3]
-            obtain ⟨μ, hμ, _⟩ := verif_pcrClausePoly_monomial (R := R) (todo ++ c_gt)
-            dsimp only [nextPoly]
-            rw [mul_comm (pcToPcrHom R n _), hμ]
-            refine le_trans (verif_polySize_monomial_mul_le μ 1 _) ?_
-            rw [polySize_pcToPcrHom, clausePoly_append]
-            refine le_trans (polySize_mul_le _ _) ?_
-            have hdn1 := verif_polySize_clausePoly_sameVar (R := R) v (done ++ [l]) hdone_v'
-            have hdl : (done ++ [l]).length + 1 ≤ c.length + 1 := by
-              have : (done ++ [l]).length = done.length + 1 := by simp
-              rw [List.length_cons] at hlen_sum
-              omega
-            have hmul_bd : polySize (clausePoly R c_lt) * polySize (clausePoly R (done ++ [l])) ≤
-                polySize (clausePoly R c) * (c.length + 1) :=
-              Nat.mul_le_mul hlt_sz (le_trans hdn1 hdl)
-            have hmul3 : polySize (clausePoly R c) * (c.length + 1) ≤
-                3 * polySize (clausePoly R c) * (c.length + 1) := by
-              rw [Nat.mul_assoc]
-              exact Nat.le_mul_of_pos_left _ (by decide)
-            omega
-        have hacc3_get : acc3.getD nextCurIdx 0 = nextPoly := by
-          dsimp only [acc3, nextCurIdx]
-          rw [← hacc2_len, List.getD_eq_getElem?_getD, List.getElem?_append_right (le_refl _),
-            Nat.sub_self, List.getElem?_cons_zero, Option.getD_some]
-        have hrec := ih (done ++ [l]) hdone_v' htodo_v' hlen' acc3 nextCurIdx (by omega) hacc3_bd hacc3_get
+      · have hs := verif_pcrEmitVarStep_true_step cnf c v c_lt c_gt done todo l hlt_sz hdeg_lt M hM_bd
+          hdone_v hlv hsign hdone_v' (by rw [List.length_cons] at hlen_sum; exact hlen_sum) acc curIdx hcur hacc
+          (by simpa [List.cons_append] using hcur_eq)
+        dsimp only at hs
+        have hrec := ih (done ++ [l]) hdone_v' htodo_v' hlen' _ _
+          (by rw [hs.1]; omega) hs.2.1 hs.2.2.1
         dsimp only [verif_pcrEmitVarStep]
         simp only [hsign, ↓reduceIte]
-        have heq_step : pcLinesAux axioms acc
-            (([.axiomStep (cnf.length + v.val), .lincomb 0 0 0 0] ++ termRes.1 ++
-              [.lincomb 1 curIdx (-1) termRes.2]) ++
-              (verif_pcrEmitVarStep cnf v c_lt c_gt (done ++ [l]) todo nextCurIdx
-                acc3.length).1) =
-            pcLinesAux axioms acc3
-              (verif_pcrEmitVarStep cnf v c_lt c_gt (done ++ [l]) todo nextCurIdx
-                acc3.length).1 := by
-          rw [pcLinesAux_append, pcLinesAux_append, pcLinesAux_append]
-          have hs0 : pcLinesAux axioms acc [.axiomStep (cnf.length + v.val), .lincomb 0 0 0 0] = acc1 := by
-            simp only [pcLinesAux, pcEvalStep, axioms]
-            rw [verif_pcrAxioms_twin]
-            simp [acc1]
-          rw [hs0]
-          change pcLinesAux axioms (pcLinesAux axioms acc2 [.lincomb 1 curIdx (-1) termRes.2]) _ = _
-          have hs3 : pcLinesAux axioms acc2 [.lincomb 1 curIdx (-1) termRes.2] = acc3 := by
-            simp only [pcLinesAux, pcEvalStep, one_smul]
-            rw [hsub_eq]
-          rw [hs3]
-        have hlen_nx : nextCurIdx + 1 = acc3.length := hacc3_len.symm
-        rw [hlen_nx, heq_step]
-        have hterm_len : termRes.1.length ≤ polySize Q * (c.length + 2) := by
-          have h1 := hterm.1
-          rw [hacc2_len, Finset.length_toList] at h1
-          dsimp only [polySize]
-          omega
-        have hstep_len : 2 + termRes.1.length + 1 ≤
-            polySize (clausePoly R c) * (c.length + 1) * (c.length + 2) + 3 := by
-          have := Nat.mul_le_mul_right (c.length + 2) hQ_sz
-          omega
+        rw [pcLinesAux_append, ← hs.1]
         refine ⟨?_, hrec.2.1, hrec.2.2.1, ?_⟩
         · have h1 := hrec.1
+          have h4 := hs.2.2.2
+          rw [hs.1] at h1
           rw [List.length_cons, Nat.succ_mul todo.length _]
-          dsimp only [nextCurIdx, axioms] at h1 ⊢
           omega
-        · rw [hrec.2.2.2]; simp [List.append_assoc]
+        · rw [hrec.2.2.2]
+          simp [List.append_assoc]
       · have hsign_f : l.sign = false := Bool.eq_false_iff.mpr hsign
         have hcur_next : acc.getD curIdx 0 =
             pcToPcrHom R n (clausePoly R (c_lt ++ (done ++ [l]))) * pcrClausePoly R (todo ++ c_gt) := by
-          have hc1 : clausePoly R (c_lt ++ (done ++ [l])) =
-              clausePoly R (c_lt ++ done) * litPoly R l := by
-            rw [clausePoly_append c_lt (done ++ [l]), clausePoly_append done [l],
-              clausePoly_append c_lt done, show clausePoly R [l] = litPoly R l by simp [clausePoly]]
-            ring
           have hx : pcToPcrHom R n (MvPolynomial.X l.var) = MvPolynomial.X (pcrVar v true) := by
             simp [pcToPcrHom, hlv]
           have hpcr_cons : pcrClausePoly R (l :: (todo ++ c_gt)) =
               MvPolynomial.X (pcrVar v true) * pcrClausePoly R (todo ++ c_gt) := by
             simp [pcrClausePoly, hlv, hsign_f]
-          rw [hcur_eq, hc1, map_mul, show litPoly R l = MvPolynomial.X l.var by simp [litPoly, hsign_f],
+          rw [hcur_eq, clausePoly_append_snoc c_lt done l, map_mul,
+            show litPoly R l = MvPolynomial.X l.var by simp [litPoly, hsign_f],
             hx, List.cons_append, hpcr_cons]
           ring
         have hrec := ih (done ++ [l]) hdone_v' htodo_v' hlen' acc curIdx hcur hacc hcur_next
@@ -764,15 +838,7 @@ private theorem pcrClausePoly_filter_ge_split {R : Type} [CommRing R] {n : Nat}
       exact ⟨fun h => by rw [h] at hge1; change k + 1 ≤ k at hge1; omega, by omega⟩
   have hpart := pcrClausePoly_filter_partition (R := R) (fun l => decide (l.var == v)) cge
   rw [hf1, hf2] at hpart
-  have hlen : ∀ (xs : Clause n) (p : Lit n → Bool), xs.length =
-      (xs.filter p).length + (xs.filter fun l => !p l).length := by
-    intro xs p
-    induction xs with
-    | nil => simp
-    | cons x xs ih =>
-        rw [List.length_cons, List.filter_cons, List.filter_cons]
-        cases p x <;> simp <;> omega
-  have hlen_cge := hlen cge (fun l => decide (l.var == v))
+  have hlen_cge := list_filter_split_length cge (fun l => decide (l.var == v))
   rw [hf1, hf2] at hlen_cge
   exact ⟨by rw [hpart, pcrClausePoly_append], hlen_cge⟩
 
@@ -840,21 +906,14 @@ private theorem verif_pcrEmitClauseVars_spec {R : Type} [CommRing R] [Nontrivial
         simpa [c_v, beq_iff_eq] using (List.mem_filter.mp hl).2
       have hpart_ge := pcrClausePoly_filter_ge_split (R := R) c hk
       have hlen_sum : c_lt.length + ([] : Clause n).length + c_v.length + c_gt.length ≤ c.length := by
-        have hsum_k : c_lt.length + (c.filter fun l => decide (k ≤ l.var.val)).length = c.length := by
-          have hsub : ∀ (xs : Clause n), xs.length =
-              (xs.filter fun l => decide (l.var.val < k)).length +
-                (xs.filter fun l => decide (k ≤ l.var.val)).length := by
-            intro xs
-            induction xs with
-            | nil => simp
-            | cons x xs ihx =>
-                rw [List.length_cons, List.filter_cons, List.filter_cons]
-                by_cases hlt : x.var.val < k
-                · have hge : ¬ (k ≤ x.var.val) := by omega
-                  simp [hlt, hge]; omega
-                · have hge : k ≤ x.var.val := by omega
-                  simp [hlt, hge]; omega
-          exact (hsub c).symm
+        have hnot : (fun l : Lit n => !decide (l.var.val < k)) = fun l : Lit n => decide (k ≤ l.var.val) := by
+          funext l
+          by_cases h : l.var.val < k
+          · simp [h, not_le.mpr h]
+          · simp [h, not_lt.mp h]
+        have hsum_k := list_filter_split_length c (fun l : Lit n => decide (l.var.val < k))
+        rw [hnot] at hsum_k
+        change c.length = c_lt.length + (c.filter fun l => decide (k ≤ l.var.val)).length at hsum_k
         have hge_len := hpart_ge.2
         change (c.filter fun l => decide (k ≤ l.var.val)).length = c_v.length + c_gt.length at hge_len
         rw [List.length_nil]
@@ -940,8 +999,7 @@ private theorem verif_pcrEmitClause_spec {R : Type} [CommRing R] [Nontrivial R] 
       rw [List.filter_eq_self]; intro l _; simp
     rw [hf0, hf_all]
     simp only [clausePoly, List.map_nil, List.prod_nil, map_one, one_mul]
-    rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (le_refl _),
-      Nat.sub_self, List.getElem?_cons_zero, Option.getD_some]
+    exact list_getD_append_cons 0 acc _ []
   have hs := verif_pcrEmitClauseVars_spec cnf c M hM_bd n (le_refl n) acc1 acc.length
     hcur1 hacc1_bd hcur1_eq
   let s := verif_pcrEmitClauseVars (R := R) cnf c n acc.length (acc.length + 1)
@@ -985,16 +1043,15 @@ private theorem verif_pcrEmitClause_spec {R : Type} [CommRing R] [Nontrivial R] 
     · dsimp only [acc2] at h2; rw [hs_rw] at h2; exact hs.2.1 q h2
     · rw [List.mem_singleton.mp hlast_m, polySize_pcToPcrHom]
       have h1 : polySize (clausePoly R c) ≤ 3 * polySize (clausePoly R c) * (c.length + 1) := by
-        calc polySize (clausePoly R c) = 1 * polySize (clausePoly R c) * 1 := by ring
-          _ ≤ 3 * polySize (clausePoly R c) * (c.length + 1) :=
-              Nat.mul_le_mul (Nat.mul_le_mul_right _ (by decide)) (Nat.succ_pos _)
+        rw [Nat.mul_comm 3, Nat.mul_assoc]
+        exact Nat.le_mul_of_pos_right _ (Nat.mul_pos (by decide) (Nat.succ_pos _))
       change polySize (clausePoly R cnf[j]) ≤ M
       dsimp only [c] at h1
       omega
   · rw [hres2_eq, hout_len]; omega
   · rw [hres2_eq, hout_len]; omega
-  · rw [hout_eq, hres2_eq, ← hacc2_len, List.getD_eq_getElem?_getD,
-      List.getElem?_append_right (le_refl _), Nat.sub_self, List.getElem?_cons_zero, Option.getD_some]
+  · rw [hout_eq, hres2_eq, ← hacc2_len]
+    exact list_getD_append_cons 0 acc2 _ []
 
 private noncomputable def pcrSimStep {R : Type} [CommRing R] {n : Nat}
     (cnf : CNF n) (prev : List (MvPolynomial (Fin n) R)) (accLen : Nat) (idxMap : List Nat) :
@@ -1024,6 +1081,65 @@ private noncomputable def pcrSimCompile {R : Type} [CommRing R] {n : Nat}
       let stepPair := pcrSimStep cnf prev accLen idxMap s
       stepPair.1 ++ pcrSimCompile cnf (prev ++ [p_s]) (accLen + stepPair.1.length)
         (idxMap ++ [stepPair.2]) ss
+
+private theorem pcr_sim_zero_step {R : Type} [CommRing R] {n : Nat}
+    {cnf : CNF n} {pcrAcc : List (MvPolynomial (Fin (2 * n)) R)} {K StepCap : Nat}
+    {stepPair : List (PCStep R (2 * n)) × Nat} {p_s : MvPolynomial (Fin n) R}
+    (hbd : ∀ q ∈ pcrAcc, polySize q ≤ K)
+    (hstep1 : stepPair.1 = [.lincomb 0 0 0 0]) (hstep2 : stepPair.2 = pcrAcc.length)
+    (hps0 : p_s = 0) :
+    let pcrAcc1 := pcLinesAux (pcrAxioms R cnf) pcrAcc stepPair.1
+    ∃ stepTail : List (MvPolynomial (Fin (2 * n)) R),
+      pcrAcc1 = pcrAcc ++ stepTail ∧
+      (stepTail.map polySize).sum ≤ StepCap * K * polySize p_s ∧
+      (∀ q ∈ pcrAcc1, polySize q ≤ K) ∧
+      stepPair.2 < pcrAcc1.length ∧
+      pcrAcc1.getD stepPair.2 0 = pcToPcrHom R n p_s ∧
+      pcrAcc1.getLast? = some (pcToPcrHom R n p_s) := by
+  have hpcr1_eq : pcLinesAux (pcrAxioms R cnf) pcrAcc stepPair.1 = pcrAcc ++ [0] := by
+    rw [hstep1]; simp only [pcLinesAux, pcEvalStep, zero_smul, add_zero]
+  refine ⟨[0], hpcr1_eq, by simp [polySize], ?_, ?_, ?_, ?_⟩
+  · intro q hq
+    rw [hpcr1_eq, List.mem_append, List.mem_singleton] at hq
+    rcases hq with h0 | rfl
+    · exact hbd q h0
+    · simp [polySize]
+  · rw [hstep2, hpcr1_eq, List.length_append, List.length_singleton]; omega
+  · rw [hstep2, hpcr1_eq, hps0, map_zero]
+    exact list_getD_append_cons 0 pcrAcc 0 []
+  · rw [hpcr1_eq, hps0, map_zero, List.getLast?_concat]
+
+private theorem pcr_sim_hom_step {R : Type} [CommRing R] {n : Nat}
+    {cnf : CNF n} {pcrAcc : List (MvPolynomial (Fin (2 * n)) R)} {K StepCap : Nat}
+    {stepPair : List (PCStep R (2 * n)) × Nat} {p_s : MvPolynomial (Fin n) R}
+    (hK1 : 1 ≤ K) (hStep1 : 1 ≤ StepCap)
+    (hbd : ∀ q ∈ pcrAcc, polySize q ≤ K)
+    (hpcr1_eq : pcLinesAux (pcrAxioms R cnf) pcrAcc stepPair.1 = pcrAcc ++ [pcToPcrHom R n p_s])
+    (hstep2 : stepPair.2 = pcrAcc.length)
+    (hq_sz : polySize p_s ≤ K) :
+    let pcrAcc1 := pcLinesAux (pcrAxioms R cnf) pcrAcc stepPair.1
+    ∃ stepTail : List (MvPolynomial (Fin (2 * n)) R),
+      pcrAcc1 = pcrAcc ++ stepTail ∧
+      (stepTail.map polySize).sum ≤ StepCap * K * polySize p_s ∧
+      (∀ q ∈ pcrAcc1, polySize q ≤ K) ∧
+      stepPair.2 < pcrAcc1.length ∧
+      pcrAcc1.getD stepPair.2 0 = pcToPcrHom R n p_s ∧
+      pcrAcc1.getLast? = some (pcToPcrHom R n p_s) := by
+  refine ⟨[pcToPcrHom R n p_s], hpcr1_eq, ?_, ?_, ?_, ?_, ?_⟩
+  · simp only [List.map_singleton, List.sum_singleton, polySize_pcToPcrHom]
+    calc polySize p_s = 1 * polySize p_s := (Nat.one_mul _).symm
+      _ ≤ (StepCap * K) * polySize p_s := Nat.mul_le_mul_right _ (Nat.mul_pos hStep1 hK1)
+  · intro q hq
+    rw [hpcr1_eq, List.mem_append, List.mem_singleton] at hq
+    rcases hq with h0 | rfl
+    · exact hbd q h0
+    · rw [polySize_pcToPcrHom]
+      exact hq_sz
+  · rw [hstep2, hpcr1_eq, List.length_append, List.length_singleton]
+    omega
+  · rw [hstep2, hpcr1_eq]
+    exact list_getD_append_cons 0 pcrAcc _ []
+  · rw [hpcr1_eq, List.getLast?_concat]
 
 private theorem pcrSimCompile_spec {R : Type} [CommRing R] [Nontrivial R] {n : Nat}
     (cnf : CNF n) (Pmax K StepCap : Nat)
@@ -1064,6 +1180,11 @@ private theorem pcrSimCompile_spec {R : Type} [CommRing R] [Nontrivial R] {n : N
       let pcrAcc1 := pcLinesAux (pcrAxioms R cnf) pcrAcc stepPair.1
       have hpcrAcc1_len : pcrAcc1.length = pcrAcc.length + stepPair.1.length :=
         pcLinesAux_length_eq _ _ _
+      have hPK : Pmax ≤ K := by
+        have h1 : Pmax ≤ 3 * Pmax * (cnfSize cnf + 1) := by
+          rw [Nat.mul_comm 3, Nat.mul_assoc]
+          exact Nat.le_mul_of_pos_right _ (Nat.mul_pos (by decide) (Nat.succ_pos _))
+        omega
       have hstep : ∃ stepTail : List (MvPolynomial (Fin (2 * n)) R),
           pcrAcc1 = pcrAcc ++ stepTail ∧
           (stepTail.map polySize).sum ≤ StepCap * K * polySize p_s ∧
@@ -1085,28 +1206,20 @@ private theorem pcrSimCompile_spec {R : Type} [CommRing R] [Nontrivial R] {n : N
                 rw [← hax_eq, ← hp_eq]
                 exact hp_s_bd
               by_cases hz : clausePoly R cnf[j] = 0
-              · have hps0 : p_s = 0 := by dsimp only [p_s, pcEvalStep]; rw [hax_eq, hz]
-                have hpcr1_eq : pcrAcc1 = pcrAcc ++ [0] := by
-                  dsimp only [pcrAcc1, stepPair, pcrSimStep]
-                  simp only [hj, hz, ↓reduceDIte, pcLinesAux, pcEvalStep, zero_smul, add_zero]
-                have hlen1 : stepPair.2 = pcrAcc.length := by
-                  dsimp only [stepPair, pcrSimStep]; simp only [hj, hz, ↓reduceDIte]
-                refine ⟨[0], hpcr1_eq, by simp [polySize], ?_, ?_, ?_, ?_⟩
-                · intro q hq
-                  rw [hpcr1_eq, List.mem_append, List.mem_singleton] at hq
-                  rcases hq with h0 | rfl
-                  · exact hbd q h0
-                  · simp [polySize]
-                · rw [hlen1, hpcr1_eq, List.length_append, List.length_singleton]; omega
-                · rw [hlen1, hpcr1_eq, hps0, map_zero, List.getD_eq_getElem?_getD,
-                    List.getElem?_append_right (le_refl _), Nat.sub_self,
-                    List.getElem?_cons_zero, Option.getD_some]
-                · rw [hpcr1_eq, hps0, map_zero, List.getLast?_concat]
+              · have hps0 : p_s = 0 := by
+                  dsimp only [p_s, pcEvalStep]
+                  rw [hax_eq, hz]
+                have hsp1 : stepPair.1 = [.lincomb 0 0 0 0] := by
+                  dsimp only [stepPair, pcrSimStep]
+                  simp only [hj, hz, ↓reduceDIte]
+                have hsp2 : stepPair.2 = pcrAcc.length := by
+                  dsimp only [stepPair, pcrSimStep]
+                  simp only [hj, hz, ↓reduceDIte]
+                exact pcr_sim_zero_step hbd hsp1 hsp2 hps0
               · have hM_bd : 3 * polySize (clausePoly R cnf[j]) * (cnf[j].length + 1) + 3 ≤ K := by
                   have h1 : 3 * polySize (clausePoly R cnf[j]) ≤ 3 * Pmax :=
                     Nat.mul_le_mul_left 3 hax_sz
-                  have h2 : cnf[j].length + 1 ≤ cnfSize cnf + 1 := by omega
-                  have h3 := Nat.mul_le_mul h1 h2
+                  have h3 := Nat.mul_le_mul h1 (show cnf[j].length + 1 ≤ cnfSize cnf + 1 by omega)
                   omega
                 have hemit := verif_pcrEmitClause_spec cnf hj K hM_bd pcrAcc hbd
                 have hpcr1_def : pcrAcc1 =
@@ -1126,21 +1239,11 @@ private theorem pcrSimCompile_spec {R : Type} [CommRing R] [Nontrivial R] {n : N
                       Pmax * (cnfSize cnf + 1) * (cnfSize cnf + 2) + 3 := by omega
                   have hmul2 := Nat.mul_le_mul hc_len hmul1
                   omega
-                have htail_sum : (stepTail.map polySize).sum ≤ stepTail.length * K := by
-                  have hgen : ∀ (xs : List (MvPolynomial (Fin (2 * n)) R)),
-                      (∀ q ∈ xs, polySize q ≤ K) → (xs.map polySize).sum ≤ xs.length * K := by
-                    intro xs hxs
-                    induction xs with
-                    | nil => simp
-                    | cons x xs ihx =>
-                        rw [List.map_cons, List.sum_cons, List.length_cons, Nat.succ_mul xs.length K]
-                        have hx := hxs x List.mem_cons_self
-                        have htl := ihx (fun y hy => hxs y (List.mem_cons_of_mem x hy))
-                        omega
-                  refine hgen stepTail fun q hq => hemit.2.1 q (by rw [htail_eq]; exact List.mem_append_right _ hq)
+                have htail_sum : (stepTail.map polySize).sum ≤ stepTail.length * K :=
+                  list_map_sum_le_mul polySize K stepTail fun q hq =>
+                    hemit.2.1 q (by rw [htail_eq]; exact List.mem_append_right _ hq)
                 have hnz_sz : 1 ≤ polySize (clausePoly R cnf[j]) := by
-                  dsimp only [polySize]
-                  exact Finset.card_pos.mpr (MvPolynomial.support_nonempty.mpr hz)
+                  dsimp only [polySize]; exact Finset.card_pos.mpr (MvPolynomial.support_nonempty.mpr hz)
                 have hsum_le : (stepTail.map polySize).sum ≤ StepCap * K * polySize (clausePoly R cnf[j]) := by
                   calc (stepTail.map polySize).sum ≤ stepTail.length * K := htail_sum
                     _ ≤ StepCap * K := Nat.mul_le_mul_right K htail_len_bd
@@ -1152,82 +1255,32 @@ private theorem pcrSimCompile_spec {R : Type} [CommRing R] [Nontrivial R] {n : N
                   hemit.2.2.2.2.2⟩
             · have hax_eq : axioms.getD j 0 = 0 := by
                 dsimp only [axioms]
-                rw [List.getD_eq_getElem?_getD, List.getElem?_map,
-                  List.getElem?_eq_none (by omega)]
-                rfl
+                rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_none (by omega)]; rfl
               have hps0 : p_s = 0 := by dsimp only [p_s, pcEvalStep]; rw [hax_eq]
-              have hpcr1_eq : pcrAcc1 = pcrAcc ++ [0] := by
-                dsimp only [pcrAcc1, stepPair, pcrSimStep]
-                simp only [hj, ↓reduceDIte, pcLinesAux, pcEvalStep, zero_smul, add_zero]
-              have hlen1 : stepPair.2 = pcrAcc.length := by
+              have hsp1 : stepPair.1 = [.lincomb 0 0 0 0] := by
                 dsimp only [stepPair, pcrSimStep]; simp only [hj, ↓reduceDIte]
-              refine ⟨[0], hpcr1_eq, by simp [polySize], ?_, ?_, ?_, ?_⟩
-              · intro q hq
-                rw [hpcr1_eq, List.mem_append, List.mem_singleton] at hq
-                rcases hq with h0 | rfl
-                · exact hbd q h0
-                · simp [polySize]
-              · rw [hlen1, hpcr1_eq, List.length_append, List.length_singleton]; omega
-              · rw [hlen1, hpcr1_eq, hps0, map_zero, List.getD_eq_getElem?_getD,
-                  List.getElem?_append_right (le_refl _), Nat.sub_self,
-                  List.getElem?_cons_zero, Option.getD_some]
-              · rw [hpcr1_eq, hps0, map_zero, List.getLast?_concat]
+              have hsp2 : stepPair.2 = pcrAcc.length := by
+                dsimp only [stepPair, pcrSimStep]; simp only [hj, ↓reduceDIte]
+              exact pcr_sim_zero_step hbd hsp1 hsp2 hps0
         | boolStep i =>
             let bP : MvPolynomial (Fin (2 * n)) R :=
               MvPolynomial.X (pcrVar i true) ^ 2 - MvPolynomial.X (pcrVar i true)
-            have hb_hom : bP = pcToPcrHom R n p_s := by
-              simp [bP, p_s, pcEvalStep, pcToPcrHom]
-            have hb_sz : polySize bP ≤ 2 := by
-              rw [hb_hom, polySize_pcToPcrHom]
-              dsimp only [polySize, p_s, pcEvalStep]
-              rw [sub_eq_add_neg]
-              refine le_trans (Finset.card_le_card MvPolynomial.support_add) ?_
-              have h1 := polySize_X_le (R := R) (n := n) i
-              have h2 : (MvPolynomial.X i ^ 2 : MvPolynomial (Fin n) R).support.card ≤ 1 := by
-                rw [MvPolynomial.X_pow_eq_monomial]; exact verif_polySize_monomial_le _ 1
-              have h3 : (-MvPolynomial.X i : MvPolynomial (Fin n) R).support.card ≤ 1 := by
-                have hs : (-MvPolynomial.X i : MvPolynomial (Fin n) R).support =
-                    (MvPolynomial.X i : MvPolynomial (Fin n) R).support := by
-                  ext m; simp [MvPolynomial.mem_support_iff]
-                rw [hs]; exact h1
-              have hu := Finset.card_union_le (MvPolynomial.X i ^ 2 : MvPolynomial (Fin n) R).support
-                (-MvPolynomial.X i : MvPolynomial (Fin n) R).support
-              omega
-            have hpcr1_eq : pcrAcc1 = pcrAcc ++ [bP] := by
-              dsimp only [pcrAcc1, stepPair, pcrSimStep]; simp [pcLinesAux, pcEvalStep, bP]
-            have hlen1 : stepPair.2 = pcrAcc.length := rfl
-            refine ⟨[bP], hpcr1_eq, ?_, ?_, ?_, ?_, ?_⟩
-            · simp only [List.map_singleton, List.sum_singleton, hb_hom, polySize_pcToPcrHom]
-              calc polySize p_s = 1 * polySize p_s := (Nat.one_mul _).symm
-                _ ≤ (StepCap * K) * polySize p_s :=
-                    Nat.mul_le_mul_right _ (Nat.mul_pos (by omega) (by omega))
-            · intro q hq
-              rw [hpcr1_eq, List.mem_append, List.mem_singleton] at hq
-              rcases hq with h0 | rfl
-              · exact hbd q h0
-              · exact le_trans hb_sz (by omega)
-            · rw [hlen1, hpcr1_eq, List.length_append, List.length_singleton]; omega
-            · rw [hlen1, hpcr1_eq, ← hb_hom, List.getD_eq_getElem?_getD,
-                List.getElem?_append_right (le_refl _), Nat.sub_self,
-                List.getElem?_cons_zero, Option.getD_some]
-            · rw [hpcr1_eq, hb_hom, List.getLast?_concat]
+            have hb_hom : bP = pcToPcrHom R n p_s := by simp [bP, p_s, pcEvalStep, pcToPcrHom]
+            have hps_sz : polySize p_s ≤ K :=
+              le_trans (by dsimp only [p_s, pcEvalStep]; exact polySize_boolAx_le i) (by omega)
+            have hpcr1_eq : pcrAcc1 = pcrAcc ++ [pcToPcrHom R n p_s] := by
+              dsimp only [pcrAcc1, stepPair, pcrSimStep]
+              rw [← hb_hom]
+              simp [pcLinesAux, pcEvalStep, bP]
+            exact pcr_sim_hom_step (by omega) (by omega) hbd hpcr1_eq rfl hps_sz
         | lincomb a i₁ b i₂ =>
-            have h1_eq : (if i₁ < prev.length then a else 0) •
-                  pcrAcc.getD (if i₁ < prev.length then idxMap.getD i₁ 0 else 0) 0 =
-                pcToPcrHom R n (a • prev.getD i₁ 0) := by
-              by_cases hi1 : i₁ < prev.length
-              · simp only [hi1, ↓reduceIte]
-                rw [(hmap i₁ hi1).2, map_smul]
-              · simp only [hi1, ↓reduceIte, zero_smul]
-                rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega)]
-                simp
-            have h2_eq : (if i₂ < prev.length then b else 0) •
-                  pcrAcc.getD (if i₂ < prev.length then idxMap.getD i₂ 0 else 0) 0 =
-                pcToPcrHom R n (b • prev.getD i₂ 0) := by
-              by_cases hi2 : i₂ < prev.length
-              · simp only [hi2, ↓reduceIte]
-                rw [(hmap i₂ hi2).2, map_smul]
-              · simp only [hi2, ↓reduceIte, zero_smul]
+            have hsc : ∀ (c : R) (idx : Nat), (if idx < prev.length then c else 0) •
+                  pcrAcc.getD (if idx < prev.length then idxMap.getD idx 0 else 0) 0 =
+                pcToPcrHom R n (c • prev.getD idx 0) := fun c idx => by
+              by_cases hix : idx < prev.length
+              · simp only [hix, ↓reduceIte]
+                rw [(hmap idx hix).2, map_smul]
+              · simp only [hix, ↓reduceIte, zero_smul]
                 rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega)]
                 simp
             have hval_eq : pcEvalStep (pcrAxioms R cnf) pcrAcc
@@ -1236,34 +1289,12 @@ private theorem pcrSimCompile_spec {R : Type} [CommRing R] [Nontrivial R] {n : N
                   (if i₂ < prev.length then b else 0)
                   (if i₂ < prev.length then idxMap.getD i₂ 0 else 0)) = pcToPcrHom R n p_s := by
               dsimp only [pcEvalStep, p_s]
-              rw [h1_eq, h2_eq, ← map_add]
+              rw [hsc a i₁, hsc b i₂, ← map_add]
             have hpcr1_eq : pcrAcc1 = pcrAcc ++ [pcToPcrHom R n p_s] := by
               dsimp only [pcrAcc1, stepPair, pcrSimStep]
               simp only [pcLinesAux]
               rw [hval_eq]
-            have hlen1 : stepPair.2 = pcrAcc.length := rfl
-            refine ⟨[pcToPcrHom R n p_s], hpcr1_eq, ?_, ?_, ?_, ?_, ?_⟩
-            · simp only [List.map_singleton, List.sum_singleton, polySize_pcToPcrHom]
-              calc polySize p_s = 1 * polySize p_s := (Nat.one_mul _).symm
-                _ ≤ (StepCap * K) * polySize p_s :=
-                    Nat.mul_le_mul_right _ (Nat.mul_pos (by omega) (by omega))
-            · intro q hq
-              rw [hpcr1_eq, List.mem_append, List.mem_singleton] at hq
-              rcases hq with h0 | rfl
-              · exact hbd q h0
-              · rw [polySize_pcToPcrHom]
-                have hPK : Pmax ≤ K := by
-                  have h1 : Pmax ≤ 3 * Pmax * (cnfSize cnf + 1) := by
-                    calc Pmax = 1 * Pmax * 1 := by ring
-                      _ ≤ 3 * Pmax * (cnfSize cnf + 1) :=
-                          Nat.mul_le_mul (Nat.mul_le_mul_right _ (by decide)) (Nat.succ_pos _)
-                  omega
-                exact le_trans hp_s_bd hPK
-            · rw [hlen1, hpcr1_eq, List.length_append, List.length_singleton]; omega
-            · rw [hlen1, hpcr1_eq, List.getD_eq_getElem?_getD,
-                List.getElem?_append_right (le_refl _), Nat.sub_self,
-                List.getElem?_cons_zero, Option.getD_some]
-            · rw [hpcr1_eq, List.getLast?_concat]
+            exact pcr_sim_hom_step (by omega) (by omega) hbd hpcr1_eq rfl (le_trans hp_s_bd hPK)
         | mulVar i v =>
             by_cases hi : i < prev.length
             · have hval_eq : pcEvalStep (pcrAxioms R cnf) pcrAcc
@@ -1276,48 +1307,17 @@ private theorem pcrSimCompile_spec {R : Type} [CommRing R] [Nontrivial R] {n : N
                 simp only [hi, ↓reduceIte, pcLinesAux]
                 rw [hval_eq]
               have hlen1 : stepPair.2 = pcrAcc.length := by
-                dsimp only [stepPair, pcrSimStep]; simp only [hi, ↓reduceIte]
-              refine ⟨[pcToPcrHom R n p_s], hpcr1_eq, ?_, ?_, ?_, ?_, ?_⟩
-              · simp only [List.map_singleton, List.sum_singleton, polySize_pcToPcrHom]
-                calc polySize p_s = 1 * polySize p_s := (Nat.one_mul _).symm
-                  _ ≤ (StepCap * K) * polySize p_s :=
-                      Nat.mul_le_mul_right _ (Nat.mul_pos (by omega) (by omega))
-              · intro q hq
-                rw [hpcr1_eq, List.mem_append, List.mem_singleton] at hq
-                rcases hq with h0 | rfl
-                · exact hbd q h0
-                · rw [polySize_pcToPcrHom]
-                  have hPK : Pmax ≤ K := by
-                    have h1 : Pmax ≤ 3 * Pmax * (cnfSize cnf + 1) := by
-                      calc Pmax = 1 * Pmax * 1 := by ring
-                        _ ≤ 3 * Pmax * (cnfSize cnf + 1) :=
-                            Nat.mul_le_mul (Nat.mul_le_mul_right _ (by decide)) (Nat.succ_pos _)
-                    omega
-                  exact le_trans hp_s_bd hPK
-              · rw [hlen1, hpcr1_eq, List.length_append, List.length_singleton]; omega
-              · rw [hlen1, hpcr1_eq, List.getD_eq_getElem?_getD,
-                  List.getElem?_append_right (le_refl _), Nat.sub_self,
-                  List.getElem?_cons_zero, Option.getD_some]
-              · rw [hpcr1_eq, List.getLast?_concat]
+                dsimp only [stepPair, pcrSimStep]
+                simp only [hi, ↓reduceIte]
+              exact pcr_sim_hom_step (by omega) (by omega) hbd hpcr1_eq hlen1 (le_trans hp_s_bd hPK)
             · have hps0 : p_s = 0 := by
                 dsimp only [p_s, pcEvalStep]
                 rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega), Option.getD_none, mul_zero]
-              have hpcr1_eq : pcrAcc1 = pcrAcc ++ [0] := by
-                dsimp only [pcrAcc1, stepPair, pcrSimStep]
-                simp only [hi, ↓reduceIte, pcLinesAux, pcEvalStep, zero_smul, add_zero]
-              have hlen1 : stepPair.2 = pcrAcc.length := by
+              have hsp1 : stepPair.1 = [.lincomb 0 0 0 0] := by
                 dsimp only [stepPair, pcrSimStep]; simp only [hi, ↓reduceIte]
-              refine ⟨[0], hpcr1_eq, by simp [polySize], ?_, ?_, ?_, ?_⟩
-              · intro q hq
-                rw [hpcr1_eq, List.mem_append, List.mem_singleton] at hq
-                rcases hq with h0 | rfl
-                · exact hbd q h0
-                · simp [polySize]
-              · rw [hlen1, hpcr1_eq, List.length_append, List.length_singleton]; omega
-              · rw [hlen1, hpcr1_eq, hps0, map_zero, List.getD_eq_getElem?_getD,
-                  List.getElem?_append_right (le_refl _), Nat.sub_self,
-                  List.getElem?_cons_zero, Option.getD_some]
-              · rw [hpcr1_eq, hps0, map_zero, List.getLast?_concat]
+              have hsp2 : stepPair.2 = pcrAcc.length := by
+                dsimp only [stepPair, pcrSimStep]; simp only [hi, ↓reduceIte]
+              exact pcr_sim_zero_step hbd hsp1 hsp2 hps0
       rcases hstep with ⟨stepTail, hstepTail_eq, hstepTail_sum, hbd1, hstep2_lt, hstep2_eq, hlast1⟩
       have hmap1 : (idxMap ++ [stepPair.2]).length = (prev ++ [p_s]).length ∧
           ∀ k < (prev ++ [p_s]).length,
@@ -1327,26 +1327,15 @@ private theorem pcrSimCompile_spec {R : Type} [CommRing R] [Nontrivial R] {n : N
         refine ⟨by simp [hlen], fun k hk => ?_⟩
         rw [List.length_append, List.length_singleton] at hk
         by_cases hkp : k < prev.length
-        · have hidx_k : (idxMap ++ [stepPair.2]).getD k 0 = idxMap.getD k 0 := by
-            rw [List.getD_eq_getElem?_getD, List.getElem?_append_left (by omega),
-              ← List.getD_eq_getElem?_getD]
-          have hprev_k : (prev ++ [p_s]).getD k 0 = prev.getD k 0 := by
-            rw [List.getD_eq_getElem?_getD, List.getElem?_append_left hkp, ← List.getD_eq_getElem?_getD]
-          rw [hidx_k, hprev_k]
+        · rw [list_getD_append_left 0 (by omega), list_getD_append_left 0 hkp]
           obtain ⟨hlt, heq⟩ := hmap k hkp
-          have hlt1 : idxMap.getD k 0 < pcrAcc1.length := by rw [hstepTail_eq, List.length_append]; omega
-          refine ⟨hlt1, ?_⟩
-          rw [hstepTail_eq, List.getD_eq_getElem?_getD, List.getElem?_append_left hlt,
-            ← List.getD_eq_getElem?_getD, heq]
+          refine ⟨by rw [hstepTail_eq, List.length_append]; omega, ?_⟩
+          rw [hstepTail_eq, list_getD_append_left 0 hlt, heq]
         · have hkeq : k = prev.length := by omega
           subst hkeq
-          have hidx_k : (idxMap ++ [stepPair.2]).getD prev.length 0 = stepPair.2 := by
-            rw [← hlen, List.getD_eq_getElem?_getD, List.getElem?_append_right (le_refl _),
-              Nat.sub_self, List.getElem?_cons_zero, Option.getD_some]
-          have hprev_k : (prev ++ [p_s]).getD prev.length 0 = p_s := by
-            rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (le_refl _),
-              Nat.sub_self, List.getElem?_cons_zero, Option.getD_some]
-          rw [hidx_k, hprev_k]
+          rw [show (idxMap ++ [stepPair.2]).getD prev.length 0 = stepPair.2 by
+                rw [← hlen]; exact list_getD_append_cons 0 idxMap _ [],
+              list_getD_append_cons 0 prev _ []]
           exact ⟨hstep2_lt, hstep2_eq⟩
       have hlast1' : pcrAcc1.getLast? = (prev ++ [p_s]).getLast?.map (pcToPcrHom R n) := by
         rw [hlast1, List.getLast?_concat]; rfl
@@ -1368,91 +1357,71 @@ private theorem pcrSimCompile_spec {R : Type} [CommRing R] [Nontrivial R] {n : N
       · rw [hpc_comp, pcLinesAux_append]
         exact hlast_ih
 
+private theorem pcr_sim_arith_bound {πS cnfS n Z K StepCap sumPcr sumPc : Nat}
+    (hZ_eq : Z = πS + cnfS + n + 2)
+    (hK_eq : K = 3 * πS * (cnfS + 1) + 4)
+    (hStep_eq : StepCap = cnfS * (πS * (cnfS + 1) * (cnfS + 2) + 3) + 2)
+    (hsum_le : sumPcr ≤ StepCap * K * sumPc) (hpc_sum : sumPc ≤ Z) :
+    sumPcr + 1 ≤ 17 * Z ^ 7 := by
+  have hπ : πS ≤ Z := by omega
+  have hc0 : cnfS ≤ Z := by omega
+  have hc1 : cnfS + 1 ≤ Z := by omega
+  have hc2 : cnfS + 2 ≤ Z := by omega
+  have h2 : 2 ≤ Z := by omega
+  have hZ2 : 4 ≤ Z ^ 2 := by rw [sq]; exact Nat.mul_le_mul h2 h2
+  have hK_bd : K ≤ 4 * Z ^ 2 := by
+    have hmul := Nat.mul_le_mul (Nat.mul_le_mul_left 3 hπ) hc1
+    rw [hK_eq]
+    calc 3 * πS * (cnfS + 1) + 4 ≤ 3 * Z * Z + 4 := Nat.add_le_add_right hmul 4
+      _ = 3 * Z ^ 2 + 4 := by ring
+      _ ≤ 4 * Z ^ 2 := by omega
+  have h2Z4 : 2 * Z ≤ Z ^ 4 := by
+    have hZ3 : 2 ≤ Z ^ 3 := Nat.le_trans (by decide : 2 ≤ 2 ^ 3) (Nat.pow_le_pow_left h2 3)
+    calc 2 * Z ≤ Z ^ 3 * Z := Nat.mul_le_mul_right Z hZ3
+      _ = Z ^ 4 := (pow_succ Z 3).symm
+  have hStep_bd : StepCap ≤ 4 * Z ^ 4 := by
+    have h12 : πS * (cnfS + 1) * (cnfS + 2) ≤ Z ^ 3 := by
+      calc πS * (cnfS + 1) * (cnfS + 2) ≤ Z * Z * Z := Nat.mul_le_mul (Nat.mul_le_mul hπ hc1) hc2
+        _ = Z ^ 3 := by ring
+    have hmul := Nat.mul_le_mul hc0 (Nat.add_le_add_right h12 3)
+    have h3Z2 : 3 * Z + 2 ≤ 2 * Z ^ 4 :=
+      Nat.le_trans (by omega : 3 * Z + 2 ≤ 2 * (2 * Z)) (Nat.mul_le_mul_left 2 h2Z4)
+    rw [hStep_eq]
+    calc cnfS * (πS * (cnfS + 1) * (cnfS + 2) + 3) + 2 ≤ Z * (Z ^ 3 + 3) + 2 := Nat.add_le_add_right hmul 2
+      _ = Z ^ 4 + (3 * Z + 2) := by ring
+      _ ≤ 4 * Z ^ 4 := by omega
+  have htot : sumPcr + 1 ≤ (4 * Z ^ 4) * (4 * Z ^ 2) * Z + 1 :=
+    Nat.succ_le_succ (le_trans hsum_le (Nat.mul_le_mul (Nat.mul_le_mul hStep_bd hK_bd) hpc_sum))
+  have hring : (4 * Z ^ 4) * (4 * Z ^ 2) * Z = 16 * Z ^ 7 := by ring
+  have h1Z7 : 1 ≤ Z ^ 7 := Nat.one_le_pow 7 Z (by omega)
+  omega
+
 /-- **`PCR` `p`-simulates `PC` (`pcr_p_simulates_pc`):**
 Over any nontrivial commutative ring `R`, `pcrCNFSystem R` `p`-simulates `pcCNFSystem R`. -/
 theorem pcr_p_simulates_pc (R : Type) [CommRing R] [Nontrivial R] :
     PSimulates (pcrCNFSystem R) (pcCNFSystem R) := by
   refine ⟨17, 7, fun {n cnf} π => ?_⟩
   change PCProof R (cnf.map (clausePoly R)) at π
-  let Z := π.size + cnfSize cnf + n + 2
-  let K := 3 * π.size * (cnfSize cnf + 1) + 4
-  let StepCap := cnfSize cnf * (π.size * (cnfSize cnf + 1) * (cnfSize cnf + 2) + 3) + 2
-  have hPmax : ∀ p ∈ pcLinesAux (cnf.map (clausePoly R)) [] π.steps, polySize p ≤ π.size := by
-    intro p hp
-    have hgen : ∀ (xs : List (MvPolynomial (Fin n) R)), p ∈ xs → polySize p ≤ (xs.map polySize).sum := by
-      intro xs hxs
-      induction xs with
-      | nil => cases hxs
-      | cons x xs ihx =>
-          rw [List.map_cons, List.sum_cons]
-          rcases List.mem_cons.mp hxs with rfl | htl
-          · exact Nat.le_add_right _ _
-          · exact le_trans (ihx htl) (Nat.le_add_left _ _)
-    have hs := hgen (pcLines (cnf.map (clausePoly R)) π.steps) hp
-    dsimp only [PCProof.size] at *
-    omega
-  have hspec := pcrSimCompile_spec cnf π.size K StepCap (le_refl _) (le_refl _)
+  have hPmax : ∀ p ∈ pcLinesAux (cnf.map (clausePoly R)) [] π.steps, polySize p ≤ π.size := fun p hp =>
+    le_trans (mem_map_sum_le polySize hp) (Nat.le_add_right _ 1)
+  have hspec := pcrSimCompile_spec cnf π.size (3 * π.size * (cnfSize cnf + 1) + 4)
+    (cnfSize cnf * (π.size * (cnfSize cnf + 1) * (cnfSize cnf + 2) + 3) + 2) (le_refl _) (le_refl _)
     π.steps [] [] [] rfl (fun _ h => nomatch h) (fun _ h => nomatch h) rfl hPmax
   rcases hspec with ⟨tailPcr, tailPc, hpcr_eq, hpc_eq, hsum_le, hlast_eq⟩
-  let steps' := pcrSimCompile cnf [] 0 [] π.steps
-  have hlast' : (pcLines (pcrAxioms R cnf) steps').getLast? = some 1 := by
-    dsimp only [pcLines, steps']
-    dsimp only [List.length_nil] at hlast_eq
-    rw [hlast_eq]
+  have hpcr_nil : pcLines (pcrAxioms R cnf) (pcrSimCompile cnf [] 0 [] π.steps) = tailPcr := by
+    dsimp only [pcLines]; dsimp only [List.length_nil] at hpcr_eq; rw [hpcr_eq]; rfl
+  have hlast' : (pcLines (pcrAxioms R cnf) (pcrSimCompile cnf [] 0 [] π.steps)).getLast? = some 1 := by
+    dsimp only [pcLines]; dsimp only [List.length_nil] at hlast_eq; rw [hlast_eq]
     change (pcLines (cnf.map (clausePoly R)) π.steps).getLast?.map (pcToPcrHom R n) = some 1
-    rw [π.last_one]
-    simp
-  refine ⟨⟨steps', hlast'⟩, ?_⟩
-  change ((pcLines (pcrAxioms R cnf) steps').map polySize).sum + 1 ≤ 17 * Z ^ 7
-  have htail_pcr : pcLines (pcrAxioms R cnf) steps' = tailPcr := by
-    dsimp only [pcLines, steps']; dsimp only [List.length_nil] at hpcr_eq; rw [hpcr_eq]; rfl
-  have htail_pc : pcLines (cnf.map (clausePoly R)) π.steps = tailPc := by
-    dsimp only [pcLines]; rw [hpc_eq]; rfl
-  rw [htail_pcr]
-  have hpc_sum : (tailPc.map polySize).sum ≤ Z := by
-    rw [← htail_pc]
-    dsimp only [Z, PCProof.size]
-    omega
-  have hK_bd : K ≤ 4 * Z ^ 2 := by
-    have hπ : π.size ≤ Z := by dsimp only [Z]; omega
-    have hc : cnfSize cnf + 1 ≤ Z := by dsimp only [Z]; omega
-    calc K = 3 * π.size * (cnfSize cnf + 1) + 4 := rfl
-      _ ≤ 3 * Z * Z + 4 := by
-          have := Nat.mul_le_mul (Nat.mul_le_mul_left 3 hπ) hc
-          omega
-      _ = 3 * Z ^ 2 + 4 := by ring
-      _ ≤ 4 * Z ^ 2 := by
-          have h2 : 2 ≤ Z := by dsimp only [Z]; omega
-          have hZ2 : 4 ≤ Z ^ 2 := by nlinarith [h2]
-          omega
-  have hStep_bd : StepCap ≤ 4 * Z ^ 4 := by
-    have hπ : π.size ≤ Z := by dsimp only [Z]; omega
-    have hc0 : cnfSize cnf ≤ Z := by dsimp only [Z]; omega
-    have hc1 : cnfSize cnf + 1 ≤ Z := by dsimp only [Z]; omega
-    have hc2 : cnfSize cnf + 2 ≤ Z := by dsimp only [Z]; omega
-    have hmul1 : π.size * (cnfSize cnf + 1) * (cnfSize cnf + 2) + 3 ≤ Z ^ 3 + 3 := by
-      have h12 := Nat.mul_le_mul (Nat.mul_le_mul hπ hc1) hc2
-      have : Z * Z * Z = Z ^ 3 := by ring
-      omega
-    have hmul2 : cnfSize cnf * (π.size * (cnfSize cnf + 1) * (cnfSize cnf + 2) + 3) + 2 ≤
-        Z * (Z ^ 3 + 3) + 2 := by
-      have := Nat.mul_le_mul hc0 hmul1
-      omega
-    have hZ4 : 3 * Z + 2 ≤ 3 * Z ^ 4 := by
-      have h2 : 2 ≤ Z := by dsimp only [Z]; omega
-      have h2Z4 : 2 * Z ≤ Z ^ 4 := by
-        have h23 : 2 ≤ Z ^ 3 := by nlinarith [h2]
-        nlinarith [h23, h2]
-      omega
-    calc StepCap ≤ Z * (Z ^ 3 + 3) + 2 := hmul2
-      _ = Z ^ 4 + (3 * Z + 2) := by ring
-      _ ≤ 4 * Z ^ 4 := by omega
-  have htot : (tailPcr.map polySize).sum + 1 ≤ (4 * Z ^ 4) * (4 * Z ^ 2) * Z + 1 := by
-    have h1 := Nat.mul_le_mul (Nat.mul_le_mul hStep_bd hK_bd) hpc_sum
-    exact Nat.succ_le_succ (le_trans hsum_le h1)
-  have hring : (4 * Z ^ 4) * (4 * Z ^ 2) * Z = 16 * Z ^ 7 := by ring
-  have h1Z7 : 1 ≤ Z ^ 7 := Nat.one_le_pow 7 Z (by dsimp only [Z]; omega)
-  omega
+    rw [π.last_one]; simp
+  refine ⟨⟨pcrSimCompile cnf [] 0 [] π.steps, hlast'⟩, ?_⟩
+  change ((pcLines (pcrAxioms R cnf) (pcrSimCompile cnf [] 0 [] π.steps)).map polySize).sum + 1 ≤
+    17 * (π.size + cnfSize cnf + n + 2) ^ 7
+  rw [hpcr_nil]
+  have hpc_sum : (tailPc.map polySize).sum ≤ π.size + cnfSize cnf + n + 2 := by
+    have hpc : pcLines (cnf.map (clausePoly R)) π.steps = tailPc := by dsimp only [pcLines]; rw [hpc_eq]; rfl
+    rw [← hpc]; dsimp only [PCProof.size]; omega
+  exact pcr_sim_arith_bound rfl rfl rfl hsum_le hpc_sum
 
 /-- **`PCR` `p`-simulates `NS` (`pcr_p_simulates_algNS`):**
 Over any nontrivial commutative ring `R`, `pcrCNFSystem R` `p`-simulates `algNSCNFSystem R`. -/
@@ -1627,11 +1596,8 @@ theorem ns_to_algNS_size_le {R : Type} [CommRing R] {n : Nat} {cnf : CNF n}
             have h1 := polySize_C_le (R := R) (n := n) (1 : R)
             have h2 := polySize_X_le (R := R) (n := n) l.var
             have h3 : polySize (-MvPolynomial.X l.var : MvPolynomial (Fin n) R) ≤ 1 := by
-              dsimp only [polySize] at h2 ⊢
-              have hs : (-MvPolynomial.X l.var : MvPolynomial (Fin n) R).support =
-                  (MvPolynomial.X l.var : MvPolynomial (Fin n) R).support := by
-                ext m; simp [MvPolynomial.mem_support_iff]
-              rw [hs]; exact h2
+              rw [polySize_neg]
+              exact h2
             simp only [map_one] at h1
             omega
           · exact le_trans (polySize_X_le l.var) (by decide)
@@ -1661,31 +1627,8 @@ theorem ns_to_algNS_size_le {R : Type} [CommRing R] {n : Nat} {cnf : CNF n}
         refine List.ext_getElem (by simp [cnfPolys, π.axLen, cnfToPolySystem]) fun k hk1 hk2 => ?_
         simp
       rw [heq_list]
-    rw [hsum_map]
-    have hmul_sum :
-        2 ^ W * ((List.finRange cnfPolys.length).map fun j : Fin cnfPolys.length =>
-          (π.axPolys[j.val]'(by
-            have hj : j.val < cnf.length := by simpa [cnfPolys] using j.isLt
-            simp [π.axLen, cnfToPolySystem, hj])).symbolSize).sum =
-        ((List.finRange cnfPolys.length).map fun j : Fin cnfPolys.length =>
-          (π.axPolys[j.val]'(by
-            have hj : j.val < cnf.length := by simpa [cnfPolys] using j.isLt
-            simp [π.axLen, cnfToPolySystem, hj])).symbolSize * 2 ^ W).sum := by
-      clear * -
-      induction List.finRange cnfPolys.length with
-      | nil => simp
-      | cons x xs ih => simp only [List.map_cons, List.sum_cons, ← ih]; ring
-    rw [hmul_sum]
-    have hgen_le : ∀ {α : Type} (xs : List α) (f g : α → Nat),
-        (∀ x ∈ xs, f x ≤ g x) → (xs.map f).sum ≤ (xs.map g).sum := by
-      intro α xs f g hfg
-      induction xs with
-      | nil => simp
-      | cons x xs ih =>
-          simp only [List.map_cons, List.sum_cons]
-          exact Nat.add_le_add (hfg x List.mem_cons_self)
-            (ih fun y hy => hfg y (List.mem_cons_of_mem x hy))
-    refine hgen_le _ _ _ fun j _ => ?_
+    rw [hsum_map, list_sum_map_mul_right]
+    refine list_map_sum_le_of_le _ _ _ fun j _ => ?_
     have hj_c : j.val < cnf.length := by simpa [cnfPolys] using j.isLt
     have hc_mem : cnf[j.val]'hj_c ∈ cnf := List.getElem_mem _
     have hcw : polySize (cnfPolys[j.val]'j.isLt) ≤ 2 ^ W := by
@@ -1698,25 +1641,8 @@ theorem ns_to_algNS_size_le {R : Type} [CommRing R] {n : Nat} {cnf : CNF n}
     exact Nat.mul_le_mul hax_j hcw
   have hbool_sum : (∑ i : Fin n, polySize (sparseToMvPoly (π.boolPolys i)) * 2) ≤
       2 * ((List.finRange n).map fun i => (π.boolPolys i).symbolSize).sum := by
-    rw [Fin.sum_univ_def]
-    have hmul_sum :
-        2 * ((List.finRange n).map fun i => (π.boolPolys i).symbolSize).sum =
-        ((List.finRange n).map fun i => (π.boolPolys i).symbolSize * 2).sum := by
-      clear * -
-      induction List.finRange n with
-      | nil => simp
-      | cons x xs ih => simp only [List.map_cons, List.sum_cons, ← ih]; ring
-    rw [hmul_sum]
-    have hgen_le : ∀ {α : Type} (xs : List α) (f g : α → Nat),
-        (∀ x ∈ xs, f x ≤ g x) → (xs.map f).sum ≤ (xs.map g).sum := by
-      intro α xs f g hfg
-      induction xs with
-      | nil => simp
-      | cons x xs ih =>
-          simp only [List.map_cons, List.sum_cons]
-          exact Nat.add_le_add (hfg x List.mem_cons_self)
-            (ih fun y hy => hfg y (List.mem_cons_of_mem x hy))
-    exact hgen_le _ _ _ fun i _ => Nat.mul_le_mul_right 2 (polySize_sparseToMvPoly_le _)
+    rw [Fin.sum_univ_def, list_sum_map_mul_right]
+    exact list_map_sum_le_of_le _ _ _ fun i _ => Nat.mul_le_mul_right 2 (polySize_sparseToMvPoly_le _)
   dsimp only [NSProof.size] at *
   have h1 : 1 ≤ π.size := by dsimp only [NSProof.size]; omega
   have hax_bd : (π.axPolys.map SparsePoly.symbolSize).sum ≤ π.size := by dsimp only [NSProof.size]; omega
@@ -2176,8 +2102,8 @@ private theorem algNSIdeal_sum_eq_one {R : Type} [CommRing R] {n : Nat} {cnf : C
     have hneg : ∑ i : Fin n, (-algNSIdealQ π i) * (MvPolynomial.X i ^ 2 - MvPolynomial.X i) =
         -(∑ i : Fin n, algNSIdealQ π i * (MvPolynomial.X i ^ 2 - MvPolynomial.X i)) := by
       rw [← Finset.sum_neg_distrib]
-      exact Finset.sum_congr rfl fun i _ => by ring
-    rw [hneg, ← hml_sub]; ring
+      exact Finset.sum_congr rfl fun i _ => neg_mul _ _
+    rw [hneg, ← hml_sub, ← sub_eq_add_neg, sub_sub_cancel]
   have hev := congrArg (MvPolynomial.eval₂Hom ι x) hmv_one
   rw [map_one, map_add, map_sum] at hev
   rw [← hev]
@@ -2235,11 +2161,7 @@ theorem algNS_to_idealNS_size_le {R : Type} [CommRing R] {n : Nat} {cnf : CNF n}
     · simp only [h0, ↓reduceIte]
       have hpos : 1 ≤ polySize (axioms[j.val]'j.isLt) :=
         Finset.card_pos.mpr (MvPolynomial.support_nonempty.mpr h0)
-      calc polySize (mlPoly (π.axPolys[j.val]'(by rw [π.axLen]; exact j.isLt)))
-          ≤ polySize (π.axPolys[j.val]'(by rw [π.axLen]; exact j.isLt)) := polySize_mlPoly_le _
-        _ = polySize (π.axPolys[j.val]'(by rw [π.axLen]; exact j.isLt)) * 1 := (Nat.mul_one _).symm
-        _ ≤ polySize (π.axPolys[j.val]'(by rw [π.axLen]; exact j.isLt)) * polySize (axioms[j.val]'j.isLt) :=
-            Nat.mul_le_mul_left _ hpos
+      exact le_trans (polySize_mlPoly_le _) (Nat.le_mul_of_pos_right _ hpos)
   have hT_sz : polySize T ≤ π.size := by
     dsimp only [T, algNSIdealT]
     refine le_trans (polySize_sum_le Finset.univ _) ?_
@@ -2292,19 +2214,14 @@ theorem algNS_to_idealNS_size_le {R : Type} [CommRing R] {n : Nat} {cnf : CNF n}
         ((List.finRange axioms.length).map fun x : Fin axioms.length =>
           polySize (π.axPolys[x.val]'(by rw [π.axLen]; exact x.isLt)) * polySize (axioms[x.val]'x.isLt) *
             (n + 1)).sum := by
-      clear * - hj_sz
-      induction List.finRange axioms.length with
-      | nil => simp
-      | cons j js ih =>
-          rw [List.map_cons, List.sum_cons, List.map_cons, List.sum_cons]
-          apply Nat.add_le_add _ ih
-          refine le_trans (symbolSize_mvToSparsePoly_le _) ?_
-          have hdeg : polyDeg (if (axioms[j.val]'j.isLt) = 0 then (0 : MvPolynomial (Fin n) R) else
-              mlPoly (π.axPolys[j.val]'(by rw [π.axLen]; exact j.isLt))) ≤ n := by
-            by_cases h0 : (axioms[j.val]'j.isLt) = 0
-            · simp [h0, polyDeg]
-            · simp only [h0, ↓reduceIte]; exact mlPoly_support_deg_le _
-          exact Nat.mul_le_mul (hj_sz j) (Nat.succ_le_succ hdeg)
+      refine list_map_sum_le_of_le _ _ _ fun j _ => ?_
+      refine le_trans (symbolSize_mvToSparsePoly_le _) ?_
+      have hdeg : polyDeg (if (axioms[j.val]'j.isLt) = 0 then (0 : MvPolynomial (Fin n) R) else
+          mlPoly (π.axPolys[j.val]'(by rw [π.axLen]; exact j.isLt))) ≤ n := by
+        by_cases h0 : (axioms[j.val]'j.isLt) = 0
+        · simp [h0, polyDeg]
+        · simp only [h0, ↓reduceIte]; exact mlPoly_support_deg_le _
+      exact Nat.mul_le_mul (hj_sz j) (Nat.succ_le_succ hdeg)
     have hmul_sum :
         ((List.finRange axioms.length).map fun x : Fin axioms.length =>
           polySize (π.axPolys[x.val]'(by rw [π.axLen]; exact x.isLt)) * polySize (axioms[x.val]'x.isLt) *
@@ -2312,32 +2229,18 @@ theorem algNS_to_idealNS_size_le {R : Type} [CommRing R] {n : Nat} {cnf : CNF n}
         (∑ j : Fin axioms.length,
           polySize (π.axPolys[j.val]'(by rw [π.axLen]; exact j.isLt)) * polySize (axioms[j.val]'j.isLt)) *
             (n + 1) := by
-      rw [Fin.sum_univ_def]
-      clear * -
-      induction List.finRange axioms.length with
-      | nil => simp
-      | cons x xs ih => simp only [List.map_cons, List.sum_cons, ih]; ring
+      rw [Fin.sum_univ_def, Nat.mul_comm _ (n + 1), list_sum_map_mul_right]
     have hsum_pi : (∑ j : Fin axioms.length,
         polySize (π.axPolys[j.val]'(by rw [π.axLen]; exact j.isLt)) * polySize (axioms[j.val]'j.isLt)) ≤
         π.size := by dsimp only [AlgNSRefutation.size, axioms]; omega
-    calc ((List.finRange axioms.length).map fun x : Fin axioms.length =>
-            (mvToSparsePoly (if (axioms[x.val]'x.isLt) = 0 then 0 else
-              mlPoly (π.axPolys[x.val]'(by rw [π.axLen]; exact x.isLt)))).symbolSize).sum
-        ≤ (∑ j : Fin axioms.length,
-            polySize (π.axPolys[j.val]'(by rw [π.axLen]; exact j.isLt)) * polySize (axioms[j.val]'j.isLt)) *
-              (n + 1) := le_trans hsum_le (le_of_eq hmul_sum)
-      _ ≤ π.size * Z := Nat.mul_le_mul hsum_pi (by dsimp only [Z]; omega)
-      _ = Z * π.size := Nat.mul_comm _ _
+    exact le_trans (le_trans hsum_le (le_of_eq hmul_sum))
+      (le_trans (Nat.mul_le_mul hsum_pi (by dsimp only [Z]; omega)) (le_of_eq (Nat.mul_comm _ _)))
   have hbool_sym : ((List.finRange n).map fun i => (mvToSparsePoly (-q i)).symbolSize).sum ≤
       Z ^ 3 * π.size := by
     have heach : ∀ i : Fin n, (mvToSparsePoly (-q i)).symbolSize ≤ π.size * Z * Z := by
       intro i
       refine le_trans (symbolSize_mvToSparsePoly_le _) ?_
-      have hneg_sz : polySize (-q i) = polySize (q i) := by
-        dsimp only [polySize]; congr 1; ext m; simp [MvPolynomial.mem_support_iff]
-      have hneg_deg : polyDeg (-q i) = polyDeg (q i) := by
-        dsimp only [polyDeg, MvPolynomial.totalDegree]; congr 1; ext m; simp [MvPolynomial.mem_support_iff]
-      rw [hneg_sz, hneg_deg]
+      rw [polySize_neg, polyDeg_neg]
       have hqi := hq_spec i
       have hsz_i : polySize (q i) ≤ π.size * Z :=
         le_trans hqi.1 (Nat.mul_le_mul hT_sz (le_trans hT_deg (by dsimp only [Z]; omega)))
@@ -2346,20 +2249,9 @@ theorem algNS_to_idealNS_size_le {R : Type} [CommRing R] {n : Nat} {cnf : CNF n}
       exact Nat.mul_le_mul hsz_i hdeg_i
     have hsum_bd : ((List.finRange n).map fun i => (mvToSparsePoly (-q i)).symbolSize).sum ≤
         n * (π.size * Z * Z) := by
-      have hgen : ∀ xs : List (Fin n),
-          (∀ i ∈ xs, (mvToSparsePoly (-q i)).symbolSize ≤ π.size * Z * Z) →
-          (xs.map fun i => (mvToSparsePoly (-q i)).symbolSize).sum ≤ xs.length * (π.size * Z * Z) := by
-        intro xs hxs
-        induction xs with
-        | nil => simp
-        | cons x xs ih =>
-            rw [List.map_cons, List.sum_cons, List.length_cons, Nat.succ_mul xs.length _,
-              Nat.add_comm (xs.length * _)]
-            exact Nat.add_le_add (hxs x List.mem_cons_self)
-              (ih fun y hy => hxs y (List.mem_cons_of_mem x hy))
-      calc ((List.finRange n).map fun i => (mvToSparsePoly (-q i)).symbolSize).sum
-          ≤ (List.finRange n).length * (π.size * Z * Z) := hgen _ fun i _ => heach i
-        _ = n * (π.size * Z * Z) := by rw [List.length_finRange]
+      have h1 := list_map_sum_le_mul (fun i => (mvToSparsePoly (-q i)).symbolSize)
+        (π.size * Z * Z) (List.finRange n) fun i _ => heach i
+      rwa [List.length_finRange] at h1
     calc ((List.finRange n).map fun i => (mvToSparsePoly (-q i)).symbolSize).sum
         ≤ n * (π.size * Z * Z) := hsum_bd
       _ ≤ Z * (π.size * Z * Z) := Nat.mul_le_mul_right _ (by dsimp only [Z]; omega)
@@ -2567,6 +2459,61 @@ private theorem mlPoly_support_le_one {R : Type} [CommRing R] {n : Nat}
   rw [Finset.mem_singleton.mp (MvPolynomial.support_monomial_subset hμ')]
   exact clampMono_le_one τ i
 
+private theorem f2Poly_countEq_sum {n : Nat} (g : F2Monomial n → ZMod 2) :
+    ∀ (xs rs : List (F2Monomial n)), xs.Nodup → (∀ r ∈ rs, r ∈ xs) →
+      (xs.map fun m => (DAGResolutionWidthSize.countEq rs m : ZMod 2) * g m).sum = (rs.map g).sum := by
+  intro xs rs hnd hrs
+  induction rs with
+  | nil =>
+      simp only [List.map_nil, List.sum_nil]
+      clear hrs hnd
+      induction xs with
+      | nil => rfl
+      | cons x xs _ => simp [DAGResolutionWidthSize.countEq]
+  | cons r rs ih =>
+      rw [List.map_cons, List.sum_cons, ← ih (fun u hu => hrs u (List.mem_cons_of_mem _ hu))]
+      have hr_mem : r ∈ xs := hrs r List.mem_cons_self
+      have hadd_sum : ∀ (ys : List (F2Monomial n)) (f1 f2 : F2Monomial n → ZMod 2),
+          (ys.map fun m => f1 m + f2 m).sum = (ys.map f1).sum + (ys.map f2).sum := by
+        intro ys f1 f2
+        induction ys with
+        | nil => simp
+        | cons y ys ihy =>
+            simp only [List.map_cons, List.sum_cons, ihy]
+            ring
+      have hstep_map :
+          xs.map (fun m => (DAGResolutionWidthSize.countEq (r :: rs) m : ZMod 2) * g m) =
+          xs.map (fun m => (if r = m then (1 : ZMod 2) else 0) * g m +
+            (DAGResolutionWidthSize.countEq rs m : ZMod 2) * g m) := by
+        apply List.map_congr_left
+        intro m _
+        dsimp only [DAGResolutionWidthSize.countEq]
+        push_cast
+        by_cases hrm : r = m <;> simp [hrm, add_mul]
+      rw [hstep_map, hadd_sum]
+      congr 1
+      clear ih hrs hstep_map hadd_sum
+      induction xs with
+      | nil => simp at hr_mem
+      | cons x xs ihx =>
+          rw [List.nodup_cons] at hnd
+          rw [List.map_cons, List.sum_cons]
+          rcases List.mem_cons.mp hr_mem with rfl | hmem_tail
+          · have hzero : (xs.map fun m => if r = m then g m else 0).sum = 0 := by
+              have hnot_mem : r ∉ xs := hnd.1
+              clear ihx hr_mem hnd
+              induction xs with
+              | nil => simp
+              | cons y ys ihy =>
+                  have hne : r ≠ y := fun h => hnot_mem (h ▸ List.mem_cons_self)
+                  simp only [List.map_cons, List.sum_cons, hne, ↓reduceIte, zero_add]
+                  exact ihy (fun h => hnot_mem (List.mem_cons_of_mem _ h))
+            simp [ite_mul, one_mul, zero_mul, hzero]
+          · have hne : r ≠ x := fun h => hnd.1 (h ▸ hmem_tail)
+            have ih_tail := ihx hnd.2 hmem_tail
+            simp only [hne, ↓reduceIte, zero_mul, zero_add]
+            exact ih_tail
+
 private theorem f2PolyToMv_canonical_support_le_one {n : Nat} (p : F2Poly n) :
     ∀ μ ∈ (f2PolyToMv (p.canonical n)).support, ∀ i : Fin n, μ i ≤ 1 := by
   intro μ hμ i
@@ -2684,59 +2631,7 @@ theorem f2PolyToMv_canonical_eq {n : Nat} (p : F2Poly n) :
       intro m _
       rw [hmod2]
     rw [hmap_mod]
-    have hcount_sum : ∀ (xs : List (F2Monomial n)) (rs : List (F2Monomial n)),
-        xs.Nodup → (∀ r ∈ rs, r ∈ xs) →
-        (xs.map fun m => (DAGResolutionWidthSize.countEq rs m : ZMod 2) * g m).sum = (rs.map g).sum := by
-      intro xs rs hnd hrs
-      induction rs with
-      | nil =>
-          simp only [List.map_nil, List.sum_nil]
-          clear hrs hnd
-          induction xs with
-          | nil => rfl
-          | cons x xs ih => simp [DAGResolutionWidthSize.countEq]
-      | cons r rs ih =>
-          rw [List.map_cons, List.sum_cons, ← ih (fun u hu => hrs u (List.mem_cons_of_mem _ hu))]
-          have hr_mem : r ∈ xs := hrs r List.mem_cons_self
-          have hadd_sum : ∀ (ys : List (F2Monomial n)) (f1 f2 : F2Monomial n → ZMod 2),
-              (ys.map fun m => f1 m + f2 m).sum = (ys.map f1).sum + (ys.map f2).sum := by
-            intro ys f1 f2
-            induction ys with
-            | nil => simp
-            | cons y ys ihy => simp only [List.map_cons, List.sum_cons, ihy]; ring
-          have hstep_map :
-              xs.map (fun m => (DAGResolutionWidthSize.countEq (r :: rs) m : ZMod 2) * g m) =
-              xs.map (fun m => (if r = m then (1 : ZMod 2) else 0) * g m +
-                (DAGResolutionWidthSize.countEq rs m : ZMod 2) * g m) := by
-            apply List.map_congr_left
-            intro m _
-            dsimp only [DAGResolutionWidthSize.countEq]
-            push_cast
-            by_cases hrm : r = m <;> simp [hrm, add_mul]
-          rw [hstep_map, hadd_sum]
-          congr 1
-          clear ih hrs hstep_map hadd_sum
-          induction xs with
-          | nil => simp at hr_mem
-          | cons x xs ihx =>
-              rw [List.nodup_cons] at hnd
-              rw [List.map_cons, List.sum_cons]
-              rcases List.mem_cons.mp hr_mem with rfl | hmem_tail
-              · have hzero : (xs.map fun m => if r = m then g m else 0).sum = 0 := by
-                  have hnot_mem : r ∉ xs := hnd.1
-                  clear ihx hr_mem hnd
-                  induction xs with
-                  | nil => simp
-                  | cons y ys ihy =>
-                      have hne : r ≠ y := fun h => hnot_mem (h ▸ List.mem_cons_self)
-                      simp only [List.map_cons, List.sum_cons, hne, ↓reduceIte, zero_add]
-                      exact ihy (fun h => hnot_mem (List.mem_cons_of_mem _ h))
-                simp [ite_mul, one_mul, zero_mul, hzero]
-              · have hne : r ≠ x := fun h => hnd.1 (h ▸ hmem_tail)
-                have ih_tail := ihx hnd.2 hmem_tail
-                simp only [hne, ↓reduceIte, zero_mul, zero_add]
-                exact ih_tail
-    exact hcount_sum (DAGResolutionWidthSize.dedupLits reds) reds
+    exact f2Poly_countEq_sum g (DAGResolutionWidthSize.dedupLits reds) reds
       (DAGResolutionWidthSize.nodup_dedupLits reds) fun m hm => DAGResolutionWidthSize.mem_dedupLits.mpr hm
   rw [hcan_ev]
   have hml_eval : ∀ q : MvPolynomial (Fin n) (ZMod 2),
@@ -2830,18 +2725,7 @@ private theorem verif_pcEmitClampVar_spec {R : Type} [CommRing R] {n : Nat}
     le_trans hq_bds.1 (Nat.mul_le_mul_left _ hdeg)
   have hq_deg : polyDeg q ≤ D := le_trans hq_bds.2 hdeg
   let bAx : MvPolynomial (Fin n) R := MvPolynomial.X v ^ 2 - MvPolynomial.X v
-  have hb_sz : polySize bAx ≤ 2 := by
-    dsimp only [bAx]; rw [sub_eq_add_neg]
-    refine le_trans (polySize_add_le _ _) ?_
-    have h1 := polySize_X_le (R := R) (n := n) v
-    have h2 : polySize (MvPolynomial.X v ^ 2 : MvPolynomial (Fin n) R) ≤ 1 := by
-      rw [MvPolynomial.X_pow_eq_monomial]; exact verif_polySize_monomial_le _ 1
-    have h3 : polySize (-MvPolynomial.X v : MvPolynomial (Fin n) R) ≤ 1 := by
-      dsimp only [polySize] at h1 ⊢
-      have hs : (-MvPolynomial.X v : MvPolynomial (Fin n) R).support =
-          (MvPolynomial.X v : MvPolynomial (Fin n) R).support := by ext m; simp [MvPolynomial.mem_support_iff]
-      rw [hs]; exact h1
-    omega
+  have hb_sz : polySize bAx ≤ 2 := polySize_boolAx_le v
   let acc1 := acc ++ [bAx, 0]
   have hacc1_len : acc1.length = acc.length + 2 := by simp [acc1]
   have hacc1_bd : ∀ g ∈ acc1, polySize g ≤ M := by
@@ -2851,13 +2735,8 @@ private theorem verif_pcEmitClampVar_spec {R : Type} [CommRing R] {n : Nat}
       rcases h1 with rfl | rfl <;> [omega; simp [polySize]]
   have hax_lt : acc.length < acc1.length := by omega
   have hz_lt : acc.length + 1 < acc1.length := by omega
-  have hax_eq : acc1.getD acc.length 0 = bAx := by
-    rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (le_refl _),
-      Nat.sub_self, List.getElem?_cons_zero, Option.getD_some]
-  have hz_eq : acc1.getD (acc.length + 1) 0 = 0 := by
-    rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by omega),
-      show acc.length + 1 - acc.length = 1 by omega]
-    rfl
+  have hax_eq : acc1.getD acc.length 0 = bAx := list_getD_append_cons 0 acc bAx [0]
+  have hz_eq : acc1.getD (acc.length + 1) 0 = 0 := list_getD_append_cons_succ 0 acc bAx 0 []
   let termRes := algCore_pcEmitTermList q acc.length q.support.toList (acc.length + 1) (acc.length + 2)
   have hterm := algCore_pcEmitTermList_spec axioms q bAx acc.length D hq_deg
     q.support.toList (fun μ hμ => Finset.mem_toList.mp hμ) acc1 (acc.length + 1) 0
@@ -2880,14 +2759,10 @@ private theorem verif_pcEmitClampVar_spec {R : Type} [CommRing R] {n : Nat}
           _ = 3 * polySize P * D := (Nat.mul_assoc ..).symm
       omega
   have hterm_val : acc2.getD termRes.2 0 = q * bAx := by
-    have htoList : (q.support.toList.map fun μ => MvPolynomial.monomial μ (q.coeff μ) * bAx).sum =
-        ∑ μ ∈ q.support, MvPolynomial.monomial μ (q.coeff μ) * bAx := by
-      dsimp only [Finset.toList]; rw [← Multiset.sum_coe, ← Multiset.map_coe, Multiset.coe_toList]; rfl
-    rw [hterm.2.2.2, zero_add, htoList, ← Finset.sum_mul, ← MvPolynomial.as_sum q]
+    rw [hterm.2.2.2, zero_add, emitTermList_sum_eq]
   have hcur_pres : acc2.getD curIdx 0 = P := by
-    have hcur1 : acc1.getD curIdx 0 = acc.getD curIdx 0 := by
-      rw [List.getD_eq_getElem?_getD, List.getElem?_append_left hcur, ← List.getD_eq_getElem?_getD]
-    rw [pcLinesAux_getD_lt axioms acc1 termRes.1 curIdx (by omega), hcur1, hcur_eq]
+    rw [pcLinesAux_getD_lt axioms acc1 termRes.1 curIdx (by omega),
+      list_getD_append_left 0 hcur, hcur_eq]
   have hsub_eq : acc2.getD curIdx 0 + (-1 : R) • acc2.getD termRes.2 0 = clampVarPoly v P := by
     rw [hcur_pres, hterm_val, neg_one_smul]
     have hcl := clampVar_sub_eq v P
@@ -3080,6 +2955,80 @@ private noncomputable def f2pcSimCompile {n : Nat} (cnf : CNF n) :
         (idxMap ++ [stepPair.2]) ss
       (stepPair.1 ++ rest.1, rest.2)
 
+private theorem f2pc_sim_emitML_step {n : Nat}
+    {cnf : CNF n} {acc : List (MvPolynomial (Fin n) (ZMod 2))}
+    {Pmax Dmax K StepCap : Nat}
+    (hStep_bd : n * (Pmax * Dmax * (Dmax + 2) + 3) + 2 ≤ StepCap)
+    (hK_P : ∀ {P : MvPolynomial (Fin n) (ZMod 2)}, polySize P ≤ Pmax → 3 * polySize P * Dmax + 3 ≤ K)
+    (hPmax_le_K : Pmax ≤ K) (hacc_bd : ∀ g ∈ acc, polySize g ≤ K)
+    {step1 : PCStep (ZMod 2) n} {Q : MvPolynomial (Fin n) (ZMod 2)} {newPoly : F2Poly n}
+    {stepPair : List (PCStep (ZMod 2) n) × Nat}
+    (hQ_sz : polySize Q ≤ Pmax) (hQ_deg : polyDeg Q ≤ Dmax)
+    (hml_new : mlPoly Q = mlPoly (f2PolyToMv newPoly))
+    (haccA_eq : pcLinesAux (cnf.map (clausePoly (ZMod 2))) acc [step1] = acc ++ [Q])
+    (hstep_eq : stepPair = (step1 :: (verif_pcEmitML Q n Q acc.length (acc.length + 1)).1,
+      (verif_pcEmitML Q n Q acc.length (acc.length + 1)).2)) :
+    let acc1 := pcLinesAux (cnf.map (clausePoly (ZMod 2))) acc stepPair.1
+    acc1.length ≤ acc.length + StepCap ∧ (∀ g ∈ acc1, polySize g ≤ K) ∧
+      stepPair.2 < acc1.length ∧ acc1.getD stepPair.2 0 = mlPoly (f2PolyToMv newPoly) := by
+  let axioms := cnf.map (clausePoly (ZMod 2))
+  let accA := acc ++ [Q]
+  have haccA_bd : ∀ g ∈ accA, polySize g ≤ K := by
+    intro g hg
+    rcases List.mem_append.mp hg with h1 | h2
+    · exact hacc_bd g h1
+    · rw [List.mem_singleton] at h2; subst h2; exact le_trans hQ_sz hPmax_le_K
+  have haccA_get : accA.getD acc.length 0 = (clampPrefixAux (n - n) Q).1 := by
+    rw [Nat.sub_self]; dsimp only [clampPrefixAux]
+    exact list_getD_append_cons 0 acc Q []
+  have hml := verif_pcEmitML_spec axioms Q Dmax K hQ_deg (hK_P hQ_sz) n
+    (le_refl n) accA acc.length (by simp [accA]) haccA_bd haccA_get
+  simp only [Nat.sub_self, clampPrefixAux] at hml
+  have hacc1_eq : pcLinesAux axioms acc stepPair.1 =
+      pcLinesAux axioms accA (verif_pcEmitML Q n Q acc.length accA.length).1 := by
+    rw [hstep_eq]
+    change pcLinesAux axioms acc ([step1] ++ _) = _
+    rw [pcLinesAux_append, haccA_eq]
+    simp [accA]
+  have hs_len : (pcLinesAux axioms acc stepPair.1).length ≤ acc.length + StepCap := by
+    rw [hacc1_eq]
+    have h1 : (pcLinesAux axioms accA (verif_pcEmitML Q n Q acc.length accA.length).1).length ≤
+        accA.length + n * (polySize Q * Dmax * (Dmax + 2) + 3) := by
+      simpa [accA] using hml.1
+    have h2 : accA.length = acc.length + 1 := by simp [accA]
+    have hm := Nat.mul_le_mul_left n (Nat.add_le_add_right
+      (Nat.mul_le_mul_right (Dmax + 2) (Nat.mul_le_mul_right Dmax hQ_sz)) 3)
+    omega
+  refine ⟨hs_len, ?_, ?_, ?_⟩
+  · rw [hacc1_eq]
+    simpa [accA] using hml.2.1
+  · rw [hacc1_eq, hstep_eq]
+    simpa [accA] using hml.2.2.1
+  · rw [hacc1_eq, hstep_eq, ← hml_new]
+    simpa [accA] using hml.2.2.2
+
+private theorem f2pc_sim_one_step {n : Nat}
+    {cnf : CNF n} {acc : List (MvPolynomial (Fin n) (ZMod 2))}
+    {Pmax K StepCap : Nat} {newPoly : F2Poly n} {stepPair : List (PCStep (ZMod 2) n) × Nat}
+    (hStep1 : 1 ≤ StepCap) (hnew_sz : newPoly.length ≤ Pmax) (hPmax_le_K : Pmax ≤ K)
+    (hacc_bd : ∀ g ∈ acc, polySize g ≤ K)
+    (hacc1_eq : pcLinesAux (cnf.map (clausePoly (ZMod 2))) acc stepPair.1 =
+      acc ++ [mlPoly (f2PolyToMv newPoly)])
+    (hstep2 : stepPair.2 = acc.length) :
+    let acc1 := pcLinesAux (cnf.map (clausePoly (ZMod 2))) acc stepPair.1
+    acc1.length ≤ acc.length + StepCap ∧ (∀ g ∈ acc1, polySize g ≤ K) ∧
+      stepPair.2 < acc1.length ∧ acc1.getD stepPair.2 0 = mlPoly (f2PolyToMv newPoly) := by
+  refine ⟨by rw [hacc1_eq, List.length_append, List.length_singleton]; omega, ?_, ?_, ?_⟩
+  · intro g hg
+    rw [hacc1_eq, List.mem_append, List.mem_singleton] at hg
+    rcases hg with h1 | rfl
+    · exact hacc_bd g h1
+    · exact le_trans (polySize_mlPoly_le _) (le_trans (polySize_f2PolyToMv_le newPoly) (le_trans hnew_sz hPmax_le_K))
+  · rw [hacc1_eq, hstep2, List.length_append, List.length_singleton]
+    omega
+  · rw [hacc1_eq, hstep2]
+    exact list_getD_append_cons 0 acc _ []
+
 private theorem f2pcSimCompile_spec {n : Nat} (cnf : CNF n) (Pmax Dmax K StepCap : Nat)
     (hD_bd : n + cnfSize cnf + 1 ≤ Dmax)
     (hK_bd : 3 * Pmax * Dmax + 3 ≤ K)
@@ -3124,6 +3073,8 @@ private theorem f2pcSimCompile_spec {n : Nat} (cnf : CNF n) (Pmax Dmax K StepCap
           calc Pmax = 1 * Pmax * 1 := by ring
             _ ≤ 3 * Pmax * Dmax := Nat.mul_le_mul (Nat.mul_le_mul_right _ (by decide)) hD1
         omega
+      have hK_P : ∀ {Q : MvPolynomial (Fin n) (ZMod 2)}, polySize Q ≤ Pmax → 3 * polySize Q * Dmax + 3 ≤ K :=
+        fun hQ => by have hm := Nat.mul_le_mul_right Dmax (Nat.mul_le_mul_left 3 hQ); omega
       have hstep : acc1.length ≤ acc.length + StepCap ∧ (∀ g ∈ acc1, polySize g ≤ K) ∧
           stepPair.2 < acc1.length ∧ acc1.getD stepPair.2 0 = mlPoly (f2PolyToMv newPoly) := by
         cases s with
@@ -3134,75 +3085,30 @@ private theorem f2pcSimCompile_spec {n : Nat} (cnf : CNF n) (Pmax Dmax K StepCap
             let P := clausePoly (ZMod 2) c
             have hidx := idxOf_lt_and_map_getD (clausePoly (ZMod 2)) (0 : MvPolynomial (Fin n) (ZMod 2)) c cnf hc
             have hP_f2 : P = f2PolyToMv newPoly := by
-              dsimp only [P, newPoly, F2PCStep.poly]
-              exact (f2PolyToMv_clauseToF2Poly c).symm
-            have hP_sz : polySize P ≤ Pmax := by
-              rw [hP_f2]
-              exact le_trans (polySize_f2PolyToMv_le newPoly) hnew_sz
+              dsimp only [P, newPoly, F2PCStep.poly]; exact (f2PolyToMv_clauseToF2Poly c).symm
+            have hP_sz : polySize P ≤ Pmax := by rw [hP_f2]; exact le_trans (polySize_f2PolyToMv_le newPoly) hnew_sz
             have hP_deg : polyDeg P ≤ Dmax := by
               have hlen : c.length < cnfSize cnf := length_lt_cnfSize hc
               have hpd := polyDeg_clausePoly_le (ZMod 2) c
               dsimp only [P]; omega
-            have hK_P : 3 * polySize P * Dmax + 3 ≤ K := by
-              have hm := Nat.mul_le_mul_right Dmax (Nat.mul_le_mul_left 3 hP_sz)
-              omega
-            let accA := acc ++ [P]
-            have haccA_eq : pcLinesAux (cnf.map (clausePoly (ZMod 2))) acc [.axiomStep j] = accA := by
-              simp only [pcLinesAux, pcEvalStep, accA]
-              dsimp only [j, P]
-              congr 1
-              congr 1
-              exact hidx.2
-            have haccA_bd : ∀ g ∈ accA, polySize g ≤ K := by
-              intro g hg
-              rcases List.mem_append.mp hg with h1 | h2
-              · exact hacc_bd g h1
-              · rw [List.mem_singleton] at h2; subst h2; exact le_trans hP_sz hPmax_le_K
-            have haccA_get : accA.getD acc.length 0 = (clampPrefixAux (n - n) P).1 := by
-              rw [Nat.sub_self]
-              simp only [clampPrefixAux, accA, List.getD_eq_getElem?_getD,
-                List.getElem?_append_right (le_refl _), Nat.sub_self, List.getElem?_cons_zero, Option.getD_some]
-            have hml := verif_pcEmitML_spec (cnf.map (clausePoly (ZMod 2))) P Dmax K hP_deg hK_P n
-              (le_refl n) accA acc.length (by simp [accA]) haccA_bd haccA_get
-            simp only [Nat.sub_self, clampPrefixAux] at hml
+            have haccA_eq : pcLinesAux (cnf.map (clausePoly (ZMod 2))) acc [.axiomStep j] = acc ++ [P] := by
+              simp only [pcLinesAux, pcEvalStep]; dsimp only [j, P]; congr 1; congr 1; exact hidx.2
             have hstep_eq : stepPair = (.axiomStep j :: (verif_pcEmitML P n P acc.length (acc.length + 1)).1,
                 (verif_pcEmitML P n P acc.length (acc.length + 1)).2) := by
-              dsimp only [stepPair, f2pcSimStep]
-              simp only [hc, ↓reduceDIte, j, P]
-            have hacc1_eq : acc1 = pcLinesAux (cnf.map (clausePoly (ZMod 2))) accA
-                (verif_pcEmitML P n P acc.length accA.length).1 := by
-              dsimp only [acc1]
-              rw [hstep_eq]
-              change pcLinesAux _ acc ([.axiomStep j] ++ _) = _
-              rw [pcLinesAux_append, haccA_eq]
-              simp [accA]
-            have hs_len : acc1.length ≤ acc.length + StepCap := by
-              rw [hacc1_eq]
-              have h1 : (pcLinesAux (cnf.map (clausePoly (ZMod 2))) accA
-                  (verif_pcEmitML P n P acc.length accA.length).1).length ≤
-                  accA.length + n * (polySize P * Dmax * (Dmax + 2) + 3) := by
-                simpa [accA] using hml.1
-              have h2 : accA.length = acc.length + 1 := by simp [accA]
-              have hm := Nat.mul_le_mul_left n (Nat.add_le_add_right
-                (Nat.mul_le_mul_right (Dmax + 2) (Nat.mul_le_mul_right Dmax hP_sz)) 3)
-              omega
-            refine ⟨hs_len, ?_, ?_, ?_⟩
-            · rw [hacc1_eq]; simpa [accA] using hml.2.1
-            · rw [hacc1_eq, hstep_eq]; simpa [accA] using hml.2.2.1
-            · rw [hacc1_eq, hstep_eq, ← hP_f2]; simpa [accA] using hml.2.2.2
+              dsimp only [stepPair, f2pcSimStep]; simp only [hc, ↓reduceDIte, j, P]
+            exact f2pc_sim_emitML_step hStep_bd hK_P hPmax_le_K hacc_bd hP_sz hP_deg (congrArg mlPoly hP_f2)
+              haccA_eq hstep_eq
         | add i j =>
             dsimp only [F2PCStep.isValid] at hs_val
             rw [Bool.and_eq_true, decide_eq_true_eq, decide_eq_true_eq] at hs_val
             obtain ⟨hi, hj⟩ := hs_val
-            have hi_inv := hinv i hi
-            have hj_inv := hinv j hj
             have hstep_eq : stepPair = ([.lincomb (1 : ZMod 2) (idxMap.getD i 0) (1 : ZMod 2) (idxMap.getD j 0)],
                 acc.length) := by
               dsimp only [stepPair, f2pcSimStep]
               simp [hi, hj]
             have hsum_eq : (1 : ZMod 2) • acc.getD (idxMap.getD i 0) 0 +
                 (1 : ZMod 2) • acc.getD (idxMap.getD j 0) 0 = mlPoly (f2PolyToMv newPoly) := by
-              rw [one_smul, one_smul, hi_inv.2, hj_inv.2]
+              rw [one_smul, one_smul, (hinv i hi).2, (hinv j hj).2]
               dsimp only [newPoly, F2PCStep.poly]
               rw [f2PolyToMv_add, mlPoly_add]
             have hacc1_eq : acc1 = acc ++ [mlPoly (f2PolyToMv newPoly)] := by
@@ -3210,27 +3116,19 @@ private theorem f2pcSimCompile_spec {n : Nat} (cnf : CNF n) (Pmax Dmax K StepCap
               rw [hstep_eq]
               simp only [pcLinesAux, pcEvalStep]
               rw [hsum_eq]
-            refine ⟨by rw [hacc1_eq, List.length_append, List.length_singleton]; omega, ?_, ?_, ?_⟩
-            · intro g hg
-              rw [hacc1_eq, List.mem_append, List.mem_singleton] at hg
-              rcases hg with h1 | rfl
-              · exact hacc_bd g h1
-              · exact le_trans (polySize_mlPoly_le _)
-                  (le_trans (polySize_f2PolyToMv_le newPoly) (le_trans hnew_sz hPmax_le_K))
-            · rw [hacc1_eq, hstep_eq]; simp
-            · rw [hacc1_eq, hstep_eq]; simp
+            exact f2pc_sim_one_step (by omega) hnew_sz hPmax_le_K hacc_bd hacc1_eq (by rw [hstep_eq])
         | mulVar i v =>
             dsimp only [F2PCStep.isValid] at hs_val
             have hi : i < prev.length := decide_eq_true_iff.mp hs_val
-            have hi_inv := hinv i hi
             let P := mlPoly (f2PolyToMv (prev.getD i []))
             let Q := MvPolynomial.X v * P
             have hi_mem : prev.getD i [] ∈ prev := by
               rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, Option.getD_some]
               exact List.getElem_mem hi
-            have hi_sz : (prev.getD i []).length ≤ Pmax :=
-              hsz (prev.getD i []) (by
-                rw [f2PCRun]; exact mem_f2PCRun_of_mem_prev _ _ _ (List.mem_append_left _ hi_mem))
+            have hi_sz : (prev.getD i []).length ≤ Pmax := by
+              refine hsz (prev.getD i []) ?_
+              rw [f2PCRun]
+              exact mem_f2PCRun_of_mem_prev _ _ _ (List.mem_append_left _ hi_mem)
             have hQ_sz : polySize Q ≤ Pmax := by
               refine le_trans (polySize_mul_le _ _) ?_
               have hx := polySize_X_le (R := ZMod 2) (n := n) v
@@ -3243,85 +3141,38 @@ private theorem f2pcSimCompile_spec {n : Nat} (cnf : CNF n) (Pmax Dmax K StepCap
               have hP : polyDeg P ≤ n := mlPoly_support_deg_le _
               have hm := verif_polyDeg_mul_le (MvPolynomial.X v : MvPolynomial (Fin n) (ZMod 2)) P
               dsimp only [Q] at hm ⊢; omega
-            have hK_Q : 3 * polySize Q * Dmax + 3 ≤ K := by
-              have hm := Nat.mul_le_mul_right Dmax (Nat.mul_le_mul_left 3 hQ_sz)
-              omega
-            let accA := acc ++ [Q]
-            have haccA_eq : pcLinesAux (cnf.map (clausePoly (ZMod 2))) acc [.mulVar (idxMap.getD i 0) v] = accA := by
-              simp only [pcLinesAux, pcEvalStep, accA]
-              rw [hi_inv.2]
-            have haccA_bd : ∀ g ∈ accA, polySize g ≤ K := by
-              intro g hg
-              rcases List.mem_append.mp hg with h1 | h2
-              · exact hacc_bd g h1
-              · rw [List.mem_singleton] at h2; subst h2; exact le_trans hQ_sz hPmax_le_K
-            have haccA_get : accA.getD acc.length 0 = (clampPrefixAux (n - n) Q).1 := by
-              rw [Nat.sub_self]
-              simp only [clampPrefixAux, accA, List.getD_eq_getElem?_getD,
-                List.getElem?_append_right (le_refl _), Nat.sub_self, List.getElem?_cons_zero, Option.getD_some]
-            have hml := verif_pcEmitML_spec (cnf.map (clausePoly (ZMod 2))) Q Dmax K hQ_deg hK_Q n
-              (le_refl n) accA acc.length (by simp [accA]) haccA_bd haccA_get
-            simp only [Nat.sub_self, clampPrefixAux] at hml
+            have haccA_eq : pcLinesAux (cnf.map (clausePoly (ZMod 2))) acc [.mulVar (idxMap.getD i 0) v] =
+                acc ++ [Q] := by
+              simp only [pcLinesAux, pcEvalStep]; rw [(hinv i hi).2]
             have hstep_eq : stepPair = (.mulVar (idxMap.getD i 0) v ::
                   (verif_pcEmitML Q n Q acc.length (acc.length + 1)).1,
                 (verif_pcEmitML Q n Q acc.length (acc.length + 1)).2) := by
-              dsimp only [stepPair, f2pcSimStep]
-              simp only [hi, ↓reduceIte, P, Q]
-            have hacc1_eq : acc1 = pcLinesAux (cnf.map (clausePoly (ZMod 2))) accA
-                (verif_pcEmitML Q n Q acc.length accA.length).1 := by
-              dsimp only [acc1]
-              rw [hstep_eq]
-              change pcLinesAux _ acc ([.mulVar (idxMap.getD i 0) v] ++ _) = _
-              rw [pcLinesAux_append, haccA_eq]
-              simp [accA]
-            have hs_len : acc1.length ≤ acc.length + StepCap := by
-              rw [hacc1_eq]
-              have h1 : (pcLinesAux (cnf.map (clausePoly (ZMod 2))) accA
-                  (verif_pcEmitML Q n Q acc.length accA.length).1).length ≤
-                  accA.length + n * (polySize Q * Dmax * (Dmax + 2) + 3) := by
-                simpa [accA] using hml.1
-              have h2 : accA.length = acc.length + 1 := by simp [accA]
-              have hm := Nat.mul_le_mul_left n (Nat.add_le_add_right
-                (Nat.mul_le_mul_right (Dmax + 2) (Nat.mul_le_mul_right Dmax hQ_sz)) 3)
-              omega
+              dsimp only [stepPair, f2pcSimStep]; simp only [hi, ↓reduceIte, P, Q]
             have hml_new : mlPoly Q = mlPoly (f2PolyToMv newPoly) := by
               dsimp only [newPoly, F2PCStep.poly, Q, P]
-              rw [f2PolyToMv_mulMono]
-              have hm1 : f2MonoToMv [v] = MvPolynomial.X v := by simp [f2MonoToMv]
-              rw [hm1]
+              rw [f2PolyToMv_mulMono, show f2MonoToMv [v] = MvPolynomial.X v by simp [f2MonoToMv]]
               conv_lhs => rw [mul_comm, ← mlPoly_mul_left, mul_comm]
-            refine ⟨hs_len, ?_, ?_, ?_⟩
-            · rw [hacc1_eq]; simpa [accA] using hml.2.1
-            · rw [hacc1_eq, hstep_eq]; simpa [accA] using hml.2.2.1
-            · rw [hacc1_eq, hstep_eq, ← hml_new]; simpa [accA] using hml.2.2.2
+            exact f2pc_sim_emitML_step hStep_bd hK_P hPmax_le_K hacc_bd hQ_sz hQ_deg hml_new haccA_eq hstep_eq
         | canonical i =>
             dsimp only [F2PCStep.isValid] at hs_val
             have hi : i < prev.length := decide_eq_true_iff.mp hs_val
-            have hi_inv := hinv i hi
             have hstep_eq : stepPair = ([.lincomb (1 : ZMod 2) (idxMap.getD i 0) 0 0], acc.length) := by
-              dsimp only [stepPair, f2pcSimStep]; simp [hi]
+              dsimp only [stepPair, f2pcSimStep]
+              simp [hi]
             have hml_idem : ∀ q : MvPolynomial (Fin n) (ZMod 2), mlPoly (mlPoly q) = mlPoly q := fun q => by
               conv_lhs => rw [← mul_one (mlPoly q), ← mlPoly_mul_left, mul_one]
             have hval_eq : (1 : ZMod 2) • acc.getD (idxMap.getD i 0) 0 + (0 : ZMod 2) • acc.getD 0 0 =
                 mlPoly (f2PolyToMv newPoly) := by
-              rw [one_smul, zero_smul, add_zero, hi_inv.2]
+              rw [one_smul, zero_smul, add_zero, (hinv i hi).2]
               dsimp only [newPoly, F2PCStep.poly]
               rw [f2PolyToMv_canonical_eq, hml_idem]
             have hacc1_eq : acc1 = acc ++ [mlPoly (f2PolyToMv newPoly)] := by
-              dsimp only [acc1]; rw [hstep_eq]
+              dsimp only [acc1]
+              rw [hstep_eq]
               simp only [pcLinesAux, pcEvalStep]
               rw [hval_eq]
-            refine ⟨by rw [hacc1_eq, List.length_append, List.length_singleton]; omega, ?_, ?_, ?_⟩
-            · intro g hg
-              rw [hacc1_eq, List.mem_append, List.mem_singleton] at hg
-              rcases hg with h1 | rfl
-              · exact hacc_bd g h1
-              · exact le_trans (polySize_mlPoly_le _)
-                  (le_trans (polySize_f2PolyToMv_le newPoly) (le_trans hnew_sz hPmax_le_K))
-            · rw [hacc1_eq, hstep_eq]; simp
-            · rw [hacc1_eq, hstep_eq]; simp
-      have hmap_len' : (idxMap ++ [stepPair.2]).length = (prev ++ [newPoly]).length := by
-        simp [hmap_len]
+            exact f2pc_sim_one_step (by omega) hnew_sz hPmax_le_K hacc_bd hacc1_eq (by rw [hstep_eq])
+      have hmap_len' : (idxMap ++ [stepPair.2]).length = (prev ++ [newPoly]).length := by simp [hmap_len]
       have hinv' : ∀ k < (prev ++ [newPoly]).length,
           (idxMap ++ [stepPair.2]).getD k 0 < acc1.length ∧
           acc1.getD ((idxMap ++ [stepPair.2]).getD k 0) 0 =
@@ -3330,22 +3181,13 @@ private theorem f2pcSimCompile_spec {n : Nat} (cnf : CNF n) (Pmax Dmax K StepCap
         rw [List.length_append, List.length_singleton] at hk
         by_cases hlt : k < prev.length
         · have hk_inv := hinv k hlt
-          have hk_map : (idxMap ++ [stepPair.2]).getD k 0 = idxMap.getD k 0 := by
-            rw [List.getD_eq_getElem?_getD, List.getElem?_append_left (by omega), ← List.getD_eq_getElem?_getD]
-          have hk_prev : (prev ++ [newPoly]).getD k [] = prev.getD k [] := by
-            rw [List.getD_eq_getElem?_getD, List.getElem?_append_left hlt, ← List.getD_eq_getElem?_getD]
-          rw [hk_map, hk_prev]
-          have hk_lt1 : idxMap.getD k 0 < acc1.length := by omega
-          exact ⟨hk_lt1, by rw [pcLinesAux_getD_lt _ _ _ _ hk_inv.1, hk_inv.2]⟩
+          rw [list_getD_append_left 0 (by omega), list_getD_append_left [] hlt]
+          exact ⟨by omega, by rw [pcLinesAux_getD_lt _ _ _ _ hk_inv.1, hk_inv.2]⟩
         · have hkeq : k = prev.length := by omega
           subst hkeq
-          have hk_map : (idxMap ++ [stepPair.2]).getD prev.length 0 = stepPair.2 := by
-            rw [← hmap_len, List.getD_eq_getElem?_getD, List.getElem?_append_right (le_refl _),
-              Nat.sub_self, List.getElem?_cons_zero, Option.getD_some]
-          have hk_prev : (prev ++ [newPoly]).getD prev.length [] = newPoly := by
-            rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (le_refl _),
-              Nat.sub_self, List.getElem?_cons_zero, Option.getD_some]
-          rw [hk_map, hk_prev]
+          rw [show (idxMap ++ [stepPair.2]).getD prev.length 0 = stepPair.2 by
+                rw [← hmap_len]; exact list_getD_append_cons 0 idxMap _ [],
+              list_getD_append_cons [] prev _ []]
           exact ⟨hstep.2.2.1, hstep.2.2.2⟩
       have hrec := ih (prev ++ [newPoly]) acc1 (idxMap ++ [stepPair.2]) hss_val
         (by dsimp only [f2PCRun] at hsz; exact hsz) hmap_len' hinv' hstep.2.1
@@ -3360,87 +3202,37 @@ private theorem f2pcSimCompile_spec {n : Nat} (cnf : CNF n) (Pmax Dmax K StepCap
           acc1.length + ss.length * StepCap := hrec.1
       refine ⟨by have := hstep.1; rw [hss1]; omega, hrec.2.1, hrec.2.2.1, hrec.2.2.2⟩
 
-/-- **`PC` over `𝔽₂` `p`-simulates multilinear `𝔽₂`-`PC` (`f2pc_to_pc`):**
-`pcCNFSystem (ZMod 2)` `p`-simulates `f2PCSystem`. -/
-theorem f2pc_to_pc : PSimulates (pcCNFSystem (ZMod 2)) f2PCSystem := by
-  refine ⟨60, 7, ?_⟩
-  intro n cnf π
-  let Pmax := f2pcSize π
-  let Dmax := n + cnfSize cnf + 1
-  let K := 3 * Pmax * Dmax + 3
-  let StepCap := n * (Pmax * Dmax * (Dmax + 2) + 3) + 2
-  have hrun_sz : ∀ q ∈ f2PCRun [] π.steps, q.length ≤ Pmax := by
-    intro q hq
-    refine le_trans (f2Poly_length_le_symbolSize q) ?_
-    dsimp only [Pmax, f2pcSize]
-    have hm : f2PolySymbolSize q ≤ ((f2PCRun [] π.steps).map f2PolySymbolSize).sum := by
-      clear * - hq
-      suffices hgen : ∀ xs : List (F2Poly n), q ∈ xs → f2PolySymbolSize q ≤ (xs.map f2PolySymbolSize).sum from
-        hgen _ hq
-      intro xs hqx
-      induction xs with
-      | nil => cases hqx
-      | cons x xs ih =>
-          rw [List.map_cons, List.sum_cons]
-          rcases List.mem_cons.mp hqx with rfl | ht
-          · exact Nat.le_add_right _ _
-          · exact le_trans (ih ht) (Nat.le_add_left _ _)
-    omega
-  have hspec := f2pcSimCompile_spec cnf Pmax Dmax K StepCap (le_refl _) (le_refl _) (le_refl _)
-    π.steps [] [] [] π.valid hrun_sz rfl (fun k hk => by simp at hk) (fun g hg => by simp at hg)
-  let sim := f2pcSimCompile cnf [] 0 [] π.steps
-  let lastIdx := sim.2.getD (π.steps.length - 1) 0
-  let axioms := cnf.map (clausePoly (ZMod 2))
-  let out1 := pcLines axioms sim.1
-  let finalSteps := sim.1 ++ [.lincomb 1 lastIdx 0 0]
-  have hne : 0 < π.steps.length := List.length_pos_of_ne_nil π.nonempty
-  have hlen_run_aux : ∀ (ss : List (F2PCStep n)) (prev : List (F2Poly n)),
+private theorem f2PCRun_length {n : Nat} :
+    ∀ (ss : List (F2PCStep n)) (prev : List (F2Poly n)),
       (f2PCRun prev ss).length = prev.length + ss.length := by
-    intro ss
-    induction ss with
-    | nil => intro prev; rfl
-    | cons s ss ih =>
-        intro prev
-        rw [f2PCRun, ih (prev ++ [s.poly prev]), List.length_append, List.length_singleton, List.length_cons]
-        omega
-  have hlen_run : (f2PCRun [] π.steps).length = π.steps.length := by
-    rw [hlen_run_aux]; simp
-  have hlast_inv := hspec.2.2.2 (π.steps.length - 1) (by rw [hlen_run]; omega)
-  have hlast_one : out1.getD lastIdx 0 = 1 := by
-    have h1 : (f2PCRun [] π.steps).getD (π.steps.length - 1) [] = [[]] := π.last_one
-    have hml1 : mlPoly (f2PolyToMv ([[]] : F2Poly n)) = (1 : MvPolynomial (Fin n) (ZMod 2)) := by
-      have hf : f2PolyToMv ([[]] : F2Poly n) = (1 : MvPolynomial (Fin n) (ZMod 2)) := by
-        simp [f2PolyToMv, f2MonoToMv]
-      rw [hf, mlPoly_one]
-    have h0 : out1.getD lastIdx 0 = mlPoly (f2PolyToMv ((f2PCRun [] π.steps).getD (π.steps.length - 1) [])) :=
-      hlast_inv.2
-    rw [h0, h1, hml1]
-  have hout_final : pcLines axioms finalSteps = out1 ++ [1] := by
-    dsimp only [pcLines, finalSteps]
-    rw [pcLinesAux_append]
-    change pcLinesAux axioms out1 [.lincomb 1 lastIdx 0 0] = out1 ++ [1]
-    simp only [pcLinesAux, pcEvalStep, one_smul, zero_smul, add_zero]
-    rw [hlast_one]
-  let π' : PCProof (ZMod 2) axioms :=
-    { steps := finalSteps
-      last_one := by rw [hout_final]; simp }
-  refine ⟨π', ?_⟩
-  change π'.size ≤ 60 * (f2pcSize π + cnfSize cnf + n + 2) ^ 7
-  dsimp only [PCProof.size, π']
-  rw [hout_final]
-  let S := f2pcSize π + cnfSize cnf + n + 2
-  have hlen1 : out1.length ≤ π.steps.length * StepCap := by
-    simpa [out1, sim, axioms, pcLines] using hspec.1
-  have hsteps_le : π.steps.length ≤ S := by dsimp only [S, f2pcSize]; omega
-  have hPmax_le : Pmax ≤ S := by dsimp only [Pmax, S]; omega
-  have hDmax_le : Dmax ≤ S := by dsimp only [Dmax, S]; omega
-  have hn_le : n ≤ S := by dsimp only [S]; omega
-  have hS_ge2 : 2 ≤ S := by dsimp only [S]; omega
+  intro ss
+  induction ss with
+  | nil => intro prev; rfl
+  | cons s ss ih =>
+      intro prev
+      rw [f2PCRun, ih (prev ++ [s.poly prev]), List.length_append, List.length_singleton, List.length_cons]
+      omega
+
+private theorem f2pc_sim_arith_bound {Pmax Dmax cnfS n S K StepCap stepsLen outLen sumPolys : Nat}
+    (hS_eq : S = Pmax + cnfS + n + 2)
+    (hD_eq : Dmax = n + cnfS + 1)
+    (hK_eq : K = 3 * Pmax * Dmax + 3)
+    (hStep_eq : StepCap = n * (Pmax * Dmax * (Dmax + 2) + 3) + 2)
+    (hsteps_le : stepsLen ≤ Pmax)
+    (hlen1 : outLen ≤ stepsLen * StepCap)
+    (hsum_le : sumPolys ≤ (outLen + 1) * K) :
+    sumPolys + 1 ≤ 60 * S ^ 7 := by
+  have hsteps_S : stepsLen ≤ S := by omega
+  have hPmax_le : Pmax ≤ S := by omega
+  have hDmax_le : Dmax ≤ S := by omega
+  have hn_le : n ≤ S := by omega
+  have hS_ge2 : 2 ≤ S := by omega
+  have hS2 : 1 ≤ S ^ 2 := Nat.one_le_pow 2 S (by omega)
   have hK_le : K ≤ 6 * S ^ 2 := by
     have h1 : 3 * Pmax * Dmax ≤ 3 * S * S := Nat.mul_le_mul (Nat.mul_le_mul_left 3 hPmax_le) hDmax_le
-    have h2 : 3 ≤ 3 * S ^ 2 := by nlinarith
-    calc K = 3 * Pmax * Dmax + 3 := rfl
-      _ ≤ 3 * S * S + 3 * S ^ 2 := by omega
+    have h2 : 3 ≤ 3 * S ^ 2 := Nat.le_trans (by omega) (Nat.mul_le_mul_left 3 hS2)
+    rw [hK_eq]
+    calc 3 * Pmax * Dmax + 3 ≤ 3 * S * S + 3 * S ^ 2 := by omega
       _ = 6 * S ^ 2 := by ring
   have hStep_le : StepCap ≤ 8 * S ^ 4 := by
     have hD2 : Dmax + 2 ≤ 2 * S := by omega
@@ -3450,17 +3242,59 @@ theorem f2pc_to_pc : PSimulates (pcCNFSystem (ZMod 2)) f2PCSystem := by
       Nat.mul_le_mul hn_le (by omega)
     have hS4 : S ≤ S ^ 4 := Nat.le_self_pow (by decide) S
     have h1S4 : 1 ≤ S ^ 4 := Nat.one_le_pow 4 S (by omega)
-    calc StepCap = n * (Pmax * Dmax * (Dmax + 2) + 3) + 2 := rfl
-      _ ≤ S * (S * S * (2 * S) + 3) + 2 := by omega
+    rw [hStep_eq]
+    calc n * (Pmax * Dmax * (Dmax + 2) + 3) + 2 ≤ S * (S * S * (2 * S) + 3) + 2 := by omega
       _ = 2 * S ^ 4 + 3 * S + 2 := by ring
       _ ≤ 8 * S ^ 4 := by omega
-  have hlen_final : (out1 ++ [1]).length ≤ 9 * S ^ 5 := by
-    rw [List.length_append, List.length_singleton]
-    have hmul : π.steps.length * StepCap ≤ S * (8 * S ^ 4) := Nat.mul_le_mul hsteps_le hStep_le
+  have hlen_final : outLen + 1 ≤ 9 * S ^ 5 := by
+    have hmul : stepsLen * StepCap ≤ S * (8 * S ^ 4) := Nat.mul_le_mul hsteps_S hStep_le
     have h1 : 1 ≤ S ^ 5 := Nat.one_le_pow 5 S (by omega)
-    calc out1.length + 1 ≤ π.steps.length * StepCap + 1 := Nat.add_le_add_right hlen1 1
+    calc outLen + 1 ≤ stepsLen * StepCap + 1 := Nat.add_le_add_right hlen1 1
       _ ≤ S * (8 * S ^ 4) + S ^ 5 := by omega
       _ = 9 * S ^ 5 := by ring
+  have hmul_SK : (outLen + 1) * K ≤ (9 * S ^ 5) * (6 * S ^ 2) := Nat.mul_le_mul hlen_final hK_le
+  have h1S : 1 ≤ S ^ 7 := Nat.one_le_pow 7 S (by omega)
+  calc sumPolys + 1 ≤ (outLen + 1) * K + 1 := Nat.add_le_add_right hsum_le 1
+    _ ≤ (9 * S ^ 5) * (6 * S ^ 2) + S ^ 7 := by omega
+    _ = 55 * S ^ 7 := by ring
+    _ ≤ 60 * S ^ 7 := by omega
+
+/-- **`PC` over `𝔽₂` `p`-simulates multilinear `𝔽₂`-`PC` (`f2pc_to_pc`):**
+`pcCNFSystem (ZMod 2)` `p`-simulates `f2PCSystem`. -/
+theorem f2pc_to_pc : PSimulates (pcCNFSystem (ZMod 2)) f2PCSystem := by
+  refine ⟨60, 7, fun {n cnf} π => ?_⟩
+  change F2PCProof cnf at π
+  have hrun_sz : ∀ q ∈ f2PCRun [] π.steps, q.length ≤ f2pcSize π := fun q hq =>
+    le_trans (f2Poly_length_le_symbolSize q)
+      (le_trans (mem_map_sum_le f2PolySymbolSize hq) (by dsimp only [f2pcSize]; omega))
+  let Dmax := n + cnfSize cnf + 1
+  let K := 3 * f2pcSize π * Dmax + 3
+  let StepCap := n * (f2pcSize π * Dmax * (Dmax + 2) + 3) + 2
+  have hspec := f2pcSimCompile_spec cnf (f2pcSize π) Dmax K StepCap (le_refl _) (le_refl _) (le_refl _)
+    π.steps [] [] [] π.valid hrun_sz rfl (fun k hk => by simp at hk) (fun g hg => by simp at hg)
+  have hne : 0 < π.steps.length := List.length_pos_of_ne_nil π.nonempty
+  have hlen_run : (f2PCRun [] π.steps).length = π.steps.length := by rw [f2PCRun_length]; simp
+  have hlast_inv := hspec.2.2.2 (π.steps.length - 1) (by rw [hlen_run]; omega)
+  let sim := f2pcSimCompile cnf [] 0 [] π.steps
+  let out1 := pcLinesAux (cnf.map (clausePoly (ZMod 2))) [] sim.1
+  have hlast_one : out1.getD (sim.2.getD (π.steps.length - 1) 0) 0 = 1 := by
+    have hml1 : mlPoly (f2PolyToMv ([[]] : F2Poly n)) = (1 : MvPolynomial (Fin n) (ZMod 2)) := by
+      rw [show f2PolyToMv ([[]] : F2Poly n) = (1 : MvPolynomial (Fin n) (ZMod 2)) by simp [f2PolyToMv, f2MonoToMv],
+        mlPoly_one]
+    have h0 : out1.getD (sim.2.getD (π.steps.length - 1) 0) 0 =
+        mlPoly (f2PolyToMv ((f2PCRun [] π.steps).getD (π.steps.length - 1) [])) := by
+      simpa [out1, sim] using hlast_inv.2
+    rw [h0, π.last_one, hml1]
+  let finalSteps := sim.1 ++ [.lincomb 1 (sim.2.getD (π.steps.length - 1) 0) 0 0]
+  have hout_final : pcLines (cnf.map (clausePoly (ZMod 2))) finalSteps = out1 ++ [1] := by
+    dsimp only [pcLines, finalSteps]
+    rw [pcLinesAux_append]
+    simp only [pcLinesAux, pcEvalStep, one_smul, zero_smul, add_zero]
+    rw [hlast_one]
+  refine ⟨⟨finalSteps, by rw [hout_final]; simp⟩, ?_⟩
+  change (((pcLines (cnf.map (clausePoly (ZMod 2))) finalSteps).map polySize).sum + 1) ≤
+    60 * (f2pcSize π + cnfSize cnf + n + 2) ^ 7
+  rw [hout_final]
   have hbd_all : ∀ g ∈ out1 ++ [1], polySize g ≤ K := by
     intro g hg
     rw [List.mem_append, List.mem_singleton] at hg
@@ -3469,27 +3303,12 @@ theorem f2pc_to_pc : PSimulates (pcCNFSystem (ZMod 2)) f2PCSystem := by
     · have hp1 : polySize (1 : MvPolynomial (Fin n) (ZMod 2)) ≤ 1 := by
         simpa using polySize_C_le (R := ZMod 2) (n := n) 1
       omega
-  have hsum_le : ((out1 ++ [1]).map polySize).sum ≤ (out1 ++ [1]).length * K := by
-    clear * - hbd_all
-    suffices hgen : ∀ xs : List (MvPolynomial (Fin n) (ZMod 2)),
-        (∀ g ∈ xs, polySize g ≤ K) → (xs.map polySize).sum ≤ xs.length * K from
-      hgen _ hbd_all
-    intro xs hxs
-    induction xs with
-    | nil => simp
-    | cons x xs ih =>
-        rw [List.map_cons, List.sum_cons, List.length_cons, Nat.succ_mul]
-        have hx := hxs x List.mem_cons_self
-        have ihl := ih fun y hy => hxs y (List.mem_cons_of_mem x hy)
-        omega
-  have hmul_SK : (out1 ++ [1]).length * K ≤ (9 * S ^ 5) * (6 * S ^ 2) :=
-    Nat.mul_le_mul hlen_final hK_le
-  have h1S : 1 ≤ S ^ 7 := Nat.one_le_pow 7 S (by omega)
-  calc ((out1 ++ [1]).map polySize).sum + 1
-      ≤ (out1 ++ [1]).length * K + 1 := by omega
-    _ ≤ (9 * S ^ 5) * (6 * S ^ 2) + S ^ 7 := by omega
-    _ = 55 * S ^ 7 := by ring
-    _ ≤ 60 * S ^ 7 := by omega
+  have hsum_le : ((out1 ++ [1]).map polySize).sum ≤ (out1.length + 1) * K := by
+    have h1 := list_map_sum_le_mul polySize K _ hbd_all
+    rwa [List.length_append, List.length_singleton] at h1
+  have hsteps_le : π.steps.length ≤ f2pcSize π := by dsimp only [f2pcSize]; omega
+  exact @f2pc_sim_arith_bound (f2pcSize π) Dmax (cnfSize cnf) n _ K StepCap π.steps.length out1.length _
+    rfl rfl rfl rfl hsteps_le (by simpa [out1, sim] using hspec.1) hsum_le
 
 end PCRSimulationAndBridges
 
