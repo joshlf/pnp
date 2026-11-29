@@ -47,9 +47,6 @@ derivations.
   rather than formalizing internal `PV₁`-provability of the witnessing equations inside `PV1SeqProof`.
 -/
 
-set_option linter.unusedSimpArgs false
-set_option linter.unusedSectionVars false
-
 namespace PNP.BussS12Witnessing
 
 open PNP.PV1BoundedArithmetic
@@ -276,6 +273,454 @@ private theorem evalTermPure_halfVar0 {ctx : Nat} (ρ : Fin ctx → Nat) (a : Na
 private theorem evalTermPure_zeroTerm {ctx : Nat} (ρ : Fin ctx → Nat) :
     evalTermPure ρ zeroTerm = 0 := rfl
 
+private def deltaFallback2Fn {ctx : Nat} (Δ : List (BussForm ctx))
+    (f1 f2 out : PV1Func false (ctx + 1)) : PV1Func false (ctx + 1) :=
+  iteFn (.comp (witnessAnyCheckFunc Δ) (Fin.cases (sndFn f1) (fun i => .proj i.succ)))
+    (pairFn (.zero _) (sndFn f1))
+    (iteFn (.comp (witnessAnyCheckFunc Δ) (Fin.cases (sndFn f2) (fun i => .proj i.succ)))
+      (pairFn (.zero _) (sndFn f2)) out)
+
+private theorem evalPV1Pure_deltaFallback2Fn {ctx : Nat} {Δ : List (BussForm ctx)}
+    {A B C : BussForm ctx} (hΔ : AllSigma1b Δ) {f1 f2 out : PV1Func false (ctx + 1)}
+    (ρ : Fin ctx → Nat) (w : Nat)
+    (h1 : witnessAny ρ (evalPV1Pure f1 (consEnv w ρ)) (A :: Δ) = true)
+    (h2 : witnessAny ρ (evalPV1Pure f2 (consEnv w ρ)) (B :: Δ) = true)
+    (hout : witnessBool ρ (fstNat (evalPV1Pure f1 (consEnv w ρ))) A = true →
+      witnessBool ρ (fstNat (evalPV1Pure f2 (consEnv w ρ))) B = true →
+      witnessAny ρ (evalPV1Pure out (consEnv w ρ)) (C :: Δ) = true) :
+    witnessAny ρ (evalPV1Pure (deltaFallback2Fn Δ f1 f2 out) (consEnv w ρ)) (C :: Δ) = true := by
+  simp only [witnessAny, Bool.or_eq_true] at h1 h2
+  dsimp only [deltaFallback2Fn]
+  rw [evalPV1Pure_iteFn, evalPV1Pure_comp_cons_succ, evalPV1Pure_sndFn,
+    evalPV1Pure_witnessAnyCheckFunc Δ hΔ ρ _]
+  cases h1Δ : witnessAny ρ (sndNat (evalPV1Pure f1 (consEnv w ρ))) Δ with
+  | true =>
+      simp only [↓reduceIte, Nat.one_ne_zero, evalPV1Pure_pairFn, evalPV1Pure_sndFn,
+        witnessAny, sndNat_pairNat, Bool.or_eq_true]
+      exact Or.inr h1Δ
+  | false =>
+      simp only [Bool.false_eq_true, ↓reduceIte, evalPV1Pure_iteFn, evalPV1Pure_comp_cons_succ,
+        evalPV1Pure_sndFn, evalPV1Pure_witnessAnyCheckFunc Δ hΔ ρ _]
+      cases h2Δ : witnessAny ρ (sndNat (evalPV1Pure f2 (consEnv w ρ))) Δ with
+      | true =>
+          simp only [↓reduceIte, Nat.one_ne_zero, evalPV1Pure_pairFn, evalPV1Pure_sndFn,
+            witnessAny, sndNat_pairNat, Bool.or_eq_true]
+          exact Or.inr h2Δ
+      | false =>
+          simp only [Bool.false_eq_true, ↓reduceIte]
+          rcases h1 with hA | hbad1
+          · rcases h2 with hB | hbad2
+            · exact hout hA hB
+            · rw [h2Δ] at hbad2; cases hbad2
+          · rw [h1Δ] at hbad1; cases hbad1
+
+private def exLFn {ctx : Nat} (f : PV1Func false (ctx + 2)) : PV1Func false (ctx + 1) :=
+  .comp f (Fin.cases (pairFn (.zero _) (pairFn (sndFn (fstFn (.proj 0))) (sndFn (.proj 0))))
+    (Fin.cases (fstFn (fstFn (.proj 0))) (fun i => .proj i.succ)))
+
+private theorem evalPV1Pure_exLFn {ctx : Nat} (f : PV1Func false (ctx + 2))
+    (ρ : Fin ctx → Nat) (w : Nat) :
+    evalPV1Pure (exLFn f) (consEnv w ρ) =
+      evalPV1Pure f (consEnv (pairNat 0 (pairNat (sndNat (fstNat w)) (sndNat w)))
+        (consEnv (fstNat (fstNat w)) ρ)) := by
+  dsimp only [exLFn]
+  rw [evalPV1Pure_comp_cons']
+  congr 1; congr 1
+  · simp only [evalPV1Pure_pairFn, evalPV1Pure_zero, evalPV1Pure_sndFn, evalPV1Pure_fstFn,
+      evalPV1Pure_proj, consEnv_zero]
+  · funext i; cases i using Fin.cases with
+    | zero => simp only [Fin.cases_zero, evalPV1Pure_fstFn, evalPV1Pure_proj, consEnv_zero]
+    | succ j => rfl
+
+private theorem s12_allSharpR_witness {ctx' : Nat} {Γ Δ : List (BussForm ctx')}
+    {t : PV1Term false ctx'} {φ : BussForm (ctx' + 1)} (hΔ : AllSigma1b Δ)
+    (ih : ∃ f : PV1Func false (ctx' + 2), ∀ (ρ : Fin (ctx' + 1) → Nat) (w : Nat),
+      witnessAll ρ w (.le (.var 0) (bitLenTerm (t.rename Fin.succ)) ::
+        Γ.map (BussForm.rename Fin.succ)) = true →
+      witnessAny ρ (evalPV1Pure f (consEnv w ρ)) (φ :: Δ.map (BussForm.rename Fin.succ)) = true) :
+    ∃ f : PV1Func false (ctx' + 1), ∀ (ρ : Fin ctx' → Nat) (w : Nat),
+      witnessAll ρ w Γ = true →
+      witnessAny ρ (evalPV1Pure f (consEnv w ρ)) (.allSharp t φ :: Δ) = true := by
+  obtain ⟨f, hf⟩ := ih
+  let fAtY : PV1Func false (ctx' + 2) :=
+    .comp f (Fin.cases (pairFn (.zero _) (.proj 1))
+      (Fin.cases (.proj 0) (fun i => .proj i.succ.succ)))
+  let entryFn : PV1Func false (ctx' + 2) := fstFn fAtY
+  let deltaAtY : PV1Func false (ctx' + 2) := sndFn fAtY
+  let chkDeltaY : PV1Func false (ctx' + 2) :=
+    .comp (witnessAnyCheckFunc Δ) (Fin.cases deltaAtY (fun i => .proj i.succ.succ))
+  let scanStep : PV1Func false (ctx' + 3) :=
+    let yCur : PV1Func false (ctx' + 3) := .comp bitLenFunc (fun _ => .proj 0)
+    iteFn (.comp chkDeltaY (Fin.cases yCur (Fin.cases (.proj 2) (fun i => .proj i.succ.succ.succ))))
+      yCur (.proj 1)
+  let lenTerm : PV1Func false (ctx' + 1) := .comp t.toFunc (fun i => .proj i.succ)
+  let yFound : PV1Func false (ctx' + 1) :=
+    .comp (.lrn (.zero (ctx' + 1)) scanStep scanStep (.proj 0))
+      (Fin.cases lenTerm (fun i => .proj i))
+  let chkFound : PV1Func false (ctx' + 1) :=
+    .comp chkDeltaY (Fin.cases yFound (fun i => .proj i))
+  let deltaFound : PV1Func false (ctx' + 1) :=
+    .comp deltaAtY (Fin.cases yFound (fun i => .proj i))
+  let wPoly := (lenPoly entryFn).comp ((lenPoly lenTerm).max PolyBound.id)
+  let seqFn : PV1Func false (ctx' + 1) :=
+    buildSeqPV1Func lenTerm (polyBoundFunc (b := false) (ctx' + 1) wPoly) entryFn
+  refine ⟨iteFn chkFound (pairFn (.zero _) deltaFound) (pairFn seqFn (.zero _)),
+    fun ρ w hw => ?_⟩
+  have hfAtY_eq : ∀ y : Nat, evalPV1Pure fAtY (consEnv y (consEnv w ρ)) =
+      evalPV1Pure f (consEnv (pairNat 0 w) (consEnv y ρ)) := fun y => by
+    dsimp only [fAtY]
+    rw [evalPV1Pure_comp_cons']
+    congr 1; congr 1
+    · simp only [evalPV1Pure_pairFn, evalPV1Pure_zero, evalPV1Pure_proj]; rfl
+    · funext i; cases i using Fin.cases <;> rfl
+  have hchkY_eq : ∀ y : Nat, evalPV1Pure chkDeltaY (consEnv y (consEnv w ρ)) =
+      if witnessAny ρ (sndNat (evalPV1Pure f (consEnv (pairNat 0 w) (consEnv y ρ)))) Δ
+      then 1 else 0 := fun y => by
+    dsimp only [chkDeltaY, deltaAtY]
+    rw [evalPV1Pure_comp_cons']
+    have harg : consEnv (evalPV1Pure (sndFn fAtY) (consEnv y (consEnv w ρ)))
+        (fun i => evalPV1Pure (.proj i.succ.succ) (consEnv y (consEnv w ρ))) =
+        consEnv (sndNat (evalPV1Pure f (consEnv (pairNat 0 w) (consEnv y ρ)))) ρ := by
+      congr 1; rw [evalPV1Pure_sndFn, hfAtY_eq]
+    rw [harg]
+    exact evalPV1Pure_witnessAnyCheckFunc Δ hΔ ρ _
+  have hfSpec : ∀ y : Nat, y ≤ bitLen (evalTermPure ρ t) →
+      witnessBool (consEnv y ρ)
+          (fstNat (evalPV1Pure f (consEnv (pairNat 0 w) (consEnv y ρ)))) φ = true ∨
+        witnessAny ρ (sndNat (evalPV1Pure f (consEnv (pairNat 0 w) (consEnv y ρ)))) Δ = true := by
+    intro y hy
+    have hres := hf (consEnv y ρ) (pairNat 0 w) (by
+      simp only [witnessAll, fstNat_pairNat, sndNat_pairNat, Bool.and_eq_true,
+        witnessAll_map_rename]
+      refine ⟨?_, hw⟩
+      simp only [witnessBool, evalTermPure_bitLenTerm, decide_eq_true_eq]
+      change y ≤ bitLen (evalTerm defaultOracleFamily (consEnv y ρ) (t.rename Fin.succ))
+      rw [evalTerm_rename]
+      exact hy)
+    simp only [witnessAny, witnessAny_map_rename, Bool.or_eq_true] at hres
+    exact hres
+  have hscan : ∀ cur : Nat,
+      let y := evalPV1Pure (.lrn (.zero (ctx' + 1)) scanStep scanStep (.proj 0))
+        (consEnv cur (consEnv w ρ))
+      y ≤ bitLen cur ∧
+      ((∃ z, z ≤ bitLen cur ∧
+          witnessAny ρ (sndNat (evalPV1Pure f (consEnv (pairNat 0 w) (consEnv z ρ)))) Δ = true) →
+        witnessAny ρ (sndNat (evalPV1Pure f (consEnv (pairNat 0 w) (consEnv y ρ)))) Δ = true) := by
+    intro cur
+    induction cur using Nat.strongRecOn with
+    | ind c ihc =>
+        cases c with
+        | zero =>
+            dsimp only
+            rw [evalPV1Pure_lrn, consEnv_zero, tailEnv_consEnv, evalLRN, bitLen_zero]
+            refine ⟨Nat.le_refl 0, ?_⟩
+            rintro ⟨z, hz, hok⟩
+            cases Nat.le_zero.mp hz
+            exact hok
+        | succ m =>
+            dsimp only
+            have hprev := ihc ((m + 1) / 2) (Nat.div_lt_self (Nat.succ_pos m) (by decide))
+            have hbit : bitLen (m + 1) = bitLen ((m + 1) / 2) + 1 := bitLen_pos (Nat.succ_ne_zero m)
+            rw [evalPV1Pure_lrn, consEnv_zero, tailEnv_consEnv, evalLRN]
+            simp only [ite_self]
+            set prev := evalLRN (evalPV1Pure (.zero (ctx' + 1)) (consEnv w ρ))
+              (fun cur prev => evalPV1Pure scanStep (consEnv cur (consEnv prev (consEnv w ρ))))
+              (fun cur prev => evalPV1Pure scanStep (consEnv cur (consEnv prev (consEnv w ρ))))
+              (fun cur => evalPV1Pure (.proj 0) (consEnv cur (consEnv w ρ))) ((m + 1) / 2)
+            have hprevEq : prev = evalPV1Pure (.lrn (.zero (ctx' + 1)) scanStep scanStep (.proj 0))
+                (consEnv ((m + 1) / 2) (consEnv w ρ)) := rfl
+            have hstepEq : evalPV1Pure scanStep (consEnv (m + 1) (consEnv prev (consEnv w ρ))) =
+                if witnessAny ρ
+                    (sndNat (evalPV1Pure f (consEnv (pairNat 0 w) (consEnv (bitLen (m + 1)) ρ)))) Δ
+                then bitLen (m + 1) else prev := by
+              dsimp only [scanStep]
+              rw [evalPV1Pure_iteFn, evalPV1Pure_comp_cons']
+              have harg : consEnv (evalPV1Pure (.comp bitLenFunc (fun _ => .proj 0))
+                  (consEnv (m + 1) (consEnv prev (consEnv w ρ))))
+                  (fun i => evalPV1Pure (Fin.cases (.proj 2) (fun j => .proj j.succ.succ.succ) i)
+                    (consEnv (m + 1) (consEnv prev (consEnv w ρ)))) =
+                  consEnv (bitLen (m + 1)) (consEnv w ρ) := by
+                rw [evalPV1Pure_comp, evalPV1Pure_bitLenFunc]
+                congr 1; funext i; cases i using Fin.cases <;> rfl
+              rw [harg, hchkY_eq]
+              cases witnessAny ρ
+                  (sndNat (evalPV1Pure f (consEnv (pairNat 0 w) (consEnv (bitLen (m + 1)) ρ)))) Δ with
+              | true =>
+                  simp only [↓reduceIte, Nat.one_ne_zero]
+                  exact evalPV1Pure_bitLenFunc (fun _ => m + 1)
+              | false =>
+                  simp only [Bool.false_eq_true, ↓reduceIte]; rfl
+            let yNext := evalPV1Pure scanStep (consEnv (m + 1) (consEnv prev (consEnv w ρ)))
+            change min yNext (m + 1) ≤ bitLen (m + 1) ∧
+              ((∃ z, z ≤ bitLen (m + 1) ∧ witnessAny ρ
+                  (sndNat (evalPV1Pure f (consEnv (pairNat 0 w) (consEnv z ρ)))) Δ = true) →
+                witnessAny ρ (sndNat (evalPV1Pure f (consEnv (pairNat 0 w)
+                  (consEnv (min yNext (m + 1)) ρ)))) Δ = true)
+            dsimp only [yNext]
+            rw [hstepEq]
+            cases hcur : witnessAny ρ
+                (sndNat (evalPV1Pure f (consEnv (pairNat 0 w) (consEnv (bitLen (m + 1)) ρ)))) Δ with
+            | true =>
+                simp only [↓reduceIte]
+                rw [Nat.min_eq_left (bitLen_le_self (m + 1))]
+                exact ⟨Nat.le_refl _, fun _ => hcur⟩
+            | false =>
+                simp only [Bool.false_eq_true, ↓reduceIte]
+                have hprev_le : prev ≤ bitLen (m + 1) :=
+                  Nat.le_trans hprev.1 (bitLen_mono (Nat.div_le_self _ 2))
+                rw [Nat.min_eq_left (Nat.le_trans hprev_le (bitLen_le_self (m + 1)))]
+                refine ⟨hprev_le, ?_⟩
+                rintro ⟨z, hz, hok⟩
+                rcases Decidable.em (z = bitLen (m + 1)) with hzeq | hzeq
+                · subst hzeq; rw [hcur] at hok; cases hok
+                · exact hprev.2 ⟨z,
+                    Nat.le_of_lt_succ (Nat.lt_of_lt_of_eq (Nat.lt_of_le_of_ne hz hzeq) hbit), hok⟩
+  have hlenEq : evalPV1Pure lenTerm (consEnv w ρ) = evalTermPure ρ t := evalPV1Pure_termToFunc ρ t
+  have hyFoundEq : evalPV1Pure yFound (consEnv w ρ) =
+      evalPV1Pure (.lrn (.zero (ctx' + 1)) scanStep scanStep (.proj 0))
+        (consEnv (evalTermPure ρ t) (consEnv w ρ)) := by
+    dsimp only [yFound]
+    rw [evalPV1Pure_comp_cons_proj, hlenEq]
+  have hscanT := hscan (evalTermPure ρ t)
+  rw [evalPV1Pure_iteFn]
+  have hchkF : evalPV1Pure chkFound (consEnv w ρ) =
+      if witnessAny ρ (sndNat (evalPV1Pure f (consEnv (pairNat 0 w)
+        (consEnv (evalPV1Pure yFound (consEnv w ρ)) ρ)))) Δ then 1 else 0 := by
+    dsimp only [chkFound]
+    rw [evalPV1Pure_comp_cons_proj, hchkY_eq]
+  rw [hchkF]
+  cases hhit : witnessAny ρ (sndNat (evalPV1Pure f (consEnv (pairNat 0 w)
+      (consEnv (evalPV1Pure yFound (consEnv w ρ)) ρ)))) Δ with
+  | true =>
+      simp only [↓reduceIte, Nat.one_ne_zero, evalPV1Pure_pairFn, witnessAny,
+        sndNat_pairNat, Bool.or_eq_true]
+      right
+      dsimp only [deltaFound, deltaAtY]
+      rw [evalPV1Pure_comp_cons_proj, evalPV1Pure_sndFn, hfAtY_eq]
+      exact hhit
+  | false =>
+      simp only [Bool.false_eq_true, ↓reduceIte, evalPV1Pure_pairFn, witnessAny,
+        fstNat_pairNat, witnessBool, Bool.or_eq_true, List.all_eq_true, List.mem_range]
+      left
+      intro y hy
+      have hyLe : y ≤ bitLen (evalTermPure ρ t) := Nat.le_of_lt_succ hy
+      have hfit : bitLen (evalPV1Pure entryFn (consEnv y (consEnv w ρ))) ≤
+          bitLen (evalPV1Pure (polyBoundFunc (b := false) (ctx' + 1) wPoly) (consEnv w ρ)) := by
+        apply bitLen_mono
+        apply le_evalPV1_polyBoundFunc_of_bitLen
+        refine Nat.le_trans (pv1_poly_bitLen entryFn (consEnv y (consEnv w ρ))) ?_
+        have hmb : maxBitLen (consEnv y (consEnv w ρ)) ≤
+            ((lenPoly lenTerm).max PolyBound.id).eval (maxBitLen (consEnv w ρ)) := by
+          rw [maxBitLen_consEnv]
+          apply Nat.max_le.mpr
+          constructor
+          · have h1 : bitLen y ≤ bitLen (evalPV1Pure lenTerm (consEnv w ρ)) := by
+              rw [hlenEq]; exact Nat.le_trans (bitLen_le_self y) hyLe
+            exact Nat.le_trans (Nat.le_trans h1 (pv1_poly_bitLen lenTerm (consEnv w ρ)))
+              (PolyBound.le_eval_max_left _ _ _)
+          · exact Nat.le_trans (by rw [PolyBound.eval_id]; exact Nat.le_succ _)
+              (PolyBound.le_eval_max_right _ _ _)
+        exact Nat.le_trans (PolyBound.eval_mono _ hmb) (PolyBound.le_eval_comp _ _ _)
+      dsimp only [seqFn]
+      rw [seqGetNat_buildSeqPV1Func _ _ _ (consEnv w ρ) y (by rw [hlenEq]; exact hyLe) hfit]
+      dsimp only [entryFn]
+      rw [evalPV1Pure_fstFn, hfAtY_eq]
+      rcases hfSpec y hyLe with hφ | hΔbad
+      · exact hφ
+      · have hfound := hscanT.2 ⟨y, hyLe, hΔbad⟩
+        rw [← hyFoundEq, hhit] at hfound
+        cases hfound
+
+private theorem s12_pind_witness {ctx' : Nat} {Γ Δ : List (BussForm ctx')}
+    {φ : BussForm (ctx' + 1)} {t : PV1Term false ctx'} (hΔ : AllSigma1b Δ)
+    (ihBase : ∃ f : PV1Func false (ctx' + 1), ∀ (ρ : Fin ctx' → Nat) (w : Nat),
+      witnessAll ρ w Γ = true →
+      witnessAny ρ (evalPV1Pure f (consEnv w ρ)) (φ.subst (substOne zeroTerm) :: Δ) = true)
+    (ihStep : ∃ f : PV1Func false (ctx' + 2), ∀ (ρ : Fin (ctx' + 1) → Nat) (w : Nat),
+      witnessAll ρ w (φ.subst (substZeroInPlace (halfTerm (.var 0))) ::
+        Γ.map (BussForm.rename Fin.succ)) = true →
+      witnessAny ρ (evalPV1Pure f (consEnv w ρ)) (φ :: Δ.map (BussForm.rename Fin.succ)) = true) :
+    ∃ f : PV1Func false (ctx' + 1), ∀ (ρ : Fin ctx' → Nat) (w : Nat),
+      witnessAll ρ w Γ = true →
+      witnessAny ρ (evalPV1Pure f (consEnv w ρ)) (φ.subst (substOne t) :: Δ) = true := by
+  obtain ⟨fBase, hfBase⟩ := ihBase
+  obtain ⟨fStep, hfStep⟩ := ihStep
+  let pState : PolyBound :=
+    let m := (witBoundPoly φ).max (witAnyBoundPoly Δ)
+    (m.add m).add (PolyBound.const 1)
+  let baseTrim : PV1Func false (ctx' + 1) :=
+    pairFn
+      (.comp (trimWitnessFunc φ)
+        (Fin.cases (fstFn fBase) (Fin.cases (.zero (ctx' + 1)) (fun i => .proj i.succ))))
+      (.comp (trimAnyFunc Δ) (Fin.cases (sndFn fBase) (fun i => .proj i.succ)))
+  let chkPrevΔ : PV1Func false (ctx' + 3) :=
+    .comp (witnessAnyCheckFunc Δ) (Fin.cases (sndFn (.proj 1)) (fun i => .proj i.succ.succ.succ))
+  let rStep : PV1Func false (ctx' + 3) :=
+    .comp fStep (Fin.cases (pairFn (fstFn (.proj 1)) (.proj 2))
+      (Fin.cases (.proj 0) (fun i => .proj i.succ.succ.succ)))
+  let stepTrim : PV1Func false (ctx' + 3) :=
+    pairFn
+      (.comp (trimWitnessFunc φ)
+        (Fin.cases (fstFn rStep) (Fin.cases (.proj 0) (fun i => .proj i.succ.succ.succ))))
+      (.comp (trimAnyFunc Δ) (Fin.cases (sndFn rStep) (fun i => .proj i.succ.succ.succ)))
+  let stepFn : PV1Func false (ctx' + 3) :=
+    iteFn chkPrevΔ (.proj 1) stepTrim
+  let loopFn : PV1Func false (ctx' + 2) :=
+    .lrn baseTrim stepFn stepFn (polyBoundFunc (b := false) (ctx' + 2) pState)
+  let lenTerm : PV1Func false (ctx' + 1) := .comp t.toFunc (fun i => .proj i.succ)
+  refine ⟨.comp loopFn (Fin.cases lenTerm (fun i => .proj i)), fun ρ w hw => ?_⟩
+  have hinv : ∀ cur : Nat,
+      let st := evalPV1Pure loopFn (consEnv cur (consEnv w ρ))
+      bitLen st ≤ pState.eval (maxBitLen (consEnv cur ρ)) ∧
+      (witnessBool (consEnv cur ρ) (fstNat st) φ = true ∨
+        witnessAny ρ (sndNat st) Δ = true) := by
+    intro cur
+    induction cur using Nat.strongRecOn with
+    | ind c ihc =>
+        cases c with
+        | zero =>
+            dsimp only
+            rw [evalPV1Pure_lrn, consEnv_zero, tailEnv_consEnv, evalLRN]
+            have hbaseEq : evalPV1Pure baseTrim (consEnv w ρ) =
+                pairNat
+                  (evalPV1Pure (trimWitnessFunc φ)
+                    (consEnv (fstNat (evalPV1Pure fBase (consEnv w ρ))) (consEnv 0 ρ)))
+                  (evalPV1Pure (trimAnyFunc Δ)
+                    (consEnv (sndNat (evalPV1Pure fBase (consEnv w ρ))) ρ)) := by
+              dsimp only [baseTrim]
+              rw [evalPV1Pure_pairFn, evalPV1Pure_comp_cons', evalPV1Pure_comp_cons_succ,
+                evalPV1Pure_sndFn]
+              congr 1; congr 1; congr 1
+              · exact evalPV1Pure_fstFn _ _
+              · funext i; cases i using Fin.cases <;> rfl
+            rw [hbaseEq]
+            have h1 := trimWitnessFunc_spec φ (consEnv 0 ρ)
+              (fstNat (evalPV1Pure fBase (consEnv w ρ)))
+            have h2 := trimAnyFunc_spec Δ ρ (sndNat (evalPV1Pure fBase (consEnv w ρ)))
+            have h2' : bitLen (evalPV1Pure (trimAnyFunc Δ)
+                (consEnv (sndNat (evalPV1Pure fBase (consEnv w ρ))) ρ)) ≤
+                (witAnyBoundPoly Δ).eval (maxBitLen (consEnv 0 ρ)) :=
+              Nat.le_trans h2.1 (PolyBound.eval_mono _ (by
+                rw [maxBitLen_consEnv]; exact Nat.le_max_right _ _))
+            refine ⟨pair_bitLen_poly_bound h1.1 h2', ?_⟩
+            have hr0 := hfBase ρ w hw
+            simp only [witnessAny, Bool.or_eq_true] at hr0
+            simp only [fstNat_pairNat, sndNat_pairNat]
+            rcases hr0 with hφ0 | hΔ0
+            · rw [witnessBool_subst, consEnv_substOne, evalTermPure_zeroTerm] at hφ0
+              exact Or.inl (h1.2 hφ0)
+            · exact Or.inr (h2.2 hΔ0)
+        | succ m =>
+            dsimp only
+            have hprev := ihc ((m + 1) / 2) (Nat.div_lt_self (Nat.succ_pos m) (by decide))
+            rw [evalPV1Pure_lrn, consEnv_zero, tailEnv_consEnv, evalLRN]
+            simp only [ite_self]
+            set prev := evalLRN (evalPV1Pure baseTrim (consEnv w ρ))
+              (fun cur prev => evalPV1Pure stepFn (consEnv cur (consEnv prev (consEnv w ρ))))
+              (fun cur prev => evalPV1Pure stepFn (consEnv cur (consEnv prev (consEnv w ρ))))
+              (fun cur => evalPV1Pure (polyBoundFunc (b := false) (ctx' + 2) pState)
+                (consEnv cur (consEnv w ρ))) ((m + 1) / 2)
+            have hprevEq : evalPV1Pure loopFn (consEnv ((m + 1) / 2) (consEnv w ρ)) = prev := rfl
+            rw [hprevEq] at hprev
+            have hmb_grow : maxBitLen (consEnv ((m + 1) / 2) ρ) ≤
+                maxBitLen (consEnv (m + 1) ρ) := by
+              rw [maxBitLen_consEnv, maxBitLen_consEnv]
+              have hle := bitLen_mono (Nat.div_le_self (m + 1) 2)
+              exact Nat.max_le.mpr ⟨Nat.le_trans hle (Nat.le_max_left _ _), Nat.le_max_right _ _⟩
+            have hmb_rho : maxBitLen ρ ≤ maxBitLen (consEnv (m + 1) ρ) := by
+              rw [maxBitLen_consEnv]; exact Nat.le_max_right _ _
+            have hmb_full : maxBitLen (consEnv (m + 1) ρ) ≤
+                maxBitLen (consEnv (m + 1) (consEnv w ρ)) := by
+              rw [maxBitLen_consEnv, maxBitLen_consEnv, maxBitLen_consEnv]
+              exact Nat.max_le.mpr ⟨Nat.le_max_left _ _,
+                Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)⟩
+            have hchkEq : evalPV1Pure chkPrevΔ (consEnv (m + 1) (consEnv prev (consEnv w ρ))) =
+                if witnessAny ρ (sndNat prev) Δ then 1 else 0 := by
+              dsimp only [chkPrevΔ]
+              rw [evalPV1Pure_comp_cons']
+              have harg : consEnv (evalPV1Pure (sndFn (.proj 1))
+                  (consEnv (m + 1) (consEnv prev (consEnv w ρ))))
+                  (fun i => evalPV1Pure (.proj i.succ.succ.succ)
+                    (consEnv (m + 1) (consEnv prev (consEnv w ρ)))) = consEnv (sndNat prev) ρ := by
+                rw [evalPV1Pure_sndFn]; rfl
+              rw [harg]
+              exact evalPV1Pure_witnessAnyCheckFunc Δ hΔ ρ (sndNat prev)
+            have hstepProp :
+                let next := evalPV1Pure stepFn (consEnv (m + 1) (consEnv prev (consEnv w ρ)))
+                bitLen next ≤ pState.eval (maxBitLen (consEnv (m + 1) ρ)) ∧
+                (witnessBool (consEnv (m + 1) ρ) (fstNat next) φ = true ∨
+                  witnessAny ρ (sndNat next) Δ = true) := by
+              dsimp only [stepFn]
+              rw [evalPV1Pure_iteFn, hchkEq]
+              cases hΔp : witnessAny ρ (sndNat prev) Δ with
+              | true =>
+                  simp only [↓reduceIte, Nat.one_ne_zero, evalPV1Pure_proj]
+                  have hp_eq : (consEnv (m + 1) (consEnv prev (consEnv w ρ))) 1 = prev := rfl
+                  rw [hp_eq]
+                  exact ⟨Nat.le_trans hprev.1 (PolyBound.eval_mono _ hmb_grow), Or.inr hΔp⟩
+              | false =>
+                  simp only [Bool.false_eq_true, ↓reduceIte]
+                  let fStepAt := evalPV1Pure fStep (consEnv (pairNat (fstNat prev) w) (consEnv (m + 1) ρ))
+                  have hrStepEq : evalPV1Pure rStep (consEnv (m + 1) (consEnv prev (consEnv w ρ))) =
+                      fStepAt := by
+                    dsimp only [rStep, fStepAt]
+                    rw [evalPV1Pure_comp_cons']
+                    congr 1; congr 1
+                    · simp only [evalPV1Pure_pairFn, evalPV1Pure_fstFn, evalPV1Pure_proj]; rfl
+                    · funext i; cases i using Fin.cases <;> rfl
+                  have htrimEq : evalPV1Pure stepTrim (consEnv (m + 1) (consEnv prev (consEnv w ρ))) =
+                      pairNat
+                        (evalPV1Pure (trimWitnessFunc φ) (consEnv (fstNat fStepAt) (consEnv (m + 1) ρ)))
+                        (evalPV1Pure (trimAnyFunc Δ) (consEnv (sndNat fStepAt) ρ)) := by
+                    dsimp only [stepTrim]
+                    rw [evalPV1Pure_pairFn, evalPV1Pure_comp_cons', evalPV1Pure_comp_cons']
+                    congr 1
+                    · congr 1; congr 1
+                      · rw [evalPV1Pure_fstFn, hrStepEq]
+                      · funext i; cases i using Fin.cases <;> rfl
+                    · congr 1; congr 1
+                      · rw [evalPV1Pure_sndFn, hrStepEq]
+                  rw [htrimEq]
+                  have h1 := trimWitnessFunc_spec φ (consEnv (m + 1) ρ) (fstNat fStepAt)
+                  have h2 := trimAnyFunc_spec Δ ρ (sndNat fStepAt)
+                  have h2' : bitLen (evalPV1Pure (trimAnyFunc Δ) (consEnv (sndNat fStepAt) ρ)) ≤
+                      (witAnyBoundPoly Δ).eval (maxBitLen (consEnv (m + 1) ρ)) :=
+                    Nat.le_trans h2.1 (PolyBound.eval_mono _ hmb_rho)
+                  refine ⟨pair_bitLen_poly_bound h1.1 h2', ?_⟩
+                  have hφPrev : witnessBool (consEnv ((m + 1) / 2) ρ) (fstNat prev) φ = true := by
+                    rcases hprev.2 with hok | hbad
+                    · exact hok
+                    · rw [hΔp] at hbad; cases hbad
+                  have hres := hfStep (consEnv (m + 1) ρ) (pairNat (fstNat prev) w) (by
+                    simp only [witnessAll, fstNat_pairNat, sndNat_pairNat, Bool.and_eq_true,
+                      witnessAll_map_rename]
+                    refine ⟨?_, hw⟩
+                    rw [witnessBool_subst, consEnv_substZeroInPlace, evalTermPure_halfVar0]
+                    exact hφPrev)
+                  simp only [witnessAny, witnessAny_map_rename, Bool.or_eq_true] at hres
+                  simp only [fstNat_pairNat, sndNat_pairNat]
+                  rcases hres with hφNext | hΔNext
+                  · exact Or.inl (h1.2 hφNext)
+                  · exact Or.inr (h2.2 hΔNext)
+            let sNext := evalPV1Pure stepFn (consEnv (m + 1) (consEnv prev (consEnv w ρ)))
+            have hbd_le : sNext ≤
+                evalPV1Pure (polyBoundFunc (b := false) (ctx' + 2) pState)
+                  (consEnv (m + 1) (consEnv w ρ)) := by
+              apply le_evalPV1_polyBoundFunc_of_bitLen
+              exact Nat.le_trans hstepProp.1 (PolyBound.eval_mono _ hmb_full)
+            change bitLen (min sNext _) ≤ _ ∧
+              (witnessBool (consEnv (m + 1) ρ) (fstNat (min sNext _)) φ = true ∨
+              witnessAny ρ (sndNat (min sNext _)) Δ = true)
+            rw [Nat.min_eq_left hbd_le]
+            exact hstepProp
+  have hlenEq : evalPV1Pure lenTerm (consEnv w ρ) = evalTermPure ρ t := evalPV1Pure_termToFunc ρ t
+  rw [evalPV1Pure_comp_cons_proj, hlenEq]
+  have hfin := (hinv (evalTermPure ρ t)).2
+  simp only [witnessAny, Bool.or_eq_true]
+  rcases hfin with hφt | hΔt
+  · left; rw [witnessBool_subst, consEnv_substOne]; exact hφt
+  · exact Or.inr hΔt
+
 /-- **Buss's (1986) Main `Σ₁ᵇ` Witnessing Theorem for Classical `S¹₂` (`PV₁` Form):**
 Every `S12Proof Γ Δ` yields an explicit pure Cobham `PV₁` function `f : PV1Func false (ctx + 1)`
 that transforms any conjunctive witness `w` for `Γ` (under assignment `ρ`) into a disjunctive
@@ -363,7 +808,7 @@ theorem s12_sigma1b_witnessing_pv1 {ctx : Nat} {Γ Δ : List (BussForm ctx)}
       cases hb : evalSigma0b ρ φ with
       | false =>
           simp only [Bool.false_eq_true, ↓reduceIte, evalPV1Pure_pairFn, witnessAny,
-            fstNat_pairNat, witnessBool, hb, Bool.not_false, Bool.true_or]
+            witnessBool, hb, Bool.not_false, Bool.true_or]
       | true =>
           simp only [↓reduceIte, Nat.one_ne_zero, evalPV1Pure_pairFn, witnessAny,
             sndNat_pairNat, Bool.or_eq_true]
@@ -387,51 +832,12 @@ theorem s12_sigma1b_witnessing_pv1 {ctx : Nat} {Γ Δ : List (BussForm ctx)}
   | @conjR ctx' Γ Δ φ ψ hΔ _ _ ih1 ih2 =>
       obtain ⟨f1, hf1⟩ := ih1
       obtain ⟨f2, hf2⟩ := ih2
-      let chk1 : PV1Func false (ctx' + 1) :=
-        .comp (witnessAnyCheckFunc Δ) (Fin.cases (sndFn f1) (fun i => .proj i.succ))
-      let chk2 : PV1Func false (ctx' + 1) :=
-        .comp (witnessAnyCheckFunc Δ) (Fin.cases (sndFn f2) (fun i => .proj i.succ))
       let outBoth : PV1Func false (ctx' + 1) := pairFn (pairFn (fstFn f1) (fstFn f2)) (.zero _)
-      refine ⟨iteFn chk1 (pairFn (.zero _) (sndFn f1))
-        (iteFn chk2 (pairFn (.zero _) (sndFn f2)) outBoth), fun ρ w hw => ?_⟩
-      have hr1 := hf1 ρ w hw
-      have hr2 := hf2 ρ w hw
-      simp only [witnessAny, Bool.or_eq_true] at hr1 hr2
-      rw [evalPV1Pure_iteFn]
-      have hc1 : evalPV1Pure chk1 (consEnv w ρ) =
-          if witnessAny ρ (sndNat (evalPV1Pure f1 (consEnv w ρ))) Δ then 1 else 0 := by
-        dsimp only [chk1]
-        rw [evalPV1Pure_comp_cons_succ, evalPV1Pure_sndFn]
-        exact evalPV1Pure_witnessAnyCheckFunc Δ hΔ ρ _
-      rw [hc1]
-      cases h1Δ : witnessAny ρ (sndNat (evalPV1Pure f1 (consEnv w ρ))) Δ with
-      | true =>
-          simp only [↓reduceIte, Nat.one_ne_zero, evalPV1Pure_pairFn, evalPV1Pure_sndFn,
-            witnessAny, sndNat_pairNat, Bool.or_eq_true]
-          exact Or.inr h1Δ
-      | false =>
-          simp only [Bool.false_eq_true, ↓reduceIte, evalPV1Pure_iteFn]
-          have hc2 : evalPV1Pure chk2 (consEnv w ρ) =
-              if witnessAny ρ (sndNat (evalPV1Pure f2 (consEnv w ρ))) Δ then 1 else 0 := by
-            dsimp only [chk2]
-            rw [evalPV1Pure_comp_cons_succ, evalPV1Pure_sndFn]
-            exact evalPV1Pure_witnessAnyCheckFunc Δ hΔ ρ _
-          rw [hc2]
-          cases h2Δ : witnessAny ρ (sndNat (evalPV1Pure f2 (consEnv w ρ))) Δ with
-          | true =>
-              simp only [↓reduceIte, Nat.one_ne_zero, evalPV1Pure_pairFn, evalPV1Pure_sndFn,
-                witnessAny, sndNat_pairNat, Bool.or_eq_true]
-              exact Or.inr h2Δ
-          | false =>
-              simp only [Bool.false_eq_true, ↓reduceIte, outBoth, evalPV1Pure_pairFn,
-                evalPV1Pure_fstFn, witnessAny, witnessBool, fstNat_pairNat, sndNat_pairNat,
-                Bool.or_eq_true, Bool.and_eq_true]
-              left
-              rcases hr1 with hφ | hbad
-              · rcases hr2 with hψ | hbad2
-                · exact ⟨hφ, hψ⟩
-                · rw [h2Δ] at hbad2; cases hbad2
-              · rw [h1Δ] at hbad; cases hbad
+      refine ⟨deltaFallback2Fn Δ f1 f2 outBoth, fun ρ w hw =>
+        evalPV1Pure_deltaFallback2Fn hΔ ρ w (hf1 ρ w hw) (hf2 ρ w hw) fun hφ hψ => ?_⟩
+      simp only [outBoth, evalPV1Pure_pairFn, evalPV1Pure_fstFn, witnessAny, witnessBool,
+        fstNat_pairNat, sndNat_pairNat, Bool.or_eq_true, Bool.and_eq_true]
+      exact Or.inl ⟨hφ, hψ⟩
   | @disjL ctx' Γ Δ φ ψ hφ _ _ _ ih1 ih2 =>
       obtain ⟨f1, hf1⟩ := ih1
       obtain ⟨f2, hf2⟩ := ih2
@@ -533,7 +939,7 @@ theorem s12_sigma1b_witnessing_pv1 {ctx : Nat} {Γ Δ : List (BussForm ctx)}
       cases hb : evalSigma0b ρ φ with
       | false =>
           simp only [Bool.false_eq_true, ↓reduceIte, evalPV1Pure_pairFn, witnessAny,
-            fstNat_pairNat, witnessBool, hb, Bool.not_false, Bool.true_or]
+            witnessBool, hb, Bool.not_false, Bool.true_or]
       | true =>
           simp only [↓reduceIte, Nat.one_ne_zero]
           dsimp only [fCall]
@@ -578,23 +984,9 @@ theorem s12_sigma1b_witnessing_pv1 {ctx : Nat} {Γ Δ : List (BussForm ctx)}
           · exact hΔ
   | @exBL ctx' Γ Δ t φ _ ih =>
       obtain ⟨f, hf⟩ := ih
-      let yFn : PV1Func false (ctx' + 1) := fstFn (fstFn (.proj 0))
-      let vFn : PV1Func false (ctx' + 1) := sndFn (fstFn (.proj 0))
-      let wNew : PV1Func false (ctx' + 1) := pairFn (.zero _) (pairFn vFn (sndFn (.proj 0)))
-      refine ⟨.comp f (Fin.cases wNew (Fin.cases yFn (fun i => .proj i.succ))), fun ρ w hw => ?_⟩
+      refine ⟨exLFn f, fun ρ w hw => ?_⟩
       simp only [witnessAll, witnessBool, Bool.and_eq_true, decide_eq_true_eq] at hw
-      rw [evalPV1Pure_comp_cons']
-      have harg : consEnv (evalPV1Pure wNew (consEnv w ρ))
-          (fun i => evalPV1Pure (Fin.cases yFn (fun j => .proj j.succ) i) (consEnv w ρ)) =
-          consEnv (pairNat 0 (pairNat (sndNat (fstNat w)) (sndNat w)))
-            (consEnv (fstNat (fstNat w)) ρ) := by
-        congr 1
-        · simp [wNew, vFn, evalPV1Pure_pairFn, evalPV1Pure_zero, evalPV1Pure_sndFn,
-            evalPV1Pure_fstFn, evalPV1Pure_proj, consEnv]
-        · funext i; cases i using Fin.cases with
-          | zero => simp [yFn, evalPV1Pure_fstFn, evalPV1Pure_proj, consEnv]
-          | succ j => rfl
-      rw [harg]
+      rw [evalPV1Pure_exLFn]
       have hres := hf (consEnv (fstNat (fstNat w)) ρ)
         (pairNat 0 (pairNat (sndNat (fstNat w)) (sndNat w))) (by
           simp only [witnessAll, fstNat_pairNat, sndNat_pairNat, Bool.and_eq_true,
@@ -605,80 +997,26 @@ theorem s12_sigma1b_witnessing_pv1 {ctx : Nat} {Γ Δ : List (BussForm ctx)}
             (t.rename Fin.succ)
           rw [evalTerm_rename]
           exact hw.1.1)
-      simp only [witnessAny_map_rename] at hres
-      exact hres
+      simpa only [witnessAny_map_rename, consEnv_succ] using hres
   | @exBR ctx' Γ Δ t φ u hΔ _ _ ih1 ih2 =>
       obtain ⟨f1, hf1⟩ := ih1
       obtain ⟨f2, hf2⟩ := ih2
-      let chk1 : PV1Func false (ctx' + 1) :=
-        .comp (witnessAnyCheckFunc Δ) (Fin.cases (sndFn f1) (fun i => .proj i.succ))
-      let chk2 : PV1Func false (ctx' + 1) :=
-        .comp (witnessAnyCheckFunc Δ) (Fin.cases (sndFn f2) (fun i => .proj i.succ))
       let uLift : PV1Func false (ctx' + 1) := .comp u.toFunc (fun i => .proj i.succ)
       let outEx : PV1Func false (ctx' + 1) := pairFn (pairFn uLift (fstFn f2)) (.zero _)
-      refine ⟨iteFn chk1 (pairFn (.zero _) (sndFn f1))
-        (iteFn chk2 (pairFn (.zero _) (sndFn f2)) outEx), fun ρ w hw => ?_⟩
-      have hr1 := hf1 ρ w hw
-      have hr2 := hf2 ρ w hw
-      simp only [witnessAny, Bool.or_eq_true] at hr1 hr2
-      rw [evalPV1Pure_iteFn]
-      have hc1 : evalPV1Pure chk1 (consEnv w ρ) =
-          if witnessAny ρ (sndNat (evalPV1Pure f1 (consEnv w ρ))) Δ then 1 else 0 := by
-        dsimp only [chk1]
-        rw [evalPV1Pure_comp_cons_succ, evalPV1Pure_sndFn]
-        exact evalPV1Pure_witnessAnyCheckFunc Δ hΔ ρ _
-      rw [hc1]
-      cases h1Δ : witnessAny ρ (sndNat (evalPV1Pure f1 (consEnv w ρ))) Δ with
-      | true =>
-          simp only [↓reduceIte, Nat.one_ne_zero, evalPV1Pure_pairFn, evalPV1Pure_sndFn,
-            witnessAny, sndNat_pairNat, Bool.or_eq_true]
-          exact Or.inr h1Δ
-      | false =>
-          simp only [Bool.false_eq_true, ↓reduceIte, evalPV1Pure_iteFn]
-          have hc2 : evalPV1Pure chk2 (consEnv w ρ) =
-              if witnessAny ρ (sndNat (evalPV1Pure f2 (consEnv w ρ))) Δ then 1 else 0 := by
-            dsimp only [chk2]
-            rw [evalPV1Pure_comp_cons_succ, evalPV1Pure_sndFn]
-            exact evalPV1Pure_witnessAnyCheckFunc Δ hΔ ρ _
-          rw [hc2]
-          cases h2Δ : witnessAny ρ (sndNat (evalPV1Pure f2 (consEnv w ρ))) Δ with
-          | true =>
-              simp only [↓reduceIte, Nat.one_ne_zero, evalPV1Pure_pairFn, evalPV1Pure_sndFn,
-                witnessAny, sndNat_pairNat, Bool.or_eq_true]
-              exact Or.inr h2Δ
-          | false =>
-              simp only [Bool.false_eq_true, ↓reduceIte, outEx, evalPV1Pure_pairFn,
-                evalPV1Pure_fstFn, witnessAny, witnessBool, fstNat_pairNat, sndNat_pairNat,
-                Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq]
-              have hu : evalPV1Pure uLift (consEnv w ρ) = evalTermPure ρ u :=
-                evalPV1Pure_termToFunc ρ u
-              rw [hu]
-              left
-              rcases hr1 with hle | hbad
-              · rcases hr2 with hφ | hbad2
-                · rw [witnessBool_subst, consEnv_substOne] at hφ
-                  exact ⟨of_decide_eq_true hle, hφ⟩
-                · rw [h2Δ] at hbad2; cases hbad2
-              · rw [h1Δ] at hbad; cases hbad
+      refine ⟨deltaFallback2Fn Δ f1 f2 outEx, fun ρ w hw =>
+        evalPV1Pure_deltaFallback2Fn hΔ ρ w (hf1 ρ w hw) (hf2 ρ w hw) fun hle hφ => ?_⟩
+      simp only [outEx, uLift, evalPV1Pure_pairFn, evalPV1Pure_fstFn, witnessAny, witnessBool,
+        fstNat_pairNat, sndNat_pairNat, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq]
+      have hu : evalPV1Pure (.comp u.toFunc (fun i => .proj i.succ)) (consEnv w ρ) =
+          evalTermPure ρ u := evalPV1Pure_termToFunc ρ u
+      rw [hu]
+      rw [witnessBool_subst, consEnv_substOne] at hφ
+      exact Or.inl ⟨of_decide_eq_true (by simpa only [witnessBool] using hle), hφ⟩
   | @exSharpL ctx' Γ Δ t φ _ ih =>
       obtain ⟨f, hf⟩ := ih
-      let yFn : PV1Func false (ctx' + 1) := fstFn (fstFn (.proj 0))
-      let vFn : PV1Func false (ctx' + 1) := sndFn (fstFn (.proj 0))
-      let wNew : PV1Func false (ctx' + 1) := pairFn (.zero _) (pairFn vFn (sndFn (.proj 0)))
-      refine ⟨.comp f (Fin.cases wNew (Fin.cases yFn (fun i => .proj i.succ))), fun ρ w hw => ?_⟩
+      refine ⟨exLFn f, fun ρ w hw => ?_⟩
       simp only [witnessAll, witnessBool, Bool.and_eq_true, decide_eq_true_eq] at hw
-      rw [evalPV1Pure_comp_cons']
-      have harg : consEnv (evalPV1Pure wNew (consEnv w ρ))
-          (fun i => evalPV1Pure (Fin.cases yFn (fun j => .proj j.succ) i) (consEnv w ρ)) =
-          consEnv (pairNat 0 (pairNat (sndNat (fstNat w)) (sndNat w)))
-            (consEnv (fstNat (fstNat w)) ρ) := by
-        congr 1
-        · simp [wNew, vFn, evalPV1Pure_pairFn, evalPV1Pure_zero, evalPV1Pure_sndFn,
-            evalPV1Pure_fstFn, evalPV1Pure_proj, consEnv]
-        · funext i; cases i using Fin.cases with
-          | zero => simp [yFn, evalPV1Pure_fstFn, evalPV1Pure_proj, consEnv]
-          | succ j => rfl
-      rw [harg]
+      rw [evalPV1Pure_exLFn]
       have hres := hf (consEnv (fstNat (fstNat w)) ρ)
         (pairNat 0 (pairNat (sndNat (fstNat w)) (sndNat w))) (by
           simp only [witnessAll, fstNat_pairNat, sndNat_pairNat, Bool.and_eq_true,
@@ -689,63 +1027,23 @@ theorem s12_sigma1b_witnessing_pv1 {ctx : Nat} {Γ Δ : List (BussForm ctx)}
             (consEnv (fstNat (fstNat w)) ρ) (t.rename Fin.succ))
           rw [evalTerm_rename]
           exact hw.1.1)
-      simp only [witnessAny_map_rename] at hres
-      exact hres
+      simpa only [witnessAny_map_rename, consEnv_succ] using hres
   | @exSharpR ctx' Γ Δ t φ u hΔ _ _ ih1 ih2 =>
       obtain ⟨f1, hf1⟩ := ih1
       obtain ⟨f2, hf2⟩ := ih2
-      let chk1 : PV1Func false (ctx' + 1) :=
-        .comp (witnessAnyCheckFunc Δ) (Fin.cases (sndFn f1) (fun i => .proj i.succ))
-      let chk2 : PV1Func false (ctx' + 1) :=
-        .comp (witnessAnyCheckFunc Δ) (Fin.cases (sndFn f2) (fun i => .proj i.succ))
       let uLift : PV1Func false (ctx' + 1) := .comp u.toFunc (fun i => .proj i.succ)
       let outEx : PV1Func false (ctx' + 1) := pairFn (pairFn uLift (fstFn f2)) (.zero _)
-      refine ⟨iteFn chk1 (pairFn (.zero _) (sndFn f1))
-        (iteFn chk2 (pairFn (.zero _) (sndFn f2)) outEx), fun ρ w hw => ?_⟩
-      have hr1 := hf1 ρ w hw
-      have hr2 := hf2 ρ w hw
-      simp only [witnessAny, Bool.or_eq_true] at hr1 hr2
-      rw [evalPV1Pure_iteFn]
-      have hc1 : evalPV1Pure chk1 (consEnv w ρ) =
-          if witnessAny ρ (sndNat (evalPV1Pure f1 (consEnv w ρ))) Δ then 1 else 0 := by
-        dsimp only [chk1]
-        rw [evalPV1Pure_comp_cons_succ, evalPV1Pure_sndFn]
-        exact evalPV1Pure_witnessAnyCheckFunc Δ hΔ ρ _
-      rw [hc1]
-      cases h1Δ : witnessAny ρ (sndNat (evalPV1Pure f1 (consEnv w ρ))) Δ with
-      | true =>
-          simp only [↓reduceIte, Nat.one_ne_zero, evalPV1Pure_pairFn, evalPV1Pure_sndFn,
-            witnessAny, sndNat_pairNat, Bool.or_eq_true]
-          exact Or.inr h1Δ
-      | false =>
-          simp only [Bool.false_eq_true, ↓reduceIte, evalPV1Pure_iteFn]
-          have hc2 : evalPV1Pure chk2 (consEnv w ρ) =
-              if witnessAny ρ (sndNat (evalPV1Pure f2 (consEnv w ρ))) Δ then 1 else 0 := by
-            dsimp only [chk2]
-            rw [evalPV1Pure_comp_cons_succ, evalPV1Pure_sndFn]
-            exact evalPV1Pure_witnessAnyCheckFunc Δ hΔ ρ _
-          rw [hc2]
-          cases h2Δ : witnessAny ρ (sndNat (evalPV1Pure f2 (consEnv w ρ))) Δ with
-          | true =>
-              simp only [↓reduceIte, Nat.one_ne_zero, evalPV1Pure_pairFn, evalPV1Pure_sndFn,
-                witnessAny, sndNat_pairNat, Bool.or_eq_true]
-              exact Or.inr h2Δ
-          | false =>
-              simp only [Bool.false_eq_true, ↓reduceIte, outEx, evalPV1Pure_pairFn,
-                evalPV1Pure_fstFn, witnessAny, witnessBool, fstNat_pairNat, sndNat_pairNat,
-                Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq]
-              have hu : evalPV1Pure uLift (consEnv w ρ) = evalTermPure ρ u :=
-                evalPV1Pure_termToFunc ρ u
-              rw [hu]
-              left
-              rcases hr1 with hle | hbad
-              · rcases hr2 with hφ | hbad2
-                · rw [witnessBool_subst, consEnv_substOne] at hφ
-                  have hle' : evalTermPure ρ u ≤ bitLen (evalTermPure ρ t) := by
-                    simpa only [witnessBool, evalTermPure_bitLenTerm, decide_eq_true_eq] using hle
-                  exact ⟨hle', hφ⟩
-                · rw [h2Δ] at hbad2; cases hbad2
-              · rw [h1Δ] at hbad; cases hbad
+      refine ⟨deltaFallback2Fn Δ f1 f2 outEx, fun ρ w hw =>
+        evalPV1Pure_deltaFallback2Fn hΔ ρ w (hf1 ρ w hw) (hf2 ρ w hw) fun hle hφ => ?_⟩
+      simp only [outEx, uLift, evalPV1Pure_pairFn, evalPV1Pure_fstFn, witnessAny, witnessBool,
+        fstNat_pairNat, sndNat_pairNat, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq]
+      have hu : evalPV1Pure (.comp u.toFunc (fun i => .proj i.succ)) (consEnv w ρ) =
+          evalTermPure ρ u := evalPV1Pure_termToFunc ρ u
+      rw [hu]
+      rw [witnessBool_subst, consEnv_substOne] at hφ
+      have hle' : evalTermPure ρ u ≤ bitLen (evalTermPure ρ t) := by
+        simpa only [witnessBool, evalTermPure_bitLenTerm, decide_eq_true_eq] using hle
+      exact Or.inl ⟨hle', hφ⟩
   | @allSharpL ctx' Γ Δ t φ u hΔ _ _ ih1 ih2 =>
       obtain ⟨f1, hf1⟩ := ih1
       obtain ⟨f2, hf2⟩ := ih2
@@ -794,389 +1092,8 @@ theorem s12_sigma1b_witnessing_pv1 {ctx : Nat} {Γ Δ : List (BussForm ctx)}
             rw [hwInst, hwTail, witnessBool_subst, consEnv_substOne]
             exact ⟨hw.1 (evalTermPure ρ u) (by omega), hw.2⟩
           · rw [h1Δ] at hbad; cases hbad
-  | @allSharpR ctx' Γ Δ t φ _ hΔ _ ih =>
-      obtain ⟨f, hf⟩ := ih
-      -- Call `f` at `(pair 0 w, y, ρ)` given inputs `(y, w, ρ) : Fin (ctx' + 2) → Nat`.
-      let fAtY : PV1Func false (ctx' + 2) :=
-        .comp f (Fin.cases (pairFn (.zero _) (.proj 1))
-          (Fin.cases (.proj 0) (fun i => .proj i.succ.succ)))
-      let entryFn : PV1Func false (ctx' + 2) := fstFn fAtY
-      let deltaAtY : PV1Func false (ctx' + 2) := sndFn fAtY
-      let chkDeltaY : PV1Func false (ctx' + 2) :=
-        .comp (witnessAnyCheckFunc Δ) (Fin.cases deltaAtY (fun i => .proj i.succ.succ))
-      -- Scan `y ∈ {0, ..., |t ρ|}` for any index witnessing `Δ`.
-      let scanStep : PV1Func false (ctx' + 3) :=
-        let yCur : PV1Func false (ctx' + 3) := .comp bitLenFunc (fun _ => .proj 0)
-        iteFn (.comp chkDeltaY (Fin.cases yCur (Fin.cases (.proj 2) (fun i => .proj i.succ.succ.succ))))
-          yCur (.proj 1)
-      let lenTerm : PV1Func false (ctx' + 1) := .comp t.toFunc (fun i => .proj i.succ)
-      let yFound : PV1Func false (ctx' + 1) :=
-        .comp (.lrn (.zero (ctx' + 1)) scanStep scanStep (.proj 0))
-          (Fin.cases lenTerm (fun i => .proj i))
-      let chkFound : PV1Func false (ctx' + 1) :=
-        .comp chkDeltaY (Fin.cases yFound (fun i => .proj i))
-      let deltaFound : PV1Func false (ctx' + 1) :=
-        .comp deltaAtY (Fin.cases yFound (fun i => .proj i))
-      let wPoly := (lenPoly entryFn).comp ((lenPoly lenTerm).max PolyBound.id)
-      let seqFn : PV1Func false (ctx' + 1) :=
-        buildSeqPV1Func lenTerm (polyBoundFunc (b := false) (ctx' + 1) wPoly) entryFn
-      refine ⟨iteFn chkFound (pairFn (.zero _) deltaFound) (pairFn seqFn (.zero _)),
-        fun ρ w hw => ?_⟩
-      have hfAtY_eq : ∀ y : Nat, evalPV1Pure fAtY (consEnv y (consEnv w ρ)) =
-          evalPV1Pure f (consEnv (pairNat 0 w) (consEnv y ρ)) := fun y => by
-        dsimp only [fAtY]
-        rw [evalPV1Pure_comp_cons']
-        congr 1; congr 1
-        · simp only [evalPV1Pure_pairFn, evalPV1Pure_zero, evalPV1Pure_proj]; rfl
-        · funext i; cases i using Fin.cases <;> rfl
-      have hchkY_eq : ∀ y : Nat, evalPV1Pure chkDeltaY (consEnv y (consEnv w ρ)) =
-          if witnessAny ρ (sndNat (evalPV1Pure f (consEnv (pairNat 0 w) (consEnv y ρ)))) Δ
-          then 1 else 0 := fun y => by
-        dsimp only [chkDeltaY, deltaAtY]
-        rw [evalPV1Pure_comp_cons']
-        have harg : consEnv (evalPV1Pure (sndFn fAtY) (consEnv y (consEnv w ρ)))
-            (fun i => evalPV1Pure (.proj i.succ.succ) (consEnv y (consEnv w ρ))) =
-            consEnv (sndNat (evalPV1Pure f (consEnv (pairNat 0 w) (consEnv y ρ)))) ρ := by
-          congr 1; rw [evalPV1Pure_sndFn, hfAtY_eq]
-        rw [harg]
-        exact evalPV1Pure_witnessAnyCheckFunc Δ hΔ ρ _
-      have hfSpec : ∀ y : Nat, y ≤ bitLen (evalTermPure ρ t) →
-          witnessBool (consEnv y ρ)
-              (fstNat (evalPV1Pure f (consEnv (pairNat 0 w) (consEnv y ρ)))) φ = true ∨
-            witnessAny ρ (sndNat (evalPV1Pure f (consEnv (pairNat 0 w) (consEnv y ρ)))) Δ = true := by
-        intro y hy
-        have hres := hf (consEnv y ρ) (pairNat 0 w) (by
-          simp only [witnessAll, fstNat_pairNat, sndNat_pairNat, Bool.and_eq_true,
-            witnessAll_map_rename]
-          refine ⟨?_, hw⟩
-          simp only [witnessBool, evalTermPure_bitLenTerm, decide_eq_true_eq]
-          change y ≤ bitLen (evalTerm defaultOracleFamily (consEnv y ρ) (t.rename Fin.succ))
-          rw [evalTerm_rename]
-          exact hy)
-        simp only [witnessAny, witnessAny_map_rename, Bool.or_eq_true] at hres
-        exact hres
-      have hscan : ∀ cur : Nat,
-          let y := evalPV1Pure (.lrn (.zero (ctx' + 1)) scanStep scanStep (.proj 0))
-            (consEnv cur (consEnv w ρ))
-          y ≤ bitLen cur ∧
-          ((∃ z, z ≤ bitLen cur ∧
-              witnessAny ρ (sndNat (evalPV1Pure f (consEnv (pairNat 0 w) (consEnv z ρ)))) Δ = true) →
-            witnessAny ρ (sndNat (evalPV1Pure f (consEnv (pairNat 0 w) (consEnv y ρ)))) Δ = true) := by
-        intro cur
-        induction cur using Nat.strongRecOn with
-        | ind c ihc =>
-            cases c with
-            | zero =>
-                dsimp only
-                rw [evalPV1Pure_lrn, consEnv_zero, tailEnv_consEnv, evalLRN, bitLen_zero]
-                refine ⟨Nat.le_refl 0, ?_⟩
-                rintro ⟨z, hz, hok⟩
-                have hz0 : z = 0 := by omega
-                subst hz0; exact hok
-            | succ m =>
-                dsimp only
-                have hprev := ihc ((m + 1) / 2) (by omega)
-                have hbit : bitLen (m + 1) = bitLen ((m + 1) / 2) + 1 := bitLen_pos (Nat.succ_ne_zero m)
-                rw [evalPV1Pure_lrn, consEnv_zero, tailEnv_consEnv, evalLRN]
-                simp only [ite_self]
-                set prev := evalLRN (evalPV1Pure (.zero (ctx' + 1)) (consEnv w ρ))
-                  (fun cur prev => evalPV1Pure scanStep (consEnv cur (consEnv prev (consEnv w ρ))))
-                  (fun cur prev => evalPV1Pure scanStep (consEnv cur (consEnv prev (consEnv w ρ))))
-                  (fun cur => evalPV1Pure (.proj 0) (consEnv cur (consEnv w ρ))) ((m + 1) / 2)
-                have hprevEq : prev = evalPV1Pure (.lrn (.zero (ctx' + 1)) scanStep scanStep (.proj 0))
-                    (consEnv ((m + 1) / 2) (consEnv w ρ)) := rfl
-                have hstepEq : evalPV1Pure scanStep (consEnv (m + 1) (consEnv prev (consEnv w ρ))) =
-                    if witnessAny ρ
-                        (sndNat (evalPV1Pure f (consEnv (pairNat 0 w) (consEnv (bitLen (m + 1)) ρ)))) Δ
-                    then bitLen (m + 1) else prev := by
-                  dsimp only [scanStep]
-                  rw [evalPV1Pure_iteFn, evalPV1Pure_comp_cons']
-                  have harg : consEnv (evalPV1Pure (.comp bitLenFunc (fun _ => .proj 0))
-                      (consEnv (m + 1) (consEnv prev (consEnv w ρ))))
-                      (fun i => evalPV1Pure (Fin.cases (.proj 2) (fun j => .proj j.succ.succ.succ) i)
-                        (consEnv (m + 1) (consEnv prev (consEnv w ρ)))) =
-                      consEnv (bitLen (m + 1)) (consEnv w ρ) := by
-                    congr 1
-                    · exact evalPV1Pure_bitLenFunc (fun _ => m + 1)
-                    · funext i; cases i using Fin.cases <;> rfl
-                  rw [harg, hchkY_eq]
-                  cases witnessAny ρ
-                      (sndNat (evalPV1Pure f (consEnv (pairNat 0 w) (consEnv (bitLen (m + 1)) ρ)))) Δ with
-                  | true =>
-                      simp only [↓reduceIte, Nat.one_ne_zero]
-                      exact evalPV1Pure_bitLenFunc (fun _ => m + 1)
-                  | false =>
-                      simp only [Bool.false_eq_true, ↓reduceIte]
-                      rfl
-                change min (evalPV1Pure scanStep (consEnv (m + 1) (consEnv prev (consEnv w ρ))))
-                    (m + 1) ≤ bitLen (m + 1) ∧
-                  ((∃ z, z ≤ bitLen (m + 1) ∧ witnessAny ρ
-                      (sndNat (evalPV1Pure f (consEnv (pairNat 0 w) (consEnv z ρ)))) Δ = true) →
-                    witnessAny ρ (sndNat (evalPV1Pure f (consEnv (pairNat 0 w)
-                      (consEnv (min (evalPV1Pure scanStep
-                        (consEnv (m + 1) (consEnv prev (consEnv w ρ)))) (m + 1)) ρ)))) Δ = true)
-                rw [hstepEq]
-                cases hcur : witnessAny ρ
-                    (sndNat (evalPV1Pure f (consEnv (pairNat 0 w) (consEnv (bitLen (m + 1)) ρ)))) Δ with
-                | true =>
-                    simp only [↓reduceIte]
-                    rw [Nat.min_eq_left (bitLen_le_self (m + 1))]
-                    exact ⟨Nat.le_refl _, fun _ => hcur⟩
-                | false =>
-                    simp only [Bool.false_eq_true, ↓reduceIte]
-                    have hle : prev ≤ m + 1 := Nat.le_trans hprev.1
-                      (Nat.le_trans (by omega : bitLen ((m + 1) / 2) ≤ bitLen (m + 1))
-                        (bitLen_le_self (m + 1)))
-                    rw [Nat.min_eq_left hle]
-                    refine ⟨by omega, ?_⟩
-                    rintro ⟨z, hz, hok⟩
-                    rcases Decidable.em (z = bitLen (m + 1)) with hzeq | hzeq
-                    · subst hzeq; rw [hcur] at hok; cases hok
-                    · exact hprev.2 ⟨z, by omega, hok⟩
-      have hlenEq : evalPV1Pure lenTerm (consEnv w ρ) = evalTermPure ρ t := evalPV1Pure_termToFunc ρ t
-      have hyFoundEq : evalPV1Pure yFound (consEnv w ρ) =
-          evalPV1Pure (.lrn (.zero (ctx' + 1)) scanStep scanStep (.proj 0))
-            (consEnv (evalTermPure ρ t) (consEnv w ρ)) := by
-        dsimp only [yFound]
-        rw [evalPV1Pure_comp_cons_proj, hlenEq]
-      have hscanT := hscan (evalTermPure ρ t)
-      rw [evalPV1Pure_iteFn]
-      have hchkF : evalPV1Pure chkFound (consEnv w ρ) =
-          if witnessAny ρ (sndNat (evalPV1Pure f (consEnv (pairNat 0 w)
-            (consEnv (evalPV1Pure yFound (consEnv w ρ)) ρ)))) Δ then 1 else 0 := by
-        dsimp only [chkFound]
-        rw [evalPV1Pure_comp_cons_proj, hchkY_eq]
-      rw [hchkF]
-      cases hhit : witnessAny ρ (sndNat (evalPV1Pure f (consEnv (pairNat 0 w)
-          (consEnv (evalPV1Pure yFound (consEnv w ρ)) ρ)))) Δ with
-      | true =>
-          simp only [↓reduceIte, Nat.one_ne_zero, evalPV1Pure_pairFn, witnessAny,
-            sndNat_pairNat, Bool.or_eq_true]
-          right
-          dsimp only [deltaFound, deltaAtY]
-          rw [evalPV1Pure_comp_cons_proj, evalPV1Pure_sndFn, hfAtY_eq]
-          exact hhit
-      | false =>
-          simp only [Bool.false_eq_true, ↓reduceIte, evalPV1Pure_pairFn, witnessAny,
-            fstNat_pairNat, witnessBool, Bool.or_eq_true, List.all_eq_true, List.mem_range]
-          left
-          intro y hy
-          have hyLe : y ≤ bitLen (evalTermPure ρ t) := by omega
-          have hfit : bitLen (evalPV1Pure entryFn (consEnv y (consEnv w ρ))) ≤
-              bitLen (evalPV1Pure (polyBoundFunc (b := false) (ctx' + 1) wPoly) (consEnv w ρ)) := by
-            apply bitLen_mono
-            apply le_evalPV1_polyBoundFunc_of_bitLen
-            refine Nat.le_trans (pv1_poly_bitLen entryFn (consEnv y (consEnv w ρ))) ?_
-            have hmb : maxBitLen (consEnv y (consEnv w ρ)) ≤
-                ((lenPoly lenTerm).max PolyBound.id).eval (maxBitLen (consEnv w ρ)) := by
-              rw [maxBitLen_consEnv]
-              apply Nat.max_le.mpr
-              constructor
-              · have h1 : bitLen y ≤ bitLen (evalPV1Pure lenTerm (consEnv w ρ)) := by
-                  rw [hlenEq]; exact Nat.le_trans (bitLen_le_self y) hyLe
-                exact Nat.le_trans (Nat.le_trans h1 (pv1_poly_bitLen lenTerm (consEnv w ρ)))
-                  (PolyBound.le_eval_max_left _ _ _)
-              · exact Nat.le_trans (by rw [PolyBound.eval_id]; exact Nat.le_succ _)
-                  (PolyBound.le_eval_max_right _ _ _)
-            exact Nat.le_trans (PolyBound.eval_mono _ hmb) (PolyBound.le_eval_comp _ _ _)
-          dsimp only [seqFn]
-          rw [seqGetNat_buildSeqPV1Func _ _ _ (consEnv w ρ) y (by rw [hlenEq]; exact hyLe) hfit]
-          dsimp only [entryFn]
-          rw [evalPV1Pure_fstFn, hfAtY_eq]
-          rcases hfSpec y hyLe with hφ | hΔbad
-          · exact hφ
-          · have hfound := hscanT.2 ⟨y, hyLe, hΔbad⟩
-            rw [← hyFoundEq, hhit] at hfound
-            cases hfound
-  | @pind ctx' Γ Δ φ t _ hΔ _ _ ihBase ihStep =>
-      obtain ⟨fBase, hfBase⟩ := ihBase
-      obtain ⟨fStep, hfStep⟩ := ihStep
-      -- State at each `cur` is a trimmed pair `(w_φ, w_Δ)` for `φ(cur) :: Δ`.
-      let pState : PolyBound :=
-        let m := (witBoundPoly φ).max (witAnyBoundPoly Δ)
-        (m.add m).add (PolyBound.const 1)
-      let baseTrim : PV1Func false (ctx' + 1) :=
-        pairFn
-          (.comp (trimWitnessFunc φ)
-            (Fin.cases (fstFn fBase) (Fin.cases (.zero (ctx' + 1)) (fun i => .proj i.succ))))
-          (.comp (trimAnyFunc Δ) (Fin.cases (sndFn fBase) (fun i => .proj i.succ)))
-      let chkPrevΔ : PV1Func false (ctx' + 3) :=
-        .comp (witnessAnyCheckFunc Δ) (Fin.cases (sndFn (.proj 1)) (fun i => .proj i.succ.succ.succ))
-      let rStep : PV1Func false (ctx' + 3) :=
-        .comp fStep (Fin.cases (pairFn (fstFn (.proj 1)) (.proj 2))
-          (Fin.cases (.proj 0) (fun i => .proj i.succ.succ.succ)))
-      let stepTrim : PV1Func false (ctx' + 3) :=
-        pairFn
-          (.comp (trimWitnessFunc φ)
-            (Fin.cases (fstFn rStep) (Fin.cases (.proj 0) (fun i => .proj i.succ.succ.succ))))
-          (.comp (trimAnyFunc Δ) (Fin.cases (sndFn rStep) (fun i => .proj i.succ.succ.succ)))
-      let stepFn : PV1Func false (ctx' + 3) :=
-        iteFn chkPrevΔ (.proj 1) stepTrim
-      let loopFn : PV1Func false (ctx' + 2) :=
-        .lrn baseTrim stepFn stepFn (polyBoundFunc (b := false) (ctx' + 2) pState)
-      let lenTerm : PV1Func false (ctx' + 1) := .comp t.toFunc (fun i => .proj i.succ)
-      refine ⟨.comp loopFn (Fin.cases lenTerm (fun i => .proj i)), fun ρ w hw => ?_⟩
-      have hinv : ∀ cur : Nat,
-          let st := evalPV1Pure loopFn (consEnv cur (consEnv w ρ))
-          bitLen st ≤ pState.eval (maxBitLen (consEnv cur ρ)) ∧
-          (witnessBool (consEnv cur ρ) (fstNat st) φ = true ∨
-            witnessAny ρ (sndNat st) Δ = true) := by
-        intro cur
-        induction cur using Nat.strongRecOn with
-        | ind c ihc =>
-            cases c with
-            | zero =>
-                dsimp only
-                rw [evalPV1Pure_lrn, consEnv_zero, tailEnv_consEnv, evalLRN]
-                have hbaseEq : evalPV1Pure baseTrim (consEnv w ρ) =
-                    pairNat
-                      (evalPV1Pure (trimWitnessFunc φ)
-                        (consEnv (fstNat (evalPV1Pure fBase (consEnv w ρ))) (consEnv 0 ρ)))
-                      (evalPV1Pure (trimAnyFunc Δ)
-                        (consEnv (sndNat (evalPV1Pure fBase (consEnv w ρ))) ρ)) := by
-                  dsimp only [baseTrim]
-                  rw [evalPV1Pure_pairFn, evalPV1Pure_comp_cons', evalPV1Pure_comp_cons_succ,
-                    evalPV1Pure_sndFn]
-                  congr 1; congr 1; congr 1
-                  · exact evalPV1Pure_fstFn _ _
-                  · funext i; cases i using Fin.cases <;> rfl
-                rw [hbaseEq]
-                have h1 := trimWitnessFunc_spec φ (consEnv 0 ρ)
-                  (fstNat (evalPV1Pure fBase (consEnv w ρ)))
-                have h2 := trimAnyFunc_spec Δ ρ (sndNat (evalPV1Pure fBase (consEnv w ρ)))
-                have h2' : bitLen (evalPV1Pure (trimAnyFunc Δ)
-                    (consEnv (sndNat (evalPV1Pure fBase (consEnv w ρ))) ρ)) ≤
-                    (witAnyBoundPoly Δ).eval (maxBitLen (consEnv 0 ρ)) :=
-                  Nat.le_trans h2.1 (PolyBound.eval_mono _ (by
-                    rw [maxBitLen_consEnv]; exact Nat.le_max_right _ _))
-                refine ⟨pair_bitLen_poly_bound h1.1 h2', ?_⟩
-                have hr0 := hfBase ρ w hw
-                simp only [witnessAny, Bool.or_eq_true] at hr0
-                simp only [fstNat_pairNat, sndNat_pairNat]
-                rcases hr0 with hφ0 | hΔ0
-                · rw [witnessBool_subst, consEnv_substOne, evalTermPure_zeroTerm] at hφ0
-                  exact Or.inl (h1.2 hφ0)
-                · exact Or.inr (h2.2 hΔ0)
-            | succ m =>
-                dsimp only
-                have hprev := ihc ((m + 1) / 2) (by omega)
-                rw [evalPV1Pure_lrn, consEnv_zero, tailEnv_consEnv, evalLRN]
-                simp only [ite_self]
-                set prev := evalLRN (evalPV1Pure baseTrim (consEnv w ρ))
-                  (fun cur prev => evalPV1Pure stepFn (consEnv cur (consEnv prev (consEnv w ρ))))
-                  (fun cur prev => evalPV1Pure stepFn (consEnv cur (consEnv prev (consEnv w ρ))))
-                  (fun cur => evalPV1Pure (polyBoundFunc (b := false) (ctx' + 2) pState)
-                    (consEnv cur (consEnv w ρ))) ((m + 1) / 2)
-                have hprevEq : evalPV1Pure loopFn (consEnv ((m + 1) / 2) (consEnv w ρ)) = prev := rfl
-                rw [hprevEq] at hprev
-                have hmb_grow : maxBitLen (consEnv ((m + 1) / 2) ρ) ≤
-                    maxBitLen (consEnv (m + 1) ρ) := by
-                  rw [maxBitLen_consEnv, maxBitLen_consEnv]
-                  have hle := bitLen_mono (Nat.div_le_self (m + 1) 2)
-                  exact Nat.max_le.mpr ⟨Nat.le_trans hle (Nat.le_max_left _ _), Nat.le_max_right _ _⟩
-                have hmb_rho : maxBitLen ρ ≤ maxBitLen (consEnv (m + 1) ρ) := by
-                  rw [maxBitLen_consEnv]; exact Nat.le_max_right _ _
-                have hmb_full : maxBitLen (consEnv (m + 1) ρ) ≤
-                    maxBitLen (consEnv (m + 1) (consEnv w ρ)) := by
-                  rw [maxBitLen_consEnv, maxBitLen_consEnv, maxBitLen_consEnv]
-                  exact Nat.max_le.mpr ⟨Nat.le_max_left _ _,
-                    Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)⟩
-                have hchkEq : evalPV1Pure chkPrevΔ (consEnv (m + 1) (consEnv prev (consEnv w ρ))) =
-                    if witnessAny ρ (sndNat prev) Δ then 1 else 0 := by
-                  dsimp only [chkPrevΔ]
-                  rw [evalPV1Pure_comp_cons']
-                  have harg : consEnv (evalPV1Pure (sndFn (.proj 1))
-                      (consEnv (m + 1) (consEnv prev (consEnv w ρ))))
-                      (fun i => evalPV1Pure (.proj i.succ.succ.succ)
-                        (consEnv (m + 1) (consEnv prev (consEnv w ρ)))) = consEnv (sndNat prev) ρ := by
-                    congr 1; simp [evalPV1Pure_sndFn, evalPV1Pure_proj, consEnv]; rfl
-                  rw [harg]
-                  exact evalPV1Pure_witnessAnyCheckFunc Δ hΔ ρ (sndNat prev)
-                have hstepProp :
-                    let next := evalPV1Pure stepFn (consEnv (m + 1) (consEnv prev (consEnv w ρ)))
-                    bitLen next ≤ pState.eval (maxBitLen (consEnv (m + 1) ρ)) ∧
-                    (witnessBool (consEnv (m + 1) ρ) (fstNat next) φ = true ∨
-                      witnessAny ρ (sndNat next) Δ = true) := by
-                  dsimp only [stepFn]
-                  rw [evalPV1Pure_iteFn, hchkEq]
-                  cases hΔp : witnessAny ρ (sndNat prev) Δ with
-                  | true =>
-                      simp only [↓reduceIte, Nat.one_ne_zero, evalPV1Pure_proj]
-                      have hp_eq : (consEnv (m + 1) (consEnv prev (consEnv w ρ))) 1 = prev := rfl
-                      rw [hp_eq]
-                      exact ⟨Nat.le_trans hprev.1 (PolyBound.eval_mono _ hmb_grow), Or.inr hΔp⟩
-                  | false =>
-                      simp only [Bool.false_eq_true, ↓reduceIte]
-                      have hrStepEq : evalPV1Pure rStep (consEnv (m + 1) (consEnv prev (consEnv w ρ))) =
-                          evalPV1Pure fStep (consEnv (pairNat (fstNat prev) w) (consEnv (m + 1) ρ)) := by
-                        dsimp only [rStep]
-                        rw [evalPV1Pure_comp_cons']
-                        congr 1; congr 1
-                        · simp only [evalPV1Pure_pairFn, evalPV1Pure_fstFn, evalPV1Pure_proj]; rfl
-                        · funext i; cases i using Fin.cases <;> rfl
-                      have htrimEq : evalPV1Pure stepTrim (consEnv (m + 1) (consEnv prev (consEnv w ρ))) =
-                          pairNat
-                            (evalPV1Pure (trimWitnessFunc φ)
-                              (consEnv (fstNat (evalPV1Pure fStep
-                                (consEnv (pairNat (fstNat prev) w) (consEnv (m + 1) ρ))))
-                                (consEnv (m + 1) ρ)))
-                            (evalPV1Pure (trimAnyFunc Δ)
-                              (consEnv (sndNat (evalPV1Pure fStep
-                                (consEnv (pairNat (fstNat prev) w) (consEnv (m + 1) ρ)))) ρ)) := by
-                        dsimp only [stepTrim]
-                        rw [evalPV1Pure_pairFn, evalPV1Pure_comp_cons', evalPV1Pure_comp_cons']
-                        congr 1
-                        · congr 1; congr 1
-                          · rw [evalPV1Pure_fstFn, hrStepEq]
-                          · funext i; cases i using Fin.cases <;> rfl
-                        · congr 1; congr 1
-                          · rw [evalPV1Pure_sndFn, hrStepEq]
-                      rw [htrimEq]
-                      have h1 := trimWitnessFunc_spec φ (consEnv (m + 1) ρ)
-                        (fstNat (evalPV1Pure fStep (consEnv (pairNat (fstNat prev) w) (consEnv (m + 1) ρ))))
-                      have h2 := trimAnyFunc_spec Δ ρ
-                        (sndNat (evalPV1Pure fStep (consEnv (pairNat (fstNat prev) w) (consEnv (m + 1) ρ))))
-                      have h2' : bitLen (evalPV1Pure (trimAnyFunc Δ)
-                          (consEnv (sndNat (evalPV1Pure fStep
-                            (consEnv (pairNat (fstNat prev) w) (consEnv (m + 1) ρ)))) ρ)) ≤
-                          (witAnyBoundPoly Δ).eval (maxBitLen (consEnv (m + 1) ρ)) :=
-                        Nat.le_trans h2.1 (PolyBound.eval_mono _ hmb_rho)
-                      refine ⟨pair_bitLen_poly_bound h1.1 h2', ?_⟩
-                      have hφPrev : witnessBool (consEnv ((m + 1) / 2) ρ) (fstNat prev) φ = true := by
-                        rcases hprev.2 with hok | hbad
-                        · exact hok
-                        · rw [hΔp] at hbad; cases hbad
-                      have hres := hfStep (consEnv (m + 1) ρ) (pairNat (fstNat prev) w) (by
-                        simp only [witnessAll, fstNat_pairNat, sndNat_pairNat, Bool.and_eq_true,
-                          witnessAll_map_rename]
-                        refine ⟨?_, hw⟩
-                        rw [witnessBool_subst, consEnv_substZeroInPlace, evalTermPure_halfVar0]
-                        exact hφPrev)
-                      simp only [witnessAny, witnessAny_map_rename, Bool.or_eq_true] at hres
-                      simp only [fstNat_pairNat, sndNat_pairNat]
-                      rcases hres with hφNext | hΔNext
-                      · exact Or.inl (h1.2 hφNext)
-                      · exact Or.inr (h2.2 hΔNext)
-                have hbd_le : evalPV1Pure stepFn (consEnv (m + 1) (consEnv prev (consEnv w ρ))) ≤
-                    evalPV1Pure (polyBoundFunc (b := false) (ctx' + 2) pState)
-                      (consEnv (m + 1) (consEnv w ρ)) := by
-                  apply le_evalPV1_polyBoundFunc_of_bitLen
-                  exact Nat.le_trans hstepProp.1 (PolyBound.eval_mono _ hmb_full)
-                change bitLen (min (evalPV1Pure stepFn
-                    (consEnv (m + 1) (consEnv prev (consEnv w ρ)))) _) ≤ _ ∧
-                  (witnessBool (consEnv (m + 1) ρ) (fstNat (min (evalPV1Pure stepFn
-                    (consEnv (m + 1) (consEnv prev (consEnv w ρ)))) _)) φ = true ∨
-                  witnessAny ρ (sndNat (min (evalPV1Pure stepFn
-                    (consEnv (m + 1) (consEnv prev (consEnv w ρ)))) _)) Δ = true)
-                rw [Nat.min_eq_left hbd_le]
-                exact hstepProp
-      have hlenEq : evalPV1Pure lenTerm (consEnv w ρ) = evalTermPure ρ t := evalPV1Pure_termToFunc ρ t
-      rw [evalPV1Pure_comp_cons_proj, hlenEq]
-      have hfin := (hinv (evalTermPure ρ t)).2
-      simp only [witnessAny, Bool.or_eq_true]
-      rcases hfin with hφt | hΔt
-      · left; rw [witnessBool_subst, consEnv_substOne]; exact hφt
-      · exact Or.inr hΔt
+  | @allSharpR ctx' Γ Δ t φ _ hΔ _ ih => exact s12_allSharpR_witness hΔ ih
+  | @pind ctx' Γ Δ φ t _ hΔ _ _ ihBase ihStep => exact s12_pind_witness hΔ ihBase ihStep
 
 /-- **Buss's (1986) Main `Σ₁ᵇ` Witnessing Theorem for Intuitionistic `IS¹₂` (`PV₁` Form):**
 Every `IS12Proof Γ C` yields an explicit pure Cobham `PV₁` function `f : PV1Func false (ctx + 1)`
@@ -1248,7 +1165,8 @@ theorem natToBits_length (n : Nat) : (natToBits n).length = bitLen n := by
       cases n with
       | zero => rw [natToBits, bitLen_zero]; rfl
       | succ m =>
-          rw [natToBits, List.length_cons, ih ((m + 1) / 2) (by omega),
+          rw [natToBits, List.length_cons,
+            ih ((m + 1) / 2) (Nat.div_lt_self (Nat.succ_pos m) (by decide)),
             bitLen_pos (Nat.succ_ne_zero m)]
 
 /-- `natToBits (2 * n)` is `[]` for `n = 0` and `false :: natToBits n` otherwise. -/
@@ -1259,18 +1177,16 @@ theorem natToBits_s0 (n : Nat) :
   | succ m =>
       have hne : m + 1 ≠ 0 := Nat.succ_ne_zero m
       simp only [hne, ↓reduceIte]
-      have h2 : 2 * (m + 1) = (2 * m + 1) + 1 := by omega
-      rw [h2, natToBits]
-      have hmod : ((2 * m + 1) + 1) % 2 = 0 := by omega
-      have hdiv : ((2 * m + 1) + 1) / 2 = m + 1 := by omega
-      rw [hdiv, hmod]; rfl
+      have hmod : (2 * (m + 1)) % 2 = 0 := Nat.mul_mod_right 2 (m + 1)
+      have hdiv : (2 * (m + 1)) / 2 = m + 1 := Nat.mul_div_right (m + 1) (by decide)
+      rw [show 2 * (m + 1) = (2 * m + 1) + 1 from rfl, natToBits]
+      rw [show (2 * m + 1 + 1) = 2 * (m + 1) from rfl, hdiv, hmod]; rfl
 
 /-- `natToBits (2 * n + 1)` is `true :: natToBits n`. -/
 theorem natToBits_s1 (n : Nat) : natToBits (2 * n + 1) = true :: natToBits n := by
-  rw [natToBits]
   have hmod : (2 * n + 1) % 2 = 1 := by omega
-  have hdiv : (2 * n + 1) / 2 = n := by omega
-  rw [hmod, hdiv]; rfl
+  have hdiv : (2 * n + 1) / 2 = n := Nat.mul_add_div (by decide : 0 < 2) n 1
+  rw [natToBits, hmod, hdiv]; rfl
 
 /-- `natToBits (n / 2)` is `(natToBits n).tail`. -/
 theorem natToBits_half (n : Nat) : natToBits (n / 2) = (natToBits n).tail := by
@@ -1352,7 +1268,7 @@ private theorem rev_step_iter : ∀ (n : Nat) (rem out : Word), rem.length ≤ n
       | cons b bs =>
           simp only [fstWord_pairWord, sndWord_pairWord, List.isEmpty_cons, Bool.false_eq_true,
             ↓reduceIte, List.tail_cons, List.headD_cons]
-          rw [rev_step_iter n bs (b :: out) (by simp at hle; omega), List.reverse_cons,
+          rw [rev_step_iter n bs (b :: out) (Nat.le_of_succ_le_succ hle), List.reverse_cons,
             List.append_assoc, List.singleton_append]
 
 /-- Little-endian word reversal is in `CorePolyTimeFn`. -/
@@ -1371,7 +1287,7 @@ theorem core_rev : CorePolyTimeFn (fun x : Word => x.reverse) := by
       dsimp only [step]
       cases h : fstWord (fstWord (sndWord p)) with
       | nil => rfl
-      | cons b bs => cases b <;> simp [h]
+      | cons b bs => cases b <;> simp
   have hloop := core_loopBits_bounded core_id (core_pair core_id (core_const [])) hstep
     (fun u acc => ∃ rem out, acc = pairWord rem out ∧ rem.length + out.length ≤ u.length)
     3 1
@@ -1386,7 +1302,7 @@ theorem core_rev : CorePolyTimeFn (fun x : Word => x.reverse) := by
         | nil => exact ⟨[], out, by simp, hlen⟩
         | cons b bs =>
             refine ⟨bs, b :: out, by simp, ?_⟩
-            simp only [List.length_cons] at hlen ⊢; omega)
+            simpa only [List.length_cons, Nat.add_assoc, Nat.add_comm 1] using hlen)
   exact (core_snd_of hloop).of_eq fun u => by
     rw [list_foldl_const_step, rev_step_iter u.length u [] (Nat.le_refl _), sndWord_pairWord,
       List.append_nil]
@@ -1431,7 +1347,8 @@ private theorem canonStep_iter : ∀ (n : Nat) (rem out : Word), rem.length ≤ 
       | cons b bs =>
           simp only [fstWord_pairWord, sndWord_pairWord, List.isEmpty_cons, Bool.false_eq_true,
             ↓reduceIte, List.tail_cons, List.headD_cons, List.foldl_cons]
-          exact canonStep_iter n bs (if out.isEmpty && !b then [] else b :: out) (by simp at hle; omega)
+          exact canonStep_iter n bs (if out.isEmpty && !b then [] else b :: out)
+            (Nat.le_of_succ_le_succ hle)
 
 private theorem foldl_canon_reverse (w : Word) :
     w.reverse.foldl (fun o b => if o.isEmpty && !b then [] else b :: o) [] =
@@ -1471,8 +1388,8 @@ theorem core_canonBits : CorePolyTimeFn (fun w : Word => natToBits (bitsToNat w)
       | nil => rfl
       | cons b bs =>
           cases b with
-          | true => simp [h]
-          | false => cases ho : sndWord (fstWord (sndWord p)) <;> simp [h, ho]
+          | true => simp
+          | false => cases ho : sndWord (fstWord (sndWord p)) <;> simp
   have hloop := core_loopBits_bounded core_id (core_pair core_rev (core_const [])) hstep
     (fun u acc => ∃ rem out, acc = pairWord rem out ∧ rem.length + out.length ≤ u.length)
     3 1
@@ -1489,14 +1406,22 @@ theorem core_canonBits : CorePolyTimeFn (fun w : Word => natToBits (bitsToNat w)
             refine ⟨bs, if out.isEmpty && !b then [] else b :: out, by simp, ?_⟩
             cases hdrop : (out.isEmpty && !b) with
             | true =>
-                simp only [↓reduceIte, List.length_nil]
-                simp only [List.length_cons] at hlen; omega
+                simp only [↓reduceIte, List.length_nil, Nat.add_zero]
+                exact Nat.le_trans (Nat.le_add_right _ _)
+                  (Nat.le_trans (Nat.add_le_add_right (Nat.le_succ _) _) hlen)
             | false =>
-                simp only [Bool.false_eq_true, ↓reduceIte, List.length_cons]
-                simp only [List.length_cons] at hlen; omega)
+                simpa only [Bool.false_eq_true, ↓reduceIte, List.length_cons, Nat.add_assoc,
+                  Nat.add_comm 1] using hlen)
   exact (core_snd_of hloop).of_eq fun u => by
     rw [list_foldl_const_step, canonStep_iter u.length u.reverse [] (by simp),
       sndWord_pairWord, foldl_canon_reverse]
+
+private theorem leStep_bit_decide (ba bb cur : Bool) (A B : Nat) :
+    decide (A < B ∨ (A = B ∧ (if ba == bb then cur else !ba) = true)) =
+    decide ((if ba then 1 else 0) + 2 * A < (if bb then 1 else 0) + 2 * B ∨
+      ((if ba then 1 else 0) + 2 * A = (if bb then 1 else 0) + 2 * B ∧ cur = true)) := by
+  apply decide_eq_decide.mpr
+  cases ba <;> cases bb <;> cases cur <;> simp <;> omega
 
 private theorem leStep_iter : ∀ (n : Nat) (a b : Word) (cur : Bool), a.length + b.length ≤ n →
     (fun acc =>
@@ -1528,27 +1453,29 @@ private theorem leStep_iter : ∀ (n : Nat) (a b : Word) (cur : Bool), a.length 
               simp only [fstWord_pairWord, sndWord_pairWord, List.isEmpty_nil, List.isEmpty_cons,
                 Bool.and_false, Bool.false_eq_true, ↓reduceIte, List.headD_nil, List.headD_cons,
                 List.tail_nil, List.tail_cons]
-              rw [leStep_iter n [] bs (if false == bb then cur else !false) (by simp at hle ⊢; omega)]
-              congr 1; congr 1
-              rw [bitsToNat, bitsToNat, decide_eq_decide]
-              cases bb <;> cases cur <;> simp <;> omega
+              rw [leStep_iter n [] bs _ (Nat.le_of_succ_le_succ hle)]
+              have hbit := leStep_bit_decide false bb cur 0 (bitsToNat bs)
+              rw [bitsToNat, bitsToNat]
+              exact congrArg (pairWord (pairWord [] [])) (congrArg (fun x => [x]) hbit)
       | cons ba as =>
           cases b with
           | nil =>
               simp only [fstWord_pairWord, sndWord_pairWord, List.isEmpty_cons, List.isEmpty_nil,
                 Bool.false_and, Bool.false_eq_true, ↓reduceIte, List.headD_nil, List.headD_cons,
                 List.tail_nil, List.tail_cons]
-              rw [leStep_iter n as [] (if ba == false then cur else !ba) (by simp at hle ⊢; omega)]
-              congr 1; congr 1
-              rw [bitsToNat, bitsToNat, decide_eq_decide]
-              cases ba <;> cases cur <;> simp
+              rw [leStep_iter n as [] _ (Nat.le_of_succ_le_succ hle)]
+              have hbit := leStep_bit_decide ba false cur (bitsToNat as) 0
+              rw [bitsToNat, bitsToNat]
+              exact congrArg (pairWord (pairWord [] [])) (congrArg (fun x => [x]) hbit)
           | cons bb bs =>
               simp only [fstWord_pairWord, sndWord_pairWord, List.isEmpty_cons, Bool.false_and,
                 Bool.false_eq_true, ↓reduceIte, List.headD_cons, List.tail_cons]
-              rw [leStep_iter n as bs (if ba == bb then cur else !ba) (by simp at hle ⊢; omega)]
-              congr 1; congr 1
-              rw [bitsToNat, bitsToNat, decide_eq_decide]
-              cases ba <;> cases bb <;> cases cur <;> simp <;> omega
+              have hle' : as.length + bs.length ≤ n :=
+                Nat.le_trans (Nat.add_le_add_right (Nat.le_succ _) _) (Nat.le_of_succ_le_succ hle)
+              rw [leStep_iter n as bs _ hle']
+              have hbit := leStep_bit_decide ba bb cur (bitsToNat as) (bitsToNat bs)
+              rw [bitsToNat, bitsToNat]
+              exact congrArg (pairWord (pairWord [] [])) (congrArg (fun x => [x]) hbit)
 
 /-- Little-endian numeric comparison `bitsToNat (f u) ≤ bitsToNat (g u)` is in `CorePolyTimeFn`. -/
 theorem core_leBits {f g : Word → Word} (hf : CorePolyTimeFn f) (hg : CorePolyTimeFn g) :
@@ -1591,7 +1518,7 @@ theorem core_leBits {f g : Word → Word} (hf : CorePolyTimeFn f) (hg : CorePoly
       (core_pair (core_pair (core_tailW_of hra) (core_tailW_of hrb)) hnewBit)).of_eq fun p => by
       dsimp only [step]
       cases h1 : fstWord (fstWord (fstWord (sndWord p))) <;>
-        cases h2 : sndWord (fstWord (fstWord (sndWord p))) <;> simp [h1, h2]
+        cases h2 : sndWord (fstWord (fstWord (sndWord p))) <;> simp
   rcases hf with ⟨wf⟩
   rcases hg with ⟨wg⟩
   have hf' : CorePolyTimeFn f := ⟨wf⟩
@@ -1630,19 +1557,20 @@ theorem core_leBits {f g : Word → Word} (hf : CorePolyTimeFn f) (hg : CorePoly
             | nil => exact ⟨[], [], c, by simp, hlen⟩
             | cons bb bs =>
                 refine ⟨[], bs, if false == bb then c else !false, by simp, ?_⟩
-                simp only [List.length_nil, List.length_cons] at hlen ⊢; omega
+                exact Nat.le_trans (Nat.add_le_add_left (Nat.le_succ _) _) hlen
         | cons ba as =>
             cases rb with
             | nil =>
                 refine ⟨as, [], if ba == false then c else !ba, by simp, ?_⟩
-                simp only [List.length_nil, List.length_cons] at hlen ⊢; omega
+                exact Nat.le_trans (Nat.add_le_add_right (Nat.le_succ _) _) hlen
             | cons bb bs =>
                 refine ⟨as, bs, if ba == bb then c else !ba, by simp, ?_⟩
-                simp only [List.length_cons] at hlen ⊢; omega)
+                exact Nat.le_trans (Nat.add_le_add (Nat.le_succ _) (Nat.le_succ _)) hlen)
   exact (core_snd_of hloop).of_eq fun u => by
     rw [list_foldl_const_step, List.length_append,
       leStep_iter ((f u).length + (g u).length) (f u) (g u) true (Nat.le_refl _), sndWord_pairWord]
-    congr 1; simp only [and_true, decide_eq_decide]; omega
+    simp only [and_true]
+    exact congrArg (fun b => [b]) (decide_eq_decide.mpr Nat.le_iff_lt_or_eq.symm)
 
 /-- Pointwise numeric minimum on little-endian binary words in `CorePolyTimeFn`. -/
 theorem core_minNatBits {f g : Word → Word} (hf : CorePolyTimeFn f) (hg : CorePolyTimeFn g) :
@@ -1667,7 +1595,7 @@ private theorem flipToFalse_iter : ∀ (n : Nat) (rem out : Word), rem.length �
       | cons _ bs =>
           simp only [fstWord_pairWord, sndWord_pairWord, List.isEmpty_cons, Bool.false_eq_true,
             ↓reduceIte, List.tail_cons, List.length_cons]
-          rw [flipToFalse_iter n bs (false :: out) (by simp at hle; omega),
+          rw [flipToFalse_iter n bs (false :: out) (Nat.le_of_succ_le_succ hle),
             List.replicate_succ', List.append_assoc, List.singleton_append]
 
 /-- Binary smash `List.replicate ((f u).length * (g u).length) false ++ [true]` in `CorePolyTimeFn`. -/
@@ -1686,7 +1614,7 @@ theorem core_smashBits {f g : Word → Word} (hf : CorePolyTimeFn f) (hg : CoreP
       (core_pair (core_tailW_of (core_fst_of hacc)) (core_consBit_of (core_snd_of hacc) false))).of_eq
       fun p => by
         dsimp only [step]
-        cases h : fstWord (fstWord (sndWord p)) <;> simp [h]
+        cases h : fstWord (fstWord (sndWord p)) <;> simp
   have hloop := core_loopBits_bounded hun' (core_pair hun' (core_const [true])) hstep
     (fun u acc => ∃ rem out, acc = pairWord rem out ∧
       rem.length + out.length ≤ (f u).length * (g u).length + 1)
@@ -1708,7 +1636,7 @@ theorem core_smashBits {f g : Word → Word} (hf : CorePolyTimeFn f) (hg : CoreP
         | nil => exact ⟨[], out, by simp, hlen⟩
         | cons _ bs =>
             refine ⟨bs, false :: out, by simp, ?_⟩
-            simp only [List.length_cons] at hlen ⊢; omega)
+            simpa only [List.length_cons, Nat.add_assoc, Nat.add_comm 1] using hlen)
   exact (core_snd_of hloop).of_eq fun u => by
     rw [list_foldl_const_step, List.length_replicate,
       flipToFalse_iter ((f u).length * (g u).length)
@@ -1762,7 +1690,7 @@ private theorem core_encVecList : ∀ {m : Nat} (gs : Fin m → Word → Word),
   | _ + 1, gs, hgs =>
       (core_pair (core_comp core_canonBits (hgs 0))
         (core_encVecList (fun j => gs j.succ) (fun j => hgs j.succ))).of_eq fun w => by
-        simp only [encVec, tailEnv]; rfl
+        simp only [encVec]; rfl
 
 private theorem evalLRN_step_from_bits (base : Nat) (s0 s1 : Nat → Nat → Nat) (bdFn : Nat → Nat) :
     ∀ (bits : List Bool) (cur val : Nat),
@@ -1793,21 +1721,24 @@ private theorem evalLRN_step_from_bits (base : Nat) (s0 s1 : Nat → Nat → Nat
           else s0 (2 * cur + if b then 1 else 0) val) (bdFn (2 * cur + if b then 1 else 0)) =
           evalLRN base s0 s1 bdFn (2 * cur + if b then 1 else 0) := by
         set c' := 2 * cur + if b then 1 else 0
-        cases hc' : c' with
-        | zero => omega
-        | succ m =>
-            rw [evalLRN]
-            have hdiv : (m + 1) / 2 = cur := by cases b <;> simp [c'] at hc' <;> omega
-            have hmod : (m + 1) % 2 = if b then 1 else 0 := by cases b <;> simp [c'] at hc' ⊢ <;> omega
-            rw [hdiv, ← hval]
-            cases b with
-            | true =>
-                simp only [↓reduceIte] at hmod ⊢
-                have hne : (m + 1) % 2 ≠ 0 := by omega
-                simp only [hne, ↓reduceIte]
-            | false =>
-                simp only [Bool.false_eq_true, ↓reduceIte] at hmod ⊢
-                simp only [hmod, ↓reduceIte]
+        obtain ⟨m, hm⟩ := Nat.exists_eq_succ_of_ne_zero (Nat.ne_of_gt hc'_pos)
+        have hm' : c' = m + 1 := hm
+        have hdiv : c' / 2 = cur := by
+          cases b
+          · exact Nat.mul_div_right cur (by decide)
+          · exact Nat.mul_add_div (by decide : 0 < 2) cur 1
+        rw [hm', evalLRN, ← hm', hdiv, ← hval]
+        cases b with
+        | true =>
+            have hmod : c' % 2 = 1 := by
+              dsimp only [c']
+              rw [show (if true = true then 1 else 0) = 1 from rfl, Nat.add_mod, Nat.mul_mod_right]
+            simp only [hmod, Nat.one_ne_zero, ↓reduceIte]
+        | false =>
+            have hmod : c' % 2 = 0 := by
+              dsimp only [c']
+              rw [show (if false = true then 1 else 0) = 0 from rfl, Nat.add_zero, Nat.mul_mod_right]
+            simp only [hmod, Bool.false_eq_true, ↓reduceIte]
       exact ih (2 * cur + if b then 1 else 0) _ (fun _ => Or.inr hc'_pos) hnextVal
 
 private theorem foldl_msb_natToBits (n : Nat) :
@@ -1818,7 +1749,7 @@ private theorem foldl_msb_natToBits (n : Nat) :
       | zero => rw [natToBits]; rfl
       | succ m =>
           rw [natToBits, List.reverse_cons, List.foldl_append, List.foldl_cons, List.foldl_nil,
-            ih ((m + 1) / 2) (by omega)]
+            ih ((m + 1) / 2) (Nat.div_lt_self (Nat.succ_pos m) (by decide))]
           by_cases hm : (m + 1) % 2 = 1 <;> simp [hm] <;> omega
 
 private theorem natToBits_reverse_head_true {n : Nat} (hn : n ≠ 0) :
@@ -1832,18 +1763,17 @@ private theorem natToBits_reverse_head_true {n : Nat} (hn : n ≠ 0) :
           by_cases hdiv : (m + 1) / 2 = 0
           · have hm0 : m = 0 := by omega
             subst hm0
-            rw [show (0 + 1) / 2 = 0 by omega, natToBits]
+            rw [Nat.div_eq_of_lt (by decide : 1 < 2), natToBits]
             rfl
           · have hne : (natToBits ((m + 1) / 2)).reverse ≠ [] := by
               intro hemp
               have hlen := congrArg List.length hemp
-              simp only [List.length_reverse, natToBits_length, List.length_nil] at hlen
-              have hpos := bitLen_pos hdiv
-              omega
+              rw [List.length_reverse, natToBits_length, List.length_nil, bitLen_pos hdiv] at hlen
+              cases hlen
             cases hr : (natToBits ((m + 1) / 2)).reverse with
             | nil => exact absurd hr hne
             | cons b bs =>
-                have hh := ih ((m + 1) / 2) (by omega) hdiv
+                have hh := ih ((m + 1) / 2) (Nat.div_lt_self (Nat.succ_pos m) (by decide)) hdiv
                 rw [hr] at hh
                 simpa only [List.cons_append, List.headD_cons] using hh
 
@@ -1912,8 +1842,7 @@ private theorem lrnStep_iter (s0Fn s1Fn bdFn : Word → Word) (tailU : Word)
               natToBits (min (bitsToNat rawW) (bitsToNat bdW)) := by
             by_cases hle' : bitsToNat rawW ≤ bitsToNat bdW
             · simp only [hle', ↓reduceIte, Nat.min_eq_left hle']; exact hrawCanon
-            · simp only [hle', ↓reduceIte, Nat.min_eq_right (by omega : bitsToNat bdW ≤ bitsToNat rawW)]
-              exact hbdCanon
+            · simp only [hle', ↓reduceIte, Nat.min_eq_right (Nat.le_of_not_ge hle')]; exact hbdCanon
           rw [hminEq]
           have hrawVal : bitsToNat rawW =
               if bit then bitsToNat (s1Fn (pairWord (natToBits c') (pairWord (natToBits val) tailU)))
@@ -1923,7 +1852,193 @@ private theorem lrnStep_iter (s0Fn s1Fn bdFn : Word → Word) (tailU : Word)
           exact lrnStep_iter s0Fn s1Fn bdFn tailU h0Eq h1Eq hbdEq n bs c'
             (min (if bit then bitsToNat (s1Fn (pairWord (natToBits c') (pairWord (natToBits val) tailU)))
                   else bitsToNat (s0Fn (pairWord (natToBits c') (pairWord (natToBits val) tailU))))
-              (bitsToNat (bdFn (pairWord (natToBits c') tailU)))) (by simp at hle; omega)
+              (bitsToNat (bdFn (pairWord (natToBits c') tailU)))) (Nat.le_of_succ_le_succ hle)
+
+private theorem pv1Func_lrn_to_corePolyTimeFn {k : Nat}
+    (g : PV1Func false k) (h0 h1 : PV1Func false (k + 2)) (b : PV1Func false (k + 1))
+    (ihg : CorePolyTimeFn (fun w : Word => natToBits (evalPV1Pure g (decVec (k := k) w))))
+    (ihh0 : CorePolyTimeFn (fun w : Word => natToBits (evalPV1Pure h0 (decVec (k := k + 2) w))))
+    (ihh1 : CorePolyTimeFn (fun w : Word => natToBits (evalPV1Pure h1 (decVec (k := k + 2) w))))
+    (ihb : CorePolyTimeFn (fun w : Word => natToBits (evalPV1Pure b (decVec (k := k + 1) w)))) :
+    CorePolyTimeFn (fun w : Word => natToBits (evalPV1Pure (.lrn g h0 h1 b) (decVec (k := k + 1) w))) := by
+  let s0Fn : Word → Word := fun w => natToBits (evalPV1Pure h0 (decVec w))
+  let s1Fn : Word → Word := fun w => natToBits (evalPV1Pure h1 (decVec w))
+  let bdFn : Word → Word := fun w => natToBits (evalPV1Pure b (decVec w))
+  let step : Bool → Word → Word → Word := fun _ acc u =>
+    let r := fstWord acc
+    if r.isEmpty then acc
+    else
+      let bit := r.headD false
+      let cw := fstWord (sndWord acc)
+      let vw := sndWord (sndWord acc)
+      let nextC := if bit then true :: cw else if cw.isEmpty then [] else false :: cw
+      let tailU := sndWord u
+      let raw := if bit then s1Fn (pairWord nextC (pairWord vw tailU))
+                 else s0Fn (pairWord nextC (pairWord vw tailU))
+      let bd := bdFn (pairWord nextC tailU)
+      let nextV := if bitsToNat raw ≤ bitsToNat bd then raw else bd
+      pairWord r.tail (pairWord nextC nextV)
+  have hacc : CorePolyTimeFn (fun p : Word => fstWord (sndWord p)) := core_fst_of core_snd
+  have hu : CorePolyTimeFn (fun p : Word => sndWord (sndWord p)) := core_snd_of core_snd
+  have hr : CorePolyTimeFn (fun p : Word => fstWord (fstWord (sndWord p))) := core_fst_of hacc
+  have hcw : CorePolyTimeFn (fun p : Word => fstWord (sndWord (fstWord (sndWord p)))) :=
+    core_fst_of (core_snd_of hacc)
+  have hvw : CorePolyTimeFn (fun p : Word => sndWord (sndWord (fstWord (sndWord p)))) :=
+    core_snd_of (core_snd_of hacc)
+  have hbit : CorePolyTimeFn (fun p : Word => [(fstWord (fstWord (sndWord p))).headD false]) :=
+    core_headBit_bool_of hr
+  let nextCFn : Word → Word := fun p =>
+    if (fstWord (fstWord (sndWord p))).headD false then
+      true :: fstWord (sndWord (fstWord (sndWord p)))
+    else if (fstWord (sndWord (fstWord (sndWord p)))).isEmpty then []
+    else false :: fstWord (sndWord (fstWord (sndWord p)))
+  have hnextC : CorePolyTimeFn nextCFn :=
+    core_iteBool hbit (core_consBit_of hcw true)
+      (core_iteBool (core_isNil_of hcw) (core_const []) (core_consBit_of hcw false))
+  have htailU : CorePolyTimeFn (fun p : Word => sndWord (sndWord (sndWord p))) := core_snd_of hu
+  let argHFn : Word → Word := fun p =>
+    pairWord (nextCFn p) (pairWord (sndWord (sndWord (fstWord (sndWord p)))) (sndWord (sndWord (sndWord p))))
+  have hargH : CorePolyTimeFn argHFn := core_pair hnextC (core_pair hvw htailU)
+  let rawFn : Word → Word := fun p =>
+    if (fstWord (fstWord (sndWord p))).headD false then s1Fn (argHFn p) else s0Fn (argHFn p)
+  have hraw : CorePolyTimeFn rawFn :=
+    core_iteBool hbit (core_comp ihh1 hargH) (core_comp ihh0 hargH)
+  let bdLoopFn : Word → Word := fun p =>
+    bdFn (pairWord (nextCFn p) (sndWord (sndWord (sndWord p))))
+  have hbd : CorePolyTimeFn bdLoopFn := core_comp ihb (core_pair hnextC htailU)
+  have hnextV := core_minNatBits hraw hbd
+  have hstep : CorePolyTimeFn
+      (fun p => step ((fstWord p).headD false) (fstWord (sndWord p)) (sndWord (sndWord p))) :=
+    (core_ite (core_isNil_of hr) hacc (core_pair (core_tailW_of hr) (core_pair hnextC hnextV))).of_eq
+      fun p => by
+        dsimp only [step]
+        cases h : fstWord (fstWord (sndWord p)) <;> simp [h, nextCFn, argHFn, rawFn, bdLoopFn]
+  let pVal : PolyBound := (lenPoly g).max (lenPoly b)
+  let degB := max pVal.deg 1
+  let cB := 4 + pVal.coeff + 6
+  have hxs : CorePolyTimeFn (fun u : Word => (natToBits (bitsToNat (fstWord u))).reverse) :=
+    core_comp core_rev (core_comp core_canonBits core_fst)
+  have hinit : CorePolyTimeFn (fun u : Word =>
+      pairWord (natToBits (bitsToNat (fstWord u))).reverse
+        (pairWord [] (natToBits (evalPV1Pure g (decVec (sndWord u)))))) :=
+    core_pair hxs (core_pair (core_const []) (core_comp ihg core_snd))
+  let invP : Word → Word → Prop := fun u acc =>
+    ∃ rem cw vw, acc = pairWord rem (pairWord cw vw) ∧
+      rem.length + cw.length ≤ u.length ∧ vw.length ≤ pVal.eval u.length
+  have hP0 : ∀ u : Word, invP u
+      (pairWord (natToBits (bitsToNat (fstWord u))).reverse
+        (pairWord [] (natToBits (evalPV1Pure g (decVec (sndWord u)))))) := by
+    intro u
+    refine ⟨(natToBits (bitsToNat (fstWord u))).reverse, [],
+      natToBits (evalPV1Pure g (decVec (sndWord u))), rfl, ?_, ?_⟩
+    · rw [List.length_nil, Nat.add_zero, List.length_reverse, natToBits_length]
+      exact Nat.le_trans (bitLen_bitsToNat_le _) (fstWord_length_le u)
+    · rw [natToBits_length]
+      have hmb : maxBitLen (decVec (k := k) (sndWord u)) ≤ u.length :=
+        Nat.le_trans (maxBitLen_decVec_le _) (sndWord_length_le u)
+      exact Nat.le_trans (pv1_poly_bitLen g _)
+        (Nat.le_trans (PolyBound.eval_mono _ hmb) (PolyBound.le_eval_max_left _ _ _))
+  have hPstep : ∀ u b acc, invP u acc →
+      acc.length ≤ cB * (u.length + 1) ^ degB ∧ invP u (step b acc u) := by
+    rintro u _ acc ⟨rem, cw, vw, hacc_eq, hrc, hvw_len⟩
+    subst hacc_eq
+    refine ⟨?_, ?_⟩
+    · have hp1 := pairWord_length_le rem (pairWord cw vw)
+      have hp2 := pairWord_length_le cw vw
+      have hpow : (u.length + 1) ^ pVal.deg ≤ (u.length + 1) ^ degB :=
+        Nat.pow_le_pow_right (Nat.succ_pos _) (Nat.le_max_left _ _)
+      have hu1 : u.length ≤ (u.length + 1) ^ degB := by
+        have h1 : (u.length + 1) ^ 1 ≤ (u.length + 1) ^ degB :=
+          Nat.pow_le_pow_right (Nat.succ_pos u.length) (Nat.le_max_right pVal.deg 1)
+        rw [Nat.pow_one] at h1; omega
+      have hpow1 : 1 ≤ (u.length + 1) ^ degB := Nat.one_le_pow _ _ (Nat.succ_pos _)
+      have hvB : vw.length ≤ pVal.coeff * (u.length + 1) ^ degB :=
+        Nat.le_trans hvw_len (Nat.mul_le_mul_left _ hpow)
+      have hcm : cB * (u.length + 1) ^ degB =
+          4 * (u.length + 1) ^ degB + pVal.coeff * (u.length + 1) ^ degB +
+            6 * (u.length + 1) ^ degB := by
+        dsimp only [cB]; rw [Nat.add_mul, Nat.add_mul]
+      omega
+    · dsimp only [step]
+      cases rem with
+      | nil => exact ⟨[], cw, vw, rfl, hrc, hvw_len⟩
+      | cons bit bs =>
+          simp only [fstWord_pairWord, sndWord_pairWord, List.isEmpty_cons,
+            Bool.false_eq_true, ↓reduceIte, List.headD_cons, List.tail_cons]
+          set nextC := if bit then true :: cw else if cw.isEmpty then [] else false :: cw
+          set raw := if bit then s1Fn (pairWord nextC (pairWord vw (sndWord u)))
+            else s0Fn (pairWord nextC (pairWord vw (sndWord u)))
+          set bd := bdFn (pairWord nextC (sndWord u))
+          set nextV := if bitsToNat raw ≤ bitsToNat bd then raw else bd
+          have hnc_step : nextC.length ≤ cw.length + 1 := by
+            dsimp only [nextC]
+            cases bit
+            · cases cw <;> simp
+            · simp
+          have hrc' : bs.length + nextC.length ≤ u.length :=
+            Nat.le_trans (Nat.add_le_add_left hnc_step bs.length)
+              (by simpa only [List.length_cons, Nat.add_assoc, Nat.add_comm 1] using hrc)
+          refine ⟨bs, nextC, nextV, rfl, hrc', ?_⟩
+          have hraw_len : raw.length = bitLen (bitsToNat raw) := by
+            dsimp only [raw, s0Fn, s1Fn]
+            cases bit <;> simp [bitsToNat_natToBits, natToBits_length]
+          have hbd_len : bd.length = bitLen (bitsToNat bd) := by
+            dsimp only [bd, bdFn]; simp [bitsToNat_natToBits, natToBits_length]
+          have hnv_le : nextV.length ≤ bd.length := by
+            dsimp only [nextV]
+            by_cases hle : bitsToNat raw ≤ bitsToNat bd
+            · simp only [hle, ↓reduceIte, hraw_len, hbd_len]; exact bitLen_mono hle
+            · simp only [hle, ↓reduceIte, Nat.le_refl]
+          have hbd_bound : bd.length ≤ pVal.eval u.length := by
+            dsimp only [bd, bdFn]
+            rw [natToBits_length]
+            have hmb : maxBitLen (decVec (k := k + 1) (pairWord nextC (sndWord u))) ≤ u.length := by
+              simp only [decVec, fstWord_pairWord, sndWord_pairWord, maxBitLen_consEnv]
+              exact Nat.max_le.mpr
+                ⟨Nat.le_trans (bitLen_bitsToNat_le _) (Nat.le_trans (Nat.le_add_left _ _) hrc'),
+                 Nat.le_trans (maxBitLen_decVec_le _) (sndWord_length_le u)⟩
+            exact Nat.le_trans (pv1_poly_bitLen b _)
+              (Nat.le_trans (PolyBound.eval_mono _ hmb) (PolyBound.le_eval_max_right _ _ _))
+          exact Nat.le_trans hnv_le hbd_bound
+  have hloop := core_loopBits_bounded hxs hinit hstep invP cB degB hP0 hPstep
+  exact (core_snd_of (core_snd_of hloop)).of_eq fun u => by
+    rw [list_foldl_const_step]
+    have h0Eq : ∀ c p, s0Fn (pairWord (natToBits c) (pairWord (natToBits p) (sndWord u))) =
+        natToBits (bitsToNat (s0Fn (pairWord (natToBits c) (pairWord (natToBits p) (sndWord u))))) :=
+      fun c p => by dsimp only [s0Fn]; rw [bitsToNat_natToBits]
+    have h1Eq : ∀ c p, s1Fn (pairWord (natToBits c) (pairWord (natToBits p) (sndWord u))) =
+        natToBits (bitsToNat (s1Fn (pairWord (natToBits c) (pairWord (natToBits p) (sndWord u))))) :=
+      fun c p => by dsimp only [s1Fn]; rw [bitsToNat_natToBits]
+    have hbdEq : ∀ c, bdFn (pairWord (natToBits c) (sndWord u)) =
+        natToBits (bitsToNat (bdFn (pairWord (natToBits c) (sndWord u)))) :=
+      fun c => by dsimp only [bdFn]; rw [bitsToNat_natToBits]
+    have hiter := lrnStep_iter s0Fn s1Fn bdFn
+      (sndWord u) h0Eq h1Eq hbdEq
+      (natToBits (bitsToNat (fstWord u))).reverse.length
+      (natToBits (bitsToNat (fstWord u))).reverse
+      0 (evalPV1Pure g (decVec (k := k) (sndWord u))) (Nat.le_refl _)
+    have hnat0 : natToBits 0 = [] := by rw [natToBits]
+    rw [hnat0] at hiter
+    rw [hiter, sndWord_pairWord, sndWord_pairWord]
+    set xs := decVec (k := k + 1) u
+    have hxs0 : xs 0 = bitsToNat (fstWord u) := rfl
+    have hxsT : tailEnv xs = decVec (k := k) (sndWord u) := by
+      funext i; rfl
+    rw [evalPV1Pure_lrn, hxs0, hxsT]
+    simp only [s0Fn, s1Fn, bdFn, bitsToNat_natToBits, decVec, fstWord_pairWord, sndWord_pairWord]
+    have hfold := evalLRN_step_from_bits
+      (evalPV1Pure g (decVec (k := k) (sndWord u)))
+      (fun c p => evalPV1Pure h0 (consEnv c (consEnv p (decVec (k := k) (sndWord u)))))
+      (fun c p => evalPV1Pure h1 (consEnv c (consEnv p (decVec (k := k) (sndWord u)))))
+      (fun c => evalPV1Pure b (consEnv c (decVec (k := k) (sndWord u))))
+      (natToBits (bitsToNat (fstWord u))).reverse 0 (evalPV1Pure g (decVec (k := k) (sndWord u)))
+      (fun hne => by
+        left
+        have hnz : bitsToNat (fstWord u) ≠ 0 := by
+          intro hz; rw [hz, natToBits] at hne; cases hne
+        exact natToBits_reverse_head_true hnz)
+      (by rw [evalLRN])
+    rw [hfold, foldl_msb_natToBits]
 
 /-- **Pure Cobham `PV₁` → `CorePolyTimeFn` Compilation:**
 Every pure Cobham `PV₁` function `f : PV1Func false k` compiles into a pure `WordExpr`
@@ -1978,220 +2093,10 @@ theorem pv1Func_to_corePolyTimeFn : ∀ {k : Nat} (f : PV1Func false k),
       let hvec := core_encVecList (fun j w => natToBits (evalPV1Pure (gs j) (decVec w))) ihgs
       (core_comp ihf hvec).of_eq fun w => by
         simp only [evalPV1Pure_comp, bitsToNat_natToBits, decVec_encVec]
-  | k + 1, .lrn g h0 h1 b => by
-      have ihg := pv1Func_to_corePolyTimeFn g
-      have ihh0 := pv1Func_to_corePolyTimeFn h0
-      have ihh1 := pv1Func_to_corePolyTimeFn h1
-      have ihb := pv1Func_to_corePolyTimeFn b
-      let s0Fn : Word → Word := fun w => natToBits (evalPV1Pure h0 (decVec w))
-      let s1Fn : Word → Word := fun w => natToBits (evalPV1Pure h1 (decVec w))
-      let bdFn : Word → Word := fun w => natToBits (evalPV1Pure b (decVec w))
-      let step : Bool → Word → Word → Word := fun _ acc u =>
-        let r := fstWord acc
-        if r.isEmpty then acc
-        else
-          let bit := r.headD false
-          let cw := fstWord (sndWord acc)
-          let vw := sndWord (sndWord acc)
-          let nextC := if bit then true :: cw else if cw.isEmpty then [] else false :: cw
-          let tailU := sndWord u
-          let raw := if bit then s1Fn (pairWord nextC (pairWord vw tailU))
-                     else s0Fn (pairWord nextC (pairWord vw tailU))
-          let bd := bdFn (pairWord nextC tailU)
-          let nextV := if bitsToNat raw ≤ bitsToNat bd then raw else bd
-          pairWord r.tail (pairWord nextC nextV)
-      have hacc : CorePolyTimeFn (fun p : Word => fstWord (sndWord p)) := core_fst_of core_snd
-      have hu : CorePolyTimeFn (fun p : Word => sndWord (sndWord p)) := core_snd_of core_snd
-      have hr : CorePolyTimeFn (fun p : Word => fstWord (fstWord (sndWord p))) := core_fst_of hacc
-      have hcw : CorePolyTimeFn (fun p : Word => fstWord (sndWord (fstWord (sndWord p)))) :=
-        core_fst_of (core_snd_of hacc)
-      have hvw : CorePolyTimeFn (fun p : Word => sndWord (sndWord (fstWord (sndWord p)))) :=
-        core_snd_of (core_snd_of hacc)
-      have hbit : CorePolyTimeFn (fun p : Word => [(fstWord (fstWord (sndWord p))).headD false]) :=
-        core_headBit_bool_of hr
-      have hnextC : CorePolyTimeFn (fun p : Word =>
-          if (fstWord (fstWord (sndWord p))).headD false then
-            true :: fstWord (sndWord (fstWord (sndWord p)))
-          else if (fstWord (sndWord (fstWord (sndWord p)))).isEmpty then []
-          else false :: fstWord (sndWord (fstWord (sndWord p)))) :=
-        core_iteBool hbit (core_consBit_of hcw true)
-          (core_iteBool (core_isNil_of hcw) (core_const []) (core_consBit_of hcw false))
-      have htailU : CorePolyTimeFn (fun p : Word => sndWord (sndWord (sndWord p))) := core_snd_of hu
-      have hargH : CorePolyTimeFn (fun p : Word =>
-          pairWord (if (fstWord (fstWord (sndWord p))).headD false then
-              true :: fstWord (sndWord (fstWord (sndWord p)))
-            else if (fstWord (sndWord (fstWord (sndWord p)))).isEmpty then []
-            else false :: fstWord (sndWord (fstWord (sndWord p))))
-            (pairWord (sndWord (sndWord (fstWord (sndWord p)))) (sndWord (sndWord (sndWord p))))) :=
-        core_pair hnextC (core_pair hvw htailU)
-      have hraw : CorePolyTimeFn (fun p : Word =>
-          if (fstWord (fstWord (sndWord p))).headD false then s1Fn (pairWord
-            (if (fstWord (fstWord (sndWord p))).headD false then
-              true :: fstWord (sndWord (fstWord (sndWord p)))
-            else if (fstWord (sndWord (fstWord (sndWord p)))).isEmpty then []
-            else false :: fstWord (sndWord (fstWord (sndWord p))))
-            (pairWord (sndWord (sndWord (fstWord (sndWord p)))) (sndWord (sndWord (sndWord p)))))
-          else s0Fn (pairWord
-            (if (fstWord (fstWord (sndWord p))).headD false then
-              true :: fstWord (sndWord (fstWord (sndWord p)))
-            else if (fstWord (sndWord (fstWord (sndWord p)))).isEmpty then []
-            else false :: fstWord (sndWord (fstWord (sndWord p))))
-            (pairWord (sndWord (sndWord (fstWord (sndWord p)))) (sndWord (sndWord (sndWord p)))))) :=
-        core_iteBool hbit (core_comp ihh1 hargH) (core_comp ihh0 hargH)
-      have hbd : CorePolyTimeFn (fun p : Word =>
-          bdFn (pairWord (if (fstWord (fstWord (sndWord p))).headD false then
-              true :: fstWord (sndWord (fstWord (sndWord p)))
-            else if (fstWord (sndWord (fstWord (sndWord p)))).isEmpty then []
-            else false :: fstWord (sndWord (fstWord (sndWord p))))
-            (sndWord (sndWord (sndWord p))))) :=
-        core_comp ihb (core_pair hnextC htailU)
-      have hnextV := core_minNatBits hraw hbd
-      have hstep : CorePolyTimeFn
-          (fun p => step ((fstWord p).headD false) (fstWord (sndWord p)) (sndWord (sndWord p))) :=
-        (core_ite (core_isNil_of hr) hacc (core_pair (core_tailW_of hr) (core_pair hnextC hnextV))).of_eq
-          fun p => by
-            dsimp only [step]
-            cases h : fstWord (fstWord (sndWord p)) <;> simp [h]
-      let pVal : PolyBound := (lenPoly g).max (lenPoly b)
-      let degB := max pVal.deg 1
-      let cB := 4 + pVal.coeff + 6
-      have hxs : CorePolyTimeFn (fun u : Word => (natToBits (bitsToNat (fstWord u))).reverse) :=
-        core_comp core_rev (core_comp core_canonBits core_fst)
-      have hinit : CorePolyTimeFn (fun u : Word =>
-          pairWord (natToBits (bitsToNat (fstWord u))).reverse
-            (pairWord [] (natToBits (evalPV1Pure g (decVec (sndWord u)))))) :=
-        core_pair hxs (core_pair (core_const []) (core_comp ihg core_snd))
-      let invP : Word → Word → Prop := fun u acc =>
-        ∃ rem cw vw, acc = pairWord rem (pairWord cw vw) ∧
-          rem.length + cw.length ≤ u.length ∧ vw.length ≤ pVal.eval u.length
-      have hP0 : ∀ u : Word, invP u
-          (pairWord (natToBits (bitsToNat (fstWord u))).reverse
-            (pairWord [] (natToBits (evalPV1Pure g (decVec (sndWord u)))))) := by
-        intro u
-        refine ⟨(natToBits (bitsToNat (fstWord u))).reverse, [],
-          natToBits (evalPV1Pure g (decVec (sndWord u))), rfl, ?_, ?_⟩
-        · rw [List.length_nil, Nat.add_zero, List.length_reverse, natToBits_length]
-          exact Nat.le_trans (bitLen_bitsToNat_le _) (fstWord_length_le u)
-        · rw [natToBits_length]
-          have hmb : maxBitLen (decVec (k := k) (sndWord u)) ≤ u.length :=
-            Nat.le_trans (maxBitLen_decVec_le _) (sndWord_length_le u)
-          exact Nat.le_trans (pv1_poly_bitLen g _)
-            (Nat.le_trans (PolyBound.eval_mono _ hmb) (PolyBound.le_eval_max_left _ _ _))
-      have hPstep : ∀ u b acc, invP u acc →
-          acc.length ≤ cB * (u.length + 1) ^ degB ∧ invP u (step b acc u) := by
-        rintro u _ acc ⟨rem, cw, vw, hacc_eq, hrc, hvw_len⟩
-        subst hacc_eq
-        refine ⟨?_, ?_⟩
-        · have hp1 := pairWord_length_le rem (pairWord cw vw)
-          have hp2 := pairWord_length_le cw vw
-          have hpow : (u.length + 1) ^ pVal.deg ≤ (u.length + 1) ^ degB :=
-            Nat.pow_le_pow_right (Nat.succ_pos _) (Nat.le_max_left _ _)
-          have hu1 : u.length ≤ (u.length + 1) ^ degB := by
-            have h1 : (u.length + 1) ^ 1 ≤ (u.length + 1) ^ degB :=
-              Nat.pow_le_pow_right (Nat.succ_pos u.length) (Nat.le_max_right pVal.deg 1)
-            rw [Nat.pow_one] at h1; omega
-          have hpow1 : 1 ≤ (u.length + 1) ^ degB := Nat.one_le_pow _ _ (Nat.succ_pos _)
-          have hvB : vw.length ≤ pVal.coeff * (u.length + 1) ^ degB :=
-            Nat.le_trans hvw_len (Nat.mul_le_mul_left _ hpow)
-          have hcm : cB * (u.length + 1) ^ degB =
-              4 * (u.length + 1) ^ degB + pVal.coeff * (u.length + 1) ^ degB +
-                6 * (u.length + 1) ^ degB := by
-            dsimp only [cB]; rw [Nat.add_mul, Nat.add_mul]
-          omega
-        · dsimp only [step]
-          cases rem with
-          | nil => exact ⟨[], cw, vw, by simp, hrc, hvw_len⟩
-          | cons bit bs =>
-              simp only [fstWord_pairWord, sndWord_pairWord, List.isEmpty_cons,
-                Bool.false_eq_true, ↓reduceIte, List.headD_cons, List.tail_cons]
-              set nextC := if bit then true :: cw else if cw.isEmpty then [] else false :: cw
-              set raw := if bit then s1Fn (pairWord nextC (pairWord vw (sndWord u)))
-                else s0Fn (pairWord nextC (pairWord vw (sndWord u)))
-              set bd := bdFn (pairWord nextC (sndWord u))
-              set nextV := if bitsToNat raw ≤ bitsToNat bd then raw else bd
-              refine ⟨bs, nextC, nextV, rfl, ?_, ?_⟩
-              · have hnc : nextC.length ≤ cw.length + 1 := by
-                  dsimp only [nextC]
-                  cases bit <;> cases cw <;> simp
-                simp only [List.length_cons] at hrc; omega
-              · have hraw_len : raw.length = bitLen (bitsToNat raw) := by
-                  dsimp only [raw, s0Fn, s1Fn]
-                  cases bit <;> simp [bitsToNat_natToBits, natToBits_length]
-                have hbd_len : bd.length = bitLen (bitsToNat bd) := by
-                  dsimp only [bd, bdFn]; simp [bitsToNat_natToBits, natToBits_length]
-                have hnv_le : nextV.length ≤ bd.length := by
-                  dsimp only [nextV]
-                  by_cases hle : bitsToNat raw ≤ bitsToNat bd
-                  · simp only [hle, ↓reduceIte, hraw_len, hbd_len]; exact bitLen_mono hle
-                  · simp only [hle, ↓reduceIte, Nat.le_refl]
-                have hbd_bound : bd.length ≤ pVal.eval u.length := by
-                  dsimp only [bd, bdFn]
-                  rw [natToBits_length]
-                  have hmb : maxBitLen (decVec (k := k + 1) (pairWord nextC (sndWord u))) ≤ u.length := by
-                    simp only [decVec, fstWord_pairWord, sndWord_pairWord, maxBitLen_consEnv]
-                    apply Nat.max_le.mpr
-                    have hnc : nextC.length ≤ u.length := by
-                      dsimp only [nextC]
-                      simp only [List.length_cons] at hrc
-                      cases bit <;> cases cw <;> simp at hrc ⊢ <;> omega
-                    exact ⟨Nat.le_trans (bitLen_bitsToNat_le _) hnc,
-                      Nat.le_trans (maxBitLen_decVec_le _) (sndWord_length_le u)⟩
-                  exact Nat.le_trans (pv1_poly_bitLen b _)
-                    (Nat.le_trans (PolyBound.eval_mono _ hmb) (PolyBound.le_eval_max_right _ _ _))
-                exact Nat.le_trans hnv_le hbd_bound
-      have hloop := core_loopBits_bounded hxs hinit hstep invP cB degB hP0 hPstep
-      exact (core_snd_of (core_snd_of hloop)).of_eq fun u => by
-        rw [list_foldl_const_step]
-        have h0Eq : ∀ c p, s0Fn (pairWord (natToBits c) (pairWord (natToBits p) (sndWord u))) =
-            natToBits (bitsToNat (s0Fn (pairWord (natToBits c) (pairWord (natToBits p) (sndWord u))))) :=
-          fun c p => by simp [s0Fn, bitsToNat_natToBits]
-        have h1Eq : ∀ c p, s1Fn (pairWord (natToBits c) (pairWord (natToBits p) (sndWord u))) =
-            natToBits (bitsToNat (s1Fn (pairWord (natToBits c) (pairWord (natToBits p) (sndWord u))))) :=
-          fun c p => by simp [s1Fn, bitsToNat_natToBits]
-        have hbdEq : ∀ c, bdFn (pairWord (natToBits c) (sndWord u)) =
-            natToBits (bitsToNat (bdFn (pairWord (natToBits c) (sndWord u)))) :=
-          fun c => by simp [bdFn, bitsToNat_natToBits]
-        have hiter := lrnStep_iter s0Fn s1Fn bdFn
-          (sndWord u) h0Eq h1Eq hbdEq
-          (natToBits (bitsToNat (fstWord u))).reverse.length
-          (natToBits (bitsToNat (fstWord u))).reverse
-          0 (evalPV1Pure g (decVec (k := k) (sndWord u))) (Nat.le_refl _)
-        have hnat0 : natToBits 0 = [] := by rw [natToBits]
-        rw [hnat0] at hiter
-        rw [hiter, sndWord_pairWord, sndWord_pairWord]
-        set xs := decVec (k := k + 1) u
-        have hxs0 : xs 0 = bitsToNat (fstWord u) := rfl
-        have hxsT : tailEnv xs = decVec (k := k) (sndWord u) := by
-          funext i; rfl
-        rw [evalPV1Pure_lrn, hxs0, hxsT]
-        have hfold := evalLRN_step_from_bits
-          (evalPV1Pure g (decVec (k := k) (sndWord u)))
-          (fun c p => evalPV1Pure h0 (consEnv c (consEnv p (decVec (k := k) (sndWord u)))))
-          (fun c p => evalPV1Pure h1 (consEnv c (consEnv p (decVec (k := k) (sndWord u)))))
-          (fun c => evalPV1Pure b (consEnv c (decVec (k := k) (sndWord u))))
-          (natToBits (bitsToNat (fstWord u))).reverse 0 (evalPV1Pure g (decVec (k := k) (sndWord u)))
-          (fun hne => by
-            left
-            have hnz : bitsToNat (fstWord u) ≠ 0 := by
-              intro hz; rw [hz, natToBits] at hne; cases hne
-            exact natToBits_reverse_head_true hnz)
-          (by rw [evalLRN])
-        have heqStep : (fun (p : Nat × Nat) (bit : Bool) =>
-            let c' := 2 * p.1 + if bit then 1 else 0
-            let raw :=
-              if bit then bitsToNat (s1Fn (pairWord (natToBits c') (pairWord (natToBits p.2) (sndWord u))))
-              else bitsToNat (s0Fn (pairWord (natToBits c') (pairWord (natToBits p.2) (sndWord u))))
-            (c', min raw (bitsToNat (bdFn (pairWord (natToBits c') (sndWord u)))))) =
-            (fun (p : Nat × Nat) (bit : Bool) =>
-            let c' := 2 * p.1 + if bit then 1 else 0
-            let raw :=
-              if bit then evalPV1Pure h1 (consEnv c' (consEnv p.2 (decVec (k := k) (sndWord u))))
-              else evalPV1Pure h0 (consEnv c' (consEnv p.2 (decVec (k := k) (sndWord u))))
-            (c', min raw (evalPV1Pure b (consEnv c' (decVec (k := k) (sndWord u)))))) := by
-          funext p bit
-          dsimp only [s0Fn, s1Fn, bdFn]
-          simp only [bitsToNat_natToBits, decVec, fstWord_pairWord, sndWord_pairWord]
-        rw [heqStep, hfold, foldl_msb_natToBits]
+  | k + 1, .lrn g h0 h1 b =>
+      pv1Func_lrn_to_corePolyTimeFn g h0 h1 b
+        (pv1Func_to_corePolyTimeFn g) (pv1Func_to_corePolyTimeFn h0)
+        (pv1Func_to_corePolyTimeFn h1) (pv1Func_to_corePolyTimeFn b)
 
 /-- **Pure Cobham `PV₁` → Physical Clocked `BinaryMachine` `FP` (`BMPolyTimeFn`):**
 Every pure `PV₁` function `f : PV1Func false k` is computed in polynomial time by a physical
@@ -2205,9 +2110,9 @@ theorem pv1_unary_to_bmPolyTimeFn (f : PV1Func false 1) :
     BMPolyTimeFn (fun w : Word => natToBits (evalPV1Pure f (fun _ => bitsToNat w))) := by
   have hcore : CorePolyTimeFn (fun w : Word => natToBits (evalPV1Pure f (fun _ => bitsToNat w))) :=
     (core_comp (pv1Func_to_corePolyTimeFn f) (core_pair core_id (core_const []))).of_eq fun w => by
-      congr 1; congr 1; funext i
-      have hi : i = 0 := Subsingleton.elim i 0
-      subst hi; simp [decVec, consEnv, fstWord_pairWord]
+      have hdec : decVec (k := 1) (pairWord w []) = fun _ => bitsToNat w :=
+        funext fun i => by match i with | ⟨0, _⟩ => exact congrArg bitsToNat (fstWord_pairWord w [])
+      rw [hdec]
   exact coreWordExpr_to_bm_polyTimeFn hcore
 
 /-- Unary `PV₁` function compilation to `CorePolyTimeFn` under trailing-zero-preserving
@@ -2217,9 +2122,9 @@ theorem pv1_wordNZ_to_corePolyTimeFn (f : PV1Func false 1) :
   have h1 : CorePolyTimeFn (fun w : Word => natToBits (evalPV1Pure f (fun _ => encodeWordNZ w))) :=
     (core_comp (pv1Func_to_corePolyTimeFn f)
       (core_pair (core_append core_id (core_const [true])) (core_const []))).of_eq fun w => by
-      congr 1; congr 1; funext i
-      have hi : i = 0 := Subsingleton.elim i 0
-      subst hi; simp [decVec, consEnv, fstWord_pairWord, encodeWordNZ]
+      have hdec : decVec (k := 1) (pairWord (w ++ [true]) []) = fun _ => encodeWordNZ w :=
+        funext fun i => by match i with | ⟨0, _⟩ => exact congrArg bitsToNat (fstWord_pairWord _ [])
+      rw [hdec]
   exact (core_comp core_dropLast h1).of_eq fun _ => rfl
 
 /-- Unary `PV₁` function compilation to physical clocked `BinaryMachine` `FP` under
@@ -2367,16 +2272,13 @@ theorem concrete_is12_pind_self_witness :
     rfl
   rw [← hsubt]
   refine IS12Proof.pind φ (.var 0) rfl ?_ ?_
-  · have hsub0 : φ.subst (substOne zeroTerm) = .exB zeroTerm (.eq (.var 0) zeroTerm) := by
-      simp only [φ, BussForm.subst, PV1Term.subst, substOne, liftSubst, zeroTerm]
-      congr 1; congr 1
-      change PV1Term.rename Fin.succ (PV1Term.app (.zero 0) Fin.elim0) = _
-      simp only [PV1Term.rename]; congr 1; funext i; exact i.elim0
+  · have hsub0 : φ.subst (substOne zeroTerm) = .exB zeroTerm (.eq (.var 0) zeroTerm) :=
+      congrArg (BussForm.exB zeroTerm) (congrArg (BussForm.eq (.var 0))
+        (congrArg (PV1Term.app (.zero 0)) (Subsingleton.elim _ _)))
     rw [hsub0]
     have hEq0 : (BussForm.eq (.var 0) zeroTerm : BussForm 2).subst (substOne zeroTerm) =
-        .eq zeroTerm zeroTerm := by
-      simp only [BussForm.subst, PV1Term.subst, substOne, zeroTerm]
-      congr 1; congr 1; funext i; exact i.elim0
+        .eq zeroTerm zeroTerm :=
+      congrArg (BussForm.eq zeroTerm) (congrArg (PV1Term.app (.zero 0)) (Subsingleton.elim _ _))
     exact .exBR zeroTerm (.basicAx (.leRefl zeroTerm)) (hEq0 ▸ .eqRefl zeroTerm)
   · have hEqA : (BussForm.eq (.var 0) (.var 1) : BussForm 3).subst
         (substOne (PV1Term.var (b := false) (ctx := 2) 0)) = .eq (.var 0) (.var 0) := by

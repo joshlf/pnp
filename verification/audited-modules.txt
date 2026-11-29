@@ -256,6 +256,7 @@ PNP.HAClassicalEmbedding
 PNP.HANegativeTranslation
 PNP.HFSWordTable
 PNP.HardnessVsRandomnessNW
+PNP.HerbrandAndCutFreeLKCore
 PNP.HeytingFPBinaryBridge
 PNP.HeytingFPBinaryBridgeCore
 PNP.HeytingKleeneSlash
@@ -422,6 +423,8 @@ PNP.SelectedDispatchCandidate
 PNP.SelectedListDecoder
 PNP.SelectorCost
 PNP.SelfReduciblePSPACE
+PNP.SheraliAdamsCore
+PNP.SheraliAdamsPHPLowerBound
 PNP.SingletonAutomata
 PNP.SlowProgram
 PNP.SpiraFormulaBalancing
@@ -429,6 +432,7 @@ PNP.SquareClockedFamily
 PNP.SquareCompiler
 PNP.SquareShell
 PNP.StandardRoot
+PNP.StatmanOrevkovNonelementarySpeedup
 PNP.SymmetricAlternationKannan
 PNP.T12PLSCore
 PNP.TFNPBoundedArithLattice

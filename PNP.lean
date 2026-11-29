@@ -255,6 +255,7 @@ import PNP.HAClassicalEmbedding
 import PNP.HANegativeTranslation
 import PNP.HFSWordTable
 import PNP.HardnessVsRandomnessNW
+import PNP.HerbrandAndCutFreeLKCore
 import PNP.HeytingFPBinaryBridge
 import PNP.HeytingFPBinaryBridgeCore
 import PNP.HeytingKleeneSlash
@@ -421,6 +422,8 @@ import PNP.SelectedDispatchCandidate
 import PNP.SelectedListDecoder
 import PNP.SelectorCost
 import PNP.SelfReduciblePSPACE
+import PNP.SheraliAdamsCore
+import PNP.SheraliAdamsPHPLowerBound
 import PNP.SingletonAutomata
 import PNP.SlowProgram
 import PNP.SpiraFormulaBalancing
@@ -428,6 +431,7 @@ import PNP.SquareClockedFamily
 import PNP.SquareCompiler
 import PNP.SquareShell
 import PNP.StandardRoot
+import PNP.StatmanOrevkovNonelementarySpeedup
 import PNP.SymmetricAlternationKannan
 import PNP.T12PLSCore
 import PNP.TFNPBoundedArithLattice
