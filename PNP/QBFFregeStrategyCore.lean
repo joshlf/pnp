@@ -10,8 +10,8 @@ import PNP.ExtendedAndSubstitutionFregeCore
 /-!
 # Line-Based QBF Proof Calculi (`C-Frege + ∀-red`), Soundness, & Circuit `∀`-Strategy Extraction
 
-This module formalizes the Beyersdorff–Bonacina–Chew–Janjic (*ITCS 2016* / *JACM 2019*,
-`ECCC TR16-005` & `TR16-048`) line-based Quantified Boolean Formula (QBF) proof systems
+This module formalizes the Beyersdorff–Bonacina–Chew–Pich (*ITCS 2016* /
+*J. ACM* 67(2), 2020) line-based Quantified Boolean Formula (QBF) proof systems
 `C-Frege + ∀-red` over prenex CNFs (`PCNF`), proves unconditional soundness, and establishes
 **Theorem 1 (Round-by-Round `C`-Circuit `∀`-Strategy Extraction)** with `100%` computable
 constructions:
@@ -1291,7 +1291,7 @@ Every `QFregeProof Φ` refutation certifies `evalPCNF Φ = false`. -/
 theorem qFrege_sound {Φ : PCNF} (π : QFregeProof Φ) : evalPCNF Φ = false :=
   qEF_sound π.toQEF
 
-/-! ## Section 3: Theorem 1 — BBCJ Round-by-Round `∀`-Strategy Extraction -/
+/-! ## Section 3: Theorem 1 — BBCP Round-by-Round `∀`-Strategy Extraction -/
 
 /-! ### Part 3A: Semantic Round-by-Round `∀`-Strategy Extraction (`QPKT` and `QEF`) -/
 
@@ -1567,7 +1567,7 @@ def extractQPKTStrategy {d : Nat} {Φ : PCNF} (π : QTC0FregeProof d Φ) : UnivS
       [] Φ.qprefix (List.nil_append _).symm
       (fun _ h => False.elim (Nat.not_lt_zero _ h)) hu (mem_vars_of_quantOf_eq_some hu) hag
 
-/-- Exact BBCJ round-by-round invariant for `QPKT` strategy extraction at prefix depth `k`:
+/-- Exact BBCP round-by-round invariant for `QPKT` strategy extraction at prefix depth `k`:
 there exists a step index `t < steps.length` whose sequent only mentions variables of level `< k`
 and evaluates to `false` under `cur`, while every `∀-red` step `i ≤ t` on a universal variable of
 level `< k` evaluates to `true` under `cur`. -/
@@ -3375,7 +3375,7 @@ private theorem levelOf_embedExistential_lt {Φ : PCNF} {n zVar : Nat} {rest : P
     simp only [embedExistentialPrefix, List.length_map, List.length_range] at hlt
     omega
 
-/-- **Theorem 1A — BBCJ Constant-Depth `AC⁰` Strategy Extraction from `AC⁰-Frege + ∀-red`:**
+/-- **Theorem 1A — BBCP Constant-Depth `AC⁰` Strategy Extraction from `AC⁰-Frege + ∀-red`:**
 Given any depth-`d` `QAC0FregeProof d Φ` of a `PCNF` `Φ` whose prefix begins with `n` existential
 variables `0 .. n - 1` followed by a universal variable `zVar`, the circuit
 `C := extractQAC0CircuitForFirstUniv n zVar π` is well-formed on `n` inputs, has **constant depth

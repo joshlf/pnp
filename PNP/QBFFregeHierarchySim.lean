@@ -7,8 +7,8 @@ import PNP.QBFFregeAC0Compile
 /-!
 # QBF Frege Hierarchy Completion (`TC⁰-Frege + ∀-red ≤_p Frege + ∀-red`)
 
-Building on `PNP.QBFFregeAC0Compile`, this module completes the Beyersdorff–Bonacina–Chew–Janjic
-(*ITCS 2016* / *JACM 2019*, `ECCC TR16-005` & `TR16-048`) line-based QBF Frege simulation
+Building on `PNP.QBFFregeAC0Compile`, this module completes the Beyersdorff–Bonacina–Chew–Pich
+(*ITCS 2016* / *J. ACM* 67(2), 2020) line-based QBF Frege simulation
 hierarchy:
 
 1. **Exact Commutation with Universal Reduction `∀-red`:**
@@ -2168,7 +2168,7 @@ theorem qTC0Frege_p_simulates_in_qFrege {d : Nat} {Φ : PCNF} (π : QTC0FregePro
   exact Nat.le_trans (Nat.add_le_add_right (Nat.add_le_add hext_fin htail_sz) 1) h205
 
 /-- **Complete QBF Frege Hierarchy `p`-Simulations:**
-Simultaneously packages every link of the Beyersdorff–Bonacina–Chew–Janjic line-based QBF proof
+Simultaneously packages every link of the Beyersdorff–Bonacina–Chew–Pich line-based QBF proof
 complexity hierarchy:
 `Q-Res / QU-Res ≤_p AC⁰-Frege + ∀-red ≤_p TC⁰-Frege + ∀-red ≤_p Frege + ∀-red ≤_p EF + ∀-red`. -/
 theorem qbf_frege_hierarchy_p_simulations :

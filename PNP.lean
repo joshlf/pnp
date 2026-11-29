@@ -234,6 +234,15 @@ import PNP.EFTFNPCanonicalPairReflection
 import PNP.EFTFNPCanonicalPairSplit
 import PNP.EasyWitnessWilliamsBridge
 import PNP.EffectiveWitnessSearch
+import PNP.ElementaryLinearLogicCombinators
+import PNP.ElementaryLinearLogicComplete
+import PNP.ElementaryLinearLogicConfluence
+import PNP.ElementaryLinearLogicCore
+import PNP.ElementaryLinearLogicEquiv
+import PNP.ElementaryLinearLogicNorm
+import PNP.ElementaryLinearLogicRoundStep
+import PNP.ElementaryLinearLogicSoundness
+import PNP.ElementaryLinearLogicSoundnessCore
 import PNP.EqualityTransport
 import PNP.ExistentialClockErasure
 import PNP.ExplicitDisperserLinearBounds

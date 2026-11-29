@@ -235,6 +235,15 @@ PNP.EFTFNPCanonicalPairReflection
 PNP.EFTFNPCanonicalPairSplit
 PNP.EasyWitnessWilliamsBridge
 PNP.EffectiveWitnessSearch
+PNP.ElementaryLinearLogicCombinators
+PNP.ElementaryLinearLogicComplete
+PNP.ElementaryLinearLogicConfluence
+PNP.ElementaryLinearLogicCore
+PNP.ElementaryLinearLogicEquiv
+PNP.ElementaryLinearLogicNorm
+PNP.ElementaryLinearLogicRoundStep
+PNP.ElementaryLinearLogicSoundness
+PNP.ElementaryLinearLogicSoundnessCore
 PNP.EqualityTransport
 PNP.ExistentialClockErasure
 PNP.ExplicitDisperserLinearBounds

@@ -3,10 +3,10 @@ import PNP.QBFFregeCircuitStrategy
 import PNP.QBFFregeReverseTransfer
 
 /-!
-# Genuine QBF Proof-Complexity Transfer & The Beyersdorff–Bonacina–Chew–Janjic Dichotomy
+# Genuine QBF Proof-Complexity Transfer & The Beyersdorff–Bonacina–Chew–Pich Dichotomy
 
-This capstone module formalizes **Theorem 3** — the exact Beyersdorff–Bonacina–Chew–Janjic
-(*ITCS 2016* / *JACM 2019*, `ECCC TR16-005` & `TR16-048`) circuit-versus-propositional transfer
+This capstone module formalizes **Theorem 3** — the exact Beyersdorff–Bonacina–Chew–Pich
+(*ITCS 2016* / *J. ACM* 67(2), 2020) circuit-versus-propositional transfer
 dichotomy for `EF + ∀-red` — and unifies it with **Theorem 1** (`QBFFregeStrategyCore`,
 `QBFFregeCircuitStrategy`), **Theorem 2** (`QBFFregeParitySeparation`), reverse propositional
 transfer (`QBFFregeReverseTransfer`), and the complete QBF Frege hierarchy `p`-simulations
@@ -19,8 +19,8 @@ transfer (`QBFFregeReverseTransfer`), and the complete QBF Frege hierarchy `p`-s
 - All QBF proof-complexity theorems (`C-Frege + ∀-red` soundness, constant-depth `AC⁰` and
   general Boolean circuit `∀`-strategy extraction, unconditional `AC⁰-Frege + ∀-red ⊊_p
   TC⁰-Frege + ∀-red` separation on `QParity_n`, and the exact `EF + ∀-red` circuit/propositional
-  transfer dichotomy) follow Beyersdorff, Bonacina, Chew, and Janjic (*ITCS 2016* / *JACM 2019*,
-  `ECCC TR16-005` & `TR16-048`) and compose directly with `PNP.QBFProofComplexityCore`,
+  transfer dichotomy) follow Beyersdorff, Bonacina, Chew, and Pich (*ITCS 2016* /
+  *J. ACM* 67(2), 2020) and compose directly with `PNP.QBFProofComplexityCore`,
   `PNP.QBFStrategyLowerBounds`, `PNP.QBFStrategyAndSeparations`, `PNP.TC0FregeCore`, and
   `PNP.ExtendedAndSubstitutionFregeCore`.
 
@@ -36,7 +36,7 @@ transfer (`QBFFregeReverseTransfer`), and the complete QBF Frege hierarchy `p`-s
    - `qef_to_strategy_pefDeriv` (imported from `PNP.QBFFregeReverseTransfer`) compiles every
      `π : QEFProof Φ` into a polynomial-size propositional `PEFDeriv` over
      `strategySubstHyps Φ (extractQEFCircuitStrategy π)`.
-3. **Exact BBCJ Transfer Dichotomy:**
+3. **Exact BBCP Transfer Dichotomy:**
    - `qef_poly_iff_strategy_poly_and_ef_poly`: a polynomial-size `PCNF` family has
      polynomial-size `EF + ∀-red` refutations iff it has polynomial-size pure Boolean circuit
      `∀`-strategies whose substituted CNFs have polynomial-size propositional `EF` refutations.
@@ -1162,7 +1162,7 @@ theorem qef_existential_iff_pef {Φ : PCNF} (hex : ∀ p ∈ Φ.qprefix, p.1 = .
     rfl
 
 
-/-! ## Section 3: The Beyersdorff–Bonacina–Chew–Janjic Transfer Dichotomy & Master Synthesis -/
+/-! ## Section 3: The Beyersdorff–Bonacina–Chew–Pich Transfer Dichotomy & Master Synthesis -/
 
 /-- Polynomial-size `EF + ∀-red` refutability for a `PCNF` family `Φ`. -/
 def HasPolyQEF (Φ : Nat → PCNF) : Prop :=
@@ -1174,7 +1174,7 @@ def HasPolyCircuitStrategyAndEF (Φ : Nat → PCNF) : Prop :=
     ∃ (S : CircuitUnivStrategy (Φ n)) (π_ef : PEFDeriv (strategySubstHyps (Φ n) S) PForm.bot),
       S.size ≤ C * (n + 2) ^ k ∧ π_ef.proofSize ≤ C * (n + 2) ^ k
 
-/-- **Theorem 3 (BBCJ Exact Equivalence):**
+/-- **Theorem 3 (BBCP Exact Equivalence):**
 For any `PCNF` family `Φ` with polynomial prefix length and matrix size, `Φ` admits polynomial-size
 `EF + ∀-red` refutations if and only if it admits polynomial-size pure Boolean circuit `∀`-strategies
 `S n` whose substituted CNFs `strategySubstHyps (Φ n) (S n)` admit polynomial-size propositional
@@ -1238,7 +1238,7 @@ theorem qef_poly_iff_strategy_poly_and_ef_poly (Φ : Nat → PCNF)
     rw [Nat.mul_assoc (20000 * schemaMaxTree)]
     exact Nat.mul_le_mul_left (20000 * schemaMaxTree) h4th
 
-/-- **Theorem 3 (BBCJ Superpolynomial Dichotomy):**
+/-- **Theorem 3 (BBCP Superpolynomial Dichotomy):**
 For any polynomial-size `PCNF` family `Φ`, superpolynomial `EF + ∀-red` hardness holds if and
 only if no polynomial-size circuit `∀`-strategy family admits polynomial-size propositional `EF`
 refutations of the substituted CNFs; in particular, for *every* polynomial-size circuit strategy
@@ -1274,7 +1274,7 @@ theorem qef_superpoly_iff_ef_hard_or_strategy_not_in_ppoly (Φ : Nat → PCNF)
     exact Nat.le_trans ha hb
   exact ⟨S n, π_ef, h1, h2⟩
 
-/-- **Master Synthesis Theorem — Beyersdorff–Bonacina–Chew–Janjic Line-Based QBF Proof Complexity
+/-- **Master Synthesis Theorem — Beyersdorff–Bonacina–Chew–Pich Line-Based QBF Proof Complexity
 (`qbf_frege_genuine_transfer_master`):**
 Unifies all components of the `C-Frege + ∀-red` QBF proof-complexity framework in a single
 theorem:
@@ -1290,7 +1290,7 @@ theorem:
    `DAGResProof` / `ForallExpResProof`), `TC⁰-Frege + ∀-red` refutes `QParity_n` in depth `4`
    and size `O(n^7)`, yet every depth-`d` `AC⁰-Frege + ∀-red` refutation requires exponential
    size `3^ℓ ≤ 4(n + 4|π| + 2)`, proving `¬ (AC⁰-Frege + ∀-red ≥_p TC⁰-Frege + ∀-red)`.
-5. **Theorem 3 (Exact BBCJ Transfer Dichotomy):** Bidirectional `QEFProof` ↔ Circuit Strategy
+5. **Theorem 3 (Exact BBCP Transfer Dichotomy):** Bidirectional `QEFProof` ↔ Circuit Strategy
    + Propositional `EF` polynomial equivalence, purely existential `EF` ↔ `EF + ∀-red`
    equivalence, and the exact `PSPACE ⊄ P/poly ∨ EF superpolynomial` dichotomy. -/
 theorem qbf_frege_genuine_transfer_master :
@@ -1331,7 +1331,7 @@ theorem qbf_frege_genuine_transfer_master :
      (∀ d₀ C K, ¬ (∀ n, 1 ≤ n → ∀ π : QTC0FregeProof 4 (qparityPCNF n),
         ∃ π' : QAC0FregeProof d₀ (qparityPCNF n),
           π'.symbolSize ≤ C * (π.symbolSize + n + 2) ^ K))) ∧
-    -- 5. Theorem 3: Exact BBCJ Circuit-vs-Propositional Transfer Dichotomy
+    -- 5. Theorem 3: Exact BBCP Circuit-vs-Propositional Transfer Dichotomy
     ((∀ {Φ : PCNF} (S : CircuitUnivStrategy Φ)
         (π_ef : PEFDeriv (strategySubstHyps Φ S) PForm.bot),
         ∃ π : QEFProof Φ,

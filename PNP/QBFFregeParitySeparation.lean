@@ -15,7 +15,7 @@ Building on `PNP.QBFFregeStrategyCore`, `PNP.QBFStrategyLowerBounds`, `PNP.TC0Fr
 (complemented by `TC⁰-Frege + ∀-red ≤_p Frege + ∀-red` in `PNP.QBFFregeGenuineTransfer`) and
 proves the unconditional genuine QBF exponential separation
 `AC⁰-Frege + ∀-red ⊊_p TC⁰-Frege + ∀-red` on the Beyersdorff–Chew–Janota `QParity_n` family
-(Beyersdorff–Bonacina–Chew–Janjic, *ITCS 2016* / *JACM 2019*, `ECCC TR16-005` & `TR16-048`):
+(Beyersdorff–Bonacina–Chew–Pich, *ITCS 2016* / *J. ACM* 67(2), 2020):
 
 1. **QBF Frege Hierarchy `p`-Simulations:**
    - `qures_p_simulates_in_qAC0Frege` & `qres_p_simulates_in_qAC0Frege`: depth-`1` polynomial

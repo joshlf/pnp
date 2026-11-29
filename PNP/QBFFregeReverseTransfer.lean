@@ -3,8 +3,8 @@ import PNP.QBFFregeCircuitStrategy
 /-!
 # Reverse Propositional Transfer for `EF + ∀-red` via Priority-MUX Simulation
 
-This module proves **Theorem 3 (Direction 2B)** of the Beyersdorff–Bonacina–Chew–Janjic
-(*ITCS 2016* / *JACM 2019*, `ECCC TR16-005` & `TR16-048`) transfer dichotomy: given *any*
+This module proves **Theorem 3 (Direction 2B)** of the Beyersdorff–Bonacina–Chew–Pich
+(*ITCS 2016* / *J. ACM* 67(2), 2020) transfer dichotomy: given *any*
 `π : QEFProof Φ` refutation and its extracted linear-size pure Boolean circuit strategy
 `S := extractQEFCircuitStrategy π`, the Tseitin-substituted propositional CNF
 `strategySubstHyps Φ S` admits an explicit polynomial-size propositional Extended Frege

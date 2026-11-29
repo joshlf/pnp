@@ -9,8 +9,8 @@ import PNP.QBFFregeAC0Compile
 
 Building on `PNP.QBFFregeStrategyCore`, `PNP.QBFFregeParitySeparation`, and
 `PNP.QBFFregeAC0Compile`, this module formalizes oracle-free Boolean DAG circuit strategies
-(`CircuitUnivStrategy Φ`), establishes **Theorem 1 (Part 2)** of Beyersdorff–Bonacina–Chew–Janjic
-(*ITCS 2016* / *JACM 2019*, `ECCC TR16-005` & `TR16-048`), and builds the Tseitin-substituted
+(`CircuitUnivStrategy Φ`), establishes **Theorem 1 (Part 2)** of Beyersdorff–Bonacina–Chew–Pich
+(*ITCS 2016* / *J. ACM* 67(2), 2020), and builds the Tseitin-substituted
 propositional formula interface used by `PNP.QBFFregeGenuineTransfer`, with `100%` computable
 constructions:
 
@@ -41,7 +41,7 @@ Complements `cslib-frontier` (`Logics/Propositional/QBF/{Arithmetization,Assignm
 and Axel Bergström & Tjark Weber's Isabelle AFP entry `QBF_Solver_Verification` (March 2024,
 covering verified QBF solvers and QDIMACS parsing), with zero prior formalization in any proof
 assistant of `C-Frege + ∀-red` strategy extraction, genuine `AC⁰`/`TC⁰` QBF Frege separations, or
-the BBCJ `EF + ∀-red` transfer dichotomy.
+the BBCP `EF + ∀-red` transfer dichotomy.
 -/
 
 set_option maxHeartbeats 1600000

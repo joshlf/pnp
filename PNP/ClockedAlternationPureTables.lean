@@ -31,6 +31,90 @@ open PNP.ClockedAlternationEvaluators
 
 /-! ## Section 4B: Clocked `evalPure` and `computesTableBool` -/
 
+private theorem cp_gb (V X : Nat) : 60 * (X + 1) ≤ 20 * (V + 3) * (X + 1) :=
+  Nat.mul_le_mul_right _ (by omega)
+
+private theorem cp_gq (V X a : Nat) (ha : a ≤ X) :
+    20 * V + 60 * a + 60 ≤ 20 * (V + 3) * (X + 1) := by
+  have h1 : 20 * V ≤ (20 * V) * (X + 1) := Nat.le_mul_of_pos_right _ (Nat.succ_pos X)
+  have h2 : 60 * a + 60 ≤ 60 * (X + 1) := by
+    rw [Nat.mul_add 60 X 1, Nat.mul_one]
+    exact Nat.add_le_add_right (Nat.mul_le_mul_left 60 ha) 60
+  have heq : 20 * (V + 3) * (X + 1) = (20 * V) * (X + 1) + 60 * (X + 1) := by
+    rw [Nat.mul_add 20 V 3, Nat.add_mul]
+  omega
+
+private theorem cp_gate_oracle_le (V X : Nat) {cnt t1 : Nat} (hsum : cnt + 1 + t1 ≤ X) :
+    4 * cnt + 5 + ((cnt + 1) * (3 * V + 26) + 9 * t1 + 4) + (6 * V + 8) ≤
+      20 * (V + 3) * (X + 1) := by
+  have hm : (cnt + 1) * (3 * V + 26) ≤ (X + 1) * (3 * V + 26) :=
+    Nat.mul_le_mul_right _ (by omega)
+  have h1 : 17 * V ≤ (17 * V) * (X + 1) := Nat.le_mul_of_pos_right _ (Nat.succ_pos X)
+  have h2 : 34 * (cnt + 1 + t1) + 34 ≤ 34 * (X + 1) := by
+    rw [Nat.mul_add 34 X 1, Nat.mul_one]
+    exact Nat.add_le_add_right (Nat.mul_le_mul_left 34 hsum) 34
+  have heq : 20 * (V + 3) * (X + 1) =
+      (X + 1) * (3 * V + 26) + (17 * V) * (X + 1) + 34 * (X + 1) := by
+    rw [Nat.mul_comm (X + 1), ← Nat.add_mul, ← Nat.add_mul]; congr 1; omega
+  omega
+
+private theorem cp_cube_add_two (n : Nat) :
+    (n + 2) ^ 3 = n ^ 3 + 6 * n ^ 2 + 12 * n + 8 := by ring
+
+private theorem cp_le_cube_add_two (n : Nat) : 12 * n + 8 ≤ (n + 2) ^ 3 := by
+  rw [cp_cube_add_two]; omega
+
+private theorem cp_evalPure_step_le (n z : Nat) :
+    12 * n + (n + 1) * (20 * (n + 2) * (n + 1) + 9 * n + 3 * z + 5) + 40 ≤
+      35 * (n + 2) ^ 3 + 15 * (n + 1) * (z + 1) := by
+  have h1 : (n + 1) * (20 * (n + 2) * (n + 1)) ≤ 20 * (n + 2) ^ 3 := by
+    have ha : 20 * (n + 2) * (n + 1) ≤ 20 * (n + 2) * (n + 2) :=
+      Nat.mul_le_mul_left _ (Nat.le_succ _)
+    have hb : (n + 1) * (20 * (n + 2) * (n + 2)) ≤ (n + 2) * (20 * (n + 2) * (n + 2)) :=
+      Nat.mul_le_mul_right _ (Nat.le_succ _)
+    have hpow : (n + 2) * (20 * (n + 2) * (n + 2)) = 20 * (n + 2) ^ 3 := by ring
+    exact ((Nat.mul_le_mul_left (n + 1) ha).trans hb).trans_eq hpow
+  have h2 : (n + 1) * (9 * n + 5) ≤ 10 * (n + 2) ^ 3 := by
+    have hsq : (n + 1) * (9 * n + 5) ≤ (n + 2) * (10 * (n + 2)) :=
+      Nat.mul_le_mul (Nat.le_succ _) (by omega)
+    have hcub : (n + 2) * (n + 2) ≤ (n + 2) ^ 3 := by
+      rw [← Nat.pow_two]; exact Nat.pow_le_pow_right (by omega) (by decide)
+    have hmul := Nat.mul_le_mul_left 10 hcub
+    rw [Nat.mul_left_comm (n + 2) 10] at hsq; omega
+  have h3 : (n + 1) * (3 * z) ≤ 15 * (n + 1) * (z + 1) := by
+    have ha : (n + 1) * (3 * z) ≤ 3 * ((n + 1) * (z + 1)) := by
+      rw [Nat.mul_left_comm]; exact Nat.mul_le_mul_left 3 (Nat.mul_le_mul_left _ (Nat.le_succ z))
+    have hb : 3 * ((n + 1) * (z + 1)) ≤ 15 * (n + 1) * (z + 1) := by
+      rw [← Nat.mul_assoc]; exact Nat.mul_le_mul_right _ (Nat.mul_le_mul (by decide) (Nat.le_refl _))
+    exact ha.trans hb
+  have hd : (n + 1) * (20 * (n + 2) * (n + 1) + 9 * n + 3 * z + 5) =
+      (n + 1) * (20 * (n + 2) * (n + 1)) + (n + 1) * (9 * n + 5) + (n + 1) * (3 * z) := by ring
+  have hlin : 12 * n + 40 ≤ 5 * (n + 2) ^ 3 := by have := cp_le_cube_add_two n; omega
+  omega
+
+private theorem cp_le_pow4 (n : Nat) : 8 * (n + 2) ≤ (n + 2) ^ 4 := by
+  have h3 : 8 ≤ (n + 2) ^ 3 := by
+    change 2 ^ 3 ≤ (n + 2) ^ 3; exact Nat.pow_le_pow_left (by omega) 3
+  simpa only [Nat.pow_succ] using Nat.mul_le_mul_right (n + 2) h3
+
+private theorem cp_four_mul_le_cube {M : Nat} (h : 4 ≤ M ^ 2) : 4 * M ≤ M ^ 3 := by
+  simpa only [Nat.pow_succ] using Nat.mul_le_mul_right M h
+
+private theorem cp_mul_p2_le_p4 {c a P : Nat} (hc : c ≤ 3 * a) (hP : a ≤ P ^ 2) :
+    c * P ^ 2 ≤ 3 * P ^ 4 := by
+  calc c * P ^ 2 ≤ (3 * a) * P ^ 2 := Nat.mul_le_mul_right _ hc
+    _ ≤ (3 * P ^ 2) * P ^ 2 := Nat.mul_le_mul_right _ (Nat.mul_le_mul_left 3 hP)
+    _ = 3 * P ^ 4 := by rw [Nat.mul_assoc, ← Nat.pow_add]
+
+private theorem cp_mul_p2_le_6p4 {c a P : Nat} (hc : c ≤ 6 * a) (hP : a ≤ P ^ 2) :
+    c * P ^ 2 ≤ 6 * P ^ 4 := by
+  calc c * P ^ 2 ≤ (6 * a) * P ^ 2 := Nat.mul_le_mul_right _ hc
+    _ ≤ (6 * P ^ 2) * P ^ 2 := Nat.mul_le_mul_right _ (Nat.mul_le_mul_left 6 hP)
+    _ = 6 * P ^ 4 := by rw [Nat.mul_assoc, ← Nat.pow_add]
+
+private theorem cp_cast_ne {a : Fin 14} {b : Fin 20} (h : a.val ≠ b.val) :
+    Fin.castLE (by decide) a ≠ b := fun e => h (congrArg Fin.val e)
+
 /-- Canonical packet encoding `(xs, z)` for `ConstructiveKarpLipton.evalPure`:
 returns `evalPure c z` when `OracleCircuit.parse xs = some c`, and `false` otherwise. -/
 def evalPurePacket (pkt : Word) : Bool :=
@@ -252,20 +336,16 @@ private theorem checkOracleFields_iff (i n : Nat) (xs rest : Word) :
                 simp only [List.all_cons, Bool.and_eq_true, decide_eq_true_eq] at hall
                 exact hlt hall.1
 
+private def sbOracleStep (k : Nat) (reg : Fin 14 → Fin k) : StackBlock k 2 :=
+  let b := sbSeq2 (sbParseUnary k (reg 0) (reg 6) (reg 13))
+    (sbSeq2 (sbGetNth k (reg 5) (reg 6) (reg 8) (reg 12) (reg 13))
+      (sbIfPop (reg 8) (sbRet 1) (sbRet 1) (sbRet 1))
+      (sbSeq1 (.push (reg 13) true) (sbRet 0)))
+    (sbSeq1 (.push (reg 13) true) (sbRet 0))
+  sbIfPop (reg 7) (sbRet 0) b b
+
 private def sbOracleLoop (k : Nat) (reg : Fin 14 → Fin k) : StackBlock k 2 :=
-  let step : StackBlock k 2 :=
-    sbIfPop (reg 7) (sbRet 0)
-      (sbSeq2 (sbParseUnary k (reg 0) (reg 6) (reg 13))
-        (sbSeq2 (sbGetNth k (reg 5) (reg 6) (reg 8) (reg 12) (reg 13))
-          (sbIfPop (reg 8) (sbRet 1) (sbRet 1) (sbRet 1))
-          (sbSeq1 (.push (reg 13) true) (sbRet 0)))
-        (sbSeq1 (.push (reg 13) true) (sbRet 0)))
-      (sbSeq2 (sbParseUnary k (reg 0) (reg 6) (reg 13))
-        (sbSeq2 (sbGetNth k (reg 5) (reg 6) (reg 8) (reg 12) (reg 13))
-          (sbIfPop (reg 8) (sbRet 1) (sbRet 1) (sbRet 1))
-          (sbSeq1 (.push (reg 13) true) (sbRet 0)))
-        (sbSeq1 (.push (reg 13) true) (sbRet 0)))
-  sbSeq1 (.loop step) (sbIfPop (reg 13) (sbRet 0) (sbRet 1) (sbRet 1))
+  sbSeq1 (.loop (sbOracleStep k reg)) (sbIfPop (reg 13) (sbRet 0) (sbRet 1) (sbRet 1))
 
 private theorem sb_oracleLoop {k : Nat} {reg : Fin 14 → Fin k} (hinj : Function.Injective reg)
     (cnt : Nat) (xs : Word) (st : SBState k)
@@ -278,18 +358,7 @@ private theorem sb_oracleLoop {k : Nat} {reg : Fin 14 → Fin k} (hinj : Functio
         st' (reg 0) = rest ∧ st' (reg 6) = [] ∧ st' (reg 7) = [] ∧ st' (reg 8) = [] ∧
         st' (reg 12) = [] ∧ st' (reg 13) = [] ∧
         ∀ r, r ≠ reg 0 → r ≠ reg 6 → r ≠ reg 7 → r ≠ reg 8 → r ≠ reg 12 → r ≠ reg 13 → st' r = st r) := by
-  let step : StackBlock k 2 :=
-    sbIfPop (reg 7) (sbRet 0)
-      (sbSeq2 (sbParseUnary k (reg 0) (reg 6) (reg 13))
-        (sbSeq2 (sbGetNth k (reg 5) (reg 6) (reg 8) (reg 12) (reg 13))
-          (sbIfPop (reg 8) (sbRet 1) (sbRet 1) (sbRet 1))
-          (sbSeq1 (.push (reg 13) true) (sbRet 0)))
-        (sbSeq1 (.push (reg 13) true) (sbRet 0)))
-      (sbSeq2 (sbParseUnary k (reg 0) (reg 6) (reg 13))
-        (sbSeq2 (sbGetNth k (reg 5) (reg 6) (reg 8) (reg 12) (reg 13))
-          (sbIfPop (reg 8) (sbRet 1) (sbRet 1) (sbRet 1))
-          (sbSeq1 (.push (reg 13) true) (sbRet 0)))
-        (sbSeq1 (.push (reg 13) true) (sbRet 0)))
+  let step := sbOracleStep k reg
   let iv := (st (reg 5)).length
   have hloop : ∀ (c : Nat) (w : Word) (s0 : SBState k),
       s0 (reg 5) = st (reg 5) → s0 (reg 0) = w → s0 (reg 6) = [] →
@@ -330,7 +399,8 @@ private theorem sb_oracleLoop {k : Nat} {reg : Fin 14 → Fin k} (hinj : Functio
             have hcf : checkOracleFields iv (c + 1) w = none := by
               dsimp only [checkOracleFields]; rw [hpu]; rfl
             rw [hcf]
-            have hmul : 52 ≤ (c + 1 + 1) * (3 * iv + 26) := by nlinarith
+            have hmul : 52 ≤ (c + 1 + 1) * (3 * iv + 26) :=
+              Nat.le_trans (by decide) (Nat.mul_le_mul (by omega : 2 ≤ c + 1 + 1) (by omega : 26 ≤ 3 * iv + 26))
             exact ⟨s3, sb_weaken (sb_loop_exit estep) (by omega), ⟨s2 (reg 13), by dsimp only [s3]; rw [sbUpd_self]⟩⟩
         | some pr =>
             obtain ⟨idx, tail⟩ := pr
@@ -373,10 +443,10 @@ private theorem sb_oracleLoop {k : Nat} {reg : Fin 14 → Fin k} (hinj : Functio
                 omega
               have hs4_0 : s4 (reg 0) = tail := by
                 dsimp only [s4, s3, s2]
-                rw [sbUpd_ne _ (hinj.ne (by decide : (0 : Fin 14) ≠ 8)),
-                  sbUpd_ne _ (hinj.ne (by decide : (0 : Fin 14) ≠ 8)),
-                  sbUpd_ne _ (hinj.ne (by decide : (0 : Fin 14) ≠ 6)),
-                  sbUpd_ne _ (hinj.ne (by decide : (0 : Fin 14) ≠ 6)), sbUpd_self]
+                rw [sbUpd_ne _ (hinj.ne (by decide)),
+                  sbUpd_ne _ (hinj.ne (by decide)),
+                  sbUpd_ne _ (hinj.ne (by decide)),
+                  sbUpd_ne _ (hinj.ne (by decide)), sbUpd_self]
               have hs4_5 : s4 (reg 5) = st (reg 5) := by
                 dsimp only [s4, s3]; rw [sbUpd_ne _ (hinj.ne (by decide)), sbUpd_ne _ (hinj.ne (by decide)),
                   sbUpd_ne _ (hinj.ne (by decide))]; exact hs2_5
@@ -384,11 +454,11 @@ private theorem sb_oracleLoop {k : Nat} {reg : Fin 14 → Fin k} (hinj : Functio
                 dsimp only [s4, s3]; rw [sbUpd_ne _ (hinj.ne (by decide)), sbUpd_ne _ (hinj.ne (by decide)), sbUpd_self]
               have hs4_7 : s4 (reg 7) = List.replicate c true := by
                 dsimp only [s4, s3, s2, s1]
-                rw [sbUpd_ne _ (hinj.ne (by decide : (7 : Fin 14) ≠ 8)),
-                  sbUpd_ne _ (hinj.ne (by decide : (7 : Fin 14) ≠ 8)),
-                  sbUpd_ne _ (hinj.ne (by decide : (7 : Fin 14) ≠ 6)),
-                  sbUpd_ne _ (hinj.ne (by decide : (7 : Fin 14) ≠ 6)),
-                  sbUpd_ne _ (hinj.ne (by decide : (7 : Fin 14) ≠ 0)), sbUpd_self]
+                rw [sbUpd_ne _ (hinj.ne (by decide)),
+                  sbUpd_ne _ (hinj.ne (by decide)),
+                  sbUpd_ne _ (hinj.ne (by decide)),
+                  sbUpd_ne _ (hinj.ne (by decide)),
+                  sbUpd_ne _ (hinj.ne (by decide)), sbUpd_self]
               have hs4_8 : s4 (reg 8) = [] := by
                 dsimp only [s4, s3, s2]
                 rw [sbUpd_self, sbUpd_ne _ (hinj.ne (by decide)),
@@ -405,7 +475,7 @@ private theorem sb_oracleLoop {k : Nat} {reg : Fin 14 → Fin k} (hinj : Functio
                 dsimp only [checkOracleFields]; rw [hpu]; simp [hlt]
               rw [hcf]
               refine ⟨sf, sb_weaken (sb_loop_step estep hsf) ?_, ?_⟩
-              · rw [hlen_w]; nlinarith
+              · rw [Nat.add_mul (c + 1) 1, Nat.one_mul, hlen_w]; omega
               · cases hct : checkOracleFields iv c tail with
                 | none => rw [hct] at hprop; exact hprop
                 | some rest =>
@@ -428,7 +498,9 @@ private theorem sb_oracleLoop {k : Nat} {reg : Fin 14 → Fin k} (hinj : Functio
                 dsimp only [checkOracleFields]; rw [hpu]; simp [hlt]
               rw [hcf]
               refine ⟨s4, sb_weaken (sb_loop_exit estep) ?_, ⟨s3 (reg 13), by dsimp only [s4]; rw [sbUpd_self]⟩⟩
-              rw [hlen_w]; nlinarith
+              have hm : 3 * iv + 26 ≤ (c + 1 + 1) * (3 * iv + 26) :=
+                Nat.le_mul_of_pos_left _ (by omega)
+              rw [hlen_w]; omega
   obtain ⟨s1, hs1, hprop⟩ := hloop cnt xs st rfl h0 h6 h7 h8 h12 h13
   cases hcf : checkOracleFields (st (reg 5)).length cnt xs with
   | some rest =>
@@ -479,16 +551,20 @@ local macro "sb_nonscratch_peel" hr0:ident hr5:ident hrc:ident : tactic =>
 private def RegsClean {k : Nat} (reg : Fin 14 → Fin k) (st : SBState k) : Prop :=
   ∀ j : Fin 14, 6 ≤ j.val → st (reg j) = []
 
+private theorem cp_clean {k : Nat} {reg : Fin 14 → Fin k} {st : SBState k}
+    (hc : RegsClean reg st) (j : Fin 14) (hj : 6 ≤ j.val := by decide) : st (reg j) = [] :=
+  hc j hj
+
 private theorem regsClean_upd0 {k : Nat} {reg : Fin 14 → Fin k} (hinj : Function.Injective reg)
     {st : SBState k} (hc : RegsClean reg st) (w : Word) : RegsClean reg (sbUpd st (reg 0) w) :=
   fun j hj => by
-    rw [sbUpd_ne _ (hinj.ne (by intro h; have hv := congrArg Fin.val h; simp at hv; omega))]
+    rw [sbUpd_ne _ (hinj.ne (Fin.ne_of_val_ne (by omega)))]
     exact hc j hj
 
 private theorem regsClean_upd5 {k : Nat} {reg : Fin 14 → Fin k} (hinj : Function.Injective reg)
     {st : SBState k} (hc : RegsClean reg st) (w : Word) : RegsClean reg (sbUpd st (reg 5) w) :=
   fun j hj => by
-    rw [sbUpd_ne _ (hinj.ne (by intro h; have hv := congrArg Fin.val h; simp at hv; omega))]
+    rw [sbUpd_ne _ (hinj.ne (Fin.ne_of_val_ne (by omega)))]
     exact hc j hj
 
 private theorem regsClean_of_cases {k : Nat} {reg : Fin 14 → Fin k} (st : SBState k)
@@ -500,6 +576,17 @@ private theorem regsClean_of_cases {k : Nat} {reg : Fin 14 → Fin k} (st : SBSt
   have h6le : 6 ≤ jv := hj
   have hv : jv = 6 ∨ jv = 7 ∨ jv = 8 ∨ jv = 9 ∨ jv = 10 ∨ jv = 11 ∨ jv = 12 ∨ jv = 13 := by omega
   rcases hv with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> assumption
+
+local macro "sb_clean" h:ident hcl:ident "[" xs:term,* "]" : tactic =>
+  `(tactic| exact regsClean_of_cases _
+    (by dsimp only [$[$xs:term],*]; sb_reg_peel $h <;> exact $hcl 6 (by decide))
+    (by dsimp only [$[$xs:term],*]; sb_reg_peel $h <;> exact $hcl 7 (by decide))
+    (by dsimp only [$[$xs:term],*]; sb_reg_peel $h <;> exact $hcl 8 (by decide))
+    (by dsimp only [$[$xs:term],*]; sb_reg_peel $h <;> exact $hcl 9 (by decide))
+    (by dsimp only [$[$xs:term],*]; sb_reg_peel $h <;> exact $hcl 10 (by decide))
+    (by dsimp only [$[$xs:term],*]; sb_reg_peel $h <;> exact $hcl 11 (by decide))
+    (by dsimp only [$[$xs:term],*]; sb_reg_peel $h <;> exact $hcl 12 (by decide))
+    (by dsimp only [$[$xs:term],*]; sb_reg_peel $h <;> exact $hcl 13 (by decide)))
 
 private def NonScratchEq {k : Nat} (reg : Fin 14 → Fin k) (st st' : SBState k) : Prop :=
   ∀ r, r ≠ reg 0 → r ≠ reg 5 → (∀ j : Fin 14, 6 ≤ j.val → r ≠ reg j) → st' r = st r
@@ -523,6 +610,17 @@ private theorem sb_parseUnary_none_reg {k : Nat} {reg : Fin 14 → Fin k}
       (4 * (st (reg iIn)).length + 5) ∧
       ∀ r, r ≠ reg iIn → r ≠ reg iOut → r ≠ reg iErr → st' r = st r :=
   sb_parseUnary_none (hinj.ne h12) (hinj.ne h13) (hinj.ne h23) st hnone herr
+
+private theorem cp_parseUnary_none {k : Nat} {reg : Fin 14 → Fin k}
+    (hinj : Function.Injective reg) (iIn iOut iErr : Fin 14)
+    (st : SBState k) {w : Word} (hin : st (reg iIn) = w)
+    (hpu : OracleCircuit.parseUnary w = none) (herr : st (reg iErr) = [])
+    (h12 : iIn ≠ iOut := by decide) (h13 : iIn ≠ iErr := by decide) (h23 : iOut ≠ iErr := by decide) :
+    ∃ st', SB (sbParseUnary k (reg iIn) (reg iOut) (reg iErr)) st 1 st'
+      (4 * w.length + 5) ∧
+      ∀ r, r ≠ reg iIn → r ≠ reg iOut → r ≠ reg iErr → st' r = st r := by
+  rw [← hin]
+  exact sb_parseUnary_none_reg hinj iIn iOut iErr st (by rw [hin, ← parseUnary_oracle_eq_sat, hpu]) herr h12 h13 h23
 
 private theorem sb_copyWord_reg {k : Nat} {reg : Fin 14 → Fin k}
     (hinj : Function.Injective reg) (iSrc iDst iScr : Fin 14)
@@ -602,16 +700,12 @@ private theorem sb_gateInput {k : Nat} {reg : Fin 14 → Fin k} (hinj : Function
         else
           ∃ st', SB (sbGateInput k reg) st 1 st'
             (20 * (vals.length + 3) * (xs.length + 1) + 9 * vc + 3 * z.length) := by
-  have h13 : st (reg 13) = [] := hclean 13 (by decide)
+  have h13 : st (reg 13) = [] := cp_clean hclean 13
   cases hpu : OracleCircuit.parseUnary xs with
   | none =>
-      have hpu_sat : SATCertificate.parseUnary (st (reg 0)) = none := by
-        rw [h0, ← parseUnary_oracle_eq_sat, hpu]
-      obtain ⟨s1, hs1, _⟩ := sb_parseUnary_none_reg hinj 0 6 13 st hpu_sat h13
+      obtain ⟨s1, hs1, _⟩ := cp_parseUnary_none hinj 0 6 13 st h0 hpu h13
       refine ⟨s1, sb_weaken (sb_seq2_1 hs1 (sb_ret (1 : Fin 2) s1)) ?_⟩
-      rw [h0]
-      have hg3 : 3 ≤ vals.length + 3 := by omega
-      nlinarith
+      have := cp_gb vals.length xs.length; omega
   | some p =>
       obtain ⟨i, tail⟩ := p
       dsimp only
@@ -621,7 +715,7 @@ private theorem sb_gateInput {k : Nat} {reg : Fin 14 → Fin k} (hinj : Function
       have e1 := sb_parseUnary_some_reg hinj 0 6 13 st (h0.trans hxs_eq) h13
       let s1 := sbUpd (sbUpd st (reg 0) tail) (reg 6) (List.replicate i true ++ st (reg 6))
       have hs1_6 : s1 (reg 6) = List.replicate i true := by
-        dsimp only [s1]; rw [sbUpd_self, hclean 6 (by decide), List.append_nil]
+        dsimp only [s1]; rw [sbUpd_self, cp_clean hclean 6, List.append_nil]
       have hs1_1 : s1 (reg 1) = List.replicate vc true := by
         dsimp only [s1]; sb_reg_peel hinj; exact h1
       have hs1_4 : s1 (reg 4) = z := by
@@ -629,12 +723,12 @@ private theorem sb_gateInput {k : Nat} {reg : Fin 14 → Fin k} (hinj : Function
       have hs1_5 : s1 (reg 5) = vals := by
         dsimp only [s1]; sb_reg_peel hinj; exact h5
       have hs1_8 : s1 (reg 8) = [] := by
-        dsimp only [s1]; sb_reg_peel hinj; exact hclean 8 (by decide)
+        dsimp only [s1]; sb_reg_peel hinj; exact cp_clean hclean 8
       have e2 := sb_copyWord_reg hinj 6 7 8 s1 hs1_8
       let s2 := sbUpd s1 (reg 7) (s1 (reg 6) ++ s1 (reg 7))
       have hs2_7 : s2 (reg 7) = List.replicate i true := by
         dsimp only [s2]; rw [sbUpd_self, hs1_6]; dsimp only [s1]; sb_reg_peel hinj
-        rw [hclean 7 (by decide), List.append_nil]
+        rw [cp_clean hclean 7, List.append_nil]
       have hs2_1 : s2 (reg 1) = List.replicate vc true := by
         dsimp only [s2]; sb_reg_peel hinj; exact hs1_1
       have hs2_8 : s2 (reg 8) = [] := by
@@ -645,7 +739,7 @@ private theorem sb_gateInput {k : Nat} {reg : Fin 14 → Fin k} (hinj : Function
         dsimp only [s3]; sb_reg_peel hinj; exact hs2_7
       have hs3_10 : s3 (reg 10) = List.replicate vc true := by
         dsimp only [s3]; rw [sbUpd_self, hs2_1]; dsimp only [s2, s1]; sb_reg_peel hinj
-        rw [hclean 10 (by decide), List.append_nil]
+        rw [cp_clean hclean 10, List.append_nil]
       have hs3_13 : s3 (reg 13) = [] := by
         dsimp only [s3, s2, s1]; sb_reg_peel hinj; exact h13
       have e4 := sb_ltLen_reg hinj 7 10 13 s3 hs3_13
@@ -662,7 +756,7 @@ private theorem sb_gateInput {k : Nat} {reg : Fin 14 → Fin k} (hinj : Function
         have hs4_8 : s4 (reg 8) = [] := by
           dsimp only [s4, s3, s2]; sb_reg_peel hinj; exact hs1_8
         have hs4_12 : s4 (reg 12) = [] := by
-          dsimp only [s4, s3, s2, s1]; sb_reg_peel hinj; exact hclean 12 (by decide)
+          dsimp only [s4, s3, s2, s1]; sb_reg_peel hinj; exact cp_clean hclean 12
         have hs4_13 : s4 (reg 13) = [] := by dsimp only [s4]; rw [sbUpd_self]
         have e5 := sb_getNth_reg hinj 4 6 8 12 13 s4 hs4_12 hs4_13
         rw [hs4_4, hs4_6, List.length_replicate] at e5
@@ -702,20 +796,11 @@ private theorem sb_gateInput {k : Nat} {reg : Fin 14 → Fin k} (hinj : Function
           refine ⟨s7, sb_weaken (sb_seq2_0 e1 (sb_seq1 e2 (sb_seq1 e3
               (sb_seq2_0 e4 (sb_seq2_0 e5 ebranch))))) ?_, ?_, ?_, ?_, ?_⟩
           · rw [hs1_6, hs2_1, List.length_replicate, List.length_replicate]
-            have hi_le : i ≤ xs.length := by omega
-            nlinarith
+            have := cp_gq vals.length xs.length i (by omega); omega
           · dsimp only [s7, s6, s5, s4, s3, s2, s1]; sb_reg_peel hinj
           · dsimp only [s7]; rw [sbUpd_self, hs6_5]
             simp only [b, OracleCircuit.lookup, List.getD_eq_getElem?_getD]
-          · exact regsClean_of_cases s7
-              (by dsimp only [s7, s6, s5, s4, s3, s2, s1]; sb_reg_peel hinj)
-              (by dsimp only [s7, s6, s5, s4, s3, s2, s1]; sb_reg_peel hinj)
-              (by dsimp only [s7, s6, s5, s4, s3, s2, s1]; sb_reg_peel hinj)
-              (by dsimp only [s7, s6, s5, s4, s3, s2, s1]; sb_reg_peel hinj; exact hclean 9 (by decide))
-              (by dsimp only [s7, s6, s5, s4, s3, s2, s1]; sb_reg_peel hinj)
-              (by dsimp only [s7, s6, s5, s4, s3, s2, s1]; sb_reg_peel hinj; exact hclean 11 (by decide))
-              (by dsimp only [s7, s6, s5, s4, s3, s2, s1]; sb_reg_peel hinj; exact hclean 12 (by decide))
-              (by dsimp only [s7, s6, s5, s4, s3, s2, s1]; sb_reg_peel hinj)
+          · sb_clean hinj hclean [s7, s6, s5, s4, s3, s2, s1]
           · intro r hr0 hr5 hrc
             dsimp only [s7, s6, s5, s4, s3, s2, s1]
             sb_nonscratch_peel hr0 hr5 hrc
@@ -729,21 +814,12 @@ private theorem sb_gateInput {k : Nat} {reg : Fin 14 → Fin k} (hinj : Function
           refine ⟨s6, sb_weaken (sb_seq2_0 e1 (sb_seq1 e2 (sb_seq1 e3
               (sb_seq2_0 e4 (sb_seq2_1 e5 (sb_seq1 ep (sb_ret (0 : Fin 2) s6))))))) ?_, ?_, ?_, ?_, ?_⟩
           · rw [hs1_6, hs2_1, hs5_5, List.length_replicate, List.length_replicate]
-            have hi_le : i ≤ xs.length := by omega
-            nlinarith
+            have := cp_gq vals.length xs.length i (by omega); omega
           · dsimp only [s6, s5, s4, s3, s2, s1]; sb_reg_peel hinj
           · dsimp only [s6]; rw [sbUpd_self, hs5_5]
             have hnone : z[i]? = none := List.getElem?_eq_none (by omega)
             simp [OracleCircuit.lookup, hnone]
-          · exact regsClean_of_cases s6
-              (by dsimp only [s6, s5, s4, s3, s2, s1]; sb_reg_peel hinj)
-              (by dsimp only [s6, s5, s4, s3, s2, s1]; sb_reg_peel hinj)
-              (by dsimp only [s6, s5, s4, s3, s2, s1]; sb_reg_peel hinj; exact hclean 8 (by decide))
-              (by dsimp only [s6, s5, s4, s3, s2, s1]; sb_reg_peel hinj; exact hclean 9 (by decide))
-              (by dsimp only [s6, s5, s4, s3, s2, s1]; sb_reg_peel hinj)
-              (by dsimp only [s6, s5, s4, s3, s2, s1]; sb_reg_peel hinj; exact hclean 11 (by decide))
-              (by dsimp only [s6, s5, s4, s3, s2, s1]; sb_reg_peel hinj; exact hclean 12 (by decide))
-              (by dsimp only [s6, s5, s4, s3, s2, s1]; sb_reg_peel hinj)
+          · sb_clean hinj hclean [s6, s5, s4, s3, s2, s1]
           · intro r hr0 hr5 hrc
             dsimp only [s6, s5, s4, s3, s2, s1]
             sb_nonscratch_peel hr0 hr5 hrc
@@ -751,8 +827,7 @@ private theorem sb_gateInput {k : Nat} {reg : Fin 14 → Fin k} (hinj : Function
         refine ⟨s4, sb_weaken (sb_seq2_0 e1 (sb_seq1 e2 (sb_seq1 e3
             (sb_seq2_1 e4 (sb_ret (1 : Fin 2) s4))))) ?_⟩
         rw [hs1_6, hs2_1, List.length_replicate, List.length_replicate]
-        have hi_le : i ≤ xs.length := by omega
-        nlinarith
+        have := cp_gq vals.length xs.length i (by omega); omega
 
 private def sbGateNeg (k : Nat) (reg : Fin 14 → Fin k) : StackBlock k 2 :=
   sbSeq2 (sbParseUnary k (reg 0) (reg 6) (reg 13))
@@ -779,14 +854,12 @@ private theorem sb_gateNeg {k : Nat} {reg : Fin 14 → Fin k} (hinj : Function.I
         else
           ∃ st', SB (sbGateNeg k reg) st 1 st'
             (20 * (vals.length + 3) * (xs.length + 1) + 9 * vc + 3 * z.length) := by
-  have h13 : st (reg 13) = [] := hclean 13 (by decide)
+  have h13 : st (reg 13) = [] := cp_clean hclean 13
   cases hpu : OracleCircuit.parseUnary xs with
   | none =>
-      have hpu_sat : SATCertificate.parseUnary (st (reg 0)) = none := by
-        rw [h0, ← parseUnary_oracle_eq_sat, hpu]
-      obtain ⟨s1, hs1, _⟩ := sb_parseUnary_none_reg hinj 0 6 13 st hpu_sat h13
+      obtain ⟨s1, hs1, _⟩ := cp_parseUnary_none hinj 0 6 13 st h0 hpu h13
       refine ⟨s1, sb_weaken (sb_seq2_1 hs1 (sb_ret (1 : Fin 2) s1)) ?_⟩
-      rw [h0]; nlinarith
+      have := cp_gb vals.length xs.length; omega
   | some p =>
       obtain ⟨i, tail⟩ := p
       dsimp only
@@ -797,11 +870,11 @@ private theorem sb_gateNeg {k : Nat} {reg : Fin 14 → Fin k} (hinj : Function.I
       let s1 := sbUpd (sbUpd st (reg 0) tail) (reg 6) (List.replicate i true ++ st (reg 6))
       have hs1_5 : s1 (reg 5) = vals := by dsimp only [s1]; sb_reg_peel hinj; exact h5
       have hs1_6 : s1 (reg 6) = List.replicate i true := by
-        dsimp only [s1]; rw [sbUpd_self, hclean 6 (by decide), List.append_nil]
+        dsimp only [s1]; rw [sbUpd_self, cp_clean hclean 6, List.append_nil]
       have hs1_8 : s1 (reg 8) = [] := by
-        dsimp only [s1]; sb_reg_peel hinj; exact hclean 8 (by decide)
+        dsimp only [s1]; sb_reg_peel hinj; exact cp_clean hclean 8
       have hs1_12 : s1 (reg 12) = [] := by
-        dsimp only [s1]; sb_reg_peel hinj; exact hclean 12 (by decide)
+        dsimp only [s1]; sb_reg_peel hinj; exact cp_clean hclean 12
       have hs1_13 : s1 (reg 13) = [] := by
         dsimp only [s1]; sb_reg_peel hinj; exact h13
       have e2 := sb_getNth_reg hinj 5 6 8 12 13 s1 hs1_12 hs1_13
@@ -832,20 +905,11 @@ private theorem sb_gateNeg {k : Nat} {reg : Fin 14 → Fin k} (hinj : Function.I
             exact sb_weaken (sb_ifPop_true hs2_8
               (sb_seq1 (sb_pushBottom_reg hinj 5 6 false s3 hs3_6) (sb_ret (0 : Fin 2) _))) (by rw [hs3_5]; omega)
         refine ⟨s4, sb_weaken (sb_seq2_0 e1 (sb_seq2_0 e2 ebranch)) ?_, ?_, ?_, ?_, ?_⟩
-        · have hi_le : i ≤ xs.length := by omega
-          nlinarith
+        · have := cp_gq vals.length xs.length i (by omega); omega
         · dsimp only [s4, s3, s2, s1]; sb_reg_peel hinj
         · dsimp only [s4]; rw [sbUpd_self, hs3_5]
           simp only [b, OracleCircuit.lookup, List.getD_eq_getElem?_getD]
-        · exact regsClean_of_cases s4
-            (by dsimp only [s4, s3, s2, s1]; sb_reg_peel hinj)
-            (by dsimp only [s4, s3, s2, s1]; sb_reg_peel hinj; exact hclean 7 (by decide))
-            (by dsimp only [s4, s3, s2, s1]; sb_reg_peel hinj)
-            (by dsimp only [s4, s3, s2, s1]; sb_reg_peel hinj; exact hclean 9 (by decide))
-            (by dsimp only [s4, s3, s2, s1]; sb_reg_peel hinj; exact hclean 10 (by decide))
-            (by dsimp only [s4, s3, s2, s1]; sb_reg_peel hinj; exact hclean 11 (by decide))
-            (by dsimp only [s4, s3, s2, s1]; sb_reg_peel hinj; exact hclean 12 (by decide))
-            (by dsimp only [s4, s3, s2, s1]; sb_reg_peel hinj; exact hclean 13 (by decide))
+        · sb_clean hinj hclean [s4, s3, s2, s1]
         · intro r hr0 hr5 hrc
           dsimp only [s4, s3, s2, s1]
           sb_nonscratch_peel hr0 hr5 hrc
@@ -853,8 +917,7 @@ private theorem sb_gateNeg {k : Nat} {reg : Fin 14 → Fin k} (hinj : Function.I
         rw [ite_eq_right_of_eq_false _ _ (eq_false hiv)]
         let s2 := sbUpd s1 (reg 6) []
         refine ⟨s2, sb_weaken (sb_seq2_0 e1 (sb_seq2_1 e2 (sb_ret (1 : Fin 2) s2))) ?_⟩
-        have hi_le : i ≤ xs.length := by omega
-        nlinarith
+        have := cp_gq vals.length xs.length i (by omega); omega
 
 private def sbGateConj (k : Nat) (reg : Fin 14 → Fin k) : StackBlock k 2 :=
   sbSeq2 (sbParseUnary k (reg 0) (reg 6) (reg 13))
@@ -895,14 +958,12 @@ private theorem sb_gateConj {k : Nat} {reg : Fin 14 → Fin k} (hinj : Function.
             else
               ∃ st', SB (sbGateConj k reg) st 1 st'
                 (20 * (vals.length + 3) * (xs.length + 1) + 9 * vc + 3 * z.length) := by
-  have h13 : st (reg 13) = [] := hclean 13 (by decide)
+  have h13 : st (reg 13) = [] := cp_clean hclean 13
   cases hpu1 : OracleCircuit.parseUnary xs with
   | none =>
-      have hpu_sat : SATCertificate.parseUnary (st (reg 0)) = none := by
-        rw [h0, ← parseUnary_oracle_eq_sat, hpu1]
-      obtain ⟨s1, hs1, _⟩ := sb_parseUnary_none_reg hinj 0 6 13 st hpu_sat h13
+      obtain ⟨s1, hs1, _⟩ := cp_parseUnary_none hinj 0 6 13 st h0 hpu1 h13
       refine ⟨s1, sb_weaken (sb_seq2_1 hs1 (sb_ret (1 : Fin 2) s1)) ?_⟩
-      rw [h0]; nlinarith
+      have := cp_gb vals.length xs.length; omega
   | some p1 =>
       obtain ⟨i, t1⟩ := p1
       dsimp only
@@ -914,22 +975,18 @@ private theorem sb_gateConj {k : Nat} {reg : Fin 14 → Fin k} (hinj : Function.
       have hs1_0 : s1 (reg 0) = t1 := by dsimp only [s1]; sb_reg_peel hinj
       have hs1_5 : s1 (reg 5) = vals := by dsimp only [s1]; sb_reg_peel hinj; exact h5
       have hs1_6 : s1 (reg 6) = List.replicate i true := by
-        dsimp only [s1]; rw [sbUpd_self, hclean 6 (by decide), List.append_nil]
-      have hs1_7 : s1 (reg 7) = [] := by dsimp only [s1]; sb_reg_peel hinj; exact hclean 7 (by decide)
-      have hs1_8 : s1 (reg 8) = [] := by dsimp only [s1]; sb_reg_peel hinj; exact hclean 8 (by decide)
-      have hs1_9 : s1 (reg 9) = [] := by dsimp only [s1]; sb_reg_peel hinj; exact hclean 9 (by decide)
-      have hs1_12 : s1 (reg 12) = [] := by dsimp only [s1]; sb_reg_peel hinj; exact hclean 12 (by decide)
+        dsimp only [s1]; rw [sbUpd_self, cp_clean hclean 6, List.append_nil]
+      have hs1_7 : s1 (reg 7) = [] := by dsimp only [s1]; sb_reg_peel hinj; exact cp_clean hclean 7
+      have hs1_8 : s1 (reg 8) = [] := by dsimp only [s1]; sb_reg_peel hinj; exact cp_clean hclean 8
+      have hs1_9 : s1 (reg 9) = [] := by dsimp only [s1]; sb_reg_peel hinj; exact cp_clean hclean 9
+      have hs1_12 : s1 (reg 12) = [] := by dsimp only [s1]; sb_reg_peel hinj; exact cp_clean hclean 12
       have hs1_13 : s1 (reg 13) = [] := by dsimp only [s1]; sb_reg_peel hinj; exact h13
       cases hpu2 : OracleCircuit.parseUnary t1 with
       | none =>
           dsimp only
-          have hpu_sat : SATCertificate.parseUnary (s1 (reg 0)) = none := by
-            rw [hs1_0, ← parseUnary_oracle_eq_sat, hpu2]
-          obtain ⟨s2, hs2, _⟩ := sb_parseUnary_none_reg hinj 0 7 13 s1 hpu_sat hs1_13
+          obtain ⟨s2, hs2, _⟩ := cp_parseUnary_none hinj 0 7 13 s1 hs1_0 hpu2 hs1_13
           refine ⟨s2, sb_weaken (sb_seq2_0 e1 (sb_seq2_1 hs2 (sb_ret (1 : Fin 2) s2))) ?_⟩
-          rw [hs1_0]
-          have hle : i + t1.length ≤ xs.length := by omega
-          nlinarith
+          have := cp_gq vals.length xs.length (i + t1.length) (by omega); omega
       | some p2 =>
           obtain ⟨j, tail⟩ := p2
           dsimp only
@@ -1012,20 +1069,11 @@ private theorem sb_gateConj {k : Nat} {reg : Fin 14 → Fin k} (hinj : Function.
                     (by rw [hs6_5]; omega)
               refine ⟨s7, sb_weaken (sb_seq2_0 e1 (sb_seq2_0 e2 (sb_seq2_0 e3 (sb_seq2_0 e4 ebranch)))) ?_,
                   ?_, ?_, ?_, ?_⟩
-              · have hij_le : i + j ≤ xs.length := by omega
-                nlinarith
+              · have := cp_gq vals.length xs.length (i + j) (by omega); omega
               · dsimp only [s7, s6, s5, s4, s3, s2, s1]; sb_reg_peel hinj
               · dsimp only [s7]; rw [sbUpd_self, hs6_5]
                 simp only [bi, bj, OracleCircuit.lookup, List.getD_eq_getElem?_getD]
-              · exact regsClean_of_cases s7
-                  (by dsimp only [s7, s6, s5, s4, s3, s2, s1]; sb_reg_peel hinj)
-                  (by dsimp only [s7, s6, s5, s4, s3, s2, s1]; sb_reg_peel hinj)
-                  (by dsimp only [s7, s6, s5, s4, s3, s2, s1]; sb_reg_peel hinj)
-                  (by dsimp only [s7, s6, s5, s4, s3, s2, s1]; sb_reg_peel hinj)
-                  (by dsimp only [s7, s6, s5, s4, s3, s2, s1]; sb_reg_peel hinj; exact hclean 10 (by decide))
-                  (by dsimp only [s7, s6, s5, s4, s3, s2, s1]; sb_reg_peel hinj; exact hclean 11 (by decide))
-                  (by dsimp only [s7, s6, s5, s4, s3, s2, s1]; sb_reg_peel hinj; exact hclean 12 (by decide))
-                  (by dsimp only [s7, s6, s5, s4, s3, s2, s1]; sb_reg_peel hinj; exact hclean 13 (by decide))
+              · sb_clean hinj hclean [s7, s6, s5, s4, s3, s2, s1]
               · intro r hr0 hr5 hrc
                 dsimp only [s7, s6, s5, s4, s3, s2, s1]
                 sb_nonscratch_peel hr0 hr5 hrc
@@ -1035,15 +1083,13 @@ private theorem sb_gateConj {k : Nat} {reg : Fin 14 → Fin k} (hinj : Function.
               let s4 := sbUpd s3 (reg 7) []
               refine ⟨s4, sb_weaken (sb_seq2_0 e1 (sb_seq2_0 e2 (sb_seq2_0 e3
                   (sb_seq2_1 e4 (sb_ret (1 : Fin 2) s4))))) ?_⟩
-              have hij_le : i + j ≤ xs.length := by omega
-              nlinarith
+              have := cp_gq vals.length xs.length (i + j) (by omega); omega
           · have hnboth : ¬ (i < vals.length ∧ j < vals.length) := fun h => hiv h.1
             repeat rw [ite_eq_right_of_eq_false _ _ (eq_false hiv)] at e3
             rw [ite_eq_right_of_eq_false _ _ (eq_false hnboth)]
             let s3 := sbUpd s2 (reg 6) []
             refine ⟨s3, sb_weaken (sb_seq2_0 e1 (sb_seq2_0 e2 (sb_seq2_1 e3 (sb_ret (1 : Fin 2) s3)))) ?_⟩
-            have hij_le : i + j ≤ xs.length := by omega
-            nlinarith
+            have := cp_gq vals.length xs.length (i + j) (by omega); omega
 
 private def sbGateOracle (k : Nat) (reg : Fin 14 → Fin k) : StackBlock k 2 :=
   sbSeq2 (sbParseUnary k (reg 0) (reg 7) (reg 13))
@@ -1069,14 +1115,12 @@ private theorem sb_gateOracle {k : Nat} {reg : Fin 14 → Fin k} (hinj : Functio
               (20 * (vals.length + 3) * (xs.length + 1) + 9 * vc + 3 * z.length) ∧
               st' (reg 0) = rest ∧ st' (reg 5) = vals ++ [false] ∧
               RegsClean reg st' ∧ NonScratchEq reg st st' := by
-  have h13 : st (reg 13) = [] := hclean 13 (by decide)
+  have h13 : st (reg 13) = [] := cp_clean hclean 13
   cases hpu : OracleCircuit.parseUnary xs with
   | none =>
-      have hpu_sat : SATCertificate.parseUnary (st (reg 0)) = none := by
-        rw [h0, ← parseUnary_oracle_eq_sat, hpu]
-      obtain ⟨s1, hs1, _⟩ := sb_parseUnary_none_reg hinj 0 7 13 st hpu_sat h13
+      obtain ⟨s1, hs1, _⟩ := cp_parseUnary_none hinj 0 7 13 st h0 hpu h13
       refine ⟨s1, sb_weaken (sb_seq2_1 hs1 (sb_ret (1 : Fin 2) s1)) ?_⟩
-      rw [h0]; nlinarith
+      have := cp_gb vals.length xs.length; omega
   | some p =>
       obtain ⟨cnt, t1⟩ := p
       dsimp only
@@ -1087,22 +1131,16 @@ private theorem sb_gateOracle {k : Nat} {reg : Fin 14 → Fin k} (hinj : Functio
       let s1 := sbUpd (sbUpd st (reg 0) t1) (reg 7) (List.replicate cnt true ++ st (reg 7))
       have hs1_0 : s1 (reg 0) = t1 := by dsimp only [s1]; sb_reg_peel hinj
       have hs1_5 : s1 (reg 5) = vals := by dsimp only [s1]; sb_reg_peel hinj; exact h5
-      have hs1_6 : s1 (reg 6) = [] := by dsimp only [s1]; sb_reg_peel hinj; exact hclean 6 (by decide)
+      have hs1_6 : s1 (reg 6) = [] := by dsimp only [s1]; sb_reg_peel hinj; exact cp_clean hclean 6
       have hs1_7 : s1 (reg 7) = List.replicate cnt true := by
-        dsimp only [s1]; rw [sbUpd_self, hclean 7 (by decide), List.append_nil]
-      have hs1_8 : s1 (reg 8) = [] := by dsimp only [s1]; sb_reg_peel hinj; exact hclean 8 (by decide)
-      have hs1_12 : s1 (reg 12) = [] := by dsimp only [s1]; sb_reg_peel hinj; exact hclean 12 (by decide)
+        dsimp only [s1]; rw [sbUpd_self, cp_clean hclean 7, List.append_nil]
+      have hs1_8 : s1 (reg 8) = [] := by dsimp only [s1]; sb_reg_peel hinj; exact cp_clean hclean 8
+      have hs1_12 : s1 (reg 12) = [] := by dsimp only [s1]; sb_reg_peel hinj; exact cp_clean hclean 12
       have hs1_13 : s1 (reg 13) = [] := by dsimp only [s1]; sb_reg_peel hinj; exact h13
       obtain ⟨s2, hs2, hs2_prop⟩ :=
         sb_oracleLoop hinj cnt t1 s1 hs1_0 hs1_6 hs1_7 hs1_8 hs1_12 hs1_13
       rw [hs1_5] at hs2 hs2_prop
-      have hloop_bd : 4 * cnt + 5 + ((cnt + 1) * (3 * vals.length + 26) + 9 * t1.length + 4) +
-          (6 * vals.length + 8) ≤ 20 * (vals.length + 3) * (xs.length + 1) := by
-        have hcnt : cnt + 1 ≤ xs.length := by omega
-        have ht1 : t1.length ≤ xs.length := by omega
-        have hm : (cnt + 1) * (3 * vals.length + 26) ≤ xs.length * (3 * vals.length + 26) :=
-          Nat.mul_le_mul_right _ hcnt
-        nlinarith
+      have hloop_bd := cp_gate_oracle_le vals.length xs.length (by omega : cnt + 1 + t1.length ≤ xs.length)
       cases hcf : checkOracleFields vals.length cnt t1 with
       | none =>
           rw [hcf] at hs2
@@ -1131,15 +1169,15 @@ private theorem sb_gateOracle {k : Nat} {reg : Fin 14 → Fin k} (hinj : Functio
               (by dsimp only [s3]; sb_reg_peel hinj
                   rw [hs2_pres (reg 9) (hinj.ne (by decide)) (hinj.ne (by decide)) (hinj.ne (by decide))
                     (hinj.ne (by decide)) (hinj.ne (by decide)) (hinj.ne (by decide))]
-                  dsimp only [s1]; sb_reg_peel hinj; exact hclean 9 (by decide))
+                  dsimp only [s1]; sb_reg_peel hinj; exact cp_clean hclean 9)
               (by dsimp only [s3]; sb_reg_peel hinj
                   rw [hs2_pres (reg 10) (hinj.ne (by decide)) (hinj.ne (by decide)) (hinj.ne (by decide))
                     (hinj.ne (by decide)) (hinj.ne (by decide)) (hinj.ne (by decide))]
-                  dsimp only [s1]; sb_reg_peel hinj; exact hclean 10 (by decide))
+                  dsimp only [s1]; sb_reg_peel hinj; exact cp_clean hclean 10)
               (by dsimp only [s3]; sb_reg_peel hinj
                   rw [hs2_pres (reg 11) (hinj.ne (by decide)) (hinj.ne (by decide)) (hinj.ne (by decide))
                     (hinj.ne (by decide)) (hinj.ne (by decide)) (hinj.ne (by decide))]
-                  dsimp only [s1]; sb_reg_peel hinj; exact hclean 11 (by decide))
+                  dsimp only [s1]; sb_reg_peel hinj; exact cp_clean hclean 11)
               (by dsimp only [s3]; sb_reg_peel hinj; exact hs2_12)
               (by dsimp only [s3]; sb_reg_peel hinj; exact hs2_13)
           · intro r hr0 hr5 hrc
@@ -1182,9 +1220,7 @@ private theorem sb_stepGate {k : Nat} {reg : Fin 14 → Fin k} (hinj : Function.
           ∃ st', SB (sbStepGate k reg) st 1 st'
             (20 * (vals.length + 3) * (xs.length + 1) + 9 * vc + 3 * z.length) := by
   have hbig0 : 6 * vals.length + 12 ≤ 20 * (vals.length + 3) * (xs.length + 1) := by
-    have h2 : 20 * (vals.length + 3) * (xs.length + 1) =
-        20 * vals.length * xs.length + 20 * vals.length + 60 * xs.length + 60 := by ring
-    omega
+    have := cp_gq vals.length xs.length 0 (Nat.zero_le _); omega
   cases xs with
   | nil =>
       simp only [OracleCircuit.parseGate]
@@ -1233,9 +1269,9 @@ private theorem sb_stepGate {k : Nat} {reg : Fin 14 → Fin k} (hinj : Function.
                           3 * z.length := by
                         have hmul : 20 * (vals.length + 3) * (tail.length + 1) + 3 * (20 * (vals.length + 3)) ≤
                             20 * (vals.length + 3) * ((true :: false :: b3 :: tail).length + 1) := by
-                          have heq : (true :: false :: b3 :: tail).length + 1 = tail.length + 4 := by
-                            simp only [List.length_cons]
-                          rw [heq]; nlinarith
+                          rw [show (true :: false :: b3 :: tail).length + 1 = (tail.length + 1) + 3 by
+                            simp only [List.length_cons],
+                            Nat.mul_add (20 * (vals.length + 3)) (tail.length + 1) 3, Nat.mul_comm _ 3]
                         have hpos : 3 ≤ 3 * (20 * (vals.length + 3)) := by omega
                         omega
                       cases b3 with
@@ -1358,9 +1394,9 @@ private theorem sb_stepGate {k : Nat} {reg : Fin 14 → Fin k} (hinj : Function.
                       3 * z.length := by
                     have hmul : 20 * (vals.length + 3) * (tail.length + 1) + 3 * (20 * (vals.length + 3)) ≤
                         20 * (vals.length + 3) * ((false :: b2 :: b3 :: tail).length + 1) := by
-                      have heq : (false :: b2 :: b3 :: tail).length + 1 = tail.length + 4 := by
-                        simp only [List.length_cons]
-                      rw [heq]; nlinarith
+                      rw [show (false :: b2 :: b3 :: tail).length + 1 = (tail.length + 1) + 3 by
+                        simp only [List.length_cons],
+                        Nat.mul_add (20 * (vals.length + 3)) (tail.length + 1) 3, Nat.mul_comm _ 3]
                     have hpos : 3 ≤ 3 * (20 * (vals.length + 3)) := by omega
                     omega
                   cases b2 with
@@ -1567,12 +1603,12 @@ private theorem parseGate_tail_le {w : Word} {g : OracleCircuit.Gate} {tail : Wo
     · simp at h
     · simp at h
 
+private def sbEvalGatesStep (k : Nat) (reg : Fin 14 → Fin k) : StackBlock k 2 :=
+  let b := sbSeq2 (sbStepGate k reg) (sbRet 1) (sbSeq1 (.push (reg 13) true) (sbRet 0))
+  sbIfPop (reg 2) (sbRet 0) b b
+
 private def sbEvalGatesLoop (k : Nat) (reg : Fin 14 → Fin k) : StackBlock k 2 :=
-  let step : StackBlock k 2 :=
-    sbIfPop (reg 2) (sbRet 0)
-      (sbSeq2 (sbStepGate k reg) (sbRet 1) (sbSeq1 (.push (reg 13) true) (sbRet 0)))
-      (sbSeq2 (sbStepGate k reg) (sbRet 1) (sbSeq1 (.push (reg 13) true) (sbRet 0)))
-  sbSeq1 (.loop step) (sbIfPop (reg 13) (sbRet 0) (sbRet 1) (sbRet 1))
+  sbSeq1 (.loop (sbEvalGatesStep k reg)) (sbIfPop (reg 13) (sbRet 0) (sbRet 1) (sbRet 1))
 
 private theorem sb_evalGatesLoop {k : Nat} {reg : Fin 14 → Fin k} (hinj : Function.Injective reg)
     (vc ng : Nat) (xs z : Word) (vals : List Bool) (st : SBState k)
@@ -1587,10 +1623,7 @@ private theorem sb_evalGatesLoop {k : Nat} {reg : Fin 14 → Fin k} (hinj : Func
         st' (reg 3) = st (reg 3) ∧ st' (reg 4) = z ∧ st' (reg 5) = vals' ∧
         RegsClean reg st' ∧
         ∀ r, (∀ j : Fin 14, r ≠ reg j) → st' r = st r) := by
-  let step : StackBlock k 2 :=
-    sbIfPop (reg 2) (sbRet 0)
-      (sbSeq2 (sbStepGate k reg) (sbRet 1) (sbSeq1 (.push (reg 13) true) (sbRet 0)))
-      (sbSeq2 (sbStepGate k reg) (sbRet 1) (sbSeq1 (.push (reg 13) true) (sbRet 0)))
+  let step := sbEvalGatesStep k reg
   have hloop : ∀ (c : Nat) (w : Word) (vls : List Bool) (s0 : SBState k),
       s0 (reg 0) = w → s0 (reg 1) = List.replicate vc true → s0 (reg 2) = List.replicate c true →
       s0 (reg 4) = z → s0 (reg 5) = vls → RegsClean reg s0 →
@@ -1608,7 +1641,8 @@ private theorem sb_evalGatesLoop {k : Nat} {reg : Fin 14 → Fin k} (hinj : Func
         simp only [evalGatesChecked]
         refine ⟨s0, sb_weaken (sb_loop_exit (sb_ifPop_empty h2' (sb_ret (0 : Fin 2) s0))) ?_,
           hw, h1', h2', rfl, h4', h5', hcl', fun _ _ => rfl⟩
-        have hpos : 1 ≤ 20 * (vls.length + 0 + 3) * (w.length + 1) := by nlinarith
+        have hpos : 1 ≤ 20 * (vls.length + 0 + 3) * (w.length + 1) :=
+          Nat.le_trans (by omega) (cp_gb _ w.length)
         omega
     | succ c ih =>
         intro w vls s0 hw h1' h2' h4' h5' hcl'
@@ -1618,19 +1652,20 @@ private theorem sb_evalGatesLoop {k : Nat} {reg : Fin 14 → Fin k} (hinj : Func
         have hs1_1 : s1 (reg 1) = List.replicate vc true := by dsimp only [s1]; sb_reg_peel hinj; exact h1'
         have hs1_2 : s1 (reg 2) = List.replicate c true := sbUpd_self _ _ _
         have hs1_3 : s1 (reg 3) = s0 (reg 3) := by
-          dsimp only [s1]; rw [sbUpd_ne _ (hinj.ne (by decide : (3 : Fin 14) ≠ 2))]
+          dsimp only [s1]; rw [sbUpd_ne _ (hinj.ne (by decide))]
         have hs1_4 : s1 (reg 4) = z := by dsimp only [s1]; sb_reg_peel hinj; exact h4'
         have hs1_5 : s1 (reg 5) = vls := by dsimp only [s1]; sb_reg_peel hinj; exact h5'
         have hs1_c : RegsClean reg s1 := fun j hj => by
           dsimp only [s1]
-          rw [sbUpd_ne _ (hinj.ne (by intro h; have hv := congrArg Fin.val h; simp at hv; omega))]
+          rw [sbUpd_ne _ (hinj.ne (Fin.ne_of_val_ne (by omega)))]
           exact hcl' j hj
         have hsg := sb_stepGate hinj vc w z vls s1 hs1_0 hs1_1 hs1_4 hs1_5 hs1_c
         let A := 20 * (vls.length + (c + 1) + 3) * (w.length + 1) + 9 * vc + 3 * z.length + 5
         have hstep_le : 20 * (vls.length + 3) * (w.length + 1) + 9 * vc + 3 * z.length + 3 ≤ A := by
           have hle1 : vls.length + 3 ≤ vls.length + (c + 1) + 3 := by omega
           have hm : 20 * (vls.length + 3) * (w.length + 1) ≤
-              20 * (vls.length + (c + 1) + 3) * (w.length + 1) := by nlinarith
+              20 * (vls.length + (c + 1) + 3) * (w.length + 1) :=
+            Nat.mul_le_mul_right _ (Nat.mul_le_mul_left 20 hle1)
           dsimp only [A]; omega
         cases hpg : OracleCircuit.parseGate w with
         | none =>
@@ -1651,22 +1686,13 @@ private theorem sb_evalGatesLoop {k : Nat} {reg : Fin 14 → Fin k} (hinj : Func
             by_cases hgv : g.valid vc vls.length = true
             · rw [ite_eq_left_of_eq_true _ _ (eq_true hgv)] at hsg
               obtain ⟨s2, hs2, hs2_0, hs2_5, hs2_c, hs2_n⟩ := hsg
-              have hs2_1 : s2 (reg 1) = List.replicate vc true := by
-                rw [hs2_n (reg 1) (hinj.ne (by decide)) (hinj.ne (by decide))
-                  (fun j hj => hinj.ne (by intro h; have hv := congrArg Fin.val h; simp at hv; omega))]
-                exact hs1_1
-              have hs2_2 : s2 (reg 2) = List.replicate c true := by
-                rw [hs2_n (reg 2) (hinj.ne (by decide)) (hinj.ne (by decide))
-                  (fun j hj => hinj.ne (by intro h; have hv := congrArg Fin.val h; simp at hv; omega))]
-                exact hs1_2
-              have hs2_3 : s2 (reg 3) = s0 (reg 3) := by
-                rw [hs2_n (reg 3) (hinj.ne (by decide)) (hinj.ne (by decide))
-                  (fun j hj => hinj.ne (by intro h; have hv := congrArg Fin.val h; simp at hv; omega))]
-                exact hs1_3
-              have hs2_4 : s2 (reg 4) = z := by
-                rw [hs2_n (reg 4) (hinj.ne (by decide)) (hinj.ne (by decide))
-                  (fun j hj => hinj.ne (by intro h; have hv := congrArg Fin.val h; simp at hv; omega))]
-                exact hs1_4
+              have hnr : ∀ a : Fin 14, a.val < 5 → a.val ≠ 0 → s2 (reg a) = s1 (reg a) := fun a ha ha0 =>
+                hs2_n (reg a) (hinj.ne (Fin.ne_of_val_ne ha0)) (hinj.ne (Fin.ne_of_val_ne (by omega)))
+                  fun j hj => hinj.ne (Fin.ne_of_val_ne (by omega))
+              have hs2_1 : s2 (reg 1) = List.replicate vc true := (hnr 1 (by decide) (by decide)).trans hs1_1
+              have hs2_2 : s2 (reg 2) = List.replicate c true := (hnr 2 (by decide) (by decide)).trans hs1_2
+              have hs2_3 : s2 (reg 3) = s0 (reg 3) := (hnr 3 (by decide) (by decide)).trans hs1_3
+              have hs2_4 : s2 (reg 4) = z := (hnr 4 (by decide) (by decide)).trans hs1_4
               let vls' := vls ++ [g.eval emptyOracle z vls]
               have hvls' : vls'.length = vls.length + 1 := by simp [vls']
               have htail_le : tail.length ≤ w.length := parseGate_tail_le hpg
@@ -1679,7 +1705,8 @@ private theorem sb_evalGatesLoop {k : Nat} {reg : Fin 14 → Fin k} (hinj : Func
                 have hceq : vls.length + 1 + c + 3 = vls.length + (c + 1) + 3 := by omega
                 rw [hceq]
                 have hm : 20 * (vls.length + (c + 1) + 3) * (tail.length + 1) ≤
-                    20 * (vls.length + (c + 1) + 3) * (w.length + 1) := by nlinarith
+                    20 * (vls.length + (c + 1) + 3) * (w.length + 1) :=
+                  Nat.mul_le_mul_left _ (Nat.succ_le_succ htail_le)
                 dsimp only [A]; omega
               have hrec_le : (c + 1) * (20 * (vls'.length + c + 3) * (tail.length + 1) +
                   9 * vc + 3 * z.length + 5) ≤ (c + 1) * A :=
@@ -1687,7 +1714,7 @@ private theorem sb_evalGatesLoop {k : Nat} {reg : Fin 14 → Fin k} (hinj : Func
               simp only [evalGatesChecked, hpg, bind, Option.bind, hgv, ↓reduceIte]
               refine ⟨sf, sb_weaken (sb_loop_step estep hsf) ?_, ?_⟩
               · change _ ≤ (c + 1 + 1) * A
-                have heq : (c + 1 + 1) * A = A + (c + 1) * A := by ring
+                have heq : (c + 1 + 1) * A = A + (c + 1) * A := by rw [Nat.add_mul, Nat.one_mul, Nat.add_comm]
                 rw [heq]; omega
               · cases hegc : evalGatesChecked vc z c tail vls' with
                 | none => rw [hegc] at hprop; exact hprop
@@ -1760,8 +1787,8 @@ private theorem sb_evalPureWord {k : Nat} {reg : Fin 14 → Fin k} (hinj : Funct
           st' (reg 8) = [ConstructiveKarpLipton.evalPure c z] ∧
           (∀ j : Fin 14, 6 ≤ j.val → j.val ≠ 8 → st' (reg j) = []) ∧
           (∀ r, (∀ j : Fin 14, r ≠ reg j) → st' r = st r) := by
-  have h13 : st (reg 13) = [] := hclean 13 (by decide)
-  have hcube : (xs.length + 2) ^ 3 = xs.length ^ 3 + 6 * xs.length ^ 2 + 12 * xs.length + 8 := by ring
+  have h13 : st (reg 13) = [] := cp_clean hclean 13
+  have hcube := cp_cube_add_two xs.length
   cases hu1 : OracleCircuit.parseUnary xs with
   | none =>
       have hparse_none : OracleCircuit.parse xs = none := by
@@ -1771,7 +1798,7 @@ private theorem sb_evalPureWord {k : Nat} {reg : Fin 14 → Fin k} (hinj : Funct
         rw [h0, ← parseUnary_oracle_eq_sat, hu1]
       obtain ⟨s1, hs1, _⟩ := sb_parseUnary_none_reg hinj 0 1 13 st hpu_sat h13
       refine ⟨s1, sb_weaken (sb_seq2_1 hs1 (sb_ret (1 : Fin 2) s1)) ?_⟩
-      rw [h0]; nlinarith
+      rw [h0]; have := cp_le_cube_add_two xs.length; omega
   | some p1 =>
       obtain ⟨vc, t1⟩ := p1
       have hxs_eq : xs = SATCertificate.unary vc ++ t1 := OracleCircuit.parseUnary_sound xs vc t1 hu1
@@ -1793,12 +1820,9 @@ private theorem sb_evalPureWord {k : Nat} {reg : Fin 14 → Fin k} (hinj : Funct
             dsimp only [OracleCircuit.parse, OracleCircuit.parseRaw]
             rw [hu1]; dsimp only [bind, Option.bind]; rw [hu2]
           rw [hparse_none]; dsimp only
-          have hpu_sat : SATCertificate.parseUnary (s1 (reg 0)) = none := by
-            rw [hs1_0, ← parseUnary_oracle_eq_sat, hu2]
-          obtain ⟨s2, hs2, _⟩ := sb_parseUnary_none_reg hinj 0 2 13 s1 hpu_sat hs1_13
+          obtain ⟨s2, hs2, _⟩ := cp_parseUnary_none hinj 0 2 13 s1 hs1_0 hu2 hs1_13
           refine ⟨s2, sb_weaken (sb_seq2_0 e1 (sb_seq2_1 hs2 (sb_ret (1 : Fin 2) s2))) ?_⟩
-          rw [hs1_0]; have hle : vc + t1.length ≤ xs.length := by omega
-          nlinarith
+          have := cp_le_cube_add_two xs.length; omega
       | some p2 =>
           obtain ⟨ng, t2⟩ := p2
           have ht1_eq : t1 = SATCertificate.unary ng ++ t2 := OracleCircuit.parseUnary_sound t1 ng t2 hu2
@@ -1822,12 +1846,9 @@ private theorem sb_evalPureWord {k : Nat} {reg : Fin 14 → Fin k} (hinj : Funct
                 rw [hu1]; dsimp only [bind, Option.bind]; rw [hu2]
                 dsimp only [bind, Option.bind]; rw [hu3]
               rw [hparse_none]; dsimp only
-              have hpu_sat : SATCertificate.parseUnary (s2 (reg 0)) = none := by
-                rw [hs2_0, ← parseUnary_oracle_eq_sat, hu3]
-              obtain ⟨s3, hs3, _⟩ := sb_parseUnary_none_reg hinj 0 3 13 s2 hpu_sat hs2_13
+              obtain ⟨s3, hs3, _⟩ := cp_parseUnary_none hinj 0 3 13 s2 hs2_0 hu3 hs2_13
               refine ⟨s3, sb_weaken (sb_seq2_0 e1 (sb_seq2_0 e2 (sb_seq2_1 hs3 (sb_ret (1 : Fin 2) s3)))) ?_⟩
-              rw [hs2_0]; have hle : vc + ng + t2.length ≤ xs.length := by omega
-              nlinarith
+              have := cp_le_cube_add_two xs.length; omega
           | some p3 =>
               obtain ⟨outIdx, t3⟩ := p3
               have ht2_eq : t2 = SATCertificate.unary outIdx ++ t3 :=
@@ -1846,17 +1867,7 @@ private theorem sb_evalPureWord {k : Nat} {reg : Fin 14 → Fin k} (hinj : Funct
               have hs3_4 : s3 (reg 4) = z := by dsimp only [s3]; sb_reg_peel hinj; exact hs2_4
               have hs3_5 : s3 (reg 5) = [] := by dsimp only [s3]; sb_reg_peel hinj; exact hs2_5
               have hs3_c : RegsClean reg s3 := fun j hj => by
-                have hj0 : j.val ≠ 0 := by omega
-                have hj1 : j.val ≠ 1 := by omega
-                have hj2 : j.val ≠ 2 := by omega
-                have hj3 : j.val ≠ 3 := by omega
-                dsimp only [s3, s2, s1]
-                rw [sbUpd_ne _ (hinj.ne (Fin.ne_of_val_ne hj3)),
-                  sbUpd_ne _ (hinj.ne (Fin.ne_of_val_ne hj0)),
-                  sbUpd_ne _ (hinj.ne (Fin.ne_of_val_ne hj2)),
-                  sbUpd_ne _ (hinj.ne (Fin.ne_of_val_ne hj0)),
-                  sbUpd_ne _ (hinj.ne (Fin.ne_of_val_ne hj1)),
-                  sbUpd_ne _ (hinj.ne (Fin.ne_of_val_ne hj0))]
+                dsimp only [s3, s2, s1]; repeat rw [sbUpd_ne _ (hinj.ne (Fin.ne_of_val_ne (by omega)))]
                 exact hclean j hj
               obtain ⟨s4, hs4, hs4_prop⟩ := sb_evalGatesLoop hinj vc ng t3 z [] s3
                 hs3_0 hs3_1 hs3_2 hs3_4 hs3_5 hs3_c
@@ -1880,12 +1891,7 @@ private theorem sb_evalPureWord {k : Nat} {reg : Fin 14 → Fin k} (hinj : Funct
                   ((ng + 1) * (20 * (([] : Word).length + ng + 3) * (t3.length + 1) +
                     9 * vc + 3 * z.length + 5) + 2) + 5 ≤
                   35 * (xs.length + 2) ^ 3 + 15 * (xs.length + 1) * (z.length + 1) := by
-                have h3 : (xs.length + 1) * (20 * (xs.length + 2) * (xs.length + 1) +
-                    9 * xs.length + 3 * z.length + 5) ≤
-                    20 * (xs.length + 2) ^ 3 + 12 * (xs.length + 1) ^ 2 + 3 * (xs.length + 1) * (z.length + 1) := by
-                  nlinarith
-                have hvno : 4 * vc + 4 * ng + 4 * outIdx ≤ 4 * xs.length := by omega
-                nlinarith
+                have hs := cp_evalPure_step_le xs.length z.length; omega
               have heq_parse := evalGatesChecked_eq vc z ng t3 []
               cases hpg : OracleCircuit.parseGates ng t3 with
               | none =>
@@ -1993,14 +1999,7 @@ private theorem sb_evalPureWord {k : Nat} {reg : Fin 14 → Fin k} (hinj : Funct
                                   (t3.length + 1) + 9 * vc + 3 * z.length + 5) + 2) +
                                 (1 + (5 * outIdx + 3 * vals.length + 15 + 1)) ≤
                                 35 * (xs.length + 2) ^ 3 + 15 * (xs.length + 1) * (z.length + 1) := by
-                              have hvno : 4 * vc + 4 * ng + 4 * outIdx + 5 * outIdx + 3 * vals.length ≤
-                                  12 * xs.length := by omega
-                              have h3 : (xs.length + 1) * (20 * (xs.length + 2) * (xs.length + 1) +
-                                  9 * xs.length + 3 * z.length + 5) ≤
-                                  20 * (xs.length + 2) ^ 3 + 12 * (xs.length + 1) ^ 2 +
-                                    3 * (xs.length + 1) * (z.length + 1) := by
-                                nlinarith
-                              nlinarith
+                              have hs := cp_evalPure_step_le xs.length z.length; omega
                             exact Nat.le_trans (by omega) hsum_le
                           · dsimp only [s5]; sb_reg_peel hinj; exact hs4_0
                           · dsimp only [s5]; sb_reg_peel hinj; exact hs4_1
@@ -2029,14 +2028,7 @@ private theorem sb_evalPureWord {k : Nat} {reg : Fin 14 → Fin k} (hinj : Funct
                           let s5 := sbUpd s4 (reg 3) []
                           refine ⟨s5, sb_weaken (sb_seq2_0 e1 (sb_seq2_0 e2 (sb_seq2_0 e3
                               (sb_seq2_0 hs4 (sb_ifPop_empty hs4_0 (sb_seq2_1 egn (sb_ret (1 : Fin 2) s5))))))) ?_⟩
-                          have hvno : 4 * vc + 4 * ng + 4 * outIdx + 5 * outIdx + 3 * vals.length ≤
-                              12 * xs.length := by omega
-                          have h3 : (xs.length + 1) * (20 * (xs.length + 2) * (xs.length + 1) +
-                              9 * xs.length + 3 * z.length + 5) ≤
-                              20 * (xs.length + 2) ^ 3 + 12 * (xs.length + 1) ^ 2 +
-                                3 * (xs.length + 1) * (z.length + 1) := by
-                            nlinarith
-                          nlinarith
+                          have hs := cp_evalPure_step_le xs.length z.length; omega
                   · rw [ite_eq_right_of_eq_false _ _ (eq_false hall)] at heq_parse
                     rw [heq_parse] at hs4
                     have hparse_none : OracleCircuit.parse xs = none := by
@@ -2085,8 +2077,7 @@ theorem evalPure_inBM_P : InBM_P evalPurePacket := by
     let st0 : SBState 14 := fun i => if i.val = 0 then pkt else []
     have hst0 : ∀ i : Fin 14, i.val ≠ 0 → st0 i = [] := fun i hi => by
       dsimp only [st0]; exact ite_eq_right_iff.mpr fun h => absurd h hi
-    have hcube : (pkt.length + 2) ^ 3 =
-        pkt.length ^ 3 + 6 * pkt.length ^ 2 + 12 * pkt.length + 8 := by ring
+    have hcube := cp_cube_add_two pkt.length
     cases hunp : unpackPairProof pkt with
     | none =>
         simp only [evalPurePacket, hunp, Bool.false_eq_true, ↓reduceIte]
@@ -2094,7 +2085,7 @@ theorem evalPure_inBM_P : InBM_P evalPurePacket := by
           (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
           pkt st0 rfl (hst0 10 (by decide)) (hst0 4 (by decide)) (hst0 13 (by decide)) hunp
         refine ⟨st1, sb_weaken (sb_seq2_1 hsb1 (sb_ret (0 : Fin 2) st1)) ?_⟩
-        nlinarith
+        have := cp_le_cube_add_two pkt.length; omega
     | some p =>
         obtain ⟨xs, z⟩ := p
         have hpkt_eq : pkt = pairProof xs z := unpackPairProof_sound hunp
@@ -2139,9 +2130,13 @@ theorem evalPure_inBM_P : InBM_P evalPurePacket := by
             (35 * (xs.length + 2) ^ 3 + 15 * (xs.length + 1) * (z.length + 1) + 2) ≤
             55 * (pkt.length + 2) ^ 3 := by
           have h1 : (xs.length + 2) ^ 3 ≤ (pkt.length + 2) ^ 3 := Nat.pow_le_pow_left (by omega) 3
-          have h2 : (xs.length + 1) * (z.length + 1) ≤ (pkt.length + 2) ^ 2 := by nlinarith
-          have h3 : (pkt.length + 2) ^ 2 ≤ (pkt.length + 2) ^ 3 := by nlinarith
-          nlinarith
+          have h2 : (xs.length + 1) * (z.length + 1) ≤ (pkt.length + 2) ^ 2 := by
+            rw [Nat.pow_two]; exact Nat.mul_le_mul (by omega) (by omega)
+          have h3 : (pkt.length + 2) ^ 2 ≤ (pkt.length + 2) ^ 3 :=
+            Nat.pow_le_pow_right (by omega) (by decide)
+          have h2' : 15 * (xs.length + 1) * (z.length + 1) ≤ 15 * (pkt.length + 2) ^ 3 := by
+            rw [Nat.mul_assoc 15]; exact Nat.mul_le_mul_left 15 (h2.trans h3)
+          have h4 := cp_le_cube_add_two pkt.length; omega
         cases hpc : OracleCircuit.parse xs with
         | none =>
             rw [hpc] at hepw; dsimp only at hepw
@@ -2668,27 +2663,28 @@ private theorem sb_computesTableStep {k : Nat} {reg : Fin 20 → Fin k}
     exact hg mOnes.length i
   have hprod_M : (xs.length + 1) * ((natToWordLSB mOnes.length i).reverse.length + 1) ≤ M ^ 3 := by
     rw [List.length_reverse, hm_len]
-    have hsq : (xs.length + 1) * (mOnes.length + 1) ≤ M ^ 2 := by dsimp only [M]; nlinarith
-    have hm23 : M ^ 2 ≤ M ^ 3 := by dsimp only [M]; nlinarith
+    have hsq : (xs.length + 1) * (mOnes.length + 1) ≤ M ^ 2 := by
+      rw [Nat.pow_two]; exact Nat.mul_le_mul (by dsimp only [M]; omega) (by dsimp only [M]; omega)
+    have hm23 : M ^ 2 ≤ M ^ 3 := Nat.pow_le_pow_right (by dsimp only [M]; omega) (by decide)
     omega
   have e1 := sb_copyWord (hinj.ne (by decide : (18 : Fin 20) ≠ 0))
     (hinj.ne (by decide : (18 : Fin 20) ≠ 13)) (hinj.ne (by decide : (0 : Fin 20) ≠ 13))
     st (h013 13)
   let s1 := sbUpd st (reg 0) (st (reg 18) ++ st (reg 0))
   have hs1_13 : s1 (reg 13) = [] := by
-    dsimp only [s1]; rw [sbUpd_ne _ (hinj.ne (by decide : (13 : Fin 20) ≠ 0))]; exact h013 13
+    dsimp only [s1]; rw [sbUpd_ne _ (hinj.ne (by decide))]; exact h013 13
   have hs1_16 : s1 (reg 16) = natToWordLSB mOnes.length i := by
-    dsimp only [s1]; rw [sbUpd_ne _ (hinj.ne (by decide : (16 : Fin 20) ≠ 0))]; exact h16
+    dsimp only [s1]; rw [sbUpd_ne _ (hinj.ne (by decide))]; exact h16
   have hs1_17 : s1 (reg 17) = [] := by
-    dsimp only [s1]; rw [sbUpd_ne _ (hinj.ne (by decide : (17 : Fin 20) ≠ 0))]; exact h17
+    dsimp only [s1]; rw [sbUpd_ne _ (hinj.ne (by decide))]; exact h17
   have e2 := sb_copyWord (hinj.ne (by decide : (16 : Fin 20) ≠ 17))
     (hinj.ne (by decide : (16 : Fin 20) ≠ 13)) (hinj.ne (by decide : (17 : Fin 20) ≠ 13))
     s1 hs1_13
   let s2 := sbUpd s1 (reg 17) (s1 (reg 16) ++ s1 (reg 17))
   have hs2_4 : s2 (reg 4) = [] := by
     dsimp only [s2, s1]
-    rw [sbUpd_ne _ (hinj.ne (by decide : (4 : Fin 20) ≠ 17)),
-      sbUpd_ne _ (hinj.ne (by decide : (4 : Fin 20) ≠ 0))]
+    rw [sbUpd_ne _ (hinj.ne (by decide)),
+      sbUpd_ne _ (hinj.ne (by decide))]
     exact h013 4
   have e3 := sb_revInto (hinj.ne (by decide : (17 : Fin 20) ≠ 4)) s2
   let s3 := sbUpd (sbUpd s2 (reg 17) []) (reg 4) ((s2 (reg 17)).reverse ++ s2 (reg 4))
@@ -2708,9 +2704,9 @@ private theorem sb_computesTableStep {k : Nat} {reg : Fin 20 → Fin k}
     change s3 (reg 0) = xs
     have h0 : st (reg 0) = [] := h013 0
     dsimp only [s3, s2, s1]
-    rw [sbUpd_ne _ (hinj.ne (by decide : (0 : Fin 20) ≠ 4)),
-      sbUpd_ne _ (hinj.ne (by decide : (0 : Fin 20) ≠ 17)),
-      sbUpd_ne _ (hinj.ne (by decide : (0 : Fin 20) ≠ 17)),
+    rw [sbUpd_ne _ (hinj.ne (by decide)),
+      sbUpd_ne _ (hinj.ne (by decide)),
+      sbUpd_ne _ (hinj.ne (by decide)),
       sbUpd_self, h18, h0, List.append_nil]
   have hs3_c : RegsClean reg14 s3 := fun j hj => hs3_zero j (by omega) (by omega)
   have hep := sb_evalPureWord hinj14 xs (natToWordLSB mOnes.length i).reverse s3
@@ -2723,12 +2719,12 @@ private theorem sb_computesTableStep {k : Nat} {reg : Fin 20 → Fin k}
   have hs3_above : ∀ a : Fin 20, 14 ≤ a.val → a.val ≠ 17 → s3 (reg a) = st (reg a) := by
     intro a ha ha17
     dsimp only [s3, s2, s1]
-    rw [sbUpd_ne _ (hinj.ne (by intro h; have := congrArg Fin.val h; simp at this; omega)),
+    rw [sbUpd_ne _ (hinj.ne (Fin.ne_of_val_ne (by omega))),
       sbUpd_ne _ (hinj.ne (by intro h; have := congrArg Fin.val h; simp at this; exact ha17 this)),
       sbUpd_ne _ (hinj.ne (by intro h; have := congrArg Fin.val h; simp at this; exact ha17 this)),
-      sbUpd_ne _ (hinj.ne (by intro h; have := congrArg Fin.val h; simp at this; omega))]
+      sbUpd_ne _ (hinj.ne (Fin.ne_of_val_ne (by omega)))]
   have hs3_17 : s3 (reg 17) = [] := by
-    dsimp only [s3]; rw [sbUpd_ne _ (hinj.ne (by decide : (17 : Fin 20) ≠ 4)), sbUpd_self]
+    dsimp only [s3]; rw [sbUpd_ne _ (hinj.ne (by decide)), sbUpd_self]
   cases hpc : OracleCircuit.parse xs with
   | none =>
       rw [hpc] at hep; dsimp only at hep
@@ -2740,10 +2736,8 @@ private theorem sb_computesTableStep {k : Nat} {reg : Fin 20 → Fin k}
         s4 (reg 12), sbUpd_self _ _ _⟩
       rw [hs18_len, hs1_16_len, hs2_17_len]
       have hlin : 7 * xs.length + 10 * mOnes.length + 14 ≤ 10 * M := by dsimp only [M]; omega
-      have hM3_eq : M ^ 3 = M * M ^ 2 := by ring
       have hM_le : 10 * M ≤ 10 * M ^ 3 := by
-        have hm13 : M ≤ M ^ 3 := by nlinarith [hM2, hM3_eq]
-        omega
+        have hm13 := cp_four_mul_le_cube hM2; omega
       dsimp only [bd]; change _ ≤ 65 * M ^ 3; linarith [hlin, hM_le, hcube_M, hprod_M, hM3]
   | some c =>
       rw [hpc] at hep; dsimp only at hep
@@ -2767,33 +2761,33 @@ private theorem sb_computesTableStep {k : Nat} {reg : Fin 20 → Fin k}
       let s5 := sbUpd s4 (reg 4) []
       have hs5_5 : s5 (reg 5) = OracleCircuit.evalGates emptyOracle
           (natToWordLSB mOnes.length i).reverse c.gates [] := by
-        dsimp only [s5]; rw [sbUpd_ne _ (hinj.ne (by decide : (5 : Fin 20) ≠ 4))]; exact hs4_5
+        dsimp only [s5]; rw [sbUpd_ne _ (hinj.ne (by decide))]; exact hs4_5
       have e5 := sb_clear (reg 5) s5
       let s6 := sbUpd s5 (reg 5) []
       have hs6_13 : s6 (reg 13) = [] := by
-        dsimp only [s6, s5]; repeat rw [sbUpd_ne _ (hinj.ne (by decide))]
+        dsimp only [s6, s5]; sb_reg_peel hinj
         exact hs4_c 13 (by decide) (by decide)
       have hs6_19 : s6 (reg 19) = mOnes := by
-        dsimp only [s6, s5]; repeat rw [sbUpd_ne _ (hinj.ne (by decide))]
+        dsimp only [s6, s5]; sb_reg_peel hinj
         exact hs4_19
       have hs6_17 : s6 (reg 17) = [] := by
-        dsimp only [s6, s5]; repeat rw [sbUpd_ne _ (hinj.ne (by decide))]
+        dsimp only [s6, s5]; sb_reg_peel hinj
         exact hs4_17
       have e6 := sb_copyWord (hinj.ne (by decide : (19 : Fin 20) ≠ 17))
         (hinj.ne (by decide : (19 : Fin 20) ≠ 13)) (hinj.ne (by decide : (17 : Fin 20) ≠ 13)) s6 hs6_13
       let s7 := sbUpd s6 (reg 17) (s6 (reg 19) ++ s6 (reg 17))
       have hs7_1 : s7 (reg 1) = List.replicate c.varCount true := by
         dsimp only [s7, s6, s5]
-        rw [sbUpd_ne _ (hinj.ne (by decide : (1 : Fin 20) ≠ 17)),
-          sbUpd_ne _ (hinj.ne (by decide : (1 : Fin 20) ≠ 5)),
-          sbUpd_ne _ (hinj.ne (by decide : (1 : Fin 20) ≠ 4))]
+        rw [sbUpd_ne _ (hinj.ne (by decide)),
+          sbUpd_ne _ (hinj.ne (by decide)),
+          sbUpd_ne _ (hinj.ne (by decide))]
         exact hs4_1
       have hs7_17 : s7 (reg 17) = mOnes := by dsimp only [s7]; rw [sbUpd_self, hs6_19, hs6_17, List.append_nil]
       have hs7_12 : s7 (reg 12) = [] := by
         dsimp only [s7, s6, s5]
-        rw [sbUpd_ne _ (hinj.ne (by decide : (12 : Fin 20) ≠ 17)),
-          sbUpd_ne _ (hinj.ne (by decide : (12 : Fin 20) ≠ 5)),
-          sbUpd_ne _ (hinj.ne (by decide : (12 : Fin 20) ≠ 4))]
+        rw [sbUpd_ne _ (hinj.ne (by decide)),
+          sbUpd_ne _ (hinj.ne (by decide)),
+          sbUpd_ne _ (hinj.ne (by decide))]
         exact hs4_c 12 (by decide) (by decide)
       have e7 := sb_eqLen (hinj.ne (by decide : (1 : Fin 20) ≠ 17))
         (hinj.ne (by decide : (1 : Fin 20) ≠ 12)) (hinj.ne (by decide : (17 : Fin 20) ≠ 12))
@@ -2818,8 +2812,7 @@ private theorem sb_computesTableStep {k : Nat} {reg : Fin 20 → Fin k}
             21 * M := by
           have : M = xs.length + mOnes.length + 2 := rfl
           omega
-        have hM3_eq : M ^ 3 = M * M ^ 2 := by ring
-        have hM4 : 4 * M ≤ M ^ 3 := by nlinarith only [hM2, hM3_eq]
+        have hM4 := cp_four_mul_le_cube hM2
         have hlin3 : 21 * M ≤ 6 * M ^ 3 := by omega
         linarith only [hlin, hlin3, hcube_M, hprod_M]
       by_cases hvc : c.varCount = mOnes.length
@@ -2828,31 +2821,16 @@ private theorem sb_computesTableStep {k : Nat} {reg : Fin 20 → Fin k}
           simpa [hs7_1_len, hs7_17_len, hvc] using e7
         have hs8_13 : s8 (reg 13) = [] := by
           dsimp only [s8, s7, s6, s5]
-          rw [sbUpd_ne _ (hinj.ne (by decide : (13 : Fin 20) ≠ 12)),
-            sbUpd_ne _ (hinj.ne (by decide : (13 : Fin 20) ≠ 17)),
-            sbUpd_ne _ (hinj.ne (by decide : (13 : Fin 20) ≠ 1)),
-            sbUpd_ne _ (hinj.ne (by decide : (13 : Fin 20) ≠ 17)),
-            sbUpd_ne _ (hinj.ne (by decide : (13 : Fin 20) ≠ 5)),
-            sbUpd_ne _ (hinj.ne (by decide : (13 : Fin 20) ≠ 4))]
+          sb_reg_peel hinj
           exact hs4_c 13 (by decide) (by decide)
         have hs8_8 : s8 (reg 8) = [ConstructiveKarpLipton.evalPure c
             (natToWordLSB mOnes.length i).reverse] := by
           dsimp only [s8, s7, s6, s5]
-          rw [sbUpd_ne _ (hinj.ne (by decide : (8 : Fin 20) ≠ 12)),
-            sbUpd_ne _ (hinj.ne (by decide : (8 : Fin 20) ≠ 17)),
-            sbUpd_ne _ (hinj.ne (by decide : (8 : Fin 20) ≠ 1)),
-            sbUpd_ne _ (hinj.ne (by decide : (8 : Fin 20) ≠ 17)),
-            sbUpd_ne _ (hinj.ne (by decide : (8 : Fin 20) ≠ 5)),
-            sbUpd_ne _ (hinj.ne (by decide : (8 : Fin 20) ≠ 4))]
+          sb_reg_peel hinj
           exact hs4_8
         have hs8_15 : s8 (reg 15) = [b] := by
           dsimp only [s8, s7, s6, s5]
-          rw [sbUpd_ne _ (hinj.ne (by decide : (15 : Fin 20) ≠ 12)),
-            sbUpd_ne _ (hinj.ne (by decide : (15 : Fin 20) ≠ 17)),
-            sbUpd_ne _ (hinj.ne (by decide : (15 : Fin 20) ≠ 1)),
-            sbUpd_ne _ (hinj.ne (by decide : (15 : Fin 20) ≠ 17)),
-            sbUpd_ne _ (hinj.ne (by decide : (15 : Fin 20) ≠ 5)),
-            sbUpd_ne _ (hinj.ne (by decide : (15 : Fin 20) ≠ 4))]
+          sb_reg_peel hinj
           exact hs4_15
         have hs8_013 : ∀ j : Fin 14, j.val ≠ 8 → s8 (reg (Fin.castLE (by decide) j)) = [] := by
           intro j hj8
@@ -2902,15 +2880,15 @@ private theorem sb_computesTableStep {k : Nat} {reg : Fin 20 → Fin k}
           let s9 := sbUpd s8 (reg 8) []
           let s10 := sbUpd s9 (reg 15) []
           have hs9_15 : s9 (reg 15) = [b] := by
-            dsimp only [s9]; rw [sbUpd_ne _ (hinj.ne (by decide : (15 : Fin 20) ≠ 8))]; exact hs8_15
+            dsimp only [s9]; rw [sbUpd_ne _ (hinj.ne (by decide))]; exact hs8_15
           have hs10_13 : s10 (reg 13) = [] := by
             dsimp only [s10, s9]
-            rw [sbUpd_ne _ (hinj.ne (by decide : (13 : Fin 20) ≠ 15)),
-              sbUpd_ne _ (hinj.ne (by decide : (13 : Fin 20) ≠ 8))]
+            rw [sbUpd_ne _ (hinj.ne (by decide)),
+              sbUpd_ne _ (hinj.ne (by decide))]
             exact hs8_13
           have hs10_16 : s10 (reg 16) = natToWordLSB mOnes.length i := by
             dsimp only [s10, s9, s8, s7, s6, s5]
-            repeat rw [sbUpd_ne _ (hinj.ne (by decide))]
+            sb_reg_peel hinj
             exact hs4_16
           let s11_inc := sbUpd s10 (reg 16) (natToWordLSB mOnes.length (i + 1))
           have hs11_pres : (∀ j : Fin 14, s11_inc (reg (Fin.castLE (by decide) j)) = []) ∧
@@ -2930,21 +2908,21 @@ private theorem sb_computesTableStep {k : Nat} {reg : Fin 20 → Fin k}
                       intro h; have := congrArg Fin.val h; exact hj8 this))]
                 exact hs8_013 j hj8
             · dsimp only [s11_inc, s10, s9, s8, s7, s6, s5]
-              repeat rw [sbUpd_ne _ (hinj.ne (by decide))]
+              sb_reg_peel hinj
               exact hs4_14
-            · dsimp only [s11_inc]; rw [sbUpd_ne _ (hinj.ne (by decide : (15 : Fin 20) ≠ 16))]
+            · dsimp only [s11_inc]; rw [sbUpd_ne _ (hinj.ne (by decide))]
               exact sbUpd_self _ _ _
             · dsimp only [s11_inc, s10, s9, s8, s7, s6, s5]
-              rw [sbUpd_ne _ (hinj.ne (by decide : (17 : Fin 20) ≠ 16)),
-                sbUpd_ne _ (hinj.ne (by decide : (17 : Fin 20) ≠ 15)),
-                sbUpd_ne _ (hinj.ne (by decide : (17 : Fin 20) ≠ 8)),
-                sbUpd_ne _ (hinj.ne (by decide : (17 : Fin 20) ≠ 12)),
+              rw [sbUpd_ne _ (hinj.ne (by decide)),
+                sbUpd_ne _ (hinj.ne (by decide)),
+                sbUpd_ne _ (hinj.ne (by decide)),
+                sbUpd_ne _ (hinj.ne (by decide)),
                 sbUpd_self]
             · dsimp only [s11_inc, s10, s9, s8, s7, s6, s5]
-              repeat rw [sbUpd_ne _ (hinj.ne (by decide))]
+              sb_reg_peel hinj
               exact hs4_18
             · dsimp only [s11_inc, s10, s9, s8, s7, s6, s5]
-              repeat rw [sbUpd_ne _ (hinj.ne (by decide))]
+              sb_reg_peel hinj
               exact hs4_19
           cases hev : ConstructiveKarpLipton.evalPure c (natToWordLSB mOnes.length i).reverse <;>
             rw [hev] at hs8_8 <;> cases b
@@ -2975,8 +2953,7 @@ private theorem sb_computesTableStep {k : Nat} {reg : Fin 20 → Fin k}
           have hlin7 : 7 * mOnes.length + 10 ≤ 7 * M := by
             have : M = xs.length + mOnes.length + 2 := rfl; omega
           have h7M3 : 7 * M ≤ 2 * M ^ 3 := by
-            have hM3_eq : M ^ 3 = M * M ^ 2 := by ring
-            have : 4 * M ≤ M ^ 3 := by nlinarith only [hM2, hM3_eq]
+            have := cp_four_mul_le_cube hM2
             omega
           dsimp only [bd]; change _ ≤ 65 * M ^ 3
           linarith only [hcost_pre, hlin7, h7M3]
@@ -3038,7 +3015,7 @@ private theorem sb_computesTableCore {k : Nat} {reg : Fin 20 → Fin k}
     (hinj.ne (by decide : (14 : Fin 20) ≠ 13)) (hinj.ne (by decide : (17 : Fin 20) ≠ 13)) s1 hs1_13
   let s2 := sbUpd s1 (reg 17) (List.replicate (s1 (reg 14)).length true ++ s1 (reg 17))
   have hs2_15 : s2 (reg 15) = mOnes := by
-    dsimp only [s2, s1]; repeat rw [sbUpd_ne _ (hinj.ne (by decide))]
+    dsimp only [s2, s1]; sb_reg_peel hinj
     exact h15
   have hs2_17_len : (s2 (reg 17)).length = T.length := by
     dsimp only [s2]; rw [sbUpd_self, List.length_append, List.length_replicate, hs1_14]
@@ -3049,9 +3026,9 @@ private theorem sb_computesTableCore {k : Nat} {reg : Fin 20 → Fin k}
     (hinj.ne (by decide : (15 : Fin 20) ≠ 13)) (hinj.ne (by decide : (15 : Fin 20) ≠ 12))
     (hinj.ne (by decide : (17 : Fin 20) ≠ 13)) (hinj.ne (by decide : (17 : Fin 20) ≠ 12))
     (hinj.ne (by decide : (13 : Fin 20) ≠ 12)) s2
-    (by dsimp only [s2, s1]; repeat rw [sbUpd_ne _ (hinj.ne (by decide))]
+    (by dsimp only [s2, s1]; sb_reg_peel hinj
         exact hclr 13 (by decide) (by decide) (by decide))
-    (by dsimp only [s2, s1]; repeat rw [sbUpd_ne _ (hinj.ne (by decide))]
+    (by dsimp only [s2, s1]; sb_reg_peel hinj
         exact hclr 12 (by decide) (by decide) (by decide))
   obtain ⟨s3, hs3_sb, hs3_15, hs3_17, hs3_13, hs3_12, hs3_n⟩ := e3
   rw [hs2_15, hs2_17_len] at hs3_sb
@@ -3064,11 +3041,11 @@ private theorem sb_computesTableCore {k : Nat} {reg : Fin 20 → Fin k}
     have hm_le_T : mOnes.length ≤ T.length := by rw [hpow]; exact Nat.le_of_lt Nat.lt_two_pow_self
     have hs3_0 : s3 (reg 0) = xs := by
       rw [hs3_n _ (hinj.ne (by decide)) (hinj.ne (by decide)) (hinj.ne (by decide)) (hinj.ne (by decide))]
-      dsimp only [s2, s1]; repeat rw [sbUpd_ne _ (hinj.ne (by decide))]
+      dsimp only [s2, s1]; sb_reg_peel hinj
       exact h0
     have hs3_18 : s3 (reg 18) = [] := by
       rw [hs3_n _ (hinj.ne (by decide)) (hinj.ne (by decide)) (hinj.ne (by decide)) (hinj.ne (by decide))]
-      dsimp only [s2, s1]; repeat rw [sbUpd_ne _ (hinj.ne (by decide))]
+      dsimp only [s2, s1]; sb_reg_peel hinj
       exact hclr 18 (by decide) (by decide) (by decide)
     have e4 := sb_copyWord (hinj.ne (by decide : (0 : Fin 20) ≠ 18))
       (hinj.ne (by decide : (0 : Fin 20) ≠ 13)) (hinj.ne (by decide : (18 : Fin 20) ≠ 13)) s3 hs3_13
@@ -3076,15 +3053,15 @@ private theorem sb_computesTableCore {k : Nat} {reg : Fin 20 → Fin k}
     have e5 := sb_clear (reg 0) s4
     let s5 := sbUpd s4 (reg 0) []
     have hs5_13 : s5 (reg 13) = [] := by
-      dsimp only [s5, s4]; repeat rw [sbUpd_ne _ (hinj.ne (by decide))]
+      dsimp only [s5, s4]; sb_reg_peel hinj
       exact hs3_13
     have hs5_16 : s5 (reg 16) = [] := by
-      dsimp only [s5, s4]; repeat rw [sbUpd_ne _ (hinj.ne (by decide))]
+      dsimp only [s5, s4]; sb_reg_peel hinj
       rw [hs3_n _ (hinj.ne (by decide)) (hinj.ne (by decide)) (hinj.ne (by decide)) (hinj.ne (by decide))]
-      dsimp only [s2, s1]; repeat rw [sbUpd_ne _ (hinj.ne (by decide))]
+      dsimp only [s2, s1]; sb_reg_peel hinj
       exact hclr 16 (by decide) (by decide) (by decide)
     have hs5_19 : s5 (reg 19) = mOnes := by
-      dsimp only [s5, s4]; repeat rw [sbUpd_ne _ (hinj.ne (by decide))]
+      dsimp only [s5, s4]; sb_reg_peel hinj
       rw [hs3_n _ (hinj.ne (by decide)) (hinj.ne (by decide)) (hinj.ne (by decide)) (hinj.ne (by decide))]
       dsimp only [s2, s1]; rw [sbUpd_ne _ (hinj.ne (by decide)), sbUpd_self, h15,
         hclr 19 (by decide) (by decide) (by decide), List.append_nil]
@@ -3121,21 +3098,21 @@ private theorem sb_computesTableCore {k : Nat} {reg : Fin 20 → Fin k}
           let sa2 := sbUpd sa1 (reg 15) (b :: sa1 (reg 15))
           have hsa2_013 : ∀ j : Fin 14, sa2 (reg (Fin.castLE (by decide) j)) = [] := fun j => by
             dsimp only [sa2, sa1]; have hj := j.isLt
-            rw [sbUpd_ne _ (hinj.ne (by intro h; have := congrArg Fin.val h; simp at this; omega)),
-              sbUpd_ne _ (hinj.ne (by intro h; have := congrArg Fin.val h; simp at this; omega))]
+            rw [sbUpd_ne _ (hinj.ne (cp_cast_ne (by omega))),
+              sbUpd_ne _ (hinj.ne (cp_cast_ne (by omega)))]
             exact ha0 j
           have hsa2_14 : sa2 (reg 14) = rem' := by
-            dsimp only [sa2, sa1]; rw [sbUpd_ne _ (hinj.ne (by decide : (14 : Fin 20) ≠ 15)), sbUpd_self]
+            dsimp only [sa2, sa1]; rw [sbUpd_ne _ (hinj.ne (by decide)), sbUpd_self]
           have hsa2_15 : sa2 (reg 15) = [b] := by
-            dsimp only [sa2, sa1]; rw [sbUpd_self, sbUpd_ne _ (hinj.ne (by decide : (15 : Fin 20) ≠ 14)), ha15]
+            dsimp only [sa2, sa1]; rw [sbUpd_self, sbUpd_ne _ (hinj.ne (by decide)), ha15]
           have hsa2_16 : sa2 (reg 16) = natToWordLSB mOnes.length i := by
-            dsimp only [sa2, sa1]; (repeat rw [sbUpd_ne _ (hinj.ne (by decide))]); exact ha16
+            dsimp only [sa2, sa1]; sb_reg_peel hinj; exact ha16
           have hsa2_17 : sa2 (reg 17) = [] := by
-            dsimp only [sa2, sa1]; (repeat rw [sbUpd_ne _ (hinj.ne (by decide))]); exact ha17
+            dsimp only [sa2, sa1]; sb_reg_peel hinj; exact ha17
           have hsa2_18 : sa2 (reg 18) = xs := by
-            dsimp only [sa2, sa1]; (repeat rw [sbUpd_ne _ (hinj.ne (by decide))]); exact ha18
+            dsimp only [sa2, sa1]; sb_reg_peel hinj; exact ha18
           have hsa2_19 : sa2 (reg 19) = mOnes := by
-            dsimp only [sa2, sa1]; (repeat rw [sbUpd_ne _ (hinj.ne (by decide))]); exact ha19
+            dsimp only [sa2, sa1]; sb_reg_peel hinj; exact ha19
           have hstep := sb_computesTableStep hinj xs mOnes rem' i b sa2
             hsa2_013 hsa2_14 hsa2_15 hsa2_16 hsa2_17 hsa2_18 hsa2_19
           have hbody_wrap : ∀ {q : Fin 2} {st' : SBState k} {b0 : Nat},
@@ -3161,7 +3138,8 @@ private theorem sb_computesTableCore {k : Nat} {reg : Fin 20 → Fin k}
                 · simp only [List.length_cons]
                   have he : (rem'.length + 1 + 1) * (65 * (xs.length + mOnes.length + 2) ^ 3 + 2) =
                       65 * (xs.length + mOnes.length + 2) ^ 3 + 2 +
-                      (rem'.length + 1) * (65 * (xs.length + mOnes.length + 2) ^ 3 + 2) := by ring
+                      (rem'.length + 1) * (65 * (xs.length + mOnes.length + 2) ^ 3 + 2) := by
+                    rw [Nat.add_mul (rem'.length + 1) 1, Nat.one_mul, Nat.add_comm]
                   omega
                 · cases rem' with
                   | nil => simp [remMatches, hcnd.1, hcnd.2, hsf12]
@@ -3188,42 +3166,38 @@ private theorem sb_computesTableCore {k : Nat} {reg : Fin 20 → Fin k}
       intro j
       dsimp only [s6, s5, s4]
       have hj := j.isLt
-      rw [sbUpd_ne _ (hinj.ne (by intro h; have := congrArg Fin.val h; simp at this; omega))]
+      rw [sbUpd_ne _ (hinj.ne (cp_cast_ne (by omega)))]
       by_cases hj0 : j.val = 0
       · have hj' : (Fin.castLE (by decide : 14 ≤ 20) j : Fin 20) = 0 := Fin.ext hj0
         rw [hj']; exact sbUpd_self _ _ _
-      · rw [sbUpd_ne _ (hinj.ne (by intro h; have hv := congrArg Fin.val h; exact hj0 hv))]
-        rw [sbUpd_ne _ (hinj.ne (by intro h; have := congrArg Fin.val h; simp at this; omega))]
+      · rw [sbUpd_ne _ (hinj.ne (cp_cast_ne hj0)), sbUpd_ne _ (hinj.ne (cp_cast_ne (by omega)))]
         by_cases hj12 : j.val = 12
         · have hj' : (Fin.castLE (by decide : 14 ≤ 20) j : Fin 20) = 12 := Fin.ext hj12
           rw [hj']; exact hs3_12
         · by_cases hj13 : j.val = 13
           · have hj' : (Fin.castLE (by decide : 14 ≤ 20) j : Fin 20) = 13 := Fin.ext hj13
             rw [hj']; exact hs3_13
-          · rw [hs3_n _ (hinj.ne (by intro h; have := congrArg Fin.val h; simp at this; omega))
-              (hinj.ne (by intro h; have := congrArg Fin.val h; simp at this; omega))
-              (hinj.ne (by intro h; have hv := congrArg Fin.val h; exact hj13 hv))
-              (hinj.ne (by intro h; have hv := congrArg Fin.val h; exact hj12 hv))]
+          · rw [hs3_n _ (hinj.ne (cp_cast_ne (by omega))) (hinj.ne (cp_cast_ne (by omega)))
+              (hinj.ne (cp_cast_ne hj13)) (hinj.ne (cp_cast_ne hj12))]
             dsimp only [s2, s1]
-            rw [sbUpd_ne _ (hinj.ne (by intro h; have := congrArg Fin.val h; simp at this; omega)),
-              sbUpd_ne _ (hinj.ne (by intro h; have := congrArg Fin.val h; simp at this; omega))]
+            rw [sbUpd_ne _ (hinj.ne (cp_cast_ne (by omega))), sbUpd_ne _ (hinj.ne (cp_cast_ne (by omega)))]
             exact hclr (Fin.castLE (by decide) j) hj0
               (by intro h; simp at h; omega) (by intro h; simp at h; omega)
     have hs6_14 : s6 (reg 14) = T := by
-      dsimp only [s6, s5, s4]; repeat rw [sbUpd_ne _ (hinj.ne (by decide))]
+      dsimp only [s6, s5, s4]; sb_reg_peel hinj
       rw [hs3_n _ (hinj.ne (by decide)) (hinj.ne (by decide)) (hinj.ne (by decide)) (hinj.ne (by decide))]
       dsimp only [s2]; rw [sbUpd_ne _ (hinj.ne (by decide))]; exact hs1_14
     have hs6_15 : s6 (reg 15) = [] := by
-      dsimp only [s6, s5, s4]; (repeat rw [sbUpd_ne _ (hinj.ne (by decide))]); exact hs3_15
+      dsimp only [s6, s5, s4]; sb_reg_peel hinj; exact hs3_15
     have hs6_16 : s6 (reg 16) = natToWordLSB mOnes.length 0 := by
       dsimp only [s6]; rw [sbUpd_self, hs5_16, hs5_19, List.append_nil, natToWordLSB_zero]
     have hs6_17 : s6 (reg 17) = [] := by
-      dsimp only [s6, s5, s4]; (repeat rw [sbUpd_ne _ (hinj.ne (by decide))]); exact hs3_17
+      dsimp only [s6, s5, s4]; sb_reg_peel hinj; exact hs3_17
     have hs6_18 : s6 (reg 18) = xs := by
-      dsimp only [s6, s5, s4]; repeat rw [sbUpd_ne _ (hinj.ne (by decide))]
-      rw [sbUpd_self, hs3_0, hs3_18, List.append_nil]
+      dsimp only [s6, s5, s4]; sb_reg_peel hinj
+      rw [hs3_0, hs3_18, List.append_nil]
     have hs6_19 : s6 (reg 19) = mOnes := by
-      dsimp only [s6, s5, s4]; repeat rw [sbUpd_ne _ (hinj.ne (by decide))]
+      dsimp only [s6, s5, s4]; sb_reg_peel hinj
       rw [hs3_n _ (hinj.ne (by decide)) (hinj.ne (by decide)) (hinj.ne (by decide)) (hinj.ne (by decide))]
       dsimp only [s2, s1]; rw [sbUpd_ne _ (hinj.ne (by decide)), sbUpd_self, h15,
         hclr 19 (by decide) (by decide) (by decide), List.append_nil]
@@ -3236,7 +3210,7 @@ private theorem sb_computesTableCore {k : Nat} {reg : Fin 20 → Fin k}
             ((T.length + 1) * (65 * (xs.length + mOnes.length + 2) ^ 3 + 2) + (1 + 1)))))) ≤ bd := by
       rw [h15, hs1_14, hs3_0, hs5_19]
       have hs4_0_len : (s4 (reg 0)).length = xs.length := by
-        dsimp only [s4]; rw [sbUpd_ne _ (hinj.ne (by decide : (0 : Fin 20) ≠ 18)), hs3_0]
+        dsimp only [s4]; rw [sbUpd_ne _ (hinj.ne (by decide)), hs3_0]
       rw [hs4_0_len]
       have hloop_bd : (T.length + 1) * (65 * (xs.length + mOnes.length + 2) ^ 3 + 2) ≤
           65 * P ^ 4 + 2 * P := by
@@ -3245,17 +3219,21 @@ private theorem sb_computesTableCore {k : Nat} {reg : Fin 20 → Fin k}
         have hm1 : (T.length + 1) * (65 * (xs.length + mOnes.length + 2) ^ 3) ≤ P * (65 * P ^ 3) :=
           Nat.mul_le_mul h1 (Nat.mul_le_mul_left 65 (Nat.pow_le_pow_left h2 3))
         have hm2 : (T.length + 1) * 2 ≤ P * 2 := Nat.mul_le_mul_right 2 h1
-        rw [show P * (65 * P ^ 3) = 65 * P ^ 4 by ring] at hm1; rw [Nat.mul_add]; omega
+        rw [show P * (65 * P ^ 3) = 65 * P ^ 4 from by
+          rw [Nat.mul_left_comm, Nat.mul_comm P, ← Nat.pow_succ]] at hm1
+        rw [Nat.mul_add]; omega
       have hpre_bd : (mOnes.length + 1) * (9 * T.length + 24) ≤ 24 * P ^ 2 := by
         have h1 : mOnes.length + 1 ≤ P := by dsimp only [P]; omega
         have h2 : 9 * T.length + 24 ≤ 24 * P := by dsimp only [P]; omega
-        have hm := Nat.mul_le_mul h1 h2; rw [show P * (24 * P) = 24 * P ^ 2 by ring] at hm; exact hm
+        have hm := Nat.mul_le_mul h1 h2
+        rwa [Nat.mul_left_comm P 24, ← Nat.pow_two] at hm
       have hP2_9 : 9 ≤ P ^ 2 := Nat.pow_le_pow_left hP_pos 2
-      have hP4_sq : P ^ 4 = P ^ 2 * P ^ 2 := by ring
-      have hP2_P4 : 24 * P ^ 2 ≤ 3 * P ^ 4 := by nlinarith [hP2_9, hP4_sq]
-      have h9P : 9 * P ≤ P ^ 3 := by nlinarith [hP2_9, show P ^ 3 = P * P ^ 2 by ring]
-      have h27P : 27 * P ≤ P ^ 4 := by nlinarith [h9P, hP_pos, show P ^ 4 = P * P ^ 3 by ring]
-      have h81_P4 : 81 ≤ P ^ 4 := by nlinarith [hP2_9, hP4_sq]
+      have hP2_P4 : 24 * P ^ 2 ≤ 3 * P ^ 4 := cp_mul_p2_le_p4 (by omega) hP2_9
+      have h9P : 9 * P ≤ P ^ 3 := by
+        simpa only [Nat.pow_succ] using Nat.mul_le_mul_right P hP2_9
+      have h27P : 27 * P ≤ P ^ 4 := by
+        simpa only [Nat.pow_succ] using Nat.mul_le_mul_right P (Nat.le_trans (by omega) h9P)
+      have h81_P4 : 81 ≤ P ^ 4 := Nat.pow_le_pow_left hP_pos 4
       have hlin_P4 : 20 * P + 50 ≤ 12 * P ^ 4 := by linarith [h27P, h81_P4]
       have hlin_parts : 7 * mOnes.length + 5 + (7 * T.length + 7 + (7 * xs.length + 5 +
           (2 * xs.length + 2 + (7 * mOnes.length + 7 + (2 * P + (1 + 1)))))) ≤ 20 * P + 50 := by
@@ -3315,13 +3293,11 @@ private theorem sb_computesTableCore {k : Nat} {reg : Fin 20 → Fin k}
       have h1 : mOnes.length + 1 ≤ P := by dsimp only [P]; omega
       have h2 : 9 * T.length + 24 ≤ 24 * P := by dsimp only [P]; omega
       have hm := Nat.mul_le_mul h1 h2
-      rw [show P * (24 * P) = 24 * P ^ 2 by ring] at hm
-      exact hm
+      rwa [Nat.mul_left_comm P 24, ← Nat.pow_two] at hm
     have hP_2 : 2 ≤ P := by dsimp only [P]; omega
-    have hP4_sq : P ^ 4 = P ^ 2 * P ^ 2 := by ring
-    have hP4_3 : P ^ 4 = P * P ^ 3 := by ring
-    have h8P : 8 * P ≤ P ^ 4 := by nlinarith [hP3, hP_2, hP4_3]
-    have hP2_P4 : 24 * P ^ 2 ≤ 6 * P ^ 4 := by nlinarith [hP2, hP4_sq]
+    have h8P : 8 * P ≤ P ^ 4 := by
+      simpa only [Nat.pow_succ] using Nat.mul_le_mul_right P hP3
+    have hP2_P4 : 24 * P ^ 2 ≤ 6 * P ^ 4 := cp_mul_p2_le_6p4 (by omega) hP2
     have hlin_P4 : 14 * P + 1 ≤ 2 * P ^ 4 := by linarith [h8P, hP_2]
     dsimp only [bd]; change _ ≤ 80 * P ^ 4; linarith [hm1, hm2, hm3, hP2_P4, hlin_P4]
 
@@ -3354,7 +3330,7 @@ theorem computesTableBool_inBM_P : InBM_P computesTableBoolPacket := by
         (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
         pkt st0 rfl (hst0 15 (by decide)) (hst0 18 (by decide)) (hst0 13 (by decide)) hunp1
       refine ⟨st1, sb_weaken (sb_seq2_1 hsb1 (sb_ret (0 : Fin 2) st1)) ?_⟩
-      nlinarith
+      have := cp_le_pow4 pkt.length; omega
   | some p1 =>
       obtain ⟨mu, xt⟩ := p1
       have hpkt_eq : pkt = pairProof mu xt := unpackPairProof_sound hunp1
@@ -3377,7 +3353,7 @@ theorem computesTableBool_inBM_P : InBM_P computesTableBoolPacket := by
           refine ⟨s2, sb_weaken (sb_seq2_0 e1 (sb_seq2_1 hs2 (sb_ret (0 : Fin 2) s2))) ?_⟩
           have hlin : 6 * pkt.length + 10 + (4 * (s1 15).length + 5 + 1) ≤
               85 * (pkt.length + 2) ^ 4 := by
-            rw [hs1_15]; nlinarith
+            rw [hs1_15]; have := cp_le_pow4 pkt.length; omega
           exact hlin
       | some p2 =>
           obtain ⟨m, rem⟩ := p2
@@ -3400,7 +3376,7 @@ theorem computesTableBool_inBM_P : InBM_P computesTableBoolPacket := by
                 · exact sb_ifPop_false hs2_15 (sb_ret (0 : Fin 2) s3)
                 · exact sb_ifPop_true hs2_15 (sb_ret (0 : Fin 2) s3)
               refine ⟨s3, sb_weaken (sb_seq2_0 e1 (sb_seq2_0 e2 hpop)) ?_⟩
-              nlinarith
+              have := cp_le_pow4 pkt.length; omega
           | nil =>
               have hs2_19 : s2 19 = List.replicate m true := by
                 dsimp only [s2, s1]
@@ -3425,7 +3401,8 @@ theorem computesTableBool_inBM_P : InBM_P computesTableBoolPacket := by
                     xt s3 hs3_18 hs3_19 hs3_14 hs3_13 hunp2
                   refine ⟨s4, sb_weaken (sb_seq2_0 e1 (sb_seq2_0 e2
                     (sb_ifPop_empty hs2_15 (sb_seq1 e3 (sb_seq2_1 hs4 (sb_ret (0 : Fin 2) s4)))))) ?_⟩
-                  rw [hs2_19, List.length_replicate]; nlinarith
+                  rw [hs2_19, List.length_replicate]
+                  have := cp_le_pow4 pkt.length; omega
               | some p3 =>
                   obtain ⟨xs, T⟩ := p3
                   have hxt_eq : xt = pairProof xs T := unpackPairProof_sound hunp2
@@ -3471,7 +3448,7 @@ theorem computesTableBool_inBM_P : InBM_P computesTableBoolPacket := by
                           rw [this]; dsimp only [s6, s5, s4]; repeat rw [sbUpd_ne _ (by decide)]
                           exact sbUpd_self _ _ _
                         · dsimp only [s6, s5, s4, s3, s2, s1]
-                          repeat rw [sbUpd_ne _ (by intro h; have hv := congrArg Fin.val h; simp at hv; omega)]
+                          repeat rw [sbUpd_ne _ (Fin.ne_of_val_ne (by omega))]
                           exact hst0 j hj0
                   obtain ⟨sf, hsf⟩ := sb_computesTableCore (k := 20) (reg := id) Function.injective_id
                     xs T (List.replicate m true) s6 hs6_0 hs6_14 hs6_15 hs6_clr
@@ -3486,7 +3463,7 @@ theorem computesTableBool_inBM_P : InBM_P computesTableBoolPacket := by
                   have hlin : 6 * pkt.length + 10 + (4 * m + 5 + (1 + (3 * m + 2 +
                       (6 * xt.length + 10 + (3 * xs.length + 2 + (3 * xs.length + 2)))))) ≤
                       5 * (pkt.length + 2) ^ 4 := by
-                    nlinarith
+                    have := cp_le_pow4 pkt.length; omega
                   omega
 
 end PNP.ClockedAlternationPureTables
