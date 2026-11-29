@@ -18,8 +18,16 @@ PNP.AbstractBehavioralSwitch
 PNP.AffineOracleMachines
 PNP.AffineRelativizationBarrier
 PNP.AffineRelativizationCore
+PNP.AlgebraicAutomatabilityHardness
+PNP.AlgebraicBlockLifting
+PNP.AlgebraicF2PolyWordCore
 PNP.AlgebraicNaturalProofsBarrier
 PNP.AlgebraicNaturalProofsCore
+PNP.AlgebraicPCRVerifier
+PNP.AlgebraicProofCore
+PNP.AlgebraicProofSimulations
+PNP.AlgebraicProofVerifiers
+PNP.AlgebraicVsSemiAlgebraicSpaceAtlas
 PNP.AlgebrizationBarrier
 PNP.AnnotatedHeytingChecker
 PNP.AnnotatedLJChecker
@@ -155,6 +163,8 @@ PNP.BinaryUnionDecider
 PNP.BinaryUnionRelocation
 PNP.BinaryUnpairDriver
 PNP.BitLengthTFNPBridge
+PNP.BlackboardProofSpaceCore
+PNP.BlackboardSpaceSimulations
 PNP.BoundedAcceptance
 PNP.BoundedArithHierarchyConservativity
 PNP.BoundedArithHierarchyCore
@@ -295,6 +305,8 @@ PNP.FregeTreeAndDepthCore
 PNP.FregeTreeAndLogDepthEquiv
 PNP.FreshBlock
 PNP.GKMPDagLiftingAndRRefLB
+PNP.GalesiKolodziejczykThapenPCRSpace
+PNP.GalesiPudlakThapenCPSpace
 PNP.GrandBarrierSynthesis
 PNP.HAClassicalEmbedding
 PNP.HANegativeTranslation
@@ -430,6 +442,7 @@ PNP.OracleTapeMachine
 PNP.OracleTapePrimitive
 PNP.OracleTrigger
 PNP.OrderingPrincipleSeparation
+PNP.PCRShadowLocalityAndMatching
 PNP.PRSimulatesInER
 PNP.PRWithoutNewVarsEquiv
 PNP.PV1BoundedArithmetic
@@ -502,6 +515,14 @@ PNP.RelativizedBoundedArithmeticWitnessing
 PNP.RelativizedS22AndT22Calculi
 PNP.RelativizedT12PLSWitnessing
 PNP.RelativizedT12VsT22Separation
+PNP.ResKAutomatabilityHardness
+PNP.ResKCoreAndHierarchy
+PNP.ResKGarlikFormulaAndUB
+PNP.ResKGarlikPluckingCore
+PNP.ResKGarlikRRefLB
+PNP.ResKSwitchingAndSeparations
+PNP.ResKSwitchingCore
+PNP.ResKVerifierCore
 PNP.ResXorLinearAlgebraCore
 PNP.ResolutionAutomatabilityHardness
 PNP.S12FreeCutElimination
@@ -568,6 +589,8 @@ PNP.TreeCPCommunicationCore
 PNP.TreeCPDensityCore
 PNP.TreeCPVsDAGCP
 PNP.TreeEvalCatalyticSpace
+PNP.TreeRefAndBlockDegreeLB
+PNP.TreeRefFormulaAndSatUB
 PNP.TreeResXorAndAtlas
 PNP.UltimateKarpLiptonOM
 PNP.UnextractableInvariants

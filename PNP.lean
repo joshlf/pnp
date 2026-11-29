@@ -18,8 +18,16 @@ import PNP.AbstractBehavioralSwitch
 import PNP.AffineOracleMachines
 import PNP.AffineRelativizationBarrier
 import PNP.AffineRelativizationCore
+import PNP.AlgebraicAutomatabilityHardness
+import PNP.AlgebraicBlockLifting
+import PNP.AlgebraicF2PolyWordCore
 import PNP.AlgebraicNaturalProofsBarrier
 import PNP.AlgebraicNaturalProofsCore
+import PNP.AlgebraicPCRVerifier
+import PNP.AlgebraicProofCore
+import PNP.AlgebraicProofSimulations
+import PNP.AlgebraicProofVerifiers
+import PNP.AlgebraicVsSemiAlgebraicSpaceAtlas
 import PNP.AlgebrizationBarrier
 import PNP.AnnotatedHeytingChecker
 import PNP.AnnotatedLJChecker
@@ -154,6 +162,8 @@ import PNP.BinaryUnionDecider
 import PNP.BinaryUnionRelocation
 import PNP.BinaryUnpairDriver
 import PNP.BitLengthTFNPBridge
+import PNP.BlackboardProofSpaceCore
+import PNP.BlackboardSpaceSimulations
 import PNP.BoundedAcceptance
 import PNP.BoundedArithHierarchyConservativity
 import PNP.BoundedArithHierarchyCore
@@ -294,6 +304,8 @@ import PNP.FregeTreeAndDepthCore
 import PNP.FregeTreeAndLogDepthEquiv
 import PNP.FreshBlock
 import PNP.GKMPDagLiftingAndRRefLB
+import PNP.GalesiKolodziejczykThapenPCRSpace
+import PNP.GalesiPudlakThapenCPSpace
 import PNP.GrandBarrierSynthesis
 import PNP.HAClassicalEmbedding
 import PNP.HANegativeTranslation
@@ -429,6 +441,7 @@ import PNP.OracleTapeMachine
 import PNP.OracleTapePrimitive
 import PNP.OracleTrigger
 import PNP.OrderingPrincipleSeparation
+import PNP.PCRShadowLocalityAndMatching
 import PNP.PRSimulatesInER
 import PNP.PRWithoutNewVarsEquiv
 import PNP.PV1BoundedArithmetic
@@ -501,6 +514,14 @@ import PNP.RelativizedBoundedArithmeticWitnessing
 import PNP.RelativizedS22AndT22Calculi
 import PNP.RelativizedT12PLSWitnessing
 import PNP.RelativizedT12VsT22Separation
+import PNP.ResKAutomatabilityHardness
+import PNP.ResKCoreAndHierarchy
+import PNP.ResKGarlikFormulaAndUB
+import PNP.ResKGarlikPluckingCore
+import PNP.ResKGarlikRRefLB
+import PNP.ResKSwitchingAndSeparations
+import PNP.ResKSwitchingCore
+import PNP.ResKVerifierCore
 import PNP.ResXorLinearAlgebraCore
 import PNP.ResolutionAutomatabilityHardness
 import PNP.S12FreeCutElimination
@@ -567,6 +588,8 @@ import PNP.TreeCPCommunicationCore
 import PNP.TreeCPDensityCore
 import PNP.TreeCPVsDAGCP
 import PNP.TreeEvalCatalyticSpace
+import PNP.TreeRefAndBlockDegreeLB
+import PNP.TreeRefFormulaAndSatUB
 import PNP.TreeResXorAndAtlas
 import PNP.UltimateKarpLiptonOM
 import PNP.UnextractableInvariants
