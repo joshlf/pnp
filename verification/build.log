@@ -1,6 +1,11 @@
-✔ [3410/3414] Built PNP.BoundedLinearLogicFPEquiv (3.0s)
-✔ [3411/3414] Built PNP.RelativizedT12VsT22Separation (8.7s)
+✔ [3405/3414] Built PNP.ModularFregeGridRefutation (28s)
+✔ [3406/3414] Built PNP.MachineAlgebrizationBarrier (41s)
+✔ [3407/3414] Built PNP.ModularFregeGridAssembly (23s)
+✔ [3408/3414] Built PNP.PV1ToExtendedFregeEqAxioms (58s)
+✔ [3409/3414] Built PNP.AffineRelativizationBarrier (25s)
+✔ [3410/3414] Built PNP.ModularFregeHierarchy (16s)
+✔ [3411/3414] Built PNP.PV1ToExtendedFregeTranslation (28s)
 ✔ [3412/3414] Built PNP (3.6s)
-ℹ [3413/3414] Built PNP.AxiomAudit (142s)
-info: PNP/AxiomAudit.lean:599:0: AXIOM_AUDIT_OK declarations=224223 allowed=[propext, Quot.sound, Classical.choice]
+ℹ [3413/3414] Built PNP.AxiomAudit (148s)
+info: PNP/AxiomAudit.lean:599:0: AXIOM_AUDIT_OK declarations=224321 allowed=[propext, Quot.sound, Classical.choice]
 Build completed successfully (3414 jobs).

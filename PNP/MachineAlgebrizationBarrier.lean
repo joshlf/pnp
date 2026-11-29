@@ -50,6 +50,25 @@ open PNP.AlgebrizationBarrier
 open PNP.MachineAlgebrizationCore
 open PNP.OracleCircuit (unary unary_length parseUnary parseUnary_append parseUnary_sound)
 
+private theorem two_mul_le_four_sq {k : Nat} (hk : 1 ≤ k) : 2 * k ≤ 4 * k ^ 2 := by
+  rw [Nat.pow_two]; exact Nat.mul_le_mul (by decide) (Nat.le_mul_of_pos_left k hk)
+
+private theorem desc_step_le {N k j : Nat} (h2k : 2 * k ≤ N) (hj : j ≤ k) :
+    (N - 2 * k) * (N - j) ≤ N * (N - k - j) := by
+  have h1 : (N - 2 * k) * (N - j) + 2 * k * (N - j) = N * (N - j) := by
+    rw [← Nat.add_mul, Nat.sub_add_cancel h2k]
+  have h2 : N * (N - k - j) + N * k = N * (N - j) := by
+    rw [← Nat.mul_add, show N - k - j + k = N - j by omega]
+  have hle : N * k ≤ 2 * k * (N - j) := by
+    rw [Nat.mul_comm N k, Nat.mul_right_comm 2 k, Nat.mul_comm _ k]
+    exact Nat.mul_le_mul_left k (by omega)
+  omega
+
+private theorem lt6_cases {P : Nat → Prop} (h0 : P 0) (h1 : P 1) (h2 : P 2) (h3 : P 3)
+    (h4 : P 4) (h5 : P 5) : ∀ j < 6, P j :=
+  fun j hj => match j with
+    | 0 => h0 | 1 => h1 | 2 => h2 | 3 => h3 | 4 => h4 | 5 => h5 | _ + 6 => absurd hj (by omega)
+
 /-! ## Section 1: Barrier 1 — Machine-Grounded Algebrizing Collapse (`collapseOracle`) -/
 
 /-- Encode a bounded nondeterministic halting packet `(e, W, T, x)` as a self-delimiting
@@ -254,61 +273,65 @@ theorem collapseDeciderMachine_correct (e c_w k_w c_v k_v : Nat) (Õ : AlgOracle
   let s7 : List AlgInstr := [.queryOracle 0, .halt 0]
   have hMcode : M.code = p0 ++ s1 ++ s2 ++ s3 ++ s4 ++ s5 ++ s6 ++ s7 := rfl
   have hp0 : ∀ j < 6, M.code[j]? = p0[j]? := fun j hj => by
-    rw [hMcode]; simp only [List.append_assoc]; exact List.getElem?_append_left (by simp [p0]; omega)
+    rw [hMcode]; simp only [List.append_assoc]
+    exact List.getElem?_append_left (by simp only [p0, List.length_cons, List.length_nil]; omega)
+  have hs2l : s2.length = k_w + 1 := by
+    simp only [s2, emitPolyCode, List.length_append, List.length_replicate, List.length_cons,
+      List.length_nil]; omega
+  have hs4l : s4.length = k_v + 1 := by
+    simp only [s4, emitPolyCode, List.length_append, List.length_replicate, List.length_cons,
+      List.length_nil]; omega
   have hb1 : ∀ j < 5, M.code[b1 + j]? = listAt? s1 j :=
     code_block_lookup M p0 s1 (s2 ++ s3 ++ s4 ++ s5 ++ s6 ++ s7) b1
-      (by rw [hMcode]; simp [List.append_assoc]) rfl
-  have hb2 : ∀ j < k_w + 1, M.code[b2 + j]? = listAt? s2 j := by
-    have := code_block_lookup M (p0 ++ s1) s2 (s3 ++ s4 ++ s5 ++ s6 ++ s7) b2
-      (by rw [hMcode]; simp [List.append_assoc]) (by simp [p0, s1, b1, b2])
-    simpa [s2] using this
+      (by simp only [hMcode, List.append_assoc]) rfl
+  have hb2 : ∀ j < k_w + 1, M.code[b2 + j]? = listAt? s2 j :=
+    hs2l ▸ code_block_lookup M (p0 ++ s1) s2 (s3 ++ s4 ++ s5 ++ s6 ++ s7) b2
+      (by simp only [hMcode, List.append_assoc]) rfl
   have hb3 : ∀ j < 5, M.code[b3 + j]? = listAt? s3 j :=
     code_block_lookup M (p0 ++ s1 ++ s2) s3 (s4 ++ s5 ++ s6 ++ s7) b3
-      (by rw [hMcode]; simp [List.append_assoc]) (by simp [p0, s1, s2, b1, b2, b3]; omega)
-  have hb4 : ∀ j < k_v + 1, M.code[b4 + j]? = listAt? s4 j := by
-    have := code_block_lookup M (p0 ++ s1 ++ s2 ++ s3) s4 (s5 ++ s6 ++ s7) b4
-      (by rw [hMcode]; simp [List.append_assoc]) (by simp [p0, s1, s2, s3, b1, b2, b3, b4]; omega)
-    simpa [s4] using this
+      (by simp only [hMcode, List.append_assoc])
+      (by simp only [List.length_append, hs2l, b3, b2, b1]; rfl)
+  have hb4 : ∀ j < k_v + 1, M.code[b4 + j]? = listAt? s4 j :=
+    hs4l ▸ code_block_lookup M (p0 ++ s1 ++ s2 ++ s3) s4 (s5 ++ s6 ++ s7) b4
+      (by simp only [hMcode, List.append_assoc])
+      (by simp only [List.length_append, hs2l, b4, b3, b2, b1]; rfl)
   have hb5 : ∀ j < 5, M.code[b5 + j]? = listAt? s5 j :=
     code_block_lookup M (p0 ++ s1 ++ s2 ++ s3 ++ s4) s5 (s6 ++ s7) b5
-      (by rw [hMcode]; simp [List.append_assoc])
-      (by simp [p0, s1, s2, s3, s4, b1, b2, b3, b4, b5]; omega)
+      (by simp only [hMcode, List.append_assoc])
+      (by simp only [List.length_append, hs2l, hs4l, b5, b4, b3, b2, b1]; rfl)
   have hb6 : ∀ j < 6, M.code[b6 + j]? = listAt? s6 j :=
-    code_block_lookup M (p0 ++ s1 ++ s2 ++ s3 ++ s4 ++ s5) s6 s7 b6
-      hMcode
-      (by simp [p0, s1, s2, s3, s4, s5, b1, b2, b3, b4, b5, b6]; omega)
+    code_block_lookup M (p0 ++ s1 ++ s2 ++ s3 ++ s4 ++ s5) s6 s7 b6 hMcode
+      (by simp only [List.length_append, hs2l, hs4l, b6, b5, b4, b3, b2, b1]; rfl)
   have hb7_all : ∀ j < 2, M.code[b7 + j]? = listAt? s7 j :=
     code_block_lookup M (p0 ++ s1 ++ s2 ++ s3 ++ s4 ++ s5 ++ s6) s7 [] b7
-      (by rw [hMcode]; simp [List.append_assoc])
-      (by simp [p0, s1, s2, s3, s4, s5, s6, b1, b2, b3, b4, b5, b6, b7]; omega)
+      (by simp only [hMcode, List.append_assoc, List.append_nil])
+      (by simp only [List.length_append, hs2l, hs4l, b7, b6, b5, b4, b3, b2, b1]
+          change 6 + 5 + (k_w + 1) + 5 + (k_v + 1) + 5 + 6 = _; omega)
   have hb7 : M.code[b7]? = some (.queryOracle 0) ∧ M.code[b7 + 1]? = some (.halt 0) :=
-    ⟨by simpa [s7] using hb7_all 0 (by decide), by simpa [s7] using hb7_all 1 (by decide)⟩
+    ⟨hb7_all 0 (by decide), hb7_all 1 (by decide)⟩
   let rInit := setReg (setReg (setReg (setReg (setReg (setReg (fun _ => 0) 3 x.length) 1 1) 2 0)
     0 2) 0 (x.length + 2)) 5 e
   let st1 : AlgMachState := { initAlgState x with pc := b1, regs := rInit }
   have hpre : runAlgMachineSteps M Õ 6 (initAlgState x) = st1 := by
-    have hc0 : M.code[0]? = some (.inputLen 3) := by simpa [p0] using hp0 0 (by decide)
-    have hc1 : M.code[1]? = some (.loadConst 1 1) := by simpa [p0] using hp0 1 (by decide)
-    have hc2 : M.code[2]? = some (.loadConst 2 0) := by simpa [p0] using hp0 2 (by decide)
-    have hc3 : M.code[3]? = some (.loadConst 0 2) := by simpa [p0] using hp0 3 (by decide)
-    have hc4 : M.code[4]? = some (.add 0 3 0) := by simpa [p0] using hp0 4 (by decide)
-    have hc5 : M.code[5]? = some (.loadConst 5 e) := by simpa [p0] using hp0 5 (by decide)
-    simp [runAlgMachineSteps, stepAlgMachine, initAlgState, hc0, hc1, hc2, hc3, hc4, hc5,
-      setReg, st1, rInit, b1]
+    have hc0 : M.code[0]? = some (.inputLen 3) := hp0 0 (by decide)
+    have hc1 : M.code[1]? = some (.loadConst 1 1) := hp0 1 (by decide)
+    have hc2 : M.code[2]? = some (.loadConst 2 0) := hp0 2 (by decide)
+    have hc3 : M.code[3]? = some (.loadConst 0 2) := hp0 3 (by decide)
+    have hc4 : M.code[4]? = some (.add 0 3 0) := hp0 4 (by decide)
+    have hc5 : M.code[5]? = some (.loadConst 5 e) := hp0 5 (by decide)
+    simp only [runAlgMachineSteps, stepAlgMachine, initAlgState, hc0, hc1, hc2, hc3, hc4, hc5,
+      setReg, Fin.reduceEq, ↓reduceIte, Nat.reduceAdd, st1, rInit, b1]
   change (runAlgMachineSteps M Õ steps (initAlgState x)).halted = _
   rw [show steps = 6 + ((4 * e + 2) + ((k_w + 1) + ((4 * W + 2) + ((k_v + 1) +
       ((4 * T + 2) + ((5 * x.length + 2) + 2)))))) by omega]
   rw [runAlgMachineSteps_add, hpre]
-  rw [runAlgMachineSteps_add, run_emitPushUnaryBlock M Õ b1 hb1 e st1 rfl rfl
-    (by simp [st1, rInit, setReg]) (by simp [st1, rInit, setReg]) (by simp [st1, rInit])]
+  rw [runAlgMachineSteps_add, run_emitPushUnaryBlock M Õ b1 hb1 e st1 rfl rfl rfl rfl rfl]
   rw [runAlgMachineSteps_add, run_emitPolyCode M Õ b2 c_w k_w hb2 _ rfl rfl]
-  rw [runAlgMachineSteps_add, run_emitPushUnaryBlock M Õ b3 hb3 W _ rfl (by simp [b3, b2]; omega)
-    (by simp [st1, rInit, setReg]) (by simp [st1, rInit, setReg])
-    (by simp [st1, rInit, setReg, W])]
-  rw [runAlgMachineSteps_add, run_emitPolyCode M Õ b4 c_v k_v hb4 _ rfl (by simp [b4, b3])]
-  rw [runAlgMachineSteps_add, run_emitPushUnaryBlock M Õ b5 hb5 T _ rfl (by simp [b5, b4]; omega)
-    (by simp [st1, rInit, setReg]) (by simp [st1, rInit, setReg])
-    (by simp [st1, rInit, setReg, T])]
+  rw [runAlgMachineSteps_add, run_emitPushUnaryBlock M Õ b3 hb3 W _ rfl
+    (by simp only [b3, b2]; omega) rfl rfl rfl]
+  rw [runAlgMachineSteps_add, run_emitPolyCode M Õ b4 c_v k_v hb4 _ rfl (by simp only [b4, b3])]
+  rw [runAlgMachineSteps_add, run_emitPushUnaryBlock M Õ b5 hb5 T _ rfl
+    (by simp only [b5, b4]; omega) rfl rfl rfl]
   rw [runAlgMachineSteps_add]
   obtain ⟨regs', _, hpushIn⟩ := run_emitPushInputBlock M Õ b6 hb6
     { st1 with
@@ -316,19 +339,17 @@ theorem collapseDeciderMachine_correct (e c_w k_w c_v k_v : Nat) (Õ : AlgOracle
       regs := setReg (setReg (setReg (setReg (setReg rInit 5 0) 5 W) 5 0) 5 T) 5 0,
       qbuf := st1.qbuf ++ (unary e).map boolToNat ++ (unary W).map boolToNat ++
         (unary T).map boolToNat }
-    rfl (by simp [b6, b5]) (by simp [rInit, setReg]) (by simp [st1, rInit, setReg, initAlgState])
-  dsimp only
+    rfl (by simp only [b6, b5]) rfl rfl
   have hst6_eq : (setReg (setReg (setReg (setReg (setReg st1.regs 5 0) 5
       (c_w * setReg st1.regs 5 0 0 ^ k_w)) 5 0) 5
       (c_v * setReg (setReg (setReg st1.regs 5 0) 5 (c_w * setReg st1.regs 5 0 0 ^ k_w)) 5 0 0 ^ k_v)) 5 0) =
-      setReg (setReg (setReg (setReg (setReg rInit 5 0) 5 W) 5 0) 5 T) 5 0 := by
-    simp [st1, rInit, setReg, W, T]
+      setReg (setReg (setReg (setReg (setReg rInit 5 0) 5 W) 5 0) 5 T) 5 0 := rfl
   rw [hst6_eq]
   dsimp only [st1, initAlgState] at hpushIn ⊢
   rw [hpushIn]
   have hqbuf : ([] ++ (unary e).map boolToNat ++ (unary W).map boolToNat ++
       (unary T).map boolToNat ++ x.map boolToNat) = pkt.map boolToNat := by
-    simp [pkt, encodeCollapsePacket, List.map_append]
+    simp only [List.nil_append, pkt, encodeCollapsePacket, List.map_append]
   simp only [hqbuf]
   have hans := algOracle_query_boolWord collapseOracle Õ hÕ pkt
   have hfinal : runAlgMachineSteps M Õ 2
@@ -338,7 +359,7 @@ theorem collapseDeciderMachine_correct (e c_w k_w c_v k_v : Nat) (Õ : AlgOracle
         regs := setReg regs' 0 (boolToNat (collapseOracle pkt.length (wordToVec pkt))),
         input := x, witness := [], work := fun _ => 0, qbuf := pkt.map boolToNat,
         halted := some (decide (boolToNat (collapseOracle pkt.length (wordToVec pkt)) ≠ 0)) } := by
-    simp [runAlgMachineSteps, stepAlgMachine, b7, hb7.1, hb7.2, hans, setReg]
+    simp only [runAlgMachineSteps, stepAlgMachine, b7, hb7.1, hb7.2, hans, setReg, ↓reduceIte]
   rw [hfinal]
   cases collapseOracle pkt.length (wordToVec pkt) <;> rfl
 
@@ -461,9 +482,7 @@ theorem collapseDeciderCircuit_eval (e c_w k_w c_v k_v n : Nat) (x : Fin n → B
         rw [List.getElem?_append_left (by simp; omega), List.getElem?_map,
           List.getElem?_eq_getElem hj]; simp
       have hp : pkt[j.1]'(by omega) = pref[j.1]'hj := by
-        have hg : pkt[j.1]? = some (pref[j.1]'hj) := by
-          rw [hpkt_eq, List.getElem?_append_left hj, List.getElem?_eq_getElem hj]
-        rw [List.getElem?_eq_getElem (by omega), Option.some.injEq] at hg; exact hg
+        simp only [hpkt_eq, List.getElem_append_left hj]
       rw [ha, hp]; cases pref[j.1]'hj <;> rfl
     · have hjn : j.1 - pref.length < n := by omega
       have ha : args.getD j.1 0 = (j.1 - pref.length) + 2 := by
@@ -540,7 +559,7 @@ theorem machine_algebrizing_collapse_np_eq_p :
         Nat.le_mul_of_pos_right _ hpow1
       have hsum : (4 * e + k_w + k_v + 18 + 5 + 4 * c_w + 4 * c_v) * (x.length + 2) ^ K =
           (4 * e + k_w + k_v + 18) * (x.length + 2) ^ K + 5 * (x.length + 2) ^ K +
-          4 * c_w * (x.length + 2) ^ K + 4 * c_v * (x.length + 2) ^ K := by ring
+          4 * c_w * (x.length + 2) ^ K + 4 * c_v * (x.length + 2) ^ K := by simp only [Nat.add_mul]
       omega
     have hmono := runAlgMachine_mono (collapseDeciderMachine e c_w k_w c_v k_v) Õ x hle hrun
     have hco_eq : collapseOracle pkt.length (wordToVec pkt) = L x := by
@@ -572,7 +591,7 @@ theorem machine_algebrizing_collapse_np_eq_p :
     change (n + 2) ^ k_v ≤ (n + 2) ^ K at hpowT
     have hsum : C * (n + 2) ^ K =
         2 * e * (n + 2) ^ K + 2 * c_w * (n + 2) ^ K + 2 * c_v * (n + 2) ^ K +
-        16 * (n + 2) ^ K := by dsimp [C]; ring
+        16 * (n + 2) ^ K := by dsimp only [C]; simp only [Nat.add_mul]
     have hw : 2 * W ≤ 2 * c_w * (n + 2) ^ K := by
       dsimp only [W]; rw [← Nat.mul_assoc]; exact Nat.mul_le_mul_left (2 * c_w) hpowW
     have ht : 2 * T ≤ 2 * c_v * (n + 2) ^ K := by
@@ -917,10 +936,8 @@ theorem single_disj_card_ge_half {k : Nat} (hk : 1 ≤ k) :
     | zero => intro _; simp
     | succ j ih =>
         intro hj; rw [Nat.descFactorial_succ, Nat.descFactorial_succ]
-        have hstep : (N - 2 * k) * (N - j) ≤ N * (N - k - j) := by
-          have h2k : 2 * k ≤ N := by dsimp [N]; nlinarith
-          have hkj : k + j ≤ N := by dsimp [N]; nlinarith
-          zify [h2k, show j ≤ N by omega, show k ≤ N by omega, show j ≤ N - k by omega]; nlinarith
+        have hstep : (N - 2 * k) * (N - j) ≤ N * (N - k - j) :=
+          desc_step_le (two_mul_le_four_sq hk) (by omega)
         calc
           (N - 2 * k) ^ (j + 1) * ((N - j) * N.descFactorial j)
               = ((N - 2 * k) * (N - j)) * ((N - 2 * k) ^ j * N.descFactorial j) := by ring
@@ -935,11 +952,9 @@ theorem single_disj_card_ge_half {k : Nat} (hk : 1 ≤ k) :
       _ ≤ N ^ k * (N - k).descFactorial k := hdesc k (Nat.le_refl k)
       _ = k.factorial * (N ^ k * (N - k).choose k) := by
               rw [Nat.descFactorial_eq_factorial_mul_choose]; ring
-  have hfactor1 : N - 2 * k = (2 * k) * (2 * k - 1) := by
-    dsimp [N]
-    zify [show 2 * k ≤ 4 * k ^ 2 by nlinarith, show 1 ≤ 2 * k by omega]
-    ring
   have hfactor2 : N = (2 * k) * (2 * k) := by dsimp [N]; ring
+  have hfactor1 : N - 2 * k = (2 * k) * (2 * k - 1) := by
+    rw [hfactor2, Nat.mul_sub_left_distrib, Nat.mul_one]
   have hbern : (2 * k) ^ k ≤ 2 * (2 * k - 1) ^ k := by
     have hb := bernoulli_sub_nat (a := 2 * k) k hk (by omega)
     have hsub : 2 * k - k = k := by omega
@@ -949,7 +964,7 @@ theorem single_disj_card_ge_half {k : Nat} (hk : 1 ≤ k) :
             rw [← Nat.pow_succ', Nat.succ_eq_add_one, Nat.sub_add_cancel hk]
       _ = 2 * (k * (2 * k) ^ (k - 1)) := by ring
       _ ≤ 2 * (2 * k - 1) ^ k := Nat.mul_le_mul_left 2 hb
-  have hNpos : 0 < N := by dsimp [N]; nlinarith
+  have hNpos : 0 < N := Nat.mul_pos (by decide) (Nat.pow_pos hk)
   refine Nat.le_of_mul_le_mul_left ?_ (Nat.pow_pos hNpos : 0 < N ^ k)
   have hN_le : N ^ k ≤ 2 * (N - 2 * k) ^ k := by
     rw [hfactor1, hfactor2, Nat.mul_pow (2 * k) (2 * k - 1) k, Nat.mul_pow (2 * k) (2 * k) k]
@@ -982,7 +997,7 @@ theorem goodZeros_card_ge_half {k K : Nat} (hk : 1 ≤ k) (hK : 8 ≤ K) :
     dsimp only [P, T, M]
     rw [Finset.card_product, card_kSubsetsK, ← Nat.pow_mul, ← Nat.pow_add,
       show K + K = 2 * K by omega]
-  have hMpos : 0 < M := Nat.choose_pos (by dsimp [N]; nlinarith)
+  have hMpos : 0 < M := Nat.choose_pos (le_trans (by omega : k ≤ 2 * k) (two_mul_le_four_sq hk))
   have hTpos : 0 < T := Nat.pow_pos hMpos
   have hTle2A : T ≤ 2 * A := single_disj_card_ge_half hk
   let toTuple (p : (Fin K → Finset (Fin N)) × (Fin K → Finset (Fin N))) :
@@ -1013,62 +1028,51 @@ theorem goodZeros_card_ge_half {k K : Nat} (hk : 1 ≤ k) (hK : 8 ≤ K) :
     have hfilt : (Q.filter fun q => Disjoint (q j).1 (q j).2) =
         Fintype.piFinset fun i : Fin K => if i = j then D else S₁ := by
       ext q; simp only [Finset.mem_filter, Q, Fintype.mem_piFinset]
-      refine ⟨fun ⟨hq, hd⟩ i => ?_, fun hq => ?_⟩
+      refine ⟨fun ⟨hq, hd⟩ i => ?_, fun hq => ⟨fun i => ?_, ?_⟩⟩
       · by_cases hij : i = j
         · subst hij; simp [D, hq i, hd]
         · simp [hij, hq i]
-      · refine ⟨fun i => ?_, ?_⟩
-        · have hi := hq i; by_cases hij : i = j
-          · subst hij; simp [D] at hi; exact hi.1
-          · simpa [hij] using hi
-        · have hj := hq j; simp [D] at hj; exact hj.2
+      · have hi := hq i; by_cases hij : i = j
+        · subst hij; simp only [↓reduceIte, D, Finset.mem_filter] at hi; exact hi.1
+        · simpa [hij] using hi
+      · have hj := hq j; simp only [↓reduceIte, D, Finset.mem_filter] at hj; exact hj.2
     have hcard : (Q.filter fun q => Disjoint (q j).1 (q j).2).card = A * T ^ (K - 1) := by
       rw [hfilt, Fintype.card_piFinset, ← Finset.mul_prod_erase Finset.univ _ (Finset.mem_univ j)]
       simp only [↓reduceIte]
-      have hrest : ∏ i ∈ Finset.univ.erase j, (if i = j then D else S₁).card = T ^ (K - 1) := by
-        rw [Finset.prod_congr rfl (g := fun _ => T) fun i hi => by simp [(Finset.mem_erase.mp hi).1, hS1_card],
-          Finset.prod_const, Finset.card_erase_of_mem (Finset.mem_univ j), Finset.card_univ,
-          Fintype.card_fin]
-      rw [hrest]
+      rw [Finset.prod_congr rfl (g := fun _ => T) fun i hi => by simp [(Finset.mem_erase.mp hi).1, hS1_card],
+        Finset.prod_const, Finset.card_erase_of_mem (Finset.mem_univ j), Finset.card_univ, Fintype.card_fin]
     dsimp only [ind]; rw [Finset.sum_boole, hcard]; push_cast; rfl
   have hsum2 {i j : Fin K} (hij : i ≠ j) :
       ∑ q ∈ Q, ind i q * ind j q = (A : ℤ) ^ 2 * (T : ℤ) ^ (K - 2) := by
     have hind_mul (q : Fin K → Finset (Fin N) × Finset (Fin N)) :
         ind i q * ind j q = if Disjoint (q i).1 (q i).2 ∧ Disjoint (q j).1 (q j).2 then 1 else 0 := by
-      dsimp only [ind]; split <;> split <;> simp_all
+      dsimp only [ind]; split <;> split <;> simp [*]
     simp_rw [hind_mul]
     have hfilt : (Q.filter fun q => Disjoint (q i).1 (q i).2 ∧ Disjoint (q j).1 (q j).2) =
         Fintype.piFinset fun r : Fin K => if r = i ∨ r = j then D else S₁ := by
       ext q; simp only [Finset.mem_filter, Q, Fintype.mem_piFinset]
-      refine ⟨fun ⟨hq, hdi, hdj⟩ r => ?_, fun hq => ?_⟩
+      refine ⟨fun ⟨hq, hdi, hdj⟩ r => ?_, fun hq => ⟨fun r => ?_, ?_, ?_⟩⟩
       · by_cases hri : r = i
         · subst hri; simp [D, hq r, hdi]
         · by_cases hrj : r = j
           · subst hrj; simp [D, hq r, hdj]
           · simp [hri, hrj, hq r]
-      · refine ⟨fun r => ?_, ?_, ?_⟩
-        · have hr := hq r; by_cases hor : r = i ∨ r = j
-          · simp only [hor, ↓reduceIte] at hr; exact (Finset.mem_filter.mp hr).1
-          · simpa [hor] using hr
-        · have hi := hq i; simp [D] at hi; exact hi.2
-        · have hj := hq j; simp [D] at hj; exact hj.2
+      · have hr := hq r; by_cases hor : r = i ∨ r = j
+        · simp only [hor, ↓reduceIte] at hr; exact (Finset.mem_filter.mp hr).1
+        · simpa [hor] using hr
+      · have hi := hq i; simp only [true_or, ↓reduceIte, D, Finset.mem_filter] at hi; exact hi.2
+      · have hj := hq j; simp only [or_true, ↓reduceIte, D, Finset.mem_filter] at hj; exact hj.2
     have hcard : (Q.filter fun q => Disjoint (q i).1 (q i).2 ∧ Disjoint (q j).1 (q j).2).card =
         A ^ 2 * T ^ (K - 2) := by
-      rw [hfilt, Fintype.card_piFinset]
       have hi_mem : i ∈ (Finset.univ : Finset (Fin K)) := Finset.mem_univ i
-      have hj_mem : j ∈ (Finset.univ : Finset (Fin K)).erase i :=
-        Finset.mem_erase.mpr ⟨hij.symm, Finset.mem_univ j⟩
-      rw [← Finset.mul_prod_erase Finset.univ _ hi_mem,
+      have hj_mem : j ∈ (Finset.univ : Finset (Fin K)).erase i := Finset.mem_erase.mpr ⟨hij.symm, Finset.mem_univ j⟩
+      rw [hfilt, Fintype.card_piFinset, ← Finset.mul_prod_erase Finset.univ _ hi_mem,
         ← Finset.mul_prod_erase (Finset.univ.erase i) _ hj_mem]
       simp only [true_or, or_true, ↓reduceIte]
-      have hrest : ∏ r ∈ (Finset.univ.erase i).erase j, (if r = i ∨ r = j then D else S₁).card =
-          T ^ (K - 2) := by
-        rw [Finset.prod_congr rfl (g := fun _ => T) fun r hr => by
-              simp [(Finset.mem_erase.mp (Finset.mem_erase.mp hr).2).1, (Finset.mem_erase.mp hr).1,
-                hS1_card],
-          Finset.prod_const, Finset.card_erase_of_mem hj_mem, Finset.card_erase_of_mem hi_mem,
-          Finset.card_univ, Fintype.card_fin]; rfl
-      rw [hrest, ← Nat.mul_assoc, ← Nat.pow_two]
+      rw [Finset.prod_congr rfl (g := fun _ => T) fun r hr => by
+            simp [(Finset.mem_erase.mp (Finset.mem_erase.mp hr).2).1, (Finset.mem_erase.mp hr).1, hS1_card],
+        Finset.prod_const, Finset.card_erase_of_mem hj_mem, Finset.card_erase_of_mem hi_mem,
+        Finset.card_univ, Fintype.card_fin, ← Nat.mul_assoc, ← Nat.pow_two]; rfl
     rw [Finset.sum_boole, hcard]; push_cast; rfl
   have hvar : ∑ q ∈ Q, ((T : ℤ) * (∑ j : Fin K, ind j q) - (K : ℤ) * (A : ℤ)) ^ 2 =
       (K : ℤ) * (A : ℤ) * ((T : ℤ) - (A : ℤ)) * (T : ℤ) ^ K := by
@@ -1125,10 +1129,16 @@ theorem goodZeros_card_ge_half {k K : Nat} (hk : 1 ≤ k) (hK : 8 ≤ K) :
       have h4x : (4 * countFalse (disjVec p) : ℤ) ≤ (K : ℤ) := by
         exact_mod_cast (by omega : 4 * countFalse (disjVec p) ≤ K)
       have h2 : (T : ℤ) ≤ 2 * (A : ℤ) := by exact_mod_cast hTle2A
-      have hdiff : (K : ℤ) * (T : ℤ) ≤
-          4 * ((K : ℤ) * (A : ℤ) - (T : ℤ) * (countFalse (disjVec p) : ℤ)) := by nlinarith
-      have hKT_nn : (0 : ℤ) ≤ (K : ℤ) * (T : ℤ) := by positivity
-      nlinarith
+      have hdiff : (K : ℤ) * (T : ℤ) ≤ 4 * ((K : ℤ) * A - T * countFalse (disjVec p)) := by
+        have h1 := mul_le_mul_of_nonneg_left h2 (Int.natCast_nonneg K)
+        have h2' := mul_le_mul_of_nonneg_right h4x (Int.natCast_nonneg T)
+        linarith
+      rw [show ((T : ℤ) * countFalse (disjVec p) - K * A) ^ 2 = (K * A - T * countFalse (disjVec p)) ^ 2 by
+          rw [← neg_sub, neg_sq],
+        show (K : ℤ) ^ 2 * T ^ 2 = (K * T) ^ 2 from (mul_pow _ _ 2).symm,
+        show (16 : ℤ) * (K * A - T * countFalse (disjVec p)) ^ 2 =
+          (4 * (K * A - T * countFalse (disjVec p))) ^ 2 by rw [mul_pow]; rfl]
+      exact pow_le_pow_left₀ (by positivity) hdiff 2
     calc
       (K : ℤ) ^ 2 * (T : ℤ) ^ 2 * (Bad.card : ℤ)
           = ∑ _p ∈ Bad, (K : ℤ) ^ 2 * (T : ℤ) ^ 2 := by simp [mul_comm]
@@ -1138,7 +1148,9 @@ theorem goodZeros_card_ge_half {k K : Nat} (hk : 1 ≤ k) (hK : 8 ≤ K) :
       _ ≤ ∑ p ∈ P,
             16 * ((T : ℤ) * (∑ j : Fin K, ind j (toTuple p)) - (K : ℤ) * (A : ℤ)) ^ 2 :=
             Finset.sum_le_sum_of_subset_of_nonneg (Finset.filter_subset _ _) fun _ _ _ => by positivity
-  have h4AT : 4 * ((A : ℤ) * ((T : ℤ) - (A : ℤ))) ≤ (T : ℤ) ^ 2 := by nlinarith
+  have h4AT : 4 * ((A : ℤ) * ((T : ℤ) - (A : ℤ))) ≤ (T : ℤ) ^ 2 := by
+    linarith [sq_nonneg ((T : ℤ) - 2 * A),
+      show ((T : ℤ) - 2 * A) ^ 2 = T ^ 2 - 4 * (A * (T - A)) by ring]
   have hbad_bound : ((K : ℤ) * (T : ℤ) ^ 2) * ((K : ℤ) * (Bad.card : ℤ)) ≤
       ((K : ℤ) * (T : ℤ) ^ 2) * (4 * (T : ℤ) ^ K) := by
     have h1 : 4 * (K : ℤ) * (4 * ((A : ℤ) * ((T : ℤ) - (A : ℤ)))) * (T : ℤ) ^ K ≤
@@ -1148,9 +1160,9 @@ theorem goodZeros_card_ge_half {k K : Nat} (hk : 1 ≤ k) (hK : 8 ≤ K) :
   have hKBad : (K : ℤ) * (Bad.card : ℤ) ≤ 4 * (T : ℤ) ^ K :=
     le_of_mul_le_mul_left hbad_bound (by positivity)
   have h2Bad : 2 * Bad.card ≤ T ^ K := by
-    have : (8 : ℤ) ≤ (K : ℤ) := by exact_mod_cast hK
-    have : (2 * Bad.card : ℤ) ≤ (T ^ K : ℤ) := by nlinarith
-    exact_mod_cast this
+    have h8 : (8 : ℤ) * (Bad.card : ℤ) ≤ (K : ℤ) * (Bad.card : ℤ) :=
+      mul_le_mul_of_nonneg_right (Int.ofNat_le.mpr hK) (Int.natCast_nonneg _)
+    exact_mod_cast (by omega : (2 * Bad.card : ℤ) ≤ (T ^ K : ℤ))
   have hsplit : (P.filter fun p => K / 4 ≤ countFalse (disjVec p)).card + Bad.card = P.card :=
     card_filter_add_not P (fun p => K / 4 ≤ countFalse (disjVec p))
   rw [hP_card] at hsplit
@@ -1262,7 +1274,7 @@ private theorem run_lNeq_checkInput (Õ : AlgOracle) (x w : List Bool) :
       have hdrop : x.drop (st.regs 4) = [] := List.drop_eq_nil_of_le (by omega)
       have hc4 : lNeqVerifierMachine.code[4]? = some (.jeq 4 3 9) := rfl
       refine ⟨1, by omega, fun _ => ⟨st.regs, hr1, hr2, hr3, ?_⟩, fun hf => by simp [hdrop] at hf⟩
-      simp [runAlgMachineSteps, stepAlgMachine, hnone, hpc, hc4, heq]
+      simp only [runAlgMachineSteps, stepAlgMachine, hnone, hpc, hc4, heq, ↓reduceIte]
   | rem + 1, st, hnone, hpc, hin, hw, hr1, hr2, hr3, hrem => by
       have hlt : st.regs 4 < x.length := by omega
       have hne : st.regs 4 ≠ st.regs 3 := by omega
@@ -1276,7 +1288,7 @@ private theorem run_lNeq_checkInput (Õ : AlgOracle) (x w : List Bool) :
       have hc33 : lNeqVerifierMachine.code[33]? = some (.loadConst 0 0) := rfl
       have hc34 : lNeqVerifierMachine.code[34]? = some (.halt 0) := rfl
       have hs1 : stepAlgMachine lNeqVerifierMachine Õ st = { st with pc := 5 } := by
-        simp [stepAlgMachine, hnone, hpc, hc4, hne]
+        simp only [stepAlgMachine, hnone, hpc, hc4, hne, ↓reduceIte]
       cases hbit : x[st.regs 4]'hlt with
       | false =>
           have hs2 : stepAlgMachine lNeqVerifierMachine Õ { st with pc := 5 } =
@@ -1285,7 +1297,7 @@ private theorem run_lNeq_checkInput (Õ : AlgOracle) (x w : List Bool) :
             simp only [hnone, hc5, hin, List.getElem?_eq_getElem hlt, hbit]
           refine ⟨5, by omega, fun ht => by simp [hdrop, hbit] at ht, fun _ => ?_⟩
           rw [runAlgMachineSteps, hs1, runAlgMachineSteps, hs2]
-          simp [runAlgMachineSteps, stepAlgMachine, hnone, hc6, hc33, hc34, setReg]
+          simp only [runAlgMachineSteps, stepAlgMachine, hnone, hc6, hc33, hc34, setReg, ↓reduceIte]; rfl
       | true =>
           have hs2 : stepAlgMachine lNeqVerifierMachine Õ { st with pc := 5 } =
               { st with pc := 6, regs := setReg st.regs 6 1 } := by
@@ -1295,7 +1307,8 @@ private theorem run_lNeq_checkInput (Õ : AlgOracle) (x w : List Bool) :
           let st' : AlgMachState := { st with pc := 4, regs := r' }
           have h5 : runAlgMachineSteps lNeqVerifierMachine Õ 5 st = st' := by
             rw [runAlgMachineSteps, hs1, runAlgMachineSteps, hs2]
-            simp [runAlgMachineSteps, stepAlgMachine, hnone, hc6, hc7, hc8, r', st', setReg, hr1]
+            simp only [runAlgMachineSteps, stepAlgMachine, hnone, hc6, hc7, hc8, r', st', setReg,
+              Fin.reduceEq, ↓reduceIte, hr1, Nat.one_ne_zero]
           obtain ⟨t', ht', htrue, hfalse⟩ := run_lNeq_checkInput Õ x w rem st' hnone rfl hin hw
             (by simp [st', r', setReg, hr1]) (by simp [st', r', setReg, hr2])
             (by simp [st', r', setReg, hr3]) (by simp [st', r']; omega)
@@ -1329,10 +1342,10 @@ theorem lNeq_in_algNP (A : BooleanOracle) : InAlgNP A (lNeqLang A) := by
   refine ⟨lNeqVerifierMachine, 1, 1, 20, 1, fun x => ?_⟩
   let Õ := boolOracleAsAlg A
   let T := 20 * (x.length + 2) ^ 1
-  have hcode14 : ∀ j < 6, lNeqVerifierMachine.code[14 + j]? = listAt? (emitPushWitnessBlock 14) j := by
-    intro j hj; interval_cases j <;> rfl
-  have hcode23 : ∀ j < 6, lNeqVerifierMachine.code[23 + j]? = listAt? (emitPushWitnessBlock 23) j := by
-    intro j hj; interval_cases j <;> rfl
+  have hcode14 : ∀ j < 6, lNeqVerifierMachine.code[14 + j]? = listAt? (emitPushWitnessBlock 14) j :=
+    lt6_cases rfl rfl rfl rfl rfl rfl
+  have hcode23 : ∀ j < 6, lNeqVerifierMachine.code[23 + j]? = listAt? (emitPushWitnessBlock 23) j :=
+    lt6_cases rfl rfl rfl rfl rfl rfl
   have hc0 : lNeqVerifierMachine.code[0]? = some (.inputLen 3) := rfl
   have hc1 : lNeqVerifierMachine.code[1]? = some (.loadConst 1 1) := rfl
   have hc2 : lNeqVerifierMachine.code[2]? = some (.loadConst 2 0) := rfl
@@ -1361,10 +1374,9 @@ theorem lNeq_in_algNP (A : BooleanOracle) : InAlgNP A (lNeqLang A) := by
     let r0 := setReg (setReg (setReg (setReg (fun _ => 0) 3 x.length) 1 1) 2 0) 4 0
     let st0 : AlgMachState := { initAlgState x w with pc := 4, regs := r0 }
     have hpre : runAlgMachineSteps lNeqVerifierMachine Õ 4 (initAlgState x w) = st0 := by
-      simp [runAlgMachineSteps, stepAlgMachine, hc0, hc1, hc2, hc3, initAlgState, st0, r0]
+      simp only [runAlgMachineSteps, stepAlgMachine, hc0, hc1, hc2, hc3, initAlgState, st0, r0, Nat.reduceAdd]
     obtain ⟨tIn, htIn, hInTrue, hInFalse⟩ := run_lNeq_checkInput Õ x w x.length st0 rfl rfl
-      rfl rfl (by simp [st0, r0, setReg]) (by simp [st0, r0, setReg]) (by simp [st0, r0, setReg])
-      (by simp [st0, r0])
+      rfl rfl rfl rfl rfl (Nat.zero_add x.length)
     have hmono (t : Nat) (b : Bool) (hle : t ≤ T)
         (h : (runAlgMachineSteps lNeqVerifierMachine Õ t (initAlgState x w)).halted = some b) :
         runAlgMachineWithWitness lNeqVerifierMachine Õ x w T = some b :=
@@ -1373,54 +1385,58 @@ theorem lNeq_in_algNP (A : BooleanOracle) : InAlgNP A (lNeqLang A) := by
     | false =>
         simp only [Bool.false_and, dite_eq_ite, ite_self]
         refine hmono (4 + tIn) false (by simp only [T, Nat.pow_one]; omega) ?_
-        rw [runAlgMachineSteps_add, hpre]
-        exact hInFalse (by simpa [st0, r0] using hall)
+        rw [runAlgMachineSteps_add, hpre]; exact hInFalse hall
     | true =>
-        obtain ⟨regs1, h1, h2, h3, hrunIn⟩ := hInTrue (by simpa [st0, r0] using hall)
+        obtain ⟨regs1, h1, h2, h3, hrunIn⟩ := hInTrue hall
         by_cases hwl : w.length = x.length
         · simp only [hwl, ↓reduceDIte, Bool.true_and]
           have hstep9 : runAlgMachineSteps lNeqVerifierMachine Õ 4 { st0 with pc := 9, regs := regs1 } =
               { st0 with pc := 14, regs := setReg regs1 4 w.length, qbuf := [0] } := by
-            simp [runAlgMachineSteps, stepAlgMachine, hc9, hc10, hc12, hc13, st0, initAlgState,
-              setReg, h2, h3, hwl]
+            simp only [runAlgMachineSteps, stepAlgMachine, hc9, hc10, hc12, hc13, st0, initAlgState,
+              setReg, Fin.reduceEq, ↓reduceIte, Nat.reduceAdd, h2, h3, hwl, List.nil_append]
           let st14 : AlgMachState := { st0 with pc := 14, regs := setReg regs1 4 w.length, qbuf := [0] }
           obtain ⟨regs2, hpres2, hpush1⟩ := run_emitPushWitnessBlock lNeqVerifierMachine Õ 14
-            hcode14 st14 rfl rfl (by simp [st14, setReg, h1]) (by simp [st14, setReg, h3, hwl, st0, initAlgState])
+            hcode14 st14 rfl rfl ((setReg_ne regs1 (r := 4) (by decide) w.length).trans h1)
+            ((setReg_ne regs1 (r := 4) (by decide) w.length).trans (h3.trans hwl.symm))
           have hq1_eq : [0] ++ w.map boolToNat = (false :: w).map boolToNat := rfl
           have hans1 := boolOracleAsAlg_query_cons A false w
           let v1 := boolToNat (A (w.length + 1) (consVec false (wordToVec w)))
-          have hr2_1 : regs2 1 = 1 := by rw [hpres2 1 (by decide) (by decide)]; simp [st14, setReg, h1]
-          have hr2_3 : regs2 3 = w.length := by
-            rw [hpres2 3 (by decide) (by decide)]; simp [st14, setReg, h3, hwl]
+          have hr2_1 : regs2 1 = 1 :=
+            (hpres2 1 (by decide) (by decide)).trans ((setReg_ne regs1 (r := 4) (by decide) w.length).trans h1)
+          have hr2_3 : regs2 3 = w.length :=
+            (hpres2 3 (by decide) (by decide)).trans
+              ((setReg_ne regs1 (r := 4) (by decide) w.length).trans (h3.trans hwl.symm))
           have hstep20 : runAlgMachineSteps lNeqVerifierMachine Õ 3
               { st14 with pc := 20, regs := regs2, qbuf := (false :: w).map boolToNat } =
               { st14 with pc := 23, regs := setReg regs2 5 v1, qbuf := [1] } := by
-            simp [runAlgMachineSteps, stepAlgMachine, hc20, hc21, hc22, st14, st0, initAlgState,
-              Õ, hans1, v1, setReg, hr2_1]
+            simp only [runAlgMachineSteps, stepAlgMachine, hc20, hc21, hc22, st14, st0, initAlgState,
+              Õ, hans1, v1, setReg, Fin.reduceEq, ↓reduceIte, Nat.reduceAdd, List.nil_append, hr2_1]
           let st23 : AlgMachState := { st14 with pc := 23, regs := setReg regs2 5 v1, qbuf := [1] }
           obtain ⟨regs3, hpres3, hpush2⟩ := run_emitPushWitnessBlock lNeqVerifierMachine Õ 23
-            hcode23 st23 rfl rfl (by simp [st23, setReg, hr2_1])
-            (by simp [st23, setReg, hr2_3, st14, st0, initAlgState])
+            hcode23 st23 rfl rfl ((setReg_ne regs2 (r := 5) (by decide) v1).trans hr2_1)
+            ((setReg_ne regs2 (r := 5) (by decide) v1).trans hr2_3)
           have hq2_eq : [1] ++ w.map boolToNat = (true :: w).map boolToNat := rfl
           have hans2 := boolOracleAsAlg_query_cons A true w
           let v2 := boolToNat (A (w.length + 1) (consVec true (wordToVec w)))
-          have hr3_5 : regs3 5 = v1 := by rw [hpres3 5 (by decide) (by decide)]; simp [st23, setReg]
+          have hr3_5 : regs3 5 = v1 := (hpres3 5 (by decide) (by decide)).trans rfl
           have htot_le : 4 + tIn + 4 + (5 * w.length + 2) + 3 + (5 * w.length + 2) + 4 ≤ T := by
             simp only [T, Nat.pow_one]; omega
           have hfin : (runAlgMachineSteps lNeqVerifierMachine Õ 4
               { st23 with pc := 29, regs := regs3, qbuf := (true :: w).map boolToNat }).halted =
               some (decide (v1 ≠ v2)) := by
             by_cases heqv : v1 = v2
-            · simp [runAlgMachineSteps, stepAlgMachine, hc29, hc30, hc33, hc34, st23, st14, st0,
-                initAlgState, Õ, hans2, v2, setReg, hr3_5, heqv]
-            · simp [runAlgMachineSteps, stepAlgMachine, hc29, hc30, hc31, hc32, st23, st14, st0,
-                initAlgState, Õ, hans2, v2, setReg, hr3_5, heqv]
+            · simp only [runAlgMachineSteps, stepAlgMachine, hc29, hc30, hc33, hc34, st23, st14, st0,
+                initAlgState, Õ, hans2, v2, setReg, Fin.reduceEq, ↓reduceIte, Nat.reduceAdd, hr3_5, heqv]
+              simp
+            · simp only [runAlgMachineSteps, stepAlgMachine, hc29, hc30, hc31, hc32, st23, st14, st0,
+                initAlgState, Õ, hans2, v2, setReg, Fin.reduceEq, ↓reduceIte, Nat.reduceAdd, hr3_5, heqv]
+              exact congrArg some (decide_eq_true heqv).symm
           have hpush1' : runAlgMachineSteps lNeqVerifierMachine Õ (5 * w.length + 2) st14 =
               { st14 with pc := 20, regs := regs2, qbuf := (false :: w).map boolToNat } := by
-            simpa [st14, st0, initAlgState, hq1_eq] using hpush1
+            simpa only [st14, st0, initAlgState, hq1_eq] using hpush1
           have hpush2' : runAlgMachineSteps lNeqVerifierMachine Õ (5 * w.length + 2) st23 =
               { st23 with pc := 29, regs := regs3, qbuf := (true :: w).map boolToNat } := by
-            simpa [st23, st14, st0, initAlgState, hq2_eq] using hpush2
+            simpa only [st23, st14, st0, initAlgState, hq2_eq] using hpush2
           have hchain : (runAlgMachineSteps lNeqVerifierMachine Õ
               (4 + tIn + 4 + (5 * w.length + 2) + 3 + (5 * w.length + 2) + 4)
               (initAlgState x w)).halted = some (decide (v1 ≠ v2)) :=
@@ -1428,7 +1444,7 @@ theorem lNeq_in_algNP (A : BooleanOracle) : InAlgNP A (lNeqLang A) := by
               (runSteps_chain (runSteps_chain (runSteps_chain (runSteps_chain
                 (runSteps_chain hpre hrunIn) hstep9) hpush1') hstep20) hpush2') hfin
           refine hmono _ _ htot_le ?_
-          rw [hchain]; congr 1
+          rw [hchain]; refine congrArg some ?_
           have hbool : ∀ (a b : Bool), decide (boolToNat a ≠ boolToNat b) = (a != b) := by
             intro a b; cases a <;> cases b <;> rfl
           have hcast : ∀ (m : Nat) (hm : w.length = m),
@@ -1441,8 +1457,8 @@ theorem lNeq_in_algNP (A : BooleanOracle) : InAlgNP A (lNeqLang A) := by
         · simp only [hwl, ↓reduceDIte]
           refine hmono (4 + tIn + 5) false (by simp only [T, Nat.pow_one]; omega) ?_
           rw [runAlgMachineSteps_add, runAlgMachineSteps_add, hpre, hrunIn]
-          simp [runAlgMachineSteps, stepAlgMachine, hc9, hc10, hc11, hc33, hc34,
-            st0, initAlgState, setReg, h3, hwl]
+          simp only [runAlgMachineSteps, stepAlgMachine, hc9, hc10, hc11, hc33, hc34,
+            st0, initAlgState, setReg, Fin.reduceEq, ↓reduceIte, Nat.reduceAdd, h3, hwl]; rfl
   constructor
   · intro hL
     simp only [lNeqLang, Bool.and_eq_true, List.any_eq_true, bne_iff_ne, ne_eq] at hL
@@ -1699,14 +1715,14 @@ theorem lDisj_in_algNP (A : BooleanOracle) : InAlgNP A (lDisjLang A) := by
   have hc37 : lDisjVerifierMachine.code[37]? = some (.halt 0) := rfl
   have hc38 : lDisjVerifierMachine.code[38]? = some (.loadConst 0 0) := rfl
   have hc39 : lDisjVerifierMachine.code[39]? = some (.halt 0) := rfl
-  have hc8 : ∀ j < 6, lDisjVerifierMachine.code[8 + j]? = listAt? (emitPushInputBlock 8) j := by
-    intro j hj; interval_cases j <;> rfl
-  have hc14 : ∀ j < 6, lDisjVerifierMachine.code[14 + j]? = listAt? (emitPushWitnessBlock 14) j := by
-    intro j hj; interval_cases j <;> rfl
-  have hc24 : ∀ j < 6, lDisjVerifierMachine.code[24 + j]? = listAt? (emitPushInputBlock 24) j := by
-    intro j hj; interval_cases j <;> rfl
-  have hc30 : ∀ j < 6, lDisjVerifierMachine.code[30 + j]? = listAt? (emitPushWitnessBlock 30) j := by
-    intro j hj; interval_cases j <;> rfl
+  have hc8 : ∀ j < 6, lDisjVerifierMachine.code[8 + j]? = listAt? (emitPushInputBlock 8) j :=
+    lt6_cases rfl rfl rfl rfl rfl rfl
+  have hc14 : ∀ j < 6, lDisjVerifierMachine.code[14 + j]? = listAt? (emitPushWitnessBlock 14) j :=
+    lt6_cases rfl rfl rfl rfl rfl rfl
+  have hc24 : ∀ j < 6, lDisjVerifierMachine.code[24 + j]? = listAt? (emitPushInputBlock 24) j :=
+    lt6_cases rfl rfl rfl rfl rfl rfl
+  have hc30 : ∀ j < 6, lDisjVerifierMachine.code[30 + j]? = listAt? (emitPushWitnessBlock 30) j :=
+    lt6_cases rfl rfl rfl rfl rfl rfl
   have hmono (w : List Bool) (t : Nat) (b : Bool) (hle : t ≤ T)
       (h : (runAlgMachineSteps lDisjVerifierMachine Õ t (initAlgState x w)).halted = some b) :
       runAlgMachineWithWitness lDisjVerifierMachine Õ x w T = some b :=
@@ -1720,29 +1736,26 @@ theorem lDisj_in_algNP (A : BooleanOracle) : InAlgNP A (lDisjLang A) := by
     let r0 := setReg (setReg (setReg (setReg (fun _ => 0) 3 x.length) 1 1) 2 0) 4 w.length
     have hpre4 : runAlgMachineSteps lDisjVerifierMachine Õ 4 (initAlgState x w) =
         { initAlgState x w with pc := 4, regs := r0 } := by
-      simp [runAlgMachineSteps, stepAlgMachine, hc0, hc1, hc2, hc3, initAlgState, r0]
+      simp only [runAlgMachineSteps, stepAlgMachine, hc0, hc1, hc2, hc3, initAlgState, r0, Nat.reduceAdd]
     by_cases hwl : w.length = x.length
     · simp only [hwl, ↓reduceDIte]
       have hst8 : runAlgMachineSteps lDisjVerifierMachine Õ 3
           { initAlgState x w with pc := 4, regs := r0 } =
           { initAlgState x w with pc := 8, regs := r0, qbuf := [0] } := by
-        simp [runAlgMachineSteps, stepAlgMachine, hc4, hc6, hc7, initAlgState, r0, setReg, hwl]
+        simp only [runAlgMachineSteps, stepAlgMachine, hc4, hc6, hc7, initAlgState, r0, setReg,
+          Fin.reduceEq, ↓reduceIte, Nat.reduceAdd, hwl, List.nil_append]
       let st8 : AlgMachState := { initAlgState x w with pc := 8, regs := r0, qbuf := [0] }
-      obtain ⟨r1, hp1, hpushIn1⟩ := run_emitPushInputBlock lDisjVerifierMachine Õ 8 hc8 st8 rfl rfl
-        (by simp [st8, r0, setReg]) (by simp [st8, r0, setReg, initAlgState])
+      obtain ⟨r1, hp1, hpushIn1⟩ := run_emitPushInputBlock lDisjVerifierMachine Õ 8 hc8 st8 rfl rfl rfl rfl
       let st14 : AlgMachState := { st8 with pc := 14, regs := r1, qbuf := [0] ++ x.map boolToNat }
-      have hr1_1 : r1 1 = 1 := by rw [hp1 1 (by decide) (by decide)]; simp [st8, r0, setReg]
-      have hr1_3 : r1 3 = w.length := by
-        rw [hp1 3 (by decide) (by decide)]; simp [st8, r0, setReg, hwl]
+      have hr1_1 : r1 1 = 1 := (hp1 1 (by decide) (by decide)).trans rfl
+      have hr1_3 : r1 3 = w.length := (hp1 3 (by decide) (by decide)).trans hwl.symm
       obtain ⟨r2, hp2, hpushW1⟩ := run_emitPushWitnessBlock lDisjVerifierMachine Õ 14 hc14 st14
-        rfl rfl hr1_1 (by simpa [st14, st8, initAlgState] using hr1_3)
+        rfl rfl hr1_1 hr1_3
       have hq1_eq : [0] ++ x.map boolToNat ++ w.map boolToNat = (false :: (x ++ w)).map boolToNat := by
         simp [boolToNat, List.map_append]
-      have hpushIn1' : runAlgMachineSteps lDisjVerifierMachine Õ (5 * x.length + 2) st8 = st14 := by
-        simpa [st8, st14, initAlgState] using hpushIn1
       have hpushW1' : runAlgMachineSteps lDisjVerifierMachine Õ (5 * w.length + 2) st14 =
           { st14 with pc := 20, regs := r2, qbuf := (false :: (x ++ w)).map boolToNat } := by
-        simpa [st14, st8, initAlgState, hq1_eq, boolToNat] using hpushW1
+        simpa only [st14, st8, initAlgState, hq1_eq] using hpushW1
       have hans1 := boolOracleAsAlg_query_disj A false x w hwl
       let b1 := A (x.length + x.length + 1) (consVec false (appendVec (wordToVec x) (hwl ▸ wordToVec w)))
       let b2 := A (x.length + x.length + 1) (consVec true (appendVec (wordToVec x) (hwl ▸ wordToVec w)))
@@ -1756,42 +1769,42 @@ theorem lDisj_in_algNP (A : BooleanOracle) : InAlgNP A (lDisjLang A) := by
           have hrej1 : (runAlgMachineSteps lDisjVerifierMachine Õ 4
               { st14 with pc := 20, regs := r2, qbuf := (false :: (x ++ w)).map boolToNat }).halted =
               some false := by
-            simp [runAlgMachineSteps, stepAlgMachine, hc20, hc21, hc38, hc39, st14, st8,
-              initAlgState, Õ, hans1, setReg]
+            simp only [runAlgMachineSteps, stepAlgMachine, hc20, hc21, hc38, hc39, st14, st8,
+              initAlgState, Õ, hans1, setReg, ↓reduceIte, Nat.reduceAdd]; rfl
           refine hmono w (4 + 3 + (5 * x.length + 2) + (5 * w.length + 2) + 4) false
             (by simp only [T, Nat.pow_one]; omega) ?_
           exact runSteps_chain_halted
-            (runSteps_chain (runSteps_chain (runSteps_chain hpre4 hst8) hpushIn1') hpushW1') hrej1
+            (runSteps_chain (runSteps_chain (runSteps_chain hpre4 hst8) hpushIn1) hpushW1') hrej1
       | true =>
           have hv1 : boolToNat b1 = 1 := by simp [hb1, boolToNat]
           rw [hv1] at hans1
           have hb1' : A (x.length + x.length + 1)
               (consVec false (appendVec (wordToVec x) (hwl ▸ wordToVec w))) = true := hb1
           simp only [hb1', Bool.true_and]
-          have hr2_1 : r2 1 = 1 := by rw [hp2 1 (by decide) (by decide)]; exact hr1_1
-          have hr2_3 : r2 3 = x.length := by
-            rw [hp2 3 (by decide) (by decide)]; dsimp only [st14]; rw [hr1_3, hwl]
+          have hr2_1 : r2 1 = 1 := (hp2 1 (by decide) (by decide)).trans hr1_1
+          have hr2_3 : r2 3 = x.length := (hp2 3 (by decide) (by decide)).trans (hr1_3.trans hwl)
           have hst24 : runAlgMachineSteps lDisjVerifierMachine Õ 4
               { st14 with pc := 20, regs := r2, qbuf := (false :: (x ++ w)).map boolToNat } =
               { st14 with pc := 24, regs := setReg r2 5 1, qbuf := [1] } := by
-            simp [runAlgMachineSteps, stepAlgMachine, hc20, hc21, hc22, hc23, st14, st8,
-              initAlgState, Õ, hans1, setReg, hr2_1]
+            simp only [runAlgMachineSteps, stepAlgMachine, hc20, hc21, hc22, hc23, st14, st8,
+              initAlgState, Õ, hans1, setReg, Fin.reduceEq, ↓reduceIte, Nat.reduceAdd,
+              Nat.one_ne_zero, List.nil_append, hr2_1]
           let st24 : AlgMachState := { st14 with pc := 24, regs := setReg r2 5 1, qbuf := [1] }
           obtain ⟨r3, hp3, hpushIn2⟩ := run_emitPushInputBlock lDisjVerifierMachine Õ 24 hc24 st24
-            rfl rfl (by simp [st24, setReg, hr2_1]) (by simp [st24, setReg, hr2_3, st14, st8, initAlgState])
+            rfl rfl ((setReg_ne r2 (r := 5) (by decide) 1).trans hr2_1)
+            ((setReg_ne r2 (r := 5) (by decide) 1).trans hr2_3)
           let st30 : AlgMachState := { st24 with pc := 30, regs := r3, qbuf := [1] ++ x.map boolToNat }
-          have hr3_1 : r3 1 = 1 := by rw [hp3 1 (by decide) (by decide)]; simp [st24, setReg, hr2_1]
-          have hr3_3 : r3 3 = w.length := by
-            rw [hp3 3 (by decide) (by decide)]; simp [st24, setReg, hr2_3, hwl]
+          have hr3_1 : r3 1 = 1 :=
+            (hp3 1 (by decide) (by decide)).trans ((setReg_ne r2 (r := 5) (by decide) 1).trans hr2_1)
+          have hr3_3 : r3 3 = w.length :=
+            (hp3 3 (by decide) (by decide)).trans ((setReg_ne r2 (r := 5) (by decide) 1).trans (hr2_3.trans hwl.symm))
           obtain ⟨r4, _, hpushW2⟩ := run_emitPushWitnessBlock lDisjVerifierMachine Õ 30 hc30 st30
-            rfl rfl hr3_1 (by simpa [st30, st24, st14, st8, initAlgState] using hr3_3)
+            rfl rfl hr3_1 hr3_3
           have hq2_eq : [1] ++ x.map boolToNat ++ w.map boolToNat = (true :: (x ++ w)).map boolToNat := by
             simp [boolToNat, List.map_append]
-          have hpushIn2' : runAlgMachineSteps lDisjVerifierMachine Õ (5 * x.length + 2) st24 = st30 := by
-            simpa [st24, st30, st14, st8, initAlgState] using hpushIn2
           have hpushW2' : runAlgMachineSteps lDisjVerifierMachine Õ (5 * w.length + 2) st30 =
               { st30 with pc := 36, regs := r4, qbuf := (true :: (x ++ w)).map boolToNat } := by
-            simpa [st30, st24, st14, st8, initAlgState, hq2_eq, boolToNat] using hpushW2
+            simpa only [st30, st24, st14, st8, initAlgState, hq2_eq] using hpushW2
           have hans2 := boolOracleAsAlg_query_disj A true x w hwl
           have hfin : (runAlgMachineSteps lDisjVerifierMachine Õ 2
               { st30 with pc := 36, regs := r4, qbuf := (true :: (x ++ w)).map boolToNat }).halted =
@@ -1799,20 +1812,21 @@ theorem lDisj_in_algNP (A : BooleanOracle) : InAlgNP A (lDisjLang A) := by
             have h1 : (runAlgMachineSteps lDisjVerifierMachine Õ 2
                 { st30 with pc := 36, regs := r4, qbuf := (true :: (x ++ w)).map boolToNat }).halted =
                 some (decide (boolToNat b2 ≠ 0)) := by
-              simp [runAlgMachineSteps, stepAlgMachine, hc36, hc37, st30, st24, st14, st8,
-                initAlgState, Õ, hans2, b2, setReg]
+              simp only [runAlgMachineSteps, stepAlgMachine, hc36, hc37, st30, st24, st14, st8,
+                initAlgState, Õ, hans2, b2, setReg, ↓reduceIte, Nat.reduceAdd]
             rw [h1]; cases b2 <;> rfl
           refine hmono w (4 + 3 + (5 * x.length + 2) + (5 * w.length + 2) + 4 +
               (5 * x.length + 2) + (5 * w.length + 2) + 2) b2
               (by simp only [T, Nat.pow_one]; omega) ?_
           exact runSteps_chain_halted
             (runSteps_chain (runSteps_chain (runSteps_chain (runSteps_chain
-              (runSteps_chain (runSteps_chain hpre4 hst8) hpushIn1') hpushW1') hst24)
-              hpushIn2') hpushW2') hfin
+              (runSteps_chain (runSteps_chain hpre4 hst8) hpushIn1) hpushW1') hst24)
+              hpushIn2) hpushW2') hfin
     · simp only [hwl, ↓reduceDIte]
       refine hmono w (4 + 4) false (by simp only [T, Nat.pow_one]; omega) ?_
       rw [runAlgMachineSteps_add, hpre4]
-      simp [runAlgMachineSteps, stepAlgMachine, hc4, hc5, hc38, hc39, initAlgState, r0, setReg, hwl]
+      simp only [runAlgMachineSteps, stepAlgMachine, hc4, hc5, hc38, hc39, initAlgState, r0,
+        setReg, Fin.reduceEq, ↓reduceIte, Nat.reduceAdd, hwl]; rfl
   constructor
   · intro hL
     simp only [lDisjLang, List.any_eq_true, Bool.and_eq_true] at hL
@@ -2272,16 +2286,14 @@ private theorem exists_defeating_disj_stage (base : BooleanOracle) (e c d r : Na
         (999 ^ Z * 16 ^ k + Tcnt * 4 * K * 1000 ^ Z * 15 ^ k) * M_card ^ (2 * K) := by
     intro C hC
     have hCsz : C.size ≤ S := of_decide_eq_true (List.mem_filter.mp (List.mem_toFinset.mp hC)).2
-    refine predictor_covered_bound hm4 hZK hTraceCard
+    exact predictor_covered_bound hm4 hZK hTraceCard
       (fun X Y j => algCircuitPairTrace C base (n + n) (xj j) S
         (embedKTable hN_eq K X) (embedKTable hN_eq K Y))
-      (circPred C) (fun X₁ Y₁ X₂ Y₂ htr => ⟨funext fun j => ?_, funext fun j => ?_⟩)
-    · exact (algOracleCircuit_pairTrace_cut_paste C base (n + n) (xj j) S hCsz
-        (embedKTable hN_eq K X₁) (embedKTable hN_eq K Y₁)
-        (embedKTable hN_eq K X₂) (embedKTable hN_eq K Y₂) (congrFun htr j)).1
-    · exact (algOracleCircuit_pairTrace_cut_paste C base (n + n) (xj j) S hCsz
-        (embedKTable hN_eq K X₁) (embedKTable hN_eq K Y₁)
-        (embedKTable hN_eq K X₂) (embedKTable hN_eq K Y₂) (congrFun htr j)).2.2
+      (circPred C) fun X₁ Y₁ X₂ Y₂ htr =>
+        have hcp (j : Fin K) := algOracleCircuit_pairTrace_cut_paste C base (n + n) (xj j) S hCsz
+          (embedKTable hN_eq K X₁) (embedKTable hN_eq K Y₁)
+          (embedKTable hN_eq K X₂) (embedKTable hN_eq K Y₂) (congrFun htr j)
+        ⟨funext fun j => (hcp j).1, funext fun j => (hcp j).2.2⟩
   let machOptPred (X Y : Fin K → Finset (Fin N)) : Fin K → Bool :=
     fun j => (runAlgMachine (decodeAlgMachine e)
       (mleExtFixed (splicePairOracle base (n + n) (embedKTable hN_eq K X) (embedKTable hN_eq K Y)))
@@ -2300,38 +2312,32 @@ private theorem exists_defeating_disj_stage (base : BooleanOracle) (e c d r : Na
   have hmach_bound : 1000 ^ Z * 16 ^ k * covMach.card ≤
       (999 ^ Z * 16 ^ k + Tcnt * 4 * K * 1000 ^ Z * 15 ^ k) * M_card ^ (2 * K) := by
     refine le_trans (Nat.mul_le_mul_left _ (Finset.card_le_card hmach_sub)) ?_
-    refine predictor_covered_bound hm4 hZK hTraceCard
+    exact predictor_covered_bound hm4 hZK hTraceCard
       (fun X Y j => algMachinePairTrace (decodeAlgMachine e) base (n + n) S
         (initAlgState (vecToWord (xj j))) (embedKTable hN_eq K X) (embedKTable hN_eq K Y))
-      machOptPred (fun X₁ Y₁ X₂ Y₂ htr => ⟨funext fun j => ?_, funext fun j => ?_⟩)
-    · exact (algOracleMachine_pairTrace_cut_paste (decodeAlgMachine e) base (n + n)
-        (embedKTable hN_eq K X₁) (embedKTable hN_eq K Y₁)
-        (embedKTable hN_eq K X₂) (embedKTable hN_eq K Y₂) S
-        (initAlgState (vecToWord (xj j))) (congrFun htr j)).1
-    · have hrun := (algOracleMachine_pairTrace_cut_paste (decodeAlgMachine e) base (n + n)
-        (embedKTable hN_eq K X₁) (embedKTable hN_eq K Y₁)
-        (embedKTable hN_eq K X₂) (embedKTable hN_eq K Y₂) S
-        (initAlgState (vecToWord (xj j))) (congrFun htr j)).2.2
-      simp only [machOptPred, runAlgMachine, hrun]
+      machOptPred fun X₁ Y₁ X₂ Y₂ htr =>
+        have hmp (j : Fin K) := algOracleMachine_pairTrace_cut_paste (decodeAlgMachine e) base (n + n)
+          (embedKTable hN_eq K X₁) (embedKTable hN_eq K Y₁)
+          (embedKTable hN_eq K X₂) (embedKTable hN_eq K Y₂) S
+          (initAlgState (vecToWord (xj j))) (congrFun htr j)
+        ⟨funext fun j => (hmp j).1, funext fun j => by simp only [machOptPred, runAlgMachine, (hmp j).2.2]⟩
   let N_tot := circs.toFinset.card + 1
   have hcov_card : Covered.card ≤ covMach.card + ∑ C ∈ circs.toFinset, (covCirc C).card :=
     le_trans (Finset.card_union_le _ _) (Nat.add_le_add_left Finset.card_biUnion_le _)
   have hcov_total : 1000 ^ Z * 16 ^ k * Covered.card ≤
       N_tot * (999 ^ Z * 16 ^ k + Tcnt * 4 * K * 1000 ^ Z * 15 ^ k) * M_card ^ (2 * K) := by
-    have h1 : 1000 ^ Z * 16 ^ k * Covered.card ≤
-        1000 ^ Z * 16 ^ k * covMach.card + ∑ C ∈ circs.toFinset, 1000 ^ Z * 16 ^ k * (covCirc C).card := by
-      rw [← Finset.mul_sum, ← Nat.mul_add]; exact Nat.mul_le_mul_left _ hcov_card
-    have h2 : 1000 ^ Z * 16 ^ k * covMach.card +
-        ∑ C ∈ circs.toFinset, 1000 ^ Z * 16 ^ k * (covCirc C).card ≤
-        (999 ^ Z * 16 ^ k + Tcnt * 4 * K * 1000 ^ Z * 15 ^ k) * M_card ^ (2 * K) +
-        ∑ _C ∈ circs.toFinset,
-          (999 ^ Z * 16 ^ k + Tcnt * 4 * K * 1000 ^ Z * 15 ^ k) * M_card ^ (2 * K) :=
-      Nat.add_le_add hmach_bound (Finset.sum_le_sum hcirc_bound)
-    refine le_trans (le_trans h1 h2) (le_of_eq ?_)
-    rw [Finset.sum_const, smul_eq_mul]
-    have hstep : ∀ (a b : Nat), b + a * b = (a + 1) * b := fun a b => by ring
-    dsimp only [N_tot]
-    rw [hstep, ← Nat.mul_assoc]
+    calc
+      1000 ^ Z * 16 ^ k * Covered.card
+          ≤ 1000 ^ Z * 16 ^ k * (covMach.card + ∑ C ∈ circs.toFinset, (covCirc C).card) :=
+            Nat.mul_le_mul_left _ hcov_card
+      _ = 1000 ^ Z * 16 ^ k * covMach.card +
+            ∑ C ∈ circs.toFinset, 1000 ^ Z * 16 ^ k * (covCirc C).card := by
+            rw [Nat.mul_add, Finset.mul_sum]
+      _ ≤ (999 ^ Z * 16 ^ k + Tcnt * 4 * K * 1000 ^ Z * 15 ^ k) * M_card ^ (2 * K) +
+            ∑ _C ∈ circs.toFinset, (999 ^ Z * 16 ^ k + Tcnt * 4 * K * 1000 ^ Z * 15 ^ k) * M_card ^ (2 * K) :=
+            Nat.add_le_add hmach_bound (Finset.sum_le_sum hcirc_bound)
+      _ = N_tot * (999 ^ Z * 16 ^ k + Tcnt * 4 * K * 1000 ^ Z * 15 ^ k) * M_card ^ (2 * K) := by
+            rw [Finset.sum_const, smul_eq_mul, Nat.add_comm, ← Nat.succ_mul, ← Nat.mul_assoc]
   have hNtot_le : 4 * N_tot ≤ 2 ^ (P₁ + 2) := by
     have hc1 : circs.toFinset.card ≤ (allCircuitsOfSize n S).length :=
       le_trans (List.toFinset_card_le circs) (List.length_filter_le _ _)
@@ -2343,23 +2349,20 @@ private theorem exists_defeating_disj_stage (base : BooleanOracle) (e c d r : Na
       have h1 : 1 ≤ 2 ^ ((n + S + 17) * (4 * S + 1)) := Nat.one_le_pow _ 2 (by decide)
       dsimp only [N_tot]
       rw [hP₁, Nat.pow_succ, Nat.mul_two]; omega
-    calc
-      4 * N_tot ≤ 4 * 2 ^ P₁ := Nat.mul_le_mul_left 4 hN1
-      _ = 2 ^ (P₁ + 2) := by rw [show (4 : Nat) = 2 ^ 2 by decide, ← Nat.pow_add, Nat.add_comm]
+    exact le_trans (Nat.mul_le_mul_left 4 hN1)
+      (by rw [show (4 : Nat) = 2 ^ 2 by decide, ← Nat.pow_add, Nat.add_comm])
   have hTcnt_le : Tcnt ≤ 2 ^ ((4 * n + 5) * (2 * K * S)) := by
     have hp_le : algPrime (n + n + 1) ≤ 2 ^ (4 * n + 5) := by
       simpa only [show 2 * (n + n + 1) + 3 = 4 * n + 5 by omega] using algPrime_le (n + n + 1)
     exact le_trans (Nat.pow_le_pow_left hp_le _) (le_of_eq (Nat.pow_mul 2 _ _).symm)
-  have hMpos : 0 < M_card ^ (2 * K) := Nat.pow_pos (Nat.choose_pos (by dsimp [N, k]; nlinarith))
+  have hMpos : 0 < M_card ^ (2 * K) := Nat.pow_pos
+    (Nat.choose_pos (le_trans (by omega : k ≤ 2 * k) (two_mul_le_four_sq (by omega : 1 ≤ 4 * m))))
   have hlt_good : Covered.card < Good.card :=
     stage_covered_lt_good hZ hE h16E' (by dsimp [N_tot]; omega)
       (Nat.pow_pos (algPrime_pos (n + n + 1))) hMpos hNtot_le hTcnt_le hGood_half hcov_total
-  have hdiff_ne : (Good \ Covered).Nonempty := by
-    rw [Finset.nonempty_iff_ne_empty]
-    intro hemp
-    have := Finset.card_le_card (Finset.sdiff_eq_empty_iff_subset.mp hemp)
-    omega
-  obtain ⟨⟨X, Y⟩, hXY⟩ := hdiff_ne
+  obtain ⟨⟨X, Y⟩, hXY⟩ : (Good \ Covered).Nonempty :=
+    Finset.nonempty_iff_ne_empty.mpr fun hemp => by
+      have := Finset.card_le_card (Finset.sdiff_eq_empty_iff_subset.mp hemp); omega
   obtain ⟨hXY_good, hXY_not⟩ := Finset.mem_sdiff.mp hXY
   refine ⟨embedKTable hN_eq K X, embedKTable hN_eq K Y, ?_, ?_⟩
   · intro C hCwf hCsz
@@ -2369,18 +2372,16 @@ private theorem exists_defeating_disj_stage (base : BooleanOracle) (e c d r : Na
       hXY_not (Finset.mem_union_right _ (Finset.mem_biUnion.mpr ⟨C, hCmem, hmem⟩))
     have hne_vec : circPred C X Y ≠ disjVec (X, Y) := fun heq =>
       hnotC (Finset.mem_filter.mpr ⟨hXY_good, heq⟩)
-    have hne_j : ∃ j : Fin K, circPred C X Y j ≠ disjVec (X, Y) j := by
-      by_contra hall; push Not at hall; exact hne_vec (funext hall)
-    obtain ⟨j, hj⟩ := hne_j
+    obtain ⟨j, hj⟩ : ∃ j : Fin K, circPred C X Y j ≠ disjVec (X, Y) j :=
+      by_contra fun h => hne_vec (funext fun j => of_not_not fun hj => h ⟨j, hj⟩)
     refine ⟨xj j, ?_⟩
     rw [lDisjLang_splice_embedKTable hN_eq base K hK_le X Y j]
     exact hj
   · have hnotM : (X, Y) ∉ covMach := fun hmem => hXY_not (Finset.mem_union_left _ hmem)
     have hne_vec : machPred X Y ≠ disjVec (X, Y) := fun heq =>
       hnotM (Finset.mem_filter.mpr ⟨hXY_good, heq⟩)
-    have hne_j : ∃ j : Fin K, machPred X Y j ≠ disjVec (X, Y) j := by
-      by_contra hall; push Not at hall; exact hne_vec (funext hall)
-    obtain ⟨j, hj⟩ := hne_j
+    obtain ⟨j, hj⟩ : ∃ j : Fin K, machPred X Y j ≠ disjVec (X, Y) j :=
+      by_contra fun h => hne_vec (funext fun j => of_not_not fun hj => h ⟨j, hj⟩)
     refine ⟨vecToWord (xj j), vecToWord_length (xj j), ?_⟩
     rw [lDisjLang_splice_embedKTable hN_eq base K hK_le X Y j]
     intro hEq
@@ -2673,6 +2674,10 @@ private theorem zmod_val_sum01 {p : Nat} (hp : 0 < p) (c0 c1 : ZMod p) :
   have h1 : (c0 + c1 * 0) + (c0 + c1 * 1) = (c0 + c0) + c1 := by ring
   rw [h1, ZMod.val_add, ZMod.val_add, Nat.mod_add_mod]
 
+private theorem sc_c26 : sumcheckVerifierMachine.code[26]? = some (.jz 4 53) := rfl
+private theorem sc_c58 : sumcheckVerifierMachine.code[58]? = some (.loadConst 0 0) := rfl
+private theorem sc_c59 : sumcheckVerifierMachine.code[59]? = some (.halt 0) := rfl
+
 private theorem run_parseUnary_loop (Õ : AlgOracle) (pcStart pcDone regOut : Nat)
     (hloop_code :
       sumcheckVerifierMachine.code[pcStart]? = some (.jeq 4 3 58) ∧
@@ -2701,14 +2706,12 @@ private theorem run_parseUnary_loop (Õ : AlgOracle) (pcStart pcDone regOut : Na
   | 0, st, hnone, hpc, _, hr3, hrem => by
       have heq : st.regs 4 = st.regs 3 := by omega
       have hdrop : st.input.drop (st.regs 4) = [] := List.drop_eq_nil_of_le (by omega)
-      have hc58 : sumcheckVerifierMachine.code[58]? = some (.loadConst 0 0) := rfl
-      have hc59 : sumcheckVerifierMachine.code[59]? = some (.halt 0) := rfl
       refine ⟨3, by omega, ?_⟩
       rw [hdrop]; simp only [parseUnary]
       have hs1 : stepAlgMachine sumcheckVerifierMachine Õ st = { st with pc := 58 } := by
-        simp [stepAlgMachine, hnone, hpc, hloop_code.1, heq]
+        simp only [stepAlgMachine, hnone, hpc, hloop_code.1, heq, ↓reduceIte]
       rw [runAlgMachineSteps, hs1]
-      simp [runAlgMachineSteps, stepAlgMachine, hnone, hc58, hc59, setReg]
+      simp only [runAlgMachineSteps, stepAlgMachine, hnone, sc_c58, sc_c59, Nat.reduceAdd, setReg]; rfl
   | rem + 1, st, hnone, hpc, hr7, hr3, hrem => by
       have hlt : st.regs 4 < st.input.length := by omega
       have hne : st.regs 4 ≠ st.regs 3 := by omega
@@ -2716,7 +2719,7 @@ private theorem run_parseUnary_loop (Õ : AlgOracle) (pcStart pcDone regOut : Na
           (st.input[st.regs 4]'hlt) :: st.input.drop (st.regs 4 + 1) :=
         List.drop_eq_getElem_cons hlt
       have hs1 : stepAlgMachine sumcheckVerifierMachine Õ st = { st with pc := pcStart + 1 } := by
-        simp [stepAlgMachine, hnone, hpc, hloop_code.1, hne]
+        simp only [stepAlgMachine, hnone, hpc, hloop_code.1, hne, ↓reduceIte]
       cases hbit : st.input[st.regs 4]'hlt with
       | false =>
           have hs2 : stepAlgMachine sumcheckVerifierMachine Õ { st with pc := pcStart + 1 } =
@@ -2727,14 +2730,12 @@ private theorem run_parseUnary_loop (Õ : AlgOracle) (pcStart pcDone regOut : Na
           have h4 : runAlgMachineSteps sumcheckVerifierMachine Õ 4 st =
               { st with pc := pcDone, regs := r1 } := by
             rw [runAlgMachineSteps, hs1, runAlgMachineSteps, hs2]
-            simp [runAlgMachineSteps, stepAlgMachine, hnone, hloop_code.2.2.1,
-              hloop_code.2.2.2.1, r1, setReg, hr7]
+            simp only [runAlgMachineSteps, stepAlgMachine, hnone, hloop_code.2.2.1,
+              hloop_code.2.2.2.1, r1, setReg, Fin.reduceEq, ↓reduceIte, hr7, Nat.add_assoc, Nat.reduceAdd]
           refine ⟨4, by omega, ?_⟩
           rw [hdrop, hbit]; simp only [parseUnary]
-          refine ⟨r1, fun r h4' h6 _ => by simp [r1, setReg, h4', h6], ?_, ?_, ?_, h4⟩
-          · simp [r1, setReg, hreg_ne.2.1, hreg_ne.2.2.1]
-          · simp [r1]
-          · simp [r1]
+          refine ⟨r1, fun r h4' h6 _ => by simp only [r1, setReg, h4', h6, ↓reduceIte], ?_, rfl, rfl, h4⟩
+          simp only [r1, setReg, hreg_ne.2.1, hreg_ne.2.2.1, ↓reduceIte]; rfl
       | true =>
           have hs2 : stepAlgMachine sumcheckVerifierMachine Õ { st with pc := pcStart + 1 } =
               { st with pc := pcStart + 2, regs := setReg st.regs 6 1 } := by
@@ -2743,13 +2744,12 @@ private theorem run_parseUnary_loop (Õ : AlgOracle) (pcStart pcDone regOut : Na
           let r1 := setReg (setReg st.regs 6 1) 4 (st.regs 4 + 1)
           let r2 := setReg r1 (fin8OfNat regOut) (st.regs (fin8OfNat regOut) + 1)
           let st' : AlgMachState := { st with pc := pcStart, regs := r2 }
-          have hr1_out : r1 (fin8OfNat regOut) = st.regs (fin8OfNat regOut) := by
-            simp [r1, setReg, hreg_ne.2.1, hreg_ne.2.2.1]
           have h6steps : runAlgMachineSteps sumcheckVerifierMachine Õ 6 st = st' := by
             rw [runAlgMachineSteps, hs1, runAlgMachineSteps, hs2]
-            simp [runAlgMachineSteps, stepAlgMachine, hnone, hloop_code.2.2.1,
+            simp only [runAlgMachineSteps, stepAlgMachine, hnone, hloop_code.2.2.1,
               hloop_code.2.2.2.1, hloop_code.2.2.2.2.1, hloop_code.2.2.2.2.2,
-              r1, r2, st', setReg, hr7, hreg_ne.2.1, hreg_ne.2.2.1]
+              r1, r2, st', setReg, Fin.reduceEq, ↓reduceIte, hr7, hreg_ne.2.1, hreg_ne.2.2.1,
+              Nat.add_assoc, Nat.reduceAdd, Nat.one_ne_zero]
           have hst'_r4 : st'.regs 4 = st.regs 4 + 1 := by
             simp [st', r2, r1, setReg, hreg_ne.2.1.symm]
           obtain ⟨t', ht', hrec⟩ := run_parseUnary_loop Õ pcStart pcDone regOut hloop_code hreg_ne
@@ -2801,19 +2801,16 @@ private theorem run_sumcheck_rounds (Õ : AlgOracle) (n_tot : Nat) :
         have h3 : Õ n_tot (castPoint hqlen (qbufToPoint st.qbuf)) = V r := by
           rw [castPoint_qbuf_eq (List.append_nil st.qbuf).symm hqlen (by simp; omega)]; exact h1
         rw [algOracle_castPoint Õ hqlen, h3]
-      have hc26 : sumcheckVerifierMachine.code[26]? = some (.jz 4 53) := rfl
       have hc53 : sumcheckVerifierMachine.code[53]? = some (.queryOracle 5) := rfl
       have hc54 : sumcheckVerifierMachine.code[54]? = some (.jeq 5 2 56) := rfl
       have hc55 : sumcheckVerifierMachine.code[55]? = some (.jmp 58) := rfl
       have hc56 : sumcheckVerifierMachine.code[56]? = some (.loadConst 0 1) := rfl
       have hc57 : sumcheckVerifierMachine.code[57]? = some (.halt 0) := rfl
-      have hc58 : sumcheckVerifierMachine.code[58]? = some (.loadConst 0 0) := rfl
-      have hc59 : sumcheckVerifierMachine.code[59]? = some (.halt 0) := rfl
       have hs1 : stepAlgMachine sumcheckVerifierMachine Õ st = { st with pc := 53 } := by
-        simp [stepAlgMachine, hnone, hpc, hr4, hc26]
+        simp only [stepAlgMachine, hnone, hpc, hr4, sc_c26, ↓reduceIte]
       have hs2 : stepAlgMachine sumcheckVerifierMachine Õ { st with pc := 53 } =
           { st with pc := 54, regs := setReg st.regs 5 (V r).val } := by
-        simp [stepAlgMachine, hnone, hc53, hval]
+        simp only [stepAlgMachine, hnone, hc53, hval, Nat.reduceAdd]
       have h2steps : runAlgMachineSteps sumcheckVerifierMachine Õ 2 st =
           { st with pc := 54, regs := setReg st.regs 5 (V r).val } := by
         rw [runAlgMachineSteps, hs1, runAlgMachineSteps, hs2]; rfl
@@ -2821,14 +2818,14 @@ private theorem run_sumcheck_rounds (Õ : AlgOracle) (n_tot : Nat) :
       by_cases heq : V r = claim
       · refine ⟨5, by omega, ?_⟩
         rw [show (5 : Nat) = 2 + 3 by rfl, runAlgMachineSteps_add, h2steps]
-        simp [runAlgMachineSteps, stepAlgMachine, hnone, hc54, hc56, hc57, setReg, hr2,
-          sumcheckVerify, ← hfin_eq, heq]
+        simp only [runAlgMachineSteps, stepAlgMachine, hnone, hc54, hc56, hc57, setReg, Fin.reduceEq,
+          ↓reduceIte, Nat.reduceAdd, hr2, sumcheckVerify, ← hfin_eq, heq]; rfl
       · have hvne : (V r).val ≠ st.regs 2 := by
           rw [hr2]; intro h; exact heq (ZMod.val_injective (algPrime n_tot) h)
         refine ⟨6, by omega, ?_⟩
         rw [show (6 : Nat) = 2 + 4 by rfl, runAlgMachineSteps_add, h2steps]
-        simp [runAlgMachineSteps, stepAlgMachine, hnone, hc54, hc55, hc58, hc59, setReg, hvne,
-          sumcheckVerify, ← hfin_eq, heq]
+        simp only [runAlgMachineSteps, stepAlgMachine, hnone, hc54, hc55, sc_c58, sc_c59, setReg,
+          Fin.reduceEq, ↓reduceIte, Nat.reduceAdd, hvne, sumcheckVerify, ← hfin_eq, heq]; rfl
   | rem + 1, V, claim, .round g next, r, st, hnone, hpc, hr1, hr2, hr4, hql, hwork, hÕeq => by
       let p := algPrime n_tot
       have hp_pos : 0 < p := algPrime_pos n_tot
@@ -2845,7 +2842,6 @@ private theorem run_sumcheck_rounds (Õ : AlgOracle) (n_tot : Nat) :
         simpa [encodeSumcheckRounds, T, c1] using hwork 2 (by omega)
       have hw3 : st.work (st.regs 3 + 3) = r0.val := by
         simpa [encodeSumcheckRounds, T, r0] using hwork 3 (by omega)
-      have hc26 : sumcheckVerifierMachine.code[26]? = some (.jz 4 53) := rfl
       have hc27 : sumcheckVerifierMachine.code[27]? = some (.loadWork 5 3) := rfl
       have hc28 : sumcheckVerifierMachine.code[28]? = some (.loadConst 7 2) := rfl
       have hc29 : sumcheckVerifierMachine.code[29]? = some (.sub 5 5 7) := rfl
@@ -2872,8 +2868,6 @@ private theorem run_sumcheck_rounds (Õ : AlgOracle) (n_tot : Nat) :
       have hc50 : sumcheckVerifierMachine.code[50]? = some (.add 3 3 7) := rfl
       have hc51 : sumcheckVerifierMachine.code[51]? = some (.sub 4 4 7) := rfl
       have hc52 : sumcheckVerifierMachine.code[52]? = some (.jmp 26) := rfl
-      have hc58 : sumcheckVerifierMachine.code[58]? = some (.loadConst 0 0) := rfl
-      have hc59 : sumcheckVerifierMachine.code[59]? = some (.halt 0) := rfl
       by_cases hdeg : T.length ≤ 2
       · have hdeg_sub : T.length - 2 = 0 := by omega
         have hdeg_b : uPolyHasDegLe p 1 g = true := decide_eq_true hdeg
@@ -2894,88 +2888,81 @@ private theorem run_sumcheck_rounds (Õ : AlgOracle) (n_tot : Nat) :
             { st with pc := 40, regs := rA } := by
           have h5a : runAlgMachineSteps sumcheckVerifierMachine Õ 5 st =
               { st with pc := 32, regs := rA1 } := by
-            simp [runAlgMachineSteps, stepAlgMachine, hnone, hpc, hr4, hw0, hdeg_sub, rA1, setReg,
-              hc26, hc27, hc28, hc29, hc30]
+            simp only [runAlgMachineSteps, stepAlgMachine, hnone, hpc, hr4, hw0, hdeg_sub, rA1, setReg,
+              Fin.reduceEq, ↓reduceIte, Nat.reduceAdd, Nat.add_one_ne_zero, sc_c26, hc27, hc28, hc29, hc30]
           have h3b : runAlgMachineSteps sumcheckVerifierMachine Õ 3 { st with pc := 32, regs := rA1 } =
               { st with pc := 35, regs := rA2 } := by
-            simp [runAlgMachineSteps, stepAlgMachine, hnone, hw1, rA1, rA2, setReg, hc32, hc33, hc34]
+            simp only [runAlgMachineSteps, stepAlgMachine, hnone, hw1, rA1, rA2, setReg,
+              Fin.reduceEq, ↓reduceIte, Nat.reduceAdd, hc32, hc33, hc34]
           have h2c : runAlgMachineSteps sumcheckVerifierMachine Õ 2 { st with pc := 35, regs := rA2 } =
               { st with pc := 37, regs := rA3 } := by
             have hadd1 : st.regs 3 + 1 + 1 = st.regs 3 + 2 := by omega
-            simp [runAlgMachineSteps, stepAlgMachine, hnone, hw2, hadd1, rA2, rA3, setReg, hc35, hc36]
+            simp only [runAlgMachineSteps, stepAlgMachine, hnone, hw2, hadd1, rA2, rA3, setReg,
+              Fin.reduceEq, ↓reduceIte, Nat.reduceAdd, hc35, hc36]
           have h3d : runAlgMachineSteps sumcheckVerifierMachine Õ 3 { st with pc := 37, regs := rA3 } =
               { st with pc := 40, regs := rA } := by
-            have hrA3_1 : rA3 1 = p := by simp [rA3, rA2, rA1, setReg, hr1, p]
-            have hrA3_5 : rA3 5 = c0.val := by simp [rA3, rA2, setReg]
-            have hrA3_6 : rA3 6 = c1.val := by simp [rA3]
-            simp [runAlgMachineSteps, stepAlgMachine, hnone, hrA3_1, hrA3_5, hrA3_6, rA, setReg,
-              hc37, hc38, hc39]
+            have hrA3_1 : rA3 1 = p := hr1
+            have hrA3_5 : rA3 5 = c0.val := rfl
+            have hrA3_6 : rA3 6 = c1.val := rfl
+            simp only [runAlgMachineSteps, stepAlgMachine, hnone, hrA3_1, hrA3_5, hrA3_6, rA,
+              setReg, Fin.reduceEq, ↓reduceIte, Nat.reduceAdd, hc37, hc38, hc39]
           exact runSteps_chain (runSteps_chain (runSteps_chain h5a h3b) h2c) h3d
-        have hrA_1 : rA 1 = p := by simp [rA, rA3, rA2, rA1, setReg, hr1, p]
-        have hrA_2 : rA 2 = st.regs 2 := by simp [rA, rA3, rA2, rA1, setReg]
-        have hrA_3 : rA 3 = st.regs 3 + 2 := by simp [rA, rA3, setReg]
-        have hrA_4 : rA 4 = rem + 1 := by simp [rA, rA3, rA2, rA1, setReg, hr4]
-        have hrA_5 : rA 5 = c0.val := by simp [rA, rA3, rA2, setReg]
-        have hrA_6 : rA 6 = c1.val := by simp [rA, rA3, setReg]
-        have hrA_7 : rA 7 = (c0.val + c0.val + c1.val) % p := by simp [rA]
+        have hrA_1 : rA 1 = p := hr1
+        have hrA_2 : rA 2 = st.regs 2 := rfl
+        have hrA_3 : rA 3 = st.regs 3 + 2 := rfl
+        have hrA_4 : rA 4 = rem + 1 := hr4
+        have hrA_7 : rA 7 = (c0.val + c0.val + c1.val) % p := rfl
         by_cases hsum : evalUPoly p g 0 + evalUPoly p g 1 = claim
-        · have hsum_eq : (c0.val + c0.val + c1.val) % p = st.regs 2 := by
-            rw [← hsum_val, hsum, hr2]
+        · have hsum_eq : (c0.val + c0.val + c1.val) % p = st.regs 2 := by rw [← hsum_val, hsum, hr2]
           let rB1 := setReg (setReg (setReg rA 7 1) 3 (st.regs 3 + 3)) 7 r0.val
           let rB2 := setReg (setReg (setReg rB1 6 (c1.val * r0.val)) 2 (c0.val + c1.val * r0.val))
             2 ((c0.val + c1.val * r0.val) % p)
           let rB := setReg (setReg (setReg rB2 7 1) 3 (st.regs 3 + 4)) 4 rem
-          let stNext : AlgMachState :=
-            { st with pc := 26, regs := rB, qbuf := st.qbuf ++ [r0.val] }
-          have h12 : runAlgMachineSteps sumcheckVerifierMachine Õ 12
-              { st with pc := 40, regs := rA } = stNext := by
+          let stNext : AlgMachState := { st with pc := 26, regs := rB, qbuf := st.qbuf ++ [r0.val] }
+          have h12 : runAlgMachineSteps sumcheckVerifierMachine Õ 12 { st with pc := 40, regs := rA } = stNext := by
             have h4a : runAlgMachineSteps sumcheckVerifierMachine Õ 4 { st with pc := 40, regs := rA } =
                 { st with pc := 45, regs := rB1 } := by
               have hadd2 : st.regs 3 + 2 + 1 = st.regs 3 + 3 := by omega
-              simp [runAlgMachineSteps, stepAlgMachine, hnone, hrA_2, hrA_3, hrA_7, hsum_eq, hw3,
-                hadd2, rB1, setReg, hc40, hc42, hc43, hc44]
+              simp only [runAlgMachineSteps, stepAlgMachine, hnone, hrA_2, hrA_3, hrA_7, hsum_eq, hw3,
+                hadd2, rB1, setReg, Fin.reduceEq, ↓reduceIte, Nat.reduceAdd, hc40, hc42, hc43, hc44]
             have h4b : runAlgMachineSteps sumcheckVerifierMachine Õ 4 { st with pc := 45, regs := rB1 } =
                 { st with pc := 49, regs := rB2, qbuf := st.qbuf ++ [r0.val] } := by
-              have hrB1_1 : rB1 1 = p := by simp [rB1, setReg, hrA_1]
-              have hrB1_5 : rB1 5 = c0.val := by simp [rB1, setReg, hrA_5]
-              have hrB1_6 : rB1 6 = c1.val := by simp [rB1, setReg, hrA_6]
-              have hrB1_7 : rB1 7 = r0.val := by simp [rB1]
-              simp [runAlgMachineSteps, stepAlgMachine, hnone, hrB1_1, hrB1_5, hrB1_6, hrB1_7,
-                rB2, setReg, hc45, hc46, hc47, hc48]
+              have hrB1_1 : rB1 1 = p := hr1
+              have hrB1_5 : rB1 5 = c0.val := rfl
+              have hrB1_6 : rB1 6 = c1.val := rfl
+              have hrB1_7 : rB1 7 = r0.val := rfl
+              simp only [runAlgMachineSteps, stepAlgMachine, hnone, hrB1_1, hrB1_5, hrB1_6, hrB1_7,
+                rB2, setReg, Fin.reduceEq, ↓reduceIte, Nat.reduceAdd, hc45, hc46, hc47, hc48]
             have h4c : runAlgMachineSteps sumcheckVerifierMachine Õ 4
                 { st with pc := 49, regs := rB2, qbuf := st.qbuf ++ [r0.val] } = stNext := by
-              have hrB2_3 : rB2 3 = st.regs 3 + 3 := by simp [rB2, rB1, setReg]
-              have hrB2_4 : rB2 4 = rem + 1 := by simp [rB2, rB1, setReg, hrA_4]
+              have hrB2_3 : rB2 3 = st.regs 3 + 3 := rfl
+              have hrB2_4 : rB2 4 = rem + 1 := hrA_4
               have hadd3 : st.regs 3 + 3 + 1 = st.regs 3 + 4 := by omega
-              simp [runAlgMachineSteps, stepAlgMachine, hnone, hrB2_3, hrB2_4, hadd3, rB, stNext,
-                setReg, hc49, hc50, hc51, hc52]
+              simp only [runAlgMachineSteps, stepAlgMachine, hnone, hrB2_3, hrB2_4, hadd3, rB, stNext,
+                setReg, Fin.reduceEq, ↓reduceIte, Nat.reduceAdd, Nat.add_sub_cancel, hc49, hc50, hc51, hc52]
             exact runSteps_chain (runSteps_chain h4a h4b) h4c
           obtain ⟨t', ht', ih⟩ := run_sumcheck_rounds Õ n_tot
             (fun xt => V (consVec r0 xt)) (evalUPoly p g r0) (next r0) (Fin.tail r) stNext
-            hnone rfl (by simp [stNext, rB, rB2, rB1, setReg, hrA_1, p])
-            (by simp [stNext, rB, rB2, setReg, hnext_val])
-            (by simp [stNext, rB])
-            (by simp [stNext]; omega)
+            hnone rfl hrA_1 hnext_val.symm rfl
+            (by rw [List.length_append]; change st.qbuf.length + 1 + rem = n_tot; omega)
             (fun i hi => by
-              have haddr : stNext.regs 3 + i = st.regs 3 + (4 + i) := by
-                simp [stNext, rB, setReg]; omega
+              have haddr : stNext.regs 3 + i = st.regs 3 + (4 + i) := by change st.regs 3 + 4 + i = _; omega
               rw [show stNext.work = st.work from rfl, haddr, hwork (4 + i) (by omega)]
               simp only [encodeSumcheckRounds, List.getD_eq_getElem?_getD]
-              rw [List.getElem?_append_right (by simp)]
-              simp [r0])
+              rw [List.getElem?_append_right (by simp only [List.length_cons, List.length_nil]; omega)]
+              simp only [List.length_cons, List.length_nil, Nat.add_sub_cancel_left, r0])
             (fun q hq hqpt => by
               let q' := [r0.val] ++ q
-              have hq' : q'.length = rem + 1 := by simp [q', hq]
-              have hcons : stNext.qbuf ++ q = st.qbuf ++ q' := by
-                simp [stNext, q', List.append_assoc]
-              have hpt' : ∀ j : Fin (rem + 1),
-                  ((q'[j.1]'(by omega) : Nat) : ZMod p) = r j := by
-                intro j
-                refine Fin.cases ?_ (fun j' => ?_) j
-                · simp [q', r0]
-                · simpa [q', p, Fin.tail] using hqpt j'
-              have hcall := hÕeq q' hq' hpt'
-              rw [castPoint_qbuf_eq hcons _ (by simp [hq']; omega), hcall, consVec_self_tail r])
+              have hq' : q'.length = rem + 1 := by
+                simp only [q', List.length_append, List.length_cons, List.length_nil, hq, Nat.add_comm]
+              have hcons : stNext.qbuf ++ q = st.qbuf ++ q' := List.append_assoc st.qbuf [r0.val] q
+              have hpt' : ∀ j : Fin (rem + 1), ((q'[j.1]'(by omega) : Nat) : ZMod p) = r j :=
+                Fin.cases (by simp only [q', List.cons_append, List.nil_append, Fin.val_zero,
+                    List.getElem_cons_zero, ZMod.natCast_zmod_val, r0])
+                  fun j' => by simpa only [q', List.cons_append, List.nil_append, Fin.val_succ,
+                    List.getElem_cons_succ, p, Fin.tail] using hqpt j'
+              rw [castPoint_qbuf_eq hcons _ (by simp only [List.length_append, hq']; omega),
+                hÕeq q' hq' hpt', consVec_self_tail r])
           refine ⟨13 + 12 + t', by omega, ?_⟩
           rw [runAlgMachineSteps_add, runAlgMachineSteps_add, h13, h12, ih]
           simp [sumcheckVerify, p, hdeg_b, hsum, r0]
@@ -2983,19 +2970,19 @@ private theorem run_sumcheck_rounds (Õ : AlgOracle) (n_tot : Nat) :
             rw [← hsum_val, hr2]; intro h; exact hsum (ZMod.val_injective p h)
           refine ⟨13 + 4, by omega, ?_⟩
           rw [runAlgMachineSteps_add, h13]
-          simp [runAlgMachineSteps, stepAlgMachine, hnone, hrA_2, rA, setReg, hsum_ne,
-            hc40, hc41, hc58, hc59, sumcheckVerify, p, hdeg_b, hsum]
+          simp only [runAlgMachineSteps, stepAlgMachine, hnone, hrA_2, hrA_7, Nat.reduceAdd,
+            hsum_ne, hc40, hc41, sc_c58, sc_c59, ↓reduceIte, setReg, sumcheckVerify, p, hdeg_b, hsum]; rfl
       · have hdeg_nz : T.length - 2 ≠ 0 := by omega
         have hdeg_f : uPolyHasDegLe p 1 g = false := decide_eq_false hdeg
         let rF := setReg (setReg (setReg st.regs 5 T.length) 7 2) 5 (T.length - 2)
         have h5f : runAlgMachineSteps sumcheckVerifierMachine Õ 5 st =
             { st with pc := 31, regs := rF } := by
-          simp [runAlgMachineSteps, stepAlgMachine, hnone, hpc, hr4, hw0, hdeg_nz, rF, setReg,
-            hc26, hc27, hc28, hc29, hc30]
+          simp only [runAlgMachineSteps, stepAlgMachine, hnone, hpc, hr4, hw0, hdeg_nz, rF, setReg,
+            Fin.reduceEq, ↓reduceIte, Nat.reduceAdd, Nat.add_one_ne_zero, sc_c26, hc27, hc28, hc29, hc30]
         refine ⟨5 + 3, by omega, ?_⟩
         rw [runAlgMachineSteps_add, h5f]
-        simp [runAlgMachineSteps, stepAlgMachine, hnone, setReg, hc31, hc58, hc59,
-          sumcheckVerify, p, hdeg_f]
+        simp only [runAlgMachineSteps, stepAlgMachine, hnone, Nat.reduceAdd, setReg, hc31, sc_c58, sc_c59,
+          sumcheckVerify, p, hdeg_f]; rfl
 
 /-- **Clocked Sumcheck Verifier Exact Specification (`sumcheckVerifierMachine_spec`):**
 On any binary input `x`, `sumcheckVerifierMachine` halts within `30 * (x.length + sumcheckDim x + 2)`
@@ -3035,17 +3022,14 @@ theorem sumcheckVerifierMachine_spec (A : BooleanOracle) (x : List Bool)
   have hc23 : sumcheckVerifierMachine.code[23]? = some (.jmp 58) := rfl
   have hc24 : sumcheckVerifierMachine.code[24]? = some (.mov 4 0) := rfl
   have hc25 : sumcheckVerifierMachine.code[25]? = some (.loadConst 3 0) := rfl
-  have hc58 : sumcheckVerifierMachine.code[58]? = some (.loadConst 0 0) := rfl
-  have hc59 : sumcheckVerifierMachine.code[59]? = some (.halt 0) := rfl
   let r0 := setReg (setReg (setReg (setReg (fun _ => 0) 3 x.length) 7 1) 4 0) 0 0
   let st4 : AlgMachState := { stInit with pc := 4, regs := r0 }
   have hpre : runAlgMachineSteps sumcheckVerifierMachine Õ 4 stInit = st4 := by
-    simp [runAlgMachineSteps, stepAlgMachine, hc0, hc1, hc2, hc3, stInit, initAlgState, st4, r0]
+    simp only [runAlgMachineSteps, stepAlgMachine, hc0, hc1, hc2, hc3, stInit, initAlgState, st4, r0, Nat.reduceAdd]
   obtain ⟨t1, ht1, hp1⟩ := run_parseUnary_loop Õ 4 10 0
     ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ ⟨by decide, by decide, by decide, by decide⟩
-    x.length st4 rfl rfl (by simp [st4, r0, setReg]) (by simp [st4, r0, setReg, stInit, initAlgState])
-    (by simp [st4, r0, setReg, stInit, initAlgState])
-  have hdrop0 : st4.input.drop (st4.regs 4) = x := by simp [st4, r0, setReg, stInit, initAlgState]
+    x.length st4 rfl rfl rfl rfl (Nat.zero_add x.length)
+  have hdrop0 : st4.input.drop (st4.regs 4) = x := rfl
   rw [hdrop0] at hp1
   cases hu1 : parseUnary x with
   | none =>
@@ -3062,17 +3046,15 @@ theorem sumcheckVerifierMachine_spec (A : BooleanOracle) (x : List Bool)
       let st11 : AlgMachState := { st4 with pc := 11, regs := setReg regs1 2 0 }
       have h10 : runAlgMachineSteps sumcheckVerifierMachine Õ 1
           { st4 with pc := 10, regs := regs1 } = st11 := by
-        simp [runAlgMachineSteps, stepAlgMachine, hc10, st4, stInit, initAlgState, st11]
-      have hr1_7 : regs1 7 = 1 := by
-        rw [hpres1 7 (by decide) (by decide) (by decide)]; simp [st4, r0, setReg]
-      have hr1_3 : regs1 3 = x.length := by
-        rw [hpres1 3 (by decide) (by decide) (by decide)]; simp [st4, r0, setReg]
+        simp only [runAlgMachineSteps, stepAlgMachine, hc10, st4, stInit, initAlgState, st11, Nat.reduceAdd]
+      have hr1_7 : regs1 7 = 1 := (hpres1 7 (by decide) (by decide) (by decide)).trans rfl
+      have hr1_3 : regs1 3 = x.length := (hpres1 3 (by decide) (by decide) (by decide)).trans rfl
       obtain ⟨t2, ht2, hp2⟩ := run_parseUnary_loop Õ 11 17 2
         ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ ⟨by decide, by decide, by decide, by decide⟩
-        r1.length st11 rfl rfl (by simp [st11, setReg, hr1_7])
-        (by simp [st11, setReg, hr1_3, st4, stInit, initAlgState])
-        (by simp [st11, setReg, hregs1_4, st4, r0, stInit, initAlgState]; omega)
-      have hdrop1' : st11.input.drop (st11.regs 4) = r1 := by simpa [st11, setReg] using hdrop1
+        r1.length st11 rfl rfl hr1_7 hr1_3
+        (by change (setReg regs1 2 0) 4 + r1.length = x.length
+            rw [setReg_ne _ (by decide) _, hregs1_4]; change 0 + n' + 1 + r1.length = _; omega)
+      have hdrop1' : st11.input.drop (st11.regs 4) = r1 := hdrop1
       rw [hdrop1'] at hp2
       cases hu2 : parseUnary r1 with
       | none =>
@@ -3087,25 +3069,23 @@ theorem sumcheckVerifierMachine_spec (A : BooleanOracle) (x : List Bool)
           change regs2 2 = st11.regs 2 + c at hregs2_2
           have hlen_r1 : r1.length = c + 1 + rest2.length := by
             rw [parseUnary_sound r1 c rest2 hu2, List.length_append, unary_length]
-          have hr2_0 : regs2 0 = n' := by
-            rw [hpres2 0 (by decide) (by decide) (by decide)]; simp [st11, setReg, hregs1_0, st4, r0]
-          have hr2_2 : regs2 2 = c := by rw [hregs2_2]; simp [st11, setReg]
-          have hr2_3 : regs2 3 = x.length := by
-            rw [hpres2 3 (by decide) (by decide) (by decide)]; simp [st11, setReg, hr1_3]
-          have hr2_7 : regs2 7 = 1 := by
-            rw [hpres2 7 (by decide) (by decide) (by decide)]; simp [st11, setReg, hr1_7]
+          have hr2_0 : regs2 0 = n' :=
+            (hpres2 0 (by decide) (by decide) (by decide)).trans (hregs1_0.trans (Nat.zero_add n'))
+          have hr2_2 : regs2 2 = c := hregs2_2.trans (Nat.zero_add c)
+          have hr2_3 : regs2 3 = x.length := (hpres2 3 (by decide) (by decide) (by decide)).trans hr1_3
+          have hr2_7 : regs2 7 = 1 := (hpres2 7 (by decide) (by decide) (by decide)).trans hr1_7
           have hr2_4 : regs2 4 = n' + 1 + c + 1 := by
-            rw [hregs2_4]; simp [st11, setReg, hregs1_4, st4, r0]
+            rw [hregs2_4]; change regs1 4 + c + 1 = _; rw [hregs1_4]; change 0 + n' + 1 + c + 1 = _; omega
           cases rest2 with
           | cons b bs =>
               simp only [parseCountInstance, hu1, hu2]
               have hne_eof : regs2 4 ≠ regs2 3 := by
-                rw [hr2_4, hr2_3, hlen_x, hlen_r1]; simp; omega
+                rw [hr2_4, hr2_3, hlen_x, hlen_r1]; simp only [List.length_cons]; omega
               refine hmono (4 + t1 + 1 + t2 + 4) false (by simp only [T, Nat.pow_one]; omega) ?_
               rw [runAlgMachineSteps_add, runAlgMachineSteps_add, runAlgMachineSteps_add,
                 runAlgMachineSteps_add, hpre, hrun1, h10, hrun2]
-              simp [runAlgMachineSteps, stepAlgMachine, hc17, hc18, hc58, hc59, st11, st4,
-                stInit, initAlgState, hne_eof, setReg]
+              simp only [runAlgMachineSteps, stepAlgMachine, hc17, hc18, sc_c58, sc_c59, st11, st4,
+                stInit, initAlgState, hne_eof, ↓reduceIte, Nat.reduceAdd, setReg]; rfl
           | nil =>
               have heq_eof : regs2 4 = regs2 3 := by
                 rw [hr2_4, hr2_3, hlen_x, hlen_r1]; simp; omega
@@ -3121,46 +3101,39 @@ theorem sumcheckVerifierMachine_spec (A : BooleanOracle) (x : List Bool)
                     { st11 with pc := 17, regs := regs2 } =
                     { st11 with pc := 26, regs := rMid } := by
                   have h4a : runAlgMachineSteps sumcheckVerifierMachine Õ 4
-                      { st11 with pc := 17, regs := regs2 } =
-                      { st11 with pc := 22, regs := rMid1 } := by
-                    simp [runAlgMachineSteps, stepAlgMachine, hc17, hc19, hc20, hc21,
-                      st11, st4, stInit, initAlgState, heq_eof, hr2_0, hr2_2, hr2_7,
-                      hsub0, rMid1, setReg]
+                      { st11 with pc := 17, regs := regs2 } = { st11 with pc := 22, regs := rMid1 } := by
+                    simp only [runAlgMachineSteps, stepAlgMachine, hc17, hc19, hc20, hc21,
+                      st11, st4, stInit, initAlgState, heq_eof, ↓reduceIte, Nat.reduceAdd,
+                      hr2_0, hr2_2, hr2_7, hsub0, rMid1, setReg, Fin.reduceEq]
                   have h3b : runAlgMachineSteps sumcheckVerifierMachine Õ 3
-                      { st11 with pc := 22, regs := rMid1 } =
-                      { st11 with pc := 26, regs := rMid } := by
-                    simp [runAlgMachineSteps, stepAlgMachine, hc22, hc24, hc25,
-                      st11, st4, stInit, initAlgState, hr2_0, rMid1, rMid, setReg]
+                      { st11 with pc := 22, regs := rMid1 } = { st11 with pc := 26, regs := rMid } := by
+                    simp only [runAlgMachineSteps, stepAlgMachine, hc22, hc24, hc25,
+                      st11, st4, stInit, initAlgState, hr2_0, rMid1, rMid, setReg,
+                      Fin.reduceEq, ↓reduceIte, Nat.reduceAdd]
                   exact runSteps_chain h4a h3b
                 let st26 : AlgMachState := { st11 with pc := 26, regs := rMid }
+                let _ : NeZero (algPrime n) := ⟨Nat.ne_of_gt (algPrime_pos n)⟩
                 have hc_val : ((c : ZMod (algPrime n)).val) = c := by
-                  let _ : NeZero (algPrime n) := ⟨Nat.ne_of_gt (algPrime_pos n)⟩
                   rw [ZMod.val_natCast, Nat.mod_eq_of_lt hc]
                 obtain ⟨tR, htR, hR⟩ := run_sumcheck_rounds Õ n (mleExtFixed A n)
-                  (c : ZMod (algPrime n)) P r st26 rfl rfl
-                  (by simp [st26, rMid, rMid1, setReg])
-                  (by simp [st26, rMid, rMid1, setReg, hr2_2, hc_val])
-                  (by simp [st26, rMid, setReg])
-                  (by simp [st26, st11, st4, stInit, initAlgState])
+                  (c : ZMod (algPrime n)) P r st26 rfl rfl rfl
+                  (by change rMid 2 = _; exact hr2_2.trans hc_val.symm)
+                  rfl (Nat.zero_add n)
                   (fun i _ => by
-                    simp [st26, rMid, st11, st4, stInit, initAlgState, encodeSumcheckWork])
+                    change (encodeSumcheckRounds P r).getD (0 + i) 0 = _
+                    rw [Nat.zero_add])
                   (fun q hq hqpt => by
-                    have hnil : st26.qbuf = [] := rfl
-                    have hsub : st26.qbuf ++ q = q := by simp [hnil]
                     have haux : ∀ (a : Nat) (ha : a = n) (f : Fin a → ZMod (algPrime a)),
                         (∀ j : Fin a, (f j).val = (r ⟨j.1, ha ▸ j.2⟩).val) → castPoint ha f = r := by
-                      intro a ha f hf; subst ha; funext j
-                      let _ : NeZero (algPrime n) := ⟨Nat.ne_of_gt (algPrime_pos n)⟩
-                      exact ZMod.val_injective (algPrime n) (hf j)
-                    have hcast_val : ∀ {a b : Nat} (h : a = b) (v : Nat),
-                        ((v : ZMod (algPrime a))).val = ((v : ZMod (algPrime b))).val := by
-                      intro a b h v; cases h; rfl
-                    have hpt_eq : castPoint (by simp [hnil, hq] : (st26.qbuf ++ q).length = n)
+                      intro a ha f hf; subst ha; funext j; exact ZMod.val_injective _ (hf j)
+                    have hpt_eq : castPoint (by change q.length = n; exact hq)
                         (qbufToPoint (st26.qbuf ++ q)) = r := by
-                      rw [castPoint_qbuf_eq hsub _ hq]
+                      rw [castPoint_qbuf_eq (rfl : st26.qbuf ++ q = q) _ hq]
                       refine haux q.length hq (qbufToPoint q) fun j => ?_
                       have hj := hqpt ⟨j.1, hq ▸ j.2⟩
-                      simp only [qbufToPoint]; rw [hcast_val hq, hj]
+                      simp only [qbufToPoint]
+                      exact (congrArg (fun m => ((q[j.1] : Nat) : ZMod (algPrime m)).val) hq).trans
+                        (congrArg ZMod.val hj)
                     rw [hpt_eq])
                 refine hmono (4 + t1 + 1 + t2 + 7 + tR) _ (by simp only [T, Nat.pow_one]; omega) ?_
                 exact runSteps_chain_halted
@@ -3169,14 +3142,14 @@ theorem sumcheckVerifierMachine_spec (A : BooleanOracle) (x : List Bool)
                 have hsub_nz : c + 1 - algPrime n ≠ 0 := by omega
                 let rBad := setReg (setReg (setReg regs2 1 (algPrime n)) 5 (c + 1)) 5 (c + 1 - algPrime n)
                 have h4a : runAlgMachineSteps sumcheckVerifierMachine Õ 4
-                    { st11 with pc := 17, regs := regs2 } =
-                    { st11 with pc := 22, regs := rBad } := by
-                  simp [runAlgMachineSteps, stepAlgMachine, hc17, hc19, hc20, hc21,
-                    st11, st4, stInit, initAlgState, heq_eof, hr2_0, hr2_2, hr2_7, rBad, setReg]
+                    { st11 with pc := 17, regs := regs2 } = { st11 with pc := 22, regs := rBad } := by
+                  simp only [runAlgMachineSteps, stepAlgMachine, hc17, hc19, hc20, hc21,
+                    st11, st4, stInit, initAlgState, heq_eof, ↓reduceIte, Nat.reduceAdd,
+                    hr2_0, hr2_2, hr2_7, rBad, setReg, Fin.reduceEq]
                 have h4b : (runAlgMachineSteps sumcheckVerifierMachine Õ 4
                     { st11 with pc := 22, regs := rBad }).halted = some false := by
-                  simp [runAlgMachineSteps, stepAlgMachine, hc22, hc23, hc58, hc59,
-                    st11, st4, stInit, initAlgState, rBad, hsub_nz, setReg]
+                  simp only [runAlgMachineSteps, stepAlgMachine, hc22, hc23, sc_c58, sc_c59,
+                    st11, st4, stInit, initAlgState, rBad, hsub_nz, ↓reduceIte, Nat.reduceAdd, setReg]; rfl
                 refine hmono (4 + t1 + 1 + t2 + 4 + 4) false (by simp only [T, Nat.pow_one]; omega) ?_
                 exact runSteps_chain_halted
                   (runSteps_chain (runSteps_chain (runSteps_chain (runSteps_chain hpre hrun1) h10) hrun2) h4a) h4b
@@ -3261,7 +3234,7 @@ theorem sumcheck_algOracleMachine_algebrizes (A : BooleanOracle) :
         calc
           2 ^ (m + 1) * cnt ≤ 2 ^ (m + 1) * ((m + 1) * (algPrime (m + 1)) ^ m) :=
                 Nat.mul_le_mul_left _ hcnt
-          _ = (2 ^ (m + 1) * (m + 1)) * (algPrime (m + 1)) ^ m := by ring
+          _ = (2 ^ (m + 1) * (m + 1)) * (algPrime (m + 1)) ^ m := (Nat.mul_assoc _ _ _).symm
           _ < algPrime (m + 1) * (algPrime (m + 1)) ^ m := Nat.mul_lt_mul_of_pos_right hlt_p hpos
           _ = (algPrime (m + 1)) ^ (m + 1) := by rw [Nat.pow_succ, Nat.mul_comm]
   have hspec_pair (n c : Nat) (P : SumcheckProver (algPrime n) n) (r : Fin n → ZMod (algPrime n)) :

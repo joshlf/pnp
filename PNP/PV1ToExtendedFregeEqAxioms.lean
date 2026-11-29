@@ -65,6 +65,77 @@ private theorem ef0_le_poly {M : ℕ} {hyps : List (FregeFormula M)} {φ : Frege
     {B : ℕ} {P : PolyBound} {n : ℕ} (h : B ≤ P.eval n) (d : EF0 hyps φ B) :
     Nonempty (EF0 hyps φ (P.eval n)) := ⟨EF0.le h d⟩
 
+private theorem coreC_le_add55 (a : ℕ) : coreC ≤ a + 55 * coreC + 5 := by
+  generalize coreC = C; omega
+
+private theorem coreC_le_add20 : coreC ≤ 20 * coreC + 20 := by
+  generalize coreC = C; omega
+
+private theorem coreC_le_mul5 : coreC ≤ 5 * coreC := by
+  generalize coreC = C; omega
+
+private theorem coreC1_le_mul5 : coreC + 1 ≤ 5 * coreC := by
+  have hc := coreC_ge; generalize coreC = C at hc ⊢; omega
+
+private theorem mul_coreC5_le {a b : ℕ} (h : a ≤ b) :
+    a * (coreC + 4 * coreC) + coreC ≤ b * (5 * coreC) + coreC := by
+  have hc : coreC + 4 * coreC = 5 * coreC := by omega
+  rw [hc]; exact Nat.add_le_add_right (Nat.mul_le_mul_right _ h) coreC
+
+private theorem sum4_le_mul4 {a b c p : ℕ} (ha : a ≤ p) (hb : b ≤ p) (hc : c ≤ p) :
+    a + b + c + c ≤ 4 * p := by omega
+
+private theorem sum3_le_mul3 {a b p : ℕ} (ha : a ≤ p) (hb : b ≤ p) :
+    a + a + b ≤ 3 * p := by omega
+
+private theorem add_c2_le_add20 {a b t : ℕ} (h : a + b + (20 * coreC + 20) ≤ t) :
+    a + b + coreC + 2 ≤ t := by
+  generalize coreC = C at h ⊢; omega
+
+private theorem add2_c4_le_add20 {a b c t : ℕ} (h : a + b + c + (20 * coreC + 20) ≤ t) :
+    a + b + coreC + 2 + c + coreC + 2 ≤ t := by
+  generalize coreC = C at h ⊢; omega
+
+private theorem leBitIff_tot {a b c d A B C D T : ℕ}
+    (ha : a ≤ A) (hb : b ≤ B) (hc : c ≤ C) (hd : d ≤ D)
+    (ht : A + B + (C + D) + (80 * coreC + 80) ≤ T) :
+    a + b + coreC + 2 + (c + coreC + 1) + coreC + 2 + (d + 3 * coreC + 2 + coreC + 1) + coreC + 2 ≤ T := by
+  generalize coreC = k at ha hb hc hd ht ⊢; omega
+
+private theorem finishMin_lo_tot {cm le r b w T : ℕ}
+    (ht : cm + 50 * coreC + (2 * le + r + b + (100 * coreC + 30)) + w + (40 * coreC + 40) ≤ T) :
+    cm + (50 * coreC + (2 * le + r + b + 70 * coreC + 12) + coreC + 2) + coreC + 2 +
+      (w + 14 * coreC + 10 + coreC + 1) + coreC + 2 ≤ T := by
+  generalize coreC = C at ht ⊢; omega
+
+private theorem finishMin_hi_tot {w le h2a h2b r b T : ℕ}
+    (ht : w + (le + (h2a + h2b)) + r + b + (55 * coreC + 55) ≤ T) :
+    w + 14 * coreC + 10 + le + h2a + h2b + r + b + 40 * coreC + 40 ≤ T := by
+  generalize coreC = C at ht ⊢; omega
+
+private theorem le_5coreC : 1 + 1 + coreC + 2 + coreC + 1 ≤ 5 * coreC := by
+  have hc := coreC_ge; generalize coreC = C at hc ⊢; omega
+
+private theorem le_10coreC : 1 + 1 + coreC + 2 + coreC + 1 ≤ 10 * coreC := by
+  have hc := coreC_ge; generalize coreC = C at hc ⊢; omega
+
+private theorem one_le_5coreC : 1 ≤ 5 * coreC := by
+  have hc := coreC_ge; generalize coreC = C at hc ⊢; omega
+
+private theorem add_swap_c2_le {a b t : ℕ} (h : a + (b + (coreC + 2)) ≤ t) :
+    b + a + coreC + 2 ≤ t := by omega
+
+private theorem add_assoc5_swap_c2 {m x b t : ℕ}
+    (h : (m * (x + (5 * coreC + 5)) + coreC) + (b + (coreC + 2)) ≤ t) :
+    b + (m * (x + 5 * coreC + 5) + coreC) + coreC + 2 ≤ t := by
+  rw [← Nat.add_assoc x (5 * coreC) 5] at h; omega
+
+private def ef0_impl_deduct {M : ℕ} {hyps : List (FregeFormula M)} {φ a b : FregeFormula M}
+    {r T : ℕ} (dImpl : EF0 hyps (fregeIff φ (a.imp b)) (50 * coreC))
+    (dRhs : EF0 (a :: hyps) b r) (htot : 5 * r + (51 * coreC + 2) ≤ T) :
+    EF0 hyps φ T :=
+  EF0.le (by generalize coreC = C at htot ⊢; omega) (EF0.iffMPR dImpl (EF0.deduct dRhs))
+
 /-! ### Bit-Vector, Constant, Disjunction, and `min` Helpers -/
 
 private theorem vecPadF_eq_of_eq_pad {M w₁ w₂ : ℕ}
@@ -215,69 +286,70 @@ private theorem halfTerm_pad {ctx M : ℕ} (n : ℕ) (t : PV1Term false ctx)
   have hOuter := vecPadF_eq_of_eq_pad (termOutF (halfTerm t) n inF inNeg g) _ sp.2.2.2 hOut r
   exact hOuter.trans (hr_eq r)
 
+private theorem succTerm_pad_core {ctx M : ℕ} (f : PV1Func false 1) (term : PV1Term false ctx)
+    (b0 : FregeFormula M) (n : ℕ) (t : PV1Term false ctx)
+    (hTo : term.toFunc = .comp f (fun _ : Fin 1 => t.toFunc))
+    (hf0 : ∀ {w : ℕ} {hyps : List (FregeFormula M)} {inF inNeg : Fin (1 * w) → FregeFormula M}
+      {g : ℕ → FregeFormula M}, HasGates hyps (pv1FuncCircuit f w).gates inF inNeg g →
+      ∀ (h0 : 0 < (lenPoly f).eval w), outVecF (pv1FuncCircuit f w) inF inNeg g ⟨0, h0⟩ = b0)
+    (hfs : ∀ {w : ℕ} {hyps : List (FregeFormula M)} {inF inNeg : Fin (1 * w) → FregeFormula M}
+      {g : ℕ → FregeFormula M}, HasGates hyps (pv1FuncCircuit f w).gates inF inNeg g →
+      ∀ {r : ℕ} (hr : r + 1 < (lenPoly f).eval w),
+      outVecF (pv1FuncCircuit f w) inF inNeg g ⟨r + 1, hr⟩ =
+        if hrw : r < w then argVecF inF ⟨0, Nat.one_pos⟩ ⟨r, hrw⟩ else FregeFormula.falsum)
+    (hLen : ∀ w : ℕ, (lenPoly f).eval w = w + 1)
+    {hyps : List (FregeFormula M)} {inF inNeg : Fin (ctx * n) → FregeFormula M} {g : ℕ → FregeFormula M}
+    (h : HasGates hyps (pv1FuncCircuit term.toFunc n).gates inF inNeg g) :
+    let sp := pv1FuncCircuit_hasGates (.comp f (fun _ : Fin 1 => t.toFunc)) n (hTo ▸ h)
+    vecPadF (termOutF term n inF inNeg g) 0 = b0 ∧
+    ∀ r : ℕ, vecPadF (termOutF term n inF inNeg g) (r + 1) =
+      vecPadF (termOutF t n inF (fun v => g (sp.1.offH ⟨0, Nat.one_pos⟩ + v.val))
+        (fun idx => g (sp.1.offH ⟨0, Nat.one_pos⟩ + ctx * n + idx))) r := by
+  intro sp
+  let wMid := (maxPolyFin fun _ : Fin 1 => lenPoly t.toFunc).eval n
+  have hOut : (lenPoly f).eval wMid ≤ (lenPoly term.toFunc).eval n := by
+    rw [hTo]; exact (lenPoly f).le_eval_comp _ n
+  have hOuter := vecPadF_eq_of_eq_pad (termOutF term n inF inNeg g) _
+    (by dsimp only [termOutF]; rw [hTo]; exact sp.2.2.2) hOut
+  refine ⟨?_, fun r => ?_⟩
+  · rw [hOuter 0, vecPadF, dite_eq_left (by rw [hLen]; omega : 0 < (lenPoly f).eval wMid)]
+    exact hf0 sp.2.2.1 _
+  · rw [hOuter (r + 1)]
+    have hwt : (lenPoly t.toFunc).eval n ≤ wMid :=
+      le_eval_maxPolyFin (fun _ : Fin 1 => lenPoly t.toFunc) ⟨0, Nat.one_pos⟩ n
+    by_cases hr : r + 1 < (lenPoly f).eval wMid
+    · rw [vecPadF, dite_eq_left hr, hfs sp.2.2.1 hr]
+      by_cases hrw : r < wMid
+      · rw [dite_eq_left hrw]; exact argVecF_packVecsF _ ⟨0, Nat.one_pos⟩ ⟨r, hrw⟩
+      · rw [dite_eq_right hrw, vecPadF_eq_falsum _ (Nat.le_trans hwt (Nat.le_of_not_lt hrw))]
+    · rw [vecPadF_eq_falsum _ (Nat.le_of_not_lt hr),
+        vecPadF_eq_falsum _ (by rw [hLen] at hr; omega)]
+
 private theorem s0Term_pad {ctx M : ℕ} (n : ℕ) (t : PV1Term false ctx)
-    {hyps : List (FregeFormula M)} {inF inNeg : Fin (ctx * n) → FregeFormula M}
-    {g : ℕ → FregeFormula M}
+    {hyps : List (FregeFormula M)} {inF inNeg : Fin (ctx * n) → FregeFormula M} {g : ℕ → FregeFormula M}
     (h : HasGates hyps (pv1FuncCircuit (s0Term t).toFunc n).gates inF inNeg g) :
     let sp := pv1FuncCircuit_hasGates (.comp .s0 (fun _ : Fin 1 => t.toFunc)) n h
     vecPadF (termOutF (s0Term t) n inF inNeg g) 0 = FregeFormula.falsum ∧
     ∀ r : ℕ, vecPadF (termOutF (s0Term t) n inF inNeg g) (r + 1) =
       vecPadF (termOutF t n inF (fun v => g (sp.1.offH ⟨0, Nat.one_pos⟩ + v.val))
-        (fun idx => g (sp.1.offH ⟨0, Nat.one_pos⟩ + ctx * n + idx))) r := by
-  intro sp
-  let wMid := (maxPolyFin fun _ : Fin 1 => lenPoly t.toFunc).eval n
-  let hs := (pv1FuncCircuit_hasGates .s0 wMid sp.2.2.1).down
-  have hwt : (lenPoly t.toFunc).eval n ≤ wMid :=
-    le_eval_maxPolyFin (fun _ : Fin 1 => lenPoly t.toFunc) ⟨0, Nat.one_pos⟩ n
-  have hOut : (lenPoly (.s0 : PV1Func false 1)).eval wMid ≤ (lenPoly (s0Term t).toFunc).eval n :=
-    (lenPoly (.s0 : PV1Func false 1)).le_eval_comp _ n
-  have hS0Len : (lenPoly (.s0 : PV1Func false 1)).eval wMid = wMid + 1 := by
-    simp only [lenPoly, PolyBound.eval_id]
-  have hOuter := vecPadF_eq_of_eq_pad (termOutF (s0Term t) n inF inNeg g) _ sp.2.2.2 hOut
-  refine ⟨?_, fun r => ?_⟩
-  · rw [hOuter 0, vecPadF,
-      dite_eq_left (by rw [hS0Len]; omega : 0 < (lenPoly (.s0 : PV1Func false 1)).eval wMid)]
-    exact hs ⟨0, by rw [hS0Len]; omega⟩
-  · rw [hOuter (r + 1)]
-    by_cases hr : r + 1 < (lenPoly (.s0 : PV1Func false 1)).eval wMid
-    · rw [vecPadF, dite_eq_left hr, hs ⟨r + 1, hr⟩]
-      dsimp only
-      by_cases hrw : r < wMid
-      · rw [vecPadF, dite_eq_left hrw]; erw [argVecF_packVecsF]; rfl
-      · rw [vecPadF_eq_falsum _ (Nat.le_of_not_lt hrw), vecPadF_eq_falsum _ (by omega)]
-    · rw [vecPadF_eq_falsum _ (Nat.le_of_not_lt hr), vecPadF_eq_falsum _ (by omega)]
+        (fun idx => g (sp.1.offH ⟨0, Nat.one_pos⟩ + ctx * n + idx))) r :=
+  succTerm_pad_core .s0 (s0Term t) FregeFormula.falsum n t rfl
+    (fun {w} {_ _ _ _} h0 hpos => (pv1FuncCircuit_hasGates .s0 w h0).down ⟨0, hpos⟩)
+    (fun {w} {_ _ _ _} h0 {r} hr => (pv1FuncCircuit_hasGates .s0 w h0).down ⟨r + 1, hr⟩)
+    (fun _ => by simp only [lenPoly, PolyBound.eval_id]) h
 
 private theorem s1Term_pad {ctx M : ℕ} (n : ℕ) (t : PV1Term false ctx)
-    {hyps : List (FregeFormula M)} {inF inNeg : Fin (ctx * n) → FregeFormula M}
-    {g : ℕ → FregeFormula M}
+    {hyps : List (FregeFormula M)} {inF inNeg : Fin (ctx * n) → FregeFormula M} {g : ℕ → FregeFormula M}
     (h : HasGates hyps (pv1FuncCircuit (s1Term t).toFunc n).gates inF inNeg g) :
     let sp := pv1FuncCircuit_hasGates (.comp .s1 (fun _ : Fin 1 => t.toFunc)) n h
     vecPadF (termOutF (s1Term t) n inF inNeg g) 0 = fregeTop ∧
     ∀ r : ℕ, vecPadF (termOutF (s1Term t) n inF inNeg g) (r + 1) =
       vecPadF (termOutF t n inF (fun v => g (sp.1.offH ⟨0, Nat.one_pos⟩ + v.val))
-        (fun idx => g (sp.1.offH ⟨0, Nat.one_pos⟩ + ctx * n + idx))) r := by
-  intro sp
-  let wMid := (maxPolyFin fun _ : Fin 1 => lenPoly t.toFunc).eval n
-  let hs := (pv1FuncCircuit_hasGates .s1 wMid sp.2.2.1).down
-  have hwt : (lenPoly t.toFunc).eval n ≤ wMid :=
-    le_eval_maxPolyFin (fun _ : Fin 1 => lenPoly t.toFunc) ⟨0, Nat.one_pos⟩ n
-  have hOut : (lenPoly (.s1 : PV1Func false 1)).eval wMid ≤ (lenPoly (s1Term t).toFunc).eval n :=
-    (lenPoly (.s1 : PV1Func false 1)).le_eval_comp _ n
-  have hS1Len : (lenPoly (.s1 : PV1Func false 1)).eval wMid = wMid + 1 := by
-    simp only [lenPoly, PolyBound.eval_id]
-  have hOuter := vecPadF_eq_of_eq_pad (termOutF (s1Term t) n inF inNeg g) _ sp.2.2.2 hOut
-  refine ⟨?_, fun r => ?_⟩
-  · rw [hOuter 0, vecPadF,
-      dite_eq_left (by rw [hS1Len]; omega : 0 < (lenPoly (.s1 : PV1Func false 1)).eval wMid)]
-    exact hs ⟨0, by rw [hS1Len]; omega⟩
-  · rw [hOuter (r + 1)]
-    by_cases hr : r + 1 < (lenPoly (.s1 : PV1Func false 1)).eval wMid
-    · rw [vecPadF, dite_eq_left hr, hs ⟨r + 1, hr⟩]
-      dsimp only
-      by_cases hrw : r < wMid
-      · rw [vecPadF, dite_eq_left hrw]; erw [argVecF_packVecsF]; rfl
-      · rw [vecPadF_eq_falsum _ (Nat.le_of_not_lt hrw), vecPadF_eq_falsum _ (by omega)]
-    · rw [vecPadF_eq_falsum _ (Nat.le_of_not_lt hr), vecPadF_eq_falsum _ (by omega)]
+        (fun idx => g (sp.1.offH ⟨0, Nat.one_pos⟩ + ctx * n + idx))) r :=
+  succTerm_pad_core .s1 (s1Term t) fregeTop n t rfl
+    (fun {w} {_ _ _ _} h0 hpos => (pv1FuncCircuit_hasGates .s1 w h0).down ⟨0, hpos⟩)
+    (fun {w} {_ _ _ _} h0 {r} hr => (pv1FuncCircuit_hasGates .s1 w h0).down ⟨r + 1, hr⟩)
+    (fun _ => by simp only [lenPoly, PolyBound.eval_id]) h
 
 private def efVecDisjF_of_allBot {M w : ℕ} {hyps : List (FregeFormula M)}
     (u : Fin w → FregeFormula M) (h : ∀ r : ℕ, vecPadF u r = FregeFormula.falsum) :
@@ -1301,745 +1373,166 @@ private theorem efLrnStep_lsb {ctx : ℕ} (isOdd : Bool) (x : PV1Term false ctx)
       dsimp only [pLsb, pLsb1, pLx, pLs0h] at h2 h3 h4 ⊢
       generalize coreC = C at h4 ⊢; omega
 
-private theorem efLrnStep_stOnly {k ctx : ℕ} (isOdd : Bool)
-    (base : PV1Func false k) (step0 step1 : PV1Func false (k + 2)) (bound : PV1Func false (k + 1))
-    (x : PV1Term false ctx) (ys : Fin k → PV1Term false ctx) :
-    let stepF := if isOdd then step1 else step0
-    let argsX : Fin (k + 1) → PV1Term false ctx := Fin.cases x ys
-    let argsH : Fin (k + 1) → PV1Term false ctx := Fin.cases (halfTerm x) ys
-    let tLrnX : PV1Term false ctx := .app (.lrn base step0 step1 bound) argsX
-    let tLrnH : PV1Term false ctx := .app (.lrn base step0 step1 bound) argsH
-    let argsSt : Fin (k + 2) → PV1Term false ctx := Fin.cases x (Fin.cases tLrnH ys)
-    let tSt : PV1Term false ctx := .app stepF argsSt
-    let tBnd : PV1Term false ctx := .app bound argsX
-    let tLeB : PV1Term false ctx := .app .leB (vec2 tSt tBnd)
-    let tMin : PV1Term false ctx := minTerm tSt tBnd
-    let pMidL := maxPolyFin fun i => lenPoly (argsX i).toFunc
-    ∃ pStFinal : PolyBound,
-      ∀ {M : ℕ} (n : ℕ) {hyps : List (FregeFormula M)}
-        {inF inNegL inNegMin : Fin (ctx * n) → FregeFormula M} {gL gMin : ℕ → FregeFormula M}
-        (hLrnX_G : HasGates hyps (pv1FuncCircuit tLrnX.toFunc n).gates inF inNegL gL)
-        (hMin_G : HasGates hyps (pv1FuncCircuit tMin.toFunc n).gates inF inNegMin gMin),
-        let spCompL := pv1FuncCircuit_hasGates
-          (.comp (.lrn base step0 step1 bound) (fun i => (argsX i).toFunc)) n hLrnX_G
-        let wMidL := pMidL.eval n
-        let spLrnL := pv1FuncCircuit_hasGates (.lrn base step0 step1 bound) wMidL spCompL.2.2.1
-        let hwMidL_pos : 1 ≤ wMidL := Nat.le_trans ((lenPoly x.toFunc).eval_pos n)
-          (le_eval_maxPolyFin (fun i => lenPoly (argsX i).toFunc) ⟨0, Nat.succ_pos k⟩ n)
-        let jLast : Fin wMidL := ⟨wMidL - 1, by omega⟩
-        let edLast := LrnStageHasGates.efData (spLrnL.2.2.2.2 jLast)
-        let spMin := pv1FuncCircuit_hasGates
-          (.comp .cond (fun (i : Fin 3) => (vec3 tLeB tSt tBnd i).toFunc)) n hMin_G
-        Nonempty (EF0 hyps (if isOdd then vecEqFormula edLast.st1Out (termOutOf (spMin.2.1 ⟨1, by decide⟩))
-          else vecEqFormula edLast.st0Out (termOutOf (spMin.2.1 ⟨1, by decide⟩))) (pStFinal.eval n)) := by
-  intro stepF argsX argsH tLrnX tLrnH argsSt tSt tBnd tLeB tMin pMidL
-  let pLx := lenPoly x.toFunc
-  let pMidH := maxPolyFin fun i => lenPoly (argsH i).toFunc
+private def efLrnStep_mkStCase {k ctx M : ℕ}
+    {pSlope pBase pStArg pOutAll : PolyBound} (n : ℕ) {hyps : List (FregeFormula M)}
+    (argsSt : Fin (k + 2) → PV1Term false ctx) (WstL : ℕ)
+    (stInF : Fin ((k + 2) * WstL) → FregeFormula M) (inF : Fin (ctx * n) → FregeFormula M)
+    (stepG : PV1Func false (k + 2))
+    {inNegEd : Fin ((k + 2) * WstL) → FregeFormula M} {gEd : ℕ → FregeFormula M}
+    {inNegG : Fin (ctx * n) → FregeFormula M} {gG : ℕ → FregeFormula M}
+    (hHas : HasGates hyps (pv1FuncCircuit stepG WstL).gates stInF inNegEd gEd)
+    (hCondG : HasGates hyps (pv1FuncCircuit (PV1Term.app stepG argsSt).toFunc n).gates inF inNegG gG)
+    (spStG : PV1FuncEFSpec (.comp stepG (fun i => (argsSt i).toFunc)) n hyps inF inNegG gG)
+    (hSl : (funcCongrSlope stepG).eval (max WstL
+      ((maxPolyFin fun i => lenPoly (argsSt i).toFunc).eval n)) ≤ pSlope.eval n)
+    (hBs : (funcCongrBase stepG).eval (max WstL
+      ((maxPolyFin fun i => lenPoly (argsSt i).toFunc).eval n)) ≤ pBase.eval n)
+    (hRawL : (lenPoly stepG).eval WstL ≤ pOutAll.eval n)
+    (hAppL : (lenPoly (PV1Term.app stepG argsSt).toFunc).eval n ≤ pOutAll.eval n)
+    (hArgsG : ∀ i : Fin (k + 2), EF0 hyps
+      (vecEqFormula (argVecF stInF i) (argVecF (compInFOf spStG) i)) (pStArg.eval n)) :
+    EF0 hyps (vecEqFormula (outVecF (pv1FuncCircuit stepG WstL) stInF inNegEd gEd) (termOutOf hCondG))
+      (((pOutAll.mul ((((pSlope.mul pStArg).add pBase).add
+        (pOutAll.mul (PolyBound.const (5 * coreC)))).add
+        (PolyBound.const (5 * coreC + 5)))).add (PolyBound.const coreC)).eval n) :=
   let pMidSt := maxPolyFin fun i => lenPoly (argsSt i).toFunc
-  let pW := pMidL.max (pMidH.max pMidSt)
-  let pSameX := funcSamePoly x.toFunc
-  let pSameY := maxPolyFin fun i : Fin k => funcSamePoly (ys i).toFunc
-  let pOutSt := (lenPoly (PV1Term.app step0 argsSt).toFunc).max
-    (lenPoly (PV1Term.app step1 argsSt).toFunc)
-  let pOutLrn := ((lenPoly base).max (lenPoly bound)).comp pW
-  let pStW := (PolyBound.id.max ((lenPoly base).max (lenPoly bound))).comp pW
-  let pStRaw := ((lenPoly step0).comp pStW).max ((lenPoly step1).comp pStW)
-  let pOutAll := ((pOutSt.max pOutLrn).max pStRaw).max pW
-  let pXH := (pSameX.add (pLx.mul (PolyBound.const (5 * coreC)))).add
-    (PolyBound.const (coreC + 5))
-  let pY := (pW.mul ((pSameY.add (pW.mul (PolyBound.const (5 * coreC)))).add
-    (PolyBound.const (5 * coreC + 5)))).add (PolyBound.const coreC)
-  obtain ⟨pPrev, hPrevEq⟩ := efLrnPrevEqHalf base step0 step1 bound pW pXH pY
-  let pStArg := ((pStW.max pW).mul
-    ((((pSameX.add pPrev).add pSameY).add ((pOutAll.max pW).mul (PolyBound.const (5 * coreC)))).add
-      (PolyBound.const (5 * coreC + 5)))).add (PolyBound.const coreC)
-  let pStCongr := ((((funcCongrSlope step0).max (funcCongrSlope step1)).comp (pStW.max pW)).mul
-    pStArg).add (((funcCongrBase step0).max (funcCongrBase step1)).comp (pStW.max pW))
-  let pStFinal := (pOutAll.mul ((pStCongr.add (pOutAll.mul (PolyBound.const (5 * coreC)))).add
-    (PolyBound.const (5 * coreC + 5)))).add (PolyBound.const coreC)
-  refine ⟨pStFinal, fun {M} n {hyps inF inNegL inNegMin gL gMin} hLrnX_G hMin_G => ?_⟩
-  let spCompL := pv1FuncCircuit_hasGates
-    (.comp (.lrn base step0 step1 bound) (fun i => (argsX i).toFunc)) n hLrnX_G
-  let wMidL := pMidL.eval n
-  have hwMidL_pos : 1 ≤ wMidL := Nat.le_trans ((lenPoly x.toFunc).eval_pos n)
-    (le_eval_maxPolyFin (fun i => lenPoly (argsX i).toFunc) ⟨0, Nat.succ_pos k⟩ n)
-  have hwMidLP : wMidL ≤ pW.eval n := PolyBound.le_eval_max_left pMidL (pMidH.max pMidSt) n
-  let spLrnL := pv1FuncCircuit_hasGates (.lrn base step0 step1 bound) wMidL spCompL.2.2.1
-  let jLast : Fin wMidL := ⟨wMidL - 1, by omega⟩
-  let edLast := LrnStageHasGates.efData (spLrnL.2.2.2.2 jLast)
-  have hShZero : wMidL - (jLast.val + 1) = 0 := by dsimp only [jLast]; omega
-  let spMin := pv1FuncCircuit_hasGates
-    (.comp .cond (fun (i : Fin 3) => (vec3 tLeB tSt tBnd i).toFunc)) n hMin_G
-  let hStCondG : HasGates hyps (pv1FuncCircuit tSt.toFunc n).gates inF _ _ := spMin.2.1 ⟨1, by decide⟩
-  let spCompSt := pv1FuncCircuit_hasGates
-    (.comp stepF (fun i => (argsSt i).toFunc)) n hStCondG
   let wMidSt := pMidSt.eval n
-  have hwMidStP : wMidSt ≤ pW.eval n :=
-    Nat.le_trans (PolyBound.le_eval_max_right pMidH pMidSt n) (PolyBound.le_eval_max_right _ _ n)
-  let spCompLrnH := pv1FuncCircuit_hasGates
-    (.comp (.lrn base step0 step1 bound) (fun i => (argsH i).toFunc)) n (spCompSt.2.1 (Fin.succ 0))
-  let wMidH := pMidH.eval n
-  have hwMidHP : wMidH ≤ pW.eval n :=
-    Nat.le_trans (PolyBound.le_eval_max_left pMidH pMidSt n) (PolyBound.le_eval_max_right _ _ n)
-  let spLrnH := pv1FuncCircuit_hasGates (.lrn base step0 step1 bound) wMidH spCompLrnH.2.2.1
-  let spHalfIn := pv1FuncCircuit_hasGates (.comp .half (fun _ : Fin 1 => x.toFunc)) n
-    (spCompLrnH.2.1 ⟨0, Nat.succ_pos k⟩)
-  let hHalfPad := halfTerm_pad n x (spCompLrnH.2.1 ⟨0, Nat.succ_pos k⟩)
-  have hXH_arg : ∀ r : ℕ, EF0 hyps (fregeIff
-      (vecPadF (argVecF (compInFOf spCompL) ⟨0, Nat.succ_pos k⟩) (r + 1))
-      (vecPadF (argVecF (compInFOf spCompLrnH) ⟨0, Nat.succ_pos k⟩) r))
-      (pXH.eval n) := fun r => by
-    let dSame := ef_func_same_inputs x.toFunc n (spCompL.2.1 ⟨0, Nat.succ_pos k⟩)
-      (spHalfIn.2.1 ⟨0, Nat.one_pos⟩)
-    refine EF0.le (by
-      rw [Nat.max_self, Nat.add_assoc _ coreC 5]
-      exact poly_add (poly_add (le_refl _) (poly_mul (le_refl _) (poly_const (5 * coreC) n)))
-        (poly_const (coreC + 5) n))
-      (EF0.retype _ (EF0.vecEqFormula_to_padEq dSame (r + 1)) ?_)
-    have hxL : (lenPoly x.toFunc).eval n ≤ wMidL :=
-      le_eval_maxPolyFin (fun i => lenPoly (argsX i).toFunc) ⟨0, Nat.succ_pos k⟩ n
-    have hxH : (lenPoly (halfTerm x).toFunc).eval n ≤ wMidH :=
-      le_eval_maxPolyFin (fun i => lenPoly (argsH i).toFunc) ⟨0, Nat.succ_pos k⟩ n
-    congr 1
-    · dsimp only [compInFOf]; rw [argVecF_packVecsF_fun]
-      exact (vecPadF_trunc _ hxL (r + 1)).symm
-    · dsimp only [compInFOf]; rw [argVecF_packVecsF_fun]
-      exact (hHalfPad r).symm.trans (vecPadF_trunc _ hxH r).symm
-  have hY_arg : ∀ i : Fin k, EF0 hyps
-      (vecEqFormula (argVecF (compInFOf spCompL) i.succ) (argVecF (compInFOf spCompLrnH) i.succ))
-      (pY.eval n) := fun i => by
-    let dSame := ef_func_same_inputs (ys i).toFunc n (spCompL.2.1 i.succ) (spCompLrnH.2.1 i.succ)
-    have h1 : (lenPoly (ys i).toFunc).eval n ≤ wMidL :=
-      le_eval_maxPolyFin (fun j => lenPoly (argsX j).toFunc) i.succ n
-    have h2 : (lenPoly (ys i).toFunc).eval n ≤ wMidH :=
-      le_eval_maxPolyFin (fun j => lenPoly (argsH j).toFunc) i.succ n
-    let hSameP : (funcSamePoly (ys i).toFunc).eval n ≤ pSameY.eval n :=
-      le_eval_maxPolyFin (fun (j : Fin k) => funcSamePoly (ys j).toFunc) i n
-    refine EF0.le (by
-      have hm1 : max wMidL wMidH ≤ pW.eval n := Nat.max_le.2 ⟨hwMidLP, hwMidHP⟩
-      have hm2 : (lenPoly (ys i).toFunc).eval n ≤ pW.eval n := Nat.le_trans h1 hwMidLP
-      rw [Nat.max_self, Nat.add_assoc _ (5 * coreC) 5]
-      exact poly_add (poly_mul hm1 (poly_add (poly_add hSameP
-        (poly_mul hm2 (poly_const (5 * coreC) n))) (poly_const (5 * coreC + 5) n)))
-        (poly_const coreC n))
-      (efAlignedVecEqCongr dSame
-        (fun r => by dsimp only [compInFOf]; rw [argVecF_packVecsF_fun]; exact vecPadF_trunc _ h1 r)
-        (fun r => by dsimp only [compInFOf]; rw [argVecF_packVecsF_fun]; exact vecPadF_trunc _ h2 r))
-  obtain ⟨dPrevRaw⟩ := hPrevEq n wMidL wMidH hwMidL_pos spLrnL spLrnH hwMidLP hwMidHP
-    (le_refl _) (le_refl _) hXH_arg hY_arg
-  let WoutL := ((lenPoly base).max (lenPoly bound)).eval wMidL
-  let WstL := (PolyBound.id.max ((lenPoly base).max (lenPoly bound))).eval wMidL
-  have hWstLP : WstL ≤ pStW.eval n := poly_comp hwMidLP
-  have hWoutLP : WoutL ≤ pOutAll.eval n :=
-    Nat.le_trans (Nat.le_trans (poly_comp hwMidLP) (PolyBound.le_eval_max_right pOutSt pOutLrn n))
-      (Nat.le_trans (PolyBound.le_eval_max_left _ pStRaw n) (PolyBound.le_eval_max_left _ pW n))
-  have hL_le_st : wMidL ≤ WstL := Nat.le_trans (Nat.le_succ wMidL)
-    (by simpa only [PolyBound.eval_id] using
-      PolyBound.le_eval_max_left PolyBound.id ((lenPoly base).max (lenPoly bound)) wMidL)
-  have hO_le_st : WoutL ≤ WstL :=
-    PolyBound.le_eval_max_right PolyBound.id ((lenPoly base).max (lenPoly bound)) wMidL
-  let hStArgs : ∀ i : Fin (k + 2), EF0 hyps
-      (vecEqFormula (argVecF edLast.stInF i) (argVecF (compInFOf spCompSt) i))
-      (pStArg.eval n) := fun i =>
-    i.cases
-      (let dSame := ef_func_same_inputs x.toFunc n (spCompL.2.1 ⟨0, Nat.succ_pos k⟩)
-        (spCompSt.2.1 ⟨0, Nat.succ_pos (k + 1)⟩)
-       have hxL : (lenPoly x.toFunc).eval n ≤ wMidL :=
-         le_eval_maxPolyFin (fun j => lenPoly (argsX j).toFunc) ⟨0, Nat.succ_pos k⟩ n
-       have hxS : (lenPoly x.toFunc).eval n ≤ wMidSt :=
-         le_eval_maxPolyFin (fun j => lenPoly (argsSt j).toFunc) ⟨0, Nat.succ_pos (k + 1)⟩ n
-       EF0.le (by
-         have hm1 : max WstL wMidSt ≤ (pStW.max pW).eval n := poly_max hWstLP hwMidStP
-         have hm2 : (lenPoly x.toFunc).eval n ≤ (pOutAll.max pW).eval n :=
-           Nat.le_trans hxL (Nat.le_trans hwMidLP (PolyBound.le_eval_max_right _ _ n))
-         rw [Nat.max_self, Nat.add_assoc _ (5 * coreC) 5]
-         exact poly_add (poly_mul hm1 (poly_add (poly_add
-           (poly_add_left (poly_add_left (le_refl (pSameX.eval n))))
-           (poly_mul hm2 (poly_const (5 * coreC) n))) (poly_const (5 * coreC + 5) n)))
-           (poly_const coreC n))
-         (efAlignedVecEqCongr dSame
-           (fun r => by
-             rw [vecPadF_eq_of_eq_pad _ _ (fun j => argVecF_consVec_zero _ _ j) hL_le_st r]
-             change vecPadF (shiftVecF (argVecF (compInFOf spCompL) ⟨0, Nat.succ_pos k⟩)
-               (wMidL - (jLast.val + 1))) r = _
-             rw [hShZero, vecPadF_shiftVecF]
-             by_cases hr : r < wMidL
-             · rw [ite_eq_left hr, Nat.zero_add]
-               dsimp only [compInFOf]; rw [argVecF_packVecsF_fun]; exact vecPadF_trunc _ hxL r
-             · rw [ite_eq_right hr]; exact (vecPadF_eq_falsum _ (by omega)).symm)
-           (fun r => by
-             dsimp only [compInFOf]; rw [argVecF_packVecsF_fun]
-             exact vecPadF_trunc _ hxS r)))
-      (fun j => j.cases
-        (have hH_le_out : (lenPoly (.lrn base step0 step1 bound)).eval wMidH ≤
-            (lenPoly tLrnH.toFunc).eval n :=
-          (lenPoly (.lrn base step0 step1 bound)).le_eval_comp _ n
-         have hH_le_st : (lenPoly tLrnH.toFunc).eval n ≤ wMidSt :=
-           le_eval_maxPolyFin (fun j => lenPoly (argsSt j).toFunc) (Fin.succ 0) n
-         EF0.le (by
-           have hm1 : max WstL wMidSt ≤ (pStW.max pW).eval n := poly_max hWstLP hwMidStP
-           have hm2 : max WoutL ((lenPoly (.lrn base step0 step1 bound)).eval wMidH) ≤
-               (pOutAll.max pW).eval n :=
-             Nat.le_trans (Nat.max_le.2 ⟨hWoutLP, Nat.le_trans (Nat.le_trans (poly_comp hwMidHP)
-               (PolyBound.le_eval_max_right pOutSt pOutLrn n))
-               (Nat.le_trans (PolyBound.le_eval_max_left _ pStRaw n)
-                 (PolyBound.le_eval_max_left _ pW n))⟩) (PolyBound.le_eval_max_left _ _ n)
-           rw [Nat.add_assoc _ (5 * coreC) 5]
-           exact poly_add (poly_mul hm1 (poly_add (poly_add
-             (poly_add_left (poly_add_right (le_refl (pPrev.eval n))))
-             (poly_mul hm2 (poly_const (5 * coreC) n))) (poly_const (5 * coreC + 5) n)))
-             (poly_const coreC n))
-           (efAlignedVecEqCongr dPrevRaw
-             (fun r => vecPadF_eq_of_eq_pad _ _ (fun j => argVecF_consVec_succ _ _ 0 j) hO_le_st r)
-             (fun r => by
-               dsimp only [compInFOf, argsSt]
-               rw [argVecF_packVecsF_fun, Fin.cases_succ, Fin.cases_zero,
-                  vecPadF_trunc _ hH_le_st r]
-               dsimp only [tLrnH, PV1Term.toFunc]
-               exact vecPadF_eq_of_eq_pad _ _ spCompLrnH.2.2.2 hH_le_out r)))
-        (fun idx =>
-          let dSame := ef_func_same_inputs (ys idx).toFunc n (spCompL.2.1 idx.succ)
-            (spCompSt.2.1 idx.succ.succ)
-          have hyL : (lenPoly (ys idx).toFunc).eval n ≤ wMidL :=
-            le_eval_maxPolyFin (fun j => lenPoly (argsX j).toFunc) idx.succ n
-          have hyS : (lenPoly (ys idx).toFunc).eval n ≤ wMidSt :=
-            le_eval_maxPolyFin (fun j => lenPoly (argsSt j).toFunc) idx.succ.succ n
-          let hSameP : (funcSamePoly (ys idx).toFunc).eval n ≤ pSameY.eval n :=
-            le_eval_maxPolyFin (fun (j : Fin k) => funcSamePoly (ys j).toFunc) idx n
-          EF0.le (by
-            have hm1 : max WstL wMidSt ≤ (pStW.max pW).eval n := poly_max hWstLP hwMidStP
-            have hm2 : (lenPoly (ys idx).toFunc).eval n ≤ (pOutAll.max pW).eval n :=
-              Nat.le_trans hyL (Nat.le_trans hwMidLP (PolyBound.le_eval_max_right _ _ n))
-            rw [Nat.max_self, Nat.add_assoc _ (5 * coreC) 5]
-            exact poly_add (poly_mul hm1 (poly_add (poly_add
-              (poly_add_right hSameP)
-              (poly_mul hm2 (poly_const (5 * coreC) n))) (poly_const (5 * coreC + 5) n)))
-              (poly_const coreC n))
-            (efAlignedVecEqCongr dSame
-              (fun r => by
-                rw [vecPadF_eq_of_eq_pad _ _ (fun j => argVecF_consVec_succ _ _ idx.succ j)
-                  hL_le_st r]
-                change vecPadF (argVecF (compInFOf spCompL) idx.succ) r = _
-                dsimp only [compInFOf]; rw [argVecF_packVecsF_fun]
-                exact vecPadF_trunc _ hyL r)
-              (fun r => by
-                dsimp only [compInFOf]; rw [argVecF_packVecsF_fun]
-                exact vecPadF_trunc _ hyS r))))
-  let dStCongr : EF0 hyps
-      (if isOdd then vecEqFormula edLast.st1Out (termOutOf hStCondG)
-        else vecEqFormula edLast.st0Out (termOutOf hStCondG))
-      (pStFinal.eval n) := by
-    have hRawAll : pStRaw.eval n ≤ pOutAll.eval n :=
-      Nat.le_trans (PolyBound.le_eval_max_right (pOutSt.max pOutLrn) pStRaw n)
-        (PolyBound.le_eval_max_left _ pW n)
-    have hStAll : pOutSt.eval n ≤ pOutAll.eval n :=
-      Nat.le_trans (PolyBound.le_eval_max_left pOutSt pOutLrn n)
-        (Nat.le_trans (PolyBound.le_eval_max_left _ pStRaw n) (PolyBound.le_eval_max_left _ pW n))
-    have hStRawP : (lenPoly stepF).eval WstL ≤ pOutAll.eval n := by
-      cases isOdd <;> [exact Nat.le_trans (Nat.le_trans (poly_comp hWstLP)
-        (PolyBound.le_eval_max_left _ _ n)) hRawAll;
-        exact Nat.le_trans (Nat.le_trans (poly_comp hWstLP)
-        (PolyBound.le_eval_max_right _ _ n)) hRawAll]
-    have hOutStP : (lenPoly tSt.toFunc).eval n ≤ pOutAll.eval n := by
-      cases isOdd <;> [exact Nat.le_trans (PolyBound.le_eval_max_left _ _ n) hStAll;
-        exact Nat.le_trans (PolyBound.le_eval_max_right _ _ n) hStAll]
-    have hmW : max WstL wMidSt ≤ (pStW.max pW).eval n := poly_max hWstLP hwMidStP
-    let mkStCase (stepG : PV1Func false (k + 2))
-        {inNegEd : Fin ((k + 2) * WstL) → FregeFormula M} {gEd : ℕ → FregeFormula M}
-        {inNegG : Fin (ctx * n) → FregeFormula M} {gG : ℕ → FregeFormula M}
-        (hHas : HasGates hyps (pv1FuncCircuit stepG WstL).gates edLast.stInF inNegEd gEd)
-        (hCondG : HasGates hyps (pv1FuncCircuit (PV1Term.app stepG argsSt).toFunc n).gates inF inNegG gG)
-        (spStG : PV1FuncEFSpec (.comp stepG (fun i => (argsSt i).toFunc)) n hyps inF inNegG gG)
-        (hSl : (funcCongrSlope stepG).eval (max WstL wMidSt) ≤
-          (((funcCongrSlope step0).max (funcCongrSlope step1)).comp (pStW.max pW)).eval n)
-        (hBs : (funcCongrBase stepG).eval (max WstL wMidSt) ≤
-          (((funcCongrBase step0).max (funcCongrBase step1)).comp (pStW.max pW)).eval n)
-        (hRawL : (lenPoly stepG).eval WstL ≤ pOutAll.eval n)
-        (hAppL : (lenPoly (PV1Term.app stepG argsSt).toFunc).eval n ≤ pOutAll.eval n)
-        (hArgsG : ∀ i : Fin (k + 2), EF0 hyps
-          (vecEqFormula (argVecF edLast.stInF i) (argVecF (compInFOf spStG) i)) (pStArg.eval n)) :
-        EF0 hyps (vecEqFormula (outVecF (pv1FuncCircuit stepG WstL) edLast.stInF inNegEd gEd)
-          (termOutOf hCondG)) (pStFinal.eval n) := by
-      have hOutG : (lenPoly stepG).eval wMidSt ≤ (lenPoly (PV1Term.app stepG argsSt).toFunc).eval n :=
-        (lenPoly stepG).le_eval_comp _ n
-      have hRawB : (funcCongrSlope stepG).eval (max WstL wMidSt) * pStArg.eval n +
-          (funcCongrBase stepG).eval (max WstL wMidSt) ≤ pStCongr.eval n :=
-        poly_add (p := ((funcCongrSlope step0).max (funcCongrSlope step1)).comp (pStW.max pW) |>.mul pStArg)
-          (q := ((funcCongrBase step0).max (funcCongrBase step1)).comp (pStW.max pW))
-          (poly_mul hSl (le_refl _)) hBs
-      have hm1 := Nat.max_le.2 ⟨hRawL, hAppL⟩
-      have hm2 := Nat.max_le.2 ⟨hRawL, Nat.le_trans hOutG hAppL⟩
-      have hBd : max ((lenPoly stepG).eval WstL) ((lenPoly (PV1Term.app stepG argsSt).toFunc).eval n) *
-            (((funcCongrSlope stepG).eval (max WstL wMidSt) * pStArg.eval n +
-              (funcCongrBase stepG).eval (max WstL wMidSt)) +
-            max ((lenPoly stepG).eval WstL) ((lenPoly stepG).eval wMidSt) * (5 * coreC) +
-              5 * coreC + 5) + coreC ≤ pStFinal.eval n := by
-        rw [Nat.add_assoc _ (5 * coreC) 5]
-        exact poly_add (p := pOutAll.mul ((pStCongr.add (pOutAll.mul (PolyBound.const (5 * coreC)))).add
-            (PolyBound.const (5 * coreC + 5)))) (q := PolyBound.const coreC)
-          (poly_mul hm1 (poly_add (p := pStCongr.add (pOutAll.mul (PolyBound.const (5 * coreC))))
-            (q := PolyBound.const (5 * coreC + 5))
-            (poly_add (p := pStCongr) (q := pOutAll.mul (PolyBound.const (5 * coreC)))
-              hRawB (poly_mul hm2 (poly_const (5 * coreC) n))) (poly_const (5 * coreC + 5) n)))
-          (poly_const coreC n)
-      let dRaw := ef_func_congr stepG WstL wMidSt hHas spStG.2.2.1 hArgsG
-      let dAl := efAlignedVecEqCongr dRaw (fun _ => rfl)
-        (vecPadF_eq_of_eq_pad (termOutOf hCondG) _ spStG.2.2.2 hOutG)
-      exact EF0.le hBd dAl
-    cases isOdd with
-    | false =>
-        dsimp only [Bool.false_eq_true, ↓reduceIte, stepF] at tSt hStRawP hOutStP hStCondG spCompSt hStArgs
-        exact EF0.retype _ (mkStCase step0 edLast.has_st0 hStCondG spCompSt
-          (Nat.le_trans (PolyBound.le_eval_max_left _ _ _) (poly_comp hmW))
-          (Nat.le_trans (PolyBound.le_eval_max_left _ _ _) (poly_comp hmW))
-          hStRawP hOutStP hStArgs) (ite_eq_right Bool.false_ne_true).symm
-    | true =>
-        dsimp only [↓reduceIte, stepF] at tSt hStRawP hOutStP hStCondG spCompSt hStArgs
-        exact EF0.retype _ (mkStCase step1 edLast.has_st1 hStCondG spCompSt
-          (Nat.le_trans (PolyBound.le_eval_max_right _ _ _) (poly_comp hmW))
-          (Nat.le_trans (PolyBound.le_eval_max_right _ _ _) (poly_comp hmW))
-          hStRawP hOutStP hStArgs) (ite_eq_left (rfl : true = true)).symm
-  exact ⟨dStCongr⟩
-
-private theorem efLrnStep_bndOnly {k ctx : ℕ} (isOdd : Bool)
-    (base : PV1Func false k) (step0 step1 : PV1Func false (k + 2)) (bound : PV1Func false (k + 1))
-    (x : PV1Term false ctx) (ys : Fin k → PV1Term false ctx) :
-    let stepF := if isOdd then step1 else step0
-    let argsX : Fin (k + 1) → PV1Term false ctx := Fin.cases x ys
-    let argsH : Fin (k + 1) → PV1Term false ctx := Fin.cases (halfTerm x) ys
-    let tLrnX : PV1Term false ctx := .app (.lrn base step0 step1 bound) argsX
-    let tLrnH : PV1Term false ctx := .app (.lrn base step0 step1 bound) argsH
-    let tSt : PV1Term false ctx := .app stepF (Fin.cases x (Fin.cases tLrnH ys))
-    let tBnd : PV1Term false ctx := .app bound argsX
-    let tLeB : PV1Term false ctx := .app .leB (vec2 tSt tBnd)
-    let tMin : PV1Term false ctx := minTerm tSt tBnd
-    let pMidL := maxPolyFin fun i => lenPoly (argsX i).toFunc
-    ∃ pBndFinal : PolyBound,
-      ∀ {M : ℕ} (n : ℕ) {hyps : List (FregeFormula M)}
-        {inF inNegL inNegMin : Fin (ctx * n) → FregeFormula M} {gL gMin : ℕ → FregeFormula M}
-        (hLrnX_G : HasGates hyps (pv1FuncCircuit tLrnX.toFunc n).gates inF inNegL gL)
-        (hMin_G : HasGates hyps (pv1FuncCircuit tMin.toFunc n).gates inF inNegMin gMin),
-        let spCompL := pv1FuncCircuit_hasGates
-          (.comp (.lrn base step0 step1 bound) (fun i => (argsX i).toFunc)) n hLrnX_G
-        let wMidL := pMidL.eval n
-        let spLrnL := pv1FuncCircuit_hasGates (.lrn base step0 step1 bound) wMidL spCompL.2.2.1
-        let hwMidL_pos : 1 ≤ wMidL := Nat.le_trans ((lenPoly x.toFunc).eval_pos n)
-          (le_eval_maxPolyFin (fun i => lenPoly (argsX i).toFunc) ⟨0, Nat.succ_pos k⟩ n)
-        let jLast : Fin wMidL := ⟨wMidL - 1, by omega⟩
-        let edLast := LrnStageHasGates.efData (spLrnL.2.2.2.2 jLast)
-        let spMin := pv1FuncCircuit_hasGates
-          (.comp .cond (fun (i : Fin 3) => (vec3 tLeB tSt tBnd i).toFunc)) n hMin_G
-        Nonempty (EF0 hyps (vecEqFormula edLast.bndOut
-          (termOutOf (spMin.2.1 ⟨2, by decide⟩))) (pBndFinal.eval n)) := by
-  intro stepF argsX argsH tLrnX tLrnH tSt tBnd tLeB tMin pMidL
-  let pSameX := funcSamePoly x.toFunc
-  let pSameY := maxPolyFin fun i : Fin k => funcSamePoly (ys i).toFunc
-  let pOutB := lenPoly tBnd.toFunc
-  let pBndArg := (pMidL.mul ((pSameX.add pSameY).add (pMidL.mul (PolyBound.const (5 * coreC)))
-    |>.add (PolyBound.const (5 * coreC + 5)))).add (PolyBound.const coreC)
-  let pBndCongr := (((funcCongrSlope bound).comp pMidL).mul pBndArg).add
-    ((funcCongrBase bound).comp pMidL)
-  let pBndFinal := (pOutB.mul ((pBndCongr.add (pOutB.mul (PolyBound.const (5 * coreC)))).add
-    (PolyBound.const (5 * coreC + 5)))).add (PolyBound.const coreC)
-  refine ⟨pBndFinal, fun {M} n {hyps inF inNegL inNegMin gL gMin} hLrnX_G hMin_G => ?_⟩
-  let spCompL := pv1FuncCircuit_hasGates
-    (.comp (.lrn base step0 step1 bound) (fun i => (argsX i).toFunc)) n hLrnX_G
-  let wMidL := pMidL.eval n
-  have hwMidL_pos : 1 ≤ wMidL := Nat.le_trans ((lenPoly x.toFunc).eval_pos n)
-    (le_eval_maxPolyFin (fun i => lenPoly (argsX i).toFunc) ⟨0, Nat.succ_pos k⟩ n)
-  let spLrnL := pv1FuncCircuit_hasGates (.lrn base step0 step1 bound) wMidL spCompL.2.2.1
-  let jLast : Fin wMidL := ⟨wMidL - 1, by omega⟩
-  let edLast := LrnStageHasGates.efData (spLrnL.2.2.2.2 jLast)
-  have hShZero : wMidL - (jLast.val + 1) = 0 := by dsimp only [jLast]; omega
-  let spMin := pv1FuncCircuit_hasGates
-    (.comp .cond (fun (i : Fin 3) => (vec3 tLeB tSt tBnd i).toFunc)) n hMin_G
-  let hBndCondG : HasGates hyps (pv1FuncCircuit tBnd.toFunc n).gates inF _ _ := spMin.2.1 ⟨2, by decide⟩
-  let spCompB := pv1FuncCircuit_hasGates (.comp bound (fun i => (argsX i).toFunc)) n hBndCondG
-  let hBndArgs : ∀ i : Fin (k + 1), EF0 hyps
-      (vecEqFormula (argVecF edLast.bndInF i) (argVecF (compInFOf spCompB) i))
-      (pBndArg.eval n) := fun i =>
-    i.cases
-      (let dSame := ef_func_same_inputs x.toFunc n (spCompL.2.1 ⟨0, Nat.succ_pos k⟩)
-        (spCompB.2.1 ⟨0, Nat.succ_pos k⟩)
-       have hxL : (lenPoly x.toFunc).eval n ≤ wMidL :=
-         le_eval_maxPolyFin (fun j => lenPoly (argsX j).toFunc) ⟨0, Nat.succ_pos k⟩ n
-       EF0.le (by
-         rw [Nat.add_assoc _ (5 * coreC) 5, Nat.max_self]
-         exact poly_add (poly_mul (le_refl wMidL) (poly_add (poly_add
-           (poly_add_left (le_refl (pSameX.eval n)))
-           (poly_mul (Nat.max_le.2 ⟨hxL, hxL⟩) (poly_const (5 * coreC) n)))
-           (poly_const (5 * coreC + 5) n))) (poly_const coreC n))
-         (efAlignedVecEqCongr dSame
-           (fun r => by
-             rw [show argVecF edLast.bndInF 0 = edLast.prefF from
-               funext fun j => argVecF_consVec_zero _ _ j]
-             change vecPadF (shiftVecF (argVecF (compInFOf spCompL) ⟨0, Nat.succ_pos k⟩)
-               (wMidL - (jLast.val + 1))) r = _
-             rw [hShZero, vecPadF_shiftVecF]
-             by_cases hr : r < wMidL
-             · rw [ite_eq_left hr, Nat.zero_add]
-               dsimp only [compInFOf]; rw [argVecF_packVecsF_fun]; exact vecPadF_trunc _ hxL r
-             · rw [ite_eq_right hr]; exact (vecPadF_eq_falsum _ (by omega)).symm)
-           (fun r => by
-             dsimp only [compInFOf]; rw [argVecF_packVecsF_fun]; exact vecPadF_trunc _ hxL r)))
-      (fun idx =>
-        let dSame := ef_func_same_inputs (ys idx).toFunc n (spCompL.2.1 idx.succ) (spCompB.2.1 idx.succ)
-        have hyL : (lenPoly (ys idx).toFunc).eval n ≤ wMidL :=
-          le_eval_maxPolyFin (fun j => lenPoly (argsX j).toFunc) idx.succ n
-        let hSameP : (funcSamePoly (ys idx).toFunc).eval n ≤ pSameY.eval n :=
-          le_eval_maxPolyFin (fun (j : Fin k) => funcSamePoly (ys j).toFunc) idx n
-        EF0.le (by
-          rw [Nat.add_assoc _ (5 * coreC) 5, Nat.max_self]
-          exact poly_add (poly_mul (le_refl wMidL) (poly_add (poly_add
-            (poly_add_right hSameP)
-            (poly_mul (Nat.max_le.2 ⟨hyL, hyL⟩) (poly_const (5 * coreC) n)))
-            (poly_const (5 * coreC + 5) n))) (poly_const coreC n))
-          (efAlignedVecEqCongr dSame
-            (fun r => by
-              rw [show argVecF edLast.bndInF idx.succ = argVecF (compInFOf spCompL) idx.succ from
-                funext fun j => argVecF_consVec_succ edLast.prefF
-                  (fun i => argVecF (compInFOf spCompL) i.succ) idx j]
-              dsimp only [compInFOf]; rw [argVecF_packVecsF_fun]; exact vecPadF_trunc _ hyL r)
-            (fun r => by
-              dsimp only [compInFOf]; rw [argVecF_packVecsF_fun]; exact vecPadF_trunc _ hyL r)))
-  let dBndRaw := ef_func_congr bound wMidL wMidL edLast.has_bnd spCompB.2.2.1 hBndArgs
-  have hOutBndLe : (lenPoly bound).eval wMidL ≤ (lenPoly tBnd.toFunc).eval n :=
-    (lenPoly bound).le_eval_comp _ n
-  exact ⟨EF0.le (by
-    have hRawB : (funcCongrSlope bound).eval (max wMidL wMidL) * pBndArg.eval n +
-        (funcCongrBase bound).eval (max wMidL wMidL) ≤ pBndCongr.eval n := by
-      rw [Nat.max_self]
-      exact poly_add (poly_mul (poly_comp (le_refl wMidL)) (le_refl _)) (poly_comp (le_refl wMidL))
-    have hm1 : max ((lenPoly bound).eval wMidL) ((lenPoly tBnd.toFunc).eval n) ≤ pOutB.eval n :=
-      Nat.max_le.2 ⟨hOutBndLe, le_refl _⟩
-    have hm2 : max ((lenPoly bound).eval wMidL) ((lenPoly bound).eval wMidL) ≤ pOutB.eval n :=
-      Nat.max_le.2 ⟨hOutBndLe, hOutBndLe⟩
+  have hOutG : (lenPoly stepG).eval wMidSt ≤ (lenPoly (PV1Term.app stepG argsSt).toFunc).eval n :=
+    (lenPoly stepG).le_eval_comp pMidSt n
+  have hRawB : (funcCongrSlope stepG).eval (max WstL wMidSt) * pStArg.eval n +
+      (funcCongrBase stepG).eval (max WstL wMidSt) ≤ ((pSlope.mul pStArg).add pBase).eval n :=
+    poly_add (poly_mul hSl (le_refl _)) hBs
+  have hm1 := Nat.max_le.2 ⟨hRawL, hAppL⟩
+  have hm2 := Nat.max_le.2 ⟨hRawL, Nat.le_trans hOutG hAppL⟩
+  have hBd : max ((lenPoly stepG).eval WstL) ((lenPoly (PV1Term.app stepG argsSt).toFunc).eval n) *
+        (((funcCongrSlope stepG).eval (max WstL wMidSt) * pStArg.eval n +
+          (funcCongrBase stepG).eval (max WstL wMidSt)) +
+        max ((lenPoly stepG).eval WstL) ((lenPoly stepG).eval wMidSt) * (5 * coreC) +
+          5 * coreC + 5) + coreC ≤
+      ((pOutAll.mul ((((pSlope.mul pStArg).add pBase).add
+        (pOutAll.mul (PolyBound.const (5 * coreC)))).add
+        (PolyBound.const (5 * coreC + 5)))).add (PolyBound.const coreC)).eval n := by
     rw [Nat.add_assoc _ (5 * coreC) 5]
-    exact poly_add (poly_mul hm1 (poly_add (poly_add hRawB
-      (poly_mul hm2 (poly_const (5 * coreC) n))) (poly_const (5 * coreC + 5) n)))
-      (poly_const coreC n))
-    (efAlignedVecEqCongr dBndRaw (fun _ => rfl)
-      (vecPadF_eq_of_eq_pad (termOutOf hBndCondG) _ spCompB.2.2.2 hOutBndLe))⟩
+    exact poly_add (poly_mul hm1 (poly_add (poly_add hRawB (poly_mul hm2 (poly_const (5 * coreC) n)))
+      (poly_const (5 * coreC + 5) n))) (poly_const coreC n)
+  let dRaw := ef_func_congr stepG WstL wMidSt hHas spStG.2.2.1 hArgsG
+  EF0.le hBd (efAlignedVecEqCongr dRaw (fun _ => rfl)
+    (vecPadF_eq_of_eq_pad (termOutOf hCondG) _ spStG.2.2.2 hOutG))
 
-private theorem efLrnStep_leBitIff {k ctx : ℕ} (isOdd : Bool)
-    (base : PV1Func false k) (step0 step1 : PV1Func false (k + 2)) (bound : PV1Func false (k + 1))
-    (x : PV1Term false ctx) (ys : Fin k → PV1Term false ctx) (pLsb pStFinal pBndFinal : PolyBound) :
-    let stepF := if isOdd then step1 else step0
-    let argsX : Fin (k + 1) → PV1Term false ctx := Fin.cases x ys
-    let argsH : Fin (k + 1) → PV1Term false ctx := Fin.cases (halfTerm x) ys
-    let tLrnX : PV1Term false ctx := .app (.lrn base step0 step1 bound) argsX
-    let tLrnH : PV1Term false ctx := .app (.lrn base step0 step1 bound) argsH
-    let tSt : PV1Term false ctx := .app stepF (Fin.cases x (Fin.cases tLrnH ys))
-    let tBnd : PV1Term false ctx := .app bound argsX
-    let tLeB : PV1Term false ctx := .app .leB (vec2 tSt tBnd)
-    let tMin : PV1Term false ctx := minTerm tSt tBnd
-    let pMidL := maxPolyFin fun i => lenPoly (argsX i).toFunc
-    let pMidMin := maxPolyFin fun (i : Fin 3) => lenPoly (vec3 tLeB tSt tBnd i).toFunc
-    ∃ pRawToSt pBndToLe pLeIff : PolyBound,
-      ∀ {M : ℕ} (n : ℕ) {hyps : List (FregeFormula M)}
-        {inF inNegL inNegMin : Fin (ctx * n) → FregeFormula M} {gL gMin : ℕ → FregeFormula M}
-        (hLrnX_G : HasGates hyps (pv1FuncCircuit tLrnX.toFunc n).gates inF inNegL gL)
-        (hMin_G : HasGates hyps (pv1FuncCircuit tMin.toFunc n).gates inF inNegMin gMin),
-        let spCompL := pv1FuncCircuit_hasGates
-          (.comp (.lrn base step0 step1 bound) (fun i => (argsX i).toFunc)) n hLrnX_G
-        let wMidL := pMidL.eval n
-        let spLrnL := pv1FuncCircuit_hasGates (.lrn base step0 step1 bound) wMidL spCompL.2.2.1
-        let hwMidL_pos : 1 ≤ wMidL := Nat.le_trans ((lenPoly x.toFunc).eval_pos n)
-          (le_eval_maxPolyFin (fun i => lenPoly (argsX i).toFunc) ⟨0, Nat.succ_pos k⟩ n)
-        let jLast : Fin wMidL := ⟨wMidL - 1, by omega⟩
-        let edLast := LrnStageHasGates.efData (spLrnL.2.2.2.2 jLast)
-        let spMin := pv1FuncCircuit_hasGates
-          (.comp .cond (fun (i : Fin 3) => (vec3 tLeB tSt tBnd i).toFunc)) n hMin_G
-        let hStCondG : HasGates hyps (pv1FuncCircuit tSt.toFunc n).gates inF _ _ := spMin.2.1 ⟨1, by decide⟩
-        let hBndCondG : HasGates hyps (pv1FuncCircuit tBnd.toFunc n).gates inF _ _ := spMin.2.1 ⟨2, by decide⟩
-        let wMidMin := pMidMin.eval n
-        let hsOutMin0 : Fin wMidMin → FregeFormula M := argVecF (compInFOf spMin) ⟨0, by decide⟩
-        20 * coreC + 20 ≤ pBndToLe.eval n ∧
-        (EF0 hyps (if isOdd then vecPadF edLast.prefF 0 else (vecPadF edLast.prefF 0).neg) (pLsb.eval n) →
-         EF0 hyps (if isOdd then vecEqFormula edLast.st1Out (termOutOf hStCondG)
-           else vecEqFormula edLast.st0Out (termOutOf hStCondG)) (pStFinal.eval n) →
-         EF0 hyps (vecEqFormula edLast.bndOut (termOutOf hBndCondG)) (pBndFinal.eval n) →
-         Nonempty (
-           (∀ r : ℕ, EF0 hyps (fregeIff (vecPadF edLast.rawOut r) (vecPadF (termOutOf hStCondG) r))
-             (pRawToSt.eval n)) ×'
-           (∀ r : ℕ, EF0 hyps (fregeIff (vecPadF edLast.bndOut r) (vecPadF (termOutOf hBndCondG) r))
-             (pBndToLe.eval n)) ×'
-           EF0 hyps (fregeIff edLast.leBit (vecDisjF hsOutMin0 wMidMin)) (pLeIff.eval n))) := by
-  intro stepF argsX argsH tLrnX tLrnH tSt tBnd tLeB tMin pMidL pMidMin
-  let pMidLe := maxPolyFin fun (i : Fin 2) => lenPoly (vec2 tSt tBnd i).toFunc
-  let pW := pMidL.max (pMidLe.max pMidMin)
-  let pSameSt := funcSamePoly tSt.toFunc
-  let pSameB := funcSamePoly tBnd.toFunc
-  let pOutSt := lenPoly tSt.toFunc
-  let pOutB := lenPoly tBnd.toFunc
-  let pOutLrn := ((lenPoly base).max (lenPoly bound)).comp pW
-  let pStW := (PolyBound.id.max ((lenPoly base).max (lenPoly bound))).comp pW
-  let pStRaw := ((lenPoly step0).comp pStW).max ((lenPoly step1).comp pStW)
-  let pOutAll := ((pOutSt.max pOutB).max (pOutLrn.max pStRaw)).max pW
-  let pRawSt := pLsb.add (PolyBound.const (55 * coreC + 5))
-  let pRawToSt := ((pRawSt.add (pStFinal.add (pOutAll.mul (PolyBound.const (5 * coreC)))
-    |>.add (PolyBound.const (coreC + 5)))).add
-    (pSameSt.add (pOutAll.mul (PolyBound.const (5 * coreC)))
-    |>.add (PolyBound.const (coreC + 5)))).add (PolyBound.const (20 * coreC + 20))
-  let pBndToLe := ((pBndFinal.add (pOutAll.mul (PolyBound.const (5 * coreC)))
-    |>.add (PolyBound.const (coreC + 5))).add
-    (pSameB.add (pOutAll.mul (PolyBound.const (5 * coreC)))
-    |>.add (PolyBound.const (coreC + 5)))).add (PolyBound.const (20 * coreC + 20))
-  let pLeIff := ((((pOutAll.add (PolyBound.const 1)).mul (PolyBound.const (200 * coreC))).add
-    (((PolyBound.const 4).mul pOutAll |>.add (PolyBound.const 1)).mul
-      ((((PolyBound.const 3).mul pRawToSt).add ((PolyBound.const 3).mul pBndToLe)).add
-        (PolyBound.const (280 * coreC + 60))))).add
-    (((pW.add (PolyBound.const 1)).mul (PolyBound.const (200 * coreC))).add
-      ((pW.add (PolyBound.const 1)).mul (PolyBound.const (96 * coreC + 15))))).add
-    (PolyBound.const (80 * coreC + 80))
-  refine ⟨pRawToSt, pBndToLe, pLeIff, fun {M} n {hyps inF inNegL inNegMin gL gMin} hLrnX_G hMin_G => ?_⟩
-  intro spCompL wMidL spLrnL hwMidL_pos jLast edLast spMin hStCondG hBndCondG wMidMin hsOutMin0
-  refine ⟨Nat.le_trans (poly_const (20 * coreC + 20) n) (PolyBound.le_eval_add_right _ _ n),
-    fun dLsb dStCongr dBndFinal => ?_⟩
-  have hwMidLP : wMidL ≤ pW.eval n := PolyBound.le_eval_max_left pMidL (pMidLe.max pMidMin) n
-  have hwMidMinP : wMidMin ≤ pW.eval n :=
-    Nat.le_trans (PolyBound.le_eval_max_right pMidLe pMidMin n) (PolyBound.le_eval_max_right _ _ n)
-  let spCompLe := pv1FuncCircuit_hasGates
-    (.comp .leB (fun (i : Fin 2) => (vec2 tSt tBnd i).toFunc)) n (spMin.2.1 ⟨0, by decide⟩)
-  let wMidLe := pMidLe.eval n
-  have hwMidLeP : wMidLe ≤ pW.eval n :=
-    Nat.le_trans (PolyBound.le_eval_max_left pMidLe pMidMin n) (PolyBound.le_eval_max_right _ _ n)
-  let spLeB := pv1FuncCircuit_hasGates .leB wMidLe spCompLe.2.2.1
-  let dStLeSame := ef_func_same_inputs tSt.toFunc n hStCondG (spCompLe.2.1 ⟨0, by decide⟩)
-  let dBndLeSame := ef_func_same_inputs tBnd.toFunc n hBndCondG (spCompLe.2.1 ⟨1, by decide⟩)
-  let WstL := (PolyBound.id.max ((lenPoly base).max (lenPoly bound))).eval wMidL
-  have hWstLP : WstL ≤ pStW.eval n := poly_comp hwMidLP
-  let Wraw := max ((lenPoly step0).eval WstL) ((lenPoly step1).eval WstL)
-  have hWrawP : Wraw ≤ pOutAll.eval n :=
-    Nat.le_trans (Nat.le_trans (poly_max (poly_comp hWstLP) (poly_comp hWstLP))
-      (PolyBound.le_eval_max_right pOutLrn pStRaw n))
-      (Nat.le_trans (PolyBound.le_eval_max_right (pOutSt.max pOutB) _ n) (PolyBound.le_eval_max_left _ pW n))
-  have hOutStP' : (lenPoly tSt.toFunc).eval n ≤ pOutAll.eval n :=
-    Nat.le_trans (Nat.le_trans (PolyBound.le_eval_max_left pOutSt pOutB n)
-      (PolyBound.le_eval_max_left _ (pOutLrn.max pStRaw) n)) (PolyBound.le_eval_max_left _ pW n)
-  have hOutBndLe : (lenPoly bound).eval wMidL ≤ (lenPoly tBnd.toFunc).eval n := (lenPoly bound).le_eval_comp _ n
-  have hOutBndP : (lenPoly tBnd.toFunc).eval n ≤ pOutAll.eval n :=
-    Nat.le_trans (Nat.le_trans (PolyBound.le_eval_max_right pOutSt pOutB n)
-      (PolyBound.le_eval_max_left _ (pOutLrn.max pStRaw) n)) (PolyBound.le_eval_max_left _ pW n)
-  have hRawStP : pLsb.eval n + 55 * coreC + 5 ≤ pRawSt.eval n := by
-    have hA := PolyBound.le_eval_add pLsb (PolyBound.const (55 * coreC + 5)) n
-    rw [PolyBound.eval_const] at hA; exact Nat.le_trans (by omega) hA
-  let hRawBit : ∀ r : ℕ, EF0 hyps (fregeIff (vecPadF edLast.rawOut r)
-      (if isOdd then vecPadF edLast.st1Out r else vecPadF edLast.st0Out r)) (pRawSt.eval n) := fun r => by
-    by_cases hr : r < Wraw
-    · cases isOdd with
-      | false =>
-          exact EF0.le hRawStP (EF0.retype _
-            (edLast.raw_eq_st0_of_lsbFalse (EF0.retype _ dLsb (ite_eq_right Bool.false_ne_true)) ⟨r, hr⟩)
-            (congrArg₂ fregeIff (by rw [vecPadF, dite_eq_left hr]) (ite_eq_right Bool.false_ne_true).symm))
-      | true =>
-          exact EF0.le hRawStP (EF0.retype _
-            (edLast.raw_eq_st1_of_lsbTrue (EF0.retype _ dLsb (ite_eq_left (rfl : true = true))) ⟨r, hr⟩)
-            (congrArg₂ fregeIff (by rw [vecPadF, dite_eq_left hr]) (ite_eq_left (rfl : true = true)).symm))
-    · have hge : Wraw ≤ r := Nat.le_of_not_lt hr
-      have hge0 : (lenPoly step0).eval WstL ≤ r := by dsimp only [Wraw] at hge; omega
-      have hge1 : (lenPoly step1).eval WstL ≤ r := by dsimp only [Wraw] at hge; omega
-      refine EF0.le (Nat.le_trans (by generalize coreC = C; omega) hRawStP)
-        (EF0.retype _ (EF0.iffRefl hyps FregeFormula.falsum) ?_)
-      rw [vecPadF_eq_falsum _ hge]
-      cases isOdd with
-      | false => exact congrArg (fregeIff FregeFormula.falsum) (vecPadF_eq_falsum _ hge0).symm
-      | true => exact congrArg (fregeIff FregeFormula.falsum) (vecPadF_eq_falsum _ hge1).symm
-  have hStW : max (if isOdd then (lenPoly step1).eval WstL else (lenPoly step0).eval WstL)
-      ((lenPoly tSt.toFunc).eval n) ≤ pOutAll.eval n := by
-    cases isOdd <;> simp only [Bool.false_eq_true, ↓reduceIte] <;>
-      exact Nat.max_le.2 ⟨Nat.le_trans (by dsimp only [Wraw]; omega) hWrawP, hOutStP'⟩
-  have h2StP : pStFinal.eval n +
-      max (if isOdd then (lenPoly step1).eval WstL else (lenPoly step0).eval WstL)
-        ((lenPoly tSt.toFunc).eval n) * (5 * coreC) + coreC + 5 ≤
-      ((pStFinal.add (pOutAll.mul (PolyBound.const (5 * coreC)))).add
-        (PolyBound.const (coreC + 5))).eval n := by
-    rw [Nat.add_assoc _ coreC 5]
-    exact poly_add (poly_add (le_refl _) (poly_mul hStW (poly_const (5 * coreC) n))) (poly_const (coreC + 5) n)
-  let hStBit : ∀ r : ℕ, EF0 hyps (fregeIff
-      (if isOdd then vecPadF edLast.st1Out r else vecPadF edLast.st0Out r)
-      (vecPadF (termOutOf hStCondG) r))
-      (pStFinal.eval n +
-        max (if isOdd then (lenPoly step1).eval WstL else (lenPoly step0).eval WstL)
-          ((lenPoly tSt.toFunc).eval n) * (5 * coreC) + coreC + 5) := fun r => by
-    cases isOdd with
-    | false =>
-        exact EF0.retype _ (EF0.vecEqFormula_to_padEq
-          (EF0.retype _ dStCongr (ite_eq_right Bool.false_ne_true)) r)
-          (congrArg (fun z => fregeIff z _) (ite_eq_right Bool.false_ne_true).symm)
-    | true =>
-        exact EF0.retype _ (EF0.vecEqFormula_to_padEq
-          (EF0.retype _ dStCongr (ite_eq_left (rfl : true = true))) r)
-          (congrArg (fun z => fregeIff z _) (ite_eq_left (rfl : true = true)).symm)
-  let hRawToStCond : ∀ r : ℕ, EF0 hyps
-      (fregeIff (vecPadF edLast.rawOut r) (vecPadF (termOutOf hStCondG) r)) (pRawToSt.eval n) := fun r =>
-    EF0.le (Nat.le_trans (by omega) (poly_add (poly_add_left
-      (q := (pSameSt.add (pOutAll.mul (PolyBound.const (5 * coreC)))).add (PolyBound.const (coreC + 5)))
-      (poly_add (le_refl (pRawSt.eval n)) h2StP)) (poly_const (20 * coreC + 20) n)))
-      (EF0.iffTrans (hRawBit r) (hStBit r))
-  let hRawToStLe : ∀ r : ℕ, EF0 hyps
-      (fregeIff (vecPadF edLast.rawOut r)
-        (vecPadF (argVecF (compInFOf spCompLe) ⟨0, by decide⟩) r)) (pRawToSt.eval n) := fun r => by
-    have hStLeW : (lenPoly tSt.toFunc).eval n ≤ wMidLe :=
-      le_eval_maxPolyFin (fun (j : Fin 2) => lenPoly (vec2 tSt tBnd j).toFunc) ⟨0, by decide⟩ n
-    have hCP : pSameSt.eval n + max ((lenPoly tSt.toFunc).eval n) ((lenPoly tSt.toFunc).eval n) *
-          (5 * coreC) + coreC + 5 ≤
-        ((pSameSt.add (pOutAll.mul (PolyBound.const (5 * coreC)))).add (PolyBound.const (coreC + 5))).eval n := by
-      rw [Nat.max_self, Nat.add_assoc _ coreC 5]
-      exact poly_add (poly_add (le_refl _) (poly_mul hOutStP' (poly_const (5 * coreC) n)))
-        (poly_const (coreC + 5) n)
-    refine EF0.le (by
-      dsimp only [pSameSt] at hCP
-      exact Nat.le_trans (by omega) (poly_add (poly_add (poly_add (le_refl (pRawSt.eval n)) h2StP) hCP)
-        (poly_const (20 * coreC + 20) n)))
-      (EF0.retype _ (EF0.iffTrans (EF0.iffTrans (hRawBit r) (hStBit r))
-        (EF0.vecEqFormula_to_padEq dStLeSame r)) (congrArg (fregeIff _) (by
-        dsimp only [vec2, compInFOf, termOutOf, termOutF]
-        rw [argVecF_packVecsF_fun]; exact (vecPadF_trunc _ hStLeW r).symm)))
-  have h2BndP : pBndFinal.eval n +
-      max ((lenPoly bound).eval wMidL) ((lenPoly tBnd.toFunc).eval n) * (5 * coreC) + coreC + 5 ≤
-      ((pBndFinal.add (pOutAll.mul (PolyBound.const (5 * coreC)))).add (PolyBound.const (coreC + 5))).eval n := by
-    have hB1 : max ((lenPoly bound).eval wMidL) ((lenPoly tBnd.toFunc).eval n) ≤ pOutAll.eval n :=
-      Nat.max_le.2 ⟨Nat.le_trans hOutBndLe hOutBndP, hOutBndP⟩
-    rw [Nat.add_assoc _ coreC 5]
-    exact poly_add (poly_add (le_refl _) (poly_mul hB1 (poly_const (5 * coreC) n))) (poly_const (coreC + 5) n)
-  let hBndToCond : ∀ r : ℕ, EF0 hyps
-      (fregeIff (vecPadF edLast.bndOut r) (vecPadF (termOutOf hBndCondG) r)) (pBndToLe.eval n) := fun r =>
-    EF0.le (poly_add_left (poly_add_left h2BndP)) (EF0.vecEqFormula_to_padEq dBndFinal r)
-  let hBndToLe : ∀ r : ℕ, EF0 hyps
-      (fregeIff (vecPadF edLast.bndOut r)
-        (vecPadF (argVecF (compInFOf spCompLe) ⟨1, by decide⟩) r)) (pBndToLe.eval n) := fun r => by
-    have hBndLeW : (lenPoly tBnd.toFunc).eval n ≤ wMidLe :=
-      le_eval_maxPolyFin (fun (j : Fin 2) => lenPoly (vec2 tSt tBnd j).toFunc) ⟨1, by decide⟩ n
-    refine EF0.le (by
-      have hCP : pSameB.eval n + max ((lenPoly tBnd.toFunc).eval n) ((lenPoly tBnd.toFunc).eval n) *
-            (5 * coreC) + coreC + 5 ≤
-          ((pSameB.add (pOutAll.mul (PolyBound.const (5 * coreC)))).add (PolyBound.const (coreC + 5))).eval n := by
-        rw [Nat.max_self, Nat.add_assoc _ coreC 5]
-        exact poly_add (poly_add (le_refl _) (poly_mul hOutBndP (poly_const (5 * coreC) n))) (poly_const (coreC + 5) n)
-      dsimp only [pSameB] at hCP
-      exact Nat.le_trans (by omega) (poly_add (poly_add h2BndP hCP) (poly_const (20 * coreC + 20) n)))
-      (EF0.retype _ (EF0.iffTrans (EF0.vecEqFormula_to_padEq dBndFinal r)
-        (EF0.vecEqFormula_to_padEq dBndLeSame r)) (congrArg (fregeIff _) (by
-        dsimp only [vec2, compInFOf, termOutOf, termOutF]
-        rw [argVecF_packVecsF_fun]; exact (vecPadF_trunc _ hBndLeW r).symm)))
-  have hwMidMin_pos : 0 < wMidMin :=
-    Nat.lt_of_lt_of_le ((lenPoly tLeB.toFunc).eval_pos n)
-      (le_eval_maxPolyFin (fun (i : Fin 3) => lenPoly (vec3 tLeB tSt tBnd i).toFunc) ⟨0, by decide⟩ n)
-  have hLeBOut : (lenPoly (.leB : PV1Func false 2)).eval wMidLe ≤ (lenPoly tLeB.toFunc).eval n :=
-    (lenPoly (.leB : PV1Func false 2)).le_eval_comp _ n
-  have hLeBLen : (lenPoly (.leB : PV1Func false 2)).eval wMidLe = 2 := by
-    simp only [lenPoly, PolyBound.eval_const]
-  have hMin0_hi : ∀ r : ℕ, 1 ≤ r → vecPadF hsOutMin0 r = FregeFormula.falsum := fun r hr => by
-    have hleM : (lenPoly (vec3 tLeB tSt tBnd ⟨0, by decide⟩).toFunc).eval n ≤ wMidMin :=
-      le_eval_maxPolyFin (fun (i : Fin 3) => lenPoly (vec3 tLeB tSt tBnd i).toFunc) ⟨0, by decide⟩ n
-    have hOutEq : ∀ j : ℕ, vecPadF (outVecF (pv1FuncCircuit (vec3 tLeB tSt tBnd ⟨0, by decide⟩).toFunc n) inF
-        (fun v => gMin (spMin.1.offH ⟨0, by decide⟩ + v.val))
-        (fun idx => gMin (spMin.1.offH ⟨0, by decide⟩ + ctx * n + idx))) j = vecPadF
-        (outVecF (pv1FuncCircuit (.comp .leB (fun i => (vec2 tSt tBnd i).toFunc)) n) inF
-          (fun v => gMin (spMin.1.offH ⟨0, by decide⟩ + v.val))
-          (fun idx => gMin (spMin.1.offH ⟨0, by decide⟩ + ctx * n + idx))) j := fun _ => rfl
-    dsimp only [hsOutMin0, compInFOf]; rw [argVecF_packVecsF_fun, vecPadF_trunc _ hleM r]
-    rw [hOutEq r, vecPadF_eq_of_eq_pad _ _ spCompLe.2.2.2 hLeBOut r]
-    by_cases hr1 : r = 1
-    · subst hr1; rw [vecPadF,
-        dite_eq_left (by rw [hLeBLen]; omega : 1 < (lenPoly (.leB : PV1Func false 2)).eval wMidLe)]
-      exact spLeB.2
-    · exact vecPadF_eq_falsum _ (by rw [hLeBLen]; omega)
-  have hMin0_bit0 : hsOutMin0 ⟨0, hwMidMin_pos⟩ = outVecF (pv1FuncCircuit .leB wMidLe) (compInFOf spCompLe)
-      (fun v => gMin (spMin.1.offH ⟨0, by decide⟩ + ctx * n + (spCompLe.1.offG + v.val)))
-      (fun idx => gMin (spMin.1.offH ⟨0, by decide⟩ + ctx * n + (spCompLe.1.offG + 2 * wMidLe + idx)))
-      ⟨0, by rw [hLeBLen]; omega⟩ := by
-    dsimp only [hsOutMin0, compInFOf]; rw [argVecF_packVecsF]
-    have h0a : (⟨0, hwMidMin_pos⟩ : Fin wMidMin).val <
-        (lenPoly (vec3 tLeB tSt tBnd ⟨0, by decide⟩).toFunc).eval n := (lenPoly tLeB.toFunc).eval_pos n
-    rw [vecPadF, dite_eq_left h0a]
-    refine Eq.trans (spCompLe.2.2.2 ⟨0, h0a⟩) ?_
-    rw [vecPadF, dite_eq_left (by rw [hLeBLen]; omega : 0 < (lenPoly (.leB : PV1Func false 2)).eval wMidLe)]
+/-- Extracts the padded `j`-th argument slice of a composite circuit's input vector. -/
+private theorem argVecF_compInFOf_pad {m ctx M : ℕ} {gF : PV1Func false m}
+    {hsF : Fin m → PV1Func false ctx} {n : ℕ} {hyps : List (FregeFormula M)}
+    {inF inNeg : Fin (ctx * n) → FregeFormula M} {g : ℕ → FregeFormula M}
+    (sp : PV1FuncEFSpec (.comp gF hsF) n hyps inF inNeg g) (j : Fin m)
+    (hLe : (lenPoly (hsF j)).eval n ≤ (maxPolyFin fun i => lenPoly (hsF i)).eval n) (r : ℕ) :
+    vecPadF (argVecF (compInFOf sp) j) r =
+      vecPadF (outVecF (pv1FuncCircuit (hsF j) n) inF
+        (fun v => g (sp.1.offH j + v.val))
+        (fun idx => g (sp.1.offH j + ctx * n + idx))) r := by
+  dsimp only [compInFOf]
+  rw [argVecF_packVecsF_fun]
+  exact vecPadF_trunc _ hLe r
+
+/-- Congruently transports an `EF0` gate-consistency equivalence to the packed `j`-th argument. -/
+private def efSameTermToCompArg {ctx m M : ℕ} (gF : PV1Func false m)
+    (hsF : Fin m → PV1Func false ctx) (j : Fin m) (n : ℕ)
+    {hyps : List (FregeFormula M)} {inF inNeg₁ inNeg₂ : Fin (ctx * n) → FregeFormula M}
+    {g₁ g₂ : ℕ → FregeFormula M}
+    (h₁ : HasGates hyps (pv1FuncCircuit (hsF j) n).gates inF inNeg₁ g₁)
+    (spL : PV1FuncEFSpec (.comp gF hsF) n hyps inF inNeg₂ g₂)
+    (hLe : (lenPoly (hsF j)).eval n ≤ (maxPolyFin fun i => lenPoly (hsF i)).eval n) :
+    ∀ r : ℕ, EF0 hyps (fregeIff (vecPadF (outVecF (pv1FuncCircuit (hsF j) n) inF inNeg₁ g₁) r)
+        (vecPadF (argVecF (compInFOf spL) j) r))
+      (((funcSamePoly (hsF j)).add ((lenPoly (hsF j)).mul (PolyBound.const (5 * coreC)))).add
+        (PolyBound.const (coreC + 5)) |>.eval n) := fun r =>
+  let dS := ef_func_same_inputs (hsF j) n h₁ (spL.2.1 j)
+  EF0.le (by
+    rw [Nat.max_self, Nat.add_assoc _ coreC 5]
+    exact poly_add (poly_add (le_refl _) (poly_mul (le_refl _) (poly_const (5 * coreC) n)))
+      (poly_const (coreC + 5) n))
+    (EF0.retype _ (EF0.vecEqFormula_to_padEq dS r)
+      (congrArg (fregeIff _) (argVecF_compInFOf_pad spL j hLe r).symm))
+
+/-- Lifts bit-by-bit equivalence `< Wraw` to padded indices `r : ℕ`. -/
+private def efLrnStep_rawToPad {M Wraw WstE : ℕ} {hyps : List (FregeFormula M)}
+    (rawOut : Fin Wraw → FregeFormula M) (stOutE : Fin WstE → FregeFormula M) {B : ℕ}
+    (hWstE : WstE ≤ Wraw) (hCore : coreC ≤ B)
+    (hLt : ∀ r : Fin Wraw, EF0 hyps (fregeIff (rawOut r) (vecPadF stOutE r.val)) B)
+    (r : ℕ) : EF0 hyps (fregeIff (vecPadF rawOut r) (vecPadF stOutE r)) B :=
+  if hr : r < Wraw then
+    EF0.retype _ (hLt ⟨r, hr⟩) (congrArg (fregeIff · (vecPadF stOutE r)) (by rw [vecPadF, dite_eq_left hr]))
+  else
+    have hge : Wraw ≤ r := Nat.le_of_not_lt hr
+    EF0.le hCore (EF0.retype _ (EF0.iffRefl hyps FregeFormula.falsum)
+      (congrArg₂ fregeIff (vecPadF_eq_falsum _ hge).symm (vecPadF_eq_falsum _ (Nat.le_trans hWstE hge)).symm))
+
+/-- Proves padded raw-to-step, bound-to-cond, and `leBit` iff `vecDisjF` over abstract wire vectors. -/
+private theorem efLrnStep_leBitIff_core {M Wraw WstE Wbnd WtSt WtBnd wMidLe wMidMin : ℕ}
+    {hyps : List (FregeFormula M)}
+    (rawOut : Fin Wraw → FregeFormula M) (stOutE : Fin WstE → FregeFormula M)
+    (bndOut : Fin Wbnd → FregeFormula M) (tStOut : Fin WtSt → FregeFormula M)
+    (tBndOut : Fin WtBnd → FregeFormula M) (leIn0 leIn1 : Fin wMidLe → FregeFormula M)
+    (hsOutMin0 : Fin wMidMin → FregeFormula M) (leBit leBOut0 : FregeFormula M)
+    {B_rawSt B_stCongr B_bndFinal B_stSame B_bndSame B_outAll B_W B_rawToSt B_bndToLe B_leIff : ℕ}
+    (hWstE_raw : WstE ≤ Wraw)
+    (hWraw : Wraw ≤ B_outAll) (hWstE : WstE ≤ B_outAll) (hWtSt : WtSt ≤ B_outAll)
+    (hWbnd : Wbnd ≤ B_outAll) (hWtBnd : WtBnd ≤ B_outAll)
+    (hwMidLe_W : wMidLe ≤ B_W) (hwMidMin_W : wMidMin ≤ B_W) (hW_outAll : B_W ≤ B_outAll)
+    (hwMidMin_pos : 0 < wMidMin) (hCoreRaw : coreC ≤ B_rawSt)
+    (hRawLt : ∀ r : Fin Wraw, EF0 hyps (fregeIff (rawOut r) (vecPadF stOutE r.val)) B_rawSt)
+    (dStCongr : EF0 hyps (vecEqFormula stOutE tStOut) B_stCongr)
+    (dBndFinal : EF0 hyps (vecEqFormula bndOut tBndOut) B_bndFinal)
+    (hStToLeIn0 : ∀ r : ℕ, EF0 hyps (fregeIff (vecPadF tStOut r) (vecPadF leIn0 r))
+      (B_stSame + WtSt * (5 * coreC) + coreC + 5))
+    (hBndToLeIn1 : ∀ r : ℕ, EF0 hyps (fregeIff (vecPadF tBndOut r) (vecPadF leIn1 r))
+      (B_bndSame + WtBnd * (5 * coreC) + coreC + 5))
+    (ed_le_iff : EF0 hyps (fregeIff leBit (vecLeF rawOut bndOut (max Wraw Wbnd)))
+      ((max Wraw Wbnd + 1) * (200 * coreC)))
+    (hLeB_spec : EF0 hyps (fregeIff leBOut0 (vecLeF leIn0 leIn1 wMidLe)) ((wMidLe + 1) * (200 * coreC)))
+    (hMin0_bit0 : hsOutMin0 ⟨0, hwMidMin_pos⟩ = leBOut0)
+    (hMin0_hi : ∀ r : ℕ, 1 ≤ r → vecPadF hsOutMin0 r = FregeFormula.falsum)
+    (hRaw_bnd : B_rawSt + (B_stCongr + B_outAll * (5 * coreC) + coreC + 5) +
+      (B_stSame + B_outAll * (5 * coreC) + coreC + 5) + (20 * coreC + 20) ≤ B_rawToSt)
+    (hBnd_bnd : (B_bndFinal + B_outAll * (5 * coreC) + coreC + 5) +
+      (B_bndSame + B_outAll * (5 * coreC) + coreC + 5) + (20 * coreC + 20) ≤ B_bndToLe)
+    (hLe_bnd : (B_outAll + 1) * (200 * coreC) +
+      (4 * B_outAll + 1) * (3 * B_rawToSt + 3 * B_bndToLe + 280 * coreC + 60) +
+      ((B_W + 1) * (200 * coreC) + (B_W + 1) * (96 * coreC + 15)) + (80 * coreC + 80) ≤ B_leIff) :
+    Nonempty (
+      (∀ r : ℕ, EF0 hyps (fregeIff (vecPadF rawOut r) (vecPadF tStOut r)) B_rawToSt) ×'
+      (∀ r : ℕ, EF0 hyps (fregeIff (vecPadF bndOut r) (vecPadF tBndOut r)) B_bndToLe) ×'
+      EF0 hyps (fregeIff leBit (vecDisjF hsOutMin0 wMidMin)) B_leIff) := by
+  let hRawBit := efLrnStep_rawToPad rawOut stOutE hWstE_raw hCoreRaw hRawLt
+  let hStBit := fun r => EF0.vecEqFormula_to_padEq dStCongr r
+  have hmSt : max WstE WtSt * (5 * coreC) ≤ B_outAll * (5 * coreC) :=
+    Nat.mul_le_mul_right _ (Nat.max_le.2 ⟨hWstE, hWtSt⟩)
+  have hWtStM : WtSt * (5 * coreC) ≤ B_outAll * (5 * coreC) := Nat.mul_le_mul_right _ hWtSt
+  have hmBnd : max Wbnd WtBnd * (5 * coreC) ≤ B_outAll * (5 * coreC) :=
+    Nat.mul_le_mul_right _ (Nat.max_le.2 ⟨hWbnd, hWtBnd⟩)
+  have hWtBndM : WtBnd * (5 * coreC) ≤ B_outAll * (5 * coreC) := Nat.mul_le_mul_right _ hWtBnd
+  let hRawToStCond : ∀ r : ℕ, EF0 hyps (fregeIff (vecPadF rawOut r) (vecPadF tStOut r)) B_rawToSt :=
+    fun r => EF0.le (by omega) (EF0.iffTrans (hRawBit r) (hStBit r))
+  let hRawToStLe : ∀ r : ℕ, EF0 hyps (fregeIff (vecPadF rawOut r) (vecPadF leIn0 r)) B_rawToSt :=
+    fun r => EF0.le (by omega) (EF0.iffTrans (EF0.iffTrans (hRawBit r) (hStBit r)) (hStToLeIn0 r))
+  let hBndToCond : ∀ r : ℕ, EF0 hyps (fregeIff (vecPadF bndOut r) (vecPadF tBndOut r)) B_bndToLe :=
+    fun r => EF0.le (by omega) (EF0.vecEqFormula_to_padEq dBndFinal r)
+  let hBndToLe : ∀ r : ℕ, EF0 hyps (fregeIff (vecPadF bndOut r) (vecPadF leIn1 r)) B_bndToLe :=
+    fun r => EF0.le (by omega) (EF0.iffTrans (EF0.vecEqFormula_to_padEq dBndFinal r) (hBndToLeIn1 r))
   let dLeCongr := EF0.vecLeF_congr_wide (fun r _ => hRawToStLe r) (fun r _ => hBndToLe r)
-  let dLeBitIff : EF0 hyps (fregeIff edLast.leBit (vecDisjF hsOutMin0 wMidMin)) (pLeIff.eval n) :=
-    let d1 := EF0.iffTrans edLast.le_iff dLeCongr
-    let d2 := EF0.iffSymm (EF0.retype _ spLeB.1
-      (congrArg₂ fregeIff hMin0_bit0.symm (congrArg (vecLeF _ _) (Nat.max_self wMidLe).symm)))
-    let d3 := EF0.iffSymm (efVecDisjF_of_bit0 hsOutMin0 hwMidMin_pos hMin0_hi)
-    EF0.le (by
-      have hm1 : max Wraw ((lenPoly bound).eval wMidL) ≤ pOutAll.eval n :=
-        Nat.max_le.2 ⟨hWrawP, Nat.le_trans hOutBndLe hOutBndP⟩
-      have hsum : Wraw + (lenPoly bound).eval wMidL + wMidLe + wMidLe + 1 ≤
-          (((PolyBound.const 4).mul pOutAll).add (PolyBound.const 1)).eval n := by
-        have h4 : Wraw + (lenPoly bound).eval wMidL + wMidLe + wMidLe ≤ 4 * pOutAll.eval n := by
-          have := Nat.le_trans hOutBndLe hOutBndP
-          have hWleP : wMidLe ≤ pOutAll.eval n :=
-            Nat.le_trans hwMidLeP (PolyBound.le_eval_max_right _ pW n)
-          omega
-        exact poly_add (Nat.le_trans h4 (poly_mul (poly_const 4 n) (le_refl _))) (poly_const 1 n)
-      have hA := poly_mul (poly_add hm1 (poly_const 1 n)) (poly_const (200 * coreC) n)
-      have hB : (Wraw + (lenPoly bound).eval wMidL + wMidLe + wMidLe + 1) *
-          (3 * pRawToSt.eval n + 3 * pBndToLe.eval n + 280 * coreC + 60) ≤
-          (((PolyBound.const 4).mul pOutAll |>.add (PolyBound.const 1)).mul
-            ((((PolyBound.const 3).mul pRawToSt).add ((PolyBound.const 3).mul pBndToLe)).add
-              (PolyBound.const (280 * coreC + 60)))).eval n := by
-        rw [Nat.add_assoc _ (280 * coreC) 60]
-        exact poly_mul hsum (poly_add (poly_add (poly_mul (poly_const 3 n) (le_refl _))
-          (poly_mul (poly_const 3 n) (le_refl _))) (poly_const (280 * coreC + 60) n))
-      have hC := poly_mul (poly_add hwMidLeP (poly_const 1 n)) (poly_const (200 * coreC) n)
-      have hD := poly_mul (poly_add hwMidMinP (poly_const 1 n)) (poly_const (96 * coreC + 15) n)
-      dsimp only [Wraw, WstL, wMidLe, pMidLe] at hA hB
-      exact Nat.le_trans (by omega)
-        (poly_add (poly_add (poly_add hA hB) (poly_add hC hD)) (poly_const (80 * coreC + 80) n)))
-      (EF0.iffTrans (EF0.iffTrans d1 d2) d3)
-  exact ⟨⟨hRawToStCond, hBndToCond, dLeBitIff⟩⟩
-
-private theorem efLrnStep_minBitIff {ctx M : ℕ} (n : ℕ) {hyps : List (FregeFormula M)}
-    {inF inNegMin : Fin (ctx * n) → FregeFormula M} {gMin : ℕ → FregeFormula M}
-    (tSt tBnd : PV1Term false ctx)
-    (hMin_G : HasGates hyps (pv1FuncCircuit (minTerm tSt tBnd).toFunc n).gates inF inNegMin gMin) :
-    let tLeB : PV1Term false ctx := .app .leB (vec2 tSt tBnd)
-    let pMidMin := maxPolyFin fun (i : Fin 3) => lenPoly (vec3 tLeB tSt tBnd i).toFunc
-    let wMidMin := pMidMin.eval n
-    let spMin := pv1FuncCircuit_hasGates
-      (.comp .cond (fun (i : Fin 3) => (vec3 tLeB tSt tBnd i).toFunc)) n hMin_G
-    let hsOutMin0 : Fin wMidMin → FregeFormula M := argVecF (compInFOf spMin) ⟨0, by decide⟩
-    let hStCondG : HasGates hyps (pv1FuncCircuit tSt.toFunc n).gates inF _ _ := spMin.2.1 ⟨1, by decide⟩
-    let hBndCondG : HasGates hyps (pv1FuncCircuit tBnd.toFunc n).gates inF _ _ := spMin.2.1 ⟨2, by decide⟩
-    Nonempty (∀ r : ℕ, EF0 hyps
-      (fregeIff (vecPadF (termOutOf hMin_G) r)
-        (muxF (vecDisjF hsOutMin0 wMidMin) (vecPadF (termOutOf hStCondG) r) (vecPadF (termOutOf hBndCondG) r)))
-      ((wMidMin + 6) * (75 * coreC) + 14 * coreC + 10)) := by
-  intro tLeB pMidMin wMidMin spMin hsOutMin0 hStCondG hBndCondG
-  let spCond := pv1FuncCircuit_hasGates .cond wMidMin spMin.2.2.1
-  have hOutR_le : (lenPoly (.cond : PV1Func false 3)).eval wMidMin ≤ (lenPoly (minTerm tSt tBnd).toFunc).eval n :=
-    (lenPoly (.cond : PV1Func false 3)).le_eval_comp _ n
-  have hCondLen : (lenPoly (.cond : PV1Func false 3)).eval wMidMin = wMidMin + 1 := by
-    simp only [lenPoly, PolyBound.eval_id]
-  have hStMinW : (lenPoly tSt.toFunc).eval n ≤ wMidMin :=
-    le_eval_maxPolyFin (fun (i : Fin 3) => lenPoly (vec3 tLeB tSt tBnd i).toFunc) ⟨1, by decide⟩ n
-  have hBndMinW : (lenPoly tBnd.toFunc).eval n ≤ wMidMin :=
-    le_eval_maxPolyFin (fun (i : Fin 3) => lenPoly (vec3 tLeB tSt tBnd i).toFunc) ⟨2, by decide⟩ n
-  refine ⟨fun r => ?_⟩
-  have hOuter := vecPadF_eq_of_eq_pad (termOutOf hMin_G) _ spMin.2.2.2 hOutR_le r
-  by_cases hr : r < wMidMin
-  · have hrC : r < (lenPoly (.cond : PV1Func false 3)).eval wMidMin := by rw [hCondLen]; omega
-    refine EF0.le (by omega) (EF0.retype _ (spCond ⟨r, hrC⟩) ?_)
-    refine congrArg₂ fregeIff (by rw [hOuter]; dsimp only [vecPadF]; rw [dite_eq_left hrC]) ?_
-    rw [dite_eq_left hr]; congr 1
-    · rw [argVecF_packVecsF]; rfl
-    · rw [argVecF_packVecsF]; rfl
-  · have hge : wMidMin ≤ r := Nat.le_of_not_lt hr
-    have hgeSt : (lenPoly tSt.toFunc).eval n ≤ r := Nat.le_trans hStMinW hge
-    have hgeBnd : (lenPoly tBnd.toFunc).eval n ≤ r := Nat.le_trans hBndMinW hge
-    let hSame := EF0.iffSymm (efMuxSame hyps (vecDisjF hsOutMin0 wMidMin) FregeFormula.falsum)
-    have hMuxEq : muxF (vecDisjF hsOutMin0 wMidMin) FregeFormula.falsum FregeFormula.falsum =
-        muxF (vecDisjF hsOutMin0 wMidMin) (vecPadF (termOutOf hStCondG) r) (vecPadF (termOutOf hBndCondG) r) := by
-      rw [vecPadF_eq_falsum (termOutOf hStCondG) hgeSt, vecPadF_eq_falsum (termOutOf hBndCondG) hgeBnd]
-    by_cases hrC : r < (lenPoly (.cond : PV1Func false 3)).eval wMidMin
-    · let dBot : EF0 hyps (fregeIff (vecPadF (termOutOf hMin_G) r) FregeFormula.falsum)
-          ((wMidMin + 6) * (75 * coreC)) :=
-        EF0.retype _ (spCond ⟨r, hrC⟩) (congrArg₂ fregeIff
-          (by rw [hOuter]; dsimp only [vecPadF]; rw [dite_eq_left hrC]) (dite_eq_right hr))
-      exact EF0.le (by omega) (EF0.retype _ (EF0.iffTrans dBot hSame) (congrArg (fregeIff _) hMuxEq))
-    · exact EF0.le (by omega) (EF0.retype _ hSame (congrArg₂ fregeIff
-        (hOuter.trans (vecPadF_eq_falsum _ (Nat.le_of_not_lt hrC))).symm hMuxEq))
+  let d1 := EF0.iffTrans ed_le_iff dLeCongr
+  let d2 := EF0.iffSymm (EF0.retype _ hLeB_spec
+    (congrArg₂ fregeIff hMin0_bit0.symm (congrArg (vecLeF _ _) (Nat.max_self wMidLe).symm)))
+  let d3 := EF0.iffSymm (efVecDisjF_of_bit0 (hyps := hyps) hsOutMin0 hwMidMin_pos hMin0_hi)
+  have hwLeOut : wMidLe ≤ B_outAll := Nat.le_trans hwMidLe_W hW_outAll
+  have hm1 : max Wraw Wbnd ≤ B_outAll := Nat.max_le.2 ⟨hWraw, hWbnd⟩
+  have hsum : Wraw + Wbnd + wMidLe + wMidLe + 1 ≤ 4 * B_outAll + 1 := by
+    have h4 := sum4_le_mul4 hWraw hWbnd hwLeOut; omega
+  have hA := Nat.mul_le_mul_right (200 * coreC) (Nat.add_le_add_right hm1 1)
+  have hB := Nat.mul_le_mul_right (3 * B_rawToSt + 3 * B_bndToLe + 280 * coreC + 60) hsum
+  have hC := Nat.mul_le_mul_right (200 * coreC) (Nat.add_le_add_right hwMidLe_W 1)
+  have hD := Nat.mul_le_mul_right (96 * coreC + 15) (Nat.add_le_add_right hwMidMin_W 1)
+  exact ⟨⟨hRawToStCond, hBndToCond,
+    EF0.le (leBitIff_tot hA hB hC hD hLe_bnd) (EF0.iffTrans (EF0.iffTrans d1 d2) d3)⟩⟩
 
 private theorem bitHi_bnd_pos {Wraw Wbnd WoutL B_out B_bnd B_le B_ed B_raw : ℕ}
     (hWraw : Wraw ≤ B_out) (hWbnd : Wbnd ≤ B_out) (hBnd_ge : coreC ≤ B_bnd) :
@@ -2104,60 +1597,169 @@ private def efLrnStep_bitHi {M Wraw Wbnd : ℕ} {hyps : List (FregeFormula M)} (
   let dAll := EF0.retype (fregeIff outL outR) (EF0.iffSymm (EF0.iffBotI dMinNeg)) (by rw [hLBot])
   EF0.le bitHi_bnd_tot dAll
 
-private theorem efLrnStep_finishMin {k ctx : ℕ} (isOdd : Bool)
+/-- Finishes `vecEqFormula tLrnOut tMinOut` from `efLrnStep_leBitIff_core` over abstract wires. -/
+private theorem efLrnStep_finishMin_core {M WoutL Wraw Wbnd WtSt WtBnd WtLrn WtMin wMidMin : ℕ}
+    {hyps : List (FregeFormula M)}
+    (tLrnOut : Fin WtLrn → FregeFormula M) (tMinOut : Fin WtMin → FregeFormula M)
+    (rawOut : Fin Wraw → FregeFormula M) (bndOut : Fin Wbnd → FregeFormula M)
+    (tStOut : Fin WtSt → FregeFormula M) (tBndOut : Fin WtBnd → FregeFormula M)
+    (hsOutMin0 : Fin wMidMin → FregeFormula M) (minOut : Fin WoutL → FregeFormula M)
+    (leBit : FregeFormula M)
+    {B_curMin B_rawToSt B_bndToLe B_leIff B_outAll B_W B_bitLo B_bitHi B_bit B_eqVec : ℕ}
+    (hWraw : Wraw ≤ B_outAll) (hWbnd : Wbnd ≤ B_outAll) (hWbnd_le : Wbnd ≤ WoutL)
+    (hWtLrn : WtLrn ≤ B_outAll) (hWtMin : WtMin ≤ B_outAll) (hwMidMin : wMidMin ≤ B_W)
+    (hBnd20 : 20 * coreC + 20 ≤ B_bndToLe)
+    (hZeroBnd : ∀ j : ℕ, WoutL ≤ j → EF0 hyps (fregeIff (vecPadF bndOut j) FregeFormula.falsum) coreC)
+    (hCurEqMin : ∀ r : Fin WoutL, EF0 hyps (fregeIff (vecPadF tLrnOut r.val) (minOut r)) B_curMin)
+    (hLrnOutHi : ∀ r : ℕ, WoutL ≤ r → vecPadF tLrnOut r = FregeFormula.falsum)
+    (hMin_iff : ∀ r : Fin WoutL, EF0 hyps (fregeIff (minOut r)
+      (muxF leBit (vecPadF rawOut r.val) (vecPadF bndOut r.val))) (50 * coreC))
+    (ed_le_iff : EF0 hyps (fregeIff leBit (vecLeF rawOut bndOut (max Wraw Wbnd)))
+      ((max Wraw Wbnd + 1) * (200 * coreC)))
+    (hRawToStCond : ∀ r : ℕ, EF0 hyps (fregeIff (vecPadF rawOut r) (vecPadF tStOut r)) B_rawToSt)
+    (hBndToCond : ∀ r : ℕ, EF0 hyps (fregeIff (vecPadF bndOut r) (vecPadF tBndOut r)) B_bndToLe)
+    (dLeBitIff : EF0 hyps (fregeIff leBit (vecDisjF hsOutMin0 wMidMin)) B_leIff)
+    (hMinBit' : ∀ r : ℕ, EF0 hyps (fregeIff (vecPadF tMinOut r)
+      (muxF (vecDisjF hsOutMin0 wMidMin) (vecPadF tStOut r) (vecPadF tBndOut r)))
+      ((wMidMin + 6) * (75 * coreC) + 14 * coreC + 10))
+    (hLo_bnd : (B_curMin + 50 * coreC) +
+      (2 * B_leIff + B_rawToSt + B_bndToLe + 100 * coreC + 30) +
+      (B_W + 6) * (75 * coreC) + (40 * coreC + 40) ≤ B_bitLo)
+    (hHi_bnd : (B_W + 6) * (75 * coreC) +
+      (B_leIff + ((B_outAll + 1) * (200 * coreC) + (B_outAll * (B_bndToLe + 8 * coreC + 8) + 5))) +
+      B_rawToSt + B_bndToLe + (55 * coreC + 55) ≤ B_bitHi)
+    (hLo_le : B_bitLo ≤ B_bit) (hHi_le : B_bitHi ≤ B_bit)
+    (hVec_bnd : B_outAll * (B_bit + 4 * coreC) + coreC ≤ B_eqVec) :
+    Nonempty (EF0 hyps (vecEqFormula tLrnOut tMinOut) B_eqVec) := by
+  let hBit : ∀ r : ℕ, r < max WtLrn WtMin →
+      EF0 hyps (fregeIff (vecPadF tLrnOut r) (vecPadF tMinOut r)) B_bit := fun r _ =>
+    if hr : r < WoutL then
+      let dMux := EF0.iffTrans (hMin_iff ⟨r, hr⟩)
+        (EF0.muxCongr dLeBitIff (hRawToStCond r) (hBndToCond r))
+      let dAll := EF0.iffTrans (EF0.iffTrans (hCurEqMin ⟨r, hr⟩) dMux) (EF0.iffSymm (hMinBit' r))
+      have h3 := Nat.mul_le_mul_right (75 * coreC) (Nat.add_le_add_right hwMidMin 6)
+      EF0.le (Nat.le_trans (finishMin_lo_tot (by omega)) hLo_le) dAll
+    else
+      have hge : WoutL ≤ r := Nat.le_of_not_lt hr
+      let dAll := efLrnStep_bitHi WoutL r rawOut bndOut leBit
+        (vecDisjF hsOutMin0 wMidMin) (vecPadF tStOut r) (vecPadF tBndOut r)
+        (vecPadF tLrnOut r) (vecPadF tMinOut r)
+        hWraw hWbnd hWbnd_le hge
+        (Nat.le_trans coreC_le_add20 hBnd20) (hLrnOutHi r hge) hZeroBnd
+        (hRawToStCond r) (hBndToCond r) dLeBitIff ed_le_iff (hMinBit' r)
+      have h1 := Nat.mul_le_mul_right (75 * coreC) (Nat.add_le_add_right hwMidMin 6)
+      have h2a := Nat.mul_le_mul_right (200 * coreC) (Nat.add_le_add_right (Nat.max_le.2 ⟨hWraw, hWbnd⟩) 1)
+      EF0.le (Nat.le_trans (finishMin_hi_tot (by omega)) hHi_le) dAll
+  have hmLR : max WtLrn WtMin * (B_bit + 4 * coreC) + coreC ≤ B_eqVec :=
+    Nat.le_trans (Nat.add_le_add_right (Nat.mul_le_mul_right _ (Nat.max_le.2 ⟨hWtLrn, hWtMin⟩)) _) hVec_bnd
+  exact ⟨EF0.le hmLR (EF0.vecEqFormula_of_padEq hBit)⟩
+
+/-- Abbreviates the padded input vector width for a `.lrn` application. -/
+private abbrev lrnMidW {k ctx : ℕ} (x : PV1Term false ctx) (ys : Fin k → PV1Term false ctx)
+    (n : ℕ) : ℕ :=
+  (maxPolyFin fun i => lenPoly (@Fin.cases k (fun _ => PV1Term false ctx) x ys i).toFunc).eval n
+
+/-- Bounds the length polynomial of `x` by `lrnMidW x ys n`. -/
+private theorem len_le_lrnMidW {k ctx : ℕ} (x : PV1Term false ctx)
+    (ys : Fin k → PV1Term false ctx) (n : ℕ) : (lenPoly x.toFunc).eval n ≤ lrnMidW x ys n :=
+  le_eval_maxPolyFin (fun i => lenPoly (@Fin.cases k (fun _ => PV1Term false ctx) x ys i).toFunc)
+    ⟨0, Nat.succ_pos k⟩ n
+
+/-- Abbreviates the bundled tail-argument gate consistency and padding hypotheses. -/
+private abbrev LrnCompYSpec {k ctx w M : ℕ} (ys : Fin k → PV1Term false ctx)
+    (n : ℕ) (hyps : List (FregeFormula M)) (inF : Fin (ctx * n) → FregeFormula M)
+    (ysF : Fin k → Fin w → FregeFormula M) :=
+  ∀ i : Fin k, Σ' (inNegY : Fin (ctx * n) → FregeFormula M) (gY : ℕ → FregeFormula M),
+    HasGates hyps (pv1FuncCircuit (ys i).toFunc n).gates inF inNegY gY ×'
+    (∀ r : ℕ, vecPadF (ysF i) r =
+      vecPadF (outVecF (pv1FuncCircuit (ys i).toFunc n) inF inNegY gY) r)
+
+/-- Abbreviation for the universal inductive half-prefix previous-stage equality specification. -/
+private abbrev LrnPrevEqSpec {k : ℕ}
+    (base : PV1Func false k) (step0 step1 : PV1Func false (k + 2)) (bound : PV1Func false (k + 1))
+    (pW pXH pY pPrev : PolyBound) : Prop :=
+  ∀ {M' : ℕ} (n' w₁ w₂ : ℕ) (hw1 : 1 ≤ w₁) {hyps' : List (FregeFormula M')}
+    {in₁ inNeg₁ : Fin ((k + 1) * w₁) → FregeFormula M'} {g₁ : ℕ → FregeFormula M'}
+    {in₂ inNeg₂ : Fin ((k + 1) * w₂) → FregeFormula M'} {g₂ : ℕ → FregeFormula M'}
+    (sp₁ : PV1FuncEFSpec (.lrn base step0 step1 bound) w₁ hyps' in₁ inNeg₁ g₁)
+    (_sp₂ : PV1FuncEFSpec (.lrn base step0 step1 bound) w₂ hyps' in₂ inNeg₂ g₂),
+    w₁ ≤ pW.eval n' → w₂ ≤ pW.eval n' →
+    (∀ r, EF0 hyps' (fregeIff (vecPadF (argVecF in₁ ⟨0, Nat.succ_pos k⟩) (r + 1))
+      (vecPadF (argVecF in₂ ⟨0, Nat.succ_pos k⟩) r)) (pXH.eval n')) →
+    (∀ i : Fin k, EF0 hyps' (vecEqFormula (argVecF in₁ i.succ) (argVecF in₂ i.succ)) (pY.eval n')) →
+    Nonempty (EF0 hyps' (vecEqFormula
+      (fun r => wireFormula in₁ inNeg₁ g₁
+        (sp₁.1.stageValWires ⟨w₁ - 1, Nat.lt_of_lt_of_le (Nat.sub_lt hw1 Nat.one_pos) (Nat.le_succ _)⟩ r))
+      (outVecF (pv1FuncCircuit (.lrn base step0 step1 bound) w₂) in₂ inNeg₂ g₂)) (pPrev.eval n'))
+
+/-- Bundled polynomial bounds for one `.lrn` step equality proof. -/
+private structure LrnStepPolys where
+  pW : PolyBound
+  pOutAll : PolyBound
+  pXH : PolyBound
+  pY : PolyBound
+  pPrev : PolyBound
+  pStArg : PolyBound
+  pStCongr : PolyBound
+  pStFinal : PolyBound
+  pBndArg : PolyBound
+  pBndCongr : PolyBound
+  pBndFinal : PolyBound
+  pRawToSt : PolyBound
+  pBndToLe : PolyBound
+  pLeIff : PolyBound
+  pCurMin : PolyBound
+  pBitLo : PolyBound
+  pBitHi : PolyBound
+  pBit : PolyBound
+  pEqVec : PolyBound
+
+/-- Builds concrete polynomial bounds for the `.lrn` step case. -/
+private def mkLrnStepPolys {k ctx : ℕ} (isOdd : Bool)
     (base : PV1Func false k) (step0 step1 : PV1Func false (k + 2)) (bound : PV1Func false (k + 1))
     (x : PV1Term false ctx) (ys : Fin k → PV1Term false ctx)
-    (pNzPref pLsb pStFinal pBndFinal : PolyBound) :
-    let stepF := if isOdd then step1 else step0
-    let argsX : Fin (k + 1) → PV1Term false ctx := Fin.cases x ys
-    let argsH : Fin (k + 1) → PV1Term false ctx := Fin.cases (halfTerm x) ys
-    let tLrnX : PV1Term false ctx := .app (.lrn base step0 step1 bound) argsX
-    let tLrnH : PV1Term false ctx := .app (.lrn base step0 step1 bound) argsH
-    let tSt : PV1Term false ctx := .app stepF (Fin.cases x (Fin.cases tLrnH ys))
-    let tBnd : PV1Term false ctx := .app bound argsX
-    let tLeB : PV1Term false ctx := .app .leB (vec2 tSt tBnd)
-    let tMin : PV1Term false ctx := minTerm tSt tBnd
-    let pMidL := maxPolyFin fun i => lenPoly (argsX i).toFunc
-    ∃ P : PolyBound, ∀ {M : ℕ} (n : ℕ) {hyps : List (FregeFormula M)}
-      {inF inNegL inNegMin : Fin (ctx * n) → FregeFormula M} {gL gMin : ℕ → FregeFormula M}
-      (hLrnX_G : HasGates hyps (pv1FuncCircuit tLrnX.toFunc n).gates inF inNegL gL)
-      (hMin_G : HasGates hyps (pv1FuncCircuit tMin.toFunc n).gates inF inNegMin gMin),
-      let spCompL := pv1FuncCircuit_hasGates
-        (.comp (.lrn base step0 step1 bound) (fun i => (argsX i).toFunc)) n hLrnX_G
-      let wMidL := pMidL.eval n
-      let spLrnL := pv1FuncCircuit_hasGates (.lrn base step0 step1 bound) wMidL spCompL.2.2.1
-      let hwMidL_pos : 1 ≤ wMidL := Nat.le_trans ((lenPoly x.toFunc).eval_pos n)
-        (le_eval_maxPolyFin (fun i => lenPoly (argsX i).toFunc) ⟨0, Nat.succ_pos k⟩ n)
-      let jLast : Fin wMidL := ⟨wMidL - 1, by omega⟩
-      let edLast := LrnStageHasGates.efData (spLrnL.2.2.2.2 jLast)
-      let spMin := pv1FuncCircuit_hasGates
-        (.comp .cond (fun (i : Fin 3) => (vec3 tLeB tSt tBnd i).toFunc)) n hMin_G
-      EF0 hyps (vecDisjF edLast.prefF wMidL) (pNzPref.eval n) →
-      EF0 hyps (if isOdd then vecPadF edLast.prefF 0 else (vecPadF edLast.prefF 0).neg) (pLsb.eval n) →
-      EF0 hyps (if isOdd then vecEqFormula edLast.st1Out (termOutOf (spMin.2.1 ⟨1, by decide⟩))
-        else vecEqFormula edLast.st0Out (termOutOf (spMin.2.1 ⟨1, by decide⟩))) (pStFinal.eval n) →
-      EF0 hyps (vecEqFormula edLast.bndOut
-        (termOutOf (spMin.2.1 ⟨2, by decide⟩))) (pBndFinal.eval n) →
-      Nonempty (EF0 hyps (vecEqFormula (termOutOf hLrnX_G) (termOutOf hMin_G)) (P.eval n)) := by
-  intro stepF argsX argsH tLrnX tLrnH tSt tBnd tLeB tMin pMidL
-  let pMidLe := maxPolyFin fun (i : Fin 2) => lenPoly (vec2 tSt tBnd i).toFunc
-  let pMidMin := maxPolyFin fun (i : Fin 3) => lenPoly (vec3 tLeB tSt tBnd i).toFunc
-  let pW := pMidL.max (pMidLe.max pMidMin)
-  let pOutL := lenPoly tLrnX.toFunc
-  let pOutR := lenPoly tMin.toFunc
-  let pOutSt := lenPoly tSt.toFunc
-  let pOutB := lenPoly tBnd.toFunc
-  let pOutLrn := ((lenPoly base).max (lenPoly bound)).comp pW
+    (pNzPref pLsb pW pXH pY pPrev pOutAll : PolyBound) : LrnStepPolys :=
+  let stepF := if isOdd then step1 else step0
+  let argsX : Fin (k + 1) → PV1Term false ctx := Fin.cases x ys
+  let argsH : Fin (k + 1) → PV1Term false ctx := Fin.cases (halfTerm x) ys
+  let tLrnH : PV1Term false ctx := .app (.lrn base step0 step1 bound) argsH
+  let argsSt : Fin (k + 2) → PV1Term false ctx := Fin.cases x (Fin.cases tLrnH ys)
+  let tSt : PV1Term false ctx := .app stepF argsSt
+  let tBnd : PV1Term false ctx := .app bound argsX
+  let pMidL := maxPolyFin fun i => lenPoly (argsX i).toFunc
+  let pSameX := funcSamePoly x.toFunc
+  let pSameY := maxPolyFin fun i : Fin k => funcSamePoly (ys i).toFunc
   let pStW := (PolyBound.id.max ((lenPoly base).max (lenPoly bound))).comp pW
-  let pStRaw := ((lenPoly step0).comp pStW).max ((lenPoly step1).comp pStW)
-  let pOutAll := (((pOutL.max pOutR).max (pOutSt.max pOutB)).max (pOutLrn.max pStRaw)).max pW
+  let pStArg := ((pStW.max pW).mul ((((pSameX.add pPrev).add pSameY).add
+    ((pOutAll.max pW).mul (PolyBound.const (5 * coreC)))).add (PolyBound.const (5 * coreC + 5)))).add
+    (PolyBound.const coreC)
+  let pStSlope := ((funcCongrSlope step0).max (funcCongrSlope step1)).comp (pStW.max pW)
+  let pStBase := ((funcCongrBase step0).max (funcCongrBase step1)).comp (pStW.max pW)
+  let pStCongr := (pStSlope.mul pStArg).add pStBase
+  let pStFinal := (pOutAll.mul ((pStCongr.add (pOutAll.mul (PolyBound.const (5 * coreC)))).add
+    (PolyBound.const (5 * coreC + 5)))).add (PolyBound.const coreC)
+  let pBndArg := (pMidL.mul ((pSameX.add pSameY).add (pMidL.mul (PolyBound.const (5 * coreC)))
+    |>.add (PolyBound.const (5 * coreC + 5)))).add (PolyBound.const coreC)
+  let pBndCongr := (((funcCongrSlope bound).comp pMidL).mul pBndArg).add ((funcCongrBase bound).comp pMidL)
+  let pBndFinal := ((lenPoly tBnd.toFunc).mul ((pBndCongr.add ((lenPoly tBnd.toFunc).mul
+    (PolyBound.const (5 * coreC)))).add (PolyBound.const (5 * coreC + 5)))).add (PolyBound.const coreC)
+  let pRawSt := pLsb.add (PolyBound.const (55 * coreC + 5))
+  let pRawToSt := ((pRawSt.add (pStFinal.add (pOutAll.mul (PolyBound.const (5 * coreC)))
+    |>.add (PolyBound.const (coreC + 5)))).add ((funcSamePoly tSt.toFunc).add (pOutAll.mul
+    (PolyBound.const (5 * coreC))) |>.add (PolyBound.const (coreC + 5)))).add (PolyBound.const (20 * coreC + 20))
+  let pBndToLe := ((pBndFinal.add (pOutAll.mul (PolyBound.const (5 * coreC)))
+    |>.add (PolyBound.const (coreC + 5))).add ((funcSamePoly tBnd.toFunc).add (pOutAll.mul
+    (PolyBound.const (5 * coreC))) |>.add (PolyBound.const (coreC + 5)))).add (PolyBound.const (20 * coreC + 20))
+  let pLeIff := ((((pOutAll.add (PolyBound.const 1)).mul (PolyBound.const (200 * coreC))).add
+    (((PolyBound.const 4).mul pOutAll |>.add (PolyBound.const 1)).mul
+      ((((PolyBound.const 3).mul pRawToSt).add ((PolyBound.const 3).mul pBndToLe)).add
+        (PolyBound.const (280 * coreC + 60))))).add
+    (((pW.add (PolyBound.const 1)).mul (PolyBound.const (200 * coreC))).add
+      ((pW.add (PolyBound.const 1)).mul (PolyBound.const (96 * coreC + 15))))).add (PolyBound.const (80 * coreC + 80))
   let pCurMin := (pNzPref.add ((pW.add (PolyBound.const 1)).mul (PolyBound.const (25 * coreC)))).add
     (PolyBound.const (60 * coreC + 10))
-  obtain ⟨pRawToSt, pBndToLe, pLeIff, hLeData⟩ :=
-    efLrnStep_leBitIff isOdd base step0 step1 bound x ys pLsb pStFinal pBndFinal
-  let pBitLo := (((pCurMin.add (PolyBound.const (50 * coreC))).add
-    (((PolyBound.const 2).mul pLeIff).add pRawToSt |>.add pBndToLe |>.add
-      (PolyBound.const (100 * coreC + 30)))).add
+  let pBitLo := (((pCurMin.add (PolyBound.const (50 * coreC))).add (((PolyBound.const 2).mul pLeIff).add pRawToSt
+    |>.add pBndToLe |>.add (PolyBound.const (100 * coreC + 30)))).add
     ((pW.add (PolyBound.const 6)).mul (PolyBound.const (75 * coreC)))).add (PolyBound.const (40 * coreC + 40))
   let pBitHi := ((((((pW.add (PolyBound.const 6)).mul (PolyBound.const (75 * coreC))).add
     (pLeIff.add (((pOutAll.add (PolyBound.const 1)).mul (PolyBound.const (200 * coreC))).add
@@ -2165,107 +1767,632 @@ private theorem efLrnStep_finishMin {k ctx : ℕ} (isOdd : Bool)
     pRawToSt).add pBndToLe).add (PolyBound.const (55 * coreC + 55)))
   let pBit := pBitLo.max pBitHi
   let pEqVec := (pOutAll.mul (pBit.add (PolyBound.const (4 * coreC)))).add (PolyBound.const coreC)
-  refine ⟨pEqVec, fun {M} n {hyps inF inNegL inNegMin gL gMin} hLrnX_G hMin_G => ?_⟩
-  intro spCompL wMidL spLrnL hwMidL_pos jLast edLast spMin dNzPref dLsb dStCongr dBndFinal
-  obtain ⟨hBnd20, hLeEx⟩ := hLeData n hLrnX_G hMin_G
-  obtain ⟨hRawToStCond, hBndToCond, dLeBitIff⟩ := hLeEx dLsb dStCongr dBndFinal
-  obtain ⟨hMinBit'⟩ := efLrnStep_minBitIff n tSt tBnd hMin_G
-  have hwMidLP : wMidL ≤ pW.eval n := PolyBound.le_eval_max_left pMidL (pMidLe.max pMidMin) n
-  let wMidMin := pMidMin.eval n
-  have hwMidMinP : wMidMin ≤ pW.eval n :=
-    Nat.le_trans (PolyBound.le_eval_max_right pMidLe pMidMin n) (PolyBound.le_eval_max_right _ _ n)
-  let hStCondG : HasGates hyps (pv1FuncCircuit tSt.toFunc n).gates inF _ _ := spMin.2.1 ⟨1, by decide⟩
-  let hBndCondG : HasGates hyps (pv1FuncCircuit tBnd.toFunc n).gates inF _ _ := spMin.2.1 ⟨2, by decide⟩
+  { pW, pOutAll, pXH, pY, pPrev, pStArg, pStCongr, pStFinal, pBndArg, pBndCongr, pBndFinal,
+    pRawToSt, pBndToLe, pLeIff, pCurMin, pBitLo, pBitHi, pBit, pEqVec }
+
+/-- Unpacks `spCompLe`, `spLeB`, and `minBitIff` inside `minTerm tSt tBnd`. -/
+private theorem efLrnStep_minData {ctx M : ℕ} (n : ℕ) {hyps : List (FregeFormula M)}
+    {inF inNegMin : Fin (ctx * n) → FregeFormula M} {gMin : ℕ → FregeFormula M}
+    (tSt tBnd : PV1Term false ctx)
+    (hMin_G : HasGates hyps (pv1FuncCircuit (minTerm tSt tBnd).toFunc n).gates inF inNegMin gMin)
+    (spMin : PV1FuncEFSpec (.comp .cond (fun (i : Fin 3) =>
+      (vec3 (PV1Term.app .leB (vec2 tSt tBnd)) tSt tBnd i).toFunc)) n hyps inF inNegMin gMin) :
+    let tLeB : PV1Term false ctx := .app .leB (vec2 tSt tBnd)
+    let pMidMin := maxPolyFin fun (i : Fin 3) => lenPoly (vec3 tLeB tSt tBnd i).toFunc
+    let pMidLe := maxPolyFin fun (i : Fin 2) => lenPoly (vec2 tSt tBnd i).toFunc
+    let wMidMin := pMidMin.eval n
+    let wMidLe := pMidLe.eval n
+    let hsOutMin0 : Fin wMidMin → FregeFormula M := argVecF (compInFOf spMin) ⟨0, by decide⟩
+    let hStCondG := spMin.2.1 ⟨1, by decide⟩
+    let hBndCondG := spMin.2.1 ⟨2, by decide⟩
+    Nonempty (Σ' (leIn0 leIn1 : Fin wMidLe → FregeFormula M) (leBOut0 : FregeFormula M),
+      PLift (0 < wMidMin) ×'
+      (∀ r : ℕ, EF0 hyps (fregeIff (vecPadF (termOutOf hStCondG) r) (vecPadF leIn0 r))
+        ((funcSamePoly tSt.toFunc).eval n + (lenPoly tSt.toFunc).eval n * (5 * coreC) + coreC + 5)) ×'
+      (∀ r : ℕ, EF0 hyps (fregeIff (vecPadF (termOutOf hBndCondG) r) (vecPadF leIn1 r))
+        ((funcSamePoly tBnd.toFunc).eval n + (lenPoly tBnd.toFunc).eval n * (5 * coreC) + coreC + 5)) ×'
+      EF0 hyps (fregeIff leBOut0 (vecLeF leIn0 leIn1 wMidLe)) ((wMidLe + 1) * (200 * coreC)) ×'
+      PLift (∀ hpos : 0 < wMidMin, hsOutMin0 ⟨0, hpos⟩ = leBOut0) ×'
+      PLift (∀ r : ℕ, 1 ≤ r → vecPadF hsOutMin0 r = FregeFormula.falsum) ×'
+      (∀ r : ℕ, EF0 hyps (fregeIff (vecPadF (termOutOf hMin_G) r)
+        (muxF (vecDisjF hsOutMin0 wMidMin) (vecPadF (termOutOf hStCondG) r) (vecPadF (termOutOf hBndCondG) r)))
+        ((wMidMin + 6) * (75 * coreC) + 14 * coreC + 10))) := by
+  intro tLeB pMidMin pMidLe wMidMin wMidLe hsOutMin0 hStCondG hBndCondG
+  let spCompLe := pv1FuncCircuit_hasGates
+    (.comp .leB (fun (i : Fin 2) => (vec2 tSt tBnd i).toFunc)) n (spMin.2.1 ⟨0, by decide⟩)
+  let spLeB := pv1FuncCircuit_hasGates .leB wMidLe spCompLe.2.2.1
+  let spCond := pv1FuncCircuit_hasGates .cond wMidMin spMin.2.2.1
+  let leIn0 := argVecF (compInFOf spCompLe) ⟨0, by decide⟩
+  let leIn1 := argVecF (compInFOf spCompLe) ⟨1, by decide⟩
+  have hLeBLen : (lenPoly (.leB : PV1Func false 2)).eval wMidLe = 2 := by simp only [lenPoly, PolyBound.eval_const]
+  let leBOut0 := outVecF (pv1FuncCircuit .leB wMidLe) (compInFOf spCompLe)
+    (fun v => gMin (spMin.1.offH ⟨0, by decide⟩ + ctx * n + (spCompLe.1.offG + v.val)))
+    (fun idx => gMin (spMin.1.offH ⟨0, by decide⟩ + ctx * n + (spCompLe.1.offG + 2 * wMidLe + idx)))
+    ⟨0, by rw [hLeBLen]; omega⟩
+  have hwMidMin_pos : 0 < wMidMin := Nat.lt_of_lt_of_le ((lenPoly tLeB.toFunc).eval_pos n)
+    (le_eval_maxPolyFin (fun (i : Fin 3) => lenPoly (vec3 tLeB tSt tBnd i).toFunc) ⟨0, by decide⟩ n)
+  have hStLeW : (lenPoly tSt.toFunc).eval n ≤ wMidLe :=
+    le_eval_maxPolyFin (fun (i : Fin 2) => lenPoly (vec2 tSt tBnd i).toFunc) ⟨0, by decide⟩ n
+  have hBndLeW : (lenPoly tBnd.toFunc).eval n ≤ wMidLe :=
+    le_eval_maxPolyFin (fun (i : Fin 2) => lenPoly (vec2 tSt tBnd i).toFunc) ⟨1, by decide⟩ n
+  have hLeBOut : (lenPoly (.leB : PV1Func false 2)).eval wMidLe ≤ (lenPoly tLeB.toFunc).eval n :=
+    (lenPoly (.leB : PV1Func false 2)).le_eval_comp _ n
+  have hOutEq : ∀ j : ℕ, vecPadF (outVecF (pv1FuncCircuit (vec3 tLeB tSt tBnd ⟨0, by decide⟩).toFunc n) inF
+      (fun v => gMin (spMin.1.offH ⟨0, by decide⟩ + v.val))
+      (fun idx => gMin (spMin.1.offH ⟨0, by decide⟩ + ctx * n + idx))) j = vecPadF
+      (outVecF (pv1FuncCircuit (.comp .leB (fun i => (vec2 tSt tBnd i).toFunc)) n) inF
+        (fun v => gMin (spMin.1.offH ⟨0, by decide⟩ + v.val))
+        (fun idx => gMin (spMin.1.offH ⟨0, by decide⟩ + ctx * n + idx))) j := fun _ => rfl
+  have hOutR_le : (lenPoly (.cond : PV1Func false 3)).eval wMidMin ≤ (lenPoly (minTerm tSt tBnd).toFunc).eval n :=
+    (lenPoly (.cond : PV1Func false 3)).le_eval_comp _ n
+  have hCondLen : (lenPoly (.cond : PV1Func false 3)).eval wMidMin = wMidMin + 1 := by
+    simp only [lenPoly, PolyBound.eval_id]
+  have hStMinW : (lenPoly tSt.toFunc).eval n ≤ wMidMin :=
+    le_eval_maxPolyFin (fun (i : Fin 3) => lenPoly (vec3 tLeB tSt tBnd i).toFunc) ⟨1, by decide⟩ n
+  have hBndMinW : (lenPoly tBnd.toFunc).eval n ≤ wMidMin :=
+    le_eval_maxPolyFin (fun (i : Fin 3) => lenPoly (vec3 tLeB tSt tBnd i).toFunc) ⟨2, by decide⟩ n
+  have hmin_b0 : ∀ hpos : 0 < wMidMin, hsOutMin0 ⟨0, hpos⟩ = leBOut0 := fun hpos => by
+    dsimp only [hsOutMin0, compInFOf]; rw [argVecF_packVecsF]
+    have h0a : (⟨0, hpos⟩ : Fin wMidMin).val <
+        (lenPoly (vec3 tLeB tSt tBnd ⟨0, by decide⟩).toFunc).eval n := (lenPoly tLeB.toFunc).eval_pos n
+    rw [vecPadF, dite_eq_left h0a]
+    refine Eq.trans (spCompLe.2.2.2 ⟨0, h0a⟩) ?_
+    rw [vecPadF, dite_eq_left (by rw [hLeBLen]; omega : 0 < (lenPoly (.leB : PV1Func false 2)).eval wMidLe)]
+    rfl
+  have hmin_hi : ∀ r : ℕ, 1 ≤ r → vecPadF hsOutMin0 r = FregeFormula.falsum := fun r hr => by
+    have hleM : (lenPoly (vec3 tLeB tSt tBnd ⟨0, by decide⟩).toFunc).eval n ≤ wMidMin :=
+      le_eval_maxPolyFin (fun (i : Fin 3) => lenPoly (vec3 tLeB tSt tBnd i).toFunc) ⟨0, by decide⟩ n
+    dsimp only [hsOutMin0, compInFOf]; rw [argVecF_packVecsF_fun, vecPadF_trunc _ hleM r]
+    rw [hOutEq r, vecPadF_eq_of_eq_pad _ _ spCompLe.2.2.2 hLeBOut r]
+    by_cases hr1 : r = 1
+    · subst hr1; rw [vecPadF,
+        dite_eq_left (by rw [hLeBLen]; omega : 1 < (lenPoly (.leB : PV1Func false 2)).eval wMidLe)]
+      exact spLeB.2
+    · exact vecPadF_eq_falsum _ (by rw [hLeBLen]; omega)
+  let hmin_bit : ∀ r : ℕ, EF0 hyps (fregeIff (vecPadF (termOutOf hMin_G) r)
+      (muxF (vecDisjF hsOutMin0 wMidMin) (vecPadF (termOutOf hStCondG) r) (vecPadF (termOutOf hBndCondG) r)))
+      ((wMidMin + 6) * (75 * coreC) + 14 * coreC + 10) := fun r => by
+    have hOuter := vecPadF_eq_of_eq_pad (termOutOf hMin_G) _ spMin.2.2.2 hOutR_le r
+    by_cases hr : r < wMidMin
+    · have hrC : r < (lenPoly (.cond : PV1Func false 3)).eval wMidMin := by rw [hCondLen]; omega
+      refine EF0.le (by omega) (EF0.retype _ (spCond ⟨r, hrC⟩) ?_)
+      refine congrArg₂ fregeIff (by rw [hOuter]; dsimp only [vecPadF]; rw [dite_eq_left hrC]) ?_
+      rw [dite_eq_left hr]; congr 1 <;> [rw [argVecF_packVecsF]; rw [argVecF_packVecsF]] <;> rfl
+    · have hge : wMidMin ≤ r := Nat.le_of_not_lt hr
+      have hgeSt : (lenPoly tSt.toFunc).eval n ≤ r := Nat.le_trans hStMinW hge
+      have hgeBnd : (lenPoly tBnd.toFunc).eval n ≤ r := Nat.le_trans hBndMinW hge
+      let hSame := EF0.iffSymm (efMuxSame hyps (vecDisjF hsOutMin0 wMidMin) FregeFormula.falsum)
+      have hMuxEq : muxF (vecDisjF hsOutMin0 wMidMin) FregeFormula.falsum FregeFormula.falsum =
+          muxF (vecDisjF hsOutMin0 wMidMin) (vecPadF (termOutOf hStCondG) r)
+            (vecPadF (termOutOf hBndCondG) r) := by
+        rw [vecPadF_eq_falsum (termOutOf hStCondG) hgeSt, vecPadF_eq_falsum (termOutOf hBndCondG) hgeBnd]
+      by_cases hrC : r < (lenPoly (.cond : PV1Func false 3)).eval wMidMin
+      · let dBot : EF0 hyps (fregeIff (vecPadF (termOutOf hMin_G) r) FregeFormula.falsum)
+            ((wMidMin + 6) * (75 * coreC)) :=
+          EF0.retype _ (spCond ⟨r, hrC⟩) (congrArg₂ fregeIff
+            (by rw [hOuter]; dsimp only [vecPadF]; rw [dite_eq_left hrC]) (dite_eq_right hr))
+        exact EF0.le (by omega) (EF0.retype _ (EF0.iffTrans dBot hSame) (congrArg (fregeIff _) hMuxEq))
+      · exact EF0.le (by omega) (EF0.retype _ hSame (congrArg₂ fregeIff
+          (hOuter.trans (vecPadF_eq_falsum _ (Nat.le_of_not_lt hrC))).symm hMuxEq))
+  exact ⟨⟨leIn0, leIn1, leBOut0, ⟨hwMidMin_pos⟩,
+    fun r => EF0.le (by rw [Nat.max_self]) (EF0.retype _ (EF0.vecEqFormula_to_padEq
+      (ef_func_same_inputs tSt.toFunc n hStCondG (spCompLe.2.1 ⟨0, by decide⟩)) r)
+      (congrArg (fregeIff _) (argVecF_compInFOf_pad spCompLe ⟨0, by decide⟩ hStLeW r).symm)),
+    fun r => EF0.le (by rw [Nat.max_self]) (EF0.retype _ (EF0.vecEqFormula_to_padEq
+      (ef_func_same_inputs tBnd.toFunc n hBndCondG (spCompLe.2.1 ⟨1, by decide⟩)) r)
+      (congrArg (fregeIff _) (argVecF_compInFOf_pad spCompLe ⟨1, by decide⟩ hBndLeW r).symm)),
+    spLeB.1, ⟨hmin_b0⟩, ⟨hmin_hi⟩, hmin_bit⟩⟩
+
+/-- Bridges `spLrnL` over abstract `inLrn` to `spCompLrnH` in the recursive step case. -/
+private theorem efLrnStep_prevEq_abs {k ctx M : ℕ}
+    (base : PV1Func false k) (step0 step1 : PV1Func false (k + 2)) (bound : PV1Func false (k + 1))
+    (x : PV1Term false ctx) (ys : Fin k → PV1Term false ctx) (pW pXH pY pPrev : PolyBound)
+    (hPrevEq : LrnPrevEqSpec base step0 step1 bound pW pXH pY pPrev)
+    (n : ℕ) {hyps : List (FregeFormula M)}
+    {inF inNegX inNegH : Fin (ctx * n) → FregeFormula M} {gX gH : ℕ → FregeFormula M}
+    {inLrn inNegLrn : Fin ((k + 1) * lrnMidW x ys n) → FregeFormula M} {gLrn : ℕ → FregeFormula M}
+    (hCompX_G : HasGates hyps (pv1FuncCircuit x.toFunc n).gates inF inNegX gX)
+    (hCompY_G : LrnCompYSpec ys n hyps inF (fun i => argVecF inLrn i.succ))
+    (hX_inLrn : ∀ r : ℕ, vecPadF (argVecF inLrn ⟨0, Nat.succ_pos k⟩) r = vecPadF (termOutOf hCompX_G) r)
+    (spLrnL : PV1FuncEFSpec (.lrn base step0 step1 bound) (lrnMidW x ys n) hyps inLrn inNegLrn gLrn)
+    (spCompLrnH : PV1FuncEFSpec (.comp (.lrn base step0 step1 bound)
+      (fun (i : Fin (k + 1)) => ((Fin.cases (halfTerm x) ys i : PV1Term false ctx).toFunc)))
+      n hyps inF inNegH gH)
+    (hwMidLP : lrnMidW x ys n ≤ pW.eval n) (hwMidHP : lrnMidW (halfTerm x) ys n ≤ pW.eval n)
+    (hpXH : (((funcSamePoly x.toFunc).add ((lenPoly x.toFunc).mul (PolyBound.const (5 * coreC)))).add
+      (PolyBound.const (coreC + 5))).eval n ≤ pXH.eval n)
+    (hpY : ∀ _ : Fin k, ((pW.mul (((maxPolyFin fun j : Fin k => funcSamePoly (ys j).toFunc).add
+      (pW.mul (PolyBound.const (5 * coreC)))).add (PolyBound.const (5 * coreC + 5)))).add
+      (PolyBound.const coreC)).eval n ≤ pY.eval n) :
+    let wMidL := lrnMidW x ys n
+    let hwMidL_pos : 1 ≤ wMidL := Nat.le_trans ((lenPoly x.toFunc).eval_pos n) (len_le_lrnMidW x ys n)
+    let wMidH := lrnMidW (halfTerm x) ys n
+    Nonempty (EF0 hyps (vecEqFormula (fun r => wireFormula inLrn inNegLrn gLrn
+      (spLrnL.1.stageValWires ⟨wMidL - 1, Nat.lt_of_lt_of_le (Nat.sub_lt hwMidL_pos Nat.one_pos)
+        (Nat.le_succ _)⟩ r))
+      (outVecF (pv1FuncCircuit (.lrn base step0 step1 bound) wMidH) (compInFOf spCompLrnH)
+        (fun v => gH (spCompLrnH.1.offG + v.val))
+        (fun idx => gH (spCompLrnH.1.offG + (k + 1) * wMidH + idx)))) (pPrev.eval n)) := by
+  intro wMidL hwMidL_pos wMidH
+  let argsX : Fin (k + 1) → PV1Term false ctx := Fin.cases x ys
+  let argsH : Fin (k + 1) → PV1Term false ctx := Fin.cases (halfTerm x) ys
+  let spLrnH := pv1FuncCircuit_hasGates (.lrn base step0 step1 bound) wMidH spCompLrnH.2.2.1
+  let spHalfIn := pv1FuncCircuit_hasGates (.comp .half (fun _ : Fin 1 => x.toFunc)) n
+    (spCompLrnH.2.1 ⟨0, Nat.succ_pos k⟩)
+  let hHalfPad := halfTerm_pad n x (spCompLrnH.2.1 ⟨0, Nat.succ_pos k⟩)
+  have hXH_arg : ∀ r : ℕ, EF0 hyps (fregeIff
+      (vecPadF (argVecF inLrn ⟨0, Nat.succ_pos k⟩) (r + 1))
+      (vecPadF (argVecF (compInFOf spCompLrnH) ⟨0, Nat.succ_pos k⟩) r)) (pXH.eval n) := fun r => by
+    let dSame := ef_func_same_inputs x.toFunc n hCompX_G (spHalfIn.2.1 ⟨0, Nat.one_pos⟩)
+    have hxH : (lenPoly (halfTerm x).toFunc).eval n ≤ wMidH :=
+      le_eval_maxPolyFin (fun i => lenPoly (argsH i).toFunc) ⟨0, Nat.succ_pos k⟩ n
+    refine EF0.le hpXH (EF0.le (by
+      rw [Nat.max_self, Nat.add_assoc _ coreC 5]
+      exact poly_add (poly_add (le_refl _) (poly_mul (le_refl _) (poly_const (5 * coreC) n)))
+        (poly_const (coreC + 5) n))
+      (EF0.retype _ (EF0.vecEqFormula_to_padEq dSame (r + 1)) ?_))
+    congr 1
+    · exact (hX_inLrn (r + 1)).symm
+    · exact (hHalfPad r).symm.trans (argVecF_compInFOf_pad spCompLrnH ⟨0, Nat.succ_pos k⟩ hxH r).symm
+  have hY_arg : ∀ i : Fin k, EF0 hyps
+      (vecEqFormula (argVecF inLrn i.succ) (argVecF (compInFOf spCompLrnH) i.succ)) (pY.eval n) := fun i => by
+    let ⟨inNegY, gY, hY_G, hY_pad⟩ := hCompY_G i
+    let dSame := ef_func_same_inputs (ys i).toFunc n hY_G (spCompLrnH.2.1 i.succ)
+    have h1 : (lenPoly (ys i).toFunc).eval n ≤ wMidL :=
+      le_eval_maxPolyFin (fun j => lenPoly (argsX j).toFunc) i.succ n
+    have h2 : (lenPoly (ys i).toFunc).eval n ≤ wMidH :=
+      le_eval_maxPolyFin (fun j => lenPoly (argsH j).toFunc) i.succ n
+    let hSameP : (funcSamePoly (ys i).toFunc).eval n ≤
+        (maxPolyFin fun j : Fin k => funcSamePoly (ys j).toFunc).eval n :=
+      le_eval_maxPolyFin (fun (j : Fin k) => funcSamePoly (ys j).toFunc) i n
+    refine EF0.le (hpY i) (EF0.le (by
+      have hm1 : max wMidL wMidH ≤ pW.eval n := Nat.max_le.2 ⟨hwMidLP, hwMidHP⟩
+      have hm2 : (lenPoly (ys i).toFunc).eval n ≤ pW.eval n := Nat.le_trans h1 hwMidLP
+      rw [Nat.max_self, Nat.add_assoc _ (5 * coreC) 5]
+      exact poly_add (poly_mul hm1 (poly_add (poly_add hSameP
+        (poly_mul hm2 (poly_const (5 * coreC) n))) (poly_const (5 * coreC + 5) n))) (poly_const coreC n))
+      (efAlignedVecEqCongr dSame
+        (fun r => hY_pad r)
+        (fun r => argVecF_compInFOf_pad spCompLrnH i.succ h2 r)))
+  exact hPrevEq n wMidL wMidH hwMidL_pos spLrnL spLrnH hwMidLP hwMidHP hXH_arg hY_arg
+
+/-- Bundles polynomial width and size bounds for one `.lrn` recursive step. -/
+private structure LrnStepBounds {k ctx : ℕ} (isOdd : Bool)
+    (base : PV1Func false k) (step0 step1 : PV1Func false (k + 2)) (bound : PV1Func false (k + 1))
+    (x : PV1Term false ctx) (ys : Fin k → PV1Term false ctx)
+    (pW pXH pY pOutAll : PolyBound) (n : ℕ) : Prop where
+  hwMidLP : lrnMidW x ys n ≤ pW.eval n
+  hwMidHP : lrnMidW (halfTerm x) ys n ≤ pW.eval n
+  hwMidStP : lrnMidW x (Fin.cases (PV1Term.app (.lrn base step0 step1 bound) (Fin.cases (halfTerm x) ys)) ys) n ≤
+    pW.eval n
+  hwMidLeP : (maxPolyFin fun (i : Fin 2) => lenPoly (vec2 (PV1Term.app (if isOdd then step1 else step0)
+    (Fin.cases x (Fin.cases (PV1Term.app (.lrn base step0 step1 bound) (Fin.cases (halfTerm x) ys)) ys)))
+    (PV1Term.app bound (Fin.cases x ys)) i).toFunc).eval n ≤ pW.eval n
+  hwMidMinP : (maxPolyFin fun (i : Fin 3) => lenPoly (vec3 (PV1Term.app .leB (vec2
+    (PV1Term.app (if isOdd then step1 else step0) (Fin.cases x (Fin.cases
+      (PV1Term.app (.lrn base step0 step1 bound) (Fin.cases (halfTerm x) ys)) ys)))
+    (PV1Term.app bound (Fin.cases x ys))))
+    (PV1Term.app (if isOdd then step1 else step0) (Fin.cases x (Fin.cases
+      (PV1Term.app (.lrn base step0 step1 bound) (Fin.cases (halfTerm x) ys)) ys)))
+    (PV1Term.app bound (Fin.cases x ys)) i).toFunc).eval n ≤ pW.eval n
+  hpOutMin : (lenPoly (minTerm (PV1Term.app (if isOdd then step1 else step0)
+    (Fin.cases x (Fin.cases (PV1Term.app (.lrn base step0 step1 bound)
+      (Fin.cases (halfTerm x) ys)) ys))) (PV1Term.app bound (Fin.cases x ys))).toFunc).eval n ≤ pOutAll.eval n
+  hpOutSt0 : (lenPoly (PV1Term.app step0 (Fin.cases x (Fin.cases
+    (PV1Term.app (.lrn base step0 step1 bound) (Fin.cases (halfTerm x) ys)) ys))).toFunc).eval n ≤ pOutAll.eval n
+  hpOutSt1 : (lenPoly (PV1Term.app step1 (Fin.cases x (Fin.cases
+    (PV1Term.app (.lrn base step0 step1 bound) (Fin.cases (halfTerm x) ys)) ys))).toFunc).eval n ≤ pOutAll.eval n
+  hpOutBnd : (lenPoly (PV1Term.app bound (Fin.cases x ys)).toFunc).eval n ≤ pOutAll.eval n
+  hpOutLrn : (((lenPoly base).max (lenPoly bound)).comp pW).eval n ≤ pOutAll.eval n
+  hpStRaw0 : ((lenPoly step0).comp ((PolyBound.id.max ((lenPoly base).max (lenPoly bound))).comp pW)).eval n ≤
+    pOutAll.eval n
+  hpStRaw1 : ((lenPoly step1).comp ((PolyBound.id.max ((lenPoly base).max (lenPoly bound))).comp pW)).eval n ≤
+    pOutAll.eval n
+  hpW_out : pW.eval n ≤ pOutAll.eval n
+  hpXH : (((funcSamePoly x.toFunc).add ((lenPoly x.toFunc).mul (PolyBound.const (5 * coreC)))).add
+    (PolyBound.const (coreC + 5))).eval n ≤ pXH.eval n
+  hpY : ∀ _ : Fin k, ((pW.mul (((maxPolyFin fun j : Fin k => funcSamePoly (ys j).toFunc).add
+    (pW.mul (PolyBound.const (5 * coreC)))).add (PolyBound.const (5 * coreC + 5)))).add
+    (PolyBound.const coreC)).eval n ≤ pY.eval n
+
+/-- Proves the `.lrn` step-output congruence over abstract `inLrn` and `spLrnL`. -/
+private theorem efLrnStep_stOnly_abs {k ctx M : ℕ} (isOdd : Bool)
+    (base : PV1Func false k) (step0 step1 : PV1Func false (k + 2)) (bound : PV1Func false (k + 1))
+    (x : PV1Term false ctx) (ys : Fin k → PV1Term false ctx)
+    (pNzPref pLsb pW pXH pY pPrev pOutAll : PolyBound)
+    (hPrevEq : LrnPrevEqSpec base step0 step1 bound pW pXH pY pPrev)
+    (n : ℕ) {hyps : List (FregeFormula M)}
+    {inF inNegX inNegSt : Fin (ctx * n) → FregeFormula M} {gX gSt : ℕ → FregeFormula M}
+    {inLrn inNegLrn : Fin ((k + 1) * lrnMidW x ys n) → FregeFormula M} {gLrn : ℕ → FregeFormula M}
+    (hCompX_G : HasGates hyps (pv1FuncCircuit x.toFunc n).gates inF inNegX gX)
+    (hCompY_G : LrnCompYSpec ys n hyps inF (fun i => argVecF inLrn i.succ))
+    (hX_inLrn : ∀ r : ℕ, vecPadF (argVecF inLrn ⟨0, Nat.succ_pos k⟩) r = vecPadF (termOutOf hCompX_G) r)
+    (spLrnL : PV1FuncEFSpec (.lrn base step0 step1 bound) (lrnMidW x ys n) hyps inLrn inNegLrn gLrn)
+    (hStCondG : HasGates hyps (pv1FuncCircuit (PV1Term.app (if isOdd then step1 else step0)
+      (Fin.cases x (Fin.cases (PV1Term.app (.lrn base step0 step1 bound) (Fin.cases (halfTerm x) ys)) ys))).toFunc
+      n).gates inF inNegSt gSt)
+    (hb : LrnStepBounds isOdd base step0 step1 bound x ys pW pXH pY pOutAll n) :
+    let wMidL := lrnMidW x ys n
+    let hwMidL_pos : 1 ≤ wMidL := Nat.le_trans ((lenPoly x.toFunc).eval_pos n) (len_le_lrnMidW x ys n)
+    let jLast : Fin wMidL := ⟨wMidL - 1, by omega⟩
+    let edLast := LrnStageHasGates.efData (spLrnL.2.2.2.2 jLast)
+    let ps := mkLrnStepPolys isOdd base step0 step1 bound x ys pNzPref pLsb pW pXH pY pPrev pOutAll
+    Nonempty (EF0 hyps (if isOdd then vecEqFormula edLast.st1Out (termOutOf hStCondG)
+      else vecEqFormula edLast.st0Out (termOutOf hStCondG)) (ps.pStFinal.eval n)) := by
+  intro wMidL hwMidL_pos jLast edLast ps
+  let stepF := if isOdd then step1 else step0
+  let argsX : Fin (k + 1) → PV1Term false ctx := Fin.cases x ys
+  let argsH : Fin (k + 1) → PV1Term false ctx := Fin.cases (halfTerm x) ys
+  let tLrnH : PV1Term false ctx := PV1Term.app (.lrn base step0 step1 bound) argsH
+  let argsSt : Fin (k + 2) → PV1Term false ctx := Fin.cases x (Fin.cases tLrnH ys)
+  let pMidSt := maxPolyFin fun i => lenPoly (argsSt i).toFunc
+  let pMidH := maxPolyFin fun i => lenPoly (argsH i).toFunc
+  let pSameX := funcSamePoly x.toFunc
+  let pSameY := maxPolyFin fun i : Fin k => funcSamePoly (ys i).toFunc
+  let pStW := (PolyBound.id.max ((lenPoly base).max (lenPoly bound))).comp pW
+  have hShZero : wMidL - (jLast.val + 1) = 0 := by dsimp only [jLast]; omega
+  let spCompSt := pv1FuncCircuit_hasGates (.comp stepF (fun i => (argsSt i).toFunc)) n hStCondG
+  let wMidSt := pMidSt.eval n
+  let wMidH := pMidH.eval n
+  let spCompLrnH := pv1FuncCircuit_hasGates
+    (.comp (.lrn base step0 step1 bound) (fun i => (argsH i).toFunc)) n
+    (spCompSt.2.1 (Fin.succ 0))
+  obtain ⟨dPrevRaw⟩ := efLrnStep_prevEq_abs base step0 step1 bound x ys pW pXH pY pPrev hPrevEq n
+    hCompX_G hCompY_G hX_inLrn spLrnL spCompLrnH hb.hwMidLP hb.hwMidHP hb.hpXH hb.hpY
   let WoutL := ((lenPoly base).max (lenPoly bound)).eval wMidL
   let WstL := (PolyBound.id.max ((lenPoly base).max (lenPoly bound))).eval wMidL
-  have hWstLP : WstL ≤ pStW.eval n := poly_comp hwMidLP
-  let Wraw := max ((lenPoly step0).eval WstL) ((lenPoly step1).eval WstL)
-  have hWrawP : Wraw ≤ pOutAll.eval n :=
-    Nat.le_trans (Nat.le_trans (poly_max (poly_comp hWstLP) (poly_comp hWstLP))
-      (PolyBound.le_eval_max_right pOutLrn pStRaw n))
-      (Nat.le_trans (PolyBound.le_eval_max_right ((pOutL.max pOutR).max (pOutSt.max pOutB)) _ n)
-        (PolyBound.le_eval_max_left _ pW n))
-  have hOutBndLe : (lenPoly bound).eval wMidL ≤ (lenPoly tBnd.toFunc).eval n := (lenPoly bound).le_eval_comp _ n
-  have hOutBndP : (lenPoly tBnd.toFunc).eval n ≤ pOutAll.eval n :=
-    Nat.le_trans (Nat.le_trans (PolyBound.le_eval_max_right pOutSt pOutB n)
-      (PolyBound.le_eval_max_right (pOutL.max pOutR) _ n))
-      (Nat.le_trans (PolyBound.le_eval_max_left _ (pOutLrn.max pStRaw) n) (PolyBound.le_eval_max_left _ pW n))
+  have hWstLP : WstL ≤ pStW.eval n := poly_comp hb.hwMidLP
+  have hWoutLP : WoutL ≤ pOutAll.eval n := Nat.le_trans (poly_comp hb.hwMidLP) hb.hpOutLrn
+  have hL_le_st : wMidL ≤ WstL := Nat.le_trans (Nat.le_succ wMidL)
+    (by simpa only [PolyBound.eval_id] using
+      PolyBound.le_eval_max_left PolyBound.id ((lenPoly base).max (lenPoly bound)) wMidL)
+  have hO_le_st : WoutL ≤ WstL :=
+    PolyBound.le_eval_max_right PolyBound.id ((lenPoly base).max (lenPoly bound)) wMidL
+  have hPrefPad : ∀ r : ℕ, vecPadF edLast.prefF r = vecPadF (termOutOf hCompX_G) r := fun r => by
+    change vecPadF (shiftVecF (argVecF inLrn ⟨0, Nat.succ_pos k⟩) (wMidL - (jLast.val + 1))) r = _
+    rw [hShZero, vecPadF_shiftVecF]
+    by_cases hr : r < wMidL
+    · rw [ite_eq_left hr, Nat.zero_add]; exact hX_inLrn r
+    · rw [ite_eq_right hr]
+      have hxL : (lenPoly x.toFunc).eval n ≤ wMidL :=
+        le_eval_maxPolyFin (fun j => lenPoly (argsX j).toFunc) ⟨0, Nat.succ_pos k⟩ n
+      exact (vecPadF_eq_falsum _ (Nat.le_trans hxL (Nat.le_of_not_lt hr))).symm
+  let hStArgs : ∀ i : Fin (k + 2), EF0 hyps
+      (vecEqFormula (argVecF edLast.stInF i) (argVecF (compInFOf spCompSt) i)) (ps.pStArg.eval n) := fun i =>
+    i.cases
+      (let dSame := ef_func_same_inputs x.toFunc n hCompX_G (spCompSt.2.1 ⟨0, Nat.succ_pos (k + 1)⟩)
+       have hxL : (lenPoly x.toFunc).eval n ≤ wMidL :=
+         le_eval_maxPolyFin (fun j => lenPoly (argsX j).toFunc) ⟨0, Nat.succ_pos k⟩ n
+       have hxS : (lenPoly x.toFunc).eval n ≤ wMidSt :=
+         le_eval_maxPolyFin (fun j => lenPoly (argsSt j).toFunc) ⟨0, Nat.succ_pos (k + 1)⟩ n
+       EF0.le (by
+         have hm1 : max WstL wMidSt ≤ (pStW.max pW).eval n := poly_max hWstLP hb.hwMidStP
+         have hm2 : (lenPoly x.toFunc).eval n ≤ (pOutAll.max pW).eval n :=
+           Nat.le_trans hxL (Nat.le_trans hb.hwMidLP (PolyBound.le_eval_max_right _ _ n))
+         rw [Nat.max_self, Nat.add_assoc _ (5 * coreC) 5]
+         exact poly_add (poly_mul hm1 (poly_add (poly_add
+           (poly_add_left (poly_add_left (le_refl (pSameX.eval n))))
+           (poly_mul hm2 (poly_const (5 * coreC) n))) (poly_const (5 * coreC + 5) n))) (poly_const coreC n))
+         (efAlignedVecEqCongr dSame
+           (fun r => (vecPadF_eq_of_eq_pad _ _ (fun j => argVecF_consVec_zero _ _ j) hL_le_st r).trans
+             (hPrefPad r))
+           (fun r => argVecF_compInFOf_pad spCompSt ⟨0, Nat.succ_pos (k + 1)⟩ hxS r)))
+      (fun j => j.cases
+        (have hH_le_out : (lenPoly (.lrn base step0 step1 bound)).eval wMidH ≤
+            (lenPoly tLrnH.toFunc).eval n := (lenPoly (.lrn base step0 step1 bound)).le_eval_comp _ n
+         have hH_le_st : (lenPoly tLrnH.toFunc).eval n ≤ wMidSt :=
+           le_eval_maxPolyFin (fun j => lenPoly (argsSt j).toFunc) (Fin.succ 0) n
+         EF0.le (by
+           have hm1 : max WstL wMidSt ≤ (pStW.max pW).eval n := poly_max hWstLP hb.hwMidStP
+           have hm2 : max WoutL ((lenPoly (.lrn base step0 step1 bound)).eval wMidH) ≤
+               (pOutAll.max pW).eval n :=
+             Nat.le_trans (Nat.max_le.2 ⟨hWoutLP, Nat.le_trans (poly_comp hb.hwMidHP) hb.hpOutLrn⟩)
+               (PolyBound.le_eval_max_left _ _ n)
+           rw [Nat.add_assoc _ (5 * coreC) 5]
+           exact poly_add (poly_mul hm1 (poly_add (poly_add
+             (poly_add_left (poly_add_right (le_refl (pPrev.eval n))))
+             (poly_mul hm2 (poly_const (5 * coreC) n))) (poly_const (5 * coreC + 5) n))) (poly_const coreC n))
+           (efAlignedVecEqCongr dPrevRaw
+             (fun r => vecPadF_eq_of_eq_pad _ _ (fun j => argVecF_consVec_succ _ _ 0 j) hO_le_st r)
+             (fun r => (argVecF_compInFOf_pad spCompSt (Fin.succ 0) hH_le_st r).trans
+               (vecPadF_eq_of_eq_pad _ _ spCompLrnH.2.2.2 hH_le_out r))))
+        (fun idx =>
+          let ⟨inNegY, gY, hY_G, hY_pad⟩ := hCompY_G idx
+          let dSame := ef_func_same_inputs (ys idx).toFunc n hY_G (spCompSt.2.1 idx.succ.succ)
+          have hyL : (lenPoly (ys idx).toFunc).eval n ≤ wMidL :=
+            le_eval_maxPolyFin (fun j => lenPoly (argsX j).toFunc) idx.succ n
+          have hyS : (lenPoly (ys idx).toFunc).eval n ≤ wMidSt :=
+            le_eval_maxPolyFin (fun j => lenPoly (argsSt j).toFunc) idx.succ.succ n
+          let hSameP : (funcSamePoly (ys idx).toFunc).eval n ≤ pSameY.eval n :=
+            le_eval_maxPolyFin (fun (j : Fin k) => funcSamePoly (ys j).toFunc) idx n
+          EF0.le (by
+            have hm1 : max WstL wMidSt ≤ (pStW.max pW).eval n := poly_max hWstLP hb.hwMidStP
+            have hm2 : (lenPoly (ys idx).toFunc).eval n ≤ (pOutAll.max pW).eval n :=
+              Nat.le_trans hyL (Nat.le_trans hb.hwMidLP (PolyBound.le_eval_max_right _ _ n))
+            rw [Nat.max_self, Nat.add_assoc _ (5 * coreC) 5]
+            exact poly_add (poly_mul hm1 (poly_add (poly_add (poly_add_right hSameP)
+              (poly_mul hm2 (poly_const (5 * coreC) n))) (poly_const (5 * coreC + 5) n))) (poly_const coreC n))
+            (efAlignedVecEqCongr dSame
+              (fun r => (vecPadF_eq_of_eq_pad _ _ (fun j => argVecF_consVec_succ _ _ idx.succ j)
+                hL_le_st r).trans (hY_pad r))
+              (fun r => argVecF_compInFOf_pad spCompSt idx.succ.succ hyS r))))
+  have hmW : max WstL wMidSt ≤ (pStW.max pW).eval n := poly_max hWstLP hb.hwMidStP
+  cases isOdd with
+  | false =>
+      exact ⟨EF0.retype _ (efLrnStep_mkStCase n argsSt WstL edLast.stInF inF step0
+        edLast.has_st0 hStCondG spCompSt
+        (Nat.le_trans (PolyBound.le_eval_max_left _ _ _) (poly_comp hmW))
+        (Nat.le_trans (PolyBound.le_eval_max_left _ _ _) (poly_comp hmW))
+        (Nat.le_trans (poly_comp hWstLP) hb.hpStRaw0) hb.hpOutSt0 hStArgs) (ite_eq_right Bool.false_ne_true).symm⟩
+  | true =>
+      exact ⟨EF0.retype _ (efLrnStep_mkStCase n argsSt WstL edLast.stInF inF step1
+        edLast.has_st1 hStCondG spCompSt
+        (Nat.le_trans (PolyBound.le_eval_max_right _ _ _) (poly_comp hmW))
+        (Nat.le_trans (PolyBound.le_eval_max_right _ _ _) (poly_comp hmW))
+        (Nat.le_trans (poly_comp hWstLP) hb.hpStRaw1) hb.hpOutSt1 hStArgs) (ite_eq_left (rfl : true = true)).symm⟩
+
+/-- Proves the `.lrn` bound-output congruence over abstract `prefF`, `ysF`, and `has_bnd`. -/
+private theorem efLrnStep_bndOnly_abs {k ctx M : ℕ}
+    (bound : PV1Func false (k + 1)) (x : PV1Term false ctx) (ys : Fin k → PV1Term false ctx)
+    (n : ℕ) {hyps : List (FregeFormula M)}
+    {inF inNegX inNegB : Fin (ctx * n) → FregeFormula M} {gX gB : ℕ → FregeFormula M}
+    (hCompX_G : HasGates hyps (pv1FuncCircuit x.toFunc n).gates inF inNegX gX)
+    (prefF : Fin (lrnMidW x ys n) → FregeFormula M)
+    (ysF : Fin k → Fin (lrnMidW x ys n) → FregeFormula M)
+    {inNegBnd : Fin ((k + 1) * lrnMidW x ys n) → FregeFormula M} {gBnd : ℕ → FregeFormula M}
+    (hHasBnd : HasGates hyps (pv1FuncCircuit bound (lrnMidW x ys n)).gates
+      (packVecsF (consVec prefF ysF)) inNegBnd gBnd)
+    (hPrefPad : ∀ r : ℕ, vecPadF prefF r = vecPadF (termOutOf hCompX_G) r)
+    (hCompY_G : LrnCompYSpec ys n hyps inF ysF)
+    (hBndCondG : HasGates hyps (pv1FuncCircuit (PV1Term.app bound (Fin.cases x ys)).toFunc n).gates
+      inF inNegB gB) :
+    let argsX : Fin (k + 1) → PV1Term false ctx := Fin.cases x ys
+    let wMidL := lrnMidW x ys n
+    let pMidL := maxPolyFin fun (i : Fin (k + 1)) => lenPoly (argsX i).toFunc
+    let pSameX := funcSamePoly x.toFunc
+    let pSameY := maxPolyFin fun i : Fin k => funcSamePoly (ys i).toFunc
+    let pOutB := lenPoly (PV1Term.app bound argsX).toFunc
+    let pBndArg := (pMidL.mul ((pSameX.add pSameY).add (pMidL.mul (PolyBound.const (5 * coreC)))
+      |>.add (PolyBound.const (5 * coreC + 5)))).add (PolyBound.const coreC)
+    let pBndCongr := (((funcCongrSlope bound).comp pMidL).mul pBndArg).add ((funcCongrBase bound).comp pMidL)
+    let pBndFinal := (pOutB.mul ((pBndCongr.add (pOutB.mul (PolyBound.const (5 * coreC)))).add
+      (PolyBound.const (5 * coreC + 5)))).add (PolyBound.const coreC)
+    Nonempty (EF0 hyps (vecEqFormula (outVecF (pv1FuncCircuit bound wMidL)
+      (packVecsF (consVec prefF ysF)) inNegBnd gBnd) (termOutOf hBndCondG)) (pBndFinal.eval n)) := by
+  intro argsX wMidL pMidL pSameX pSameY pOutB pBndArg pBndCongr pBndFinal
+  let spCompB := pv1FuncCircuit_hasGates (.comp bound (fun i => (argsX i).toFunc)) n hBndCondG
+  let bndInF := packVecsF (consVec prefF ysF)
+  let hBndArgs : ∀ i : Fin (k + 1), EF0 hyps
+      (vecEqFormula (argVecF bndInF i) (argVecF (compInFOf spCompB) i)) (pBndArg.eval n) := fun i =>
+    i.cases
+      (let dSame := ef_func_same_inputs x.toFunc n hCompX_G (spCompB.2.1 ⟨0, Nat.succ_pos k⟩)
+       have hxL : (lenPoly x.toFunc).eval n ≤ wMidL :=
+         le_eval_maxPolyFin (fun j => lenPoly (argsX j).toFunc) ⟨0, Nat.succ_pos k⟩ n
+       EF0.le (by
+         rw [Nat.add_assoc _ (5 * coreC) 5, Nat.max_self]
+         exact poly_add (poly_mul (le_refl wMidL) (poly_add (poly_add (poly_add_left (le_refl (pSameX.eval n)))
+           (poly_mul (Nat.max_le.2 ⟨hxL, hxL⟩) (poly_const (5 * coreC) n)))
+           (poly_const (5 * coreC + 5) n))) (poly_const coreC n))
+         (efAlignedVecEqCongr dSame
+           (fun r => (by rw [show argVecF bndInF 0 = prefF from
+             funext fun j => argVecF_consVec_zero _ _ j]; exact hPrefPad r))
+           (fun r => argVecF_compInFOf_pad spCompB ⟨0, Nat.succ_pos k⟩ hxL r)))
+      (fun idx =>
+        let ⟨inNegY, gY, hY_G, hY_pad⟩ := hCompY_G idx
+        let dSame := ef_func_same_inputs (ys idx).toFunc n hY_G (spCompB.2.1 idx.succ)
+        have hyL : (lenPoly (ys idx).toFunc).eval n ≤ wMidL :=
+          le_eval_maxPolyFin (fun j => lenPoly (argsX j).toFunc) idx.succ n
+        let hSameP : (funcSamePoly (ys idx).toFunc).eval n ≤ pSameY.eval n :=
+          le_eval_maxPolyFin (fun (j : Fin k) => funcSamePoly (ys j).toFunc) idx n
+        EF0.le (by
+          rw [Nat.add_assoc _ (5 * coreC) 5, Nat.max_self]
+          exact poly_add (poly_mul (le_refl wMidL) (poly_add (poly_add (poly_add_right hSameP)
+            (poly_mul (Nat.max_le.2 ⟨hyL, hyL⟩) (poly_const (5 * coreC) n)))
+            (poly_const (5 * coreC + 5) n))) (poly_const coreC n))
+          (efAlignedVecEqCongr dSame
+            (fun r => by
+              rw [show argVecF bndInF idx.succ = ysF idx from
+                funext fun j => argVecF_consVec_succ prefF ysF idx j]
+              exact hY_pad r)
+            (fun r => argVecF_compInFOf_pad spCompB idx.succ hyL r)))
+  let dBndRaw := ef_func_congr bound wMidL wMidL hHasBnd spCompB.2.2.1 hBndArgs
+  have hOutBndLe : (lenPoly bound).eval wMidL ≤ (lenPoly (PV1Term.app bound argsX).toFunc).eval n :=
+    (lenPoly bound).le_eval_comp _ n
+  exact ⟨EF0.le (by
+    have hRawB : (funcCongrSlope bound).eval (max wMidL wMidL) * pBndArg.eval n +
+        (funcCongrBase bound).eval (max wMidL wMidL) ≤ pBndCongr.eval n := by
+      rw [Nat.max_self]; exact poly_add (poly_mul (poly_comp (le_refl wMidL)) (le_refl _)) (poly_comp (le_refl wMidL))
+    have hm1 : max ((lenPoly bound).eval wMidL) ((lenPoly (PV1Term.app bound argsX).toFunc).eval n) ≤ pOutB.eval n :=
+      Nat.max_le.2 ⟨hOutBndLe, le_refl _⟩
+    have hm2 : max ((lenPoly bound).eval wMidL) ((lenPoly bound).eval wMidL) ≤ pOutB.eval n :=
+      Nat.max_le.2 ⟨hOutBndLe, hOutBndLe⟩
+    rw [Nat.add_assoc _ (5 * coreC) 5]
+    exact poly_add (poly_mul hm1 (poly_add (poly_add hRawB (poly_mul hm2 (poly_const (5 * coreC) n)))
+      (poly_const (5 * coreC + 5) n))) (poly_const coreC n))
+    (efAlignedVecEqCongr dBndRaw (fun _ => rfl)
+      (vecPadF_eq_of_eq_pad (termOutOf hBndCondG) _ spCompB.2.2.2 hOutBndLe))⟩
+
+private theorem poly_add_mul_c_add_c {p1 p2 : PolyBound} {c1 c2 n : ℕ} :
+    p1.eval n + p2.eval n * c1 + c2 ≤
+      ((p1.add (p2.mul (PolyBound.const c1))).add (PolyBound.const c2)).eval n :=
+  poly_add (poly_add (le_refl _) (poly_mul (le_refl _) (poly_const c1 n))) (poly_const c2 n)
+
+/-- Proves the `.lrn` recursive step equality over abstract `inLrn` and `hLrnG`. -/
+private theorem efLrnStep_overLrn {k ctx M : ℕ} (isOdd : Bool)
+    (base : PV1Func false k) (step0 step1 : PV1Func false (k + 2)) (bound : PV1Func false (k + 1))
+    (x : PV1Term false ctx) (ys : Fin k → PV1Term false ctx)
+    (pNzPref pLsb pW pXH pY pPrev pOutAll : PolyBound)
+    (hPrevEq : LrnPrevEqSpec base step0 step1 bound pW pXH pY pPrev)
+    (n : ℕ) {hyps : List (FregeFormula M)}
+    {inF inNegX inNegMin : Fin (ctx * n) → FregeFormula M} {gX gMin : ℕ → FregeFormula M}
+    {WtLrn : ℕ} (tLrnOut : Fin WtLrn → FregeFormula M)
+    {inLrn inNegLrn : Fin ((k + 1) * lrnMidW x ys n) → FregeFormula M} {gLrn : ℕ → FregeFormula M}
+    (hLrnG : HasGates hyps (pv1FuncCircuit (.lrn base step0 step1 bound) (lrnMidW x ys n)).gates
+      inLrn inNegLrn gLrn)
+    (hCompX_G : HasGates hyps (pv1FuncCircuit x.toFunc n).gates inF inNegX gX)
+    (hCompY_G : LrnCompYSpec ys n hyps inF (fun i => argVecF inLrn i.succ))
+    (hX_inLrn : ∀ r : ℕ, vecPadF (argVecF inLrn ⟨0, Nat.succ_pos k⟩) r = vecPadF (termOutOf hCompX_G) r)
+    (hLrnOutEq : ∀ r : ℕ, vecPadF tLrnOut r = vecPadF (outVecF (pv1FuncCircuit (.lrn base step0 step1 bound)
+      (lrnMidW x ys n)) inLrn inNegLrn gLrn) r)
+    (hMin_G : HasGates hyps (pv1FuncCircuit (minTerm (PV1Term.app (if isOdd then step1 else step0)
+      (Fin.cases x (Fin.cases (PV1Term.app (.lrn base step0 step1 bound)
+        (Fin.cases (halfTerm x) ys)) ys))) (PV1Term.app bound (Fin.cases x ys))).toFunc n).gates inF inNegMin gMin)
+    (dNzPref : EF0 hyps (vecDisjF (argVecF inLrn ⟨0, Nat.succ_pos k⟩) (lrnMidW x ys n)) (pNzPref.eval n))
+    (dLsb : EF0 hyps (if isOdd then vecPadF (argVecF inLrn ⟨0, Nat.succ_pos k⟩) 0
+      else (vecPadF (argVecF inLrn ⟨0, Nat.succ_pos k⟩) 0).neg) (pLsb.eval n))
+    (hWtLrn_le : WtLrn ≤ pOutAll.eval n)
+    (hb : LrnStepBounds isOdd base step0 step1 bound x ys pW pXH pY pOutAll n) :
+    let ps := mkLrnStepPolys isOdd base step0 step1 bound x ys pNzPref pLsb pW pXH pY pPrev pOutAll
+    Nonempty (EF0 hyps (vecEqFormula tLrnOut (termOutOf hMin_G)) (ps.pEqVec.eval n)) := by
+  intro ps
+  let stepF := if isOdd then step1 else step0
+  let argsX : Fin (k + 1) → PV1Term false ctx := Fin.cases x ys
+  let argsH : Fin (k + 1) → PV1Term false ctx := Fin.cases (halfTerm x) ys
+  let tLrnH : PV1Term false ctx := PV1Term.app (.lrn base step0 step1 bound) argsH
+  let tSt : PV1Term false ctx := PV1Term.app stepF (Fin.cases x (Fin.cases tLrnH ys))
+  let tBnd : PV1Term false ctx := PV1Term.app bound argsX
+  let wMidL := lrnMidW x ys n
+  have hwMidL_pos : 1 ≤ wMidL := Nat.le_trans ((lenPoly x.toFunc).eval_pos n) (len_le_lrnMidW x ys n)
+  let spLrnL := pv1FuncCircuit_hasGates (.lrn base step0 step1 bound) wMidL hLrnG
+  let jLast : Fin wMidL := ⟨wMidL - 1, by omega⟩
+  let edLast := LrnStageHasGates.efData (spLrnL.2.2.2.2 jLast)
+  have hShZero : wMidL - (jLast.val + 1) = 0 := by dsimp only [jLast]; omega
+  have hPrefEq : edLast.prefF = argVecF inLrn ⟨0, Nat.succ_pos k⟩ := funext fun j => by
+    change vecPadF (argVecF inLrn ⟨0, Nat.succ_pos k⟩) ((wMidL - (jLast.val + 1)) + j.val) = _
+    rw [hShZero, Nat.zero_add]; exact vecPadF_of_lt _ j.isLt
+  let tLeB : PV1Term false ctx := PV1Term.app .leB (vec2 tSt tBnd)
+  let pMidMin := maxPolyFin fun (i : Fin 3) => lenPoly (vec3 tLeB tSt tBnd i).toFunc
+  let wMidMin := pMidMin.eval n
+  let spMin := pv1FuncCircuit_hasGates (.comp .cond (fun (i : Fin 3) => (vec3 tLeB tSt tBnd i).toFunc)) n hMin_G
+  let hStCondG := spMin.2.1 ⟨1, by decide⟩
+  let hBndCondG := spMin.2.1 ⟨2, by decide⟩
   let hsOutMin0 : Fin wMidMin → FregeFormula M := argVecF (compInFOf spMin) ⟨0, by decide⟩
-  have hOutL_le : WoutL ≤ (lenPoly tLrnX.toFunc).eval n := ((lenPoly base).max (lenPoly bound)).le_eval_comp _ n
+  obtain ⟨dStCongr⟩ := efLrnStep_stOnly_abs isOdd base step0 step1 bound x ys
+    pNzPref pLsb pW pXH pY pPrev pOutAll hPrevEq n hCompX_G hCompY_G hX_inLrn spLrnL hStCondG hb
+  have hPrefPad : ∀ r : ℕ, vecPadF edLast.prefF r = vecPadF (termOutOf hCompX_G) r := fun r => by
+    rw [hPrefEq]; exact hX_inLrn r
+  obtain ⟨dBndFinal⟩ := efLrnStep_bndOnly_abs bound x ys n hCompX_G edLast.prefF
+    (fun i => argVecF inLrn i.succ) edLast.has_bnd hPrefPad hCompY_G hBndCondG
+  obtain ⟨⟨leIn0, leIn1, leBOut0, ⟨hwMidMin_pos⟩, hStToLeIn0, hBndToLeIn1, hLeB_spec,
+    ⟨hMin0_bit0⟩, ⟨hMin0_hi⟩, hMinBit'⟩⟩ := efLrnStep_minData n tSt tBnd hMin_G spMin
+  let WoutL := ((lenPoly base).max (lenPoly bound)).eval wMidL
+  let WstL := (PolyBound.id.max ((lenPoly base).max (lenPoly bound))).eval wMidL
+  let Wraw := max ((lenPoly step0).eval WstL) ((lenPoly step1).eval WstL)
+  let pStW := (PolyBound.id.max ((lenPoly base).max (lenPoly bound))).comp pW
+  have hWstLP : WstL ≤ pStW.eval n := poly_comp hb.hwMidLP
+  have hWrawP : Wraw ≤ pOutAll.eval n := Nat.max_le.2
+    ⟨Nat.le_trans (poly_comp hWstLP) hb.hpStRaw0, Nat.le_trans (poly_comp hWstLP) hb.hpStRaw1⟩
+  have hOutBndLe : (lenPoly bound).eval wMidL ≤ (lenPoly tBnd.toFunc).eval n := (lenPoly bound).le_eval_comp _ n
+  have hWbndP : (lenPoly bound).eval wMidL ≤ pOutAll.eval n := Nat.le_trans hOutBndLe hb.hpOutBnd
+  have dLsb' : EF0 hyps (if isOdd then vecPadF edLast.prefF 0 else (vecPadF edLast.prefF 0).neg)
+      (pLsb.eval n) := EF0.retype _ dLsb (by rw [hPrefEq])
+  have dNzPref' : EF0 hyps (vecDisjF edLast.prefF wMidL) (pNzPref.eval n) := EF0.retype _ dNzPref (by rw [hPrefEq])
+  have hRawToSt_bnd : (pLsb.eval n + 55 * coreC + 5) +
+      (ps.pStFinal.eval n + pOutAll.eval n * (5 * coreC) + coreC + 5) +
+      ((funcSamePoly tSt.toFunc).eval n + pOutAll.eval n * (5 * coreC) + coreC + 5) +
+      (20 * coreC + 20) ≤ ps.pRawToSt.eval n := by
+    rw [Nat.add_assoc _ (55 * coreC) 5, Nat.add_assoc _ coreC 5, Nat.add_assoc _ coreC 5]
+    exact poly_add (poly_add (poly_add (poly_add (le_refl _) (poly_const _ n)) poly_add_mul_c_add_c)
+      poly_add_mul_c_add_c) (poly_const _ n)
+  have hBndToLe_bnd : (ps.pBndFinal.eval n + pOutAll.eval n * (5 * coreC) + coreC + 5) +
+      ((funcSamePoly tBnd.toFunc).eval n + pOutAll.eval n * (5 * coreC) + coreC + 5) +
+      (20 * coreC + 20) ≤ ps.pBndToLe.eval n := by
+    rw [Nat.add_assoc _ coreC 5, Nat.add_assoc _ coreC 5]
+    exact poly_add (poly_add poly_add_mul_c_add_c poly_add_mul_c_add_c) (poly_const _ n)
+  have hLe_bnd : (pOutAll.eval n + 1) * (200 * coreC) +
+      (4 * pOutAll.eval n + 1) * (3 * ps.pRawToSt.eval n + 3 * ps.pBndToLe.eval n + 280 * coreC + 60) +
+      ((pW.eval n + 1) * (200 * coreC) + (pW.eval n + 1) * (96 * coreC + 15)) + (80 * coreC + 80) ≤
+      ps.pLeIff.eval n := by
+    have hA := poly_mul (poly_add (le_refl (pOutAll.eval n)) (poly_const 1 n)) (poly_const (200 * coreC) n)
+    have h4 : 4 * pOutAll.eval n + 1 ≤ (((PolyBound.const 4).mul pOutAll).add (PolyBound.const 1)).eval n :=
+      poly_add (poly_mul (poly_const 4 n) (le_refl _)) (poly_const 1 n)
+    have hB : (4 * pOutAll.eval n + 1) * (3 * ps.pRawToSt.eval n + 3 * ps.pBndToLe.eval n + 280 * coreC + 60) ≤
+        ((((PolyBound.const 4).mul pOutAll).add (PolyBound.const 1)).mul
+          ((((PolyBound.const 3).mul ps.pRawToSt).add ((PolyBound.const 3).mul ps.pBndToLe)).add
+            (PolyBound.const (280 * coreC + 60)))).eval n := by
+      rw [Nat.add_assoc _ (280 * coreC) 60]
+      exact poly_mul h4 (poly_add (poly_add (poly_mul (poly_const 3 n) (le_refl _))
+        (poly_mul (poly_const 3 n) (le_refl _))) (poly_const (280 * coreC + 60) n))
+    have hC := poly_mul (poly_add (le_refl (pW.eval n)) (poly_const 1 n)) (poly_const (200 * coreC) n)
+    have hD := poly_mul (poly_add (le_refl (pW.eval n)) (poly_const 1 n)) (poly_const (96 * coreC + 15) n)
+    exact poly_add (poly_add (poly_add hA hB) (poly_add hC hD)) (poly_const (80 * coreC + 80) n)
+  obtain ⟨hRawToStCond, hBndToCond, dLeBitIff⟩ :
+      Nonempty (
+        (∀ r : ℕ, EF0 hyps (fregeIff (vecPadF edLast.rawOut r) (vecPadF (termOutOf hStCondG) r))
+          (ps.pRawToSt.eval n)) ×'
+        (∀ r : ℕ, EF0 hyps (fregeIff (vecPadF edLast.bndOut r) (vecPadF (termOutOf hBndCondG) r))
+          (ps.pBndToLe.eval n)) ×'
+        EF0 hyps (fregeIff edLast.leBit (vecDisjF hsOutMin0 wMidMin)) (ps.pLeIff.eval n)) := by
+    cases isOdd
+    · exact efLrnStep_leBitIff_core edLast.rawOut edLast.st0Out edLast.bndOut
+        (termOutOf hStCondG) (termOutOf hBndCondG) leIn0 leIn1 hsOutMin0 edLast.leBit leBOut0
+        (Nat.le_max_left _ _) hWrawP (Nat.le_trans (poly_comp hWstLP) hb.hpStRaw0) hb.hpOutSt0
+        hWbndP hb.hpOutBnd hb.hwMidLeP hb.hwMidMinP hb.hpW_out hwMidMin_pos (coreC_le_add55 _)
+        (fun r => edLast.raw_eq_st0_of_lsbFalse (EF0.retype _ dLsb' (ite_eq_right Bool.false_ne_true)) r)
+        (EF0.retype _ dStCongr (ite_eq_right Bool.false_ne_true)) dBndFinal hStToLeIn0 hBndToLeIn1
+        edLast.le_iff hLeB_spec (hMin0_bit0 hwMidMin_pos) hMin0_hi hRawToSt_bnd hBndToLe_bnd hLe_bnd
+    · exact efLrnStep_leBitIff_core edLast.rawOut edLast.st1Out edLast.bndOut
+        (termOutOf hStCondG) (termOutOf hBndCondG) leIn0 leIn1 hsOutMin0 edLast.leBit leBOut0
+        (Nat.le_max_right _ _) hWrawP (Nat.le_trans (poly_comp hWstLP) hb.hpStRaw1) hb.hpOutSt1
+        hWbndP hb.hpOutBnd hb.hwMidLeP hb.hwMidMinP hb.hpW_out hwMidMin_pos (coreC_le_add55 _)
+        (fun r => edLast.raw_eq_st1_of_lsbTrue (EF0.retype _ dLsb' (ite_eq_left (rfl : true = true))) r)
+        (EF0.retype _ dStCongr (ite_eq_left (rfl : true = true))) dBndFinal hStToLeIn0 hBndToLeIn1
+        edLast.le_iff hLeB_spec (hMin0_bit0 hwMidMin_pos) hMin0_hi hRawToSt_bnd hBndToLe_bnd hLe_bnd
   have hWbnd_le : (lenPoly bound).eval wMidL ≤ WoutL :=
     PolyBound.le_eval_max_right (lenPoly base) (lenPoly bound) wMidL
-  let hZeroBnd : ∀ j : ℕ, WoutL ≤ j →
-      EF0 hyps (fregeIff (vecPadF edLast.bndOut j) FregeFormula.falsum) coreC := fun j hj =>
-    EF0.retype _ (EF0.iffRefl hyps FregeFormula.falsum)
+  have hZeroBnd : ∀ j : ℕ, WoutL ≤ j → EF0 hyps (fregeIff (vecPadF edLast.bndOut j) FregeFormula.falsum) coreC :=
+    fun j hj => EF0.retype _ (EF0.iffRefl hyps FregeFormula.falsum)
       (by rw [vecPadF_eq_falsum edLast.bndOut (Nat.le_trans hWbnd_le hj)])
-  let hBit : ∀ r : ℕ, r < max ((lenPoly tLrnX.toFunc).eval n) ((lenPoly tMin.toFunc).eval n) →
-      EF0 hyps (fregeIff (vecPadF (termOutOf hLrnX_G) r)
-        (vecPadF (termOutOf hMin_G) r)) (pBit.eval n) := fun r _ =>
-    if hr : r < WoutL then
-      let dL1 : EF0 hyps (fregeIff (vecPadF (termOutOf hLrnX_G) r) (edLast.minOut ⟨r, hr⟩)) (pCurMin.eval n) :=
-        EF0.le (by
-          rw [Nat.add_assoc _ (60 * coreC) 10]
-          exact poly_add (poly_add (le_refl _) (poly_mul (poly_add hwMidLP (poly_const 1 n))
-            (poly_const (25 * coreC) n))) (poly_const (60 * coreC + 10) n))
-          (EF0.retype _ (edLast.cur_eq_min_of_nzTrue dNzPref ⟨r, hr⟩) (by
-            have hrL : r < (lenPoly (.lrn base step0 step1 bound)).eval
-                ((maxPolyFin fun j => lenPoly (argsX j).toFunc).eval n) := hr
-            rw [vecPadF_eq_of_eq_pad (termOutOf hLrnX_G) _ spCompL.2.2.2 hOutL_le r,
-              vecPadF, dite_eq_left hrL]
-            refine Eq.trans (congrArg (fregeIff · (edLast.minOut ⟨r, hr⟩))
-              (congrArg (wireFormula _ _ _) (congrArg₂ spLrnL.1.stageValWires
-                (Fin.ext (by dsimp only [jLast, Fin.last, Fin.succ]; omega)) (Fin.ext rfl))))
-              (congrArg (fregeIff · (edLast.minOut ⟨r, hr⟩)) (spLrnL.2.2.2.1 ⟨r, hr⟩))))
-      let dMux := EF0.iffTrans (edLast.min_iff ⟨r, hr⟩)
-        (EF0.muxCongr dLeBitIff (hRawToStCond r) (hBndToCond r))
-      let dAll := EF0.iffTrans (EF0.iffTrans dL1 dMux) (EF0.iffSymm (hMinBit' r))
-      EF0.le (by
-        have h1 := poly_add (le_refl (pCurMin.eval n)) (poly_const (50 * coreC) n)
-        have h2 := poly_add (poly_add (poly_add (poly_mul (poly_const 2 n) (le_refl (pLeIff.eval n)))
-          (le_refl (pRawToSt.eval n))) (le_refl (pBndToLe.eval n))) (poly_const (100 * coreC + 30) n)
-        have h3 := poly_mul (poly_add hwMidMinP (poly_const 6 n)) (poly_const (75 * coreC) n)
-        dsimp only [wMidMin, pMidMin, tLeB] at h3
-        have htot := poly_add (poly_add (poly_add h1 h2) h3) (poly_const (40 * coreC + 40) n)
-        exact Nat.le_trans (by omega) (Nat.le_trans htot (PolyBound.le_eval_max_left pBitLo pBitHi n))) dAll
-    else
-      have hge : WoutL ≤ r := Nat.le_of_not_lt hr
-      have hLBot : vecPadF (termOutOf hLrnX_G) r = FregeFormula.falsum := by
-        rw [vecPadF_eq_of_eq_pad (termOutOf hLrnX_G) _ spCompL.2.2.2 hOutL_le r]
-        exact vecPadF_eq_falsum _ hge
-      let dAll := efLrnStep_bitHi WoutL r edLast.rawOut edLast.bndOut edLast.leBit
-        (vecDisjF hsOutMin0 wMidMin) (vecPadF (termOutOf hStCondG) r) (vecPadF (termOutOf hBndCondG) r)
-        (vecPadF (termOutOf hLrnX_G) r) (vecPadF (termOutOf hMin_G) r)
-        hWrawP (Nat.le_trans hOutBndLe hOutBndP) hWbnd_le hge
-        (Nat.le_trans (by omega : coreC ≤ 20 * coreC + 20) hBnd20) hLBot hZeroBnd
-        (hRawToStCond r) (hBndToCond r) dLeBitIff edLast.le_iff (hMinBit' r)
-      EF0.le (by
-        have h1 := poly_mul (poly_add hwMidMinP (poly_const 6 n)) (poly_const (75 * coreC) n)
-        dsimp only [wMidMin, pMidMin, tLeB] at h1
-        have hK1 : max Wraw ((lenPoly bound).eval wMidL) + 1 ≤ pOutAll.eval n + 1 :=
-          Nat.add_le_add_right (Nat.max_le.2 ⟨hWrawP, Nat.le_trans hOutBndLe hOutBndP⟩) 1
-        have hKm : (max Wraw ((lenPoly bound).eval wMidL) + 1) * (200 * coreC) ≤
-            (pOutAll.eval n + 1) * (200 * coreC) := Nat.mul_le_mul_right _ hK1
-        dsimp only [Wraw, WstL] at hKm
-        have h2a := Nat.le_trans hKm (poly_mul (poly_add (le_refl (pOutAll.eval n)) (poly_const 1 n))
-          (poly_const (200 * coreC) n))
-        have h2b : pOutAll.eval n * (pBndToLe.eval n + 8 * coreC + 8) + 5 ≤
-            ((pOutAll.mul (pBndToLe.add (PolyBound.const (8 * coreC + 8)))).add (PolyBound.const 5)).eval n := by
-          rw [Nat.add_assoc _ (8 * coreC) 8]
-          exact poly_add (poly_mul (le_refl _) (poly_add (le_refl _) (poly_const (8 * coreC + 8) n)))
-            (poly_const 5 n)
-        have h3 := poly_add (poly_add (poly_add h1 (poly_add (le_refl (pLeIff.eval n)) (poly_add h2a h2b)))
-          (le_refl (pRawToSt.eval n))) (le_refl (pBndToLe.eval n))
-        have h4 := poly_add h3 (poly_const (55 * coreC + 55) n)
-        exact Nat.le_trans (by omega) (Nat.le_trans h4 (PolyBound.le_eval_max_right pBitLo pBitHi n))) dAll
-  let dVecEq := EF0.vecEqFormula_of_padEq hBit
-  exact ⟨EF0.le (by
-    have hmLR : max ((lenPoly tLrnX.toFunc).eval n) ((lenPoly tMin.toFunc).eval n) ≤ pOutAll.eval n :=
-      Nat.le_trans (Nat.le_trans (Nat.le_trans (poly_max (le_refl _) (le_refl _))
-        (PolyBound.le_eval_max_left _ (pOutSt.max pOutB) n)) (PolyBound.le_eval_max_left _ (pOutLrn.max pStRaw) n))
-        (PolyBound.le_eval_max_left _ pW n)
-    have h1 := poly_add (poly_mul hmLR (poly_add (le_refl (pBit.eval n)) (poly_const (4 * coreC) n)))
-      (poly_const coreC n)
-    exact Nat.le_trans (by omega) h1) dVecEq⟩
+  have hCurEqMin : ∀ r : Fin WoutL,
+      EF0 hyps (fregeIff (vecPadF tLrnOut r.val) (edLast.minOut r)) (ps.pCurMin.eval n) := fun r =>
+    EF0.le (by
+      rw [Nat.add_assoc _ (60 * coreC) 10]
+      exact poly_add (poly_add (le_refl _) (poly_mul (poly_add hb.hwMidLP (poly_const 1 n))
+        (poly_const (25 * coreC) n))) (poly_const (60 * coreC + 10) n))
+      (EF0.retype _ (edLast.cur_eq_min_of_nzTrue dNzPref' r) (congrArg (fregeIff · (edLast.minOut r)) (by
+        have hr' : r.val < (lenPoly (.lrn base step0 step1 bound)).eval wMidL := r.isLt
+        calc wireFormula inLrn inNegLrn gLrn (spLrnL.1.stageValWires jLast.succ r)
+            = wireFormula inLrn inNegLrn gLrn (spLrnL.1.stageValWires (Fin.last _) ⟨r.val, hr'⟩) :=
+              congrArg (wireFormula _ _ _) (congrArg₂ spLrnL.1.stageValWires
+                (Fin.ext (by dsimp only [jLast, Fin.last, Fin.succ]; omega)) (Fin.ext rfl))
+          _ = outVecF (pv1FuncCircuit (.lrn base step0 step1 bound) wMidL) inLrn inNegLrn gLrn ⟨r.val, hr'⟩ :=
+              spLrnL.2.2.2.1 ⟨r.val, hr'⟩
+          _ = vecPadF (outVecF (pv1FuncCircuit (.lrn base step0 step1 bound) wMidL) inLrn inNegLrn gLrn)
+                r.val := (vecPadF_of_lt _ hr').symm
+          _ = vecPadF tLrnOut r.val := (hLrnOutEq r.val).symm)))
+  have hLrnOutHi : ∀ r : ℕ, WoutL ≤ r → vecPadF tLrnOut r = FregeFormula.falsum := fun r hr => by
+    rw [hLrnOutEq r]; exact vecPadF_eq_falsum _ hr
+  have hBnd20 : 20 * coreC + 20 ≤ ps.pBndToLe.eval n :=
+    Nat.le_trans (poly_const (20 * coreC + 20) n) (PolyBound.le_eval_add_right _ _ n)
+  have hLo_bnd : (ps.pCurMin.eval n + 50 * coreC) +
+      (2 * ps.pLeIff.eval n + ps.pRawToSt.eval n + ps.pBndToLe.eval n + 100 * coreC + 30) +
+      (pW.eval n + 6) * (75 * coreC) + (40 * coreC + 40) ≤ ps.pBitLo.eval n := by
+    rw [Nat.add_assoc _ (100 * coreC) 30]
+    have h1 := poly_add (le_refl (ps.pCurMin.eval n)) (poly_const (50 * coreC) n)
+    have h2 := poly_add (poly_add (poly_add (poly_mul (poly_const 2 n) (le_refl (ps.pLeIff.eval n)))
+      (le_refl (ps.pRawToSt.eval n))) (le_refl (ps.pBndToLe.eval n))) (poly_const (100 * coreC + 30) n)
+    have h3 := poly_mul (poly_add (le_refl (pW.eval n)) (poly_const 6 n)) (poly_const (75 * coreC) n)
+    exact poly_add (poly_add (poly_add h1 h2) h3) (poly_const (40 * coreC + 40) n)
+  have hHi_bnd : (pW.eval n + 6) * (75 * coreC) +
+      (ps.pLeIff.eval n + ((pOutAll.eval n + 1) * (200 * coreC) +
+        (pOutAll.eval n * (ps.pBndToLe.eval n + 8 * coreC + 8) + 5))) +
+      ps.pRawToSt.eval n + ps.pBndToLe.eval n + (55 * coreC + 55) ≤ ps.pBitHi.eval n := by
+    have h1 := poly_mul (poly_add (le_refl (pW.eval n)) (poly_const 6 n)) (poly_const (75 * coreC) n)
+    have h2a := poly_mul (poly_add (le_refl (pOutAll.eval n)) (poly_const 1 n)) (poly_const (200 * coreC) n)
+    have h2b : pOutAll.eval n * (ps.pBndToLe.eval n + 8 * coreC + 8) + 5 ≤
+        ((pOutAll.mul (ps.pBndToLe.add (PolyBound.const (8 * coreC + 8)))).add (PolyBound.const 5)).eval n := by
+      rw [Nat.add_assoc _ (8 * coreC) 8]
+      exact poly_add (poly_mul (le_refl _) (poly_add (le_refl _) (poly_const (8 * coreC + 8) n))) (poly_const 5 n)
+    exact poly_add (poly_add (poly_add (poly_add h1 (poly_add (le_refl (ps.pLeIff.eval n))
+      (poly_add h2a h2b))) (le_refl (ps.pRawToSt.eval n))) (le_refl (ps.pBndToLe.eval n)))
+      (poly_const (55 * coreC + 55) n)
+  have hVec_bnd : pOutAll.eval n * (ps.pBit.eval n + 4 * coreC) + coreC ≤ ps.pEqVec.eval n :=
+    poly_add (poly_mul (le_refl _) (poly_add (le_refl _) (poly_const (4 * coreC) n))) (poly_const coreC n)
+  exact efLrnStep_finishMin_core tLrnOut (termOutOf hMin_G) edLast.rawOut edLast.bndOut
+    (termOutOf hStCondG) (termOutOf hBndCondG) hsOutMin0 edLast.minOut edLast.leBit
+    hWrawP hWbndP hWbnd_le hWtLrn_le hb.hpOutMin hb.hwMidMinP hBnd20 hZeroBnd hCurEqMin hLrnOutHi
+    edLast.min_iff edLast.le_iff hRawToStCond hBndToCond dLeBitIff hMinBit'
+    hLo_bnd hHi_bnd (PolyBound.le_eval_max_left _ _ n) (PolyBound.le_eval_max_right _ _ n) hVec_bnd
 
 private theorem ef_pv1EqAx_lrnStep {k ctx : ℕ} (isOdd : Bool)
     (base : PV1Func false k) (step0 step1 : PV1Func false (k + 2)) (bound : PV1Func false (k + 1))
@@ -2285,24 +2412,38 @@ private theorem ef_pv1EqAx_lrnStep {k ctx : ℕ} (isOdd : Bool)
       Nonempty (EF0 hyps (qfOutF n φ inF inNeg g) (P.eval n)) := by
   intro stepF parityF φ
   let argsX : Fin (k + 1) → PV1Term false ctx := Fin.cases x ys
+  let argsH : Fin (k + 1) → PV1Term false ctx := Fin.cases (halfTerm x) ys
   let tLrnX : PV1Term false ctx := .app (.lrn base step0 step1 bound) argsX
-  let tLrnH : PV1Term false ctx := .app (.lrn base step0 step1 bound) (Fin.cases (halfTerm x) ys)
-  let tSt : PV1Term false ctx := .app stepF (Fin.cases x (Fin.cases tLrnH ys))
+  let tLrnH : PV1Term false ctx := .app (.lrn base step0 step1 bound) argsH
+  let argsSt : Fin (k + 2) → PV1Term false ctx := Fin.cases x (Fin.cases tLrnH ys)
+  let tSt : PV1Term false ctx := .app stepF argsSt
   let tBnd : PV1Term false ctx := .app bound argsX
+  let tLeB : PV1Term false ctx := .app .leB (vec2 tSt tBnd)
   let tMin : PV1Term false ctx := minTerm tSt tBnd
   let pLx := lenPoly x.toFunc
   let pMidL := maxPolyFin fun i => lenPoly (argsX i).toFunc
+  let pMidH := maxPolyFin fun i => lenPoly (argsH i).toFunc
+  let pMidSt := maxPolyFin fun i => lenPoly (argsSt i).toFunc
+  let pMidLe := maxPolyFin fun (i : Fin 2) => lenPoly (vec2 tSt tBnd i).toFunc
+  let pMidMin := maxPolyFin fun (i : Fin 3) => lenPoly (vec3 tLeB tSt tBnd i).toFunc
+  let pW := pMidL.max ((pMidH.max pMidSt).max (pMidLe.max pMidMin))
+  let pOutSt := (lenPoly (PV1Term.app step0 argsSt).toFunc).max (lenPoly (PV1Term.app step1 argsSt).toFunc)
+  let pOutLrn := ((lenPoly base).max (lenPoly bound)).comp pW
+  let pStW := (PolyBound.id.max ((lenPoly base).max (lenPoly bound))).comp pW
+  let pStRaw := ((lenPoly step0).comp pStW).max ((lenPoly step1).comp pStW)
+  let pOutAll := ((((lenPoly tLrnX.toFunc).max (lenPoly tMin.toFunc)).max
+    (pOutSt.max (lenPoly tBnd.toFunc))).max (pOutLrn.max pStRaw)).max pW
   let pSameX := funcSamePoly x.toFunc
-  let pXH := (pSameX.add (pLx.mul (PolyBound.const (5 * coreC)))).add
-    (PolyBound.const (coreC + 5))
+  let pSameY := maxPolyFin fun i : Fin k => funcSamePoly (ys i).toFunc
+  let pXH := (pSameX.add (pLx.mul (PolyBound.const (5 * coreC)))).add (PolyBound.const (coreC + 5))
+  let pY := (pW.mul ((pSameY.add (pW.mul (PolyBound.const (5 * coreC)))).add
+    (PolyBound.const (5 * coreC + 5)))).add (PolyBound.const coreC)
   obtain ⟨pNzPref, hNzPrefEx⟩ := efNzTerm_to_vecDisjF x pMidL pXH
   obtain ⟨pLsb, hLsbEx⟩ := efLrnStep_lsb isOdd x pXH
-  obtain ⟨pStFinal, hStEx⟩ := efLrnStep_stOnly isOdd base step0 step1 bound x ys
-  obtain ⟨pBndFinal, hBndEx⟩ := efLrnStep_bndOnly isOdd base step0 step1 bound x ys
-  obtain ⟨pEqVec, hEqVecEx⟩ :=
-    efLrnStep_finishMin isOdd base step0 step1 bound x ys pNzPref pLsb pStFinal pBndFinal
+  obtain ⟨pPrev, hPrevEq⟩ := efLrnPrevEqHalf base step0 step1 bound pW pXH pY
+  let ps := mkLrnStepPolys isOdd base step0 step1 bound x ys pNzPref pLsb pW pXH pY pPrev pOutAll
   let pOutLR := (lenPoly tLrnX.toFunc).max (lenPoly tMin.toFunc)
-  let pRhs := pEqVec.add (((pOutLR.add (PolyBound.const 1)).mul (PolyBound.const (130 * coreC)))
+  let pRhs := ps.pEqVec.add (((pOutLR.add (PolyBound.const 1)).mul (PolyBound.const (130 * coreC)))
     |>.add (PolyBound.const (coreC + 2)))
   let pTot := ((PolyBound.const 5).mul pRhs).add (PolyBound.const (51 * coreC + 2))
   refine ⟨pTot, fun {M} n {hyps inF inNeg g} hQF => ?_⟩
@@ -2313,534 +2454,323 @@ private theorem ef_pv1EqAx_lrnStep {k ctx : ℕ} (isOdd : Bool)
     (fun v => g (spImpl.2.1 + v.val)) (fun idx => g (spImpl.2.1 + ctx * n + idx))
   let hyps' := lhsF :: hyps
   let hSub : ∀ ψ ∈ hyps, ψ ∈ hyps' := fun _ hψ => List.mem_cons_of_mem _ hψ
-  let hLhsG := HasGates.weaken hSub spImpl.2.2.1
-  let hRhsG := HasGates.weaken hSub spImpl.2.2.2.1
-  let spConj := qfCircuit_hasGates n (.conj (.neg (.eq x zeroTerm)) parityF) hLhsG
+  let spConj := qfCircuit_hasGates n (.conj (.neg (.eq x zeroTerm)) parityF) (HasGates.weaken hSub spImpl.2.2.1)
   let dConj := EF0.iffMP spConj.2.2.2.2 (EF0.hyp hyps' lhsF List.mem_cons_self)
-  let spEq := qfCircuit_hasGates n (.eq tLrnX tMin) hRhsG
+  let spEq := qfCircuit_hasGates n (.eq tLrnX tMin) (HasGates.weaken hSub spImpl.2.2.2.1)
   let hLrnX_G := spEq.2.2.1
   let hMin_G := spEq.2.2.2.1
   let spCompL := pv1FuncCircuit_hasGates
     (.comp (.lrn base step0 step1 bound) (fun i => (argsX i).toFunc)) n hLrnX_G
   let wMidL := pMidL.eval n
-  have hwMidL_pos : 1 ≤ wMidL := Nat.le_trans ((lenPoly x.toFunc).eval_pos n)
-    (le_eval_maxPolyFin (fun i => lenPoly (argsX i).toFunc) ⟨0, Nat.succ_pos k⟩ n)
-  let spLrnL := pv1FuncCircuit_hasGates (.lrn base step0 step1 bound) wMidL spCompL.2.2.1
-  let jLast : Fin wMidL := ⟨wMidL - 1, by omega⟩
-  let edLast := LrnStageHasGates.efData (spLrnL.2.2.2.2 jLast)
-  have hShZero : wMidL - (jLast.val + 1) = 0 := by dsimp only [jLast]; omega
+  let inLrn := compInFOf spCompL
+  let pref0F := argVecF inLrn ⟨0, Nat.succ_pos k⟩
+  have hxL : (lenPoly x.toFunc).eval n ≤ wMidL :=
+    le_eval_maxPolyFin (fun i => lenPoly (argsX i).toFunc) ⟨0, Nat.succ_pos k⟩ n
   let hX_to_pref : ∀ {inNegX : Fin (ctx * n) → FregeFormula M} {gX : ℕ → FregeFormula M},
       HasGates hyps' (pv1FuncCircuit x.toFunc n).gates inF inNegX gX →
       ∀ r : ℕ, EF0 hyps' (fregeIff (vecPadF (termOutF x n inF inNegX gX) r)
-        (vecPadF edLast.prefF r)) (pXH.eval n) := fun hX r =>
+        (vecPadF pref0F r)) (pXH.eval n) := fun hX r =>
     let dSame := ef_func_same_inputs x.toFunc n hX (spCompL.2.1 ⟨0, Nat.succ_pos k⟩)
-    let hbit := EF0.vecEqFormula_to_padEq dSame r
     EF0.le (by
       rw [Nat.max_self, Nat.add_assoc _ coreC 5]
       exact poly_add (poly_add (le_refl _) (poly_mul (le_refl _) (poly_const (5 * coreC) n)))
         (poly_const (coreC + 5) n))
-      (EF0.retype _ hbit (by
-        have hxle : (lenPoly x.toFunc).eval n ≤ wMidL :=
-          le_eval_maxPolyFin (fun i => lenPoly (argsX i).toFunc) ⟨0, Nat.succ_pos k⟩ n
-        congr 1
-        change vecPadF _ r = vecPadF (shiftVecF (argVecF (compInFOf spCompL) ⟨0, Nat.succ_pos k⟩)
-          (wMidL - (jLast.val + 1))) r
-        rw [hShZero, vecPadF_shiftVecF, Nat.zero_add]
-        split
-        · dsimp only [compInFOf]; rw [argVecF_packVecsF_fun]
-          exact (vecPadF_trunc _ hxle r).symm
-        · next hr => exact vecPadF_eq_falsum _ (Nat.le_trans hxle (Nat.le_of_not_lt hr))))
+      (EF0.retype _ (EF0.vecEqFormula_to_padEq dSame r) (congrArg (fregeIff _)
+        (argVecF_compInFOf_pad spCompL ⟨0, Nat.succ_pos k⟩ hxL r).symm))
   let spNegNz := qfCircuit_hasGates n (.neg (.eq x zeroTerm)) spConj.2.2.1
   let spEqNz := qfCircuit_hasGates n (.eq x zeroTerm) spNegNz.2.1
-  obtain ⟨dNzPref⟩ := hNzPrefEx n edLast.prefF spConj.2.2.1 (le_refl _)
-    (EF0.andElimL dConj) (by have hc := coreC_ge; generalize coreC = C at hc ⊢; omega)
+  obtain ⟨dNzPref⟩ := hNzPrefEx n pref0F spConj.2.2.1 (le_refl _) (EF0.andElimL dConj) le_5coreC
     (fun r => hX_to_pref spEqNz.2.2.1 r)
-  let dParRight := EF0.andElimR dConj
-  obtain ⟨dLsb⟩ := hLsbEx n edLast.prefF spConj.2.2.2.1 dParRight
-    (by have hc := coreC_ge; generalize coreC = C at hc ⊢; omega) hX_to_pref
-  obtain ⟨dStCongr⟩ := hStEx n hLrnX_G hMin_G
-  obtain ⟨dBndFinal⟩ := hBndEx n hLrnX_G hMin_G
-  obtain ⟨dVecEq⟩ := hEqVecEx n hLrnX_G hMin_G dNzPref dLsb dStCongr dBndFinal
+  obtain ⟨dLsb⟩ := hLsbEx n pref0F spConj.2.2.2.1 (EF0.andElimR dConj) le_10coreC hX_to_pref
+  have hOutL_le : ((lenPoly base).max (lenPoly bound)).eval wMidL ≤ (lenPoly tLrnX.toFunc).eval n :=
+    ((lenPoly base).max (lenPoly bound)).le_eval_comp _ n
+  let pMainOut := (((lenPoly tLrnX.toFunc).max (lenPoly tMin.toFunc)).max
+    (pOutSt.max (lenPoly tBnd.toFunc))).max (pOutLrn.max pStRaw)
+  have h15 := Nat.le_trans (PolyBound.le_eval_max_left ((lenPoly tLrnX.toFunc).max (lenPoly tMin.toFunc))
+    (pOutSt.max (lenPoly tBnd.toFunc)) n) (Nat.le_trans (PolyBound.le_eval_max_left (((lenPoly tLrnX.toFunc).max
+    (lenPoly tMin.toFunc)).max (pOutSt.max (lenPoly tBnd.toFunc))) (pOutLrn.max pStRaw) n)
+    (PolyBound.le_eval_max_left pMainOut pW n))
+  have h25 := Nat.le_trans (PolyBound.le_eval_max_right ((lenPoly tLrnX.toFunc).max (lenPoly tMin.toFunc))
+    (pOutSt.max (lenPoly tBnd.toFunc)) n) (Nat.le_trans (PolyBound.le_eval_max_left (((lenPoly tLrnX.toFunc).max
+    (lenPoly tMin.toFunc)).max (pOutSt.max (lenPoly tBnd.toFunc))) (pOutLrn.max pStRaw) n)
+    (PolyBound.le_eval_max_left pMainOut pW n))
+  have h45 := Nat.le_trans (PolyBound.le_eval_max_right (((lenPoly tLrnX.toFunc).max (lenPoly tMin.toFunc)).max
+    (pOutSt.max (lenPoly tBnd.toFunc))) (pOutLrn.max pStRaw) n) (PolyBound.le_eval_max_left pMainOut pW n)
+  have h6 := PolyBound.le_eval_max_right pMainOut pW n
+  have h7 := PolyBound.le_eval_max_right pMidL ((pMidH.max pMidSt).max (pMidLe.max pMidMin)) n
+  have h87 := Nat.le_trans (PolyBound.le_eval_max_left (pMidH.max pMidSt) (pMidLe.max pMidMin) n) h7
+  have h97 := Nat.le_trans (PolyBound.le_eval_max_right (pMidH.max pMidSt) (pMidLe.max pMidMin) n) h7
+  let hb : LrnStepBounds isOdd base step0 step1 bound x ys pW pXH pY pOutAll n :=
+    { hwMidLP := PolyBound.le_eval_max_left pMidL _ n
+      hwMidHP := Nat.le_trans (PolyBound.le_eval_max_left pMidH pMidSt n) h87
+      hwMidStP := Nat.le_trans (PolyBound.le_eval_max_right pMidH pMidSt n) h87
+      hwMidLeP := Nat.le_trans (PolyBound.le_eval_max_left pMidLe pMidMin n) h97
+      hwMidMinP := Nat.le_trans (PolyBound.le_eval_max_right pMidLe pMidMin n) h97
+      hpOutMin := Nat.le_trans (PolyBound.le_eval_max_right _ _ n) h15
+      hpOutSt0 := Nat.le_trans (PolyBound.le_eval_max_left (lenPoly (PV1Term.app step0 argsSt).toFunc)
+        (lenPoly (PV1Term.app step1 argsSt).toFunc) n) (Nat.le_trans (PolyBound.le_eval_max_left _ _ n) h25)
+      hpOutSt1 := Nat.le_trans (PolyBound.le_eval_max_right (lenPoly (PV1Term.app step0 argsSt).toFunc)
+        (lenPoly (PV1Term.app step1 argsSt).toFunc) n) (Nat.le_trans (PolyBound.le_eval_max_left _ _ n) h25)
+      hpOutBnd := Nat.le_trans (PolyBound.le_eval_max_right _ _ n) h25
+      hpOutLrn := Nat.le_trans (PolyBound.le_eval_max_left _ _ n) h45
+      hpStRaw0 := Nat.le_trans (PolyBound.le_eval_max_left _ _ n)
+        (Nat.le_trans (PolyBound.le_eval_max_right _ _ n) h45)
+      hpStRaw1 := Nat.le_trans (PolyBound.le_eval_max_right _ _ n)
+        (Nat.le_trans (PolyBound.le_eval_max_right _ _ n) h45)
+      hpW_out := h6, hpXH := le_refl _
+      hpY := fun _ => le_refl _ }
+  obtain ⟨dVecEq⟩ := efLrnStep_overLrn isOdd base step0 step1 bound x ys
+    pNzPref pLsb pW pXH pY pPrev pOutAll (fun {M'} n' w1 w2 hw1 {hyps' in1 inNeg1 g1 in2 inNeg2 g2}
+      sp1 sp2 h1 h2 hxh hy => hPrevEq n' w1 w2 hw1 sp1 sp2 h1 h2 (le_refl _) (le_refl _) hxh hy)
+    n (termOutOf hLrnX_G) spCompL.2.2.1 (spCompL.2.1 ⟨0, Nat.succ_pos k⟩)
+    (fun i => ⟨_, _, spCompL.2.1 i.succ, fun r =>
+      argVecF_compInFOf_pad spCompL i.succ
+        (le_eval_maxPolyFin (fun j => lenPoly (argsX j).toFunc) i.succ n) r⟩)
+    (fun r => argVecF_compInFOf_pad spCompL ⟨0, Nat.succ_pos k⟩ hxL r)
+    (fun r => vecPadF_eq_of_eq_pad (termOutOf hLrnX_G) _ spCompL.2.2.2 hOutL_le r)
+    hMin_G dNzPref dLsb (Nat.le_trans (PolyBound.le_eval_max_left _ _ n) h15) hb
+  have hmLR := poly_max (le_refl ((lenPoly tLrnX.toFunc).eval n)) (le_refl ((lenPoly tMin.toFunc).eval n))
+  have h2r := poly_add (poly_mul (poly_add hmLR (poly_const 1 n)) (poly_const (130 * coreC) n))
+    (poly_const (coreC + 2) n)
   let dRhs : EF0 hyps' rhsF (pRhs.eval n) :=
-    EF0.le (by
-      have hmLR := poly_max (le_refl ((lenPoly tLrnX.toFunc).eval n))
-        (le_refl ((lenPoly tMin.toFunc).eval n))
-      have h2 := poly_add (poly_mul (poly_add hmLR (poly_const 1 n)) (poly_const (130 * coreC) n))
-        (poly_const (coreC + 2) n)
-      have htot := poly_add (le_refl (pEqVec.eval n)) h2
-      dsimp only [pRhs, pOutLR] at htot ⊢; generalize coreC = C at h2 htot ⊢; omega)
-      (EF0.iffMPR spEq.2.2.2.2 dVecEq)
-  let dImp := EF0.iffMPR spImpl.2.2.2.2 (EF0.deduct dRhs)
-  exact ⟨EF0.le (by
-    have h1 := poly_add (poly_mul (poly_const 5 n) (le_refl (pRhs.eval n)))
-      (poly_const (51 * coreC + 2) n)
-    dsimp only [pTot] at h1 ⊢; generalize coreC = C at h1 ⊢; omega) dImp⟩
+    EF0.le (add_swap_c2_le (poly_add (le_refl (ps.pEqVec.eval n)) h2r)) (EF0.iffMPR spEq.2.2.2.2 dVecEq)
+  exact ⟨ef0_impl_deduct spImpl.2.2.2.2 dRhs
+    (poly_add (poly_mul (poly_const 5 n) (le_refl (pRhs.eval n))) (poly_const (51 * coreC + 2) n))⟩
 
-private def efSameTermToCompArg {ctx m M : ℕ} (gF : PV1Func false m)
-    (hsF : Fin m → PV1Func false ctx) (j : Fin m) (n : ℕ)
-    {hyps : List (FregeFormula M)} {inF inNeg₁ inNeg₂ : Fin (ctx * n) → FregeFormula M}
-    {g₁ g₂ : ℕ → FregeFormula M}
-    (h₁ : HasGates hyps (pv1FuncCircuit (hsF j) n).gates inF inNeg₁ g₁)
-    (spL : PV1FuncEFSpec (.comp gF hsF) n hyps inF inNeg₂ g₂)
-    (hLe : (lenPoly (hsF j)).eval n ≤ (maxPolyFin fun i => lenPoly (hsF i)).eval n) :
-    ∀ r : ℕ, EF0 hyps (fregeIff (vecPadF (outVecF (pv1FuncCircuit (hsF j) n) inF inNeg₁ g₁) r)
-        (vecPadF (argVecF (compInFOf spL) j) r))
-      (((funcSamePoly (hsF j)).add ((lenPoly (hsF j)).mul (PolyBound.const (5 * coreC)))).add
-        (PolyBound.const (coreC + 5)) |>.eval n) := fun r =>
-  let dS := ef_func_same_inputs (hsF j) n h₁ (spL.2.1 j)
-  EF0.le (by
-    rw [Nat.max_self, Nat.add_assoc _ coreC 5]
-    exact poly_add (poly_add (le_refl _) (poly_mul (le_refl _) (poly_const (5 * coreC) n)))
-      (poly_const (coreC + 5) n))
-    (EF0.retype _ (EF0.vecEqFormula_to_padEq dS r) (congrArg (fregeIff _) (by
-      dsimp only [compInFOf]
-      rw [argVecF_packVecsF_fun]; exact (vecPadF_trunc _ hLe r).symm)))
+private theorem binBit_poly_le {cOp cB cK c0 : ℕ} {p1 p2 pW pB1 pB2 : PolyBound} {n : ℕ} :
+    (max (p1.eval n) (p2.eval n) + 1) * (cOp * coreC) +
+      ((p1.eval n + p2.eval n + pW.eval n + pW.eval n + 1) *
+        (cB * pB1.eval n + cB * pB2.eval n + cK * coreC + c0)) +
+      ((pW.eval n + 1) * (cOp * coreC) + (20 * coreC + 20)) ≤
+    (((((p1.max p2).add (PolyBound.const 1)).mul (PolyBound.const (cOp * coreC))).add
+      ((((p1.add p2).add ((PolyBound.const 2).mul pW)).add (PolyBound.const 1)).mul
+        ((((PolyBound.const cB).mul pB1).add ((PolyBound.const cB).mul pB2)).add
+          (PolyBound.const (cK * coreC + c0))))).add
+      (((pW.add (PolyBound.const 1)).mul (PolyBound.const (cOp * coreC))).add
+        (PolyBound.const (20 * coreC + 20)))).eval n := by
+  have hA := poly_mul (poly_add (poly_max (le_refl (p1.eval n)) (le_refl (p2.eval n)))
+    (poly_const 1 n)) (poly_const (cOp * coreC) n)
+  have hS : p1.eval n + p2.eval n + pW.eval n + pW.eval n + 1 ≤
+      (((p1.add p2).add ((PolyBound.const 2).mul pW)).add (PolyBound.const 1)).eval n := by
+    have h2w : pW.eval n + pW.eval n ≤ 2 * pW.eval n := by omega
+    rw [Nat.add_assoc (p1.eval n + p2.eval n) (pW.eval n) (pW.eval n)]
+    exact poly_add (poly_add (poly_add (le_refl _) (le_refl _))
+      (Nat.le_trans h2w (poly_mul (poly_const 2 n) (le_refl _)))) (poly_const 1 n)
+  have hB : (p1.eval n + p2.eval n + pW.eval n + pW.eval n + 1) *
+      (cB * pB1.eval n + cB * pB2.eval n + cK * coreC + c0) ≤
+      ((((p1.add p2).add ((PolyBound.const 2).mul pW)).add (PolyBound.const 1)).mul
+        ((((PolyBound.const cB).mul pB1).add ((PolyBound.const cB).mul pB2)).add
+          (PolyBound.const (cK * coreC + c0)))).eval n := by
+    rw [Nat.add_assoc _ (cK * coreC) c0]
+    exact poly_mul hS (poly_add (poly_add (poly_mul (poly_const cB n) (le_refl _))
+      (poly_mul (poly_const cB n) (le_refl _))) (poly_const (cK * coreC + c0) n))
+  have hC := poly_mul (poly_add (le_refl (pW.eval n)) (poly_const 1 n)) (poly_const (cOp * coreC) n)
+  exact poly_add (poly_add hA hB) (poly_add hC (poly_const (20 * coreC + 20) n))
 
-private theorem ef_pv1EqAx_eqBTrue {ctx : ℕ} (t₁ t₂ : PV1Term false ctx) :
-    ∃ P : PolyBound, ∀ {M : ℕ} (n : ℕ) {hyps : List (FregeFormula M)}
-      {inF inNeg : Fin (ctx * n) → FregeFormula M} {g : ℕ → FregeFormula M},
-      HasGates hyps (qfCircuit n (.impl (.eq t₁ t₂) (.eq (.app .eqB (vec2 t₁ t₂)) oneTerm))).gates inF inNeg g →
-      Nonempty (EF0 hyps
-        (qfOutF n (.impl (.eq t₁ t₂) (.eq (.app .eqB (vec2 t₁ t₂)) oneTerm)) inF inNeg g)
-        (P.eval n)) := by
-  let tL : PV1Term false ctx := .app .eqB (vec2 t₁ t₂)
-  let tR : PV1Term false ctx := oneTerm
-  let p1 := lenPoly t₁.toFunc; let p2 := lenPoly t₂.toFunc
-  let pW := maxPolyFin fun (i : Fin 2) => lenPoly (vec2 t₁ t₂ i).toFunc
+private theorem bin0_true_le {a b c P : ℕ}
+    (ht : a + b + (c + (20 * coreC + 20)) ≤ P) :
+    c + (b + (a + 1 + coreC + 2) + coreC + 2) + coreC + 2 + coreC + 1 ≤ P := by
+  generalize coreC = k at ht ⊢; omega
+
+private theorem bin0_false_le {a b c P : ℕ}
+    (ht : a + b + (c + (20 * coreC + 20)) ≤ P) :
+    1 + 1 + coreC + 2 + (a + coreC + 1 + coreC + 1) + 1 +
+      (b + coreC + 1 + coreC + 1) + 1 + (c + coreC + 1 + coreC + 1) + 1 + coreC + 1 ≤ P := by
+  generalize coreC = k at ht ⊢; omega
+
+private def ef_pv1EqAx_finishEq {ctx M : ℕ} (tL tR : PV1Term false ctx) (pBit : PolyBound) (n : ℕ)
+    {hyps : List (FregeFormula M)} {inF inNeg : Fin (ctx * n) → FregeFormula M} {g : ℕ → FregeFormula M}
+    (spEq : QFHasGates n (.eq tL tR) hyps inF inNeg g)
+    (hBit : ∀ r : ℕ, r < max ((lenPoly tL.toFunc).eval n) ((lenPoly tR.toFunc).eval n) →
+      EF0 hyps (fregeIff (vecPadF (termOutOf spEq.2.2.1) r) (vecPadF (termOutOf spEq.2.2.2.1) r)) (pBit.eval n)) :
+    let pM := (lenPoly tL.toFunc).max (lenPoly tR.toFunc)
+    EF0 hyps (qfOutF n (.eq tL tR) inF inNeg g)
+      (((pM.mul (pBit.add (PolyBound.const (4 * coreC)))).add (PolyBound.const coreC)).add
+        (((pM.add (PolyBound.const 1)).mul (PolyBound.const (130 * coreC))).add (PolyBound.const (coreC + 2)))
+        |>.eval n) := by
+  intro pM
+  have hm := poly_max (le_refl ((lenPoly tL.toFunc).eval n)) (le_refl ((lenPoly tR.toFunc).eval n))
+  have hVec := poly_add (poly_mul hm (poly_add (le_refl (pBit.eval n)) (poly_const (4 * coreC) n)))
+    (poly_const coreC n)
+  have h2 := poly_add (poly_mul (poly_add hm (poly_const 1 n)) (poly_const (130 * coreC) n))
+    (poly_const (coreC + 2) n)
+  exact EF0.le (add_swap_c2_le (poly_add hVec h2)) (EF0.iffMPR spEq.2.2.2.2 (EF0.vecEqFormula_of_padEq hBit))
+
+private theorem ef_pv1EqAx_binFinish {ctx M : ℕ} (op : PV1Func false 2)
+    (t₁ t₂ tR : PV1Term false ctx) (φPrem : PV1QFFormula false ctx)
+    (pBit : PolyBound) (n : ℕ)
+    {hyps : List (FregeFormula M)} {inF inNeg : Fin (ctx * n) → FregeFormula M}
+    {g : ℕ → FregeFormula M}
+    (spImpl : QFHasGates n (.impl φPrem (.eq (.app op (vec2 t₁ t₂)) tR)) hyps inF inNeg g)
+    (spEq : QFHasGates n (.eq (.app op (vec2 t₁ t₂)) tR) (qfOutOf spImpl.2.2.1 :: hyps) inF
+      (fun v => g (spImpl.2.1 + v.val)) (fun idx => g (spImpl.2.1 + ctx * n + idx)))
+    (spL : PV1FuncEFSpec (.comp op (fun (i : Fin 2) => (vec2 t₁ t₂ i).toFunc)) n
+      (qfOutOf spImpl.2.2.1 :: hyps) inF
+      (fun v => g (spImpl.2.1 + ctx * n + (spEq.1 + v.val)))
+      (fun idx => g (spImpl.2.1 + ctx * n + (spEq.1 + ctx * n + idx))))
+    (hOut : (lenPoly op).eval ((maxPolyFin fun (i : Fin 2) => lenPoly (vec2 t₁ t₂ i).toFunc).eval n) ≤
+      (lenPoly (PV1Term.app op (vec2 t₁ t₂)).toFunc).eval n)
+    (hLen : (lenPoly op).eval ((maxPolyFin fun (i : Fin 2) => lenPoly (vec2 t₁ t₂ i).toFunc).eval n) = 2)
+    (b₀ : FregeFormula M)
+    (hBitHi : coreC ≤ pBit.eval n)
+    (hR0 : vecPadF (termOutOf spEq.2.2.2.1) 0 = b₀)
+    (hRhi : ∀ j : ℕ, vecPadF (termOutOf spEq.2.2.2.1) (j + 1) = FregeFormula.falsum)
+    (hOpBit1 : outVecF (pv1FuncCircuit op
+        ((maxPolyFin fun (i : Fin 2) => lenPoly (vec2 t₁ t₂ i).toFunc).eval n)) (compInFOf spL)
+      (fun v => g (spImpl.2.1 + ctx * n + (spEq.1 + ctx * n + (spL.1.offG + v.val))))
+      (fun idx => g (spImpl.2.1 + ctx * n + (spEq.1 + ctx * n + (spL.1.offG +
+        2 * (maxPolyFin fun (i : Fin 2) => lenPoly (vec2 t₁ t₂ i).toFunc).eval n + idx))))
+      ⟨1, by rw [hLen]; omega⟩ = FregeFormula.falsum)
+    (dBit0 : EF0 (qfOutOf spImpl.2.2.1 :: hyps) (fregeIff
+      (outVecF (pv1FuncCircuit op
+          ((maxPolyFin fun (i : Fin 2) => lenPoly (vec2 t₁ t₂ i).toFunc).eval n)) (compInFOf spL)
+        (fun v => g (spImpl.2.1 + ctx * n + (spEq.1 + ctx * n + (spL.1.offG + v.val))))
+        (fun idx => g (spImpl.2.1 + ctx * n + (spEq.1 + ctx * n + (spL.1.offG +
+          2 * (maxPolyFin fun (i : Fin 2) => lenPoly (vec2 t₁ t₂ i).toFunc).eval n + idx))))
+        ⟨0, by rw [hLen]; omega⟩) b₀) (pBit.eval n)) :
+    Nonempty (EF0 hyps (qfOutF n (.impl φPrem (.eq (.app op (vec2 t₁ t₂)) tR)) inF inNeg g)
+      ((((PolyBound.const 5).mul ((((lenPoly (PV1Term.app op (vec2 t₁ t₂)).toFunc).max
+        (lenPoly tR.toFunc) |>.mul (pBit.add (PolyBound.const (4 * coreC)))).add (PolyBound.const coreC)).add
+        (((((lenPoly (PV1Term.app op (vec2 t₁ t₂)).toFunc).max (lenPoly tR.toFunc)).add
+          (PolyBound.const 1)).mul (PolyBound.const (130 * coreC))).add (PolyBound.const (coreC + 2))))).add
+        (PolyBound.const (51 * coreC + 2))).eval n)) := by
+  let tL : PV1Term false ctx := .app op (vec2 t₁ t₂)
   let pM := (lenPoly tL.toFunc).max (lenPoly tR.toFunc)
+  let pRhs := ((pM.mul (pBit.add (PolyBound.const (4 * coreC)))).add (PolyBound.const coreC)).add
+    (((pM.add (PolyBound.const 1)).mul (PolyBound.const (130 * coreC))).add (PolyBound.const (coreC + 2)))
+  let hyps' := qfOutOf spImpl.2.2.1 :: hyps
+  let wMid := (maxPolyFin fun (i : Fin 2) => lenPoly (vec2 t₁ t₂ i).toFunc).eval n
+  have hLOut : ∀ r : ℕ, vecPadF (termOutOf spEq.2.2.1) r =
+      vecPadF (outVecF (pv1FuncCircuit op wMid) (compInFOf spL)
+        (fun v => g (spImpl.2.1 + ctx * n + (spEq.1 + ctx * n + (spL.1.offG + v.val))))
+        (fun idx => g (spImpl.2.1 + ctx * n + (spEq.1 + ctx * n + (spL.1.offG + 2 * wMid + idx))))) r :=
+    fun r => vecPadF_eq_of_eq_pad (termOutOf spEq.2.2.1) _ spL.2.2.2 hOut r
+  let hBit : ∀ r : ℕ, r < max ((lenPoly tL.toFunc).eval n) ((lenPoly tR.toFunc).eval n) →
+      EF0 hyps' (fregeIff (vecPadF (termOutOf spEq.2.2.1) r)
+        (vecPadF (termOutOf spEq.2.2.2.1) r)) (pBit.eval n) := fun r _ =>
+    match r with
+    | 0 => EF0.retype _ dBit0 (by
+        rw [hLOut 0, hR0, vecPadF, dite_eq_left (by rw [hLen]; omega : 0 < (lenPoly op).eval wMid)])
+    | j + 1 => EF0.le hBitHi (EF0.retype _ (EF0.iffRefl hyps' FregeFormula.falsum) (by
+        rw [hLOut (j + 1), hRhi j]
+        by_cases hj : j = 0
+        · subst hj
+          rw [vecPadF, dite_eq_left (by rw [hLen]; omega : 1 < (lenPoly op).eval wMid)]
+          exact congrArg (fregeIff · FregeFormula.falsum) hOpBit1.symm
+        · rw [vecPadF_eq_falsum _ (by rw [hLen]; omega)]))
+  let dRhs := ef_pv1EqAx_finishEq tL tR pBit n spEq hBit
+  exact ⟨ef0_impl_deduct spImpl.2.2.2.2 dRhs
+    (poly_add (poly_mul (poly_const 5 n) (le_refl _)) (poly_const (51 * coreC + 2) n))⟩
+
+private abbrev binCmpBitPoly {ctx : ℕ} (t₁ t₂ : PV1Term false ctx) (cOp cB cK c0 : ℕ) : PolyBound :=
+  let p1 := lenPoly t₁.toFunc
+  let p2 := lenPoly t₂.toFunc
+  let pW := maxPolyFin fun (i : Fin 2) => lenPoly (vec2 t₁ t₂ i).toFunc
   let pB1 := ((funcSamePoly t₁.toFunc).add (p1.mul (PolyBound.const (5 * coreC)))).add (PolyBound.const (coreC + 5))
   let pB2 := ((funcSamePoly t₂.toFunc).add (p2.mul (PolyBound.const (5 * coreC)))).add (PolyBound.const (coreC + 5))
-  let pBit := ((((p1.max p2).add (PolyBound.const 1)).mul (PolyBound.const (130 * coreC))).add
+  ((((p1.max p2).add (PolyBound.const 1)).mul (PolyBound.const (cOp * coreC))).add
     ((((p1.add p2).add ((PolyBound.const 2).mul pW)).add (PolyBound.const 1)).mul
-      ((((PolyBound.const 2).mul pB1).add ((PolyBound.const 2).mul pB2)).add
-        (PolyBound.const (315 * coreC + 30))))).add
-    (((pW.add (PolyBound.const 1)).mul (PolyBound.const (130 * coreC))).add (PolyBound.const (20 * coreC + 20)))
-  let pRhs := ((pM.mul (pBit.add (PolyBound.const (4 * coreC)))).add (PolyBound.const coreC)).add
-    (((pM.add (PolyBound.const 1)).mul (PolyBound.const (130 * coreC))).add (PolyBound.const (coreC + 2)))
-  let pTot := ((PolyBound.const 5).mul pRhs).add (PolyBound.const (51 * coreC + 2))
-  refine ⟨pTot, fun {M} n {hyps inF inNeg g} hQF => ?_⟩
-  let spImpl := qfCircuit_hasGates n (.impl (.eq t₁ t₂) (.eq tL tR)) hQF
-  let lhsF := qfOutOf spImpl.2.2.1
-  let hyps' := lhsF :: hyps
-  let hSub : ∀ ψ ∈ hyps, ψ ∈ hyps' := fun _ hψ => List.mem_cons_of_mem _ hψ
-  let spPrem := qfCircuit_hasGates n (.eq t₁ t₂) (HasGates.weaken hSub spImpl.2.2.1)
-  let dPrem := EF0.iffMP spPrem.2.2.2.2 (EF0.hyp hyps' lhsF List.mem_cons_self)
-  let spEq := qfCircuit_hasGates n (.eq tL tR) (HasGates.weaken hSub spImpl.2.2.2.1)
-  let spL := pv1FuncCircuit_hasGates (.comp .eqB (fun (i : Fin 2) => (vec2 t₁ t₂ i).toFunc)) n spEq.2.2.1
-  let wMid := pW.eval n
-  let spEqB := pv1FuncCircuit_hasGates .eqB wMid spL.2.2.1
-  have hOut := (lenPoly (.eqB : PV1Func false 2)).le_eval_comp pW n
-  have hLen : (lenPoly (.eqB : PV1Func false 2)).eval wMid = 2 := by simp only [lenPoly, PolyBound.eval_const]
-  have h1Le : p1.eval n ≤ wMid := le_eval_maxPolyFin (fun (i : Fin 2) => lenPoly (vec2 t₁ t₂ i).toFunc) ⟨0, by decide⟩ n
-  have h2Le : p2.eval n ≤ wMid := le_eval_maxPolyFin (fun (i : Fin 2) => lenPoly (vec2 t₁ t₂ i).toFunc) ⟨1, by decide⟩ n
-  let dCongr := EF0.vecEqFormula_congr_wide
-    (u₁ := termOutOf spPrem.2.2.1) (v₁ := termOutOf spPrem.2.2.2.1)
-    (u₂ := argVecF (compInFOf spL) ⟨0, by decide⟩)
-    (v₂ := argVecF (compInFOf spL) ⟨1, by decide⟩)
-    (B₁ := pB1.eval n) (B₂ := pB2.eval n)
-    (fun r _ => efSameTermToCompArg .eqB _ ⟨0, by decide⟩ n spPrem.2.2.1 spL h1Le r)
-    (fun r _ => efSameTermToCompArg .eqB _ ⟨1, by decide⟩ n spPrem.2.2.2.1 spL h2Le r)
-  let dBit0 := EF0.iffTopI (EF0.iffMPR spEqB.1 (EF0.iffMP dCongr dPrem))
-  let hOne := oneTerm_pad n spEq.2.2.2.1
-  have hLOut : ∀ r : ℕ, vecPadF (termOutOf spEq.2.2.1) r =
-      vecPadF (outVecF (pv1FuncCircuit .eqB wMid) (compInFOf spL)
-        (fun v => g (spImpl.2.1 + ctx * n + (spEq.1 + ctx * n + (spL.1.offG + v.val))))
-        (fun idx => g (spImpl.2.1 + ctx * n + (spEq.1 + ctx * n + (spL.1.offG + 2 * wMid + idx))))) r :=
-    fun r => vecPadF_eq_of_eq_pad (termOutOf spEq.2.2.1) _ spL.2.2.2 hOut r
-  let hBit : ∀ r : ℕ, r < max ((lenPoly tL.toFunc).eval n) ((lenPoly tR.toFunc).eval n) →
-      EF0 hyps' (fregeIff (vecPadF (termOutOf spEq.2.2.1) r)
-        (vecPadF (termOutOf spEq.2.2.2.1) r)) (pBit.eval n) := fun r _ =>
-    match r with
-    | 0 => EF0.le (by
-        have hA := poly_mul (poly_add (poly_max (le_refl (p1.eval n)) (le_refl (p2.eval n)))
-          (poly_const 1 n)) (poly_const (130 * coreC) n)
-        have hS : p1.eval n + p2.eval n + wMid + wMid + 1 ≤
-            (((p1.add p2).add ((PolyBound.const 2).mul pW)).add (PolyBound.const 1)).eval n := by
-          have h2w : wMid + wMid ≤ 2 * wMid := by omega
-          rw [Nat.add_assoc (p1.eval n + p2.eval n) wMid wMid]
-          exact poly_add (poly_add (poly_add (le_refl _) (le_refl _))
-            (Nat.le_trans h2w (poly_mul (poly_const 2 n) (le_refl _)))) (poly_const 1 n)
-        have hB : (p1.eval n + p2.eval n + wMid + wMid + 1) *
-            (2 * pB1.eval n + 2 * pB2.eval n + 315 * coreC + 30) ≤
-            ((((p1.add p2).add ((PolyBound.const 2).mul pW)).add (PolyBound.const 1)).mul
-              ((((PolyBound.const 2).mul pB1).add ((PolyBound.const 2).mul pB2)).add
-                (PolyBound.const (315 * coreC + 30)))).eval n := by
-          rw [Nat.add_assoc _ (315 * coreC) 30]
-          exact poly_mul hS (poly_add (poly_add (poly_mul (poly_const 2 n) (le_refl _))
-            (poly_mul (poly_const 2 n) (le_refl _))) (poly_const (315 * coreC + 30) n))
-        have hC := poly_mul (poly_add (le_refl wMid) (poly_const 1 n))
-          (poly_const (130 * coreC) n)
-        have htot := poly_add (poly_add hA hB) (poly_add hC (poly_const (20 * coreC + 20) n))
-        dsimp only [pBit, p1, p2, wMid, pW] at hA hB hC htot ⊢
-        generalize coreC = C at hA hB hC htot ⊢; omega)
-        (EF0.retype _ dBit0 (by
-          rw [hLOut 0]
-          have hO0 : vecPadF (termOutOf spEq.2.2.2.1) 0 = fregeTop := hOne.1
-          rw [hO0, vecPadF,
-            dite_eq_left (by rw [hLen]; omega : 0 < (lenPoly (.eqB : PV1Func false 2)).eval wMid)]
-          rfl))
-    | j + 1 => EF0.le (by
-        have h1 := poly_const (20 * coreC + 20) n
-        have h2 := poly_add_right (p := (pW.add (PolyBound.const 1)).mul
-          (PolyBound.const (130 * coreC))) h1
-        dsimp only [pBit]
-        exact Nat.le_trans (by generalize coreC = C; omega : coreC ≤ 20 * coreC + 20)
-          (Nat.le_trans h2 (PolyBound.le_eval_add_right _ _ n)))
-        (EF0.retype _ (EF0.iffRefl hyps' FregeFormula.falsum) (by
-          rw [hLOut (j + 1)]
-          have hOj : vecPadF (termOutOf spEq.2.2.2.1) (j + 1) = FregeFormula.falsum := hOne.2 j
-          rw [hOj]
-          by_cases hj : j = 0
-          · subst hj
-            rw [vecPadF,
-              dite_eq_left (by rw [hLen]; omega : 1 < (lenPoly (.eqB : PV1Func false 2)).eval wMid)]
-            exact congrArg (fregeIff · FregeFormula.falsum) spEqB.2.symm
-          · rw [vecPadF_eq_falsum _ (by rw [hLen]; omega)]))
-  let dRhs : EF0 hyps' (qfOutOf spImpl.2.2.2.1) (pRhs.eval n) :=
-    EF0.le (by
-      have hm := poly_max (le_refl ((lenPoly tL.toFunc).eval n))
-        (le_refl ((lenPoly tR.toFunc).eval n))
-      have h1 := poly_add (poly_mul hm (poly_add (le_refl (pBit.eval n))
-        (poly_const (4 * coreC) n))) (poly_const coreC n)
-      have h2 := poly_add (poly_mul (poly_add hm (poly_const 1 n)) (poly_const (130 * coreC) n))
-        (poly_const (coreC + 2) n)
-      have htot := poly_add h1 h2
-      dsimp only [pRhs, pM] at htot ⊢; generalize coreC = C at htot ⊢; omega)
-      (EF0.iffMPR spEq.2.2.2.2 (EF0.vecEqFormula_of_padEq hBit))
-  refine ef0_le_poly ?_ (EF0.iffMPR spImpl.2.2.2.2 (EF0.deduct dRhs))
-  have htot := poly_add (poly_mul (poly_const 5 n) (le_refl (pRhs.eval n)))
-    (poly_const (51 * coreC + 2) n)
-  dsimp only [pTot] at htot ⊢; generalize coreC = C at htot ⊢; omega
+      ((((PolyBound.const cB).mul pB1).add ((PolyBound.const cB).mul pB2)).add
+        (PolyBound.const (cK * coreC + c0))))).add
+    (((pW.add (PolyBound.const 1)).mul (PolyBound.const (cOp * coreC))).add (PolyBound.const (20 * coreC + 20)))
 
-private theorem ef_pv1EqAx_eqBFalse {ctx : ℕ} (t₁ t₂ : PV1Term false ctx) :
+private theorem ef_pv1EqAx_binCmp {ctx : ℕ} (isLe isTrue : Bool) (t₁ t₂ : PV1Term false ctx) :
+    let op : PV1Func false 2 := if isLe then .leB else .eqB
+    let tR := if isTrue then oneTerm else zeroTerm
+    let prem0 := if isLe then PV1QFFormula.le t₁ t₂ else .eq t₁ t₂
+    let prem := if isTrue then prem0 else .neg prem0
     ∃ P : PolyBound, ∀ {M : ℕ} (n : ℕ) {hyps : List (FregeFormula M)}
       {inF inNeg : Fin (ctx * n) → FregeFormula M} {g : ℕ → FregeFormula M},
-      HasGates hyps (qfCircuit n (.impl (.neg (.eq t₁ t₂)) (.eq (.app .eqB (vec2 t₁ t₂)) zeroTerm))).gates inF inNeg g →
-      Nonempty (EF0 hyps
-        (qfOutF n (.impl (.neg (.eq t₁ t₂)) (.eq (.app .eqB (vec2 t₁ t₂)) zeroTerm)) inF inNeg g)
-        (P.eval n)) := by
-  let tL : PV1Term false ctx := .app .eqB (vec2 t₁ t₂)
-  let tR : PV1Term false ctx := zeroTerm
-  let p1 := lenPoly t₁.toFunc; let p2 := lenPoly t₂.toFunc
-  let pW := maxPolyFin fun (i : Fin 2) => lenPoly (vec2 t₁ t₂ i).toFunc
+      HasGates hyps (qfCircuit n (.impl prem (.eq (.app op (vec2 t₁ t₂)) tR))).gates inF inNeg g →
+      Nonempty (EF0 hyps (qfOutF n (.impl prem (.eq (.app op (vec2 t₁ t₂)) tR)) inF inNeg g) (P.eval n)) := by
+  intro op tR prem0 prem
+  let cOp := if isLe then 200 else 130
+  let cB := if isLe then 3 else 2
+  let cK := if isLe then 280 else 315
+  let c0 := if isLe then 60 else 30
+  let pBit := binCmpBitPoly t₁ t₂ cOp cB cK c0
+  let tL : PV1Term false ctx := .app op (vec2 t₁ t₂)
   let pM := (lenPoly tL.toFunc).max (lenPoly tR.toFunc)
-  let pB1 := ((funcSamePoly t₁.toFunc).add (p1.mul (PolyBound.const (5 * coreC)))).add
-    (PolyBound.const (coreC + 5))
-  let pB2 := ((funcSamePoly t₂.toFunc).add (p2.mul (PolyBound.const (5 * coreC)))).add
-    (PolyBound.const (coreC + 5))
-  let pBit := ((((p1.max p2).add (PolyBound.const 1)).mul (PolyBound.const (130 * coreC))).add
-    ((((p1.add p2).add ((PolyBound.const 2).mul pW)).add (PolyBound.const 1)).mul
-      ((((PolyBound.const 2).mul pB1).add ((PolyBound.const 2).mul pB2)).add
-        (PolyBound.const (315 * coreC + 30))))).add
-    (((pW.add (PolyBound.const 1)).mul (PolyBound.const (130 * coreC))).add (PolyBound.const (20 * coreC + 20)))
   let pRhs := ((pM.mul (pBit.add (PolyBound.const (4 * coreC)))).add (PolyBound.const coreC)).add
     (((pM.add (PolyBound.const 1)).mul (PolyBound.const (130 * coreC))).add (PolyBound.const (coreC + 2)))
-  let pTot := ((PolyBound.const 5).mul pRhs).add (PolyBound.const (51 * coreC + 2))
-  refine ⟨pTot, fun {M} n {hyps inF inNeg g} hQF => ?_⟩
-  let spImpl := qfCircuit_hasGates n (.impl (.neg (.eq t₁ t₂)) (.eq tL tR)) hQF
-  let lhsF := qfOutOf spImpl.2.2.1
-  let hyps' := lhsF :: hyps
-  let hSub : ∀ ψ ∈ hyps, ψ ∈ hyps' := fun _ hψ => List.mem_cons_of_mem _ hψ
-  let spNeg := qfCircuit_hasGates n (.neg (.eq t₁ t₂)) (HasGates.weaken hSub spImpl.2.2.1)
-  let spPrem := qfCircuit_hasGates n (.eq t₁ t₂) spNeg.2.1
-  let dPrem := EF0.mp (EF0.iffMP spNeg.2.2 (EF0.hyp hyps' lhsF List.mem_cons_self))
-    (EF0.impContra (EF0.andElimR spPrem.2.2.2.2))
-  let spEq := qfCircuit_hasGates n (.eq tL tR) (HasGates.weaken hSub spImpl.2.2.2.1)
-  let spL := pv1FuncCircuit_hasGates (.comp .eqB (fun (i : Fin 2) => (vec2 t₁ t₂ i).toFunc)) n spEq.2.2.1
-  let wMid := pW.eval n
-  let spEqB := pv1FuncCircuit_hasGates .eqB wMid spL.2.2.1
-  have hOut := (lenPoly (.eqB : PV1Func false 2)).le_eval_comp pW n
-  have hLen : (lenPoly (.eqB : PV1Func false 2)).eval wMid = 2 := by simp only [lenPoly, PolyBound.eval_const]
-  have h1Le : p1.eval n ≤ wMid := le_eval_maxPolyFin (fun (i : Fin 2) => lenPoly (vec2 t₁ t₂ i).toFunc) ⟨0, by decide⟩ n
-  have h2Le : p2.eval n ≤ wMid := le_eval_maxPolyFin (fun (i : Fin 2) => lenPoly (vec2 t₁ t₂ i).toFunc) ⟨1, by decide⟩ n
-  let dCongr := EF0.vecEqFormula_congr_wide
-    (u₁ := termOutOf spPrem.2.2.1) (v₁ := termOutOf spPrem.2.2.2.1)
-    (u₂ := argVecF (compInFOf spL) ⟨0, by decide⟩)
-    (v₂ := argVecF (compInFOf spL) ⟨1, by decide⟩)
-    (B₁ := pB1.eval n) (B₂ := pB2.eval n)
-    (fun r _ => efSameTermToCompArg .eqB _ ⟨0, by decide⟩ n spPrem.2.2.1 spL h1Le r)
-    (fun r _ => efSameTermToCompArg .eqB _ ⟨1, by decide⟩ n spPrem.2.2.2.1 spL h2Le r)
-  let dNegEq := EF0.mp dPrem (EF0.impContra (EF0.andElimR dCongr))
-  let dBit0 := EF0.iffBotI (EF0.mp dNegEq (EF0.impContra (EF0.andElimL spEqB.1)))
-  have hLOut : ∀ r : ℕ, vecPadF (termOutOf spEq.2.2.1) r =
-      vecPadF (outVecF (pv1FuncCircuit .eqB wMid) (compInFOf spL)
-        (fun v => g (spImpl.2.1 + ctx * n + (spEq.1 + ctx * n + (spL.1.offG + v.val))))
-        (fun idx => g (spImpl.2.1 + ctx * n + (spEq.1 + ctx * n + (spL.1.offG + 2 * wMid + idx))))) r :=
-    fun r => vecPadF_eq_of_eq_pad (termOutOf spEq.2.2.1) _ spL.2.2.2 hOut r
-  let hBit : ∀ r : ℕ, r < max ((lenPoly tL.toFunc).eval n) ((lenPoly tR.toFunc).eval n) →
-      EF0 hyps' (fregeIff (vecPadF (termOutOf spEq.2.2.1) r)
-        (vecPadF (termOutOf spEq.2.2.2.1) r)) (pBit.eval n) := fun r _ =>
-    match r with
-    | 0 => EF0.le (by
-        have hA := poly_mul (poly_add (poly_max (le_refl (p1.eval n)) (le_refl (p2.eval n)))
-          (poly_const 1 n)) (poly_const (130 * coreC) n)
-        have hS : p1.eval n + p2.eval n + wMid + wMid + 1 ≤
-            (((p1.add p2).add ((PolyBound.const 2).mul pW)).add (PolyBound.const 1)).eval n := by
-          have h2w : wMid + wMid ≤ 2 * wMid := by omega
-          rw [Nat.add_assoc (p1.eval n + p2.eval n) wMid wMid]
-          exact poly_add (poly_add (poly_add (le_refl _) (le_refl _))
-            (Nat.le_trans h2w (poly_mul (poly_const 2 n) (le_refl _)))) (poly_const 1 n)
-        have hB : (p1.eval n + p2.eval n + wMid + wMid + 1) *
-            (2 * pB1.eval n + 2 * pB2.eval n + 315 * coreC + 30) ≤
-            ((((p1.add p2).add ((PolyBound.const 2).mul pW)).add (PolyBound.const 1)).mul
-              ((((PolyBound.const 2).mul pB1).add ((PolyBound.const 2).mul pB2)).add
-                (PolyBound.const (315 * coreC + 30)))).eval n := by
-          rw [Nat.add_assoc _ (315 * coreC) 30]
-          exact poly_mul hS (poly_add (poly_add (poly_mul (poly_const 2 n) (le_refl _))
-            (poly_mul (poly_const 2 n) (le_refl _))) (poly_const (315 * coreC + 30) n))
-        have hC := poly_mul (poly_add (le_refl wMid) (poly_const 1 n)) (poly_const (130 * coreC) n)
-        have htot := poly_add (poly_add hA hB) (poly_add hC (poly_const (20 * coreC + 20) n))
-        dsimp only [pBit, p1, p2, wMid, pW] at hA hB hC htot ⊢; generalize coreC = C at hA hB hC htot ⊢; omega)
-        (EF0.retype _ dBit0 (by
-          rw [hLOut 0]
-          have hZ0 : vecPadF (termOutOf spEq.2.2.2.1) 0 = FregeFormula.falsum := zeroTerm_padBot n spEq.2.2.2.1 0
-          rw [hZ0, vecPadF, dite_eq_left (by rw [hLen]; omega : 0 < (lenPoly (.eqB : PV1Func false 2)).eval wMid)]
-          rfl))
-    | j + 1 => EF0.le (by
-        have h1 := poly_const (20 * coreC + 20) n
-        have h2 := poly_add_right (p := (pW.add (PolyBound.const 1)).mul (PolyBound.const (130 * coreC))) h1
-        dsimp only [pBit]
-        exact Nat.le_trans (by generalize coreC = C; omega : coreC ≤ 20 * coreC + 20)
-          (Nat.le_trans h2 (PolyBound.le_eval_add_right _ _ n)))
-        (EF0.retype _ (EF0.iffRefl hyps' FregeFormula.falsum) (by
-          rw [hLOut (j + 1)]
-          have hZj : vecPadF (termOutOf spEq.2.2.2.1) (j + 1) = FregeFormula.falsum :=
-            zeroTerm_padBot n spEq.2.2.2.1 (j + 1)
-          rw [hZj]
-          by_cases hj : j = 0
-          · subst hj
-            rw [vecPadF, dite_eq_left (by rw [hLen]; omega : 1 < (lenPoly (.eqB : PV1Func false 2)).eval wMid)]
-            exact congrArg (fregeIff · FregeFormula.falsum) spEqB.2.symm
-          · rw [vecPadF_eq_falsum _ (by rw [hLen]; omega)]))
-  let dRhs : EF0 hyps' (qfOutOf spImpl.2.2.2.1) (pRhs.eval n) := EF0.le (by
-      have hm := poly_max (le_refl ((lenPoly tL.toFunc).eval n)) (le_refl ((lenPoly tR.toFunc).eval n))
-      have h1 := poly_add (poly_mul hm (poly_add (le_refl (pBit.eval n)) (poly_const (4 * coreC) n)))
-        (poly_const coreC n)
-      have h2 := poly_add (poly_mul (poly_add hm (poly_const 1 n)) (poly_const (130 * coreC) n))
-        (poly_const (coreC + 2) n)
-      have htot := poly_add h1 h2
-      dsimp only [pRhs, pM] at htot ⊢; generalize coreC = C at htot ⊢; omega)
-    (EF0.iffMPR spEq.2.2.2.2 (EF0.vecEqFormula_of_padEq hBit))
-  refine ef0_le_poly ?_ (EF0.iffMPR spImpl.2.2.2.2 (EF0.deduct dRhs))
-  have htot := poly_add (poly_mul (poly_const 5 n) (le_refl (pRhs.eval n))) (poly_const (51 * coreC + 2) n)
-  dsimp only [pTot] at htot ⊢; generalize coreC = C at htot ⊢; omega
-
-private theorem ef_pv1EqAx_leBTrue {ctx : ℕ} (t₁ t₂ : PV1Term false ctx) :
-    ∃ P : PolyBound, ∀ {M : ℕ} (n : ℕ) {hyps : List (FregeFormula M)}
-      {inF inNeg : Fin (ctx * n) → FregeFormula M} {g : ℕ → FregeFormula M},
-      HasGates hyps (qfCircuit n (.impl (.le t₁ t₂) (.eq (.app .leB (vec2 t₁ t₂)) oneTerm))).gates inF inNeg g →
-      Nonempty (EF0 hyps
-        (qfOutF n (.impl (.le t₁ t₂) (.eq (.app .leB (vec2 t₁ t₂)) oneTerm)) inF inNeg g) (P.eval n)) := by
-  let tL : PV1Term false ctx := .app .leB (vec2 t₁ t₂)
-  let tR : PV1Term false ctx := oneTerm
-  let p1 := lenPoly t₁.toFunc; let p2 := lenPoly t₂.toFunc
+  refine ⟨((PolyBound.const 5).mul pRhs).add (PolyBound.const (51 * coreC + 2)),
+    fun {M} n {hyps inF inNeg g} hQF => ?_⟩
+  let p1 := lenPoly t₁.toFunc
+  let p2 := lenPoly t₂.toFunc
   let pW := maxPolyFin fun (i : Fin 2) => lenPoly (vec2 t₁ t₂ i).toFunc
-  let pM := (lenPoly tL.toFunc).max (lenPoly tR.toFunc)
   let pB1 := ((funcSamePoly t₁.toFunc).add (p1.mul (PolyBound.const (5 * coreC)))).add (PolyBound.const (coreC + 5))
   let pB2 := ((funcSamePoly t₂.toFunc).add (p2.mul (PolyBound.const (5 * coreC)))).add (PolyBound.const (coreC + 5))
-  let pBit := ((((p1.max p2).add (PolyBound.const 1)).mul (PolyBound.const (200 * coreC))).add
-    ((((p1.add p2).add ((PolyBound.const 2).mul pW)).add (PolyBound.const 1)).mul
-      ((((PolyBound.const 3).mul pB1).add ((PolyBound.const 3).mul pB2)).add (PolyBound.const (280 * coreC + 60))))).add
-    (((pW.add (PolyBound.const 1)).mul (PolyBound.const (200 * coreC))).add (PolyBound.const (20 * coreC + 20)))
-  let pRhs := ((pM.mul (pBit.add (PolyBound.const (4 * coreC)))).add (PolyBound.const coreC)).add
-    (((pM.add (PolyBound.const 1)).mul (PolyBound.const (130 * coreC))).add (PolyBound.const (coreC + 2)))
-  let pTot := ((PolyBound.const 5).mul pRhs).add (PolyBound.const (51 * coreC + 2))
-  refine ⟨pTot, fun {M} n {hyps inF inNeg g} hQF => ?_⟩
-  let spImpl := qfCircuit_hasGates n (.impl (.le t₁ t₂) (.eq tL tR)) hQF
+  let spImpl := qfCircuit_hasGates n (.impl prem (.eq (.app op (vec2 t₁ t₂)) tR)) hQF
   let lhsF := qfOutOf spImpl.2.2.1
   let hyps' := lhsF :: hyps
   let hSub : ∀ ψ ∈ hyps, ψ ∈ hyps' := fun _ hψ => List.mem_cons_of_mem _ hψ
-  let spPrem := qfCircuit_hasGates n (.le t₁ t₂) (HasGates.weaken hSub spImpl.2.2.1)
-  let dPrem := EF0.iffMP spPrem.2.2.2.2 (EF0.hyp hyps' lhsF List.mem_cons_self)
-  let spEq := qfCircuit_hasGates n (.eq tL tR) (HasGates.weaken hSub spImpl.2.2.2.1)
-  let spL := pv1FuncCircuit_hasGates (.comp .leB (fun (i : Fin 2) => (vec2 t₁ t₂ i).toFunc)) n spEq.2.2.1
+  let spEq := qfCircuit_hasGates n (.eq (.app op (vec2 t₁ t₂)) tR) (HasGates.weaken hSub spImpl.2.2.2.1)
+  let spL := pv1FuncCircuit_hasGates (.comp op (fun (i : Fin 2) => (vec2 t₁ t₂ i).toFunc)) n spEq.2.2.1
   let wMid := pW.eval n
-  let spLeB := pv1FuncCircuit_hasGates .leB wMid spL.2.2.1
-  have hOut := (lenPoly (.leB : PV1Func false 2)).le_eval_comp pW n
-  have hLen : (lenPoly (.leB : PV1Func false 2)).eval wMid = 2 := by simp only [lenPoly, PolyBound.eval_const]
+  let spOp := pv1FuncCircuit_hasGates op wMid spL.2.2.1
+  have hOut := (lenPoly op).le_eval_comp pW n
+  have hLen : (lenPoly op).eval wMid = 2 := by
+    cases isLe
+    · exact show (lenPoly PV1Func.eqB).eval wMid = 2 by simp only [lenPoly, PolyBound.eval_const]
+    · exact show (lenPoly PV1Func.leB).eval wMid = 2 by simp only [lenPoly, PolyBound.eval_const]
   have h1Le : p1.eval n ≤ wMid := le_eval_maxPolyFin (fun (i : Fin 2) => lenPoly (vec2 t₁ t₂ i).toFunc) ⟨0, by decide⟩ n
   have h2Le : p2.eval n ≤ wMid := le_eval_maxPolyFin (fun (i : Fin 2) => lenPoly (vec2 t₁ t₂ i).toFunc) ⟨1, by decide⟩ n
-  let dCongr := EF0.vecLeF_congr_wide (u₁ := termOutOf spPrem.2.2.1) (v₁ := termOutOf spPrem.2.2.2.1)
-    (u₂ := argVecF (compInFOf spL) ⟨0, by decide⟩) (v₂ := argVecF (compInFOf spL) ⟨1, by decide⟩)
-    (B₁ := pB1.eval n) (B₂ := pB2.eval n)
-    (fun r _ => efSameTermToCompArg .leB _ ⟨0, by decide⟩ n spPrem.2.2.1 spL h1Le r)
-    (fun r _ => efSameTermToCompArg .leB _ ⟨1, by decide⟩ n spPrem.2.2.2.1 spL h2Le r)
-  let dCongr' := EF0.retype _ dCongr
-    (congrArg (fregeIff _) (congrArg (vecLeF _ _) (Nat.max_self wMid)))
-  let dBit0 := EF0.iffTopI (EF0.iffMPR spLeB.1 (EF0.iffMP dCongr' dPrem))
-  let hOne := oneTerm_pad n spEq.2.2.2.1
-  have hLOut : ∀ r : ℕ, vecPadF (termOutOf spEq.2.2.1) r =
-      vecPadF (outVecF (pv1FuncCircuit .leB wMid) (compInFOf spL)
-        (fun v => g (spImpl.2.1 + ctx * n + (spEq.1 + ctx * n + (spL.1.offG + v.val))))
-        (fun idx => g (spImpl.2.1 + ctx * n + (spEq.1 + ctx * n + (spL.1.offG + 2 * wMid + idx))))) r :=
-    fun r => vecPadF_eq_of_eq_pad (termOutOf spEq.2.2.1) _ spL.2.2.2 hOut r
-  let hBit : ∀ r : ℕ, r < max ((lenPoly tL.toFunc).eval n) ((lenPoly tR.toFunc).eval n) →
-      EF0 hyps' (fregeIff (vecPadF (termOutOf spEq.2.2.1) r)
-        (vecPadF (termOutOf spEq.2.2.2.1) r)) (pBit.eval n) := fun r _ =>
-    match r with
-    | 0 => EF0.le (by
-        have hA := poly_mul (poly_add (poly_max (le_refl (p1.eval n)) (le_refl (p2.eval n)))
-          (poly_const 1 n)) (poly_const (200 * coreC) n)
-        have hS : p1.eval n + p2.eval n + wMid + wMid + 1 ≤
-            (((p1.add p2).add ((PolyBound.const 2).mul pW)).add (PolyBound.const 1)).eval n := by
-          have h2w : wMid + wMid ≤ 2 * wMid := by omega
-          rw [Nat.add_assoc (p1.eval n + p2.eval n) wMid wMid]
-          exact poly_add (poly_add (poly_add (le_refl _) (le_refl _))
-            (Nat.le_trans h2w (poly_mul (poly_const 2 n) (le_refl _)))) (poly_const 1 n)
-        have hB : (p1.eval n + p2.eval n + wMid + wMid + 1) *
-            (3 * pB1.eval n + 3 * pB2.eval n + 280 * coreC + 60) ≤
-            ((((p1.add p2).add ((PolyBound.const 2).mul pW)).add (PolyBound.const 1)).mul
-              ((((PolyBound.const 3).mul pB1).add ((PolyBound.const 3).mul pB2)).add
-                (PolyBound.const (280 * coreC + 60)))).eval n := by
-          rw [Nat.add_assoc _ (280 * coreC) 60]
-          exact poly_mul hS (poly_add (poly_add (poly_mul (poly_const 3 n) (le_refl _))
-            (poly_mul (poly_const 3 n) (le_refl _))) (poly_const (280 * coreC + 60) n))
-        have hC := poly_mul (poly_add (le_refl wMid) (poly_const 1 n)) (poly_const (200 * coreC) n)
-        have htot := poly_add (poly_add hA hB) (poly_add hC (poly_const (20 * coreC + 20) n))
-        dsimp only [pBit, p1, p2, wMid, pW] at hA hB hC htot ⊢; generalize coreC = C at hA hB hC htot ⊢; omega)
-        (EF0.retype _ dBit0 (by
-          rw [hLOut 0]
-          have hO0 : vecPadF (termOutOf spEq.2.2.2.1) 0 = fregeTop := hOne.1
-          rw [hO0, vecPadF, dite_eq_left (by rw [hLen]; omega : 0 < (lenPoly (.leB : PV1Func false 2)).eval wMid)]
-          rfl))
-    | j + 1 => EF0.le (by
-        have h1 := poly_const (20 * coreC + 20) n
-        have h2 := poly_add_right (p := (pW.add (PolyBound.const 1)).mul (PolyBound.const (200 * coreC))) h1
-        dsimp only [pBit]
-        exact Nat.le_trans (by generalize coreC = C; omega : coreC ≤ 20 * coreC + 20)
-          (Nat.le_trans h2 (PolyBound.le_eval_add_right _ _ n)))
-        (EF0.retype _ (EF0.iffRefl hyps' FregeFormula.falsum) (by
-          rw [hLOut (j + 1)]
-          have hOj : vecPadF (termOutOf spEq.2.2.2.1) (j + 1) = FregeFormula.falsum := hOne.2 j
-          rw [hOj]
-          by_cases hj : j = 0
-          · subst hj
-            rw [vecPadF, dite_eq_left (by rw [hLen]; omega : 1 < (lenPoly (.leB : PV1Func false 2)).eval wMid)]
-            exact congrArg (fregeIff · FregeFormula.falsum) spLeB.2.symm
-          · rw [vecPadF_eq_falsum _ (by rw [hLen]; omega)]))
-  let dRhs : EF0 hyps' (qfOutOf spImpl.2.2.2.1) (pRhs.eval n) := EF0.le (by
-      have hm := poly_max (le_refl ((lenPoly tL.toFunc).eval n)) (le_refl ((lenPoly tR.toFunc).eval n))
-      have h1 := poly_add (poly_mul hm (poly_add (le_refl (pBit.eval n)) (poly_const (4 * coreC) n)))
-        (poly_const coreC n)
-      have h2 := poly_add (poly_mul (poly_add hm (poly_const 1 n)) (poly_const (130 * coreC) n))
-        (poly_const (coreC + 2) n)
-      have htot := poly_add h1 h2
-      dsimp only [pRhs, pM] at htot ⊢; generalize coreC = C at htot ⊢; omega)
-      (EF0.iffMPR spEq.2.2.2.2 (EF0.vecEqFormula_of_padEq hBit))
-  refine ef0_le_poly ?_ (EF0.iffMPR spImpl.2.2.2.2 (EF0.deduct dRhs))
-  have htot := poly_add (poly_mul (poly_const 5 n) (le_refl (pRhs.eval n))) (poly_const (51 * coreC + 2) n)
-  dsimp only [pTot] at htot ⊢; generalize coreC = C at htot ⊢; omega
-
-private theorem ef_pv1EqAx_leBFalse {ctx : ℕ} (t₁ t₂ : PV1Term false ctx) :
-    ∃ P : PolyBound, ∀ {M : ℕ} (n : ℕ) {hyps : List (FregeFormula M)}
-      {inF inNeg : Fin (ctx * n) → FregeFormula M} {g : ℕ → FregeFormula M},
-      HasGates hyps (qfCircuit n (.impl (.neg (.le t₁ t₂)) (.eq (.app .leB (vec2 t₁ t₂)) zeroTerm))).gates inF inNeg g →
-      Nonempty (EF0 hyps
-        (qfOutF n (.impl (.neg (.le t₁ t₂)) (.eq (.app .leB (vec2 t₁ t₂)) zeroTerm)) inF inNeg g)
-        (P.eval n)) := by
-  let tL : PV1Term false ctx := .app .leB (vec2 t₁ t₂)
-  let tR : PV1Term false ctx := zeroTerm
-  let p1 := lenPoly t₁.toFunc; let p2 := lenPoly t₂.toFunc
-  let pW := maxPolyFin fun (i : Fin 2) => lenPoly (vec2 t₁ t₂ i).toFunc
-  let pM := (lenPoly tL.toFunc).max (lenPoly tR.toFunc)
-  let pB1 := ((funcSamePoly t₁.toFunc).add (p1.mul (PolyBound.const (5 * coreC)))).add (PolyBound.const (coreC + 5))
-  let pB2 := ((funcSamePoly t₂.toFunc).add (p2.mul (PolyBound.const (5 * coreC)))).add (PolyBound.const (coreC + 5))
-  let pBit := ((((p1.max p2).add (PolyBound.const 1)).mul (PolyBound.const (200 * coreC))).add
-    ((((p1.add p2).add ((PolyBound.const 2).mul pW)).add (PolyBound.const 1)).mul
-      ((((PolyBound.const 3).mul pB1).add ((PolyBound.const 3).mul pB2)).add
-        (PolyBound.const (280 * coreC + 60))))).add
-    (((pW.add (PolyBound.const 1)).mul (PolyBound.const (200 * coreC))).add (PolyBound.const (20 * coreC + 20)))
-  let pRhs := ((pM.mul (pBit.add (PolyBound.const (4 * coreC)))).add (PolyBound.const coreC)).add
-    (((pM.add (PolyBound.const 1)).mul (PolyBound.const (130 * coreC))).add (PolyBound.const (coreC + 2)))
-  let pTot := ((PolyBound.const 5).mul pRhs).add (PolyBound.const (51 * coreC + 2))
-  refine ⟨pTot, fun {M} n {hyps inF inNeg g} hQF => ?_⟩
-  let spImpl := qfCircuit_hasGates n (.impl (.neg (.le t₁ t₂)) (.eq tL tR)) hQF
-  let lhsF := qfOutOf spImpl.2.2.1
-  let hyps' := lhsF :: hyps
-  let hSub : ∀ ψ ∈ hyps, ψ ∈ hyps' := fun _ hψ => List.mem_cons_of_mem _ hψ
-  let spNeg := qfCircuit_hasGates n (.neg (.le t₁ t₂)) (HasGates.weaken hSub spImpl.2.2.1)
-  let spPrem := qfCircuit_hasGates n (.le t₁ t₂) spNeg.2.1
-  let dPrem := EF0.mp (EF0.iffMP spNeg.2.2 (EF0.hyp hyps' lhsF List.mem_cons_self))
-    (EF0.impContra (EF0.andElimR spPrem.2.2.2.2))
-  let spEq := qfCircuit_hasGates n (.eq tL tR) (HasGates.weaken hSub spImpl.2.2.2.1)
-  let spL := pv1FuncCircuit_hasGates (.comp .leB (fun (i : Fin 2) => (vec2 t₁ t₂ i).toFunc)) n spEq.2.2.1
-  let wMid := pW.eval n
-  let spLeB := pv1FuncCircuit_hasGates .leB wMid spL.2.2.1
-  have hOut := (lenPoly (.leB : PV1Func false 2)).le_eval_comp pW n
-  have hLen : (lenPoly (.leB : PV1Func false 2)).eval wMid = 2 := by simp only [lenPoly, PolyBound.eval_const]
-  have h1Le : p1.eval n ≤ wMid := le_eval_maxPolyFin (fun (i : Fin 2) => lenPoly (vec2 t₁ t₂ i).toFunc) ⟨0, by decide⟩ n
-  have h2Le : p2.eval n ≤ wMid := le_eval_maxPolyFin (fun (i : Fin 2) => lenPoly (vec2 t₁ t₂ i).toFunc) ⟨1, by decide⟩ n
-  let dCongr := EF0.vecLeF_congr_wide (u₁ := termOutOf spPrem.2.2.1) (v₁ := termOutOf spPrem.2.2.2.1)
-    (u₂ := argVecF (compInFOf spL) ⟨0, by decide⟩) (v₂ := argVecF (compInFOf spL) ⟨1, by decide⟩)
-    (B₁ := pB1.eval n) (B₂ := pB2.eval n)
-    (fun r _ => efSameTermToCompArg .leB _ ⟨0, by decide⟩ n spPrem.2.2.1 spL h1Le r)
-    (fun r _ => efSameTermToCompArg .leB _ ⟨1, by decide⟩ n spPrem.2.2.2.1 spL h2Le r)
-  let dCongr' := EF0.retype _ dCongr
-    (congrArg (fregeIff _) (congrArg (vecLeF _ _) (Nat.max_self wMid)))
-  let dNegLe := EF0.mp dPrem (EF0.impContra (EF0.andElimR dCongr'))
-  let dBit0 := EF0.iffBotI (EF0.mp dNegLe (EF0.impContra (EF0.andElimL spLeB.1)))
-  have hLOut : ∀ r : ℕ, vecPadF (termOutOf spEq.2.2.1) r =
-      vecPadF (outVecF (pv1FuncCircuit .leB wMid) (compInFOf spL)
-        (fun v => g (spImpl.2.1 + ctx * n + (spEq.1 + ctx * n + (spL.1.offG + v.val))))
-        (fun idx => g (spImpl.2.1 + ctx * n + (spEq.1 + ctx * n + (spL.1.offG + 2 * wMid + idx))))) r :=
-    fun r => vecPadF_eq_of_eq_pad (termOutOf spEq.2.2.1) _ spL.2.2.2 hOut r
-  let hBit : ∀ r : ℕ, r < max ((lenPoly tL.toFunc).eval n) ((lenPoly tR.toFunc).eval n) →
-      EF0 hyps' (fregeIff (vecPadF (termOutOf spEq.2.2.1) r)
-        (vecPadF (termOutOf spEq.2.2.2.1) r)) (pBit.eval n) := fun r _ =>
-    match r with
-    | 0 => EF0.le (by
-        have hA := poly_mul (poly_add (poly_max (le_refl (p1.eval n)) (le_refl (p2.eval n)))
-          (poly_const 1 n)) (poly_const (200 * coreC) n)
-        have hS : p1.eval n + p2.eval n + wMid + wMid + 1 ≤
-            (((p1.add p2).add ((PolyBound.const 2).mul pW)).add (PolyBound.const 1)).eval n := by
-          have h2w : wMid + wMid ≤ 2 * wMid := by omega
-          rw [Nat.add_assoc (p1.eval n + p2.eval n) wMid wMid]
-          exact poly_add (poly_add (poly_add (le_refl _) (le_refl _))
-            (Nat.le_trans h2w (poly_mul (poly_const 2 n) (le_refl _)))) (poly_const 1 n)
-        have hB : (p1.eval n + p2.eval n + wMid + wMid + 1) *
-            (3 * pB1.eval n + 3 * pB2.eval n + 280 * coreC + 60) ≤
-            ((((p1.add p2).add ((PolyBound.const 2).mul pW)).add (PolyBound.const 1)).mul
-              ((((PolyBound.const 3).mul pB1).add ((PolyBound.const 3).mul pB2)).add
-                (PolyBound.const (280 * coreC + 60)))).eval n := by
-          rw [Nat.add_assoc _ (280 * coreC) 60]
-          exact poly_mul hS (poly_add (poly_add (poly_mul (poly_const 3 n) (le_refl _))
-            (poly_mul (poly_const 3 n) (le_refl _))) (poly_const (280 * coreC + 60) n))
-        have hC := poly_mul (poly_add (le_refl wMid) (poly_const 1 n)) (poly_const (200 * coreC) n)
-        have htot := poly_add (poly_add hA hB) (poly_add hC (poly_const (20 * coreC + 20) n))
-        dsimp only [pBit, p1, p2, wMid, pW] at hA hB hC htot ⊢; generalize coreC = C at hA hB hC htot ⊢; omega)
-        (EF0.retype _ dBit0 (by
-          rw [hLOut 0]
-          have hZ0 : vecPadF (termOutOf spEq.2.2.2.1) 0 = FregeFormula.falsum := zeroTerm_padBot n spEq.2.2.2.1 0
-          rw [hZ0, vecPadF, dite_eq_left (by rw [hLen]; omega : 0 < (lenPoly (.leB : PV1Func false 2)).eval wMid)]
-          rfl))
-    | j + 1 => EF0.le (by
-        have h1 := poly_const (20 * coreC + 20) n
-        have h2 := poly_add_right (p := (pW.add (PolyBound.const 1)).mul (PolyBound.const (200 * coreC))) h1
-        dsimp only [pBit]
-        exact Nat.le_trans (by generalize coreC = C; omega : coreC ≤ 20 * coreC + 20)
-          (Nat.le_trans h2 (PolyBound.le_eval_add_right _ _ n)))
-        (EF0.retype _ (EF0.iffRefl hyps' FregeFormula.falsum) (by
-          rw [hLOut (j + 1)]
-          have hZj : vecPadF (termOutOf spEq.2.2.2.1) (j + 1) = FregeFormula.falsum :=
-            zeroTerm_padBot n spEq.2.2.2.1 (j + 1)
-          rw [hZj]
-          by_cases hj : j = 0
-          · subst hj
-            rw [vecPadF, dite_eq_left (by rw [hLen]; omega : 1 < (lenPoly (.leB : PV1Func false 2)).eval wMid)]
-            exact congrArg (fregeIff · FregeFormula.falsum) spLeB.2.symm
-          · rw [vecPadF_eq_falsum _ (by rw [hLen]; omega)]))
-  let dRhs : EF0 hyps' (qfOutOf spImpl.2.2.2.1) (pRhs.eval n) := EF0.le (by
-      have hm := poly_max (le_refl ((lenPoly tL.toFunc).eval n)) (le_refl ((lenPoly tR.toFunc).eval n))
-      have h1 := poly_add (poly_mul hm (poly_add (le_refl (pBit.eval n)) (poly_const (4 * coreC) n)))
-        (poly_const coreC n)
-      have h2 := poly_add (poly_mul (poly_add hm (poly_const 1 n)) (poly_const (130 * coreC) n))
-        (poly_const (coreC + 2) n)
-      have htot := poly_add h1 h2
-      dsimp only [pRhs, pM] at htot ⊢; generalize coreC = C at htot ⊢; omega)
-    (EF0.iffMPR spEq.2.2.2.2 (EF0.vecEqFormula_of_padEq hBit))
-  refine ef0_le_poly ?_ (EF0.iffMPR spImpl.2.2.2.2 (EF0.deduct dRhs))
-  have htot := poly_add (poly_mul (poly_const 5 n) (le_refl (pRhs.eval n))) (poly_const (51 * coreC + 2) n)
-  dsimp only [pTot] at htot ⊢; generalize coreC = C at htot ⊢; omega
+  have hBitHi : coreC ≤ pBit.eval n := Nat.le_trans coreC_le_add20 (Nat.le_trans
+    (poly_add_right (p := (pW.add (PolyBound.const 1)).mul (PolyBound.const (cOp * coreC)))
+      (poly_const (20 * coreC + 20) n)) (PolyBound.le_eval_add_right _ _ n))
+  have htot0 := binBit_poly_le (cOp := cOp) (cB := cB) (cK := cK) (c0 := c0)
+    (p1 := p1) (p2 := p2) (pW := pW) (pB1 := pB1) (pB2 := pB2) (n := n)
+  cases isLe
+  · cases isTrue
+    · let spNeg := qfCircuit_hasGates n (.neg (.eq t₁ t₂)) (HasGates.weaken hSub spImpl.2.2.1)
+      let spPrem := qfCircuit_hasGates n (.eq t₁ t₂) spNeg.2.1
+      let dPrem := EF0.mp (EF0.iffMP spNeg.2.2 (EF0.hyp hyps' lhsF List.mem_cons_self))
+        (EF0.impContra (EF0.andElimR spPrem.2.2.2.2))
+      let dCongr := EF0.vecEqFormula_congr_wide (B₁ := pB1.eval n) (B₂ := pB2.eval n)
+        (fun r _ => efSameTermToCompArg .eqB _ ⟨0, by decide⟩ n spPrem.2.2.1 spL h1Le r)
+        (fun r _ => efSameTermToCompArg .eqB _ ⟨1, by decide⟩ n spPrem.2.2.2.1 spL h2Le r)
+      let dBit0 : EF0 hyps' _ (pBit.eval n) := EF0.le (bin0_false_le htot0)
+        (EF0.iffBotI (EF0.mp (EF0.mp dPrem (EF0.impContra (EF0.andElimR dCongr)))
+          (EF0.impContra (EF0.andElimL spOp.1))))
+      exact ef_pv1EqAx_binFinish .eqB t₁ t₂ zeroTerm (.neg (.eq t₁ t₂)) pBit n spImpl spEq spL
+        hOut hLen FregeFormula.falsum hBitHi (zeroTerm_padBot n spEq.2.2.2.1 0)
+        (fun j => zeroTerm_padBot n spEq.2.2.2.1 (j + 1)) spOp.2 dBit0
+    · let spPrem := qfCircuit_hasGates n (.eq t₁ t₂) (HasGates.weaken hSub spImpl.2.2.1)
+      let dPrem := EF0.iffMP spPrem.2.2.2.2 (EF0.hyp hyps' lhsF List.mem_cons_self)
+      let dCongr := EF0.vecEqFormula_congr_wide (B₁ := pB1.eval n) (B₂ := pB2.eval n)
+        (fun r _ => efSameTermToCompArg .eqB _ ⟨0, by decide⟩ n spPrem.2.2.1 spL h1Le r)
+        (fun r _ => efSameTermToCompArg .eqB _ ⟨1, by decide⟩ n spPrem.2.2.2.1 spL h2Le r)
+      let dBit0 : EF0 hyps' _ (pBit.eval n) := EF0.le (bin0_true_le htot0)
+        (EF0.iffTopI (EF0.iffMPR spOp.1 (EF0.iffMP dCongr dPrem)))
+      let hOne := oneTerm_pad n spEq.2.2.2.1
+      exact ef_pv1EqAx_binFinish .eqB t₁ t₂ oneTerm (.eq t₁ t₂) pBit n spImpl spEq spL
+        hOut hLen fregeTop hBitHi hOne.1 hOne.2 spOp.2 dBit0
+  · cases isTrue
+    · let spNeg := qfCircuit_hasGates n (.neg (.le t₁ t₂)) (HasGates.weaken hSub spImpl.2.2.1)
+      let spPrem := qfCircuit_hasGates n (.le t₁ t₂) spNeg.2.1
+      let dPrem := EF0.mp (EF0.iffMP spNeg.2.2 (EF0.hyp hyps' lhsF List.mem_cons_self))
+        (EF0.impContra (EF0.andElimR spPrem.2.2.2.2))
+      let dCongr := EF0.vecLeF_congr_wide (B₁ := pB1.eval n) (B₂ := pB2.eval n)
+        (fun r _ => efSameTermToCompArg .leB _ ⟨0, by decide⟩ n spPrem.2.2.1 spL h1Le r)
+        (fun r _ => efSameTermToCompArg .leB _ ⟨1, by decide⟩ n spPrem.2.2.2.1 spL h2Le r)
+      let dCongr' := EF0.retype _ dCongr (congrArg (fregeIff _) (congrArg (vecLeF _ _) (Nat.max_self wMid)))
+      let dBit0 : EF0 hyps' _ (pBit.eval n) := EF0.le (bin0_false_le htot0)
+        (EF0.iffBotI (EF0.mp (EF0.mp dPrem (EF0.impContra (EF0.andElimR dCongr')))
+          (EF0.impContra (EF0.andElimL spOp.1))))
+      exact ef_pv1EqAx_binFinish .leB t₁ t₂ zeroTerm (.neg (.le t₁ t₂)) pBit n spImpl spEq spL
+        hOut hLen FregeFormula.falsum hBitHi (zeroTerm_padBot n spEq.2.2.2.1 0)
+        (fun j => zeroTerm_padBot n spEq.2.2.2.1 (j + 1)) spOp.2 dBit0
+    · let spPrem := qfCircuit_hasGates n (.le t₁ t₂) (HasGates.weaken hSub spImpl.2.2.1)
+      let dPrem := EF0.iffMP spPrem.2.2.2.2 (EF0.hyp hyps' lhsF List.mem_cons_self)
+      let dCongr := EF0.vecLeF_congr_wide (B₁ := pB1.eval n) (B₂ := pB2.eval n)
+        (fun r _ => efSameTermToCompArg .leB _ ⟨0, by decide⟩ n spPrem.2.2.1 spL h1Le r)
+        (fun r _ => efSameTermToCompArg .leB _ ⟨1, by decide⟩ n spPrem.2.2.2.1 spL h2Le r)
+      let dCongr' := EF0.retype _ dCongr (congrArg (fregeIff _) (congrArg (vecLeF _ _) (Nat.max_self wMid)))
+      let dBit0 : EF0 hyps' _ (pBit.eval n) := EF0.le (bin0_true_le htot0)
+        (EF0.iffTopI (EF0.iffMPR spOp.1 (EF0.iffMP dCongr' dPrem)))
+      let hOne := oneTerm_pad n spEq.2.2.2.1
+      exact ef_pv1EqAx_binFinish .leB t₁ t₂ oneTerm (.le t₁ t₂) pBit n spImpl spEq spL
+        hOut hLen fregeTop hBitHi hOne.1 hOne.2 spOp.2 dBit0
 
 private theorem ef_pv1EqAx_compAx {ctx m k : ℕ} (gF : PV1Func false m)
     (hsF : Fin m → PV1Func false k) (args : Fin k → PV1Term false ctx) :
@@ -2935,7 +2865,6 @@ private theorem ef_pv1EqAx_compAx {ctx m k : ℕ} (gF : PV1Func false m)
     (fun r => by
       dsimp only [termOutOf, termOutF, tR, PV1Term.toFunc]
       exact vecPadF_eq_of_eq_pad _ _ spR1.2.2.2 hROut r)
-  refine ef0_le_poly ?_ (EF0.iffMPR spEq.2.2.2.2 dAl)
   have hmLR : max ((lenPoly tL.toFunc).eval n) ((lenPoly tR.toFunc).eval n) ≤ pM.eval n :=
     Nat.le_trans (poly_max (le_refl _) (le_refl _)) (PolyBound.le_eval_max_left _ _ n)
   have hmW : max wM1 wM2 ≤ pWm.eval n := Nat.max_le.2 ⟨hM1P, hM2P⟩
@@ -2950,9 +2879,7 @@ private theorem ef_pv1EqAx_compAx {ctx m k : ℕ} (gF : PV1Func false m)
       (poly_const coreC n)
   have h2 := poly_add (poly_mul (poly_add hmLR (poly_const 1 n)) (poly_const (130 * coreC) n))
     (poly_const (coreC + 2) n)
-  have htot := poly_add h1 h2
-  rw [Nat.add_assoc _ (5 * coreC) 5]
-  dsimp only [pTot] at htot ⊢; generalize coreC = C at htot ⊢; omega
+  exact ⟨EF0.le (add_assoc5_swap_c2 (poly_add h1 h2)) (EF0.iffMPR spEq.2.2.2.2 dAl)⟩
 
 private theorem ef_pv1EqAx_lrnBase {ctx k : ℕ} (base : PV1Func false k)
     (step0 step1 : PV1Func false (k + 2)) (bound : PV1Func false (k + 1))
@@ -3069,11 +2996,10 @@ private theorem ef_pv1EqAx_lrnBase {ctx k : ℕ} (base : PV1Func false k)
   let dTr := EF0.mp dBaseAl (EF0.mp (EF0.le hZeroP dZero) (EF0.vecEqFormula_trans hyps _ _ _))
   have hTrP : pZero.eval n + pBaseAl.eval n + (Wout + Wout + (lenPoly tR.toFunc).eval n + 1) * (420 * coreC) + 2 ≤
       pTr.eval n := by
-    have h3 : Wout + Wout + (lenPoly tR.toFunc).eval n ≤ 3 * pOut.eval n := by omega
+    have h3 : Wout + Wout + (lenPoly tR.toFunc).eval n ≤ 3 * pOut.eval n := sum3_le_mul3 hWoutP hRP
     have hsum := poly_add (Nat.le_trans h3 (poly_mul (poly_const 3 n) (le_refl _))) (poly_const 1 n)
-    have htot := poly_add (poly_add (poly_add (le_refl (pZero.eval n)) (le_refl (pBaseAl.eval n)))
+    exact poly_add (poly_add (poly_add (le_refl (pZero.eval n)) (le_refl (pBaseAl.eval n)))
       (poly_mul hsum (poly_const (420 * coreC) n))) (poly_const 2 n)
-    dsimp only [pTr] at htot ⊢; generalize coreC = C at htot ⊢; omega
   let dFinal := efAlignedVecEqCongr (b₁ := termOutOf spEq.2.2.1) (b₂ := termOutOf spEq.2.2.2.1)
     (EF0.le (Nat.le_trans (by generalize coreC = C; omega) hTrP) dTr)
     (fun r => by
@@ -3084,235 +3010,195 @@ private theorem ef_pv1EqAx_lrnBase {ctx k : ℕ} (base : PV1Func false k)
         exact (spLrn.2.2.2.1 ⟨r, hr⟩).symm
       · exact (vecPadF_eq_falsum _ (Nat.le_of_not_lt hr)).trans (vecPadF_eq_falsum _ (Nat.le_of_not_lt hr)).symm)
     (fun _ => rfl)
-  refine ef0_le_poly ?_ (EF0.iffMPR spEq.2.2.2.2 dFinal)
   have hm1 : max ((lenPoly tL.toFunc).eval n) ((lenPoly tR.toFunc).eval n) ≤ pOut.eval n :=
     Nat.max_le.2 ⟨hLP, hRP⟩
   have hm2 : max Wout ((lenPoly tR.toFunc).eval n) ≤ pOut.eval n := Nat.max_le.2 ⟨hWoutP, hRP⟩
   have hF := poly_add (poly_mul hm1 (poly_add (poly_add (le_refl (pTr.eval n))
-      (poly_mul hm2 (poly_const (5 * coreC) n))) (poly_const (5 * coreC + 5) n)))
-      (poly_const coreC n)
-  have hEqB := poly_add (poly_mul (poly_add hm1 (poly_const 1 n)) (poly_const (130 * coreC) n))
+    (poly_mul hm2 (poly_const (5 * coreC) n))) (poly_const (5 * coreC + 5) n)))
+    (poly_const coreC n)
+  have h2 := poly_add (poly_mul (poly_add hm1 (poly_const 1 n)) (poly_const (130 * coreC) n))
     (poly_const (coreC + 2) n)
-  have htot := poly_add hF hEqB
-  rw [Nat.add_assoc _ (5 * coreC) 5]
-  dsimp only [pTot, pFinal] at htot ⊢; generalize coreC = C at htot ⊢; omega
+  exact ⟨EF0.le (add_assoc5_swap_c2 (poly_add hF h2)) (EF0.iffMPR spEq.2.2.2.2 dFinal)⟩
+
+private abbrev vec3LenPoly {ctx : ℕ} (c t e : PV1Term false ctx) : Fin 3 → PolyBound :=
+  fun i => lenPoly (vec3 c t e i).toFunc
+
+private abbrev condBitPoly {ctx : ℕ} (pickTrue : Bool) (c t e : PV1Term false ctx)
+    (pNz : PolyBound) : PolyBound :=
+  let tR := if pickTrue then t else e
+  let pM := (lenPoly (condTerm c t e).toFunc).max (lenPoly tR.toFunc)
+  ((((maxPolyFin (vec3LenPoly c t e)).add (PolyBound.const 6)).mul (PolyBound.const (75 * coreC))).add pNz).add
+    (((funcSamePoly tR.toFunc).add (pM.mul (PolyBound.const (5 * coreC)))).add
+      (PolyBound.const (20 * coreC + 20)))
+
+private abbrev condCorePoly {ctx : ℕ} (pickTrue : Bool) (c t e : PV1Term false ctx)
+    (pNz : PolyBound) : PolyBound :=
+  let pM := (lenPoly (condTerm c t e).toFunc).max (lenPoly (if pickTrue then t else e).toFunc)
+  ((pM.mul ((condBitPoly pickTrue c t e pNz).add (PolyBound.const (4 * coreC)))).add (PolyBound.const coreC)).add
+    (((pM.add (PolyBound.const 1)).mul (PolyBound.const (130 * coreC))).add (PolyBound.const (coreC + 2)))
+
+private def ef_pv1EqAx_condCore {ctx M : ℕ} (pickTrue : Bool) (c t e : PV1Term false ctx)
+    (pNz : PolyBound) (n : ℕ) {hyps : List (FregeFormula M)}
+    {inF inNeg : Fin (ctx * n) → FregeFormula M} {g : ℕ → FregeFormula M}
+    (spEq : QFHasGates n (.eq (condTerm c t e) (if pickTrue then t else e)) hyps inF inNeg g)
+    (spL : PV1FuncEFSpec (.comp .cond (fun (i : Fin 3) => (vec3 c t e i).toFunc)) n hyps
+      inF (fun v => g (spEq.1 + v.val)) (fun idx => g (spEq.1 + ctx * n + idx)))
+    (dMux : EF0 hyps ((if pickTrue then id else FregeFormula.neg)
+      (vecDisjF (argVecF (compInFOf spL) ⟨0, by decide⟩)
+        ((maxPolyFin (vec3LenPoly c t e)).eval n))) (pNz.eval n)) :
+    EF0 hyps (qfOutF n (.eq (condTerm c t e) (if pickTrue then t else e)) inF inNeg g)
+      ((condCorePoly pickTrue c t e pNz).eval n) := by
+  let tL := condTerm c t e
+  let tR := if pickTrue then t else e
+  let pW := maxPolyFin (vec3LenPoly c t e)
+  let pM := (lenPoly tL.toFunc).max (lenPoly tR.toFunc)
+  let pS := funcSamePoly tR.toFunc
+  let pBit := condBitPoly pickTrue c t e pNz
+  let wMid := pW.eval n
+  let spC := pv1FuncCircuit_hasGates .cond wMid spL.2.2.1
+  have hOut := (lenPoly (.cond : PV1Func false 3)).le_eval_comp pW n
+  have hCLen : (lenPoly (.cond : PV1Func false 3)).eval wMid = wMid + 1 := by simp only [lenPoly, PolyBound.eval_id]
+  have hRLen : (lenPoly tR.toFunc).eval n ≤ wMid := by
+    cases pickTrue
+    · exact le_eval_maxPolyFin (vec3LenPoly c t e) ⟨2, by decide⟩ n
+    · exact le_eval_maxPolyFin (vec3LenPoly c t e) ⟨1, by decide⟩ n
+  let hs0 := argVecF (compInFOf spL) ⟨0, by decide⟩
+  refine ef_pv1EqAx_finishEq tL tR pBit n spEq (fun r _ => ?_)
+  have hOuter := vecPadF_eq_of_eq_pad (termOutOf spEq.2.2.1) _ spL.2.2.2 hOut r
+  have hRSameP : pS.eval n + max ((lenPoly tR.toFunc).eval n) ((lenPoly tR.toFunc).eval n) *
+        (5 * coreC) + 20 * coreC + 20 ≤
+      ((pS.add (pM.mul (PolyBound.const (5 * coreC)))).add (PolyBound.const (20 * coreC + 20))).eval n := by
+    rw [Nat.max_self]
+    have h1 := poly_add (poly_add (le_refl (pS.eval n))
+      (poly_mul (PolyBound.le_eval_max_right (lenPoly tL.toFunc) (lenPoly tR.toFunc) n)
+        (poly_const (5 * coreC) n))) (poly_const (20 * coreC + 20) n)
+    dsimp only [pM]; generalize coreC = C at h1 ⊢; omega
+  by_cases hr : r < wMid
+  · have hrC : r < (lenPoly (.cond : PV1Func false 3)).eval wMid := by rw [hCLen]; omega
+    have hA := poly_mul (poly_add (le_refl wMid) (poly_const 6 n)) (poly_const (75 * coreC) n)
+    have htot := poly_add (poly_add hA (le_refl (pNz.eval n)))
+      (le_refl (((pS.add (pM.mul (PolyBound.const (5 * coreC)))).add (PolyBound.const (20 * coreC + 20))).eval n))
+    cases pickTrue
+    · let d1 : EF0 hyps (fregeIff (vecPadF (termOutOf spEq.2.2.1) r) (muxF (vecDisjF hs0 wMid)
+          (argVecF (compInFOf spL) ⟨1, by decide⟩ ⟨r, hr⟩) (vecPadF (termOutOf (spL.2.1 ⟨2, by decide⟩)) r)))
+          ((wMid + 6) * (75 * coreC)) :=
+        EF0.retype _ (spC ⟨r, hrC⟩) (by
+          rw [hOuter, vecPadF, dite_eq_left hrC, dite_eq_left hr]
+          exact congrArg (fregeIff _) (congrArg (muxF (vecDisjF hs0 wMid) _) (by
+            dsimp only [compInFOf, termOutOf, termOutF]; rw [argVecF_packVecsF])))
+      let hRSame := EF0.vecEqFormula_to_padEq
+        (ef_func_same_inputs e.toFunc n (spL.2.1 ⟨2, by decide⟩) spEq.2.2.2.1) r
+      refine EF0.le ?_ (EF0.iffTrans (EF0.iffTrans d1 (EF0.muxFalse _ _ dMux)) hRSame)
+      dsimp only [pBit, condBitPoly, pS, wMid, pW, vec3LenPoly, tL, tR, pM] at hRSameP hA htot ⊢
+      simp only [Bool.false_eq_true, ↓reduceIte] at hRSameP htot ⊢
+      generalize coreC = C at hRSameP hA htot ⊢; omega
+    · let d1 : EF0 hyps (fregeIff (vecPadF (termOutOf spEq.2.2.1) r) (muxF (vecDisjF hs0 wMid)
+          (vecPadF (termOutOf (spL.2.1 ⟨1, by decide⟩)) r) (argVecF (compInFOf spL) ⟨2, by decide⟩ ⟨r, hr⟩)))
+          ((wMid + 6) * (75 * coreC)) :=
+        EF0.retype _ (spC ⟨r, hrC⟩) (by
+          rw [hOuter, vecPadF, dite_eq_left hrC, dite_eq_left hr]
+          exact congrArg (fregeIff _) (congrArg (fun z => muxF (vecDisjF hs0 wMid) z _) (by
+            dsimp only [compInFOf, termOutOf, termOutF]; rw [argVecF_packVecsF])))
+      let hRSame := EF0.vecEqFormula_to_padEq
+        (ef_func_same_inputs t.toFunc n (spL.2.1 ⟨1, by decide⟩) spEq.2.2.2.1) r
+      refine EF0.le ?_ (EF0.iffTrans (EF0.iffTrans d1 (EF0.muxTrue _ _ dMux)) hRSame)
+      dsimp only [pBit, condBitPoly, pS, wMid, pW, vec3LenPoly, tL, tR, pM] at hRSameP hA htot ⊢
+      simp only [↓reduceIte] at hRSameP htot ⊢
+      generalize coreC = C at hRSameP hA htot ⊢; omega
+  · have hgeR : (lenPoly tR.toFunc).eval n ≤ r := Nat.le_trans hRLen (Nat.le_of_not_lt hr)
+    by_cases hrC : r < (lenPoly (.cond : PV1Func false 3)).eval wMid
+    · exact EF0.le (poly_add_left (poly_add_left (poly_mul (poly_add (le_refl wMid) (poly_const 6 n))
+          (poly_const (75 * coreC) n)))) (EF0.retype _ (spC ⟨r, hrC⟩) (congrArg₂ fregeIff
+          (by rw [hOuter]; dsimp only [vecPadF]; rw [dite_eq_left hrC])
+          ((dite_eq_right hr).trans (vecPadF_eq_falsum _ hgeR).symm)))
+    · exact EF0.le (Nat.le_trans coreC_le_add20 (poly_add_right (poly_add_right (poly_const (20 * coreC + 20) n))))
+        (EF0.retype _ (EF0.iffRefl hyps FregeFormula.falsum) (congrArg₂ fregeIff
+          (hOuter.trans (vecPadF_eq_falsum _ (Nat.le_of_not_lt hrC))).symm (vecPadF_eq_falsum _ hgeR).symm))
 
 private theorem ef_pv1EqAx_condZero {ctx : ℕ} (t e : PV1Term false ctx) :
     ∃ P : PolyBound, ∀ {M : ℕ} (n : ℕ) {hyps : List (FregeFormula M)}
       {inF inNeg : Fin (ctx * n) → FregeFormula M} {g : ℕ → FregeFormula M},
       HasGates hyps (qfCircuit n (.eq (condTerm zeroTerm t e) e)).gates inF inNeg g →
       Nonempty (EF0 hyps (qfOutF n (.eq (condTerm zeroTerm t e) e) inF inNeg g) (P.eval n)) := by
-  let tL : PV1Term false ctx := condTerm zeroTerm t e
-  let pW := maxPolyFin fun (i : Fin 3) =>
-    lenPoly (vec3 (zeroTerm (b := false) (ctx := ctx)) t e i).toFunc
-  let pM := (lenPoly tL.toFunc).max (lenPoly e.toFunc)
-  let pS := funcSamePoly e.toFunc
-  let pBit := (((pW.add (PolyBound.const 6)).mul (PolyBound.const (75 * coreC))).add
-    ((pW.add (PolyBound.const 1)).mul (PolyBound.const (96 * coreC + 15)))).add
-    ((pS.add (pM.mul (PolyBound.const (5 * coreC)))).add (PolyBound.const (20 * coreC + 20)))
-  let pTot := ((pM.mul (pBit.add (PolyBound.const (4 * coreC)))).add (PolyBound.const coreC)).add
-    (((pM.add (PolyBound.const 1)).mul (PolyBound.const (130 * coreC))).add
-      (PolyBound.const (coreC + 2)))
-  refine ⟨pTot, fun {M} n {hyps inF inNeg g} hQF => ?_⟩
-  let spEq := qfCircuit_hasGates n (.eq tL e) hQF
-  let spL := pv1FuncCircuit_hasGates
-    (.comp .cond (fun (i : Fin 3) => (vec3 zeroTerm t e i).toFunc)) n spEq.2.2.1
-  let wMid := pW.eval n
-  let spC := pv1FuncCircuit_hasGates .cond wMid spL.2.2.1
-  have hOut := (lenPoly (.cond : PV1Func false 3)).le_eval_comp pW n
-  have hCLen : (lenPoly (.cond : PV1Func false 3)).eval wMid = wMid + 1 := by
-    simp only [lenPoly, PolyBound.eval_id]
-  have hzLen : (lenPoly (zeroTerm (b := false) (ctx := ctx)).toFunc).eval n ≤ wMid :=
-    le_eval_maxPolyFin (fun (i : Fin 3) => lenPoly (vec3 zeroTerm t e i).toFunc) ⟨0, by decide⟩ n
-  have heLen : (lenPoly e.toFunc).eval n ≤ wMid :=
-    le_eval_maxPolyFin (fun (i : Fin 3) => lenPoly (vec3 zeroTerm t e i).toFunc) ⟨2, by decide⟩ n
-  let hs0 := argVecF (compInFOf spL) ⟨0, by decide⟩
-  have h0Bot : ∀ r : ℕ, vecPadF hs0 r = FregeFormula.falsum := fun r => by
-    dsimp only [hs0, compInFOf]
-    rw [argVecF_packVecsF_fun]
+  let pW := maxPolyFin (vec3LenPoly (zeroTerm (b := false) (ctx := ctx)) t e)
+  let pNz := ((pW.add (PolyBound.const 1)).mul (PolyBound.const (96 * coreC + 15))).add (PolyBound.const (coreC + 1))
+  refine ⟨condCorePoly false zeroTerm t e pNz, fun {M} n {hyps inF inNeg g} hQF => ?_⟩
+  let spEq := qfCircuit_hasGates n (.eq (condTerm zeroTerm t e) e) hQF
+  let spL := pv1FuncCircuit_hasGates (.comp .cond (fun (i : Fin 3) => (vec3 zeroTerm t e i).toFunc)) n spEq.2.2.1
+  have hzLen : (lenPoly (zeroTerm (b := false) (ctx := ctx)).toFunc).eval n ≤ pW.eval n :=
+    le_eval_maxPolyFin (vec3LenPoly _ t e) ⟨0, by decide⟩ n
+  let dDisj0 := efVecDisjF_of_allBot (hyps := hyps) (argVecF (compInFOf spL) ⟨0, by decide⟩) fun r => by
+    dsimp only [compInFOf]; rw [argVecF_packVecsF_fun]
     exact (vecPadF_trunc _ hzLen r).trans (zeroTerm_padBot n (spL.2.1 ⟨0, by decide⟩) r)
-  let dDisj0 := efVecDisjF_of_allBot (hyps := hyps) hs0 h0Bot
-  let dSameE := ef_func_same_inputs e.toFunc n (spL.2.1 ⟨2, by decide⟩) spEq.2.2.2.1
-  let hBit : ∀ r : ℕ, r < max ((lenPoly tL.toFunc).eval n) ((lenPoly e.toFunc).eval n) →
-      EF0 hyps (fregeIff (vecPadF (termOutOf spEq.2.2.1) r)
-        (vecPadF (termOutOf spEq.2.2.2.1) r)) (pBit.eval n) := fun r _ => by
-    have hOuter := vecPadF_eq_of_eq_pad (termOutOf spEq.2.2.1) _ spL.2.2.2 hOut r
-    have hESame := EF0.vecEqFormula_to_padEq dSameE r
-    have hESameP : pS.eval n + max ((lenPoly e.toFunc).eval n) ((lenPoly e.toFunc).eval n) *
-          (5 * coreC) + 20 * coreC + 20 ≤
-        ((pS.add (pM.mul (PolyBound.const (5 * coreC)))).add
-          (PolyBound.const (20 * coreC + 20))).eval n := by
-      rw [Nat.max_self]
-      have h1 := poly_add (poly_add (le_refl (pS.eval n))
-        (poly_mul (PolyBound.le_eval_max_right (lenPoly tL.toFunc) (lenPoly e.toFunc) n)
-          (poly_const (5 * coreC) n))) (poly_const (20 * coreC + 20) n)
-      dsimp only [pM]; generalize coreC = C at h1 ⊢; omega
-    by_cases hr : r < wMid
-    · have hrC : r < (lenPoly (.cond : PV1Func false 3)).eval wMid := by rw [hCLen]; omega
-      let d1 : EF0 hyps (fregeIff (vecPadF (termOutOf spEq.2.2.1) r)
-          (muxF (vecDisjF hs0 wMid) (argVecF (compInFOf spL) ⟨1, by decide⟩ ⟨r, hr⟩)
-            (vecPadF (termOutOf (spL.2.1 ⟨2, by decide⟩)) r)))
-          ((wMid + 6) * (75 * coreC)) :=
-        EF0.retype _ (spC ⟨r, hrC⟩) (by
-          rw [hOuter, vecPadF, dite_eq_left hrC, dite_eq_left hr]
-          exact congrArg (fregeIff _) (congrArg (muxF (vecDisjF hs0 wMid) _) (by
-            dsimp only [compInFOf, termOutOf, termOutF]; rw [argVecF_packVecsF])))
-      let d2 := EF0.iffTrans d1 (EF0.muxFalse _ _ dDisj0)
-      let d3 := EF0.iffTrans d2 hESame
-      refine EF0.le ?_ d3
-      have hA := poly_mul (poly_add (le_refl wMid) (poly_const 6 n)) (poly_const (75 * coreC) n)
-      have hB := poly_mul (poly_add (le_refl wMid) (poly_const 1 n))
-        (poly_const (96 * coreC + 15) n)
-      have htot2 := poly_add (poly_add hA hB)
-        (le_refl (((pS.add (pM.mul (PolyBound.const (5 * coreC)))).add
-          (PolyBound.const (20 * coreC + 20))).eval n))
-      dsimp only [pBit, pS, wMid, pW] at hESameP hA hB htot2 ⊢
-      generalize coreC = C at hESameP hA hB htot2 ⊢; omega
-    · have hge : wMid ≤ r := Nat.le_of_not_lt hr
-      have hgeE : (lenPoly e.toFunc).eval n ≤ r := Nat.le_trans heLen hge
-      by_cases hrC : r < (lenPoly (.cond : PV1Func false 3)).eval wMid
-      · have d1 : EF0 hyps (fregeIff (vecPadF (termOutOf spEq.2.2.1) r)
-            (vecPadF (termOutOf spEq.2.2.2.1) r)) ((wMid + 6) * (75 * coreC)) :=
-          EF0.retype _ (spC ⟨r, hrC⟩) (by
-            rw [hOuter, vecPadF, dite_eq_left hrC, dite_eq_right hr, vecPadF_eq_falsum _ hgeE])
-        refine EF0.le ?_ d1
-        have hA := poly_mul (poly_add (le_refl wMid) (poly_const 6 n))
-          (poly_const (75 * coreC) n)
-        exact poly_add_left (poly_add_left hA)
-      · refine EF0.le ?_ (EF0.retype _ (EF0.iffRefl hyps FregeFormula.falsum) (by
-          rw [hOuter, vecPadF_eq_falsum _ (Nat.le_of_not_lt hrC),
-            vecPadF_eq_falsum _ hgeE]))
-        have h1 := poly_const (20 * coreC + 20) n
-        have h2 := poly_add_right (p := pS.add (pM.mul (PolyBound.const (5 * coreC)))) h1
-        have h3 := poly_add_right
-          (p := ((pW.add (PolyBound.const 6)).mul (PolyBound.const (75 * coreC))).add
-            ((pW.add (PolyBound.const 1)).mul (PolyBound.const (96 * coreC + 15)))) h2
-        dsimp only [pBit] at h3 ⊢; generalize coreC = C at h3 ⊢; omega
-  refine ef0_le_poly ?_ (EF0.iffMPR spEq.2.2.2.2 (EF0.vecEqFormula_of_padEq hBit))
-  have hm := poly_max (le_refl ((lenPoly tL.toFunc).eval n))
-    (le_refl ((lenPoly e.toFunc).eval n))
-  have h1 := poly_add (poly_mul hm (poly_add (le_refl (pBit.eval n)) (poly_const (4 * coreC) n)))
-    (poly_const coreC n)
-  have h2 := poly_add (poly_mul (poly_add hm (poly_const 1 n)) (poly_const (130 * coreC) n))
-    (poly_const (coreC + 2) n)
-  have htot := poly_add h1 h2
-  dsimp only [pTot, pM] at htot ⊢; generalize coreC = C at htot ⊢; omega
+  have hNzP : (pW.eval n + 1) * (96 * coreC + 15) + coreC + 1 ≤ pNz.eval n := by
+    rw [Nat.add_assoc _ coreC 1]
+    exact poly_add (poly_mul (poly_add (le_refl _) (poly_const 1 n)) (poly_const (96 * coreC + 15) n))
+      (poly_const (coreC + 1) n)
+  exact ⟨ef_pv1EqAx_condCore false zeroTerm t e pNz n spEq spL (EF0.le hNzP dDisj0)⟩
 
 private theorem ef_pv1EqAx_condNz {ctx : ℕ} (c t e : PV1Term false ctx) :
     ∃ P : PolyBound, ∀ {M : ℕ} (n : ℕ) {hyps : List (FregeFormula M)}
       {inF inNeg : Fin (ctx * n) → FregeFormula M} {g : ℕ → FregeFormula M},
-      HasGates hyps (qfCircuit n (.impl (.neg (.eq c zeroTerm))
-        (.eq (condTerm c t e) t))).gates inF inNeg g →
+      HasGates hyps (qfCircuit n (.impl (.neg (.eq c zeroTerm)) (.eq (condTerm c t e) t))).gates inF inNeg g →
       Nonempty (EF0 hyps (qfOutF n (.impl (.neg (.eq c zeroTerm))
         (.eq (condTerm c t e) t)) inF inNeg g) (P.eval n)) := by
-  let tL : PV1Term false ctx := condTerm c t e
-  let pLc := lenPoly c.toFunc
-  let pW := maxPolyFin fun (i : Fin 3) => lenPoly (vec3 c t e i).toFunc
-  let pM := (lenPoly tL.toFunc).max (lenPoly t.toFunc)
-  let pSc := funcSamePoly c.toFunc
-  let pSt := funcSamePoly t.toFunc
-  let pCbit := (pSc.add (pLc.mul (PolyBound.const (5 * coreC)))).add (PolyBound.const (coreC + 5))
+  let pW := maxPolyFin (vec3LenPoly c t e)
+  let pCbit := ((funcSamePoly c.toFunc).add ((lenPoly c.toFunc).mul (PolyBound.const (5 * coreC)))).add
+    (PolyBound.const (coreC + 5))
   obtain ⟨pNzC, hNzCEx⟩ := efNzTerm_to_vecDisjF c pW pCbit
-  let pBit := (((pW.add (PolyBound.const 6)).mul (PolyBound.const (75 * coreC))).add pNzC).add
-    ((pSt.add (pM.mul (PolyBound.const (5 * coreC)))).add (PolyBound.const (20 * coreC + 20)))
-  let pRhs := ((pM.mul (pBit.add (PolyBound.const (4 * coreC)))).add (PolyBound.const coreC)).add
-    (((pM.add (PolyBound.const 1)).mul (PolyBound.const (130 * coreC))).add
-      (PolyBound.const (coreC + 2)))
-  let pTot := ((PolyBound.const 5).mul pRhs).add (PolyBound.const (51 * coreC + 2))
+  let pTot := ((PolyBound.const 5).mul (condCorePoly true c t e pNzC)).add (PolyBound.const (51 * coreC + 2))
   refine ⟨pTot, fun {M} n {hyps inF inNeg g} hQF => ?_⟩
-  let spImpl := qfCircuit_hasGates n (.impl (.neg (.eq c zeroTerm)) (.eq tL t)) hQF
+  let spImpl := qfCircuit_hasGates n (.impl (.neg (.eq c zeroTerm)) (.eq (condTerm c t e) t)) hQF
   let lhsF := qfOutOf spImpl.2.2.1
   let hyps' := lhsF :: hyps
   let hSub : ∀ ψ ∈ hyps, ψ ∈ hyps' := fun _ hψ => List.mem_cons_of_mem _ hψ
   let hNegG := HasGates.weaken hSub spImpl.2.2.1
   let spNeg := qfCircuit_hasGates n (.neg (.eq c zeroTerm)) hNegG
   let spEqZ := qfCircuit_hasGates n (.eq c zeroTerm) spNeg.2.1
-  let spEq := qfCircuit_hasGates n (.eq tL t) (HasGates.weaken hSub spImpl.2.2.2.1)
-  let spL := pv1FuncCircuit_hasGates
-    (.comp .cond (fun (i : Fin 3) => (vec3 c t e i).toFunc)) n spEq.2.2.1
-  let wMid := pW.eval n
-  let spC := pv1FuncCircuit_hasGates .cond wMid spL.2.2.1
-  have hOut := (lenPoly (.cond : PV1Func false 3)).le_eval_comp pW n
-  have hCLen : (lenPoly (.cond : PV1Func false 3)).eval wMid = wMid + 1 := by
-    simp only [lenPoly, PolyBound.eval_id]
-  have hcLen : (lenPoly c.toFunc).eval n ≤ wMid :=
-    le_eval_maxPolyFin (fun (i : Fin 3) => lenPoly (vec3 c t e i).toFunc) ⟨0, by decide⟩ n
-  have htLen : (lenPoly t.toFunc).eval n ≤ wMid :=
-    le_eval_maxPolyFin (fun (i : Fin 3) => lenPoly (vec3 c t e i).toFunc) ⟨1, by decide⟩ n
-  let hs0 := argVecF (compInFOf spL) ⟨0, by decide⟩
-  obtain ⟨dNzC⟩ := hNzCEx n hs0 hNegG (le_refl _)
-    (EF0.hyp hyps' lhsF List.mem_cons_self) (by have hc := coreC_ge; omega) fun r =>
+  let spEq := qfCircuit_hasGates n (.eq (condTerm c t e) t) (HasGates.weaken hSub spImpl.2.2.2.1)
+  let spL := pv1FuncCircuit_hasGates (.comp .cond (fun (i : Fin 3) => (vec3 c t e i).toFunc)) n spEq.2.2.1
+  have hcLen : (lenPoly c.toFunc).eval n ≤ pW.eval n :=
+    le_eval_maxPolyFin (vec3LenPoly c t e) ⟨0, by decide⟩ n
+  obtain ⟨dNzC⟩ := hNzCEx n (argVecF (compInFOf spL) ⟨0, by decide⟩) hNegG (le_refl _)
+    (EF0.hyp hyps' lhsF List.mem_cons_self) one_le_5coreC fun r =>
       efSameTermToCompArg .cond _ ⟨0, by decide⟩ n spEqZ.2.2.1 spL hcLen r
-  let dSameT := ef_func_same_inputs t.toFunc n (spL.2.1 ⟨1, by decide⟩) spEq.2.2.2.1
-  let hBit : ∀ r : ℕ, r < max ((lenPoly tL.toFunc).eval n) ((lenPoly t.toFunc).eval n) →
-      EF0 hyps' (fregeIff (vecPadF (termOutOf spEq.2.2.1) r)
-        (vecPadF (termOutOf spEq.2.2.2.1) r)) (pBit.eval n) := fun r _ => by
-    have hOuter := vecPadF_eq_of_eq_pad (termOutOf spEq.2.2.1) _ spL.2.2.2 hOut r
-    have hTSame := EF0.vecEqFormula_to_padEq dSameT r
-    have hTSameP : pSt.eval n + max ((lenPoly t.toFunc).eval n) ((lenPoly t.toFunc).eval n) *
-          (5 * coreC) + 20 * coreC + 20 ≤
-        ((pSt.add (pM.mul (PolyBound.const (5 * coreC)))).add
-          (PolyBound.const (20 * coreC + 20))).eval n := by
-      rw [Nat.max_self]
-      have h1 := poly_add (poly_add (le_refl (pSt.eval n))
-        (poly_mul (PolyBound.le_eval_max_right (lenPoly tL.toFunc) (lenPoly t.toFunc) n)
-          (poly_const (5 * coreC) n))) (poly_const (20 * coreC + 20) n)
-      dsimp only [pM]; generalize coreC = C at h1 ⊢; omega
-    by_cases hr : r < wMid
-    · have hrC : r < (lenPoly (.cond : PV1Func false 3)).eval wMid := by rw [hCLen]; omega
-      let d1 : EF0 hyps' (fregeIff (vecPadF (termOutOf spEq.2.2.1) r)
-          (muxF (vecDisjF hs0 wMid) (vecPadF (termOutOf (spL.2.1 ⟨1, by decide⟩)) r)
-            (argVecF (compInFOf spL) ⟨2, by decide⟩ ⟨r, hr⟩)))
-          ((wMid + 6) * (75 * coreC)) :=
-        EF0.retype _ (spC ⟨r, hrC⟩) (congrArg₂ fregeIff
-          (by rw [hOuter]; dsimp only [vecPadF]; rw [dite_eq_left hrC])
-          (by
-            rw [dite_eq_left hr]
-            exact congrArg (fun x => muxF (vecDisjF hs0 wMid) x
-              (argVecF (compInFOf spL) ⟨2, by decide⟩ ⟨r, hr⟩)) (by
-                dsimp only [compInFOf, termOutOf, termOutF]; rw [argVecF_packVecsF])))
-      let d3 := EF0.iffTrans (EF0.iffTrans d1 (EF0.muxTrue _ _ dNzC)) hTSame
-      refine EF0.le ?_ d3
-      have hA := poly_mul (poly_add (le_refl wMid) (poly_const 6 n)) (poly_const (75 * coreC) n)
-      have htot := poly_add (poly_add hA (le_refl (pNzC.eval n)))
-        (le_refl (((pSt.add (pM.mul (PolyBound.const (5 * coreC)))).add
-          (PolyBound.const (20 * coreC + 20))).eval n))
-      dsimp only [pBit, pSt] at hTSameP htot ⊢; generalize coreC = C at hTSameP hA htot ⊢; omega
-    · have hge : wMid ≤ r := Nat.le_of_not_lt hr
-      have hgeT : (lenPoly t.toFunc).eval n ≤ r := Nat.le_trans htLen hge
-      by_cases hrC : r < (lenPoly (.cond : PV1Func false 3)).eval wMid
-      · let d1 : EF0 hyps' (fregeIff (vecPadF (termOutOf spEq.2.2.1) r)
-            (vecPadF (termOutOf spEq.2.2.2.1) r)) ((wMid + 6) * (75 * coreC)) :=
-          EF0.retype _ (spC ⟨r, hrC⟩) (congrArg₂ fregeIff
-            (by rw [hOuter]; dsimp only [vecPadF]; rw [dite_eq_left hrC])
-            ((dite_eq_right hr).trans (vecPadF_eq_falsum _ hgeT).symm))
-        refine EF0.le ?_ d1
-        exact poly_add_left (poly_add_left (poly_mul (poly_add (le_refl wMid) (poly_const 6 n))
-          (poly_const (75 * coreC) n)))
-      · refine EF0.le ?_ (EF0.retype _ (EF0.iffRefl hyps' FregeFormula.falsum)
-          (congrArg₂ fregeIff
-            (hOuter.trans (vecPadF_eq_falsum _ (Nat.le_of_not_lt hrC))).symm
-            (vecPadF_eq_falsum _ hgeT).symm))
-        have h1 := poly_const (20 * coreC + 20) n
-        have h2 := poly_add_right (p := pSt.add (pM.mul (PolyBound.const (5 * coreC)))) h1
-        have h3 := poly_add_right
-          (p := ((pW.add (PolyBound.const 6)).mul (PolyBound.const (75 * coreC))).add pNzC) h2
-        dsimp only [pBit] at h3 ⊢; generalize coreC = C at h3 ⊢; omega
-  let dRhs : EF0 hyps' (qfOutOf spImpl.2.2.2.1) (pRhs.eval n) :=
-    EF0.le (by
-      have hm := poly_max (le_refl ((lenPoly tL.toFunc).eval n))
-        (le_refl ((lenPoly t.toFunc).eval n))
-      have h1 := poly_add (poly_mul hm (poly_add (le_refl (pBit.eval n))
-        (poly_const (4 * coreC) n))) (poly_const coreC n)
-      have h2 := poly_add (poly_mul (poly_add hm (poly_const 1 n)) (poly_const (130 * coreC) n))
-        (poly_const (coreC + 2) n)
-      have htot := poly_add h1 h2
-      dsimp only [pRhs, pM] at htot ⊢; generalize coreC = C at htot ⊢; omega)
-      (EF0.iffMPR spEq.2.2.2.2 (EF0.vecEqFormula_of_padEq hBit))
-  refine ef0_le_poly ?_ (EF0.iffMPR spImpl.2.2.2.2 (EF0.deduct dRhs))
-  have htot := poly_add (poly_mul (poly_const 5 n) (le_refl (pRhs.eval n)))
-    (poly_const (51 * coreC + 2) n)
-  dsimp only [pTot] at htot ⊢; generalize coreC = C at htot ⊢; omega
+  exact ⟨ef0_impl_deduct spImpl.2.2.2.2 (ef_pv1EqAx_condCore true c t e pNzC n spEq spL dNzC)
+    (poly_add (poly_mul (poly_const 5 n) (le_refl _)) (poly_const (51 * coreC + 2) n))⟩
+
+private theorem ef_pv1EqAx_halfSucc {ctx : ℕ} (sF : PV1Func false 1) (t : PV1Term false ctx)
+    (hPad : ∀ {M : ℕ} (n : ℕ) {hyps : List (FregeFormula M)} {inF inNeg : Fin (ctx * n) → FregeFormula M}
+      {g : ℕ → FregeFormula M}
+      (h : HasGates hyps (pv1FuncCircuit (PV1Term.app sF (fun _ : Fin 1 => t)).toFunc n).gates inF inNeg g),
+      let sp := pv1FuncCircuit_hasGates (.comp sF (fun _ : Fin 1 => t.toFunc)) n h
+      ∀ r : ℕ, vecPadF (termOutF (PV1Term.app sF (fun _ : Fin 1 => t)) n inF inNeg g) (r + 1) =
+        vecPadF (termOutF t n inF (fun v => g (sp.1.offH ⟨0, Nat.one_pos⟩ + v.val))
+          (fun idx => g (sp.1.offH ⟨0, Nat.one_pos⟩ + ctx * n + idx))) r) :
+    let sT : PV1Term false ctx := .app sF (fun _ : Fin 1 => t)
+    ∃ P : PolyBound, ∀ {M : ℕ} (n : ℕ) {hyps : List (FregeFormula M)}
+      {inF inNeg : Fin (ctx * n) → FregeFormula M} {g : ℕ → FregeFormula M},
+      HasGates hyps (qfCircuit n (.eq (halfTerm sT) t)).gates inF inNeg g →
+      Nonempty (EF0 hyps (qfOutF n (.eq (halfTerm sT) t) inF inNeg g) (P.eval n)) := by
+  intro sT
+  let tL : PV1Term false ctx := halfTerm sT
+  let pM := (lenPoly tL.toFunc).max (lenPoly t.toFunc)
+  let pS := funcSamePoly t.toFunc
+  let pTot := ((pM.mul ((pS.add (pM.mul (PolyBound.const (5 * coreC)))).add
+    (PolyBound.const (5 * coreC + 5)))).add (PolyBound.const coreC)).add
+    (((pM.add (PolyBound.const 1)).mul (PolyBound.const (130 * coreC))).add (PolyBound.const (coreC + 2)))
+  refine ⟨pTot, fun {M} n {hyps inF inNeg g} hQF => ?_⟩
+  let spEq := qfCircuit_hasGates n (.eq tL t) hQF
+  let spH := pv1FuncCircuit_hasGates (.comp .half (fun _ : Fin 1 => sT.toFunc)) n spEq.2.2.1
+  let spS := pv1FuncCircuit_hasGates (.comp sF (fun _ : Fin 1 => t.toFunc)) n (spH.2.1 ⟨0, Nat.one_pos⟩)
+  let hHp := halfTerm_pad n sT spEq.2.2.1
+  let dSame := ef_func_same_inputs t.toFunc n (spS.2.1 ⟨0, Nat.one_pos⟩) spEq.2.2.2.1
+  let dAl := efAlignedVecEqCongr (b₁ := termOutOf spEq.2.2.1) (b₂ := termOutOf spEq.2.2.2.1)
+    dSame (fun r => by dsimp only [termOutOf]; rw [hHp r, hPad n (spH.2.1 ⟨0, Nat.one_pos⟩) r]; rfl) (fun _ => rfl)
+  have hm := poly_max (le_refl ((lenPoly tL.toFunc).eval n)) (le_refl ((lenPoly t.toFunc).eval n))
+  have hri : (lenPoly t.toFunc).eval n ≤ pM.eval n := PolyBound.le_eval_max_right _ _ n
+  have h1 := poly_add (poly_mul hm (poly_add (poly_add (le_refl (pS.eval n))
+    (poly_mul hri (poly_const (5 * coreC) n))) (poly_const (5 * coreC + 5) n))) (poly_const coreC n)
+  have h2 := poly_add (poly_mul (poly_add hm (poly_const 1 n)) (poly_const (130 * coreC) n)) (poly_const (coreC + 2) n)
+  exact ⟨EF0.le (by rw [Nat.max_self]; exact add_assoc5_swap_c2 (poly_add h1 h2)) (EF0.iffMPR spEq.2.2.2.2 dAl)⟩
 
 /-- **Uniform Polynomial-Size `EF0` Proofs of All 14 Pure `PV₁` Defining Equations
 (`ef_pv1EqAx`, `[propext, Quot.sound]`):**
@@ -3350,16 +3236,12 @@ theorem ef_pv1EqAx {ctx : ℕ} {φ : PV1QFFormula false ctx} (hax : PV1EqAx fals
         (v := termOutOf spEq.2.2.2.1) (B := coreC) (fun r _ =>
           EF0.retype _ (EF0.iffRefl hyps FregeFormula.falsum)
             (by rw [hLBot r]; exact congrArg (fregeIff _) (zeroTerm_padBot n spEq.2.2.2.1 r).symm))
-      refine ef0_le_poly ?_ (EF0.iffMPR spEq.2.2.2.2 dVec)
-      have hm := poly_max (le_refl ((lenPoly tL.toFunc).eval n))
-        (le_refl ((lenPoly tR.toFunc).eval n))
+      have hm := poly_max (le_refl ((lenPoly tL.toFunc).eval n)) (le_refl ((lenPoly tR.toFunc).eval n))
       have h1 := poly_add (poly_mul hm (poly_const (5 * coreC) n)) (poly_const coreC n)
       have h2 := poly_add (poly_mul (poly_add hm (poly_const 1 n)) (poly_const (130 * coreC) n))
         (poly_const (coreC + 2) n)
-      have htot := poly_add h1 h2
-      dsimp only [pTot, pM] at htot ⊢
-      have e5 : coreC + 4 * coreC = 5 * coreC := by omega
-      rw [e5]; generalize coreC = C at htot ⊢; omega
+      exact ⟨EF0.le (add_swap_c2_le (poly_add (Nat.le_trans (mul_coreC5_le (le_refl _)) h1) h2))
+        (EF0.iffMPR spEq.2.2.2.2 dVec)⟩
   | projAx i args =>
       rename_i k
       let tL : PV1Term false ctx := .app (.proj i) args
@@ -3391,89 +3273,24 @@ theorem ef_pv1EqAx {ctx : ℕ} {φ : PV1QFFormula false ctx} (hax : PV1EqAx fals
           rw [argVecF_packVecsF_fun]
           exact vecPadF_eq_of_eq_pad _ _ (fun _ => rfl) hiLe r)
         (fun _ => rfl)
-      refine ef0_le_poly ?_ (EF0.iffMPR spEq.2.2.2.2 dAl)
       have hm := poly_max (le_refl ((lenPoly tL.toFunc).eval n))
         (le_refl ((lenPoly tR.toFunc).eval n))
       have hri : (lenPoly tR.toFunc).eval n ≤ pM.eval n := PolyBound.le_eval_max_right _ _ n
-      rw [Nat.max_self]
       have h1 := poly_add (poly_mul hm (poly_add (poly_add (le_refl (pS.eval n))
-          (poly_mul hri (poly_const (5 * coreC) n))) (poly_const (5 * coreC + 5) n)))
-          (poly_const coreC n)
+        (poly_mul hri (poly_const (5 * coreC) n))) (poly_const (5 * coreC + 5) n)))
+        (poly_const coreC n)
       have h2 := poly_add (poly_mul (poly_add hm (poly_const 1 n)) (poly_const (130 * coreC) n))
         (poly_const (coreC + 2) n)
-      have htot := poly_add h1 h2
-      rw [Nat.add_assoc _ (5 * coreC) 5]
-      dsimp only [pTot, pM, pS, tR] at htot ⊢; generalize coreC = C at htot ⊢; omega
-  | halfS0 t =>
-      let tL : PV1Term false ctx := halfTerm (s0Term t)
-      let pM := (lenPoly tL.toFunc).max (lenPoly t.toFunc)
-      let pS := funcSamePoly t.toFunc
-      let pTot := ((pM.mul ((pS.add (pM.mul (PolyBound.const (5 * coreC)))).add
-        (PolyBound.const (5 * coreC + 5)))).add (PolyBound.const coreC)).add
-        (((pM.add (PolyBound.const 1)).mul (PolyBound.const (130 * coreC))).add
-          (PolyBound.const (coreC + 2)))
-      refine ⟨pTot, fun {M} n {hyps inF inNeg g} hQF => ?_⟩
-      let spEq := qfCircuit_hasGates n (.eq tL t) hQF
-      let spH := pv1FuncCircuit_hasGates (.comp .half (fun _ : Fin 1 => (s0Term t).toFunc)) n
-        spEq.2.2.1
-      let spS0 := pv1FuncCircuit_hasGates (.comp .s0 (fun _ : Fin 1 => t.toFunc)) n
-        (spH.2.1 ⟨0, Nat.one_pos⟩)
-      let hHp := halfTerm_pad n (s0Term t) spEq.2.2.1
-      let hS0p := s0Term_pad n t (spH.2.1 ⟨0, Nat.one_pos⟩)
-      let dSame := ef_func_same_inputs t.toFunc n (spS0.2.1 ⟨0, Nat.one_pos⟩) spEq.2.2.2.1
-      let dAl := efAlignedVecEqCongr (b₁ := termOutOf spEq.2.2.1) (b₂ := termOutOf spEq.2.2.2.1)
-        dSame (fun r => by dsimp only [termOutOf]; rw [hHp r, hS0p.2 r]; rfl) (fun _ => rfl)
-      refine ef0_le_poly ?_ (EF0.iffMPR spEq.2.2.2.2 dAl)
-      have hm := poly_max (le_refl ((lenPoly tL.toFunc).eval n))
-        (le_refl ((lenPoly t.toFunc).eval n))
-      have hri : (lenPoly t.toFunc).eval n ≤ pM.eval n := PolyBound.le_eval_max_right _ _ n
-      rw [Nat.max_self]
-      have h1 := poly_add (poly_mul hm (poly_add (poly_add (le_refl (pS.eval n))
-          (poly_mul hri (poly_const (5 * coreC) n))) (poly_const (5 * coreC + 5) n)))
-          (poly_const coreC n)
-      have h2 := poly_add (poly_mul (poly_add hm (poly_const 1 n)) (poly_const (130 * coreC) n))
-        (poly_const (coreC + 2) n)
-      have htot := poly_add h1 h2
-      rw [Nat.add_assoc _ (5 * coreC) 5]
-      dsimp only [pTot, pM, pS] at htot ⊢; generalize coreC = C at htot ⊢; omega
-  | halfS1 t =>
-      let tL : PV1Term false ctx := halfTerm (s1Term t)
-      let pM := (lenPoly tL.toFunc).max (lenPoly t.toFunc)
-      let pS := funcSamePoly t.toFunc
-      let pTot := ((pM.mul ((pS.add (pM.mul (PolyBound.const (5 * coreC)))).add
-        (PolyBound.const (5 * coreC + 5)))).add (PolyBound.const coreC)).add
-        (((pM.add (PolyBound.const 1)).mul (PolyBound.const (130 * coreC))).add
-          (PolyBound.const (coreC + 2)))
-      refine ⟨pTot, fun {M} n {hyps inF inNeg g} hQF => ?_⟩
-      let spEq := qfCircuit_hasGates n (.eq tL t) hQF
-      let spH := pv1FuncCircuit_hasGates (.comp .half (fun _ : Fin 1 => (s1Term t).toFunc)) n
-        spEq.2.2.1
-      let spS1 := pv1FuncCircuit_hasGates (.comp .s1 (fun _ : Fin 1 => t.toFunc)) n
-        (spH.2.1 ⟨0, Nat.one_pos⟩)
-      let hHp := halfTerm_pad n (s1Term t) spEq.2.2.1
-      let hS1p := s1Term_pad n t (spH.2.1 ⟨0, Nat.one_pos⟩)
-      let dSame := ef_func_same_inputs t.toFunc n (spS1.2.1 ⟨0, Nat.one_pos⟩) spEq.2.2.2.1
-      let dAl := efAlignedVecEqCongr (b₁ := termOutOf spEq.2.2.1) (b₂ := termOutOf spEq.2.2.2.1)
-        dSame (fun r => by dsimp only [termOutOf]; rw [hHp r, hS1p.2 r]; rfl) (fun _ => rfl)
-      refine ef0_le_poly ?_ (EF0.iffMPR spEq.2.2.2.2 dAl)
-      have hm := poly_max (le_refl ((lenPoly tL.toFunc).eval n))
-        (le_refl ((lenPoly t.toFunc).eval n))
-      have hri : (lenPoly t.toFunc).eval n ≤ pM.eval n := PolyBound.le_eval_max_right _ _ n
-      rw [Nat.max_self]
-      have h1 := poly_add (poly_mul hm (poly_add (poly_add (le_refl (pS.eval n))
-          (poly_mul hri (poly_const (5 * coreC) n))) (poly_const (5 * coreC + 5) n)))
-          (poly_const coreC n)
-      have h2 := poly_add (poly_mul (poly_add hm (poly_const 1 n)) (poly_const (130 * coreC) n))
-        (poly_const (coreC + 2) n)
-      have htot := poly_add h1 h2
-      rw [Nat.add_assoc _ (5 * coreC) 5]
-      dsimp only [pTot, pM, pS] at htot ⊢; generalize coreC = C at htot ⊢; omega
+      exact ⟨EF0.le (by rw [Nat.max_self]; exact add_assoc5_swap_c2 (poly_add h1 h2))
+        (EF0.iffMPR spEq.2.2.2.2 dAl)⟩
+  | halfS0 t => exact ef_pv1EqAx_halfSucc .s0 t (fun {_} n {_ _ _ _} h r => (s0Term_pad n t h).2 r)
+  | halfS1 t => exact ef_pv1EqAx_halfSucc .s1 t (fun {_} n {_ _ _ _} h r => (s1Term_pad n t h).2 r)
   | condZero t e => exact ef_pv1EqAx_condZero t e
   | condNz c t e => exact ef_pv1EqAx_condNz c t e
-  | eqBTrue t₁ t₂ => exact ef_pv1EqAx_eqBTrue t₁ t₂
-  | eqBFalse t₁ t₂ => exact ef_pv1EqAx_eqBFalse t₁ t₂
-  | leBTrue t₁ t₂ => exact ef_pv1EqAx_leBTrue t₁ t₂
-  | leBFalse t₁ t₂ => exact ef_pv1EqAx_leBFalse t₁ t₂
+  | eqBTrue t₁ t₂ => exact ef_pv1EqAx_binCmp false true t₁ t₂
+  | eqBFalse t₁ t₂ => exact ef_pv1EqAx_binCmp false false t₁ t₂
+  | leBTrue t₁ t₂ => exact ef_pv1EqAx_binCmp true true t₁ t₂
+  | leBFalse t₁ t₂ => exact ef_pv1EqAx_binCmp true false t₁ t₂
   | compAx gF hsF args => exact ef_pv1EqAx_compAx gF hsF args
   | lrnBase base step0 step1 bound ys => exact ef_pv1EqAx_lrnBase base step0 step1 bound ys
   | lrnStepEven base step0 step1 bound x ys =>
