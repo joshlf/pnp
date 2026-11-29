@@ -496,6 +496,9 @@ import PNP.SpiraFormulaBalancing
 import PNP.SquareClockedFamily
 import PNP.SquareCompiler
 import PNP.SquareShell
+import PNP.StabbingPlanesCore
+import PNP.StabbingPlanesLowerBounds
+import PNP.StabbingPlanesTseitinAndPHP
 import PNP.StandardRoot
 import PNP.StatmanOrevkovNonelementarySpeedup
 import PNP.SymmetricAlternationKannan

@@ -1,10 +1,7 @@
-✔ [3358/3366] Built PNP.QuantifiedFregeGCore (23s)
-✔ [3359/3366] Built PNP.PolynomialCalculusPHPCore (25s)
-✔ [3360/3366] Built PNP.PigeonDanceReduction (11s)
-✔ [3361/3366] Built PNP.QuantifiedFregeG0AndG1Star (31s)
-✔ [3362/3366] Built PNP.RazborovPCPHPLowerBound (18s)
-✔ [3363/3366] Built PNP.QuantifiedFregeGEquiv (26s)
-✔ [3364/3366] Built PNP (4.4s)
-ℹ [3365/3366] Built PNP.AxiomAudit (142s)
-info: PNP/AxiomAudit.lean:551:0: AXIOM_AUDIT_OK declarations=198892 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (3366 jobs).
+✔ [3364/3369] Built PNP.StabbingPlanesCore (41s)
+✔ [3365/3369] Built PNP.StabbingPlanesTseitinAndPHP (25s)
+✔ [3366/3369] Built PNP.StabbingPlanesLowerBounds (12s)
+✔ [3367/3369] Built PNP (3.8s)
+ℹ [3368/3369] Built PNP.AxiomAudit (145s)
+info: PNP/AxiomAudit.lean:554:0: AXIOM_AUDIT_OK declarations=200986 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (3369 jobs).

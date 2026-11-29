@@ -497,6 +497,9 @@ PNP.SpiraFormulaBalancing
 PNP.SquareClockedFamily
 PNP.SquareCompiler
 PNP.SquareShell
+PNP.StabbingPlanesCore
+PNP.StabbingPlanesLowerBounds
+PNP.StabbingPlanesTseitinAndPHP
 PNP.StandardRoot
 PNP.StatmanOrevkovNonelementarySpeedup
 PNP.SymmetricAlternationKannan
