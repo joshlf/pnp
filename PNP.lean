@@ -419,7 +419,9 @@ import PNP.PhysicalTMWordVM
 import PNP.Pi2AdviceVsSigma2Uniform
 import PNP.PichSanthanamMetaComplexity
 import PNP.PichSanthanamUnprovCore
+import PNP.PigeonDanceReduction
 import PNP.PigeonholeTreeResolution
+import PNP.PolynomialCalculusPHPCore
 import PNP.PrimitiveDiagonal
 import PNP.PrimitiveProofPredicate
 import PNP.ProbabilisticBoundedArithmeticAPX1
@@ -442,6 +444,7 @@ import PNP.RRefWidthLowerBound
 import PNP.RangeAvoidanceAndNktAsymmetry
 import PNP.RawProgramDiagonal
 import PNP.RawProgramSwitchSyntax
+import PNP.RazborovPCPHPLowerBound
 import PNP.RazborovUnprovabilityBarrier
 import PNP.RazborovUnprovabilityCore
 import PNP.ReadingTranslation

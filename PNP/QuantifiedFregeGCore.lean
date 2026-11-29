@@ -31,14 +31,13 @@ Pudlák (1990), *Quantified propositional calculi and fragments of bounded arith
 -/
 
 set_option autoImplicit false
-set_option linter.unusedSimpArgs false
-set_option linter.unusedSectionVars false
 
 namespace PNP.QuantifiedFregeG
 
 open PNP.FiniteSearch
 open PNP.BoundedDepthFregeAndInterpolation hiding Word
 open PNP.ExtendedFregeTFNPWitnessing
+open List (mem_cons_self mem_cons_of_mem)
 
 /-! ## Section 1: Quantified Propositional Formulas (`QForm`), `Σ^q_i` / `Π^q_i`, and Substitution -/
 
@@ -210,8 +209,8 @@ theorem isQFree_qConj {fs : List QForm} (h : ∀ φ ∈ fs, IsQFree φ = true) :
   induction fs with
   | nil => rfl
   | cons φ rest ih =>
-      have h1 := h φ List.mem_cons_self
-      have h2 := ih (fun x hx => h x (List.mem_cons_of_mem _ hx))
+      have h1 := h φ mem_cons_self
+      have h2 := ih (fun x hx => h x (mem_cons_of_mem _ hx))
       simp only [IsQFree, qConj, noQuant, lcQ, Bool.and_eq_true] at h1 h2 ⊢
       exact ⟨⟨h1.1, h2.1⟩, ⟨h1.2, h2.2⟩⟩
 
@@ -221,43 +220,40 @@ theorem isQFree_qDisj {fs : List QForm} (h : ∀ φ ∈ fs, IsQFree φ = true) :
   induction fs with
   | nil => rfl
   | cons φ rest ih =>
-      have h1 := h φ List.mem_cons_self
-      have h2 := ih (fun x hx => h x (List.mem_cons_of_mem _ hx))
+      have h1 := h φ mem_cons_self
+      have h2 := ih (fun x hx => h x (mem_cons_of_mem _ hx))
       simp only [IsQFree, qDisj, noQuant, lcQ, Bool.and_eq_true] at h1 h2 ⊢
       exact ⟨⟨h1.1, h2.1⟩, ⟨h1.2, h2.2⟩⟩
+
+private abbrev andMp {a b : Bool} (h : (a && b) = true) : a = true ∧ b = true := Bool.and_eq_true a b |>.mp h
+private abbrev andMpr {a b : Bool} (h : a = true ∧ b = true) : (a && b) = true := Bool.and_eq_true a b |>.mpr h
+private abbrev orMp {a b : Bool} (h : (a || b) = true) : a = true ∨ b = true := Bool.or_eq_true a b |>.mp h
+private abbrev orMpr {a b : Bool} (h : a = true ∨ b = true) : (a || b) = true := Bool.or_eq_true a b |>.mpr h
+private theorem lcQ_qf {φ : QForm} (h : IsQFree φ = true) : lcQ 0 φ = true := (andMp h).2
+private theorem andBool {a b c d : Bool} (h₁ : a = true → c = true) (h₂ : b = true → d = true) :
+    (a && b) = true → (c && d) = true := fun h => let ⟨x, y⟩ := andMp h; andMpr ⟨h₁ x, h₂ y⟩
 
 /-- Evaluation invariance for locally closed formulas under stack extension. -/
 theorem evalQ_of_lcQ :
     ∀ (φ : QForm) (d : Nat) (β extra : List Bool) (ρ : Nat → Bool),
       d ≤ β.length → lcQ d φ = true → evalQ (β ++ extra) ρ φ = evalQ β ρ φ
-  | .bot, _, _, _, _, _, _ => rfl
-  | .top, _, _, _, _, _, _ => rfl
-  | .fvar _, _, _, _, _, _, _ => rfl
-  | .bvar k, d, β, extra, _, hd, h => by
+  | .bot, _, _, _, _, _, _ | .top, _, _, _, _, _, _ | .fvar _, _, _, _, _, _, _ => rfl
+  | .bvar k, d, β, _, _, hd, h => by
       have hk : k < β.length := Nat.lt_of_lt_of_le (of_decide_eq_true h) hd
       simp only [evalQ, List.getD_eq_getElem?_getD, List.getElem?_append_left hk]
-  | .neg φ, d, β, extra, ρ, hd, h =>
-      congrArg Bool.not (evalQ_of_lcQ φ d β extra ρ hd h)
-  | .and φ ψ, d, β, extra, ρ, hd, h => by
-      simp only [lcQ, Bool.and_eq_true] at h
-      exact congrArg₂ Bool.and (evalQ_of_lcQ φ d β extra ρ hd h.1)
-        (evalQ_of_lcQ ψ d β extra ρ hd h.2)
-  | .or φ ψ, d, β, extra, ρ, hd, h => by
-      simp only [lcQ, Bool.and_eq_true] at h
-      exact congrArg₂ Bool.or (evalQ_of_lcQ φ d β extra ρ hd h.1)
-        (evalQ_of_lcQ ψ d β extra ρ hd h.2)
-  | .imp φ ψ, d, β, extra, ρ, hd, h => by
-      simp only [lcQ, Bool.and_eq_true] at h
-      exact congrArg₂ (fun a b => !a || b) (evalQ_of_lcQ φ d β extra ρ hd h.1)
-        (evalQ_of_lcQ ψ d β extra ρ hd h.2)
-  | .ex body, d, β, extra, ρ, hd, h => by
-      have hf := evalQ_of_lcQ body (d + 1) (false :: β) extra ρ (Nat.succ_le_succ hd) h
-      have ht := evalQ_of_lcQ body (d + 1) (true :: β) extra ρ (Nat.succ_le_succ hd) h
-      simpa only [evalQ, List.cons_append] using congrArg₂ Bool.or hf ht
-  | .all body, d, β, extra, ρ, hd, h => by
-      have hf := evalQ_of_lcQ body (d + 1) (false :: β) extra ρ (Nat.succ_le_succ hd) h
-      have ht := evalQ_of_lcQ body (d + 1) (true :: β) extra ρ (Nat.succ_le_succ hd) h
-      simpa only [evalQ, List.cons_append] using congrArg₂ Bool.and hf ht
+  | .neg φ, d, β, extra, ρ, hd, h => congrArg Bool.not (evalQ_of_lcQ φ d β extra ρ hd h)
+  | .and φ ψ, d, β, extra, ρ, hd, h => let ⟨h1, h2⟩ := andMp h
+      congrArg₂ Bool.and (evalQ_of_lcQ φ d β extra ρ hd h1) (evalQ_of_lcQ ψ d β extra ρ hd h2)
+  | .or φ ψ, d, β, extra, ρ, hd, h => let ⟨h1, h2⟩ := andMp h
+      congrArg₂ Bool.or (evalQ_of_lcQ φ d β extra ρ hd h1) (evalQ_of_lcQ ψ d β extra ρ hd h2)
+  | .imp φ ψ, d, β, extra, ρ, hd, h => let ⟨h1, h2⟩ := andMp h
+      congrArg₂ (fun a b => !a || b) (evalQ_of_lcQ φ d β extra ρ hd h1) (evalQ_of_lcQ ψ d β extra ρ hd h2)
+  | .ex body, d, β, extra, ρ, hd, h =>
+      congrArg₂ Bool.or (evalQ_of_lcQ body (d + 1) (false :: β) extra ρ (Nat.succ_le_succ hd) h)
+        (evalQ_of_lcQ body (d + 1) (true :: β) extra ρ (Nat.succ_le_succ hd) h)
+  | .all body, d, β, extra, ρ, hd, h =>
+      congrArg₂ Bool.and (evalQ_of_lcQ body (d + 1) (false :: β) extra ρ (Nat.succ_le_succ hd) h)
+        (evalQ_of_lcQ body (d + 1) (true :: β) extra ρ (Nat.succ_le_succ hd) h)
 
 /-- A locally closed formula (`lcQ 0 φ = true`) evaluates identically under any stack `β` as under
 the empty stack `[]`. -/
@@ -299,33 +295,6 @@ def hasSigmaRank (i : Nat) (φ : QForm) : Bool :=
 def hasPiRank (i : Nat) (φ : QForm) : Bool :=
   (hasRankPair i).2 φ
 
-@[simp] private theorem hasSigmaRank_zero (φ : QForm) : hasSigmaRank 0 φ = noQuant φ := rfl
-@[simp] private theorem hasPiRank_zero (φ : QForm) : hasPiRank 0 φ = noQuant φ := rfl
-@[simp] private theorem hasSigmaRank_succ_neg (i : Nat) (φ : QForm) :
-    hasSigmaRank (i + 1) (.neg φ) = hasPiRank (i + 1) φ := rfl
-@[simp] private theorem hasPiRank_succ_neg (i : Nat) (φ : QForm) :
-    hasPiRank (i + 1) (.neg φ) = hasSigmaRank (i + 1) φ := rfl
-@[simp] private theorem hasSigmaRank_succ_and (i : Nat) (φ ψ : QForm) :
-    hasSigmaRank (i + 1) (.and φ ψ) = (hasSigmaRank (i + 1) φ && hasSigmaRank (i + 1) ψ) := rfl
-@[simp] private theorem hasPiRank_succ_and (i : Nat) (φ ψ : QForm) :
-    hasPiRank (i + 1) (.and φ ψ) = (hasPiRank (i + 1) φ && hasPiRank (i + 1) ψ) := rfl
-@[simp] private theorem hasSigmaRank_succ_or (i : Nat) (φ ψ : QForm) :
-    hasSigmaRank (i + 1) (.or φ ψ) = (hasSigmaRank (i + 1) φ && hasSigmaRank (i + 1) ψ) := rfl
-@[simp] private theorem hasPiRank_succ_or (i : Nat) (φ ψ : QForm) :
-    hasPiRank (i + 1) (.or φ ψ) = (hasPiRank (i + 1) φ && hasPiRank (i + 1) ψ) := rfl
-@[simp] private theorem hasSigmaRank_succ_imp (i : Nat) (φ ψ : QForm) :
-    hasSigmaRank (i + 1) (.imp φ ψ) = (hasPiRank (i + 1) φ && hasSigmaRank (i + 1) ψ) := rfl
-@[simp] private theorem hasPiRank_succ_imp (i : Nat) (φ ψ : QForm) :
-    hasPiRank (i + 1) (.imp φ ψ) = (hasSigmaRank (i + 1) φ && hasPiRank (i + 1) ψ) := rfl
-@[simp] private theorem hasSigmaRank_succ_ex (i : Nat) (body : QForm) :
-    hasSigmaRank (i + 1) (.ex body) = hasSigmaRank (i + 1) body := rfl
-@[simp] private theorem hasPiRank_succ_ex (i : Nat) (body : QForm) :
-    hasPiRank (i + 1) (.ex body) = hasSigmaRank i (.ex body) := rfl
-@[simp] private theorem hasSigmaRank_succ_all (i : Nat) (body : QForm) :
-    hasSigmaRank (i + 1) (.all body) = hasPiRank i (.all body) := rfl
-@[simp] private theorem hasPiRank_succ_all (i : Nat) (body : QForm) :
-    hasPiRank (i + 1) (.all body) = hasPiRank (i + 1) body := rfl
-
 /-- Krajíček–Pudlák `Σ^q_i` formula class (`hasSigmaRank i φ && lcQ 0 φ`). -/
 def IsSigmaQ (i : Nat) (φ : QForm) : Bool :=
   hasSigmaRank i φ && lcQ 0 φ
@@ -348,60 +317,29 @@ private theorem hasStep_mono (s₁ p₁ s₂ p₂ : QForm → Bool)
       (hasPiStep s₁ p₁ φ = true → hasPiStep s₂ p₂ φ = true)
   | .bot | .top | .fvar _ | .bvar _ => ⟨fun _ => rfl, fun _ => rfl⟩
   | .neg φ =>
-      let ih := hasStep_mono s₁ p₁ s₂ p₂ hs hp φ
-      ⟨fun h => ih.2 h, fun h => ih.1 h⟩
+      let ih := hasStep_mono s₁ p₁ s₂ p₂ hs hp φ; ⟨ih.2, ih.1⟩
   | .and φ ψ | .or φ ψ =>
-      let ih1 := hasStep_mono s₁ p₁ s₂ p₂ hs hp φ
-      let ih2 := hasStep_mono s₁ p₁ s₂ p₂ hs hp ψ
-      ⟨fun h => by
-        simp only [hasSigmaStep, Bool.and_eq_true] at h ⊢
-        exact ⟨ih1.1 h.1, ih2.1 h.2⟩,
-       fun h => by
-        simp only [hasPiStep, Bool.and_eq_true] at h ⊢
-        exact ⟨ih1.2 h.1, ih2.2 h.2⟩⟩
+      let ih1 := hasStep_mono s₁ p₁ s₂ p₂ hs hp φ; let ih2 := hasStep_mono s₁ p₁ s₂ p₂ hs hp ψ
+      ⟨andBool ih1.1 ih2.1, andBool ih1.2 ih2.2⟩
   | .imp φ ψ =>
-      let ih1 := hasStep_mono s₁ p₁ s₂ p₂ hs hp φ
-      let ih2 := hasStep_mono s₁ p₁ s₂ p₂ hs hp ψ
-      ⟨fun h => by
-        simp only [hasSigmaStep, Bool.and_eq_true] at h ⊢
-        exact ⟨ih1.2 h.1, ih2.1 h.2⟩,
-       fun h => by
-        simp only [hasPiStep, Bool.and_eq_true] at h ⊢
-        exact ⟨ih1.1 h.1, ih2.2 h.2⟩⟩
-  | .ex body =>
-      let ih := hasStep_mono s₁ p₁ s₂ p₂ hs hp body
-      ⟨fun h => ih.1 h, fun h => hs (.ex body) h⟩
-  | .all body =>
-      let ih := hasStep_mono s₁ p₁ s₂ p₂ hs hp body
-      ⟨fun h => hp (.all body) h, fun h => ih.2 h⟩
+      let ih1 := hasStep_mono s₁ p₁ s₂ p₂ hs hp φ; let ih2 := hasStep_mono s₁ p₁ s₂ p₂ hs hp ψ
+      ⟨andBool ih1.2 ih2.1, andBool ih1.1 ih2.2⟩
+  | .ex body => let ih := hasStep_mono s₁ p₁ s₂ p₂ hs hp body; ⟨ih.1, hs (.ex body)⟩
+  | .all body => let ih := hasStep_mono s₁ p₁ s₂ p₂ hs hp body; ⟨hp (.all body), ih.2⟩
 
 private theorem noQuant_to_hasStep_base :
     ∀ φ : QForm,
       (noQuant φ = true → hasSigmaStep noQuant noQuant φ = true) ∧
       (noQuant φ = true → hasPiStep noQuant noQuant φ = true)
   | .bot | .top | .fvar _ | .bvar _ => ⟨fun _ => rfl, fun _ => rfl⟩
-  | .neg φ =>
-      let ih := noQuant_to_hasStep_base φ
-      ⟨fun h => ih.2 h, fun h => ih.1 h⟩
+  | .neg φ => let ih := noQuant_to_hasStep_base φ; ⟨ih.2, ih.1⟩
   | .and φ ψ | .or φ ψ =>
-      let ih1 := noQuant_to_hasStep_base φ
-      let ih2 := noQuant_to_hasStep_base ψ
-      ⟨fun h => by
-        simp only [noQuant, hasSigmaStep, Bool.and_eq_true] at h ⊢
-        exact ⟨ih1.1 h.1, ih2.1 h.2⟩,
-       fun h => by
-        simp only [noQuant, hasPiStep, Bool.and_eq_true] at h ⊢
-        exact ⟨ih1.2 h.1, ih2.2 h.2⟩⟩
+      let ih1 := noQuant_to_hasStep_base φ; let ih2 := noQuant_to_hasStep_base ψ
+      ⟨andBool ih1.1 ih2.1, andBool ih1.2 ih2.2⟩
   | .imp φ ψ =>
-      let ih1 := noQuant_to_hasStep_base φ
-      let ih2 := noQuant_to_hasStep_base ψ
-      ⟨fun h => by
-        simp only [noQuant, hasSigmaStep, Bool.and_eq_true] at h ⊢
-        exact ⟨ih1.2 h.1, ih2.1 h.2⟩,
-       fun h => by
-        simp only [noQuant, hasPiStep, Bool.and_eq_true] at h ⊢
-        exact ⟨ih1.1 h.1, ih2.2 h.2⟩⟩
-  | .ex _ | .all _ => ⟨fun h => Bool.noConfusion h, fun h => Bool.noConfusion h⟩
+      let ih1 := noQuant_to_hasStep_base φ; let ih2 := noQuant_to_hasStep_base ψ
+      ⟨andBool ih1.2 ih2.1, andBool ih1.1 ih2.2⟩
+  | .ex _ | .all _ => ⟨Bool.noConfusion, Bool.noConfusion⟩
 
 private theorem hasRank_step_aux :
     ∀ (i : Nat) (φ : QForm),
@@ -442,29 +380,17 @@ private theorem hasPi_to_hasSigma_succ :
   | 0, φ => ⟨(hasRank_step_aux 0 φ).1, (hasRank_step_aux 0 φ).2⟩
   | _ + 1, .bot | _ + 1, .top | _ + 1, .fvar _ | _ + 1, .bvar _ => ⟨fun _ => rfl, fun _ => rfl⟩
   | i + 1, .neg φ =>
-      let ih := hasPi_to_hasSigma_succ (i + 1) φ; ⟨fun h => ih.2 h, fun h => ih.1 h⟩
+      let ih := hasPi_to_hasSigma_succ (i + 1) φ; ⟨ih.2, ih.1⟩
   | i + 1, .and φ ψ | i + 1, .or φ ψ =>
       let ih1 := hasPi_to_hasSigma_succ (i + 1) φ; let ih2 := hasPi_to_hasSigma_succ (i + 1) ψ
-      ⟨fun h => by
-        simp only [hasPiRank_succ_and, hasPiRank_succ_or, hasSigmaRank_succ_and,
-          hasSigmaRank_succ_or, Bool.and_eq_true] at h ⊢
-        exact ⟨ih1.1 h.1, ih2.1 h.2⟩,
-       fun h => by
-        simp only [hasPiRank_succ_and, hasPiRank_succ_or, hasSigmaRank_succ_and,
-          hasSigmaRank_succ_or, Bool.and_eq_true] at h ⊢
-        exact ⟨ih1.2 h.1, ih2.2 h.2⟩⟩
+      ⟨andBool ih1.1 ih2.1, andBool ih1.2 ih2.2⟩
   | i + 1, .imp φ ψ =>
       let ih1 := hasPi_to_hasSigma_succ (i + 1) φ; let ih2 := hasPi_to_hasSigma_succ (i + 1) ψ
-      ⟨fun h => by
-        simp only [hasPiRank_succ_imp, hasSigmaRank_succ_imp, Bool.and_eq_true] at h ⊢
-        exact ⟨ih1.2 h.1, ih2.1 h.2⟩,
-       fun h => by
-        simp only [hasPiRank_succ_imp, hasSigmaRank_succ_imp, Bool.and_eq_true] at h ⊢
-        exact ⟨ih1.1 h.1, ih2.2 h.2⟩⟩
+      ⟨andBool ih1.2 ih2.1, andBool ih1.1 ih2.2⟩
   | i + 1, .ex body =>
-      ⟨fun h => (hasRank_step_aux (i + 1) (.ex body)).1 ((hasRank_step_aux i (.ex body)).1 h), fun h => h⟩
+      ⟨fun h => (hasRank_step_aux (i + 1) (.ex body)).1 ((hasRank_step_aux i (.ex body)).1 h), id⟩
   | i + 1, .all body =>
-      ⟨fun h => h, fun h => (hasRank_step_aux (i + 1) (.all body)).2 ((hasRank_step_aux i (.all body)).2 h)⟩
+      ⟨id, fun h => (hasRank_step_aux (i + 1) (.all body)).2 ((hasRank_step_aux i (.all body)).2 h)⟩
 
 /-- Every `Π^q_i` formula belongs to `Σ^q_{i+1}`. -/
 theorem isPiQ_to_isSigmaQ_succ {i : Nat} (φ : QForm) :
@@ -500,28 +426,30 @@ theorem isPiQ_of_isQFree (i : Nat) {φ : QForm} (h : IsQFree φ = true) :
 theorem isSigmaQ_and_succ {i : Nat} {φ ψ : QForm}
     (h1 : IsSigmaQ (i + 1) φ = true) (h2 : IsSigmaQ (i + 1) ψ = true) :
     IsSigmaQ (i + 1) (.and φ ψ) = true := by
-  simp only [IsSigmaQ, hasSigmaRank_succ_and, lcQ, Bool.and_eq_true] at h1 h2 ⊢
+  simp only [IsSigmaQ, hasSigmaRank, hasRankPair, hasSigmaStep, lcQ, Bool.and_eq_true] at h1 h2 ⊢
   exact ⟨⟨h1.1, h2.1⟩, ⟨h1.2, h2.2⟩⟩
 
 /-- `IsSigmaQ (i + 1)` closure under disjunction. -/
 theorem isSigmaQ_or_succ {i : Nat} {φ ψ : QForm}
     (h1 : IsSigmaQ (i + 1) φ = true) (h2 : IsSigmaQ (i + 1) ψ = true) :
     IsSigmaQ (i + 1) (.or φ ψ) = true := by
-  simp only [IsSigmaQ, hasSigmaRank_succ_or, lcQ, Bool.and_eq_true] at h1 h2 ⊢
+  simp only [IsSigmaQ, hasSigmaRank, hasRankPair, hasSigmaStep, lcQ, Bool.and_eq_true] at h1 h2 ⊢
   exact ⟨⟨h1.1, h2.1⟩, ⟨h1.2, h2.2⟩⟩
 
 /-- `IsSigmaQ (i + 1)` closure under implication `Π^q_{i+1} → Σ^q_{i+1}`. -/
 theorem isSigmaQ_imp_succ {i : Nat} {φ ψ : QForm}
     (h1 : IsPiQ (i + 1) φ = true) (h2 : IsSigmaQ (i + 1) ψ = true) :
     IsSigmaQ (i + 1) (.imp φ ψ) = true := by
-  simp only [IsSigmaQ, IsPiQ, hasSigmaRank_succ_imp, lcQ, Bool.and_eq_true] at h1 h2 ⊢
+  simp only [IsSigmaQ, IsPiQ, hasSigmaRank, hasPiRank, hasRankPair,
+    hasSigmaStep, lcQ, Bool.and_eq_true] at h1 h2 ⊢
   exact ⟨⟨h1.1, h2.1⟩, ⟨h1.2, h2.2⟩⟩
 
 /-- `IsPiQ (i + 1)` closure under implication `Σ^q_{i+1} → Π^q_{i+1}`. -/
 theorem isPiQ_imp_succ {i : Nat} {φ ψ : QForm}
     (h1 : IsSigmaQ (i + 1) φ = true) (h2 : IsPiQ (i + 1) ψ = true) :
     IsPiQ (i + 1) (.imp φ ψ) = true := by
-  simp only [IsSigmaQ, IsPiQ, hasPiRank_succ_imp, lcQ, Bool.and_eq_true] at h1 h2 ⊢
+  simp only [IsSigmaQ, IsPiQ, hasSigmaRank, hasPiRank, hasRankPair,
+    hasPiStep, lcQ, Bool.and_eq_true] at h1 h2 ⊢
   exact ⟨⟨h1.1, h2.1⟩, ⟨h1.2, h2.2⟩⟩
 
 /-- Capture-free opening of de Bruijn index `k` with a formula `B`. -/
@@ -546,15 +474,12 @@ theorem openQ_id_of_lcQ {d k : Nat} (hk : d ≤ k) (B : QForm) :
       have hne : m ≠ k := by omega
       simp [openQ, hne]
   | .neg φ, h => congrArg QForm.neg (openQ_id_of_lcQ hk B φ h)
-  | .and φ ψ, h => by
-      simp only [lcQ, Bool.and_eq_true] at h
-      exact congrArg₂ QForm.and (openQ_id_of_lcQ hk B φ h.1) (openQ_id_of_lcQ hk B ψ h.2)
-  | .or φ ψ, h => by
-      simp only [lcQ, Bool.and_eq_true] at h
-      exact congrArg₂ QForm.or (openQ_id_of_lcQ hk B φ h.1) (openQ_id_of_lcQ hk B ψ h.2)
-  | .imp φ ψ, h => by
-      simp only [lcQ, Bool.and_eq_true] at h
-      exact congrArg₂ QForm.imp (openQ_id_of_lcQ hk B φ h.1) (openQ_id_of_lcQ hk B ψ h.2)
+  | .and φ ψ, h => let ⟨h1, h2⟩ := andMp h
+      congrArg₂ QForm.and (openQ_id_of_lcQ hk B φ h1) (openQ_id_of_lcQ hk B ψ h2)
+  | .or φ ψ, h => let ⟨h1, h2⟩ := andMp h
+      congrArg₂ QForm.or (openQ_id_of_lcQ hk B φ h1) (openQ_id_of_lcQ hk B ψ h2)
+  | .imp φ ψ, h => let ⟨h1, h2⟩ := andMp h
+      congrArg₂ QForm.imp (openQ_id_of_lcQ hk B φ h1) (openQ_id_of_lcQ hk B ψ h2)
   | .ex body, h => congrArg QForm.ex (openQ_id_of_lcQ (Nat.succ_le_succ hk) B body h)
   | .all body, h => congrArg QForm.all (openQ_id_of_lcQ (Nat.succ_le_succ hk) B body h)
 
@@ -563,28 +488,22 @@ theorem lcQ_openQ {B : QForm} (hB : lcQ 0 B = true) :
     ∀ (d : Nat) (φ : QForm), lcQ (d + 1) φ = true → lcQ d (openQ d B φ) = true
   | _, .bot, _ | _, .top, _ | _, .fvar _, _ => rfl
   | d, .bvar m, h => by
-      have hm : m < d + 1 := of_decide_eq_true h
-      dsimp only [openQ]
-      by_cases heq : m = d
-      · simp only [heq, ↓reduceIte]; exact lcQ_mono (Nat.zero_le d) B hB
-      · simp only [heq, ↓reduceIte, lcQ]; exact decide_eq_true (by omega)
+      have hm : m < d + 1 := of_decide_eq_true h; dsimp only [openQ]; split
+      · exact lcQ_mono (Nat.zero_le d) B hB
+      · next hne => exact decide_eq_true (by omega)
   | d, .neg φ, h => lcQ_openQ hB d φ h
-  | d, .and φ ψ, h | d, .or φ ψ, h | d, .imp φ ψ, h => by
-      simp only [lcQ, Bool.and_eq_true] at h
-      simp only [openQ, lcQ, Bool.and_eq_true]
-      exact ⟨lcQ_openQ hB d φ h.1, lcQ_openQ hB d ψ h.2⟩
+  | d, .and φ ψ, h | d, .or φ ψ, h | d, .imp φ ψ, h =>
+      let ⟨h1, h2⟩ := andMp h; andMpr ⟨lcQ_openQ hB d φ h1, lcQ_openQ hB d ψ h2⟩
   | d, .ex body, h | d, .all body, h => lcQ_openQ hB (d + 1) body h
 
 /-- Opening preserves quantifier-free formulas when `B` is quantifier-free. -/
 theorem noQuant_openQ {B : QForm} (hB : noQuant B = true) :
     ∀ (k : Nat) (φ : QForm), noQuant φ = true → noQuant (openQ k B φ) = true
   | _, .bot, _ | _, .top, _ | _, .fvar _, _ => rfl
-  | k, .bvar m, _ => by dsimp only [openQ]; split <;> [exact hB; rfl]
+  | k, .bvar _, _ => by dsimp only [openQ]; split <;> [exact hB; rfl]
   | k, .neg φ, h => noQuant_openQ hB k φ h
-  | k, .and φ ψ, h | k, .or φ ψ, h | k, .imp φ ψ, h => by
-      simp only [noQuant, Bool.and_eq_true] at h
-      simp only [openQ, noQuant, Bool.and_eq_true]
-      exact ⟨noQuant_openQ hB k φ h.1, noQuant_openQ hB k ψ h.2⟩
+  | k, .and φ ψ, h | k, .or φ ψ, h | k, .imp φ ψ, h =>
+      let ⟨h1, h2⟩ := andMp h; andMpr ⟨noQuant_openQ hB k φ h1, noQuant_openQ hB k ψ h2⟩
   | _, .ex _, h | _, .all _, h => Bool.noConfusion h
 
 private theorem hasRank_of_noQuant (i : Nat) {B : QForm} (hB : noQuant B = true) :
@@ -607,21 +526,11 @@ theorem hasRank_openQ {B : QForm} (hB : noQuant B = true) :
           dsimp only [openQ]; split
           · exact ⟨fun _ => (hasRank_of_noQuant (i + 1) hB).1, fun _ => (hasRank_of_noQuant (i + 1) hB).2⟩
           · exact ⟨fun _ => rfl, fun _ => rfl⟩
-      | neg _ h => exact ⟨fun h1 => (h k).2 h1, fun h1 => (h k).1 h1⟩
-      | and _ _ h1 h2 | or _ _ h1 h2 =>
-          refine ⟨fun h => ?_, fun h => ?_⟩
-          · simp only [openQ, hasSigmaRank_succ_and, hasSigmaRank_succ_or, Bool.and_eq_true] at h ⊢
-            exact ⟨(h1 k).1 h.1, (h2 k).1 h.2⟩
-          · simp only [openQ, hasPiRank_succ_and, hasPiRank_succ_or, Bool.and_eq_true] at h ⊢
-            exact ⟨(h1 k).2 h.1, (h2 k).2 h.2⟩
-      | imp _ _ h1 h2 =>
-          refine ⟨fun h => ?_, fun h => ?_⟩
-          · simp only [openQ, hasSigmaRank_succ_imp, Bool.and_eq_true] at h ⊢
-            exact ⟨(h1 k).2 h.1, (h2 k).1 h.2⟩
-          · simp only [openQ, hasPiRank_succ_imp, Bool.and_eq_true] at h ⊢
-            exact ⟨(h1 k).1 h.1, (h2 k).2 h.2⟩
-      | ex body h => exact ⟨fun h1 => (h (k + 1)).1 h1, fun h1 => (ih k (.ex body)).1 h1⟩
-      | all body h => exact ⟨fun h1 => (ih k (.all body)).2 h1, fun h1 => (h (k + 1)).2 h1⟩
+      | neg _ h => exact ⟨(h k).2, (h k).1⟩
+      | and _ _ h1 h2 | or _ _ h1 h2 => exact ⟨andBool (h1 k).1 (h2 k).1, andBool (h1 k).2 (h2 k).2⟩
+      | imp _ _ h1 h2 => exact ⟨andBool (h1 k).2 (h2 k).1, andBool (h1 k).1 (h2 k).2⟩
+      | ex body h => exact ⟨(h (k + 1)).1, (ih k (.ex body)).1⟩
+      | all body h => exact ⟨(ih k (.all body)).2, (h (k + 1)).2⟩
 
 /-- Opening `.ex body` or `.all body` with `B : IsQFree` preserves `IsSigmaQ i` and `IsPiQ i`. -/
 theorem isSigmaQ_openQ_ex {i : Nat} {A B : QForm} (hA : IsSigmaQ i (.ex A) = true)
@@ -629,7 +538,7 @@ theorem isSigmaQ_openQ_ex {i : Nat} {A B : QForm} (hA : IsSigmaQ i (.ex A) = tru
   cases i with
   | zero => exact Bool.noConfusion hA
   | succ i' =>
-      simp only [IsSigmaQ, hasSigmaRank_succ_ex, lcQ, Bool.and_eq_true] at hA ⊢
+      simp only [IsSigmaQ, hasSigmaRank, hasRankPair, hasSigmaStep, lcQ, Bool.and_eq_true] at hA ⊢
       simp only [IsQFree, Bool.and_eq_true] at hB
       exact ⟨(hasRank_openQ hB.1 (i' + 1) 0 A).1 hA.1, lcQ_openQ hB.2 0 A hA.2⟩
 
@@ -639,7 +548,7 @@ theorem isPiQ_openQ_all {i : Nat} {A B : QForm} (hA : IsPiQ i (.all A) = true)
   cases i with
   | zero => exact Bool.noConfusion hA
   | succ i' =>
-      simp only [IsPiQ, hasPiRank_succ_all, lcQ, Bool.and_eq_true] at hA ⊢
+      simp only [IsPiQ, hasPiRank, hasRankPair, hasPiStep, lcQ, Bool.and_eq_true] at hA ⊢
       simp only [IsQFree, Bool.and_eq_true] at hB
       exact ⟨(hasRank_openQ hB.1 (i' + 1) 0 A).2 hA.1, lcQ_openQ hB.2 0 A hA.2⟩
 
@@ -664,23 +573,16 @@ theorem evalQ_openQ {B : QForm} (hB : lcQ 0 B = true) :
         simp only [heq, ↓reduceIte, evalQ, List.getD_eq_getElem?_getD,
           List.getElem?_append_left hlt]
   | .neg φ, β, ρ, h => congrArg Bool.not (evalQ_openQ hB φ β ρ h)
-  | .and φ ψ, β, ρ, h => by
-      simp only [lcQ, Bool.and_eq_true] at h
-      exact congrArg₂ Bool.and (evalQ_openQ hB φ β ρ h.1) (evalQ_openQ hB ψ β ρ h.2)
-  | .or φ ψ, β, ρ, h => by
-      simp only [lcQ, Bool.and_eq_true] at h
-      exact congrArg₂ Bool.or (evalQ_openQ hB φ β ρ h.1) (evalQ_openQ hB ψ β ρ h.2)
-  | .imp φ ψ, β, ρ, h => by
-      simp only [lcQ, Bool.and_eq_true] at h
-      exact congrArg₂ (fun a b => !a || b) (evalQ_openQ hB φ β ρ h.1) (evalQ_openQ hB ψ β ρ h.2)
-  | .ex body, β, ρ, h => by
-      have hf := evalQ_openQ hB body (false :: β) ρ h
-      have ht := evalQ_openQ hB body (true :: β) ρ h
-      simpa only [openQ, evalQ, List.length_cons, List.cons_append] using congrArg₂ Bool.or hf ht
-  | .all body, β, ρ, h => by
-      have hf := evalQ_openQ hB body (false :: β) ρ h
-      have ht := evalQ_openQ hB body (true :: β) ρ h
-      simpa only [openQ, evalQ, List.length_cons, List.cons_append] using congrArg₂ Bool.and hf ht
+  | .and φ ψ, β, ρ, h => let ⟨h1, h2⟩ := andMp h
+      congrArg₂ Bool.and (evalQ_openQ hB φ β ρ h1) (evalQ_openQ hB ψ β ρ h2)
+  | .or φ ψ, β, ρ, h => let ⟨h1, h2⟩ := andMp h
+      congrArg₂ Bool.or (evalQ_openQ hB φ β ρ h1) (evalQ_openQ hB ψ β ρ h2)
+  | .imp φ ψ, β, ρ, h => let ⟨h1, h2⟩ := andMp h
+      congrArg₂ (fun a b => !a || b) (evalQ_openQ hB φ β ρ h1) (evalQ_openQ hB ψ β ρ h2)
+  | .ex body, β, ρ, h =>
+      congrArg₂ Bool.or (evalQ_openQ hB body (false :: β) ρ h) (evalQ_openQ hB body (true :: β) ρ h)
+  | .all body, β, ρ, h =>
+      congrArg₂ Bool.and (evalQ_openQ hB body (false :: β) ρ h) (evalQ_openQ hB body (true :: β) ρ h)
 
 /-- Top-level evaluation of `openQ 0 B φ`. -/
 theorem qEval_openQ {B φ : QForm} (hB : lcQ 0 B = true) (hφ : lcQ 1 φ = true) (ρ : Nat → Bool) :
@@ -728,18 +630,18 @@ theorem evalQ_update_of_not_usesVarQ (q : Nat) (b : Bool) :
         simpa [usesVarQ, decide_eq_false_iff_not] using h
       exact updateEnv_ne ρ hne b
   | .neg φ, β, ρ, h => congrArg Bool.not (evalQ_update_of_not_usesVarQ q b φ β ρ h)
-  | .and φ ψ, β, ρ, h => by
-      simp only [usesVarQ, Bool.or_eq_false_iff] at h
-      exact congrArg₂ Bool.and (evalQ_update_of_not_usesVarQ q b φ β ρ h.1)
-        (evalQ_update_of_not_usesVarQ q b ψ β ρ h.2)
-  | .or φ ψ, β, ρ, h => by
-      simp only [usesVarQ, Bool.or_eq_false_iff] at h
-      exact congrArg₂ Bool.or (evalQ_update_of_not_usesVarQ q b φ β ρ h.1)
-        (evalQ_update_of_not_usesVarQ q b ψ β ρ h.2)
-  | .imp φ ψ, β, ρ, h => by
-      simp only [usesVarQ, Bool.or_eq_false_iff] at h
-      exact congrArg₂ (fun a c => !a || c) (evalQ_update_of_not_usesVarQ q b φ β ρ h.1)
-        (evalQ_update_of_not_usesVarQ q b ψ β ρ h.2)
+  | .and φ ψ, β, ρ, h =>
+      let ⟨h1, h2⟩ := Bool.or_eq_false_iff.mp h
+      congrArg₂ Bool.and (evalQ_update_of_not_usesVarQ q b φ β ρ h1)
+        (evalQ_update_of_not_usesVarQ q b ψ β ρ h2)
+  | .or φ ψ, β, ρ, h =>
+      let ⟨h1, h2⟩ := Bool.or_eq_false_iff.mp h
+      congrArg₂ Bool.or (evalQ_update_of_not_usesVarQ q b φ β ρ h1)
+        (evalQ_update_of_not_usesVarQ q b ψ β ρ h2)
+  | .imp φ ψ, β, ρ, h =>
+      let ⟨h1, h2⟩ := Bool.or_eq_false_iff.mp h
+      congrArg₂ (fun a c => !a || c) (evalQ_update_of_not_usesVarQ q b φ β ρ h1)
+        (evalQ_update_of_not_usesVarQ q b ψ β ρ h2)
   | .ex body, β, ρ, h =>
       congrArg₂ Bool.or (evalQ_update_of_not_usesVarQ q b body (false :: β) ρ h)
         (evalQ_update_of_not_usesVarQ q b body (true :: β) ρ h)
@@ -954,7 +856,7 @@ def gStarSize {i : Nat} {Γ Δ : List QForm} (d : GStarProof i Γ Δ) : Nat :=
 /-- Every `GStarProof` has positive `gStarStepCount`. -/
 theorem gStarStepCount_pos {i : Nat} {Γ Δ : List QForm} (d : GStarProof i Γ Δ) :
     1 ≤ gStarStepCount d := by
-  cases d <;> simp only [gStarStepCount] <;> omega
+  cases d <;> first | exact Nat.le_refl 1 | exact Nat.le_add_left 1 _
 
 /-- `gStarSize d` always bounds `seqSize Γ Δ` and `gStarStepCount d`. -/
 theorem gStarSize_ge_seqSize {i : Nat} {Γ Δ : List QForm} (d : GStarProof i Γ Δ) :
@@ -962,15 +864,17 @@ theorem gStarSize_ge_seqSize {i : Nat} {Γ Δ : List QForm} (d : GStarProof i Γ
   induction d with
   | ax _ _ _ | botL _ | topR _ =>
       refine ⟨Nat.le_add_right _ _, ?_⟩
-      simp only [gStarStepCount, gStarSize, seqSize]; omega
-  | weakenL _ d ih | weakenR _ d ih | contractL _ d ih | contractR _ d ih
-  | exchangeL _ _ d ih | exchangeR _ _ d ih | negL _ d ih | negR _ d ih
-  | andL _ _ d ih | orR _ _ d ih | impR _ _ d ih
-  | exR _ _ _ d ih | exL _ _ _ d ih | allL _ _ _ d ih | allR _ _ _ d ih =>
-      simp only [gStarSize, gStarStepCount, seqSize] at ih ⊢; exact ⟨by omega, by omega⟩
-  | andR _ _ d₁ d₂ ih₁ ih₂ | orL _ _ d₁ d₂ ih₁ ih₂ | impL _ _ d₁ d₂ ih₁ ih₂
-  | cut _ _ d₁ d₂ ih₁ ih₂ =>
-      simp only [gStarSize, gStarStepCount, seqSize] at ih₁ ih₂ ⊢; exact ⟨by omega, by omega⟩
+      change 1 ≤ seqSize _ _ + 0; simp only [seqSize]; omega
+  | weakenL _ _ ih | weakenR _ _ ih | contractL _ _ ih | contractR _ _ ih
+  | exchangeL _ _ _ ih | exchangeR _ _ _ ih | negL _ _ ih | negR _ _ ih
+  | andL _ _ _ ih | orR _ _ _ ih | impR _ _ _ ih
+  | exR _ _ _ _ ih | exL _ _ _ _ ih | allL _ _ _ _ ih | allR _ _ _ _ ih =>
+      refine ⟨Nat.le_add_right _ _, ?_⟩
+      change _ + 1 ≤ seqSize _ _ + _; simp only [seqSize] at ih ⊢; omega
+  | andR _ _ _ _ ih₁ ih₂ | orL _ _ _ _ ih₁ ih₂ | impL _ _ _ _ ih₁ ih₂
+  | cut _ _ _ _ ih₁ ih₂ =>
+      refine ⟨Nat.le_add_right _ _, ?_⟩
+      change _ + _ + 1 ≤ seqSize _ _ + (_ + _); simp only [seqSize] at ih₁ ih₂ ⊢; omega
 
 /-- Rank monotonicity for `GStarProof`: embeds `G_i^*` into `G_j^*` for `i ≤ j` with identical size. -/
 def gStarMonoRank {i j : Nat} (hij : i ≤ j) :
@@ -1024,16 +928,23 @@ private theorem mem_swap {α : Type} {l₁ l₂ : List α} {a b x : α}
   rcases List.mem_append.mp h with h1 | h2
   · exact List.mem_append_left _ h1
   · rcases List.mem_cons.mp h2 with rfl | h3
-    · exact List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self)
+    · exact List.mem_append_right _ (mem_cons_of_mem _ mem_cons_self)
     · rcases List.mem_cons.mp h3 with rfl | h4
-      · exact List.mem_append_right _ List.mem_cons_self
-      · exact List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h4))
+      · exact List.mem_append_right _ mem_cons_self
+      · exact List.mem_append_right _ (mem_cons_of_mem _ (mem_cons_of_mem _ h4))
+
+private theorem forall_tail {p : QForm → Prop} {a : QForm} {l : List QForm}
+    (h : ∀ x ∈ a :: l, p x) : ∀ x ∈ l, p x := fun _ hx => h _ (mem_cons_of_mem _ hx)
+
+private theorem qEval_upd {q : Nat} {b : Bool} {φ : QForm} {ρ : Nat → Bool}
+    (h : usesVarQ q φ = false) : qEval (updateEnv ρ q b) φ = qEval ρ φ :=
+  evalQ_update_of_not_usesVarQ q b φ [] ρ h
 
 private theorem seqValid_negL {A : QForm} {Γ Δ : List QForm} (h : SeqValid Γ (A :: Δ)) :
     SeqValid (.neg A :: Γ) Δ := fun ρ hΓ => by
   have hAf : qEval ρ A = false := by
-    simpa only [qEval, evalQ, Bool.not_eq_true'] using hΓ (.neg A) List.mem_cons_self
-  obtain ⟨δ, hm, hv⟩ := h ρ (fun x hx => hΓ x (List.mem_cons_of_mem _ hx))
+    simpa only [qEval, evalQ, Bool.not_eq_true'] using hΓ (.neg A) mem_cons_self
+  obtain ⟨δ, hm, hv⟩ := h ρ (forall_tail hΓ)
   rcases List.mem_cons.mp hm with rfl | hm'
   · rw [hAf] at hv; cases hv
   · exact ⟨δ, hm', hv⟩
@@ -1041,73 +952,64 @@ private theorem seqValid_negL {A : QForm} {Γ Δ : List QForm} (h : SeqValid Γ 
 private theorem seqValid_negR {A : QForm} {Γ Δ : List QForm} (h : SeqValid (A :: Γ) Δ) :
     SeqValid Γ (.neg A :: Δ) := fun ρ hΓ => by
   cases hA : qEval ρ A with
-  | false => exact ⟨.neg A, List.mem_cons_self, by simp only [qEval, evalQ]; exact congrArg Bool.not hA⟩
+  | false => exact ⟨.neg A, mem_cons_self, by simp only [qEval, evalQ]; exact congrArg Bool.not hA⟩
   | true =>
       obtain ⟨δ, hm, hv⟩ := h ρ (forall_cons_of hA hΓ)
-      exact ⟨δ, List.mem_cons_of_mem _ hm, hv⟩
+      exact ⟨δ, mem_cons_of_mem _ hm, hv⟩
 
 private theorem seqValid_andL {A B : QForm} {Γ Δ : List QForm} (h : SeqValid (A :: B :: Γ) Δ) :
     SeqValid (.and A B :: Γ) Δ := fun ρ hΓ => by
-  have hAB := hΓ (.and A B) List.mem_cons_self
+  have hAB := hΓ (.and A B) mem_cons_self
   simp only [qEval, evalQ, Bool.and_eq_true] at hAB
-  exact h ρ (forall_cons2_of hAB.1 hAB.2 (fun x hx => hΓ x (List.mem_cons_of_mem _ hx)))
+  exact h ρ (forall_cons2_of hAB.1 hAB.2 (fun x hx => hΓ x (mem_cons_of_mem _ hx)))
 
 private theorem seqValid_andR {A B : QForm} {Γ Δ : List QForm}
     (h₁ : SeqValid Γ (A :: Δ)) (h₂ : SeqValid Γ (B :: Δ)) : SeqValid Γ (.and A B :: Δ) := fun ρ hΓ => by
   obtain ⟨δ₁, hm₁, hv₁⟩ := h₁ ρ hΓ
   rcases List.mem_cons.mp hm₁ with hEq1 | hm₁'
-  · rw [hEq1] at hv₁
-    obtain ⟨δ₂, hm₂, hv₂⟩ := h₂ ρ hΓ
+  · obtain ⟨δ₂, hm₂, hv₂⟩ := h₂ ρ hΓ
     rcases List.mem_cons.mp hm₂ with hEq2 | hm₂'
-    · rw [hEq2] at hv₂
-      exact ⟨.and A B, List.mem_cons_self, by simp only [qEval, evalQ, Bool.and_eq_true]; exact ⟨hv₁, hv₂⟩⟩
-    · exact ⟨δ₂, List.mem_cons_of_mem _ hm₂', hv₂⟩
-  · exact ⟨δ₁, List.mem_cons_of_mem _ hm₁', hv₁⟩
+    · exact ⟨.and A B, mem_cons_self, by
+        simp only [qEval, evalQ, Bool.and_eq_true]; exact ⟨hEq1 ▸ hv₁, hEq2 ▸ hv₂⟩⟩
+    · exact ⟨δ₂, mem_cons_of_mem _ hm₂', hv₂⟩
+  · exact ⟨δ₁, mem_cons_of_mem _ hm₁', hv₁⟩
 
 private theorem seqValid_orL {A B : QForm} {Γ Δ : List QForm}
     (h₁ : SeqValid (A :: Γ) Δ) (h₂ : SeqValid (B :: Γ) Δ) : SeqValid (.or A B :: Γ) Δ := fun ρ hΓ => by
-  have hAB := hΓ (.or A B) List.mem_cons_self
-  simp only [qEval, evalQ, Bool.or_eq_true] at hAB
-  rcases hAB with hA | hB
-  · exact h₁ ρ (forall_cons_of hA (fun x hx => hΓ x (List.mem_cons_of_mem _ hx)))
-  · exact h₂ ρ (forall_cons_of hB (fun x hx => hΓ x (List.mem_cons_of_mem _ hx)))
+  rcases orMp (hΓ (.or A B) mem_cons_self) with hA | hB
+  · exact h₁ ρ (forall_cons_of hA (forall_tail hΓ))
+  · exact h₂ ρ (forall_cons_of hB (forall_tail hΓ))
 
 private theorem seqValid_orR {A B : QForm} {Γ Δ : List QForm} (h : SeqValid Γ (A :: B :: Δ)) :
     SeqValid Γ (.or A B :: Δ) := fun ρ hΓ => by
   obtain ⟨δ, hm, hv⟩ := h ρ hΓ
   rcases List.mem_cons.mp hm with hEq1 | hm'
-  · rw [hEq1] at hv
-    exact ⟨.or A B, List.mem_cons_self, by simp only [qEval, evalQ, Bool.or_eq_true]; exact Or.inl hv⟩
+  · exact ⟨.or A B, mem_cons_self, by simp only [qEval, evalQ, Bool.or_eq_true]; exact Or.inl (hEq1 ▸ hv)⟩
   · rcases List.mem_cons.mp hm' with hEq2 | hm''
-    · rw [hEq2] at hv
-      exact ⟨.or A B, List.mem_cons_self, by simp only [qEval, evalQ, Bool.or_eq_true]; exact Or.inr hv⟩
-    · exact ⟨δ, List.mem_cons_of_mem _ hm'', hv⟩
+    · exact ⟨.or A B, mem_cons_self, by simp only [qEval, evalQ, Bool.or_eq_true]; exact Or.inr (hEq2 ▸ hv)⟩
+    · exact ⟨δ, mem_cons_of_mem _ hm'', hv⟩
 
 private theorem seqValid_impL {A B : QForm} {Γ Δ : List QForm}
     (h₁ : SeqValid Γ (A :: Δ)) (h₂ : SeqValid (B :: Γ) Δ) : SeqValid (.imp A B :: Γ) Δ := fun ρ hΓ => by
-  have hAB := hΓ (.imp A B) List.mem_cons_self
+  have hAB := hΓ (.imp A B) mem_cons_self
   simp only [qEval, evalQ, Bool.or_eq_true, Bool.not_eq_true'] at hAB
-  obtain ⟨δ₁, hm₁, hv₁⟩ := h₁ ρ (fun x hx => hΓ x (List.mem_cons_of_mem _ hx))
-  rcases List.mem_cons.mp hm₁ with hEq | hm₁'
-  · rw [hEq] at hv₁
-    have hB : qEval ρ B = true := by
-      dsimp only [qEval] at hv₁
-      rcases hAB with hAf | hBt; rw [hv₁] at hAf; cases hAf; exact hBt
-    exact h₂ ρ (forall_cons_of hB (fun x hx => hΓ x (List.mem_cons_of_mem _ hx)))
+  obtain ⟨δ₁, hm₁, hv₁⟩ := h₁ ρ (forall_tail hΓ)
+  rcases List.mem_cons.mp hm₁ with rfl | hm₁'
+  · have hB : qEval ρ B = true := by
+      dsimp only [qEval] at hv₁; rcases hAB with hAf | hBt; rw [hv₁] at hAf; cases hAf; exact hBt
+    exact h₂ ρ (forall_cons_of hB (forall_tail hΓ))
   · exact ⟨δ₁, hm₁', hv₁⟩
 
 private theorem seqValid_impR {A B : QForm} {Γ Δ : List QForm} (h : SeqValid (A :: Γ) (B :: Δ)) :
     SeqValid Γ (.imp A B :: Δ) := fun ρ hΓ => by
   cases hA : qEval ρ A with
-  | false =>
-      exact ⟨.imp A B, List.mem_cons_self,
-        by simp only [qEval, evalQ, Bool.or_eq_true, Bool.not_eq_true']; exact Or.inl hA⟩
+  | false => exact ⟨.imp A B, mem_cons_self, by
+      simp only [qEval, evalQ, Bool.or_eq_true, Bool.not_eq_true']; exact Or.inl hA⟩
   | true =>
       obtain ⟨δ, hm, hv⟩ := h ρ (forall_cons_of hA hΓ)
       rcases List.mem_cons.mp hm with hEq | hm'
-      · rw [hEq] at hv
-        exact ⟨.imp A B, List.mem_cons_self, by simp only [qEval, evalQ, Bool.or_eq_true]; exact Or.inr hv⟩
-      · exact ⟨δ, List.mem_cons_of_mem _ hm', hv⟩
+      · exact ⟨.imp A B, mem_cons_self, by simp only [qEval, evalQ, Bool.or_eq_true]; exact Or.inr (hEq ▸ hv)⟩
+      · exact ⟨δ, mem_cons_of_mem _ hm', hv⟩
 
 private theorem seqValid_exR {A B : QForm} {Γ Δ : List QForm} (hlcB : lcQ 0 B = true)
     (hlcA : lcQ 1 A = true) (h : SeqValid Γ (openQ 0 B A :: Δ)) :
@@ -1115,63 +1017,50 @@ private theorem seqValid_exR {A B : QForm} {Γ Δ : List QForm} (hlcB : lcQ 0 B 
   obtain ⟨δ, hm, hv⟩ := h ρ hΓ
   rcases List.mem_cons.mp hm with rfl | hm'
   · rw [qEval_openQ hlcB hlcA ρ] at hv
-    cases hb : qEval ρ B <;>
-      (rw [hb] at hv; exact ⟨.ex A, List.mem_cons_self,
-        by simp only [qEval, evalQ, hv, Bool.or_true, Bool.true_or]⟩)
-  · exact ⟨δ, List.mem_cons_of_mem _ hm', hv⟩
+    cases hb : qEval ρ B <;> (rw [hb] at hv; exact ⟨.ex A, mem_cons_self,
+      by simp only [qEval, evalQ, hv, Bool.or_true, Bool.true_or]⟩)
+  · exact ⟨δ, mem_cons_of_mem _ hm', hv⟩
 
 private theorem seqValid_exL {A : QForm} {q : Nat} {Γ Δ : List QForm} (hlcA : lcQ 1 A = true)
     (hF : freshForSeq q Γ Δ A = true) (h : SeqValid (openQ 0 (.fvar q) A :: Γ) Δ) :
     SeqValid (.ex A :: Γ) Δ := fun ρ hΓ => by
-  have hEx := hΓ (.ex A) List.mem_cons_self
   simp only [freshForSeq, Bool.and_eq_true, Bool.not_eq_true'] at hF
-  have hqΓ := all_not_usesVarQ_of_any_false hF.1.1
-  have hqΔ := all_not_usesVarQ_of_any_false hF.1.2
-  have hchoose : ∃ b : Bool, evalQ [b] ρ A = true := by
-    simp only [qEval, evalQ, Bool.or_eq_true] at hEx
-    rcases hEx with h0 | h1; exact ⟨false, h0⟩; exact ⟨true, h1⟩
-  rcases hchoose with ⟨b, hb⟩
+  have hqΓ := all_not_usesVarQ_of_any_false hF.1.1; have hqΔ := all_not_usesVarQ_of_any_false hF.1.2
+  let hTail := forall_tail hΓ
+  have ⟨b, hb⟩ : ∃ b : Bool, evalQ [b] ρ A = true :=
+    (orMp (hΓ (.ex A) mem_cons_self)).elim (fun h0 => ⟨false, h0⟩) (fun h1 => ⟨true, h1⟩)
   let ρ' := updateEnv ρ q b
-  have hΓ' : ∀ γ ∈ openQ 0 (.fvar q) A :: Γ, qEval ρ' γ = true :=
-    forall_cons_of (by
-      rw [qEval_openQ rfl hlcA ρ']; dsimp only [qEval, evalQ, ρ']; rw [updateEnv_self]
-      simpa only [ρ', evalQ_update_of_not_usesVarQ q b A [b] ρ hF.2] using hb)
-      (fun x hx => by
-        simpa only [ρ', qEval, evalQ_update_of_not_usesVarQ q b x [] ρ (hqΓ x hx)] using
-          hΓ x (List.mem_cons_of_mem _ hx))
-  obtain ⟨δ, hm, hv⟩ := h ρ' hΓ'
-  exact ⟨δ, hm, by simpa only [ρ', qEval, evalQ_update_of_not_usesVarQ q b δ [] ρ (hqΔ δ hm)] using hv⟩
+  obtain ⟨δ, hm, hv⟩ := h ρ' (forall_cons_of (by
+    rw [qEval_openQ rfl hlcA ρ']; dsimp only [qEval, evalQ, ρ']; rw [updateEnv_self]
+    simpa only [ρ', evalQ_update_of_not_usesVarQ q b A [b] ρ hF.2] using hb)
+    (fun x hx => by simpa only [ρ', qEval_upd (hqΓ x hx)] using hTail x hx))
+  exact ⟨δ, hm, by simpa only [ρ', qEval_upd (hqΔ δ hm)] using hv⟩
 
 private theorem seqValid_allL {A B : QForm} {Γ Δ : List QForm} (hlcB : lcQ 0 B = true)
     (hlcA : lcQ 1 A = true) (h : SeqValid (openQ 0 B A :: Γ) Δ) :
     SeqValid (.all A :: Γ) Δ := fun ρ hΓ => by
-  have hAll := hΓ (.all A) List.mem_cons_self
-  simp only [qEval, evalQ, Bool.and_eq_true] at hAll
+  have hAll := andMp (hΓ (.all A) mem_cons_self)
   have hInst : qEval ρ (openQ 0 B A) = true := by
     rw [qEval_openQ hlcB hlcA ρ]; cases qEval ρ B <;> [exact hAll.1; exact hAll.2]
-  exact h ρ (forall_cons_of hInst (fun x hx => hΓ x (List.mem_cons_of_mem _ hx)))
+  exact h ρ (forall_cons_of hInst (forall_tail hΓ))
 
 private theorem seqValid_allR {A : QForm} {q : Nat} {Γ Δ : List QForm} (hlcA : lcQ 1 A = true)
     (hF : freshForSeq q Γ Δ A = true) (h : SeqValid Γ (openQ 0 (.fvar q) A :: Δ)) :
     SeqValid Γ (.all A :: Δ) := fun ρ hΓ => by
   simp only [freshForSeq, Bool.and_eq_true, Bool.not_eq_true'] at hF
-  have hqΓ := all_not_usesVarQ_of_any_false hF.1.1
-  have hqΔ := all_not_usesVarQ_of_any_false hF.1.2
+  have hqΓ := all_not_usesVarQ_of_any_false hF.1.1; have hqΔ := all_not_usesVarQ_of_any_false hF.1.2
   have hbranch : ∀ b : Bool, (∃ δ ∈ Δ, qEval ρ δ = true) ∨ evalQ [b] ρ A = true := fun b => by
     let ρ' := updateEnv ρ q b
-    obtain ⟨δ, hm, hv⟩ := h ρ' (fun γ hγ => by
-      simpa only [ρ', qEval, evalQ_update_of_not_usesVarQ q b γ [] ρ (hqΓ γ hγ)] using hΓ γ hγ)
+    obtain ⟨δ, hm, hv⟩ := h ρ' (fun γ hγ => by simpa only [ρ', qEval_upd (hqΓ γ hγ)] using hΓ γ hγ)
     rcases List.mem_cons.mp hm with rfl | hm'
     · right; rw [qEval_openQ rfl hlcA ρ'] at hv; dsimp only [qEval, evalQ, ρ'] at hv
-      rw [updateEnv_self] at hv
-      simpa only [ρ', evalQ_update_of_not_usesVarQ q b A [b] ρ hF.2] using hv
-    · left; exact ⟨δ, hm', by
-        simpa only [ρ', qEval, evalQ_update_of_not_usesVarQ q b δ [] ρ (hqΔ δ hm')] using hv⟩
+      rw [updateEnv_self] at hv; simpa only [ρ', evalQ_update_of_not_usesVarQ q b A [b] ρ hF.2] using hv
+    · left; exact ⟨δ, hm', by simpa only [ρ', qEval_upd (hqΔ δ hm')] using hv⟩
   rcases hbranch false with ⟨δ, hm, hv⟩ | hf
-  · exact ⟨δ, List.mem_cons_of_mem _ hm, hv⟩
+  · exact ⟨δ, mem_cons_of_mem _ hm, hv⟩
   · rcases hbranch true with ⟨δ, hm, hv⟩ | ht
-    · exact ⟨δ, List.mem_cons_of_mem _ hm, hv⟩
-    · exact ⟨.all A, List.mem_cons_self, by simp only [qEval, evalQ, hf, ht, Bool.and_true]⟩
+    · exact ⟨δ, mem_cons_of_mem _ hm, hv⟩
+    · exact ⟨.all A, mem_cons_self, by simp only [qEval, evalQ, hf, ht, Bool.and_true]⟩
 
 private theorem seqValid_cut {A : QForm} {Γ Δ : List QForm}
     (h₁ : SeqValid Γ (A :: Δ)) (h₂ : SeqValid (A :: Γ) Δ) : SeqValid Γ Δ := fun ρ hΓ => by
@@ -1184,84 +1073,72 @@ private theorem seqValid_cut {A : QForm} {Γ Δ : List QForm}
 if all formulas in `Γ ⊢ Δ` are locally closed and `GStarProof i Γ Δ` is inhabited, then `SeqValid Γ Δ`. -/
 theorem gStarProof_sound {i : Nat} :
     ∀ {Γ Δ : List QForm}, GStarProof i Γ Δ →
-      (∀ γ ∈ Γ, lcQ 0 γ = true) → (∀ δ ∈ Δ, lcQ 0 δ = true) → SeqValid Γ Δ
-  | _, _, .ax A hL hR, _, _ => fun ρ hΓ => ⟨A, hR, hΓ A hL⟩
-  | _, _, .botL h, _, _ => fun ρ hΓ => by have hb := hΓ .bot h; cases hb
-  | _, _, .topR h, _, _ => fun _ _ => ⟨.top, h, rfl⟩
-  | _, _, .weakenL _ d, hL, hR => fun ρ hΓ =>
-      gStarProof_sound d (fun _ h => hL _ (List.mem_cons_of_mem _ h)) hR ρ
-        (fun _ h => hΓ _ (List.mem_cons_of_mem _ h))
-  | _, _, .weakenR _ d, hL, hR => fun ρ hΓ => by
-      obtain ⟨δ, hm, hv⟩ := gStarProof_sound d hL (fun _ h => hR _ (List.mem_cons_of_mem _ h)) ρ hΓ
-      exact ⟨δ, List.mem_cons_of_mem _ hm, hv⟩
-  | _, _, .contractL A d, hL, hR => fun ρ hΓ =>
-      gStarProof_sound d (forall_cons_of (hL A List.mem_cons_self) hL) hR ρ
-        (forall_cons_of (hΓ A List.mem_cons_self) hΓ)
-  | _, _, .contractR A d, hL, hR => fun ρ hΓ => by
-      obtain ⟨δ, hm, hv⟩ := gStarProof_sound d hL (forall_cons_of (hR A List.mem_cons_self) hR) ρ hΓ
-      rcases List.mem_cons.mp hm with hEq | hm'
-      · exact ⟨A, List.mem_cons_self, hEq ▸ hv⟩
-      · exact ⟨δ, hm', hv⟩
-  | _, _, .exchangeL _ _ d, hL, hR => fun ρ hΓ =>
-      gStarProof_sound d (fun _ h => hL _ (mem_swap h)) hR ρ (fun _ h => hΓ _ (mem_swap h))
-  | _, _, .exchangeR _ _ d, hL, hR => fun ρ hΓ => by
-      obtain ⟨δ, hm, hv⟩ := gStarProof_sound d hL (fun _ h => hR _ (mem_swap h)) ρ hΓ
-      exact ⟨δ, mem_swap hm, hv⟩
-  | _, _, .negL A d, hL, hR =>
-      seqValid_negL (gStarProof_sound d (fun _ h => hL _ (List.mem_cons_of_mem _ h))
-        (forall_cons_of (hL (.neg A) List.mem_cons_self) hR))
-  | _, _, .negR A d, hL, hR =>
-      seqValid_negR (gStarProof_sound d (forall_cons_of (hR (.neg A) List.mem_cons_self) hL)
-        (fun _ h => hR _ (List.mem_cons_of_mem _ h)))
-  | _, _, .andL A B d, hL, hR => by
-      have hlc := hL (.and A B) List.mem_cons_self; simp only [lcQ, Bool.and_eq_true] at hlc
-      exact seqValid_andL (gStarProof_sound d
-        (forall_cons2_of hlc.1 hlc.2 (fun _ h => hL _ (List.mem_cons_of_mem _ h))) hR)
-  | _, _, .andR A B d₁ d₂, hL, hR => by
-      have hlc := hR (.and A B) List.mem_cons_self; simp only [lcQ, Bool.and_eq_true] at hlc
-      exact seqValid_andR
-        (gStarProof_sound d₁ hL (forall_cons_of hlc.1 (fun _ h => hR _ (List.mem_cons_of_mem _ h))))
-        (gStarProof_sound d₂ hL (forall_cons_of hlc.2 (fun _ h => hR _ (List.mem_cons_of_mem _ h))))
-  | _, _, .orL A B d₁ d₂, hL, hR => by
-      have hlc := hL (.or A B) List.mem_cons_self; simp only [lcQ, Bool.and_eq_true] at hlc
-      exact seqValid_orL
-        (gStarProof_sound d₁ (forall_cons_of hlc.1 (fun _ h => hL _ (List.mem_cons_of_mem _ h))) hR)
-        (gStarProof_sound d₂ (forall_cons_of hlc.2 (fun _ h => hL _ (List.mem_cons_of_mem _ h))) hR)
-  | _, _, .orR A B d, hL, hR => by
-      have hlc := hR (.or A B) List.mem_cons_self; simp only [lcQ, Bool.and_eq_true] at hlc
-      exact seqValid_orR (gStarProof_sound d hL
-        (forall_cons2_of hlc.1 hlc.2 (fun _ h => hR _ (List.mem_cons_of_mem _ h))))
-  | _, _, .impL A B d₁ d₂, hL, hR => by
-      have hlc := hL (.imp A B) List.mem_cons_self; simp only [lcQ, Bool.and_eq_true] at hlc
-      exact seqValid_impL
-        (gStarProof_sound d₁ (fun _ h => hL _ (List.mem_cons_of_mem _ h)) (forall_cons_of hlc.1 hR))
-        (gStarProof_sound d₂ (forall_cons_of hlc.2 (fun _ h => hL _ (List.mem_cons_of_mem _ h))) hR)
-  | _, _, .impR A B d, hL, hR => by
-      have hlc := hR (.imp A B) List.mem_cons_self; simp only [lcQ, Bool.and_eq_true] at hlc
-      exact seqValid_impR (gStarProof_sound d (forall_cons_of hlc.1 hL)
-        (forall_cons_of hlc.2 (fun _ h => hR _ (List.mem_cons_of_mem _ h))))
-  | _, _, .exR A B hB d, hL, hR => by
-      have hlcB : lcQ 0 B = true := (by simpa only [IsQFree, Bool.and_eq_true] using hB : _ ∧ _).2
-      have hlcA : lcQ 1 A = true := hR (.ex A) List.mem_cons_self
-      exact seqValid_exR hlcB hlcA (gStarProof_sound d hL
-        (forall_cons_of (lcQ_openQ hlcB 0 A hlcA) (fun _ h => hR _ (List.mem_cons_of_mem _ h))))
-  | _, _, .exL A q hF d, hL, hR => by
-      have hlcA : lcQ 1 A = true := hL (.ex A) List.mem_cons_self
-      exact seqValid_exL hlcA hF (gStarProof_sound d
-        (forall_cons_of (lcQ_openQ rfl 0 A hlcA) (fun _ h => hL _ (List.mem_cons_of_mem _ h))) hR)
-  | _, _, .allL A B hB d, hL, hR => by
-      have hlcB : lcQ 0 B = true := (by simpa only [IsQFree, Bool.and_eq_true] using hB : _ ∧ _).2
-      have hlcA : lcQ 1 A = true := hL (.all A) List.mem_cons_self
-      exact seqValid_allL hlcB hlcA (gStarProof_sound d
-        (forall_cons_of (lcQ_openQ hlcB 0 A hlcA) (fun _ h => hL _ (List.mem_cons_of_mem _ h))) hR)
-  | _, _, .allR A q hF d, hL, hR => by
-      have hlcA : lcQ 1 A = true := hR (.all A) List.mem_cons_self
-      exact seqValid_allR hlcA hF (gStarProof_sound d hL
-        (forall_cons_of (lcQ_openQ rfl 0 A hlcA) (fun _ h => hR _ (List.mem_cons_of_mem _ h))))
-  | _, _, .cut A hSig d₁ d₂, hL, hR => by
-      have hlcA : lcQ 0 A = true := (by simpa only [IsSigmaQ, Bool.and_eq_true] using hSig : _ ∧ _).2
-      exact seqValid_cut (gStarProof_sound d₁ hL (forall_cons_of hlcA hR))
-        (gStarProof_sound d₂ (forall_cons_of hlcA hL) hR)
+      (∀ γ ∈ Γ, lcQ 0 γ = true) → (∀ δ ∈ Δ, lcQ 0 δ = true) → SeqValid Γ Δ := by
+  intro Γ Δ d; induction d with
+  | ax A hL hR => exact fun _ _ _ hΓ => ⟨A, hR, hΓ A hL⟩
+  | botL h => exact fun _ _ _ hΓ => Bool.noConfusion (hΓ .bot h)
+  | topR h => exact fun _ _ _ _ => ⟨.top, h, rfl⟩
+  | weakenL _ _ ih =>
+      exact fun hL hR ρ hΓ => ih (forall_tail hL) hR ρ (forall_tail hΓ)
+  | weakenR _ _ ih =>
+      exact fun hL hR ρ hΓ =>
+        let ⟨δ, hm, hv⟩ := ih hL (forall_tail hR) ρ hΓ; ⟨δ, mem_cons_of_mem _ hm, hv⟩
+  | contractL A _ ih =>
+      exact fun hL hR ρ hΓ =>
+        ih (forall_cons_of (hL A mem_cons_self) hL) hR ρ
+          (forall_cons_of (hΓ A mem_cons_self) hΓ)
+  | contractR A _ ih =>
+      exact fun hL hR ρ hΓ => by
+        obtain ⟨δ, hm, hv⟩ := ih hL (forall_cons_of (hR A mem_cons_self) hR) ρ hΓ
+        rcases List.mem_cons.mp hm with rfl | hm'
+        · exact ⟨_, mem_cons_self, hv⟩
+        · exact ⟨δ, hm', hv⟩
+  | exchangeL _ _ _ ih =>
+      exact fun hL hR ρ hΓ =>
+        ih (fun _ h => hL _ (mem_swap h)) hR ρ (fun _ h => hΓ _ (mem_swap h))
+  | exchangeR _ _ _ ih =>
+      exact fun hL hR ρ hΓ =>
+        let ⟨δ, hm, hv⟩ := ih hL (fun _ h => hR _ (mem_swap h)) ρ hΓ; ⟨δ, mem_swap hm, hv⟩
+  | negL A _ ih =>
+      exact fun hL hR => seqValid_negL (ih (forall_tail hL) (forall_cons_of (hL (.neg A) mem_cons_self) hR))
+  | negR A _ ih =>
+      exact fun hL hR => seqValid_negR (ih (forall_cons_of (hR (.neg A) mem_cons_self) hL) (forall_tail hR))
+  | andL A B _ ih =>
+      exact fun hL hR => let ⟨h1, h2⟩ := andMp (hL _ mem_cons_self)
+      seqValid_andL (ih (forall_cons2_of h1 h2 (forall_tail hL)) hR)
+  | andR A B _ _ ih₁ ih₂ =>
+      exact fun hL hR => let ⟨h1, h2⟩ := andMp (hR _ mem_cons_self)
+      seqValid_andR (ih₁ hL (forall_cons_of h1 (forall_tail hR))) (ih₂ hL (forall_cons_of h2 (forall_tail hR)))
+  | orL A B _ _ ih₁ ih₂ =>
+      exact fun hL hR => let ⟨h1, h2⟩ := andMp (hL _ mem_cons_self)
+      seqValid_orL (ih₁ (forall_cons_of h1 (forall_tail hL)) hR) (ih₂ (forall_cons_of h2 (forall_tail hL)) hR)
+  | orR A B _ ih =>
+      exact fun hL hR => let ⟨h1, h2⟩ := andMp (hR _ mem_cons_self)
+      seqValid_orR (ih hL (forall_cons2_of h1 h2 (forall_tail hR)))
+  | impL A B _ _ ih₁ ih₂ =>
+      exact fun hL hR => let ⟨h1, h2⟩ := andMp (hL _ mem_cons_self)
+      seqValid_impL (ih₁ (forall_tail hL) (forall_cons_of h1 hR)) (ih₂ (forall_cons_of h2 (forall_tail hL)) hR)
+  | impR A B _ ih =>
+      exact fun hL hR => let ⟨h1, h2⟩ := andMp (hR _ mem_cons_self)
+      seqValid_impR (ih (forall_cons_of h1 hL) (forall_cons_of h2 (forall_tail hR)))
+  | exR A B hB _ ih =>
+      exact fun hL hR =>
+      let hlcB := lcQ_qf hB; let hlcA : lcQ 1 A = true := hR (.ex A) mem_cons_self
+      seqValid_exR hlcB hlcA (ih hL (forall_cons_of (lcQ_openQ hlcB 0 A hlcA) (forall_tail hR)))
+  | exL A _ hF _ ih =>
+      exact fun hL hR => let hlcA : lcQ 1 A = true := hL (.ex A) mem_cons_self
+      seqValid_exL hlcA hF (ih (forall_cons_of (lcQ_openQ rfl 0 A hlcA) (forall_tail hL)) hR)
+  | allL A B hB _ ih =>
+      exact fun hL hR =>
+      let hlcB := lcQ_qf hB; let hlcA : lcQ 1 A = true := hL (.all A) mem_cons_self
+      seqValid_allL hlcB hlcA (ih (forall_cons_of (lcQ_openQ hlcB 0 A hlcA) (forall_tail hL)) hR)
+  | allR A _ hF _ ih =>
+      exact fun hL hR => let hlcA : lcQ 1 A = true := hR (.all A) mem_cons_self
+      seqValid_allR hlcA hF (ih hL (forall_cons_of (lcQ_openQ rfl 0 A hlcA) (forall_tail hR)))
+  | cut _ hSig _ _ ih₁ ih₂ =>
+      exact fun hL hR =>
+      let hlcA := (andMp (by simpa only [IsSigmaQ] using hSig)).2
+      seqValid_cut (ih₁ hL (forall_cons_of hlcA hR)) (ih₂ (forall_cons_of hlcA hL) hR)
 
 /-! ### Reusable `GStarProof` Combinators -/
 
@@ -1283,16 +1160,11 @@ theorem gStarWeakenLList_size {i : Nat} (extra : List QForm) {Γ Δ : List QForm
   induction extra with
   | nil => simp [gStarWeakenLList]
   | cons a rest ih =>
-      simp only [gStarWeakenLList, gStarSize, List.length_cons, seqSize, qListSize,
-        qListSize_append, qListSize_listAppend] at ih ⊢
-      have hmul : rest.length * (qListSize rest + (qListSize Γ + qListSize Δ + 1)) ≤
-          rest.length * (qSize a + qListSize rest + (qListSize Γ + qListSize Δ + 1)) :=
-        Nat.mul_le_mul_left _ (by omega)
-      have hadd : qSize a + qListSize rest + (qListSize Γ + qListSize Δ + 1) +
-          rest.length * (qSize a + qListSize rest + (qListSize Γ + qListSize Δ + 1)) =
-          (rest.length + 1) * (qSize a + qListSize rest + (qListSize Γ + qListSize Δ + 1)) := by
-        rw [Nat.add_mul, Nat.one_mul]; omega
-      omega
+      simp only [gStarWeakenLList, gStarSize, List.length_cons, seqSize, qListSize, qListSize_listAppend,
+        Nat.add_assoc] at ih ⊢
+      have := Nat.mul_le_mul_left rest.length
+        (Nat.le_add_left (qListSize rest + (qListSize Γ + (qListSize Δ + 1))) (qSize a))
+      rw [Nat.add_mul, Nat.one_mul]; omega
 
 /-- Prepend a list of formulas on the RHS of a `GStarProof`. -/
 def gStarWeakenRList {i : Nat} : (extra : List QForm) →
@@ -1308,16 +1180,11 @@ theorem gStarWeakenRList_size {i : Nat} (extra : List QForm) {Γ Δ : List QForm
   induction extra with
   | nil => simp [gStarWeakenRList]
   | cons a rest ih =>
-      simp only [gStarWeakenRList, gStarSize, List.length_cons, seqSize, qListSize,
-        qListSize_append, qListSize_listAppend] at ih ⊢
-      have hmul : rest.length * (qListSize rest + (qListSize Γ + qListSize Δ + 1)) ≤
-          rest.length * (qSize a + qListSize rest + (qListSize Γ + qListSize Δ + 1)) :=
-        Nat.mul_le_mul_left _ (by omega)
-      have hadd : qSize a + qListSize rest + (qListSize Γ + qListSize Δ + 1) +
-          rest.length * (qSize a + qListSize rest + (qListSize Γ + qListSize Δ + 1)) =
-          (rest.length + 1) * (qSize a + qListSize rest + (qListSize Γ + qListSize Δ + 1)) := by
-        rw [Nat.add_mul, Nat.one_mul]; omega
-      omega
+      simp only [gStarWeakenRList, gStarSize, List.length_cons, seqSize, qListSize, qListSize_listAppend,
+        Nat.add_assoc] at ih ⊢
+      have := Nat.mul_le_mul_left rest.length
+        (Nat.le_add_left (qListSize rest + (qListSize Γ + (qListSize Δ + 1))) (qSize a))
+      rw [Nat.add_mul, Nat.one_mul]; omega
 
 private def gStarCastL {i : Nat} {Γ₁ Γ₂ Δ : List QForm} (h : Γ₁ = Γ₂)
     (d : GStarProof i Γ₁ Δ) : GStarProof i Γ₂ Δ := h ▸ d
@@ -1336,11 +1203,9 @@ def gStarMoveLRight {i : Nat} (pref : List QForm) (A : QForm) :
     (mid : List QForm) → {suf Δ : List QForm} →
     GStarProof i (pref ++ A :: (mid ++ suf)) Δ →
     GStarProof i ((pref ++ mid) ++ A :: suf) Δ
-  | [], suf, _, d => gStarCastL (by simp) d
-  | m :: rest, suf, _, d =>
-      let d2 : GStarProof i ((pref ++ [m]) ++ A :: (rest ++ suf)) _ :=
-        gStarCastL (by simp) (.exchangeL A m d)
-      gStarCastL (by simp) (gStarMoveLRight (pref ++ [m]) A rest d2)
+  | [], _, _, d => gStarCastL (by simp) d
+  | m :: rest, suf, _, d => gStarCastL (by simp)
+      (gStarMoveLRight (pref ++ [m]) A rest (suf := suf) (gStarCastL (by simp) (.exchangeL A m d)))
 
 /-- Move formula `A` leftward across `mid` on the LHS using `exchangeL`. -/
 def gStarMoveLLeft {i : Nat} (pref : List QForm) (A : QForm) :
@@ -1349,10 +1214,7 @@ def gStarMoveLLeft {i : Nat} (pref : List QForm) (A : QForm) :
     GStarProof i (pref ++ A :: (mid ++ suf)) Δ
   | [], _, _, d => gStarCastL (by simp) d
   | m :: rest, suf, _, d =>
-      let d1 : GStarProof i ((pref ++ [m]) ++ rest ++ A :: suf) _ := gStarCastL (by simp) d
-      let d3 : GStarProof i (pref ++ m :: A :: (rest ++ suf)) _ :=
-        gStarCastL (by simp) (gStarMoveLLeft (pref ++ [m]) A rest d1)
-      .exchangeL m A d3
+      .exchangeL m A (gStarCastL (by simp) (gStarMoveLLeft (pref ++ [m]) A rest (suf := suf) (gStarCastL (by simp) d)))
 
 /-- Move formula `A` rightward across `mid` on the RHS using `exchangeR`. -/
 def gStarMoveRRight {i : Nat} (pref : List QForm) (A : QForm) :
@@ -1360,10 +1222,8 @@ def gStarMoveRRight {i : Nat} (pref : List QForm) (A : QForm) :
     GStarProof i Γ (pref ++ A :: (mid ++ suf)) →
     GStarProof i Γ ((pref ++ mid) ++ A :: suf)
   | [], _, _, d => gStarCastR (by simp) d
-  | m :: rest, _, suf, d =>
-      let d2 : GStarProof i _ ((pref ++ [m]) ++ A :: (rest ++ suf)) :=
-        gStarCastR (by simp) (.exchangeR A m d)
-      gStarCastR (by simp) (gStarMoveRRight (pref ++ [m]) A rest d2)
+  | m :: rest, _, suf, d => gStarCastR (by simp)
+      (gStarMoveRRight (pref ++ [m]) A rest (suf := suf) (gStarCastR (by simp) (.exchangeR A m d)))
 
 /-- Move formula `A` leftward across `mid` on the RHS using `exchangeR`. -/
 def gStarMoveRLeft {i : Nat} (pref : List QForm) (A : QForm) :
@@ -1372,140 +1232,123 @@ def gStarMoveRLeft {i : Nat} (pref : List QForm) (A : QForm) :
     GStarProof i Γ (pref ++ A :: (mid ++ suf))
   | [], _, _, d => gStarCastR (by simp) d
   | m :: rest, _, suf, d =>
-      let d1 : GStarProof i _ ((pref ++ [m]) ++ rest ++ A :: suf) := gStarCastR (by simp) d
-      let d3 : GStarProof i _ (pref ++ m :: A :: (rest ++ suf)) :=
-        gStarCastR (by simp) (gStarMoveRLeft (pref ++ [m]) A rest d1)
-      .exchangeR m A d3
+      .exchangeR m A (gStarCastR (by simp) (gStarMoveRLeft (pref ++ [m]) A rest (suf := suf) (gStarCastR (by simp) d)))
 
 /-- Size bound for `gStarMoveLRight`. -/
 theorem gStarMoveLRight_size {i : Nat} (pref : List QForm) (A : QForm) :
     (mid : List QForm) → {suf Δ : List QForm} →
     (d : GStarProof i (pref ++ A :: (mid ++ suf)) Δ) →
     gStarSize (gStarMoveLRight pref A mid d) ≤
-      gStarSize d + mid.length * seqSize (pref ++ mid ++ [A] ++ suf) Δ
-  | [], _, _, d => by simp [gStarMoveLRight]
-  | m :: rest, suf, Δ, d => by
-      have ih := gStarMoveLRight_size (pref ++ [m]) A rest (suf := suf) (Δ := Δ)
-        (gStarCastL (by simp) (.exchangeL A m d))
+      gStarSize d + mid.length * seqSize (pref ++ mid ++ [A] ++ suf) Δ := by
+  intro mid; induction mid generalizing pref with
+  | nil => intro _ _ d; simp [gStarMoveLRight]
+  | cons m rest ih =>
+      intro suf Δ d
+      have h := ih (pref ++ [m]) (suf := suf) (gStarCastL (by simp) (.exchangeL A m d))
       simp only [gStarMoveLRight, gStarSize_castL, gStarSize, List.length_cons,
-        seqSize, qListSize_append, qListSize_listAppend, qListSize,
-        Nat.add_zero, Nat.add_assoc, Nat.add_mul, Nat.one_mul] at ih ⊢; omega
+        seqSize, qListSize_append, qListSize_listAppend, qListSize, Nat.add_zero, Nat.add_assoc,
+        Nat.add_mul, Nat.one_mul] at h ⊢; omega
 
 /-- Size bound for `gStarMoveLLeft`. -/
 theorem gStarMoveLLeft_size {i : Nat} (pref : List QForm) (A : QForm) :
     (mid : List QForm) → {suf Δ : List QForm} →
     (d : GStarProof i ((pref ++ mid) ++ A :: suf) Δ) →
     gStarSize (gStarMoveLLeft pref A mid d) ≤
-      gStarSize d + mid.length * seqSize (pref ++ mid ++ [A] ++ suf) Δ
-  | [], _, _, d => by simp [gStarMoveLLeft]
-  | m :: rest, suf, Δ, d => by
-      have ih := gStarMoveLLeft_size (pref ++ [m]) A rest (suf := suf) (Δ := Δ)
-        (gStarCastL (by simp) d)
+      gStarSize d + mid.length * seqSize (pref ++ mid ++ [A] ++ suf) Δ := by
+  intro mid; induction mid generalizing pref with
+  | nil => intro _ _ d; simp [gStarMoveLLeft]
+  | cons m rest ih =>
+      intro suf Δ d
+      have h := ih (pref ++ [m]) (suf := suf) (gStarCastL (by simp) d)
       simp only [gStarMoveLLeft, gStarSize_castL, gStarSize, List.length_cons,
-        seqSize, qListSize_append, qListSize_listAppend, qListSize,
-        Nat.add_zero, Nat.add_assoc, Nat.add_mul, Nat.one_mul] at ih ⊢; omega
+        seqSize, qListSize_append, qListSize_listAppend, qListSize, Nat.add_zero, Nat.add_assoc,
+        Nat.add_mul, Nat.one_mul] at h ⊢; omega
 
 /-- Size bound for `gStarMoveRRight`. -/
 theorem gStarMoveRRight_size {i : Nat} (pref : List QForm) (A : QForm) :
     (mid : List QForm) → {Γ suf : List QForm} →
     (d : GStarProof i Γ (pref ++ A :: (mid ++ suf))) →
     gStarSize (gStarMoveRRight pref A mid d) ≤
-      gStarSize d + mid.length * seqSize Γ (pref ++ mid ++ [A] ++ suf)
-  | [], _, _, d => by simp [gStarMoveRRight]
-  | m :: rest, Γ, suf, d => by
-      have ih := gStarMoveRRight_size (pref ++ [m]) A rest (Γ := Γ) (suf := suf)
-        (gStarCastR (by simp) (.exchangeR A m d))
+      gStarSize d + mid.length * seqSize Γ (pref ++ mid ++ [A] ++ suf) := by
+  intro mid; induction mid generalizing pref with
+  | nil => intro _ _ d; simp [gStarMoveRRight]
+  | cons m rest ih =>
+      intro Γ suf d
+      have h := ih (pref ++ [m]) (suf := suf) (gStarCastR (by simp) (.exchangeR A m d))
       simp only [gStarMoveRRight, gStarSize_castR, gStarSize, List.length_cons,
-        seqSize, qListSize_append, qListSize_listAppend, qListSize,
-        Nat.add_zero, Nat.add_assoc, Nat.add_mul, Nat.one_mul] at ih ⊢; omega
+        seqSize, qListSize_append, qListSize_listAppend, qListSize, Nat.add_zero, Nat.add_assoc,
+        Nat.add_mul, Nat.one_mul] at h ⊢; omega
 
 /-- Size bound for `gStarMoveRLeft`. -/
 theorem gStarMoveRLeft_size {i : Nat} (pref : List QForm) (A : QForm) :
     (mid : List QForm) → {Γ suf : List QForm} →
     (d : GStarProof i Γ ((pref ++ mid) ++ A :: suf)) →
     gStarSize (gStarMoveRLeft pref A mid d) ≤
-      gStarSize d + mid.length * seqSize Γ (pref ++ mid ++ [A] ++ suf)
-  | [], _, _, d => by simp [gStarMoveRLeft]
-  | m :: rest, Γ, suf, d => by
-      have ih := gStarMoveRLeft_size (pref ++ [m]) A rest (Γ := Γ) (suf := suf)
-        (gStarCastR (by simp) d)
+      gStarSize d + mid.length * seqSize Γ (pref ++ mid ++ [A] ++ suf) := by
+  intro mid; induction mid generalizing pref with
+  | nil => intro _ _ d; simp [gStarMoveRLeft]
+  | cons m rest ih =>
+      intro Γ suf d
+      have h := ih (pref ++ [m]) (suf := suf) (gStarCastR (by simp) d)
       simp only [gStarMoveRLeft, gStarSize_castR, gStarSize, List.length_cons,
-        seqSize, qListSize_append, qListSize_listAppend, qListSize,
-        Nat.add_zero, Nat.add_assoc, Nat.add_mul, Nat.one_mul] at ih ⊢; omega
+        seqSize, qListSize_append, qListSize_listAppend, qListSize, Nat.add_zero, Nat.add_assoc,
+        Nat.add_mul, Nat.one_mul] at h ⊢; omega
 
 /-- Derive `Γ ⊢ A :: Δ` from `Γ ⊢ Δ, A` (moving `A` from the end of `Δ` or vice versa). -/
 def gStarId {i : Nat} (Γ Δ : List QForm) (A : QForm) : GStarProof i (A :: Γ) (A :: Δ) :=
-  .ax A List.mem_cons_self List.mem_cons_self
+  .ax A mem_cons_self mem_cons_self
 
 /-- Derive `Γ ⊢ qConj Δ → qDisj Δ` helper: prove `Γ ⊢ qIff A A :: Δ` in `O(|A| + seqSize)` size. -/
 def gStarIffRefl {i : Nat} (Γ Δ : List QForm) (A : QForm) : GStarProof i Γ (qIff A A :: Δ) :=
-  .andR (.imp A A) (.imp A A) (.impR A A (.ax A List.mem_cons_self List.mem_cons_self))
-    (.impR A A (.ax A List.mem_cons_self List.mem_cons_self))
+  .andR (.imp A A) (.imp A A) (.impR A A (.ax A mem_cons_self mem_cons_self))
+    (.impR A A (.ax A mem_cons_self mem_cons_self))
 
 /-- Derive `Γ ⊢ (A → (B → A)) :: Δ` (Hilbert K axiom) in `O(|A| + |B| + seqSize)` size. -/
 def gStarAxK {i : Nat} (Γ Δ : List QForm) (A B : QForm) :
     GStarProof i Γ (.imp A (.imp B A) :: Δ) :=
-  .impR A (.imp B A) (.impR B A (.ax A (List.mem_cons_of_mem _ List.mem_cons_self) List.mem_cons_self))
+  .impR A (.imp B A) (.impR B A (.ax A (mem_cons_of_mem _ mem_cons_self) mem_cons_self))
 
 /-- Derive `Γ ⊢ ((A → (B → C)) → ((A → B) → (A → C))) :: Δ` (Hilbert S axiom) in `O(seqSize)` size. -/
 def gStarAxS {i : Nat} (Γ Δ : List QForm) (A B C : QForm) :
     GStarProof i Γ (.imp (.imp A (.imp B C)) (.imp (.imp A B) (.imp A C)) :: Δ) :=
-  let dBC : GStarProof i ((.imp B C) :: B :: A :: Γ) (C :: Δ) :=
-    .impL B C (.ax B List.mem_cons_self List.mem_cons_self)
-      (.ax C List.mem_cons_self List.mem_cons_self)
-  let dABC : GStarProof i ((.imp A (.imp B C)) :: B :: A :: Γ) (C :: Δ) :=
-    .impL A (.imp B C) (.ax A (List.mem_cons_of_mem _ List.mem_cons_self) List.mem_cons_self) dBC
-  let dBA : GStarProof i (B :: A :: (.imp A (.imp B C)) :: Γ) (C :: Δ) :=
-    .exchangeL (Γ₁ := [B]) (.imp A (.imp B C)) A
-      (.exchangeL (Γ₁ := []) (.imp A (.imp B C)) B dABC)
-  let dAB : GStarProof i ((.imp A B) :: A :: (.imp A (.imp B C)) :: Γ) (C :: Δ) :=
-    .impL A B (.ax A List.mem_cons_self List.mem_cons_self) dBA
-  let d1 : GStarProof i (A :: (.imp A B) :: (.imp A (.imp B C)) :: Γ) (C :: Δ) :=
-    .exchangeL (Γ₁ := []) (.imp A B) A dAB
+  let dBC := .impL B C (.ax B mem_cons_self mem_cons_self) (.ax C mem_cons_self mem_cons_self)
+  let dABC := .impL A (.imp B C) (.ax A (mem_cons_of_mem _ mem_cons_self) mem_cons_self) dBC
+  let dBA := .exchangeL (Γ₁ := [B]) (.imp A (.imp B C)) A (.exchangeL (Γ₁ := []) (.imp A (.imp B C)) B dABC)
+  let dAB := .impL A B (.ax A mem_cons_self mem_cons_self) dBA
   .impR (.imp A (.imp B C)) (.imp (.imp A B) (.imp A C))
-    (.impR (.imp A B) (.imp A C) (.impR A C d1))
+    (.impR (.imp A B) (.imp A C) (.impR A C (.exchangeL (Γ₁ := []) (.imp A B) A dAB)))
 
 /-- Derive `Γ ⊢ (((A → ⊥) → ⊥) → A) :: Δ` (double-negation elimination) in `O(seqSize)` size. -/
 def gStarAxDN {i : Nat} (Γ Δ : List QForm) (A : QForm) :
     GStarProof i Γ (.imp (.imp (.imp A .bot) .bot) A :: Δ) :=
   .impR (.imp (.imp A .bot) .bot) A
     (.impL (.imp A .bot) .bot
-      (.impR A .bot (.ax A List.mem_cons_self (List.mem_cons_of_mem _ List.mem_cons_self)))
-      (.botL List.mem_cons_self))
+      (.impR A .bot (.ax A mem_cons_self (mem_cons_of_mem _ mem_cons_self)))
+      (.botL mem_cons_self))
 
 /-- Convert a list implication `qDisj_to_list` from `Γ, qConj fs ⊢ Δ` to `Γ, f₁, ..., f_k ⊢ Δ` or
 prove `Γ ⊢ qConj fs :: Δ` given proofs of `Γ ⊢ f :: Δ` for each `f ∈ fs`. -/
 def gStarConjRList {i : Nat} {Γ Δ : List QForm} :
     (fs : List QForm) → ((f : QForm) → f ∈ fs → GStarProof i Γ (f :: Δ)) →
     GStarProof i Γ (qConj fs :: Δ)
-  | [], _ => .topR List.mem_cons_self
+  | [], _ => .topR mem_cons_self
   | f :: rest, h =>
-      .andR f (qConj rest) (h f List.mem_cons_self)
-        (gStarConjRList rest (fun g hg => h g (List.mem_cons_of_mem _ hg)))
+      .andR f (qConj rest) (h f mem_cons_self)
+        (gStarConjRList rest (fun g hg => h g (mem_cons_of_mem _ hg)))
 
 /-- Unpack `qConj fs` on the LHS into individual formulas `fs ++ Γ`. -/
 def gStarUnpackConjL {i : Nat} : (fs : List QForm) → {Γ Δ : List QForm} →
     GStarProof i (fs ++ Γ) Δ → GStarProof i (qConj fs :: Γ) Δ
   | [], _, _, d => .weakenL .top d
-  | f :: rest, Γ, Δ, d =>
-      let d1 : GStarProof i ([] ++ f :: (rest ++ Γ)) Δ := d
-      let d2 : GStarProof i (rest ++ f :: Γ) Δ := gStarMoveLRight [] f rest d1
-      let d3 : GStarProof i (qConj rest :: f :: Γ) Δ := gStarUnpackConjL rest d2
-      let d4 : GStarProof i (f :: qConj rest :: Γ) Δ :=
-        .exchangeL (Γ₁ := []) (qConj rest) f d3
-      .andL f (qConj rest) d4
+  | f :: rest, _, _, d =>
+      .andL f (qConj rest) (.exchangeL (Γ₁ := []) (qConj rest) f (gStarUnpackConjL rest (gStarMoveLRight [] f rest d)))
 
 /-- Pack individual formulas `fs ++ Δ` on the RHS into `qDisj fs :: Δ`. -/
 def gStarPackDisjR {i : Nat} : (fs : List QForm) → {Γ Δ : List QForm} →
     GStarProof i Γ (fs ++ Δ) → GStarProof i Γ (qDisj fs :: Δ)
   | [], _, _, d => .weakenR .bot d
-  | f :: rest, Γ, Δ, d =>
-      let d1 : GStarProof i Γ ([] ++ f :: (rest ++ Δ)) := d
-      let d2 : GStarProof i Γ (rest ++ f :: Δ) := gStarMoveRRight [] f rest d1
-      let d3 : GStarProof i Γ (qDisj rest :: f :: Δ) := gStarPackDisjR rest d2
-      let d4 : GStarProof i Γ (f :: qDisj rest :: Δ) :=
-        .exchangeR (Δ₁ := []) (qDisj rest) f d3
-      .orR f (qDisj rest) d4
+  | f :: rest, _, _, d =>
+      .orR f (qDisj rest) (.exchangeR (Δ₁ := []) (qDisj rest) f (gStarPackDisjR rest (gStarMoveRRight [] f rest d)))
 
 private theorem sq_succ_mul (r B : Nat) (hB : 2 ≤ B) :
     (r + 1) * (r + 1) * B + r * B + 2 * B + 2 * r ≤ (r + 1 + 1) * (r + 1 + 1) * B := by
@@ -1519,76 +1362,59 @@ private theorem sq_succ_mul (r B : Nat) (hB : 2 ≤ B) :
 theorem gStarUnpackConjL_size {i : Nat} :
     (fs : List QForm) → {Γ Δ : List QForm} → (d : GStarProof i (fs ++ Γ) Δ) →
     gStarSize (gStarUnpackConjL fs d) ≤
-      gStarSize d + (fs.length + 1) * (fs.length + 1) * (qListSize fs + seqSize Γ Δ + 2)
-  | [], _, _, d => by
-      simp only [gStarUnpackConjL, gStarSize, seqSize, qConj, qListSize, qSize, qListSize_append,
+      gStarSize d + (fs.length + 1) * (fs.length + 1) * (qListSize fs + seqSize Γ Δ + 2) := by
+  intro fs; induction fs with
+  | nil =>
+      intro _ _ d
+      simp only [gStarUnpackConjL, gStarSize, seqSize, qConj, qListSize, qSize,
         List.length_nil]; omega
-  | f :: rest, Γ, Δ, d => by
-      dsimp only [gStarUnpackConjL]
-      set d2 := gStarMoveLRight [] f rest d
+  | cons f rest ih =>
+      intro Γ Δ d; dsimp only [gStarUnpackConjL]
       have h2 := gStarMoveLRight_size [] f rest d
-      have h3 := gStarUnpackConjL_size rest d2
+      have h3 := ih (gStarMoveLRight [] f rest d)
       set B := qListSize (f :: rest) + seqSize Γ Δ + 2
-      have hB2 : 2 ≤ B := by simp only [B]; omega
-      have hs1 : seqSize (qConj (f :: rest) :: Γ) Δ ≤ B + rest.length := by
-        dsimp only [qConj]
-        simp only [B, seqSize, qListSize, qSize, qSize_qConj, List.length_cons]; omega
-      have hs2 : seqSize (f :: qConj rest :: Γ) Δ ≤ B + rest.length := by
-        simp only [B, seqSize, qListSize, qSize_qConj]; omega
-      have hs3 : seqSize ([] ++ rest ++ [f] ++ Γ) Δ ≤ B := by
-        simp only [B, List.nil_append, seqSize, qListSize_append, qListSize]; omega
-      have h2' : gStarSize d2 ≤ gStarSize d + rest.length * B :=
-        Nat.le_trans h2 (Nat.add_le_add_left (Nat.mul_le_mul_left _ hs3) _)
-      have hle : qListSize rest + seqSize (f :: Γ) Δ + 2 ≤ B := by
-        simp only [B, seqSize, qListSize]; omega
-      have h3' : gStarSize (gStarUnpackConjL rest d2) ≤
-          gStarSize d2 + (rest.length + 1) * (rest.length + 1) * B :=
-        Nat.le_trans h3 (Nat.add_le_add_left (Nat.mul_le_mul_left _ hle) _)
-      have hsq := sq_succ_mul rest.length B hB2
-      simp only [gStarSize, List.length_cons]
-      omega
+      have h2' := Nat.le_trans h2 (Nat.add_le_add_left (Nat.mul_le_mul_left _
+        (by simp only [B, List.nil_append, seqSize, qListSize_append, qListSize]; omega :
+          seqSize ([] ++ rest ++ [f] ++ Γ) Δ ≤ B)) _)
+      have h3' := Nat.le_trans h3 (Nat.add_le_add_left (Nat.mul_le_mul_left _
+        (by simp only [B, seqSize, qListSize]; omega : qListSize rest + seqSize (f :: Γ) Δ + 2 ≤ B)) _)
+      have hsq := sq_succ_mul rest.length B (by simp only [B]; omega)
+      have hBd : B = qSize f + qListSize rest + qListSize Γ + qListSize Δ + 3 := by
+        simp only [B, qListSize, seqSize]; omega
+      simp only [gStarSize, List.length_cons, qListSize, qSize_qConj, seqSize] at *; omega
 
 /-- Size bound for `gStarPackDisjR`. -/
 theorem gStarPackDisjR_size {i : Nat} :
     (fs : List QForm) → {Γ Δ : List QForm} → (d : GStarProof i Γ (fs ++ Δ)) →
     gStarSize (gStarPackDisjR fs d) ≤
-      gStarSize d + (fs.length + 1) * (fs.length + 1) * (qListSize fs + seqSize Γ Δ + 2)
-  | [], _, _, d => by
-      simp only [gStarPackDisjR, gStarSize, seqSize, qDisj, qListSize, qSize, qListSize_append,
-        List.length_nil]; omega
-  | f :: rest, Γ, Δ, d => by
-      dsimp only [gStarPackDisjR]
-      set d2 := gStarMoveRRight [] f rest d
+      gStarSize d + (fs.length + 1) * (fs.length + 1) * (qListSize fs + seqSize Γ Δ + 2) := by
+  intro fs; induction fs with
+  | nil =>
+      intro _ _ d
+      simp only [gStarPackDisjR, gStarSize, seqSize, qDisj, qListSize, qSize, List.length_nil]; omega
+  | cons f rest ih =>
+      intro Γ Δ d; dsimp only [gStarPackDisjR]
       have h2 := gStarMoveRRight_size [] f rest d
-      have h3 := gStarPackDisjR_size rest d2
+      have h3 := ih (gStarMoveRRight [] f rest d)
       set B := qListSize (f :: rest) + seqSize Γ Δ + 2
-      have hB2 : 2 ≤ B := by simp only [B]; omega
-      have hs1 : seqSize Γ (qDisj (f :: rest) :: Δ) ≤ B + rest.length := by
-        dsimp only [qDisj]
-        simp only [B, seqSize, qListSize, qSize, qSize_qDisj, List.length_cons]; omega
-      have hs2 : seqSize Γ (f :: qDisj rest :: Δ) ≤ B + rest.length := by
-        simp only [B, seqSize, qListSize, qSize_qDisj]; omega
-      have hs3 : seqSize Γ ([] ++ rest ++ [f] ++ Δ) ≤ B := by
-        simp only [B, List.nil_append, seqSize, qListSize_append, qListSize]; omega
-      have h2' : gStarSize d2 ≤ gStarSize d + rest.length * B :=
-        Nat.le_trans h2 (Nat.add_le_add_left (Nat.mul_le_mul_left _ hs3) _)
-      have hle : qListSize rest + seqSize Γ (f :: Δ) + 2 ≤ B := by
-        simp only [B, seqSize, qListSize]; omega
-      have h3' : gStarSize (gStarPackDisjR rest d2) ≤
-          gStarSize d2 + (rest.length + 1) * (rest.length + 1) * B :=
-        Nat.le_trans h3 (Nat.add_le_add_left (Nat.mul_le_mul_left _ hle) _)
-      have hsq := sq_succ_mul rest.length B hB2
-      simp only [gStarSize, List.length_cons]
-      omega
+      have h2' := Nat.le_trans h2 (Nat.add_le_add_left (Nat.mul_le_mul_left _
+        (by simp only [B, List.nil_append, seqSize, qListSize_append, qListSize]; omega :
+          seqSize Γ ([] ++ rest ++ [f] ++ Δ) ≤ B)) _)
+      have h3' := Nat.le_trans h3 (Nat.add_le_add_left (Nat.mul_le_mul_left _
+        (by simp only [B, seqSize, qListSize]; omega : qListSize rest + seqSize Γ (f :: Δ) + 2 ≤ B)) _)
+      have hsq := sq_succ_mul rest.length B (by simp only [B]; omega)
+      have hBd : B = qSize f + qListSize rest + qListSize Γ + qListSize Δ + 3 := by
+        simp only [B, qListSize, seqSize]; omega
+      simp only [gStarSize, List.length_cons, qListSize, qSize_qDisj, seqSize] at *; omega
 
 /-- Disjunctive elimination over a list `fs` on the LHS (`qDisj fs :: Γ ⊢ Δ`). -/
 def gStarDisjLList {i : Nat} {Γ Δ : List QForm} :
     (fs : List QForm) → ((f : QForm) → f ∈ fs → GStarProof i (f :: Γ) Δ) →
     GStarProof i (qDisj fs :: Γ) Δ
-  | [], _ => .botL List.mem_cons_self
+  | [], _ => .botL mem_cons_self
   | f :: rest, h =>
-      .orL f (qDisj rest) (h f List.mem_cons_self)
-        (gStarDisjLList rest (fun g hg => h g (List.mem_cons_of_mem _ hg)))
+      .orL f (qDisj rest) (h f mem_cons_self)
+        (gStarDisjLList rest (fun g hg => h g (mem_cons_of_mem _ hg)))
 
 /-- Check whether every formula in a list belongs to `Σ^q_i ∪ Π^q_i`. -/
 def allSigOrPi (i : Nat) (fs : List QForm) : Bool :=
@@ -1626,14 +1452,12 @@ theorem isSigmaPiQ_qConj_qDisj {i : Nat} {fs : List QForm} (h : allSigOrPi i fs 
   | cons φ rest ih =>
       simp only [allSigOrPi, List.all_cons, Bool.and_eq_true] at h
       have hih := ih h.2
-      have hφ : IsSigmaQ (i + 1) φ = true ∧ IsPiQ (i + 1) φ = true := by
-        have hsp : IsSigmaQ i φ = true ∨ IsPiQ i φ = true := by
-          simpa only [Bool.or_eq_true] using h.1
-        rcases hsp with hs | hp
-        · exact ⟨isSigmaQ_mono (Nat.le_succ i) φ hs, isSigmaQ_to_isPiQ_succ φ hs⟩
-        · exact ⟨isPiQ_to_isSigmaQ_succ φ hp, isPiQ_mono (Nat.le_succ i) φ hp⟩
-      simp only [qConj, qDisj, IsSigmaQ, IsPiQ, hasSigmaRank_succ_and, hasPiRank_succ_and,
-        hasSigmaRank_succ_or, hasPiRank_succ_or, lcQ, Bool.and_eq_true] at hφ hih ⊢
+      have hφ : IsSigmaQ (i + 1) φ = true ∧ IsPiQ (i + 1) φ = true :=
+        (orMp h.1).elim
+          (fun hs => ⟨isSigmaQ_mono (Nat.le_succ i) φ hs, isSigmaQ_to_isPiQ_succ φ hs⟩)
+          (fun hp => ⟨isPiQ_to_isSigmaQ_succ φ hp, isPiQ_mono (Nat.le_succ i) φ hp⟩)
+      simp only [qConj, qDisj, IsSigmaQ, IsPiQ, hasSigmaRank, hasPiRank, hasRankPair,
+        hasSigmaStep, hasPiStep, lcQ, Bool.and_eq_true] at hφ hih ⊢
       exact ⟨⟨⟨hφ.1.1, hih.1.1⟩, ⟨hφ.1.2, hih.1.2⟩⟩,
         ⟨⟨hφ.2.1, hih.2.1.1⟩, ⟨hφ.2.2, hih.2.1.2⟩⟩,
         ⟨⟨hφ.1.1, hih.2.2.1.1⟩, ⟨hφ.1.2, hih.2.2.1.2⟩⟩,
@@ -1707,6 +1531,8 @@ def cutFormulaAllowed (bound : Option Nat) (A : QForm) : Bool :=
   match bound with
   | some i => IsSigmaQ i A
   | none => lcQ 0 A
+
+private abbrev SeqPair := List QForm × List QForm
 
 /-- Decidable step checker for a `GDAGLine` against previously derived sequents `prev`. -/
 def GDAGLine.isValid (bound : Option Nat) (prev : List (List QForm × List QForm))
@@ -1897,168 +1723,173 @@ private theorem all_lcQ_of_lineFormulasAllowed {bound : Option Nat} {lhs rhs : L
       simp only [lineFormulasAllowed, allSigOrPi, Bool.and_eq_true, List.all_eq_true] at h
       exact ⟨fun γ hγ => lcQ_of_isSigOrPi (h.1 γ hγ), fun δ hδ => lcQ_of_isSigOrPi (h.2 δ hδ)⟩
 
-private theorem gDagLine_sound {bound : Option Nat} {prev : List (List QForm × List QForm)}
+private abbrev g1 (p : List SeqPair) (i : Nat) : List QForm := (p.getD i ([], [])).1
+private abbrev g2 (p : List SeqPair) (i : Nat) : List QForm := (p.getD i ([], [])).2
+
+private def ruleSpec (b : Option Nat) (p : List SeqPair) (l r : List QForm) : GDAGRule → Prop
+  | .ax A => A ∈ l ∧ A ∈ r
+  | .botL => .bot ∈ l
+  | .topR => .top ∈ r
+  | .weakenL i A => i < p.length ∧ l = A :: g1 p i ∧ r = g2 p i
+  | .weakenR i A => i < p.length ∧ l = g1 p i ∧ r = A :: g2 p i
+  | .contractL i A => i < p.length ∧ l = A :: l.tail ∧ g1 p i = A :: A :: l.tail ∧ r = g2 p i
+  | .contractR i A => i < p.length ∧ r = A :: r.tail ∧ l = g1 p i ∧ g2 p i = A :: A :: r.tail
+  | .exchangeL i g₁ g₂ A B => i < p.length ∧ g1 p i = g₁ ++ A :: B :: g₂ ∧ l = g₁ ++ B :: A :: g₂ ∧ r = g2 p i
+  | .exchangeR i d₁ d₂ A B => i < p.length ∧ l = g1 p i ∧ g2 p i = d₁ ++ A :: B :: d₂ ∧ r = d₁ ++ B :: A :: d₂
+  | .negL i A => i < p.length ∧ l = .neg A :: g1 p i ∧ g2 p i = A :: r
+  | .negR i A => i < p.length ∧ g1 p i = A :: l ∧ r = .neg A :: g2 p i
+  | .andL i A B => i < p.length ∧ l = .and A B :: (g1 p i).drop 2 ∧ g1 p i = A :: B :: (g1 p i).drop 2 ∧ r = g2 p i
+  | .andR i₁ i₂ A B =>
+      i₁ < p.length ∧ i₂ < p.length ∧ r = .and A B :: r.tail ∧
+        g1 p i₁ = l ∧ g2 p i₁ = A :: r.tail ∧ g1 p i₂ = l ∧ g2 p i₂ = B :: r.tail
+  | .orL i₁ i₂ A B =>
+      i₁ < p.length ∧ i₂ < p.length ∧ l = .or A B :: l.tail ∧
+        g1 p i₁ = A :: l.tail ∧ g2 p i₁ = r ∧ g1 p i₂ = B :: l.tail ∧ g2 p i₂ = r
+  | .orR i A B => i < p.length ∧ l = g1 p i ∧ r = .or A B :: (g2 p i).drop 2 ∧ g2 p i = A :: B :: (g2 p i).drop 2
+  | .impL i₁ i₂ A B =>
+      i₁ < p.length ∧ i₂ < p.length ∧ l = .imp A B :: l.tail ∧
+        g1 p i₁ = l.tail ∧ g2 p i₁ = A :: r ∧ g1 p i₂ = B :: l.tail ∧ g2 p i₂ = r
+  | .impR i A B => i < p.length ∧ r = .imp A B :: r.tail ∧ g1 p i = A :: l ∧ g2 p i = B :: r.tail
+  | .exR i A B => i < p.length ∧ IsQFree B = true ∧ l = g1 p i ∧ r = .ex A :: r.tail ∧ g2 p i = openQ 0 B A :: r.tail
+  | .exL i A q =>
+      i < p.length ∧ l = .ex A :: l.tail ∧ freshForSeq q l.tail r A = true ∧
+        g1 p i = openQ 0 (.fvar q) A :: l.tail ∧ g2 p i = r
+  | .allL i A B =>
+      i < p.length ∧ IsQFree B = true ∧ r = g2 p i ∧ l = .all A :: l.tail ∧ g1 p i = openQ 0 B A :: l.tail
+  | .allR i A q =>
+      i < p.length ∧ r = .all A :: r.tail ∧ freshForSeq q l r.tail A = true ∧
+        g1 p i = l ∧ g2 p i = openQ 0 (.fvar q) A :: r.tail
+  | .cut i₁ i₂ A =>
+      i₁ < p.length ∧ i₂ < p.length ∧ cutFormulaAllowed b A = true ∧
+        g1 p i₁ = l ∧ g2 p i₁ = A :: r ∧ g1 p i₂ = A :: l ∧ g2 p i₂ = r
+
+local macro "rs_simp" h:ident : tactic =>
+  `(tactic| simp only [ruleSpec, g1, g2, Bool.and_eq_true, and_assoc, decide_eq_true_eq] at $h ⊢)
+local macro "nk" h:term : tactic => `(tactic| exact absurd $h (by simp))
+
+private theorem isValid_ruleSpec {b : Option Nat} {p : List SeqPair} {l r : List QForm}
+    {rl : GDAGRule} (hv : (GDAGLine.mk l r rl).isValid b p = true) : ruleSpec b p l r rl := by
+  have h := (Bool.and_eq_true _ _ |>.mp (by simpa only [GDAGLine.isValid] using hv)).2
+  cases rl with
+  | ax _ => simpa only [ruleSpec, Bool.and_eq_true, decide_eq_true_eq] using h
+  | botL | topR => dsimp only [ruleSpec]; exact of_decide_eq_true h
+  | weakenL _ _ | weakenR _ _ | exchangeL _ _ _ _ _ | exchangeR _ _ _ _ _
+  | negL _ _ | negR _ _ | andL _ _ _ | orR _ _ _ | cut _ _ _ => rs_simp h; exact h
+  | contractL _ _ =>
+      rcases l with _ | ⟨_, _⟩
+      · nk h
+      · rs_simp h; rcases h with ⟨h1, rfl, hr⟩; exact ⟨h1, rfl, hr⟩
+  | contractR _ _ =>
+      rcases r with _ | ⟨_, _⟩
+      · nk h
+      · rs_simp h; rcases h with ⟨h1, rfl, hr⟩; exact ⟨h1, rfl, hr⟩
+  | andR _ _ _ _ =>
+      rcases r with _ | ⟨f, _⟩ <;> [nk h; (cases f with
+        | and _ _ => rs_simp h; rcases h with ⟨h1, h2, h3, h4, rfl, rfl, hr⟩; exact ⟨h1, h2, rfl, h3, hr.1, h4, hr.2⟩
+        | _ => nk h)]
+  | orL _ _ _ _ =>
+      rcases l with _ | ⟨f, _⟩ <;> [nk h; (cases f with
+        | or _ _ => rs_simp h; rcases h with ⟨h1, h2, h3, h4, rfl, rfl, hr⟩; exact ⟨h1, h2, rfl, hr.1, h3, hr.2, h4⟩
+        | _ => nk h)]
+  | impL _ _ _ _ =>
+      rcases l with _ | ⟨f, _⟩ <;> [nk h; (cases f with
+        | imp _ _ => rs_simp h; rcases h with ⟨h1, h2, rfl, rfl, hr⟩; exact ⟨h1, h2, rfl, hr⟩
+        | _ => nk h)]
+  | impR _ _ _ =>
+      rcases r with _ | ⟨f, _⟩ <;> [nk h; (cases f with
+        | imp _ _ => rs_simp h; rcases h with ⟨h1, rfl, rfl, hr⟩; exact ⟨h1, rfl, hr⟩
+        | _ => nk h)]
+  | exR _ _ _ =>
+      rcases r with _ | ⟨f, _⟩ <;> [nk h; (cases f with
+        | ex _ => rs_simp h; rcases h with ⟨h1, h2, h3, rfl, hr⟩; exact ⟨h1, h2, h3, rfl, hr⟩
+        | _ => nk h)]
+  | exL _ _ _ =>
+      rcases l with _ | ⟨f, _⟩ <;> [nk h; (cases f with
+        | ex _ => rs_simp h; rcases h with ⟨h1, rfl, hr⟩; exact ⟨h1, rfl, hr⟩
+        | _ => nk h)]
+  | allL _ _ _ =>
+      rcases l with _ | ⟨f, _⟩ <;> [nk h; (cases f with
+        | all _ => rs_simp h; rcases h with ⟨h1, h2, h3, rfl, hr⟩; exact ⟨h1, h2, h3, rfl, hr⟩
+        | _ => nk h)]
+  | allR _ _ _ =>
+      rcases r with _ | ⟨f, _⟩ <;> [nk h; (cases f with
+        | all _ => rs_simp h; rcases h with ⟨h1, rfl, hr⟩; exact ⟨h1, rfl, hr⟩
+        | _ => nk h)]
+
+private theorem gDagLine_sound {bound : Option Nat} {prev : List SeqPair}
     {ln : GDAGLine} (hval : ln.isValid bound prev = true)
     (hprev : ∀ k < prev.length,
       (∀ γ ∈ (prev.getD k ([], [])).1, lcQ 0 γ = true) ∧
       (∀ δ ∈ (prev.getD k ([], [])).2, lcQ 0 δ = true) ∧
       SeqValid (prev.getD k ([], [])).1 (prev.getD k ([], [])).2) :
     (∀ γ ∈ ln.lhs, lcQ 0 γ = true) ∧ (∀ δ ∈ ln.rhs, lcQ 0 δ = true) ∧ SeqValid ln.lhs ln.rhs := by
-  simp only [GDAGLine.isValid, Bool.and_eq_true] at hval
-  have hlc := all_lcQ_of_lineFormulasAllowed hval.1
+  have hlc := all_lcQ_of_lineFormulasAllowed
+    (andMp (by simpa only [GDAGLine.isValid] using hval)).1
   refine ⟨hlc.1, hlc.2, ?_⟩
-  have hr := hval.2
-  cases hrule : ln.rule with
-  | ax A =>
-      rw [hrule] at hr; simp only [Bool.and_eq_true, decide_eq_true_eq] at hr
-      exact fun ρ hΓ => ⟨A, hr.2, hΓ A hr.1⟩
-  | botL =>
-      rw [hrule] at hr
-      exact fun ρ hΓ => by have hb := hΓ .bot (of_decide_eq_true hr); cases hb
-  | topR =>
-      rw [hrule] at hr; exact fun _ _ => ⟨.top, of_decide_eq_true hr, rfl⟩
-  | weakenL idx A =>
-      rw [hrule] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-      have hp := hprev idx hr.1; rw [← hr.2.2] at hp
-      exact fun ρ hΓ => hp.2.2 ρ (fun γ hγ => hΓ γ (by rw [hr.2.1]; exact List.mem_cons_of_mem _ hγ))
-  | weakenR idx A =>
-      rw [hrule] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-      have hp := hprev idx hr.1; rw [← hr.2.1] at hp
-      exact fun ρ hΓ => by
-        obtain ⟨δ, hm, hv⟩ := hp.2.2 ρ hΓ
-        exact ⟨δ, by rw [hr.2.2]; exact List.mem_cons_of_mem _ hm, hv⟩
-  | contractL idx A =>
-      rw [hrule] at hr; match hL : ln.lhs with
-      | A' :: Γ =>
-          rw [hL] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-          have hp := hprev idx hr.1; rw [hr.2.2.1, ← hr.2.2.2] at hp
-          exact fun ρ hΓ => hp.2.2 ρ (fun γ hγ => by
-            rcases List.mem_cons.mp hγ with rfl | hγ'
-            · rw [← hr.2.1]; exact hΓ A' List.mem_cons_self
-            · exact hΓ γ (by simpa only [hr.2.1] using hγ'))
-      | [] => simp only [hL, Bool.and_false] at hr; exact Bool.noConfusion hr
-  | contractR idx A =>
-      rw [hrule] at hr; match hR : ln.rhs with
-      | A' :: Δ =>
-          rw [hR] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-          have hp := hprev idx hr.1; rw [← hr.2.2.1, hr.2.2.2] at hp
-          exact fun ρ hΓ => by
-            obtain ⟨δ, hm, hv⟩ := hp.2.2 ρ hΓ
-            rcases List.mem_cons.mp hm with rfl | hm'
-            · exact ⟨A', List.mem_cons_self, by simpa only [hr.2.1] using hv⟩
-            · exact ⟨δ, by simpa only [hr.2.1] using hm', hv⟩
-      | [] => simp only [hR, Bool.and_false] at hr; exact Bool.noConfusion hr
-  | exchangeL idx Γ₁ Γ₂ A B =>
-      rw [hrule] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-      have hp := hprev idx hr.1; rw [hr.2.1, ← hr.2.2.2] at hp
-      exact fun ρ hΓ => hp.2.2 ρ (fun γ hγ => hΓ γ (by rw [hr.2.2.1]; exact mem_swap hγ))
-  | exchangeR idx Δ₁ Δ₂ A B =>
-      rw [hrule] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-      have hp := hprev idx hr.1; rw [← hr.2.1, hr.2.2.1] at hp
-      exact fun ρ hΓ => by
-        obtain ⟨δ, hm, hv⟩ := hp.2.2 ρ hΓ
-        exact ⟨δ, by rw [hr.2.2.2]; exact mem_swap hm, hv⟩
-  | negL idx A =>
-      rw [hrule] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-      have hp := hprev idx hr.1; rw [hr.2.2] at hp; rw [hr.2.1]; exact seqValid_negL hp.2.2
-  | negR idx A =>
-      rw [hrule] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-      have hp := hprev idx hr.1; rw [hr.2.1] at hp; rw [hr.2.2]; exact seqValid_negR hp.2.2
-  | andL idx A B =>
-      rw [hrule] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-      have hp := hprev idx hr.1; rw [hr.2.2.1, ← hr.2.2.2] at hp; rw [hr.2.1]; exact seqValid_andL hp.2.2
-  | andR idx₁ idx₂ A B =>
-      rw [hrule] at hr; cases hR : ln.rhs with
-      | nil => simp [hR] at hr
-      | cons f Δ => cases f with
-        | and A' B' =>
-          rw [hR] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-          have hp1 := hprev idx₁ hr.1; have hp2 := hprev idx₂ hr.2.1
-          rw [hr.2.2.1, hr.2.2.2.2.2.2.1] at hp1; rw [hr.2.2.2.1, hr.2.2.2.2.2.2.2] at hp2
-          rw [hr.2.2.2.2.1, hr.2.2.2.2.2.1]; exact seqValid_andR hp1.2.2 hp2.2.2
-        | _ => simp [hR] at hr
-  | orL idx₁ idx₂ A B =>
-      rw [hrule] at hr; cases hL : ln.lhs with
-      | nil => simp [hL] at hr
-      | cons f Γ => cases f with
-        | or A' B' =>
-          rw [hL] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-          have hp1 := hprev idx₁ hr.1; have hp2 := hprev idx₂ hr.2.1
-          rw [hr.2.2.2.2.2.2.1, hr.2.2.1] at hp1; rw [hr.2.2.2.2.2.2.2, hr.2.2.2.1] at hp2
-          rw [hr.2.2.2.2.1, hr.2.2.2.2.2.1]; exact seqValid_orL hp1.2.2 hp2.2.2
-        | _ => simp [hL] at hr
-  | orR idx A B =>
-      rw [hrule] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-      have hp := hprev idx hr.1; rw [← hr.2.1, hr.2.2.2] at hp; rw [hr.2.2.1]; exact seqValid_orR hp.2.2
-  | impL idx₁ idx₂ A B =>
-      rw [hrule] at hr; cases hL : ln.lhs with
-      | nil => simp [hL] at hr
-      | cons f Γ => cases f with
-        | imp A' B' =>
-          rw [hL] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-          have hp1 := hprev idx₁ hr.1; have hp2 := hprev idx₂ hr.2.1
-          rw [hr.2.2.2.2.1, hr.2.2.2.2.2.1] at hp1; rw [hr.2.2.2.2.2.2.1, hr.2.2.2.2.2.2.2] at hp2
-          rw [hr.2.2.1, hr.2.2.2.1]; exact seqValid_impL hp1.2.2 hp2.2.2
-        | _ => simp [hL] at hr
-  | impR idx A B =>
-      rw [hrule] at hr; cases hR : ln.rhs with
-      | nil => simp [hR] at hr
-      | cons f Δ => cases f with
-        | imp A' B' =>
-          rw [hR] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-          have hp := hprev idx hr.1; rw [hr.2.2.2.1, hr.2.2.2.2] at hp
-          rw [hr.2.1, hr.2.2.1]; exact seqValid_impR hp.2.2
-        | _ => simp [hR] at hr
-  | exR idx A B =>
-      rw [hrule] at hr; cases hR : ln.rhs with
-      | nil => simp [hR] at hr
-      | cons f Δ => cases f with
-        | ex A' =>
-          rw [hR] at hr hlc; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-          have hp := hprev idx hr.1; rw [← hr.2.2.1, hr.2.2.2.2] at hp
-          have hlcEx : lcQ 1 A' = true := hlc.2 (.ex A') List.mem_cons_self
-          have hlcB : lcQ 0 B = true := (by simpa only [IsQFree, Bool.and_eq_true] using hr.2.1 : _ ∧ _).2
-          rw [hr.2.2.2.1] at hlcEx ⊢; exact seqValid_exR hlcB hlcEx hp.2.2
-        | _ => simp [hR] at hr
-  | exL idx A q =>
-      rw [hrule] at hr; cases hL : ln.lhs with
-      | nil => simp [hL] at hr
-      | cons f Γ => cases f with
-        | ex A' =>
-          rw [hL] at hr hlc; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-          have hp := hprev idx hr.1; rw [hr.2.2.2.1, hr.2.2.2.2] at hp
-          have hlcEx : lcQ 1 A' = true := hlc.1 (.ex A') List.mem_cons_self
-          rw [hr.2.1] at hlcEx ⊢; exact seqValid_exL hlcEx hr.2.2.1 hp.2.2
-        | _ => simp [hL] at hr
-  | allL idx A B =>
-      rw [hrule] at hr; cases hL : ln.lhs with
-      | nil => simp [hL] at hr
-      | cons f Γ => cases f with
-        | all A' =>
-          rw [hL] at hr hlc; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-          have hp := hprev idx hr.1; rw [hr.2.2.2.2, ← hr.2.2.1] at hp
-          have hlcAll : lcQ 1 A' = true := hlc.1 (.all A') List.mem_cons_self
-          have hlcB : lcQ 0 B = true := (by simpa only [IsQFree, Bool.and_eq_true] using hr.2.1 : _ ∧ _).2
-          rw [hr.2.2.2.1] at hlcAll ⊢; exact seqValid_allL hlcB hlcAll hp.2.2
-        | _ => simp [hL] at hr
-  | allR idx A q =>
-      rw [hrule] at hr; cases hR : ln.rhs with
-      | nil => simp [hR] at hr
-      | cons f Δ => cases f with
-        | all A' =>
-          rw [hR] at hr hlc; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-          have hp := hprev idx hr.1; rw [hr.2.2.2.1, hr.2.2.2.2] at hp
-          have hlcAll : lcQ 1 A' = true := hlc.2 (.all A') List.mem_cons_self
-          rw [hr.2.1] at hlcAll ⊢; exact seqValid_allR hlcAll hr.2.2.1 hp.2.2
-        | _ => simp [hR] at hr
-  | cut idx₁ idx₂ A =>
-      rw [hrule] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-      have hp1 := hprev idx₁ hr.1; have hp2 := hprev idx₂ hr.2.1
-      rw [hr.2.2.2.1, hr.2.2.2.2.1] at hp1; rw [hr.2.2.2.2.2.1, hr.2.2.2.2.2.2] at hp2
-      exact seqValid_cut hp1.2.2 hp2.2.2
+  rcases ln with ⟨lhs, rhs, rule⟩
+  dsimp only at hlc ⊢
+  have hs := isValid_ruleSpec hval
+  let sv : ∀ k < prev.length, SeqValid (g1 prev k) (g2 prev k) := fun k hk => (hprev k hk).2.2
+  cases rule with
+  | ax A => exact fun _ hΓ => ⟨A, hs.2, hΓ A hs.1⟩
+  | botL => exact fun _ hΓ => Bool.noConfusion (hΓ .bot hs)
+  | topR => exact fun _ _ => ⟨.top, hs, rfl⟩
+  | weakenL idx _ => exact fun ρ hΓ => (hs.2.2 ▸ sv idx hs.1) ρ (forall_tail (hs.2.1 ▸ hΓ))
+  | weakenR idx _ =>
+      exact fun ρ hΓ => let ⟨δ, hm, hv⟩ := (hs.2.1 ▸ sv idx hs.1) ρ hΓ; ⟨δ, hs.2.2 ▸ mem_cons_of_mem _ hm, hv⟩
+  | contractL idx _ =>
+      exact fun ρ hΓ => (hs.2.2.1 ▸ hs.2.2.2 ▸ sv idx hs.1) ρ
+        (forall_cons_of ((hs.2.1 ▸ hΓ) _ mem_cons_self) (hs.2.1 ▸ hΓ))
+  | contractR idx _ =>
+      exact fun ρ hΓ => let ⟨δ, hm, hv⟩ := (hs.2.2.1 ▸ hs.2.2.2 ▸ sv idx hs.1) ρ hΓ
+      hs.2.1 ▸ (List.mem_cons.mp hm).elim (fun e => ⟨_, mem_cons_self, e ▸ hv⟩) (fun hm' => ⟨δ, hm', hv⟩)
+  | exchangeL idx _ _ _ _ =>
+      exact fun ρ hΓ => (hs.2.1 ▸ hs.2.2.2 ▸ sv idx hs.1) ρ fun γ hγ => (hs.2.2.1 ▸ hΓ) γ (mem_swap hγ)
+  | exchangeR idx _ _ _ _ =>
+      exact fun ρ hΓ => let ⟨δ, hm, hv⟩ := (hs.2.1 ▸ hs.2.2.1 ▸ sv idx hs.1) ρ hΓ; ⟨δ, hs.2.2.2 ▸ mem_swap hm, hv⟩
+  | negL idx _ => exact hs.2.1 ▸ seqValid_negL (hs.2.2 ▸ sv idx hs.1)
+  | negR idx _ => exact hs.2.2 ▸ seqValid_negR (hs.2.1 ▸ sv idx hs.1)
+  | andL idx _ _ => exact hs.2.1 ▸ seqValid_andL (hs.2.2.1 ▸ hs.2.2.2 ▸ sv idx hs.1)
+  | andR i₁ i₂ _ _ =>
+      obtain ⟨h1, h2, hr, l1, r1, l2, r2⟩ := hs
+      exact hr ▸ seqValid_andR (l1 ▸ r1 ▸ sv i₁ h1) (l2 ▸ r2 ▸ sv i₂ h2)
+  | orL i₁ i₂ _ _ =>
+      obtain ⟨h1, h2, hl, l1, r1, l2, r2⟩ := hs
+      exact hl ▸ seqValid_orL (l1 ▸ r1 ▸ sv i₁ h1) (l2 ▸ r2 ▸ sv i₂ h2)
+  | orR idx _ _ => exact hs.2.2.1 ▸ seqValid_orR (hs.2.1 ▸ hs.2.2.2 ▸ sv idx hs.1)
+  | impL i₁ i₂ _ _ =>
+      obtain ⟨h1, h2, hl, l1, r1, l2, r2⟩ := hs
+      exact hl ▸ seqValid_impL (l1 ▸ r1 ▸ sv i₁ h1) (l2 ▸ r2 ▸ sv i₂ h2)
+  | impR idx _ _ => exact hs.2.1 ▸ seqValid_impR (hs.2.2.1 ▸ hs.2.2.2 ▸ sv idx hs.1)
+  | exR idx _ _ =>
+      exact hs.2.2.2.1 ▸ seqValid_exR (lcQ_qf hs.2.1) (hlc.2 (.ex _) (hs.2.2.2.1.symm ▸ mem_cons_self))
+        (hs.2.2.1 ▸ hs.2.2.2.2 ▸ sv idx hs.1)
+  | exL idx _ _ =>
+      exact hs.2.1 ▸ seqValid_exL (hlc.1 (.ex _) (hs.2.1.symm ▸ mem_cons_self)) hs.2.2.1
+        (hs.2.2.2.1 ▸ hs.2.2.2.2 ▸ sv idx hs.1)
+  | allL idx _ _ =>
+      exact hs.2.2.2.1 ▸ seqValid_allL (lcQ_qf hs.2.1) (hlc.1 (.all _) (hs.2.2.2.1.symm ▸ mem_cons_self))
+        (hs.2.2.2.2 ▸ hs.2.2.1 ▸ sv idx hs.1)
+  | allR idx _ _ =>
+      exact hs.2.1 ▸ seqValid_allR (hlc.2 (.all _) (hs.2.1.symm ▸ mem_cons_self)) hs.2.2.1
+        (hs.2.2.2.1 ▸ hs.2.2.2.2 ▸ sv idx hs.1)
+  | cut i₁ i₂ _ =>
+      obtain ⟨h1, h2, _, l1, r1, l2, r2⟩ := hs
+      exact seqValid_cut (l1 ▸ r1 ▸ sv i₁ h1) (l2 ▸ r2 ▸ sv i₂ h2)
+
+private theorem getD_append_singleton {α : Type} (xs : List α) (x d : α) {k : Nat}
+    (hk : k < (xs ++ [x]).length) :
+    (xs ++ [x]).getD k d = if k < xs.length then xs.getD k d else x := by
+  rw [List.length_append, List.length_singleton] at hk
+  by_cases hlt : k < xs.length
+  · simp only [hlt, ↓reduceIte, List.getD_eq_getElem?_getD, List.getElem?_append_left hlt]
+  · have heq : k = xs.length := by omega
+    subst heq
+    simp only [Nat.lt_irrefl, ↓reduceIte, List.getD_eq_getElem?_getD,
+      List.getElem?_append_right (Nat.le_refl _), Nat.sub_self, List.getElem?_cons_zero, Option.getD_some]
 
 private theorem gDagLines_sound_inv (bound : Option Nat) :
-    ∀ (lines : List GDAGLine) (prev : List (List QForm × List QForm)),
+    ∀ (lines : List GDAGLine) (prev : List SeqPair),
       gDagLinesValid bound prev lines = true →
       (∀ k < prev.length,
         (∀ γ ∈ (prev.getD k ([], [])).1, lcQ 0 γ = true) ∧
@@ -2066,31 +1897,20 @@ private theorem gDagLines_sound_inv (bound : Option Nat) :
         SeqValid (prev.getD k ([], [])).1 (prev.getD k ([], [])).2) →
       ∀ k < lines.length,
         let ln := lines.getD k ⟨[], [], .botL⟩
-        (∀ γ ∈ ln.lhs, lcQ 0 γ = true) ∧ (∀ δ ∈ ln.rhs, lcQ 0 δ = true) ∧ SeqValid ln.lhs ln.rhs
-  | [], _, _, _, _, hk => False.elim (Nat.not_lt_zero _ hk)
-  | ln :: rest, prev, hv, hp, k, hk => by
+        (∀ γ ∈ ln.lhs, lcQ 0 γ = true) ∧ (∀ δ ∈ ln.rhs, lcQ 0 δ = true) ∧
+          SeqValid ln.lhs ln.rhs := by
+  intro lines; induction lines with
+  | nil => intro _ _ _ _ hk; exact False.elim (Nat.not_lt_zero _ hk)
+  | cons ln rest ih =>
+      intro prev hv hp k hk
       simp only [gDagLinesValid, Bool.and_eq_true] at hv
       have hln := gDagLine_sound hv.1 hp
-      have hp' : ∀ j < (prev ++ [(ln.lhs, ln.rhs)]).length,
-          (∀ γ ∈ ((prev ++ [(ln.lhs, ln.rhs)]).getD j ([], [])).1, lcQ 0 γ = true) ∧
-          (∀ δ ∈ ((prev ++ [(ln.lhs, ln.rhs)]).getD j ([], [])).2, lcQ 0 δ = true) ∧
-          SeqValid ((prev ++ [(ln.lhs, ln.rhs)]).getD j ([], [])).1
-            ((prev ++ [(ln.lhs, ln.rhs)]).getD j ([], [])).2 := by
-        intro j hj
-        rw [List.length_append, List.length_singleton] at hj
-        by_cases hlt : j < prev.length
-        · simp only [List.getD_eq_getElem?_getD, List.getElem?_append_left hlt]
-          exact hp j hlt
-        · have heq : j = prev.length := by omega
-          subst heq
-          simp only [List.getD_eq_getElem?_getD, List.getElem?_append_right (Nat.le_refl _),
-            Nat.sub_self, List.getElem?_cons_zero, Option.getD_some]
-          exact hln
       cases k with
       | zero => exact hln
       | succ k' =>
-          have hk' : k' < rest.length := by simp only [List.length_cons] at hk; omega
-          exact gDagLines_sound_inv bound rest (prev ++ [(ln.lhs, ln.rhs)]) hv.2 hp' k' hk'
+          refine ih (prev ++ [(ln.lhs, ln.rhs)]) hv.2 (fun j hj => ?_) k'
+            (by simp only [List.length_cons] at hk; omega)
+          rw [getD_append_singleton _ _ _ hj]; split <;> [exact hp j ‹_›; exact hln]
 
 /-- Soundness of DAG quantified propositional calculus `G` and `G_i` (`gDagProof_sound`,
 `[propext, Quot.sound]`, choice-free). -/
@@ -2122,69 +1942,60 @@ private theorem isSigOrPi_and_iff {i : Nat} (A B : QForm) :
   cases i with
   | zero =>
       simp only [isSigOrPi_zero, IsQFree, noQuant, lcQ, Bool.and_eq_true]
-      intro h; exact ⟨⟨h.1.1, h.2.1⟩, ⟨h.1.2, h.2.2⟩⟩
-  | succ i' =>
-      simp only [isSigOrPi, IsSigmaQ, IsPiQ, hasSigmaRank_succ_and, hasPiRank_succ_and, lcQ,
-        Bool.or_eq_true, Bool.and_eq_true]
-      rintro (⟨⟨h1, h2⟩, ⟨h3, h4⟩⟩ | ⟨⟨h1, h2⟩, ⟨h3, h4⟩⟩)
-      · exact ⟨Or.inl ⟨h1, h3⟩, Or.inl ⟨h2, h4⟩⟩
-      · exact ⟨Or.inr ⟨h1, h3⟩, Or.inr ⟨h2, h4⟩⟩
+      exact fun h => ⟨⟨h.1.1, h.2.1⟩, ⟨h.1.2, h.2.2⟩⟩
+  | succ _ =>
+      simp only [isSigOrPi, IsSigmaQ, IsPiQ, hasSigmaRank, hasPiRank, hasRankPair,
+        hasSigmaStep, hasPiStep, lcQ, Bool.or_eq_true, Bool.and_eq_true]
+      rintro (⟨⟨h1, h2⟩, ⟨h3, h4⟩⟩ | ⟨⟨h1, h2⟩, ⟨h3, h4⟩⟩) <;>
+        [exact ⟨Or.inl ⟨h1, h3⟩, Or.inl ⟨h2, h4⟩⟩; exact ⟨Or.inr ⟨h1, h3⟩, Or.inr ⟨h2, h4⟩⟩]
 
 private theorem isSigOrPi_or_iff {i : Nat} (A B : QForm) :
     isSigOrPi i (.or A B) = true → isSigOrPi i A = true ∧ isSigOrPi i B = true := by
   cases i with
   | zero =>
       simp only [isSigOrPi_zero, IsQFree, noQuant, lcQ, Bool.and_eq_true]
-      intro h; exact ⟨⟨h.1.1, h.2.1⟩, ⟨h.1.2, h.2.2⟩⟩
-  | succ i' =>
-      simp only [isSigOrPi, IsSigmaQ, IsPiQ, hasSigmaRank_succ_or, hasPiRank_succ_or, lcQ,
-        Bool.or_eq_true, Bool.and_eq_true]
-      rintro (⟨⟨h1, h2⟩, ⟨h3, h4⟩⟩ | ⟨⟨h1, h2⟩, ⟨h3, h4⟩⟩)
-      · exact ⟨Or.inl ⟨h1, h3⟩, Or.inl ⟨h2, h4⟩⟩
-      · exact ⟨Or.inr ⟨h1, h3⟩, Or.inr ⟨h2, h4⟩⟩
+      exact fun h => ⟨⟨h.1.1, h.2.1⟩, ⟨h.1.2, h.2.2⟩⟩
+  | succ _ =>
+      simp only [isSigOrPi, IsSigmaQ, IsPiQ, hasSigmaRank, hasPiRank, hasRankPair,
+        hasSigmaStep, hasPiStep, lcQ, Bool.or_eq_true, Bool.and_eq_true]
+      rintro (⟨⟨h1, h2⟩, ⟨h3, h4⟩⟩ | ⟨⟨h1, h2⟩, ⟨h3, h4⟩⟩) <;>
+        [exact ⟨Or.inl ⟨h1, h3⟩, Or.inl ⟨h2, h4⟩⟩; exact ⟨Or.inr ⟨h1, h3⟩, Or.inr ⟨h2, h4⟩⟩]
 
 private theorem isSigOrPi_imp_iff {i : Nat} (A B : QForm) :
     isSigOrPi i (.imp A B) = true → isSigOrPi i A = true ∧ isSigOrPi i B = true := by
   cases i with
   | zero =>
       simp only [isSigOrPi_zero, IsQFree, noQuant, lcQ, Bool.and_eq_true]
-      intro h; exact ⟨⟨h.1.1, h.2.1⟩, ⟨h.1.2, h.2.2⟩⟩
-  | succ i' =>
-      simp only [isSigOrPi, IsSigmaQ, IsPiQ, hasSigmaRank_succ_imp, hasPiRank_succ_imp, lcQ,
-        Bool.or_eq_true, Bool.and_eq_true]
-      rintro (⟨⟨h1, h2⟩, ⟨h3, h4⟩⟩ | ⟨⟨h1, h2⟩, ⟨h3, h4⟩⟩)
-      · exact ⟨Or.inr ⟨h1, h3⟩, Or.inl ⟨h2, h4⟩⟩
-      · exact ⟨Or.inl ⟨h1, h3⟩, Or.inr ⟨h2, h4⟩⟩
+      exact fun h => ⟨⟨h.1.1, h.2.1⟩, ⟨h.1.2, h.2.2⟩⟩
+  | succ _ =>
+      simp only [isSigOrPi, IsSigmaQ, IsPiQ, hasSigmaRank, hasPiRank, hasRankPair,
+        hasSigmaStep, hasPiStep, lcQ, Bool.or_eq_true, Bool.and_eq_true]
+      rintro (⟨⟨h1, h2⟩, ⟨h3, h4⟩⟩ | ⟨⟨h1, h2⟩, ⟨h3, h4⟩⟩) <;>
+        [exact ⟨Or.inr ⟨h1, h3⟩, Or.inl ⟨h2, h4⟩⟩; exact ⟨Or.inl ⟨h1, h3⟩, Or.inr ⟨h2, h4⟩⟩]
 
 private theorem isSigOrPi_openQ_ex {i : Nat} {A B : QForm}
     (hA : isSigOrPi i (.ex A) = true) (hB : IsQFree B = true) :
     isSigOrPi i (openQ 0 B A) = true := by
   cases i with
-  | zero => simp [isSigOrPi, IsSigmaQ, IsPiQ, IsQFree, noQuant] at hA
+  | zero => exact Bool.noConfusion hA
   | succ i' =>
-      simp only [isSigOrPi, Bool.or_eq_true] at hA ⊢
-      rcases hA with hs | hp
-      · exact Or.inl (isSigmaQ_openQ_ex hs hB)
+      rcases Bool.or_eq_true _ _ |>.mp hA with hs | hp
+      · exact orMpr (Or.inl (isSigmaQ_openQ_ex hs hB))
       · cases i' with
-        | zero => simp [IsPiQ, noQuant] at hp
-        | succ i'' =>
-            have hs' : IsSigmaQ (i'' + 1) (.ex A) = true := hp
-            exact Or.inr (isSigmaQ_to_isPiQ_succ _ (isSigmaQ_openQ_ex hs' hB))
+        | zero => exact Bool.noConfusion hp
+        | succ _ => exact orMpr (Or.inr (isSigmaQ_to_isPiQ_succ _ (isSigmaQ_openQ_ex hp hB)))
 
 private theorem isSigOrPi_openQ_all {i : Nat} {A B : QForm}
     (hA : isSigOrPi i (.all A) = true) (hB : IsQFree B = true) :
     isSigOrPi i (openQ 0 B A) = true := by
   cases i with
-  | zero => simp [isSigOrPi, IsSigmaQ, IsPiQ, IsQFree, noQuant] at hA
+  | zero => exact Bool.noConfusion hA
   | succ i' =>
-      simp only [isSigOrPi, Bool.or_eq_true] at hA ⊢
-      rcases hA with hs | hp
+      rcases Bool.or_eq_true _ _ |>.mp hA with hs | hp
       · cases i' with
-        | zero => simp [IsSigmaQ, noQuant] at hs
-        | succ i'' =>
-            have hp' : IsPiQ (i'' + 1) (.all A) = true := hs
-            exact Or.inl (isPiQ_to_isSigmaQ_succ _ (isPiQ_openQ_all hp' hB))
-      · exact Or.inr (isPiQ_openQ_all hp hB)
+        | zero => exact Bool.noConfusion hs
+        | succ _ => exact orMpr (Or.inl (isPiQ_to_isSigmaQ_succ _ (isPiQ_openQ_all hs hB)))
+      · exact orMpr (Or.inr (isPiQ_openQ_all hp hB))
 
 /-- Shift all premise indices in a `GDAGRule` upward by `off`. -/
 def shiftRuleIndices (off : Nat) : GDAGRule → GDAGRule
@@ -2215,48 +2026,37 @@ def shiftRuleIndices (off : Nat) : GDAGRule → GDAGRule
 def shiftLineIndices (off : Nat) (ln : GDAGLine) : GDAGLine :=
   ⟨ln.lhs, ln.rhs, shiftRuleIndices off ln.rule⟩
 
-private theorem shiftRule_isValid (bound : Option Nat) (pref prev : List (List QForm × List QForm))
+private theorem shiftRule_isValid (bound : Option Nat) (pref prev : List SeqPair)
     (ln : GDAGLine) (hv : ln.isValid bound prev = true) :
     (shiftLineIndices pref.length ln).isValid bound (pref ++ prev) = true := by
-  have hget : ∀ idx < prev.length,
-      (pref ++ prev).getD (pref.length + idx) ([], []) = prev.getD idx ([], []) := by
-    intro idx hidx
+  have hget : ∀ idx, (pref ++ prev).getD (pref.length + idx) ([], []) = prev.getD idx ([], []) := fun idx => by
     simp only [List.getD_eq_getElem?_getD, List.getElem?_append_right (Nat.le_add_right _ _),
       Nat.add_sub_cancel_left]
-  have hlt : ∀ idx < prev.length, pref.length + idx < (pref ++ prev).length := by
-    intro idx hidx; rw [List.length_append]; omega
+  have hlt : ∀ idx < prev.length, pref.length + idx < (pref ++ prev).length := fun idx _ => by
+    rw [List.length_append]; omega
   simp only [shiftLineIndices, GDAGLine.isValid, Bool.and_eq_true] at hv ⊢
   refine ⟨hv.1, ?_⟩
   have hr := hv.2
   cases hrule : ln.rule with
-  | ax A | botL | topR => rw [hrule] at hr; exact hr
-  | weakenL idx A | weakenR idx A | contractL idx A | contractR idx A
-  | exchangeL idx _ _ _ _ | exchangeR idx _ _ _ _ | negL idx A | negR idx A
-  | andL idx A B | orR idx A B | impR idx A B | exR idx A B | exL idx A _
-  | allL idx A B | allR idx A _ =>
+  | ax _ | botL | topR => rw [hrule] at hr; exact hr
+  | weakenL idx _ | weakenR idx _ | contractL idx _ | contractR idx _
+  | exchangeL idx _ _ _ _ | exchangeR idx _ _ _ _ | negL idx _ | negR idx _
+  | andL idx _ _ | orR idx _ _ | impR idx _ _ | exR idx _ _ | exL idx _ _
+  | allL idx _ _ | allR idx _ _ =>
       rw [hrule] at hr
       have hi : idx < prev.length := by
-        have h' := hr
-        simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at h'
-        exact h'.1
-      simp only [shiftRuleIndices] at hr ⊢
-      rw [hget idx hi]
-      simp only [hlt idx hi, hi, decide_true, Bool.true_and] at hr ⊢
-      exact hr
-  | andR i₁ i₂ A B | orL i₁ i₂ A B | impL i₁ i₂ A B | cut i₁ i₂ A =>
+        have h' := hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at h'; exact h'.1
+      simp only [shiftRuleIndices, hget] at hr ⊢
+      simp only [hlt idx hi, hi, decide_true, Bool.true_and] at hr ⊢; exact hr
+  | andR i₁ i₂ _ _ | orL i₁ i₂ _ _ | impL i₁ i₂ _ _ | cut i₁ i₂ _ =>
       rw [hrule] at hr
-      have h' := hr
-      simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at h'
-      have hi₁ : i₁ < prev.length := h'.1
-      have hi₂ : i₂ < prev.length := h'.2.1
-      simp only [shiftRuleIndices] at hr ⊢
-      rw [hget i₁ hi₁, hget i₂ hi₂]
-      simp only [hlt i₁ hi₁, hlt i₂ hi₂, hi₁, hi₂, decide_true, Bool.true_and, Bool.and_self] at hr ⊢
+      have h' := hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at h'
+      simp only [shiftRuleIndices, hget] at hr ⊢
+      simp only [hlt i₁ h'.1, hlt i₂ h'.2.1, h'.1, h'.2.1, decide_true, Bool.true_and, Bool.and_self] at hr ⊢
       exact hr
 
 /-- Shifting a valid `GDAGLine` block by `pref.length` preserves validity after prefix `pref`. -/
-theorem gDagLinesValid_shift_append (bound : Option Nat)
-    (pref prev : List (List QForm × List QForm)) :
+theorem gDagLinesValid_shift_append (bound : Option Nat) (pref prev : List SeqPair) :
     ∀ lines : List GDAGLine, gDagLinesValid bound prev lines = true →
       gDagLinesValid bound (pref ++ prev) (lines.map (shiftLineIndices pref.length)) = true
   | [], _ => rfl
@@ -2267,8 +2067,7 @@ theorem gDagLinesValid_shift_append (bound : Option Nat)
       simpa only [List.append_assoc, shiftLineIndices] using hih
 
 /-- `gDagLinesValid` distributes over list append. -/
-theorem gDagLinesValid_append (bound : Option Nat)
-    (prev : List (List QForm × List QForm)) (l₁ l₂ : List GDAGLine) :
+theorem gDagLinesValid_append (bound : Option Nat) (prev : List SeqPair) (l₁ l₂ : List GDAGLine) :
     gDagLinesValid bound prev (l₁ ++ l₂) =
       (gDagLinesValid bound prev l₁ &&
         gDagLinesValid bound (prev ++ l₁.map (fun x => (x.lhs, x.rhs))) l₂) := by
@@ -2286,274 +2085,296 @@ theorem gDagLinesSize_map_shift (off : Nat) (lines : List GDAGLine) :
   | nil => rfl
   | cons ln rest ih => simp only [List.map_cons, shiftLineIndices, gDagLinesSize, ih]
 
+private def gdlU (lhs rhs : List QForm) (l : List GDAGLine) (mk : Nat → GDAGRule) : List GDAGLine :=
+  l ++ [⟨lhs, rhs, mk (l.length - 1)⟩]
+
+private def gdlB (lhs rhs : List QForm) (l₁ l₂ : List GDAGLine) (mk : Nat → Nat → GDAGRule) :
+    List GDAGLine :=
+  l₁ ++ l₂.map (shiftLineIndices l₁.length) ++
+    [⟨lhs, rhs, mk (l₁.length - 1) (l₁.length + (l₂.length - 1))⟩]
+
+private theorem snoc_ne_last (xs : List GDAGLine) (lhs rhs : List QForm) (r : GDAGRule) :
+    xs ++ [(⟨lhs, rhs, r⟩ : GDAGLine)] ≠ [] ∧
+    let z := (xs ++ [(⟨lhs, rhs, r⟩ : GDAGLine)]).getD
+      ((xs ++ [(⟨lhs, rhs, r⟩ : GDAGLine)]).length - 1) ⟨[], [], .botL⟩
+    z.lhs = lhs ∧ z.rhs = rhs := by
+  refine ⟨List.append_ne_nil_of_right_ne_nil _ (List.cons_ne_nil _ _), ?_⟩
+  rw [List.getD_eq_getElem?_getD, List.length_append, List.length_singleton, Nat.add_sub_cancel,
+    List.getElem?_append_right (Nat.le_refl _), Nat.sub_self, List.getElem?_cons_zero, Option.getD_some]
+  exact ⟨rfl, rfl⟩
+
+private abbrev linePairs (l : List GDAGLine) : List SeqPair :=
+  l.map (fun x => (x.lhs, x.rhs))
+
+private abbrev binPairs (l₁ l₂ : List GDAGLine) : List SeqPair :=
+  linePairs l₁ ++ linePairs (l₂.map (shiftLineIndices l₁.length))
+
+private theorem linePairs_getD {l : List GDAGLine} {k : Nat} (hk : k < l.length) :
+    (linePairs l).getD k ([], []) = ((l.getD k ⟨[], [], .botL⟩).lhs, (l.getD k ⟨[], [], .botL⟩).rhs) := by
+  simp only [linePairs, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hk,
+    Option.map_some, Option.getD_some]
+
+private theorem gdlU_valid_raw {i : Nat} {lhs rhs Γ Δ : List QForm} {l : List GDAGLine}
+    (hv : gDagLinesValid (some i) [] l = true) (hne : l ≠ [])
+    (hlast : (l.getD (l.length - 1) ⟨[], [], .botL⟩).lhs = Γ ∧
+      (l.getD (l.length - 1) ⟨[], [], .botL⟩).rhs = Δ)
+    (mk : Nat → GDAGRule)
+    (hmk : ∀ idx, idx < (linePairs l).length → (linePairs l).getD idx ([], []) = (Γ, Δ) →
+      (GDAGLine.mk lhs rhs (mk idx)).isValid (some i) (linePairs l) = true) :
+    gDagLinesValid (some i) [] (gdlU lhs rhs l mk) = true := by
+  have hlt : l.length - 1 < l.length := Nat.sub_lt (List.length_pos_of_ne_nil hne) Nat.zero_lt_one
+  have hs : (linePairs l).getD (l.length - 1) ([], []) = (Γ, Δ) :=
+    (linePairs_getD hlt).trans (Prod.ext hlast.1 hlast.2)
+  simpa only [gdlU, gDagLinesValid_append, hv, Bool.true_and, gDagLinesValid, Bool.and_true,
+    List.nil_append] using hmk _ (by simpa only [List.length_map] using hlt) hs
+
+private theorem gdlB_valid_raw {i : Nat} {lhs rhs Γ₁ Δ₁ Γ₂ Δ₂ : List QForm} {l₁ l₂ : List GDAGLine}
+    (hv₁ : gDagLinesValid (some i) [] l₁ = true) (hne₁ : l₁ ≠ [])
+    (hl₁ : (l₁.getD (l₁.length - 1) ⟨[], [], .botL⟩).lhs = Γ₁ ∧
+      (l₁.getD (l₁.length - 1) ⟨[], [], .botL⟩).rhs = Δ₁)
+    (hv₂ : gDagLinesValid (some i) [] l₂ = true) (hne₂ : l₂ ≠ [])
+    (hl₂ : (l₂.getD (l₂.length - 1) ⟨[], [], .botL⟩).lhs = Γ₂ ∧
+      (l₂.getD (l₂.length - 1) ⟨[], [], .botL⟩).rhs = Δ₂)
+    (mk : Nat → Nat → GDAGRule)
+    (hmk : ∀ idx₁ idx₂, idx₁ < l₁.length → idx₂ < l₂.length →
+      (binPairs l₁ l₂).getD idx₁ ([], []) = (Γ₁, Δ₁) →
+      (binPairs l₁ l₂).getD (l₁.length + idx₂) ([], []) = (Γ₂, Δ₂) →
+      (GDAGLine.mk lhs rhs (mk idx₁ (l₁.length + idx₂))).isValid (some i) (binPairs l₁ l₂) = true) :
+    gDagLinesValid (some i) [] (gdlB lhs rhs l₁ l₂ mk) = true := by
+  let off := l₁.length; let idx₁ := l₁.length - 1
+  have hlt1 : idx₁ < l₁.length := Nat.sub_lt (List.length_pos_of_ne_nil hne₁) Nat.zero_lt_one
+  have hlt2 : l₂.length - 1 < l₂.length := Nat.sub_lt (List.length_pos_of_ne_nil hne₂) Nat.zero_lt_one
+  let prev₁ := linePairs l₁; let prev₂ := linePairs (l₂.map (shiftLineIndices off))
+  have hs1 : (prev₁ ++ prev₂).getD idx₁ ([], []) = (Γ₁, Δ₁) := by
+    rw [List.getD_eq_getElem?_getD, List.getElem?_append_left (by simp only [prev₁, List.length_map]; exact hlt1),
+      ← List.getD_eq_getElem?_getD]
+    exact (linePairs_getD hlt1).trans (Prod.ext hl₁.1 hl₁.2)
+  have hs2 : (prev₁ ++ prev₂).getD (off + (l₂.length - 1)) ([], []) = (Γ₂, Δ₂) := by
+    rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by simp only [prev₁, off, List.length_map]; omega),
+      show off + (l₂.length - 1) - prev₁.length = l₂.length - 1 by
+        simp only [prev₁, off, List.length_map, Nat.add_sub_cancel_left],
+      ← List.getD_eq_getElem?_getD]
+    have h2a := hl₂.1; have h2b := hl₂.2
+    simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt2, Option.getD_some] at h2a h2b
+    simpa only [prev₂, linePairs, List.getD_eq_getElem?_getD, List.getElem?_map,
+      List.getElem?_eq_getElem hlt2, Option.map_some, Option.getD_some, shiftLineIndices] using Prod.ext h2a h2b
+  rw [gdlB, List.append_assoc, gDagLinesValid_append, hv₁, Bool.true_and]
+  have hsh := gDagLinesValid_shift_append (some i) prev₁ [] l₂ hv₂
+  simp only [List.append_nil, show prev₁.length = off from List.length_map _] at hsh
+  rw [gDagLinesValid_append]; simp only [List.nil_append]
+  change (gDagLinesValid (some i) prev₁ (l₂.map (shiftLineIndices off)) && _) = true
+  rw [hsh, Bool.true_and]; simp only [gDagLinesValid, Bool.and_true]
+  simpa only [prev₁, prev₂, binPairs, off, List.map_append] using hmk idx₁ (l₂.length - 1) hlt1 hlt2 hs1 hs2
+
 /-- Append one unary rule line to a `GDAGProof i`. -/
-def gDagAppendUnary {i : Nat} (lhs rhs : List QForm) (_hL : allSigOrPi i lhs = true)
-    (_hR : allSigOrPi i rhs = true) {Γ Δ : List QForm} (p : GDAGProof i Γ Δ)
+def gDagAppendUnary {i : Nat} (lhs rhs : List QForm) (hL : allSigOrPi i lhs = true)
+    (hR : allSigOrPi i rhs = true) {Γ Δ : List QForm} (p : GDAGProof i Γ Δ)
     (mkRule : Nat → GDAGRule)
-    (hmk : ∀ idx, idx < p.lines.length →
-      (p.lines.map (fun x => (x.lhs, x.rhs))).getD idx ([], []) = (Γ, Δ) →
-      (GDAGLine.mk lhs rhs (mkRule idx)).isValid (some i)
-        (p.lines.map (fun x => (x.lhs, x.rhs))) = true) :
+    (hmk : ∀ idx, idx < p.lines.length → (linePairs p.lines).getD idx ([], []) = (Γ, Δ) →
+      (GDAGLine.mk lhs rhs (mkRule idx)).isValid (some i) (linePairs p.lines) = true) :
     GDAGProof i lhs rhs :=
-  { lines := p.lines ++ [⟨lhs, rhs, mkRule (p.lines.length - 1)⟩]
+  { lines := gdlU lhs rhs p.lines mkRule
     valid := by
-      let idx := p.lines.length - 1
-      have hpos : 0 < p.lines.length := List.length_pos_of_ne_nil p.nonempty
-      have hlt : idx < p.lines.length := by omega
-      have hlast := p.last_eq
-      have hs : (p.lines.map (fun x => (x.lhs, x.rhs))).getD idx ([], []) = (Γ, Δ) := by
-        dsimp only at hlast
-        rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hlt]
-        have hget : p.lines[idx] = p.lines.getD idx ⟨[], [], .botL⟩ := by
-          simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt, Option.getD_some]
-        simp only [Option.map_some, Option.getD_some]
-        rw [hget]
-        exact Prod.ext hlast.1 hlast.2
-      rw [gDagLinesValid_append, p.valid, Bool.true_and]
-      simp only [gDagLinesValid, Bool.and_true, List.nil_append]
-      exact hmk idx hlt hs
-    nonempty := List.append_ne_nil_of_right_ne_nil _ (List.cons_ne_nil _ _)
-    last_eq := by
-      dsimp only
-      rw [List.getD_eq_getElem?_getD, List.length_append, List.length_singleton,
-        Nat.add_sub_cancel, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self,
-        List.getElem?_cons_zero, Option.getD_some]
-      exact ⟨rfl, rfl⟩ }
+      have _ := hL; have _ := hR
+      exact gdlU_valid_raw p.valid p.nonempty p.last_eq mkRule fun idx hlt hs =>
+        hmk idx (by simpa only [List.length_map] using hlt) hs
+    nonempty := (snoc_ne_last p.lines lhs rhs _).1
+    last_eq := (snoc_ne_last p.lines lhs rhs _).2 }
 
 /-- Combine two `GDAGProof i` derivations with a binary rule line. -/
-def gDagAppendBinary {i : Nat} (lhs rhs : List QForm) (_hL : allSigOrPi i lhs = true)
-    (_hR : allSigOrPi i rhs = true) {Γ₁ Δ₁ Γ₂ Δ₂ : List QForm}
+def gDagAppendBinary {i : Nat} (lhs rhs : List QForm) (hL : allSigOrPi i lhs = true)
+    (hR : allSigOrPi i rhs = true) {Γ₁ Δ₁ Γ₂ Δ₂ : List QForm}
     (p₁ : GDAGProof i Γ₁ Δ₁) (p₂ : GDAGProof i Γ₂ Δ₂)
     (mkRule : Nat → Nat → GDAGRule)
     (hmk : ∀ idx₁ idx₂, idx₁ < p₁.lines.length → idx₂ < p₂.lines.length →
-      (p₁.lines.map (fun x => (x.lhs, x.rhs)) ++
-        (p₂.lines.map (shiftLineIndices p₁.lines.length)).map (fun x => (x.lhs, x.rhs))).getD
-        idx₁ ([], []) = (Γ₁, Δ₁) →
-      (p₁.lines.map (fun x => (x.lhs, x.rhs)) ++
-        (p₂.lines.map (shiftLineIndices p₁.lines.length)).map (fun x => (x.lhs, x.rhs))).getD
-        (p₁.lines.length + idx₂) ([], []) = (Γ₂, Δ₂) →
+      (binPairs p₁.lines p₂.lines).getD idx₁ ([], []) = (Γ₁, Δ₁) →
+      (binPairs p₁.lines p₂.lines).getD (p₁.lines.length + idx₂) ([], []) = (Γ₂, Δ₂) →
       (GDAGLine.mk lhs rhs (mkRule idx₁ (p₁.lines.length + idx₂))).isValid (some i)
-        (p₁.lines.map (fun x => (x.lhs, x.rhs)) ++
-          (p₂.lines.map (shiftLineIndices p₁.lines.length)).map (fun x => (x.lhs, x.rhs))) = true) :
+        (binPairs p₁.lines p₂.lines) = true) :
     GDAGProof i lhs rhs :=
-  { lines := p₁.lines ++ p₂.lines.map (shiftLineIndices p₁.lines.length) ++
-      [⟨lhs, rhs, mkRule (p₁.lines.length - 1) (p₁.lines.length + (p₂.lines.length - 1))⟩]
+  { lines := gdlB lhs rhs p₁.lines p₂.lines mkRule
     valid := by
-      let off := p₁.lines.length
-      let idx₁ := p₁.lines.length - 1
-      let idx₂ := p₂.lines.length - 1
-      have hp1 : 0 < p₁.lines.length := List.length_pos_of_ne_nil p₁.nonempty
-      have hp2 : 0 < p₂.lines.length := List.length_pos_of_ne_nil p₂.nonempty
-      have hlt1 : idx₁ < p₁.lines.length := by omega
-      have hlt2 : idx₂ < p₂.lines.length := by omega
-      let p₂' := p₂.lines.map (shiftLineIndices off)
-      let prev₁ := p₁.lines.map (fun x => (x.lhs, x.rhs))
-      let prev₂ := p₂'.map (fun x => (x.lhs, x.rhs))
-      have hs1 : (prev₁ ++ prev₂).getD idx₁ ([], []) = (Γ₁, Δ₁) := by
-        have hl := p₁.last_eq; dsimp only at hl
-        have hlt' : idx₁ < prev₁.length := by simp only [prev₁, List.length_map]; exact hlt1
-        rw [List.getD_eq_getElem?_getD, List.getElem?_append_left hlt']
-        simp only [prev₁, List.getElem?_map, List.getElem?_eq_getElem hlt1, Option.map_some,
-          Option.getD_some]
-        have hget : p₁.lines[idx₁] = p₁.lines.getD idx₁ ⟨[], [], .botL⟩ := by
-          simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt1, Option.getD_some]
-        rw [hget]; exact Prod.ext hl.1 hl.2
-      have hs2 : (prev₁ ++ prev₂).getD (off + idx₂) ([], []) = (Γ₂, Δ₂) := by
-        have hl := p₂.last_eq; dsimp only at hl
-        have hle : prev₁.length ≤ off + idx₂ := by simp only [prev₁, off, List.length_map]; omega
-        rw [List.getD_eq_getElem?_getD, List.getElem?_append_right hle]
-        have hsub : off + idx₂ - prev₁.length = idx₂ := by simp only [prev₁, off, List.length_map]; omega
-        rw [hsub]
-        simp only [prev₂, p₂', List.getElem?_map, List.getElem?_eq_getElem hlt2,
-          Option.map_some, Option.getD_some, shiftLineIndices]
-        have hget : p₂.lines[idx₂] = p₂.lines.getD idx₂ ⟨[], [], .botL⟩ := by
-          simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt2, Option.getD_some]
-        rw [hget]; exact Prod.ext hl.1 hl.2
-      rw [List.append_assoc, gDagLinesValid_append, p₁.valid, Bool.true_and]
-      have hsh := gDagLinesValid_shift_append (some i) prev₁ [] p₂.lines p₂.valid
-      simp only [List.append_nil] at hsh
-      rw [gDagLinesValid_append]
-      have hmap : prev₁ = p₁.lines.map (fun x => (x.lhs, x.rhs)) := rfl
-      have hlen : prev₁.length = off := List.length_map _
-      rw [hlen] at hsh
-      simp only [List.nil_append]
-      rw [← hmap, hsh, Bool.true_and]
-      simp only [gDagLinesValid, Bool.and_true, List.nil_append]
-      have hmk' := hmk idx₁ idx₂ hlt1 hlt2 hs1 hs2
-      simpa only [prev₁, prev₂, p₂', off, List.map_append] using hmk'
-    nonempty := List.append_ne_nil_of_right_ne_nil _ (List.cons_ne_nil _ _)
-    last_eq := by
-      dsimp only
-      rw [List.getD_eq_getElem?_getD, List.length_append, List.length_singleton,
-        Nat.add_sub_cancel, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self,
-        List.getElem?_cons_zero, Option.getD_some]
-      exact ⟨rfl, rfl⟩ }
+      have _ := hL; have _ := hR
+      exact gdlB_valid_raw p₁.valid p₁.nonempty p₁.last_eq p₂.valid p₂.nonempty p₂.last_eq mkRule hmk
+    nonempty := (snoc_ne_last (p₁.lines ++ p₂.lines.map (shiftLineIndices p₁.lines.length)) lhs rhs _).1
+    last_eq := (snoc_ne_last (p₁.lines ++ p₂.lines.map (shiftLineIndices p₁.lines.length)) lhs rhs _).2 }
 
-private def gStarToGDagAux {i : Nat} {Γ Δ : List QForm} (d : GStarProof i Γ Δ) :
-    allSigOrPi i Γ = true → allSigOrPi i Δ = true → GDAGProof i Γ Δ :=
-  match d with
-  | .ax A hL hR => fun hΓ hΔ =>
-      ⟨[⟨Γ, Δ, .ax A⟩], by simp [gDagLinesValid, GDAGLine.isValid, lineFormulasAllowed, hΓ, hΔ, hL, hR],
-       List.cons_ne_nil _ _, ⟨rfl, rfl⟩⟩
-  | .botL h => fun hΓ hΔ =>
-      ⟨[⟨Γ, Δ, .botL⟩], by simp [gDagLinesValid, GDAGLine.isValid, lineFormulasAllowed, hΓ, hΔ, h],
-       List.cons_ne_nil _ _, ⟨rfl, rfl⟩⟩
-  | .topR h => fun hΓ hΔ =>
-      ⟨[⟨Γ, Δ, .topR⟩], by simp [gDagLinesValid, GDAGLine.isValid, lineFormulasAllowed, hΓ, hΔ, h],
-       List.cons_ne_nil _ _, ⟨rfl, rfl⟩⟩
-  | .weakenL (Γ := Γ') A d => fun hΓ hΔ => by
-      have h := (by simpa only [allSigOrPi_cons, Bool.and_eq_true] using hΓ : _ ∧ _)
-      exact gDagAppendUnary (A :: Γ') Δ hΓ hΔ (gStarToGDagAux d h.2 hΔ) (.weakenL · A) fun _ hlt hs => by
-        simp only [GDAGLine.isValid, lineFormulasAllowed, hΓ, hΔ,
-          List.length_map, hlt, hs, decide_true, Bool.and_self]
-  | .weakenR (Δ := Δ') A d => fun hΓ hΔ => by
-      have h := (by simpa only [allSigOrPi_cons, Bool.and_eq_true] using hΔ : _ ∧ _)
-      exact gDagAppendUnary Γ (A :: Δ') hΓ hΔ (gStarToGDagAux d hΓ h.2) (.weakenR · A) fun _ hlt hs => by
-        simp only [GDAGLine.isValid, lineFormulasAllowed, hΓ, hΔ,
-          List.length_map, hlt, hs, decide_true, Bool.and_self]
-  | .contractL (Γ := Γ') A d => fun hΓ hΔ => by
-      have h := (by simpa only [allSigOrPi_cons, Bool.and_eq_true] using hΓ : _ ∧ _)
-      exact gDagAppendUnary (A :: Γ') Δ hΓ hΔ (gStarToGDagAux d (by simp [allSigOrPi_cons, h.1, h.2]) hΔ)
-        (.contractL · A) fun _ hlt hs => by
-        simp only [GDAGLine.isValid, lineFormulasAllowed, hΓ, hΔ,
-          List.length_map, hlt, hs, decide_true, Bool.and_self]
-  | .contractR (Δ := Δ') A d => fun hΓ hΔ => by
-      have h := (by simpa only [allSigOrPi_cons, Bool.and_eq_true] using hΔ : _ ∧ _)
-      exact gDagAppendUnary Γ (A :: Δ') hΓ hΔ (gStarToGDagAux d hΓ (by simp [allSigOrPi_cons, h.1, h.2]))
-        (.contractR · A) fun _ hlt hs => by
-        simp only [GDAGLine.isValid, lineFormulasAllowed, hΓ, hΔ,
-          List.length_map, hlt, hs, decide_true, Bool.and_self]
-  | .exchangeL (Γ₁ := Γ₁) (Γ₂ := Γ₂) A B d => fun hΓ hΔ => by
-      have hex : allSigOrPi i (Γ₁ ++ A :: B :: Γ₂) = true := by
-        simp only [allSigOrPi_append, allSigOrPi_cons, Bool.and_eq_true] at hΓ ⊢
-        exact ⟨hΓ.1, hΓ.2.2.1, hΓ.2.1, hΓ.2.2.2⟩
-      exact gDagAppendUnary (Γ₁ ++ B :: A :: Γ₂) Δ hΓ hΔ (gStarToGDagAux d hex hΔ) (.exchangeL · Γ₁ Γ₂ A B)
-        fun _ hlt hs => by
-        simp only [GDAGLine.isValid, lineFormulasAllowed, hΓ, hΔ,
-          List.length_map, hlt, hs, decide_true, Bool.and_self]
-  | .exchangeR (Δ₁ := Δ₁) (Δ₂ := Δ₂) A B d => fun hΓ hΔ => by
-      have hex : allSigOrPi i (Δ₁ ++ A :: B :: Δ₂) = true := by
-        simp only [allSigOrPi_append, allSigOrPi_cons, Bool.and_eq_true] at hΔ ⊢
-        exact ⟨hΔ.1, hΔ.2.2.1, hΔ.2.1, hΔ.2.2.2⟩
-      exact gDagAppendUnary Γ (Δ₁ ++ B :: A :: Δ₂) hΓ hΔ (gStarToGDagAux d hΓ hex) (.exchangeR · Δ₁ Δ₂ A B)
-        fun _ hlt hs => by
-        simp only [GDAGLine.isValid, lineFormulasAllowed, hΓ, hΔ,
-          List.length_map, hlt, hs, decide_true, Bool.and_self]
-  | .negL (Γ := Γ') A d => fun hΓ hΔ => by
-      have h := (by simpa only [allSigOrPi_cons, isSigOrPi_neg_iff, Bool.and_eq_true] using hΓ : _ ∧ _)
-      exact gDagAppendUnary (.neg A :: Γ') Δ hΓ hΔ (gStarToGDagAux d h.2 (by simp [allSigOrPi_cons, h.1, hΔ]))
-        (.negL · A) fun _ hlt hs => by
-        simp only [GDAGLine.isValid, lineFormulasAllowed, hΓ, hΔ,
-          List.length_map, hlt, hs, decide_true, Bool.and_self]
-  | .negR (Δ := Δ') A d => fun hΓ hΔ => by
-      have h := (by simpa only [allSigOrPi_cons, isSigOrPi_neg_iff, Bool.and_eq_true] using hΔ : _ ∧ _)
-      exact gDagAppendUnary Γ (.neg A :: Δ') hΓ hΔ (gStarToGDagAux d (by simp [allSigOrPi_cons, h.1, hΓ]) h.2)
-        (.negR · A) fun _ hlt hs => by
-        simp only [GDAGLine.isValid, lineFormulasAllowed, hΓ, hΔ,
-          List.length_map, hlt, hs, decide_true, Bool.and_self]
-  | .andL (Γ := Γ') A B d => fun hΓ hΔ => by
-      have h := (by simpa only [allSigOrPi_cons, Bool.and_eq_true] using hΓ : _ ∧ _)
-      have hAB := isSigOrPi_and_iff A B h.1
-      exact gDagAppendUnary (.and A B :: Γ') Δ hΓ hΔ
-        (gStarToGDagAux d (by simp [allSigOrPi_cons, hAB.1, hAB.2, h.2]) hΔ) (.andL · A B) fun _ hlt hs => by
-          simp only [GDAGLine.isValid, lineFormulasAllowed, hΓ, hΔ, List.length_map, hlt, hs,
-            decide_true, Bool.and_self, List.drop]
-  | .andR (Δ := Δ') A B d₁ d₂ => fun hΓ hΔ => by
-      have h := (by simpa only [allSigOrPi_cons, Bool.and_eq_true] using hΔ : _ ∧ _)
-      have hAB := isSigOrPi_and_iff A B h.1
-      exact gDagAppendBinary Γ (.and A B :: Δ') hΓ hΔ
-        (gStarToGDagAux d₁ hΓ (by simp [allSigOrPi_cons, hAB.1, h.2]))
-        (gStarToGDagAux d₂ hΓ (by simp [allSigOrPi_cons, hAB.2, h.2])) (.andR · · A B)
-        fun _ _ hi1 hi2 hs1 hs2 => by
-          simp only [GDAGLine.isValid, lineFormulasAllowed, hΓ, hΔ, List.length_append, List.length_map,
-            hs1, hs2, decide_true, Bool.and_true, Bool.true_and, Bool.and_eq_true, decide_eq_true_eq]
-          exact ⟨by omega, by omega⟩
-  | .orL (Γ := Γ') A B d₁ d₂ => fun hΓ hΔ => by
-      have h := (by simpa only [allSigOrPi_cons, Bool.and_eq_true] using hΓ : _ ∧ _)
-      have hAB := isSigOrPi_or_iff A B h.1
-      exact gDagAppendBinary (.or A B :: Γ') Δ hΓ hΔ (gStarToGDagAux d₁ (by simp [allSigOrPi_cons, hAB.1, h.2]) hΔ)
-        (gStarToGDagAux d₂ (by simp [allSigOrPi_cons, hAB.2, h.2]) hΔ) (.orL · · A B) fun _ _ hi1 hi2 hs1 hs2 => by
-          simp only [GDAGLine.isValid, lineFormulasAllowed, hΓ, hΔ, List.length_append, List.length_map,
-            hs1, hs2, decide_true, Bool.and_true, Bool.true_and, Bool.and_eq_true, decide_eq_true_eq]
-          exact ⟨by omega, by omega⟩
-  | .orR (Δ := Δ') A B d => fun hΓ hΔ => by
-      have h := (by simpa only [allSigOrPi_cons, Bool.and_eq_true] using hΔ : _ ∧ _)
-      have hAB := isSigOrPi_or_iff A B h.1
-      exact gDagAppendUnary Γ (.or A B :: Δ') hΓ hΔ
-        (gStarToGDagAux d hΓ (by simp [allSigOrPi_cons, hAB.1, hAB.2, h.2])) (.orR · A B) fun _ hlt hs => by
-          simp only [GDAGLine.isValid, lineFormulasAllowed, hΓ, hΔ, List.length_map, hlt, hs,
-            decide_true, Bool.and_self, List.drop]
-  | .impL (Γ := Γ') A B d₁ d₂ => fun hΓ hΔ => by
-      have h := (by simpa only [allSigOrPi_cons, Bool.and_eq_true] using hΓ : _ ∧ _)
-      have hAB := isSigOrPi_imp_iff A B h.1
-      exact gDagAppendBinary (.imp A B :: Γ') Δ hΓ hΔ
-        (gStarToGDagAux d₁ h.2 (by simp [allSigOrPi_cons, hAB.1, hΔ]))
-        (gStarToGDagAux d₂ (by simp [allSigOrPi_cons, hAB.2, h.2]) hΔ) (.impL · · A B)
-        fun _ _ hi1 hi2 hs1 hs2 => by
-          simp only [GDAGLine.isValid, lineFormulasAllowed, hΓ, hΔ, List.length_append, List.length_map,
-            hs1, hs2, decide_true, Bool.and_true, Bool.true_and, Bool.and_eq_true, decide_eq_true_eq]
-          exact ⟨by omega, by omega⟩
-  | .impR (Δ := Δ') A B d => fun hΓ hΔ => by
-      have h := (by simpa only [allSigOrPi_cons, Bool.and_eq_true] using hΔ : _ ∧ _)
-      have hAB := isSigOrPi_imp_iff A B h.1
-      exact gDagAppendUnary Γ (.imp A B :: Δ') hΓ hΔ
-        (gStarToGDagAux d (by simp [allSigOrPi_cons, hAB.1, hΓ]) (by simp [allSigOrPi_cons, hAB.2, h.2]))
-        (.impR · A B) fun _ hlt hs => by
-        simp only [GDAGLine.isValid, lineFormulasAllowed, hΓ, hΔ,
-          List.length_map, hlt, hs, decide_true, Bool.and_self]
-  | .exR (Δ := Δ') A B hB d => fun hΓ hΔ => by
-      have h := (by simpa only [allSigOrPi_cons, Bool.and_eq_true] using hΔ : _ ∧ _)
-      exact gDagAppendUnary Γ (.ex A :: Δ') hΓ hΔ
-        (gStarToGDagAux d hΓ (by simp [allSigOrPi_cons, isSigOrPi_openQ_ex h.1 hB, h.2])) (.exR · A B)
-        fun _ hlt hs => by
-          simp only [GDAGLine.isValid, lineFormulasAllowed, hΓ, hΔ, List.length_map, hlt, hs, hB,
-            decide_true, Bool.and_self]
-  | .exL (Γ := Γ') A q hF d => fun hΓ hΔ => by
-      have h := (by simpa only [allSigOrPi_cons, Bool.and_eq_true] using hΓ : _ ∧ _)
-      exact gDagAppendUnary (.ex A :: Γ') Δ hΓ hΔ
-        (gStarToGDagAux d (by simp [allSigOrPi_cons, isSigOrPi_openQ_ex (B := .fvar q) h.1 rfl, h.2]) hΔ)
-        (.exL · A q) fun _ hlt hs => by
-          simp only [GDAGLine.isValid, lineFormulasAllowed, hΓ, hΔ, List.length_map, hlt, hs, hF,
-            decide_true, Bool.and_self]
-  | .allL (Γ := Γ') A B hB d => fun hΓ hΔ => by
-      have h := (by simpa only [allSigOrPi_cons, Bool.and_eq_true] using hΓ : _ ∧ _)
-      exact gDagAppendUnary (.all A :: Γ') Δ hΓ hΔ
-        (gStarToGDagAux d (by simp [allSigOrPi_cons, isSigOrPi_openQ_all h.1 hB, h.2]) hΔ) (.allL · A B)
-        fun _ hlt hs => by
-          simp only [GDAGLine.isValid, lineFormulasAllowed, hΓ, hΔ, List.length_map, hlt, hs, hB,
-            decide_true, Bool.and_self]
-  | .allR (Δ := Δ') A q hF d => fun hΓ hΔ => by
-      have h := (by simpa only [allSigOrPi_cons, Bool.and_eq_true] using hΔ : _ ∧ _)
-      exact gDagAppendUnary Γ (.all A :: Δ') hΓ hΔ
-        (gStarToGDagAux d hΓ (by simp [allSigOrPi_cons, isSigOrPi_openQ_all (B := .fvar q) h.1 rfl, h.2]))
-        (.allR · A q) fun _ hlt hs => by
-          simp only [GDAGLine.isValid, lineFormulasAllowed, hΓ, hΔ, List.length_map, hlt, hs, hF,
-            decide_true, Bool.and_self]
-  | .cut A hSig d₁ d₂ => fun hΓ hΔ => by
-      have hA : isSigOrPi i A = true := by simp [isSigOrPi, hSig]
-      exact gDagAppendBinary Γ Δ hΓ hΔ (gStarToGDagAux d₁ hΓ (by simp [allSigOrPi_cons, hA, hΔ]))
-        (gStarToGDagAux d₂ (by simp [allSigOrPi_cons, hA, hΓ]) hΔ) (.cut · · A) fun _ _ hi1 hi2 hs1 hs2 => by
-          simp only [GDAGLine.isValid, lineFormulasAllowed, cutFormulaAllowed, hΓ, hΔ, hSig,
-            List.length_append, List.length_map, hs1, hs2, decide_true, Bool.and_true,
-            Bool.true_and, Bool.and_eq_true, decide_eq_true_eq]
-          exact ⟨by omega, by omega⟩
+private def gStarToGDagLines {i : Nat} : ∀ {Γ Δ : List QForm}, GStarProof i Γ Δ → List GDAGLine
+  | Γ, Δ, .ax A _ _ => [⟨Γ, Δ, .ax A⟩]
+  | Γ, Δ, .botL _ => [⟨Γ, Δ, .botL⟩]
+  | Γ, Δ, .topR _ => [⟨Γ, Δ, .topR⟩]
+  | _, Δ, .weakenL (Γ := Γ') A d => gdlU (A :: Γ') Δ (gStarToGDagLines d) (.weakenL · A)
+  | Γ, _, .weakenR (Δ := Δ') A d => gdlU Γ (A :: Δ') (gStarToGDagLines d) (.weakenR · A)
+  | _, Δ, .contractL (Γ := Γ') A d => gdlU (A :: Γ') Δ (gStarToGDagLines d) (.contractL · A)
+  | Γ, _, .contractR (Δ := Δ') A d => gdlU Γ (A :: Δ') (gStarToGDagLines d) (.contractR · A)
+  | _, Δ, .exchangeL (Γ₁ := Γ₁) (Γ₂ := Γ₂) A B d =>
+      gdlU (Γ₁ ++ B :: A :: Γ₂) Δ (gStarToGDagLines d) (.exchangeL · Γ₁ Γ₂ A B)
+  | Γ, _, .exchangeR (Δ₁ := Δ₁) (Δ₂ := Δ₂) A B d =>
+      gdlU Γ (Δ₁ ++ B :: A :: Δ₂) (gStarToGDagLines d) (.exchangeR · Δ₁ Δ₂ A B)
+  | _, Δ, .negL (Γ := Γ') A d => gdlU (.neg A :: Γ') Δ (gStarToGDagLines d) (.negL · A)
+  | Γ, _, .negR (Δ := Δ') A d => gdlU Γ (.neg A :: Δ') (gStarToGDagLines d) (.negR · A)
+  | _, Δ, .andL (Γ := Γ') A B d => gdlU (.and A B :: Γ') Δ (gStarToGDagLines d) (.andL · A B)
+  | Γ, _, .andR (Δ := Δ') A B d₁ d₂ =>
+      gdlB Γ (.and A B :: Δ') (gStarToGDagLines d₁) (gStarToGDagLines d₂) (.andR · · A B)
+  | _, Δ, .orL (Γ := Γ') A B d₁ d₂ =>
+      gdlB (.or A B :: Γ') Δ (gStarToGDagLines d₁) (gStarToGDagLines d₂) (.orL · · A B)
+  | Γ, _, .orR (Δ := Δ') A B d => gdlU Γ (.or A B :: Δ') (gStarToGDagLines d) (.orR · A B)
+  | _, Δ, .impL (Γ := Γ') A B d₁ d₂ =>
+      gdlB (.imp A B :: Γ') Δ (gStarToGDagLines d₁) (gStarToGDagLines d₂) (.impL · · A B)
+  | Γ, _, .impR (Δ := Δ') A B d => gdlU Γ (.imp A B :: Δ') (gStarToGDagLines d) (.impR · A B)
+  | Γ, _, .exR (Δ := Δ') A B _ d => gdlU Γ (.ex A :: Δ') (gStarToGDagLines d) (.exR · A B)
+  | _, Δ, .exL (Γ := Γ') A q _ d => gdlU (.ex A :: Γ') Δ (gStarToGDagLines d) (.exL · A q)
+  | _, Δ, .allL (Γ := Γ') A B _ d => gdlU (.all A :: Γ') Δ (gStarToGDagLines d) (.allL · A B)
+  | Γ, _, .allR (Δ := Δ') A q _ d => gdlU Γ (.all A :: Δ') (gStarToGDagLines d) (.allR · A q)
+  | Γ, Δ, .cut A _ d₁ d₂ =>
+      gdlB Γ Δ (gStarToGDagLines d₁) (gStarToGDagLines d₂) (.cut · · A)
+
+private theorem gStarToGDagLines_ne_and_last {i : Nat} {Γ Δ : List QForm} (d : GStarProof i Γ Δ) :
+    gStarToGDagLines d ≠ [] ∧
+    let z := (gStarToGDagLines d).getD ((gStarToGDagLines d).length - 1) ⟨[], [], .botL⟩
+    z.lhs = Γ ∧ z.rhs = Δ := by
+  cases d <;> simp only [gStarToGDagLines, gdlU, gdlB]
+  · exact ⟨List.cons_ne_nil _ _, rfl, rfl⟩
+  · exact ⟨List.cons_ne_nil _ _, rfl, rfl⟩
+  · exact ⟨List.cons_ne_nil _ _, rfl, rfl⟩
+  all_goals exact snoc_ne_last _ _ _ _
+
+local macro "okU" : tactic => `(tactic| exact fun _ hlt hs => by
+    simp only [GDAGLine.isValid, lineFormulasAllowed, List.drop, decide_true, Bool.and_self, *])
+local macro "okB" : tactic => `(tactic| exact fun _ _ hi1 hi2 hs1 hs2 => by
+    simp only [GDAGLine.isValid, lineFormulasAllowed, cutFormulaAllowed, decide_true, Bool.and_self, *])
+
+private theorem gdlU_valid {i : Nat} {lhs rhs Γ Δ : List QForm} (d : GStarProof i Γ Δ)
+    (hv : gDagLinesValid (some i) [] (gStarToGDagLines d) = true) (mk : Nat → GDAGRule)
+    (hmk : ∀ idx, idx < (linePairs (gStarToGDagLines d)).length →
+      (linePairs (gStarToGDagLines d)).getD idx ([], []) = (Γ, Δ) →
+      (GDAGLine.mk lhs rhs (mk idx)).isValid (some i) (linePairs (gStarToGDagLines d)) = true := by okU) :
+    gDagLinesValid (some i) [] (gdlU lhs rhs (gStarToGDagLines d) mk) = true :=
+  have nl := gStarToGDagLines_ne_and_last d
+  gdlU_valid_raw hv nl.1 nl.2 mk hmk
+
+private theorem gdlB_valid {i : Nat} {lhs rhs Γ₁ Δ₁ Γ₂ Δ₂ : List QForm}
+    (d₁ : GStarProof i Γ₁ Δ₁) (d₂ : GStarProof i Γ₂ Δ₂)
+    (hv₁ : gDagLinesValid (some i) [] (gStarToGDagLines d₁) = true)
+    (hv₂ : gDagLinesValid (some i) [] (gStarToGDagLines d₂) = true)
+    (mk : Nat → Nat → GDAGRule)
+    (hmk : ∀ idx₁ idx₂, idx₁ < (binPairs (gStarToGDagLines d₁) (gStarToGDagLines d₂)).length →
+      (gStarToGDagLines d₁).length + idx₂ < (binPairs (gStarToGDagLines d₁) (gStarToGDagLines d₂)).length →
+      (binPairs (gStarToGDagLines d₁) (gStarToGDagLines d₂)).getD idx₁ ([], []) = (Γ₁, Δ₁) →
+      (binPairs (gStarToGDagLines d₁) (gStarToGDagLines d₂)).getD
+        ((gStarToGDagLines d₁).length + idx₂) ([], []) = (Γ₂, Δ₂) →
+      (GDAGLine.mk lhs rhs (mk idx₁ ((gStarToGDagLines d₁).length + idx₂))).isValid (some i)
+        (binPairs (gStarToGDagLines d₁) (gStarToGDagLines d₂)) = true := by okB) :
+    gDagLinesValid (some i) [] (gdlB lhs rhs (gStarToGDagLines d₁) (gStarToGDagLines d₂) mk) = true :=
+  let n1 := gStarToGDagLines_ne_and_last d₁; let n2 := gStarToGDagLines_ne_and_last d₂
+  gdlB_valid_raw hv₁ n1.1 n1.2 hv₂ n2.1 n2.2 mk fun idx₁ idx₂ hi1 hi2 hs1 hs2 =>
+    hmk idx₁ idx₂
+      (by simp only [binPairs, List.length_append, List.length_map]
+          exact Nat.lt_of_lt_of_le hi1 (Nat.le_add_right _ _))
+      (by simp only [binPairs, List.length_append, List.length_map]; exact Nat.add_lt_add_left hi2 _) hs1 hs2
+
+private theorem asp_c {i : Nat} {A : QForm} {l : List QForm}
+    (hA : isSigOrPi i A = true) (hl : allSigOrPi i l = true) : allSigOrPi i (A :: l) = true :=
+  andMpr ⟨hA, hl⟩
+private theorem asp_1 {i : Nat} {A : QForm} {l : List QForm} (h : allSigOrPi i (A :: l) = true) :
+    isSigOrPi i A = true := (andMp h).1
+private theorem asp_2 {i : Nat} {A : QForm} {l : List QForm} (h : allSigOrPi i (A :: l) = true) :
+    allSigOrPi i l = true := (andMp h).2
+private theorem asp_swap {i : Nat} {l₁ l₂ : List QForm} {A B : QForm}
+    (h : allSigOrPi i (l₁ ++ B :: A :: l₂) = true) : allSigOrPi i (l₁ ++ A :: B :: l₂) = true := by
+  simp only [allSigOrPi_append, allSigOrPi_cons, Bool.and_eq_true] at h ⊢
+  exact ⟨h.1, h.2.2.1, h.2.1, h.2.2.2⟩
+
+private theorem gStarToGDagLines_valid {i : Nat} {Γ Δ : List QForm} (d : GStarProof i Γ Δ) :
+    allSigOrPi i Γ = true → allSigOrPi i Δ = true →
+    gDagLinesValid (some i) [] (gStarToGDagLines d) = true := by
+  induction d with
+  | ax _ hL hR =>
+      intro hΓ hΔ
+      simp only [gStarToGDagLines, gDagLinesValid, GDAGLine.isValid, lineFormulasAllowed,
+        hΓ, hΔ, hL, hR, decide_true, Bool.and_self]
+  | botL h | topR h =>
+      intro hΓ hΔ
+      simp only [gStarToGDagLines, gDagLinesValid, GDAGLine.isValid, lineFormulasAllowed,
+        hΓ, hΔ, h, decide_true, Bool.and_self]
+  | weakenL A d ih => intro hΓ hΔ; exact gdlU_valid d (ih (asp_2 hΓ) hΔ) (.weakenL · A)
+  | weakenR A d ih => intro hΓ hΔ; exact gdlU_valid d (ih hΓ (asp_2 hΔ)) (.weakenR · A)
+  | contractL A d ih => intro hΓ hΔ; exact gdlU_valid d (ih (asp_c (asp_1 hΓ) hΓ) hΔ) (.contractL · A)
+  | contractR A d ih => intro hΓ hΔ; exact gdlU_valid d (ih hΓ (asp_c (asp_1 hΔ) hΔ)) (.contractR · A)
+  | exchangeL A B d ih => intro hΓ hΔ; exact gdlU_valid d (ih (asp_swap hΓ) hΔ) (.exchangeL · _ _ A B)
+  | exchangeR A B d ih => intro hΓ hΔ; exact gdlU_valid d (ih hΓ (asp_swap hΔ)) (.exchangeR · _ _ A B)
+  | negL A d ih =>
+      intro hΓ hΔ; exact gdlU_valid d (ih (asp_2 hΓ) (asp_c (isSigOrPi_neg_iff A ▸ asp_1 hΓ) hΔ)) (.negL · A)
+  | negR A d ih =>
+      intro hΓ hΔ; exact gdlU_valid d (ih (asp_c (isSigOrPi_neg_iff A ▸ asp_1 hΔ) hΓ) (asp_2 hΔ)) (.negR · A)
+  | andL A B d ih =>
+      intro hΓ hΔ; have hAB := isSigOrPi_and_iff A B (asp_1 hΓ)
+      exact gdlU_valid d (ih (asp_c hAB.1 (asp_c hAB.2 (asp_2 hΓ))) hΔ) (.andL · A B)
+  | andR A B d₁ d₂ ih₁ ih₂ =>
+      intro hΓ hΔ; have hAB := isSigOrPi_and_iff A B (asp_1 hΔ)
+      exact gdlB_valid d₁ d₂ (ih₁ hΓ (asp_c hAB.1 (asp_2 hΔ))) (ih₂ hΓ (asp_c hAB.2 (asp_2 hΔ))) (.andR · · A B)
+  | orL A B d₁ d₂ ih₁ ih₂ =>
+      intro hΓ hΔ; have hAB := isSigOrPi_or_iff A B (asp_1 hΓ)
+      exact gdlB_valid d₁ d₂ (ih₁ (asp_c hAB.1 (asp_2 hΓ)) hΔ) (ih₂ (asp_c hAB.2 (asp_2 hΓ)) hΔ) (.orL · · A B)
+  | orR A B d ih =>
+      intro hΓ hΔ; have hAB := isSigOrPi_or_iff A B (asp_1 hΔ)
+      exact gdlU_valid d (ih hΓ (asp_c hAB.1 (asp_c hAB.2 (asp_2 hΔ)))) (.orR · A B)
+  | impL A B d₁ d₂ ih₁ ih₂ =>
+      intro hΓ hΔ; have hAB := isSigOrPi_imp_iff A B (asp_1 hΓ)
+      exact gdlB_valid d₁ d₂ (ih₁ (asp_2 hΓ) (asp_c hAB.1 hΔ)) (ih₂ (asp_c hAB.2 (asp_2 hΓ)) hΔ) (.impL · · A B)
+  | impR A B d ih =>
+      intro hΓ hΔ; have hAB := isSigOrPi_imp_iff A B (asp_1 hΔ)
+      exact gdlU_valid d (ih (asp_c hAB.1 hΓ) (asp_c hAB.2 (asp_2 hΔ))) (.impR · A B)
+  | exR A B hB d ih =>
+      intro hΓ hΔ
+      exact gdlU_valid d (ih hΓ (asp_c (isSigOrPi_openQ_ex (asp_1 hΔ) hB) (asp_2 hΔ))) (.exR · A B)
+  | exL A q hF d ih =>
+      intro hΓ hΔ
+      exact gdlU_valid d (ih (asp_c (isSigOrPi_openQ_ex (B := .fvar q) (asp_1 hΓ) rfl) (asp_2 hΓ)) hΔ) (.exL · A q)
+  | allL A B hB d ih =>
+      intro hΓ hΔ
+      exact gdlU_valid d (ih (asp_c (isSigOrPi_openQ_all (asp_1 hΓ) hB) (asp_2 hΓ)) hΔ) (.allL · A B)
+  | allR A q hF d ih =>
+      intro hΓ hΔ
+      exact gdlU_valid d (ih hΓ (asp_c (isSigOrPi_openQ_all (B := .fvar q) (asp_1 hΔ) rfl) (asp_2 hΔ))) (.allR · A q)
+  | cut A hSig d₁ d₂ ih₁ ih₂ =>
+      intro hΓ hΔ; have hA : isSigOrPi i A = true := orMpr (Or.inl hSig)
+      exact gdlB_valid d₁ d₂ (ih₁ hΓ (asp_c hA hΔ)) (ih₂ (asp_c hA hΓ) hΔ) (.cut · · A)
 
 /-- Linear-size embedding `G_i^* ≤_p G_i` (`gStar_to_gDag`, `[propext, Quot.sound]`): every
 tree-like `GStarProof i Γ Δ` whose root lies in `Σ^q_i ∪ Π^q_i` compiles directly into a DAG
 `GDAGProof i Γ Δ` with exact step and size preservation (`gDagSize = gStarSize`). -/
 def gStarToGDag {i : Nat} {Γ Δ : List QForm} (d : GStarProof i Γ Δ)
-    (hΓ : allSigOrPi i Γ = true) (hΔ : allSigOrPi i Δ = true) : GDAGProof i Γ Δ :=
-  gStarToGDagAux d hΓ hΔ
+    (hΓ : allSigOrPi i Γ = true) (hΔ : allSigOrPi i Δ = true) : GDAGProof i Γ Δ where
+  lines := gStarToGDagLines d
+  valid := gStarToGDagLines_valid d hΓ hΔ
+  nonempty := (gStarToGDagLines_ne_and_last d).1
+  last_eq := (gStarToGDagLines_ne_and_last d).2
+
+private theorem gdlU_size (lhs rhs : List QForm) (l : List GDAGLine) (mk : Nat → GDAGRule) :
+    gDagLinesSize (gdlU lhs rhs l mk) = seqSize lhs rhs + gDagLinesSize l ∧
+    (gdlU lhs rhs l mk).length = l.length + 1 := by
+  refine ⟨?_, by simp only [gdlU, List.length_append, List.length_singleton]⟩
+  dsimp only [gdlU]; rw [gDagLinesSize_append]; simp only [gDagLinesSize, Nat.add_zero]
+  exact Nat.add_comm _ _
+
+private theorem gdlB_size (lhs rhs : List QForm) (l₁ l₂ : List GDAGLine)
+    (mk : Nat → Nat → GDAGRule) :
+    gDagLinesSize (gdlB lhs rhs l₁ l₂ mk) =
+      seqSize lhs rhs + gDagLinesSize l₁ + gDagLinesSize l₂ ∧
+    (gdlB lhs rhs l₁ l₂ mk).length = l₁.length + l₂.length + 1 := by
+  refine ⟨?_, by
+    simp only [gdlB, List.length_append, List.length_map, List.length_singleton, Nat.add_assoc]⟩
+  dsimp only [gdlB]; rw [gDagLinesSize_append, gDagLinesSize_append]
+  simp only [gDagLinesSize, gDagLinesSize_map_shift]; omega
 
 /-- Exact size and step-count equations for `gDagAppendUnary`. -/
-theorem gDagAppendUnary_size {i : Nat} {lhs rhs Γ Δ : List QForm}
+theorem gDagAppendUnary_size {i : Nat} {lhs rhs : List QForm} {Γ Δ : List QForm}
     {hL : allSigOrPi i lhs = true} {hR : allSigOrPi i rhs = true} {p : GDAGProof i Γ Δ}
     {mkRule : Nat → GDAGRule} {hmk} :
     gDagSize (gDagAppendUnary lhs rhs hL hR p mkRule hmk) = seqSize lhs rhs + gDagSize p ∧
-    gDagStepCount (gDagAppendUnary lhs rhs hL hR p mkRule hmk) = gDagStepCount p + 1 := by
-  refine ⟨?_, by simp only [gDagStepCount, gDagAppendUnary, List.length_append, List.length_singleton]⟩
-  dsimp only [gDagSize, gDagAppendUnary]; rw [gDagLinesSize_append]
-  simp only [gDagLinesSize, Nat.add_zero]; exact Nat.add_comm _ _
+    gDagStepCount (gDagAppendUnary lhs rhs hL hR p mkRule hmk) = gDagStepCount p + 1 :=
+  gdlU_size lhs rhs p.lines mkRule
 
 /-- Exact size and step-count equations for `gDagAppendBinary`. -/
 theorem gDagAppendBinary_size {i : Nat} {lhs rhs Γ₁ Δ₁ Γ₂ Δ₂ : List QForm}
@@ -2562,39 +2383,30 @@ theorem gDagAppendBinary_size {i : Nat} {lhs rhs Γ₁ Δ₁ Γ₂ Δ₂ : List 
     gDagSize (gDagAppendBinary lhs rhs hL hR p₁ p₂ mkRule hmk) =
       seqSize lhs rhs + gDagSize p₁ + gDagSize p₂ ∧
     gDagStepCount (gDagAppendBinary lhs rhs hL hR p₁ p₂ mkRule hmk) =
-      gDagStepCount p₁ + gDagStepCount p₂ + 1 := by
-  refine ⟨?_, by
-    simp only [gDagStepCount, gDagAppendBinary, List.length_append, List.length_map,
-      List.length_singleton, Nat.add_assoc]⟩
-  dsimp only [gDagSize, gDagAppendBinary]; rw [gDagLinesSize_append, gDagLinesSize_append]
-  simp only [gDagLinesSize, gDagLinesSize_map_shift]; omega
+      gDagStepCount p₁ + gDagStepCount p₂ + 1 :=
+  gdlB_size lhs rhs p₁.lines p₂.lines mkRule
 
-private theorem gStarToGDagAux_size {i : Nat} {Γ Δ : List QForm} (d : GStarProof i Γ Δ) :
-    ∀ (hΓ : allSigOrPi i Γ = true) (hΔ : allSigOrPi i Δ = true),
-      gDagSize (gStarToGDagAux d hΓ hΔ) = gStarSize d ∧
-      gDagStepCount (gStarToGDagAux d hΓ hΔ) = gStarStepCount d := by
+private theorem gStarToGDagLines_size {i : Nat} {Γ Δ : List QForm} (d : GStarProof i Γ Δ) :
+    gDagLinesSize (gStarToGDagLines d) = gStarSize d ∧
+    (gStarToGDagLines d).length = gStarStepCount d := by
   induction d with
-  | ax _ _ _ | botL _ | topR _ =>
-      intro hΓ hΔ
-      exact ⟨by simp only [gStarToGDagAux, gDagSize, gDagLinesSize, gStarSize], rfl⟩
+  | ax _ _ _ | botL _ | topR _ => exact ⟨Nat.add_zero _, rfl⟩
   | weakenL _ _ ih | weakenR _ _ ih | contractL _ _ ih | contractR _ _ ih
   | exchangeL _ _ _ ih | exchangeR _ _ _ ih | negL _ _ ih | negR _ _ ih
   | andL _ _ _ ih | orR _ _ _ ih | impR _ _ _ ih | exR _ _ _ _ ih
   | exL _ _ _ _ ih | allL _ _ _ _ ih | allR _ _ _ _ ih =>
-      intro hΓ hΔ
-      simp only [gStarToGDagAux, gDagAppendUnary_size, gStarSize, gStarStepCount]
-      exact ⟨by rw [(ih _ _).1], by rw [(ih _ _).2]⟩
+      exact ⟨(gdlU_size _ _ _ _).1.trans (congrArg (seqSize _ _ + ·) ih.1),
+        (gdlU_size _ _ _ _).2.trans (congrArg (· + 1) ih.2)⟩
   | andR _ _ _ _ ih₁ ih₂ | orL _ _ _ _ ih₁ ih₂ | impL _ _ _ _ ih₁ ih₂ | cut _ _ _ _ ih₁ ih₂ =>
-      intro hΓ hΔ
-      simp only [gStarToGDagAux, gDagAppendBinary_size, gStarSize, gStarStepCount]
-      exact ⟨by rw [(ih₁ _ _).1, (ih₂ _ _).1]; omega, by rw [(ih₁ _ _).2, (ih₂ _ _).2]⟩
+      exact ⟨by dsimp only [gStarToGDagLines]; rw [(gdlB_size _ _ _ _ _).1, ih₁.1, ih₂.1, Nat.add_assoc]; rfl,
+        by dsimp only [gStarToGDagLines]; rw [(gdlB_size _ _ _ _ _).2, ih₁.2, ih₂.2]; rfl⟩
 
 /-- Exact size preservation of `gStarToGDag` (`gDagSize (gStarToGDag d) = gStarSize d`). -/
 theorem gStar_to_gDag_size {i : Nat} {Γ Δ : List QForm} (d : GStarProof i Γ Δ)
     (hΓ : allSigOrPi i Γ = true) (hΔ : allSigOrPi i Δ = true) :
     gDagSize (gStarToGDag d hΓ hΔ) = gStarSize d ∧
     gDagStepCount (gStarToGDag d hΓ hΔ) = gStarStepCount d :=
-  gStarToGDagAux_size d hΓ hΔ
+  gStarToGDagLines_size d
 
 private theorem lineFormulasAllowed_mono {i j : Nat} (hij : i ≤ j) {lhs rhs : List QForm}
     (h : lineFormulasAllowed (some i) lhs rhs = true) :
@@ -2611,20 +2423,14 @@ private theorem lineFormulasAllowed_to_none {i : Nat} {lhs rhs : List QForm}
 private theorem gDagLine_isValid_mono {bound₁ bound₂ : Option Nat}
     (hLine : ∀ l r, lineFormulasAllowed bound₁ l r = true → lineFormulasAllowed bound₂ l r = true)
     (hCut : ∀ A, cutFormulaAllowed bound₁ A = true → cutFormulaAllowed bound₂ A = true)
-    (prev : List (List QForm × List QForm)) (ln : GDAGLine)
-    (hv : ln.isValid bound₁ prev = true) : ln.isValid bound₂ prev = true := by
+    (prev : List SeqPair) (ln : GDAGLine) (hv : ln.isValid bound₁ prev = true) :
+    ln.isValid bound₂ prev = true := by
   rcases ln with ⟨lhs, rhs, rule⟩
   simp only [GDAGLine.isValid, Bool.and_eq_true] at hv ⊢
-  rcases hv with ⟨hv1, hv2⟩
-  refine ⟨hLine lhs rhs hv1, ?_⟩
-  cases rule with
-  | cut idx₁ idx₂ A =>
-      simp only [Bool.and_eq_true, and_assoc] at hv2 ⊢; exact ⟨hv2.1, hv2.2.1, hCut A hv2.2.2.1, hv2.2.2.2⟩
-  | ax _ | botL | topR | weakenL _ _ | weakenR _ _ | contractL _ _ | contractR _ _
-  | exchangeL _ _ _ _ _ | exchangeR _ _ _ _ _ | negL _ _ | negR _ _ | andL _ _ _
-  | andR _ _ _ _ | orL _ _ _ _ | orR _ _ _ | impL _ _ _ _ | impR _ _ _ | exR _ _ _
-  | exL _ _ _ | allL _ _ _ | allR _ _ _ =>
-      exact hv2
+  refine ⟨hLine lhs rhs hv.1, ?_⟩
+  cases rule <;> first | exact hv.2 | (
+    have h2 := hv.2; simp only [Bool.and_eq_true, and_assoc] at h2 ⊢
+    exact ⟨h2.1, h2.2.1, hCut _ h2.2.2.1, h2.2.2.2⟩)
 
 private theorem gDagLinesValid_mono {bound₁ bound₂ : Option Nat}
     (hLine : ∀ l r, lineFormulasAllowed bound₁ l r = true → lineFormulasAllowed bound₂ l r = true)
@@ -2678,7 +2484,7 @@ theorem usesVarQ_imp_mem_fvarsQ {q : Nat} :
     ∀ φ : QForm, usesVarQ q φ = true → q ∈ fvarsQ φ
   | .fvar v, h => by
       have : v = q := of_decide_eq_true h
-      subst this; exact List.mem_cons_self
+      subst this; exact mem_cons_self
   | .neg φ, h | .ex φ, h | .all φ, h => usesVarQ_imp_mem_fvarsQ φ h
   | .and φ ψ, h | .or φ ψ, h | .imp φ ψ, h => by
       simp only [usesVarQ, Bool.or_eq_true] at h
@@ -2768,21 +2574,11 @@ private theorem hasRank_closeOne (v : Nat) :
     intro i hEx hAll k φ; induction φ generalizing k with
     | bot | top | bvar _ => exact ⟨fun _ => rfl, fun _ => rfl⟩
     | fvar _ => dsimp only [closeOne]; split <;> exact ⟨fun _ => rfl, fun _ => rfl⟩
-    | neg _ h => exact ⟨fun h1 => (h k).2 h1, fun h1 => (h k).1 h1⟩
-    | and _ _ h1 h2 | or _ _ h1 h2 =>
-        refine ⟨fun h => ?_, fun h => ?_⟩
-        · simp only [closeOne, hasSigmaRank_succ_and, hasSigmaRank_succ_or, Bool.and_eq_true] at h ⊢
-          exact ⟨(h1 k).1 h.1, (h2 k).1 h.2⟩
-        · simp only [closeOne, hasPiRank_succ_and, hasPiRank_succ_or, Bool.and_eq_true] at h ⊢
-          exact ⟨(h1 k).2 h.1, (h2 k).2 h.2⟩
-    | imp _ _ h1 h2 =>
-        refine ⟨fun h => ?_, fun h => ?_⟩
-        · simp only [closeOne, hasSigmaRank_succ_imp, Bool.and_eq_true] at h ⊢
-          exact ⟨(h1 k).2 h.1, (h2 k).1 h.2⟩
-        · simp only [closeOne, hasPiRank_succ_imp, Bool.and_eq_true] at h ⊢
-          exact ⟨(h1 k).1 h.1, (h2 k).2 h.2⟩
-    | ex b h => exact ⟨fun h1 => (h (k + 1)).1 h1, fun h1 => hEx k b h1⟩
-    | all b h => exact ⟨fun h1 => hAll k b h1, fun h1 => (h (k + 1)).2 h1⟩
+    | neg _ h => exact ⟨(h k).2, (h k).1⟩
+    | and _ _ h1 h2 | or _ _ h1 h2 => exact ⟨andBool (h1 k).1 (h2 k).1, andBool (h1 k).2 (h2 k).2⟩
+    | imp _ _ h1 h2 => exact ⟨andBool (h1 k).2 (h2 k).1, andBool (h1 k).1 (h2 k).2⟩
+    | ex b h => exact ⟨(h (k + 1)).1, hEx k b⟩
+    | all b h => exact ⟨hAll k b, (h (k + 1)).2⟩
   intro i; induction i with
   | zero => exact step 0 (fun _ _ h => Bool.noConfusion h) (fun _ _ h => Bool.noConfusion h)
   | succ i ih => exact step (i + 1) (fun k b => (ih (k + 1) b).1) (fun k b => (ih (k + 1) b).2)
@@ -2879,55 +2675,65 @@ private theorem lcQ_closeVars {φ : QForm} (hlc : lcQ 0 φ = true) :
   | [] => hlc
   | u :: us => lcQ_closeOne u 0 _ (lcQ_closeVars hlc us)
 
-private def gStarWrapAllR {i : Nat} (ctx : List QForm)
-    (hClosed : ∀ c ∈ ctx, ∀ q, usesVarQ q c = false)
+private abbrev CtxClosed (ctx : List QForm) : Prop :=
+  ∀ c ∈ ctx, ∀ q, usesVarQ q c = false
+
+private theorem wrapAllR_fresh {ctx : List QForm} (hClosed : CtxClosed ctx)
+    (v : Nat) (φ : QForm) : freshForSeq v ctx [] (closeOne 0 v φ) = true := by
+  simp only [freshForSeq, List.any_nil, Bool.not_false, Bool.and_true, Bool.and_eq_true,
+    Bool.not_eq_true', List.any_eq_false]
+  exact ⟨fun c hc => by rw [hClosed c hc v]; exact Bool.false_ne_true,
+    by simp only [usesVarQ_closeOne, ↓reduceIte]⟩
+
+private theorem openClose_eq {φ : QForm} (hlc : lcQ 0 φ = true) (v : Nat) (vs : List Nat) :
+    [closeVars vs φ] = [openQ 0 (.fvar v) (closeOne 0 v (closeVars vs φ))] :=
+  (congrArg (fun x => [x]) (openQ_closeOne v 0 _ (lcQ_closeVars hlc vs))).symm
+
+private def gStarWrapAllR {i : Nat} (ctx : List QForm) (hClosed : CtxClosed ctx)
     {φ : QForm} (hlc : lcQ 0 φ = true) :
     ∀ vs : List Nat, GStarProof (i + 1) ctx [φ] → GStarProof (i + 1) ctx [closeVars vs φ]
   | [], d => d
-  | v :: vs, d => by
-      have hF : freshForSeq v ctx [] (closeOne 0 v (closeVars vs φ)) = true := by
-        simp only [freshForSeq, List.any_nil, Bool.not_false, Bool.and_true, Bool.and_eq_true,
-          Bool.not_eq_true', List.any_eq_false]
-        exact ⟨fun c hc => by rw [hClosed c hc v]; exact Bool.false_ne_true,
-          by simp only [usesVarQ_closeOne, ↓reduceIte]⟩
-      exact .allR (closeOne 0 v (closeVars vs φ)) v hF
-        (gStarCastR (by rw [openQ_closeOne v 0 _ (lcQ_closeVars hlc vs)])
-          (gStarWrapAllR ctx hClosed hlc vs d))
+  | v :: vs, d =>
+      .allR (closeOne 0 v (closeVars vs φ)) v (wrapAllR_fresh hClosed v _)
+        (gStarCastR (openClose_eq hlc v vs) (gStarWrapAllR ctx hClosed hlc vs d))
 
-private theorem gStarWrapAllR_size {i : Nat} (ctx : List QForm)
-    (hClosed : ∀ c ∈ ctx, ∀ q, usesVarQ q c = false)
+private theorem gStarWrapAllR_size {i : Nat} (ctx : List QForm) (hClosed : CtxClosed ctx)
     {φ : QForm} (hlc : lcQ 0 φ = true) :
     ∀ (vs : List Nat) (d : GStarProof (i + 1) ctx [φ]),
       gStarSize (gStarWrapAllR ctx hClosed hlc vs d) ≤
-        gStarSize d + vs.length * (qListSize ctx + qSize φ + vs.length + 2)
-  | [], _ => by simp only [gStarWrapAllR, List.length_nil, Nat.zero_mul, Nat.add_zero]; exact Nat.le_refl _
-  | v :: vs, d => by
+        gStarSize d + vs.length * (qListSize ctx + qSize φ + vs.length + 2) := by
+  intro vs d; induction vs with
+  | nil => simp only [gStarWrapAllR, List.length_nil, Nat.zero_mul, Nat.add_zero]; exact Nat.le_refl _
+  | cons v vs ih =>
       dsimp only [gStarWrapAllR]
-      simp only [gStarSize, gStarSize_castR, seqSize, qListSize, qSize, qSize_closeVars]
-      have ih := gStarWrapAllR_size ctx hClosed hlc vs d
+      simp only [gStarSize, gStarSize_castR, seqSize, qListSize, qSize_closeVars]
       have h1 : qSize (closeOne 0 v (closeVars vs φ)) = qSize φ + vs.length := by
         have := qSize_closeVars (v :: vs) φ; simp only [closeVars, qSize, List.length_cons] at this; omega
       have hmono := Nat.mul_le_mul_left vs.length
         (by omega : qListSize ctx + qSize φ + vs.length + 2 ≤ qListSize ctx + qSize φ + (vs.length + 1) + 2)
       simp only [List.length_cons, Nat.add_mul, Nat.one_mul]; omega
 
+private theorem openCloseL_eq {φ : QForm} (hlc : lcQ 0 φ = true) (v : Nat) (vs : List Nat) (Γ : List QForm) :
+    closeVars vs φ :: Γ = openQ 0 (.fvar v) (closeOne 0 v (closeVars vs φ)) :: Γ :=
+  (congrArg (· :: Γ) (openQ_closeOne v 0 _ (lcQ_closeVars hlc vs))).symm
+
 private def gStarUnwrapAllL {i : Nat} {φ : QForm} (hlc : lcQ 0 φ = true) {Γ Δ : List QForm} :
     ∀ vs : List Nat, GStarProof (i + 1) (φ :: Γ) Δ → GStarProof (i + 1) (closeVars vs φ :: Γ) Δ
   | [], d => d
   | v :: vs, d =>
       .allL (closeOne 0 v (closeVars vs φ)) (.fvar v) rfl
-        (gStarCastL (by rw [openQ_closeOne v 0 _ (lcQ_closeVars hlc vs)]) (gStarUnwrapAllL hlc vs d))
+        (gStarCastL (openCloseL_eq hlc v vs Γ) (gStarUnwrapAllL hlc vs d))
 
 private theorem gStarUnwrapAllL_size {i : Nat} {φ : QForm} (hlc : lcQ 0 φ = true)
     {Γ Δ : List QForm} :
     ∀ (vs : List Nat) (d : GStarProof (i + 1) (φ :: Γ) Δ),
       gStarSize (gStarUnwrapAllL hlc vs d) ≤
-        gStarSize d + vs.length * (qSize φ + vs.length + seqSize Γ Δ + 1)
-  | [], _ => by simp only [gStarUnwrapAllL, List.length_nil, Nat.zero_mul, Nat.add_zero]; exact Nat.le_refl _
-  | v :: vs, d => by
+        gStarSize d + vs.length * (qSize φ + vs.length + seqSize Γ Δ + 1) := by
+  intro vs d; induction vs with
+  | nil => simp only [gStarUnwrapAllL, List.length_nil, Nat.zero_mul, Nat.add_zero]; exact Nat.le_refl _
+  | cons v vs ih =>
       dsimp only [gStarUnwrapAllL]
-      simp only [gStarSize, gStarSize_castL, seqSize, qListSize, qSize, qSize_closeVars]
-      have ih := gStarUnwrapAllL_size hlc vs d
+      simp only [gStarSize, gStarSize_castL, seqSize, qListSize, qSize_closeVars]
       have h1 : qSize (closeOne 0 v (closeVars vs φ)) = qSize φ + vs.length := by
         have := qSize_closeVars (v :: vs) φ; simp only [closeVars, qSize, List.length_cons] at this; omega
       have hmono := Nat.mul_le_mul_left vs.length
@@ -2937,44 +2743,38 @@ private theorem gStarUnwrapAllL_size {i : Nat} {φ : QForm} (hlc : lcQ 0 φ = tr
 private theorem gStarConjRList_ax_size {i : Nat} {Γ Δ : List QForm} :
     ∀ (fs : List QForm) (hL : ∀ f ∈ fs, f ∈ Γ),
       gStarSize (gStarConjRList (i := i) (Γ := Γ) (Δ := Δ) fs
-        (fun f hf => .ax f (hL f hf) List.mem_cons_self)) ≤
-      (fs.length + 1) * (2 * qListSize fs + 2 * seqSize Γ Δ + 2 * fs.length + 2)
-  | [], _ => by
-      simp only [gStarConjRList, gStarSize, seqSize, qListSize, qConj, qSize, List.length_nil,
+        (fun f hf => .ax f (hL f hf) mem_cons_self)) ≤
+      (fs.length + 1) * (2 * qListSize fs + 2 * seqSize Γ Δ + 2 * fs.length + 2) := by
+  intro fs; induction fs with
+  | nil =>
+      intro _; simp only [gStarConjRList, gStarSize, seqSize, qListSize, qConj, qSize, List.length_nil,
         Nat.zero_add, Nat.one_mul]; omega
-  | f :: rest, hL => by
-      dsimp only [gStarConjRList]; simp only [gStarSize]
-      have ih := gStarConjRList_ax_size (i := i) (Γ := Γ) (Δ := Δ) rest
-        (fun g hg => hL g (List.mem_cons_of_mem _ hg))
-      have h1 : seqSize Γ (qConj (f :: rest) :: Δ) ≤ qListSize (f :: rest) + seqSize Γ Δ + rest.length + 2 := by
-        have := qSize_qConj (f :: rest); simp only [seqSize, qListSize, List.length_cons] at this ⊢; omega
-      have h2 : seqSize Γ (f :: Δ) ≤ qListSize (f :: rest) + seqSize Γ Δ := by
-        simp only [seqSize, qListSize]; omega
-      have hmono : (rest.length + 1) * (2 * qListSize rest + 2 * seqSize Γ Δ + 2 * rest.length + 2) ≤
-          (rest.length + 1) * (2 * qListSize (f :: rest) + 2 * seqSize Γ Δ + 2 * (f :: rest).length + 2) :=
-        Nat.mul_le_mul_left _ (by simp only [qListSize, List.length_cons]; omega)
-      simp only [List.length_cons, Nat.add_mul, Nat.one_mul] at ih hmono ⊢; omega
+  | cons f rest ih =>
+      intro hL; dsimp only [gStarConjRList]; simp only [gStarSize]
+      have ih' := ih (fun g hg => hL g (mem_cons_of_mem _ hg))
+      have hq := qSize_qConj (f :: rest)
+      have hmono := Nat.mul_le_mul_left (rest.length + 1) (by simp only [qListSize, List.length_cons]; omega :
+        2 * qListSize rest + 2 * seqSize Γ Δ + 2 * rest.length + 2 ≤
+          2 * qListSize (f :: rest) + 2 * seqSize Γ Δ + 2 * (f :: rest).length + 2)
+      simp only [seqSize, qListSize, List.length_cons, Nat.add_mul, Nat.one_mul] at hq ih' hmono ⊢; omega
 
 private theorem gStarDisjLList_ax_size {i : Nat} {Γ Δ : List QForm} :
     ∀ (fs : List QForm) (hR : ∀ f ∈ fs, f ∈ Δ),
       gStarSize (gStarDisjLList (i := i) (Γ := Γ) (Δ := Δ) fs
-        (fun f hf => .ax f List.mem_cons_self (hR f hf))) ≤
-      (fs.length + 1) * (2 * qListSize fs + 2 * seqSize Γ Δ + 2 * fs.length + 2)
-  | [], _ => by
-      simp only [gStarDisjLList, gStarSize, seqSize, qListSize, qDisj, qSize, List.length_nil,
+        (fun f hf => .ax f mem_cons_self (hR f hf))) ≤
+      (fs.length + 1) * (2 * qListSize fs + 2 * seqSize Γ Δ + 2 * fs.length + 2) := by
+  intro fs; induction fs with
+  | nil =>
+      intro _; simp only [gStarDisjLList, gStarSize, seqSize, qListSize, qDisj, qSize, List.length_nil,
         Nat.zero_add, Nat.one_mul]; omega
-  | f :: rest, hR => by
-      dsimp only [gStarDisjLList]; simp only [gStarSize]
-      have ih := gStarDisjLList_ax_size (i := i) (Γ := Γ) (Δ := Δ) rest
-        (fun g hg => hR g (List.mem_cons_of_mem _ hg))
-      have h1 : seqSize (qDisj (f :: rest) :: Γ) Δ ≤ qListSize (f :: rest) + seqSize Γ Δ + rest.length + 2 := by
-        have := qSize_qDisj (f :: rest); simp only [seqSize, qListSize, List.length_cons] at this ⊢; omega
-      have h2 : seqSize (f :: Γ) Δ ≤ qListSize (f :: rest) + seqSize Γ Δ := by
-        simp only [seqSize, qListSize]; omega
-      have hmono : (rest.length + 1) * (2 * qListSize rest + 2 * seqSize Γ Δ + 2 * rest.length + 2) ≤
-          (rest.length + 1) * (2 * qListSize (f :: rest) + 2 * seqSize Γ Δ + 2 * (f :: rest).length + 2) :=
-        Nat.mul_le_mul_left _ (by simp only [qListSize, List.length_cons]; omega)
-      simp only [List.length_cons, Nat.add_mul, Nat.one_mul] at ih hmono ⊢; omega
+  | cons f rest ih =>
+      intro hR; dsimp only [gStarDisjLList]; simp only [gStarSize]
+      have ih' := ih (fun g hg => hR g (mem_cons_of_mem _ hg))
+      have hq := qSize_qDisj (f :: rest)
+      have hmono := Nat.mul_le_mul_left (rest.length + 1) (by simp only [qListSize, List.length_cons]; omega :
+        2 * qListSize rest + 2 * seqSize Γ Δ + 2 * rest.length + 2 ≤
+          2 * qListSize (f :: rest) + 2 * seqSize Γ Δ + 2 * (f :: rest).length + 2)
+      simp only [seqSize, qListSize, List.length_cons, Nat.add_mul, Nat.one_mul] at hq ih' hmono ⊢; omega
 
 private theorem mul_sq_bound {a b c d x : Nat} (h1 : a ≤ c * x) (h2 : b ≤ d * x) :
     a * b ≤ (c * d) * (x * x) := by
@@ -2992,98 +2792,130 @@ private theorem mul_cube_bound {a b c d e f x : Nat}
 private def gStarUseSeqForm {i : Nat} (Γ Δ : List QForm) :
     GStarProof (i + 1) (seqToForm Γ Δ :: Γ) Δ :=
   .impL (qConj Γ) (qDisj Δ)
-    (gStarConjRList Γ (fun f hf => .ax f hf List.mem_cons_self))
-    (gStarDisjLList Δ (fun f hf => .ax f List.mem_cons_self hf))
+    (gStarConjRList Γ (fun f hf => .ax f hf mem_cons_self))
+    (gStarDisjLList Δ (fun f hf => .ax f mem_cons_self hf))
 
-private def gStarUseCtxAt {i : Nat} (ctxForms : List QForm) (idx : Nat)
-    (prev : List (List QForm × List QForm)) (hidx : idx < prev.length)
-    (hmem : ∀ k < prev.length,
-      let s := prev.getD k ([], [])
-      closeVars (fvarsQ (seqToForm s.1 s.2)) (seqToForm s.1 s.2) ∈ ctxForms)
-    (hlc : ∀ k < prev.length,
-      let s := prev.getD k ([], [])
-      lcQ 0 (seqToForm s.1 s.2) = true) :
-    { d : GStarProof (i + 1) ((prev.getD idx ([], [])).1 ++ ctxForms) (prev.getD idx ([], [])).2 //
-      let s := prev.getD idx ([], [])
-      let M := seqSize s.1 s.2 + qListSize ctxForms + ctxForms.length + 2
-      gStarSize d ≤ 80 * (M * M) } := by
+private theorem ctxSplit (ctxForms : List QForm) (cf : QForm) (h : cf ∈ ctxForms) :
+    ctxForms = ctxForms.take (ctxForms.idxOf cf) ++ cf :: ctxForms.drop (ctxForms.idxOf cf + 1) := by
+  have hpos : ctxForms.idxOf cf < ctxForms.length := List.idxOf_lt_length_of_mem h
+  conv_lhs => rw [← List.take_append_drop (ctxForms.idxOf cf) ctxForms]
+  rw [List.drop_eq_getElem_cons hpos, List.getElem_idxOf hpos]
+
+private theorem ctxEq1 (s1 ctxForms : List QForm) (cf : QForm) (h : cf ∈ ctxForms) :
+    cf :: s1 ++ ctxForms = ([cf] ++ (s1 ++ ctxForms.take (ctxForms.idxOf cf))) ++
+      cf :: ctxForms.drop (ctxForms.idxOf cf + 1) := by
+  conv_lhs => rw [ctxSplit ctxForms cf h]
+  simp only [List.nil_append, List.append_assoc, List.cons_append]
+
+private theorem ctxEq2 (s1 ctxForms : List QForm) (cf : QForm) (h : cf ∈ ctxForms) :
+    [] ++ (s1 ++ ctxForms.take (ctxForms.idxOf cf)) ++
+      cf :: ctxForms.drop (ctxForms.idxOf cf + 1) = s1 ++ ctxForms := by
+  conv_rhs => rw [ctxSplit ctxForms cf h]
+  simp only [List.nil_append, List.append_assoc]
+
+private theorem ctxPullEq (cf : QForm) (mid suf : List QForm) :
+    ([cf] ++ [cf] ++ mid) ++ suf = cf :: cf :: (mid ++ suf) := by
+  simp only [List.nil_append, List.cons_append]
+
+private abbrev CtxMem (prev : List SeqPair) (ctx : List QForm) : Prop :=
+  ∀ k < prev.length,
+    let s := prev.getD k ([], [])
+    closeVars (fvarsQ (seqToForm s.1 s.2)) (seqToForm s.1 s.2) ∈ ctx
+
+private abbrev CtxLc (prev : List SeqPair) : Prop :=
+  ∀ k < prev.length, let s := prev.getD k ([], []); lcQ 0 (seqToForm s.1 s.2) = true
+
+private def gStarUseCtxAtProof {i : Nat} (ctxForms : List QForm) (idx : Nat)
+    (prev : List SeqPair) (hidx : idx < prev.length)
+    (hmem : CtxMem prev ctxForms) (hlc : CtxLc prev) :
+    GStarProof (i + 1) ((prev.getD idx ([], [])).1 ++ ctxForms) (prev.getD idx ([], [])).2 :=
+  let s := prev.getD idx ([], [])
+  let sf := seqToForm s.1 s.2; let cf := closeVars (fvarsQ sf) sf
+  let dBase : GStarProof (i + 1) (sf :: s.1 ++ ctxForms) s.2 :=
+    .impL (qConj s.1) (qDisj s.2)
+      (gStarConjRList s.1 (fun f hf => .ax f (List.mem_append_left _ hf) mem_cons_self))
+      (gStarDisjLList s.2 (fun f hf => .ax f mem_cons_self hf))
+  let dClose := gStarUnwrapAllL (hlc idx hidx) (fvarsQ sf) dBase
+  let mid := s.1 ++ ctxForms.take (ctxForms.idxOf cf)
+  let suf := ctxForms.drop (ctxForms.idxOf cf + 1)
+  let dPull := gStarCastL (ctxPullEq cf mid suf)
+    (gStarMoveLLeft [cf] cf mid (suf := suf) (gStarCastL (ctxEq1 s.1 ctxForms cf (hmem idx hidx)) dClose))
+  gStarCastL (ctxEq2 s.1 ctxForms cf (hmem idx hidx))
+    (gStarMoveLRight [] cf mid (suf := suf) (.contractL cf dPull))
+
+private theorem unwrapSeq_size {i : Nat} {Γ Δ Γ' : List QForm} (B : Nat)
+    (hlc : lcQ 0 (seqToForm Γ Δ) = true) (hL : ∀ f ∈ Γ, f ∈ Γ')
+    (h1 : seqSize Γ Δ + 1 ≤ B) (h2 : seqSize Γ' Δ ≤ B) :
+    gStarSize (gStarUnwrapAllL (i := i) hlc (fvarsQ (seqToForm Γ Δ)) (.impL (qConj Γ) (qDisj Δ)
+      (gStarConjRList Γ (fun f hf => .ax f (hL f hf) mem_cons_self))
+      (gStarDisjLList Δ (fun f hf => .ax f mem_cons_self hf)))) ≤ 60 * (B * B) := by
+  simp only [seqSize] at h1
+  have h1L := list_length_le_qListSize Γ; have h2L := list_length_le_qListSize Δ
+  have hsf : qSize (seqToForm Γ Δ) ≤ 3 * B :=
+    Nat.le_trans (qSize_seqToForm_le_three Γ Δ) (Nat.mul_le_mul_left 3 (by simp only [seqSize]; omega))
+  have hfv : (fvarsQ (seqToForm Γ Δ)).length ≤ 3 * B := Nat.le_trans (fvarsQ_length_le _) hsf
+  have hB2 := Nat.le_mul_of_pos_right B (by omega : 1 ≤ B)
+  let d0 : GStarProof (i + 1) (seqToForm Γ Δ :: Γ') Δ := .impL (qConj Γ) (qDisj Δ)
+    (gStarConjRList Γ (fun f hf => .ax f (hL f hf) mem_cons_self))
+    (gStarDisjLList Δ (fun f hf => .ax f mem_cons_self hf))
+  have hBaseSz : gStarSize d0 ≤ 32 * (B * B) := by
+    have hL' := Nat.le_trans (gStarConjRList_ax_size (i := i + 1) (Γ := Γ') (Δ := Δ) Γ hL)
+      (mul_sq_bound (c := 1) (d := 12) (x := B) (by omega) (by simp only [seqSize] at h2 ⊢; omega))
+    have hR' := Nat.le_trans (gStarDisjLList_ax_size (i := i + 1) (Γ := Γ') (Δ := Δ) Δ (fun _ hf => hf))
+      (mul_sq_bound (c := 1) (d := 12) (x := B) (by omega) (by simp only [seqSize] at h2 ⊢; omega))
+    have hRoot : seqSize (seqToForm Γ Δ :: Γ') Δ ≤ 4 * B := by simp only [seqSize, qListSize] at h2 ⊢; omega
+    dsimp only [d0, seqToForm] at hRoot ⊢; simp only [gStarSize]; omega
+  have hu := gStarUnwrapAllL_size (i := i) hlc (fvarsQ (seqToForm Γ Δ)) d0
+  have hU := Nat.le_trans hu (Nat.add_le_add hBaseSz
+    (mul_sq_bound (c := 3) (d := 8) (x := B) hfv (by simp only [seqSize] at h2 ⊢; omega)))
+  dsimp only [d0, seqToForm] at hU ⊢; omega
+
+private theorem gStarUseCtxAt_size {i : Nat} (ctxForms : List QForm) (idx : Nat)
+    (prev : List SeqPair) (hidx : idx < prev.length)
+    (hmem : CtxMem prev ctxForms) (hlc : CtxLc prev) :
+    let s := prev.getD idx ([], [])
+    let M := seqSize s.1 s.2 + qListSize ctxForms + ctxForms.length + 2
+    gStarSize (gStarUseCtxAtProof (i := i) ctxForms idx prev hidx hmem hlc) ≤ 80 * (M * M) := by
   set s := prev.getD idx ([], [])
   let sf := seqToForm s.1 s.2; let cf := closeVars (fvarsQ sf) sf
   let M := seqSize s.1 s.2 + qListSize ctxForms + ctxForms.length + 2
   have hM3 : 3 ≤ M := by simp only [M, seqSize]; omega
   have hM2 : M ≤ M * M := Nat.le_mul_of_pos_right M (by omega)
-  have hs1Sz : qListSize s.1 ≤ seqSize s.1 s.2 := by simp only [seqSize]; omega
-  have hs2Sz : qListSize s.2 ≤ seqSize s.1 s.2 := by simp only [seqSize]; omega
-  have hs1L : s.1.length ≤ seqSize s.1 s.2 := Nat.le_trans (list_length_le_qListSize s.1) hs1Sz
-  have hs2L : s.2.length ≤ seqSize s.1 s.2 := Nat.le_trans (list_length_le_qListSize s.2) hs2Sz
-  have hsfSz : qSize sf ≤ 3 * M := Nat.le_trans (qSize_seqToForm_le_three s.1 s.2) (by simp only [M]; omega)
-  have hfvL : (fvarsQ sf).length ≤ 3 * M := Nat.le_trans (fvarsQ_length_le sf) hsfSz
+  have hs1L : s.1.length ≤ seqSize s.1 s.2 :=
+    Nat.le_trans (list_length_le_qListSize s.1) (by simp only [seqSize]; omega)
   have hcfSz : qSize cf ≤ 6 * M := Nat.le_trans (qSize_closeVars_seqToForm s.1 s.2) (by simp only [M]; omega)
-  let dBase : GStarProof (i + 1) (sf :: s.1 ++ ctxForms) s.2 :=
-    .impL (qConj s.1) (qDisj s.2)
-      (gStarConjRList s.1 (fun f hf => .ax f (List.mem_append_left _ hf) List.mem_cons_self))
-      (gStarDisjLList s.2 (fun f hf => .ax f List.mem_cons_self hf))
-  have hseqM : seqSize (s.1 ++ ctxForms) s.2 ≤ M := by simp only [M, seqSize, qListSize_append]; omega
-  have hBaseSz : gStarSize dBase ≤ 36 * (M * M) := by
-    have hL := Nat.le_trans (gStarConjRList_ax_size (i := i + 1) (Γ := s.1 ++ ctxForms) (Δ := s.2) s.1
-      (fun f hf => List.mem_append_left _ hf))
-      (mul_sq_bound (c := 2) (d := 7) (x := M) (by omega) (by simp only [M] at hs1Sz hs1L hseqM ⊢; omega))
-    have hR := Nat.le_trans (gStarDisjLList_ax_size (i := i + 1) (Γ := s.1 ++ ctxForms) (Δ := s.2) s.2
-      (fun _ hf => hf))
-      (mul_sq_bound (c := 2) (d := 7) (x := M) (by omega) (by simp only [M] at hs2Sz hs2L hseqM ⊢; omega))
-    have hRoot : seqSize (sf :: s.1 ++ ctxForms) s.2 ≤ 4 * M := by
-      simp only [seqSize, qListSize, qListSize_append] at hseqM ⊢; omega
-    dsimp only [dBase, sf, seqToForm]; simp only [gStarSize] at hRoot ⊢
-    dsimp only [sf, seqToForm] at hRoot; omega
-  let dClose : GStarProof (i + 1) (cf :: s.1 ++ ctxForms) s.2 := gStarUnwrapAllL (hlc idx hidx) (fvarsQ sf) dBase
-  have hCloseSz : gStarSize dClose ≤ 60 * (M * M) := by
-    have h1 := gStarUnwrapAllL_size (hlc idx hidx) (fvarsQ sf) dBase
-    have hMul := mul_sq_bound (c := 3) (d := 8) (x := M) hfvL
-      (by omega : qSize sf + (fvarsQ sf).length + seqSize (s.1 ++ ctxForms) s.2 + 1 ≤ 8 * M)
-    exact Nat.le_trans h1 (Nat.le_trans (Nat.add_le_add hBaseSz hMul) (by omega))
-  let pos := ctxForms.idxOf cf
-  have hpos : pos < ctxForms.length := List.idxOf_lt_length_of_mem (hmem idx hidx)
-  have hsplit : ctxForms = ctxForms.take pos ++ cf :: ctxForms.drop (pos + 1) := by
-    conv_lhs => rw [← List.take_append_drop pos ctxForms]
-    rw [List.drop_eq_getElem_cons hpos, List.getElem_idxOf hpos]
-  have hTakeSz : qListSize (ctxForms.take pos) + qSize cf + qListSize (ctxForms.drop (pos + 1)) =
-      qListSize ctxForms := by
-    conv_rhs => rw [hsplit]
+  have hCloseSz := unwrapSeq_size (i := i) M (hlc idx hidx) (fun _ => List.mem_append_left ctxForms)
+    (by dsimp only [s, M]; omega) (by dsimp only [s, M]; simp only [seqSize, qListSize_append]; omega)
+  have hTakeSz : qListSize (ctxForms.take (ctxForms.idxOf cf)) + qSize cf +
+      qListSize (ctxForms.drop (ctxForms.idxOf cf + 1)) = qListSize ctxForms := by
+    conv_rhs => rw [ctxSplit ctxForms cf (hmem idx hidx)]
     simp only [qListSize_append, qListSize]; omega
-  let mid := s.1 ++ ctxForms.take pos; let suf := ctxForms.drop (pos + 1)
+  let mid := s.1 ++ ctxForms.take (ctxForms.idxOf cf); let suf := ctxForms.drop (ctxForms.idxOf cf + 1)
   have hMidLen : mid.length ≤ 1 * M := by
-    simp only [mid, List.length_append, List.length_take, Nat.one_mul]; simp only [M] at hs1L ⊢; omega
-  have hEq1 : cf :: s.1 ++ ctxForms = ([cf] ++ mid) ++ cf :: suf := by
-    conv_lhs => rw [hsplit]
-    simp [mid, suf, List.append_assoc]
-  let dPull : GStarProof (i + 1) (cf :: cf :: (mid ++ suf)) s.2 :=
-    gStarCastL (by simp only [List.singleton_append, List.append_assoc])
-      (gStarMoveLLeft [cf] cf mid (suf := suf) (gStarCastL hEq1 dClose))
+    simp only [mid, List.length_append, List.length_take, Nat.one_mul, M, seqSize] at hs1L ⊢; omega
+  let dClose := gStarUnwrapAllL (i := i) (Γ := s.1 ++ ctxForms) (hlc idx hidx) (fvarsQ sf)
+    (.impL (qConj s.1) (qDisj s.2)
+      (gStarConjRList s.1 (fun f hf => .ax f (List.mem_append_left _ hf) mem_cons_self))
+      (gStarDisjLList s.2 (fun f hf => .ax f mem_cons_self hf)))
+  let dPull := gStarCastL (ctxPullEq cf mid suf)
+    (gStarMoveLLeft [cf] cf mid (suf := suf) (gStarCastL (ctxEq1 s.1 ctxForms cf (hmem idx hidx)) dClose))
   have hPullSz : gStarSize dPull ≤ 68 * (M * M) := by
-    simp only [dPull, gStarSize_castL]
-    have h1 := gStarMoveLLeft_size [cf] cf mid (suf := suf) (gStarCastL hEq1 dClose)
-    rw [gStarSize_castL] at h1
-    have hMul := mul_sq_bound (c := 1) (d := 8) (x := M) hMidLen
-      (by simp only [mid, suf, seqSize, qListSize_append, qListSize] at hTakeSz ⊢
-          simp only [M, seqSize] at hcfSz ⊢; omega : seqSize ([cf] ++ mid ++ [cf] ++ suf) s.2 ≤ 8 * M)
-    omega
-  have hEq2 : [] ++ mid ++ cf :: suf = s.1 ++ ctxForms := by
-    conv_rhs => rw [hsplit]
-    simp [mid, suf, List.append_assoc]
-  let dFin : GStarProof (i + 1) (s.1 ++ ctxForms) s.2 :=
-    gStarCastL hEq2 (gStarMoveLRight [] cf mid (suf := suf) (.contractL cf dPull))
-  refine ⟨dFin, ?_⟩
-  simp only [dFin, gStarSize_castL]
-  have h1 := gStarMoveLRight_size [] cf mid (suf := suf) (.contractL cf dPull)
-  simp only [gStarSize, List.nil_append] at h1
+    have h1 := Nat.le_trans (gStarMoveLLeft_size [cf] cf mid (suf := suf)
+        (gStarCastL (ctxEq1 s.1 ctxForms cf (hmem idx hidx)) dClose))
+      (Nat.add_le_add_left (mul_sq_bound (c := 1) (d := 8) (x := M) hMidLen (by
+        simp only [mid, suf, M, seqSize, qListSize_append, qListSize] at hTakeSz hcfSz ⊢; omega)) _)
+    simp only [dPull, dClose, sf, s, gStarSize_castL] at h1 hCloseSz ⊢; omega
+  change gStarSize (gStarCastL (ctxEq2 s.1 ctxForms cf (hmem idx hidx))
+    (gStarMoveLRight [] cf mid (suf := suf) (.contractL cf dPull))) ≤ 80 * (M * M)
+  rw [gStarSize_castL]
   have hCon : seqSize (cf :: (mid ++ suf)) s.2 ≤ 8 * M := by
-    simp only [mid, suf, seqSize, qListSize_append, qListSize] at hTakeSz ⊢; simp only [M, seqSize]; omega
-  have hMul := mul_sq_bound (c := 1) (d := 8) (x := M) hMidLen
-    (by simp only [mid, suf, List.nil_append, seqSize, qListSize_append, qListSize] at hTakeSz ⊢
-        simp only [M, seqSize]; omega : seqSize ([] ++ mid ++ [cf] ++ suf) s.2 ≤ 8 * M)
+    simp only [mid, suf, seqSize, qListSize_append, qListSize, M] at hTakeSz ⊢; omega
+  have h1 := Nat.le_trans (gStarMoveLRight_size [] cf mid (suf := suf) (.contractL cf dPull))
+    (Nat.add_le_add_left (mul_sq_bound (c := 1) (d := 8) (x := M) hMidLen
+      (by simp only [List.nil_append, seqSize, qListSize_append, qListSize] at hCon ⊢; omega)) _)
   have h8m : 8 * M ≤ 4 * (M * M) := by
     have := Nat.mul_le_mul_left 4 (Nat.mul_le_mul_right M hM3); rw [← Nat.mul_assoc] at this; omega
-  simp only [List.nil_append] at hMul; change _ ≤ 80 * (M * M); omega
+  simp only [gStarSize, List.nil_append] at h1 ⊢; omega
 
 private theorem gDagLine_ctx_fresh {q : Nat} {ctxForms : List QForm}
     (hClosed : ∀ c ∈ ctxForms, ∀ v, usesVarQ v c = false)
@@ -3093,400 +2925,398 @@ private theorem gDagLine_ctx_fresh {q : Nat} {ctxForms : List QForm}
     Bool.or_eq_false_iff, List.any_eq_false] at hF ⊢
   exact ⟨⟨⟨hF.1.1, fun c hc => by rw [hClosed c hc q]; exact Bool.false_ne_true⟩, hF.1.2⟩, hF.2⟩
 
-private def gDagLineToGStar {i : Nat} (B : Nat) (hB1 : 1 ≤ B)
-    (prev : List (List QForm × List QForm)) (ctxForms : List QForm)
+private def castSeq {i : Nat} {Γ₁ Γ₂ Δ₁ Δ₂ : List QForm} (h₁ : Γ₁ = Γ₂) (h₂ : Δ₁ = Δ₂)
+    (d : GStarProof i Γ₁ Δ₁) : GStarProof i Γ₂ Δ₂ := h₁ ▸ h₂ ▸ d
+private def castApp {i : Nat} {ctx Γ₁ Γ₂ Δ₁ Δ₂ : List QForm} (h₁ : Γ₁ = Γ₂) (h₂ : Δ₁ = Δ₂)
+    (d : GStarProof i (Γ₁ ++ ctx) Δ₁) : GStarProof i (Γ₂ ++ ctx) Δ₂ := h₁ ▸ h₂ ▸ d
+@[simp] private theorem gStarSize_castSeq {i : Nat} {Γ₁ Γ₂ Δ₁ Δ₂ : List QForm}
+    (h₁ : Γ₁ = Γ₂) (h₂ : Δ₁ = Δ₂) (d : GStarProof i Γ₁ Δ₁) :
+    gStarSize (castSeq h₁ h₂ d) = gStarSize d := by subst h₁; subst h₂; rfl
+@[simp] private theorem gStarSize_castApp {i : Nat} {ctx Γ₁ Γ₂ Δ₁ Δ₂ : List QForm}
+    (h₁ : Γ₁ = Γ₂) (h₂ : Δ₁ = Δ₂) (d : GStarProof i (Γ₁ ++ ctx) Δ₁) :
+    gStarSize (castApp h₁ h₂ d) = gStarSize d := by subst h₁; subst h₂; rfl
+
+private theorem gdl_u {s₁ s₂ g K : Nat} (hs : s₁ = s₂) (hg : g ≤ 8000 * K) :
+    s₁ + g ≤ s₂ + 16000 * K :=
+  hs ▸ Nat.add_le_add_left (Nat.le_trans hg (Nat.mul_le_mul_right K (by decide))) s₁
+private theorem seqEq {a₁ a₂ b₁ b₂ : List QForm} (h₁ : a₁ = a₂) (h₂ : b₁ = b₂) :
+    seqSize a₁ b₁ = seqSize a₂ b₂ := h₁ ▸ h₂ ▸ rfl
+private theorem eq_app {ctxForms l₁ l₂ : List QForm} (h : l₁ = l₂) : l₁ ++ ctxForms = l₂ ++ ctxForms :=
+  congrArg (· ++ ctxForms) h
+private theorem gdl_ua {ctx l₁ l₂ r₁ r₂ : List QForm} {g K : Nat}
+    (h₁ : l₁ = l₂) (h₂ : r₁ = r₂) (hg : g ≤ 8000 * K) :
+    seqSize (l₁ ++ ctx) r₁ + g ≤ seqSize (l₂ ++ ctx) r₂ + 16000 * K :=
+  gdl_u (seqEq (eq_app h₁) h₂) hg
+private theorem gdl_ba {ctx l₁ l₂ r₁ r₂ : List QForm} {g₁ g₂ K : Nat}
+    (h₁ : l₁ = l₂) (h₂ : r₁ = r₂) (h1 : g₁ ≤ 8000 * K) (h2 : g₂ ≤ 8000 * K) :
+    seqSize (l₁ ++ ctx) r₁ + (g₁ + g₂) ≤ seqSize (l₂ ++ ctx) r₂ + 16000 * K :=
+  h₁ ▸ h₂ ▸ Nat.add_le_add_left (Nat.le_trans (Nat.add_le_add h1 h2)
+    (Nat.le_trans (Nat.le_of_eq (Nat.add_mul 8000 8000 K).symm)
+      (Nat.mul_le_mul_right K (by decide)))) _
+
+private def gDagLineBody {i : Nat} (ctxForms : List QForm)
     (hClosed : ∀ c ∈ ctxForms, ∀ v, usesVarQ v c = false)
-    (hmem : ∀ k < prev.length,
-      let s := prev.getD k ([], [])
-      closeVars (fvarsQ (seqToForm s.1 s.2)) (seqToForm s.1 s.2) ∈ ctxForms)
-    (hlc : ∀ k < prev.length,
-      let s := prev.getD k ([], [])
-      lcQ 0 (seqToForm s.1 s.2) = true)
+    {prev : List SeqPair}
+    (hUse : ∀ idx, idx < prev.length →
+      GStarProof (i + 1) ((prev.getD idx ([], [])).1 ++ ctxForms) (prev.getD idx ([], [])).2)
+    (lhs rhs : List QForm) (rule : GDAGRule)
+    (hv : (GDAGLine.mk lhs rhs rule).isValid (some i) prev = true) :
+    GStarProof (i + 1) (lhs ++ ctxForms) rhs :=
+  match rule, isValid_ruleSpec hv with
+  | .ax A, p => .ax A (List.mem_append_left _ p.1) p.2
+  | .botL, p => .botL (List.mem_append_left _ p)
+  | .topR, p => .topR p
+  | .weakenL idx A, p => castApp p.2.1.symm p.2.2.symm (.weakenL A (hUse idx p.1))
+  | .weakenR idx A, p => castApp p.2.1.symm p.2.2.symm (.weakenR A (hUse idx p.1))
+  | .contractL idx A, p => castApp p.2.1.symm p.2.2.2.symm (.contractL A (castApp p.2.2.1 rfl (hUse idx p.1)))
+  | .contractR idx A, p => castApp p.2.2.1.symm p.2.1.symm (.contractR A (castApp rfl p.2.2.2 (hUse idx p.1)))
+  | .exchangeL idx Γ₁ Γ₂ A B', p =>
+      castSeq ((eq_app p.2.2.1).trans (List.append_assoc _ _ _)).symm p.2.2.2.symm
+        (.exchangeL (Γ₁ := Γ₁) (Γ₂ := Γ₂ ++ ctxForms) A B'
+          (castSeq ((eq_app p.2.1).trans (List.append_assoc _ _ _)) rfl (hUse idx p.1)))
+  | .exchangeR idx _ _ A B', p => castApp p.2.1.symm p.2.2.2.symm (.exchangeR A B' (castApp rfl p.2.2.1 (hUse idx p.1)))
+  | .negL idx A, p => castApp p.2.1.symm rfl (.negL A (castApp rfl p.2.2 (hUse idx p.1)))
+  | .negR idx A, p => castApp rfl p.2.2.symm (.negR A (castApp p.2.1 rfl (hUse idx p.1)))
+  | .andL idx A B', p => castApp p.2.1.symm p.2.2.2.symm (.andL A B' (castApp p.2.2.1 rfl (hUse idx p.1)))
+  | .andR idx₁ idx₂ A B', p =>
+      castApp rfl p.2.2.1.symm (.andR A B' (castApp p.2.2.2.1 p.2.2.2.2.1 (hUse idx₁ p.1))
+        (castApp p.2.2.2.2.2.1 p.2.2.2.2.2.2 (hUse idx₂ p.2.1)))
+  | .orL idx₁ idx₂ A B', p =>
+      castApp p.2.2.1.symm rfl (.orL A B' (castApp p.2.2.2.1 p.2.2.2.2.1 (hUse idx₁ p.1))
+        (castApp p.2.2.2.2.2.1 p.2.2.2.2.2.2 (hUse idx₂ p.2.1)))
+  | .orR idx A B', p => castApp p.2.1.symm p.2.2.1.symm (.orR A B' (castApp rfl p.2.2.2 (hUse idx p.1)))
+  | .impL idx₁ idx₂ A B', p =>
+      castApp p.2.2.1.symm rfl (.impL A B' (castApp p.2.2.2.1 p.2.2.2.2.1 (hUse idx₁ p.1))
+        (castApp p.2.2.2.2.2.1 p.2.2.2.2.2.2 (hUse idx₂ p.2.1)))
+  | .impR idx A B', p => castApp rfl p.2.1.symm (.impR A B' (castApp p.2.2.1 p.2.2.2 (hUse idx p.1)))
+  | .exR idx A B', p => castApp p.2.2.1.symm p.2.2.2.1.symm (.exR A B' p.2.1 (castApp rfl p.2.2.2.2 (hUse idx p.1)))
+  | .exL idx A q, p =>
+      castApp p.2.1.symm rfl
+        (.exL A q (gDagLine_ctx_fresh hClosed p.2.2.1) (castApp p.2.2.2.1 p.2.2.2.2 (hUse idx p.1)))
+  | .allL idx A B', p => castApp p.2.2.2.1.symm p.2.2.1.symm (.allL A B' p.2.1 (castApp p.2.2.2.2 rfl (hUse idx p.1)))
+  | .allR idx A q, p =>
+      castApp rfl p.2.1.symm
+        (.allR A q (gDagLine_ctx_fresh hClosed p.2.2.1) (castApp p.2.2.2.1 p.2.2.2.2 (hUse idx p.1)))
+  | .cut idx₁ idx₂ A, p =>
+      .cut A (isSigmaQ_mono (Nat.le_succ i) A p.2.2.1)
+        (castApp p.2.2.2.1 p.2.2.2.2.1 (hUse idx₁ p.1)) (castApp p.2.2.2.2.2.1 p.2.2.2.2.2.2 (hUse idx₂ p.2.1))
+
+private theorem gDagLineBody_size {i M : Nat} (ctxForms : List QForm)
+    (hClosed : ∀ c ∈ ctxForms, ∀ v, usesVarQ v c = false)
+    {prev : List SeqPair}
+    (hUse : ∀ idx, idx < prev.length →
+      GStarProof (i + 1) ((prev.getD idx ([], [])).1 ++ ctxForms) (prev.getD idx ([], [])).2)
+    (hM : ∀ idx (hidx : idx < prev.length), gStarSize (hUse idx hidx) ≤ 8000 * M)
+    (lhs rhs : List QForm) (rule : GDAGRule)
+    (hv : (GDAGLine.mk lhs rhs rule).isValid (some i) prev = true) :
+    gStarSize (gDagLineBody ctxForms hClosed hUse lhs rhs rule hv) ≤
+      seqSize (lhs ++ ctxForms) rhs + 16000 * M := by
+  have p := isValid_ruleSpec hv
+  cases rule <;> dsimp only [gDagLineBody] <;> simp only [gStarSize_castSeq, gStarSize_castApp, gStarSize] <;>
+    try exact Nat.le_add_right _ _
+  · exact gdl_ua p.2.1.symm p.2.2.symm (hM _ _)
+  · exact gdl_ua p.2.1.symm p.2.2.symm (hM _ _)
+  · exact gdl_ua p.2.1.symm p.2.2.2.symm (hM _ _)
+  · exact gdl_ua p.2.2.1.symm p.2.1.symm (hM _ _)
+  · exact gdl_u (seqEq ((eq_app p.2.2.1).trans (List.append_assoc _ _ _)).symm p.2.2.2.symm) (hM _ _)
+  · exact gdl_ua p.2.1.symm p.2.2.2.symm (hM _ _)
+  · exact gdl_ua p.2.1.symm rfl (hM _ _)
+  · exact gdl_ua rfl p.2.2.symm (hM _ _)
+  · exact gdl_ua p.2.1.symm p.2.2.2.symm (hM _ _)
+  · exact gdl_ba rfl p.2.2.1.symm (hM _ _) (hM _ _)
+  · exact gdl_ba p.2.2.1.symm rfl (hM _ _) (hM _ _)
+  · exact gdl_ua p.2.1.symm p.2.2.1.symm (hM _ _)
+  · exact gdl_ba p.2.2.1.symm rfl (hM _ _) (hM _ _)
+  · exact gdl_ua rfl p.2.1.symm (hM _ _)
+  · exact gdl_ua p.2.2.1.symm p.2.2.2.1.symm (hM _ _)
+  · exact gdl_ua p.2.1.symm rfl (hM _ _)
+  · exact gdl_ua p.2.2.2.1.symm p.2.2.1.symm (hM _ _)
+  · exact gdl_ua rfl p.2.1.symm (hM _ _)
+  · exact gdl_ba rfl rfl (hM _ _) (hM _ _)
+
+private theorem lcQ_seqToForm_of_valid {i : Nat} {prev : List (List QForm × List QForm)}
+    {ln : GDAGLine} (hv : ln.isValid (some i) prev = true) :
+    lcQ 0 (seqToForm ln.lhs ln.rhs) = true := by
+  simp only [GDAGLine.isValid, lineFormulasAllowed, Bool.and_eq_true] at hv
+  exact (andMp (by simpa only [IsSigmaQ] using isSigmaQ_seqToForm hv.1.1 hv.1.2)).2
+
+private def gDagLineToGStarProof {i : Nat} (prev : List SeqPair) (ctxForms : List QForm)
+    (hClosed : CtxClosed ctxForms) (hmem : CtxMem prev ctxForms) (hlc : CtxLc prev)
+    (ln : GDAGLine) (hv : ln.isValid (some i) prev = true) :
+    GStarProof (i + 1) ctxForms
+      [closeVars (fvarsQ (seqToForm ln.lhs ln.rhs)) (seqToForm ln.lhs ln.rhs)] :=
+  let hUse : ∀ idx, idx < prev.length →
+      GStarProof (i + 1) ((prev.getD idx ([], [])).1 ++ ctxForms) (prev.getD idx ([], [])).2 :=
+    fun idx hidx => gStarUseCtxAtProof ctxForms idx prev hidx hmem hlc
+  let hBody := gDagLineBody ctxForms hClosed hUse ln.lhs ln.rhs ln.rule hv
+  let dPack := gStarPackDisjR ln.rhs (gStarCastR (List.append_nil ln.rhs).symm hBody)
+  gStarWrapAllR ctxForms hClosed (lcQ_seqToForm_of_valid hv) (fvarsQ (seqToForm ln.lhs ln.rhs))
+    (.impR (qConj ln.lhs) (qDisj ln.rhs) (gStarUnpackConjL ln.lhs dPack))
+
+private theorem gDagLineToGStar_size {i : Nat} (B : Nat) (hB1 : 1 ≤ B)
+    (prev : List SeqPair) (ctxForms : List QForm)
+    (hClosed : CtxClosed ctxForms) (hmem : CtxMem prev ctxForms) (hlc : CtxLc prev)
     (hPrevB : ∀ k < prev.length, seqSize (prev.getD k ([], [])).1 (prev.getD k ([], [])).2 ≤ B)
     (hCtxSize : qListSize ctxForms ≤ 6 * B) (hCtxLen : ctxForms.length ≤ B)
     (ln : GDAGLine) (hv : ln.isValid (some i) prev = true) (hLnB : seqSize ln.lhs ln.rhs ≤ B) :
-    { d : GStarProof (i + 1) ctxForms
-        [closeVars (fvarsQ (seqToForm ln.lhs ln.rhs)) (seqToForm ln.lhs ln.rhs)] //
-      gStarSize d ≤ 17000 * (B * (B * B)) } := by
-  simp only [GDAGLine.isValid, Bool.and_eq_true] at hv
-  have hAll := hv.1; simp only [lineFormulasAllowed, Bool.and_eq_true] at hAll
-  have hsfSig := isSigmaQ_seqToForm hAll.1 hAll.2
-  have hsfLc : lcQ 0 (seqToForm ln.lhs ln.rhs) = true :=
-    (by simpa only [IsSigmaQ, Bool.and_eq_true] using hsfSig : _ ∧ _).2
-  have hUse : ∀ (idx : Nat) (hidx : idx < prev.length),
-      { d : GStarProof (i + 1) ((prev.getD idx ([], [])).1 ++ ctxForms) (prev.getD idx ([], [])).2 //
-        gStarSize d ≤ 8000 * (B * B) } := fun idx hidx => by
-    have hr := gStarUseCtxAt (i := i) ctxForms idx prev hidx hmem hlc
-    refine ⟨hr.1, Nat.le_trans hr.2 ?_⟩
+    gStarSize (gDagLineToGStarProof prev ctxForms hClosed hmem hlc ln hv) ≤ 17000 * (B * (B * B)) := by
+  let hUse : ∀ idx, idx < prev.length →
+      GStarProof (i + 1) ((prev.getD idx ([], [])).1 ++ ctxForms) (prev.getD idx ([], [])).2 :=
+    fun idx hidx => gStarUseCtxAtProof ctxForms idx prev hidx hmem hlc
+  have hUseSz : ∀ idx (hidx : idx < prev.length), gStarSize (hUse idx hidx) ≤ 8000 * (B * B) := by
+    intro idx hidx
     have hM : seqSize (prev.getD idx ([], [])).1 (prev.getD idx ([], [])).2 +
         qListSize ctxForms + ctxForms.length + 2 ≤ 10 * B := by have := hPrevB idx hidx; omega
-    have hsq := mul_sq_bound (c := 10) (d := 10) (x := B) hM hM
-    exact Nat.le_trans (Nat.mul_le_mul_left 80 hsq) (by rw [← Nat.mul_assoc])
-  have hBody : { d : GStarProof (i + 1) (ln.lhs ++ ctxForms) ln.rhs //
-      gStarSize d ≤ seqSize (ln.lhs ++ ctxForms) ln.rhs + 16000 * (B * B) } := by
-    have hr := hv.2
-    cases hrule : ln.rule with
-    | ax A =>
-        rw [hrule] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-        exact ⟨.ax A (List.mem_append_left _ hr.1) hr.2, by simp only [gStarSize]; omega⟩
-    | botL =>
-        rw [hrule] at hr
-        exact ⟨.botL (List.mem_append_left _ (of_decide_eq_true hr)), by simp only [gStarSize]; omega⟩
-    | topR =>
-        rw [hrule] at hr; exact ⟨.topR (of_decide_eq_true hr), by simp only [gStarSize]; omega⟩
-    | weakenL idx A =>
-        rw [hrule] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-        have hp := hUse idx hr.1; rw [hr.2.1, hr.2.2]
-        exact ⟨.weakenL A hp.1, by simp only [gStarSize]; have := hp.2; omega⟩
-    | weakenR idx A =>
-        rw [hrule] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-        have hp := hUse idx hr.1; rw [hr.2.1, hr.2.2]
-        exact ⟨.weakenR A hp.1, by simp only [gStarSize]; have := hp.2; omega⟩
-    | contractL idx A =>
-        rw [hrule] at hr; match hL : ln.lhs with
-        | A' :: Γ =>
-            rw [hL] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-            have hp := hUse idx hr.1; rw [hr.2.2.1] at hp; rw [hr.2.1, hr.2.2.2]
-            exact ⟨.contractL A hp.1, by simp only [gStarSize]; have := hp.2; omega⟩
-        | [] => simp only [hL, Bool.and_false] at hr; exact Bool.noConfusion hr
-    | contractR idx A =>
-        rw [hrule] at hr; match hR : ln.rhs with
-        | A' :: Δ =>
-            rw [hR] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-            have hp := hUse idx hr.1; rw [hr.2.2.2] at hp; rw [hr.2.2.1, hr.2.1]
-            exact ⟨.contractR A hp.1, by simp only [gStarSize]; have := hp.2; omega⟩
-        | [] => simp only [hR, Bool.and_false] at hr; exact Bool.noConfusion hr
-    | exchangeL idx Γ₁ Γ₂ A B' =>
-        rw [hrule] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-        have hp := hUse idx hr.1; rw [hr.2.1] at hp; rw [hr.2.2.1, hr.2.2.2]
-        refine ⟨gStarCastL (Eq.symm (by simp only [List.append_assoc, List.cons_append]))
-          (.exchangeL (Γ₁ := Γ₁) (Γ₂ := Γ₂ ++ ctxForms) A B'
-            (gStarCastL (by simp only [List.append_assoc, List.cons_append]) hp.1)), ?_⟩
-        simp only [gStarSize_castL, gStarSize]
-        have hseq : seqSize (Γ₁ ++ B' :: A :: (Γ₂ ++ ctxForms)) (prev.getD idx ([], [])).2 =
-            seqSize ((Γ₁ ++ B' :: A :: Γ₂) ++ ctxForms) (prev.getD idx ([], [])).2 := by
-          simp only [List.append_assoc, List.cons_append]
-        have := hp.2; omega
-    | exchangeR idx Δ₁ Δ₂ A B' =>
-        rw [hrule] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-        have hp := hUse idx hr.1; rw [hr.2.2.1] at hp; rw [hr.2.1, hr.2.2.2]
-        exact ⟨.exchangeR A B' hp.1, by simp only [gStarSize]; have := hp.2; omega⟩
-    | negL idx A =>
-        rw [hrule] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-        have hp := hUse idx hr.1; rw [hr.2.2] at hp; rw [hr.2.1]
-        exact ⟨.negL A hp.1, by simp only [gStarSize]; have := hp.2; omega⟩
-    | negR idx A =>
-        rw [hrule] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-        have hp := hUse idx hr.1; rw [hr.2.1] at hp; rw [hr.2.2]
-        exact ⟨.negR A hp.1, by simp only [gStarSize]; have := hp.2; omega⟩
-    | andL idx A B' =>
-        rw [hrule] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-        have hp := hUse idx hr.1; rw [hr.2.2.1] at hp; rw [hr.2.1, hr.2.2.2]
-        exact ⟨.andL A B' hp.1, by simp only [gStarSize]; have := hp.2; omega⟩
-    | andR idx₁ idx₂ A B' =>
-        rw [hrule] at hr; cases hR : ln.rhs with
-        | nil => simp [hR] at hr
-        | cons f Δ => cases f with
-          | and A' B'' =>
-            rw [hR] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-            have hp1 := hUse idx₁ hr.1; have hp2 := hUse idx₂ hr.2.1
-            rw [hr.2.2.1, hr.2.2.2.2.2.2.1] at hp1; rw [hr.2.2.2.1, hr.2.2.2.2.2.2.2] at hp2
-            rw [hr.2.2.2.2.1, hr.2.2.2.2.2.1]
-            exact ⟨.andR A B' hp1.1 hp2.1, by simp only [gStarSize]; have := hp1.2; have := hp2.2; omega⟩
-          | _ => simp [hR] at hr
-    | orL idx₁ idx₂ A B' =>
-        rw [hrule] at hr; cases hL : ln.lhs with
-        | nil => simp [hL] at hr
-        | cons f Γ => cases f with
-          | or A' B'' =>
-            rw [hL] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-            have hp1 := hUse idx₁ hr.1; have hp2 := hUse idx₂ hr.2.1
-            rw [hr.2.2.2.2.2.2.1, hr.2.2.1] at hp1; rw [hr.2.2.2.2.2.2.2, hr.2.2.2.1] at hp2
-            rw [hr.2.2.2.2.1, hr.2.2.2.2.2.1]
-            exact ⟨.orL A B' hp1.1 hp2.1, by simp only [gStarSize]; have := hp1.2; have := hp2.2; omega⟩
-          | _ => simp [hL] at hr
-    | orR idx A B' =>
-        rw [hrule] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-        have hp := hUse idx hr.1; rw [hr.2.2.2] at hp; rw [hr.2.1, hr.2.2.1]
-        exact ⟨.orR A B' hp.1, by simp only [gStarSize]; have := hp.2; omega⟩
-    | impL idx₁ idx₂ A B' =>
-        rw [hrule] at hr; cases hL : ln.lhs with
-        | nil => simp [hL] at hr
-        | cons f Γ => cases f with
-          | imp A' B'' =>
-            rw [hL] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-            have hp1 := hUse idx₁ hr.1; have hp2 := hUse idx₂ hr.2.1
-            rw [hr.2.2.2.2.1, hr.2.2.2.2.2.1] at hp1; rw [hr.2.2.2.2.2.2.1, hr.2.2.2.2.2.2.2] at hp2
-            rw [hr.2.2.1, hr.2.2.2.1]
-            exact ⟨.impL A B' hp1.1 hp2.1, by simp only [gStarSize]; have := hp1.2; have := hp2.2; omega⟩
-          | _ => simp [hL] at hr
-    | impR idx A B' =>
-        rw [hrule] at hr; cases hR : ln.rhs with
-        | nil => simp [hR] at hr
-        | cons f Δ => cases f with
-          | imp A' B'' =>
-            rw [hR] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-            have hp := hUse idx hr.1; rw [hr.2.2.2.1, hr.2.2.2.2] at hp; rw [hr.2.1, hr.2.2.1]
-            exact ⟨.impR A B' hp.1, by simp only [gStarSize]; have := hp.2; omega⟩
-          | _ => simp [hR] at hr
-    | exR idx A B' =>
-        rw [hrule] at hr; cases hR : ln.rhs with
-        | nil => simp [hR] at hr
-        | cons f Δ => cases f with
-          | ex A' =>
-            rw [hR] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-            have hp := hUse idx hr.1; rw [hr.2.2.2.2] at hp; rw [hr.2.2.1, hr.2.2.2.1]
-            exact ⟨.exR A B' hr.2.1 hp.1, by simp only [gStarSize]; have := hp.2; omega⟩
-          | _ => simp [hR] at hr
-    | exL idx A q =>
-        rw [hrule] at hr; cases hL : ln.lhs with
-        | nil => simp [hL] at hr
-        | cons f Γ => cases f with
-          | ex A' =>
-            rw [hL] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-            have hp := hUse idx hr.1; rw [hr.2.2.2.1, hr.2.2.2.2] at hp; rw [hr.2.1]
-            exact ⟨.exL A q (gDagLine_ctx_fresh hClosed hr.2.2.1) hp.1,
-              by simp only [gStarSize]; have := hp.2; omega⟩
-          | _ => simp [hL] at hr
-    | allL idx A B' =>
-        rw [hrule] at hr; cases hL : ln.lhs with
-        | nil => simp [hL] at hr
-        | cons f Γ => cases f with
-          | all A' =>
-            rw [hL] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-            have hp := hUse idx hr.1; rw [hr.2.2.2.2] at hp; rw [hr.2.2.1, hr.2.2.2.1]
-            exact ⟨.allL A B' hr.2.1 hp.1, by simp only [gStarSize]; have := hp.2; omega⟩
-          | _ => simp [hL] at hr
-    | allR idx A q =>
-        rw [hrule] at hr; cases hR : ln.rhs with
-        | nil => simp [hR] at hr
-        | cons f Δ => cases f with
-          | all A' =>
-            rw [hR] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-            have hp := hUse idx hr.1; rw [hr.2.2.2.1, hr.2.2.2.2] at hp; rw [hr.2.1]
-            exact ⟨.allR A q (gDagLine_ctx_fresh hClosed hr.2.2.1) hp.1,
-              by simp only [gStarSize]; have := hp.2; omega⟩
-          | _ => simp [hR] at hr
-    | cut idx₁ idx₂ A =>
-        rw [hrule] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-        have hp1 := hUse idx₁ hr.1; have hp2 := hUse idx₂ hr.2.1
-        rw [hr.2.2.2.1, hr.2.2.2.2.1] at hp1; rw [hr.2.2.2.2.2.1, hr.2.2.2.2.2.2] at hp2
-        exact ⟨.cut A (isSigmaQ_mono (Nat.le_succ i) A hr.2.2.1) hp1.1 hp2.1,
-          by simp only [gStarSize]; have := hp1.2; have := hp2.2; omega⟩
-  let dPack := gStarPackDisjR ln.rhs (gStarCastR (List.append_nil ln.rhs).symm hBody.1)
+    exact Nat.le_trans (gStarUseCtxAt_size (i := i) ctxForms idx prev hidx hmem hlc)
+      (Nat.le_trans (Nat.mul_le_mul_left 80 (mul_sq_bound (c := 10) (d := 10) (x := B) hM hM))
+        (by rw [← Nat.mul_assoc]))
+  let hBodyP := gDagLineBody ctxForms hClosed hUse ln.lhs ln.rhs ln.rule hv
+  have hBodyB : gStarSize hBodyP ≤ seqSize (ln.lhs ++ ctxForms) ln.rhs + 16000 * (B * B) :=
+    gDagLineBody_size ctxForms hClosed hUse hUseSz ln.lhs ln.rhs ln.rule hv
+  let dPack := gStarPackDisjR ln.rhs (gStarCastR (List.append_nil ln.rhs).symm hBodyP)
   let dUnp := gStarUnpackConjL ln.lhs dPack
   let dImp : GStarProof (i + 1) ctxForms [seqToForm ln.lhs ln.rhs] := .impR (qConj ln.lhs) (qDisj ln.rhs) dUnp
-  let dFin := gStarWrapAllR ctxForms hClosed hsfLc (fvarsQ (seqToForm ln.lhs ln.rhs)) dImp
-  refine ⟨dFin, ?_⟩
   have hB2 := Nat.le_mul_of_pos_right B hB1; have hB3 := Nat.le_mul_of_pos_left (B * B) hB1
-  have h1 : gStarSize dPack ≤ gStarSize hBody.1 + 40 * (B * (B * B)) := by
-    have hp := gStarPackDisjR_size ln.rhs (gStarCastR (List.append_nil ln.rhs).symm hBody.1)
-    rw [gStarSize_castR] at hp; have := list_length_le_qListSize ln.rhs
-    have hL1 : ln.rhs.length + 1 ≤ 2 * B := by simp only [seqSize] at hLnB; omega
-    have hL2 : qListSize ln.rhs + seqSize (ln.lhs ++ ctxForms) [] + 2 ≤ 10 * B := by
-      simp only [seqSize, qListSize, qListSize_append] at hLnB ⊢; omega
-    have hmul := mul_cube_bound (d := 2) (e := 2) (f := 10) (x := B) hL1 hL1 hL2
-    dsimp only [dPack]; omega
+  have hlr := list_length_le_qListSize ln.rhs; have hll := list_length_le_qListSize ln.lhs
+  have hqd := qSize_qDisj ln.rhs
+  have hsf : qSize (seqToForm ln.lhs ln.rhs) ≤ 3 * B :=
+    Nat.le_trans (qSize_seqToForm_le_three ln.lhs ln.rhs) (Nat.mul_le_mul_left 3 hLnB)
+  have hfv : (fvarsQ (seqToForm ln.lhs ln.rhs)).length ≤ 3 * B :=
+    Nat.le_trans (fvarsQ_length_le (seqToForm ln.lhs ln.rhs)) hsf
+  have h1 : gStarSize dPack ≤ gStarSize hBodyP + 40 * (B * (B * B)) := by
+    have hp := Nat.le_trans (gStarPackDisjR_size ln.rhs (gStarCastR (List.append_nil ln.rhs).symm hBodyP))
+      (Nat.add_le_add_left (mul_cube_bound (d := 2) (e := 2) (f := 10) (x := B)
+        (by simp only [seqSize] at hLnB ⊢; omega) (by simp only [seqSize] at hLnB ⊢; omega)
+        (by simp only [seqSize, qListSize, qListSize_append] at hLnB ⊢; omega)) _)
+    dsimp only [dPack]; rw [gStarSize_castR] at hp; omega
   have h2 : gStarSize dUnp ≤ gStarSize dPack + 56 * (B * (B * B)) := by
-    have hu := gStarUnpackConjL_size ln.lhs dPack; have := list_length_le_qListSize ln.lhs
-    have hL1 : ln.lhs.length + 1 ≤ 2 * B := by simp only [seqSize] at hLnB; omega
-    have := qSize_qDisj ln.rhs; have := list_length_le_qListSize ln.rhs
-    have hL2 : qListSize ln.lhs + seqSize ctxForms [qDisj ln.rhs] + 2 ≤ 14 * B := by
-      simp only [seqSize, qListSize] at hLnB ⊢; omega
-    have hmul := mul_cube_bound (d := 2) (e := 2) (f := 14) (x := B) hL1 hL1 hL2
+    have hu := Nat.le_trans (gStarUnpackConjL_size ln.lhs dPack)
+      (Nat.add_le_add_left (mul_cube_bound (d := 2) (e := 2) (f := 14) (x := B)
+        (by simp only [seqSize] at hLnB ⊢; omega) (by simp only [seqSize] at hLnB ⊢; omega)
+        (by simp only [seqSize, qListSize] at hLnB ⊢; omega)) _)
     dsimp only [dUnp]; omega
-  have h3 : gStarSize dFin ≤ gStarSize dImp + 42 * (B * B) := by
-    have hw := gStarWrapAllR_size ctxForms hClosed hsfLc (fvarsQ (seqToForm ln.lhs ln.rhs)) dImp
-    have hsf := qSize_seqToForm_le_three ln.lhs ln.rhs
-    have hfv := fvarsQ_length_le (seqToForm ln.lhs ln.rhs)
-    have hmul := mul_sq_bound (c := 3) (d := 14) (x := B)
-      (by omega : (fvarsQ (seqToForm ln.lhs ln.rhs)).length ≤ 3 * B)
-      (by omega : qListSize ctxForms + qSize (seqToForm ln.lhs ln.rhs) +
-        (fvarsQ (seqToForm ln.lhs ln.rhs)).length + 2 ≤ 14 * B)
-    dsimp only [dFin]; omega
-  have hImpStep : gStarSize dImp = seqSize ctxForms [seqToForm ln.lhs ln.rhs] + gStarSize dUnp := rfl
-  have hImpSeq : seqSize ctxForms [seqToForm ln.lhs ln.rhs] ≤ 10 * B := by
-    have := qSize_seqToForm_le_three ln.lhs ln.rhs; simp only [seqSize, qListSize]; omega
-  have hBodySeq : seqSize (ln.lhs ++ ctxForms) ln.rhs ≤ 7 * B := by
+  have h3 := Nat.le_trans (gStarWrapAllR_size ctxForms hClosed (lcQ_seqToForm_of_valid hv)
+      (fvarsQ (seqToForm ln.lhs ln.rhs)) dImp)
+    (Nat.add_le_add_left (mul_sq_bound (c := 3) (d := 14) (x := B) (by omega) (by omega)) _)
+  have his : seqSize ctxForms [seqToForm ln.lhs ln.rhs] ≤ 10 * B := by simp only [seqSize, qListSize]; omega
+  have hbs : seqSize (ln.lhs ++ ctxForms) ln.rhs ≤ 7 * B := by
     simp only [seqSize, qListSize_append] at hLnB ⊢; omega
-  have hBodyB := hBody.2; omega
+  change gStarSize (gStarWrapAllR ctxForms hClosed (lcQ_seqToForm_of_valid hv)
+    (fvarsQ (seqToForm ln.lhs ln.rhs)) dImp) ≤ _
+  have himp : gStarSize dImp = seqSize ctxForms [seqToForm ln.lhs ln.rhs] + gStarSize dUnp := rfl
+  omega
 
-private theorem getD_append_singleton {α : Type} (xs : List α) (x d : α) {k : Nat}
-    (hk : k < (xs ++ [x]).length) :
-    (xs ++ [x]).getD k d = if k < xs.length then xs.getD k d else x := by
-  rw [List.length_append, List.length_singleton] at hk
-  by_cases hlt : k < xs.length
-  · simp only [hlt, ↓reduceIte, List.getD_eq_getElem?_getD, List.getElem?_append_left hlt]
-  · have heq : k = xs.length := by omega
-    subst heq
-    simp only [Nat.lt_irrefl, ↓reduceIte, List.getD_eq_getElem?_getD,
-      List.getElem?_append_right (Nat.le_refl _), Nat.sub_self, List.getElem?_cons_zero, Option.getD_some]
+private theorem hv_nil_1 {b : Option Nat} {p : List SeqPair} {last : GDAGLine}
+    (hv : gDagLinesValid b p [last] = true) : last.isValid b p = true := (andMp hv).1
+private theorem hv_cons_1 {b : Option Nat} {p : List SeqPair} {ln : GDAGLine} {rest : List GDAGLine} {last : GDAGLine}
+    (hv : gDagLinesValid b p ((ln :: rest) ++ [last]) = true) : ln.isValid b p = true := (andMp hv).1
+private theorem hv_cons_2 {b : Option Nat} {p : List SeqPair} {ln : GDAGLine} {rest : List GDAGLine} {last : GDAGLine}
+    (hv : gDagLinesValid b p ((ln :: rest) ++ [last]) = true) :
+    gDagLinesValid b (p ++ [(ln.lhs, ln.rhs)]) (rest ++ [last]) = true := (andMp hv).2
+private theorem ext_closed {ctxForms : List QForm} (cf : QForm) (hClosed : CtxClosed ctxForms)
+    (hEq : ∀ v, usesVarQ v cf = false) : CtxClosed (cf :: ctxForms) := fun c hc v => by
+  rcases List.mem_cons.mp hc with rfl | hc'; exact hEq v; exact hClosed c hc' v
+private theorem ext_mem {ctxForms : List QForm} {prev : List SeqPair} {ln : GDAGLine}
+    (hmem : CtxMem prev ctxForms) :
+    CtxMem (prev ++ [(ln.lhs, ln.rhs)])
+      (closeVars (fvarsQ (seqToForm ln.lhs ln.rhs)) (seqToForm ln.lhs ln.rhs) :: ctxForms) := by
+  intro k hk; rw [getD_append_singleton _ _ _ hk]; split
+  · exact mem_cons_of_mem _ (hmem k ‹_›)
+  · exact mem_cons_self
+private theorem ext_lc {i : Nat} {prev : List SeqPair} {ln : GDAGLine}
+    (hlc : CtxLc prev) (hv : ln.isValid (some i) prev = true) : CtxLc (prev ++ [(ln.lhs, ln.rhs)]) := by
+  intro k hk; rw [getD_append_singleton _ _ _ hk]; split
+  · exact hlc k ‹_›
+  · exact lcQ_seqToForm_of_valid hv
+private def castCloseEq {i : Nat} {ctxForms l₁ l₂ r₁ r₂ : List QForm} (h1 : l₁ = l₂) (h2 : r₁ = r₂)
+    (d : GStarProof (i + 1) ctxForms [closeVars (fvarsQ (seqToForm l₁ r₁)) (seqToForm l₁ r₁)]) :
+    GStarProof (i + 1) ctxForms [closeVars (fvarsQ (seqToForm l₂ r₂)) (seqToForm l₂ r₂)] :=
+  h1 ▸ h2 ▸ d
+private theorem gStarSize_castClose {i : Nat} {ctxForms l₁ l₂ r₁ r₂ : List QForm} (h1 : l₁ = l₂) (h2 : r₁ = r₂)
+    (d : GStarProof (i + 1) ctxForms [closeVars (fvarsQ (seqToForm l₁ r₁)) (seqToForm l₁ r₁)]) :
+    gStarSize (castCloseEq h1 h2 d) = gStarSize d := by subst h1; subst h2; rfl
+private theorem isSigmaQ_neg_close_of_valid {i : Nat} {prev : List SeqPair}
+    {ln : GDAGLine} (hv : ln.isValid (some i) prev = true) :
+    IsSigmaQ (i + 1) (.neg (closeVars (fvarsQ (seqToForm ln.lhs ln.rhs))
+      (seqToForm ln.lhs ln.rhs))) = true := by
+  simp only [GDAGLine.isValid, lineFormulasAllowed, Bool.and_eq_true, isSigmaQ_neg] at hv ⊢
+  exact isPiQ_closeVars (isPiQ_seqToForm hv.1.1 hv.1.2) _
 
-private def gDagLinesToGStar {i : Nat} {Γ Δ : List QForm} (B : Nat) (hB1 : 1 ≤ B)
+private def gDagLinesToGStarProof {i : Nat} {Γ Δ : List QForm}
     (last : GDAGLine) (hLast : last.lhs = Γ ∧ last.rhs = Δ) :
-    ∀ (rest : List GDAGLine) (prev : List (List QForm × List QForm)) (ctxForms : List QForm),
-      (∀ c ∈ ctxForms, ∀ v, usesVarQ v c = false) →
-      (∀ k < prev.length,
-        let s := prev.getD k ([], [])
-        closeVars (fvarsQ (seqToForm s.1 s.2)) (seqToForm s.1 s.2) ∈ ctxForms) →
-      (∀ k < prev.length,
-        let s := prev.getD k ([], [])
-        lcQ 0 (seqToForm s.1 s.2) = true) →
-      (∀ k < prev.length, seqSize (prev.getD k ([], [])).1 (prev.getD k ([], [])).2 ≤ B) →
-      qListSize ctxForms + 6 * gDagLinesSize rest + 6 * seqSize last.lhs last.rhs ≤ 6 * B →
-      ctxForms.length + rest.length + 1 ≤ B →
+    ∀ (rest : List GDAGLine) (prev : List SeqPair) (ctxForms : List QForm),
+      CtxClosed ctxForms → CtxMem prev ctxForms → CtxLc prev →
       gDagLinesValid (some i) prev (rest ++ [last]) = true →
-      { d : GStarProof (i + 1) ctxForms [closeVars (fvarsQ (seqToForm Γ Δ)) (seqToForm Γ Δ)] //
-        gStarSize d ≤ (rest.length + 1) * (17100 * (B * (B * B))) }
-  | [], prev, ctxForms, hClosed, hmem, hlc, hPrevB, hCtxS, hCtxL, hv => by
-      simp only [List.nil_append, gDagLinesValid, Bool.and_eq_true] at hv
-      have d := gDagLineToGStar B hB1 prev ctxForms hClosed hmem hlc hPrevB (by omega) (by omega)
-        last hv.1 (by omega)
-      refine ⟨hLast.1 ▸ hLast.2 ▸ d.1, ?_⟩
-      have hcast : ∀ {l₁ l₂ r₁ r₂ : List QForm} (h1 : l₁ = l₂) (h2 : r₁ = r₂)
-          (p : GStarProof (i + 1) ctxForms [closeVars (fvarsQ (seqToForm l₁ r₁)) (seqToForm l₁ r₁)]),
-          gStarSize (h1 ▸ h2 ▸ p) = gStarSize p := by intro _ _ _ _ h1 h2 _; cases h1; cases h2; rfl
-      rw [hcast]
-      have := d.2; simp only [List.length_nil, Nat.zero_add, Nat.one_mul]; omega
-  | ln :: rest, prev, ctxForms, hClosed, hmem, hlc, hPrevB, hCtxS, hCtxL, hv => by
-      simp only [List.cons_append, gDagLinesValid, Bool.and_eq_true] at hv
-      have hLnB : seqSize ln.lhs ln.rhs ≤ B := by simp only [gDagLinesSize] at hCtxS; omega
-      have dLn := gDagLineToGStar B hB1 prev ctxForms hClosed hmem hlc hPrevB (by omega) (by omega) ln hv.1 hLnB
-      have hlnVal := hv.1
-      simp only [GDAGLine.isValid, lineFormulasAllowed, Bool.and_eq_true] at hlnVal
-      have hsfPi := isPiQ_seqToForm hlnVal.1.1 hlnVal.1.2
+      GStarProof (i + 1) ctxForms [closeVars (fvarsQ (seqToForm Γ Δ)) (seqToForm Γ Δ)]
+  | [], prev, ctxForms, hClosed, hmem, hlc, hv =>
+      castCloseEq hLast.1 hLast.2
+        (gDagLineToGStarProof prev ctxForms hClosed hmem hlc last (hv_nil_1 hv))
+  | ln :: rest, prev, ctxForms, hClosed, hmem, hlc, hv =>
       let cf := closeVars (fvarsQ (seqToForm ln.lhs ln.rhs)) (seqToForm ln.lhs ln.rhs)
-      have hcfPi : IsPiQ (i + 1) cf = true := isPiQ_closeVars hsfPi _
-      have hsfLc : lcQ 0 (seqToForm ln.lhs ln.rhs) = true :=
-        (by simpa only [IsPiQ, Bool.and_eq_true] using hsfPi : _ ∧ _).2
-      have hcfSz : qSize cf ≤ 6 * seqSize ln.lhs ln.rhs := qSize_closeVars_seqToForm ln.lhs ln.rhs
-      have dRest := gDagLinesToGStar B hB1 last hLast rest (prev ++ [(ln.lhs, ln.rhs)]) (cf :: ctxForms)
-        (fun c hc v => by
-          rcases List.mem_cons.mp hc with rfl | hc'
-          · exact usesVarQ_closeVars_fvars v _
-          · exact hClosed c hc' v)
-        (fun k hk => by
-          rw [getD_append_singleton _ _ _ hk]; split
-          · exact List.mem_cons_of_mem _ (hmem k ‹_›)
-          · exact List.mem_cons_self)
-        (fun k hk => by rw [getD_append_singleton _ _ _ hk]; split <;> [exact hlc k ‹_›; exact hsfLc])
-        (fun k hk => by rw [getD_append_singleton _ _ _ hk]; split <;> [exact hPrevB k ‹_›; exact hLnB])
-        (by simp only [qListSize, gDagLinesSize] at hCtxS ⊢; omega)
-        (by simp only [List.length_cons] at hCtxL ⊢; omega)
-        hv.2
+      let hv1 := hv_cons_1 hv
+      let dLn := gDagLineToGStarProof prev ctxForms hClosed hmem hlc ln hv1
+      let dRest := gDagLinesToGStarProof last hLast rest (prev ++ [(ln.lhs, ln.rhs)]) (cf :: ctxForms)
+        (ext_closed cf hClosed (fun w => usesVarQ_closeVars_fvars w _))
+        (ext_mem hmem) (ext_lc hlc hv1) (hv_cons_2 hv)
       let goalF := closeVars (fvarsQ (seqToForm Γ Δ)) (seqToForm Γ Δ)
-      refine ⟨.cut (.neg cf) (by simpa only [isSigmaQ_neg] using hcfPi)
-        (.negR cf dRest.1) (.negL cf (.exchangeR (Δ₁ := []) goalF cf (.weakenR goalF dLn.1))), ?_⟩
+      .cut (.neg cf) (isSigmaQ_neg_close_of_valid hv1)
+        (.negR cf dRest) (.negL cf (.exchangeR (Δ₁ := []) goalF cf (.weakenR goalF dLn)))
+
+private theorem gDagLinesToGStar_size {i : Nat} {Γ Δ : List QForm} (B : Nat) (hB1 : 1 ≤ B)
+    (last : GDAGLine) (hLast : last.lhs = Γ ∧ last.rhs = Δ) :
+    ∀ (rest : List GDAGLine) (prev : List SeqPair) (ctxForms : List QForm)
+      (hClosed : CtxClosed ctxForms) (hmem : CtxMem prev ctxForms) (hlc : CtxLc prev)
+      (_hPrevB : ∀ k < prev.length, seqSize (prev.getD k ([], [])).1 (prev.getD k ([], [])).2 ≤ B)
+      (_hCtxSize : qListSize ctxForms + 6 * gDagLinesSize rest + 6 * seqSize last.lhs last.rhs ≤ 6 * B)
+      (_hCtxLen : ctxForms.length + rest.length + 1 ≤ B)
+      (hv : gDagLinesValid (some i) prev (rest ++ [last]) = true),
+      gStarSize (gDagLinesToGStarProof (i := i) last hLast rest prev ctxForms hClosed hmem hlc hv) ≤
+        (rest.length + 1) * (17100 * (B * (B * B))) := by
+  intro rest
+  induction rest with
+  | nil =>
+      intro prev ctxForms hClosed hmem hlc hPrevB hCtxS hCtxL hv
+      dsimp only [gDagLinesToGStarProof]
+      rw [gStarSize_castClose]
+      have hd := gDagLineToGStar_size B hB1 prev ctxForms hClosed hmem hlc hPrevB
+        (by omega) (by omega) last (hv_nil_1 hv) (by omega)
+      simp only [List.length_nil, Nat.zero_add, Nat.one_mul]; omega
+  | cons ln rest ih =>
+      intro prev ctxForms hClosed hmem hlc hPrevB hCtxS hCtxL hv
+      dsimp only [gDagLinesToGStarProof]
+      have hv1 := hv_cons_1 hv
+      have hLnB : seqSize ln.lhs ln.rhs ≤ B := by simp only [gDagLinesSize] at hCtxS; omega
+      have hdLn := gDagLineToGStar_size B hB1 prev ctxForms hClosed hmem hlc hPrevB
+        (by omega) (by omega) ln hv1 hLnB
+      let cf := closeVars (fvarsQ (seqToForm ln.lhs ln.rhs)) (seqToForm ln.lhs ln.rhs)
+      have hcfSz := qSize_closeVars_seqToForm ln.lhs ln.rhs
+      have hdRest := ih (prev ++ [(ln.lhs, ln.rhs)]) (cf :: ctxForms)
+        (ext_closed cf hClosed (fun w => usesVarQ_closeVars_fvars w _))
+        (ext_mem hmem) (ext_lc hlc hv1)
+        (fun k hk => by rw [getD_append_singleton _ _ _ hk]; split <;> [exact hPrevB k ‹_›; exact hLnB])
+        (by simp only [cf, qListSize, gDagLinesSize] at hCtxS ⊢; omega)
+        (by simp only [List.length_cons] at hCtxL ⊢; omega) (hv_cons_2 hv)
       simp only [gStarSize, seqSize, qListSize, qSize, List.nil_append, List.length_cons,
         Nat.add_mul, Nat.one_mul]
       have hgoalSz : qSize (closeVars (fvarsQ (seqToForm Γ Δ)) (seqToForm Γ Δ)) ≤ 6 * B := by
         rw [← hLast.1, ← hLast.2]; have := qSize_closeVars_seqToForm last.lhs last.rhs; omega
-      have hB2 : B ≤ B * B := Nat.le_mul_of_pos_right B hB1
-      have hB3 : B * B ≤ B * (B * B) := Nat.le_mul_of_pos_left (B * B) hB1
-      have hdLn := dLn.2; have hdRest := dRest.2
-      simp only [Nat.add_mul, Nat.one_mul] at hdRest; dsimp only [goalF]; omega
+      have hB2 := Nat.le_mul_of_pos_right B hB1
+      have hB3 := Nat.le_mul_of_pos_left (B * B) hB1
+      simp only [cf, Nat.add_mul, Nat.one_mul] at hcfSz hdRest ⊢; omega
 
-private def gDagToNextGStarSized {i : Nat} {Γ Δ : List QForm} (π : GDAGProof i Γ Δ) :
-    { d : GStarProof (i + 1) Γ Δ // gStarSize d ≤ 17300 * (gDagSize π + 1) ^ 4 } := by
+private theorem gDag_last_eq {i : Nat} {Γ Δ : List QForm} (π : GDAGProof i Γ Δ) :
+    (π.lines.getLast π.nonempty).lhs = Γ ∧ (π.lines.getLast π.nonempty).rhs = Δ := by
+  have hlen : 0 < π.lines.length := List.length_pos_of_ne_nil π.nonempty
+  have hget : π.lines.getD (π.lines.length - 1) ⟨[], [], .botL⟩ = π.lines.getLast π.nonempty := by
+    simp only [List.getD_eq_getElem?_getD, List.getLast_eq_getElem]
+    rw [List.getElem?_eq_getElem (by omega), Option.getD_some]
+  simpa only [hget] using π.last_eq
+
+private theorem gDag_pref_valid {i : Nat} {Γ Δ : List QForm} (π : GDAGProof i Γ Δ) :
+    gDagLinesValid (some i) [] (π.lines.dropLast ++ [π.lines.getLast π.nonempty]) = true := by
+  have h := π.valid; rwa [← List.dropLast_append_getLast π.nonempty] at h
+
+private theorem gDag_last_isValid {i : Nat} {Γ Δ : List QForm} (π : GDAGProof i Γ Δ) :
+    (π.lines.getLast π.nonempty).isValid (some i)
+      (π.lines.dropLast.map (fun l => (l.lhs, l.rhs))) = true := by
+  have hv := gDag_pref_valid π
+  suffices ∀ p l, gDagLinesValid (some i) p (l ++ [π.lines.getLast π.nonempty]) = true →
+      (π.lines.getLast π.nonempty).isValid (some i) (p ++ l.map (fun x => (x.lhs, x.rhs))) = true by
+    simpa only [List.nil_append] using this [] π.lines.dropLast hv
+  intro p l; induction l generalizing p with
+  | nil =>
+      intro h; simp only [List.nil_append, gDagLinesValid, Bool.and_eq_true] at h
+      simpa only [List.map_nil, List.append_nil] using h.1
+  | cons x xs ih =>
+      intro h; simp only [List.cons_append, gDagLinesValid, Bool.and_eq_true] at h
+      simpa only [List.map_cons, List.append_assoc, List.singleton_append] using ih _ h.2
+
+private theorem gDag_goal_sigma {i : Nat} {Γ Δ : List QForm} (π : GDAGProof i Γ Δ) :
+    IsSigmaQ (i + 1) (.neg (closeVars (fvarsQ (seqToForm Γ Δ)) (seqToForm Γ Δ))) = true := by
+  have hv := gDag_last_isValid π; have hl := gDag_last_eq π
+  simp only [GDAGLine.isValid, lineFormulasAllowed, Bool.and_eq_true, isSigmaQ_neg] at hv ⊢
+  rw [hl.1, hl.2] at hv; exact isPiQ_closeVars (isPiQ_seqToForm hv.1.1 hv.1.2) _
+
+private theorem gDag_sf_lc {i : Nat} {Γ Δ : List QForm} (π : GDAGProof i Γ Δ) :
+    lcQ 0 (seqToForm Γ Δ) = true := by
+  have h := lcQ_seqToForm_of_valid (gDag_last_isValid π)
+  have ⟨h1, h2⟩ := gDag_last_eq π
+  simpa only [h1, h2] using h
+
+private theorem closed_nil : CtxClosed [] := fun _ hc _ => absurd hc List.not_mem_nil
+private theorem mem_empty {P : Nat → Prop} : ∀ k < ([] : List SeqPair).length, P k :=
+  fun _ h => absurd h (Nat.not_lt_zero _)
+
+private abbrev nxtGoal (Γ Δ : List QForm) : QForm := closeVars (fvarsQ (seqToForm Γ Δ)) (seqToForm Γ Δ)
+private def nxtD1 {i : Nat} {Γ Δ : List QForm} (π : GDAGProof i Γ Δ) :
+    GStarProof (i + 1) Γ (.neg (nxtGoal Γ Δ) :: Δ) :=
+  .negR (nxtGoal Γ Δ) (gStarUnwrapAllL (gDag_sf_lc π) _ (gStarUseSeqForm Γ Δ))
+private def nxtD2 {i : Nat} {Γ Δ : List QForm} (hC : GStarProof (i + 1) [] [nxtGoal Γ Δ]) :
+    GStarProof (i + 1) (.neg (nxtGoal Γ Δ) :: Γ) Δ :=
+  gStarCastR (List.append_nil Δ)
+    (gStarWeakenRList Δ (.negL (nxtGoal Γ Δ) (gStarCastL (List.append_nil Γ) (gStarWeakenLList Γ hC))))
+
+/-- Simulate any DAG `G_i` proof `π : GDAGProof i Γ Δ` as a tree-like `G_{i+1}^*` proof. -/
+def gDagToNextGStar {i : Nat} {Γ Δ : List QForm} (π : GDAGProof i Γ Δ) : GStarProof (i + 1) Γ Δ :=
+  let hClosed := gDagLinesToGStarProof (i := i) (π.lines.getLast π.nonempty) (gDag_last_eq π)
+    π.lines.dropLast [] [] closed_nil mem_empty mem_empty (gDag_pref_valid π)
+  .cut (.neg (nxtGoal Γ Δ)) (gDag_goal_sigma π) (nxtD1 π) (nxtD2 hClosed)
+
+/-- **Polynomial Hierarchy Simulation (`G_i ≤_p G_{i+1}^*`, `[propext, Quot.sound]`):**
+`gDagToNextGStar π` has tree-like size `≤ 17300 * (gDagSize π + 1) ^ 4`. -/
+theorem gDag_to_next_gStar_size {i : Nat} {Γ Δ : List QForm} (π : GDAGProof i Γ Δ) :
+    gStarSize (gDagToNextGStar π) ≤ 17300 * (gDagSize π + 1) ^ 4 := by
   let B := gDagSize π + 1
   have hB1 : 1 ≤ B := by simp only [B]; omega
   let pref := π.lines.dropLast; let last := π.lines.getLast π.nonempty
   have hApp : π.lines = pref ++ [last] := (List.dropLast_append_getLast π.nonempty).symm
-  have hLastEq : last.lhs = Γ ∧ last.rhs = Δ := by
-    have hlen : 0 < π.lines.length := List.length_pos_of_ne_nil π.nonempty
-    have hget : π.lines.getD (π.lines.length - 1) ⟨[], [], .botL⟩ = last := by
-      simp only [last, List.getD_eq_getElem?_getD, List.getLast_eq_getElem]
-      rw [List.getElem?_eq_getElem (by omega), Option.getD_some]
-    simpa only [hget] using π.last_eq
+  have hLastEq := gDag_last_eq π
   have hSzSplit : gDagLinesSize pref + seqSize last.lhs last.rhs = gDagSize π := by
     dsimp only [gDagSize]; rw [hApp, gDagLinesSize_append]; simp only [gDagLinesSize, Nat.add_zero]
   have hLenLe : ∀ ls : List GDAGLine, ls.length ≤ gDagLinesSize ls := fun ls => by
     induction ls with
     | nil => exact Nat.le_refl 0
-    | cons x xs ih => simp only [List.length_cons, gDagLinesSize, seqSize]; omega
+    | cons _ _ ih => simp only [List.length_cons, gDagLinesSize, seqSize]; omega
   have hPrefLen : pref.length + 1 ≤ B := by
     have h1 := hLenLe π.lines
     have h2 : π.lines.length = pref.length + 1 := by rw [hApp, List.length_append, List.length_singleton]
     dsimp only [B, gDagSize]; omega
-  have hv : gDagLinesValid (some i) [] (pref ++ [last]) = true := hApp ▸ π.valid
-  have hClosed := gDagLinesToGStar (i := i) B hB1 last hLastEq pref [] []
-    (fun _ hc _ => absurd hc List.not_mem_nil) (fun _ h => absurd h (Nat.not_lt_zero _))
-    (fun _ h => absurd h (Nat.not_lt_zero _)) (fun _ h => absurd h (Nat.not_lt_zero _))
+  have hv := gDag_pref_valid π
+  have hClosedB := gDagLinesToGStar_size (i := i) B hB1 last hLastEq pref [] []
+    closed_nil mem_empty mem_empty mem_empty
     (by simp only [qListSize, B]; omega) (by simp only [List.length_nil]; omega) hv
-  have hlastVal : last.isValid (some i) (pref.map (fun l => (l.lhs, l.rhs))) = true := by
-    suffices ∀ p l, gDagLinesValid (some i) p (l ++ [last]) = true →
-        last.isValid (some i) (p ++ l.map (fun x => (x.lhs, x.rhs))) = true by
-      simpa only [List.nil_append] using this [] pref hv
-    intro p l; induction l generalizing p with
-    | nil =>
-        intro h; simp only [List.nil_append, gDagLinesValid, Bool.and_eq_true] at h
-        simpa only [List.map_nil, List.append_nil] using h.1
-    | cons x xs ih =>
-        intro h; simp only [List.cons_append, gDagLinesValid, Bool.and_eq_true] at h
-        simpa only [List.map_cons, List.append_assoc, List.singleton_append] using ih _ h.2
-  simp only [GDAGLine.isValid, lineFormulasAllowed, Bool.and_eq_true] at hlastVal
-  rw [hLastEq.1, hLastEq.2] at hlastVal
-  have hsfPi := isPiQ_seqToForm hlastVal.1.1 hlastVal.1.2
-  have hsfLc : lcQ 0 (seqToForm Γ Δ) = true := (by simpa only [IsPiQ, Bool.and_eq_true] using hsfPi : _ ∧ _).2
-  let goalF := closeVars (fvarsQ (seqToForm Γ Δ)) (seqToForm Γ Δ)
-  have hgoalPi : IsPiQ (i + 1) goalF = true := isPiQ_closeVars hsfPi _
-  let d1 : GStarProof (i + 1) Γ (.neg goalF :: Δ) := .negR goalF (gStarUnwrapAllL hsfLc _ (gStarUseSeqForm Γ Δ))
-  let d2 : GStarProof (i + 1) (.neg goalF :: Γ) Δ :=
-    gStarCastR (List.append_nil Δ)
-      (gStarWeakenRList Δ (.negL goalF (gStarCastL (List.append_nil Γ) (gStarWeakenLList Γ hClosed.1))))
-  refine ⟨.cut (.neg goalF) (by simpa only [isSigmaQ_neg] using hgoalPi) d1 d2, ?_⟩
-  have hSeqB : seqSize Γ Δ ≤ B := by rw [← hLastEq.1, ← hLastEq.2]; simp only [B]; omega
-  have hΓL : Γ.length ≤ B := Nat.le_trans (list_length_le_qListSize Γ) (by simp only [seqSize] at hSeqB; omega)
-  have hΔL : Δ.length ≤ B := Nat.le_trans (list_length_le_qListSize Δ) (by simp only [seqSize] at hSeqB; omega)
-  have hsfSz : qSize (seqToForm Γ Δ) ≤ 3 * B := Nat.le_trans (qSize_seqToForm_le_three Γ Δ) (by omega)
+  let hClosed := gDagLinesToGStarProof (i := i) last hLastEq pref [] [] closed_nil mem_empty mem_empty hv
+  have hSeqB : seqSize Γ Δ + 1 ≤ B :=
+    Nat.succ_le_of_lt (Nat.lt_of_le_of_lt (Nat.le_of_eq (seqEq hLastEq.1 hLastEq.2).symm)
+      (by dsimp only [B, last] at *; omega))
+  simp only [seqSize] at hSeqB
+  have hΓL := list_length_le_qListSize Γ; have hΔL := list_length_le_qListSize Δ
+  have hsfSz : qSize (seqToForm Γ Δ) ≤ 3 * B :=
+    Nat.le_trans (qSize_seqToForm_le_three Γ Δ) (Nat.mul_le_mul_left 3 (by simp only [seqSize]; omega))
   have hfvL : (fvarsQ (seqToForm Γ Δ)).length ≤ 3 * B := Nat.le_trans (fvarsQ_length_le _) hsfSz
-  have hgoalSz : qSize goalF ≤ 6 * B := Nat.le_trans (qSize_closeVars_seqToForm Γ Δ) (by omega)
-  have hB2 : B ≤ B * B := Nat.le_mul_of_pos_right B hB1
-  have h1Sz : gStarSize d1 ≤ 80 * (B * B) := by
-    have hL := Nat.le_trans (gStarConjRList_ax_size (i := i + 1) (Γ := Γ) (Δ := Δ) Γ (fun _ hf => hf))
-      (mul_sq_bound (c := 2) (d := 8) (x := B) (by omega) (by simp only [seqSize] at hSeqB ⊢; omega))
-    have hR := Nat.le_trans (gStarDisjLList_ax_size (i := i + 1) (Γ := Γ) (Δ := Δ) Δ (fun _ hf => hf))
-      (mul_sq_bound (c := 2) (d := 8) (x := B) (by omega) (by simp only [seqSize] at hSeqB ⊢; omega))
-    have hu := gStarUnwrapAllL_size (i := i) hsfLc (fvarsQ (seqToForm Γ Δ)) (gStarUseSeqForm (i := i) Γ Δ)
-    have hMul2 := mul_sq_bound (c := 3) (d := 8) (x := B) hfvL (by omega :
-      qSize (seqToForm Γ Δ) + (fvarsQ (seqToForm Γ Δ)).length + seqSize Γ Δ + 1 ≤ 8 * B)
-    have hRoot1 : seqSize Γ (.neg goalF :: Δ) ≤ 8 * B := by
-      simp only [seqSize, qListSize, qSize] at hSeqB ⊢; omega
-    have hUse : gStarSize (gStarUseSeqForm (i := i) Γ Δ) ≤ 36 * (B * B) := by
-      have hR2 : seqSize (seqToForm Γ Δ :: Γ) Δ ≤ 4 * B := by
-        simp only [seqSize, qListSize] at hSeqB ⊢; omega
-      dsimp only [gStarUseSeqForm, seqToForm] at hR2 ⊢; simp only [gStarSize]; omega
-    exact Nat.le_trans (Nat.add_le_add hRoot1 (Nat.le_trans hu (Nat.add_le_add hUse hMul2))) (by omega)
-  have h2Sz : gStarSize d2 ≤ gStarSize hClosed.1 + 30 * (B * B) := by
-    simp only [d2, gStarSize_castR]
-    have hwR := gStarWeakenRList_size Δ
-      (.negL goalF (gStarCastL (List.append_nil Γ) (gStarWeakenLList Γ hClosed.1)))
-    simp only [gStarSize, gStarSize_castL] at hwR
-    have hwL := gStarWeakenLList_size Γ hClosed.1
-    have hMulR := mul_sq_bound (c := 1) (d := 10) (x := B) (by omega : Δ.length ≤ 1 * B)
-      (by simp only [seqSize, qListSize, qSize] at hSeqB ⊢; omega :
-        qListSize Δ + seqSize (.neg goalF :: Γ) [] ≤ 10 * B)
-    have hMulL := mul_sq_bound (c := 1) (d := 10) (x := B) (by omega : Γ.length ≤ 1 * B)
-      (by simp only [seqSize, qListSize] at hSeqB ⊢; omega :
-        qListSize Γ + seqSize [] [goalF] ≤ 10 * B)
-    dsimp only [goalF] at hwL hMulL
-    have hNeg : seqSize (.neg goalF :: Γ) [] ≤ 9 * B := by simp only [seqSize, qListSize, qSize] at hSeqB ⊢; omega
-    omega
-  have hClosedSz : gStarSize hClosed.1 ≤ 17100 * (B * (B * (B * B))) :=
-    Nat.le_trans hClosed.2 (Nat.le_trans (Nat.mul_le_mul_right _ hPrefLen)
+  have hgoalSz : qSize (nxtGoal Γ Δ) ≤ 6 * B :=
+    Nat.le_trans (qSize_closeVars_seqToForm Γ Δ) (Nat.mul_le_mul_left 6 (by simp only [seqSize]; omega))
+  have hB2 := Nat.le_mul_of_pos_right B hB1
+  have h1Sz : gStarSize (nxtD1 π) ≤ 80 * (B * B) := by
+    have hClose := unwrapSeq_size (i := i) B (gDag_sf_lc π) (fun _ hf => hf)
+      (by simp only [seqSize]; omega) (by simp only [seqSize]; omega)
+    simp only [nxtD1, gStarSize, seqSize, qListSize, qSize, gStarUseSeqForm] at hClose ⊢; omega
+  have h2Sz : gStarSize (nxtD2 hClosed) ≤ gStarSize hClosed + 30 * (B * B) := by
+    simp only [nxtD2, gStarSize_castR]
+    have hwR := Nat.le_trans (gStarWeakenRList_size Δ
+        (.negL (nxtGoal Γ Δ) (gStarCastL (List.append_nil Γ) (gStarWeakenLList Γ hClosed))))
+      (Nat.add_le_add_left (mul_sq_bound (c := 1) (d := 10) (x := B)
+        (by omega) (by simp only [nxtGoal, seqSize, qListSize, qSize] at hgoalSz ⊢; omega)) _)
+    have hwL := Nat.le_trans (gStarWeakenLList_size Γ hClosed)
+      (Nat.add_le_add_left (mul_sq_bound (c := 1) (d := 10) (x := B)
+        (by omega) (by simp only [nxtGoal, seqSize, qListSize] at hgoalSz ⊢; omega)) _)
+    simp only [nxtGoal, gStarSize, gStarSize_castL, seqSize, qListSize, qSize] at hwR hwL hgoalSz ⊢; omega
+  have hClosedSz : gStarSize hClosed ≤ 17100 * (B * (B * (B * B))) :=
+    Nat.le_trans hClosedB (Nat.le_trans (Nat.mul_le_mul_right _ hPrefLen)
       (by rw [← Nat.mul_assoc, Nat.mul_comm B 17100, Nat.mul_assoc]))
-  have hPow : (gDagSize π + 1) ^ 4 = B * (B * (B * B)) := by
-    dsimp only [B]; simp only [Nat.pow_succ, Nat.pow_zero, Nat.one_mul, Nat.mul_assoc]
   have hB3 := Nat.le_mul_of_pos_left (B * B) hB1; have hB4 := Nat.le_mul_of_pos_left (B * (B * B)) hB1
-  rw [hPow]; simp only [gStarSize]; omega
-
-/-- Simulate any DAG `G_i` proof `π : GDAGProof i Γ Δ` as a tree-like `G_{i+1}^*` proof. -/
-def gDagToNextGStar {i : Nat} {Γ Δ : List QForm} (π : GDAGProof i Γ Δ) : GStarProof (i + 1) Γ Δ :=
-  (gDagToNextGStarSized π).1
-
-/-- **Polynomial Hierarchy Simulation (`G_i ≤_p G_{i+1}^*`, `[propext, Quot.sound]`):**
-`gDagToNextGStar π` has tree-like size `≤ 17300 * (gDagSize π + 1) ^ 4`. -/
-theorem gDag_to_next_gStar_size {i : Nat} {Γ Δ : List QForm} (π : GDAGProof i Γ Δ) :
-    gStarSize (gDagToNextGStar π) ≤ 17300 * (gDagSize π + 1) ^ 4 := (gDagToNextGStarSized π).2
+  change gStarSize (.cut (.neg (nxtGoal Γ Δ)) (gDag_goal_sigma π) (nxtD1 π) (nxtD2 hClosed)) ≤ _
+  simp only [B, Nat.pow_succ, Nat.pow_zero, Nat.one_mul, Nat.mul_assoc, gStarSize, seqSize] at *
+  omega
 
 end PNP.QuantifiedFregeG

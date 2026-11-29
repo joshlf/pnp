@@ -420,7 +420,9 @@ PNP.PhysicalTMWordVM
 PNP.Pi2AdviceVsSigma2Uniform
 PNP.PichSanthanamMetaComplexity
 PNP.PichSanthanamUnprovCore
+PNP.PigeonDanceReduction
 PNP.PigeonholeTreeResolution
+PNP.PolynomialCalculusPHPCore
 PNP.PrimitiveDiagonal
 PNP.PrimitiveProofPredicate
 PNP.ProbabilisticBoundedArithmeticAPX1
@@ -443,6 +445,7 @@ PNP.RRefWidthLowerBound
 PNP.RangeAvoidanceAndNktAsymmetry
 PNP.RawProgramDiagonal
 PNP.RawProgramSwitchSyntax
+PNP.RazborovPCPHPLowerBound
 PNP.RazborovUnprovabilityBarrier
 PNP.RazborovUnprovabilityCore
 PNP.ReadingTranslation
