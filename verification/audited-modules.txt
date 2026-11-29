@@ -396,6 +396,9 @@ PNP.ProofComplexityGeneratorsCore
 PNP.PudlakCuttingPlanesLowerBound
 PNP.PudlakFinitisticConsistencyBounds
 PNP.PudlakRealMonotoneCore
+PNP.QBFProofComplexityCore
+PNP.QBFStrategyAndSeparations
+PNP.QBFStrategyLowerBounds
 PNP.QuantifiedFregeG0AndG1Star
 PNP.QuantifiedFregeGCore
 PNP.QuantifiedFregeGEquiv

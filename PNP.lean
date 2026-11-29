@@ -395,6 +395,9 @@ import PNP.ProofComplexityGeneratorsCore
 import PNP.PudlakCuttingPlanesLowerBound
 import PNP.PudlakFinitisticConsistencyBounds
 import PNP.PudlakRealMonotoneCore
+import PNP.QBFProofComplexityCore
+import PNP.QBFStrategyAndSeparations
+import PNP.QBFStrategyLowerBounds
 import PNP.QuantifiedFregeG0AndG1Star
 import PNP.QuantifiedFregeGCore
 import PNP.QuantifiedFregeGEquiv

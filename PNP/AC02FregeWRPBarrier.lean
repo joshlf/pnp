@@ -188,11 +188,6 @@ private theorem ac0Depths_push_last (gs : List AC0ParityLowerBound.AC0GateOp)
     ac0Depths_len, Nat.sub_self, List.getElem?_cons_zero]
   rfl
 
-private structure AC0CompileState (n maxD : Nat) where
-  gates : List AC0ParityLowerBound.AC0GateOp
-  wf : ∀ i < gates.length, (gates.getD i (.const false)).valid n i = true
-  depthOk : ∀ i < gates.length, (AC0ParityLowerBound.ac0Depths gates).getD i 0 ≤ maxD
-
 private theorem foldl_max_depth_getD_le (ds : List Nat) (maxD : Nat)
     (h : ∀ i < ds.length, ds.getD i 0 ≤ maxD) :
     ds.foldl max 0 ≤ maxD := by
@@ -223,35 +218,28 @@ private theorem foldl_max_gateDepth_le (ds : List Nat) (srcs : List Nat) (k : Na
       exact ih (max acc (ds.getD s 0)) (Nat.max_le.mpr ⟨ha, hs s List.mem_cons_self⟩)
         fun u hu => hs u (List.mem_cons_of_mem s hu)
 
-private def compilePushGate {n maxD : Nat} (st : AC0CompileState n maxD)
-    (g : AC0ParityLowerBound.AC0GateOp)
-    (hg_wf : g.valid n st.gates.length = true)
-    (hg_d : AC0ParityLowerBound.ac0GateDepth (AC0ParityLowerBound.ac0Depths st.gates) g ≤ maxD) :
-    { p : AC0CompileState n maxD × Nat //
-      p.1.gates = st.gates ++ [g] ∧ p.2 = st.gates.length } := by
-  let st' : AC0CompileState n maxD :=
-    { gates := st.gates ++ [g]
-      wf := fun i hi => by
-        rw [List.length_append, List.length_singleton] at hi
-        by_cases hlt : i < st.gates.length
-        · have hget : (st.gates ++ [g]).getD i (.const false) =
-              st.gates.getD i (.const false) := by
-            rw [List.getD_eq_getElem?_getD, List.getElem?_append_left hlt]; rfl
-          rw [hget]; exact st.wf i hlt
-        · have heq : i = st.gates.length := by omega
-          subst heq
-          have hget : (st.gates ++ [g]).getD st.gates.length (.const false) = g := by
-            rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (Nat.le_refl _),
-              Nat.sub_self, List.getElem?_cons_zero]; rfl
-          rw [hget]; exact hg_wf
-      depthOk := fun i hi => by
-        rw [List.length_append, List.length_singleton] at hi
-        by_cases hlt : i < st.gates.length
-        · rw [ac0Depths_prefix _ _ _ hlt]; exact st.depthOk i hlt
-        · have heq : i = st.gates.length := by omega
-          subst heq
-          rw [ac0Depths_push_last]; exact hg_d }
-  exact ⟨(st', st.gates.length), rfl, rfl⟩
+private def AC0PrefixOk (n maxD : Nat) (gs : List AC0ParityLowerBound.AC0GateOp) : Prop :=
+  (∀ i < gs.length, (gs.getD i (.const false)).valid n i = true) ∧
+  (∀ i < gs.length, (AC0ParityLowerBound.ac0Depths gs).getD i 0 ≤ maxD)
+
+private theorem ac0Gate_push_ok {n maxD : Nat} (gs : List AC0ParityLowerBound.AC0GateOp)
+    (g : AC0ParityLowerBound.AC0GateOp) (hok : AC0PrefixOk n maxD gs)
+    (hgv : g.valid n gs.length = true)
+    (hgd : AC0ParityLowerBound.ac0GateDepth (AC0ParityLowerBound.ac0Depths gs) g ≤ maxD) :
+    AC0PrefixOk n maxD (gs ++ [g]) := by
+  refine ⟨fun i hi => ?_, fun i hi => ?_⟩
+  · rw [List.length_append, List.length_singleton] at hi
+    by_cases hlt : i < gs.length
+    · rw [List.getD_eq_getElem?_getD, List.getElem?_append_left hlt]; exact hok.1 i hlt
+    · have heq : i = gs.length := Nat.le_antisymm (Nat.le_of_lt_succ hi) (Nat.le_of_not_lt hlt)
+      subst heq
+      rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (Nat.le_refl _),
+        Nat.sub_self, List.getElem?_cons_zero]; exact hgv
+  · rw [List.length_append, List.length_singleton] at hi
+    by_cases hlt : i < gs.length
+    · rw [ac0Depths_prefix _ _ _ hlt]; exact hok.2 i hlt
+    · have heq : i = gs.length := Nat.le_antisymm (Nat.le_of_lt_succ hi) (Nat.le_of_not_lt hlt)
+      subst heq; rw [ac0Depths_push_last]; exact hgd
 
 private theorem evalAnd_eq_all {n : Nat} (a : Assignment n) :
     ∀ (fs : List (AC02Formula n)), AC02Formula.eval.evalAnd a fs = fs.all (AC02Formula.eval a)
@@ -285,156 +273,178 @@ private theorem depth_mem_le_maxDepth {n : Nat} :
       · exact Nat.le_max_left _ _
       · exact Nat.le_trans (depth_mem_le_maxDepth gs f hrest) (Nat.le_max_right _ _)
 
-mutual
-  private def compileAC02Aux {n maxD : Nat} (st : AC0CompileState n maxD) :
-      (φ : AC02Formula n) → φ.hasNoXor = true → φ.depth ≤ maxD →
-      { p : AC0CompileState n maxD × Nat //
-        (∃ ext, p.1.gates = st.gates ++ ext) ∧
-        p.1.gates.length = st.gates.length + φ.size ∧
-        p.2 < p.1.gates.length ∧
-        (AC0ParityLowerBound.ac0Depths p.1.gates).getD p.2 0 ≤ φ.depth ∧
-        ∀ w : SATCertificate.Word, w.length = n →
-          OracleCircuit.lookup (AC0ParityLowerBound.ac0EvalGates w p.1.gates []) p.2 =
-            φ.eval (ConstructiveKarpLipton.wordAssignment w) }
-    | .var v, _, _ => by
-        let r := compilePushGate st (.input v.val) (decide_eq_true v.isLt) (Nat.zero_le maxD)
-        refine ⟨r.1, ⟨[.input v.val], r.2.1⟩, ?_, ?_, ?_, fun w _ => ?_⟩
-        · rw [r.2.1, List.length_append, List.length_singleton]; rfl
-        · rw [r.2.1, r.2.2, List.length_append, List.length_singleton]; omega
-        · rw [r.2.1, r.2.2, ac0Depths_push_last]; exact Nat.le_refl 0
-        · rw [r.2.1, r.2.2, ac0Eval_push_last]; rfl
-    | .const b, _, _ => by
-        let r := compilePushGate st (.const b) rfl (Nat.zero_le maxD)
-        refine ⟨r.1, ⟨[.const b], r.2.1⟩, ?_, ?_, ?_, fun w _ => ?_⟩
-        · rw [r.2.1, List.length_append, List.length_singleton]; rfl
-        · rw [r.2.1, r.2.2, List.length_append, List.length_singleton]; omega
-        · rw [r.2.1, r.2.2, ac0Depths_push_last]; exact Nat.le_refl 0
-        · rw [r.2.1, r.2.2, ac0Eval_push_last]; rfl
-    | .neg φ, hnox, hd => by
-        let r1 := compileAC02Aux st φ hnox hd
-        let r2 := compilePushGate r1.1.1 (.neg r1.1.2) (decide_eq_true r1.2.2.2.1)
-          (Nat.le_trans r1.2.2.2.2.1 hd)
-        refine ⟨r2.1, ?_, ?_, ?_, ?_, fun w hw => ?_⟩
-        · obtain ⟨ext1, hext1⟩ := r1.2.1
-          exact ⟨ext1 ++ [.neg r1.1.2], by rw [r2.2.1, hext1, List.append_assoc]⟩
-        · rw [r2.2.1, List.length_append, List.length_singleton, r1.2.2.1]
-          dsimp only [AC02Formula.size]; omega
-        · rw [r2.2.1, r2.2.2, List.length_append, List.length_singleton]; omega
-        · rw [r2.2.1, r2.2.2, ac0Depths_push_last]; exact r1.2.2.2.2.1
-        · rw [r2.2.1, r2.2.2, ac0Eval_push_last]
-          dsimp only [AC0ParityLowerBound.AC0GateOp.eval, AC02Formula.eval]
-          rw [r1.2.2.2.2.2 w hw]
-    | .andList fs, hnox, hd => by
-        have hhd : ∀ f ∈ fs, f.depth ≤ maxD := fun f hf =>
-          Nat.le_trans (depth_mem_le_maxDepth fs f hf) (by
-            dsimp only [AC02Formula.depth] at hd; omega)
-        let r1 := compileAC02List st fs hnox hhd
-        have hwfG : (AC0ParityLowerBound.AC0GateOp.andGate r1.1.2).valid n r1.1.1.gates.length =
-            true := by
-          dsimp only [AC0ParityLowerBound.AC0GateOp.valid]
-          rw [List.all_eq_true]; intro s hs
-          exact decide_eq_true (r1.2.2.2.1 s hs)
-        have hdg_le : AC0ParityLowerBound.ac0GateDepth
-            (AC0ParityLowerBound.ac0Depths r1.1.1.gates) (.andGate r1.1.2) ≤
-            (AC02Formula.andList fs).depth := by
-          dsimp only [AC0ParityLowerBound.ac0GateDepth, AC02Formula.depth]
-          exact Nat.add_le_add_left (foldl_max_gateDepth_le _ _ _ fun s hs => by
-            obtain ⟨f, hf_mem, hf_lt, hf_d, _⟩ := r1.2.2.2.2.1 s hs
-            exact Nat.le_trans hf_d (depth_mem_le_maxDepth fs f hf_mem)) 1
-        let r2 := compilePushGate r1.1.1 (.andGate r1.1.2) hwfG (Nat.le_trans hdg_le hd)
-        refine ⟨r2.1, ?_, ?_, ?_, ?_, fun w hw => ?_⟩
-        · obtain ⟨ext1, hext1⟩ := r1.2.1
-          exact ⟨ext1 ++ [.andGate r1.1.2], by rw [r2.2.1, hext1, List.append_assoc]⟩
-        · rw [r2.2.1, List.length_append, List.length_singleton, r1.2.2.1]
-          dsimp only [AC02Formula.size]; omega
-        · rw [r2.2.1, r2.2.2, List.length_append, List.length_singleton]; omega
-        · rw [r2.2.1, r2.2.2, ac0Depths_push_last]; exact hdg_le
-        · rw [r2.2.1, r2.2.2, ac0Eval_push_last]
-          dsimp only [AC0ParityLowerBound.AC0GateOp.eval, AC02Formula.eval]
-          rw [evalAnd_eq_all]
-          exact (r1.2.2.2.2.2 w hw).1
-    | .orList fs, hnox, hd => by
-        have hhd : ∀ f ∈ fs, f.depth ≤ maxD := fun f hf =>
-          Nat.le_trans (depth_mem_le_maxDepth fs f hf) (by
-            dsimp only [AC02Formula.depth] at hd; omega)
-        let r1 := compileAC02List st fs hnox hhd
-        have hwfG : (AC0ParityLowerBound.AC0GateOp.orGate r1.1.2).valid n r1.1.1.gates.length =
-            true := by
-          dsimp only [AC0ParityLowerBound.AC0GateOp.valid]
-          rw [List.all_eq_true]; intro s hs
-          exact decide_eq_true (r1.2.2.2.1 s hs)
-        have hdg_le : AC0ParityLowerBound.ac0GateDepth
-            (AC0ParityLowerBound.ac0Depths r1.1.1.gates) (.orGate r1.1.2) ≤
-            (AC02Formula.orList fs).depth := by
-          dsimp only [AC0ParityLowerBound.ac0GateDepth, AC02Formula.depth]
-          exact Nat.add_le_add_left (foldl_max_gateDepth_le _ _ _ fun s hs => by
-            obtain ⟨f, hf_mem, hf_lt, hf_d, _⟩ := r1.2.2.2.2.1 s hs
-            exact Nat.le_trans hf_d (depth_mem_le_maxDepth fs f hf_mem)) 1
-        let r2 := compilePushGate r1.1.1 (.orGate r1.1.2) hwfG (Nat.le_trans hdg_le hd)
-        refine ⟨r2.1, ?_, ?_, ?_, ?_, fun w hw => ?_⟩
-        · obtain ⟨ext1, hext1⟩ := r1.2.1
-          exact ⟨ext1 ++ [.orGate r1.1.2], by rw [r2.2.1, hext1, List.append_assoc]⟩
-        · rw [r2.2.1, List.length_append, List.length_singleton, r1.2.2.1]
-          dsimp only [AC02Formula.size]; omega
-        · rw [r2.2.1, r2.2.2, List.length_append, List.length_singleton]; omega
-        · rw [r2.2.1, r2.2.2, ac0Depths_push_last]; exact hdg_le
-        · rw [r2.2.1, r2.2.2, ac0Eval_push_last]
-          dsimp only [AC0ParityLowerBound.AC0GateOp.eval, AC02Formula.eval]
-          rw [evalOr_eq_any]
-          exact (r1.2.2.2.2.2 w hw).2
-    | .xorList _, hnox, _ => by cases hnox
+private theorem listGate_valid_and_depth {n : Nat}
+    (gs : List AC0ParityLowerBound.AC0GateOp) (outs : List Nat)
+    (fs : List (AC02Formula n)) (mkGate : List Nat → AC0ParityLowerBound.AC0GateOp)
+    (hmkV : ∀ is, (mkGate is).valid n gs.length = is.all (fun s => decide (s < gs.length)))
+    (hmkD : ∀ ds is, AC0ParityLowerBound.ac0GateDepth ds (mkGate is) =
+      1 + is.foldl (fun acc s => max acc (ds.getD s 0)) 0)
+    (houts : ∀ s ∈ outs, s < gs.length)
+    (hmem : ∀ s ∈ outs, ∃ f ∈ fs, (AC0ParityLowerBound.ac0Depths gs).getD s 0 ≤ f.depth) :
+    (mkGate outs).valid n gs.length = true ∧
+    AC0ParityLowerBound.ac0GateDepth (AC0ParityLowerBound.ac0Depths gs) (mkGate outs) ≤
+      1 + AC02Formula.depth.maxDepth fs := by
+  refine ⟨?_, ?_⟩
+  · rw [hmkV, List.all_eq_true]; exact fun s hs => decide_eq_true (houts s hs)
+  · rw [hmkD]
+    exact Nat.add_le_add_left (foldl_max_gateDepth_le _ _ _ fun s hs => by
+      obtain ⟨f, hf_mem, hf_d⟩ := hmem s hs
+      exact Nat.le_trans hf_d (depth_mem_le_maxDepth fs f hf_mem)) 1
 
-  private def compileAC02List {n maxD : Nat} (st : AC0CompileState n maxD) :
-      (fs : List (AC02Formula n)) → AC02Formula.hasNoXor.allNoXor fs = true →
-      (∀ f ∈ fs, f.depth ≤ maxD) →
-      { p : AC0CompileState n maxD × List Nat //
-        (∃ ext, p.1.gates = st.gates ++ ext) ∧
-        p.1.gates.length = st.gates.length + AC02Formula.size.sumSize fs ∧
-        (∀ s ∈ p.2, s < p.1.gates.length) ∧
-        (∀ s ∈ p.2, ∃ f ∈ fs, s < p.1.gates.length ∧
-          (AC0ParityLowerBound.ac0Depths p.1.gates).getD s 0 ≤ f.depth ∧
+mutual
+  private def compileAC02Data {n : Nat} (gs : List AC0ParityLowerBound.AC0GateOp) :
+      AC02Formula n → List AC0ParityLowerBound.AC0GateOp × Nat
+    | .var v => (gs ++ [.input v.val], gs.length)
+    | .const b => (gs ++ [.const b], gs.length)
+    | .neg φ =>
+        let (gs1, out1) := compileAC02Data gs φ
+        (gs1 ++ [.neg out1], gs1.length)
+    | .andList fs =>
+        let (gs1, outs) := compileAC02ListData gs fs
+        (gs1 ++ [.andGate outs], gs1.length)
+    | .orList fs =>
+        let (gs1, outs) := compileAC02ListData gs fs
+        (gs1 ++ [.orGate outs], gs1.length)
+    | .xorList _ => (gs, 0)
+
+  private def compileAC02ListData {n : Nat} (gs : List AC0ParityLowerBound.AC0GateOp) :
+      List (AC02Formula n) → List AC0ParityLowerBound.AC0GateOp × List Nat
+    | [] => (gs, [])
+    | f :: fs =>
+        let (gs1, out1) := compileAC02Data gs f
+        let (gs2, outs) := compileAC02ListData gs1 fs
+        (gs2, out1 :: outs)
+end
+
+mutual
+  private theorem compileAC02Data_spec {n maxD : Nat} :
+      ∀ (gs : List AC0ParityLowerBound.AC0GateOp) (φ : AC02Formula n),
+        AC0PrefixOk n maxD gs → φ.hasNoXor = true → φ.depth ≤ maxD →
+        let p := compileAC02Data gs φ
+        (∃ ext, p.1 = gs ++ ext) ∧
+        p.1.length = gs.length + φ.size ∧
+        p.2 < p.1.length ∧
+        AC0PrefixOk n maxD p.1 ∧
+        (AC0ParityLowerBound.ac0Depths p.1).getD p.2 0 ≤ φ.depth ∧
+        ∀ w : SATCertificate.Word, w.length = n →
+          OracleCircuit.lookup (AC0ParityLowerBound.ac0EvalGates w p.1 []) p.2 =
+            φ.eval (ConstructiveKarpLipton.wordAssignment w)
+    | gs, .var v, hok, _, _ => by
+        refine ⟨⟨[.input v.val], rfl⟩, ?_, ?_, ?_, ?_, fun w _ => ?_⟩
+        · rw [compileAC02Data, List.length_append, List.length_singleton]; rfl
+        · rw [compileAC02Data, List.length_append, List.length_singleton]; exact Nat.lt_succ_self _
+        · exact ac0Gate_push_ok gs (.input v.val) hok (decide_eq_true v.isLt) (Nat.zero_le maxD)
+        · rw [compileAC02Data, ac0Depths_push_last]; exact Nat.le_refl 0
+        · rw [compileAC02Data, ac0Eval_push_last]; rfl
+    | gs, .const b, hok, _, _ => by
+        refine ⟨⟨[.const b], rfl⟩, ?_, ?_, ?_, ?_, fun w _ => ?_⟩
+        · rw [compileAC02Data, List.length_append, List.length_singleton]; rfl
+        · rw [compileAC02Data, List.length_append, List.length_singleton]; exact Nat.lt_succ_self _
+        · exact ac0Gate_push_ok gs (.const b) hok rfl (Nat.zero_le maxD)
+        · rw [compileAC02Data, ac0Depths_push_last]; exact Nat.le_refl 0
+        · rw [compileAC02Data, ac0Eval_push_last]; rfl
+    | gs, .neg φ, hok, hnox, hd => by
+        obtain ⟨⟨ext1, hext1⟩, hlen1, hout1, hok1, hd1, hev1⟩ :=
+          compileAC02Data_spec gs φ hok hnox hd
+        dsimp only [compileAC02Data]
+        set p1 := compileAC02Data gs φ
+        refine ⟨⟨ext1 ++ [.neg p1.2], by rw [hext1, List.append_assoc]⟩, ?_, ?_, ?_, ?_, fun w hw => ?_⟩
+        · rw [List.length_append, List.length_singleton, hlen1]; dsimp only [AC02Formula.size]; omega
+        · rw [List.length_append, List.length_singleton]; exact Nat.lt_succ_self _
+        · exact ac0Gate_push_ok p1.1 (.neg p1.2) hok1 (decide_eq_true hout1) (Nat.le_trans hd1 hd)
+        · rw [ac0Depths_push_last]; exact hd1
+        · rw [ac0Eval_push_last]; dsimp only [AC0ParityLowerBound.AC0GateOp.eval, AC02Formula.eval]
+          rw [hev1 w hw]
+    | gs, .andList fs, hok, hnox, hd => by
+        have hhd : ∀ f ∈ fs, f.depth ≤ maxD := fun f hf =>
+          Nat.le_trans (depth_mem_le_maxDepth fs f hf) (Nat.le_trans (Nat.le_add_left _ 1) hd)
+        obtain ⟨⟨ext1, hext1⟩, hlen1, houts1, hok1, hmem1, hev1⟩ :=
+          compileAC02ListData_spec gs fs hok hnox hhd
+        dsimp only [compileAC02Data]
+        set p1 := compileAC02ListData gs fs
+        obtain ⟨hwfG, hdg_le⟩ := listGate_valid_and_depth p1.1 p1.2 fs .andGate
+          (fun _ => rfl) (fun _ _ => rfl) houts1 fun s hs => by
+            obtain ⟨f, hf_mem, _, hf_d, _⟩ := hmem1 s hs; exact ⟨f, hf_mem, hf_d⟩
+        refine ⟨⟨ext1 ++ [.andGate p1.2], by rw [hext1, List.append_assoc]⟩, ?_, ?_, ?_, ?_, fun w hw => ?_⟩
+        · rw [List.length_append, List.length_singleton, hlen1]; dsimp only [AC02Formula.size]; omega
+        · rw [List.length_append, List.length_singleton]; exact Nat.lt_succ_self _
+        · exact ac0Gate_push_ok p1.1 (.andGate p1.2) hok1 hwfG (Nat.le_trans hdg_le hd)
+        · rw [ac0Depths_push_last]; exact hdg_le
+        · rw [ac0Eval_push_last]; dsimp only [AC0ParityLowerBound.AC0GateOp.eval, AC02Formula.eval]
+          rw [evalAnd_eq_all]; exact (hev1 w hw).1
+    | gs, .orList fs, hok, hnox, hd => by
+        have hhd : ∀ f ∈ fs, f.depth ≤ maxD := fun f hf =>
+          Nat.le_trans (depth_mem_le_maxDepth fs f hf) (Nat.le_trans (Nat.le_add_left _ 1) hd)
+        obtain ⟨⟨ext1, hext1⟩, hlen1, houts1, hok1, hmem1, hev1⟩ :=
+          compileAC02ListData_spec gs fs hok hnox hhd
+        dsimp only [compileAC02Data]
+        set p1 := compileAC02ListData gs fs
+        obtain ⟨hwfG, hdg_le⟩ := listGate_valid_and_depth p1.1 p1.2 fs .orGate
+          (fun _ => rfl) (fun _ _ => rfl) houts1 fun s hs => by
+            obtain ⟨f, hf_mem, _, hf_d, _⟩ := hmem1 s hs; exact ⟨f, hf_mem, hf_d⟩
+        refine ⟨⟨ext1 ++ [.orGate p1.2], by rw [hext1, List.append_assoc]⟩, ?_, ?_, ?_, ?_, fun w hw => ?_⟩
+        · rw [List.length_append, List.length_singleton, hlen1]; dsimp only [AC02Formula.size]; omega
+        · rw [List.length_append, List.length_singleton]; exact Nat.lt_succ_self _
+        · exact ac0Gate_push_ok p1.1 (.orGate p1.2) hok1 hwfG (Nat.le_trans hdg_le hd)
+        · rw [ac0Depths_push_last]; exact hdg_le
+        · rw [ac0Eval_push_last]; dsimp only [AC0ParityLowerBound.AC0GateOp.eval, AC02Formula.eval]
+          rw [evalOr_eq_any]; exact (hev1 w hw).2
+    | _, .xorList _, _, hnox, _ => by cases hnox
+
+  private theorem compileAC02ListData_spec {n maxD : Nat} :
+      ∀ (gs : List AC0ParityLowerBound.AC0GateOp) (fs : List (AC02Formula n)),
+        AC0PrefixOk n maxD gs →
+        AC02Formula.hasNoXor.allNoXor fs = true →
+        (∀ f ∈ fs, f.depth ≤ maxD) →
+        let p := compileAC02ListData gs fs
+        (∃ ext, p.1 = gs ++ ext) ∧
+        p.1.length = gs.length + AC02Formula.size.sumSize fs ∧
+        (∀ s ∈ p.2, s < p.1.length) ∧
+        AC0PrefixOk n maxD p.1 ∧
+        (∀ s ∈ p.2, ∃ f ∈ fs, s < p.1.length ∧
+          (AC0ParityLowerBound.ac0Depths p.1).getD s 0 ≤ f.depth ∧
           ∀ w : SATCertificate.Word, w.length = n →
-            OracleCircuit.lookup (AC0ParityLowerBound.ac0EvalGates w p.1.gates []) s =
+            OracleCircuit.lookup (AC0ParityLowerBound.ac0EvalGates w p.1 []) s =
               f.eval (ConstructiveKarpLipton.wordAssignment w)) ∧
         ∀ w : SATCertificate.Word, w.length = n →
-          p.2.all (OracleCircuit.lookup (AC0ParityLowerBound.ac0EvalGates w p.1.gates [])) =
+          p.2.all (OracleCircuit.lookup (AC0ParityLowerBound.ac0EvalGates w p.1 [])) =
             fs.all (AC02Formula.eval (ConstructiveKarpLipton.wordAssignment w)) ∧
-          p.2.any (OracleCircuit.lookup (AC0ParityLowerBound.ac0EvalGates w p.1.gates [])) =
-            fs.any (AC02Formula.eval (ConstructiveKarpLipton.wordAssignment w)) }
-    | [], _, _ =>
-        ⟨(st, []), ⟨[], (List.append_nil _).symm⟩, rfl,
-          (fun _ h => by cases h), (fun _ h => by cases h), fun _ _ => ⟨rfl, rfl⟩⟩
-    | f :: fs, hall, hhd => by
+          p.2.any (OracleCircuit.lookup (AC0ParityLowerBound.ac0EvalGates w p.1 [])) =
+            fs.any (AC02Formula.eval (ConstructiveKarpLipton.wordAssignment w))
+    | gs, [], hok, _, _ =>
+        ⟨⟨[], (List.append_nil _).symm⟩, rfl, (fun _ h => by cases h), hok,
+          (fun _ h => by cases h), fun _ _ => ⟨rfl, rfl⟩⟩
+    | gs, f :: fs, hok, hall, hhd => by
         simp only [AC02Formula.hasNoXor.allNoXor, Bool.and_eq_true] at hall
-        let r1 := compileAC02Aux st f hall.1 (hhd f List.mem_cons_self)
-        let r2 := compileAC02List r1.1.1 fs hall.2
-          (fun g hg => hhd g (List.mem_cons_of_mem f hg))
-        refine ⟨(r2.1.1, r1.1.2 :: r2.1.2), ?_, ?_, ?_, ?_, fun w hw => ?_⟩
-        · obtain ⟨ext1, hext1⟩ := r1.2.1
-          obtain ⟨ext2, hext2⟩ := r2.2.1
-          exact ⟨ext1 ++ ext2, by rw [hext2, hext1, List.append_assoc]⟩
-        · rw [r2.2.2.1, r1.2.2.1, AC02Formula.size.sumSize, Nat.add_assoc]
+        obtain ⟨⟨ext1, hext1⟩, hlen1, hout1, hok1, hd1, hev1⟩ :=
+          compileAC02Data_spec gs f hok hall.1 (hhd f List.mem_cons_self)
+        dsimp only [compileAC02ListData]
+        set p1 := compileAC02Data gs f
+        obtain ⟨⟨ext2, hext2⟩, hlen2, houts2, hok2, hmem2, hev2⟩ :=
+          compileAC02ListData_spec p1.1 fs hok1 hall.2
+            (fun g hg => hhd g (List.mem_cons_of_mem f hg))
+        set p2 := compileAC02ListData p1.1 fs
+        refine ⟨⟨ext1 ++ ext2, by rw [hext2, hext1, List.append_assoc]⟩, ?_, ?_, hok2, ?_, fun w hw => ?_⟩
+        · rw [hlen2, hlen1, AC02Formula.size.sumSize, Nat.add_assoc]
         · intro s hs
           rcases List.mem_cons.mp hs with rfl | hrest
-          · obtain ⟨ext2, hext2⟩ := r2.2.1
-            rw [hext2, List.length_append]; omega
-          · exact r2.2.2.2.1 s hrest
+          · rw [hext2, List.length_append]; exact Nat.lt_of_lt_of_le hout1 (Nat.le_add_right _ _)
+          · exact houts2 s hrest
         · intro s hs
           rcases List.mem_cons.mp hs with rfl | hrest
-          · obtain ⟨ext2, hext2⟩ := r2.2.1
-            have hlt : r1.1.2 < r2.1.1.gates.length := by rw [hext2, List.length_append]; omega
+          · have hlt : p1.2 < p2.1.length := by
+              rw [hext2, List.length_append]; exact Nat.lt_of_lt_of_le hout1 (Nat.le_add_right _ _)
             refine ⟨f, List.mem_cons_self, hlt, ?_, fun w hw => ?_⟩
-            · rw [hext2, ac0Depths_prefix _ _ _ r1.2.2.2.1]; exact r1.2.2.2.2.1
-            · rw [hext2, ac0Eval_prefix _ _ _ _ _ (by rw [List.length_nil, Nat.zero_add]; exact r1.2.2.2.1)]
-              exact r1.2.2.2.2.2 w hw
-          · obtain ⟨g, hg_mem, hg_lt, hg_d, hg_ev⟩ := r2.2.2.2.2.1 s hrest
+            · rw [hext2, ac0Depths_prefix _ _ _ hout1]; exact hd1
+            · rw [hext2, ac0Eval_prefix _ _ _ _ _ (by rw [List.length_nil, Nat.zero_add]; exact hout1)]
+              exact hev1 w hw
+          · obtain ⟨g, hg_mem, hg_lt, hg_d, hg_ev⟩ := hmem2 s hrest
             exact ⟨g, List.mem_cons_of_mem f hg_mem, hg_lt, hg_d, hg_ev⟩
-        · obtain ⟨ext2, hext2⟩ := r2.2.1
-          have hfx : OracleCircuit.lookup (AC0ParityLowerBound.ac0EvalGates w r2.1.1.gates []) r1.1.2 =
+        · have hfx : OracleCircuit.lookup (AC0ParityLowerBound.ac0EvalGates w p2.1 []) p1.2 =
               f.eval (ConstructiveKarpLipton.wordAssignment w) := by
-            rw [hext2, ac0Eval_prefix _ _ _ _ _ (by rw [List.length_nil, Nat.zero_add]; exact r1.2.2.2.1)]
-            exact r1.2.2.2.2.2 w hw
-          have htail := r2.2.2.2.2.2 w hw
+            rw [hext2, ac0Eval_prefix _ _ _ _ _ (by rw [List.length_nil, Nat.zero_add]; exact hout1)]
+            exact hev1 w hw
+          have htail := hev2 w hw
           simp only [List.all_cons, List.any_cons, hfx, htail.1, htail.2, and_self]
 end
 
@@ -446,23 +456,22 @@ def ac02NoXor_to_ac0Circuit {n : Nat} (φ : AC02Formula n) (hnox : φ.hasNoXor =
       C.WellFormed ∧ C.varCount = n ∧ C.depth ≤ φ.depth ∧ C.gates.length = φ.size ∧
       ∀ w : SATCertificate.Word, w.length = n →
         C.eval w = φ.eval (ConstructiveKarpLipton.wordAssignment w) } := by
-  let st0 : AC0CompileState n φ.depth :=
-    { gates := []
-      wf := fun _ h => False.elim (Nat.not_lt_zero _ h)
-      depthOk := fun _ h => False.elim (Nat.not_lt_zero _ h) }
-  let r := compileAC02Aux st0 φ hnox (Nat.le_refl _)
+  let p := compileAC02Data [] φ
+  have hspec := compileAC02Data_spec (maxD := φ.depth) [] φ
+    ⟨fun _ h => False.elim (Nat.not_lt_zero _ h), fun _ h => False.elim (Nat.not_lt_zero _ h)⟩
+    hnox (Nat.le_refl _)
+  obtain ⟨_, hlen, hout, hok, _, hev⟩ := hspec
   let C : AC0ParityLowerBound.AC0Circuit :=
     { varCount := n
-      gates := r.1.1.gates
-      output := r.1.2 }
-  refine ⟨C, ⟨r.2.2.2.1, fun i => ?_⟩, rfl, ?_, ?_, fun w hw => r.2.2.2.2.2 w hw⟩
-  · have hwf := r.1.1.wf i.val i.isLt
-    rwa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem i.isLt] at hwf
+      gates := p.1
+      output := p.2 }
+  refine ⟨C, ⟨hout, fun i => ?_⟩, rfl, ?_, ?_, hev⟩
+  · have hi := hok.1 i.val i.isLt
+    rwa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem i.isLt] at hi
   · dsimp only [AC0ParityLowerBound.AC0Circuit.depth, C]
     exact foldl_max_depth_getD_le _ _ fun i hi => by
-      rw [ac0Depths_len] at hi
-      exact r.1.1.depthOk i hi
-  · rw [r.2.2.1]; exact Nat.zero_add _
+      rw [ac0Depths_len] at hi; exact hok.2 i hi
+  · rw [hlen]; exact Nat.zero_add _
 
 /-- **Unconditional `AC⁰` vs. `AC⁰[2]` Formula Separation (`[propext, Quot.sound]`):**
 No constant-depth, polynomial-size family of XOR-free `AC02Formula n` formulas (`hasNoXor = true`)
@@ -729,7 +738,7 @@ theorem parity_switching_breakdown {n : Nat} (ρ : Restriction n)
       funext i
       dsimp only [ConstructiveKarpLipton.wordAssignment, OracleCircuit.lookup, w]
       rw [List.getElem?_eq_getElem (by rw [List.length_ofFn]; exact i.isLt)]
-      simp
+      simp only [Option.getD_some, List.getElem_ofFn, Fin.eta]
     have h1 := hagree w hwl
     rw [parity_under_restriction ρ w hwl, hwa] at h1
     rw [h1, ← AC0ParityLowerBound.parityVec_wordAssignment hwl, hwa]
@@ -748,7 +757,7 @@ theorem parity_switching_breakdown {n : Nat} (ρ : Restriction n)
         subst heq; exact hi_notin (List.mem_map.mpr ⟨l, hl, rfl⟩)
       have hlit_eq : l.eval x' = l.eval x := by
         dsimp only [AC0ParityLowerBound.Literal.eval, x']
-        simp [hne]
+        rw [ite_eq_right_iff.mpr fun h => absurd h hne]
       rw [hlit_eq]; exact htx l hl
     have hFx : F.eval x = true :=
       List.any_eq_true.mpr ⟨t, ht, htx⟩
@@ -760,8 +769,9 @@ theorem parity_switching_breakdown {n : Nat} (ρ : Restriction n)
     rw [hFx'] at hv2
     have hflip := parityVec_flip_bit x i
     change AC0ParityLowerBound.parityVec x' = !AC0ParityLowerBound.parityVec x at hflip
-    rw [hflip] at hv2
-    cases ρ.fixedParity <;> cases AC0ParityLowerBound.parityVec x <;> simp_all
+    rw [hflip, hv1] at hv2
+    cases hfp : ρ.fixedParity <;> cases hpv : AC0ParityLowerBound.parityVec x <;>
+      rw [hfp, hpv] at hv2 <;> cases hv2
   · cases hfp : ρ.fixedParity with
     | false =>
         apply AC0ParityLowerBound.parity_dnf_requires_exp_terms hr F
@@ -788,7 +798,7 @@ theorem parity_switching_breakdown {n : Nat} (ρ : Restriction n)
           exact flip0_wordAssignment hr w hw l
         rw [hev_F', hagree (w.set 0 (!(w.getD 0 false))) (by rw [List.length_set]; exact hw),
           parity_under_restriction ρ _ (by rw [List.length_set]; exact hw),
-          hfp, Bool.true_xor, parityWord_set_zero (by omega), Bool.not_not]
+          hfp, Bool.true_xor, parityWord_set_zero (by rw [hw]; exact hr), Bool.not_not]
 
 /-! ### Part C: Multilinear `𝔽₂` Polynomial Calculus & `Res(⊕)` Degree Embedding -/
 
@@ -1247,16 +1257,17 @@ private theorem canonical_eval_true_eq_const {n : Nat} (p : F2Poly n)
                   exact ⟨h12 u, h21 u⟩
                 · intro heq; subst heq; exact ⟨fun _ h => h, fun _ h => h⟩
               by_cases hmS : m = S
-              · simp [hmS]
+              · rw [decide_eq_true hmS, decide_eq_true (heq_sub.mpr hmS)]
               · have h1 : ¬ ((∀ u ∈ m, u ∈ S) ∧ (∀ u ∈ S, u ∈ m)) := fun h => hmS (heq_sub.mp h)
-                simp [hmS, h1]
+                rw [decide_eq_false hmS, decide_eq_false h1]
         exact hgen (p.canonical n) hcan_red
       rw [hcongr, xorList_decide_eq S (p.canonical n) hcan_nd]
       exact decide_eq_decide.mpr Iff.rfl
     rw [hlhs] at hrhs
     exact (decide_eq_decide.mp hrhs).symm
   have hnil_red : F2Monomial.reduce n ([] : F2Monomial n) = [] := by
-    dsimp only [F2Monomial.reduce]; simp
+    dsimp only [F2Monomial.reduce]
+    exact List.filter_eq_nil_iff.mpr fun _ _ h => List.not_mem_nil (of_decide_eq_true h)
   have hnil_mem : [] ∈ p.canonical n := (hmem_iff [] hnil_red).mpr rfl
   cases hcan : p.canonical n with
   | nil => rw [hcan] at hnil_mem; cases hnil_mem
@@ -1615,6 +1626,21 @@ private theorem poly_add_eq {n : Nat} (prev : List (F2Poly n)) (i j : Nat) (P Q 
   dsimp only [F2PCStep.poly, polyGet] at hi hj ⊢
   rw [List.getD_eq_getElem?_getD, hi, List.getD_eq_getElem?_getD, hj]; rfl
 
+private theorem ex_steps_trans {α : Type} {a b c : List α}
+    (h1 : ∃ ex, b = a ++ ex) (h2 : ∃ ex, c = b ++ ex) : ∃ ex, c = a ++ ex := by
+  obtain ⟨ex1, rfl⟩ := h1; obtain ⟨ex2, rfl⟩ := h2
+  exact ⟨ex1 ++ ex2, List.append_assoc _ _ _⟩
+
+private theorem add_isValid_of_lt {n : Nat} (cnf : PigeonholeTreeResolution.CNF n)
+    (prev : List (F2Poly n)) {i j : Nat} (hi : i < prev.length) (hj : j < prev.length) :
+    (F2PCStep.add i j).isValid cnf prev = true := by
+  dsimp only [F2PCStep.isValid]; rw [Bool.and_eq_true, decide_eq_true_eq, decide_eq_true_eq]
+  exact ⟨hi, hj⟩
+
+private theorem polyGet_lt {n : Nat} {prev : List (F2Poly n)} {i : Nat} {P : F2Poly n}
+    (h : polyGet prev i = some P) : i < prev.length := by
+  dsimp only [polyGet] at h; exact (List.getElem?_eq_some_iff.mp h).1
+
 private def emitF2Canonical {n : Nat} {cnf : PigeonholeTreeResolution.CNF n} {maxDeg : Nat}
     (b : F2PCBuilder cnf maxDeg) (j : Nat) (P : F2Poly n)
     (hj : polyGet (f2PCRun [] b.steps) j = some P) (hn : n ≤ maxDeg) :
@@ -1622,15 +1648,19 @@ private def emitF2Canonical {n : Nat} {cnf : PigeonholeTreeResolution.CNF n} {ma
       (∃ ex, r.1.steps = b.steps ++ ex) ∧
       polyGet (f2PCRun [] r.1.steps) r.2.1 = some r.2.2 ∧
       r.2.2 = P.canonical n ∧ r.2.2.deg ≤ n ∧ ∀ a, r.2.2.eval a = P.eval a } := by
-  have hj_lt : j < (f2PCRun [] b.steps).length := by
-    dsimp only [polyGet] at hj; exact (List.getElem?_eq_some_iff.mp hj).1
   have hpoly := poly_canonical_eq (f2PCRun [] b.steps) j P hj
-  let r := b.push (.canonical j) (by dsimp only [F2PCStep.isValid]; exact decide_eq_true hj_lt)
+  let r := b.push (.canonical j) (by dsimp only [F2PCStep.isValid]; exact decide_eq_true (polyGet_lt hj))
     (by rw [hpoly]; exact Nat.le_trans (f2Poly_canonical_deg_le_n P) hn)
   have hget : polyGet (f2PCRun [] r.1.1.steps) r.1.2 = some (P.canonical n) := by
     rw [← hpoly]; exact r.2.2
   exact ⟨(r.1.1, r.1.2, P.canonical n), r.2.1, hget, rfl, f2Poly_canonical_deg_le_n P,
     fun a => f2Poly_canonical_eval P a⟩
+
+private theorem emitF2Canonical_steps_len {n : Nat} {cnf : PigeonholeTreeResolution.CNF n}
+    {maxDeg : Nat} (b : F2PCBuilder cnf maxDeg) (j : Nat) (P : F2Poly n)
+    (hj : polyGet (f2PCRun [] b.steps) j = some P) (hn : n ≤ maxDeg) :
+    (emitF2Canonical b j P hj hn).1.1.steps.length = b.steps.length + 1 := by
+  dsimp only [emitF2Canonical, F2PCBuilder.push]; simp only [List.length_append, List.length_singleton]
 
 private def emitMulLitNeg {n : Nat} {cnf : PigeonholeTreeResolution.CNF n} {maxDeg : Nat}
     (b : F2PCBuilder cnf maxDeg) (j : Nat) (P : F2Poly n)
@@ -1640,51 +1670,41 @@ private def emitMulLitNeg {n : Nat} {cnf : PigeonholeTreeResolution.CNF n} {maxD
       (∃ ex, r.1.steps = b.steps ++ ex) ∧
       polyGet (f2PCRun [] r.1.steps) r.2.1 = some r.2.2 ∧
       r.2.2.deg ≤ n ∧ ∀ a, r.2.2.eval a = (P.eval a && !(l.eval a)) } := by
-  have hj_lt : j < (f2PCRun [] b.steps).length := by
-    dsimp only [polyGet] at hj; exact (List.getElem?_eq_some_iff.mp hj).1
   have hm_poly := poly_mulVar_eq (f2PCRun [] b.steps) j l.var P hj
-  let r1 := b.push (.mulVar j l.var) (by dsimp only [F2PCStep.isValid]; exact decide_eq_true hj_lt)
-    (by rw [hm_poly]; have := f2Poly_mulVar_deg_le l.var P; omega)
+  let r1 := b.push (.mulVar j l.var) (by dsimp only [F2PCStep.isValid]; exact decide_eq_true (polyGet_lt hj))
+    (by
+      rw [hm_poly]
+      exact Nat.le_trans (f2Poly_mulVar_deg_le l.var P) (Nat.le_trans (Nat.add_le_add_right hP_deg 1) hn1))
   have hr1_get : polyGet (f2PCRun [] r1.1.1.steps) r1.1.2 = some (F2Poly.mulMono [l.var] P) := by
     rw [← hm_poly]; exact r1.2.2
+  have hn_le : n ≤ maxDeg := Nat.le_trans (Nat.le_succ n) hn1
   cases hl : l.sign with
   | false =>
-      let r2 := emitF2Canonical r1.1.1 r1.1.2 (F2Poly.mulMono [l.var] P) hr1_get (by omega)
-      refine ⟨r2.1, ?_, r2.2.2.1, r2.2.2.2.2.1, fun a => ?_⟩
-      · obtain ⟨ex1, hex1⟩ := r1.2.1
-        obtain ⟨ex2, hex2⟩ := r2.2.1
-        exact ⟨ex1 ++ ex2, by rw [hex2, hex1, List.append_assoc]⟩
-      · rw [r2.2.2.2.2.2 a, f2Poly_mulMono_eval]
-        simp only [F2Monomial.eval, List.all_cons, List.all_nil, Bool.and_true, Lit.eval, hl]
-        cases a l.var <;> cases P.eval a <;> rfl
+      let r2 := emitF2Canonical r1.1.1 r1.1.2 (F2Poly.mulMono [l.var] P) hr1_get hn_le
+      refine ⟨r2.1, ex_steps_trans r1.2.1 r2.2.1, r2.2.2.1, r2.2.2.2.2.1, fun a => ?_⟩
+      rw [r2.2.2.2.2.2 a, f2Poly_mulMono_eval]
+      simp only [F2Monomial.eval, List.all_cons, List.all_nil, Bool.and_true, Lit.eval, hl]
+      cases a l.var <;> cases P.eval a <;> rfl
   | true =>
       have hj_r1 : polyGet (f2PCRun [] r1.1.1.steps) j = some P := by
         obtain ⟨ex1, hex1⟩ := r1.2.1; rw [hex1]; exact f2PCRun_mono_get _ ex1 j P hj
-      have hj_lt1 : j < (f2PCRun [] r1.1.1.steps).length := by
-        dsimp only [polyGet] at hj_r1; exact (List.getElem?_eq_some_iff.mp hj_r1).1
-      have hr1_lt : r1.1.2 < (f2PCRun [] r1.1.1.steps).length := by
-        dsimp only [polyGet] at hr1_get; exact (List.getElem?_eq_some_iff.mp hr1_get).1
       have ha_poly := poly_add_eq (f2PCRun [] r1.1.1.steps) j r1.1.2 P
         (F2Poly.mulMono [l.var] P) hj_r1 hr1_get
       let r2 := r1.1.1.push (.add j r1.1.2)
-        (by dsimp only [F2PCStep.isValid]; simp [hj_lt1, hr1_lt])
+        (add_isValid_of_lt cnf _ (polyGet_lt hj_r1) (polyGet_lt hr1_get))
         (by
           rw [ha_poly]
-          have h1 := f2Poly_add_deg_le P (F2Poly.mulMono [l.var] P)
-          have h2 := f2Poly_mulVar_deg_le l.var P
-          omega)
+          exact Nat.le_trans (f2Poly_add_deg_le _ _)
+            (Nat.max_le.mpr ⟨Nat.le_trans hP_deg hn_le,
+              Nat.le_trans (f2Poly_mulVar_deg_le l.var P) (Nat.le_trans (Nat.add_le_add_right hP_deg 1) hn1)⟩))
       have hr2_get : polyGet (f2PCRun [] r2.1.1.steps) r2.1.2 =
           some (F2Poly.add P (F2Poly.mulMono [l.var] P)) := by
         rw [← ha_poly]; exact r2.2.2
-      let r3 := emitF2Canonical r2.1.1 r2.1.2 _ hr2_get (by omega)
-      refine ⟨r3.1, ?_, r3.2.2.1, r3.2.2.2.2.1, fun a => ?_⟩
-      · obtain ⟨ex1, hex1⟩ := r1.2.1
-        obtain ⟨ex2, hex2⟩ := r2.2.1
-        obtain ⟨ex3, hex3⟩ := r3.2.1
-        exact ⟨ex1 ++ ex2 ++ ex3, by rw [hex3, hex2, hex1]; simp only [List.append_assoc]⟩
-      · rw [r3.2.2.2.2.2 a, f2Poly_add_eval, f2Poly_mulMono_eval]
-        simp only [F2Monomial.eval, List.all_cons, List.all_nil, Bool.and_true, Lit.eval, hl]
-        cases a l.var <;> cases P.eval a <;> rfl
+      let r3 := emitF2Canonical r2.1.1 r2.1.2 _ hr2_get hn_le
+      refine ⟨r3.1, ex_steps_trans r1.2.1 (ex_steps_trans r2.2.1 r3.2.1), r3.2.2.1, r3.2.2.2.2.1, fun a => ?_⟩
+      rw [r3.2.2.2.2.2 a, f2Poly_add_eval, f2Poly_mulMono_eval]
+      simp only [F2Monomial.eval, List.all_cons, List.all_nil, Bool.and_true, Lit.eval, hl]
+      cases a l.var <;> cases P.eval a <;> rfl
 
 private def emitMulClauseNeg {n : Nat} {cnf : PigeonholeTreeResolution.CNF n} {maxDeg : Nat} :
     ∀ (ls : PigeonholeTreeResolution.Clause n) (b : F2PCBuilder cnf maxDeg)
@@ -1701,13 +1721,10 @@ private def emitMulClauseNeg {n : Nat} {cnf : PigeonholeTreeResolution.CNF n} {m
   | l :: ls, b, j, P, hj, hdeg, hn1 => by
       let r1 := emitMulLitNeg b j P hj hdeg l hn1
       let r2 := emitMulClauseNeg ls r1.1.1 r1.1.2.1 r1.1.2.2 r1.2.2.1 r1.2.2.2.1 hn1
-      refine ⟨r2.1, ?_, r2.2.2.1, r2.2.2.2.1, fun a => ?_⟩
-      · obtain ⟨ex1, hex1⟩ := r1.2.1
-        obtain ⟨ex2, hex2⟩ := r2.2.1
-        exact ⟨ex1 ++ ex2, by rw [hex2, hex1, List.append_assoc]⟩
-      · rw [r2.2.2.2.2 a, r1.2.2.2.2 a, PigeonholeTreeResolution.Clause.eval_cons]
-        cases l.eval a <;> cases PigeonholeTreeResolution.Clause.eval ls a <;>
-          cases P.eval a <;> rfl
+      refine ⟨r2.1, ex_steps_trans r1.2.1 r2.2.1, r2.2.2.1, r2.2.2.2.1, fun a => ?_⟩
+      rw [r2.2.2.2.2 a, r1.2.2.2.2 a, PigeonholeTreeResolution.Clause.eval_cons]
+      cases l.eval a <;> cases PigeonholeTreeResolution.Clause.eval ls a <;>
+        cases P.eval a <;> rfl
 
 private def emitParityCNF {n : Nat} {cnf : PigeonholeTreeResolution.CNF n} {maxDeg : Nat} :
     ∀ (cs : List (PigeonholeTreeResolution.Clause n)) (b : F2PCBuilder cnf maxDeg)
@@ -1730,14 +1747,10 @@ private def emitParityCNF {n : Nat} {cnf : PigeonholeTreeResolution.CNF n} {maxD
         (Nat.le_trans (clauseToF2Poly_deg_le c) hc.2)
       have hj0_1 : polyGet (f2PCRun [] r1.1.1.steps) j0 = some P0 := by
         obtain ⟨ex1, hex1⟩ := r1.2.1; rw [hex1]; exact f2PCRun_mono_get _ ex1 j0 P0 hj0
-      have hj0_lt : j0 < (f2PCRun [] r1.1.1.steps).length := by
-        dsimp only [polyGet] at hj0_1; exact (List.getElem?_eq_some_iff.mp hj0_1).1
-      have hr1_lt : r1.1.2 < (f2PCRun [] r1.1.1.steps).length := by
-        dsimp only [polyGet] at r1; exact (List.getElem?_eq_some_iff.mp r1.2.2).1
       have ha_poly := poly_add_eq (f2PCRun [] r1.1.1.steps) j0 r1.1.2 P0 (clauseToF2Poly c)
         hj0_1 r1.2.2
       let r2 := r1.1.1.push (.add j0 r1.1.2)
-        (by dsimp only [F2PCStep.isValid]; simp [hj0_lt, hr1_lt])
+        (add_isValid_of_lt cnf _ (polyGet_lt hj0_1) (polyGet_lt r1.2.2))
         (by
           rw [ha_poly]
           exact Nat.le_trans (f2Poly_add_deg_le _ _)
@@ -1749,12 +1762,8 @@ private def emitParityCNF {n : Nat} {cnf : PigeonholeTreeResolution.CNF n} {maxD
         (Nat.le_trans (f2Poly_add_deg_le _ _)
           (Nat.max_le.mpr ⟨hP0, Nat.le_trans (clauseToF2Poly_deg_le c) hc.2⟩))
         (fun c' hc' => hcs c' (List.mem_cons_of_mem c hc'))
-      refine ⟨r3.1, ?_, r3.2.2.1, fun a => ?_⟩
-      · obtain ⟨ex1, hex1⟩ := r1.2.1
-        obtain ⟨ex2, hex2⟩ := r2.2.1
-        obtain ⟨ex3, hex3⟩ := r3.2.1
-        exact ⟨ex1 ++ ex2 ++ ex3, by rw [hex3, hex2, hex1]; simp only [List.append_assoc]⟩
-      · rw [r3.2.2.2 a, f2Poly_add_eval, DAGResolutionWidthSize.xorList, Bool.xor_assoc]
+      refine ⟨r3.1, ex_steps_trans r1.2.1 (ex_steps_trans r2.2.1 r3.2.1), r3.2.2.1, fun a => ?_⟩
+      rw [r3.2.2.2 a, f2Poly_add_eval, DAGResolutionWidthSize.xorList, Bool.xor_assoc]
 
 private def simF2LineEval {n : Nat} (l : DAGResolutionWidthSize.ProofLine n)
     (a : Assignment n) : Bool :=
@@ -1875,6 +1884,48 @@ private def simF2Extend {n : Nat} {cnf : PigeonholeTreeResolution.CNF n} {maxDeg
       rw [hpos] at hj; injection hj with hjeq; rw [← hjeq]
       exact ⟨PNew, hjNew, hdegNew, hevNew⟩
 
+private theorem clause_subset_eval_false {n : Nat} {c0 c : PigeonholeTreeResolution.Clause n}
+    {a : Assignment n} (hsub : ∀ lt ∈ c0, lt ∈ c) (hc : c.eval a = false) :
+    c0.eval a = false := by
+  rw [Bool.eq_false_iff]; intro ht
+  obtain ⟨lt, hlt, hlte⟩ := List.any_eq_true.mp ht
+  have hce : PigeonholeTreeResolution.Clause.eval c a = true :=
+    List.any_eq_true.mpr ⟨lt, hsub lt hlt, hlte⟩
+  rw [hce] at hc; cases hc
+
+private theorem clause_resolve_pivot_eval {n : Nat} {c0 c : PigeonholeTreeResolution.Clause n}
+    {piv : Lit n} {a : Assignment n}
+    (hsub : ∀ lt ∈ c0, lt = piv ∨ lt ∈ c) (hpiv : piv ∈ c0) (hc : c.eval a = false) :
+    c0.eval a = piv.eval a := by
+  cases hp : piv.eval a with
+  | true =>
+      dsimp only [PigeonholeTreeResolution.Clause.eval]
+      exact List.any_eq_true.mpr ⟨piv, hpiv, hp⟩
+  | false =>
+      rw [Bool.eq_false_iff]; intro ht
+      obtain ⟨lt, hlt, hlt_ev⟩ := List.any_eq_true.mp ht
+      rcases hsub lt hlt with rfl | hlc
+      · rw [hlt_ev] at hp; cases hp
+      · have hexc : PigeonholeTreeResolution.Clause.eval c a = true :=
+          List.any_eq_true.mpr ⟨lt, hlc, hlt_ev⟩
+        rw [hexc] at hc; cases hc
+
+private def simF2ClauseTransfer {n : Nat} {cnf : PigeonholeTreeResolution.CNF n}
+    {prev : List (DAGResolutionWidthSize.ProofLine n)}
+    (st : SimF2State cnf (max (maxCNFClauseLen cnf) (n + 1)) prev)
+    (s : DAGResolutionWidthSize.ParityExtendedStep n)
+    (idx : Nat) (c0 c : PigeonholeTreeResolution.Clause n)
+    (hprev : prev[idx]? = some (.inl c0)) (hsub : ∀ lt ∈ c0, lt ∈ c)
+    (hsline : s.line = .inl c) :
+    SimF2State cnf (max (maxCNFClauseLen cnf) (n + 1)) (prev ++ [s.line]) :=
+  let p0 := simF2Lookup st idx (.inl c0) hprev
+  let r := emitMulClauseNeg c st.builder p0.1.1 p0.1.2 p0.2.1 p0.2.2.1 (Nat.le_max_right _ _)
+  simF2Extend st s r.1.1 r.1.2.1 r.1.2.2 r.2.1 r.2.2.1 r.2.2.2.1 fun a => by
+    rw [r.2.2.2.2 a, p0.2.2.2 a]; simp only [simF2LineEval, hsline]
+    cases hc_ev : PigeonholeTreeResolution.Clause.eval c a with
+    | true => rw [Bool.not_true, Bool.and_false]
+    | false => rw [clause_subset_eval_false hsub hc_ev, Bool.not_false, Bool.and_true]
+
 private def simF2Step {n : Nat} {cnf : PigeonholeTreeResolution.CNF n}
     (prev : List (DAGResolutionWidthSize.ProofLine n))
     (st : SimF2State cnf (max (maxCNFClauseLen cnf) (n + 1)) prev)
@@ -1893,11 +1944,8 @@ private def simF2Step {n : Nat} {cnf : PigeonholeTreeResolution.CNF n}
             (Nat.le_trans (clauseToF2Poly_deg_le c) hcw)
           let r2 := emitF2Canonical r1.1.1 r1.1.2 (clauseToF2Poly c) r1.2.2
             (Nat.le_trans (Nat.le_succ n) (Nat.le_max_right _ _))
-          have hex : ∃ ex, r2.1.1.steps = st.builder.steps ++ ex := by
-            obtain ⟨ex1, hex1⟩ := r1.2.1; obtain ⟨ex2, hex2⟩ := r2.2.1
-            exact ⟨ex1 ++ ex2, by rw [hex2, hex1, List.append_assoc]⟩
-          exact simF2Extend st (.clauseStep (.axiomClause c)) r2.1.1 r2.1.2.1 r2.1.2.2 hex
-            r2.2.2.1 r2.2.2.2.2.1 fun a => by
+          exact simF2Extend st (.clauseStep (.axiomClause c)) r2.1.1 r2.1.2.1 r2.1.2.2
+            (ex_steps_trans r1.2.1 r2.2.1) r2.2.2.1 r2.2.2.2.2.1 fun a => by
               rw [r2.2.2.2.2.2 a, clauseToF2Poly_eval]; rfl
       | weaken idx c =>
           dsimp only [DAGResolutionWidthSize.ParityExtendedStep.isValid] at hs
@@ -1908,26 +1956,8 @@ private def simF2Step {n : Nat} {cnf : PigeonholeTreeResolution.CNF n}
               cases l0 with
               | inr _ => cases hs
               | inl c0 =>
-                  have hsub : ∀ lt ∈ c0, lt ∈ c := fun lt hlt =>
-                    decide_eq_true_eq.mp (List.all_eq_true.mp hs lt hlt)
-                  let p0 := simF2Lookup st idx (.inl c0) hprev
-                  let r := emitMulClauseNeg c st.builder p0.1.1 p0.1.2 p0.2.1 p0.2.2.1
-                    (Nat.le_max_right _ _)
-                  exact simF2Extend st (.clauseStep (.weaken idx c)) r.1.1 r.1.2.1 r.1.2.2 r.2.1
-                    r.2.2.1 r.2.2.2.1 fun a => by
-                      rw [r.2.2.2.2 a, p0.2.2.2 a]
-                      dsimp only [simF2LineEval,
-                        DAGResolutionWidthSize.ParityExtendedStep.line,
-                        DAGResolutionWidthSize.DAGResStep.clause]
-                      cases hc0 : PigeonholeTreeResolution.Clause.eval c0 a with
-                      | false => simp
-                      | true =>
-                          dsimp only [PigeonholeTreeResolution.Clause.eval] at hc0 ⊢
-                          rw [List.any_eq_true] at hc0
-                          obtain ⟨lt, hlt, hlte⟩ := hc0
-                          have hce : (c.any fun l => l.eval a) = true :=
-                            List.any_eq_true.mpr ⟨lt, hsub lt hlt, hlte⟩
-                          rw [hce]; rfl
+                  exact simF2ClauseTransfer st (.clauseStep (.weaken idx c)) idx c0 c hprev
+                    (fun lt hlt => decide_eq_true_eq.mp (List.all_eq_true.mp hs lt hlt)) rfl
       | resolve v iL iR c =>
           dsimp only [DAGResolutionWidthSize.ParityExtendedStep.isValid] at hs
           cases hiL : prev[iL]? with
@@ -1961,27 +1991,15 @@ private def simF2Step {n : Nat} {cnf : PigeonholeTreeResolution.CNF n}
                                   some r1.1.2.2 := by
                                 obtain ⟨ex2, hex2⟩ := r2.2.1
                                 rw [hex2]; exact f2PCRun_mono_get _ ex2 _ _ r1.2.2.1
-                              have hlt1 : r1.1.2.1 < (f2PCRun [] r2.1.1.steps).length := by
-                                dsimp only [polyGet] at hr1_2
-                                exact (List.getElem?_eq_some_iff.mp hr1_2).1
-                              have hlt2 : r2.1.2.1 < (f2PCRun [] r2.1.1.steps).length := by
-                                have h2g := r2.2.2.1; dsimp only [polyGet] at h2g
-                                exact (List.getElem?_eq_some_iff.mp h2g).1
                               have hadd_poly := poly_add_eq (f2PCRun [] r2.1.1.steps)
                                 r1.1.2.1 r2.1.2.1 r1.1.2.2 r2.1.2.2 hr1_2 r2.2.2.1
                               let r3 := r2.1.1.push (.add r1.1.2.1 r2.1.2.1)
-                                (by dsimp only [F2PCStep.isValid]; simp [hlt1, hlt2])
+                                (add_isValid_of_lt cnf _ (polyGet_lt hr1_2) (polyGet_lt r2.2.2.1))
                                 (by
                                   rw [hadd_poly]
                                   exact Nat.le_trans (f2Poly_add_deg_le _ _)
                                     (Nat.le_trans (Nat.max_le.mpr ⟨r1.2.2.2.1, r2.2.2.2.1⟩)
                                       (Nat.le_trans (Nat.le_succ n) (Nat.le_max_right _ _))))
-                              have hex : ∃ ex, r3.1.1.steps = st.builder.steps ++ ex := by
-                                obtain ⟨ex1, hex1⟩ := r1.2.1
-                                obtain ⟨ex2, hex2⟩ := r2.2.1
-                                obtain ⟨ex3, hex3⟩ := r3.2.1
-                                exact ⟨ex1 ++ ex2 ++ ex3,
-                                  by rw [hex3, hex2, hex1]; simp only [List.append_assoc]⟩
                               have hr3_get : polyGet (f2PCRun [] r3.1.1.steps) r3.1.2 =
                                   some (F2Poly.add r1.1.2.2 r2.1.2.2) := by
                                 rw [← hadd_poly]; exact r3.2.2
@@ -1989,7 +2007,8 @@ private def simF2Step {n : Nat} {cnf : PigeonholeTreeResolution.CNF n}
                                 Nat.le_trans (f2Poly_add_deg_le _ _)
                                   (Nat.max_le.mpr ⟨r1.2.2.2.1, r2.2.2.2.1⟩)
                               exact simF2Extend st (.clauseStep (.resolve v iL iR c))
-                                r3.1.1 r3.1.2 (F2Poly.add r1.1.2.2 r2.1.2.2) hex hr3_get hadd_deg
+                                r3.1.1 r3.1.2 (F2Poly.add r1.1.2.2 r2.1.2.2)
+                                (ex_steps_trans r1.2.1 (ex_steps_trans r2.2.1 r3.2.1)) hr3_get hadd_deg
                                 fun a => by
                                   rw [f2Poly_add_eval, r1.2.2.2.2 a, r2.2.2.2.2 a,
                                     pL.2.2.2 a, pR.2.2.2 a]
@@ -1997,81 +2016,16 @@ private def simF2Step {n : Nat} {cnf : PigeonholeTreeResolution.CNF n}
                                     DAGResolutionWidthSize.ParityExtendedStep.line,
                                     DAGResolutionWidthSize.DAGResStep.clause]
                                   cases hc_ev : PigeonholeTreeResolution.Clause.eval c a with
-                                  | true => simp
+                                  | true => simp only [Bool.not_true, Bool.and_false, Bool.xor_self]
                                   | false =>
-                                      have hcL_ev : PigeonholeTreeResolution.Clause.eval cL a =
-                                          a v := by
-                                        cases hav : a v with
-                                        | true =>
-                                            dsimp only [PigeonholeTreeResolution.Clause.eval]
-                                            exact List.any_eq_true.mpr
-                                              ⟨⟨v, true⟩, hL, by simp [Lit.eval, hav]⟩
-                                        | false =>
-                                            rw [Bool.eq_false_iff]; intro ht
-                                            dsimp only [PigeonholeTreeResolution.Clause.eval] at ht
-                                            obtain ⟨lt, hlt, hlt_ev⟩ := List.any_eq_true.mp ht
-                                            rcases hs.1.2 lt hlt with rfl | hlc
-                                            · simp [Lit.eval, hav] at hlt_ev
-                                            · have hexc : PigeonholeTreeResolution.Clause.eval c a =
-                                                  true := List.any_eq_true.mpr ⟨lt, hlc, hlt_ev⟩
-                                              rw [hexc] at hc_ev; cases hc_ev
-                                      have hcR_ev : PigeonholeTreeResolution.Clause.eval cR a =
-                                          !(a v) := by
-                                        cases hav : a v with
-                                        | false =>
-                                            dsimp only [PigeonholeTreeResolution.Clause.eval]
-                                            exact List.any_eq_true.mpr
-                                              ⟨⟨v, false⟩, hR, by simp [Lit.eval, hav]⟩
-                                        | true =>
-                                            change PigeonholeTreeResolution.Clause.eval cR a = false
-                                            rw [Bool.eq_false_iff]; intro ht
-                                            dsimp only [PigeonholeTreeResolution.Clause.eval] at ht
-                                            obtain ⟨lt, hlt, hlt_ev⟩ := List.any_eq_true.mp ht
-                                            rcases hs.2 lt hlt with rfl | hlc
-                                            · simp [Lit.eval, hav] at hlt_ev
-                                            · have hexc : PigeonholeTreeResolution.Clause.eval c a =
-                                                  true := List.any_eq_true.mpr ⟨lt, hlc, hlt_ev⟩
-                                              rw [hexc] at hc_ev; cases hc_ev
-                                      rw [hcL_ev, hcR_ev]
+                                      rw [clause_resolve_pivot_eval hs.1.2 hL hc_ev,
+                                        clause_resolve_pivot_eval hs.2 hR hc_ev]
+                                      simp only [Lit.eval, Bool.not_false, Bool.and_true]
                                       cases a v <;> rfl
-                            · let pR := simF2Lookup st iR (.inl cR) hiR
-                              let r := emitMulClauseNeg c st.builder pR.1.1 pR.1.2 pR.2.1 pR.2.2.1
-                                (Nat.le_max_right _ _)
-                              exact simF2Extend st (.clauseStep (.resolve v iL iR c))
-                                r.1.1 r.1.2.1 r.1.2.2 r.2.1 r.2.2.1 r.2.2.2.1 fun a => by
-                                  rw [r.2.2.2.2 a, pR.2.2.2 a]
-                                  dsimp only [simF2LineEval,
-                                    DAGResolutionWidthSize.ParityExtendedStep.line,
-                                    DAGResolutionWidthSize.DAGResStep.clause]
-                                  cases hcR : PigeonholeTreeResolution.Clause.eval cR a with
-                                  | false => simp
-                                  | true =>
-                                      dsimp only [PigeonholeTreeResolution.Clause.eval] at hcR ⊢
-                                      obtain ⟨lt, hlt, hlt_ev⟩ := List.any_eq_true.mp hcR
-                                      rcases hs.2 lt hlt with rfl | hlc
-                                      · exact absurd hlt hR
-                                      · have hce : c.any (fun l => l.eval a) = true :=
-                                          List.any_eq_true.mpr ⟨lt, hlc, hlt_ev⟩
-                                        rw [hce]; rfl
-                          · let pL := simF2Lookup st iL (.inl cL) hiL
-                            let r := emitMulClauseNeg c st.builder pL.1.1 pL.1.2 pL.2.1 pL.2.2.1
-                              (Nat.le_max_right _ _)
-                            exact simF2Extend st (.clauseStep (.resolve v iL iR c))
-                              r.1.1 r.1.2.1 r.1.2.2 r.2.1 r.2.2.1 r.2.2.2.1 fun a => by
-                                rw [r.2.2.2.2 a, pL.2.2.2 a]
-                                dsimp only [simF2LineEval,
-                                  DAGResolutionWidthSize.ParityExtendedStep.line,
-                                  DAGResolutionWidthSize.DAGResStep.clause]
-                                cases hcL : PigeonholeTreeResolution.Clause.eval cL a with
-                                | false => simp
-                                | true =>
-                                    dsimp only [PigeonholeTreeResolution.Clause.eval] at hcL ⊢
-                                    obtain ⟨lt, hlt, hlt_ev⟩ := List.any_eq_true.mp hcL
-                                    rcases hs.1.2 lt hlt with rfl | hlc
-                                    · exact absurd hlt hL
-                                    · have hce : c.any (fun l => l.eval a) = true :=
-                                        List.any_eq_true.mpr ⟨lt, hlc, hlt_ev⟩
-                                      rw [hce]; rfl
+                            · exact simF2ClauseTransfer st (.clauseStep (.resolve v iL iR c)) iR cR c hiR
+                                (fun lt hlt => (hs.2 lt hlt).resolve_left (fun h => hR (h ▸ hlt))) rfl
+                          · exact simF2ClauseTransfer st (.clauseStep (.resolve v iL iR c)) iL cL c hiL
+                              (fun lt hlt => (hs.1.2 lt hlt).resolve_left (fun h => hL (h ▸ hlt))) rfl
   | parityFromCNF vs rhs =>
       dsimp only [DAGResolutionWidthSize.ParityExtendedStep.isValid] at hs
       have hvs_len : vs.length ≤ maxCNFClauseLen cnf := parityCNF_len_le_maxCNFClauseLen hs
@@ -2084,11 +2038,8 @@ private def simF2Step {n : Nat} {cnf : PigeonholeTreeResolution.CNF n}
              (Nat.le_trans hvs_len (Nat.le_max_left _ _))⟩
       let r2 := emitF2Canonical r1.1.1 r1.1.2.1 r1.1.2.2 r1.2.2.1
         (Nat.le_trans (Nat.le_succ n) (Nat.le_max_right _ _))
-      have hex : ∃ ex, r2.1.1.steps = st.builder.steps ++ ex := by
-        obtain ⟨ex1, hex1⟩ := r1.2.1; obtain ⟨ex2, hex2⟩ := r2.2.1
-        exact ⟨ex1 ++ ex2, by rw [hex2, hex1, List.append_assoc]⟩
-      exact simF2Extend st (.parityFromCNF vs rhs) r2.1.1 r2.1.2.1 r2.1.2.2 hex
-        r2.2.2.1 r2.2.2.2.2.1 fun a => by
+      exact simF2Extend st (.parityFromCNF vs rhs) r2.1.1 r2.1.2.1 r2.1.2.2
+        (ex_steps_trans r1.2.1 r2.2.1) r2.2.2.1 r2.2.2.2.2.1 fun a => by
           rw [r2.2.2.2.2.2 a, r1.2.2.2 a, z.2.2.2 a, Bool.false_xor,
             parityClausesAux_poly_eval a vs rhs]
           dsimp only [simF2LineEval, DAGResolutionWidthSize.ParityExtendedStep.line,
@@ -2112,19 +2063,13 @@ private def simF2Step {n : Nat} {cnf : PigeonholeTreeResolution.CNF n}
                       simp only [Bool.and_eq_true, decide_eq_true_eq] at hs
                       let p1 := simF2Lookup st i (.inr e1) hi
                       let p2 := simF2Lookup st j (.inr e2) hj
-                      have hlt1 : p1.1.1 < (f2PCRun [] st.builder.steps).length := by
-                        have h1g := p1.2.1; dsimp only [polyGet] at h1g
-                        exact (List.getElem?_eq_some_iff.mp h1g).1
-                      have hlt2 : p2.1.1 < (f2PCRun [] st.builder.steps).length := by
-                        have h2g := p2.2.1; dsimp only [polyGet] at h2g
-                        exact (List.getElem?_eq_some_iff.mp h2g).1
                       have hadd_poly := poly_add_eq (f2PCRun [] st.builder.steps) p1.1.1 p2.1.1
                         p1.1.2 p2.1.2 p1.2.1 p2.2.1
                       have hadd_deg : (F2Poly.add p1.1.2 p2.1.2).deg ≤ n :=
                         Nat.le_trans (f2Poly_add_deg_le _ _)
                           (Nat.max_le.mpr ⟨p1.2.2.1, p2.2.2.1⟩)
                       let r := st.builder.push (.add p1.1.1 p2.1.1)
-                        (by dsimp only [F2PCStep.isValid]; simp [hlt1, hlt2])
+                        (add_isValid_of_lt cnf _ (polyGet_lt p1.2.1) (polyGet_lt p2.2.1))
                         (by
                           rw [hadd_poly]
                           exact Nat.le_trans hadd_deg
@@ -2218,13 +2163,10 @@ theorem resXor_embeds_in_f2PC {n : Nat} {cnf : PigeonholeTreeResolution.CNF n}
       (Nat.le_trans (length_le_maxCNFClauseLen hc₀) (Nat.le_max_left _ _))
   let b0 := F2PCBuilder.empty cnf maxDeg
   let r1 := b0.push (.axiomClause c₀) (decide_eq_true hc₀) hc₀_deg
-  have hr1_lt : r1.1.2 < (f2PCRun [] r1.1.1.steps).length := by
-    have h1g := r1.2.2; dsimp only [polyGet] at h1g
-    exact (List.getElem?_eq_some_iff.mp h1g).1
   have ha_poly := poly_add_eq (f2PCRun [] r1.1.1.steps) r1.1.2 r1.1.2
     (clauseToF2Poly c₀) (clauseToF2Poly c₀) r1.2.2 r1.2.2
   let r2 := r1.1.1.push (.add r1.1.2 r1.1.2)
-    (by dsimp only [F2PCStep.isValid]; simp [hr1_lt])
+    (add_isValid_of_lt cnf _ (polyGet_lt r1.2.2) (polyGet_lt r1.2.2))
     (by
       rw [ha_poly]
       exact Nat.le_trans (f2Poly_add_deg_le _ _) (Nat.max_le.mpr ⟨hc₀_deg, hc₀_deg⟩))
@@ -2260,16 +2202,15 @@ theorem resXor_embeds_in_f2PC {n : Nat} {cnf : PigeonholeTreeResolution.CNF n}
     rw [rFin.2.2.2.1]
     exact canonical_eval_true_eq_const pBot.1.2 fun a => by
       rw [pBot.2.2.2 a]; rfl
+  have hsteps_len : rFin.1.1.steps.length = stAll.builder.steps.length + 1 :=
+    emitF2Canonical_steps_len _ _ _ _ _
   have hne : rFin.1.1.steps ≠ [] := by
     intro hnil
-    have hl : rFin.1.1.steps.length = stAll.builder.steps.length + 1 := by
-      dsimp only [rFin, emitF2Canonical, F2PCBuilder.push]; simp
-    rw [hnil] at hl; simp at hl
+    rw [hnil, List.length_nil] at hsteps_len
+    exact Nat.succ_ne_zero _ hsteps_len.symm
   have hlast_one : (f2PCRun [] rFin.1.1.steps).getD (rFin.1.1.steps.length - 1) [] = [[]] := by
     have hstep_len : rFin.1.1.steps.length - 1 = (f2PCRun [] stAll.builder.steps).length := by
-      have hl : rFin.1.1.steps.length = stAll.builder.steps.length + 1 := by
-        dsimp only [rFin, emitF2Canonical, F2PCBuilder.push]; simp
-      rw [hl, f2PCRun_length, List.length_nil, Nat.zero_add]; omega
+      rw [hsteps_len, Nat.add_sub_cancel, f2PCRun_length, List.length_nil, Nat.zero_add]
     have hidx_eq : rFin.1.2.1 = (f2PCRun [] stAll.builder.steps).length := rfl
     have hget := rFin.2.2.1
     dsimp only [polyGet] at hget
