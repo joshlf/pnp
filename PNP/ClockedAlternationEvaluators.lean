@@ -262,7 +262,8 @@ private theorem sbGetNth_loop {k : Nat} {rList rIdx rOut scr rFlag : Fin k}
                   · sb_rw
           simp only [List.length_nil, h0, ↓reduceIte, heq]
           refine sb_weaken (b₁ := 4) (sb_loop_exit ?_) (by omega)
-          simpa [hf] using sb_ifPop_empty hi (sb_ifPop_empty hx (sb_seq1 (sb_push rFlag true s0) (sb_ret (0 : Fin 2) _)))
+          simpa [hf] using sb_ifPop_empty hi
+            (sb_ifPop_empty hx (sb_seq1 (sb_push rFlag true s0) (sb_ret (0 : Fin 2) _)))
       | cons b tl =>
           have hlt : ([] : Word).length < (b :: tl).length := by simp
           have heq : sbUpd (sbUpd (sbUpd (sbUpd s0 rIdx []) rList ((b :: tl).drop 0)) rOut
@@ -279,31 +280,25 @@ private theorem sbGetNth_loop {k : Nat} {rList rIdx rOut scr rFlag : Fin k}
                   · rw [hix]; sb_rw; exact hi.symm
                   · sb_rw
           simp only [List.length_nil, heq]
+          have hrest (b' : Bool) (hx' : s0 rList = b' :: tl) :
+              sbUpd (sbUpd s0 rList tl) rList (b' :: sbUpd s0 rList tl rList) = s0 := by
+            funext i; by_cases hl : i = rList
+            · rw [hl]; sb_rw; exact hx'.symm
+            · sb_rw
           cases b
-          · have hrest : sbUpd (sbUpd s0 rList tl) rList (false :: sbUpd s0 rList tl rList) = s0 := by
-              funext i; by_cases hl : i = rList
-              · rw [hl]; sb_rw; exact hx.symm
-              · sb_rw
-            have hout : sbUpd (sbUpd (sbUpd s0 rList tl) rList (false :: sbUpd s0 rList tl rList))
+          · refine sb_weaken (b₁ := 5) (sb_loop_exit ?_) (by omega)
+            rw [← show sbUpd (sbUpd (sbUpd s0 rList tl) rList (false :: sbUpd s0 rList tl rList))
                 rOut (false :: sbUpd (sbUpd s0 rList tl) rList (false :: sbUpd s0 rList tl rList) rOut) =
-                sbUpd s0 rOut (false :: s0 rOut) := by rw [hrest]
-            refine sb_weaken (b₁ := 5) (sb_loop_exit ?_) (by omega)
-            rw [← hout]
+                sbUpd s0 rOut (false :: s0 rOut) by rw [hrest false hx]]
             exact sb_ifPop_empty hi (sb_ifPop_false hx
               (sb_seq1 (sb_push rList false (sbUpd s0 rList tl))
                 (sb_seq1 (sb_push rOut false _) (sb_ret (0 : Fin 2) _))))
-          · have hrest : sbUpd (sbUpd s0 rList tl) rList (true :: sbUpd s0 rList tl rList) = s0 := by
-              funext i; by_cases hl : i = rList
-              · rw [hl]; sb_rw; exact hx.symm
-              · sb_rw
-            have hout : sbUpd (sbUpd (sbUpd s0 rList tl) rList (true :: sbUpd s0 rList tl rList))
+          · refine sb_weaken (b₁ := 5) (sb_loop_exit ?_) (by omega)
+            rw [← show sbUpd (sbUpd (sbUpd s0 rList tl) rList (true :: sbUpd s0 rList tl rList))
                 rOut (true :: sbUpd (sbUpd s0 rList tl) rList (true :: sbUpd s0 rList tl rList) rOut) =
-                sbUpd s0 rOut (true :: s0 rOut) := by rw [hrest]
-            refine sb_weaken (b₁ := 5) (sb_loop_exit ?_) (by omega)
-            rw [← hout]
+                sbUpd s0 rOut (true :: s0 rOut) by rw [hrest true hx]]
             exact sb_ifPop_empty hi (sb_ifPop_true hx
-              (sb_seq1 (sb_push rList true (sbUpd s0 rList tl))
-                (sb_seq1 (sb_push rOut true _) (sb_ret (0 : Fin 2) _))))
+              (sb_seq1 (sb_push rList true (sbUpd s0 rList tl)) (sb_seq1 (sb_push rOut true _) (sb_ret (0 : Fin 2) _))))
   | cons ci tidx ih =>
       intro xs rev s0 hi hx hr hf
       cases xs with
@@ -895,6 +890,63 @@ private def sbSatTok (k : Nat) (rXs rW rTok rI rOut rScr rFlag : Fin k) : StackB
       (sbIfPop rXs fail (sbRetLit k rTok true true) (sbIfPop rXs fail fail varBranch))
   sbSeq1 (.loop body) (sbIfPop rFlag (sbRet 0) (sbRet 1) (sbRet 1))
 
+private theorem satTok_step2_bound {w k : Nat} :
+    5 + ((9 * k + 3 * w + 32) * k + 2) ≤ (9 * (k + 2) + 3 * w + 32) * (k + 2) + 2 := by
+  have h1 := Nat.mul_le_mul_right k (by omega : 9 * k + 3 * w + 32 ≤ 9 * (k + 2) + 3 * w + 32)
+  rw [Nat.mul_add]; omega
+
+private theorem satTok_var_bound {idx tl w n : Nat} (hle : idx + tl + 3 ≤ n) :
+    9 * idx + 3 * w + 28 + ((9 * tl + 3 * w + 32) * tl + 2) ≤
+      (9 * n + 3 * w + 32) * n + 2 := by
+  have h1 : (9 * tl + 3 * w + 32) * tl ≤ (9 * n + 3 * w + 32) * tl :=
+    Nat.mul_le_mul_right tl (by omega)
+  have h2 : 9 * idx + 3 * w + 28 ≤ (9 * n + 3 * w + 32) * 3 := by omega
+  have h3 : (9 * n + 3 * w + 32) * (tl + 3) ≤ (9 * n + 3 * w + 32) * n :=
+    Nat.mul_le_mul_left _ (by omega)
+  rw [Nat.mul_add] at h3; omega
+
+private theorem mul_le_sq2 {a b P : Nat} (ha : a ≤ P) (hb : b ≤ P) :
+    (a + 1) * (b + 1) ≤ (P + 2) ^ 2 :=
+  (Nat.mul_le_mul (by omega) (by omega)).trans (Nat.pow_two (P + 2)).symm.le
+
+private theorem mul_raw_le_sq2 {a b P : Nat} (ha : a ≤ P) (hb : b ≤ P) : a * b ≤ (P + 2) ^ 2 :=
+  (Nat.mul_le_mul (by omega) (by omega)).trans (Nat.pow_two (P + 2)).symm.le
+
+private theorem lin_le_sq2 (P : Nat) : P + 4 ≤ (P + 2) ^ 2 := by
+  have h : 2 * (P + 2) ≤ (P + 2) ^ 2 :=
+    (Nat.mul_le_mul_right (P + 2) (by omega)).trans (Nat.pow_two (P + 2)).symm.le
+  omega
+
+private theorem checkPow2_budget {u L t : Nat} (ht : t ≤ 2 * L + 8) :
+    (u + 1) * (7 * L + 13) + t ≤ (u + 1) * (9 * L + 24) := by
+  have h1 : 2 * L + 8 ≤ (u + 1) * (2 * L + 11) :=
+    le_trans (by omega) (Nat.le_mul_of_pos_left _ (Nat.succ_pos _))
+  have h2 : (u + 1) * (7 * L + 13) + (u + 1) * (2 * L + 11) = (u + 1) * (9 * L + 24) := by
+    rw [← Nat.mul_add]; congr 1; omega
+  omega
+
+private theorem checkPow2_fail_budget {u L : Nat} :
+    (u + 1) * (7 * L + 13) + (2 * u + 8) ≤ (u + 1) * (9 * L + 24) := by
+  have h1 : 2 * u + 8 ≤ (u + 1) * (2 * L + 11) := by
+    have h := Nat.mul_le_mul_left (u + 1) (by omega : 8 ≤ 2 * L + 11)
+    rw [Nat.add_mul, Nat.one_mul] at h; omega
+  have h2 : (u + 1) * (7 * L + 13) + (u + 1) * (2 * L + 11) = (u + 1) * (9 * L + 24) := by
+    rw [← Nat.mul_add]; congr 1; omega
+  omega
+
+private theorem evalTableCore_final_bound {z T : Nat} :
+    (z + 1) * (44 * T + 2 * z + 48) + 8 * T ≤ 56 * (z + 1) * (T + 1) + 2 * (z + 1) ^ 2 := by
+  have h0 : 8 * T ≤ (z + 1) * (8 * T) := Nat.le_mul_of_pos_left _ (Nat.succ_pos _)
+  have h1 : (z + 1) * (44 * T + 8 * T + 48) ≤ (z + 1) * (56 * (T + 1)) := Nat.mul_le_mul_left _ (by omega)
+  have h2 : (z + 1) * (2 * z) ≤ 2 * (z + 1) ^ 2 := by
+    rw [Nat.pow_two, Nat.mul_left_comm 2 (z + 1)]
+    exact Nat.mul_le_mul_left (z + 1) (Nat.mul_le_mul_left 2 (by omega))
+  have h3 : (z + 1) * (56 * (T + 1)) = 56 * (z + 1) * (T + 1) := by rw [Nat.mul_left_comm, Nat.mul_assoc]
+  rw [Nat.mul_add, Nat.mul_add] at h1; rw [Nat.mul_add, Nat.mul_add]; omega
+
+private theorem fne {k : Nat} {a b : Fin k} (h : (a == b) = false := by rfl) : a ≠ b := by
+  intro heq; subst heq; exact Bool.noConfusion (h.symm.trans (beq_self_eq_true a))
+
 private theorem sb_satTok {k : Nat} {rXs rW rTok rI rOut rScr rFlag : Fin k}
     (h12 : rXs ≠ rW) (h13 : rXs ≠ rTok) (h14 : rXs ≠ rI) (h15 : rXs ≠ rOut) (h16 : rXs ≠ rScr) (h17 : rXs ≠ rFlag)
     (h23 : rW ≠ rTok) (h24 : rW ≠ rI) (h25 : rW ≠ rOut) (h26 : rW ≠ rScr) (h27 : rW ≠ rFlag)
@@ -932,34 +984,31 @@ private theorem sb_satTok {k : Nat} {rXs rW rTok rI rOut rScr rFlag : Fin k}
       | none =>
           ∃ st', SB (.loop body) s0 0 st'
             ((9 * xs.length + 3 * (s0 rW).length + 32) * xs.length + 2) ∧ ∃ tl, st' rFlag = true :: tl := by
+    have hnil : ∀ (revTok : Word) (s0 : SBState k), s0 rXs = [] → s0 rTok = revTok →
+        match lexSatTokens (s0 rW).length [] with
+        | some ts => SB (.loop body) s0 0
+            (sbUpd (sbUpd s0 rXs []) rTok (ts.reverse.flatMap (satTokBits (s0 rW)) ++ revTok)) 2
+        | none => ∃ st', SB (.loop body) s0 0 st' 2 ∧ ∃ tl, st' rFlag = true :: tl := by
+      intro revTok s0 hxs htok
+      have heq : s0 = sbUpd (sbUpd s0 rXs []) rTok
+          (([] : List SatToken).reverse.flatMap (satTokBits (s0 rW)) ++ revTok) := by
+        funext i; by_cases ht : i = rTok
+        · rw [ht]; sb_rw; exact htok
+        · by_cases hx : i = rXs
+          · rw [hx]; sb_rw; exact hxs
+          · sb_rw
+      rw [lexSatTokens_nil]; dsimp only; rw [← heq]
+      exact sb_loop_exit (sb_ifPop_empty hxs (sb_ret (0 : Fin 2) s0))
     intro N; induction N with
     | zero =>
         intro xs revTok s0 hlen hxs htok _ _ _ _
         cases xs with
-        | nil =>
-            have heq : s0 = sbUpd (sbUpd s0 rXs []) rTok (([] : List SatToken).reverse.flatMap (satTokBits (s0 rW)) ++ revTok) := by
-              funext i; by_cases ht : i = rTok
-              · rw [ht]; sb_rw; exact htok
-              · by_cases hx : i = rXs
-                · rw [hx]; sb_rw; exact hxs
-                · sb_rw
-            rw [lexSatTokens_nil]; dsimp only
-            rw [← heq]
-            exact sb_weaken (sb_loop_exit (sb_ifPop_empty hxs (sb_ret (0 : Fin 2) s0))) (by omega)
+        | nil => exact hnil revTok s0 hxs htok
         | cons _ _ => simp at hlen
     | succ N ih =>
         intro xs revTok s0 hlen hxs htok hsi hso hssc hsf
         cases xs with
-        | nil =>
-            have heq : s0 = sbUpd (sbUpd s0 rXs []) rTok (([] : List SatToken).reverse.flatMap (satTokBits (s0 rW)) ++ revTok) := by
-              funext i; by_cases ht : i = rTok
-              · rw [ht]; sb_rw; exact htok
-              · by_cases hx : i = rXs
-                · rw [hx]; sb_rw; exact hxs
-                · sb_rw
-            rw [lexSatTokens_nil]; dsimp only
-            rw [← heq]
-            exact sb_weaken (sb_loop_exit (sb_ifPop_empty hxs (sb_ret (0 : Fin 2) s0))) (by omega)
+        | nil => exact hnil revTok s0 hxs htok
         | cons b0 rest0 =>
             let s1 := sbUpd s0 rXs rest0
             cases rest0 with
@@ -976,8 +1025,8 @@ private theorem sb_satTok {k : Nat} {rXs rW rTok rI rOut rScr rFlag : Fin k}
                   cases b0
                   · exact sb_loop_exit (sb_ifPop_false hxs (sb_ifPop_empty (by sb_rw) efail))
                   · exact sb_loop_exit (sb_ifPop_true hxs (sb_ifPop_empty (by sb_rw) efail))
-                exact ⟨sf, sb_weaken hloop_ex (by simp only [List.length_cons, List.length_nil]; nlinarith),
-                  [], by simp [sf]⟩
+                exact ⟨sf, sb_weaken hloop_ex (by simp only [List.length_cons, List.length_nil]; omega),
+                  [], by dsimp only [sf]; sb_rw⟩
             | cons b1 rest1 =>
                 let s2 := sbUpd s1 rXs rest1
                 have hs2_eq : s2 = sbUpd s0 rXs rest1 := by dsimp only [s2, s1]; rw [sbUpd_upd]
@@ -991,7 +1040,8 @@ private theorem sb_satTok {k : Nat} {rXs rW rTok rI rOut rScr rFlag : Fin k}
                           ((9 * (b0 :: b1 :: rest1).length + 3 * (s0 rW).length + 32) * (b0 :: b1 :: rest1).length + 2)
                     | none =>
                         ∃ st', SB (.loop body) s0 0 st'
-                          ((9 * (b0 :: b1 :: rest1).length + 3 * (s0 rW).length + 32) * (b0 :: b1 :: rest1).length + 2) ∧
+                          ((9 * (b0 :: b1 :: rest1).length + 3 * (s0 rW).length + 32) *
+                            (b0 :: b1 :: rest1).length + 2) ∧
                           ∃ tl, st' rFlag = true :: tl := by
                   intro tok hlex1 hstep
                   let s3 := sbUpd s2 rTok (satTokBits (s0 rW) tok ++ revTok)
@@ -1011,21 +1061,22 @@ private theorem sb_satTok {k : Nat} {rXs rW rTok rI rOut rScr rFlag : Fin k}
                       simp only [hl, Option.map_none] at hih ⊢
                       obtain ⟨st', hst', hfl'⟩ := hih
                       refine ⟨st', sb_weaken (sb_loop_step hstep hst') ?_, hfl'⟩
-                      simp only [List.length_cons]
-                      nlinarith
+                      simp only [List.length_cons]; exact satTok_step2_bound
                   | some ts =>
                       simp only [hl, Option.map_some] at hih ⊢
-                      have heq_f : sbUpd (sbUpd s3 rXs []) rTok (ts.reverse.flatMap (satTokBits (s0 rW)) ++ (satTokBits (s0 rW) tok ++ revTok)) =
-                          sbUpd (sbUpd s0 rXs []) rTok ((tok :: ts).reverse.flatMap (satTokBits (s0 rW)) ++ revTok) := by
+                      have heq_f : sbUpd (sbUpd s3 rXs []) rTok
+                          (ts.reverse.flatMap (satTokBits (s0 rW)) ++ (satTokBits (s0 rW) tok ++ revTok)) =
+                          sbUpd (sbUpd s0 rXs []) rTok
+                            ((tok :: ts).reverse.flatMap (satTokBits (s0 rW)) ++ revTok) := by
                         funext i; by_cases ht : i = rTok
-                        · rw [ht]; sb_rw; simp only [List.reverse_cons, List.flatMap_append, List.flatMap_cons, List.flatMap_nil, List.append_nil, List.append_assoc]
+                        · rw [ht]; sb_rw; simp only [List.reverse_cons, List.flatMap_append,
+                            List.flatMap_cons, List.flatMap_nil, List.append_nil, List.append_assoc]
                         · by_cases hx : i = rXs
                           · rw [hx]; sb_rw
                           · dsimp only [s3]; rw [hs2_eq]; sb_rw
                       rw [heq_f] at hih
                       refine sb_weaken (sb_loop_step hstep hih) ?_
-                      simp only [List.length_cons]
-                      nlinarith
+                      simp only [List.length_cons]; exact satTok_step2_bound
                 cases b0 with
                 | false =>
                     cases b1 with
@@ -1070,8 +1121,12 @@ private theorem sb_satTok {k : Nat} {rXs rW rTok rI rOut rScr rFlag : Fin k}
                             have efail : SB fail s2 0 sf 2 := by
                               rw [← hf_eq]; exact sb_seq1 (sb_push rFlag true s2) (sb_ret (0 : Fin 2) _)
                             have hloop_ex : SB (.loop body) s0 0 sf 5 :=
-                              sb_loop_exit (sb_ifPop_true hxs (sb_ifPop_true (by sb_rw) (sb_ifPop_empty (by sb_rw) efail)))
-                            exact ⟨sf, sb_weaken hloop_ex (by simp [List.length_cons]; nlinarith), [], by simp [sf]⟩
+                              sb_loop_exit (sb_ifPop_true hxs (sb_ifPop_true (by sb_rw)
+                                (sb_ifPop_empty (by sb_rw) efail)))
+                            exact ⟨sf, sb_weaken hloop_ex (by
+                                simp only [List.length_cons, List.length_nil]
+                                have : 2 ≤ (9 * 2 + 3 * (s0 rW).length + 32) * 2 := by omega
+                                omega), [], by dsimp only [sf]; sb_rw⟩
                         | cons b2 rest2 =>
                             let s3 := sbUpd s2 rXs rest2
                             have hs3_eq : s3 = sbUpd s0 rXs rest2 := by dsimp only [s3]; rw [hs2_eq, sbUpd_upd]
@@ -1086,14 +1141,22 @@ private theorem sb_satTok {k : Nat} {rXs rW rTok rI rOut rScr rFlag : Fin k}
                                 have efail : SB fail s3 0 sf 2 := by
                                   rw [← hf_eq]; exact sb_seq1 (sb_push rFlag true s3) (sb_ret (0 : Fin 2) _)
                                 have hloop_ex : SB (.loop body) s0 0 sf 5 :=
-                                  sb_loop_exit (sb_ifPop_true hxs (sb_ifPop_true (by sb_rw) (sb_ifPop_false (by sb_rw) efail)))
-                                exact ⟨sf, sb_weaken hloop_ex (by simp [List.length_cons]; nlinarith), [], by simp [sf]⟩
+                                  sb_loop_exit (sb_ifPop_true hxs (sb_ifPop_true (by sb_rw)
+                                    (sb_ifPop_false (by sb_rw) efail)))
+                                exact ⟨sf, sb_weaken hloop_ex (by
+                                    have hlen3 : (true :: true :: false :: rest2).length = rest2.length + 3 := rfl
+                                    rw [hlen3]
+                                    have := Nat.mul_le_mul
+                                      (by omega : 32 ≤ 9 * (rest2.length + 3) + 3 * (s0 rW).length + 32)
+                                      (by omega : 1 ≤ rest2.length + 3); omega),
+                                  [], by dsimp only [sf]; sb_rw⟩
                             | true =>
                                 have hs3_xs : s3 rXs = rest2 := by dsimp only [s3]; sb_rw
                                 have hs3_fl : s3 rFlag = [] := by rw [hs3_eq]; sb_rw; exact hsf
                                 cases hp : SATCertificate.parseUnary rest2 with
                                 | none =>
-                                    have hnone : lexSatTokens (s0 rW).length (true :: true :: true :: rest2) = none := by
+                                    have hnone :
+                                        lexSatTokens (s0 rW).length (true :: true :: true :: rest2) = none := by
                                       rw [lexSatTokens_cons]; simp [lexSatOne, hp]
                                     rw [hnone]; dsimp only
                                     obtain ⟨su, hsu, _⟩ := sb_parseUnary_none h14 h17 h47 s3
@@ -1108,17 +1171,23 @@ private theorem sb_satTok {k : Nat} {rXs rW rTok rI rOut rScr rFlag : Fin k}
                                       sb_weaken (sb_loop_exit (sb_ifPop_true hxs (sb_ifPop_true (by sb_rw)
                                         (sb_ifPop_true (by sb_rw) evb)))) (by omega)
                                     refine ⟨sf, sb_weaken hloop_ex ?_, su rFlag, by dsimp only [sf]; sb_rw⟩
-                                    simp only [List.length_cons]; nlinarith
+                                    have hlen3 : (true :: true :: true :: rest2).length = rest2.length + 3 := rfl
+                                    rw [hlen3]
+                                    have := Nat.mul_le_mul
+                                      (by omega : 4 ≤ 9 * (rest2.length + 3) + 3 * (s0 rW).length + 32)
+                                      (by omega : rest2.length + 3 ≤ rest2.length + 3); omega
                                 | some p =>
                                     obtain ⟨idx, tl⟩ := p
-                                    have hrest2_eq : rest2 = SATCertificate.unary idx ++ tl := SATCertificate.parseUnary_sound hp
+                                    have hrest2_eq : rest2 = SATCertificate.unary idx ++ tl :=
+                                      SATCertificate.parseUnary_sound hp
                                     have epu := sb_parseUnary_some h14 h17 h47 s3 (by rw [hs3_xs, hrest2_eq]) hs3_fl
                                     let s4 := sbUpd (sbUpd s3 rXs tl) rI (List.replicate idx true ++ s3 rI)
                                     have hs4_i : s4 rI = List.replicate idx true := by
                                       dsimp only [s4]; rw [hs3_eq]; sb_rw; simp [hsi]
                                     have hs4_w : s4 rW = s0 rW := by dsimp only [s4]; rw [hs3_eq]; sb_rw
                                     have hs4_xs : s4 rXs = tl := by dsimp only [s4]; rw [hs3_eq]; sb_rw
-                                    have hs4_tok : s4 rTok = revTok := by dsimp only [s4]; rw [hs3_eq]; sb_rw; exact htok
+                                    have hs4_tok : s4 rTok = revTok := by
+                                      dsimp only [s4]; rw [hs3_eq]; sb_rw; exact htok
                                     have hs4_out : s4 rOut = [] := by dsimp only [s4]; rw [hs3_eq]; sb_rw; exact hso
                                     have hs4_scr : s4 rScr = [] := by dsimp only [s4]; rw [hs3_eq]; sb_rw; exact hssc
                                     have hs4_fl : s4 rFlag = [] := by dsimp only [s4]; rw [hs3_eq]; sb_rw; exact hsf
@@ -1147,7 +1216,8 @@ private theorem sb_satTok {k : Nat} {rXs rW rTok rI rOut rScr rFlag : Fin k}
                                       have hs6_tok : s6 rTok = revTok := by rw [hs6_eq]; sb_rw; exact htok
                                       let s7 := sbUpd s6 rTok (satTokBits (s0 rW) (.var idx) ++ revTok)
                                       have hstep : SB body s0 1 s7 (9 * idx + 3 * (s0 rW).length + 28) := by
-                                        have e_lit : SB (sbIfPop rOut fail (sbRetLit k rTok false false) (sbRetLit k rTok false true))
+                                        have e_lit : SB (sbIfPop rOut fail
+                                            (sbRetLit k rTok false false) (sbRetLit k rTok false true))
                                             s5 1 s7 4 := by
                                           cases hb : bit with
                                           | false =>
@@ -1168,9 +1238,11 @@ private theorem sb_satTok {k : Nat} {rXs rW rTok rI rOut rScr rFlag : Fin k}
                                               refine sb_ifPop_true (b := 3) (B0 := fail)
                                                 (Bf := sbRetLit k rTok false false) hs5_t ?_
                                               simpa only [s7, hbits, s6, List.cons_append, List.nil_append] using er
-                                        have evb : SB varBranch s3 1 s7 (4 * idx + 5 + (5 * idx + 3 * (s0 rW).length + 15 + 4)) :=
+                                        have evb : SB varBranch s3 1 s7
+                                            (4 * idx + 5 + (5 * idx + 3 * (s0 rW).length + 15 + 4)) :=
                                           sb_seq2_0 epu (sb_seq2_0 egn e_lit)
-                                        exact sb_weaken (sb_ifPop_true hxs (sb_ifPop_true (by sb_rw) (sb_ifPop_true (by sb_rw) evb)))
+                                        exact sb_weaken (sb_ifPop_true hxs (sb_ifPop_true (by sb_rw)
+                                          (sb_ifPop_true (by sb_rw) evb)))
                                           (by omega)
                                       have hlex1 : lexSatTokens (s0 rW).length (true :: true :: true :: rest2) =
                                           (lexSatTokens (s0 rW).length tl).map (.var idx :: ·) := by
@@ -1192,13 +1264,15 @@ private theorem sb_satTok {k : Nat} {rXs rW rTok rI rOut rScr rFlag : Fin k}
                                           obtain ⟨st', hst', hfl'⟩ := hih
                                           refine ⟨st', sb_weaken (sb_loop_step hstep hst') ?_, hfl'⟩
                                           simp only [List.length_cons]
-                                          nlinarith
+                                          exact satTok_var_bound (by omega)
                                       | some ts =>
                                           simp only [hltl, Option.map_some] at hih ⊢
                                           have heq_f : sbUpd (sbUpd s7 rXs []) rTok
-                                              (ts.reverse.flatMap (satTokBits (s0 rW)) ++ (satTokBits (s0 rW) (.var idx) ++ revTok)) =
+                                              (ts.reverse.flatMap (satTokBits (s0 rW)) ++
+                                                (satTokBits (s0 rW) (.var idx) ++ revTok)) =
                                               sbUpd (sbUpd s0 rXs []) rTok
-                                                ((SatToken.var idx :: ts).reverse.flatMap (satTokBits (s0 rW)) ++ revTok) := by
+                                                ((SatToken.var idx :: ts).reverse.flatMap
+                                                  (satTokBits (s0 rW)) ++ revTok) := by
                                             funext i; by_cases ht : i = rTok
                                             · rw [ht]; sb_rw
                                               simp only [List.reverse_cons, List.flatMap_append, List.flatMap_cons,
@@ -1211,9 +1285,10 @@ private theorem sb_satTok {k : Nat} {rXs rW rTok rI rOut rScr rFlag : Fin k}
                                           rw [heq_f] at hih
                                           refine sb_weaken (sb_loop_step hstep hih) ?_
                                           simp only [List.length_cons]
-                                          nlinarith
+                                          exact satTok_var_bound (by omega)
                                     · simp only [hlt, ↓reduceIte] at egn
-                                      have hnone : lexSatTokens (s0 rW).length (true :: true :: true :: rest2) = none := by
+                                      have hnone :
+                                        lexSatTokens (s0 rW).length (true :: true :: true :: rest2) = none := by
                                         rw [lexSatTokens_cons]; simp [lexSatOne, hp, hlt]
                                       rw [hnone]; dsimp only
                                       let s5 := sbUpd s4 rI []
@@ -1223,12 +1298,19 @@ private theorem sb_satTok {k : Nat} {rXs rW rTok rI rOut rScr rFlag : Fin k}
                                         have ep := sb_push rFlag true s5
                                         rw [hs5_fl] at ep
                                         exact sb_seq1 ep (sb_ret (0 : Fin 2) sf)
-                                      have evb : SB varBranch s3 0 sf (4 * idx + 5 + (5 * idx + 3 * (s0 rW).length + 15 + 2)) :=
+                                      have evb : SB varBranch s3 0 sf
+                                          (4 * idx + 5 + (5 * idx + 3 * (s0 rW).length + 15 + 2)) :=
                                         sb_seq2_0 epu (sb_seq2_1 egn efail)
                                       have hloop_ex : SB (.loop body) s0 0 sf (9 * idx + 3 * (s0 rW).length + 25) :=
-                                        sb_weaken (sb_loop_exit (sb_ifPop_true hxs (sb_ifPop_true (by sb_rw) (sb_ifPop_true (by sb_rw) evb)))) (by omega)
-                                      refine ⟨sf, sb_weaken hloop_ex ?_, [], by simp [sf]⟩
-                                      simp only [List.length_cons]; nlinarith
+                                        sb_weaken (sb_loop_exit (sb_ifPop_true hxs (sb_ifPop_true (by sb_rw)
+                                          (sb_ifPop_true (by sb_rw) evb)))) (by omega)
+                                      refine ⟨sf, sb_weaken hloop_ex ?_, [], by dsimp only [sf]; sb_rw⟩
+                                      have hlen3 : (true :: true :: true :: rest2).length = rest2.length + 3 := rfl
+                                      rw [hlen3]
+                                      have hmul := Nat.mul_le_mul
+                                        (by omega : 9 * idx + 3 * (s0 rW).length + 32 ≤
+                                          9 * (rest2.length + 3) + 3 * (s0 rW).length + 32)
+                                        (by omega : 1 ≤ rest2.length + 3); omega
   have e_loop := hloop (st rXs).length (st rXs) (st rTok) st (Nat.le_refl _) rfl rfl hi ho hscr hfl
   cases hl : lexSatTokens (st rW).length (st rXs) with
   | none =>
@@ -1297,32 +1379,29 @@ private theorem sb_rpnEval {k : Nat} {rTok rStk rFlag : Fin k}
           SB (.loop body) s0 0 (sbUpd (sbUpd s0 rTok []) rStk res) (4 * tok.length + 2)
       | none =>
           ∃ st', SB (.loop body) s0 0 st' (4 * tok.length + 2) ∧ ∃ tl, st' rFlag = true :: tl := by
+    have hnil : ∀ (stk : Word) (s0 : SBState k), s0 rTok = [] → s0 rStk = stk →
+        match rpnEval [] stk with
+        | some res => SB (.loop body) s0 0 (sbUpd (sbUpd s0 rTok []) rStk res) 2
+        | none => ∃ st', SB (.loop body) s0 0 st' 2 ∧ ∃ tl, st' rFlag = true :: tl := by
+      intro stk s0 htok hstk
+      have heq : sbUpd (sbUpd s0 rTok []) rStk stk = s0 := by
+        funext i; by_cases hs : i = rStk
+        · rw [hs]; sb_rw; exact hstk.symm
+        · by_cases ht : i = rTok
+          · rw [ht]; sb_rw; exact htok.symm
+          · sb_rw
+      rw [rpnEval]; dsimp only; rw [heq]
+      exact sb_loop_exit (sb_ifPop_empty htok (sb_ret (0 : Fin 2) s0))
     intro N; induction N with
     | zero =>
         intro tok stk s0 hlen htok hstk _
         cases tok with
-        | nil =>
-            have heq : sbUpd (sbUpd s0 rTok []) rStk stk = s0 := by
-              funext i; by_cases hs : i = rStk
-              · rw [hs]; sb_rw; exact hstk.symm
-              · by_cases ht : i = rTok
-                · rw [ht]; sb_rw; exact htok.symm
-                · sb_rw
-            rw [rpnEval]; dsimp only; rw [heq]
-            exact sb_weaken (sb_loop_exit (sb_ifPop_empty htok (sb_ret (0 : Fin 2) s0))) (by omega)
+        | nil => exact hnil stk s0 htok hstk
         | cons _ _ => simp at hlen
     | succ N ih =>
         intro tok stk s0 hlen htok hstk hsf
         cases tok with
-        | nil =>
-            have heq : sbUpd (sbUpd s0 rTok []) rStk stk = s0 := by
-              funext i; by_cases hs : i = rStk
-              · rw [hs]; sb_rw; exact hstk.symm
-              · by_cases ht : i = rTok
-                · rw [ht]; sb_rw; exact htok.symm
-                · sb_rw
-            rw [rpnEval]; dsimp only; rw [heq]
-            exact sb_weaken (sb_loop_exit (sb_ifPop_empty htok (sb_ret (0 : Fin 2) s0))) (by omega)
+        | nil => exact hnil stk s0 htok hstk
         | cons b0 rest0 =>
             let s1 := sbUpd s0 rTok rest0
             cases rest0 with
@@ -1338,8 +1417,8 @@ private theorem sb_rpnEval {k : Nat} {rTok rStk rFlag : Fin k}
                   cases b0
                   · exact sb_loop_exit (sb_ifPop_false htok (sb_ifPop_empty (by sb_rw) efail))
                   · exact sb_loop_exit (sb_ifPop_true htok (sb_ifPop_empty (by sb_rw) efail))
-                exact ⟨sf, sb_weaken hloop_ex (by simp only [List.length_cons, List.length_nil]; nlinarith),
-                  [], by simp [sf]⟩
+                exact ⟨sf, sb_weaken hloop_ex (by simp only [List.length_cons, List.length_nil]; omega),
+                  [], by dsimp only [sf]; sb_rw⟩
             | cons b1 rest1 =>
                 let s2 := sbUpd s1 rTok rest1
                 have hs2_eq : s2 = sbUpd s0 rTok rest1 := by dsimp only [s2, s1]; rw [sbUpd_upd]
@@ -1348,8 +1427,10 @@ private theorem sb_rpnEval {k : Nat} {rTok rStk rFlag : Fin k}
                 have hs2_tok : s2 rTok = rest1 := by rw [hs2_eq]; sb_rw
                 have rec_step : ∀ (stk' : Word) (hstp : SB body s0 1 (sbUpd s2 rStk stk') 7),
                     match rpnEval rest1 stk' with
-                    | some res => SB (.loop body) s0 0 (sbUpd (sbUpd s0 rTok []) rStk res) (4 * (b0 :: b1 :: rest1).length + 2)
-                    | none => ∃ st', SB (.loop body) s0 0 st' (4 * (b0 :: b1 :: rest1).length + 2) ∧ ∃ tl, st' rFlag = true :: tl := by
+                    | some res => SB (.loop body) s0 0 (sbUpd (sbUpd s0 rTok []) rStk res)
+                        (4 * (b0 :: b1 :: rest1).length + 2)
+                    | none => ∃ st', SB (.loop body) s0 0 st' (4 * (b0 :: b1 :: rest1).length + 2) ∧
+                        ∃ tl, st' rFlag = true :: tl := by
                   intro stk' hstp
                   let s3 := sbUpd s2 rStk stk'
                   have hih := ih rest1 stk' s3 (by simp only [List.length_cons] at hlen ⊢; omega)
@@ -1435,26 +1516,33 @@ private theorem sb_rpnEval {k : Nat} {rTok rStk rFlag : Fin k}
                                   exact sb_seq1 ep (sb_ret (0 : Fin 2) sf)
                                 have hloop_ex : SB (.loop body) s0 0 sf 6 := by
                                   cases s1v
-                                  · exact sb_loop_exit (sb_ifPop_true htok (sb_ifPop_true (by sb_rw) (sb_ifPop_false hs2_stk (sb_ifPop_empty hs3_stk efail))))
-                                  · exact sb_loop_exit (sb_ifPop_true htok (sb_ifPop_true (by sb_rw) (sb_ifPop_true hs2_stk (sb_ifPop_empty hs3_stk efail))))
-                                exact ⟨sf, sb_weaken hloop_ex (by simp only [List.length_cons]; nlinarith),
-                                  [], by simp [sf]⟩
+                                  · exact sb_loop_exit (sb_ifPop_true htok (sb_ifPop_true (by sb_rw)
+                                      (sb_ifPop_false hs2_stk (sb_ifPop_empty hs3_stk efail))))
+                                  · exact sb_loop_exit (sb_ifPop_true htok (sb_ifPop_true (by sb_rw)
+                                      (sb_ifPop_true hs2_stk (sb_ifPop_empty hs3_stk efail))))
+                                exact ⟨sf, sb_weaken hloop_ex (by simp only [List.length_cons]; omega),
+                                  [], by dsimp only [sf]; sb_rw⟩
                             | cons s2v tl2 =>
                                 rw [rpnEval]
                                 let s3 := sbUpd s2 rStk (s2v :: tl2)
                                 let s4 := sbUpd s3 rStk tl2
                                 have hs3_stk : s3 rStk = s2v :: tl2 := by dsimp only [s3]; sb_rw
                                 have ep := sb_push rStk (s1v && s2v) s4
-                                have heq4 : sbUpd s4 rStk ((s1v && s2v) :: s4 rStk) = sbUpd s2 rStk ((s1v && s2v) :: tl2) := by
+                                have heq4 : sbUpd s4 rStk ((s1v && s2v) :: s4 rStk) =
+                                    sbUpd s2 rStk ((s1v && s2v) :: tl2) := by
                                   dsimp only [s4, s3]; rw [sbUpd_self, sbUpd_upd, sbUpd_upd]
                                 rw [heq4] at ep
                                 have e_fin := sb_seq1 ep (sb_ret (1 : Fin 2) _)
                                 have hstp : SB body s0 1 (sbUpd s2 rStk ((s1v && s2v) :: tl2)) 7 := by
                                   cases s1v <;> cases s2v
-                                  · exact sb_weaken (sb_ifPop_true htok (sb_ifPop_true (by sb_rw) (sb_ifPop_false hs2_stk (sb_ifPop_false hs3_stk e_fin)))) (by omega)
-                                  · exact sb_weaken (sb_ifPop_true htok (sb_ifPop_true (by sb_rw) (sb_ifPop_false hs2_stk (sb_ifPop_true hs3_stk e_fin)))) (by omega)
-                                  · exact sb_weaken (sb_ifPop_true htok (sb_ifPop_true (by sb_rw) (sb_ifPop_true hs2_stk (sb_ifPop_false hs3_stk e_fin)))) (by omega)
-                                  · exact sb_weaken (sb_ifPop_true htok (sb_ifPop_true (by sb_rw) (sb_ifPop_true hs2_stk (sb_ifPop_true hs3_stk e_fin)))) (by omega)
+                                  · exact sb_weaken (sb_ifPop_true htok (sb_ifPop_true (by sb_rw)
+                                      (sb_ifPop_false hs2_stk (sb_ifPop_false hs3_stk e_fin)))) (by omega)
+                                  · exact sb_weaken (sb_ifPop_true htok (sb_ifPop_true (by sb_rw)
+                                      (sb_ifPop_false hs2_stk (sb_ifPop_true hs3_stk e_fin)))) (by omega)
+                                  · exact sb_weaken (sb_ifPop_true htok (sb_ifPop_true (by sb_rw)
+                                      (sb_ifPop_true hs2_stk (sb_ifPop_false hs3_stk e_fin)))) (by omega)
+                                  · exact sb_weaken (sb_ifPop_true htok (sb_ifPop_true (by sb_rw)
+                                      (sb_ifPop_true hs2_stk (sb_ifPop_true hs3_stk e_fin)))) (by omega)
                                 exact rec_step ((s1v && s2v) :: tl2) hstp
   have e_loop := hloop (st rTok).length (st rTok) (st rStk) st (Nat.le_refl _) rfl rfl hfl
   cases hr : rpnEval (st rTok) (st rStk) with
@@ -1530,57 +1618,64 @@ theorem satWord_inBM_NP : InBM_NP SATCertificate.satWord := by
       ∀ pkt : Word, bmEvaluate p pkt (ct * (pkt.length + 2) ^ kt) = some (satWordPacketAns pkt) := by
     refine sb_poly (by omega : 0 < 12) sbSatWord satWordPacketAns 80 2 fun pkt => ?_
     let st0 : SBState 12 := fun i => if i.val = 0 then pkt else []
-    have hst0 : ∀ i : Fin 12, i.val ≠ 0 → st0 i = [] := fun i hi => by
-      dsimp only [st0]; exact ite_eq_right_iff.mpr fun h => absurd h hi
+    have hst0 (i : Fin 12) (hi : (i.val == 0) = false := by rfl) : st0 i = [] :=
+      ite_eq_right_iff.mpr fun h => Bool.noConfusion (hi.symm.trans (beq_iff_eq.mpr h))
     cases hunp : unpackPairProof pkt with
     | none =>
         simp only [satWordPacketAns, hunp, Bool.false_eq_true, ↓reduceIte]
-        obtain ⟨st1, hsb1, _⟩ := @sb_unpackPair_none 12 0 1 2 10 (by decide) (by decide) (by decide)
-          (by decide) (by decide) (by decide) pkt st0 rfl (hst0 1 (by decide)) (hst0 2 (by decide))
-          (hst0 10 (by decide)) hunp
-        exact ⟨st1, sb_weaken (sb_seq2_1 hsb1 (sb_ret (0 : Fin 2) st1)) (by nlinarith)⟩
+        obtain ⟨st1, hsb1, _⟩ := @sb_unpackPair_none 12 0 1 2 10 fne fne fne
+          fne fne fne pkt st0 rfl (hst0 1) (hst0 2)
+          (hst0 10) hunp
+        exact ⟨st1, sb_weaken (sb_seq2_1 hsb1 (sb_ret (0 : Fin 2) st1))
+          (by have := lin_le_sq2 pkt.length; omega)⟩
     | some p =>
         obtain ⟨x, w⟩ := p
         have hpkt_eq : pkt = pairProof x w := unpackPairProof_sound hunp
         have hlen_sum : x.length + w.length ≤ pkt.length := by
           rw [hpkt_eq]; simp only [pairProof, List.length_append, SATCertificate.unary_length]; omega
-        have e1 := @sb_unpackPair_some 12 0 1 2 10 (by decide) (by decide) (by decide)
-          (by decide) (by decide) (by decide) x w st0 hpkt_eq (hst0 1 (by decide)) (hst0 2 (by decide))
-          (hst0 10 (by decide))
+        have e1 := @sb_unpackPair_some 12 0 1 2 10 fne fne fne
+          fne fne fne x w st0 hpkt_eq (hst0 1) (hst0 2)
+          (hst0 10)
         let s1 := sbUpd (sbUpd (sbUpd st0 0 []) 1 x) 2 w
-        have hs1 : ∀ i : Fin 12, i.val ≥ 3 → s1 i = [] := by
-          intro i hi; dsimp only [s1]
+        have hs1 (i : Fin 12) (hi : Nat.ble 3 i.val = true := by rfl) : s1 i = [] := by
+          have hi' : 3 ≤ i.val := Nat.le_of_ble_eq_true hi; dsimp only [s1]
           rw [sbUpd_ne _ (Fin.ne_of_val_ne (by omega)), sbUpd_ne _ (Fin.ne_of_val_ne (by omega)),
             sbUpd_ne _ (Fin.ne_of_val_ne (by omega))]
-          exact hst0 i (by omega)
+          exact hst0 i (beq_false_of_ne (by omega))
         cases hpu : SATCertificate.parseUnary x with
         | none =>
             simp only [satWordPacketAns, hunp, hpu, Bool.false_eq_true, ↓reduceIte]
-            obtain ⟨s2, hs2, _⟩ := @sb_parseUnary_none 12 1 3 9 (by decide) (by decide) (by decide) s1
-              (by simpa [s1] using hpu) (hs1 9 (by decide))
-            have hs1_1 : (s1 1).length = x.length := by simp [s1]
+            obtain ⟨s2, hs2, _⟩ := @sb_parseUnary_none 12 1 3 9 fne fne fne s1
+              hpu (hs1 9)
             exact ⟨s2, sb_weaken (sb_seq2_0 e1 (sb_seq2_1 hs2 (sb_ret (0 : Fin 2) s2)))
-              (by simp only [← hpkt_eq, hs1_1]; nlinarith)⟩
+              (by rw [← hpkt_eq]; have : (s1 1).length = x.length := rfl
+                  have := lin_le_sq2 pkt.length; omega)⟩
         | some np =>
             obtain ⟨n, body⟩ := np
             have hx_eq : x = SATCertificate.unary n ++ body := SATCertificate.parseUnary_sound hpu
             have hlen_n_body : n + body.length ≤ x.length := by
               have := congrArg List.length hx_eq
               simp only [List.length_append, SATCertificate.unary_length] at this; omega
-            have e2 := @sb_parseUnary_some 12 1 3 9 (by decide) (by decide) (by decide) n body s1
-              (by simp [s1, hx_eq]) (hs1 9 (by decide))
+            have e2 := @sb_parseUnary_some 12 1 3 9 fne fne fne n body s1
+              hx_eq (hs1 9)
             let s2 := sbUpd (sbUpd s1 1 body) 3 (List.replicate n true ++ s1 3)
-            have e3 := @sb_pushLenOnes 12 2 4 10 (by decide) (by decide) (by decide) s2
-              (by simp [s2, hs1 10 (by decide)])
+            have e3 := @sb_pushLenOnes 12 2 4 10 fne fne fne s2 (hs1 10)
             let s3 := sbUpd s2 4 (List.replicate (s2 2).length true ++ s2 4)
-            have hs3_3 : s3 3 = List.replicate n true := by simp [s3, s2, hs1 3 (by decide)]
-            have hs3_4 : s3 4 = List.replicate w.length true := by simp [s3, s2, s1, hst0 4 (by decide)]
-            have hs2_2 : (s2 2).length = w.length := by simp [s2, s1]
+            have hs3_3 : s3 3 = List.replicate n true := by
+              dsimp only [s3, s2]; rw [sbUpd_ne _ (by decide), sbUpd_self, hs1 3, List.append_nil]
+            have hs3_4 : s3 4 = List.replicate w.length true := by
+              change List.replicate w.length true ++ st0 4 = _; rw [hst0 4, List.append_nil]
+            have hs2_2 : (s2 2).length = w.length := rfl
             have hle_w : w.length ≤ pkt.length := by omega
             have hle_b : body.length ≤ pkt.length := by omega
             have hle_n : n ≤ pkt.length := by omega
-            obtain ⟨s4, e4, hpres4⟩ := @sb_cmpWords 12 3 4 11 (by decide) (by decide) (by decide) s3
-              (by simp [s3, s2, hs1 11 (by decide)])
+            have hsq_bb := mul_raw_le_sq2 hle_b hle_b
+            have hsq_wb := mul_raw_le_sq2 hle_w hle_b
+            have hsq_nb := mul_raw_le_sq2 hle_n hle_b
+            have hsq_nw := mul_raw_le_sq2 hle_n hle_w
+            have hsq_l := lin_le_sq2 pkt.length
+            obtain ⟨s4, e4, hpres4⟩ := @sb_cmpWords 12 3 4 11 fne fne fne s3
+              (hs1 11)
             rw [hs3_3, hs3_4] at e4
             have hcmp_iff : (List.replicate n true == List.replicate w.length true) = (w.length == n) := by
               apply Bool.eq_iff_iff.mpr; simp only [beq_iff_eq]
@@ -1590,35 +1685,32 @@ theorem satWord_inBM_NP : InBM_NP SATCertificate.satWord := by
             · have hwn_b : (w.length == n) = true := beq_iff_eq.mpr hwn
               simp only [satWordPacketAns, hunp, hpu, hwn_b, ↓reduceIte]
               simp only [hwn_b, ↓reduceIte] at e4
-              have hs4_xs : s4 1 = body := by rw [hpres4 1 (by decide) (by decide) (by decide)]; simp [s3, s2]
-              have hs4_w : s4 2 = w := by rw [hpres4 2 (by decide) (by decide) (by decide)]; simp [s3, s2, s1]
-              have hs4_tok : s4 5 = [] := by rw [hpres4 5 (by decide) (by decide) (by decide)]; simp [s3, s2, hs1 5 (by decide)]
-              have hs4_stk : s4 6 = [] := by rw [hpres4 6 (by decide) (by decide) (by decide)]; simp [s3, s2, hs1 6 (by decide)]
-              have hs4_i : s4 7 = [] := by rw [hpres4 7 (by decide) (by decide) (by decide)]; simp [s3, s2, hs1 7 (by decide)]
-              have hs4_out : s4 8 = [] := by rw [hpres4 8 (by decide) (by decide) (by decide)]; simp [s3, s2, hs1 8 (by decide)]
-              have hs4_scr : s4 10 = [] := by rw [hpres4 10 (by decide) (by decide) (by decide)]; simp [s3, s2, hs1 10 (by decide)]
-              have hs4_fl : s4 9 = [] := by rw [hpres4 9 (by decide) (by decide) (by decide)]; simp [s3, s2, hs1 9 (by decide)]
-              have e5 := @sb_satTok 12 1 2 5 7 8 10 9 (by decide) (by decide) (by decide) (by decide) (by decide)
-                (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-                (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-                s4 hs4_i hs4_out hs4_scr hs4_fl
+              have hs4_xs : s4 1 = body := hpres4 1 fne fne fne
+              have hs4_w : s4 2 = w := hpres4 2 fne fne fne
+              have hs4_tok : s4 5 = [] := (hpres4 5 fne fne fne).trans (hs1 5)
+              have hs4_fl : s4 9 = [] := (hpres4 9 fne fne fne).trans (hs1 9)
+              have e5 := @sb_satTok 12 1 2 5 7 8 10 9
+                fne fne fne fne fne fne fne fne fne fne fne fne fne fne fne fne fne fne fne fne fne
+                s4 ((hpres4 7 fne fne fne).trans (hs1 7))
+                ((hpres4 8 fne fne fne).trans (hs1 8))
+                ((hpres4 10 fne fne fne).trans (hs1 10)) hs4_fl
               rw [hs4_xs, hs4_w, hs4_tok, hwn] at e5
               cases hlex : lexSatTokens n body with
               | none =>
                   simp only [hlex, Bool.false_eq_true, ↓reduceIte] at e5 ⊢
                   obtain ⟨s5, hs5⟩ := e5
-                  exact ⟨s5, sb_weaken (sb_seq2_0 e1 (sb_seq2_0 e2 (sb_seq1 e3 (sb_seq3_0 e4 (sb_seq2_1 hs5 (sb_ret (0 : Fin 2) s5))))))
-                    (by simp only [← hpkt_eq, hs2_2, List.length_replicate]; nlinarith)⟩
+                  exact ⟨s5, sb_weaken (sb_seq2_0 e1 (sb_seq2_0 e2 (sb_seq1 e3 (sb_seq3_0 e4
+                      (sb_seq2_1 hs5 (sb_ret (0 : Fin 2) s5))))))
+                    (by rw [← hpkt_eq]; simp only [hs2_2, List.length_replicate, Nat.add_mul, Nat.mul_assoc]; omega)⟩
               | some ts =>
                   simp only [hlex] at e5 ⊢
                   let s5 := sbUpd (sbUpd s4 1 []) 5 (ts.reverse.flatMap (satTokBits w))
                   have e5' : SB (sbSatTok 12 1 2 5 7 8 10 9) s4 0 s5
                       ((9 * body.length + 3 * w.length + 32) * body.length + 4) := by
                     simpa [s5, hwn] using e5
-                  obtain ⟨s6, e6⟩ := @sb_rpnEval 12 5 6 9 (by decide) (by decide) (by decide) s5
-                    (by simp [s5, hs4_fl])
-                  have hs5_tok : s5 5 = ts.reverse.flatMap (satTokBits w) := by simp [s5]
-                  have hs5_stk : s5 6 = [] := by simp [s5, hs4_stk]
+                  obtain ⟨s6, e6⟩ := @sb_rpnEval 12 5 6 9 fne fne fne s5 hs4_fl
+                  have hs5_tok : s5 5 = ts.reverse.flatMap (satTokBits w) := rfl
+                  have hs5_stk : s5 6 = [] := (hpres4 6 fne fne fne).trans (hs1 6)
                   rw [hs5_tok, hs5_stk] at e6
                   have htok_le : (ts.reverse.flatMap (satTokBits w)).length ≤ body.length := by
                     obtain ⟨hbody_eq, _⟩ := lexSatTokens_sound n body.length body ts (Nat.le_refl _) hlex
@@ -1632,21 +1724,21 @@ theorem satWord_inBM_NP : InBM_NP SATCertificate.satWord := by
                           simp only [List.flatMap_cons, List.length_append]
                           exact Nat.add_le_add h1 ih
                     calc (ts.reverse.flatMap (satTokBits w)).length
-                        = (ts.flatMap (satTokBits w)).length := by simp [List.length_flatMap, List.map_reverse, List.sum_reverse]
+                        = (ts.flatMap (satTokBits w)).length := by
+                          simp [List.length_flatMap, List.map_reverse, List.sum_reverse]
                       _ ≤ (ts.flatMap satTokenEncode).length := hsum ts
                       _ = body.length := by rw [← hbody_eq]
                   exact ⟨s6, sb_weaken (sb_seq2_0 e1 (sb_seq2_0 e2 (sb_seq1 e3 (sb_seq3_0 e4 (sb_seq2_0 e5' e6)))))
-                    (by simp only [← hpkt_eq, hs2_2, List.length_replicate]; nlinarith)⟩
+                    (by rw [← hpkt_eq]; simp only [hs2_2, List.length_replicate, Nat.add_mul, Nat.mul_assoc]; omega)⟩
             · have hwn_b : (w.length == n) = false := beq_false_of_ne hwn
               simp only [satWordPacketAns, hunp, hpu, hwn_b, Bool.false_eq_true, ↓reduceIte]
               simp only [hwn_b, Bool.false_eq_true, ↓reduceIte] at e4
-              have hs2_2' : s2 2 = w := by simp [s2, s1]
               rcases Bool.dichotomy (wordLexLt (List.replicate n true) (List.replicate w.length true)) with hl | hl <;>
                 simp only [hl, Bool.false_eq_true, ↓reduceIte] at e4
               · exact ⟨s4, sb_weaken (sb_seq2_0 e1 (sb_seq2_0 e2 (sb_seq1 e3 (sb_seq3_2 e4 (sb_ret (0 : Fin 2) s4)))))
-                  (by simp only [← hpkt_eq, hs2_2', List.length_replicate]; nlinarith)⟩
+                  (by rw [← hpkt_eq]; simp only [hs2_2, List.length_replicate]; omega)⟩
               · exact ⟨s4, sb_weaken (sb_seq2_0 e1 (sb_seq2_0 e2 (sb_seq1 e3 (sb_seq3_1 e4 (sb_ret (0 : Fin 2) s4)))))
-                  (by simp only [← hpkt_eq, hs2_2', List.length_replicate]; nlinarith)⟩
+                  (by rw [← hpkt_eq]; simp only [hs2_2, List.length_replicate]; omega)⟩
   obtain ⟨p, ct, kt, hp_ev⟩ := hp
   refine ⟨p, 1, 1, ct, kt, fun x => ?_⟩
   constructor
@@ -1825,32 +1917,30 @@ theorem sb_halveUnary {k : Nat} {rN scr rErr : Fin k}
         (if u.length % 2 = 0 then sbUpd (sbUpd s0 rN []) scr (List.replicate (u.length / 2) true ++ acc)
          else sbUpd (sbUpd (sbUpd s0 rN []) scr (List.replicate (u.length / 2) true ++ acc)) rErr [true])
         (4 * u.length + 2) := by
+    have hnil : ∀ (acc : Word) (s0 : SBState k), s0 rN = [] → s0 scr = acc →
+        SB (.loop body) s0 0 (if ([] : Word).length % 2 = 0
+          then sbUpd (sbUpd s0 rN []) scr (List.replicate (([] : Word).length / 2) true ++ acc)
+          else sbUpd (sbUpd (sbUpd s0 rN []) scr
+            (List.replicate (([] : Word).length / 2) true ++ acc)) rErr [true]) 2 := by
+      intro acc s0 hr hs
+      have heq : sbUpd (sbUpd s0 rN []) scr (List.replicate 0 true ++ acc) = s0 := by
+        funext i; by_cases hs' : i = scr
+        · rw [hs']; sb_rw; exact hs.symm
+        · by_cases hr' : i = rN
+          · rw [hr']; sb_rw; exact hr.symm
+          · sb_rw
+      simpa only [List.length_nil, Nat.zero_mod, ↓reduceIte, Nat.zero_div, heq] using
+        sb_loop_exit (sb_ifPop_empty hr (sb_ret (0 : Fin 2) s0))
     intro N; induction N with
     | zero =>
         intro u acc s0 hu hr hs _
         cases u with
-        | nil =>
-            have heq : sbUpd (sbUpd s0 rN []) scr (List.replicate 0 true ++ acc) = s0 := by
-              funext i; by_cases hs' : i = scr
-              · rw [hs']; sb_rw; exact hs.symm
-              · by_cases hr' : i = rN
-                · rw [hr']; sb_rw; exact hr.symm
-                · sb_rw
-            simpa only [List.length_nil, Nat.zero_mod, ↓reduceIte, Nat.zero_div, heq] using
-              sb_weaken (sb_loop_exit (sb_ifPop_empty hr (sb_ret (0 : Fin 2) s0))) (by omega)
+        | nil => exact hnil acc s0 hr hs
         | cons _ _ => simp at hu
     | succ N ih =>
         intro u acc s0 hu hr hs hse
         cases u with
-        | nil =>
-            have heq : sbUpd (sbUpd s0 rN []) scr (List.replicate 0 true ++ acc) = s0 := by
-              funext i; by_cases hs' : i = scr
-              · rw [hs']; sb_rw; exact hs.symm
-              · by_cases hr' : i = rN
-                · rw [hr']; sb_rw; exact hr.symm
-                · sb_rw
-            simpa only [List.length_nil, Nat.zero_mod, ↓reduceIte, Nat.zero_div, heq] using
-              sb_weaken (sb_loop_exit (sb_ifPop_empty hr (sb_ret (0 : Fin 2) s0))) (by omega)
+        | nil => exact hnil acc s0 hr hs
         | cons b0 rest =>
             let s1 := sbUpd s0 rN rest
             cases rest with
@@ -1862,7 +1952,8 @@ theorem sb_halveUnary {k : Nat} {rN scr rErr : Fin k}
                   rw [show s1 rErr = [] from by dsimp only [s1]; sb_rw; exact hse] at ep
                   exact sb_seq1 ep (sb_ret (0 : Fin 2) _)
                 have heq : sbUpd s1 rErr [true] =
-                    sbUpd (sbUpd (sbUpd s0 rN []) scr (List.replicate (([b0]).length / 2) true ++ acc)) rErr [true] := by
+                    sbUpd (sbUpd (sbUpd s0 rN []) scr
+                      (List.replicate (([b0]).length / 2) true ++ acc)) rErr [true] := by
                   funext i; by_cases he' : i = rErr
                   · rw [he']; sb_rw
                   · by_cases hs' : i = scr
@@ -1913,8 +2004,10 @@ theorem sb_halveUnary {k : Nat} {rN scr rErr : Fin k}
                   rw [heq_f] at hih
                   exact sb_weaken (sb_loop_step hstep hih) (by simp only [List.length_cons]; omega)
                 · simp only [heven, ↓reduceIte] at hih ⊢
-                  have heq_f : sbUpd (sbUpd (sbUpd s3 rN []) scr (List.replicate (tl.length / 2) true ++ true :: acc)) rErr [true] =
-                      sbUpd (sbUpd (sbUpd s0 rN []) scr (List.replicate ((b0 :: b1 :: tl).length / 2) true ++ acc)) rErr [true] := by
+                  have heq_f : sbUpd (sbUpd (sbUpd s3 rN []) scr
+                        (List.replicate (tl.length / 2) true ++ true :: acc)) rErr [true] =
+                      sbUpd (sbUpd (sbUpd s0 rN []) scr
+                        (List.replicate ((b0 :: b1 :: tl).length / 2) true ++ acc)) rErr [true] := by
                     funext i; by_cases he' : i = rErr
                     · rw [he']; sb_rw
                     · by_cases hs' : i = scr
@@ -2009,26 +2102,27 @@ theorem sb_checkPow2 {k : Nat} {rM rLen scr rErr : Fin k}
           s1 rM = [] ∧ s1 rErr = [] ∧ (s1 rLen).length = lenW.length / (2 ^ um.length)
          else (s1 rM).length ≤ um.length ∧ s1 rErr = [true] ∧ s1 rLen = []) ∧
         ∀ r, r ≠ rM → r ≠ rLen → r ≠ scr → r ≠ rErr → s1 r = s0 r := by
+    have hnil : ∀ (lenW : Word) (s0 : SBState k), s0 rM = [] → s0 rLen = lenW → s0 scr = [] → s0 rErr = [] →
+        ∃ s1, SB (.loop body) s0 0 s1 ((([] : Word).length + 1) * (7 * lenW.length + 13)) ∧ s1 scr = [] ∧
+          (if lenW.length % (2 ^ ([] : Word).length) = 0
+           then s1 rM = [] ∧ s1 rErr = [] ∧ (s1 rLen).length = lenW.length / (2 ^ ([] : Word).length)
+           else (s1 rM).length ≤ ([] : Word).length ∧ s1 rErr = [true] ∧ s1 rLen = []) ∧
+          ∀ r, r ≠ rM → r ≠ rLen → r ≠ scr → r ≠ rErr → s1 r = s0 r := by
+      intro lenW s0 hm hl hs he
+      refine ⟨s0, sb_weaken (sb_loop_exit (sb_ifPop_empty hm (sb_ret (0 : Fin 2) s0)))
+          (by simp only [List.length_nil, Nat.zero_add, Nat.one_mul]; omega), hs, ?_, fun _ _ _ _ _ => rfl⟩
+      simp only [List.length_nil, Nat.pow_zero, Nat.mod_one, ↓reduceIte, Nat.div_one]
+      exact ⟨hm, he, hl ▸ rfl⟩
     intro N; induction N with
     | zero =>
         intro um lenW s0 hu hm hl hs he
         cases um with
-        | nil =>
-            refine ⟨s0, sb_weaken (sb_loop_exit (sb_ifPop_empty hm (sb_ret (0 : Fin 2) s0)))
-                (by simp only [List.length_nil, Nat.zero_add, Nat.one_mul]; omega),
-              hs, ?_, fun _ _ _ _ _ => rfl⟩
-            simp only [List.length_nil, Nat.pow_zero, Nat.mod_one, ↓reduceIte, Nat.div_one]
-            exact ⟨hm, he, hl ▸ rfl⟩
+        | nil => exact hnil lenW s0 hm hl hs he
         | cons _ _ => simp at hu
     | succ N ih =>
         intro um lenW s0 hu hm hl hs he
         cases um with
-        | nil =>
-            refine ⟨s0, sb_weaken (sb_loop_exit (sb_ifPop_empty hm (sb_ret (0 : Fin 2) s0)))
-                (by simp only [List.length_nil, Nat.zero_add, Nat.one_mul]; omega),
-              hs, ?_, fun _ _ _ _ _ => rfl⟩
-            simp only [List.length_nil, Nat.pow_zero, Nat.mod_one, ↓reduceIte, Nat.div_one]
-            exact ⟨hm, he, hl ▸ rfl⟩
+        | nil => exact hnil lenW s0 hm hl hs he
         | cons bm um' =>
             let s1 := sbUpd s0 rM um'
             have hs1_scr : s1 scr = [] := by dsimp only [s1]; sb_rw; exact hs
@@ -2060,8 +2154,12 @@ theorem sb_checkPow2 {k : Nat} {rM rLen scr rErr : Fin k}
                 simp only [List.length_cons, Nat.pow_succ, Nat.mul_comm _ 2, Nat.div_div_eq_div_mul]
               refine ⟨sf, sb_weaken (sb_loop_step e_step hsf) ?_, hfs, ?_, fun r h1 h2 h3 h4 => ?_⟩
               · simp only [List.length_cons, List.length_replicate]
-                have hdiv_le : lenW.length / 2 ≤ lenW.length := Nat.div_le_self _ _
-                nlinarith
+                have h1 := Nat.mul_le_mul_left (um'.length + 1)
+                  (by have := Nat.div_le_self lenW.length 2; omega : 7 * (lenW.length / 2) + 13 ≤ 7 * lenW.length + 13)
+                have h2 : (um'.length + 1 + 1) * (7 * lenW.length + 13) =
+                    (um'.length + 1) * (7 * lenW.length + 13) + (7 * lenW.length + 13) := by
+                  rw [Nat.add_mul, Nat.one_mul]
+                omega
               · simp only [List.length_replicate] at hprop
                 by_cases hpow : lenW.length % 2 ^ (bm :: um').length = 0
                 · have hpow' : (lenW.length / 2) % 2 ^ um'.length = 0 := hdiv_pow.mpr hpow
@@ -2087,7 +2185,12 @@ theorem sb_checkPow2 {k : Nat} {rM rLen scr rErr : Fin k}
                 cases bm
                 · exact sb_weaken (sb_ifPop_false hm e_seq) (by omega)
                 · exact sb_weaken (sb_ifPop_true hm e_seq) (by omega)
-              refine ⟨sf, sb_weaken (sb_loop_exit e_step) (by simp only [List.length_cons]; nlinarith),
+              refine ⟨sf, sb_weaken (sb_loop_exit e_step) (by
+                  simp only [List.length_cons]
+                  have : (um'.length + 1 + 1) * (7 * lenW.length + 13) =
+                      (um'.length + 1) * (7 * lenW.length + 13) + (7 * lenW.length + 13) := by
+                    rw [Nat.add_mul, Nat.one_mul]
+                  omega),
                 by dsimp only [sf, s2, s1]; sb_rw; exact hs,
                 ?_, fun r h1 h2 h3 h4 => by dsimp only [sf, s2, s1]; sb_rw⟩
               simp only [hnotpow, ↓reduceIte]
@@ -2116,7 +2219,7 @@ theorem sb_checkPow2 {k : Nat} {rM rLen scr rErr : Fin k}
           · exact sb_ifPop_false h1len' hchk
           · exact sb_ifPop_true h1len' hchk
         exact sb_ifPop_empty h1e inner
-      refine ⟨s2, sb_weaken (sb_seq1 hs1 hpost) (by nlinarith),
+      refine ⟨s2, sb_weaken (sb_seq1 hs1 hpost) (by rw [← hpow_eq]; exact checkPow2_budget (by omega)),
         by dsimp only [s2]; sb_rw; exact h1m,
         by dsimp only [s2]; sb_rw,
         by dsimp only [s2]; sb_rw; exact h1s,
@@ -2136,7 +2239,7 @@ theorem sb_checkPow2 {k : Nat} {rM rLen scr rErr : Fin k}
       rcases h1len' : s1 rLen with _ | ⟨b0, _ | ⟨b1, tl1⟩⟩
       · have hpost : SB post s1 1 s1 3 :=
           sb_ifPop_empty h1e (sb_ifPop_empty h1len' (sb_ret (1 : Fin 2) s1))
-        refine ⟨s1, sb_weaken (sb_seq1 hs1 hpost) (by nlinarith), h1m, h1len', h1s, h1e, hpres⟩
+        refine ⟨s1, sb_weaken (sb_seq1 hs1 hpost) (by exact checkPow2_budget (by omega)), h1m, h1len', h1s, h1e, hpres⟩
       · exfalso; apply hnot1; simp [h1len']
       · let s2 := sbUpd (sbUpd s1 rLen (b1 :: tl1)) rLen tl1
         have hs2_eq : s2 = sbUpd s1 rLen tl1 := by dsimp only [s2]; rw [sbUpd_upd]
@@ -2156,7 +2259,7 @@ theorem sb_checkPow2 {k : Nat} {rM rLen scr rErr : Fin k}
             · exact sb_weaken (sb_ifPop_false h1len' e_chk) (by omega)
             · exact sb_weaken (sb_ifPop_true h1len' e_chk) (by omega)
           exact sb_weaken (sb_ifPop_empty h1e e_mid) (by omega)
-        refine ⟨s3, sb_weaken (sb_seq1 hs1 hpost) (by nlinarith),
+        refine ⟨s3, sb_weaken (sb_seq1 hs1 hpost) (by exact checkPow2_budget (by omega)),
           by rw [hs3_eq]; sb_rw; exact h1m,
           by rw [hs3_eq]; sb_rw,
           by rw [hs3_eq]; sb_rw; exact h1s,
@@ -2188,7 +2291,7 @@ theorem sb_checkPow2 {k : Nat} {rM rLen scr rErr : Fin k}
         exact sb_weaken h (by omega)
       have hpost : SB post s1 1 s5 (2 * (st rM).length + 8) :=
         sb_weaken (sb_ifPop_true h1e e_seq) (by omega)
-      refine ⟨s5, sb_weaken (sb_seq1 hs1 hpost) (by nlinarith),
+      refine ⟨s5, sb_weaken (sb_seq1 hs1 hpost) checkPow2_fail_budget,
         by rw [hs5_eq]; sb_rw,
         by rw [hs5_eq]; dsimp only [s2]; sb_rw; exact h1len,
         by rw [hs5_eq]; dsimp only [s2]; sb_rw; exact h1s,
@@ -2228,98 +2331,60 @@ private theorem sb_cmpLenCore {k : Nat} {rA rB rErr : Fin k}
           (if wa.length = wb.length then []
            else if wa.length < wb.length then [false] else [true]))
         (2 * (wa.length + wb.length) + 6) := by
+    have hwa_nil : ∀ (wb : Word) (s0 : SBState k), s0 rA = [] → s0 rB = wb → s0 rErr = [] →
+        SB (.loop body) s0 0 (sbUpd (sbUpd (sbUpd s0 rA []) rB []) rErr
+          (if ([] : Word).length = wb.length then [] else if ([] : Word).length < wb.length then [false] else [true]))
+          (2 * (([] : Word).length + wb.length) + 6) := by
+      intro wb s0 ha hb he
+      cases wb with
+      | nil =>
+          have heq : sbUpd (sbUpd (sbUpd s0 rA []) rB []) rErr [] = s0 := by
+            funext i; by_cases he' : i = rErr
+            · rw [he']; sb_rw; exact he.symm
+            · by_cases hb' : i = rB
+              · rw [hb']; sb_rw; exact hb.symm
+              · by_cases ha' : i = rA
+                · rw [ha']; sb_rw; exact ha.symm
+                · sb_rw
+          simpa only [List.length_nil, ↓reduceIte, heq] using
+            sb_weaken (sb_loop_exit (sb_ifPop_empty ha (sb_ifPop_empty hb (sb_ret (0 : Fin 2) s0)))) (by omega)
+      | cons b0 bs =>
+          let s1 := sbUpd s0 rB bs; let s2 := sbUpd s1 rB []
+          have hs2_eq : s2 = sbUpd s0 rB [] := by dsimp only [s2, s1]; rw [sbUpd_upd]
+          let s3 := sbUpd s2 rErr [false]
+          have hs3_eq : s3 = sbUpd (sbUpd (sbUpd s0 rA []) rB []) rErr [false] := by
+            funext i; by_cases he' : i = rErr
+            · rw [he']; dsimp only [s3]; sb_rw
+            · by_cases hb' : i = rB
+              · rw [hb']; dsimp only [s3]; rw [hs2_eq]; sb_rw
+              · by_cases ha' : i = rA
+                · rw [ha']; dsimp only [s3]; rw [hs2_eq]; sb_rw; exact ha
+                · dsimp only [s3]; rw [hs2_eq]; sb_rw
+          have eclr := sb_clear rB s1
+          have ep : SB (.push rErr false) s2 0 s3 1 := by
+            have h := sb_push rErr false s2
+            have hse : s2 rErr = [] := by rw [hs2_eq]; sb_rw; exact he
+            rwa [hse] at h
+          have eseq := sb_seq1 eclr (sb_seq1 ep (sb_ret (0 : Fin 2) s3))
+          have hs1_len : (s1 rB).length = bs.length := by dsimp only [s1]; sb_rw
+          have eon : SB onAEmpty s0 0 s3 (2 * bs.length + 5) := by
+            cases b0
+            · exact sb_weaken (sb_ifPop_false hb eseq) (by rw [hs1_len]; omega)
+            · exact sb_weaken (sb_ifPop_true hb eseq) (by rw [hs1_len]; omega)
+          have hne_eq : ¬ (([] : Word).length = (b0 :: bs).length) := by simp
+          have hlt : ([] : Word).length < (b0 :: bs).length := by simp
+          simpa only [hne_eq, hlt, ↓reduceIte, hs3_eq] using
+            sb_weaken (sb_loop_exit (sb_ifPop_empty ha eon)) (by simp only [List.length_nil, List.length_cons]; omega)
     intro N; induction N with
     | zero =>
         intro wa wb s0 hlen ha hb he
         cases wa with
         | cons _ _ => simp at hlen
-        | nil =>
-            cases wb with
-            | nil =>
-                have heq : sbUpd (sbUpd (sbUpd s0 rA []) rB []) rErr [] = s0 := by
-                  funext i; by_cases he' : i = rErr
-                  · rw [he']; sb_rw; exact he.symm
-                  · by_cases hb' : i = rB
-                    · rw [hb']; sb_rw; exact hb.symm
-                    · by_cases ha' : i = rA
-                      · rw [ha']; sb_rw; exact ha.symm
-                      · sb_rw
-                simpa only [List.length_nil, ↓reduceIte, heq] using
-                  sb_weaken (sb_loop_exit (sb_ifPop_empty ha (sb_ifPop_empty hb (sb_ret (0 : Fin 2) s0))))
-                    (by omega)
-            | cons b0 bs =>
-                let s1 := sbUpd s0 rB bs
-                let s2 := sbUpd s1 rB []
-                have hs2_eq : s2 = sbUpd s0 rB [] := by dsimp only [s2, s1]; rw [sbUpd_upd]
-                let s3 := sbUpd s2 rErr [false]
-                have hs3_eq : s3 = sbUpd (sbUpd (sbUpd s0 rA []) rB []) rErr [false] := by
-                  funext i; by_cases he' : i = rErr
-                  · rw [he']; dsimp only [s3]; sb_rw
-                  · by_cases hb' : i = rB
-                    · rw [hb']; dsimp only [s3]; rw [hs2_eq]; sb_rw
-                    · by_cases ha' : i = rA
-                      · rw [ha']; dsimp only [s3]; rw [hs2_eq]; sb_rw; exact ha
-                      · dsimp only [s3]; rw [hs2_eq]; sb_rw
-                have eclr := sb_clear rB s1
-                have ep : SB (.push rErr false) s2 0 s3 1 := by
-                  have h := sb_push rErr false s2
-                  have hse : s2 rErr = [] := by rw [hs2_eq]; sb_rw; exact he
-                  rwa [hse] at h
-                have eseq := sb_seq1 eclr (sb_seq1 ep (sb_ret (0 : Fin 2) s3))
-                have hs1_len : (s1 rB).length = bs.length := by dsimp only [s1]; sb_rw
-                have eon : SB onAEmpty s0 0 s3 (2 * bs.length + 5) := by
-                  cases b0
-                  · exact sb_weaken (sb_ifPop_false hb eseq) (by rw [hs1_len]; omega)
-                  · exact sb_weaken (sb_ifPop_true hb eseq) (by rw [hs1_len]; omega)
-                have hne_eq : ¬ (([] : Word).length = (b0 :: bs).length) := by simp
-                have hlt : ([] : Word).length < (b0 :: bs).length := by simp
-                simpa only [hne_eq, hlt, ↓reduceIte, hs3_eq] using
-                  sb_weaken (sb_loop_exit (sb_ifPop_empty ha eon)) (by simp only [List.length_nil, List.length_cons]; omega)
+        | nil => exact hwa_nil wb s0 ha hb he
     | succ N ih =>
         intro wa wb s0 hlen ha hb he
         cases wa with
-        | nil =>
-            cases wb with
-            | nil =>
-                have heq : sbUpd (sbUpd (sbUpd s0 rA []) rB []) rErr [] = s0 := by
-                  funext i; by_cases he' : i = rErr
-                  · rw [he']; sb_rw; exact he.symm
-                  · by_cases hb' : i = rB
-                    · rw [hb']; sb_rw; exact hb.symm
-                    · by_cases ha' : i = rA
-                      · rw [ha']; sb_rw; exact ha.symm
-                      · sb_rw
-                simpa only [List.length_nil, ↓reduceIte, heq] using
-                  sb_weaken (sb_loop_exit (sb_ifPop_empty ha (sb_ifPop_empty hb (sb_ret (0 : Fin 2) s0))))
-                    (by omega)
-            | cons b0 bs =>
-                let s1 := sbUpd s0 rB bs
-                let s2 := sbUpd s1 rB []
-                have hs2_eq : s2 = sbUpd s0 rB [] := by dsimp only [s2, s1]; rw [sbUpd_upd]
-                let s3 := sbUpd s2 rErr [false]
-                have hs3_eq : s3 = sbUpd (sbUpd (sbUpd s0 rA []) rB []) rErr [false] := by
-                  funext i; by_cases he' : i = rErr
-                  · rw [he']; dsimp only [s3]; sb_rw
-                  · by_cases hb' : i = rB
-                    · rw [hb']; dsimp only [s3]; rw [hs2_eq]; sb_rw
-                    · by_cases ha' : i = rA
-                      · rw [ha']; dsimp only [s3]; rw [hs2_eq]; sb_rw; exact ha
-                      · dsimp only [s3]; rw [hs2_eq]; sb_rw
-                have eclr := sb_clear rB s1
-                have ep : SB (.push rErr false) s2 0 s3 1 := by
-                  have h := sb_push rErr false s2
-                  have hse : s2 rErr = [] := by rw [hs2_eq]; sb_rw; exact he
-                  rwa [hse] at h
-                have eseq := sb_seq1 eclr (sb_seq1 ep (sb_ret (0 : Fin 2) s3))
-                have hs1_len : (s1 rB).length = bs.length := by dsimp only [s1]; sb_rw
-                have eon : SB onAEmpty s0 0 s3 (2 * bs.length + 5) := by
-                  cases b0
-                  · exact sb_weaken (sb_ifPop_false hb eseq) (by rw [hs1_len]; omega)
-                  · exact sb_weaken (sb_ifPop_true hb eseq) (by rw [hs1_len]; omega)
-                have hne_eq : ¬ (([] : Word).length = (b0 :: bs).length) := by simp
-                have hlt : ([] : Word).length < (b0 :: bs).length := by simp
-                simpa only [hne_eq, hlt, ↓reduceIte, hs3_eq] using
-                  sb_weaken (sb_loop_exit (sb_ifPop_empty ha eon)) (by simp only [List.length_nil, List.length_cons]; omega)
+        | nil => exact hwa_nil wb s0 ha hb he
         | cons a0 as =>
             let s1 := sbUpd s0 rA as
             cases wb with
@@ -2447,7 +2512,8 @@ theorem sb_ltLen {k : Nat} {rA rB rErr : Fin k}
     · simp only [heq, ↓reduceIte] at ec
       let s1 := sbUpd sBase rErr []
       have hs1 : s1 rErr = [] := by dsimp only [s1]; sb_rw
-      exact sb_weaken (sb_seq1 ec (sb_ifPop_empty (Bf := sbRet 0) (Bt := sbRet 1) hs1 (sb_ret (1 : Fin 2) s1))) (by omega)
+      exact sb_weaken (sb_seq1 ec (sb_ifPop_empty (Bf := sbRet 0) (Bt := sbRet 1)
+        hs1 (sb_ret (1 : Fin 2) s1))) (by omega)
     · simp only [heq, ↓reduceIte] at ec
       let s1 := sbUpd sBase rErr [true]
       have hs1 : s1 rErr = [true] := by dsimp only [s1]; sb_rw
@@ -2499,7 +2565,8 @@ private theorem hornerIdx_eq (acc : Nat) (z : Word) :
             simp only [ConstructiveKarpLipton.wordIndex, ConstructiveKarpLipton.wordsOfLen,
               wordPos_append, hmf, ↓reduceIte]
             exact wordPos_map (fun _ _ h => List.cons.inj h |>.2) _ _
-          rw [hwi]; simp only [Bool.false_eq_true, ↓reduceIte, Nat.add_zero, Nat.pow_succ]; ring
+          rw [hwi]; simp only [Bool.false_eq_true, ↓reduceIte, Nat.add_zero, Nat.pow_succ]
+          rw [Nat.mul_comm 2 acc, Nat.mul_comm (2 ^ bs.length) 2, ← Nat.mul_assoc]
       | true =>
           have hnot : (true :: bs) ∉ (ConstructiveKarpLipton.wordsOfLen bs.length).map (false :: ·) := by
             simp [List.mem_map]
@@ -2508,7 +2575,9 @@ private theorem hornerIdx_eq (acc : Nat) (z : Word) :
             simp only [ConstructiveKarpLipton.wordIndex, ConstructiveKarpLipton.wordsOfLen,
               wordPos_append, hnot, ↓reduceIte, List.length_map, ConstructiveKarpLipton.wordsOfLen_length]
             rw [wordPos_map (fun _ _ h => List.cons.inj h |>.2)]
-          rw [hwi]; simp only [↓reduceIte, Nat.pow_succ]; ring
+          rw [hwi]; simp only [↓reduceIte, Nat.pow_succ]
+          rw [Nat.add_mul, Nat.one_mul, Nat.mul_comm 2 acc, Nat.mul_comm (2 ^ bs.length) 2,
+            ← Nat.mul_assoc, Nat.add_assoc]
 
 private theorem hornerIdx_ge_self (acc : Nat) (z : Word) : acc ≤ hornerIdx acc z := by
   induction z generalizing acc with
@@ -2652,46 +2721,36 @@ private theorem sb_evalTableCore {k : Nat} {rT rZ rAcc rOut rTmpA rTmpB rScr rEr
           sbUpd (sbUpd s0 rZ []) rAcc (List.replicate (hornerIdx acc zs) true)
          else sbUpd (sbUpd (sbUpd s0 rZ []) rAcc []) rErr [true])
         ((zs.length + 1) * (44 * T.length + 2 * zs.length + 48)) := by
+    have hnil : ∀ (acc : Nat) (s0 : SBState k), (acc < T.length ∨ acc = 0) →
+        s0 rZ = [] → s0 rAcc = List.replicate acc true →
+        SB (.loop body) s0 0 (if hornerIdx acc [] < T.length ∨ (([] : Word) = [] ∧ acc = 0)
+          then sbUpd (sbUpd s0 rZ []) rAcc (List.replicate (hornerIdx acc []) true)
+          else sbUpd (sbUpd (sbUpd s0 rZ []) rAcc []) rErr [true]) 2 := by
+      intro acc s0 hinv h0z h0acc
+      have heq : sbUpd (sbUpd s0 rZ []) rAcc (List.replicate acc true) = s0 := by
+        funext i; by_cases ha' : i = rAcc
+        · rw [ha']; sb_rw; exact h0acc.symm
+        · by_cases hz' : i = rZ
+          · rw [hz']; sb_rw; exact h0z.symm
+          · sb_rw
+      by_cases hlt : acc < T.length
+      · simp only [hornerIdx, hlt, true_or, ↓reduceIte, heq]
+        exact sb_loop_exit (sb_ifPop_empty h0z (sb_ret (0 : Fin 2) s0))
+      · have ha0 : acc = 0 := hinv.resolve_left hlt
+        rw [ha0] at heq; simp only [hornerIdx, ha0, and_self, or_true, ↓reduceIte, heq]
+        exact sb_loop_exit (sb_ifPop_empty h0z (sb_ret (0 : Fin 2) s0))
     intro N; induction N with
     | zero =>
-        intro zs acc s0 hzle hinv h0t h0z h0acc _ _ _ _
+        intro zs acc s0 hzle hinv _ h0z h0acc _ _ _ _
         cases zs with
         | cons _ _ => simp at hzle
-        | nil =>
-            have heq : sbUpd (sbUpd s0 rZ []) rAcc (List.replicate acc true) = s0 := by
-              funext i; by_cases ha' : i = rAcc
-              · rw [ha']; sb_rw; exact h0acc.symm
-              · by_cases hz' : i = rZ
-                · rw [hz']; sb_rw; exact h0z.symm
-                · sb_rw
-            by_cases hlt : acc < T.length
-            · simp only [hornerIdx, hlt, true_or, ↓reduceIte, heq]
-              exact sb_weaken (sb_loop_exit (sb_ifPop_empty h0z (sb_ret (0 : Fin 2) s0)))
-                (by simp only [List.length_nil]; nlinarith)
-            · have ha0 : acc = 0 := hinv.resolve_left hlt
-              rw [ha0] at heq
-              simp only [hornerIdx, ha0, and_self, or_true, ↓reduceIte, heq]
-              exact sb_weaken (sb_loop_exit (sb_ifPop_empty h0z (sb_ret (0 : Fin 2) s0)))
-                (by simp only [List.length_nil]; nlinarith)
+        | nil => exact sb_weaken (hnil acc s0 hinv h0z h0acc) (by
+            simp only [List.length_nil, Nat.zero_add, Nat.one_mul]; omega)
     | succ N ih =>
         intro zs acc s0 hzle hinv h0t h0z h0acc h0a h0b h0s h0e
         cases zs with
-        | nil =>
-            have heq : sbUpd (sbUpd s0 rZ []) rAcc (List.replicate acc true) = s0 := by
-              funext i; by_cases ha' : i = rAcc
-              · rw [ha']; sb_rw; exact h0acc.symm
-              · by_cases hz' : i = rZ
-                · rw [hz']; sb_rw; exact h0z.symm
-                · sb_rw
-            by_cases hlt : acc < T.length
-            · simp only [hornerIdx, hlt, true_or, ↓reduceIte, heq]
-              exact sb_weaken (sb_loop_exit (sb_ifPop_empty h0z (sb_ret (0 : Fin 2) s0)))
-                (by simp only [List.length_nil]; nlinarith)
-            · have ha0 : acc = 0 := hinv.resolve_left hlt
-              rw [ha0] at heq
-              simp only [hornerIdx, ha0, and_self, or_true, ↓reduceIte, heq]
-              exact sb_weaken (sb_loop_exit (sb_ifPop_empty h0z (sb_ret (0 : Fin 2) s0)))
-                (by simp only [List.length_nil]; nlinarith)
+        | nil => exact sb_weaken (hnil acc s0 hinv h0z h0acc) (by
+            simp only [List.length_nil, Nat.zero_add, Nat.one_mul]; omega)
         | cons b bs =>
             let s1 := sbUpd s0 rZ bs
             have hs1_acc : s1 rAcc = List.replicate acc true := by dsimp only [s1]; sb_rw; exact h0acc
@@ -2728,6 +2787,15 @@ private theorem sb_evalTableCore {k : Nat} {rT rZ rAcc rOut rTmpA rTmpB rScr rEr
                   rwa [h_eq] at h
                 have e_seq := sb_seq1 edbl (sb_seq1 ep et)
                 exact sb_weaken (sb_ifPop_true h0z e_seq) (by omega)
+            have heq_f : sbUpd (sbUpd (sbUpd s2 rZ []) rAcc []) rErr [true] =
+                sbUpd (sbUpd (sbUpd s0 rZ []) rAcc []) rErr [true] := by
+              funext i; by_cases he' : i = rErr
+              · rw [he']; sb_rw
+              · by_cases ha' : i = rAcc
+                · rw [ha']; sb_rw
+                · by_cases hz' : i = rZ
+                  · rw [hz']; sb_rw
+                  · dsimp only [s2, s1]; sb_rw
             by_cases hlt : accNew < T.length
             · simp only [hlt, ↓reduceIte] at e_body
               have eih := ih bs accNew s2 (by simp only [List.length_cons] at hzle; omega) (Or.inl hlt)
@@ -2740,15 +2808,6 @@ private theorem sb_evalTableCore {k : Nat} {rT rZ rAcc rOut rTmpA rTmpB rScr rEr
                 · by_cases hz' : i = rZ
                   · rw [hz']; sb_rw
                   · dsimp only [s2, s1]; sb_rw
-              have heq_f : sbUpd (sbUpd (sbUpd s2 rZ []) rAcc []) rErr [true] =
-                  sbUpd (sbUpd (sbUpd s0 rZ []) rAcc []) rErr [true] := by
-                funext i; by_cases he' : i = rErr
-                · rw [he']; sb_rw
-                · by_cases ha' : i = rAcc
-                  · rw [ha']; sb_rw
-                  · by_cases hz' : i = rZ
-                    · rw [hz']; sb_rw
-                    · dsimp only [s2, s1]; sb_rw
               have hcond : (hornerIdx accNew bs < T.length ∨ (bs = [] ∧ accNew = 0)) ↔
                   (hornerIdx acc (b :: bs) < T.length ∨ (b :: bs = [] ∧ acc = 0)) := by
                 by_cases hb0 : bs = []
@@ -2757,25 +2816,23 @@ private theorem sb_evalTableCore {k : Nat} {rT rZ rAcc rOut rTmpA rTmpB rScr rEr
                   simp [hlt]
                 · simp [hhor, hb0]
               simp only [hcond, heq_t, heq_f] at eih
-              exact sb_weaken (sb_loop_step e_body eih) (by simp only [List.length_cons]; nlinarith)
+              exact sb_weaken (sb_loop_step e_body eih) (by
+                simp only [List.length_cons, Nat.mul_add, Nat.add_mul]; omega)
             · simp only [hlt, ↓reduceIte] at e_body
               have hge_hor : ¬ (hornerIdx acc (b :: bs) < T.length) := by
                 have h1 := hornerIdx_ge_self accNew bs
                 change accNew ≤ hornerIdx acc (b :: bs) at h1
                 omega
-              have heq_f : sbUpd (sbUpd (sbUpd s2 rZ []) rAcc []) rErr [true] =
-                  sbUpd (sbUpd (sbUpd s0 rZ []) rAcc []) rErr [true] := by
-                funext i; by_cases he' : i = rErr
-                · rw [he']; sb_rw
-                · by_cases ha' : i = rAcc
-                  · rw [ha']; sb_rw
-                  · by_cases hz' : i = rZ
-                    · rw [hz']; sb_rw
-                    · dsimp only [s2, s1]; sb_rw
               have hcond_f : ¬ (hornerIdx acc (b :: bs) < T.length ∨ (b :: bs = [] ∧ acc = 0)) := by
                 simp [hge_hor]
               simp only [hcond_f, ↓reduceIte, ← heq_f]
-              exact sb_weaken (sb_loop_exit e_body) (by simp only [List.length_cons]; nlinarith)
+              exact sb_weaken (sb_loop_exit e_body) (by
+                simp only [List.length_cons, Nat.mul_add, Nat.add_mul, Nat.add_assoc]
+                have h1 := Nat.mul_le_mul_left 44
+                  (Nat.le_mul_of_pos_right (T.length + 1) (Nat.succ_pos (bs.length + 1)))
+                have h2 : 2 * bs.length ≤ 2 * ((T.length + 1) * (bs.length + 2)) :=
+                  Nat.mul_le_mul_left 2 (le_trans (by omega) (Nat.le_mul_of_pos_left _ (Nat.succ_pos _)))
+                omega)
   have e1 := hloop z.length z 0 st (Nat.le_refl _) (Or.inr rfl) ht hz
     (by rw [hacc]; rfl) ha hb hs he
   by_cases hlt : hornerIdx 0 z < T.length
@@ -2805,7 +2862,8 @@ private theorem sb_evalTableCore {k : Nat} {rT rZ rAcc rOut rTmpA rTmpB rScr rEr
     have h1a : (s1 rAcc).length ≤ T.length := by rw [hs1_acc]; omega
     have h1t : (s1 rT).length = T.length := by rw [hs1_t]
     rw [← hbit_eq]
-    exact ⟨s3, sb_weaken (sb_seq1 e1 (sb_ifPop_empty hs1_err (sb_seq2_0 eg ebit))) (by nlinarith)⟩
+    exact ⟨s3, sb_weaken (sb_seq1 e1 (sb_ifPop_empty hs1_err (sb_seq2_0 eg ebit)))
+      (by have := @evalTableCore_final_bound z.length T.length; omega)⟩
   · by_cases hz0 : z = []
     · subst hz0
       have hT0 : T = [] := by
@@ -2840,7 +2898,8 @@ private theorem sb_evalTableCore {k : Nat} {rT rZ rAcc rOut rTmpA rTmpB rScr rEr
       let s1 := sbUpd (sbUpd (sbUpd st rZ []) rAcc []) rErr [true]
       have hs1_err : s1 rErr = [true] := by dsimp only [s1]; sb_rw
       exact ⟨sbUpd s1 rErr [], sb_weaken (sb_seq1 e1 (sb_ifPop_true hs1_err
-        (sb_ret (0 : Fin 2) (sbUpd s1 rErr [])))) (by nlinarith)⟩
+        (sb_ret (0 : Fin 2) (sbUpd s1 rErr []))))
+        (by have := @evalTableCore_final_bound z.length T.length; omega)⟩
 
 private def sbEvalTableTail : StackBlock 10 2 :=
   sbSeq1 (sbPushLenOnes 10 1 6 8)
@@ -2853,46 +2912,22 @@ private theorem sb_evalTableTail (n : Nat) (T z : Word) (st : SBState 10)
     (h5 : st 5 = []) (h6 : st 6 = []) (h7 : st 7 = []) (h8 : st 8 = []) (h9 : st 9 = []) :
     ∃ st', SB sbEvalTableTail st (if ConstructiveKarpLipton.evalTable n T z then 1 else 0) st'
       (56 * ((n + 1) * (T.length + 1)) + 2 * (n + 1) ^ 2 + 12 * z.length + 6 * n + 85) := by
-  have e4 := @sb_pushLenOnes 10 1 6 8 (by decide) (by decide) (by decide) st h8
+  have e4 := @sb_pushLenOnes 10 1 6 8 fne fne fne st h8
   let s4 := sbUpd st 6 (List.replicate (st 1).length true ++ st 6)
-  have hs4_1 : s4 1 = z := by dsimp only [s4]; rw [sbUpd_ne _ (by decide)]; exact h1
-  have hs4_3 : s4 3 = T := by dsimp only [s4]; rw [sbUpd_ne _ (by decide)]; exact h3
-  have hs4_4 : s4 4 = List.replicate n true := by dsimp only [s4]; rw [sbUpd_ne _ (by decide)]; exact h4
-  have hs4_5 : s4 5 = [] := by dsimp only [s4]; rw [sbUpd_ne _ (by decide)]; exact h5
   have hs4_6 : (s4 6).length = z.length := by
     dsimp only [s4]; rw [sbUpd_self, h6, List.append_nil, List.length_replicate, h1]
-  have hs4_7 : s4 7 = [] := by dsimp only [s4]; rw [sbUpd_ne _ (by decide)]; exact h7
-  have hs4_8 : s4 8 = [] := by dsimp only [s4]; rw [sbUpd_ne _ (by decide)]; exact h8
-  have hs4_9 : s4 9 = [] := by dsimp only [s4]; rw [sbUpd_ne _ (by decide)]; exact h9
-  have e5 := @sb_eqLen 10 6 4 9 (by decide) (by decide) (by decide) s4 hs4_9
-  rw [hs4_6, hs4_4, List.length_replicate] at e5
+  have e5 := @sb_eqLen 10 6 4 9 fne fne fne s4 h9
+  have h44 : (s4 4).length = n := by change (st 4).length = n; rw [h4, List.length_replicate]
+  rw [hs4_6, h44] at e5
   let s5 := sbUpd (sbUpd (sbUpd s4 6 []) 4 []) 9 []
-  have hs5_3 : s5 3 = T := by
-    dsimp only [s5]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide)]; exact hs4_3
-  have hs5_1 : s5 1 = z := by
-    dsimp only [s5]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide)]; exact hs4_1
-  have hs5_5 : s5 5 = [] := by
-    dsimp only [s5]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide)]; exact hs4_5
-  have hs5_6 : s5 6 = [] := by
-    dsimp only [s5]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_self]
-  have hs5_7 : s5 7 = [] := by
-    dsimp only [s5]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide)]; exact hs4_7
-  have hs5_8 : s5 8 = [] := by
-    dsimp only [s5]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide)]; exact hs4_8
-  have hs5_9 : s5 9 = [] := by
-    dsimp only [s5]; rw [sbUpd_self]
   have h31 : (st 1).length = z.length := by rw [h1]
-  have h44 : (s4 4).length = n := by rw [hs4_4, List.length_replicate]
   by_cases hzn : z.length = n
   · simp only [ConstructiveKarpLipton.evalTable, hzn, ↓reduceIte]
     simp only [hzn, ↓reduceIte] at e5
     obtain ⟨st6, hsb6⟩ := @sb_evalTableCore 10 3 1 5 4 6 7 8 9
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-      (by decide) (by decide) (by decide) (by decide) (by decide)
-      (by decide) (by decide) (by decide) (by decide) (by decide)
-      (by decide) (by decide)
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-      T z s5 hs5_3 hs5_1 hs5_5 hs5_6 hs5_7 hs5_8 hs5_9
+      fne fne fne fne fne fne fne fne fne fne fne fne fne
+      fne fne fne fne fne fne fne fne fne fne fne fne
+      T z s5 h3 h1 h5 rfl h7 h8 rfl
     rw [hzn] at hsb6
     refine ⟨st6, sb_weaken (sb_seq1 e4 (sb_seq2_0 e5 hsb6)) ?_⟩
     rw [h31, Nat.mul_assoc 56 (n + 1) (T.length + 1)]
@@ -2919,48 +2954,43 @@ theorem evalTable_inBM_P : InBM_P evalTablePacket := by
       ∀ pkt : Word, bmEvaluate p pkt (ct * (pkt.length + 2) ^ kt) = some (evalTablePacket pkt) := by
     refine sb_poly (by omega : 0 < 10) sbEvalTable evalTablePacket 120 2 fun pkt => ?_
     let st0 : SBState 10 := fun i => if i.val = 0 then pkt else []
-    have hst0 : ∀ i : Fin 10, i.val ≠ 0 → st0 i = [] := fun i hi => by
-      dsimp only [st0]; exact ite_eq_right_iff.mpr fun h => absurd h hi
+    have hst0 (i : Fin 10) (hi : (i.val == 0) = false := by rfl) : st0 i = [] :=
+      ite_eq_right_iff.mpr fun h => Bool.noConfusion (hi.symm.trans (beq_iff_eq.mpr h))
     cases hunp1 : unpackPairProof pkt with
     | none =>
         simp only [evalTablePacket, hunp1, Bool.false_eq_true, ↓reduceIte]
-        obtain ⟨st1, hsb1, _⟩ := @sb_unpackPair_none 10 0 1 2 8 (by decide) (by decide) (by decide)
-          (by decide) (by decide) (by decide) pkt st0 rfl (hst0 1 (by decide)) (hst0 2 (by decide))
-          (hst0 8 (by decide)) hunp1
-        exact ⟨st1, sb_weaken (sb_seq2_1 hsb1 (sb_ret (0 : Fin 2) st1)) (by nlinarith)⟩
+        obtain ⟨st1, hsb1, _⟩ := @sb_unpackPair_none 10 0 1 2 8 fne fne fne
+          fne fne fne pkt st0 rfl (hst0 1) (hst0 2)
+          (hst0 8) hunp1
+        exact ⟨st1, sb_weaken (sb_seq2_1 hsb1 (sb_ret (0 : Fin 2) st1))
+          (by have := lin_le_sq2 pkt.length; omega)⟩
     | some p1 =>
         obtain ⟨nu, tz⟩ := p1
         have hpkt_eq : pkt = pairProof nu tz := unpackPairProof_sound hunp1
         have hlen1 : nu.length + tz.length ≤ pkt.length := by
           rw [hpkt_eq]; simp only [pairProof, List.length_append, SATCertificate.unary_length]; omega
-        have e1 := @sb_unpackPair_some 10 0 1 2 8 (by decide) (by decide) (by decide)
-          (by decide) (by decide) (by decide) nu tz st0 hpkt_eq (hst0 1 (by decide)) (hst0 2 (by decide))
-          (hst0 8 (by decide))
+        have e1 := @sb_unpackPair_some 10 0 1 2 8 fne fne fne
+          fne fne fne nu tz st0 hpkt_eq (hst0 1) (hst0 2)
+          (hst0 8)
         let s1 := sbUpd (sbUpd (sbUpd st0 0 []) 1 nu) 2 tz
         cases hpu : SATCertificate.parseUnary nu with
         | none =>
             simp only [evalTablePacket, hunp1, hpu, Bool.false_eq_true, ↓reduceIte]
-            obtain ⟨st2, hsb2, _⟩ := @sb_parseUnary_none 10 1 4 9 (by decide) (by decide) (by decide) s1
-              (by dsimp only [s1]; rw [sbUpd_ne _ (by decide), sbUpd_self]; exact hpu)
-              (by dsimp only [s1]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide)]; exact hst0 9 (by decide))
-            have hb_len : (s1 1).length = nu.length := by dsimp only [s1]; rw [sbUpd_ne _ (by decide), sbUpd_self]
+            obtain ⟨st2, hsb2, _⟩ := @sb_parseUnary_none 10 1 4 9 fne fne fne s1
+              hpu (hst0 9)
             refine ⟨st2, sb_weaken (sb_seq2_0 e1 (sb_seq2_1 hsb2 (sb_ret (0 : Fin 2) st2))) ?_⟩
-            rw [← hpkt_eq, hb_len]; nlinarith
+            rw [← hpkt_eq]; have : (s1 1).length = nu.length := rfl
+            have := lin_le_sq2 pkt.length; omega
         | some pr =>
             obtain ⟨n, rest⟩ := pr
             have hnu_eq : nu = SATCertificate.unary n ++ rest := SATCertificate.parseUnary_sound hpu
             have hn_le : n ≤ nu.length := by
               rw [hnu_eq, List.length_append, SATCertificate.unary_length]; omega
-            have e2 := @sb_parseUnary_some 10 1 4 9 (by decide) (by decide) (by decide) n rest s1
-              (by dsimp only [s1]; rw [sbUpd_ne _ (by decide), sbUpd_self]; exact hnu_eq)
-              (by dsimp only [s1]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide)]; exact hst0 9 (by decide))
+            have e2 := @sb_parseUnary_some 10 1 4 9 fne fne fne n rest s1
+              hnu_eq (hst0 9)
             let s2 := sbUpd (sbUpd s1 1 rest) 4 (List.replicate n true ++ s1 4)
-            have hs2_1 : s2 1 = rest := by dsimp only [s2]; rw [sbUpd_ne _ (by decide), sbUpd_self]
-            have hs2_2 : s2 2 = tz := by
-              dsimp only [s2, s1]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_self]
             have hs2_4 : s2 4 = List.replicate n true := by
-              dsimp only [s2, s1]; rw [sbUpd_self, sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-                hst0 4 (by decide), List.append_nil]
+              change List.replicate n true ++ st0 4 = _; rw [hst0 4, List.append_nil]
             cases rest with
             | cons b0 rtail =>
                 simp only [evalTablePacket, hunp1, hpu, Bool.false_eq_true, ↓reduceIte]
@@ -2968,68 +2998,35 @@ theorem evalTable_inBM_P : InBM_P evalTablePacket := by
                 have e_pop : SB (sbIfPop 1 (sbSeq2 (sbUnpackPair 10 2 3 1 8) sbEvalTableTail (sbRet 0))
                     (sbRet 0) (sbRet 0)) s2 0 s3 2 := by
                   cases b0
-                  · exact sb_ifPop_false hs2_1 (sb_ret (0 : Fin 2) s3)
-                  · exact sb_ifPop_true hs2_1 (sb_ret (0 : Fin 2) s3)
+                  · exact sb_ifPop_false rfl (sb_ret (0 : Fin 2) s3)
+                  · exact sb_ifPop_true rfl (sb_ret (0 : Fin 2) s3)
                 refine ⟨s3, sb_weaken (sb_seq2_0 e1 (sb_seq2_0 e2 e_pop)) ?_⟩
-                rw [← hpkt_eq]; nlinarith
+                rw [← hpkt_eq]; have := lin_le_sq2 pkt.length; omega
             | nil =>
                 cases hunp2 : unpackPairProof tz with
                 | none =>
                     simp only [evalTablePacket, hunp1, hpu, hunp2, Bool.false_eq_true, ↓reduceIte]
-                    obtain ⟨st3, hsb3, _⟩ := @sb_unpackPair_none 10 2 3 1 8 (by decide) (by decide) (by decide)
-                      (by decide) (by decide) (by decide) tz s2 hs2_2
-                      (by dsimp only [s2, s1]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-                        sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide)]; exact hst0 3 (by decide))
-                      hs2_1
-                      (by dsimp only [s2, s1]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-                        sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide)]; exact hst0 8 (by decide))
-                      hunp2
-                    refine ⟨st3, sb_weaken (sb_seq2_0 e1 (sb_seq2_0 e2 (sb_ifPop_empty hs2_1
+                    obtain ⟨st3, hsb3, _⟩ := @sb_unpackPair_none 10 2 3 1 8 fne fne fne
+                      fne fne fne tz s2 rfl (hst0 3) rfl (hst0 8) hunp2
+                    refine ⟨st3, sb_weaken (sb_seq2_0 e1 (sb_seq2_0 e2 (sb_ifPop_empty rfl
                       (sb_seq2_1 hsb3 (sb_ret (0 : Fin 2) st3))))) ?_⟩
-                    rw [← hpkt_eq]; nlinarith
+                    rw [← hpkt_eq]; have := lin_le_sq2 pkt.length; omega
                 | some p2 =>
                     obtain ⟨T, z⟩ := p2
                     have htz_eq : tz = pairProof T z := unpackPairProof_sound hunp2
                     have hlen2 : T.length + z.length ≤ tz.length := by
                       rw [htz_eq]; simp only [pairProof, List.length_append, SATCertificate.unary_length]; omega
-                    have e3 := @sb_unpackPair_some 10 2 3 1 8 (by decide) (by decide) (by decide)
-                      (by decide) (by decide) (by decide) T z s2
-                      (by rw [hs2_2]; exact htz_eq)
-                      (by dsimp only [s2, s1]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-                        sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide)]; exact hst0 3 (by decide))
-                      hs2_1
-                      (by dsimp only [s2, s1]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-                        sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide)]; exact hst0 8 (by decide))
+                    have e3 := @sb_unpackPair_some 10 2 3 1 8 fne fne fne
+                      fne fne fne T z s2 htz_eq (hst0 3) rfl (hst0 8)
                     let s3 := sbUpd (sbUpd (sbUpd s2 2 []) 3 T) 1 z
-                    have hs3_1 : s3 1 = z := by dsimp only [s3]; rw [sbUpd_self]
-                    have hs3_3 : s3 3 = T := by dsimp only [s3]; rw [sbUpd_ne _ (by decide), sbUpd_self]
-                    have hs3_4 : s3 4 = List.replicate n true := by
-                      dsimp only [s3]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide)]; exact hs2_4
-                    have hs3_5 : s3 5 = [] := by
-                      dsimp only [s3, s2, s1]; iterate 7 (rw [sbUpd_ne _ (by decide)])
-                      exact hst0 5 (by decide)
-                    have hs3_6 : s3 6 = [] := by
-                      dsimp only [s3, s2, s1]; iterate 7 (rw [sbUpd_ne _ (by decide)])
-                      exact hst0 6 (by decide)
-                    have hs3_7 : s3 7 = [] := by
-                      dsimp only [s3, s2, s1]; iterate 7 (rw [sbUpd_ne _ (by decide)])
-                      exact hst0 7 (by decide)
-                    have hs3_8 : s3 8 = [] := by
-                      dsimp only [s3, s2, s1]; iterate 7 (rw [sbUpd_ne _ (by decide)])
-                      exact hst0 8 (by decide)
-                    have hs3_9 : s3 9 = [] := by
-                      dsimp only [s3, s2, s1]; iterate 7 (rw [sbUpd_ne _ (by decide)])
-                      exact hst0 9 (by decide)
-                    obtain ⟨st4, hsb4⟩ := sb_evalTableTail n T z s3 hs3_1 hs3_3 hs3_4 hs3_5 hs3_6 hs3_7 hs3_8 hs3_9
-                    have hprod : (n + 1) * (T.length + 1) ≤ (pkt.length + 2) ^ 2 := by
-                      have hnp : n ≤ pkt.length := by omega
-                      have hTp : T.length ≤ pkt.length := by omega
-                      nlinarith
-                    have hsq2 : (n + 1) ^ 2 ≤ (pkt.length + 2) ^ 2 := by nlinarith
-                    have hsq : pkt.length ≤ (pkt.length + 2) ^ 2 := by nlinarith
-                    have hg4 : 4 ≤ (pkt.length + 2) ^ 2 := by nlinarith
+                    obtain ⟨st4, hsb4⟩ := sb_evalTableTail n T z s3 rfl rfl hs2_4
+                      (hst0 5) (hst0 6) (hst0 7) (hst0 8) (hst0 9)
+                    have hprod := mul_le_sq2 (by omega : n ≤ pkt.length) (by omega : T.length ≤ pkt.length)
+                    have hsq2 := mul_le_sq2 (by omega : n ≤ pkt.length) (by omega : n ≤ pkt.length)
+                    rw [← Nat.pow_two] at hsq2
+                    have hg4 := lin_le_sq2 pkt.length
                     simp only [evalTablePacket, hunp1, hpu, hunp2]
-                    refine ⟨st4, sb_weaken (sb_seq2_0 e1 (sb_seq2_0 e2 (sb_ifPop_empty hs2_1
+                    refine ⟨st4, sb_weaken (sb_seq2_0 e1 (sb_seq2_0 e2 (sb_ifPop_empty rfl
                       (sb_seq2_0 e3 hsb4)))) ?_⟩
                     rw [← hpkt_eq, ← htz_eq]
                     omega

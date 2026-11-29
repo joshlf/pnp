@@ -182,7 +182,7 @@ theorem vecXor_eq_zero_iff {n : Nat} (x y : Fin n → Bool) :
   · intro h
     funext i
     have hi : xor (x i) (y i) = false := congrFun h i
-    cases hx : x i <;> cases hy : y i <;> simp_all
+    cases hx : x i <;> cases hy : y i <;> simp only [hx, hy] at hi <;> cases hi <;> rfl
   · intro h
     subst h
     exact vecXor_self x
@@ -1267,58 +1267,47 @@ section SumHelpers
 theorem list_sumQ_add {α : Type} (L : List α) (f g : α → ℚ) :
     (L.map fun x => f x + g x).sum = (L.map f).sum + (L.map g).sum := by
   induction L with
-  | nil => simp
-  | cons x xs ih =>
-      simp only [List.map_cons, List.sum_cons, ih]
-      ring
+  | nil => simp only [List.map_nil, List.sum_nil, add_zero]
+  | cons x xs ih => simp only [List.map_cons, List.sum_cons, ih, add_add_add_comm]
 
 /-- Distributivity of `List.sum` over pointwise subtraction in `ℚ`. -/
 theorem list_sumQ_sub {α : Type} (L : List α) (f g : α → ℚ) :
     (L.map fun x => f x - g x).sum = (L.map f).sum - (L.map g).sum := by
   induction L with
-  | nil => simp
-  | cons x xs ih =>
-      simp only [List.map_cons, List.sum_cons, ih]
-      ring
+  | nil => simp only [List.map_nil, List.sum_nil, sub_zero]
+  | cons x xs ih => simp only [List.map_cons, List.sum_cons, ih, sub_add_sub_comm]
 
 /-- Factoring a left scalar out of `List.sum` in `ℚ`. -/
 theorem list_sumQ_mul_left {α : Type} (L : List α) (c : ℚ) (f : α → ℚ) :
     (L.map fun x => c * f x).sum = c * (L.map f).sum := by
   induction L with
-  | nil => simp
-  | cons x xs ih =>
-      simp only [List.map_cons, List.sum_cons, ih]
-      ring
+  | nil => simp only [List.map_nil, List.sum_nil, mul_zero]
+  | cons x xs ih => simp only [List.map_cons, List.sum_cons, ih, mul_add]
 
 /-- Factoring a right scalar out of `List.sum` in `ℚ`. -/
 theorem list_sumQ_mul_right {α : Type} (L : List α) (f : α → ℚ) (c : ℚ) :
     (L.map fun x => f x * c).sum = (L.map f).sum * c := by
   induction L with
-  | nil => simp
-  | cons x xs ih =>
-      simp only [List.map_cons, List.sum_cons, ih]
-      ring
+  | nil => simp only [List.map_nil, List.sum_nil, zero_mul]
+  | cons x xs ih => simp only [List.map_cons, List.sum_cons, ih, add_mul]
 
 /-- Summing a constant `c : ℚ` over a list `L` yields `(L.length : ℚ) * c`. -/
 theorem list_sumQ_const {α : Type} (L : List α) (c : ℚ) :
     (L.map fun _ => c).sum = (L.length : ℚ) * c := by
   induction L with
-  | nil => simp
-  | cons x xs ih =>
-      simp only [List.map_cons, List.sum_cons, List.length_cons, Nat.cast_add, Nat.cast_one, ih]
-      ring
+  | nil => simp only [List.map_nil, List.sum_nil, List.length_nil, Nat.cast_zero, zero_mul]
+  | cons x xs ih => simp only [List.map_cons, List.sum_cons, List.length_cons,
+      Nat.cast_add, Nat.cast_one, ih, add_mul, one_mul, add_comm c]
 
 /-- Monotonicity of `List.sum` in `ℚ`. -/
 theorem list_sumQ_le {α : Type} (L : List α) (f g : α → ℚ)
     (h : ∀ x ∈ L, f x ≤ g x) :
     (L.map f).sum ≤ (L.map g).sum := by
   induction L with
-  | nil => simp
+  | nil => exact le_refl 0
   | cons x xs ih =>
       simp only [List.map_cons, List.sum_cons]
-      have hx := h x List.mem_cons_self
-      have hxs := ih (fun y hy => h y (List.mem_cons_of_mem _ hy))
-      linarith
+      exact add_le_add (h x List.mem_cons_self) (ih fun y hy => h y (List.mem_cons_of_mem _ hy))
 
 /-- Nonnegativity of `List.sum` in `ℚ` when every summand is nonnegative. -/
 theorem list_sumQ_nonneg {α : Type} (L : List α) (f : α → ℚ)
@@ -1472,12 +1461,14 @@ theorem impagliazzoRounds_spec {ε δ : ℚ} (hε : 0 < ε) (hδ : 0 < δ) :
       ((2 * ε.den * ε.den * δ.den : Nat) : ℚ) <
         (((ε.num.natAbs * ε.num.natAbs * δ.num.natAbs) * impagliazzoRounds ε δ : Nat) : ℚ) := by
     exact_mod_cast Nat.lt_mul_div_succ (2 * ε.den * ε.den * δ.den) hdenom_pos
-  have hb_q : (0 : ℚ) < (ε.den : ℚ) := by exact_mod_cast ε.den_pos
-  have hd_q : (0 : ℚ) < (δ.den : ℚ) := by exact_mod_cast δ.den_pos
   have hbd_pos : (0 : ℚ) < (ε.den : ℚ) * (ε.den : ℚ) * (δ.den : ℚ) := by positivity
   have hmul := impagliazzo_denom_mul hε hδ
   push_cast at hlt_q
-  nlinarith
+  have h2lt : (ε.den : ℚ) * (ε.den : ℚ) * (δ.den : ℚ) * 2 <
+      ((ε.den : ℚ) * (ε.den : ℚ) * (δ.den : ℚ) * (ε * ε * δ)) * (impagliazzoRounds ε δ : ℚ) := by
+    rw [hmul]; linarith
+  rw [mul_assoc ((ε.den : ℚ) * (ε.den : ℚ) * (δ.den : ℚ))] at h2lt
+  have := lt_of_mul_lt_mul_left h2lt hbd_pos.le; linarith
 
 /-- Explicit upper bound `impagliazzoRounds ε δ ≤ 2 / (ε^2 * δ) + 1` showing `T = O(1 / (ε^2 * δ))`. -/
 theorem impagliazzoRounds_le {ε δ : ℚ} (hε : 0 < ε) (hδ : 0 < δ) :
@@ -1488,12 +1479,12 @@ theorem impagliazzoRounds_le {ε δ : ℚ} (hε : 0 < ε) (hδ : 0 < δ) :
       ((2 * ε.den * ε.den * δ.den : Nat) : ℚ) := by
     exact_mod_cast Nat.mul_div_le (2 * ε.den * ε.den * δ.den)
       (ε.num.natAbs * ε.num.natAbs * δ.num.natAbs)
-  have hb_q : (0 : ℚ) < (ε.den : ℚ) := by exact_mod_cast ε.den_pos
-  have hd_q : (0 : ℚ) < (δ.den : ℚ) := by exact_mod_cast δ.den_pos
   have hbd_pos : (0 : ℚ) < (ε.den : ℚ) * (ε.den : ℚ) * (δ.den : ℚ) := by positivity
   have hmul := impagliazzo_denom_mul hε hδ
   push_cast at hle_q
-  have hq_bound : (qdiv : ℚ) * (ε * ε * δ) ≤ 2 := by nlinarith
+  have hq_bound : (qdiv : ℚ) * (ε * ε * δ) ≤ 2 := le_of_mul_le_mul_left (by
+    rw [← mul_assoc, mul_comm ((ε.den : ℚ) * (ε.den : ℚ) * (δ.den : ℚ)) (qdiv : ℚ), mul_assoc, hmul]
+    linarith) hbd_pos
   have hdiv_le : (qdiv : ℚ) ≤ 2 / (ε * ε * δ) :=
     (le_div_iff₀ (mul_pos (mul_pos hε hε) hδ)).mpr hq_bound
   dsimp only [impagliazzoRounds]
@@ -1512,10 +1503,10 @@ def cappedPot (η : ℚ) (u : Int) : ℚ :=
 private theorem pow_nonneg_le_one {r : ℚ} (hr0 : 0 ≤ r) (hr1 : r ≤ 1) (m : Nat) :
     0 ≤ r ^ m ∧ r ^ m ≤ 1 := by
   induction m with
-  | zero => simp
+  | zero => rw [pow_zero]; exact ⟨zero_le_one, le_refl 1⟩
   | succ m ih =>
       rw [pow_succ]
-      exact ⟨mul_nonneg ih.1 hr0, by nlinarith⟩
+      exact ⟨mul_nonneg ih.1 hr0, (mul_le_mul ih.2 hr1 hr0 zero_le_one).trans_eq (mul_one 1)⟩
 
 /-- For `0 ≤ η ≤ 1`, `cappedWeight η u` always lies in `[0, 1]`. -/
 theorem cappedWeight_bounds {η : ℚ} (hη0 : 0 ≤ η) (hη1 : η ≤ 1) (u : Int) :
@@ -1534,8 +1525,7 @@ theorem cappedPot_le_one {η : ℚ} (hη0 : 0 ≤ η) (hη1 : η ≤ 1) (u : Int
     cappedPot η u ≤ 1 := by
   dsimp only [cappedPot]
   split_ifs with hu
-  · have huq : (u : ℚ) ≤ 0 := by exact_mod_cast hu
-    nlinarith
+  · exact (mul_nonpos_of_nonneg_of_nonpos hη0 (by exact_mod_cast hu)).trans zero_le_one
   · have hp := (pow_nonneg_le_one (r := 1 - η) (by linarith) (by linarith) u.toNat).1
     linarith
 
@@ -1573,8 +1563,7 @@ theorem cappedPot_step {η : ℚ} (hη0 : 0 < η) (hη1 : η < 1) (u : Int)
           (pow_nonneg_le_one (r := 1 - η) (by linarith) (by linarith) u.toNat).1
         have heq : (1 - (1 - η) ^ u.toNat * (1 - η)) - (1 - (1 - η) ^ u.toNat) =
             η * (1 - η) ^ u.toNat := by ring
-        rw [heq]
-        nlinarith
+        have := mul_nonneg herr_nonneg hp; rw [heq]; linarith
   · by_cases hu0 : u ≤ 0
     · have hum1 : u + -1 ≤ 0 := by omega
       dsimp only [cappedPot, cappedWeight]
@@ -1748,10 +1737,10 @@ private theorem impagliazzo_boosting_loop {n s T : Nat} {f : (Fin n → Bool) �
                 have h1m_ge : (1 : ℚ) / 2 ≤ 1 - η := by linarith
                 have h1m_pos : 0 < 1 - η := by linarith
                 have hdiv_le : η * η / (1 - η) ≤ 2 * (η * η) := by
-                  rw [div_le_iff₀ h1m_pos]
-                  nlinarith
-                dsimp only [η] at hdiv_le ⊢
-                nlinarith
+                  rw [div_le_iff₀ h1m_pos, mul_comm 2 (η * η), mul_assoc]
+                  exact le_mul_of_one_le_right (mul_self_nonneg η) (by linarith)
+                have hε_eq : ε * ε / 2 = 2 * ε * (ε / 2) - 2 * (ε / 2 * (ε / 2)) := by ring
+                dsimp only [η] at hdiv_le ⊢; linarith
               have hgain :
                   ε * ε * δ / 2 * ((2 ^ n : Nat) : ℚ) ≤
                     η * sumVecsQ n (fun x => μ x * (b2CorrZ (evalB2Vec C x) (f x) : ℚ)) -
@@ -1760,13 +1749,12 @@ private theorem impagliazzo_boosting_loop {n s T : Nat} {f : (Fin n → Bool) �
                     (2 * ε * η - η * η / (1 - η)) * sumVecsQ n μ ≤
                       η * sumVecsQ n (fun x => μ x * (b2CorrZ (evalB2Vec C x) (f x) : ℚ)) -
                         (η * η / (1 - η)) * sumVecsQ n μ := by
-                  nlinarith
-                have h2 :
-                    (ε * ε / 2) * sumVecsQ n μ ≤ (2 * ε * η - η * η / (1 - η)) * sumVecsQ n μ :=
-                  mul_le_mul_of_nonneg_right hcoeff hμ_nonneg
+                  have hm := mul_le_mul_of_nonneg_left hcorr_adv.le hη0.le
+                  rw [← mul_assoc, mul_comm η (2 * ε)] at hm; rw [sub_mul]; linarith
+                have h2 := mul_le_mul_of_nonneg_right hcoeff hμ_nonneg
                 have h3 :
                     ε * ε * δ / 2 * ((2 ^ n : Nat) : ℚ) ≤ (ε * ε / 2) * sumVecsQ n μ := by
-                  have hε2_nn : 0 ≤ ε * ε / 2 := by nlinarith
+                  have hε2_nn : 0 ≤ ε * ε / 2 := div_nonneg (mul_self_nonneg ε) zero_le_two
                   have hmul := mul_le_mul_of_nonneg_left hdense hε2_nn
                   linarith
                 linarith
@@ -1845,27 +1833,20 @@ theorem impagliazzo_hardcore_measure_exists {n s : Nat} {f : (Fin n → Bool) �
       have hT_spec := impagliazzoRounds_spec hε0 hδ0
       have h2n_pos : (0 : ℚ) < ((2 ^ n : Nat) : ℚ) := by
         exact_mod_cast Nat.pow_pos (show 0 < 2 by decide) (n := n)
-      have hstrict :
-          ((2 ^ n : Nat) : ℚ) < (T : ℚ) * (ε * ε * δ / 2) * ((2 ^ n : Nat) : ℚ) := by
-        nlinarith
+      have hstrict := by simpa only [one_mul] using mul_lt_mul_of_pos_right hT_spec h2n_pos
       linarith
   · -- When `ε > 1/2`, the uniform measure `μ ≡ 1` is trivially `δ`-dense and `(s, ε)`-hardcore.
-    refine ⟨fun _ => 1, ?_, ?_⟩
-    · refine ⟨fun _ => ⟨by norm_num, le_refl 1⟩, ?_⟩
-      dsimp only [sumVecsQ]
-      rw [list_sumQ_const, allVecs_length, mul_one]
-      have h2n_nn : (0 : ℚ) ≤ ((2 ^ n : Nat) : ℚ) := by exact_mod_cast Nat.zero_le (2 ^ n)
-      nlinarith
-    · intro C _ _ _
-      dsimp only [agreeMeasure, sumVecsQ]
-      have hle :
-          ((allVecs n).map fun x => if evalB2Vec C x = f x then (1 : ℚ) else 0).sum ≤
-            ((allVecs n).map fun _ => (1 : ℚ)).sum := by
-        refine list_sumQ_le _ _ _ fun x _ => ?_
-        split_ifs <;> norm_num
-      rw [list_sumQ_const, allVecs_length, mul_one] at hle ⊢
-      have h2n_nn : (0 : ℚ) ≤ ((2 ^ n : Nat) : ℚ) := by exact_mod_cast Nat.zero_le (2 ^ n)
-      nlinarith
+    have h2n_nn : (0 : ℚ) ≤ ((2 ^ n : Nat) : ℚ) := Nat.cast_nonneg _
+    refine ⟨fun _ => 1, ⟨fun _ => ⟨zero_le_one, le_refl 1⟩, ?_⟩, fun C _ _ _ => ?_⟩
+    · simp only [sumVecsQ, list_sumQ_const, allVecs_length, mul_one]
+      exact (mul_le_mul_of_nonneg_right hδ1 h2n_nn).trans_eq (one_mul _)
+    · have hle : agreeMeasure (fun _ => 1) C f ≤ ((2 ^ n : Nat) : ℚ) := by
+        simpa only [agreeMeasure, sumVecsQ, list_sumQ_const, allVecs_length, mul_one] using
+          list_sumQ_le (allVecs n) _ (fun _ => (1 : ℚ)) fun x _ => by
+            split_ifs <;> first | exact zero_le_one | exact le_refl 1
+      have := mul_le_mul_of_nonneg_right (by linarith : 1 ≤ 1 / 2 + ε) h2n_nn
+      rw [one_mul] at this
+      simpa only [sumVecsQ, list_sumQ_const, allVecs_length, mul_one] using hle.trans this
 
 end ImpagliazzoHardcoreMeasure
 
@@ -2083,25 +2064,18 @@ theorem prod_allVecs_le_avg_pow (n : Nat) (a : (Fin n → Bool) → ℚ)
         dsimp only [A0, A1]
         have h2n_ne : ((2 ^ n : Nat) : ℚ) ≠ 0 := ne_of_gt h2n_pos
         field_simp
-      have hP0_nn : 0 ≤ ((allVecs n).map a0).prod := by
-        refine list_prodQ_nonneg _ ?_
-        intro v hv
-        rcases List.mem_map.mp hv with ⟨x, _, rfl⟩
-        exact ha0 x
-      have hP1_nn : 0 ≤ ((allVecs n).map a1).prod := by
-        refine list_prodQ_nonneg _ ?_
-        intro v hv
-        rcases List.mem_map.mp hv with ⟨x, _, rfl⟩
-        exact ha1 x
-      have hA0_nn : 0 ≤ A0 := div_nonneg (list_sumQ_nonneg _ _ fun x _ => ha0 x) (le_of_lt h2n_pos)
-      have hA1_nn : 0 ≤ A1 := div_nonneg (list_sumQ_nonneg _ _ fun x _ => ha1 x) (le_of_lt h2n_pos)
+      have hP_nn : ∀ {g : (Fin n → Bool) → ℚ}, (∀ x, 0 ≤ g x) → 0 ≤ ((allVecs n).map g).prod := fun hg =>
+        list_prodQ_nonneg _ fun v hv => by rcases List.mem_map.mp hv with ⟨x, _, rfl⟩; exact hg x
+      have hA0_nn : 0 ≤ A0 := div_nonneg (list_sumQ_nonneg _ _ fun x _ => ha0 x) h2n_pos.le
+      have hA1_nn : 0 ≤ A1 := div_nonneg (list_sumQ_nonneg _ _ fun x _ => ha1 x) h2n_pos.le
       have hAM2 : A0 * A1 ≤ ((A0 + A1) / 2) ^ 2 := by
-        nlinarith [sq_nonneg (A0 - A1)]
+        have := sq_nonneg ((A0 - A1) / 2)
+        linarith [show ((A0 + A1) / 2) ^ 2 - A0 * A1 = ((A0 - A1) / 2) ^ 2 by ring]
       rw [hprod_split, hA_avg, Nat.pow_succ, pow_mul]
       calc
         ((allVecs n).map a0).prod * ((allVecs n).map a1).prod
           ≤ A0 ^ (2 ^ n) * A1 ^ (2 ^ n) :=
-            mul_le_mul ih0 ih1 hP1_nn (pow_nonneg hA0_nn _)
+            mul_le_mul ih0 ih1 (hP_nn ha1) (pow_nonneg hA0_nn _)
         _ = (A0 * A1) ^ (2 ^ n) := (mul_pow A0 A1 (2 ^ n)).symm
         _ ≤ (((A0 + A1) / 2) ^ 2) ^ (2 ^ n) :=
             pow_le_pow_left₀ (mul_nonneg hA0_nn hA1_nn) hAM2 (2 ^ n)
@@ -2119,7 +2093,7 @@ theorem bernoulli_ge_rat {x : ℚ} (hx : -1 ≤ x) (m : Nat) :
       have hmul : (1 + (m : ℚ) * x) * (1 + x) ≤ (1 + x) ^ m * (1 + x) :=
         mul_le_mul_of_nonneg_right ih h1x
       have hsq : 0 ≤ (m : ℚ) * (x * x) := mul_nonneg (Nat.cast_nonneg m) (mul_self_nonneg x)
-      nlinarith
+      linarith [show (1 + (m : ℚ) * x) * (1 + x) = 1 + ((m : ℚ) + 1) * x + (m : ℚ) * (x * x) by ring]
 
 private theorem bernoulli_quad_rat {x : ℚ} (hx : 0 ≤ x) (m : Nat) :
     1 + (m : ℚ) * x + ((m : ℚ) * ((m : ℚ) - 1) / 2) * (x * x) ≤ (1 + x) ^ m := by
@@ -2133,14 +2107,12 @@ private theorem bernoulli_quad_rat {x : ℚ} (hx : 0 ≤ x) (m : Nat) :
         cases m with
         | zero => simp
         | succ m' =>
-            have hm' : (0 : ℚ) ≤ (m' : ℚ) := Nat.cast_nonneg m'
-            have hm1 : (0 : ℚ) ≤ ((m' + 1 : Nat) : ℚ) := Nat.cast_nonneg _
-            have hsub : ((m' + 1 : Nat) : ℚ) - 1 = (m' : ℚ) := by push_cast; ring
-            rw [hsub]
-            have h1 : 0 ≤ ((m' + 1 : Nat) : ℚ) * (m' : ℚ) / 2 := by nlinarith
-            have h2 : 0 ≤ x * x := mul_self_nonneg x
-            exact mul_nonneg (mul_nonneg h1 h2) hx
-      nlinarith
+            rw [show ((m' + 1 : Nat) : ℚ) - 1 = (m' : ℚ) by push_cast; ring]
+            exact mul_nonneg (mul_nonneg (div_nonneg (mul_nonneg (Nat.cast_nonneg _) (Nat.cast_nonneg _))
+              zero_le_two) (mul_self_nonneg x)) hx
+      linarith [show (1 + (m : ℚ) * x + ((m : ℚ) * ((m : ℚ) - 1) / 2) * (x * x)) * (1 + x) =
+        1 + ((m : ℚ) + 1) * x + (((m : ℚ) + 1) * (((m : ℚ) + 1) - 1) / 2) * (x * x) +
+        ((m : ℚ) * ((m : ℚ) - 1) / 2) * (x * x) * x by ring]
 
 private theorem one_sub_inv_pow_le_four_ninths {N : Nat} (hN : 1 ≤ N) :
     (1 - 1 / (N : ℚ)) ^ N ≤ 4 / 9 := by
@@ -2173,18 +2145,19 @@ private theorem one_sub_inv_pow_le_four_ninths {N : Nat} (hN : 1 ≤ N) :
       rw [hbase]
       have hsq_pos : (0 : ℚ) < (N : ℚ) * (N : ℚ) := mul_pos hNpos hNpos
       have h0 : 0 ≤ 1 - 1 / ((N : ℚ) * (N : ℚ)) := by
-        have h1 : 1 / ((N : ℚ) * (N : ℚ)) ≤ 1 := by
-          rw [div_le_one hsq_pos]; nlinarith
+        have h1 : 1 / ((N : ℚ) * (N : ℚ)) ≤ 1 := (div_le_one hsq_pos).mpr
+          (le_trans (one_mul (1 : ℚ)).symm.le (mul_le_mul (by linarith) (by linarith) zero_le_one hNpos.le))
         linarith
       have h1 : 1 - 1 / ((N : ℚ) * (N : ℚ)) ≤ 1 := by
         have : 0 ≤ 1 / ((N : ℚ) * (N : ℚ)) := div_nonneg (by norm_num) (le_of_lt hsq_pos)
         linarith
       exact (pow_nonneg_le_one h0 h1 N).2
-    have hpow_nn : 0 ≤ (1 - 1 / (N : ℚ)) ^ N := by
-      refine pow_nonneg ?_ N
-      have : 1 / (N : ℚ) ≤ 1 := by rw [div_le_one hNpos]; linarith
-      linarith
-    nlinarith
+    have hpow_nn : 0 ≤ (1 - 1 / (N : ℚ)) ^ N :=
+      pow_nonneg (sub_nonneg.mpr ((div_le_one hNpos).mpr (by linarith))) N
+    calc (1 - 1 / (N : ℚ)) ^ N = (1 - 1 / (N : ℚ)) ^ N * (9 / 4) * (4 / 9) := by ring
+      _ ≤ (1 - 1 / (N : ℚ)) ^ N * (1 + 1 / (N : ℚ)) ^ N * (4 / 9) :=
+          mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left hlb hpow_nn) (by norm_num)
+      _ ≤ 4 / 9 := (mul_le_mul_of_nonneg_right hprod_le (by norm_num)).trans_eq (one_mul _)
 
 /-- Pure-rational exponential decay `(1 - k / N)^N ≤ (4 / 9)^k` for `1 ≤ N` and `k ≤ N`. -/
 theorem one_sub_div_pow_le {N k : Nat} (hN : 1 ≤ N) (hk : k ≤ N) :
@@ -2237,8 +2210,9 @@ private theorem chernoff_alpha_beta_ge_one {K : Nat} (hK : 9 ≤ K) :
     have hpos : 0 ≤ 2 / (4 * (K : ℚ) * (K : ℚ) * (K : ℚ)) := by positivity
     linarith
   have hbase_nn : 0 ≤ 1 - 5 / (4 * (K : ℚ) * (K : ℚ)) := by
-    have : 5 / (4 * (K : ℚ) * (K : ℚ)) ≤ 1 := by
-      rw [div_le_one (by positivity)]; nlinarith
+    have : 5 / (4 * (K : ℚ) * (K : ℚ)) ≤ 1 := (div_le_one (by positivity)).mpr (by
+      have := mul_le_mul (mul_le_mul_of_nonneg_left hKq (by norm_num : (0 : ℚ) ≤ 4)) hKq
+        (by norm_num) (by positivity); linarith)
     linarith
   have hbern1 : 1 - 5 / (4 * (K : ℚ)) ≤ ((1 + lam) * (1 - γ)) ^ (K - 2) := by
     have h1 : (1 - 5 / (4 * (K : ℚ) * (K : ℚ))) ^ (K - 2) ≤ ((1 + lam) * (1 - γ)) ^ (K - 2) :=
@@ -2277,7 +2251,8 @@ private theorem chernoff_alpha_beta_ge_one {K : Nat} (hK : 9 ≤ K) :
     have : 5 / (4 * (K : ℚ)) ≤ 1 := by rw [div_le_one (by positivity)]; linarith
     linarith
   have hf2_nn : 0 ≤ 1 + 2 / (K : ℚ) - 4 / ((K : ℚ) * (K : ℚ)) := by
-    have : 4 / ((K : ℚ) * (K : ℚ)) ≤ 1 := by rw [div_le_one (by positivity)]; nlinarith
+    have : 4 / ((K : ℚ) * (K : ℚ)) ≤ 1 := (div_le_one (by positivity)).mpr
+      (by have := mul_le_mul hKq hKq (by norm_num) hKpos.le; linarith)
     have : 0 ≤ 2 / (K : ℚ) := by positivity
     linarith
   have hmul_ge :
@@ -2290,7 +2265,8 @@ private theorem chernoff_alpha_beta_ge_one {K : Nat} (hK : 9 ≤ K) :
         (3 * (K : ℚ) * (K : ℚ) - 26 * (K : ℚ) + 20) / (4 * (K : ℚ) * (K : ℚ) * (K : ℚ)) := by
       field_simp
       ring
-    have hnum_pos : 0 ≤ 3 * (K : ℚ) * (K : ℚ) - 26 * (K : ℚ) + 20 := by nlinarith
+    have hnum_pos : 0 ≤ 3 * (K : ℚ) * (K : ℚ) - 26 * (K : ℚ) + 20 := by
+      have := mul_nonneg (by linarith : 0 ≤ 3 * (K : ℚ) - 26) hKpos.le; linarith
     have hfrac_nn :
         0 ≤ (3 * (K : ℚ) * (K : ℚ) - 26 * (K : ℚ) + 20) / (4 * (K : ℚ) * (K : ℚ) * (K : ℚ)) :=
       div_nonneg hnum_pos (by positivity)
@@ -2365,7 +2341,7 @@ theorem hardcoreSetScale_spec {ε : ℚ} (hε : 0 < ε) :
     exact_mod_cast hpos
   rw [div_le_iff₀ hKpos]
   have hd_pos : (0 : ℚ) < (ε.den : ℚ) := by exact_mod_cast ε.den_pos
-  nlinarith
+  exact (lt_of_mul_lt_mul_left (by rw [← mul_assoc, hε_mul]; linarith) hd_pos.le).le
 
 /-- Chernoff tail exponent `⌊δ * 2^n / (4 * K^2)⌋` for rounding a `δ`-dense measure into a
 hardcore subset. -/
@@ -2513,15 +2489,18 @@ theorem impagliazzo_hardcore_set_from_measure {n s : Nat} {f : (Fin n → Bool) 
     have hq : ((4 * K * K * δ.den) * r0 : ℚ) ≤ (δ.num.natAbs * N : ℚ) := by
       exact_mod_cast hnat
     have hd_pos : (0 : ℚ) < (δ.den : ℚ) := by exact_mod_cast δ.den_pos
-    have heq : (δ.den : ℚ) * (δ * (N : ℚ)) = (δ.num.natAbs : ℚ) * (N : ℚ) := by
-      calc (δ.den : ℚ) * (δ * (N : ℚ)) = ((δ.den : ℚ) * δ) * (N : ℚ) := by ring
-        _ = (δ.num.natAbs : ℚ) * (N : ℚ) := by rw [hδ_mul]
-    nlinarith
+    refine le_of_mul_le_mul_left ?_ hd_pos
+    rw [show (δ.den : ℚ) * (4 * (K : ℚ) * (K : ℚ) * (r0 : ℚ)) =
+      4 * (K : ℚ) * (K : ℚ) * (δ.den : ℚ) * (r0 : ℚ) by ring,
+      show (δ.den : ℚ) * (δ * (N : ℚ)) = ((δ.den : ℚ) * δ) * (N : ℚ) by ring, hδ_mul]
+    exact hq
   have hr0_le_M : 4 * (K : ℚ) * (K : ℚ) * (r0 : ℚ) ≤ M := le_trans hr0_bound hM_ge
-  have hK2_ge : (324 : ℚ) ≤ 4 * (K : ℚ) * (K : ℚ) := by nlinarith
+  have hK2_ge : (324 : ℚ) ≤ 4 * (K : ℚ) * (K : ℚ) := by
+    have := mul_le_mul hKq hKq (by norm_num) (by linarith); linarith
   have hr0_nn : (0 : ℚ) ≤ (r0 : ℚ) := Nat.cast_nonneg r0
   have hr0_le_N : r0 ≤ N := by
-    have : (r0 : ℚ) ≤ (N : ℚ) := by nlinarith
+    have := mul_le_mul_of_nonneg_right (by linarith : (1 : ℚ) ≤ 4 * K * K) hr0_nn
+    have : (r0 : ℚ) ≤ (N : ℚ) := by linarith
     exact_mod_cast this
   -- Tail 1: `Pr[|H| < δ / 2 * N] ≤ (1 / 2) ^ r0`
   let L := allAssignments (allVecs n)
@@ -2539,11 +2518,10 @@ theorem impagliazzo_hardcore_set_from_measure {n s : Nat} {f : (Fin n → Bool) 
       have hq : ((2 * δ.den : Nat) : ℚ) * (k0 : ℚ) ≤ (δ.num.natAbs : ℚ) * (N : ℚ) := by
         exact_mod_cast hnat
       have hd_pos : (0 : ℚ) < (δ.den : ℚ) := by exact_mod_cast δ.den_pos
-      have heq : (δ.den : ℚ) * (δ * (N : ℚ)) = (δ.num.natAbs : ℚ) * (N : ℚ) := by
-        calc (δ.den : ℚ) * (δ * (N : ℚ)) = ((δ.den : ℚ) * δ) * (N : ℚ) := by ring
-          _ = (δ.num.natAbs : ℚ) * (N : ℚ) := by rw [hδ_mul]
       push_cast at hq
-      nlinarith
+      have hmul : (δ.den : ℚ) * (2 * (k0 : ℚ)) ≤ (δ.den : ℚ) * (δ * (N : ℚ)) := by
+        rw [← mul_assoc (δ.den : ℚ) δ, hδ_mul]; linarith [hq]
+      linarith [le_of_mul_le_mul_left hmul hd_pos]
     have hk0_le_M2 : (k0 : ℚ) ≤ M / 2 := by linarith
     have hk0_le_N : k0 ≤ N := by
       have : (k0 : ℚ) ≤ (N : ℚ) := by linarith
@@ -2551,7 +2529,8 @@ theorem impagliazzo_hardcore_set_from_measure {n s : Nat} {f : (Fin n → Bool) 
     have h8r0_le_k0 : 8 * r0 ≤ k0 := by
       have h1 : (4 * K * K * δ.den) * r0 ≤ δ.num.natAbs * N := Nat.mul_div_le _ _
       have h2 : (2 * δ.den) * (8 * r0) ≤ (4 * K * K * δ.den) * r0 := by
-        have h16 : 16 ≤ 4 * K * K := by nlinarith
+        have h16 : 16 ≤ 4 * K * K :=
+          Nat.le_trans (by omega) (Nat.mul_le_mul (Nat.mul_le_mul_left 4 hK9) hK9)
         calc (2 * δ.den) * (8 * r0) = 16 * (δ.den * r0) := by ring
           _ ≤ (4 * K * K) * (δ.den * r0) := Nat.mul_le_mul_right _ h16
           _ = (4 * K * K * δ.den) * r0 := by ring
@@ -2589,17 +2568,15 @@ theorem impagliazzo_hardcore_set_from_measure {n s : Nat} {f : (Fin n → Bool) 
           have heq : (δ.den : ℚ) * (δ * (N : ℚ)) = (δ.num.natAbs : ℚ) * (N : ℚ) := by
             rw [← mul_assoc, hδ_mul]
           have hlt_nat : (2 * δ.den) * (s.filter fun q => q.2).length < δ.num.natAbs * N := by
-            exact_mod_cast (show (2 * (δ.den : ℚ)) * ((s.filter fun q => q.2).length : ℚ) <
-              (δ.num.natAbs : ℚ) * (N : ℚ) by nlinarith)
+            have hmul := mul_lt_mul_of_pos_left
+              (by linarith : 2 * ((s.filter fun q => q.2).length : ℚ) < δ * (N : ℚ)) hd_pos
+            rw [heq, ← mul_assoc, mul_comm (δ.den : ℚ) 2] at hmul; exact_mod_cast hmul
           exact (Nat.le_div_iff_mul_le h2den_pos).mpr (by rw [Nat.mul_comm]; omega)
         have hpow_ge : ((1 : ℚ) / 2) ^ k0 ≤ ((1 : ℚ) / 2) ^ (s.filter fun q => q.2).length := by
-          have hsub : k0 = (s.filter fun q => q.2).length + (k0 - (s.filter fun q => q.2).length) := by
-            omega
-          conv_lhs => rw [hsub, pow_add]
-          have h1 := (pow_nonneg_le_one (r := (1 : ℚ) / 2) (by norm_num) (by norm_num)
-            (k0 - (s.filter fun q => q.2).length)).2
-          have h2 : 0 ≤ ((1 : ℚ) / 2) ^ (s.filter fun q => q.2).length := pow_nonneg (by norm_num) _
-          nlinarith
+          conv_lhs => rw [show k0 = (s.filter fun q => q.2).length +
+            (k0 - (s.filter fun q => q.2).length) by omega, pow_add]
+          exact mul_le_of_le_one_right (pow_nonneg (by norm_num) _)
+            (pow_nonneg_le_one (r := (1 : ℚ) / 2) (by norm_num) (by norm_num) _).2
         exact mul_le_mul_of_nonneg_left hpow_ge hws
     have hexp :
         (L.map fun s => probAssign μ s *
@@ -2644,12 +2621,9 @@ theorem impagliazzo_hardcore_set_from_measure {n s : Nat} {f : (Fin n → Bool) 
         have : ((8 : ℚ) / 9) * (1 / 2) = 4 / 9 := by norm_num
         rw [this]
       have h89_k0 : ((8 : ℚ) / 9) ^ k0 ≤ ((8 : ℚ) / 9) ^ (8 * r0) := by
-        have hsub : k0 = 8 * r0 + (k0 - 8 * r0) := by omega
-        conv_lhs => rw [hsub, pow_add]
-        have h1 : ((8 : ℚ) / 9) ^ (k0 - 8 * r0) ≤ 1 :=
+        conv_lhs => rw [show k0 = 8 * r0 + (k0 - 8 * r0) by omega, pow_add]
+        exact mul_le_of_le_one_right (pow_nonneg (by norm_num) _)
           (pow_nonneg_le_one (by norm_num) (by norm_num) _).2
-        have h2 : 0 ≤ ((8 : ℚ) / 9) ^ (8 * r0) := pow_nonneg (by norm_num) _
-        nlinarith
       have h89_r0 : ((8 : ℚ) / 9) ^ (8 * r0) ≤ ((1 : ℚ) / 2) ^ r0 := by
         rw [pow_mul]
         exact pow_le_pow_left₀ (by positivity) h89 r0
@@ -2717,15 +2691,11 @@ theorem impagliazzo_hardcore_set_from_measure {n s : Nat} {f : (Fin n → Bool) 
           have hKm2_pos : 0 < K - 2 := by omega
           have hlt_pow : (aVal ^ g * bVal ^ b) ^ (K - 2) < 1 := by
             have h1 : (aVal ^ g * bVal ^ b) ^ (K - 2) ≤ (aVal ^ g * bVal ^ b) ^ 1 := by
-              have hsub : K - 2 = 1 + (K - 3) := by omega
-              rw [hsub, pow_add]
-              have hle1 : (aVal ^ g * bVal ^ b) ^ (K - 3) ≤ 1 :=
-                (pow_nonneg_le_one hab_nn (le_of_lt hlt1) _).2
-              nlinarith
-            rw [pow_one] at h1
-            exact lt_of_le_of_lt h1 hlt1
+              rw [show K - 2 = 1 + (K - 3) by omega, pow_add, pow_one]
+              exact mul_le_of_le_one_right hab_nn (pow_nonneg_le_one hab_nn hlt1.le _).2
+            exact lt_of_le_of_lt (h1.trans_eq (pow_one _)) hlt1
           linarith
-        nlinarith
+        exact le_mul_of_one_le_right hws hge1
     -- Upper bound expectation via Dyadic AM-GM + `hhc C`
     rw [expect_prodAssign] at hmarkov
     let factor : (Fin n → Bool) → ℚ :=
@@ -2748,51 +2718,31 @@ theorem impagliazzo_hardcore_set_from_measure {n s : Nat} {f : (Fin n → Bool) 
         dsimp only [factor, pC, aVal, bVal]
         by_cases h : evalB2Vec C x = f x <;> simp [h] <;> ring
       dsimp only [sumVecsQ, agreeMeasure, M, N]
-      have heq1 := list_sumQ_congr (allVecs n) factor _ (fun x _ => hpt x)
-      rw [heq1, list_sumQ_sub, list_sumQ_add, list_sumQ_const, allVecs_length, mul_one,
-        list_sumQ_mul_left]
-      have heq2 :
-          ((allVecs n).map fun x => if evalB2Vec C x = f x then (lam + γ) * μ x else 0).sum =
-            (lam + γ) * ((allVecs n).map fun x => if evalB2Vec C x = f x then μ x else 0).sum := by
-        rw [← list_sumQ_mul_left]
-        refine list_sumQ_congr _ _ _ fun x _ => by split_ifs <;> ring
-      rw [heq2]
-    have hlam_gam_nn : 0 ≤ lam + γ := by
-      dsimp only [lam, γ]
-      have : 0 ≤ ((K : ℚ) - 2) / (2 * (K : ℚ) * (K : ℚ)) := div_nonneg (by linarith) (by positivity)
-      have : 0 ≤ 1 / (2 * (K : ℚ)) := by positivity
-      linarith
+      rw [list_sumQ_congr (allVecs n) factor _ fun x _ => hpt x,
+        list_sumQ_sub, list_sumQ_add, list_sumQ_const, allVecs_length, mul_one, list_sumQ_mul_left,
+        show ((allVecs n).map fun x => if evalB2Vec C x = f x then (lam + γ) * μ x else 0).sum =
+          (lam + γ) * ((allVecs n).map fun x => if evalB2Vec C x = f x then μ x else 0).sum by
+          rw [← list_sumQ_mul_left]; exact list_sumQ_congr _ _ _ fun x _ => by split_ifs <;> ring]
+    have hlam_gam_nn : 0 ≤ lam + γ := add_nonneg (div_nonneg (by linarith) (by positivity)) (by positivity)
     have hdrift : (lam + γ) * agreeMeasure μ C f - γ * M ≤ -(M / (4 * (K : ℚ) * (K : ℚ))) := by
-      have h1 : (lam + γ) * agreeMeasure μ C f ≤ (lam + γ) * ((1 / 2 + 1 / (4 * (K : ℚ))) * M) :=
-        mul_le_mul_of_nonneg_left hMplus_le hlam_gam_nn
-      have hcoeff :
-          (lam + γ) * (1 / 2 + 1 / (4 * (K : ℚ))) - γ =
-            -(1 / (4 * (K : ℚ) * (K : ℚ)) + 1 / (4 * (K : ℚ) * (K : ℚ) * (K : ℚ))) := by
+      have h1 := mul_le_mul_of_nonneg_left hMplus_le hlam_gam_nn
+      have hcoeff : (lam + γ) * (1 / 2 + 1 / (4 * (K : ℚ))) - γ =
+          -(1 / (4 * (K : ℚ) * (K : ℚ)) + 1 / (4 * (K : ℚ) * (K : ℚ) * (K : ℚ))) := by
         dsimp only [lam, γ]; field_simp; ring
-      have hM_nn : 0 ≤ M := list_sumQ_nonneg _ _ fun x _ => (hdense.1 x).1
-      have h3 : 0 ≤ M / (4 * (K : ℚ) * (K : ℚ) * (K : ℚ)) := div_nonneg hM_nn (by positivity)
-      have hmul :
-          (lam + γ) * ((1 / 2 + 1 / (4 * (K : ℚ))) * M) - γ * M =
-            -(M / (4 * (K : ℚ) * (K : ℚ))) - M / (4 * (K : ℚ) * (K : ℚ) * (K : ℚ)) := by
-        calc
-          (lam + γ) * ((1 / 2 + 1 / (4 * (K : ℚ))) * M) - γ * M
-            = ((lam + γ) * (1 / 2 + 1 / (4 * (K : ℚ))) - γ) * M := by ring
-          _ = -(1 / (4 * (K : ℚ) * (K : ℚ)) + 1 / (4 * (K : ℚ) * (K : ℚ) * (K : ℚ))) * M := by
-              rw [hcoeff]
-          _ = -(M / (4 * (K : ℚ) * (K : ℚ))) - M / (4 * (K : ℚ) * (K : ℚ) * (K : ℚ)) := by ring
+      have h3 : 0 ≤ M / (4 * (K : ℚ) * (K : ℚ) * (K : ℚ)) :=
+        div_nonneg (list_sumQ_nonneg _ _ fun x _ => (hdense.1 x).1) (by positivity)
+      have hmul : (lam + γ) * ((1 / 2 + 1 / (4 * (K : ℚ))) * M) - γ * M =
+          -(M / (4 * (K : ℚ) * (K : ℚ))) - M / (4 * (K : ℚ) * (K : ℚ) * (K : ℚ)) := by
+        rw [← mul_assoc, ← sub_mul, hcoeff]; ring
       linarith
     have havg_le : sumVecsQ n factor / (N : ℚ) ≤ 1 - (r0 : ℚ) / (N : ℚ) := by
       rw [hsum_fac]
-      have hnum : (N : ℚ) + (lam + γ) * agreeMeasure μ C f - γ * M ≤ (N : ℚ) - (r0 : ℚ) := by
-        have hr : (r0 : ℚ) ≤ M / (4 * (K : ℚ) * (K : ℚ)) := by
-          rw [le_div_iff₀ (by positivity)]; linarith
-        linarith
-      have hdiv : ((N : ℚ) + (lam + γ) * agreeMeasure μ C f - γ * M) / (N : ℚ) ≤
-          ((N : ℚ) - (r0 : ℚ)) / (N : ℚ) :=
-        div_le_div_of_nonneg_right hnum (le_of_lt hNq_pos)
-      have heq : ((N : ℚ) - (r0 : ℚ)) / (N : ℚ) = 1 - (r0 : ℚ) / (N : ℚ) := by
-        rw [sub_div, div_self (ne_of_gt hNq_pos)]
-      linarith
+      have hr : (r0 : ℚ) ≤ M / (4 * (K : ℚ) * (K : ℚ)) :=
+        (le_div_iff₀ (by positivity)).mpr (by linarith [hr0_le_M])
+      have hnum : (N : ℚ) + (lam + γ) * agreeMeasure μ C f - γ * M ≤ (N : ℚ) - (r0 : ℚ) := by linarith
+      calc ((N : ℚ) + (lam + γ) * agreeMeasure μ C f - γ * M) / (N : ℚ)
+          ≤ ((N : ℚ) - (r0 : ℚ)) / (N : ℚ) := div_le_div_of_nonneg_right hnum hNq_pos.le
+        _ = 1 - (r0 : ℚ) / (N : ℚ) := by rw [sub_div, div_self (ne_of_gt hNq_pos)]
     have havg_nn : 0 ≤ sumVecsQ n factor / (N : ℚ) :=
       div_nonneg (list_sumQ_nonneg _ _ fun x _ => hfac_nn x) (le_of_lt hNq_pos)
     have h49_le_half : (4 / 9 : ℚ) ^ r0 ≤ ((1 : ℚ) / 2) ^ r0 :=
@@ -2832,45 +2782,18 @@ theorem impagliazzo_hardcore_set_from_measure {n s : Nat} {f : (Fin n → Bool) 
     rw [sum_probAssign]
     dsimp only [badPreds]
     rw [List.map_cons, List.sum_cons, List.map_map]
-    have hcircs_le :
-        (wfCircs.map fun C => (L.map fun s => if badCirc C s then probAssign μ s else 0).sum).sum ≤
-          (wfCircs.length : ℚ) * ((1 : ℚ) / 2) ^ r0 := by
-      have hle := list_sumQ_le wfCircs
-        (fun C => (L.map fun s => if badCirc C s then probAssign μ s else 0).sum)
-        (fun _ => ((1 : ℚ) / 2) ^ r0)
-        (fun C hC => by
-          obtain ⟨hwf, hvc, hsz⟩ := hwfCircs_wf C hC
-          exact htail_circ C hwf hvc hsz)
-      rwa [list_sumQ_const] at hle
-    have htotal_le :
-        (L.map fun s => if badSize s then probAssign μ s else 0).sum +
-          (wfCircs.map fun C => (L.map fun s => if badCirc C s then probAssign μ s else 0).sum).sum ≤
-        ((1 + wfCircs.length : Nat) : ℚ) * ((1 : ℚ) / 2) ^ r0 := by
-      push_cast
-      linarith
-    have hcard_lt : ((1 + wfCircs.length : Nat) : ℚ) < ((2 ^ r0 : Nat) : ℚ) := by
-      dsimp only [HardcoreSetSampleCondition] at hsample
-      have hnat : 1 + wfCircs.length < 2 ^ r0 := Nat.lt_of_le_of_lt (by omega) hsample
-      exact_mod_cast hnat
-    have h2r_pos : (0 : ℚ) < ((2 ^ r0 : Nat) : ℚ) := by
-      exact_mod_cast Nat.pow_pos (show 0 < 2 by decide) (n := r0)
-    have hmul_eq : ((2 ^ r0 : Nat) : ℚ) * ((1 : ℚ) / 2) ^ r0 = 1 := by
-      push_cast
-      rw [← mul_pow]
-      norm_num
-    have hpow_pos : (0 : ℚ) < ((1 : ℚ) / 2) ^ r0 := pow_pos (by norm_num) r0
+    have hcircs_le : (wfCircs.map fun C => (L.map fun s => if badCirc C s then probAssign μ s else 0).sum).sum ≤
+        (wfCircs.length : ℚ) * ((1 : ℚ) / 2) ^ r0 :=
+      (list_sumQ_le wfCircs _ _ fun C hC =>
+        let ⟨hwf, hvc, hsz⟩ := hwfCircs_wf C hC; htail_circ C hwf hvc hsz).trans_eq (list_sumQ_const _ _)
+    have hcard_lt : ((1 + wfCircs.length : Nat) : ℚ) < ((2 ^ r0 : Nat) : ℚ) :=
+      by exact_mod_cast Nat.lt_of_le_of_lt (by dsimp only [HardcoreSetSampleCondition] at hsample; omega) hsample
+    have hmul_eq : ((2 ^ r0 : Nat) : ℚ) * ((1 : ℚ) / 2) ^ r0 = 1 := by push_cast; rw [← mul_pow]; norm_num
     have hlt_one : ((1 + wfCircs.length : Nat) : ℚ) * ((1 : ℚ) / 2) ^ r0 < 1 :=
-      calc
-        ((1 + wfCircs.length : Nat) : ℚ) * ((1 : ℚ) / 2) ^ r0
-          < ((2 ^ r0 : Nat) : ℚ) * ((1 : ℚ) / 2) ^ r0 := mul_lt_mul_of_pos_right hcard_lt hpow_pos
-        _ = 1 := hmul_eq
-    have hcomp_eq :
-        (List.map ((fun p => (L.map fun s => if p s then probAssign μ s else 0).sum) ∘ badCirc)
-          wfCircs).sum =
-        (wfCircs.map fun C => (L.map fun s => if badCirc C s then probAssign μ s else 0).sum).sum := by
-      rfl
-    rw [hcomp_eq]
-    linarith
+      (mul_lt_mul_of_pos_right hcard_lt (pow_pos (by norm_num) r0)).trans_eq hmul_eq
+    change (L.map fun s => if badSize s then probAssign μ s else 0).sum +
+      (wfCircs.map fun C => (L.map fun s => if badCirc C s then probAssign μ s else 0).sum).sum < 1
+    push_cast at hlt_one; linarith
   rcases exists_of_bad_sum_lt L (probAssign μ) badPreds hw_nn hbad_sum_lt with ⟨s0, hs0_mem, hs0_good⟩
   refine ⟨assignToSet s0, ?_, ?_⟩
   · -- Density `≥ δ / 2`
@@ -2903,7 +2826,8 @@ theorem impagliazzo_hardcore_set_from_measure {n s : Nat} {f : (Fin n → Bool) 
             have hN1 : N = 1 := by dsimp only [N]; rw [hn_eq]; rfl
             have hle : (r0 : ℚ) < 1 := by
               have hN1q : (N : ℚ) = 1 := by exact_mod_cast hN1
-              nlinarith
+              have := mul_le_mul_of_nonneg_right hK2_ge hr0_nn
+              linarith
             have hnat : r0 < 1 := by exact_mod_cast hle
             omega
           dsimp only [HardcoreSetSampleCondition] at hsample
