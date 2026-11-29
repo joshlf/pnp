@@ -368,6 +368,8 @@ import PNP.ModularFregeTranslation
 import PNP.ModularFregeXorFlatCore
 import PNP.MonotoneAlgebraicCore
 import PNP.MonotoneKWAndRazborovBarrier
+import PNP.MonotoneNCHierarchyCore
+import PNP.MonotoneNCHierarchySeparations
 import PNP.MovingPacketActions
 import PNP.MovingPacketBlocks
 import PNP.MovingPacketCalls
@@ -481,6 +483,7 @@ import PNP.ProofComplexityGeneratorsCore
 import PNP.PudlakCuttingPlanesLowerBound
 import PNP.PudlakFinitisticConsistencyBounds
 import PNP.PudlakRealMonotoneCore
+import PNP.PyramidPebblingAndDARTCore
 import PNP.QBFFregeAC0Compile
 import PNP.QBFFregeCircuitStrategy
 import PNP.QBFFregeGenuineTransfer
@@ -501,6 +504,7 @@ import PNP.RRefWidthLowerBound
 import PNP.RangeAvoidanceAndNktAsymmetry
 import PNP.RawProgramDiagonal
 import PNP.RawProgramSwitchSyntax
+import PNP.RazMcKenzieLiftingTheorem
 import PNP.RazborovPCPHPLowerBound
 import PNP.RazborovUnprovabilityBarrier
 import PNP.RazborovUnprovabilityCore

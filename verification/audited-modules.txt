@@ -367,6 +367,8 @@ PNP.ModularFregeTranslation
 PNP.ModularFregeXorFlatCore
 PNP.MonotoneAlgebraicCore
 PNP.MonotoneKWAndRazborovBarrier
+PNP.MonotoneNCHierarchyCore
+PNP.MonotoneNCHierarchySeparations
 PNP.MovingPacketActions
 PNP.MovingPacketBlocks
 PNP.MovingPacketCalls
@@ -480,6 +482,7 @@ PNP.ProofComplexityGeneratorsCore
 PNP.PudlakCuttingPlanesLowerBound
 PNP.PudlakFinitisticConsistencyBounds
 PNP.PudlakRealMonotoneCore
+PNP.PyramidPebblingAndDARTCore
 PNP.QBFFregeAC0Compile
 PNP.QBFFregeCircuitStrategy
 PNP.QBFFregeGenuineTransfer
@@ -500,6 +503,7 @@ PNP.RRefWidthLowerBound
 PNP.RangeAvoidanceAndNktAsymmetry
 PNP.RawProgramDiagonal
 PNP.RawProgramSwitchSyntax
+PNP.RazMcKenzieLiftingTheorem
 PNP.RazborovPCPHPLowerBound
 PNP.RazborovUnprovabilityBarrier
 PNP.RazborovUnprovabilityCore

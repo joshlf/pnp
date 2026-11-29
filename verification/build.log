@@ -1,7 +1,5 @@
-✔ [3549/3554] Built PNP.AlgebraicAutomatabilityHardness (16s)
-✔ [3550/3554] Built PNP.AlgebraicVsSemiAlgebraicSpaceAtlas (44s)
-✔ [3551/3554] Built PNP.ResKAutomatabilityHardness (79s)
-✔ [3552/3554] Built PNP (4.6s)
-ℹ [3553/3554] Built PNP.AxiomAudit (148s)
-info: PNP/AxiomAudit.lean:628:0: AXIOM_AUDIT_OK declarations=236454 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (3554 jobs).
+✔ [3555/3558] Built PNP.MonotoneNCHierarchySeparations (13s)
+✔ [3556/3558] Built PNP (3.9s)
+ℹ [3557/3558] Built PNP.AxiomAudit (156s)
+info: PNP/AxiomAudit.lean:632:0: AXIOM_AUDIT_OK declarations=237456 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (3558 jobs).
