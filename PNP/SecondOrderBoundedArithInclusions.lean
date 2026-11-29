@@ -20,6 +20,15 @@ namespace PNP.SecondOrderBoundedArith
 
 open PNP.ParisWilkieAC0FregeIndependence
 
+private theorem v0_nil {l : List SigmaB0Form} : ∀ φ ∈ ([] : List SigmaB0Form), φ ∈ l :=
+  fun _ h => nomatch h
+private theorem v0_id {l : List SigmaB0Form} : ∀ φ ∈ l, φ ∈ l := fun _ h => h
+private def v0WL {Γ Γ' Δ : List SigmaB0Form} (π : V0ExtProof Γ Δ)
+    (hL : ∀ φ ∈ Γ, φ ∈ Γ') : V0ExtProof Γ' Δ := .struct hL v0_id π
+private def v0Cut1W {Γ Γ₀ Δ : List SigmaB0Form} (φ : SigmaB0Form)
+    (h1 : V0ExtProof Γ₀ [φ]) (hL : ∀ ψ ∈ Γ₀, ψ ∈ Γ)
+    (h2 : V0ExtProof (φ :: Γ) Δ) : V0ExtProof Γ Δ := v0Cut1 φ (v0WL h1 hL) h2
+
 /-! ## Section 1: Syntactic Theory Inclusions (`V⁰ ⊆ VTC⁰ ⊆ VNC¹ ⊆ V¹`) -/
 
 /-- Syntactic inclusion of `V0CalcProof` (`SecondOrderProof .v0`) into any theory `T`. -/
@@ -81,15 +90,18 @@ def BFVSpec.maxStrVar (spec : BFVSpec) : Nat :=
 /-- Any string variable strictly above `spec.maxStrVar` does not occur in `spec`. -/
 theorem BFVSpec.hasStrVar_of_gt (spec : BFVSpec) {Y : Nat} (hY : spec.maxStrVar < Y) :
     spec.hasStrVar Y = false := by
+  have hY' := hY
+  dsimp only [BFVSpec.maxStrVar] at hY'
+  simp only [Nat.max_lt] at hY'
   dsimp only [BFVSpec.maxStrVar] at hY
   dsimp only [BFVSpec.hasStrVar]
   simp only [Bool.or_eq_false_iff, List.any_eq_false]
-  refine ⟨⟨⟨⟨⟨⟨numTerm_hasStrVar_of_gt spec.aTerm (by omega),
-    numTerm_hasStrVar_of_gt spec.wTerm (by omega)⟩,
-    sigmaB0_hasStrVar_of_gt spec.leaf (by omega)⟩,
-    sigmaB0_hasStrVar_of_gt spec.g0 (by omega)⟩,
-    sigmaB0_hasStrVar_of_gt spec.g1 (by omega)⟩,
-    sigmaB0_hasStrVar_of_gt spec.g2 (by omega)⟩, fun r hr => ?_⟩
+  refine ⟨⟨⟨⟨⟨⟨numTerm_hasStrVar_of_gt spec.aTerm hY'.1.1,
+    numTerm_hasStrVar_of_gt spec.wTerm hY'.1.2.1⟩,
+    sigmaB0_hasStrVar_of_gt spec.leaf hY'.1.2.2⟩,
+    sigmaB0_hasStrVar_of_gt spec.g0 hY'.2.1.1⟩,
+    sigmaB0_hasStrVar_of_gt spec.g1 hY'.2.1.2.1⟩,
+    sigmaB0_hasStrVar_of_gt spec.g2 hY'.2.1.2.2⟩, fun r hr => ?_⟩
   have hfold : ∀ (l : List (Fin 7)) (r : Fin 7), r ∈ l →
       sigmaB0MaxStrVar (spec.sel r) ≤ l.foldr (fun q acc => max (sigmaB0MaxStrVar (spec.sel q)) acc) 0 := by
     intro l; induction l with
@@ -118,16 +130,15 @@ private theorem bfvForm_hasStrVar (spec : BFVSpec) (W Z : Nat)
   simp only [Bool.or_eq_false_iff, List.any_eq_false] at hZ
   have ha := hZ.1.1.1.1.1.1; have hw := hZ.1.1.1.1.1.2; have hl := hZ.1.1.1.1.2
   have hg0 := hZ.1.1.1.2; have hg1 := hZ.1.1.2; have hg2 := hZ.1.2
+  have hZ' : spec.hasStrVar Z = false := by
+    simp [BFVSpec.hasStrVar, ha, hw, hl, hg0, hg1, hg2, hZ.2]
   have hnode : (bfvNodeForm spec W).hasStrVar Z = false :=
     bfvGateForm_hasStrVar Z _ _ _ _ _ _ _ _ _ _
       ⟨hg0, hg1, hg2,
-       bfvTapForm_hasStrVar spec W Z 0 (by simp [BFVSpec.hasStrVar, ha, hw, hl, hg0, hg1, hg2, hZ.2]) hne,
-       bfvTapForm_hasStrVar spec W Z 1 (by simp [BFVSpec.hasStrVar, ha, hw, hl, hg0, hg1, hg2, hZ.2]) hne,
-       bfvTapForm_hasStrVar spec W Z 2 (by simp [BFVSpec.hasStrVar, ha, hw, hl, hg0, hg1, hg2, hZ.2]) hne,
-       bfvTapForm_hasStrVar spec W Z 3 (by simp [BFVSpec.hasStrVar, ha, hw, hl, hg0, hg1, hg2, hZ.2]) hne,
-       bfvTapForm_hasStrVar spec W Z 4 (by simp [BFVSpec.hasStrVar, ha, hw, hl, hg0, hg1, hg2, hZ.2]) hne,
-       bfvTapForm_hasStrVar spec W Z 5 (by simp [BFVSpec.hasStrVar, ha, hw, hl, hg0, hg1, hg2, hZ.2]) hne,
-       bfvTapForm_hasStrVar spec W Z 6 (by simp [BFVSpec.hasStrVar, ha, hw, hl, hg0, hg1, hg2, hZ.2]) hne⟩
+       bfvTapForm_hasStrVar spec W Z 0 hZ' hne, bfvTapForm_hasStrVar spec W Z 1 hZ' hne,
+       bfvTapForm_hasStrVar spec W Z 2 hZ' hne, bfvTapForm_hasStrVar spec W Z 3 hZ' hne,
+       bfvTapForm_hasStrVar spec W Z 4 hZ' hne, bfvTapForm_hasStrVar spec W Z 5 hZ' hne,
+       bfvTapForm_hasStrVar spec W Z 6 hZ' hne⟩
   dsimp only [bfvForm, SigmaB0Form.iff, SigmaB0Form.imp, SigmaB0Form.hasStrVar, NumTerm.hasStrVar]
   simp [ha, hw, hl, hnode, hne]
 
@@ -459,6 +470,9 @@ def v0_sub_exists (a b : NumTerm) :
         have h1 := ha ρ L hC; have h2 := ht ρ L hC
         dsimp only [evalSub, NumTerm.evalLen] at ht1 ht2 ha1 ha2 h1 h2 ⊢
         rw [ht1, ht2, ha1, ha2, h1, h2]; simp [updateEnv] }
+  have hcongr : ∀ u : Nat, base < u → ∀ su ρ L,
+      evalSub (updateEnv NumTerm.var u su) ρ L a = evalSub NumTerm.var ρ L a := fun u hu su ρ L =>
+    evalSub_congr _ NumTerm.var ρ L a fun y hy => by rw [updateEnv_ne _ _ (by dsimp only [base] at hu; omega)]
   have hind : V0ExtProof [] [P.pred b] :=
     v0IndPred P [] [] b
       (by
@@ -467,12 +481,10 @@ def v0_sub_exists (a b : NumTerm) :
         exact v0ImpR _ _
           (v0BExWit u0 (.add .zero .one) .zero _ (.eq .zero (.add a .zero))
             (fun ρ L _ => by
-              have ha0 : evalSub (updateEnv NumTerm.var u0 .zero) ρ L a = evalSub NumTerm.var ρ L a :=
-                evalSub_congr _ NumTerm.var ρ L a fun y hy => by
-                  rw [updateEnv_ne _ _ (by dsimp only [u0, base]; omega)]
+              have ha0 := hcongr u0 (by dsimp only [u0]; omega) .zero ρ L
               dsimp only [evalSub, NumTerm.evalLen, u0] at ha0 ⊢; rw [ha0]; simp [updateEnv])
-            (v0W (v0ArithTrue (.lt .zero (.add .zero .one)) rfl fun _ _ => by
-              simp [satArithAtom, NumTerm.evalLen]) (by v0mem) (by v0mem))
+            (v0WL (v0ArithTrue (.lt .zero (.add .zero .one)) rfl fun _ _ => by
+              simp [satArithAtom, NumTerm.evalLen]) v0_nil)
             (v0Arith1 (.le a .zero) (.eq .zero (.add a .zero)) rfl rfl fun ρ L h1 => by
               dsimp only [satArithAtomP, NumTerm.evalLen] at h1 ⊢; omega)))
       (fun z _ => by
@@ -491,24 +503,19 @@ def v0_sub_exists (a b : NumTerm) :
             let ex0 : SigmaB0Form := .bEx uz0 (.add (.var z) .one) (.eq (.var z) (.add a (.var uz0)))
             refine v0Cut1 ex0
               (v0ImpElim (.le a (.var z)) ex0
-                (v0W (.ax (.imp (.le a (.var z)) ex0)) (by v0mem) (by v0mem))
-                (v0W (.ax (.le a (.var z))) (by v0mem) (by v0mem))) ?_
+                (v0W (.ax (.imp (.le a (.var z)) ex0)) (by v0mem) v0_id)
+                (v0W (.ax (.le a (.var z))) (by v0mem) v0_id)) ?_
             refine v0BExElim uz0 (.add (.var z) .one) _
               (fun u => .eq (.var z) (.add a (.var u)))
               (fun u _ => fun ρ L _ => by
-                have ha0 : evalSub (updateEnv NumTerm.var uz0 (.var u)) ρ L a = evalSub NumTerm.var ρ L a :=
-                  evalSub_congr _ NumTerm.var ρ L a fun y hy => by
-                    rw [updateEnv_ne _ _ (by dsimp only [uz0, base]; omega)]
+                have ha0 := hcongr uz0 (by dsimp only [uz0]; omega) (.var u) ρ L
                 dsimp only [evalSub, NumTerm.evalLen, uz0] at ha0 hnez0 ⊢
                 rw [ha0, updateEnv_ne _ _ hnez0]; simp [updateEnv])
               (fun u _ =>
                 v0BExWit uz1 (.add (.add (.var z) .one) .one) (.add (.var u) .one) _
                   (.eq (.add (.var z) .one) (.add a (.add (.var u) .one)))
                   (fun ρ L _ => by
-                    have ha0 : evalSub (updateEnv NumTerm.var uz1 (.add (.var u) .one)) ρ L a =
-                        evalSub NumTerm.var ρ L a :=
-                      evalSub_congr _ NumTerm.var ρ L a fun y hy => by
-                        rw [updateEnv_ne _ _ (by dsimp only [uz1, base]; omega)]
+                    have ha0 := hcongr uz1 (by dsimp only [uz1]; omega) (.add (.var u) .one) ρ L
                     dsimp only [evalSub, NumTerm.evalLen, uz1] at ha0 hnez1 ⊢
                     rw [ha0, updateEnv_ne _ _ hnez1]; simp [updateEnv])
                   (v0Arith1 (.lt (.var u) (.add (.var z) .one))
@@ -520,20 +527,18 @@ def v0_sub_exists (a b : NumTerm) :
           (v0BExWit uz1 (.add (.add (.var z) .one) .one) .zero _
             (.eq (.add (.var z) .one) (.add a .zero))
             (fun ρ L _ => by
-              have ha0 : evalSub (updateEnv NumTerm.var uz1 .zero) ρ L a = evalSub NumTerm.var ρ L a :=
-                evalSub_congr _ NumTerm.var ρ L a fun y hy => by
-                  rw [updateEnv_ne _ _ (by dsimp only [uz1, base]; omega)]
+              have ha0 := hcongr uz1 (by dsimp only [uz1]; omega) .zero ρ L
               dsimp only [evalSub, NumTerm.evalLen, uz1] at ha0 hnez1 ⊢
               rw [ha0, updateEnv_ne _ _ hnez1]; simp [updateEnv])
-            (v0W (v0ArithTrue (.lt .zero (.add (.add (.var z) .one) .one)) rfl fun _ _ => by
-              simp [satArithAtom, NumTerm.evalLen]) (by v0mem) (by v0mem))
+            (v0WL (v0ArithTrue (.lt .zero (.add (.add (.var z) .one) .one)) rfl fun _ _ => by
+              simp [satArithAtom, NumTerm.evalLen]) v0_nil)
             (v0Arith2 (.le a (.add (.var z) .one)) (.lt (.var z) a)
               (.eq (.add (.var z) .one) (.add a .zero)) rfl rfl rfl fun ρ L h1 h2 => by
                 dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega))))
   have hmax : max base b.maxVar + 1 = max a.maxVar b.maxVar + 1 := by dsimp only [base]; omega
   have hImp : V0ExtProof [] [mkPred b] := hind
   dsimp only [mkPred] at hImp; rw [hmax] at hImp
-  exact v0ImpElim _ _ (v0W hImp (by v0mem) (by v0mem)) (v0W (.ax (.le a b)) (by v0mem) (by v0mem))
+  exact v0ImpElim _ _ (v0W hImp v0_nil v0_id) (v0W (.ax (.le a b)) v0_id v0_id)
 
 
 /-- Division-remainder uniqueness in `V⁰`: `m₁ * W + j₁ = m₂ * W + j₂` with `j₁, j₂ < W`
@@ -650,7 +655,14 @@ def bfvBMax (spec : BFVSpec) : Nat :=
 theorem bfvBMax_props (spec : BFVSpec) :
     spec.mVar ≤ bfvBMax spec ∧ spec.jVar ≤ bfvBMax spec ∧ spec.dVar ≤ bfvBMax spec ∧
     spec.aTerm.maxVar ≤ bfvBMax spec ∧ spec.wTerm.maxVar ≤ bfvBMax spec := by
-  dsimp only [bfvBMax]; exact ⟨by omega, by omega, by omega, by omega, by omega⟩
+  have h1 : max spec.mVar (max spec.jVar (max spec.dVar (max spec.aTerm.maxVar spec.wTerm.maxVar))) ≤
+      bfvBMax spec := by dsimp only [bfvBMax]; exact Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)
+  have h2 := Nat.le_trans (Nat.le_max_right spec.mVar _) h1
+  have h3 := Nat.le_trans (Nat.le_max_right spec.jVar _) h2
+  have h4 := Nat.le_trans (Nat.le_max_right spec.dVar _) h3
+  exact ⟨Nat.le_trans (Nat.le_max_left _ _) h1, Nat.le_trans (Nat.le_max_left _ _) h2,
+    Nat.le_trans (Nat.le_max_left _ _) h3, Nat.le_trans (Nat.le_max_left _ _) h4,
+    Nat.le_trans (Nat.le_max_right _ _) h4⟩
 
 private theorem bfvTapMax_le (spec : BFVSpec) (r : Fin 7) :
     (bfvTapForm spec 0 r).maxVar ≤ bfvTapMax spec := by
@@ -666,7 +678,9 @@ private theorem bfvTapMax_le (spec : BFVSpec) (r : Fin 7) :
 
 private theorem bfvDTap_le (spec : BFVSpec) (r : Fin 7) : bfvDTap spec r ≤ bfvBMax spec := by
   have htap : bfvDTap spec r ≤ (bfvTapForm spec 0 r).maxVar := by
-    dsimp only [bfvTapForm, bfvDTap, SigmaB0Form.maxVar]; omega
+    dsimp only [bfvTapForm, bfvDTap, SigmaB0Form.maxVar]
+    exact Nat.le_trans (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_left _ _)
+      (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))))
   exact Nat.le_trans htap (Nat.le_trans (bfvTapMax_le spec r) (Nat.le_max_left _ _))
 
 /-- Instantiation of `bfvTapForm spec U r` at numeric variables `(m, j)`. -/
@@ -726,15 +740,20 @@ private theorem bfvNodeForm_maxVar_le (spec : BFVSpec) (U : Nat) :
     (bfvNodeForm spec U).maxVar ≤ bfvBMax spec := by
   dsimp only [bfvNodeForm, bfvGateForm]
   refine propSchema_maxVar_le _ (bfvBMax spec) (fun k => ?_) bfvGateSchema
+  have hgBlk : max spec.leaf.maxVar (max spec.g0.maxVar (max spec.g1.maxVar spec.g2.maxVar)) ≤
+      bfvBMax spec := Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _)
+  have hg12 : max spec.g1.maxVar spec.g2.maxVar ≤ bfvBMax spec :=
+    Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _) hgBlk)
   match k with
   | 0 =>
-      dsimp only [v0EnvOf, List.getD, List.getElem?_cons_zero, Option.getD_some, bfvBMax]; omega
+      dsimp only [v0EnvOf, List.getD, List.getElem?_cons_zero, Option.getD_some]
+      exact Nat.le_trans (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_right _ _) hgBlk)
   | 1 =>
-      dsimp only [v0EnvOf, List.getD, List.getElem?_cons_succ, List.getElem?_cons_zero,
-        Option.getD_some, bfvBMax]; omega
+      dsimp only [v0EnvOf, List.getD, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.getD_some]
+      exact Nat.le_trans (Nat.le_max_left _ _) hg12
   | 2 =>
-      dsimp only [v0EnvOf, List.getD, List.getElem?_cons_succ, List.getElem?_cons_zero,
-        Option.getD_some, bfvBMax]; omega
+      dsimp only [v0EnvOf, List.getD, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.getD_some]
+      exact Nat.le_trans (Nat.le_max_right _ _) hg12
   | 3 => exact Nat.le_trans (bfvTapMax_le spec 0) (Nat.le_max_left _ _)
   | 4 => exact Nat.le_trans (bfvTapMax_le spec 1) (Nat.le_max_left _ _)
   | 5 => exact Nat.le_trans (bfvTapMax_le spec 2) (Nat.le_max_left _ _)
@@ -750,12 +769,14 @@ private theorem bfvNodeForm_maxVar_le (spec : BFVSpec) (U : Nat) :
 private theorem bfvClause_maxVar_le (spec : BFVSpec) (U : Nat) :
     (bfvClause spec U).maxVar ≤ bfvBMax spec := by
   have hbp := bfvBMax_props spec
-  have hl : spec.leaf.maxVar ≤ bfvBMax spec := by dsimp only [bfvBMax]; omega
+  have hl : spec.leaf.maxVar ≤ bfvBMax spec :=
+    Nat.le_trans (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
   have hidx : (bfvCellIdx spec spec.mVar spec.jVar).maxVar ≤ bfvBMax spec := by
-    dsimp only [bfvCellIdx, NumTerm.maxVar]; omega
-  have ha_m : max spec.aTerm.maxVar spec.mVar ≤ bfvBMax spec := by omega
-  have h0_m : max 0 spec.mVar ≤ bfvBMax spec := by omega
-  have hm_a : max spec.mVar spec.aTerm.maxVar ≤ bfvBMax spec := by omega
+    dsimp only [bfvCellIdx, NumTerm.maxVar]
+    exact Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨hbp.1, hbp.2.2.2.2⟩, hbp.2.1⟩
+  have ha_m : max spec.aTerm.maxVar spec.mVar ≤ bfvBMax spec := Nat.max_le.mpr ⟨hbp.2.2.2.1, hbp.1⟩
+  have h0_m : max 0 spec.mVar ≤ bfvBMax spec := Nat.max_le.mpr ⟨Nat.zero_le _, hbp.1⟩
+  have hm_a : max spec.mVar spec.aTerm.maxVar ≤ bfvBMax spec := Nat.max_le.mpr ⟨hbp.1, hbp.2.2.2.1⟩
   have hn := bfvNodeForm_maxVar_le spec U
   dsimp only [bfvClause, SigmaB0Form.iff, SigmaB0Form.imp, SigmaB0Form.maxVar, NumTerm.maxVar]
   exact Nat.max_le.mpr
@@ -974,8 +995,8 @@ private def bfvIntroPref (spec : BFVSpec) (Γ₀ : List SigmaB0Form) (U : Nat) (
   have hmj := spec.vars_distinct.1; have haF := spec.aTerm_fresh; have hwF := spec.wTerm_fresh
   have htwoA_m : (bfvTwoA spec).maxVar = spec.aTerm.maxVar := by dsimp only [bfvTwoA, NumTerm.maxVar]; omega
   let guardB := SigmaB0Form.eq (.var (bfvBMax spec)) (.var (bfvBMax spec))
-  refine v0Cut1 guardB
-    (v0W (v0ArithTrue guardB rfl fun _ _ => by simp [satArithAtom, guardB]) (by v0mem) (by v0mem)) ?_
+  refine v0Cut0 guardB
+    (v0ArithTrue guardB rfl fun _ _ => by simp [satArithAtom, guardB]) ?_
   let bodyM (m : Nat) : SigmaB0Form :=
     .bAll spec.jVar spec.wTerm (.imp (.le (bfvTwoA spec) (.add (.var m) kTerm))
       ((bfvClause spec U).substNum spec.mVar (.var m)))
@@ -1087,14 +1108,18 @@ private abbrev bfvValRaw (spec : BFVSpec) (Z x : Nat) : SigmaB0Form :=
 private theorem bfvValRaw_maxVar_le (spec : BFVSpec) (Z x : Nat) :
     (bfvValRaw spec Z x).maxVar ≤ max (bfvBMax spec) x := by
   have hbp := bfvBMax_props spec
+  have hB : bfvBMax spec ≤ max (bfvBMax spec) x := Nat.le_max_left _ _
+  have hx : x ≤ max (bfvBMax spec) x := Nat.le_max_right _ _
+  have hm := Nat.le_trans hbp.1 hB; have hj := Nat.le_trans hbp.2.1 hB
+  have ha := Nat.le_trans hbp.2.2.2.1 hB; have hw := Nat.le_trans hbp.2.2.2.2 hB
   have hl : spec.leaf.maxVar ≤ max (bfvBMax spec) x :=
-    Nat.le_trans (by dsimp only [bfvBMax]; omega) (Nat.le_max_left _ _)
+    Nat.le_trans (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_right _ _) hB))
   have hn : (bfvNodeForm spec Z).maxVar ≤ max (bfvBMax spec) x :=
-    Nat.le_trans (bfvNodeForm_maxVar_le spec Z) (Nat.le_max_left _ _)
-  dsimp only [bfvValRaw, bfvCellIdx, bfvTwoA, SigmaB0Form.maxVar, NumTerm.maxVar]
-  refine Nat.max_le.mpr ⟨by omega, Nat.max_le.mpr ⟨by omega, Nat.max_le.mpr ⟨?_, ?_⟩⟩⟩
-  · exact Nat.max_le.mpr ⟨by omega, hl⟩
-  · exact Nat.max_le.mpr ⟨by omega, hn⟩
+    Nat.le_trans (bfvNodeForm_maxVar_le spec Z) hB
+  simp only [SigmaB0Form.maxVar, NumTerm.maxVar, Nat.max_le]
+  repeat' first
+    | exact ha | exact hm | exact hj | exact hw | exact hx | exact hl | exact hn
+    | exact Nat.zero_le _ | refine And.intro ?_ ?_
 
 private abbrev bfvValAt (spec : BFVSpec) (Z x m j : Nat) : SigmaB0Form :=
   .or (.and (.le (bfvTwoA spec) (.add (.var m) (.var x))) (.mem (bfvCellIdx spec m j) Z))
@@ -1196,6 +1221,10 @@ private def bfvWAt (spec : BFVSpec) (W Z x idxVar m j : Nat) (Γs : List SigmaB0
       [(SigmaB0Form.mem (bfvCellIdx spec m j) W).iff (bfvValAt spec Z x m j)] := by
   have hbp := bfvBMax_props spec
   have hmj := spec.vars_distinct.1; have haF := spec.aTerm_fresh; have hwF := spec.wTerm_fresh
+  have hmj_ne : m ≠ spec.jVar := by omega
+  have hmm_ne : m ≠ spec.mVar := by omega
+  have hjj_ne : j ≠ spec.jVar := by omega
+  have hjm_ne : j ≠ spec.mVar := by omega
   have htwoA_m : (bfvTwoA spec).maxVar = spec.aTerm.maxVar := by dsimp only [bfvTwoA, NumTerm.maxVar]; omega
   let exForm : SigmaB0Form :=
     .bEx spec.mVar (bfvTwoA spec) (.bEx spec.jVar spec.wTerm
@@ -1213,10 +1242,8 @@ private def bfvWAt (spec : BFVSpec) (W Z x idxVar m j : Nat) (Γs : List SigmaB0
         (by omega) (by omega) (.var m1) sj ρ L
       have hw2 := evalSub_upd1_fresh spec.jVar (t := spec.wTerm) (by omega) sj ρ L
       dsimp only [bfvCellIdx, evalSub, NumTerm.evalLen] at hw1 hw2 ⊢
-      simp only [hw1, hw2, updateEnv_ne _ _ (by omega : m ≠ spec.jVar),
-        updateEnv_ne _ _ (by omega : m ≠ spec.mVar),
-        updateEnv_ne _ _ (by omega : j ≠ spec.jVar),
-        updateEnv_ne _ _ (by omega : j ≠ spec.mVar),
+      simp only [hw1, hw2, updateEnv_ne _ _ hmj_ne, updateEnv_ne _ _ hmm_ne,
+        updateEnv_ne _ _ hjj_ne, updateEnv_ne _ _ hjm_ne,
         updateEnv_ne _ _ hmj, updateEnv_same, updateEnv_ne _ _ hm1_j]
     · rw [updateEnv_swap NumTerm.var hmj]
       exact sameArithShapeEnv_substNum_env spec.mVar m1 (bfvValRaw spec Z x)
@@ -1245,10 +1272,8 @@ private def bfvWAt (spec : BFVSpec) (W Z x idxVar m j : Nat) (Γs : List SigmaB0
               spec.jVar sj idxVar = bfvCellIdx spec m j := by
             rw [updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega), updateEnv_same]
           dsimp only [bfvCellIdx, evalSub, NumTerm.evalLen] at hw1 hw2 ⊢
-          simp only [hidx1, hw1, hw2, updateEnv_ne _ _ (by omega : m ≠ spec.jVar),
-            updateEnv_ne _ _ (by omega : m ≠ spec.mVar),
-            updateEnv_ne _ _ (by omega : j ≠ spec.jVar),
-            updateEnv_ne _ _ (by omega : j ≠ spec.mVar),
+          simp only [hidx1, hw1, hw2, updateEnv_ne _ _ hmj_ne, updateEnv_ne _ _ hmm_ne,
+            updateEnv_ne _ _ hjj_ne, updateEnv_ne _ _ hjm_ne,
             updateEnv_ne _ _ hmj, updateEnv_same, bfvCellIdx, NumTerm.evalLen]
         · exact sameArithShapeEnv_self [] (bfvValRaw spec Z x) _ _ fun y hy _ _ _ => by
             have hy_le : y ≤ max (bfvBMax spec) x := Nat.le_trans hy (bfvValRaw_maxVar_le spec Z x)
@@ -1261,25 +1286,22 @@ private def bfvWAt (spec : BFVSpec) (W Z x idxVar m j : Nat) (Γs : List SigmaB0
                     updateEnv_ne _ _ (Nat.ne_of_lt hy_lt),
                     updateEnv_ne _ _ hyj, updateEnv_ne _ _ hym]
       exact ⟨⟨hmem, hex⟩, ⟨hex, hmem⟩⟩
-    exact v0Cut1 (.lt (bfvCellIdx spec m j) spec.lenTerm)
-      (v0W (v0_cellIdx_lt (.var m) (.var j) (bfvTwoA spec) spec.wTerm)
-        (by v0mem) (by dsimp only [BFVSpec.lenTerm]; v0mem))
-      (v0W (Γ := bfvDefW spec W Z x idxVar :: [.lt (bfvCellIdx spec m j) spec.lenTerm])
-        (Δ := [(SigmaB0Form.mem (bfvCellIdx spec m j) W).iff exForm])
-        (v0BAllUse idxVar spec.lenTerm (bfvCellIdx spec m j) _
+    exact v0Cut1W (.lt (bfvCellIdx spec m j) spec.lenTerm)
+      (v0_cellIdx_lt (.var m) (.var j) (bfvTwoA spec) spec.wTerm)
+      (by v0mem)
+      (v0WL (v0BAllUse idxVar spec.lenTerm (bfvCellIdx spec m j) _
           (.iff (.mem (bfvCellIdx spec m j) W) exForm) hshIdx
-          (v0W (.ax (.lt (bfvCellIdx spec m j) spec.lenTerm)) (by v0mem) (by v0mem))
-          (v0W (.ax (.iff (.mem (bfvCellIdx spec m j) W) exForm)) (by v0mem) (by v0mem)))
+          (v0W (.ax (.lt (bfvCellIdx spec m j) spec.lenTerm))
+            (fun _ h => h) (fun _ h => by rcases List.mem_singleton.mp h with rfl; exact List.mem_cons_self))
+          (v0WL (.ax (.iff (.mem (bfvCellIdx spec m j) W) exForm)) (by v0mem)))
         (fun φ hφ => by
           rcases List.mem_cons.mp hφ with rfl | hrest
           · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hDefIn))
-          · rcases List.mem_singleton.mp hrest with rfl; exact List.mem_cons_self)
-        (by v0mem))
+          · rcases List.mem_singleton.mp hrest with rfl; exact List.mem_cons_self))
   have hexIff : V0ExtProof [.lt (.var m) (bfvTwoA spec), .lt (.var j) spec.wTerm]
       [exForm.iff (bfvValAt spec Z x m j)] := by
     let guardB := SigmaB0Form.eq (.var (bfvBMax spec)) (.var (bfvBMax spec))
-    refine v0Cut1 guardB
-      (v0W (v0ArithTrue guardB rfl fun _ _ => by simp [satArithAtom, guardB]) (by v0mem) (by v0mem)) ?_
+    refine v0Cut0 guardB (v0ArithTrue guardB rfl fun _ _ => by simp [satArithAtom, guardB]) ?_
     refine .andR _ _ (v0ImpR _ _ ?_) (v0ImpR _ _ ?_)
     · refine v0BExElim spec.mVar (bfvTwoA spec) _
         (fun m1 => .bEx spec.jVar spec.wTerm
@@ -1308,17 +1330,15 @@ private def bfvWAt (spec : BFVSpec) (W Z x idxVar m j : Nat) (Γs : List SigmaB0
               refine ⟨fun ρ L _ => ?_, bfvValM_to_at spec Z x m1 j1 hx hm1_b hj1_b⟩
               have hw1 := evalSub_upd1_fresh spec.jVar (t := spec.wTerm) (by omega) (.var j1) ρ L
               dsimp only [bfvCellIdx, evalSub, NumTerm.evalLen] at hw1 ⊢
-              rw [hw1, updateEnv_ne _ _ (by omega : m ≠ spec.jVar),
-                  updateEnv_ne _ _ (by omega : j ≠ spec.jVar),
+              rw [hw1, updateEnv_ne _ _ hmj_ne, updateEnv_ne _ _ hjj_ne,
                   updateEnv_ne _ _ (by omega : m1 ≠ spec.jVar), updateEnv_same]; rfl)
             (fun j1 hj1 => by
               have hgj := lt_of_bQuant_fresh hj1
               have hj1_b : bfvBMax spec < j1 := by
                 dsimp only [listMaxVar, guardB, SigmaB0Form.maxVar, NumTerm.maxVar] at hgj; omega
               exact v0SwapL _ _ (v0AndL _ _
-                (v0Cut1 (.and (.eq (.var m) (.var m1)) (.eq (.var j) (.var j1)))
-                  (v0W (v0_divMod_unique (.var m) (.var j) (.var m1) (.var j1) spec.wTerm)
-                    (by v0mem) (by v0mem))
+                (v0Cut1W (.and (.eq (.var m) (.var m1)) (.eq (.var j) (.var j1)))
+                  (v0_divMod_unique (.var m) (.var j) (.var m1) (.var j1) spec.wTerm) (by v0mem)
                   (v0AndL _ _
                     (v0Cut1 (.eq (.var m1) (.var m))
                       (v0Arith1 (.eq (.var m) (.var m1)) (.eq (.var m1) (.var m)) rfl rfl
@@ -1326,32 +1346,30 @@ private def bfvWAt (spec : BFVSpec) (W Z x idxVar m j : Nat) (Γs : List SigmaB0
                       (v0Cut1 (.eq (.var j1) (.var j))
                         (v0Arith1 (.eq (.var j) (.var j1)) (.eq (.var j1) (.var j)) rfl rfl
                           fun ρ L h => by dsimp only [satArithAtomP] at h ⊢; exact h.symm)
-                        (v0W (bfvVal_eq spec Z x m1 j1 m j hx hm1_b hj1_b hm hj)
-                          (by v0mem) (by v0mem))))))))))
+                        (v0WL (bfvVal_eq spec Z x m1 j1 m j hx hm1_b hj1_b hm hj) (by v0mem))))))))))
     · refine v0BExWit spec.mVar (bfvTwoA spec) (.var m) _
         (.bEx spec.jVar spec.wTerm
           (.and (.eq (bfvCellIdx spec m j) (bfvCellIdx spec m spec.jVar))
             ((bfvValRaw spec Z x).substNum spec.mVar (.var m))))
         (hExMShape m hm)
-        (v0W (.ax (.lt (.var m) (bfvTwoA spec))) (by v0mem) (by v0mem)) ?_
+        (v0WL (.ax (.lt (.var m) (bfvTwoA spec))) (by v0mem)) ?_
       exact v0BExWit spec.jVar spec.wTerm (.var j) _
         (.and (.eq (bfvCellIdx spec m j) (bfvCellIdx spec m j)) (bfvValAt spec Z x m j))
         ⟨fun ρ L _ => by
           have hw1 := evalSub_upd1_fresh spec.jVar (t := spec.wTerm) (by omega) (.var j) ρ L
           dsimp only [bfvCellIdx, evalSub, NumTerm.evalLen] at hw1 ⊢
-          rw [hw1, updateEnv_ne _ _ (by omega : m ≠ spec.jVar),
-              updateEnv_ne _ _ (by omega : j ≠ spec.jVar), updateEnv_same]; rfl,
+          rw [hw1, updateEnv_ne _ _ hmj_ne, updateEnv_ne _ _ hjj_ne, updateEnv_same]; rfl,
          bfvValM_to_at spec Z x m j hx hm hj⟩
-        (v0W (.ax (.lt (.var j) spec.wTerm)) (by v0mem) (by v0mem))
+        (v0WL (.ax (.lt (.var j) spec.wTerm)) (by v0mem))
         (.andR _ _
-          (v0W (v0ArithTrue (.eq (bfvCellIdx spec m j) (bfvCellIdx spec m j)) rfl
-            fun _ _ => by simp [satArithAtom]) (by v0mem) (by v0mem))
-          (v0W (.ax (bfvValAt spec Z x m j)) (by v0mem) (by v0mem)))
+          (v0WL (v0ArithTrue (.eq (bfvCellIdx spec m j) (bfvCellIdx spec m j)) rfl
+            fun _ _ => by simp [satArithAtom]) v0_nil)
+          (v0WL (.ax (bfvValAt spec Z x m j)) (by v0mem)))
   exact v0Cut1 _ hDefCell
-    (v0Cut1 _ (v0W hexIff (by v0mem) (by v0mem))
-      (v0W (buildV0ExtTT (v0EnvOf [.mem (bfvCellIdx spec m j) W, exForm, bfvValAt spec Z x m j]) 3
+    (v0Cut1W _ hexIff (by v0mem)
+      (v0WL (buildV0ExtTT (v0EnvOf [.mem (bfvCellIdx spec m j) W, exForm, bfvValAt spec Z x m j]) 3
         [.iff (.atom 0) (.atom 1), .iff (.atom 1) (.atom 2)] [.iff (.atom 0) (.atom 2)] rfl)
-        (by v0mem) (by v0mem)))
+        (by v0mem)))
 
 private def bfvAgreeOld (spec : BFVSpec) (W Z x idxVar m j : Nat) (Γs : List SigmaB0Form)
     (hDefIn : bfvDefW spec W Z x idxVar ∈ Γs)
@@ -1403,10 +1421,9 @@ private def bfvAgreeChild (spec : BFVSpec) (W Z x idxVar m d : Nat) (Γs : List 
           rw [updateEnv_same, ht1])
         (v0W (.ax (.lt tM (bfvTwoA spec))) (by v0mem) (by v0mem))
         (v0W (v0ArithTrue (.eq tM tM) rfl fun _ _ => by simp [satArithAtom]) (by v0mem) (by v0mem))
-    refine v0Cut1 (.and (.lt tM (bfvTwoA spec)) (.le (bfvTwoA spec) (.add tM (.var x))))
-      (v0W hBnd (by v0mem) (by v0mem)) (v0AndL _ _ ?_)
-    refine v0Cut1 (.bEx uVar (bfvTwoA spec) (.eq (.var uVar) tM))
-      (v0W hexM2 (by v0mem) (by v0mem)) ?_
+    refine v0Cut1W (.and (.lt tM (bfvTwoA spec)) (.le (bfvTwoA spec) (.add tM (.var x))))
+      hBnd (by v0mem) (v0AndL _ _ ?_)
+    refine v0Cut1W (.bEx uVar (bfvTwoA spec) (.eq (.var uVar) tM)) hexM2 (by v0mem) ?_
     refine v0BExElim uVar (bfvTwoA spec) _ (fun m2 => .eq (.var m2) tM)
       (fun m2 _ => fun ρ L _ => by
         have ht1 := evalSub_upd1_fresh uVar (t := tM) (by dsimp only [uVar]; omega) (.var m2) ρ L
@@ -1429,9 +1446,9 @@ private def bfvAgreeChild (spec : BFVSpec) (W Z x idxVar m d : Nat) (Γs : List 
               (.eq cTerm (bfvCellIdx spec m2 j2)) rfl rfl rfl fun ρ L h1 h2 => by
                 dsimp only [bfvCellIdx, satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢
                 rw [h1, h2])
-            (v0Cut1 _ (v0W (v0_memCong_iff cTerm (bfvCellIdx spec m2 j2) W) (by v0mem) (by v0mem))
-              (v0Cut1 _ (v0W (v0_memCong_iff cTerm (bfvCellIdx spec m2 j2) Z) (by v0mem) (by v0mem))
-                (v0Cut1 _ (v0W (bfvAgreeOld spec W Z x idxVar m2 j2 Γs hDefIn hx hidx hm2_b hj2)
+            (v0Cut1W _ (v0_memCong_iff cTerm (bfvCellIdx spec m2 j2) W) (by v0mem)
+              (v0Cut1W _ (v0_memCong_iff cTerm (bfvCellIdx spec m2 j2) Z) (by v0mem)
+                (v0Cut1W _ (bfvAgreeOld spec W Z x idxVar m2 j2 Γs hDefIn hx hidx hm2_b hj2)
                     (by
                       intro φ hφ; simp only [List.mem_cons] at hφ ⊢
                       rcases hφ with rfl | rfl | rfl | hG
@@ -1439,33 +1456,32 @@ private def bfvAgreeChild (spec : BFVSpec) (W Z x idxVar m d : Nat) (Γs : List 
                       · simp
                       · simp
                       · simp [hG])
-                    (by v0mem))
-                  (v0W (buildV0ExtTT
+                  (v0WL (buildV0ExtTT
                     (v0EnvOf [.mem cTerm W, .mem (bfvCellIdx spec m2 j2) W,
                       .mem cTerm Z, .mem (bfvCellIdx spec m2 j2) Z]) 4
                     [.iff (.atom 0) (.atom 1), .iff (.atom 2) (.atom 3), .iff (.atom 1) (.atom 3)]
-                    [.iff (.atom 0) (.atom 2)] rfl) (by v0mem) (by v0mem))))))))
+                    [.iff (.atom 0) (.atom 2)] rfl) (by v0mem))))))))
   refine v0ArithOr (.lt (.var d) spec.wTerm) (.le spec.wTerm (.var d)) rfl rfl
     (fun ρ L => by
       dsimp only [satArithAtom, NumTerm.evalLen]
       by_cases h : ρ d < spec.wTerm.evalLen ρ L
       · left; exact decide_eq_true h
       · right; exact decide_eq_true (by omega))
-    (v0Cut1 (.eq cTerm (.add (.mul (.add (.var m) (.var m)) spec.wTerm) (.var d)))
-      (v0W (v0ArithTrue (.eq cTerm (.add (.mul (.add (.var m) (.var m)) spec.wTerm) (.var d))) rfl
-        fun _ _ => by simp [cTerm, satArithAtom]) (by v0mem) (by v0mem))
-      (v0W (hViaCell (.add (.var m) (.var m)) d hd (by simp [NumTerm.maxVar])
+    (v0Cut0 (.eq cTerm (.add (.mul (.add (.var m) (.var m)) spec.wTerm) (.var d)))
+      (v0ArithTrue (.eq cTerm (.add (.mul (.add (.var m) (.var m)) spec.wTerm) (.var d))) rfl
+        fun _ _ => by simp [cTerm, satArithAtom])
+      (v0WL (hViaCell (.add (.var m) (.var m)) d hd (by simp [NumTerm.maxVar])
         (.andR _ _
           (v0Arith1 (.lt (.var m) spec.aTerm) (.lt (.add (.var m) (.var m)) (bfvTwoA spec)) rfl rfl
             fun ρ L h1 => by dsimp only [bfvTwoA, satArithAtomP, NumTerm.evalLen] at h1 ⊢; omega)
           (v0Arith2 (.lt .zero (.var m)) (.le (bfvTwoA spec) (.add (.var m) (.add (.var x) .one)))
             (.le (bfvTwoA spec) (.add (.add (.var m) (.var m)) (.var x))) rfl rfl rfl fun ρ L h1 h2 => by
               dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega)))
-        (by v0mem) (by v0mem)))
+        (by v0mem)))
     (by
       let uSub := max spec.wTerm.maxVar (NumTerm.var d).maxVar + 1
-      refine v0Cut1 (.bEx uSub (.add (.var d) .one) (.eq (.var d) (.add spec.wTerm (.var uSub))))
-        (v0W (v0_sub_exists spec.wTerm (.var d)) (by v0mem) (by v0mem)) ?_
+      refine v0Cut1W (.bEx uSub (.add (.var d) .one) (.eq (.var d) (.add spec.wTerm (.var uSub))))
+        (v0_sub_exists spec.wTerm (.var d)) (by v0mem) ?_
       refine v0BExElim uSub (.add (.var d) .one) _
         (fun j2 => .eq (.var d) (.add spec.wTerm (.var j2)))
         (fun j2 _ => fun ρ L _ => by
@@ -1584,18 +1600,17 @@ private def bfvStepV0 (spec : BFVSpec) (W Z x idxVar : Nat)
   have hx1_eval : ∀ sm sj ρ L,
       evalSub (updateEnv (updateEnv NumTerm.var spec.mVar sm) spec.jVar sj) ρ L (.add (.var x) .one) =
         (NumTerm.add (.var x) .one).evalLen ρ L := fun sm sj ρ L => by
-    dsimp only [evalSub, NumTerm.evalLen]
-    rw [updateEnv_ne _ _ (by omega : x ≠ spec.jVar), updateEnv_ne _ _ (by omega : x ≠ spec.mVar)]; rfl
+    have hx' := hx_eval sm sj ρ L; dsimp only [evalSub, NumTerm.evalLen] at hx' ⊢; rw [hx']
   refine bfvIntroPref spec Γs W (.add (.var x) .one) hx1_eval fun m j hm hj_m => ?_
   have hj : bfvBMax spec < j := Nat.lt_trans hm hj_m
   have hImpNode : V0ExtProof (.lt (.var m) (bfvTwoA spec) :: .lt (.var j) spec.wTerm ::
       .le (bfvTwoA spec) (.add (.var m) (.add (.var x) .one)) :: Γs)
       [.imp (.and (.lt .zero (.var m)) (.lt (.var m) spec.aTerm))
         ((bfvNodeMJ spec W m j).iff (bfvNodeMJ spec Z m j))] :=
-    v0ImpR _ _ (v0AndL _ _ (v0W (bfvNodeCong spec W Z x idxVar m j Γs hDefIn hx hidx hm hj)
-      (by v0mem) (by v0mem)))
-  refine v0Cut1 _ (v0W (bfvWAt spec W Z x idxVar m j Γs hDefIn hx hidx hm hj) (by v0mem) (by v0mem))
-    (v0Cut1 _ (v0W hImpNode (by v0mem) (by v0mem)) ?_)
+    v0ImpR _ _ (v0AndL _ _ (v0WL (bfvNodeCong spec W Z x idxVar m j Γs hDefIn hx hidx hm hj)
+      (by v0mem)))
+  refine v0Cut1 _ (v0WL (bfvWAt spec W Z x idxVar m j Γs hDefIn hx hidx hm hj) (by v0mem))
+    (v0Cut1 _ (v0WL hImpNode (by v0mem)) ?_)
   refine v0ArithOr (.le (bfvTwoA spec) (.add (.var m) (.var x)))
     (.lt (.add (.var m) (.var x)) (bfvTwoA spec)) rfl rfl
     (fun ρ L => by
@@ -1603,11 +1618,10 @@ private def bfvStepV0 (spec : BFVSpec) (W Z x idxVar : Nat)
       by_cases h : spec.aTerm.evalLen ρ L + spec.aTerm.evalLen ρ L ≤ ρ m + ρ x
       · left; exact decide_eq_true h
       · right; exact decide_eq_true (by omega))
-    (v0Cut1 _ (v0W (bfvUsePref spec Z (.var x) hx_eval m j hm hj)
-        (by dsimp only [Γs]; v0mem) (by v0mem))
-      (v0Cut1 _ (v0W (bfvAgreeOld spec W Z x idxVar m j Γs hDefIn hx hidx hm hj)
-          (by v0mem) (by v0mem))
-        (v0W (buildV0ExtTT
+    (v0Cut1 _ (v0WL (bfvUsePref spec Z (.var x) hx_eval m j hm hj)
+        (by dsimp only [Γs]; v0mem))
+      (v0Cut1 _ (v0WL (bfvAgreeOld spec W Z x idxVar m j Γs hDefIn hx hidx hm hj) (by v0mem))
+        (v0WL (buildV0ExtTT
           (v0EnvOf [.le spec.aTerm (.var m), .and (.lt .zero (.var m)) (.lt (.var m) spec.aTerm),
             .mem (bfvCellIdx spec m j) W, .mem (bfvCellIdx spec m j) Z,
             bfvSubMJ spec m j spec.leaf, bfvNodeMJ spec W m j, bfvNodeMJ spec Z m j]) 7
@@ -1617,7 +1631,7 @@ private def bfvStepV0 (spec : BFVSpec) (W Z x idxVar : Nat)
            .imp (.atom 1) (.iff (.atom 5) (.atom 6))]
           [.and (.imp (.atom 0) (.iff (.atom 2) (.atom 4)))
                 (.imp (.atom 1) (.iff (.atom 2) (.atom 5)))] rfl)
-          (by v0mem) (by v0mem))))
+          (by v0mem))))
     (v0Cut1 (.eq (.add (.add (.var m) (.var x)) .one) (bfvTwoA spec))
       (v0Arith2 (.lt (.add (.var m) (.var x)) (bfvTwoA spec))
         (.le (bfvTwoA spec) (.add (.var m) (.add (.var x) .one)))
@@ -1655,11 +1669,16 @@ def v1_derives_bfv {L : List (Nat × NumTerm)} {Γ : List SigmaB0Form} {Δ : Lis
   refine soLiftSingleton L Γ Δ ?_
   have hbp := bfvBMax_props spec
   have haF := spec.aTerm_fresh
-  have hYparts : spec.aTerm.hasStrVar Y = false ∧ spec.wTerm.hasStrVar Y = false := by
-    dsimp only [BFVSpec.hasStrVar] at hY; simp only [Bool.or_eq_false_iff] at hY
-    exact ⟨hY.1.1.1.1.1.1, hY.1.1.1.1.1.2⟩
-  have hY_twoA : (bfvTwoA spec).hasStrVar Y = false := by
-    dsimp only [bfvTwoA, NumTerm.hasStrVar]; simp [hYparts.1]
+  have hasSvParts : ∀ {s : Nat}, spec.hasStrVar s = false →
+      spec.aTerm.hasStrVar s = false ∧ spec.wTerm.hasStrVar s = false := fun {s} hs => by
+    dsimp only [BFVSpec.hasStrVar] at hs; simp only [Bool.or_eq_false_iff] at hs
+    exact ⟨hs.1.1.1.1.1.1, hs.1.1.1.1.1.2⟩
+  have hasSvLenTwoA : ∀ {s : Nat}, spec.hasStrVar s = false →
+      spec.lenTerm.hasStrVar s = false ∧ (bfvTwoA spec).hasStrVar s = false := fun {s} hs => by
+    have hp := hasSvParts hs
+    exact ⟨by dsimp only [BFVSpec.lenTerm, NumTerm.hasStrVar]; simp [hp.1, hp.2],
+      by dsimp only [bfvTwoA, NumTerm.hasStrVar]; simp [hp.1]⟩
+  have hY_twoA : (bfvTwoA spec).hasStrVar Y = false := (hasSvLenTwoA hY).2
   let Z := max Y spec.maxStrVar + 1
   let W := Z + 1
   have hZY : Z ≠ Y := by omega
@@ -1667,18 +1686,8 @@ def v1_derives_bfv {L : List (Nat × NumTerm)} {Γ : List SigmaB0Form} {Δ : Lis
   have hWZ : W ≠ Z := by omega
   have hZ_spec : spec.hasStrVar Z = false := spec.hasStrVar_of_gt (by omega)
   have hW_spec : spec.hasStrVar W = false := spec.hasStrVar_of_gt (by omega)
-  have hZ_len : spec.lenTerm.hasStrVar Z = false := by
-    dsimp only [BFVSpec.hasStrVar] at hZ_spec; simp only [Bool.or_eq_false_iff] at hZ_spec
-    dsimp only [BFVSpec.lenTerm, NumTerm.hasStrVar]; simp [hZ_spec.1.1.1.1.1.1, hZ_spec.1.1.1.1.1.2]
-  have hW_len : spec.lenTerm.hasStrVar W = false := by
-    dsimp only [BFVSpec.hasStrVar] at hW_spec; simp only [Bool.or_eq_false_iff] at hW_spec
-    dsimp only [BFVSpec.lenTerm, NumTerm.hasStrVar]; simp [hW_spec.1.1.1.1.1.1, hW_spec.1.1.1.1.1.2]
-  have hZ_twoA : (bfvTwoA spec).hasStrVar Z = false := by
-    dsimp only [BFVSpec.hasStrVar] at hZ_spec; simp only [Bool.or_eq_false_iff] at hZ_spec
-    dsimp only [bfvTwoA, NumTerm.hasStrVar]; simp [hZ_spec.1.1.1.1.1.1]
-  have hW_twoA : (bfvTwoA spec).hasStrVar W = false := by
-    dsimp only [BFVSpec.hasStrVar] at hW_spec; simp only [Bool.or_eq_false_iff] at hW_spec
-    dsimp only [bfvTwoA, NumTerm.hasStrVar]; simp [hW_spec.1.1.1.1.1.1]
+  obtain ⟨hZ_len, hZ_twoA⟩ := hasSvLenTwoA hZ_spec
+  obtain ⟨hW_len, hW_twoA⟩ := hasSvLenTwoA hW_spec
   let x := bfvBMax spec + 2
   let idxVar := x + 1
   have hx : bfvBMax spec < x := by omega
@@ -1706,8 +1715,8 @@ def v1_derives_bfv {L : List (Nat × NumTerm)} {Γ : List SigmaB0Form} {Δ : Lis
       rw [sigmaB0RenameStr_substNum, bfvPref_renameStr spec Y W x hY]
       dsimp only [numTermRenameStr]
       refine soV0ExtSingle (v0Cut1 (bfvPref spec W .zero) ?_
-        (v0W (v0SubstShape x .zero (bfvPref spec W (.var x)) (bfvPref spec W .zero)
-          (bfvPref_shape spec W x hx .zero fun _ _ _ _ => rfl)).2 (by v0mem) (by v0mem)))
+        (v0WL (v0SubstShape x .zero (bfvPref spec W (.var x)) (bfvPref spec W .zero)
+          (bfvPref_shape spec W x hx .zero fun _ _ _ _ => rfl)).2 (by v0mem)))
       exact bfvIntroPref spec _ W .zero (fun _ _ _ _ => rfl) fun m _ _ _ =>
         v0ArithBot2 (.lt (.var m) (bfvTwoA spec)) (.le (bfvTwoA spec) (.add (.var m) .zero))
           rfl rfl fun ρ L h1 h2 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2; omega
@@ -1747,9 +1756,9 @@ def v1_derives_bfv {L : List (Nat × NumTerm)} {Γ : List SigmaB0Form} {Δ : Lis
         rw [updateEnv_ne _ _ (by omega : x ≠ spec.jVar), updateEnv_ne _ _ (by omega : x ≠ spec.mVar)]; rfl
       exact soV0ExtSingle (v0Cut1 (bfvPref spec W (.add (.var x) .one))
         (bfvStepV0 spec W Z x idxVar hx (by omega))
-        (v0W (v0SubstShape x (.add (.var x) .one) (bfvPref spec W (.var x))
+        (v0WL (v0SubstShape x (.add (.var x) .one) (bfvPref spec W (.var x))
           (bfvPref spec W (.add (.var x) .one))
-          (bfvPref_shape spec W x hx (.add (.var x) .one) hx1_eval)).2 (by v0mem) (by v0mem)))
+          (bfvPref_shape spec W x hx (.add (.var x) .one) hx1_eval)).2 (by v0mem)))
   refine .cutSigmaB1 Y Z spec.lenTerm (φ.substNum x (bfvTwoA spec))
     (fun _ h => (List.not_mem_nil h).elim) hZ_len (fun _ h => (List.not_mem_nil h).elim)
     (fun δ hδ => by
@@ -1798,18 +1807,15 @@ def v1_derives_bfv {L : List (Nat × NumTerm)} {Γ : List SigmaB0Form} {Δ : Lis
             have hgj := lt_of_bQuant_fresh hj
             have hj_b : bfvBMax spec < j := by
               dsimp only [listMaxVar, guardB, SigmaB0Form.maxVar, NumTerm.maxVar] at hgj; omega
-            exact v0Cut1 (.le (bfvTwoA spec) (.add (.var m) (bfvTwoA spec)))
-              (v0W (v0ArithTrue (.le (bfvTwoA spec) (.add (.var m) (bfvTwoA spec))) rfl fun _ _ => by
+            exact v0Cut0 (.le (bfvTwoA spec) (.add (.var m) (bfvTwoA spec)))
+              (v0ArithTrue (.le (bfvTwoA spec) (.add (.var m) (bfvTwoA spec))) rfl fun _ _ => by
                 dsimp only [satArithAtom, NumTerm.evalLen]; exact decide_eq_true (by omega))
-                (by v0mem) (by v0mem))
-              (v0W (bfvUsePref spec Z (bfvTwoA spec) htwoA_eval m j hm_b hj_b)
-                (by v0mem) (by v0mem))))
+              (v0WL (bfvUsePref spec Z (bfvTwoA spec) htwoA_eval m j hm_b hj_b) (by v0mem))))
   exact soV0ExtSingle (v0Cut1 (bfvPref spec Z (bfvTwoA spec))
-    (v0W (v0SubstShape x (bfvTwoA spec) (bfvPref spec Z (.var x)) (bfvPref spec Z (bfvTwoA spec))
-      (bfvPref_shape spec Z x hx (bfvTwoA spec) htwoA_eval)).1 (by v0mem) (by v0mem))
-    (v0Cut1 guardB
-      (v0W (v0ArithTrue guardB rfl fun _ _ => by simp [satArithAtom, guardB]) (by v0mem) (by v0mem))
-      (v0W hToBfv (by v0mem) (by v0mem))))
+    (v0WL (v0SubstShape x (bfvTwoA spec) (bfvPref spec Z (.var x)) (bfvPref spec Z (bfvTwoA spec))
+      (bfvPref_shape spec Z x hx (bfvTwoA spec) htwoA_eval)).1 (by v0mem))
+    (v0Cut0 guardB (v0ArithTrue guardB rfl fun _ _ => by simp [satArithAtom, guardB])
+      (v0WL hToBfv (by v0mem))))
 
 /-- **Syntactic Inclusion `VNC¹ ⊆ V¹`:** every `VNC1Proof` translates directly into `V1Proof` by
 replacing each `BFV` axiom instance with `v1_derives_bfv`. -/
@@ -1872,9 +1878,15 @@ def inHeapForm (aTerm mTerm vTerm : NumTerm) : SigmaB0Form :=
 
 private theorem inHeapForm_maxVar_le (aTerm mTerm vTerm : NumTerm) :
     (inHeapForm aTerm mTerm vTerm).maxVar ≤ max aTerm.maxVar (max mTerm.maxVar vTerm.maxVar) + 5 := by
-  have hp := pow2PropForm_maxVar_le (.var (max aTerm.maxVar (max mTerm.maxVar vTerm.maxVar) + 1))
-  dsimp only [inHeapForm, SigmaB0Form.maxVar, NumTerm.maxVar] at hp ⊢
-  omega
+  let M := max aTerm.maxVar (max mTerm.maxVar vTerm.maxVar)
+  have ha := Nat.le_trans (Nat.le_max_left aTerm.maxVar (max mTerm.maxVar vTerm.maxVar)) (Nat.le_add_right M 5)
+  have hm := Nat.le_trans (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _)) (Nat.le_add_right M 5)
+  have hv := Nat.le_trans (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)) (Nat.le_add_right M 5)
+  have h1 : M + 1 ≤ M + 5 := Nat.add_le_add_left (by decide) M
+  have hp : (pow2PropForm (.var (M + 1))).maxVar ≤ M + 5 := by
+    have hp0 := pow2PropForm_maxVar_le (.var (M + 1)); dsimp only [NumTerm.maxVar] at hp0; omega
+  dsimp only [inHeapForm]; simp only [SigmaB0Form.maxVar, NumTerm.maxVar, Nat.max_le]
+  exact ⟨h1, ⟨⟨⟨ha, ha⟩, Nat.zero_le _⟩, ⟨hp, ⟨⟨⟨hm, h1⟩, hv⟩, ⟨hv, ⟨⟨hm, Nat.zero_le _⟩, h1⟩⟩⟩⟩⟩⟩
 
 private theorem sameArithShapeEnv_inHeap (C : List SigmaB0Form) (s₁ s₂ : Nat → NumTerm)
     (a₁ a₂ m₁ m₂ v₁ v₂ : NumTerm)
@@ -1888,16 +1900,16 @@ private theorem sameArithShapeEnv_inHeap (C : List SigmaB0Form) (s₁ s₂ : Nat
       have h := ha ρ L hC
       dsimp only [evalSub, NumTerm.evalLen] at h ⊢; rw [h],
     fun sd => ?_⟩
-  have hm_d : ∀ ρ L, satArithList C ρ L →
-      evalSub (updateEnv s₁ d1 sd) ρ L m₁ = evalSub (updateEnv s₂ d2 sd) ρ L m₂ := fun ρ L hC => by
-    rw [evalSub_congr _ s₁ ρ L m₁ (fun y hy => by rw [updateEnv_ne _ _ (by dsimp only [d1]; omega)]),
-        evalSub_congr _ s₂ ρ L m₂ (fun y hy => by rw [updateEnv_ne _ _ (by dsimp only [d2]; omega)])]
-    exact hm ρ L hC
-  have hv_d : ∀ ρ L, satArithList C ρ L →
-      evalSub (updateEnv s₁ d1 sd) ρ L v₁ = evalSub (updateEnv s₂ d2 sd) ρ L v₂ := fun ρ L hC => by
-    rw [evalSub_congr _ s₁ ρ L v₁ (fun y hy => by rw [updateEnv_ne _ _ (by dsimp only [d1]; omega)]),
-        evalSub_congr _ s₂ ρ L v₂ (fun y hy => by rw [updateEnv_ne _ _ (by dsimp only [d2]; omega)])]
-    exact hv ρ L hC
+  have hsubD : ∀ (t₁ t₂ : NumTerm), t₁.maxVar < d1 → t₂.maxVar < d2 →
+      (∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L t₁ = evalSub s₂ ρ L t₂) →
+      ∀ ρ L, satArithList C ρ L →
+        evalSub (updateEnv s₁ d1 sd) ρ L t₁ = evalSub (updateEnv s₂ d2 sd) ρ L t₂ :=
+    fun t₁ t₂ h1 h2 ht ρ L hC => by
+      rw [evalSub_congr _ s₁ ρ L t₁ (fun y hy => by rw [updateEnv_ne _ _ (by omega)]),
+          evalSub_congr _ s₂ ρ L t₂ (fun y hy => by rw [updateEnv_ne _ _ (by omega)])]
+      exact ht ρ L hC
+  have hm_d := hsubD m₁ m₂ (by dsimp only [d1]; omega) (by dsimp only [d2]; omega) hm
+  have hv_d := hsubD v₁ v₂ (by dsimp only [d1]; omega) (by dsimp only [d2]; omega) hv
   exact ⟨sameArithShapeEnv_pow2 C _ _ (.var d1) (.var d2)
       (fun _ _ _ => by dsimp only [d1, d2]; simp [evalSub, updateEnv]),
     ⟨fun ρ L hC => by
@@ -1916,19 +1928,20 @@ private def v0InHeapWit {Γ Δ : List SigmaB0Form} (aTerm mTerm vTerm dTerm : Nu
     (hlt : V0ExtProof Γ (.lt vTerm (.mul (.add mTerm .one) dTerm) :: Δ)) :
     V0ExtProof Γ (inHeapForm aTerm mTerm vTerm :: Δ) := by
   let d0 := max aTerm.maxVar (max mTerm.maxVar vTerm.maxVar) + 1
+  have hmv : ∀ ρ L,
+      evalSub (updateEnv NumTerm.var d0 dTerm) ρ L mTerm = mTerm.evalLen ρ L ∧
+      evalSub (updateEnv NumTerm.var d0 dTerm) ρ L vTerm = vTerm.evalLen ρ L := fun ρ L =>
+    ⟨evalSub_upd1_fresh d0 (t := mTerm) (by dsimp only [d0]; omega) dTerm ρ L,
+     evalSub_upd1_fresh d0 (t := vTerm) (by dsimp only [d0]; omega) dTerm ρ L⟩
   exact v0BExWit d0 (.add (.add aTerm aTerm) .one) dTerm _
     (.and (pow2PropForm dTerm)
       (.and (.le (.mul mTerm dTerm) vTerm) (.lt vTerm (.mul (.add mTerm .one) dTerm))))
     ⟨sameArithShapeEnv_pow2 [] (updateEnv NumTerm.var d0 dTerm) NumTerm.var (.var d0) dTerm
        (fun _ _ _ => by simp [evalSub, updateEnv]),
      ⟨fun ρ L _ => by
-        have hm := evalSub_upd1_fresh d0 (t := mTerm) (by dsimp only [d0]; omega) dTerm ρ L
-        have hv := evalSub_upd1_fresh d0 (t := vTerm) (by dsimp only [d0]; omega) dTerm ρ L
-        dsimp only [evalSub, NumTerm.evalLen] at hm hv ⊢; rw [hm, hv, updateEnv_same],
+        have ⟨hm, hv⟩ := hmv ρ L; dsimp only [evalSub, NumTerm.evalLen] at hm hv ⊢; rw [hm, hv, updateEnv_same],
       fun ρ L _ => by
-        have hm := evalSub_upd1_fresh d0 (t := mTerm) (by dsimp only [d0]; omega) dTerm ρ L
-        have hv := evalSub_upd1_fresh d0 (t := vTerm) (by dsimp only [d0]; omega) dTerm ρ L
-        dsimp only [evalSub, NumTerm.evalLen] at hm hv ⊢; rw [hm, hv, updateEnv_same]⟩⟩
+        have ⟨hm, hv⟩ := hmv ρ L; dsimp only [evalSub, NumTerm.evalLen] at hm hv ⊢; rw [hm, hv, updateEnv_same]⟩⟩
     hdlt (.andR _ _ hpow (.andR _ _ hle hlt))
 
 private def v0InHeapElim {Γ Δ : List SigmaB0Form} (aTerm mTerm vTerm : NumTerm)
@@ -1940,9 +1953,8 @@ private def v0InHeapElim {Γ Δ : List SigmaB0Form} (aTerm mTerm vTerm : NumTerm
     V0ExtProof (inHeapForm aTerm mTerm vTerm :: Γ) Δ := by
   let d0 := max aTerm.maxVar (max mTerm.maxVar vTerm.maxVar) + 1
   let guardM := SigmaB0Form.eq (.var d0) (.var d0)
-  refine v0Cut1 guardM
-    (v0W (v0ArithTrue guardM rfl fun _ _ => by simp [satArithAtom, guardM]) (by v0mem) (by v0mem))
-    (v0SwapL _ _ ?_)
+  refine v0Cut0 guardM
+    (v0ArithTrue guardM rfl fun _ _ => by simp [satArithAtom, guardM]) (v0SwapL _ _ ?_)
   exact v0BExElim d0 (.add (.add aTerm aTerm) .one) _
     (fun d => .and (pow2PropForm (.var d))
       (.and (.le (.mul mTerm (.var d)) vTerm) (.lt vTerm (.mul (.add mTerm .one) (.var d)))))
@@ -1994,8 +2006,8 @@ def v0_inHeap_leaf (aTerm mTerm vTerm : NumTerm) :
           · right; exact decide_eq_true (by omega))
         (by
           have hpos : V0ExtProof [pow2PropForm (.var d)] [.lt .zero (.var d)] :=
-            v0AndL _ _ (v0W (.ax (.lt .zero (.var d))) (by v0mem) (by v0mem))
-          refine v0Cut1 (.lt .zero (.var d)) (v0W hpos (by v0mem) (by v0mem)) ?_
+            v0AndL _ _ (v0WL (.ax (.lt .zero (.var d))) (by v0mem))
+          refine v0Cut1 (.lt .zero (.var d)) (v0WL hpos (by v0mem)) ?_
           refine v0Cut1 (.eq (.var d) .one)
             (v0Arith2 (.lt .zero (.var d)) (.le (.var d) .one) (.eq (.var d) .one)
               rfl rfl rfl fun ρ L h1 h2 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega) ?_
@@ -2005,7 +2017,7 @@ def v0_inHeap_leaf (aTerm mTerm vTerm : NumTerm) :
               dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 h3 ⊢
               rw [h1, Nat.mul_one] at h2 h3; omega)
         (by
-          refine v0Cut1 _ (v0W (v0_pow2_self_even (.var d)) (by v0mem) (by v0mem)) ?_
+          refine v0Cut1 _ (v0WL (v0_pow2_self_even (.var d)) (by v0mem)) ?_
           let h0 := (NumTerm.var d).maxVar + 1
           have hne : d ≠ h0 := by simp [h0, NumTerm.maxVar]
           exact v0BExElim h0 (.add (.var d) .one) _
@@ -2029,7 +2041,7 @@ def v0_inHeap_leaf (aTerm mTerm vTerm : NumTerm) :
       (v0Arith2 (.le aTerm vTerm) (.lt vTerm (.add aTerm aTerm))
         (.lt .one (.add (.add aTerm aTerm) .one)) rfl rfl rfl
         fun ρ L h1 h2 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega)
-      (v0W v0_pow2_one (by v0mem) (by v0mem))
+      (v0WL v0_pow2_one v0_nil)
       (v0Arith1 (.eq mTerm vTerm) (.le (.mul mTerm .one) vTerm) rfl rfl fun ρ L h1 => by
         dsimp only [satArithAtomP, NumTerm.evalLen] at h1 ⊢; omega)
       (v0Arith1 (.eq mTerm vTerm) (.lt vTerm (.mul (.add mTerm .one) .one)) rfl rfl fun ρ L h1 => by
@@ -2043,7 +2055,7 @@ def v0_inHeap_root (aTerm vTerm : NumTerm) :
   refine v0Cut1 (.lt .zero vTerm)
     (v0Arith2 (.lt .zero aTerm) (.le aTerm vTerm) (.lt .zero vTerm) rfl rfl rfl fun ρ L h1 h2 => by
       dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega)
-    (v0Cut1 _ (v0W (v0_pow2_bracket vTerm) (by v0mem) (by v0mem)) ?_)
+    (v0Cut1 _ (v0WL (v0_pow2_bracket vTerm) (by v0mem)) ?_)
   exact v0BExElim d0 (.add vTerm .one) _
     (fun d => .and (pow2PropForm (.var d)) (.and (.le (.var d) vTerm) (.lt vTerm (.add (.var d) (.var d)))))
     (fun d _ =>
@@ -2060,7 +2072,7 @@ def v0_inHeap_root (aTerm vTerm : NumTerm) :
         (v0Arith2 (.lt (.var d) (.add vTerm .one)) (.lt vTerm (.add aTerm aTerm))
           (.lt (.var d) (.add (.add aTerm aTerm) .one))
           rfl rfl rfl fun ρ L h1 h2 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega)
-        (v0W (.ax (pow2PropForm (.var d))) (by v0mem) (by v0mem))
+        (v0WL (.ax (pow2PropForm (.var d))) (by v0mem))
         (v0Arith1 (.le (.var d) vTerm) (.le (.mul .one (.var d)) vTerm) rfl rfl fun ρ L h1 => by
           dsimp only [satArithAtomP, NumTerm.evalLen] at h1 ⊢; omega)
         (v0Arith1 (.lt vTerm (.add (.var d) (.var d))) (.lt vTerm (.mul (.add .one .one) (.var d)))
@@ -2096,7 +2108,7 @@ def v0_inHeap_internal (aTerm mTerm vTerm : NumTerm) :
           have hm := Nat.mul_le_mul_left (mTerm.evalLen ρ L + mTerm.evalLen ρ L + 1) h1
           omega)
       (v0Cut1 (.le (.add (.var d2) (.var d2)) (.var d1))
-        (v0W (v0_pow2_dichotomy (.var d2) (.var d1)) (by v0mem) (by v0mem))
+        (v0WL (v0_pow2_dichotomy (.var d2) (.var d1)) (by v0mem))
         (v0Cut1 (.le (.mul (.add (.add (.add mTerm mTerm) .one) .one) (.var d2))
             (.mul (.add mTerm mTerm) (.var d1)))
           (v0Arith2 (.lt .zero mTerm) (.le (.add (.var d2) (.var d2)) (.var d1))
@@ -2126,8 +2138,8 @@ def v0_inHeap_internal (aTerm mTerm vTerm : NumTerm) :
             · have hm := Nat.mul_le_mul_left (mTerm.evalLen ρ L + 1) hd1
               rw [Nat.mul_one] at hm; omega
             · omega
-      refine v0Cut1 (.lt .one (.var d)) (v0W hd_gt1 (by v0mem) (by v0mem))
-        (v0Cut1 _ (v0W (v0_pow2_self_even (.var d)) (by v0mem) (by v0mem)) ?_)
+      refine v0Cut1 (.lt .one (.var d)) (v0WL hd_gt1 (by v0mem))
+        (v0Cut1 _ (v0WL (v0_pow2_self_even (.var d)) (by v0mem)) ?_)
       let h0 := (NumTerm.var d).maxVar + 1
       have hne : d ≠ h0 := by simp [h0, NumTerm.maxVar]
       exact v0BExElim h0 (.add (.var d) .one) _
@@ -2136,42 +2148,50 @@ def v0_inHeap_internal (aTerm mTerm vTerm : NumTerm) :
           ⟨fun _ _ _ => by dsimp only [h0] at hne ⊢; simp [evalSub, updateEnv_ne _ _ hne],
            sameArithShapeEnv_pow2 [] (updateEnv NumTerm.var h0 (.var u)) NumTerm.var (.var h0) (.var u)
              (fun _ _ _ => by dsimp only [h0]; simp [evalSub, updateEnv])⟩)
-        (fun u _ => v0SwapL _ _ (v0AndL _ _
-          (v0ArithOr (.lt vTerm (.mul (.add (.add mTerm mTerm) .one) (.var u)))
-            (.le (.mul (.add (.add mTerm mTerm) .one) (.var u)) vTerm) rfl rfl
-            (fun ρ L => by
-              dsimp only [satArithAtom, NumTerm.evalLen]
-              by_cases h : vTerm.evalLen ρ L < ((mTerm.evalLen ρ L + mTerm.evalLen ρ L) + 1) * ρ u
-              · left; exact decide_eq_true h
-              · right; exact decide_eq_true (by omega))
-            (.orR₁ _ _ (v0InHeapWit aTerm (.add mTerm mTerm) vTerm (.var u)
-              (v0Arith2 (.eq (.add (.var u) (.var u)) (.var d))
-                (.lt (.var d) (.add (.add aTerm aTerm) .one))
-                (.lt (.var u) (.add (.add aTerm aTerm) .one)) rfl rfl rfl fun ρ L h1 h2 => by
-                  dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega)
-              (v0W (.ax (pow2PropForm (.var u))) (by v0mem) (by v0mem))
-              (v0Arith2 (.eq (.add (.var u) (.var u)) (.var d)) (.le (.mul mTerm (.var d)) vTerm)
-                (.le (.mul (.add mTerm mTerm) (.var u)) vTerm) rfl rfl rfl fun ρ L h1 h2 => by
-                  dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢
-                  rw [← h1, Nat.mul_add] at h2; rw [Nat.add_mul]; omega)
-              (v0W (.ax (.lt vTerm (.mul (.add (.add mTerm mTerm) .one) (.var u)))) (by v0mem) (by v0mem))))
-            (.orR₂ _ _ (v0InHeapWit aTerm (.add (.add mTerm mTerm) .one) vTerm (.var u)
-              (v0Arith2 (.eq (.add (.var u) (.var u)) (.var d))
-                (.lt (.var d) (.add (.add aTerm aTerm) .one))
-                (.lt (.var u) (.add (.add aTerm aTerm) .one)) rfl rfl rfl fun ρ L h1 h2 => by
-                  dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega)
-              (v0W (.ax (pow2PropForm (.var u))) (by v0mem) (by v0mem))
-              (v0W (.ax (.le (.mul (.add (.add mTerm mTerm) .one) (.var u)) vTerm)) (by v0mem) (by v0mem))
-              (v0Arith2 (.eq (.add (.var u) (.var u)) (.var d))
-                (.lt vTerm (.mul (.add mTerm .one) (.var d)))
-                (.lt vTerm (.mul (.add (.add (.add mTerm mTerm) .one) .one) (.var u)))
-                rfl rfl rfl fun ρ L h1 h2 => by
-                  dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢
-                  rw [← h1] at h2
-                  simp only [Nat.mul_add, Nat.add_mul, Nat.one_mul] at h2 ⊢; omega))))))
-  · exact .orL _ _
+        (fun u _ => by
+          have huLt : V0ExtProof [.eq (.add (.var u) (.var u)) (.var d),
+              .lt (.var d) (.add (.add aTerm aTerm) .one)]
+              [.lt (.var u) (.add (.add aTerm aTerm) .one)] :=
+            v0Arith2 (.eq (.add (.var u) (.var u)) (.var d))
+              (.lt (.var d) (.add (.add aTerm aTerm) .one))
+              (.lt (.var u) (.add (.add aTerm aTerm) .one)) rfl rfl rfl fun ρ L h1 h2 => by
+                dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega
+          exact v0SwapL _ _ (v0AndL _ _
+            (v0ArithOr (.lt vTerm (.mul (.add (.add mTerm mTerm) .one) (.var u)))
+              (.le (.mul (.add (.add mTerm mTerm) .one) (.var u)) vTerm) rfl rfl
+              (fun ρ L => by
+                dsimp only [satArithAtom, NumTerm.evalLen]
+                by_cases h : vTerm.evalLen ρ L < ((mTerm.evalLen ρ L + mTerm.evalLen ρ L) + 1) * ρ u
+                · left; exact decide_eq_true h
+                · right; exact decide_eq_true (by omega))
+              (.orR₁ _ _ (v0InHeapWit aTerm (.add mTerm mTerm) vTerm (.var u)
+                (v0WL huLt (by v0mem)) (v0WL (.ax (pow2PropForm (.var u))) (by v0mem))
+                (v0Arith2 (.eq (.add (.var u) (.var u)) (.var d)) (.le (.mul mTerm (.var d)) vTerm)
+                  (.le (.mul (.add mTerm mTerm) (.var u)) vTerm) rfl rfl rfl fun ρ L h1 h2 => by
+                    dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢
+                    rw [← h1, Nat.mul_add] at h2; rw [Nat.add_mul]; omega)
+                (v0WL (.ax (.lt vTerm (.mul (.add (.add mTerm mTerm) .one) (.var u)))) (by v0mem))))
+              (.orR₂ _ _ (v0InHeapWit aTerm (.add (.add mTerm mTerm) .one) vTerm (.var u)
+                (v0WL huLt (by v0mem)) (v0WL (.ax (pow2PropForm (.var u))) (by v0mem))
+                (v0WL (.ax (.le (.mul (.add (.add mTerm mTerm) .one) (.var u)) vTerm)) (by v0mem))
+                (v0Arith2 (.eq (.add (.var u) (.var u)) (.var d))
+                  (.lt vTerm (.mul (.add mTerm .one) (.var d)))
+                  (.lt vTerm (.mul (.add (.add (.add mTerm mTerm) .one) .one) (.var u)))
+                  rfl rfl rfl fun ρ L h1 h2 => by
+                    dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢
+                    rw [← h1] at h2
+                    simp only [Nat.mul_add, Nat.add_mul, Nat.one_mul] at h2 ⊢; omega))))))
+  · let witDouble (u : Nat) {Γc : List SigmaB0Form}
+        (hpow : ∀ φ ∈ [pow2PropForm (.var u)], φ ∈ Γc)
+        (hlt : V0ExtProof Γc [.lt (.add (.var u) (.var u)) (.add (.add aTerm aTerm) .one)])
+        (hle : V0ExtProof Γc [.le (.mul mTerm (.add (.var u) (.var u))) vTerm])
+        (hlt2 : V0ExtProof Γc [.lt vTerm (.mul (.add mTerm .one) (.add (.var u) (.var u)))]) :
+        V0ExtProof Γc [inHeapForm aTerm mTerm vTerm] :=
+      v0InHeapWit aTerm mTerm vTerm (.add (.var u) (.var u)) hlt
+        (v0WL (v0_pow2_double (.var u)) hpow) hle hlt2
+    exact .orL _ _
       (v0InHeapElim aTerm (.add mTerm mTerm) vTerm fun u _ =>
-        v0InHeapWit aTerm mTerm vTerm (.add (.var u) (.var u))
+        witDouble u (by v0mem)
           (v0Arith3 (.lt .zero mTerm) (.le (.mul (.add mTerm mTerm) (.var u)) vTerm)
             (.lt vTerm (.add aTerm aTerm))
             (.lt (.add (.var u) (.var u)) (.add (.add aTerm aTerm) .one))
@@ -2180,7 +2200,6 @@ def v0_inHeap_internal (aTerm mTerm vTerm : NumTerm) :
               have hm : 2 ≤ mTerm.evalLen ρ L + mTerm.evalLen ρ L := by omega
               have hmul := Nat.mul_le_mul_right (ρ u) hm
               rw [Nat.two_mul] at hmul; omega)
-          (v0W (v0_pow2_double (.var u)) (by v0mem) (by v0mem))
           (v0Arith1 (.le (.mul (.add mTerm mTerm) (.var u)) vTerm)
             (.le (.mul mTerm (.add (.var u) (.var u))) vTerm) rfl rfl fun ρ L h1 => by
               dsimp only [satArithAtomP, NumTerm.evalLen] at h1 ⊢
@@ -2190,7 +2209,7 @@ def v0_inHeap_internal (aTerm mTerm vTerm : NumTerm) :
               dsimp only [satArithAtomP, NumTerm.evalLen] at h1 ⊢
               simp only [Nat.add_mul, Nat.mul_add, Nat.one_mul] at h1 ⊢; omega))
       (v0InHeapElim aTerm (.add (.add mTerm mTerm) .one) vTerm fun u _ =>
-        v0InHeapWit aTerm mTerm vTerm (.add (.var u) (.var u))
+        witDouble u (by v0mem)
           (v0Arith3 (.lt .zero mTerm) (.le (.mul (.add (.add mTerm mTerm) .one) (.var u)) vTerm)
             (.lt vTerm (.add aTerm aTerm))
             (.lt (.add (.var u) (.var u)) (.add (.add aTerm aTerm) .one))
@@ -2199,7 +2218,6 @@ def v0_inHeap_internal (aTerm mTerm vTerm : NumTerm) :
               have hm : 2 ≤ mTerm.evalLen ρ L + mTerm.evalLen ρ L + 1 := by omega
               have hmul := Nat.mul_le_mul_right (ρ u) hm
               rw [Nat.two_mul] at hmul; omega)
-          (v0W (v0_pow2_double (.var u)) (by v0mem) (by v0mem))
           (v0Arith1 (.le (.mul (.add (.add mTerm mTerm) .one) (.var u)) vTerm)
             (.le (.mul mTerm (.add (.var u) (.var u))) vTerm) rfl rfl fun ρ L h1 => by
               dsimp only [satArithAtomP, NumTerm.evalLen] at h1 ⊢
@@ -2975,21 +2993,21 @@ def v0_csaTap_none (X Z : Nat) (nTerm wTerm : NumTerm) (m j : Nat) (r : Fin 7)
     V0ExtProof Γ [(bfvTapMJ (csaBFVSpec X nTerm wTerm) Z m j r).iff (.const false)] := by
   let spec := csaBFVSpec X nTerm wTerm
   refine v0IffR _ _ ?_
-    (v0W (buildV0ExtTT (v0EnvOf []) 0 [.const false] [] rfl) (by v0mem) (by v0mem))
+    (v0W (buildV0ExtTT (v0EnvOf []) 0 [.const false] [] rfl) (by v0mem) v0_nil)
   exact v0BExElim spec.dVar (bfvTwoW spec) _
     (fun d => csaTapCleanBody X Z nTerm wTerm m j r (.var d))
     (fun d _ => csaTapBody_shape X Z nTerm wTerm m j r (.var d) hm hj)
     (fun d _ => v0SwapL _ _ (v0AndL _ _
-      (v0Cut1 (.neg (csaC0At nTerm wTerm (.var j) r)) (v0W hno0 (by v0mem) (by v0mem))
-        (v0Cut1 (.neg (csaC1At nTerm wTerm (.var j) r)) (v0W hno1 (by v0mem) (by v0mem))
-          (v0W (buildV0ExtTT
+      (v0Cut1 (.neg (csaC0At nTerm wTerm (.var j) r)) (v0WL hno0 (by v0mem))
+        (v0Cut1 (.neg (csaC1At nTerm wTerm (.var j) r)) (v0WL hno1 (by v0mem))
+          (v0WL (buildV0ExtTT
             (v0EnvOf [csaC0At nTerm wTerm (.var j) r,
               .eq (.add (.var d) (csaOff0 r)) (csaRhsAt nTerm wTerm (.var j) r),
               csaC1At nTerm wTerm (.var j) r,
               .eq (.add (.var d) (csaOff1 wTerm r)) (csaRhsAt nTerm wTerm (.var j) r)]) 4
             [.or (.and (.atom 0) (.atom 1)) (.and (.atom 2) (.atom 3)),
              .neg (.atom 0), .neg (.atom 2)] [.const false] rfl)
-            (by v0mem) (by v0mem))))))
+            (by v0mem))))))
 
 private def v0_csaTap_unique (X Z : Nat) (nTerm wTerm : NumTerm) (m j : Nat) (r : Fin 7)
     (dTarget : NumTerm) (Γ : List SigmaB0Form)
@@ -3009,31 +3027,31 @@ private def v0_csaTap_unique (X Z : Nat) (nTerm wTerm : NumTerm) (m j : Nat) (r 
       (fun d _ => csaTapBody_shape X Z nTerm wTerm m j r (.var d) hm hj)
       (fun d _ => v0SwapL _ _ (v0AndL _ _ (v0SwapL _ _ (v0AndL _ _
         (v0Cut1 ((csaSelAt nTerm wTerm (.var j) (.var d) r).iff (.eq (.var d) dTarget))
-          (v0W (huniq (.var d)) (by v0mem) (by v0mem))
+          (v0WL (huniq (.var d)) (by v0mem))
           (v0Cut1 (.eq (.var d) dTarget)
-            (v0W (buildV0ExtTT (v0EnvOf [csaSelAt nTerm wTerm (.var j) (.var d) r, .eq (.var d) dTarget]) 2
-              [.atom 0, .iff (.atom 0) (.atom 1)] [.atom 1] rfl) (by v0mem) (by v0mem))
+            (v0WL (buildV0ExtTT (v0EnvOf [csaSelAt nTerm wTerm (.var j) (.var d) r, .eq (.var d) dTarget]) 2
+              [.atom 0, .iff (.atom 0) (.atom 1)] [.atom 1] rfl) (by v0mem))
             (v0Cut1 (.eq (cIdx (.var d)) (cIdx dTarget))
               (v0Arith1 (.eq (.var d) dTarget) (.eq (cIdx (.var d)) (cIdx dTarget)) rfl rfl fun ρ L h1 => by
                 dsimp only [cIdx, satArithAtomP, NumTerm.evalLen] at h1 ⊢; rw [h1])
               (v0Cut1 ((SigmaB0Form.mem (cIdx (.var d)) Z).iff (.mem (cIdx dTarget) Z))
-                (v0W (v0_memCong_iff (cIdx (.var d)) (cIdx dTarget) Z) (by v0mem) (by v0mem))
-                (v0W (buildV0ExtTT (v0EnvOf [.mem (cIdx (.var d)) Z, .mem (cIdx dTarget) Z]) 2
-                  [.atom 0, .iff (.atom 0) (.atom 1)] [.atom 1] rfl) (by v0mem) (by v0mem))))))))))
+                (v0WL (v0_memCong_iff (cIdx (.var d)) (cIdx dTarget) Z) (by v0mem))
+                (v0WL (buildV0ExtTT (v0EnvOf [.mem (cIdx (.var d)) Z, .mem (cIdx dTarget) Z]) 2
+                  [.atom 0, .iff (.atom 0) (.atom 1)] [.atom 1] rfl) (by v0mem))))))))))
   · let u := max (bfvDTap spec r) (max m (max j dTarget.maxVar)) + 1
     have hj_u : j ≠ u := by dsimp only [u]; omega
     have hj_sv : j ≠ csaSVar nTerm wTerm := by dsimp only [csaSVar]; omega
     refine v0BExWit spec.dVar (bfvTwoW spec) dTarget _
       (csaTapCleanBody X Z nTerm wTerm m j r dTarget)
       (csaTapBody_shape X Z nTerm wTerm m j r dTarget hm hj)
-      (v0W hlt (by v0mem) (by v0mem))
-      (.andR _ _ ?_ (.andR _ _ ?_ (v0W (.ax (.mem (cIdx dTarget) Z)) (by v0mem) (by v0mem))))
+      (v0WL hlt (by v0mem))
+      (.andR _ _ ?_ (.andR _ _ ?_ (v0WL (.ax (.mem (cIdx dTarget) Z)) (by v0mem))))
     · exact v0Cut1 ((csaSelAt nTerm wTerm (.var j) dTarget r).iff (.eq dTarget dTarget))
-        (v0W (huniq dTarget) (by v0mem) (by v0mem))
-        (v0Cut1 (.eq dTarget dTarget)
-          (v0W (v0ArithTrue (.eq dTarget dTarget) rfl fun _ _ => by simp [satArithAtom]) (by v0mem) (by v0mem))
-          (v0W (buildV0ExtTT (v0EnvOf [csaSelAt nTerm wTerm (.var j) dTarget r, .eq dTarget dTarget]) 2
-            [.iff (.atom 0) (.atom 1), .atom 1] [.atom 0] rfl) (by v0mem) (by v0mem)))
+        (v0WL (huniq dTarget) (by v0mem))
+        (v0Cut0 (.eq dTarget dTarget)
+          (v0ArithTrue (.eq dTarget dTarget) rfl fun _ _ => by simp [satArithAtom])
+          (v0WL (buildV0ExtTT (v0EnvOf [csaSelAt nTerm wTerm (.var j) dTarget r, .eq dTarget dTarget]) 2
+            [.iff (.atom 0) (.atom 1), .atom 1] [.atom 0] rfl) (by v0mem)))
     · exact v0BAllIntro u dTarget (.neg (csaSelAt nTerm wTerm (.var j) (.var u) r))
         (fun v => .neg (csaSelAt nTerm wTerm (.var j) (.var v) r))
         (fun v _ => csaSelAt_shape nTerm wTerm (.var j) (.var j) (.var u) (.var v) r _ _
@@ -3045,12 +3063,36 @@ private def v0_csaTap_unique (X Z : Nat) (nTerm wTerm : NumTerm) (m j : Nat) (r 
           (fun _ _ => by dsimp only [evalSub, NumTerm.evalLen]; rw [updateEnv_same]; rfl))
         (fun v _ =>
           v0Cut1 ((csaSelAt nTerm wTerm (.var j) (.var v) r).iff (.eq (.var v) dTarget))
-            (v0W (huniq (.var v)) (by v0mem) (by v0mem))
+            (v0WL (huniq (.var v)) (by v0mem))
             (v0Cut1 (.neg (.eq (.var v) dTarget))
               (.negR _ (v0ArithBot2 (.lt (.var v) dTarget) (.eq (.var v) dTarget) rfl rfl fun ρ L h1 h2 => by
                 dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2; omega))
-              (v0W (buildV0ExtTT (v0EnvOf [csaSelAt nTerm wTerm (.var j) (.var v) r, .eq (.var v) dTarget]) 2
-                [.iff (.atom 0) (.atom 1), .neg (.atom 1)] [.neg (.atom 0)] rfl) (by v0mem) (by v0mem))))
+              (v0WL (buildV0ExtTT (v0EnvOf [csaSelAt nTerm wTerm (.var j) (.var v) r, .eq (.var v) dTarget]) 2
+                [.iff (.atom 0) (.atom 1), .neg (.atom 1)] [.neg (.atom 0)] rfl) (by v0mem))))
+
+private def csaSelMatch (isOdd : Bool) (nTerm wTerm dTarget : NumTerm) (j : Nat) (r : Fin 7)
+    (Γ : List SigmaB0Form)
+    (h0 : V0ExtProof Γ [if isOdd then .neg (csaC0At nTerm wTerm (.var j) r) else csaC0At nTerm wTerm (.var j) r])
+    (h1 : V0ExtProof Γ [if isOdd then csaC1At nTerm wTerm (.var j) r else .neg (csaC1At nTerm wTerm (.var j) r)])
+    (heq : V0ExtProof Γ [.eq (.add dTarget (if isOdd then csaOff1 wTerm r else csaOff0 r))
+      (csaRhsAt nTerm wTerm (.var j) r)]) (t : NumTerm) :
+    V0ExtProof Γ [(csaSelAt nTerm wTerm (.var j) t r).iff (.eq t dTarget)] := by
+  let off := if isOdd then csaOff1 wTerm r else csaOff0 r
+  let rhs := csaRhsAt nTerm wTerm (.var j) r
+  refine v0Cut1 _ h0 (v0Cut1 _ (v0WeakL _ h1) (v0Cut1 (.eq (.add dTarget off) rhs)
+    (v0WeakL _ (v0WeakL _ heq)) (v0Cut1 ((SigmaB0Form.eq (.add t off) rhs).iff (.eq t dTarget))
+      (v0IffR _ _
+        (v0Arith2 (.eq (.add t off) rhs) (.eq (.add dTarget off) rhs) (.eq t dTarget)
+          rfl rfl rfl fun ρ L ha hb => by dsimp only [satArithAtomP, NumTerm.evalLen] at ha hb ⊢; omega)
+        (v0Arith2 (.eq t dTarget) (.eq (.add dTarget off) rhs) (.eq (.add t off) rhs)
+          rfl rfl rfl fun ρ L ha hb => by dsimp only [satArithAtomP, NumTerm.evalLen] at ha hb ⊢; omega)) ?_)))
+  let env := v0EnvOf [csaC0At nTerm wTerm (.var j) r, .eq (.add t (csaOff0 r)) rhs,
+    csaC1At nTerm wTerm (.var j) r, .eq (.add t (csaOff1 wTerm r)) rhs, .eq t dTarget]
+  cases isOdd
+  · exact v0WL (buildV0ExtTT env 5 [.atom 0, .neg (.atom 2), .iff (.atom 1) (.atom 4)]
+      [.iff (.or (.and (.atom 0) (.atom 1)) (.and (.atom 2) (.atom 3))) (.atom 4)] rfl) (by v0mem)
+  · exact v0WL (buildV0ExtTT env 5 [.neg (.atom 0), .atom 2, .iff (.atom 3) (.atom 4)]
+      [.iff (.or (.and (.atom 0) (.atom 1)) (.and (.atom 2) (.atom 3))) (.atom 4)] rfl) (by v0mem)
 
 /-- Evaluates `bfvTapMJ` along the even-lane selector branch (`csaC0At`). -/
 def v0_csaTap_match0 (X Z : Nat) (nTerm wTerm : NumTerm) (m j : Nat) (r : Fin 7)
@@ -3063,29 +3105,8 @@ def v0_csaTap_match0 (X Z : Nat) (nTerm wTerm : NumTerm) (m j : Nat) (r : Fin 7)
     (heq : V0ExtProof Γ [.eq (.add dTarget (csaOff0 r)) (csaRhsAt nTerm wTerm (.var j) r)]) :
     V0ExtProof Γ [(bfvTapMJ (csaBFVSpec X nTerm wTerm) Z m j r).iff
       (.mem (.add (.mul (.add (.var m) (.var m)) (csaWBfv nTerm wTerm)) dTarget) Z)] :=
-  v0_csaTap_unique X Z nTerm wTerm m j r dTarget Γ hm hj hlt fun t =>
-    v0Cut1 (csaC0At nTerm wTerm (.var j) r) hc0
-      (v0Cut1 (.neg (csaC1At nTerm wTerm (.var j) r)) (v0WeakL _ hnc1)
-        (v0Cut1 (.eq (.add dTarget (csaOff0 r)) (csaRhsAt nTerm wTerm (.var j) r))
-          (v0WeakL _ (v0WeakL _ heq))
-          (v0Cut1 ((SigmaB0Form.eq (.add t (csaOff0 r)) (csaRhsAt nTerm wTerm (.var j) r)).iff (.eq t dTarget))
-            (v0IffR _ _
-              (v0Arith2 (.eq (.add t (csaOff0 r)) (csaRhsAt nTerm wTerm (.var j) r))
-                (.eq (.add dTarget (csaOff0 r)) (csaRhsAt nTerm wTerm (.var j) r))
-                (.eq t dTarget) rfl rfl rfl fun ρ L h1 h2 => by
-                  dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega)
-              (v0Arith2 (.eq t dTarget)
-                (.eq (.add dTarget (csaOff0 r)) (csaRhsAt nTerm wTerm (.var j) r))
-                (.eq (.add t (csaOff0 r)) (csaRhsAt nTerm wTerm (.var j) r)) rfl rfl rfl fun ρ L h1 h2 => by
-                  dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega))
-            (v0W (buildV0ExtTT (v0EnvOf [csaC0At nTerm wTerm (.var j) r,
-                .eq (.add t (csaOff0 r)) (csaRhsAt nTerm wTerm (.var j) r),
-                csaC1At nTerm wTerm (.var j) r,
-                .eq (.add t (csaOff1 wTerm r)) (csaRhsAt nTerm wTerm (.var j) r),
-                .eq t dTarget]) 5
-              [.atom 0, .neg (.atom 2), .iff (.atom 1) (.atom 4)]
-              [.iff (.or (.and (.atom 0) (.atom 1)) (.and (.atom 2) (.atom 3))) (.atom 4)] rfl)
-              (by v0mem) (by v0mem)))))
+  v0_csaTap_unique X Z nTerm wTerm m j r dTarget Γ hm hj hlt
+    (csaSelMatch false nTerm wTerm dTarget j r Γ hc0 hnc1 heq)
 
 /-- Evaluates `bfvTapMJ` along the odd-lane selector branch (`csaC1At`). -/
 def v0_csaTap_match1 (X Z : Nat) (nTerm wTerm : NumTerm) (m j : Nat) (r : Fin 7)
@@ -3098,30 +3119,8 @@ def v0_csaTap_match1 (X Z : Nat) (nTerm wTerm : NumTerm) (m j : Nat) (r : Fin 7)
     (heq : V0ExtProof Γ [.eq (.add dTarget (csaOff1 wTerm r)) (csaRhsAt nTerm wTerm (.var j) r)]) :
     V0ExtProof Γ [(bfvTapMJ (csaBFVSpec X nTerm wTerm) Z m j r).iff
       (.mem (.add (.mul (.add (.var m) (.var m)) (csaWBfv nTerm wTerm)) dTarget) Z)] :=
-  v0_csaTap_unique X Z nTerm wTerm m j r dTarget Γ hm hj hlt fun t =>
-    v0Cut1 (.neg (csaC0At nTerm wTerm (.var j) r)) hnc0
-      (v0Cut1 (csaC1At nTerm wTerm (.var j) r) (v0WeakL _ hc1)
-        (v0Cut1 (.eq (.add dTarget (csaOff1 wTerm r)) (csaRhsAt nTerm wTerm (.var j) r))
-          (v0WeakL _ (v0WeakL _ heq))
-          (v0Cut1 ((SigmaB0Form.eq (.add t (csaOff1 wTerm r)) (csaRhsAt nTerm wTerm (.var j) r)).iff
-              (.eq t dTarget))
-            (v0IffR _ _
-              (v0Arith2 (.eq (.add t (csaOff1 wTerm r)) (csaRhsAt nTerm wTerm (.var j) r))
-                (.eq (.add dTarget (csaOff1 wTerm r)) (csaRhsAt nTerm wTerm (.var j) r))
-                (.eq t dTarget) rfl rfl rfl fun ρ L h1 h2 => by
-                  dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega)
-              (v0Arith2 (.eq t dTarget)
-                (.eq (.add dTarget (csaOff1 wTerm r)) (csaRhsAt nTerm wTerm (.var j) r))
-                (.eq (.add t (csaOff1 wTerm r)) (csaRhsAt nTerm wTerm (.var j) r)) rfl rfl rfl fun ρ L h1 h2 => by
-                  dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega))
-            (v0W (buildV0ExtTT (v0EnvOf [csaC0At nTerm wTerm (.var j) r,
-                .eq (.add t (csaOff0 r)) (csaRhsAt nTerm wTerm (.var j) r),
-                csaC1At nTerm wTerm (.var j) r,
-                .eq (.add t (csaOff1 wTerm r)) (csaRhsAt nTerm wTerm (.var j) r),
-                .eq t dTarget]) 5
-              [.neg (.atom 0), .atom 2, .iff (.atom 3) (.atom 4)]
-              [.iff (.or (.and (.atom 0) (.atom 1)) (.and (.atom 2) (.atom 3))) (.atom 4)] rfl)
-              (by v0mem) (by v0mem)))))
+  v0_csaTap_unique X Z nTerm wTerm m j r dTarget Γ hm hj hlt
+    (csaSelMatch true nTerm wTerm dTarget j r Γ hnc0 hc1 heq)
 
 /-- Refutes `csaOddAt` on even (`A`-lane) offsets `(2 * p) * w + k`. -/
 def v0_csaOdd_even (nTerm wTerm pTerm kTerm : NumTerm) (j : Nat)
@@ -3224,7 +3223,7 @@ def v0_csaRemGe1_zero (nTerm wTerm qTerm : NumTerm) (j : Nat)
       have hw := evalSub_upd1_fresh sv (t := wTerm) (by dsimp only [sv, csaSVar, csaBase]; omega) qTerm ρ L
       dsimp only [sv, evalSub, NumTerm.evalLen] at hw ⊢
       rw [updateEnv_ne _ _ hj_sv, updateEnv_same, hw]; rfl)
-    (v0W (.ax (.lt qTerm (csaTwoA nTerm))) (by v0mem) (by v0mem))
+    (v0WL (.ax (.lt qTerm (csaTwoA nTerm))) (by v0mem))
     (.negL _ (v0Arith1 (.eq (.var j) (.add (.mul qTerm wTerm) .zero))
       (.eq (.var j) (.mul qTerm wTerm)) rfl rfl fun ρ L h1 => by
         dsimp only [satArithAtomP, NumTerm.evalLen] at h1 ⊢; omega)))
@@ -3280,18 +3279,20 @@ def v0_csaRemGe2_le1 (nTerm wTerm qTerm kTerm : NumTerm) (j : Nat)
       [.neg (csaRemGe2At nTerm wTerm (.var j))] := by
   let sv := csaSVar nTerm wTerm
   have hj_sv : j ≠ sv := by dsimp only [sv, csaSVar]; omega
+  have hw : ∀ ρ L,
+      NumTerm.evalLen (fun x => NumTerm.evalLen ρ L (updateEnv NumTerm.var sv qTerm x)) L wTerm =
+        wTerm.evalLen ρ L :=
+    evalSub_upd1_fresh sv (t := wTerm) (by dsimp only [sv, csaSVar, csaBase]; omega) qTerm
   refine .negR _ (v0BAllUse sv (csaTwoA nTerm) qTerm _
     (.and (.neg (.eq (.var j) (.mul qTerm wTerm)))
           (.neg (.eq (.var j) (.add (.mul qTerm wTerm) .one))))
     ⟨fun ρ L _ => by
-        have hw := evalSub_upd1_fresh sv (t := wTerm) (by dsimp only [sv, csaSVar, csaBase]; omega) qTerm ρ L
-        dsimp only [sv, evalSub, NumTerm.evalLen] at hw ⊢
-        rw [updateEnv_ne _ _ hj_sv, updateEnv_same, hw]; rfl,
+        dsimp only [sv, evalSub, NumTerm.evalLen]
+        rw [updateEnv_ne _ _ hj_sv, updateEnv_same, hw ρ L]; rfl,
       fun ρ L _ => by
-        have hw := evalSub_upd1_fresh sv (t := wTerm) (by dsimp only [sv, csaSVar, csaBase]; omega) qTerm ρ L
-        dsimp only [sv, evalSub, NumTerm.evalLen] at hw ⊢
-        rw [updateEnv_ne _ _ hj_sv, updateEnv_same, hw]; rfl⟩
-    (v0W (.ax (.lt qTerm (csaTwoA nTerm))) (by v0mem) (by v0mem))
+        dsimp only [sv, evalSub, NumTerm.evalLen]
+        rw [updateEnv_ne _ _ hj_sv, updateEnv_same, hw ρ L]; rfl⟩
+    (v0WL (.ax (.lt qTerm (csaTwoA nTerm))) (by v0mem))
     (v0AndL _ _
       (v0ArithOr (.eq kTerm .zero) (.lt .zero kTerm) rfl rfl
         (fun ρ L => by
@@ -3303,13 +3304,13 @@ def v0_csaRemGe2_le1 (nTerm wTerm qTerm kTerm : NumTerm) (j : Nat)
           (v0Arith2 (.eq kTerm .zero) (.eq (.var j) (.add (.mul qTerm wTerm) kTerm))
             (.eq (.var j) (.mul qTerm wTerm)) rfl rfl rfl fun ρ L h1 h2 => by
               dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega)
-          (v0W (.negL _ (.ax _)) (by v0mem) (by v0mem)))
+          (v0WL (.negL _ (.ax _)) (by v0mem)))
         (v0Cut1 (.eq (.var j) (.add (.mul qTerm wTerm) .one))
           (v0Arith3 (.lt .zero kTerm) (.le kTerm .one)
             (.eq (.var j) (.add (.mul qTerm wTerm) kTerm))
             (.eq (.var j) (.add (.mul qTerm wTerm) .one)) rfl rfl rfl rfl fun ρ L h1 h2 h3 => by
               dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 h3 ⊢; omega)
-          (v0W (.negL _ (.ax _)) (by v0mem) (by v0mem))))))
+          (v0WL (.negL _ (.ax _)) (by v0mem))))))
 
 /-- Proves `csaRemGe2At` for `1 < k < w`. -/
 def v0_csaRemGe2_ge2 (nTerm wTerm qTerm kTerm : NumTerm) (j : Nat)
@@ -3318,17 +3319,19 @@ def v0_csaRemGe2_ge2 (nTerm wTerm qTerm kTerm : NumTerm) (j : Nat)
       [csaRemGe2At nTerm wTerm (.var j)] := by
   let sv := csaSVar nTerm wTerm
   have hj_sv : j ≠ sv := by dsimp only [sv, csaSVar]; omega
+  have hw : ∀ s ρ L,
+      NumTerm.evalLen (fun x => NumTerm.evalLen ρ L (updateEnv NumTerm.var sv (.var s) x)) L wTerm =
+        wTerm.evalLen ρ L := fun s =>
+    evalSub_upd1_fresh sv (t := wTerm) (by dsimp only [sv, csaSVar, csaBase]; omega) (.var s)
   exact v0BAllIntro sv (csaTwoA nTerm) _
     (fun s => .and (.neg (.eq (.var j) (.mul (.var s) wTerm)))
                    (.neg (.eq (.var j) (.add (.mul (.var s) wTerm) .one))))
     (fun s _ => ⟨fun ρ L _ => by
-        have hw := evalSub_upd1_fresh sv (t := wTerm) (by dsimp only [sv, csaSVar, csaBase]; omega) (.var s) ρ L
-        dsimp only [sv, evalSub, NumTerm.evalLen] at hw ⊢
-        rw [updateEnv_ne _ _ hj_sv, updateEnv_same, hw]; rfl,
+        dsimp only [sv, evalSub, NumTerm.evalLen]
+        rw [updateEnv_ne _ _ hj_sv, updateEnv_same, hw s ρ L]; rfl,
       fun ρ L _ => by
-        have hw := evalSub_upd1_fresh sv (t := wTerm) (by dsimp only [sv, csaSVar, csaBase]; omega) (.var s) ρ L
-        dsimp only [sv, evalSub, NumTerm.evalLen] at hw ⊢
-        rw [updateEnv_ne _ _ hj_sv, updateEnv_same, hw]; rfl⟩)
+        dsimp only [sv, evalSub, NumTerm.evalLen]
+        rw [updateEnv_ne _ _ hj_sv, updateEnv_same, hw s ρ L]; rfl⟩)
     (fun s _ =>
       v0ArithOr (.le (.var s) qTerm) (.lt qTerm (.var s)) rfl rfl
         (fun ρ L => by
@@ -3400,101 +3403,82 @@ def v0_csa_child_mem_iff (X Z : Nat) (nTerm wTerm mTerm pTerm idxK : NumTerm)
         ((SigmaB0Form.mem (.add (.mul (.add (.var m) (.var m)) (csaWBfv nTerm wTerm)) dT) Z).iff
           ((csaChildBV Z (csaATerm nTerm) wTerm mTerm pTerm q).bitAt idxK))] := by
   let spec := csaBFVSpec X nTerm wTerm
-  have hslot0 : V0ExtProof [.lt pTerm (csaATerm nTerm), .lt idxK wTerm]
-      [.lt (.add (.mul (.add pTerm pTerm) wTerm) idxK) (csaWBfv nTerm wTerm)] :=
+  let slotOf : Bool → NumTerm
+    | false => .add (.mul (.add pTerm pTerm) wTerm) idxK
+    | true => .add (.mul (.add (.add pTerm pTerm) .one) wTerm) idxK
+  have hslot : ∀ (b : Bool),
+      V0ExtProof [.lt pTerm (csaATerm nTerm), .lt idxK wTerm]
+        [.lt (slotOf b) (csaWBfv nTerm wTerm)] := fun b =>
     v0Arith2 (.lt pTerm (csaATerm nTerm)) (.lt idxK wTerm)
-      (.lt (.add (.mul (.add pTerm pTerm) wTerm) idxK) (csaWBfv nTerm wTerm))
-      rfl rfl rfl fun ρ L h1 h2 => by
-        dsimp only [csaWBfv, csaTwoA, csaATerm, satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢
-        have hm := Nat.mul_le_mul_right (wTerm.evalLen ρ L)
-          (show (pTerm.evalLen ρ L + pTerm.evalLen ρ L) + 1 ≤
-            (nTerm.evalLen ρ L + 1) + (nTerm.evalLen ρ L + 1) by omega)
-        rw [Nat.add_mul, Nat.one_mul] at hm; omega
-  have hslot1 : V0ExtProof [.lt pTerm (csaATerm nTerm), .lt idxK wTerm]
-      [.lt (.add (.mul (.add (.add pTerm pTerm) .one) wTerm) idxK) (csaWBfv nTerm wTerm)] :=
-    v0Arith2 (.lt pTerm (csaATerm nTerm)) (.lt idxK wTerm)
-      (.lt (.add (.mul (.add (.add pTerm pTerm) .one) wTerm) idxK) (csaWBfv nTerm wTerm))
-      rfl rfl rfl fun ρ L h1 h2 => by
-        dsimp only [csaWBfv, csaTwoA, csaATerm, satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢
-        have hm := Nat.mul_le_mul_right (wTerm.evalLen ρ L)
-          (show (pTerm.evalLen ρ L + pTerm.evalLen ρ L + 1) + 1 ≤
-            (nTerm.evalLen ρ L + 1) + (nTerm.evalLen ρ L + 1) by omega)
-        rw [Nat.add_mul, Nat.one_mul] at hm; omega
-  rcases q with ⟨qv, hqv⟩; match qv, hqv with
+      (.lt (slotOf b) (csaWBfv nTerm wTerm)) rfl rfl rfl fun ρ L h1 h2 => by
+        have hstep : ∀ x, x + 1 ≤ (nTerm.evalLen ρ L + 1) + (nTerm.evalLen ρ L + 1) →
+            x * wTerm.evalLen ρ L + idxK.evalLen ρ L <
+              (nTerm.evalLen ρ L + 1 + (nTerm.evalLen ρ L + 1)) * wTerm.evalLen ρ L := fun x hx => by
+          have hm := Nat.mul_le_mul_right (wTerm.evalLen ρ L) hx
+          rw [Nat.add_mul, Nat.one_mul] at hm
+          dsimp only [satArithAtomP, NumTerm.evalLen] at h2; omega
+        cases b <;>
+          (dsimp only [slotOf, csaWBfv, csaTwoA, csaATerm, satArithAtomP, NumTerm.evalLen] at h1 ⊢
+           exact hstep _ (by omega))
+  let mkArm (q0 : Fin 4) (b : Bool) (mOff pOff : NumTerm)
+      (hbv : (csaChildBV Z (csaATerm nTerm) wTerm mTerm pTerm q0).bitAt idxK =
+        .mem (.add (.mul (.add (.mul mOff (csaTwoA nTerm)) pOff) wTerm) idxK) Z)
+      (hlt : ∀ ρ L, satArithAtomP ρ L (.lt (slotOf b) (csaWBfv nTerm wTerm)) →
+        satArithAtomP ρ L (.lt (csaChildTarget nTerm wTerm pTerm idxK q0) (bfvTwoW spec)))
+      (heq : ∀ ρ L, satArithAtomP ρ L (.eq (.var m) mTerm) →
+        satArithAtomP ρ L (.eq
+          (.add (.mul (.add (.var m) (.var m)) (csaWBfv nTerm wTerm))
+            (csaChildTarget nTerm wTerm pTerm idxK q0))
+          (.add (.mul (.add (.mul mOff (csaTwoA nTerm)) pOff) wTerm) idxK))) :
+      V0ExtProof [.eq (.var m) mTerm, .lt pTerm (csaATerm nTerm), .lt idxK wTerm]
+        [.and (.lt (csaChildTarget nTerm wTerm pTerm idxK q0) (bfvTwoW spec))
+          ((SigmaB0Form.mem (.add (.mul (.add (.var m) (.var m)) (csaWBfv nTerm wTerm))
+            (csaChildTarget nTerm wTerm pTerm idxK q0)) Z).iff
+            ((csaChildBV Z (csaATerm nTerm) wTerm mTerm pTerm q0).bitAt idxK))] := by
+    rw [hbv]
+    exact .andR _ _
+      (v0Cut1 _ (v0WL (hslot b) (by v0mem))
+        (v0Arith1 (.lt (slotOf b) (csaWBfv nTerm wTerm))
+          (.lt (csaChildTarget nTerm wTerm pTerm idxK q0) (bfvTwoW spec))
+          rfl rfl hlt List.mem_cons_self List.mem_cons_self))
+      (v0Cut1 _ (v0Arith1 (.eq (.var m) mTerm)
+          (.eq (.add (.mul (.add (.var m) (.var m)) (csaWBfv nTerm wTerm))
+              (csaChildTarget nTerm wTerm pTerm idxK q0))
+            (.add (.mul (.add (.mul mOff (csaTwoA nTerm)) pOff) wTerm) idxK))
+          rfl rfl heq List.mem_cons_self List.mem_cons_self)
+        (v0WL (v0_memCong_iff _ _ Z) (by v0mem)))
+  rcases q with ⟨qv, hqv⟩
+  match qv, hqv with
   | 0, hqv =>
-      let dT := csaChildTarget nTerm wTerm pTerm idxK ⟨0, hqv⟩; dsimp only; exact .andR _ _
-        (v0Cut1 _ (v0W hslot0 (by v0mem) (by v0mem))
-          (v0Arith1 (.lt (.add (.mul (.add pTerm pTerm) wTerm) idxK) (csaWBfv nTerm wTerm))
-            (.lt dT (bfvTwoW spec)) rfl rfl (fun ρ L h1 => by
-              simp [dT, csaChildTarget, spec, csaBFVSpec, satArithAtomP, NumTerm.evalLen]
-                at h1 ⊢; omega) List.mem_cons_self List.mem_cons_self))
-        (v0Cut1 (.eq (.add (.mul (.add (.var m) (.var m)) (csaWBfv nTerm wTerm)) dT)
-            (.add (.mul (.add (.mul (.add mTerm mTerm) (csaTwoA nTerm)) (.add pTerm pTerm)) wTerm) idxK))
-          (v0Arith1 (.eq (.var m) mTerm)
-            (.eq (.add (.mul (.add (.var m) (.var m)) (csaWBfv nTerm wTerm)) dT)
-              (.add (.mul (.add (.mul (.add mTerm mTerm) (csaTwoA nTerm)) (.add pTerm pTerm)) wTerm) idxK))
-            rfl rfl (fun ρ L h1 => by
-              dsimp only [satArithAtomP, NumTerm.evalLen] at h1
-              simp [dT, csaChildTarget, satArithAtomP, NumTerm.evalLen, h1,
-                Nat.add_mul, Nat.mul_assoc, Nat.add_assoc])
-            List.mem_cons_self List.mem_cons_self)
-          (v0W (v0_memCong_iff _ _ Z) (by v0mem) (by v0mem)))
+    exact mkArm ⟨0, hqv⟩ false (.add mTerm mTerm) (.add pTerm pTerm) rfl
+      (fun ρ L h1 => by
+        simp [slotOf, csaChildTarget, spec, csaBFVSpec, satArithAtomP, NumTerm.evalLen] at h1 ⊢; omega)
+      (fun ρ L h1 => by
+        dsimp only [satArithAtomP, NumTerm.evalLen] at h1
+        simp [csaChildTarget, satArithAtomP, NumTerm.evalLen, h1, Nat.add_mul, Nat.mul_assoc, Nat.add_assoc])
   | 1, hqv =>
-      let dT := csaChildTarget nTerm wTerm pTerm idxK ⟨1, hqv⟩; dsimp only; exact .andR _ _
-        (v0Cut1 _ (v0W hslot1 (by v0mem) (by v0mem))
-          (v0Arith1 (.lt (.add (.mul (.add (.add pTerm pTerm) .one) wTerm) idxK) (csaWBfv nTerm wTerm))
-            (.lt dT (bfvTwoW spec)) rfl rfl (fun ρ L h1 => by
-              simp [dT, csaChildTarget, spec, csaBFVSpec, satArithAtomP, NumTerm.evalLen]
-                at h1 ⊢; omega) List.mem_cons_self List.mem_cons_self))
-        (v0Cut1 (.eq (.add (.mul (.add (.var m) (.var m)) (csaWBfv nTerm wTerm)) dT)
-            (.add (.mul (.add (.mul (.add mTerm mTerm) (csaTwoA nTerm)) (.add (.add pTerm pTerm) .one)) wTerm) idxK))
-          (v0Arith1 (.eq (.var m) mTerm)
-            (.eq (.add (.mul (.add (.var m) (.var m)) (csaWBfv nTerm wTerm)) dT)
-              (.add (.mul (.add (.mul (.add mTerm mTerm) (csaTwoA nTerm)) (.add (.add pTerm pTerm) .one)) wTerm) idxK))
-            rfl rfl (fun ρ L h1 => by
-              dsimp only [satArithAtomP, NumTerm.evalLen] at h1
-              simp [dT, csaChildTarget, satArithAtomP, NumTerm.evalLen, h1,
-                Nat.add_mul, Nat.mul_assoc, Nat.add_assoc])
-            List.mem_cons_self List.mem_cons_self)
-          (v0W (v0_memCong_iff _ _ Z) (by v0mem) (by v0mem)))
+    exact mkArm ⟨1, hqv⟩ true (.add mTerm mTerm) (.add (.add pTerm pTerm) .one) rfl
+      (fun ρ L h1 => by
+        simp [slotOf, csaChildTarget, spec, csaBFVSpec, satArithAtomP, NumTerm.evalLen] at h1 ⊢; omega)
+      (fun ρ L h1 => by
+        dsimp only [satArithAtomP, NumTerm.evalLen] at h1
+        simp [csaChildTarget, satArithAtomP, NumTerm.evalLen, h1, Nat.add_mul, Nat.mul_assoc, Nat.add_assoc])
   | 2, hqv =>
-      let dT := csaChildTarget nTerm wTerm pTerm idxK ⟨2, hqv⟩; dsimp only; exact .andR _ _
-        (v0Cut1 _ (v0W hslot0 (by v0mem) (by v0mem))
-          (v0Arith1 (.lt (.add (.mul (.add pTerm pTerm) wTerm) idxK) (csaWBfv nTerm wTerm))
-            (.lt dT (bfvTwoW spec)) rfl rfl (fun ρ L h1 => by
-              simp [dT, csaChildTarget, spec, csaBFVSpec, satArithAtomP, NumTerm.evalLen]
-                at h1 ⊢; omega) List.mem_cons_self List.mem_cons_self))
-        (v0Cut1 (.eq (.add (.mul (.add (.var m) (.var m)) (csaWBfv nTerm wTerm)) dT)
-            (.add (.mul (.add (.mul (.add (.add mTerm mTerm) .one) (csaTwoA nTerm)) (.add pTerm pTerm)) wTerm) idxK))
-          (v0Arith1 (.eq (.var m) mTerm)
-            (.eq (.add (.mul (.add (.var m) (.var m)) (csaWBfv nTerm wTerm)) dT)
-              (.add (.mul (.add (.mul (.add (.add mTerm mTerm) .one) (csaTwoA nTerm)) (.add pTerm pTerm)) wTerm) idxK))
-            rfl rfl (fun ρ L h1 => by
-              dsimp only [satArithAtomP, NumTerm.evalLen] at h1
-              simp [dT, csaChildTarget, csaWBfv, csaTwoA, csaATerm, satArithAtomP, NumTerm.evalLen, h1,
-                Nat.add_mul, Nat.mul_assoc, Nat.add_assoc])
-            List.mem_cons_self List.mem_cons_self)
-          (v0W (v0_memCong_iff _ _ Z) (by v0mem) (by v0mem)))
+    exact mkArm ⟨2, hqv⟩ false (.add (.add mTerm mTerm) .one) (.add pTerm pTerm) rfl
+      (fun ρ L h1 => by
+        simp [slotOf, csaChildTarget, spec, csaBFVSpec, satArithAtomP, NumTerm.evalLen] at h1 ⊢; omega)
+      (fun ρ L h1 => by
+        dsimp only [satArithAtomP, NumTerm.evalLen] at h1
+        simp [csaChildTarget, csaWBfv, csaTwoA, csaATerm, satArithAtomP, NumTerm.evalLen, h1,
+          Nat.add_mul, Nat.mul_assoc, Nat.add_assoc])
   | 3, hqv =>
-      let dT := csaChildTarget nTerm wTerm pTerm idxK ⟨3, hqv⟩; dsimp only; exact .andR _ _
-        (v0Cut1 _ (v0W hslot1 (by v0mem) (by v0mem))
-          (v0Arith1 (.lt (.add (.mul (.add (.add pTerm pTerm) .one) wTerm) idxK) (csaWBfv nTerm wTerm))
-            (.lt dT (bfvTwoW spec)) rfl rfl (fun ρ L h1 => by
-              simp [dT, csaChildTarget, spec, csaBFVSpec, satArithAtomP, NumTerm.evalLen]
-                at h1 ⊢; omega) List.mem_cons_self List.mem_cons_self))
-        (v0Cut1 (.eq (.add (.mul (.add (.var m) (.var m)) (csaWBfv nTerm wTerm)) dT)
-            (.add (.mul (.add (.mul (.add (.add mTerm mTerm) .one) (csaTwoA nTerm))
-              (.add (.add pTerm pTerm) .one)) wTerm) idxK))
-          (v0Arith1 (.eq (.var m) mTerm)
-            (.eq (.add (.mul (.add (.var m) (.var m)) (csaWBfv nTerm wTerm)) dT)
-              (.add (.mul (.add (.mul (.add (.add mTerm mTerm) .one) (csaTwoA nTerm))
-                (.add (.add pTerm pTerm) .one)) wTerm) idxK))
-            rfl rfl (fun ρ L h1 => by
-              dsimp only [satArithAtomP, NumTerm.evalLen] at h1
-              simp [dT, csaChildTarget, csaWBfv, csaTwoA, csaATerm, satArithAtomP, NumTerm.evalLen, h1,
-                Nat.add_mul, Nat.mul_assoc, Nat.add_assoc])
-            List.mem_cons_self List.mem_cons_self)
-          (v0W (v0_memCong_iff _ _ Z) (by v0mem) (by v0mem)))
+    exact mkArm ⟨3, hqv⟩ true (.add (.add mTerm mTerm) .one) (.add (.add pTerm pTerm) .one) rfl
+      (fun ρ L h1 => by
+        simp [slotOf, csaChildTarget, spec, csaBFVSpec, satArithAtomP, NumTerm.evalLen] at h1 ⊢; omega)
+      (fun ρ L h1 => by
+        dsimp only [satArithAtomP, NumTerm.evalLen] at h1
+        simp [csaChildTarget, csaWBfv, csaTwoA, csaATerm, satArithAtomP, NumTerm.evalLen, h1,
+          Nat.add_mul, Nat.mul_assoc, Nat.add_assoc])
   | _ + 4, hqv => exact (by omega : False).elim
 
 end PNP.SecondOrderBoundedArith

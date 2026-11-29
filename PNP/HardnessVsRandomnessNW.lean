@@ -281,11 +281,13 @@ private theorem hasNonzeroCoeffBool_eq_true_iff {q : Nat} (p : List (ZMod q)) :
 theorem evalZModPoly_add {q : Nat} (p₁ p₂ : List (ZMod q)) (x : ZMod q) :
     evalZModPoly (polyAdd p₁ p₂) x = evalZModPoly p₁ x + evalZModPoly p₂ x := by
   induction p₁ generalizing p₂ with
-  | nil => simp [polyAdd, evalZModPoly]
+  | nil => simp only [polyAdd, evalZModPoly, zero_add]
   | cons a as ih =>
       cases p₂ with
-      | nil => simp [polyAdd, evalZModPoly]
-      | cons b bs => simp only [polyAdd, evalZModPoly, ih bs]; ring
+      | nil => simp only [polyAdd, evalZModPoly, add_zero]
+      | cons b bs =>
+          simp only [polyAdd, evalZModPoly, ih bs, mul_add, add_assoc]
+          rw [add_left_comm b]
 
 /-- Evaluating `polySub p₁ p₂` at `x` equals the difference of evaluations. -/
 theorem evalZModPoly_sub {q : Nat} (p₁ p₂ : List (ZMod q)) (x : ZMod q) :
@@ -293,19 +295,25 @@ theorem evalZModPoly_sub {q : Nat} (p₁ p₂ : List (ZMod q)) (x : ZMod q) :
   induction p₁ generalizing p₂ with
   | nil =>
       induction p₂ with
-      | nil => simp [polySub, evalZModPoly]
-      | cons b bs ih2 => simp only [polySub, List.map_cons, evalZModPoly] at ih2 ⊢; rw [ih2]; ring
+      | nil => simp only [polySub, List.map_nil, evalZModPoly, sub_self]
+      | cons b bs ih2 =>
+          simp only [polySub, List.map_cons, evalZModPoly, zero_sub] at ih2 ⊢
+          rw [ih2, neg_add, mul_neg]
   | cons a as ih =>
       cases p₂ with
-      | nil => simp [polySub, evalZModPoly]
-      | cons b bs => simp only [polySub, evalZModPoly, ih bs]; ring
+      | nil => simp only [polySub, evalZModPoly, sub_zero]
+      | cons b bs =>
+          simp only [polySub, evalZModPoly, ih bs, sub_eq_add_neg, mul_add, mul_neg, add_assoc]
+          rw [add_left_comm (-b), ← neg_add]
 
 /-- Evaluating `polyScale s p` at `x` scales the evaluation by `s`. -/
 theorem evalZModPoly_scale {q : Nat} (s : ZMod q) (p : List (ZMod q)) (x : ZMod q) :
     evalZModPoly (polyScale s p) x = s * evalZModPoly p x := by
   induction p with
-  | nil => simp [polyScale, evalZModPoly]
-  | cons a as ih => simp only [polyScale, List.map_cons, evalZModPoly] at ih ⊢; rw [ih]; ring
+  | nil => simp only [polyScale, List.map_nil, evalZModPoly, mul_zero]
+  | cons a as ih =>
+      simp only [polyScale, List.map_cons, evalZModPoly] at ih ⊢
+      rw [ih, mul_add, mul_left_comm s x]
 
 /-- Length of `polySub` on equal-length coefficient lists equals the common length. -/
 theorem polySub_length {q : Nat} {p₁ p₂ : List (ZMod q)} (h : p₁.length = p₂.length) :
@@ -365,10 +373,10 @@ theorem evalZModPoly_sub_eq_mul_factorAtRoot {q : Nat} (r : ZMod q) (p : List (Z
     (x : ZMod q) :
     evalZModPoly p x - evalZModPoly p r = (x - r) * evalZModPoly (factorAtRoot r p) x := by
   induction p with
-  | nil => simp [factorAtRoot, evalZModPoly]
+  | nil => simp only [factorAtRoot, evalZModPoly, sub_self, mul_zero]
   | cons a t ih =>
       cases t with
-      | nil => simp [factorAtRoot, evalZModPoly]
+      | nil => simp only [factorAtRoot, evalZModPoly, sub_self, mul_zero]
       | cons b bs =>
           simp only [factorAtRoot, evalZModPoly_add, evalZModPoly_scale]
           simp only [evalZModPoly] at ih ⊢
@@ -899,6 +907,10 @@ private theorem list_filter_not_length {α : Type} (xs : List α) (p : α → Bo
       cases p x <;> simp only [Bool.false_eq_true, Bool.not_true, Bool.not_false,
         ↓reduceIte, List.length_cons] <;> omega
 
+private theorem filter_decide_not_mem {α : Type} [DecidableEq α] (xs A' : List α) :
+    xs.filter (fun x => decide (x ∉ A')) = xs.filter (fun x => !decide (x ∈ A')) :=
+  List.filter_congr fun x _ => by by_cases h : x ∈ A' <;> simp [h]
+
 private theorem filter_sublist_length_compl {d k : Nat} {A' : List (Fin d)}
     (hsub : A'.Sublist (List.finRange d)) (hlen : A'.length = k) :
     ((List.finRange d).filter (fun x => decide (x ∉ A'))).length = d - k := by
@@ -907,10 +919,7 @@ private theorem filter_sublist_length_compl {d k : Nat} {A' : List (Fin d)}
     apply sublist_eq_of_nodup_same_mem (List.nodup_finRange d) List.filter_sublist hsub
     intro a
     simp only [List.mem_filter, List.mem_finRange, true_and, decide_eq_true_eq]
-  have hnot_eq : (List.finRange d).filter (fun x => decide (x ∉ A')) =
-      (List.finRange d).filter (fun x => !decide (x ∈ A')) := by
-    congr 1; funext x; by_cases h : x ∈ A' <;> simp [h]
-  rw [hnot_eq]
+  rw [filter_decide_not_mem]
   rw [hmem_eq, hlen, List.length_finRange] at hsum
   omega
 
@@ -986,10 +995,7 @@ theorem length_badSetsList_le {d ℓ a : Nat} {A : Finset (Fin d)} (hA : A.card 
           intro x
           simp only [List.mem_filter, mem_finsetElems, decide_eq_true_eq, and_iff_right_iff_imp]
           exact hA'_sub_T x
-        have hnot_eq : (finsetElems T).filter (fun x => decide (x ∉ A')) =
-            (finsetElems T).filter (fun x => !decide (x ∈ A')) := by
-          congr 1; funext x; by_cases h : x ∈ A' <;> simp [h]
-        rw [hB'_eq, hnot_eq]
+        rw [hB'_eq, filter_decide_not_mem]
         rw [hflt_eq, hA'_len, finsetElems_length, hT_card] at hsum
         omega
       have hB'_mem : B' ∈ sublistsOfLen (ℓ - (a + 1)) rest :=
@@ -1306,16 +1312,13 @@ theorem exists_mem_int_mul_ge_sum {α : Type} :
       by_cases hgx : g m ≤ g x
       · refine ⟨x, List.mem_cons_self, ?_⟩
         simp only [List.map_cons, List.sum_cons, List.length_cons] at hm_le ⊢
-        have hmul : ((ys.length + 1 : Nat) : Int) * g m ≤ ((ys.length + 1 : Nat) : Int) * g x :=
-          Int.mul_le_mul_of_nonneg_left hgx (Int.natCast_nonneg _)
-        have heq : (((ys.length + 1 : Nat) + 1 : Nat) : Int) * g x =
-            g x + ((ys.length + 1 : Nat) : Int) * g x := by push_cast; ring
-        rw [heq]; omega
+        rw [Nat.cast_add (ys.length + 1) 1, Nat.cast_one, Int.add_mul, Int.one_mul]
+        have hmul := Int.mul_le_mul_of_nonneg_left hgx (Int.natCast_nonneg (ys.length + 1))
+        omega
       · refine ⟨m, List.mem_cons_of_mem x hm_mem, ?_⟩
         simp only [List.map_cons, List.sum_cons, List.length_cons] at hm_le ⊢
-        have heq : (((ys.length + 1 : Nat) + 1 : Nat) : Int) * g m =
-            g m + ((ys.length + 1 : Nat) : Int) * g m := by push_cast; ring
-        rw [heq]; omega
+        rw [Nat.cast_add (ys.length + 1) 1, Nat.cast_one, Int.add_mul, Int.one_mul]
+        omega
 
 /-- Find the index of an element `x` in a list `l` (choice-free). -/
 def indexInList {α : Type} [DecidableEq α] : List α → α → Option Nat
@@ -1542,18 +1545,21 @@ private theorem yao_pointwise_pair_identity {d m : Nat}
       hybridVec G i.val z r' = hybridVec G (i.val + 1) z r := fun r' hi hne => by
     funext j; dsimp only [hybridVec]
     by_cases hlt : j.val < i.val
-    · simp [hlt, Nat.lt_succ_of_lt hlt]
+    · simp only [hlt, ↓reduceIte, Nat.lt_succ_of_lt hlt]
     · by_cases heq : j.val = i.val
-      · have hj : j = i := Fin.ext heq; subst hj; simp [hi]
+      · have hj : j = i := Fin.ext heq; subst hj
+        simp only [hlt, ↓reduceIte, Nat.lt_succ_self, hi]
       · have hne' : j ≠ i := fun h => heq (congrArg Fin.val h)
-        simp [hlt, show ¬ j.val < i.val + 1 by omega, hne j hne']
+        simp only [hlt, ↓reduceIte, show ¬ j.val < i.val + 1 by omega, hne j hne']
   by_cases hri : r i = G z i
   · rw [hhyb_eq r hri (fun _ _ => rfl), hri]
     cases D' (hybridVec G (i.val + 1) z r) <;>
       cases D' (hybridVec G i.val z (flipBit r i)) <;> cases G z i <;> rfl
-  · have hri' : r i = !(G z i) := by cases hr : r i <;> cases hg : G z i <;> simp_all
-    have hf_eq : flipBit r i i = G z i := by simp [flipBit, hri']
-    rw [hhyb_eq (flipBit r i) hf_eq (fun j hne => by simp [flipBit, hne]), hri']
+  · have hri' : r i = !(G z i) := by
+      cases hr : r i <;> cases hg : G z i <;> simp only [hr, hg] at hri <;>
+        first | exact absurd True.intro hri | simp only [Bool.not_false, Bool.not_true]
+    have hf_eq : flipBit r i i = G z i := by simp only [flipBit, ↓reduceIte, hri', Bool.not_not]
+    rw [hhyb_eq (flipBit r i) hf_eq (fun j hne => by simp only [flipBit, hne, ↓reduceIte]), hri']
     cases D' (hybridVec G i.val z r) <;>
       cases D' (hybridVec G (i.val + 1) z r) <;> cases G z i <;> rfl
 
@@ -1586,7 +1592,8 @@ private theorem yao_step_exact_count {d m : Nat}
         ((allFinVecs m).map fun r =>
           1 + ((if D' (hybridVec G (i.val + 1) z r) then (1 : Nat) else 0) +
                (if D' (hybridVec G (i.val + 1) z (flipBit r i)) then 1 else 0))).sum := by
-      congr 1; apply List.map_congr_left; intro r _; exact yao_pointwise_pair_identity G D' i z r
+      apply congrArg List.sum; apply List.map_congr_left; intro r _
+      exact yao_pointwise_pair_identity G D' i z r
     rw [list_sum_add_nat, list_sum_add_nat, list_sum_add_nat,
       list_sum_filter_bool, list_sum_filter_bool, list_sum_filter_bool, list_sum_filter_bool,
       hinv (fun r => nextBitPred D flip i r (G z) == G z i),
@@ -1602,7 +1609,7 @@ private theorem yao_step_exact_count {d m : Nat}
       ((allFinVecs d).map fun z =>
         2 ^ m +
         2 * ((allFinVecs m).filter (fun r => D' (hybridVec G (i.val + 1) z r))).length).sum := by
-    congr 1; exact List.map_congr_left fun z _ => hper_z z
+    apply congrArg List.sum; exact List.map_congr_left fun z _ => hper_z z
   have hmul2 : ∀ (xs : List (Fin d → Bool)) (g : (Fin d → Bool) → Nat),
       (xs.map fun z => 2 * g z).sum = 2 * (xs.map g).sum := fun xs g => by
     induction xs with
@@ -1747,17 +1754,16 @@ theorem distinguisher_to_nextBit_predictor {d m : Nat} (hm : 1 ≤ m)
       ((m * 2 ^ d * 2 ^ m : Nat) : Int) +
         2 * ((m : Int) * ((hybridCount d m G (fun y => xor (D y) flip) (i.val + 1) : Int) -
                           (hybridCount d m G (fun y => xor (D y) flip) i.val : Int))) := by
-    rw [hhy_int]; push_cast; ring
+    rw [hhy_int, Int.mul_add, Int.mul_left_comm (m : Int) 2]
+    simp only [Nat.cast_mul, Nat.cast_pow, Nat.cast_ofNat, Int.mul_assoc]
   have hlhs : ((m * 2 ^ d * 2 ^ m + 2 * distinguishGap d m G D : Nat) : Int) ≤
       (2 * m : Int) * (predTotal : Int) := by
-    have hmul : (2 * m : Int) * (predTotal : Int) = (m : Int) * ((2 : Int) * (predTotal : Int)) := by
-      ring
-    rw [hmul, h1m, Nat.cast_add, Nat.cast_mul]; omega
+    rw [Int.mul_comm (2 : Int) (m : Int), Int.mul_assoc, h1m, Nat.cast_add, Nat.cast_mul]; omega
   have hrhs : (2 * m : Int) * ((2 ^ m : Int) *
       (((allFinVecs d).filter (fun z => nextBitPred D flip i r₀ (G z) == G z i)).length : Int)) =
       ((2 * m * 2 ^ m *
         ((allFinVecs d).filter (fun z => nextBitPred D flip i r₀ (G z) == G z i)).length : Nat) : Int) := by
-    push_cast; ring
+    simp only [Nat.cast_mul, Nat.cast_pow, Nat.cast_ofNat, Int.mul_assoc]
   exact_mod_cast (Int.le_trans hlhs (hrhs ▸ h2m))
 
 /-! ### Subsection 2C: `B2Circuit` Multiplexer Truth-Table Synthesis, Composition & NW Reconstruction -/
@@ -1961,8 +1967,7 @@ private theorem emitTruthTableOnVars_spec (n : Nat) (vars : List Nat)
         emitMuxB2_spec hv hT_wf hT_val hF_val'
       refine ⟨?_, hM_wf, hM_val, ⟨extF ++ extT ++ extM, by
           dsimp only [emitTruthTableOnVars]
-          rw [hM_ext, hT_ext, hF_ext]
-          simp [List.append_assoc]⟩, fun x => ?_⟩
+          rw [hM_ext, hT_ext, hF_ext, List.append_assoc gs, List.append_assoc gs]⟩, fun x => ?_⟩
       · dsimp only [emitTruthTableOnVars]
         dsimp only [rF, rT, curF, curT] at hF_len hT_len hM_len ⊢
         have hpow : 1 ≤ 2 ^ vs.length := Nat.one_le_two_pow
@@ -1979,11 +1984,11 @@ private theorem emitTruthTableOnVars_spec (n : Nat) (vars : List Nat)
             (fun k : Fin n => if k.val ∈ v :: vs then x k else cur k) := fun b hxb => by
           funext k
           by_cases hkvs : k.val ∈ vs
-          · simp [hkvs]
+          · simp only [hkvs, ↓reduceIte, List.mem_cons, or_true]
           · by_cases hkv : k.val = v
             · have hk' : k = ⟨v, hv⟩ := Fin.ext hkv
-              simp [hk', hxb]
-            · simp [hkvs, hkv]
+              simp only [List.mem_cons, true_or, ↓reduceIte, hk', hxb, ite_self]
+            · simp only [List.mem_cons, hkvs, hkv, or_self, ↓reduceIte]
         cases hxv : x ⟨v, hv⟩ with
         | true =>
             simp only [↓reduceIte]; rw [hT_eval x]; exact congrArg f (hpatch true hxv)
@@ -2013,18 +2018,11 @@ private theorem translateB2Gate_eval (dummy : Nat) (vals : Word) (oL oR : B2Out)
     let g := translateB2Gate dummy oL oR op
     g.op.eval (OracleCircuit.lookup vals g.lhs) (OracleCircuit.lookup vals g.rhs) =
       op.eval (oL.eval vals) (oR.eval vals) := by
-  cases oL with
-  | const bL =>
-      cases oR with
-      | const bR => simp [translateB2Gate, B2Out.eval]
-      | wire wR nR =>
-          cases nR <;> simp [translateB2Gate, B2Out.eval]
-  | wire wL nL =>
-      cases oR with
-      | const bR =>
-          cases nL <;> simp [translateB2Gate, B2Out.eval]
-      | wire wR nR =>
-          cases nL <;> cases nR <;> simp [translateB2Gate, B2Out.eval]
+  cases oL <;> cases oR
+  · simp [translateB2Gate, B2Out.eval]
+  · rename_i _ nR; cases nR <;> simp [translateB2Gate, B2Out.eval]
+  · rename_i _ nL _; cases nL <;> simp [translateB2Gate, B2Out.eval]
+  · rename_i _ nL _ nR; cases nL <;> cases nR <;> simp [translateB2Gate, B2Out.eval]
 
 /-- Map a wire index `w` of an `m`-input circuit `D` into a composed circuit over `ℓ` input
 variables with `L₀` pre-existing gates computing the `m` input wires `inOuts`. -/
@@ -2069,7 +2067,7 @@ theorem composeB2Circuit_spec {ℓ m : Nat} (hℓ : 1 ≤ ℓ) {gs₀ : List B2G
         (inOuts j).eval (evalB2Gates gs₀ (padInput ℓ z)))) negOut := by
   intro C
   have hsz : C.size = gs₀.length + D.size := by
-    simp [C, composeB2Circuit, B2Circuit.size]
+    dsimp only [C, composeB2Circuit, B2Circuit.size]; rw [List.length_append, List.length_map]
   have hmap_valid : ∀ w k : Nat, w < m + k →
       (mapWireOut ℓ gs₀.length m inOuts w).valid (ℓ + gs₀.length + k) = true := by
     intro w k hw
@@ -2486,9 +2484,8 @@ theorem nw_reconstruction_circuit_spec {m d ℓ a : Nat} {S : Fin m → Finset (
     obtain ⟨hCwf, hCvc, hCsz, hCeval⟩ :=
       composeB2Circuit_spec hℓ hbwf hin_val hDwf hDvc (xor flip (!(r₀ i)))
     refine ⟨hCwf, hCvc, ?_, fun x => ?_⟩
-    · have hm_mul : m * (3 * 2 ^ a) = 3 * m * 2 ^ a := by ring
-      dsimp only [built, inOuts] at hCsz hbsz ⊢
-      omega
+    · rw [Nat.mul_left_comm m 3 (2 ^ a), ← Nat.mul_assoc 3] at hbsz
+      dsimp only [built, inOuts] at hCsz hbsz ⊢; omega
     · dsimp only [evalB2Fin]
       rw [hCeval (finVecToWord x)]
       have hvec : (fun j : Fin m =>
@@ -2543,9 +2540,7 @@ private theorem swapSlice_count_eq {d ℓ : Nat} {A : Finset (Fin d)} (hA : A.ca
     | cons z zs ih =>
         simp only [List.flatMap_cons, List.filter_append, List.length_append, List.map_cons,
           List.sum_cons, ih]
-        congr 1
-        rw [List.filter_map, List.length_map]
-        rfl
+        apply congrArg (· + _); rw [List.filter_map, List.length_map]; rfl
   have hinv := filter_length_involution hpairs_nodup hpairs_mem σ hσ_inv (fun p => Q p.1)
   have hlhs : (pairs.filter (fun p => Q (σ p).1)).length =
       ((allFinVecs d).map fun z_out =>
@@ -2586,7 +2581,7 @@ theorem nw_distinguisher_yields_small_circuit {m d ℓ a invEps : Nat}
   refine ⟨C, hCwf, hCvc, hCsz, ?_⟩
   have hagree_eq : agreeCount ℓ (evalB2Fin C) f =
       ((allFinVecs ℓ).filter (fun x => Q (mergeSeed (S i) z₀ x))).length := by
-    dsimp only [agreeCount, Q]; congr 1; apply List.filter_congr; intro x _
+    dsimp only [agreeCount, Q]; apply congrArg List.length; apply List.filter_congr; intro x _
     rw [hCeval x]; dsimp only [nwGen]; rw [restrictBit_mergeSeed (hDes.1 i) z₀ x]
   rw [hagree_eq]
   dsimp only [DistinguishesWithInvAdv] at hDist
@@ -2595,25 +2590,22 @@ theorem nw_distinguisher_yields_small_circuit {m d ℓ a invEps : Nat}
       2 * invEps * m * 2 ^ m * ((allFinVecs d).filter Q).length := by
     have h1 := Nat.mul_le_mul_left invEps hpred
     have h2 := Nat.mul_le_mul_left 2 hDist
-    have ha : invEps * (m * 2 ^ d * 2 ^ m + 2 * distinguishGap d m (nwGen S f) (evalB2Fin D)) =
-        invEps * m * 2 ^ d * 2 ^ m + 2 * (invEps * distinguishGap d m (nwGen S f) (evalB2Fin D)) := by
-      ring
-    have hb : invEps * (2 * m * 2 ^ m * ((allFinVecs d).filter Q).length) =
-        2 * invEps * m * 2 ^ m * ((allFinVecs d).filter Q).length := by ring
-    rw [ha, hb] at h1; omega
+    dsimp only [Q]; rw [Nat.mul_add] at h1; simp only [Nat.mul_assoc] at h1 h2 ⊢
+    rw [Nat.mul_left_comm invEps 2, Nat.mul_left_comm invEps 2] at h1; omega
   have hstep2 : (2 ^ d * 2 ^ m) * ((invEps * m) * 2 ^ ℓ + 2 * 2 ^ ℓ) ≤
       (2 ^ d * 2 ^ m) *
         (2 * (invEps * m) * ((allFinVecs ℓ).filter (fun x => Q (mergeSeed (S i) z₀ x))).length) := by
     have h1 := Nat.mul_le_mul_right (2 ^ ℓ) hstep1
     have h2 := Nat.mul_le_mul_left (2 * invEps * m * 2 ^ m) hz₀
     have hl : (invEps * m * 2 ^ d * 2 ^ m + 2 * (2 ^ d * 2 ^ m)) * 2 ^ ℓ =
-        (2 ^ d * 2 ^ m) * ((invEps * m) * 2 ^ ℓ + 2 * 2 ^ ℓ) := by ring
+        (2 ^ d * 2 ^ m) * ((invEps * m) * 2 ^ ℓ + 2 * 2 ^ ℓ) := by
+      rw [Nat.add_mul, Nat.mul_add]; exact congrArg₂ (· + ·) (by ac_rfl) (by ac_rfl)
     have hm1 : 2 * invEps * m * 2 ^ m * ((allFinVecs d).filter Q).length * 2 ^ ℓ =
-        2 * invEps * m * 2 ^ m * (2 ^ ℓ * ((allFinVecs d).filter Q).length) := by ring
+        2 * invEps * m * 2 ^ m * (2 ^ ℓ * ((allFinVecs d).filter Q).length) := by ac_rfl
     have hr : 2 * invEps * m * 2 ^ m *
         (2 ^ d * ((allFinVecs ℓ).filter (fun x => Q (mergeSeed (S i) z₀ x))).length) =
         (2 ^ d * 2 ^ m) * (2 * (invEps * m) *
-          ((allFinVecs ℓ).filter (fun x => Q (mergeSeed (S i) z₀ x))).length) := by ring
+          ((allFinVecs ℓ).filter (fun x => Q (mergeSeed (S i) z₀ x))).length) := by ac_rfl
     rw [hl, hm1] at h1; rw [hr] at h2; exact Nat.le_trans h1 h2
   exact Nat.le_of_mul_le_mul_left hstep2 hpow_pos
 
@@ -2748,28 +2740,22 @@ theorem prg_derandomizes_circuit_bpp {n d m s : Nat}
   cases hLx : L x with
   | true =>
       have hu : 2 * 2 ^ m ≤ 3 * u := (hgap x hx).1 hLx
-      have h1 : 2 * (2 ^ d * 2 ^ m) ≤ 3 * (u * 2 ^ d) := by
-        have := Nat.mul_le_mul_right (2 ^ d) hu
-        have ha : 2 * 2 ^ m * 2 ^ d = 2 * (2 ^ d * 2 ^ m) := by ring
-        have hb : 3 * u * 2 ^ d = 3 * (u * 2 ^ d) := by ring
-        omega
+      have h1 := Nat.mul_le_mul_right (2 ^ d) hu
+      rw [Nat.mul_assoc 2, Nat.mul_comm (2 ^ m) (2 ^ d), Nat.mul_assoc 3] at h1
       have hg : 2 ^ d * 2 ^ m < 2 * g * 2 ^ m := by
-        have h2g : 2 * g * 2 ^ m = 2 * (g * 2 ^ m) := by ring
+        have h2g : 2 * g * 2 ^ m = 2 * (g * 2 ^ m) := Nat.mul_assoc 2 g _
         by_cases hle : u * 2 ^ d ≤ g * 2 ^ m
         · omega
-        · have h2 := hdiff.2 hle; omega
+        · have := hdiff.2 hle; omega
       exact decide_eq_true (Nat.le_of_lt (Nat.lt_of_mul_lt_mul_right hg))
   | false =>
       have hu : 3 * u ≤ 2 ^ m := (hgap x hx).2 hLx
-      have h1 : 3 * (u * 2 ^ d) ≤ 2 ^ d * 2 ^ m := by
-        have := Nat.mul_le_mul_right (2 ^ d) hu
-        have ha : 3 * u * 2 ^ d = 3 * (u * 2 ^ d) := by ring
-        have hb : 2 ^ m * 2 ^ d = 2 ^ d * 2 ^ m := by ring
-        omega
+      have h1 := Nat.mul_le_mul_right (2 ^ d) hu
+      rw [Nat.mul_assoc 3, Nat.mul_comm (2 ^ m) (2 ^ d)] at h1
       have hg : 2 * g * 2 ^ m < 2 ^ d * 2 ^ m := by
-        have h2g : 2 * g * 2 ^ m = 2 * (g * 2 ^ m) := by ring
+        have h2g : 2 * g * 2 ^ m = 2 * (g * 2 ^ m) := Nat.mul_assoc 2 g _
         by_cases hle : u * 2 ^ d ≤ g * 2 ^ m
-        · have h2 := hdiff.1 hle; omega
+        · have := hdiff.1 hle; omega
         · omega
       exact decide_eq_false (by have := Nat.lt_of_mul_lt_mul_right hg; omega)
 
@@ -2833,9 +2819,7 @@ theorem exists_hit_of_dense_and_fool {d m invDenom : Nat}
       have := Nat.mul_pos hu_pos (Nat.two_pow_pos d); omega
     simp only [hnot, ↓reduceIte, Nat.sub_zero] at hlt
     have hmul := Nat.mul_le_mul_right (2 ^ d) hDense
-    have ha : 2 ^ m * 2 ^ d = 2 ^ d * 2 ^ m := by ring
-    have hb : invDenom * acceptCount m P * 2 ^ d = invDenom * (acceptCount m P * 2 ^ d) := by ring
-    omega
+    rw [Nat.mul_comm (2 ^ m) (2 ^ d), Nat.mul_assoc invDenom] at hmul; omega
   cases hcons : (allFinVecs d).filter (fun z => P (G z)) with
   | nil =>
       have hlen : ((allFinVecs d).filter (fun z => P (G z))).length = 0 := by rw [hcons]; rfl
@@ -2953,12 +2937,12 @@ private theorem restrictFirstVarB2_spec {m : Nat} {C : B2Circuit} (hCwf : C.Well
     have hin : ∀ j : Fin (m + 1), (inOuts j).valid (m + ([] : List B2Gate).length) = true := by
       rintro ⟨_ | k, hk⟩
       · rfl
-      · exact decide_eq_true (by simp; omega)
+      · exact decide_eq_true (by change k < m + 0; omega)
     obtain ⟨hwf, hvc, hsz, hev⟩ := composeB2Circuit_spec hm hwf0 hin hCwf hCvc false
-    refine ⟨hwf, hvc, by simpa using Nat.le_of_eq hsz, fun v => ?_⟩
+    refine ⟨hwf, hvc, by simpa only [List.length_nil, Nat.zero_add] using Nat.le_of_eq hsz, fun v => ?_⟩
     dsimp only [evalB2Fin]
     rw [hev (finVecToWord v), Bool.xor_false]
-    congr 1; congr 1
+    apply congrArg C.eval; apply congrArg finVecToWord
     funext ⟨j, hj⟩
     cases j with
     | zero => rfl
@@ -3004,34 +2988,25 @@ theorem condExpSearchB2_length (est : B2Circuit → Nat) (N : Nat) (C : B2Circui
     (condExpSearchB2 est N C).length = N := by
   induction N generalizing C with
   | zero => rfl
-  | succ k ih => dsimp only [condExpSearchB2]; split <;> simp [ih]
+  | succ k ih => dsimp only [condExpSearchB2]; split <;> rw [List.length_cons, ih]
+
+private theorem abs_gap_le_half {a b invErr bound : Nat} (hle : b ≤ a)
+    (h : invErr * (a - b) < bound) :
+    ((a : Int) - (b : Int)) * (invErr : Int) < (bound : Int) ∧
+    ((b : Int) - (a : Int)) * (invErr : Int) < (bound : Int) := by
+  have hi : (invErr : Int) * ((a : Int) - (b : Int)) < (bound : Int) := by
+    rw [← Int.ofNat_sub hle]; exact_mod_cast h
+  have hnp : ((b : Int) - (a : Int)) * (invErr : Int) ≤ 0 :=
+    Int.mul_nonpos_of_nonpos_of_nonneg (by omega) (Int.natCast_nonneg invErr)
+  rw [Int.mul_comm] at hi; exact ⟨hi, by omega⟩
 
 private theorem abs_gap_to_int_bounds {a b invErr bound : Nat}
     (h : invErr * (if b ≤ a then a - b else b - a) < bound) :
     ((a : Int) - (b : Int)) * (invErr : Int) < (bound : Int) ∧
     ((b : Int) - (a : Int)) * (invErr : Int) < (bound : Int) := by
-  have hb_pos : (0 : Int) < (bound : Int) := by
-    have : 0 < bound := Nat.lt_of_le_of_lt (Nat.zero_le _) h
-    exact_mod_cast this
-  have hinv_nn : (0 : Int) ≤ (invErr : Int) := Int.natCast_nonneg invErr
   by_cases hle : b ≤ a
-  · simp only [hle, ↓reduceIte] at h
-    have hi : ((invErr * (a - b) : Nat) : Int) < (bound : Int) := by exact_mod_cast h
-    have hsub : ((a - b : Nat) : Int) = (a : Int) - (b : Int) := by exact_mod_cast Int.ofNat_sub hle
-    have hle_i : (b : Int) ≤ (a : Int) := by exact_mod_cast hle
-    push_cast at hi; rw [hsub, Int.mul_comm] at hi
-    have hnp : ((b : Int) - (a : Int)) * (invErr : Int) ≤ 0 :=
-      Int.mul_nonpos_of_nonpos_of_nonneg (by omega) hinv_nn
-    exact ⟨hi, by omega⟩
-  · simp only [hle, ↓reduceIte] at h
-    have hle' : a ≤ b := by omega
-    have hi : ((invErr * (b - a) : Nat) : Int) < (bound : Int) := by exact_mod_cast h
-    have hsub : ((b - a : Nat) : Int) = (b : Int) - (a : Int) := by exact_mod_cast Int.ofNat_sub hle'
-    have hle_i : (a : Int) ≤ (b : Int) := by exact_mod_cast hle'
-    push_cast at hi; rw [hsub, Int.mul_comm] at hi
-    have hnp : ((a : Int) - (b : Int)) * (invErr : Int) ≤ 0 :=
-      Int.mul_nonpos_of_nonpos_of_nonneg (by omega) hinv_nn
-    exact ⟨by omega, hi⟩
+  · simp only [hle, ↓reduceIte] at h; exact abs_gap_le_half hle h
+  · simp only [hle, ↓reduceIte] at h; exact (abs_gap_le_half (by omega) h).symm
 
 private theorem condExp_step_bound {N scale invErr est0 est1 acc0 acc1 : Nat}
     (h0 : invErr * (if acc0 * scale ≤ est0 * 2 ^ N then est0 * 2 ^ N - acc0 * scale
@@ -3074,9 +3049,9 @@ private theorem condExp_next_lt {k acc0 acc1 invErr : Nat}
     (hgt : 2 * (k + 1) * 2 ^ (k + 1) < (acc0 + acc1) * invErr)
     (hstep : (acc0 + acc1) * invErr ≤ 2 * acc0 * invErr + 4 * 2 ^ k) :
     2 * k * 2 ^ k < acc0 * invErr := by
-  have h2 : 2 * (k + 1) * 2 ^ (k + 1) = 2 * (2 * k * 2 ^ k) + 4 * 2 ^ k := by rw [Nat.pow_succ]; ring
-  have h3 : 2 * acc0 * invErr = 2 * (acc0 * invErr) := by ring
-  omega
+  have h2 : 2 * (k + 1) * 2 ^ (k + 1) = 2 * (2 * k * 2 ^ k) + 4 * 2 ^ k := by
+    rw [show (4 : Nat) = 2 * 2 from rfl]; simp only [Nat.pow_succ, Nat.mul_add, Nat.add_mul, Nat.mul_one]; ac_rfl
+  rw [Nat.mul_assoc 2 acc0] at hstep; omega
 
 private theorem acceptCount_zero_true {P : Word → Bool} {invErr : Nat}
     (hgt : 2 * 0 * 2 ^ 0 < acceptCount 0 (fun v => P (finVecToWord v)) * invErr) :
@@ -3112,7 +3087,7 @@ theorem condExpSearchB2_spec {s scale invErr : Nat} {est : B2Circuit → Nat}
         intro b
         obtain ⟨hbwf, hbvc, hbsz, hbev⟩ := restrictFirstVarB2_spec hwf hvc b
         refine ⟨hbwf, hbvc, Nat.le_trans hbsz hsz, ?_, ?_⟩
-        · dsimp only [acceptCount]; congr 1; exact List.filter_congr fun v _ => hbev v
+        · dsimp only [acceptCount]; apply congrArg List.length; exact List.filter_congr fun v _ => hbev v
         · have hlen := condExpSearchB2_length est k (restrictFirstVarB2 k C b)
           have hev := hbev (wordToFinVec k (condExpSearchB2 est k (restrictFirstVarB2 k C b)))
           dsimp only [evalB2Fin] at hev
@@ -3127,14 +3102,12 @@ theorem condExpSearchB2_spec {s scale invErr : Nat} {est : B2Circuit → Nat}
       rw [hsplit, ← hacc0, ← hacc1] at hgt
       dsimp only [condExpSearchB2]
       by_cases hcmp : est c1 ≤ est c0
-      · have hcmp' : est (restrictFirstVarB2 k C true) ≤ est (restrictFirstVarB2 k C false) := hcmp
-        simp only [hcmp', ↓reduceIte]
+      · dsimp only [c0, c1] at hcmp; simp only [hcmp, ↓reduceIte]
         exact h0eval.trans (ih c0 h0wf h0vc h0sz (condExp_next_lt hgt (condExp_step_bound he0 he1 hcmp)))
-      · have hcmp' : ¬ est (restrictFirstVarB2 k C true) ≤ est (restrictFirstVarB2 k C false) := hcmp
-        simp only [hcmp', ↓reduceIte]
+      · dsimp only [c0, c1] at hcmp; simp only [hcmp, ↓reduceIte]
         rw [Nat.add_comm (acceptCount k (evalB2Fin c0))] at hgt
         exact h1eval.trans (ih c1 h1wf h1vc h1sz
-          (condExp_next_lt hgt (condExp_step_bound he1 he0 (by omega))))
+          (condExp_next_lt hgt (condExp_step_bound he1 he0 (Nat.le_of_not_ge hcmp))))
 
 /-- Restrict variable `0` of an `OracleCircuit.Gate` to constant `b : Bool` and shift all
 higher input indices down by `1`. -/
@@ -3244,7 +3217,7 @@ theorem condExpSearchOracle_length (est : OracleCircuit.Circuit → Nat) (N : Na
     (condExpSearchOracle est N C).length = N := by
   induction N generalizing C with
   | zero => rfl
-  | succ k ih => dsimp only [condExpSearchOracle]; split <;> simp [ih]
+  | succ k ih => dsimp only [condExpSearchOracle]; split <;> rw [List.length_cons, ih]
 
 /-- **Method of Conditional Expectations for `OracleCircuit.Circuit` (`condExpSearchOracle_spec`):**
 Given a deterministic CAPP estimator `est` for `OracleCircuit.Circuit`s (relative to any oracle
@@ -3274,21 +3247,19 @@ theorem condExpSearchOracle_spec {A : Word → Bool} {bitSize scale invErr : Nat
       have hacc : ∀ b : Bool,
           acceptCount k (fun v => OracleCircuit.evaluate A (restrictFirstVarOracle C b) (finVecToWord v)) =
           acceptCount k (fun v => OracleCircuit.evaluate A C (finVecToWord (consFinVec b v))) := fun b => by
-        dsimp only [acceptCount]; congr 1; apply List.filter_congr; intro v _
+        dsimp only [acceptCount]; apply congrArg List.length; apply List.filter_congr; intro v _
         rw [finVecToWord_consFinVec, restrictFirstVarOracle_eval]
       have he0 := hEst.2 c0 h0wf h0sz; rw [h0vc] at he0
       have he1 := hEst.2 c1 h1wf h1sz; rw [h1vc] at he1
       rw [hsplit, ← hacc false, ← hacc true] at hgt
       dsimp only [condExpSearchOracle]
       by_cases hcmp : est c1 ≤ est c0
-      · have hcmp' : est (restrictFirstVarOracle C true) ≤ est (restrictFirstVarOracle C false) := hcmp
-        simp only [hcmp', ↓reduceIte]; rw [← restrictFirstVarOracle_eval A C false]
+      · dsimp only [c0, c1] at hcmp; simp only [hcmp, ↓reduceIte]; rw [← restrictFirstVarOracle_eval A C false]
         exact ih c0 h0wf h0vc h0sz (condExp_next_lt hgt (condExp_step_bound he0 he1 hcmp))
-      · have hcmp' : ¬ est (restrictFirstVarOracle C true) ≤ est (restrictFirstVarOracle C false) := hcmp
-        simp only [hcmp', ↓reduceIte]; rw [← restrictFirstVarOracle_eval A C true]
+      · dsimp only [c0, c1] at hcmp; simp only [hcmp, ↓reduceIte]; rw [← restrictFirstVarOracle_eval A C true]
         rw [Nat.add_comm (acceptCount k
           (fun v => OracleCircuit.evaluate A c0 (finVecToWord v)))] at hgt
-        exact ih c1 h1wf h1vc h1sz (condExp_next_lt hgt (condExp_step_bound he1 he0 (by omega)))
+        exact ih c1 h1wf h1vc h1sz (condExp_next_lt hgt (condExp_step_bound he1 he0 (Nat.le_of_not_ge hcmp)))
 
 /-! ### Subsection 4B: CAPP & Hitting-Set Derandomizers Solve `AVOID` and Extract Hard Truth Tables -/
 
@@ -3303,9 +3274,9 @@ private theorem condExp_gt_of_half_dense {n acc invErr : Nat}
   have h1 : 4 * 2 ^ n * 2 ^ (2 ^ n - 1) < invErr * 2 ^ (2 ^ n - 1) :=
     Nat.mul_lt_mul_of_pos_right herr hpow
   have h2 : invErr * 2 ^ (2 ^ n - 1) ≤ invErr * acc := Nat.mul_le_mul_left invErr hacc
-  have ha : 2 * 2 ^ n * (2 * 2 ^ (2 ^ n - 1)) = 4 * 2 ^ n * 2 ^ (2 ^ n - 1) := by ring
-  have hb : invErr * acc = acc * invErr := Nat.mul_comm _ _
-  omega
+  have ha : 2 * 2 ^ n * (2 * 2 ^ (2 ^ n - 1)) = 4 * 2 ^ n * 2 ^ (2 ^ n - 1) := by
+    rw [show (4 : Nat) = 2 * 2 from rfl]; ac_rfl
+  rw [Nat.mul_comm invErr acc] at h2; omega
 
 /-- **CAPP Derandomizer Extracts Explicit Hard Truth Table (`capp_derandomizer_yields_hard_truth_table`):**
 Any deterministic CAPP estimator `est` for `B2Circuit`s of size `≤ s` with additive error

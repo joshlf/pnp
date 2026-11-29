@@ -22,8 +22,6 @@ arithmetic*, over the quantified sequent calculi defined in `PNP.QuantifiedFrege
 -/
 
 set_option autoImplicit false
-set_option linter.unusedSimpArgs false
-set_option linter.unusedSectionVars false
 
 namespace PNP.QuantifiedFregeG
 
@@ -379,17 +377,16 @@ private def g0SimEF0Steps {n : Nat} (hyps : List (FregeFormula n)) :
       let appendAx := fun {F : FregeFormula (n + 0)} (d : GStarProof 0 (hyps.map fregeToQForm) [fregeToQForm F])
           (hcnt : gStarStepCount d ≤ 13) =>
         let hsp := acc.appendGStar_spec hΓ (isQFree_fregeToQForm F) d
-        let hpos : 1 ≤ gStarStepCount d := gStarStepCount_pos d
         (⟨acc.appendGStar hΓ (isQFree_fregeToQForm F) d,
-          by rw [hsp.1]; omega, by rw [hsp.1]; omega,
-          by rw [hsp.1]; exact hsp.2.1, hsp.2.2⟩ :
+          hsp.1 ▸ Nat.add_le_add_left hcnt _,
+          hsp.1 ▸ Nat.add_pos_right _ (gStarStepCount_pos d),
+          hsp.1 ▸ hsp.2.1, hsp.2.2⟩ :
           { r : G0Acc (hyps.map fregeToQForm) //
             r.lines.length ≤ acc.lines.length + 13 ∧ 0 < r.lines.length ∧
             r.HasLine (r.lines.length - 1) (fregeToQForm F) ∧
             ∀ k ψ, acc.HasLine k ψ → r.HasLine k ψ })
       have hstep : { r : G0Acc (hyps.map fregeToQForm) //
-          r.lines.length ≤ acc.lines.length + 13 ∧
-          0 < r.lines.length ∧
+          r.lines.length ≤ acc.lines.length + 13 ∧ 0 < r.lines.length ∧
           r.HasLine (r.lines.length - 1) (fregeToQForm (s.formula [] prev)) ∧
           ∀ k ψ, acc.HasLine k ψ → r.HasLine k ψ } := by
         cases hs : s with
@@ -402,31 +399,28 @@ private def g0SimEF0Steps {n : Nat} (hyps : List (FregeFormula n)) :
               simp only [ln, qφ, GDAGLine.isValid, lineFormulasAllowed, hΓ, allSigOrPi_cons,
                 allSigOrPi0_nil, isSigOrPi_zero, isQFree_fregeToQForm, hmemQ, List.mem_cons_self,
                 decide_true, Bool.and_self]
-            refine ⟨acc.push ln hv, ?_, ?_, ?_, fun _ _ hk => acc.hasLine_push_old ln hv hk⟩
-            · simp only [G0Acc.push, List.length_append, List.length_singleton]; omega
-            · simp only [G0Acc.push, List.length_append, List.length_singleton]; omega
-            · have hs1 := acc.hasLine_push_self ln hv rfl rfl
-              have hlen : (acc.push ln hv).lines.length - 1 = acc.lines.length := by
-                simp only [G0Acc.push, List.length_append, List.length_singleton, Nat.add_sub_cancel]
-              rw [hlen]
-              simpa only [EFStep.formula, liftFormula_zero_self, qφ] using hs1
+            have hpushLen : (acc.push ln hv).lines.length = acc.lines.length + 1 := by
+              simp only [G0Acc.push, List.length_append, List.length_singleton]
+            refine ⟨acc.push ln hv, hpushLen ▸ Nat.add_le_add_left (by decide) _,
+              hpushLen ▸ Nat.succ_pos _, ?_, fun _ _ hk => acc.hasLine_push_old ln hv hk⟩
+            have hs1 := acc.hasLine_push_self ln hv rfl rfl
+            rw [hpushLen, Nat.add_sub_cancel]
+            simpa only [EFStep.formula, liftFormula_zero_self, qφ] using hs1
         | extFwd i | extBwd i =>
             have hbad := hval.1; rw [hs] at hbad; simp only [EFStep.isValid] at hbad
-            have : i < 0 := of_decide_eq_true (Bool.and_eq_true _ _ |>.mp hbad).1
-            exact False.elim (Nat.not_lt_zero _ this)
+            exact False.elim (Nat.not_lt_zero _ (of_decide_eq_true (Bool.and_eq_true _ _ |>.mp hbad).1))
         | axK φ ψ =>
             exact appendAx (F := .imp φ (.imp ψ φ))
               (gStarAxK (i := 0) (hyps.map fregeToQForm) [] (fregeToQForm φ) (fregeToQForm ψ))
-              (by simp only [gStarAxK, gStarStepCount]; omega)
+              (by simp only [gStarAxK, gStarStepCount]; decide)
         | axS φ ψ χ =>
             exact appendAx (F := .imp (.imp φ (.imp ψ χ)) (.imp (.imp φ ψ) (.imp φ χ)))
-              (gStarAxS (i := 0) (hyps.map fregeToQForm) []
-                (fregeToQForm φ) (fregeToQForm ψ) (fregeToQForm χ))
-              (by simp only [gStarAxS, gStarStepCount]; omega)
+              (gStarAxS (i := 0) (hyps.map fregeToQForm) [] (fregeToQForm φ) (fregeToQForm ψ) (fregeToQForm χ))
+              (by simp only [gStarAxS, gStarStepCount]; decide)
         | axDN φ =>
             exact appendAx (F := .imp φ.neg.neg φ)
               (gStarAxDN (i := 0) (hyps.map fregeToQForm) [] (fregeToQForm φ))
-              (by simp only [gStarAxDN, gStarStepCount]; omega)
+              (by simp only [gStarAxDN, gStarStepCount]; decide)
         | mp i j =>
             have hv := hval.1; rw [hs] at hv; dsimp only [EFStep.isValid] at hv
             cases hj : prev.getD j .falsum with
@@ -438,10 +432,10 @@ private def g0SimEF0Steps {n : Nat} (hyps : List (FregeFormula n)) :
                 have hj' := hinv j hv.2.1; rw [hj] at hj'
                 have hmp := acc.pushMP hΓ (isQFree_fregeToQForm A) (isQFree_fregeToQForm B)
                   (pos.getD i 0) (pos.getD j 0) hi hj'
-                refine ⟨hmp.1, by rw [hmp.2.1]; omega, by rw [hmp.2.1]; omega, ?_, hmp.2.2.2⟩
-                have hlen : hmp.1.lines.length - 1 = acc.lines.length + 6 := by rw [hmp.2.1]; omega
-                rw [hlen]
-                simpa only [EFStep.formula, hj] using hmp.2.2.1
+                refine ⟨hmp.1, by rw [hmp.2.1]; exact Nat.add_le_add_left (by decide) _,
+                  by rw [hmp.2.1]; exact Nat.succ_pos _, ?_, hmp.2.2.2⟩
+                have hlen : hmp.1.lines.length - 1 = acc.lines.length + 6 := by rw [hmp.2.1]; rfl
+                rw [hlen]; simpa only [EFStep.formula, hj] using hmp.2.2.1
       let acc1 := hstep.1
       let idx1 := acc1.lines.length - 1
       let prev1 := prev ++ [s.formula [] prev]
@@ -453,31 +447,29 @@ private def g0SimEF0Steps {n : Nat} (hyps : List (FregeFormula n)) :
         intro k hk
         rw [List.length_append, List.length_singleton] at hk
         by_cases hlt : k < prev.length
-        · have hltP : k < pos.length := by omega
-          simp only [pos1, prev1, List.getD_eq_getElem?_getD, List.getElem?_append_left hlt,
-            List.getElem?_append_left hltP]
+        · simp only [pos1, prev1, List.getD_eq_getElem?_getD, List.getElem?_append_left hlt,
+            List.getElem?_append_left (hplen ▸ hlt)]
           exact hstep.2.2.2.2 _ _ (by simpa only [List.getD_eq_getElem?_getD] using hinv k hlt)
-        · have heq : k = prev.length := by omega
+        · have heq : k = prev.length := Nat.eq_of_le_of_lt_succ (Nat.le_of_not_lt hlt) hk
           subst heq
-          have hleP : pos.length ≤ prev.length := by omega
           simp only [pos1, prev1, List.getD_eq_getElem?_getD, List.getElem?_append_right (Nat.le_refl _),
-            List.getElem?_append_right hleP, hplen, Nat.sub_self, List.getElem?_cons_zero,
+            List.getElem?_append_right (Nat.le_of_eq hplen), hplen, Nat.sub_self, List.getElem?_cons_zero,
             Option.getD_some, idx1]
           exact hstep.2.2.2.1
       match rest, hval.2 with
       | [], _ =>
           refine ⟨(acc1, pos1), ?_, hplen1, hinv1, ?_⟩
-          · have := hstep.2.1; simp only [List.length_singleton]; omega
+          · simpa only [List.length_singleton, Nat.mul_one] using hstep.2.1
           · intro _
-            have hleP : pos.length ≤ pos.length := Nat.le_refl _
             simp only [pos1, List.length_append, List.length_singleton, Nat.add_sub_cancel,
-              List.getD_eq_getElem?_getD, List.getElem?_append_right hleP, Nat.sub_self,
+              List.getD_eq_getElem?_getD, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self,
               List.getElem?_cons_zero, Option.getD_some, idx1]
       | r :: rs, hv2 =>
           have hrec := g0SimEF0Steps hyps (r :: rs) prev1 acc1 pos1 hv2 hplen1 hinv1
           refine ⟨hrec.1, ?_, hrec.2.2.1, hrec.2.2.2.1, fun _ => hrec.2.2.2.2 (List.cons_ne_nil _ _)⟩
-          have h1 := hrec.2.1; have h2 := hstep.2.1
-          dsimp only [acc1] at h1; simp only [List.length_cons] at h1 ⊢; omega
+          have h1 : hrec.1.1.lines.length ≤ acc1.lines.length + 13 * (r :: rs).length := hrec.2.1
+          simpa only [List.length_cons, Nat.mul_succ, Nat.add_assoc, Nat.add_comm 13] using
+            Nat.le_trans h1 (Nat.add_le_add_right hstep.2.1 _)
 
 /-- **Direction 1a (`g0_p_simulates_ef0`, `[propext, Quot.sound]`):** every extension-free
 `EFDeriv hyps goal` compiles into a `G_0` (`GDAGProof 0`) derivation with at most `13 * d.size` lines. -/
@@ -764,8 +756,21 @@ private theorem ttAssignHyps_setBit {n : Nat} (k : Nat) (a : Assignment n) (b : 
       dsimp only [ttAssignHyps]
       by_cases hmn : m < n
       · have hne : m ≠ k := by omega
-        simp only [hmn, ↓reduceDIte, Fin.val_mk, hne, ↓reduceIte, ttAssignHyps_setBit k a b m (by omega)]
+        simp only [hmn, ↓reduceDIte, hne, ↓reduceIte, ttAssignHyps_setBit k a b m (by omega)]
       · simp only [hmn, ↓reduceDIte, ttAssignHyps_setBit k a b m (by omega)]
+
+private theorem ef0Eval_imp_len {n l : Nat} {α β : FregeFormula n}
+    (hl : l ≤ 5 * 8 ^ fregeFormulaSize α + 5 * 8 ^ fregeFormulaSize β + 15)
+    (ha : 8 ≤ 8 ^ fregeFormulaSize α) (hb : 8 ≤ 8 ^ fregeFormulaSize β) :
+    l ≤ 8 ^ fregeFormulaSize (.imp α β) := by
+  have hpow : 8 ^ fregeFormulaSize (.imp α β) =
+      8 ^ fregeFormulaSize α * 8 ^ fregeFormulaSize β * 8 := by
+    simp only [fregeFormulaSize, Nat.pow_succ, Nat.pow_add]
+  have hga : 8 * 8 ^ fregeFormulaSize α ≤ 8 ^ fregeFormulaSize α * 8 ^ fregeFormulaSize β := by
+    rw [Nat.mul_comm 8]; exact Nat.mul_le_mul_left _ hb
+  have hgb : 8 * 8 ^ fregeFormulaSize β ≤ 8 ^ fregeFormulaSize α * 8 ^ fregeFormulaSize β :=
+    Nat.mul_le_mul_right _ ha
+  rw [hpow]; omega
 
 private def ef0EvalAssign {n : Nat} (a : Assignment n) : (φ : FregeFormula n) →
     { d : EFDeriv (ttAssignHyps n n a) (if φ.eval a then φ else φ.neg) //
@@ -773,59 +778,40 @@ private def ef0EvalAssign {n : Nat} (a : Assignment n) : (φ : FregeFormula n) �
   | .var v =>
       ⟨efDeriv_hyp (ttAssignHyps n n a)
         (if (FregeFormula.var v).eval a then FregeFormula.var v else (FregeFormula.var v).neg)
-        (mem_ttAssignHyps n a v v.isLt), rfl, by change 1 ≤ 8; omega⟩
-  | .falsum => ⟨efDeriv_id (ttAssignHyps n n a) .falsum, rfl, by change 5 ≤ 8; omega⟩
+        (mem_ttAssignHyps n a v v.isLt), rfl, by change 1 ≤ 8; decide⟩
+  | .falsum => ⟨efDeriv_id (ttAssignHyps n n a) .falsum, rfl, by change 5 ≤ 8; decide⟩
   | .imp α β =>
       let ihα := ef0EvalAssign a α
       let ihβ := ef0EvalAssign a β
       have hpa : 8 ≤ 8 ^ fregeFormulaSize α := by
-        simpa only [Nat.pow_one] using Nat.pow_le_pow_right (by omega : 0 < 8) (fregeFormulaSize_pos α)
+        simpa only [Nat.pow_one] using Nat.pow_le_pow_right (by decide) (fregeFormulaSize_pos α)
       have hpb : 8 ≤ 8 ^ fregeFormulaSize β := by
-        simpa only [Nat.pow_one] using Nat.pow_le_pow_right (by omega : 0 < 8) (fregeFormulaSize_pos β)
-      have hpow : 8 ^ fregeFormulaSize (.imp α β) =
-          8 ^ fregeFormulaSize α * 8 ^ fregeFormulaSize β * 8 := by
-        simp only [fregeFormulaSize, Nat.pow_succ, Nat.pow_add]
-      have hga : 8 * 8 ^ fregeFormulaSize α ≤ 8 ^ fregeFormulaSize α * 8 ^ fregeFormulaSize β := by
-        rw [Nat.mul_comm 8]; exact Nat.mul_le_mul_left _ hpb
-      have hgb : 8 * 8 ^ fregeFormulaSize β ≤ 8 ^ fregeFormulaSize α * 8 ^ fregeFormulaSize β :=
-        Nat.mul_le_mul_right _ hpa
+        simpa only [Nat.pow_one] using Nat.pow_le_pow_right (by decide) (fregeFormulaSize_pos β)
       match hα : α.eval a, hβ : β.eval a with
       | false, _ =>
-          have ihα' : { d : EFDeriv (ttAssignHyps n n a) α.neg //
-              d.extCount = 0 ∧ d.steps.length ≤ 8 ^ fregeFormulaSize α } := by
-            rw [hα] at ihα; exact ihα
+          have ihα' := hα ▸ ihα
           let d := efDeriv_syllogism ihα'.1 (efDeriv_exFalso (ttAssignHyps n n a) β)
-          have h0 : d.extCount = 0 := by
-            change (0 + ihα'.1.extCount) + 0 = 0; rw [ihα'.2.1]
+          have h0 : d.extCount = 0 := by change (0 + ihα'.1.extCount) + 0 = 0; rw [ihα'.2.1]
           have hlen : d.steps.length ≤ 8 ^ fregeFormulaSize (.imp α β) := by
-            dsimp only [d]
             have h1 := efDeriv_syllogism_steps_le ihα'.1 (efDeriv_exFalso (ttAssignHyps n n a) β)
             have hex : (efDeriv_exFalso (ttAssignHyps n n a) β).steps.length = 7 := rfl
-            have := ihα'.2.2; omega
+            have := ihα'.2.2; exact ef0Eval_imp_len (by dsimp only [d]; omega) hpa hpb
           have hgoal : (if (FregeFormula.imp α β).eval a then α.imp β else (α.imp β).neg) = α.imp β := by
             simp only [FregeFormula.eval, hα, Bool.not_false, Bool.true_or, ↓reduceIte]
           hgoal.symm ▸ ⟨d, h0, hlen⟩
       | true, true =>
-          have ihβ' : { d : EFDeriv (ttAssignHyps n n a) β //
-              d.extCount = 0 ∧ d.steps.length ≤ 8 ^ fregeFormulaSize β } := by
-            rw [hβ] at ihβ; exact ihβ
+          have ihβ' := hβ ▸ ihβ
           let d := efDeriv_mp ihβ'.1 (efDeriv_axK (ttAssignHyps n n a) β α)
           have h0 : d.extCount = 0 := by change ihβ'.1.extCount + 0 = 0; rw [ihβ'.2.1]
           have hlen : d.steps.length ≤ 8 ^ fregeFormulaSize (.imp α β) := by
-            dsimp only [d]
             have h1 := efDeriv_mp_steps ihβ'.1 (efDeriv_axK (ttAssignHyps n n a) β α)
             have hax : (efDeriv_axK (ttAssignHyps n n a) β α).steps.length = 1 := rfl
-            have := ihβ'.2.2; omega
+            have := ihβ'.2.2; exact ef0Eval_imp_len (by dsimp only [d]; omega) hpa hpb
           have hgoal : (if (FregeFormula.imp α β).eval a then α.imp β else (α.imp β).neg) = α.imp β := by
             simp only [FregeFormula.eval, hα, hβ, Bool.or_true, ↓reduceIte]
           hgoal.symm ▸ ⟨d, h0, hlen⟩
       | true, false =>
-          have ihα' : { d : EFDeriv (ttAssignHyps n n a) α //
-              d.extCount = 0 ∧ d.steps.length ≤ 8 ^ fregeFormulaSize α } := by
-            rw [hα] at ihα; exact ihα
-          have ihβ' : { d : EFDeriv (ttAssignHyps n n a) β.neg //
-              d.extCount = 0 ∧ d.steps.length ≤ 8 ^ fregeFormulaSize β } := by
-            rw [hβ] at ihβ; exact ihβ
+          have ihα' := hα ▸ ihα; have ihβ' := hβ ▸ ihβ
           let hyps' := (α.imp β) :: ttAssignHyps n n a
           let himp := efDeriv_hyp hyps' (α.imp β) List.mem_cons_self
           let hαw := efDeriv_weaken (hyps₁ := ttAssignHyps n n a) (hyps₂ := hyps')
@@ -833,17 +819,15 @@ private def ef0EvalAssign {n : Nat} (a : Assignment n) : (φ : FregeFormula n) �
           let hβw := efDeriv_weaken (hyps₁ := ttAssignHyps n n a) (hyps₂ := hyps')
             (fun _ h => List.mem_cons_of_mem _ h) ihβ'.1
           let d := ef_deduction (efDeriv_mp (efDeriv_mp hαw himp) hβw)
-          have h0 : d.extCount = 0 := by
-            change ihα'.1.extCount + 0 + ihβ'.1.extCount = 0; rw [ihα'.2.1, ihβ'.2.1]
+          have h0 : d.extCount = 0 := by change ihα'.1.extCount + 0 + ihβ'.1.extCount = 0; rw [ihα'.2.1, ihβ'.2.1]
           have hlen : d.steps.length ≤ 8 ^ fregeFormulaSize (.imp α β) := by
-            dsimp only [d]
             have h1 := ef_deduction_steps_le (efDeriv_mp (efDeriv_mp hαw himp) hβw)
             have m1 := efDeriv_mp_steps (efDeriv_mp hαw himp) hβw
             have m2 := efDeriv_mp_steps hαw himp
             have ha : hαw.steps.length = ihα'.1.steps.length := rfl
             have hb : hβw.steps.length = ihβ'.1.steps.length := rfl
             have hc : himp.steps.length = 1 := rfl
-            have := ihα'.2.2; have := ihβ'.2.2; omega
+            have := ihα'.2.2; have := ihβ'.2.2; exact ef0Eval_imp_len (by dsimp only [d]; omega) hpa hpb
           have hgoal : (if (FregeFormula.imp α β).eval a then α.imp β else (α.imp β).neg) = (α.imp β).neg := by
             simp only [FregeFormula.eval, hα, hβ, Bool.not_true, Bool.or_false, Bool.false_eq_true, ↓reduceIte]
           hgoal.symm ▸ ⟨d, h0, hlen⟩
@@ -860,10 +844,10 @@ private def ef0ElimVars {n : Nat} (φ : FregeFormula n) :
         let aT : Assignment n := fun v => if v.val = k then true else a v
         let aF : Assignment n := fun v => if v.val = k then false else a v
         have hT0 : ttAssignHyps n (k + 1) aT = FregeFormula.var ⟨k, by omega⟩ :: ttAssignHyps n k a := by
-          simp only [ttAssignHyps, show k < n by omega, ↓reduceDIte, aT, Fin.val_mk, ↓reduceIte,
+          simp only [ttAssignHyps, show k < n by omega, ↓reduceDIte, aT, ↓reduceIte,
             ttAssignHyps_setBit k a true k (Nat.le_refl k)]
         have hF0 : ttAssignHyps n (k + 1) aF = (FregeFormula.var ⟨k, by omega⟩).neg :: ttAssignHyps n k a := by
-          simp only [ttAssignHyps, show k < n by omega, ↓reduceDIte, aF, Fin.val_mk, ↓reduceIte,
+          simp only [ttAssignHyps, show k < n by omega, ↓reduceDIte, aF, ↓reduceIte,
             Bool.false_eq_true, ttAssignHyps_setBit k a false k (Nat.le_refl k)]
         let rT : { d : EFDeriv (FregeFormula.var ⟨k, by omega⟩ :: ttAssignHyps n k a) φ //
             d.extCount = 0 ∧ d.steps.length ≤ B } := hT0 ▸ h aT
@@ -1118,7 +1102,7 @@ def emitConjMem {n m : Nat} {hyps : List (FregeFormula n)}
         have h1 := emitBS b csConjElimL (sub2 f (fregeConj rest))
         refine ⟨h1.1, ?_, h1.2.2.1, h1.2.2.2⟩
         have hb1 := h1.2.1
-        simp only [List.length_cons, Nat.mul_add, Nat.add_mul, Nat.one_mul, Nat.mul_one]; omega
+        simp only [List.length_cons, Nat.mul_add, Nat.add_mul, Nat.mul_one]; omega
       else by
         have hrest : f ∈ rest := (List.mem_cons.mp h).resolve_left hfg
         have hr := emitConjMem b f rest hrest
@@ -1128,7 +1112,7 @@ def emitConjMem {n m : Nat} {hyps : List (FregeFormula n)}
         have h2 := emitBSMP2 h1.1.1 csSyl σ h1.1.2 hr.1.2 h1.2.2.1 hrOld
         refine ⟨h2.1, ?_, h2.2.2.1, fun j ψ hj => h2.2.2.2 j ψ (h1.2.2.2 j ψ (hr.2.2.2 j ψ hj))⟩
         have h0 := hr.2.1; have hb1 := h1.2.1; have hb2 := h2.2.1
-        simp only [List.length_cons, Nat.mul_add, Nat.add_mul, Nat.one_mul, Nat.mul_one] at h0 ⊢; omega
+        simp only [List.length_cons, Nat.mul_add, Nat.add_mul, Nat.mul_one] at h0 ⊢; omega
 
 /-- Emit a derivation of `f → fregeDisj fs` for any member `f ∈ fs`. -/
 def emitDisjMem {n m : Nat} {hyps : List (FregeFormula n)}
@@ -1146,7 +1130,7 @@ def emitDisjMem {n m : Nat} {hyps : List (FregeFormula n)}
         have h1 := emitBS b csDisjIntroL (sub2 f (fregeDisj rest))
         refine ⟨h1.1, ?_, h1.2.2.1, h1.2.2.2⟩
         have hb1 := h1.2.1
-        simp only [List.length_cons, Nat.mul_add, Nat.add_mul, Nat.one_mul, Nat.mul_one]; omega
+        simp only [List.length_cons, Nat.mul_add, Nat.add_mul, Nat.mul_one]; omega
       else by
         have hrest : f ∈ rest := (List.mem_cons.mp h).resolve_left hfg
         have hr := emitDisjMem b f rest hrest
@@ -1156,7 +1140,7 @@ def emitDisjMem {n m : Nat} {hyps : List (FregeFormula n)}
         have h2 := emitBSMP2 h1.1.1 csSyl σ hr.1.2 h1.1.2 hrOld h1.2.2.1
         refine ⟨h2.1, ?_, h2.2.2.1, fun j ψ hj => h2.2.2.2 j ψ (h1.2.2.2 j ψ (hr.2.2.2 j ψ hj))⟩
         have h0 := hr.2.1; have hb1 := h1.2.1; have hb2 := h2.2.1
-        simp only [List.length_cons, Nat.mul_add, Nat.add_mul, Nat.one_mul, Nat.mul_one] at h0 ⊢; omega
+        simp only [List.length_cons, Nat.mul_add, Nat.add_mul, Nat.mul_one] at h0 ⊢; omega
 
 /-- Emit a derivation swapping two adjacent conjuncts under a prefix `pref`. -/
 def emitConjSwap {n m : Nat} {hyps : List (FregeFormula n)}
@@ -1204,100 +1188,112 @@ def emitDisjSwap {n m : Nat} {hyps : List (FregeFormula n)}
       have h0 := hr.2.1; have hb1 := h1.2.1
       simp only [List.length_cons, Nat.add_mul, Nat.one_mul] at h0 ⊢; omega
 
-private def g0StepMP1 {n k : Nat} {lhs rhs : List QForm}
-    (b : EFBuilder ([] : List (FregeFormula n)) ([] : List (FregeFormula (n + 0))))
+private abbrev G0EFB (n : Nat) := EFBuilder ([] : List (FregeFormula n)) ([] : List (FregeFormula (n + 0)))
+
+private abbrev G0StepRes (n : Nat) (b : G0EFB n) (lhs rhs : List QForm) :=
+  { r : G0EFB n × Nat //
+    r.1.lines.length ≤ b.lines.length + 5 * g0SchemaMax * seqSize lhs rhs ∧
+    r.1.HasLine r.2 (qToFrege n (seqToForm lhs rhs)) ∧
+    ∀ j ψ, b.HasLine j ψ → r.1.HasLine j ψ }
+
+private theorem g0Rule_len_bound {lhs rhs : List QForm} {k l0 l1 : Nat}
+    (hk : k ≤ 2 * lhs.length + 2 * rhs.length + 5) (hl : l1 ≤ l0 + k * g0SchemaMax) :
+    l1 ≤ l0 + 5 * g0SchemaMax * seqSize lhs rhs := by
+  have hL : lhs.length ≤ qListSize lhs := list_length_le_qListSize lhs
+  have hR : rhs.length ≤ qListSize rhs := list_length_le_qListSize rhs
+  have hS : 1 ≤ seqSize lhs rhs := by simp only [seqSize]; omega
+  have h5 : k ≤ 5 * seqSize lhs rhs := by simp only [seqSize]; omega
+  have hm : k * g0SchemaMax ≤ 5 * g0SchemaMax * seqSize lhs rhs :=
+    (Nat.mul_le_mul_right _ h5).trans_eq (Nat.mul_right_comm ..)
+  omega
+
+private def g0StepMP1 {n k : Nat} {lhs rhs : List QForm} (b : G0EFB n)
     {A B : FregeFormula k} (bs : BoundedSchema k (.imp A B))
     (σ : Fin k → FregeFormula (n + 0)) (idx : Nat) (hp : b.HasLine idx (substFormula σ A))
-    (hGoal : substFormula σ B = qToFrege n (seqToForm lhs rhs)) :
-    { r : EFBuilder ([] : List (FregeFormula n)) ([] : List (FregeFormula (n + 0))) × Nat //
-      r.1.lines.length ≤ b.lines.length + 5 * g0SchemaMax * seqSize lhs rhs ∧
-      r.1.HasLine r.2 (qToFrege n (seqToForm lhs rhs)) ∧
-      ∀ j ψ, b.HasLine j ψ → r.1.HasLine j ψ } := by
+    (hGoal : substFormula σ B = qToFrege n (seqToForm lhs rhs)) : G0StepRes n b lhs rhs := by
   have r := emitBSMP1 b bs σ idx hp
-  have hSpos : 1 ≤ seqSize lhs rhs := by simp only [seqSize]; omega
-  have hm : g0SchemaMax ≤ 5 * g0SchemaMax * seqSize lhs rhs :=
-    Nat.le_trans (by omega) (Nat.le_mul_of_pos_right _ hSpos)
-  exact ⟨r.1, by have := r.2.1; omega, hGoal ▸ r.2.2.1, r.2.2.2.1⟩
+  exact ⟨r.1, g0Rule_len_bound (k := 1) (by omega) (by have := r.2.1; omega), hGoal ▸ r.2.2.1, r.2.2.2.1⟩
 
-private def g0StepMP2 {n k : Nat} {lhs rhs : List QForm}
-    (b : EFBuilder ([] : List (FregeFormula n)) ([] : List (FregeFormula (n + 0))))
+private def g0StepMP2 {n k : Nat} {lhs rhs : List QForm} (b : G0EFB n)
     {A B C : FregeFormula k} (bs : BoundedSchema k (.imp A (.imp B C)))
     (σ : Fin k → FregeFormula (n + 0)) (i1 i2 : Nat)
     (h1 : b.HasLine i1 (substFormula σ A)) (h2 : b.HasLine i2 (substFormula σ B))
-    (hGoal : substFormula σ C = qToFrege n (seqToForm lhs rhs)) :
-    { r : EFBuilder ([] : List (FregeFormula n)) ([] : List (FregeFormula (n + 0))) × Nat //
-      r.1.lines.length ≤ b.lines.length + 5 * g0SchemaMax * seqSize lhs rhs ∧
-      r.1.HasLine r.2 (qToFrege n (seqToForm lhs rhs)) ∧
-      ∀ j ψ, b.HasLine j ψ → r.1.HasLine j ψ } := by
+    (hGoal : substFormula σ C = qToFrege n (seqToForm lhs rhs)) : G0StepRes n b lhs rhs := by
   have r := emitBSMP2 b bs σ i1 i2 h1 h2
-  have hSpos : 1 ≤ seqSize lhs rhs := by simp only [seqSize]; omega
-  have hm : g0SchemaMax ≤ 5 * g0SchemaMax * seqSize lhs rhs :=
-    Nat.le_trans (by omega) (Nat.le_mul_of_pos_right _ hSpos)
-  exact ⟨r.1, by have := r.2.1; omega, hGoal ▸ r.2.2.1, r.2.2.2⟩
+  exact ⟨r.1, g0Rule_len_bound (k := 1) (by omega) (by have := r.2.1; omega), hGoal ▸ r.2.2.1, r.2.2.2⟩
 
-private def g0LineToEF {n : Nat} (prev : List (List QForm × List QForm))
-    (b : EFBuilder ([] : List (FregeFormula n)) ([] : List (FregeFormula (n + 0))))
+private theorem g0FalseEx {xs : List QForm} {b : QForm → List QForm → Bool}
+    (h : (match xs with | .ex A' :: tl => b A' tl | _ => false) = true)
+    (hAll : allSigOrPi 0 xs = true) : False := by
+  cases xs with | nil => exact Bool.noConfusion h | cons f _ =>
+    simp only [allSigOrPi_cons, isSigOrPi_zero, IsQFree, Bool.and_eq_true] at hAll
+    cases f <;> first | exact Bool.noConfusion hAll.1.1 | exact Bool.noConfusion h
+
+private theorem g0FalseAll {xs : List QForm} {b : QForm → List QForm → Bool}
+    (h : (match xs with | .all A' :: tl => b A' tl | _ => false) = true)
+    (hAll : allSigOrPi 0 xs = true) : False := by
+  cases xs with | nil => exact Bool.noConfusion h | cons f _ =>
+    simp only [allSigOrPi_cons, isSigOrPi_zero, IsQFree, Bool.and_eq_true] at hAll
+    cases f <;> first | exact Bool.noConfusion hAll.1.1 | exact Bool.noConfusion h
+
+private def g0ConsAnd {k : QForm → QForm → List QForm → Bool} {xs : List QForm}
+    (h : (match xs with | .and A' B' :: tl => k A' B' tl | _ => false) = true) :
+    { p : QForm × QForm × List QForm // xs = .and p.1 p.2.1 :: p.2.2 ∧ k p.1 p.2.1 p.2.2 = true } := by
+  rcases xs with _ | ⟨⟨⟩, tl⟩ <;> first | exact False.elim (Bool.false_ne_true h) | exact ⟨(_, _, tl), rfl, h⟩
+
+private def g0ConsOr {k : QForm → QForm → List QForm → Bool} {xs : List QForm}
+    (h : (match xs with | .or A' B' :: tl => k A' B' tl | _ => false) = true) :
+    { p : QForm × QForm × List QForm // xs = .or p.1 p.2.1 :: p.2.2 ∧ k p.1 p.2.1 p.2.2 = true } := by
+  rcases xs with _ | ⟨⟨⟩, tl⟩ <;> first | exact False.elim (Bool.false_ne_true h) | exact ⟨(_, _, tl), rfl, h⟩
+
+private def g0ConsImp {k : QForm → QForm → List QForm → Bool} {xs : List QForm}
+    (h : (match xs with | .imp A' B' :: tl => k A' B' tl | _ => false) = true) :
+    { p : QForm × QForm × List QForm // xs = .imp p.1 p.2.1 :: p.2.2 ∧ k p.1 p.2.1 p.2.2 = true } := by
+  rcases xs with _ | ⟨⟨⟩, tl⟩ <;> first | exact False.elim (Bool.false_ne_true h) | exact ⟨(_, _, tl), rfl, h⟩
+
+private def g0LineToEF {n : Nat} (prev : List (List QForm × List QForm)) (b : G0EFB n)
     (pos : List Nat) (hinv : ∀ k < prev.length,
       b.HasLine (pos.getD k 0) (qToFrege n (seqToForm (prev.getD k ([], [])).1 (prev.getD k ([], [])).2)))
-    (ln : GDAGLine) (hv : ln.isValid (some 0) prev = true) :
-    { r : EFBuilder ([] : List (FregeFormula n)) ([] : List (FregeFormula (n + 0))) × Nat //
-      r.1.lines.length ≤ b.lines.length + 5 * g0SchemaMax * seqSize ln.lhs ln.rhs ∧
-      r.1.HasLine r.2 (qToFrege n (seqToForm ln.lhs ln.rhs)) ∧
-      ∀ j ψ, b.HasLine j ψ → r.1.HasLine j ψ } := by
-  have hLlen : ln.lhs.length ≤ qListSize ln.lhs := list_length_le_qListSize ln.lhs
-  have hRlen : ln.rhs.length ≤ qListSize ln.rhs := list_length_le_qListSize ln.rhs
-  have hSpos : 1 ≤ seqSize ln.lhs ln.rhs := by simp only [seqSize]; omega
-  simp only [GDAGLine.isValid, Bool.and_eq_true] at hv
+    (ln : GDAGLine) (hv : ln.isValid (some 0) prev = true) : G0StepRes n b ln.lhs ln.rhs := by
+  simp only [GDAGLine.isValid, lineFormulasAllowed, Bool.and_eq_true] at hv
   have hAll := hv.1; have hr := hv.2
   cases hrule : ln.rule with
   | ax A =>
       rw [hrule] at hr; simp only [Bool.and_eq_true, decide_eq_true_eq] at hr
       have h1 := emitConjMem b (qToFrege n A) (ln.lhs.map (qToFrege n)) (List.mem_map.mpr ⟨A, hr.1, rfl⟩)
       have h2 := emitDisjMem h1.1.1 (qToFrege n A) (ln.rhs.map (qToFrege n)) (List.mem_map.mpr ⟨A, hr.2, rfl⟩)
-      have h1' := h2.2.2.2 _ _ h1.2.2.1
       let σ := sub3 (fregeConj (ln.lhs.map (qToFrege n))) (qToFrege n A) (fregeDisj (ln.rhs.map (qToFrege n)))
-      have r := emitBSMP2 h2.1.1 csSyl σ h1.1.2 h2.1.2 h1' h2.2.2.1
-      refine ⟨r.1, ?_, by
-        have h := r.2.2.1; simp only [σ, substFormula, sub3] at h
-        simpa only [seqToForm, qToFrege, qToFrege_qConj, qToFrege_qDisj] using h,
+      have r := emitBSMP2 h2.1.1 csSyl σ h1.1.2 h2.1.2 (h2.2.2.2 _ _ h1.2.2.1) h2.2.2.1
+      have hb1 := h1.2.1; have hb2 := h2.2.1; have hb3 := r.2.1; simp only [List.length_map] at hb1 hb2
+      refine ⟨r.1, g0Rule_len_bound (k := 2 * (ln.lhs.length + 1) + 2 * (ln.rhs.length + 1) + 1) (by omega)
+        (by simp only [Nat.add_mul, Nat.one_mul]; omega), by
+          have h := r.2.2.1; simp only [σ, substFormula, sub3] at h
+          simpa only [seqToForm, qToFrege, qToFrege_qConj, qToFrege_qDisj] using h,
         fun j ψ hj => r.2.2.2 j ψ (h2.2.2.2 j ψ (h1.2.2.2 j ψ hj))⟩
-      have hb1 := h1.2.1; have hb2 := h2.2.1; have hb3 := r.2.1
-      simp only [List.length_map] at hb1 hb2
-      have h5 : 2 * (ln.lhs.length + 1) + 2 * (ln.rhs.length + 1) + 1 ≤ 5 * seqSize ln.lhs ln.rhs := by
-        simp only [seqSize]; omega
-      have hmul : (2 * (ln.lhs.length + 1) + 2 * (ln.rhs.length + 1) + 1) * g0SchemaMax ≤
-          5 * g0SchemaMax * seqSize ln.lhs ln.rhs := by
-        calc _ ≤ (5 * seqSize ln.lhs ln.rhs) * g0SchemaMax := Nat.mul_le_mul_right _ h5
-          _ = 5 * g0SchemaMax * seqSize ln.lhs ln.rhs := by rw [Nat.mul_right_comm]
-      rw [Nat.add_mul, Nat.add_mul, Nat.one_mul] at hmul; omega
   | botL =>
-      rw [hrule] at hr; have hbot : QForm.bot ∈ ln.lhs := of_decide_eq_true hr
-      have h1 := emitConjMem b .falsum (ln.lhs.map (qToFrege n)) (List.mem_map.mpr ⟨.bot, hbot, rfl⟩)
+      rw [hrule] at hr
+      have h1 := emitConjMem b .falsum (ln.lhs.map (qToFrege n))
+        (List.mem_map.mpr ⟨.bot, of_decide_eq_true hr, rfl⟩)
       have h2 := emitBS h1.1.1 csExFalso (sub1 (fregeDisj (ln.rhs.map (qToFrege n))))
       let σ := sub3 (fregeConj (ln.lhs.map (qToFrege n))) .falsum (fregeDisj (ln.rhs.map (qToFrege n)))
       have r := emitBSMP2 h2.1.1 csSyl σ h1.1.2 h2.1.2 (h2.2.2.2 _ _ h1.2.2.1) h2.2.2.1
-      refine ⟨r.1, ?_, by
-        have h := r.2.2.1; simp only [σ, substFormula, sub3] at h
-        simpa only [seqToForm, qToFrege, qToFrege_qConj, qToFrege_qDisj] using h,
+      have hb1 := h1.2.1; have hb2 := h2.2.1; have hb3 := r.2.1; simp only [List.length_map] at hb1
+      refine ⟨r.1, g0Rule_len_bound (k := 2 * (ln.lhs.length + 1) + 2) (by omega)
+        (by simp only [Nat.add_mul]; omega), by
+          have h := r.2.2.1; simp only [σ, substFormula, sub3] at h
+          simpa only [seqToForm, qToFrege, qToFrege_qConj, qToFrege_qDisj] using h,
         fun j ψ hj => r.2.2.2 j ψ (h2.2.2.2 j ψ (h1.2.2.2 j ψ hj))⟩
-      have hb1 := h1.2.1; have hb2 := h2.2.1; have hb3 := r.2.1
-      simp only [List.length_map] at hb1
-      have h5 : 2 * (ln.lhs.length + 1) + 2 ≤ 5 * seqSize ln.lhs ln.rhs := by simp only [seqSize]; omega
-      have hmul : (2 * (ln.lhs.length + 1) + 2) * g0SchemaMax ≤ 5 * g0SchemaMax * seqSize ln.lhs ln.rhs := by
-        calc _ ≤ (5 * seqSize ln.lhs ln.rhs) * g0SchemaMax := Nat.mul_le_mul_right _ h5
-          _ = 5 * g0SchemaMax * seqSize ln.lhs ln.rhs := by rw [Nat.mul_right_comm]
-      rw [Nat.add_mul] at hmul; omega
   | topR =>
-      rw [hrule] at hr; have htop : QForm.top ∈ ln.rhs := of_decide_eq_true hr
-      have h1 := emitDisjMem b fregeTop (ln.rhs.map (qToFrege n)) (List.mem_map.mpr ⟨.top, htop, rfl⟩)
+      rw [hrule] at hr
+      have h1 := emitDisjMem b fregeTop (ln.rhs.map (qToFrege n))
+        (List.mem_map.mpr ⟨.top, of_decide_eq_true hr, rfl⟩)
       have h2 := emitBS h1.1.1 csTop (fun i => Fin.elim0 i)
       have h1' := h2.2.2.2 _ _ h1.2.2.1
       have hmpV : EFStep.isValid ([] : List (FregeFormula n)) ([] : List (FregeFormula (n + 0)))
           h2.1.1.lines (.mp h2.1.2 h1.1.2) = true := by
         dsimp only [EFStep.isValid]
         rw [Bool.and_eq_true, Bool.and_eq_true, decide_eq_true_eq, decide_eq_true_eq]
-        refine ⟨⟨h2.2.2.1.1, h1'.1⟩, ?_⟩
-        rw [h1'.2, h2.2.2.1.2]; exact decide_eq_true rfl
+        refine ⟨⟨h2.2.2.1.1, h1'.1⟩, ?_⟩; rw [h1'.2, h2.2.2.1.2]; exact decide_eq_true rfl
       let b3 := h2.1.1.push (.mp h2.1.2 h1.1.2) hmpV
       have h3Line : b3.HasLine h2.1.1.lines.length (fregeDisj (ln.rhs.map (qToFrege n))) := by
         have hself := h2.1.1.hasLine_push_self _ hmpV
@@ -1306,27 +1302,22 @@ private def g0LineToEF {n : Nat} (prev : List (List QForm × List QForm))
         rwa [hf] at hself
       let σ := sub2 (fregeDisj (ln.rhs.map (qToFrege n))) (fregeConj (ln.lhs.map (qToFrege n)))
       have r := emitBSMP1 b3 csAxK σ h2.1.1.lines.length h3Line
-      refine ⟨r.1, ?_, by
-        have h := r.2.2.1; simp only [σ, substFormula, sub2] at h
-        simpa only [seqToForm, qToFrege, qToFrege_qConj, qToFrege_qDisj] using h,
-        fun j ψ hj => r.2.2.2.1 j ψ (h2.1.1.hasLine_push_old _ hmpV (h2.2.2.2 j ψ (h1.2.2.2 j ψ hj)))⟩
       have hb1 := h1.2.1; have hb2 := h2.2.1
       have hb3 : b3.lines.length = h2.1.1.lines.length + 1 := h2.1.1.push_lines_length _ hmpV
-      have hb4 := r.2.1
-      simp only [List.length_map] at hb1
-      have h5 : 2 * (ln.rhs.length + 1) + 2 ≤ 5 * seqSize ln.lhs ln.rhs := by simp only [seqSize]; omega
-      have hmul : (2 * (ln.rhs.length + 1) + 2) * g0SchemaMax ≤ 5 * g0SchemaMax * seqSize ln.lhs ln.rhs := by
-        calc _ ≤ (5 * seqSize ln.lhs ln.rhs) * g0SchemaMax := Nat.mul_le_mul_right _ h5
-          _ = 5 * g0SchemaMax * seqSize ln.lhs ln.rhs := by rw [Nat.mul_right_comm]
-      rw [Nat.add_mul] at hmul; omega
+      have hb4 := r.2.1; simp only [List.length_map] at hb1
+      refine ⟨r.1, g0Rule_len_bound (k := 2 * (ln.rhs.length + 1) + 2) (by omega)
+        (by simp only [Nat.add_mul]; omega), by
+          have h := r.2.2.1; simp only [σ, substFormula, sub2] at h
+          simpa only [seqToForm, qToFrege, qToFrege_qConj, qToFrege_qDisj] using h,
+        fun j ψ hj => r.2.2.2.1 j ψ (h2.1.1.hasLine_push_old _ hmpV (h2.2.2.2 j ψ (h1.2.2.2 j ψ hj)))⟩
   | weakenL idx A =>
-      rw [hrule] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
+      rw [hrule] at hr; simp only [Bool.and_eq_true, decide_eq_true_eq] at hr
       have hp := hinv idx hr.1; rw [hr.2.1, hr.2.2]
       exact g0StepMP1 b csWeakenL
         (sub3 (qToFrege n A) (qToFrege n (qConj (prev.getD idx ([], [])).1))
           (qToFrege n (qDisj (prev.getD idx ([], [])).2))) (pos.getD idx 0) hp rfl
   | weakenR idx A =>
-      rw [hrule] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
+      rw [hrule] at hr; simp only [Bool.and_eq_true, decide_eq_true_eq] at hr
       have hp := hinv idx hr.1; rw [hr.2.1, hr.2.2]
       exact g0StepMP1 b csWeakenR
         (sub3 (qToFrege n A) (qToFrege n (qConj (prev.getD idx ([], [])).1))
@@ -1361,19 +1352,14 @@ private def g0LineToEF {n : Nat} (prev : List (List QForm × List QForm))
         (fregeConj (Γ₁.map (qToFrege n) ++ qToFrege n A :: qToFrege n B :: Γ₂.map (qToFrege n)))
         (qToFrege n (qDisj ln.rhs))
       have r := emitBSMP2 hsw.1.1 csSyl σ hsw.1.2 (pos.getD idx 0) hsw.2.2.1 hp'
-      have hΓ₁le : Γ₁.length ≤ ln.lhs.length := by
-        rw [hr.2.2.1]; simp only [List.length_append, List.length_cons]; omega
-      have h5 : Γ₁.length + 2 ≤ 5 * seqSize ln.lhs ln.rhs := by simp only [seqSize]; omega
-      have hmul : (Γ₁.length + 2) * g0SchemaMax ≤ 5 * g0SchemaMax * seqSize ln.lhs ln.rhs := by
-        calc _ ≤ (5 * seqSize ln.lhs ln.rhs) * g0SchemaMax := Nat.mul_le_mul_right _ h5
-          _ = 5 * g0SchemaMax * seqSize ln.lhs ln.rhs := by rw [Nat.mul_right_comm]
+      have hΓ₁le : Γ₁.length ≤ ln.lhs.length := by rw [hr.2.2.1, List.length_append]; exact Nat.le_add_right _ _
       have hswB := hsw.2.1; simp only [List.length_map, Nat.add_mul, Nat.one_mul] at hswB
       have hrL := r.2.1
-      rw [Nat.add_mul] at hmul
-      refine ⟨r.1, by omega, ?_, fun j ψ hj => r.2.2.2 j ψ (hsw.2.2.2 j ψ hj)⟩
+      refine ⟨r.1, g0Rule_len_bound (k := Γ₁.length + 2) (by omega) (by simp only [Nat.add_mul]; omega), ?_,
+        fun j ψ hj => r.2.2.2 j ψ (hsw.2.2.2 j ψ hj)⟩
       rw [hr.2.2.1]
-      have h := r.2.2.1; simp only [σ, substFormula, sub3] at h
-      simpa only [seqToForm, qToFrege, qToFrege_qConj, List.map_append, List.map_cons] using h
+      simpa only [σ, substFormula, sub3, seqToForm, qToFrege, qToFrege_qConj,
+        List.map_append, List.map_cons] using r.2.2.1
   | exchangeR idx Δ₁ Δ₂ A B =>
       rw [hrule] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
       have hp := hinv idx hr.1; rw [← hr.2.1, hr.2.2.1] at hp
@@ -1386,27 +1372,22 @@ private def g0LineToEF {n : Nat} (prev : List (List QForm × List QForm))
         (fregeDisj (Δ₁.map (qToFrege n) ++ qToFrege n A :: qToFrege n B :: Δ₂.map (qToFrege n)))
         (fregeDisj (Δ₁.map (qToFrege n) ++ qToFrege n B :: qToFrege n A :: Δ₂.map (qToFrege n)))
       have r := emitBSMP2 hsw.1.1 csSyl σ (pos.getD idx 0) hsw.1.2 hp' hsw.2.2.1
-      have hΔ₁le : Δ₁.length ≤ ln.rhs.length := by
-        rw [hr.2.2.2]; simp only [List.length_append, List.length_cons]; omega
-      have h5 : Δ₁.length + 2 ≤ 5 * seqSize ln.lhs ln.rhs := by simp only [seqSize]; omega
-      have hmul : (Δ₁.length + 2) * g0SchemaMax ≤ 5 * g0SchemaMax * seqSize ln.lhs ln.rhs := by
-        calc _ ≤ (5 * seqSize ln.lhs ln.rhs) * g0SchemaMax := Nat.mul_le_mul_right _ h5
-          _ = 5 * g0SchemaMax * seqSize ln.lhs ln.rhs := by rw [Nat.mul_right_comm]
+      have hΔ₁le : Δ₁.length ≤ ln.rhs.length := by rw [hr.2.2.2, List.length_append]; exact Nat.le_add_right _ _
       have hswB := hsw.2.1; simp only [List.length_map, Nat.add_mul, Nat.one_mul] at hswB
       have hrL := r.2.1
-      rw [Nat.add_mul] at hmul
-      refine ⟨r.1, by omega, ?_, fun j ψ hj => r.2.2.2 j ψ (hsw.2.2.2 j ψ hj)⟩
+      refine ⟨r.1, g0Rule_len_bound (k := Δ₁.length + 2) (by omega) (by simp only [Nat.add_mul]; omega), ?_,
+        fun j ψ hj => r.2.2.2 j ψ (hsw.2.2.2 j ψ hj)⟩
       rw [hr.2.2.2]
-      have h := r.2.2.1; simp only [σ, substFormula, sub3] at h
-      simpa only [seqToForm, qToFrege, qToFrege_qDisj, List.map_append, List.map_cons] using h
+      simpa only [σ, substFormula, sub3, seqToForm, qToFrege, qToFrege_qDisj,
+        List.map_append, List.map_cons] using r.2.2.1
   | negL idx A =>
-      rw [hrule] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
+      rw [hrule] at hr; simp only [Bool.and_eq_true, decide_eq_true_eq] at hr
       have hp := hinv idx hr.1; rw [hr.2.2] at hp; rw [hr.2.1]
       exact g0StepMP1 b csNegL
         (sub3 (qToFrege n A) (qToFrege n (qConj (prev.getD idx ([], [])).1)) (qToFrege n (qDisj ln.rhs)))
         (pos.getD idx 0) hp rfl
   | negR idx A =>
-      rw [hrule] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
+      rw [hrule] at hr; simp only [Bool.and_eq_true, decide_eq_true_eq] at hr
       have hp := hinv idx hr.1; rw [hr.2.1] at hp; rw [hr.2.2]
       exact g0StepMP1 b csNegR
         (sub3 (qToFrege n A) (qToFrege n (qConj ln.lhs)) (qToFrege n (qDisj (prev.getD idx ([], [])).2)))
@@ -1418,31 +1399,27 @@ private def g0LineToEF {n : Nat} (prev : List (List QForm × List QForm))
         (sub4 (qToFrege n A) (qToFrege n B) (qToFrege n (qConj ((prev.getD idx ([], [])).1.drop 2)))
           (qToFrege n (qDisj ln.rhs))) (pos.getD idx 0) hp rfl
   | andR idx₁ idx₂ A B =>
-      rw [hrule] at hr; cases hR : ln.rhs with
-      | nil => rw [hR] at hr; simp only [Bool.and_false] at hr; exact Bool.noConfusion hr
-      | cons f Δ => cases f with
-        | and A' B' =>
-            rw [hR] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-            have hp1 := hinv idx₁ hr.1; have hp2 := hinv idx₂ hr.2.1
-            rw [hr.2.2.1, hr.2.2.2.2.2.2.1] at hp1; rw [hr.2.2.2.1, hr.2.2.2.2.2.2.2] at hp2
-            rw [hr.2.2.2.2.1, hr.2.2.2.2.2.1]
-            exact g0StepMP2 b csAndR
-              (sub4 (qToFrege n A) (qToFrege n B) (qToFrege n (qConj ln.lhs)) (qToFrege n (qDisj Δ)))
-              (pos.getD idx₁ 0) (pos.getD idx₂ 0) hp1 hp2 rfl
-        | _ => rw [hR] at hr; simp only [Bool.and_false] at hr; exact Bool.noConfusion hr
+      rw [hrule] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
+      have hp1 := hinv idx₁ hr.1; have hp2 := hinv idx₂ hr.2.1
+      rcases g0ConsAnd hr.2.2.2.2 with ⟨⟨_, _, Δ⟩, hpair⟩
+      have hR := hpair.1; have hc := hpair.2
+      simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hc
+      rw [hr.2.2.1, hc.2.2.1] at hp1; rw [hr.2.2.2.1, hc.2.2.2] at hp2
+      rw [hR, hc.1, hc.2.1]
+      exact g0StepMP2 b csAndR
+        (sub4 (qToFrege n A) (qToFrege n B) (qToFrege n (qConj ln.lhs)) (qToFrege n (qDisj Δ)))
+        (pos.getD idx₁ 0) (pos.getD idx₂ 0) hp1 hp2 rfl
   | orL idx₁ idx₂ A B =>
-      rw [hrule] at hr; cases hL : ln.lhs with
-      | nil => rw [hL] at hr; simp only [Bool.and_false] at hr; exact Bool.noConfusion hr
-      | cons f Γ => cases f with
-        | or A' B' =>
-            rw [hL] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-            have hp1 := hinv idx₁ hr.1; have hp2 := hinv idx₂ hr.2.1
-            rw [hr.2.2.2.2.2.2.1, hr.2.2.1] at hp1; rw [hr.2.2.2.2.2.2.2, hr.2.2.2.1] at hp2
-            rw [hr.2.2.2.2.1, hr.2.2.2.2.2.1]
-            exact g0StepMP2 b csOrL
-              (sub4 (qToFrege n A) (qToFrege n B) (qToFrege n (qConj Γ)) (qToFrege n (qDisj ln.rhs)))
-              (pos.getD idx₁ 0) (pos.getD idx₂ 0) hp1 hp2 rfl
-        | _ => rw [hL] at hr; simp only [Bool.and_false] at hr; exact Bool.noConfusion hr
+      rw [hrule] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
+      have hp1 := hinv idx₁ hr.1; have hp2 := hinv idx₂ hr.2.1
+      rcases g0ConsOr hr.2.2.2.2 with ⟨⟨_, _, Γ⟩, hpair⟩
+      have hL := hpair.1; have hc := hpair.2
+      simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hc
+      rw [hc.2.2.1, hr.2.2.1] at hp1; rw [hc.2.2.2, hr.2.2.2.1] at hp2
+      rw [hL, hc.1, hc.2.1]
+      exact g0StepMP2 b csOrL
+        (sub4 (qToFrege n A) (qToFrege n B) (qToFrege n (qConj Γ)) (qToFrege n (qDisj ln.rhs)))
+        (pos.getD idx₁ 0) (pos.getD idx₂ 0) hp1 hp2 rfl
   | orR idx A B =>
       rw [hrule] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
       have hp := hinv idx hr.1; rw [← hr.2.1, hr.2.2.2] at hp; rw [hr.2.2.1]
@@ -1450,45 +1427,38 @@ private def g0LineToEF {n : Nat} (prev : List (List QForm × List QForm))
         (sub4 (qToFrege n A) (qToFrege n B) (qToFrege n (qConj ln.lhs))
           (qToFrege n (qDisj ((prev.getD idx ([], [])).2.drop 2)))) (pos.getD idx 0) hp rfl
   | impL idx₁ idx₂ A B =>
-      rw [hrule] at hr; cases hL : ln.lhs with
-      | nil => rw [hL] at hr; simp only [Bool.and_false] at hr; exact Bool.noConfusion hr
-      | cons f Γ => cases f with
-        | imp A' B' =>
-            rw [hL] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-            have hp1 := hinv idx₁ hr.1; have hp2 := hinv idx₂ hr.2.1
-            rw [hr.2.2.2.2.1, hr.2.2.2.2.2.1] at hp1; rw [hr.2.2.2.2.2.2.1, hr.2.2.2.2.2.2.2] at hp2
-            rw [hr.2.2.1, hr.2.2.2.1]
-            exact g0StepMP2 b csImpL
-              (sub4 (qToFrege n A) (qToFrege n B) (qToFrege n (qConj Γ)) (qToFrege n (qDisj ln.rhs)))
-              (pos.getD idx₁ 0) (pos.getD idx₂ 0) hp1 hp2 rfl
-        | _ => rw [hL] at hr; simp only [Bool.and_false] at hr; exact Bool.noConfusion hr
+      rw [hrule] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
+      have hp1 := hinv idx₁ hr.1; have hp2 := hinv idx₂ hr.2.1
+      rcases g0ConsImp hr.2.2 with ⟨⟨_, _, Γ⟩, hpair⟩
+      have hL := hpair.1; have hc := hpair.2
+      simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hc
+      rw [hc.2.2.1, hc.2.2.2.1] at hp1; rw [hc.2.2.2.2.1, hc.2.2.2.2.2] at hp2
+      rw [hL, hc.1, hc.2.1]
+      exact g0StepMP2 b csImpL
+        (sub4 (qToFrege n A) (qToFrege n B) (qToFrege n (qConj Γ)) (qToFrege n (qDisj ln.rhs)))
+        (pos.getD idx₁ 0) (pos.getD idx₂ 0) hp1 hp2 rfl
   | impR idx A B =>
-      rw [hrule] at hr; cases hR : ln.rhs with
-      | nil => rw [hR] at hr; simp only [Bool.and_false] at hr; exact Bool.noConfusion hr
-      | cons f Δ => cases f with
-        | imp A' B' =>
-            rw [hR] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
-            have hp := hinv idx hr.1; rw [hr.2.2.2.1, hr.2.2.2.2] at hp; rw [hr.2.1, hr.2.2.1]
-            exact g0StepMP1 b csImpR
-              (sub4 (qToFrege n A) (qToFrege n B) (qToFrege n (qConj ln.lhs)) (qToFrege n (qDisj Δ)))
-              (pos.getD idx 0) hp rfl
-        | _ => rw [hR] at hr; simp only [Bool.and_false] at hr; exact Bool.noConfusion hr
-  | exR _ _ _ | allR _ _ _ =>
-      rw [hrule] at hr; cases hR : ln.rhs with
-      | nil => rw [hR] at hr; simp only [Bool.and_false] at hr; exact Bool.noConfusion hr
-      | cons f _ =>
-          rw [hR] at hr hAll
-          simp only [lineFormulasAllowed, allSigOrPi_cons, isSigOrPi_zero, IsQFree, Bool.and_eq_true] at hAll
-          cases f <;> (try exact Bool.noConfusion hAll.2.1.1) <;>
-            (simp only [Bool.and_false] at hr; exact Bool.noConfusion hr)
-  | exL _ _ _ | allL _ _ _ =>
-      rw [hrule] at hr; cases hL : ln.lhs with
-      | nil => rw [hL] at hr; simp only [Bool.and_false] at hr; exact Bool.noConfusion hr
-      | cons f _ =>
-          rw [hL] at hr hAll
-          simp only [lineFormulasAllowed, allSigOrPi_cons, isSigOrPi_zero, IsQFree, Bool.and_eq_true] at hAll
-          cases f <;> (try exact Bool.noConfusion hAll.1.1.1) <;>
-            (simp only [Bool.and_false] at hr; exact Bool.noConfusion hr)
+      rw [hrule] at hr; simp only [Bool.and_eq_true] at hr
+      have hp := hinv idx (of_decide_eq_true hr.1)
+      rcases g0ConsImp hr.2 with ⟨⟨_, _, Δ⟩, hpair⟩
+      have hR := hpair.1; have hc := hpair.2
+      simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hc
+      rw [hc.2.2.1, hc.2.2.2] at hp; rw [hR, hc.1, hc.2.1]
+      exact g0StepMP1 b csImpR
+        (sub4 (qToFrege n A) (qToFrege n B) (qToFrege n (qConj ln.lhs)) (qToFrege n (qDisj Δ)))
+        (pos.getD idx 0) hp rfl
+  | exR _ _ _ =>
+      rw [hrule] at hr; simp only [Bool.and_eq_true] at hr
+      exact False.elim (g0FalseEx hr.2.2 hAll.2)
+  | allR _ _ _ =>
+      rw [hrule] at hr; simp only [Bool.and_eq_true] at hr
+      exact False.elim (g0FalseAll hr.2 hAll.2)
+  | exL _ _ _ =>
+      rw [hrule] at hr; simp only [Bool.and_eq_true] at hr
+      exact False.elim (g0FalseEx hr.2 hAll.1)
+  | allL _ _ _ =>
+      rw [hrule] at hr; simp only [Bool.and_eq_true] at hr
+      exact False.elim (g0FalseAll hr.2.2 hAll.1)
   | cut idx₁ idx₂ A =>
       rw [hrule] at hr; simp only [Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hr
       have hp1 := hinv idx₁ hr.1; have hp2 := hinv idx₂ hr.2.1
@@ -1499,11 +1469,11 @@ private def g0LineToEF {n : Nat} (prev : List (List QForm × List QForm))
 
 private def g0LinesToEF {n : Nat} :
     ∀ (lines : List GDAGLine) (prev : List (List QForm × List QForm))
-      (b : EFBuilder ([] : List (FregeFormula n)) ([] : List (FregeFormula (n + 0)))) (pos : List Nat),
+      (b : G0EFB n) (pos : List Nat),
       gDagLinesValid (some 0) prev lines = true → pos.length = prev.length →
       (∀ k < prev.length, b.HasLine (pos.getD k 0)
         (qToFrege n (seqToForm (prev.getD k ([], [])).1 (prev.getD k ([], [])).2))) →
-      { r : EFBuilder ([] : List (FregeFormula n)) ([] : List (FregeFormula (n + 0))) × List Nat //
+      { r : G0EFB n × List Nat //
         r.1.lines.length ≤ b.lines.length + 5 * g0SchemaMax * gDagLinesSize lines ∧
         r.2.length = prev.length + lines.length ∧
         (∀ j ψ, b.HasLine j ψ → r.1.HasLine j ψ) ∧
@@ -1777,33 +1747,31 @@ theorem frege_p_simulates_g0 {n : Nat} {cnf : CNF n}
     (fregeOfG0Refutation π).size ≤ 5 * g0SchemaMax * (gDagSize π + cnf.length + 1) + g0SchemaMax + 1 := by
   dsimp only [fregeOfG0Refutation, ef0RefutationToFregeProof, FregeProof.size, EFBuilder.toDeriv]
   rw [List.length_map]
-  set d0 := ef0OfG0 n π
-  have hsz0 : d0.size ≤ 5 * g0SchemaMax * gDagSize π + g0SchemaMax := (ef0_p_simulates_g0 n π).2
+  let d0 := ef0OfG0 n π
   have hd0 : d0.extCount = 0 := (ef0_p_simulates_g0 n π).1
+  have hsz0 : d0.steps.length ≤ 5 * g0SchemaMax * gDagSize π + g0SchemaMax :=
+    Nat.le_trans (Nat.le_add_left _ _) (ef0_p_simulates_g0 n π).2
   have hschLen : ∀ {φ ψ : FregeFormula n} (h : φ = ψ) (s : ClosedFregeSchema n φ),
       (h ▸ s).steps.length = s.steps.length := by intro _ _ h _; cases h; rfl
-  set hConj := emitClauseConj cnf cnf (fun _ h => h) (EFBuilder.empty (cnf.map clauseToFrege) [])
+  let hConj := emitClauseConj cnf cnf (fun _ h => h) (EFBuilder.empty (cnf.map clauseToFrege) [])
   have h1 : hConj.1.1.lines.length ≤ (cnf.length + 1) * g0SchemaMax := by
     simpa only [EFBuilder.empty, List.length_nil, Nat.zero_add] using hConj.2.1
-  set sch : ClosedFregeSchema n (.imp (fregeConj (cnf.map clauseToFrege)) .falsum) :=
+  let sch : ClosedFregeSchema n (.imp (fregeConj (cnf.map clauseToFrege)) .falsum) :=
     qToFrege_cnf_goal cnf ▸ ClosedFregeSchema.ofEFDeriv d0 hd0
-  have hsch : sch.steps.length = d0.steps.length := by
-    dsimp only [sch]; rw [hschLen, ClosedFregeSchema.ofEFDeriv_length]
-  set b1 := emitClosedSchema hConj.1.1 sch (fun i => .var i)
+  let b1 := emitClosedSchema hConj.1.1 sch (fun i => .var i)
   have hs1 : b1.lines.length = hConj.1.1.lines.length + sch.steps.length :=
     (emitClosedSchema_spec hConj.1.1 sch (fun i => .var i)).1
+  have hsch : sch.steps.length = d0.steps.length := by
+    dsimp only [sch]; rw [hschLen, ClosedFregeSchema.ofEFDeriv_length]
   have h2 := b1.push_lines_length (.mp hConj.1.2 (hConj.1.1.lines.length + sch.steps.length - 1))
   rw [← (b1.push _ _).lines_length, h2, hs1, hsch]
-  have hd0sz : d0.steps.length ≤ 5 * g0SchemaMax * gDagSize π + g0SchemaMax := by
-    dsimp only [EFDeriv.size] at hsz0; omega
-  rw [Nat.mul_add, Nat.mul_add]
-  have hleC : (cnf.length + 1) * g0SchemaMax ≤ 5 * g0SchemaMax * cnf.length + 5 * g0SchemaMax * 1 := by
-    rw [Nat.add_mul, Nat.one_mul, Nat.mul_one]
-    have : cnf.length * g0SchemaMax = g0SchemaMax * cnf.length := Nat.mul_comm _ _
-    have : g0SchemaMax * cnf.length ≤ 5 * g0SchemaMax * cnf.length := by
-      rw [Nat.mul_assoc]; exact Nat.le_mul_of_pos_left _ (by omega)
-    omega
-  omega
+  have hleC : (cnf.length + 1) * g0SchemaMax ≤ 5 * g0SchemaMax * cnf.length + 5 * g0SchemaMax := by
+    rw [Nat.add_mul, Nat.one_mul, Nat.mul_comm cnf.length]
+    exact Nat.add_le_add
+      (by rw [Nat.mul_assoc]; exact Nat.le_mul_of_pos_left _ (by decide))
+      (Nat.le_mul_of_pos_left _ (by decide))
+  have hsum := Nat.add_le_add_right (Nat.add_le_add (Nat.le_trans h1 hleC) hsz0) 1
+  simpa only [Nat.mul_add, Nat.mul_one, Nat.add_assoc, Nat.add_left_comm] using hsum
 
 /-- **Theorem 1 (`g0_p_equiv_ef_frege`, `[propext, Quot.sound]`, choice-free):**
 `G_0` (`PK`, quantifier-free DAG sequent calculus `GDAGProof 0`) is constructively polynomially
@@ -1827,7 +1795,6 @@ theorem g0_p_equiv_ef_frege :
    fun π => ⟨g0OfFregeProof π, g0_p_simulates_frege π⟩,
    fun n _ _ π => ⟨ef0OfG0 n π, ef0_p_simulates_g0 n π⟩,
    fun π => ⟨fregeOfG0Refutation π, frege_p_simulates_g0 π⟩⟩
-
 
 /-! ## Section 4: Krajíček–Pudlák (1990) Equivalence `G_1^* ≡_p Extended Frege` -/
 
@@ -1902,7 +1869,7 @@ private theorem extEqQ_mem_extCtxQ {n m : Nat} (extDefs : List (FregeFormula (n 
 private theorem isQFree_extEqQ {n m : Nat} (extDefs : List (FregeFormula (n + m))) (j : Nat) :
     IsQFree (extEqQ extDefs j) = true := by
   have hD := isQFree_fregeToQForm (extDefs.getD j .falsum)
-  simp only [IsQFree, noQuant, lcQ, Bool.and_eq_true] at hD
+  simp only [IsQFree, Bool.and_eq_true] at hD
   simp only [extEqQ, qIff, IsQFree, noQuant, lcQ, hD.1, hD.2, Bool.and_self]
 
 private theorem usesVarQ_extCtxQ_ge {n m : Nat} (extDefs : List (FregeFormula (n + m)))
@@ -2034,7 +2001,7 @@ private def g1StarSimEFSteps {n m : Nat} (hyps : List (FregeFormula n))
             Nat.sub_self, List.getElem?_cons_zero, Option.getD_some]
           exact List.mem_cons_self
       have hidx1 : goalIdx < prev1.length + rest.length := by
-        simp only [prev1, List.length_append, List.length_singleton, List.length_cons] at hidx ⊢; omega
+        simp only [prev1, List.length_append, List.length_cons] at hidx ⊢; omega
       have dRest := g1StarSimEFSteps hyps extDefs goal rest prev1 (F :: ctx)
         (fun φ hφ => List.mem_cons_of_mem _ (hHyps φ hφ))
         (fun j hj => List.mem_cons_of_mem _ (hExts j hj))
@@ -2100,7 +2067,7 @@ private def g1StarElimExts {n m : Nat} (hyps : List (FregeFormula n))
       have hSig : IsSigmaQ 1 (.ex body) = true := by
         have hDlc1 : lcQ 1 D = true := lcQ_mono (Nat.zero_le 1) D hDlc
         have hBlc1 : lcQ 1 body = true := by
-          simp only [body, qIff, lcQ, hDlc1, Bool.and_self]; rfl
+          simp only [body, qIff, lcQ, hDlc1]; rfl
         have h1 : hasSigmaRank 1 D = true :=
           (by simpa only [IsSigmaQ, Bool.and_eq_true] using isSigmaQ_mono (Nat.zero_le 1) D hDqf : _ ∧ _).1
         have h2 : hasPiRank 1 D = true :=
@@ -2885,6 +2852,24 @@ theorem instWitAux_openQ_fvar {N : Nat} (env : Nat → WitVal) (q : Nat) :
             instWitAux_openQ_fvar env q false body (w :: benv) rest hlc
   | true, .all _, _, _, _ => rfl
 
+private theorem openB_len1 {l0 l1 s : Nat} (h1 : l1 ≤ l0 + 4 * s * g1SchemaMax) :
+    l1 ≤ l0 + 4 * (s + 1) * g1SchemaMax := by
+  simp only [Nat.mul_add, Nat.add_mul]; omega
+
+private theorem openB_len_step {l0 l1 l2 s : Nat} (h1 : l1 ≤ l0 + 4 * s * g1SchemaMax)
+    (h2 : l2 + 2 ≤ l1 + g0SchemaMax) : l2 ≤ l0 + 4 * (s + 1) * g1SchemaMax := by
+  have h01 := g0_le_g1SchemaMax; simp only [Nat.mul_add, Nat.add_mul]; omega
+
+private theorem openB_len0 {l0 l1 s : Nat} (h : l1 + 3 ≤ l0 + g0SchemaMax) (hs : 1 ≤ s) :
+    l1 ≤ l0 + 4 * s * g1SchemaMax := by
+  have h1 := Nat.le_trans g0_le_g1SchemaMax (Nat.le_mul_of_pos_left g1SchemaMax (Nat.mul_pos (by decide : 0 < 4) hs))
+  omega
+
+private theorem openB_len_bin {l0 l1 l2 l3 s1 s2 : Nat}
+    (h1 : l1 ≤ l0 + 4 * s1 * g1SchemaMax) (h2 : l2 ≤ l1 + 4 * s2 * g1SchemaMax)
+    (h3 : l3 + 1 ≤ l2 + g0SchemaMax) : l3 ≤ l0 + 4 * (s1 + s2 + 1) * g1SchemaMax := by
+  have h01 := g0_le_g1SchemaMax; simp only [Nat.mul_add, Nat.add_mul]; omega
+
 /-- Emit an `EF` proof of `instWitAux (benv ++ [e]) A ws ↔ instWitAux benv (openQ |benv| B A) ws`
 from `e ↔ qToFregeEnv B` (`IsQFree B = true`), in `≤ 4 * qSize A * g1SchemaMax` steps. -/
 def emitOpenBEquiv {n m : Nat} {extDefs : List (FregeFormula (n + m))}
@@ -2901,14 +2886,14 @@ def emitOpenBEquiv {n m : Nat} {extDefs : List (FregeFormula (n + m))}
           (instWitAux (n + m) benv env pos (openQ benv.length B A) ws).2 ∧
         ∀ j ψ, b.HasLine j ψ → r.1.HasLine j ψ }
   | _, .bot, _, _, _ => by
-      have r1 := emitBS b csIffRefl (sub1 .falsum); have h01 := g0_le_g1SchemaMax
-      exact ⟨r1.1, by have := r1.2.1; simp only [qSize]; omega, r1.2.2.1, rfl, r1.2.2.2⟩
+      have r1 := emitBS b csIffRefl (sub1 .falsum)
+      exact ⟨r1.1, openB_len0 r1.2.1 (qSize_pos _), r1.2.2.1, rfl, r1.2.2.2⟩
   | _, .top, _, _, _ => by
-      have r1 := emitBS b csIffRefl (sub1 fregeTop); have h01 := g0_le_g1SchemaMax
-      exact ⟨r1.1, by have := r1.2.1; simp only [qSize]; omega, r1.2.2.1, rfl, r1.2.2.2⟩
+      have r1 := emitBS b csIffRefl (sub1 fregeTop)
+      exact ⟨r1.1, openB_len0 r1.2.1 (qSize_pos _), r1.2.2.1, rfl, r1.2.2.2⟩
   | _, .fvar v, _, _, _ => by
-      have r1 := emitBS b csIffRefl (sub1 (witToFrege (n + m) (env v))); have h01 := g0_le_g1SchemaMax
-      exact ⟨r1.1, by have := r1.2.1; simp only [qSize]; omega, r1.2.2.1, rfl, r1.2.2.2⟩
+      have r1 := emitBS b csIffRefl (sub1 (witToFrege (n + m) (env v)))
+      exact ⟨r1.1, openB_len0 r1.2.1 (qSize_pos _), r1.2.2.1, rfl, r1.2.2.2⟩
   | pos, .bvar k, benv, ws, hlc => by
       have hk : k < benv.length + 1 := of_decide_eq_true hlc
       by_cases heq : k = benv.length
@@ -2924,8 +2909,8 @@ def emitOpenBEquiv {n m : Nat} {extDefs : List (FregeFormula (n + m))}
         · simp only [openQ, ↓reduceIte, instWitAux, hInstB]
       · have hlt : k < benv.length := by omega
         let f := witToFrege (n + m) (benv.getD k none)
-        have r1 := emitBS b csIffRefl (sub1 f); have h01 := g0_le_g1SchemaMax
-        refine ⟨r1.1, by have := r1.2.1; simp only [qSize]; omega, ?_, ?_, r1.2.2.2⟩
+        have r1 := emitBS b csIffRefl (sub1 f)
+        refine ⟨r1.1, openB_len0 r1.2.1 (qSize_pos _), ?_, ?_, r1.2.2.2⟩
         · have hline : r1.1.1.HasLine r1.1.2 (fregeIff f f) := r1.2.2.1
           simp only [openQ, heq, ↓reduceIte, instWitAux, List.getD_eq_getElem?_getD,
             List.getElem?_append_left hlt]
@@ -2935,9 +2920,9 @@ def emitOpenBEquiv {n m : Nat} {extDefs : List (FregeFormula (n + m))}
       have hr := emitOpenBEquiv env e B hB b idxE hE (!pos) φ benv ws hlc
       let σ := sub2 (instWitAux (n + m) (benv ++ [e]) env (!pos) φ ws).1
         (instWitAux (n + m) benv env (!pos) (openQ benv.length B φ) ws).1
-      have r1 := emitBSMP1 hr.1.1 csIffNeg σ hr.1.2 hr.2.2.1; have h01 := g0_le_g1SchemaMax
-      refine ⟨r1.1, ?_, r1.2.2.1, hr.2.2.2.1, fun j ψ hj => r1.2.2.2.1 j ψ (hr.2.2.2.2 j ψ hj)⟩
-      have := hr.2.1; have := r1.2.1; simp only [qSize, Nat.mul_add, Nat.add_mul, Nat.one_mul]; omega
+      have r1 := emitBSMP1 hr.1.1 csIffNeg σ hr.1.2 hr.2.2.1
+      exact ⟨r1.1, openB_len_step hr.2.1 r1.2.1, r1.2.2.1, hr.2.2.2.1,
+        fun j ψ hj => r1.2.2.2.1 j ψ (hr.2.2.2.2 j ψ hj)⟩
   | pos, .and φ ψ, benv, ws, hlc => by
       simp only [lcQ, Bool.and_eq_true] at hlc
       have h1 := emitOpenBEquiv env e B hB b idxE hE pos φ benv ws hlc.1
@@ -2947,8 +2932,7 @@ def emitOpenBEquiv {n m : Nat} {extDefs : List (FregeFormula (n + m))}
         (instWitAux (n + m) (benv ++ [e]) env pos ψ p1.2).1
         (instWitAux (n + m) benv env pos (openQ benv.length B ψ) p1.2).1
       have r3 := emitBSMP2 h2.1.1 csIffAnd σ h1.1.2 h2.1.2 (h2.2.2.2.2 _ _ h1.2.2.1) h2.2.2.1
-      have h01 := g0_le_g1SchemaMax; have h1l := h1.2.1; have h2l := h2.2.1; have h3l := r3.2.1
-      refine ⟨r3.1, by simp only [qSize, Nat.mul_add, Nat.add_mul, Nat.one_mul]; omega,
+      exact ⟨r3.1, openB_len_bin h1.2.1 h2.2.1 r3.2.1,
         by simp only [openQ, instWitAux, ← h1.2.2.2.1]; exact r3.2.2.1,
         by simp only [openQ, instWitAux, ← h1.2.2.2.1]; exact h2.2.2.2.1,
         fun j ψ hj => r3.2.2.2 j ψ (h2.2.2.2.2 j ψ (h1.2.2.2.2 j ψ hj))⟩
@@ -2961,8 +2945,7 @@ def emitOpenBEquiv {n m : Nat} {extDefs : List (FregeFormula (n + m))}
         (instWitAux (n + m) (benv ++ [e]) env pos ψ p1.2).1
         (instWitAux (n + m) benv env pos (openQ benv.length B ψ) p1.2).1
       have r3 := emitBSMP2 h2.1.1 csIffOr σ h1.1.2 h2.1.2 (h2.2.2.2.2 _ _ h1.2.2.1) h2.2.2.1
-      have h01 := g0_le_g1SchemaMax; have h1l := h1.2.1; have h2l := h2.2.1; have h3l := r3.2.1
-      refine ⟨r3.1, by simp only [qSize, Nat.mul_add, Nat.add_mul, Nat.one_mul]; omega,
+      exact ⟨r3.1, openB_len_bin h1.2.1 h2.2.1 r3.2.1,
         by simp only [openQ, instWitAux, ← h1.2.2.2.1]; exact r3.2.2.1,
         by simp only [openQ, instWitAux, ← h1.2.2.2.1]; exact h2.2.2.2.1,
         fun j ψ hj => r3.2.2.2 j ψ (h2.2.2.2.2 j ψ (h1.2.2.2.2 j ψ hj))⟩
@@ -2975,31 +2958,25 @@ def emitOpenBEquiv {n m : Nat} {extDefs : List (FregeFormula (n + m))}
         (instWitAux (n + m) (benv ++ [e]) env pos ψ p1.2).1
         (instWitAux (n + m) benv env pos (openQ benv.length B ψ) p1.2).1
       have r3 := emitBSMP2 h2.1.1 csIffImp σ h1.1.2 h2.1.2 (h2.2.2.2.2 _ _ h1.2.2.1) h2.2.2.1
-      have h01 := g0_le_g1SchemaMax; have h1l := h1.2.1; have h2l := h2.2.1; have h3l := r3.2.1
-      refine ⟨r3.1, by simp only [qSize, Nat.mul_add, Nat.add_mul, Nat.one_mul]; omega,
+      exact ⟨r3.1, openB_len_bin h1.2.1 h2.2.1 r3.2.1,
         by simp only [openQ, instWitAux, ← h1.2.2.2.1]; exact r3.2.2.1,
         by simp only [openQ, instWitAux, ← h1.2.2.2.1]; exact h2.2.2.2.1,
         fun j ψ hj => r3.2.2.2 j ψ (h2.2.2.2.2 j ψ (h1.2.2.2.2 j ψ hj))⟩
   | true, .ex body, benv, [], hlc => by
       have hr := emitOpenBEquiv env e B hB b idxE hE true body (none :: benv) [] hlc
-      exact ⟨hr.1, by have := hr.2.1; simp only [qSize, Nat.mul_add, Nat.add_mul, Nat.one_mul]; omega,
-        hr.2.2.1, hr.2.2.2.1, hr.2.2.2.2⟩
+      exact ⟨hr.1, openB_len1 hr.2.1, hr.2.2.1, hr.2.2.2.1, hr.2.2.2.2⟩
   | true, .ex body, benv, w :: rest, hlc => by
       have hr := emitOpenBEquiv env e B hB b idxE hE true body (w :: benv) rest hlc
-      exact ⟨hr.1, by have := hr.2.1; simp only [qSize, Nat.mul_add, Nat.add_mul, Nat.one_mul]; omega,
-        hr.2.2.1, hr.2.2.2.1, hr.2.2.2.2⟩
+      exact ⟨hr.1, openB_len1 hr.2.1, hr.2.2.1, hr.2.2.2.1, hr.2.2.2.2⟩
   | false, .ex _, _, _, _ | true, .all _, _, _, _ => by
-      have r1 := emitBS b csIffRefl (sub1 .falsum); have h01 := g0_le_g1SchemaMax
-      exact ⟨r1.1, by have := r1.2.1; simp only [qSize, Nat.mul_add, Nat.add_mul, Nat.one_mul]; omega,
-        r1.2.2.1, rfl, r1.2.2.2⟩
+      have r1 := emitBS b csIffRefl (sub1 .falsum)
+      exact ⟨r1.1, openB_len0 r1.2.1 (qSize_pos _), r1.2.2.1, rfl, r1.2.2.2⟩
   | false, .all body, benv, [], hlc => by
       have hr := emitOpenBEquiv env e B hB b idxE hE false body (none :: benv) [] hlc
-      exact ⟨hr.1, by have := hr.2.1; simp only [qSize, Nat.mul_add, Nat.add_mul, Nat.one_mul]; omega,
-        hr.2.2.1, hr.2.2.2.1, hr.2.2.2.2⟩
+      exact ⟨hr.1, openB_len1 hr.2.1, hr.2.2.1, hr.2.2.2.1, hr.2.2.2.2⟩
   | false, .all body, benv, w :: rest, hlc => by
       have hr := emitOpenBEquiv env e B hB b idxE hE false body (w :: benv) rest hlc
-      exact ⟨hr.1, by have := hr.2.1; simp only [qSize, Nat.mul_add, Nat.add_mul, Nat.one_mul]; omega,
-        hr.2.2.1, hr.2.2.2.1, hr.2.2.2.2⟩
+      exact ⟨hr.1, openB_len1 hr.2.1, hr.2.2.1, hr.2.2.2.1, hr.2.2.2.2⟩
 
 private theorem noQuant_of_sig1_pi1 :
     ∀ φ : QForm, hasSigmaRank 1 φ = true → hasPiRank 1 φ = true → noQuant φ = true
@@ -3111,8 +3088,7 @@ private theorem substFormula_sub4_iff_bin {N : Nat} (A₁ A₂ B₁ B₂ : Frege
       .imp (fregeIff A₁ A₂) (.imp (fregeIff B₁ B₂)
         (fregeIff (substFormula (sub4 A₁ A₂ B₁ B₂) C₁)
           (substFormula (sub4 A₁ A₂ B₁ B₂) C₂))) := by
-  simp only [fregeIff, fregeAnd, FregeFormula.neg, substFormula, v0, v1, v2, v3, sub4, Fin.val_zero,
-    Fin.val_one, Fin.val_two]
+  simp only [fregeIff, fregeAnd, FregeFormula.neg, substFormula, v0, v1, v2, v3, sub4]
 
 private abbrev HasGuardEq {n m : Nat} {extDefs : List (FregeFormula (n + m))}
     (b : EFBuilder ([] : List (FregeFormula n)) extDefs)
@@ -3162,7 +3138,7 @@ private def emitGuardCongrPair {n m : Nat} {extDefs : List (FregeFormula (n + m)
   refine ⟨(b3, i3, h1.kDrop + h2.kDrop), ?_, h3line, h2.hremLen, ?_, ?_, ?_,
     fun j χ hj => h3old j χ (h2.hold j χ (h1.hold j χ hj))⟩
   · have := h1.hlen; have := h2.hlen; dsimp only at h3len ⊢
-    simp only [Nat.mul_add, Nat.add_mul, Nat.one_mul]; omega
+    simp only [Nat.mul_add, Nat.add_mul]; omega
   · have hlen1 : (instWitAux (n + m) benv₁ env pos1 φ ws₁).2.length = (ws₁.drop h1.kDrop).length :=
       congrArg List.length h1.hd1
     have h2k := h2.hkLe; rw [hlen1, List.length_drop] at h2k; have := h1.hkLe; dsimp only; omega
@@ -3207,7 +3183,7 @@ private def emitGuardCongrQuant {n m : Nat} {extDefs : List (FregeFormula (n + m
         rfl rfl (fun _ hk => False.elim (Nat.not_lt_zero _ hk)) with
         ⟨b', idx, kD, hlen, hline, hrem, hkLe, hd1, hd2, hold⟩
       refine ⟨(b', idx, kD), ?_, hline, hrem, hkLe, hd1, hd2, fun j ψ hj => hold j ψ (h0old j ψ hj)⟩
-      dsimp only at h0len ⊢; simp only [Nat.mul_add, Nat.add_mul, Nat.one_mul]; omega
+      dsimp only at h0len ⊢; simp only [Nat.mul_add, Nat.add_mul]; omega
   | cons w1 r1 =>
       cases ws₂ with
       | nil => simp only [List.length_cons, List.length_nil] at hwl; omega
@@ -3228,7 +3204,23 @@ private def emitGuardCongrQuant {n m : Nat} {extDefs : List (FregeFormula (n + m
                 by simp only [List.length_cons]; omega,
                 by simpa only [List.drop_succ_cons] using hd1,
                 by simpa only [List.drop_succ_cons] using hd2, hold⟩
-              dsimp only; simp only [Nat.mul_add, Nat.add_mul, Nat.one_mul]; omega
+              dsimp only; simp only [Nat.mul_add, Nat.add_mul]; omega
+
+private def guardCongr_refl {n m : Nat} {extDefs : List (FregeFormula (n + m))}
+    (G : FregeFormula (n + m)) (env : Nat → WitVal) (φ : QForm) (pos : Bool)
+    (b : EFBuilder ([] : List (FregeFormula n)) extDefs) (benv₁ benv₂ ws₁ ws₂ : List WitVal)
+    (hwl : ws₁.length = ws₂.length) (f : FregeFormula (n + m))
+    (h1 : (instWitAux (n + m) benv₁ env pos φ ws₁).1 = f)
+    (h2 : (instWitAux (n + m) benv₂ env pos φ ws₂).1 = f)
+    (hr1 : (instWitAux (n + m) benv₁ env pos φ ws₁).2 = ws₁)
+    (hr2 : (instWitAux (n + m) benv₂ env pos φ ws₂).2 = ws₂)
+    (hsz : 1 ≤ qSize φ) : GuardCongrRes G env b pos φ benv₁ benv₂ ws₁ ws₂ := by
+  rcases emitGuardRefl b G f with ⟨⟨b', idx⟩, hlen, hline, hold⟩
+  have h0 : b'.lines.length ≤ b.lines.length + 5 * qSize φ * g1SchemaMax := by
+    have h25 : 2 ≤ 5 * qSize φ := by omega
+    have hmul : 2 * g1SchemaMax ≤ 5 * qSize φ * g1SchemaMax := Nat.mul_le_mul_right _ h25
+    dsimp only at hlen; omega
+  exact ⟨b', idx, 0, h0, by rw [h1, h2]; exact hline, by rw [hr1, hr2, hwl], Nat.zero_le _, hr1, hr2, hold⟩
 
 private def emitGuardInstCongrAux {n m : Nat} {extDefs : List (FregeFormula (n + m))}
     (G : FregeFormula (n + m)) (env : Nat → WitVal) (φ : QForm) :
@@ -3238,18 +3230,13 @@ private def emitGuardInstCongrAux {n m : Nat} {extDefs : List (FregeFormula (n +
       ws₁.length = ws₂.length → wIdxs.length = ws₁.length → HasGuardEq b G wIdxs ws₁ ws₂ →
       GuardCongrRes G env b pos φ benv₁ benv₂ ws₁ ws₂ :=
   match φ with
-  | .bot => fun _ b _ _ ws₁ ws₂ _ _ _ _ _ hwl _ _ => by
-      rcases emitGuardRefl b G .falsum with ⟨⟨b', idx⟩, hlen, hline, hold⟩
-      exact ⟨b', idx, 0, by dsimp only at hlen; simp only [qSize]; omega,
-        hline, hwl, Nat.zero_le _, rfl, rfl, hold⟩
-  | .top => fun _ b _ _ ws₁ ws₂ _ _ _ _ _ hwl _ _ => by
-      rcases emitGuardRefl b G fregeTop with ⟨⟨b', idx⟩, hlen, hline, hold⟩
-      exact ⟨b', idx, 0, by dsimp only at hlen; simp only [qSize]; omega,
-        hline, hwl, Nat.zero_le _, rfl, rfl, hold⟩
-  | .fvar v => fun _ b _ _ ws₁ ws₂ _ _ _ _ _ hwl _ _ => by
-      rcases emitGuardRefl b G (witToFrege (n + m) (env v)) with ⟨⟨b', idx⟩, hlen, hline, hold⟩
-      exact ⟨b', idx, 0, by dsimp only at hlen; simp only [qSize]; omega,
-        hline, hwl, Nat.zero_le _, rfl, rfl, hold⟩
+  | .bot => fun pos b benv₁ benv₂ ws₁ ws₂ _ _ _ _ _ hwl _ _ =>
+      guardCongr_refl G env .bot pos b benv₁ benv₂ ws₁ ws₂ hwl .falsum rfl rfl rfl rfl (qSize_pos _)
+  | .top => fun pos b benv₁ benv₂ ws₁ ws₂ _ _ _ _ _ hwl _ _ =>
+      guardCongr_refl G env .top pos b benv₁ benv₂ ws₁ ws₂ hwl fregeTop rfl rfl rfl rfl (qSize_pos _)
+  | .fvar v => fun pos b benv₁ benv₂ ws₁ ws₂ _ _ _ _ _ hwl _ _ =>
+      guardCongr_refl G env (.fvar v) pos b benv₁ benv₂ ws₁ ws₂ hwl (witToFrege (n + m) (env v))
+        rfl rfl rfl rfl (qSize_pos _)
   | .bvar k => fun _ b benv₁ benv₂ ws₁ ws₂ bIdxs _ hbl _ hb hwl _ _ => by
       by_cases hk : k < benv₁.length
       · exact ⟨b, bIdxs.getD k 0, 0, Nat.le_add_right _ _, hb k hk, hwl, Nat.zero_le _, rfl, rfl,
@@ -3272,7 +3259,7 @@ private def emitGuardInstCongrAux {n m : Nat} {extDefs : List (FregeFormula (n +
       have h01 := g0_le_g1SchemaMax
       refine ⟨b2, i2, kD, ?_, h2line, h0rem, h0kLe, h0d1, h0d2,
         fun j ψ hj => h2old j ψ (h1old j ψ (h0old j ψ hj))⟩
-      dsimp only at h1len h2len; simp only [qSize, Nat.mul_add, Nat.add_mul, Nat.one_mul]; omega
+      dsimp only at h1len h2len; simp only [qSize, Nat.mul_add, Nat.add_mul]; omega
   | .and φ ψ => fun pos b benv₁ benv₂ ws₁ ws₂ bIdxs wIdxs hbl hbi hb hwl hwi hw => by
       have h1 := emitGuardInstCongrAux G env φ pos b benv₁ benv₂ ws₁ ws₂ bIdxs wIdxs hbl hbi hb hwl hwi hw
       rcases emitGuardCongrPair csIffAnd hb hwi hw h1
@@ -3300,10 +3287,8 @@ private def emitGuardInstCongrAux {n m : Nat} {extDefs : List (FregeFormula (n +
   | .ex body => fun pos b benv₁ benv₂ ws₁ ws₂ bIdxs wIdxs hbl hbi hb hwl hwi hw => by
       cases pos with
       | false =>
-          rcases emitGuardRefl b G .falsum with ⟨⟨b', idx⟩, hlen, hline, hold⟩
-          exact ⟨b', idx, 0, by
-              dsimp only at hlen; simp only [qSize, Nat.mul_add, Nat.add_mul, Nat.one_mul]; omega,
-            hline, hwl, Nat.zero_le _, rfl, rfl, hold⟩
+          exact guardCongr_refl G env (.ex body) false b benv₁ benv₂ ws₁ ws₂ hwl .falsum
+            rfl rfl rfl rfl (qSize_pos _)
       | true =>
           rcases emitGuardCongrQuant G env body true b benv₁ benv₂ ws₁ ws₂ bIdxs wIdxs
             hbl hbi hb hwl hwi hw (fun b' => emitGuardInstCongrAux G env body true b') with
@@ -3314,10 +3299,8 @@ private def emitGuardInstCongrAux {n m : Nat} {extDefs : List (FregeFormula (n +
   | .all body => fun pos b benv₁ benv₂ ws₁ ws₂ bIdxs wIdxs hbl hbi hb hwl hwi hw => by
       cases pos with
       | true =>
-          rcases emitGuardRefl b G .falsum with ⟨⟨b', idx⟩, hlen, hline, hold⟩
-          exact ⟨b', idx, 0, by
-              dsimp only at hlen; simp only [qSize, Nat.mul_add, Nat.add_mul, Nat.one_mul]; omega,
-            hline, hwl, Nat.zero_le _, rfl, rfl, hold⟩
+          exact guardCongr_refl G env (.all body) true b benv₁ benv₂ ws₁ ws₂ hwl .falsum
+            rfl rfl rfl rfl (qSize_pos _)
       | false =>
           rcases emitGuardCongrQuant G env body false b benv₁ benv₂ ws₁ ws₂ bIdxs wIdxs
             hbl hbi hb hwl hwi hw (fun b' => emitGuardInstCongrAux G env body false b') with
@@ -3387,7 +3370,8 @@ def emitMuxVec {n : Nat} :
       let defF := fregeIte P (witToFrege (n + st.m) wT) (witToFrege (n + st.m) wF)
       rcases st.allocExt defF with ⟨st1, alIdx, alHm, alHlen, alHiff, alHold⟩
       let eIdx := n + st.m
-      have h1 : n + st.m ≤ n + st1.m := by rw [alHm]; omega
+      have hal : eIdx < n + st1.m := by rw [alHm]; exact Nat.lt_succ_self _
+      have h1 : n + st.m ≤ n + st1.m := Nat.le_of_lt hal
       let P1 := liftF h1 P
       have hWT1 : liftF h1 (witToFrege (n + st.m) wT) = witToFrege (n + st1.m) wT :=
         liftF_witToFrege h1 (hltT wT List.mem_cons_self)
@@ -3397,15 +3381,14 @@ def emitMuxVec {n : Nat} :
           fregeIte P1 (witToFrege (n + st1.m) wT) (witToFrege (n + st1.m) wF) := by
         simp only [defF, fregeIte, liftF_fregeAnd, liftF, liftF_neg, hWT1, hWF1, P1]
       have hIff1 : st1.b.HasLine alIdx
-          (fregeIff (.var ⟨eIdx, by rw [alHm]; omega⟩)
+          (fregeIff (.var ⟨eIdx, hal⟩)
             (fregeIte P1 (witToFrege (n + st1.m) wT) (witToFrege (n + st1.m) wF))) := by
         rwa [hDef1] at alHiff
-      let σIte := sub4 P1 (witToFrege (n + st1.m) wT) (witToFrege (n + st1.m) wF)
-        (.var ⟨eIdx, by rw [alHm]; omega⟩)
+      let σIte := sub4 P1 (witToFrege (n + st1.m) wT) (witToFrege (n + st1.m) wF) (.var ⟨eIdx, hal⟩)
       rcases emitBSMP1 st1.b csIteTrue σIte alIdx hIff1 with ⟨⟨b1, idx1⟩, h1len, h1line, h1old, _, _⟩
       rcases emitBSMP1 b1 csIteFalse σIte alIdx (h1old _ _ hIff1) with ⟨⟨b2, idx2⟩, h2len, h2line, h2old, _, _⟩
       let st2 := st1.withB b2
-      rcases emitMuxVec st2 P1 rT rF (by simp only [List.length_cons] at hlen; omega)
+      rcases emitMuxVec st2 P1 rT rF (Nat.succ.inj hlen)
         (fun w hw => witLt_mono h1 (hltT w (List.mem_cons_of_mem _ hw)))
         (fun w hw => witLt_mono h1 (hltF w (List.mem_cons_of_mem _ hw))) with
         ⟨stFin, wsM, idxsT, idxsF, hrm, hrlen, hrmlen, hrtlen, hrflen, hrmlt, hrT, hrF, hrold⟩
@@ -3413,8 +3396,9 @@ def emitMuxVec {n : Nat} :
         dsimp only [st2, EFState.withB] at hrm; simp only [List.length_cons]; omega
       have h2 : n + st1.m ≤ n + stFin.m := by dsimp only [st2, EFState.withB] at hrm; omega
       have h01 := g0_le_g1SchemaMax
-      have hliftP : liftF h2 (liftF h1 P) = liftF (by rw [hmFin]; omega) P := liftF_comp h1 h2 P
-      have hltE : eIdx < n + stFin.m := by simp only [eIdx, hmFin, List.length_cons]; omega
+      have hmLe : n + st.m ≤ n + stFin.m := Nat.le_trans h1 h2
+      have hliftP : liftF h2 (liftF h1 P) = liftF hmLe P := liftF_comp h1 h2 P
+      have hltE : eIdx < n + stFin.m := Nat.lt_of_lt_of_le hal h2
       have hEqW : witToFrege (n + stFin.m) (some eIdx) = .var ⟨eIdx, hltE⟩ := by
         simp only [witToFrege, hltE, ↓reduceDIte]
       have hwLiftT : liftF h2 (witToFrege (n + st1.m) wT) = witToFrege (n + stFin.m) wT :=
@@ -3429,45 +3413,41 @@ def emitMuxVec {n : Nat} :
           hflen := by simp only [List.length_cons, hrflen],
           hmlt := fun w hw => by
             rcases List.mem_cons.mp hw with rfl | hw'
-            · simp only [witLt, eIdx, hmFin, List.length_cons]; omega
+            · simpa only [witLt] using hltE
             · exact hrmlt w hw',
           hT := fun k hk => ?_, hF := fun k hk => ?_, hold := fun j ψ hj => ?_ }
       · dsimp only [st2, EFState.withB] at hrlen; dsimp only at h1len h2len
-        simp only [List.length_cons, Nat.mul_add, Nat.add_mul, Nat.one_mul] at hrlen ⊢; omega
+        simp only [List.length_cons, Nat.mul_add, Nat.add_mul] at hrlen ⊢; omega
       · cases k with
         | zero =>
             have hr1 : b1.HasLine idx1
-                (.imp P1 (fregeIff (witToFrege (n + st1.m) wT) (.var ⟨eIdx, by rw [alHm]; omega⟩))) := h1line
+                (.imp P1 (fregeIff (witToFrege (n + st1.m) wT) (.var ⟨eIdx, hal⟩))) := h1line
             have h0 := hrold idx1 _ (h2old _ _ hr1)
             simp only [List.getD_eq_getElem?_getD, List.getElem?_cons_zero, Option.getD_some, hEqW]
             change stFin.HasLine idx1 (liftF h2 (.imp (liftF h1 P)
-              (fregeIff (witToFrege (n + st1.m) wT) (.var ⟨eIdx, by rw [alHm]; omega⟩)))) at h0
+              (fregeIff (witToFrege (n + st1.m) wT) (.var ⟨eIdx, hal⟩)))) at h0
             rw [liftF, liftF_fregeIff, hliftP, hwLiftT] at h0; exact h0
         | succ k' =>
-            simp only [List.length_cons] at hk
-            have hk' := hrT k' (by omega)
+            have hk' := hrT k' (Nat.lt_of_succ_lt_succ hk)
             simp only [List.getD_eq_getElem?_getD, List.getElem?_cons_succ]
             change stFin.HasLine (idxsT.getD k' 0) (.imp (liftF h2 (liftF h1 P)) _) at hk'
             rw [hliftP] at hk'; simpa only [List.getD_eq_getElem?_getD] using hk'
       · cases k with
         | zero =>
             have hr2 : b2.HasLine idx2
-                (.imp P1.neg (fregeIff (witToFrege (n + st1.m) wF) (.var ⟨eIdx, by rw [alHm]; omega⟩))) :=
-              h2line
+                (.imp P1.neg (fregeIff (witToFrege (n + st1.m) wF) (.var ⟨eIdx, hal⟩))) := h2line
             have h0 := hrold idx2 _ hr2
             simp only [List.getD_eq_getElem?_getD, List.getElem?_cons_zero, Option.getD_some, hEqW]
             change stFin.HasLine idx2 (liftF h2 (.imp (liftF h1 P).neg
-              (fregeIff (witToFrege (n + st1.m) wF) (.var ⟨eIdx, by rw [alHm]; omega⟩)))) at h0
+              (fregeIff (witToFrege (n + st1.m) wF) (.var ⟨eIdx, hal⟩)))) at h0
             rw [liftF, liftF_neg, liftF_fregeIff, hliftP, hwLiftF] at h0; exact h0
         | succ k' =>
-            simp only [List.length_cons] at hk
-            have hk' := hrF k' (by omega)
+            have hk' := hrF k' (Nat.lt_of_succ_lt_succ hk)
             simp only [List.getD_eq_getElem?_getD, List.getElem?_cons_succ]
             change stFin.HasLine (idxsF.getD k' 0) (.imp (liftF h2 (liftF h1 P)).neg _) at hk'
             rw [hliftP] at hk'; simpa only [List.getD_eq_getElem?_getD] using hk'
       · have h0 := hrold j _ (h2old _ _ (h1old _ _ (alHold j ψ hj)))
-        have hlift : liftF h2 (liftF h1 ψ) = liftF (by rw [hmFin]; omega) ψ := liftF_comp h1 h2 ψ
-        exact hlift ▸ h0
+        exact (liftF_comp h1 h2 ψ) ▸ h0
 
 /-- Merge two guarded sequent implications under `P` and `¬P` into `LM → RM` via guarded equivalences. -/
 def emitCaseMerge {n m : Nat} {extDefs : List (FregeFormula (n + m))}

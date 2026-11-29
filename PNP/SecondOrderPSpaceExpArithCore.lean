@@ -41,21 +41,23 @@ def tab (n : Nat) (f : Nat → Bool) : Word := (List.range n).map f
 
 /-- The table `tab n f` has length exactly `n`. -/
 @[simp] theorem tab_length (n : Nat) (f : Nat → Bool) : (tab n f).length = n := by
-  simp [tab]
+  rw [tab, List.length_map, List.length_range]
 
 /-- Bit lookup in `tab n f`: index `i` holds `f i` when `i < n` and `false` otherwise. -/
 theorem lookup_tab (n : Nat) (f : Nat → Bool) (i : Nat) :
     OracleCircuit.lookup (tab n f) i = (decide (i < n) && f i) := by
   dsimp only [tab, OracleCircuit.lookup]
   by_cases hi : i < n
-  · rw [decide_eq_true hi, Bool.true_and, List.getElem?_eq_getElem (by simp [hi]),
+  · rw [decide_eq_true hi, Bool.true_and,
+      List.getElem?_eq_getElem (by rw [List.length_map, List.length_range]; exact hi),
       Option.getD_some, List.getElem_map, List.getElem_range]
-  · rw [decide_eq_false hi, Bool.false_and, List.getElem?_eq_none (by simp; omega)]; rfl
+  · rw [decide_eq_false hi, Bool.false_and,
+      List.getElem?_eq_none (by rw [List.length_map, List.length_range]; exact Nat.le_of_not_lt hi)]; rfl
 
 /-- Tabulating the lookup function of a word over its own length returns the word itself. -/
 theorem tab_lookup_self (w : Word) : tab w.length (OracleCircuit.lookup w) = w := by
   apply List.ext_getElem
-  · simp
+  · exact tab_length _ _
   · intro i h₁ h₂
     simp only [tab, List.getElem_map, List.getElem_range, OracleCircuit.lookup]
     rw [List.getElem?_eq_getElem h₂]; rfl
@@ -129,22 +131,22 @@ theorem blen_le_of_le_pow (u k : Nat) (h : u ≤ 2 ^ k) : blen u ≤ k + 1 := by
 /-- Updating the same key twice keeps only the last value. -/
 theorem updateEnv_idem {α : Type} (f : Nat → α) (k : Nat) (a b : α) :
     updateEnv (updateEnv f k a) k b = updateEnv f k b := by
-  funext x; by_cases h : x = k <;> simp [updateEnv, h]
+  funext x; dsimp only [updateEnv]; by_cases h : x = k <;> simp only [h, ↓reduceIte]
 
 /-- Updates at two distinct keys commute. -/
 theorem updateEnv_comm {α : Type} (f : Nat → α) {k l : Nat} (a b : α) (h : k ≠ l) :
     updateEnv (updateEnv f k a) l b = updateEnv (updateEnv f l b) k a := by
-  funext x
+  funext x; dsimp only [updateEnv]
   by_cases h1 : x = k
-  · subst h1; simp [updateEnv, h]
+  · subst h1; simp only [↓reduceIte, h]
   · by_cases h2 : x = l
-    · subst h2; simp [updateEnv, h1]
-    · simp [updateEnv, h1, h2]
+    · subst h2; simp only [↓reduceIte, h1]
+    · simp only [h1, h2, ↓reduceIte]
 
 /-- The length profile of an updated string environment is the updated length profile. -/
 theorem lens_update (σ : Nat → Word) (Y : Nat) (w : Word) :
     (fun Z => (updateEnv σ Y w Z).length) = updateEnv (fun Z => (σ Z).length) Y w.length := by
-  funext Z; by_cases hZ : Z = Y <;> simp [updateEnv, hZ]
+  funext Z; dsimp only [updateEnv]; by_cases hZ : Z = Y <;> simp only [hZ, ↓reduceIte]
 
 /-- Updating a string variable that does not occur in `t` leaves `t.eval` unchanged. -/
 theorem eval_updateStr_unused (Y : Nat) (w : Word) (ρ : Nat → Nat) (σ : Nat → Word) (t : NumTerm)
@@ -401,7 +403,7 @@ theorem strVarDef_eval (Z : Nat) (ρ : Nat → Nat) (σ : Nat → Word) :
     dsimp only [SigmaB0StrDef.eval, strVarDef, tab]
     apply List.map_congr_left
     intro i _
-    simp [satSigmaB0, NumTerm.eval, NumTerm.evalLen]
+    dsimp only [satSigmaB0, NumTerm.eval, NumTerm.evalLen]; rw [updateEnv_same]
   rw [h, tab_lookup_self]
 
 /-- Eigenvariable conditions of an induction inference with induction formula `∃X ≤ t, φ(x, X)`,
@@ -683,39 +685,14 @@ def extract {T : Theory} {Γ : List SigmaB0Form} {Δ : List Sig11} : SOProof T �
 /-- Right weakening preserves witnessed satisfaction. -/
 theorem satWit_weak (ρ : Nat → Nat) (σ : Nat → Word) (δ : Sig11) {Δ : List Sig11} (W : WitList Δ)
     (h : satWit ρ σ Δ W) : satWit ρ σ (δ :: Δ) (WitList.weak δ W) := by
-  cases δ with
-  | s0 φ => exact Or.inr h
-  | ex X t φ => exact Or.inr h
+  cases δ <;> exact Or.inr h
 
 /-- Exchanging the two leading formulas preserves witnessed satisfaction. -/
 theorem satWit_swapHead (ρ : Nat → Nat) (σ : Nat → Word) (δ₁ δ₂ : Sig11) {Δ : List Sig11}
     (W : WitList (δ₁ :: δ₂ :: Δ)) (h : satWit ρ σ (δ₁ :: δ₂ :: Δ) W) :
     satWit ρ σ (δ₂ :: δ₁ :: Δ) (WitList.swapHead δ₁ δ₂ W) := by
-  cases δ₁ with
-  | s0 φ₁ =>
-    cases δ₂ with
-    | s0 φ₂ =>
-      rcases h with h | h | h
-      · exact Or.inr (Or.inl h)
-      · exact Or.inl h
-      · exact Or.inr (Or.inr h)
-    | ex X₂ t₂ φ₂ =>
-      rcases h with h | h | h
-      · exact Or.inr (Or.inl h)
-      · exact Or.inl h
-      · exact Or.inr (Or.inr h)
-  | ex X₁ t₁ φ₁ =>
-    cases δ₂ with
-    | s0 φ₂ =>
-      rcases h with h | h | h
-      · exact Or.inr (Or.inl h)
-      · exact Or.inl h
-      · exact Or.inr (Or.inr h)
-    | ex X₂ t₂ φ₂ =>
-      rcases h with h | h | h
-      · exact Or.inr (Or.inl h)
-      · exact Or.inl h
-      · exact Or.inr (Or.inr h)
+  cases δ₁ <;> cases δ₂ <;>
+    exact h.elim (fun h1 => Or.inr (Or.inl h1)) (fun h2 => h2.elim Or.inl (fun h3 => Or.inr (Or.inr h3)))
 
 /-- Right exchange below a prefix preserves witnessed satisfaction. -/
 theorem satWit_swap (ρ : Nat → Nat) (σ : Nat → Word) :
@@ -762,45 +739,43 @@ theorem satWit_contr (ρ : Nat → Nat) (σ : Nat → Word) (δ : Sig11) {Δ : L
         exact h
       · exact Or.inr h
 
-/-- A componentwise conditional whose condition holds is satisfied as soon as its first argument
-is. -/
-theorem satWit_zip_ite_true (ρ : Nat → Nat) (σ : Nat → Word) (C : SWit)
-    (hc : C.sem ρ σ 0 = true) :
-    ∀ (Δ : List Sig11) (W₁ W₂ : WitList Δ), satWit ρ σ Δ W₁ →
+private theorem satWit_zip_ite (ρ : Nat → Nat) (σ : Nat → Word) (C : SWit) (b : Bool)
+    (hc : C.sem ρ σ 0 = b) :
+    ∀ (Δ : List Sig11) (W₁ W₂ : WitList Δ), satWit ρ σ Δ (if b then W₁ else W₂) →
       satWit ρ σ Δ (WitList.zip (SWit.ite C) Δ W₁ W₂)
-  | [], _, _, h => h
+  | [], _, _, h => by cases b <;> exact h
   | .s0 _ :: Δ, W₁, W₂, h => by
-      rcases h with h | h
+      cases b <;> rcases h with h | h
       · exact Or.inl h
-      · exact Or.inr (satWit_zip_ite_true ρ σ C hc Δ W₁ W₂ h)
+      · exact Or.inr (satWit_zip_ite ρ σ C false hc Δ W₁ W₂ h)
+      · exact Or.inl h
+      · exact Or.inr (satWit_zip_ite ρ σ C true hc Δ W₁ W₂ h)
   | .ex X t φ :: Δ, W₁, W₂, h => by
-      rcases h with h | h
+      cases b <;> rcases h with h | h
       · refine Or.inl ?_
         show satSigmaB0 ρ (updateEnv σ X (tab (t.eval ρ σ)
           ((SWit.ite C W₁.1 W₂.1).sem ρ σ))) φ = true
-        rw [sem_ite_true _ _ _ ρ σ hc]
-        exact h
-      · exact Or.inr (satWit_zip_ite_true ρ σ C hc Δ W₁.2 W₂.2 h)
+        rw [sem_ite_false _ _ _ ρ σ hc]; exact h
+      · exact Or.inr (satWit_zip_ite ρ σ C false hc Δ W₁.2 W₂.2 h)
+      · refine Or.inl ?_
+        show satSigmaB0 ρ (updateEnv σ X (tab (t.eval ρ σ)
+          ((SWit.ite C W₁.1 W₂.1).sem ρ σ))) φ = true
+        rw [sem_ite_true _ _ _ ρ σ hc]; exact h
+      · exact Or.inr (satWit_zip_ite ρ σ C true hc Δ W₁.2 W₂.2 h)
+
+/-- A componentwise conditional whose condition holds is satisfied as soon as its first argument
+is. -/
+theorem satWit_zip_ite_true (ρ : Nat → Nat) (σ : Nat → Word) (C : SWit)
+    (hc : C.sem ρ σ 0 = true) (Δ : List Sig11) (W₁ W₂ : WitList Δ)
+    (h : satWit ρ σ Δ W₁) : satWit ρ σ Δ (WitList.zip (SWit.ite C) Δ W₁ W₂) :=
+  satWit_zip_ite ρ σ C true hc Δ W₁ W₂ h
 
 /-- A componentwise conditional whose condition fails is satisfied as soon as its second argument
 is. -/
 theorem satWit_zip_ite_false (ρ : Nat → Nat) (σ : Nat → Word) (C : SWit)
-    (hc : C.sem ρ σ 0 = false) :
-    ∀ (Δ : List Sig11) (W₁ W₂ : WitList Δ), satWit ρ σ Δ W₂ →
-      satWit ρ σ Δ (WitList.zip (SWit.ite C) Δ W₁ W₂)
-  | [], _, _, h => h.elim
-  | .s0 _ :: Δ, W₁, W₂, h => by
-      rcases h with h | h
-      · exact Or.inl h
-      · exact Or.inr (satWit_zip_ite_false ρ σ C hc Δ W₁ W₂ h)
-  | .ex X t φ :: Δ, W₁, W₂, h => by
-      rcases h with h | h
-      · refine Or.inl ?_
-        show satSigmaB0 ρ (updateEnv σ X (tab (t.eval ρ σ)
-          ((SWit.ite C W₁.1 W₂.1).sem ρ σ))) φ = true
-        rw [sem_ite_false _ _ _ ρ σ hc]
-        exact h
-      · exact Or.inr (satWit_zip_ite_false ρ σ C hc Δ W₁.2 W₂.2 h)
+    (hc : C.sem ρ σ 0 = false) (Δ : List Sig11) (W₁ W₂ : WitList Δ)
+    (h : satWit ρ σ Δ W₂) : satWit ρ σ Δ (WitList.zip (SWit.ite C) Δ W₁ W₂) :=
+  satWit_zip_ite ρ σ C false hc Δ W₁ W₂ h
 
 /-- Witnesses computed with a fresh eigen-string `Z` bound to a cut witness remain witnesses after
 the binding is internalized by `SWit.bind`. -/
@@ -864,11 +839,12 @@ theorem ind_premise_holds {y X : Nat} {t s : NumTerm} {φ : SigmaB0Form} {Γ : L
   rcases List.mem_cons.mp hγ with rfl | hγ
   · have h1 : t.eval (updateEnv ρ y p) (updateEnv σ X (tab (t.eval ρ σ) g)) = t.eval ρ σ := by
       rw [hf.htX]; exact hf.ht ρ _ p
-    simp [satSigmaB0, NumTerm.eval, NumTerm.evalLen] 
-    exact h1.symm
+    simp only [satSigmaB0, NumTerm.eval, NumTerm.evalLen, updateEnv_same, tab_length]
+    exact decide_eq_true h1.symm
   · rcases List.mem_cons.mp hγ with rfl | hγ
     · rw [sat_substNum_fresh x y p (.var y) φ ρ _ hf.hφ]
-      simpa [NumTerm.eval, NumTerm.evalLen] using hp
+      show satSigmaB0 (updateEnv ρ x (updateEnv ρ y p y)) _ φ = true
+      rw [updateEnv_same]; exact hp
     · rw [hf.hΓ γ hγ ρ _ p, hf.hΓX γ hγ ρ σ _]
       exact hΓ γ hγ
 
@@ -927,8 +903,8 @@ theorem extract_spec {T : Theory} {Γ : List SigmaB0Form} {Δ : List Sig11} (q :
       intro γ hγ
       rcases List.mem_cons.mp hγ with rfl | hγ
       · have h1 := hZ.ht ρ σ (tab (t.eval ρ σ) ((extract q₁).head.sem ρ σ))
-        simp [satSigmaB0, NumTerm.eval, NumTerm.evalLen]
-        exact h1.symm
+        simp only [satSigmaB0, NumTerm.eval, NumTerm.evalLen, updateEnv_same, tab_length]
+        exact decide_eq_true h1.symm
       · rcases List.mem_cons.mp hγ with rfl | hγ
         · rw [satSigmaB0_substStr, strVarDef_eval, updateEnv_same]
           rcases hZ.hψ with rfl | hψ
@@ -1117,7 +1093,7 @@ def tmO (B : Nat) (ρ L : Nat → Nat) (t : NumTerm) : Option Nat :=
 /-- Register-bounded term evaluation succeeds when the value is below the register bound. -/
 theorem tmO_eq (B : Nat) (ρ L : Nat → Nat) (t : NumTerm) (h : t.evalLen ρ L < B) :
     tmO B ρ L t = some (t.evalLen ρ L) := by
-  simp [tmO, h]
+  dsimp only [tmO]; simp only [h, ↓reduceIte]
 
 /-- Iterative bounded universal quantifier over possibly failing bit computations. -/
 def allO : Nat → (Nat → Option Bool) → Option Bool
@@ -1135,7 +1111,7 @@ theorem allO_spec (g : Nat → Bool) : ∀ (n : Nat) (f : Nat → Option Bool),
   | 0, _, _ => rfl
   | n + 1, f, h => by
       rw [allO, allO_spec g n f fun i hi => h i (Nat.lt_succ_of_lt hi), h n (Nat.lt_succ_self n)]
-      simp [List.range_succ, List.all_append]
+      rw [List.range_succ, List.all_append]; simp only [List.all_cons, List.all_nil, Bool.and_true]; rfl
 
 /-- `anyO` computes `List.any` over `List.range n` when every iteration succeeds. -/
 theorem anyO_spec (g : Nat → Bool) : ∀ (n : Nat) (f : Nat → Option Bool),
@@ -1143,7 +1119,7 @@ theorem anyO_spec (g : Nat → Bool) : ∀ (n : Nat) (f : Nat → Option Bool),
   | 0, _, _ => rfl
   | n + 1, f, h => by
       rw [anyO, anyO_spec g n f fun i hi => h i (Nat.lt_succ_of_lt hi), h n (Nat.lt_succ_self n)]
-      simp [List.range_succ, List.any_append]
+      rw [List.range_succ, List.any_append]; simp only [List.any_cons, List.any_nil, Bool.or_false]; rfl
 
 /-- Register- and depth-bounded evaluation of a `Σ^B_0` formula against a lazy environment:
 every number register must stay below `B`, bounded quantifiers are evaluated by iteration, and
@@ -1200,7 +1176,7 @@ theorem evalLen_le_two_pow (e : Nat) (he : 1 ≤ e) (ρ L : Nat → Nat) (hρ : 
 
 /-- Bit lookup beyond the end of a word returns `false`. -/
 theorem lookup_ge (w : Word) (i : Nat) (h : w.length ≤ i) : OracleCircuit.lookup w i = false := by
-  simp [OracleCircuit.lookup, List.getElem?_eq_none h]
+  dsimp only [OracleCircuit.lookup]; rw [List.getElem?_eq_none h]; rfl
 
 /-- Updating one variable by a value below a bound keeps a bounded number assignment bounded. -/
 theorem updateEnv_le (ρ : Nat → Nat) (x v b : Nat) (hρ : ∀ z, ρ z ≤ b) (hv : v ≤ b) :
@@ -1651,7 +1627,7 @@ def SWit.depC : SWit → Nat
 the explicit monomial `W.depC * e ^ W.depK` in the bit length `e` of the inputs. -/
 theorem SWit.dep_le (W : SWit) : ∀ e, 1 ≤ e → W.dep e ≤ W.depC * e ^ W.depK := by
   induction W with
-  | comp v φ => intro e _; show 1 ≤ 1 * e ^ 0; simp
+  | comp v φ => intro e _; show 1 ≤ 1 * e ^ 0; rw [Nat.pow_zero, Nat.mul_one]
   | bind Y t W₁ W₂ ih₁ ih₂ =>
     intro e he
     have he₁ : 1 ≤ e * t.polyExp :=
@@ -1694,12 +1670,8 @@ theorem SWit.dep_le (W : SWit) : ∀ e, 1 ≤ e → W.dep e ≤ W.depC * e ^ W.d
     have hlev : e * s.polyExp + 1 ≤ (s.polyExp + 1) * e := by
       rw [Nat.add_mul, Nat.one_mul, Nat.mul_comm]; omega
     have hprod := Nat.mul_le_mul hlev hmax
-    have hre : (s.polyExp + 1) * e * ((s0.depC * max t.polyExp s.polyExp ^ s0.depK +
-          s1.depC * max t.polyExp s.polyExp ^ s1.depK) * e ^ max s0.depK s1.depK) =
-        (s.polyExp + 1) * (s0.depC * max t.polyExp s.polyExp ^ s0.depK +
-          s1.depC * max t.polyExp s.polyExp ^ s1.depK) * e ^ (max s0.depK s1.depK + 1) := by
-      ring
-    rw [hre] at hprod
+    rw [Nat.mul_assoc (s.polyExp + 1) e, Nat.mul_left_comm e,
+      ← Nat.mul_assoc (s.polyExp + 1), Nat.mul_comm e (e ^ _), ← Nat.pow_succ] at hprod
     have hprod' := Nat.le_trans hprod (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right he
       (Nat.le_max_right b.depK (max s0.depK s1.depK + 1))))
     have hone := one_le_pow' he (max b.depK (max s0.depK s1.depK + 1))
@@ -1718,7 +1690,7 @@ theorem SWit.dep_le (W : SWit) : ∀ e, 1 ≤ e → W.dep e ≤ W.depC * e ^ W.d
         (s.polyExp + 1) * (s0.depC * max t.polyExp s.polyExp ^ s0.depK +
           s1.depC * max t.polyExp s.polyExp ^ s1.depK) *
           e ^ max b.depK (max s0.depK s1.depK + 1) := by
-      ring
+      rw [Nat.add_mul, Nat.add_mul, Nat.one_mul]
     rw [hexp]
     exact Nat.add_le_add (Nat.add_le_add hone hb) hprod'
   | lrec y X t s b st _ _ => intro e _; exact Nat.zero_le _
@@ -1744,7 +1716,7 @@ structure PSpaceWitness where
 /-- Strict monotonicity of powers of two, proved constructively without choice. -/
 theorem two_pow_lt {a b : Nat} (h : a < b) : 2 ^ a < 2 ^ b := by
   have h1 : 2 ^ a < 2 ^ a + 2 ^ a := Nat.lt_add_of_pos_right (Nat.pow_pos (by decide : 0 < 2))
-  have h2 : 2 ^ a + 2 ^ a = 2 ^ (a + 1) := by rw [Nat.pow_succ]; ring
+  have h2 : 2 ^ a + 2 ^ a = 2 ^ (a + 1) := by rw [Nat.pow_succ, Nat.mul_two]
   exact Nat.lt_of_lt_of_le (h2 ▸ h1) (two_pow_le h)
 
 /-- Every witness program without successor recursion is a polynomial-space witness, with
@@ -1771,10 +1743,8 @@ def PSpaceWitness.ofNoLrec (W : SWit) (t : NumTerm) (h : W.noLrec = true) : PSpa
     have hmag : (n + 1) * t.polyExp * W.mexp <
         (t.polyExp * W.mexp + 1 + W.depC * t.polyExp ^ W.depK) * (n + 2) ^ (W.depK + 1) := by
       have h1 : (n + 1) * t.polyExp * W.mexp < (t.polyExp * W.mexp + 1) * (n + 2) := by
-        have h2 : (n + 1) * t.polyExp * W.mexp = (t.polyExp * W.mexp) * (n + 1) := by ring
-        have h3 : (t.polyExp * W.mexp + 1) * (n + 2) =
-            (t.polyExp * W.mexp) * (n + 1) + (t.polyExp * W.mexp + n + 2) := by ring
-        rw [h2, h3]
+        rw [Nat.mul_assoc (n + 1), Nat.mul_comm (n + 1), Nat.add_mul, Nat.one_mul,
+          Nat.mul_add _ (n + 1) 1, Nat.mul_one, Nat.add_assoc]
         exact Nat.lt_add_of_pos_right (Nat.succ_pos _)
       exact Nat.lt_of_lt_of_le h1 (Nat.mul_le_mul (Nat.le_add_right _ _) hk1)
     have hdep : W.dep ((n + 1) * t.polyExp) ≤
@@ -1820,23 +1790,13 @@ theorem WitList.all_zip (P : SWit → Prop) (f : SWit → SWit → SWit)
 /-- Right weakening preserves properties of the default program. -/
 theorem WitList.all_weak (P : SWit → Prop) (h : P dfltWit) (δ : Sig11) {Δ : List Sig11}
     (W : WitList Δ) (hW : WitList.All P Δ W) : WitList.All P (δ :: Δ) (WitList.weak δ W) := by
-  cases δ with
-  | s0 φ => exact hW
-  | ex X t φ => exact ⟨h, hW⟩
+  cases δ; exact hW; exact ⟨h, hW⟩
 
 /-- Exchanging the two leading formulas preserves program properties. -/
 theorem WitList.all_swapHead (P : SWit → Prop) (δ₁ δ₂ : Sig11) {Δ : List Sig11}
     (W : WitList (δ₁ :: δ₂ :: Δ)) (hW : WitList.All P (δ₁ :: δ₂ :: Δ) W) :
     WitList.All P (δ₂ :: δ₁ :: Δ) (WitList.swapHead δ₁ δ₂ W) := by
-  cases δ₁ with
-  | s0 φ₁ =>
-    cases δ₂ with
-    | s0 φ₂ => exact hW
-    | ex X₂ t₂ φ₂ => exact hW
-  | ex X₁ t₁ φ₁ =>
-    cases δ₂ with
-    | s0 φ₂ => exact hW
-    | ex X₂ t₂ φ₂ => exact ⟨hW.2.1, hW.1, hW.2.2⟩
+  cases δ₁ <;> cases δ₂ <;> first | exact hW | exact ⟨hW.2.1, hW.1, hW.2.2⟩
 
 /-- Right exchange below a prefix preserves program properties. -/
 theorem WitList.all_swap (P : SWit → Prop) :
@@ -2009,10 +1969,8 @@ theorem one_le_pk {β : Nat} (a : Nat) {K : Nat} (hβ : 2 ≤ β) (hK : 1 ≤ K)
 /-- Two summands bounded by `β ^ a * K` sum to at most `β ^ (a + 1) * K`. -/
 theorem pk_sum2 {β x y : Nat} (a K : Nat) (hβ : 2 ≤ β) (hx : x ≤ β ^ a * K)
     (hy : y ≤ β ^ a * K) : x + y ≤ β ^ (a + 1) * K := by
-  have h : β ^ (a + 1) * K = β * (β ^ a * K) := by ring
   have h2 := Nat.mul_le_mul_right (β ^ a * K) hβ
-  rw [h]
-  omega
+  rw [Nat.pow_succ, Nat.mul_comm _ β, Nat.mul_assoc]; omega
 
 /-- Three summands bounded by `β ^ a * K` sum to at most `β ^ (a + 2) * K`. -/
 theorem pk_sum3 {β x y z : Nat} (a K : Nat) (hβ : 2 ≤ β) (hx : x ≤ β ^ a * K)
@@ -2023,9 +1981,7 @@ theorem pk_sum3 {β x y z : Nat} (a K : Nat) (hβ : 2 ≤ β) (hx : x ≤ β ^ a
 theorem pk_mul {β n c : Nat} (p a K : Nat) (hn : n ≤ β ^ p) (hc : c ≤ β ^ a * K) :
     n * c ≤ β ^ (p + a) * K := by
   have h := Nat.mul_le_mul hn hc
-  have he : β ^ p * (β ^ a * K) = β ^ (p + a) * K := by ring
-  rw [he] at h
-  exact h
+  rw [← Nat.mul_assoc, ← Nat.pow_add] at h; exact h
 
 /-- **Cost bound for sharply bounded formulas.** If every small variable is at most `β ≥ 2` and
 every in-range string query costs at most `Q`, evaluating a sharply bounded formula takes at most
@@ -2269,25 +2225,21 @@ theorem mul_le_pow {β : Nat} (hβ : 2 ≤ β) : ∀ p : Nat, 1 ≤ p → β * p
   | p + 2, _ => by
       have ih := mul_le_pow hβ (p + 1) (Nat.succ_pos p)
       have h1 : β ≤ β ^ (p + 1) := le_self_pow' hβ (Nat.succ_pos p)
-      have h2 : β ^ (p + 2) = β * β ^ (p + 1) := by ring
-      have h3 : β * (p + 2) = β * (p + 1) + β := by ring
       have h4 := Nat.mul_le_mul_right (β ^ (p + 1)) hβ
-      rw [h2, h3]; omega
+      rw [Nat.pow_succ, Nat.mul_comm _ β, Nat.mul_add _ (p + 1) 1, Nat.mul_one]; omega
 
 /-- For `β ≥ 2`, `β ^ m + 1 ≤ β ^ (m + 1)`. -/
 theorem pow_succ_ge {β : Nat} (hβ : 2 ≤ β) (m : Nat) : β ^ m + 1 ≤ β ^ (m + 1) := by
   have h1 : 1 ≤ β ^ m := one_le_pow' (by omega) m
-  have h2 : β ^ (m + 1) = β * β ^ m := by ring
   have h3 := Nat.mul_le_mul_right (β ^ m) hβ
-  rw [h2]; omega
+  rw [Nat.pow_succ, Nat.mul_comm]; omega
 
 /-- Arithmetic of the lazy-binding case of the cost bound. -/
 theorem bind_arith {B c₁ c₂ K x : Nat} (hB : 2 ≤ B) (hK : 1 ≤ K)
     (h : x ≤ B ^ c₂ * (1 + B ^ c₁ * K)) : 1 + x ≤ B ^ (c₁ + c₂ + 2) * K := by
-  have hexp : B ^ c₂ * (1 + B ^ c₁ * K) = B ^ c₂ * 1 + B ^ (c₁ + c₂) * K := by ring
-  rw [hexp] at h
-  have ha : B ^ c₂ * 1 ≤ B ^ (c₁ + c₂) * K :=
-    Nat.mul_le_mul (Nat.pow_le_pow_right (by omega) (Nat.le_add_left _ _)) hK
+  rw [Nat.mul_add, Nat.mul_one, ← Nat.mul_assoc, ← Nat.pow_add, Nat.add_comm c₂ c₁] at h
+  have ha : B ^ c₂ ≤ B ^ (c₁ + c₂) * K := Nat.le_trans
+    (Nat.pow_le_pow_right (by omega) (Nat.le_add_left _ _)) (Nat.le_mul_of_pos_right _ hK)
   have h3 := pk_sum3 (c₁ + c₂) K hB (one_le_pk _ hB hK) ha (Nat.le_refl _)
   rw [Nat.add_assoc] at h3
   exact Nat.le_trans (Nat.add_le_add_left h 1) h3
@@ -2298,13 +2250,12 @@ theorem rec_arith {B cb cs K n lev C₀ C₁ x : Nat} (hB : 2 ≤ B) (hK : 1 ≤
     (hx : x ≤ C₀ + lev * C₁) : 1 + x ≤ B ^ (max cb cs + 4) * K := by
   have e0 : C₀ ≤ B ^ (max cb cs + 2) * K := by
     have h := Nat.le_trans h0 (Nat.mul_le_mul hn (Nat.le_refl _))
-    have h' : B * (B ^ cb * K) = B ^ (cb + 1) * K := by ring
-    rw [h'] at h
+    rw [← Nat.mul_assoc, Nat.mul_comm B, ← Nat.pow_succ] at h
     exact Nat.le_trans h (pk_mono K hB (by omega))
   have e1 : lev * C₁ ≤ B ^ (max cb cs + 2) * K := by
     have h := Nat.mul_le_mul hlev (Nat.le_trans h1 (Nat.mul_le_mul hn (Nat.le_refl _)))
-    have h' : B * (B * (B ^ cs * K)) = B ^ (cs + 2) * K := by ring
-    rw [h'] at h
+    rw [← Nat.mul_assoc B (B ^ cs), Nat.mul_comm B (B ^ cs), ← Nat.pow_succ,
+      ← Nat.mul_assoc B, Nat.mul_comm B, ← Nat.pow_succ] at h
     exact Nat.le_trans h (pk_mono K hB (by omega))
   have h3 := pk_sum3 (max cb cs + 2) K hB (one_le_pk _ hB hK) e0 e1
   rw [Nat.add_assoc] at h3
@@ -2615,7 +2566,7 @@ def ExpTimeWitness.ofProg (W : SWit) (t : NumTerm) : ExpTimeWitness where
     rw [← Nat.pow_mul, Nat.add_zero, Nat.mul_one] at h
     refine Nat.le_trans h (two_pow_le ?_)
     rw [Nat.pow_one]
-    calc (n + 1) * t.polyExp * W.cexp = t.polyExp * W.cexp * (n + 1) := by ring
+    calc (n + 1) * t.polyExp * W.cexp = t.polyExp * W.cexp * (n + 1) := by rw [Nat.mul_assoc, Nat.mul_comm (n + 1)]
       _ ≤ t.polyExp * W.cexp * (n + 2) := Nat.mul_le_mul_left _ (Nat.le_succ _)
 
 /-- **Theorem 2 (Buss 1986, `V¹₂` witnessing in `EXP`).** Every `V¹₂` derivation of a `Σ¹_1`
@@ -2958,33 +2909,27 @@ def pfiStrBoundL : List SigmaB0Form → Nat
 theorem pfi_hasStrVar_false_of_boundT :
     ∀ {t : NumTerm} {Z : Nat}, pfiStrBoundT t ≤ Z → t.hasStrVar Z = false
   | .var _, _, _ | .zero, _, _ | .one, _, _ => rfl
-  | .len U, Z, h => decide_eq_false (by dsimp only [pfiStrBoundT] at h; omega)
-  | .add t₁ t₂, Z, h | .mul t₁ t₂, Z, h => by
-      dsimp only [pfiStrBoundT] at h
-      simp only [NumTerm.hasStrVar, Bool.or_eq_false_iff]
-      exact ⟨pfi_hasStrVar_false_of_boundT (Nat.le_trans (Nat.le_max_left _ _) h),
+  | .len _, _, h => decide_eq_false (Nat.ne_of_lt h)
+  | .add _ _, _, h | .mul _ _, _, h => Bool.or_eq_false_iff.mpr
+      ⟨pfi_hasStrVar_false_of_boundT (Nat.le_trans (Nat.le_max_left _ _) h),
         pfi_hasStrVar_false_of_boundT (Nat.le_trans (Nat.le_max_right _ _) h)⟩
 
 /-- Any string variable at or above `pfiStrBound φ` does not occur in `φ`. -/
 theorem pfi_hasStrVar_false_of_bound :
     ∀ (φ : SigmaB0Form) {Z : Nat}, pfiStrBound φ ≤ Z → φ.hasStrVar Z = false
-  | .eq t₁ t₂, _, h | .le t₁ t₂, _, h | .lt t₁ t₂, _, h => by
-      dsimp only [pfiStrBound] at h; simp only [SigmaB0Form.hasStrVar, Bool.or_eq_false_iff]
-      exact ⟨pfi_hasStrVar_false_of_boundT (Nat.le_trans (Nat.le_max_left _ _) h),
+  | .eq _ _, _, h | .le _ _, _, h | .lt _ _, _, h => Bool.or_eq_false_iff.mpr
+      ⟨pfi_hasStrVar_false_of_boundT (Nat.le_trans (Nat.le_max_left _ _) h),
         pfi_hasStrVar_false_of_boundT (Nat.le_trans (Nat.le_max_right _ _) h)⟩
-  | .mem t U, _, h => by
-      dsimp only [pfiStrBound] at h; simp only [SigmaB0Form.hasStrVar, Bool.or_eq_false_iff]
-      exact ⟨pfi_hasStrVar_false_of_boundT (Nat.le_trans (Nat.le_max_left _ _) h),
-        decide_eq_false (by have := Nat.le_trans (Nat.le_max_right (pfiStrBoundT t) (U + 1)) h; omega)⟩
+  | .mem t U, _, h => Bool.or_eq_false_iff.mpr
+      ⟨pfi_hasStrVar_false_of_boundT (Nat.le_trans (Nat.le_max_left _ _) h),
+        decide_eq_false (Nat.ne_of_lt (Nat.le_trans (Nat.le_max_right (pfiStrBoundT t) (U + 1)) h))⟩
   | .const _, _, _ => rfl
   | .neg φ, _, h => pfi_hasStrVar_false_of_bound φ h
-  | .and φ ψ, _, h | .or φ ψ, _, h => by
-      dsimp only [pfiStrBound] at h; simp only [SigmaB0Form.hasStrVar, Bool.or_eq_false_iff]
-      exact ⟨pfi_hasStrVar_false_of_bound φ (Nat.le_trans (Nat.le_max_left _ _) h),
+  | .and φ ψ, _, h | .or φ ψ, _, h => Bool.or_eq_false_iff.mpr
+      ⟨pfi_hasStrVar_false_of_bound φ (Nat.le_trans (Nat.le_max_left _ _) h),
         pfi_hasStrVar_false_of_bound ψ (Nat.le_trans (Nat.le_max_right _ _) h)⟩
-  | .bAll _ b φ, _, h | .bEx _ b φ, _, h => by
-      dsimp only [pfiStrBound] at h; simp only [SigmaB0Form.hasStrVar, Bool.or_eq_false_iff]
-      exact ⟨pfi_hasStrVar_false_of_boundT (Nat.le_trans (Nat.le_max_left _ _) h),
+  | .bAll _ _ φ, _, h | .bEx _ _ φ, _, h => Bool.or_eq_false_iff.mpr
+      ⟨pfi_hasStrVar_false_of_boundT (Nat.le_trans (Nat.le_max_left _ _) h),
         pfi_hasStrVar_false_of_bound φ (Nat.le_trans (Nat.le_max_right _ _) h)⟩
 
 /-- Any string variable at or above `pfiStrBoundL Γ` is absent from every formula in `Γ`. -/
@@ -2998,8 +2943,8 @@ theorem pfi_hasStrVar_false_of_boundL :
       · exact pfi_hasStrVar_false_of_boundL (Nat.le_trans (Nat.le_max_right _ _) h) γ hmem
 
 /-- Two Booleans with equivalent truth conditions are equal. -/
-theorem pfi_bool_eq_of_iff {a b : Bool} (h : a = true ↔ b = true) : a = b := by
-  cases a <;> cases b <;> simp at h ⊢
+theorem pfi_bool_eq_of_iff {a b : Bool} (h : a = true ↔ b = true) : a = b :=
+  Bool.eq_iff_iff.mpr h
 
 /-- Cons-introduction for pointwise string freshness over an antecedent list. -/
 theorem pfi_strFresh_cons {Z : Nat} {γ₀ : SigmaB0Form} {Γ : List SigmaB0Form}
@@ -3100,7 +3045,8 @@ theorem pfi_sat_stageForm (x X W zv e j : Nat) (t : NumTerm) (φ : SigmaB0Form)
       satSigmaB0 (updateEnv ρ x e₀) (updateEnv σ X (rowOf (σ W) (t.eval ρ σ) e₀)) φ := by
     rw [pfi_sat_rowOK x X W e j t φ hjt hej, updateEnv_same, htE, pfi_sat_update_fresh_comm heφ]
   rw [hmul, show (NumTerm.len W).eval (updateEnv ρ e e₀) σ = (σ W).length from rfl, hrowE]
-  by_cases hfit : (e₀ + 1) * t.eval ρ σ ≤ (σ W).length <;> simp [hfit]
+  by_cases hfit : (e₀ + 1) * t.eval ρ σ ≤ (σ W).length <;>
+    simp only [hfit, not_true_eq_false, false_or, not_false_eq_true, true_or, true_implies, false_implies]
 
 /-- Semantic characterization of `pfiStageForm` after substituting a stage term `st` for `zv`. -/
 theorem pfi_sat_stageForm_subst (x X W zv e j : Nat) (t st : NumTerm) (φ : SigmaB0Form)
@@ -3195,9 +3141,8 @@ theorem pfi_lookup_updateTable (W X₀ X₁ y : Nat) (t Tt : NumTerm) (j k : Nat
     show ∀ r, (NumTerm.var k).eval (updateEnv (updateEnv ρ j i) k r) σ = r from
       fun r => updateEnv_same _ k r]
   refine or_congr Iff.rfl (or_congr Iff.rfl (and_congr_left fun _ => ?_))
-  by_cases hle : (ρ y + ρ y) * t.eval ρ σ ≤ i
-  · by_cases hlt : i < (ρ y + ρ y + 2) * t.eval ρ σ <;> simp [hle, hlt]
-  · simp [hle]
+  rw [Bool.and_eq_false_iff, decide_eq_false_iff_not, decide_eq_false_iff_not]
+  exact ⟨fun h ha => h.elim (absurd ha) id, fun h => if ha : _ then Or.inr (h ha) else Or.inl ha⟩
 
 /-- Row `2y + cond b 1 0` of the updated table equals `σ (cond b X₁ X₀)` whenever that row fits
 inside `Tt` and the source string has length `t`. -/
@@ -3228,7 +3173,7 @@ theorem pfi_rowOf_updateTable_written (W X₀ X₁ y : Nat) (t Tt : NumTerm) (j 
   | true =>
     dsimp only [cond] at hfit ⊢
     have hfit' : (ρ y + ρ y + 2) * t.eval ρ σ ≤ Tt.eval ρ σ := by
-      simpa only [show ρ y + ρ y + 1 + 1 = ρ y + ρ y + 2 by omega] using hfit
+      rw [Nat.add_assoc (ρ y + ρ y) 1 1] at hfit; exact hfit
     apply pfi_bool_eq_of_iff
     rw [pfi_lookup_updateTable W X₀ X₁ y t Tt j k hjt hkt hyj hyk hjk ρ σ _ (by omega)]
     exact ⟨fun h => by
@@ -3292,14 +3237,14 @@ def pindViaInd {Γ : List SigmaB0Form} (x y X : Nat) (t s : NumTerm) (φ : Sigma
     ⟨NumFresh.of_maxVar (by dsimp only [M] at hu; omega),
       NumFreshT.of_maxVar (by dsimp only [M] at hu; omega),
       NumFreshT.of_maxVar (by dsimp only [M] at hu; omega)⟩
-  have ⟨hzvφ, hzvt, _⟩ := hNF zv (by dsimp only [zv]; omega)
-  have ⟨heφ, het, _⟩ := hNF e (by dsimp only [e]; omega)
-  have ⟨_, hjt, hjs⟩ := hNF j (by dsimp only [j]; omega)
-  have ⟨_, hkt, _⟩ := hNF k (by dsimp only [k]; omega)
-  have hej : e ≠ j := by dsimp only [e, j]; omega
+  have ⟨hzvφ, hzvt, _⟩ := hNF zv (Nat.lt_succ_self M)
+  have ⟨heφ, het, _⟩ := hNF e (Nat.lt_add_of_pos_right (Nat.succ_pos 1))
+  have ⟨_, hjt, hjs⟩ := hNF j (Nat.lt_add_of_pos_right (Nat.succ_pos 2))
+  have ⟨_, hkt, _⟩ := hNF k (Nat.lt_add_of_pos_right (Nat.succ_pos 3))
+  have hej : e ≠ j := Nat.ne_of_lt (Nat.lt_succ_self e)
   have hyj : y ≠ j := by dsimp only [j, M]; omega
   have hyk : y ≠ k := by dsimp only [k, M]; omega
-  have hjk : j ≠ k := by dsimp only [j, k]; omega
+  have hjk : j ≠ k := Nat.ne_of_lt (Nat.lt_succ_self j)
   have hStrF : ∀ Z, B ≤ Z →
       StrFresh Z φ ∧ StrFreshT Z t ∧ StrFreshT Z s ∧ StrFreshT Z Tt ∧
         ∀ γ ∈ Γ, StrFresh Z γ := fun Z hZ =>
@@ -3319,10 +3264,10 @@ def pindViaInd {Γ : List SigmaB0Form} (x y X : Nat) (t s : NumTerm) (φ : Sigma
     show (satSigmaB0 ρ (updateEnv σ Z w) ω || !satSigmaB0 ρ (updateEnv σ Z w) rowY) = _
     rw [hωZ, pfi_strFresh_rowOK hjt hyj (Nat.ne_of_lt hZ) ht (Or.inr hφ)]; rfl
   have ⟨hWφ, hWt, hWs, hWTt, hWΓ⟩ := hStrF W (Nat.le_refl B)
-  have ⟨hX₀φ, hX₀t, _, hX₀Tt, _⟩ := hStrF X₀ (by dsimp only [X₀]; omega)
-  have ⟨hX₁φ, hX₁t, _, hX₁Tt, _⟩ := hStrF X₁ (by dsimp only [X₁]; omega)
-  have ⟨hX₀β, _, _⟩ := hStrAux X₀ (by dsimp only [W, X₀]; omega)
-  have ⟨hX₁β, _, _⟩ := hStrAux X₁ (by dsimp only [W, X₁]; omega)
+  have ⟨hX₀φ, hX₀t, _, hX₀Tt, _⟩ := hStrF X₀ (Nat.le_succ B)
+  have ⟨hX₁φ, hX₁t, _, hX₁Tt, _⟩ := hStrF X₁ (Nat.le_add_right B 2)
+  have ⟨hX₀β, _, _⟩ := hStrAux X₀ (Nat.lt_succ_self B)
+  have ⟨hX₁β, _, _⟩ := hStrAux X₁ (Nat.lt_add_of_pos_right (Nat.succ_pos 1))
   have hXTt : StrFreshT X Tt := StrFreshT.mul (StrFreshT.add hf.hsX fun _ _ _ => rfl) hf.htX
   have hXβ : StrFresh X β := pfi_strFresh_stageForm heφ het hjt hej hWX hf.htX (Or.inl rfl)
   have hBase : V12Proof Γ [.ex W Tt (β.substNum zv .zero)] := by
@@ -3364,7 +3309,7 @@ def pindViaInd {Γ : List SigmaB0Form} (x y X : Nat) (t s : NumTerm) (φ : Sigma
         rw [pfi_sat_rowOK x X W y j t φ hjt hyj, rowDef_eval W y j t ρ σ hjt hyj,
           satSigmaB0_substNum]; rfl
       rw [hω, pfi_strFresh_rowOK hjt hyj hWX hf.htX (Or.inl rfl) ρ σ _]
-      cases satSigmaB0 ρ σ rowY <;> simp
+      cases satSigmaB0 ρ σ rowY <;> first | exact Or.inl rfl | exact Or.inr rfl
     · refine SOProof.caseSplit ω ?_ ?_
       · let Γpos := ω :: SigmaB0Form.eq (.len X) t :: cutMat.substStr X (strVarDef X) :: Γstep
         have hSub1 : ∀ γ ∈ SigmaB0Form.eq (.len X) t :: ω :: Γ, γ ∈ Γpos := fun γ hγ => by
@@ -3474,7 +3419,7 @@ def pindViaInd {Γ : List SigmaB0Form} (x y X : Nat) (t s : NumTerm) (φ : Sigma
   refine SOProof.exI X (pfiRowDefTerm W j s t) (φ.substNum x s) [] fun ρ σ hΓ => ?_
   have hβs := (pfi_sat_stageForm_subst x X W zv e j t s φ hzvφ hzvt heφ het hjt hej ρ σ).mp
     (by have h := hΓ _ (List.mem_cons_of_mem _ List.mem_cons_self)
-        rwa [sat_substStr_var, updateEnv_self] at h)
+        rw [sat_substStr_var, updateEnv_self] at h; exact h)
   rw [pfi_rowDefTerm_eval W j s t ρ σ hjs hjt, satSigmaB0_substNum, hf.hsX]
   by_cases hs0 : s.eval ρ σ = 0
   · rw [hs0]; exact hβs.1
