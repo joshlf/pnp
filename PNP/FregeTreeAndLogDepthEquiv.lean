@@ -348,9 +348,12 @@ private theorem balChain_bounds : ∀ (b base : Nat) (ps : List (Nat × Nat × B
       max (x.2.2.1.bSize + 2) (x.2.2.2.bSize + 2) ≤ 3 * 32 ^ m + 1) →
     ∀ p, balChain b base ps = some p →
       max p.1.bDepth p.2.bDepth ≤ 10 * b - 2 ∧
-      max (p.1.bSize + 2) (p.2.bSize + 2) ≤ 24 * 32 ^ (b - 1)
-  | 0, _, _, _, _ => fun _ hp => by cases hp
-  | b + 1, base, ps, hrange, hitem => by
+      max (p.1.bSize + 2) (p.2.bSize + 2) ≤ 24 * 32 ^ (b - 1) := by
+  intro b
+  induction b with
+  | zero => intro _ _ _ _ _ hp; cases hp
+  | succ b ih =>
+      intro base ps hrange hitem
       dsimp only [balChain]
       let mid := base + 2 ^ b
       let upper := ps.filter fun x => decide (mid ≤ x.2.1)
@@ -367,9 +370,9 @@ private theorem balChain_bounds : ∀ (b base : Nat) (ps : List (Nat × Nat × B
         have hmem := (List.mem_filter.mp hx).1
         have hflt := of_decide_eq_true (List.mem_filter.mp hx).2
         have hr := hrange x hmem; dsimp only [mid] at hflt; omega
-      have hU := balChain_bounds b mid upper hU_rng
+      have hU := ih mid upper hU_rng
         (fun m x hx => hitem m x (List.mem_filter.mp hx).1)
-      have hL := balChain_bounds b base lower hL_rng
+      have hL := ih base lower hL_rng
         (fun m x hx => hitem m x (List.mem_filter.mp hx).1)
       have hC : ∀ p, (cross.map fun x => x.2.2) = some p →
           max p.1.bDepth p.2.bDepth ≤ 10 * b + 1 ∧
@@ -384,7 +387,6 @@ private theorem balChain_bounds : ∀ (b base : Nat) (ps : List (Nat × Nat × B
             exact hitem b x hmem (by omega)
       cases b with
       | zero =>
-          -- `u = none`, `l = none` since `balChain 0 = none`!
           have hu0 : balChain 0 mid upper = none := rfl
           have hl0 : balChain 0 base lower = none := rfl
           rw [hu0, hl0]
@@ -583,33 +585,22 @@ private theorem dagOptApplyComp_bounds (o₁ o₂ : Option (BForm × BForm)) (x 
             have hD1 : x.bDepth ≤ D := Nat.le_max_left _ _
             have hD2 : D₁ ≤ D := Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _)
             have hD3 : D₂ ≤ D := Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)
-            have hp1_d : p₁.1.bDepth ≤ D ∧ p₁.2.bDepth ≤ D := Nat.max_le.mp (Nat.le_trans hb1.1 hD2)
-            have hp2_d : p₂.1.bDepth ≤ D ∧ p₂.2.bDepth ≤ D := Nat.max_le.mp (Nat.le_trans hb2.1 hD3)
-            have hc2 : (tfIteCompose x p₁.1 p₁.2 p₂.1 p₂.2).treeMaxDepth ≤ D + 36 := by
-              have hmx : max x.bDepth
-                  (max (max p₁.1.bDepth p₁.2.bDepth) (max p₂.1.bDepth p₂.2.bDepth)) ≤ D :=
-                Nat.max_le.mpr ⟨hD1, Nat.max_le.mpr ⟨Nat.max_le.mpr hp1_d, Nat.max_le.mpr hp2_d⟩⟩
-              exact Nat.le_trans hc.2 (Nat.add_le_add_right hmx 36)
-            have hd2 : (iteForm (iteForm x p₂.1 p₂.2) p₁.1 p₁.2).bDepth ≤ D + 6 := by
-              have h1' : (iteForm x p₂.1 p₂.2).bDepth ≤ D + 3 :=
-                Nat.le_trans d1 (Nat.add_le_add_right
-                  (Nat.max_le.mpr ⟨hD1, Nat.max_le.mpr hp2_d⟩) 3)
-              exact Nat.le_trans d2 (Nat.add_le_add_right
-                (Nat.max_le.mpr ⟨h1', Nat.le_trans (Nat.max_le.mpr hp1_d) (by omega)⟩) 3)
-            have hd5 : (iteForm x (iteForm p₂.1 p₁.1 p₁.2) (iteForm p₂.2 p₁.1 p₁.2)).bDepth ≤
-                D + 6 := by
-              have h3 : (iteForm p₂.1 p₁.1 p₁.2).bDepth ≤ D + 3 :=
-                Nat.le_trans d3 (Nat.add_le_add_right
-                  (Nat.max_le.mpr ⟨hp2_d.1, Nat.max_le.mpr hp1_d⟩) 3)
-              have h4 : (iteForm p₂.2 p₁.1 p₁.2).bDepth ≤ D + 3 :=
-                Nat.le_trans d4 (Nat.add_le_add_right
-                  (Nat.max_le.mpr ⟨hp2_d.2, Nat.max_le.mpr hp1_d⟩) 3)
-              have h34 : max x.bDepth
-                  (max (iteForm p₂.1 p₁.1 p₁.2).bDepth (iteForm p₂.2 p₁.1 p₁.2).bDepth) ≤ D + 3 :=
-                Nat.max_le.mpr ⟨Nat.le_trans hD1 (by omega), Nat.max_le.mpr ⟨h3, h4⟩⟩
-              exact Nat.le_trans d5 (Nat.add_le_add_right h34 3)
+            have p1d := Nat.max_le.mp (Nat.le_trans hb1.1 hD2)
+            have p2d := Nat.max_le.mp (Nat.le_trans hb2.1 hD3)
+            have hc2 : (tfIteCompose x p₁.1 p₁.2 p₂.1 p₂.2).treeMaxDepth ≤ D + 36 :=
+              Nat.le_trans hc.2 (Nat.add_le_add_right
+                (Nat.max_le.mpr ⟨hD1, Nat.max_le.mpr ⟨Nat.max_le.mpr p1d, Nat.max_le.mpr p2d⟩⟩) 36)
+            have hd2 : (iteForm (iteForm x p₂.1 p₂.2) p₁.1 p₁.2).bDepth ≤ D + 6 :=
+              Nat.le_trans d2 (Nat.add_le_add_right (Nat.max_le.mpr
+                ⟨Nat.le_trans d1 (Nat.add_le_add_right (Nat.max_le.mpr ⟨hD1, Nat.max_le.mpr p2d⟩) 3),
+                 Nat.le_trans (Nat.max_le.mpr p1d) (Nat.le_add_right D 3)⟩) 3)
+            have h3 := Nat.le_trans d3 (Nat.add_le_add_right (Nat.max_le.mpr ⟨p2d.1, Nat.max_le.mpr p1d⟩) 3)
+            have h4 := Nat.le_trans d4 (Nat.add_le_add_right (Nat.max_le.mpr ⟨p2d.2, Nat.max_le.mpr p1d⟩) 3)
+            have hd5 : (iteForm x (iteForm p₂.1 p₁.1 p₁.2) (iteForm p₂.2 p₁.1 p₁.2)).bDepth ≤ D + 6 :=
+              Nat.le_trans d5 (Nat.add_le_add_right
+                (Nat.max_le.mpr ⟨Nat.le_trans hD1 (Nat.le_add_right D 3), Nat.max_le.mpr ⟨h3, h4⟩⟩) 3)
             exact Nat.le_trans hdy (Nat.max_le.mpr ⟨hc2,
-              (Nat.add_le_add_right (Nat.max_le.mpr ⟨hd2, hd5⟩) 7).trans (by omega)⟩)
+              Nat.le_trans (Nat.add_le_add_right (Nat.max_le.mpr ⟨hd2, hd5⟩) 7) (by omega)⟩)
 
 /-- Helper: `balChain b base [] = none`. -/
 private theorem balChain_nil : ∀ (b base : Nat), balChain b base [] = none
@@ -771,6 +762,73 @@ private theorem optApply_bounds (o : Option (BForm × BForm)) (x : BForm) {D S :
 /-- Helper: distributing `+ c` across `max a b`. -/
 private theorem nat_max_add_right (a b c : Nat) : max a b + c = max (a + c) (b + c) := by omega
 
+private theorem nat_add_max_right (c a b : Nat) : c + max a b = max (c + a) (c + b) := by omega
+
+private theorem c3_fx {f X X4 p32 p256 : Nat} (hx : X ≤ X4) (h32 : p32 ≤ p256) (h1 : 1 ≤ p256)
+    (hf : f ≤ 2 * X + 2 * (165 * p32) + 4) : f ≤ 2 * X4 + 334 * p256 := by omega
+
+private theorem c3_fy {f Y X4 p32 p256 : Nat} (hy : Y ≤ 2 * X4 + 116 * p256) (h32 : p32 ≤ p256)
+    (h1 : 1 ≤ p256) (hf : f ≤ 2 * Y + 2 * (24 * p32) + 4) : f ≤ 4 * X4 + 284 * p256 := by omega
+
+private theorem c3_pa {pa X X4 p32 p256 : Nat} (hx : X ≤ X4) (h32 : p32 ≤ p256) (h1 : 1 ≤ p256)
+    (h : pa ≤ 1005000 * (X + 2 * (24 * p32) + 2 * (56 * p32)) + 2005000) :
+    pa ≤ 10 ^ 8 * X4 + 2 * 10 ^ 8 * p256 := by omega
+
+private theorem c3_pc {pc0 pc0' pc f3 f4 e1 e2 r1 r2 X4 p256 : Nat} (h1 : 1 ≤ p256)
+    (hpc0 : pc0 ≤ 10 ^ 8 * X4 + 2 * 10 ^ 8 * p256) (hf3 : f3 ≤ 4 * X4 + 284 * p256)
+    (hf4 : f4 ≤ 2 * X4 + 334 * p256) (he1 : e1 ≤ 3 * p256) (he2 : e2 ≤ 3 * p256)
+    (hr1 : r1 ≤ 70 * e1 + 60) (hr2 : r2 ≤ 70 * e2 + 60) (hc0 : pc0' ≤ pc0 + 160 * (f4 + f3) + 260)
+    (hc : pc ≤ 2 * pc0' + r1 + r2 + 800000 * (f3 + f4 + e1 + e1 + e2 + e2) + 1500000) :
+    pc ≤ 5 * 10 ^ 8 * X4 + 3 * 10 ^ 9 * p256 := by
+  have hc0' : pc0' ≤ 2 * 10 ^ 8 * X4 + 3 * 10 ^ 8 * p256 := by clear hr1 hr2 hc he1 he2; omega
+  clear hpc0 hc0; omega
+
+private theorem c3_fin {t1 t2 pa pb pc f1 f2 p3 p4 X4 p256 : Nat} (h1 : 1 ≤ p256)
+    (hpa : pa ≤ 10 ^ 8 * X4 + 2 * 10 ^ 8 * p256) (hpb : pb ≤ 2 * 10 ^ 9 * X4 + 117 * 10 ^ 9 * p256)
+    (hpc : pc ≤ 5 * 10 ^ 8 * X4 + 3 * 10 ^ 9 * p256) (hf1 : f1 ≤ 2 * X4 + 334 * p256)
+    (hf2 : f2 ≤ 4 * X4 + 284 * p256) (hp3 : p3 ≤ 8 * X4 + 578 * p256) (hp4 : p4 ≤ 4 * X4 + 678 * p256)
+    (ht1 : t1 ≤ pa + pb + 5100 * (f1 + f2 + p3) + 8100)
+    (ht2 : t2 ≤ t1 + pc + 5100 * (f1 + p3 + p4) + 8100) :
+    t2 ≤ 10 ^ 9 * (4 * X4 + 256 * p256) := by
+  have ht1' : t1 ≤ 3 * 10 ^ 9 * X4 + 13 * 10 ^ 10 * p256 := by clear ht2 hp4 hpc; omega
+  clear ht1 hpa hpb hf2; omega
+
+private theorem c3_px {p f e1 e2 c d X4 p256 : Nat} (h1 : 1 ≤ p256)
+    (hp : p = 2 * f + e1 + e2 + 4) (hf : f ≤ c * X4 + d * p256)
+    (he1 : e1 ≤ 3 * p256) (he2 : e2 ≤ 3 * p256) :
+    p ≤ 2 * c * X4 + (2 * d + 10) * p256 := by
+  rw [Nat.add_mul, Nat.mul_assoc 2 c X4, Nat.mul_assoc 2 d p256]; omega
+
+private theorem c3_pb {pb b4Y X4 p256 : Nat} (hb : b4Y ≤ 2 * X4 + 116 * p256)
+    (hpb : pb ≤ 10 ^ 9 * (b4Y + p256)) : pb ≤ 2 * 10 ^ 9 * X4 + 117 * 10 ^ 9 * p256 := by omega
+
+private theorem chainCons_c3_sz {X X4 Y b4Y p32 p256 e1 e2 f1 f2 f3 f4 p3 p4 pa pb pc0 pc0' pc r1 r2 t1 t2 : Nat}
+    (hx : X ≤ X4) (h32 : p32 ≤ p256) (hpos256 : 1 ≤ p256)
+    (hy : Y ≤ 2 * X4 + 116 * p256) (hb4y : b4Y ≤ 2 * X4 + 116 * p256)
+    (he1 : e1 ≤ 3 * p32) (he2 : e2 ≤ 3 * p32)
+    (hf1 : f1 ≤ 2 * X + 2 * (165 * p32) + 4) (hf2 : f2 ≤ 2 * Y + 2 * (24 * p32) + 4)
+    (hf3 : f3 ≤ 2 * Y + 2 * (24 * p32) + 4) (hf4 : f4 ≤ 2 * X + 2 * (165 * p32) + 4)
+    (hp3 : p3 = 2 * f3 + e1 + e2 + 4) (hp4 : p4 = 2 * f4 + e1 + e2 + 4)
+    (hpa : pa ≤ 1005000 * (X + 2 * (24 * p32) + 2 * (56 * p32)) + 2005000)
+    (hpb : pb ≤ 10 ^ 9 * (b4Y + p256))
+    (hpc0 : pc0 ≤ 1005000 * (X + 2 * (24 * p32) + 2 * (56 * p32)) + 2005000)
+    (hc0 : pc0' ≤ pc0 + 160 * (f4 + f3) + 260)
+    (hc : pc ≤ 2 * pc0' + r1 + r2 + 800000 * (f3 + f4 + e1 + e1 + e2 + e2) + 1500000)
+    (hr1 : r1 ≤ 70 * e1 + 60) (hr2 : r2 ≤ 70 * e2 + 60)
+    (ht1 : t1 ≤ pa + pb + 5100 * (f1 + f2 + p3) + 8100)
+    (ht2 : t2 ≤ t1 + pc + 5100 * (f1 + p3 + p4) + 8100) :
+    t2 ≤ 10 ^ 9 * (4 * X4 + 256 * p256) := by
+  have he1' := Nat.le_trans he1 (Nat.mul_le_mul_left 3 h32)
+  have he2' := Nat.le_trans he2 (Nat.mul_le_mul_left 3 h32)
+  have hf1' := c3_fx hx h32 hpos256 hf1; have hf4' := c3_fx hx h32 hpos256 hf4
+  have hf2' := c3_fy hy h32 hpos256 hf2; have hf3' := c3_fy hy h32 hpos256 hf3
+  exact c3_fin hpos256 (c3_pa hx h32 hpos256 hpa) (c3_pb hb4y hpb)
+    (c3_pc hpos256 (c3_pa hx h32 hpos256 hpc0) hf3' hf4' he1' he2' hr1 hr2 hc0 hc)
+    hf1' hf2' (c3_px hpos256 hp3 hf3' he1' he2') (c3_px hpos256 hp4 hf4' he1' he2') ht1 ht2
+
+private theorem add_m50 {a k M : Nat} (ha : a ≤ M - 50) (hk : k ≤ 50) (hM : 50 ≤ M) :
+    a + k ≤ M := by omega
+
 /-- Size and depth bounds for `dagBalChainCons`. -/
 private theorem dagBalChainCons_bounds :
     ∀ (b base : Nat) (e : Nat × Nat × BForm × BForm) (ps : List (Nat × Nat × BForm × BForm))
@@ -783,9 +841,12 @@ private theorem dagBalChainCons_bounds :
       (dagBalChainCons b base e ps hlo hlt hhi hps x).dagSize ≤
         10 ^ 9 * (4 ^ b * x.bSize + 256 ^ b) ∧
       (dagBalChainCons b base e ps hlo hlt hhi hps x).dagMaxDepth ≤
-        max (x.bDepth + 3 * b) (13 * b) + 70
-  | 0, _, _, _, hlo, hlt, hhi, _, _, _ => absurd hhi (by omega)
-  | b + 1, base, e, ps, hlo, hlt, hhi, hps, hitem, x => by
+        max (x.bDepth + 3 * b) (13 * b) + 70 := by
+  intro b
+  induction b with
+  | zero => intro _ _ _ _ _ hhi _ _ _; exact absurd hhi (by omega)
+  | succ b ih =>
+      intro base e ps hlo hlt hhi hps hitem x
       dsimp only [dagBalChainCons]
       let mid := base + 2 ^ b
       have he_item := hitem b e (List.mem_cons_self ..) (by omega)
@@ -801,7 +862,7 @@ private theorem dagBalChainCons_bounds :
       split
       · rename_i h1
         rw [dagProofCast_size, dagProofCast_depth]
-        have ih := dagBalChainCons_bounds b base e ps hlo hlt h1 hps hitem x
+        have ih := ih base e ps hlo hlt h1 hps hitem x
         constructor
         · have hle : 4 ^ b * x.bSize ≤ 4 ^ (b + 1) * x.bSize :=
             Nat.mul_le_mul_right x.bSize (by omega)
@@ -895,7 +956,7 @@ private theorem dagBalChainCons_bounds :
           have hy_sz : y.bSize ≤ 2 * x.bSize + 112 * 32 ^ b + 4 := by dsimp only [y]; omega
           have hy_d : y.bDepth ≤ max x.bDepth (10 * b + 4) + 3 := hy_b.2
           have hpA := dagOptApplyComp_bounds (balChain b mid (e :: upper_old)) rest x hUnew_simp hRest_simp
-          have hpB := dagBalChainCons_bounds b mid e upper_old (by omega) hlt hhi' hU_ps hU_item y
+          have hpB := ih mid e upper_old (by omega) hlt hhi' hU_ps hU_item y
           have hpC0_raw := dagOptApplyComp_bounds (balChain b mid upper_old) rest x hUold_simp hRest_simp
           have hF1_b := optApply_bounds (optComp (balChain b mid (e :: upper_old)) rest) x
             (fun p hp => by
@@ -911,10 +972,8 @@ private theorem dagBalChainCons_bounds :
               have h32m : 32 ^ (b - 1) ≤ 32 ^ b := Nat.pow_le_pow_right (by omega) (by omega)
               exact ⟨show max p.1.bDepth p.2.bDepth ≤ 10 * b + 7 by omega,
                      show max p.1.bSize p.2.bSize ≤ 165 * 32 ^ b by omega⟩)
-          have hF1_sz := hF1_b.1; have hF1_d := hF1_b.2
-          have hF2_sz := hF2_b.1; have hF2_d := hF2_b.2
-          have hF3_sz := hF3_b.1; have hF3_d := hF3_b.2
-          have hF4_sz := hF4_b.1; have hF4_d := hF4_b.2
+          have hF1_sz := hF1_b.1; have hF1_d := hF1_b.2; have hF2_sz := hF2_b.1; have hF2_d := hF2_b.2
+          have hF3_sz := hF3_b.1; have hF3_d := hF3_b.2; have hF4_sz := hF4_b.1; have hF4_d := hF4_b.2
           have hP3_sz := bSize_iteForm (optApply (balChain b mid upper_old) y) e.2.2.1 e.2.2.2
           have hP4_sz := bSize_iteForm (optApply (optComp (balChain b mid upper_old) rest) x) e.2.2.1 e.2.2.2
           have hP3_d := bDepth_iteForm_le (optApply (balChain b mid upper_old) y) e.2.2.1 e.2.2.2
@@ -925,59 +984,26 @@ private theorem dagBalChainCons_bounds :
           let pC := dagCongIteBal pC0 (dagIffRefl e.2.2.1) (dagIffRefl e.2.2.2)
           constructor
           · have hpA1 := hpA.1; have hpB1 := hpB.1; have hpC01 := hpC0_raw.1
-            clear hpA hpB hpC0_raw hF1_b hF2_b hF3_b hF4_b hP3_d hP4_d hy_b hy_d hF1_d hF2_d hF3_d hF4_d
             have hsz_C0 := dagIffSymm_size (dagOptApplyComp (balChain b mid upper_old) rest x)
             have hsz_C := (dagCongIteBal_bounds pC0 (dagIffRefl e.2.2.1) (dagIffRefl e.2.2.2)).1
             have hsz_r1 := dagIffRefl_size e.2.2.1; have hsz_r2 := dagIffRefl_size e.2.2.2
-            have hsz_t1 := dagIffTrans_size pA pB
-            have hsz_t2 := dagIffTrans_size (dagIffTrans pA pB) pC
+            have hsz_t1 := dagIffTrans_size pA pB; have hsz_t2 := dagIffTrans_size (dagIffTrans pA pB) pC
             dsimp only [y] at hy_sz hF2_sz hF3_sz hP3_sz
-            have hP3_eq : (pairApply e.2.2 (optApply (balChain b mid upper_old) y)).bSize =
-                (iteForm (optApply (balChain b mid upper_old) (optApply rest x))
-                  e.2.2.1 e.2.2.2).bSize := rfl
             have h4_le_256 : 4 ^ b ≤ 256 ^ b := Nat.pow_le_pow_left (by omega) b
             have hmul_y : 4 ^ b * (optApply rest x).bSize ≤ 2 * (4 ^ b * x.bSize) + 116 * 256 ^ b := by
               have h1 := Nat.mul_le_mul_left (4 ^ b) hy_sz
-              rw [Nat.mul_add, Nat.mul_add, Nat.mul_left_comm (4 ^ b) 2,
-                Nat.mul_left_comm (4 ^ b) 112] at h1
+              rw [Nat.mul_add, Nat.mul_add, Nat.mul_left_comm (4 ^ b) 2, Nat.mul_left_comm (4 ^ b) 112] at h1
               omega
-            have hx_le : x.bSize ≤ 4 ^ b * x.bSize := Nat.le_mul_of_pos_left x.bSize hpos4
-            have hpA_sz : pA.dagSize ≤ 10 ^ 8 * (4 ^ b * x.bSize) + 2 * 10 ^ 8 * 256 ^ b := by
-              change (dagOptApplyComp (balChain b mid (e :: upper_old)) rest x).dagSize ≤ _
-              omega
-            have hpB_sz : pB.dagSize ≤ 2 * 10 ^ 9 * (4 ^ b * x.bSize) + 117 * 10 ^ 9 * 256 ^ b := by
-              have h4y : 4 ^ b * y.bSize = 4 ^ b * (optApply rest x).bSize := rfl
-              change (dagBalChainCons b mid e upper_old (by omega) hlt hhi' hU_ps y).dagSize ≤ _
-              omega
-            have hpC0_sz : pC0.dagSize ≤ 2 * 10 ^ 8 * (4 ^ b * x.bSize) + 3 * 10 ^ 8 * 256 ^ b := by
-              change (dagIffSymm (dagOptApplyComp (balChain b mid upper_old) rest x)).dagSize ≤ _
-              omega
-            have he1 : e.2.2.1.bSize ≤ 3 * 32 ^ b := by
-              have := (Nat.max_le.mp he_item.2).1; omega
-            have he2 : e.2.2.2.bSize ≤ 3 * 32 ^ b := by
-              have := (Nat.max_le.mp he_item.2).2; omega
-            have hF_all : (optApply (optComp (balChain b mid (e :: upper_old)) rest) x).bSize +
-                (optApply (balChain b mid (e :: upper_old)) (optApply rest x)).bSize +
-                (optApply (balChain b mid upper_old) (optApply rest x)).bSize +
-                (optApply (optComp (balChain b mid upper_old) rest) x).bSize +
-                (iteForm (optApply (balChain b mid upper_old) (optApply rest x))
-                  e.2.2.1 e.2.2.2).bSize +
-                (iteForm (optApply (optComp (balChain b mid upper_old) rest) x)
-                  e.2.2.1 e.2.2.2).bSize ≤
-                25 * (4 ^ b * x.bSize) + 2500 * 256 ^ b := by
-              omega
-            have hpC_sz : pC.dagSize ≤ 5 * 10 ^ 8 * (4 ^ b * x.bSize) + 3 * 10 ^ 9 * 256 ^ b := by
-              change (dagCongIteBal pC0 (dagIffRefl e.2.2.1) (dagIffRefl e.2.2.2)).dagSize ≤ _
-              omega
-            have htot : (dagIffTrans (dagIffTrans pA pB) pC).dagSize ≤
-                10 ^ 9 * (4 * (4 ^ b * x.bSize) + 256 * 256 ^ b) := by
-              have ht1' : (dagIffTrans pA pB).dagSize ≤
-                  25 * 10 ^ 8 * (4 ^ b * x.bSize) + 120 * 10 ^ 9 * 256 ^ b := by omega
-              have hsum : (dagIffTrans pA pB).dagSize + pC.dagSize ≤
-                  3 * 10 ^ 9 * (4 ^ b * x.bSize) + 125 * 10 ^ 9 * 256 ^ b :=
-                Nat.le_trans (Nat.add_le_add ht1' hpC_sz) (by omega)
-              exact Nat.le_trans hsz_t2
-                (Nat.le_trans (Nat.add_le_add_right (Nat.add_le_add_right hsum _) _) (by omega))
+            have hmul_y' : 4 ^ b * y.bSize ≤ 2 * (4 ^ b * x.bSize) + 116 * 256 ^ b := hmul_y
+            have he12 := Nat.max_le.mp he_item.2
+            have he1_le : e.2.2.1.bSize ≤ 3 * 32 ^ b :=
+              Nat.le_of_add_le_add_right (he12.1.trans (Nat.le_succ _))
+            have he2_le : e.2.2.2.bSize ≤ 3 * 32 ^ b :=
+              Nat.le_of_add_le_add_right (he12.2.trans (Nat.le_succ _))
+            have htot := chainCons_c3_sz (Nat.le_mul_of_pos_left x.bSize hpos4) h32_le_256 hpos256
+              (Nat.le_trans (Nat.le_mul_of_pos_left _ hpos4) hmul_y) hmul_y' he1_le he2_le
+              hF1_sz hF2_sz hF3_sz hF4_sz hP3_sz hP4_sz
+              hpA1 hpB1 hpC01 hsz_C0 hsz_C hsz_r1 hsz_r2 hsz_t1 hsz_t2
             rw [hpow4, hpow256, Nat.mul_assoc]; exact htot
           · have hpA2 := hpA.2; have hpB2 := hpB.2; have hpC02 := hpC0_raw.2
             have hd_C0 := dagIffSymm_depth (dagOptApplyComp (balChain b mid upper_old) rest x)
@@ -986,135 +1012,79 @@ private theorem dagBalChainCons_bounds :
             have hd_t1 := dagIffTrans_depth pA pB
             have hd_t2 := dagIffTrans_depth (dagIffTrans pA pB) pC
             let M := max (x.bDepth + 3 * (b + 1)) (13 * (b + 1)) + 70
+            have hM70 : 70 ≤ M := Nat.le_add_left 70 _
             have hMx : x.bDepth + 3 * b + 3 ≤ M - 70 := by
-              have h1 : x.bDepth + 3 * (b + 1) ≤ max (x.bDepth + 3 * (b + 1)) (13 * (b + 1)) :=
-                Nat.le_max_left _ _
+              have h1 := Nat.le_max_left (x.bDepth + 3 * (b + 1)) (13 * (b + 1))
               dsimp only [M]; rw [Nat.add_sub_cancel]; exact h1
             have hMb : 13 * b + 13 ≤ M - 70 := by
-              have h1 : 13 * (b + 1) ≤ max (x.bDepth + 3 * (b + 1)) (13 * (b + 1)) :=
-                Nat.le_max_right _ _
+              have h1 := Nat.le_max_right (x.bDepth + 3 * (b + 1)) (13 * (b + 1))
               dsimp only [M]; rw [Nat.add_sub_cancel]; exact h1
-            have hM70 : 70 ≤ M := Nat.le_add_left 70 _
-            have hM_sub : M - 70 + 70 = M := Nat.sub_add_cancel hM70
-            have hM50 : M - 70 + 20 ≤ M - 50 := Nat.le_sub_of_add_le (by rw [Nat.add_assoc]; exact Nat.le_of_eq hM_sub)
-            have hx_le_Mx : x.bDepth ≤ M - 70 :=
-              Nat.le_trans (Nat.le_add_right x.bDepth (3 * b))
-                (Nat.le_trans (Nat.le_add_right _ 3) hMx)
-            have hx_M : x.bDepth + 10 ≤ M - 50 :=
-              Nat.le_trans (Nat.add_le_add_right hx_le_Mx 10)
-                (Nat.le_trans (Nat.add_le_add_left (by decide : 10 ≤ 20) _) hM50)
-            have hb10_M : 10 * b + 10 ≤ M - 50 :=
-              Nat.le_trans (Nat.le_trans (show 10 * b + 10 ≤ 13 * b + 13 by
-                have := Nat.mul_le_mul_right b (by decide : 10 ≤ 13); exact Nat.add_le_add this (by decide)) hMb)
-                (Nat.le_trans (Nat.le_add_right _ 20) hM50)
+            have h50M : 50 ≤ M := by omega
+            have hM50 : M - 70 + 20 ≤ M - 50 := by omega
+            have hx_M : x.bDepth + 10 ≤ M - 50 := by omega
+            have hb10_M : 10 * b + 10 ≤ M - 50 := by omega
             have he1d : e.2.2.1.bDepth ≤ 10 * b + 1 := (Nat.max_le.mp he_item.1).1
             have he2d : e.2.2.2.bDepth ≤ 10 * b + 1 := (Nat.max_le.mp he_item.1).2
             have hy_x : y.bDepth + 3 * b ≤ M - 70 := by
-              have h1 : y.bDepth ≤ max (x.bDepth + 3) (10 * b + 7) :=
-                Nat.le_trans hy_d (Nat.le_of_eq (nat_max_add_right x.bDepth (10 * b + 4) 3))
+              have h1 := Nat.le_trans hy_d (Nat.le_of_eq (nat_max_add_right x.bDepth (10 * b + 4) 3))
               have h2 : max (x.bDepth + 3) (10 * b + 7) + 3 * b ≤ M - 70 := by
                 rw [nat_max_add_right]
-                refine Nat.max_le.mpr ⟨?_, ?_⟩
-                · rw [Nat.add_right_comm]; exact hMx
-                · have : 10 * b + 7 + 3 * b = 13 * b + 7 := by
-                    rw [Nat.add_right_comm, ← Nat.add_mul]
-                  rw [this]
-                  exact Nat.le_trans (Nat.add_le_add_left (by decide : 7 ≤ 13) _) hMb
+                exact Nat.max_le.mpr ⟨by omega, by omega⟩
               exact Nat.le_trans (Nat.add_le_add_right h1 _) h2
-            have hy_M : y.bDepth + 3 ≤ M - 50 :=
-              Nat.le_trans (Nat.add_le_add_right (Nat.le_trans (Nat.le_add_right _ _) hy_x) 3)
-                (Nat.le_trans (Nat.add_le_add_left (by decide : 3 ≤ 20) _) hM50)
-            have hF1_d' : (optApply (optComp (balChain b mid (e :: upper_old)) rest) x).bDepth ≤
-                M - 50 := by
-              refine Nat.le_trans hF1_d ?_
-              rw [nat_max_add_right]
-              exact Nat.max_le.mpr ⟨Nat.le_trans (Nat.add_le_add_left (by decide : 3 ≤ 10) _) hx_M,
-                hb10_M⟩
-            have hF2_d' : (optApply (balChain b mid (e :: upper_old)) y).bDepth ≤ M - 50 := by
-              refine Nat.le_trans hF2_d ?_
-              rw [nat_max_add_right]
-              exact Nat.max_le.mpr ⟨hy_M,
-                Nat.le_trans (Nat.add_le_add_left (by decide : 3 ≤ 10) _) hb10_M⟩
-            have hF3_d' : (optApply (balChain b mid upper_old) y).bDepth ≤ M - 50 := by
-              refine Nat.le_trans hF3_d ?_
-              rw [nat_max_add_right]
-              exact Nat.max_le.mpr ⟨hy_M,
-                Nat.le_trans (Nat.add_le_add_left (by decide : 3 ≤ 10) _) hb10_M⟩
-            have hF4_d' : (optApply (optComp (balChain b mid upper_old) rest) x).bDepth ≤ M - 50 := by
-              refine Nat.le_trans hF4_d ?_
-              rw [nat_max_add_right]
-              exact Nat.max_le.mpr ⟨Nat.le_trans (Nat.add_le_add_left (by decide : 3 ≤ 10) _) hx_M,
-                hb10_M⟩
-            have he1_M : e.2.2.1.bDepth ≤ M - 50 :=
-              Nat.le_trans he1d (Nat.le_trans (Nat.add_le_add_left (by decide : 1 ≤ 10) _) hb10_M)
-            have he2_M : e.2.2.2.bDepth ≤ M - 50 :=
-              Nat.le_trans he2d (Nat.le_trans (Nat.add_le_add_left (by decide : 1 ≤ 10) _) hb10_M)
-            have hM50_add : M - 50 + 50 = M := Nat.sub_add_cancel (Nat.le_trans (by decide : 50 ≤ 70) hM70)
-            have hM50_19 : M - 50 + 3 + 16 ≤ M := by
-              rw [Nat.add_assoc]
-              exact Nat.le_trans (Nat.add_le_add_left (by decide : 3 + 16 ≤ 50) _)
-                (Nat.le_of_eq hM50_add)
-            have hP3_d' : (pairApply e.2.2 (optApply (balChain b mid upper_old) y)).bDepth ≤
-                M - 50 + 3 := by
-              dsimp only [pairApply]
-              exact Nat.le_trans hP3_d
-                (Nat.add_le_add_right (Nat.max_le.mpr ⟨hF3_d', Nat.max_le.mpr ⟨he1_M, he2_M⟩⟩) 3)
+            have hy_M : y.bDepth + 3 ≤ M - 50 := by omega
+            have hF1_d' : (optApply (optComp (balChain b mid (e :: upper_old)) rest) x).bDepth ≤ M - 50 :=
+              Nat.le_trans hF1_d (by rw [nat_max_add_right]; exact Nat.max_le.mpr ⟨by omega, hb10_M⟩)
+            have hF2_d' : (optApply (balChain b mid (e :: upper_old)) y).bDepth ≤ M - 50 :=
+              Nat.le_trans hF2_d (by rw [nat_max_add_right]; exact Nat.max_le.mpr ⟨hy_M, by omega⟩)
+            have hF3_d' : (optApply (balChain b mid upper_old) y).bDepth ≤ M - 50 :=
+              Nat.le_trans hF3_d (by rw [nat_max_add_right]; exact Nat.max_le.mpr ⟨hy_M, by omega⟩)
+            have hF4_d' : (optApply (optComp (balChain b mid upper_old) rest) x).bDepth ≤ M - 50 :=
+              Nat.le_trans hF4_d (by rw [nat_max_add_right]; exact Nat.max_le.mpr ⟨by omega, hb10_M⟩)
+            have he1_M : e.2.2.1.bDepth ≤ M - 50 := by omega
+            have he2_M : e.2.2.2.bDepth ≤ M - 50 := by omega
+            have hP3_d' : (pairApply e.2.2 (optApply (balChain b mid upper_old) y)).bDepth ≤ M - 50 + 3 :=
+              Nat.le_trans hP3_d (Nat.add_le_add_right (Nat.max_le.mpr
+                ⟨hF3_d', Nat.max_le.mpr ⟨he1_M, he2_M⟩⟩) 3)
             have hP4_d' : (iteForm (optApply (optComp (balChain b mid upper_old) rest) x)
                 e.2.2.1 e.2.2.2).bDepth ≤ M - 50 + 3 :=
-              Nat.le_trans hP4_d
-                (Nat.add_le_add_right (Nat.max_le.mpr ⟨hF4_d', Nat.max_le.mpr ⟨he1_M, he2_M⟩⟩) 3)
-            have h_opt_M : max x.bDepth (max (10 * b) (10 * b + 4)) + 36 ≤ M := by
-              have h1 : max x.bDepth (max (10 * b) (10 * b + 4)) ≤ M - 50 :=
-                Nat.max_le.mpr ⟨Nat.le_trans (Nat.le_add_right _ 10) hx_M,
-                  Nat.max_le.mpr ⟨Nat.le_trans (Nat.le_add_right _ 10) hb10_M,
-                    Nat.le_trans (Nat.add_le_add_left (by decide : 4 ≤ 10) _) hb10_M⟩⟩
-              exact Nat.le_trans (Nat.add_le_add_right h1 36)
-                (Nat.le_trans (Nat.add_le_add_left (by decide : 36 ≤ 50) _) (Nat.le_of_eq hM50_add))
+              Nat.le_trans hP4_d (Nat.add_le_add_right (Nat.max_le.mpr
+                ⟨hF4_d', Nat.max_le.mpr ⟨he1_M, he2_M⟩⟩) 3)
+            have h_opt_M : max x.bDepth (max (10 * b) (10 * b + 4)) + 36 ≤ M :=
+              add_m50 (Nat.max_le.mpr ⟨Nat.le_trans (Nat.le_add_right _ 10) hx_M,
+                Nat.max_le.mpr ⟨Nat.le_trans (Nat.le_add_right _ 10) hb10_M,
+                  Nat.le_trans (Nat.add_le_add_left (by decide : 4 ≤ 10) _) hb10_M⟩⟩) (by decide) h50M
             have dA : pA.dagMaxDepth ≤ M := Nat.le_trans hpA2 h_opt_M
-            have dB : pB.dagMaxDepth ≤ M := by
-              have h1 : max (y.bDepth + 3 * b) (13 * b) ≤ M - 70 :=
-                Nat.max_le.mpr ⟨hy_x, Nat.le_trans (Nat.le_add_right _ 13) hMb⟩
-              exact Nat.le_trans hpB2 (Nat.le_trans (Nat.add_le_add_right h1 70) (Nat.le_of_eq hM_sub))
-            have dC0 : pC0.dagMaxDepth ≤ M := by
-              have h1 : (dagOptApplyComp (balChain b mid upper_old) rest x).dagMaxDepth ≤ M :=
-                Nat.le_trans hpC02 h_opt_M
-              have h2 : max (optApply (optComp (balChain b mid upper_old) rest) x).bDepth
-                  (optApply (balChain b mid upper_old) y).bDepth + 7 ≤ M :=
-                Nat.le_trans (Nat.add_le_add_right (Nat.max_le.mpr ⟨hF4_d', hF3_d'⟩) 7)
-                  (Nat.le_trans (Nat.add_le_add_left (by decide : 7 ≤ 50) _) (Nat.le_of_eq hM50_add))
-              exact Nat.le_trans hd_C0 (Nat.max_le.mpr ⟨h1, h2⟩)
+            have dB : pB.dagMaxDepth ≤ M := Nat.le_trans hpB2
+              (by have h1 := Nat.max_le.mpr ⟨hy_x, Nat.le_trans (Nat.le_add_right _ 13) hMb⟩
+                  exact Nat.le_trans (Nat.add_le_add_right h1 70) (by rw [Nat.sub_add_cancel hM70]))
+            have dC0 : pC0.dagMaxDepth ≤ M := Nat.le_trans hd_C0 (Nat.max_le.mpr
+              ⟨Nat.le_trans hpC02 h_opt_M, add_m50 (Nat.max_le.mpr ⟨hF4_d', hF3_d'⟩) (by decide) h50M⟩)
             have dC : pC.dagMaxDepth ≤ M := by
-              have hr1 : (dagIffRefl e.2.2.1).dagMaxDepth ≤ M :=
-                Nat.le_trans hd_r1 (Nat.le_trans (Nat.add_le_add_right he1_M 4)
-                  (Nat.le_trans (Nat.add_le_add_left (by decide : 4 ≤ 50) _) (Nat.le_of_eq hM50_add)))
-              have hr2 : (dagIffRefl e.2.2.2).dagMaxDepth ≤ M :=
-                Nat.le_trans hd_r2 (Nat.le_trans (Nat.add_le_add_right he2_M 4)
-                  (Nat.le_trans (Nat.add_le_add_left (by decide : 4 ≤ 50) _) (Nat.le_of_eq hM50_add)))
-              have hrest_d : max (max (optApply (balChain b mid upper_old) y).bDepth
-                  (optApply (optComp (balChain b mid upper_old) rest) x).bDepth)
-                  (max (max e.2.2.1.bDepth e.2.2.1.bDepth)
-                    (max e.2.2.2.bDepth e.2.2.2.bDepth)) + 28 ≤ M := by
-                have hc := Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨hF3_d', hF4_d'⟩,
-                  Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨he1_M, he1_M⟩, Nat.max_le.mpr ⟨he2_M, he2_M⟩⟩⟩
-                exact Nat.le_trans (Nat.add_le_add_right hc 28)
-                  (Nat.le_trans (Nat.add_le_add_left (by decide : 28 ≤ 50) _) (Nat.le_of_eq hM50_add))
-              exact Nat.le_trans hd_C
-                (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨dC0, Nat.max_le.mpr ⟨hr1, hr2⟩⟩, hrest_d⟩)
+              have hrest_d := add_m50 (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨hF3_d', hF4_d'⟩,
+                Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨he1_M, he1_M⟩,
+                  Nat.max_le.mpr ⟨he2_M, he2_M⟩⟩⟩) (by decide : 28 ≤ 50) h50M
+              exact Nat.le_trans hd_C (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨dC0, Nat.max_le.mpr
+                ⟨Nat.le_trans hd_r1 (add_m50 he1_M (by decide : 4 ≤ 50) h50M),
+                 Nat.le_trans hd_r2 (add_m50 he2_M (by decide : 4 ≤ 50) h50M)⟩⟩, hrest_d⟩)
             have dT1 : (dagIffTrans pA pB).dagMaxDepth ≤ M := by
-              have hm := Nat.max_le.mpr ⟨Nat.le_trans hF1_d' (Nat.le_add_right _ 3),
-                Nat.max_le.mpr ⟨Nat.le_trans hF2_d' (Nat.le_add_right _ 3), hP3_d'⟩⟩
-              have h1 : max (optApply (optComp (balChain b mid (e :: upper_old)) rest) x).bDepth
+              have hm : max (optApply (optComp (balChain b mid (e :: upper_old)) rest) x).bDepth
                   (max (optApply (balChain b mid (e :: upper_old)) y).bDepth
-                    (pairApply e.2.2 (optApply (balChain b mid upper_old) y)).bDepth) + 16 ≤ M :=
-                Nat.le_trans (Nat.add_le_add_right hm 16) hM50_19
-              exact Nat.le_trans hd_t1 (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨dA, dB⟩, h1⟩)
+                    (pairApply e.2.2 (optApply (balChain b mid upper_old) y)).bDepth) ≤ M - 50 + 3 :=
+                Nat.max_le.mpr ⟨Nat.le_trans hF1_d' (Nat.le_add_right _ 3),
+                  Nat.max_le.mpr ⟨Nat.le_trans hF2_d' (Nat.le_add_right _ 3), hP3_d'⟩⟩
+              exact Nat.le_trans hd_t1 (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨dA, dB⟩,
+                Nat.le_trans (Nat.add_le_add_right hm 16) (by omega)⟩)
             have hT2 : max (optApply (optComp (balChain b mid (e :: upper_old)) rest) x).bDepth
                 (max (pairApply e.2.2 (optApply (balChain b mid upper_old) y)).bDepth
                   (iteForm (optApply (optComp (balChain b mid upper_old) rest) x)
                     e.2.2.1 e.2.2.2).bDepth) + 16 ≤ M := by
-              have hm := Nat.max_le.mpr ⟨Nat.le_trans hF1_d' (Nat.le_add_right _ 3),
-                Nat.max_le.mpr ⟨hP3_d', hP4_d'⟩⟩
-              exact Nat.le_trans (Nat.add_le_add_right hm 16) hM50_19
+              have hm : max (optApply (optComp (balChain b mid (e :: upper_old)) rest) x).bDepth
+                  (max (pairApply e.2.2 (optApply (balChain b mid upper_old) y)).bDepth
+                    (iteForm (optApply (optComp (balChain b mid upper_old) rest) x)
+                      e.2.2.1 e.2.2.2).bDepth) ≤ M - 50 + 3 :=
+                Nat.max_le.mpr ⟨Nat.le_trans hF1_d' (Nat.le_add_right _ 3),
+                  Nat.max_le.mpr ⟨hP3_d', hP4_d'⟩⟩
+              exact Nat.le_trans (Nat.add_le_add_right hm 16) (by omega)
             exact Nat.le_trans hd_t2 (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨dT1, dC⟩, hT2⟩)
 
 /-- Apply the top-level connective of a `HeavyStep` to `x` using `bal` on its side subformula. -/
@@ -1215,6 +1185,12 @@ private theorem tfSyl_depth_le {φ ψ χ : BForm} (p1 : TreeFregeProof (.imp φ 
     Nat.max_le.mpr ⟨by omega, Nat.max_le.mpr ⟨by omega, by omega⟩⟩
   exact Nat.le_trans (tfSyl_depth p1 p2) (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨hp1, hp2⟩, by omega⟩)
 
+local macro "bd_le" : tactic =>
+  `(tactic| (
+    (try dsimp only [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth] at *)
+    (try simp only [nat_max_add_right, nat_add_max_right, Nat.max_le] at *)
+    (repeat' refine And.intro ?_ ?_) <;> first | assumption | exact Nat.zero_le _ | omega))
+
 /-- Size and depth bounds for `tfStepPairIff`. -/
 private theorem tfStepPairIff_bounds (s : HeavyStep) (bal : BForm → BForm) (x : BForm)
     {D S : Nat}
@@ -1239,20 +1215,13 @@ private theorem tfStepPairIff_bounds (s : HeavyStep) (bal : BForm → BForm) (x 
         dsimp only [TreeFregeProof.treeSize, FregeAxiom.formula, BForm.bSize] at h0 h1 h2 h3 h4
         exact Nat.le_trans h0 (by omega)
       · exact tfIffIteOfCases_depth_le
-          (tfFlip_depth_le (.ax (.axNegE x))
-            (tfAx_depth_le _ (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
-            (by dsimp [BForm.bDepth]; omega) (by omega) (by dsimp [BForm.bDepth]; omega))
+          (tfFlip_depth_le (.ax (.axNegE x)) (tfAx_depth_le _ (by bd_le)) (by bd_le) (by bd_le) (by bd_le))
           (tfWeaken_depth_le x (.ax (.axBotE (.neg x)))
-            (tfAx_depth_le _ (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
-            (by omega) (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
+            (tfAx_depth_le _ (by bd_le)) (by bd_le) (by bd_le))
           (tfWeaken_depth_le (.neg x) _
             (tfWeaken_depth_le (.neg x) (.ax .axTop)
-              (tfAx_depth_le _ (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
-              (by dsimp [BForm.bDepth]; omega) (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
-            (by dsimp [BForm.bDepth]; omega) (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
-          (tfAx_depth_le _ (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
-          (by omega) (by dsimp [BForm.bDepth]; omega)
-          (by dsimp [BForm.bDepth]; omega) (by dsimp [BForm.bDepth]; omega)
+              (tfAx_depth_le _ (by bd_le)) (by bd_le) (by bd_le)) (by bd_le) (by bd_le))
+          (tfAx_depth_le _ (by bd_le)) (by bd_le) (by bd_le) (by bd_le) (by bd_le)
   | andL r =>
       dsimp only [tfStepPairIff, HeavyStep.toPair, HeavyStep.applyForm, pairApply] at hs ⊢
       let y := bal r
@@ -1265,29 +1234,17 @@ private theorem tfStepPairIff_bounds (s : HeavyStep) (bal : BForm → BForm) (x 
         have h1 := tfWeaken_size x (.ax (.axAndER x y))
         have h2 := tfFlip_size (tfSyl (.ax (.axAndEL x y)) (tfFlip (.ax (.axNegE x))))
         have h3 := tfSyl_size (.ax (.axAndEL x y)) (tfFlip (.ax (.axNegE x)))
-        have h4 := tfFlip_size (.ax (.axNegE x))
-        have h5 := tfWeaken_size (.neg x) (.ax (.axBotE (.and x y)))
+        have h4 := tfFlip_size (.ax (.axNegE x)); have h5 := tfWeaken_size (.neg x) (.ax (.axBotE (.and x y)))
         dsimp only [TreeFregeProof.treeSize, FregeAxiom.formula, BForm.bSize] at h0 h1 h2 h3 h4 h5
-        exact Nat.le_trans h0 (by dsimp only [y] at hy_sz h0 h1 h2 h3 h4 h5 ⊢; omega)
+        clear hs hM28 hxM hyM; exact Nat.le_trans h0 (by omega)
       · exact tfIffIteOfCases_depth_le
-          (tfWeaken_depth_le x (.ax (.axAndER x y))
-            (tfAx_depth_le _ (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
-            (by omega) (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
-          (tfAx_depth_le _ (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
-          (tfFlip_depth_le _
-            (tfSyl_depth_le (.ax (.axAndEL x y)) (tfFlip (.ax (.axNegE x)))
-              (tfAx_depth_le _ (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
-              (tfFlip_depth_le (.ax (.axNegE x))
-                (tfAx_depth_le _ (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
-                (by dsimp [BForm.bDepth]; omega) (by omega) (by dsimp [BForm.bDepth]; omega))
-              (by dsimp [BForm.bDepth]; omega) (by omega) (by dsimp [BForm.bDepth]; omega))
-            (by dsimp [BForm.bDepth]; omega) (by dsimp [BForm.bDepth]; omega)
-            (by dsimp [BForm.bDepth]; omega))
-          (tfWeaken_depth_le (.neg x) (.ax (.axBotE (.and x y)))
-            (tfAx_depth_le _ (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
-            (by dsimp [BForm.bDepth]; omega) (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
-          (by omega) (by dsimp [BForm.bDepth]; omega)
-          (by omega) (by dsimp [BForm.bDepth]; omega)
+          (tfWeaken_depth_le x _ (tfAx_depth_le _ (by bd_le)) (by bd_le) (by bd_le))
+          (tfAx_depth_le _ (by bd_le))
+          (tfFlip_depth_le _ (tfSyl_depth_le (.ax (.axAndEL x y)) _ (tfAx_depth_le _ (by bd_le))
+            (tfFlip_depth_le (.ax (.axNegE x)) (tfAx_depth_le _ (by bd_le)) (by bd_le) (by bd_le) (by bd_le))
+            (by bd_le) (by bd_le) (by bd_le)) (by bd_le) (by bd_le) (by bd_le))
+          (tfWeaken_depth_le (.neg x) _ (tfAx_depth_le _ (by bd_le)) (by bd_le) (by bd_le))
+          (by bd_le) (by bd_le) (by bd_le) (by bd_le)
   | andR l =>
       dsimp only [tfStepPairIff, HeavyStep.toPair, HeavyStep.applyForm, pairApply] at hs ⊢
       let y := bal l
@@ -1297,35 +1254,20 @@ private theorem tfStepPairIff_bounds (s : HeavyStep) (bal : BForm → BForm) (x 
       · have h0 := tfIffIteOfCases_size (tfWeaken x (.ax (.axAndEL y x))) (tfFlip (.ax (.axAndI y x)))
           (tfFlip (tfSyl (.ax (.axAndER y x)) (tfFlip (.ax (.axNegE x)))))
           (tfWeaken (.neg x) (.ax (.axBotE (.and y x))))
-        have h1 := tfWeaken_size x (.ax (.axAndEL y x))
-        have h2 := tfFlip_size (.ax (.axAndI y x))
+        have h1 := tfWeaken_size x (.ax (.axAndEL y x)); have h2 := tfFlip_size (.ax (.axAndI y x))
         have h3 := tfFlip_size (tfSyl (.ax (.axAndER y x)) (tfFlip (.ax (.axNegE x))))
         have h4 := tfSyl_size (.ax (.axAndER y x)) (tfFlip (.ax (.axNegE x)))
-        have h5 := tfFlip_size (.ax (.axNegE x))
-        have h6 := tfWeaken_size (.neg x) (.ax (.axBotE (.and y x)))
+        have h5 := tfFlip_size (.ax (.axNegE x)); have h6 := tfWeaken_size (.neg x) (.ax (.axBotE (.and y x)))
         dsimp only [TreeFregeProof.treeSize, FregeAxiom.formula, BForm.bSize] at h0 h1 h2 h3 h4 h5 h6
-        exact Nat.le_trans h0 (by dsimp only [y] at hy_sz h0 h1 h2 h3 h4 h5 h6 ⊢; omega)
+        clear hs hM28 hxM hyM; exact Nat.le_trans h0 (by omega)
       · exact tfIffIteOfCases_depth_le
-          (tfWeaken_depth_le x (.ax (.axAndEL y x))
-            (tfAx_depth_le _ (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
-            (by omega) (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
-          (tfFlip_depth_le (.ax (.axAndI y x))
-            (tfAx_depth_le _ (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
-            (by omega) (by omega) (by dsimp [BForm.bDepth]; omega))
-          (tfFlip_depth_le _
-            (tfSyl_depth_le (.ax (.axAndER y x)) (tfFlip (.ax (.axNegE x)))
-              (tfAx_depth_le _ (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
-              (tfFlip_depth_le (.ax (.axNegE x))
-                (tfAx_depth_le _ (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
-                (by dsimp [BForm.bDepth]; omega) (by omega) (by dsimp [BForm.bDepth]; omega))
-              (by dsimp [BForm.bDepth]; omega) (by omega) (by dsimp [BForm.bDepth]; omega))
-            (by dsimp [BForm.bDepth]; omega) (by dsimp [BForm.bDepth]; omega)
-            (by dsimp [BForm.bDepth]; omega))
-          (tfWeaken_depth_le (.neg x) (.ax (.axBotE (.and y x)))
-            (tfAx_depth_le _ (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
-            (by dsimp [BForm.bDepth]; omega) (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
-          (by omega) (by dsimp [BForm.bDepth]; omega)
-          (by omega) (by dsimp [BForm.bDepth]; omega)
+          (tfWeaken_depth_le x _ (tfAx_depth_le _ (by bd_le)) (by bd_le) (by bd_le))
+          (tfFlip_depth_le (.ax (.axAndI y x)) (tfAx_depth_le _ (by bd_le)) (by bd_le) (by bd_le) (by bd_le))
+          (tfFlip_depth_le _ (tfSyl_depth_le (.ax (.axAndER y x)) _ (tfAx_depth_le _ (by bd_le))
+            (tfFlip_depth_le (.ax (.axNegE x)) (tfAx_depth_le _ (by bd_le)) (by bd_le) (by bd_le) (by bd_le))
+            (by bd_le) (by bd_le) (by bd_le)) (by bd_le) (by bd_le) (by bd_le))
+          (tfWeaken_depth_le (.neg x) _ (tfAx_depth_le _ (by bd_le)) (by bd_le) (by bd_le))
+          (by bd_le) (by bd_le) (by bd_le) (by bd_le)
   | orL r =>
       dsimp only [tfStepPairIff, HeavyStep.toPair, HeavyStep.applyForm, pairApply] at hs ⊢
       let y := bal r
@@ -1340,45 +1282,26 @@ private theorem tfStepPairIff_bounds (s : HeavyStep) (bal : BForm → BForm) (x 
         have h2 := tfWeaken_size (.or x y) (.ax .axTop)
         have h3 := tfSyl_size (.ax (.axOrIL x y)) (.ax (.axK (.or x y) .top))
         have h4 := tfSyl_size (tfNegExFalso x y) (.mp (tfFlip (.ax (.axOrE x y y))) (tfId y))
-        have h5 := tfNegExFalso_size x y
-        have h6 := tfFlip_size (.ax (.axOrE x y y))
-        have h7 := tfId_size y
-        have h8 := tfWeaken_size (.neg x) (.ax (.axOrIR x y))
+        have h5 := tfNegExFalso_size x y; have h6 := tfFlip_size (.ax (.axOrE x y y))
+        have h7 := tfId_size y; have h8 := tfWeaken_size (.neg x) (.ax (.axOrIR x y))
         dsimp only [TreeFregeProof.treeSize, FregeAxiom.formula, BForm.bSize] at h0 h1 h2 h3 h4 h5 h6 h7 h8
-        exact Nat.le_trans h0 (by dsimp only [y] at hy_sz h0 h1 h2 h3 h4 h5 h6 h7 h8 ⊢; omega)
+        clear hs hM28 hxM hyM; exact Nat.le_trans h0 (by omega)
       · exact tfIffIteOfCases_depth_le
-          (tfWeaken_depth_le x _
-            (tfWeaken_depth_le (.or x y) (.ax .axTop)
-              (tfAx_depth_le _ (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
-              (by dsimp [BForm.bDepth]; omega) (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
-            (by omega) (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
-          (tfSyl_depth_le (.ax (.axOrIL x y)) (.ax (.axK (.or x y) .top))
-            (tfAx_depth_le _ (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
-            (tfAx_depth_le _ (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
-            (by omega) (by dsimp [BForm.bDepth]; omega) (by dsimp [BForm.bDepth]; omega))
-          (tfSyl_depth_le (tfNegExFalso x y) (.mp (tfFlip (.ax (.axOrE x y y))) (tfId y))
-            (Nat.le_trans (tfNegExFalso_depth x y) (by omega))
-            (by
-              dsimp only [TreeFregeProof.treeMaxDepth]
-              exact Nat.max_le.mpr ⟨by dsimp [BForm.bDepth]; omega, Nat.max_le.mpr
-                ⟨tfFlip_depth_le (.ax (.axOrE x y y))
-                  (tfAx_depth_le _ (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
-                  (by dsimp [BForm.bDepth]; omega) (by dsimp [BForm.bDepth]; omega)
-                  (by dsimp [BForm.bDepth]; omega),
-                 Nat.le_trans (tfId_depth y) (by omega)⟩⟩)
-            (by dsimp [BForm.bDepth]; omega) (by dsimp [BForm.bDepth]; omega)
-            (by dsimp [BForm.bDepth]; omega))
-          (tfWeaken_depth_le (.neg x) (.ax (.axOrIR x y))
-            (tfAx_depth_le _ (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
-            (by dsimp [BForm.bDepth]; omega) (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
-          (by omega) (by dsimp [BForm.bDepth]; omega)
-          (by dsimp [BForm.bDepth]; omega) (by omega)
+          (tfWeaken_depth_le x _ (tfWeaken_depth_le (.or x y) _ (tfAx_depth_le _ (by bd_le))
+            (by bd_le) (by bd_le)) (by bd_le) (by bd_le))
+          (tfSyl_depth_le (.ax (.axOrIL x y)) _ (tfAx_depth_le _ (by bd_le)) (tfAx_depth_le _ (by bd_le))
+            (by bd_le) (by bd_le) (by bd_le))
+          (tfSyl_depth_le (tfNegExFalso x y) _ (Nat.le_trans (tfNegExFalso_depth x y) (by bd_le))
+            (Nat.max_le.mpr ⟨by bd_le, Nat.max_le.mpr ⟨tfFlip_depth_le (.ax (.axOrE x y y))
+              (tfAx_depth_le _ (by bd_le)) (by bd_le) (by bd_le) (by bd_le),
+              Nat.le_trans (tfId_depth y) (by bd_le)⟩⟩) (by bd_le) (by bd_le) (by bd_le))
+          (tfWeaken_depth_le (.neg x) _ (tfAx_depth_le _ (by bd_le)) (by bd_le) (by bd_le))
+          (by bd_le) (by bd_le) (by bd_le) (by bd_le)
   | orR l =>
       dsimp only [tfStepPairIff, HeavyStep.toPair, HeavyStep.applyForm, pairApply] at hs ⊢
       let y := bal l
-      have hy_sz : (bal l).bSize ≤ S := by omega
-      have hyM : (bal l).bDepth ≤ M - 28 := by dsimp only [M]; omega
-      have hyM' : y.bDepth ≤ M - 28 := hyM
+      have hy_sz : y.bSize ≤ S := by dsimp only [y]; omega
+      have hyM : y.bDepth ≤ M - 28 := by dsimp only [y, M]; omega
       constructor
       · have h0 := tfIffIteOfCases_size (tfWeaken x (tfWeaken (.or y x) (.ax .axTop)))
           (tfSyl (.ax (.axOrIR y x)) (.ax (.axK (.or y x) .top)))
@@ -1388,35 +1311,21 @@ private theorem tfStepPairIff_bounds (s : HeavyStep) (bal : BForm → BForm) (x 
         have h2 := tfWeaken_size (.or y x) (.ax .axTop)
         have h3 := tfSyl_size (.ax (.axOrIR y x)) (.ax (.axK (.or y x) .top))
         have h4 := tfSyl_size (tfNegExFalso x y) (.mp (.ax (.axOrE y x y)) (tfId y))
-        have h5 := tfNegExFalso_size x y
-        have h6 := tfId_size y
+        have h5 := tfNegExFalso_size x y; have h6 := tfId_size y
         have h7 := tfWeaken_size (.neg x) (.ax (.axOrIL y x))
         dsimp only [TreeFregeProof.treeSize, FregeAxiom.formula, BForm.bSize] at h0 h1 h2 h3 h4 h5 h6 h7
-        exact Nat.le_trans h0 (by dsimp only [y] at h0 h1 h2 h3 h4 h5 h6 h7 ⊢; omega)
+        clear hs hM28 hxM hyM; exact Nat.le_trans h0 (by omega)
       · exact tfIffIteOfCases_depth_le
-          (tfWeaken_depth_le x _
-            (tfWeaken_depth_le (.or y x) (.ax .axTop)
-              (tfAx_depth_le _ (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
-              (by dsimp [BForm.bDepth]; omega) (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
-            (by omega) (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
-          (tfSyl_depth_le (.ax (.axOrIR y x)) (.ax (.axK (.or y x) .top))
-            (tfAx_depth_le _ (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
-            (tfAx_depth_le _ (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
-            (by omega) (by dsimp [BForm.bDepth]; omega) (by dsimp [BForm.bDepth]; omega))
-          (tfSyl_depth_le (tfNegExFalso x y) (.mp (.ax (.axOrE y x y)) (tfId y))
-            (Nat.le_trans (tfNegExFalso_depth x y) (by dsimp only [y]; omega))
-            (by
-              dsimp only [TreeFregeProof.treeMaxDepth]
-              exact Nat.max_le.mpr ⟨by dsimp [BForm.bDepth, y]; omega, Nat.max_le.mpr
-                ⟨tfAx_depth_le (.axOrE y x y) (by dsimp [FregeAxiom.formula, BForm.bDepth, y]; omega),
-                 Nat.le_trans (tfId_depth y) (by dsimp only [y]; omega)⟩⟩)
-            (by dsimp [BForm.bDepth]; omega) (by dsimp [BForm.bDepth, y]; omega)
-            (by dsimp [BForm.bDepth, y]; omega))
-          (tfWeaken_depth_le (.neg x) (.ax (.axOrIL y x))
-            (tfAx_depth_le _ (by dsimp [FregeAxiom.formula, BForm.bDepth, y]; omega))
-            (by dsimp [BForm.bDepth]; omega) (by dsimp [FregeAxiom.formula, BForm.bDepth, y]; omega))
-          (by omega) (by dsimp [BForm.bDepth]; omega)
-          (by dsimp [BForm.bDepth]; omega) (by omega)
+          (tfWeaken_depth_le x _ (tfWeaken_depth_le (.or y x) _ (tfAx_depth_le _ (by bd_le))
+            (by bd_le) (by bd_le)) (by bd_le) (by bd_le))
+          (tfSyl_depth_le (.ax (.axOrIR y x)) _ (tfAx_depth_le _ (by bd_le)) (tfAx_depth_le _ (by bd_le))
+            (by bd_le) (by bd_le) (by bd_le))
+          (tfSyl_depth_le (tfNegExFalso x y) _ (Nat.le_trans (tfNegExFalso_depth x y) (by bd_le))
+            (Nat.max_le.mpr ⟨by bd_le, Nat.max_le.mpr
+              ⟨tfAx_depth_le (.axOrE y x y) (by bd_le), Nat.le_trans (tfId_depth y) (by bd_le)⟩⟩)
+            (by bd_le) (by bd_le) (by bd_le))
+          (tfWeaken_depth_le (.neg x) _ (tfAx_depth_le _ (by bd_le)) (by bd_le) (by bd_le))
+          (by bd_le) (by bd_le) (by bd_le) (by bd_le)
   | impL r =>
       dsimp only [tfStepPairIff, HeavyStep.toPair, HeavyStep.applyForm, pairApply] at hs ⊢
       let y := bal r
@@ -1434,37 +1343,29 @@ private theorem tfStepPairIff_bounds (s : HeavyStep) (bal : BForm → BForm) (x 
         have h6 := tfSyl_size (tfNegExFalso x y) (.ax (.axK (.imp x y) .top))
         have h7 := tfNegExFalso_size x y
         dsimp only [TreeFregeProof.treeSize, FregeAxiom.formula, BForm.bSize] at h0 h1 h2 h3 h4 h5 h6 h7
-        exact Nat.le_trans h0 (by dsimp only [y] at hy_sz h0 h1 h2 h3 h4 h5 h6 h7 ⊢; omega)
+        clear hs hM28 hxM hyM; exact Nat.le_trans h0 (by omega)
       · exact tfIffIteOfCases_depth_le
           (tfFlip_depth_le (tfId (.imp x y))
-            (Nat.le_trans (tfId_depth (.imp x y)) (by dsimp [BForm.bDepth]; omega))
-            (by dsimp [BForm.bDepth]; omega) (by omega) (by omega))
+            (Nat.le_trans (tfId_depth (.imp x y)) (by bd_le)) (by bd_le) (by bd_le) (by bd_le))
           (tfWeaken_depth_le x (.ax (.axK y x))
-            (tfAx_depth_le _ (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
-            (by omega) (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
+            (tfAx_depth_le _ (by bd_le)) (by bd_le) (by bd_le))
           (tfWeaken_depth_le (.neg x) _
             (tfWeaken_depth_le (.imp x y) (.ax .axTop)
-              (tfAx_depth_le _ (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
-              (by dsimp [BForm.bDepth]; omega) (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
-            (by dsimp [BForm.bDepth]; omega) (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
+              (tfAx_depth_le _ (by bd_le)) (by bd_le) (by bd_le))
+            (by bd_le) (by bd_le))
           (tfSyl_depth_le (tfNegExFalso x y) (.ax (.axK (.imp x y) .top))
-            (Nat.le_trans (tfNegExFalso_depth x y) (by omega))
-            (tfAx_depth_le _ (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
-            (by dsimp [BForm.bDepth]; omega) (by dsimp [BForm.bDepth]; omega)
-            (by dsimp [BForm.bDepth]; omega))
-          (by omega) (by dsimp [BForm.bDepth]; omega)
-          (by omega) (by dsimp [BForm.bDepth]; omega)
+            (Nat.le_trans (tfNegExFalso_depth x y) (by bd_le))
+            (tfAx_depth_le _ (by bd_le)) (by bd_le) (by bd_le) (by bd_le))
+          (by bd_le) (by bd_le) (by bd_le) (by bd_le)
   | impR l =>
       dsimp only [tfStepPairIff, HeavyStep.toPair, HeavyStep.applyForm, pairApply] at hs ⊢
       let y := bal l
-      have hy_sz : (bal l).bSize ≤ S := by dsimp only [BForm.bSize] at hs; omega
-      have hyM : (bal l).bDepth ≤ M - 28 := by dsimp only [M, BForm.bDepth] at hs ⊢; omega
-      have hyM' : y.bDepth ≤ M - 28 := hyM
+      have hy_sz : y.bSize ≤ S := by dsimp only [y, BForm.bSize] at hs ⊢; omega
+      have hyM : y.bDepth ≤ M - 28 := by dsimp only [y, M, BForm.bDepth] at hs ⊢; omega
       constructor
       · have h0 := tfIffIteOfCases_size (tfWeaken x (tfWeaken (.imp y x) (.ax .axTop)))
           (tfSyl (.ax (.axK x y)) (.ax (.axK (.imp y x) .top)))
-          (tfFlip (tfLiftNeg (tfId (.imp y x))))
-          (tfWeaken (.neg x) (tfNegExFalso y x))
+          (tfFlip (tfLiftNeg (tfId (.imp y x)))) (tfWeaken (.neg x) (tfNegExFalso y x))
         have h1 := tfWeaken_size x (tfWeaken (.imp y x) (.ax .axTop))
         have h2 := tfWeaken_size (.imp y x) (.ax .axTop)
         have h3 := tfSyl_size (.ax (.axK x y)) (.ax (.axK (.imp y x) .top))
@@ -1474,29 +1375,22 @@ private theorem tfStepPairIff_bounds (s : HeavyStep) (bal : BForm → BForm) (x 
         have h7 := tfWeaken_size (.neg x) (tfNegExFalso y x)
         have h8 := tfNegExFalso_size y x
         dsimp only [TreeFregeProof.treeSize, FregeAxiom.formula, BForm.bSize] at h0 h1 h2 h3 h4 h5 h6 h7 h8
-        exact Nat.le_trans h0 (by dsimp only [y] at h0 h1 h2 h3 h4 h5 h6 h7 h8 ⊢; omega)
+        clear hs hM28 hxM hyM; exact Nat.le_trans h0 (by omega)
       · exact tfIffIteOfCases_depth_le
           (tfWeaken_depth_le x _
             (tfWeaken_depth_le (.imp y x) (.ax .axTop)
-              (tfAx_depth_le _ (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
-              (by dsimp [BForm.bDepth, y]; omega)
-              (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
-            (by omega) (by dsimp [FregeAxiom.formula, BForm.bDepth, y]; omega))
+              (tfAx_depth_le _ (by bd_le)) (by bd_le) (by bd_le))
+            (by bd_le) (by bd_le))
           (tfSyl_depth_le (.ax (.axK x y)) (.ax (.axK (.imp y x) .top))
-            (tfAx_depth_le _ (by dsimp [FregeAxiom.formula, BForm.bDepth, y]; omega))
-            (tfAx_depth_le _ (by dsimp [FregeAxiom.formula, BForm.bDepth, y]; omega))
-            (by omega) (by dsimp [BForm.bDepth, y]; omega) (by dsimp [BForm.bDepth, y]; omega))
+            (tfAx_depth_le _ (by bd_le)) (tfAx_depth_le _ (by bd_le))
+            (by bd_le) (by bd_le) (by bd_le))
           (tfFlip_depth_le (tfLiftNeg (tfId (.imp y x)))
             (Nat.le_trans (tfLiftNeg_bounds (tfId (.imp y x))).2
-              (Nat.max_le.mpr ⟨Nat.le_trans (tfId_depth (.imp y x)) (by dsimp [BForm.bDepth, y]; omega),
-                by dsimp [BForm.bDepth, y]; omega⟩))
-            (by dsimp [BForm.bDepth, y]; omega) (by dsimp [BForm.bDepth]; omega)
-            (by dsimp [BForm.bDepth, y]; omega))
+              (Nat.max_le.mpr ⟨Nat.le_trans (tfId_depth (.imp y x)) (by bd_le), by bd_le⟩))
+            (by bd_le) (by bd_le) (by bd_le))
           (tfWeaken_depth_le (.neg x) (tfNegExFalso y x)
-            (Nat.le_trans (tfNegExFalso_depth y x) (by dsimp only [y]; omega))
-            (by dsimp [BForm.bDepth]; omega) (by dsimp [BForm.bDepth, y]; omega))
-          (by omega) (by dsimp [BForm.bDepth]; omega)
-          (by dsimp [BForm.bDepth]; omega) (by dsimp [BForm.bDepth]; omega)
+            (Nat.le_trans (tfNegExFalso_depth y x) (by bd_le)) (by bd_le) (by bd_le))
+          (by bd_le) (by bd_le) (by bd_le) (by bd_le)
 
 attribute [irreducible] tfStepPairIff
 
@@ -1683,7 +1577,8 @@ private theorem dagDyadicBal_step_bounds (k : Nat) (φ child : BForm) (s : Heavy
       max (dyadicBal child).bDepth
         (max (s.toPair dyadicBal).1.bDepth (s.toPair dyadicBal).2.bDepth) + 3 := hpa_d
   constructor
-  · refine Nat.le_trans (dagIffTrans_size _ _) ?_
+  · clear hinv hside_lt hlog hp1 hp2 hx_b happ_b hpair_b hφ_b_d hch_b_d hch_log hp1_d hp2_d hx_d
+    refine Nat.le_trans (dagIffTrans_size _ _) ?_
     rw [dagProofCast_size]
     have hsym := dagIffSymm_size (dagOfTree (tfStepPairIff s dyadicBal (dyadicBal child)))
     rw [dagOfTree_size] at hsym
@@ -1693,7 +1588,9 @@ private theorem dagDyadicBal_step_bounds (k : Nat) (φ child : BForm) (s : Heavy
         10 ^ 9 * φ.bSize ^ 8 := by omega
     dsimp only [b, e, ps, x] at h1
     omega
-  · refine Nat.le_trans (dagIffTrans_depth _ _) ?_
+  · clear hinv hside_lt hpos_φ h256b_le h32b_le
+      hpow5_le8 h4_32 h4x hpos8 hch_pow5 hφ_b_sz hch_b_sz hp1_sz hp2_sz hx_sz happ_sz hpair_sz hpa_sz'
+    refine Nat.le_trans (dagIffTrans_depth _ _) ?_
     rw [dagProofCast_depth]
     have hsym := dagIffSymm_depth (dagOfTree (tfStepPairIff s dyadicBal (dyadicBal child)))
     rw [dagOfTree_depth] at hsym
@@ -1930,12 +1827,12 @@ private def BalPat.evalBal : BalPat → BForm
   | .imp p q => .imp p.evalBal q.evalBal
 
 /-- Size bound: `p.evalBal.bSize ≤ 3 * p.eval.bSize ^ 5`. -/
-private theorem BalPat.evalBal_bSize_le : ∀ (p : BalPat), p.evalBal.bSize ≤ 3 * p.eval.bSize ^ 5
-  | .leaf φ => bSize_dyadicBal_le φ
-  | .bot => by decide
-  | .top => by decide
-  | .neg p => by
-      have ih := p.evalBal_bSize_le
+private theorem BalPat.evalBal_bSize_le : ∀ (p : BalPat), p.evalBal.bSize ≤ 3 * p.eval.bSize ^ 5 := by
+  intro p
+  induction p with
+  | leaf φ => exact bSize_dyadicBal_le φ
+  | bot | top => decide
+  | neg p ih =>
       have hpow : p.eval.bSize ^ 5 ≤ (p.eval.bSize + 1) ^ 5 := Nat.pow_le_pow_left (by omega) 5
       have hgt : p.eval.bSize ^ 5 + 1 ≤ (p.eval.bSize + 1) ^ 5 := by
         have hp := p.eval.bSize_pos
@@ -1948,8 +1845,7 @@ private theorem BalPat.evalBal_bSize_le : ∀ (p : BalPat), p.evalBal.bSize ≤ 
         have hm := Nat.mul_le_mul_left p.eval.bSize h4'
         rw [this, Nat.add_mul, Nat.one_mul]; omega
       dsimp only [BalPat.evalBal, BalPat.eval, BForm.bSize]; omega
-  | .and p q | .or p q | .imp p q => by
-      have ihp := p.evalBal_bSize_le; have ihq := q.evalBal_bSize_le
+  | and p q ihp ihq | or p q ihp ihq | imp p q ihp ihq =>
       have hpos_p := p.eval.bSize_pos; have hpos_q := q.eval.bSize_pos
       have hadd : p.eval.bSize ^ 5 + q.eval.bSize ^ 5 + 1 ≤ (p.eval.bSize + q.eval.bSize + 1) ^ 5 := by
         let a := p.eval.bSize; let b := q.eval.bSize; let s := a + b + 1
@@ -1963,9 +1859,12 @@ private theorem BalPat.evalBal_bSize_le : ∀ (p : BalPat), p.evalBal.bSize ≤ 
         have hs5 : s ^ 5 = s * s ^ 4 := by rw [Nat.pow_succ, Nat.mul_comm]
         have hsd : s * s ^ 4 = a * s ^ 4 + b * s ^ 4 + s ^ 4 := by
           dsimp only [s]; rw [Nat.add_mul, Nat.add_mul, Nat.one_mul]
-        have hres : a ^ 5 + b ^ 5 + 1 ≤ s ^ 5 := by omega
-        exact hres
-      dsimp only [BalPat.evalBal, BalPat.eval, BForm.bSize]; omega
+        calc a ^ 5 + b ^ 5 + 1 ≤ a * s ^ 4 + b * s ^ 4 + s ^ 4 := by
+              rw [← ha5, ← hb5]; exact Nat.add_le_add (Nat.add_le_add hma hmb) hs4
+          _ = s ^ 5 := by rw [← hsd, hs5]
+      dsimp only [BalPat.evalBal, BalPat.eval, BForm.bSize]
+      have : p.eval.bSize ^ 5 + q.eval.bSize ^ 5 + 1 ≤ (p.eval.bSize + q.eval.bSize + 1) ^ 5 := hadd
+      omega
 
 /-- Structural DAG Frege proof of `dyadicBal p.eval ↔ p.evalBal` for any `BalPat`. -/
 private def dagDyadicBal_pat : (p : BalPat) → DAGFregeProof ((dyadicBal p.eval).iff p.evalBal)
@@ -1984,6 +1883,14 @@ private def dagDyadicBal_pat : (p : BalPat) → DAGFregeProof ((dyadicBal p.eval
   | .imp p q =>
       dagIffTrans (dagDyadicBal_imp p.eval q.eval)
         (dagCongImp (dagDyadicBal_pat p) (dagDyadicBal_pat q))
+
+private theorem pat_bin_sz_le {t hs hc hp hq sp ep sq eq sn p q B8 : Nat}
+    (h1 : t ≤ hs + hc + 5100 * (sn + (sp + sq + 1) + (ep + eq + 1)) + 8100)
+    (h2 : hs ≤ 10 ^ 10 * B8) (h3 : hc ≤ hp + hq + 100100 * (sp + ep + sq + eq) + 150100)
+    (h4 : hp ≤ p * (2 * 10 ^ 10 * B8)) (h5 : hq ≤ q * (2 * 10 ^ 10 * B8))
+    (h6 : sp ≤ 3 * B8) (h7 : ep ≤ 3 * B8) (h8 : sq ≤ 3 * B8) (h9 : eq ≤ 3 * B8)
+    (h10 : sn ≤ 3 * B8) (hB : 1 ≤ B8) : t ≤ (p + q + 1) * (2 * 10 ^ 10 * B8) := by
+  rw [Nat.add_mul, Nat.add_mul, Nat.one_mul]; omega
 
 /-- Shared binary-connective step for `dagDyadicBal_pat_bounds`. -/
 private theorem dagDyadicBal_pat_bin_step (op : BForm → BForm → BForm)
@@ -2031,8 +1938,12 @@ private theorem dagDyadicBal_pat_bin_step (op : BForm → BForm → BForm)
   rw [hopSz] at hst hbn_sz hbn_d
   constructor
   · rw [hopSz, hopSz] at htr_sz
-    rw [Nat.add_mul, Nat.add_mul, Nat.one_mul]
-    exact Nat.le_trans htr_sz (by omega)
+    exact pat_bin_sz_le htr_sz (Nat.le_trans hst.1 (Nat.mul_le_mul_left _ hpow8)) hcg.1 ihp.1 ihq.1
+      (Nat.le_trans hbp_sz (Nat.mul_le_mul_left 3 hpp5))
+      (Nat.le_trans hebp (Nat.mul_le_mul_left 3 hpp5))
+      (Nat.le_trans hbq_sz (Nat.mul_le_mul_left 3 hpq5))
+      (Nat.le_trans hebq (Nat.mul_le_mul_left 3 hpq5))
+      (Nat.le_trans hbn_sz (Nat.mul_le_mul_left 3 hpow5)) hpos8
   · rw [hopD, hopD] at htr_d
     have hcg2 := hcg.2; have ihp2 := ihp.2; have ihq2 := ihq.2; have hst2 := hst.2
     clear htr_sz hcg ihp ihq hst hbp_sz hbq_sz hbn_sz hebp hebq hpow8 hpow5 hpp5 hpq5 hpos8
@@ -2043,20 +1954,16 @@ private theorem dagDyadicBal_pat_bin_step (op : BForm → BForm → BForm)
     have hcg_d : hcong.dagMaxDepth ≤ D + 30 :=
       Nat.le_trans hcg2 (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨ihp2, ihq2⟩,
         (Nat.add_le_add_right (Nat.max_le.mpr ⟨hmx1, hmx2⟩) 25).trans (by omega)⟩)
-    have hst_d : hstep.dagMaxDepth ≤ D + 30 := Nat.le_trans hst2 (by omega)
-    have hbd1 : (dyadicBal (op p.eval q.eval)).bDepth ≤ D :=
-      Nat.le_trans hbn_d (by omega)
     have hbd2 : max (dyadicBal p.eval).bDepth (dyadicBal q.eval).bDepth + 1 ≤ D := by
       have : max (dyadicBal p.eval).bDepth (dyadicBal q.eval).bDepth ≤ D - 1 :=
         Nat.max_le.mpr ⟨Nat.le_trans hbp_d (by omega), Nat.le_trans hbq_d (by omega)⟩
       omega
-    have hbd3 : max p.evalBal.bDepth q.evalBal.bDepth + 1 ≤ D := hD2
     have hbd_all : max (dyadicBal (op p.eval q.eval)).bDepth
         (max (max (dyadicBal p.eval).bDepth (dyadicBal q.eval).bDepth + 1)
           (max p.evalBal.bDepth q.evalBal.bDepth + 1)) + 16 ≤ D + 30 :=
-      (Nat.add_le_add_right (Nat.max_le.mpr ⟨hbd1, Nat.max_le.mpr ⟨hbd2, hbd3⟩⟩) 16).trans
-        (by omega)
-    exact Nat.le_trans htr_d (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨hst_d, hcg_d⟩, hbd_all⟩)
+      (Nat.add_le_add_right (Nat.max_le.mpr
+        ⟨Nat.le_trans hbn_d (by omega), Nat.max_le.mpr ⟨hbd2, hD2⟩⟩) 16).trans (by omega)
+    exact Nat.le_trans htr_d (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨Nat.le_trans hst2 (by omega), hcg_d⟩, hbd_all⟩)
 
 /-- Uniform linear-in-`p.eval.bSize` size bound and `O(log N)` depth bound for `dagDyadicBal_pat`. -/
 private theorem dagDyadicBal_pat_bounds :
@@ -2065,8 +1972,11 @@ private theorem dagDyadicBal_pat_bounds :
       13 * Nat.log2 N + 100 ≤ D →
       p.evalBal.bDepth ≤ D →
       (dagDyadicBal_pat p).dagSize ≤ p.eval.bSize * (2 * 10 ^ 10 * N ^ 8) ∧
-      (dagDyadicBal_pat p).dagMaxDepth ≤ D + 30
-  | .leaf φ, N, D, hN, hD1, hD2 => by
+      (dagDyadicBal_pat p).dagMaxDepth ≤ D + 30 := by
+  intro p
+  induction p with
+  | leaf φ =>
+      intro N D hN hD1 hD2
       dsimp only [dagDyadicBal_pat, BalPat.eval, BalPat.evalBal] at hN hD2 ⊢
       have hs := dagIffRefl_size (dyadicBal φ); have hd := dagIffRefl_depth (dyadicBal φ)
       have hφ := bSize_dyadicBal_le φ
@@ -2077,23 +1987,26 @@ private theorem dagDyadicBal_pat_bounds :
         Nat.le_mul_of_pos_left _ φ.bSize_pos
       have hpos8 : 1 ≤ N ^ 8 := Nat.pow_pos hpos
       exact ⟨Nat.le_trans hs (by omega), Nat.le_trans hd (by omega)⟩
-  | .bot, N, D, hN, hD1, _ => by
+  | bot =>
+      intro N D hN _ _
       dsimp only [dagDyadicBal_pat, BalPat.eval, BalPat.evalBal, BForm.bSize] at hN ⊢
       rw [dagProofCast_size, dagProofCast_depth]
       have hs := dagIffRefl_size .bot; have hd := dagIffRefl_depth .bot
       have hpos8 : 1 ≤ N ^ 8 := Nat.pow_pos (by omega)
       dsimp only [BForm.bSize, BForm.bDepth] at hs hd
       exact ⟨Nat.le_trans hs (by omega), Nat.le_trans hd (by omega)⟩
-  | .top, N, D, hN, hD1, _ => by
+  | top =>
+      intro N D hN _ _
       dsimp only [dagDyadicBal_pat, BalPat.eval, BalPat.evalBal, BForm.bSize] at hN ⊢
       rw [dagProofCast_size, dagProofCast_depth]
       have hs := dagIffRefl_size .top; have hd := dagIffRefl_depth .top
       have hpos8 : 1 ≤ N ^ 8 := Nat.pow_pos (by omega)
       dsimp only [BForm.bSize, BForm.bDepth] at hs hd
       exact ⟨Nat.le_trans hs (by omega), Nat.le_trans hd (by omega)⟩
-  | .neg p, N, D, hN, hD1, hD2 => by
+  | neg p ih =>
+      intro N D hN hD1 hD2
       dsimp only [dagDyadicBal_pat, BalPat.eval, BalPat.evalBal, BForm.bSize, BForm.bDepth] at hN hD2 ⊢
-      have ih := dagDyadicBal_pat_bounds p N D (by omega) hD1 (by omega)
+      have ih := ih N D (by omega) hD1 (by omega)
       have hst := dagDyadicBal_neg_bounds p.eval
       have hcg := dagCongNeg_bounds (dagDyadicBal_pat p)
       have htr_sz := dagIffTrans_size (dagDyadicBal_neg p.eval) (dagCongNeg (dagDyadicBal_pat p))
@@ -2111,37 +2024,44 @@ private theorem dagDyadicBal_pat_bounds :
       have hpp5 : p.eval.bSize ^ 5 ≤ N ^ 8 :=
         Nat.le_trans (Nat.pow_le_pow_left (by omega) 5) (Nat.pow_le_pow_right hpos (by omega))
       constructor
-      · rw [Nat.add_mul, Nat.one_mul]
-        dsimp only [BForm.bSize] at hst htr_sz hbn_sz
-        exact Nat.le_trans htr_sz (by omega)
+      · dsimp only [BForm.bSize] at hst htr_sz hbn_sz
+        exact pat_bin_sz_le (q := 0) (sq := 0) (eq := 0) (by simpa only [Nat.add_zero] using htr_sz)
+          (Nat.le_trans hst.1 (Nat.mul_le_mul_left _ hpow8))
+          (Nat.le_trans (by simpa only [Nat.add_zero] using hcg.1) (Nat.add_le_add
+            (Nat.add_le_add_left (Nat.mul_le_mul_right _ (by decide)) _) (by decide)))
+          ih.1 (Nat.zero_le _)
+          (Nat.le_trans hbp_sz (Nat.mul_le_mul_left 3 hpp5))
+          (Nat.le_trans heb_sz (Nat.mul_le_mul_left 3 hpp5))
+          (Nat.zero_le _) (Nat.zero_le _)
+          (Nat.le_trans hbn_sz (Nat.mul_le_mul_left 3 hpow5)) hpos8
       · dsimp only [BForm.bSize, BForm.bDepth] at hst htr_d hbn_d
         exact Nat.le_trans htr_d (Nat.max_le.mpr ⟨Nat.max_le.mpr
           ⟨Nat.le_trans hst.2 (by omega), Nat.le_trans hcg.2 (Nat.max_le.mpr ⟨ih.2, by omega⟩)⟩,
           by omega⟩)
-  | .and p q, N, D, hN, hD1, hD2 => by
+  | and p q ihp ihq =>
+      intro N D hN hD1 hD2
       dsimp only [dagDyadicBal_pat, BalPat.eval, BalPat.evalBal, BForm.bSize, BForm.bDepth] at hN hD2 ⊢
       exact dagDyadicBal_pat_bin_step BForm.and (fun _ _ => rfl) (fun _ _ => rfl) p q N D hN hD1 hD2
         (dagDyadicBal_and p.eval q.eval) (dagDyadicBal_and_bounds p.eval q.eval)
         (dagCongAnd (dagDyadicBal_pat p) (dagDyadicBal_pat q))
         (dagCongAnd_bounds (dagDyadicBal_pat p) (dagDyadicBal_pat q))
-        (dagDyadicBal_pat_bounds p N D (by omega) hD1 (by omega))
-        (dagDyadicBal_pat_bounds q N D (by omega) hD1 (by omega))
-  | .or p q, N, D, hN, hD1, hD2 => by
+        (ihp N D (by omega) hD1 (by omega)) (ihq N D (by omega) hD1 (by omega))
+  | or p q ihp ihq =>
+      intro N D hN hD1 hD2
       dsimp only [dagDyadicBal_pat, BalPat.eval, BalPat.evalBal, BForm.bSize, BForm.bDepth] at hN hD2 ⊢
       exact dagDyadicBal_pat_bin_step BForm.or (fun _ _ => rfl) (fun _ _ => rfl) p q N D hN hD1 hD2
         (dagDyadicBal_or p.eval q.eval) (dagDyadicBal_or_bounds p.eval q.eval)
         (dagCongOr (dagDyadicBal_pat p) (dagDyadicBal_pat q))
         (dagCongOr_bounds (dagDyadicBal_pat p) (dagDyadicBal_pat q))
-        (dagDyadicBal_pat_bounds p N D (by omega) hD1 (by omega))
-        (dagDyadicBal_pat_bounds q N D (by omega) hD1 (by omega))
-  | .imp p q, N, D, hN, hD1, hD2 => by
+        (ihp N D (by omega) hD1 (by omega)) (ihq N D (by omega) hD1 (by omega))
+  | imp p q ihp ihq =>
+      intro N D hN hD1 hD2
       dsimp only [dagDyadicBal_pat, BalPat.eval, BalPat.evalBal, BForm.bSize, BForm.bDepth] at hN hD2 ⊢
       exact dagDyadicBal_pat_bin_step BForm.imp (fun _ _ => rfl) (fun _ _ => rfl) p q N D hN hD1 hD2
         (dagDyadicBal_imp p.eval q.eval) (dagDyadicBal_imp_bounds p.eval q.eval)
         (dagCongImp (dagDyadicBal_pat p) (dagDyadicBal_pat q))
         (dagCongImp_bounds (dagDyadicBal_pat p) (dagDyadicBal_pat q))
-        (dagDyadicBal_pat_bounds p N D (by omega) hD1 (by omega))
-        (dagDyadicBal_pat_bounds q N D (by omega) hD1 (by omega))
+        (ihp N D (by omega) hD1 (by omega)) (ihq N D (by omega) hD1 (by omega))
 
 /-- Convert any formula into a `BalPat` whose `eval` and `evalBal` both equal the formula. -/
 private def BalPat.ofBForm : BForm → BalPat
@@ -2560,12 +2480,14 @@ private theorem logCompileStepAux_bounds (steps : List DAGStep) (hv : DAGStepsVa
       have hlog_c : Nat.log2 concl.bSize ≤ Nat.log2 (S + 1) := nat_log2_mono hconcl_le
       have ⟨hdi_sz, hdi_d⟩ := hdi
       constructor
-      · dsimp only [DAGBuilder.pushMP, DAGBuilder.size, pImp, w] at *
+      · clear hS hd1 hp_d hdi_d hbi_d hba_d hbc_d hlog_i hlog_a hlog_c
+        dsimp only [DAGBuilder.pushMP, DAGBuilder.size, pImp, w] at *
         simp only [List.map_append, List.sum_append, List.map_cons, List.map_nil, List.sum_cons,
           List.sum_nil, DAGStep.formula] at hsz1 ⊢
         dsimp only [BForm.bSize] at hp_sz ⊢
         omega
-      · dsimp only [DAGBuilder.pushMP, DAGBuilder.maxDepth, pImp, w] at *
+      · clear hS hsz1 hp_sz hdi_sz hbi_sz hba_sz hbc_sz hpow8 hpow5 ha5 hc5 hpos9
+        dsimp only [DAGBuilder.pushMP, DAGBuilder.maxDepth, pImp, w] at *
         simp only [List.map_append, List.foldl_append, List.map_cons, List.map_nil, List.foldl_cons,
           List.foldl_nil, DAGStep.formula] at hd1 ⊢
         dsimp only [BForm.bDepth] at hp_d ⊢
@@ -2586,11 +2508,14 @@ private theorem logCompileLoop_bounds (steps : List DAGStep) (hv : DAGStepsValid
     (S : Nat) (hS : ∀ (m : Nat) (hm : m < steps.length), (steps[m]'hm).formula.bSize ≤ S) :
     ∀ (n : Nat) (hn : n ≤ steps.length),
       (logCompileLoop steps hv n hn).builder.size ≤ n * (10 ^ 11 * (S + 1) ^ 9) ∧
-      (logCompileLoop steps hv n hn).builder.maxDepth ≤ 13 * Nat.log2 (S + 1) + 145
-  | 0, _ => ⟨Nat.zero_le _, Nat.zero_le _⟩
-  | n + 1, hn => by
+      (logCompileLoop steps hv n hn).builder.maxDepth ≤ 13 * Nat.log2 (S + 1) + 145 := by
+  intro n
+  induction n with
+  | zero => intro _; exact ⟨Nat.zero_le _, Nat.zero_le _⟩
+  | succ n ih =>
+      intro hn
       dsimp only [logCompileLoop]
-      have ih := logCompileLoop_bounds steps hv S hS n (by omega)
+      have ihn := ih (by omega)
       have hst := logCompileStepAux_bounds steps hv n (by omega)
         (logCompileLoop steps hv n (by omega)) (steps[n]'(by omega)) rfl S hS
       rw [Nat.add_mul, Nat.one_mul]
@@ -2666,6 +2591,13 @@ def logDepth_dyadicBal_iff_spiraBalance (φ : BForm) :
   let p1 : DAGFregeProof ((dyadicBal φ).iff (dyadicBal sφ)) := dagIffElimL pUnpack p0
   dagIffTrans p1 (dagDyadicBalIffSelf sφ)
 
+private theorem logDepth_iff_sz_arith {P Q p0 pat sz_self b_phi b_s s_sz b_iff p_elim t : Nat}
+    (h40 : 6000 * P + 9000 ≤ Q) (hpat : pat ≤ P) (hself : sz_self ≤ P)
+    (haux : b_phi + b_s + s_sz + b_iff ≤ P) (hp0 : p0 ≤ 2 * Q)
+    (hmp : p_elim ≤ pat + p0 + 5 * (b_iff + (2 * b_phi + 2 * b_s + 3)) + 6)
+    (htr : t ≤ p_elim + sz_self + 5100 * (b_phi + b_s + s_sz) + 8100) :
+    t ≤ 10 * Q := by omega
+
 /-- Polynomial size and logarithmic depth bounds for `logDepth_dyadicBal_iff_spiraBalance`. -/
 theorem logDepth_dyadicBal_iff_spiraBalance_bounds (φ : BForm) :
     (logDepth_dyadicBal_iff_spiraBalance φ).dagSize ≤ 10 ^ 115 * (φ.bSize + 1) ^ 40 ∧
@@ -2674,8 +2606,9 @@ theorem logDepth_dyadicBal_iff_spiraBalance_bounds (φ : BForm) :
   let n := φ.bSize + 1
   let sφ := spiraBalance φ
   have hpos : 1 ≤ n := Nat.succ_pos _
+  let L := Nat.log2 (φ.bSize + 2)
   have hs_sz : sφ.bSize ≤ 6 * n ^ 4 := bSize_spiraBalance_le φ
-  have hs_d : sφ.bDepth ≤ 6 * Nat.log2 (φ.bSize + 2) + 4 := bDepth_spiraBalance_le φ
+  have hs_d : sφ.bDepth ≤ 6 * L + 4 := bDepth_spiraBalance_le φ
   have h0_sz : (frege_proves_spiraBalance_iff φ).dagSize ≤ 10 ^ 10 * n ^ 4 :=
     frege_proves_spiraBalance_iff_size φ
   have hp0 := dagToLogDepthDyadic_bounds (frege_proves_spiraBalance_iff φ)
@@ -2688,40 +2621,34 @@ theorem logDepth_dyadicBal_iff_spiraBalance_bounds (φ : BForm) :
         _ ≤ n ^ 4 := Nat.pow_le_pow_right hpos (by omega)
     have hφn : φ.bSize + 1 = n := rfl
     omega
-  have hlog_n : Nat.log2 n ≤ Nat.log2 (φ.bSize + 2) := nat_log2_mono (by omega)
-  have hlog_pat : Nat.log2 (15 * n ^ 4) ≤ 4 * Nat.log2 (φ.bSize + 2) + 9 := by
+  have hlog_n : Nat.log2 n ≤ L := nat_log2_mono (by omega)
+  have hlog_pat : Nat.log2 (15 * n ^ 4) ≤ 4 * L + 9 := by
     have h1 := nat_log2_mul_le 15 (n ^ 4)
     have h2 := nat_log2_pow_le n 4
     have h15 : Nat.log2 15 = 3 := by decide
     omega
-  have hlog_p0 : Nat.log2 ((frege_proves_spiraBalance_iff φ).dagSize + 1) ≤
-      4 * Nat.log2 (φ.bSize + 2) + 40 := by
+  have hlog_p0 : Nat.log2 ((frege_proves_spiraBalance_iff φ).dagSize + 1) ≤ 4 * L + 40 := by
     have hle : (frege_proves_spiraBalance_iff φ).dagSize + 1 ≤ 2 * 10 ^ 10 * n ^ 4 := by
       have : 1 ≤ n ^ 4 := Nat.pow_pos hpos; omega
     have h1 := Nat.le_trans (nat_log2_mono hle) (nat_log2_mul_le (2 * 10 ^ 10) (n ^ 4))
     have h2 := nat_log2_pow_le n 4
     have hC : Nat.log2 (2 * 10 ^ 10) ≤ 35 := by decide
     omega
-  have hlog_sφ : Nat.log2 sφ.bSize ≤ 4 * Nat.log2 (φ.bSize + 2) + 8 := by
+  have hlog_sφ : Nat.log2 sφ.bSize ≤ 4 * L + 8 := by
     have h1 := Nat.le_trans (nat_log2_mono hs_sz) (nat_log2_mul_le 6 (n ^ 4))
     have h2 := nat_log2_pow_le n 4
     have h6 : Nat.log2 6 = 2 := by decide
     omega
-  have hpat_b := dagDyadicBal_pat_bounds pat (15 * n ^ 4) (52 * Nat.log2 (φ.bSize + 2) + 220)
-    hpat_sz_le (by omega)
-    (by
-      dsimp only [pat, BalPat.evalBal, BForm.bDepth]
-      have h1 := bDepth_dyadicBal_le φ; have h2 := bDepth_dyadicBal_le sφ
-      have h3 : Nat.log2 φ.bSize ≤ Nat.log2 (φ.bSize + 2) := nat_log2_mono (by omega)
-      omega)
+  have hdb_φ_d := bDepth_dyadicBal_le φ; have hdb_s_d := bDepth_dyadicBal_le sφ
+  have hlog_φ : Nat.log2 φ.bSize ≤ L := nat_log2_mono (by omega)
+  have hpat_b := dagDyadicBal_pat_bounds pat (15 * n ^ 4) (52 * L + 220) hpat_sz_le (by omega)
+    (by dsimp only [pat, BalPat.evalBal, BForm.bDepth]; omega)
   have hdb_φ := bSize_dyadicBal_le φ; have hdb_s := bSize_dyadicBal_le sφ
   have hdb_iff := bSize_dyadicBal_le (φ.iff sφ)
-  have hdb_φ_d := bDepth_dyadicBal_le φ; have hdb_s_d := bDepth_dyadicBal_le sφ
   have hdb_iff_d := bDepth_dyadicBal_le (φ.iff sφ)
-  have hlog_iff : Nat.log2 (φ.iff sφ).bSize ≤ 4 * Nat.log2 (φ.bSize + 2) + 9 :=
+  have hlog_iff : Nat.log2 (φ.iff sφ).bSize ≤ 4 * L + 9 :=
     Nat.le_trans (nat_log2_mono (by dsimp only [BForm.iff, BForm.bSize] at hpat_sz_le ⊢; exact hpat_sz_le))
       hlog_pat
-  have hlog_φ : Nat.log2 φ.bSize ≤ Nat.log2 (φ.bSize + 2) := nat_log2_mono (by omega)
   constructor
   · have htr := dagIffTrans_size (dagIffElimL (dagDyadicBal_pat pat) (dagToLogDepthDyadic
       (frege_proves_spiraBalance_iff φ))) (dagDyadicBalIffSelf sφ)
@@ -2731,114 +2658,78 @@ theorem logDepth_dyadicBal_iff_spiraBalance_bounds (φ : BForm) :
         2 * 10 ^ 114 * n ^ 40 := by
       have h1 : (frege_proves_spiraBalance_iff φ).dagSize + 1 ≤ 2 * 10 ^ 10 * n ^ 4 := by
         have : 1 ≤ n ^ 4 := Nat.pow_pos hpos; omega
-      have h2 : ((frege_proves_spiraBalance_iff φ).dagSize + 1) ^ 10 ≤
-          (2 * 10 ^ 10) ^ 10 * n ^ 40 := by
-        calc ((frege_proves_spiraBalance_iff φ).dagSize + 1) ^ 10
-            ≤ (2 * 10 ^ 10 * n ^ 4) ^ 10 := Nat.pow_le_pow_left h1 10
-          _ = (2 * 10 ^ 10) ^ 10 * (n ^ 4) ^ 10 := Nat.mul_pow _ _ _
-          _ = (2 * 10 ^ 10) ^ 10 * n ^ 40 := by rw [← Nat.pow_mul]
-      have h3 : 10 ^ 11 * (2 * 10 ^ 10) ^ 10 ≤ 2 * 10 ^ 114 := by decide
-      calc (dagToLogDepthDyadic (frege_proves_spiraBalance_iff φ)).dagSize
-          ≤ 10 ^ 11 * ((frege_proves_spiraBalance_iff φ).dagSize + 1) ^ 10 := hp0.1
-        _ ≤ 10 ^ 11 * ((2 * 10 ^ 10) ^ 10 * n ^ 40) := Nat.mul_le_mul_left _ h2
-        _ = (10 ^ 11 * (2 * 10 ^ 10) ^ 10) * n ^ 40 := (Nat.mul_assoc _ _ _).symm
-        _ ≤ (2 * 10 ^ 114) * n ^ 40 := Nat.mul_le_mul_right _ h3
-    have hpow_le : ∀ (c k : Nat), k ≤ 40 → c ≤ 10 ^ 40 → c * n ^ k ≤ 10 ^ 40 * n ^ 40 := by
-      intro c k hk hc
-      exact Nat.mul_le_mul hc (Nat.pow_le_pow_right hpos hk)
+      have h2 := Nat.pow_le_pow_left h1 10; rw [Nat.mul_pow, ← Nat.pow_mul] at h2
+      have h3 := Nat.le_trans hp0.1 (Nat.mul_le_mul_left _ h2); rw [← Nat.mul_assoc] at h3
+      exact Nat.le_trans h3 (Nat.mul_le_mul_right _ (by decide))
     have hpat_big : (dagDyadicBal_pat pat).dagSize ≤ 10 ^ 40 * n ^ 40 := by
-      have h1 : (15 * n ^ 4) ^ 8 = 15 ^ 8 * n ^ 32 := by rw [Nat.mul_pow, ← Nat.pow_mul]
-      have h2 : pat.eval.bSize * (2 * 10 ^ 10 * (15 * n ^ 4) ^ 8) ≤
-          (15 * n ^ 4) * (2 * 10 ^ 10 * (15 ^ 8 * n ^ 32)) := by
-        rw [h1]; exact Nat.mul_le_mul_right _ hpat_sz_le
-      have h3 : (15 * n ^ 4) * (2 * 10 ^ 10 * (15 ^ 8 * n ^ 32)) =
+      have hb := hpat_b.1
+      rw [Nat.mul_pow, ← Nat.pow_mul] at hb
+      have h1 := Nat.mul_le_mul_right (2 * 10 ^ 10 * (15 ^ 8 * n ^ 32)) hpat_sz_le
+      have h2 : (15 * n ^ 4) * (2 * 10 ^ 10 * (15 ^ 8 * n ^ 32)) =
           (15 * 2 * 10 ^ 10 * 15 ^ 8) * n ^ 36 := by
-        have h36 : n ^ 4 * n ^ 32 = n ^ 36 := by rw [← Nat.pow_add]
-        calc (15 * n ^ 4) * (2 * 10 ^ 10 * (15 ^ 8 * n ^ 32))
-            = (15 * 2 * 10 ^ 10 * 15 ^ 8) * (n ^ 4 * n ^ 32) := by
-                simp only [Nat.mul_assoc, Nat.mul_left_comm]
-          _ = (15 * 2 * 10 ^ 10 * 15 ^ 8) * n ^ 36 := by rw [h36]
-      have hc : 15 * 2 * 10 ^ 10 * 15 ^ 8 ≤ 10 ^ 40 := by decide
-      exact Nat.le_trans hpat_b.1 (Nat.le_trans h2 (by rw [h3]; exact hpow_le _ 36 (by omega) hc))
+        rw [show (36 : Nat) = 4 + 32 from rfl, Nat.pow_add]; simp only [Nat.mul_assoc, Nat.mul_left_comm]
+      rw [h2] at h1
+      exact Nat.le_trans hb
+        (Nat.le_trans h1 (Nat.mul_le_mul (by decide) (Nat.pow_le_pow_right hpos (by decide : 36 ≤ 40))))
     have hself_big : (dagDyadicBalIffSelf sφ).dagSize ≤ 10 ^ 40 * n ^ 40 := by
-      have h1 : sφ.bSize ^ 9 ≤ 6 ^ 9 * n ^ 36 := by
-        calc sφ.bSize ^ 9 ≤ (6 * n ^ 4) ^ 9 := Nat.pow_le_pow_left hs_sz 9
-          _ = 6 ^ 9 * (n ^ 4) ^ 9 := Nat.mul_pow _ _ _
-          _ = 6 ^ 9 * n ^ 36 := by rw [← Nat.pow_mul]
-      have h2 : 2 * 10 ^ 10 * (6 ^ 9 * n ^ 36) = (2 * 10 ^ 10 * 6 ^ 9) * n ^ 36 :=
-        (Nat.mul_assoc _ _ _).symm
-      have hc : 2 * 10 ^ 10 * 6 ^ 9 ≤ 10 ^ 40 := by decide
-      exact Nat.le_trans hself.1 (Nat.le_trans (Nat.mul_le_mul_left _ h1)
-        (by rw [h2]; exact hpow_le _ 36 (by omega) hc))
+      have h1 := Nat.mul_le_mul_left (2 * 10 ^ 10) (Nat.pow_le_pow_left hs_sz 9)
+      rw [Nat.mul_pow, ← Nat.pow_mul, ← Nat.mul_assoc] at h1
+      exact Nat.le_trans hself.1
+        (Nat.le_trans h1 (Nat.mul_le_mul (by decide) (Nat.pow_le_pow_right hpos (by decide : 36 ≤ 40))))
     have haux_sz : (dyadicBal φ).bSize + (dyadicBal sφ).bSize + sφ.bSize +
         (dyadicBal (φ.iff sφ)).bSize ≤ 10 ^ 40 * n ^ 40 := by
-      have h1 : φ.bSize ^ 5 ≤ n ^ 40 :=
-        Nat.le_trans (Nat.pow_le_pow_left (by omega) 5) (Nat.pow_le_pow_right hpos (by omega))
-      have h2 : sφ.bSize ^ 5 ≤ 6 ^ 5 * n ^ 20 := by
-        calc sφ.bSize ^ 5 ≤ (6 * n ^ 4) ^ 5 := Nat.pow_le_pow_left hs_sz 5
-          _ = 6 ^ 5 * (n ^ 4) ^ 5 := Nat.mul_pow _ _ _
-          _ = 6 ^ 5 * n ^ 20 := by rw [← Nat.pow_mul]
-      have h3 : (φ.iff sφ).bSize ^ 5 ≤ 15 ^ 5 * n ^ 20 := by
-        have hle : (φ.iff sφ).bSize ≤ 15 * n ^ 4 := hpat_sz_le
-        calc (φ.iff sφ).bSize ^ 5 ≤ (15 * n ^ 4) ^ 5 := Nat.pow_le_pow_left hle 5
-          _ = 15 ^ 5 * (n ^ 4) ^ 5 := Nat.mul_pow _ _ _
-          _ = 15 ^ 5 * n ^ 20 := by rw [← Nat.pow_mul]
-      have hn4 : n ^ 4 ≤ n ^ 40 := Nat.pow_le_pow_right hpos (by omega)
-      have hn20 : n ^ 20 ≤ n ^ 40 := Nat.pow_le_pow_right hpos (by omega)
-      have hpos40 : 1 ≤ n ^ 40 := Nat.pow_pos hpos
-      omega
-    have hpos40 : 1 ≤ n ^ 40 := Nat.pow_pos hpos
-    have hn40 : n ^ 40 = (φ.bSize + 1) ^ 40 := rfl
+      have h1 := Nat.le_trans hdb_φ (Nat.mul_le_mul_left 3
+        (Nat.le_trans (Nat.pow_le_pow_left (by omega) 5) (Nat.pow_le_pow_right hpos (by decide : 5 ≤ 40))))
+      have h2 := Nat.le_trans hs_sz (Nat.mul_le_mul_left 6 (Nat.pow_le_pow_right hpos (by decide : 4 ≤ 40)))
+      have hp5 : ∀ {x : BForm} {c : Nat}, x.bSize ≤ c * n ^ 4 → (dyadicBal x).bSize ≤ 3 * x.bSize ^ 5 →
+          (dyadicBal x).bSize ≤ 3 * (c ^ 5 * n ^ 40) := by
+        intro x c hx hdx
+        have hm := Nat.mul_le_mul_left 3 (Nat.pow_le_pow_left hx 5)
+        rw [Nat.mul_pow, ← Nat.pow_mul] at hm
+        exact Nat.le_trans hdx (Nat.le_trans hm
+          (Nat.mul_le_mul_left 3 (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right hpos (by decide : 20 ≤ 40)))))
+      have h3 := hp5 hs_sz hdb_s; have h4 := hp5 hpat_sz_le hdb_iff
+      exact Nat.le_trans (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add h1 h3) h2) h4)
+        (by rw [← Nat.mul_assoc 3 (6 ^ 5), ← Nat.mul_assoc 3 (15 ^ 5),
+                ← Nat.add_mul, ← Nat.add_mul, ← Nat.add_mul]
+            exact Nat.mul_le_mul_right _ (by decide))
     have hiff_db : ((dyadicBal φ).iff (dyadicBal sφ)).bSize =
         2 * (dyadicBal φ).bSize + 2 * (dyadicBal sφ).bSize + 3 := BForm.bSize_iff _ _
-    have hmp' : (dagIffElimL (dagDyadicBal_pat pat) (dagToLogDepthDyadic
-        (frege_proves_spiraBalance_iff φ))).dagSize ≤
-        (dagDyadicBal_pat pat).dagSize +
-        (dagToLogDepthDyadic (frege_proves_spiraBalance_iff φ)).dagSize +
-        5 * ((dyadicBal (φ.iff sφ)).bSize + ((dyadicBal φ).iff (dyadicBal sφ)).bSize) + 6 := hmp
-    have htr' : (dagIffTrans (dagIffElimL (dagDyadicBal_pat pat) (dagToLogDepthDyadic
-        (frege_proves_spiraBalance_iff φ))) (dagDyadicBalIffSelf sφ)).dagSize ≤
-        (dagIffElimL (dagDyadicBal_pat pat) (dagToLogDepthDyadic
-          (frege_proves_spiraBalance_iff φ))).dagSize + (dagDyadicBalIffSelf sφ).dagSize +
-        5100 * ((dyadicBal φ).bSize + (dyadicBal sφ).bSize + sφ.bSize) + 8100 := htr
-    change (dagIffTrans (dagIffElimL (dagDyadicBal_pat pat) (dagToLogDepthDyadic
-        (frege_proves_spiraBalance_iff φ))) (dagDyadicBalIffSelf sφ)).dagSize ≤ _
-    omega
+    have h40_114 : 6000 * (10 ^ 40 * n ^ 40) + 9000 ≤ 10 ^ 114 * n ^ 40 := by
+      rw [← Nat.mul_assoc]
+      have hsum := Nat.add_le_add_left (Nat.le_mul_of_pos_right 9000 (Nat.pow_pos hpos : 1 ≤ n ^ 40))
+        (6000 * 10 ^ 40 * n ^ 40)
+      rw [← Nat.add_mul] at hsum; exact Nat.le_trans hsum (Nat.mul_le_mul_right _ (by decide))
+    have hp0_2q : (dagToLogDepthDyadic (frege_proves_spiraBalance_iff φ)).dagSize ≤
+        2 * (10 ^ 114 * n ^ 40) := by rw [← Nat.mul_assoc]; exact hp0_big
+    exact Nat.le_trans (logDepth_iff_sz_arith h40_114 hpat_big hself_big haux_sz hp0_2q
+      (by rw [← hiff_db]; exact hmp) htr) (by rw [← Nat.mul_assoc, ← Nat.pow_succ'])
   · have htr := dagIffTrans_depth (dagIffElimL (dagDyadicBal_pat pat) (dagToLogDepthDyadic
       (frege_proves_spiraBalance_iff φ))) (dagDyadicBalIffSelf sφ)
     have hmp := dagIffElimL_depth (dagDyadicBal_pat pat) (dagToLogDepthDyadic
       (frege_proves_spiraBalance_iff φ))
-    have h1 : (dagDyadicBal_pat pat).dagMaxDepth ≤ 52 * Nat.log2 (φ.bSize + 2) + 250 := hpat_b.2
-    have h2 : (dagToLogDepthDyadic (frege_proves_spiraBalance_iff φ)).dagMaxDepth ≤
-        52 * Nat.log2 (φ.bSize + 2) + 750 := by
-      have hp0d := hp0.2; omega
-    have h3 : (dagDyadicBalIffSelf sφ).dagMaxDepth ≤ 52 * Nat.log2 (φ.bSize + 2) + 250 := by
-      have hsd := hself.2; omega
-    have h4 : (dyadicBal φ).bDepth ≤ 10 * Nat.log2 (φ.bSize + 2) := by omega
-    have h5 : (dyadicBal sφ).bDepth ≤ 40 * Nat.log2 (φ.bSize + 2) + 80 := by omega
-    have h6 : (dyadicBal (φ.iff sφ)).bDepth ≤ 40 * Nat.log2 (φ.bSize + 2) + 90 := by omega
-    have h7 : sφ.bDepth ≤ 6 * Nat.log2 (φ.bSize + 2) + 4 := hs_d
-    have h8 : ((dyadicBal φ).iff (dyadicBal sφ)).bDepth ≤ 40 * Nat.log2 (φ.bSize + 2) + 82 := by
+    dsimp only [pat, BalPat.eval, BalPat.evalBal] at hmp htr
+    have hpatd := hpat_b.2; dsimp only [pat] at hpatd
+    have hp0d := hp0.2; have hsd := hself.2
+    clear hpat_b hp0 hself h0_sz hs_sz hdb_φ hdb_s hdb_iff hpat_sz_le
+    have h4 : (dyadicBal φ).bDepth ≤ 10 * L := by omega
+    have h5 : (dyadicBal sφ).bDepth ≤ 40 * L + 80 := by omega
+    have h6 : (dyadicBal (φ.iff sφ)).bDepth ≤ 40 * L + 90 := by omega
+    have h8 : ((dyadicBal φ).iff (dyadicBal sφ)).bDepth ≤ 40 * L + 82 := by
       dsimp only [BForm.iff, BForm.bDepth]; omega
     have hmp_d : (dagIffElimL (dagDyadicBal_pat pat) (dagToLogDepthDyadic
-        (frege_proves_spiraBalance_iff φ))).dagMaxDepth ≤ 52 * Nat.log2 (φ.bSize + 2) + 750 := by
-      have hm1 : max (dagDyadicBal_pat pat).dagMaxDepth
-          (dagToLogDepthDyadic (frege_proves_spiraBalance_iff φ)).dagMaxDepth ≤
-          52 * Nat.log2 (φ.bSize + 2) + 750 := Nat.max_le.mpr ⟨by omega, h2⟩
-      have hm2 : max (dyadicBal (φ.iff sφ)).bDepth ((dyadicBal φ).iff (dyadicBal sφ)).bDepth + 3 ≤
-          52 * Nat.log2 (φ.bSize + 2) + 750 := by
-        have := Nat.max_le.mpr ⟨h6, Nat.le_trans h8 (by omega)⟩; omega
-      exact Nat.le_trans hmp (Nat.max_le.mpr ⟨hm1, hm2⟩)
-    have htr_m1 : max (dagIffElimL (dagDyadicBal_pat pat) (dagToLogDepthDyadic
-        (frege_proves_spiraBalance_iff φ))).dagMaxDepth (dagDyadicBalIffSelf sφ).dagMaxDepth ≤
-        60 * Nat.log2 (φ.bSize + 2) + 800 :=
-      Nat.max_le.mpr ⟨by omega, by omega⟩
-    have htr_m2 : max (dyadicBal φ).bDepth (max (dyadicBal sφ).bDepth sφ.bDepth) + 16 ≤
-        60 * Nat.log2 (φ.bSize + 2) + 800 := by
-      have := Nat.max_le.mpr ⟨Nat.le_trans h4 (by omega),
-        Nat.max_le.mpr ⟨h5, Nat.le_trans h7 (by omega)⟩⟩
-      omega
-    exact Nat.le_trans htr (Nat.max_le.mpr ⟨htr_m1, htr_m2⟩)
+        (frege_proves_spiraBalance_iff φ))).dagMaxDepth ≤ 52 * L + 750 := by
+      refine Nat.le_trans hmp ?_
+      exact Nat.max_le.mpr ⟨Nat.max_le.mpr
+        ⟨(by exact Nat.le_trans hpatd (by omega)), (by exact Nat.le_trans hp0d (by omega))⟩, Nat.le_trans
+        (Nat.add_le_add_right (Nat.max_le.mpr ⟨h6, Nat.le_trans h8 (by omega : 40 * L + 82 ≤ 40 * L + 90)⟩) 3)
+        (by omega)⟩
+    refine Nat.le_trans htr ?_
+    exact Nat.max_le.mpr ⟨Nat.max_le.mpr
+      ⟨(by exact Nat.le_trans hmp_d (by omega)), (by exact Nat.le_trans hsd (by omega))⟩, Nat.le_trans
+      (Nat.add_le_add_right (Nat.max_le.mpr ⟨Nat.le_trans h4 (by omega : 10 * L ≤ 40 * L + 80),
+        Nat.max_le.mpr ⟨h5, Nat.le_trans hs_d (by omega : 6 * L + 4 ≤ 40 * L + 80)⟩⟩) 16)
+      (by omega)⟩
 
 attribute [irreducible] logDepth_dyadicBal_iff_spiraBalance
 
@@ -2886,6 +2777,28 @@ def logDepthFrege_proves_balance_imp (A B : BForm) :
   let pall := dagIffTrans (dagIffTrans p1 p2) p3
   dagIffMP pall
 
+private theorem sz_symm_3q {d o a b m q : Nat} (hd : d ≤ o + 160 * (a + b) + 260) (ho : o ≤ q)
+    (ha : a ≤ 3 * m) (hb : b ≤ 6 * m) (hm : 1 ≤ m) (hq : 2000 * m ≤ q) : d ≤ 3 * q := by omega
+
+private theorem sz_cong_3q {d d1 d2 a1 a2 b1 b2 m q : Nat}
+    (hd : d ≤ d1 + d2 + 100100 * (a1 + a2 + b1 + b2) + 150100) (h1 : d1 ≤ q) (h2 : d2 ≤ q)
+    (ha1 : a1 ≤ 3 * m) (ha2 : a2 ≤ 6 * m) (hb1 : b1 ≤ 3 * m) (hb2 : b2 ≤ 6 * m)
+    (hm : 1 ≤ m) (hq : 10 ^ 12 * m ≤ q) : d ≤ 3 * q := by omega
+
+private theorem sz_imp_fin {t tmp tp12 p1 p2 p3 a1 a2 a3 a4 a5 a6 q m : Nat}
+    (hmp : t ≤ tmp + 4 * (a1 + (a5 + a6 + 1)) + 6)
+    (ht2 : tmp ≤ tp12 + p3 + 5100 * (a1 + (a3 + a4 + 1) + (a5 + a6 + 1)) + 8100)
+    (ht1 : tp12 ≤ p1 + p2 + 5100 * (a1 + a2 + (a3 + a4 + 1)) + 8100)
+    (hp1 : p1 ≤ 3 * q) (hp2 : p2 ≤ q) (hp3 : p3 ≤ 3 * q)
+    (ha1 : a1 ≤ 6 * m) (ha2 : a2 ≤ 3 * m) (ha3 : a3 ≤ 3 * m)
+    (ha4 : a4 ≤ 3 * m) (ha5 : a5 ≤ 6 * m) (ha6 : a6 ≤ 6 * m)
+    (hm : 1 ≤ m) (hq : 10 ^ 6 * m ≤ q) : t ≤ 10 * q := by
+  have haux : 5100 * (a1 + a2 + (a3 + a4 + 1)) + 8100 +
+      5100 * (a1 + (a3 + a4 + 1) + (a5 + a6 + 1)) + 8100 +
+      4 * (a1 + (a5 + a6 + 1)) + 6 ≤ 10 ^ 6 * m := by
+    clear hmp ht2 ht1 hp1 hp2 hp3 hq; omega
+  clear ha1 ha2 ha3 ha4 ha5 ha6; omega
+
 /-- Size and depth bounds for `logDepthFrege_proves_balance_imp`. -/
 theorem logDepthFrege_proves_balance_imp_bounds (A B : BForm) :
     (logDepthFrege_proves_balance_imp A B).dagSize ≤ 10 ^ 116 * (A.bSize + B.bSize + 2) ^ 40 ∧
@@ -2913,16 +2826,8 @@ theorem logDepthFrege_proves_balance_imp_bounds (A B : BForm) :
   have hB5 : B.bSize ^ 5 ≤ m ^ 40 :=
     Nat.le_trans (Nat.pow_le_pow_left (by omega) 5) (Nat.pow_le_pow_right hpos (by omega))
   have h440 : m ^ 4 ≤ m ^ 40 := Nat.pow_le_pow_right hpos (by omega)
-  have hA4 : (A.bSize + 1) ^ 4 ≤ m ^ 40 :=
-    Nat.le_trans (Nat.pow_le_pow_left hA_le 4) h440
-  have hB4 : (B.bSize + 1) ^ 4 ≤ m ^ 40 :=
-    Nat.le_trans (Nat.pow_le_pow_left hB_le 4) h440
-  have hlogA : Nat.log2 (A.bSize + 2) ≤ Nat.log2 (A.bSize + B.bSize + 3) := nat_log2_mono (by omega)
-  have hlogB : Nat.log2 (B.bSize + 2) ≤ Nat.log2 (A.bSize + B.bSize + 3) := nat_log2_mono (by omega)
-  have hlogAB : Nat.log2 (BForm.imp A B).bSize ≤ Nat.log2 (A.bSize + B.bSize + 3) :=
-    nat_log2_mono (by dsimp [BForm.bSize]; omega)
-  have hlogA0 : Nat.log2 A.bSize ≤ Nat.log2 (A.bSize + B.bSize + 3) := nat_log2_mono (by omega)
-  have hlogB0 : Nat.log2 B.bSize ≤ Nat.log2 (A.bSize + B.bSize + 3) := nat_log2_mono (by omega)
+  have hA4 : (A.bSize + 1) ^ 4 ≤ m ^ 40 := Nat.le_trans (Nat.pow_le_pow_left hA_le 4) h440
+  have hB4 : (B.bSize + 1) ^ 4 ≤ m ^ 40 := Nat.le_trans (Nat.pow_le_pow_left hB_le 4) h440
   have hsAB := bSize_spiraBalance_le (.imp A B); have hdAB := bDepth_spiraBalance_le (.imp A B)
   have hsA := bSize_spiraBalance_le A; have hdA := bDepth_spiraBalance_le A
   have hsB := bSize_spiraBalance_le B; have hdB := bDepth_spiraBalance_le B
@@ -2933,10 +2838,8 @@ theorem logDepthFrege_proves_balance_imp_bounds (A B : BForm) :
   let p2 := dagDyadicBal_imp A B
   let p3 := dagCongImp (logDepth_dyadicBal_iff_spiraBalance A) (logDepth_dyadicBal_iff_spiraBalance B)
   have hm40 : m ^ 40 = (A.bSize + B.bSize + 2) ^ 40 := rfl
-  have ⟨hbAB_sz, hbAB_d⟩ := hbAB
-  have ⟨hbA_sz, hbA_d⟩ := hbA
-  have ⟨hbB_sz, hbB_d⟩ := hbB
-  have ⟨hdi_sz, hdi_d⟩ := hdi
+  have ⟨hbAB_sz, hbAB_d⟩ := hbAB; have ⟨hbA_sz, hbA_d⟩ := hbA
+  have ⟨hbB_sz, hbB_d⟩ := hbB; have ⟨hdi_sz, hdi_d⟩ := hdi
   constructor
   · have hmp := dagIffMP_size (dagIffTrans (dagIffTrans p1 p2) p3)
     have ht2 := dagIffTrans_size (dagIffTrans p1 p2) p3
@@ -2946,10 +2849,26 @@ theorem logDepthFrege_proves_balance_imp_bounds (A B : BForm) :
       (logDepth_dyadicBal_iff_spiraBalance B)).1
     rw [hAB] at hbAB_sz hsAB
     dsimp only [p1, p2, p3, BForm.bSize] at hmp ht2 ht1 hp1 hp3 ⊢
-    exact Nat.le_trans hmp (by omega)
-  · clear hbAB_sz hbA_sz hbB_sz hdi_sz hsAB hsA hsB hdbAB hdbA hdbB hA40 hB40 h840 h540 hA5 hB5
-      h440 hA4 hB4 hm40 hpos40
-    have hmp := dagIffMP_depth (dagIffTrans (dagIffTrans p1 p2) p3)
+    have h12Q : 10 ^ 12 * m ^ 40 ≤ 10 ^ 115 * m ^ 40 :=
+      Nat.mul_le_mul_right _ (Nat.pow_le_pow_right (by omega) (by decide))
+    have h6Q : 10 ^ 6 * m ^ 40 ≤ 10 ^ 115 * m ^ 40 :=
+      Nat.mul_le_mul_right _ (Nat.pow_le_pow_right (by omega) (by decide))
+    have h100Q : 2000 * m ^ 40 ≤ 10 ^ 115 * m ^ 40 :=
+      Nat.le_trans (Nat.mul_le_mul_right _ (by decide)) h6Q
+    have ha1 := Nat.le_trans hsAB (Nat.mul_le_mul_left 6 h440)
+    have ha2 := Nat.le_trans hdbAB (Nat.mul_le_mul_left 3 h540)
+    have ha3 := Nat.le_trans hdbA (Nat.mul_le_mul_left 3 hA5)
+    have ha4 := Nat.le_trans hdbB (Nat.mul_le_mul_left 3 hB5)
+    have ha5 := Nat.le_trans hsA (Nat.mul_le_mul_left 6 hA4)
+    have ha6 := Nat.le_trans hsB (Nat.mul_le_mul_left 6 hB4)
+    have hp1' := sz_symm_3q hp1 hbAB_sz ha2 ha1 hpos40 h100Q
+    have hp2' : (dagDyadicBal_imp A B).dagSize ≤ 10 ^ 115 * m ^ 40 := Nat.le_trans hdi_sz
+      (Nat.mul_le_mul (Nat.pow_le_pow_right (by omega) (by decide)) h840)
+    have hp3' := sz_cong_3q hp3 (Nat.le_trans hbA_sz (Nat.mul_le_mul_left _ hA40))
+      (Nat.le_trans hbB_sz (Nat.mul_le_mul_left _ hB40)) ha3 ha5 ha4 ha6 hpos40 h12Q
+    exact Nat.le_trans (sz_imp_fin hmp ht2 ht1 hp1' hp2' hp3' ha1 ha2 ha3 ha4 ha5 ha6 hpos40 h6Q)
+      (by rw [← Nat.mul_assoc, ← Nat.pow_succ', hm40])
+  · have hmp := dagIffMP_depth (dagIffTrans (dagIffTrans p1 p2) p3)
     have ht2 := dagIffTrans_depth (dagIffTrans p1 p2) p3
     have ht1 := dagIffTrans_depth p1 p2
     have hp1 := dagIffSymm_depth (logDepth_dyadicBal_iff_spiraBalance (.imp A B))
@@ -2957,62 +2876,73 @@ theorem logDepthFrege_proves_balance_imp_bounds (A B : BForm) :
       (logDepth_dyadicBal_iff_spiraBalance B)).2
     have hAB2 : (BForm.imp A B).bSize + 2 = A.bSize + B.bSize + 3 := by dsimp [BForm.bSize]
     rw [hAB2] at hbAB_d hdAB
-    let L := Nat.log2 (A.bSize + B.bSize + 3)
-    let M := 60 * L + 850
+    let L := Nat.log2 (A.bSize + B.bSize + 3); let M := 60 * L + 850
+    have hlogA := nat_log2_mono (show A.bSize + 2 ≤ A.bSize + B.bSize + 3 by omega)
+    have hlogB := nat_log2_mono (show B.bSize + 2 ≤ A.bSize + B.bSize + 3 by omega)
+    have hlogAB := nat_log2_mono (show (BForm.imp A B).bSize ≤ A.bSize + B.bSize + 3 by
+      dsimp [BForm.bSize]; omega)
+    have hlogA0 := nat_log2_mono (show A.bSize ≤ A.bSize + B.bSize + 3 by omega)
+    have hlogB0 := nat_log2_mono (show B.bSize ≤ A.bSize + B.bSize + 3 by omega)
     have h1 : (spiraBalance (.imp A B)).bDepth ≤ 6 * L + 4 := hdAB
     have h2 : (spiraBalance A).bDepth ≤ 6 * L + 4 := by dsimp only [L]; omega
     have h3 : (spiraBalance B).bDepth ≤ 6 * L + 4 := by dsimp only [L]; omega
     have h4 : (dyadicBal (.imp A B)).bDepth ≤ 10 * L := by dsimp only [L]; omega
     have h5 : (dyadicBal A).bDepth ≤ 10 * L := by dsimp only [L]; omega
     have h6 : (dyadicBal B).bDepth ≤ 10 * L := by dsimp only [L]; omega
-    have h_dbimp : (BForm.imp (dyadicBal A) (dyadicBal B)).bDepth ≤ 10 * L + 1 := by
-      dsimp only [BForm.bDepth]; exact Nat.add_le_add_right (Nat.max_le.mpr ⟨h5, h6⟩) 1
-    have h_spimp : (BForm.imp (spiraBalance A) (spiraBalance B)).bDepth ≤ 6 * L + 5 := by
-      dsimp only [BForm.bDepth]; exact Nat.add_le_add_right (Nat.max_le.mpr ⟨h2, h3⟩) 1
+    have h_dbimp : (BForm.imp (dyadicBal A) (dyadicBal B)).bDepth ≤ 10 * L + 1 :=
+      Nat.add_le_add_right (Nat.max_le.mpr ⟨h5, h6⟩) 1
+    have h_spimp : (BForm.imp (spiraBalance A) (spiraBalance B)).bDepth ≤ 6 * L + 5 :=
+      Nat.add_le_add_right (Nat.max_le.mpr ⟨h2, h3⟩) 1
     have dp1 : p1.dagMaxDepth ≤ M := by
       dsimp only [p1, M, L] at *
-      have hm : max (dyadicBal (.imp A B)).bDepth (spiraBalance (.imp A B)).bDepth ≤
-          10 * Nat.log2 (A.bSize + B.bSize + 3) + 5 :=
-        Nat.max_le.mpr ⟨Nat.le_trans h4 (by omega), Nat.le_trans h1 (by omega)⟩
-      exact Nat.le_trans hp1 (Nat.max_le.mpr ⟨by omega, by omega⟩)
+      refine Nat.le_trans hp1 ?_
+      exact Nat.max_le.mpr ⟨by omega, Nat.add_le_add_right (Nat.max_le.mpr ⟨by omega, by omega⟩) 7⟩
     have dp2 : p2.dagMaxDepth ≤ M := by dsimp only [p2, M, L] at *; omega
     have dp3 : p3.dagMaxDepth ≤ M := by
-      dsimp only [p3]
-      have hm1 : max (logDepth_dyadicBal_iff_spiraBalance A).dagMaxDepth
-          (logDepth_dyadicBal_iff_spiraBalance B).dagMaxDepth ≤ M :=
-        Nat.max_le.mpr ⟨by dsimp only [M, L]; omega, by dsimp only [M, L]; omega⟩
-      have hm2 : max (max (dyadicBal A).bDepth (spiraBalance A).bDepth)
-          (max (dyadicBal B).bDepth (spiraBalance B).bDepth) + 25 ≤ M := by
-        have ha : max (dyadicBal A).bDepth (spiraBalance A).bDepth ≤ 10 * L + 5 :=
-          Nat.max_le.mpr ⟨Nat.le_trans h5 (by omega), Nat.le_trans h2 (by omega)⟩
-        have hb : max (dyadicBal B).bDepth (spiraBalance B).bDepth ≤ 10 * L + 5 :=
-          Nat.max_le.mpr ⟨Nat.le_trans h6 (by omega), Nat.le_trans h3 (by omega)⟩
-        have hab : max (max (dyadicBal A).bDepth (spiraBalance A).bDepth)
-            (max (dyadicBal B).bDepth (spiraBalance B).bDepth) ≤ 10 * L + 5 :=
-          Nat.max_le.mpr ⟨ha, hb⟩
-        dsimp only [M]; omega
-      exact Nat.le_trans hp3 (Nat.max_le.mpr ⟨hm1, hm2⟩)
+      dsimp only [p3, M, L] at *
+      refine Nat.le_trans hp3 ?_
+      exact Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨by omega, by omega⟩,
+        Nat.add_le_add_right (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨by omega, by omega⟩,
+          Nat.max_le.mpr ⟨by omega, by omega⟩⟩) 25⟩
     have dt1 : (dagIffTrans p1 p2).dagMaxDepth ≤ M := by
-      have hm : max (spiraBalance (.imp A B)).bDepth
-          (max (dyadicBal (.imp A B)).bDepth (BForm.imp (dyadicBal A) (dyadicBal B)).bDepth) ≤
-          10 * L + 5 :=
-        Nat.max_le.mpr ⟨Nat.le_trans h1 (by omega),
-          Nat.max_le.mpr ⟨Nat.le_trans h4 (by omega), Nat.le_trans h_dbimp (by omega)⟩⟩
-      exact Nat.le_trans ht1 (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨dp1, dp2⟩, by dsimp only [M]; omega⟩)
+      dsimp only [M] at *; refine Nat.le_trans ht1 ?_
+      exact Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨dp1, dp2⟩,
+        Nat.le_trans (Nat.add_le_add_right (Nat.max_le.mpr
+          ⟨Nat.le_trans h1 (by omega : 6 * L + 4 ≤ 10 * L + 5),
+           Nat.max_le.mpr ⟨Nat.le_trans h4 (by omega : 10 * L ≤ 10 * L + 5),
+             Nat.le_trans h_dbimp (by omega : 10 * L + 1 ≤ 10 * L + 5)⟩⟩) 16) (by omega)⟩
     have dt2 : (dagIffTrans (dagIffTrans p1 p2) p3).dagMaxDepth ≤ M := by
-      have hm : max (spiraBalance (.imp A B)).bDepth
-          (max (BForm.imp (dyadicBal A) (dyadicBal B)).bDepth
-            (BForm.imp (spiraBalance A) (spiraBalance B)).bDepth) ≤ 10 * L + 5 :=
-        Nat.max_le.mpr ⟨Nat.le_trans h1 (by omega),
-          Nat.max_le.mpr ⟨Nat.le_trans h_dbimp (by omega), Nat.le_trans h_spimp (by omega)⟩⟩
-      exact Nat.le_trans ht2 (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨dt1, dp3⟩, by dsimp only [M]; omega⟩)
-    have hfin : max (spiraBalance (.imp A B)).bDepth
-        (BForm.imp (spiraBalance A) (spiraBalance B)).bDepth + 3 ≤ M := by
-      have hm : max (spiraBalance (.imp A B)).bDepth
-          (BForm.imp (spiraBalance A) (spiraBalance B)).bDepth ≤ 10 * L + 5 :=
-        Nat.max_le.mpr ⟨Nat.le_trans h1 (by omega), Nat.le_trans h_spimp (by omega)⟩
-      dsimp only [M]; omega
-    exact Nat.le_trans hmp (Nat.max_le.mpr ⟨dt2, hfin⟩)
+      dsimp only [M] at *; refine Nat.le_trans ht2 ?_
+      exact Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨dt1, dp3⟩,
+        Nat.le_trans (Nat.add_le_add_right (Nat.max_le.mpr
+          ⟨Nat.le_trans h1 (by omega : 6 * L + 4 ≤ 10 * L + 5),
+           Nat.max_le.mpr ⟨Nat.le_trans h_dbimp (by omega : 10 * L + 1 ≤ 10 * L + 5),
+             Nat.le_trans h_spimp (by omega : 6 * L + 5 ≤ 10 * L + 5)⟩⟩) 16) (by omega)⟩
+    dsimp only [M] at *; refine Nat.le_trans hmp ?_
+    exact Nat.max_le.mpr ⟨dt2, Nat.add_le_add_right (Nat.max_le.mpr ⟨by omega, by omega⟩) 3⟩
+
+private theorem sim1_sz {t p s a b q m : Nat} (ht : t ≤ p + s + 5 * (a + b) + 6)
+    (hp : p ≤ q) (hs : s ≤ 10 ^ 11 * m) (ha : a ≤ 3 * m) (hb : b ≤ 6 * m)
+    (hm : 1 ≤ m) (hq : 10 ^ 12 * m ≤ q) : t ≤ 2 * q := by omega
+
+private theorem sim3_sz {t s p d f m : Nat} (ht : t ≤ s + p + 5 * (d + f) + 6)
+    (hs : s ≤ 2 * 10 ^ 10 * m) (hp : p ≤ 10 ^ 11 * m) (hd : d ≤ 3 * m)
+    (hf : f ≤ m) (hm : 1 ≤ m) : t ≤ 2 * 10 ^ 11 * m := by omega
+
+private theorem tree_cube_sz {t d C c K M N : Nat} (ht : t ≤ 3500 * (d + 1) ^ 3)
+    (hd : d + 1 ≤ c * C * M) (hpow : M ^ 3 = N) (hc : 3500 * (c * C) ^ 3 ≤ K) : t ≤ K * N := by
+  have h1 : (d + 1) ^ 3 ≤ (c * C) ^ 3 * N := by
+    rw [← hpow, ← Nat.mul_pow]; exact Nat.pow_le_pow_left hd 3
+  exact Nat.le_trans ht (Nat.le_trans (Nat.mul_le_mul_left 3500 h1)
+    (by rw [← Nat.mul_assoc]; exact Nat.mul_le_mul_right N hc))
+
+private theorem log2_3pow10 {d C k s1 s2 c : Nat} (h : d + 1 ≤ 3 * 10 ^ C * s1 ^ k)
+    (hs : Nat.log2 s1 ≤ Nat.log2 s2) (hC : Nat.log2 (3 * 10 ^ C) ≤ c) :
+    Nat.log2 (d + 1) ≤ k * Nat.log2 s2 + k + c + 2 := by
+  have h1 := Nat.le_trans (nat_log2_mono h) (nat_log2_mul_le (3 * 10 ^ C) (s1 ^ k))
+  have h2 := nat_log2_pow_le s1 k; rw [Nat.mul_add, Nat.mul_one] at h2
+  have h3 : k * Nat.log2 s1 ≤ k * Nat.log2 s2 := Nat.mul_le_mul_left k hs
+  omega
 
 /-- **Theorem 3 (Bonet–Buss 1994 `NC¹`-Frege `≡_p` Unrestricted Frege — `logDepthFrege_p_simulates_frege`):**
 Every unrestricted `DAGFregeProof φ` of size `S` constructively compiles into:
@@ -3040,13 +2970,13 @@ theorem logDepthFrege_p_simulates_frege {φ : BForm} (π : DAGFregeProof φ) :
       τ₀.treeMaxDepth ≤ max φ.bDepth (13 * Nat.log2 (π.dagSize + 1) + 145) +
         20 * Nat.log2 (π.dagSize + 2) + 160) := by
   let S := π.dagSize
-  have hS_eq : S = π.dagSize := rfl
   have hpos : 1 ≤ S + 1 := Nat.succ_pos S
   have hφ_le : φ.bSize ≤ S := by
     have hlen := list_length_pos_of_ne_nil π.nonempty
     have h1 := π.line_bSize_le_dagSize (k := π.steps.length - 1) (by omega)
     rw [← List.getLast_eq_getElem π.nonempty, π.concl_eq] at h1; exact h1
   have hp_d := dagToLogDepthDyadic_bounds π
+  rw [show π.dagSize = S from rfl] at hp_d
   have hself := dagDyadicBalIffSelf_bounds φ
   have hsp := logDepth_dyadicBal_iff_spiraBalance_bounds φ
   have hdb_sz := bSize_dyadicBal_le φ; have hdb_d := bDepth_dyadicBal_le φ
@@ -3054,12 +2984,6 @@ theorem logDepthFrege_p_simulates_frege {φ : BForm} (π : DAGFregeProof φ) :
   have hlogφ : Nat.log2 φ.bSize ≤ Nat.log2 (S + 1) := nat_log2_mono (by omega)
   have hlogφ2 : Nat.log2 (φ.bSize + 2) ≤ Nat.log2 (S + 2) := nat_log2_mono (by omega)
   have hlogS : Nat.log2 (S + 1) ≤ Nat.log2 (S + 2) := nat_log2_mono (by omega)
-  have hS10 : (S + 1) ^ 10 = (π.dagSize + 1) ^ 10 := rfl
-  have hS30 : (S + 1) ^ 30 = (π.dagSize + 1) ^ 30 := rfl
-  have hS40 : (S + 1) ^ 40 = (π.dagSize + 1) ^ 40 := rfl
-  have hS120 : (S + 1) ^ 120 = (π.dagSize + 1) ^ 120 := rfl
-  have hlogS1 : Nat.log2 (S + 1) = Nat.log2 (π.dagSize + 1) := rfl
-  have hlogS2 : Nat.log2 (S + 2) = Nat.log2 (π.dagSize + 2) := rfl
   -- (1) Log-depth DAG proof of `spiraBalance φ`
   let π' : DAGFregeProof (spiraBalance φ) :=
     dagIffElimL (logDepth_dyadicBal_iff_spiraBalance φ) (dagToLogDepthDyadic π)
@@ -3071,46 +2995,34 @@ theorem logDepthFrege_p_simulates_frege {φ : BForm} (π : DAGFregeProof φ) :
       Nat.le_trans (Nat.pow_le_pow_left (by omega) 5) (Nat.pow_le_pow_right hpos (by omega))
     have h4 : (φ.bSize + 1) ^ 4 ≤ (S + 1) ^ 40 :=
       Nat.le_trans (Nat.pow_le_pow_left (by omega) 4) (Nat.pow_le_pow_right hpos (by omega))
-    have hpos40 : 1 ≤ (S + 1) ^ 40 := Nat.pow_pos hpos
-    exact Nat.le_trans hm (by omega)
+    have h12 : 10 ^ 12 * (S + 1) ^ 40 ≤ 10 ^ 115 * (S + 1) ^ 40 :=
+      Nat.mul_le_mul_right _ (Nat.pow_le_pow_right (by omega) (by decide))
+    rw [Nat.mul_assoc]
+    exact sim1_sz hm (Nat.le_trans hsp.1 (Nat.mul_le_mul_left _ h40))
+      (Nat.le_trans hp_d.1 (Nat.mul_le_mul_left _ h10))
+      (Nat.le_trans hdb_sz (Nat.mul_le_mul_left 3 h5))
+      (Nat.le_trans hs_sz (Nat.mul_le_mul_left 6 h4)) (Nat.pow_pos hpos) h12
   have hπ'_d : π'.dagMaxDepth ≤ 60 * Nat.log2 (S + 2) + 820 := by
-    have hm := dagIffElimL_depth (logDepth_dyadicBal_iff_spiraBalance φ) (dagToLogDepthDyadic π)
-    exact Nat.le_trans hm (by omega)
+    have hsp2 := hsp.2; have hp2 := hp_d.2
+    refine Nat.le_trans (dagIffElimL_depth _ _)
+      (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨?_, ?_⟩, Nat.add_le_add_right (Nat.max_le.mpr ⟨?_, ?_⟩) 3⟩) <;>
+      omega
   -- (2) Log-depth Tree proof of `spiraBalance φ`
   let τ' : TreeFregeProof (spiraBalance φ) := dagToTreeFrege π'
   have hτ'_sz : τ'.treeSize ≤ (10 ^ 120) ^ 3 * (S + 1) ^ 120 := by
-    have h1 := treeFrege_p_simulates_dagFrege π'
     have h2 : π'.dagSize + 1 ≤ 3 * 10 ^ 115 * (S + 1) ^ 40 := by
       have : 1 ≤ (S + 1) ^ 40 := Nat.pow_pos hpos; omega
-    have h3 : (π'.dagSize + 1) ^ 3 ≤ (3 * 10 ^ 115) ^ 3 * (S + 1) ^ 120 := by
-      calc (π'.dagSize + 1) ^ 3 ≤ (3 * 10 ^ 115 * (S + 1) ^ 40) ^ 3 := Nat.pow_le_pow_left h2 3
-        _ = (3 * 10 ^ 115) ^ 3 * ((S + 1) ^ 40) ^ 3 := Nat.mul_pow _ _ _
-        _ = (3 * 10 ^ 115) ^ 3 * (S + 1) ^ 120 := by rw [← Nat.pow_mul]
     have hc : 3500 * (3 * 10 ^ 115) ^ 3 ≤ (10 ^ 120) ^ 3 := by
-      have hmul : (3 * 10 ^ 115) ^ 3 = 3 ^ 3 * (10 ^ 115) ^ 3 := Nat.mul_pow _ _ _
-      have hsmall : 3500 * 3 ^ 3 ≤ (10 ^ 5) ^ 3 := by decide
-      have hpow : (10 ^ 5) ^ 3 * (10 ^ 115) ^ 3 = (10 ^ 120) ^ 3 := by
-        rw [← Nat.mul_pow, ← Nat.pow_add]
-      calc 3500 * (3 * 10 ^ 115) ^ 3
-          = 3500 * (3 ^ 3 * (10 ^ 115) ^ 3) := by rw [hmul]
-        _ = (3500 * 3 ^ 3) * (10 ^ 115) ^ 3 := (Nat.mul_assoc _ _ _).symm
-        _ ≤ (10 ^ 5) ^ 3 * (10 ^ 115) ^ 3 := Nat.mul_le_mul_right _ hsmall
-        _ = (10 ^ 120) ^ 3 := hpow
-    calc τ'.treeSize ≤ 3500 * (π'.dagSize + 1) ^ 3 := h1
-      _ ≤ 3500 * ((3 * 10 ^ 115) ^ 3 * (S + 1) ^ 120) := Nat.mul_le_mul_left _ h3
-      _ = (3500 * (3 * 10 ^ 115) ^ 3) * (S + 1) ^ 120 := (Nat.mul_assoc _ _ _).symm
-      _ ≤ (10 ^ 120) ^ 3 * (S + 1) ^ 120 := Nat.mul_le_mul_right _ hc
+      rw [Nat.mul_pow, ← Nat.mul_assoc]
+      exact Nat.le_trans (Nat.mul_le_mul_right _ (by decide : 3500 * 3 ^ 3 ≤ (10 ^ 5) ^ 3))
+        (by rw [← Nat.mul_pow, ← Nat.pow_add])
+    exact tree_cube_sz (treeFrege_p_simulates_dagFrege π') h2 (by rw [← Nat.pow_mul]) hc
   have hτ'_d : τ'.treeMaxDepth ≤ 145 * Nat.log2 (S + 2) + 1700 := by
     have h1 := dagToTreeFrege_depth_le π'
     have h2 : π'.dagSize + 1 ≤ 3 * 10 ^ 115 * (S + 1) ^ 40 := by
       have : 1 ≤ (S + 1) ^ 40 := Nat.pow_pos hpos; omega
-    have hlog_π' : Nat.log2 (π'.dagSize + 1) ≤ 40 * Nat.log2 (S + 2) + 425 := by
-      have hle := Nat.le_trans (nat_log2_mono h2) (nat_log2_mul_le (3 * 10 ^ 115) ((S + 1) ^ 40))
-      have hp := nat_log2_pow_le (S + 1) 40
-      have hc : Nat.log2 (3 * 10 ^ 115) ≤ 384 := by decide
-      omega
-    change (dagToTreeFrege π').treeMaxDepth ≤ _
-    omega
+    have hlog_π' := log2_3pow10 h2 hlogS (by decide : Nat.log2 (3 * 10 ^ 115) ≤ 383)
+    change (dagToTreeFrege π').treeMaxDepth ≤ _; omega
   -- (3) Log-depth DAG proof of original `φ`
   let π₀ : DAGFregeProof φ := dagIffElimL (dagDyadicBalIffSelf φ) (dagToLogDepthDyadic π)
   have hπ₀_sz : π₀.dagSize ≤ 2 * 10 ^ 11 * (S + 1) ^ 10 := by
@@ -3119,41 +3031,29 @@ theorem logDepthFrege_p_simulates_frege {φ : BForm} (π : DAGFregeProof φ) :
       Nat.le_trans (Nat.pow_le_pow_left (by omega) 9) (Nat.pow_le_pow_right hpos (by omega))
     have h5 : φ.bSize ^ 5 ≤ (S + 1) ^ 10 :=
       Nat.le_trans (Nat.pow_le_pow_left (by omega) 5) (Nat.pow_le_pow_right hpos (by omega))
-    have hpos10 : 1 ≤ (S + 1) ^ 10 := Nat.pow_pos hpos
-    have hφ10 : φ.bSize ≤ (S + 1) ^ 10 := by
-      have h1 : (S + 1) ^ 1 ≤ (S + 1) ^ 10 := Nat.pow_le_pow_right hpos (by omega)
-      rw [Nat.pow_one] at h1; omega
-    exact Nat.le_trans hm (by omega)
+    have hφ10 : φ.bSize ≤ (S + 1) ^ 10 := Nat.le_trans hφ_le
+      (by have h1 := Nat.pow_le_pow_right hpos (show 1 ≤ 10 by decide); rw [Nat.pow_one] at h1; omega)
+    exact sim3_sz hm (Nat.le_trans hself.1 (Nat.mul_le_mul_left _ h9)) hp_d.1
+      (Nat.le_trans hdb_sz (Nat.mul_le_mul_left 3 h5)) hφ10 (Nat.pow_pos hpos)
   have hπ₀_d : π₀.dagMaxDepth ≤ max φ.bDepth (13 * Nat.log2 (S + 1) + 145) + 40 := by
-    have hm := dagIffElimL_depth (dagDyadicBalIffSelf φ) (dagToLogDepthDyadic π)
-    exact Nat.le_trans hm (by omega)
+    have hsd := hself.2; have hp2 := hp_d.2
+    refine Nat.le_trans (dagIffElimL_depth _ _)
+      (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨?_, ?_⟩, Nat.add_le_add_right (Nat.max_le.mpr ⟨?_, ?_⟩) 3⟩) <;>
+      omega
   -- (4) Log-depth Tree proof of original `φ`
   let τ₀ : TreeFregeProof φ := dagToTreeFrege π₀
   have hτ₀_sz : τ₀.treeSize ≤ 10 ^ 38 * (S + 1) ^ 30 := by
-    have h1 := treeFrege_p_simulates_dagFrege π₀
     have h2 : π₀.dagSize + 1 ≤ 3 * 10 ^ 11 * (S + 1) ^ 10 := by
       have : 1 ≤ (S + 1) ^ 10 := Nat.pow_pos hpos; omega
-    have h3 : (π₀.dagSize + 1) ^ 3 ≤ (3 * 10 ^ 11) ^ 3 * (S + 1) ^ 30 := by
-      calc (π₀.dagSize + 1) ^ 3 ≤ (3 * 10 ^ 11 * (S + 1) ^ 10) ^ 3 := Nat.pow_le_pow_left h2 3
-        _ = (3 * 10 ^ 11) ^ 3 * ((S + 1) ^ 10) ^ 3 := Nat.mul_pow _ _ _
-        _ = (3 * 10 ^ 11) ^ 3 * (S + 1) ^ 30 := by rw [← Nat.pow_mul]
-    have hc : 3500 * (3 * 10 ^ 11) ^ 3 ≤ 10 ^ 38 := by decide
-    calc τ₀.treeSize ≤ 3500 * (π₀.dagSize + 1) ^ 3 := h1
-      _ ≤ 3500 * ((3 * 10 ^ 11) ^ 3 * (S + 1) ^ 30) := Nat.mul_le_mul_left _ h3
-      _ = (3500 * (3 * 10 ^ 11) ^ 3) * (S + 1) ^ 30 := (Nat.mul_assoc _ _ _).symm
-      _ ≤ 10 ^ 38 * (S + 1) ^ 30 := Nat.mul_le_mul_right _ hc
+    exact tree_cube_sz (treeFrege_p_simulates_dagFrege π₀) h2 (by rw [← Nat.pow_mul])
+      (by decide : 3500 * (3 * 10 ^ 11) ^ 3 ≤ 10 ^ 38)
   have hτ₀_d : τ₀.treeMaxDepth ≤
       max φ.bDepth (13 * Nat.log2 (S + 1) + 145) + 20 * Nat.log2 (S + 2) + 160 := by
     have h1 := dagToTreeFrege_depth_le π₀
     have h2 : π₀.dagSize + 1 ≤ 3 * 10 ^ 11 * (S + 1) ^ 10 := by
       have : 1 ≤ (S + 1) ^ 10 := Nat.pow_pos hpos; omega
-    have hlog_π₀ : Nat.log2 (π₀.dagSize + 1) ≤ 10 * Nat.log2 (S + 2) + 50 := by
-      have hle := Nat.le_trans (nat_log2_mono h2) (nat_log2_mul_le (3 * 10 ^ 11) ((S + 1) ^ 10))
-      have hp := nat_log2_pow_le (S + 1) 10
-      have hc : Nat.log2 (3 * 10 ^ 11) ≤ 39 := by decide
-      omega
-    change (dagToTreeFrege π₀).treeMaxDepth ≤ _
-    omega
+    have hlog_π₀ := log2_3pow10 h2 hlogS (by decide : Nat.log2 (3 * 10 ^ 11) ≤ 38)
+    change (dagToTreeFrege π₀).treeMaxDepth ≤ _; omega
   exact ⟨⟨π', hπ'_sz, hπ'_d⟩, ⟨τ', hτ'_sz, hτ'_d⟩, ⟨π₀, hπ₀_sz, hπ₀_d⟩, ⟨τ₀, hτ₀_sz, hτ₀_d⟩⟩
 
 /-! ## Section 2: Balanced CNF Encoding, Sound `CNFProofSystem`s, & Sharp `AC⁰`/`NC¹`-Frege Bridge -/
@@ -3372,33 +3272,25 @@ private theorem phpCNF_length_and_width (n : Nat) :
       ((List.finRange (n + 1)).filter (fun i₂ => decide (i₁.val < i₂.val))).flatMap (fun i₂ =>
         (List.finRange n).map (fun j => phpInjectivityClause n i₁ i₂ j)))).length ≤
       (n + 1) * (n + 1) * n := by
-    have hstep1 := hfl _ _ (List.finRange (n + 1))
-      (fun i₁ => ((List.finRange (n + 1)).filter (fun i₂ => decide (i₁.val < i₂.val))).flatMap
-        (fun i₂ => (List.finRange n).map (fun j => phpInjectivityClause n i₁ i₂ j)))
-      ((n + 1) * n) (fun i₁ _ => by
-      have hstep2 := hfl _ _
-        ((List.finRange (n + 1)).filter (fun i₂ => decide (i₁.val < i₂.val)))
-        (fun i₂ => (List.finRange n).map (fun j => phpInjectivityClause n i₁ i₂ j)) n (fun i₂ _ => by
-          simp)
-      have hfilt : ((List.finRange (n + 1)).filter (fun i₂ => decide (i₁.val < i₂.val))).length ≤
-          n + 1 := by
-        have := List.length_filter_le (fun i₂ => decide (i₁.val < i₂.val)) (List.finRange (n + 1))
-        simpa using this
+    have hstep1 := hfl _ _ (List.finRange (n + 1)) _ ((n + 1) * n) (fun i₁ _ => by
+      have hstep2 := hfl _ _ ((List.finRange (n + 1)).filter (fun i₂ => decide (i₁.val < i₂.val)))
+        (fun i₂ => (List.finRange n).map (fun j => phpInjectivityClause n i₁ i₂ j)) n (fun _ _ => by simp)
+      have hfilt : ((List.finRange (n + 1)).filter (fun i₂ => decide (i₁.val < i₂.val))).length ≤ n + 1 := by
+        simpa using List.length_filter_le (fun i₂ => decide (i₁.val < i₂.val)) (List.finRange (n + 1))
       exact Nat.le_trans hstep2 (Nat.mul_le_mul_right n hfilt))
     simpa [Nat.mul_assoc] using hstep1
   constructor
   · rw [List.length_append, h1]
     have h3 : (n + 2) ^ 3 = (n + 2) * (n + 2) * (n + 2) := by
       rw [show (3 : Nat) = 2 + 1 from rfl, Nat.pow_succ, Nat.pow_two]
-    have hmul : (n + 1) * (n + 1) * n + (n + 1) ≤ (n + 2) * (n + 2) * (n + 2) := by
-      have hm1 : (n + 1) * (n + 1) ≤ (n + 2) * (n + 2) := Nat.mul_le_mul (by omega) (by omega)
-      have hm2 : (n + 1) * (n + 1) * n ≤ (n + 2) * (n + 2) * n := Nat.mul_le_mul_right n hm1
-      have hm3 : (n + 2) * (n + 2) * n + (n + 2) * (n + 2) * 2 =
-          (n + 2) * (n + 2) * (n + 2) := by rw [← Nat.mul_add]
-      have hm4 : n + 1 ≤ (n + 2) * (n + 2) * 2 := by
-        have : n + 2 ≤ (n + 2) * (n + 2) := Nat.le_mul_of_pos_right _ (by omega); omega
-      omega
-    rw [h3]; omega
+    have h2' : _ ≤ (n + 2) * (n + 2) * n := Nat.le_trans h2
+      (Nat.mul_le_mul_right n (Nat.mul_le_mul (by omega : n + 1 ≤ n + 2) (by omega : n + 1 ≤ n + 2)))
+    have hm3 : (n + 2) * (n + 2) * 2 + (n + 2) * (n + 2) * n = (n + 2) * (n + 2) * (n + 2) := by
+      rw [← Nat.mul_add, Nat.add_comm 2 n]
+    have h2le : n + 1 ≤ (n + 2) * (n + 2) * 2 := by
+      have := Nat.mul_le_mul_left (n + 2) (show 1 ≤ n + 2 by omega)
+      rw [Nat.mul_one] at this; omega
+    rw [h3, ← hm3]; exact Nat.add_le_add h2le h2'
   · intro C hC
     rcases List.mem_append.mp hC with hP | hH
     · obtain ⟨i, _, rfl⟩ := List.mem_map.mp hP

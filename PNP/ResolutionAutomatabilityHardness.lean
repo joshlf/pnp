@@ -47,6 +47,106 @@ open PNP.HeytingRefutationLattice
 
 section RRefWordCompiler
 
+private theorem ra_le_sq (n : Nat) : n ≤ (n + 1) ^ 2 := by
+  rw [Nat.pow_two]; exact le_trans (Nat.le_succ n) (Nat.le_mul_of_pos_left _ (Nat.succ_pos n))
+
+private theorem ra_sq_le_sq (n : Nat) : n * n ≤ (n + 1) ^ 2 := by
+  rw [Nat.pow_two]; exact Nat.mul_le_mul (Nat.le_succ n) (Nat.le_succ n)
+
+private theorem ra_le_mul_succ_add1 (n : Nat) : n ≤ n * (n + 1) + 1 :=
+  Nat.le_trans (Nat.le_mul_of_pos_right n (Nat.succ_pos n)) (Nat.le_succ _)
+
+private theorem ra_le_mul_self_add1 (n : Nat) : n ≤ n * n + 1 := by
+  cases n with
+  | zero => decide
+  | succ m => exact Nat.le_trans (Nat.le_mul_of_pos_left _ (Nat.succ_pos m)) (Nat.le_succ _)
+
+private theorem ra_mul_sq_le_cube {a b c d : Nat} (ha : a ≤ d) (hb : b ≤ d) (hc : c ≤ d) :
+    a * b * c ≤ (d + 1) ^ 3 := by
+  have h1 : a * b ≤ (d + 1) * (d + 1) := Nat.mul_le_mul (by omega) (by omega)
+  have h2 : a * b * c ≤ (d + 1) * (d + 1) * (d + 1) := Nat.mul_le_mul h1 (by omega)
+  have h3 : (d + 1) * (d + 1) * (d + 1) = (d + 1) ^ 3 := by
+    rw [Nat.pow_succ, Nat.pow_succ, Nat.pow_one]
+  exact le_trans h2 h3.le
+
+private theorem ra_cons_unary (n : Nat) : true :: unary n = unary (n + 1) := by
+  simp [unary, List.replicate_succ]
+
+private theorem ra_mul_le_sq {a b q : Nat} (ha : a ≤ q) (hb : b ≤ q) :
+    a * b ≤ (q + 1) ^ 2 := le_trans (Nat.mul_le_mul ha hb) (ra_sq_le_sq q)
+
+private theorem ra_mul_succ_le_sq {a b q : Nat} (ha : a ≤ q) (hb : b ≤ q) :
+    a * (b + 1) ≤ (q + 1) ^ 2 := by
+  rw [Nat.pow_two]; exact Nat.mul_le_mul (Nat.le_succ_of_le ha) (Nat.succ_le_succ hb)
+
+private theorem ra_hmi (c a b : Nat) (h : 1 ≤ b) : c * a ≤ c * b * a := by
+  rw [Nat.mul_assoc]; exact Nat.mul_le_mul_left c (Nat.le_mul_of_pos_left a h)
+
+private theorem ra_lin_mul_le_cube {a R : Nat} (ha : a ≤ R) :
+    (8 * a + 96) * a ≤ 104 * (R + 1) ^ 3 := by
+  have h1 : 8 * a + 96 ≤ 104 * (R + 1) := by omega
+  have h2 : a ≤ (R + 1) ^ 2 := le_trans ha (ra_le_sq R)
+  calc (8 * a + 96) * a ≤ 104 * (R + 1) * (R + 1) ^ 2 := Nat.mul_le_mul h1 h2
+    _ = 104 * (R + 1) ^ 3 := by rw [Nat.mul_assoc, Nat.mul_comm (R + 1), ← Nat.pow_succ]
+
+private theorem ra_four_le_sq {R : Nat} (h : 0 < R) : 4 ≤ (R + 1) ^ 2 := by
+  rw [Nat.pow_two]; change 2 * 2 ≤ _; exact Nat.mul_le_mul (by omega) (by omega)
+
+private theorem ra_quad_step {a c b R : Nat} (ha : a ≤ b) (hc0 : c ≤ b) (hc1 : c ≤ 4 * (b - a)) :
+    a * (R * R) + c ≤ b * (R + 1) ^ 2 := by
+  rcases Nat.eq_zero_or_pos R with rfl | hpos
+  · simp [hc0]
+  · have h4 := ra_four_le_sq hpos
+    have hsq := Nat.mul_le_mul_left a (ra_sq_le_sq R)
+    have hc4 := le_trans hc1 (Nat.mul_comm 4 (b - a) ▸ Nat.mul_le_mul_left (b - a) h4)
+    have hba : a * (R + 1) ^ 2 + (b - a) * (R + 1) ^ 2 = b * (R + 1) ^ 2 := by
+      rw [← Nat.add_mul, Nat.add_sub_cancel' ha]
+    omega
+
+private theorem ra_prop1_step_nat {a b c q d e f g i : Nat}
+    (ha : a ≤ q) (hb : b ≤ q) (hc : c ≤ q)
+    (hd : d ≤ a + b * (a + 1) + (c + 1)) (he : e ≤ a + b * (a + 1) + (i + 1))
+    (hf : f ≤ a * a + c * a + i + 2)
+    (hg : g ≤ 6 * a + 4 * b + 2 * c + (2 * d + 2 * e + 2 * f + 21) + 21) :
+    g ≤ 8 * (q + 1) ^ 2 * i + 64 * (q + 1) ^ 2 := by
+  have hba := ra_mul_succ_le_sq hb ha
+  have haa := ra_mul_le_sq ha ha
+  have hca := ra_mul_le_sq hc ha
+  have hmi := ra_hmi 8 i ((q + 1) ^ 2) (Nat.pow_pos (Nat.succ_pos q))
+  rcases Nat.eq_zero_or_pos q with rfl | hpos
+  · have : a = 0 := by omega
+    have : b = 0 := by omega
+    have : c = 0 := by omega
+    subst_vars; simp at *; omega
+  · have hq := ra_le_sq q; have h4 := ra_four_le_sq hpos; omega
+
+private theorem ra_prop2_hrow_nat {a b q i d e : Nat} (ha : a ≤ q) (hb : b ≤ q)
+    (hd : d ≤ 36 * (a * a) + 30 * (b * (a + 1)) + 16 * i + 120)
+    (he : e ≤ 36 * (a * a) + 30 * (b * (a + 1)) + 16 * i + 120) :
+    2 * d + 2 * e + 2 ≤ 64 * (q + 1) ^ 2 * i + 500 * (q + 1) ^ 2 := by
+  have haa := Nat.mul_le_mul_left 144 (ra_mul_le_sq ha ha)
+  have hba := Nat.mul_le_mul_left 120 (ra_mul_succ_le_sq hb ha)
+  have hmi := ra_hmi 64 i ((q + 1) ^ 2) (Nat.pow_pos (Nat.succ_pos q))
+  rcases Nat.eq_zero_or_pos q with rfl | hpos
+  · have : a = 0 := by omega
+    have : b = 0 := by omega
+    subst_vars; simp at *; omega
+  · have h4 := ra_four_le_sq hpos; omega
+
+private theorem ra_b18_lit_nat {R U J lt P : Nat} (hR : R ≤ P) (hU : U ≤ P) (hJ : J ≤ P) :
+    8 * lt + 12 * R * R + 12 * U * (R + 1) + 4 * J + 34 ≤ 8 * (P + 1) ^ 2 * lt + 64 * (P + 1) ^ 2 := by
+  have hRR := Nat.mul_le_mul_left 12 (ra_mul_le_sq hR hR)
+  have hUR := Nat.mul_le_mul_left 12 (ra_mul_succ_le_sq hU hR)
+  have hJP := le_trans hJ (ra_le_sq P)
+  have hmi := ra_hmi 8 lt ((P + 1) ^ 2) (Nat.pow_pos (Nat.succ_pos P))
+  rw [Nat.mul_assoc 12, Nat.mul_assoc 12]
+  rcases Nat.eq_zero_or_pos P with rfl | hpos
+  · have : R = 0 := by omega
+    have : U = 0 := by omega
+    have : J = 0 := by omega
+    subst_vars; simp at *
+  · have h4 := ra_four_le_sq hpos; omega
+
 private def rctxN (rctx : BWord) : BWord := fstWord (fstWord rctx)
 private def rctxM (rctx : BWord) : BWord := fstWord (sndWord (fstWord rctx))
 private def rctxS (rctx : BWord) : BWord := fstWord (sndWord (sndWord (fstWord rctx)))
@@ -304,8 +404,7 @@ private def slotVar (k : Fin 4) (rctx uW iW : BWord) : BWord :=
 
 private theorem core_slotOff (k : Fin 4) {fr : BWord → BWord} (hr : CorePolyTimeFn fr) :
     CorePolyTimeFn (fun x => slotOff k (fr x)) := by
-  rcases k with ⟨kv, hkv⟩
-  rcases kv with _ | _ | _ | _ | _
+  rcases k with ⟨_ | _ | _ | _ | _, hkv⟩
   · exact core_rctxOffV hr
   · exact core_rctxOffI hr
   · exact core_rctxOffL hr
@@ -314,8 +413,7 @@ private theorem core_slotOff (k : Fin 4) {fr : BWord → BWord} (hr : CorePolyTi
 
 private theorem core_slotCnt (k : Fin 4) {fr : BWord → BWord} (hr : CorePolyTimeFn fr) :
     CorePolyTimeFn (fun x => slotCnt k (fr x)) := by
-  rcases k with ⟨kv, hkv⟩
-  rcases kv with _ | _ | _ | _ | _
+  rcases k with ⟨_ | _ | _ | _ | _, hkv⟩
   · exact core_consBit_of (core_rctxN hr) true
   · exact core_consBit_of (core_rctxM hr) true
   · exact core_consBit_of (core_rctxS hr) true
@@ -329,12 +427,9 @@ private theorem core_slotVar (k : Fin 4) {fr fu fi : BWord → BWord}
 
 private theorem slotOff_length_le (k : Fin 4) (rctx : BWord) :
     (slotOff k rctx).length ≤ rctx.length := by
-  have hs := sndWord_length_le rctx
-  have hss := le_trans (sndWord_length_le _) hs
-  have hsss := le_trans (sndWord_length_le _) hss
-  have hssss := le_trans (sndWord_length_le _) hsss
-  rcases k with ⟨kv, hkv⟩
-  rcases kv with _ | _ | _ | _ | _
+  have hs := sndWord_length_le rctx; have hss := le_trans (sndWord_length_le _) hs
+  have hsss := le_trans (sndWord_length_le _) hss; have hssss := le_trans (sndWord_length_le _) hsss
+  rcases k with ⟨_ | _ | _ | _ | _, hkv⟩
   · exact le_trans (fstWord_length_le _) hs
   · exact le_trans (fstWord_length_le _) hss
   · exact le_trans (fstWord_length_le _) hsss
@@ -343,19 +438,14 @@ private theorem slotOff_length_le (k : Fin 4) (rctx : BWord) :
 
 private theorem slotCnt_length_le (k : Fin 4) (rctx : BWord) :
     (slotCnt k rctx).length ≤ rctx.length + 1 := by
-  have hf := fstWord_length_le rctx
-  have hfs := sndWord_length_le (fstWord rctx)
-  have hfss := sndWord_length_le (sndWord (fstWord rctx))
-  rcases k with ⟨kv, hkv⟩
-  rcases kv with _ | _ | _ | _ | _
-  · dsimp only [slotCnt, rctxN]; simp only [List.length_cons]
-    have := fstWord_length_le (fstWord rctx); omega
-  · dsimp only [slotCnt, rctxM]; simp only [List.length_cons]
-    have := fstWord_length_le (sndWord (fstWord rctx)); omega
-  · dsimp only [slotCnt, rctxS]; simp only [List.length_cons]
-    have := fstWord_length_le (sndWord (sndWord (fstWord rctx))); omega
-  · dsimp only [slotCnt, rctxS]; simp only [List.length_cons]
-    have := fstWord_length_le (sndWord (sndWord (fstWord rctx))); omega
+  have hf := fstWord_length_le rctx; have hfs := le_trans (sndWord_length_le _) hf
+  have hfss := le_trans (sndWord_length_le _) hfs
+  rcases k with ⟨_ | _ | _ | _ | _, hkv⟩ <;> dsimp only [slotCnt, rctxN, rctxM, rctxS] <;>
+    simp only [List.length_cons]
+  · exact Nat.succ_le_succ (le_trans (fstWord_length_le _) hf)
+  · exact Nat.succ_le_succ (le_trans (fstWord_length_le _) hfs)
+  · exact Nat.succ_le_succ (le_trans (fstWord_length_le _) hfss)
+  · exact Nat.succ_le_succ (le_trans (fstWord_length_le _) hfss)
   · omega
 
 private theorem slotVar_length_le (k : Fin 4) (rctx u i : BWord) :
@@ -420,7 +510,7 @@ private theorem core_rrefExistBlockW (k : Fin 4) : CorePolyTimeFn (rrefExistBloc
         have h1q : 1 ≤ (q.length + 1) ^ 2 := Nat.pow_pos (Nat.succ_pos _)
         have hsq : (fstWord q).length * ((sndWord q).length + 1) ≤ (q.length + 1) ^ 2 := by
           rw [Nat.pow_two]; exact Nat.mul_le_mul (by omega) (Nat.succ_le_succ h1)
-        have hq_sq : q.length ≤ (q.length + 1) ^ 2 := by rw [Nat.pow_two]; nlinarith
+        have hq_sq := ra_le_sq q.length
         have hm : i.length ≤ (q.length + 1) ^ 2 * i.length := Nat.le_mul_of_pos_left _ h1q
         omega)
     exact core_rel1W_of core_snd core_fst hmap
@@ -452,7 +542,9 @@ private theorem core_rrefExistBlockW (k : Fin 4) : CorePolyTimeFn (rrefExistBloc
         calc _ ≤ (2 + 2 * (rctx.length + u.length * (rctx.length + 1) + 3) + 1) *
               (natRangeW (slotCnt k rctx)).length := hmap
           _ = (2 * (rctx.length + 1) * u.length + (2 * rctx.length + 9)) *
-              (natRangeW (slotCnt k rctx)).length := by ring_nf
+              (natRangeW (slotCnt k rctx)).length := by
+            congr 1; rw [Nat.mul_add 2, Nat.mul_add 2, Nat.mul_assoc 2 (rctx.length + 1),
+              Nat.mul_comm (rctx.length + 1) u.length]; omega
           _ ≤ (2 * (rctx.length + 1) * u.length + 9 * (rctx.length + 1)) *
               (natRangeW (slotCnt k rctx)).length := Nat.mul_le_mul_right _ hm1
           _ ≤ _ := hmul1
@@ -531,7 +623,7 @@ private theorem core_rrefUniqueBlockW (k : Fin 4) : CorePolyTimeFn (rrefUniqueBl
           have h1q : 1 ≤ (q.length + 1) ^ 2 := Nat.pow_pos (Nat.succ_pos _)
           have hsq : (fstWord q).length * ((sndWord q).length + 1) ≤ (q.length + 1) ^ 2 := by
             rw [Nat.pow_two]; exact Nat.mul_le_mul (le_trans hq2 (Nat.le_succ _)) (Nat.succ_le_succ hq1)
-          have hq_sq : q.length ≤ (q.length + 1) ^ 2 := by rw [Nat.pow_two]; nlinarith
+          have hq_sq := ra_le_sq q.length
           have hmul : p.length ≤ (q.length + 1) ^ 2 * p.length := Nat.le_mul_of_pos_left _ h1q
           have h10 : 10 * p.length ≤ 10 * (q.length + 1) ^ 2 * p.length := by
             calc 10 * p.length ≤ 10 * ((q.length + 1) ^ 2 * p.length) := Nat.mul_le_mul_left 10 hmul
@@ -558,11 +650,13 @@ private theorem core_rrefUniqueBlockW (k : Fin 4) : CorePolyTimeFn (rrefUniqueBl
             have hp2 := sndWord_length_le p
             have hu1 : u.length ≤ u.length * (rctx.length + 1) :=
               Nat.le_mul_of_pos_right _ (Nat.succ_pos _)
-            have hr1 : rctx.length ≤ rctx.length * (rctx.length + 1) + 1 := by nlinarith
-            nlinarith)
+            have hr1 := ra_le_mul_succ_add1 rctx.length
+            simp only [Nat.mul_assoc] at *; omega)
       have hmkb := hCm rctx
       have hlin : 10 + (16 * rctx.length + 16 * u.length * (rctx.length + 1) + 46) ≤
-          16 * (rctx.length + 1) * u.length + 56 * (rctx.length + 1) := by nlinarith
+          16 * (rctx.length + 1) * u.length + 56 * (rctx.length + 1) := by
+        have hcomm : (rctx.length + 1) * u.length = u.length * (rctx.length + 1) := Nat.mul_comm _ _
+        simp only [Nat.mul_assoc, hcomm]; omega
       calc (pairListFlatMapW (rrefUniquePairW k) _ (pairWord rctx u)).length
           ≤ (10 + (16 * rctx.length + 16 * u.length * (rctx.length + 1) + 46)) *
               (mkPairsW (slotCnt k rctx) (slotCnt k rctx)).length := hfm
@@ -595,8 +689,9 @@ private theorem core_rrefInitPairW (b : Bool) (k1 k2 : Fin 4) :
       have hs1 := slotVar_length_le k1 rctx u [false]
       have hs2 := slotVar_length_le k2 rctx u [false]
       simp only [List.length_singleton] at hs1 hs2
-      rw [Nat.pow_one]
-      nlinarith)
+      have := Nat.le_mul_of_pos_right u.length (by omega : 0 < rctx.length + 1)
+      have hcomm : (rctx.length + 1) * u.length = u.length * (rctx.length + 1) := Nat.mul_comm _ _
+      simp only [Nat.pow_one, Nat.mul_assoc, hcomm]; omega)
 
 private def rrefLeStepW (k : Fin 4) (uv rctx : BWord) : BWord :=
   if unaryLeW (fstWord uv) (sndWord uv) then
@@ -637,9 +732,8 @@ private theorem core_rrefLeBlockW (k : Fin 4) : CorePolyTimeFn (rrefLeBlockW k) 
           rw [Nat.mul_comm (fstWord uv).length]; exact Nat.mul_le_mul_left _ h1
         have hm2 : (sndWord uv).length ≤ (rctx.length + 1) * uv.length :=
           le_trans h2 (Nat.le_mul_of_pos_left _ (Nat.succ_pos _))
-        have hrw : 16 * (rctx.length + 1) * uv.length = 16 * ((rctx.length + 1) * uv.length) := by ring
-        rw [Nat.pow_one]
-        nlinarith
+        have hcomm : (rctx.length + 1) * uv.length = uv.length * (rctx.length + 1) := Nat.mul_comm _ _
+        simp only [Nat.pow_one, Nat.mul_assoc, hcomm] at *; omega
       · simp)
 
 private def rrefProp1StepW (k : Fin 4) (bit : Bool) (iW q : BWord) : BWord :=
@@ -696,9 +790,7 @@ private theorem core_rrefProp1BlockW (k : Fin 4) (bit : Bool) :
         have hp1 := le_trans (fstWord_length_le (fstWord q)) hq2
         have hp2 := le_trans (sndWord_length_le (fstWord q)) hq2
         have h1q : 1 ≤ (q.length + 1) ^ 2 := Nat.pow_pos (Nat.succ_pos _)
-        have hsq : q.length * q.length ≤ (q.length + 1) ^ 2 := by rw [Nat.pow_two]; nlinarith
-        have hmul : i.length ≤ (q.length + 1) ^ 2 * i.length := Nat.le_mul_of_pos_left _ h1q
-        nlinarith)
+        exact ra_prop1_step_nat hq1 hp1 hp2 (by omega) (by omega) (by omega) (by omega))
   refine core_pairListPolyFlatMapW_of
     (core_mkPairsW_of (core_rctxS core_id) (core_rctxS core_id)) core_id hrow
     (48 * Cn) (Dn + 2) (225 * Cn) (fun rctx uv => by
@@ -730,18 +822,18 @@ private theorem core_rrefProp1BlockW (k : Fin 4) (bit : Bool) :
             le_trans h1 (Nat.le_mul_of_pos_right _ (Nat.succ_pos _))
           have h2m : (sndWord uv).length ≤ uv.length * (rctx.length + 1) :=
             le_trans h2 (Nat.le_mul_of_pos_right _ (Nat.succ_pos _))
-          have hr_sq : rctx.length ≤ rctx.length * rctx.length + 1 := by nlinarith
-          nlinarith)
+          have hr_sq := ra_le_mul_self_add1 rctx.length
+          rw [Nat.mul_assoc 20, Nat.mul_assoc 24]; omega)
       have hnb := hCn rctx
       have h1 : 1 ≤ rctx.length + 1 := Nat.succ_pos _
       have hpow1 : (rctx.length + 1) ^ Dn * (rctx.length + 1) ≤ (rctx.length + 1) ^ (Dn + 2) := by
         rw [← Nat.pow_succ]; exact Nat.pow_le_pow_right h1 (by omega)
-      have hpow2 : rctx.length * rctx.length ≤ (rctx.length + 1) ^ 2 := by rw [Nat.pow_two]; nlinarith
       have hpow2d : (rctx.length + 1) ^ 2 * (rctx.length + 1) ^ Dn = (rctx.length + 1) ^ (Dn + 2) := by
         rw [← Nat.pow_add, Nat.add_comm 2 Dn]
       have hm_lin : 2 * 8 + 2 * (20 * rctx.length * rctx.length + 24 * uv.length * (rctx.length + 1) + 84) + 1 ≤
           48 * uv.length * (rctx.length + 1) + 225 * (rctx.length + 1) ^ 2 := by
-        nlinarith
+        have hq := ra_quad_step (R := rctx.length) (a := 40) (c := 185) (b := 225) (by decide) (by decide) (by decide)
+        rw [Nat.mul_assoc 20, Nat.mul_assoc 24, Nat.mul_assoc 48]; omega
       calc (pairListMapW (rrefProp1StepW k bit) (natRangeW (rctxN rctx)) (pairWord rctx uv)).length
           ≤ (2 * 8 + 2 * (20 * rctx.length * rctx.length + 24 * uv.length * (rctx.length + 1) + 84) + 1) *
               (natRangeW (rctxN rctx)).length := hmap
@@ -823,7 +915,12 @@ private theorem core_rrefProp2BlockW (k : Fin 4) : CorePolyTimeFn (rrefProp2Bloc
       Nat.mul_le_mul h2 (Nat.le_succ _)
     have hm3 : (fstWord uv).length * rctx.length ≤ uv.length * (rctx.length + 1) :=
       Nat.mul_le_mul h1 (Nat.le_succ _)
-    nlinarith
+    have hrc : rctx.length ≤ rctx.length * rctx.length + 1 := ra_le_mul_self_add1 rctx.length
+    have hm4 : (fstWord uv).length ≤ uv.length * (rctx.length + 1) :=
+      le_trans h1 (Nat.le_mul_of_pos_right _ (by omega : 0 < rctx.length + 1))
+    have hm5 : (sndWord uv).length ≤ uv.length * (rctx.length + 1) :=
+      le_trans h2 (Nat.le_mul_of_pos_right _ (by omega : 0 < rctx.length + 1))
+    rw [Nat.mul_assoc 36, Nat.mul_assoc 30] at *; omega
   have hnn : CorePolyTimeFn (fun rctx => mkPairsW (rctxN rctx) (rctxN rctx)) :=
     core_mkPairsW_of (core_rctxN core_id) (core_rctxN core_id)
   obtain ⟨Cnn, Dnn, hCnn⟩ := core_out_len_bound hnn
@@ -840,13 +937,8 @@ private theorem core_rrefProp2BlockW (k : Fin 4) : CorePolyTimeFn (rrefProp2Bloc
           have hq1 := sndWord_length_le q
           have hq2 := fstWord_length_le q
           have h1q : 1 ≤ (q.length + 1) ^ 2 := Nat.pow_pos (Nat.succ_pos _)
-          have hsq : q.length * q.length ≤ (q.length + 1) ^ 2 := by rw [Nat.pow_two]; nlinarith
-          have hmul1 : (sndWord q).length * (sndWord q).length ≤ (q.length + 1) ^ 2 := by
-            have := Nat.mul_le_mul hq1 hq1; exact le_trans this hsq
-          have hmul2 : (fstWord q).length * ((sndWord q).length + 1) ≤ (q.length + 1) ^ 2 := by
-            rw [Nat.pow_two]; exact Nat.mul_le_mul (le_trans hq2 (Nat.le_succ _)) (Nat.succ_le_succ hq1)
-          have hmi : ii'.length ≤ (q.length + 1) ^ 2 * ii'.length := Nat.le_mul_of_pos_left _ h1q
-          nlinarith)
+          rw [Nat.mul_assoc 36, Nat.mul_assoc 30] at h0 h1
+          exact ra_prop2_hrow_nat hq1 hq2 h0 h1)
   refine core_pairListPolyFlatMapW_of
     (core_mkPairsW_of (core_rctxS core_id) (core_rctxS core_id)) core_id hrow
     (120 * Cnn) (Dnn + 2) (600 * Cnn) (fun rctx uv => by
@@ -860,16 +952,23 @@ private theorem core_rrefProp2BlockW (k : Fin 4) : CorePolyTimeFn (rrefProp2Bloc
           · rw [list2_length]
             have h0 := hone_len false rctx uv ii'
             have h1 := hone_len true rctx uv ii'
-            nlinarith)
+            rw [Nat.mul_assoc 36, Nat.mul_assoc 30] at h0 h1
+            rw [Nat.mul_assoc 144, Nat.mul_assoc 120]; omega)
       have hnnb := hCnn rctx
       have h1 : 1 ≤ rctx.length + 1 := Nat.succ_pos _
       have hpow1 : (rctx.length + 1) ^ Dnn * (rctx.length + 1) ≤ (rctx.length + 1) ^ (Dnn + 2) := by
         rw [← Nat.pow_succ]; exact Nat.pow_le_pow_right h1 (by omega)
-      have hpow2 : rctx.length * rctx.length ≤ (rctx.length + 1) ^ 2 := by rw [Nat.pow_two]; nlinarith
       have hpow2d : (rctx.length + 1) ^ 2 * (rctx.length + 1) ^ Dnn = (rctx.length + 1) ^ (Dnn + 2) := by
         rw [← Nat.pow_add, Nat.add_comm 2 Dnn]
       have hlin : 64 + (144 * rctx.length * rctx.length + 120 * uv.length * (rctx.length + 1) + 490) ≤
-          120 * uv.length * (rctx.length + 1) + 600 * (rctx.length + 1) ^ 2 := by nlinarith
+          120 * uv.length * (rctx.length + 1) + 600 * (rctx.length + 1) ^ 2 := by
+        have hq := ra_quad_step (R := rctx.length) (a := 144) (c := 554) (b := 600) (by decide) (by decide) (by decide)
+        rw [Nat.mul_assoc 144, Nat.mul_assoc 120]
+        calc 64 + (144 * (rctx.length * rctx.length) + 120 * (uv.length * (rctx.length + 1)) + 490)
+            = 120 * (uv.length * (rctx.length + 1)) + (144 * (rctx.length * rctx.length) + 554) := by
+              rw [Nat.add_comm 64, Nat.add_assoc, Nat.add_assoc, Nat.add_left_comm (144 * _)]
+          _ ≤ 120 * (uv.length * (rctx.length + 1)) + 600 * (rctx.length + 1) ^ 2 :=
+              Nat.add_le_add_left hq _
       calc (pairListFlatMapW (rrefProp2PairW k) _ (pairWord rctx uv)).length
           ≤ (64 + (144 * rctx.length * rctx.length + 120 * uv.length * (rctx.length + 1) + 490)) *
               (mkPairsW (rctxN rctx) (rctxN rctx)).length := hfm
@@ -961,10 +1060,10 @@ private theorem core_rrefBlock18W : CorePolyTimeFn rrefBlock18W := by
     have hlts := sndWord_length_le lt
     have hur : u.length ≤ u.length * (rctx.length + 1) :=
       Nat.le_mul_of_pos_right _ (Nat.succ_pos _)
-    have hr1 : rctx.length ≤ rctx.length * rctx.length + 1 := by nlinarith
+    have hr1 := ra_le_mul_self_add1 rctx.length
     have hur2 : u.length * rctx.length ≤ u.length * (rctx.length + 1) :=
       Nat.mul_le_mul_left _ (Nat.le_succ _)
-    nlinarith
+    rw [Nat.mul_assoc 12, Nat.mul_assoc 12] at *; omega
   have hmapLit : CorePolyTimeFn (fun p => pairListMapW rrefB18LitW (fstWord p)
       (pairWord (fstWord (sndWord (sndWord p)))
         (pairWord (sndWord (sndWord (sndWord p))) (fstWord (fstWord (sndWord p)))))) :=
@@ -981,22 +1080,7 @@ private theorem core_rrefBlock18W : CorePolyTimeFn rrefBlock18W := by
         have hps2 := sndWord_length_le (sndWord (sndWord p))
         have hpf1 := fstWord_length_le (fstWord (sndWord p))
         have h1p : 1 ≤ (p.length + 1) ^ 2 := Nat.pow_pos (Nat.succ_pos _)
-        have hsq : p.length * p.length ≤ (p.length + 1) ^ 2 := by rw [Nat.pow_two]; nlinarith
-        have hm1 : (fstWord (sndWord (sndWord p))).length * (fstWord (sndWord (sndWord p))).length ≤
-            (p.length + 1) ^ 2 :=
-          le_trans (Nat.mul_le_mul (by omega) (by omega)) hsq
-        have hm2 : (sndWord (sndWord (sndWord p))).length * ((fstWord (sndWord (sndWord p))).length + 1) ≤
-            (p.length + 1) ^ 2 := by
-          rw [Nat.pow_two]; exact Nat.mul_le_mul (by omega) (by omega)
-        have hm12 : 12 * ((fstWord (sndWord (sndWord p))).length *
-            (fstWord (sndWord (sndWord p))).length) ≤ 12 * (p.length + 1) ^ 2 := by nlinarith
-        have hm12b : 12 * ((sndWord (sndWord (sndWord p))).length *
-            ((fstWord (sndWord (sndWord p))).length + 1)) ≤ 12 * (p.length + 1) ^ 2 := by nlinarith
-        have hml : 8 * lt.length ≤ 8 * (p.length + 1) ^ 2 * lt.length := by
-          have := Nat.mul_le_mul_left 8 (Nat.le_mul_of_pos_left lt.length h1p)
-          simpa [Nat.mul_assoc] using this
-        have hmj : (fstWord (fstWord (sndWord p))).length ≤ (p.length + 1) ^ 2 := by nlinarith
-        nlinarith)
+        exact le_trans h0 (ra_b18_lit_nat (by omega) (by omega) (by omega)))
   have hstep : CorePolyTimeFn
       (fun p => rrefB18StepW (fstWord p) (fstWord (sndWord p)) (sndWord (sndWord p))) :=
     (core_pair (core_consBit_of (core_fst_of (core_fst_of core_snd)) true)
@@ -1124,28 +1208,25 @@ private theorem core_rrefBlock18W : CorePolyTimeFn rrefBlock18W := by
           exact le_trans (sndWord_length_le _) (le_trans (sndWord_length_le _)
             (le_trans (sndWord_length_le _) (fstWord_length_le _)))
         have h1p : 1 ≤ (p.length + 1) ^ 3 := Nat.pow_pos (Nat.succ_pos _)
-        have hpow3 : (p.length + 1) ^ 3 = (p.length + 1) * (p.length + 1) * (p.length + 1) := by ring
-        have hm1 : (fstWord p).length * (fstWord p).length ≤ (p.length + 1) ^ 2 := by
-          rw [Nat.pow_two]; nlinarith
-        have hm2 : (sndWord p).length * ((fstWord p).length + 1) ≤ (p.length + 1) ^ 2 := by
-          rw [Nat.pow_two]; nlinarith
+        have hm24a := Nat.mul_le_mul_left 24 (ra_mul_le_sq hp1 hp1)
+        have hm24b := Nat.mul_le_mul_left 24 (ra_mul_succ_le_sq hp2 hp1)
         have hW_le : 24 * (fstWord p).length * (fstWord p).length +
             24 * (sndWord p).length * ((fstWord p).length + 1) +
             8 * (rctxCNF (fstWord p)).length + 96 ≤
             152 * (p.length + 1) ^ 2 := by
-          rw [Nat.pow_two]; nlinarith
-        have hacc_le : acc.length ≤ 152 * (p.length + 1) ^ 2 * (p.length + 1) := by
+          have hcnf2 := le_trans (le_trans hcnf hp1) (ra_le_sq p.length)
+          have h12 : 1 ≤ (p.length + 1) ^ 2 := Nat.pow_pos (Nat.succ_pos _)
+          rw [Nat.mul_assoc 24, Nat.mul_assoc 24] at *; omega
+        have hacc3 : acc.length ≤ 152 * (p.length + 1) ^ 3 := by
           have ha0 : acc.length ≤ (24 * (fstWord p).length * (fstWord p).length +
               24 * (sndWord p).length * ((fstWord p).length + 1) +
               8 * (rctxCNF (fstWord p)).length + 96) * (rctxCNF (fstWord p)).length :=
             le_trans (Nat.le_add_right _ _) ha
-          exact le_trans ha0 (Nat.mul_le_mul hW_le (by omega))
-        have hacc3 : acc.length ≤ 152 * (p.length + 1) ^ 3 := by
-          have h23 : (p.length + 1) ^ 2 * (p.length + 1) = (p.length + 1) ^ 3 := by ring
-          calc acc.length ≤ 152 * ((p.length + 1) ^ 2 * (p.length + 1)) := by
-                simpa [Nat.mul_assoc] using hacc_le
-            _ = 152 * (p.length + 1) ^ 3 := by rw [h23]
-        have hj1 : j.length ≤ (p.length + 1) ^ 3 := by rw [hpow3]; nlinarith
+          have h1 := le_trans ha0 (Nat.mul_le_mul hW_le (by omega : (rctxCNF (fstWord p)).length ≤ p.length + 1))
+          rwa [Nat.mul_assoc 152, ← Nat.pow_succ] at h1
+        have hj1 : j.length ≤ (p.length + 1) ^ 3 :=
+          le_trans (by omega : j.length ≤ p.length + 1) (by
+            simpa only [Nat.pow_one] using Nat.pow_le_pow_right (by omega : 1 ≤ p.length + 1) (by decide : 1 ≤ 3))
         rw [pairWord_length]
         omega)
       (fun p item st remLen remNext hlt _ ⟨j, acc, hst, hj, ha⟩ => by
@@ -1205,23 +1286,25 @@ private theorem core_rrefBlock18W : CorePolyTimeFn rrefBlock18W := by
         exact le_trans (sndWord_length_le _) (le_trans (sndWord_length_le _)
           (le_trans (sndWord_length_le _) (fstWord_length_le _)))
       have h1 : 1 ≤ rctx.length + 1 := Nat.succ_pos _
-      have hpow3 : (rctx.length + 1) ^ 3 = (rctx.length + 1) * (rctx.length + 1) * (rctx.length + 1) := by ring
-      have hsq : rctx.length * rctx.length * (rctxCNF rctx).length ≤ (rctx.length + 1) ^ 3 := by
-        rw [hpow3]; nlinarith
+      have hsq := ra_mul_sq_le_cube (le_refl rctx.length) (le_refl rctx.length) hcnf
       have hc1 : u.length * (rctx.length + 1) * (rctxCNF rctx).length ≤
           (rctx.length + 1) ^ 3 * u.length := by
-        rw [hpow3]
         calc u.length * (rctx.length + 1) * (rctxCNF rctx).length
-            ≤ u.length * (rctx.length + 1) * (rctx.length + 1) :=
-                Nat.mul_le_mul_left _ (by omega)
-          _ ≤ u.length * (rctx.length + 1) * (rctx.length + 1) * (rctx.length + 1) :=
-                Nat.le_mul_of_pos_right _ h1
-          _ = (rctx.length + 1) * (rctx.length + 1) * (rctx.length + 1) * u.length := by ring
-      have hc2 : (8 * (rctxCNF rctx).length + 96) * (rctxCNF rctx).length ≤
-          104 * (rctx.length + 1) ^ 3 := by
-        rw [hpow3]; nlinarith
-      rw [hW] at hb
-      nlinarith)
+            ≤ u.length * (rctx.length + 1) * (rctx.length + 1) := Nat.mul_le_mul_left _ (by omega)
+          _ = (rctx.length + 1) ^ 2 * u.length := by rw [Nat.mul_assoc, ← Nat.pow_two, Nat.mul_comm]
+          _ ≤ (rctx.length + 1) ^ 3 * u.length :=
+              Nat.mul_le_mul_right _ (Nat.pow_le_pow_right h1 (by decide))
+      have hc2 := ra_lin_mul_le_cube hcnf
+      have hm24a := Nat.mul_le_mul_left 24 hsq
+      have hm24b := Nat.mul_le_mul_left 24 hc1
+      have hmul_sum : (24 * rctx.length * rctx.length + 24 * u.length * (rctx.length + 1) +
+          8 * (rctxCNF rctx).length + 96) * (rctxCNF rctx).length =
+          24 * (rctx.length * rctx.length * (rctxCNF rctx).length) +
+          24 * (u.length * (rctx.length + 1) * (rctxCNF rctx).length) +
+          (8 * (rctxCNF rctx).length + 96) * (rctxCNF rctx).length := by
+        simp only [Nat.add_mul, Nat.mul_assoc]; omega
+      rw [hW, hmul_sum] at hb
+      rw [Nat.mul_assoc 24]; omega)
 
 private def rrefB19StepW (i q : BWord) : BWord :=
   let rctx := fstWord q
@@ -1259,15 +1342,13 @@ private theorem core_rrefBlock19W : CorePolyTimeFn rrefBlock19W := by
         have hq1 := sndWord_length_le q
         have hq2 := fstWord_length_le q
         have h1q : 1 ≤ (q.length + 1) ^ 2 := Nat.pow_pos (Nat.succ_pos _)
-        have hsq : q.length * q.length ≤ (q.length + 1) ^ 2 := by rw [Nat.pow_two]; nlinarith
-        have hmul1 : (sndWord q).length * (sndWord q).length ≤ (q.length + 1) ^ 2 :=
-          le_trans (Nat.mul_le_mul hq1 hq1) hsq
-        have hmul2 : (fstWord q).length * (sndWord q).length ≤ (q.length + 1) ^ 2 :=
-          le_trans (Nat.mul_le_mul hq2 hq1) hsq
+        have hq_sq := ra_le_sq q.length
+        have hsq := ra_sq_le_sq q.length
+        have hmul1 := le_trans (Nat.mul_le_mul hq1 hq1) hsq
+        have hmul2 := le_trans (Nat.mul_le_mul hq2 hq1) hsq
         have hmi : 4 * i.length ≤ 4 * (q.length + 1) ^ 2 * i.length := by
-          have := Nat.mul_le_mul_left 4 (Nat.le_mul_of_pos_left i.length h1q)
-          simpa [Nat.mul_assoc] using this
-        nlinarith)
+          rw [Nat.mul_assoc]; exact Nat.mul_le_mul_left 4 (Nat.le_mul_of_pos_left _ h1q)
+        omega)
   refine core_pairListPolyFlatMapW_of (core_natRangeW_of (core_rctxS core_id)) core_id hrow
     (18 * Cn) (Dn + 2) (80 * Cn) (fun rctx u => by
       dsimp only [rrefB19RowW]
@@ -1285,17 +1366,18 @@ private theorem core_rrefBlock19W : CorePolyTimeFn rrefBlock19W := by
             Nat.mul_le_mul_left _ (Nat.le_succ _)
           have hum : u.length ≤ u.length * (rctx.length + 1) :=
             Nat.le_mul_of_pos_right _ (Nat.succ_pos _)
-          have hr1 : rctx.length ≤ rctx.length * rctx.length + 1 := by nlinarith
-          nlinarith)
+          have hr1 := ra_le_mul_self_add1 rctx.length
+          rw [Nat.mul_assoc 8, Nat.mul_assoc 9] at *; omega)
       have hnb := hCn rctx
       have h1 : 1 ≤ rctx.length + 1 := Nat.succ_pos _
       have hpow1 : (rctx.length + 1) ^ Dn * (rctx.length + 1) ≤ (rctx.length + 1) ^ (Dn + 2) := by
         rw [← Nat.pow_succ]; exact Nat.pow_le_pow_right h1 (by omega)
-      have hpow2 : rctx.length * rctx.length ≤ (rctx.length + 1) ^ 2 := by rw [Nat.pow_two]; nlinarith
       have hpow2d : (rctx.length + 1) ^ 2 * (rctx.length + 1) ^ Dn = (rctx.length + 1) ^ (Dn + 2) := by
         rw [← Nat.pow_add, Nat.add_comm 2 Dn]
       have hlin : 2 * 4 + 2 * (8 * rctx.length * rctx.length + 9 * u.length * (rctx.length + 1) + 32) + 1 ≤
-          18 * u.length * (rctx.length + 1) + 80 * (rctx.length + 1) ^ 2 := by nlinarith
+          18 * u.length * (rctx.length + 1) + 80 * (rctx.length + 1) ^ 2 := by
+        have hq := ra_quad_step (R := rctx.length) (a := 16) (c := 73) (b := 80) (by decide) (by decide) (by decide)
+        rw [Nat.mul_assoc 8, Nat.mul_assoc 9, Nat.mul_assoc 18]; omega
       calc (pairListMapW rrefB19StepW _ _).length
           ≤ (2 * 4 + 2 * (8 * rctx.length * rctx.length + 9 * u.length * (rctx.length + 1) + 32) + 1) *
               (natRangeW (rctxN rctx)).length := hmap
@@ -1345,19 +1427,15 @@ private theorem core_rrefBlock20W : CorePolyTimeFn rrefBlock20W := by
         have hf := fstWord_length_le rctx
         split_ifs <;> simp only [List.length_singleton, List.length_tail] <;> omega
       have h1r : 1 ≤ (rctx.length + 1) ^ 2 := Nat.pow_pos (Nat.succ_pos _)
-      have hsq : rctx.length * rctx.length ≤ (rctx.length + 1) ^ 2 := by rw [Nat.pow_two]; nlinarith
-      have hr1 : rctx.length ≤ (rctx.length + 1) ^ 2 := by rw [Nat.pow_two]; nlinarith
+      have hsq := ra_sq_le_sq rctx.length
+      have hr1 := ra_le_sq rctx.length
       have hup2 : (unaryPredW (rctxS rctx)).length ≤ (rctx.length + 1) ^ 2 := by
-        rw [Nat.pow_two]; nlinarith
+        rw [Nat.pow_two]; exact le_trans hup (Nat.le_mul_of_pos_left _ (Nat.succ_pos _))
       have hmul : (unaryPredW (rctxS rctx)).length * rctx.length ≤ (rctx.length + 1) ^ 2 := by
-        rw [Nat.pow_two]
-        exact Nat.mul_le_mul hup (Nat.le_succ _)
-      have hmi : 8 * i.length ≤ 16 * (rctx.length + 1) ^ 2 * i.length := by
-        have := Nat.mul_le_mul_left 8 (Nat.le_mul_of_pos_left i.length h1r)
-        have : 8 * i.length ≤ 8 * (rctx.length + 1) ^ 2 * i.length := by
-          simpa [Nat.mul_assoc] using this
-        nlinarith
-      nlinarith)
+        rw [Nat.pow_two]; exact Nat.mul_le_mul hup (Nat.le_succ _)
+      have hmi := le_trans (ra_hmi 8 i.length _ h1r)
+        (Nat.mul_le_mul_right _ (by omega : 8 * (rctx.length + 1) ^ 2 ≤ 16 * (rctx.length + 1) ^ 2))
+      omega)
 
 private def rrefA2223StepW (k : Fin 4) (uv rctx : BWord) : BWord :=
   pairWord (litW false (varPW rctx (fstWord uv)))
@@ -1387,8 +1465,11 @@ private theorem core_rrefA2223W (k : Fin 4) : CorePolyTimeFn (rrefA2223W k) := b
       simp only [List.length_cons] at hsv
       have h1 := fstWord_length_le uv
       have h2 := sndWord_length_le uv
-      rw [Nat.pow_one]
-      nlinarith)
+      have hm1 := Nat.mul_le_mul_right (rctx.length + 1) h1
+      have := Nat.le_mul_of_pos_right uv.length (by omega : 0 < rctx.length + 1)
+      have h24 : 24 * (rctx.length + 1) ^ 1 * uv.length = 24 * (uv.length * (rctx.length + 1)) := by
+        rw [Nat.pow_one, Nat.mul_assoc, Nat.mul_comm (rctx.length + 1)]
+      rw [h24, Nat.pow_one]; omega)
 
 private def rrefA24W (rctx : BWord) : BWord :=
   pairWord (pairWord (litW true (varPW rctx (unaryPredW (rctxS rctx)))) []) []
@@ -1556,33 +1637,28 @@ private theorem slotVar_rctx_0 {n s : Nat} {F : CNF n} {rctx : BWord}
     slotVar 0 rctx (unary u.val) (unary i.val) = unary (@rrefVarV n F.length s u i).val := by
   change varGridW (rctxOffV rctx) (true :: rctxN rctx) (unary u.val) (unary i.val) = _
   dsimp only [rrefVarV, liftRefVar, refVarV]
-  rw [hc.hov, hc.hn, show true :: unary n = unary (n + 1) by simp [unary, List.replicate_succ],
-    varGridW_eq]
+  rw [hc.hov, hc.hn, ra_cons_unary, varGridW_eq]
 
 private theorem slotVar_rctx_1 {n s : Nat} {F : CNF n} {rctx : BWord}
     (hc : RRefCtxOK F s rctx) (u : Fin s) (j : Fin (F.length + 1)) :
     slotVar 1 rctx (unary u.val) (unary j.val) = unary (@rrefVarI n F.length s u j).val := by
   change varGridW (rctxOffI rctx) (true :: rctxM rctx) (unary u.val) (unary j.val) = _
   dsimp only [rrefVarI, liftRefVar, refVarI]
-  rw [hc.hoi, hc.hm,
-    show true :: unary F.length = unary (F.length + 1) by simp [unary, List.replicate_succ],
-    varGridW_eq]
+  rw [hc.hoi, hc.hm, ra_cons_unary, varGridW_eq]
 
 private theorem slotVar_rctx_2 {n s : Nat} {F : CNF n} {rctx : BWord}
     (hc : RRefCtxOK F s rctx) (u : Fin s) (v : Fin (s + 1)) :
     slotVar 2 rctx (unary u.val) (unary v.val) = unary (@rrefVarL n F.length s u v).val := by
   change varGridW (rctxOffL rctx) (true :: rctxS rctx) (unary u.val) (unary v.val) = _
   dsimp only [rrefVarL, liftRefVar, refVarL]
-  rw [hc.hol, hc.hS, show true :: unary s = unary (s + 1) by simp [unary, List.replicate_succ],
-    varGridW_eq]
+  rw [hc.hol, hc.hS, ra_cons_unary, varGridW_eq]
 
 private theorem slotVar_rctx_3 {n s : Nat} {F : CNF n} {rctx : BWord}
     (hc : RRefCtxOK F s rctx) (u : Fin s) (v : Fin (s + 1)) :
     slotVar 3 rctx (unary u.val) (unary v.val) = unary (@rrefVarR n F.length s u v).val := by
   change varGridW (rctxOffR rctx) (true :: rctxS rctx) (unary u.val) (unary v.val) = _
   dsimp only [rrefVarR, liftRefVar, refVarR]
-  rw [hc.hor, hc.hS, show true :: unary s = unary (s + 1) by simp [unary, List.replicate_succ],
-    varGridW_eq]
+  rw [hc.hor, hc.hS, ra_cons_unary, varGridW_eq]
 
 private theorem varVW_rctx {n s : Nat} {F : CNF n} {rctx : BWord}
     (hc : RRefCtxOK F s rctx) (u : Fin s) (i : Fin (n + 1)) :
@@ -1612,6 +1688,21 @@ private theorem rel1W_rctx {n s : Nat} {F : CNF n} {rctx : BWord} (hc : RRefCtxO
   simp only [List.map_cons, List.map_nil, List.singleton_append, encodePairList, encodeLitW,
     List.map_map]
   rfl
+
+private theorem ra_rel1_one {n s : Nat} {F : CNF n} {rctx : BWord} (hc : RRefCtxOK F s rctx)
+    (u : Fin s) (x : Fin (refVarCount n F.length s)) (b : Bool) (hx : refMentionIndex x = u) :
+    rel1W rctx (unary u.val) (pairWord (litW b (unary x.val)) []) =
+      encodeClauseW (relativizeClause [⟨x, b⟩]) :=
+  rel1W_rctx hc [⟨x, b⟩] u (by simp [refClauseIndices, hx, List.dedup_cons_of_notMem])
+
+private theorem ra_rel1_two {n s : Nat} {F : CNF n} {rctx : BWord} (hc : RRefCtxOK F s rctx)
+    (u : Fin s) (x₁ x₂ : Fin (refVarCount n F.length s)) (b₁ b₂ : Bool)
+    (hx₁ : refMentionIndex x₁ = u) (hx₂ : refMentionIndex x₂ = u) :
+    rel1W rctx (unary u.val)
+        (pairWord (litW b₁ (unary x₁.val)) (pairWord (litW b₂ (unary x₂.val)) [])) =
+      encodeClauseW (relativizeClause [⟨x₁, b₁⟩, ⟨x₂, b₂⟩]) :=
+  rel1W_rctx hc [⟨x₁, b₁⟩, ⟨x₂, b₂⟩] u
+    (by simp [refClauseIndices, hx₁, hx₂, List.dedup_cons_of_mem, List.dedup_cons_of_notMem])
 
 private theorem rel2W_rctx {n s : Nat} {F : CNF n} {rctx : BWord} (hc : RRefCtxOK F s rctx)
     (c : Clause (refVarCount n F.length s)) (u v : Fin s)
@@ -1648,7 +1739,7 @@ private theorem rrefExistBlockW_eq {n s : Nat} (hs : 0 < s) (F : CNF n) {rctx : 
     intro cnt hne fvar hcnt hslot hment
     dsimp only [rrefExistBlockW, rrefExistRowW]
     rw [hc.hS, natRangeW_eq_fin, pairListMapW_encode, List.map_map, encodeCNFW_map]
-    congr 1
+    apply congrArg encodePairList
     rw [List.map_map]
     apply List.map_congr_left
     intro u _
@@ -1673,35 +1764,18 @@ private theorem rrefExistBlockW_eq {n s : Nat} (hs : 0 < s) (F : CNF n) {rctx : 
     intro x _
     dsimp only [Function.comp_def]
     rw [fstWord_pairWord, sndWord_pairWord, hslot u x]
-  rcases k with ⟨kv, hkv⟩
-  rcases kv with _ | _ | _ | _ | _
-  · have href : refBlock F s hs ⟨(⟨0, hkv⟩ : Fin 4).val, by omega⟩ =
-        (List.finRange s).map fun u => (List.finRange (n + 1)).map fun i => ⟨refVarV u i, true⟩ :=
-      rfl
-    rw [href, show (⟨0, hkv⟩ : Fin 4) = 0 from rfl]
-    exact hrow_ex (Nat.succ_ne_zero _) (fun u i => refVarV u i)
-      (by dsimp only [slotCnt]; rw [hc.hn]; simp [unary, List.replicate_succ])
+  rcases k with ⟨_ | _ | _ | _ | _, hkv⟩
+  · exact hrow_ex (Nat.succ_ne_zero _) refVarV
+      (by change true :: rctxN rctx = _; rw [hc.hn, ra_cons_unary])
       (slotVar_rctx_0 hc) refMentionIndex_refVarV
-  · have href : refBlock F s hs ⟨(⟨0 + 1, hkv⟩ : Fin 4).val, by omega⟩ =
-        (List.finRange s).map fun u =>
-          (List.finRange (F.length + 1)).map fun j => ⟨refVarI u j, true⟩ := rfl
-    rw [href, show (⟨0 + 1, hkv⟩ : Fin 4) = 1 from rfl]
-    exact hrow_ex (Nat.succ_ne_zero _) (fun u j => refVarI u j)
-      (by dsimp only [slotCnt]; rw [hc.hm]; simp [unary, List.replicate_succ])
+  · exact hrow_ex (Nat.succ_ne_zero _) refVarI
+      (by change true :: rctxM rctx = _; rw [hc.hm, ra_cons_unary])
       (slotVar_rctx_1 hc) refMentionIndex_refVarI
-  · have href : refBlock F s hs ⟨(⟨0 + 1 + 1, hkv⟩ : Fin 4).val, by omega⟩ =
-        (List.finRange s).map fun u => (List.finRange (s + 1)).map fun v => ⟨refVarL u v, true⟩ :=
-      rfl
-    rw [href, show (⟨0 + 1 + 1, hkv⟩ : Fin 4) = 2 from rfl]
-    exact hrow_ex (Nat.succ_ne_zero _) (fun u v => refVarL u v)
-      (by dsimp only [slotCnt]; rw [hc.hS]; simp [unary, List.replicate_succ])
+  · exact hrow_ex (Nat.succ_ne_zero _) refVarL
+      (by change true :: rctxS rctx = _; rw [hc.hS, ra_cons_unary])
       (slotVar_rctx_2 hc) refMentionIndex_refVarL
-  · have href : refBlock F s hs ⟨(⟨0 + 1 + 1 + 1, hkv⟩ : Fin 4).val, by omega⟩ =
-        (List.finRange s).map fun u => (List.finRange (s + 1)).map fun v => ⟨refVarR u v, true⟩ :=
-      rfl
-    rw [href, show (⟨0 + 1 + 1 + 1, hkv⟩ : Fin 4) = 3 from rfl]
-    exact hrow_ex (Nat.succ_ne_zero _) (fun u v => refVarR u v)
-      (by dsimp only [slotCnt]; rw [hc.hS]; simp [unary, List.replicate_succ])
+  · exact hrow_ex (Nat.succ_ne_zero _) refVarR
+      (by change true :: rctxS rctx = _; rw [hc.hS, ra_cons_unary])
       (slotVar_rctx_3 hc) refMentionIndex_refVarR
   · omega
 
@@ -1789,14 +1863,14 @@ private theorem rrefUniqueBlockW_eq {n s : Nat} (hs : 0 < s) (F : CNF n) {rctx :
             rw [fstWord_pairWord, sndWord_pairWord]
             split_ifs <;> rfl)]
         rw [List.flatMap_map]
-        congr 1
+        apply congrArg encodePairList
         apply List.flatMap_congr
         intro p _
         rw [fstWord_pairWord, sndWord_pairWord, beq_unary_fin_eq]
         by_cases hp : p.1 = p.2 <;> simp [hp])
     rw [hm1, List.flatMap_map, encodeCNFW_map]
     rw [List.map_flatMap]
-    congr 1
+    apply congrArg encodePairList
     apply List.flatMap_congr
     intro u _
     rw [filterMap_if_some_eq_flatMap, List.map_flatMap]
@@ -1805,49 +1879,17 @@ private theorem rrefUniqueBlockW_eq {n s : Nat} (hs : 0 < s) (F : CNF n) {rctx :
     by_cases hp : p.1 = p.2
     · simp [hp]
     · simp only [ne_eq, hp, not_false_eq_true, ↓reduceIte, List.map_cons, List.map_nil]
-      congr 1
-      let c : Clause (refVarCount n F.length s) := [⟨fvar u p.1, false⟩, ⟨fvar u p.2, false⟩]
-      have hidx : refClauseIndices c = [u] := by
-        dsimp only [c, refClauseIndices]
-        simp only [List.map_cons, List.map_nil, hment u p.1, hment u p.2]
-        simp [List.dedup_cons_of_mem, List.dedup_cons_of_notMem]
-      have hrel := rel1W_rctx hc c u hidx
-      dsimp only [c] at hrel
-      simp only [List.map_cons, List.map_nil, encodePairList] at hrel
-      rw [← hrel, hslot u p.1, hslot u p.2]
-  rcases k with ⟨kv, hkv⟩
-  rcases kv with _ | _ | _ | _ | _
-  · have href : refBlock F s hs ⟨4 + (⟨0, hkv⟩ : Fin 4).val, by omega⟩ =
-        (List.finRange s).flatMap fun u => (mkPairs (n + 1) (n + 1)).filterMap fun p =>
-          if p.1 ≠ p.2 then some [⟨refVarV u p.1, false⟩, ⟨refVarV u p.2, false⟩] else none :=
-      rfl
-    rw [href]
-    exact hrow_aux refVarV
-      (by change true :: rctxN _ = _; rw [hc.hn]; simp [unary, List.replicate_succ])
+      apply congrArg (fun x => [x])
+      rw [hslot u p.1, hslot u p.2]
+      exact ra_rel1_two hc u (fvar u p.1) (fvar u p.2) false false (hment u p.1) (hment u p.2)
+  rcases k with ⟨_ | _ | _ | _ | _, hkv⟩
+  · exact hrow_aux refVarV (by change true :: rctxN _ = _; rw [hc.hn, ra_cons_unary])
       (slotVar_rctx_0 hc) refMentionIndex_refVarV
-  · have href : refBlock F s hs ⟨4 + (⟨0 + 1, hkv⟩ : Fin 4).val, by omega⟩ =
-        (List.finRange s).flatMap fun u => (mkPairs (F.length + 1) (F.length + 1)).filterMap fun p =>
-          if p.1 ≠ p.2 then some [⟨refVarI u p.1, false⟩, ⟨refVarI u p.2, false⟩] else none :=
-      rfl
-    rw [href]
-    exact hrow_aux refVarI
-      (by change true :: rctxM _ = _; rw [hc.hm]; simp [unary, List.replicate_succ])
+  · exact hrow_aux refVarI (by change true :: rctxM _ = _; rw [hc.hm, ra_cons_unary])
       (slotVar_rctx_1 hc) refMentionIndex_refVarI
-  · have href : refBlock F s hs ⟨4 + (⟨0 + 1 + 1, hkv⟩ : Fin 4).val, by omega⟩ =
-        (List.finRange s).flatMap fun u => (mkPairs (s + 1) (s + 1)).filterMap fun p =>
-          if p.1 ≠ p.2 then some [⟨refVarL u p.1, false⟩, ⟨refVarL u p.2, false⟩] else none :=
-      rfl
-    rw [href]
-    exact hrow_aux refVarL
-      (by change true :: rctxS _ = _; rw [hc.hS]; simp [unary, List.replicate_succ])
+  · exact hrow_aux refVarL (by change true :: rctxS _ = _; rw [hc.hS, ra_cons_unary])
       (slotVar_rctx_2 hc) refMentionIndex_refVarL
-  · have href : refBlock F s hs ⟨4 + (⟨0 + 1 + 1 + 1, hkv⟩ : Fin 4).val, by omega⟩ =
-        (List.finRange s).flatMap fun u => (mkPairs (s + 1) (s + 1)).filterMap fun p =>
-          if p.1 ≠ p.2 then some [⟨refVarR u p.1, false⟩, ⟨refVarR u p.2, false⟩] else none :=
-      rfl
-    rw [href]
-    exact hrow_aux refVarR
-      (by change true :: rctxS _ = _; rw [hc.hS]; simp [unary, List.replicate_succ])
+  · exact hrow_aux refVarR (by change true :: rctxS _ = _; rw [hc.hS, ra_cons_unary])
       (slotVar_rctx_3 hc) refMentionIndex_refVarR
   · omega
 
@@ -1868,26 +1910,19 @@ private theorem rrefInitPairW_eq_aux {n s : Nat} (hs : 0 < s) (F : CNF n) {rctx 
   rw [href, encodeCNFW_map, List.map_map]
   dsimp only [rrefInitPairW]
   rw [hc.hS, natRangeW_eq_fin, pairListMapW_encode, List.map_map]
-  congr 1
+  apply congrArg encodePairList
   apply List.map_congr_left
   intro u _
   dsimp only [rrefInitPairRowW, Function.comp_def]
-  let c : Clause (refVarCount n F.length s) := [⟨f₁ u z₁, b⟩, ⟨f₂ u z₂, b⟩]
-  have hidx : refClauseIndices c = [u] := by
-    dsimp only [c, refClauseIndices]
-    simp [hm₁ u, hm₂ u, List.dedup_cons_of_mem, List.dedup_cons_of_notMem]
-  have hrel := rel1W_rctx hc c u hidx
-  dsimp only [c] at hrel
-  simp only [List.map_cons, List.map_nil, encodePairList] at hrel
-  rw [← hrel, hs₁ u, hs₂ u]
+  rw [hs₁ u, hs₂ u]; exact ra_rel1_two hc u (f₁ u z₁) (f₂ u z₂) b b (hm₁ u) (hm₂ u)
 
 private theorem rrefInitPairW_eq_8 {n s : Nat} (hs : 0 < s) (F : CNF n) {rctx : BWord}
     (hc : RRefCtxOK F s rctx) :
     rrefInitPairW false 1 0 rctx =
       encodeCNFW ((refBlock F s hs ⟨8, by omega⟩).map relativizeClause) :=
   rrefInitPairW_eq_aux hs F hc false 1 0 ⟨8, by omega⟩ refVarI refVarV 0 0 rfl rfl rfl
-    (fun u => by simpa [unary, rrefVarI, liftRefVar] using slotVar_rctx_1 hc u 0)
-    (fun u => by simpa [unary, rrefVarV, liftRefVar] using slotVar_rctx_0 hc u 0)
+    (fun u => slotVar_rctx_1 hc u 0)
+    (fun u => slotVar_rctx_0 hc u 0)
     (fun u => refMentionIndex_refVarI u 0) (fun u => refMentionIndex_refVarV u 0)
 
 private theorem rrefInitPairW_eq_9 {n s : Nat} (hs : 0 < s) (F : CNF n) {rctx : BWord}
@@ -1895,8 +1930,8 @@ private theorem rrefInitPairW_eq_9 {n s : Nat} (hs : 0 < s) (F : CNF n) {rctx : 
     rrefInitPairW true 1 0 rctx =
       encodeCNFW ((refBlock F s hs ⟨9, by omega⟩).map relativizeClause) :=
   rrefInitPairW_eq_aux hs F hc true 1 0 ⟨9, by omega⟩ refVarI refVarV 0 0 rfl rfl rfl
-    (fun u => by simpa [unary, rrefVarI, liftRefVar] using slotVar_rctx_1 hc u 0)
-    (fun u => by simpa [unary, rrefVarV, liftRefVar] using slotVar_rctx_0 hc u 0)
+    (fun u => slotVar_rctx_1 hc u 0)
+    (fun u => slotVar_rctx_0 hc u 0)
     (fun u => refMentionIndex_refVarI u 0) (fun u => refMentionIndex_refVarV u 0)
 
 private theorem rrefInitPairW_eq_10 {n s : Nat} (hs : 0 < s) (F : CNF n) {rctx : BWord}
@@ -1904,8 +1939,8 @@ private theorem rrefInitPairW_eq_10 {n s : Nat} (hs : 0 < s) (F : CNF n) {rctx :
     rrefInitPairW false 1 2 rctx =
       encodeCNFW ((refBlock F s hs ⟨10, by omega⟩).map relativizeClause) :=
   rrefInitPairW_eq_aux hs F hc false 1 2 ⟨10, by omega⟩ refVarI refVarL 0 0 rfl rfl rfl
-    (fun u => by simpa [unary, rrefVarI, liftRefVar] using slotVar_rctx_1 hc u 0)
-    (fun u => by simpa [unary, rrefVarL, liftRefVar] using slotVar_rctx_2 hc u 0)
+    (fun u => slotVar_rctx_1 hc u 0)
+    (fun u => slotVar_rctx_2 hc u 0)
     (fun u => refMentionIndex_refVarI u 0) (fun u => refMentionIndex_refVarL u 0)
 
 private theorem rrefInitPairW_eq_11 {n s : Nat} (hs : 0 < s) (F : CNF n) {rctx : BWord}
@@ -1913,8 +1948,8 @@ private theorem rrefInitPairW_eq_11 {n s : Nat} (hs : 0 < s) (F : CNF n) {rctx :
     rrefInitPairW false 1 3 rctx =
       encodeCNFW ((refBlock F s hs ⟨11, by omega⟩).map relativizeClause) :=
   rrefInitPairW_eq_aux hs F hc false 1 3 ⟨11, by omega⟩ refVarI refVarR 0 0 rfl rfl rfl
-    (fun u => by simpa [unary, rrefVarI, liftRefVar] using slotVar_rctx_1 hc u 0)
-    (fun u => by simpa [unary, rrefVarR, liftRefVar] using slotVar_rctx_3 hc u 0)
+    (fun u => slotVar_rctx_1 hc u 0)
+    (fun u => slotVar_rctx_3 hc u 0)
     (fun u => refMentionIndex_refVarI u 0) (fun u => refMentionIndex_refVarR u 0)
 
 private theorem rrefLeBlockW_eq_aux {n s : Nat} (hs : 0 < s) (F : CNF n) {rctx : BWord}
@@ -1937,22 +1972,15 @@ private theorem rrefLeBlockW_eq_aux {n s : Nat} (hs : 0 < s) (F : CNF n) {rctx :
     rctx ((mkPairs s s).map fun p => pairWord (unary p.1.val) (unary p.2.val))
     (fun uvW _ => by dsimp only [rrefLeStepW]; split_ifs <;> rfl)]
   rw [filterMap_if_some_eq_flatMap, List.map_flatMap, List.flatMap_map]
-  congr 1
+  apply congrArg encodePairList
   apply List.flatMap_congr
   intro uv _
   rw [fstWord_pairWord, sndWord_pairWord, unaryLeW_eq]
   by_cases hle : uv.1.val ≤ uv.2.val
   · simp only [hle, decide_true, ↓reduceIte, List.map_cons, List.map_nil]
-    congr 1
-    let c : Clause (refVarCount n F.length s) := [⟨f uv.1 ⟨uv.2.val + 1, by omega⟩, false⟩]
-    have hidx : refClauseIndices c = [uv.1] := by
-      dsimp only [c, refClauseIndices]; simp [hment, List.dedup_cons_of_notMem]
-    have hrel := rel1W_rctx hc c uv.1 hidx
-    dsimp only [c] at hrel
-    simp only [List.map_cons, List.map_nil, encodePairList] at hrel
-    rw [← hrel,
-      show true :: unary uv.2.val = unary (uv.2.val + 1) by simp [unary, List.replicate_succ],
-      hslot uv.1 ⟨uv.2.val + 1, by omega⟩]
+    apply congrArg (fun x => [x])
+    rw [ra_cons_unary, hslot uv.1 ⟨uv.2.val + 1, by omega⟩]
+    exact ra_rel1_one hc uv.1 (f uv.1 ⟨uv.2.val + 1, by omega⟩) false (hment _ _)
   · simp [hle]
 
 private theorem rrefLeBlockW_eq_12 {n s : Nat} (hs : 0 < s) (F : CNF n) {rctx : BWord}
@@ -1993,7 +2021,7 @@ private theorem rrefProp1BlockW_eq_aux {n s : Nat} (hs : 0 < s) (F : CNF n) {rct
       rw [hc.hn, natRangeW_eq_fin, pairListMapW_encode, List.map_map]
       rfl)]
   rw [List.flatMap_map, List.map_flatMap]
-  congr 1
+  apply congrArg encodePairList
   apply List.flatMap_congr
   intro uv _
   rw [List.map_map]
@@ -2012,9 +2040,7 @@ private theorem rrefProp1BlockW_eq_aux {n s : Nat} (hs : 0 < s) (F : CNF n) {rct
   have hrel := rel2W_rctx hc c uv.1 uv.2 hidx
   dsimp only [c] at hrel
   simp only [List.map_cons, List.map_nil, encodePairList] at hrel
-  rw [← hrel,
-    show true :: unary uv.2.val = unary (uv.2.val + 1) by simp [unary, List.replicate_succ],
-    show true :: unary i.val = unary (i.val + 1) by simp [unary, List.replicate_succ],
+  rw [← hrel, ra_cons_unary, ra_cons_unary,
     hslot uv.1 ⟨uv.2.val + 1, by omega⟩,
     varVW_rctx hc uv.1 ⟨i.val + 1, by omega⟩,
     varDW_rctx hc uv.2 i b]
@@ -2070,13 +2096,13 @@ private theorem rrefProp2BlockW_eq_aux {n s : Nat} (hs : 0 < s) (F : CNF n) {rct
         ((mkPairs n n).map fun p => pairWord (unary p.1.val) (unary p.2.val))
         (fun ii'W _ => by dsimp only [rrefProp2PairW]; split_ifs <;> rfl)]
       rw [List.flatMap_map]
-      congr 1
+      apply congrArg encodePairList
       apply List.flatMap_congr
       intro ii' _
       rw [fstWord_pairWord, sndWord_pairWord, beq_unary_fin_eq]
       by_cases hii : ii'.1 = ii'.2 <;> simp [hii])]
   rw [List.flatMap_map, List.map_flatMap]
-  congr 1
+  apply congrArg encodePairList
   apply List.flatMap_congr
   intro uv _
   rw [List.map_flatMap]
@@ -2162,21 +2188,10 @@ private theorem rrefBlock18W_eq {n s : Nat} (hs : 0 < s) (F : CNF n) {rctx : BWo
       fstWord_pairWord, sndWord_pairWord]
     have hbeq : ([lt.sign] == [true]) = lt.sign := by cases lt.sign <;> rfl
     rw [hbeq]
-    let c18 : Clause (refVarCount n F.length s) :=
-      [⟨refVarI (n := n) (m := F.length) u ⟨j.val + 1, Nat.succ_lt_succ j.isLt⟩, false⟩,
-        ⟨refVarD (m := F.length) u lt.var lt.sign, true⟩]
-    have hidx : refClauseIndices c18 = [u] := by
-      dsimp only [c18, refClauseIndices]
-      simp [refMentionIndex_refVarI, refMentionIndex_refVarD, List.dedup_cons_of_mem,
-        List.dedup_cons_of_notMem]
-    have hrel := rel1W_rctx hc c18 u hidx
-    dsimp only [c18] at hrel
-    simp only [List.map_cons, List.map_nil, encodePairList] at hrel
-    rw [← hrel,
-      show true :: unary j.val = unary (j.val + 1) by simp [unary, List.replicate_succ],
-      varIW_rctx hc u ⟨j.val + 1, Nat.succ_lt_succ j.isLt⟩,
+    rw [ra_cons_unary, varIW_rctx hc u ⟨j.val + 1, Nat.succ_lt_succ j.isLt⟩,
       varDW_rctx hc u lt.var lt.sign]
-    rfl
+    exact ra_rel1_two hc u _ _ false true
+      (refMentionIndex_refVarI u _) (refMentionIndex_refVarD u _ _)
   let rowWords : Fin s → List BWord := fun u =>
     (List.finRange F.length).flatMap fun j => (F[j]).map fun lt =>
       encodeClauseW (relativizeClause
@@ -2232,9 +2247,8 @@ private theorem rrefBlock18W_eq {n s : Nat} (hs : 0 < s) (F : CNF n) {rctx : BWo
               show true :: unary k = unary (k + 1) by simp [unary, List.replicate_succ]]
             dsimp only [encodeClauseW]
             rw [pairListMapW_encode, List.map_map]
-            congr 1
-            simp only [encodePairList]
-            congr 2
+            apply congrArg (fun x : BWord => pairWord (unary (k + 1)) (encodePairList (x :: acc)))
+            apply congrArg encodePairList
             apply List.map_congr_left
             intro lt _
             exact hlit_eq u ⟨k, hklt⟩ lt
@@ -2276,7 +2290,7 @@ private theorem rrefBlock18W_eq {n s : Nat} (hs : 0 < s) (F : CNF n) {rctx : BWo
       have hf : (⟨(unary u.val).length - 1, hu'⟩ : Fin s) = u := Fin.ext hlen
       rw [hf])]
   rw [List.flatMap_map, List.map_flatMap]
-  congr 1
+  apply congrArg encodePairList
   apply List.flatMap_congr
   intro u _
   have hlen : (unary u.val).length - 1 = u.val := by simp [unary_length]
@@ -2306,7 +2320,7 @@ private theorem rrefBlock19W_eq {n s : Nat} (hs : 0 < s) (F : CNF n) {rctx : BWo
       rw [hc.hn, natRangeW_eq_fin, pairListMapW_encode, List.map_map]
       rfl)]
   rw [List.flatMap_map, List.map_flatMap]
-  congr 1
+  apply congrArg encodePairList
   apply List.flatMap_congr
   intro u _
   rw [List.map_map]
@@ -2314,16 +2328,8 @@ private theorem rrefBlock19W_eq {n s : Nat} (hs : 0 < s) (F : CNF n) {rctx : BWo
   intro i _
   dsimp only [rrefB19StepW, Function.comp_def]
   rw [fstWord_pairWord, sndWord_pairWord]
-  let c19 : Clause (refVarCount n F.length s) :=
-    [⟨refVarD (m := F.length) u i false, false⟩, ⟨refVarD (m := F.length) u i true, false⟩]
-  have hidx : refClauseIndices c19 = [u] := by
-    dsimp only [c19, refClauseIndices]
-    simp [refMentionIndex_refVarD, List.dedup_cons_of_mem, List.dedup_cons_of_notMem]
-  have hrel := rel1W_rctx hc c19 u hidx
-  dsimp only [c19] at hrel
-  simp only [List.map_cons, List.map_nil, encodePairList] at hrel
-  rw [← hrel, varDW_rctx hc u i false, varDW_rctx hc u i true]
-  rfl
+  rw [varDW_rctx hc u i false, varDW_rctx hc u i true]
+  exact ra_rel1_two hc u _ _ false false (refMentionIndex_refVarD u _ _) (refMentionIndex_refVarD u _ _)
 
 private theorem unaryPredW_pos {s : Nat} (hs : 0 < s) : unaryPredW (unary s) = unary (s - 1) := by
   cases s with
@@ -2348,7 +2354,7 @@ private theorem rrefBlock20W_eq {n s : Nat} (hs : 0 < s) (F : CNF n) {rctx : BWo
       dsimp only [rrefB20PairW]
       rfl)]
   rw [List.flatMap_map, List.map_flatMap]
-  congr 1
+  apply congrArg encodePairList
   apply List.flatMap_congr
   intro i _
   simp only [List.map_cons, List.map_nil]
@@ -2356,14 +2362,8 @@ private theorem rrefBlock20W_eq {n s : Nat} (hs : 0 < s) (F : CNF n) {rctx : BWo
   have hlit : ∀ b : Bool, rel1W rctx (unary (s - 1))
       (pairWord (litW false (varDW rctx (unary (s - 1)) (unary i.val) b)) []) =
       encodeClauseW (relativizeClause [⟨refVarD (m := F.length) lastU i b, false⟩]) := fun b => by
-    let c20 : Clause (refVarCount n F.length s) := [⟨refVarD (m := F.length) lastU i b, false⟩]
-    have hidx : refClauseIndices c20 = [lastU] := by
-      dsimp only [c20, refClauseIndices]; simp [refMentionIndex_refVarD, List.dedup_cons_of_notMem]
-    have hrel := rel1W_rctx hc c20 lastU hidx
-    dsimp only [c20] at hrel
-    simp only [List.map_cons, List.map_nil, encodePairList] at hrel
-    rw [← hrel, varDW_rctx hc lastU i b]
-    rfl
+    rw [varDW_rctx hc lastU i b]
+    exact ra_rel1_one hc lastU _ false (refMentionIndex_refVarD lastU _ _)
   rw [hlit false, hlit true]
 
 private theorem rrefA2223W_eq_aux {n s : Nat} (F : CNF n) {rctx : BWord} (hc : RRefCtxOK F s rctx)
@@ -2380,12 +2380,11 @@ private theorem rrefA2223W_eq_aux {n s : Nat} (F : CNF n) {rctx : BWord} (hc : R
   rw [hc.hS, mkPairsW_eq, pairListMapW_encode]
   dsimp only [encodeCNFW]
   rw [List.map_map, List.map_map]
-  congr 1
+  apply congrArg encodePairList
   apply List.map_congr_left
   intro uv _
   dsimp only [rrefA2223StepW, Function.comp_def, encodeClauseW, encodePairList]
-  rw [fstWord_pairWord, sndWord_pairWord,
-    show true :: unary uv.2.val = unary (uv.2.val + 1) by simp [unary, List.replicate_succ],
+  rw [fstWord_pairWord, sndWord_pairWord, ra_cons_unary,
     varPW_rctx hc uv.1, hs uv.1 ⟨uv.2.val + 1, by omega⟩, varPW_rctx hc uv.2]
   rfl
 
@@ -2473,11 +2472,8 @@ def rrefVarCountW (nW mW sW : BWord) : BWord :=
 @[simp] theorem rrefVarCountW_eq (n m s : Nat) :
     rrefVarCountW (unary n) (unary m) (unary s) = unary (rrefVarCount n m s) := by
   dsimp only [rrefVarCountW]
-  simp only [show true :: unary n = unary (n + 1) by simp [unary, List.replicate_succ],
-    show true :: unary m = unary (m + 1) by simp [unary, List.replicate_succ],
-    show true :: unary s = unary (s + 1) by simp [unary, List.replicate_succ],
-    unaryMulW_eq, unaryAddW_eq]
-  congr 1
+  simp only [ra_cons_unary, unaryMulW_eq, unaryAddW_eq]
+  apply congrArg unary
   simp only [rrefVarCount, refVarCount]
   ring
 
@@ -2505,7 +2501,7 @@ def liftCNF {n₀ : Nat} (n : Nat) (hn : n₀ ≤ n) (F : CNF n₀) : CNF n :=
 @[simp] theorem encodeCNFW_liftCNF {n₀ n : Nat} (hn : n₀ ≤ n) (F : CNF n₀) :
     encodeCNFW (liftCNF n hn F) = encodeCNFW F := by
   simp only [encodeCNFW, liftCNF, List.map_map]
-  congr 1
+  apply congrArg encodePairList
   apply List.map_congr_left
   intro c _
   dsimp only [Function.comp_def, encodeClauseW]
@@ -2862,8 +2858,12 @@ private theorem mul_twelve_sq_le_two_pow (n : Nat) (hn : 20 ≤ n) : 12 * n ^ 2 
   induction n, hn using Nat.le_induction with
   | base => decide
   | succ k hk ih =>
-      have hsq : (k + 1) ^ 2 ≤ 2 * k ^ 2 := by nlinarith
-      calc 12 * (k + 1) ^ 2 ≤ 2 * (12 * k ^ 2) := by nlinarith
+      have hk2 : 2 * k + 1 ≤ k * k :=
+        le_trans (by omega : 2 * k + 1 ≤ 20 * k) (Nat.mul_le_mul_right k hk)
+      have hsq : (k + 1) ^ 2 ≤ 2 * k ^ 2 := by
+        rw [Nat.pow_two, Nat.pow_two, Nat.add_mul, Nat.mul_add, Nat.mul_one, Nat.one_mul]; omega
+      calc 12 * (k + 1) ^ 2 ≤ 12 * (2 * k ^ 2) := Nat.mul_le_mul_left 12 hsq
+        _ = 2 * (12 * k ^ 2) := Nat.mul_left_comm 12 2 (k ^ 2)
         _ ≤ 2 * 2 ^ k := Nat.mul_le_mul_left 2 ih
         _ = 2 ^ (k + 1) := by rw [Nat.pow_succ']
 
@@ -2915,19 +2915,21 @@ private theorem exists_pow_two_gt_mul_pow (B D : Nat) :
     have hmul : (B + 1) * (D + 1) ^ 2 ≤ 2 ^ B * (2 ^ D * 2 ^ D) := by
       rw [Nat.pow_two]
       exact Nat.mul_le_mul hB (Nat.mul_le_mul hD hD)
-    nlinarith
+    rw [Nat.mul_assoc 6, Nat.mul_assoc (2 ^ 6 * 2 ^ B), Nat.mul_assoc (2 ^ 6)]
+    have hpos_r : 0 < 2 ^ B * (2 ^ D * 2 ^ D) :=
+      Nat.mul_pos (Nat.pow_pos (by decide)) (Nat.mul_pos (Nat.pow_pos (by decide)) (Nat.pow_pos (by decide)))
+    exact Nat.mul_lt_mul_of_lt_of_le h6 hmul hpos_r
   have hk_le : k ≤ 6 * (B + 1) * (D + 1) := by
-    have h0 : B + 2 * D + 6 ≤ 6 * B * D + 6 * B + 6 * D + 6 := by nlinarith
     have h1 : 6 * (B + 1) * (D + 1) = 6 * B * D + 6 * B + 6 * D + 6 := by ring
-    dsimp only [k]
-    omega
+    dsimp only [k]; omega
   have hsum_lt : B + D * k < m := by
     have hdk : B + D * k ≤ (D + 1) * k := by
       have : B ≤ k := by dsimp only [k]; omega
-      nlinarith
+      rw [Nat.add_mul, Nat.one_mul]; omega
     have hle : (D + 1) * k ≤ 6 * (B + 1) * (D + 1) ^ 2 := by
       have : (D + 1) * k ≤ (D + 1) * (6 * (B + 1) * (D + 1)) := Nat.mul_le_mul_left _ hk_le
-      have hsq : (D + 1) * (6 * (B + 1) * (D + 1)) = 6 * (B + 1) * (D + 1) ^ 2 := by ring
+      have hsq : (D + 1) * (6 * (B + 1) * (D + 1)) = 6 * (B + 1) * (D + 1) ^ 2 := by
+        rw [Nat.pow_two, Nat.mul_left_comm (D + 1), Nat.mul_assoc]
       omega
     exact lt_of_le_of_lt (le_trans hdk hle) hk_lt
   have hpow2_pos : ∀ e : Nat, 0 < 2 ^ e := fun e => Nat.pow_pos (by decide : 0 < 2)
@@ -3145,8 +3147,7 @@ private theorem amReductionW_universal_bounds :
         have : 1 ≤ P ^ 2 := Nat.pow_pos hP1
         have := Nat.mul_le_mul_left 529 hP2
         omega
-      have hdist : (1500 + C_b) * P ^ E_arg = 1500 * P ^ E_arg + C_b * P ^ E_arg := by ring
-      omega
+      rw [Nat.add_mul]; omega
     have hpow := Nat.pow_le_pow_left harg D_r
     rw [Nat.mul_pow, ← Nat.pow_mul] at hpow
     have hD_le : E_arg * D_r ≤ D_rc := by
@@ -3157,11 +3158,8 @@ private theorem amReductionW_universal_bounds :
       · rw [Nat.max_eq_right (by omega), Nat.mul_comm]
         exact le_trans (Nat.le_add_left _ (D_b * D_r)) (Nat.le_max_left _ _)
     rw [encodeCNFW_liftCNF hn F₀]
-    calc (rrefCNFW (unary n) (unary s) (encodeCNFW F₀)).length
-        ≤ C_r * (2 * (n + 1) + 2 * (s + 1) + (encodeCNFW F₀).length + 3) ^ D_r := hbase
-      _ ≤ (C_r + 1) * ((1500 + C_b) ^ D_r * P ^ (E_arg * D_r)) := Nat.mul_le_mul (Nat.le_succ _) hpow
-      _ = C_rc * P ^ (E_arg * D_r) := by dsimp only [C_rc]; ring
-      _ ≤ C_rc * P ^ D_rc := Nat.mul_le_mul_left _ (hP_pow_mono hD_le)
+    exact le_trans (le_trans hbase (Nat.mul_le_mul (Nat.le_succ _) hpow))
+      (by rw [← Nat.mul_assoc]; exact Nat.mul_le_mul_left C_rc (hP_pow_mono hD_le))
   have ham_canon : amReductionW Cw xs =
       encodeCanonicalFormulaW (unary (rrefVarCount n F.length s)) (encodeCNFW (rrefCNF F s)) := by
     dsimp only [amReductionW]
@@ -3183,22 +3181,17 @@ private theorem amReductionW_universal_bounds :
     have hM_rc : rrefVarCount n F.length s ≤ C_M * P ^ D_rc :=
       le_trans hM_le (Nat.mul_le_mul_left _ (hP_pow_mono (le_max_right _ _)))
     have hP_rc : 1 ≤ P ^ D_rc := Nat.pow_pos hP1
-    have hdist : (2 * C_M + C_rc + 10) * P ^ D_rc =
-        2 * (C_M * P ^ D_rc) + C_rc * P ^ D_rc + 10 * P ^ D_rc := by ring
     have harg : 2 * (rrefVarCount n F.length s + 1) + (encodeCNFW (rrefCNF F s)).length + 1 + 1 ≤
-        (2 * C_M + C_rc + 10) * P ^ D_rc := by omega
+        (2 * C_M + C_rc + 10) * P ^ D_rc := by
+      rw [Nat.add_mul, Nat.add_mul, Nat.mul_assoc 2]; omega
     have hpow := Nat.pow_le_pow_left harg D_e
     rw [Nat.mul_pow, ← Nat.pow_mul] at hpow
     have hDe : D_rc * D_e ≤ D_amp := by
       rw [Nat.mul_comm]; exact le_trans (Nat.le_add_right _ 1) (le_max_left _ _)
     have hx_le : (encodeCanonicalFormulaW (unary (rrefVarCount n F.length s))
-          (encodeCNFW (rrefCNF F s))).length ≤ C_x * P ^ D_amp := by
-      calc _ ≤ C_e * (2 * (rrefVarCount n F.length s + 1) +
-            (encodeCNFW (rrefCNF F s)).length + 1 + 1) ^ D_e := h1
-        _ ≤ (C_e + 1) * ((2 * C_M + C_rc + 10) ^ D_e * P ^ (D_rc * D_e)) :=
-            Nat.mul_le_mul (Nat.le_succ _) hpow
-        _ = C_x * P ^ (D_rc * D_e) := by dsimp only [C_x]; ring
-        _ ≤ C_x * P ^ D_amp := Nat.mul_le_mul_left _ (hP_pow_mono hDe)
+          (encodeCNFW (rrefCNF F s))).length ≤ C_x * P ^ D_amp :=
+      le_trans (le_trans h1 (Nat.mul_le_mul (Nat.le_succ _) hpow))
+        (by rw [← Nat.mul_assoc]; exact Nat.mul_le_mul_left C_x (hP_pow_mono hDe))
     exact le_trans hx_le (Nat.mul_le_mul_right _ (le_max_left _ _))
   · rintro ⟨α, hα⟩
     obtain ⟨pf, hpf_len, hpf_acc⟩ := rref_sat_poly_bound F α hα s
@@ -3209,41 +3202,39 @@ private theorem amReductionW_universal_bounds :
       have hn1 : n + 1 ≤ 23 * P := by omega
       have hm1 : F.length + 1 ≤ 2 * P := by omega
       have hterm1 : (s + 1) ^ 2 * (n + 1) ^ 2 ≤ (529 ^ 2 * 23 ^ 2) * P ^ 6 := by
-        have hp1 : (s + 1) ^ 2 ≤ 529 ^ 2 * P ^ 4 := by
-          calc (s + 1) ^ 2 ≤ (529 * P ^ 2) ^ 2 := Nat.pow_le_pow_left hs1 2
-            _ = 529 ^ 2 * P ^ 4 := by rw [Nat.mul_pow, ← Nat.pow_mul]
-        have hp2 : (n + 1) ^ 2 ≤ 23 ^ 2 * P ^ 2 := by
-          calc (n + 1) ^ 2 ≤ (23 * P) ^ 2 := Nat.pow_le_pow_left hn1 2
-            _ = 23 ^ 2 * P ^ 2 := by rw [Nat.mul_pow]
-        calc (s + 1) ^ 2 * (n + 1) ^ 2 ≤ (529 ^ 2 * P ^ 4) * (23 ^ 2 * P ^ 2) :=
-              Nat.mul_le_mul hp1 hp2
-          _ = (529 ^ 2 * 23 ^ 2) * (P ^ 4 * P ^ 2) := by ring
-          _ = (529 ^ 2 * 23 ^ 2) * P ^ 6 := by rw [← Nat.pow_add]
+        have hp1 := Nat.pow_le_pow_left hs1 2
+        rw [Nat.mul_pow, ← Nat.pow_mul] at hp1
+        have hp2 := Nat.pow_le_pow_left hn1 2
+        rw [Nat.mul_pow] at hp2
+        have hmul := Nat.mul_le_mul hp1 hp2
+        rw [Nat.mul_assoc (529 ^ 2), Nat.mul_left_comm (P ^ 4) (23 ^ 2),
+          ← Nat.mul_assoc (529 ^ 2), ← Nat.pow_add] at hmul
+        exact hmul
       have hterm2 : (s + 1) * (F.length + 1) ≤ (529 * 2) * P ^ 6 := by
-        have ht : (s + 1) * (F.length + 1) ≤ (529 * 2) * P ^ 3 := by
-          calc (s + 1) * (F.length + 1) ≤ (529 * P ^ 2) * (2 * P) := Nat.mul_le_mul hs1 hm1
-            _ = (529 * 2) * P ^ 3 := by rw [Nat.pow_succ]; ring
+        have ht := Nat.mul_le_mul hs1 hm1
+        rw [Nat.mul_assoc 529, Nat.mul_left_comm (P ^ 2) 2,
+          ← Nat.mul_assoc 529, ← Nat.pow_succ] at ht
         exact le_trans ht (Nat.mul_le_mul_left _ (hP_pow_mono (by omega)))
       have hterm3 : s + 1 ≤ 529 * P ^ 6 :=
         le_trans hs1 (Nat.mul_le_mul_left _ (hP_pow_mono (by omega)))
-      have h1 : 14 * (s + 1) ^ 2 * (n + 1) ^ 2 ≤ 14 * (529 ^ 2 * 23 ^ 2 * P ^ 6) := by
-        rw [Nat.mul_assoc]; exact Nat.mul_le_mul_left 14 hterm1
-      have h2 : 3 * (s + 1) * (F.length + 1) ≤ 3 * (529 * 2 * P ^ 6) := by
-        rw [Nat.mul_assoc]; exact Nat.mul_le_mul_left 3 hterm2
-      have h3 : 20 * (s + 1) ≤ 20 * (529 * P ^ 6) := Nat.mul_le_mul_left 20 hterm3
-      have hdist : C_S * P ^ 6 = 14 * (529 ^ 2 * 23 ^ 2 * P ^ 6) +
-          3 * (529 * 2 * P ^ 6) + 20 * (529 * P ^ 6) := by dsimp only [C_S]; ring
-      dsimp only [S_pi]
-      omega
+      have h1 : 14 * (s + 1) ^ 2 * (n + 1) ^ 2 ≤ 14 * (529 ^ 2 * 23 ^ 2) * P ^ 6 := by
+        rw [Nat.mul_assoc, Nat.mul_assoc 14]; exact Nat.mul_le_mul_left 14 hterm1
+      have h2 : 3 * (s + 1) * (F.length + 1) ≤ 3 * (529 * 2) * P ^ 6 := by
+        rw [Nat.mul_assoc, Nat.mul_assoc 3]; exact Nat.mul_le_mul_left 3 hterm2
+      have h3 : 20 * (s + 1) ≤ 20 * 529 * P ^ 6 := by
+        rw [Nat.mul_assoc 20]; exact Nat.mul_le_mul_left 20 hterm3
+      have hsum := Nat.add_le_add (Nat.add_le_add h1 h2) h3
+      rw [← Nat.add_mul, ← Nat.add_mul, ← Nat.mul_assoc 14, ← Nat.mul_assoc 3] at hsum
+      exact hsum
     have hM8 : rrefVarCount n F.length s * (3 * rrefVarCount n F.length s + 10) ≤
         C_M * (3 * C_M + 10) * P ^ 8 := by
       have h3M : 3 * rrefVarCount n F.length s + 10 ≤ (3 * C_M + 10) * P ^ 4 := by
         have : 1 ≤ P ^ 4 := Nat.pow_pos hP1
-        have hdist : (3 * C_M + 10) * P ^ 4 = 3 * (C_M * P ^ 4) + 10 * P ^ 4 := by ring
-        omega
-      calc _ ≤ (C_M * P ^ 4) * ((3 * C_M + 10) * P ^ 4) := Nat.mul_le_mul hM_le h3M
-        _ = C_M * (3 * C_M + 10) * (P ^ 4 * P ^ 4) := by ring
-        _ = C_M * (3 * C_M + 10) * P ^ 8 := by rw [← Nat.pow_add]
+        rw [Nat.add_mul, Nat.mul_assoc]; omega
+      have hmul := Nat.mul_le_mul hM_le h3M
+      rw [Nat.mul_assoc C_M, Nat.mul_left_comm (P ^ 4) (3 * C_M + 10),
+        ← Nat.mul_assoc C_M, ← Nat.pow_add] at hmul
+      exact hmul
     let E_mid := D_rc + 4
     have h6_amp : 6 ≤ D_amp := le_trans (by omega) (le_max_right (D_e * D_rc + 1) (D_rc + 14))
     have hrc_d_amp : D_rc ≤ D_amp :=
@@ -3307,7 +3298,7 @@ theorem automating_resolution_implies_satWordBin_inP (hAuto : Automatable dagRes
   let s := 24 * n * w
   let F := liftCNF n hn_le F₀
   let P := (xs.length + 2) * (w + 1)
-  have hP1 : 1 ≤ P := by dsimp only [P]; nlinarith
+  have hP1 : 1 ≤ P := Nat.mul_pos (Nat.succ_pos _) (Nat.succ_pos _)
   obtain ⟨hx_len, hsat_pf⟩ := h_amp Cw xs n₀ F₀ kLog hn₀le hF₀len hbc hkLogW hkLog1 hn_le
   have hbud_len : (budW xs).length = C_tot * P ^ D_T := by
     have hhw_eq : hw xs = unary w := by
@@ -3324,21 +3315,16 @@ theorem automating_resolution_implies_satWordBin_inP (hAuto : Automatable dagRes
     have hP_T : P ^ (k * D_amp) ≤ P ^ D_T :=
       Nat.pow_le_pow_right hP1 (Nat.mul_le_mul_right _ (Nat.le_succ _))
     have hsum_le : (amReductionW Cw xs).length + pf.length + 1 ≤ (2 * C_amp + 1) * P ^ D_amp := by
-      calc (amReductionW Cw xs).length + pf.length + 1
-          ≤ C_amp * P ^ D_amp + C_amp * P ^ D_amp + P ^ D_amp := by
-            exact Nat.add_le_add (Nat.add_le_add hx_len hpf_len) hP_amp
-        _ = (2 * C_amp + 1) * P ^ D_amp := by ring
+      rw [Nat.add_mul, Nat.two_mul, Nat.add_mul, Nat.one_mul]
+      exact Nat.add_le_add (Nat.add_le_add hx_len hpf_len) hP_amp
     have hbud_le : c * ((amReductionW Cw xs).length + pf.length + 1) ^ k ≤ (budW xs).length + 1 := by
       have hp := Nat.pow_le_pow_left hsum_le k
       rw [Nat.mul_pow, ← Nat.pow_mul] at hp
       have hm := Nat.mul_le_mul_left c hp
       have hc1 : c * ((2 * C_amp + 1) ^ k * P ^ (D_amp * k)) ≤ C_tot * P ^ D_T := by
-        rw [Nat.mul_comm D_amp k]
-        calc c * ((2 * C_amp + 1) ^ k * P ^ (k * D_amp))
-            = (c * (2 * C_amp + 1) ^ k) * P ^ (k * D_amp) := by ring
-          _ ≤ C_tot * P ^ D_T := Nat.mul_le_mul (Nat.le_succ _) hP_T
-      rw [hbud_len]
-      omega
+        rw [Nat.mul_comm D_amp k, ← Nat.mul_assoc]
+        exact Nat.mul_le_mul (Nat.le_succ _) hP_T
+      rw [hbud_len]; omega
     have hev : evalTransducer prog (amReductionW Cw xs) ((budW xs).length + 1) = some pf_out := by
       rw [evalTransducer_spec] at hpf_out_ev ⊢
       obtain ⟨t, ht, fin, hex, ho⟩ := hpf_out_ev
@@ -3374,8 +3360,7 @@ theorem automating_resolution_implies_satWordBin_inP (hAuto : Automatable dagRes
       have htot : π.size ≤ C_amp * P ^ D_T + C_tot * P ^ D_T + 2 * P ^ D_T := by
         have := le_trans hπ_sz hpf_len
         omega
-      calc π.size ≤ C_amp * P ^ D_T + C_tot * P ^ D_T + 2 * P ^ D_T := htot
-        _ = C_fin * P ^ D_T := by dsimp only [C_fin]; ring
+      exact le_trans htot (by rw [← Nat.add_mul, ← Nat.add_mul])
     have hlb := rref_unsat_size_lower_bound hn1 hw1 hs1 hs2 F hunsat π
     let M_exp := (2 * D_T + m₀) * kLog
     have hw_sub : 5 * M_exp ≤ w - 1 := by
@@ -3389,51 +3374,41 @@ theorem automating_resolution_implies_satWordBin_inP (hAuto : Automatable dagRes
         dsimp only [M_exp]; ring
       omega
     have hX_pow : (xs.length + 2) ^ D_T ≤ 2 ^ (D_T * kLog) := by
-      have hlt : xs.length + 2 ≤ 2 ^ kLog := le_of_lt hkLog_pow
-      calc (xs.length + 2) ^ D_T ≤ (2 ^ kLog) ^ D_T := Nat.pow_le_pow_left hlt D_T
-        _ = 2 ^ (D_T * kLog) := by rw [← Nat.pow_mul, Nat.mul_comm]
+      have h := Nat.pow_le_pow_left (le_of_lt hkLog_pow) D_T
+      rw [← Nat.pow_mul, Nat.mul_comm] at h; exact h
     have hW_pow : (w + 1) ^ D_T ≤ (10 * D_T + 11) ^ D_T * m₀ ^ D_T * 2 ^ (D_T * kLog) := by
       have hw1_le : w + 1 ≤ ((10 * D_T + 11) * m₀) * kLog := by
+        have h5 : 5 * (2 * D_T + m₀ + 1) = 10 * D_T + 5 * m₀ + 5 := by omega
         have hweq : w + 1 = (10 * D_T + 5 * m₀ + 5) * kLog + 1 := by
-          dsimp only [w]; rw [hCw_succ]; dsimp only [C_mult]; ring
+          dsimp only [w]; rw [hCw_succ]; dsimp only [C_mult]; rw [h5]
         have h10 : 10 * D_T ≤ 10 * D_T * m₀ := Nat.le_mul_of_pos_right _ hm₀1
-        have h11 : 10 * D_T * m₀ + 11 * m₀ = (10 * D_T + 11) * m₀ := by ring
+        have h11 : 10 * D_T * m₀ + 11 * m₀ = (10 * D_T + 11) * m₀ := by rw [Nat.add_mul]
         have hcoeff : 10 * D_T + 5 * m₀ + 6 ≤ (10 * D_T + 11) * m₀ := by omega
-        calc w + 1 = (10 * D_T + 5 * m₀ + 5) * kLog + 1 := hweq
-          _ ≤ (10 * D_T + 5 * m₀ + 5) * kLog + kLog := Nat.add_le_add_left hkLog1 _
-          _ = (10 * D_T + 5 * m₀ + 6) * kLog := by ring
-          _ ≤ ((10 * D_T + 11) * m₀) * kLog := Nat.mul_le_mul_right kLog hcoeff
+        have hadd : (10 * D_T + 5 * m₀ + 5) * kLog + 1 ≤ (10 * D_T + 5 * m₀ + 6) * kLog :=
+          le_trans (Nat.add_le_add_left hkLog1 _) (Nat.add_one_mul _ kLog).symm.le
+        exact hweq ▸ le_trans hadd (Nat.mul_le_mul_right kLog hcoeff)
       have hk_2 : kLog ≤ 2 ^ kLog := le_trans (Nat.le_succ _) (nat_add_one_le_two_pow kLog)
       have hw_p := Nat.pow_le_pow_left (le_trans hw1_le (Nat.mul_le_mul_left _ hk_2)) D_T
-      rw [Nat.mul_pow, Nat.mul_pow, ← Nat.pow_mul, Nat.mul_comm kLog D_T] at hw_p
-      exact hw_p
+      rw [Nat.mul_pow, Nat.mul_pow, ← Nat.pow_mul, Nat.mul_comm kLog D_T] at hw_p; exact hw_p
     have hP_pow : P ^ D_T ≤ (10 * D_T + 11) ^ D_T * m₀ ^ D_T * 2 ^ (2 * D_T * kLog) := by
-      dsimp only [P]
-      rw [Nat.mul_pow]
-      calc (xs.length + 2) ^ D_T * (w + 1) ^ D_T
-          ≤ 2 ^ (D_T * kLog) * ((10 * D_T + 11) ^ D_T * m₀ ^ D_T * 2 ^ (D_T * kLog)) :=
-            Nat.mul_le_mul hX_pow hW_pow
-        _ = (10 * D_T + 11) ^ D_T * m₀ ^ D_T * (2 ^ (D_T * kLog) * 2 ^ (D_T * kLog)) := by ring
-        _ = (10 * D_T + 11) ^ D_T * m₀ ^ D_T * 2 ^ (2 * D_T * kLog) := by
-            rw [← Nat.pow_add, show D_T * kLog + D_T * kLog = 2 * D_T * kLog by ring]
+      dsimp only [P]; rw [Nat.mul_pow]
+      have h := Nat.mul_le_mul hX_pow hW_pow
+      rw [Nat.mul_left_comm (2 ^ (D_T * kLog)), ← Nat.pow_add, ← Nat.two_mul, ← Nat.mul_assoc 2 D_T kLog] at h
+      exact h
     have h2Cpi : 2 * π.size < 2 ^ (2 * M_exp) := by
       have h1 : 2 * π.size ≤ (B_c * m₀ ^ D_T) * 2 ^ (2 * D_T * kLog) := by
-        calc 2 * π.size ≤ 2 * (C_fin * P ^ D_T) := Nat.mul_le_mul_left 2 hpi_ub
-          _ ≤ 2 * (C_fin * ((10 * D_T + 11) ^ D_T * m₀ ^ D_T * 2 ^ (2 * D_T * kLog))) :=
-              Nat.mul_le_mul_left 2 (Nat.mul_le_mul_left _ hP_pow)
-          _ = (B_c * m₀ ^ D_T) * 2 ^ (2 * D_T * kLog) := by dsimp only [B_c]; ring
-      have h2 : (B_c * m₀ ^ D_T) * 2 ^ (2 * D_T * kLog) < 2 ^ m₀ * 2 ^ (2 * D_T * kLog) :=
-        Nat.mul_lt_mul_of_pos_right hm₀_pow (Nat.pow_pos (by decide))
+        have ha := Nat.mul_le_mul_left 2 (le_trans hpi_ub (Nat.mul_le_mul_left C_fin hP_pow))
+        have heq : 2 * (C_fin * ((10 * D_T + 11) ^ D_T * m₀ ^ D_T * 2 ^ (2 * D_T * kLog))) =
+            (B_c * m₀ ^ D_T) * 2 ^ (2 * D_T * kLog) := by
+          dsimp only [B_c]; simp only [Nat.mul_assoc]
+        exact heq ▸ ha
+      have h2 := Nat.mul_lt_mul_of_pos_right (k := 2 ^ (2 * D_T * kLog)) hm₀_pow (Nat.pow_pos (by decide))
       have h3 : 2 ^ m₀ * 2 ^ (2 * D_T * kLog) ≤ 2 ^ (2 * M_exp) := by
-        rw [← Nat.pow_add]
-        exact Nat.pow_le_pow_right (by decide) hexp_ge
+        rw [← Nat.pow_add]; exact Nat.pow_le_pow_right (by decide) hexp_ge
       exact lt_of_le_of_lt h1 (lt_of_lt_of_le h2 h3)
-    have hmul : (2 * π.size) * 3 ^ (w - 1) < 2 ^ (2 * M_exp) * 3 ^ (w - 1) :=
-      Nat.mul_lt_mul_of_pos_right h2Cpi (Nat.pow_pos (by decide))
     have hcontra : 2 * 3 ^ (w - 1) * π.size < 4 ^ (w - 1) := by
-      calc 2 * 3 ^ (w - 1) * π.size = (2 * π.size) * 3 ^ (w - 1) := by ring
-        _ < 2 ^ (2 * M_exp) * 3 ^ (w - 1) := hmul
-        _ ≤ 4 ^ (w - 1) := hpow4
+      rw [Nat.mul_right_comm]
+      exact lt_of_lt_of_le (Nat.mul_lt_mul_of_pos_right h2Cpi (Nat.pow_pos (by decide))) hpow4
     change 4 ^ (w - 1) ≤ 2 * 3 ^ (w - 1) * π.size at hlb
     omega
 

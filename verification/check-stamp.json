@@ -1,5 +1,5 @@
 {
-  "verified_at_utc": "2026-11-29T11:56:26.207602+00:00",
+  "verified_at_utc": "2026-11-29T14:08:08.041376+00:00",
   "command": "./scripts/check.sh",
   "proof_inputs_sha256": {
     "PNP.lean": "a606597d74b1fb780bb1aefba546d389a2246dc34f8d346d5aae00d24b06526d",
@@ -286,7 +286,7 @@
     "PNP/FramedCallLayout.lean": "621b6af3048bdb37b5403b20fddf093e2c28d2927219665f30b878b571236a5f",
     "PNP/FramedCallTableFacts.lean": "9f7687902184a35c457e8997be07987412ee3aad34daf7aa50058cc34addb824",
     "PNP/FregeTreeAndDepthCore.lean": "1b55be31d0f88f232d463e94e00cd5f4ab0aafc1eeda2371f615648f63a2583e",
-    "PNP/FregeTreeAndLogDepthEquiv.lean": "a5cbe24f236e39a6d9568363d4e95848201b9fbc9b87bdb5e30d28ac6078d36b",
+    "PNP/FregeTreeAndLogDepthEquiv.lean": "8e00855e6d0d0a29175ae04b40c1f7108f6ddfcda435ea31036ef4bf1bff5182",
     "PNP/FreshBlock.lean": "47eb5d071ea4f7cfba221a693ffb6fe11183524889e50ffe6bb44ec89b039d0b",
     "PNP/GrandBarrierSynthesis.lean": "f46b5b9a9001921bec76a51340471bf52c3fa93f2db4d2af918f4b1317fb9d60",
     "PNP/HAClassicalEmbedding.lean": "53dff6bb43c8ea2904801627b60a97acfc1d12612d921e000770066b92621086",
@@ -483,7 +483,7 @@
     "PNP/RelativizedBoundedArithmeticSeparations.lean": "238b24e8763656a8f1faa7852f61b4cd0c16ac3ee11e20f27414f6e1b74abc9c",
     "PNP/RelativizedBoundedArithmeticWitnessing.lean": "1f1fd336a0219c7fee92146398c3d0c3258131b5c9a5a0f921cf7b9ea4d1399b",
     "PNP/ResXorLinearAlgebraCore.lean": "e474aed03fd61b8e4f6ba71fbe0404544b001e6a14daeea5c486876e76561dd1",
-    "PNP/ResolutionAutomatabilityHardness.lean": "acf7a48671404dc0ac9d24c84bcd14802df200413d891a9ef4139579dd311573",
+    "PNP/ResolutionAutomatabilityHardness.lean": "3d3eb6ccccc2986133e1360b9cf007f4522a54f164dd6c3f252cd2facb40ad91",
     "PNP/S12FreeCutElimination.lean": "a0bcd93466af859a497a8464e52310fb90cc1fd1c454ab927e14c924b20173ca",
     "PNP/S12FreeCutEliminationCore.lean": "f56d47fb45c21ddba5b599441cb5f02330f7369565735350bf98d27fb46aba1b",
     "PNP/SATCandidateCombiner.lean": "6c195fe156427a08fb604cf2f5e9c3a33d3343a569f281e5258f0e640fff1fba",
@@ -530,7 +530,7 @@
     "PNP/SymmetricAlternationKannan.lean": "eeba7f6114ba202b60ddef9422f023beaa16a1cd3a76ebafe4a2a2405a7a2a00",
     "PNP/T12PLSCore.lean": "8005662e0a8dd078bf17ff9c1ec8ed5bc4e62c44d5f25b1a46fffff9a628b3d0",
     "PNP/TC0FregeCore.lean": "5e81724362fd1b6e5a00dc58f255f4e771c74cd56ae90ffe00452af637b699b7",
-    "PNP/TC0FregeParitySim.lean": "d98e2375dcf7b1f28b798ab08685fadd6d910a5c0bc9b4517d0ec48b12326ac0",
+    "PNP/TC0FregeParitySim.lean": "ae6b2b35f1f8b1118be88e7f3d373309207544fd2a5d26456298384b772ca453",
     "PNP/TC0FregeSimulations.lean": "4e392dc1115337569da214d9a0e3bcf4f402ff32c35a0f9f53a2922cc5e9da02",
     "PNP/TFNPBoundedArithLattice.lean": "4e3f6eeea9c9b0385046c2d3ce662a65b120426f359c00c0f7d54734de962e3d",
     "PNP/TFNPSubclassesCore.lean": "0186092561b56b88771be9389bfbd5a99ed86c6571bb602fbffd08b45169f5b0",
