@@ -159,6 +159,9 @@ import PNP.BoundedTranslation
 import PNP.BoundedWitnessSearch
 import PNP.BussFregePHPCountingCore
 import PNP.BussFregePHPPolyProof
+import PNP.BussPudlakFregeGameEquiv
+import PNP.BussPudlakGameToFrege
+import PNP.BussPudlakLiarGameCore
 import PNP.BussS12Witnessing
 import PNP.BussS12WitnessingCore
 import PNP.Certificates

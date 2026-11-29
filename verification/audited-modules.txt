@@ -160,6 +160,9 @@ PNP.BoundedTranslation
 PNP.BoundedWitnessSearch
 PNP.BussFregePHPCountingCore
 PNP.BussFregePHPPolyProof
+PNP.BussPudlakFregeGameEquiv
+PNP.BussPudlakGameToFrege
+PNP.BussPudlakLiarGameCore
 PNP.BussS12Witnessing
 PNP.BussS12WitnessingCore
 PNP.Certificates
