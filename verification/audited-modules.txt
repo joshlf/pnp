@@ -235,6 +235,8 @@ PNP.ExtendedAndSubstitutionFregeCore
 PNP.ExtendedAndSubstitutionFregeEquiv
 PNP.ExtendedAndSubstitutionFregeSFToEF
 PNP.ExtendedFregeTFNPWitnessing
+PNP.ExtendedResAndPRCore
+PNP.ExtendedResEquivEF
 PNP.ExternalInitializerBlocks
 PNP.ExternalInitializerBounds
 PNP.ExternalInitializerCandidate
@@ -377,6 +379,8 @@ PNP.OracleTapeMachine
 PNP.OracleTapePrimitive
 PNP.OracleTrigger
 PNP.OrderingPrincipleSeparation
+PNP.PRSimulatesInER
+PNP.PRWithoutNewVarsEquiv
 PNP.PV1BoundedArithmetic
 PNP.ParallelKtAndWeakProofBarrier
 PNP.ParisWilkieAC0FregeCore

@@ -236,6 +236,8 @@ import PNP.ExtendedAndSubstitutionFregeCore
 import PNP.ExtendedAndSubstitutionFregeEquiv
 import PNP.ExtendedAndSubstitutionFregeSFToEF
 import PNP.ExtendedFregeTFNPWitnessing
+import PNP.ExtendedResAndPRCore
+import PNP.ExtendedResEquivEF
 import PNP.ExternalInitializerBlocks
 import PNP.ExternalInitializerBounds
 import PNP.ExternalInitializerCandidate
@@ -378,6 +380,8 @@ import PNP.OracleTapeMachine
 import PNP.OracleTapePrimitive
 import PNP.OracleTrigger
 import PNP.OrderingPrincipleSeparation
+import PNP.PRSimulatesInER
+import PNP.PRWithoutNewVarsEquiv
 import PNP.PV1BoundedArithmetic
 import PNP.ParallelKtAndWeakProofBarrier
 import PNP.ParisWilkieAC0FregeCore

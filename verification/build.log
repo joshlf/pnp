@@ -1,9 +1,8 @@
-✔ [3311/3318] Built PNP.IdealProofSystemSimulations (14s)
-✔ [3312/3318] Built PNP.AffineRelativizationCore (29s)
-✔ [3313/3318] Built PNP.IdealProofSystemAndValiant (15s)
-✔ [3314/3318] Built PNP.AffineOracleMachines (40s)
-✔ [3315/3318] Built PNP.AffineRelativizationBarrier (30s)
-✔ [3316/3318] Built PNP (4.2s)
-ℹ [3317/3318] Built PNP.AxiomAudit (145s)
-info: PNP/AxiomAudit.lean:503:0: AXIOM_AUDIT_OK declarations=165773 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (3318 jobs).
+✔ [3316/3322] Built PNP.ExtendedResAndPRCore (12s)
+✔ [3317/3322] Built PNP.ExtendedResEquivEF (26s)
+✔ [3318/3322] Built PNP.PRSimulatesInER (19s)
+✔ [3319/3322] Built PNP.PRWithoutNewVarsEquiv (11s)
+✔ [3320/3322] Built PNP (5.0s)
+ℹ [3321/3322] Built PNP.AxiomAudit (138s)
+info: PNP/AxiomAudit.lean:507:0: AXIOM_AUDIT_OK declarations=168276 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (3322 jobs).
