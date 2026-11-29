@@ -225,6 +225,9 @@ import PNP.ConstructivePrenex
 import PNP.CookUrquhartIPVOmegaRealizability
 import PNP.CookUrquhartPVOmegaCore
 import PNP.CounterexampleSearch
+import PNP.CuttingPlanesAutomatabilityHardness
+import PNP.CuttingPlanesVerifierCore
+import PNP.CuttingPlanesWordArith
 import PNP.DAGResolutionVerifier
 import PNP.DAGResolutionWidthSize
 import PNP.DAGResolutionWordCore
@@ -292,6 +295,7 @@ import PNP.FramedCallTableFacts
 import PNP.FregeTreeAndDepthCore
 import PNP.FregeTreeAndLogDepthEquiv
 import PNP.FreshBlock
+import PNP.GKMPDagLiftingAndRRefLB
 import PNP.GrandBarrierSynthesis
 import PNP.HAClassicalEmbedding
 import PNP.HANegativeTranslation
@@ -479,6 +483,7 @@ import PNP.QuantifiedFregeGCore
 import PNP.QuantifiedFregeGEquiv
 import PNP.RRefExponentialLowerBound
 import PNP.RRefReflectionCore
+import PNP.RRefWidth2Proof
 import PNP.RRefWidthLowerBound
 import PNP.RangeAvoidanceAndNktAsymmetry
 import PNP.RawProgramDiagonal
@@ -530,6 +535,7 @@ import PNP.SeqCPLSQuantifiers
 import PNP.SheraliAdamsCore
 import PNP.SheraliAdamsPHPLowerBound
 import PNP.Sigma2bNormalForm
+import PNP.SimplexDAGLiftingCore
 import PNP.SingletonAutomata
 import PNP.SlowProgram
 import PNP.SoftLinearLogicComplete

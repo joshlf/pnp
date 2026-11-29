@@ -1,0 +1,472 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{placeins}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+
+\usepackage[numbers,sort&compress]{natbib}
+\setlength{\bibsep}{0.6pt plus 0.3pt}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=green!45!black,urlcolor=blue!55!black]{hyperref}
+\usepackage[nameinlink,capitalise,noabbrev]{cleveref}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\definecolor{leanblue}{rgb}{0.10,0.28,0.62}
+\definecolor{leangreen}{rgb}{0.13,0.45,0.20}
+\definecolor{leangray}{rgb}{0.45,0.45,0.45}
+\definecolor{leanbg}{rgb}{0.975,0.978,0.985}
+
+\lstdefinelanguage{Lean4}{
+  morekeywords={import,namespace,open,section,end,def,abbrev,theorem,lemma,structure,inductive,where,let,in,if,then,else,match,with,fun,forall,exists,by,exact,have,obtain,refine,by_cases,rfl,true,false,Prop,Type,Nat,Bool,List,Option,Fin,Fact,IsEmpty,Nonempty},
+  sensitive=true,
+  morecomment=[l]{--},
+  morecomment=[s]{/-}{-/},
+  morestring=[b]",
+}
+
+\lstset{
+  language=Lean4,
+  basicstyle=\ttfamily\scriptsize,
+  keywordstyle=\color{leanblue}\bfseries,
+  commentstyle=\color{leangray}\itshape,
+  stringstyle=\color{leangreen},
+  backgroundcolor=\color{leanbg},
+  frame=single,
+  rulecolor=\color{black!15},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  xleftmargin=0.6em,
+  xrightmargin=0.6em,
+  aboveskip=0.7em,
+  belowskip=0.7em,
+  literate=
+    {₀}{{$_0$}}1 {₁}{{$_1$}}1 {₂}{{$_2$}}1 {₃}{{$_3$}}1
+    {⁰}{{$^0$}}1 {¹}{{$^1$}}1 {²}{{$^2$}}1
+    {→}{{$\to$}}2 {↔}{{$\leftrightarrow$}}2 {∀}{{$\forall$}}1 {∃}{{$\exists$}}1
+    {≤}{{$\le$}}1 {≥}{{$\ge$}}1 {≠}{{$\ne$}}1 {∧}{{$\land$}}1 {∨}{{$\lor$}}1
+    {¬}{{$\neg$}}1 {∈}{{$\in$}}1 {∉}{{$\notin$}}1 {⟨}{{$\langle$}}1 {⟩}{{$\rangle$}}1
+    {⊆}{{$\subseteq$}}1 {⊊}{{$\subsetneq$}}1 {⊸}{{$\multimap$}}2 {⊗}{{$\otimes$}}1
+    {⊕}{{$\oplus$}}1 {♢}{{$\Diamond$}}1 {·}{{$\cdot$}}1 {α}{{$\alpha$}}1
+    {Γ}{{$\Gamma$}}1 {Δ}{{$\Delta$}}1 {ρ}{{$\rho$}}1 {φ}{{$\varphi$}}1 {ψ}{{$\psi$}}1
+    {…}{{$\dots$}}1
+}
+
+\newcommand{\FP}{\mathsf{FP}}
+\newcommand{\FELEM}{\mathsf{FELEMENTARY}}
+\newcommand{\FELEMENTARY}{\mathsf{FELEMENTARY}}
+\newcommand{\DTIME}{\mathsf{DTIME}}
+\newcommand{\BC}{\mathsf{BC}}
+\newcommand{\RR}{\mathsf{RamifiedRec}}
+\newcommand{\PVone}{\mathsf{PV}_1}
+\newcommand{\SoneTwo}{S^1_2}
+\newcommand{\ISoneTwo}{\mathsf{IS}^1_2}
+\newcommand{\SLLtwo}{\mathsf{SLL}_2}
+\newcommand{\BLLtwo}{\mathsf{BLL}_2}
+\newcommand{\ELLtwo}{\mathsf{ELL}_2}
+\newcommand{\LL}{\mathsf{LL}}
+\newcommand{\LFPL}{\mathsf{LFPL}}
+\newcommand{\LFPLone}{\mathsf{LFPL}_1}
+\newcommand{\HOLFPL}{\mathsf{HO\text{-}LFPL}}
+\newcommand{\lolli}{\multimap}
+\newcommand{\id}[1]{\ifmmode\text{\small\nolinkurl{#1}}\else{\small\nolinkurl{#1}}\fi}
+\newcommand{\tid}[1]{{\scriptsize\nolinkurl{#1}}}
+\makeatletter
+\g@addto@macro{\UrlBreaks}{\UrlOrds\do\_\do\.}
+\makeatother
+\emergencystretch=1.5em
+
+\title{\textbf{Tiered Recursion, Substructural Exponentials, and Zero-Allocation Linear Types for Implicit Computational Complexity in Lean~4}}
+
+\author{
+  Josh Liebow-Feeser\\
+  \texttt{hello@joshlf.com}
+}
+
+\date{November 29, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Implicit computational complexity (ICC) characterizes machine complexity classes purely through syntactic tiering, substructural exponential modalities, and affine heap-space credits, with zero explicit clocks or size bounds in programs. We present a unified Lean~4 mechanization spanning five classical ICC paradigms across 30 modules totaling 66,584 lines and 16,109 kernel-checked declarations (15,129 choice-free; all 16,109 computable; zero \texttt{sorry}s; zero custom axioms), grounded in a single physical 3-symbol Turing machine model (\id{BinaryMachine}). At the polynomial-time level ($\FP$), we prove exact equivalences connecting Bellantoni--Cook safe recursion ($\BC$), Leivant ramified recurrence ($\RR$), Cobham--Buss $\PVone$ and $\SoneTwo$/$\ISoneTwo$ $\Sigma^b_1$-witnessing, Lafont's second-order Soft Linear Logic ($\SLLtwo$), Girard--Scedrov--Scott second-order Bounded Linear Logic ($\BLLtwo$), and Hofmann's first-order Linear Functional Programming Language ($\LFPLone$, both with polynomial $\Diamond$-budgets and in exact non-size-increasing form on a concrete mutable cell-pool heap \id{EvalHeapLFPL}). Above $\FP$, we formalize Hofmann's higher-order stepping-up phenomenon ($\HOLFPL$ executes $\ge 2^{|w|}$ in-place steps with zero fresh heap allocations while remaining inside $\DTIME(2^{O(|w|)})$) and Girard and Danos--Joinet's second-order Elementary Linear Logic ($\ELLtwo = \FELEMENTARY$). Each characterization is paired with a formal escape theorem quantifying what breaks when its discipline is relaxed: impredicative safe substitution in $\BC$ yields $2^x$ in $\le 45$ AST nodes, unindexed digging in $\SLLtwo$ yields $2^n$ steps in box-depth~$1$, $\Diamond$-contraction in $\LFPL$ is statically untypable while higher-order folds reach $2^{|w|}$, and unindexed dereliction plus digging in $\ELLtwo$ recovers $\mathrm{Tower}(n)$ normal-form growth.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Starting with \citet{cobham1965intrinsic}, a foundational question in logic and programming languages has been how to characterize resource-bounded complexity classes without mentioning Turing machines, step counters, or polynomial clock bounds inside programs. Four distinct structural mechanisms emerged across recursion theory, linear logic \citep{girard1987linear}, and affine type theory:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Tiered recursion:} \citet{bellantoni1992new} and \citet{leivant1995ramified} separate \emph{normal} recursion control arguments from \emph{safe} (tier-$0$) accumulator arguments, preventing recursive outputs from feeding back into normal positions and capturing $\FP$ without Cobham's bounded-recursion growth guards or Buss's smash function $\#$ \citep{buss1986bounded}.
+  \item \emph{Resource-indexed vs.\ multiplexing exponentials:} \citet{girard1992bounded} index the linear-logic storage modality $!_{x < p} A$ by explicit resource polynomials ($\BLLtwo = \FP$), keeping dereliction, contraction, and product digging safe; \citet{lafont2004soft} instead drops digging and general contraction in favor of sealed-box promotion and rank-$r$ multiplexing ($\SLLtwo = \FP$).
+  \item \emph{Box-depth stratification:} \citet{girard1998light} and \citet{danos2003linear} forbid both dereliction ($!A \lolli A$) and digging ($!A \lolli {!}{!}A$) while allowing unrestricted contraction on $!A$, stratifying cut elimination by box depth and characterizing Kalm\'ar elementary time ($\ELLtwo = \FELEMENTARY$) as opposed to Statman's $\mathrm{Tower}(n)$ blowup \citep{statman1979lower}.
+  \item \emph{Affine heap-space credits:} \citet{hofmann1999linear,hofmann2003linear} introduces a linear allocation-credit type $\Diamond$ (\texttt{diamond}) certifying in-place heap reuse: first-order folds capture non-size-increasing $\FP$ ($\LFPLone$), whereas higher-order folds step runtime up to $2^{\Theta(n)}$ without allocating a single extra heap cell \citep{hofmann2002strength}.
+\end{enumerate}
+
+Prior proof-assistant work has mechanized individual pieces of this picture in separate foundations: \citet{heraud2011formalization} formalized $\BC$ and Cobham's algebra in Coq; \citet{beringer2005automatic} and \citet{aspinall2004program} verified bytecode heap safety in Isabelle/HOL; \citet{atkey2024polynomial} mechanized Quantitative Type Theory polynomial bounds in Agda; and \citet{glover2026lfpl} recently mechanized $\LFPL$/$\LFPL^+$ big-step cost soundness and suspended-stack Turing completeness in Istari. Meanwhile, general linear logic libraries in Rocq (\texttt{Yalla} \citep{laurent2026yalla}), Isabelle/HOL \citep{smola2024deep}, Coq undecidability \citep{forster2019certified}, and Lean~4 (\texttt{FormalizedFormalLogic/LinearLogic} \citep{ffl2026linearlogic}) formalize sequent proof theory without complexity bounds or Turing-machine equivalences. To the best of our knowledge, no prior mechanization in any proof assistant formalizes $\SLLtwo = \FP$, $\BLLtwo = \FP$, $\ELLtwo = \FELEMENTARY$, concrete cell-pool zero-allocation $\LFPLone$ alongside $\HOLFPL$ stepping-up, or unifies these paradigms against a single physical Turing machine model.
+
+Mechanizing all five systems inside Lean~4 \citep{moura2021lean4} over a shared physical 3-symbol \id{BinaryMachine} model yields two concrete payoffs. Every equivalence composes transitively without trusted glue: for any word function $F : \mathrm{Word} \to \mathrm{Word}$,
+\[
+\begin{aligned}
+  \mathrm{InBCFunc}(F) &\iff \mathrm{InRamifiedRec}(F) \iff \mathrm{InPV1Func}(F) \\
+  &\iff \mathrm{InSLLComputable}(F) \iff \mathrm{InBLLComputable}(F) \\
+  &\iff \mathrm{LFPL1WithPolyDiamonds}(F) \iff \mathrm{BMPolyTimeFn}(F),
+\end{aligned}
+\]
+and every $\BLLtwo$-computable function embeds into $\ELLtwo$ ($\FP \subseteq \FELEMENTARY$). In addition, every operational reducer, compiler, and normalizer across all 30 modules is 100\% computable (\texttt{0} \id{noncomputable} declarations out of 16,109).
+
+\paragraph{Contributions.}
+Across 30 published Lean~4 modules\footnote{Public source at \url{https://github.com/joshlf/pnp} (commit \texttt{fa43ff9}, Lean \texttt{v4.34.0}).} (66,584 LoC, 16,109 declarations; \cref{tab:claims}), we contribute:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Tiered safe recursion, ramified recurrence, and $\SoneTwo$ witnessing (\cref{sec:bc}).} Choice-free poly-max bit-length bounding for $\BC$, bidirectional compilers $\BC \leftrightarrow \RR \leftrightarrow \PVone$, $\ISoneTwo$/$\SoneTwo$ $\Sigma^b_1$ witnessing, and a 45-node impredicative $2^x$ escape witness.
+  \item \textbf{Substructural polynomial time in $\SLLtwo$ and $\BLLtwo$ (\cref{sec:sll-bll}).} Zero-Mathlib co-de-Bruijn option-masked linear typing, polynomial strong normalization, Newman confluence, \id{CorePolyTimeFn} Polish-token step reducers, 10-phase physical \id{BinaryMachine} simulation, $\BLLtwo = \SLLtwo = \FP$, and the $2^n$ digging obstruction.
+  \item \textbf{Zero-allocation $\LFPLone = \FP$ and $\HOLFPL$ stepping-up (\cref{sec:lfpl}).} Concrete mutable cell-pool heap semantics (\id{EvalHeapLFPL}) proving zero fresh allocations ($|H'| = |w|$), \id{propext}-only rejection of $\Diamond$-contraction, exact characterizations of $\FP$ and non-size-increasing $\FP$, and the $2^{|w|}$ vs.\ $\DTIME(2^{O(|w|)})$ higher-order separation.
+  \item \textbf{Stratified $\ELLtwo = \FELEMENTARY$ vs.\ $\mathrm{Tower}(n)$ (\cref{sec:ell}).} Semantic unprovability of dereliction and digging, round-by-round $\mathrm{iterExp}(d, (|t|+4)^3)$ normalization, bidirectional equivalence with elementary-time \id{BinaryMachine} transducers, and $\mathrm{Tower}(n)$ separation in full $\LL$ alongside Wilkie--Paris $\SoneTwo \subsetneq \SoneTwo + \mathrm{Exp}$ \citep{wilkie1987scheme}.
+\end{enumerate}
+
+\begin{table}[t]
+\centering
+\caption{Main mechanized ICC claims, Lean~4 declarations, and kernel-audited axiom closures (\texttt{p}: \texttt{propext}, \texttt{q}: \texttt{Quot.sound}, \texttt{c}: \texttt{Classical.choice}).}
+\label{tab:claims}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabularx}{\textwidth}{@{}p{3.0cm} >{\raggedright\arraybackslash}X p{4.6cm} c@{}}
+\toprule
+\textbf{Regime / Claim} & \textbf{Formal Statement} & \textbf{Lean Theorem} & \textbf{Axioms} \\
+\midrule
+$\BC$ poly-max bound & $|f(\vec{x}; \vec{y})| \le p_f(\sum |x_i|) + \max_j |y_j|$ & {\scriptsize\texttt{bc\_poly\_max\_\allowbreak{}bitLen\_bound}} & \texttt{p,q} \\
+Unsafe $\BC$ escape & Dropping tier guard defines $2^x$ in $\le 45$ nodes & {\scriptsize\texttt{bc\_strict\_subset\_\allowbreak{}unsafeBC}} & \texttt{p,q} \\
+6-way $\BC$/$\PVone$/$\FP$ & $\BC \leftrightarrow \RR \leftrightarrow \PVone \leftrightarrow \ISoneTwo \leftrightarrow \SoneTwo \leftrightarrow \FP$ & {\scriptsize\texttt{bellantoni\_cook\_leivant\_\allowbreak{}grand\_synthesis}} & \texttt{p,c,q} \\
+$\SLLtwo$ poly norm. & $SLL$ steps $\le C(|w|+1)^{3\max(d_P, m+1)}$ & {\scriptsize\texttt{sll\_strong\_\allowbreak{}normalization\_bound}} & \texttt{p,q} \\
+$\SLLtwo$ digging blowup & Adding $!A \lolli {!}{!}A$ yields $\ge 2^n$ steps at depth $1$ & {\scriptsize\texttt{digging\_yields\_\allowbreak{}exponential\_blowup}} & \texttt{p,q} \\
+Lafont $\SLLtwo = \FP$ & $\mathrm{InSLLComputable}(F) \iff \mathrm{BMPolyTimeFn}(F)$ & {\scriptsize\texttt{lafont\_soft\_linear\_\allowbreak{}logic\_iff\_fp}} & \texttt{p,c,q} \\
+$\BLLtwo$ safe exp.\ \& norm. & Safe $!_p$ derel./contr./digging, steps $\le (3w(B)+2)^3$ & {\scriptsize\texttt{bll\_safe\_dereliction\_and\_\allowbreak{}digging\_poly\_bound}} & \texttt{p,q} \\
+$\BLLtwo$ unique NF & Typed $\BLLtwo$ reductions are confluent ($nf_1 = nf_2$) & {\scriptsize\texttt{bllStep\_unique\_nf}} & \texttt{p,c,q} \\
+GSS $\BLLtwo = \SLLtwo = \FP$ & $\BLLtwo \leftrightarrow \SLLtwo \leftrightarrow \FP$ \& 3-discipline atlas & {\scriptsize\texttt{substructural\_exponential\_\allowbreak{}disciplines\_atlas}} & \texttt{p,c,q} \\
+$\LFPL$ $\Diamond$-safety & Recycling $\Diamond$-contraction \id{twiceBad} untypable & {\scriptsize\texttt{twiceBad\_not\_typable}} & \texttt{p} \\
+$\LFPL$ zero-alloc heap & \id{EvalHeapLFPL} runs in place: $|H'| = |w|$, $|out| \le |w|$ & {\scriptsize\texttt{lfpl\_closed\_word\_\allowbreak{}zero\_allocation}} & \texttt{p,q} \\
+$\LFPLone = \FP$ \& NSI & $\LFPLone(+\text{poly }\Diamond) \leftrightarrow \FP$; pure $\LFPLone \leftrightarrow \FP_{\mathrm{NSI}}$ & {\scriptsize\texttt{hofmann\_lfpl\_grand\_\allowbreak{}synthesis}} & \texttt{p,c,q} \\
+$\HOLFPL$ stepping-up & In-place $\ge 2^{|w|}$ steps, upper bound $\DTIME(2^{O(|w|)})$ & {\scriptsize\texttt{higherOrder\_lfpl\_bounded\_\allowbreak{}by\_linear\_space\_exp\_time}} & \texttt{p,c,q} \\
+$\ELLtwo$ stratification & $\nvdash {!}A \lolli A$ and $\nvdash {!}A \lolli {!}{!}A$ in $\ELLtwo$ & {\scriptsize\texttt{dereliction\_unprovable}}, {\scriptsize\texttt{digging\_unprovable}} & \texttt{p,q} \\
+$\ELLtwo = \FELEM$ & $\ELLtwo \leftrightarrow \mathrm{BMElementaryFn}$ vs.\ $\LL$ $\mathrm{Tower}(n)$ & {\scriptsize\texttt{ell\_bounded\_arith\_three\_\allowbreak{}regimes\_synthesis}} & \texttt{p,c,q} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Architecture, Physical Machine Grounding, and Kernel Audit}
+\label{sec:arch}
+
+All five ICC formalizations target the same physical 1-tape, 3-symbol (\texttt{none}, \texttt{some false}, \texttt{some true}) Turing machine model \id{BinaryMachine} grounded over \texttt{Turing.TM0} in our companion complexity core (\id{HeytingFPBinaryBridge}, \id{PV1BoundedArithmetic}, and \id{StatmanOrevkovNonelementarySpeedup}):
+\begin{itemize}[leftmargin=1.5em]
+  \item \emph{Polynomial time ($\FP$):} \id{BMPolyTimeFn}~$F$ witnesses a concrete \id{BinaryMachine.Program} $p$ and constants $c, d \in \mathbb{N}$ halting on every binary word $w \in \{0,1\}^*$ within $c(|w| + 2)^d$ transitions with output $F(w)$. An exact compiler (\id{corePolyTimeFn_iff_bmPolyTimeFn}) connects \id{BMPolyTimeFn} to the pure 15-constructor functional word algebra \id{CorePolyTimeFn}, allowing operational step evaluators for $\SLLtwo$, $\BLLtwo$, $\LFPL$, and $\ELLtwo$ to be certified in \id{CorePolyTimeFn} and compiled automatically to physical Turing transducers.
+  \item \emph{Single-exponential time ($\DTIME(2^{O(n)})$):} \id{BMExpTimeFn}~$F$ witnesses a \id{BinaryMachine.Program} halting in at most $c \cdot 2^{k(|w| + 1)}$ transitions.
+  \item \emph{Kalm\'ar elementary time ($\FELEMENTARY$):} \id{BMElementaryFn}~$f$ witnesses a fixed tower height $d$ and constant $c$ bounding runtime by $\mathrm{iterExp}(d, |w| + c)$, where $\mathrm{iterExp}(0, m) = m$ and $\mathrm{iterExp}(d+1, m) = 2^{\mathrm{iterExp}(d, m)}$.
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  suite/.style={draw=black!65, rounded corners=3pt, fill=leanbg, align=center, font=\scriptsize, inner sep=4.5pt, minimum width=4.3cm},
+  cls/.style={draw=black!75, thick, rounded corners=3pt, fill=blue!5, align=center, font=\scriptsize, inner sep=5pt, minimum width=4.5cm},
+  esc/.style={draw=black!50, dashed, rounded corners=3pt, fill=black!3, align=center, font=\scriptsize, inner sep=4pt, minimum width=3.8cm},
+  eqarr/.style={{Stealth[length=4.5pt]}-{Stealth[length=4.5pt]}, semithick, draw=blue!60!black},
+  inarr/.style={-{Stealth[length=5pt]}, semithick, draw=black!70},
+  darr/.style={-{Stealth[length=4.5pt]}, dashed, draw=black!55}
+]
+  \node[suite] (bc)   at (0, 3.2)   {\textbf{BellantoniCook* (2 mods)}\\$\BC \leftrightarrow \RR \leftrightarrow \PVone \leftrightarrow \SoneTwo$};
+  \node[suite] (sll)  at (6.7, 3.2) {\textbf{SoftLinearLogic* (6 mods)}\\Option-masked $\SLLtwo$, rank-$r$ mux};
+  \node[esc]   (escfp)at (13.4, 3.2){\textbf{Escape Barriers above $\FP$}\\\tid{exp2Unsafe} ($\le 45$ nodes), $\SLLtwo+\mathrm{dig}$ ($2^n$)};
+
+  \node[suite] (lfpl) at (0, 1.3)   {\textbf{HofmannLFPL* (4 mods)}\\$\LFPLone(+\text{poly }\Diamond)$, \tid{EvalHeapLFPL}};
+  \node[cls]   (fp)   at (6.7, 1.3) {\textbf{Physical Polynomial Time ($\FP$)}\\\tid{BMPolyTimeFn} $\leftrightarrow$ \tid{CorePolyTimeFn}};
+  \node[suite] (bll)  at (13.4, 1.3){\textbf{BoundedLinearLogic* (9 mods)}\\Resource-indexed $!_{x<p} A$ ($\BLLtwo$)};
+
+  \node[cls]   (exp)  at (0, -0.6)  {\textbf{In-Place Exp.\ Time}\\$\HOLFPL \subseteq \DTIME(2^{O(|w|)})$ ($\ge 2^{|w|}$)};
+  \node[suite] (ell)  at (6.7, -0.6){\textbf{ElementaryLinearLogic* (9 mods)}\\Stratified $\ELLtwo$, $\mathrm{iterExp}(d, (|t|+4)^3)$};
+  \node[cls]   (felem)at (13.4, -0.6){\textbf{Elementary vs.\ Full $\LL$}\\$\ELLtwo \leftrightarrow \FELEMENTARY \subsetneq \mathrm{Tower}(n)$};
+
+  \draw[eqarr] (bc.south east) -- (fp.north west);
+  \draw[eqarr] (sll) -- (fp);
+  \draw[darr]  (sll) -- (escfp);
+  \draw[inarr] (sll.south east) -- node[above right, pos=0.45, font=\tiny]{\tid{sll_hasType_embeds}} (bll.north west);
+  \draw[eqarr] (bll) -- (fp);
+  \draw[eqarr] (lfpl) -- (fp);
+  \draw[inarr] (lfpl) -- node[left, font=\tiny]{HO fold} (exp);
+  \draw[inarr] (fp) -- node[right, font=\tiny]{$\FP \subseteq \FELEMENTARY$} (ell);
+  \draw[eqarr] (ell) -- (felem);
+\end{tikzpicture}%
+}
+\caption{Architecture of the 30 Implicit Computational Complexity modules grounded on physical \texttt{BinaryMachine} transducers, showing exact characterizations ($\leftrightarrow$), strict inclusions ($\to$), and formal escape barriers (dashed).}
+\label{fig:arch}
+\end{figure}
+
+\cref{fig:arch} summarizes the cross-regime equivalences and inclusions, and \cref{tab:modules} reports exact line and declaration counts audited in the Lean~4.34.0 kernel via \id{Lean.collectAxioms} and \id{Lean.isNoncomputable}. Notably, all 28 modules of the four linear/affine suites (\id{SoftLinearLogic*}, \id{BoundedLinearLogic*}, \id{HofmannLFPL*}, and \id{ElementaryLinearLogic*}) define their syntax, typing, reduction, normalization, and heap semantics directly over Lean~4 core without Mathlib algebra imports. Across all 30 modules, 16,109 of 16,109 declarations (100.0\%) are executable/computable, 7,499 (46.6\%) have empty axiom closure \texttt{\#[]}, and 15,129 (93.9\%) avoid \texttt{Classical.choice}.
+
+\begin{table}[htbp]
+\centering
+\caption{Kernel-audited metrics across all 30 ICC modules at commit \texttt{fa43ff9} (Lean~4.34.0; zero \texttt{sorry}s, zero custom axioms, zero \texttt{noncomputable} definitions).}
+\label{tab:modules}
+\scriptsize
+\setlength{\tabcolsep}{3.8pt}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+\textbf{Module (\texttt{PNP/})} & \textbf{LoC} & \textbf{Decls} & \textbf{Export.} & \textbf{\texttt{\#[]} Zero} & \textbf{Choice-free} & \textbf{Choice} & \textbf{Comp.} \\
+\midrule
+\tid{BellantoniCookSafeRecCore}          & 2,316 &   752 &   287 &   233 &   752 &   0 &   752 \\
+\tid{BellantoniCookFPCharacterization}   & 2,496 &   606 &   150 &   191 &   546 &  60 &   606 \\
+\tid{SoftLinearLogicCore}                & 3,326 & 1,104 &   502 &   707 & 1,104 &   0 & 1,104 \\
+\tid{SoftLinearLogicNorm}                & 3,496 & 1,053 &   241 &   651 & 1,053 &   0 & 1,053 \\
+\tid{SoftLinearLogicComplete}            & 3,495 &   790 &   184 &   260 &   735 &  55 &   790 \\
+\tid{SoftLinearLogicTokens}              & 1,716 &   513 &   123 &   240 &   500 &  13 &   513 \\
+\tid{SoftLinearLogicSound}               & 2,743 &   490 &    77 &   225 &   331 & 159 &   490 \\
+\tid{SoftLinearLogicFPEquiv}             & 3,088 &   492 &    42 &   133 &   425 &  67 &   492 \\
+\tid{BoundedLinearLogicCore}             & 1,595 &   691 &   381 &   533 &   691 &   0 &   691 \\
+\tid{BoundedLinearLogicSubjectReduction} & 1,789 &   333 &    81 &   137 &   333 &   0 &   333 \\
+\tid{BoundedLinearLogicNorm}             &   834 &   188 &    43 &    92 &   188 &   0 &   188 \\
+\tid{BoundedLinearLogicConfluence}       & 1,419 &   105 &    65 &    23 &    96 &   9 &   105 \\
+\tid{BoundedLinearLogicStrategy}         &   961 &   137 &    24 &    45 &   128 &   9 &   137 \\
+\tid{BoundedLinearLogicComplete}         &   236 &    12 &     6 &     4 &    11 &   1 &    12 \\
+\tid{BoundedLinearLogicTokens}           &   940 &   131 &    50 &    73 &   102 &  29 &   131 \\
+\tid{BoundedLinearLogicSound}            &   494 &    54 &     9 &    18 &    37 &  17 &    54 \\
+\tid{BoundedLinearLogicFPEquiv}          &   183 &     5 &     5 &     0 &     0 &   5 &     5 \\
+\tid{HofmannLFPLCore}                    & 3,380 & 1,252 &   584 &   765 & 1,225 &  27 & 1,252 \\
+\tid{HofmannLFPLHeapSemantics}           & 2,036 &   912 &   439 &   404 &   879 &  33 &   912 \\
+\tid{HofmannLFPLCostAndMachine}          & 3,048 &   761 &   236 &   400 &   714 &  47 &   761 \\
+\tid{HofmannLFPLCharacterization}        & 2,804 &   578 &   116 &   118 &   499 &  79 &   578 \\
+\tid{ElementaryLinearLogicCore}          & 3,089 & 1,214 &   529 &   839 & 1,214 &   0 & 1,214 \\
+\tid{ElementaryLinearLogicConfluence}    & 1,995 &   237 &    71 &    96 &   230 &   7 &   237 \\
+\tid{ElementaryLinearLogicNorm}          & 3,479 &   998 &   195 &   450 &   968 &  30 &   998 \\
+\tid{ElementaryLinearLogicCombinators}   & 3,387 &   746 &   245 &   385 &   700 &  46 &   746 \\
+\tid{ElementaryLinearLogicComplete}      & 3,447 &   508 &    54 &   130 &   399 & 109 &   508 \\
+\tid{ElementaryLinearLogicSoundnessCore} & 3,211 &   600 &    89 &   207 &   557 &  43 &   600 \\
+\tid{ElementaryLinearLogicSoundness}     & 2,354 &   430 &    41 &    38 &   383 &  47 &   430 \\
+\tid{ElementaryLinearLogicRoundStep}     & 1,484 &   225 &     3 &    56 &   191 &  34 &   225 \\
+\tid{ElementaryLinearLogicEquiv}         & 1,743 &   192 &    37 &    46 &   138 &  54 &   192 \\
+\midrule
+\textbf{Total (30 modules)}              & \textbf{66,584} & \textbf{16,109} & \textbf{4,909} & \textbf{7,499} & \textbf{15,129} & \textbf{980} & \textbf{16,109} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Tiered Safe Recursion and \texorpdfstring{$\PVone$}{PV1} (\texorpdfstring{$\BC = \RR = \PVone = \FP$}{BC = RamifiedRec = PV1 = FP})}
+\label{sec:bc}
+
+Following \citet{bellantoni1992new}, {\small\texttt{BellantoniCook\allowbreak{}SafeRecCore}} defines the two-sorted algebra \texttt{BCFunc m n} with $m$ \emph{normal} arguments separated from $n$ \emph{safe} arguments ($f(x_1, \dots, x_m;\, y_1, \dots, y_n)$). Base functions comprise zero, normal and safe projections, safe binary successors $s_0(;y) = 2y$ and $s_1(;y) = 2y+1$, safe binary predecessor $p(;y) = \lfloor y/2 \rfloor$, and safe parity conditional $\mathrm{cond}(;a,b,c)$. Two closure schemata enforce tier stratification:
+\begin{itemize}[leftmargin=1.5em]
+  \item \emph{Safe composition (\id{safeComp}):} Given $h : \texttt{BCFunc m' n'}$, normal arguments must be pure-normal expressions $g_i : \texttt{BCFunc m 0}$ (which cannot read safe inputs), whereas safe arguments $r_j : \texttt{BCFunc m n}$ may read both tiers.
+  \item \emph{Safe recursion on notation (\id{safeRec}):} Recurses on the binary notation of a normal argument $z$ while feeding the recursive call strictly into a safe slot of the step functions $h_0, h_1 : \texttt{BCFunc (m+1) (n+1)}$, so the step functions can add at most $O(1)$ bit-length per bit of $z$.
+\end{itemize}
+
+To relate $\mathbb{N}$-valued $\BC$ functions to binary words without leading-zero collisions, we establish both the dyadic bijection \id{wordNatIso} ($\mathrm{Word} \simeq \mathbb{N}$) and the sentinel-terminated positive encoding \id{encodeWordBC} ($|\mathrm{encodeWordBC}(w)| = |w| + 1$). Structural induction on $f$ yields the choice-free Poly-Max Bounding Lemma and its impredicative counterpart:
+
+\begin{theorem}[Poly-Max Bit-Length Bound and Impredicative Separation]
+\label{thm:bc-bound}\leavevmode
+\begin{enumerate}[leftmargin=1.5em]
+  \item For every $f : \texttt{BCFunc m n}$, there is a constructively defined monotone univariate polynomial \id{polyBoundBC}~$f$ such that for all $\vec{x} \in \mathbb{N}^m$ and $\vec{y} \in \mathbb{N}^n$,
+  \[
+    |\mathrm{evalBC}\, f\, \vec{x}\, \vec{y}| \le \mathrm{polyBoundBC}\, f \Bigl(\sum_{i < m} |x_i|\Bigr) + \max_{j < n} |y_j|
+  \]
+  ({\small\texttt{bc\_poly\_max\_\allowbreak{}bitLen\_bound}}, proved in \texttt{[propext, Quot.sound]}).
+  \item Dropping the $n = 0$ normal-slot guard in \id{safeComp} (\texttt{UnsafeBCFunc m n}) permits constructing \id{exp2Unsafe} of AST size $\le 45$ computing $x \mapsto 2^x$ (output bit-length $x+1 = 2^{|x|-1}+1$), which no $f : \texttt{BCFunc 1 0}$ can compute ({\small\texttt{exp2\_not\_in\_BCFunc}}, {\small\texttt{bc\_strict\_subset\_unsafeBC}}).
+\end{enumerate}
+\end{theorem}
+
+Building a pure $\BC$ library of bit-shifts, ripple-carry addition, multiplication, and monotone polynomial pads (\id{polyPadBC}) without primitive smash $\#$, {\small\texttt{BellantoniCook\allowbreak{}FPCharacterization}} compiles $\BC$ bidirectionally to \citet{leivant1995ramified}'s word-native two-tier algebra \texttt{RamifiedRec m n}, to Cobham's $\PVone$ algebra \citep{cobham1965intrinsic}, and via Buss's witnessing theorem \citep{buss1986bounded} to intuitionistic ($\ISoneTwo$) and classical ($\SoneTwo$) $\Sigma^b_1$-definable functions:
+
+\begin{theorem}[Six-Way $\FP$ Characterization]
+\label{thm:bc-fp}
+For every unary word function $F : \mathrm{Word} \to \mathrm{Word}$, the following are equivalent ({\small\texttt{bellantoni\_cook\_leivant\_\allowbreak{}grand\_synthesis}}):
+\[
+\begin{aligned}
+  \mathrm{InBCFunc}(F) &\iff \mathrm{InRamifiedRec}(F) \iff \mathrm{InPV1Func}(F) \\
+  &\iff \mathrm{IS12Sigma1bWitnessableFn}(F) \\
+  &\iff \mathrm{S12Sigma1bWitnessableFn}(F) \iff \mathrm{BMPolyTimeFn}(F).
+\end{aligned}
+\]
+\end{theorem}
+
+\section{Substructural Polynomial Time (\texorpdfstring{$\SLLtwo = \BLLtwo = \FP$}{SLL2 = BLL2 = FP})}
+\label{sec:sll-bll}
+
+Linear logic \citep{girard1987linear} decomposes intuitionistic implication $A \to B$ into ${!}A \lolli B$, isolating structural duplication and erasure inside the exponential modality $!A$. Full second-order linear logic ($\LL_2$) admits unrestricted dereliction ($!A \lolli A$), contraction ($!A \lolli {!}A \otimes {!}A$), and digging ($!A \lolli {!}{!}A$), whose interaction during cut elimination simulates arbitrary elementary and non-elementary iteration. We mechanize the two classical exponential disciplines that restrict $!A$ to capture $\FP$ exactly: Lafont's multiplexing discipline ($\SLLtwo$) and Girard--Scedrov--Scott's resource-polynomial discipline ($\BLLtwo$).
+
+\subsection{Lafont's Soft Linear Logic (\texorpdfstring{$\SLLtwo = \FP$}{SLL2 = FP}) and the Digging Obstruction}
+
+To mechanize linear context splitting without permutation bureaucracy or quotient types, \id{SoftLinearLogicCore} represents linear contexts as option-masked lists \texttt{LinCtx := List (Option\allowbreak{} SLLTy)} over second-order formulas $\mathrm{SLLTy}$ ($\alpha_i, \mathbf{1}, A \lolli B, A \otimes B, A \oplus B, {!}A, \forall\alpha.\, A$). Disjoint context splitting merges two masks of equal length where at most one side holds \texttt{some $A$} at each index, enforcing single-use linearity syntactically ({\small\texttt{hasType\_occCount\_\allowbreak{}le\_one}}). Soft exponentials replace dereliction, contraction, and digging by two rules on \id{SLLTerm}:
+\begin{itemize}[leftmargin=1.5em]
+  \item \emph{Soft promotion (\texttt{promote args body}):} Seals a strictly linear term \texttt{body} with $m$ free linear variables into a box of type $!B$ consuming $m$ exponential arguments of types $!A_1, \dots, !A_m$.
+  \item \emph{Rank-$r$ multiplexing (\texttt{letBang r scrut body}):} Unboxes $!A$ into $r$ simultaneous linear copies of $A$ (weakening at $r=0$, dereliction at $r=1$, bounded $r$-copying at $r \ge 2$). When \texttt{letBang r} meets \texttt{promote args body}, \id{betaBang} duplicates \texttt{body} $r$ times and flattens the $m$ outer boxes without increasing nesting depth.
+\end{itemize}
+
+In \id{SoftLinearLogicNorm}, assigning each box depth a potential weight parameterized by the maximum multiplexing rank $R = \max(\mathrm{maxRank}(t), 2)$ proves that every $\SLLtwo$ reduction step strictly decreases term potential while preserving box depth and max rank. Encoding binary words via Church iterators ($\mathrm{WordSLL} := \forall\alpha.\, {!}(\alpha \lolli \alpha) \lolli {!}(\alpha \lolli \alpha) \lolli \alpha \lolli \alpha$), \id{SoftLinearLogicTokens} and \id{SoftLinearLogicSound} implement a total deterministic Polish-token step evaluator \id{sllStepTokW} proved to lie in \id{CorePolyTimeFn}, while \id{SoftLinearLogicComplete} and \id{SoftLinearLogicFPEquiv} compile any clocked \id{BinaryMachine.Program} $p$ into a 10-phase closed $\SLLtwo$ term \id{bmProgramSLL}~$p\ c\ d$ using generic higher-type replication to lift polynomial clocks $\{0, \dots, c(|w|+2)^d\}$ without digging:
+
+\begin{theorem}[Lafont's $\SLLtwo = \FP$ Characterization and Digging Blowup]
+\label{thm:sll}\leavevmode
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Exact $\FP$ equivalence and polynomial strong normalization:} Every typed $\SLLtwo$ step preserves typing ({\small\texttt{sllStep\_\allowbreak{}preserves\_typing}}). For every closed term $P$ and promotion depth $m$, there exists $C \in \mathbb{N}$ such that every reduction sequence from $\mathrm{app}\ P\ (\mathrm{promoteWordSLL}\ m\ w)$ has length $\le C(|w|+1)^{3 \max(\mathrm{boxDepth}(P), m+1)}$ ({\small\texttt{sll\_strong\_\allowbreak{}normalization\_bound}}), and for every $F : \mathrm{Word} \to \mathrm{Word}$, $\mathrm{InSLLComputable}(F) \iff \mathrm{BMPolyTimeFn}(F)$ ({\small\texttt{lafont\_soft\_linear\_\allowbreak{}logic\_iff\_fp}}).
+  \item \emph{Digging exponential obstruction:} Extending $\SLLtwo$ with unindexed digging $\mathrm{dig} : {!}A \lolli {!}{!}A$ admits closed terms \id{digExpTerm}~$n : \mathbf{1}$ of size $13n + 7$, box depth $1$, and multiplexing rank $\le 2$ whose normalization takes $\ge 2^n$ steps ({\small\texttt{digging\_yields\_\allowbreak{}exponential\_blowup}}).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Girard--Scedrov--Scott Bounded Linear Logic (\texorpdfstring{$\BLLtwo = \FP$}{BLL2 = FP})}
+
+Whereas $\SLLtwo$ bans digging outright, \citet{girard1992bounded} retain dereliction, contraction, and digging by indexing every exponential modality $!_p A$ with an explicit monotone resource polynomial $p \in \mathrm{ResPoly}$ ($\mathbb{N}[x_0, x_1, \dots]$). Across nine modules ({\small\texttt{BoundedLinearLogic*}}), we formalize the non-dependent second-order fragment $\BLLtwo$ where $!_p A$ (\texttt{bang p A}) carries $1 \le p$ and the weighted typing judgment \texttt{HasBLLType $\Gamma$ $t$ $A$ $w$} tracks a resource polynomial $w : \mathrm{ResPoly}$ upper-bounding the reduction work of $t$. Because $\deg(p \cdot q) = \deg(p) + \deg(q)$, product digging $!_{p \cdot q} A \lolli {!}_p {!}_q A$ adds polynomial degrees without composing exponents, keeping every iterated box transformation polynomial:
+
+\begin{theorem}[Girard--Scedrov--Scott $\BLLtwo = \SLLtwo = \FP$ and Substructural Atlas]
+\label{thm:bll}\leavevmode
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Safe dereliction, contraction, and digging with cubic polynomial normalization:} $\BLLtwo$ types dereliction $!_p A \lolli A$ (weight $2$), contraction $!_{p+q} A \lolli {!}_p A \otimes {!}_q A$ (weight $4$), and product digging $!_{p \cdot q} A \lolli {!}_p {!}_q A$ (weight $p + 2$) whenever $1 \le p, q$. Every step \id{BLLStep} preserves typing with $w' \le w$ ({\small\texttt{bllStep\_\allowbreak{}preserves\_typing}}), is confluent with unique normal forms ({\small\texttt{bllStep\_unique\_nf}}), and under any valuation $\rho(i) \le B$ ($B \ge 1$) satisfies $n \le (3 \cdot \mathrm{coeffSum}(w) B^{\deg(w)} + 2)^3$ and $|t'| \le 3 \cdot \mathrm{coeffSum}(w) B^{\deg(w)} + 1$ ({\small\texttt{bll\_safe\_dereliction\_and\_\allowbreak{}digging\_poly\_bound}}).
+  \item \emph{Exact $\FP$ equivalence:} Embedding $\SLLtwo \hookrightarrow \BLLtwo$ ({\small\texttt{inSLLComputable\_implies\_\allowbreak{}inBLLComputable}}) for completeness and running the \id{CorePolyTimeFn} Polish-token reducer \id{bllStepTokW} along the deterministic strategy for soundness yields $\mathrm{InBLLComputable}(F)$ $\iff$ $\mathrm{InSLLComputable}(F)$ $\iff$ $\mathrm{BMPolyTimeFn}(F)$ ({\small\texttt{girard\_scedrov\_scott\_\allowbreak{}bll\_iff\_fp}}, {\small\texttt{bll\_equiv\_sll\_equiv\_fp}}), plus $\mathrm{InBLLComputable}(F)$ $\implies$ $\mathrm{ELLComputable}(F)$ ({\small\texttt{bllComputable\_implies\_\allowbreak{}ellComputable}}).
+\end{enumerate}
+\end{theorem}
+
+\cref{fig:atlas} displays the unified theorem {\small\texttt{substructural\_exponential\_\allowbreak{}disciplines\_atlas}} in \texttt{PNP/BoundedLinearLogicFPEquiv.lean} placing $\BLLtwo$, $\SLLtwo$, and $\ELLtwo$ side by side.
+
+\begin{figure}[t]
+\begin{lstlisting}
+theorem substructural_exponential_disciplines_atlas :
+    -- Discipline 1 (BLL2 = FP): resource-indexed !_p A + safe digging + unique normal forms
+    ((∀ F : SLLWord → SLLWord, InBLLComputable F ↔ BMPolyTimeFn F) ∧
+      ((∀ (p : ResPoly) (A : BLLTy), ResPolyLe 1 p →
+          HasBLLType [] (.lam (.letBang 1 (.var 0) (.var 0))) (.lolli (.bang p A) A) 2) ∧
+        (∀ (p q : ResPoly) (A : BLLTy), ResPolyLe 1 p → ResPolyLe 1 q →
+          HasBLLType [] (.lam (bllContr (.var 0)))
+            (.lolli (.bang (p + q) A) (.tensor (.bang p A) (.bang q A))) 4) ∧
+        (∀ (p q : ResPoly) (A : BLLTy), ResPolyLe 1 p → ResPolyLe 1 q →
+          HasBLLType [] (.lam (bllDig (.var 0)))
+            (.lolli (.bang (p * q) A) (.bang p (.bang q A))) (p + 2)) ∧
+        (∀ p q : ResPoly, (p * q).degree = p.degree + q.degree) ∧
+        (∀ {Γ t t' A w n}, HasBLLType Γ t A w → BLLSteps t n t' →
+          ∀ {ρ B}, 1 ≤ B → (∀ i, ρ i ≤ B) →
+            n ≤ (3 * (w.coeffSum * B ^ w.degree) + 2) ^ 3 ∧
+              termSize t' ≤ 3 * (w.coeffSum * B ^ w.degree) + 1)) ∧ ...) ∧
+    -- Discipline 2 (SLL2 = FP): multiplexing without digging + 2^n digging blowup
+    ((∀ F : SLLWord → SLLWord, InSLLComputable F ↔ BMPolyTimeFn F) ∧ ...) ∧
+    -- Discipline 3 (ELL2 = ELEMENTARY, BLL2 ⊆ ELL2): stratification vs. LL Tower(n)
+    ((∀ f : Word → Word, ELLComputable f ↔ BMElementaryFn f) ∧
+      (∀ f : SLLWord → SLLWord, InBLLComputable f → ELLComputable f) ∧ ...)
+\end{lstlisting}
+\caption{Signature excerpt of \texttt{substructural\_exponential\_disciplines\_atlas} in \texttt{PNP/BoundedLinearLogicFPEquiv.lean}.}
+\label{fig:atlas}
+\end{figure}
+
+\section{Zero-Allocation Linear Types (\texorpdfstring{$\LFPLone = \FP$}{LFPL1 = FP} and \texorpdfstring{$\HOLFPL$}{HO-LFPL})}
+\label{sec:lfpl}
+
+Substructural logics over Church encodings still normalize syntax trees during reduction. \citet{hofmann1999linear,hofmann2003linear} designed $\LFPL$ so well-typed functional programs compile directly to in-place imperative code with \emph{zero} dynamic heap allocation (\texttt{malloc}-free execution): destructing a non-empty binary word $b :: w$ yields a scalar bit $b : \mathrm{Bool}$, the tail $w : \mathrm{Word}$, and a linear heap-cell credit $d : \Diamond$, while constructing $b' :: w'$ consumes a $\Diamond$ token to overwrite that freed cell in place.
+
+Across four modules ({\small\texttt{HofmannLFPLCore}}, {\small\texttt{HofmannLFPL\allowbreak{}HeapSemantics}}, {\small\texttt{HofmannLFPL\allowbreak{}CostAndMachine}}, and {\small\texttt{HofmannLFPL\allowbreak{}Characterization}}), we formalize both high-level resource semantics and concrete pointer-level heap execution:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Affine slot-preserving typing and $\Diamond$-conservation:} \id{LFPLTy} comprises \texttt{unit}, \texttt{bool}, \texttt{diamond} ($\Diamond$), \texttt{word}, $A \otimes B$, $A \oplus B$, and $A \lolli B$, with mode flag \id{LFPLMode} distinguishing first-order folds (\id{firstOrder}, requiring \texttt{IsFirstOrder} return types) from higher-order folds (\id{higherOrder}, allowing heap-free $A \lolli B$ accumulators). Pointwise context splitting \id{CtxSplit} allows freely sharing heap-free scalars (\texttt{IsHeapFree}) while forbidding contraction on any $\Diamond$- or heap-bearing slot. Attempting to duplicate a recycled $\Diamond$ to double a word's length (\id{twiceBad}) is provably untypable in both modes ({\small\texttt{twiceBad\_not\_typable}}, depending solely on \texttt{propext}), and every evaluation preserves cell count $\mathrm{valCells}(v) \le \mathrm{envCells}(\rho, \Gamma)$ ({\small\texttt{lfpl\_diamond\_conservation}}).
+  \item \emph{Mutable cell-pool heap (\id{EvalHeapLFPL}) and CEK machine:} In {\small\texttt{HofmannLFPL\allowbreak{}HeapSemantics}}, a concrete heap $H$ is a fixed-length array of cons-cells $(b, \mathrm{nextPtr})$ mutated in place at pointer $p$ when a $\Diamond$ token is redeemed, linked to pure values via disjoint-footprint separation invariants (\id{HeapValRel}). Every closed word program $e : \mathrm{Word} \vdash \mathrm{Word}$ executes on the $|w|$-cell initial heap \id{initWordHeap}~$w$ with $H'.\mathrm{length} = w.\mathrm{length}$ and $|out| \le |w|$ ({\small\texttt{lfpl\_closed\_word\_\allowbreak{}zero\_allocation}}). In {\small\texttt{HofmannLFPL\allowbreak{}CostAndMachine}}, a small-step CEK machine (\id{cekStep}, certified in \id{CorePolyTimeFn} via \id{core_cekStepW}) executes $\LFPL$ on \id{BinaryMachine}, while \id{simBM_LFPL} compiles any \id{BinaryMachine.Program} into a diamond-conserving $\LFPLone$ term simulating $\lfloor |\mathrm{pad}|/4 \rfloor$ ticks.
+\end{enumerate}
+
+Combining polynomial memoization/interpretation bounds for $\LFPLone$ \citep{hofmann2003linear} with Hofmann's higher-order binary counter \id{expCounterWordLFPL} (folding \id{twiceBoolLFPL} $: (\mathrm{Bool} \lolli \mathrm{Bool}) \lolli (\mathrm{Bool} \lolli \mathrm{Bool})$ over $w$) and finite-configuration counting \citep{hofmann2002strength} yields \cref{thm:lfpl} (\cref{fig:lfpl}):
+
+\begin{theorem}[Hofmann's $\LFPLone = \FP$, Non-Size-Increasing $\FP$, and $\HOLFPL$ Stepping-Up]
+\label{thm:lfpl}\leavevmode
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{First-order $\LFPLone$ characterizations:} Pure closed $\LFPLone$ programs $e : \mathrm{Word} \vdash \mathrm{Word}$ compute non-size-increasing polynomial-time functions; scratch-preserving $\LFPLone$ captures $\mathrm{BMPolyTimeFn}(F)$ $\land$ $\mathrm{NonSizeIncreasing}(F)$ exactly ({\small\texttt{lfpl1\_computable\_iff\_\allowbreak{}nonSizeIncreasing\_bmFP}}); and supplying a polynomial $\Diamond$ pad captures full $\FP$:
+  \[
+  \begin{aligned}
+    \mathrm{BMPolyTimeFn}(F) &\iff \mathrm{LFPL1WithPolyDiamonds}(F) \\
+    &\iff \mathrm{InBCFunc}(F) \iff \mathrm{InRamifiedRec}(F).
+  \end{aligned}
+  \]
+  \item \emph{Higher-order in-place $2^{|w|}$ separation vs.\ $\DTIME(2^{O(|w|)})$ upper bound:} The closed $\HOLFPL$ program \id{expCounterWordLFPL} executes in place with $H'.\mathrm{length} = |w|$ (zero fresh heap allocations) while taking $\ge 2^{|w|}$ beta-reductions and CEK transitions, exceeding every polynomial bound $c(|w|+1)^d$ of $\LFPLone$ ({\small\texttt{higherOrder\_lfpl\_\allowbreak{}computes\_exp\_steps}}). Conversely, because first-order heap-bounded values have cardinality $\le 2^{\mathrm{foBits}(T)(n+1)+1}$, every closed $\HOLFPL$ word program runs in $\le c \cdot 2^{k(|w|+1)}$ steps and computes a function in $\mathrm{BMExpTimeFn}$ ({\small\texttt{higherOrder\_lfpl\_bounded\_\allowbreak{}by\_linear\_space\_exp\_time}}).
+\end{enumerate}
+\end{theorem}
+
+\begin{figure}[t]
+\begin{lstlisting}
+theorem hofmann_lfpl_grand_synthesis :
+    ((∀ {mode e w out steps}, HasLFPLType mode [.affine .word] e .word →
+        EvalLFPL [.word w] e (.word out) steps →
+        ∃ H' vh O', EvalHeapLFPL (initWordHeap w) [.word (initWordPtr 0 w)] e H' vh steps ∧
+          H'.length = w.length ∧ HeapValRel H' vh (.word out) O' ∧ out.length ≤ w.length) ∧
+      (∀ mode : LFPLMode, ¬ HasLFPLType mode [.affine .word] twiceBad .word)) ∧
+    ((∀ F : Word → Word,
+        (BMPolyTimeFn F ↔ LFPL1WithPolyDiamonds F) ∧
+        (LFPL1ScratchPreserving F ↔ BMPolyTimeFn F ∧ NonSizeIncreasing F) ∧
+        (LFPL1WithPolyDiamonds F ↔ InBCFunc F) ∧
+        (LFPL1WithPolyDiamonds F ↔ InRamifiedRec F)) ∧ ...) ∧
+    ((HasLFPLType .higherOrder [.affine .word] expCounterWordLFPL .word ∧ ...) ∧
+      (∀ {e F}, HasLFPLType .higherOrder [.affine .word] e .word →
+        (∀ w, ∃ s, EvalLFPL [.word w] e (.word (F w)) s) → BMExpTimeFn F))
+\end{lstlisting}
+\caption{Excerpt of \texttt{hofmann\_lfpl\_grand\_synthesis} in \texttt{PNP/HofmannLFPL\allowbreak{}Characterization.lean}.}
+\label{fig:lfpl}
+\end{figure}
+
+\section{Stratified Elementary Linear Logic (\texorpdfstring{$\ELLtwo = \FELEMENTARY$}{ELL2 = FELEMENTARY}) vs.\ \texorpdfstring{$\mathrm{Tower}(n)$}{Tower(n)}}
+\label{sec:ell}
+
+To climb from $\FP$ to Kalm\'ar elementary time ($\bigcup_d \DTIME(2_d^{O(n)})$) purely by adjusting exponential structural rules, \citet{girard1998light} and \citet{danos2003linear} formulate second-order Elementary Linear Logic ($\ELLtwo$): unrestricted contraction and weakening are permitted in the exponential zone $\Delta$, functorial box promotion $\mathrm{box}\ \vec{x}\ t$ seals an expression of type $!B$ from exponential assumptions $!A_1, \dots, !A_m$ (with empty internal exponential context), and both dereliction ($!A \lolli A$) and digging ($!A \lolli {!}{!}A$) are omitted.
+
+Across nine modules ({\small\texttt{ElementaryLinearLogic*}}), we formalize dual-context affine typing \texttt{HasType $\Delta$ $\Gamma$ $t$ $A$} over $\mathrm{ELLTy}$ ($\alpha_i, A \lolli B, A \otimes B, \mathbf{1}, {!}A, \forall\alpha.\, A$), five $\beta$-reductions plus five \texttt{letBang} commuting conversions (\id{ELLStep}), Newman confluence, round-by-round stratified normalization, Turing completeness/soundness, and the non-elementary separation from full $\LL$:
+
+\begin{theorem}[$\ELLtwo = \FELEMENTARY$, Stratified Normalization, and $\mathrm{Tower}(n)$ Separation]
+\label{thm:ell}\leavevmode
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Constructive unprovability of dereliction and digging:} Level-indexed truth-value semantics (\id{evalLevel}) in {\small\texttt{ElementaryLinearLogic\allowbreak{}Core}} proves in \texttt{[propext, Quot.sound]} that $\neg\exists t,\ \texttt{HasType [] []}\ t\allowbreak\ (\forall\alpha.\ {!}\alpha \lolli \alpha)$ (\id{dereliction_unprovable}) and $\neg\exists t,\ \texttt{HasType [] []}\ t\allowbreak\ (\forall\alpha.\ {!}\alpha \lolli {!}{!}\alpha)$ (\id{digging_unprovable}).
+  \item \emph{Box-depth stratification and elementary normalization:} Every \id{ELLStep} preserves typing and satisfies $\mathrm{boxDepth}(t') \le \mathrm{boxDepth}(t)$ ({\small\texttt{ellStep\_\allowbreak{}preserves\_boxDepth}}). Every typed term $t$ reaches its unique normal form $nf$ in $k \le \mathrm{iterExp}(\mathrm{boxDepth}(t), (\mathrm{fullSize}(t)+4)^3)$ steps with $\mathrm{fullSize}(nf) \le \mathrm{iterExp}(\mathrm{boxDepth}(t), (\mathrm{fullSize}(t)+4)^3)$ ({\small\texttt{ell\_elementary\_\allowbreak{}normalization\_bound}}).
+  \item \emph{Exact $\FELEMENTARY$ characterization and $\mathrm{Tower}(n)$ separation:} Compiling iterated Church exponentiation $2^x$ across box levels in {\small\texttt{ElementaryLinearLogic\allowbreak{}Complete}} and executing the \id{CorePolyTimeFn} round-step evaluator \id{evalEllOnBudgetW} in {\small\texttt{ElementaryLinearLogic\allowbreak{}Equiv}} proves $\mathrm{ELLComputable}(f)$ $\iff$ $\mathrm{BMElementaryFn}(f)$ ({\small\texttt{ellComputable\_iff\_\allowbreak{}bmElementaryFn}}). Restoring unindexed dereliction and digging (\id{LLHasType}) defines \id{towerLL} reducing $\mathrm{app}\ \mathrm{towerLL}\ \underline{n}$ to $\underline{\mathrm{tower}(n)}$, which strictly exceeds $\mathrm{iterExp}(d, (|t|+4)^3)$ for every fixed $d$ ({\small\texttt{ell\_vs\_ll\_\allowbreak{}tower\_separation}}), forming a three-regime proof-theoretic panorama alongside Wilkie--Paris $\SoneTwo \subsetneq \SoneTwo + \mathrm{Exp}$ \citep{wilkie1987scheme} ({\small\texttt{ell\_bounded\_arith\_\allowbreak{}three\_regimes\_\allowbreak{}synthesis}}).
+\end{enumerate}
+\end{theorem}
+
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Mechanized implicit computational complexity and resource verification.}
+In Coq, \citet{heraud2011formalization} formalized $\BC$ and Cobham's characterization of $\FP$, and \citet{feree2018formal} formalized polynomial-time complexity certificates via sup-interpretations/quasi-interpretations. For Hofmann's $\LFPL$, \citet{beringer2005automatic} and \citet{aspinall2004program} verified Grail bytecode heap consumption in Isabelle/HOL (note that two source docstrings in \texttt{HofmannLFPL*} cite the LPAR~2004 paper as ``Pientka 2003''; the co-author is Olha Shkaravska \citep{beringer2005automatic}), while \citet{nipkow2019amortized} mechanized potential-based amortized complexity in the Isabelle AFP. Most closely related on $\LFPL$ are \citet{atkey2024polynomial}, who mechanized polynomial-time soundness and completeness for a Quantitative Type Theory variant with dependent types in Agda, and \citet{glover2026lfpl}, who mechanized $\LFPL$/$\LFPL^+$ big-step cost-semantics polynomial soundness and suspended-stack Turing completeness in roughly 7,000 lines of Istari. Our $\LFPL$ development complements \citet{glover2026lfpl} and \citet{atkey2024polynomial} by mechanizing (i) concrete pointer-level in-place heap execution (\id{EvalHeapLFPL}, $|H'| = |w|$), (ii) physical 3-symbol \id{BinaryMachine} CEK soundness and simulation, (iii) Hofmann's \citep{hofmann2002strength} higher-order $\HOLFPL$ $2^{|w|}$ stepping-up vs.\ $\DTIME(2^{O(|w|)})$ upper bound, and (iv) direct cross-compilation to $\BC$, $\RR$, $\SLLtwo$, $\BLLtwo$, and $\ELLtwo$.
+
+\paragraph{Mechanized linear logic.}
+General linear logic proof theory has been formalized in Rocq by \citet{laurent2026yalla} (\texttt{Yalla}, covering $\mathsf{LL}$, $\mathsf{ILL}$, and $\mathsf{MELL}$ sequent calculi and proof nets), in Coq by \citet{forster2019certified} (proving Minsky-machine undecidability of propositional $\mathsf{eILL}$), in the Isabelle AFP by \citet{smola2024deep} (deep embedding of $\mathsf{ILL}$), and in Lean~4 by \texttt{FormalizedFormalLogic/LinearLogic} \citep{ffl2026linearlogic} (\texttt{ELL/Propositional.lean}, mechanizing classical one-sided propositional $\mathbf{ELL}^0$, $\mathsf{MELL}$, and $\mathsf{LL}$ sequent calculi using \texttt{Classical.choice} in \texttt{Proof.modusPonens}). None of these libraries formalizes second-order polymorphism ($\forall\alpha$), cut-elimination step/size bounds, Turing-machine soundness and completeness, or any of the complexity equivalences $\SLLtwo = \FP$, $\BLLtwo = \FP$, and $\ELLtwo = \FELEMENTARY$.
+
+\paragraph{Lean~4 complexity and logic ecosystem.}
+Within the broader Lean~4 ecosystem \citep{moura2021lean4,mathlib2020lean}, \texttt{CSLib} \citep{barrett2026cslib} and \citet{mantinband2026pequalnp} (\texttt{open-goat/pequalnp-proofs}) mechanize circuit, randomized, algebraic, and propositional proof complexity, while \texttt{Foundation} \citep{saitou2026mechanizing} mechanizes classical first-order arithmetic and G\"odel's incompleteness theorems. None of these repositories contains implicit computational complexity algebras or linear-logic complexity characterizations.
+
+\section{Limitations, Formalization Boundaries, and Conclusion}
+\label{sec:limitations}
+
+Six formalization boundaries should be kept in mind when interpreting our results:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Non-dependent $!_p A$ fragment and $\SLLtwo \hookrightarrow \BLLtwo$ completeness in $\BLLtwo$.} In {\small\texttt{BoundedLinearLogic\allowbreak{}Core}}, \texttt{BLLTy.bang p A} models the non-dependent fragment $!_{x < p} A$ with $x \notin \mathrm{FV}(A)$ (so digging has the product form $!_{p \cdot q} A \lolli {!}_p {!}_q A$, boxes carry $1 \le p$, and free resource variables are implicitly universally quantified as in \citet{girard1992bounded}). Soundness $\BLLtwo \subseteq \FP$ is proved directly via the weighted potential bound and \id{bllStepTokW}, whereas completeness $\FP \subseteq \BLLtwo$ embeds $\SLLtwo \hookrightarrow \BLLtwo$ ({\small\texttt{inSLLComputable\_implies\_\allowbreak{}inBLLComputable}}) and composes with our 10-phase \id{bmProgramSLL} compiler.
+  \item \emph{Affine dual-context $\ELLtwo$ and fixed output box depth.} In \texttt{ElementaryLinearLogicCore}, \id{ELLTy} covers $\{\alpha, \lolli, \otimes, \mathbf{1}, {!}, \forall\alpha\}$ with affine linear weakening, and \id{ELLComputable}~$f$ existentially fixes a constant output box depth $d$ such that $t : \mathrm{Word}_{\ELLtwo} \lolli {!}^d \mathrm{Word}_{\ELLtwo}$ normalizes $\mathrm{app}\ t\ \underline{x}$ to $\mathrm{box}^d(\underline{f(x)})$ for all $x$.
+  \item \emph{$\LFPL$ type grammar, $\lfloor|\mathrm{pad}|/4\rfloor$ diamond supply, and $\HOLFPL$ upper bound.} \id{LFPLTy} covers $\{\mathbf{1}, \mathrm{Bool}, \Diamond, \mathrm{Word}, \otimes, \oplus, \lolli\}$ without general inductive trees (\texttt{trec}), \id{LFPL1WithPolyDiamonds} supplies polynomial $\Diamond$ credits via an auxiliary word argument simulating $\lfloor|\mathrm{pad}|/4\rfloor$ transitions, and \cref{thm:lfpl}(2) proves an exponential lower bound ($\ge 2^{|w|}$) and a $\DTIME(2^{O(|w|)})$ upper bound (\id{BMExpTimeFn}) for $\HOLFPL$ without formalizing full $\mathsf{ETIME}$ completeness \citep{hofmann2002strength}.
+  \item \emph{Intuitionistic $\SLLtwo$ connectives.} \id{SLLTy} covers $\{\alpha, \mathbf{1}, \lolli, \otimes, \oplus, {!}, \forall\alpha\}$, which suffices for Church binary words, finite-state configurations, and $\SLLtwo = \FP$, omitting additive conjunction $\&$ and primitive $\exists\alpha$.
+  \item \emph{Computability and \texttt{Classical.choice} footprint.} All 16,109 declarations across the 30 modules are 100\% computable (\texttt{0} \id{noncomputable}), and 15,129 (93.9\%) avoid \texttt{Classical.choice} (including 100\% of {\small\texttt{BellantoniCook\allowbreak{}SafeRecCore}}, {\small\texttt{SoftLinearLogic\allowbreak{}\{Core,Norm\}}}, {\small\texttt{BoundedLinearLogic\allowbreak{}\{Core,SubjectReduction,Norm\}}}, and {\small\texttt{ElementaryLinearLogic\allowbreak{}Core}}). The remaining 980 declarations (6.1\%) inherit \texttt{Classical.choice} through shared \id{BinaryMachine} and $\PVone$ equivalence lemmas.
+  \item \emph{Light Linear Logic and dependent linear types.} Girard's \citep{girard1998light} two-modality Light Linear Logic ($\mathsf{LLL}_2$, adding the paragraph modality $\S$ to capture $\FP$ without multiplexing or resource polynomials) and dependent linear types \citep{atkey2024polynomial} are natural extensions beyond the 30 modules presented here.
+\end{enumerate}
+
+By grounding tiered recursion ($\BC$, $\RR$, $\PVone$), substructural exponentials ($\SLLtwo$, $\BLLtwo$, $\ELLtwo$), and zero-allocation diamond types ($\LFPLone$, $\HOLFPL$) on a single physical Turing machine model in 66,584 lines of 100\%-computable Lean~4, this suite provides a unified foundation for machine-checked implicit computational complexity and verified resource-bounded compilation.
+
+\paragraph{Acknowledgments and AI Authorship Disclosure.}
+This work was prepared by Josh Liebow-Feeser (\texttt{hello@joshlf.com}). Formalization, proof engineering, and manuscript drafting were conducted with AI-agent assistance acting on Josh Liebow-Feeser's behalf; all theorem statements, definitions, and axiom footprints were mechanically verified in Lean~4.34.0.
+
+\FloatBarrier
+\bibliographystyle{abbrvnat}
+\bibliography{references}
+
+\end{document}
