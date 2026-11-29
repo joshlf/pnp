@@ -29,6 +29,11 @@ open PNP.ParisWilkieAC0FregeIndependence
 
 private theorem v0MemNil {P : SigmaB0Form → Prop} : ∀ φ ∈ ([] : List SigmaB0Form), P φ :=
   fun _ h => nomatch h
+private def v0WL {Γ Γ' Δ : List SigmaB0Form} (π : V0ExtProof Γ Δ)
+    (hL : ∀ φ ∈ Γ, φ ∈ Γ') : V0ExtProof Γ' Δ := v0W π hL fun _ h => h
+private def v0Cut1W {Γ Γ₀ Δ : List SigmaB0Form} (φ : SigmaB0Form) (h1 : V0ExtProof Γ₀ [φ])
+    (hL : ∀ ψ ∈ Γ₀, ψ ∈ Γ) (h2 : V0ExtProof (φ :: Γ) Δ) : V0ExtProof Γ Δ :=
+  v0Cut1 φ (v0WL h1 hL) h2
 
 private theorem v0MemCons {a : SigmaB0Form} {l : List SigmaB0Form} {P : SigmaB0Form → Prop}
     (ha : P a) (hl : ∀ φ ∈ l, P φ) : ∀ φ ∈ a :: l, P φ :=
@@ -508,16 +513,14 @@ def vtc0_proves_parity_comprehension :
     rfl
     (fun γ hγ => by
       rcases List.mem_singleton.mp hγ with rfl
-      exact sigmaB0_hasStrVar_of_gt (numOnesForm 0 2 (.len 0) .one) (by
-        dsimp only [numOnesForm, binEqForm, binSuccForm, rowBV, zeroBV, SigmaB0Form.iff,
-          SigmaB0Form.imp, SigmaB0Form.xorForm, sigmaB0MaxStrVar, numTermMaxStrVar]; omega))
+      rfl)
     (fun δ hδ => by rcases List.mem_singleton.mp hδ with rfl; rfl)
     (Or.inl rfl)
     (.comp 3 (.len 0) compParityPsi 4 (by decide) rfl rfl) ?_
   rw [sigmaB0RenameStr_self]
   exact .exStrRename 1 3 (.len 0) isParityPrefixForm List.mem_cons_self
-    (soV0ExtSingle (v0W (Δ' := [sigmaB0RenameStr 1 3 isParityPrefixForm])
-      v0_parity_from_numOnes (by v0m) (by v0m)))
+    (soV0ExtSingle (v0WL (Δ := [sigmaB0RenameStr 1 3 isParityPrefixForm])
+      v0_parity_from_numOnes (by v0m)))
 
 /-! ## Section 2: Majority Witness Comprehension in `VTC⁰` (`vtc0_proves_majority`) -/
 
@@ -611,10 +614,9 @@ private def v0_majComp_at (idx : NumTerm) (iv : Nat) (hiv : 8 < iv) :
       (binLeForm (rowBV 4 majNTerm majWTerm) (shift1BV (rowBV 3 majNTerm majWTerm)) majWTerm)
       (binLeForm (rowBV 4 majNTerm majWTerm) (shift1BV (rowBV 3 majNTerm majWTerm)) majWTerm) :=
     sameArithShapeEnv_self [] _ s1 NumTerm.var (fun y hy _ _ _ => by
-      have hy0 : y ≤ 5 := by
-        dsimp only [binLeForm, carryForm, negBV, shift1BV, rowBV, majNTerm, majWTerm,
-          SigmaB0Form.maxVar, SigmaB0Form.imp, NumTerm.maxVar] at hy
-        omega
+      have h5 : (binLeForm (rowBV 4 majNTerm majWTerm)
+          (shift1BV (rowBV 3 majNTerm majWTerm)) majWTerm).maxVar ≤ 5 := by decide
+      have hy0 : y ≤ 5 := Nat.le_trans hy h5
       dsimp only [s1]; rw [updateEnv_ne _ _ (by omega)])
   have hpsi_sh : SameArithShapeEnv [] s1 NumTerm.var majCompPsi
       (.or (.and (.lt (.var iv) majHalfIdx) (.mem (.var iv) 3))
@@ -655,10 +657,10 @@ private def v0_majComp_at (idx : NumTerm) (iv : Nat) (hiv : 8 < iv) :
     ((SigmaB0Form.mem (.var iv) 5).iff rhs)
     (sameShape_iff ⟨rfl, fun ρ L _ => h6 ρ L⟩ hpsi_sh)
     (v0W (.ax (.lt (.var iv) majLenTerm)) (by v0m) (by v0m))
-    (v0Cut1 _ (v0W (v0_memCong_iff (.var iv) idx 5) (by v0m) (by v0m))
-      (v0W (buildV0ExtTT (v0EnvOf [.mem (.var iv) 5, .mem idx 5, rhs]) 3
+    (v0Cut1 _ (v0WL (v0_memCong_iff (.var iv) idx 5) (by v0m))
+      (v0WL (buildV0ExtTT (v0EnvOf [.mem (.var iv) 5, .mem idx 5, rhs]) 3
         [.iff (.atom 0) (.atom 2), .iff (.atom 0) (.atom 1)]
-        [.iff (.atom 1) (.atom 2)] rfl) (by v0m) (by v0m))))
+        [.iff (.atom 1) (.atom 2)] rfl) (by v0m))))
     (by dsimp only [majCompForm]; v0m) (by v0m)
 
 private def v0_maj_row_lo (r : NumTerm) :
@@ -692,13 +694,13 @@ private def v0_maj_row_lo (r : NumTerm) :
               dsimp only [majHalfIdx, majDecBitIdx, majNTerm, majWTerm, satArithAtomP, NumTerm.evalLen] at h1 h2
               have hm := Nat.mul_le_mul_right (L 0 + (1 + 1)) (show L 0 + 1 ≤ (L 0 + 1) + (L 0 + 1) by omega)
               omega)
-        exact v0Cut1 (.lt (.var iv) majHalfIdx) (v0W hltH (by v0m) (by v0m))
-          (v0Cut1 (.lt (.var iv) majLenTerm) (v0W hltL (by v0m) (by v0m))
-            (v0Cut1 _ (v0W hnle (by v0m) (by v0m))
-              (v0Cut1 _ (v0W hneqD (by v0m) (by v0m))
-                (v0Cut1 _ (v0W (v0_majComp_at idx iv hiv8) (by v0m) (by v0m))
-                  (v0Cut1 _ (v0W (v0_memCong_iff (.var iv) idx 3) (by v0m) (by v0m))
-                    (v0W (buildV0ExtTT (v0EnvOf [.mem idx 5, .lt (.var iv) majHalfIdx,
+        exact v0Cut1 (.lt (.var iv) majHalfIdx) (v0WL hltH (by v0m))
+          (v0Cut1 (.lt (.var iv) majLenTerm) (v0WL hltL (by v0m))
+            (v0Cut1 _ (v0WL hnle (by v0m))
+              (v0Cut1 _ (v0WL hneqD (by v0m))
+                (v0Cut1 _ (v0WL (v0_majComp_at idx iv hiv8) (by v0m))
+                  (v0Cut1 _ (v0WL (v0_memCong_iff (.var iv) idx 3) (by v0m))
+                    (v0WL (buildV0ExtTT (v0EnvOf [.mem idx 5, .lt (.var iv) majHalfIdx,
                         .mem (.var iv) 3, .mem idx 3, .le majHalfIdx (.var iv),
                         .lt (.var iv) majDecBitIdx,
                         .bEx 7 majHalfIdx (.and (.eq (.var iv) (.add majHalfIdx (.var 7))) (.mem (.var 7) 4)),
@@ -707,7 +709,7 @@ private def v0_maj_row_lo (r : NumTerm) :
                       [.atom 1, .neg (.atom 4), .neg (.atom 7), .iff (.atom 2) (.atom 3),
                        .iff (.atom 0) (.or (.and (.atom 1) (.atom 2))
                          (.or (.and (.and (.atom 4) (.atom 5)) (.atom 6)) (.and (.atom 7) (.atom 8))))]
-                      [.iff (.atom 0) (.atom 3)] rfl) (by v0m) (by v0m)))))))
+                      [.iff (.atom 0) (.atom 3)] rfl) (by v0m)))))))
 
 private def v0_maj_row_hi (r : NumTerm) :
     V0ExtProof [majCompForm, .lt r (.add majNTerm .one)]
@@ -839,11 +841,11 @@ private def v0_majority_from_tables :
     v0ArithTrue (.lt majNTerm (.add majNTerm .one)) rfl fun _ _ => by simp [satArithAtom, NumTerm.evalLen]
   refine .andR _ _ ?_ (.andR _ _ (.andR _ _ ?_ ?_) ?_)
   · refine .andR _ _ ?_ ?_
-    · exact v0Cut1 (.lt .zero (.add majNTerm .one)) (v0W h0lt (by v0m) (by v0m))
-        (v0Cut1 _ (v0W (v0_maj_row_lo .zero) (by v0m) (by v0m))
-          (v0Cut1 _ (v0W (v0_numOnes_base 0 3 majNTerm majWTerm) (by v0m) (by v0m))
-            (v0W (v0_binEq_trans (rowBV 5 .zero majWTerm) (rowBV 3 .zero majWTerm) zeroBV majWTerm)
-              (by v0m) (by v0m))))
+    · exact v0Cut0 (.lt .zero (.add majNTerm .one)) h0lt
+        (v0Cut1 _ (v0WL (v0_maj_row_lo .zero) (by v0m))
+          (v0Cut1 _ (v0WL (v0_numOnes_base 0 3 majNTerm majWTerm) (by v0m))
+            (v0WL (v0_binEq_trans (rowBV 5 .zero majWTerm) (rowBV 3 .zero majWTerm) zeroBV majWTerm)
+              (by v0m))))
     · exact v0BAllIntro 1 majNTerm _
         (fun i => numOnesStepBody 0 5 majWTerm (.var i))
         (fun i _ => numOnes_step_shape 0 5 majNTerm majWTerm (.var i))
@@ -915,13 +917,13 @@ private def v0_majority_from_tables :
                     (rowBV 5 (.add (.add majNTerm .one) .zero) majWTerm).bitAt (.var k)]) 2
                   [.iff (.atom 0) (.atom 1), .iff (.atom 1) (.const false)]
                   [.iff (.atom 0) (.const false)] rfl) (by v0m) (by v0m))))
-    exact v0Cut1 (.lt .zero (.add majNTerm .one)) (v0W h0lt (by v0m) (by v0m))
-      (v0Cut1 _ (v0W (v0_maj_row_hi .zero) (by v0m) (by v0m))
-        (v0Cut1 _ (v0W (v0_numOnes_base 2 4 majNTerm majWTerm) (by v0m) (by v0m))
+    exact v0Cut0 (.lt .zero (.add majNTerm .one)) h0lt
+      (v0Cut1 _ (v0WL (v0_maj_row_hi .zero) (by v0m))
+        (v0Cut1 _ (v0WL (v0_numOnes_base 2 4 majNTerm majWTerm) (by v0m))
           (v0Cut1 (binEqForm (rowBV 5 (.add (.add majNTerm .one) .zero) majWTerm) zeroBV majWTerm)
-            (v0W (v0_binEq_trans (rowBV 5 (.add (.add majNTerm .one) .zero) majWTerm)
-              (rowBV 4 .zero majWTerm) zeroBV majWTerm) (by v0m) (by v0m))
-            (v0W hEqR (by v0m) (by v0m)))))
+            (v0WL (v0_binEq_trans (rowBV 5 (.add (.add majNTerm .one) .zero) majWTerm)
+              (rowBV 4 .zero majWTerm) zeroBV majWTerm) (by v0m))
+            (v0WL hEqR (by v0m)))))
   · exact v0BAllIntro 3 majNTerm _
       (fun i => binSuccForm
         (rowBV 5 (.add (.add majNTerm .one) (.var i)) majWTerm)
@@ -1058,17 +1060,10 @@ on `1^{|X₀|}` and testing `|X₀| ≤ 2 * cnt(|X₀|)` via `binLeForm` on `shi
 def vtc0_proves_majority :
     VTC0Proof [] [] [.bExStr 1 majLenTerm isMajorityWitnessForm] := by
   let compOnes2 := SigmaB0Form.bAll 8 majNTerm (.iff (.mem (.var 8) 2) (.const true))
-  have h1 : sigmaB0MaxStrVar isMajorityWitnessForm ≤ 1 := by
-    dsimp only [isMajorityWitnessForm, numOnesForm, binEqForm, binSuccForm, binLeForm,
-      carryForm, negBV, shift1BV, rowBV, zeroBV, majNTerm, majWTerm, majRowN, majDecBitIdx,
-      SigmaB0Form.iff, SigmaB0Form.imp, SigmaB0Form.xorForm, sigmaB0MaxStrVar, numTermMaxStrVar]
-    omega
   refine .cutSigmaB1 2 2 majNTerm compOnes2
     (fun _ h => (List.not_mem_nil h).elim) rfl
     (fun _ h => (List.not_mem_nil h).elim)
-    (fun δ hδ => by
-      rcases List.mem_singleton.mp hδ with rfl
-      exact sigmaB1_hasStrVar_of_gt _ (by dsimp only [sigmaB1MaxStrVar, majLenTerm, majWTerm, numTermMaxStrVar]; omega))
+    (fun δ hδ => by rcases List.mem_singleton.mp hδ with rfl; rfl)
     (Or.inl rfl)
     (.comp 2 majNTerm (.const true) 8 (by decide) rfl rfl) ?_
   rw [sigmaB0RenameStr_self]
@@ -1076,9 +1071,7 @@ def vtc0_proves_majority :
     (fun p hp => by rcases List.mem_singleton.mp hp with rfl; exact ⟨by decide, rfl⟩)
     rfl
     (fun γ hγ => by rcases List.mem_singleton.mp hγ with rfl; rfl)
-    (fun δ hδ => by
-      rcases List.mem_singleton.mp hδ with rfl
-      exact sigmaB1_hasStrVar_of_gt _ (by dsimp only [sigmaB1MaxStrVar, majLenTerm, majWTerm, numTermMaxStrVar]; omega))
+    (fun δ hδ => by rcases List.mem_singleton.mp hδ with rfl; rfl)
     (Or.inl rfl)
     (.numOnesAx rfl 0 3 majNTerm majWTerm (by decide) rfl rfl) ?_
   rw [sigmaB0RenameStr_self]
@@ -1090,13 +1083,9 @@ def vtc0_proves_majority :
     rfl
     (fun γ hγ => by
       rcases List.mem_cons.mp hγ with rfl | hγ2
-      · exact sigmaB0_hasStrVar_of_gt _ (by
-          dsimp only [numOnesForm, binEqForm, binSuccForm, rowBV, zeroBV, majNTerm, majWTerm,
-            SigmaB0Form.iff, SigmaB0Form.imp, SigmaB0Form.xorForm, sigmaB0MaxStrVar, numTermMaxStrVar]; omega)
+      · rfl
       · rcases List.mem_singleton.mp hγ2 with rfl; rfl)
-    (fun δ hδ => by
-      rcases List.mem_singleton.mp hδ with rfl
-      exact sigmaB1_hasStrVar_of_gt _ (by dsimp only [sigmaB1MaxStrVar, majLenTerm, majWTerm, numTermMaxStrVar]; omega))
+    (fun δ hδ => by rcases List.mem_singleton.mp hδ with rfl; rfl)
     (Or.inl rfl)
     (.numOnesAx rfl 2 4 majNTerm majWTerm (by decide) rfl rfl) ?_
   rw [sigmaB0RenameStr_self]
@@ -1110,29 +1099,17 @@ def vtc0_proves_majority :
     rfl
     (fun γ hγ => by
       rcases List.mem_cons.mp hγ with rfl | hγ2
-      · exact sigmaB0_hasStrVar_of_gt _ (by
-          dsimp only [numOnesForm, binEqForm, binSuccForm, rowBV, zeroBV, majNTerm, majWTerm,
-            SigmaB0Form.iff, SigmaB0Form.imp, SigmaB0Form.xorForm, sigmaB0MaxStrVar, numTermMaxStrVar]; omega)
+      · rfl
       · rcases List.mem_cons.mp hγ2 with rfl | hγ3
-        · exact sigmaB0_hasStrVar_of_gt _ (by
-            dsimp only [numOnesForm, binEqForm, binSuccForm, rowBV, zeroBV, majNTerm, majWTerm,
-              SigmaB0Form.iff, SigmaB0Form.imp, SigmaB0Form.xorForm, sigmaB0MaxStrVar, numTermMaxStrVar]; omega)
+        · rfl
         · rcases List.mem_singleton.mp hγ3 with rfl; rfl)
-    (fun δ hδ => by
-      rcases List.mem_singleton.mp hδ with rfl
-      exact sigmaB1_hasStrVar_of_gt _ (by dsimp only [sigmaB1MaxStrVar, majLenTerm, majWTerm, numTermMaxStrVar]; omega))
+    (fun δ hδ => by rcases List.mem_singleton.mp hδ with rfl; rfl)
     (Or.inl rfl)
-    (.comp 5 majLenTerm majCompPsi 6
-      (by
-        dsimp only [majLenTerm, majWTerm, NumTerm.maxVar]; omega)
-      rfl
-      (sigmaB0_hasStrVar_of_gt majCompPsi (by
-        dsimp only [majCompPsi, majHalfIdx, majDecBitIdx, majNTerm, majWTerm, binLeForm,
-          carryForm, negBV, shift1BV, rowBV, SigmaB0Form.imp, sigmaB0MaxStrVar, numTermMaxStrVar]; omega))) ?_
+    (.comp 5 majLenTerm majCompPsi 6 (by decide) rfl rfl) ?_
   rw [sigmaB0RenameStr_self]
   exact .exStrRename 1 5 majLenTerm isMajorityWitnessForm List.mem_cons_self
-    (soV0ExtSingle (v0W (Δ' := [sigmaB0RenameStr 1 5 isMajorityWitnessForm])
-      v0_majority_from_tables (by v0m) (by v0m)))
+    (soV0ExtSingle (v0WL (Δ := [sigmaB0RenameStr 1 5 isMajorityWitnessForm])
+      v0_majority_from_tables (by v0m)))
 
 private theorem shift1BV_evalNat_succ (A : BitVecForm) (ρ : Nat → Nat) (σ : Nat → Word) :
     ∀ m : Nat, (shift1BV A).evalNat ρ σ (m + 1) = 2 * A.evalNat ρ σ m
@@ -2376,37 +2353,36 @@ private def v0_php_upper :
             (sameBVEnv_rowBV 5 _ _ phpW phpW hr1 hw)
             (sameBVEnv_binSumBV ha (sameBVEnv_rowBV 3 (.var 20) s phpW phpW ht hw)) hw⟩)
       (v0ImpR _ _
-        (v0Cut1 (.eq (.add (.mul phpN1 phpN) .zero) (.mul phpN1 phpN))
-          (v0W (v0ArithTrue (.eq (.add (.mul phpN1 phpN) .zero) (.mul phpN1 phpN)) rfl
+        (v0Cut0 (.eq (.add (.mul phpN1 phpN) .zero) (.mul phpN1 phpN))
+          (v0ArithTrue (.eq (.add (.mul phpN1 phpN) .zero) (.mul phpN1 phpN)) rfl
             fun _ _ => by dsimp only [satArithAtom, NumTerm.evalLen]; exact decide_eq_true (by omega))
-            (by v0m) (by v0m))
-          (v0Cut1 _ (v0W (v0_rowBV_eq_congr 5 (.add (.mul phpN1 phpN) .zero) (.mul phpN1 phpN) phpW)
-              (by v0m) (by v0m))
-            (v0Cut1 _ (v0W (v0_binEq_symm (phpC (.add (.mul phpN1 phpN) .zero)) (phpA phpN1) phpW)
-                (by v0m) (by v0m))
-              (v0Cut1 _ (v0W (v0_numOnes_base 2 3 phpN1 phpW) (by v0m) (by v0m))
-                (v0Cut1 _ (v0W (v0_binEq_symm (phpCnt .zero) zeroBV phpW) (by v0m) (by v0m))
-                  (v0Cut1 (binEqForm (phpA phpN1) (phpA phpN1) phpW)
-                    (v0W (v0_binEq_refl (phpA phpN1) phpW) (by v0m) (by v0m))
+          (v0Cut1 _ (v0WL (v0_rowBV_eq_congr 5 (.add (.mul phpN1 phpN) .zero) (.mul phpN1 phpN) phpW)
+              (by v0m))
+            (v0Cut1 _ (v0WL (v0_binEq_symm (phpC (.add (.mul phpN1 phpN) .zero)) (phpA phpN1) phpW)
+                (by v0m))
+              (v0Cut1 _ (v0WL (v0_numOnes_base 2 3 phpN1 phpW) (by v0m))
+                (v0Cut1 _ (v0WL (v0_binEq_symm (phpCnt .zero) zeroBV phpW) (by v0m))
+                  (v0Cut0 (binEqForm (phpA phpN1) (phpA phpN1) phpW)
+                    (v0_binEq_refl (phpA phpN1) phpW)
                     (v0Cut1 (binEqForm (binSumBV (phpA phpN1) zeroBV)
                         (binSumBV (phpA phpN1) (phpCnt .zero)) phpW)
-                      (v0W (v0_binEq_binSum_congr (phpA phpN1) (phpA phpN1) zeroBV (phpCnt .zero) phpW)
-                        (by v0m) (by v0m))
-                      (v0Cut1 _ (v0W (v0_binSum_zero (phpA phpN1) phpW) (by v0m) (by v0m))
-                        (v0Cut1 _ (v0W (v0_binEq_symm (binSumBV (phpA phpN1) zeroBV) (phpA phpN1) phpW)
-                            (by v0m) (by v0m))
+                      (v0WL (v0_binEq_binSum_congr (phpA phpN1) (phpA phpN1) zeroBV (phpCnt .zero) phpW)
+                        (by v0m))
+                      (v0Cut0 _ (v0_binSum_zero (phpA phpN1) phpW)
+                        (v0Cut1 _ (v0WL (v0_binEq_symm (binSumBV (phpA phpN1) zeroBV) (phpA phpN1) phpW)
+                            (by v0m))
                           (v0Cut1 (binEqForm (phpA phpN1) (binSumBV (phpA phpN1) (phpCnt .zero)) phpW)
-                            (v0W (v0_binEq_trans (phpA phpN1) (binSumBV (phpA phpN1) zeroBV)
-                              (binSumBV (phpA phpN1) (phpCnt .zero)) phpW) (by v0m) (by v0m))
-                            (v0Cut1 (binLeForm (phpA phpN1) (phpA phpN1) phpW)
-                              (v0W (v0_binLe_refl (phpA phpN1) phpW) (by v0m) (by v0m))
+                            (v0WL (v0_binEq_trans (phpA phpN1) (binSumBV (phpA phpN1) zeroBV)
+                              (binSumBV (phpA phpN1) (phpCnt .zero)) phpW) (by v0m))
+                            (v0Cut0 (binLeForm (phpA phpN1) (phpA phpN1) phpW)
+                              (v0_binLe_refl (phpA phpN1) phpW)
                               (v0Cut1 (binLeForm (phpC (.add (.mul phpN1 phpN) .zero)) (phpA phpN1) phpW)
-                                (v0W (v0_binLe_congr_left (phpA phpN1)
+                                (v0WL (v0_binLe_congr_left (phpA phpN1)
                                   (phpC (.add (.mul phpN1 phpN) .zero)) (phpA phpN1) phpW)
-                                  (by v0m) (by v0m))
-                                (v0W (v0_binLe_congr_right (phpC (.add (.mul phpN1 phpN) .zero))
+                                  (by v0m))
+                                (v0WL (v0_binLe_congr_right (phpC (.add (.mul phpN1 phpN) .zero))
                                   (phpA phpN1) (binSumBV (phpA phpN1) (phpCnt .zero)) phpW)
-                                  (by v0m) (by v0m)))))))))))))))
+                                  (by v0m)))))))))))))))
       (fun z hz => v0ImpR _ _ (by
         clear hz
         let r0 := NumTerm.add (.mul phpN1 phpN) (.var z)
@@ -2732,26 +2708,26 @@ private def v0_php_row_step_eq (kTerm : NumTerm) (z : Nat) :
       (v0ArithTrue (.eq r1 (.add r0 .one)) rfl fun _ _ => by
         dsimp only [r0, r1, satArithAtom, NumTerm.evalLen]; exact decide_eq_true (by omega))
       (v0W (v0_rowBV_eq_congr 5 r1 (.add r0 .one) phpW) (by v0m) (by v0m))
-  exact v0Cut1 (.lt r0 phpLZ) (v0W hr_lt (by v0m) (by v0m))
-    (v0Cut1 _ (v0W hr_eq (by v0m) (by v0m))
-      (v0Cut1 _ (v0W (v0_numOnes_step_sum 4 5 phpLZ phpW r0) (by v0m) (by v0m))
+  exact v0Cut1 (.lt r0 phpLZ) (v0WL hr_lt (by v0m))
+    (v0Cut0 _ hr_eq
+      (v0Cut1 _ (v0WL (v0_numOnes_step_sum 4 5 phpLZ phpW r0) (by v0m))
         (v0AndL _ _
           (.andR _ _
             (v0ImpR _ _
               (v0Cut1 (binEqForm (phpC (.add r0 .one)) (phpC r0) phpW)
-                (v0W (buildV0ExtTT (v0EnvOf [.mem r0 4,
+                (v0WL (buildV0ExtTT (v0EnvOf [.mem r0 4,
                     binEqForm (phpC (.add r0 .one)) (phpC r0) phpW]) 2
                   [.neg (.atom 0), .imp (.neg (.atom 0)) (.atom 1)] [.atom 1] rfl)
-                  (by v0m) (by v0m))
-                (v0W (v0_binEq_trans (phpC r1) (phpC (.add r0 .one)) (phpC r0) phpW)
-                  (by v0m) (by v0m))))
+                  (by v0m))
+                (v0WL (v0_binEq_trans (phpC r1) (phpC (.add r0 .one)) (phpC r0) phpW)
+                  (by v0m))))
             (v0ImpR _ _
               (v0Cut1 (binEqForm (phpC (.add r0 .one)) (binSumBV (phpC r0) oneBV) phpW)
-                (v0W (buildV0ExtTT (v0EnvOf [.mem r0 4,
+                (v0WL (buildV0ExtTT (v0EnvOf [.mem r0 4,
                     binEqForm (phpC (.add r0 .one)) (binSumBV (phpC r0) oneBV) phpW]) 2
-                  [.atom 0, .imp (.atom 0) (.atom 1)] [.atom 1] rfl) (by v0m) (by v0m))
-                (v0W (v0_binEq_trans (phpC r1) (phpC (.add r0 .one))
-                  (binSumBV (phpC r0) oneBV) phpW) (by v0m) (by v0m))))))))
+                  [.atom 0, .imp (.atom 0) (.atom 1)] [.atom 1] rfl) (by v0m))
+                (v0WL (v0_binEq_trans (phpC r1) (phpC (.add r0 .one))
+                  (binSumBV (phpC r0) oneBV) phpW) (by v0m))))))))
 
 private def v0_php_pigeon_step (k : Nat) (hk_fresh : 15 < k) :
     V0ExtProof (.lt (.var k) phpN1 :: phpCtx)
@@ -2836,42 +2812,39 @@ private def v0_php_pigeon_step (k : Nat) (hk_fresh : 15 < k) :
         (v0ImpR _ _
           (.andR _ _
             (v0ImpR _ _
-              (v0Cut1 (.eq (.add (.mul (.var k) phpN) .zero) (.mul (.var k) phpN))
-                (v0W (v0ArithTrue (.eq (.add (.mul (.var k) phpN) .zero) (.mul (.var k) phpN)) rfl
+              (v0Cut0 (.eq (.add (.mul (.var k) phpN) .zero) (.mul (.var k) phpN))
+                (v0ArithTrue (.eq (.add (.mul (.var k) phpN) .zero) (.mul (.var k) phpN)) rfl
                   fun _ _ => by dsimp only [satArithAtom, NumTerm.evalLen]; exact decide_eq_true (by omega))
-                  (by v0m) (by v0m))
-                (v0Cut1 (.eq (.add (.mul k1 phpN) .zero) (.mul k1 phpN))
-                  (v0W (v0ArithTrue (.eq (.add (.mul k1 phpN) .zero) (.mul k1 phpN)) rfl
+                (v0Cut0 (.eq (.add (.mul k1 phpN) .zero) (.mul k1 phpN))
+                  (v0ArithTrue (.eq (.add (.mul k1 phpN) .zero) (.mul k1 phpN)) rfl
                     fun _ _ => by dsimp only [satArithAtom, NumTerm.evalLen]; exact decide_eq_true (by omega))
-                    (by v0m) (by v0m))
-                  (v0Cut1 _ (v0W (v0_rowBV_eq_congr 5 (.add (.mul (.var k) phpN) .zero)
-                      (.mul (.var k) phpN) phpW) (by v0m) (by v0m))
-                    (v0Cut1 _ (v0W (v0_rowBV_eq_congr 5 (.add (.mul k1 phpN) .zero)
-                        (.mul k1 phpN) phpW) (by v0m) (by v0m))
-                      (v0Cut1 _ (v0W (v0_binEq_refl Ak1 phpW) (by v0m) (by v0m))
-                        (v0Cut1 _ (v0W (v0_binEq_refl Ak phpW) (by v0m) (by v0m))
-                          (v0Cut1 _ (v0W (v0_binEq_binSum_congr Ak1 Ak1 (mkC0 .zero) Ak phpW)
-                              (by v0m) (by v0m))
-                            (v0Cut1 _ (v0W (v0_binEq_binSum_congr Ak Ak (mkC1 .zero) Ak1 phpW)
-                                (by v0m) (by v0m))
-                              (v0Cut1 _ (v0W (v0_binEq_symm (binSumBV Ak1 (mkC0 .zero))
-                                  (binSumBV Ak1 Ak) phpW) (by v0m) (by v0m))
-                                (v0Cut1 _ (v0W (v0_binEq_symm (binSumBV Ak (mkC1 .zero))
-                                    (binSumBV Ak Ak1) phpW) (by v0m) (by v0m))
-                                  (v0Cut1 _ (v0W (v0_binSum_comm Ak1 Ak phpW) (by v0m) (by v0m))
-                                    (v0Cut1 _ (v0W (v0_binLe_refl (binSumBV Ak Ak1) phpW)
-                                        (by v0m) (by v0m))
-                                      (v0Cut1 _ (v0W (v0_binEq_symm (binSumBV Ak1 Ak)
-                                          (binSumBV Ak Ak1) phpW) (by v0m) (by v0m))
-                                        (v0Cut1 _ (v0W (v0_binLe_congr_left (binSumBV Ak Ak1)
+                  (v0Cut1 _ (v0WL (v0_rowBV_eq_congr 5 (.add (.mul (.var k) phpN) .zero)
+                      (.mul (.var k) phpN) phpW) (by v0m))
+                    (v0Cut1 _ (v0WL (v0_rowBV_eq_congr 5 (.add (.mul k1 phpN) .zero)
+                        (.mul k1 phpN) phpW) (by v0m))
+                      (v0Cut0 _ (v0_binEq_refl Ak1 phpW)
+                        (v0Cut0 _ (v0_binEq_refl Ak phpW)
+                          (v0Cut1 _ (v0WL (v0_binEq_binSum_congr Ak1 Ak1 (mkC0 .zero) Ak phpW)
+                              (by v0m))
+                            (v0Cut1 _ (v0WL (v0_binEq_binSum_congr Ak Ak (mkC1 .zero) Ak1 phpW)
+                                (by v0m))
+                              (v0Cut1 _ (v0WL (v0_binEq_symm (binSumBV Ak1 (mkC0 .zero))
+                                  (binSumBV Ak1 Ak) phpW) (by v0m))
+                                (v0Cut1 _ (v0WL (v0_binEq_symm (binSumBV Ak (mkC1 .zero))
+                                    (binSumBV Ak Ak1) phpW) (by v0m))
+                                  (v0Cut0 _ (v0_binSum_comm Ak1 Ak phpW)
+                                    (v0Cut0 _ (v0_binLe_refl (binSumBV Ak Ak1) phpW)
+                                      (v0Cut1 _ (v0WL (v0_binEq_symm (binSumBV Ak1 Ak)
+                                          (binSumBV Ak Ak1) phpW) (by v0m))
+                                        (v0Cut1 _ (v0WL (v0_binLe_congr_left (binSumBV Ak Ak1)
                                             (binSumBV Ak1 Ak) (binSumBV Ak Ak1) phpW)
-                                            (by v0m) (by v0m))
-                                          (v0Cut1 _ (v0W (v0_binLe_congr_left (binSumBV Ak1 Ak)
+                                            (by v0m))
+                                          (v0Cut1 _ (v0WL (v0_binLe_congr_left (binSumBV Ak1 Ak)
                                               (binSumBV Ak1 (mkC0 .zero)) (binSumBV Ak Ak1) phpW)
-                                              (by v0m) (by v0m))
-                                            (v0W (v0_binLe_congr_right (binSumBV Ak1 (mkC0 .zero))
+                                              (by v0m))
+                                            (v0WL (v0_binLe_congr_right (binSumBV Ak1 (mkC0 .zero))
                                               (binSumBV Ak Ak1) (binSumBV Ak (mkC1 .zero)) phpW)
-                                              (by v0m) (by v0m))))))))))))))))))
+                                              (by v0m))))))))))))))))))
             (v0ImpR _ _
               (v0W (v0ArithFalse (.lt (.var j0) .zero) rfl
                 fun _ _ => by simp [satArithAtom, NumTerm.evalLen]) (by v0m) (by v0m)))))
@@ -3114,23 +3087,23 @@ private def v0_php_pigeon_step (k : Nat) (hk_fresh : 15 < k) :
             (by v0m) (by v0m))
           (v0Cut1 _ (v0W (v0_binEq_refl Ak phpW) (by v0m) (by v0m))
             (v0W (v0_binEq_binSum_congr Ak Ak (mkC1 phpN) (phpA k2) phpW) (by v0m) (by v0m))))
-    exact v0Cut1 (.le phpN phpN)
-      (v0W (v0ArithTrue (.le phpN phpN) rfl fun _ _ => by simp [satArithAtom]) (by v0m) (by v0m))
-      (v0Cut1 _ (v0W hind (by v0m) (by v0m))
+    exact v0Cut0 (.le phpN phpN)
+      (v0ArithTrue (.le phpN phpN) rfl fun _ _ => by simp [satArithAtom])
+      (v0Cut1 _ (v0WL hind (by v0m))
         (v0Cut1 (binLeForm (binSumBV (binSumBV Ak1 (mkC0 phpN)) oneBV) (binSumBV Ak (mkC1 phpN)) phpW)
-          (v0W (buildV0ExtTT (v0EnvOf [.le phpN phpN, .lt (.var j0) phpN,
+          (v0WL (buildV0ExtTT (v0EnvOf [.le phpN phpN, .lt (.var j0) phpN,
               .imp (.le phpN (.var j0)) (binLeForm (binSumBV Ak1 (mkC0 phpN)) (binSumBV Ak (mkC1 phpN)) phpW),
               binLeForm (binSumBV (binSumBV Ak1 (mkC0 phpN)) oneBV) (binSumBV Ak (mkC1 phpN)) phpW]) 4
             [.atom 0, .atom 1,
              .imp (.atom 0) (.and (.atom 2) (.imp (.atom 1) (.atom 3)))]
-            [.atom 3] rfl) (by v0m) (by v0m))
-          (v0Cut1 _ (v0W hEnd0 (by v0m) (by v0m))
-            (v0Cut1 _ (v0W hEnd1 (by v0m) (by v0m))
-              (v0Cut1 _ (v0W (v0_binLe_congr_left (binSumBV (binSumBV Ak1 (mkC0 phpN)) oneBV)
+            [.atom 3] rfl) (by v0m))
+          (v0Cut0 _ hEnd0
+            (v0Cut0 _ hEnd1
+              (v0Cut1 _ (v0WL (v0_binLe_congr_left (binSumBV (binSumBV Ak1 (mkC0 phpN)) oneBV)
                   (binSumBV (binSumBV Ak1 Ak1) oneBV) (binSumBV Ak (mkC1 phpN)) phpW)
-                  (by v0m) (by v0m))
-                (v0W (v0_binLe_congr_right (binSumBV (binSumBV Ak1 Ak1) oneBV)
-                  (binSumBV Ak (mkC1 phpN)) (binSumBV Ak (phpA k2)) phpW) (by v0m) (by v0m)))))))
+                  (by v0m))
+                (v0WL (v0_binLe_congr_right (binSumBV (binSumBV Ak1 Ak1) oneBV)
+                  (binSumBV Ak (mkC1 phpN)) (binSumBV Ak (phpA k2)) phpW) (by v0m)))))))
 
 private def v0_php_reassoc_lower (Az Az1 Nz Nz1 : BitVecForm) :
     V0ExtProof [binEqForm Nz1 (binSumBV Nz oneBV) phpW]
@@ -3332,12 +3305,12 @@ private def v0_php_lower :
                                               (binSumBV Az Az2) phpW) (by v0m) (by v0m))
                                             (v0W (v0_php_add_cancel_l Az (binSumBV Az1 Nz1) Az2 phpW)
                                               (by v0m) (by v0m)))))))))))))))))))))))))
-  exact v0Cut1 (.le phpN1 phpN1)
-    (v0W (v0ArithTrue (.le phpN1 phpN1) rfl fun _ _ => by simp [satArithAtom]) (by v0m) (by v0m))
-    (v0Cut1 _ (v0W hind (by v0m) (by v0m))
-      (v0W (buildV0ExtTT (v0EnvOf [.le phpN1 phpN1,
+  exact v0Cut0 (.le phpN1 phpN1)
+    (v0ArithTrue (.le phpN1 phpN1) rfl fun _ _ => by simp [satArithAtom])
+    (v0Cut1 _ (v0WL hind (by v0m))
+      (v0WL (buildV0ExtTT (v0EnvOf [.le phpN1 phpN1,
           binLeForm (binSumBV (phpA phpN1) (phpCnt phpN1)) (phpA phpM) phpW]) 2
-        [.atom 0, .imp (.atom 0) (.atom 1)] [.atom 1] rfl) (by v0m) (by v0m)))
+        [.atom 0, .imp (.atom 0) (.atom 1)] [.atom 1] rfl) (by v0m)))
 
 private def v0_php_contra : V0ExtProof phpCtx [] :=
   v0ArithOr (.eq phpN .zero) (.lt .zero phpN) rfl rfl
@@ -3348,9 +3321,9 @@ private def v0_php_contra : V0ExtProof phpCtx [] :=
       else
         right; exact decide_eq_true (by omega))
     (v0Cut1 (.lt .zero phpN1)
-      (v0W (v0ArithTrue (.lt .zero phpN1) rfl fun _ _ => by
+      (v0WL (v0ArithTrue (.lt .zero phpN1) rfl fun _ _ => by
         dsimp only [phpN1, phpN, satArithAtom, NumTerm.evalLen]
-        exact decide_eq_true (by omega)) (by v0m) (by v0m))
+        exact decide_eq_true (by omega)) v0MemNil)
       (v0_php_tot_elim .zero 20 (by v0m) (by v0m) fun j0 _ =>
         v0ABot2 (.eq phpN .zero) (.lt (.var j0) phpN) rfl rfl
           fun ρ L h1 h2 => by dsimp only [phpN, satArithAtomP, NumTerm.evalLen] at h1 h2; omega))
@@ -3374,38 +3347,37 @@ private def v0_php_contra : V0ExtProof phpCtx [] :=
           exact decide_eq_true (by omega)
       have hEqS : V0ExtProof [phpCompOnesForm, numOnesForm 2 3 phpN1 phpW]
           [binEqForm (binSumBV (phpA phpN1) (phpCnt phpN1)) (binSumBV S oneBV) phpW] :=
-        v0Cut1 _ (v0W hn_lt (by v0m) (by v0m))
-          (v0Cut1 _ (v0W (v0_php_cnt_step phpN) (by v0m) (by v0m))
-            (v0Cut1 _ (v0W (v0_binEq_refl (phpA phpN1) phpW) (by v0m) (by v0m))
-              (v0Cut1 _ (v0W (v0_binEq_binSum_congr (phpA phpN1) (phpA phpN1)
-                  (phpCnt phpN1) (binSumBV (phpCnt phpN) oneBV) phpW) (by v0m) (by v0m))
-                (v0Cut1 _ (v0W (v0_binSum_assoc (phpA phpN1) (phpCnt phpN) oneBV phpW)
-                    (by v0m) (by v0m))
-                  (v0Cut1 _ (v0W (v0_binEq_symm (binSumBV S oneBV)
-                      (binSumBV (phpA phpN1) (binSumBV (phpCnt phpN) oneBV)) phpW) (by v0m) (by v0m))
-                    (v0W (v0_binEq_trans (binSumBV (phpA phpN1) (phpCnt phpN1))
+        v0Cut0 _ hn_lt
+          (v0Cut1 _ (v0WL (v0_php_cnt_step phpN) (by v0m))
+            (v0Cut0 _ (v0_binEq_refl (phpA phpN1) phpW)
+              (v0Cut1 _ (v0WL (v0_binEq_binSum_congr (phpA phpN1) (phpA phpN1)
+                  (phpCnt phpN1) (binSumBV (phpCnt phpN) oneBV) phpW) (by v0m))
+                (v0Cut0 _ (v0_binSum_assoc (phpA phpN1) (phpCnt phpN) oneBV phpW)
+                  (v0Cut1 _ (v0WL (v0_binEq_symm (binSumBV S oneBV)
+                      (binSumBV (phpA phpN1) (binSumBV (phpCnt phpN) oneBV)) phpW) (by v0m))
+                    (v0WL (v0_binEq_trans (binSumBV (phpA phpN1) (phpCnt phpN1))
                       (binSumBV (phpA phpN1) (binSumBV (phpCnt phpN) oneBV))
-                      (binSumBV S oneBV) phpW) (by v0m) (by v0m)))))))
+                      (binSumBV S oneBV) phpW) (by v0m)))))))
       have hNoS : V0ExtProof [numOnesForm 4 5 phpLZ phpW, numOnesForm 2 3 phpN1 phpW]
           [.neg (carryForm S oneBV phpW)] :=
-        v0Cut1 _ (v0W ha_le (by v0m) (by v0m))
-          (v0Cut1 _ (v0W hn_le (by v0m) (by v0m))
-            (v0Cut1 _ (v0W (v0_phpC_zeroAbove (.mul phpN1 phpN)) (by v0m) (by v0m))
-              (v0Cut1 _ (v0W (v0_phpCnt_zeroAbove phpN) (by v0m) (by v0m))
-                (v0Cut1 _ (v0W (v0_zeroAbove_binSum (phpA phpN1) (phpCnt phpN) phpBnd phpW)
-                    (by v0m) (by v0m))
-                  (v0Cut1 _ (v0W v0_oneBV_phpBnd (by v0m) (by v0m))
-                    (v0Cut1 _ (v0W (v0_php_za0_to_1 oneBV) (by v0m) (by v0m))
-                      (v0W (v0_php_noCarry1 S oneBV) (by v0m) (by v0m))))))))
-      exact v0Cut1 _ (v0W v0_php_lower (by v0m) (by v0m))
-        (v0Cut1 _ (v0W v0_php_upper (by v0m) (by v0m))
-          (v0Cut1 _ (v0W hEqS (by v0m) (by v0m))
-            (v0Cut1 _ (v0W (v0_binLe_congr_left (binSumBV (phpA phpN1) (phpCnt phpN1))
-                (binSumBV S oneBV) (phpA phpM) phpW) (by v0m) (by v0m))
-              (v0Cut1 _ (v0W (v0_binLe_trans (binSumBV S oneBV) (phpA phpM) S phpW) (by v0m) (by v0m))
-                (v0Cut1 _ (v0W hNoS (by v0m) (by v0m))
-                  (v0Cut1 _ (v0W hw_pos (by v0m) (by v0m))
-                    (v0W (v0_binLe_succ_self_contra S phpW) (by v0m) (by v0m)))))))))
+        v0Cut0 _ ha_le
+          (v0Cut0 _ hn_le
+            (v0Cut1 _ (v0WL (v0_phpC_zeroAbove (.mul phpN1 phpN)) (by v0m))
+              (v0Cut1 _ (v0WL (v0_phpCnt_zeroAbove phpN) (by v0m))
+                (v0Cut1 _ (v0WL (v0_zeroAbove_binSum (phpA phpN1) (phpCnt phpN) phpBnd phpW)
+                    (by v0m))
+                  (v0Cut0 _ v0_oneBV_phpBnd
+                    (v0Cut1 _ (v0WL (v0_php_za0_to_1 oneBV) (by v0m))
+                      (v0WL (v0_php_noCarry1 S oneBV) (by v0m))))))))
+      exact v0Cut1 _ (v0WL v0_php_lower (by v0m))
+        (v0Cut1 _ (v0WL v0_php_upper (by v0m))
+          (v0Cut1 _ (v0WL hEqS (by v0m))
+            (v0Cut1 _ (v0WL (v0_binLe_congr_left (binSumBV (phpA phpN1) (phpCnt phpN1))
+                (binSumBV S oneBV) (phpA phpM) phpW) (by v0m))
+              (v0Cut1 _ (v0WL (v0_binLe_trans (binSumBV S oneBV) (phpA phpM) S phpW) (by v0m))
+                (v0Cut1 _ (v0WL hNoS (by v0m))
+                  (v0Cut0 _ hw_pos
+                    (v0WL (v0_binLe_succ_self_contra S phpW) (by v0m)))))))))
 
 /-- **Explicit Syntactic Refutation of the Pigeonhole Principle `PHP^n_{n+1}` in `VTC⁰`
 (`Cook–Nguyen 2010, Ch. IX, Theorem IX.3.12`):**
@@ -3441,10 +3413,7 @@ def vtc0_refutes_php : VTC0Proof [] [phpSigmaB0Form] [] := by
     rfl
     (fun γ hγ => by
       rcases List.mem_cons.mp hγ with rfl | hγ2
-      · exact sigmaB0_hasStrVar_of_gt _ (by
-          dsimp only [numOnesForm, binEqForm, binSuccForm, rowBV, zeroBV, phpN1, phpN, phpW,
-            phpBnd2, phpBnd1, phpBnd, phpLZ, phpM, SigmaB0Form.iff, SigmaB0Form.imp,
-            SigmaB0Form.xorForm, sigmaB0MaxStrVar, numTermMaxStrVar]; omega)
+      · rfl
       · rcases List.mem_cons.mp hγ2 with rfl | hγ3
         · rfl
         · rcases List.mem_singleton.mp hγ3 with rfl; rfl)
@@ -3464,10 +3433,7 @@ def vtc0_refutes_php : VTC0Proof [] [phpSigmaB0Form] [] := by
       rcases List.mem_cons.mp hγ with rfl | hγ2
       · rfl
       · rcases List.mem_cons.mp hγ2 with rfl | hγ3
-        · exact sigmaB0_hasStrVar_of_gt _ (by
-            dsimp only [numOnesForm, binEqForm, binSuccForm, rowBV, zeroBV, phpN1, phpN, phpW,
-              phpBnd2, phpBnd1, phpBnd, phpLZ, phpM, SigmaB0Form.iff, SigmaB0Form.imp,
-              SigmaB0Form.xorForm, sigmaB0MaxStrVar, numTermMaxStrVar]; omega)
+        · rfl
         · rcases List.mem_cons.mp hγ3 with rfl | hγ4
           · rfl
           · rcases List.mem_singleton.mp hγ4 with rfl; rfl)
@@ -3477,8 +3443,8 @@ def vtc0_refutes_php : VTC0Proof [] [phpSigmaB0Form] [] := by
   rw [sigmaB0RenameStr_self]
   have hFinal : V0ExtProof [numOnesForm 4 5 phpLZ phpW, phpCompHForm,
       numOnesForm 2 3 phpN1 phpW, phpCompOnesForm, phpSigmaB0Form] [] :=
-    v0Cut1 phpSigmaB0Form (v0W (.ax phpSigmaB0Form) (by v0m) (by v0m))
-      (v0AndL phpTotForm phpInjForm (v0W v0_php_contra (by v0m) (by v0m)))
+    v0Cut1 phpSigmaB0Form (v0WL (.ax phpSigmaB0Form) (by v0m))
+      (v0AndL phpTotForm phpInjForm (v0WL v0_php_contra (by v0m)))
   exact .ofV0Ext hFinal
 
 /-- **Explicit Syntactic Proof of `¬PHP^n_{n+1}` in `VTC⁰` (`Cook–Nguyen 2010, Ch. IX`):**

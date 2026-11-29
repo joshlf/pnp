@@ -10,6 +10,8 @@ import PNP.AC02FregeWRPBarrierCore
 import PNP.AC0FregePHPKEval
 import PNP.AC0FregePHPLowerBound
 import PNP.AC0FregePHPSwitchingCore
+import PNP.AC0FregeTseitinCore
+import PNP.AC0FregeTseitinSeparations
 import PNP.AC0ParityLowerBound
 import PNP.APC1ApproxCountingCore
 import PNP.APC1RandomizedComplexity
@@ -329,6 +331,15 @@ import PNP.MachineAlgebrizationCore
 import PNP.MinskyPartrec
 import PNP.ModularBoundedArithCore
 import PNP.ModularBoundedArithSeparations
+import PNP.ModularFregeCore
+import PNP.ModularFregeGridAssembly
+import PNP.ModularFregeGridRefutation
+import PNP.ModularFregeHierarchy
+import PNP.ModularFregeParisWilkie
+import PNP.ModularFregeRefutations
+import PNP.ModularFregeSeparations
+import PNP.ModularFregeTranslation
+import PNP.ModularFregeXorFlatCore
 import PNP.MonotoneAlgebraicCore
 import PNP.MonotoneKWAndRazborovBarrier
 import PNP.MovingPacketActions

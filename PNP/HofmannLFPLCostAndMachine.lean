@@ -32,9 +32,6 @@ compilers for Martin Hofmann's affine resource calculus `LFPL` (*LICS 1999* /
      exponential-time `BinaryMachine` simulation in `PNP.HofmannLFPLCharacterization`.
 -/
 
-set_option linter.unusedSimpArgs false
-set_option linter.unnecessarySeqFocus false
-
 namespace PNP.HofmannLFPLCostAndMachine
 
 open PNP.HofmannLFPLCore
@@ -943,6 +940,150 @@ private theorem envCells_maskEnv_eq {mode : LFPLMode} {ρ : List LFPLVal} {Γ Γ
       | consAffine _ hT => simp only [maskEnv, envCells, ih hT]
       | consPureFun _ _ _ _ hT => simp only [maskEnv, envCells, ih hT]
 
+private theorem credit_branch_bounds (mode : LFPLMode)
+    {M Φ pEnv p₁ p₂ p_sub pv_e K₁ c₁ k₁ K_br c_br k_br K_hi c_hi k_hi s₁ m₁ s₂ m₂ pvr : Nat}
+    (hp : p₁ + p₂ ≤ pEnv) (hp_sub : p_sub ≤ pv_e + p₂)
+    (hKbr : K_br ≤ K_hi) (hcbr : c_br ≤ c_hi) (hkbr : k_br ≤ k_hi)
+    (hs1 : s₁ + pv_e ≤ p₁ + K₁ * Φ + c₁ * modeGrowth mode M k₁)
+    (hm1 : m₁ ≤ p₁ + K₁ * Φ + c₁ * modeGrowth mode M k₁)
+    (hs2 : s₂ + pvr ≤ p_sub + K_br * Φ + c_br * modeGrowth mode M k_br)
+    (hm2 : m₂ ≤ p_sub + K_br * Φ + c_br * modeGrowth mode M k_br) :
+    (1 + s₁ + s₂) + pvr ≤ pEnv + (K₁ + K_hi) * Φ + (1 + c₁ + c_hi) * modeGrowth mode M (max k₁ k_hi) ∧
+    max m₁ m₂ ≤ pEnv + (K₁ + K_hi) * Φ + (1 + c₁ + c_hi) * modeGrowth mode M (max k₁ k_hi) := by
+  have h1k := modeGrowth_pos mode M (max k₁ k_hi)
+  have hk1 := Nat.mul_le_mul_left c₁ (modeGrowth_mono mode M (le_max_left k₁ k_hi))
+  have hk2 := Nat.mul_le_mul hcbr (modeGrowth_mono mode M (le_trans hkbr (le_max_right k₁ k_hi)))
+  have hK : K₁ * Φ + K_br * Φ ≤ (K₁ + K_hi) * Φ := by
+    rw [Nat.add_mul]
+    exact Nat.add_le_add_left (Nat.mul_le_mul_right Φ hKbr) _
+  have hC : 1 + c₁ * modeGrowth mode M k₁ + c_br * modeGrowth mode M k_br ≤
+      (1 + c₁ + c_hi) * modeGrowth mode M (max k₁ k_hi) := by
+    rw [Nat.add_mul, Nat.add_mul, Nat.one_mul]; omega
+  exact ⟨by omega, by omega⟩
+
+private theorem credit_sum_inj_bound (mode : LFPLMode)
+    {M Φ pEnv K1 c1 k1 s1 m1 pv1 tyA tyB len : Nat}
+    (hs1 : s1 + pv1 ≤ pEnv + K1 * Φ + c1 * modeGrowth mode M k1)
+    (hm1 : m1 ≤ pEnv + K1 * Φ + c1 * modeGrowth mode M k1)
+    (hlen : len ≤ 6 + max tyA tyB + 6 * M + pv1) :
+    (1 + s1) + pv1 ≤ pEnv + K1 * Φ + (7 + max tyA tyB + 6 + c1) * modeGrowth mode M (max 1 k1) ∧
+    max len m1 ≤ pEnv + K1 * Φ + (7 + max tyA tyB + 6 + c1) * modeGrowth mode M (max 1 k1) := by
+  have h1k := modeGrowth_pos mode M (max 1 k1)
+  have hMk : M + 1 ≤ modeGrowth mode M (max 1 k1) :=
+    le_trans (modeGrowth_ge_succ mode M) (modeGrowth_mono mode M (le_max_left 1 k1))
+  have hk1 := Nat.mul_le_mul_left c1 (modeGrowth_mono mode M (le_max_right 1 k1))
+  have h6M : 6 * M ≤ 6 * modeGrowth mode M (max 1 k1) := Nat.mul_le_mul_left 6 (by omega)
+  have hbase := Nat.mul_le_mul_left (7 + max tyA tyB) h1k
+  have hC : 6 + max tyA tyB + 6 * M + 1 + c1 * modeGrowth mode M k1 ≤
+      (7 + max tyA tyB + 6 + c1) * modeGrowth mode M (max 1 k1) := by
+    simp only [Nat.add_mul, Nat.mul_one] at hbase ⊢; omega
+  exact ⟨by omega, by omega⟩
+
+private theorem credit_foldWord_loop {mode : LFPLMode} {Γ_f : Ctx} {eStep : LFPLTerm}
+    {C : LFPLTy} {ρ : List LFPLVal} {M Ks cs ks : Nat}
+    (hfo : IsFirstOrder C = true)
+    (hs : HasLFPLType mode
+      (.affine .diamond :: .affine .bool :: .affine C :: scalarOnly Γ_f) eStep C)
+    (hbs : ∀ M Φ ρ pEnv,
+      EnvCredit mode M Φ ρ (.affine .diamond :: .affine .bool :: .affine C :: scalarOnly Γ_f) pEnv →
+      envCells ρ (.affine .diamond :: .affine .bool :: .affine C :: scalarOnly Γ_f) ≤ M →
+      ∃ v steps vmax pv, EvalLFPLMax ρ eStep v steps vmax ∧
+        steps + pv ≤ pEnv + Ks * Φ + cs * modeGrowth mode M ks ∧
+        vmax ≤ pEnv + Ks * Φ + cs * modeGrowth mode M ks ∧ Credit mode M C v pv)
+    (hcr_sc : EnvCredit mode M 0 ρ (scalarOnly Γ_f) 0)
+    (hwt_sc : EnvTyped mode ρ (scalarOnly Γ_f))
+    (hsc_z : envCells ρ (scalarOnly Γ_f) = 0)
+    {v₀ : LFPLVal} (hv0_t : ValTyped mode v₀ C) :
+    ∀ us : Word, us.length + valCells v₀ ≤ M →
+      ∃ v s₃ m₃, EvalFoldMax ρ eStep us v₀ v s₃ m₃ ∧
+        ValTyped mode v C ∧ valCells v ≤ us.length + valCells v₀ ∧
+        s₃ ≤ us.length * (1 + cs * modeGrowth mode M ks) ∧
+        m₃ ≤ max (encValP v₀).length (cs * modeGrowth mode M ks) := by
+  intro us
+  induction us with
+  | nil =>
+      intro _
+      exact ⟨v₀, 0, (encValP v₀).length, .nil, hv0_t, by omega, Nat.zero_le _, le_max_left _ _⟩
+  | cons b bs ih =>
+      intro hus
+      obtain ⟨acc, sa, ma, hevf, hacc_t, hacc_c, hsa, hma⟩ :=
+        ih (by simp only [List.length_cons] at hus; omega)
+      have hcd : Credit mode M .diamond .diamond 0 := rfl
+      have hcb : Credit mode M .bool (.bool b) 0 := ⟨b, rfl⟩
+      have hcr_st : EnvCredit mode M 0 (.diamond :: .bool b :: acc :: ρ)
+          (.affine .diamond :: .affine .bool :: .affine C :: scalarOnly Γ_f) 0 :=
+        .consAffine hcd (.consAffine hcb (.consAffine (credit_of_firstOrder hfo hacc_t) hcr_sc))
+      have hm_st : envCells (.diamond :: .bool b :: acc :: ρ)
+          (.affine .diamond :: .affine .bool :: .affine C :: scalarOnly Γ_f) ≤ M := by
+        simp only [envCells, valCells, hsc_z, List.length_cons] at hus ⊢; omega
+      obtain ⟨v', s_st, m_st, _, hevst, hsst, hmst, _⟩ := hbs M 0 _ 0 hcr_st hm_st
+      have ⟨hv'_t, hv'_c⟩ := lfpl_diamond_conservation (evalLFPLMax_to_evalLFPL hevst) hs
+        (.consAffine .diamond (.consAffine (.bool b) (.consAffine hacc_t hwt_sc)))
+      simp only [envCells, valCells, hsc_z, Nat.add_zero] at hv'_c
+      simp only [Nat.zero_add, Nat.mul_zero] at hsst hmst
+      refine ⟨v', 1 + sa + s_st, max ma m_st, .cons hevf hevst, hv'_t,
+        by simp only [List.length_cons]; omega, ?_, by omega⟩
+      simp only [List.length_cons, Nat.add_mul, Nat.one_mul]; omega
+
+private theorem credit_foldWordHO_loop {Γ_ho : Ctx} {eStep : LFPLTerm}
+    {A B : LFPLTy} {ρ : List LFPLVal} {M Ks cs ks B0 : Nat}
+    (hA : IsFirstOrder A = true) (hB : IsFirstOrder B = true)
+    (hs : HasLFPLType .higherOrder
+      (.dead :: .affine .bool :: .pureFun A B :: scalarOnly Γ_ho) eStep (.lollipop A B))
+    (hbs : ∀ M Φ ρ pEnv,
+      EnvCredit .higherOrder M Φ ρ
+        (.dead :: .affine .bool :: .pureFun A B :: scalarOnly Γ_ho) pEnv →
+      envCells ρ (.dead :: .affine .bool :: .pureFun A B :: scalarOnly Γ_ho) ≤ M →
+      ∃ v steps vmax pv, EvalLFPLMax ρ eStep v steps vmax ∧
+        steps + pv ≤ pEnv + Ks * Φ + cs * modeGrowth .higherOrder M ks ∧
+        vmax ≤ pEnv + Ks * Φ + cs * modeGrowth .higherOrder M ks ∧
+        Credit .higherOrder M (.lollipop A B) v pv)
+    (hcr_sc_fn : ∀ p, EnvCredit .higherOrder M p ρ (scalarOnly Γ_ho) 0)
+    (hwt_sc : EnvTyped .higherOrder ρ (scalarOnly Γ_ho))
+    (hsc_z : envCells ρ (scalarOnly Γ_ho) = 0)
+    (hB0_pos : 1 ≤ B0) (hB0_s : cs * 2 ^ (ks * (M + 1)) ≤ B0)
+    {v₀ : LFPLVal} {p₀ : Nat} (hcv0 : Credit .higherOrder M (.lollipop A B) v₀ p₀)
+    (hv0_eq0 : valCells v₀ = 0) (hp0_le : p₀ ≤ B0) :
+    ∀ us : Word,
+      ∃ v s₃ m₃ pv, EvalFoldMax ρ eStep us v₀ v s₃ m₃ ∧
+        Credit .higherOrder M (.lollipop A B) v pv ∧ valCells v = 0 ∧
+        s₃ + pv ≤ (Ks + 3) ^ us.length * B0 ∧ m₃ ≤ (Ks + 3) ^ us.length * B0 := by
+  intro us
+  induction us with
+  | nil =>
+      have hv0_sz := encValP_length_le_of_credit hcv0
+      simp only [tyBytes, hv0_eq0, Nat.mul_zero, Nat.zero_add] at hv0_sz
+      exact ⟨v₀, 0, (encValP v₀).length, p₀, .nil, hcv0, hv0_eq0,
+        by simp only [List.length_nil, Nat.pow_zero, Nat.one_mul]; omega,
+        by simp only [List.length_nil, Nat.pow_zero, Nat.one_mul]; omega⟩
+  | cons b bs ih =>
+      obtain ⟨acc, sa, ma, p_acc, hevf, hcr_acc, hacc_z, hsa, hma⟩ := ih
+      have hcb : Credit .higherOrder M .bool (.bool b) 0 := ⟨b, rfl⟩
+      have hcr_st : EnvCredit .higherOrder M p_acc (.diamond :: .bool b :: acc :: ρ)
+          (.dead :: .affine .bool :: .pureFun A B :: scalarOnly Γ_ho) 0 :=
+        .consDead (.consAffine hcb
+          (.consPureFun hA hB hcr_acc hacc_z (hcr_sc_fn p_acc)))
+      have hm_st : envCells (.diamond :: .bool b :: acc :: ρ)
+          (.dead :: .affine .bool :: .pureFun A B :: scalarOnly Γ_ho) ≤ M := by
+        simp only [envCells, valCells, hacc_z, hsc_z]; omega
+      obtain ⟨v', s_st, m_st, pv', hevst, hsst, hmst, hcv'⟩ := hbs M p_acc _ 0 hcr_st hm_st
+      have ⟨_, hv'_c⟩ := lfpl_diamond_conservation (evalLFPLMax_to_evalLFPL hevst) hs
+        (.consDead (.consAffine (.bool b) (.consPureFun hA hB (credit_valTyped hcr_acc)
+          hacc_z hwt_sc)))
+      simp only [envCells, valCells, hacc_z, hsc_z] at hv'_c
+      have hv'_z : valCells v' = 0 := Nat.eq_zero_of_le_zero hv'_c
+      simp only [Nat.zero_add, modeGrowth] at hsst hmst
+      have hRpos : 1 ≤ (Ks + 3) ^ bs.length := Nat.one_le_pow bs.length (Ks + 3) (by omega)
+      have hstep_eq : (Ks + 3) ^ (b :: bs).length * B0 =
+          (Ks + 3) * ((Ks + 3) ^ bs.length * B0) := by
+        simp only [List.length_cons, Nat.pow_succ]; ac_rfl
+      have hmul1 : Ks * p_acc ≤ Ks * ((Ks + 3) ^ bs.length * B0) :=
+        Nat.mul_le_mul_left Ks (by omega)
+      have hB0_le : B0 ≤ (Ks + 3) ^ bs.length * B0 := Nat.le_mul_of_pos_left B0 hRpos
+      refine ⟨v', 1 + sa + s_st, max ma m_st, pv', .cons hevf hevst, hcv', hv'_z, ?_, ?_⟩
+      · rw [hstep_eq, Nat.add_mul]; omega
+      · rw [hstep_eq, Nat.add_mul]; omega
+
 /-- **Theorem 1.1 (`lfpl_credit_bound`):**
 Unified quantitative soundness for BOTH `LFPL₁` (`.firstOrder`, `modeGrowth = (M + 1) ^ d`) and
 higher-order `LFPL` (`.higherOrder`, `modeGrowth = 2 ^ (k * (M + 1))`): every well-typed derivation
@@ -990,41 +1131,24 @@ theorem lfpl_credit_bound {mode : LFPLMode} {Γ : Ctx} {e : LFPLTerm} {T : LFPLT
       obtain ⟨Kc, cc, kc, hbc⟩ := ihc
       obtain ⟨Kt, ct, kt, hbt⟩ := iht
       obtain ⟨Kf, cf, kf, hbf⟩ := ihf
-      let K := Kc + max Kt Kf
-      let c := 1 + cc + max ct cf
-      let k := max kc (max kt kf)
-      refine ⟨K, c, k, fun M Φ ρ pEnv hcr hm => ?_⟩
+      refine ⟨Kc + max Kt Kf, 1 + cc + max ct cf, max kc (max kt kf), fun M Φ ρ pEnv hcr hm => ?_⟩
       obtain ⟨p₁, p₂, hp, hcr1, hcr2⟩ := envCredit_split hsp hcr
       obtain ⟨_, _, hcm⟩ := envCells_split hsp (envCredit_to_envTyped hcr)
       obtain ⟨vc, s₁, m₁, _, hevc, hsc, hmc, hcvc⟩ := hbc M Φ ρ p₁ hcr1 (by omega)
       rcases hcvc with ⟨b, rfl⟩
-      have h1k := modeGrowth_pos mode M k
-      have hkc := Nat.mul_le_mul_left cc (modeGrowth_mono mode M (k' := k) (le_max_left kc (max kt kf)))
-      have hkt := Nat.mul_le_mul_left ct
-        (modeGrowth_mono mode M (k' := k) (le_trans (le_max_left kt kf) (le_max_right kc _)))
-      have hkf := Nat.mul_le_mul_left cf
-        (modeGrowth_mono mode M (k' := k) (le_trans (le_max_right kt kf) (le_max_right kc _)))
       cases b with
       | true =>
           obtain ⟨vr, s₂, m₂, pvr, hevt, hst, hmt, hcvr⟩ := hbt M Φ ρ p₂ hcr2 (by omega)
-          have hK : Kc * Φ + Kt * Φ ≤ K * Φ := by
-            dsimp only [K]; rw [Nat.add_mul]
-            exact Nat.add_le_add_left (Nat.mul_le_mul_right Φ (le_max_left _ _)) _
-          have hC : 1 + cc * modeGrowth mode M kc + ct * modeGrowth mode M kt ≤
-              c * modeGrowth mode M k := by
-            dsimp only [c]; rw [Nat.add_mul, Nat.add_mul, Nat.one_mul]
-            have := Nat.mul_le_mul_right (modeGrowth mode M k) (le_max_left ct cf); omega
-          exact ⟨vr, 1 + s₁ + s₂, max m₁ m₂, pvr, .ifTrue hevc hevt, by omega, by omega, hcvr⟩
+          have ⟨hs, hmx⟩ := credit_branch_bounds mode (pv_e := 0) hp (Nat.le_add_left p₂ 0)
+            (le_max_left Kt Kf) (le_max_left ct cf) (le_max_left kt kf)
+            (Nat.le_trans (Nat.le_add_right s₁ _) hsc) hmc hst hmt
+          exact ⟨vr, 1 + s₁ + s₂, max m₁ m₂, pvr, .ifTrue hevc hevt, hs, hmx, hcvr⟩
       | false =>
           obtain ⟨vr, s₂, m₂, pvr, hevf, hsf, hmf, hcvr⟩ := hbf M Φ ρ p₂ hcr2 (by omega)
-          have hK : Kc * Φ + Kf * Φ ≤ K * Φ := by
-            dsimp only [K]; rw [Nat.add_mul]
-            exact Nat.add_le_add_left (Nat.mul_le_mul_right Φ (le_max_right _ _)) _
-          have hC : 1 + cc * modeGrowth mode M kc + cf * modeGrowth mode M kf ≤
-              c * modeGrowth mode M k := by
-            dsimp only [c]; rw [Nat.add_mul, Nat.add_mul, Nat.one_mul]
-            have := Nat.mul_le_mul_right (modeGrowth mode M k) (le_max_right ct cf); omega
-          exact ⟨vr, 1 + s₁ + s₂, max m₁ m₂, pvr, .ifFalse hevc hevf, by omega, by omega, hcvr⟩
+          have ⟨hs, hmx⟩ := credit_branch_bounds mode (pv_e := 0) hp (Nat.le_add_left p₂ 0)
+            (le_max_right Kt Kf) (le_max_right ct cf) (le_max_right kt kf)
+            (Nat.le_trans (Nat.le_add_right s₁ _) hsc) hmc hsf hmf
+          exact ⟨vr, 1 + s₁ + s₂, max m₁ m₂, pvr, .ifFalse hevc hevf, hs, hmx, hcvr⟩
   | @pair _ _ _ _ _ A B hsp h1 h2 ih1 ih2 =>
       obtain ⟨K1, c1, k1, hb1⟩ := ih1
       obtain ⟨K2, c2, k2, hb2⟩ := ih2
@@ -1061,10 +1185,7 @@ theorem lfpl_credit_bound {mode : LFPLMode} {Γ : Ctx} {e : LFPLTerm} {T : LFPLT
   | letPair hsp he _ ihe ihb =>
       obtain ⟨K1, c1, k1, hb1⟩ := ihe
       obtain ⟨K2, c2, k2, hb2⟩ := ihb
-      let K := K1 + K2
-      let c := 1 + c1 + c2
-      let k := max k1 k2
-      refine ⟨K, c, k, fun M Φ ρ pEnv hcr hm => ?_⟩
+      refine ⟨K1 + K2, 1 + c1 + c2, max k1 k2, fun M Φ ρ pEnv hcr hm => ?_⟩
       obtain ⟨p₁, p₂, hp, hcr1, hcr2⟩ := envCredit_split hsp hcr
       obtain ⟨hwt1, _, hcm⟩ := envCells_split hsp (envCredit_to_envTyped hcr)
       obtain ⟨vp, s₁, m₁, pvp, hev1, hs1, hm1, hcvp⟩ := hb1 M Φ ρ p₁ hcr1 (by omega)
@@ -1074,101 +1195,58 @@ theorem lfpl_credit_bound {mode : LFPLMode} {Γ : Ctx} {e : LFPLTerm} {T : LFPLT
       obtain ⟨vr, s₂, m₂, pvr, hev2, hs2, hm2, hcvr⟩ :=
         hb2 M Φ (v₁ :: v₂ :: ρ) (pv₁ + (pv₂ + p₂))
           (.consAffine hcv1 (.consAffine hcv2 hcr2)) (by simp only [envCells]; omega)
-      have h1k := modeGrowth_pos mode M k
-      have hk1 := Nat.mul_le_mul_left c1 (modeGrowth_mono mode M (k' := k) (le_max_left k1 k2))
-      have hk2 := Nat.mul_le_mul_left c2 (modeGrowth_mono mode M (k' := k) (le_max_right k1 k2))
-      have hK : K1 * Φ + K2 * Φ = K * Φ := (Nat.add_mul K1 K2 Φ).symm
-      have hC : 1 + c1 * modeGrowth mode M k1 + c2 * modeGrowth mode M k2 ≤
-          c * modeGrowth mode M k := by
-        dsimp only [c]; simp only [Nat.add_mul, Nat.one_mul]; omega
-      exact ⟨vr, 1 + s₁ + s₂, max m₁ m₂, pvr, .letPair hev1 hev2, by omega, by omega, hcvr⟩
+      have ⟨hs, hmx⟩ := credit_branch_bounds mode (pv_e := pv₁ + pv₂) hp
+        (Nat.le_of_eq (Nat.add_assoc pv₁ pv₂ p₂).symm)
+        le_rfl le_rfl le_rfl (Nat.le_trans (Nat.add_le_add_left hpv s₁) hs1) hm1 hs2 hm2
+      exact ⟨vr, 1 + s₁ + s₂, max m₁ m₂, pvr, .letPair hev1 hev2, hs, hmx, hcvr⟩
   | @inl _ _ A B he ihe =>
       obtain ⟨K1, c1, k1, hb1⟩ := ihe
-      let c := 7 + max (tyBytes A) (tyBytes B) + 6 + c1
-      let k := max 1 k1
-      refine ⟨K1, c, k, fun M Φ ρ pEnv hcr hm => ?_⟩
+      refine ⟨K1, 7 + max (tyBytes A) (tyBytes B) + 6 + c1, max 1 k1, fun M Φ ρ pEnv hcr hm => ?_⟩
       obtain ⟨v₁, s₁, m₁, pv₁, hev1, hs1, hm1, hcv1⟩ := hb1 M Φ ρ pEnv hcr hm
       have hcells1 := (lfpl_diamond_conservation (evalLFPLMax_to_evalLFPL hev1) he
         (envCredit_to_envTyped hcr)).2
       have hcrS : Credit mode M (.sum A B) (.inl v₁) pv₁ := Or.inl ⟨v₁, rfl, hcv1⟩
       have hszS := encValP_length_le_of_credit hcrS
       simp only [tyBytes, valCells] at hszS
-      have h1k := modeGrowth_pos mode M k
-      have hMk : M + 1 ≤ modeGrowth mode M k :=
-        le_trans (modeGrowth_ge_succ mode M) (modeGrowth_mono mode M (k' := k) (le_max_left 1 k1))
-      have hk1 := Nat.mul_le_mul_left c1 (modeGrowth_mono mode M (k' := k) (le_max_right 1 k1))
-      have hC : 6 + max (tyBytes A) (tyBytes B) + 6 * M + 1 + c1 * modeGrowth mode M k1 ≤
-          c * modeGrowth mode M k := by
-        dsimp only [c]
-        have h6M : 6 * M ≤ 6 * modeGrowth mode M k := Nat.mul_le_mul_left 6 (by omega)
-        have hbase := Nat.mul_le_mul_left (7 + max (tyBytes A) (tyBytes B)) h1k
-        simp only [Nat.add_mul, Nat.mul_one] at hbase ⊢; omega
-      exact ⟨.inl v₁, 1 + s₁, max (encValP (.inl v₁)).length m₁, pv₁, .inl hev1,
-        by omega, by omega, hcrS⟩
+      have ⟨hs, hmx⟩ := credit_sum_inj_bound mode (tyA := tyBytes A) (tyB := tyBytes B) hs1 hm1
+        (Nat.le_trans hszS (Nat.add_le_add_right
+          (Nat.add_le_add_left (Nat.mul_le_mul_left 6 (Nat.le_trans hcells1 hm)) _) pv₁))
+      exact ⟨.inl v₁, 1 + s₁, max (encValP (.inl v₁)).length m₁, pv₁, .inl hev1, hs, hmx, hcrS⟩
   | @inr _ _ A B he ihe =>
       obtain ⟨K1, c1, k1, hb1⟩ := ihe
-      let c := 7 + max (tyBytes A) (tyBytes B) + 6 + c1
-      let k := max 1 k1
-      refine ⟨K1, c, k, fun M Φ ρ pEnv hcr hm => ?_⟩
+      refine ⟨K1, 7 + max (tyBytes A) (tyBytes B) + 6 + c1, max 1 k1, fun M Φ ρ pEnv hcr hm => ?_⟩
       obtain ⟨v₂, s₁, m₁, pv₂, hev1, hs1, hm1, hcv2⟩ := hb1 M Φ ρ pEnv hcr hm
       have hcells1 := (lfpl_diamond_conservation (evalLFPLMax_to_evalLFPL hev1) he
         (envCredit_to_envTyped hcr)).2
       have hcrS : Credit mode M (.sum A B) (.inr v₂) pv₂ := Or.inr ⟨v₂, rfl, hcv2⟩
       have hszS := encValP_length_le_of_credit hcrS
       simp only [tyBytes, valCells] at hszS
-      have h1k := modeGrowth_pos mode M k
-      have hMk : M + 1 ≤ modeGrowth mode M k :=
-        le_trans (modeGrowth_ge_succ mode M) (modeGrowth_mono mode M (k' := k) (le_max_left 1 k1))
-      have hk1 := Nat.mul_le_mul_left c1 (modeGrowth_mono mode M (k' := k) (le_max_right 1 k1))
-      have hC : 6 + max (tyBytes A) (tyBytes B) + 6 * M + 1 + c1 * modeGrowth mode M k1 ≤
-          c * modeGrowth mode M k := by
-        dsimp only [c]
-        have h6M : 6 * M ≤ 6 * modeGrowth mode M k := Nat.mul_le_mul_left 6 (by omega)
-        have hbase := Nat.mul_le_mul_left (7 + max (tyBytes A) (tyBytes B)) h1k
-        simp only [Nat.add_mul, Nat.mul_one] at hbase ⊢; omega
-      exact ⟨.inr v₂, 1 + s₁, max (encValP (.inr v₂)).length m₁, pv₂, .inr hev1,
-        by omega, by omega, hcrS⟩
+      have ⟨hs, hmx⟩ := credit_sum_inj_bound mode (tyA := tyBytes A) (tyB := tyBytes B) hs1 hm1
+        (Nat.le_trans hszS (Nat.add_le_add_right
+          (Nat.add_le_add_left (Nat.mul_le_mul_left 6 (Nat.le_trans hcells1 hm)) _) pv₂))
+      exact ⟨.inr v₂, 1 + s₁, max (encValP (.inr v₂)).length m₁, pv₂, .inr hev1, hs, hmx, hcrS⟩
   | caseSum hsp he _ _ ihe ihl ihr =>
       obtain ⟨Ke, ce, ke, hbe⟩ := ihe
       obtain ⟨Kl, cl, kl, hbl⟩ := ihl
       obtain ⟨Kr, cr, kr, hbr⟩ := ihr
-      let K := Ke + max Kl Kr
-      let c := 1 + ce + max cl cr
-      let k := max ke (max kl kr)
-      refine ⟨K, c, k, fun M Φ ρ pEnv hcr hm => ?_⟩
+      refine ⟨Ke + max Kl Kr, 1 + ce + max cl cr, max ke (max kl kr), fun M Φ ρ pEnv hcr hm => ?_⟩
       obtain ⟨p₁, p₂, hp, hcr1, hcr2⟩ := envCredit_split hsp hcr
       obtain ⟨hwt1, _, hcm⟩ := envCells_split hsp (envCredit_to_envTyped hcr)
       obtain ⟨vs, s₁, m₁, pvs, hev1, hs1, hm1, hcvs⟩ := hbe M Φ ρ p₁ hcr1 (by omega)
       have hcells1 := (lfpl_diamond_conservation (evalLFPLMax_to_evalLFPL hev1) he hwt1).2
-      have h1k := modeGrowth_pos mode M k
-      have hke := Nat.mul_le_mul_left ce (modeGrowth_mono mode M (k' := k) (le_max_left ke (max kl kr)))
-      have hkl := Nat.mul_le_mul_left cl
-        (modeGrowth_mono mode M (k' := k) (le_trans (le_max_left kl kr) (le_max_right ke _)))
-      have hkr := Nat.mul_le_mul_left cr
-        (modeGrowth_mono mode M (k' := k) (le_trans (le_max_right kl kr) (le_max_right ke _)))
       rcases hcvs with ⟨v₁, rfl, hcv1⟩ | ⟨v₂, rfl, hcv2⟩
       · simp only [valCells] at hcells1
         obtain ⟨vr, s₂, m₂, pvr, hev2, hs2, hm2, hcvr⟩ :=
           hbl M Φ (v₁ :: ρ) (pvs + p₂) (.consAffine hcv1 hcr2) (by simp only [envCells]; omega)
-        have hK : Ke * Φ + Kl * Φ ≤ K * Φ := by
-          dsimp only [K]; rw [Nat.add_mul]
-          exact Nat.add_le_add_left (Nat.mul_le_mul_right Φ (le_max_left _ _)) _
-        have hC : 1 + ce * modeGrowth mode M ke + cl * modeGrowth mode M kl ≤
-            c * modeGrowth mode M k := by
-          dsimp only [c]; rw [Nat.add_mul, Nat.add_mul, Nat.one_mul]
-          have := Nat.mul_le_mul_right (modeGrowth mode M k) (le_max_left cl cr); omega
-        exact ⟨vr, 1 + s₁ + s₂, max m₁ m₂, pvr, .caseInl hev1 hev2, by omega, by omega, hcvr⟩
+        have ⟨hs, hmx⟩ := credit_branch_bounds mode hp le_rfl
+          (le_max_left Kl Kr) (le_max_left cl cr) (le_max_left kl kr) hs1 hm1 hs2 hm2
+        exact ⟨vr, 1 + s₁ + s₂, max m₁ m₂, pvr, .caseInl hev1 hev2, hs, hmx, hcvr⟩
       · simp only [valCells] at hcells1
         obtain ⟨vr, s₂, m₂, pvr, hev2, hs2, hm2, hcvr⟩ :=
           hbr M Φ (v₂ :: ρ) (pvs + p₂) (.consAffine hcv2 hcr2) (by simp only [envCells]; omega)
-        have hK : Ke * Φ + Kr * Φ ≤ K * Φ := by
-          dsimp only [K]; rw [Nat.add_mul]
-          exact Nat.add_le_add_left (Nat.mul_le_mul_right Φ (le_max_right _ _)) _
-        have hC : 1 + ce * modeGrowth mode M ke + cr * modeGrowth mode M kr ≤
-            c * modeGrowth mode M k := by
-          dsimp only [c]; rw [Nat.add_mul, Nat.add_mul, Nat.one_mul]
-          have := Nat.mul_le_mul_right (modeGrowth mode M k) (le_max_right cl cr); omega
-        exact ⟨vr, 1 + s₁ + s₂, max m₁ m₂, pvr, .caseInr hev1 hev2, by omega, by omega, hcvr⟩
+        have ⟨hs, hmx⟩ := credit_branch_bounds mode hp le_rfl
+          (le_max_right Kl Kr) (le_max_right cl cr) (le_max_right kl kr) hs1 hm1 hs2 hm2
+        exact ⟨vr, 1 + s₁ + s₂, max m₁ m₂, pvr, .caseInr hev1 hev2, hs, hmx, hcvr⟩
   | nil =>
       refine ⟨0, 12, 0, fun M _ _ _ _ _ => ?_⟩
       have h10 := modeGrowth_pos mode M 0
@@ -1214,33 +1292,20 @@ theorem lfpl_credit_bound {mode : LFPLMode} {Γ : Ctx} {e : LFPLTerm} {T : LFPLT
       obtain ⟨Ke, ce, ke, hbe⟩ := ihe
       obtain ⟨Kn, cn, kn, hbn⟩ := ihn
       obtain ⟨Kc, cc, kc, hbc⟩ := ihc
-      let K := Ke + max Kn Kc
-      let c := 1 + ce + max cn cc
-      let k := max ke (max kn kc)
-      refine ⟨K, c, k, fun M Φ ρ pEnv hcr hm => ?_⟩
+      refine ⟨Ke + max Kn Kc, 1 + ce + max cn cc, max ke (max kn kc), fun M Φ ρ pEnv hcr hm => ?_⟩
       obtain ⟨p₁, p₂, hp, hcr1, hcr2⟩ := envCredit_split hsp hcr
       obtain ⟨hwt1, _, hcm⟩ := envCells_split hsp (envCredit_to_envTyped hcr)
       obtain ⟨vw, s₁, m₁, _, hev1, hs1, hm1, hcvw⟩ := hbe M Φ ρ p₁ hcr1 (by omega)
       rcases hcvw with ⟨ws, rfl⟩
       have hcells1 := (lfpl_diamond_conservation (evalLFPLMax_to_evalLFPL hev1) he hwt1).2
       simp only [valCells] at hcells1
-      have h1k := modeGrowth_pos mode M k
-      have hke := Nat.mul_le_mul_left ce (modeGrowth_mono mode M (k' := k) (le_max_left ke (max kn kc)))
-      have hkn := Nat.mul_le_mul_left cn
-        (modeGrowth_mono mode M (k' := k) (le_trans (le_max_left kn kc) (le_max_right ke _)))
-      have hkc := Nat.mul_le_mul_left cc
-        (modeGrowth_mono mode M (k' := k) (le_trans (le_max_right kn kc) (le_max_right ke _)))
       cases ws with
       | nil =>
           obtain ⟨vr, s₂, m₂, pvr, hev2, hs2, hm2, hcvr⟩ := hbn M Φ ρ p₂ hcr2 (by omega)
-          have hK : Ke * Φ + Kn * Φ ≤ K * Φ := by
-            dsimp only [K]; rw [Nat.add_mul]
-            exact Nat.add_le_add_left (Nat.mul_le_mul_right Φ (le_max_left _ _)) _
-          have hC : 1 + ce * modeGrowth mode M ke + cn * modeGrowth mode M kn ≤
-              c * modeGrowth mode M k := by
-            dsimp only [c]; rw [Nat.add_mul, Nat.add_mul, Nat.one_mul]
-            have := Nat.mul_le_mul_right (modeGrowth mode M k) (le_max_left cn cc); omega
-          exact ⟨vr, 1 + s₁ + s₂, max m₁ m₂, pvr, .matchNil hev1 hev2, by omega, by omega, hcvr⟩
+          have ⟨hs, hmx⟩ := credit_branch_bounds mode (pv_e := 0) hp (Nat.le_add_left p₂ 0)
+            (le_max_left Kn Kc) (le_max_left cn cc) (le_max_left kn kc)
+            (Nat.le_trans (Nat.le_add_right s₁ _) hs1) hm1 hs2 hm2
+          exact ⟨vr, 1 + s₁ + s₂, max m₁ m₂, pvr, .matchNil hev1 hev2, hs, hmx, hcvr⟩
       | cons b bs =>
           have hcrC : EnvCredit mode M Φ (.diamond :: .bool b :: .word bs :: ρ)
               (.affine .diamond :: .affine .bool :: .affine .word :: Γ₂) (0 + (0 + (0 + p₂))) :=
@@ -1249,14 +1314,11 @@ theorem lfpl_credit_bound {mode : LFPLMode} {Γ : Ctx} {e : LFPLTerm} {T : LFPLT
               (.affine .diamond :: .affine .bool :: .affine .word :: Γ₂) ≤ M := by
             simp only [envCells, valCells, List.length_cons] at hcells1 ⊢; omega
           obtain ⟨vr, s₂, m₂, pvr, hev2, hs2, hm2, hcvr⟩ := hbc M Φ _ _ hcrC hmC
-          have hK : Ke * Φ + Kc * Φ ≤ K * Φ := by
-            dsimp only [K]; rw [Nat.add_mul]
-            exact Nat.add_le_add_left (Nat.mul_le_mul_right Φ (le_max_right _ _)) _
-          have hC : 1 + ce * modeGrowth mode M ke + cc * modeGrowth mode M kc ≤
-              c * modeGrowth mode M k := by
-            dsimp only [c]; rw [Nat.add_mul, Nat.add_mul, Nat.one_mul]
-            have := Nat.mul_le_mul_right (modeGrowth mode M k) (le_max_right cn cc); omega
-          exact ⟨vr, 1 + s₁ + s₂, max m₁ m₂, pvr, .matchCons hev1 hev2, by omega, by omega, hcvr⟩
+          have ⟨hs, hmx⟩ := credit_branch_bounds mode (pv_e := 0) hp
+            (Nat.le_of_eq (by simp only [Nat.zero_add]))
+            (le_max_right Kn Kc) (le_max_right cn cc) (le_max_right kn kc)
+            (Nat.le_trans (Nat.le_add_right s₁ _) hs1) hm1 hs2 hm2
+          exact ⟨vr, 1 + s₁ + s₂, max m₁ m₂, pvr, .matchCons hev1 hev2, hs, hmx, hcvr⟩
   | @foldWord Γ_f _ _ _ _ eStep C hfo hsp hw hn hs ihw ihn ihs =>
       obtain ⟨Kw, cw, kw, hbw⟩ := ihw
       obtain ⟨Kn, cn, kn, hbn⟩ := ihn
@@ -1273,40 +1335,10 @@ theorem lfpl_credit_bound {mode : LFPLMode} {Γ : Ctx} {e : LFPLTerm} {T : LFPLT
       have hcw_cells := (lfpl_diamond_conservation (evalLFPLMax_to_evalLFPL hevw) hw hwt1).2
       have ⟨hv0_t, hcn_cells⟩ := lfpl_diamond_conservation (evalLFPLMax_to_evalLFPL hevn) hn hwt2
       simp only [valCells] at hcw_cells
-      have hcr_sc := envCredit_scalarOnly 0 hcr
       have ⟨hwt_sc, hsc_z⟩ := envTyped_scalarOnly (envCredit_to_envTyped hcr)
-      have hfold : ∀ us : Word, us.length + valCells v₀ ≤ M →
-          ∃ v s₃ m₃, EvalFoldMax ρ eStep us v₀ v s₃ m₃ ∧
-            ValTyped mode v C ∧ valCells v ≤ us.length + valCells v₀ ∧
-            s₃ ≤ us.length * (1 + cs * modeGrowth mode M ks) ∧
-            m₃ ≤ max (encValP v₀).length (cs * modeGrowth mode M ks) := by
-        intro us
-        induction us with
-        | nil =>
-            intro _
-            exact ⟨v₀, 0, (encValP v₀).length, .nil, hv0_t, by omega, Nat.zero_le _, le_max_left _ _⟩
-        | cons b bs ih =>
-            intro hus
-            obtain ⟨acc, sa, ma, hevf, hacc_t, hacc_c, hsa, hma⟩ :=
-              ih (by simp only [List.length_cons] at hus; omega)
-            have hcd_st : Credit mode M .diamond .diamond 0 := rfl
-            have hcb_st : Credit mode M .bool (.bool b) 0 := ⟨b, rfl⟩
-            have hcr_st : EnvCredit mode M 0 (.diamond :: .bool b :: acc :: ρ)
-                (.affine .diamond :: .affine .bool :: .affine C :: scalarOnly Γ_f) 0 :=
-              .consAffine hcd_st
-                (.consAffine hcb_st (.consAffine (credit_of_firstOrder hfo hacc_t) hcr_sc))
-            have hm_st : envCells (.diamond :: .bool b :: acc :: ρ)
-                (.affine .diamond :: .affine .bool :: .affine C :: scalarOnly Γ_f) ≤ M := by
-              simp only [envCells, valCells, hsc_z, List.length_cons] at hus ⊢; omega
-            obtain ⟨v', s_st, m_st, _, hevst, hsst, hmst, _⟩ := hbs M 0 _ 0 hcr_st hm_st
-            have ⟨hv'_t, hv'_c⟩ := lfpl_diamond_conservation (evalLFPLMax_to_evalLFPL hevst) hs
-              (.consAffine .diamond (.consAffine (.bool b) (.consAffine hacc_t hwt_sc)))
-            simp only [envCells, valCells, hsc_z, Nat.add_zero] at hv'_c
-            simp only [Nat.zero_add, Nat.mul_zero] at hsst hmst
-            refine ⟨v', 1 + sa + s_st, max ma m_st, .cons hevf hevst, hv'_t,
-              by simp only [List.length_cons]; omega, ?_, by omega⟩
-            simp only [List.length_cons, Nat.add_mul, Nat.one_mul]; omega
-      obtain ⟨vr, s₃, m₃, hevf, hvr_t, _, hs₃, hm₃⟩ := hfold ws (by omega)
+      obtain ⟨vr, s₃, m₃, hevf, hvr_t, _, hs₃, hm₃⟩ :=
+        credit_foldWord_loop hfo hs hbs (envCredit_scalarOnly 0 hcr) hwt_sc hsc_z hv0_t ws
+          (by omega)
       have h1k := modeGrowth_pos mode M k
       have hMk : M + 1 ≤ modeGrowth mode M k :=
         le_trans (modeGrowth_ge_succ mode M) (modeGrowth_mono mode M (k' := k) (le_max_left 1 _))
@@ -1360,9 +1392,9 @@ theorem lfpl_credit_bound {mode : LFPLMode} {Γ : Ctx} {e : LFPLTerm} {T : LFPLT
       have hcw_cells := (lfpl_diamond_conservation (evalLFPLMax_to_evalLFPL hevw) hw
         (envCredit_to_envTyped hcr)).2
       simp only [valCells] at hcw_cells
-      have hcr_sc := envCredit_scalarOnly 0 hcr
       have ⟨hwt_sc, hsc_z⟩ := envTyped_scalarOnly (envCredit_to_envTyped hcr)
-      obtain ⟨v₀, s₂, m₂, p₀, hevn, hsn, hmn, hcv0⟩ := hbn M 0 ρ 0 hcr_sc (by omega)
+      obtain ⟨v₀, s₂, m₂, p₀, hevn, hsn, hmn, hcv0⟩ :=
+        hbn M 0 ρ 0 (envCredit_scalarOnly 0 hcr) (by omega)
       have ⟨_, hv0_z⟩ := lfpl_diamond_conservation (evalLFPLMax_to_evalLFPL hevn) hn hwt_sc
       rw [hsc_z] at hv0_z
       have hv0_eq0 : valCells v₀ = 0 := Nat.eq_zero_of_le_zero hv0_z
@@ -1379,58 +1411,23 @@ theorem lfpl_credit_bound {mode : LFPLMode} {Γ : Ctx} {e : LFPLTerm} {T : LFPLT
         have := Nat.mul_le_mul_left cs
           (modeGrowth_mono .higherOrder M (k' := k0) (le_max_right kn ks))
         dsimp only [B0, C0, modeGrowth] at this ⊢; simp only [Nat.add_mul]; omega
-      have hfold : ∀ us : Word,
-          ∃ v s₃ m₃ pv, EvalFoldMax ρ eStep us v₀ v s₃ m₃ ∧
-            Credit .higherOrder M (.lollipop A B) v pv ∧ valCells v = 0 ∧
-            s₃ + pv ≤ R ^ us.length * B0 ∧ m₃ ≤ R ^ us.length * B0 := by
-        intro us
-        induction us with
-        | nil =>
-            have hv0_sz := encValP_length_le_of_credit hcv0
-            simp only [tyBytes, hv0_eq0, Nat.mul_zero, Nat.zero_add] at hv0_sz
-            exact ⟨v₀, 0, (encValP v₀).length, p₀, .nil, hcv0, hv0_eq0,
-              by simp only [List.length_nil, Nat.pow_zero, Nat.one_mul]; omega,
-              by simp only [List.length_nil, Nat.pow_zero, Nat.one_mul]; omega⟩
-        | cons b bs ih =>
-            obtain ⟨acc, sa, ma, p_acc, hevf, hcr_acc, hacc_z, hsa, hma⟩ := ih
-            have hcb_st : Credit .higherOrder M .bool (.bool b) 0 := ⟨b, rfl⟩
-            have hcr_st : EnvCredit .higherOrder M p_acc (.diamond :: .bool b :: acc :: ρ)
-                (.dead :: .affine .bool :: .pureFun A B :: scalarOnly Γ_ho) 0 :=
-              .consDead (.consAffine hcb_st
-                (.consPureFun hA hB hcr_acc hacc_z (envCredit_scalarOnly p_acc hcr)))
-            have hm_st : envCells (.diamond :: .bool b :: acc :: ρ)
-                (.dead :: .affine .bool :: .pureFun A B :: scalarOnly Γ_ho) ≤ M := by
-              simp only [envCells, valCells, hacc_z, hsc_z]; omega
-            obtain ⟨v', s_st, m_st, pv', hevst, hsst, hmst, hcv'⟩ := hbs M p_acc _ 0 hcr_st hm_st
-            have ⟨_, hv'_c⟩ := lfpl_diamond_conservation (evalLFPLMax_to_evalLFPL hevst) hs
-              (.consDead (.consAffine (.bool b) (.consPureFun hA hB (credit_valTyped hcr_acc)
-                hacc_z hwt_sc)))
-            simp only [envCells, valCells, hacc_z, hsc_z] at hv'_c
-            have hv'_z : valCells v' = 0 := Nat.eq_zero_of_le_zero hv'_c
-            simp only [Nat.zero_add, modeGrowth] at hsst hmst
-            have hRpos : 1 ≤ R ^ bs.length := Nat.one_le_pow bs.length R (by dsimp only [R]; omega)
-            have hstep_eq : R ^ (b :: bs).length * B0 = (Ks + 3) * (R ^ bs.length * B0) := by
-              simp only [List.length_cons, Nat.pow_succ, R]; ac_rfl
-            have hmul1 : Ks * p_acc ≤ Ks * (R ^ bs.length * B0) :=
-              Nat.mul_le_mul_left Ks (by omega)
-            have hB0_le : B0 ≤ R ^ bs.length * B0 := Nat.le_mul_of_pos_left B0 hRpos
-            refine ⟨v', 1 + sa + s_st, max ma m_st, pv', .cons hevf hevst, hcv', hv'_z, ?_, ?_⟩
-            · rw [hstep_eq, Nat.add_mul]; omega
-            · rw [hstep_eq, Nat.add_mul]; omega
-      obtain ⟨vr, s₃, m₃, pvr, hevf, hcvr, _, hs₃, hm₃⟩ := hfold ws
+      obtain ⟨vr, s₃, m₃, pvr, hevf, hcvr, _, hs₃, hm₃⟩ :=
+        credit_foldWordHO_loop hA hB hs hbs (fun p => envCredit_scalarOnly p hcr) hwt_sc hsc_z
+          hB0_pos hB0_s hcv0 hv0_eq0 (by omega) ws
       have hR_pow : R ^ ws.length ≤ 2 ^ (R * (M + 1)) := by
         have h1 : R ^ ws.length ≤ (2 ^ R) ^ ws.length := Nat.pow_le_pow_left (nat_le_two_pow R) _
         rw [← Nat.pow_mul] at h1
         exact le_trans h1 (Nat.pow_le_pow_right (by decide) (Nat.mul_le_mul_left R (by omega)))
-      have hfold_exp : R ^ ws.length * B0 ≤ C0 * 2 ^ (k * (M + 1)) := by
-        have h1 : R ^ ws.length * B0 ≤ 2 ^ (R * (M + 1)) * (C0 * 2 ^ (k0 * (M + 1))) :=
+      have hfold_exp : (Ks + 3) ^ ws.length * B0 ≤ C0 * 2 ^ (k * (M + 1)) := by
+        have h1 : (Ks + 3) ^ ws.length * B0 ≤ 2 ^ (R * (M + 1)) * (C0 * 2 ^ (k0 * (M + 1))) :=
           Nat.mul_le_mul_right B0 hR_pow
         have heq : 2 ^ (R * (M + 1)) * (C0 * 2 ^ (k0 * (M + 1))) =
             C0 * 2 ^ ((R + k0) * (M + 1)) := by
           rw [Nat.mul_left_comm, ← Nat.pow_add, ← Nat.add_mul]
         have h2 := Nat.mul_le_mul_left C0
           (modeGrowth_mono .higherOrder M (k' := k) (le_max_right kw (R + k0)))
-        simp only [modeGrowth] at h2; omega
+        simp only [modeGrowth] at h2
+        exact Nat.le_trans h1 (heq ▸ h2)
       have h1k := exp2_pos (k * (M + 1))
       have hkw := Nat.mul_le_mul_left cw
         (modeGrowth_mono .higherOrder M (k' := k) (le_max_left kw (R + k0)))
@@ -1467,24 +1464,15 @@ theorem lfpl_credit_bound {mode : LFPLMode} {Γ : Ctx} {e : LFPLTerm} {T : LFPLT
   | letIn hsp he _ ihe ihb =>
       obtain ⟨K1, c1, k1, hb1⟩ := ihe
       obtain ⟨K2, c2, k2, hb2⟩ := ihb
-      let K := K1 + K2
-      let c := 1 + c1 + c2
-      let k := max k1 k2
-      refine ⟨K, c, k, fun M Φ ρ pEnv hcr hm => ?_⟩
+      refine ⟨K1 + K2, 1 + c1 + c2, max k1 k2, fun M Φ ρ pEnv hcr hm => ?_⟩
       obtain ⟨p₁, p₂, hp, hcr1, hcr2⟩ := envCredit_split hsp hcr
       obtain ⟨hwt1, _, hcm⟩ := envCells_split hsp (envCredit_to_envTyped hcr)
       obtain ⟨v₁, s₁, m₁, pv₁, hev1, hs1, hm1, hcv1⟩ := hb1 M Φ ρ p₁ hcr1 (by omega)
       have hcells1 := (lfpl_diamond_conservation (evalLFPLMax_to_evalLFPL hev1) he hwt1).2
       obtain ⟨vr, s₂, m₂, pvr, hev2, hs2, hm2, hcvr⟩ :=
         hb2 M Φ (v₁ :: ρ) (pv₁ + p₂) (.consAffine hcv1 hcr2) (by simp only [envCells]; omega)
-      have h1k := modeGrowth_pos mode M k
-      have hk1 := Nat.mul_le_mul_left c1 (modeGrowth_mono mode M (k' := k) (le_max_left k1 k2))
-      have hk2 := Nat.mul_le_mul_left c2 (modeGrowth_mono mode M (k' := k) (le_max_right k1 k2))
-      have hK : K1 * Φ + K2 * Φ = K * Φ := (Nat.add_mul K1 K2 Φ).symm
-      have hC : 1 + c1 * modeGrowth mode M k1 + c2 * modeGrowth mode M k2 ≤
-          c * modeGrowth mode M k := by
-        dsimp only [c]; simp only [Nat.add_mul, Nat.one_mul]; omega
-      exact ⟨vr, 1 + s₁ + s₂, max m₁ m₂, pvr, .letIn hev1 hev2, by omega, by omega, hcvr⟩
+      have ⟨hs, hmx⟩ := credit_branch_bounds mode hp le_rfl le_rfl le_rfl le_rfl hs1 hm1 hs2 hm2
+      exact ⟨vr, 1 + s₁ + s₂, max m₁ m₂, pvr, .letIn hev1 hev2, hs, hmx, hcvr⟩
   | @lam _ Γ' cap A B body hcap hb ihb =>
       obtain ⟨Kb, cb, kb, hbb⟩ := ihb
       let K := max (ctxPureCount Γ') Kb
@@ -1696,12 +1684,15 @@ private theorem foldl_splitPTreeStep_done (u : Word) :
       xs.foldl (fun a b => splitPTreeStep b a u) (pairWord [] body) = pairWord [] body
   | [], _ => rfl
   | _ :: xs, body => by
-      simp only [List.foldl_cons, splitPTreeStep, fstWord_pairWord, sndWord_pairWord,
+      simp only [List.foldl_cons, splitPTreeStep, fstWord_pairWord,
         List.isEmpty_nil, ↓reduceIte]
       exact foldl_splitPTreeStep_done u xs body
 
 private theorem isPTree_len_ge6 {t : Word} (ht : IsPTree t) : 6 ≤ t.length := by
   cases ht <;> simp only [op6, List.length_append, List.length_cons, List.length_nil] <;> omega
+
+private theorem isPTree_len_mod6 {t : Word} (ht : IsPTree t) : t.length % 6 = 0 := by
+  induction ht <;> simp only [op6, List.length_append, List.length_cons, List.length_nil] at * <;> omega
 
 private theorem foldl_splitPTreeStep_tree {t : Word} (ht : IsPTree t) :
     ∀ (u rest need out xs : Word), t.length ≤ xs.length →
@@ -1714,7 +1705,7 @@ private theorem foldl_splitPTreeStep_tree {t : Word} (ht : IsPTree t) :
       cases xs with
       | nil => simp only [op6, List.length_cons, List.length_nil] at hxs; omega
       | cons b bs =>
-          simp only [op6, List.length_cons, List.length_nil, Nat.reduceDiv, List.drop_succ_cons,
+          simp only [op6, List.length_cons, List.length_nil, List.drop_succ_cons,
             List.drop_zero, List.foldl_cons, splitPTreeStep, fstWord_pairWord, sndWord_pairWord,
             List.isEmpty_cons, Bool.false_eq_true, ↓reduceIte, List.cons_append, List.nil_append,
             take6W, drop6W, List.take_succ_cons, List.take_zero, List.drop_succ_cons, List.drop_zero,
@@ -1728,7 +1719,7 @@ private theorem foldl_splitPTreeStep_tree {t : Word} (ht : IsPTree t) :
           have hstep : splitPTreeStep b
               (pairWord (true :: need) (pairWord out ((op6 false true c0 c1 c2 c3 ++ t₁) ++ rest))) u =
               pairWord (true :: need) (pairWord (out ++ op6 false true c0 c1 c2 c3) (t₁ ++ rest)) := by
-            simp only [op6, List.append_assoc, List.cons_append, List.nil_append, splitPTreeStep,
+            simp only [op6, List.cons_append, List.nil_append, splitPTreeStep,
               fstWord_pairWord, sndWord_pairWord, List.isEmpty_cons, Bool.false_eq_true, ↓reduceIte,
               take6W, drop6W, List.take_succ_cons, List.take_zero, List.drop_succ_cons, List.drop_zero,
               List.headD_cons, List.tail_cons]
@@ -1763,12 +1754,7 @@ private theorem foldl_splitPTreeStep_tree {t : Word} (ht : IsPTree t) :
           simp only [List.drop_drop, List.append_assoc]
           have hdiv : (op6 true false c0 c1 c2 c3 ++ (t₁ ++ t₂)).length / 6 =
               1 + (t₁.length / 6 + t₂.length / 6) := by
-            have hd1 : t₁.length % 6 = 0 := by
-              clear * - ht₁; induction ht₁ <;>
-                simp only [op6, List.length_append, List.length_cons, List.length_nil] at * <;> omega
-            have hd2 : t₂.length % 6 = 0 := by
-              clear * - ht₂; induction ht₂ <;>
-                simp only [op6, List.length_append, List.length_cons, List.length_nil] at * <;> omega
+            have hd1 := isPTree_len_mod6 ht₁; have hd2 := isPTree_len_mod6 ht₂
             simp only [op6, List.length_append, List.length_cons, List.length_nil]; omega
           rw [hdiv, Nat.add_comm 1, List.drop_succ_cons]
   | @ternary c0 c1 c2 c3 t₁ t₂ t₃ ht₁ ht₂ ht₃ ih1 ih2 ih3 =>
@@ -1801,15 +1787,7 @@ private theorem foldl_splitPTreeStep_tree {t : Word} (ht : IsPTree t) :
           simp only [List.drop_drop, List.append_assoc]
           have hdiv : (op6 true true c0 c1 c2 c3 ++ (t₁ ++ (t₂ ++ t₃))).length / 6 =
               1 + (t₁.length / 6 + t₂.length / 6 + t₃.length / 6) := by
-            have hd1 : t₁.length % 6 = 0 := by
-              clear * - ht₁; induction ht₁ <;>
-                simp only [op6, List.length_append, List.length_cons, List.length_nil] at * <;> omega
-            have hd2 : t₂.length % 6 = 0 := by
-              clear * - ht₂; induction ht₂ <;>
-                simp only [op6, List.length_append, List.length_cons, List.length_nil] at * <;> omega
-            have hd3 : t₃.length % 6 = 0 := by
-              clear * - ht₃; induction ht₃ <;>
-                simp only [op6, List.length_append, List.length_cons, List.length_nil] at * <;> omega
+            have hd1 := isPTree_len_mod6 ht₁; have hd2 := isPTree_len_mod6 ht₂; have hd3 := isPTree_len_mod6 ht₃
             simp only [op6, List.length_append, List.length_cons, List.length_nil]; omega
           rw [hdiv, Nat.add_comm 1, List.drop_succ_cons]
 
@@ -2089,7 +2067,7 @@ theorem core_decWordP : CorePolyTimeFn decWordP := by
                 simp only [take6W, tagWConsT, op6, List.length_take, List.length_cons,
                   List.length_nil] at this; omega
               refine ⟨drop6W rem, out ++ [true],
-                by simp only [Bool.false_eq_true, ↓reduceIte, ite_true], ?_⟩
+                by simp only [Bool.false_eq_true, ↓reduceIte], ?_⟩
               simp only [drop6W, List.length_drop, List.length_append, List.length_singleton]; omega
           | false =>
               exact ⟨rem, out, by simp only [Bool.false_eq_true, ↓reduceIte], hlen⟩)
@@ -2147,9 +2125,8 @@ theorem nthEnvP_enc (i : Nat) (env : List LFPLVal) :
                 have hst : nthEnvPStep c
                     (pairWord (encWordP (List.replicate (k + 1) true)) (encEnvP [])) u =
                     pairWord (encWordP (List.replicate k true)) [] := by
-                  simp only [nthEnvPStep, fstWord_pairWord, sndWord_pairWord, hdrop_i.1, hdrop_i.2,
-                    beq_self_eq_true, ↓reduceIte, encEnvP, take6W, tagENil, tagECons, op6,
-                    List.take_succ_cons, List.take_zero]
+                  simp only [nthEnvPStep, fstWord_pairWord, sndWord_pairWord, hdrop_i.2,
+                    encEnvP, take6W, tagENil, tagECons, op6, List.take_succ_cons, List.take_zero]
                   rfl
                 rw [hst]
                 have hnil_run : ∀ (m : Nat) (zs : Word), m ≤ zs.length →
@@ -2186,7 +2163,7 @@ theorem nthEnvP_enc (i : Nat) (env : List LFPLVal) :
                     simp only [encEnvP, tagECons, op6, take6W, List.cons_append, List.nil_append,
                       List.take_succ_cons, List.take_zero]
                   have hde : drop6W (encEnvP (v :: vs)) = encValP v ++ encEnvP vs := by
-                    simp only [encEnvP, tagECons, op6, drop6W, List.append_assoc, List.cons_append,
+                    simp only [encEnvP, tagECons, op6, drop6W, List.cons_append,
                       List.nil_append, List.drop_succ_cons, List.drop_zero]
                   simp only [nthEnvPStep, fstWord_pairWord, sndWord_pairWord, hdrop_i.1, hdrop_i.2,
                     hte, hde, beq_self_eq_true, ↓reduceIte, sndP_append (isPTree_encValP v)]
@@ -2206,7 +2183,7 @@ theorem nthEnvP_enc (i : Nat) (env : List LFPLVal) :
           List.take_succ_cons, List.take_zero]
       have hde : drop6W (encEnvP (env[i] :: env.drop (i + 1))) =
           encValP env[i] ++ encEnvP (env.drop (i + 1)) := by
-        simp only [encEnvP, tagECons, op6, drop6W, List.append_assoc, List.cons_append,
+        simp only [encEnvP, tagECons, op6, drop6W, List.cons_append,
           List.nil_append, List.drop_succ_cons, List.drop_zero]
       simp only [hte, hde, beq_self_eq_true, ↓reduceIte, fstP_append (isPTree_encValP env[i])]
   | false =>
@@ -2339,7 +2316,7 @@ theorem maskEnvP_enc (env : List LFPLVal) (cap : List Bool) :
                   simp only [encEnvP, tagECons, op6, take6W, List.cons_append, List.nil_append,
                     List.take_succ_cons, List.take_zero]
                 have hde : drop6W (encEnvP (v :: vs)) = encValP v ++ encEnvP vs := by
-                  simp only [encEnvP, tagECons, op6, drop6W, List.append_assoc, List.cons_append,
+                  simp only [encEnvP, tagECons, op6, drop6W, List.cons_append,
                     List.nil_append, List.drop_succ_cons, List.drop_zero]
                 rw [List.foldl_cons]
                 cases b with
@@ -2434,11 +2411,11 @@ theorem core_maskEnvP : CorePolyTimeFn (fun z => maskEnvP (fstWord z) (sndWord z
                     simp only [take6W, tagWConsF, op6, List.length_take, List.length_cons,
                       List.length_nil] at this; omega
                   refine ⟨drop6W cR, sndP (drop6W eR), out ++ tagECons ++ tagVUnit,
-                    by simp only [Bool.false_eq_true, ↓reduceIte, ite_true], ?_⟩
+                    by simp only [Bool.false_eq_true, ↓reduceIte], ?_⟩
                   simp only [drop6W, tagECons, tagVUnit, op6, List.length_drop, List.length_append,
                     List.length_cons, List.length_nil]; omega
               | false =>
-                  exact ⟨cR, eR, out, by simp only [Bool.false_eq_true, ↓reduceIte, ite_true], hlen⟩)
+                  exact ⟨cR, eR, out, by simp only [Bool.false_eq_true, ↓reduceIte], hlen⟩)
   exact (core_append (core_snd_of (core_snd_of hloop)) (core_const tagENil)).of_eq fun z => by
     unfold maskEnvP
     have hfold_eq : ∀ (xs acc u₁ u₂ : Word),
@@ -2474,7 +2451,7 @@ private theorem take6W_tag {tg : Word} (htg : tg.length = 6) (rest : Word) :
 private theorem drop6W_tag {tg : Word} (htg : tg.length = 6) (rest : Word) :
     drop6W (tg ++ rest) = rest := by
   simp only [drop6W, List.drop_append_of_le_length (Nat.le_of_eq htg.symm),
-    List.drop_of_length_le (Nat.le_of_eq htg), List.nil_append, htg, Nat.sub_self, List.drop_zero]
+    List.drop_of_length_le (Nat.le_of_eq htg), List.nil_append]
 
 private theorem c1P_tag {tg t₁ : Word} (htg : tg.length = 6) (h1 : IsPTree t₁) (rest : Word) :
     c1P (tg ++ t₁ ++ rest) = t₁ := by
@@ -2667,473 +2644,242 @@ private theorem encValP_not_isEmpty (v : LFPLVal) : (encValP v).isEmpty = false 
   | nil => rw [hv] at h; simp at h
   | cons _ _ => rfl
 
+private theorem pt2_fields (tg : Word) (htg : tg.length = 6) {t₁ t₂ : Word} (h1 : IsPTree t₁)
+    (h2 : IsPTree t₂) :
+    take6W (tg ++ t₁ ++ t₂) = tg ∧ c1P (tg ++ t₁ ++ t₂) = t₁ ∧ c2P (tg ++ t₁ ++ t₂) = t₂ :=
+  ⟨by rw [List.append_assoc, take6W_tag htg], c1P_tag htg h1 t₂,
+    by simpa only [List.append_nil] using c2P_tag htg h1 h2 []⟩
+
+private theorem pt3_fields (tg : Word) (htg : tg.length = 6) {t₁ t₂ t₃ : Word} (h1 : IsPTree t₁)
+    (h2 : IsPTree t₂) (h3 : IsPTree t₃) :
+    take6W (tg ++ t₁ ++ t₂ ++ t₃) = tg ∧ c1P (tg ++ t₁ ++ t₂ ++ t₃) = t₁ ∧
+      c2P (tg ++ t₁ ++ t₂ ++ t₃) = t₂ ∧ c3P (tg ++ t₁ ++ t₂ ++ t₃) = t₃ :=
+  ⟨by simp only [List.append_assoc, take6W_tag htg],
+    by simpa only [List.append_assoc] using c1P_tag htg h1 (t₂ ++ t₃),
+    c2P_tag htg h1 h2 t₃, by simpa only [List.append_nil] using c3P_tag htg h1 h2 h3 []⟩
+
+private theorem cekStepW_eval (e : LFPLTerm) (env : List LFPLVal) (k : List CEKFrame) :
+    cekStepW (encCEKP (.eval e env k)) =
+      match cekStep (.eval e env k) with
+      | none => encCEKP (.eval e env k)
+      | some st' => encCEKP st' := by
+  obtain ⟨htS, h1S, h2S, h3S⟩ :=
+    pt3_fields tagSEval rfl (isPTree_encTermP e) (isPTree_encEnvP env) (isPTree_encKP k)
+  simp only [cekStepW, encCEKP, htS, h1S, h2S, h3S, beq_self_eq_true, ↓reduceIte]
+  cases e with
+  | var i =>
+      simp only [cekStepEval1W, encTermP, tagTVar, take6W_op6, drop6W_op6, beq_self_eq_true,
+        ↓reduceIte, nthEnvP_enc, cekStep]
+      cases env[i]? with
+      | none => rfl
+      | some v => simp only [encValP_not_isEmpty, Bool.false_eq_true, ↓reduceIte, Option.map_some]
+  | unit => rfl
+  | bLit b => cases b <;> rfl
+  | ifB c t f =>
+      obtain ⟨ht, h1, h2, h3⟩ :=
+        pt3_fields tagTIfB rfl (isPTree_encTermP c) (isPTree_encTermP t) (isPTree_encTermP f)
+      simp only [cekStepEval1W, encTermP, ht, h1, h2, h3, cekStep, encKP, encFrameP]; rfl
+  | pair e₁ e₂ =>
+      obtain ⟨ht, h1, h2⟩ := pt2_fields tagTPair rfl (isPTree_encTermP e₁) (isPTree_encTermP e₂)
+      simp only [cekStepEval1W, encTermP, ht, h1, h2, cekStep, encKP, encFrameP]; rfl
+  | letPair e b =>
+      obtain ⟨ht, h1, h2⟩ := pt2_fields tagTLetPair rfl (isPTree_encTermP e) (isPTree_encTermP b)
+      simp only [cekStepEval1W, encTermP, ht, h1, h2, cekStep, encKP, encFrameP]; rfl
+  | inl e =>
+      simp only [cekStepEval1W, encTermP, tagTInl, take6W_op6, drop6W_op6, cekStep, encKP,
+        encFrameP]; rfl
+  | inr e =>
+      simp only [cekStepEval1W, encTermP, tagTInr, take6W_op6, drop6W_op6, cekStep, encKP,
+        encFrameP]; rfl
+  | caseSum e l r =>
+      obtain ⟨ht, h1, h2, h3⟩ :=
+        pt3_fields tagTCaseSum rfl (isPTree_encTermP e) (isPTree_encTermP l) (isPTree_encTermP r)
+      simp only [cekStepEval1W, cekStepEval2W, encTermP, ht, h1, h2, h3, cekStep, encKP,
+        encFrameP]; rfl
+  | nil => rfl
+  | cons d b tl =>
+      obtain ⟨ht, h1, h2, h3⟩ :=
+        pt3_fields tagTCons rfl (isPTree_encTermP d) (isPTree_encTermP b) (isPTree_encTermP tl)
+      simp only [cekStepEval1W, cekStepEval2W, encTermP, ht, h1, h2, h3, cekStep, encKP,
+        encFrameP]; rfl
+  | matchWord e n c =>
+      obtain ⟨ht, h1, h2, h3⟩ :=
+        pt3_fields tagTMatchWord rfl (isPTree_encTermP e) (isPTree_encTermP n) (isPTree_encTermP c)
+      simp only [cekStepEval1W, cekStepEval2W, encTermP, ht, h1, h2, h3, cekStep, encKP,
+        encFrameP]; rfl
+  | foldWord w n s =>
+      obtain ⟨ht, h1, h2, h3⟩ :=
+        pt3_fields tagTFoldWord rfl (isPTree_encTermP w) (isPTree_encTermP n) (isPTree_encTermP s)
+      simp only [cekStepEval1W, cekStepEval2W, encTermP, ht, h1, h2, h3, cekStep, encKP,
+        encFrameP]; rfl
+  | dupScalar e =>
+      simp only [cekStepEval1W, cekStepEval2W, encTermP, tagTDup, take6W_op6, drop6W_op6,
+        cekStep, encKP, encFrameP]; rfl
+  | letIn e b =>
+      obtain ⟨ht, h1, h2⟩ := pt2_fields tagTLetIn rfl (isPTree_encTermP e) (isPTree_encTermP b)
+      simp only [cekStepEval1W, cekStepEval2W, encTermP, ht, h1, h2, cekStep, encKP,
+        encFrameP]; rfl
+  | lam argTy cap b =>
+      obtain ⟨ht, h1, h2⟩ := pt2_fields tagTLam rfl (isPTree_encWordP cap) (isPTree_encTermP b)
+      simp only [cekStepEval1W, cekStepEval2W, encTermP, ht, h1, h2, maskEnvP_enc, cekStep,
+        encValP]; rfl
+  | app fn arg =>
+      obtain ⟨ht, h1, h2⟩ := pt2_fields tagTApp rfl (isPTree_encTermP fn) (isPTree_encTermP arg)
+      simp only [cekStepEval1W, cekStepEval2W, encTermP, ht, h1, h2, cekStep, encKP,
+        encFrameP]; rfl
+
+private theorem cekStepW_apply (k : List CEKFrame) (v : LFPLVal) :
+    cekStepW (encCEKP (.apply k v)) =
+      match cekStep (.apply k v) with
+      | none => encCEKP (.apply k v)
+      | some st' => encCEKP st' := by
+  obtain ⟨htS, h1S, h2S⟩ := pt2_fields tagSApply rfl (isPTree_encKP k) (isPTree_encValP v)
+  have hne_ev : (tagSApply == tagSEval) = false := rfl
+  simp only [cekStepW, encCEKP, htS, h1S, h2S, hne_ev, beq_self_eq_true, Bool.false_eq_true,
+    ↓reduceIte]
+  cases k with
+  | nil => rfl
+  | cons f kTail =>
+      have hk0 : (encKP (f :: kTail) == tagKNil) = false := by
+        simp only [encKP, tagKCons, tagKNil, op6, List.append_assoc, List.cons_append]; rfl
+      rw [hk0]
+      obtain ⟨htK, h1K, h2K⟩ := pt2_fields tagKCons rfl (isPTree_encFrameP f) (isPTree_encKP kTail)
+      simp only [encKP, htK, h1K, h2K, beq_self_eq_true, Bool.false_eq_true, ↓reduceIte]
+      cases f with
+      | ifK t fl env =>
+          obtain ⟨ht, h1, h2, h3⟩ :=
+            pt3_fields tagFIfK rfl (isPTree_encTermP t) (isPTree_encTermP fl) (isPTree_encEnvP env)
+          simp only [cekStepApply1W, encFrameP, ht, h1, h2, h3]
+          cases v with
+          | bool b => cases b <;> rfl
+          | _ => rfl
+      | pairL e₂ env =>
+          obtain ⟨ht, h1, h2⟩ := pt2_fields tagFPairL rfl (isPTree_encTermP e₂) (isPTree_encEnvP env)
+          simp only [cekStepApply1W, encFrameP, ht, h1, h2]; rfl
+      | pairR v₁ =>
+          simp only [cekStepApply1W, encFrameP, tagFPairR, take6W_op6, drop6W_op6, cekStep,
+            encValP]; rfl
+      | letPairK body env =>
+          obtain ⟨ht, h1, h2⟩ := pt2_fields tagFLetPairK rfl (isPTree_encTermP body) (isPTree_encEnvP env)
+          simp only [cekStepApply1W, encFrameP, ht, h1, h2]
+          cases v with
+          | pair v₁ v₂ =>
+              obtain ⟨htv, hv1, hv2⟩ := pt2_fields tagVPair rfl (isPTree_encValP v₁) (isPTree_encValP v₂)
+              simp only [encValP, htv, hv1, hv2]
+              simp only [cekStep, encEnvP, List.append_assoc]; rfl
+          | bool b => cases b <;> rfl
+          | _ => rfl
+      | inlK => simp only [cekStepApply1W, encFrameP, cekStep, encValP]; rfl
+      | inrK => simp only [cekStepApply1W, encFrameP, cekStep, encValP]; rfl
+      | caseSumK l r env =>
+          obtain ⟨ht, h1, h2, h3⟩ :=
+            pt3_fields tagFCaseSumK rfl (isPTree_encTermP l) (isPTree_encTermP r) (isPTree_encEnvP env)
+          simp only [cekStepApply1W, encFrameP, ht, h1, h2, h3]
+          cases v with
+          | inl v₁ =>
+              simp only [encValP, tagVInl, take6W_op6, drop6W_op6, cekStep, encEnvP,
+                List.append_assoc]; rfl
+          | inr v₂ =>
+              simp only [encValP, tagVInr, take6W_op6, drop6W_op6, cekStep, encEnvP,
+                List.append_assoc]; rfl
+          | bool b => cases b <;> rfl
+          | _ => rfl
+      | consD b tl env =>
+          obtain ⟨ht, h1, h2, h3⟩ :=
+            pt3_fields tagFConsD rfl (isPTree_encTermP b) (isPTree_encTermP tl) (isPTree_encEnvP env)
+          simp only [cekStepApply1W, encFrameP, ht, h1, h2, h3]
+          cases v with
+          | diamond => simp only [cekStep, encValP, encKP, encFrameP]; rfl
+          | bool b => cases b <;> rfl
+          | _ => rfl
+      | consB tl env =>
+          obtain ⟨ht, h1, h2⟩ := pt2_fields tagFConsB rfl (isPTree_encTermP tl) (isPTree_encEnvP env)
+          simp only [cekStepApply1W, encFrameP, ht, h1, h2]
+          cases v with
+          | bool b => cases b <;> simp only [cekStep, encValP, encKP, encFrameP] <;> rfl
+          | _ => rfl
+      | consT bit =>
+          cases bit <;>
+          · simp only [cekStepApply1W, cekStepApply2W, encFrameP]
+            cases v with
+            | word ws =>
+                simp only [encValP, tagVWord, take6W_op6, drop6W_op6, cekStep,
+                  encWordP, List.append_assoc]; rfl
+            | bool b => cases b <;> rfl
+            | _ => rfl
+      | matchWordK eN eC env =>
+          obtain ⟨ht, h1, h2, h3⟩ :=
+            pt3_fields tagFMatchWordK rfl (isPTree_encTermP eN) (isPTree_encTermP eC) (isPTree_encEnvP env)
+          simp only [cekStepApply1W, cekStepApply2W, encFrameP, ht, h1, h2, h3]
+          cases v with
+          | word ws =>
+              cases ws with
+              | nil =>
+                  simp only [encValP, tagVWord, take6W_op6, drop6W_op6, encWordP, cekStep]; rfl
+              | cons b bs =>
+                  cases b <;>
+                    simp only [encValP, tagVWord, take6W_op6, drop6W_op6, encWordP, tagWConsF,
+                      tagWConsT, cekStep, encEnvP, List.append_assoc] <;> rfl
+          | bool b => cases b <;> rfl
+          | _ => rfl
+      | foldW eN eS env =>
+          obtain ⟨ht, h1, h2, h3⟩ :=
+            pt3_fields tagFFoldW rfl (isPTree_encTermP eN) (isPTree_encTermP eS) (isPTree_encEnvP env)
+          simp only [cekStepApply1W, cekStepApply2W, encFrameP, ht, h1, h2, h3]
+          cases v with
+          | word ws =>
+              simp only [encValP, tagVWord, take6W_op6, drop6W_op6, cekStep, encKP,
+                encFrameP, List.append_assoc]; rfl
+          | bool b => cases b <;> rfl
+          | _ => rfl
+      | foldUnwind ws eN eS env =>
+          have hpNS : IsPTree (tagPPair ++ encTermP eN ++ encTermP eS) :=
+            .binary _ _ _ _ (isPTree_encTermP eN) (isPTree_encTermP eS)
+          obtain ⟨ht, h1, h2, h3⟩ :=
+            pt3_fields tagFFoldUnwind rfl (isPTree_encWordP ws) hpNS (isPTree_encEnvP env)
+          obtain ⟨_, hp1, hp2⟩ := pt2_fields tagPPair rfl (isPTree_encTermP eN) (isPTree_encTermP eS)
+          simp only [cekStepApply1W, cekStepApply2W, encFrameP, ht, h1, h2, h3, hp1, hp2]
+          cases ws with
+          | nil => simp only [encWordP, cekStep]; rfl
+          | cons b bs =>
+              cases b <;>
+                simp only [encWordP, tagWConsF, tagWConsT, take6W_op6, drop6W_op6, cekStep,
+                  encKP, encFrameP, encValP, List.append_assoc] <;> rfl
+      | foldStep bit eS env =>
+          obtain ⟨ht, h1, h2, h3⟩ :=
+            pt3_fields tagFFoldStep rfl (isPTree_encValP (.bool bit)) (isPTree_encTermP eS) (isPTree_encEnvP env)
+          simp only [cekStepApply1W, cekStepApply2W, encFrameP, ht, h1, h2, h3]
+          simp only [cekStep, encEnvP, encValP, List.append_assoc]; rfl
+      | dupScalarK =>
+          simp only [cekStepApply1W, cekStepApply2W, encFrameP, cekStep, encValP]; rfl
+      | letInK body env =>
+          obtain ⟨ht, h1, h2⟩ := pt2_fields tagFLetInK rfl (isPTree_encTermP body) (isPTree_encEnvP env)
+          simp only [cekStepApply1W, cekStepApply2W, encFrameP, ht, h1, h2]
+          simp only [cekStep, encEnvP, List.append_assoc]; rfl
+      | appFn arg env =>
+          obtain ⟨ht, h1, h2⟩ := pt2_fields tagFAppFn rfl (isPTree_encTermP arg) (isPTree_encEnvP env)
+          simp only [cekStepApply1W, cekStepApply2W, encFrameP, ht, h1, h2]; rfl
+      | appArg vf =>
+          simp only [cekStepApply1W, cekStepApply2W, encFrameP, tagFAppArg, take6W_op6,
+            drop6W_op6]
+          cases vf with
+          | clos cenv body =>
+              obtain ⟨ht, h1, h2⟩ := pt2_fields tagVClos rfl (isPTree_encEnvP cenv) (isPTree_encTermP body)
+              simp only [encValP, ht, h1, h2]
+              simp only [cekStep, encEnvP, List.append_assoc]; rfl
+          | bool b => cases b <;> rfl
+          | _ => rfl
+
 /-- Exact simulation theorem for `cekStepW`: agrees verbatim with `cekStep` on every `encCEKP st`
 (absorbing on terminal states where `cekStep st = none`). -/
 theorem cekStepW_enc (st : CEKState) :
     cekStepW (encCEKP st) =
       match cekStep st with | none => encCEKP st | some st' => encCEKP st' := by
-  have hts : ∀ (a0 a1 c0 c1 c2 c3 : Bool) (t : Word),
-      take6W (op6 a0 a1 c0 c1 c2 c3 ++ t) = op6 a0 a1 c0 c1 c2 c3 := fun _ _ _ _ _ _ _ => rfl
   cases st with
   | done v =>
-      simp only [encCEKP, cekStepW, cekStep, tagSDone, tagSEval, tagSApply, hts]; rfl
-  | eval e env k =>
-      have hst : take6W (encCEKP (.eval e env k)) = tagSEval ∧
-          c1P (encCEKP (.eval e env k)) = encTermP e ∧
-          c2P (encCEKP (.eval e env k)) = encEnvP env ∧
-          c3P (encCEKP (.eval e env k)) = encKP k := by
-        refine ⟨rfl, ?_, ?_, ?_⟩
-        · simpa only [encCEKP, List.append_assoc] using
-            c1P_tag rfl (isPTree_encTermP e) (encEnvP env ++ encKP k)
-        · simpa only [encCEKP, List.append_assoc] using
-            c2P_tag rfl (isPTree_encTermP e) (isPTree_encEnvP env) (encKP k)
-        · simpa only [encCEKP, List.append_nil] using
-            c3P_tag rfl (isPTree_encTermP e) (isPTree_encEnvP env) (isPTree_encKP k) []
-      simp only [cekStepW, hst.1, hst.2.1, hst.2.2.1, hst.2.2.2, beq_self_eq_true, ↓reduceIte]
-      cases e with
-      | var i =>
-          simp only [cekStepEval1W, encTermP, tagTVar, take6W_op6, drop6W_op6, beq_self_eq_true,
-            ↓reduceIte, nthEnvP_enc, cekStep]
-          cases env[i]? with
-          | none => rfl
-          | some v => simp only [encValP_not_isEmpty, Bool.false_eq_true, ↓reduceIte,
-              Option.map_some, encCEKP]
-      | unit => rfl
-      | bLit b => cases b <;> rfl
-      | ifB c t f =>
-          have h1 : c1P (encTermP (.ifB c t f)) = encTermP c := by
-            simpa only [encTermP, List.append_assoc] using
-              c1P_tag rfl (isPTree_encTermP c) (encTermP t ++ encTermP f)
-          have h2 : c2P (encTermP (.ifB c t f)) = encTermP t := by
-            simpa only [encTermP, List.append_assoc] using
-              c2P_tag rfl (isPTree_encTermP c) (isPTree_encTermP t) (encTermP f)
-          have h3 : c3P (encTermP (.ifB c t f)) = encTermP f := by
-            simpa only [encTermP, List.append_nil] using
-              c3P_tag rfl (isPTree_encTermP c) (isPTree_encTermP t) (isPTree_encTermP f) []
-          have ht : take6W (encTermP (.ifB c t f)) = tagTIfB := by
-            simp only [encTermP, List.append_assoc, tagTIfB, take6W_op6]
-          simp only [cekStepEval1W, ht, h1, h2, h3, cekStep, encCEKP, encKP, encFrameP]; rfl
-      | pair e₁ e₂ =>
-          have h1 : c1P (encTermP (.pair e₁ e₂)) = encTermP e₁ := by
-            simpa only [encTermP, List.append_assoc] using
-              c1P_tag rfl (isPTree_encTermP e₁) (encTermP e₂)
-          have h2 : c2P (encTermP (.pair e₁ e₂)) = encTermP e₂ := by
-            simpa only [encTermP, List.append_nil] using
-              c2P_tag rfl (isPTree_encTermP e₁) (isPTree_encTermP e₂) []
-          have ht : take6W (encTermP (.pair e₁ e₂)) = tagTPair := by
-            simp only [encTermP, List.append_assoc, tagTPair, take6W_op6]
-          simp only [cekStepEval1W, ht, h1, h2, cekStep, encCEKP, encKP, encFrameP]; rfl
-      | letPair e b =>
-          have h1 : c1P (encTermP (.letPair e b)) = encTermP e := by
-            simpa only [encTermP, List.append_assoc] using
-              c1P_tag rfl (isPTree_encTermP e) (encTermP b)
-          have h2 : c2P (encTermP (.letPair e b)) = encTermP b := by
-            simpa only [encTermP, List.append_nil] using
-              c2P_tag rfl (isPTree_encTermP e) (isPTree_encTermP b) []
-          have ht : take6W (encTermP (.letPair e b)) = tagTLetPair := by
-            simp only [encTermP, List.append_assoc, tagTLetPair, take6W_op6]
-          simp only [cekStepEval1W, ht, h1, h2, cekStep, encCEKP, encKP, encFrameP]; rfl
-      | inl e =>
-          simp only [cekStepEval1W, encTermP, tagTInl, take6W_op6, drop6W_op6, cekStep, encCEKP,
-            encKP, encFrameP]; rfl
-      | inr e =>
-          simp only [cekStepEval1W, encTermP, tagTInr, take6W_op6, drop6W_op6, cekStep, encCEKP,
-            encKP, encFrameP]; rfl
-      | caseSum e l r =>
-          have h1 : c1P (encTermP (.caseSum e l r)) = encTermP e := by
-            simpa only [encTermP, List.append_assoc] using
-              c1P_tag rfl (isPTree_encTermP e) (encTermP l ++ encTermP r)
-          have h2 : c2P (encTermP (.caseSum e l r)) = encTermP l := by
-            simpa only [encTermP, List.append_assoc] using
-              c2P_tag rfl (isPTree_encTermP e) (isPTree_encTermP l) (encTermP r)
-          have h3 : c3P (encTermP (.caseSum e l r)) = encTermP r := by
-            simpa only [encTermP, List.append_nil] using
-              c3P_tag rfl (isPTree_encTermP e) (isPTree_encTermP l) (isPTree_encTermP r) []
-          have ht : take6W (encTermP (.caseSum e l r)) = tagTCaseSum := by
-            simp only [encTermP, List.append_assoc, tagTCaseSum, take6W_op6]
-          simp only [cekStepEval1W, cekStepEval2W, ht, h1, h2, h3, cekStep, encCEKP, encKP,
-            encFrameP]; rfl
-      | nil => rfl
-      | cons d b tl =>
-          have h1 : c1P (encTermP (.cons d b tl)) = encTermP d := by
-            simpa only [encTermP, List.append_assoc] using
-              c1P_tag rfl (isPTree_encTermP d) (encTermP b ++ encTermP tl)
-          have h2 : c2P (encTermP (.cons d b tl)) = encTermP b := by
-            simpa only [encTermP, List.append_assoc] using
-              c2P_tag rfl (isPTree_encTermP d) (isPTree_encTermP b) (encTermP tl)
-          have h3 : c3P (encTermP (.cons d b tl)) = encTermP tl := by
-            simpa only [encTermP, List.append_nil] using
-              c3P_tag rfl (isPTree_encTermP d) (isPTree_encTermP b) (isPTree_encTermP tl) []
-          have ht : take6W (encTermP (.cons d b tl)) = tagTCons := by
-            simp only [encTermP, List.append_assoc, tagTCons, take6W_op6]
-          simp only [cekStepEval1W, cekStepEval2W, ht, h1, h2, h3, cekStep, encCEKP, encKP,
-            encFrameP]; rfl
-      | matchWord e n c =>
-          have h1 : c1P (encTermP (.matchWord e n c)) = encTermP e := by
-            simpa only [encTermP, List.append_assoc] using
-              c1P_tag rfl (isPTree_encTermP e) (encTermP n ++ encTermP c)
-          have h2 : c2P (encTermP (.matchWord e n c)) = encTermP n := by
-            simpa only [encTermP, List.append_assoc] using
-              c2P_tag rfl (isPTree_encTermP e) (isPTree_encTermP n) (encTermP c)
-          have h3 : c3P (encTermP (.matchWord e n c)) = encTermP c := by
-            simpa only [encTermP, List.append_nil] using
-              c3P_tag rfl (isPTree_encTermP e) (isPTree_encTermP n) (isPTree_encTermP c) []
-          have ht : take6W (encTermP (.matchWord e n c)) = tagTMatchWord := by
-            simp only [encTermP, List.append_assoc, tagTMatchWord, take6W_op6]
-          simp only [cekStepEval1W, cekStepEval2W, ht, h1, h2, h3, cekStep, encCEKP, encKP,
-            encFrameP]; rfl
-      | foldWord w n s =>
-          have h1 : c1P (encTermP (.foldWord w n s)) = encTermP w := by
-            simpa only [encTermP, List.append_assoc] using
-              c1P_tag rfl (isPTree_encTermP w) (encTermP n ++ encTermP s)
-          have h2 : c2P (encTermP (.foldWord w n s)) = encTermP n := by
-            simpa only [encTermP, List.append_assoc] using
-              c2P_tag rfl (isPTree_encTermP w) (isPTree_encTermP n) (encTermP s)
-          have h3 : c3P (encTermP (.foldWord w n s)) = encTermP s := by
-            simpa only [encTermP, List.append_nil] using
-              c3P_tag rfl (isPTree_encTermP w) (isPTree_encTermP n) (isPTree_encTermP s) []
-          have ht : take6W (encTermP (.foldWord w n s)) = tagTFoldWord := by
-            simp only [encTermP, List.append_assoc, tagTFoldWord, take6W_op6]
-          simp only [cekStepEval1W, cekStepEval2W, ht, h1, h2, h3, cekStep, encCEKP, encKP,
-            encFrameP]; rfl
-      | dupScalar e =>
-          simp only [cekStepEval1W, cekStepEval2W, encTermP, tagTDup, take6W_op6, drop6W_op6,
-            cekStep, encCEKP, encKP, encFrameP]; rfl
-      | letIn e b =>
-          have h1 : c1P (encTermP (.letIn e b)) = encTermP e := by
-            simpa only [encTermP, List.append_assoc] using
-              c1P_tag rfl (isPTree_encTermP e) (encTermP b)
-          have h2 : c2P (encTermP (.letIn e b)) = encTermP b := by
-            simpa only [encTermP, List.append_nil] using
-              c2P_tag rfl (isPTree_encTermP e) (isPTree_encTermP b) []
-          have ht : take6W (encTermP (.letIn e b)) = tagTLetIn := by
-            simp only [encTermP, List.append_assoc, tagTLetIn, take6W_op6]
-          simp only [cekStepEval1W, cekStepEval2W, ht, h1, h2, cekStep, encCEKP, encKP,
-            encFrameP]; rfl
-      | lam argTy cap b =>
-          have h1 : c1P (encTermP (.lam argTy cap b)) = encWordP cap := by
-            simpa only [encTermP, List.append_assoc] using
-              c1P_tag rfl (isPTree_encWordP cap) (encTermP b)
-          have h2 : c2P (encTermP (.lam argTy cap b)) = encTermP b := by
-            simpa only [encTermP, List.append_nil] using
-              c2P_tag rfl (isPTree_encWordP cap) (isPTree_encTermP b) []
-          have ht : take6W (encTermP (.lam argTy cap b)) = tagTLam := by
-            simp only [encTermP, List.append_assoc, tagTLam, take6W_op6]
-          simp only [cekStepEval1W, cekStepEval2W, ht, h1, h2, maskEnvP_enc, cekStep, encCEKP,
-            encValP]; rfl
-      | app fn arg =>
-          have h1 : c1P (encTermP (.app fn arg)) = encTermP fn := by
-            simpa only [encTermP, List.append_assoc] using
-              c1P_tag rfl (isPTree_encTermP fn) (encTermP arg)
-          have h2 : c2P (encTermP (.app fn arg)) = encTermP arg := by
-            simpa only [encTermP, List.append_nil] using
-              c2P_tag rfl (isPTree_encTermP fn) (isPTree_encTermP arg) []
-          have ht : take6W (encTermP (.app fn arg)) = tagTApp := by
-            simp only [encTermP, List.append_assoc, tagTApp, take6W_op6]
-          simp only [cekStepEval1W, cekStepEval2W, ht, h1, h2, cekStep, encCEKP, encKP,
-            encFrameP]; rfl
-  | apply k v =>
-      have hst : take6W (encCEKP (.apply k v)) = tagSApply ∧
-          c1P (encCEKP (.apply k v)) = encKP k ∧
-          c2P (encCEKP (.apply k v)) = encValP v := by
-        refine ⟨rfl, ?_, ?_⟩
-        · simpa only [encCEKP, List.append_assoc] using
-            c1P_tag rfl (isPTree_encKP k) (encValP v)
-        · simpa only [encCEKP, List.append_nil] using
-            c2P_tag rfl (isPTree_encKP k) (isPTree_encValP v) []
-      have hne_ev : (tagSApply == tagSEval) = false := rfl
-      simp only [cekStepW, hst.1, hst.2.1, hst.2.2, hne_ev, beq_self_eq_true, Bool.false_eq_true,
-        ↓reduceIte]
-      cases k with
-      | nil => rfl
-      | cons f kTail =>
-          have hk : (encKP (f :: kTail) == tagKNil) = false ∧
-              take6W (encKP (f :: kTail)) = tagKCons ∧
-              c1P (encKP (f :: kTail)) = encFrameP f ∧
-              c2P (encKP (f :: kTail)) = encKP kTail := by
-            refine ⟨?_, ?_, ?_, ?_⟩
-            · simp only [encKP, tagKCons, tagKNil, op6, List.append_assoc, List.cons_append]; rfl
-            · simp only [encKP, List.append_assoc, tagKCons, take6W_op6]
-            · simpa only [encKP, List.append_assoc] using
-                c1P_tag rfl (isPTree_encFrameP f) (encKP kTail)
-            · simpa only [encKP, List.append_nil] using
-                c2P_tag rfl (isPTree_encFrameP f) (isPTree_encKP kTail) []
-          simp only [hk.1, hk.2.1, hk.2.2.1, hk.2.2.2, beq_self_eq_true, Bool.false_eq_true,
-            ↓reduceIte]
-          cases f with
-          | ifK t fl env =>
-              have h1 : c1P (encFrameP (.ifK t fl env)) = encTermP t := by
-                simpa only [encFrameP, List.append_assoc] using
-                  c1P_tag rfl (isPTree_encTermP t) (encTermP fl ++ encEnvP env)
-              have h2 : c2P (encFrameP (.ifK t fl env)) = encTermP fl := by
-                simpa only [encFrameP, List.append_assoc] using
-                  c2P_tag rfl (isPTree_encTermP t) (isPTree_encTermP fl) (encEnvP env)
-              have h3 : c3P (encFrameP (.ifK t fl env)) = encEnvP env := by
-                simpa only [encFrameP, List.append_nil] using
-                  c3P_tag rfl (isPTree_encTermP t) (isPTree_encTermP fl) (isPTree_encEnvP env) []
-              have ht : take6W (encFrameP (.ifK t fl env)) = tagFIfK := by
-                simp only [encFrameP, List.append_assoc, tagFIfK, take6W_op6]
-              simp only [cekStepApply1W, ht, h1, h2, h3]
-              cases v with
-              | bool b => cases b <;> rfl
-              | unit | diamond | word _ | pair _ _ | inl _ | inr _ | clos _ _ =>
-                  simp only [cekStep, encValP, tagVUnit, tagVDiam, tagVWord, tagVPair, tagVInl,
-                    tagVInr, tagVClos, tagVBoolT, tagVBoolF, op6, List.append_assoc,
-                    List.cons_append]; rfl
-          | pairL e₂ env =>
-              have h1 : c1P (encFrameP (.pairL e₂ env)) = encTermP e₂ := by
-                simpa only [encFrameP, List.append_assoc] using
-                  c1P_tag rfl (isPTree_encTermP e₂) (encEnvP env)
-              have h2 : c2P (encFrameP (.pairL e₂ env)) = encEnvP env := by
-                simpa only [encFrameP, List.append_nil] using
-                  c2P_tag rfl (isPTree_encTermP e₂) (isPTree_encEnvP env) []
-              have ht : take6W (encFrameP (.pairL e₂ env)) = tagFPairL := by
-                simp only [encFrameP, List.append_assoc, tagFPairL, take6W_op6]
-              simp only [cekStepApply1W, ht, h1, h2]; rfl
-          | pairR v₁ =>
-              simp only [cekStepApply1W, encFrameP, tagFPairR, take6W_op6, drop6W_op6, cekStep,
-                encCEKP, encValP]; rfl
-          | letPairK body env =>
-              have h1 : c1P (encFrameP (.letPairK body env)) = encTermP body := by
-                simpa only [encFrameP, List.append_assoc] using
-                  c1P_tag rfl (isPTree_encTermP body) (encEnvP env)
-              have h2 : c2P (encFrameP (.letPairK body env)) = encEnvP env := by
-                simpa only [encFrameP, List.append_nil] using
-                  c2P_tag rfl (isPTree_encTermP body) (isPTree_encEnvP env) []
-              have ht : take6W (encFrameP (.letPairK body env)) = tagFLetPairK := by
-                simp only [encFrameP, List.append_assoc, tagFLetPairK, take6W_op6]
-              simp only [cekStepApply1W, ht, h1, h2]
-              cases v with
-              | pair v₁ v₂ =>
-                  have hv1 : c1P (encValP (.pair v₁ v₂)) = encValP v₁ := by
-                    simpa only [encValP, List.append_assoc] using
-                      c1P_tag rfl (isPTree_encValP v₁) (encValP v₂)
-                  have hv2 : c2P (encValP (.pair v₁ v₂)) = encValP v₂ := by
-                    simpa only [encValP, List.append_nil] using
-                      c2P_tag rfl (isPTree_encValP v₁) (isPTree_encValP v₂) []
-                  have htv : take6W (encValP (.pair v₁ v₂)) = tagVPair := by
-                    simp only [encValP, List.append_assoc, tagVPair, take6W_op6]
-                  simp only [htv, hv1, hv2, cekStep, encCEKP, encEnvP, List.append_assoc]; rfl
-              | unit | diamond | word _ | inl _ | inr _ | clos _ _ =>
-                  simp only [cekStep, encValP, tagVUnit, tagVDiam, tagVWord, tagVPair, tagVInl,
-                    tagVInr, tagVClos, op6, List.append_assoc, take6W_op6]; rfl
-              | bool b => cases b <;> rfl
-          | inlK => simp only [cekStepApply1W, encFrameP, cekStep, encCEKP, encValP]; rfl
-          | inrK => simp only [cekStepApply1W, encFrameP, cekStep, encCEKP, encValP]; rfl
-          | caseSumK l r env =>
-              have h1 : c1P (encFrameP (.caseSumK l r env)) = encTermP l := by
-                simpa only [encFrameP, List.append_assoc] using
-                  c1P_tag rfl (isPTree_encTermP l) (encTermP r ++ encEnvP env)
-              have h2 : c2P (encFrameP (.caseSumK l r env)) = encTermP r := by
-                simpa only [encFrameP, List.append_assoc] using
-                  c2P_tag rfl (isPTree_encTermP l) (isPTree_encTermP r) (encEnvP env)
-              have h3 : c3P (encFrameP (.caseSumK l r env)) = encEnvP env := by
-                simpa only [encFrameP, List.append_nil] using
-                  c3P_tag rfl (isPTree_encTermP l) (isPTree_encTermP r) (isPTree_encEnvP env) []
-              have ht : take6W (encFrameP (.caseSumK l r env)) = tagFCaseSumK := by
-                simp only [encFrameP, List.append_assoc, tagFCaseSumK, take6W_op6]
-              simp only [cekStepApply1W, ht, h1, h2, h3]
-              cases v with
-              | inl v₁ =>
-                  simp only [encValP, tagVInl, take6W_op6, drop6W_op6, cekStep, encCEKP, encEnvP,
-                    List.append_assoc]; rfl
-              | inr v₂ =>
-                  simp only [encValP, tagVInr, take6W_op6, drop6W_op6, cekStep, encCEKP, encEnvP,
-                    List.append_assoc]; rfl
-              | unit | diamond | word _ | pair _ _ | clos _ _ =>
-                  simp only [cekStep, encValP, tagVUnit, tagVDiam, tagVWord, tagVPair, tagVClos,
-                    op6, List.append_assoc, take6W_op6]; rfl
-              | bool b => cases b <;> rfl
-          | consD b tl env =>
-              have h1 : c1P (encFrameP (.consD b tl env)) = encTermP b := by
-                simpa only [encFrameP, List.append_assoc] using
-                  c1P_tag rfl (isPTree_encTermP b) (encTermP tl ++ encEnvP env)
-              have h2 : c2P (encFrameP (.consD b tl env)) = encTermP tl := by
-                simpa only [encFrameP, List.append_assoc] using
-                  c2P_tag rfl (isPTree_encTermP b) (isPTree_encTermP tl) (encEnvP env)
-              have h3 : c3P (encFrameP (.consD b tl env)) = encEnvP env := by
-                simpa only [encFrameP, List.append_nil] using
-                  c3P_tag rfl (isPTree_encTermP b) (isPTree_encTermP tl) (isPTree_encEnvP env) []
-              have ht : take6W (encFrameP (.consD b tl env)) = tagFConsD := by
-                simp only [encFrameP, List.append_assoc, tagFConsD, take6W_op6]
-              simp only [cekStepApply1W, ht, h1, h2, h3]
-              cases v with
-              | diamond => simp only [cekStep, encValP, encCEKP, encKP, encFrameP]; rfl
-              | unit | word _ | pair _ _ | inl _ | inr _ | clos _ _ =>
-                  simp only [cekStep, encValP, tagVUnit, tagVDiam, tagVWord, tagVPair, tagVInl,
-                    tagVInr, tagVClos, op6, List.append_assoc, List.cons_append]; rfl
-              | bool c => cases c <;> rfl
-          | consB tl env =>
-              have h1 : c1P (encFrameP (.consB tl env)) = encTermP tl := by
-                simpa only [encFrameP, List.append_assoc] using
-                  c1P_tag rfl (isPTree_encTermP tl) (encEnvP env)
-              have h2 : c2P (encFrameP (.consB tl env)) = encEnvP env := by
-                simpa only [encFrameP, List.append_nil] using
-                  c2P_tag rfl (isPTree_encTermP tl) (isPTree_encEnvP env) []
-              have ht : take6W (encFrameP (.consB tl env)) = tagFConsB := by
-                simp only [encFrameP, List.append_assoc, tagFConsB, take6W_op6]
-              simp only [cekStepApply1W, ht, h1, h2]
-              cases v with
-              | bool b => cases b <;> simp only [cekStep, encValP, encCEKP, encKP, encFrameP] <;> rfl
-              | unit | diamond | word _ | pair _ _ | inl _ | inr _ | clos _ _ =>
-                  simp only [cekStep, encValP, tagVUnit, tagVDiam, tagVWord, tagVPair, tagVInl,
-                    tagVInr, tagVClos, tagVBoolF, tagVBoolT, op6, List.append_assoc,
-                    List.cons_append]; rfl
-          | consT bit =>
-              cases bit with
-              | false =>
-                  simp only [cekStepApply1W, cekStepApply2W, encFrameP]
-                  cases v with
-                  | word ws =>
-                      simp only [encValP, tagVWord, take6W_op6, drop6W_op6, cekStep, encCEKP,
-                        encWordP, List.append_assoc]; rfl
-                  | unit | diamond | pair _ _ | inl _ | inr _ | clos _ _ =>
-                      simp only [cekStep, encValP, tagVUnit, tagVDiam, tagVPair, tagVInl, tagVInr,
-                        tagVClos, op6, List.append_assoc, take6W_op6]; rfl
-                  | bool c => cases c <;> rfl
-              | true =>
-                  simp only [cekStepApply1W, cekStepApply2W, encFrameP]
-                  cases v with
-                  | word ws =>
-                      simp only [encValP, tagVWord, take6W_op6, drop6W_op6, cekStep, encCEKP,
-                        encWordP, List.append_assoc]; rfl
-                  | unit | diamond | pair _ _ | inl _ | inr _ | clos _ _ =>
-                      simp only [cekStep, encValP, tagVUnit, tagVDiam, tagVPair, tagVInl, tagVInr,
-                        tagVClos, op6, List.append_assoc, take6W_op6]; rfl
-                  | bool c => cases c <;> rfl
-          | matchWordK eN eC env =>
-              have h1 : c1P (encFrameP (.matchWordK eN eC env)) = encTermP eN := by
-                simpa only [encFrameP, List.append_assoc] using
-                  c1P_tag rfl (isPTree_encTermP eN) (encTermP eC ++ encEnvP env)
-              have h2 : c2P (encFrameP (.matchWordK eN eC env)) = encTermP eC := by
-                simpa only [encFrameP, List.append_assoc] using
-                  c2P_tag rfl (isPTree_encTermP eN) (isPTree_encTermP eC) (encEnvP env)
-              have h3 : c3P (encFrameP (.matchWordK eN eC env)) = encEnvP env := by
-                simpa only [encFrameP, List.append_nil] using
-                  c3P_tag rfl (isPTree_encTermP eN) (isPTree_encTermP eC) (isPTree_encEnvP env) []
-              have ht : take6W (encFrameP (.matchWordK eN eC env)) = tagFMatchWordK := by
-                simp only [encFrameP, List.append_assoc, tagFMatchWordK, take6W_op6]
-              simp only [cekStepApply1W, cekStepApply2W, ht, h1, h2, h3]
-              cases v with
-              | word ws =>
-                  cases ws with
-                  | nil =>
-                      simp only [encValP, tagVWord, take6W_op6, drop6W_op6, encWordP, cekStep,
-                        encCEKP]; rfl
-                  | cons b bs =>
-                      cases b <;>
-                        simp only [encValP, tagVWord, take6W_op6, drop6W_op6, encWordP, tagWConsF,
-                          tagWConsT, cekStep, encCEKP, encEnvP, List.append_assoc] <;> rfl
-              | unit | diamond | pair _ _ | inl _ | inr _ | clos _ _ =>
-                  simp only [cekStep, encValP, tagVUnit, tagVDiam, tagVPair, tagVInl, tagVInr,
-                    tagVClos, op6, List.append_assoc, take6W_op6]; rfl
-              | bool c => cases c <;> rfl
-          | foldW eN eS env =>
-              have h1 : c1P (encFrameP (.foldW eN eS env)) = encTermP eN := by
-                simpa only [encFrameP, List.append_assoc] using
-                  c1P_tag rfl (isPTree_encTermP eN) (encTermP eS ++ encEnvP env)
-              have h2 : c2P (encFrameP (.foldW eN eS env)) = encTermP eS := by
-                simpa only [encFrameP, List.append_assoc] using
-                  c2P_tag rfl (isPTree_encTermP eN) (isPTree_encTermP eS) (encEnvP env)
-              have h3 : c3P (encFrameP (.foldW eN eS env)) = encEnvP env := by
-                simpa only [encFrameP, List.append_nil] using
-                  c3P_tag rfl (isPTree_encTermP eN) (isPTree_encTermP eS) (isPTree_encEnvP env) []
-              have ht : take6W (encFrameP (.foldW eN eS env)) = tagFFoldW := by
-                simp only [encFrameP, List.append_assoc, tagFFoldW, take6W_op6]
-              simp only [cekStepApply1W, cekStepApply2W, ht, h1, h2, h3]
-              cases v with
-              | word ws =>
-                  simp only [encValP, tagVWord, take6W_op6, drop6W_op6, cekStep, encCEKP, encKP,
-                    encFrameP, List.append_assoc]; rfl
-              | unit | diamond | pair _ _ | inl _ | inr _ | clos _ _ =>
-                  simp only [cekStep, encValP, tagVUnit, tagVDiam, tagVPair, tagVInl, tagVInr,
-                    tagVClos, op6, List.append_assoc, take6W_op6]; rfl
-              | bool c => cases c <;> rfl
-          | foldUnwind ws eN eS env =>
-              have hpNS : IsPTree (tagPPair ++ encTermP eN ++ encTermP eS) :=
-                .binary _ _ _ _ (isPTree_encTermP eN) (isPTree_encTermP eS)
-              have h1 : c1P (encFrameP (.foldUnwind ws eN eS env)) = encWordP ws := by
-                simpa only [encFrameP, List.append_assoc] using
-                  c1P_tag rfl (isPTree_encWordP ws)
-                    ((tagPPair ++ encTermP eN ++ encTermP eS) ++ encEnvP env)
-              have h2 : c2P (encFrameP (.foldUnwind ws eN eS env)) =
-                  tagPPair ++ encTermP eN ++ encTermP eS := by
-                simpa only [encFrameP, List.append_assoc] using
-                  c2P_tag rfl (isPTree_encWordP ws) hpNS (encEnvP env)
-              have h3 : c3P (encFrameP (.foldUnwind ws eN eS env)) = encEnvP env := by
-                simpa only [encFrameP, List.append_nil] using
-                  c3P_tag rfl (isPTree_encWordP ws) hpNS (isPTree_encEnvP env) []
-              have ht : take6W (encFrameP (.foldUnwind ws eN eS env)) = tagFFoldUnwind := by
-                simp only [encFrameP, List.append_assoc, tagFFoldUnwind, take6W_op6]
-              have hp1 : c1P (tagPPair ++ encTermP eN ++ encTermP eS) = encTermP eN := by
-                simpa only [List.append_assoc] using
-                  c1P_tag rfl (isPTree_encTermP eN) (encTermP eS)
-              have hp2 : c2P (tagPPair ++ encTermP eN ++ encTermP eS) = encTermP eS := by
-                simpa only [List.append_nil] using
-                  c2P_tag rfl (isPTree_encTermP eN) (isPTree_encTermP eS) []
-              simp only [cekStepApply1W, cekStepApply2W, ht, h1, h2, h3, hp1, hp2]
-              cases ws with
-              | nil => simp only [encWordP, cekStep, encCEKP]; rfl
-              | cons b bs =>
-                  cases b <;>
-                    simp only [encWordP, tagWConsF, tagWConsT, take6W_op6, drop6W_op6, cekStep,
-                      encCEKP, encKP, encFrameP, encValP, List.append_assoc] <;> rfl
-          | foldStep bit eS env =>
-              have h1 : c1P (encFrameP (.foldStep bit eS env)) = encValP (.bool bit) := by
-                simpa only [encFrameP, List.append_assoc] using
-                  c1P_tag rfl (isPTree_encValP (.bool bit)) (encTermP eS ++ encEnvP env)
-              have h2 : c2P (encFrameP (.foldStep bit eS env)) = encTermP eS := by
-                simpa only [encFrameP, List.append_assoc] using
-                  c2P_tag rfl (isPTree_encValP (.bool bit)) (isPTree_encTermP eS) (encEnvP env)
-              have h3 : c3P (encFrameP (.foldStep bit eS env)) = encEnvP env := by
-                simpa only [encFrameP, List.append_nil] using
-                  c3P_tag rfl (isPTree_encValP (.bool bit)) (isPTree_encTermP eS)
-                    (isPTree_encEnvP env) []
-              have ht : take6W (encFrameP (.foldStep bit eS env)) = tagFFoldStep := by
-                simp only [encFrameP, List.append_assoc, tagFFoldStep, take6W_op6]
-              simp only [cekStepApply1W, cekStepApply2W, ht, h1, h2, h3, cekStep, encCEKP,
-                encEnvP, encValP, List.append_assoc]; rfl
-          | dupScalarK =>
-              simp only [cekStepApply1W, cekStepApply2W, encFrameP, cekStep, encCEKP, encValP]; rfl
-          | letInK body env =>
-              have h1 : c1P (encFrameP (.letInK body env)) = encTermP body := by
-                simpa only [encFrameP, List.append_assoc] using
-                  c1P_tag rfl (isPTree_encTermP body) (encEnvP env)
-              have h2 : c2P (encFrameP (.letInK body env)) = encEnvP env := by
-                simpa only [encFrameP, List.append_nil] using
-                  c2P_tag rfl (isPTree_encTermP body) (isPTree_encEnvP env) []
-              have ht : take6W (encFrameP (.letInK body env)) = tagFLetInK := by
-                simp only [encFrameP, List.append_assoc, tagFLetInK, take6W_op6]
-              simp only [cekStepApply1W, cekStepApply2W, ht, h1, h2, cekStep, encCEKP, encEnvP,
-                List.append_assoc]; rfl
-          | appFn arg env =>
-              have h1 : c1P (encFrameP (.appFn arg env)) = encTermP arg := by
-                simpa only [encFrameP, List.append_assoc] using
-                  c1P_tag rfl (isPTree_encTermP arg) (encEnvP env)
-              have h2 : c2P (encFrameP (.appFn arg env)) = encEnvP env := by
-                simpa only [encFrameP, List.append_nil] using
-                  c2P_tag rfl (isPTree_encTermP arg) (isPTree_encEnvP env) []
-              have ht : take6W (encFrameP (.appFn arg env)) = tagFAppFn := by
-                simp only [encFrameP, List.append_assoc, tagFAppFn, take6W_op6]
-              simp only [cekStepApply1W, cekStepApply2W, ht, h1, h2]; rfl
-          | appArg vf =>
-              simp only [cekStepApply1W, cekStepApply2W, encFrameP, tagFAppArg, take6W_op6,
-                drop6W_op6]
-              cases vf with
-              | clos cenv body =>
-                  have h1 : c1P (encValP (.clos cenv body)) = encEnvP cenv := by
-                    simpa only [encValP, List.append_assoc] using
-                      c1P_tag rfl (isPTree_encEnvP cenv) (encTermP body)
-                  have h2 : c2P (encValP (.clos cenv body)) = encTermP body := by
-                    simpa only [encValP, List.append_nil] using
-                      c2P_tag rfl (isPTree_encEnvP cenv) (isPTree_encTermP body) []
-                  have ht : take6W (encValP (.clos cenv body)) = tagVClos := by
-                    simp only [encValP, List.append_assoc, tagVClos, take6W_op6]
-                  simp only [ht, h1, h2, cekStep, encCEKP, encEnvP, List.append_assoc]; rfl
-              | unit | diamond | word _ | pair _ _ | inl _ | inr _ =>
-                  simp only [cekStep, encValP, tagVUnit, tagVDiam, tagVWord, tagVPair, tagVInl,
-                    tagVInr, op6, List.append_assoc, take6W_op6]; rfl
-              | bool c => cases c <;> rfl
+      simp only [encCEKP, cekStepW, cekStep, tagSDone, tagSEval, tagSApply, take6W_op6]; rfl
+  | eval e env k => exact cekStepW_eval e env k
+  | apply k v => exact cekStepW_apply k v
 
 /-- `cekStepW` lies in `CorePolyTimeFn`. -/
 theorem core_cekStepW : CorePolyTimeFn cekStepW := by

@@ -9,6 +9,8 @@ PNP.AC02FregeWRPBarrierCore
 PNP.AC0FregePHPKEval
 PNP.AC0FregePHPLowerBound
 PNP.AC0FregePHPSwitchingCore
+PNP.AC0FregeTseitinCore
+PNP.AC0FregeTseitinSeparations
 PNP.AC0ParityLowerBound
 PNP.APC1ApproxCountingCore
 PNP.APC1RandomizedComplexity
@@ -328,6 +330,15 @@ PNP.MachineAlgebrizationCore
 PNP.MinskyPartrec
 PNP.ModularBoundedArithCore
 PNP.ModularBoundedArithSeparations
+PNP.ModularFregeCore
+PNP.ModularFregeGridAssembly
+PNP.ModularFregeGridRefutation
+PNP.ModularFregeHierarchy
+PNP.ModularFregeParisWilkie
+PNP.ModularFregeRefutations
+PNP.ModularFregeSeparations
+PNP.ModularFregeTranslation
+PNP.ModularFregeXorFlatCore
 PNP.MonotoneAlgebraicCore
 PNP.MonotoneKWAndRazborovBarrier
 PNP.MovingPacketActions
