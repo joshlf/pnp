@@ -8,7 +8,8 @@ import PNP.AC02FregeWRPBarrier
 /-!
 # Ben-Sasson Constant-Depth `AC⁰`-Frege `Tseitin` Lower Bounds & `AC⁰`-Frege `⊊_p` `AC⁰[2]`-Frege
 
-Formalizes Ben-Sasson (2002, *SICOMP*, "Hard examples for the bounded depth Frege proof system"),
+Formalizes Ben-Sasson (2002, *Comput. Complex.* 11(3–4):109–136,
+"Hard examples for the bounded depth Frege proof system"),
 Maciel–Pitassi (1998), and Krajíček (1995) constant-depth `AC⁰`-Frege lower bounds for bounded-degree
 `Tseitin` contradictions and the resulting unconditional exponential separation between `AC⁰`-Frege
 and `AC⁰[2]`-Frege.

@@ -24,7 +24,8 @@ This module constructs explicit polynomial-size depth-`d` (`1 ≤ d`) `AC⁰[p]`
      `ac0ModPFregeSystem 2 d` (`1 ≤ d`) refutations `benSassonTseitin_ac0ModP2_poly_refutation`.
 
 ## References
-- Ben-Sasson (2002), *Hard Examples for the Bounded Depth Frege Proof System*, *SICOMP* 31(4).
+- Ben-Sasson (2002), *Hard Examples for the Bounded Depth Frege Proof System*,
+  *Comput. Complex.* 11(3–4):109–136.
 - Krajíček (1995), *Bounded Arithmetic, Propositional Logic, and Complexity Theory*, Ch. 12.
 - Prior-art audit: credits `cslib-frontier` (`Logics/Propositional/ParitySystem/Tseitin.lean`,
   `Logics/Propositional/Frege.lean`) and `open-goat/pequalnp-proofs` (`Defs/ProofComplexityLin.lean`)

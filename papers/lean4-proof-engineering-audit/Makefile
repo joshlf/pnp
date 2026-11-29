@@ -9,6 +9,7 @@ $(PAPER).pdf: $(PAPER).tex references.bib
 	bibtex $(PAPER)
 	pdflatex -interaction=nonstopmode -halt-on-error $(PAPER).tex
 	pdflatex -interaction=nonstopmode -halt-on-error $(PAPER).tex
+	pdflatex -interaction=nonstopmode -halt-on-error $(PAPER).tex
 
 clean:
 	rm -f $(PAPER).aux $(PAPER).bbl $(PAPER).blg $(PAPER).log $(PAPER).out $(PAPER).toc $(PAPER).pdf

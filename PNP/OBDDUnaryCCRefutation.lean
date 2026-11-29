@@ -44,6 +44,39 @@ open PNP.OBDDFeasibleInterpolation
 local macro "dcases " h:Lean.binderIdent " : " p:term : tactic =>
   `(tactic| refine if $h : $p then ?_ else ?_)
 
+private theorem le_sq_nat (a : Nat) : a ≤ a ^ 2 := by
+  cases a with
+  | zero => exact Nat.le_refl 0
+  | succ m => rw [Nat.pow_two]; exact Nat.le_mul_of_pos_left _ (Nat.succ_pos m)
+
+private theorem sq_step_54 (a U : Nat) :
+    a ^ 2 * (54 * U) + a * (30 * U) + 24 * U ≤ (a + 1) ^ 2 * (54 * U) := by
+  have h1 : a * (30 * U) ≤ (a + a) * (54 * U) := by
+    rw [Nat.add_mul, ← Nat.two_mul, Nat.mul_left_comm 2 a]
+    exact Nat.mul_le_mul_left a (by rw [← Nat.mul_assoc]; exact Nat.mul_le_mul_right U (by decide))
+  have h3 : (a + 1) ^ 2 = a ^ 2 + (a + a) + 1 := by
+    rw [Nat.pow_two, Nat.add_mul, Nat.mul_add, Nat.mul_one, Nat.one_mul, ← Nat.pow_two]; ac_rfl
+  rw [h3, Nat.add_mul, Nat.add_mul, Nat.one_mul]
+  exact Nat.add_le_add (Nat.add_le_add_left h1 _) (Nat.mul_le_mul_right U (by decide))
+
+private theorem bool_eq_of_2lit {a b : Bool}
+    (h1 : (a == false || b == true) = true) (h2 : (a == true || b == false) = true) :
+    a = b := by
+  cases a <;> cases b <;>
+    first | rfl | exact absurd h1 Bool.false_ne_true | exact absurd h2 Bool.false_ne_true
+
+private theorem bool_false_of_2lit {a : Bool}
+    (h1 : (a == false || a == false) = true) (h2 : (a == true || a == true) = true) :
+    False := by
+  cases a <;> first | exact absurd h1 Bool.false_ne_true | exact absurd h2 Bool.false_ne_true
+
+private theorem pair_conflict_bool (q1 c1 q2 c2 e : Bool)
+    (h1 : (q1 == false || (q2 == false || e == true)) = true)
+    (h2 : (c1 == false || (c2 == false || e == false)) = true) :
+    !(q1 && c1 && (q2 && c2)) = true := by
+  cases q1 <;> cases c1 <;> cases q2 <;> cases c2 <;> try rfl
+  cases e <;> [exact absurd h1 Bool.false_ne_true; exact absurd h2 Bool.false_ne_true]
+
 /-! ## Section 3A: Cyclic-Matching Reordering Separation via Bryant's Cross-Section Bound -/
 
 /-- Left bipartite variable `u_i` (`i < m`) inside `Fin (2 * m)`. -/
@@ -159,12 +192,14 @@ theorem pairedMatchOBDD_spec (m : Nat) (s : Fin m) :
             (List.finRange (2 * m)).take (2 * k') ++
               [⟨2 * k', by omega⟩, ⟨2 * k' + 1, by omega⟩] := by
           have h1 : 2 * (k' + 1) = 2 * k' + 1 + 1 := by omega
-          rw [h1, List.take_succ_eq_append_getElem (by simp; omega),
-            List.take_succ_eq_append_getElem (by simp; omega)]
-          simp [List.append_assoc]
+          rw [h1, List.take_succ_eq_append_getElem (by rw [List.length_finRange]; omega),
+            List.take_succ_eq_append_getElem (by rw [List.length_finRange]; omega)]
+          simp only [List.getElem_finRange, Fin.cast_mk,
+            List.append_assoc, List.cons_append, List.nil_append]
         have htake1 : (List.finRange m).take (k' + 1) =
             (List.finRange m).take k' ++ [⟨k', hk⟩] := by
-          rw [List.take_succ_eq_append_getElem (by simp; omega)]; simp
+          rw [List.take_succ_eq_append_getElem (by rw [List.length_finRange]; omega)]
+          simp only [List.getElem_finRange, Fin.cast_mk]
         rw [htake2, htake1, List.foldl_append, ih (Nat.le_of_lt hk), List.all_append,
           List.all_cons, List.all_nil, Bool.and_true]
         have hev0 : ord ⟨2 * k', by omega⟩ = leftMatchVar m ⟨k', hk⟩ := by
@@ -184,8 +219,8 @@ theorem pairedMatchOBDD_spec (m : Nat) (s : Fin m) :
           cases x (leftMatchVar m ⟨k', hk⟩) <;>
             cases x (rightMatchVar m (mateIdx m s ⟨k', hk⟩)) <;> rfl
   have hfull := hpair m (Nat.le_refl m)
-  rw [List.take_of_length_le (by simp : (List.finRange (2 * m)).length ≤ 2 * m),
-    List.take_of_length_le (by simp : (List.finRange m).length ≤ m)] at hfull
+  rw [List.take_of_length_le (by rw [List.length_finRange]),
+    List.take_of_length_le (by rw [List.length_finRange])] at hfull
   rw [hfull]
   cases (List.finRange m).all (fun i => x (leftMatchVar m i) == x (rightMatchVar m (mateIdx m s i))) <;> rfl
 
@@ -221,8 +256,8 @@ theorem doubleMatchCNF_unsat {m : Nat} (hm : 1 ≤ m) : (doubleMatchCNF m).Unsat
         have h2 : [⟨leftMatchVar m i, true⟩, ⟨rightMatchVar m i, false⟩] ∈ doubleMatchCNF m :=
           List.mem_append_left _ (List.mem_flatMap.mpr ⟨i, List.mem_finRange i, by simp⟩)
         have e1 := hall _ h1; have e2 := hall _ h2
-        simp [Clause.eval, Lit.eval] at e1 e2
-        cases hxL : x (leftMatchVar m i) <;> cases hxR : x (rightMatchVar m i) <;> simp_all
+        simp only [Clause.eval, List.any_cons, List.any_nil, Bool.or_false, Lit.eval] at e1 e2
+        exact bool_eq_of_2lit e1 e2
       have hstep : ∀ (k : Nat) (hk : k < m),
           x (rightMatchVar m ⟨k, hk⟩) = x (rightMatchVar m ⟨0, hm⟩) := by
         intro k; induction k with
@@ -235,9 +270,9 @@ theorem doubleMatchCNF_unsat {m : Nat} (hm : 1 ≤ m) : (doubleMatchCNF m).Unsat
             have h2 : [⟨leftMatchVar m ik, true⟩, ⟨rightMatchVar m ⟨k' + 1, hk⟩, false⟩] ∈ doubleMatchCNF m :=
               List.mem_append_right _ (List.mem_flatMap.mpr ⟨ik, List.mem_finRange ik, by simp [ik, hk]⟩)
             have e1 := hall _ h1; have e2 := hall _ h2
-            simp [Clause.eval, Lit.eval] at e1 e2
-            have heq_step : x (leftMatchVar m ik) = x (rightMatchVar m ⟨k' + 1, hk⟩) := by
-              cases hxL : x (leftMatchVar m ik) <;> cases hxR : x (rightMatchVar m ⟨k' + 1, hk⟩) <;> simp_all
+            simp only [Clause.eval, List.any_cons, List.any_nil, Bool.or_false, Lit.eval] at e1 e2
+            have heq_step : x (leftMatchVar m ik) = x (rightMatchVar m ⟨k' + 1, hk⟩) :=
+              bool_eq_of_2lit e1 e2
             rw [← heq_step, huv ik, ih (Nat.lt_trans (Nat.lt_succ_self _) hk)]
       let ilast : Fin m := ⟨m - 1, by omega⟩
       have hm0 : 0 < m := by omega
@@ -249,9 +284,9 @@ theorem doubleMatchCNF_unsat {m : Nat} (hm : 1 ≤ m) : (doubleMatchCNF m).Unsat
       have n1 := hall _ hneg1; have n2 := hall _ hneg2
       have hsame : x (leftMatchVar m ilast) = x (rightMatchVar m ⟨0, hm0⟩) :=
         (huv ilast).trans (hstep (m - 1) (by omega))
-      simp [Clause.eval, Lit.eval] at n1 n2
+      simp only [Clause.eval, List.any_cons, List.any_nil, Bool.or_false, Lit.eval] at n1 n2
       rw [hsame] at n1 n2
-      cases hx0 : x (rightMatchVar m ⟨0, hm0⟩) <;> simp_all
+      exact bool_false_of_2lit n1 n2
 
 private theorem sq_add_sub_ge_half_mul (m a : Nat) (ha : a ≤ m) :
     (m / 2) * m ≤ a * a + (m - a) * (m - a) := by
@@ -456,10 +491,7 @@ theorem shiftMatch_exp_lower_bound_vs_linear_reorder {m : Nat} (hm : 1 ≤ m)
   obtain ⟨hsw_path, hsw_len⟩ := adjSwapChain_spec π (pairedMatchOrder m s)
   have hsw_le : (adjSwapChain π (pairedMatchOrder m s)).length ≤ 8 * m ^ 2 := by
     have heq8 : 2 * (2 * m) ^ 2 = 8 * m ^ 2 := by
-      simp only [Nat.pow_two]; calc
-        2 * (2 * m * (2 * m)) = 2 * (2 * (m * (2 * m))) := by rw [Nat.mul_assoc 2 m (2 * m)]
-        _ = 2 * (2 * (2 * (m * m))) := by rw [Nat.mul_left_comm m 2 m]
-        _ = 8 * (m * m) := by simp [← Nat.mul_assoc]
+      rw [Nat.pow_two, Nat.pow_two, show (8 : Nat) = 2 * (2 * 2) from rfl]; ac_rfl
     exact heq8 ▸ hsw_len
   refine ⟨s, fun D hord hev => ?_, hp_ord, hp_sz, hp_ev, hsw_le, hsw_path⟩
   let k := m / 2
@@ -1903,6 +1935,14 @@ private theorem getOpt_append_sub {α : Type} {xs ys : List α} {i : Nat}
     (hi : xs.length ≤ i) : getOpt (xs ++ ys) i = getOpt ys (i - xs.length) := by
   dsimp only [getOpt]; exact List.getElem?_append_right hi
 
+private theorem axiomClause_isValid {N : Nat} {ord : Equiv.Perm (Fin N)} {F : CNF N}
+    {derived : List (OBDD N)} {cl : Clause N} (hmem : cl ∈ F) :
+    (OBDDConjStep.axiomClause cl (clauseOBDD ord cl)).isValid ord F derived = true := by
+  simp only [OBDDConjStep.isValid, Bool.and_eq_true, decide_eq_true_eq]
+  refine ⟨⟨hmem, wellOrdered_clauseOBDD ord cl⟩, ?_⟩
+  rw [(obddImplies_iff (wellOrdered_clauseOBDD ord cl) (wellOrdered_clauseOBDD ord cl)).2]
+  exact fun _ h => h
+
 /-- Constructive `OBDD(∧)` derivation builder accumulating lines on top of `unaryCCSplitCNF` under
 `vertexOrder n k hk`. -/
 private def buildCntLevelChain {n k : Nat} (hk : 2 ≤ k) (c : Nat) (hc : c < k)
@@ -1974,14 +2014,8 @@ private def buildCntLevelChain {n k : Nat} (hk : 2 ≤ k) (c : Nat) (hc : c < k)
         dsimp only [List.nil_append, ext2, obddConjStepsValid, Bool.and_true]
         simp only [Bool.and_eq_true, and_true]
         refine ⟨?_, ⟨?_, ⟨?_, ⟨?_, ?_⟩⟩⟩⟩
-        · simp only [s0, OBDDConjStep.isValid, Bool.and_eq_true, decide_eq_true_eq]
-          refine ⟨⟨mem_cntInvStep1 uFin ⟨c, hc⟩, wellOrdered_clauseOBDD ord cl1⟩, ?_⟩
-          rw [(obddImplies_iff (wellOrdered_clauseOBDD ord cl1) (wellOrdered_clauseOBDD ord cl1)).2]
-          exact fun _ h => h
-        · simp only [s1, OBDDConjStep.isValid, Bool.and_eq_true, decide_eq_true_eq]
-          refine ⟨⟨mem_cntInvStep2 uFin ⟨c, hc⟩, wellOrdered_clauseOBDD ord cl2⟩, ?_⟩
-          rw [(obddImplies_iff (wellOrdered_clauseOBDD ord cl2) (wellOrdered_clauseOBDD ord cl2)).2]
-          exact fun _ h => h
+        · exact axiomClause_isValid (mem_cntInvStep1 uFin ⟨c, hc⟩)
+        · exact axiomClause_isValid (mem_cntInvStep2 uFin ⟨c, hc⟩)
         · simp only [s2, OBDDConjStep.isValid]
           have ha1 : getOpt (cur1.map OBDDConjStep.obdd ++ [s0.obdd] ++ [s1.obdd])
               (idx1 ⟨m', by omega⟩) = some dPrev :=
@@ -2057,10 +2091,10 @@ private def buildCntLevelChain {n k : Nat} (hk : 2 ≤ k) (c : Nat) (hc : c < k)
         have hU_sq : U1 ≤ U1 ^ 2 := by rw [Nat.pow_two]; exact Nat.le_mul_of_pos_left U1 hU1
         have hsc1 : dc1.size = U1 * 2 := clauseOBDD_size ord cl1
         have hsc2 : dc2.size = U1 * 2 := clauseOBDD_size ord cl2
-        have hsm1 : dMid1.size ≤ U1 ^ 2 * (16 * (k + 1)) :=
-          Nat.le_of_eq (by rw [hm1.2.1, spPrev.2.1, hsc1]; ring)
-        have hsm2 : dMid2.size ≤ U1 ^ 2 * (16 * (k + 1)) :=
-          Nat.le_of_eq (by rw [hm2.2.1, spDrop.2.1, hsc2]; ring)
+        have hsm1 : dMid1.size ≤ U1 ^ 2 * (16 * (k + 1)) := Nat.le_of_eq
+          (by rw [hm1.2.1, spPrev.2.1, hsc1, Nat.pow_two, show (16 : Nat) = 8 * 2 from rfl]; ac_rfl)
+        have hsm2 : dMid2.size ≤ U1 ^ 2 * (16 * (k + 1)) := Nat.le_of_eq
+          (by rw [hm2.2.1, spDrop.2.1, hsc2, Nat.pow_two, show (16 : Nat) = 8 * 2 from rfl]; ac_rfl)
         have hso : dOut.size ≤ U1 ^ 2 * (8 * (k + 1)) := by
           rw [spOut.2.1]; exact Nat.mul_le_mul_right _ hU_sq
         have hsc1' : dc1.size ≤ U1 ^ 2 * (2 * (k + 1)) := by
@@ -2080,7 +2114,9 @@ private def buildCntLevelChain {n k : Nat} (hk : 2 ≤ k) (c : Nat) (hc : c < k)
           calc dc1.size + dc2.size + dMid1.size + dMid2.size + dOut.size
               ≤ U1 ^ 2 * (2 * (k + 1)) + U1 ^ 2 * (2 * (k + 1)) + U1 ^ 2 * (16 * (k + 1)) +
                   U1 ^ 2 * (16 * (k + 1)) + U1 ^ 2 * (8 * (k + 1)) := by omega
-            _ = U1 ^ 2 * (44 * (k + 1)) := by ring
+            _ = U1 ^ 2 * (44 * (k + 1)) := by
+                rw [← Nat.mul_add, ← Nat.mul_add, ← Nat.mul_add, ← Nat.mul_add,
+                  ← Nat.add_mul, ← Nat.add_mul, ← Nat.add_mul, ← Nat.add_mul]
         simp only [Nat.zero_add]
         exact hsum_le
       refine ⟨ext1 ++ ext2,
@@ -2207,11 +2243,7 @@ private def buildCntZeroRow {n k : Nat} (hk : 2 ≤ k) (m_u : Nat) (hm : m_u ≤
   let dGoal := clauseOBDD ord clGoal
   let sGoal : OBDDConjStep (unaryCCTotalVars n k) := .axiomClause clGoal dGoal
   have hsGoal_ok : obddConjStepsValid ord (unaryCCSplitCNF n k).toCNF [] [sGoal] = true := by
-    simp only [obddConjStepsValid, sGoal, OBDDConjStep.isValid, Bool.and_true, Bool.and_eq_true,
-      decide_eq_true_eq]
-    refine ⟨⟨mem_goalCnt n k, wellOrdered_clauseOBDD ord clGoal⟩, ?_⟩
-    rw [(obddImplies_iff (wellOrdered_clauseOBDD ord clGoal) (wellOrdered_clauseOBDD ord clGoal)).2]
-    exact fun _ h => h
+    simp only [obddConjStepsValid, sGoal, Bool.and_true]; exact axiomClause_isValid (mem_goalCnt n k)
   induction m_u with
   | zero =>
       let d0 := @cntInvOBDD n k hk 0 0
@@ -2229,15 +2261,15 @@ private def buildCntZeroRow {n k : Nat} (hk : 2 ≤ k) (m_u : Nat) (hm : m_u ≤
               (sp0.2.2 x).mpr (fun _ => Nat.zero_le _)⟩
       · dsimp only [List.foldl_cons, List.foldl_nil, sGoal, s0, OBDDConjStep.obdd]
         rw [Nat.zero_add, clauseOBDD_size ord clGoal, sp0.2.1]
-        have : (0 + 2) * (8 * (unaryCCTotalVars n k + 1) * (k + 1)) =
-            16 * (unaryCCTotalVars n k + 1) * (k + 1) := by ring
-        rw [this]
-        have hposU : 1 ≤ unaryCCTotalVars n k + 1 := by omega
+        have h16 : (0 + 2) * (8 * (unaryCCTotalVars n k + 1) * (k + 1)) =
+            16 * (unaryCCTotalVars n k + 1) * (k + 1) := by
+          rw [Nat.zero_add, show (16 : Nat) = 2 * 8 from rfl]; ac_rfl
+        rw [h16]
         calc (unaryCCTotalVars n k + 1) * 2 + (unaryCCTotalVars n k + 1) * (8 * (k + 1))
             ≤ (unaryCCTotalVars n k + 1) * (8 * (k + 1)) +
-                (unaryCCTotalVars n k + 1) * (8 * (k + 1)) := by
-              gcongr; omega
-          _ = 16 * (unaryCCTotalVars n k + 1) * (k + 1) := by ring
+                (unaryCCTotalVars n k + 1) * (8 * (k + 1)) := by gcongr; omega
+          _ = 16 * (unaryCCTotalVars n k + 1) * (k + 1) := by
+              rw [← Nat.two_mul, show (16 : Nat) = 2 * 8 from rfl]; ac_rfl
       · have hu0 : u.val = 0 := by omega
         simp [hu0, getOpt, s0, OBDDConjStep.obdd, d0]
   | succ m' ih =>
@@ -2268,8 +2300,10 @@ private def buildCntZeroRow {n k : Nat} (hk : 2 ≤ k) (m_u : Nat) (hm : m_u ≤
                 (unaryCCTotalVars n k + 1) * (8 * (k + 1))
               ≤ (m' + 2) * (8 * (unaryCCTotalVars n k + 1) * (k + 1)) +
                   8 * (unaryCCTotalVars n k + 1) * (k + 1) := by
-                apply Nat.add_le_add hsz1; exact Nat.le_of_eq (by ring)
-            _ = (m' + 1 + 2) * (8 * (unaryCCTotalVars n k + 1) * (k + 1)) := by ring
+                apply Nat.add_le_add hsz1
+                exact Nat.le_of_eq (by rw [← Nat.mul_assoc, Nat.mul_comm _ 8])
+            _ = (m' + 1 + 2) * (8 * (unaryCCTotalVars n k + 1) * (k + 1)) := by
+                rw [Nat.add_right_comm m' 1 2, Nat.succ_mul (m' + 2)]
         simpa [sNew, OBDDConjStep.obdd] using hsum_new
       · rw [List.map_append]; exact getOpt_append_left hg0
       · dcases hlt : u.val ≤ m'
@@ -2315,10 +2349,7 @@ private def buildCntBaseCol {n k : Nat} (hk : 2 ≤ k) (c : Nat) (hc : c ≤ k)
       · rw [← List.append_assoc, obddConjStepsValid_append, hv1, Bool.true_and]
         simp only [List.nil_append, ext2, obddConjStepsValid, Bool.and_true, Bool.and_eq_true]
         refine ⟨?_, ?_⟩
-        · simp only [s0, OBDDConjStep.isValid, Bool.and_eq_true, decide_eq_true_eq]
-          refine ⟨⟨mem_baseCnt cFin, wellOrdered_clauseOBDD ord cl⟩, ?_⟩
-          rw [(obddImplies_iff (wellOrdered_clauseOBDD ord cl) (wellOrdered_clauseOBDD ord cl)).2]
-          exact fun _ h => h
+        · exact axiomClause_isValid (mem_baseCnt cFin)
         · simp only [s1, OBDDConjStep.isValid]
           have ha : getOpt (cur1.map OBDDConjStep.obdd ++ [s0.obdd]) L = some dc := by
             rw [getOpt_append_sub (by simp [L]), show (cur1.map OBDDConjStep.obdd).length = L by simp [L],
@@ -2343,12 +2374,13 @@ private def buildCntBaseCol {n k : Nat} (hk : 2 ≤ k) (c : Nat) (hc : c ≤ k)
           calc (unaryCCTotalVars n k + 1) * 2 + (unaryCCTotalVars n k + 1) * (8 * (k + 1))
               ≤ (unaryCCTotalVars n k + 1) * (2 * (k + 1)) +
                   (unaryCCTotalVars n k + 1) * (8 * (k + 1)) := by gcongr; omega
-            _ = 10 * (unaryCCTotalVars n k + 1) * (k + 1) := by ring
+            _ = 10 * (unaryCCTotalVars n k + 1) * (k + 1) := by
+                rw [← Nat.mul_add, ← Nat.add_mul, ← Nat.mul_assoc, Nat.mul_comm _ (2 + 8)]
         calc ext1.foldl (fun acc s => acc + s.obdd.size) 0 +
               ext2.foldl (fun acc s => acc + s.obdd.size) 0
             ≤ c' * (10 * (unaryCCTotalVars n k + 1) * (k + 1)) +
                 10 * (unaryCCTotalVars n k + 1) * (k + 1) := Nat.add_le_add hsz1 hext2
-          _ = (c' + 1) * (10 * (unaryCCTotalVars n k + 1) * (k + 1)) := by ring
+          _ = (c' + 1) * (10 * (unaryCCTotalVars n k + 1) * (k + 1)) := (Nat.succ_mul c' _).symm
       · dcases hlt : r.val + 1 ≤ c'
         · simp only [hlt, ↓reduceIte]
           rw [← List.append_assoc, List.map_append]
@@ -2396,7 +2428,8 @@ private def buildCntFullGrid {n k : Nat} (hk : 2 ≤ k)
             ext2.foldl (fun acc s => acc + s.obdd.size) 0
           ≤ c' * (n * (44 * (unaryCCTotalVars n k + 1) ^ 2 * (k + 1))) +
               n * (44 * (unaryCCTotalVars n k + 1) ^ 2 * (k + 1)) := Nat.add_le_add hsz1 hsz2
-        _ = (c' + 1) * (n * (44 * (unaryCCTotalVars n k + 1) ^ 2 * (k + 1))) := by ring
+        _ = (c' + 1) * (n * (44 * (unaryCCTotalVars n k + 1) ^ 2 * (k + 1))) :=
+            (Nat.succ_mul c' _).symm
 
 private def qCount_subproof {n k : Nat} (hk : 2 ≤ k) :
     ConjSubproof (vertexOrder n k hk) (unaryCCSplitCNF n k).toCNF (qCountOBDD hk) :=
@@ -2404,27 +2437,13 @@ private def qCount_subproof {n k : Nat} (hk : 2 ≤ k) :
   let clGoal : Clause (unaryCCTotalVars n k) :=
     [⟨uVarCnt n k ⟨n, Nat.lt_succ_self n⟩ ⟨k, Nat.lt_succ_self k⟩, true⟩]
   let dQ := @qCountOBDD n k hk
-  let sLast : OBDDConjStep (unaryCCTotalVars n k) :=
-    .conjImplies ((buildCntFullGrid hk
-      ((buildCntZeroRow hk n (Nat.le_refl n)).1 ++
-        (buildCntBaseCol hk k (Nat.le_refl k) (buildCntZeroRow hk n (Nat.le_refl n)).1
-          (buildCntZeroRow hk n (Nat.le_refl n)).2.2.2.1).1)
-      (buildCntBaseCol hk k (Nat.le_refl k) (buildCntZeroRow hk n (Nat.le_refl n)).1
-        (buildCntZeroRow hk n (Nat.le_refl n)).2.2.2.1).2.2.1
-      (buildCntZeroRow hk n (Nat.le_refl n)).2.1
-      (fun u => by
-        rw [List.map_append]
-        exact getOpt_append_left ((buildCntZeroRow hk n (Nat.le_refl n)).2.2.2.2.2.2 u))
-      (buildCntBaseCol hk k (Nat.le_refl k) (buildCntZeroRow hk n (Nat.le_refl n)).1
-        (buildCntZeroRow hk n (Nat.le_refl n)).2.2.2.1).2.1
-      (buildCntBaseCol hk k (Nat.le_refl k) (buildCntZeroRow hk n (Nat.le_refl n)).1
-        (buildCntZeroRow hk n (Nat.le_refl n)).2.2.2.1).2.2.2.2
-      k (Nat.le_refl k)).2.1 ⟨n, Nat.lt_succ_self n⟩) 0 dQ
   let rZ := buildCntZeroRow hk n (Nat.le_refl n)
   let rB := buildCntBaseCol hk k (Nat.le_refl k) rZ.1 rZ.2.2.2.1
   let rG := buildCntFullGrid hk (rZ.1 ++ rB.1) rB.2.2.1 rZ.2.1
     (fun u => by rw [List.map_append]; exact getOpt_append_left (rZ.2.2.2.2.2.2 u))
     rB.2.1 rB.2.2.2.2 k (Nat.le_refl k)
+  let sLast : OBDDConjStep (unaryCCTotalVars n k) :=
+    .conjImplies (rG.2.1 ⟨n, Nat.lt_succ_self n⟩) 0 dQ
   let cur := rZ.1 ++ rB.1 ++ rG.1
   { steps := cur ++ [sLast]
     nonempty := by simp
@@ -2466,56 +2485,44 @@ private theorem qCount_subproof_size {n k : Nat} (hk : 2 ≤ k) :
       (OBDDConjStep.conjImplies i j D).obdd = D := fun _ _ _ => rfl
   simp only [List.foldl_cons, List.foldl_nil, hlast, Nat.zero_add,
     (qCountOBDD_spec (n := n) hk).2.1]
-  have hrZ := (buildCntZeroRow hk n (Nat.le_refl n)).2.2.2.2.1
-  have hrB := (buildCntBaseCol hk k (Nat.le_refl k) (buildCntZeroRow hk n (Nat.le_refl n)).1
-    (buildCntZeroRow hk n (Nat.le_refl n)).2.2.2.1).2.2.2.1
-  have hrG := (buildCntFullGrid hk
-    ((buildCntZeroRow hk n (Nat.le_refl n)).1 ++
-      (buildCntBaseCol hk k (Nat.le_refl k) (buildCntZeroRow hk n (Nat.le_refl n)).1
-        (buildCntZeroRow hk n (Nat.le_refl n)).2.2.2.1).1)
-    (buildCntBaseCol hk k (Nat.le_refl k) (buildCntZeroRow hk n (Nat.le_refl n)).1
-      (buildCntZeroRow hk n (Nat.le_refl n)).2.2.2.1).2.2.1
-    (buildCntZeroRow hk n (Nat.le_refl n)).2.1
-    (fun u => by rw [List.map_append]; exact getOpt_append_left ((buildCntZeroRow hk n (Nat.le_refl n)).2.2.2.2.2.2 u))
-    (buildCntBaseCol hk k (Nat.le_refl k) (buildCntZeroRow hk n (Nat.le_refl n)).1
-      (buildCntZeroRow hk n (Nat.le_refl n)).2.2.2.1).2.1
-    (buildCntBaseCol hk k (Nat.le_refl k) (buildCntZeroRow hk n (Nat.le_refl n)).1
-      (buildCntZeroRow hk n (Nat.le_refl n)).2.2.2.1).2.2.2.2
-    k (Nat.le_refl k)).2.2.2.1
   set U1 := unaryCCTotalVars n k + 1
-  have hU1 : 1 ≤ U1 := by omega
-  have hU_sq : U1 ≤ U1 ^ 2 := by rw [Nat.pow_two]; exact Nat.le_mul_of_pos_left U1 hU1
+  let rZ := buildCntZeroRow hk n (Nat.le_refl n)
+  let rB := buildCntBaseCol hk k (Nat.le_refl k) rZ.1 rZ.2.2.2.1
+  let rG := buildCntFullGrid hk (rZ.1 ++ rB.1) rB.2.2.1 rZ.2.1
+    (fun u => by rw [List.map_append]; exact getOpt_append_left (rZ.2.2.2.2.2.2 u))
+    rB.2.1 rB.2.2.2.2 k (Nat.le_refl k)
+  have hU_sq : U1 ≤ U1 ^ 2 := le_sq_nat U1
+  have hk_sq : k + 1 ≤ (k + 1) ^ 2 := le_sq_nat (k + 1)
   have hZ_bound : (n + 2) * (8 * (unaryCCTotalVars n k + 1) * (k + 1)) ≤
       16 * (n + 1) * (k + 1) ^ 2 * U1 ^ 2 := by
     calc (n + 2) * (8 * (unaryCCTotalVars n k + 1) * (k + 1))
         = (n + 2) * (8 * U1 * (k + 1)) := rfl
       _ ≤ (2 * (n + 1)) * (8 * U1 ^ 2 * (k + 1)) := by gcongr; omega
-      _ = 16 * (n + 1) * (k + 1) * U1 ^ 2 := by ring
-      _ ≤ 16 * (n + 1) * (k + 1) ^ 2 * U1 ^ 2 := by gcongr; nlinarith
-  have hZ'' := le_trans hrZ hZ_bound
+      _ = 16 * (n + 1) * (k + 1) * U1 ^ 2 := by rw [show (16 : Nat) = 2 * 8 from rfl]; ac_rfl
+      _ ≤ 16 * (n + 1) * (k + 1) ^ 2 * U1 ^ 2 := by gcongr
   have hB_bound : k * (10 * (unaryCCTotalVars n k + 1) * (k + 1)) ≤
       10 * (n + 1) * (k + 1) ^ 2 * U1 ^ 2 := by
     calc k * (10 * (unaryCCTotalVars n k + 1) * (k + 1))
         = k * (10 * U1 * (k + 1)) := rfl
       _ ≤ (k + 1) * (10 * U1 ^ 2 * (k + 1)) := by gcongr; omega
-      _ = 10 * (k + 1) ^ 2 * U1 ^ 2 := by ring
-      _ ≤ 10 * (n + 1) * (k + 1) ^ 2 * U1 ^ 2 := by gcongr; nlinarith
-  have hB'' := le_trans hrB hB_bound
+      _ = 10 * 1 * (k + 1) ^ 2 * U1 ^ 2 := by rw [Nat.pow_two (k + 1), Nat.mul_one]; ac_rfl
+      _ ≤ 10 * (n + 1) * (k + 1) ^ 2 * U1 ^ 2 := by gcongr; exact Nat.succ_pos n
   have hG_bound : k * (n * (44 * (unaryCCTotalVars n k + 1) ^ 2 * (k + 1))) ≤
       44 * (n + 1) * (k + 1) ^ 2 * U1 ^ 2 := by
     calc k * (n * (44 * (unaryCCTotalVars n k + 1) ^ 2 * (k + 1)))
         = k * (n * (44 * U1 ^ 2 * (k + 1))) := rfl
       _ ≤ (k + 1) * ((n + 1) * (44 * U1 ^ 2 * (k + 1))) := by gcongr <;> omega
-      _ = 44 * (n + 1) * (k + 1) ^ 2 * U1 ^ 2 := by ring
-  have hG'' := le_trans hrG hG_bound
+      _ = 44 * (n + 1) * (k + 1) ^ 2 * U1 ^ 2 := by rw [Nat.pow_two (k + 1)]; ac_rfl
   have hU' : (unaryCCTotalVars n k + 1) * (8 * (k + 1)) ≤ 8 * (n + 1) * (k + 1) ^ 2 * U1 ^ 2 := by
     calc U1 * (8 * (k + 1)) ≤ U1 ^ 2 * (8 * (k + 1)) := Nat.mul_le_mul_right _ hU_sq
-      _ = 8 * 1 * (k + 1) * U1 ^ 2 := by ring
-      _ ≤ 8 * (n + 1) * (k + 1) ^ 2 * U1 ^ 2 := by gcongr <;> nlinarith
-  have h78 := Nat.add_le_add (Nat.add_le_add (Nat.add_le_add hZ'' hB'') hG'') hU'
+      _ = 8 * 1 * (k + 1) * U1 ^ 2 := by rw [Nat.mul_one]; ac_rfl
+      _ ≤ 8 * (n + 1) * (k + 1) ^ 2 * U1 ^ 2 := by gcongr; exact Nat.succ_pos n
+  have h78 := Nat.add_le_add (Nat.add_le_add (Nat.add_le_add (le_trans rZ.2.2.2.2.1 hZ_bound)
+    (le_trans rB.2.2.2.1 hB_bound)) (le_trans rG.2.2.2.1 hG_bound)) hU'
+  dsimp only [rZ, rB, rG] at h78
   have hcoeff : 16 * (n + 1) * (k + 1) ^ 2 * U1 ^ 2 + 10 * (n + 1) * (k + 1) ^ 2 * U1 ^ 2 +
       44 * (n + 1) * (k + 1) ^ 2 * U1 ^ 2 + 8 * (n + 1) * (k + 1) ^ 2 * U1 ^ 2 =
-      78 * (n + 1) * (k + 1) ^ 2 * U1 ^ 2 := by ring
+      78 * (n + 1) * (k + 1) ^ 2 * U1 ^ 2 := by simp only [← Nat.add_mul]
   exact le_trans (h78.trans_eq hcoeff) (by gcongr; omega)
 
 private def goalTautSubproof {n k : Nat} (hk : 2 ≤ k) {D : OBDD (unaryCCTotalVars n k)}
@@ -2572,17 +2579,15 @@ private def pairConflict_subproof {n k : Nat} (hk : 2 ≤ k) {u v : Fin n} (huv 
     have he2 : clC.eval x = true := by rwa [← evalOBDD_clauseOBDD]
     rw [(pairConflictOBDD_spec hk u v r).2.2 x]
     simp only [clE, clC, Clause.eval, List.any_cons, List.any_nil, Bool.or_false, Lit.eval] at he1 he2
-    cases hq1 : x (uVarQ n k u) <;> cases hc1 : x (uVarCol n k u r) <;>
-      cases hq2 : x (uVarQ n k v) <;> cases hc2 : x (uVarCol n k v r) <;>
-      cases he : x (uVarEdge n k u v) <;> simp_all
+    exact pair_conflict_bool _ _ _ _ _ he1 he2
 
 private theorem pairConflict_subproof_size {n k : Nat} (hk : 2 ≤ k) {u v : Fin n}
     (huv : u.val < v.val) (r : Fin (k - 1)) :
     (pairConflict_subproof hk huv r).totalSize = 6 * (unaryCCTotalVars n k + 1) := by
   dsimp only [pairConflict_subproof]
   rw [ConjSubproof.combine_size, ConjSubproof.ofAxiom_size, ConjSubproof.ofAxiom_size,
-    clauseOBDD_size, clauseOBDD_size, (pairConflictOBDD_spec hk u v r).2.1]
-  ring
+    clauseOBDD_size, clauseOBDD_size, (pairConflictOBDD_spec hk u v r).2.1,
+    ← Nat.mul_add, ← Nat.mul_add, Nat.mul_comm _ 6]
 
 private def forbidPrefixOBDD {n k : Nat} (hk : 2 ≤ k) (r : Fin (k - 1)) (v : Fin n) (m' : Nat) :
     OBDD (unaryCCTotalVars n k) :=
@@ -2797,7 +2802,7 @@ private theorem forbidPrefix_subproof_size {n k : Nat} (hk : 2 ≤ k) (r : Fin (
             have := Nat.add_le_add_right hsub (6 * (unaryCCTotalVars n k + 1) +
               (unaryCCTotalVars n k + 1) * 24)
             omega
-        _ = (m'' + 1 + 1) * (30 * (unaryCCTotalVars n k + 1)) := by ring
+        _ = (m'' + 1 + 1) * (30 * (unaryCCTotalVars n k + 1)) := (Nat.succ_mul (m'' + 1) _).symm
 
 private def atMostOnePrefixOBDD {n k : Nat} (hk : 2 ≤ k) (r : Fin (k - 1)) (m : Nat) :
     OBDD (unaryCCTotalVars n k) :=
@@ -2909,16 +2914,14 @@ private theorem singleColorAtMostOnce_subproof_size {n k : Nat} (hk : 2 ≤ k) (
       rw [ConjSubproof.combine_size, (atMostOnePrefixOBDD_spec hk r (m' + 1)).2.1]
       have h1 := ih (by omega)
       have h2 := forbidPrefix_subproof_size hk r ⟨m', hm⟩ m' (Nat.le_refl m')
-      have h24 : (unaryCCTotalVars n k + 1) * 24 = 24 * (unaryCCTotalVars n k + 1) := by ring
-      rw [h24]
+      rw [Nat.mul_comm (unaryCCTotalVars n k + 1) 24]
       calc (singleColorAtMostOnce_subproof hk r m' (by omega)).totalSize +
             (forbidPrefix_subproof hk r ⟨m', hm⟩ m' (Nat.le_refl m')).totalSize +
             24 * (unaryCCTotalVars n k + 1)
           ≤ (m' + 1) ^ 2 * (54 * (unaryCCTotalVars n k + 1)) +
-              (m' + 1) * (30 * (unaryCCTotalVars n k + 1)) + 24 * (unaryCCTotalVars n k + 1) := by
-            apply Nat.add_le_add (Nat.add_le_add h1 h2) (Nat.le_refl _)
-        _ ≤ (m' + 1 + 1) ^ 2 * (54 * (unaryCCTotalVars n k + 1)) := by
-            nlinarith
+              (m' + 1) * (30 * (unaryCCTotalVars n k + 1)) + 24 * (unaryCCTotalVars n k + 1) :=
+            Nat.add_le_add (Nat.add_le_add h1 h2) (Nat.le_refl _)
+        _ ≤ (m' + 1 + 1) ^ 2 * (54 * (unaryCCTotalVars n k + 1)) := sq_step_54 (m' + 1) _
 
 private def colBoundedSumOBDD {n k : Nat} (hk : 2 ≤ k) (r : Nat) :
     OBDD (unaryCCTotalVars n k) :=
@@ -3034,9 +3037,11 @@ private theorem colBoundedSum_subproof_size {n k : Nat} (hk : 2 ≤ k) (r : Nat)
       dsimp only [colBoundedSum_subproof]
       rw [goalTautSubproof_size (n := n), (colBoundedSumOBDD_spec hk 0 (Nat.zero_le _)).2.1]
       set U1 := unaryCCTotalVars n k + 1
-      calc U1 * 2 + U1 * (8 * (k + 1)) = 1 * (1 ^ 2 * U1 * (2 + 8 * (k + 1))) := by ring
+      have h1n : 1 ≤ (n + 1) ^ 2 := Nat.one_le_pow 2 (n + 1) (Nat.succ_pos n)
+      calc U1 * 2 + U1 * (8 * (k + 1)) = U1 * (2 + 8 * (k + 1)) := (Nat.mul_add U1 _ _).symm
         _ ≤ (0 + 1) * ((n + 1) ^ 2 * U1 * (64 + 8 * (k + 1))) := by
-            gcongr <;> nlinarith
+            rw [Nat.zero_add, Nat.one_mul]
+            exact Nat.mul_le_mul (Nat.le_mul_of_pos_left U1 h1n) (by omega)
   | succ r' ih =>
       dsimp only [colBoundedSum_subproof]
       rw [ConjSubproof.combine_size, (colBoundedSumOBDD_spec hk (r' + 1) hr).2.1]
@@ -3047,11 +3052,11 @@ private theorem colBoundedSum_subproof_size {n k : Nat} (hk : 2 ≤ k) (r : Nat)
           (n + 1) ^ 2 * U1 * (64 + 8 * (k + 1)) := by
         have h1n : 1 ≤ (n + 1) ^ 2 := Nat.one_le_pow 2 (n + 1) (Nat.succ_pos n)
         calc (n + 1) ^ 2 * (54 * U1) + U1 * (8 * (k + 1))
-            ≤ (n + 1) ^ 2 * U1 * 54 + (n + 1) ^ 2 * U1 * (8 * (k + 1)) := by
-              apply Nat.add_le_add (Nat.le_of_eq (by ring))
-              calc U1 * (8 * (k + 1)) = 1 * U1 * (8 * (k + 1)) := by ring
-                _ ≤ (n + 1) ^ 2 * U1 * (8 * (k + 1)) := by gcongr
-          _ ≤ (n + 1) ^ 2 * U1 * (64 + 8 * (k + 1)) := by nlinarith
+            ≤ (n + 1) ^ 2 * U1 * 54 + (n + 1) ^ 2 * U1 * (8 * (k + 1)) :=
+              Nat.add_le_add (Nat.le_of_eq (by ac_rfl))
+                (Nat.mul_le_mul_right _ (Nat.le_mul_of_pos_left U1 h1n))
+          _ ≤ (n + 1) ^ 2 * U1 * (64 + 8 * (k + 1)) := by
+              rw [← Nat.mul_add]; exact Nat.mul_le_mul_left _ (by omega)
       calc (colBoundedSum_subproof (n := n) hk r' (by omega)).totalSize +
             (singleColorAtMostOnce_subproof hk ⟨r', by omega⟩ n (Nat.le_refl n)).totalSize +
             U1 * (8 * (k + 1))
@@ -3060,7 +3065,7 @@ private theorem colBoundedSum_subproof_size {n k : Nat} (hk : 2 ≤ k) (r : Nat)
             have := Nat.add_le_add h1 h2; omega
         _ ≤ (r' + 1) * ((n + 1) ^ 2 * U1 * (64 + 8 * (k + 1))) +
               (n + 1) ^ 2 * U1 * (64 + 8 * (k + 1)) := Nat.add_le_add_left hU _
-        _ = (r' + 1 + 1) * ((n + 1) ^ 2 * U1 * (64 + 8 * (k + 1))) := by ring
+        _ = (r' + 1 + 1) * ((n + 1) ^ 2 * U1 * (64 + 8 * (k + 1))) := (Nat.succ_mul (r' + 1) _).symm
 
 private def qUpperOBDD {n k : Nat} (hk : 2 ≤ k) (m : Nat) : OBDD (unaryCCTotalVars n k) :=
   vertexSummaryOBDD hk (by omega : 0 < k + 1) ⟨0, by omega⟩
@@ -3177,102 +3182,85 @@ private theorem qUpper_subproof_size {n k : Nat} (hk : 2 ≤ k) (m : Nat) (hm : 
       set U1 := unaryCCTotalVars n k + 1
       have hstep : U1 * 2 + U1 * (8 * (k + 1)) ≤ 10 * U1 * (k + 1) := by
         calc U1 * 2 + U1 * (8 * (k + 1)) ≤ U1 * (2 * (k + 1)) + U1 * (8 * (k + 1)) := by gcongr; omega
-          _ = 10 * U1 * (k + 1) := by ring
+          _ = 10 * U1 * (k + 1) := by
+              rw [← Nat.mul_add, ← Nat.add_mul, ← Nat.mul_assoc, Nat.mul_comm U1 (2 + 8)]
       calc (qUpper_subproof hk m' (by omega)).totalSize + U1 * 2 + U1 * (8 * (k + 1))
           ≤ ((colBoundedSum_subproof hk (k - 1) (Nat.le_refl _)).totalSize +
               U1 * (8 * (k + 1)) + m' * (10 * U1 * (k + 1))) + 10 * U1 * (k + 1) := by
             have := Nat.add_le_add_right h1 (U1 * 2 + U1 * (8 * (k + 1))); omega
         _ = (colBoundedSum_subproof hk (k - 1) (Nat.le_refl _)).totalSize +
-              U1 * (8 * (k + 1)) + (m' + 1) * (10 * U1 * (k + 1)) := by ring
+              U1 * (8 * (k + 1)) + (m' + 1) * (10 * U1 * (k + 1)) := by
+            rw [Nat.add_assoc, (Nat.succ_mul m' _).symm]
+
+private def unaryCCVertexOrderSubproof {n k : Nat} (hk : 2 ≤ k) :
+    ConjSubproof (vertexOrder n k hk) (unaryCCSplitCNF n k).toCNF
+      (OBDD.falseConst (unaryCCTotalVars n k)) :=
+  (qCount_subproof (n := n) hk).combine (qUpper_subproof (n := n) hk n (Nat.le_refl n))
+    (wellOrdered_falseConst _) fun x h1 h2 => by
+      rw [(qCountOBDD_spec hk).2.2 x] at h1
+      rw [(qUpperOBDD_spec hk n).2.2 x] at h2
+      have hfil : ((List.finRange n).filter fun w =>
+          x (uVarQ n k w) && (decide (w.val < n) ||
+            (List.finRange (k - 1)).any fun c => x (uVarCol n k w c))) =
+          (List.finRange n).filter fun w => x (uVarQ n k w) :=
+        congrArg (List.filter · (List.finRange n)) (funext fun w => by
+          simp only [decide_eq_true w.isLt, Bool.true_or, Bool.and_true])
+      rw [hfil] at h2; omega
 
 /-- Explicit polynomial-size `OBDDConjProof` refuting `(unaryCCSplitCNF n k).toCNF` under
 `vertexOrder n k hk`. -/
 def unaryCCVertexOrderProof {n k : Nat} (hk : 2 ≤ k) :
     OBDDConjProof (vertexOrder n k hk) (unaryCCSplitCNF n k).toCNF :=
-  let pLo := qCount_subproof (n := n) hk
-  let pHi := qUpper_subproof (n := n) hk n (Nat.le_refl n)
-  let bot := OBDD.falseConst (unaryCCTotalVars n k)
-  let hbot : WellOrderedOBDD (vertexOrder n k hk) bot = true := wellOrdered_falseConst _
-  let pFinal : ConjSubproof (vertexOrder n k hk) (unaryCCSplitCNF n k).toCNF bot :=
-    pLo.combine pHi hbot fun x h1 h2 => by
-      rw [(qCountOBDD_spec hk).2.2 x] at h1
-      rw [(qUpperOBDD_spec hk n).2.2 x] at h2
-      have hfil : ((List.finRange n).filter fun w =>
-          x (uVarQ n k w) && (decide (w.val < n) ||
-            (List.finRange (k - 1)).any fun c => x (uVarCol n k w c))) =
-          (List.finRange n).filter fun w => x (uVarQ n k w) := by
-        congr 1; funext w; simp [w.isLt]
-      rw [hfil] at h2; omega
-  pFinal.toProof
+  (unaryCCVertexOrderSubproof hk).toProof
 
 /-- Polynomial total-size bound for `unaryCCVertexOrderProof`. -/
 theorem unaryCCVertexOrderProof_size {n k : Nat} (hk : 2 ≤ k) :
     (unaryCCVertexOrderProof (n := n) hk).totalSize ≤
       250 * (n + 1) ^ 2 * (k + 1) ^ 2 * (unaryCCTotalVars n k + 1) ^ 2 + 1 := by
-  dsimp only [unaryCCVertexOrderProof]
-  set pLo := qCount_subproof (n := n) hk
-  set pHi := qUpper_subproof (n := n) hk n (Nat.le_refl n)
-  set bot := OBDD.falseConst (unaryCCTotalVars n k)
-  have hbot : WellOrderedOBDD (vertexOrder n k hk) bot = true := wellOrdered_falseConst _
-  let pFinal : ConjSubproof (vertexOrder n k hk) (unaryCCSplitCNF n k).toCNF bot :=
-    pLo.combine pHi hbot fun x h1 h2 => by
-      rw [(qCountOBDD_spec hk).2.2 x] at h1
-      rw [(qUpperOBDD_spec hk n).2.2 x] at h2
-      have hfil : ((List.finRange n).filter fun w =>
-          x (uVarQ n k w) && (decide (w.val < n) ||
-            (List.finRange (k - 1)).any fun c => x (uVarCol n k w c))) =
-          (List.finRange n).filter fun w => x (uVarQ n k w) := by
-        congr 1; funext w; simp [w.isLt]
-      rw [hfil] at h2; omega
-  change pFinal.totalSize ≤ _
-  dsimp only [pFinal]
+  change (unaryCCVertexOrderSubproof hk).totalSize ≤ _
+  dsimp only [unaryCCVertexOrderSubproof]
   rw [ConjSubproof.combine_size]
   have hLo := qCount_subproof_size (n := n) hk
   have hHi := qUpper_subproof_size (n := n) hk n (Nat.le_refl n)
   have hSum := colBoundedSum_subproof_size (n := n) hk (k - 1) (Nat.le_refl _)
   set U1 := unaryCCTotalVars n k + 1
-  have hU1 : 1 ≤ U1 := by omega
-  have hU_sq : U1 ≤ U1 ^ 2 := by rw [Nat.pow_two]; exact Nat.le_mul_of_pos_left U1 hU1
-  have hbot_sz : bot.size = 1 := rfl
+  have hU_sq : U1 ≤ U1 ^ 2 := le_sq_nat U1
+  have hk_sq : k + 1 ≤ (k + 1) ^ 2 := le_sq_nat (k + 1)
+  have hn_sq : n + 1 ≤ (n + 1) ^ 2 := le_sq_nat (n + 1)
+  have h1n : 1 ≤ (n + 1) ^ 2 := Nat.one_le_pow 2 (n + 1) (Nat.succ_pos n)
   have hSum' : (colBoundedSum_subproof (n := n) hk (k - 1) (Nat.le_refl _)).totalSize ≤
       80 * (n + 1) ^ 2 * (k + 1) ^ 2 * U1 ^ 2 := by
     calc (colBoundedSum_subproof hk (k - 1) (Nat.le_refl _)).totalSize
         ≤ (k - 1 + 1) * ((n + 1) ^ 2 * U1 * (64 + 8 * (k + 1))) := hSum
-      _ ≤ (k + 1) * ((n + 1) ^ 2 * U1 ^ 2 * (72 * (k + 1))) := by
-          gcongr <;> omega
-      _ = 72 * (n + 1) ^ 2 * (k + 1) ^ 2 * U1 ^ 2 := by ring
+      _ ≤ (k + 1) * ((n + 1) ^ 2 * U1 ^ 2 * (72 * (k + 1))) := by gcongr <;> omega
+      _ = 72 * (n + 1) ^ 2 * (k + 1) ^ 2 * U1 ^ 2 := by rw [Nat.pow_two (k + 1)]; ac_rfl
       _ ≤ 80 * (n + 1) ^ 2 * (k + 1) ^ 2 * U1 ^ 2 := by gcongr; omega
-  have hHi' : pHi.totalSize ≤ 100 * (n + 1) ^ 2 * (k + 1) ^ 2 * U1 ^ 2 := by
-    calc pHi.totalSize
+  have hHi' : (qUpper_subproof (n := n) hk n (Nat.le_refl n)).totalSize ≤
+      100 * (n + 1) ^ 2 * (k + 1) ^ 2 * U1 ^ 2 := by
+    calc (qUpper_subproof (n := n) hk n (Nat.le_refl n)).totalSize
         ≤ (colBoundedSum_subproof hk (k - 1) (Nat.le_refl _)).totalSize +
             U1 * (8 * (k + 1)) + n * (10 * U1 * (k + 1)) := hHi
       _ ≤ 80 * (n + 1) ^ 2 * (k + 1) ^ 2 * U1 ^ 2 +
             8 * (n + 1) ^ 2 * (k + 1) ^ 2 * U1 ^ 2 +
             10 * (n + 1) ^ 2 * (k + 1) ^ 2 * U1 ^ 2 := by
           apply Nat.add_le_add (Nat.add_le_add hSum' _) _
-          · calc U1 * (8 * (k + 1)) = 8 * 1 * (k + 1) * U1 := by ring
-              _ ≤ 8 * (n + 1) ^ 2 * (k + 1) ^ 2 * U1 ^ 2 := by gcongr <;> nlinarith
+          · calc U1 * (8 * (k + 1)) = 8 * 1 * (k + 1) * U1 := by rw [Nat.mul_one]; ac_rfl
+              _ ≤ 8 * (n + 1) ^ 2 * (k + 1) ^ 2 * U1 ^ 2 := by gcongr
           · calc n * (10 * U1 * (k + 1)) ≤ (n + 1) * (10 * U1 ^ 2 * (k + 1)) := by gcongr; omega
-              _ = 10 * (n + 1) * (k + 1) * U1 ^ 2 := by ring
-              _ ≤ 10 * (n + 1) ^ 2 * (k + 1) ^ 2 * U1 ^ 2 := by gcongr <;> nlinarith
-      _ = 98 * (n + 1) ^ 2 * (k + 1) ^ 2 * U1 ^ 2 := by ring
+              _ = 10 * (n + 1) * (k + 1) * U1 ^ 2 := by ac_rfl
+              _ ≤ 10 * (n + 1) ^ 2 * (k + 1) ^ 2 * U1 ^ 2 := by gcongr
+      _ = 98 * (n + 1) ^ 2 * (k + 1) ^ 2 * U1 ^ 2 := by simp only [← Nat.add_mul]
       _ ≤ 100 * (n + 1) ^ 2 * (k + 1) ^ 2 * U1 ^ 2 := by gcongr; omega
-  have hLo' : pLo.totalSize ≤ 100 * (n + 1) ^ 2 * (k + 1) ^ 2 * U1 ^ 2 := by
-    calc pLo.totalSize
+  have hLo' : (qCount_subproof (n := n) hk).totalSize ≤
+      100 * (n + 1) ^ 2 * (k + 1) ^ 2 * U1 ^ 2 := by
+    calc (qCount_subproof (n := n) hk).totalSize
         ≤ 100 * (n + 1) * (k + 1) ^ 2 * U1 ^ 2 := hLo
-      _ ≤ 100 * (n + 1) ^ 2 * (k + 1) ^ 2 * U1 ^ 2 := by gcongr; nlinarith
-  have hLo'' : pLo.totalSize ≤ 100 * (n + 1) ^ 2 * (k + 1) ^ 2 * U1 ^ 2 := hLo'
-  have hHi'' : pHi.totalSize ≤ 100 * (n + 1) ^ 2 * (k + 1) ^ 2 * U1 ^ 2 := hHi'
+      _ ≤ 100 * (n + 1) ^ 2 * (k + 1) ^ 2 * U1 ^ 2 := by gcongr
   set M := (n + 1) ^ 2 * (k + 1) ^ 2 * U1 ^ 2
-  have hpos_M : 1 ≤ M := by
-    have hn : 0 < (n + 1) ^ 2 := Nat.pow_pos (Nat.succ_pos n)
-    have hk2 : 0 < (k + 1) ^ 2 := Nat.pow_pos (Nat.succ_pos k)
-    have hU2 : 0 < U1 ^ 2 := Nat.pow_pos hU1
-    exact Nat.succ_le_of_lt (Nat.mul_pos (Nat.mul_pos hn hk2) hU2)
-  have h100 : 100 * (n + 1) ^ 2 * (k + 1) ^ 2 * U1 ^ 2 = 100 * M := by dsimp [M]; ring
-  have h250 : 250 * (n + 1) ^ 2 * (k + 1) ^ 2 * U1 ^ 2 = 250 * M := by dsimp [M]; ring
-  rw [h100] at hLo'' hHi''
-  rw [h250, hbot_sz]
+  have h100 : 100 * (n + 1) ^ 2 * (k + 1) ^ 2 * U1 ^ 2 = 100 * M := by dsimp only [M]; ac_rfl
+  have h250 : 250 * (n + 1) ^ 2 * (k + 1) ^ 2 * U1 ^ 2 = 250 * M := by dsimp only [M]; ac_rfl
+  rw [h100] at hLo' hHi'
+  rw [h250, show (OBDD.falseConst (unaryCCTotalVars n k)).size = 1 from rfl]
   omega
 
 /-- **Polynomial-Size Fixed-Order `OBDD(∧)` Refutation of `unaryCCSplitCNF` (`vertexOrder`):**

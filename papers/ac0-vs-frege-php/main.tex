@@ -13,10 +13,12 @@
 \usepackage{enumitem}
 \usepackage{xcolor}
 \usepackage{listings}
+\usepackage{placeins}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,fit,backgrounds}
 
 \usepackage[numbers,sort&compress]{natbib}
+\setlength{\bibsep}{4pt plus 1pt}
 \usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=green!45!black,urlcolor=blue!55!black]{hyperref}
 \usepackage[nameinlink,capitalise,noabbrev]{cleveref}
 
@@ -40,7 +42,7 @@
 \definecolor{leanbg}{rgb}{0.975,0.978,0.985}
 
 \lstdefinelanguage{Lean4}{
-  morekeywords={import,namespace,open,section,end,def,abbrev,theorem,lemma,structure,inductive,where,let,in,if,then,else,match,with,fun,forall,exists,by,exact,have,obtain,refine,by_cases,rfl,true,false,Prop,Type,Nat,Bool,List,Option,Fin,IsEmpty},
+  morekeywords={import,namespace,open,section,end,def,abbrev,theorem,lemma,structure,inductive,where,let,in,if,then,else,match,with,fun,forall,exists,by,exact,have,obtain,refine,by_cases,rfl,true,false,Prop,Type,Nat,Bool,List,Option,Fin,Fact,IsEmpty,Nonempty},
   sensitive=true,
   morecomment=[l]{--},
   morecomment=[s]{/-}{-/},
@@ -49,7 +51,7 @@
 
 \lstset{
   language=Lean4,
-  basicstyle=\ttfamily\footnotesize,
+  basicstyle=\ttfamily\scriptsize,
   keywordstyle=\color{leanblue}\bfseries,
   commentstyle=\color{leangray}\itshape,
   stringstyle=\color{leangreen},
@@ -69,6 +71,7 @@
     {→}{{$\to$}}2 {↔}{{$\leftrightarrow$}}2 {∀}{{$\forall$}}1 {∃}{{$\exists$}}1
     {≤}{{$\le$}}1 {≥}{{$\ge$}}1 {≠}{{$\ne$}}1 {∧}{{$\land$}}1 {∨}{{$\lor$}}1
     {¬}{{$\neg$}}1 {∈}{{$\in$}}1 {∉}{{$\notin$}}1 {⟨}{{$\langle$}}1 {⟩}{{$\rangle$}}1
+    {⊆}{{$\subseteq$}}1 {⊊}{{$\subsetneq$}}1
     {·}{{$\cdot$}}1 {ℓ}{{$\ell$}}1 {φ}{{$\varphi$}}1 {ψ}{{$\psi$}}1 {χ}{{$\chi$}}1
     {ρ}{{$\rho$}}1 {σ}{{$\sigma$}}1 {π}{{$\pi$}}1 {δ}{{$\delta$}}1 {τ}{{$\tau$}}1
     {Γ}{{$\Gamma$}}1 {Δ}{{$\Delta$}}1 {Φ}{{$\Phi$}}1 {ℱ}{{$\mathcal{F}$}}1
@@ -79,7 +82,12 @@
 % Mathematical notation
 \newcommand{\ACz}{\mathsf{AC}^0}
 \newcommand{\ACzt}{\mathsf{AC}^0[2]}
+\newcommand{\ACzp}{\mathsf{AC}^0[p]}
+\newcommand{\ACzq}{\mathsf{AC}^0[q]}
 \newcommand{\ACzF}{\mathsf{AC}^0\text{-Frege}}
+\newcommand{\ACztF}{\mathsf{AC}^0[2]\text{-Frege}}
+\newcommand{\ACzpF}{\mathsf{AC}^0[p]\text{-Frege}}
+\newcommand{\ACzqF}{\mathsf{AC}^0[q]\text{-Frege}}
 \newcommand{\NCone}{\mathsf{NC}^1}
 \newcommand{\PK}{\mathsf{PK}}
 \newcommand{\PKd}{\mathsf{PK}_d}
@@ -87,6 +95,8 @@
 \newcommand{\DAGRes}{\mathsf{DAGRes}}
 \newcommand{\Vzero}{V^0}
 \newcommand{\Vzerot}{V^0[2]}
+\newcommand{\Vzerop}{V^0[p]}
+\newcommand{\Vzeroq}{V^0[q]}
 \newcommand{\TwoBasic}{\mathsf{2\text{-}BASIC}}
 \newcommand{\SigmaB}[1]{\Sigma^B_{#1}}
 \newcommand{\PHP}{\mathrm{PHP}}
@@ -94,67 +104,73 @@
 \newcommand{\psim}{\le_p}
 \newcommand{\strictp}{<_p}
 \newcommand{\sem}[1]{[\![#1]\!]}
-\newcommand{\id}[1]{{\small\nolinkurl{#1}}}
+\newcommand{\id}[1]{\ifmmode\text{\small\nolinkurl{#1}}\else{\small\nolinkurl{#1}}\fi}
+\newcommand{\tid}[1]{{\scriptsize\nolinkurl{#1}}}
 \makeatletter
-\g@addto@macro{\UrlBreaks}{\UrlOrds\do\_}
+\g@addto@macro{\UrlBreaks}{\UrlOrds\do\_\do\.}
 \makeatother
 \emergencystretch=1.5em
 
-\title{\textbf{Bounded-Depth versus Unrestricted Frege and Ajtai's \texorpdfstring{$V^0 \nvdash \mathrm{PHP}$}{V0 |/- PHP} in Lean~4}}
+\title{\textbf{Bounded-Depth, Modular, and Unrestricted Frege Separations and Ajtai's \texorpdfstring{$V^0 \nvdash \mathrm{PHP}$}{V0 |/- PHP} in Lean~4}}
 
 \author{
   Josh Liebow-Feeser\\
   \texttt{hello@joshlf.com}
 }
 
-\date{}
+\date{November 29, 2026}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-We present a Lean~4 formalization uniting the bounded-arithmetic and propositional proof-complexity separations surrounding the propositional pigeonhole principle ($\mathrm{PHP}_n$). Across seven self-contained modules totaling 16,603 lines and 4,854 kernel-checked declarations (4,611 choice-free; zero \texttt{sorry}s; zero custom axioms), we establish three interlocking developments over a shared Gentzen-style sequent calculus ($\PK$) and a common CNF encoding $\mathrm{phpCNF}(n)$. First, we formalize two-sorted bounded arithmetic $\Vzero$ and $\Vzerot$, prove the Paris--Wilkie translation of $\SigmaB{0}$ formulas and $\Vzero$ derivations into constant-depth, polynomial-size, XOR-free $\ACzF$ proofs, prove Cook--Nguyen $\SigmaB{1}$ witnessing in $\ACz$, and separate $\Vzero \subsetneq \Vzerot$ via $\PARITY$, entirely without \texttt{Classical.choice}. Second, we formalize a choice-free partial-matching representation, the Pitassi--Beame--Impagliazzo / Kraj\'i\v{c}ek--Pudl\'ak--Woods / Razborov PHP-Switching Lemma, residual-graph lifting, and $k$-evaluations, deriving the unconditional exponential lower bound $2^{\lfloor n^{1/5^{d+2}}\rfloor} \le |\pi|$ for depth-$d$ $\ACzF$ refutations of $\mathrm{phpCNF}(n)$ and Ajtai's independence theorem $\Vzero \nvdash \mathrm{PHP}$. Third, we construct Buss's polynomial-size unrestricted $\PK$ refutation of $\mathrm{phpCNF}(n)$ of explicit symbol size at most $2^{49}(n+2)^{19}$ via ripple-carry counting trees and Kalm\'ar truth-table completeness, yielding unconditional exponential separations of $\mathrm{Frege}$ from both $\TreeRes$ and $\ACzF$, alongside polynomial simulations of $\ACzF$, $\DAGRes$, and $\TreeRes$. We also report the exact formalization boundaries, including the semantic first-sort rule in $\Vzero$, non-optimal exponents, and the 243 declarations inheriting \texttt{Classical.choice}.
+We present a Lean~4 formalization uniting bounded-arithmetic translations, pigeonhole and Tseitin lower bounds, modular $\ACzpF$ proof systems, and unrestricted Frege upper bounds across eighteen self-contained modules totaling 49,162 lines and 14,287 kernel-checked declarations (12,809 choice-free; 14,287 computable; zero \texttt{sorry}s; zero custom axioms). First, we formalize two-sorted bounded arithmetic $\Vzero$ and $\Vzerot$, prove the Paris--Wilkie translation of $\SigmaB{0}$ formulas and $\Vzero$ derivations into constant-depth, polynomial-size, XOR-free $\ACzF$ proofs, prove Cook--Nguyen $\SigmaB{1}$ witnessing in $\ACz$, and separate $\Vzero \subsetneq \Vzerot$ via $\PARITY$, without \texttt{Classical.choice}. Second, we formalize a choice-free partial-matching representation, the Pitassi--Beame--Impagliazzo / Kraj\'i\v{c}ek--Pudl\'ak--Woods / Razborov PHP-Switching Lemma, residual-graph lifting, and $k$-evaluations, deriving the exponential lower bound $2^{\lfloor n^{1/5^{d+2}}\rfloor} \le |\pi|$ for depth-$d$ $\ACzF$ refutations of $\mathrm{phpCNF}(n)$ and Ajtai's independence theorem $\Vzero \nvdash \mathrm{PHP}$. Third, we construct Buss's polynomial-size unrestricted $\PK$ refutation of $\mathrm{phpCNF}(n)$ of explicit symbol size at most $2^{49}(n+2)^{19}$ via ripple-carry counting trees and Kalm\'ar truth-table completeness, yielding unconditional separations $\TreeRes \strictp \mathrm{Frege}$ and $\ACzF \strictp \mathrm{Frege}$. Fourth, we formalize Ben-Sasson's degree-$\le 3$ $K_{n+1,n}$-blowup Tseitin reduction ($2^{\lfloor n^{1/5^{d+5}}\rfloor} \le |\pi|$ for $\ACzF$) alongside depth-$6$ subexponential $2^{40 m^{3/2}}$ $\ACzF$ refutations of 4D-grid Tseitin formulas, general modulus-$p$ $\ACzpF$ soundness and $\Vzerop \to \ACzpF$ Paris--Wilkie translation, and distinct-prime ($p \ne q$) Smolensky/$\Vzerop$-comprehension incomparability, completing the unconditional chain $\DAGRes \strictp \ACzF \strictp \ACztF$ ($d \ge 6$) and $\ACzF \strictp \mathrm{Frege}$. We conclude with an audit of all modeling and scope boundaries.
 \end{abstract}
 
 \section{Introduction}
 \label{sec:intro}
 
-A central theme of proof complexity and bounded arithmetic is the boundary between constant-depth propositional reasoning and unrestricted propositional reasoning. On the logical side, \citet{paris1985counting} showed that bounded-quantifier derivations in two-sorted arithmetic translate into constant-depth, polynomial-size propositional proofs ($\ACzF$). \citet{ajtai1988complexity,ajtai1994complexity} proved that constant-depth Frege proofs of the pigeonhole principle $\PHP(n+1,n)$ require superpolynomial size, implying that $\Vzero$ (equivalently $I\Delta_0(R)$) cannot prove $\PHP$. Subsequent work by \citet{pitassi1993exponential}, \citet{krajicek1995exponential}, and \citet{fu1996simplified} sharpened Ajtai's bound to an explicit exponential lower bound $\exp(\Omega(n^{1/c^d}))$ via the PHP-Switching Lemma and $k$-evaluations. By contrast, \citet{buss1987polynomial} constructed polynomial-size unrestricted Frege refutations of $\PHP_n$ by building balanced counting circuits and formalizing a single-bit increment invariant. Together, these theorems establish an unconditional exponential separation $\ACzF \strictp \mathrm{Frege}$ and separate $\Vzero$ from counting-capable theories.
+A central theme of proof complexity and bounded arithmetic is the fine structure between resolution, constant-depth propositional Frege, modular counting Frege, and unrestricted Frege. On the logical side, \citet{paris1985counting} showed that bounded-quantifier derivations in two-sorted arithmetic translate into constant-depth, polynomial-size propositional proofs ($\ACzF$). \citet{ajtai1988complexity,ajtai1994complexity} proved that constant-depth Frege proofs of the pigeonhole principle $\PHP(n+1,n)$ require superpolynomial size, implying $\Vzero \nvdash \PHP$, and \citet{pitassi1993exponential}, \citet{krajicek1995exponential}, and \citet{fu1996simplified} sharpened Ajtai's bound to $\exp(\Omega(n^{1/c^d}))$ via the PHP-Switching Lemma and $k$-evaluations. By contrast, \citet{buss1987polynomial} constructed polynomial-size unrestricted Frege refutations of $\PHP_n$ via balanced binary counting trees, separating $\ACzF \strictp \mathrm{Frege}$. Within the constant-depth regime, \citet{urquhart1987hard} proved exponential resolution lower bounds on Tseitin graph contradictions, \citet{bensasson2002hard} reduced bijective onto-$\PHP$ to bounded-degree Tseitin formulas to separate $\ACzF \strictp \ACztF$, and \citet{maciel1998towards} and \citet{krajicek1995bounded} connected two-sorted modular theories $\Vzerop$ to constant-depth $\ACzpF$.
 
-To our knowledge, none of these results---two-sorted $\Vzero$/$\Vzerot$, the Paris--Wilkie proof translation, the PHP-Switching Lemma, $k$-evaluations, Ajtai's $\Vzero \nvdash \PHP$, or Buss's polynomial-size Frege proof of $\PHP_n$---had previously been mechanized in any interactive theorem prover. Recent Lean~4 libraries have mechanized substantial parts of Boolean circuit complexity and resolution/algebraic proof complexity, including $\PARITY \notin \ACz$ \citep{wesonga2026formalizing,barrett2026cslib}, Haken's resolution lower bound \citep{haken1985intractability,mantinband2026pequalnp}, cutting planes and $\mathrm{Res}(\oplus)$ lower bounds \citep{braun2026bitphp,mantinband2026pequalnp}, and first-order classical arithmetic \citep{saitou2026mechanizing}. Yet bounded arithmetic and bounded-depth versus unrestricted Frege separations remained unformalized.
+To our knowledge, none of these constant-depth and modular Frege results (two-sorted $\Vzero$/$\Vzerop$, Paris--Wilkie translations $\Vzero \to \ACzF$ and $\Vzerop \to \ACzpF$, the PHP-Switching Lemma, $k$-evaluations, Ajtai's $\Vzero \nvdash \PHP$, Buss's polynomial-size Frege proof of $\PHP_n$, Ben-Sasson's $\ACzF$ Tseitin lower bound, or the unconditional chain $\DAGRes \strictp \ACzF \strictp \ACztF$) had previously been mechanized in any interactive theorem prover. Recent Lean~4 libraries have mechanized core Boolean circuit bounds and resolution/algebraic proof systems, including $\PARITY \notin \ACz$ and Razborov--Smolensky $\mathrm{MOD}_q \notin \ACzp$ \citep{wesonga2026formalizing,barrett2026cslib,mantinband2026pequalnp}, Haken's resolution lower bound \citep{haken1985intractability,mantinband2026pequalnp}, width-$w$ XOR Tseitin and single-system Hilbert Frege definitions \citep{barrett2026cslib}, cutting planes and $\mathrm{Res}(\oplus)$ lower bounds \citep{braun2026bitphp,mantinband2026pequalnp}, and first-order classical arithmetic \citep{saitou2026mechanizing}. Yet bounded arithmetic and constant-depth versus modular and unrestricted Frege separations remained unformalized.
 
-Mechanizing the full chain end-to-end inside Lean~4 \citep{moura2021lean4} reveals structural requirements that paper expositions routinely gloss over. First, the lower bound and the upper bound must target the \emph{exact same} propositional proof system and the \emph{exact same} CNF encoding: in our development, depth-$d$ $\ACzF$ ($\PKd$) and unrestricted Frege ($\PK$) share the identical inductive step type \id{AC0FregeStep} over XOR-free formulas \id{AC02Formula}, and both Ajtai's unprovability theorem and Buss's polynomial refutation operate on the identical formula family \id{phpCNF}. Second, combinatorial switching arguments must avoid quotient and \texttt{Finset} friction when defining canonical partial matchings and decoding injective Razborov encodings; representing partial matchings directly as functions \texttt{Fin (n + 1) -> Option (Fin n)} with an injectivity proof yields decidable equality and division-free exact counting identities. Third, Buss's proof requires reducing hundreds of local bit-vector arithmetic steps inside $\PK$ to finite semantic checks; a budgeted derivability judgment \id{Derives} combined with Kalm\'ar evaluation (\id{derives_of_valid}) automates arbitrary constant-arity bit-vector reasoning in explicit polynomial symbol size.
+Mechanizing the full chain end-to-end inside Lean~4 \citep{moura2021lean4} exposes structural requirements that paper expositions frequently omit. First, lower and upper bounds must target the \emph{exact same} proof systems and CNF encodings: depth-$d$ $\ACzF$ ($\PKd$) and unrestricted Frege ($\PK$) share the identical inductive step type \id{AC0FregeStep} over \id{AC02Formula}, and Ajtai's unprovability theorem and Buss's polynomial refutation operate on the identical formula family \id{phpCNF}. Second, combinatorial switching arguments avoid quotient and \texttt{Finset} friction when partial matchings are represented directly as functions \texttt{Fin (n + 1) -> Option (Fin n)} with an injectivity proof, yielding decidable equality and division-free counting identities. Third, budgeted derivability judgments (\id{Derives}, \id{BOut}, \id{AC0ModPTraceState}) paired with Kalm\'ar evaluation (\id{derives_of_valid}) and modular gate extensionality automate local bit-vector, flat-XOR, and $\mathrm{MOD}_p$ derivations in explicit polynomial size.
 
 \paragraph{Contributions.}
-We contribute a unified, kernel-checked Lean~4 mechanization across seven published modules in the \texttt{joshlf/pnp} repository\footnote{Public source at \url{https://github.com/joshlf/pnp} (commit \texttt{509b79f}, Lean \texttt{v4.34.0}).}:
+We contribute a unified, kernel-checked Lean~4 mechanization across eighteen published modules in the \texttt{joshlf/pnp} repository\footnote{Public source at \url{https://github.com/joshlf/pnp} (commit \texttt{2d48fbf}, Lean \texttt{v4.34.0}).}:
 \begin{enumerate}[leftmargin=1.5em]
-  \item \textbf{Two-sorted $\Vzero$/$\Vzerot$ and Paris--Wilkie translation (\cref{sec:pw}).} We define $\Vzero$ and $\Vzerot$ syntax, capture-free number and string substitution, the Gentzen calculus \id{V0Proof}, and $\SigmaB{1}$ comprehension calculus \id{V0SigmaB1Proof}. We prove the Paris--Wilkie formula and proof translations into constant-depth, polynomial-size $\ACzF$, Cook--Nguyen $\SigmaB{1}$ witnessing in $\ACz$, and the strict separation $\Vzero \subsetneq \Vzerot$ via $\PARITY$, with zero uses of \texttt{Classical.choice}.
-  \item \textbf{PHP-Switching Lemma, $k$-evaluations, and $\Vzero \nvdash \PHP$ (\cref{sec:ajtai}).} We prove the division-free PHP-Switching Lemma via explicit injective coding, lift it across residual graphs to construct multi-level $k$-evaluations, prove $k$-evaluation soundness across all twelve rules of \id{AC0FregeStep}, derive the exponential bound $2^{\lfloor n^{1/5^{d+2}}\rfloor} \le |\pi|$ for depth-$d$ $\ACzF$ refutations of $\mathrm{phpCNF}(n)$, and deduce $\Vzero \nvdash \PHP$ unconditionally.
-  \item \textbf{Buss's polynomial-size Frege proof and separations (\cref{sec:buss}).} Using balanced ripple-carry counting trees and budgeted truth-table completeness, we construct an explicit $\PK$ refutation of $\mathrm{phpCNF}(n)$ of symbol size at most $2^{49}(n+2)^{19}$. Combining this upper bound with our $\ACzF$ and $\TreeRes$ lower bounds yields unconditional exponential separations $\TreeRes \strictp \mathrm{Frege}$ and $\ACzF \strictp \mathrm{Frege}$, alongside $p$-simulations of $\ACzF$, $\DAGRes$, and $\TreeRes$.
+  \item \textbf{Two-sorted $\Vzero$/$\Vzerot$ and Paris--Wilkie translation (\cref{sec:pw}).} Syntax, capture-free number/string substitution, Gentzen \id{V0Proof} and $\SigmaB{1}$ comprehension \id{V0SigmaB1Proof}, Paris--Wilkie formula/proof compilation into $\ACzF$, Cook--Nguyen $\SigmaB{1}$ witnessing in $\ACz$, and $\Vzero \subsetneq \Vzerot$ via $\PARITY$, with zero uses of \texttt{Classical.choice}.
+  \item \textbf{PHP-Switching Lemma, $k$-evaluations, and $\Vzero \nvdash \PHP$ (\cref{sec:ajtai}).} Division-free PHP-Switching Lemma via explicit injective coding, residual-graph lifting, multi-level $k$-evaluation soundness across all twelve rules of \id{AC0FregeStep}, the $2^{\lfloor n^{1/5^{d+2}}\rfloor} \le |\pi|$ $\ACzF$ lower bound on $\mathrm{phpCNF}(n)$, and $\Vzero \nvdash \PHP$.
+  \item \textbf{Buss's polynomial-size Frege proof and $\PHP_n$ separations (\cref{sec:buss}).} Balanced ripple-carry counting trees, budgeted truth-table completeness, an explicit $\PK$ refutation of $\mathrm{phpCNF}(n)$ of symbol size $\le 2^{49}(n+2)^{19}$, and unconditional separations $\TreeRes \strictp \mathrm{Frege}$ and $\ACzF \strictp \mathrm{Frege}$.
+  \item \textbf{Ben-Sasson Tseitin bounds, modular $\ACzpF$, and the constant-depth hierarchy (\cref{sec:modp-tseitin}).} Degree-$\le 3$ $K_{n+1,n}$-blowup Tseitin lower bounds ($2^{\lfloor n^{1/5^{d+5}}\rfloor} \le |\pi|$) separating $\ACzF \strictp \ACztF$, constructive depth-$6$ $2^{40 m^{3/2}}$ 4D-grid Tseitin refutations separating $\DAGRes \strictp \ACzF$ ($d \ge 6$), general $\ACzpF$ soundness and $\Vzerop \to \ACzpF$ Paris--Wilkie translation, and distinct-prime ($p \ne q$) Smolensky/$\Vzerop$-comprehension reflection.
 \end{enumerate}
 \cref{tab:claims} maps our main claims to the verifying Lean~4 theorems and audited axiom sets.
 
-\begin{table}[t]
+\begin{table}[htbp]
 \centering
 \caption{Correspondence between main mathematical claims, Lean~4 declarations, and audited axioms (\texttt{p}: \texttt{propext}, \texttt{q}: \texttt{Quot.sound}, \texttt{c}: \texttt{Classical.choice}).}
 \label{tab:claims}
 \footnotesize
-\setlength{\tabcolsep}{4pt}
-\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.9cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{4.9cm} c@{}}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.05cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{4.8cm} c@{}}
 \toprule
 \textbf{Claim} & \textbf{Formal Statement} & \textbf{Lean Theorem} & \textbf{Axioms} \\
 \midrule
-PW formula translation & $\SigmaB{0} \to \ACz$ depth $\le d$, size $\le (n+2)^k$ & \id{paris_wilkie_sigmaB0_to_ac0} & \texttt{p,q} \\
-$\Vzero \subsetneq \Vzerot$ definability & $\PARITY$ definable in $\Vzerot$, not $\Vzero$ & \id{v0_strictly_weaker_than_v0_mod2_definability} & \texttt{p,q} \\
-PW proof translation & $\Vzero$ proof $\to$ depth-$d$, size-$(n+2)^k$ $\ACzF$ & \id{paris_wilkie_v0_proof_to_ac0_frege} & \texttt{p,q} \\
-$\Vzero$ $\SigmaB{1}$ witnessing & $\Vzero \vdash \forall X \exists Y\,\varphi \implies Y \in \ACz$ & \id{v0_sigma11_witnessing_in_ac0} & \texttt{p,q} \\
-$\Vzero \subsetneq \Vzerot$ provability & $\Vzero \nvdash$ parity-prefix comp., $\Vzerot$ witnesses & \id{v0_strictly_weaker_than_v0_mod2} & \texttt{p,q} \\
-PHP-Switching Lemma & $|\mathrm{Bad}|(n-\ell+1)^s \le |M(n,\ell)|(2t\ell^2(\ell+1)^2)^s$ & \id{php_switching_lemma} & \texttt{p,c,q} \\
-$\ACzF$ $\PHP_n$ exp. LB & $n \ge 4^{5^{d+2}} \implies 2^{\lfloor n^{1/5^{d+2}}\rfloor} \le |\pi|$ & \id{ac0_frege_php_exponential_lower_bound} & \texttt{p,c,q} \\
-Ajtai independence & $\Vzero$ has no proof of closed $\PHP$ sentence & \id{v0_cannot_prove_php} & \texttt{p,c,q} \\
-Buss $\PHP_n$ upper bound & $\exists \pi : \mathrm{Frege}(\mathrm{phpCNF}(n)),\, |\pi| \le 2^{49}(n+2)^{19}$ & \id{buss_frege_php_poly_proof} & \texttt{p,q} \\
-$\TreeRes \strictp \mathrm{Frege}$ & $\mathrm{Frege}$ $p$-simulates $\TreeRes$, not conversely & \id{frege_strictly_stronger_than_treeRes} & \texttt{p,q} \\
-$\ACzF \strictp \mathrm{Frege}$ & $\mathrm{Frege}$ $p$-simulates $\PKd$, not conversely & \id{frege_strictly_stronger_than_ac0_frege} & \texttt{p,c,q} \\
+PW formula translation & $\SigmaB{0} \to \ACz$ depth $\le d$, size $\le (n+2)^k$ & \tid{paris_wilkie_sigmaB0_to_ac0} & \texttt{p,q} \\
+$\Vzero \subsetneq \Vzerot$ definability & $\PARITY$ definable in $\Vzerot$, not $\Vzero$ & \tid{v0_strictly_weaker_than_v0_mod2_definability} & \texttt{p,q} \\
+PW proof translation & $\Vzero$ proof $\to$ depth-$d$, size-$(n+2)^k$ $\ACzF$ & \tid{paris_wilkie_v0_proof_to_ac0_frege} & \texttt{p,q} \\
+$\Vzero$ $\SigmaB{1}$ witnessing & $\Vzero \vdash \forall X \exists Y\,\varphi \implies Y \in \ACz$ & \tid{v0_sigma11_witnessing_in_ac0} & \texttt{p,q} \\
+$\Vzero \subsetneq \Vzerot$ provability & $\Vzero \nvdash$ parity-prefix comp., $\Vzerot$ witnesses & \tid{v0_strictly_weaker_than_v0_mod2} & \texttt{p,q} \\
+PHP-Switching Lemma & $|\mathrm{Bad}|(n-\ell+1)^s \le |M(n,\ell)|(2t\ell^2(\ell+1)^2)^s$ & \tid{php_switching_lemma} & \texttt{p,c,q} \\
+$\ACzF$ $\PHP_n$ exp.\ LB & $n \ge 4^{5^{d+2}} \implies 2^{\lfloor n^{1/5^{d+2}}\rfloor} \le |\pi|$ & \tid{ac0_frege_php_exponential_lower_bound} & \texttt{p,c,q} \\
+Ajtai independence & $\Vzero$ has no proof of closed $\PHP$ sentence & \tid{v0_cannot_prove_php} & \texttt{p,c,q} \\
+Buss $\PHP_n$ upper bound & $\exists \pi : \mathrm{Frege}(\mathrm{phpCNF}(n)),\, |\pi| \le 2^{49}(n+2)^{19}$ & \tid{buss_frege_php_poly_proof} & \texttt{p,q} \\
+$\TreeRes \strictp \mathrm{Frege}$ & $\mathrm{Frege}$ $p$-simulates $\TreeRes$, not conversely & \tid{frege_strictly_stronger_than_treeRes} & \texttt{p,q} \\
+$\ACzF \strictp \mathrm{Frege}$ & $\mathrm{Frege}$ $p$-simulates $\PKd$, not conversely & \tid{frege_strictly_stronger_than_ac0_frege} & \texttt{p,c,q} \\
+Ben-Sasson Tseitin LB & $2^{\lfloor n^{1/5^{d+5}}\rfloor} \le |\pi|$ on deg-$\le 3$ \tid{benSassonTseitin} & \tid{ac0Frege_tseitin_exponential_lower_bound} & \texttt{p,c,q} \\
+$\ACzF \strictp \ACztF$ & $\ACztF$ $p$-simulates $\ACzF$ ($d \ge 6$), not conversely & \tid{ac02Frege_strictly_p_dominates_ac0Frege} & \texttt{p,c,q} \\
+$\DAGRes \strictp \ACzF$ & Depth-$6$ $2^{40 j^3}$ grid Tseitin vs.\ $2^{j^4/4096}$ $\DAGRes$ & \tid{ac0PKFrege_strictly_p_dominates_dagRes} & \texttt{p,c,q} \\
+$\Vzerop \to \ACzpF$ \& hier. & $\Vzerop \to \ACzpF$ PW, $p \ne q$ reflection, hierarchy & \tid{master_constant_depth_propositional_hierarchy} & \texttt{p,c,q} \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -164,30 +180,34 @@ $\ACzF \strictp \mathrm{Frege}$ & $\mathrm{Frege}$ $p$-simulates $\PKd$, not con
 
 \subsection{Module Organization and Kernel Audit}
 
-The formalization comprises seven Lean~4 modules built atop five imported infrastructure modules: \texttt{AC0\-Parity\-LowerBound} (proving $\PARITY \notin \ACz$ via Razborov--Smolensky), \texttt{Pigeonhole\-Tree\-Resolution} (defining \id{Lit}, \id{Clause}, \id{CNF}, \id{phpCNF}, and the $2^n$ tree-resolution lower bound for $\mathrm{phpCNF}(n)$), \texttt{DAG\-Resolution\-WidthSize} (defining \id{DAGResProof}), and \texttt{AC02\-Frege\-WRP\-BarrierCore} / \texttt{AC02\-Frege\-WRP\-Barrier} (defining unbounded fan-in \id{AC02Formula} and \id{CNFProofSystem}). \cref{fig:arch} illustrates the dependency DAG across the seven primary modules, and \cref{tab:modules} reports exact declaration, choice-free, computability, and line-count metrics measured directly via \id{Lean.collectAxioms}.
+The formalization comprises eighteen Lean~4 modules built atop shared circuit, resolution, and modular-arithmetic infrastructure: {\small\texttt{AC0Parity\allowbreak{}LowerBound}} ($\PARITY \notin \ACz$), {\small\texttt{Modular\allowbreak{}BoundedArithCore}} ($\Vzerop$ syntax/proofs and Smolensky $\mathrm{MOD}_q \notin \ACzp$), {\small\texttt{Pigeonhole\allowbreak{}TreeResolution}} (\id{Lit}, \id{Clause}, \id{CNF}, \id{phpCNF}, and the $2^n$ $\TreeRes$ bound), {\small\texttt{DAGResolution\allowbreak{}WidthSize}} (\id{DAGResProof} and the $2^{m^2/4096}$ 4D-grid Tseitin $\DAGRes$ bound), and {\small\texttt{AC02Frege\allowbreak{}WRPBarrierCore}} / {\small\texttt{AC02Frege\allowbreak{}WRPBarrier}} (\id{AC02Formula}, \id{CNFProofSystem}, and depth-$6$ $\ACztF$ parity refutations). \cref{fig:arch} illustrates the dependency DAG across the eighteen modules, and \cref{tab:modules} reports exact declaration, choice-free, computability, and line-count metrics measured directly via \id{Lean.collectAxioms} and \id{Lean.isNoncomputable}: all 14,287 declarations are 100\% computable, and 12,809 (89.7\%) avoid \texttt{Classical.choice}.
 
-\begin{figure}[t]
+\begin{figure}[htbp]
 \centering
 \resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[
-  mod/.style={draw=black!65, rounded corners=3pt, fill=leanbg, align=center, font=\scriptsize, inner sep=5pt, minimum width=4.4cm},
-  imp/.style={draw=black!45, dashed, rounded corners=3pt, fill=black!3, align=center, font=\scriptsize, inner sep=4pt, minimum width=3.8cm},
+  mod/.style={draw=black!65, rounded corners=3pt, fill=leanbg, align=center, font=\scriptsize, inner sep=4.5pt, minimum width=4.5cm},
+  imp/.style={draw=black!45, dashed, rounded corners=3pt, fill=black!3, align=center, font=\scriptsize, inner sep=4pt, minimum width=4.0cm},
   arr/.style={-{Stealth[length=5pt]}, semithick, draw=black!70},
   darr/.style={-{Stealth[length=5pt]}, dashed, draw=black!50}
 ]
-  \node[imp] (ac0p) at (0, 3.2) {\texttt{AC0ParityLowerBound}\\$\PARITY \notin \ACz$};
-  \node[imp] (ptr)  at (6.2, 3.2) {\texttt{PigeonholeTreeResolution}\\\texttt{phpCNF}, $\TreeRes$ $2^n$ LB};
-  \node[imp] (wrp)  at (12.4, 3.2) {\texttt{AC02FregeWRPBarrier}\\\texttt{AC02Formula}, \texttt{CNFProofSystem}};
+  \node[imp] (ac0p) at (0, 3.6) {\tid{AC0ParityLowerBound},\\ \tid{ModularBoundedArithCore}};
+  \node[imp] (ptr)  at (6.2, 3.6) {\tid{PigeonholeTreeResolution},\\ \tid{DAGResolutionWidthSize}};
+  \node[imp] (wrp)  at (12.4, 3.6) {\tid{AC02FregeWRPBarrier}\\ \tid{AC02Formula}, \tid{CNFProofSystem}};
 
-  \node[mod] (pwcore) at (0, 1.6) {\textbf{ParisWilkieAC0FregeCore}\\$\Vzero/\Vzerot$, $\SigmaB{0}\to\ACz$, $\PKd$};
-  \node[mod] (swcore) at (6.2, 1.6) {\textbf{AC0FregePHPSwitchingCore}\\\texttt{PMatch}, \texttt{PHPTree}, Switching Lemma};
-  \node[mod] (bcore)  at (12.4, 1.6) {\textbf{BussFregePHPCountingCore}\\\texttt{FregeDerivation}, \texttt{Derives}, \texttt{countBits}};
+  \node[mod] (pwcore) at (0, 1.9) {\textbf{ParisWilkieAC0FregeCore}\\$\Vzero/\Vzerot$, $\SigmaB{0}\to\ACz$, $\PKd$};
+  \node[mod] (swcore) at (6.2, 1.9) {\textbf{AC0FregePHPSwitchingCore}\\\tid{PMatch}, \tid{PHPTree}, Switching Lemma};
+  \node[mod] (bcore)  at (12.4, 1.9) {\textbf{BussFregePHPCountingCore}\\\tid{FregeDerivation}, \tid{Derives}, \tid{countBits}};
 
-  \node[mod] (pwind) at (0, 0) {\textbf{ParisWilkieAC0FregeIndependence}\\$\Vzero \to \PKd$, $\SigmaB{1}$ Witness, $\Vzero \subsetneq \Vzerot$};
-  \node[mod] (keval) at (6.2, 0) {\textbf{AC0FregePHPKEval}\\Iterated Collapse, \texttt{kevalTree} Soundness};
+  \node[mod] (pwind) at (0, 0.2) {\textbf{ParisWilkieAC0FregeIndependence}\\$\Vzero \to \PKd$, $\SigmaB{1}$ Witness, $\Vzero \subsetneq \Vzerot$};
+  \node[mod] (keval) at (6.2, 0.2) {\textbf{AC0FregePHPKEval}\\Iterated Collapse, \tid{kevalTree} Soundness};
+  \node[mod] (buss)  at (12.4, 0.2) {\textbf{BussFregePHPPolyProof}\\$\PK$ $2^{49}(n+2)^{19}$ Proof, $\ACzF \strictp \mathrm{Frege}$};
 
-  \node[mod] (ajtai) at (3.1, -1.6) {\textbf{AC0FregePHPLowerBound}\\$2^{\lfloor n^{1/5^{d+2}}\rfloor}$ $\PKd$ LB, $\Vzero \nvdash \PHP$};
-  \node[mod] (buss)  at (10.5, -1.6) {\textbf{BussFregePHPPolyProof}\\$\PK$ $2^{49}(n+2)^{19}$ Proof, $\ACzF \strictp \mathrm{Frege}$};
+  \node[mod] (ajtai) at (2.9, -1.5) {\textbf{AC0FregePHPLowerBound}\\$2^{\lfloor n^{1/5^{d+2}}\rfloor}$ $\PKd$ LB, $\Vzero \nvdash \PHP$};
+  \node[mod] (tseit) at (9.6, -1.5) {\textbf{AC0FregeTseitin\{Core,Separations\}}\\Deg-$\le 3$ \tid{benSassonGraph}, $\ACzF \strictp \ACztF$};
+
+  \node[mod] (modf)  at (2.0, -3.3) {\textbf{ModularFrege\{Core..Separations\}}\\5 mods: $\ACzpF$, $\Vzerop \to \ACzpF$, $p \ne q$ Refl.};
+  \node[mod] (grid)  at (10.3, -3.3) {\textbf{ModularFrege\{XorFlat,Grid*,Hierarchy\}}\\4 mods: Depth-$6$ Grid Tseitin, $\DAGRes \strictp \ACzF$};
 
   \draw[darr] (ac0p) -- (pwcore);
   \draw[darr] (wrp.south west) -- (pwcore.north east);
@@ -195,46 +215,59 @@ The formalization comprises seven Lean~4 modules built atop five imported infras
   \draw[darr] (wrp) -- (bcore);
 
   \draw[arr] (pwcore) -- (pwind);
-  \draw[arr] (pwcore.south east) -- (keval.north west);
-  \draw[arr] (pwcore.north east) to[out=10,in=170] (bcore.north west);
   \draw[arr] (swcore) -- (keval);
-  \draw[arr] (keval) -- (ajtai);
-  \draw[arr] (pwind) -- (ajtai);
   \draw[arr] (bcore) -- (buss);
-  \draw[arr] (pwcore.south east) .. controls (3.3, 0.82) and (8.0, 0.82) .. (buss.north west);
-  \draw[arr] (ajtai) -- (buss);
+  \draw[arr] (pwind.south east) -- (ajtai.north west);
+  \draw[arr] (keval) -- (ajtai);
+  \draw[arr] (ajtai.east) to[out=15,in=195] (buss.south west);
+  \draw[arr] (ajtai) -- (tseit);
+  \draw[arr] (pwind.south west) to[out=255,in=150] (modf.north west);
+  \draw[arr] (modf) -- (grid);
+  \draw[arr] (tseit) -- (grid);
+  \draw[arr] (buss.south east) to[out=285,in=30] (grid.north east);
 \end{tikzpicture}%
 }
-\caption{Module architecture of the Lean~4 formalization. Dashed boxes indicate imported prerequisites; solid boxes denote the seven core modules verified in this work.}
+\caption{Module architecture across the 18 audited modules. Dashed boxes denote imported prerequisites; solid boxes group the 7 core $\PHP$/Paris--Wilkie/Buss modules and 11 Tseitin/modular-Frege modules.}
 \label{fig:arch}
 \end{figure}
 
-\begin{table}[t]
+\begin{table}[htbp]
 \centering
-\caption{Audited metrics for the seven core modules in Lean~4.34.0. Zero \texttt{sorry}s and zero custom axioms appear anywhere in the environment.}
+\caption{Audited metrics across all 18 modules at commit \texttt{2d48fbf} (Lean~4.34.0; zero \texttt{sorry}s, zero custom axioms, zero \texttt{noncomputable} definitions).}
 \label{tab:modules}
 \footnotesize
-\setlength{\tabcolsep}{4.5pt}
+\setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}lrrrrrrr@{}}
 \toprule
 \textbf{Module (\texttt{PNP/})} & \textbf{LoC} & \textbf{Decls} & \textbf{Export.} & \textbf{\texttt{\#[]} Zero} & \textbf{Choice-free} & \textbf{Choice} & \textbf{Comp.} \\
 \midrule
-\texttt{ParisWilkieAC0FregeCore}          & 2,830 & 1,213 &   953 &   863 & 1,213 &   0 & 1,213 \\
-\texttt{ParisWilkieAC0FregeIndependence}  & 3,098 & 1,284 &   538 &   202 & 1,284 &   0 & 1,284 \\
-\texttt{AC0FregePHPSwitchingCore}         & 3,498 &   598 &   405 &   233 &   540 &  58 &   598 \\
-\texttt{AC0FregePHPKEval}                 & 2,282 &   371 &   214 &    94 &   313 &  58 &   371 \\
-\texttt{AC0FregePHPLowerBound}            & 1,028 &   270 &   199 &    21 &   147 & 123 &   270 \\
-\texttt{BussFregePHPCountingCore}         & 2,499 &   776 &   726 &   272 &   776 &   0 &   776 \\
-\texttt{BussFregePHPPolyProof}            & 1,368 &   342 &   329 &    36 &   338 &   4 &   342 \\
+\tid{ParisWilkieAC0FregeCore}          & 2,830 & 1,213 &   953 &   863 & 1,213 &     0 & 1,213 \\
+\tid{ParisWilkieAC0FregeIndependence}  & 3,098 & 1,284 &   538 &   202 & 1,284 &     0 & 1,284 \\
+\tid{AC0FregePHPSwitchingCore}         & 3,498 &   598 &   405 &   233 &   540 &    58 &   598 \\
+\tid{AC0FregePHPKEval}                 & 2,282 &   371 &   214 &    94 &   313 &    58 &   371 \\
+\tid{AC0FregePHPLowerBound}            & 1,028 &   270 &   199 &    21 &   147 &   123 &   270 \\
+\tid{BussFregePHPCountingCore}         & 2,499 &   776 &   726 &   272 &   776 &     0 &   776 \\
+\tid{BussFregePHPPolyProof}            & 1,368 &   342 &   329 &    36 &   338 &     4 &   342 \\
+\tid{AC0FregeTseitinCore}              & 3,137 &   619 &   446 &   112 &   583 &    36 &   619 \\
+\tid{AC0FregeTseitinSeparations}       & 3,490 & 1,367 &   165 &   102 & 1,171 &   196 & 1,367 \\
+\tid{ModularFregeCore}                 & 3,474 & 1,126 & 1,007 &   370 & 1,017 &   109 & 1,126 \\
+\tid{ModularFregeTranslation}          & 3,478 &   752 &   474 &    93 &   638 &   114 &   752 \\
+\tid{ModularFregeParisWilkie}          & 3,322 &   780 &   631 &   208 &   668 &   112 &   780 \\
+\tid{ModularFregeRefutations}          & 3,179 &   511 &   207 &    98 &   393 &   118 &   511 \\
+\tid{ModularFregeSeparations}          & 2,824 &   948 &   857 &    54 &   826 &   122 &   948 \\
+\tid{ModularFregeXorFlatCore}          & 3,011 & 1,111 &   739 &   151 &   963 &   148 & 1,111 \\
+\tid{ModularFregeGridRefutation}       & 2,997 & 1,183 &   134 &   135 & 1,032 &   151 & 1,183 \\
+\tid{ModularFregeGridAssembly}         & 2,091 &   678 &    32 &    30 &   654 &    24 &   678 \\
+\tid{ModularFregeHierarchy}            & 1,556 &   358 &    80 &    50 &   253 &   105 &   358 \\
 \midrule
-\textbf{Total}                            & \textbf{16,603} & \textbf{4,854} & \textbf{3,364} & \textbf{1,721} & \textbf{4,611} & \textbf{243} & \textbf{4,854} \\
+\textbf{Total (18 modules)}            & \textbf{49,162} & \textbf{14,287} & \textbf{8,136} & \textbf{3,124} & \textbf{12,809} & \textbf{1,478} & \textbf{14,287} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \subsection{Shared Sequent Calculus for Bounded-Depth \texorpdfstring{$\ACzF$}{AC0-Frege} and Unrestricted \texorpdfstring{$\PK$}{PK}}
 
-To make separations between bounded-depth and unrestricted Frege completely rigorous, both systems operate on the same underlying AST \texttt{AC02Formula n} (variables \texttt{Fin n}, Boolean constants, unary negation, and unbounded fan-in \id{andList}, \id{orList}, and \id{xorList}). The computable predicate \id{hasNoXor} restricts attention to pure De Morgan formulas without parity gates. Alternation depth \id{AC02Formula.depth} counts nested unbounded conjunctions and disjunctions (with variables, constants, and negations not increasing depth beyond their subformula), while \id{AC02Formula.size} measures total AST node size.
+To make separations between bounded-depth and unrestricted Frege rigorous, both systems operate on the same underlying AST \texttt{AC02Formula n} (variables \texttt{Fin n}, Boolean constants, unary negation, and unbounded fan-in \id{andList}, \id{orList}, and \id{xorList}). The computable predicate \id{hasNoXor} restricts attention to pure De Morgan formulas without parity gates. Alternation depth \id{AC02Formula.depth} counts nested unbounded conjunctions and disjunctions (with variables, constants, and negations not increasing depth beyond their subformula), while \id{AC02Formula.size} measures total AST node size.
 
 \begin{definition}[Bounded-Depth $\ACzF$ and Unrestricted $\PK$]
 \label{def:frege}
@@ -254,18 +287,18 @@ A proof system $S$ \emph{$p$-simulates} $T$ (\id{PSimulates}~$S$~$T$) if there e
 \[
   |\pi'|_S \le c \cdot (|\pi|_T + \operatorname{cnfSize}(\Gamma) + n + 2)^k,
 \]
-where $\operatorname{cnfSize}(\Gamma) = \sum_{C \in \Gamma} (|C| + 1)$. Including $\operatorname{cnfSize}(\Gamma)$ and $n$ is essential because tree-like and DAG resolution measure size by line count (\id{t.tree.size}, $\pi.\mathrm{size}$) instead of literal symbol count.
+where $\operatorname{cnfSize}(\Gamma) = \sum_{C \in \Gamma} (|C| + 1)$. Including $\operatorname{cnfSize}(\Gamma)$ and $n$ is essential because tree-like and DAG resolution measure size by line count (\id{t.tree.size}, $\pi.\mathrm{size}$) instead of literal symbol count. We write $T \strictp S$ (\id{StrictPSimulates}~$S$~$T$) when $S$ $p$-simulates $T$ and $T$ does not $p$-simulate $S$.
 \end{definition}
 
 \paragraph{Shared $\mathrm{PHP}_n$ Formula.}
-Throughout the paper, \texttt{phpCNF n} (from \id{PigeonholeTreeResolution}) encodes $\PHP(n+1,n)$ over $(n+1)n$ Boolean variables $p_{i,j}$ ($0 \le i \le n$, $0 \le j < n$): $n+1$ totality clauses $\bigvee_{j < n} p_{i,j}$ and $\binom{n+1}{2} n$ binary hole-injectivity clauses $\neg p_{i_1, j} \vee \neg p_{i_2, j}$ for $i_1 < i_2$. Its CNF symbol size satisfies $\operatorname{cnfSize}(\mathrm{phpCNF}(n)) \le 4(n+2)^3$ (\id{cnfSize_phpCNF_le}).
+Throughout the paper, \texttt{phpCNF n} (from {\small\texttt{Pigeonhole\allowbreak{}TreeResolution}}) encodes $\PHP(n+1,n)$ over $(n+1)n$ Boolean variables $p_{i,j}$ ($0 \le i \le n$, $0 \le j < n$): $n+1$ totality clauses $\bigvee_{j < n} p_{i,j}$ and $\binom{n+1}{2} n$ binary hole-injectivity clauses $\neg p_{i_1, j} \vee \neg p_{i_2, j}$ for $i_1 < i_2$. Its CNF symbol size satisfies $\operatorname{cnfSize}(\mathrm{phpCNF}(n)) \le 4(n+2)^3$ (\id{cnfSize_phpCNF_le}).
 
 \section{Two-Sorted Bounded Arithmetic and the Paris--Wilkie Translation}
 \label{sec:pw}
 
 \subsection{Syntax, Capture-Free Substitution, and Semantic Compilation}
 
-Following \citet{paris1985counting} and \citet{cook2010logical}, we formalize the two-sorted bounded language of $\Vzero$ and its modular-2 extension $\Vzerot$ in \id{ParisWilkieAC0FregeCore}. First-sort number terms (\id{NumTerm}) are generated by number variables $x$, constants $0$ and $1$, string length $|X|$, addition, and multiplication.
+Following \citet{paris1985counting} and \citet{cook2010logical}, we formalize the two-sorted bounded language of $\Vzero$ and its modular-2 extension $\Vzerot$ in {\small\texttt{ParisWilkie\allowbreak{}AC0FregeCore}}. First-sort number terms (\id{NumTerm}) are generated by number variables $x$, constants $0$ and $1$, string length $|X|$, addition, and multiplication.
 
 \begin{definition}[{$\SigmaB{0}$ and $\SigmaB{0}[2]$ Formulas}]
 \label{def:sigmab0}
@@ -278,7 +311,7 @@ For an input length $n \in \mathbb{N}$ and number environment $\rho$, the compil
 
 \begin{theorem}[Paris--Wilkie $\SigmaB{0} \to \ACz$ Translation]
 \label{thm:pw-circuit}
-For every $\SigmaB{0}$ formula $\varphi$, taking $d = \varphi.\mathrm{qdepth}$ and $k = \varphi.\mathrm{sizeExp}$, for every $n \in \mathbb{N}$ the compiled formula $\psi = \mathrm{pwTranslate}\ n\ (\lambda \_.\,0)\ \varphi$ is XOR-free, has depth at most $d$ and size at most $(n+2)^k$, and computes $\varphi$ identically on all $n$-bit strings $w$; moreover, $\psi$ compiles to a well-formed \id{AC0Circuit} with the same depth, gate count at most $(n+2)^k$, and identical semantics.
+For every $\SigmaB{0}$ formula $\varphi$, taking $d = \varphi.\mathrm{qdepth}$ and $k = \varphi.\mathrm{sizeExp}$, for every $n \in \mathbb{N}$ the compiled formula $\psi = \mathrm{pwTranslate}\ n\ (\lambda \_.\,0)\ \varphi$ is XOR-free, has depth at most $d$ and size at most $(n+2)^k$, and computes $\varphi$ identically on all $n$-bit strings $w$; in addition, $\psi$ compiles to a well-formed \id{AC0Circuit} with the same depth, gate count at most $(n+2)^k$, and identical semantics.
 \end{theorem}
 
 Extending \id{pwTranslate} to \id{pwTranslateMod2} compiles \id{bParity} to \id{xorList}. Composing \cref{thm:pw-circuit} with the formalized Razborov--Smolensky theorem $\PARITY \notin \ACz$ (\id{AC0ParityLowerBound.parity_not_in_AC0}) yields an unconditional definability separation:
@@ -290,7 +323,7 @@ No $\SigmaB{0}$ formula defines $\PARITY$ on arbitrary-length strings (\id{v0_si
 
 \subsection{The Sequent Calculus \texorpdfstring{$\Vzero$}{V0}, Proof Translation, and \texorpdfstring{$\SigmaB{1}$}{Sigma-B-1} Witnessing}
 
-In \id{ParisWilkieAC0FregeIndependence}, we formalize the two-sorted sequent calculus \id{V0Proof}~$\Gamma~\Delta$ over $\SigmaB{0}$ formulas, containing: identity, structural weakening/contraction/exchange, $\SigmaB{0}$-cut, propositional connectives, bounded quantifier rules (\id{bAllL}, \id{bAllR}, \id{bExL}, \id{bExR} with explicit freshness guards), the twelve explicit axioms of Cook--Nguyen $\TwoBasic$, a semantic rule \id{basicArith} for valid pure first-sort arithmetic-atom sequents, and $\SigmaB{0}$-induction (\id{ind}). Every derivable sequent is semantically sound (\id{v0Proof_sound}).
+In {\small\texttt{ParisWilkie\allowbreak{}AC0Frege\allowbreak{}Independence}}, we formalize the two-sorted sequent calculus \id{V0Proof}~$\Gamma~\Delta$ over $\SigmaB{0}$ formulas, containing: identity, structural weakening/contraction/exchange, $\SigmaB{0}$-cut, propositional connectives, bounded quantifier rules (\id{bAllL}, \id{bAllR}, \id{bExL}, \id{bExR} with explicit freshness guards), the twelve explicit axioms of Cook--Nguyen $\TwoBasic$, a semantic rule \id{basicArith} for valid pure first-sort arithmetic-atom sequents, and $\SigmaB{0}$-induction (\id{ind}). Every derivable sequent is semantically sound (\id{v0Proof_sound}).
 
 \begin{theorem}[Paris--Wilkie Proof Translation]
 \label{thm:pw-proof}
@@ -327,7 +360,7 @@ Every theorem in \cref{sec:pw} (2,497 declarations across both Paris--Wilkie mod
 
 \subsection{Partial Matchings and the Division-Free PHP-Switching Lemma}
 
-To formalize the switching lemma of \citet{pitassi1993exponential}, \citet{krajicek1995exponential}, and \citet{fu1996simplified} without set-quotient overhead, \id{AC0FregePHPSwitchingCore} represents a partial matching on $\PHP(n+1, n)$ as a canonical structure \texttt{PMatch n} pairing a total function \texttt{toFun : Fin (n + 1) -> Option (Fin n)} with an injectivity proof \id{inj}. Because the domain and codomain are finite canonical indices, \texttt{PMatch n} enjoys extensionality, computable \id{DecidableEq}, canonical ordered pair lists \id{pairs}, exact conservation laws $|\text{freePigeons}(\rho)| = (n - |\rho|) + 1$ and $|\text{freeHoles}(\rho)| = n - |\rho|$, and a duplicate-free computable enumeration \id{allMatchings}~$n~\ell$ of all matchings leaving $\ell$ free holes ($|\rho| = n - \ell$).
+To formalize the switching lemma of \citet{pitassi1993exponential}, \citet{krajicek1995exponential}, and \citet{fu1996simplified} without set-quotient overhead, {\small\texttt{AC0Frege\allowbreak{}PHPSwitchingCore}} represents a partial matching on $\PHP(n+1, n)$ as a canonical structure \texttt{PMatch n} pairing a total function \texttt{toFun : Fin (n + 1) -> Option (Fin n)} with an injectivity proof \id{inj}. Because the domain and codomain are finite canonical indices, \texttt{PMatch n} enjoys extensionality, computable \id{DecidableEq}, canonical ordered pair lists \id{pairs}, exact conservation laws $|\text{freePigeons}(\rho)| = (n - |\rho|) + 1$ and $|\text{freeHoles}(\rho)| = n - |\rho|$, and a duplicate-free computable enumeration \id{allMatchings}~$n~\ell$ of all matchings leaving $\ell$ free holes ($|\rho| = n - \ell$).
 
 A key engineering simplification is stating the matching-count identity in pure division-free natural-number arithmetic:
 \[
@@ -352,7 +385,7 @@ A finite union bound over a family $\mathcal{F}$ of $t$-DNFs yields \id{exists_g
 
 \subsection{Iterated Collapse, \texorpdfstring{$k$}{k}-Evaluations, and Ajtai's Independence Theorem}
 
-In \id{AC0FregePHPKEval}, we lift \cref{thm:php-switch} to an arbitrary base matching $\rho_0$ via canonical order-preserving residual bijections \id{embP}~$\rho_0$ and \id{embH}~$\rho_0$ (\id{exists_good_extension_for_family}). Given a depth-$d$ refutation $\pi : \mathrm{AC0FregeRefutation}\ (\mathrm{phpCNF}\ n)\ d$, we form the subformula closure \id{proofClosure}~$\pi$ of all sequent formulas $\mathrm{seqFormula}(\Gamma \Rightarrow \Delta) = \bigvee (\neg \Gamma \mathbin{\mathord{++}} \Delta)$ (so every formula in \id{proofClosure}~$\pi$ has depth at most $d + 1$, and $|\mathrm{proofClosure}(\pi)| < 2 \cdot \pi.\mathrm{symbolSize}$).
+In {\small\texttt{AC0Frege\allowbreak{}PHPKEval}}, we lift \cref{thm:php-switch} to an arbitrary base matching $\rho_0$ via canonical order-preserving residual bijections \id{embP}~$\rho_0$ and \id{embH}~$\rho_0$ (\id{exists_good_extension_for_family}). Given a depth-$d$ refutation $\pi : \mathrm{AC0FregeRefutation}\ (\mathrm{phpCNF}\ n)\ d$, we form the subformula closure \id{proofClosure}~$\pi$ of all sequent formulas $\mathrm{seqFormula}(\Gamma \Rightarrow \Delta) = \bigvee (\neg \Gamma \mathbin{\mathord{++}} \Delta)$ (so every formula in \id{proofClosure}~$\pi$ has depth at most $d + 1$, and $|\mathrm{proofClosure}(\pi)| < 2 \cdot \pi.\mathrm{symbolSize}$).
 
 Defining the bottom-up free-hole tower $\mathrm{towerUp}(s, 0) = 8s$ and $\mathrm{towerUp}(s, r+1) = 64 s \cdot \mathrm{towerUp}(s, r)^4$, an elementary induction shows $\mathrm{towerUp}(s, D) \le (64s)^{5^D}$ (\id{towerUp_le_pow}). Applying \id{exists_good_extension_for_family} inductively across levels $r = 0, \dots, d$ constructs a monotone chain $\rho : \mathbb{N} \to \mathrm{PMatch}\ n$ leaving at least $8s$ free holes at level $d+1$ such that every $\varphi \in \mathrm{proofClosure}(\pi)$ has a total structural $k$-evaluation tree \id{kevalTree}~$\rho~\varphi$ of height at most $2s$ (\id{iterated_php_switching_collapse}).
 
@@ -364,7 +397,7 @@ For every $s \ge 2$ and every depth-$d$ $\ACzF$ derivation $\pi$ from $\mathrm{p
 \noindent\emph{Proof idea.}
 Each of the twelve \id{AC0FregeStep} rules involves at most three trees of height at most $2s$ (each cut, negation, conjunction, or disjunction step refines branch extensions of total size at most $6s + 1 \le 8s$, fitting inside the remaining $8s$ free holes). For a $\mathrm{phpCNF}(n)$ clause axiom, totality clauses hold along every pigeon query because $\rho(d+1)$ leaves free holes, and injectivity clauses hold because $\rho(d+1)$ is a partial injection. The empty sequent evaluates to \texttt{PHPTree.leaf false}, contradicting \id{allTrue} if $|\pi| < 2^{s-1}$.
 
-In \id{AC0FregePHPLowerBound}, defining the computable integer $e$-th floor root $\lfloor n^{1/e}\rfloor$ (\id{natRoot}~$e~n$) and setting $E = 5^{d+2}$, $N_0 = 4^E$, we deduce our main lower bounds:
+In {\small\texttt{AC0Frege\allowbreak{}PHPLowerBound}}, defining the computable integer $e$-th floor root $\lfloor n^{1/e}\rfloor$ (\id{natRoot}~$e~n$) and setting $E = 5^{d+2}$, $N_0 = 4^E$, we deduce our main lower bounds:
 
 \begin{theorem}[Exponential and Superpolynomial $\ACzF$ Lower Bounds for $\mathrm{PHP}_n$]
 \label{thm:ac0-php-lb}
@@ -392,7 +425,7 @@ The closed $\SigmaB{0}$ sentence \id{phpSigmaB0Form} holds in the standard model
 
 \subsection{Budgeted Derivability, Kalm\'ar Completeness, and Ripple-Carry Counting}
 
-To construct \citet{buss1987polynomial}'s polynomial-size unrestricted Frege refutation of $\mathrm{phpCNF}(n)$ cleanly inside Lean~4, \id{BussFregePHPCountingCore} defines binary propositional formulas \id{BForm}~$\alpha$ (variables, constants, $\neg$, binary $\land$, $\lor$) together with a structural embedding \id{BForm.toAC} into XOR-free \id{AC02Formula}~$n$. To avoid threading raw \texttt{List (AC0FregeStep n)} trace indices through hundreds of arithmetic lemmas, we introduce a budgeted derivability judgment:
+To construct \citet{buss1987polynomial}'s polynomial-size unrestricted Frege refutation of $\mathrm{phpCNF}(n)$ cleanly inside Lean~4, {\small\texttt{BussFrege\allowbreak{}PHPCountingCore}} defines binary propositional formulas \id{BForm}~$\alpha$ (variables, constants, $\neg$, binary $\land$, $\lor$) together with a structural embedding \id{BForm.toAC} into XOR-free \id{AC02Formula}~$n$. To avoid threading raw \texttt{List (AC0FregeStep n)} trace indices through hundreds of arithmetic lemmas, we introduce a budgeted derivability judgment:
 \[
   \mathrm{Derives}\ \mathrm{cnf}\ \mathrm{avail}\ w\ S\ k
 \]
@@ -404,7 +437,7 @@ We represent natural-number counts by little-endian lists of \id{BForm} bits pro
 
 \subsection{The Hybrid Counting Invariant and Explicit Bound \texorpdfstring{$2^{49}(n+2)^{19}$}{2\^{}49 (n+2)\^{}19}}
 
-In \id{BussFregePHPPolyProof}, let $q_{i,\ell} = \bigvee_{j < \ell} p_{i,j}$ (\id{qf}~$n~i~\ell$) denote that pigeon $i$ sits in one of the first $\ell$ holes, and $P_{\ell, t} = \bigvee_{i < t} p_{i,\ell}$ (\id{Pf}~$n~\ell~t$) denote that one of the first $t$ pigeons sits in hole $\ell$. Choosing height $D$ with $n+1 \le 2^D \le 2(n+1)$ (\id{exists_height}), for each hole phase $0 \le \ell \le n$ and pigeon sub-step $0 \le t \le n+1$, the hybrid leaf vector \id{hyb}~$n~\ell~t$ assigns $q_{i,\ell+1}$ to pigeons $i < t$, $q_{i,\ell}$ to $t \le i \le n$, and $\bot$ to padding leaves $i > n$. Let $C_{\ell, t}$ be the $(D+1)$-bit count of \id{hyb}~$n~\ell~t$.
+In {\small\texttt{BussFrege\allowbreak{}PHPPolyProof}}, let $q_{i,\ell} = \bigvee_{j < \ell} p_{i,j}$ (\id{qf}~$n~i~\ell$) denote that pigeon $i$ sits in one of the first $\ell$ holes, and $P_{\ell, t} = \bigvee_{i < t} p_{i,\ell}$ (\id{Pf}~$n~\ell~t$) denote that one of the first $t$ pigeons sits in hole $\ell$. Choosing height $D$ with $n+1 \le 2^D \le 2(n+1)$ (\id{exists_height}), for each hole phase $0 \le \ell \le n$ and pigeon sub-step $0 \le t \le n+1$, the hybrid leaf vector \id{hyb}~$n~\ell~t$ assigns $q_{i,\ell+1}$ to pigeons $i < t$, $q_{i,\ell}$ to $t \le i \le n$, and $\bot$ to padding leaves $i > n$. Let $C_{\ell, t}$ be the $(D+1)$-bit count of \id{hyb}~$n~\ell~t$.
 
 \begin{lemma}[Single-Bit Increment and Hybrid Counting Invariants]
 \label{lem:buss-inv}\leavevmode
@@ -432,12 +465,12 @@ Representing each clause $c$ by the duplicate-free sequent $\mathrm{clSeq}(c) = 
 
 \begin{theorem}[Simulations and Unconditional Separations]
 \label{thm:separations}
-In \id{BussFregePHPPolyProof}:
+In {\small\texttt{BussFrege\allowbreak{}PHPPolyProof}}:
 \begin{enumerate}[leftmargin=1.5em]
   \item \emph{$p$-simulations:} $\mathrm{Frege}$ (\id{pkFregeSystem}) $p$-simulates depth-$d$ $\ACzF$ (\id{frege_p_simulates_ac0_frege}, zero overhead), $\DAGRes$ (\id{frege_p_simulates_dagRes}, bound $132(S + L + n + 2)^3$), and $\TreeRes$ (\id{frege_p_simulates_treeRes}), all in \texttt{[propext, Quot.sound]}.
   \item \emph{Tree-resolution separation:} $\TreeRes$ does not $p$-simulate $\mathrm{Frege}$ (\id{treeRes_cannot_p_simulate_frege}), giving $\TreeRes \strictp \mathrm{Frege}$ with exponential gap $2^n$ vs.\ $2^{49}(n+2)^{19}$ on $\mathrm{phpCNF}(n)$ (\id{frege_exponentially_separates_from_treeRes}), all in \texttt{[propext, Quot.sound]}.
   \item \emph{Bounded-depth Frege separation:} For every fixed depth $d \in \mathbb{N}$, $\ACzF$ of depth $d$ does not $p$-simulate $\mathrm{Frege}$ (\id{ac0_frege_cannot_p_simulate_frege}), giving $\ACzF \strictp \mathrm{Frege}$ (\id{frege_strictly_stronger_than_ac0_frege}) with exponential gap $2^{\lfloor n^{1/5^{d+2}}\rfloor}$ vs.\ $2^{49}(n+2)^{19}$ for all $n \ge 4^{5^{d+2}}$ (\id{frege_exponentially_separates_from_ac0_frege}).
-  \item \emph{Conditional DAG-resolution separation:} Any superpolynomial $\DAGRes$ lower bound for $\mathrm{phpCNF}(n)$ implies $\neg \mathrm{PSimulates}\ \mathrm{dagResSystem}\ \mathrm{pkFregeSystem}$ (\id{dagRes_cannot_p_simulate_frege_of_php_lower_bound}), proved in \texttt{[propext, Quot.sound]} without importing Haken's theorem.
+  \item \emph{Conditional $\PHP_n$ $\DAGRes$ bridge:} Any superpolynomial $\DAGRes$ lower bound for $\mathrm{phpCNF}(n)$ implies $\neg \mathrm{PSimulates}\ \mathrm{dagResSystem}\ \mathrm{pkFregeSystem}$ ({\small\texttt{dagRes\_cannot\_\allowbreak{}p\_simulate\_\allowbreak{}frege\_of\_php\_\allowbreak{}lower\_bound}}) in \texttt{[propext, Quot.sound]}; \cref{sec:modp-tseitin} discharges $\DAGRes \strictp \ACzF \strictp \mathrm{Frege}$ unconditionally via Tseitin formulas.
 \end{enumerate}
 \end{theorem}
 
@@ -456,40 +489,105 @@ theorem buss_frege_php_unconditional_separation_synthesis :
 \label{fig:lean-synth}
 \end{figure}
 
+\section{Tseitin Separations, Modular \texorpdfstring{$\ACzpF$}{AC0[p]-Frege}, and the Constant-Depth Hierarchy}
+\label{sec:modp-tseitin}
+
+While $\PHP_n$ separates $\ACzF$ from unrestricted Frege (\cref{sec:buss}), separating $\ACzF$ downward from $\DAGRes$ and upward from $\ACztF$ (and lifting Paris--Wilkie translation to prime-modular theories $\Vzerop$) requires Tseitin parity contradictions and modular counting gates. Eleven modules ({\small\texttt{AC0Frege\allowbreak{}Tseitin*}} and {\small\texttt{Modular\allowbreak{}Frege*}}) mechanize this constant-depth hierarchy.
+
+\subsection{Ben-Sasson's \texorpdfstring{$\ACzF$}{AC0-Frege} Tseitin Lower Bound and \texorpdfstring{$\ACzF \strictp \ACztF$}{AC0-Frege < AC0[2]-Frege}}
+
+Following \citet{bensasson2002hard}, {\small\texttt{AC0Frege\allowbreak{}TseitinCore}} constructs the loopless undirected bipartite-comb blowup graph \id{benSassonGraph}~$n$ on $2(n+1)n$ vertices and $(n+1)n + (n+1)(n-1) + n^2$ edges: $(n+1)n$ cross edges connecting pigeon-comb vertices to hole-comb vertices, $(n+1)(n-1)$ pigeon-spine edges, and $n^2$ hole-cycle edges. Every vertex has degree at most $3$ ({\small\texttt{benSassonGraph\_\allowbreak{}degree\_le\_three}}), so the odd-charge ($2n+1$) Tseitin formula \id{benSassonTseitin}~$n$ is a bounded-width CNF of polynomial size. Substituting constant-depth edge gadgets reduces bijective onto-$\PHP$ refutations to \id{benSassonTseitin}~$n$ refutations inside {\small\texttt{AC0Frege\allowbreak{}Tseitin\allowbreak{}Separations}}, transferring our $k$-evaluation lower bound to bounded-degree Tseitin formulas and separating $\ACzF$ from $\ACztF$:
+
+\begin{theorem}[Ben-Sasson $\ACzF$ Tseitin Lower Bound and $\ACzF \strictp \ACztF$]
+\label{thm:bensasson}\leavevmode
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Exponential $\ACzF$ Tseitin bound:} For every depth $d$, setting $E_0 = 5^{d+4}$, $E = 5^{d+5}$, and $N_0 = (200 E_0^2)^E$, for every $n \ge N_0$ and every depth-$d$ sequent refutation $\pi$ of \id{benSassonTseitin}~$n$, $4 \le \lfloor n^{1/E} \rfloor$ and $2^{\lfloor n^{1/E} \rfloor} \le \pi.\mathrm{symbolSize}$ ({\small\texttt{ac0Frege\_\allowbreak{}tseitin\_exponential\_\allowbreak{}lower\_bound}}), with a matching cubic-transfer bound for Hilbert $\ACzF$ ({\small\texttt{ac0Frege\_\allowbreak{}tseitin\_hilbert\_\allowbreak{}lower\_bound}}).
+  \item \emph{Polynomial $\ACztF$ upper bound and strict dominance:} For every $n \ge 1$, \id{benSassonTseitin}~$n$ admits a depth-$6$ $\ACztF$ refutation of at most $2^{14}(n+2)^4$ steps and $2^{25}(n+2)^6$ symbols ({\small\texttt{benSasson\allowbreak{}Tseitin\_ac02\_\allowbreak{}poly\_refutation}}). Thus $\ACztF$ strictly $p$-dominates $\ACzF$ at every depth $d \ge 6$, and no fixed-depth $\PKd$ system $p$-simulates depth-$6$ $\ACztF$ ({\small\texttt{ac02Frege\_\allowbreak{}strictly\_p\_\allowbreak{}dominates\_ac0Frege}}, {\small\texttt{ac02\_vs\_ac0\_\allowbreak{}tseitin\_separation}}).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Subexponential Grid Tseitin Refutations, \texorpdfstring{$\DAGRes \strictp \ACzF$}{DAGRes < AC0-Frege}, and Modular \texorpdfstring{$\ACzpF$}{AC0[p]-Frege}}
+
+To separate $\ACzF$ unconditionally from $\DAGRes$, {\small\texttt{ModularFrege\allowbreak{}XorFlatCore}}, {\small\texttt{ModularFrege\allowbreak{}GridRefutation}}, and {\small\texttt{ModularFrege\allowbreak{}GridAssembly}} formalize an XOR-free flat-parity calculus (\id{xorTerms}, \id{xorFlat}, \id{BOut}) and assemble a 3-level $(j^3, j^3, 8j^2)$ block elimination over the 4D grid of side $m = j^2$. This yields an explicit depth-$6$ XOR-free $\ACzF$ refutation of \id{gridTseitinCNF}~$(j^2)$ of size $\le 2^{40 j^3} = 2^{40 m^{3/2}}$, beating the $2^{j^4/4096} = 2^{m^2/4096}$ $\DAGRes$ lower bound for $j = 4096(41k + c + 2)$ ({\small\texttt{dagRes\_cannot\_\allowbreak{}p\_simulate\_\allowbreak{}ac0PKFrege}}).
+
+In parallel, following \citet{maciel1998towards} and \citet{krajicek1995bounded}, {\small\texttt{ModularFregeCore}} defines two-sided modular sequents \texttt{AC0ModPSequent p n} and derivations \texttt{AC0ModPFregeDerivation p hp cnf d target} for arbitrary modulus $p \ge 1$: formulas extend De Morgan connectives with unbounded fan-in modular threshold gates $\mathrm{MOD}_{p,r}(f_1, \dots, f_k)$ asserting $\sum_i [f_i] \equiv r \pmod{p}$, accompanied by empty-gate, residue-exclusivity, single-step peeling, and modular-sum partition rules. Soundness holds unconditionally (\id{ac0ModPFrege_sound}, \id{ac0ModPFrege_refutation_sound}, \id{ac0ModPFregeSystem}). Building gate extensionality (\id{modPGateExtIffDeriv}) in {\small\texttt{ModularFrege\allowbreak{}Translation}} and {\small\texttt{ModularFrege\allowbreak{}ParisWilkie}}, polynomial modular Tseitin and $\mathrm{Mod}_p$-partition refutations in {\small\texttt{ModularFrege\allowbreak{}Refutations}}, distinct-prime Smolensky reflection in {\small\texttt{ModularFrege\allowbreak{}Separations}}, and cross-system simulations in {\small\texttt{ModularFrege\allowbreak{}Hierarchy}} yields:
+
+\begin{theorem}[$\DAGRes \strictp \ACzF$, $\Vzerop \to \ACzpF$ Translation, and Modular Reflection]
+\label{thm:const-depth-hier}\leavevmode
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Unconditional $\DAGRes \strictp \ACzF$:} Depth-$1$ $\ACzF$ $p$-simulates $\DAGRes$ ({\small\texttt{ac0PKFrege\_p\_\allowbreak{}simulates\_dagRes}}), while for every $d \ge 6$, $\DAGRes$ cannot $p$-simulate $\PKd$, giving $\DAGRes \strictp \PKd$ ({\small\texttt{ac0PKFrege\_\allowbreak{}strictly\_p\_\allowbreak{}dominates\_dagRes}}) and $\DAGRes \strictp \PKd \strictp \ACztF \psim \mathrm{Frege}$.
+  \item \emph{General $\Vzerop \to \ACzpF$ Paris--Wilkie translation:} For every $p \ge 1$ and closed $\Vzerop$ derivation $\pi : \texttt{V0ModPProof p [] [$\varphi$]}$, {\small\texttt{v0ModP\_\allowbreak{}translates\_to\_\allowbreak{}ac0ModPFrege}} compiles $\pi$ at every input length $n$ into a constant-depth $\ACzpF$ derivation of $\mathrm{pwTranslateModP}\ \varphi$ of symbol size $\le (p + n + 2)^{m_1 m_2}$; hence superpolynomial $\ACzpF$ lower bounds imply $\Vzerop$ unprovability ({\small\texttt{ac0ModP\_lower\_\allowbreak{}bound\_implies\_\allowbreak{}v0ModP\_unprovable}}).
+  \item \emph{Distinct-prime ($p \ne q$) reflection and comprehension separation:} For distinct primes $p \ne q$, depth-$1$ $\ACzqF$ refutes cyclic $\mathrm{MOD}_q$ Tseitin and partition contradictions in polynomial size and $\Vzeroq$ witnesses $\mathrm{MOD}_q$-prefix comprehension, whereas polynomial-size constant-depth $\ACzp$ circuits cannot compute $\mathrm{MOD}_q$ and $\Vzerop$ cannot prove $\SigmaB{1}$ $\mathrm{MOD}_q$-prefix comprehension ({\small\texttt{v0ModP\_modQ\_\allowbreak{}reflection\_and\_\allowbreak{}incomparability}}, {\small\texttt{modP\_modQ\_\allowbreak{}pairwise\_\allowbreak{}incomparability}}).
+\end{enumerate}
+\end{theorem}
+
+\cref{fig:mod-hier} shows the top-level hierarchy synthesis {\small\texttt{master\_constant\_\allowbreak{}depth\_propositional\_\allowbreak{}hierarchy}} in \texttt{PNP/ModularFregeHierarchy.lean}.
+
+\begin{figure}[t]
+\begin{lstlisting}
+theorem master_constant_depth_propositional_hierarchy :
+    (∀ d : Nat, 6 ≤ d → StrictPSimulates (ac0PKFregeSystem d) dagResSystem) ∧
+    (∀ d : Nat, 1 ≤ d →
+      StrictPSimulates (ac0ModPFregeSystem 2 d Nat.zero_lt_two) (ac0PKFregeSystem d)) ∧
+    (∀ d : Nat, 1 ≤ d →
+      StrictPSimulates (ac0ModPFregeSystem 2 d Nat.zero_lt_two) (ac0FregeSystem d)) ∧
+    (∀ d : Nat, 1 ≤ d →
+      StrictPSimulates (ac0ModPFregeSystem 2 d Nat.zero_lt_two) dagResSystem) ∧
+    (∀ d : Nat, 6 ≤ d → StrictPSimulates (ac02FregeSystem d) (ac0FregeSystem d)) ∧
+    (∀ d : Nat, StrictPSimulates pkFregeSystem (ac0PKFregeSystem d)) ∧
+    (∀ d : Nat,
+      PSimulates pkFregeSystem (ac0FregeSystem d) ∧ PSimulates pkFregeSystem dagResSystem) ∧
+    (∀ (p d : Nat) (hp : 0 < p),
+      (∀ {n : Nat} {cnf : CNF n}, AC0ModPFregeRefutation p hp cnf d → cnf.Unsatisfiable) ∧
+      PSimulates (ac0ModPFregeSystem p d hp) (ac0PKFregeSystem d) ∧
+      PSimulates (ac0ModPFregeSystem p d hp) (ac0FregeSystem d)) ∧
+    (∀ (p : Nat) (hp : 0 < p) (φ : SigmaB0ModPForm p),
+      Nonempty (V0ModPProof p [] [φ]) →
+      ∃ d c k : Nat, ∀ n : Nat,
+        ∃ D : AC0ModPFregeDerivation p hp ([] : CNF n) d
+            { lhs := [], rhs := [pwTranslateModP hp n (fun _ => 0) φ] },
+          D.symbolSize ≤ c * (p + n + 2) ^ k) ∧ ...
+\end{lstlisting}
+\caption{Excerpt of \texttt{master\_constant\_depth\_propositional\_hierarchy} in \texttt{PNP/ModularFregeHierarchy.lean} (continuing with the symmetric $p \ne q$ conjunct of \texttt{modP\_modQ\_pairwise\_incomparability}).}
+\label{fig:mod-hier}
+\end{figure}
+
 \section{Related Work}
 \label{sec:related}
 
 We organize prior mechanized and mathematical work along four themes.
 
 \paragraph{Bounded arithmetic in proof assistants.}
-In Lean~4, \citet{saitou2026mechanizing} (\texttt{Formalized\-Formal\-Logic/\allowbreak Foundation}) formalize classical first-order logic, $I\Sigma_1$, Peano arithmetic, G\"odel's incompleteness theorems, and provability logic; our repository uses \texttt{Foundation} elsewhere, while the seven modules studied here are self-contained over Lean's core library. The closest bounded-arithmetic effort is \citet{balawender2025bounded} (\texttt{ruplet/\allowbreak formalization-of-bounded-arithmetic}), which formalizes early axioms of $I\Delta_0$ over a modified \id{Mathlib.ModelTheory} base while leaving $\Delta_0$-definable exponentiation, $\Vzero$, and $\mathrm{VTC}^0$ as future work. No prior formalization in Lean~4, Mathlib \citep{mathlib2020lean}, Rocq, Isabelle/HOL, Agda, or HOL4 mechanizes two-sorted $\Vzero$/$\Vzerot$, Paris--Wilkie translation, Cook--Nguyen $\SigmaB{1}$ witnessing, or Ajtai's $\Vzero \nvdash \PHP$.
+In Lean~4, \citet{saitou2026mechanizing} (\texttt{Formalized\-Formal\-Logic/\allowbreak Foundation}) formalize classical first-order logic, $I\Sigma_1$, Peano arithmetic, G\"odel's incompleteness theorems, and provability logic; our repository uses \texttt{Foundation} elsewhere, while the eighteen modules studied here build directly over Lean~4 and our complexity core. The closest external bounded-arithmetic effort is \citet{balawender2025bounded} (\texttt{ruplet/\allowbreak formalization-of-bounded-arithmetic}), which formalizes early axioms of $I\Delta_0$ over a modified \id{Mathlib.ModelTheory} base while leaving $\Delta_0$-definable exponentiation, $\Vzero$, and $\mathrm{VTC}^0$ as future work. No prior formalization in Lean~4, Mathlib \citep{mathlib2020lean}, Rocq, Isabelle/HOL, Agda, or HOL4 mechanizes two-sorted $\Vzero$/$\Vzerop$, Paris--Wilkie translations $\Vzero \to \ACzF$ and $\Vzerop \to \ACzpF$, Cook--Nguyen $\SigmaB{1}$ witnessing, or Ajtai's $\Vzero \nvdash \PHP$.
 
 \paragraph{Constant-depth circuit lower bounds in Lean~4.}
-Three concurrent Lean~4 projects mechanize circuit lower bounds: \texttt{cslib-frontier} \citep{barrett2026cslib} formalizes H{\aa}stad's switching lemma, Korten's top-down $\ACz$ bounds, and Razborov--Smolensky $\mathrm{MOD}_p \notin \ACz[q]$; \citet{mantinband2026pequalnp} (\texttt{open-goat/pequalnp-proofs}) formalize switching lemmas, Smolensky, and $\mathrm{IP}_2 \notin \mathsf{THR}\circ\mathsf{THR}$; and \citet{wesonga2026formalizing,wesonga2026majority} formalize H{\aa}stad's $\exp(\Omega_d(n^{1/(d-1)}))$ $\PARITY$ lower bound and torus-polynomial bounds for $\mathrm{Majority}$. Our \id{ParisWilkieAC0FregeCore} imports \id{AC0ParityLowerBound} from our own codebase solely for $\PARITY \notin \ACz$, and uses it to prove $\Vzero$ non-definability and unprovability results absent from those projects.
+Three concurrent Lean~4 projects mechanize circuit lower bounds: \texttt{cslib-frontier} \citep{barrett2026cslib} formalizes H{\aa}stad's switching lemma, Korten's top-down $\ACz$ bounds, and Razborov--Smolensky $\mathrm{MOD}_p \notin \ACz[q]$; \citet{mantinband2026pequalnp} (\texttt{open-goat/pequalnp-proofs}) formalize switching lemmas, Smolensky, and $\mathrm{IP}_2 \notin \mathsf{THR}\circ\mathsf{THR}$; and \citet{wesonga2026formalizing,wesonga2026majority} formalize H{\aa}stad's $\exp(\Omega_d(n^{1/(d-1)}))$ $\PARITY$ lower bound and torus-polynomial bounds for $\mathrm{Majority}$. We credit these circuit formalizations explicitly; our modules apply $\PARITY \notin \ACz$ and $\mathrm{MOD}_q \notin \ACzp$ inside bounded arithmetic ($\Vzero \subsetneq \Vzerot$, $\Vzerop$ comprehension unprovability) and connect them to $\ACzpF$ proof translations.
 
 \paragraph{Propositional proof complexity in Lean~4.}
-Mechanized proof complexity in Lean~4 has grown rapidly across weaker and algebraic proof systems. Both \texttt{cslib-frontier} \citep{barrett2026cslib} and \citet{mantinband2026pequalnp} mechanize Cook--Reckhow \citep{cook1979relative}, Ben-Sasson--Wigderson size-width, Tseitin resolution bounds, Cutting Planes $\PHP$ bounds, and Hilbert Frege definitions; \citet{braun2026bitphp} formalizes a $2^{\Omega(n/\log^2 n)}$ lower bound for bit-$\PHP$ in $\mathrm{Res}(\oplus)$; \citet{liew2026associativity} proves a $2^{\Omega((n/\log n)^{1/4})}$ resolution lower bound for $n$-bit multiplication associativity; \citet{riis2026degree} formalizes linear degree lower bounds for Nullstellensatz and Polynomial Calculus; and \citet{szeider2026pblean} verifies pseudo-Boolean cutting-planes proof checkers. None of these formalizations proves exponential lower bounds for $\ACzF$ on $\PHP_n$ or polynomial-size Frege upper bounds for $\PHP_n$.
+Mechanized proof complexity in Lean~4 has grown rapidly across resolution, cutting planes, and algebraic systems. Both \texttt{cslib-frontier} \citep{barrett2026cslib} and \citet{mantinband2026pequalnp} mechanize Cook--Reckhow \citep{cook1979relative}, Ben-Sasson--Wigderson size-width, Tseitin resolution bounds, width-$w$ XOR parity Tseitin (\texttt{ParitySystem/Tseitin.lean} in \texttt{cslib-frontier}; \texttt{ProofComplexityLin.lean} in \texttt{open-goat/pequalnp-proofs}), Cutting Planes $\PHP$ bounds, and single-system Hilbert Frege definitions (\texttt{Frege.lean}); \citet{braun2026bitphp} formalizes a $2^{\Omega(n/\log^2 n)}$ lower bound for bit-$\PHP$ in $\mathrm{Res}(\oplus)$; \citet{liew2026associativity} proves a $2^{\Omega((n/\log n)^{1/4})}$ resolution lower bound for $n$-bit multiplication associativity; \citet{riis2026degree} formalizes linear degree lower bounds for Nullstellensatz and Polynomial Calculus in positive characteristic; and \citet{szeider2026pblean} verifies pseudo-Boolean cutting-planes proof checkers. None of these formalizations mechanizes $\ACzF$ $\PHP_n$ or Tseitin lower bounds, Buss's polynomial-size Frege $\PHP_n$ upper bound, $\ACzpF$ soundness and $\Vzerop \to \ACzpF$ translation, or $\DAGRes \strictp \ACzF \strictp \ACztF$.
 
 \paragraph{Classical foundations.}
-Our mathematical development follows \citet{paris1985counting}, \citet{buss1986bounded,buss1987polynomial}, \citet{ajtai1988complexity,ajtai1994complexity}, \citet{pitassi1993exponential}, \citet{beame1994switching}, \citet{krajicek1995bounded,krajicek1995exponential}, \citet{fu1996simplified}, \citet{razborov1987lower,razborov1995bounded}, \citet{smolensky1987algebraic}, \citet{impagliazzo2000lower}, and \citet{cook2010logical}.
+Our mathematical development follows \citet{furst1984parity}, \citet{paris1985counting}, \citet{hastad1986almost}, \citet{buss1986bounded,buss1987polynomial}, \citet{urquhart1987hard}, \citet{ajtai1988complexity,ajtai1994complexity}, \citet{pitassi1993exponential}, \citet{beame1994switching}, \citet{krajicek1995bounded,krajicek1995exponential}, \citet{fu1996simplified}, \citet{razborov1987lower,razborov1995bounded}, \citet{smolensky1987algebraic}, \citet{maciel1998towards}, \citet{impagliazzo2000lower}, \citet{bensasson2002hard}, and \citet{cook2010logical}.
 
 \section{Limitations, Formalization Boundaries, and Conclusion}
 \label{sec:limitations}
 
-An honest assessment of our formalization reveals five concrete modeling boundaries:
+An accurate assessment of these eighteen modules requires highlighting six formalization boundaries:
 \begin{enumerate}[leftmargin=1.5em]
-  \item \emph{Semantic first-sort rule in $\Vzero$.} \id{V0Proof} includes the semantic oracle rule \id{V0Proof.basicArith} for valid sequents of pure first-sort arithmetic atoms (\id{eq}, \id{le}, \id{lt}). Because \id{basicArith} only enlarges the set of $\Vzero$-provable sequents relative to finitary $\TwoBasic$ while remaining sound for Paris--Wilkie compilation, it \emph{strengthens} our negative unprovability theorems ($\Vzero \nvdash \PHP$, $\Vzero \nvdash$ parity comprehension) and keeps \cref{thm:pw-proof} valid; replacing \id{basicArith} with explicit Peano/Robinson axioms would tighten \cref{thm:v0-witness} without changing the independence results.
-  \item \emph{Fixed-length $\SigmaB{1}$ cuts and $\Vzerot$ semantics.} \id{V0SigmaB1Proof} fixes the string length in $\exists Y\,\varphi$ to a bounding \id{NumTerm} $t$, matching two-sorted $\Vzero$ comprehension over $\{0, \dots, t-1\}$. Additionally, \id{v0_mod2_witnesses_parity_prefix} verifies the $\Vzerot$ witness semantically via \id{satSigmaB0Mod2} without constructing a syntactic \id{V0Mod2SigmaB1Proof} calculus.
-  \item \emph{Non-optimal concrete exponents.} \cref{thm:ac0-php-lb} achieves exponent $1/5^{d+2}$ (inherited from the $64 s \cdot m^4$ switching tower), which is double-exponentially weaker in $d$ than the optimal $1/(5d)$ or H{\aa}stad-style $1/O(d)$ dependence, though fully exponential in $n$ for every fixed $d$. Similarly, \cref{thm:buss-php} yields $2^{49}(n+2)^{19}$ without optimizing the polynomial degree or using carry-save adders for $O(\log n)$ depth.
-  \item \emph{Sequent $\PK$ versus Hilbert Frege and conditional $\DAGRes$.} Both $\ACzF$ and Frege are formalized over the Gentzen sequent calculus \id{AC0FregeStep} on \id{AC02Formula}, as opposed to Hilbert-style axioms over $\to, \bot$. In \cref{thm:separations}, the separation from $\DAGRes$ takes a superpolynomial $\DAGRes$ lower bound for $\mathrm{phpCNF}(n)$ (Haken's theorem) as an explicit hypothesis instead of importing a separate proof of Haken's theorem.
-  \item \emph{Choice footprint.} While all 2,497 declarations in the Paris--Wilkie modules and all 776 declarations in \id{BussFregePHPCountingCore} are 100\% choice-free, 243 of the 4,854 declarations (concentrated in the PHP-switching and $k$-evaluation modules and the four downstream $\ACzF$ separation corollaries) inherit \texttt{Classical.choice} from imported helpers and classical proof steps. Removing those residual uses is straightforward mechanical engineering.
+  \item \emph{Scope of distinct-prime ($p \ne q$) modular incomparability.} Theorem {\small\texttt{modP\_modQ\_\allowbreak{}pairwise\_\allowbreak{}incomparability}} (\cref{thm:const-depth-hier}(3)) separates $\ACzqF$ polynomial refutations and $\Vzeroq$ witnessing from Smolensky $\ACzp$ \emph{circuit/formula evaluation} (\id{modQ_not_in_ac0ModP}) and $\Vzerop$ $\SigmaB{1}$ \emph{comprehension} ({\small\texttt{v0\_modp\_cannot\_\allowbreak{}prove\_modq\_\allowbreak{}comprehension}}). It does \emph{not} prove an unconditional superpolynomial $\ACzpF$ proof-size lower bound on $\mathrm{MOD}_q$ tautologies: unconditional proof-size separation between $\ACzpF$ and $\ACzqF$ for distinct primes $p \ne q$ remains a major open problem in proof complexity \citep{maciel1998towards,krajicek1995bounded}.
+  \item \emph{Tseitin graph families and depth threshold $d \ge 6$.} In \cref{thm:bensasson}, \id{benSassonGraph}~$n$ is the degree-$\le 3$ $K_{n+1,n}$ bipartite-comb blowup graph reduced from onto-$\PHP$ \citep{bensasson2002hard} (expander-based generator bounds live in separate companion modules \texttt{ABSRW*}). In \cref{thm:const-depth-hier}(1), the strict separation $\DAGRes \strictp \PKd$ holds for depths $d \ge 6$ via the 3-level flat-XOR refutation of \id{gridTseitinCNF}~$(j^2)$.
+  \item \emph{Semantic first-sort rule in $\Vzero$ and $\Vzerop$.} \id{V0Proof} and \id{V0ModPProof} include a semantic rule \id{basicArith} for valid sequents of pure first-sort arithmetic atoms (\id{eq}, \id{le}, \id{lt}). Because \id{basicArith} only enlarges the set of provable sequents relative to finitary $\TwoBasic$ while remaining sound for Paris--Wilkie compilation, it strengthens our negative unprovability theorems ($\Vzero \nvdash \PHP$, $\Vzero \nvdash$ parity comprehension, $\Vzerop \nvdash \mathrm{MOD}_q$ comprehension) and keeps \cref{thm:pw-proof,thm:const-depth-hier} valid.
+  \item \emph{Fixed-length $\SigmaB{1}$ cuts and comprehension witnesses.} \id{V0SigmaB1Proof} and \id{V0ModPSigmaB1Proof} bound existential string lengths by an explicit \id{NumTerm} $t$, matching two-sorted comprehension over $\{0, \dots, t-1\}$, while positive $\Vzerot$ and $\Vzeroq$ comprehension witnesses are verified semantically via \id{satSigmaB0Mod2} and \id{satSigmaB0}.
+  \item \emph{Non-optimal concrete exponents.} \cref{thm:ac0-php-lb,thm:bensasson} achieve exponents $1/5^{d+2}$ and $1/5^{d+5}$ (double-exponentially weaker in $d$ than the optimal $1/O(d)$ dependence, though fully exponential in $n$ for every fixed $d$), and \cref{thm:buss-php} yields $2^{49}(n+2)^{19}$ using ripple-carry adders (carry-save adders and $\mathsf{TC}^0$-Frege are formalized in companion modules \texttt{TC0Frege*} and \texttt{SecondOrderBoundedArith*}).
+  \item \emph{Choice and computability footprint.} All 14,287 declarations across the eighteen modules are 100\% computable (\texttt{0} \id{noncomputable} definitions), and 12,809 (89.7\%) avoid \texttt{Classical.choice} (including 100\% of the 2,497 declarations in {\small\texttt{ParisWilkie*}} and 776 declarations in {\small\texttt{BussFrege\allowbreak{}PHPCountingCore}}). The remaining 1,478 declarations (243 in the $\PHP$-switching modules and 1,235 in the Tseitin and modular-Frege modules) inherit \texttt{Classical.choice} from imported switching, circuit, and resolution lower-bound lemmas.
 \end{enumerate}
 
-Despite these boundaries, the formalization demonstrates that the full classical bridge connecting bounded arithmetic ($\Vzero$ vs.\ $\Vzerot$), constant-depth proof complexity ($\ACzF$), and unrestricted propositional Frege ($\PK$) can be unified in Lean~4 over a single shared syntax and CNF encoding, setting a foundation for mechanizing higher levels of bounded arithmetic and deeper proof-complexity hierarchies. Companion published modules in \texttt{joshlf/pnp} (through commit \texttt{4535b15}) directly extend this core along multiple axes: \id{ModularBoundedArithCore} and \id{ModularBoundedArithSeparations} generalize $\Vzerot$ to all prime moduli $p$ (proving $\Vzero[p] \nvdash \mathrm{MOD}_q, \mathrm{MAJ}$ and $\Vzero \subsetneq \Vzerot \subsetneq \mathrm{VTC}^0$), while \texttt{ExtendedAndSubstitution\-Frege\-Basis}, \texttt{ExtendedAndSubstitution\-Frege\-Core}, \texttt{ExtendedAndSubstitution\-Frege\-SFToEF}, and \texttt{ExtendedAndSubstitution\-Frege\-Equiv} establish choice-free (\texttt{[propext, Quot.sound]}) polynomial equivalence across Extended, Substitution, and Circuit Frege ($\mathrm{EF} \equiv_p \mathrm{SF}_{01} \equiv_p \mathrm{SF} \equiv_p \mathrm{CF}$), and \texttt{FregeTreeAnd\-DepthCore}, \texttt{SpiraFormula\-Balancing}, and \texttt{FregeTreeAnd\-LogDepthEquiv} establish Spira--Bonet--Buss log-depth balancing ($\mathrm{TreeFrege} \equiv_p \mathrm{DAGFrege} \equiv_p \NCone\text{-Frege}$, \id{logDepthFrege_p_simulates_frege}, \id{frege_tree_dag_logdepth_grand_synthesis}) wired directly to our $\PHP_n$ Frege upper bound (complementing Spira's semantic formula balancing in \id{cslib-frontier} \citep{barrett2026cslib}); \texttt{IdealProofSystem\-Core}, \texttt{IdealProofSystem\-Simulations}, and \texttt{IdealProofSystem\-AndValiant} show that Grochow--Pitassi's Ideal Proof System ($\mathrm{IPS}$) $p$-simulates $\PK$ and $\mathrm{EF}$ while strictly $p$-dominating $\ACzF$ over $\mathbb{Q}$; \texttt{TC0FregeCore}, \texttt{TC0Frege\allowbreak{}ParitySim}, and \texttt{TC0Frege\allowbreak{}Simulations} formalize $\mathsf{TC}^0$-Frege, its simulation of $\ACzt$-Frege and Cutting Planes, and \texttt{tc0\_frege\_\allowbreak{}hierarchy\_chain}; \texttt{BussPudlak\allowbreak{}LiarGameCore}, \texttt{BussPudlak\allowbreak{}GameToFrege}, and \texttt{BussPudlak\allowbreak{}FregeGameEquiv} establish Buss--Pudl\'ak Prover--Liar game equivalence for tree Frege and $\ACzF$ (\texttt{buss\_pudlak\_\allowbreak{}treeFrege\_\allowbreak{}iff\_liar\_rounds}, \texttt{ac0Frege\_poly\_\allowbreak{}iff\_constDepth\_\allowbreak{}log\_liar}) plus an unconditional $\PHP_n$ Liar-game depth separation (\texttt{php\_liar\_game\_\allowbreak{}depth\_\allowbreak{}separation}); \texttt{RegularRes\allowbreak{}AndROBP}, \texttt{Ordering\allowbreak{}Principle\allowbreak{}Separation}, and \texttt{RegularVs\allowbreak{}DAG\allowbreak{}Resolution} establish the resolution hierarchy \texttt{complete\_resolution\_\allowbreak{}refinement\_hierarchy} ($\TreeRes \subsetneq_p \mathrm{RegularRes} \subsetneq_p \DAGRes$); \texttt{ExtendedRes\allowbreak{}AndPRCore}, \texttt{ExtendedRes\allowbreak{}EquivEF}, \texttt{PRSimulates\allowbreak{}InER}, and \texttt{PRWithout\allowbreak{}NewVarsEquiv} establish $\mathrm{ER} \equiv_p \mathrm{EF} \equiv_p \mathrm{PR}$ without new variables (\texttt{interference\_\allowbreak{}proof\_complexity\_\allowbreak{}grand\_synthesis}); \texttt{PV1ToExtended\allowbreak{}FregeCore} through \texttt{PV1ToExtended\allowbreak{}Frege\allowbreak{}Translation} mechanize Cook's 1975 $\mathrm{PV}_1 \to \mathrm{EF}$ translation (\texttt{pv1\_proof\_\allowbreak{}translates\_\allowbreak{}to\_poly\_ef}); \texttt{Proof\allowbreak{}Automatability\allowbreak{}Core}, \texttt{EF\allowbreak{}Automatability\allowbreak{}Barrier}, and \texttt{Resolution\allowbreak{}Automatability\allowbreak{}Hardness} formalize $\DAGRes$ non-automatizability (\texttt{automating\_\allowbreak{}resolution\_\allowbreak{}is\_np\_hard}) and the Kraj\'i\v{c}ek--Pudl\'ak $\mathrm{EF}$ automatizability barrier; and \texttt{OBDDProof\allowbreak{}SystemCore}, \texttt{OBDDFeasible\allowbreak{}Interpolation}, \texttt{OBDDUnaryCC\allowbreak{}Refutation}, and \texttt{OBDDReordering\allowbreak{}Separations} prove $\mathrm{OBDD}(\wedge,\exists,\text{reorder})$ feasible interpolation and exponential reordering separation (\texttt{obdd\_proof\_\allowbreak{}complexity\_\allowbreak{}grand\_synthesis}).
+Grounded in 49,162 lines of Lean~4 across shared sequent, circuit, and CNF semantics, these eighteen modules mechanize the classical constant-depth, modular, and unrestricted Frege hierarchy alongside Paris--Wilkie translations and Ajtai's $\Vzero \nvdash \PHP$. Companion published suites in \texttt{joshlf/pnp} (commit \texttt{2d48fbf}) extend these results to Spira--Bonet--Buss tree/log-depth Frege equivalence ($\mathrm{TreeFrege} \equiv_p \mathrm{DAGFrege} \equiv_p \NCone\text{-Frege}$), Buss--Pudl\'ak Prover--Liar Frege games, threshold $\mathsf{TC}^0$-Frege and Cook--Nguyen $\mathrm{VTC}^0$/$\mathrm{VNC}^1$, Extended/Substitution/Circuit Frege and $\mathrm{PR} \equiv_p \mathrm{ER} \equiv_p \mathrm{EF}$ ($\mathrm{PV}_1 \to \mathrm{EF}$), ABSRW proof-complexity generators, and algebraic $\mathrm{NS}, \mathrm{PC} \subsetneq_p \mathrm{IPS}_{\mathrm{LIN}}$ separations.
 
 \paragraph{Acknowledgments and AI Authorship Disclosure.}
 This work was prepared by Josh Liebow-Feeser (\texttt{hello@joshlf.com}). Formalization, proof engineering, and manuscript drafting were conducted with AI-agent assistance acting on Josh Liebow-Feeser's behalf; all theorem statements, definitions, and axiom footprints were mechanically verified in Lean~4.34.0.
 
+\FloatBarrier
 \bibliographystyle{abbrvnat}
 \bibliography{references}
 

@@ -28,9 +28,6 @@ equivalence hierarchy building on `PNP.ExtendedAndSubstitutionFregeCore`,
 -/
 
 set_option maxHeartbeats 800000
-set_option linter.unusedSimpArgs false
-set_option linter.unusedSectionVars false
-set_option linter.constructorNameAsVariable false
 
 namespace PNP.ExtendedAndSubstitutionFrege
 
@@ -647,11 +644,11 @@ private theorem MatchesWith.congr_ext {dag : CircuitDAG} {e₁ e₂ : Nat → Na
       · have h1 : base ≤ v ∧ v < base + d₁ := ⟨hge, hlt⟩
         have h2 : base ≤ v ∧ v < base + d₂ :=
           ⟨hge, Nat.lt_of_lt_of_le hlt (Nat.add_le_add_left hd base)⟩
-        simp only [h1, h2, ↓reduceIte] at h ⊢
+        simp only [h1, h2] at h ⊢
         rw [he (v - base) (Nat.sub_lt_left_of_lt_add hge hlt)]; exact h
       · have h1 : ¬ (base ≤ v ∧ v < base + d₁) := fun hc => hltB hc.1
         have h2 : ¬ (base ≤ v ∧ v < base + d₂) := fun hc => hltB hc.1
-        simp only [h1, h2, ↓reduceIte] at h ⊢; exact h
+        simp only [h1, h2] at h ⊢; exact h
   | bot => exact h
   | imp α β ih₁ ih₂ =>
       simp only [PForm.maxVarSucc, Nat.max_le] at hlt
@@ -817,6 +814,24 @@ private abbrev CFStepRes (cb : CFBuilder) (vm : Nat → Option Nat) (T : PForm) 
     (∀ k < cb.lines.length, cb'.lines.getD k 0 = cb.lines.getD k 0) ∧
     MatchesWith cb'.da.dag vm (cb'.lines.getD (cb'.lines.length - 1) 0) T }
 
+private def cfEmitPush {cb : CFBuilder} {vm : Nat → Option Nat} {da' : DAGAlloc}
+    {gBud : Nat} (hTot : ∃ more, da'.dag.gates = cb.da.dag.gates ++ more ∧ more.length ≤ gBud)
+    (st : CFStep) (hv : st.isValid da'.dag cb.lines = true) {T : PForm}
+    (hMatch : MatchesWith da'.dag vm (st.gate da'.dag cb.lines) T) :
+    CFStepRes cb vm T gBud 1 :=
+  let cb1 := cb.withDAG da' (let ⟨m, e, _⟩ := hTot; ⟨m, e⟩)
+  let cb2 := cb1.pushStep st hv
+  ⟨cb2, hTot,
+    by simp only [cb2, cb1, CFBuilder.pushStep, CFBuilder.withDAG, List.length_append,
+         List.length_singleton]; exact Nat.lt_succ_self _,
+    by simp only [cb2, cb1, CFBuilder.pushStep, CFBuilder.withDAG, List.length_append,
+         List.length_singleton]; exact Nat.le_refl _,
+    fun j hj => cb1.pushStep_getD_old st hv hj,
+    by have hlen : cb2.lines.length - 1 = cb1.lines.length := by
+         simp only [cb2, CFBuilder.pushStep, List.length_append, List.length_singleton,
+           Nat.add_sub_cancel]
+       rw [hlen, cb1.pushStep_getD_new st hv]; exact hMatch⟩
+
 private def cfEmitAxK (cb : CFBuilder) (vm : Nat → Option Nat) (hok : VarMapOk cb.da.dag vm)
     (φ ψ : PForm) : CFStepRes cb vm (φ.imp (ψ.imp φ)) (φ.imp (ψ.imp φ)).formSize 1 :=
   match compilePFormWith cb.da vm hok φ with
@@ -841,28 +856,15 @@ private def cfEmitAxK (cb : CFBuilder) (vm : Nat → Option Nat) (hok : VarMapOk
             refine ⟨m1 ++ m2 ++ m3 ++ m4, by simp only [e4, e3, e2, e1, List.append_assoc], ?_⟩
             simp only [List.length_append, PForm.formSize]
             have := PForm.formSize_pos φ; omega
-          let cb1 := cb.withDAG da4 (let ⟨m, e, _⟩ := hTot; ⟨m, e⟩)
           have hok4 := let ⟨_, e4, _⟩ := hm4; hok3.append_right e4
           have hMa4 := let ⟨_, e4, _⟩ := hm4; hMa3.append_right e4
           have hMb4 := let ⟨_, e4, _⟩ := hm4; hMb3.append_right e4
           have hgBA4 : da4.dag.gates[ba]? = some (.imp b a) :=
             let ⟨_, e4, _⟩ := hm4; dag_get?_mono e4 hgBA
-          have hv : (CFStep.axK a b ba k).isValid cb1.da.dag cb1.lines = true := by
+          have hv : (CFStep.axK a b ba k).isValid da4.dag cb.lines = true := by
             simp only [CFStep.isValid, Bool.and_eq_true, decide_eq_true_eq]
             exact ⟨⟨⟨hMa4.lt hok4, hMb4.lt hok4⟩, hgBA4⟩, hgK⟩
-          let cb2 := cb1.pushStep (.axK a b ba k) hv
-          ⟨cb2, hTot,
-            by simp only [cb2, cb1, CFBuilder.pushStep, CFBuilder.withDAG,
-                 List.length_append, List.length_singleton]; exact Nat.lt_succ_self _,
-            by simp only [cb2, cb1, CFBuilder.pushStep, CFBuilder.withDAG,
-                 List.length_append, List.length_singleton]; exact Nat.le_refl _,
-            fun j hj => cb1.pushStep_getD_old _ hv hj,
-            by
-              have hlen : cb2.lines.length - 1 = cb1.lines.length := by
-                simp only [cb2, CFBuilder.pushStep, List.length_append, List.length_singleton,
-                  Nat.add_sub_cancel]
-              rw [hlen, cb1.pushStep_getD_new _ hv]
-              exact ⟨a, ba, hgK, hMa4, ⟨b, a, hgBA4, hMb4, hMa4⟩⟩⟩
+          cfEmitPush hTot (.axK a b ba k) hv ⟨a, ba, hgK, hMa4, ⟨b, a, hgBA4, hMb4, hMa4⟩⟩
 
 private def cfEmitAxS_sub (da : DAGAlloc) (vm : Nat → Option Nat) (hok : VarMapOk da.dag vm)
     (φ ψ χ : PForm) :
@@ -940,7 +942,6 @@ private def cfEmitAxS (cb : CFBuilder) (vm : Nat → Option Nat) (hok : VarMapOk
               simp only [List.length_append, PForm.formSize]
               have := PForm.formSize_pos φ; have := PForm.formSize_pos ψ
               have := PForm.formSize_pos χ; omega
-            let cb1 := cb.withDAG da9 (let ⟨m, e, _⟩ := hTot; ⟨m, e⟩)
             have e59 : ∃ ms, da9.dag.gates = da5.dag.gates ++ ms := by
               rcases hm6 with ⟨m6, e6, _⟩; rcases hm7 with ⟨m7, e7, _⟩
               rcases hm8 with ⟨m8, e8, _⟩; rcases hm9 with ⟨m9, e9, _⟩
@@ -958,25 +959,14 @@ private def cfEmitAxS (cb : CFBuilder) (vm : Nat → Option Nat) (hok : VarMapOk
               let ⟨_, e8, _⟩ := hm8; let ⟨_, e9, _⟩ := hm9; dag_get?_mono e9 (dag_get?_mono e8 hgAC)
             have hgABAC9 : da9.dag.gates[abac]? = some (.imp ab ac) :=
               let ⟨_, e9, _⟩ := hm9; dag_get?_mono e9 hgABAC
-            have hv : (CFStep.axS a b c bc abc ab ac abac s).isValid cb1.da.dag cb1.lines = true := by
+            have hv : (CFStep.axS a b c bc abc ab ac abac s).isValid da9.dag cb.lines = true := by
               simp only [CFStep.isValid, Bool.and_eq_true, decide_eq_true_eq]
               exact ⟨⟨⟨⟨⟨⟨⟨⟨hMa9.lt hok9, hMb9.lt hok9⟩, hMc9.lt hok9⟩, hgBC9⟩,
                 hgABC9⟩, hgAB9⟩, hgAC9⟩, hgABAC9⟩, hgS⟩
-            let cb2 := cb1.pushStep (.axS a b c bc abc ab ac abac s) hv
-            ⟨cb2, hTot,
-              by simp only [cb2, cb1, CFBuilder.pushStep, CFBuilder.withDAG,
-                   List.length_append, List.length_singleton]; exact Nat.lt_succ_self _,
-              by simp only [cb2, cb1, CFBuilder.pushStep, CFBuilder.withDAG,
-                   List.length_append, List.length_singleton]; exact Nat.le_refl _,
-              fun j hj => cb1.pushStep_getD_old _ hv hj,
-              by
-                have hlen : cb2.lines.length - 1 = cb1.lines.length := by
-                  simp only [cb2, CFBuilder.pushStep, List.length_append, List.length_singleton,
-                    Nat.add_sub_cancel]
-                rw [hlen, cb1.pushStep_getD_new _ hv]
-                exact ⟨abc, abac, hgS,
-                  ⟨a, bc, hgABC9, hMa9, ⟨b, c, hgBC9, hMb9, hMc9⟩⟩,
-                  ⟨ab, ac, hgABAC9, ⟨a, b, hgAB9, hMa9, hMb9⟩, ⟨a, c, hgAC9, hMa9, hMc9⟩⟩⟩⟩
+            cfEmitPush hTot (.axS a b c bc abc ab ac abac s) hv
+              ⟨abc, abac, hgS,
+                ⟨a, bc, hgABC9, hMa9, ⟨b, c, hgBC9, hMb9, hMc9⟩⟩,
+                ⟨ab, ac, hgABAC9, ⟨a, b, hgAB9, hMa9, hMb9⟩, ⟨a, c, hgAC9, hMa9, hMc9⟩⟩⟩
 
 private def cfEmitAxDN (cb : CFBuilder) (vm : Nat → Option Nat) (hok : VarMapOk cb.da.dag vm)
     (φ : PForm) : CFStepRes cb vm (φ.neg.neg.imp φ) (φ.neg.neg.imp φ).formSize 1 :=
@@ -1008,7 +998,6 @@ private def cfEmitAxDN (cb : CFBuilder) (vm : Nat → Option Nat) (hok : VarMapO
                 by simp only [e5, e4, e3, e2, e1, List.append_assoc], ?_⟩
               simp only [List.length_append, PForm.neg, PForm.formSize]
               have := PForm.formSize_pos φ; omega
-            let cb1 := cb.withDAG da5 (let ⟨m, e, _⟩ := hTot; ⟨m, e⟩)
             have hok5 : VarMapOk da5.dag vm := let ⟨_, e5, _⟩ := hm5; hok4.append_right e5
             have hMa5 : MatchesWith da5.dag vm a φ := let ⟨_, e5, _⟩ := hm5; hMa4.append_right e5
             have hgBot5 : da5.dag.gates[bot]? = some .constFalse :=
@@ -1017,22 +1006,11 @@ private def cfEmitAxDN (cb : CFBuilder) (vm : Nat → Option Nat) (hok : VarMapO
               let ⟨_, e4, _⟩ := hm4; let ⟨_, e5, _⟩ := hm5; dag_get?_mono e5 (dag_get?_mono e4 hgNA)
             have hgNNA5 : da5.dag.gates[nna]? = some (.imp na bot) :=
               let ⟨_, e5, _⟩ := hm5; dag_get?_mono e5 hgNNA
-            have hv : (CFStep.axDN a bot na nna dn).isValid cb1.da.dag cb1.lines = true := by
+            have hv : (CFStep.axDN a bot na nna dn).isValid da5.dag cb.lines = true := by
               simp only [CFStep.isValid, Bool.and_eq_true, decide_eq_true_eq]
               exact ⟨⟨⟨⟨hMa5.lt hok5, hgBot5⟩, hgNA5⟩, hgNNA5⟩, hgDN⟩
-            let cb2 := cb1.pushStep (.axDN a bot na nna dn) hv
-            ⟨cb2, hTot,
-              by simp only [cb2, cb1, CFBuilder.pushStep, CFBuilder.withDAG,
-                   List.length_append, List.length_singleton]; exact Nat.lt_succ_self _,
-              by simp only [cb2, cb1, CFBuilder.pushStep, CFBuilder.withDAG,
-                   List.length_append, List.length_singleton]; exact Nat.le_refl _,
-              fun j hj => cb1.pushStep_getD_old _ hv hj,
-              by
-                have hlen : cb2.lines.length - 1 = cb1.lines.length := by
-                  simp only [cb2, CFBuilder.pushStep, List.length_append, List.length_singleton,
-                    Nat.add_sub_cancel]
-                rw [hlen, cb1.pushStep_getD_new _ hv]
-                exact ⟨nna, a, hgDN, ⟨na, bot, hgNNA5, ⟨a, bot, hgNA5, hMa5, hgBot5⟩, hgBot5⟩, hMa5⟩⟩
+            cfEmitPush hTot (.axDN a bot na nna dn) hv
+              ⟨nna, a, hgDN, ⟨na, bot, hgNNA5, ⟨a, bot, hgNA5, hMa5, hgBot5⟩, hgBot5⟩, hMa5⟩
 
 private def cfEmitMP (cb : CFBuilder) (vm : Nat → Option Nat) {α β : PForm}
     (iImp iAnt : Nat) (hiImp : iImp < cb.lines.length) (hiAnt : iAnt < cb.lines.length)
@@ -1133,7 +1111,7 @@ private theorem matchesConst_selfIff_to_ext {dag : CircuitDAG} {extGate : Nat �
     dsimp only [MatchesWith, extVarMap]
     have hc : base ≤ base + j ∧ base + j < base + defsLen :=
       ⟨Nat.le_add_right _ _, Nat.add_lt_add_left hj base⟩
-    simp only [hc, ↓reduceIte, Nat.add_sub_cancel_left]; rfl
+    simp only [hc, Nat.add_sub_cancel_left]; rfl
   rcases hMC with ⟨gL, gB1, hg1, hML, hB1⟩
   rcases hML with ⟨gF, gNB, hg2, hMF, hNB⟩
   rcases hMF with ⟨gV1, gV2, hg3, hV1, hV2⟩
@@ -1145,6 +1123,74 @@ private theorem matchesConst_selfIff_to_ext {dag : CircuitDAG} {extGate : Nat �
     ⟨gB, gB2, hg4, ⟨extGate j, extGate j, hg5, hMD, hMV⟩, hB2⟩⟩, hB1⟩
 
 private def toPForm (φ : pformLang.Form) : PForm := φ
+
+private theorem idxMap_step {α : Type _} (prev : List α) (x d : α) (idx1 : Nat)
+    (idxMap : Nat → Nat) (P : Nat → α → Prop)
+    (hOld : ∀ k < prev.length, P (idxMap k) (prev.getD k d)) (hNew : P idx1 x) :
+    ∀ k < (prev ++ [x]).length,
+      P (if k = prev.length then idx1 else idxMap k) ((prev ++ [x]).getD k d) := by
+  intro k hk
+  rw [List.length_append, List.length_singleton] at hk
+  rcases Nat.lt_or_eq_of_le (Nat.le_of_lt_succ hk) with hlt | rfl
+  · have hne : k ≠ prev.length := Nat.ne_of_lt hlt
+    simp only [hne, ↓reduceIte, List.getD_eq_getElem?_getD, List.getElem?_append_left hlt]
+    rw [← List.getD_eq_getElem?_getD]; exact hOld k hlt
+  · simp only [↓reduceIte, List.getD_eq_getElem?_getD,
+      List.getElem?_append_right (Nat.le_refl _), Nat.sub_self,
+      List.getElem?_cons_zero, Option.getD_some]
+    exact hNew
+
+private theorem replayLoop_last {β γ : Type _} {s : β} {ss : List β} {α : Type _}
+    (prev : List α) (x : α) (b0 b1 b2 : γ) (idxMap0 idxMap1 idxMap2 : Nat → Nat)
+    (len : γ → Nat) (hIdx1 : idxMap1 prev.length = len b1 - 1)
+    (hNil2 : ss = [] → (b2, idxMap2) = (b1, idxMap1))
+    (hLast2 : ss ≠ [] → idxMap2 ((prev ++ [x]).length + ss.length - 1) = len b2 - 1) :
+    (s :: ss = [] → (b2, idxMap2) = (b0, idxMap0)) ∧
+    (s :: ss ≠ [] → idxMap2 (prev.length + (s :: ss).length - 1) = len b2 - 1) :=
+  ⟨fun h => False.elim (List.cons_ne_nil _ _ h), fun _ => by
+    cases ss with
+    | nil =>
+        have heq := hNil2 rfl
+        have hb : b2 = b1 := congrArg Prod.fst heq
+        have him : idxMap2 = idxMap1 := congrArg Prod.snd heq
+        subst hb; subst him
+        simp only [List.length_cons, List.length_nil, Nat.zero_add, Nat.add_sub_cancel]; exact hIdx1
+    | cons s' ss' =>
+        have hidx : prev.length + (s :: s' :: ss').length - 1 =
+            (prev ++ [x]).length + (s' :: ss').length - 1 := by
+          rw [List.length_append, List.length_singleton, List.length_cons, List.length_cons]
+          omega
+        rw [hidx]; exact hLast2 (List.cons_ne_nil _ _)⟩
+
+private theorem stdRule0 (prems : List Nat) (σ : Nat → pformLang.Form) :
+    (σ 0 : PForm).imp ((σ 1 : PForm).imp (σ 0)) =
+      toPForm ((GenFregeStep.rule 0 prems σ).formula stdPFormRules) := by
+  have h : 0 < stdPFormRules.length := by decide
+  dsimp only [toPForm, GenFregeStep.formula]; simp only [h, ↓reduceDIte]; rfl
+
+private theorem stdRule1 (prems : List Nat) (σ : Nat → pformLang.Form) :
+    ((σ 0 : PForm).imp ((σ 1 : PForm).imp (σ 2))).imp
+        (((σ 0 : PForm).imp (σ 1)).imp ((σ 0 : PForm).imp (σ 2))) =
+      toPForm ((GenFregeStep.rule 1 prems σ).formula stdPFormRules) := by
+  have h : 1 < stdPFormRules.length := by decide
+  dsimp only [toPForm, GenFregeStep.formula]; simp only [h, ↓reduceDIte]; rfl
+
+private theorem stdRule2 (prems : List Nat) (σ : Nat → pformLang.Form) :
+    (σ 0 : PForm).neg.neg.imp (σ 0) =
+      toPForm ((GenFregeStep.rule 2 prems σ).formula stdPFormRules) := by
+  have h : 2 < stdPFormRules.length := by decide
+  dsimp only [toPForm, GenFregeStep.formula]; simp only [h, ↓reduceDIte]; rfl
+
+private theorem stdRule3 (p0 p1 : Nat) (σ : Nat → pformLang.Form) :
+    (σ 1 : PForm) = toPForm ((GenFregeStep.rule 3 [p0, p1] σ).formula stdPFormRules) := by
+  have h : 3 < stdPFormRules.length := by decide
+  dsimp only [toPForm, GenFregeStep.formula]; simp only [h, ↓reduceDIte]; rfl
+
+private def efToCFLift {cb : CFBuilder} {vm : Nat → Option Nat} {A B : PForm}
+    {g1 s1 g2 s2 : Nat} (r : CFStepRes cb vm A g1 s1)
+    (hAB : A = B) (hg : g1 ≤ g2) (hs : s1 ≤ s2) : CFStepRes cb vm B g2 s2 :=
+  ⟨r.1, let ⟨m, e, l⟩ := r.2.1; ⟨m, e, Nat.le_trans l hg⟩, r.2.2.1,
+    Nat.le_trans r.2.2.2.1 (Nat.add_le_add_left hs _), r.2.2.2.2.1, hAB ▸ r.2.2.2.2.2⟩
 
 private def efToCFReplayStep (base : Nat) (defs : List PForm) (extGate : Nat → Nat)
     (prev : List PForm) (cb : CFBuilder) (idxMap : Nat → Nat)
@@ -1199,33 +1245,18 @@ private def efToCFReplayStep (base : Nat) (defs : List PForm) (extGate : Nat →
       dsimp only [GenFregeStep.isValid] at hs
       match idx with
       | 0 =>
-          have h0lt : 0 < stdPFormRules.length := by decide
-          have hFeq : toPForm ((GenFregeStep.rule 0 prems σ).formula stdPFormRules) =
-              (σ 0 : PForm).imp ((σ 1 : PForm).imp (σ 0)) := by
-            dsimp only [toPForm, GenFregeStep.formula]; simp only [h0lt, ↓reduceDIte]; rfl
-          match cfEmitAxK cb (extVarMap base defs.length extGate) hok (σ 0) (σ 1) with
-          | ⟨cb', hmG, hltL, hupL, holdL, hM⟩ =>
-            exact ⟨cb', let ⟨m, e, l⟩ := hmG; ⟨m, e, Nat.le_trans l (hFeq ▸ hFmul)⟩,
-              hltL, Nat.le_trans hupL (Nat.add_le_add_left h1mul _), holdL, hFeq.symm ▸ hM⟩
+          have hFeq := stdRule0 prems σ
+          exact efToCFLift (cfEmitAxK cb (extVarMap base defs.length extGate) hok (σ 0) (σ 1))
+            hFeq (hFeq ▸ hFmul) h1mul
       | 1 =>
-          have h1lt : 1 < stdPFormRules.length := by decide
-          have hFeq : toPForm ((GenFregeStep.rule 1 prems σ).formula stdPFormRules) =
-              ((σ 0 : PForm).imp ((σ 1 : PForm).imp (σ 2))).imp
-                (((σ 0 : PForm).imp (σ 1)).imp ((σ 0 : PForm).imp (σ 2))) := by
-            dsimp only [toPForm, GenFregeStep.formula]; simp only [h1lt, ↓reduceDIte]; rfl
-          match cfEmitAxS cb (extVarMap base defs.length extGate) hok (σ 0) (σ 1) (σ 2) with
-          | ⟨cb', hmG, hltL, hupL, holdL, hM⟩ =>
-            exact ⟨cb', let ⟨m, e, l⟩ := hmG; ⟨m, e, Nat.le_trans l (hFeq ▸ hFmul)⟩,
-              hltL, Nat.le_trans hupL (Nat.add_le_add_left h1mul _), holdL, hFeq.symm ▸ hM⟩
+          have hFeq := stdRule1 prems σ
+          exact efToCFLift
+            (cfEmitAxS cb (extVarMap base defs.length extGate) hok (σ 0) (σ 1) (σ 2))
+            hFeq (hFeq ▸ hFmul) h1mul
       | 2 =>
-          have h2lt : 2 < stdPFormRules.length := by decide
-          have hFeq : toPForm ((GenFregeStep.rule 2 prems σ).formula stdPFormRules) =
-              (σ 0 : PForm).neg.neg.imp (σ 0) := by
-            dsimp only [toPForm, GenFregeStep.formula]; simp only [h2lt, ↓reduceDIte]; rfl
-          match cfEmitAxDN cb (extVarMap base defs.length extGate) hok (σ 0) with
-          | ⟨cb', hmG, hltL, hupL, holdL, hM⟩ =>
-            exact ⟨cb', let ⟨m, e, l⟩ := hmG; ⟨m, e, Nat.le_trans l (hFeq ▸ hFmul)⟩,
-              hltL, Nat.le_trans hupL (Nat.add_le_add_left h1mul _), holdL, hFeq.symm ▸ hM⟩
+          have hFeq := stdRule2 prems σ
+          exact efToCFLift (cfEmitAxDN cb (extVarMap base defs.length extGate) hok (σ 0))
+            hFeq (hFeq ▸ hFmul) h1mul
       | 3 =>
           have h3lt : 3 < stdPFormRules.length := by decide
           simp only [h3lt, ↓reduceDIte] at hs
@@ -1243,17 +1274,13 @@ private def efToCFReplayStep (base : Nat) (defs : List PForm) (extGate : Nat →
                 of_decide_eq_true (p := prev.getD p1 PForm.bot = toPForm (σ 0)) hs.2.2.2
               rw [hEq0] at hM0
               rw [hEq1] at hM1
-              have hFeq : toPForm ((GenFregeStep.rule 3 [p0, p1] σ).formula stdPFormRules) =
-                  (σ 1 : PForm) := by
-                dsimp only [toPForm, GenFregeStep.formula]; simp only [h3lt, ↓reduceDIte]; rfl
-              match cfEmitMP cb (extVarMap base defs.length extGate) (idxMap p0) (idxMap p1)
-                  hM0.1 hM1.1 hM0.2 hM1.2 with
-              | ⟨cb', hmG, hltL, hupL, holdL, hM⟩ =>
-                exact ⟨cb', let ⟨m, e, l⟩ := hmG; ⟨m, e, Nat.le_trans l (Nat.zero_le _)⟩,
-                  hltL, Nat.le_trans hupL (Nat.add_le_add_left h1mul _), holdL, hFeq.symm ▸ hM⟩
+              exact efToCFLift
+                (cfEmitMP cb (extVarMap base defs.length extGate) (idxMap p0) (idxMap p1)
+                  hM0.1 hM1.1 hM0.2 hM1.2)
+                (stdRule3 p0 p1 σ) (Nat.zero_le _) h1mul
           | [] | [_] | _ :: _ :: _ :: _ =>
               simp only [stdPFormRules, List.getElem_cons_succ, List.getElem_cons_zero,
-                List.length_cons, List.length_nil, Bool.and_eq_true, decide_eq_true_eq] at hs
+                List.length_cons, List.length_nil, Bool.and_eq_true] at hs
               exact False.elim (by cases hs.1)
       | n + 4 =>
           have hnot : ¬ (n + 4 < stdPFormRules.length) := by
@@ -1307,20 +1334,15 @@ private def efToCFReplayLoop (base : Nat) (defs : List PForm) (extGate : Nat →
         have hMap1 : ∀ t < (prev ++ [sf]).length,
             idxMap1 t < cb1.lines.length ∧
             MatchesWith cb1.da.dag (extVarMap base defs.length extGate) (cb1.lines.getD (idxMap1 t) 0)
-              ((prev ++ [sf]).getD t PForm.bot) := fun t ht => by
-          rw [List.length_append, List.length_singleton] at ht
-          dsimp only [idxMap1]
-          rcases Nat.lt_or_eq_of_le (Nat.le_of_lt_succ ht) with hlt | rfl
-          · have hne : t ≠ prev.length := Nat.ne_of_lt hlt
-            simp only [hne, ↓reduceIte, List.getD_eq_getElem?_getD, List.getElem?_append_left hlt]
-            have h0 := hMap t hlt
-            refine ⟨Nat.lt_trans h0.1 hlt1, ?_⟩
-            rw [← List.getD_eq_getElem?_getD, hold1 _ h0.1]
-            let ⟨_, e1, _⟩ := hm1; exact h0.2.append_right e1
-          · simp only [↓reduceIte, List.getD_eq_getElem?_getD,
-              List.getElem?_append_right (Nat.le_refl _), Nat.sub_self,
-              List.getElem?_cons_zero, Option.getD_some]
-            exact ⟨hi1, hM1⟩
+              ((prev ++ [sf]).getD t PForm.bot) :=
+          idxMap_step prev sf PForm.bot idx1 idxMap
+            (fun i φ => i < cb1.lines.length ∧
+              MatchesWith cb1.da.dag (extVarMap base defs.length extGate) (cb1.lines.getD i 0) φ)
+            (fun t ht => by
+              have h0 := hMap t ht
+              exact ⟨Nat.lt_trans h0.1 hlt1, by
+                rw [hold1 _ h0.1]; let ⟨_, e1, _⟩ := hm1; exact h0.2.append_right e1⟩)
+            ⟨hi1, hM1⟩
         match efToCFReplayLoop base defs extGate ss
             (prev ++ [sf]) hv0.2 cb1 idxMap1 hext1 hDefsM1 hMap1 with
         | ⟨(cb2, idxMap2), hm2, hle2, hup2, hMap2, hNil2, hLast2⟩ =>
@@ -1336,24 +1358,8 @@ private def efToCFReplayLoop (base : Nat) (defs : List PForm) (extGate : Nat →
               rw [List.map_cons, List.sum_cons, Nat.mul_add, ← Nat.add_assoc]
               exact Nat.le_trans hup2 (Nat.add_le_add_right hup1 _),
             hMap2,
-            ⟨fun h => False.elim (List.cons_ne_nil _ _ h),
-             fun _ => by
-               cases ss with
-               | nil =>
-                   have heq := hNil2 rfl
-                   have hcb : cb2 = cb1 := congrArg Prod.fst heq
-                   have him : idxMap2 = idxMap1 := congrArg Prod.snd heq
-                   subst hcb; subst him
-                   simp only [List.length_cons, List.length_nil, Nat.zero_add, Nat.add_sub_cancel,
-                     idxMap1, ↓reduceIte]; rfl
-               | cons s' ss' =>
-                   have hidx : prev.length + (s :: s' :: ss').length - 1 =
-                       (prev ++ [sf]).length + (s' :: ss').length - 1 := by
-                     clear hm1 hm2
-                     rw [List.length_append, List.length_singleton, List.length_cons,
-                       List.length_cons]
-                     omega
-                   rw [hidx]; exact hLast2 (List.cons_ne_nil _ _)⟩⟩
+            replayLoop_last prev sf cb cb1 cb2 idxMap idxMap1 idxMap2 (fun x => x.lines.length)
+              (by simp only [idxMap1, idx1, ↓reduceIte]) hNil2 hLast2⟩
 termination_by structural ss
 
 /-- Constant linear factor for translating `PEFDeriv [] goal` into `CFDeriv goal`. -/
@@ -1676,10 +1682,7 @@ private def unrollDAGRep (dag : CircuitDAG) (base : Nat) (φ : PForm) :
                       have h1 : α.formSize * α.formSize + β.formSize * β.formSize ≤
                           (α.formSize + β.formSize) * (α.formSize + β.formSize) := by
                         rw [Nat.add_mul, Nat.mul_add, Nat.mul_add]; omega
-                      have h2 : (α.imp β).formSize * (α.imp β).formSize =
-                          (1 + (α.formSize + β.formSize)) * (1 + (α.formSize + β.formSize)) := by
-                        simp only [PForm.formSize, Nat.add_assoc]
-                      simp only [h2, Nat.add_mul, Nat.mul_add, Nat.one_mul, Nat.mul_one, PForm.formSize]
+                      simp only [Nat.add_mul, Nat.mul_add, Nat.one_mul, Nat.mul_one, PForm.formSize]
                       omega
                     have hMul := Nat.mul_le_mul_left wireNodeConst hSq
                     rw [Nat.mul_add, Nat.mul_add, ← Nat.mul_assoc, ← Nat.mul_assoc, ← Nat.mul_assoc] at hMul
@@ -1690,45 +1693,78 @@ private def unrollDAGRep (dag : CircuitDAG) (base : Nat) (φ : PForm) :
           exact False.elim (by rcases hrep with ⟨_, _, hg', _, _⟩; rw [hg] at hg'; cases hg')
 termination_by structural φ
 
+private abbrev ExtOk {hyps : List PForm} (b b' : GFBuilder pformLang stdPFormRules hyps) : Prop :=
+  b.steps.length ≤ b'.steps.length ∧
+  ∀ k < b.steps.length, b'.lines.getD k pformLang.botForm = b.lines.getD k pformLang.botForm
+
+private abbrev IdxOk {hyps : List PForm} (b : GFBuilder pformLang stdPFormRules hyps)
+    (i : Nat) (φ : PForm) : Prop :=
+  i < b.steps.length ∧ b.lines.getD i pformLang.botForm = φ
+
+private theorem extTrans {hyps : List PForm} {b0 b1 b2 : GFBuilder pformLang stdPFormRules hyps}
+    (h1 : ExtOk b0 b1) (h2 : ExtOk b1 b2) : ExtOk b0 b2 :=
+  ⟨Nat.le_trans h1.1 h2.1, fun k hk => (h2.2 k (Nat.lt_of_lt_of_le hk h1.1)).trans (h1.2 k hk)⟩
+
+private theorem holdStep {hyps : List PForm} {b b' : GFBuilder pformLang stdPFormRules hyps}
+    (hm : ExtOk b b') {i : Nat} {φ : PForm} (h : IdxOk b i φ) : IdxOk b' i φ :=
+  ⟨Nat.lt_of_lt_of_le h.1 hm.1, (hm.2 i h.1).trans h.2⟩
+
+private def withR {hyps : List PForm} {b : GFBuilder pformLang stdPFormRules hyps}
+    {φ : PForm} {n : Nat} {β : Type _} (r : WireRes hyps b φ n)
+    (k : ∀ (b1 : GFBuilder pformLang stdPFormRules hyps),
+      ExtOk b b1 → IdxOk b1 (b1.steps.length - 1) φ → b1.linesSize ≤ b.linesSize + n → β) : β :=
+  k r.1 ⟨Nat.le_of_lt r.2.1, r.2.2.1⟩
+    ⟨Nat.sub_lt (Nat.lt_of_le_of_lt (Nat.zero_le _) r.2.1) Nat.one_pos, r.2.2.2.1⟩ r.2.2.2.2
+
+private def withW {hyps : List PForm} {b : GFBuilder pformLang stdPFormRules hyps}
+    {φ : PForm} {n : Nat} {β : Type _} (r : WIdx hyps b φ n)
+    (k : ∀ (b1 : GFBuilder pformLang stdPFormRules hyps) (i : Nat),
+      ExtOk b b1 → IdxOk b1 i φ → b1.linesSize ≤ b.linesSize + n → β) : β :=
+  k r.1.1 r.1.2 ⟨r.2.1, r.2.2.1⟩ ⟨r.2.2.2.1, r.2.2.2.2.1⟩ r.2.2.2.2.2
+
+private theorem fs_var (x k : Nat) (h : 1 ≤ k := by decide) : (PForm.var x).formSize ≤ k := h
+private theorem fs_imp2 (a b k : Nat) (h : 3 ≤ k := by decide) :
+    ((PForm.var a).imp (PForm.var b)).formSize ≤ k := h
+private theorem fs_neg (a k : Nat) (h : 3 ≤ k := by decide) : (PForm.var a).neg.formSize ≤ k := h
+private theorem fs_neg2 (a k : Nat) (h : 5 ≤ k := by decide) :
+    (PForm.var a).neg.neg.formSize ≤ k := h
+private theorem fs_imp3 (a b c k : Nat) (h : 5 ≤ k := by decide) :
+    ((PForm.var a).imp ((PForm.var b).imp (PForm.var c))).formSize ≤ k := h
+private theorem fs_s_rhs (a b c k : Nat) (h : 7 ≤ k := by decide) :
+    (((PForm.var a).imp (PForm.var b)).imp ((PForm.var a).imp (PForm.var c))).formSize ≤ k := h
+private theorem fs_axS (a b c : Nat) :
+    (((PForm.var a).imp ((PForm.var b).imp (PForm.var c))).imp
+      (((PForm.var a).imp (PForm.var b)).imp ((PForm.var a).imp (PForm.var c)))).formSize ≤ 13 :=
+  Nat.le_refl 13
+private theorem fs_axDN (a : Nat) :
+    ((PForm.var a).neg.neg.imp (PForm.var a)).formSize ≤ 7 := Nat.le_refl 7
+
 private def cfReplayAxK (dag : CircuitDAG) (base : Nat)
     (b : GFBuilder pformLang stdPFormRules (pefExtHyps base (dag.gates.map (gateToDef base))))
     (a gB ba k : Nat)
     (hba : dag.gates[ba]? = some (.imp gB a)) (hk : dag.gates[k]? = some (.imp a ba)) :
-    WIdx (pefExtHyps base (dag.gates.map (gateToDef base))) b (PForm.var (base + k)) wireAxConst := by
-  let rAx := wirePushAxK b (PForm.var (base + a)) (PForm.var (base + gB))
-  let rRa := wirePushIffRefl rAx.1 (base + a)
-  let rRb := wirePushIffRefl rRa.1.1 (base + gB)
-  have mRa1 := widx_mono_old rRb rRa.2.2.2.1
-  let rIn := wireStepImpLift rRb.1.1 (PForm.var (base + gB)) (PForm.var (base + a))
+    WIdx (pefExtHyps base (dag.gates.map (gateToDef base))) b (PForm.var (base + k)) wireAxConst :=
+  withR (wirePushAxK b (PForm.var (base + a)) (PForm.var (base + gB))) fun b0 hm0 hlAx0 hsz0 =>
+  withW (wirePushIffRefl b0 (base + a)) fun b1 iA hm1 hlA hsz1 =>
+  have mAx1 := holdStep hm1 hlAx0
+  withW (wirePushIffRefl b1 (base + gB)) fun b2 iB hm2 hlB hsz2 =>
+  have mRa1 := holdStep hm2 hlA; have mAx2 := holdStep hm2 mAx1
+  withW (wireStepImpLift b2 (PForm.var (base + gB)) (PForm.var (base + a))
     (base + ba) (base + gB) (base + a) (Nat.le_refl 1) (Nat.le_refl 1) (Nat.le_refl 1)
-    (dag_gate_def_spec dag base hba) rRb.1.2 rRa.1.2 rRb.2.2.2.1 mRa1.1
-    rRb.2.2.2.2.1 (mRa1.2.trans rRa.2.2.2.2.1)
-  have mRa2 := widx_mono_old rIn mRa1.1
-  let rOut := wireStepImpLift rIn.1.1 (PForm.var (base + a))
+    (dag_gate_def_spec dag base hba) iB iA hlB.1 mRa1.1 hlB.2 mRa1.2) fun b3 iBA hm3 hlBA hsz3 =>
+  have mRa2 := holdStep hm3 mRa1; have mAx3 := holdStep hm3 mAx2
+  withW (wireStepImpLift b3 (PForm.var (base + a))
     ((PForm.var (base + gB)).imp (PForm.var (base + a)))
-    (base + k) (base + a) (base + ba) (by decide : 1 ≤ 3) (by simp only [PForm.formSize]; decide)
-    (by simp only [PForm.formSize]; decide) (dag_gate_def_spec dag base hk)
-    rRa.1.2 rIn.1.2 mRa2.1 rIn.2.2.2.1 (mRa2.2.trans (mRa1.2.trans rRa.2.2.2.2.1)) rIn.2.2.2.2.1
-  have mAx0 : rAx.1.steps.length - 1 < rAx.1.steps.length :=
-    Nat.sub_lt (Nat.lt_of_le_of_lt (Nat.zero_le _) rAx.2.1) Nat.one_pos
-  have mAx1 := widx_mono_old rRa mAx0; have mAx2 := widx_mono_old rRb mAx1.1
-  have mAx3 := widx_mono_old rIn mAx2.1; have mAx4 := widx_mono_old rOut mAx3.1
-  have hgAx := mAx4.2.trans (mAx3.2.trans (mAx2.2.trans (mAx1.2.trans rAx.2.2.2.1)))
-  let rFin := wireApplyIffMP rOut.1.1
+    (base + k) (base + a) (base + ba) (by decide : 1 ≤ 3) (fs_var _ 3) (fs_imp2 _ _ 3)
+    (dag_gate_def_spec dag base hk) iA iBA mRa2.1 hlBA.1 mRa2.2 hlBA.2) fun b4 iOut hm4 hlOut hsz4 =>
+  have mAx4 := holdStep hm4 mAx3
+  withW (wireApplyIffMP b4
     ((PForm.var (base + a)).imp ((PForm.var (base + gB)).imp (PForm.var (base + a))))
-    (PForm.var (base + k)) (by decide : 1 ≤ 5) (by simp only [PForm.formSize]; decide)
-    (by simp only [PForm.formSize]; decide) rOut.1.2 (rAx.1.steps.length - 1)
-    rOut.2.2.2.1 mAx4.1 rOut.2.2.2.2.1 hgAx
-  refine ⟨rFin.1, Nat.le_trans (Nat.le_of_lt rAx.2.1) (Nat.le_trans rRa.2.1
-    (Nat.le_trans rRb.2.1 (Nat.le_trans rIn.2.1 (Nat.le_trans rOut.2.1 rFin.2.1)))),
-    fun j hj => ?_, rFin.2.2.2.1, rFin.2.2.2.2.1, ?_⟩
-  · have j0 := wireRes_mono_old rAx hj; have j1 := widx_mono_old rRa j0.1
-    have j2 := widx_mono_old rRb j1.1; have j3 := widx_mono_old rIn j2.1
-    have j4 := widx_mono_old rOut j3.1; have j5 := widx_mono_old rFin j4.1
-    exact j5.2.trans (j4.2.trans (j3.2.trans (j2.2.trans (j1.2.trans j0.2))))
-  · have hAxS : rAx.1.linesSize ≤ b.linesSize + 5 := rAx.2.2.2.2
-    have hc1 := cf_le_add5 hAxS rRa.2.2.2.2.2 rRb.2.2.2.2.2 rIn.2.2.2.2.2 rOut.2.2.2.2.2 (Nat.le_refl _)
-    exact cf_le_add2 hc1 rFin.2.2.2.2.2 cf_axK_arith
+    (PForm.var (base + k)) (by decide : 1 ≤ 5) (fs_imp3 _ _ _ 5) (fs_var _ 5)
+    iOut (b0.steps.length - 1) hlOut.1 mAx4.1 hlOut.2 mAx4.2) fun b5 iFin hm5 hlFin hsz5 =>
+  let m05 := extTrans hm0 (extTrans hm1 (extTrans hm2 (extTrans hm3 (extTrans hm4 hm5))))
+  ⟨(b5, iFin), m05.1, m05.2, hlFin.1, hlFin.2,
+    cf_le_add2 (cf_le_add5 hsz0 hsz1 hsz2 hsz3 hsz4 (Nat.le_refl _)) hsz5 cf_axK_arith⟩
 
 private def cfReplayAxS_refls (dag : CircuitDAG) (base : Nat)
     (b : GFBuilder pformLang stdPFormRules (pefExtHyps base (dag.gates.map (gateToDef base))))
@@ -1741,19 +1777,15 @@ private def cfReplayAxS_refls (dag : CircuitDAG) (base : Nat)
       r.1.lines.getD r.2.1 pformLang.botForm = (PForm.var (base + a)).iff (PForm.var (base + a)) ∧
       r.1.lines.getD r.2.2.1 pformLang.botForm = (PForm.var (base + gB)).iff (PForm.var (base + gB)) ∧
       r.1.lines.getD r.2.2.2 pformLang.botForm = (PForm.var (base + c)).iff (PForm.var (base + c)) ∧
-      r.1.linesSize ≤ b.linesSize + 3 * wireSchemaMaxSize } := by
-  let rA := wirePushIffRefl b (base + a)
-  let rB := wirePushIffRefl rA.1.1 (base + gB)
-  let rC := wirePushIffRefl rB.1.1 (base + c)
-  have mA1 := widx_mono_old rB rA.2.2.2.1; have mA2 := widx_mono_old rC mA1.1
-  have mB1 := widx_mono_old rC rB.2.2.2.1
-  refine ⟨(rC.1.1, rA.1.2, rB.1.2, rC.1.2), Nat.le_trans rA.2.1 (Nat.le_trans rB.2.1 rC.2.1),
-    fun k hk => by
-      have k1 := widx_mono_old rA hk; have k2 := widx_mono_old rB k1.1; have k3 := widx_mono_old rC k2.1
-      exact k3.2.trans (k2.2.trans k1.2),
-    mA2.1, mB1.1, rC.2.2.2.1, mA2.2.trans (mA1.2.trans rA.2.2.2.2.1),
-    mB1.2.trans rB.2.2.2.2.1, rC.2.2.2.2.1,
-    cf_le_add3 rA.2.2.2.2.2 rB.2.2.2.2.2 rC.2.2.2.2.2 cf_axS_refls_arith⟩
+      r.1.linesSize ≤ b.linesSize + 3 * wireSchemaMaxSize } :=
+  withW (wirePushIffRefl b (base + a)) fun b1 iA hm1 hlA hsz1 =>
+  withW (wirePushIffRefl b1 (base + gB)) fun b2 iB hm2 hlB hsz2 =>
+  have mA1 := holdStep hm2 hlA
+  withW (wirePushIffRefl b2 (base + c)) fun b3 iC hm3 hlC hsz3 =>
+  have mA2 := holdStep hm3 mA1; have mB1 := holdStep hm3 hlB
+  let m03 := extTrans hm1 (extTrans hm2 hm3)
+  ⟨(b3, iA, iB, iC), m03.1, m03.2, mA2.1, mB1.1, hlC.1, mA2.2, mB1.2, hlC.2,
+    cf_le_add3 hsz1 hsz2 hsz3 cf_axS_refls_arith⟩
 
 private def cfReplayAxS_rhs (dag : CircuitDAG) (base : Nat)
     (b : GFBuilder pformLang stdPFormRules (pefExtHyps base (dag.gates.map (gateToDef base))))
@@ -1767,26 +1799,21 @@ private def cfReplayAxS_rhs (dag : CircuitDAG) (base : Nat)
     WIdx (pefExtHyps base (dag.gates.map (gateToDef base))) b
       ((((PForm.var (base + a)).imp (PForm.var (base + gB))).imp
         ((PForm.var (base + a)).imp (PForm.var (base + c)))).iff (PForm.var (base + abac)))
-      (5 * wireStepConst) := by
-  let rAB := wireStepImpLift b (PForm.var (base + a)) (PForm.var (base + gB))
+      (5 * wireStepConst) :=
+  withW (wireStepImpLift b (PForm.var (base + a)) (PForm.var (base + gB))
     (base + ab) (base + a) (base + gB) (Nat.le_refl 1) (Nat.le_refl 1) (Nat.le_refl 1)
-    (dag_gate_def_spec dag base hab) iA iB hiA hiB hgA hgB
-  have mA := widx_mono_old rAB hiA; have mC := widx_mono_old rAB hiC
-  let rAC := wireStepImpLift rAB.1.1 (PForm.var (base + a)) (PForm.var (base + c))
+    (dag_gate_def_spec dag base hab) iA iB hiA hiB hgA hgB) fun b1 iAB hm1 hlAB hsz1 =>
+  have mA := holdStep hm1 ⟨hiA, hgA⟩; have mC := holdStep hm1 ⟨hiC, hgC⟩
+  withW (wireStepImpLift b1 (PForm.var (base + a)) (PForm.var (base + c))
     (base + ac) (base + a) (base + c) (Nat.le_refl 1) (Nat.le_refl 1) (Nat.le_refl 1)
-    (dag_gate_def_spec dag base hac) iA iC mA.1 mC.1 (mA.2.trans hgA) (mC.2.trans hgC)
-  have mAB := widx_mono_old rAC rAB.2.2.2.1
-  let rOut := wireStepImpLift rAC.1.1
-    ((PForm.var (base + a)).imp (PForm.var (base + gB)))
+    (dag_gate_def_spec dag base hac) iA iC mA.1 mC.1 mA.2 mC.2) fun b2 iAC hm2 hlAC hsz2 =>
+  have mAB := holdStep hm2 hlAB
+  withW (wireStepImpLift b2 ((PForm.var (base + a)).imp (PForm.var (base + gB)))
     ((PForm.var (base + a)).imp (PForm.var (base + c)))
-    (base + abac) (base + ab) (base + ac) (by decide : 1 ≤ 3)
-    (by simp only [PForm.formSize]; decide) (by simp only [PForm.formSize]; decide)
-    (dag_gate_def_spec dag base habac) rAB.1.2 rAC.1.2 mAB.1 rAC.2.2.2.1
-    (mAB.2.trans rAB.2.2.2.2.1) rAC.2.2.2.2.1
-  refine ⟨rOut.1, Nat.le_trans rAB.2.1 (Nat.le_trans rAC.2.1 rOut.2.1), fun k hk => ?_,
-    rOut.2.2.2.1, rOut.2.2.2.2.1, cf_le_add3 rAB.2.2.2.2.2 rAC.2.2.2.2.2 rOut.2.2.2.2.2 cf_axS_rhs_arith⟩
-  have k1 := widx_mono_old rAB hk; have k2 := widx_mono_old rAC k1.1; have k3 := widx_mono_old rOut k2.1
-  exact k3.2.trans (k2.2.trans k1.2)
+    (base + abac) (base + ab) (base + ac) (by decide : 1 ≤ 3) (fs_imp2 _ _ 3) (fs_imp2 _ _ 3)
+    (dag_gate_def_spec dag base habac) iAB iAC mAB.1 hlAC.1 mAB.2 hlAC.2) fun b3 iOut hm3 hlOut hsz3 =>
+  let m03 := extTrans hm1 (extTrans hm2 hm3)
+  ⟨(b3, iOut), m03.1, m03.2, hlOut.1, hlOut.2, cf_le_add3 hsz1 hsz2 hsz3 cf_axS_rhs_arith⟩
 
 private def cfReplayAxS (dag : CircuitDAG) (base : Nat)
     (b : GFBuilder pformLang stdPFormRules (pefExtHyps base (dag.gates.map (gateToDef base))))
@@ -1794,113 +1821,80 @@ private def cfReplayAxS (dag : CircuitDAG) (base : Nat)
     (hbc : dag.gates[bc]? = some (.imp gB c)) (habc : dag.gates[abc]? = some (.imp a bc))
     (hab : dag.gates[ab]? = some (.imp a gB)) (hac : dag.gates[ac]? = some (.imp a c))
     (habac : dag.gates[abac]? = some (.imp ab ac)) (hs : dag.gates[s]? = some (.imp abc abac)) :
-    WIdx (pefExtHyps base (dag.gates.map (gateToDef base))) b (PForm.var (base + s)) wireAxConst := by
-  let rAx := wirePushAxS b (PForm.var (base + a)) (PForm.var (base + gB)) (PForm.var (base + c))
-  let rRef := cfReplayAxS_refls dag base rAx.1 a gB c
-  let rBC := wireStepImpLift rRef.1.1 (PForm.var (base + gB)) (PForm.var (base + c))
-    (base + bc) (base + gB) (base + c) (Nat.le_refl 1) (Nat.le_refl 1) (Nat.le_refl 1)
-    (dag_gate_def_spec dag base hbc) rRef.1.2.2.1 rRef.1.2.2.2
-    rRef.2.2.2.2.1 rRef.2.2.2.2.2.1 rRef.2.2.2.2.2.2.2.1 rRef.2.2.2.2.2.2.2.2.1
-  have mA1 := widx_mono_old rBC rRef.2.2.2.1
-  let rABC := wireStepImpLift rBC.1.1 (PForm.var (base + a))
-    ((PForm.var (base + gB)).imp (PForm.var (base + c)))
-    (base + abc) (base + a) (base + bc) (by decide : 1 ≤ 3)
-    (by simp only [PForm.formSize]; decide) (by simp only [PForm.formSize]; decide)
-    (dag_gate_def_spec dag base habc) rRef.1.2.1 rBC.1.2 mA1.1 rBC.2.2.2.1
-    (mA1.2.trans rRef.2.2.2.2.2.2.1) rBC.2.2.2.2.1
-  have mA2 := widx_mono_old rABC mA1.1
-  have mB1 := widx_mono_old rBC rRef.2.2.2.2.1; have mB2 := widx_mono_old rABC mB1.1
-  have mC1 := widx_mono_old rBC rRef.2.2.2.2.2.1; have mC2 := widx_mono_old rABC mC1.1
-  let rR := cfReplayAxS_rhs dag base rABC.1.1 a gB c ab ac abac hab hac habac
-    rRef.1.2.1 rRef.1.2.2.1 rRef.1.2.2.2 mA2.1 mB2.1 mC2.1
-    (mA2.2.trans (mA1.2.trans rRef.2.2.2.2.2.2.1))
-    (mB2.2.trans (mB1.2.trans rRef.2.2.2.2.2.2.2.1))
-    (mC2.2.trans (mC1.2.trans rRef.2.2.2.2.2.2.2.2.1))
-  have mL := widx_mono_old rR rABC.2.2.2.1
-  let rOut := wireStepImpLift rR.1.1
-    ((PForm.var (base + a)).imp ((PForm.var (base + gB)).imp (PForm.var (base + c))))
-    (((PForm.var (base + a)).imp (PForm.var (base + gB))).imp
-      ((PForm.var (base + a)).imp (PForm.var (base + c))))
-    (base + s) (base + abc) (base + abac) (by decide : 1 ≤ 7)
-    (by simp only [PForm.formSize]; decide) (by simp only [PForm.formSize]; decide)
-    (dag_gate_def_spec dag base hs) rABC.1.2 rR.1.2 mL.1 rR.2.2.2.1
-    (mL.2.trans rABC.2.2.2.2.1) rR.2.2.2.2.1
-  have hAx0 : rAx.1.steps.length - 1 < rAx.1.steps.length :=
-    Nat.sub_lt (Nat.lt_of_le_of_lt (Nat.zero_le _) rAx.2.1) Nat.one_pos
-  have hAx1 : rAx.1.steps.length - 1 < rRef.1.1.steps.length := Nat.lt_of_lt_of_le hAx0 rRef.2.1
-  have mAx2 := widx_mono_old rBC hAx1; have mAx3 := widx_mono_old rABC mAx2.1
-  have mAx4 := widx_mono_old rR mAx3.1; have mAx5 := widx_mono_old rOut mAx4.1
-  have hgAx := mAx5.2.trans (mAx4.2.trans (mAx3.2.trans (mAx2.2.trans
-    ((rRef.2.2.1 _ hAx0).trans rAx.2.2.2.1))))
-  let rFin := wireApplyIffMP rOut.1.1
-    (((PForm.var (base + a)).imp ((PForm.var (base + gB)).imp (PForm.var (base + c)))).imp
+    WIdx (pefExtHyps base (dag.gates.map (gateToDef base))) b (PForm.var (base + s)) wireAxConst :=
+  withR (wirePushAxS b (PForm.var (base + a)) (PForm.var (base + gB)) (PForm.var (base + c)))
+    fun b0 hm0 hlAx0 hsz0 =>
+  match cfReplayAxS_refls dag base b0 a gB c with
+  | ⟨(b1, iA, iB, iC), hle1, hold1, hiA, hiB, hiC, hgA, hgB, hgC, hsz1⟩ =>
+    have hm1 : ExtOk b0 b1 := ⟨hle1, hold1⟩
+    have mAx1 := holdStep hm1 hlAx0
+    withW (wireStepImpLift b1 (PForm.var (base + gB)) (PForm.var (base + c))
+      (base + bc) (base + gB) (base + c) (Nat.le_refl 1) (Nat.le_refl 1) (Nat.le_refl 1)
+      (dag_gate_def_spec dag base hbc) iB iC hiB hiC hgB hgC) fun b2 iBC hm2 hlBC hsz2 =>
+    have mA1 := holdStep hm2 ⟨hiA, hgA⟩; have mB1 := holdStep hm2 ⟨hiB, hgB⟩
+    have mC1 := holdStep hm2 ⟨hiC, hgC⟩; have mAx2 := holdStep hm2 mAx1
+    withW (wireStepImpLift b2 (PForm.var (base + a))
+      ((PForm.var (base + gB)).imp (PForm.var (base + c)))
+      (base + abc) (base + a) (base + bc) (by decide : 1 ≤ 3) (fs_var _ 3) (fs_imp2 _ _ 3)
+      (dag_gate_def_spec dag base habc) iA iBC mA1.1 hlBC.1 mA1.2 hlBC.2) fun b3 iABC hm3 hlABC hsz3 =>
+    have mA2 := holdStep hm3 mA1; have mB2 := holdStep hm3 mB1
+    have mC2 := holdStep hm3 mC1; have mAx3 := holdStep hm3 mAx2
+    withW (cfReplayAxS_rhs dag base b3 a gB c ab ac abac hab hac habac
+      iA iB iC mA2.1 mB2.1 mC2.1 mA2.2 mB2.2 mC2.2) fun b4 iR hm4 hlR hsz4 =>
+    have mL := holdStep hm4 hlABC; have mAx4 := holdStep hm4 mAx3
+    withW (wireStepImpLift b4
+      ((PForm.var (base + a)).imp ((PForm.var (base + gB)).imp (PForm.var (base + c))))
       (((PForm.var (base + a)).imp (PForm.var (base + gB))).imp
-        ((PForm.var (base + a)).imp (PForm.var (base + c)))))
-    (PForm.var (base + s)) (by decide : 1 ≤ 13) (by simp only [PForm.formSize]; decide)
-    (by simp only [PForm.formSize]; decide) rOut.1.2 (rAx.1.steps.length - 1)
-    rOut.2.2.2.1 mAx5.1 rOut.2.2.2.2.1 hgAx
-  refine ⟨rFin.1, Nat.le_trans (Nat.le_of_lt rAx.2.1) (Nat.le_trans rRef.2.1
-    (Nat.le_trans rBC.2.1 (Nat.le_trans rABC.2.1 (Nat.le_trans rR.2.1
-      (Nat.le_trans rOut.2.1 rFin.2.1))))), fun k hk => ?_, rFin.2.2.2.1, rFin.2.2.2.2.1, ?_⟩
-  · have k0 := wireRes_mono_old rAx hk
-    have k1 : k < rRef.1.1.steps.length := Nat.lt_of_lt_of_le k0.1 rRef.2.1
-    have k2 := widx_mono_old rBC k1; have k3 := widx_mono_old rABC k2.1
-    have k4 := widx_mono_old rR k3.1; have k5 := widx_mono_old rOut k4.1
-    have k6 := widx_mono_old rFin k5.1
-    exact k6.2.trans (k5.2.trans (k4.2.trans (k3.2.trans (k2.2.trans
-      ((rRef.2.2.1 k k0.1).trans k0.2)))))
-  · have hAxS : rAx.1.linesSize ≤ b.linesSize + 13 := rAx.2.2.2.2
-    have hc1 := cf_le_add5 hAxS rRef.2.2.2.2.2.2.2.2.2 rBC.2.2.2.2.2 rABC.2.2.2.2.2
-      rR.2.2.2.2.2 (Nat.le_refl _)
-    exact cf_le_add3 hc1 rOut.2.2.2.2.2 rFin.2.2.2.2.2 cf_axS_arith
+        ((PForm.var (base + a)).imp (PForm.var (base + c))))
+      (base + s) (base + abc) (base + abac) (by decide : 1 ≤ 7) (fs_imp3 _ _ _ 7) (fs_s_rhs _ _ _ 7)
+      (dag_gate_def_spec dag base hs) iABC iR mL.1 hlR.1 mL.2 hlR.2) fun b5 iOut hm5 hlOut hsz5 =>
+    have mAx5 := holdStep hm5 mAx4
+    withW (wireApplyIffMP b5
+      (((PForm.var (base + a)).imp ((PForm.var (base + gB)).imp (PForm.var (base + c)))).imp
+        (((PForm.var (base + a)).imp (PForm.var (base + gB))).imp
+          ((PForm.var (base + a)).imp (PForm.var (base + c)))))
+      (PForm.var (base + s)) (by decide : 1 ≤ 13) (fs_axS _ _ _) (fs_var _ 13)
+      iOut (b0.steps.length - 1) hlOut.1 mAx5.1 hlOut.2 mAx5.2) fun b6 iFin hm6 hlFin hsz6 =>
+    let m06 := extTrans hm0 (extTrans hm1 (extTrans hm2 (extTrans hm3
+      (extTrans hm4 (extTrans hm5 hm6)))))
+    ⟨(b6, iFin), m06.1, m06.2, hlFin.1, hlFin.2,
+      cf_le_add3 (cf_le_add5 hsz0 hsz1 hsz2 hsz3 hsz4 (Nat.le_refl _)) hsz5 hsz6 cf_axS_arith⟩
 
 private def cfReplayAxDN (dag : CircuitDAG) (base : Nat)
     (b : GFBuilder pformLang stdPFormRules (pefExtHyps base (dag.gates.map (gateToDef base))))
     (a bot na nna dn : Nat)
     (hbot : dag.gates[bot]? = some .constFalse) (hna : dag.gates[na]? = some (.imp a bot))
     (hnna : dag.gates[nna]? = some (.imp na bot)) (hdn : dag.gates[dn]? = some (.imp nna a)) :
-    WIdx (pefExtHyps base (dag.gates.map (gateToDef base))) b (PForm.var (base + dn)) wireAxConst := by
-  let rAx := wirePushAxDN b (PForm.var (base + a))
-  let rRa := wirePushIffRefl rAx.1 (base + a)
-  let rBot := wireBotToVarIff rRa.1.1 (base + bot) (dag_gate_def_spec dag base hbot)
-  have mRa1 := widx_mono_old rBot rRa.2.2.2.1
-  let rNA := wireStepImpLift rBot.1.1 (PForm.var (base + a)) PForm.bot
+    WIdx (pefExtHyps base (dag.gates.map (gateToDef base))) b (PForm.var (base + dn)) wireAxConst :=
+  withR (wirePushAxDN b (PForm.var (base + a))) fun b0 hm0 hlAx0 hsz0 =>
+  withW (wirePushIffRefl b0 (base + a)) fun b1 iRa hm1 hlRa hsz1 =>
+  have mAx1 := holdStep hm1 hlAx0
+  withW (wireBotToVarIff b1 (base + bot) (dag_gate_def_spec dag base hbot))
+    fun b2 iBot hm2 hlBot hsz2 =>
+  have mRa1 := holdStep hm2 hlRa; have mAx2 := holdStep hm2 mAx1
+  withW (wireStepImpLift b2 (PForm.var (base + a)) PForm.bot
     (base + na) (base + a) (base + bot) (Nat.le_refl 1) (Nat.le_refl 1) (Nat.le_refl 1)
-    (dag_gate_def_spec dag base hna) rRa.1.2 rBot.1.2 mRa1.1 rBot.2.2.2.1
-    (mRa1.2.trans rRa.2.2.2.2.1) rBot.2.2.2.2.1
-  have mBot1 := widx_mono_old rNA rBot.2.2.2.1
-  let rNNA := wireStepImpLift rNA.1.1 (PForm.var (base + a)).neg PForm.bot
-    (base + nna) (base + na) (base + bot) (by decide : 1 ≤ 3)
-    (by simp only [PForm.neg, PForm.formSize]; decide) (by simp only [PForm.formSize]; decide)
-    (dag_gate_def_spec dag base hnna) rNA.1.2 rBot.1.2 rNA.2.2.2.1 mBot1.1
-    rNA.2.2.2.2.1 (mBot1.2.trans rBot.2.2.2.2.1)
-  have mRa2 := widx_mono_old rNA mRa1.1; have mRa3 := widx_mono_old rNNA mRa2.1
-  let rOut := wireStepImpLift rNNA.1.1 (PForm.var (base + a)).neg.neg (PForm.var (base + a))
-    (base + dn) (base + nna) (base + a) (by decide : 1 ≤ 5)
-    (by simp only [PForm.neg, PForm.formSize]; decide) (by simp only [PForm.formSize]; decide)
-    (dag_gate_def_spec dag base hdn) rNNA.1.2 rRa.1.2 rNNA.2.2.2.1 mRa3.1
-    rNNA.2.2.2.2.1 (mRa3.2.trans (mRa2.2.trans (mRa1.2.trans rRa.2.2.2.2.1)))
-  have hAx0 : rAx.1.steps.length - 1 < rAx.1.steps.length :=
-    Nat.sub_lt (Nat.lt_of_le_of_lt (Nat.zero_le _) rAx.2.1) Nat.one_pos
-  have mAx1 := widx_mono_old rRa hAx0; have mAx2 := widx_mono_old rBot mAx1.1
-  have mAx3 := widx_mono_old rNA mAx2.1; have mAx4 := widx_mono_old rNNA mAx3.1
-  have mAx5 := widx_mono_old rOut mAx4.1
-  have hgAx := mAx5.2.trans (mAx4.2.trans (mAx3.2.trans (mAx2.2.trans (mAx1.2.trans rAx.2.2.2.1))))
-  let rFin := wireApplyIffMP rOut.1.1 ((PForm.var (base + a)).neg.neg.imp (PForm.var (base + a)))
-    (PForm.var (base + dn)) (by decide : 1 ≤ 7) (by simp only [PForm.neg, PForm.formSize]; decide)
-    (by simp only [PForm.formSize]; decide) rOut.1.2 (rAx.1.steps.length - 1)
-    rOut.2.2.2.1 mAx5.1 rOut.2.2.2.2.1 hgAx
-  refine ⟨rFin.1, Nat.le_trans (Nat.le_of_lt rAx.2.1) (Nat.le_trans rRa.2.1
-    (Nat.le_trans rBot.2.1 (Nat.le_trans rNA.2.1 (Nat.le_trans rNNA.2.1
-      (Nat.le_trans rOut.2.1 rFin.2.1))))), fun k hk => ?_, rFin.2.2.2.1, rFin.2.2.2.2.1, ?_⟩
-  · have k0 := wireRes_mono_old rAx hk; have k1 := widx_mono_old rRa k0.1
-    have k2 := widx_mono_old rBot k1.1; have k3 := widx_mono_old rNA k2.1
-    have k4 := widx_mono_old rNNA k3.1; have k5 := widx_mono_old rOut k4.1
-    have k6 := widx_mono_old rFin k5.1
-    exact k6.2.trans (k5.2.trans (k4.2.trans (k3.2.trans (k2.2.trans (k1.2.trans k0.2)))))
-  · have hAxS : rAx.1.linesSize ≤ b.linesSize + 7 := rAx.2.2.2.2
-    have hc1 := cf_le_add5 hAxS rRa.2.2.2.2.2 rBot.2.2.2.2.2 rNA.2.2.2.2.2 rNNA.2.2.2.2.2 (Nat.le_refl _)
-    exact cf_le_add3 hc1 rOut.2.2.2.2.2 rFin.2.2.2.2.2 cf_axDN_arith
+    (dag_gate_def_spec dag base hna) iRa iBot mRa1.1 hlBot.1 mRa1.2 hlBot.2)
+    fun b3 iNA hm3 hlNA hsz3 =>
+  have mBot1 := holdStep hm3 hlBot; have mRa2 := holdStep hm3 mRa1; have mAx3 := holdStep hm3 mAx2
+  withW (wireStepImpLift b3 (PForm.var (base + a)).neg PForm.bot
+    (base + nna) (base + na) (base + bot) (by decide : 1 ≤ 3) (fs_neg _ 3) (by decide : 1 ≤ 3)
+    (dag_gate_def_spec dag base hnna) iNA iBot hlNA.1 mBot1.1 hlNA.2 mBot1.2)
+    fun b4 iNNA hm4 hlNNA hsz4 =>
+  have mRa3 := holdStep hm4 mRa2; have mAx4 := holdStep hm4 mAx3
+  withW (wireStepImpLift b4 (PForm.var (base + a)).neg.neg (PForm.var (base + a))
+    (base + dn) (base + nna) (base + a) (by decide : 1 ≤ 5) (fs_neg2 _ 5) (fs_var _ 5)
+    (dag_gate_def_spec dag base hdn) iNNA iRa hlNNA.1 mRa3.1 hlNNA.2 mRa3.2)
+    fun b5 iOut hm5 hlOut hsz5 =>
+  have mAx5 := holdStep hm5 mAx4
+  withW (wireApplyIffMP b5 ((PForm.var (base + a)).neg.neg.imp (PForm.var (base + a)))
+    (PForm.var (base + dn)) (by decide : 1 ≤ 7) (fs_axDN _) (fs_var _ 7)
+    iOut (b0.steps.length - 1) hlOut.1 mAx5.1 hlOut.2 mAx5.2)
+    fun b6 iFin hm6 hlFin hsz6 =>
+  let m06 := extTrans hm0 (extTrans hm1 (extTrans hm2 (extTrans hm3
+    (extTrans hm4 (extTrans hm5 hm6)))))
+  ⟨(b6, iFin), m06.1, m06.2, hlFin.1, hlFin.2,
+    cf_le_add3 (cf_le_add5 hsz0 hsz1 hsz2 hsz3 hsz4 (Nat.le_refl _)) hsz5 hsz6 cf_axDN_arith⟩
 
 private def cfReplayMP (dag : CircuitDAG) (base : Nat)
     (b : GFBuilder pformLang stdPFormRules (pefExtHyps base (dag.gates.map (gateToDef base))))
@@ -1912,29 +1906,19 @@ private def cfReplayMP (dag : CircuitDAG) (base : Nat)
   have hm : (PForm.var (base + gImp)).iff ((PForm.var (base + l)).imp (PForm.var (base + r))) ∈
       pefExtHyps base (dag.gates.map (gateToDef base)) := by
     rcases dag_gate_def_spec dag base hg with ⟨j, hj, hEq, hdef⟩
-    dsimp only [gateToDef] at hdef
-    rw [hEq, ← hdef]; exact mem_pefExtHyps_getElem base _ j hj
-  let rH := wirePushHyp b ((PForm.var (base + gImp)).iff
-    ((PForm.var (base + l)).imp (PForm.var (base + r)))) hm
-  have mImp := wireRes_mono_old rH hiImp
-  let rU := wireApplyIffMP rH.1 (PForm.var (base + gImp))
-    ((PForm.var (base + l)).imp (PForm.var (base + r))) (by decide : 1 ≤ 3)
-    (by simp only [PForm.formSize]; decide) (by simp only [PForm.formSize]; decide)
-    (rH.1.steps.length - 1) iImp
-    (Nat.sub_lt (Nat.lt_of_le_of_lt (Nat.zero_le _) rH.2.1) Nat.one_pos) mImp.1
-    rH.2.2.2.1 (mImp.2.trans hImp)
-  have mAnt1 := wireRes_mono_old rH hiAnt; have mAnt2 := widx_mono_old rU mAnt1.1
-  let rFin := wirePushMP rU.1.1 rU.1.2 iAnt rU.2.2.2.1 mAnt2.1 rU.2.2.2.2.1
-    (mAnt2.2.trans (mAnt1.2.trans hAnt))
-  refine ⟨(rFin.1, rFin.1.steps.length - 1),
-    Nat.le_of_lt (Nat.lt_of_lt_of_le rH.2.1 (Nat.le_trans rU.2.1 (Nat.le_of_lt rFin.2.1))),
-    fun k hk => ?_, Nat.sub_lt (Nat.lt_of_le_of_lt (Nat.zero_le _) rFin.2.1) Nat.one_pos,
-    rFin.2.2.2.1, ?_⟩
-  · have k0 := wireRes_mono_old rH hk; have k1 := widx_mono_old rU k0.1
-    exact (rFin.2.2.1 k k1.1).trans (k1.2.trans k0.2)
-  · have hH : rH.1.linesSize ≤ b.linesSize + 15 := rH.2.2.2.2
-    have hF : rFin.1.linesSize ≤ rU.1.1.linesSize + 1 := rFin.2.2.2.2
-    exact cf_le_add3 hH rU.2.2.2.2.2 hF cf_mp_arith
+    dsimp only [gateToDef] at hdef; rw [hEq, ← hdef]; exact mem_pefExtHyps_getElem base _ j hj
+  exact
+    withR (wirePushHyp b ((PForm.var (base + gImp)).iff
+      ((PForm.var (base + l)).imp (PForm.var (base + r)))) hm) fun b0 hm0 hl0 hsz0 =>
+    have mImp := holdStep hm0 ⟨hiImp, hImp⟩; have mAnt1 := holdStep hm0 ⟨hiAnt, hAnt⟩
+    withW (wireApplyIffMP b0 (PForm.var (base + gImp))
+      ((PForm.var (base + l)).imp (PForm.var (base + r))) (by decide : 1 ≤ 3)
+      (fs_var _ 3) (fs_imp2 _ _ 3) (b0.steps.length - 1) iImp hl0.1 mImp.1 hl0.2 mImp.2)
+      fun b1 iU hm1 hlU hsz1 =>
+    have mAnt2 := holdStep hm1 mAnt1
+    withR (wirePushMP b1 iU iAnt hlU.1 mAnt2.1 hlU.2 mAnt2.2) fun b2 hm2 hl2 hsz2 =>
+    let m02 := extTrans hm0 (extTrans hm1 hm2)
+    ⟨(b2, b2.steps.length - 1), m02.1, m02.2, hl2.1, hl2.2, cf_le_add3 hsz0 hsz1 hsz2 cf_mp_arith⟩
 
 private def cfReplayLoop (dag : CircuitDAG) (base : Nat) :
     (ss : List CFStep) → (prev : List Nat) → cfStepsValid dag prev ss = true →
@@ -1989,19 +1973,14 @@ private def cfReplayLoop (dag : CircuitDAG) (base : Nat) :
       have hMap1 : ∀ k < (prev ++ [s.gate dag prev]).length,
           idxMap1 k < stepRes.1.1.steps.length ∧
           stepRes.1.1.lines.getD (idxMap1 k) pformLang.botForm =
-            PForm.var (base + (prev ++ [s.gate dag prev]).getD k 0) := fun k hk => by
-        rw [List.length_append, List.length_singleton] at hk
-        dsimp only [idxMap1]
-        rcases Nat.lt_or_eq_of_le (Nat.le_of_lt_succ hk) with hlt | rfl
-        · have hne : k ≠ prev.length := Nat.ne_of_lt hlt
-          simp only [hne, ↓reduceIte, List.getD_eq_getElem?_getD, List.getElem?_append_left hlt]
-          have h0 := hMap k hlt; have hm := widx_mono_old stepRes h0.1
-          rw [← List.getD_eq_getElem?_getD]
-          exact ⟨hm.1, hm.2.trans h0.2⟩
-        · simp only [↓reduceIte, List.getD_eq_getElem?_getD,
-            List.getElem?_append_right (Nat.le_refl _), Nat.sub_self,
-            List.getElem?_cons_zero, Option.getD_some]
-          exact ⟨stepRes.2.2.2.1, stepRes.2.2.2.2.1⟩
+            PForm.var (base + (prev ++ [s.gate dag prev]).getD k 0) :=
+        idxMap_step prev (s.gate dag prev) 0 stepRes.1.2 idxMap
+          (fun i g => i < stepRes.1.1.steps.length ∧
+            stepRes.1.1.lines.getD i pformLang.botForm = PForm.var (base + g))
+          (fun k hk => by
+            have h0 := hMap k hk; have hm := widx_mono_old stepRes h0.1
+            exact ⟨hm.1, hm.2.trans h0.2⟩)
+          ⟨stepRes.2.2.2.1, stepRes.2.2.2.2.1⟩
       match cfReplayLoop dag base ss (prev ++ [s.gate dag prev]) hv0.2 stepRes.1.1 idxMap1 hMap1 with
       | ⟨(b2, idxMap2), hle2, hMap2, hsz2⟩ =>
         exact ⟨(b2, idxMap2), Nat.le_trans stepRes.2.1 hle2, hMap2,
@@ -2214,6 +2193,32 @@ theorem fregeFormulaToPForm_pformToFregeFormula (N : Nat) (φ : PForm) (h : φ.m
       have h' : α.maxVarSucc ≤ N ∧ β.maxVarSucc ≤ N := Nat.max_le.mp h
       simp only [pformToFregeFormula, fregeFormulaToPForm, ih₁ h'.1, ih₂ h'.2]
 
+private theorem list_append1_len {α : Type _} (xs : List α) (x : α) :
+    (xs ++ [x]).length = xs.length + 1 := by
+  rw [List.length_append, List.length_singleton]
+
+private def fregePushWrap {n : Nat} {hyps : List PForm} {b : GFBuilder pformLang stdPFormRules hyps}
+    {prev : List (FregeFormula n)} (hlen : b.steps.length = prev.length)
+    (hlines : ∀ k < prev.length, b.lines.getD k pformLang.botForm = fregeFormulaToPForm (prev.getD k .falsum))
+    {φ : PForm} {s : FregeStep n} {budget : Nat} (r : WireRes hyps b φ budget)
+    (hlen1 : r.1.steps.length = b.steps.length + 1) (hEq : φ = fregeFormulaToPForm (s.formula prev)) :
+    { b' : GFBuilder pformLang stdPFormRules hyps //
+      b'.steps.length = (prev ++ [s.formula prev]).length ∧
+      (∀ k < (prev ++ [s.formula prev]).length,
+        b'.lines.getD k pformLang.botForm = fregeFormulaToPForm ((prev ++ [s.formula prev]).getD k .falsum)) } :=
+  ⟨r.1, by rw [List.length_append, List.length_singleton, ← hlen, hlen1], fun k hk => by
+    rw [List.length_append, List.length_singleton] at hk
+    rcases Nat.lt_or_eq_of_le (Nat.le_of_lt_succ hk) with hlt | rfl
+    · simp only [List.getD_eq_getElem?_getD, List.getElem?_append_left hlt]
+      rw [← List.getD_eq_getElem?_getD]
+      exact (r.2.2.1 k (hlen ▸ hlt)).trans (hlines k hlt)
+    · simp only [List.getD_eq_getElem?_getD, List.getElem?_append_right (Nat.le_refl _),
+        Nat.sub_self, List.getElem?_cons_zero, Option.getD_some]
+      have hlast := r.2.2.2.1
+      rw [hlen1, Nat.add_sub_cancel] at hlast
+      rw [← List.getD_eq_getElem?_getD, ← hlen]
+      exact hlast.trans hEq⟩
+
 private def fregeReplayLoop {n : Nat} (cnf : CNF n) :
     (ss : List (FregeStep n)) → (prev : List (FregeFormula n)) →
     fregeStepsValid cnf prev ss = true →
@@ -2228,11 +2233,10 @@ private def fregeReplayLoop {n : Nat} (cnf : CNF n) :
   | s :: ss, prev, hval, b, hlen, hlines => by
       have hv0 : s.isValid cnf prev = true ∧ fregeStepsValid cnf (prev ++ [s.formula prev]) ss = true :=
         (Bool.and_eq_true _ _).mp hval
-      let b1 : { b' : GFBuilder pformLang stdPFormRules
-            (cnf.map (fun c => fregeFormulaToPForm (clauseToFrege c))) //
-          b'.steps.length = prev.length + 1 ∧
-          (∀ k < prev.length, b'.lines.getD k pformLang.botForm = fregeFormulaToPForm (prev.getD k .falsum)) ∧
-          b'.lines.getD prev.length pformLang.botForm = fregeFormulaToPForm (s.formula prev) } := by
+      let b1 : { b' : GFBuilder pformLang stdPFormRules _ //
+          b'.steps.length = (prev ++ [s.formula prev]).length ∧
+          ∀ k < (prev ++ [s.formula prev]).length,
+            b'.lines.getD k pformLang.botForm = fregeFormulaToPForm ((prev ++ [s.formula prev]).getD k .falsum) } := by
         cases s with
         | hyp c =>
             have hc : c ∈ cnf := of_decide_eq_true hv0.1
@@ -2240,32 +2244,19 @@ private def fregeReplayLoop {n : Nat} (cnf : CNF n) :
                 cnf.map (fun cl => fregeFormulaToPForm (clauseToFrege cl)) :=
               List.mem_map.mpr ⟨c, hc, rfl⟩
             let r := wirePushHyp b (fregeFormulaToPForm (clauseToFrege c)) hm
-            have hlen1 : r.1.steps.length = prev.length + 1 := by
+            exact fregePushWrap hlen hlines r (by
               simp only [r, wirePushHyp, GFBuilder.pushHyp, GFBuilder.push,
-                List.length_append, List.length_singleton, hlen]
-            exact ⟨r.1, hlen1, fun k hk => (r.2.2.1 k (hlen ▸ hk)).trans (hlines k hk),
-              by rw [← Nat.add_sub_cancel prev.length 1, ← hlen1]; exact r.2.2.2.1⟩
+                List.length_append, List.length_singleton]) rfl
         | axK φ ψ =>
-            let r := wirePushAxK b (fregeFormulaToPForm φ) (fregeFormulaToPForm ψ)
-            have hlen1 : r.1.steps.length = prev.length + 1 := by
-              change (b.steps ++ [_]).length = prev.length + 1
-              rw [List.length_append, List.length_singleton, hlen]
-            exact ⟨r.1, hlen1, fun k hk => (r.2.2.1 k (hlen ▸ hk)).trans (hlines k hk),
-              by rw [← Nat.add_sub_cancel prev.length 1, ← hlen1]; exact r.2.2.2.1⟩
+            exact fregePushWrap hlen hlines
+              (wirePushAxK b (fregeFormulaToPForm φ) (fregeFormulaToPForm ψ)) (list_append1_len _ _) rfl
         | axS φ ψ χ =>
-            let r := wirePushAxS b (fregeFormulaToPForm φ) (fregeFormulaToPForm ψ) (fregeFormulaToPForm χ)
-            have hlen1 : r.1.steps.length = prev.length + 1 := by
-              change (b.steps ++ [_]).length = prev.length + 1
-              rw [List.length_append, List.length_singleton, hlen]
-            exact ⟨r.1, hlen1, fun k hk => (r.2.2.1 k (hlen ▸ hk)).trans (hlines k hk),
-              by rw [← Nat.add_sub_cancel prev.length 1, ← hlen1]; exact r.2.2.2.1⟩
+            exact fregePushWrap hlen hlines
+              (wirePushAxS b (fregeFormulaToPForm φ) (fregeFormulaToPForm ψ) (fregeFormulaToPForm χ))
+              (list_append1_len _ _) rfl
         | axDN φ =>
-            let r := wirePushAxDN b (fregeFormulaToPForm φ)
-            have hlen1 : r.1.steps.length = prev.length + 1 := by
-              change (b.steps ++ [_]).length = prev.length + 1
-              rw [List.length_append, List.length_singleton, hlen]
-            exact ⟨r.1, hlen1, fun k hk => (r.2.2.1 k (hlen ▸ hk)).trans (hlines k hk),
-              by rw [← Nat.add_sub_cancel prev.length 1, ← hlen1]; exact r.2.2.2.1⟩
+            exact fregePushWrap hlen hlines
+              (wirePushAxDN b (fregeFormulaToPForm φ)) (list_append1_len _ _) rfl
         | mp i j =>
             have h := hv0.1
             simp only [FregeStep.isValid, Bool.and_eq_true, decide_eq_true_eq] at h
@@ -2280,25 +2271,11 @@ private def fregeReplayLoop {n : Nat} (cnf : CNF n) :
                 have hgI : b.lines.getD i pformLang.botForm = fregeFormulaToPForm φ := by
                   rw [hlines i h.1.1, hi]
                 let r := wirePushMP b j i (hlen ▸ h.1.2) (hlen ▸ h.1.1) hgJ hgI
-                have hlen1 : r.1.steps.length = prev.length + 1 := by
+                exact fregePushWrap hlen hlines r (by
                   simp only [r, wirePushMP, GFBuilder.pushMP, GFBuilder.pushRule2, GFBuilder.push,
-                    List.length_append, List.length_singleton, hlen]
-                exact ⟨r.1, hlen1, fun k hk => (r.2.2.1 k (hlen ▸ hk)).trans (hlines k hk), by
-                  dsimp only [FregeStep.formula]; rw [hj, ← Nat.add_sub_cancel prev.length 1, ← hlen1]
-                  exact r.2.2.2.1⟩
-      have hlen1 : b1.1.steps.length = (prev ++ [s.formula prev]).length := by
-        rw [List.length_append, List.length_singleton]; exact b1.2.1
-      have hlines1 : ∀ k < (prev ++ [s.formula prev]).length,
-          b1.1.lines.getD k pformLang.botForm = fregeFormulaToPForm ((prev ++ [s.formula prev]).getD k .falsum) :=
-        fun k hk => by
-          rw [List.length_append, List.length_singleton] at hk
-          rcases Nat.lt_or_eq_of_le (Nat.le_of_lt_succ hk) with hlt | rfl
-          · simp only [List.getD_eq_getElem?_getD, List.getElem?_append_left hlt]
-            rw [← List.getD_eq_getElem?_getD]; exact b1.2.2.1 k hlt
-          · simp only [List.getD_eq_getElem?_getD, List.getElem?_append_right (Nat.le_refl _),
-              Nat.sub_self, List.getElem?_cons_zero, Option.getD_some]
-            exact b1.2.2.2
-      exact fregeReplayLoop cnf ss (prev ++ [s.formula prev]) hv0.2 b1.1 hlen1 hlines1
+                    List.length_append, List.length_singleton])
+                  (by dsimp only [FregeStep.formula]; rw [hj])
+      exact fregeReplayLoop cnf ss (prev ++ [s.formula prev]) hv0.2 b1.1 b1.2.1 b1.2.2
 
 /-- Embed any `BoundedDepthFregeAndInterpolation.FregeProof cnf` directly into `PEFDeriv`
 with zero extension variables and exact 1-to-1 line count preservation. -/
@@ -2354,6 +2331,101 @@ private theorem pefExtValid_of_extDefsValid {n m : Nat} :
       have hrec := pefExtValid_of_extDefsValid (idx + 1) rest h.2
       rw [Nat.add_assoc]; exact hrec
 
+private def efReplayExtStep {n m : Nat} (hyps : List (FregeFormula n))
+    (extDefs : List (FregeFormula (n + m)))
+    (b : GFBuilder pformLang stdPFormRules
+      (pefExtHyps n (extDefs.map fregeFormulaToPForm) ++ hyps.map fregeFormulaToPForm))
+    (i : Nat) (hi : i < extDefs.length) {B : PForm}
+    (d : FDeriv [] (((PForm.var 0).iff (PForm.var 1)).imp B)) (hd : d.treeSize ≤ cfSmallSchemaMax) :
+    { b' : GFBuilder pformLang stdPFormRules
+        (pefExtHyps n (extDefs.map fregeFormulaToPForm) ++ hyps.map fregeFormulaToPForm) //
+      b.steps.length < b'.steps.length ∧
+      (∀ k < b.steps.length, b'.lines.getD k pformLang.botForm = b.lines.getD k pformLang.botForm) ∧
+      b'.lines.getD (b'.steps.length - 1) pformLang.botForm =
+        B.subst (fun v => if v = 0 then PForm.var (n + i) else fregeFormulaToPForm (extDefs[i]'hi)) } := by
+  let mdefs := extDefs.map fregeFormulaToPForm
+  have hiM : i < mdefs.length := by dsimp only [mdefs]; rw [List.length_map]; exact hi
+  have hm : ((PForm.var (n + i)).iff (mdefs[i]'hiM)) ∈
+      pefExtHyps n mdefs ++ hyps.map fregeFormulaToPForm :=
+    List.mem_append_left _ (mem_pefExtHyps_getElem n mdefs i hiM)
+  let rH := wirePushHyp b _ hm
+  let D := fregeFormulaToPForm (extDefs[i]'hi)
+  let σ : Nat → PForm := fun v => if v = 0 then PForm.var (n + i) else D
+  have hσ : ∀ v, (σ v).formSize ≤ D.formSize := fun v => by
+    dsimp only [σ]; split
+    · exact PForm.formSize_pos D
+    · exact Nat.le_refl _
+  have hgH : rH.1.lines.getD (rH.1.steps.length - 1) pformLang.botForm =
+      ((PForm.var 0).iff (PForm.var 1)).subst σ := by
+    rw [rH.2.2.2.1]
+    simp only [mdefs, σ, D, List.getElem_map, PForm.subst, PForm.iff, PForm.and, PForm.neg,
+      ↓reduceIte, Nat.one_ne_zero]; rfl
+  let rM := cfPushSmall1 rH.1 d σ (PForm.formSize_pos D) hσ hd (rH.1.steps.length - 1)
+    (Nat.sub_lt (Nat.lt_of_le_of_lt (Nat.zero_le _) rH.2.1) Nat.one_pos) hgH
+  exact ⟨rM.1, Nat.lt_trans rH.2.1 rM.2.1,
+    fun k hk => (rM.2.2.1 k (Nat.lt_trans hk rH.2.1)).trans (rH.2.2.1 k hk), rM.2.2.2.1⟩
+
+private def efReplayStep {n m : Nat} (hyps : List (FregeFormula n))
+    (extDefs : List (FregeFormula (n + m)))
+    (s : EFStep n m) (prev : List (FregeFormula (n + m)))
+    (hs : s.isValid hyps extDefs prev = true)
+    (b : GFBuilder pformLang stdPFormRules
+      (pefExtHyps n (extDefs.map fregeFormulaToPForm) ++ hyps.map fregeFormulaToPForm))
+    (idxMap : Nat → Nat)
+    (hMap : ∀ k < prev.length, idxMap k < b.steps.length ∧
+      b.lines.getD (idxMap k) pformLang.botForm = fregeFormulaToPForm (prev.getD k .falsum)) :
+    { b' : GFBuilder pformLang stdPFormRules
+        (pefExtHyps n (extDefs.map fregeFormulaToPForm) ++ hyps.map fregeFormulaToPForm) //
+      b.steps.length < b'.steps.length ∧
+      (∀ k < b.steps.length, b'.lines.getD k pformLang.botForm = b.lines.getD k pformLang.botForm) ∧
+      b'.lines.getD (b'.steps.length - 1) pformLang.botForm =
+        fregeFormulaToPForm (s.formula extDefs prev) } := by
+  let H := pefExtHyps n (extDefs.map fregeFormulaToPForm) ++ hyps.map fregeFormulaToPForm
+  cases s with
+  | hyp φ =>
+      have hmem : fregeFormulaToPForm φ ∈ H :=
+        List.mem_append_right _ (List.mem_map.mpr ⟨φ, of_decide_eq_true hs, rfl⟩)
+      let r := wirePushHyp b (fregeFormulaToPForm φ) hmem
+      exact ⟨r.1, r.2.1, r.2.2.1, by rw [r.2.2.2.1]; exact (fregeFormulaToPForm_lift φ).symm⟩
+  | extFwd i =>
+      simp only [EFStep.isValid, Bool.and_eq_true, decide_eq_true_eq] at hs
+      match efReplayExtStep hyps extDefs b i hs.2 cfIffMpDeriv cfIffMp_le with
+      | ⟨b', hlt, hold, hlast⟩ =>
+        exact ⟨b', hlt, hold, by
+          rw [hlast]; dsimp only [EFStep.formula]
+          simp only [hs.1, ↓reduceDIte, fregeFormulaToPForm, PForm.subst,
+            List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hs.2, Option.getD_some,
+            ↓reduceIte, Nat.one_ne_zero]; rfl⟩
+  | extBwd i =>
+      simp only [EFStep.isValid, Bool.and_eq_true, decide_eq_true_eq] at hs
+      match efReplayExtStep hyps extDefs b i hs.2 cfIffMprDeriv cfIffMpr_le with
+      | ⟨b', hlt, hold, hlast⟩ =>
+        exact ⟨b', hlt, hold, by
+          rw [hlast]; dsimp only [EFStep.formula]
+          simp only [hs.1, ↓reduceDIte, fregeFormulaToPForm, PForm.subst,
+            List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hs.2, Option.getD_some,
+            ↓reduceIte, Nat.one_ne_zero]; rfl⟩
+  | axK φ ψ =>
+      let r := wirePushAxK b (fregeFormulaToPForm φ) (fregeFormulaToPForm ψ)
+      exact ⟨r.1, r.2.1, r.2.2.1, r.2.2.2.1⟩
+  | axS φ ψ χ =>
+      let r := wirePushAxS b (fregeFormulaToPForm φ) (fregeFormulaToPForm ψ) (fregeFormulaToPForm χ)
+      exact ⟨r.1, r.2.1, r.2.2.1, r.2.2.2.1⟩
+  | axDN φ =>
+      let r := wirePushAxDN b (fregeFormulaToPForm φ)
+      exact ⟨r.1, r.2.1, r.2.2.1, r.2.2.2.1⟩
+  | mp i j =>
+      simp only [EFStep.isValid, Bool.and_eq_true, decide_eq_true_eq] at hs
+      cases hj : prev.getD j .falsum with
+      | var _ | falsum => rw [hj] at hs; cases hs.2
+      | imp φ ψ =>
+          rw [hj] at hs
+          have hi : prev.getD i .falsum = φ := of_decide_eq_true hs.2
+          have hmJ := hMap j hs.1.2; have hmI := hMap i hs.1.1
+          rw [hj] at hmJ; rw [hi] at hmI
+          let r := wirePushMP b (idxMap j) (idxMap i) hmJ.1 hmI.1 hmJ.2 hmI.2
+          exact ⟨r.1, r.2.1, r.2.2.1, by dsimp only [EFStep.formula]; rw [hj]; exact r.2.2.2.1⟩
+
 private def efReplayLoop {n m : Nat} (hyps : List (FregeFormula n))
     (extDefs : List (FregeFormula (n + m))) (ss : List (EFStep n m)) :
     (prev : List (FregeFormula (n + m))) →
@@ -2379,137 +2451,28 @@ private def efReplayLoop {n m : Nat} (hyps : List (FregeFormula n))
       have hv0 : s.isValid hyps extDefs prev = true ∧
           efStepsValid hyps extDefs (prev ++ [s.formula extDefs prev]) ss = true :=
         (Bool.and_eq_true _ _).mp hval
-      let H := pefExtHyps n (extDefs.map fregeFormulaToPForm) ++ hyps.map fregeFormulaToPForm
-      let stepRes : { b' : GFBuilder pformLang stdPFormRules H //
-          b.steps.length < b'.steps.length ∧
-          (∀ k < b.steps.length, b'.lines.getD k pformLang.botForm = b.lines.getD k pformLang.botForm) ∧
-          b'.lines.getD (b'.steps.length - 1) pformLang.botForm =
-            fregeFormulaToPForm (s.formula extDefs prev) } := by
-        cases s with
-        | hyp φ =>
-            have hmem : fregeFormulaToPForm φ ∈ H :=
-              List.mem_append_right _ (List.mem_map.mpr ⟨φ, of_decide_eq_true hv0.1, rfl⟩)
-            let r := wirePushHyp b (fregeFormulaToPForm φ) hmem
-            exact ⟨r.1, r.2.1, r.2.2.1, by rw [r.2.2.2.1]; exact (fregeFormulaToPForm_lift φ).symm⟩
-        | extFwd i =>
-            have h := hv0.1
-            simp only [EFStep.isValid, Bool.and_eq_true, decide_eq_true_eq] at h
-            let mdefs := extDefs.map fregeFormulaToPForm
-            have hiM : i < mdefs.length := by dsimp only [mdefs]; rw [List.length_map]; exact h.2
-            have hm : ((PForm.var (n + i)).iff (mdefs[i]'hiM)) ∈ H :=
-              List.mem_append_left _ (mem_pefExtHyps_getElem n mdefs i hiM)
-            let rH := wirePushHyp b _ hm
-            let D := fregeFormulaToPForm (extDefs[i]'h.2)
-            let σ : Nat → PForm := fun v => if v = 0 then PForm.var (n + i) else D
-            have hσ : ∀ v, (σ v).formSize ≤ D.formSize := fun v => by
-              dsimp only [σ]
-              split
-              · exact PForm.formSize_pos D
-              · exact Nat.le_refl _
-            have hgH : rH.1.lines.getD (rH.1.steps.length - 1) pformLang.botForm =
-                ((PForm.var 0).iff (PForm.var 1)).subst σ := by
-              rw [rH.2.2.2.1]
-              simp only [mdefs, σ, D, List.getElem_map, PForm.subst, PForm.iff, PForm.and, PForm.neg,
-                ↓reduceIte, Nat.one_ne_zero]; rfl
-            let rMp := cfPushSmall1 rH.1 cfIffMpDeriv σ (PForm.formSize_pos D) hσ cfIffMp_le
-              (rH.1.steps.length - 1)
-              (Nat.sub_lt (Nat.lt_of_le_of_lt (Nat.zero_le _) rH.2.1) Nat.one_pos) hgH
-            exact ⟨rMp.1, Nat.lt_trans rH.2.1 rMp.2.1,
-              fun k hk => (rMp.2.2.1 k (Nat.lt_trans hk rH.2.1)).trans (rH.2.2.1 k hk), by
-                rw [rMp.2.2.2.1]
-                dsimp only [EFStep.formula]; simp only [h.1, ↓reduceDIte, fregeFormulaToPForm, σ, D,
-                  PForm.subst, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h.2, Option.getD_some,
-                  ↓reduceIte, Nat.one_ne_zero]; rfl⟩
-        | extBwd i =>
-            have h := hv0.1
-            simp only [EFStep.isValid, Bool.and_eq_true, decide_eq_true_eq] at h
-            let mdefs := extDefs.map fregeFormulaToPForm
-            have hiM : i < mdefs.length := by dsimp only [mdefs]; rw [List.length_map]; exact h.2
-            have hm : ((PForm.var (n + i)).iff (mdefs[i]'hiM)) ∈ H :=
-              List.mem_append_left _ (mem_pefExtHyps_getElem n mdefs i hiM)
-            let rH := wirePushHyp b _ hm
-            let D := fregeFormulaToPForm (extDefs[i]'h.2)
-            let σ : Nat → PForm := fun v => if v = 0 then PForm.var (n + i) else D
-            have hσ : ∀ v, (σ v).formSize ≤ D.formSize := fun v => by
-              dsimp only [σ]
-              split
-              · exact PForm.formSize_pos D
-              · exact Nat.le_refl _
-            have hgH : rH.1.lines.getD (rH.1.steps.length - 1) pformLang.botForm =
-                ((PForm.var 0).iff (PForm.var 1)).subst σ := by
-              rw [rH.2.2.2.1]
-              simp only [mdefs, σ, D, List.getElem_map, PForm.subst, PForm.iff, PForm.and, PForm.neg,
-                ↓reduceIte, Nat.one_ne_zero]; rfl
-            let rMpr := cfPushSmall1 rH.1 cfIffMprDeriv σ (PForm.formSize_pos D) hσ cfIffMpr_le
-              (rH.1.steps.length - 1)
-              (Nat.sub_lt (Nat.lt_of_le_of_lt (Nat.zero_le _) rH.2.1) Nat.one_pos) hgH
-            exact ⟨rMpr.1, Nat.lt_trans rH.2.1 rMpr.2.1,
-              fun k hk => (rMpr.2.2.1 k (Nat.lt_trans hk rH.2.1)).trans (rH.2.2.1 k hk), by
-                rw [rMpr.2.2.2.1]
-                dsimp only [EFStep.formula]; simp only [h.1, ↓reduceDIte, fregeFormulaToPForm, σ, D,
-                  PForm.subst, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h.2, Option.getD_some,
-                  ↓reduceIte, Nat.one_ne_zero]; rfl⟩
-        | axK φ ψ =>
-            let r := wirePushAxK b (fregeFormulaToPForm φ) (fregeFormulaToPForm ψ)
-            exact ⟨r.1, r.2.1, r.2.2.1, r.2.2.2.1⟩
-        | axS φ ψ χ =>
-            let r := wirePushAxS b (fregeFormulaToPForm φ) (fregeFormulaToPForm ψ) (fregeFormulaToPForm χ)
-            exact ⟨r.1, r.2.1, r.2.2.1, r.2.2.2.1⟩
-        | axDN φ =>
-            let r := wirePushAxDN b (fregeFormulaToPForm φ)
-            exact ⟨r.1, r.2.1, r.2.2.1, r.2.2.2.1⟩
-        | mp i j =>
-            have h := hv0.1
-            simp only [EFStep.isValid, Bool.and_eq_true, decide_eq_true_eq] at h
-            cases hj : prev.getD j .falsum with
-            | var _ | falsum => rw [hj] at h; cases h.2
-            | imp φ ψ =>
-                rw [hj] at h
-                have hi : prev.getD i .falsum = φ := of_decide_eq_true h.2
-                have hmJ := hMap j h.1.2; have hmI := hMap i h.1.1
-                rw [hj] at hmJ; rw [hi] at hmI
-                let r := wirePushMP b (idxMap j) (idxMap i) hmJ.1 hmI.1 hmJ.2 hmI.2
-                exact ⟨r.1, r.2.1, r.2.2.1, by dsimp only [EFStep.formula]; rw [hj]; exact r.2.2.2.1⟩
-      let idx1 := stepRes.1.steps.length - 1
-      have hi1 : idx1 < stepRes.1.steps.length :=
-        Nat.sub_lt (Nat.lt_of_le_of_lt (Nat.zero_le _) stepRes.2.1) Nat.one_pos
-      let idxMap1 : Nat → Nat := fun k => if k = prev.length then idx1 else idxMap k
-      have hMap1 : ∀ k < (prev ++ [s.formula extDefs prev]).length,
-          idxMap1 k < stepRes.1.steps.length ∧
-          stepRes.1.lines.getD (idxMap1 k) pformLang.botForm =
-            fregeFormulaToPForm ((prev ++ [s.formula extDefs prev]).getD k .falsum) := fun k hk => by
-        rw [List.length_append, List.length_singleton] at hk
-        dsimp only [idxMap1]
-        rcases Nat.lt_or_eq_of_le (Nat.le_of_lt_succ hk) with hlt | rfl
-        · have hne : k ≠ prev.length := Nat.ne_of_lt hlt
-          simp only [hne, ↓reduceIte, List.getD_eq_getElem?_getD, List.getElem?_append_left hlt]
-          have h0 := hMap k hlt
-          rw [← List.getD_eq_getElem?_getD]
-          exact ⟨Nat.lt_trans h0.1 stepRes.2.1, (stepRes.2.2.1 _ h0.1).trans h0.2⟩
-        · simp only [↓reduceIte, List.getD_eq_getElem?_getD,
-            List.getElem?_append_right (Nat.le_refl _), Nat.sub_self,
-            List.getElem?_cons_zero, Option.getD_some]
-          exact ⟨hi1, stepRes.2.2.2⟩
-      match efReplayLoop hyps extDefs ss (prev ++ [s.formula extDefs prev]) hv0.2
-          stepRes.1 idxMap1 hMap1 with
-      | ⟨(b2, idxMap2), hle2, hMap2, hNil2, hLast2⟩ =>
-        exact ⟨(b2, idxMap2), Nat.le_trans (Nat.le_of_lt stepRes.2.1) hle2, hMap2,
-          ⟨fun h => False.elim (List.cons_ne_nil _ _ h),
-           fun _ => by
-             cases ss with
-             | nil =>
-                 have heq := hNil2 rfl
-                 have hb : b2 = stepRes.1 := congrArg Prod.fst heq
-                 have him : idxMap2 = idxMap1 := congrArg Prod.snd heq
-                 subst hb; subst him
-                 simp only [List.length_cons, List.length_nil, Nat.zero_add, Nat.add_sub_cancel,
-                   idxMap1, ↓reduceIte]; rfl
-             | cons s' ss' =>
-                 have hidx : prev.length + (s :: s' :: ss').length - 1 =
-                     (prev ++ [s.formula extDefs prev]).length + (s' :: ss').length - 1 := by
-                   rw [List.length_append, List.length_singleton, List.length_cons, List.length_cons]
-                   omega
-                 rw [hidx]; exact hLast2 (List.cons_ne_nil _ _)⟩⟩
+      match efReplayStep hyps extDefs s prev hv0.1 b idxMap hMap with
+      | ⟨b1, hlt1, hold1, hlast1⟩ =>
+        let idx1 := b1.steps.length - 1
+        have hi1 : idx1 < b1.steps.length :=
+          Nat.sub_lt (Nat.lt_of_le_of_lt (Nat.zero_le _) hlt1) Nat.one_pos
+        let idxMap1 : Nat → Nat := fun k => if k = prev.length then idx1 else idxMap k
+        have hMap1 : ∀ k < (prev ++ [s.formula extDefs prev]).length,
+            idxMap1 k < b1.steps.length ∧
+            b1.lines.getD (idxMap1 k) pformLang.botForm =
+              fregeFormulaToPForm ((prev ++ [s.formula extDefs prev]).getD k .falsum) :=
+          idxMap_step prev (s.formula extDefs prev) .falsum idx1 idxMap
+            (fun i φ => i < b1.steps.length ∧
+              b1.lines.getD i pformLang.botForm = fregeFormulaToPForm φ)
+            (fun k hk => by
+              have h0 := hMap k hk; exact ⟨Nat.lt_trans h0.1 hlt1, (hold1 _ h0.1).trans h0.2⟩)
+            ⟨hi1, hlast1⟩
+        match efReplayLoop hyps extDefs ss (prev ++ [s.formula extDefs prev]) hv0.2
+            b1 idxMap1 hMap1 with
+        | ⟨(b2, idxMap2), hle2, hMap2, hNil2, hLast2⟩ =>
+          exact ⟨(b2, idxMap2), Nat.le_trans (Nat.le_of_lt hlt1) hle2, hMap2,
+            replayLoop_last prev (s.formula extDefs prev) b b1 b2 idxMap idxMap1 idxMap2
+              (fun x => x.steps.length) (by simp only [idxMap1, idx1, ↓reduceIte]) hNil2 hLast2⟩
 termination_by structural ss
 
 /-- Embed any `ExtendedFregeTFNPWitnessing.EFDeriv hyps goal` constructively into `PEFDeriv`. -/
@@ -2561,7 +2524,7 @@ private theorem pformMapToFrege_frege {n base defsLen : Nat} (φ : FregeFormula 
   | var v =>
       simp only [fregeFormulaToPForm, PForm.maxVarSucc] at h
       have h1 : v.val < base ∧ v.val < n := ⟨h, v.isLt⟩
-      simp only [pformMapToFrege, fregeFormulaToPForm, liftFormula, h1, ↓reduceDIte]; rfl
+      simp only [pformMapToFrege, fregeFormulaToPForm, liftFormula, h1]; rfl
   | falsum => rfl
   | imp α β ih₁ ih₂ =>
       simp only [fregeFormulaToPForm, PForm.maxVarSucc, Nat.max_le] at h
@@ -2684,6 +2647,177 @@ private def findHypOrig {n : Nat} :
         match findHypOrig rest φ hrest with
         | ⟨ψ', hm, hf⟩ => ⟨ψ', List.mem_cons_of_mem _ hm, hf⟩
 
+private def pefToEFPushOne {n m : Nat} {hyps : List (FregeFormula n)}
+    {extDefs : List (FregeFormula (n + m))} (b : EFBuilder hyps extDefs)
+    (st : EFStep n m) (hst : st.isValid hyps extDefs b.lines = true)
+    (tgt : FregeFormula (n + m)) (hform : st.formula extDefs b.lines = tgt) :
+    { b' : EFBuilder hyps extDefs //
+      b.lines.length < b'.lines.length ∧
+      b'.lines.length ≤ b.lines.length + (cfSmallSchemaMax + 4) ∧
+      (∀ i φ, b.HasLine i φ → b'.HasLine i φ) ∧
+      b'.HasLine (b'.lines.length - 1) tgt } :=
+  let b1 := b.push st hst
+  ⟨b1, efB_push_lines_lt b st hst,
+    by rw [efB_push_lines_eq b st hst]; exact Nat.add_le_add_left (by decide) _,
+    fun _ _ hi => b.hasLine_push_old st hst hi,
+    by have h := efB_hasLine_push_last b st hst; rw [hform] at h; exact h⟩
+
+private def pefToEFReplayStep {n base : Nat} (hyps : List (FregeFormula n)) (defs : List PForm)
+    (hHypsLt : ∀ h ∈ hyps.map fregeFormulaToPForm, h.maxVarSucc ≤ base)
+    (s : GenFregeStep pformLang) (prev : List PForm)
+    (hs : s.isValid (pefExtHyps base defs ++ hyps.map fregeFormulaToPForm) stdPFormRules prev = true)
+    (b : EFBuilder hyps (defs.map (pformMapToFrege n base defs.length)))
+    (idxMap : Nat → Nat)
+    (hMap : ∀ k < prev.length, b.HasLine (idxMap k) (pformMapToFrege n base defs.length (prev.getD k PForm.bot))) :
+    { b' : EFBuilder hyps (defs.map (pformMapToFrege n base defs.length)) //
+      b.lines.length < b'.lines.length ∧
+      b'.lines.length ≤ b.lines.length + (cfSmallSchemaMax + 4) ∧
+      (∀ i φ, b.HasLine i φ → b'.HasLine i φ) ∧
+      b'.HasLine (b'.lines.length - 1)
+        (pformMapToFrege n base defs.length (toPForm (s.formula stdPFormRules))) } := by
+  let extDefs := defs.map (pformMapToFrege n base defs.length)
+  cases s with
+  | hyp φ =>
+      let φ' : PForm := φ
+      have hmem : φ' ∈ pefExtHyps base defs ++ hyps.map fregeFormulaToPForm := by
+        dsimp only [GenFregeStep.isValid] at hs; exact of_decide_eq_true hs
+      if hExt : φ' ∈ pefExtHyps base defs then
+        match findExtHypIdx base defs φ' hExt with
+        | ⟨(j, Dj), hjSpec⟩ =>
+          have hjlt : j < defs.length := let ⟨h, _, _⟩ := hjSpec; h
+          have hvF : (EFStep.extFwd j : EFStep n defs.length).isValid hyps extDefs b.lines = true := by
+            simp only [EFStep.isValid, Bool.and_eq_true, decide_eq_true_eq, extDefs, List.length_map,
+              hjlt, and_self]
+          let b1 := b.push (.extFwd j) hvF
+          have hvB : (EFStep.extBwd j : EFStep n defs.length).isValid hyps extDefs b1.lines = true := by
+            simp only [EFStep.isValid, Bool.and_eq_true, decide_eq_true_eq, extDefs, List.length_map,
+              hjlt, and_self]
+          let b2 := b1.push (.extBwd j) hvB
+          let V : FregeFormula (n + defs.length) := .var ⟨n + j, Nat.add_lt_add_left hjlt n⟩
+          let D : FregeFormula (n + defs.length) := extDefs.getD j .falsum
+          have hL1 : b2.HasLine (b1.lines.length - 1) (V.imp D) := by
+            have h := b1.hasLine_push_old (.extBwd j) hvB (efB_hasLine_push_last b (.extFwd j) hvF)
+            simp only [EFStep.formula, hjlt, ↓reduceDIte] at h; exact h
+          have hL2 : b2.HasLine (b2.lines.length - 1) (D.imp V) := by
+            have h := efB_hasLine_push_last b1 (.extBwd j) hvB
+            simp only [EFStep.formula, hjlt, ↓reduceDIte] at h; exact h
+          let σ : Nat → FregeFormula (n + defs.length) := fun v => if v = 0 then V.imp D else D.imp V
+          match efBPushFDeriv b2 σ cfAndIntroDeriv with
+          | ⟨b3, hlt3, hup3, hold3, hL3⟩ =>
+            have hL1' := hold3 _ _ hL1; have hL2' := hold3 _ _ hL2
+            have hvM1 : (EFStep.mp (b1.lines.length - 1) (b3.lines.length - 1)).isValid
+                hyps extDefs b3.lines = true := by
+              simp only [EFStep.isValid, Bool.and_eq_true, decide_eq_true_eq, hL1'.1, hL3.1,
+                hL3.2, hL1'.2, pformSubstFrege, σ, ↓reduceIte, PForm.and, PForm.neg, and_self]
+            let b4 := b3.push (.mp (b1.lines.length - 1) (b3.lines.length - 1)) hvM1
+            have hL4 : b4.HasLine (b4.lines.length - 1) ((D.imp V).imp (fregeIff V D)) := by
+              have h := efB_hasLine_push_last b3 (.mp (b1.lines.length - 1) (b3.lines.length - 1)) hvM1
+              simp only [EFStep.formula, hL3.2, pformSubstFrege, σ, ↓reduceIte, PForm.and, PForm.neg] at h
+              exact h
+            have hL2'' : b4.HasLine (b2.lines.length - 1) (D.imp V) := b3.hasLine_push_old _ hvM1 hL2'
+            have hvM2 : (EFStep.mp (b2.lines.length - 1) (b4.lines.length - 1)).isValid
+                hyps extDefs b4.lines = true := by
+              simp only [EFStep.isValid, Bool.and_eq_true, decide_eq_true_eq, hL2''.1, hL4.1,
+                hL4.2, hL2''.2, and_self]
+            let b5 := b4.push (.mp (b2.lines.length - 1) (b4.lines.length - 1)) hvM2
+            have hGoalEq : fregeIff V D = pformMapToFrege n base defs.length φ' := by
+              rcases hjSpec with ⟨hjlt', hDj, hφ⟩
+              dsimp only at hjlt' hDj hφ; rw [hφ]
+              have hV : pformMapToFrege n base defs.length (PForm.var (base + j)) = V := by
+                dsimp only [pformMapToFrege]
+                have h1 : ¬ (base + j < base ∧ base + j < n) :=
+                  fun hc => Nat.not_lt_of_ge (Nat.le_add_right base j) hc.1
+                have h2 : base ≤ base + j ∧ base + j < base + defs.length :=
+                  ⟨Nat.le_add_right _ _, Nat.add_lt_add_left hjlt' base⟩
+                simp only [h1, h2, ↓reduceDIte, Nat.add_sub_cancel_left]; rfl
+              have hD : pformMapToFrege n base defs.length Dj = D := by
+                have hmlt : j < (defs.map (pformMapToFrege n base defs.length)).length := by
+                  rw [List.length_map]; exact hjlt'
+                simp only [D, extDefs, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hmlt,
+                  Option.getD_some, List.getElem_map, hDj]
+              have hImpM : ∀ a b, pformMapToFrege n base defs.length (a.imp b) =
+                  (pformMapToFrege n base defs.length a).imp (pformMapToFrege n base defs.length b) :=
+                fun _ _ => rfl
+              have hBotM : pformMapToFrege n base defs.length PForm.bot = .falsum := rfl
+              simp only [PForm.iff, PForm.and, PForm.neg, hImpM, hBotM, hV, hD,
+                fregeIff, fregeAnd, FregeFormula.neg]
+            have hlt1 := efB_push_lines_lt b (.extFwd j) hvF
+            have hlt2 := efB_push_lines_lt b1 (.extBwd j) hvB
+            have hlt4 := efB_push_lines_lt b3 (.mp (b1.lines.length - 1) (b3.lines.length - 1)) hvM1
+            have hlt5 := efB_push_lines_lt b4 (.mp (b2.lines.length - 1) (b4.lines.length - 1)) hvM2
+            exact ⟨b5, Nat.lt_trans hlt1 (Nat.lt_trans hlt2 (Nat.lt_trans hlt3 (Nat.lt_trans hlt4 hlt5))),
+              by
+                have h5 : b5.lines.length = b4.lines.length + 1 :=
+                  efB_push_lines_eq b4 (.mp (b2.lines.length - 1) (b4.lines.length - 1)) hvM2
+                have h4 : b4.lines.length = b3.lines.length + 1 :=
+                  efB_push_lines_eq b3 (.mp (b1.lines.length - 1) (b3.lines.length - 1)) hvM1
+                have h1 : b1.lines.length = b.lines.length + 1 := efB_push_lines_eq b (.extFwd j) hvF
+                have h2 : b2.lines.length = b1.lines.length + 1 := efB_push_lines_eq b1 (.extBwd j) hvB
+                have hT := cfAndIntro_le
+                omega,
+              fun _ _ hi => b4.hasLine_push_old _ hvM2 (b3.hasLine_push_old _ hvM1
+                (hold3 _ _ (b1.hasLine_push_old _ hvB (b.hasLine_push_old _ hvF hi)))),
+              by
+                have h := efB_hasLine_push_last b4 (.mp (b2.lines.length - 1) (b4.lines.length - 1)) hvM2
+                simp only [EFStep.formula, hL4.2] at h
+                change b5.HasLine (b5.lines.length - 1) (pformMapToFrege n base defs.length φ')
+                rw [← hGoalEq]; exact h⟩
+      else
+        have hH : φ' ∈ hyps.map fregeFormulaToPForm := (List.mem_append.mp hmem).resolve_left hExt
+        match findHypOrig hyps φ' hH with
+        | ⟨ψ, hψm, hψf⟩ =>
+          have hvH : (EFStep.hyp ψ : EFStep n defs.length).isValid hyps extDefs b.lines = true :=
+            decide_eq_true hψm
+          have hEq : liftFormula defs.length ψ = pformMapToFrege n base defs.length φ' := by
+            rw [← hψf]; exact (pformMapToFrege_frege ψ (hψf.symm ▸ hHypsLt φ' hH)).symm
+          exact pefToEFPushOne b (.hyp ψ) hvH _ (by simp only [EFStep.formula, hEq]; rfl)
+  | rule idx prems σ =>
+      dsimp only [GenFregeStep.isValid] at hs
+      match idx with
+      | 0 =>
+          exact pefToEFPushOne b (.axK (pformMapToFrege n base defs.length (σ 0))
+            (pformMapToFrege n base defs.length (σ 1))) rfl _
+            (by rw [← stdRule0 prems σ]; rfl)
+      | 1 =>
+          exact pefToEFPushOne b (.axS (pformMapToFrege n base defs.length (σ 0))
+            (pformMapToFrege n base defs.length (σ 1))
+            (pformMapToFrege n base defs.length (σ 2))) rfl _
+            (by rw [← stdRule1 prems σ]; rfl)
+      | 2 =>
+          exact pefToEFPushOne b (.axDN (pformMapToFrege n base defs.length (σ 0))) rfl _
+            (by rw [← stdRule2 prems σ]; rfl)
+      | 3 =>
+          have h3lt : 3 < stdPFormRules.length := by decide
+          match prems with
+          | [p0, p1] =>
+              simp only [h3lt, ↓reduceDIte] at hs
+              simp only [stdPFormRules, List.length_cons, List.length_nil,
+                List.getElem_cons_succ, List.getElem_cons_zero,
+                List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil,
+                Bool.and_true, Bool.and_eq_true, decide_eq_true_eq, pformLang, PForm.subst] at hs
+              have hm0 := hMap p0 (of_decide_eq_true hs.2.1.1)
+              have hm1 := hMap p1 (of_decide_eq_true hs.2.2.1)
+              have hEq0 : prev.getD p0 PForm.bot = (σ 0 : PForm).imp (σ 1) :=
+                of_decide_eq_true (p := prev.getD p0 PForm.bot = (σ 0 : PForm).imp (σ 1)) hs.2.1.2
+              have hEq1 : prev.getD p1 PForm.bot = toPForm (σ 0) :=
+                of_decide_eq_true (p := prev.getD p1 PForm.bot = toPForm (σ 0)) hs.2.2.2
+              rw [hEq0] at hm0; rw [hEq1] at hm1
+              have hvM : (EFStep.mp (idxMap p1) (idxMap p0) : EFStep n defs.length).isValid
+                  hyps extDefs b.lines = true := by
+                simp only [EFStep.isValid, Bool.and_eq_true, decide_eq_true_eq, hm1.1, hm0.1,
+                  hm0.2, hm1.2, pformMapToFrege, toPForm, and_self]
+              exact pefToEFPushOne b (.mp (idxMap p1) (idxMap p0)) hvM _
+                (by simp only [EFStep.formula, hm0.2, pformMapToFrege, ← stdRule3 p0 p1 σ])
+          | [] | [_] | _ :: _ :: _ :: _ =>
+              simp only [h3lt, ↓reduceDIte] at hs
+              simp only [stdPFormRules, List.length_cons, List.length_nil,
+                List.getElem_cons_succ, List.getElem_cons_zero, Bool.and_eq_true] at hs
+              exact False.elim (by cases hs.1)
+      | m + 4 =>
+          have hnot : ¬ (m + 4 < stdPFormRules.length) := by
+            simp only [stdPFormRules, List.length_cons, List.length_nil]; omega
+          simp only [hnot, ↓reduceDIte] at hs; cases hs
+
 private def pefToEFReplayLoop {n base : Nat} (hyps : List (FregeFormula n)) (defs : List PForm)
     (hHypsLt : ∀ h ∈ hyps.map fregeFormulaToPForm, h.maxVarSucc ≤ base)
     (ss : List (GenFregeStep pformLang)) :
@@ -2710,267 +2844,23 @@ private def pefToEFReplayLoop {n base : Nat} (hyps : List (FregeFormula n)) (def
           genFregeStepsValid (pefExtHyps base defs ++ hyps.map fregeFormulaToPForm) stdPFormRules
             (prev ++ [sf]) ss = true :=
         (Bool.and_eq_true _ _).mp hval
-      let extDefs := defs.map (pformMapToFrege n base defs.length)
-      let stepRes : { b' : EFBuilder hyps extDefs //
-          b.lines.length < b'.lines.length ∧
-          b'.lines.length ≤ b.lines.length + (cfSmallSchemaMax + 4) ∧
-          (∀ i φ, b.HasLine i φ → b'.HasLine i φ) ∧
-          b'.HasLine (b'.lines.length - 1)
-            (pformMapToFrege n base defs.length (toPForm (s.formula stdPFormRules))) } := by
-        cases s with
-        | hyp φ =>
-            let φ' : PForm := φ
-            have hmem : φ' ∈ pefExtHyps base defs ++ hyps.map fregeFormulaToPForm := by
-              have h := hv0.1; dsimp only [GenFregeStep.isValid] at h; exact of_decide_eq_true h
-            if hExt : φ' ∈ pefExtHyps base defs then
-              match findExtHypIdx base defs φ' hExt with
-              | ⟨(j, Dj), hjSpec⟩ =>
-                have hjlt : j < defs.length := let ⟨h, _, _⟩ := hjSpec; h
-                have hvF : (EFStep.extFwd j : EFStep n defs.length).isValid hyps extDefs b.lines = true := by
-                  simp only [EFStep.isValid, Bool.and_eq_true, decide_eq_true_eq, extDefs, List.length_map,
-                    hjlt, and_self]
-                let b1 := b.push (.extFwd j) hvF
-                have hvB : (EFStep.extBwd j : EFStep n defs.length).isValid hyps extDefs b1.lines = true := by
-                  simp only [EFStep.isValid, Bool.and_eq_true, decide_eq_true_eq, extDefs, List.length_map,
-                    hjlt, and_self]
-                let b2 := b1.push (.extBwd j) hvB
-                let V : FregeFormula (n + defs.length) := .var ⟨n + j, Nat.add_lt_add_left hjlt n⟩
-                let D : FregeFormula (n + defs.length) := extDefs.getD j .falsum
-                have hL1 : b2.HasLine (b1.lines.length - 1) (V.imp D) := by
-                  have h := b1.hasLine_push_old (.extBwd j) hvB
-                    (efB_hasLine_push_last b (.extFwd j) hvF)
-                  simp only [EFStep.formula, hjlt, ↓reduceDIte] at h; exact h
-                have hL2 : b2.HasLine (b2.lines.length - 1) (D.imp V) := by
-                  have h := efB_hasLine_push_last b1 (.extBwd j) hvB
-                  simp only [EFStep.formula, hjlt, ↓reduceDIte] at h; exact h
-                let σ : Nat → FregeFormula (n + defs.length) := fun v => if v = 0 then V.imp D else D.imp V
-                match efBPushFDeriv b2 σ cfAndIntroDeriv with
-                | ⟨b3, hlt3, hup3, hold3, hL3⟩ =>
-                  have hL1' := hold3 _ _ hL1; have hL2' := hold3 _ _ hL2
-                  have hvM1 : (EFStep.mp (b1.lines.length - 1) (b3.lines.length - 1)).isValid
-                      hyps extDefs b3.lines = true := by
-                    simp only [EFStep.isValid, Bool.and_eq_true, decide_eq_true_eq, hL1'.1, hL3.1,
-                      hL3.2, hL1'.2, pformSubstFrege, σ, ↓reduceIte, PForm.and, PForm.neg, and_self]
-                  let b4 := b3.push (.mp (b1.lines.length - 1) (b3.lines.length - 1)) hvM1
-                  have hL4 : b4.HasLine (b4.lines.length - 1) ((D.imp V).imp (fregeIff V D)) := by
-                    have h := efB_hasLine_push_last b3 (.mp (b1.lines.length - 1) (b3.lines.length - 1)) hvM1
-                    simp only [EFStep.formula, hL3.2, pformSubstFrege, σ, ↓reduceIte,
-                      PForm.and, PForm.neg, fregeIff, fregeAnd, FregeFormula.neg] at h
-                    exact h
-                  have hL2'' : b4.HasLine (b2.lines.length - 1) (D.imp V) :=
-                    b3.hasLine_push_old _ hvM1 hL2'
-                  have hvM2 : (EFStep.mp (b2.lines.length - 1) (b4.lines.length - 1)).isValid
-                      hyps extDefs b4.lines = true := by
-                    simp only [EFStep.isValid, Bool.and_eq_true, decide_eq_true_eq, hL2''.1, hL4.1,
-                      hL4.2, hL2''.2, and_self]
-                  let b5 := b4.push (.mp (b2.lines.length - 1) (b4.lines.length - 1)) hvM2
-                  have hGoalEq : fregeIff V D = pformMapToFrege n base defs.length φ' := by
-                    rcases hjSpec with ⟨hjlt', hDj, hφ⟩
-                    dsimp only at hjlt' hDj hφ
-                    rw [hφ]
-                    have hV : pformMapToFrege n base defs.length (PForm.var (base + j)) = V := by
-                      dsimp only [pformMapToFrege]
-                      have h1 : ¬ (base + j < base ∧ base + j < n) :=
-                        fun hc => Nat.not_lt_of_ge (Nat.le_add_right base j) hc.1
-                      have h2 : base ≤ base + j ∧ base + j < base + defs.length :=
-                        ⟨Nat.le_add_right _ _, Nat.add_lt_add_left hjlt' base⟩
-                      simp only [h1, h2, ↓reduceDIte, Nat.add_sub_cancel_left]; rfl
-                    have hD : pformMapToFrege n base defs.length Dj = D := by
-                      have hmlt : j < (defs.map (pformMapToFrege n base defs.length)).length := by
-                        rw [List.length_map]; exact hjlt'
-                      simp only [D, extDefs, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hmlt,
-                        Option.getD_some, List.getElem_map, hDj]
-                    have hImpM : ∀ a b, pformMapToFrege n base defs.length (a.imp b) =
-                        (pformMapToFrege n base defs.length a).imp
-                          (pformMapToFrege n base defs.length b) := fun _ _ => rfl
-                    have hBotM : pformMapToFrege n base defs.length PForm.bot = .falsum := rfl
-                    simp only [PForm.iff, PForm.and, PForm.neg, hImpM, hBotM, hV, hD,
-                      fregeIff, fregeAnd, FregeFormula.neg]
-                  have hlt1 : b.lines.length < b1.lines.length := by
-                    change b.lines.length < (b.lines ++ [_]).length
-                    rw [List.length_append, List.length_singleton]; exact Nat.lt_succ_self _
-                  have hlt2 : b1.lines.length < b2.lines.length := by
-                    change b1.lines.length < (b1.lines ++ [_]).length
-                    rw [List.length_append, List.length_singleton]; exact Nat.lt_succ_self _
-                  have hlt4 : b3.lines.length < b4.lines.length := by
-                    change b3.lines.length < (b3.lines ++ [_]).length
-                    rw [List.length_append, List.length_singleton]; exact Nat.lt_succ_self _
-                  have hlt5 : b4.lines.length < b5.lines.length := by
-                    change b4.lines.length < (b4.lines ++ [_]).length
-                    rw [List.length_append, List.length_singleton]; exact Nat.lt_succ_self _
-                  exact ⟨b5,
-                    Nat.lt_trans hlt1 (Nat.lt_trans hlt2 (Nat.lt_trans hlt3 (Nat.lt_trans hlt4 hlt5))),
-                    by
-                      have h5 : b5.lines.length = b4.lines.length + 1 := by
-                        change (b4.lines ++ [_]).length = b4.lines.length + 1
-                        rw [List.length_append, List.length_singleton]
-                      have h4 : b4.lines.length = b3.lines.length + 1 := by
-                        change (b3.lines ++ [_]).length = b3.lines.length + 1
-                        rw [List.length_append, List.length_singleton]
-                      have h12 : b2.lines.length = b.lines.length + 2 := by
-                        change ((b.lines ++ [_]) ++ [_]).length = b.lines.length + 2
-                        simp only [List.length_append, List.length_singleton]
-                      have hT := cfAndIntro_le
-                      have h3' : b3.lines.length ≤ b.lines.length + (cfSmallSchemaMax + 2) := by
-                        rw [h12] at hup3; omega
-                      omega,
-                    fun _ _ hi => b4.hasLine_push_old _ hvM2 (b3.hasLine_push_old _ hvM1
-                      (hold3 _ _ (b1.hasLine_push_old _ hvB (b.hasLine_push_old _ hvF hi)))),
-                    by
-                      have h := efB_hasLine_push_last b4 (.mp (b2.lines.length - 1) (b4.lines.length - 1)) hvM2
-                      simp only [EFStep.formula, hL4.2] at h
-                      change b5.HasLine (b5.lines.length - 1) (pformMapToFrege n base defs.length φ')
-                      rw [← hGoalEq]; exact h⟩
-            else
-              have hH : φ' ∈ hyps.map fregeFormulaToPForm := (List.mem_append.mp hmem).resolve_left hExt
-              match findHypOrig hyps φ' hH with
-              | ⟨ψ, hψm, hψf⟩ =>
-                have hvH : (EFStep.hyp ψ : EFStep n defs.length).isValid hyps extDefs b.lines = true :=
-                  decide_eq_true hψm
-                let b1 := b.push (.hyp ψ) hvH
-                have hEq : liftFormula defs.length ψ = pformMapToFrege n base defs.length φ' := by
-                  rw [← hψf]
-                  exact (pformMapToFrege_frege ψ (hψf.symm ▸ hHypsLt φ' hH)).symm
-                exact ⟨b1, efB_push_lines_lt b _ hvH,
-                  by rw [efB_push_lines_eq b _ hvH]; exact Nat.add_le_add_left (by decide) _,
-                  fun _ _ hi => b.hasLine_push_old _ hvH hi,
-                  by have h := efB_hasLine_push_last b (.hyp ψ) hvH
-                     simp only [EFStep.formula] at h
-                     change b1.HasLine (b1.lines.length - 1) (pformMapToFrege n base defs.length φ')
-                     rw [← hEq]; exact h⟩
-        | rule idx prems σ =>
-            dsimp only [GenFregeStep.isValid] at hv0
-            match idx with
-            | 0 =>
-                have h0lt : 0 < stdPFormRules.length := by decide
-                have hsf : toPForm ((GenFregeStep.rule 0 prems σ).formula stdPFormRules) =
-                    (σ 0 : PForm).imp ((σ 1 : PForm).imp (σ 0)) := by
-                  dsimp only [toPForm, GenFregeStep.formula]; simp only [h0lt, ↓reduceDIte]; rfl
-                let b1 := b.push (.axK (pformMapToFrege n base defs.length (σ 0))
-                  (pformMapToFrege n base defs.length (σ 1))) rfl
-                exact ⟨b1, efB_push_lines_lt b _ rfl,
-                  by rw [efB_push_lines_eq b _ rfl]; exact Nat.add_le_add_left (by decide) _,
-                  fun _ _ hi => b.hasLine_push_old _ rfl hi,
-                  by change b1.HasLine (b1.lines.length - 1)
-                       (pformMapToFrege n base defs.length
-                         (toPForm ((GenFregeStep.rule 0 prems σ).formula stdPFormRules)))
-                     rw [hsf]; exact efB_hasLine_push_last b _ rfl⟩
-            | 1 =>
-                have h1lt : 1 < stdPFormRules.length := by decide
-                have hsf : toPForm ((GenFregeStep.rule 1 prems σ).formula stdPFormRules) =
-                    ((σ 0 : PForm).imp ((σ 1 : PForm).imp (σ 2))).imp
-                      (((σ 0 : PForm).imp (σ 1)).imp ((σ 0 : PForm).imp (σ 2))) := by
-                  dsimp only [toPForm, GenFregeStep.formula]; simp only [h1lt, ↓reduceDIte]; rfl
-                let b1 := b.push (.axS (pformMapToFrege n base defs.length (σ 0))
-                  (pformMapToFrege n base defs.length (σ 1))
-                  (pformMapToFrege n base defs.length (σ 2))) rfl
-                exact ⟨b1, efB_push_lines_lt b _ rfl,
-                  by rw [efB_push_lines_eq b _ rfl]; exact Nat.add_le_add_left (by decide) _,
-                  fun _ _ hi => b.hasLine_push_old _ rfl hi,
-                  by change b1.HasLine (b1.lines.length - 1)
-                       (pformMapToFrege n base defs.length
-                         (toPForm ((GenFregeStep.rule 1 prems σ).formula stdPFormRules)))
-                     rw [hsf]; exact efB_hasLine_push_last b _ rfl⟩
-            | 2 =>
-                have h2lt : 2 < stdPFormRules.length := by decide
-                have hsf : toPForm ((GenFregeStep.rule 2 prems σ).formula stdPFormRules) =
-                    (σ 0 : PForm).neg.neg.imp (σ 0) := by
-                  dsimp only [toPForm, GenFregeStep.formula]; simp only [h2lt, ↓reduceDIte]; rfl
-                let b1 := b.push (.axDN (pformMapToFrege n base defs.length (σ 0))) rfl
-                exact ⟨b1, efB_push_lines_lt b _ rfl,
-                  by rw [efB_push_lines_eq b _ rfl]; exact Nat.add_le_add_left (by decide) _,
-                  fun _ _ hi => b.hasLine_push_old _ rfl hi,
-                  by change b1.HasLine (b1.lines.length - 1)
-                       (pformMapToFrege n base defs.length
-                         (toPForm ((GenFregeStep.rule 2 prems σ).formula stdPFormRules)))
-                     rw [hsf]; exact efB_hasLine_push_last b _ rfl⟩
-            | 3 =>
-                have h3lt : 3 < stdPFormRules.length := by decide
-                match prems with
-                | [p0, p1] =>
-                    have h := hv0.1
-                    simp only [h3lt, ↓reduceDIte] at h
-                    simp only [stdPFormRules, List.length_cons, List.length_nil,
-                      List.getElem_cons_succ, List.getElem_cons_zero,
-                      List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil,
-                      Bool.and_true, Bool.and_eq_true, decide_eq_true_eq, pformLang, PForm.subst] at h
-                    have hm0 := hMap p0 (of_decide_eq_true h.2.1.1)
-                    have hm1 := hMap p1 (of_decide_eq_true h.2.2.1)
-                    have hEq0 : prev.getD p0 PForm.bot = (σ 0 : PForm).imp (σ 1) :=
-                      of_decide_eq_true (p := prev.getD p0 PForm.bot = (σ 0 : PForm).imp (σ 1)) h.2.1.2
-                    have hEq1 : prev.getD p1 PForm.bot = toPForm (σ 0) :=
-                      of_decide_eq_true (p := prev.getD p1 PForm.bot = toPForm (σ 0)) h.2.2.2
-                    rw [hEq0] at hm0
-                    rw [hEq1] at hm1
-                    have hvM : (EFStep.mp (idxMap p1) (idxMap p0) : EFStep n defs.length).isValid
-                        hyps extDefs b.lines = true := by
-                      simp only [EFStep.isValid, Bool.and_eq_true, decide_eq_true_eq, hm1.1, hm0.1,
-                        hm0.2, hm1.2, pformMapToFrege, toPForm, and_self]
-                    have hsf : toPForm ((GenFregeStep.rule 3 [p0, p1] σ).formula stdPFormRules) =
-                        (σ 1 : PForm) := by
-                      dsimp only [toPForm, GenFregeStep.formula]; simp only [h3lt, ↓reduceDIte]; rfl
-                    let b1 := b.push (.mp (idxMap p1) (idxMap p0)) hvM
-                    exact ⟨b1, efB_push_lines_lt b _ hvM,
-                      by rw [efB_push_lines_eq b _ hvM]; exact Nat.add_le_add_left (by decide) _,
-                      fun _ _ hi => b.hasLine_push_old _ hvM hi,
-                      by have hl := efB_hasLine_push_last b (.mp (idxMap p1) (idxMap p0)) hvM
-                         simp only [EFStep.formula, hm0.2, pformMapToFrege] at hl
-                         change b1.HasLine (b1.lines.length - 1)
-                           (pformMapToFrege n base defs.length
-                             (toPForm ((GenFregeStep.rule 3 [p0, p1] σ).formula stdPFormRules)))
-                         rw [hsf]; exact hl⟩
-                | [] | [_] | _ :: _ :: _ :: _ =>
-                    have h := hv0.1
-                    simp only [h3lt, ↓reduceDIte] at h
-                    simp only [stdPFormRules, List.length_cons, List.length_nil,
-                      List.getElem_cons_succ, List.getElem_cons_zero, Bool.and_eq_true,
-                      decide_eq_true_eq] at h
-                    exact False.elim (by cases h.1)
-            | m + 4 =>
-                have h := hv0.1
-                have hnot : ¬ (m + 4 < stdPFormRules.length) := by
-                  simp only [stdPFormRules, List.length_cons, List.length_nil]; omega
-                simp only [hnot, ↓reduceDIte] at h; cases h
-      let idx1 := stepRes.1.lines.length - 1
-      let idxMap1 : Nat → Nat := fun k => if k = prev.length then idx1 else idxMap k
-      have hMap1 : ∀ k < (prev ++ [sf]).length,
-          stepRes.1.HasLine (idxMap1 k)
-            (pformMapToFrege n base defs.length ((prev ++ [sf]).getD k PForm.bot)) :=
-        fun k hk => by
-          rw [List.length_append, List.length_singleton] at hk
-          dsimp only [idxMap1]
-          rcases Nat.lt_or_eq_of_le (Nat.le_of_lt_succ hk) with hlt | rfl
-          · have hne : k ≠ prev.length := Nat.ne_of_lt hlt
-            simp only [hne, ↓reduceIte, List.getD_eq_getElem?_getD, List.getElem?_append_left hlt]
-            rw [← List.getD_eq_getElem?_getD]
-            exact stepRes.2.2.2.1 _ _ (hMap k hlt)
-          · simp only [↓reduceIte, List.getD_eq_getElem?_getD,
-              List.getElem?_append_right (Nat.le_refl _), Nat.sub_self,
-              List.getElem?_cons_zero, Option.getD_some]
-            exact stepRes.2.2.2.2
-      match pefToEFReplayLoop hyps defs hHypsLt ss
-          (prev ++ [sf]) hv0.2 stepRes.1 idxMap1 hMap1 with
-      | ⟨(b2, idxMap2), hle2, hup2, hMap2, hNil2, hLast2⟩ =>
-        exact ⟨(b2, idxMap2), Nat.le_trans (Nat.le_of_lt stepRes.2.1) hle2,
-          cf_le_add2 stepRes.2.2.1 hup2 (by
-            rw [List.length_cons, Nat.succ_mul ss.length, Nat.add_comm]),
-          hMap2,
-          ⟨fun h => False.elim (List.cons_ne_nil _ _ h),
-           fun _ => by
-             cases ss with
-             | nil =>
-                 have heq := hNil2 rfl
-                 have hb : b2 = stepRes.1 := congrArg Prod.fst heq
-                 have him : idxMap2 = idxMap1 := congrArg Prod.snd heq
-                 subst hb; subst him
-                 simp only [List.length_cons, List.length_nil, Nat.zero_add, Nat.add_sub_cancel,
-                   idxMap1, ↓reduceIte]; rfl
-             | cons s' ss' =>
-                 have hidx : prev.length + (s :: s' :: ss').length - 1 =
-                     (prev ++ [sf]).length + (s' :: ss').length - 1 := by
-                   rw [List.length_append, List.length_singleton, List.length_cons, List.length_cons]
-                   omega
-                 rw [hidx]; exact hLast2 (List.cons_ne_nil _ _)⟩⟩
+      match pefToEFReplayStep hyps defs hHypsLt s prev hv0.1 b idxMap hMap with
+      | ⟨b1, hlt1, hup1, hold1, hlast1⟩ =>
+        let idx1 := b1.lines.length - 1
+        let idxMap1 : Nat → Nat := fun k => if k = prev.length then idx1 else idxMap k
+        have hMap1 : ∀ k < (prev ++ [sf]).length,
+            b1.HasLine (idxMap1 k)
+              (pformMapToFrege n base defs.length ((prev ++ [sf]).getD k PForm.bot)) :=
+          idxMap_step prev sf PForm.bot idx1 idxMap
+            (fun i φ => b1.HasLine i (pformMapToFrege n base defs.length φ))
+            (fun k hk => hold1 _ _ (hMap k hk)) hlast1
+        match pefToEFReplayLoop hyps defs hHypsLt ss (prev ++ [sf]) hv0.2 b1 idxMap1 hMap1 with
+        | ⟨(b2, idxMap2), hle2, hup2, hMap2, hNil2, hLast2⟩ =>
+          exact ⟨(b2, idxMap2), Nat.le_trans (Nat.le_of_lt hlt1) hle2,
+            cf_le_add2 hup1 hup2 (by rw [List.length_cons, Nat.succ_mul ss.length, Nat.add_comm]),
+            hMap2,
+            replayLoop_last prev sf b b1 b2 idxMap idxMap1 idxMap2 (fun x => x.lines.length)
+              (by simp only [idxMap1, idx1, ↓reduceIte]) hNil2 hLast2⟩
 termination_by structural ss
 
 /-- Constant linear factor for translating `PEFDeriv` back into `ExtendedFregeTFNPWitnessing.EFDeriv`. -/
