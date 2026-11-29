@@ -443,6 +443,9 @@ import PNP.StandardRoot
 import PNP.StatmanOrevkovNonelementarySpeedup
 import PNP.SymmetricAlternationKannan
 import PNP.T12PLSCore
+import PNP.TC0FregeCore
+import PNP.TC0FregeParitySim
+import PNP.TC0FregeSimulations
 import PNP.TFNPBoundedArithLattice
 import PNP.TFNPSubclassesCore
 import PNP.TFNPUniversalQ4

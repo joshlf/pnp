@@ -442,6 +442,9 @@ PNP.StandardRoot
 PNP.StatmanOrevkovNonelementarySpeedup
 PNP.SymmetricAlternationKannan
 PNP.T12PLSCore
+PNP.TC0FregeCore
+PNP.TC0FregeParitySim
+PNP.TC0FregeSimulations
 PNP.TFNPBoundedArithLattice
 PNP.TFNPSubclassesCore
 PNP.TFNPUniversalQ4
