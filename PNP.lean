@@ -164,6 +164,8 @@ import PNP.BussS12WitnessingCore
 import PNP.Certificates
 import PNP.Challenge
 import PNP.ChokepointFrontierSynthesis
+import PNP.ChvatalGomoryRankBounds
+import PNP.ChvatalGomoryRankCore
 import PNP.CircuitClosureCollapse
 import PNP.CircuitClosureOracle
 import PNP.ClassicalEmbedding
@@ -314,6 +316,8 @@ import PNP.MovingPacketTableFacts
 import PNP.MovingPacketTableMetadata
 import PNP.MovingPacketTerminal
 import PNP.MovingPacketWrites
+import PNP.MullerPichBoundedArithPhaseTransition
+import PNP.MullerPichProvableLBCore
 import PNP.NaturalProofsBarrier
 import PNP.NearMaxCircuitAndLinearBounds
 import PNP.NegativeCertificates

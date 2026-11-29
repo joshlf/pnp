@@ -208,6 +208,35 @@ private theorem xorList_false_local {α : Type} (xs : List α) :
   | nil => rfl
   | cons _ xs ih => rw [DAGResolutionWidthSize.xorList, Bool.false_xor, ih]
 
+private theorem xorList_append_local {α : Type} (f : α → Bool) (xs ys : List α) :
+    DAGResolutionWidthSize.xorList f (xs ++ ys) =
+      xor (DAGResolutionWidthSize.xorList f xs) (DAGResolutionWidthSize.xorList f ys) := by
+  induction xs with
+  | nil => simp [DAGResolutionWidthSize.xorList]
+  | cons x xs ih =>
+      simp only [List.cons_append, DAGResolutionWidthSize.xorList, ih]
+      cases f x <;> cases DAGResolutionWidthSize.xorList f xs <;>
+        cases DAGResolutionWidthSize.xorList f ys <;> rfl
+
+private theorem foldl_xor_eq_xorList_local {α : Type} (f : α → Bool) (l : List α) (init : Bool) :
+    l.foldl (fun acc x => xor acc (f x)) init = xor init (DAGResolutionWidthSize.xorList f l) := by
+  induction l generalizing init with
+  | nil => simp [DAGResolutionWidthSize.xorList]
+  | cons x xs ih =>
+      rw [List.foldl_cons, ih, DAGResolutionWidthSize.xorList]
+      cases init <;> cases f x <;> cases DAGResolutionWidthSize.xorList f xs <;> rfl
+
+private theorem add_one_mod2_eq (k : Nat) :
+    ((1 + k) % 2 == 1) = !(k % 2 == 1) := by
+  rcases Nat.mod_two_eq_zero_or_one k with h0 | h1
+  · rw [Nat.add_mod, h0]; rfl
+  · rw [Nat.add_mod, h1]; rfl
+
+private theorem diag_idx_lt_sq {m : Nat} (j₀ j : Fin m) : j₀.val * m + j.val < m * m := by
+  have h1 : j₀.val + 1 ≤ m := j₀.isLt
+  have h2 : j₀.val * m + m ≤ m * m := by rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right m h1
+  omega
+
 private theorem xorList_eq_paritySum {α : Type} [DecidableEq α] (a : α → Bool) (U : List α) :
     ∀ xs : List α, (∀ z ∈ xs, z ∈ U) →
       DAGResolutionWidthSize.xorList (fun v => if countEq xs v % 2 == 1 then a v else false)
@@ -228,16 +257,8 @@ private theorem xorList_eq_paritySum {α : Type} [DecidableEq α] (a : α → Bo
     · subst hv
       have hcnt : countEq (x :: ys) x = 1 + countEq ys x := by
         dsimp only [countEq]; rw [ite_true_local rfl]
-      rw [hcnt, decide_eq_true rfl, ite_true_local rfl]
-      rcases Nat.mod_two_eq_zero_or_one (countEq ys x) with h0 | h1
-      · have h1' : (1 + countEq ys x) % 2 = 1 := by omega
-        have hb0 : ((countEq ys x % 2 == 1) : Bool) = false := by rw [h0]; rfl
-        have hb1 : (((1 + countEq ys x) % 2 == 1) : Bool) = true := by rw [h1']; rfl
-        cases a x <;> rw [hb0, hb1] <;> rfl
-      · have h0' : (1 + countEq ys x) % 2 = 0 := by omega
-        have hb1 : ((countEq ys x % 2 == 1) : Bool) = true := by rw [h1]; rfl
-        have hb0 : (((1 + countEq ys x) % 2 == 1) : Bool) = false := by rw [h0']; rfl
-        cases a x <;> rw [hb1, hb0] <;> rfl
+      rw [hcnt, decide_eq_true rfl, ite_true_local rfl, add_one_mod2_eq]
+      cases a x <;> cases (countEq ys x % 2 == 1) <;> rfl
     · have hcnt : countEq (x :: ys) v = countEq ys v := by
         dsimp only [countEq]; rw [ite_false_local hv, Nat.zero_add]
       have hne2 : decide (v = x) = false := decide_eq_false (Ne.symm hv)
@@ -588,31 +609,19 @@ private theorem buildLinearXorChain_spec {m n : Nat} (M : F2Matrix m n) (b : Fin
         rw [decide_eq_true rfl, decide_eq_true rfl]; rfl
       have hlen2 : prev2.length = prev.length + 2 := by
         dsimp only [prev2, prev1]; simp
-      have hacc2_lt : prev.length + 1 < prev2.length := by omega
+      have hacc2_lt : prev.length + 1 < prev2.length := hlen2 ▸ Nat.lt_succ_self _
       have hget2_acc : prev2[prev.length + 1]? = some (.inr ⟨nextVars, nextRhs⟩) := by
         dsimp only [prev2, prev1]
-        rw [List.append_assoc, List.getElem?_append_right (by omega)]
-        have hsub : prev.length + 1 - prev.length = 1 := by omega
-        rw [hsub]; rfl
+        rw [List.append_assoc, List.getElem?_append_right (Nat.le_add_right _ 1),
+          Nat.add_sub_cancel_left]; rfl
       have heven2 : ∀ j : Fin n,
           countEq nextVars j % 2 = countEq ((pref ++ [i]).flatMap (rowSupport M)) j % 2 := fun j => by
         dsimp only [nextVars]
         rw [count_parityCancel_mod2_local, countEq_append_local, List.flatMap_append,
-          List.flatMap_singleton, countEq_append_local]
-        have hev := heven j; omega
+          List.flatMap_singleton, countEq_append_local, Nat.add_mod, heven j, ← Nat.add_mod]
       have hrhs2 : nextRhs = DAGResolutionWidthSize.xorList b (pref ++ [i]) := by
         dsimp only [nextRhs]
-        have hxa : ∀ (f : Fin m → Bool) (xs ys : List (Fin m)),
-            DAGResolutionWidthSize.xorList f (xs ++ ys) =
-              xor (DAGResolutionWidthSize.xorList f xs) (DAGResolutionWidthSize.xorList f ys) := by
-          intro f xs ys
-          induction xs with
-          | nil => simp [DAGResolutionWidthSize.xorList]
-          | cons x xs ihx =>
-              simp only [List.cons_append, DAGResolutionWidthSize.xorList, ihx]
-              cases f x <;> cases DAGResolutionWidthSize.xorList f xs <;>
-                cases DAGResolutionWidthSize.xorList f ys <;> rfl
-        rw [hrhs, hxa]
+        rw [hrhs, xorList_append_local]
         dsimp only [DAGResolutionWidthSize.xorList]; rw [Bool.xor_false]
       let rc := buildLinearXorChain M b (prev.length + 1) (prev.length + 2) nextVars nextRhs is
       have hrec := ih (pref ++ [i]) prev2 (prev.length + 1) nextVars nextRhs
@@ -623,8 +632,10 @@ private theorem buildLinearXorChain_spec {m n : Nat} (M : F2Matrix m n) (b : Fin
       refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
       · dsimp only [parityExtStepsValid]
         rw [Bool.and_eq_true, Bool.and_eq_true]; exact ⟨hsIntro_ok, hsAdd_ok, hval_r⟩
-      · rw [List.length_cons, List.length_cons, List.length_cons, hlen_r]; omega
-      · rw [List.length_cons, List.length_cons, hlen_r]; omega
+      · rw [List.length_cons, List.length_cons, List.length_cons, hlen_r, Nat.mul_succ, Nat.add_assoc]
+      · rw [List.length_cons, List.length_cons, hlen_r, Nat.add_assoc]
+        rw [Nat.add_assoc, Nat.add_comm 2, hlen_r] at hlt_r
+        exact hlt_r
       · have hget_r' : listGet?_local (prev ++ [sIntro.line] ++ [sAdd.line] ++ rc.1.map ParityExtendedStep.line)
             rc.2.2.2 = some (Sum.inr ⟨rc.2.1, rc.2.2.1⟩) := hget_r
         rw [List.append_assoc, List.append_assoc, List.singleton_append, List.singleton_append] at hget_r'
@@ -639,11 +650,11 @@ private theorem count_flatMap_rowSupport_even {m n : Nat} (M : F2Matrix m n) (u 
   dsimp only [f2Dot] at hj
   have hrel : ∀ (l : List (Fin m)),
       l.foldl (fun acc i => xor acc (u i && M i j)) false =
-        decide (countEq ((l.filter u).flatMap (rowSupport M)) j % 2 = 1) := by
+        (countEq ((l.filter u).flatMap (rowSupport M)) j % 2 == 1) := by
     intro l
     have hgo : ∀ (l : List (Fin m)) (init : Bool),
         l.foldl (fun acc i => xor acc (u i && M i j)) init =
-          xor init (decide (countEq ((l.filter u).flatMap (rowSupport M)) j % 2 = 1)) := by
+          xor init (countEq ((l.filter u).flatMap (rowSupport M)) j % 2 == 1) := by
       intro l
       induction l with
       | nil => intro init; simp [countEq]
@@ -658,13 +669,9 @@ private theorem count_flatMap_rowSupport_even {m n : Nat} (M : F2Matrix m n) (u 
                 countEq_rowSupport]
               cases hM : M i j
               · simp only [Bool.false_eq_true, ↓reduceIte, Nat.zero_add]
-                cases init <;> cases decide (countEq ((is.filter u).flatMap (rowSupport M)) j % 2 = 1) <;> rfl
-              · simp only [↓reduceIte]
-                rcases Nat.mod_two_eq_zero_or_one (countEq ((is.filter u).flatMap (rowSupport M)) j) with h0 | h1
-                · have h1' : (1 + countEq ((is.filter u).flatMap (rowSupport M)) j) % 2 = 1 := by omega
-                  rw [h0, h1']; cases init <;> rfl
-                · have h0' : (1 + countEq ((is.filter u).flatMap (rowSupport M)) j) % 2 = 0 := by omega
-                  rw [h1, h0']; cases init <;> rfl
+                cases init <;> cases (countEq ((is.filter u).flatMap (rowSupport M)) j % 2 == 1) <;> rfl
+              · simp only [↓reduceIte, add_one_mod2_eq]
+                cases init <;> cases (countEq ((is.filter u).flatMap (rowSupport M)) j % 2 == 1) <;> rfl
     simpa only [Bool.false_xor] using hgo l false
   rw [hrel] at hj
   have hmod := Nat.mod_two_eq_zero_or_one (countEq (((List.finRange m).filter u).flatMap (rowSupport M)) j)
@@ -879,7 +886,7 @@ on the first row where `v` is nonzero). -/
 theorem wrpFixedBCNF_unsat_and_resXor_refutation {m n : Nat} (hlt : n < m) (B : F2Matrix n m) :
     (wrpFixedBCNF B).Unsatisfiable ∧
     ∃ π : ParityExtendedResProof (wrpFixedBCNF B), π.size ≤ 2 * (m * m) + 1 := by
-  have hm_pos : 0 < m := by omega
+  have hm_pos : 0 < m := Nat.lt_of_le_of_lt (Nat.zero_le n) hlt
   obtain ⟨v, ⟨j₀, hj₀⟩, hBv⟩ := wrp_kernel_exists n m hlt B
   let M : F2Matrix (m * m) (m * n) := fun ij ik =>
     let i := ij.val / m
@@ -897,7 +904,7 @@ theorem wrpFixedBCNF_unsat_and_resXor_refutation {m n : Nat} (hlt : n < m) (B : 
     intro ik
     have hn_pos : 0 < n := by
       by_contra h0
-      have hn0 : n = 0 := by omega
+      have hn0 : n = 0 := Nat.eq_zero_of_not_pos h0
       subst hn0; have := ik.isLt; simp at this
     let k : Fin n := ⟨ik.val % n, Nat.mod_lt _ hn_pos⟩
     have hBvk : f2Dot (B k) v = false := hBv k
@@ -963,11 +970,8 @@ theorem wrpFixedBCNF_unsat_and_resXor_refutation {m n : Nat} (hlt : n < m) (B : 
           have hmem_L : j ∈ ((List.finRange (m * m)).filter (fun ij => decide (ij.val / m = j₀.val))).map
               (fun ij => (⟨ij.val % m, Nat.mod_lt _ hm_pos⟩ : Fin m)) := by
             rw [List.mem_map]
-            have hlt_ij : j₀.val * m + j.val < m * m := by
-              have h1 : j₀.val + 1 ≤ m := j₀.isLt
-              have h2 : j₀.val * m + m ≤ m * m := by rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right m h1
-              omega
-            refine ⟨⟨j₀.val * m + j.val, hlt_ij⟩, List.mem_filter.mpr ⟨List.mem_finRange _, ?_⟩, ?_⟩
+            refine ⟨⟨j₀.val * m + j.val, diag_idx_lt_sq j₀ j⟩,
+              List.mem_filter.mpr ⟨List.mem_finRange _, ?_⟩, ?_⟩
             · rw [decide_eq_true_eq]; dsimp only
               rw [Nat.mul_comm j₀.val m, Nat.mul_add_div hm_pos,
                 Nat.div_eq_of_lt j.isLt, Nat.add_zero]
@@ -1012,17 +1016,7 @@ theorem wrpFixedBCNF_unsat_and_resXor_refutation {m n : Nat} (hlt : n < m) (B : 
           exact hxMap (List.finRange (m * m))
         have hR1 : DAGResolutionWidthSize.xorList f (List.finRange m) =
             (List.finRange m).foldl (fun acc j => xor acc (f j)) false := by
-          clear hperm hxor hL1
-          have hgo : ∀ (l : List (Fin m)) (init : Bool),
-              l.foldl (fun acc j => xor acc (f j)) init =
-                xor init (DAGResolutionWidthSize.xorList f l) := by
-            intro l
-            induction l with
-            | nil => intro init; simp [DAGResolutionWidthSize.xorList]
-            | cons x xs ih =>
-                intro init; rw [List.foldl_cons, ih, DAGResolutionWidthSize.xorList]
-                cases init <;> cases f x <;> cases DAGResolutionWidthSize.xorList f xs <;> rfl
-          simpa only [Bool.false_xor] using (hgo (List.finRange m) false).symm
+          rw [foldl_xor_eq_xorList_local, Bool.false_xor]
         rw [← hL1, ← hR1, hxor]
       rw [hsum]
       exact hBvk
@@ -1056,10 +1050,7 @@ theorem wrpFixedBCNF_unsat_and_resXor_refutation {m n : Nat} (hlt : n < m) (B : 
           rw [Nat.mul_comm j₀.val m, Nat.mul_add_div hm_pos, Nat.div_eq_of_lt j₀.isLt, Nat.add_zero] at h1
           exact h1
         rw [ite_false_local hdiv, ite_false_local hne, Bool.false_and]
-    have hlt_diag : j₀.val * m + j₀.val < m * m := by
-      have h1 : j₀.val + 1 ≤ m := j₀.isLt
-      have h2 : j₀.val * m + m ≤ m * m := by rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right m h1
-      omega
+    have hlt_diag : j₀.val * m + j₀.val < m * m := diag_idx_lt_sq j₀ j₀
     have hgo : ∀ (l : List (Fin (m * m))), l.Nodup →
         l.foldl (fun acc ij => xor acc (u ij && b ij)) false =
           if (⟨j₀.val * m + j₀.val, hlt_diag⟩ : Fin (m * m)) ∈ l then v j₀ else false := by
@@ -1847,18 +1838,21 @@ private theorem compileClauseToOracle_wf {n : Nat} :
       0 < r.1.length ∧ r.2 < base + r.1.length ∧
       ∀ k (hk : k < r.1.length), (r.1[k]'hk).valid n (base + k) = true
   | base, [], _ => by
-      refine ⟨Nat.zero_lt_one, by simp [compileClauseToOracle], fun k hk => ?_⟩
+      refine ⟨Nat.zero_lt_one, by simp only [compileClauseToOracle, List.length_singleton, Nat.lt_add_one],
+        fun k hk => ?_⟩
       simp only [compileClauseToOracle, List.length_singleton] at hk
-      have hk0 : k = 0 := by omega
+      have hk0 : k = 0 := Nat.lt_one_iff.mp hk
       subst hk0; rfl
   | base, l :: ls, hnb => by
       have ih := compileClauseToOracle_wf base ls hnb
       dsimp only [compileClauseToOracle]
-      refine ⟨by simp, by simp; omega, fun k hk => ?_⟩
+      refine ⟨(by simp only [List.length_append, List.length_cons]; exact Nat.add_pos_right _ (Nat.succ_pos _)),
+        (by simp only [List.length_append, List.length_cons, List.length_nil, Nat.add_assoc]
+            exact Nat.add_lt_add_left (by decide : 4 < 5) _), fun k hk => ?_⟩
       rw [List.length_append] at hk
       by_cases hk0 : k < (compileClauseToOracle base ls).1.length
       · rw [List.getElem_append_left hk0]; exact ih.2.2 k hk0
-      · have hle_k : (compileClauseToOracle base ls).1.length ≤ k := by omega
+      · have hle_k : (compileClauseToOracle base ls).1.length ≤ k := Nat.le_of_not_lt hk0
         rw [List.getElem_append_right hle_k]
         have hd : k - (compileClauseToOracle base ls).1.length = 0 ∨
             k - (compileClauseToOracle base ls).1.length = 1 ∨
@@ -1866,19 +1860,25 @@ private theorem compileClauseToOracle_wf {n : Nat} :
             k - (compileClauseToOracle base ls).1.length = 3 ∨
             k - (compileClauseToOracle base ls).1.length = 4 := by
           simp only [List.length_cons, List.length_nil] at hk; omega
+        have hk_eq : base + k = base + (compileClauseToOracle base ls).1.length +
+            (k - (compileClauseToOracle base ls).1.length) := by
+          rw [Nat.add_assoc, Nat.add_sub_of_le hle_k]
+        rw [hk_eq]
+        have hbl : n ≤ base + (compileClauseToOracle base ls).1.length :=
+          Nat.le_trans hnb (Nat.le_add_right _ _)
         rcases hd with h0 | h1 | h2 | h3 | h4
         · simp only [h0, List.getElem_cons_zero]
           cases l.sign <;> dsimp only [OracleCircuit.Gate.valid]
-          · exact decide_eq_true (by omega)
+          · exact decide_eq_true (Nat.lt_of_lt_of_le l.var.isLt hbl)
           · exact decide_eq_true l.var.isLt
         · simp only [h1, List.getElem_cons_succ, List.getElem_cons_zero, OracleCircuit.Gate.valid]
-          exact decide_eq_true (by omega)
+          exact decide_eq_true (Nat.lt_succ_self _)
         · simp only [h2, List.getElem_cons_succ, List.getElem_cons_zero, OracleCircuit.Gate.valid]
-          exact decide_eq_true (Nat.lt_trans ih.2.1 (by omega))
+          exact decide_eq_true (Nat.lt_trans ih.2.1 (Nat.lt_add_of_pos_right Nat.zero_lt_two))
         · simp only [h3, List.getElem_cons_succ, List.getElem_cons_zero, OracleCircuit.Gate.valid]
-          exact decide_eq_true ⟨by omega, by omega⟩
+          exact decide_eq_true ⟨Nat.add_lt_add_left (by decide : 1 < 3) _, Nat.lt_succ_self _⟩
         · simp only [h4, List.getElem_cons_succ, List.getElem_cons_zero, OracleCircuit.Gate.valid]
-          exact decide_eq_true (by omega)
+          exact decide_eq_true (Nat.lt_succ_self _)
 
 private theorem compileCNFToOracle_wf {n : Nat} :
     ∀ (base : Nat) (cnf : List (PigeonholeTreeResolution.Clause n)), n ≤ base →
@@ -1886,42 +1886,48 @@ private theorem compileCNFToOracle_wf {n : Nat} :
       0 < r.1.length ∧ r.2 < base + r.1.length ∧
       ∀ k (hk : k < r.1.length), (r.1[k]'hk).valid n (base + k) = true
   | base, [], _ => by
-      refine ⟨Nat.zero_lt_one, by simp [compileCNFToOracle], fun k hk => ?_⟩
+      refine ⟨Nat.zero_lt_one, by simp only [compileCNFToOracle, List.length_singleton, Nat.lt_add_one],
+        fun k hk => ?_⟩
       simp only [compileCNFToOracle, List.length_singleton] at hk
-      have hk0 : k = 0 := by omega
+      have hk0 : k = 0 := Nat.lt_one_iff.mp hk
       subst hk0; rfl
   | base, c :: cs, hnb => by
       have hc := compileClauseToOracle_wf base c hnb
-      have hcs := compileCNFToOracle_wf (base + (compileClauseToOracle base c).1.length) cs (by omega)
+      set lc := (compileClauseToOracle base c).1.length
+      have hcs := compileCNFToOracle_wf (base + lc) cs (Nat.le_trans hnb (Nat.le_add_right _ _))
+      set lcs := (compileCNFToOracle (base + lc) cs).1.length
       dsimp only [compileCNFToOracle]
-      refine ⟨by simp, by simp; omega, fun k hk => ?_⟩
+      refine ⟨(by simp only [List.length_append, List.length_cons]; exact Nat.add_pos_right _ (Nat.succ_pos _)),
+        (by simp only [List.length_append, List.length_cons, List.length_nil]
+            rw [Nat.add_assoc]; exact Nat.add_lt_add_left (Nat.lt_succ_self _) _), fun k hk => ?_⟩
       rw [List.length_append, List.length_append, List.length_singleton] at hk
-      by_cases hk1 : k < (compileClauseToOracle base c).1.length
-      · rw [List.getElem_append_left (by rw [List.length_append]; omega), List.getElem_append_left hk1]
+      by_cases hk1 : k < lc
+      · rw [List.getElem_append_left (by rw [List.length_append]; exact Nat.lt_of_lt_of_le hk1 (Nat.le_add_right _ _)),
+          List.getElem_append_left hk1]
         exact hc.2.2 k hk1
-      · by_cases hk2 : k < (compileClauseToOracle base c).1.length +
-            (compileCNFToOracle (base + (compileClauseToOracle base c).1.length) cs).1.length
-        · have hle1 : (compileClauseToOracle base c).1.length ≤ k := by omega
+      · by_cases hk2 : k < lc + lcs
+        · have hle1 : lc ≤ k := Nat.le_of_not_lt hk1
           have hk2' : k < ((compileClauseToOracle base c).1 ++
-              (compileCNFToOracle (base + (compileClauseToOracle base c).1.length) cs).1).length := by
+              (compileCNFToOracle (base + lc) cs).1).length := by
             rw [List.length_append]; exact hk2
           rw [List.getElem_append_left hk2', List.getElem_append_right hle1]
-          have h := hcs.2.2 (k - (compileClauseToOracle base c).1.length) (by omega)
-          have heq : base + (compileClauseToOracle base c).1.length +
-              (k - (compileClauseToOracle base c).1.length) = base + k := by omega
+          have h := hcs.2.2 (k - lc) (Nat.sub_lt_left_of_lt_add hle1 hk2)
+          have heq : base + lc + (k - lc) = base + k := by
+            rw [Nat.add_assoc, Nat.add_sub_of_le hle1]
           rwa [heq] at h
-        · have hk_eq : k = (compileClauseToOracle base c).1.length +
-              (compileCNFToOracle (base + (compileClauseToOracle base c).1.length) cs).1.length := by omega
+        · have hk_eq : k = lc + lcs :=
+            Nat.le_antisymm (Nat.le_of_lt_succ hk) (Nat.le_of_not_lt hk2)
           have hle_app : ((compileClauseToOracle base c).1 ++
-              (compileCNFToOracle (base + (compileClauseToOracle base c).1.length) cs).1).length ≤ k := by
-            rw [List.length_append]; omega
+              (compileCNFToOracle (base + lc) cs).1).length ≤ k := by
+            rw [List.length_append, hk_eq]
           rw [List.getElem_append_right hle_app]
           have hsub : k - ((compileClauseToOracle base c).1 ++
-              (compileCNFToOracle (base + (compileClauseToOracle base c).1.length) cs).1).length = 0 := by
-            rw [List.length_append]; omega
+              (compileCNFToOracle (base + lc) cs).1).length = 0 := by
+            rw [List.length_append, hk_eq, Nat.sub_self]
           simp only [hsub, List.getElem_cons_zero, OracleCircuit.Gate.valid]
+          rw [hk_eq, ← Nat.add_assoc]
           exact decide_eq_true
-            ⟨Nat.lt_of_lt_of_le hc.2.1 (by omega), Nat.lt_of_lt_of_le hcs.2.1 (by omega)⟩
+            ⟨Nat.lt_of_lt_of_le hc.2.1 (Nat.le_add_right _ lcs), hcs.2.1⟩
 
 /-- Every `cnfToOracleCircuit cnf` is `OracleCircuit.Circuit.WellFormed`. -/
 theorem cnfToOracleCircuit_wf {n : Nat} (cnf : PigeonholeTreeResolution.CNF n) :
@@ -1967,7 +1973,9 @@ private theorem oracleEvalGates_length {A : Word → Bool} {z : Word}
     (OracleCircuit.evalGates A z gs prev).length = prev.length + gs.length := by
   induction gs generalizing prev with
   | nil => simp [OracleCircuit.evalGates]
-  | cons g gs ih => simp [OracleCircuit.evalGates, ih]; omega
+  | cons g gs ih =>
+      rw [OracleCircuit.evalGates, ih, List.length_append, List.length_singleton,
+        List.length_cons, Nat.add_assoc, Nat.add_comm 1 gs.length]
 
 private theorem oracleEvalGates_prefix {A : Word → Bool} {z : Word}
     (gs : List OracleCircuit.Gate) (prev : List Bool) (i : Nat) (hi : i < prev.length) :
@@ -1975,7 +1983,8 @@ private theorem oracleEvalGates_prefix {A : Word → Bool} {z : Word}
   induction gs generalizing prev with
   | nil => rfl
   | cons g gs ih =>
-      rw [OracleCircuit.evalGates, ih (prev ++ [g.eval A z prev]) (by simp; omega)]
+      rw [OracleCircuit.evalGates, ih (prev ++ [g.eval A z prev])
+        (Nat.lt_of_lt_of_le hi (by simp))]
       simp only [OracleCircuit.lookup, List.getElem?_append_left hi]
 
 private theorem compileClauseToOracle_eval (A : Word → Bool) {n : Nat} (a : Assignment n)
@@ -2086,7 +2095,7 @@ private theorem compileCNFToOracle_eval (A : Word → Bool) {n : Nat} (a : Assig
         exact hprev v
       have hrcs_ev : OracleCircuit.lookup (OracleCircuit.evalGates A w rcs.1 p1) rcs.2 =
           PigeonholeTreeResolution.CNF.eval cs a := by
-        have h := ih p1 (by rw [hp1_len]; omega) hp1_prev
+        have h := ih p1 (by rw [hp1_len]; exact Nat.le_trans hpn (Nat.le_add_right _ _)) hp1_prev
         rwa [hp1_len] at h
       set p2 := OracleCircuit.evalGates A w rcs.1 p1
       have hp2_len : p2.length = p1.length + rcs.1.length := oracleEvalGates_length
@@ -2101,11 +2110,8 @@ private theorem compileCNFToOracle_eval (A : Word → Bool) {n : Nat} (a : Assig
       rw [hconj]
       have hle_out : p2.length ≤ prev.length + rc.1.length + rcs.1.length := by
         rw [hp2_len, hp1_len]
-      simp only [OracleCircuit.lookup, List.getElem?_append_right hle_out]
-      have hsub : prev.length + rc.1.length + rcs.1.length - p2.length = 0 := by
-        rw [hp2_len, hp1_len]; omega
-      simp only [hsub, List.getElem?_cons_zero, Option.getD_some,
-        PigeonholeTreeResolution.CNF.eval, List.all_cons]
+      simp only [OracleCircuit.lookup, List.getElem?_append_right hle_out, hp2_len, hp1_len, Nat.sub_self,
+        List.getElem?_cons_zero, Option.getD_some, PigeonholeTreeResolution.CNF.eval, List.all_cons]
 
 /-- Exact satisfiability equivalence between `cnf : CNF n` and its compiled `OracleCircuit`. -/
 theorem cnfToOracleCircuit_sat_iff {n : Nat} (cnf : PigeonholeTreeResolution.CNF n) :
@@ -2314,12 +2320,9 @@ where
 
 private theorem encodeAC02Formula_length_pos {n : Nat} :
     ∀ φ : AC02Formula n, 1 ≤ (encodeAC02Formula φ).length
-  | .var _ => by simp [encodeAC02Formula]
-  | .const _ => by simp [encodeAC02Formula]
-  | .neg _ => by simp [encodeAC02Formula]
-  | .andList _ => by simp [encodeAC02Formula]
-  | .orList _ => by simp [encodeAC02Formula]
-  | .xorList _ => by simp [encodeAC02Formula]
+  | .var _ | .const _ | .neg _ | .andList _ | .orList _ | .xorList _ => by
+      simp only [encodeAC02Formula, List.length_append, List.length_cons, List.length_nil]
+      omega
 
 private theorem parseAC02FormulaAux_and_list_append (n : Nat) :
     ∀ fuel : Nat,
@@ -2355,23 +2358,7 @@ private theorem parseAC02FormulaAux_and_list_append (n : Nat) :
               omega
             simp only [encodeAC02Formula, List.cons_append, List.nil_append,
               parseAC02FormulaAux, ih.1 ψ rest h1, Bind.bind, Option.bind]
-        | andList gs =>
-            have h1 : (encodeAC02Formula.encodeAC02FormulaList gs ++ rest).length + gs.length ≤ fuel := by
-              simp only [encodeAC02Formula, List.length_append, OracleCircuit.unary_length,
-                List.length_cons, List.length_nil] at h ⊢
-              omega
-            simp only [encodeAC02Formula, List.cons_append, List.nil_append, List.append_assoc,
-              parseAC02FormulaAux, OracleCircuit.parseUnary_append, Bind.bind, Option.bind,
-              ih.2 gs rest h1]
-        | orList gs =>
-            have h1 : (encodeAC02Formula.encodeAC02FormulaList gs ++ rest).length + gs.length ≤ fuel := by
-              simp only [encodeAC02Formula, List.length_append, OracleCircuit.unary_length,
-                List.length_cons, List.length_nil] at h ⊢
-              omega
-            simp only [encodeAC02Formula, List.cons_append, List.nil_append, List.append_assoc,
-              parseAC02FormulaAux, OracleCircuit.parseUnary_append, Bind.bind, Option.bind,
-              ih.2 gs rest h1]
-        | xorList gs =>
+        | andList gs | orList gs | xorList gs =>
             have h1 : (encodeAC02Formula.encodeAC02FormulaList gs ++ rest).length + gs.length ≤ fuel := by
               simp only [encodeAC02Formula, List.length_append, OracleCircuit.unary_length,
                 List.length_cons, List.length_nil] at h ⊢
@@ -2527,63 +2514,11 @@ def parseAC02Step (n : Nat) : Word → Option (AC02Step n × Word)
 /-- Prefix-free round-trip property for `parseAC02Step`. -/
 theorem parseAC02Step_append {n : Nat} (s : AC02Step n) (rest : Word) :
     parseAC02Step n (encodeAC02Step s ++ rest) = some (s, rest) := by
-  cases s with
-  | hyp c =>
-      simp only [encodeAC02Step, List.cons_append, List.nil_append,
-        parseAC02Step, parseClauseWord_append, Bind.bind, Option.bind]
-  | axK φ ψ =>
-      simp only [encodeAC02Step, List.cons_append, List.nil_append, List.append_assoc,
-        parseAC02Step, parseAC02Formula_append, Bind.bind, Option.bind]
-  | axS φ ψ χ =>
-      simp only [encodeAC02Step, List.cons_append, List.nil_append, List.append_assoc,
-        parseAC02Step, parseAC02Formula_append, Bind.bind, Option.bind]
-  | axDN φ =>
-      simp only [encodeAC02Step, List.cons_append, List.nil_append,
-        parseAC02Step, parseAC02Formula_append, Bind.bind, Option.bind]
-  | mp i j =>
-      simp only [encodeAC02Step, List.cons_append, List.nil_append, List.append_assoc,
-        parseAC02Step, OracleCircuit.parseUnary_append, Bind.bind, Option.bind]
-  | andIntro idxs fs =>
-      simp only [encodeAC02Step, List.cons_append, List.nil_append, List.append_assoc,
-        parseAC02Step, parseNatList_append, parseAC02FormulaListWrap_append, Bind.bind, Option.bind]
-  | andElim i k =>
-      simp only [encodeAC02Step, List.cons_append, List.nil_append, List.append_assoc,
-        parseAC02Step, OracleCircuit.parseUnary_append, Bind.bind, Option.bind]
-  | orIntro fs i k =>
-      simp only [encodeAC02Step, List.cons_append, List.nil_append, List.append_assoc,
-        parseAC02Step, parseAC02FormulaListWrap_append, OracleCircuit.parseUnary_append,
-        Bind.bind, Option.bind]
-  | orCases i idxs ψ =>
-      simp only [encodeAC02Step, List.cons_append, List.nil_append, List.append_assoc,
-        parseAC02Step, OracleCircuit.parseUnary_append, parseNatList_append,
-        parseAC02Formula_append, Bind.bind, Option.bind]
-  | xorNil => rfl
-  | xorPairIntro α β s₁ s₂ =>
-      simp only [encodeAC02Step, List.cons_append, List.nil_append, List.append_assoc,
-        parseAC02Step, parseAC02Formula_append, Bind.bind, Option.bind]
-  | xorPairElim α β s₁ s₂ =>
-      simp only [encodeAC02Step, List.cons_append, List.nil_append, List.append_assoc,
-        parseAC02Step, parseAC02Formula_append, Bind.bind, Option.bind]
-  | xorCombine i j =>
-      simp only [encodeAC02Step, List.cons_append, List.nil_append, List.append_assoc,
-        parseAC02Step, OracleCircuit.parseUnary_append, Bind.bind, Option.bind]
-  | xorMod2 i gs =>
-      simp only [encodeAC02Step, List.cons_append, List.nil_append, List.append_assoc,
-        parseAC02Step, OracleCircuit.parseUnary_append, parseAC02FormulaListWrap_append,
-        Bind.bind, Option.bind]
-  | axOrIntro fs k =>
-      simp only [encodeAC02Step, List.cons_append, List.nil_append, List.append_assoc,
-        parseAC02Step, parseAC02FormulaListWrap_append, OracleCircuit.parseUnary_append,
-        Bind.bind, Option.bind]
-  | axExFalso α β =>
-      simp only [encodeAC02Step, List.cons_append, List.nil_append, List.append_assoc,
-        parseAC02Step, parseAC02Formula_append, Bind.bind, Option.bind]
-  | axXorSingleton α s =>
-      simp only [encodeAC02Step, List.cons_append, List.nil_append,
-        parseAC02Step, parseAC02Formula_append, Bind.bind, Option.bind]
-  | axXorCombine fs gs r₁ r₂ =>
-      simp only [encodeAC02Step, List.cons_append, List.nil_append, List.append_assoc,
-        parseAC02Step, parseAC02FormulaListWrap_append, Bind.bind, Option.bind]
+  cases s <;>
+    simp only [encodeAC02Step, List.cons_append, List.nil_append, List.append_assoc] <;>
+    dsimp only [parseAC02Step] <;>
+    simp only [parseClauseWord_append, parseAC02Formula_append, OracleCircuit.parseUnary_append,
+      parseNatList_append, parseAC02FormulaListWrap_append, Bind.bind, Option.bind]
 
 private def encodeAC02Steps {n : Nat} (steps : List (AC02Step n)) : Word :=
   OracleCircuit.unary steps.length ++ steps.flatMap encodeAC02Step

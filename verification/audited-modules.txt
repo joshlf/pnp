@@ -165,6 +165,8 @@ PNP.BussS12WitnessingCore
 PNP.Certificates
 PNP.Challenge
 PNP.ChokepointFrontierSynthesis
+PNP.ChvatalGomoryRankBounds
+PNP.ChvatalGomoryRankCore
 PNP.CircuitClosureCollapse
 PNP.CircuitClosureOracle
 PNP.ClassicalEmbedding
@@ -315,6 +317,8 @@ PNP.MovingPacketTableFacts
 PNP.MovingPacketTableMetadata
 PNP.MovingPacketTerminal
 PNP.MovingPacketWrites
+PNP.MullerPichBoundedArithPhaseTransition
+PNP.MullerPichProvableLBCore
 PNP.NaturalProofsBarrier
 PNP.NearMaxCircuitAndLinearBounds
 PNP.NegativeCertificates

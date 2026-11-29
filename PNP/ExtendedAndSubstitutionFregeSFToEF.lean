@@ -19,7 +19,6 @@ Cook–Reckhow Theorem 4.10 (`PNP.ExtendedAndSubstitutionFregeBasis`) to establi
 3. **Headline Theorems:** `sfToEF`, `ef_p_simulates_sf`, `ef_p_equiv_sf`, and `ef_p_equiv_sf01`.
 -/
 
-set_option maxHeartbeats 400000
 set_option linter.unusedSimpArgs false
 set_option linter.unusedSectionVars false
 set_option linter.constructorNameAsVariable false
@@ -58,10 +57,8 @@ private def eqLiftBin (G : PForm) {P Q R : PForm} (d : FDeriv [] (P.imp (Q.imp R
 private def eqAndIntroSchema (Γ : List PForm) (A B : PForm) :
     FDeriv Γ (A.imp (B.imp (A.and B))) :=
   let H := A.imp (B.imp PForm.bot)
-  let d1 : FDeriv Γ (A.imp (H.imp (B.imp PForm.bot))) := eqSwapApp Γ A (B.imp PForm.bot)
-  let d2 : FDeriv Γ (B.imp ((H.imp (B.imp PForm.bot)).imp (H.imp PForm.bot))) :=
-    fDeriv_comp (eqCompSchema Γ H (B.imp PForm.bot) PForm.bot) (eqSwapApp Γ B PForm.bot)
-  fDeriv_comp (eqFlip d2) d1
+  let d2 := fDeriv_comp (eqCompSchema Γ H (B.imp PForm.bot) PForm.bot) (eqSwapApp Γ B PForm.bot)
+  fDeriv_comp (eqFlip d2) (eqSwapApp Γ A (B.imp PForm.bot))
 
 private def eqTinyAndIntro {Γ : List PForm} {A B : PForm}
     (dA : FDeriv Γ A) (dB : FDeriv Γ B) : FDeriv Γ (A.and B) :=
@@ -69,18 +66,12 @@ private def eqTinyAndIntro {Γ : List PForm} {A B : PForm}
 
 private def eqTinyAndElimL : FDeriv [] (((PForm.var 0).and (PForm.var 1)).imp (PForm.var 0)) :=
   let A := PForm.var 0; let B := PForm.var 1
-  let d1 : FDeriv [] (A.neg.imp (A.imp (B.imp PForm.bot))) :=
-    .mp (eqCompSchema [] A PForm.bot (B.imp PForm.bot)) (fDeriv_efq [] (B.imp PForm.bot))
-  let d2 : FDeriv [] ((A.and B).imp A.neg.neg) :=
-    .mp (eqFlip (eqCompSchema [] A.neg (A.imp (B.imp PForm.bot)) PForm.bot)) d1
-  fDeriv_comp (.axDN [] A) d2
+  let d1 := FDeriv.mp (eqCompSchema [] A PForm.bot (B.imp PForm.bot)) (fDeriv_efq [] (B.imp PForm.bot))
+  fDeriv_comp (.axDN [] A) (.mp (eqFlip (eqCompSchema [] A.neg (A.imp (B.imp PForm.bot)) PForm.bot)) d1)
 
 private def eqTinyAndElimR : FDeriv [] (((PForm.var 0).and (PForm.var 1)).imp (PForm.var 1)) :=
   let A := PForm.var 0; let B := PForm.var 1
-  let d1 : FDeriv [] (B.neg.imp (A.imp (B.imp PForm.bot))) := .axK [] B.neg A
-  let d2 : FDeriv [] ((A.and B).imp B.neg.neg) :=
-    .mp (eqFlip (eqCompSchema [] B.neg (A.imp (B.imp PForm.bot)) PForm.bot)) d1
-  fDeriv_comp (.axDN [] B) d2
+  fDeriv_comp (.axDN [] B) (.mp (eqFlip (eqCompSchema [] B.neg (A.imp (B.imp PForm.bot)) PForm.bot)) (.axK [] B.neg A))
 
 private def wireIffMP :
     FDeriv [] (((PForm.var 0).iff (PForm.var 1)).imp ((PForm.var 0).imp (PForm.var 1))) :=
@@ -105,63 +96,40 @@ private def wireIffSymm :
 private def eqCombine2 {P Q A B C : PForm}
     (dA : FDeriv [] (P.imp (Q.imp A))) (dB : FDeriv [] (P.imp (Q.imp B)))
     (dC : FDeriv [] (A.imp (B.imp C))) : FDeriv [] (P.imp (Q.imp C)) :=
-  let d1 : FDeriv [] (P.imp ((Q.imp A).imp ((Q.imp B).imp (Q.imp C)))) :=
-    fDeriv_liftImp P (eqLiftBin Q dC)
-  let d2 : FDeriv [] (P.imp ((Q.imp B).imp (Q.imp C))) :=
-    .mp (.mp (.axS [] P (Q.imp A) _) d1) dA
+  let d2 := FDeriv.mp (.mp (.axS [] P (Q.imp A) _) (fDeriv_liftImp P (eqLiftBin Q dC))) dA
   .mp (.mp (.axS [] P (Q.imp B) (Q.imp C)) d2) dB
 
 private def wireIffTrans :
     FDeriv [] (((PForm.var 0).iff (PForm.var 1)).imp
       (((PForm.var 1).iff (PForm.var 2)).imp ((PForm.var 0).iff (PForm.var 2)))) :=
   let v0 := PForm.var 0; let v1 := PForm.var 1; let v2 := PForm.var 2
-  let mp01 : FDeriv [] ((v0.iff v1).imp (v0.imp v1)) := wireIffMP
-  let mpr01 : FDeriv [] ((v0.iff v1).imp (v1.imp v0)) := wireIffMPR
-  let mp12 : FDeriv [] ((v1.iff v2).imp (v1.imp v2)) :=
-    wireIffMP.subst (fun v => if v = 0 then v1 else v2)
-  let mpr12 : FDeriv [] ((v1.iff v2).imp (v2.imp v1)) :=
-    wireIffMPR.subst (fun v => if v = 0 then v1 else v2)
-  let d02 : FDeriv [] ((v0.iff v1).imp ((v1.iff v2).imp (v0.imp v2))) :=
-    let c1 : FDeriv [] ((v1.iff v2).imp ((v0.imp v1).imp (v0.imp v2))) :=
-      fDeriv_comp (eqCompSchema [] v0 v1 v2) mp12
-    let c2 : FDeriv [] ((v1.iff v2).imp ((v0.iff v1).imp (v0.imp v2))) :=
-      fDeriv_comp (.mp (eqFlip (eqCompSchema [] (v0.iff v1) (v0.imp v1) (v0.imp v2))) mp01) c1
-    eqFlip c2
-  let d20 : FDeriv [] ((v0.iff v1).imp ((v1.iff v2).imp (v2.imp v0))) :=
-    let c1 : FDeriv [] ((v0.iff v1).imp ((v2.imp v1).imp (v2.imp v0))) :=
-      fDeriv_comp (eqCompSchema [] v2 v1 v0) mpr01
-    fDeriv_comp (.mp (eqFlip (eqCompSchema [] (v1.iff v2) (v2.imp v1) (v2.imp v0))) mpr12) c1
+  let mp01 := wireIffMP; let mpr01 := wireIffMPR
+  let mp12 := wireIffMP.subst (fun v => if v = 0 then v1 else v2)
+  let mpr12 := wireIffMPR.subst (fun v => if v = 0 then v1 else v2)
+  let d02 := eqFlip (fDeriv_comp (.mp (eqFlip (eqCompSchema [] (v0.iff v1) (v0.imp v1) (v0.imp v2))) mp01)
+    (fDeriv_comp (eqCompSchema [] v0 v1 v2) mp12))
+  let d20 := fDeriv_comp (.mp (eqFlip (eqCompSchema [] (v1.iff v2) (v2.imp v1) (v2.imp v0))) mpr12)
+    (fDeriv_comp (eqCompSchema [] v2 v1 v0) mpr01)
   eqCombine2 d02 d20 (eqAndIntroSchema [] (v0.imp v2) (v2.imp v0))
 
 private def eqImpCongrHalf (A A' B B' : PForm) :
     FDeriv [] ((A'.imp A).imp ((B.imp B').imp ((A.imp B).imp (A'.imp B')))) :=
-  let pre : FDeriv [] ((A'.imp A).imp ((A.imp B).imp (A'.imp B))) := eqFlip (eqCompSchema [] A' A B)
-  let post : FDeriv [] ((B.imp B').imp ((A'.imp B).imp (A'.imp B'))) := eqCompSchema [] A' B B'
-  let d1 : FDeriv [] ((B.imp B').imp (((A.imp B).imp (A'.imp B)).imp ((A.imp B).imp (A'.imp B')))) :=
-    fDeriv_comp (eqCompSchema [] (A.imp B) (A'.imp B) (A'.imp B')) post
-  let d2 : FDeriv [] ((B.imp B').imp ((A'.imp A).imp ((A.imp B).imp (A'.imp B')))) :=
-    fDeriv_comp (.mp (eqFlip (eqCompSchema [] (A'.imp A) ((A.imp B).imp (A'.imp B))
-      ((A.imp B).imp (A'.imp B')))) pre) d1
-  eqFlip d2
+  let d1 := fDeriv_comp (eqCompSchema [] (A.imp B) (A'.imp B) (A'.imp B')) (eqCompSchema [] A' B B')
+  eqFlip (fDeriv_comp (.mp (eqFlip (eqCompSchema [] (A'.imp A) ((A.imp B).imp (A'.imp B))
+    ((A.imp B).imp (A'.imp B')))) (eqFlip (eqCompSchema [] A' A B))) d1)
 
 private def wireIffCongrImp :
     FDeriv [] (((PForm.var 0).iff (PForm.var 2)).imp (((PForm.var 1).iff (PForm.var 3)).imp
       (((PForm.var 0).imp (PForm.var 1)).iff ((PForm.var 2).imp (PForm.var 3))))) :=
   let v0 := PForm.var 0; let v1 := PForm.var 1; let v2 := PForm.var 2; let v3 := PForm.var 3
-  let mp02 : FDeriv [] ((v0.iff v2).imp (v0.imp v2)) :=
-    wireIffMP.subst (fun v => if v = 0 then v0 else v2)
-  let mpr02 : FDeriv [] ((v0.iff v2).imp (v2.imp v0)) :=
-    wireIffMPR.subst (fun v => if v = 0 then v0 else v2)
-  let mp13 : FDeriv [] ((v1.iff v3).imp (v1.imp v3)) :=
-    wireIffMP.subst (fun v => if v = 0 then v1 else v3)
-  let mpr13 : FDeriv [] ((v1.iff v3).imp (v3.imp v1)) :=
-    wireIffMPR.subst (fun v => if v = 0 then v1 else v3)
-  let fwd : FDeriv [] ((v0.iff v2).imp ((v1.iff v3).imp ((v0.imp v1).imp (v2.imp v3)))) :=
-    let c1 := fDeriv_comp (eqImpCongrHalf v0 v2 v1 v3) mpr02
-    fDeriv_comp (.mp (eqFlip (eqCompSchema [] (v1.iff v3) (v1.imp v3) ((v0.imp v1).imp (v2.imp v3)))) mp13) c1
-  let bwd : FDeriv [] ((v0.iff v2).imp ((v1.iff v3).imp ((v2.imp v3).imp (v0.imp v1)))) :=
-    let c1 := fDeriv_comp (eqImpCongrHalf v2 v0 v3 v1) mp02
-    fDeriv_comp (.mp (eqFlip (eqCompSchema [] (v1.iff v3) (v3.imp v1) ((v2.imp v3).imp (v0.imp v1)))) mpr13) c1
+  let mp02 := wireIffMP.subst (fun v => if v = 0 then v0 else v2)
+  let mpr02 := wireIffMPR.subst (fun v => if v = 0 then v0 else v2)
+  let mp13 := wireIffMP.subst (fun v => if v = 0 then v1 else v3)
+  let mpr13 := wireIffMPR.subst (fun v => if v = 0 then v1 else v3)
+  let fwd := fDeriv_comp (.mp (eqFlip (eqCompSchema [] (v1.iff v3) (v1.imp v3) ((v0.imp v1).imp (v2.imp v3)))) mp13)
+    (fDeriv_comp (eqImpCongrHalf v0 v2 v1 v3) mpr02)
+  let bwd := fDeriv_comp (.mp (eqFlip (eqCompSchema [] (v1.iff v3) (v3.imp v1) ((v2.imp v3).imp (v0.imp v1)))) mpr13)
+    (fDeriv_comp (eqImpCongrHalf v2 v0 v3 v1) mp02)
   eqCombine2 fwd bwd (eqAndIntroSchema [] ((v0.imp v1).imp (v2.imp v3)) ((v2.imp v3).imp (v0.imp v1)))
 
 private def wireGuardedRefl :
@@ -186,36 +154,23 @@ private def wireGuardedCongrImp :
 
 private def wireIteTrue :
     FDeriv [] ((PForm.var 0).imp ((PForm.iteForm (PForm.var 0) (PForm.var 1) (PForm.var 2)).iff (PForm.var 1))) :=
-  let c := PForm.var 0; let t := PForm.var 1; let e := PForm.var 2
-  let I := PForm.iteForm c t e
-  let dEL : FDeriv [] (I.imp (c.imp t)) :=
-    eqTinyAndElimL.subst (fun v => if v = 0 then c.imp t else c.neg.imp e)
-  let fwd : FDeriv [] (c.imp (I.imp t)) := eqFlip dEL
-  let dCT : FDeriv [] (c.imp (t.imp (c.imp t))) := fDeriv_liftImp c (.axK [] t c)
-  let dNCE0 : FDeriv [] (c.imp (c.neg.imp e)) :=
-    fDeriv_comp (.mp (eqCompSchema [] c.neg PForm.bot e) (fDeriv_efq [] e)) (eqSwapApp [] c PForm.bot)
-  let dNCE : FDeriv [] (c.imp (t.imp (c.neg.imp e))) :=
-    fDeriv_comp (.axK [] (c.neg.imp e) t) dNCE0
-  let bwd : FDeriv [] (c.imp (t.imp I)) := eqCombine2 dCT dNCE (eqAndIntroSchema [] (c.imp t) (c.neg.imp e))
-  .mp (.mp (.axS [] c (t.imp I) (I.iff t))
-    (fDeriv_comp (eqAndIntroSchema [] (I.imp t) (t.imp I)) fwd)) bwd
+  let c := PForm.var 0; let t := PForm.var 1; let e := PForm.var 2; let I := PForm.iteForm c t e
+  let fwd := eqFlip (eqTinyAndElimL.subst (fun v => if v = 0 then c.imp t else c.neg.imp e))
+  let dCT := fDeriv_liftImp c (.axK [] t c)
+  let dNCE := fDeriv_comp (.axK [] (c.neg.imp e) t)
+    (fDeriv_comp (.mp (eqCompSchema [] c.neg PForm.bot e) (fDeriv_efq [] e)) (eqSwapApp [] c PForm.bot))
+  let bwd := eqCombine2 dCT dNCE (eqAndIntroSchema [] (c.imp t) (c.neg.imp e))
+  .mp (.mp (.axS [] c (t.imp I) (I.iff t)) (fDeriv_comp (eqAndIntroSchema [] (I.imp t) (t.imp I)) fwd)) bwd
 
 private def wireIteFalse :
     FDeriv [] ((PForm.var 0).neg.imp
       ((PForm.iteForm (PForm.var 0) (PForm.var 1) (PForm.var 2)).iff (PForm.var 2))) :=
-  let c := PForm.var 0; let t := PForm.var 1; let e := PForm.var 2
-  let I := PForm.iteForm c t e
-  let dER : FDeriv [] (I.imp (c.neg.imp e)) :=
-    eqTinyAndElimR.subst (fun v => if v = 0 then c.imp t else c.neg.imp e)
-  let fwd : FDeriv [] (c.neg.imp (I.imp e)) := eqFlip dER
-  let dCT0 : FDeriv [] (c.neg.imp (c.imp t)) :=
-    .mp (eqCompSchema [] c PForm.bot t) (fDeriv_efq [] t)
-  let dCT : FDeriv [] (c.neg.imp (e.imp (c.imp t))) :=
-    fDeriv_comp (.axK [] (c.imp t) e) dCT0
-  let dNCE : FDeriv [] (c.neg.imp (e.imp (c.neg.imp e))) := fDeriv_liftImp c.neg (.axK [] e c.neg)
-  let bwd : FDeriv [] (c.neg.imp (e.imp I)) := eqCombine2 dCT dNCE (eqAndIntroSchema [] (c.imp t) (c.neg.imp e))
-  .mp (.mp (.axS [] c.neg (e.imp I) (I.iff e))
-    (fDeriv_comp (eqAndIntroSchema [] (I.imp e) (e.imp I)) fwd)) bwd
+  let c := PForm.var 0; let t := PForm.var 1; let e := PForm.var 2; let I := PForm.iteForm c t e
+  let fwd := eqFlip (eqTinyAndElimR.subst (fun v => if v = 0 then c.imp t else c.neg.imp e))
+  let dCT := fDeriv_comp (.axK [] (c.imp t) e) (.mp (eqCompSchema [] c PForm.bot t) (fDeriv_efq [] t))
+  let dNCE := fDeriv_liftImp c.neg (.axK [] e c.neg)
+  let bwd := eqCombine2 dCT dNCE (eqAndIntroSchema [] (c.imp t) (c.neg.imp e))
+  .mp (.mp (.axS [] c.neg (e.imp I) (I.iff e)) (fDeriv_comp (eqAndIntroSchema [] (I.imp e) (e.imp I)) fwd)) bwd
 
 private def wireDni : FDeriv [] ((PForm.var 0).imp (PForm.var 0).neg.neg) :=
   eqSwapApp [] (PForm.var 0) PForm.bot
@@ -225,10 +180,8 @@ private def wireIteNegTrue :
       ((PForm.var 1).neg.imp ((PForm.var 0).iff (PForm.var 2)))) :=
   let v0 := PForm.var 0; let v1 := PForm.var 1; let v2 := PForm.var 2; let v3 := PForm.var 3
   let I := PForm.iteForm v1.neg v2 v3
-  let dIT : FDeriv [] (v1.neg.imp (I.iff v2)) :=
-    wireIteTrue.subst (fun v => if v = 0 then v1.neg else if v = 1 then v2 else v3)
-  let dGT : FDeriv [] ((v1.neg.imp (v0.iff I)).imp ((v1.neg.imp (I.iff v2)).imp (v1.neg.imp (v0.iff v2)))) :=
-    wireGuardedTrans.subst (fun v => if v = 0 then v1.neg else if v = 1 then v0 else if v = 2 then I else v2)
+  let dIT := wireIteTrue.subst (fun v => if v = 0 then v1.neg else if v = 1 then v2 else v3)
+  let dGT := wireGuardedTrans.subst (fun v => if v = 0 then v1.neg else if v = 1 then v0 else if v = 2 then I else v2)
   fDeriv_comp (.mp (eqFlip dGT) dIT) (.axK [] (v0.iff I) v1.neg)
 
 private def wireIteNegFalse :
@@ -236,28 +189,20 @@ private def wireIteNegFalse :
       ((PForm.var 1).imp ((PForm.var 0).iff (PForm.var 3)))) :=
   let v0 := PForm.var 0; let v1 := PForm.var 1; let v2 := PForm.var 2; let v3 := PForm.var 3
   let I := PForm.iteForm v1.neg v2 v3
-  let dIF0 : FDeriv [] (v1.neg.neg.imp (I.iff v3)) :=
-    wireIteFalse.subst (fun v => if v = 0 then v1.neg else if v = 1 then v2 else v3)
-  let dIF : FDeriv [] (v1.imp (I.iff v3)) := fDeriv_comp dIF0 (wireDni.subst (fun _ => v1))
-  let dGT : FDeriv [] ((v1.imp (v0.iff I)).imp ((v1.imp (I.iff v3)).imp (v1.imp (v0.iff v3)))) :=
-    wireGuardedTrans.subst (fun v => if v = 0 then v1 else if v = 1 then v0 else if v = 2 then I else v3)
+  let dIF := fDeriv_comp
+    (wireIteFalse.subst (fun v => if v = 0 then v1.neg else if v = 1 then v2 else v3))
+    (wireDni.subst (fun _ => v1))
+  let dGT := wireGuardedTrans.subst (fun v => if v = 0 then v1 else if v = 1 then v0 else if v = 2 then I else v3)
   fDeriv_comp (.mp (eqFlip dGT) dIF) (.axK [] (v0.iff I) v1)
 
 private def wireMuxFinish :
     FDeriv [] (((PForm.var 1).neg.imp ((PForm.var 0).iff (PForm.var 1))).imp
       ((PForm.var 0).imp (PForm.var 1))) :=
   let w := PForm.var 0; let t := PForm.var 1
-  let H := t.neg.imp (w.iff t)
-  let d1 : FDeriv [] (H.imp (t.neg.imp (w.imp t))) := eqLiftUn t.neg wireIffMP
-  let dContr : FDeriv [] ((t.neg.imp t).imp t) :=
-    fDeriv_comp (.axDN [] t) (.mp (.axS [] t.neg t PForm.bot) (fDeriv_id [] t.neg))
-  let dStep : FDeriv [] (H.imp (w.imp (t.neg.imp t))) :=
-    let s1 : FDeriv [] ((t.neg.imp (w.imp t)).imp ((t.neg.imp w).imp (t.neg.imp t))) :=
-      .axS [] t.neg w t
-    let s2 : FDeriv [] ((t.neg.imp (w.imp t)).imp (w.imp (t.neg.imp t))) :=
-      fDeriv_comp (.mp (eqFlip (eqCompSchema [] w (t.neg.imp w) (t.neg.imp t))) (.axK [] w t.neg)) s1
-    fDeriv_comp s2 d1
-  fDeriv_comp (eqLiftUn w dContr) dStep
+  let dContr := fDeriv_comp (.axDN [] t) (.mp (.axS [] t.neg t PForm.bot) (fDeriv_id [] t.neg))
+  let s2 := fDeriv_comp
+    (.mp (eqFlip (eqCompSchema [] w (t.neg.imp w) (t.neg.imp t))) (.axK [] w t.neg)) (.axS [] t.neg w t)
+  fDeriv_comp (eqLiftUn w dContr) (fDeriv_comp s2 (eqLiftUn t.neg wireIffMP))
 
 /-- Uniform constant upper bound covering the tree size of every compact wire schema. -/
 def wireSchemaMaxSize : Nat := 70000
@@ -305,32 +250,72 @@ abbrev WireRes (hyps : List PForm) (b : GFBuilder pformLang stdPFormRules hyps)
     b'.lines.getD (b'.steps.length - 1) pformLang.botForm = φ ∧
     b'.linesSize ≤ b.linesSize + budget }
 
+local macro "GFB" : term => `(GFBuilder pformLang stdPFormRules)
+local macro "PEFBuilder" ba:term:arg d:term:arg : term => `(GFB (pefExtHyps $ba $d))
+private theorem le1_1 : 1 ≤ 1 := Nat.le_refl 1
+private theorem le_trans3 {a b c d : Nat} (h1 : a ≤ b) (h2 : b ≤ c) (h3 : c ≤ d) : a ≤ d :=
+  Nat.le_trans h1 (Nat.le_trans h2 h3)
+private theorem le_trans4 {a b c d e : Nat} (h1 : a ≤ b) (h2 : b ≤ c) (h3 : c ≤ d) (h4 : d ≤ e) :
+    a ≤ e := Nat.le_trans h1 (le_trans3 h2 h3 h4)
+private theorem lt_trans3 {a b c d : Nat} (h1 : a < b) (h2 : b < c) (h3 : c < d) : a < d :=
+  Nat.lt_trans h1 (Nat.lt_trans h2 h3)
+private theorem lt_trans4 {a b c d e : Nat} (h1 : a < b) (h2 : b < c) (h3 : c < d) (h4 : d < e) :
+    a < e := Nat.lt_trans h1 (lt_trans3 h2 h3 h4)
+
+private theorem empty_hyps_sub {hyps : List PForm} : ∀ φ ∈ ([] : List PForm), φ ∈ hyps :=
+  fun _ h => False.elim (by cases h)
+private theorem sub_one_lt_of_lt {a b : Nat} (h : a < b) : b - 1 < b :=
+  Nat.sub_lt (Nat.lt_of_le_of_lt (Nat.zero_le a) h) Nat.one_pos
+private theorem wireSchema0_linesSize {bSz bSz' dt dT M : Nat}
+    (hb : bSz' = bSz + dt) (hs : dt ≤ dT * M) (hm : dT ≤ wireSchemaMaxSize) :
+    bSz' ≤ bSz + wireSchemaMaxSize * M :=
+  Nat.le_trans (Nat.le_of_eq hb) (Nat.add_le_add_left (Nat.le_trans hs (Nat.mul_le_mul_right M hm)) bSz)
+private theorem wireSchema_concl_imp1 {P Q : PForm} (d : FDeriv [] (P.imp Q))
+    (hd : d.treeSize ≤ wireSchemaMaxSize) : Q.formSize ≤ wireSchemaMaxSize := by
+  have h1 := FDeriv.goal_formSize_le_treeSize d; simp only [PForm.formSize] at h1; omega
+private theorem wireSchema_concl_imp2 {P Q R : PForm} (d : FDeriv [] (P.imp (Q.imp R)))
+    (hd : d.treeSize ≤ wireSchemaMaxSize) : R.formSize ≤ wireSchemaMaxSize := by
+  have h1 := FDeriv.goal_formSize_le_treeSize d; simp only [PForm.formSize] at h1; omega
+private theorem wireSchema1_linesSize {s0 s1 s2 f M : Nat}
+    (h1 : s1 ≤ s0 + wireSchemaMaxSize * M) (h2 : s2 = s1 + f) (hf : f ≤ wireSchemaMaxSize * M) :
+    s2 ≤ s0 + 2 * wireSchemaMaxSize * M := by
+  have h2m : 2 * wireSchemaMaxSize * M = wireSchemaMaxSize * M + wireSchemaMaxSize * M := by
+    simp only [Nat.mul_assoc]; omega
+  omega
+private theorem wireSchema2_linesSize {s0 s1 s2 f M : Nat}
+    (h1 : s1 ≤ s0 + 2 * wireSchemaMaxSize * M) (h2 : s2 = s1 + f) (hf : f ≤ wireSchemaMaxSize * M) :
+    s2 ≤ s0 + 3 * wireSchemaMaxSize * M := by
+  have h3m : 3 * wireSchemaMaxSize * M = 2 * wireSchemaMaxSize * M + wireSchemaMaxSize * M := by
+    simp only [Nat.mul_assoc]; omega
+  omega
+private theorem lt_add_one_of_lt {a b c : Nat} (h : a < b) (hc : c = b + 1) : a < c := by omega
+private theorem pushMP_last_eq {a b : Nat} (hc : a = b + 1) : a - 1 = b := by omega
+
+private def withSub {α : Type _} {P : α → Prop} {β : Type _} (r : { x : α // P x })
+    (k : (x : α) → P x → β) : β := k r.1 r.2
+
+private def withR {hyps : List PForm} {b : GFB hyps} {φ : PForm} {n : Nat} {β : Type _}
+    (r : WireRes hyps b φ n)
+    (k : (b1 : GFB hyps) → b.steps.length < b1.steps.length →
+      (∀ j < b.steps.length, b1.lines.getD j pformLang.botForm = b.lines.getD j pformLang.botForm) →
+      b1.lines.getD (b1.steps.length - 1) pformLang.botForm = φ → b1.linesSize ≤ b.linesSize + n → β) : β :=
+  k r.1 r.2.1 r.2.2.1 r.2.2.2.1 r.2.2.2.2
+
 private def wirePushSchema0 {hyps : List PForm}
-    (b : GFBuilder pformLang stdPFormRules hyps) {T : PForm} (d : FDeriv [] T)
+    (b : GFB hyps) {T : PForm} (d : FDeriv [] T)
     (σ : Nat → PForm) {M : Nat} (hM : 1 ≤ M) (hσ : ∀ v, (σ v).formSize ≤ M)
     (hd : d.treeSize ≤ wireSchemaMaxSize) :
     WireRes hyps b (T.subst σ) (wireSchemaMaxSize * M) :=
-  let d' : FDeriv hyps (T.subst σ) := (d.subst σ).weaken (fun _ h => by cases h)
+  let d' : FDeriv hyps (T.subst σ) := (d.subst σ).weaken empty_hyps_sub
   let b1 := b.pushFDeriv d'
-  ⟨b1, b.pushFDeriv_steps_gt d', fun k hk => b.pushFDeriv_getD_old d' hk,
-    b.pushFDeriv_getD_last d', by
-      rw [b.pushFDeriv_linesSize d']
-      have hw : d'.treeSize = (d.subst σ).treeSize := FDeriv.treeSize_weaken _ _
-      have hs := FDeriv.treeSize_subst_le σ d M hM hσ
-      have hmul : d.treeSize * M ≤ wireSchemaMaxSize * M := Nat.mul_le_mul_right M hd
-      omega⟩
-
-private theorem fDeriv_conclusion_le_treeSize {Γ : List PForm} {φ : PForm} (d : FDeriv Γ φ) :
-    φ.formSize ≤ d.treeSize := by
-  cases d with
-  | hyp _ _ => exact Nat.le_refl _
-  | axK _ _ => exact Nat.le_refl _
-  | axS _ _ _ => exact Nat.le_refl _
-  | axDN _ => exact Nat.le_refl _
-  | mp _ _ => simp only [FDeriv.treeSize]; omega
+  ⟨b1, b.pushFDeriv_steps_gt d', fun _ hk => b.pushFDeriv_getD_old d' hk,
+    b.pushFDeriv_getD_last d',
+    wireSchema0_linesSize
+      ((b.pushFDeriv_linesSize d').trans (congrArg (b.linesSize + ·) (FDeriv.treeSize_weaken _ _)))
+      (FDeriv.treeSize_subst_le σ d M hM hσ) hd⟩
 
 private def wirePushSchema1 {hyps : List PForm}
-    (b : GFBuilder pformLang stdPFormRules hyps) {P Q : PForm} (d : FDeriv [] (P.imp Q))
+    (b : GFB hyps) {P Q : PForm} (d : FDeriv [] (P.imp Q))
     (σ : Nat → PForm) {M : Nat} (hM : 1 ≤ M) (hσ : ∀ v, (σ v).formSize ≤ M)
     (hd : d.treeSize ≤ wireSchemaMaxSize)
     (iP : Nat) (hiP : iP < b.steps.length)
@@ -340,31 +325,19 @@ private def wirePushSchema1 {hyps : List PForm}
   let b1 := r1.1
   have hiP1 : iP < b1.steps.length := Nat.lt_trans hiP r1.2.1
   have hgP1 : b1.lines.getD iP pformLang.botForm = P.subst σ := (r1.2.2.1 iP hiP).trans hgP
-  let b2 := b1.pushMP (b1.steps.length - 1) iP (by have := r1.2.1; dsimp only [b1]; omega)
-    hiP1 r1.2.2.2.1 hgP1
+  have hLast : b1.steps.length - 1 < b1.steps.length := sub_one_lt_of_lt r1.2.1
+  let b2 := b1.pushMP (b1.steps.length - 1) iP hLast hiP1 r1.2.2.2.1 hgP1
   have hb2len : b2.steps.length = b1.steps.length + 1 := gfPushMP_len _ _ _ _ _ _ _
-  ⟨b2, by have := r1.2.1; dsimp only [b1] at hb2len; omega,
+  ⟨b2, lt_add_one_of_lt r1.2.1 hb2len,
     fun k hk => (gfPushMP_old _ _ _ _ _ _ _ (Nat.lt_trans hk r1.2.1)).trans (r1.2.2.1 k hk),
-    by
-      rw [show b2.steps.length - 1 = b1.steps.length by omega]
-      exact b1.pushMP_getD_new _ _ _ _ _ _,
-    by
-      have hs2 := b1.pushMP_linesSize (b1.steps.length - 1) iP
-        (by have := r1.2.1; dsimp only [b1]; omega) hiP1 r1.2.2.2.1 hgP1
-      have hs1 := r1.2.2.2.2
-      have hQle : Q.formSize ≤ wireSchemaMaxSize := by
-        have h1 := fDeriv_conclusion_le_treeSize d
-        simp only [PForm.formSize] at h1; omega
-      have hQsub : (Q.subst σ).formSize ≤ wireSchemaMaxSize * M :=
-        Nat.le_trans (PForm.formSize_subst_le σ Q M hM (fun v _ => hσ v))
-          (Nat.mul_le_mul_right M hQle)
-      have h2m : 2 * wireSchemaMaxSize * M = wireSchemaMaxSize * M + wireSchemaMaxSize * M := by
-        simp only [Nat.mul_assoc]; omega
-      dsimp only [b2, b1] at hs2 hs1 ⊢; omega⟩
+    (pushMP_last_eq hb2len).symm ▸ b1.pushMP_getD_new _ _ _ _ _ _,
+    wireSchema1_linesSize r1.2.2.2.2
+      (b1.pushMP_linesSize (b1.steps.length - 1) iP hLast hiP1 r1.2.2.2.1 hgP1)
+      (Nat.le_trans (PForm.formSize_subst_le σ Q M hM (fun v _ => hσ v))
+        (Nat.mul_le_mul_right M (wireSchema_concl_imp1 d hd)))⟩
 
 private def wirePushSchema2 {hyps : List PForm}
-    (b : GFBuilder pformLang stdPFormRules hyps) {P Q R : PForm}
-    (d : FDeriv [] (P.imp (Q.imp R)))
+    (b : GFB hyps) {P Q R : PForm} (d : FDeriv [] (P.imp (Q.imp R)))
     (σ : Nat → PForm) {M : Nat} (hM : 1 ≤ M) (hσ : ∀ v, (σ v).formSize ≤ M)
     (hd : d.treeSize ≤ wireSchemaMaxSize)
     (iP iQ : Nat) (hiP : iP < b.steps.length) (hiQ : iQ < b.steps.length)
@@ -375,31 +348,20 @@ private def wirePushSchema2 {hyps : List PForm}
   let b1 := r1.1
   have hiQ1 : iQ < b1.steps.length := Nat.lt_trans hiQ r1.2.1
   have hgQ1 : b1.lines.getD iQ pformLang.botForm = Q.subst σ := (r1.2.2.1 iQ hiQ).trans hgQ
-  let b2 := b1.pushMP (b1.steps.length - 1) iQ (by have := r1.2.1; dsimp only [b1]; omega)
-    hiQ1 r1.2.2.2.1 hgQ1
+  have hLast : b1.steps.length - 1 < b1.steps.length := sub_one_lt_of_lt r1.2.1
+  let b2 := b1.pushMP (b1.steps.length - 1) iQ hLast hiQ1 r1.2.2.2.1 hgQ1
   have hb2len : b2.steps.length = b1.steps.length + 1 := gfPushMP_len _ _ _ _ _ _ _
-  ⟨b2, by have := r1.2.1; dsimp only [b1] at hb2len; omega,
+  ⟨b2, lt_add_one_of_lt r1.2.1 hb2len,
     fun k hk => (gfPushMP_old _ _ _ _ _ _ _ (Nat.lt_trans hk r1.2.1)).trans (r1.2.2.1 k hk),
-    by
-      rw [show b2.steps.length - 1 = b1.steps.length by omega]
-      exact b1.pushMP_getD_new _ _ _ _ _ _,
-    by
-      have hs2 := b1.pushMP_linesSize (b1.steps.length - 1) iQ
-        (by have := r1.2.1; dsimp only [b1]; omega) hiQ1 r1.2.2.2.1 hgQ1
-      have hs1 := r1.2.2.2.2
-      have hRle : R.formSize ≤ wireSchemaMaxSize := by
-        have h1 := fDeriv_conclusion_le_treeSize d
-        simp only [PForm.formSize] at h1; omega
-      have hRsub : (R.subst σ).formSize ≤ wireSchemaMaxSize * M :=
-        Nat.le_trans (PForm.formSize_subst_le σ R M hM (fun v _ => hσ v))
-          (Nat.mul_le_mul_right M hRle)
-      have h3m : 3 * wireSchemaMaxSize * M = 2 * wireSchemaMaxSize * M + wireSchemaMaxSize * M := by
-        simp only [Nat.mul_assoc]; omega
-      dsimp only [b2, b1] at hs2 hs1 ⊢; omega⟩
+    (pushMP_last_eq hb2len).symm ▸ b1.pushMP_getD_new _ _ _ _ _ _,
+    wireSchema2_linesSize r1.2.2.2.2
+      (b1.pushMP_linesSize (b1.steps.length - 1) iQ hLast hiQ1 r1.2.2.2.1 hgQ1)
+      (Nat.le_trans (PForm.formSize_subst_le σ R M hM (fun v _ => hσ v))
+        (Nat.mul_le_mul_right M (wireSchema_concl_imp2 d hd)))⟩
 
 /-- Push a hypothesis `φ ∈ hyps` onto `b` with `linesSize` overhead `φ.formSize`. -/
 def wirePushHyp {hyps : List PForm}
-    (b : GFBuilder pformLang stdPFormRules hyps) (φ : PForm) (hm : φ ∈ hyps) :
+    (b : GFB hyps) (φ : PForm) (hm : φ ∈ hyps) :
     WireRes hyps b φ φ.formSize :=
   let b1 := b.pushHyp (φ : pformLang.Form) hm
   ⟨b1, by
@@ -421,16 +383,16 @@ def wirePushHyp {hyps : List PForm}
 
 /-- Push a Modus Ponens step onto `b` with `linesSize` overhead `B.formSize`. -/
 def wirePushMP {hyps : List PForm}
-    (b : GFBuilder pformLang stdPFormRules hyps) {A B : PForm}
+    (b : GFB hyps) {A B : PForm}
     (iImp iAnt : Nat) (h1 : iImp < b.steps.length) (h2 : iAnt < b.steps.length)
     (hg1 : b.lines.getD iImp pformLang.botForm = A.imp B)
     (hg2 : b.lines.getD iAnt pformLang.botForm = A) :
     WireRes hyps b B B.formSize :=
   let b1 := b.pushMP iImp iAnt h1 h2 hg1 hg2
   have hlen : b1.steps.length = b.steps.length + 1 := gfPushMP_len _ _ _ _ _ _ _
-  ⟨b1, by omega, fun k hk => gfPushMP_old _ _ _ _ _ _ _ hk,
-    by rw [show b1.steps.length - 1 = b.steps.length by omega]; exact b.pushMP_getD_new _ _ _ _ _ _,
-    by have hs := b.pushMP_linesSize iImp iAnt h1 h2 hg1 hg2; dsimp only [b1] at hs ⊢; omega⟩
+  ⟨b1, hlen ▸ Nat.lt_succ_self _, fun _ hk => gfPushMP_old _ _ _ _ _ _ _ hk,
+    (pushMP_last_eq hlen).symm ▸ b.pushMP_getD_new _ _ _ _ _ _,
+    Nat.le_of_eq (b.pushMP_linesSize iImp iAnt h1 h2 hg1 hg2)⟩
 
 /-! ### Acyclic Extension Allocator (`ExtAlloc`) and Subformula Wire Trees (`WireTree`) -/
 
@@ -514,6 +476,31 @@ private theorem nextVar_mono {base : Nat} {e₁ e₂ : ExtAlloc base} {more : Li
   simp only [ExtAlloc.nextVar, hm, List.length_append] at hx ⊢
   exact Nat.lt_of_lt_of_le hx (Nat.add_le_add_left (Nat.le_add_right _ _) _)
 
+private theorem alloc_nextVar_lt {base : Nat} (ea : ExtAlloc base) (D : PForm)
+    (hD : D.maxVarSucc ≤ ea.nextVar) {v : Nat} (hv : v < ea.nextVar) :
+    v < (ea.alloc D hD).1.nextVar :=
+  (ExtAlloc.alloc_nextVar ea D hD).symm ▸ Nat.lt_succ_of_lt hv
+
+private theorem alloc_nextVar_self {base : Nat} (ea : ExtAlloc base) (D : PForm)
+    (hD : D.maxVarSucc ≤ ea.nextVar) :
+    (ea.alloc D hD).2 < (ea.alloc D hD).1.nextVar :=
+  (ExtAlloc.alloc_nextVar ea D hD).symm ▸ Nat.lt_succ_self _
+
+private theorem alloc_mem_self {base : Nat} (ea : ExtAlloc base) (D : PForm)
+    (hD : D.maxVarSucc ≤ ea.nextVar) :
+    ∃ j, ∃ hj : j < (ea.alloc D hD).1.defs.length,
+      (ea.alloc D hD).2 = base + j ∧ ((ea.alloc D hD).1.defs[j]'hj) = D :=
+  ⟨ea.defs.length, by simp only [ExtAlloc.alloc, List.length_append, List.length_singleton]; exact Nat.lt_succ_self _,
+    rfl, by simp only [ExtAlloc.alloc, List.getElem_append_right (Nat.le_refl _), Nat.sub_self, List.getElem_cons_zero]⟩
+
+private theorem alloc_mem_old {base : Nat} (ea : ExtAlloc base) (D : PForm)
+    (hD : D.maxVarSucc ≤ ea.nextVar) {w : Nat} {D' : PForm}
+    (h : ∃ j, ∃ hj : j < ea.defs.length, w = base + j ∧ ea.defs[j]'hj = D') :
+    ∃ j, ∃ hj : j < (ea.alloc D hD).1.defs.length, w = base + j ∧ (ea.alloc D hD).1.defs[j]'hj = D' :=
+  h.elim fun j ⟨hj, hw, hd⟩ =>
+    ⟨j, by simp only [ExtAlloc.alloc, List.length_append, List.length_singleton]; exact Nat.lt_succ_of_lt hj,
+    hw, by simp only [ExtAlloc.alloc, List.getElem_append_left hj]; exact hd⟩
+
 private def compileWireImp {base : Nat} (ea : ExtAlloc base) (env : Nat → Nat) (α β : PForm)
     (r1 : { r : ExtAlloc base × WireTree //
       (∃ more, r.1.defs = ea.defs ++ more ∧ more.length ≤ α.formSize ∧ ∀ d ∈ more, d.formSize ≤ 3) ∧
@@ -527,40 +514,32 @@ private def compileWireImp {base : Nat} (ea : ExtAlloc base) (env : Nat → Nat)
       r.2.root < r.1.nextVar ∧
       r.2.Matches base r.1.defs env (α.imp β) } := by
   have hroot1 : r1.1.2.root < r2.1.1.nextVar :=
-    let ⟨_, hm2, _, _⟩ := r2.2.1; nextVar_mono hm2 r1.2.2.1
+    r2.2.1.elim fun _ ⟨hm2, _⟩ => nextVar_mono hm2 r1.2.2.1
   have hDmax : ((PForm.var r1.1.2.root).imp (PForm.var r2.1.2.root)).maxVarSucc ≤ r2.1.1.nextVar := by
     simp only [PForm.maxVarSucc, Nat.max_le]
     exact ⟨hroot1, r2.2.2.1⟩
   let res := r2.1.1.alloc ((PForm.var r1.1.2.root).imp (PForm.var r2.1.2.root)) hDmax
-  refine ⟨(res.1, .imp res.2 r1.1.2 r2.1.2), ?_, ?_, ?_⟩
+  refine ⟨(res.1, .imp res.2 r1.1.2 r2.1.2), ?_, alloc_nextVar_self _ _ hDmax, ?_⟩
   · rcases r1.2.1 with ⟨m1, hm1, hl1, hs1⟩
     rcases r2.2.1 with ⟨m2, hm2, hl2, hs2⟩
-    refine ⟨m1 ++ m2 ++ [(PForm.var r1.1.2.root).imp (PForm.var r2.1.2.root)], ?_, ?_, ?_⟩
-    · simp only [res, ExtAlloc.alloc_defs, hm2, hm1, List.append_assoc]
-    · simp only [List.length_append, List.length_singleton, PForm.formSize]
-      rw [Nat.add_comm 1 α.formSize, Nat.add_right_comm α.formSize 1 β.formSize]
-      exact Nat.add_le_add_right (Nat.add_le_add hl1 hl2) 1
-    · intro d hd
-      rcases List.mem_append.mp hd with h12 | h3
-      · rcases List.mem_append.mp h12 with h1 | h2
-        · exact hs1 d h1
-        · exact hs2 d h2
-      · rw [List.mem_singleton.mp h3]; exact Nat.le_refl 3
-  · change res.2 < res.1.nextVar
-    dsimp only [res, ExtAlloc.alloc, ExtAlloc.nextVar]
-    rw [List.length_append, List.length_singleton]
-    exact Nat.lt_succ_self _
+    refine ⟨m1 ++ m2 ++ [(PForm.var r1.1.2.root).imp (PForm.var r2.1.2.root)],
+      by simp only [res, ExtAlloc.alloc_defs, hm2, hm1, List.append_assoc],
+      by
+        rw [List.length_append, List.length_append, List.length_singleton,
+          PForm.formSize, Nat.add_assoc 1, Nat.add_comm 1]
+        exact Nat.add_le_add_right (Nat.add_le_add hl1 hl2) 1,
+      fun d hd => ?_⟩
+    rcases List.mem_append.mp hd with h12 | h3
+    · exact (List.mem_append.mp h12).elim (hs1 d) (hs2 d)
+    · rw [List.mem_singleton.mp h3]; exact Nat.le_refl 3
   · rcases r2.2.1 with ⟨m2, hm2, _, _⟩
-    have hlMatch : r1.1.2.Matches base res.1.defs env α := by
-      have h := r1.2.2.2.append_right (more := m2 ++ [(PForm.var r1.1.2.root).imp (PForm.var r2.1.2.root)])
-      simpa only [res, ExtAlloc.alloc_defs, hm2, List.append_assoc] using h
-    have hrMatch : r2.1.2.Matches base res.1.defs env β := by
-      have h := r2.2.2.2.append_right (more := [(PForm.var r1.1.2.root).imp (PForm.var r2.1.2.root)])
-      simpa only [res, ExtAlloc.alloc_defs] using h
-    exact ⟨⟨r2.1.1.defs.length, by
-      simp only [res, ExtAlloc.alloc, List.length_append, List.length_singleton]; exact Nat.lt_succ_self _,
-      rfl, by simp only [res, ExtAlloc.alloc, List.getElem_append_right (Nat.le_refl _),
-        Nat.sub_self, List.getElem_cons_zero]⟩, hlMatch, hrMatch⟩
+    have hlM : r1.1.2.Matches base res.1.defs env α := by
+      simpa only [res, ExtAlloc.alloc_defs, hm2, List.append_assoc] using
+        r1.2.2.2.append_right (more := m2 ++ [(PForm.var r1.1.2.root).imp (PForm.var r2.1.2.root)])
+    have hrM : r2.1.2.Matches base res.1.defs env β := by
+      simpa only [res, ExtAlloc.alloc_defs] using
+        r2.2.2.2.append_right (more := [(PForm.var r1.1.2.root).imp (PForm.var r2.1.2.root)])
+    exact ⟨alloc_mem_self _ _ hDmax, hlM, hrM⟩
 
 /-- Compile `φ : PForm` evaluated under wire environment `env` into acyclic constant-size (`≤ 3`)
 extension definitions, returning the extended `ExtAlloc` and matching `WireTree`. -/
@@ -593,30 +572,101 @@ def compileWire {base : Nat} (ea : ExtAlloc base) (env : Nat → Nat)
   | .imp α β =>
       let r1 := compileWire ea env henv α
       have henv1 : ∀ v, env v < r1.1.1.nextVar := fun v =>
-        let ⟨_, hm1, _, _⟩ := r1.2.1; nextVar_mono hm1 (henv v)
+        r1.2.1.elim fun _ ⟨hm1, _⟩ => nextVar_mono hm1 (henv v)
       let r2 := compileWire r1.1.1 env henv1 β
       compileWireImp ea env α β r1 r2
 
 /-! ### Structural Wire Congruence, Equality, Substitution Equivalence, and Goal Unrolling -/
 
 /-- Indexed result extending `b` with a derived line `r.2` equal to `φ` within `budget`. -/
-abbrev WIdx (hyps : List PForm) (b : GFBuilder pformLang stdPFormRules hyps)
+abbrev WIdx (hyps : List PForm) (b : GFB hyps)
     (φ : PForm) (budget : Nat) :=
-  { r : GFBuilder pformLang stdPFormRules hyps × Nat //
+  { r : GFB hyps × Nat //
     b.steps.length ≤ r.1.steps.length ∧
     (∀ k < b.steps.length, r.1.lines.getD k pformLang.botForm = b.lines.getD k pformLang.botForm) ∧
     r.2 < r.1.steps.length ∧
     r.1.lines.getD r.2 pformLang.botForm = φ ∧
     r.1.linesSize ≤ b.linesSize + budget }
+local macro "PWIdx" ba:term:arg d:term:arg b:term:arg φ:term:arg bu:term:arg : term =>
+  `(WIdx (pefExtHyps $ba $d) $b $φ $bu)
 
-private def WIdx.ofRes {hyps : List PForm} {b : GFBuilder pformLang stdPFormRules hyps}
+private theorem le1_3 : 1 ≤ 3 := by decide
+private theorem le1_5 : 1 ≤ 5 := by decide
+private theorem le1_7 : 1 ≤ 7 := by decide
+private theorem le1_13 : 1 ≤ 13 := by decide
+private theorem formSize_var_imp_le_three (a b : Nat) :
+    ((PForm.var a).imp (PForm.var b)).formSize ≤ 3 := by simp only [PForm.formSize]; omega
+private theorem formSize_var_neg_le_three (w : Nat) :
+    (PForm.var w).neg.formSize ≤ 3 := by simp only [PForm.neg, PForm.formSize]; omega
+private theorem formSize_var_neg_neg_le_five (w : Nat) :
+    (PForm.var w).neg.neg.formSize ≤ 5 := by simp only [PForm.neg, PForm.formSize]; omega
+private theorem formSize_K_ax_le_five (a b : Nat) :
+    ((PForm.var a).imp ((PForm.var b).imp (PForm.var a))).formSize ≤ 5 := by
+  simp only [PForm.formSize]; omega
+private theorem formSize_S_ax_le_thirteen (a b c : Nat) :
+    (((PForm.var a).imp ((PForm.var b).imp (PForm.var c))).imp
+      (((PForm.var a).imp (PForm.var b)).imp ((PForm.var a).imp (PForm.var c)))).formSize ≤ 13 := by
+  simp only [PForm.formSize]; omega
+private theorem formSize_imp3_le_seven (a b c : Nat) :
+    ((PForm.var a).imp ((PForm.var b).imp (PForm.var c))).formSize ≤ 7 := by
+  simp only [PForm.formSize]; omega
+private theorem formSize_mp_concl_le_seven (a b c : Nat) :
+    (((PForm.var a).imp (PForm.var b)).imp ((PForm.var a).imp (PForm.var c))).formSize ≤ 7 := by
+  simp only [PForm.formSize]; omega
+private theorem formSize_dn_ax_le_seven (a : Nat) :
+    ((PForm.var a).neg.neg.imp (PForm.var a)).formSize ≤ 7 := by
+  simp only [PForm.neg, PForm.formSize]; omega
+private theorem formSize_imp_vars_le_3M {l r M : Nat} (hM : 1 ≤ M) :
+    ((PForm.var l).imp (PForm.var r)).formSize ≤ 3 * M := by simp only [PForm.formSize]; omega
+private theorem three_mul_pos {M : Nat} (hM : 1 ≤ M) : 1 ≤ 3 * M := by omega
+private theorem add_three_pos {M : Nat} (hM : 1 ≤ M) : 1 ≤ M + 3 := by omega
+private theorem formSize_ite2 {A B : PForm} {M : Nat} (hA : A.formSize ≤ M) (hB : B.formSize ≤ M) (v : Nat) :
+    (if v = 0 then A else B).formSize ≤ M := by split <;> assumption
+private theorem formSize_ite3 {A B C : PForm} {M : Nat}
+    (hA : A.formSize ≤ M) (hB : B.formSize ≤ M) (hC : C.formSize ≤ M) (v : Nat) :
+    (if v = 0 then A else if v = 1 then B else C).formSize ≤ M := by split; exact hA; split; exact hB; exact hC
+private theorem formSize_ite4 {A B C D : PForm} {M : Nat}
+    (hA : A.formSize ≤ M) (hB : B.formSize ≤ M) (hC : C.formSize ≤ M) (hD : D.formSize ≤ M) (v : Nat) :
+    (if v = 0 then A else if v = 1 then B else if v = 2 then C else D).formSize ≤ M := by
+  split; exact hA; split; exact hB; split; exact hC; exact hD
+private theorem formSize_ite5 {A B C D E : PForm} {M : Nat}
+    (hA : A.formSize ≤ M) (hB : B.formSize ≤ M) (hC : C.formSize ≤ M)
+    (hD : D.formSize ≤ M) (hE : E.formSize ≤ M) (v : Nat) :
+    (if v = 0 then A else if v = 1 then B else if v = 2 then C else if v = 3 then D else E).formSize ≤ M := by
+  split; exact hA; split; exact hB; split; exact hC; split; exact hD; exact hE
+
+private theorem wireRes_lastLt {hyps : List PForm} {b : GFB hyps}
+    {φ : PForm} {n : Nat} (r : WireRes hyps b φ n) : r.1.steps.length - 1 < r.1.steps.length :=
+  sub_one_lt_of_lt r.2.1
+
+private def WIdx.ofRes {hyps : List PForm} {b : GFB hyps}
     {φ : PForm} {budget : Nat} (r : WireRes hyps b φ budget) : WIdx hyps b φ budget :=
   ⟨(r.1, r.1.steps.length - 1), Nat.le_of_lt r.2.1, r.2.2.1,
-    by dsimp only; have := r.2.1; omega, r.2.2.2.1, r.2.2.2.2⟩
+    wireRes_lastLt r, r.2.2.2.1, r.2.2.2.2⟩
+
+private def withW {hyps : List PForm} {b : GFB hyps} {φ : PForm} {n : Nat} {β : Type _}
+    (r : WIdx hyps b φ n)
+    (k : (b1 : GFB hyps) → (i1 : Nat) → b.steps.length ≤ b1.steps.length →
+      (∀ j < b.steps.length, b1.lines.getD j pformLang.botForm = b.lines.getD j pformLang.botForm) →
+      i1 < b1.steps.length → b1.lines.getD i1 pformLang.botForm = φ → b1.linesSize ≤ b.linesSize + n → β) : β :=
+  k r.1.1 r.1.2 r.2.1 r.2.2.1 r.2.2.2.1 r.2.2.2.2.1 r.2.2.2.2.2
+
+private theorem step_mono_old {hyps : List PForm} {b0 b1 : GFB hyps} {i : Nat}
+    (hle : b0.steps.length ≤ b1.steps.length)
+    (hold : ∀ j < b0.steps.length, b1.lines.getD j pformLang.botForm = b0.lines.getD j pformLang.botForm)
+    (hi : i < b0.steps.length) :
+    i < b1.steps.length ∧ b1.lines.getD i pformLang.botForm = b0.lines.getD i pformLang.botForm :=
+  ⟨Nat.lt_of_lt_of_le hi hle, hold i hi⟩
+private theorem step_mono_lt {hyps : List PForm} {b0 b1 : GFB hyps} {i : Nat}
+    (hlt : b0.steps.length < b1.steps.length)
+    (hold : ∀ j < b0.steps.length, b1.lines.getD j pformLang.botForm = b0.lines.getD j pformLang.botForm)
+    (hi : i < b0.steps.length) :
+    i < b1.steps.length ∧ b1.lines.getD i pformLang.botForm = b0.lines.getD i pformLang.botForm :=
+  ⟨Nat.lt_trans hi hlt, hold i hi⟩
 
 /-- Push Hilbert axiom `K` (`A → B → A`) onto `b`. -/
 def wirePushAxK {hyps : List PForm}
-    (b : GFBuilder pformLang stdPFormRules hyps) (A B : PForm) :
+    (b : GFB hyps) (A B : PForm) :
     WireRes hyps b (A.imp (B.imp A)) (A.imp (B.imp A)).formSize :=
   let d : FDeriv hyps (A.imp (B.imp A)) := .axK hyps A B
   let b1 := b.pushFDeriv d
@@ -625,7 +675,7 @@ def wirePushAxK {hyps : List PForm}
 
 /-- Push Hilbert axiom `S` onto `b`. -/
 def wirePushAxS {hyps : List PForm}
-    (b : GFBuilder pformLang stdPFormRules hyps) (A B C : PForm) :
+    (b : GFB hyps) (A B C : PForm) :
     WireRes hyps b ((A.imp (B.imp C)).imp ((A.imp B).imp (A.imp C)))
       ((A.imp (B.imp C)).imp ((A.imp B).imp (A.imp C))).formSize :=
   let d : FDeriv hyps _ := .axS hyps A B C
@@ -635,30 +685,30 @@ def wirePushAxS {hyps : List PForm}
 
 /-- Push Hilbert double-negation axiom `DN` onto `b`. -/
 def wirePushAxDN {hyps : List PForm}
-    (b : GFBuilder pformLang stdPFormRules hyps) (A : PForm) :
+    (b : GFB hyps) (A : PForm) :
     WireRes hyps b (A.neg.neg.imp A) (A.neg.neg.imp A).formSize :=
   let d : FDeriv hyps _ := .axDN hyps A
   let b1 := b.pushFDeriv d
   ⟨b1, b.pushFDeriv_steps_gt d, fun k hk => b.pushFDeriv_getD_old d hk,
     b.pushFDeriv_getD_last d, by rw [b.pushFDeriv_linesSize d]; exact Nat.le_refl _⟩
 
+private theorem wireLiftG_linesSize {G φ : PForm} {s0 s1 s2 : Nat}
+    (h1 : s1 ≤ s0 + (φ.imp (G.imp φ)).formSize) (h2 : s2 ≤ s1 + (G.imp φ).formSize) :
+    s2 ≤ s0 + (3 * φ.formSize + 2 * G.formSize + 4) := by
+  simp only [PForm.formSize] at h1 h2; omega
+
 private def wireLiftG {hyps : List PForm}
-    (b : GFBuilder pformLang stdPFormRules hyps) (G φ : PForm)
-    (iφ : Nat) (hiφ : iφ < b.steps.length)
+    (b : GFB hyps) (G φ : PForm) (iφ : Nat) (hiφ : iφ < b.steps.length)
     (hgφ : b.lines.getD iφ pformLang.botForm = φ) :
     WireRes hyps b (G.imp φ) (3 * φ.formSize + 2 * G.formSize + 4) :=
   let rK := wirePushAxK b φ G
   let b1 := rK.1
   have hiφ1 : iφ < b1.steps.length := Nat.lt_trans hiφ rK.2.1
   have hgφ1 : b1.lines.getD iφ pformLang.botForm = φ := (rK.2.2.1 iφ hiφ).trans hgφ
-  let rM := wirePushMP b1 (b1.steps.length - 1) iφ (by have := rK.2.1; dsimp only [b1]; omega)
-    hiφ1 rK.2.2.2.1 hgφ1
+  let rM := wirePushMP b1 (b1.steps.length - 1) iφ (wireRes_lastLt rK) hiφ1 rK.2.2.2.1 hgφ1
   ⟨rM.1, Nat.lt_trans rK.2.1 rM.2.1,
     fun k hk => (rM.2.2.1 k (Nat.lt_trans hk rK.2.1)).trans (rK.2.2.1 k hk),
-    rM.2.2.2.1, by
-      have h1 : rK.1.linesSize ≤ b.linesSize + (φ.imp (G.imp φ)).formSize := rK.2.2.2.2
-      have h2 : rM.1.linesSize ≤ rK.1.linesSize + (G.imp φ).formSize := rM.2.2.2.2
-      simp only [PForm.formSize] at h1 h2 ⊢; omega⟩
+    rM.2.2.2.1, wireLiftG_linesSize rK.2.2.2.2 rM.2.2.2.2⟩
 
 /-- Uniform per-node budget constant for `O(1)` wire biconditional congruence steps. -/
 def wireNodeConst : Nat :=
@@ -684,41 +734,47 @@ private theorem le_add_chain6 {x0 x1 x2 x3 x4 x5 x6 d1 d2 d3 d4 d5 d6 D : Nat}
     (h1 : x1 ≤ x0 + d1) (h2 : x2 ≤ x1 + d2) (h3 : x3 ≤ x2 + d3)
     (h4 : x4 ≤ x3 + d4) (h5 : x5 ≤ x4 + d5) (h6 : x6 ≤ x5 + d6)
     (hD : d1 + d2 + d3 + d4 + d5 + d6 ≤ D) : x6 ≤ x0 + D := by omega
+private theorem le_add_chain7 {x0 x1 x2 x3 x4 x5 x6 x7 d1 d2 d3 d4 d5 d6 d7 D : Nat}
+    (h1 : x1 ≤ x0 + d1) (h2 : x2 ≤ x1 + d2) (h3 : x3 ≤ x2 + d3) (h4 : x4 ≤ x3 + d4)
+    (h5 : x5 ≤ x4 + d5) (h6 : x6 ≤ x5 + d6) (h7 : x7 ≤ x6 + d7)
+    (hD : d1 + d2 + d3 + d4 + d5 + d6 + d7 ≤ D) : x7 ≤ x0 + D := by omega
 
 /-- Preservation of prior lines across a `WIdx` extension. -/
-theorem widx_mono_old {hyps : List PForm} {b : GFBuilder pformLang stdPFormRules hyps}
+theorem widx_mono_old {hyps : List PForm} {b : GFB hyps}
     {φ : PForm} {n : Nat} (r : WIdx hyps b φ n) {k : Nat} (hk : k < b.steps.length) :
     k < r.1.1.steps.length ∧ r.1.1.lines.getD k pformLang.botForm = b.lines.getD k pformLang.botForm :=
   ⟨Nat.lt_of_lt_of_le hk r.2.1, r.2.2.1 k hk⟩
 
 /-- Preservation of prior lines across a `WireRes` extension. -/
-theorem wireRes_mono_old {hyps : List PForm} {b : GFBuilder pformLang stdPFormRules hyps}
+theorem wireRes_mono_old {hyps : List PForm} {b : GFB hyps}
     {φ : PForm} {n : Nat} (r : WireRes hyps b φ n) {k : Nat} (hk : k < b.steps.length) :
     k < r.1.steps.length ∧ r.1.lines.getD k pformLang.botForm = b.lines.getD k pformLang.botForm :=
   ⟨Nat.lt_trans hk r.2.1, r.2.2.1 k hk⟩
 
+private theorem wireApplyIffMP_bound {bSz M : Nat} (hB : bSz ≤ M) :
+    2 * wireSchemaMaxSize * M + bSz ≤ (2 * wireSchemaMaxSize + 1) * M := by
+  rw [Nat.add_mul, Nat.one_mul]; omega
+
 /-- Derive `B` as the last line of `b` from prior lines `A ↔ B` and `A`. -/
 def wireApplyIffMPRes {hyps : List PForm}
-    (b : GFBuilder pformLang stdPFormRules hyps) (A B : PForm) {M : Nat}
+    (b : GFB hyps) (A B : PForm) {M : Nat}
     (hM : 1 ≤ M) (hA : A.formSize ≤ M) (hB : B.formSize ≤ M)
     (iIff iA : Nat) (hIff : iIff < b.steps.length) (hAi : iA < b.steps.length)
     (hgIff : b.lines.getD iIff pformLang.botForm = A.iff B)
     (hgA : b.lines.getD iA pformLang.botForm = A) :
-    WireRes hyps b B ((2 * wireSchemaMaxSize + 1) * M) := by
+    WireRes hyps b B ((2 * wireSchemaMaxSize + 1) * M) :=
   let σ : Nat → PForm := fun v => if v = 0 then A else B
-  have hσ : ∀ v, (σ v).formSize ≤ M := fun v => by dsimp only [σ]; split <;> assumption
-  let r1 := wirePushSchema1 b wireIffMP σ hM hσ wireIffMP_le iIff hIff hgIff
+  let r1 := wirePushSchema1 b wireIffMP σ hM (formSize_ite2 hA hB) wireIffMP_le iIff hIff hgIff
   have hmA := wireRes_mono_old r1 hAi
-  let r2 := wirePushMP r1.1 (r1.1.steps.length - 1) iA (by have := r1.2.1; omega) hmA.1
+  let r2 := wirePushMP r1.1 (r1.1.steps.length - 1) iA (wireRes_lastLt r1) hmA.1
     r1.2.2.2.1 (hmA.2.trans hgA)
-  refine ⟨r2.1, Nat.lt_trans r1.2.1 r2.2.1,
-    fun k hk => (r2.2.2.1 k (Nat.lt_trans hk r1.2.1)).trans (r1.2.2.1 k hk), r2.2.2.2.1, ?_⟩
-  have h2 : r2.1.linesSize ≤ r1.1.linesSize + B.formSize := r2.2.2.2.2
-  exact le_add_chain2 r1.2.2.2.2 h2 (by rw [Nat.add_mul, Nat.one_mul]; omega)
+  ⟨r2.1, Nat.lt_trans r1.2.1 r2.2.1,
+    fun k hk => (r2.2.2.1 k (Nat.lt_trans hk r1.2.1)).trans (r1.2.2.1 k hk), r2.2.2.2.1,
+    le_add_chain2 r1.2.2.2.2 r2.2.2.2.2 (wireApplyIffMP_bound hB)⟩
 
 /-- Indexed version of `wireApplyIffMPRes`. -/
 def wireApplyIffMP {hyps : List PForm}
-    (b : GFBuilder pformLang stdPFormRules hyps) (A B : PForm) {M : Nat}
+    (b : GFB hyps) (A B : PForm) {M : Nat}
     (hM : 1 ≤ M) (hA : A.formSize ≤ M) (hB : B.formSize ≤ M)
     (iIff iA : Nat) (hIff : iIff < b.steps.length) (hAi : iA < b.steps.length)
     (hgIff : b.lines.getD iIff pformLang.botForm = A.iff B)
@@ -731,290 +787,287 @@ def wireStepConst : Nat :=
   18 * wireSchemaMaxSize + 20
 
 /-- Lift `(A ↔ var l)` and `(B ↔ var r)` across an extension wire `w ↔ (var l → var r)`. -/
+private theorem formSize_imp_le_3M {A B : PForm} {M : Nat} (hM : 1 ≤ M)
+    (hA : A.formSize ≤ M) (hB : B.formSize ≤ M) : (A.imp B).formSize ≤ 3 * M := by
+  simp only [PForm.formSize]; omega
+
+private theorem wireStepImpLift_bound (M : Nat) (hM : 1 ≤ M) :
+    3 * wireSchemaMaxSize * M + 15 + 2 * wireSchemaMaxSize * 3 +
+      3 * wireSchemaMaxSize * (3 * M) ≤ wireStepConst * M := by
+  have hM1 : 2 * wireSchemaMaxSize * 3 ≤ 6 * wireSchemaMaxSize * M := by
+    have : 6 * wireSchemaMaxSize * 1 ≤ 6 * wireSchemaMaxSize * M := Nat.mul_le_mul_left _ hM
+    simp only [Nat.mul_assoc] at this ⊢; omega
+  have h3 : 3 * wireSchemaMaxSize * (3 * M) = 9 * wireSchemaMaxSize * M := by
+    simp only [Nat.mul_assoc]; rw [Nat.mul_left_comm wireSchemaMaxSize 3 M, ← Nat.mul_assoc]
+  dsimp only [wireStepConst]; rw [Nat.add_mul, h3]
+  have h20 : 15 ≤ 20 * M := by omega
+  simp only [Nat.mul_assoc] at hM1 ⊢; omega
+
+private theorem mem_pefExtHyps_imp {base : Nat} {defs : List PForm} {w l r : Nat}
+    (hw : ∃ j, ∃ hj : j < defs.length, w = base + j ∧
+      defs[j]'hj = (PForm.var l).imp (PForm.var r)) :
+    (PForm.var w).iff ((PForm.var l).imp (PForm.var r)) ∈ pefExtHyps base defs := by
+  rcases hw with ⟨j, hj, rfl, hdef⟩; rw [← hdef]; exact mem_pefExtHyps_getElem base defs j hj
+
+private theorem mem_pefExtHyps_bot {base : Nat} {defs : List PForm} {w : Nat}
+    (hw : ∃ j, ∃ hj : j < defs.length, w = base + j ∧ defs[j]'hj = PForm.bot) :
+    (PForm.var w).iff PForm.bot ∈ pefExtHyps base defs := by
+  rcases hw with ⟨j, hj, rfl, hdef⟩; rw [← hdef]; exact mem_pefExtHyps_getElem base defs j hj
+
+/-- Lift `(A ↔ var l)` and `(B ↔ var r)` across an extension wire `w ↔ (var l → var r)`. -/
 def wireStepImpLift {base : Nat} {defs : List PForm}
-    (b : GFBuilder pformLang stdPFormRules (pefExtHyps base defs))
-    (A B : PForm) (w l r : Nat) {M : Nat}
+    (b : PEFBuilder base defs) (A B : PForm) (w l r : Nat) {M : Nat}
     (hM : 1 ≤ M) (hA : A.formSize ≤ M) (hB : B.formSize ≤ M)
     (hw : ∃ j, ∃ hj : j < defs.length, w = base + j ∧
       defs[j]'hj = (PForm.var l).imp (PForm.var r))
     (iA iB : Nat) (hiA : iA < b.steps.length) (hiB : iB < b.steps.length)
     (hgA : b.lines.getD iA pformLang.botForm = A.iff (PForm.var l))
     (hgB : b.lines.getD iB pformLang.botForm = B.iff (PForm.var r)) :
-    WIdx (pefExtHyps base defs) b ((A.imp B).iff (PForm.var w)) (wireStepConst * M) := by
-  have hm : (PForm.var w).iff ((PForm.var l).imp (PForm.var r)) ∈ pefExtHyps base defs := by
-    rcases hw with ⟨j, hj, rfl, hdef⟩
-    rw [← hdef]; exact mem_pefExtHyps_getElem base defs j hj
-  clear hw
+    PWIdx base defs b ((A.imp B).iff (PForm.var w)) (wireStepConst * M) :=
   let σC : Nat → PForm := fun v =>
     if v = 0 then A else if v = 1 then B else if v = 2 then PForm.var l else PForm.var r
-  have hσC : ∀ v, (σC v).formSize ≤ M := fun v => by
-    dsimp only [σC]
-    split; · exact hA
-    split; · exact hB
-    split <;> simp only [PForm.formSize] <;> omega
-  let rC := wirePushSchema2 b wireIffCongrImp σC hM hσC wireIffCongrImp_le
-    iA iB hiA hiB hgA hgB
-  let rH := wirePushHyp rC.1 ((PForm.var w).iff ((PForm.var l).imp (PForm.var r))) hm
+  withR (wirePushSchema2 b wireIffCongrImp σC hM (formSize_ite4 hA hB hM hM)
+      wireIffCongrImp_le iA iB hiA hiB hgA hgB) fun bC hltC holdC hgC hszC =>
+  withR (wirePushHyp bC ((PForm.var w).iff ((PForm.var l).imp (PForm.var r))) (mem_pefExtHyps_imp hw))
+      fun bH hltH holdH hgH hszH =>
   let σS : Nat → PForm := fun v => if v = 0 then PForm.var w else (PForm.var l).imp (PForm.var r)
-  have hσS : ∀ v, (σS v).formSize ≤ 3 := fun v => by
-    dsimp only [σS]; split <;> (simp only [PForm.formSize]; decide)
-  let rS := wirePushSchema1 rH.1 wireIffSymm σS (by decide) hσS wireIffSymm_le
-    (rH.1.steps.length - 1) (by have := rH.2.1; omega) rH.2.2.2.1
+  withR (wirePushSchema1 bH wireIffSymm σS le1_3
+      (formSize_ite2 le1_3 (formSize_var_imp_le_three l r)) wireIffSymm_le
+      (bH.steps.length - 1) (sub_one_lt_of_lt hltH) hgH) fun bS hltS holdS hgS hszS =>
   let σT : Nat → PForm := fun v =>
     if v = 0 then A.imp B else if v = 1 then (PForm.var l).imp (PForm.var r) else PForm.var w
-  have hσT : ∀ v, (σT v).formSize ≤ 3 * M := fun v => by
-    dsimp only [σT]
-    split; · simp only [PForm.formSize]; omega
-    split <;> simp only [PForm.formSize] <;> omega
-  have hiC1 := wireRes_mono_old rH (by have := rC.2.1; omega : rC.1.steps.length - 1 < rC.1.steps.length)
-  have hiC2 := wireRes_mono_old rS hiC1.1
-  have hgC : rS.1.lines.getD (rC.1.steps.length - 1) pformLang.botForm =
-      ((PForm.var 0).iff (PForm.var 1)).subst σT :=
-    (hiC2.2.trans (hiC1.2.trans rC.2.2.2.1))
-  let rT := wirePushSchema2 rS.1 wireIffTrans σT (by omega) hσT wireIffTrans_le
-    (rC.1.steps.length - 1) (rS.1.steps.length - 1) hiC2.1 (by have := rS.2.1; omega) hgC rS.2.2.2.1
-  refine ⟨(rT.1, rT.1.steps.length - 1),
-    Nat.le_of_lt (Nat.lt_trans rC.2.1 (Nat.lt_trans rH.2.1 (Nat.lt_trans rS.2.1 rT.2.1))),
-    fun k hk => ?_, by dsimp only; have := rT.2.1; omega, rT.2.2.2.1, ?_⟩
-  · have hk1 := Nat.lt_trans hk rC.2.1
-    have hk2 := Nat.lt_trans hk1 rH.2.1
-    have hk3 := Nat.lt_trans hk2 rS.2.1
-    exact (rT.2.2.1 k hk3).trans ((rS.2.2.1 k hk2).trans ((rH.2.2.1 k hk1).trans (rC.2.2.1 k hk)))
-  · dsimp only
-    have hH : rH.1.linesSize ≤ rC.1.linesSize + 15 := rH.2.2.2.2
-    have hM1 : 2 * wireSchemaMaxSize * 3 ≤ 6 * wireSchemaMaxSize * M := by
-      have : 6 * wireSchemaMaxSize * 1 ≤ 6 * wireSchemaMaxSize * M := Nat.mul_le_mul_left _ hM
-      simp only [Nat.mul_assoc] at this ⊢; omega
-    have h3 : 3 * wireSchemaMaxSize * (3 * M) = 9 * wireSchemaMaxSize * M := by
-      simp only [Nat.mul_assoc]
-      have hcomm : wireSchemaMaxSize * (3 * M) = 3 * (wireSchemaMaxSize * M) := by
-        rw [Nat.mul_left_comm]
-      rw [hcomm, ← Nat.mul_assoc]
-    have hbound : 3 * wireSchemaMaxSize * M + 15 + 2 * wireSchemaMaxSize * 3 +
-        3 * wireSchemaMaxSize * (3 * M) ≤ wireStepConst * M := by
-      dsimp only [wireStepConst]
-      rw [Nat.add_mul, h3]
-      have h20 : 15 ≤ 20 * M := by omega
-      simp only [Nat.mul_assoc] at hM1 ⊢; omega
-    exact le_add_chain4 rC.2.2.2.2 hH rS.2.2.2.2 rT.2.2.2.2 hbound
+  have hM3 := Nat.le_trans hM (Nat.le_mul_of_pos_left M le1_3)
+  have hiC1 := step_mono_lt hltH holdH (sub_one_lt_of_lt hltC)
+  have hiC2 := step_mono_lt hltS holdS hiC1.1
+  withR (wirePushSchema2 bS wireIffTrans σT (three_mul_pos hM)
+      (formSize_ite3 (formSize_imp_le_3M hM hA hB) (formSize_imp_vars_le_3M hM) hM3) wireIffTrans_le
+      (bC.steps.length - 1) (bS.steps.length - 1) hiC2.1 (sub_one_lt_of_lt hltS)
+      (hiC2.2.trans (hiC1.2.trans hgC)) hgS) fun bT hltT holdT hgT hszT =>
+  ⟨(bT, bT.steps.length - 1),
+    Nat.le_of_lt (lt_trans4 hltC hltH hltS hltT),
+    fun k hk =>
+      have hk1 := Nat.lt_trans hk hltC; have hk2 := Nat.lt_trans hk1 hltH; have hk3 := Nat.lt_trans hk2 hltS
+      (holdT k hk3).trans ((holdS k hk2).trans ((holdH k hk1).trans (holdC k hk))),
+    sub_one_lt_of_lt hltT, hgT,
+    le_add_chain4 hszC hszH hszS hszT (wireStepImpLift_bound M hM)⟩
 
 /-- Push reflexivity `(var w) ↔ (var w)` onto `b`. -/
-def wirePushIffRefl {hyps : List PForm}
-    (b : GFBuilder pformLang stdPFormRules hyps) (w : Nat) :
+def wirePushIffRefl {hyps : List PForm} (b : GFB hyps) (w : Nat) :
     WIdx hyps b ((PForm.var w).iff (PForm.var w)) wireSchemaMaxSize :=
-  let r := wirePushSchema0 b wireIffRefl (fun _ => PForm.var w) (Nat.le_refl 1)
-    (fun _ => Nat.le_refl 1) wireIffRefl_le
-  ⟨(r.1, r.1.steps.length - 1), Nat.le_of_lt r.2.1, r.2.2.1, by dsimp only; have := r.2.1; omega,
-    r.2.2.2.1, by dsimp only; exact le_add_of_le r.2.2.2.2 (by omega)⟩
+  let r := wirePushSchema0 b wireIffRefl (fun _ => PForm.var w) le1_1
+    (fun _ => le1_1) wireIffRefl_le
+  ⟨(r.1, r.1.steps.length - 1), Nat.le_of_lt r.2.1, r.2.2.1, wireRes_lastLt r,
+    r.2.2.2.1, le_add_of_le r.2.2.2.2 (Nat.mul_one wireSchemaMaxSize).le⟩
+
+private theorem wireBotToVarIff_bound :
+    11 + 2 * wireSchemaMaxSize * 1 ≤ wireNodeConst := by decide
 
 /-- Derive `⊥ ↔ var w` from an extension definition `w ↔ ⊥`. -/
 def wireBotToVarIff {base : Nat} {defs : List PForm}
-    (b : GFBuilder pformLang stdPFormRules (pefExtHyps base defs)) (w : Nat)
+    (b : PEFBuilder base defs) (w : Nat)
     (hw : ∃ j, ∃ hj : j < defs.length, w = base + j ∧ defs[j]'hj = PForm.bot) :
-    WIdx (pefExtHyps base defs) b (PForm.bot.iff (PForm.var w)) wireNodeConst := by
-  have hm : (PForm.var w).iff PForm.bot ∈ pefExtHyps base defs := by
-    rcases hw with ⟨j, hj, rfl, hdef⟩
-    rw [← hdef]; exact mem_pefExtHyps_getElem base defs j hj
-  clear hw
-  let rH := wirePushHyp b ((PForm.var w).iff PForm.bot) hm
+    PWIdx base defs b (PForm.bot.iff (PForm.var w)) wireNodeConst :=
+  withR (wirePushHyp b ((PForm.var w).iff PForm.bot) (mem_pefExtHyps_bot hw)) fun bH hltH holdH hgH hszH =>
   let σS : Nat → PForm := fun v => if v = 0 then PForm.var w else PForm.bot
-  have hσS : ∀ v, (σS v).formSize ≤ 1 := fun v => by dsimp only [σS]; split <;> rfl
-  let rS := wirePushSchema1 rH.1 wireIffSymm σS (Nat.le_refl 1) hσS wireIffSymm_le
-    (rH.1.steps.length - 1) (by have := rH.2.1; omega) rH.2.2.2.1
-  refine ⟨(rS.1, rS.1.steps.length - 1), Nat.le_of_lt (Nat.lt_trans rH.2.1 rS.2.1),
-    fun k hk => (rS.2.2.1 k (Nat.lt_trans hk rH.2.1)).trans (rH.2.2.1 k hk),
-    by dsimp only; have := rS.2.1; omega, rS.2.2.2.1, ?_⟩
-  dsimp only; have hH : rH.1.linesSize ≤ b.linesSize + 11 := rH.2.2.2.2
-  exact le_add_chain2 hH rS.2.2.2.2 (by decide)
+  withR (wirePushSchema1 bH wireIffSymm σS le1_1
+      (formSize_ite2 le1_1 le1_1) wireIffSymm_le
+      (bH.steps.length - 1) (sub_one_lt_of_lt hltH) hgH) fun bS hltS holdS hgS hszS =>
+  ⟨(bS, bS.steps.length - 1), Nat.le_of_lt (Nat.lt_trans hltH hltS),
+    fun k hk => (holdS k (Nat.lt_trans hk hltH)).trans (holdH k hk),
+    sub_one_lt_of_lt hltS, hgS, le_add_chain2 hszH hszS wireBotToVarIff_bound⟩
+
+private theorem proveEqBotStep_bound :
+    11 + 11 + 2 * wireSchemaMaxSize * 1 + 3 * wireSchemaMaxSize * 1 ≤ 5 * wireSchemaMaxSize + 22 := by omega
 
 private def proveEqBotStep {base : Nat} {defs : List PForm}
-    (b : GFBuilder pformLang stdPFormRules (pefExtHyps base defs)) (w₁ w₂ : Nat)
+    (b : PEFBuilder base defs) (w₁ w₂ : Nat)
     (hw₁ : ∃ j, ∃ hj : j < defs.length, w₁ = base + j ∧ defs[j]'hj = PForm.bot)
     (hw₂ : ∃ j, ∃ hj : j < defs.length, w₂ = base + j ∧ defs[j]'hj = PForm.bot) :
-    WIdx (pefExtHyps base defs) b ((PForm.var w₁).iff (PForm.var w₂)) (5 * wireSchemaMaxSize + 22) := by
-  have hm1 : (PForm.var w₁).iff PForm.bot ∈ pefExtHyps base defs := by
-    rcases hw₁ with ⟨j, hj, rfl, hdef⟩; rw [← hdef]; exact mem_pefExtHyps_getElem base defs j hj
-  have hm2 : (PForm.var w₂).iff PForm.bot ∈ pefExtHyps base defs := by
-    rcases hw₂ with ⟨j, hj, rfl, hdef⟩; rw [← hdef]; exact mem_pefExtHyps_getElem base defs j hj
-  clear hw₁ hw₂
-  let r1 := wirePushHyp b ((PForm.var w₁).iff PForm.bot) hm1
-  let r2 := wirePushHyp r1.1 ((PForm.var w₂).iff PForm.bot) hm2
+    PWIdx base defs b ((PForm.var w₁).iff (PForm.var w₂)) (5 * wireSchemaMaxSize + 22) :=
+  withR (wirePushHyp b ((PForm.var w₁).iff PForm.bot) (mem_pefExtHyps_bot hw₁)) fun b1 hlt1 hold1 hg1 hsz1 =>
+  withR (wirePushHyp b1 ((PForm.var w₂).iff PForm.bot) (mem_pefExtHyps_bot hw₂)) fun b2 hlt2 hold2 hg2 hsz2 =>
   let σS : Nat → PForm := fun v => if v = 0 then PForm.var w₂ else PForm.bot
-  have hσS : ∀ v, (σS v).formSize ≤ 1 := fun v => by dsimp only [σS]; split <;> rfl
-  let r3 := wirePushSchema1 r2.1 wireIffSymm σS (Nat.le_refl 1) hσS wireIffSymm_le
-    (r2.1.steps.length - 1) (by have := r2.2.1; omega) r2.2.2.2.1
+  withR (wirePushSchema1 b2 wireIffSymm σS le1_1
+      (formSize_ite2 le1_1 le1_1) wireIffSymm_le
+      (b2.steps.length - 1) (sub_one_lt_of_lt hlt2) hg2) fun b3 hlt3 hold3 hg3 hsz3 =>
   let σT : Nat → PForm := fun v =>
     if v = 0 then PForm.var w₁ else if v = 1 then PForm.bot else PForm.var w₂
-  have hσT : ∀ v, (σT v).formSize ≤ 1 := fun v => by
-    dsimp only [σT]; split <;> try rfl
-    split <;> rfl
-  have hi1_r3 : r1.1.steps.length - 1 < r3.1.steps.length := by
-    have := r1.2.1; have := r2.2.1; have := r3.2.1; omega
-  have hg1_r3 : r3.1.lines.getD (r1.1.steps.length - 1) pformLang.botForm =
-      ((PForm.var 0).iff (PForm.var 1)).subst σT := by
-    rw [r3.2.2.1 _ (by have := r1.2.1; have := r2.2.1; omega),
-      r2.2.2.1 _ (by have := r1.2.1; omega), r1.2.2.2.1]; rfl
-  let r4 := wirePushSchema2 r3.1 wireIffTrans σT (Nat.le_refl 1) hσT wireIffTrans_le
-    (r1.1.steps.length - 1) (r3.1.steps.length - 1) hi1_r3 (by have := r3.2.1; omega) hg1_r3 r3.2.2.2.1
-  refine ⟨(r4.1, r4.1.steps.length - 1),
-    by dsimp only; have := r1.2.1; have := r2.2.1; have := r3.2.1; have := r4.2.1; omega,
-    fun k hk => (r4.2.2.1 k (Nat.lt_trans (Nat.lt_trans (Nat.lt_trans hk r1.2.1) r2.2.1) r3.2.1)).trans
-      ((r3.2.2.1 k (Nat.lt_trans (Nat.lt_trans hk r1.2.1) r2.2.1)).trans
-        ((r2.2.2.1 k (Nat.lt_trans hk r1.2.1)).trans (r1.2.2.1 k hk))),
-    by dsimp only; have := r4.2.1; omega, r4.2.2.2.1, ?_⟩
-  dsimp only; have h1 : r1.1.linesSize ≤ b.linesSize + 11 := r1.2.2.2.2
-  have h2 : r2.1.linesSize ≤ r1.1.linesSize + 11 := r2.2.2.2.2
-  have h3 : r3.1.linesSize ≤ r2.1.linesSize + 2 * wireSchemaMaxSize * 1 := r3.2.2.2.2
-  have h4 : r4.1.linesSize ≤ r3.1.linesSize + 3 * wireSchemaMaxSize * 1 := r4.2.2.2.2
-  exact le_add_chain4 h1 h2 h3 h4 (by omega)
+  have m1a := step_mono_lt hlt2 hold2 (sub_one_lt_of_lt hlt1)
+  have m1b := step_mono_lt hlt3 hold3 m1a.1
+  withR (wirePushSchema2 b3 wireIffTrans σT le1_1
+      (formSize_ite3 le1_1 le1_1 le1_1) wireIffTrans_le
+      (b1.steps.length - 1) (b3.steps.length - 1) m1b.1 (sub_one_lt_of_lt hlt3)
+      (m1b.2.trans (m1a.2.trans hg1)) hg3) fun b4 hlt4 hold4 hg4 hsz4 =>
+  ⟨(b4, b4.steps.length - 1),
+    Nat.le_of_lt (Nat.lt_trans hlt1 (Nat.lt_trans hlt2 (Nat.lt_trans hlt3 hlt4))),
+    fun k hk =>
+      (hold4 k (Nat.lt_trans (Nat.lt_trans (Nat.lt_trans hk hlt1) hlt2) hlt3)).trans
+        ((hold3 k (Nat.lt_trans (Nat.lt_trans hk hlt1) hlt2)).trans
+          ((hold2 k (Nat.lt_trans hk hlt1)).trans (hold1 k hk))),
+    sub_one_lt_of_lt hlt4, hg4, le_add_chain4 hsz1 hsz2 hsz3 hsz4 proveEqBotStep_bound⟩
+
+private theorem proveGuardedBotStep_bound {G : PForm} (hG : G.formSize ≤ 3) :
+    (5 * wireSchemaMaxSize + 22) + (3 * 11 + 2 * G.formSize + 4) ≤ wireNodeConst := by
+  dsimp only [wireNodeConst]; omega
 
 private def proveGuardedBotStep {base : Nat} {defs : List PForm}
     (G : PForm) (hG : G.formSize ≤ 3)
-    (b : GFBuilder pformLang stdPFormRules (pefExtHyps base defs)) (w₁ w₂ : Nat)
+    (b : PEFBuilder base defs) (w₁ w₂ : Nat)
     (hw₁ : ∃ j, ∃ hj : j < defs.length, w₁ = base + j ∧ defs[j]'hj = PForm.bot)
     (hw₂ : ∃ j, ∃ hj : j < defs.length, w₂ = base + j ∧ defs[j]'hj = PForm.bot) :
-    WIdx (pefExtHyps base defs) b (G.imp ((PForm.var w₁).iff (PForm.var w₂))) wireNodeConst := by
-  let r := proveEqBotStep b w₁ w₂ hw₁ hw₂
-  let r5 := wireLiftG r.1.1 G ((PForm.var w₁).iff (PForm.var w₂)) r.1.2 r.2.2.2.1 r.2.2.2.2.1
-  refine ⟨(r5.1, r5.1.steps.length - 1), Nat.le_trans r.2.1 (Nat.le_of_lt r5.2.1),
-    fun k hk => (r5.2.2.1 k (Nat.lt_of_lt_of_le hk r.2.1)).trans (r.2.2.1 k hk),
-    Nat.sub_lt (Nat.lt_of_le_of_lt (Nat.zero_le _) r5.2.1) Nat.one_pos, r5.2.2.2.1, ?_⟩
-  dsimp only
-  have h5 : r5.1.linesSize ≤ r.1.1.linesSize + (3 * 11 + 2 * G.formSize + 4) := r5.2.2.2.2
-  exact le_add_chain2 r.2.2.2.2.2 h5 (Nat.le_trans (Nat.add_le_add_left
-    (Nat.add_le_add_right (Nat.add_le_add_left (Nat.mul_le_mul_left 2 hG) _) _) _) (by decide))
+    PWIdx base defs b (G.imp ((PForm.var w₁).iff (PForm.var w₂))) wireNodeConst :=
+  withW (proveEqBotStep b w₁ w₂ hw₁ hw₂) fun b1 i1 hle1 hold1 hlt1 hg1 hsz1 =>
+  withR (wireLiftG b1 G ((PForm.var w₁).iff (PForm.var w₂)) i1 hlt1 hg1) fun b5 hlt5 hold5 hg5 hsz5 =>
+  ⟨(b5, b5.steps.length - 1), Nat.le_trans hle1 (Nat.le_of_lt hlt5),
+    fun k hk => (hold5 k (Nat.lt_of_lt_of_le hk hle1)).trans (hold1 k hk),
+    sub_one_lt_of_lt hlt5, hg5, le_add_chain2 hsz1 hsz5 (proveGuardedBotStep_bound hG)⟩
+
+private theorem proveGuardedImpCombine_s12_bound {gSz : Nat} (hG : gSz ≤ 3) :
+    3 * wireSchemaMaxSize * 3 + 15 + (3 * 15 + 2 * gSz + 4) ≤ 3 * wireSchemaMaxSize * 3 + 70 := by omega
+private theorem proveGuardedImpCombine_s3_bound {gSz : Nat} (hG : gSz ≤ 3) :
+    15 + 2 * wireSchemaMaxSize * 3 + (3 * 15 + 2 * gSz + 4) ≤ 2 * wireSchemaMaxSize * 3 + 70 := by omega
+private theorem proveGuardedImpCombine_total_bound (nL nR : Nat) :
+    nL + nR + (3 * wireSchemaMaxSize * 3 + 70) + (2 * wireSchemaMaxSize * 3 + 70) +
+      (3 * wireSchemaMaxSize * 3 + 3 * wireSchemaMaxSize * 3) ≤ wireNodeConst + nL + nR := by
+  have h : (3 * wireSchemaMaxSize * 3 + 70) + (2 * wireSchemaMaxSize * 3 + 70) +
+      3 * wireSchemaMaxSize * 3 + 3 * wireSchemaMaxSize * 3 ≤ wireNodeConst := by decide
+  omega
+
+private def proveGuardedImpCombine_s12 {base : Nat} {defs : List PForm}
+    (G : PForm) (hG : G.formSize ≤ 3) (bR : PEFBuilder base defs)
+    (w₁ l₁ r₁ l₂ r₂ iL iR : Nat)
+    (hm1 : (PForm.var w₁).iff ((PForm.var l₁).imp (PForm.var r₁)) ∈ pefExtHyps base defs)
+    (hiL : iL < bR.steps.length) (hiR : iR < bR.steps.length)
+    (hgL : bR.lines.getD iL pformLang.botForm = G.imp ((PForm.var l₁).iff (PForm.var l₂)))
+    (hgR : bR.lines.getD iR pformLang.botForm = G.imp ((PForm.var r₁).iff (PForm.var r₂))) :
+    { res : PEFBuilder base defs × Nat × Nat //
+      bR.steps.length ≤ res.1.steps.length ∧
+      (∀ k < bR.steps.length, res.1.lines.getD k pformLang.botForm = bR.lines.getD k pformLang.botForm) ∧
+      res.2.1 < res.1.steps.length ∧ res.2.2 < res.1.steps.length ∧
+      res.1.lines.getD res.2.1 pformLang.botForm =
+        G.imp (((PForm.var l₁).imp (PForm.var r₁)).iff ((PForm.var l₂).imp (PForm.var r₂))) ∧
+      res.1.lines.getD res.2.2 pformLang.botForm =
+        G.imp ((PForm.var w₁).iff ((PForm.var l₁).imp (PForm.var r₁))) ∧
+      res.1.linesSize ≤ bR.linesSize + (3 * wireSchemaMaxSize * 3 + 70) } :=
+  -- Step 1: guarded imp congruence -> G → ((l₁→r₁) ↔ (l₂→r₂))
+  let σC : Nat → PForm := fun v =>
+    if v = 0 then G else if v = 1 then PForm.var l₁ else if v = 2 then PForm.var r₁
+    else if v = 3 then PForm.var l₂ else PForm.var r₂
+  withR (wirePushSchema2 bR wireGuardedCongrImp σC le1_3
+      (formSize_ite5 hG le1_3 le1_3 le1_3 le1_3) wireGuardedCongrImp_le
+      iL iR hiL hiR hgL hgR) fun bC hltC holdC hgC hszC =>
+  -- Step 2: hyp w₁ ↔ (l₁→r₁) and lift under G
+  withR (wirePushHyp bC ((PForm.var w₁).iff ((PForm.var l₁).imp (PForm.var r₁))) hm1)
+      fun bH1 hltH1 holdH1 hgH1 hszH1 =>
+  withR (wireLiftG bH1 G ((PForm.var w₁).iff ((PForm.var l₁).imp (PForm.var r₁)))
+      (bH1.steps.length - 1) (sub_one_lt_of_lt hltH1) hgH1) fun bL1 hltL1 holdL1 hgL1 hszL1 =>
+  have mCa := step_mono_lt hltH1 holdH1 (sub_one_lt_of_lt hltC)
+  have mCb := step_mono_lt hltL1 holdL1 mCa.1
+  ⟨(bL1, bC.steps.length - 1, bL1.steps.length - 1),
+    Nat.le_of_lt (Nat.lt_trans hltC (Nat.lt_trans hltH1 hltL1)),
+    fun k hk =>
+      have hk1 := Nat.lt_trans hk hltC; have hk2 := Nat.lt_trans hk1 hltH1
+      (holdL1 k hk2).trans ((holdH1 k hk1).trans (holdC k hk)),
+    mCb.1, sub_one_lt_of_lt hltL1, mCb.2.trans (mCa.2.trans hgC), hgL1,
+    le_add_chain3 hszC hszH1 hszL1 (proveGuardedImpCombine_s12_bound hG)⟩
+
+private def proveGuardedImpCombine_s3 {base : Nat} {defs : List PForm}
+    (G : PForm) (hG : G.formSize ≤ 3) (b1 : PEFBuilder base defs) (w₂ l₂ r₂ : Nat)
+    (hm2 : (PForm.var w₂).iff ((PForm.var l₂).imp (PForm.var r₂)) ∈ pefExtHyps base defs) :
+    PWIdx base defs b1
+      (G.imp (((PForm.var l₂).imp (PForm.var r₂)).iff (PForm.var w₂)))
+      (2 * wireSchemaMaxSize * 3 + 70) :=
+  -- Step 3: hyp w₂ ↔ (l₂→r₂), symm, lift under G
+  withR (wirePushHyp b1 ((PForm.var w₂).iff ((PForm.var l₂).imp (PForm.var r₂))) hm2)
+      fun bH2 hltH2 holdH2 hgH2 hszH2 =>
+  let σS : Nat → PForm := fun v => if v = 0 then PForm.var w₂ else (PForm.var l₂).imp (PForm.var r₂)
+  withR (wirePushSchema1 bH2 wireIffSymm σS le1_3
+      (formSize_ite2 le1_3 (formSize_var_imp_le_three l₂ r₂)) wireIffSymm_le
+      (bH2.steps.length - 1) (sub_one_lt_of_lt hltH2) hgH2) fun bS2 hltS2 holdS2 hgS2 hszS2 =>
+  withR (wireLiftG bS2 G (((PForm.var l₂).imp (PForm.var r₂)).iff (PForm.var w₂))
+      (bS2.steps.length - 1) (sub_one_lt_of_lt hltS2) hgS2) fun bL2 hltL2 holdL2 hgL2 hszL2 =>
+  ⟨(bL2, bL2.steps.length - 1),
+    Nat.le_of_lt (Nat.lt_trans hltH2 (Nat.lt_trans hltS2 hltL2)),
+    fun k hk =>
+      have hk1 := Nat.lt_trans hk hltH2; have hk2 := Nat.lt_trans hk1 hltS2
+      (holdL2 k hk2).trans ((holdS2 k hk1).trans (holdH2 k hk)),
+    sub_one_lt_of_lt hltL2, hgL2,
+    le_add_chain3 (hszH2 : bH2.linesSize ≤ b1.linesSize + 15) hszS2 hszL2 (proveGuardedImpCombine_s3_bound hG)⟩
+
+private def proveGuardedImpCombine_s45 {base : Nat} {defs : List PForm}
+    (G : PForm) (hG : G.formSize ≤ 3) (b2 : PEFBuilder base defs)
+    (w₁ w₂ l₁ r₁ l₂ r₂ iC iL1 iL2 : Nat)
+    (hiC : iC < b2.steps.length) (hiL1 : iL1 < b2.steps.length) (hiL2 : iL2 < b2.steps.length)
+    (hgC : b2.lines.getD iC pformLang.botForm =
+      G.imp (((PForm.var l₁).imp (PForm.var r₁)).iff ((PForm.var l₂).imp (PForm.var r₂))))
+    (hgL1 : b2.lines.getD iL1 pformLang.botForm =
+      G.imp ((PForm.var w₁).iff ((PForm.var l₁).imp (PForm.var r₁))))
+    (hgL2 : b2.lines.getD iL2 pformLang.botForm =
+      G.imp (((PForm.var l₂).imp (PForm.var r₂)).iff (PForm.var w₂))) :
+    PWIdx base defs b2 (G.imp ((PForm.var w₁).iff (PForm.var w₂)))
+      (3 * wireSchemaMaxSize * 3 + 3 * wireSchemaMaxSize * 3) :=
+  -- Step 4: guarded transitivity: w₁ ↔ (l₁→r₁) ↔ (l₂→r₂)
+  let σT1 : Nat → PForm := fun v =>
+    if v = 0 then G else if v = 1 then PForm.var w₁
+    else if v = 2 then (PForm.var l₁).imp (PForm.var r₁) else (PForm.var l₂).imp (PForm.var r₂)
+  withR (wirePushSchema2 b2 wireGuardedTrans σT1 le1_3
+      (formSize_ite4 hG le1_3 (formSize_var_imp_le_three l₁ r₁) (formSize_var_imp_le_three l₂ r₂))
+      wireGuardedTrans_le iL1 iC hiL1 hiC hgL1 hgC) fun bT1 hltT1 holdT1 hgT1 hszT1 =>
+  -- Step 5: guarded transitivity: w₁ ↔ (l₂→r₂) ↔ w₂
+  let σT2 : Nat → PForm := fun v =>
+    if v = 0 then G else if v = 1 then PForm.var w₁
+    else if v = 2 then (PForm.var l₂).imp (PForm.var r₂) else PForm.var w₂
+  have mL2 := step_mono_lt hltT1 holdT1 hiL2
+  withR (wirePushSchema2 bT1 wireGuardedTrans σT2 le1_3
+      (formSize_ite4 hG le1_3 (formSize_var_imp_le_three l₂ r₂) le1_3)
+      wireGuardedTrans_le (bT1.steps.length - 1) iL2 (sub_one_lt_of_lt hltT1) mL2.1
+      hgT1 (mL2.2.trans hgL2)) fun bT2 hltT2 holdT2 hgT2 hszT2 =>
+  ⟨(bT2, bT2.steps.length - 1), Nat.le_of_lt (Nat.lt_trans hltT1 hltT2),
+    fun k hk => (holdT2 k (Nat.lt_trans hk hltT1)).trans (holdT1 k hk),
+    sub_one_lt_of_lt hltT2, hgT2, le_add_chain2 hszT1 hszT2 (Nat.le_refl _)⟩
 
 private def proveGuardedImpCombine {base : Nat} {defs : List PForm}
-    (G : PForm) (hG : G.formSize ≤ 3)
-    (b : GFBuilder pformLang stdPFormRules (pefExtHyps base defs))
+    (G : PForm) (hG : G.formSize ≤ 3) (b : PEFBuilder base defs)
     (w₁ w₂ l₁ r₁ l₂ r₂ : Nat) {nL nR : Nat}
     (hw₁ : ∃ j, ∃ hj : j < defs.length, w₁ = base + j ∧
       defs[j]'hj = (PForm.var l₁).imp (PForm.var r₁))
     (hw₂ : ∃ j, ∃ hj : j < defs.length, w₂ = base + j ∧
       defs[j]'hj = (PForm.var l₂).imp (PForm.var r₂))
-    (resL : WIdx (pefExtHyps base defs) b (G.imp ((PForm.var l₁).iff (PForm.var l₂))) nL)
-    (resR : WIdx (pefExtHyps base defs) resL.1.1 (G.imp ((PForm.var r₁).iff (PForm.var r₂))) nR) :
-    WIdx (pefExtHyps base defs) b (G.imp ((PForm.var w₁).iff (PForm.var w₂)))
-      (wireNodeConst + nL + nR) := by
-  have hm1 : (PForm.var w₁).iff ((PForm.var l₁).imp (PForm.var r₁)) ∈ pefExtHyps base defs := by
-    rcases hw₁ with ⟨j, hj, rfl, hdef⟩
-    rw [← hdef]; exact mem_pefExtHyps_getElem base defs j hj
-  have hm2 : (PForm.var w₂).iff ((PForm.var l₂).imp (PForm.var r₂)) ∈ pefExtHyps base defs := by
-    rcases hw₂ with ⟨j, hj, rfl, hdef⟩
-    rw [← hdef]; exact mem_pefExtHyps_getElem base defs j hj
-  clear hw₁ hw₂
-  let bR := resR.1.1
-  let iL := resL.1.2
-  let iR := resR.1.2
-  have hiL_bR : iL < bR.steps.length := Nat.lt_of_lt_of_le resL.2.2.2.1 resR.2.1
-  have hgL_bR : bR.lines.getD iL pformLang.botForm = G.imp ((PForm.var l₁).iff (PForm.var l₂)) :=
-    (resR.2.2.1 iL resL.2.2.2.1).trans resL.2.2.2.2.1
-  -- Step 1: guarded imp congruence -> G → ((l₁→r₁) ↔ (l₂→r₂))
-  let σC : Nat → PForm := fun v =>
-    if v = 0 then G else if v = 1 then PForm.var l₁ else if v = 2 then PForm.var r₁
-    else if v = 3 then PForm.var l₂ else PForm.var r₂
-  have hσC : ∀ v, (σC v).formSize ≤ 3 := fun v => by
-    dsimp only [σC]
-    split; · exact hG
-    split; · simp only [PForm.formSize]; omega
-    split; · simp only [PForm.formSize]; omega
-    split; · simp only [PForm.formSize]; omega
-    simp only [PForm.formSize]; omega
-  let sC := wirePushSchema2 bR wireGuardedCongrImp σC (by decide) hσC wireGuardedCongrImp_le
-    iL iR hiL_bR resR.2.2.2.1 hgL_bR resR.2.2.2.2.1
-  -- Step 2: hyp w₁ ↔ (l₁→r₁) and lift under G
-  let sH1 := wirePushHyp sC.1 ((PForm.var w₁).iff ((PForm.var l₁).imp (PForm.var r₁))) hm1
-  let sL1 := wireLiftG sH1.1 G ((PForm.var w₁).iff ((PForm.var l₁).imp (PForm.var r₁)))
-    (sH1.1.steps.length - 1) (by have := sH1.2.1; omega) sH1.2.2.2.1
-  -- Step 3: hyp w₂ ↔ (l₂→r₂), symm, lift under G
-  let sH2 := wirePushHyp sL1.1 ((PForm.var w₂).iff ((PForm.var l₂).imp (PForm.var r₂))) hm2
-  let σS : Nat → PForm := fun v =>
-    if v = 0 then PForm.var w₂ else (PForm.var l₂).imp (PForm.var r₂)
-  have hσS : ∀ v, (σS v).formSize ≤ 3 := fun v => by
-    dsimp only [σS]; split <;> simp only [PForm.formSize] <;> omega
-  let sS2 := wirePushSchema1 sH2.1 wireIffSymm σS (by decide) hσS wireIffSymm_le
-    (sH2.1.steps.length - 1) (by have := sH2.2.1; omega) sH2.2.2.2.1
-  let sL2 := wireLiftG sS2.1 G (((PForm.var l₂).imp (PForm.var r₂)).iff (PForm.var w₂))
-    (sS2.1.steps.length - 1) (by have := sS2.2.1; omega) sS2.2.2.2.1
-  -- Step 4: guarded transitivity: w₁ ↔ (l₁→r₁) ↔ (l₂→r₂)
-  let σT1 : Nat → PForm := fun v =>
-    if v = 0 then G else if v = 1 then PForm.var w₁
-    else if v = 2 then (PForm.var l₁).imp (PForm.var r₁) else (PForm.var l₂).imp (PForm.var r₂)
-  have hσT1 : ∀ v, (σT1 v).formSize ≤ 3 := fun v => by
-    dsimp only [σT1]
-    split; · exact hG
-    split; · simp only [PForm.formSize]; omega
-    split <;> simp only [PForm.formSize] <;> omega
-  have hiL1_sL2 : sL1.1.steps.length - 1 < sL2.1.steps.length := by
-    have := sL1.2.1; have := sH2.2.1; have := sS2.2.1; have := sL2.2.1; omega
-  have hgL1_sL2 : sL2.1.lines.getD (sL1.1.steps.length - 1) pformLang.botForm =
-      ((PForm.var 0).imp ((PForm.var 1).iff (PForm.var 2))).subst σT1 := by
-    rw [sL2.2.2.1 _ (by have := sL1.2.1; have := sH2.2.1; have := sS2.2.1; omega),
-      sS2.2.2.1 _ (by have := sL1.2.1; have := sH2.2.1; omega),
-      sH2.2.2.1 _ (by have := sL1.2.1; omega), sL1.2.2.2.1]; rfl
-  have hiC_sL2 : sC.1.steps.length - 1 < sL2.1.steps.length := by
-    have := sC.2.1; have := sH1.2.1; have := sL1.2.1; have := sH2.2.1; have := sS2.2.1; have := sL2.2.1; omega
-  have hgC_sL2 : sL2.1.lines.getD (sC.1.steps.length - 1) pformLang.botForm =
-      ((PForm.var 0).imp ((PForm.var 2).iff (PForm.var 3))).subst σT1 := by
-    rw [sL2.2.2.1 _ (by have := sC.2.1; have := sH1.2.1; have := sL1.2.1; have := sH2.2.1; have := sS2.2.1; omega),
-      sS2.2.2.1 _ (by have := sC.2.1; have := sH1.2.1; have := sL1.2.1; have := sH2.2.1; omega),
-      sH2.2.2.1 _ (by have := sC.2.1; have := sH1.2.1; have := sL1.2.1; omega),
-      sL1.2.2.1 _ (by have := sC.2.1; have := sH1.2.1; omega),
-      sH1.2.2.1 _ (by have := sC.2.1; omega), sC.2.2.2.1]; rfl
-  let sT1 := wirePushSchema2 sL2.1 wireGuardedTrans σT1 (by decide) hσT1 wireGuardedTrans_le
-    (sL1.1.steps.length - 1) (sC.1.steps.length - 1) hiL1_sL2 hiC_sL2 hgL1_sL2 hgC_sL2
-  -- Step 5: guarded transitivity: w₁ ↔ (l₂→r₂) ↔ w₂
-  let σT2 : Nat → PForm := fun v =>
-    if v = 0 then G else if v = 1 then PForm.var w₁
-    else if v = 2 then (PForm.var l₂).imp (PForm.var r₂) else PForm.var w₂
-  have hσT2 : ∀ v, (σT2 v).formSize ≤ 3 := fun v => by
-    dsimp only [σT2]
-    split; · exact hG
-    split; · simp only [PForm.formSize]; omega
-    split <;> simp only [PForm.formSize] <;> omega
-  have hiL2_sT1 : sL2.1.steps.length - 1 < sT1.1.steps.length := by
-    have := sL2.2.1; have := sT1.2.1; omega
-  have hgL2_sT1 : sT1.1.lines.getD (sL2.1.steps.length - 1) pformLang.botForm =
-      ((PForm.var 0).imp ((PForm.var 2).iff (PForm.var 3))).subst σT2 := by
-    rw [sT1.2.2.1 _ (by have := sL2.2.1; omega), sL2.2.2.2.1]; rfl
-  let sT2 := wirePushSchema2 sT1.1 wireGuardedTrans σT2 (by decide) hσT2 wireGuardedTrans_le
-    (sT1.1.steps.length - 1) (sL2.1.steps.length - 1) (by have := sT1.2.1; omega) hiL2_sT1
-    sT1.2.2.2.1 hgL2_sT1
-  refine ⟨(sT2.1, sT2.1.steps.length - 1), ?_, fun k hk => ?_,
-    by dsimp only; have := sT2.2.1; omega, sT2.2.2.2.1, ?_⟩
-  · dsimp only
-    have := resL.2.1; have := resR.2.1; have := sC.2.1; have := sH1.2.1; have := sL1.2.1
-    have := sH2.2.1; have := sS2.2.1; have := sL2.2.1; have := sT1.2.1; have := sT2.2.1
-    dsimp only [bR] at *; omega
-  · have hkL : k < resL.1.1.steps.length := Nat.lt_of_lt_of_le hk resL.2.1
-    have hkR : k < bR.steps.length := Nat.lt_of_lt_of_le hkL resR.2.1
-    have hkC := Nat.lt_trans hkR sC.2.1
-    have hkH1 := Nat.lt_trans hkC sH1.2.1
-    have hkL1 := Nat.lt_trans hkH1 sL1.2.1
-    have hkH2 := Nat.lt_trans hkL1 sH2.2.1
-    have hkS2 := Nat.lt_trans hkH2 sS2.2.1
-    have hkL2 := Nat.lt_trans hkS2 sL2.2.1
-    have hkT1 := Nat.lt_trans hkL2 sT1.2.1
-    exact (sT2.2.2.1 k hkT1).trans ((sT1.2.2.1 k hkL2).trans ((sL2.2.2.1 k hkS2).trans
-      ((sS2.2.2.1 k hkH2).trans ((sH2.2.2.1 k hkL1).trans ((sL1.2.2.1 k hkH1).trans
-        ((sH1.2.2.1 k hkC).trans ((sC.2.2.1 k hkR).trans ((resR.2.2.1 k hkL).trans
-          (resL.2.2.1 k hk)))))))))
-  · dsimp only
-    have hL : resL.1.1.linesSize ≤ b.linesSize + nL := resL.2.2.2.2.2
-    have hR : bR.linesSize ≤ resL.1.1.linesSize + nR := resR.2.2.2.2.2
-    have hC : sC.1.linesSize ≤ bR.linesSize + 3 * wireSchemaMaxSize * 3 := sC.2.2.2.2
-    have hH1 : sH1.1.linesSize ≤ sC.1.linesSize + 15 := sH1.2.2.2.2
-    have hL1 : sL1.1.linesSize ≤ sH1.1.linesSize + (3 * 15 + 2 * G.formSize + 4) := sL1.2.2.2.2
-    have hH2 : sH2.1.linesSize ≤ sL1.1.linesSize + 15 := sH2.2.2.2.2
-    have hS2 : sS2.1.linesSize ≤ sH2.1.linesSize + 2 * wireSchemaMaxSize * 3 := sS2.2.2.2.2
-    have hL2 : sL2.1.linesSize ≤ sS2.1.linesSize + (3 * 15 + 2 * G.formSize + 4) := sL2.2.2.2.2
-    have hT1 : sT1.1.linesSize ≤ sL2.1.linesSize + 3 * wireSchemaMaxSize * 3 := sT1.2.2.2.2
-    have hT2 : sT2.1.linesSize ≤ sT1.1.linesSize + 3 * wireSchemaMaxSize * 3 := sT2.2.2.2.2
-    dsimp only [wireNodeConst]; omega
+    (resL : PWIdx base defs b (G.imp ((PForm.var l₁).iff (PForm.var l₂))) nL)
+    (resR : PWIdx base defs resL.1.1 (G.imp ((PForm.var r₁).iff (PForm.var r₂))) nR) :
+    PWIdx base defs b (G.imp ((PForm.var w₁).iff (PForm.var w₂)))
+      (wireNodeConst + nL + nR) :=
+  withW resR fun bR iR hleR holdR hltR hgR hszR =>
+  have hiL_bR : resL.1.2 < bR.steps.length := Nat.lt_of_lt_of_le resL.2.2.2.1 hleR
+  have hgL_bR : bR.lines.getD resL.1.2 pformLang.botForm = G.imp ((PForm.var l₁).iff (PForm.var l₂)) :=
+    (holdR resL.1.2 resL.2.2.2.1).trans resL.2.2.2.2.1
+  withSub (proveGuardedImpCombine_s12 G hG bR w₁ l₁ r₁ l₂ r₂ resL.1.2 iR
+      (mem_pefExtHyps_imp hw₁) hiL_bR hltR hgL_bR hgR) fun ⟨b12, iC, iL1⟩ h12 =>
+  withW (proveGuardedImpCombine_s3 G hG b12 w₂ l₂ r₂ (mem_pefExtHyps_imp hw₂))
+      fun b3 iL2 hle3 hold3 hlt3 hg3 hsz3 =>
+  have mC := step_mono_old hle3 hold3 h12.2.2.1
+  have mL1 := step_mono_old hle3 hold3 h12.2.2.2.1
+  withW (proveGuardedImpCombine_s45 G hG b3 w₁ w₂ l₁ r₁ l₂ r₂ iC iL1 iL2
+      mC.1 mL1.1 hlt3 (mC.2.trans h12.2.2.2.2.1) (mL1.2.trans h12.2.2.2.2.2.1) hg3)
+      fun b45 i45 hle45 hold45 hlt45 hg45 hsz45 =>
+  ⟨(b45, i45), Nat.le_trans resL.2.1 (le_trans4 hleR h12.1 hle3 hle45),
+    fun k hk =>
+      have hkL := Nat.lt_of_lt_of_le hk resL.2.1; have hkR := Nat.lt_of_lt_of_le hkL hleR
+      have hk12 := Nat.lt_of_lt_of_le hkR h12.1; have hk3 := Nat.lt_of_lt_of_le hk12 hle3
+      (hold45 k hk3).trans ((hold3 k hk12).trans ((h12.2.1 k hkR).trans
+        ((holdR k hkL).trans (resL.2.2.1 k hk)))),
+    hlt45, hg45,
+    le_add_chain5 resL.2.2.2.2.2 hszR h12.2.2.2.2.2.2 hsz3 hsz45 (proveGuardedImpCombine_total_bound nL nR)⟩
+
+private theorem wireSchema1_le_wireNode : wireSchemaMaxSize * 1 ≤ wireNodeConst * 1 := by decide
+private theorem wireBot_le_wireNode : 5 * wireSchemaMaxSize + 22 ≤ wireNodeConst * 1 := by decide
+private theorem wireImp_mul_add (a b : Nat) :
+    wireNodeConst + wireNodeConst * a + wireNodeConst * b = wireNodeConst * (1 + a + b) := by
+  simp only [Nat.mul_add, Nat.mul_one]
 
 private def proveGuardedWireCongr {base : Nat} {defs : List PForm}
     (G : PForm) (hG : G.formSize ≤ 3) (env₁ env₂ : Nat → Nat)
-    (b : GFBuilder pformLang stdPFormRules (pefExtHyps base defs))
+    (b : PEFBuilder base defs)
     (varEqIdx : Nat → Nat) :
     (φ : PForm) → (t₁ t₂ : WireTree) →
     t₁.Matches base defs env₁ φ →
@@ -1023,7 +1076,7 @@ private def proveGuardedWireCongr {base : Nat} {defs : List PForm}
       varEqIdx v < b.steps.length ∧
       b.lines.getD (varEqIdx v) pformLang.botForm =
         G.imp ((PForm.var (env₁ v)).iff (PForm.var (env₂ v)))) →
-    WIdx (pefExtHyps base defs) b
+    PWIdx base defs b
       (G.imp ((PForm.var t₁.root).iff (PForm.var t₂.root)))
       (wireNodeConst * φ.formSize)
   | .var v, .var _ w₁, .var _ w₂, hm₁, hm₂, hveq =>
@@ -1050,73 +1103,69 @@ private def proveGuardedWireCongr {base : Nat} {defs : List PForm}
       let resR := proveGuardedWireCongr G hG env₁ env₂ resL.1.1 varEqIdx β r₁ r₂ hm₁.2.2 hm₂.2.2 hveqR
       let comb := proveGuardedImpCombine G hG b w₁ w₂ l₁.root r₁.root l₂.root r₂.root hm₁.1 hm₂.1 resL resR
       ⟨comb.1, comb.2.1, comb.2.2.1, comb.2.2.2.1, comb.2.2.2.2.1, by
-        have h := comb.2.2.2.2.2
-        simp only [PForm.formSize, Nat.mul_add, Nat.mul_one] at h ⊢; omega⟩
+        simp only [PForm.formSize, ← wireImp_mul_add]; exact comb.2.2.2.2.2⟩
   | .imp _ _, .var _ _, _, hm₁, _, _ | .imp _ _, .bot _, _, hm₁, _, _ => False.elim hm₁
   | .imp _ _, .imp _ _ _, .var _ _, _, hm₂, _ | .imp _ _, .imp _ _ _, .bot _, _, hm₂, _ => False.elim hm₂
+termination_by structural φ _ _ _ _ _ => φ
+
+private theorem proveEqImpCombine_bound (nL nR : Nat) :
+    nL + nR + wireStepConst * 1 + 15 + 3 * wireSchemaMaxSize * 3 ≤ wireNodeConst + nL + nR := by
+  have hC : wireStepConst * 1 + 15 + 3 * wireSchemaMaxSize * 3 ≤ wireNodeConst := by decide
+  omega
 
 private def proveEqImpCombine {base : Nat} {defs : List PForm}
-    (b : GFBuilder pformLang stdPFormRules (pefExtHyps base defs))
-    (w₁ w₂ l₁ r₁ l₂ r₂ : Nat) {nL nR : Nat}
+    (b : PEFBuilder base defs) (w₁ w₂ l₁ r₁ l₂ r₂ : Nat) {nL nR : Nat}
     (hw₁ : ∃ j, ∃ hj : j < defs.length, w₁ = base + j ∧
       defs[j]'hj = (PForm.var l₁).imp (PForm.var r₁))
     (hw₂ : ∃ j, ∃ hj : j < defs.length, w₂ = base + j ∧
       defs[j]'hj = (PForm.var l₂).imp (PForm.var r₂))
-    (resL : WIdx (pefExtHyps base defs) b ((PForm.var l₁).iff (PForm.var l₂)) nL)
-    (resR : WIdx (pefExtHyps base defs) resL.1.1 ((PForm.var r₁).iff (PForm.var r₂)) nR) :
-    WIdx (pefExtHyps base defs) b ((PForm.var w₁).iff (PForm.var w₂)) (wireNodeConst + nL + nR) := by
-  have hm1 : (PForm.var w₁).iff ((PForm.var l₁).imp (PForm.var r₁)) ∈ pefExtHyps base defs := by
-    rcases hw₁ with ⟨j, hj, rfl, hdef⟩; rw [← hdef]; exact mem_pefExtHyps_getElem base defs j hj
-  have mL := widx_mono_old resR resL.2.2.2.1
-  let sL := wireStepImpLift resR.1.1 (PForm.var l₁) (PForm.var r₁) w₂ l₂ r₂
-    (Nat.le_refl 1) (Nat.le_refl 1) (Nat.le_refl 1) hw₂ resL.1.2 resR.1.2 mL.1 resR.2.2.2.1
-    (mL.2.trans resL.2.2.2.2.1) resR.2.2.2.2.1
-  let sH1 := wirePushHyp sL.1.1 ((PForm.var w₁).iff ((PForm.var l₁).imp (PForm.var r₁))) hm1
-  have mSL := wireRes_mono_old sH1 sL.2.2.2.1
+    (resL : PWIdx base defs b ((PForm.var l₁).iff (PForm.var l₂)) nL)
+    (resR : PWIdx base defs resL.1.1 ((PForm.var r₁).iff (PForm.var r₂)) nR) :
+    PWIdx base defs b ((PForm.var w₁).iff (PForm.var w₂)) (wireNodeConst + nL + nR) :=
+  withW resR fun bR iR hleR holdR hltR hgR hszR =>
+  have mL := step_mono_old hleR holdR resL.2.2.2.1
+  withW (wireStepImpLift bR (PForm.var l₁) (PForm.var r₁) w₂ l₂ r₂
+      le1_1 le1_1 le1_1 hw₂ resL.1.2 iR mL.1 hltR
+      (mL.2.trans resL.2.2.2.2.1) hgR) fun bS iS hleS holdS hltS hgS hszS =>
+  withR (wirePushHyp bS ((PForm.var w₁).iff ((PForm.var l₁).imp (PForm.var r₁)))
+      (mem_pefExtHyps_imp hw₁)) fun bH hltH holdH hgH hszH =>
+  have mSL := step_mono_lt hltH holdH hltS
   let σT : Nat → PForm := fun v =>
     if v = 0 then PForm.var w₁ else if v = 1 then (PForm.var l₁).imp (PForm.var r₁) else PForm.var w₂
-  have hσT : ∀ v, (σT v).formSize ≤ 3 := fun v => by
-    dsimp only [σT]; split; · (simp only [PForm.formSize]; decide)
-    split <;> (simp only [PForm.formSize]; decide)
-  let sT := wirePushSchema2 sH1.1 wireIffTrans σT (by decide) hσT wireIffTrans_le
-    (sH1.1.steps.length - 1) sL.1.2 (Nat.sub_lt (Nat.lt_of_le_of_lt (Nat.zero_le _) sH1.2.1) Nat.one_pos)
-    mSL.1 sH1.2.2.2.1 (mSL.2.trans sL.2.2.2.2.1)
-  refine ⟨(sT.1, sT.1.steps.length - 1),
-    Nat.le_trans resL.2.1 (Nat.le_trans resR.2.1 (Nat.le_trans sL.2.1
-      (Nat.le_of_lt (Nat.lt_trans sH1.2.1 sT.2.1)))),
-    fun k hk => ?_, Nat.sub_lt (Nat.lt_of_le_of_lt (Nat.zero_le _) sT.2.1) Nat.one_pos, sT.2.2.2.1, ?_⟩
-  · have k1 := widx_mono_old resL hk; have k2 := widx_mono_old resR k1.1
-    have k3 := widx_mono_old sL k2.1; have k4 := wireRes_mono_old sH1 k3.1
-    exact (sT.2.2.1 k k4.1).trans (k4.2.trans (k3.2.trans (k2.2.trans k1.2)))
-  · dsimp only; have hH : sH1.1.linesSize ≤ sL.1.1.linesSize + 15 := sH1.2.2.2.2
-    have hC : wireStepConst * 1 + 15 + 3 * wireSchemaMaxSize * 3 ≤ wireNodeConst := by decide
-    exact le_add_chain5 resL.2.2.2.2.2 resR.2.2.2.2.2 sL.2.2.2.2.2 hH sT.2.2.2.2 (by
-      rw [Nat.add_assoc (nL + nR), Nat.add_assoc (nL + nR), Nat.add_comm (nL + nR),
-        Nat.add_assoc wireNodeConst]; exact Nat.add_le_add_right hC (nL + nR))
+  withR (wirePushSchema2 bH wireIffTrans σT le1_3
+      (formSize_ite3 le1_3 (formSize_var_imp_le_three l₁ r₁) le1_3) wireIffTrans_le
+      (bH.steps.length - 1) iS (sub_one_lt_of_lt hltH) mSL.1 hgH (mSL.2.trans hgS))
+      fun bT hltT holdT hgT hszT =>
+  have hszH' : bH.linesSize ≤ bS.linesSize + 15 := hszH
+  ⟨(bT, bT.steps.length - 1),
+    le_trans4 resL.2.1 hleR hleS (Nat.le_of_lt (Nat.lt_trans hltH hltT)),
+    fun k hk =>
+      have k1 := Nat.lt_of_lt_of_le hk resL.2.1; have k2 := Nat.lt_of_lt_of_le k1 hleR
+      have k3 := Nat.lt_of_lt_of_le k2 hleS; have k4 := Nat.lt_trans k3 hltH
+      (holdT k k4).trans ((holdH k k3).trans ((holdS k k2).trans ((holdR k k1).trans (resL.2.2.1 k hk)))),
+    sub_one_lt_of_lt hltT, hgT,
+    le_add_chain5 resL.2.2.2.2.2 hszR hszS hszH' hszT (proveEqImpCombine_bound nL nR)⟩
 
 private def proveWireEq {base : Nat} {defs : List PForm} (env : Nat → Nat)
-    (b : GFBuilder pformLang stdPFormRules (pefExtHyps base defs)) :
+    (b : PEFBuilder base defs) :
     (φ : PForm) → (t₁ t₂ : WireTree) →
     t₁.Matches base defs env φ →
     t₂.Matches base defs env φ →
-    WIdx (pefExtHyps base defs) b ((PForm.var t₁.root).iff (PForm.var t₂.root))
+    PWIdx base defs b ((PForm.var t₁.root).iff (PForm.var t₂.root))
       (wireNodeConst * φ.formSize)
   | .var v, .var _ w₁, .var _ w₂, hm₁, hm₂ =>
       have hw : w₁ = w₂ := hm₁.2.trans hm₂.2.symm
-      let r := wirePushSchema0 b wireIffRefl (fun _ => PForm.var w₁) (Nat.le_refl 1)
-        (fun _ => Nat.le_refl 1) wireIffRefl_le
-      ⟨(r.1, r.1.steps.length - 1), Nat.le_of_lt r.2.1, r.2.2.1, by dsimp only; have := r.2.1; omega,
+      let r := wirePushSchema0 b wireIffRefl (fun _ => PForm.var w₁) le1_1
+        (fun _ => le1_1) wireIffRefl_le
+      ⟨(r.1, r.1.steps.length - 1), Nat.le_of_lt r.2.1, r.2.2.1, sub_one_lt_of_lt r.2.1,
         by rw [WireTree.root, WireTree.root, ← hw]; exact r.2.2.2.1,
-        by
-          dsimp only
-          have h : r.1.linesSize ≤ b.linesSize + wireSchemaMaxSize * 1 := r.2.2.2.2
-          exact le_add_of_le h (by dsimp only [PForm.formSize, wireNodeConst]; omega)⟩
+        le_add_of_le r.2.2.2.2 wireSchema1_le_wireNode⟩
   | .var _, .bot _, _, hm₁, _ | .var _, .imp _ _ _, _, hm₁, _ => False.elim hm₁
   | .var _, .var _ _, .bot _, _, hm₂ | .var _, .var _ _, .imp _ _ _, _, hm₂ => False.elim hm₂
   | .bot, .bot w₁, .bot w₂, hm₁, hm₂ =>
       let r := proveEqBotStep b w₁ w₂ hm₁ hm₂
       ⟨r.1, r.2.1, r.2.2.1, r.2.2.2.1, r.2.2.2.2.1,
-        le_add_of_le r.2.2.2.2.2 (by dsimp only [PForm.formSize, wireNodeConst]; omega)⟩
+        le_add_of_le r.2.2.2.2.2 wireBot_le_wireNode⟩
   | .bot, .var _ _, _, hm₁, _ | .bot, .imp _ _ _, _, hm₁, _ => False.elim hm₁
   | .bot, .bot _, .var _ _, _, hm₂ | .bot, .bot _, .imp _ _ _, _, hm₂ => False.elim hm₂
   | .imp α β, .imp w₁ l₁ r₁, .imp w₂ l₂ r₂, hm₁, hm₂ =>
@@ -1124,20 +1173,20 @@ private def proveWireEq {base : Nat} {defs : List PForm} (env : Nat → Nat)
       let resR := proveWireEq env resL.1.1 β r₁ r₂ hm₁.2.2 hm₂.2.2
       let comb := proveEqImpCombine b w₁ w₂ l₁.root r₁.root l₂.root r₂.root hm₁.1 hm₂.1 resL resR
       ⟨comb.1, comb.2.1, comb.2.2.1, comb.2.2.2.1, comb.2.2.2.2.1, by
-        have h := comb.2.2.2.2.2
-        simp only [PForm.formSize, Nat.mul_add, Nat.mul_one] at h ⊢; omega⟩
+        simp only [PForm.formSize, ← wireImp_mul_add]; exact comb.2.2.2.2.2⟩
   | .imp _ _, .var _ _, _, hm₁, _ | .imp _ _, .bot _, _, hm₁, _ => False.elim hm₁
   | .imp _ _, .imp _ _ _, .var _ _, _, hm₂ | .imp _ _, .imp _ _ _, .bot _, _, hm₂ => False.elim hm₂
+termination_by structural φ _ _ _ _ => φ
 
 private def proveSubstWireEquiv {base : Nat} {defs : List PForm}
     (bEnv aEnv : Nat → Nat) (σ : Nat → PForm) (subTree : Nat → WireTree)
-    (b : GFBuilder pformLang stdPFormRules (pefExtHyps base defs)) :
+    (b : PEFBuilder base defs) :
     (A : PForm) → (tA tSub : WireTree) →
     tA.Matches base defs bEnv A →
     tSub.Matches base defs aEnv (A.subst σ) →
     (∀ v, A.occursIn v = true →
       (subTree v).root = bEnv v ∧ (subTree v).Matches base defs aEnv (σ v)) →
-    WIdx (pefExtHyps base defs) b ((PForm.var tA.root).iff (PForm.var tSub.root))
+    PWIdx base defs b ((PForm.var tA.root).iff (PForm.var tSub.root))
       (wireNodeConst * (A.subst σ).formSize)
   | .var v, .var _ wA, tSub, hmA, hmSub, hsub =>
       have hv := hsub v (by simp [PForm.occursIn])
@@ -1149,7 +1198,7 @@ private def proveSubstWireEquiv {base : Nat} {defs : List PForm}
   | .bot, .bot w₁, .bot w₂, hm₁, hm₂, _ =>
       let r := proveEqBotStep b w₁ w₂ hm₁ hm₂
       ⟨r.1, r.2.1, r.2.2.1, r.2.2.2.1, r.2.2.2.2.1,
-        le_add_of_le r.2.2.2.2.2 (by dsimp only [PForm.subst, PForm.formSize, wireNodeConst]; omega)⟩
+        le_add_of_le r.2.2.2.2.2 wireBot_le_wireNode⟩
   | .bot, .var _ _, _, hm₁, _, _ | .bot, .imp _ _ _, _, hm₁, _, _ => False.elim hm₁
   | .bot, .bot _, .var _ _, _, hm₂, _ | .bot, .bot _, .imp _ _ _, _, hm₂, _ => False.elim hm₂
   | .imp α β, .imp w₁ l₁ r₁, .imp w₂ l₂ r₂, hm₁, hm₂, hsub =>
@@ -1159,102 +1208,87 @@ private def proveSubstWireEquiv {base : Nat} {defs : List PForm}
         (fun v hv => hsub v (by simp only [PForm.occursIn, hv, Bool.or_true]))
       let comb := proveEqImpCombine b w₁ w₂ l₁.root r₁.root l₂.root r₂.root hm₁.1 hm₂.1 resL resR
       ⟨comb.1, comb.2.1, comb.2.2.1, comb.2.2.2.1, comb.2.2.2.2.1, by
-        have h := comb.2.2.2.2.2
-        simp only [PForm.subst, PForm.formSize, Nat.mul_add, Nat.mul_one] at h ⊢; omega⟩
+        simp only [PForm.subst, PForm.formSize, ← wireImp_mul_add]; exact comb.2.2.2.2.2⟩
   | .imp _ _, .var _ _, _, hm₁, _, _ | .imp _ _, .bot _, _, hm₁, _, _ => False.elim hm₁
   | .imp _ _, .imp _ _ _, .var _ _, _, hm₂, _ | .imp _ _, .imp _ _ _, .bot _, _, hm₂, _ => False.elim hm₂
+termination_by structural A _ _ _ _ _ => A
+
+private theorem unrollImpCombine_bound (α β : PForm) (nL nR : Nat) :
+    nL + nR + 3 * wireSchemaMaxSize * (α.imp β).formSize + 15 +
+      3 * wireSchemaMaxSize * ((α.imp β).formSize + 3) ≤
+      wireNodeConst * (α.imp β).formSize + nL + nR := by
+  have hα := PForm.formSize_pos α; have hβ := PForm.formSize_pos β
+  have hMge3 : 3 ≤ (α.imp β).formSize := by simp only [PForm.formSize]; omega
+  have h3le : 3 * wireSchemaMaxSize * 3 ≤ 3 * wireSchemaMaxSize * (α.imp β).formSize :=
+    Nat.mul_le_mul_left _ hMge3
+  have hadd : 3 * wireSchemaMaxSize * ((α.imp β).formSize + 3) =
+      3 * wireSchemaMaxSize * (α.imp β).formSize + 3 * wireSchemaMaxSize * 3 := Nat.mul_add _ _ _
+  have hmul : 3 * wireSchemaMaxSize * (α.imp β).formSize +
+      3 * wireSchemaMaxSize * ((α.imp β).formSize + 3) + 15 ≤
+      wireNodeConst * (α.imp β).formSize := by
+    dsimp only [wireNodeConst]; rw [Nat.add_mul, hadd]
+    have h9' : 9 * (wireSchemaMaxSize * (α.imp β).formSize) ≤
+        36 * (wireSchemaMaxSize * (α.imp β).formSize) := Nat.mul_le_mul_right _ (by decide)
+    simp only [Nat.mul_assoc] at h3le h9' ⊢; omega
+  omega
+
+private theorem unroll_σC_l (α β : PForm) {v : Nat} : (PForm.var v).formSize ≤ (α.imp β).formSize :=
+  PForm.formSize_pos _
+private theorem unroll_σC_α (α β : PForm) : α.formSize ≤ (α.imp β).formSize := by
+  simp only [PForm.formSize]; omega
+private theorem unroll_σC_β (α β : PForm) : β.formSize ≤ (α.imp β).formSize := by
+  simp only [PForm.formSize]; omega
+private theorem unroll_σT_var (α β : PForm) {v : Nat} :
+    (PForm.var v).formSize ≤ (α.imp β).formSize + 3 := by simp only [PForm.formSize]; omega
+private theorem unroll_σT_imp (α β : PForm) {l r : Nat} :
+    ((PForm.var l).imp (PForm.var r)).formSize ≤ (α.imp β).formSize + 3 := by
+  simp only [PForm.formSize]; omega
 
 private def unrollImpCombine {base : Nat} {defs : List PForm}
-    (b : GFBuilder pformLang stdPFormRules (pefExtHyps base defs))
-    (w l r : Nat) (α β : PForm) {nL nR : Nat}
+    (b : PEFBuilder base defs) (w l r : Nat) (α β : PForm) {nL nR : Nat}
     (hw : ∃ j, ∃ hj : j < defs.length, w = base + j ∧
       defs[j]'hj = (PForm.var l).imp (PForm.var r))
-    (resL : WIdx (pefExtHyps base defs) b ((PForm.var l).iff α) nL)
-    (resR : WIdx (pefExtHyps base defs) resL.1.1 ((PForm.var r).iff β) nR) :
-    WIdx (pefExtHyps base defs) b ((PForm.var w).iff (α.imp β))
-      (wireNodeConst * (α.imp β).formSize + nL + nR) := by
-  have hm : (PForm.var w).iff ((PForm.var l).imp (PForm.var r)) ∈ pefExtHyps base defs := by
-    rcases hw with ⟨j, hj, rfl, hdef⟩
-    rw [← hdef]; exact mem_pefExtHyps_getElem base defs j hj
-  clear hw
-  let bR := resR.1.1
-  let iL := resL.1.2
-  let iR := resR.1.2
-  have hiL_bR : iL < bR.steps.length := Nat.lt_of_lt_of_le resL.2.2.2.1 resR.2.1
-  have hgL_bR : bR.lines.getD iL pformLang.botForm = (PForm.var l).iff α :=
-    (resR.2.2.1 iL resL.2.2.2.1).trans resL.2.2.2.2.1
+    (resL : PWIdx base defs b ((PForm.var l).iff α) nL)
+    (resR : PWIdx base defs resL.1.1 ((PForm.var r).iff β) nR) :
+    PWIdx base defs b ((PForm.var w).iff (α.imp β))
+      (wireNodeConst * (α.imp β).formSize + nL + nR) :=
+  withW resR fun bR iR hleR holdR hltR hgR hszR =>
+  have hiL_bR : resL.1.2 < bR.steps.length := Nat.lt_of_lt_of_le resL.2.2.2.1 hleR
+  have hgL_bR : bR.lines.getD resL.1.2 pformLang.botForm = (PForm.var l).iff α :=
+    (holdR resL.1.2 resL.2.2.2.1).trans resL.2.2.2.2.1
   let M := (α.imp β).formSize
   have hMpos : 1 ≤ M := PForm.formSize_pos _
   let σC : Nat → PForm := fun v =>
     if v = 0 then PForm.var l else if v = 1 then PForm.var r else if v = 2 then α else β
-  have hσC : ∀ v, (σC v).formSize ≤ M := fun v => by
-    dsimp only [σC, M]
-    split; · simp only [PForm.formSize]; omega
-    split; · simp only [PForm.formSize]; omega
-    split <;> simp only [PForm.formSize] <;> omega
-  let sC := wirePushSchema2 bR wireIffCongrImp σC hMpos hσC wireIffCongrImp_le
-    iL iR hiL_bR resR.2.2.2.1 hgL_bR resR.2.2.2.2.1
-  let sH := wirePushHyp sC.1 ((PForm.var w).iff ((PForm.var l).imp (PForm.var r))) hm
+  withR (wirePushSchema2 bR wireIffCongrImp σC hMpos
+      (formSize_ite4 (unroll_σC_l α β) (unroll_σC_l α β) (unroll_σC_α α β) (unroll_σC_β α β))
+      wireIffCongrImp_le resL.1.2 iR hiL_bR hltR hgL_bR hgR) fun bC hltC holdC hgC hszC =>
+  withR (wirePushHyp bC ((PForm.var w).iff ((PForm.var l).imp (PForm.var r))) (mem_pefExtHyps_imp hw))
+      fun bH hltH holdH hgH hszH =>
   let σT : Nat → PForm := fun v =>
     if v = 0 then PForm.var w else if v = 1 then (PForm.var l).imp (PForm.var r) else α.imp β
-  have hσT : ∀ v, (σT v).formSize ≤ M + 3 := fun v => by
-    dsimp only [σT, M]
-    split; · simp only [PForm.formSize]; omega
-    split; · simp only [PForm.formSize]; omega
-    exact Nat.le_add_right _ 3
-  have hiC_sH : sC.1.steps.length - 1 < sH.1.steps.length := by
-    have := sC.2.1; have := sH.2.1; omega
-  have hgC_sH : sH.1.lines.getD (sC.1.steps.length - 1) pformLang.botForm =
-      ((PForm.var 1).iff (PForm.var 2)).subst σT := by
-    rw [sH.2.2.1 _ (by have := sC.2.1; omega), sC.2.2.2.1]; rfl
-  let sT := wirePushSchema2 sH.1 wireIffTrans σT (by omega) hσT wireIffTrans_le
-    (sH.1.steps.length - 1) (sC.1.steps.length - 1) (by have := sH.2.1; omega) hiC_sH
-    sH.2.2.2.1 hgC_sH
-  refine ⟨(sT.1, sT.1.steps.length - 1), ?_, fun k hk => ?_,
-    by dsimp only; have := sT.2.1; omega, sT.2.2.2.1, ?_⟩
-  · dsimp only
-    have := resL.2.1; have := resR.2.1; have := sC.2.1; have := sH.2.1; have := sT.2.1
-    dsimp only [bR] at *; omega
-  · have hkL : k < resL.1.1.steps.length := Nat.lt_of_lt_of_le hk resL.2.1
-    have hkR : k < bR.steps.length := Nat.lt_of_lt_of_le hkL resR.2.1
-    have hkC := Nat.lt_trans hkR sC.2.1
-    have hkH := Nat.lt_trans hkC sH.2.1
-    exact (sT.2.2.1 k hkH).trans ((sH.2.2.1 k hkC).trans ((sC.2.2.1 k hkR).trans
-      ((resR.2.2.1 k hkL).trans (resL.2.2.1 k hk))))
-  · dsimp only
-    have hL : resL.1.1.linesSize ≤ b.linesSize + nL := resL.2.2.2.2.2
-    have hR : bR.linesSize ≤ resL.1.1.linesSize + nR := resR.2.2.2.2.2
-    have hC : sC.1.linesSize ≤ bR.linesSize + 3 * wireSchemaMaxSize * M := sC.2.2.2.2
-    have hH : sH.1.linesSize ≤ sC.1.linesSize + 15 := sH.2.2.2.2
-    have hT : sT.1.linesSize ≤ sH.1.linesSize + 3 * wireSchemaMaxSize * (M + 3) := sT.2.2.2.2
-    have hMge3 : 3 ≤ M := by
-      have := PForm.formSize_pos α; have := PForm.formSize_pos β; dsimp only [M, PForm.formSize]; omega
-    have h3le : 3 * wireSchemaMaxSize * 3 ≤ 3 * wireSchemaMaxSize * M :=
-      Nat.mul_le_mul_left _ hMge3
-    have hadd : 3 * wireSchemaMaxSize * (M + 3) =
-        3 * wireSchemaMaxSize * M + 3 * wireSchemaMaxSize * 3 := Nat.mul_add _ _ _
-    have hmul : 3 * wireSchemaMaxSize * M + 3 * wireSchemaMaxSize * (M + 3) + 15 ≤
-        wireNodeConst * M := by
-      dsimp only [wireNodeConst]
-      rw [Nat.add_mul, hadd]
-      have h9 : 3 * wireSchemaMaxSize * M + (3 * wireSchemaMaxSize * M + 3 * wireSchemaMaxSize * 3) ≤
-          36 * wireSchemaMaxSize * M := by
-        have h9' : 9 * (wireSchemaMaxSize * M) ≤ 36 * (wireSchemaMaxSize * M) :=
-          Nat.mul_le_mul_right _ (by decide)
-        simp only [Nat.mul_assoc] at h3le h9' ⊢; omega
-      have h400 : 15 ≤ 400 * M := by omega
-      omega
-    dsimp only [M] at hC hT hmul ⊢
-    omega
+  have mC := step_mono_lt hltH holdH (sub_one_lt_of_lt hltC)
+  withR (wirePushSchema2 bH wireIffTrans σT (add_three_pos hMpos)
+      (formSize_ite3 (unroll_σT_var α β) (unroll_σT_imp α β) (Nat.le_add_right M 3)) wireIffTrans_le
+      (bH.steps.length - 1) (bC.steps.length - 1) (sub_one_lt_of_lt hltH) mC.1
+      hgH (mC.2.trans hgC)) fun bT hltT holdT hgT hszT =>
+  ⟨(bT, bT.steps.length - 1),
+    Nat.le_trans resL.2.1 (Nat.le_trans hleR (Nat.le_of_lt (Nat.lt_trans hltC (Nat.lt_trans hltH hltT)))),
+    fun k hk =>
+      have hkL := Nat.lt_of_lt_of_le hk resL.2.1; have hkR := Nat.lt_of_lt_of_le hkL hleR
+      have hkC := Nat.lt_trans hkR hltC; have hkH := Nat.lt_trans hkC hltH
+      (holdT k hkH).trans ((holdH k hkC).trans ((holdC k hkR).trans ((holdR k hkL).trans (resL.2.2.1 k hk)))),
+    sub_one_lt_of_lt hltT, hgT,
+    le_add_chain5 resL.2.2.2.2.2 hszR hszC hszH hszT (unrollImpCombine_bound α β nL nR)⟩
 
 /-- Unroll a wire tree matching `φ` under base variable wires into `(var t.root) ↔ φ`. -/
 def unrollWireToFormula {base : Nat} {defs : List PForm} (env : Nat → Nat)
-    (b : GFBuilder pformLang stdPFormRules (pefExtHyps base defs)) :
+    (b : PEFBuilder base defs) :
     (φ : PForm) → (t : WireTree) →
     t.Matches base defs env φ →
     (∀ v, φ.occursIn v = true →
       (PForm.var (env v)).iff (PForm.var v) ∈ pefExtHyps base defs) →
-    WIdx (pefExtHyps base defs) b ((PForm.var t.root).iff φ)
+    PWIdx base defs b ((PForm.var t.root).iff φ)
       (wireNodeConst * φ.formSize * φ.formSize)
   | .var v, .var _ w, hm, hvar =>
       have hm' : (PForm.var w).iff (PForm.var v) ∈ pefExtHyps base defs := by
@@ -1298,6 +1332,7 @@ def unrollWireToFormula {base : Nat} {defs : List PForm} (env : Nat → Nat)
           exact Nat.mul_le_mul_left wireNodeConst (by omega)
         exact le_add_of_le comb.2.2.2.2.2 (by simp only [PForm.formSize]; exact hmul)⟩
   | .imp _ _, .var _ _, hm, _ | .imp _ _, .bot _, hm, _ => False.elim hm
+termination_by structural φ _ _ _ => φ
 
 /-! ### Wire-Level Axiom, Modus Ponens, and Substitution Derivers -/
 
@@ -1385,67 +1420,56 @@ private theorem wireDeriveSubst_bound (A : PForm) (σ : Nat → PForm) :
   rw [Nat.mul_add, Nat.mul_one] at hm1; omega
 
 private def wireDeriveK {base : Nat} {defs : List PForm} (env : Nat → Nat)
-    (b : GFBuilder pformLang stdPFormRules (pefExtHyps base defs))
-    (φ ψ : PForm) (t : WireTree)
+    (b : PEFBuilder base defs) (φ ψ : PForm) (t : WireTree)
     (hm : t.Matches base defs env (φ.imp (ψ.imp φ))) :
-    WIdx (pefExtHyps base defs) b (PForm.var t.root)
-      (wireAxConst * (φ.imp (ψ.imp φ)).formSize) := by
-  cases t with
-  | var _ _ | bot _ => exact False.elim hm
-  | imp wK tφ1 tIn =>
-      cases tIn with
-      | var _ _ | bot _ => exact False.elim hm.2.2
-      | imp wIn tψ tφ2 =>
-          let a1 := tφ1.root; let b1 := tψ.root; let a2 := tφ2.root
-          let rAx := wirePushAxK b (PForm.var a1) (PForm.var b1)
-          let rEq := proveWireEq env rAx.1 φ tφ1 tφ2 hm.2.1 hm.2.2.2.2
-          let rRb := wirePushIffRefl rEq.1.1 b1
-          have hEq1 := widx_mono_old rRb rEq.2.2.2.1
-          let rIn := wireStepImpLift rRb.1.1 (PForm.var b1) (PForm.var a1) wIn b1 a2
-            (Nat.le_refl 1) (Nat.le_refl 1) (Nat.le_refl 1) hm.2.2.1
-            rRb.1.2 rEq.1.2 rRb.2.2.2.1 hEq1.1 rRb.2.2.2.2.1 (hEq1.2.trans rEq.2.2.2.2.1)
-          let rRa := wirePushIffRefl rIn.1.1 a1
-          have hIn1 := widx_mono_old rRa rIn.2.2.2.1
-          let rOut := wireStepImpLift rRa.1.1 (PForm.var a1) ((PForm.var b1).imp (PForm.var a1))
-            wK a1 wIn (by decide : 1 ≤ 3) (by simp only [PForm.formSize]; decide)
-            (by simp only [PForm.formSize]; decide) hm.1
-            rRa.1.2 rIn.1.2 rRa.2.2.2.1 hIn1.1 rRa.2.2.2.2.1 (hIn1.2.trans rIn.2.2.2.2.1)
-          have hAx1 := widx_mono_old rEq (by have := rAx.2.1; omega : rAx.1.steps.length - 1 < rAx.1.steps.length)
-          have hAx2 := widx_mono_old rRb hAx1.1
-          have hAx3 := widx_mono_old rIn hAx2.1
-          have hAx4 := widx_mono_old rRa hAx3.1
-          have hAx5 := widx_mono_old rOut hAx4.1
-          have hgAx : rOut.1.1.lines.getD (rAx.1.steps.length - 1) pformLang.botForm =
-              (PForm.var a1).imp ((PForm.var b1).imp (PForm.var a1)) :=
-            hAx5.2.trans (hAx4.2.trans (hAx3.2.trans (hAx2.2.trans (hAx1.2.trans rAx.2.2.2.1))))
-          let rFin := wireApplyIffMP rOut.1.1 ((PForm.var a1).imp ((PForm.var b1).imp (PForm.var a1)))
-            (PForm.var wK) (by decide : 1 ≤ 5) (by simp only [PForm.formSize]; decide)
-            (by simp only [PForm.formSize]; decide)
-            rOut.1.2 (rAx.1.steps.length - 1) rOut.2.2.2.1 hAx5.1 rOut.2.2.2.2.1 hgAx
-          refine ⟨rFin.1, Nat.le_trans (Nat.le_of_lt rAx.2.1) (Nat.le_trans rEq.2.1
-            (Nat.le_trans rRb.2.1 (Nat.le_trans rIn.2.1 (Nat.le_trans rRa.2.1
-              (Nat.le_trans rOut.2.1 rFin.2.1))))), fun k hk => ?_, rFin.2.2.2.1, rFin.2.2.2.2.1, ?_⟩
-          · have h1 := wireRes_mono_old rAx hk; have h2 := widx_mono_old rEq h1.1
-            have h3 := widx_mono_old rRb h2.1; have h4 := widx_mono_old rIn h3.1
-            have h5 := widx_mono_old rRa h4.1; have h6 := widx_mono_old rOut h5.1
-            have h7 := widx_mono_old rFin h6.1
-            exact h7.2.trans (h6.2.trans (h5.2.trans (h4.2.trans (h3.2.trans (h2.2.trans h1.2)))))
-          · have hAxs : rAx.1.linesSize ≤ b.linesSize + 5 := rAx.2.2.2.2
-            have hR1 : rOut.1.1.linesSize ≤ b.linesSize +
-                (5 + wireNodeConst * φ.formSize + wireSchemaMaxSize + wireNodeConst * 1 +
-                  wireSchemaMaxSize + wireNodeConst * 3) :=
-              le_add_chain6 hAxs rEq.2.2.2.2.2 rRb.2.2.2.2.2 rIn.2.2.2.2.2 rRa.2.2.2.2.2 rOut.2.2.2.2.2
-                (by dsimp only [wireNodeConst, wireStepConst]; omega)
-            exact le_add_chain2 hR1 rFin.2.2.2.2.2 (wireDeriveK_bound φ ψ)
+    PWIdx base defs b (PForm.var t.root)
+      (wireAxConst * (φ.imp (ψ.imp φ)).formSize) :=
+  match t, hm with
+  | .var _ _, hm | .bot _, hm => False.elim hm
+  | .imp _ _ (.var _ _), hm | .imp _ _ (.bot _), hm => False.elim hm.2.2
+  | .imp wK tφ1 (.imp wIn tψ tφ2), hm =>
+      let a1 := tφ1.root; let b1 := tψ.root; let a2 := tφ2.root
+      withR (wirePushAxK b (PForm.var a1) (PForm.var b1)) fun b0 hlt0 hold0 hg0 hsz0 =>
+      withW (proveWireEq env b0 φ tφ1 tφ2 hm.2.1 hm.2.2.2.2) fun b1' iEq hle1 hold1 hlt1 hg1 hsz1 =>
+      withW (wirePushIffRefl b1' b1) fun b2 iRb hle2 hold2 hlt2 hg2 hsz2 =>
+      have hEq1 := step_mono_old hle2 hold2 hlt1
+      withW (wireStepImpLift b2 (PForm.var b1) (PForm.var a1) wIn b1 a2
+          le1_1 le1_1 le1_1 hm.2.2.1
+          iRb iEq hlt2 hEq1.1 hg2 (hEq1.2.trans hg1)) fun b3 iIn hle3 hold3 hlt3 hg3 hsz3 =>
+      withW (wirePushIffRefl b3 a1) fun b4 iRa hle4 hold4 hlt4 hg4 hsz4 =>
+      have hIn1 := step_mono_old hle4 hold4 hlt3
+      withW (wireStepImpLift b4 (PForm.var a1) ((PForm.var b1).imp (PForm.var a1))
+          wK a1 wIn le1_3 le1_3 (formSize_var_imp_le_three b1 a1) hm.1
+          iRa iIn hlt4 hIn1.1 hg4 (hIn1.2.trans hg3)) fun b5 iOut hle5 hold5 hlt5 hg5 hsz5 =>
+      have hAx1 := step_mono_old hle1 hold1 (sub_one_lt_of_lt hlt0)
+      have hAx2 := step_mono_old hle2 hold2 hAx1.1; have hAx3 := step_mono_old hle3 hold3 hAx2.1
+      have hAx4 := step_mono_old hle4 hold4 hAx3.1; have hAx5 := step_mono_old hle5 hold5 hAx4.1
+      have hgAx := hAx5.2.trans (hAx4.2.trans (hAx3.2.trans (hAx2.2.trans (hAx1.2.trans hg0))))
+      withW (wireApplyIffMP b5 ((PForm.var a1).imp ((PForm.var b1).imp (PForm.var a1)))
+          (PForm.var wK) le1_5 (formSize_K_ax_le_five a1 b1) le1_5
+          iOut (b0.steps.length - 1) hlt5 hAx5.1 hg5 hgAx) fun b6 iFin hle6 hold6 hlt6 hg6 hsz6 =>
+      have hsz0' : b0.linesSize ≤ b.linesSize + 5 := hsz0
+      ⟨(b6, iFin), le_trans3 (Nat.le_of_lt hlt0) (le_trans3 hle1 hle2 hle3) (le_trans3 hle4 hle5 hle6),
+        fun _ hk =>
+          have h1 := step_mono_lt hlt0 hold0 hk; have h2 := step_mono_old hle1 hold1 h1.1
+          have h3 := step_mono_old hle2 hold2 h2.1; have h4 := step_mono_old hle3 hold3 h3.1
+          have h5 := step_mono_old hle4 hold4 h4.1; have h6 := step_mono_old hle5 hold5 h5.1
+          have h7 := step_mono_old hle6 hold6 h6.1
+          h7.2.trans (h6.2.trans (h5.2.trans (h4.2.trans (h3.2.trans (h2.2.trans h1.2))))),
+        hlt6, hg6,
+        le_add_chain2
+          (le_add_chain6 hsz0' hsz1 hsz2 hsz3 hsz4 hsz5
+            (by dsimp only [wireNodeConst, wireStepConst]; omega))
+          hsz6 (wireDeriveK_bound φ ψ)⟩
 
 private def wireDeriveS_eqs {base : Nat} {defs : List PForm} (env : Nat → Nat)
-    (b : GFBuilder pformLang stdPFormRules (pefExtHyps base defs))
+    (b : PEFBuilder base defs)
     (φ ψ χ : PForm) (tφ1 tφ2 tφ3 tψ1 tψ2 tχ1 tχ2 : WireTree)
     (hφ1 : tφ1.Matches base defs env φ) (hφ2 : tφ2.Matches base defs env φ)
     (hφ3 : tφ3.Matches base defs env φ) (hψ1 : tψ1.Matches base defs env ψ)
     (hψ2 : tψ2.Matches base defs env ψ) (hχ1 : tχ1.Matches base defs env χ)
     (hχ2 : tχ2.Matches base defs env χ) :
-    { r : GFBuilder pformLang stdPFormRules (pefExtHyps base defs) × Nat × Nat × Nat × Nat //
+    { r : PEFBuilder base defs × Nat × Nat × Nat × Nat //
       b.steps.length ≤ r.1.steps.length ∧
       (∀ k < b.steps.length, r.1.lines.getD k pformLang.botForm = b.lines.getD k pformLang.botForm) ∧
       r.2.1 < r.1.steps.length ∧ r.2.2.1 < r.1.steps.length ∧
@@ -1456,64 +1480,53 @@ private def wireDeriveS_eqs {base : Nat} {defs : List PForm} (env : Nat → Nat)
       r.1.lines.getD r.2.2.2.2 pformLang.botForm = (PForm.var tχ1.root).iff (PForm.var tχ2.root) ∧
       r.1.linesSize ≤ b.linesSize +
         (wireNodeConst * φ.formSize + wireNodeConst * φ.formSize +
-          wireNodeConst * ψ.formSize + wireNodeConst * χ.formSize) } := by
-  let r1 := proveWireEq env b φ tφ1 tφ2 hφ1 hφ2
-  let r2 := proveWireEq env r1.1.1 φ tφ1 tφ3 hφ1 hφ3
-  let r3 := proveWireEq env r2.1.1 ψ tψ1 tψ2 hψ1 hψ2
-  let r4 := proveWireEq env r3.1.1 χ tχ1 tχ2 hχ1 hχ2
-  have m1a := widx_mono_old r2 r1.2.2.2.1; have m1b := widx_mono_old r3 m1a.1
-  have m1c := widx_mono_old r4 m1b.1; have m2a := widx_mono_old r3 r2.2.2.2.1
-  have m2b := widx_mono_old r4 m2a.1; have m3a := widx_mono_old r4 r3.2.2.2.1
-  refine ⟨(r4.1.1, r1.1.2, r2.1.2, r3.1.2, r4.1.2),
-    Nat.le_trans r1.2.1 (Nat.le_trans r2.2.1 (Nat.le_trans r3.2.1 r4.2.1)),
-    fun k hk => ?_, m1c.1, m2b.1, m3a.1, r4.2.2.2.1,
-    m1c.2.trans (m1b.2.trans (m1a.2.trans r1.2.2.2.2.1)),
-    m2b.2.trans (m2a.2.trans r2.2.2.2.2.1),
-    m3a.2.trans r3.2.2.2.2.1, r4.2.2.2.2.1,
-    le_add_chain4 r1.2.2.2.2.2 r2.2.2.2.2.2 r3.2.2.2.2.2 r4.2.2.2.2.2 (Nat.le_refl _)⟩
-  have k1 := widx_mono_old r1 hk; have k2 := widx_mono_old r2 k1.1
-  have k3 := widx_mono_old r3 k2.1; have k4 := widx_mono_old r4 k3.1
-  exact k4.2.trans (k3.2.trans (k2.2.trans k1.2))
+          wireNodeConst * ψ.formSize + wireNodeConst * χ.formSize) } :=
+  withW (proveWireEq env b φ tφ1 tφ2 hφ1 hφ2) fun b1 i1 hle1 hold1 hlt1 hg1 hsz1 =>
+  withW (proveWireEq env b1 φ tφ1 tφ3 hφ1 hφ3) fun b2 i2 hle2 hold2 hlt2 hg2 hsz2 =>
+  withW (proveWireEq env b2 ψ tψ1 tψ2 hψ1 hψ2) fun b3 i3 hle3 hold3 hlt3 hg3 hsz3 =>
+  withW (proveWireEq env b3 χ tχ1 tχ2 hχ1 hχ2) fun b4 i4 hle4 hold4 hlt4 hg4 hsz4 =>
+  have m1a := step_mono_old hle2 hold2 hlt1; have m1b := step_mono_old hle3 hold3 m1a.1
+  have m1c := step_mono_old hle4 hold4 m1b.1; have m2a := step_mono_old hle3 hold3 hlt2
+  have m2b := step_mono_old hle4 hold4 m2a.1; have m3a := step_mono_old hle4 hold4 hlt3
+  ⟨(b4, i1, i2, i3, i4), le_trans4 hle1 hle2 hle3 hle4,
+    fun _ hk =>
+      have k1 := step_mono_old hle1 hold1 hk; have k2 := step_mono_old hle2 hold2 k1.1
+      have k3 := step_mono_old hle3 hold3 k2.1; have k4 := step_mono_old hle4 hold4 k3.1
+      k4.2.trans (k3.2.trans (k2.2.trans k1.2)),
+    m1c.1, m2b.1, m3a.1, hlt4,
+    m1c.2.trans (m1b.2.trans (m1a.2.trans hg1)), m2b.2.trans (m2a.2.trans hg2),
+    m3a.2.trans hg3, hg4, le_add_chain4 hsz1 hsz2 hsz3 hsz4 (Nat.le_refl _)⟩
 
 private def wireDeriveS_lhs {base : Nat} {defs : List PForm}
-    (b : GFBuilder pformLang stdPFormRules (pefExtHyps base defs))
-    (a1 b1 c1 wBC wABC : Nat)
+    (b : PEFBuilder base defs) (a1 b1 c1 wBC wABC : Nat)
     (hwBC : ∃ j, ∃ hj : j < defs.length, wBC = base + j ∧
       defs[j]'hj = (PForm.var b1).imp (PForm.var c1))
     (hwABC : ∃ j, ∃ hj : j < defs.length, wABC = base + j ∧
       defs[j]'hj = (PForm.var a1).imp (PForm.var wBC)) :
-    WIdx (pefExtHyps base defs) b
+    PWIdx base defs b
       (((PForm.var a1).imp ((PForm.var b1).imp (PForm.var c1))).iff (PForm.var wABC))
-      (3 * wireSchemaMaxSize + wireNodeConst * 4) := by
-  let rRa := wirePushIffRefl b a1
-  let rRb := wirePushIffRefl rRa.1.1 b1
-  let rRc := wirePushIffRefl rRb.1.1 c1
-  have mRb := widx_mono_old rRc rRb.2.2.2.1
-  let sBC := wireStepImpLift rRc.1.1 (PForm.var b1) (PForm.var c1) wBC b1 c1
-    (Nat.le_refl 1) (Nat.le_refl 1) (Nat.le_refl 1) hwBC
-    rRb.1.2 rRc.1.2 mRb.1 rRc.2.2.2.1 (mRb.2.trans rRb.2.2.2.2.1) rRc.2.2.2.2.1
-  have mRa1 := widx_mono_old rRb rRa.2.2.2.1
-  have mRa2 := widx_mono_old rRc mRa1.1
-  have mRa3 := widx_mono_old sBC mRa2.1
-  let sABC := wireStepImpLift sBC.1.1 (PForm.var a1) ((PForm.var b1).imp (PForm.var c1))
-    wABC a1 wBC (by decide : 1 ≤ 3) (by simp only [PForm.formSize]; decide)
-    (by simp only [PForm.formSize]; decide) hwABC rRa.1.2 sBC.1.2 mRa3.1 sBC.2.2.2.1
-    (mRa3.2.trans (mRa2.2.trans (mRa1.2.trans rRa.2.2.2.2.1))) sBC.2.2.2.2.1
-  refine ⟨sABC.1, Nat.le_trans rRa.2.1 (Nat.le_trans rRb.2.1
-      (Nat.le_trans rRc.2.1 (Nat.le_trans sBC.2.1 sABC.2.1))),
-    fun k hk => ?_, sABC.2.2.2.1, sABC.2.2.2.2.1,
-    le_add_chain5 rRa.2.2.2.2.2 rRb.2.2.2.2.2 rRc.2.2.2.2.2 sBC.2.2.2.2.2 sABC.2.2.2.2.2
-      (by decide)⟩
-  have k1 := widx_mono_old rRa hk
-  have k2 := widx_mono_old rRb k1.1
-  have k3 := widx_mono_old rRc k2.1
-  have k4 := widx_mono_old sBC k3.1
-  have k5 := widx_mono_old sABC k4.1
-  exact k5.2.trans (k4.2.trans (k3.2.trans (k2.2.trans k1.2)))
+      (3 * wireSchemaMaxSize + wireNodeConst * 4) :=
+  withW (wirePushIffRefl b a1) fun b1' iRa hle1 hold1 hlt1 hg1 hsz1 =>
+  withW (wirePushIffRefl b1' b1) fun b2 iRb hle2 hold2 hlt2 hg2 hsz2 =>
+  withW (wirePushIffRefl b2 c1) fun b3 iRc hle3 hold3 hlt3 hg3 hsz3 =>
+  have mRb := step_mono_old hle3 hold3 hlt2
+  withW (wireStepImpLift b3 (PForm.var b1) (PForm.var c1) wBC b1 c1
+      le1_1 le1_1 le1_1 hwBC
+      iRb iRc mRb.1 hlt3 (mRb.2.trans hg2) hg3) fun b4 iBC hle4 hold4 hlt4 hg4 hsz4 =>
+  have mRa1 := step_mono_old hle2 hold2 hlt1
+  have mRa2 := step_mono_old hle3 hold3 mRa1.1; have mRa3 := step_mono_old hle4 hold4 mRa2.1
+  withW (wireStepImpLift b4 (PForm.var a1) ((PForm.var b1).imp (PForm.var c1))
+      wABC a1 wBC le1_3 le1_3 (formSize_var_imp_le_three b1 c1) hwABC iRa iBC mRa3.1 hlt4
+      (mRa3.2.trans (mRa2.2.trans (mRa1.2.trans hg1))) hg4) fun b5 iABC hle5 hold5 hlt5 hg5 hsz5 =>
+  ⟨(b5, iABC), Nat.le_trans hle1 (le_trans4 hle2 hle3 hle4 hle5),
+    fun _ hk =>
+      have k1 := step_mono_old hle1 hold1 hk; have k2 := step_mono_old hle2 hold2 k1.1
+      have k3 := step_mono_old hle3 hold3 k2.1; have k4 := step_mono_old hle4 hold4 k3.1
+      (hold5 _ k4.1).trans (k4.2.trans (k3.2.trans (k2.2.trans k1.2))),
+    hlt5, hg5, le_add_chain5 hsz1 hsz2 hsz3 hsz4 hsz5 (by decide)⟩
 
 private def wireDeriveS_rhs {base : Nat} {defs : List PForm}
-    (b : GFBuilder pformLang stdPFormRules (pefExtHyps base defs))
-    (a1 b1 c1 a2 b2 a3 c2 wAB wAC wABAC : Nat)
+    (b : PEFBuilder base defs) (a1 b1 c1 a2 b2 a3 c2 wAB wAC wABAC : Nat)
     (hwAB : ∃ j, ∃ hj : j < defs.length, wAB = base + j ∧
       defs[j]'hj = (PForm.var a2).imp (PForm.var b2))
     (hwAC : ∃ j, ∃ hj : j < defs.length, wAC = base + j ∧
@@ -1527,126 +1540,100 @@ private def wireDeriveS_rhs {base : Nat} {defs : List PForm}
     (g2 : b.lines.getD iEφ3 pformLang.botForm = (PForm.var a1).iff (PForm.var a3))
     (g3 : b.lines.getD iEψ2 pformLang.botForm = (PForm.var b1).iff (PForm.var b2))
     (g4 : b.lines.getD iEχ2 pformLang.botForm = (PForm.var c1).iff (PForm.var c2)) :
-    WIdx (pefExtHyps base defs) b
+    PWIdx base defs b
       ((((PForm.var a1).imp (PForm.var b1)).imp ((PForm.var a1).imp (PForm.var c1))).iff
-        (PForm.var wABAC)) (wireNodeConst * 5) := by
-  let sAB := wireStepImpLift b (PForm.var a1) (PForm.var b1) wAB a2 b2
-    (Nat.le_refl 1) (Nat.le_refl 1) (Nat.le_refl 1) hwAB iEφ2 iEψ2 h1 h3 g1 g3
-  have m2 := widx_mono_old sAB h2
-  have m4 := widx_mono_old sAB h4
-  let sAC := wireStepImpLift sAB.1.1 (PForm.var a1) (PForm.var c1) wAC a3 c2
-    (Nat.le_refl 1) (Nat.le_refl 1) (Nat.le_refl 1) hwAC iEφ3 iEχ2 m2.1 m4.1
-    (m2.2.trans g2) (m4.2.trans g4)
-  have mAB := widx_mono_old sAC sAB.2.2.2.1
-  let sABAC := wireStepImpLift sAC.1.1
-    ((PForm.var a1).imp (PForm.var b1)) ((PForm.var a1).imp (PForm.var c1))
-    wABAC wAB wAC (by decide : 1 ≤ 3) (by simp only [PForm.formSize]; decide)
-    (by simp only [PForm.formSize]; decide) hwABAC sAB.1.2 sAC.1.2 mAB.1 sAC.2.2.2.1
-    (mAB.2.trans sAB.2.2.2.2.1) sAC.2.2.2.2.1
-  refine ⟨sABAC.1, Nat.le_trans sAB.2.1 (Nat.le_trans sAC.2.1 sABAC.2.1),
-    fun k hk => ?_, sABAC.2.2.2.1, sABAC.2.2.2.2.1,
-    le_add_chain3 sAB.2.2.2.2.2 sAC.2.2.2.2.2 sABAC.2.2.2.2.2
-      (by decide)⟩
-  have k1 := widx_mono_old sAB hk
-  have k2 := widx_mono_old sAC k1.1
-  have k3 := widx_mono_old sABAC k2.1
-  exact k3.2.trans (k2.2.trans k1.2)
+        (PForm.var wABAC)) (wireNodeConst * 5) :=
+  withW (wireStepImpLift b (PForm.var a1) (PForm.var b1) wAB a2 b2
+      le1_1 le1_1 le1_1 hwAB iEφ2 iEψ2 h1 h3 g1 g3)
+      fun b1' iAB hle1 hold1 hlt1 hg1 hsz1 =>
+  have m2 := step_mono_old hle1 hold1 h2; have m4 := step_mono_old hle1 hold1 h4
+  withW (wireStepImpLift b1' (PForm.var a1) (PForm.var c1) wAC a3 c2
+      le1_1 le1_1 le1_1 hwAC iEφ3 iEχ2 m2.1 m4.1
+      (m2.2.trans g2) (m4.2.trans g4)) fun b2' iAC hle2 hold2 hlt2 hg2 hsz2 =>
+  have mAB := step_mono_old hle2 hold2 hlt1
+  withW (wireStepImpLift b2' ((PForm.var a1).imp (PForm.var b1)) ((PForm.var a1).imp (PForm.var c1))
+      wABAC wAB wAC le1_3 (formSize_var_imp_le_three a1 b1)
+      (formSize_var_imp_le_three a1 c1) hwABAC iAB iAC mAB.1 hlt2
+      (mAB.2.trans hg1) hg2) fun b3 iOut hle3 hold3 hlt3 hg3 hsz3 =>
+  ⟨(b3, iOut), Nat.le_trans hle1 (Nat.le_trans hle2 hle3),
+    fun _ hk =>
+      have k1 := step_mono_old hle1 hold1 hk; have k2 := step_mono_old hle2 hold2 k1.1
+      have k3 := step_mono_old hle3 hold3 k2.1
+      k3.2.trans (k2.2.trans k1.2),
+    hlt3, hg3, le_add_chain3 hsz1 hsz2 hsz3 (by decide)⟩
+
+private theorem wireDeriveS_total_bound (φ ψ χ : PForm) :
+    13 + (wireNodeConst * φ.formSize + wireNodeConst * φ.formSize +
+        wireNodeConst * ψ.formSize + wireNodeConst * χ.formSize) +
+      (3 * wireSchemaMaxSize + wireNodeConst * 4) +
+      wireNodeConst * 5 + wireStepConst * 7 + (2 * wireSchemaMaxSize + 1) * 13 ≤
+    wireAxConst * ((φ.imp (ψ.imp χ)).imp ((φ.imp ψ).imp (φ.imp χ))).formSize := by
+  have h := wireDeriveS_bound φ ψ χ
+  have hw : wireStepConst ≤ wireNodeConst := by dsimp only [wireNodeConst, wireStepConst]; omega
+  omega
 
 private def wireDeriveS {base : Nat} {defs : List PForm} (env : Nat → Nat)
-    (b : GFBuilder pformLang stdPFormRules (pefExtHyps base defs))
-    (φ ψ χ : PForm) (t : WireTree)
+    (b : PEFBuilder base defs) (φ ψ χ : PForm) (t : WireTree)
     (hm : t.Matches base defs env ((φ.imp (ψ.imp χ)).imp ((φ.imp ψ).imp (φ.imp χ)))) :
-    WIdx (pefExtHyps base defs) b (PForm.var t.root)
-      (wireAxConst * ((φ.imp (ψ.imp χ)).imp ((φ.imp ψ).imp (φ.imp χ))).formSize) := by
-  cases t with
-  | var _ _ | bot _ => exact False.elim hm
-  | imp wS tL tR =>
-      cases tL with
-      | var _ _ | bot _ => exact False.elim hm.2.1
-      | imp wABC tφ1 tBC =>
-          cases tBC with
-          | var _ _ | bot _ => exact False.elim hm.2.1.2.2
-          | imp wBC tψ1 tχ1 =>
-              cases tR with
-              | var _ _ | bot _ => exact False.elim hm.2.2
-              | imp wABAC tAB tAC =>
-                  cases tAB with
-                  | var _ _ | bot _ => exact False.elim hm.2.2.2.1
-                  | imp wAB tφ2 tψ2 =>
-                      cases tAC with
-                      | var _ _ | bot _ => exact False.elim hm.2.2.2.2
-                      | imp wAC tφ3 tχ2 =>
-                          let a1 := tφ1.root; let b1 := tψ1.root; let c1 := tχ1.root
-                          let rAx := wirePushAxS b (PForm.var a1) (PForm.var b1) (PForm.var c1)
-                          let sEq := wireDeriveS_eqs env rAx.1 φ ψ χ tφ1 tφ2 tφ3 tψ1 tψ2 tχ1 tχ2
-                            hm.2.1.2.1 hm.2.2.2.1.2.1 hm.2.2.2.2.2.1
-                            hm.2.1.2.2.2.1 hm.2.2.2.1.2.2 hm.2.1.2.2.2.2 hm.2.2.2.2.2.2
-                          let sL := wireDeriveS_lhs sEq.1.1 a1 b1 c1 wBC wABC hm.2.1.2.2.1 hm.2.1.1
-                          have m1 := widx_mono_old sL sEq.2.2.2.1
-                          have m2 := widx_mono_old sL sEq.2.2.2.2.1
-                          have m3 := widx_mono_old sL sEq.2.2.2.2.2.1
-                          have m4 := widx_mono_old sL sEq.2.2.2.2.2.2.1
-                          let sR := wireDeriveS_rhs sL.1.1 a1 b1 c1 tφ2.root tψ2.root tφ3.root tχ2.root
-                            wAB wAC wABAC hm.2.2.2.1.1 hm.2.2.2.2.1 hm.2.2.1
-                            sEq.1.2.1 sEq.1.2.2.1 sEq.1.2.2.2.1 sEq.1.2.2.2.2
-                            m1.1 m2.1 m3.1 m4.1
-                            (m1.2.trans sEq.2.2.2.2.2.2.2.1)
-                            (m2.2.trans sEq.2.2.2.2.2.2.2.2.1)
-                            (m3.2.trans sEq.2.2.2.2.2.2.2.2.2.1)
-                            (m4.2.trans sEq.2.2.2.2.2.2.2.2.2.2.1)
-                          have mL := widx_mono_old sR sL.2.2.2.1
-                          let sOut := wireStepImpLift sR.1.1
-                            ((PForm.var a1).imp ((PForm.var b1).imp (PForm.var c1)))
-                            (((PForm.var a1).imp (PForm.var b1)).imp ((PForm.var a1).imp (PForm.var c1)))
-                            wS wABC wABAC (by decide : 1 ≤ 7) (by simp only [PForm.formSize]; decide)
-                            (by simp only [PForm.formSize]; decide) hm.1
-                            sL.1.2 sR.1.2 mL.1 sR.2.2.2.1
-                            (mL.2.trans sL.2.2.2.2.1) sR.2.2.2.2.1
-                          have hAx0 : rAx.1.steps.length - 1 < rAx.1.steps.length := by
-                            have := rAx.2.1; omega
-                          have hAx1 : rAx.1.steps.length - 1 < sEq.1.1.steps.length :=
-                            Nat.lt_of_lt_of_le hAx0 sEq.2.1
-                          have mAx2 := widx_mono_old sL hAx1
-                          have mAx3 := widx_mono_old sR mAx2.1
-                          have mAx4 := widx_mono_old sOut mAx3.1
-                          have hgAx := mAx4.2.trans (mAx3.2.trans (mAx2.2.trans
-                            ((sEq.2.2.1 _ hAx0).trans rAx.2.2.2.1)))
-                          let rFin := wireApplyIffMP sOut.1.1
-                            (((PForm.var a1).imp ((PForm.var b1).imp (PForm.var c1))).imp
-                              (((PForm.var a1).imp (PForm.var b1)).imp ((PForm.var a1).imp (PForm.var c1))))
-                            (PForm.var wS) (by decide : 1 ≤ 13) (by simp only [PForm.formSize]; decide)
-                            (by simp only [PForm.formSize]; decide)
-                            sOut.1.2 (rAx.1.steps.length - 1) sOut.2.2.2.1 mAx4.1
-                            sOut.2.2.2.2.1 hgAx
-                          refine ⟨rFin.1, ?_, fun k hk => ?_, rFin.2.2.2.1, rFin.2.2.2.2.1, ?_⟩
-                          · exact Nat.le_trans (Nat.le_of_lt rAx.2.1) (Nat.le_trans sEq.2.1
-                              (Nat.le_trans sL.2.1 (Nat.le_trans sR.2.1
-                                (Nat.le_trans sOut.2.1 rFin.2.1))))
-                          · have k0 := wireRes_mono_old rAx hk
-                            have k1_lt : k < sEq.1.1.steps.length := Nat.lt_of_lt_of_le k0.1 sEq.2.1
-                            have k2 := widx_mono_old sL k1_lt; have k3 := widx_mono_old sR k2.1
-                            have k4 := widx_mono_old sOut k3.1; have k5 := widx_mono_old rFin k4.1
-                            exact k5.2.trans (k4.2.trans (k3.2.trans (k2.2.trans
-                              ((sEq.2.2.1 k k0.1).trans k0.2))))
-                          · have hAxS : rAx.1.linesSize ≤ b.linesSize + 13 := rAx.2.2.2.2
-                            have hbound : 13 +
-                                (wireNodeConst * φ.formSize + wireNodeConst * φ.formSize +
-                                  wireNodeConst * ψ.formSize + wireNodeConst * χ.formSize) +
-                                (3 * wireSchemaMaxSize + wireNodeConst * 4) +
-                                wireNodeConst * 5 + wireStepConst * 7 +
-                                (2 * wireSchemaMaxSize + 1) * 13 ≤
-                                wireAxConst *
-                                  ((φ.imp (ψ.imp χ)).imp ((φ.imp ψ).imp (φ.imp χ))).formSize := by
-                              have h := wireDeriveS_bound φ ψ χ
-                              have hw : wireStepConst ≤ wireNodeConst := by
-                                dsimp only [wireNodeConst, wireStepConst]; omega
-                              omega
-                            exact le_add_chain6 hAxS sEq.2.2.2.2.2.2.2.2.2.2.2
-                              sL.2.2.2.2.2 sR.2.2.2.2.2 sOut.2.2.2.2.2 rFin.2.2.2.2.2 hbound
+    PWIdx base defs b (PForm.var t.root)
+      (wireAxConst * ((φ.imp (ψ.imp χ)).imp ((φ.imp ψ).imp (φ.imp χ))).formSize) :=
+  match t, hm with
+  | .var _ _, hm | .bot _, hm => False.elim hm
+  | .imp _ (.var _ _) _, hm | .imp _ (.bot _) _, hm => False.elim hm.2.1
+  | .imp _ (.imp _ _ (.var _ _)) _, hm | .imp _ (.imp _ _ (.bot _)) _, hm => False.elim hm.2.1.2.2
+  | .imp _ (.imp _ _ (.imp _ _ _)) (.var _ _), hm
+  | .imp _ (.imp _ _ (.imp _ _ _)) (.bot _), hm => False.elim hm.2.2
+  | .imp _ (.imp _ _ (.imp _ _ _)) (.imp _ (.var _ _) _), hm
+  | .imp _ (.imp _ _ (.imp _ _ _)) (.imp _ (.bot _) _), hm => False.elim hm.2.2.2.1
+  | .imp _ (.imp _ _ (.imp _ _ _)) (.imp _ (.imp _ _ _) (.var _ _)), hm
+  | .imp _ (.imp _ _ (.imp _ _ _)) (.imp _ (.imp _ _ _) (.bot _)), hm => False.elim hm.2.2.2.2
+  | .imp wS (.imp wABC tφ1 (.imp wBC tψ1 tχ1))
+      (.imp wABAC (.imp wAB tφ2 tψ2) (.imp wAC tφ3 tχ2)), hm =>
+      let a1 := tφ1.root; let b1 := tψ1.root; let c1 := tχ1.root
+      withR (wirePushAxS b (PForm.var a1) (PForm.var b1) (PForm.var c1)) fun b0 hlt0 hold0 hg0 hsz0 =>
+      withSub (wireDeriveS_eqs env b0 φ ψ χ tφ1 tφ2 tφ3 tψ1 tψ2 tχ1 tχ2
+          hm.2.1.2.1 hm.2.2.2.1.2.1 hm.2.2.2.2.2.1
+          hm.2.1.2.2.2.1 hm.2.2.2.1.2.2 hm.2.1.2.2.2.2 hm.2.2.2.2.2.2)
+          fun ⟨bEq, i1, i2, i3, i4⟩ hEq =>
+      withW (wireDeriveS_lhs bEq a1 b1 c1 wBC wABC hm.2.1.2.2.1 hm.2.1.1)
+          fun bL iL hleL holdL hltL hgL hszL =>
+      have m1 := step_mono_old hleL holdL hEq.2.2.1; have m2 := step_mono_old hleL holdL hEq.2.2.2.1
+      have m3 := step_mono_old hleL holdL hEq.2.2.2.2.1; have m4 := step_mono_old hleL holdL hEq.2.2.2.2.2.1
+      withW (wireDeriveS_rhs bL a1 b1 c1 tφ2.root tψ2.root tφ3.root tχ2.root
+          wAB wAC wABAC hm.2.2.2.1.1 hm.2.2.2.2.1 hm.2.2.1
+          i1 i2 i3 i4 m1.1 m2.1 m3.1 m4.1
+          (m1.2.trans hEq.2.2.2.2.2.2.1) (m2.2.trans hEq.2.2.2.2.2.2.2.1)
+          (m3.2.trans hEq.2.2.2.2.2.2.2.2.1) (m4.2.trans hEq.2.2.2.2.2.2.2.2.2.1))
+          fun bR iR hleR holdR hltR hgR hszR =>
+      have mL := step_mono_old hleR holdR hltL
+      withW (wireStepImpLift bR ((PForm.var a1).imp ((PForm.var b1).imp (PForm.var c1)))
+          (((PForm.var a1).imp (PForm.var b1)).imp ((PForm.var a1).imp (PForm.var c1)))
+          wS wABC wABAC le1_7 (formSize_imp3_le_seven a1 b1 c1)
+          (formSize_mp_concl_le_seven a1 b1 c1) hm.1 iL iR mL.1 hltR (mL.2.trans hgL) hgR)
+          fun bOut iOut hleOut holdOut hltOut hgOut hszOut =>
+      have hAx0 := sub_one_lt_of_lt hlt0
+      have hAx1 : b0.steps.length - 1 < bEq.steps.length := Nat.lt_of_lt_of_le hAx0 hEq.1
+      have mAx2 := step_mono_old hleL holdL hAx1; have mAx3 := step_mono_old hleR holdR mAx2.1
+      have mAx4 := step_mono_old hleOut holdOut mAx3.1
+      have hgAx := mAx4.2.trans (mAx3.2.trans (mAx2.2.trans ((hEq.2.1 _ hAx0).trans hg0)))
+      withW (wireApplyIffMP bOut
+          (((PForm.var a1).imp ((PForm.var b1).imp (PForm.var c1))).imp
+            (((PForm.var a1).imp (PForm.var b1)).imp ((PForm.var a1).imp (PForm.var c1))))
+          (PForm.var wS) le1_13 (formSize_S_ax_le_thirteen a1 b1 c1) le1_13
+          iOut (b0.steps.length - 1) hltOut mAx4.1 hgOut hgAx)
+          fun bFin iFin hleFin holdFin hltFin hgFin hszFin =>
+      ⟨(bFin, iFin), Nat.le_trans (Nat.le_of_lt hlt0) (Nat.le_trans hEq.1 (le_trans4 hleL hleR hleOut hleFin)),
+        fun k hk =>
+          have k0 := step_mono_lt hlt0 hold0 hk
+          have k2 := step_mono_old hleL holdL (Nat.lt_of_lt_of_le k0.1 hEq.1)
+          have k3 := step_mono_old hleR holdR k2.1; have k4 := step_mono_old hleOut holdOut k3.1
+          (holdFin k k4.1).trans (k4.2.trans (k3.2.trans (k2.2.trans ((hEq.2.1 k k0.1).trans k0.2)))),
+        hltFin, hgFin,
+        le_add_chain6 hsz0 hEq.2.2.2.2.2.2.2.2.2.2 hszL hszR hszOut hszFin
+          (wireDeriveS_total_bound φ ψ χ)⟩
 
 private def wireDeriveDN_lift {base : Nat} {defs : List PForm}
-    (b : GFBuilder pformLang stdPFormRules (pefExtHyps base defs))
-    (a1 a2 wB1 wB2 wN wNN wDN : Nat)
+    (b : PEFBuilder base defs) (a1 a2 wB1 wB2 wN wNN wDN : Nat)
     (hwN : ∃ j, ∃ hj : j < defs.length, wN = base + j ∧
       defs[j]'hj = (PForm.var a1).imp (PForm.var wB1))
     (hwNN : ∃ j, ∃ hj : j < defs.length, wNN = base + j ∧
@@ -1660,170 +1647,131 @@ private def wireDeriveDN_lift {base : Nat} {defs : List PForm}
     (g2 : b.lines.getD iB1 pformLang.botForm = PForm.bot.iff (PForm.var wB1))
     (g3 : b.lines.getD iB2 pformLang.botForm = PForm.bot.iff (PForm.var wB2))
     (g4 : b.lines.getD iEq pformLang.botForm = (PForm.var a1).iff (PForm.var a2)) :
-    WIdx (pefExtHyps base defs) b
-      (((PForm.var a1).neg.neg.imp (PForm.var a1)).iff (PForm.var wDN)) (wireNodeConst * 9) := by
-  let sN := wireStepImpLift b (PForm.var a1) PForm.bot wN a1 wB1
-    (Nat.le_refl 1) (Nat.le_refl 1) (Nat.le_refl 1) hwN iRa iB1 h1 h2 g1 g2
-  have mB2 := widx_mono_old sN h3
-  let sNN := wireStepImpLift sN.1.1 ((PForm.var a1).imp PForm.bot) PForm.bot
-    wNN wN wB2 (by decide : 1 ≤ 3) (by simp only [PForm.formSize]; decide)
-    (by simp only [PForm.formSize]; decide) hwNN sN.1.2 iB2 sN.2.2.2.1 mB2.1
-    sN.2.2.2.2.1 (mB2.2.trans g3)
-  have mEq1 := widx_mono_old sN h4
-  have mEq2 := widx_mono_old sNN mEq1.1
-  let sDN := wireStepImpLift sNN.1.1 (PForm.var a1).neg.neg (PForm.var a1)
-    wDN wNN a2 (by decide : 1 ≤ 5) (by simp only [PForm.neg, PForm.formSize]; decide)
-    (by simp only [PForm.formSize]; decide) hwDN sNN.1.2 iEq sNN.2.2.2.1 mEq2.1
-    sNN.2.2.2.2.1 (mEq2.2.trans (mEq1.2.trans g4))
-  refine ⟨sDN.1, Nat.le_trans sN.2.1 (Nat.le_trans sNN.2.1 sDN.2.1),
-    fun k hk => ?_, sDN.2.2.2.1, sDN.2.2.2.2.1,
-    le_add_chain3 sN.2.2.2.2.2 sNN.2.2.2.2.2 sDN.2.2.2.2.2
-      (by decide)⟩
-  have k1 := widx_mono_old sN hk
-  have k2 := widx_mono_old sNN k1.1
-  have k3 := widx_mono_old sDN k2.1
-  exact k3.2.trans (k2.2.trans k1.2)
+    PWIdx base defs b
+      (((PForm.var a1).neg.neg.imp (PForm.var a1)).iff (PForm.var wDN)) (wireNodeConst * 9) :=
+  withW (wireStepImpLift b (PForm.var a1) PForm.bot wN a1 wB1
+      le1_1 le1_1 le1_1 hwN iRa iB1 h1 h2 g1 g2)
+      fun b1 iN hle1 hold1 hlt1 hg1 hsz1 =>
+  have mB2 := step_mono_old hle1 hold1 h3
+  withW (wireStepImpLift b1 ((PForm.var a1).imp PForm.bot) PForm.bot
+      wNN wN wB2 le1_3 (formSize_var_neg_le_three a1) le1_3
+      hwNN iN iB2 hlt1 mB2.1 hg1 (mB2.2.trans g3)) fun b2 iNN hle2 hold2 hlt2 hg2 hsz2 =>
+  have mEq1 := step_mono_old hle1 hold1 h4; have mEq2 := step_mono_old hle2 hold2 mEq1.1
+  withW (wireStepImpLift b2 (PForm.var a1).neg.neg (PForm.var a1)
+      wDN wNN a2 le1_5 (formSize_var_neg_neg_le_five a1) le1_5
+      hwDN iNN iEq hlt2 mEq2.1 hg2 (mEq2.2.trans (mEq1.2.trans g4)))
+      fun b3 iDN hle3 hold3 hlt3 hg3 hsz3 =>
+  ⟨(b3, iDN), Nat.le_trans hle1 (Nat.le_trans hle2 hle3),
+    fun _ hk =>
+      have k1 := step_mono_old hle1 hold1 hk; have k2 := step_mono_old hle2 hold2 k1.1
+      have k3 := step_mono_old hle3 hold3 k2.1
+      k3.2.trans (k2.2.trans k1.2),
+    hlt3, hg3, le_add_chain3 hsz1 hsz2 hsz3 (by decide)⟩
+
+private theorem wireDeriveDN_total_bound (φ : PForm) :
+    7 + wireSchemaMaxSize + wireNodeConst + wireNodeConst + wireNodeConst * φ.formSize +
+      wireNodeConst * 9 + (2 * wireSchemaMaxSize + 1) * 7 ≤
+    wireAxConst * (φ.neg.neg.imp φ).formSize := by
+  have h := wireDeriveDN_bound φ; omega
 
 private def wireDeriveDN {base : Nat} {defs : List PForm} (env : Nat → Nat)
-    (b : GFBuilder pformLang stdPFormRules (pefExtHyps base defs))
-    (φ : PForm) (t : WireTree)
+    (b : PEFBuilder base defs) (φ : PForm) (t : WireTree)
     (hm : t.Matches base defs env (φ.neg.neg.imp φ)) :
-    WIdx (pefExtHyps base defs) b (PForm.var t.root)
-      (wireAxConst * (φ.neg.neg.imp φ).formSize) := by
-  cases t with
-  | var _ _ | bot _ => exact False.elim hm
-  | imp wDN tNN tφ2 =>
-      cases tNN with
-      | var _ _ | bot _ => exact False.elim hm.2.1
-      | imp wNN tN tB2 =>
-          cases tN with
-          | var _ _ | bot _ => exact False.elim hm.2.1.2.1
-          | imp wN tφ1 tB1 =>
-              cases tB1 with
-              | var _ _ | imp _ _ _ => exact False.elim hm.2.1.2.1.2.2
-              | bot wB1 =>
-                  cases tB2 with
-                  | var _ _ | imp _ _ _ => exact False.elim hm.2.1.2.2
-                  | bot wB2 =>
-                      let a1 := tφ1.root
-                      let rAx := wirePushAxDN b (PForm.var a1)
-                      let rRa := wirePushIffRefl rAx.1 a1
-                      let rB1 := wireBotToVarIff rRa.1.1 wB1 hm.2.1.2.1.2.2
-                      let rB2 := wireBotToVarIff rB1.1.1 wB2 hm.2.1.2.2
-                      let rEq := proveWireEq env rB2.1.1 φ tφ1 tφ2 hm.2.1.2.1.2.1 hm.2.2
-                      have mRa1 := widx_mono_old rB1 rRa.2.2.2.1
-                      have mRa2 := widx_mono_old rB2 mRa1.1
-                      have mRa3 := widx_mono_old rEq mRa2.1
-                      have mB1_1 := widx_mono_old rB2 rB1.2.2.2.1
-                      have mB1_2 := widx_mono_old rEq mB1_1.1
-                      have mB2_1 := widx_mono_old rEq rB2.2.2.2.1
-                      let sDN := wireDeriveDN_lift rEq.1.1 a1 tφ2.root wB1 wB2 wN wNN wDN
-                        hm.2.1.2.1.1 hm.2.1.1 hm.1 rRa.1.2 rB1.1.2 rB2.1.2 rEq.1.2
-                        mRa3.1 mB1_2.1 mB2_1.1 rEq.2.2.2.1
-                        (mRa3.2.trans (mRa2.2.trans (mRa1.2.trans rRa.2.2.2.2.1)))
-                        (mB1_2.2.trans (mB1_1.2.trans rB1.2.2.2.2.1))
-                        (mB2_1.2.trans rB2.2.2.2.2.1) rEq.2.2.2.2.1
-                      have mAx1 := widx_mono_old rRa
-                        (by have := rAx.2.1; omega : rAx.1.steps.length - 1 < rAx.1.steps.length)
-                      have mAx2 := widx_mono_old rB1 mAx1.1
-                      have mAx3 := widx_mono_old rB2 mAx2.1
-                      have mAx4 := widx_mono_old rEq mAx3.1
-                      have mAx5 := widx_mono_old sDN mAx4.1
-                      have hgAx := mAx5.2.trans (mAx4.2.trans (mAx3.2.trans
-                        (mAx2.2.trans (mAx1.2.trans rAx.2.2.2.1))))
-                      let rFin := wireApplyIffMP sDN.1.1 ((PForm.var a1).neg.neg.imp (PForm.var a1))
-                        (PForm.var wDN) (by decide : 1 ≤ 7) (by simp only [PForm.neg, PForm.formSize]; decide)
-                        (by simp only [PForm.formSize]; decide)
-                        sDN.1.2 (rAx.1.steps.length - 1) sDN.2.2.2.1 mAx5.1
-                        sDN.2.2.2.2.1 hgAx
-                      refine ⟨rFin.1, ?_, fun k hk => ?_, rFin.2.2.2.1, rFin.2.2.2.2.1, ?_⟩
-                      · exact Nat.le_trans (Nat.le_of_lt rAx.2.1) (Nat.le_trans rRa.2.1
-                          (Nat.le_trans rB1.2.1 (Nat.le_trans rB2.2.1 (Nat.le_trans rEq.2.1
-                            (Nat.le_trans sDN.2.1 rFin.2.1)))))
-                      · have k0 := wireRes_mono_old rAx hk; have k1 := widx_mono_old rRa k0.1
-                        have k2 := widx_mono_old rB1 k1.1; have k3 := widx_mono_old rB2 k2.1
-                        have k4 := widx_mono_old rEq k3.1; have k5 := widx_mono_old sDN k4.1
-                        have k6 := widx_mono_old rFin k5.1
-                        exact k6.2.trans (k5.2.trans (k4.2.trans (k3.2.trans
-                          (k2.2.trans (k1.2.trans k0.2)))))
-                      · have hAxS : rAx.1.linesSize ≤ b.linesSize + 7 := rAx.2.2.2.2
-                        have hc1 : rEq.1.1.linesSize ≤ b.linesSize +
-                            (7 + wireSchemaMaxSize + wireNodeConst + wireNodeConst +
-                              wireNodeConst * φ.formSize) :=
-                          le_add_chain5 hAxS rRa.2.2.2.2.2 rB1.2.2.2.2.2 rB2.2.2.2.2.2
-                            rEq.2.2.2.2.2 (Nat.le_refl _)
-                        have hbound : (7 + wireSchemaMaxSize + wireNodeConst + wireNodeConst +
-                              wireNodeConst * φ.formSize) +
-                            wireNodeConst * 9 + (2 * wireSchemaMaxSize + 1) * 7 ≤
-                            wireAxConst * (φ.neg.neg.imp φ).formSize := by
-                          have h := wireDeriveDN_bound φ; omega
-                        exact le_add_chain3 hc1 sDN.2.2.2.2.2 rFin.2.2.2.2.2 hbound
+    PWIdx base defs b (PForm.var t.root)
+      (wireAxConst * (φ.neg.neg.imp φ).formSize) :=
+  match t, hm with
+  | .var _ _, hm | .bot _, hm => False.elim hm
+  | .imp _ (.var _ _) _, hm | .imp _ (.bot _) _, hm => False.elim hm.2.1
+  | .imp _ (.imp _ (.var _ _) _) _, hm | .imp _ (.imp _ (.bot _) _) _, hm => False.elim hm.2.1.2.1
+  | .imp _ (.imp _ (.imp _ _ (.var _ _)) _) _, hm
+  | .imp _ (.imp _ (.imp _ _ (.imp _ _ _)) _) _, hm => False.elim hm.2.1.2.1.2.2
+  | .imp _ (.imp _ (.imp _ _ (.bot _)) (.var _ _)) _, hm
+  | .imp _ (.imp _ (.imp _ _ (.bot _)) (.imp _ _ _)) _, hm => False.elim hm.2.1.2.2
+  | .imp wDN (.imp wNN (.imp wN tφ1 (.bot wB1)) (.bot wB2)) tφ2, hm =>
+      let a1 := tφ1.root
+      withR (wirePushAxDN b (PForm.var a1)) fun b0 hlt0 hold0 hg0 hsz0 =>
+      withW (wirePushIffRefl b0 a1) fun bRa iRa hleRa holdRa hltRa hgRa hszRa =>
+      withW (wireBotToVarIff bRa wB1 hm.2.1.2.1.2.2) fun bB1 iB1 hleB1 holdB1 hltB1 hgB1 hszB1 =>
+      withW (wireBotToVarIff bB1 wB2 hm.2.1.2.2) fun bB2 iB2 hleB2 holdB2 hltB2 hgB2 hszB2 =>
+      withW (proveWireEq env bB2 φ tφ1 tφ2 hm.2.1.2.1.2.1 hm.2.2)
+          fun bEq iEq hleEq holdEq hltEq hgEq hszEq =>
+      have mRa1 := step_mono_old hleB1 holdB1 hltRa
+      have mRa2 := step_mono_old hleB2 holdB2 mRa1.1; have mRa3 := step_mono_old hleEq holdEq mRa2.1
+      have mB1_1 := step_mono_old hleB2 holdB2 hltB1; have mB1_2 := step_mono_old hleEq holdEq mB1_1.1
+      have mB2_1 := step_mono_old hleEq holdEq hltB2
+      withW (wireDeriveDN_lift bEq a1 tφ2.root wB1 wB2 wN wNN wDN
+          hm.2.1.2.1.1 hm.2.1.1 hm.1 iRa iB1 iB2 iEq mRa3.1 mB1_2.1 mB2_1.1 hltEq
+          (mRa3.2.trans (mRa2.2.trans (mRa1.2.trans hgRa)))
+          (mB1_2.2.trans (mB1_1.2.trans hgB1))
+          (mB2_1.2.trans hgB2) hgEq) fun bDN iDN hleDN holdDN hltDN hgDN hszDN =>
+      have mAx1 := step_mono_old hleRa holdRa (sub_one_lt_of_lt hlt0)
+      have mAx2 := step_mono_old hleB1 holdB1 mAx1.1; have mAx3 := step_mono_old hleB2 holdB2 mAx2.1
+      have mAx4 := step_mono_old hleEq holdEq mAx3.1; have mAx5 := step_mono_old hleDN holdDN mAx4.1
+      have hgAx := mAx5.2.trans (mAx4.2.trans (mAx3.2.trans (mAx2.2.trans (mAx1.2.trans hg0))))
+      withW (wireApplyIffMP bDN ((PForm.var a1).neg.neg.imp (PForm.var a1))
+          (PForm.var wDN) le1_7 (formSize_dn_ax_le_seven a1) le1_7
+          iDN (b0.steps.length - 1) hltDN mAx5.1 hgDN hgAx) fun bFin iFin hleFin holdFin hltFin hgFin hszFin =>
+      ⟨(bFin, iFin), le_trans3 (Nat.le_of_lt hlt0) (le_trans3 hleRa hleB1 hleB2) (le_trans3 hleEq hleDN hleFin),
+        fun _ hk =>
+          have k0 := step_mono_lt hlt0 hold0 hk; have k1 := step_mono_old hleRa holdRa k0.1
+          have k2 := step_mono_old hleB1 holdB1 k1.1; have k3 := step_mono_old hleB2 holdB2 k2.1
+          have k4 := step_mono_old hleEq holdEq k3.1; have k5 := step_mono_old hleDN holdDN k4.1
+          (holdFin _ k5.1).trans (k5.2.trans (k4.2.trans (k3.2.trans (k2.2.trans (k1.2.trans k0.2))))),
+        hltFin, hgFin,
+        le_add_chain7 hsz0 hszRa hszB1 hszB2 hszEq hszDN hszFin (wireDeriveDN_total_bound φ)⟩
 
 private def wireDeriveMP {base : Nat} {defs : List PForm} (env : Nat → Nat)
-    (b : GFBuilder pformLang stdPFormRules (pefExtHyps base defs))
-    (α β : PForm) (tImp tAnt tConcl : WireTree)
+    (b : PEFBuilder base defs) (α β : PForm) (tImp tAnt tConcl : WireTree)
     (hmImp : tImp.Matches base defs env (α.imp β))
     (hmAnt : tAnt.Matches base defs env α)
     (hmConcl : tConcl.Matches base defs env β)
     (iImp iAnt : Nat) (hiImp : iImp < b.steps.length) (hiAnt : iAnt < b.steps.length)
     (hgImp : b.lines.getD iImp pformLang.botForm = PForm.var tImp.root)
     (hgAnt : b.lines.getD iAnt pformLang.botForm = PForm.var tAnt.root) :
-    WIdx (pefExtHyps base defs) b (PForm.var tConcl.root)
-      (wireAxConst * (α.imp β).formSize) := by
-  cases tImp with
-  | var _ _ | bot _ => exact False.elim hmImp
-  | imp w tA tB =>
-      have hmW : (PForm.var w).iff ((PForm.var tA.root).imp (PForm.var tB.root)) ∈
-          pefExtHyps base defs := by
-        rcases hmImp.1 with ⟨j, hj, rfl, hdef⟩
-        rw [← hdef]; exact mem_pefExtHyps_getElem base defs j hj
-      let rH := wirePushHyp b ((PForm.var w).iff ((PForm.var tA.root).imp (PForm.var tB.root))) hmW
-      have mImp1 := wireRes_mono_old rH hiImp
-      let rUnpack := wireApplyIffMP rH.1 (PForm.var w) ((PForm.var tA.root).imp (PForm.var tB.root))
-        (by decide : 1 ≤ 3) (by simp only [PForm.formSize]; decide)
-        (by simp only [PForm.formSize]; decide)
-        (rH.1.steps.length - 1) iImp (by have := rH.2.1; omega) mImp1.1
-        rH.2.2.2.1 (mImp1.2.trans hgImp)
-      let rEqA := proveWireEq env rUnpack.1.1 α tAnt tA hmAnt hmImp.2.1
-      have mAnt1 := wireRes_mono_old rH hiAnt
-      have mAnt2 := widx_mono_old rUnpack mAnt1.1
-      have mAnt3 := widx_mono_old rEqA mAnt2.1
-      let rA := wireApplyIffMP rEqA.1.1 (PForm.var tAnt.root) (PForm.var tA.root)
-        (Nat.le_refl 1) (Nat.le_refl 1) (Nat.le_refl 1)
-        rEqA.1.2 iAnt rEqA.2.2.2.1 mAnt3.1
-        rEqA.2.2.2.2.1 (mAnt3.2.trans (mAnt2.2.trans (mAnt1.2.trans hgAnt)))
-      have mU1 := widx_mono_old rEqA rUnpack.2.2.2.1
-      have mU2 := widx_mono_old rA mU1.1
-      let rB := wirePushMP rA.1.1 rUnpack.1.2 rA.1.2 mU2.1 rA.2.2.2.1
-        (mU2.2.trans (mU1.2.trans rUnpack.2.2.2.2.1)) rA.2.2.2.2.1
-      let rEqB := proveWireEq env rB.1 β tB tConcl hmImp.2.2 hmConcl
-      have mB1 := widx_mono_old rEqB
-        (by have := rB.2.1; omega : rB.1.steps.length - 1 < rB.1.steps.length)
-      let rFin := wireApplyIffMP rEqB.1.1 (PForm.var tB.root) (PForm.var tConcl.root)
-        (Nat.le_refl 1) (Nat.le_refl 1) (Nat.le_refl 1)
-        rEqB.1.2 (rB.1.steps.length - 1) rEqB.2.2.2.1 mB1.1
-        rEqB.2.2.2.2.1 (mB1.2.trans rB.2.2.2.1)
-      refine ⟨rFin.1, ?_, fun k hk => ?_, rFin.2.2.2.1, rFin.2.2.2.2.1, ?_⟩
-      · exact Nat.le_trans (Nat.le_of_lt rH.2.1) (Nat.le_trans rUnpack.2.1
-          (Nat.le_trans rEqA.2.1 (Nat.le_trans rA.2.1 (Nat.le_trans (Nat.le_of_lt rB.2.1)
-            (Nat.le_trans rEqB.2.1 rFin.2.1)))))
-      · have k0 := wireRes_mono_old rH hk; have k1 := widx_mono_old rUnpack k0.1
-        have k2 := widx_mono_old rEqA k1.1; have k3 := widx_mono_old rA k2.1
-        have k4 := wireRes_mono_old rB k3.1; have k5 := widx_mono_old rEqB k4.1
-        have k6 := widx_mono_old rFin k5.1
-        exact k6.2.trans (k5.2.trans (k4.2.trans (k3.2.trans (k2.2.trans (k1.2.trans k0.2)))))
-      · have hHs : rH.1.linesSize ≤ b.linesSize + 15 := rH.2.2.2.2
-        have hBs : rB.1.linesSize ≤ rA.1.1.linesSize + 1 := rB.2.2.2.2
-        have hc1 : rEqB.1.1.linesSize ≤ b.linesSize +
-            (15 + (2 * wireSchemaMaxSize + 1) * 3 + wireNodeConst * α.formSize +
-              (2 * wireSchemaMaxSize + 1) * 1 + 1 + wireNodeConst * β.formSize) :=
-          le_add_chain6 hHs rUnpack.2.2.2.2.2 rEqA.2.2.2.2.2 rA.2.2.2.2.2 hBs
-            rEqB.2.2.2.2.2 (Nat.le_refl _)
-        exact le_add_chain2 hc1 rFin.2.2.2.2.2 (wireDeriveMP_bound α β)
+    PWIdx base defs b (PForm.var tConcl.root)
+      (wireAxConst * (α.imp β).formSize) :=
+  match tImp, hmImp, hgImp with
+  | .var _ _, hmImp, _ | .bot _, hmImp, _ => False.elim hmImp
+  | .imp w tA tB, hmImp, hgImp =>
+      withR (wirePushHyp b ((PForm.var w).iff ((PForm.var tA.root).imp (PForm.var tB.root)))
+          (mem_pefExtHyps_imp hmImp.1)) fun bH hltH holdH hgH hszH =>
+      have mImp1 := step_mono_lt hltH holdH hiImp
+      withW (wireApplyIffMP bH (PForm.var w) ((PForm.var tA.root).imp (PForm.var tB.root))
+          le1_3 le1_3 (formSize_var_imp_le_three tA.root tB.root)
+          (bH.steps.length - 1) iImp (sub_one_lt_of_lt hltH) mImp1.1
+          hgH (mImp1.2.trans hgImp)) fun bU iU hleU holdU hltU hgU hszU =>
+      withW (proveWireEq env bU α tAnt tA hmAnt hmImp.2.1)
+          fun bEqA iEqA hleEqA holdEqA hltEqA hgEqA hszEqA =>
+      have mAnt1 := step_mono_lt hltH holdH hiAnt
+      have mAnt2 := step_mono_old hleU holdU mAnt1.1
+      have mAnt3 := step_mono_old hleEqA holdEqA mAnt2.1
+      withW (wireApplyIffMP bEqA (PForm.var tAnt.root) (PForm.var tA.root)
+          le1_1 le1_1 le1_1 iEqA iAnt hltEqA mAnt3.1
+          hgEqA (mAnt3.2.trans (mAnt2.2.trans (mAnt1.2.trans hgAnt))))
+          fun bA iA hleA holdA hltA hgA hszA =>
+      have mU1 := step_mono_old hleEqA holdEqA hltU; have mU2 := step_mono_old hleA holdA mU1.1
+      withR (wirePushMP bA iU iA mU2.1 hltA (mU2.2.trans (mU1.2.trans hgU)) hgA)
+          fun bB hltB holdB hgB hszB =>
+      withW (proveWireEq env bB β tB tConcl hmImp.2.2 hmConcl)
+          fun bEqB iEqB hleEqB holdEqB hltEqB hgEqB hszEqB =>
+      have mB1 := step_mono_old hleEqB holdEqB (sub_one_lt_of_lt hltB)
+      withW (wireApplyIffMP bEqB (PForm.var tB.root) (PForm.var tConcl.root)
+          le1_1 le1_1 le1_1
+          iEqB (bB.steps.length - 1) hltEqB mB1.1 hgEqB (mB1.2.trans hgB))
+          fun bFin iFin hleFin holdFin hltFin hgFin hszFin =>
+      ⟨(bFin, iFin),
+        le_trans3 (Nat.le_of_lt hltH) (le_trans3 hleU hleEqA hleA) (le_trans3 (Nat.le_of_lt hltB) hleEqB hleFin),
+        fun _ hk =>
+          have k0 := step_mono_lt hltH holdH hk; have k1 := step_mono_old hleU holdU k0.1
+          have k2 := step_mono_old hleEqA holdEqA k1.1; have k3 := step_mono_old hleA holdA k2.1
+          have k4 := step_mono_lt hltB holdB k3.1; have k5 := step_mono_old hleEqB holdEqB k4.1
+          (holdFin _ k5.1).trans (k5.2.trans (k4.2.trans (k3.2.trans (k2.2.trans (k1.2.trans k0.2))))),
+        hltFin, hgFin,
+        le_add_chain7 hszH hszU hszEqA hszA hszB hszEqB hszFin (wireDeriveMP_bound α β)⟩
 
 private def wireDeriveSubst {base : Nat} {defs : List PForm}
     (bEnv aEnv : Nat → Nat) (σ : Nat → PForm) (subTree : Nat → WireTree)
-    (b : GFBuilder pformLang stdPFormRules (pefExtHyps base defs))
+    (b : PEFBuilder base defs)
     (A : PForm) (tA tSub : WireTree)
     (hmA : tA.Matches base defs bEnv A)
     (hmSub : tSub.Matches base defs aEnv (A.subst σ))
@@ -1831,17 +1779,17 @@ private def wireDeriveSubst {base : Nat} {defs : List PForm}
       (subTree v).root = bEnv v ∧ (subTree v).Matches base defs aEnv (σ v))
     (iPrem : Nat) (hiPrem : iPrem < b.steps.length)
     (hgPrem : b.lines.getD iPrem pformLang.botForm = PForm.var tA.root) :
-    WIdx (pefExtHyps base defs) b (PForm.var tSub.root)
-      (wireAxConst * (A.subst σ).formSize) := by
-  let rEq := proveSubstWireEquiv bEnv aEnv σ subTree b A tA tSub hmA hmSub hsub
-  have mP := widx_mono_old rEq hiPrem
-  let rFin := wireApplyIffMP rEq.1.1 (PForm.var tA.root) (PForm.var tSub.root)
-    (Nat.le_refl 1) (Nat.le_refl 1) (Nat.le_refl 1)
-    rEq.1.2 iPrem rEq.2.2.2.1 mP.1 rEq.2.2.2.2.1 (mP.2.trans hgPrem)
-  refine ⟨rFin.1, Nat.le_trans rEq.2.1 rFin.2.1,
-    fun k hk => (rFin.2.2.1 k (Nat.lt_of_lt_of_le hk rEq.2.1)).trans (rEq.2.2.1 k hk),
-    rFin.2.2.2.1, rFin.2.2.2.2.1,
-    le_add_chain2 rEq.2.2.2.2.2 rFin.2.2.2.2.2 (wireDeriveSubst_bound A σ)⟩
+    PWIdx base defs b (PForm.var tSub.root)
+      (wireAxConst * (A.subst σ).formSize) :=
+  withW (proveSubstWireEquiv bEnv aEnv σ subTree b A tA tSub hmA hmSub hsub)
+      fun bEq iEq hleEq holdEq hltEq hgEq hszEq =>
+  have mP := step_mono_old hleEq holdEq hiPrem
+  withW (wireApplyIffMP bEq (PForm.var tA.root) (PForm.var tSub.root)
+      le1_1 le1_1 le1_1 iEq iPrem hltEq mP.1 hgEq (mP.2.trans hgPrem))
+      fun bFin iFin hleFin holdFin hltFin hgFin hszFin =>
+  ⟨(bFin, iFin), Nat.le_trans hleEq hleFin,
+    fun k hk => (holdFin k (Nat.lt_of_lt_of_le hk hleEq)).trans (holdEq k hk),
+    hltFin, hgFin, le_add_chain2 hszEq hszFin (wireDeriveSubst_bound A σ)⟩
 
 /-! ### Variable Collection and `SF` Run Indexing Lemmas -/
 
@@ -2183,44 +2131,25 @@ private def allocBaseEnv {base : Nat} (hbase : 1 ≤ base) (ea : ExtAlloc base) 
       ⟨(ea, fun _ => 0), ⟨[], (List.append_nil _).symm, rfl, fun _ h => by cases h⟩,
         fun _ => Nat.lt_of_lt_of_le (Nat.lt_of_lt_of_le Nat.zero_lt_one hbase) (Nat.le_add_right _ _),
         fun _ h => by cases h⟩
-  | v :: vs, hvs => by
-      let res := allocBaseEnv hbase ea vs (fun x hx => hvs x (List.mem_cons_of_mem _ hx))
-      have hvlt : (PForm.var v).maxVarSucc ≤ res.1.1.nextVar :=
+  | v :: vs, hvs =>
+      withSub (allocBaseEnv hbase ea vs (fun x hx => hvs x (List.mem_cons_of_mem _ hx))) fun r1 h1 =>
+      have hvlt : (PForm.var v).maxVarSucc ≤ r1.1.nextVar :=
         Nat.le_trans (hvs v List.mem_cons_self) (Nat.le_add_right _ _)
-      let al := res.1.1.alloc (PForm.var v) hvlt
-      let env' : Nat → Nat := fun x => if x = v then al.2 else res.1.2 x
-      refine ⟨(al.1, env'), ?_, ?_, ?_⟩
-      · rcases res.2.1 with ⟨m, hm, hlen, hs⟩
-        refine ⟨m ++ [PForm.var v], ?_, by
-          rw [List.length_append, List.length_singleton, hlen, List.length_cons], ?_⟩
-        · simp only [al, ExtAlloc.alloc_defs, hm, List.append_assoc]
-        · intro d hd
-          rcases List.mem_append.mp hd with h1 | h2
-          · exact hs d h1
-          · rw [List.mem_singleton.mp h2]; exact Nat.le_refl 1
-      · intro x
-        dsimp only [env']
-        have hal : al.1.nextVar = res.1.1.nextVar + 1 := ExtAlloc.alloc_nextVar res.1.1 (PForm.var v) hvlt
-        split
-        · change res.1.1.nextVar < al.1.nextVar; rw [hal]; exact Nat.lt_succ_self _
-        · rw [hal]; exact Nat.lt_succ_of_lt (res.2.2.1 x)
-      · intro x hx
-        dsimp only [env']
-        rcases Decidable.em (x = v) with hxv | hxv
-        · subst hxv
-          simp only [↓reduceIte]
-          refine ⟨res.1.1.defs.length, ?_, rfl, ?_⟩
-          · simp only [al, ExtAlloc.alloc, List.length_append, List.length_singleton]
-            exact Nat.lt_succ_self _
-          · simp only [al, ExtAlloc.alloc, List.getElem_append_right (Nat.le_refl _),
-              Nat.sub_self, List.getElem_cons_zero]
-        · simp only [hxv, ↓reduceIte]
-          have hx' : x ∈ vs := (List.mem_cons.mp hx).resolve_left hxv
-          rcases res.2.2.2 x hx' with ⟨j, hj, hw, hd⟩
-          have hj' : j < al.1.defs.length := by
-            simp only [al, ExtAlloc.alloc, List.length_append, List.length_singleton]
-            exact Nat.lt_succ_of_lt hj
-          exact ⟨j, hj', hw, by simp only [al, ExtAlloc.alloc, List.getElem_append_left hj]; exact hd⟩
+      let al := r1.1.alloc (PForm.var v) hvlt
+      ⟨(al.1, fun x => if x = v then al.2 else r1.2 x),
+        (h1.1.elim fun m ⟨hm, hl, hs⟩ =>
+        ⟨m ++ [PForm.var v], by simp only [al, ExtAlloc.alloc_defs, hm, List.append_assoc],
+          by rw [List.length_append, List.length_singleton, hl, List.length_cons],
+          fun d hd => (List.mem_append.mp hd).elim (hs d)
+            (fun h => by rw [List.mem_singleton.mp h]; exact Nat.le_refl 1)⟩),
+        fun x => by dsimp only; split; exact alloc_nextVar_self _ _ hvlt; exact alloc_nextVar_lt _ _ hvlt (h1.2.1 x),
+        fun x hx => by
+          dsimp only
+          rcases Decidable.em (x = v) with rfl | hne
+          · simp only [↓reduceIte]; exact alloc_mem_self _ _ hvlt
+          · simp only [hne, ↓reduceIte]
+            exact alloc_mem_old _ _ hvlt (h1.2.2 x ((List.mem_cons.mp hx).resolve_left hne))⟩
+termination_by structural vs _ => vs
 
 private def allocSubstCands {base : Nat} (ea : ExtAlloc base)
     (aEnv : Nat → Nat) (haEnv : ∀ v, aEnv v < ea.nextVar)
@@ -2235,48 +2164,32 @@ private def allocSubstCands {base : Nat} (ea : ExtAlloc base)
   | [] =>
       ⟨(ea, aEnv, fun _ => .bot 0), ⟨[], (List.append_nil _).symm, Nat.zero_le _, fun _ h => by cases h⟩,
         haEnv, fun _ h => by cases h⟩
-  | v :: vs => by
-      let res := allocSubstCands ea aEnv haEnv A σ vs
-      have haEnv1 : ∀ x, aEnv x < res.1.1.nextVar := fun x =>
-        let ⟨_, hm, _, _⟩ := res.2.1; nextVar_mono hm (haEnv x)
+  | v :: vs =>
+      withSub (allocSubstCands ea aEnv haEnv A σ vs) fun r1 h1 =>
+      have ha1 : ∀ x, aEnv x < r1.1.nextVar := fun x => h1.1.elim fun _ ⟨hm, _⟩ => nextVar_mono hm (haEnv x)
       if hv : A.occursIn v = true then
-        let cw := compileWire res.1.1 aEnv haEnv1 (σ v)
-        let cEnv' : Nat → Nat := fun x => if x = v then cw.1.2.root else res.1.2.1 x
-        let cTrees' : Nat → WireTree := fun x => if x = v then cw.1.2 else res.1.2.2 x
-        refine ⟨(cw.1.1, cEnv', cTrees'), ?_, ?_, ?_⟩
-        · rcases res.2.1 with ⟨m1, hm1, hl1, hs1⟩
-          rcases cw.2.1 with ⟨m2, hm2, hl2, hs2⟩
-          have hσv := formSize_subst_var_le σ A v hv
-          refine ⟨m1 ++ m2, by simp only [hm2, hm1, List.append_assoc], ?_, ?_⟩
-          · rw [List.length_append, List.length_cons, Nat.succ_mul]
-            exact Nat.add_le_add hl1 (Nat.le_trans hl2 hσv)
-          · intro d hd
-            rcases List.mem_append.mp hd with h1 | h2
-            · exact hs1 d h1
-            · exact hs2 d h2
-        · intro x
-          dsimp only [cEnv']
-          split
-          · exact cw.2.2.1
-          · let ⟨_, hm2, _, _⟩ := cw.2.1; exact nextVar_mono hm2 (res.2.2.1 x)
-        · intro x hx hocc
-          dsimp only [cEnv', cTrees']
-          rcases Decidable.em (x = v) with hxv | hxv
-          · subst hxv; simp only [↓reduceIte]; exact ⟨trivial, cw.2.2.2⟩
-          · simp only [hxv, ↓reduceIte]
-            have hx' : x ∈ vs := (List.mem_cons.mp hx).resolve_left hxv
-            have hprev := res.2.2.2 x hx' hocc
-            rcases cw.2.1 with ⟨m2, hm2, _, _⟩
-            exact ⟨hprev.1, by rw [hm2]; exact hprev.2.append_right⟩
+        withSub (compileWire r1.1 aEnv ha1 (σ v)) fun r2 h2 =>
+        ⟨(r2.1, (fun x => if x = v then r2.2.root else r1.2.1 x),
+            (fun x => if x = v then r2.2 else r1.2.2 x)),
+          (h1.1.elim fun m1 ⟨hm1, hl1, hs1⟩ => h2.1.elim fun m2 ⟨hm2, hl2, hs2⟩ =>
+          ⟨m1 ++ m2, by rw [hm2, hm1, List.append_assoc],
+            by rw [List.length_append, List.length_cons, Nat.succ_mul]
+               exact Nat.add_le_add hl1 (Nat.le_trans hl2 (formSize_subst_var_le σ A v hv)),
+            fun d hd => (List.mem_append.mp hd).elim (hs1 d) (hs2 d)⟩),
+          fun x => by
+            dsimp only; split; exact h2.2.1; exact h2.1.elim fun _ ⟨hm, _⟩ => nextVar_mono hm (h1.2.1 x),
+          fun x hx hocc => by
+            dsimp only; rcases Decidable.em (x = v) with rfl | hne
+            · simp only [↓reduceIte]; exact ⟨trivial, h2.2.2⟩
+            · simp only [hne, ↓reduceIte]
+              have hp := h1.2.2 x ((List.mem_cons.mp hx).resolve_left hne) hocc
+              exact ⟨hp.1, by rcases h2.1 with ⟨_, hm, _, _⟩; rw [hm]; exact hp.2.append_right⟩⟩
       else
-        refine ⟨res.1, ?_, res.2.2.1, ?_⟩
-        · rcases res.2.1 with ⟨m1, hm1, hl1, hs1⟩
-          refine ⟨m1, hm1, ?_, hs1⟩
-          rw [List.length_cons, Nat.succ_mul]; exact Nat.le_trans hl1 (Nat.le_add_right _ _)
-        · intro x hx hocc
-          rcases List.mem_cons.mp hx with rfl | hx'
-          · exact absurd hocc hv
-          · exact res.2.2.2 x hx' hocc
+        ⟨r1, (h1.1.elim fun m1 ⟨hm1, hl1, hs1⟩ =>
+          ⟨m1, hm1, by rw [List.length_cons, Nat.succ_mul]; exact Nat.le_trans hl1 (Nat.le_add_right _ _), hs1⟩),
+          h1.2.1, fun x hx hocc =>
+            (List.mem_cons.mp hx).elim (fun h => absurd (h ▸ hocc) hv) (fun h => h1.2.2 x h hocc)⟩
+termination_by structural vs => vs
 
 private def allocMuxLayer {base : Nat} (hbase : 1 ≤ base) (ea : ExtAlloc base)
     (t : Nat) (ht : t < ea.nextVar)
@@ -2290,55 +2203,29 @@ private def allocMuxLayer {base : Nat} (hbase : 1 ≤ base) (ea : ExtAlloc base)
       ⟨(ea, fun _ => 0), ⟨[], (List.append_nil _).symm, rfl, fun _ h => by cases h⟩,
         fun _ => Nat.lt_of_lt_of_le (Nat.lt_of_lt_of_le Nat.zero_lt_one hbase) (Nat.le_add_right _ _),
         fun _ h => by cases h⟩
-  | v :: vs => by
-      let res := allocMuxLayer hbase ea t ht cEnv pEnv hc hp vs
+  | v :: vs =>
+      withSub (allocMuxLayer hbase ea t ht cEnv pEnv hc hp vs) fun r1 h1 =>
       let D := PForm.iteForm (PForm.var t).neg (PForm.var (cEnv v)) (PForm.var (pEnv v))
-      have hDmax : D.maxVarSucc ≤ res.1.1.nextVar := by
-        have hge : ea.nextVar ≤ res.1.1.nextVar := by
-          rcases res.2.1 with ⟨m, hm, _, _⟩
-          simp only [ExtAlloc.nextVar, hm, List.length_append]
-          exact Nat.add_le_add_left (Nat.le_add_right _ _) _
-        have ht' : t + 1 ≤ res.1.1.nextVar := Nat.le_trans ht hge
-        have hc' : cEnv v + 1 ≤ res.1.1.nextVar := Nat.le_trans (hc v) hge
-        have hp' : pEnv v + 1 ≤ res.1.1.nextVar := Nat.le_trans (hp v) hge
-        have h0' : 0 ≤ res.1.1.nextVar := Nat.zero_le _
+      have hDmax : D.maxVarSucc ≤ r1.1.nextVar := by
+        rcases h1.1 with ⟨_, hm, _, _⟩
+        have ht' := nextVar_mono hm ht; have hc' := nextVar_mono hm (hc v)
+        have hp' := nextVar_mono hm (hp v); have h0' : 0 ≤ r1.1.nextVar := Nat.zero_le _
         simp only [D, PForm.iteForm, PForm.and, PForm.neg, PForm.maxVarSucc, Nat.max_le]
         exact ⟨⟨⟨⟨ht', h0'⟩, hc'⟩, ⟨⟨⟨ht', h0'⟩, h0'⟩, hp'⟩, h0'⟩, h0'⟩
-      let al := res.1.1.alloc D hDmax
-      let mEnv' : Nat → Nat := fun x => if x = v then al.2 else res.1.2 x
-      refine ⟨(al.1, mEnv'), ?_, ?_, ?_⟩
-      · rcases res.2.1 with ⟨m, hm, hlen, hs⟩
-        refine ⟨m ++ [D], by simp only [al, ExtAlloc.alloc_defs, hm, List.append_assoc],
-          by rw [List.length_append, List.length_singleton, hlen, List.length_cons], ?_⟩
-        intro d hd
-        rcases List.mem_append.mp hd with h1 | h2
-        · exact hs d h1
-        · rw [List.mem_singleton.mp h2]
-          simp only [D, PForm.iteForm, PForm.and, PForm.neg, PForm.formSize]; decide
-      · intro x
-        dsimp only [mEnv']
-        have hal : al.1.nextVar = res.1.1.nextVar + 1 := ExtAlloc.alloc_nextVar res.1.1 D hDmax
-        split
-        · change res.1.1.nextVar < al.1.nextVar; rw [hal]; exact Nat.lt_succ_self _
-        · rw [hal]; exact Nat.lt_succ_of_lt (res.2.2.1 x)
-      · intro x hx
-        dsimp only [mEnv']
-        rcases Decidable.em (x = v) with hxv | hxv
-        · subst hxv
-          simp only [↓reduceIte]
-          refine ⟨res.1.1.defs.length, ?_, rfl, ?_⟩
-          · simp only [al, ExtAlloc.alloc, List.length_append, List.length_singleton]
-            exact Nat.lt_succ_self _
-          · simp only [al, ExtAlloc.alloc, List.getElem_append_right (Nat.le_refl _),
-              Nat.sub_self, List.getElem_cons_zero]
-            rfl
-        · simp only [hxv, ↓reduceIte]
-          have hx' : x ∈ vs := (List.mem_cons.mp hx).resolve_left hxv
-          rcases res.2.2.2 x hx' with ⟨j, hj, hw, hd⟩
-          have hj' : j < al.1.defs.length := by
-            simp only [al, ExtAlloc.alloc, List.length_append, List.length_singleton]
-            exact Nat.lt_succ_of_lt hj
-          exact ⟨j, hj', hw, by simp only [al, ExtAlloc.alloc, List.getElem_append_left hj]; exact hd⟩
+      let al := r1.1.alloc D hDmax
+      ⟨(al.1, fun x => if x = v then al.2 else r1.2 x),
+        (h1.1.elim fun m ⟨hm, hlen, hs⟩ =>
+        ⟨m ++ [D], by simp only [al, ExtAlloc.alloc_defs, hm, List.append_assoc],
+          by rw [List.length_append, List.length_singleton, hlen, List.length_cons],
+          fun d hd => (List.mem_append.mp hd).elim (hs d) (fun h => by
+            rw [List.mem_singleton.mp h]
+            simp only [D, PForm.iteForm, PForm.and, PForm.neg, PForm.formSize]; decide)⟩),
+        fun x => by dsimp only; split; exact alloc_nextVar_self _ _ hDmax; exact alloc_nextVar_lt _ _ hDmax (h1.2.1 x),
+        fun x hx => by
+          dsimp only; rcases Decidable.em (x = v) with rfl | hne
+          · simp only [↓reduceIte]; exact alloc_mem_self _ _ hDmax
+          · simp only [hne, ↓reduceIte]
+            exact alloc_mem_old _ _ hDmax (h1.2.2 x ((List.mem_cons.mp hx).resolve_left hne))⟩
 
 private theorem refsForLine_spec (steps : List SFStep) (k : Nat) :
     (refsForLine steps k).Nodup ∧
@@ -2392,24 +2279,21 @@ private theorem refsForLine_spec (steps : List SFStep) (k : Nat) :
               have heq : r + (idx + 1) = (r + 1) + idx := by omega
               rw [← heq]; exact h0) (by simp only [List.length_cons] at hlen; omega) p h2
           exact ⟨Nat.le_trans (Nat.le_succ r) hrec.1, hrec.2.1, hrec.2.2⟩
-  refine ⟨refsAux_nodup k (k + 1) _, ?_, ?_⟩
-  · have h1 := refsAux_len_le k (k + 1) (steps.drop (k + 1))
-    have h2 : (steps.drop (k + 1)).length ≤ steps.length := by
-      rw [List.length_drop]; exact Nat.sub_le _ _
-    dsimp only [refsForLine]; omega
-  · intro p hp
-    rcases Nat.lt_or_ge (k + 1) steps.length with hlt | hge
-    · let ds := steps.drop (k + 1)
-      have hget : ∀ idx (hidx : idx < ds.length),
-          ds[idx]'hidx = steps.getD ((k + 1) + idx) (.axDN PForm.bot) := by
-        intro idx hidx
-        have hlt2 : k + 1 + idx < steps.length := by simp only [ds, List.length_drop] at hidx; omega
-        dsimp only [ds]
-        rw [List.getElem_drop, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt2, Option.getD_some]
-      have hres := haux (k + 1) ds hget (by simp only [ds, List.length_drop]; omega) p hp
-      exact ⟨by omega, hres.2.1, hres.2.2⟩
-    · have hnil : steps.drop (k + 1) = [] := List.drop_eq_nil_of_le hge
-      simp only [refsForLine, hnil, refsAux] at hp; cases hp
+  refine ⟨refsAux_nodup k (k + 1) _,
+    Nat.le_trans (refsAux_len_le k (k + 1) (steps.drop (k + 1)))
+      (Nat.mul_le_mul_left 2 (by rw [List.length_drop]; exact Nat.sub_le _ _)), ?_⟩
+  intro p hp
+  rcases Nat.lt_or_ge (k + 1) steps.length with hlt | hge
+  · let ds := steps.drop (k + 1)
+    have hget : ∀ idx (hidx : idx < ds.length),
+        ds[idx]'hidx = steps.getD ((k + 1) + idx) (.axDN PForm.bot) := fun idx hidx => by
+      have hlt2 : k + 1 + idx < steps.length := by simp only [ds, List.length_drop] at hidx; omega
+      dsimp only [ds]
+      rw [List.getElem_drop, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt2, Option.getD_some]
+    have hres := haux (k + 1) ds hget (by simp only [ds, List.length_drop]; omega) p hp
+    exact ⟨by omega, hres.2.1, hres.2.2⟩
+  · have hnil : steps.drop (k + 1) = [] := List.drop_eq_nil_of_le hge
+    simp only [refsForLine, hnil, refsAux] at hp; cases hp
 
 private theorem mem_refsForLine_of_step (steps : List SFStep) {k r : Nat} {sl : Bool}
     (hkr : k < r) (hr : r < steps.length)
@@ -2445,7 +2329,7 @@ private def allocOneMuxStep {base : Nat} (hbase : 1 ≤ base) (steps : List SFSt
     (hval : sfStepsValid [] steps = true) (vs : List Nat)
     (hvsAll : ∀ φ ∈ sfRun [] steps, ∀ v, φ.occursIn v = true → v ∈ vs)
     (plans : Nat → LinePlan)
-    (k : Nat) (hk : k < steps.length)
+    (k : Nat) (_hk : k < steps.length)
     (ea : ExtAlloc base) (prevEnv : Nat → Nat) (hprev : ∀ v, prevEnv v < ea.nextVar)
     (hplansEnv : ∀ r, k < r → r < steps.length → ∀ v, (plans r).mainEnv v < ea.nextVar)
     (r : Nat) (sl : Bool) (hkr : k < r) (hr : r < steps.length)
@@ -2463,16 +2347,14 @@ private def allocOneMuxStep {base : Nat} (hbase : 1 ≤ base) (steps : List SFSt
       res.2.2.prevEnv = prevEnv ∧ res.2.2.muxWires = res.2.1 ∧
       MuxEntryValid base res.1.defs steps lines vs plans k res.2.2 } := by
   intro lines S
-  have hlinesLen : lines.length = steps.length := by
-    dsimp only [lines]; rw [sfRun_length, List.length_nil, Nat.zero_add]
+  have hlinesLen : lines.length = steps.length := (sfRun_length [] steps).trans (Nat.zero_add _)
   have hLkMem : lines.getD k PForm.bot ∈ lines := by
-    have hlt : k < lines.length := by omega
+    have hlt : k < lines.length := hlinesLen.symm ▸ Nat.lt_trans hkr hr
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt, Option.getD_some]
     exact List.getElem_mem hlt
   have hLkSz : (lines.getD k PForm.bot).formSize ≤ S :=
-    formSize_getD_le_listFormSize lines k (by omega)
-  have hLrSz : (lines.getD r PForm.bot).formSize ≤ S :=
-    formSize_getD_le_listFormSize lines r (by omega)
+    formSize_getD_le_listFormSize lines k (hlinesLen.symm ▸ Nat.lt_trans hkr hr)
+  have hLrSz : (lines.getD r PForm.bot).formSize ≤ S := formSize_getD_le_listFormSize lines r (hlinesLen.symm ▸ hr)
   -- Step A: build candidate env & trees
   let candRes : { cr : ExtAlloc base × (Nat → Nat) × (Nat → WireTree) //
       (∃ more, cr.1.defs = ea.defs ++ more ∧
@@ -2490,55 +2372,44 @@ private def allocOneMuxStep {base : Nat} (hbase : 1 ≤ base) (steps : List SFSt
           ⟨[], (List.append_nil _).symm, Nat.zero_le _, fun _ h => by cases h⟩,
           hplansEnv r hkr hr, rfl⟩
     | subst i σ =>
-        rw [hst] at hstepMatch
-        have hik : i = k := hstepMatch.2
-        have hspec := sfRun_step_spec steps hval r hr
-        have hstepEq : steps[r]'hr = .subst i σ := by
-          rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hr, Option.getD_some] at hst
-          exact hst
+        rw [hst] at hstepMatch; cases hstepMatch.2
         have hLrEq : lines.getD r PForm.bot = (lines.getD k PForm.bot).subst σ := by
-          have h1 := hspec.2.1
-          rw [hstepEq, SFStep.formula, hspec.2.2.2 i (hik ▸ hkr), hik] at h1
+          have h1 := (sfRun_step_spec steps hval r hr).2.1
+          rw [show steps[r]'hr = .subst k σ by
+              rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hr, Option.getD_some] at hst; exact hst,
+            SFStep.formula, (sfRun_step_spec steps hval r hr).2.2.2 k hkr] at h1
           exact h1
         let sc := allocSubstCands ea (plans r).mainEnv (hplansEnv r hkr hr) (lines.getD k PForm.bot) σ vs
-        refine ⟨sc.1, ?_, sc.2.2.1, ?_⟩
-        · rcases sc.2.1 with ⟨m, hm, hl, hs⟩
-          refine ⟨m, hm, ?_, hs⟩
-          have hsubSz : ((lines.getD k PForm.bot).subst σ).formSize ≤ S := by rw [← hLrEq]; exact hLrSz
-          exact Nat.le_trans hl (Nat.mul_le_mul_left vs.length hsubSz)
-        · intro v hv
-          exact sc.2.2.2 v (hvsAll _ hLkMem v hv) hv
+        refine ⟨sc.1, ?_, sc.2.2.1, fun v hv => sc.2.2.2 v (hvsAll _ hLkMem v hv) hv⟩
+        rcases sc.2.1 with ⟨m, hm, hl, hs⟩
+        exact ⟨m, hm, Nat.le_trans hl (Nat.mul_le_mul_left vs.length (hLrEq ▸ hLrSz)), hs⟩
   -- Step B: compile testTree for lines.getD k at candEnv
-  let tw := compileWire candRes.1.1 candRes.1.2.1 candRes.2.2.1 (lines.getD k PForm.bot)
-  have hprev2 : ∀ v, prevEnv v < tw.1.1.nextVar := fun v =>
-    let ⟨_, hm1, _, _⟩ := candRes.2.1; let ⟨_, hm2, _, _⟩ := tw.2.1
+  exact withSub (compileWire candRes.1.1 candRes.1.2.1 candRes.2.2.1 (lines.getD k PForm.bot)) fun rTw hTw =>
+  have hprev2 : ∀ v, prevEnv v < rTw.1.nextVar := fun v =>
+    candRes.2.1.elim fun _ ⟨hm1, _⟩ => hTw.1.elim fun _ ⟨hm2, _⟩ =>
     nextVar_mono hm2 (nextVar_mono hm1 (hprev v))
-  have hcand2 : ∀ v, candRes.1.2.1 v < tw.1.1.nextVar := fun v =>
-    let ⟨_, hm2, _, _⟩ := tw.2.1; nextVar_mono hm2 (candRes.2.2.1 v)
+  have hcand2 : ∀ v, candRes.1.2.1 v < rTw.1.nextVar := fun v =>
+    hTw.1.elim fun _ ⟨hm2, _⟩ => nextVar_mono hm2 (candRes.2.2.1 v)
   -- Step C: allocate MUX layer
-  let mx := allocMuxLayer hbase tw.1.1 tw.1.2.root tw.2.2.1 candRes.1.2.1 prevEnv hcand2 hprev2 vs
-  let entry : MuxEntry :=
-    ⟨r, sl, candRes.1.2.1, candRes.1.2.2, tw.1.2, prevEnv, mx.1.2⟩
-  refine ⟨(mx.1.1, mx.1.2, entry), ?_, mx.2.2.1, rfl, rfl, rfl, rfl, ?_⟩
-  · rcases candRes.2.1 with ⟨m1, hm1, hl1, hs1⟩
-    rcases tw.2.1 with ⟨m2, hm2, hl2, hs2⟩
-    rcases mx.2.1 with ⟨m3, hm3, hl3, hs3⟩
-    refine ⟨m1 ++ m2 ++ m3, by simp only [hm3, hm2, hm1, List.append_assoc], ?_, ?_⟩
-    · rw [List.length_append, List.length_append]
-      exact Nat.add_le_add (Nat.add_le_add hl1 (Nat.le_trans hl2 hLkSz)) (Nat.le_of_eq hl3)
-    · intro d hd
-      rcases List.mem_append.mp hd with h12 | h3
-      · rcases List.mem_append.mp h12 with h1 | h2
-        · exact Nat.le_trans (hs1 d h1) (by decide)
-        · exact Nat.le_trans (hs2 d h2) (by decide)
-      · exact hs3 d h3
-  · rcases tw.2.1 with ⟨m2, hm2, _, _⟩
-    rcases mx.2.1 with ⟨m3, hm3, _, _⟩
-    refine ⟨hkr, hr, ?_, mx.2.2.2, ?_⟩
-    · rw [hm3]; exact tw.2.2.2.append_right
-    · dsimp only [entry]
-      rw [hm3, hm2, List.append_assoc]
-      exact candSpec_append_right _ candRes.2.2.2
+  withSub (allocMuxLayer hbase rTw.1 rTw.2.root hTw.2.1 candRes.1.2.1 prevEnv hcand2 hprev2 vs)
+      fun rMx hMx =>
+  let entry : MuxEntry := ⟨r, sl, candRes.1.2.1, candRes.1.2.2, rTw.2, prevEnv, rMx.2⟩
+  ⟨(rMx.1, rMx.2, entry),
+    (candRes.2.1.elim fun m1 ⟨hm1, hl1, hs1⟩ =>
+      hTw.1.elim fun m2 ⟨hm2, hl2, hs2⟩ => hMx.1.elim fun m3 ⟨hm3, hl3, hs3⟩ =>
+    ⟨m1 ++ m2 ++ m3, by simp only [hm3, hm2, hm1, List.append_assoc],
+      by rw [List.length_append, List.length_append]
+         exact Nat.add_le_add (Nat.add_le_add hl1 (Nat.le_trans hl2 hLkSz)) (hl3 ▸ Nat.le_refl _),
+      fun d hd => (List.mem_append.mp hd).elim
+        (fun h12 => (List.mem_append.mp h12).elim
+          (fun h1 => Nat.le_trans (hs1 d h1) (by decide))
+          (fun h2 => Nat.le_trans (hs2 d h2) (by decide)))
+        (hs3 d)⟩),
+    hMx.2.1, rfl, rfl, rfl, rfl,
+    ⟨hkr, hr, (by rcases hMx.1 with ⟨_, hm3, _, _⟩; rw [hm3]; exact hTw.2.2.append_right), hMx.2.2,
+      by
+        dsimp only [entry]; rcases hTw.1 with ⟨m2, hm2, _, _⟩; rcases hMx.1 with ⟨m3, hm3, _, _⟩
+        rw [hm3, hm2, List.append_assoc]; exact candSpec_append_right _ candRes.2.2.2⟩⟩
 
 private def allocMuxChain {base : Nat} (hbase : 1 ≤ base) (steps : List SFStep)
     (hval : sfStepsValid [] steps = true) (vs : List Nat)
@@ -2567,43 +2438,32 @@ private def allocMuxChain {base : Nat} (hbase : 1 ≤ base) (steps : List SFStep
   | [], _, _ =>
       ⟨(ea, baseEnv, []), ⟨[], (List.append_nil _).symm, Nat.zero_le _, fun _ h => by cases h⟩,
         hbaseEnv, trivial, rfl, (fun _ h => by cases h), (fun _ h => by cases h)⟩
-  | (r, sl) :: rest, hnd, hrefs => by
+  | (r, sl) :: rest, hnd, hrefs =>
       have hnd' := List.nodup_cons.mp hnd
       have hp0 := hrefs (r, sl) List.mem_cons_self
-      let recRes := allocMuxChain hbase steps hval vs hvsAll plans k hk ea baseEnv hbaseEnv hplansEnv
-        rest hnd'.2 (fun p hp => hrefs p (List.mem_cons_of_mem _ hp))
-      have hplansEnv1 : ∀ r', k < r' → r' < steps.length → ∀ v, (plans r').mainEnv v < recRes.1.1.nextVar :=
-        fun r' h1 h2 v => let ⟨_, hm, _, _⟩ := recRes.2.1; nextVar_mono hm (hplansEnv r' h1 h2 v)
-      let step := allocOneMuxStep hbase steps hval vs hvsAll plans k hk recRes.1.1 recRes.1.2.1
-        recRes.2.2.1 hplansEnv1 r sl hp0.1 hp0.2.1 hp0.2.2
-      refine ⟨(step.1.1, step.1.2.1, step.1.2.2 :: recRes.1.2.2), ?_, step.2.2.1, ?_,
-        by rw [List.length_cons, List.length_cons, recRes.2.2.2.2.1], ?_, ?_⟩
-      · rcases recRes.2.1 with ⟨m1, hm1, hl1, hs1⟩
-        rcases step.2.1 with ⟨m2, hm2, hl2, hs2⟩
-        refine ⟨m1 ++ m2, by simp only [hm2, hm1, List.append_assoc], ?_, ?_⟩
-        · rw [List.length_append, List.length_cons, Nat.succ_mul]
-          exact Nat.add_le_add hl1 hl2
-        · intro d hd
-          rcases List.mem_append.mp hd with h1 | h2
-          · exact hs1 d h1
-          · exact hs2 d h2
-      · rcases step.2.1 with ⟨m2, hm2, _, _⟩
-        refine ⟨step.2.2.2.2.2.2.1, step.2.2.2.2.2.2.2, ?_, ?_⟩
-        · intro e' he' hEq
-          have hmem := recRes.2.2.2.2.2.1 e' he'
-          rw [step.2.2.2.1, step.2.2.2.2.1] at hEq
-          exact hnd'.1 (hEq ▸ hmem)
-        · rw [step.2.2.2.2.2.1, hm2]
-          exact recRes.2.2.2.1.append_right
-      · intro e he
-        rcases List.mem_cons.mp he with rfl | he'
-        · rw [step.2.2.2.1, step.2.2.2.2.1]; exact List.mem_cons_self
-        · exact List.mem_cons_of_mem _ (recRes.2.2.2.2.2.1 e he')
-      · intro p hp
-        rcases List.mem_cons.mp hp with rfl | hp'
-        · exact ⟨step.1.2.2, List.mem_cons_self, step.2.2.2.1, step.2.2.2.2.1⟩
-        · rcases recRes.2.2.2.2.2.2 p hp' with ⟨e, he, h1, h2⟩
-          exact ⟨e, List.mem_cons_of_mem _ he, h1, h2⟩
+      withSub (allocMuxChain hbase steps hval vs hvsAll plans k hk ea baseEnv hbaseEnv hplansEnv
+          rest hnd'.2 (fun p hp => hrefs p (List.mem_cons_of_mem _ hp))) fun ⟨ea1, env1, ch1⟩ hR =>
+      have hpe : ∀ r', k < r' → r' < steps.length → ∀ v, (plans r').mainEnv v < ea1.nextVar :=
+        fun r' h1 h2 v => hR.1.elim fun _ ⟨hm, _⟩ => nextVar_mono hm (hplansEnv r' h1 h2 v)
+      withSub (allocOneMuxStep hbase steps hval vs hvsAll plans k hk ea1 env1 hR.2.1 hpe r sl
+          hp0.1 hp0.2.1 hp0.2.2) fun ⟨ea2, env2, e2⟩ hS =>
+      ⟨(ea2, env2, e2 :: ch1),
+        (hR.1.elim fun m1 ⟨hm1, hl1, hs1⟩ => hS.1.elim fun m2 ⟨hm2, hl2, hs2⟩ =>
+        ⟨m1 ++ m2, by dsimp only at hm1 hm2; rw [hm2, hm1, List.append_assoc],
+          by rw [List.length_append, List.length_cons, Nat.succ_mul]; exact Nat.add_le_add hl1 hl2,
+          fun d hd => (List.mem_append.mp hd).elim (hs1 d) (hs2 d)⟩),
+        hS.2.1,
+        ⟨hS.2.2.2.2.2.1, hS.2.2.2.2.2.2,
+          (fun e' he' hEq => hnd'.1 ((hS.2.2.1 ▸ hS.2.2.2.1 ▸ hEq) ▸ hR.2.2.2.2.1 e' he')),
+          by rcases hS.1 with ⟨_, hm2, _, _⟩; rw [hS.2.2.2.2.1, hm2]; exact hR.2.2.1.append_right⟩,
+        by rw [List.length_cons, List.length_cons, hR.2.2.2.1],
+        fun e he => (List.mem_cons.mp he).elim
+          (fun h => by subst h; rw [hS.2.2.1, hS.2.2.2.1]; exact List.mem_cons_self)
+          (fun h => List.mem_cons_of_mem _ (hR.2.2.2.2.1 e h)),
+        fun p hp => (List.mem_cons.mp hp).elim
+          (fun h => by subst h; exact ⟨e2, List.mem_cons_self, hS.2.2.1, hS.2.2.2.1⟩)
+          (fun h => (hR.2.2.2.2.2 p h).elim fun e ⟨he, h1, h2⟩ => ⟨e, List.mem_cons_of_mem _ he, h1, h2⟩)⟩
+termination_by structural refs _ _ => refs
 
 private def AllPlansValid (base : Nat) (defs : List PForm) (steps : List SFStep)
     (lines : List PForm) (vs : List Nat) (plans : Nat → LinePlan) (lo : Nat) : Prop :=
@@ -2633,334 +2493,301 @@ private def buildAllPlansLoop {base : Nat} (hbase : 1 ≤ base) (steps : List SF
   | 0, _, ea, _, plans, hInv =>
       ⟨(ea, plans), ⟨[], (List.append_nil _).symm, Nat.zero_le _, fun _ h => by cases h⟩,
         fun _ _ _ => rfl, hInv⟩
-  | k + 1, hk1, ea, hbaseEnv, plans, hInv => by
-      have hk : k < steps.length := Nat.lt_of_succ_lt hk1
-      have hlinesLen : (sfRun [] steps).length = steps.length := by
-        rw [sfRun_length, List.length_nil, Nat.zero_add]
+  | k + 1, hk1, ea, hbaseEnv, plans, hInv =>
+      have hk := Nat.lt_of_succ_lt hk1
       have hLkSz : ((sfRun [] steps).getD k PForm.bot).formSize ≤ PForm.listFormSize (sfRun [] steps) :=
-        formSize_getD_le_listFormSize (sfRun [] steps) k (hlinesLen ▸ hk)
+        formSize_getD_le_listFormSize (sfRun [] steps) k
+          ((sfRun_length [] steps).trans (Nat.zero_add _) ▸ hk)
       have hRefSpec := refsForLine_spec steps k
-      have hPlansEnv : ∀ r, k < r → r < steps.length → ∀ v, (plans r).mainEnv v < ea.nextVar :=
-        fun r h1 h2 v => (hInv r h1 h2).1 v
-      let chRes := allocMuxChain hbase steps hval vs hvsAll plans k hk ea baseEnv hbaseEnv hPlansEnv
-        (refsForLine steps k) hRefSpec.1 hRefSpec.2.2
-      let cw := compileWire chRes.1.1 chRes.1.2.1 chRes.2.2.1 ((sfRun [] steps).getD k PForm.bot)
-      let planK : LinePlan := ⟨chRes.1.2.1, cw.1.2, chRes.1.2.2⟩
+      withSub (allocMuxChain hbase steps hval vs hvsAll plans k hk ea baseEnv hbaseEnv
+          (fun r h1 h2 v => (hInv r h1 h2).1 v) (refsForLine steps k) hRefSpec.1 hRefSpec.2.2)
+          fun rCh hCh =>
+      withSub (compileWire rCh.1 rCh.2.1 hCh.2.1 ((sfRun [] steps).getD k PForm.bot)) fun rCw hCw =>
+      let planK : LinePlan := ⟨rCh.2.1, rCw.2, rCh.2.2⟩
       let plans' : Nat → LinePlan := fun i => if i = k then planK else plans i
-      have hbaseEnv1 : ∀ v, baseEnv v < cw.1.1.nextVar := fun v =>
-        let ⟨_, hm1, _, _⟩ := chRes.2.1; let ⟨_, hm2, _, _⟩ := cw.2.1
+      have hbaseEnv1 : ∀ v, baseEnv v < rCw.1.nextVar := fun v =>
+        hCh.1.elim fun _ ⟨hm1, _⟩ => hCw.1.elim fun _ ⟨hm2, _⟩ =>
         nextVar_mono hm2 (nextVar_mono hm1 (hbaseEnv v))
-      have hInv' : AllPlansValid base cw.1.1.defs steps (sfRun [] steps) vs plans' k := by
-        rcases chRes.2.1 with ⟨m1, hm1, _, _⟩
-        rcases cw.2.1 with ⟨m2, hm2, _, _⟩
+      have hInv' : AllPlansValid base rCw.1.defs steps (sfRun [] steps) vs plans' k := by
+        rcases hCh.1 with ⟨m1, hm1, _, _⟩; rcases hCw.1 with ⟨m2, hm2, _, _⟩
         intro j hjk hjlt
         rcases Decidable.em (j = k) with rfl | hne
         · simp only [plans', ↓reduceIte, planK]
-          refine ⟨fun v => nextVar_mono hm2 (chRes.2.2.1 v), cw.2.2.2, ?_,
-            by rw [chRes.2.2.2.2.1]; exact hRefSpec.2.1, chRes.2.2.2.2.2.2⟩
-          have hcv : ChainValid base cw.1.1.defs steps (sfRun [] steps) vs plans j
-              chRes.1.2.1 chRes.1.2.2 := by rw [hm2]; exact chRes.2.2.2.1.append_right
-          exact hcv.update_le (Nat.le_refl j)
-        · have hjge : k + 1 ≤ j := Nat.lt_of_le_of_ne hjk (Ne.symm hne)
-          have hOld := hInv j hjge hjlt
+          refine ⟨fun v => nextVar_mono hm2 (hCh.2.1 v), hCw.2.2,
+            ChainValid.update_le (Nat.le_refl j) (by rw [hm2]; exact hCh.2.2.1.append_right),
+            hCh.2.2.2.1.symm ▸ hRefSpec.2.1, hCh.2.2.2.2.2⟩
+        · have hOld := hInv j (Nat.lt_of_le_of_ne hjk (Ne.symm hne)) hjlt
           simp only [plans', hne, ↓reduceIte]
-          refine ⟨fun v => nextVar_mono hm2 (nextVar_mono hm1 (hOld.1 v)), ?_, ?_, hOld.2.2.2.1, hOld.2.2.2.2⟩
-          · rw [hm2, hm1, List.append_assoc]; exact hOld.2.1.append_right
-          · have hcv : ChainValid base cw.1.1.defs steps (sfRun [] steps) vs plans j
-                (plans j).mainEnv (plans j).chain := by
-              rw [hm2, hm1, List.append_assoc]; exact hOld.2.2.1.append_right
-            exact hcv.update_le hjk
-      let recRes := buildAllPlansLoop hbase steps hval vs hvsAll baseEnv k hk cw.1.1 hbaseEnv1 plans' hInv'
-      refine ⟨recRes.1, ?_, ?_, recRes.2.2.2⟩
-      · rcases chRes.2.1 with ⟨m1, hm1, hl1, hs1⟩
-        rcases cw.2.1 with ⟨m2, hm2, hl2, hs2⟩
-        rcases recRes.2.1 with ⟨m3, hm3, hl3, hs3⟩
-        refine ⟨m1 ++ m2 ++ m3, by simp only [hm3, hm2, hm1, List.append_assoc], ?_, ?_⟩
-        · have h1 : m1.length ≤ 2 * steps.length *
-              (vs.length * PForm.listFormSize (sfRun [] steps) +
-                PForm.listFormSize (sfRun [] steps) + vs.length) :=
-            Nat.le_trans hl1 (Nat.mul_le_mul_right _ hRefSpec.2.1)
-          have h2 : m2.length ≤ PForm.listFormSize (sfRun [] steps) := Nat.le_trans hl2 hLkSz
+          refine ⟨fun v => nextVar_mono hm2 (nextVar_mono hm1 (hOld.1 v)),
+            (by rw [hm2, hm1, List.append_assoc]; exact hOld.2.1.append_right),
+            ChainValid.update_le hjk (by rw [hm2, hm1, List.append_assoc]; exact hOld.2.2.1.append_right),
+            hOld.2.2.2.1, hOld.2.2.2.2⟩
+      withSub (buildAllPlansLoop hbase steps hval vs hvsAll baseEnv k hk rCw.1 hbaseEnv1 plans' hInv')
+          fun rRec hRec =>
+      ⟨rRec,
+        (hCh.1.elim fun m1 ⟨hm1, hl1, hs1⟩ => hCw.1.elim fun m2 ⟨hm2, hl2, hs2⟩ => hRec.1.elim fun m3 ⟨hm3, hl3, hs3⟩ =>
+        ⟨m1 ++ m2 ++ m3, by simp only [hm3, hm2, hm1, List.append_assoc], by
+          have h1 := Nat.le_trans hl1 (Nat.mul_le_mul_right _ hRefSpec.2.1)
+          have h2 := Nat.le_trans hl2 hLkSz
           rw [List.length_append, List.length_append, Nat.succ_mul k, Nat.add_comm (k * _)]
-          exact Nat.add_le_add (Nat.add_le_add h1 h2) hl3
-        · intro d hd
-          rcases List.mem_append.mp hd with h12 | h3
-          · rcases List.mem_append.mp h12 with h1 | h2
-            · exact hs1 d h1
-            · exact Nat.le_trans (hs2 d h2) (by decide)
-          · exact hs3 d h3
-      · intro j hj1 hj2
-        have hne : j ≠ k := Nat.ne_of_gt hj1
-        have heq := recRes.2.2.1 j (Nat.le_of_succ_le hj1) hj2
-        simp only [plans', hne, ↓reduceIte] at heq
-        exact heq
+          exact Nat.add_le_add (Nat.add_le_add h1 h2) hl3,
+          fun d hd => (List.mem_append.mp hd).elim
+            (fun h => (List.mem_append.mp h).elim (hs1 d) (fun hd2 => Nat.le_trans (hs2 d hd2) (by decide)))
+            (hs3 d)⟩),
+        fun j hj1 hj2 => by
+          have hne : j ≠ k := Nat.ne_of_gt hj1
+          have heq := hRec.2.1 j (Nat.le_of_succ_le hj1) hj2
+          simp only [plans', hne, ↓reduceIte] at heq; exact heq,
+        hRec.2.2⟩
+termination_by structural lo _ _ _ _ _ => lo
 
 /-! ### Phase 2: Forward `EF` Derivation Replay and MUX Chain Unpeeling -/
 
-private abbrev EqMapInv {hyps : List PForm} (b : GFBuilder pformLang stdPFormRules hyps)
+private abbrev EqMapInv {hyps : List PForm} (b : GFB hyps)
     (mEnv curEnv : Nat → Nat) (vs : List Nat) (eqMap : Nat → Nat) : Prop :=
   ∀ v ∈ vs, eqMap v < b.steps.length ∧
     b.lines.getD (eqMap v) pformLang.botForm = (PForm.var (mEnv v)).iff (PForm.var (curEnv v))
 
-private abbrev GEqMapInv {hyps : List PForm} (b : GFBuilder pformLang stdPFormRules hyps)
+private abbrev GEqMapInv {hyps : List PForm} (b : GFB hyps)
     (G : PForm) (mEnv cEnv : Nat → Nat) (vs : List Nat) (gMap : Nat → Nat) : Prop :=
   ∀ v ∈ vs, gMap v < b.steps.length ∧
     b.lines.getD (gMap v) pformLang.botForm = G.imp ((PForm.var (mEnv v)).iff (PForm.var (cEnv v)))
 
-private def initEqMap {hyps : List PForm} (b : GFBuilder pformLang stdPFormRules hyps)
+private def initEqMap {hyps : List PForm} (b : GFB hyps)
     (mEnv : Nat → Nat) : (vs : List Nat) →
-    { r : GFBuilder pformLang stdPFormRules hyps × (Nat → Nat) //
+    { r : GFB hyps × (Nat → Nat) //
       b.steps.length ≤ r.1.steps.length ∧
       (∀ k < b.steps.length, r.1.lines.getD k pformLang.botForm = b.lines.getD k pformLang.botForm) ∧
       EqMapInv r.1 mEnv mEnv vs r.2 ∧
       r.1.linesSize ≤ b.linesSize + wireSchemaMaxSize * vs.length }
   | [] =>
       ⟨(b, fun _ => 0), Nat.le_refl _, fun _ _ => rfl, (fun _ h => by cases h), Nat.le_add_right _ _⟩
-  | v :: vs => by
-      let recRes := initEqMap b mEnv vs
-      let r1 := wirePushIffRefl recRes.1.1 (mEnv v)
-      let eq' : Nat → Nat := fun x => if x = v then r1.1.2 else recRes.1.2 x
-      refine ⟨(r1.1.1, eq'), Nat.le_trans recRes.2.1 r1.2.1,
-        fun k hk => (r1.2.2.1 k (Nat.lt_of_lt_of_le hk recRes.2.1)).trans (recRes.2.2.1 k hk),
-        ?_, le_add_chain2 recRes.2.2.2.2 r1.2.2.2.2.2 (by rw [List.length_cons, Nat.mul_succ])⟩
-      intro x hx
-      dsimp only [eq']
-      rcases Decidable.em (x = v) with rfl | hne
-      · simp only [↓reduceIte]; exact ⟨r1.2.2.2.1, r1.2.2.2.2.1⟩
-      · simp only [hne, ↓reduceIte]
-        have hprev := recRes.2.2.2.1 x ((List.mem_cons.mp hx).resolve_left hne)
-        have hm := widx_mono_old r1 hprev.1
-        exact ⟨hm.1, hm.2.trans hprev.2⟩
+  | v :: vs =>
+      withSub (initEqMap b mEnv vs) fun rRec hRec =>
+      withW (wirePushIffRefl rRec.1 (mEnv v)) fun b1 i1 hle1 hold1 hlt1 hg1 hsz1 =>
+      ⟨(b1, fun x => if x = v then i1 else rRec.2 x), Nat.le_trans hRec.1 hle1,
+        fun k hk => (hold1 k (Nat.lt_of_lt_of_le hk hRec.1)).trans (hRec.2.1 k hk),
+        fun x hx => by
+          dsimp only; rcases Decidable.em (x = v) with rfl | hne
+          · simp only [↓reduceIte]; exact ⟨hlt1, hg1⟩
+          · simp only [hne, ↓reduceIte]
+            have hp := hRec.2.2.1 x ((List.mem_cons.mp hx).resolve_left hne)
+            have hm := step_mono_old hle1 hold1 hp.1
+            exact ⟨hm.1, hm.2.trans hp.2⟩,
+        le_add_chain2 hRec.2.2.2 hsz1 (by rw [List.length_cons, Nat.mul_succ])⟩
+termination_by structural vs => vs
+
+private theorem buildGuardedEqOne_bound :
+    43 + 2 * wireSchemaMaxSize * 1 + 43 + 3 * wireSchemaMaxSize * 3 ≤ wireNodeConst := by decide
+
+private theorem mem_muxLayer_hyp {base : Nat} {defs : List PForm} {vs : List Nat}
+    {t : Nat} {cEnv pEnv curEnv : Nat → Nat}
+    (hMux : MuxLayerDef base defs vs t cEnv pEnv curEnv) {v : Nat} (hv : v ∈ vs) :
+    (PForm.var (curEnv v)).iff
+      (PForm.iteForm (PForm.var t).neg (PForm.var (cEnv v)) (PForm.var (pEnv v))) ∈
+    pefExtHyps base defs :=
+  (hMux v hv).elim fun j ⟨hj, hw, hd⟩ => hw ▸ hd ▸ mem_pefExtHyps_getElem base defs j hj
 
 private def buildGuardedEqOne {base : Nat} {defs : List PForm}
-    (b : GFBuilder pformLang stdPFormRules (pefExtHyps base defs))
-    (t mv curV candV prevV iEq : Nat) (hiEq : iEq < b.steps.length)
+    (b : PEFBuilder base defs) (t mv curV candV prevV iEq : Nat) (hiEq : iEq < b.steps.length)
     (hgEq : b.lines.getD iEq pformLang.botForm = (PForm.var mv).iff (PForm.var curV))
     (hmMux : (PForm.var curV).iff
       (PForm.iteForm (PForm.var t).neg (PForm.var candV) (PForm.var prevV)) ∈
       pefExtHyps base defs) :
-    WIdx (pefExtHyps base defs) b
-      ((PForm.var t).neg.imp ((PForm.var mv).iff (PForm.var candV))) wireNodeConst := by
-  let rH := wirePushHyp b _ hmMux
+    PWIdx base defs b
+      ((PForm.var t).neg.imp ((PForm.var mv).iff (PForm.var candV))) wireNodeConst :=
+  withR (wirePushHyp b _ hmMux) fun bH hltH holdH hgH hszH =>
   let σIT : Nat → PForm := fun v =>
     if v = 0 then PForm.var curV else if v = 1 then PForm.var t
     else if v = 2 then PForm.var candV else PForm.var prevV
-  have hσIT : ∀ v, (σIT v).formSize ≤ 1 := fun v => by
-    dsimp only [σIT]; split; rfl; split; rfl; split <;> rfl
-  let rIT := wirePushSchema1 rH.1 wireIteNegTrue σIT (Nat.le_refl 1) hσIT wireIteNegTrue_le
-    (rH.1.steps.length - 1) (by have := rH.2.1; omega) rH.2.2.2.1
-  have mEq1 := wireRes_mono_old rH hiEq
-  have mEq2 := wireRes_mono_old rIT mEq1.1
-  let rL := wireLiftG rIT.1 (PForm.var t).neg ((PForm.var mv).iff (PForm.var curV)) iEq
-    mEq2.1 (mEq2.2.trans (mEq1.2.trans hgEq))
+  withR (wirePushSchema1 bH wireIteNegTrue σIT le1_1
+      (formSize_ite4 le1_1 le1_1 le1_1 le1_1)
+      wireIteNegTrue_le (bH.steps.length - 1) (sub_one_lt_of_lt hltH) hgH) fun bIT hltIT holdIT hgIT hszIT =>
+  have mEq1 := step_mono_lt hltH holdH hiEq
+  have mEq2 := step_mono_lt hltIT holdIT mEq1.1
+  withR (wireLiftG bIT (PForm.var t).neg ((PForm.var mv).iff (PForm.var curV)) iEq
+      mEq2.1 (mEq2.2.trans (mEq1.2.trans hgEq))) fun bL hltL holdL hgL hszL =>
   let σGT : Nat → PForm := fun v =>
     if v = 0 then (PForm.var t).neg else if v = 1 then PForm.var mv
     else if v = 2 then PForm.var curV else PForm.var candV
-  have hσGT : ∀ v, (σGT v).formSize ≤ 3 := fun v => by
-    dsimp only [σGT]
-    split; · simp only [PForm.neg, PForm.formSize]; decide
-    split; · simp only [PForm.formSize]; decide
-    split <;> simp only [PForm.formSize] <;> decide
-  have mIT := wireRes_mono_old rL (by have := rIT.2.1; omega : rIT.1.steps.length - 1 < rIT.1.steps.length)
-  let rGT := wirePushSchema2 rL.1 wireGuardedTrans σGT (by decide : 1 ≤ 3) hσGT wireGuardedTrans_le
-    (rL.1.steps.length - 1) (rIT.1.steps.length - 1) (by have := rL.2.1; omega) mIT.1
-    rL.2.2.2.1 (mIT.2.trans rIT.2.2.2.1)
-  refine ⟨(rGT.1, rGT.1.steps.length - 1),
-    Nat.le_of_lt (Nat.lt_trans rH.2.1 (Nat.lt_trans rIT.2.1 (Nat.lt_trans rL.2.1 rGT.2.1))),
-    fun k hk => ?_, by dsimp only; have := rGT.2.1; omega, rGT.2.2.2.1, ?_⟩
-  · have k1 := wireRes_mono_old rH hk
-    have k2 := wireRes_mono_old rIT k1.1
-    have k3 := wireRes_mono_old rL k2.1
-    have k4 := wireRes_mono_old rGT k3.1
-    exact k4.2.trans (k3.2.trans (k2.2.trans k1.2))
-  · dsimp only
-    have hHs : rH.1.linesSize ≤ b.linesSize + 43 := rH.2.2.2.2
-    have hLs : rL.1.linesSize ≤ rIT.1.linesSize + 43 := rL.2.2.2.2
-    exact le_add_chain4 hHs rIT.2.2.2.2 hLs rGT.2.2.2.2 (by dsimp only [wireNodeConst]; omega)
+  have mIT := step_mono_lt hltL holdL (sub_one_lt_of_lt hltIT)
+  withR (wirePushSchema2 bL wireGuardedTrans σGT le1_3
+      (formSize_ite4 (formSize_var_neg_le_three t) le1_3 le1_3 le1_3)
+      wireGuardedTrans_le (bL.steps.length - 1) (bIT.steps.length - 1)
+      (sub_one_lt_of_lt hltL) mIT.1 hgL (mIT.2.trans hgIT)) fun bGT hltGT holdGT hgGT hszGT =>
+  have hszH' : bH.linesSize ≤ b.linesSize + 43 := hszH
+  have hszL' : bL.linesSize ≤ bIT.linesSize + 43 := hszL
+  ⟨(bGT, bGT.steps.length - 1),
+    Nat.le_of_lt (lt_trans4 hltH hltIT hltL hltGT),
+    fun _ hk =>
+      have k1 := step_mono_lt hltH holdH hk
+      have k2 := step_mono_lt hltIT holdIT k1.1
+      have k3 := step_mono_lt hltL holdL k2.1
+      have k4 := step_mono_lt hltGT holdGT k3.1
+      k4.2.trans (k3.2.trans (k2.2.trans k1.2)),
+    sub_one_lt_of_lt hltGT, hgGT,
+    le_add_chain4 hszH' hszIT hszL' hszGT (by decide)⟩
 
 private def buildGuardedEqMap {base : Nat} {defs : List PForm}
-    (b : GFBuilder pformLang stdPFormRules (pefExtHyps base defs))
+    (b : PEFBuilder base defs)
     (t : Nat) (mEnv curEnv cEnv pEnv eqMap : Nat → Nat) :
     (vs : List Nat) →
     EqMapInv b mEnv curEnv vs eqMap →
     MuxLayerDef base defs vs t cEnv pEnv curEnv →
-    { r : GFBuilder pformLang stdPFormRules (pefExtHyps base defs) × (Nat → Nat) //
+    { r : PEFBuilder base defs × (Nat → Nat) //
       b.steps.length ≤ r.1.steps.length ∧
       (∀ k < b.steps.length, r.1.lines.getD k pformLang.botForm = b.lines.getD k pformLang.botForm) ∧
       GEqMapInv r.1 (PForm.var t).neg mEnv cEnv vs r.2 ∧
       r.1.linesSize ≤ b.linesSize + wireNodeConst * vs.length }
   | [], _, _ =>
       ⟨(b, fun _ => 0), Nat.le_refl _, fun _ _ => rfl, (fun _ h => by cases h), Nat.le_add_right _ _⟩
-  | v :: vs, hEq, hMux => by
-      let recRes := buildGuardedEqMap b t mEnv curEnv cEnv pEnv eqMap vs
-        (fun x hx => hEq x (List.mem_cons_of_mem _ hx))
-        (fun x hx => hMux x (List.mem_cons_of_mem _ hx))
+  | v :: vs, hEq, hMux =>
+      withSub (buildGuardedEqMap b t mEnv curEnv cEnv pEnv eqMap vs
+          (fun x hx => hEq x (List.mem_cons_of_mem _ hx))
+          (fun x hx => hMux x (List.mem_cons_of_mem _ hx))) fun rRec hRec =>
       have hEq0 := hEq v List.mem_cons_self
-      have hiEq1 : eqMap v < recRes.1.1.steps.length := Nat.lt_of_lt_of_le hEq0.1 recRes.2.1
-      have hgEq1 : recRes.1.1.lines.getD (eqMap v) pformLang.botForm =
-          (PForm.var (mEnv v)).iff (PForm.var (curEnv v)) :=
-        (recRes.2.2.1 _ hEq0.1).trans hEq0.2
-      have hmMux : (PForm.var (curEnv v)).iff
-          (PForm.iteForm (PForm.var t).neg (PForm.var (cEnv v)) (PForm.var (pEnv v))) ∈
-          pefExtHyps base defs := by
-        rcases hMux v List.mem_cons_self with ⟨j, hj, hw, hd⟩
-        rw [hw, ← hd]; exact mem_pefExtHyps_getElem base defs j hj
-      let r1 := buildGuardedEqOne recRes.1.1 t (mEnv v) (curEnv v) (cEnv v) (pEnv v)
-        (eqMap v) hiEq1 hgEq1 hmMux
-      let gMap' : Nat → Nat := fun x => if x = v then r1.1.2 else recRes.1.2 x
-      refine ⟨(r1.1.1, gMap'), Nat.le_trans recRes.2.1 r1.2.1,
-        fun k hk => (r1.2.2.1 k (Nat.lt_of_lt_of_le hk recRes.2.1)).trans (recRes.2.2.1 k hk),
-        ?_, le_add_chain2 recRes.2.2.2.2 r1.2.2.2.2.2 (by rw [List.length_cons, Nat.mul_succ])⟩
-      intro x hx
-      dsimp only [gMap']
-      rcases Decidable.em (x = v) with rfl | hne
-      · simp only [↓reduceIte]; exact ⟨r1.2.2.2.1, r1.2.2.2.2.1⟩
-      · simp only [hne, ↓reduceIte]
-        have hprev := recRes.2.2.2.1 x ((List.mem_cons.mp hx).resolve_left hne)
-        have hm := widx_mono_old r1 hprev.1
-        exact ⟨hm.1, hm.2.trans hprev.2⟩
+      withW (buildGuardedEqOne rRec.1 t (mEnv v) (curEnv v) (cEnv v) (pEnv v) (eqMap v)
+          (Nat.lt_of_lt_of_le hEq0.1 hRec.1) ((hRec.2.1 _ hEq0.1).trans hEq0.2)
+          (mem_muxLayer_hyp hMux List.mem_cons_self)) fun b1 i1 hle1 hold1 hlt1 hg1 hsz1 =>
+      ⟨(b1, fun x => if x = v then i1 else rRec.2 x), Nat.le_trans hRec.1 hle1,
+        fun k hk => (hold1 k (Nat.lt_of_lt_of_le hk hRec.1)).trans (hRec.2.1 k hk),
+        fun x hx => by
+          dsimp only; rcases Decidable.em (x = v) with rfl | hne
+          · simp only [↓reduceIte]; exact ⟨hlt1, hg1⟩
+          · simp only [hne, ↓reduceIte]
+            have hp := hRec.2.2.1 x ((List.mem_cons.mp hx).resolve_left hne)
+            have hm := step_mono_old hle1 hold1 hp.1
+            exact ⟨hm.1, hm.2.trans hp.2⟩,
+        le_add_chain2 hRec.2.2.2 hsz1 (by rw [List.length_cons, Nat.mul_succ])⟩
+termination_by structural vs _ _ => vs
+
+private theorem updateEqOne_bound :
+    43 + 3 * wireSchemaMaxSize * 1 + 3 * wireSchemaMaxSize * 1 ≤ wireNodeConst := by decide
 
 private def updateEqOne {base : Nat} {defs : List PForm}
-    (b : GFBuilder pformLang stdPFormRules (pefExtHyps base defs))
-    (t mv curV candV prevV iEq iT : Nat)
+    (b : PEFBuilder base defs) (t mv curV candV prevV iEq iT : Nat)
     (hiEq : iEq < b.steps.length) (hiT : iT < b.steps.length)
     (hgEq : b.lines.getD iEq pformLang.botForm = (PForm.var mv).iff (PForm.var curV))
     (hgT : b.lines.getD iT pformLang.botForm = PForm.var t)
     (hmMux : (PForm.var curV).iff
       (PForm.iteForm (PForm.var t).neg (PForm.var candV) (PForm.var prevV)) ∈
       pefExtHyps base defs) :
-    WIdx (pefExtHyps base defs) b ((PForm.var mv).iff (PForm.var prevV)) wireNodeConst := by
-  let rH := wirePushHyp b _ hmMux
-  have mT := wireRes_mono_old rH hiT
+    PWIdx base defs b ((PForm.var mv).iff (PForm.var prevV)) wireNodeConst :=
+  withR (wirePushHyp b _ hmMux) fun bH hltH holdH hgH hszH =>
+  have mT := step_mono_lt hltH holdH hiT
   let σIF : Nat → PForm := fun v =>
     if v = 0 then PForm.var curV else if v = 1 then PForm.var t
     else if v = 2 then PForm.var candV else PForm.var prevV
-  have hσIF : ∀ v, (σIF v).formSize ≤ 1 := fun v => by
-    dsimp only [σIF]; split; rfl; split; rfl; split <;> rfl
-  let rIF := wirePushSchema2 rH.1 wireIteNegFalse σIF (Nat.le_refl 1) hσIF wireIteNegFalse_le
-    (rH.1.steps.length - 1) iT (by have := rH.2.1; omega) mT.1 rH.2.2.2.1 (mT.2.trans hgT)
-  have mEq1 := wireRes_mono_old rH hiEq
-  have mEq2 := wireRes_mono_old rIF mEq1.1
+  withR (wirePushSchema2 bH wireIteNegFalse σIF le1_1
+      (formSize_ite4 le1_1 le1_1 le1_1 le1_1)
+      wireIteNegFalse_le (bH.steps.length - 1) iT (sub_one_lt_of_lt hltH) mT.1 hgH (mT.2.trans hgT))
+      fun bIF hltIF holdIF hgIF hszIF =>
+  have mEq1 := step_mono_lt hltH holdH hiEq
+  have mEq2 := step_mono_lt hltIF holdIF mEq1.1
   let σTr : Nat → PForm := fun v =>
     if v = 0 then PForm.var mv else if v = 1 then PForm.var curV else PForm.var prevV
-  have hσTr : ∀ v, (σTr v).formSize ≤ 1 := fun v => by
-    dsimp only [σTr]; split; rfl; split <;> rfl
-  let rTr := wirePushSchema2 rIF.1 wireIffTrans σTr (Nat.le_refl 1) hσTr wireIffTrans_le
-    iEq (rIF.1.steps.length - 1) mEq2.1 (by have := rIF.2.1; omega)
-    (mEq2.2.trans (mEq1.2.trans hgEq)) rIF.2.2.2.1
-  refine ⟨(rTr.1, rTr.1.steps.length - 1),
-    Nat.le_of_lt (Nat.lt_trans rH.2.1 (Nat.lt_trans rIF.2.1 rTr.2.1)),
-    fun k hk => ?_, by dsimp only; have := rTr.2.1; omega, rTr.2.2.2.1, ?_⟩
-  · have k1 := wireRes_mono_old rH hk
-    have k2 := wireRes_mono_old rIF k1.1
-    have k3 := wireRes_mono_old rTr k2.1
-    exact k3.2.trans (k2.2.trans k1.2)
-  · dsimp only
-    have hHs : rH.1.linesSize ≤ b.linesSize + 43 := rH.2.2.2.2
-    exact le_add_chain3 hHs rIF.2.2.2.2 rTr.2.2.2.2 (by dsimp only [wireNodeConst]; omega)
+  withR (wirePushSchema2 bIF wireIffTrans σTr le1_1
+      (formSize_ite3 le1_1 le1_1 le1_1) wireIffTrans_le
+      iEq (bIF.steps.length - 1) mEq2.1 (sub_one_lt_of_lt hltIF)
+      (mEq2.2.trans (mEq1.2.trans hgEq)) hgIF) fun bTr hltTr holdTr hgTr hszTr =>
+  have hszH' : bH.linesSize ≤ b.linesSize + 43 := hszH
+  ⟨(bTr, bTr.steps.length - 1),
+    Nat.le_of_lt (lt_trans3 hltH hltIF hltTr),
+    fun _ hk =>
+      have k1 := step_mono_lt hltH holdH hk
+      have k2 := step_mono_lt hltIF holdIF k1.1
+      have k3 := step_mono_lt hltTr holdTr k2.1
+      k3.2.trans (k2.2.trans k1.2),
+    sub_one_lt_of_lt hltTr, hgTr,
+    le_add_chain3 hszH' hszIF hszTr (by decide)⟩
 
 private def updateEqMap {base : Nat} {defs : List PForm}
-    (b : GFBuilder pformLang stdPFormRules (pefExtHyps base defs))
+    (b : PEFBuilder base defs)
     (t iT : Nat) (hiT : iT < b.steps.length) (hgT : b.lines.getD iT pformLang.botForm = PForm.var t)
     (mEnv curEnv cEnv pEnv eqMap : Nat → Nat) :
     (vs : List Nat) →
     EqMapInv b mEnv curEnv vs eqMap →
     MuxLayerDef base defs vs t cEnv pEnv curEnv →
-    { r : GFBuilder pformLang stdPFormRules (pefExtHyps base defs) × (Nat → Nat) //
+    { r : PEFBuilder base defs × (Nat → Nat) //
       b.steps.length ≤ r.1.steps.length ∧
       (∀ k < b.steps.length, r.1.lines.getD k pformLang.botForm = b.lines.getD k pformLang.botForm) ∧
       EqMapInv r.1 mEnv pEnv vs r.2 ∧
       r.1.linesSize ≤ b.linesSize + wireNodeConst * vs.length }
   | [], _, _ =>
       ⟨(b, fun _ => 0), Nat.le_refl _, fun _ _ => rfl, (fun _ h => by cases h), Nat.le_add_right _ _⟩
-  | v :: vs, hEq, hMux => by
-      let recRes := updateEqMap b t iT hiT hgT mEnv curEnv cEnv pEnv eqMap vs
-        (fun x hx => hEq x (List.mem_cons_of_mem _ hx))
-        (fun x hx => hMux x (List.mem_cons_of_mem _ hx))
+  | v :: vs, hEq, hMux =>
+      withSub (updateEqMap b t iT hiT hgT mEnv curEnv cEnv pEnv eqMap vs
+          (fun x hx => hEq x (List.mem_cons_of_mem _ hx))
+          (fun x hx => hMux x (List.mem_cons_of_mem _ hx))) fun rRec hRec =>
       have hEq0 := hEq v List.mem_cons_self
-      have hiEq1 : eqMap v < recRes.1.1.steps.length := Nat.lt_of_lt_of_le hEq0.1 recRes.2.1
-      have hgEq1 : recRes.1.1.lines.getD (eqMap v) pformLang.botForm =
-          (PForm.var (mEnv v)).iff (PForm.var (curEnv v)) :=
-        (recRes.2.2.1 _ hEq0.1).trans hEq0.2
-      have hiT1 : iT < recRes.1.1.steps.length := Nat.lt_of_lt_of_le hiT recRes.2.1
-      have hgT1 : recRes.1.1.lines.getD iT pformLang.botForm = PForm.var t :=
-        (recRes.2.2.1 _ hiT).trans hgT
-      have hmMux : (PForm.var (curEnv v)).iff
-          (PForm.iteForm (PForm.var t).neg (PForm.var (cEnv v)) (PForm.var (pEnv v))) ∈
-          pefExtHyps base defs := by
-        rcases hMux v List.mem_cons_self with ⟨j, hj, hw, hd⟩
-        rw [hw, ← hd]; exact mem_pefExtHyps_getElem base defs j hj
-      let r1 := updateEqOne recRes.1.1 t (mEnv v) (curEnv v) (cEnv v) (pEnv v)
-        (eqMap v) iT hiEq1 hiT1 hgEq1 hgT1 hmMux
-      let eq' : Nat → Nat := fun x => if x = v then r1.1.2 else recRes.1.2 x
-      refine ⟨(r1.1.1, eq'), Nat.le_trans recRes.2.1 r1.2.1,
-        fun k hk => (r1.2.2.1 k (Nat.lt_of_lt_of_le hk recRes.2.1)).trans (recRes.2.2.1 k hk),
-        ?_, le_add_chain2 recRes.2.2.2.2 r1.2.2.2.2.2 (by rw [List.length_cons, Nat.mul_succ])⟩
-      intro x hx
-      dsimp only [eq']
-      rcases Decidable.em (x = v) with rfl | hne
-      · simp only [↓reduceIte]; exact ⟨r1.2.2.2.1, r1.2.2.2.2.1⟩
-      · simp only [hne, ↓reduceIte]
-        have hprev := recRes.2.2.2.1 x ((List.mem_cons.mp hx).resolve_left hne)
-        have hm := widx_mono_old r1 hprev.1
-        exact ⟨hm.1, hm.2.trans hprev.2⟩
+      withW (updateEqOne rRec.1 t (mEnv v) (curEnv v) (cEnv v) (pEnv v) (eqMap v) iT
+          (Nat.lt_of_lt_of_le hEq0.1 hRec.1) (Nat.lt_of_lt_of_le hiT hRec.1)
+          ((hRec.2.1 _ hEq0.1).trans hEq0.2) ((hRec.2.1 _ hiT).trans hgT)
+          (mem_muxLayer_hyp hMux List.mem_cons_self)) fun b1 i1 hle1 hold1 hlt1 hg1 hsz1 =>
+      ⟨(b1, fun x => if x = v then i1 else rRec.2 x), Nat.le_trans hRec.1 hle1,
+        fun k hk => (hold1 k (Nat.lt_of_lt_of_le hk hRec.1)).trans (hRec.2.1 k hk),
+        fun x hx => by
+          dsimp only; rcases Decidable.em (x = v) with rfl | hne
+          · simp only [↓reduceIte]; exact ⟨hlt1, hg1⟩
+          · simp only [hne, ↓reduceIte]
+            have hp := hRec.2.2.1 x ((List.mem_cons.mp hx).resolve_left hne)
+            have hm := step_mono_old hle1 hold1 hp.1
+            exact ⟨hm.1, hm.2.trans hp.2⟩,
+        le_add_chain2 hRec.2.2.2 hsz1 (by rw [List.length_cons, Nat.mul_succ])⟩
+termination_by structural vs _ _ => vs
+
+private theorem unpeelOneMuxEntry_bound (n m : Nat) :
+    wireNodeConst * n + wireNodeConst * m + 3 * wireSchemaMaxSize * 1 + wireNodeConst * n ≤
+      wireNodeConst * (2 * n + m + 1) := by
+  have h3 : 3 * wireSchemaMaxSize * 1 ≤ wireNodeConst := by dsimp only [wireNodeConst]; omega
+  simp only [Nat.mul_add, Nat.mul_one, Nat.two_mul]; omega
 
 private def unpeelOneMuxEntry {base : Nat} {defs : List PForm}
     (vs : List Nat) (Lk : PForm) (hLkVars : ∀ v, Lk.occursIn v = true → v ∈ vs)
     (mEnv curEnv : Nat → Nat) (mainTree : WireTree)
     (hMainMatch : mainTree.Matches base defs mEnv Lk)
-    (b : GFBuilder pformLang stdPFormRules (pefExtHyps base defs))
+    (b : PEFBuilder base defs)
     (iMain : Nat) (hiMain : iMain < b.steps.length)
     (hgMain : b.lines.getD iMain pformLang.botForm = PForm.var mainTree.root)
     (eqMap : Nat → Nat) (hEq : EqMapInv b mEnv curEnv vs eqMap)
     (e : MuxEntry) (heCur : e.muxWires = curEnv)
     (heMatch : e.testTree.Matches base defs e.candEnv Lk)
     (heMux : MuxLayerDef base defs vs e.testTree.root e.candEnv e.prevEnv e.muxWires) :
-    { r : GFBuilder pformLang stdPFormRules (pefExtHyps base defs) × Nat × (Nat → Nat) //
+    { r : PEFBuilder base defs × Nat × (Nat → Nat) //
       b.steps.length ≤ r.1.steps.length ∧
       (∀ j < b.steps.length, r.1.lines.getD j pformLang.botForm = b.lines.getD j pformLang.botForm) ∧
       r.2.1 < r.1.steps.length ∧
       r.1.lines.getD r.2.1 pformLang.botForm = PForm.var e.testTree.root ∧
       EqMapInv r.1 mEnv e.prevEnv vs r.2.2 ∧
-      r.1.linesSize ≤ b.linesSize + wireNodeConst * (2 * vs.length + Lk.formSize + 1) } := by
-  have heMux' : MuxLayerDef base defs vs e.testTree.root e.candEnv e.prevEnv curEnv := by
-    rwa [← heCur]
-  let gRes := buildGuardedEqMap b e.testTree.root mEnv curEnv e.candEnv e.prevEnv eqMap vs hEq heMux'
+      r.1.linesSize ≤ b.linesSize + wireNodeConst * (2 * vs.length + Lk.formSize + 1) } :=
+  have heMux' : MuxLayerDef base defs vs e.testTree.root e.candEnv e.prevEnv curEnv := heCur ▸ heMux
+  withSub (buildGuardedEqMap b e.testTree.root mEnv curEnv e.candEnv e.prevEnv eqMap vs hEq heMux')
+      fun ⟨bG, gMap⟩ hGres =>
   let G := (PForm.var e.testTree.root).neg
-  have hG : G.formSize ≤ 3 := by simp only [G, PForm.neg, PForm.formSize]; decide
-  let cRes := proveGuardedWireCongr G hG mEnv e.candEnv gRes.1.1 gRes.1.2 Lk mainTree e.testTree
-    hMainMatch heMatch (fun v hv => gRes.2.2.2.1 v (hLkVars v hv))
-  have hiMain1 : iMain < gRes.1.1.steps.length := Nat.lt_of_lt_of_le hiMain gRes.2.1
-  have mMain := widx_mono_old cRes hiMain1
+  withW (proveGuardedWireCongr G (formSize_var_neg_le_three _) mEnv e.candEnv bG gMap Lk mainTree e.testTree
+      hMainMatch heMatch (fun v hv => hGres.2.2.1 v (hLkVars v hv))) fun bC iC hleC holdC hltC hgC hszC =>
+  have mMain := step_mono_old hleC holdC (Nat.lt_of_lt_of_le hiMain hGres.1)
   let σF : Nat → PForm := fun v => if v = 0 then PForm.var mainTree.root else PForm.var e.testTree.root
-  have hσF : ∀ v, (σF v).formSize ≤ 1 := fun v => by dsimp only [σF]; split <;> rfl
-  let rF := wirePushSchema2 cRes.1.1 wireMuxFinish σF (Nat.le_refl 1) hσF wireMuxFinish_le
-    cRes.1.2 iMain cRes.2.2.2.1 mMain.1 cRes.2.2.2.2.1
-    (mMain.2.trans ((gRes.2.2.1 _ hiMain).trans hgMain))
-  have hiT0 : rF.1.steps.length - 1 < rF.1.steps.length := by have := rF.2.1; omega
-  have hEqF : EqMapInv rF.1 mEnv curEnv vs eqMap := by
-    intro v hv
+  withR (wirePushSchema2 bC wireMuxFinish σF le1_1
+      (formSize_ite2 le1_1 le1_1) wireMuxFinish_le
+      iC iMain hltC mMain.1 hgC (mMain.2.trans ((hGres.2.1 _ hiMain).trans hgMain)))
+      fun bF hltF holdF hgF hszF =>
+  have hEqF : EqMapInv bF mEnv curEnv vs eqMap := fun v hv =>
     have h0 := hEq v hv
-    have h1 : eqMap v < gRes.1.1.steps.length := Nat.lt_of_lt_of_le h0.1 gRes.2.1
-    have h2 := widx_mono_old cRes h1
-    have h3 := wireRes_mono_old rF h2.1
-    exact ⟨h3.1, h3.2.trans (h2.2.trans ((gRes.2.2.1 _ h0.1).trans h0.2))⟩
-  let uRes := updateEqMap rF.1 e.testTree.root (rF.1.steps.length - 1) hiT0 rF.2.2.2.1
-    mEnv curEnv e.candEnv e.prevEnv eqMap vs hEqF heMux'
-  refine ⟨(uRes.1.1, rF.1.steps.length - 1, uRes.1.2),
-    Nat.le_trans gRes.2.1 (Nat.le_trans cRes.2.1 (Nat.le_trans (Nat.le_of_lt rF.2.1) uRes.2.1)),
-    fun j hj => ?_, Nat.lt_of_lt_of_le hiT0 uRes.2.1,
-    (uRes.2.2.1 _ hiT0).trans rF.2.2.2.1, uRes.2.2.2.1, ?_⟩
-  · have j1 : j < gRes.1.1.steps.length := Nat.lt_of_lt_of_le hj gRes.2.1
-    have j2 := widx_mono_old cRes j1
-    have j3 := wireRes_mono_old rF j2.1
-    exact (uRes.2.2.1 j j3.1).trans (j3.2.trans (j2.2.trans (gRes.2.2.1 j hj)))
-  · have hbound : wireNodeConst * vs.length + wireNodeConst * Lk.formSize +
-        3 * wireSchemaMaxSize * 1 + wireNodeConst * vs.length ≤
-        wireNodeConst * (2 * vs.length + Lk.formSize + 1) := by
-      have h3 : 3 * wireSchemaMaxSize * 1 ≤ wireNodeConst := by dsimp only [wireNodeConst]; omega
-      simp only [Nat.mul_add, Nat.mul_one, Nat.two_mul]; omega
-    exact le_add_chain4 gRes.2.2.2.2 cRes.2.2.2.2.2 rF.2.2.2.2 uRes.2.2.2.2 hbound
+    have h2 := step_mono_old hleC holdC (Nat.lt_of_lt_of_le h0.1 hGres.1)
+    have h3 := step_mono_lt hltF holdF h2.1
+    ⟨h3.1, h3.2.trans (h2.2.trans ((hGres.2.1 _ h0.1).trans h0.2))⟩
+  withSub (updateEqMap bF e.testTree.root (bF.steps.length - 1) (sub_one_lt_of_lt hltF) hgF
+      mEnv curEnv e.candEnv e.prevEnv eqMap vs hEqF heMux') fun ⟨bU, eqMapU⟩ hU =>
+  ⟨(bU, bF.steps.length - 1, eqMapU),
+    Nat.le_trans hGres.1 (Nat.le_trans hleC (Nat.le_trans (Nat.le_of_lt hltF) hU.1)),
+    fun j hj =>
+      have j2 := step_mono_old hleC holdC (Nat.lt_of_lt_of_le hj hGres.1)
+      have j3 := step_mono_lt hltF holdF j2.1
+      (hU.2.1 j j3.1).trans (j3.2.trans (j2.2.trans (hGres.2.1 j hj))),
+    Nat.lt_of_lt_of_le (sub_one_lt_of_lt hltF) hU.1,
+    (hU.2.1 _ (sub_one_lt_of_lt hltF)).trans hgF, hU.2.2.1,
+    le_add_chain4 hGres.2.2.2 hszC hszF hU.2.2.2 (unpeelOneMuxEntry_bound vs.length Lk.formSize)⟩
 
 private def updDMap (dmap : Nat → Nat → Bool → Nat) (k r : Nat) (sl : Bool) (val : Nat) :
     Nat → Nat → Bool → Nat :=
@@ -2970,21 +2797,21 @@ private theorem updDMap_ne_k (dmap : Nat → Nat → Bool → Nat) (k r : Nat) (
     {k' r' : Nat} {sl' : Bool} (h : k' ≠ k) :
     updDMap dmap k r sl val k' r' sl' = dmap k' r' sl' := by
   dsimp only [updDMap]; split
-  · rename_i hc; exact False.elim (h hc.1)
+  · next hc => exact False.elim (h hc.1)
   · rfl
 
 private theorem updDMap_ne_pair (dmap : Nat → Nat → Bool → Nat) (k r : Nat) (sl : Bool) (val : Nat)
     {r' : Nat} {sl' : Bool} (h : (r, sl) ≠ (r', sl')) :
     updDMap dmap k r sl val k r' sl' = dmap k r' sl' := by
   dsimp only [updDMap]; split
-  · rename_i hc; exact False.elim (h (Prod.ext hc.2.1.symm hc.2.2.symm))
+  · next hc => exact False.elim (h (Prod.ext hc.2.1.symm hc.2.2.symm))
   · rfl
 
 private theorem updDMap_self (dmap : Nat → Nat → Bool → Nat) (k r : Nat) (sl : Bool) (val : Nat) :
     updDMap dmap k r sl val k r sl = val := by
   dsimp only [updDMap]; split
   · rfl
-  · rename_i hc; exact False.elim (hc ⟨rfl, rfl, rfl⟩)
+  · next hc => exact False.elim (hc ⟨rfl, rfl, rfl⟩)
 
 private def wireUnpeelMuxChain {base : Nat} {defs : List PForm}
     (steps : List SFStep) (lines : List PForm) (vs : List Nat) (plans : Nat → LinePlan)
@@ -2993,12 +2820,12 @@ private def wireUnpeelMuxChain {base : Nat} {defs : List PForm}
     (hMainMatch : mainTree.Matches base defs mEnv (lines.getD k PForm.bot))
     (ch : List MuxEntry) (curEnv : Nat → Nat)
     (hCh : ChainValid base defs steps lines vs plans k curEnv ch)
-    (b : GFBuilder pformLang stdPFormRules (pefExtHyps base defs))
+    (b : PEFBuilder base defs)
     (iMain : Nat) (hiMain : iMain < b.steps.length)
     (hgMain : b.lines.getD iMain pformLang.botForm = PForm.var mainTree.root)
     (eqMap : Nat → Nat) (hEq : EqMapInv b mEnv curEnv vs eqMap)
     (dmap : Nat → Nat → Bool → Nat) :
-    { r : GFBuilder pformLang stdPFormRules (pefExtHyps base defs) × (Nat → Nat → Bool → Nat) //
+    { r : PEFBuilder base defs × (Nat → Nat → Bool → Nat) //
       b.steps.length ≤ r.1.steps.length ∧
       (∀ j < b.steps.length, r.1.lines.getD j pformLang.botForm = b.lines.getD j pformLang.botForm) ∧
       (∀ k' r' sl', k' ≠ k → r.2 k' r' sl' = dmap k' r' sl') ∧
@@ -3012,25 +2839,25 @@ private def wireUnpeelMuxChain {base : Nat} {defs : List PForm}
       ⟨(b, dmap), Nat.le_refl _, fun _ _ => rfl, fun _ _ _ _ => rfl, fun _ _ _ => rfl,
         (fun _ h => by cases h), Nat.le_add_right _ _⟩
   | e :: rest, hCh =>
-      match unpeelOneMuxEntry vs (lines.getD k PForm.bot) hLkVars mEnv curEnv mainTree
-        hMainMatch b iMain hiMain hgMain eqMap hEq e hCh.1 hCh.2.1.2.2.1 hCh.2.1.2.2.2.1 with
-      | ⟨(b1, iTest, eqMap1), hle1, hold1, hiT1, hgT1, hEq1, hsz1⟩ =>
-        match wireUnpeelMuxChain steps lines vs plans k hLkVars mEnv mainTree hMainMatch
-          rest e.prevEnv hCh.2.2.2 b1 iMain (Nat.lt_of_lt_of_le hiMain hle1)
-          ((hold1 _ hiMain).trans hgMain) eqMap1 hEq1 (updDMap dmap k e.refStep e.slot iTest) with
-        | ⟨(b2, dmap2), hle2, hold2, hneK2, hneP2, hmem2, hsz2⟩ =>
-          ⟨(b2, dmap2), Nat.le_trans hle1 hle2,
-            fun j hj => (hold2 j (Nat.lt_of_lt_of_le hj hle1)).trans (hold1 j hj),
-            fun k' r' sl' hne => (hneK2 k' r' sl' hne).trans (updDMap_ne_k _ _ _ _ _ hne),
-            fun r' sl' hneAll =>
-              (hneP2 r' sl' (fun x hx => hneAll x (List.mem_cons_of_mem _ hx))).trans
-                (updDMap_ne_pair _ _ _ _ _ (hneAll e List.mem_cons_self)),
-            fun e' he' => by
-              rcases List.mem_cons.mp he' with rfl | hrest
-              · rw [(hneP2 e'.refStep e'.slot hCh.2.2.1).trans (updDMap_self _ _ _ _ _)]
-                exact ⟨Nat.lt_of_lt_of_le hiT1 hle2, (hold2 _ hiT1).trans hgT1⟩
-              · exact hmem2 e' hrest,
-            le_add_chain2 hsz1 hsz2 (by rw [List.length_cons, Nat.succ_mul rest.length, Nat.add_comm])⟩
+      withSub (unpeelOneMuxEntry vs (lines.getD k PForm.bot) hLkVars mEnv curEnv mainTree
+          hMainMatch b iMain hiMain hgMain eqMap hEq e hCh.1 hCh.2.1.2.2.1 hCh.2.1.2.2.2.1)
+          fun ⟨b1, iTest, eqMap1⟩ h1 =>
+      withSub (wireUnpeelMuxChain steps lines vs plans k hLkVars mEnv mainTree hMainMatch
+          rest e.prevEnv hCh.2.2.2 b1 iMain (Nat.lt_of_lt_of_le hiMain h1.1)
+          ((h1.2.1 _ hiMain).trans hgMain) eqMap1 h1.2.2.2.2.1 (updDMap dmap k e.refStep e.slot iTest))
+          fun ⟨b2, dmap2⟩ h2 =>
+      ⟨(b2, dmap2), Nat.le_trans h1.1 h2.1,
+        fun j hj => (h2.2.1 j (Nat.lt_of_lt_of_le hj h1.1)).trans (h1.2.1 j hj),
+        fun k' r' sl' hne => (h2.2.2.1 k' r' sl' hne).trans (updDMap_ne_k _ _ _ _ _ hne),
+        fun r' sl' hneAll =>
+          (h2.2.2.2.1 r' sl' (fun x hx => hneAll x (List.mem_cons_of_mem _ hx))).trans
+            (updDMap_ne_pair _ _ _ _ _ (hneAll e List.mem_cons_self)),
+        fun e' he' => (List.mem_cons.mp he').elim
+          (fun h => by
+            subst h; rw [(h2.2.2.2.1 e'.refStep e'.slot hCh.2.2.1).trans (updDMap_self _ _ _ _ _)]
+            exact ⟨Nat.lt_of_lt_of_le h1.2.2.1 h2.1, (h2.2.1 _ h1.2.2.1).trans h1.2.2.2.1⟩)
+          (h2.2.2.2.2.1 e'),
+        le_add_chain2 h1.2.2.2.2.2 h2.2.2.2.2.2 (by rw [List.length_cons, Nat.succ_mul rest.length, Nat.add_comm])⟩
 termination_by structural ch
 
 private def findMuxEntryOfExists (r : Nat) (sl : Bool) :
@@ -3061,21 +2888,134 @@ private theorem chainValid_mem_entry {base : Nat} {defs : List PForm} {steps : L
       · exact chainValid_mem_entry hCh.2.2.2 e' hrest
 
 private abbrev DMapValid {base : Nat} {defs : List PForm} (plans : Nat → LinePlan)
-    (b : GFBuilder pformLang stdPFormRules (pefExtHyps base defs))
+    (b : PEFBuilder base defs)
     (done : Nat) (dmap : Nat → Nat → Bool → Nat) : Prop :=
   ∀ k < done, ∀ e ∈ (plans k).chain,
     dmap k e.refStep e.slot < b.steps.length ∧
     b.lines.getD (dmap k e.refStep e.slot) pformLang.botForm = PForm.var e.testTree.root
 
+private def runForwardStepMain {base : Nat} {defs : List PForm}
+    (steps : List SFStep) (hval : sfStepsValid [] steps = true) (vs : List Nat)
+    (plans : Nat → LinePlan) (hPlans : AllPlansValid base defs steps (sfRun [] steps) vs plans 0)
+    (b : PEFBuilder base defs) (dmap : Nat → Nat → Bool → Nat) (k : Nat) (hk : k < steps.length)
+    (hDMap : DMapValid plans b k dmap)
+    (hlinesLen : (sfRun [] steps).length = steps.length)
+    (hLkSz : ((sfRun [] steps).getD k PForm.bot).formSize ≤ PForm.listFormSize (sfRun [] steps)) :
+    PWIdx base defs b (PForm.var (plans k).mainTree.root)
+      (wireAxConst * PForm.listFormSize (sfRun [] steps)) := by
+  have hspec := sfRun_step_spec steps hval k hk
+  have hPlk := hPlans k (Nat.zero_le k) hk
+  cases hst : steps[k]'hk with
+  | axK φ ψ =>
+      have hEq : (sfRun [] steps).getD k PForm.bot = φ.imp (ψ.imp φ) := by
+        have h1 := hspec.2.1; rw [hst] at h1; exact h1
+      let d := wireDeriveK (plans k).mainEnv b φ ψ (plans k).mainTree (hEq ▸ hPlk.2.1)
+      exact ⟨d.1, d.2.1, d.2.2.1, d.2.2.2.1, d.2.2.2.2.1,
+        le_add_of_le d.2.2.2.2.2 (Nat.mul_le_mul_left _ (hEq ▸ hLkSz))⟩
+  | axS φ ψ χ =>
+      have hEq : (sfRun [] steps).getD k PForm.bot = (φ.imp (ψ.imp χ)).imp ((φ.imp ψ).imp (φ.imp χ)) := by
+        have h1 := hspec.2.1; rw [hst] at h1; exact h1
+      let d := wireDeriveS (plans k).mainEnv b φ ψ χ (plans k).mainTree (hEq ▸ hPlk.2.1)
+      exact ⟨d.1, d.2.1, d.2.2.1, d.2.2.2.1, d.2.2.2.2.1,
+        le_add_of_le d.2.2.2.2.2 (Nat.mul_le_mul_left _ (hEq ▸ hLkSz))⟩
+  | axDN φ =>
+      have hEq : (sfRun [] steps).getD k PForm.bot = φ.neg.neg.imp φ := by
+        have h1 := hspec.2.1; rw [hst] at h1; exact h1
+      let d := wireDeriveDN (plans k).mainEnv b φ (plans k).mainTree (hEq ▸ hPlk.2.1)
+      exact ⟨d.1, d.2.1, d.2.2.1, d.2.2.2.1, d.2.2.2.2.1,
+        le_add_of_le d.2.2.2.2.2 (Nat.mul_le_mul_left _ (hEq ▸ hLkSz))⟩
+  | mp i j =>
+      have hv0 := hspec.1; rw [hst] at hv0
+      simp only [SFStep.isValid, Bool.and_eq_true, decide_eq_true_eq] at hv0
+      have hi : i < k := hspec.2.2.1 ▸ hv0.1.1
+      have hj : j < k := hspec.2.2.1 ▸ hv0.1.2
+      have hprevI := hspec.2.2.2 i hi; have hprevJ := hspec.2.2.2 j hj
+      have hstGetD : steps.getD k (.axDN PForm.bot) = .mp i j := by
+        rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk, Option.getD_some, hst]
+      cases hLi : (sfRun [] steps).getD i PForm.bot with
+      | var _ => rw [hprevI, hLi] at hv0; cases hv0.2
+      | bot => rw [hprevI, hLi] at hv0; cases hv0.2
+      | imp α β =>
+          rw [hprevI, hLi] at hv0
+          have hLj : (sfRun [] steps).getD j PForm.bot = α := hprevJ ▸ of_decide_eq_true hv0.2
+          have hLk : (sfRun [] steps).getD k PForm.bot = β := by
+            have h1 := hspec.2.1; rw [hst, SFStep.formula, hprevI, hLi] at h1; exact h1
+          have hPli := hPlans i (Nat.zero_le i) (Nat.lt_trans hi hk)
+          have hPlj := hPlans j (Nat.zero_le j) (Nat.lt_trans hj hk)
+          have hexI := hPli.2.2.2.2 (k, false)
+            (mem_refsForLine_of_step steps hi hk (by rw [hstGetD]; simp [refsForStep]))
+          have hexJ := hPlj.2.2.2.2 (k, true)
+            (mem_refsForLine_of_step steps hj hk (by rw [hstGetD]; simp [refsForStep]))
+          let rImp := findMuxEntryOfExists k false (plans i).chain hexI
+          let rAnt := findMuxEntryOfExists k true (plans j).chain hexJ
+          have hvI := chainValid_mem_entry hPli.2.2.1 rImp.1 rImp.2.1
+          have hvJ := chainValid_mem_entry hPlj.2.2.1 rAnt.1 rAnt.2.1
+          have hcEnvI : rImp.1.candEnv = (plans k).mainEnv := by
+            have h5 := hvI.2.2.2.2; rw [rImp.2.2.1, hstGetD] at h5; exact h5
+          have hcEnvJ : rAnt.1.candEnv = (plans k).mainEnv := by
+            have h5 := hvJ.2.2.2.2; rw [rAnt.2.2.1, hstGetD] at h5; exact h5
+          have hdmI := hDMap i hi rImp.1 rImp.2.1; rw [rImp.2.2.1, rImp.2.2.2] at hdmI
+          have hdmJ := hDMap j hj rAnt.1 rAnt.2.1; rw [rAnt.2.2.1, rAnt.2.2.2] at hdmJ
+          have hmI : rImp.1.testTree.Matches base defs (plans k).mainEnv (α.imp β) := hcEnvI ▸ hLi ▸ hvI.2.2.1
+          have hmJ : rAnt.1.testTree.Matches base defs (plans k).mainEnv α := hcEnvJ ▸ hLj ▸ hvJ.2.2.1
+          have hLiSz := hLi ▸ formSize_getD_le_listFormSize (sfRun [] steps) i (hlinesLen ▸ Nat.lt_trans hi hk)
+          let d := wireDeriveMP (plans k).mainEnv b α β rImp.1.testTree rAnt.1.testTree
+            (plans k).mainTree hmI hmJ (hLk ▸ hPlk.2.1) (dmap i k false) (dmap j k true) hdmI.1 hdmJ.1 hdmI.2 hdmJ.2
+          exact ⟨d.1, d.2.1, d.2.2.1, d.2.2.2.1, d.2.2.2.2.1, le_add_of_le d.2.2.2.2.2 (Nat.mul_le_mul_left _ hLiSz)⟩
+  | subst i σ =>
+      have hv0 := hspec.1; rw [hst] at hv0
+      have hi : i < k := hspec.2.2.1 ▸ of_decide_eq_true hv0
+      have hprevI := hspec.2.2.2 i hi
+      have hLk : (sfRun [] steps).getD k PForm.bot = ((sfRun [] steps).getD i PForm.bot).subst σ := by
+        have h1 := hspec.2.1; rw [hst, SFStep.formula, hprevI] at h1; exact h1
+      have hstGetD : steps.getD k (.axDN PForm.bot) = .subst i σ := by
+        rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk, Option.getD_some, hst]
+      have hPli := hPlans i (Nat.zero_le i) (Nat.lt_trans hi hk)
+      have hexI := hPli.2.2.2.2 (k, false) (mem_refsForLine_of_step steps hi hk (by rw [hstGetD]; simp [refsForStep]))
+      let rPrem := findMuxEntryOfExists k false (plans i).chain hexI
+      have hvI := chainValid_mem_entry hPli.2.2.1 rPrem.1 rPrem.2.1
+      have hSub := hvI.2.2.2.2; rw [rPrem.2.2.1, hstGetD] at hSub
+      have hdmI := hDMap i hi rPrem.1 rPrem.2.1; rw [rPrem.2.2.1, rPrem.2.2.2] at hdmI
+      let d := wireDeriveSubst rPrem.1.candEnv (plans k).mainEnv σ rPrem.1.candTrees b
+        ((sfRun [] steps).getD i PForm.bot) rPrem.1.testTree (plans k).mainTree
+        hvI.2.2.1 (hLk ▸ hPlk.2.1) hSub (dmap i k false) hdmI.1 hdmI.2
+      exact ⟨d.1, d.2.1, d.2.2.1, d.2.2.2.1, d.2.2.2.2.1,
+        le_add_of_le d.2.2.2.2.2 (Nat.mul_le_mul_left _ (hLk ▸ hLkSz))⟩
+
+
+
+private theorem runForwardStep_dmap_old {base : Nat} {defs : List PForm}
+    {plans : Nat → LinePlan} {b0 b1 b2 b3 : PEFBuilder base defs}
+    {dmap dmap' : Nat → Nat → Bool → Nat} {k : Nat}
+    (hMain1 : b0.steps.length ≤ b1.steps.length)
+    (hMain2 : ∀ j < b0.steps.length, b1.lines.getD j pformLang.botForm = b0.lines.getD j pformLang.botForm)
+    (hEq1 : b1.steps.length ≤ b2.steps.length)
+    (hEq2 : ∀ j < b1.steps.length, b2.lines.getD j pformLang.botForm = b1.lines.getD j pformLang.botForm)
+    (hUnp1 : b2.steps.length ≤ b3.steps.length)
+    (hUnp2 : ∀ j < b2.steps.length, b3.lines.getD j pformLang.botForm = b2.lines.getD j pformLang.botForm)
+    (hUnpOld : ∀ k' r' sl', k' ≠ k → dmap' k' r' sl' = dmap k' r' sl')
+    (hUnpNew : ∀ e ∈ (plans k).chain, dmap' k e.refStep e.slot < b3.steps.length ∧
+      b3.lines.getD (dmap' k e.refStep e.slot) pformLang.botForm = PForm.var e.testTree.root)
+    (hDMap : DMapValid plans b0 k dmap) :
+    DMapValid plans b3 (k + 1) dmap' := by
+  intro k' hk' e he
+  rcases Nat.lt_or_eq_of_le (Nat.le_of_lt_succ hk') with hlt | rfl
+  · rw [hUnpOld k' e.refStep e.slot (Nat.ne_of_lt hlt)]
+    have h0 := hDMap k' hlt e he
+    have j1 : dmap k' e.refStep e.slot < b1.steps.length := Nat.lt_of_lt_of_le h0.1 hMain1
+    have j2 : dmap k' e.refStep e.slot < b2.steps.length := Nat.lt_of_lt_of_le j1 hEq1
+    exact ⟨Nat.lt_of_lt_of_le j2 hUnp1,
+      (hUnp2 _ j2).trans ((hEq2 _ j1).trans ((hMain2 _ h0.1).trans h0.2))⟩
+  · exact hUnpNew e he
+
 private def runForwardStep {base : Nat} {defs : List PForm}
     (steps : List SFStep) (hval : sfStepsValid [] steps = true)
     (vs : List Nat) (hvsAll : ∀ φ ∈ sfRun [] steps, ∀ v, φ.occursIn v = true → v ∈ vs)
     (plans : Nat → LinePlan) (hPlans : AllPlansValid base defs steps (sfRun [] steps) vs plans 0)
-    (b : GFBuilder pformLang stdPFormRules (pefExtHyps base defs))
-    (dmap : Nat → Nat → Bool → Nat) (k : Nat) (hk : k < steps.length)
+    (b : PEFBuilder base defs) (dmap : Nat → Nat → Bool → Nat) (k : Nat) (hk : k < steps.length)
     (hDMap : DMapValid plans b k dmap) :
     let S := PForm.listFormSize (sfRun [] steps)
-    { r : GFBuilder pformLang stdPFormRules (pefExtHyps base defs) × Nat × (Nat → Nat → Bool → Nat) //
+    { r : PEFBuilder base defs × Nat × (Nat → Nat → Bool → Nat) //
       b.steps.length ≤ r.1.steps.length ∧
       (∀ j < b.steps.length, r.1.lines.getD j pformLang.botForm = b.lines.getD j pformLang.botForm) ∧
       r.2.1 < r.1.steps.length ∧
@@ -3083,148 +3023,38 @@ private def runForwardStep {base : Nat} {defs : List PForm}
       DMapValid plans r.1 (k + 1) r.2.2 ∧
       r.1.linesSize ≤ b.linesSize +
         (wireAxConst * S + wireSchemaMaxSize * vs.length +
-          2 * steps.length * (wireNodeConst * (2 * vs.length + S + 1))) } := by
-  intro S
-  have hlinesLen : (sfRun [] steps).length = steps.length := by
-    rw [sfRun_length, List.length_nil, Nat.zero_add]
-  have hspec := sfRun_step_spec steps hval k hk
+          2 * steps.length * (wireNodeConst * (2 * vs.length + S + 1))) } :=
+  have hlinesLen : (sfRun [] steps).length = steps.length :=
+    (sfRun_length [] steps).trans (by rw [List.length_nil, Nat.zero_add])
   have hPlk := hPlans k (Nat.zero_le k) hk
-  have hLkSz : ((sfRun [] steps).getD k PForm.bot).formSize ≤ S :=
-    formSize_getD_le_listFormSize (sfRun [] steps) k (by omega)
+  have hlt : k < (sfRun [] steps).length := hlinesLen.symm ▸ hk
+  have hLkSz : ((sfRun [] steps).getD k PForm.bot).formSize ≤ PForm.listFormSize (sfRun [] steps) :=
+    formSize_getD_le_listFormSize (sfRun [] steps) k hlt
   have hLkMem : (sfRun [] steps).getD k PForm.bot ∈ sfRun [] steps := by
-    have hlt : k < (sfRun [] steps).length := by omega
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt, Option.getD_some]
     exact List.getElem_mem hlt
   -- Step 1: derive PForm.var (plans k).mainTree.root
-  let mainRes : WIdx (pefExtHyps base defs) b (PForm.var (plans k).mainTree.root) (wireAxConst * S) := by
-    cases hst : steps[k]'hk with
-    | axK φ ψ =>
-        have hEq : (sfRun [] steps).getD k PForm.bot = φ.imp (ψ.imp φ) := by
-          have h1 := hspec.2.1; rw [hst] at h1; exact h1
-        have hm := hPlk.2.1; rw [hEq] at hm
-        let d := wireDeriveK (plans k).mainEnv b φ ψ (plans k).mainTree hm
-        exact ⟨d.1, d.2.1, d.2.2.1, d.2.2.2.1, d.2.2.2.2.1,
-          le_add_of_le d.2.2.2.2.2 (Nat.mul_le_mul_left _ (by rw [← hEq]; exact hLkSz))⟩
-    | axS φ ψ χ =>
-        have hEq : (sfRun [] steps).getD k PForm.bot = (φ.imp (ψ.imp χ)).imp ((φ.imp ψ).imp (φ.imp χ)) := by
-          have h1 := hspec.2.1; rw [hst] at h1; exact h1
-        have hm := hPlk.2.1; rw [hEq] at hm
-        let d := wireDeriveS (plans k).mainEnv b φ ψ χ (plans k).mainTree hm
-        exact ⟨d.1, d.2.1, d.2.2.1, d.2.2.2.1, d.2.2.2.2.1,
-          le_add_of_le d.2.2.2.2.2 (Nat.mul_le_mul_left _ (by rw [← hEq]; exact hLkSz))⟩
-    | axDN φ =>
-        have hEq : (sfRun [] steps).getD k PForm.bot = φ.neg.neg.imp φ := by
-          have h1 := hspec.2.1; rw [hst] at h1; exact h1
-        have hm := hPlk.2.1; rw [hEq] at hm
-        let d := wireDeriveDN (plans k).mainEnv b φ (plans k).mainTree hm
-        exact ⟨d.1, d.2.1, d.2.2.1, d.2.2.2.1, d.2.2.2.2.1,
-          le_add_of_le d.2.2.2.2.2 (Nat.mul_le_mul_left _ (by rw [← hEq]; exact hLkSz))⟩
-    | mp i j =>
-        have hv0 := hspec.1; rw [hst] at hv0
-        simp only [SFStep.isValid, Bool.and_eq_true, decide_eq_true_eq] at hv0
-        have hi : i < k := by have := hspec.2.2.1; omega
-        have hj : j < k := by have := hspec.2.2.1; omega
-        have hprevI := hspec.2.2.2 i hi
-        have hprevJ := hspec.2.2.2 j hj
-        have hstGetD : steps.getD k (.axDN PForm.bot) = .mp i j := by
-          rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk, Option.getD_some, hst]
-        cases hLi : (sfRun [] steps).getD i PForm.bot with
-        | var _ => rw [hprevI, hLi] at hv0; cases hv0.2
-        | bot => rw [hprevI, hLi] at hv0; cases hv0.2
-        | imp α β =>
-            rw [hprevI, hLi] at hv0
-            have hLj : (sfRun [] steps).getD j PForm.bot = α := by
-              rw [← hprevJ]; exact of_decide_eq_true hv0.2
-            have hLk : (sfRun [] steps).getD k PForm.bot = β := by
-              have h1 := hspec.2.1; rw [hst, SFStep.formula, hprevI, hLi] at h1; exact h1
-            have hPli := hPlans i (Nat.zero_le i) (by omega)
-            have hPlj := hPlans j (Nat.zero_le j) (by omega)
-            have hexI := hPli.2.2.2.2 (k, false)
-              (mem_refsForLine_of_step steps hi hk (by rw [hstGetD]; simp [refsForStep]))
-            have hexJ := hPlj.2.2.2.2 (k, true)
-              (mem_refsForLine_of_step steps hj hk (by rw [hstGetD]; simp [refsForStep]))
-            let rImp := findMuxEntryOfExists k false (plans i).chain hexI
-            let rAnt := findMuxEntryOfExists k true (plans j).chain hexJ
-            have hvI := chainValid_mem_entry hPli.2.2.1 rImp.1 rImp.2.1
-            have hvJ := chainValid_mem_entry hPlj.2.2.1 rAnt.1 rAnt.2.1
-            have hcEnvI : rImp.1.candEnv = (plans k).mainEnv := by
-              have h5 := hvI.2.2.2.2; rw [rImp.2.2.1, hstGetD] at h5; exact h5
-            have hcEnvJ : rAnt.1.candEnv = (plans k).mainEnv := by
-              have h5 := hvJ.2.2.2.2; rw [rAnt.2.2.1, hstGetD] at h5; exact h5
-            have hdmI := hDMap i hi rImp.1 rImp.2.1
-            have hdmJ := hDMap j hj rAnt.1 rAnt.2.1
-            rw [rImp.2.2.1, rImp.2.2.2] at hdmI
-            rw [rAnt.2.2.1, rAnt.2.2.2] at hdmJ
-            have hmI : rImp.1.testTree.Matches base defs (plans k).mainEnv (α.imp β) := by
-              rw [← hcEnvI, ← hLi]; exact hvI.2.2.1
-            have hmJ : rAnt.1.testTree.Matches base defs (plans k).mainEnv α := by
-              rw [← hcEnvJ, ← hLj]; exact hvJ.2.2.1
-            have hmK : (plans k).mainTree.Matches base defs (plans k).mainEnv β := by
-              rw [← hLk]; exact hPlk.2.1
-            have hLiSz : (α.imp β).formSize ≤ S := by
-              rw [← hLi]
-              exact formSize_getD_le_listFormSize (sfRun [] steps) i (by rw [hlinesLen]; exact Nat.lt_trans hi hk)
-            let d := wireDeriveMP (plans k).mainEnv b α β rImp.1.testTree rAnt.1.testTree
-              (plans k).mainTree hmI hmJ hmK (dmap i k false) (dmap j k true)
-              hdmI.1 hdmJ.1 hdmI.2 hdmJ.2
-            exact ⟨d.1, d.2.1, d.2.2.1, d.2.2.2.1, d.2.2.2.2.1,
-              le_add_of_le d.2.2.2.2.2 (Nat.mul_le_mul_left _ hLiSz)⟩
-    | subst i σ =>
-        have hv0 := hspec.1; rw [hst] at hv0
-        have hi : i < k := by
-          have hlt := of_decide_eq_true hv0; have := hspec.2.2.1; omega
-        have hprevI := hspec.2.2.2 i hi
-        have hLk : (sfRun [] steps).getD k PForm.bot = ((sfRun [] steps).getD i PForm.bot).subst σ := by
-          have h1 := hspec.2.1; rw [hst, SFStep.formula, hprevI] at h1; exact h1
-        have hstGetD : steps.getD k (.axDN PForm.bot) = .subst i σ := by
-          rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk, Option.getD_some, hst]
-        have hPli := hPlans i (Nat.zero_le i) (by omega)
-        have hexI := hPli.2.2.2.2 (k, false)
-          (mem_refsForLine_of_step steps hi hk (by rw [hstGetD]; simp [refsForStep]))
-        let rPrem := findMuxEntryOfExists k false (plans i).chain hexI
-        have hvI := chainValid_mem_entry hPli.2.2.1 rPrem.1 rPrem.2.1
-        have hSub := hvI.2.2.2.2; rw [rPrem.2.2.1, hstGetD] at hSub
-        have hdmI := hDMap i hi rPrem.1 rPrem.2.1
-        rw [rPrem.2.2.1, rPrem.2.2.2] at hdmI
-        have hmK : (plans k).mainTree.Matches base defs (plans k).mainEnv
-            (((sfRun [] steps).getD i PForm.bot).subst σ) := by
-          rw [← hLk]; exact hPlk.2.1
-        let d := wireDeriveSubst rPrem.1.candEnv (plans k).mainEnv σ rPrem.1.candTrees b
-          ((sfRun [] steps).getD i PForm.bot) rPrem.1.testTree (plans k).mainTree
-          hvI.2.2.1 hmK hSub (dmap i k false) hdmI.1 hdmI.2
-        exact ⟨d.1, d.2.1, d.2.2.1, d.2.2.2.1, d.2.2.2.2.1,
-          le_add_of_le d.2.2.2.2.2 (Nat.mul_le_mul_left _ (by rw [← hLk]; exact hLkSz))⟩
+  withW (runForwardStepMain steps hval vs plans hPlans b dmap k hk hDMap hlinesLen hLkSz)
+      fun b1 iMain hle1 hold1 hlt1 hg1 hsz1 =>
   -- Step 2: initEqMap + wireUnpeelMuxChain
-  let eqInit := initEqMap mainRes.1.1 (plans k).mainEnv vs
-  have hiMain1 : mainRes.1.2 < eqInit.1.1.steps.length := Nat.lt_of_lt_of_le mainRes.2.2.2.1 eqInit.2.1
-  have hgMain1 : eqInit.1.1.lines.getD mainRes.1.2 pformLang.botForm = PForm.var (plans k).mainTree.root :=
-    (eqInit.2.2.1 _ mainRes.2.2.2.1).trans mainRes.2.2.2.2.1
-  let unp := wireUnpeelMuxChain steps (sfRun [] steps) vs plans k (hvsAll _ hLkMem)
-    (plans k).mainEnv (plans k).mainTree hPlk.2.1 (plans k).chain (plans k).mainEnv hPlk.2.2.1
-    eqInit.1.1 mainRes.1.2 hiMain1 hgMain1 eqInit.1.2 eqInit.2.2.2.1 dmap
-  refine ⟨(unp.1.1, mainRes.1.2, unp.1.2),
-    Nat.le_trans mainRes.2.1 (Nat.le_trans eqInit.2.1 unp.2.1),
-    fun j hj => ?_, Nat.lt_of_lt_of_le hiMain1 unp.2.1,
-    (unp.2.2.1 _ hiMain1).trans hgMain1, ?_, ?_⟩
-  · have j1 := widx_mono_old mainRes hj
-    have j2 : j < eqInit.1.1.steps.length := Nat.lt_of_lt_of_le j1.1 eqInit.2.1
-    exact (unp.2.2.1 j j2).trans ((eqInit.2.2.1 j j1.1).trans j1.2)
-  · intro k' hk' e he
-    rcases Nat.lt_or_eq_of_le (Nat.le_of_lt_succ hk') with hlt | rfl
-    · have hne : k' ≠ k := by omega
-      rw [unp.2.2.2.1 k' e.refStep e.slot hne]
-      have h0 := hDMap k' hlt e he
-      have j1 := widx_mono_old mainRes h0.1
-      have j2 : dmap k' e.refStep e.slot < eqInit.1.1.steps.length := Nat.lt_of_lt_of_le j1.1 eqInit.2.1
-      exact ⟨Nat.lt_of_lt_of_le j2 unp.2.1,
-        (unp.2.2.1 _ j2).trans ((eqInit.2.2.1 _ j1.1).trans (j1.2.trans h0.2))⟩
-    · exact unp.2.2.2.2.2.1 e he
-  · have hChLen : (plans k).chain.length ≤ 2 * steps.length := hPlk.2.2.2.1
-    have hmul : (plans k).chain.length *
-        (wireNodeConst * (2 * vs.length + ((sfRun [] steps).getD k PForm.bot).formSize + 1)) ≤
-        2 * steps.length * (wireNodeConst * (2 * vs.length + S + 1)) :=
-      Nat.mul_le_mul hChLen (Nat.mul_le_mul_left wireNodeConst (by omega))
-    exact le_add_chain3 mainRes.2.2.2.2.2 eqInit.2.2.2.2 unp.2.2.2.2.2.2 (by omega)
+  withSub (initEqMap b1 (plans k).mainEnv vs) fun ⟨b2, eqMap⟩ h2 =>
+  have hiMain1 : iMain < b2.steps.length := Nat.lt_of_lt_of_le hlt1 h2.1
+  have hgMain1 : b2.lines.getD iMain pformLang.botForm = PForm.var (plans k).mainTree.root :=
+    (h2.2.1 _ hlt1).trans hg1
+  withSub (wireUnpeelMuxChain steps (sfRun [] steps) vs plans k (hvsAll _ hLkMem)
+      (plans k).mainEnv (plans k).mainTree hPlk.2.1 (plans k).chain (plans k).mainEnv hPlk.2.2.1
+      b2 iMain hiMain1 hgMain1 eqMap h2.2.2.1 dmap) fun ⟨b3, dmap'⟩ h3 =>
+  ⟨(b3, iMain, dmap'), Nat.le_trans hle1 (Nat.le_trans h2.1 h3.1),
+    fun j hj =>
+      have j1 := step_mono_old hle1 hold1 hj
+      have j2 : j < b2.steps.length := Nat.lt_of_lt_of_le j1.1 h2.1
+      (h3.2.1 j j2).trans ((h2.2.1 j j1.1).trans j1.2),
+    Nat.lt_of_lt_of_le hiMain1 h3.1,
+    (h3.2.1 _ hiMain1).trans hgMain1,
+    runForwardStep_dmap_old hle1 hold1 h2.1 h2.2.1 h3.1 h3.2.1 h3.2.2.1 h3.2.2.2.2.1 hDMap,
+    le_add_chain3 hsz1 h2.2.2.2 h3.2.2.2.2.2
+      (Nat.add_le_add_left (Nat.mul_le_mul hPlk.2.2.2.1
+        (Nat.mul_le_mul_left wireNodeConst (Nat.add_le_add_right (Nat.add_le_add_left hLkSz _) 1))) _)⟩
 
 private def runForwardLoop {base : Nat} {defs : List PForm}
     (steps : List SFStep) (hval : sfStepsValid [] steps = true)
@@ -3232,7 +3062,7 @@ private def runForwardLoop {base : Nat} {defs : List PForm}
     (plans : Nat → LinePlan) (hPlans : AllPlansValid base defs steps (sfRun [] steps) vs plans 0) :
     (done : Nat) → (hdone : done ≤ steps.length) →
     let S := PForm.listFormSize (sfRun [] steps)
-    { r : GFBuilder pformLang stdPFormRules (pefExtHyps base defs) × Nat × (Nat → Nat → Bool → Nat) //
+    { r : PEFBuilder base defs × Nat × (Nat → Nat → Bool → Nat) //
       DMapValid plans r.1 done r.2.2 ∧
       (∀ _ : 0 < done, r.2.1 < r.1.steps.length ∧
         r.1.lines.getD r.2.1 pformLang.botForm = PForm.var (plans (done - 1)).mainTree.root) ∧
@@ -3243,14 +3073,12 @@ private def runForwardLoop {base : Nat} {defs : List PForm}
       ⟨(GFBuilder.empty pformLang stdPFormRules (pefExtHyps base defs), 0, fun _ _ _ => 0),
         fun _ h => False.elim (Nat.not_lt_zero _ h), fun h => False.elim (Nat.lt_irrefl 0 h),
         Nat.zero_le _⟩
-  | k + 1, hk1 => by
-      let prev := runForwardLoop steps hval vs hvsAll plans hPlans k (by omega)
-      let st := runForwardStep steps hval vs hvsAll plans hPlans prev.1.1 prev.1.2.2 k
-        (by omega) prev.2.1
-      refine ⟨st.1, st.2.2.2.2.2.1, fun _ => ⟨st.2.2.2.1, st.2.2.2.2.1⟩, ?_⟩
-      have h1 := prev.2.2.2
-      have h2 := st.2.2.2.2.2.2
-      exact Nat.le_trans h2 (by rw [Nat.succ_mul k]; exact Nat.add_le_add_right h1 _)
+  | k + 1, hk1 =>
+      let prev := runForwardLoop steps hval vs hvsAll plans hPlans k (Nat.le_of_succ_le hk1)
+      let st := runForwardStep steps hval vs hvsAll plans hPlans prev.1.1 prev.1.2.2 k hk1 prev.2.1
+      ⟨st.1, st.2.2.2.2.2.1, fun _ => ⟨st.2.2.2.1, st.2.2.2.2.1⟩,
+        Nat.le_trans st.2.2.2.2.2.2 (Nat.succ_mul k _ ▸ Nat.add_le_add_right prev.2.2.2 _)⟩
+termination_by structural done _ => done
 
 /-! ### Top-Level Dowd (1985) / Krajíček–Pudlák (1989) `SF ≤_p EF` Translation -/
 
@@ -3259,7 +3087,7 @@ def sfToEFConst : Nat :=
   20 * wireAxConst + 4000
 
 private theorem gfBuilder_toDeriv_proofSize {hyps : List PForm} {goal : PForm}
-    (b : GFBuilder pformLang stdPFormRules hyps) (hne : b.steps ≠ [])
+    (b : GFB hyps) (hne : b.steps ≠ [])
     (hlast : b.lines.getD (b.steps.length - 1) pformLang.botForm = goal) :
     (b.toDeriv hne hlast).proofSize = b.linesSize := rfl
 
@@ -3275,16 +3103,14 @@ private theorem sfToEF_poly_arith (s vsLen S : Nat) (h1 : s ≤ S) (h2 : vsLen �
       wireNodeConst * S * S + (2 * wireSchemaMaxSize + 1) * S) ≤
     sfToEFConst * (S + 1) ^ 4 := by
   have hS1 : S ≤ S + 1 := Nat.le_succ S
-  have hS2 : S * S ≤ (S + 1) ^ 2 := by rw [Nat.pow_two]; exact Nat.mul_le_mul hS1 hS1
-  have hS3 : S * S * S ≤ (S + 1) ^ 3 := by
-    rw [Nat.pow_succ, Nat.pow_two]; exact Nat.mul_le_mul (Nat.mul_le_mul hS1 hS1) hS1
-  have hS4 : S * S * S * S ≤ (S + 1) ^ 4 := by rw [Nat.pow_succ]; exact Nat.mul_le_mul hS3 hS1
-  have hPow1 : S ≤ (S + 1) ^ 4 := Nat.le_trans hS1 (Nat.le_trans (Nat.le_mul_of_pos_left (S + 1) (Nat.succ_pos S))
-    (by rw [← Nat.pow_two]; exact Nat.pow_le_pow_right (by omega) (by decide : 2 ≤ 4)))
+  have hS2 : S * S ≤ (S + 1) ^ 2 := Nat.pow_two (S + 1) ▸ Nat.mul_le_mul hS1 hS1
+  have hS3 : S * S * S ≤ (S + 1) ^ 3 := (Nat.pow_succ (S + 1) 2).symm ▸ Nat.mul_le_mul hS2 hS1
+  have hS4 : S * S * S * S ≤ (S + 1) ^ 4 := (Nat.pow_succ (S + 1) 3).symm ▸ Nat.mul_le_mul hS3 hS1
   have hPow2 : S * S ≤ (S + 1) ^ 4 := Nat.le_trans hS2 (Nat.pow_le_pow_right (by omega) (by decide : 2 ≤ 4))
   have hPow3 : S * S * S ≤ (S + 1) ^ 4 := Nat.le_trans hS3 (Nat.pow_le_pow_right (by omega) (by decide : 3 ≤ 4))
   have hSS : S ≤ S * S := Nat.le_mul_of_pos_left S h3
   have hSSS : S ≤ S * S * S := Nat.le_trans hSS (Nat.le_mul_of_pos_right _ h3)
+  have hPow1 : S ≤ (S + 1) ^ 4 := Nat.le_trans hSSS hPow3
   have hExt1 : vsLen * S + S + vsLen ≤ 3 * (S * S) := by have := Nat.mul_le_mul_right S h2; omega
   have hExt2 : 2 * s * (vsLen * S + S + vsLen) + S ≤ 7 * (S * S * S) := by
     have h2s := Nat.mul_le_mul (Nat.mul_le_mul_left 2 h1) hExt1
@@ -3293,66 +3119,81 @@ private theorem sfToEF_poly_arith (s vsLen S : Nat) (h1 : s ≤ S) (h2 : vsLen �
     omega
   have hExt3 : (s - 1) * (2 * s * (vsLen * S + S + vsLen) + S) ≤ 7 * (S * S * S * S) := by
     have hm := Nat.mul_le_mul (by omega : s - 1 ≤ S) hExt2
-    have heq : S * (7 * (S * S * S)) = 7 * (S * S * S * S) := by
-      rw [Nat.mul_left_comm, Nat.mul_comm S (S * S * S)]
-    omega
-  have hExtTot : 43 * (vsLen + S + (s - 1) * (2 * s * (vsLen * S + S + vsLen) + S)) ≤
-      400 * (S + 1) ^ 4 := by
-    have := Nat.mul_le_mul_left 43 (by omega :
-      vsLen + S + (s - 1) * (2 * s * (vsLen * S + S + vsLen) + S) ≤ 9 * (S + 1) ^ 4)
+    have heq : S * (7 * (S * S * S)) = 7 * (S * S * S * S) := by rw [Nat.mul_left_comm, Nat.mul_comm S]
     omega
   have hStep : wireAxConst * S + wireSchemaMaxSize * vsLen +
       2 * s * (wireNodeConst * (2 * vsLen + S + 1)) ≤ 10 * wireAxConst * (S * S) := by
-    have h1a : wireAxConst * S ≤ wireAxConst * (S * S) := Nat.mul_le_mul_left _ hSS
-    have h2a : wireSchemaMaxSize * vsLen ≤ wireAxConst * (S * S) :=
-      Nat.le_trans (Nat.mul_le_mul (by dsimp only [wireAxConst, wireNodeConst]; omega) h2)
-        (Nat.mul_le_mul_left _ hSS)
-    have h3a : 2 * s * (wireNodeConst * (2 * vsLen + S + 1)) ≤ 8 * wireNodeConst * (S * S) := by
-      have hm := Nat.mul_le_mul (Nat.mul_le_mul_left 2 h1)
-        (Nat.mul_le_mul_left wireNodeConst (by omega : 2 * vsLen + S + 1 ≤ 4 * S))
-      have heq : 2 * S * (wireNodeConst * (4 * S)) = 8 * wireNodeConst * (S * S) := by
-        calc 2 * S * (wireNodeConst * (4 * S))
-            = 2 * S * (4 * (wireNodeConst * S)) := by rw [Nat.mul_left_comm wireNodeConst 4 S]
-          _ = (2 * S * 4) * (wireNodeConst * S) := by rw [← Nat.mul_assoc]
-          _ = (2 * 4 * S) * (wireNodeConst * S) := by rw [Nat.mul_right_comm 2 S 4]
-          _ = (8 * wireNodeConst) * (S * S) := by
-                rw [Nat.mul_assoc 8 S, Nat.mul_left_comm S wireNodeConst S, ← Nat.mul_assoc]
-      omega
-    have h4a : 8 * wireNodeConst * (S * S) ≤ 8 * wireAxConst * (S * S) :=
-      Nat.mul_le_mul_right _ (by dsimp only [wireAxConst]; omega)
+    have h1a := Nat.mul_le_mul_left wireAxConst hSS
+    have h2a := Nat.le_trans (Nat.mul_le_mul (by decide : wireSchemaMaxSize ≤ wireAxConst) h2) h1a
+    have h3a := Nat.mul_le_mul (Nat.mul_le_mul_left 2 h1)
+      (Nat.mul_le_mul_left wireNodeConst (by omega : 2 * vsLen + S + 1 ≤ 4 * S))
+    have heq : 2 * S * (wireNodeConst * (4 * S)) = 8 * wireNodeConst * (S * S) := by
+      rw [Nat.mul_left_comm wireNodeConst 4 S, ← Nat.mul_assoc, Nat.mul_right_comm 2 S 4,
+        Nat.mul_assoc (2 * 4) S, Nat.mul_left_comm S wireNodeConst S, ← Nat.mul_assoc]
+    have h4a := Nat.mul_le_mul_right (S * S) (Nat.mul_le_mul_left 8 (by decide : wireNodeConst ≤ wireAxConst))
     have h10 : wireAxConst * (S * S) + wireAxConst * (S * S) + 8 * wireAxConst * (S * S) =
         10 * wireAxConst * (S * S) := by rw [Nat.mul_assoc 8, Nat.mul_assoc 10]; omega
     omega
   have hLoop : s * (wireAxConst * S + wireSchemaMaxSize * vsLen +
-      2 * s * (wireNodeConst * (2 * vsLen + S + 1))) ≤ 10 * wireAxConst * (S + 1) ^ 4 := by
-    have heq : S * (10 * wireAxConst * (S * S)) = 10 * wireAxConst * (S * S * S) := by
-      rw [Nat.mul_left_comm, Nat.mul_assoc S S S]
-    exact Nat.le_trans (Nat.mul_le_mul h1 hStep) (by rw [heq]; exact Nat.mul_le_mul_left _ hPow3)
-  have hUnr : wireNodeConst * S * S + (2 * wireSchemaMaxSize + 1) * S ≤
-      2 * wireAxConst * (S + 1) ^ 4 := by
-    have h1u : wireNodeConst * S * S ≤ wireAxConst * (S + 1) ^ 4 := by
-      rw [Nat.mul_assoc]; exact Nat.mul_le_mul (by dsimp only [wireAxConst]; omega) hPow2
-    have h2u : (2 * wireSchemaMaxSize + 1) * S ≤ wireAxConst * (S + 1) ^ 4 :=
-      Nat.mul_le_mul (by dsimp only [wireAxConst, wireNodeConst]; omega) hPow1
-    have h2e : wireAxConst * (S + 1) ^ 4 + wireAxConst * (S + 1) ^ 4 =
-        2 * wireAxConst * (S + 1) ^ 4 := by rw [Nat.two_mul, Nat.add_mul]
+      2 * s * (wireNodeConst * (2 * vsLen + S + 1))) ≤ 10 * wireAxConst * (S + 1) ^ 4 :=
+    Nat.le_trans (Nat.mul_le_mul h1 hStep) (by
+      rw [show S * (10 * wireAxConst * (S * S)) = 10 * wireAxConst * (S * S * S) by
+        rw [Nat.mul_left_comm, Nat.mul_assoc S S S]]
+      exact Nat.mul_le_mul_left _ hPow3)
+  have hUnr1 : wireNodeConst * S * S ≤ wireAxConst * (S + 1) ^ 4 := by
+    rw [Nat.mul_assoc]; exact Nat.mul_le_mul (by decide : wireNodeConst ≤ wireAxConst) hPow2
+  have hUnr2 := Nat.mul_le_mul (by decide : 2 * wireSchemaMaxSize + 1 ≤ wireAxConst) hPow1
+  have hFin := Nat.mul_le_mul_right ((S + 1) ^ 4) (by decide : 400 + 12 * wireAxConst ≤ sfToEFConst)
+  have h400 : 43 * (vsLen + S + (s - 1) * (2 * s * (vsLen * S + S + vsLen) + S)) ≤ 400 * (S + 1) ^ 4 := by
+    have := Nat.mul_le_mul_left 43
+      (by omega : vsLen + S + (s - 1) * (2 * s * (vsLen * S + S + vsLen) + S) ≤ 9 * (S + 1) ^ 4)
     omega
-  have hFin : 400 * (S + 1) ^ 4 + (10 * wireAxConst * (S + 1) ^ 4 + 2 * wireAxConst * (S + 1) ^ 4) ≤
-      sfToEFConst * (S + 1) ^ 4 := by
-    have := Nat.mul_le_mul_right ((S + 1) ^ 4) (by dsimp only [sfToEFConst]; omega :
-      400 + 10 * wireAxConst + 2 * wireAxConst ≤ sfToEFConst)
-    simp only [Nat.add_mul] at this; omega
+  have h12e : (400 + 12 * wireAxConst) * (S + 1) ^ 4 =
+      400 * (S + 1) ^ 4 + 10 * wireAxConst * (S + 1) ^ 4 + wireAxConst * (S + 1) ^ 4 + wireAxConst * (S + 1) ^ 4 := by
+    simp only [Nat.add_mul, Nat.mul_assoc]; omega
   omega
 
+private theorem occursIn_of_mem_pformVars {v : Nat} : ∀ {φ : PForm}, v ∈ pformVars φ → φ.occursIn v = true
+  | .var _ => fun h => by rw [List.mem_singleton.mp h]; exact decide_eq_true rfl
+  | .bot => fun h => by cases h
+  | .imp _ _ => fun h => by
+      simp only [PForm.occursIn, Bool.or_eq_true]
+      exact (List.mem_append.mp h).elim (fun h1 => Or.inl (occursIn_of_mem_pformVars h1))
+        (fun h2 => Or.inr (occursIn_of_mem_pformVars h2))
+
+private theorem sfToEF_vsLt {lines : List PForm} :
+    ∀ v ∈ collectLinesVars lines, v < maxVarOfLines lines := fun _ hv =>
+  (List.mem_flatMap.mp hv).elim fun _ ⟨hφ, hvp⟩ =>
+    Nat.lt_of_lt_of_le (PForm.lt_maxVarSucc_of_occursIn (occursIn_of_mem_pformVars hvp)) (mem_maxVarOfLines hφ)
+
+private theorem sfToEF_ext_defs_bound {base : Nat} {defs0 defs1 defs2 : List PForm}
+    {vsLen lastSz S sLen : Nat}
+    (hL0 : defs0.length = vsLen) (hS0 : ∀ d ∈ defs0, d.formSize ≤ 1)
+    (hL1 : defs1.length ≤ lastSz) (hS1 : ∀ d ∈ defs1, d.formSize ≤ 3) (hLast : lastSz ≤ S)
+    (hL2 : defs2.length ≤ (sLen - 1) * (2 * sLen * (vsLen * S + S + vsLen) + S))
+    (hS2 : ∀ d ∈ defs2, d.formSize ≤ 17) :
+    PForm.listFormSize (pefExtHyps base (defs0 ++ defs1 ++ defs2)) ≤
+      43 * (vsLen + S + (sLen - 1) * (2 * sLen * (vsLen * S + S + vsLen) + S)) := by
+  have hLen : (defs0 ++ defs1 ++ defs2).length ≤
+      vsLen + S + (sLen - 1) * (2 * sLen * (vsLen * S + S + vsLen) + S) := by
+    rw [List.length_append, List.length_append]
+    exact Nat.add_le_add (Nat.add_le_add (Nat.le_of_eq hL0) (Nat.le_trans hL1 hLast)) hL2
+  exact Nat.le_trans (pefExtHyps_listFormSize_le base _ 17 fun d hd =>
+    (List.mem_append.mp hd).elim
+      (fun h01 => (List.mem_append.mp h01).elim
+        (fun h0 => Nat.le_trans (hS0 d h0) (by decide))
+        (fun h1 => Nat.le_trans (hS1 d h1) (by decide)))
+      (hS2 d)) (Nat.mul_le_mul_left 43 hLen)
+
 private def sfToEFWithBound {goal : PForm} (π : SFDeriv goal) :
-    { π' : PEFDeriv [] goal // π'.proofSize ≤ sfToEFConst * (π.proofSize + 1) ^ 4 } := by
+    { π' : PEFDeriv [] goal // π'.proofSize ≤ sfToEFConst * (π.proofSize + 1) ^ 4 } :=
   let lines := sfRun [] π.steps
   let S := PForm.listFormSize lines
   let base := maxVarOfLines lines
   have hbase : 1 ≤ base := maxVarOfLines_pos lines
   let vs := collectLinesVars lines
-  have hlinesLen : lines.length = π.steps.length := by
-    dsimp only [lines]; rw [sfRun_length, List.length_nil, Nat.zero_add]
+  have hlinesLen : lines.length = π.steps.length :=
+    (sfRun_length [] π.steps).trans (by rw [List.length_nil, Nat.zero_add])
   have hsPos : 0 < π.steps.length := List.length_pos_of_ne_nil π.nonempty
   have hLastLt : π.steps.length - 1 < π.steps.length := Nat.sub_lt hsPos Nat.one_pos
   have hGoalMem : goal ∈ lines := by
@@ -3360,129 +3201,78 @@ private def sfToEFWithBound {goal : PForm} (π : SFDeriv goal) :
     rw [← π.last_eq, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt, Option.getD_some]
     exact List.getElem_mem hlt
   have hGoalLt : goal.maxVarSucc ≤ base := mem_maxVarOfLines hGoalMem
-  have hvsLt : ∀ v ∈ vs, v < base := by
-    intro v hv
-    rcases List.mem_flatMap.mp hv with ⟨φ, hφ, hvp⟩
-    have hocc : φ.occursIn v = true := by
-      clear hφ hv
-      induction φ with
-      | var w =>
-          have hw := List.mem_singleton.mp hvp; subst hw
-          simp only [PForm.occursIn, decide_eq_true_eq]
-      | bot => cases hvp
-      | imp α β ih₁ ih₂ =>
-          simp only [PForm.occursIn, Bool.or_eq_true]
-          rcases List.mem_append.mp hvp with h1 | h2
-          · exact Or.inl (ih₁ h1)
-          · exact Or.inr (ih₂ h2)
-    exact Nat.lt_of_lt_of_le (PForm.lt_maxVarSucc_of_occursIn hocc) (mem_maxVarOfLines hφ)
   have hvsAll : ∀ φ ∈ lines, ∀ v, φ.occursIn v = true → v ∈ vs :=
     fun _ hφ _ hv => mem_collectLinesVars_of_mem hφ hv
   -- Phase 1A: base layer a^{(s-1)} and mainTree_{s-1}
   let ea0 : ExtAlloc base := ⟨[], trivial⟩
-  let bEnvRes := allocBaseEnv hbase ea0 vs hvsLt
-  let cwLast := compileWire bEnvRes.1.1 bEnvRes.1.2 bEnvRes.2.2.1 (lines.getD (π.steps.length - 1) PForm.bot)
-  let planLast : LinePlan := ⟨bEnvRes.1.2, cwLast.1.2, []⟩
+  withSub (allocBaseEnv hbase ea0 vs sfToEF_vsLt) fun bEnvR hbEnv =>
+  withSub (compileWire bEnvR.1 bEnvR.2 hbEnv.2.1 (lines.getD (π.steps.length - 1) PForm.bot))
+      fun cwR hcw =>
+  let planLast : LinePlan := ⟨bEnvR.2, cwR.2, []⟩
   let plans0 : Nat → LinePlan := fun i => if i = π.steps.length - 1 then planLast else defaultLinePlan
-  have hbEnv1 : ∀ v, bEnvRes.1.2 v < cwLast.1.1.nextVar := fun v =>
-    let ⟨_, hm, _, _⟩ := cwLast.2.1; nextVar_mono hm (bEnvRes.2.2.1 v)
-  have hInv0 : AllPlansValid base cwLast.1.1.defs π.steps lines vs plans0 (π.steps.length - 1) := by
+  have hbEnv1 : ∀ v, bEnvR.2 v < cwR.1.nextVar := fun v =>
+    hcw.1.elim fun _ ⟨hm, _⟩ => nextVar_mono hm (hbEnv.2.1 v)
+  have hInv0 : AllPlansValid base cwR.1.defs π.steps lines vs plans0 (π.steps.length - 1) := by
     intro k hk1 hk2
     have hkeq : k = π.steps.length - 1 := Nat.le_antisymm (Nat.le_pred_of_lt hk2) hk1
     subst hkeq; simp only [plans0, ↓reduceIte, planLast]
-    refine ⟨hbEnv1, cwLast.2.2.2, trivial, Nat.zero_le _, ?_⟩
+    refine ⟨hbEnv1, hcw.2.2, trivial, Nat.zero_le _, ?_⟩
     intro p hp
     have hdrop : π.steps.drop (π.steps.length - 1 + 1) = [] :=
       List.drop_eq_nil_of_le (Nat.le_of_eq (Nat.sub_add_cancel hsPos).symm)
     simp only [refsForLine, hdrop, refsAux] at hp; cases hp
   -- Phase 1B: backwards loop for k = s - 2 down to 0
-  let pAll := buildAllPlansLoop hbase π.steps π.valid vs hvsAll bEnvRes.1.2
-    (π.steps.length - 1) hLastLt cwLast.1.1 hbEnv1 plans0 hInv0
-  let eaFinal := pAll.1.1
-  let plans := pAll.1.2
+  withSub (buildAllPlansLoop hbase π.steps π.valid vs hvsAll bEnvR.2
+      (π.steps.length - 1) hLastLt cwR.1 hbEnv1 plans0 hInv0) fun pAll hpAll =>
   -- Phase 2: forward loop + goal unrolling
-  let fwd := runForwardLoop π.steps π.valid vs hvsAll plans pAll.2.2.2 π.steps.length (Nat.le_refl _)
-  have hLastPlan : plans (π.steps.length - 1) = planLast := by
-    have h := pAll.2.2.1 (π.steps.length - 1) (Nat.le_refl _) hLastLt
+  withSub (runForwardLoop π.steps π.valid vs hvsAll pAll.2 hpAll.2.2 π.steps.length (Nat.le_refl _))
+      fun fwd hfwd =>
+  have hLastPlan : pAll.2 (π.steps.length - 1) = planLast := by
+    have h := hpAll.2.1 (π.steps.length - 1) (Nat.le_refl _) hLastLt
     simp only [plans0, ↓reduceIte] at h; exact h
-  have hLastMatch : (plans (π.steps.length - 1)).mainTree.Matches base eaFinal.defs
-      (plans (π.steps.length - 1)).mainEnv goal :=
-    Eq.mp (congrArg (fun φ => (plans (π.steps.length - 1)).mainTree.Matches base eaFinal.defs
-      (plans (π.steps.length - 1)).mainEnv φ) π.last_eq)
-      (pAll.2.2.2 (π.steps.length - 1) (Nat.zero_le _) hLastLt).2.1
+  have hLastMatch : (pAll.2 (π.steps.length - 1)).mainTree.Matches base pAll.1.defs
+      (pAll.2 (π.steps.length - 1)).mainEnv goal :=
+    (congrArg (WireTree.Matches base pAll.1.defs (pAll.2 (π.steps.length - 1)).mainEnv · _) π.last_eq).mp
+      (hpAll.2.2 (π.steps.length - 1) (Nat.zero_le _) hLastLt).2.1
   have hLastVars : ∀ v, goal.occursIn v = true →
-      (PForm.var ((plans (π.steps.length - 1)).mainEnv v)).iff (PForm.var v) ∈
-      pefExtHyps base eaFinal.defs := by
-    intro v hv
-    rw [hLastPlan]; dsimp only [planLast]
-    rcases bEnvRes.2.2.2 v (hvsAll goal hGoalMem v hv) with ⟨j, hj, hw, hd⟩
-    rcases cwLast.2.1 with ⟨m1, hm1, _, _⟩
-    rcases pAll.2.1 with ⟨m2, hm2, _, _⟩
-    have hj' : j < eaFinal.defs.length := by
-      simp only [eaFinal, hm2, hm1, List.length_append]
-      exact Nat.lt_of_lt_of_le (Nat.lt_of_lt_of_le hj (Nat.le_add_right _ _)) (Nat.le_add_right _ _)
-    have hd' : eaFinal.defs[j]'hj' = PForm.var v := by
-      simp only [eaFinal, hm2, hm1, List.append_assoc, List.getElem_append_left hj]; exact hd
-    rw [hw, ← hd']; exact mem_pefExtHyps_getElem base eaFinal.defs j hj'
-  let unr := unrollWireToFormula (plans (π.steps.length - 1)).mainEnv fwd.1.1 goal
-    (plans (π.steps.length - 1)).mainTree hLastMatch hLastVars
-  have hLastDerived := fwd.2.2.1 hsPos
-  have mLast := widx_mono_old unr hLastDerived.1
+      (PForm.var ((pAll.2 (π.steps.length - 1)).mainEnv v)).iff (PForm.var v) ∈ pefExtHyps base pAll.1.defs := by
+    intro v hv; rw [hLastPlan]; dsimp only [planLast]
+    rcases hbEnv.2.2 v (hvsAll goal hGoalMem v hv) with ⟨j, hj, hw, hd⟩
+    rcases hcw.1 with ⟨m1, hm1, _, _⟩; rcases hpAll.1 with ⟨m2, hm2, _, _⟩
+    have hj' : j < pAll.1.defs.length := by
+      rw [hm2, hm1, List.length_append, List.length_append]
+      exact Nat.lt_of_lt_of_le hj (Nat.le_trans (Nat.le_add_right _ _) (Nat.le_add_right _ _))
+    rw [hw, ← hd]
+    simpa only [hm2, hm1, List.append_assoc, List.getElem_append_left hj] using
+      mem_pefExtHyps_getElem base pAll.1.defs j hj'
+  withW (unrollWireToFormula (pAll.2 (π.steps.length - 1)).mainEnv fwd.1 goal
+      (pAll.2 (π.steps.length - 1)).mainTree hLastMatch hLastVars)
+      fun bUnr iUnr hleUnr holdUnr hltUnr hgUnr hszUnr =>
+  have hLastDerived := hfwd.2.1 hsPos
+  have mLast := step_mono_old hleUnr holdUnr hLastDerived.1
   have hGoalPos : 1 ≤ goal.formSize := PForm.formSize_pos goal
-  let fin := wireApplyIffMPRes unr.1.1 (PForm.var (plans (π.steps.length - 1)).mainTree.root) goal
-    hGoalPos hGoalPos (Nat.le_refl _)
-    unr.1.2 fwd.1.2.1 unr.2.2.2.1 mLast.1 unr.2.2.2.2.1 (mLast.2.trans hLastDerived.2)
-  have hExtHypsEq : pefExtHyps base eaFinal.defs = pefExtHyps base eaFinal.defs ++ [] :=
-    (List.append_nil _).symm
-  have hFinNe : fin.1.steps ≠ [] := fun h => by
-    have hlt := fin.2.1; rw [h] at hlt; exact Nat.not_lt_zero _ hlt
-  let drv0 : GenFregeDeriv stdPFormRules (pefExtHyps base eaFinal.defs) goal :=
-    fin.1.toDeriv hFinNe fin.2.2.2.1
-  let drv : GenFregeDeriv stdPFormRules (pefExtHyps base eaFinal.defs ++ []) goal := hExtHypsEq ▸ drv0
-  let π' : PEFDeriv [] goal :=
-    ⟨base, eaFinal.defs, fun _ h => False.elim (by cases h), hGoalLt, eaFinal.extValid, drv⟩
-  refine ⟨π', ?_⟩
-  have hDefsB : eaFinal.defs.length ≤
-      vs.length + S + (π.steps.length - 1) * (2 * π.steps.length * (vs.length * S + S + vs.length) + S) ∧
-      ∀ d ∈ eaFinal.defs, d.formSize ≤ 17 := by
-    rcases bEnvRes.2.1 with ⟨m0, hm0, hl0, hs0⟩
-    rcases cwLast.2.1 with ⟨m1, hm1, hl1, hs1⟩
-    rcases pAll.2.1 with ⟨m2, hm2, hl2, hs2⟩
-    have hLastSz : (lines.getD (π.steps.length - 1) PForm.bot).formSize ≤ S :=
-      formSize_getD_le_listFormSize lines (π.steps.length - 1) (hlinesLen ▸ hLastLt)
-    have hDefEq : eaFinal.defs = m0 ++ m1 ++ m2 := by
-      simp only [eaFinal, hm2, hm1, hm0, ea0, List.nil_append, List.append_assoc]
-    refine ⟨by
-      rw [hDefEq, List.length_append, List.length_append]
-      exact Nat.add_le_add (Nat.add_le_add (Nat.le_of_eq hl0) (Nat.le_trans hl1 hLastSz)) hl2, ?_⟩
-    intro d hd; rw [hDefEq] at hd
-    rcases List.mem_append.mp hd with h01 | h2
-    · rcases List.mem_append.mp h01 with h0 | h1
-      · exact Nat.le_trans (hs0 d h0) (by decide)
-      · exact Nat.le_trans (hs1 d h1) (by decide)
-    · exact hs2 d h2
-  have hExtSz : PForm.listFormSize (pefExtHyps base eaFinal.defs) ≤
-      43 * (vs.length + S + (π.steps.length - 1) *
-        (2 * π.steps.length * (vs.length * S + S + vs.length) + S)) :=
-    Nat.le_trans (pefExtHyps_listFormSize_le base eaFinal.defs 17 hDefsB.2)
-      (Nat.mul_le_mul_left 43 hDefsB.1)
-  have hGoalSz : goal.formSize ≤ S := by
-    rw [← π.last_eq]; exact formSize_getD_le_listFormSize lines (π.steps.length - 1) (hlinesLen ▸ hLastLt)
-  have hProofSz : drv.proofSize = fin.1.linesSize := by
-    dsimp only [drv, drv0]; rw [eqRec_proofSize hExtHypsEq, gfBuilder_toDeriv_proofSize]
-  have hBodySz : fin.1.linesSize ≤
-      π.steps.length * (wireAxConst * S + wireSchemaMaxSize * vs.length +
-        2 * π.steps.length * (wireNodeConst * (2 * vs.length + S + 1))) +
-      wireNodeConst * S * S + (2 * wireSchemaMaxSize + 1) * S := by
-    have h2 : unr.1.1.linesSize ≤ fwd.1.1.linesSize + wireNodeConst * S * S :=
-      le_add_of_le unr.2.2.2.2.2 (Nat.mul_le_mul (Nat.mul_le_mul_left wireNodeConst hGoalSz) hGoalSz)
-    have h3 : fin.1.linesSize ≤ unr.1.1.linesSize + (2 * wireSchemaMaxSize + 1) * S :=
-      le_add_of_le fin.2.2.2.2 (Nat.mul_le_mul_left _ hGoalSz)
-    exact Nat.le_trans h3 (Nat.add_le_add_right (Nat.le_trans h2 (Nat.add_le_add_right fwd.2.2.2 _)) _)
-  have hArith := sfToEF_poly_arith π.steps.length vs.length S
-    π.proofLines_le_proofSize (collectLinesVars_length_le lines) π.proofSize_pos
-  dsimp only [PEFDeriv.proofSize, π']; rw [hProofSz]
-  exact Nat.le_trans (Nat.add_le_add hExtSz hBodySz) hArith
+  withR (wireApplyIffMPRes bUnr (PForm.var (pAll.2 (π.steps.length - 1)).mainTree.root) goal
+      hGoalPos hGoalPos (Nat.le_refl _) iUnr fwd.2.1 hltUnr mLast.1 hgUnr (mLast.2.trans hLastDerived.2))
+      fun bFin hltFin _ hgFin hszFin =>
+  have hExtHypsEq : pefExtHyps base pAll.1.defs = pefExtHyps base pAll.1.defs ++ [] := (List.append_nil _).symm
+  have hFinNe : bFin.steps ≠ [] := fun h => by have := hltFin; rw [h] at this; exact Nat.not_lt_zero _ this
+  let drv0 : GenFregeDeriv stdPFormRules (pefExtHyps base pAll.1.defs) goal := bFin.toDeriv hFinNe hgFin
+  ⟨⟨base, pAll.1.defs, fun _ h => False.elim (by cases h), hGoalLt, pAll.1.extValid, hExtHypsEq ▸ drv0⟩, by
+    rcases hbEnv.1 with ⟨m0, hm0, hl0, hs0⟩; rcases hcw.1 with ⟨m1, hm1, hl1, hs1⟩
+    rcases hpAll.1 with ⟨m2, hm2, hl2, hs2⟩
+    have hLastSz := formSize_getD_le_listFormSize lines (π.steps.length - 1) (hlinesLen ▸ hLastLt)
+    have hDefEq : pAll.1.defs = m0 ++ m1 ++ m2 := by simp only [hm2, hm1, hm0, ea0, List.nil_append, List.append_assoc]
+    have hExtSz := hDefEq ▸ sfToEF_ext_defs_bound hl0 hs0 hl1 hs1 hLastSz hl2 hs2 (base := base)
+    have hGoalSz : goal.formSize ≤ S := π.last_eq ▸ hLastSz
+    have hBodySz := Nat.le_trans (le_add_of_le hszFin (Nat.mul_le_mul_left _ hGoalSz))
+      (Nat.add_le_add_right (Nat.le_trans (le_add_of_le hszUnr
+        (Nat.mul_le_mul (Nat.mul_le_mul_left wireNodeConst hGoalSz) hGoalSz))
+        (Nat.add_le_add_right hfwd.2.2 _)) _)
+    have hArith := sfToEF_poly_arith π.steps.length vs.length S π.proofLines_le_proofSize
+      (collectLinesVars_length_le lines) π.proofSize_pos
+    dsimp only [PEFDeriv.proofSize]
+    rw [eqRec_proofSize hExtHypsEq, gfBuilder_toDeriv_proofSize]
+    exact Nat.le_trans (Nat.add_le_add hExtSz hBodySz) hArith⟩
 
 /-- **Dowd (1985) / Krajíček–Pudlák (1989) `SF ≤_p EF` Translation:**
 explicitly compiles any closed Substitution Frege derivation `π : SFDeriv goal` into a closed
