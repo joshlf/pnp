@@ -119,6 +119,7 @@ import PNP.BinarySATCodecBridge
 import PNP.BinarySATCodecCore
 import PNP.BinarySATCodecForward
 import PNP.BinarySATCodecReverse
+import PNP.BinarySATToCanonicalCNF
 import PNP.BinarySelectedDispatch
 import PNP.BinarySelectedDispatchBlocks
 import PNP.BinarySelectedDispatchExits
@@ -205,7 +206,9 @@ import PNP.ConstructivePrenex
 import PNP.CookUrquhartIPVOmegaRealizability
 import PNP.CookUrquhartPVOmegaCore
 import PNP.CounterexampleSearch
+import PNP.DAGResolutionVerifier
 import PNP.DAGResolutionWidthSize
+import PNP.DAGResolutionWordCore
 import PNP.DecoderResources
 import PNP.Depth3TC0AndPRFFrontier
 import PNP.DiagonalReduction
@@ -217,6 +220,7 @@ import PNP.DispatchResult
 import PNP.DispatchSemantics
 import PNP.DispatchTableFacts
 import PNP.DispatchTableMetadata
+import PNP.EFAutomatabilityBarrier
 import PNP.EFReflectionPrinciple
 import PNP.EFReflectionPrincipleCore
 import PNP.EFTFNPCanonicalPair
@@ -407,6 +411,7 @@ import PNP.PrimitiveDiagonal
 import PNP.PrimitiveProofPredicate
 import PNP.ProbabilisticBoundedArithmeticAPX1
 import PNP.PromotionSelectorCandidate
+import PNP.ProofAutomatabilityCore
 import PNP.ProofComplexityGenerators
 import PNP.ProofComplexityGeneratorsCore
 import PNP.PudlakCuttingPlanesLowerBound
@@ -418,6 +423,9 @@ import PNP.QBFStrategyLowerBounds
 import PNP.QuantifiedFregeG0AndG1Star
 import PNP.QuantifiedFregeGCore
 import PNP.QuantifiedFregeGEquiv
+import PNP.RRefExponentialLowerBound
+import PNP.RRefReflectionCore
+import PNP.RRefWidthLowerBound
 import PNP.RangeAvoidanceAndNktAsymmetry
 import PNP.RawProgramDiagonal
 import PNP.RawProgramSwitchSyntax
@@ -432,6 +440,7 @@ import PNP.RelativizedBoundedArithmeticCore
 import PNP.RelativizedBoundedArithmeticKPT
 import PNP.RelativizedBoundedArithmeticSeparations
 import PNP.RelativizedBoundedArithmeticWitnessing
+import PNP.ResolutionAutomatabilityHardness
 import PNP.S12FreeCutElimination
 import PNP.S12FreeCutEliminationCore
 import PNP.SATCandidateCombiner

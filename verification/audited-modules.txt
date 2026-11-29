@@ -120,6 +120,7 @@ PNP.BinarySATCodecBridge
 PNP.BinarySATCodecCore
 PNP.BinarySATCodecForward
 PNP.BinarySATCodecReverse
+PNP.BinarySATToCanonicalCNF
 PNP.BinarySelectedDispatch
 PNP.BinarySelectedDispatchBlocks
 PNP.BinarySelectedDispatchExits
@@ -206,7 +207,9 @@ PNP.ConstructivePrenex
 PNP.CookUrquhartIPVOmegaRealizability
 PNP.CookUrquhartPVOmegaCore
 PNP.CounterexampleSearch
+PNP.DAGResolutionVerifier
 PNP.DAGResolutionWidthSize
+PNP.DAGResolutionWordCore
 PNP.DecoderResources
 PNP.Depth3TC0AndPRFFrontier
 PNP.DiagonalReduction
@@ -218,6 +221,7 @@ PNP.DispatchResult
 PNP.DispatchSemantics
 PNP.DispatchTableFacts
 PNP.DispatchTableMetadata
+PNP.EFAutomatabilityBarrier
 PNP.EFReflectionPrinciple
 PNP.EFReflectionPrincipleCore
 PNP.EFTFNPCanonicalPair
@@ -408,6 +412,7 @@ PNP.PrimitiveDiagonal
 PNP.PrimitiveProofPredicate
 PNP.ProbabilisticBoundedArithmeticAPX1
 PNP.PromotionSelectorCandidate
+PNP.ProofAutomatabilityCore
 PNP.ProofComplexityGenerators
 PNP.ProofComplexityGeneratorsCore
 PNP.PudlakCuttingPlanesLowerBound
@@ -419,6 +424,9 @@ PNP.QBFStrategyLowerBounds
 PNP.QuantifiedFregeG0AndG1Star
 PNP.QuantifiedFregeGCore
 PNP.QuantifiedFregeGEquiv
+PNP.RRefExponentialLowerBound
+PNP.RRefReflectionCore
+PNP.RRefWidthLowerBound
 PNP.RangeAvoidanceAndNktAsymmetry
 PNP.RawProgramDiagonal
 PNP.RawProgramSwitchSyntax
@@ -433,6 +441,7 @@ PNP.RelativizedBoundedArithmeticCore
 PNP.RelativizedBoundedArithmeticKPT
 PNP.RelativizedBoundedArithmeticSeparations
 PNP.RelativizedBoundedArithmeticWitnessing
+PNP.ResolutionAutomatabilityHardness
 PNP.S12FreeCutElimination
 PNP.S12FreeCutEliminationCore
 PNP.SATCandidateCombiner
