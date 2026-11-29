@@ -450,6 +450,7 @@ import PNP.RelativizedBoundedArithmeticCore
 import PNP.RelativizedBoundedArithmeticKPT
 import PNP.RelativizedBoundedArithmeticSeparations
 import PNP.RelativizedBoundedArithmeticWitnessing
+import PNP.ResXorLinearAlgebraCore
 import PNP.ResolutionAutomatabilityHardness
 import PNP.S12FreeCutElimination
 import PNP.S12FreeCutEliminationCore
@@ -502,7 +503,11 @@ import PNP.TFNPUniversalQ4
 import PNP.TextbookHAEquivalence
 import PNP.ThresholdAndNaturalProofsFrontier
 import PNP.TranslationErasure
+import PNP.TreeCPCommunicationCore
+import PNP.TreeCPDensityCore
+import PNP.TreeCPVsDAGCP
 import PNP.TreeEvalCatalyticSpace
+import PNP.TreeResXorAndAtlas
 import PNP.UltimateKarpLiptonOM
 import PNP.UnextractableInvariants
 import PNP.UniformEPrMANearMaxBounds

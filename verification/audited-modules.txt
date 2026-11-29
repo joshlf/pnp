@@ -449,6 +449,7 @@ PNP.RelativizedBoundedArithmeticCore
 PNP.RelativizedBoundedArithmeticKPT
 PNP.RelativizedBoundedArithmeticSeparations
 PNP.RelativizedBoundedArithmeticWitnessing
+PNP.ResXorLinearAlgebraCore
 PNP.ResolutionAutomatabilityHardness
 PNP.S12FreeCutElimination
 PNP.S12FreeCutEliminationCore
@@ -501,7 +502,11 @@ PNP.TFNPUniversalQ4
 PNP.TextbookHAEquivalence
 PNP.ThresholdAndNaturalProofsFrontier
 PNP.TranslationErasure
+PNP.TreeCPCommunicationCore
+PNP.TreeCPDensityCore
+PNP.TreeCPVsDAGCP
 PNP.TreeEvalCatalyticSpace
+PNP.TreeResXorAndAtlas
 PNP.UltimateKarpLiptonOM
 PNP.UnextractableInvariants
 PNP.UniformEPrMANearMaxBounds

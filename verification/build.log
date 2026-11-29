@@ -1,13 +1,12 @@
-✔ [3342/3353] Built PNP.IdealProofSystemCore (14s)
-✔ [3343/3353] Built PNP.HofmannLFPLCore (19s)
-✔ [3344/3353] Built PNP.IdealProofSystemSimulations (12s)
-✔ [3345/3353] Built PNP.IdealProofSystemAndValiant (11s)
-✔ [3346/3353] Built PNP.HofmannLFPLHeapSemantics (18s)
-✔ [3347/3353] Built PNP.WilliamsBinaryInstantiationHierarchy (58s)
-✔ [3348/3353] Built PNP.HofmannLFPLCostAndMachine (23s)
-✔ [3349/3353] Built PNP.WilliamsBinaryInstantiation (5.5s)
-✔ [3350/3353] Built PNP.HofmannLFPLCharacterization (19s)
-✔ [3351/3353] Built PNP (3.9s)
-ℹ [3352/3353] Built PNP.AxiomAudit (131s)
-info: PNP/AxiomAudit.lean:538:0: AXIOM_AUDIT_OK declarations=191689 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (3353 jobs).
+✔ [3348/3358] Built PNP.UniformEPrMANearMaxKannan (12s)
+✔ [3349/3358] Built PNP.TreeCPCommunicationCore (22s)
+✔ [3350/3358] Built PNP.UniformEPrMANearMaxSynth (22s)
+✔ [3351/3358] Built PNP.TreeCPDensityCore (13s)
+✔ [3352/3358] Built PNP.UniformEPrMANearMaxBounds (9.0s)
+✔ [3353/3358] Built PNP.TreeCPVsDAGCP (10s)
+✔ [3354/3358] Built PNP.ResXorLinearAlgebraCore (12s)
+✔ [3355/3358] Built PNP.TreeResXorAndAtlas (21s)
+✔ [3356/3358] Built PNP (3.7s)
+ℹ [3357/3358] Built PNP.AxiomAudit (130s)
+info: PNP/AxiomAudit.lean:543:0: AXIOM_AUDIT_OK declarations=194696 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (3358 jobs).

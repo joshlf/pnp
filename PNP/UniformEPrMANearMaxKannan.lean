@@ -38,6 +38,10 @@ open PNP.UniformEPrMANearMaxCheck
 
 section ShamirCircuitExec
 
+private theorem km_valSub_le (v : Val) :
+    encSize (valFst v) ≤ encSize v ∧ encSize (valSnd v) ≤ encSize v := by
+  cases v with | nil => simp [valFst, valSnd, encSize] | cons _ _ => simp [valFst, valSnd, encSize]; omega
+
 private def unaryBoundStep (a : Val) : Val :=
   let ac := valFst (valSnd a); let lim := valSnd (valSnd a)
   let cur := valFst ac; let u := valSnd ac
@@ -129,8 +133,7 @@ theorem vp_valUnaryOfNatBounded :
                 (by simp only [hF, valNatSucc]; omega)
                 (by simp only [hS, encSize]; omega)
     have hacc : encSize acc ≤ S := by dsimp only [S, encSize]; omega
-    have hsub : encSize (valFst acc) ≤ encSize acc ∧ encSize (valSnd acc) ≤ encSize acc := by
-      cases acc with | nil => simp [valFst, valSnd, encSize] | cons _ _ => simp [valFst, valSnd, encSize]; omega
+    have hsub := km_valSub_le acc
     have hsp1 := valSpineLen_le_encSize (valFst acc)
     have hsp2 := valSpineLen_le_encSize xs
     exact hgen xs acc (32 * S + 32) (by omega) (by dsimp only [S, encSize]; omega) (by omega)
@@ -204,12 +207,12 @@ theorem valReadCoeffFromCircuit_eq (C : OracleCircuit.Circuit) (padLen : Nat) (q
           valEvalPure_circuit]
         have h1 := iht (k + 1) (g k :: acc)
         dsimp only [wordToVal, g] at h1 ⊢
-        rw [h1]; congr 1
+        rw [h1]; refine congrArg wordToVal ?_
         simp only [valSpineLen, Nat.add_comm 1 (valSpineLen t), List.range_succ_eq_map,
           List.map_cons, List.map_map, List.reverse_cons, List.append_assoc, List.singleton_append,
           Nat.add_zero]
         have hfun : (fun j => g (k + 1 + j)) = (fun j => g (k + j)) ∘ Nat.succ := by
-          ext j; simp only [Function.comp_def]; congr 1; omega
+          funext j; dsimp only [Function.comp_def]; rw [Nat.add_assoc, Nat.add_comm 1 j]
         rw [hfun]
   have h0 := hgen (unaryVal (SanthanamMA1LowerBound.shamirWordBits f)) 0 []
   simp only [unaryVal, wordToVal, valSpineLen_unaryVal, Nat.zero_add, List.append_nil] at h0
@@ -219,6 +222,38 @@ theorem valReadCoeffFromCircuit_eq (C : OracleCircuit.Circuit) (padLen : Nat) (q
   change valStripHeadFalse (valSnd (valFoldAux readCoeffStep
       (unaryVal (SanthanamMA1LowerBound.shamirWordBits f)) (.cons .nil .nil) ctx)) = _
   rw [h0, valStripHeadFalse_rev_word, ← bitsToNat_eq_wordToNat_ofFn]
+
+private theorem km_x_le_x2 {x : Nat} (hx : 1 ≤ x) : x ≤ x ^ 2 := by
+  rw [Nat.pow_two]; exact Nat.le_mul_of_pos_left x hx
+
+private theorem km_sq_succ (n : Nat) : (n + 1) ^ 2 = n ^ 2 + 2 * n + 1 := by
+  rw [Nat.pow_two, Nat.pow_two, Nat.add_mul, Nat.mul_add, Nat.mul_add, Nat.one_mul, Nat.mul_one]; omega
+
+private theorem km_tree_mul {t B c k C : Nat} (hB : 1 ≤ B) (ht : t ≤ B) :
+    t * (c * B ^ k + C) ≤ (c + C) * B ^ (k + 1) := by
+  have h1 := Nat.mul_le_mul_right (c * B ^ k + C) ht
+  have h2 : B * (c * B ^ k + C) = c * B ^ (k + 1) + C * B := by
+    rw [Nat.mul_add, Nat.mul_left_comm, Nat.pow_succ, Nat.mul_comm B (B ^ k), Nat.mul_comm B C]
+  have h3 : B ≤ B ^ (k + 1) := by
+    rw [Nat.pow_succ]; exact Nat.le_mul_of_pos_left B (Nat.one_le_pow k B hB)
+  have h4 := Nat.mul_le_mul_left C h3
+  rw [Nat.add_mul]; omega
+
+private theorem km_valTreeBound_mono (onN onL onB : Val → Val) {M₁ M₂ : Nat} (ctx : Val)
+    (n : Nat) (w : Val) (hwn : encSize w = n) (hle : M₁ ≤ M₂)
+    (hw : valTreeBound onN onL onB w ctx M₁) :
+    valTreeBound onN onL onB w ctx M₂ := by
+  induction n using Nat.strong_induction_on generalizing w with
+  | h n ihn =>
+      cases w with
+      | nil => exact Nat.le_trans hw hle
+      | cons x1 y1 =>
+          cases x1 with
+          | nil => exact Nat.le_trans hw hle
+          | cons tg1 lx1 =>
+              exact ⟨Nat.le_trans hw.1 hle,
+                ihn _ (by simp only [encSize] at hwn; omega) lx1 rfl hw.2.1,
+                ihn _ (by simp only [encSize] at hwn; omega) y1 rfl hw.2.2⟩
 
 private theorem bitLen_le_self (n : Nat) : SanthanamMA1LowerBound.bitLen n ≤ n := by
   induction n using Nat.strong_induction_on with
@@ -300,25 +335,24 @@ theorem vp_indexedPushFold {item : Val → Val} (hitem : ValPolyComp item) :
     have hB1k : B ≤ B ^ (kI + 1) := by rw [Nat.pow_succ]; exact Nat.le_mul_of_pos_left B hBk
     have hBk1 : B ^ (kI + 1) ≤ B ^ (kI + 2) := Nat.pow_le_pow_right hB1 (by omega)
     have hB_le : B ≤ B ^ (kI + 2) := Nat.le_trans hB1k hBk1
-    have hmul : valSpineLen xs * (cI * B ^ kI + 4) ≤ (cI + 4) * B ^ (kI + 2) := by
-      have h1 : valSpineLen xs ≤ B := by dsimp only [B, S, encSize]; omega
-      have h2 := Nat.mul_le_mul_right (cI * B ^ kI + 4) h1
-      have h3 : B * (cI * B ^ kI + 4) = cI * B ^ (kI + 1) + 4 * B := by rw [Nat.pow_succ]; ring
-      nlinarith
+    have hmul : valSpineLen xs * (cI * B ^ kI + 4) ≤ (cI + 4) * B ^ (kI + 2) := le_trans
+      (km_tree_mul hB1 (by dsimp only [B, S, encSize]; omega : valSpineLen xs ≤ B))
+      (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right hB1 (by omega)))
     have hM : encSize (valFst acc) + encSize (valSnd acc) +
         valSpineLen xs * (cI * B ^ kI + 4) + 4 ≤ (cI + 8) * B ^ (kI + 2) := by
-      have hBeq : B = 7 * S + 16 := rfl
-      have h5 : (cI + 4) * B ^ (kI + 2) + 4 * B ^ (kI + 2) = (cI + 8) * B ^ (kI + 2) := by ring
+      have h5 : (cI + 4) * B ^ (kI + 2) + 4 * B ^ (kI + 2) = (cI + 8) * B ^ (kI + 2) := by rw [← Nat.add_mul]
+      have h4_le : 4 * B ≤ 4 * B ^ (kI + 2) := Nat.mul_le_mul_left 4 hB_le
+      have hacc4 : encSize (valFst acc) + encSize (valSnd acc) + 4 ≤ 4 * B := by dsimp only [B, S, encSize]; omega
       omega
     have haccM : encSize acc ≤ (cI + 8) * B ^ (kI + 2) := by
-      have hBeq : B = 7 * S + 16 := rfl
+      have haccB : encSize acc ≤ B := by dsimp only [B, S, encSize]; omega
       have : 1 * B ^ (kI + 2) ≤ (cI + 8) * B ^ (kI + 2) := Nat.mul_le_mul_right _ (by omega)
       omega
     exact hgen xs acc ((cI + 8) * B ^ (kI + 2)) haccM (by dsimp only [S, encSize]; omega) hM
   have hpoly : ∃ cM kM : Nat, 1 ≤ cM ∧ ∀ x ac ct : Val,
       valFoldBound step x ac ct (cM * encSize (.cons x (.cons ac ct)) ^ kM) := by
-    refine ⟨(cI + 8) * 23 ^ (kI + 2), kI + 2, by
-      have := Nat.one_le_pow (kI + 2) 23 (by decide); nlinarith, fun x ac ct => ?_⟩
+    refine ⟨(cI + 8) * 23 ^ (kI + 2), kI + 2,
+      Nat.mul_pos (by omega) (Nat.one_le_pow _ 23 (by decide)), fun x ac ct => ?_⟩
     have hpos := encSize_pos (.cons x (.cons ac ct))
     have hle : 7 * encSize (.cons x (.cons ac ct)) + 16 ≤ 23 * encSize (.cons x (.cons ac ct)) := by omega
     have hp := Nat.pow_le_pow_left hle (kI + 2)
@@ -346,9 +380,7 @@ theorem vp_valReadCoeffFromCircuit :
     (vp_sndOf (vp_comp (vp_indexedPushFold hitem)
       (vp_pair (vp_fstOf (vp_sndOf (vp_sndOf (vp_sndOf vp_p2))))
         (vp_pair vp_fst (vp_pair vp_p2 (vp_pair vp_p3 (vp_pair vp_p4 vp_t4)))))))
-  exact valPolyComp_congr (fun a => by
-    dsimp only [valReadCoeffFromCircuit, valFst, valSnd]
-    congr 2) hcomp
+  exact valPolyComp_congr (fun a => by dsimp only [valReadCoeffFromCircuit, readCoeffStep, valFst, valSnd]; rfl) hcomp
 
 private def readPolyStep (a : Val) : Val :=
   let ac := valFst (valSnd a); let ctx := valSnd (valSnd a)
@@ -399,12 +431,12 @@ theorem valReadPolyFromCircuit_eq (C : OracleCircuit.Circuit) (padLen : Nat) (qs
           valReadCoeffFromCircuit_eq C padLen qs f stepIdx xs k padLenU hpadU]
         have h1 := iht (k + 1) (coeffFn k :: acc)
         dsimp only [listToVal, coeffFn] at h1 ⊢
-        rw [h1]; congr 1
+        rw [h1]; refine congrArg (listToVal natToVal) ?_
         simp only [valSpineLen, Nat.add_comm 1 (valSpineLen t), List.range_succ_eq_map,
           List.map_cons, List.map_map, List.reverse_cons, List.append_assoc, List.singleton_append,
           Nat.add_zero]
         have hfun : (fun j => coeffFn (k + 1 + j)) = (fun j => coeffFn (k + j)) ∘ Nat.succ := by
-          ext j; simp only [Function.comp_def]; congr 1; omega
+          funext j; dsimp only [Function.comp_def]; rw [Nat.add_assoc, Nat.add_comm 1 j]
         rw [hfun]
   have h0 := hgen (.cons .nil (unaryVal (max 2 f.mass))) 0 []
   have hsp : valSpineLen (.cons .nil (unaryVal (max 2 f.mass))) = max 2 f.mass + 1 := by
@@ -431,9 +463,7 @@ theorem vp_valReadPolyFromCircuit :
     (vp_sndOf (vp_comp (vp_indexedPushFold hitem)
       (vp_pair (vp_pair (vp_const .nil) vp_p3)
         (vp_pair vp_fst (vp_pair vp_p2 (vp_pair vp_p4 vp_t4))))))
-  exact valPolyComp_congr (fun a => by
-    dsimp only [valReadPolyFromCircuit, valFst, valSnd]
-    congr 2) hcomp
+  exact valPolyComp_congr (fun a => by dsimp only [valReadPolyFromCircuit, readPolyStep, valFst, valSnd]; rfl) hcomp
 
 /-- `valEvalGFPolyM m cs x` always produces a value of `encSize ≤ 4 * encSize m + 1`. -/
 theorem encSize_valEvalGFPolyM_le (m cs x : Val) :
@@ -698,10 +728,7 @@ theorem vp_valShamirLoopCheck :
                     (by simp only [hF, hS]; exact hxsB) (by simp only [hF, hS]; exact hxsL)
                     (by simp only [hF, hS]; exact hcl) (by simp only [hF, hS]; exact hr) hM
               | cons _ _ =>
-                  have hsub_le : ∀ v : Val, encSize (valFst v) ≤ encSize v ∧ encSize (valSnd v) ≤ encSize v :=
-                    fun v => by cases v with
-                      | nil => simp [valFst, valSnd, encSize]
-                      | cons _ _ => simp [valFst, valSnd, encSize]; omega
+                  have hsub_le := km_valSub_le
                   have hm_le : encSize m ≤ S := by
                     have hctx : encSize ctx ≤ S := by dsimp only [S, encSize]; omega
                     have := (hsub_le ctx).2; have := (hsub_le (valSnd ctx)).2
@@ -745,10 +772,7 @@ theorem vp_valShamirLoopCheck :
                     (by simp only [hF, hS]; exact hupd.1)
                     (by simp only [hF, hS]; rw [hupd.2]; exact hxsL)
                     (by simp only [hF, hS]; exact hcl') (by simp only [hF, hS]; exact hr') hM
-    have hsub_le : ∀ v : Val, encSize (valFst v) ≤ encSize v ∧ encSize (valSnd v) ≤ encSize v :=
-      fun v => by cases v with
-        | nil => simp [valFst, valSnd, encSize]
-        | cons _ _ => simp [valFst, valSnd, encSize]; omega
+    have hsub_le := km_valSub_le
     have hacc_le : encSize acc ≤ S := by dsimp only [S, encSize]; omega
     have hops_le : encSize ops ≤ S := by dsimp only [S, encSize]; omega
     have h1 := hsub_le acc; have h2 := hsub_le (valSnd acc)
@@ -773,34 +797,32 @@ theorem vp_valShamirLoopCheck :
     set U := 3 * S + 8
     have hU1 : 1 ≤ U := by dsimp only [U]; omega
     have hSU : S ≤ U := by dsimp only [U]; omega
+    have hU2 : U ≤ U ^ (kW + 2) :=
+      le_trans (le_of_eq (Nat.pow_one U).symm) (Nat.pow_le_pow_right hU1 (by omega))
+    have hUk1 : U ^ kW ≤ U ^ (kW + 1) := Nat.pow_le_pow_right hU1 (by omega)
+    have hU1p : U ≤ U ^ (kW + 1) := by rw [Nat.pow_succ]; exact Nat.le_mul_of_pos_left U (Nat.one_le_pow kW U hU1)
     have hB_le : B + 1 ≤ (cW + 2) * U ^ (kW + 1) := by
-      have hUk : 1 ≤ U ^ kW := Nat.one_le_pow kW U hU1
-      have hU_le : U ≤ U ^ (kW + 1) := by rw [Nat.pow_succ]; exact Nat.le_mul_of_pos_left U hUk
-      have hUk1 : U ^ kW ≤ U ^ (kW + 1) := Nat.pow_le_pow_right hU1 (by omega)
-      have hS2 : S + 2 ≤ U := by dsimp only [U]; omega
-      have hBeq : B = cW * U ^ kW + S + 1 := rfl
-      nlinarith
+      have hUeq : U = 3 * S + 8 := rfl
+      have h1 : cW * U ^ kW ≤ cW * U ^ (kW + 1) := Nat.mul_le_mul_left cW hUk1
+      have h2 : S + 2 ≤ U := by dsimp only [U]; omega
+      have h2p : S + 2 ≤ 2 * U ^ (kW + 1) := le_trans h2 (by omega)
+      rw [Nat.add_mul]; dsimp only [B]; rw [← hUeq]; omega
     have hM_bound : S * (B + 1) + 16 * S + 40 ≤ 32 * (cW + 8) * U ^ (kW + 2) := by
-      have hU0 : U ≤ U ^ (kW + 2) := by
-        have : U ^ 1 ≤ U ^ (kW + 2) := Nat.pow_le_pow_right hU1 (by omega)
-        simpa only [Nat.pow_one] using this
-      have hSB : S * (B + 1) ≤ (cW + 2) * U ^ (kW + 2) := by
-        calc S * (B + 1) ≤ U * ((cW + 2) * U ^ (kW + 1)) := Nat.mul_le_mul hSU hB_le
-          _ = (cW + 2) * U ^ (kW + 2) := by rw [Nat.pow_succ]; ring
-      have hlin : 16 * S + 40 ≤ 16 * U ^ (kW + 2) := by
-        have hUeq : U = 3 * S + 8 := rfl; omega
-      nlinarith
+      have hSB : S * (B + 1) ≤ (cW + 2) * U ^ (kW + 2) := le_trans (Nat.mul_le_mul hSU hB_le)
+        (by rw [Nat.mul_left_comm, Nat.pow_succ U (kW + 1), Nat.mul_comm _ U])
+      have h16 : 16 * S + 40 ≤ 16 * U := by dsimp only [U]; omega
+      have h16U : 16 * U ≤ 16 * U ^ (kW + 2) := Nat.mul_le_mul_left 16 hU2
+      have h32 : (cW + 2 + 16) * U ^ (kW + 2) ≤ 32 * (cW + 8) * U ^ (kW + 2) :=
+        Nat.mul_le_mul_right _ (by omega)
+      rw [Nat.add_mul] at h32; omega
     exact hgen ops acc (32 * (cW + 8) * U ^ (kW + 2))
-      (Nat.le_trans hacc_le (by
-        have hU0 : U ≤ U ^ (kW + 2) := by
-          have : U ^ 1 ≤ U ^ (kW + 2) := Nat.pow_le_pow_right hU1 (by omega)
-          simpa only [Nat.pow_one] using this
-        have hUeq : U = 3 * S + 8 := rfl; nlinarith))
+      (le_trans hacc_le (le_trans (le_trans (by dsimp only [U]; omega : S ≤ U) hU2)
+        (Nat.le_mul_of_pos_left _ (by omega))))
       (by omega) hstL0 (by omega) hxsB0 hxsL0 (by omega) (by omega) hM_bound
   have hpoly : ∃ cM kM : Nat, 1 ≤ cM ∧ ∀ x ac ct : Val,
       valFoldBound shamirLoopStep x ac ct (cM * encSize (.cons x (.cons ac ct)) ^ kM) := by
-    refine ⟨32 * (cW + 8) * 11 ^ (kW + 2), kW + 2, by
-      have := Nat.one_le_pow (kW + 2) 11 (by decide); nlinarith, fun x ac ct => ?_⟩
+    refine ⟨32 * (cW + 8) * 11 ^ (kW + 2), kW + 2,
+      Nat.mul_pos (by omega) (Nat.one_le_pow _ 11 (by decide)), fun x ac ct => ?_⟩
     have hpos := encSize_pos (.cons x (.cons ac ct))
     have hle : 3 * encSize (.cons x (.cons ac ct)) + 8 ≤ 11 * encSize (.cons x (.cons ac ct)) := by omega
     have hp := Nat.pow_le_pow_left hle (kW + 2)
@@ -1278,32 +1300,17 @@ theorem vp_valEncodeBody : ValPolyComp (fun p => valEncodeBody (valFst p) (valSn
     set B := 2 * S + 1
     have hS1 : 1 ≤ S := encSize_pos _
     have hB1 : 1 ≤ B := by dsimp only [B]; omega
-    have hM1 : 16 ≤ cL * B ^ kL + 16 := Nat.le_add_left _ _
-    have hmono : ∀ {M₁ M₂ : Nat} (n : Nat) (w : Val), encSize w = n → M₁ ≤ M₂ →
-        valTreeBound onN onL encBodyBranch w ctx M₁ →
-        valTreeBound onN onL encBodyBranch w ctx M₂ := by
-      intro M₁ M₂ n; induction n using Nat.strong_induction_on with
-      | h n ihn =>
-          intro w hwn hle hw
-          cases w with
-          | nil => exact Nat.le_trans hw hle
-          | cons x1 y1 =>
-              cases x1 with
-              | nil => exact Nat.le_trans hw hle
-              | cons tg1 lx1 =>
-                  exact ⟨Nat.le_trans hw.1 hle,
-                    ihn _ (by simp [encSize] at hwn; omega) lx1 rfl hle hw.2.1,
-                    ihn _ (by simp [encSize] at hwn; omega) y1 rfl hle hw.2.2⟩
+    set K := cL * B ^ kL + 16
+    have hK16 : 16 ≤ K := Nat.le_add_left _ _
     have hgen : ∀ (sz : Nat) (u : Val), encSize u = sz → encSize u ≤ S →
-        valTreeBound onN onL encBodyBranch u ctx (encSize u * (cL * B ^ kL + 16)) ∧
-        encSize (valTreeRec onN onL encBodyBranch u ctx) ≤ encSize u * (cL * B ^ kL + 16) := by
+        valTreeBound onN onL encBodyBranch u ctx (encSize u * K) ∧
+        encSize (valTreeRec onN onL encBodyBranch u ctx) ≤ encSize u * K := by
       intro sz; induction sz using Nat.strong_induction_on with
       | h sz ih =>
           intro u hsz hu
           cases u with
           | nil =>
-              have h1 : encSize (onN ctx) ≤ 1 * (cL * B ^ kL + 16) := by
-                dsimp only [onN, encSize]; omega
+              have h1 : encSize (onN ctx) ≤ 1 * K := by dsimp only [onN, encSize, K]; omega
               exact ⟨h1, h1⟩
           | cons a r =>
               cases a with
@@ -1314,67 +1321,61 @@ theorem vp_valEncodeBody : ValPolyComp (fun p => valEncodeBody (valFst p) (valSn
                     dsimp only [encSize, B]; omega
                   have h1 := Nat.le_trans (hszL (.cons r ctx)) (Nat.mul_le_mul_left cL (Nat.pow_le_pow_left harg kL))
                   have hge : 1 ≤ encSize (.cons .nil r) := encSize_pos _
-                  have h2 : encSize (onL (.cons r ctx)) ≤ encSize (.cons .nil r) * (cL * B ^ kL + 16) := by
-                    nlinarith
+                  have h2 : encSize (onL (.cons r ctx)) ≤ encSize (.cons .nil r) * K :=
+                    le_trans h1 (le_trans (Nat.le_add_right _ 16) (Nat.le_mul_of_pos_left _ hge))
                   exact ⟨h2, h2⟩
               | cons tag l =>
                   have hl_lt : encSize l < sz := by simp only [encSize] at hsz; omega
                   have hr_lt : encSize r < sz := by simp only [encSize] at hsz; omega
-                  have hl_le : encSize l ≤ S := by omega
-                  have hr_le : encSize r ≤ S := by omega
-                  obtain ⟨hbl, hsl⟩ := ih (encSize l) hl_lt l rfl hl_le
-                  obtain ⟨hbr, hsr⟩ := ih (encSize r) hr_lt r rfl hr_le
+                  obtain ⟨hbl, hsl⟩ := ih (encSize l) hl_lt l rfl (by omega)
+                  obtain ⟨hbr, hsr⟩ := ih (encSize r) hr_lt r rfl (by omega)
                   have hsz_sum : encSize (.cons (.cons tag l) r) = encSize tag + encSize l + encSize r + 2 := by
                     simp only [encSize]; omega
                   have htag1 : 1 ≤ encSize tag := encSize_pos tag
+                  have hpos_l := encSize_pos l
+                  have hlK : K ≤ encSize l * K := Nat.le_mul_of_pos_left K (encSize_pos l)
+                  have hmK : (3 + encSize l + encSize r) * K ≤ encSize (.cons (.cons tag l) r) * K :=
+                    Nat.mul_le_mul_right K (by omega)
+                  rw [Nat.add_mul, Nat.add_mul] at hmK
                   have hrec_le : encSize (encBodyBranch (.cons tag (.cons (valTreeRec onN onL encBodyBranch l ctx)
                       (.cons (valTreeRec onN onL encBodyBranch r ctx) ctx)))) ≤
-                      encSize (.cons (.cons tag l) r) * (cL * B ^ kL + 16) := by
+                      encSize (.cons (.cons tag l) r) * K := by
                     have hsz_t : encSize valTrue = 3 := rfl
                     cases tag with
                     | nil =>
                         dsimp only [encBodyBranch, valFst, valSnd, encSize]
-                        have hpos_l := encSize_pos l; nlinarith
+                        rw [show (1 + (1 + 1 + encSize l) + encSize r) * K =
+                            3 * K + encSize l * K + encSize r * K by
+                          rw [show 1 + (1 + 1 + encSize l) + encSize r =
+                            3 + encSize l + encSize r by omega, Nat.add_mul, Nat.add_mul]]
+                        omega
                     | cons _ _ =>
                         dsimp only [encBodyBranch, valFst, valSnd]
                         have happ := encSize_valAppend_le (valTreeRec onN onL encBodyBranch l ctx)
                           (valTreeRec onN onL encBodyBranch r ctx)
-                        simp only [encSize]; nlinarith
-                  refine ⟨⟨hrec_le, hmono _ l rfl (Nat.mul_le_mul_right _ (by omega)) hbl,
-                    hmono _ r rfl (Nat.mul_le_mul_right _ (by omega)) hbr⟩, hrec_le⟩
+                        have h1 : encSize (valTrue.cons (Val.nil.cons
+                            (valAppend (valTreeRec onN onL encBodyBranch l ctx)
+                              (valTreeRec onN onL encBodyBranch r ctx)))) =
+                            6 + encSize (valAppend (valTreeRec onN onL encBodyBranch l ctx)
+                              (valTreeRec onN onL encBodyBranch r ctx)) := by
+                          simp only [encSize, hsz_t]; omega
+                        rw [h1]; omega
+                  refine ⟨⟨hrec_le, km_valTreeBound_mono onN onL encBodyBranch ctx _ l rfl
+                      (Nat.mul_le_mul_right _ (by omega)) hbl,
+                    km_valTreeBound_mono onN onL encBodyBranch ctx _ r rfl
+                      (Nat.mul_le_mul_right _ (by omega)) hbr⟩, hrec_le⟩
     have ht_le : encSize t ≤ B := by dsimp only [B, S, encSize]; omega
     obtain ⟨hb, _⟩ := hgen (encSize t) t rfl (by dsimp only [S, encSize]; omega)
-    have hmul : encSize t * (cL * B ^ kL + 16) ≤ (cL + 16) * B ^ (kL + 1) := by
-      have h1 := Nat.mul_le_mul_right (cL * B ^ kL + 16) ht_le
-      have h2 : B * (cL * B ^ kL + 16) = cL * B ^ (kL + 1) + 16 * B := by rw [Nat.pow_succ]; ring
-      have h3 : B ≤ B ^ (kL + 1) := by
-        rw [Nat.pow_succ]; exact Nat.le_mul_of_pos_left B (Nat.one_le_pow kL B hB1)
-      nlinarith
-    exact hmono _ t rfl hmul hb
+    exact km_valTreeBound_mono onN onL encBodyBranch ctx _ t rfl (km_tree_mul hB1 ht_le) hb
   have hpoly : ∃ cM kM : Nat, 1 ≤ cM ∧ ∀ t ctx : Val,
       valTreeBound onN onL encBodyBranch t ctx (cM * encSize (.cons t ctx) ^ kM) := by
-    refine ⟨(cL + 16) * 3 ^ (kL + 1), kL + 1, by
-      have := Nat.one_le_pow (kL + 1) 3 (by decide); nlinarith, fun t ctx => ?_⟩
+    refine ⟨(cL + 16) * 3 ^ (kL + 1), kL + 1,
+      Nat.mul_pos (by omega) (Nat.one_le_pow _ 3 (by decide)), fun t ctx => ?_⟩
     have hpos := encSize_pos (.cons t ctx)
-    have hle : 2 * encSize (.cons t ctx) + 1 ≤ 3 * encSize (.cons t ctx) := by omega
-    have hp := Nat.pow_le_pow_left hle (kL + 1)
+    have hp := Nat.pow_le_pow_left (by omega : 2 * encSize (.cons t ctx) + 1 ≤ 3 * encSize (.cons t ctx)) (kL + 1)
     rw [Nat.mul_pow] at hp
-    have hmon : ∀ {M₁ M₂ : Nat} (n : Nat) (w : Val), encSize w = n → M₁ ≤ M₂ →
-        valTreeBound onN onL encBodyBranch w ctx M₁ →
-        valTreeBound onN onL encBodyBranch w ctx M₂ := by
-      intro M₁ M₂ n; induction n using Nat.strong_induction_on with
-      | h n ihn =>
-          intro w hwn hle hw
-          cases w with
-          | nil => exact Nat.le_trans hw hle
-          | cons x1 y1 =>
-              cases x1 with
-              | nil => exact Nat.le_trans hw hle
-              | cons tg1 lx1 =>
-                  exact ⟨Nat.le_trans hw.1 hle,
-                    ihn _ (by simp [encSize] at hwn; omega) lx1 rfl hle hw.2.1,
-                    ihn _ (by simp [encSize] at hwn; omega) y1 rfl hle hw.2.2⟩
-    exact hmon _ t rfl (by rw [Nat.mul_assoc]; exact Nat.mul_le_mul_left _ hp) (hbd t ctx)
+    exact km_valTreeBound_mono onN onL encBodyBranch ctx _ t rfl
+      (by rw [Nat.mul_assoc]; exact Nat.mul_le_mul_left _ hp) (hbd t ctx)
   exact vp_tree hN hL hB hpoly vp_snd vp_fst
 
 /-- Serialize `(qs, f)` into `wordToVal (SelfReduciblePSPACE.encodeQBF qs f)`. -/
@@ -1417,7 +1418,8 @@ theorem valExpUnaryPair_word (x : Word) :
         intro k
         dsimp only [wordToVal, valExpUnaryPair.loop]
         rw [valAppend_unary, ih (k + k)]
-        congr 1; rw [List.length_cons, Nat.pow_succ]; ring
+        congr 1; rw [List.length_cons, Nat.pow_succ, ← Nat.two_mul,
+          Nat.mul_comm 2 k, Nat.mul_assoc, Nat.mul_comm 2 (2 ^ t.length)]
   dsimp only [valExpUnaryPair]
   rw [hloop x 1, Nat.one_mul]
   have h1 : 1 ≤ 2 ^ x.length := Nat.one_le_pow x.length 2 (by decide)
@@ -1470,7 +1472,8 @@ theorem valExpUnaryPair_valExpComp : ValExpComp valExpUnaryPair := by
         have hfull := EvalExpr.matchCons (fns := fns)
           (env := [.cons .nil (unaryVal b)]) (idx := 0) (onNil := .nil) rfl hinner
         rw [Nat.zero_add]; refine hfull.mono ?_
-        dsimp only [encEnvLen, encSize, unaryVal]; rw [hszU b]; nlinarith
+        have hsq := km_x_le_x2 (by omega : 1 ≤ b + 1)
+        dsimp only [encEnvLen, encSize, unaryVal]; rw [hszU b]; omega
     | succ a ih =>
         intro b
         have hstep := ih b
@@ -1488,9 +1491,11 @@ theorem valExpUnaryPair_valExpComp : ValExpComp valExpUnaryPair := by
         have hfull := EvalExpr.matchCons (fns := fns)
           (env := [.cons (unaryVal (a + 1)) (unaryVal b)]) (idx := 0) (onNil := .nil) rfl hinner
         refine hfull.mono ?_
+        have hsq : (a + 1 + b + 1) ^ 2 = (a + b + 1) ^ 2 + 2 * (a + b + 1) + 1 := by
+          rw [show a + 1 + b + 1 = (a + b + 1) + 1 by omega, km_sq_succ]
         dsimp only [env0, encEnvLen, encSize]
-        rw [hszU (a + 1), hszU a, hszU b, hszU (a + b), hszU (a + 1 + b)]
-        nlinarith
+        rw [hszU (a + 1), hszU a, hszU b, hszU (a + b), hszU (a + 1 + b), hsq, Nat.mul_add, Nat.mul_add]
+        omega
   have hloop : ∀ (w : Word) (k : Nat), 1 ≤ k →
       EvalExpr fns [.cons (wordToVal w) (unaryVal k)] fn1 (unaryVal (k * 2 ^ w.length))
         (10000 * (w.length + 1) * (w.length + k * 2 ^ w.length + 1) ^ 2) := by
@@ -1505,7 +1510,8 @@ theorem valExpUnaryPair_valExpComp : ValExpComp valExpUnaryPair := by
           (env := [.cons .nil (unaryVal k)]) (idx := 0) (onNil := .nil) rfl hinner
         rw [List.length_nil, Nat.pow_zero, Nat.mul_one]
         refine hfull.mono ?_
-        dsimp only [encEnvLen, encSize, wordToVal]; rw [hszU k]; nlinarith
+        have hsq := km_x_le_x2 (by omega : 1 ≤ 0 + k + 1)
+        dsimp only [encEnvLen, encSize, wordToVal]; rw [hszU k]; simp only [Nat.zero_add, Nat.mul_one] at hsq ⊢; omega
     | cons b t ih =>
         intro k hk
         have hrec := ih (k + k) (by omega)
@@ -1525,28 +1531,27 @@ theorem valExpUnaryPair_valExpComp : ValExpComp valExpUnaryPair := by
         have hfull := EvalExpr.matchCons (fns := fns)
           (env := [.cons (wordToVal (b :: t)) (unaryVal k)]) (idx := 0) (onNil := .nil) rfl hinner
         have hmul_eq : (k + k) * 2 ^ t.length = k * 2 ^ (b :: t).length := by
-          rw [List.length_cons, Nat.pow_succ]; ring
+          rw [List.length_cons, Nat.pow_succ, ← Nat.two_mul, Nat.mul_comm 2 k, Nat.mul_assoc,
+            Nat.mul_comm 2 (2 ^ t.length)]
         rw [hmul_eq] at hfull
         refine hfull.mono ?_
         have hbw := encSize_boolToVal b
         have htw := encSize_wordToVal t
         have hpow : 1 ≤ 2 ^ t.length := Nat.one_le_pow t.length 2 (by decide)
-        have h2k : 2 * k + 1 ≤ t.length + 1 + k * (2 ^ t.length * 2) + 1 := by nlinarith
-        have hadd_sq : (k + k + 1) ^ 2 ≤ (t.length + 1 + k * (2 ^ t.length * 2) + 1) ^ 2 :=
-          Nat.pow_le_pow_left (by omega) 2
-        have hrec_sq : (t.length + (k + k) * 2 ^ t.length + 1) ^ 2 ≤
-            (t.length + 1 + k * (2 ^ t.length * 2) + 1) ^ 2 :=
-          Nat.pow_le_pow_left (by nlinarith) 2
-        have hrec_mul : 10000 * (t.length + 1) * (t.length + (k + k) * 2 ^ t.length + 1) ^ 2 ≤
-            10000 * (t.length + 1) * (t.length + 1 + k * (2 ^ t.length * 2) + 1) ^ 2 :=
-          Nat.mul_le_mul_left _ hrec_sq
+        obtain ⟨U, hU_eq⟩ : ∃ U, U = t.length + 1 + k * (2 ^ t.length * 2) + 1 := ⟨_, rfl⟩
+        have hk_p : 2 * k ≤ k * (2 ^ t.length * 2) := by
+          rw [Nat.mul_comm 2 k]; exact Nat.mul_le_mul_left k (by omega)
+        have hadd_sq : (k + k + 1) ^ 2 ≤ U ^ 2 := Nat.pow_le_pow_left (by omega) 2
+        have hrec_le : t.length + k * (2 ^ t.length * 2) + 1 ≤ U := by omega
+        have hrec_mul := Nat.mul_le_mul_left (10000 * (t.length + 1)) (Nat.pow_le_pow_left hrec_le 2)
+        have hU2 : U ≤ U ^ 2 := km_x_le_x2 (by omega)
+        have hU2_pos : 1 ≤ U ^ 2 := le_trans (by omega) hU2
+        have hstep_eq : 10000 * (t.length + 1 + 1) * U ^ 2 =
+            10000 * (t.length + 1) * U ^ 2 + 10000 * U ^ 2 := by
+          rw [Nat.mul_add 10000, Nat.mul_one, Nat.add_mul]
         dsimp only [env0, encEnvLen, encSize, wordToVal]
-        rw [hszU k, hszU (k + k), hszU (k * 2 ^ (b :: t).length)]
-        simp only [List.length_cons, Nat.pow_succ]
-        have hstep_eq : (t.length + 1 + 1) * (t.length + 1 + k * (2 ^ t.length * 2) + 1) ^ 2 =
-            (t.length + 1) * (t.length + 1 + k * (2 ^ t.length * 2) + 1) ^ 2 +
-            (t.length + 1 + k * (2 ^ t.length * 2) + 1) ^ 2 := by ring
-        nlinarith
+        rw [hszU k, hszU (k + k), hszU (k * 2 ^ (b :: t).length), List.length_cons, Nat.pow_succ 2 t.length]
+        rw [← hU_eq]; omega
   refine ⟨fns, fn0, 400000, 3, by decide, hf0, fun x => ?_⟩
   rw [valExpUnaryPair_word]
   have hl1 := hloop x 1 (by decide)
@@ -1572,15 +1577,21 @@ theorem valExpUnaryPair_valExpComp : ValExpComp valExpUnaryPair := by
   have hpow3 : (2 ^ x.length) ^ 3 = 2 ^ (3 * x.length) := by rw [← Nat.pow_mul, Nat.mul_comm]
   have hcube : (x.length + 1) * (x.length + 2 ^ x.length + 1) ^ 2 ≤ 18 * 2 ^ (3 * x.length) := by
     have hA : x.length + 1 ≤ 2 * 2 ^ x.length := by omega
-    have hB : (x.length + 2 ^ x.length + 1) ^ 2 ≤ 9 * (2 ^ x.length) ^ 2 := by nlinarith
+    have hB : (x.length + 2 ^ x.length + 1) ^ 2 ≤ 9 * (2 ^ x.length) ^ 2 := by
+      rw [show 9 * (2 ^ x.length) ^ 2 = (3 * 2 ^ x.length) ^ 2 by rw [Nat.mul_pow]]
+      exact Nat.pow_le_pow_left (by omega) 2
     have hAB := Nat.mul_le_mul hA hB
-    have hC : 2 * 2 ^ x.length * (9 * (2 ^ x.length) ^ 2) = 18 * (2 ^ x.length) ^ 3 := by ring
+    have hC : 2 * 2 ^ x.length * (9 * (2 ^ x.length) ^ 2) = 18 * (2 ^ x.length) ^ 3 := by
+      rw [Nat.pow_succ _ 2, Nat.mul_assoc 2, Nat.mul_left_comm (2 ^ x.length) 9, ← Nat.mul_assoc 2 9,
+        Nat.mul_comm ((2 ^ x.length) ^ 2) (2 ^ x.length)]
     rw [hC, hpow3] at hAB; exact hAB
   have hpow13 : 2 ^ x.length ≤ 2 ^ (3 * x.length) :=
     Nat.pow_le_pow_right (by decide) (by omega)
+  have hcm := Nat.mul_le_mul_left 10000 hcube
+  rw [← Nat.mul_assoc 10000] at hcm
   dsimp only [encEnvLen, encSize, unaryVal]
   rw [hszU (2 ^ x.length), hszU (2 ^ x.length - 1)]
-  nlinarith
+  omega
 
 end FormulaEncodeAndExp
 
@@ -1705,8 +1716,7 @@ theorem vp_valPrefixVarCount : ValPolyComp valPrefixVarCount := by
                 (by simp only [hS]; omega)
                 (by simp only [hF, encSize]; omega)
     have hacc : encSize acc ≤ S := by dsimp only [S, encSize]; omega
-    have hsub : encSize (valFst acc) ≤ encSize acc ∧ encSize (valSnd acc) ≤ encSize acc := by
-      cases acc with | nil => simp [valFst, valSnd, encSize] | cons _ _ => simp [valFst, valSnd, encSize]; omega
+    have hsub := km_valSub_le acc
     have hsp := valSpineLen_le_encSize xs
     exact hgen xs acc (16 * S + 16) (by omega) (by dsimp only [S, encSize]; omega) (by omega)
       (by dsimp only [S, encSize]; omega)
@@ -2653,8 +2663,7 @@ theorem vp_valFCmpConstLe :
     intro xs acc ctx
     set S := encSize (.cons xs (.cons acc ctx))
     have hS1 : 1 ≤ S := encSize_pos _
-    have hsub : ∀ v : Val, encSize (valFst v) ≤ encSize v ∧ encSize (valSnd v) ≤ encSize v := fun v => by
-      cases v with | nil => simp [valFst, valSnd, encSize] | cons _ _ => simp [valFst, valSnd, encSize]; omega
+    have hsub := km_valSub_le
     have hctx_le : encSize ctx ≤ S := by dsimp only [S, encSize]; omega
     have hCap_le : valSpineLen (valFst ctx) ≤ S :=
       Nat.le_trans (valSpineLen_le_encSize _) (Nat.le_trans (hsub ctx).1 hctx_le)
@@ -2763,8 +2772,7 @@ theorem vp_valFCmpConstLe :
                           (valSnd (valSnd (valSnd ac)))) + 20 * S + 100 ≤
                       K * max 1 (2 * valSpineLen (valFst ac)) := by
                     rw [hmax1] at hP; rw [hmax2]
-                    have : K * (2 * valSpineLen (valFst ac)) = 2 * (K * valSpineLen (valFst ac)) := by ring
-                    omega
+                    rw [Nat.mul_left_comm K 2]; omega
                   have hsndJ := (hsub (valFst (valSnd ac))).2
                   have hKbound : K * max 1 (2 * valSpineLen (valFst ac)) ≤ K * (2 * S + 1) := by
                     rw [hmax2]; exact Nat.mul_le_mul_left K (by omega)
@@ -2774,14 +2782,21 @@ theorem vp_valFCmpConstLe :
                     (by simp only [hF, hS, hsp']; exact hP') hM
     have hacc : encSize acc ≤ S := by dsimp only [S, encSize]; omega
     have h1 := hsub acc; have h2 := hsub (valSnd acc)
-    have hS12 : S ≤ S ^ 2 := by rw [Nat.pow_two]; exact Nat.le_mul_of_pos_right S hS1
-    exact hgen xs acc (21 * S + 100) (256 * S ^ 2 + 256) (by nlinarith) (by omega) (by omega)
-      (by have : 1 ≤ max 1 (valSpineLen (valFst acc)) := Nat.le_max_left _ _; nlinarith) (by nlinarith)
+    have hS3 : 3 ≤ S := by
+      dsimp only [S, encSize]
+      have := encSize_pos xs; have := encSize_pos acc; have := encSize_pos ctx; omega
+    have h3S : 3 * S ≤ S ^ 2 := by rw [Nat.pow_two]; exact Nat.mul_le_mul_right S hS3
+    have hKS : (21 * S + 100) * (2 * S + 1) = 42 * S ^ 2 + 221 * S + 100 := by
+      rw [Nat.add_mul, Nat.mul_add (21 * S), Nat.mul_add 100, Nat.mul_one, Nat.mul_one,
+        Nat.mul_assoc 21 S (2 * S), Nat.mul_left_comm S 2 S, ← Nat.pow_two, ← Nat.mul_assoc 21 2]
+      omega
+    exact hgen xs acc (21 * S + 100) (256 * S ^ 2 + 256) (by omega) (by omega) (by omega)
+      (Nat.le_trans (by omega : encSize (valSnd (valSnd acc)) + 20 * S + 100 ≤ 21 * S + 100)
+        (Nat.le_mul_of_pos_right _ (Nat.le_max_left _ _))) (by omega)
   have hpoly : ∃ cM kM : Nat, 1 ≤ cM ∧ ∀ x ac ct : Val,
       valFoldBound cmpConstStep x ac ct (cM * encSize (.cons x (.cons ac ct)) ^ kM) := by
     refine ⟨512, 2, by decide, fun x ac ct => ?_⟩
-    have hpos := encSize_pos (.cons x (.cons ac ct))
-    have h1 : 1 ≤ encSize (.cons x (.cons ac ct)) ^ 2 := by rw [Nat.pow_two]; nlinarith
+    have h1 : 1 ≤ encSize (.cons x (.cons ac ct)) ^ 2 := Nat.one_le_pow 2 _ (encSize_pos _)
     exact valFoldBound_mono (by omega) (hbd x ac ct)
   exact vp_let (vp_comp vp_valListLen vp_fst)
     (vp_let (vp_map2 vp_valNatAdd (vp_map2 vp_valNatMul (vp_const (natToVal 4)) vp_fst) (vp_const (natToVal 32)))
@@ -2869,26 +2884,14 @@ theorem vp_valFLexLt :
       (vp_map2 vp_valFConj (vp_comp vp_valFNeg hUi) hVi)
       (vp_map2 vp_valFConj (vp_map2 vp_valFIff hUi hVi) vp_p2)
     exact valPolyComp_congr (fun _ => rfl) h0
-  obtain ⟨cU, kU, hcU, hszU⟩ := valPolyComp_size_le
-    (vp_map2 vp_valFVarSafe (vp_fstOf vp_snd) (vp_map2 vp_valNatAdd (vp_sndOf vp_snd) vp_fst))
-  obtain ⟨cV, kV, hcV, hszV⟩ := valPolyComp_size_le (vp_map2 vp_valFVarSafe (vp_fstOf vp_snd) vp_fst)
-  exact vp_fold_add hstep (64 * (cU + cV + 4)) (max kU kV + 1)
+  exact vp_fold_add hstep 180 1
     (fun h ac ct => by
       set M := encSize h + encSize ct
       have hM1 : 1 ≤ M := by have := encSize_pos h; dsimp only [M]; omega
-      have harg : encSize (.cons h ct) ≤ 2 * M := by dsimp only [M, encSize]; omega
-      have h1 : encSize (valFVarSafe (valFst ct) (valNatAdd (.cons (valSnd ct) h))) ≤ cU * (2 * M) ^ kU :=
-        Nat.le_trans (hszU (.cons h ct)) (Nat.mul_le_mul_left cU (Nat.pow_le_pow_left harg kU))
-      have h2 : encSize (valFVarSafe (valFst ct) h) ≤ cV * (2 * M) ^ kV :=
-        Nat.le_trans (hszV (.cons h ct)) (Nat.mul_le_mul_left cV (Nat.pow_le_pow_left harg kV))
-      have hpowU : (2 * M) ^ kU ≤ 2 ^ kU * M ^ (max kU kV + 1) := by
-        rw [Nat.mul_pow]; exact Nat.mul_le_mul_left _ (Nat.pow_le_pow_right hM1 (by omega))
-      -- Simpler bound directly via encSize_of_valIsBits on valNatAdd!
       have hadd := valNatAdd_bits_and_len (valSnd ct) h
       have hadd_sz := encSize_of_valIsBits hadd.1
       have hsp1 := valSpineLen_le_encSize (valSnd ct); have hsp2 := valSpineLen_le_encSize h
-      have hsub : encSize (valSnd ct) ≤ encSize ct := by
-        cases ct with | nil => exact Nat.le_refl _ | cons _ _ => simp [valSnd, encSize]
+      have hsub : encSize (valSnd ct) ≤ encSize ct := (km_valSub_le ct).2
       have hui : encSize (valFVarSafe (valFst ct) (valNatAdd (.cons (valSnd ct) h))) ≤ 4 * M + 16 := by
         dsimp only [valFVarSafe]; cases valNatLt _ <;> simp only [encSize] <;> omega
       have hvi : encSize (valFVarSafe (valFst ct) h) ≤ M + 4 := by
@@ -2899,15 +2902,7 @@ theorem vp_valFLexLt :
             (valFVarSafe (valFst ct) h)) ac)) ≤
           encSize ac + 20 * M + 160 := by
         dsimp only [valFDisj, valFConj, valFNeg, valFIff, valFImpl, encSize, valTrue, boolToVal]; omega
-      have hMp : M ≤ M ^ (max kU kV + 1) := by
-        rw [Nat.pow_succ]; exact Nat.le_mul_of_pos_left M (Nat.one_le_pow _ M hM1)
-      have hM1p : 1 ≤ M ^ (max kU kV + 1) := Nat.one_le_pow _ M hM1
-      change encSize (valFDisj (valFConj (valFNeg (valFVarSafe (valFst ct) (valNatAdd (.cons (valSnd ct) h))))
-            (valFVarSafe (valFst ct) h))
-          (valFConj (valFIff (valFVarSafe (valFst ct) (valNatAdd (.cons (valSnd ct) h)))
-            (valFVarSafe (valFst ct) h)) ac)) ≤
-          encSize ac + 64 * (cU + cV + 4) * M ^ (max kU kV + 1)
-      nlinarith)
+      simp only [Nat.pow_one]; refine le_trans hsz_step ?_; omega)
     (vp_comp vp_valRev (vp_valRangeMap vp_fst vp_t2 (vp_const .nil)))
     (vp_const .nil) (vp_pair vp_fst vp_p2)
 
@@ -2944,24 +2939,10 @@ theorem vp_valMapFormulaVars {mapFn f ctx : Val → Val}
   have hL : ValPolyComp onL := vp_pair (vp_const .nil) hmap
   have hB : ValPolyComp onB := vp_pair (vp_pair vp_fst vp_p2) vp_p3
   obtain ⟨cL, kL, hcL, hszL⟩ := valPolyComp_size_le hL
-  have hmono : ∀ {M₁ M₂ : Nat} (ctx0 : Val) (n : Nat) (w : Val), encSize w = n → M₁ ≤ M₂ →
-      valTreeBound onN onL onB w ctx0 M₁ → valTreeBound onN onL onB w ctx0 M₂ := by
-    intro M₁ M₂ ctx0 n; induction n using Nat.strong_induction_on with
-    | h n ihn =>
-        intro w hwn hle hw
-        cases w with
-        | nil => exact Nat.le_trans hw hle
-        | cons x y =>
-            cases x with
-            | nil => exact Nat.le_trans hw hle
-            | cons tg l =>
-                exact ⟨Nat.le_trans hw.1 hle,
-                  ihn _ (by simp [encSize] at hwn; omega) l rfl hle hw.2.1,
-                  ihn _ (by simp [encSize] at hwn; omega) y rfl hle hw.2.2⟩
   have hpoly : ∃ cM kM : Nat, 1 ≤ cM ∧ ∀ t ctx0 : Val,
       valTreeBound onN onL onB t ctx0 (cM * encSize (.cons t ctx0) ^ kM) := by
-    refine ⟨(cL + 8) * 3 ^ (kL + 1), kL + 1, by
-      have := Nat.one_le_pow (kL + 1) 3 (by decide); nlinarith, fun t ctx0 => ?_⟩
+    refine ⟨(cL + 8) * 3 ^ (kL + 1), kL + 1,
+      Nat.mul_pos (by omega) (Nat.one_le_pow _ 3 (by decide)), fun t ctx0 => ?_⟩
     set S := encSize (.cons t ctx0)
     set B := 2 * S + 1
     have hS1 : 1 ≤ S := encSize_pos _; have hB1 : 1 ≤ B := by dsimp only [B]; omega
@@ -2986,9 +2967,8 @@ theorem vp_valMapFormulaVars {mapFn f ctx : Val → Val}
                     dsimp only [encSize, B]; omega
                   have h1 := Nat.le_trans (hszL (.cons r ctx0)) (Nat.mul_le_mul_left cL (Nat.pow_le_pow_left harg kL))
                   have hge : 1 ≤ encSize (.cons .nil r) := encSize_pos _
-                  have h2 : encSize (onL (.cons r ctx0)) ≤ encSize (.cons .nil r) * K := by
-                    have : encSize (onL (.cons r ctx0)) ≤ K := by dsimp only [K]; omega
-                    nlinarith
+                  have h2 : encSize (onL (.cons r ctx0)) ≤ encSize (.cons .nil r) * K :=
+                    le_trans (le_trans h1 (Nat.le_add_right _ 4)) (Nat.le_mul_of_pos_left _ hge)
                   exact ⟨h2, h2⟩
               | cons tag l =>
                   have hl_lt : encSize l < sz := by simp only [encSize] at hsz; omega
@@ -2998,24 +2978,27 @@ theorem vp_valMapFormulaVars {mapFn f ctx : Val → Val}
                   have hsum : encSize (.cons (.cons tag l) r) = encSize tag + encSize l + encSize r + 2 := by
                     simp only [encSize]; omega
                   have htag1 : 1 ≤ encSize tag := encSize_pos tag
+                  have hmK : (encSize tag + 2) * K + encSize l * K + encSize r * K ≤
+                      encSize (.cons (.cons tag l) r) * K := by
+                    rw [← Nat.add_mul, ← Nat.add_mul]; exact Nat.mul_le_mul_right K (by omega)
+                  have htagK : encSize tag + 2 ≤ (encSize tag + 2) * K := Nat.le_mul_of_pos_right _ (by omega)
                   have hrec : encSize (onB (.cons tag (.cons (valTreeRec onN onL onB l ctx0)
                       (.cons (valTreeRec onN onL onB r ctx0) ctx0)))) ≤
                       encSize (.cons (.cons tag l) r) * K := by
                     change 1 + (1 + encSize tag + encSize (valTreeRec onN onL onB l ctx0)) +
                       encSize (valTreeRec onN onL onB r ctx0) ≤ _
-                    rw [hsum]; nlinarith
-                  refine ⟨⟨hrec, hmono ctx0 _ l rfl (Nat.mul_le_mul_right _ (by omega)) hbl,
-                    hmono ctx0 _ r rfl (Nat.mul_le_mul_right _ (by omega)) hbr⟩, hrec⟩
+                    omega
+                  refine ⟨⟨hrec, km_valTreeBound_mono onN onL onB ctx0 _ l rfl
+                      (Nat.mul_le_mul_right _ (by omega)) hbl,
+                    km_valTreeBound_mono onN onL onB ctx0 _ r rfl
+                      (Nat.mul_le_mul_right _ (by omega)) hbr⟩, hrec⟩
     obtain ⟨hb, _⟩ := hgen (encSize t) t rfl (by dsimp only [S, encSize]; omega)
+    have htB : encSize t ≤ B := by dsimp only [B, S, encSize]; omega
+    have h4 : B ^ (kL + 1) ≤ 3 ^ (kL + 1) * S ^ (kL + 1) := by
+      rw [← Nat.mul_pow]; exact Nat.pow_le_pow_left (by dsimp only [B]; omega) (kL + 1)
     have hmul : encSize t * K ≤ (cL + 8) * 3 ^ (kL + 1) * S ^ (kL + 1) := by
-      have htB : encSize t ≤ B := by dsimp only [B, S, encSize]; omega
-      have h1 := Nat.mul_le_mul_right K htB
-      have h2 : B * K = cL * B ^ (kL + 1) + 4 * B := by dsimp only [K]; rw [Nat.pow_succ]; ring
-      have h3 : B ≤ B ^ (kL + 1) := by rw [Nat.pow_succ]; exact Nat.le_mul_of_pos_left B (Nat.one_le_pow kL B hB1)
-      have h4 : B ^ (kL + 1) ≤ 3 ^ (kL + 1) * S ^ (kL + 1) := by
-        rw [← Nat.mul_pow]; exact Nat.pow_le_pow_left (by dsimp only [B]; omega) (kL + 1)
-      nlinarith
-    exact hmono ctx0 _ t rfl hmul hb
+      rw [Nat.mul_assoc]; exact le_trans (km_tree_mul hB1 htB) (Nat.mul_le_mul (by omega) h4)
+    exact km_valTreeBound_mono onN onL onB ctx0 _ t rfl hmul hb
   exact vp_tree (vp_const .nil) hL hB hpoly hf hctx
 
 end KannanQBFComp
