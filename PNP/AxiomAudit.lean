@@ -261,6 +261,9 @@ import PNP.HeytingFPBinaryBridge
 import PNP.HeytingFPBinaryBridgeCore
 import PNP.HeytingKleeneSlash
 import PNP.HeytingRefutationLattice
+import PNP.IdealProofSystemAndValiant
+import PNP.IdealProofSystemCore
+import PNP.IdealProofSystemSimulations
 import PNP.ImpagliazzoHardcoreCore
 import PNP.Incompleteness
 import PNP.IndexedBoolReader
@@ -278,6 +281,7 @@ import PNP.IndexedBoolReaderPhysical
 import PNP.IndexedBoolReaderPosition
 import PNP.IndexedBoolReaderRestore
 import PNP.IndexedBoolReaderRestoreConfinement
+import PNP.JerrumSnirMonotoneSeparations
 import PNP.KPTStudentTeacherAndT12PLS
 import PNP.KPTStudentTeacherCore
 import PNP.KannanTheorem
@@ -292,6 +296,7 @@ import PNP.MachineAlgebrizationCore
 import PNP.MinskyPartrec
 import PNP.ModularBoundedArithCore
 import PNP.ModularBoundedArithSeparations
+import PNP.MonotoneAlgebraicCore
 import PNP.MonotoneKWAndRazborovBarrier
 import PNP.MovingPacketActions
 import PNP.MovingPacketBlocks

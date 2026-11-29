@@ -260,6 +260,9 @@ PNP.HeytingFPBinaryBridge
 PNP.HeytingFPBinaryBridgeCore
 PNP.HeytingKleeneSlash
 PNP.HeytingRefutationLattice
+PNP.IdealProofSystemAndValiant
+PNP.IdealProofSystemCore
+PNP.IdealProofSystemSimulations
 PNP.ImpagliazzoHardcoreCore
 PNP.Incompleteness
 PNP.IndexedBoolReader
@@ -277,6 +280,7 @@ PNP.IndexedBoolReaderPhysical
 PNP.IndexedBoolReaderPosition
 PNP.IndexedBoolReaderRestore
 PNP.IndexedBoolReaderRestoreConfinement
+PNP.JerrumSnirMonotoneSeparations
 PNP.KPTStudentTeacherAndT12PLS
 PNP.KPTStudentTeacherCore
 PNP.KannanTheorem
@@ -291,6 +295,7 @@ PNP.MachineAlgebrizationCore
 PNP.MinskyPartrec
 PNP.ModularBoundedArithCore
 PNP.ModularBoundedArithSeparations
+PNP.MonotoneAlgebraicCore
 PNP.MonotoneKWAndRazborovBarrier
 PNP.MovingPacketActions
 PNP.MovingPacketBlocks

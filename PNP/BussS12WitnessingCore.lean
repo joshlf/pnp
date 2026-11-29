@@ -40,9 +40,6 @@ circuit-lower-bound refuter extraction live in the companion module `PNP.BussS12
   normal-form presentation of the calculus.
 -/
 
-set_option linter.unusedSimpArgs false
-set_option linter.unusedSectionVars false
-
 namespace PNP.BussS12Witnessing
 
 open PNP.PV1BoundedArithmetic
@@ -136,6 +133,49 @@ def onePV1 (k : Nat) : PV1Func false k :=
 @[simp] theorem evalPV1Pure_onePV1 {k : Nat} (xs : Fin k → Nat) :
     evalPV1Pure (onePV1 k) xs = 1 := rfl
 
+private theorem bitLen_half_lt (m : Nat) : (m + 1) / 2 < m + 1 :=
+  Nat.div_lt_self (Nat.succ_pos m) (Nat.le_refl 2)
+
+private theorem bitLen_half_le (m : Nat) : bitLen ((m + 1) / 2) ≤ bitLen (m + 1) := by
+  rw [bitLen_pos (Nat.succ_ne_zero m)]; exact Nat.le_succ _
+
+private theorem evalPV1Pure_boolIte (b : Bool) (t e : Nat) :
+    (if (if b then 1 else 0) = 0 then e else t) = if b then t else e := by
+  cases b <;> rfl
+
+private theorem evalPV1Pure_boolIte_prop (P : Prop) [Decidable P] (t e : Nat) :
+    (if (if P then 1 else 0) = 0 then e else t) = if P then t else e := by
+  by_cases h : P <;> simp [h]
+
+private theorem if_decide_eq (a b : Nat) :
+    (if a = b then 1 else 0) = if decide (a = b) then 1 else 0 := by
+  by_cases h : a = b <;> simp [h]
+
+private theorem if_decide_le (a b : Nat) :
+    (if a ≤ b then 1 else 0) = if decide (a ≤ b) then 1 else 0 := by
+  by_cases h : a ≤ b <;> simp [h]
+
+private theorem ite_true_val {α : Type} {P : Prop} [Decidable P] (h : P) (a b : α) :
+    (if P then a else b) = a := by simp [h]
+
+private theorem ite_false_val {α : Type} {P : Prop} [Decidable P] (h : ¬P) (a b : α) :
+    (if P then a else b) = b := by simp [h]
+
+private theorem le_bitLen_half_of_not_le {m k : Nat} (h : ¬ bitLen (m + 1) ≤ k) :
+    k ≤ bitLen ((m + 1) / 2) :=
+  Nat.le_of_lt_succ (Nat.lt_of_lt_of_le (Nat.lt_of_not_ge h) (Nat.le_of_eq (bitLen_pos (Nat.succ_ne_zero m))))
+
+private theorem succ_div2_even {m : Nat} (h : (m + 1) % 2 = 0) : 2 * ((m + 1) / 2) = m + 1 :=
+  Nat.mul_div_cancel' (Nat.dvd_of_mod_eq_zero h)
+
+private theorem succ_div2_odd {m : Nat} (h : (m + 1) % 2 ≠ 0) :
+    (m + 1) % 2 = 1 ∧ 2 * ((m + 1) / 2) + 1 = m + 1 := by
+  have hm := Nat.mod_lt (m + 1) Nat.zero_lt_two
+  have h1 : (m + 1) % 2 = 1 := Nat.le_antisymm (Nat.le_of_lt_succ hm) (Nat.pos_of_ne_zero h)
+  have hdm := Nat.div_add_mod (m + 1) 2
+  rw [h1] at hdm
+  exact ⟨h1, hdm⟩
+
 /-- Unary binary-successor function `x ↦ x + 1` in Cobham `PV₁` via `lrn`. -/
 def succFunc : PV1Func false 1 :=
   .lrn (onePV1 0)
@@ -156,20 +196,22 @@ theorem evalPV1Pure_succFunc (xs : Fin 1 → Nat) :
         cases x with
         | zero => rw [evalLRN]
         | succ m =>
-            have hih := ih ((m + 1) / 2) (by omega)
+            have hih := ih ((m + 1) / 2) (bitLen_half_lt m)
             rw [evalLRN]
             change Nat.min
               (if (m + 1) % 2 = 0 then 2 * ((m + 1) / 2) + 1
                else 2 * evalLRN 1 (fun cur _ => 2 * (cur / 2) + 1)
                  (fun _ prev => 2 * prev) (fun cur => 2 * cur + 1) ((m + 1) / 2))
               (2 * (m + 1) + 1) = m + 1 + 1
-            rcases Decidable.em ((m + 1) % 2 = 0) with hmod | hmod
-            · simp only [hmod, ↓reduceIte]
-              have : 2 * ((m + 1) / 2) + 1 = m + 1 + 1 := by omega
-              rw [this]; exact Nat.min_eq_left (by omega)
-            · simp only [hmod, ↓reduceIte, hih]
-              have : 2 * ((m + 1) / 2 + 1) = m + 1 + 1 := by omega
-              rw [this]; exact Nat.min_eq_left (by omega)
+            have hle : m + 1 + 1 ≤ 2 * (m + 1) + 1 :=
+              Nat.succ_le_succ (Nat.le_mul_of_pos_left _ Nat.zero_lt_two)
+            by_cases hmod : (m + 1) % 2 = 0
+            · rw [ite_true_val hmod, succ_div2_even hmod]; exact Nat.min_eq_left hle
+            · have hodd : 2 * ((m + 1) / 2 + 1) = m + 1 + 1 := by
+                rw [Nat.mul_add, Nat.mul_one, show (2 : Nat) = 1 + 1 from rfl, ← Nat.add_assoc,
+                  (succ_div2_odd hmod).2]
+              rw [ite_false_val hmod, hih, hodd]
+              exact Nat.min_eq_left hle
   exact hgen (xs 0)
 
 /-- Every natural number satisfies `bitLen x ≤ x`. -/
@@ -179,10 +221,9 @@ theorem bitLen_le_self (x : Nat) : bitLen x ≤ x := by
       cases x with
       | zero => rw [bitLen_zero]
       | succ m =>
-          have hpos : bitLen (m + 1) = bitLen ((m + 1) / 2) + 1 :=
-            bitLen_pos (Nat.succ_ne_zero m)
-          have hsub := ih ((m + 1) / 2) (by omega)
-          omega
+          rw [bitLen_pos (Nat.succ_ne_zero m)]
+          exact Nat.succ_le_succ
+            (Nat.le_trans (ih ((m + 1) / 2) (bitLen_half_lt m)) (Nat.le_of_lt_succ (bitLen_half_lt m)))
 
 /-- Unary binary bit-length function `x ↦ |x|` in Cobham `PV₁` via `lrn`. -/
 def bitLenFunc : PV1Func false 1 :=
@@ -209,12 +250,10 @@ theorem evalPV1Pure_bitLenFunc (xs : Fin 1 → Nat) :
         cases x with
         | zero => rw [evalLRN, bitLen_zero]
         | succ m =>
-            have hih := ih ((m + 1) / 2) (by omega)
+            have hih := ih ((m + 1) / 2) (bitLen_half_lt m)
             have hpos : bitLen (m + 1) = bitLen ((m + 1) / 2) + 1 :=
               bitLen_pos (Nat.succ_ne_zero m)
-            rw [evalLRN]
-            simp only [ite_self, hih]
-            rw [← hpos]
+            rw [evalLRN, ite_self, hih, ← hpos]
             exact Nat.min_eq_left (bitLen_le_self (m + 1))
   exact hgen (xs 0)
 
@@ -254,15 +293,15 @@ private theorem concat_bound_le (cur hi : Nat) :
     have h1 : (hi + 1) * 2 ^ bitLen cur ≤ 2 ^ bitLen hi * 2 ^ bitLen cur :=
       Nat.mul_le_mul_right _ hhi
     rw [Nat.add_mul, Nat.one_mul] at h1
-    omega
+    exact Nat.lt_of_lt_of_le (Nat.add_lt_add_left hcur _) h1
   have hexp : bitLen hi + bitLen cur ≤ (bitLen hi + 1) * (bitLen cur + 1) := by
     rw [Nat.add_mul, Nat.mul_add, Nat.mul_one, Nat.one_mul]
-    omega
+    exact Nat.le_trans (Nat.add_le_add_right (Nat.le_add_left _ _) _) (Nat.le_add_right _ 1)
   have hpow : 2 ^ (bitLen hi + bitLen cur) ≤ smash (2 * hi + 1) (2 * cur + 1) := by
     unfold smash
     rw [bitLen_s1, bitLen_s1]
     exact Nat.pow_le_pow_right (Nat.le_succ 1) hexp
-  omega
+  exact Nat.le_trans (Nat.le_of_lt hlt) hpow
 
 /-- `concatBitsFunc` computes `xs 1 * 2 ^ bitLen (xs 0) + xs 0`. -/
 theorem evalPV1Pure_concatBitsFunc (xs : Fin 2 → Nat) :
@@ -287,25 +326,19 @@ theorem evalPV1Pure_concatBitsFunc (xs : Fin 2 → Nat) :
         cases lo with
         | zero => rw [evalLRN, bitLen_zero, Nat.pow_zero, Nat.mul_one, Nat.add_zero]
         | succ m =>
-            have hih := ih ((m + 1) / 2) (by omega)
+            have hih := ih ((m + 1) / 2) (bitLen_half_lt m)
             rw [evalLRN]
             have hbit : bitLen (m + 1) = bitLen ((m + 1) / 2) + 1 := bitLen_pos (Nat.succ_ne_zero m)
-            have hpow : 2 ^ bitLen (m + 1) = 2 ^ bitLen ((m + 1) / 2) * 2 := by rw [hbit, Nat.pow_succ]
-            rcases Decidable.em ((m + 1) % 2 = 0) with hmod | hmod
-            · simp only [hmod, ↓reduceIte, hih]
-              have heq : 2 * (xs 1 * 2 ^ bitLen ((m + 1) / 2) + (m + 1) / 2) =
-                  xs 1 * 2 ^ bitLen (m + 1) + (m + 1) := by
-                rw [hpow, Nat.mul_add, ← Nat.mul_assoc, Nat.mul_comm 2 (xs 1), Nat.mul_assoc,
-                  Nat.mul_comm 2 (2 ^ bitLen ((m + 1) / 2))]
-                omega
-              rw [heq]; exact Nat.min_eq_left (concat_bound_le (m + 1) (xs 1))
-            · simp only [hmod, ↓reduceIte, hih]
-              have heq : 2 * (xs 1 * 2 ^ bitLen ((m + 1) / 2) + (m + 1) / 2) + 1 =
-                  xs 1 * 2 ^ bitLen (m + 1) + (m + 1) := by
-                rw [hpow, Nat.mul_add, ← Nat.mul_assoc, Nat.mul_comm 2 (xs 1), Nat.mul_assoc,
-                  Nat.mul_comm 2 (2 ^ bitLen ((m + 1) / 2))]
-                omega
-              rw [heq]; exact Nat.min_eq_left (concat_bound_le (m + 1) (xs 1))
+            have hpow : 2 ^ bitLen (m + 1) = 2 * 2 ^ bitLen ((m + 1) / 2) := by
+              rw [hbit, Nat.pow_succ, Nat.mul_comm]
+            have hmul : 2 * (xs 1 * 2 ^ bitLen ((m + 1) / 2) + (m + 1) / 2) =
+                xs 1 * 2 ^ bitLen (m + 1) + 2 * ((m + 1) / 2) := by
+              rw [Nat.mul_add, hpow, Nat.mul_left_comm (xs 1) 2]
+            by_cases hmod : (m + 1) % 2 = 0
+            · rw [ite_true_val hmod, hih, hmul, succ_div2_even hmod]
+              exact Nat.min_eq_left (concat_bound_le (m + 1) (xs 1))
+            · rw [ite_false_val hmod, hih, hmul, Nat.add_assoc, (succ_div2_odd hmod).2]
+              exact Nat.min_eq_left (concat_bound_le (m + 1) (xs 1))
   exact hgen (xs 0)
 
 /-- Bounded left-shift `(m, x, k) ↦ x * 2 ^ (min k |m|)` in Cobham `PV₁`. -/
@@ -332,9 +365,7 @@ theorem evalPV1Pure_shlBoundedFunc (xs : Fin 3 → Nat) :
     rw [evalPV1Pure_comp, evalPV1Pure_cond]
     simp only [vec3_zero, vec3_one, vec3_two, evalPV1Pure_comp, evalPV1Pure_leB, vec2_zero,
       vec2_one, evalPV1Pure_bitLenFunc, evalPV1Pure_s0, evalPV1Pure_proj]
-    change (if (if bitLen c ≤ xs 2 then 1 else 0) = 0 then p else 2 * p) =
-      if bitLen c ≤ xs 2 then 2 * p else p
-    rcases Decidable.em (bitLen c ≤ xs 2) with h | h <;> simp [h]
+    exact evalPV1Pure_boolIte_prop (bitLen c ≤ xs 2) (2 * p) p
   have hbd : (fun c => evalPV1Pure
       (.comp .smash (vec2 (.comp .s1 (fun _ => .proj 1)) (.comp .s1 (fun _ => .proj 0))))
       (consEnv c (tailEnv xs))) = (fun c => smash (2 * xs 1 + 1) (2 * c + 1)) := rfl
@@ -352,35 +383,28 @@ theorem evalPV1Pure_shlBoundedFunc (xs : Fin 3 → Nat) :
         | zero =>
             rw [evalLRN, bitLen_zero, Nat.min_eq_right (Nat.zero_le _), Nat.pow_zero, Nat.mul_one]
         | succ m =>
-            have hih := ih ((m + 1) / 2) (by omega)
-            rw [evalLRN]
-            simp only [ite_self, hih]
+            have hih := ih ((m + 1) / 2) (bitLen_half_lt m)
+            rw [evalLRN, ite_self, hih]
             have hbit : bitLen (m + 1) = bitLen ((m + 1) / 2) + 1 := bitLen_pos (Nat.succ_ne_zero m)
             have hbd_le : ∀ e : Nat, e ≤ bitLen (m + 1) →
-                xs 1 * 2 ^ e ≤ smash (2 * xs 1 + 1) (2 * (m + 1) + 1) := fun e he => by
-              have hle : xs 1 * 2 ^ e ≤ xs 1 * 2 ^ bitLen (m + 1) :=
-                Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (Nat.le_succ 1) he)
-              have hc := concat_bound_le (m + 1) (xs 1)
-              omega
-            rcases Decidable.em (bitLen (m + 1) ≤ xs 2) with hle | hle
-            · simp only [hle, ↓reduceIte]
-              have hmin1 : min (xs 2) (bitLen ((m + 1) / 2)) = bitLen ((m + 1) / 2) :=
-                Nat.min_eq_right (by omega)
-              have hmin2 : min (xs 2) (bitLen (m + 1)) = bitLen (m + 1) :=
-                Nat.min_eq_right hle
-              rw [hmin1, hmin2, hbit, Nat.pow_succ]
-              have heq : 2 * (xs 1 * 2 ^ bitLen ((m + 1) / 2)) = xs 1 * (2 ^ bitLen ((m + 1) / 2) * 2) := by
-                rw [← Nat.mul_assoc, Nat.mul_comm 2 (xs 1), Nat.mul_assoc,
-                  Nat.mul_comm 2 (2 ^ bitLen ((m + 1) / 2))]
-              rw [heq]
+                xs 1 * 2 ^ e ≤ smash (2 * xs 1 + 1) (2 * (m + 1) + 1) := fun e he =>
+              Nat.le_trans
+                (Nat.le_trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (Nat.le_succ 1) he))
+                  (Nat.le_add_right _ (m + 1)))
+                (concat_bound_le (m + 1) (xs 1))
+            by_cases hle : bitLen (m + 1) ≤ xs 2
+            · rw [ite_true_val hle,
+                Nat.min_eq_right (Nat.le_trans (bitLen_half_le m) hle),
+                Nat.min_eq_right hle, hbit, Nat.pow_succ, ← Nat.mul_assoc,
+                Nat.mul_comm 2 (xs 1), Nat.mul_assoc, Nat.mul_comm 2 (2 ^ bitLen ((m + 1) / 2))]
               exact Nat.min_eq_left (by
                 have h := hbd_le (bitLen (m + 1)) (Nat.le_refl _)
-                rwa [hbit, Nat.pow_succ] at h)
-            · simp only [hle, ↓reduceIte]
-              have hmin : min (xs 2) (bitLen ((m + 1) / 2)) = min (xs 2) (bitLen (m + 1)) := by
-                rw [Nat.min_eq_left (by omega), Nat.min_eq_left (by omega)]
-              rw [hmin]
-              exact Nat.min_eq_left (hbd_le _ (Nat.min_le_right _ _))
+                rw [hbit, Nat.pow_succ] at h
+                rwa [Nat.mul_comm 2 (xs 1)] at h)
+            · have hlt := le_bitLen_half_of_not_le hle
+              rw [ite_false_val hle, Nat.min_eq_left hlt,
+                Nat.min_eq_left (Nat.le_trans hlt (bitLen_half_le m))]
+              exact Nat.min_eq_left (hbd_le _ (Nat.le_of_lt (Nat.lt_of_not_ge hle)))
   exact hgen (xs 0)
 
 /-- Bounded right-shift `(m, x, k) ↦ x / 2 ^ (min k |m|)` in Cobham `PV₁`. -/
@@ -407,9 +431,7 @@ theorem evalPV1Pure_shrBoundedFunc (xs : Fin 3 → Nat) :
     rw [evalPV1Pure_comp, evalPV1Pure_cond]
     simp only [vec3_zero, vec3_one, vec3_two, evalPV1Pure_comp, evalPV1Pure_leB, vec2_zero,
       vec2_one, evalPV1Pure_bitLenFunc, evalPV1Pure_half, evalPV1Pure_proj]
-    change (if (if bitLen c ≤ xs 2 then 1 else 0) = 0 then p else p / 2) =
-      if bitLen c ≤ xs 2 then p / 2 else p
-    rcases Decidable.em (bitLen c ≤ xs 2) with h | h <;> simp [h]
+    exact evalPV1Pure_boolIte_prop (bitLen c ≤ xs 2) (p / 2) p
   rw [hbase, hstep, hbd]
   have hgen : ∀ cur : Nat,
       evalLRN (xs 1)
@@ -424,41 +446,36 @@ theorem evalPV1Pure_shrBoundedFunc (xs : Fin 3 → Nat) :
         | zero =>
             rw [evalLRN, bitLen_zero, Nat.min_eq_right (Nat.zero_le _), Nat.pow_zero, Nat.div_one]
         | succ m =>
-            have hih := ih ((m + 1) / 2) (by omega)
-            rw [evalLRN]
-            simp only [ite_self, hih]
+            have hih := ih ((m + 1) / 2) (bitLen_half_lt m)
+            rw [evalLRN, ite_self, hih]
             have hbit : bitLen (m + 1) = bitLen ((m + 1) / 2) + 1 := bitLen_pos (Nat.succ_ne_zero m)
-            rcases Decidable.em (bitLen (m + 1) ≤ xs 2) with hle | hle
-            · simp only [hle, ↓reduceIte]
-              have hmin1 : min (xs 2) (bitLen ((m + 1) / 2)) = bitLen ((m + 1) / 2) :=
-                Nat.min_eq_right (by omega)
-              have hmin2 : min (xs 2) (bitLen (m + 1)) = bitLen (m + 1) :=
-                Nat.min_eq_right hle
-              rw [hmin1, hmin2, hbit, Nat.pow_succ, Nat.div_div_eq_div_mul]
+            by_cases hle : bitLen (m + 1) ≤ xs 2
+            · rw [ite_true_val hle,
+                Nat.min_eq_right (Nat.le_trans (bitLen_half_le m) hle),
+                Nat.min_eq_right hle, hbit, Nat.pow_succ, Nat.div_div_eq_div_mul]
               exact Nat.min_eq_left (Nat.div_le_self _ _)
-            · simp only [hle, ↓reduceIte]
-              have hmin : min (xs 2) (bitLen ((m + 1) / 2)) = min (xs 2) (bitLen (m + 1)) := by
-                rw [Nat.min_eq_left (by omega), Nat.min_eq_left (by omega)]
-              rw [hmin]
+            · have hlt := le_bitLen_half_of_not_le hle
+              rw [ite_false_val hle, Nat.min_eq_left hlt,
+                Nat.min_eq_left (Nat.le_trans hlt (bitLen_half_le m))]
               exact Nat.min_eq_left (Nat.div_le_self _ _)
   exact hgen (xs 0)
 
 /-- Division by `2 ^ k` drops bit-length by `k` (clamped at `0`). -/
 theorem bitLen_div_two_pow (x k : Nat) : bitLen (x / 2 ^ k) = bitLen x - k := by
   induction k with
-  | zero => simp
+  | zero => rw [Nat.pow_zero, Nat.div_one, Nat.sub_zero]
   | succ k ih =>
-      rw [Nat.pow_succ, ← Nat.div_div_eq_div_mul, bitLen_div_two, ih]
-      omega
+      rw [Nat.pow_succ, ← Nat.div_div_eq_div_mul, bitLen_div_two, ih, Nat.sub_sub]
 
 /-- Shifting `x` right by `min k |x|` equals `x / 2 ^ k`. -/
 theorem div_two_pow_min_bitLen (x k : Nat) :
     x / 2 ^ (min k (bitLen x)) = x / 2 ^ k := by
-  rcases Decidable.em (k ≤ bitLen x) with h | h
+  by_cases h : k ≤ bitLen x
   · rw [Nat.min_eq_left h]
-  · rw [Nat.min_eq_right (by omega)]
+  · have hle : bitLen x ≤ k := Nat.le_of_lt (Nat.lt_of_not_ge h)
+    rw [Nat.min_eq_right hle]
     have h1 : x < 2 ^ bitLen x := lt_two_pow_bitLen x
-    have h2 : x < 2 ^ k := Nat.lt_of_lt_of_le h1 (Nat.pow_le_pow_right (Nat.le_succ 1) (by omega))
+    have h2 : x < 2 ^ k := Nat.lt_of_lt_of_le h1 (Nat.pow_le_pow_right (Nat.le_succ 1) hle)
     rw [Nat.div_eq_of_lt h1, Nat.div_eq_of_lt h2]
 
 /-- Binary right-shift `(x, k) ↦ x / 2 ^ k` in Cobham `PV₁`. -/
@@ -500,9 +517,7 @@ private theorem evalPV1Pure_modPow2Aux (x qLen : Nat) :
     rw [evalPV1Pure_comp, evalPV1Pure_cond]
     simp only [vec3_zero, vec3_one, vec3_two, evalPV1Pure_comp, evalPV1Pure_leB, vec2_zero,
       vec2_one, evalPV1Pure_bitLenFunc, evalPV1Pure_zero, evalPV1Pure_s0, evalPV1Pure_proj]
-    change (if (if bitLen c ≤ qLen then 1 else 0) = 0 then 2 * p else 0) =
-      if bitLen c ≤ qLen then 0 else 2 * p
-    rcases Decidable.em (bitLen c ≤ qLen) with h | h <;> simp [h]
+    exact evalPV1Pure_boolIte_prop (bitLen c ≤ qLen) 0 (2 * p)
   have hs1 : (fun c p => evalPV1Pure
       (.comp .cond (vec3 (.comp .leB (vec2 (.comp bitLenFunc (fun _ => .proj 0)) (.proj 2)))
         (.zero 3) (.comp .s1 (fun _ => .proj 1))))
@@ -512,9 +527,7 @@ private theorem evalPV1Pure_modPow2Aux (x qLen : Nat) :
     rw [evalPV1Pure_comp, evalPV1Pure_cond]
     simp only [vec3_zero, vec3_one, vec3_two, evalPV1Pure_comp, evalPV1Pure_leB, vec2_zero,
       vec2_one, evalPV1Pure_bitLenFunc, evalPV1Pure_zero, evalPV1Pure_s1, evalPV1Pure_proj]
-    change (if (if bitLen c ≤ qLen then 1 else 0) = 0 then 2 * p + 1 else 0) =
-      if bitLen c ≤ qLen then 0 else 2 * p + 1
-    rcases Decidable.em (bitLen c ≤ qLen) with h | h <;> simp [h]
+    exact evalPV1Pure_boolIte_prop (bitLen c ≤ qLen) 0 (2 * p + 1)
   rw [hbase, hs0, hs1, hbd, h0]
   have hgen : ∀ cur : Nat,
       evalLRN 0
@@ -527,48 +540,46 @@ private theorem evalPV1Pure_modPow2Aux (x qLen : Nat) :
         cases cur with
         | zero => rw [evalLRN, bitLen_zero, Nat.zero_sub, Nat.pow_zero, Nat.mod_one]
         | succ m =>
-            have hih := ih ((m + 1) / 2) (by omega)
+            have hih := ih ((m + 1) / 2) (bitLen_half_lt m)
             rw [evalLRN]
             have hbit : bitLen (m + 1) = bitLen ((m + 1) / 2) + 1 := bitLen_pos (Nat.succ_ne_zero m)
-            rcases Decidable.em (bitLen (m + 1) ≤ qLen) with hle | hle
-            · have hsub : bitLen (m + 1) - qLen = 0 := by omega
-              rw [hsub, Nat.pow_zero, Nat.mod_one]
-              rcases Decidable.em ((m + 1) % 2 = 0) with hm | hm <;>
-                simp only [hm, hle, ↓reduceIte, Nat.min_eq_left (Nat.zero_le _)]
-            · have hsub : bitLen (m + 1) - qLen = (bitLen ((m + 1) / 2) - qLen) + 1 := by omega
+            by_cases hle : bitLen (m + 1) ≤ qLen
+            · rw [Nat.sub_eq_zero_of_le hle, Nat.pow_zero, Nat.mod_one]
+              by_cases hm : (m + 1) % 2 = 0
+              · rw [ite_true_val hm, ite_true_val hle]; exact Nat.min_eq_left (Nat.zero_le _)
+              · rw [ite_false_val hm, ite_true_val hle]; exact Nat.min_eq_left (Nat.zero_le _)
+            · have hq_le := le_bitLen_half_of_not_le hle
+              have hsub : bitLen (m + 1) - qLen = (bitLen ((m + 1) / 2) - qLen) + 1 := by
+                rw [hbit, Nat.sub_add_comm hq_le]
+              set d := 2 ^ (bitLen ((m + 1) / 2) - qLen)
+              have hd : 0 < d := Nat.two_pow_pos _
+              have hlt : 2 * (((m + 1) / 2) % d) + (m + 1) % 2 < 2 * d := by
+                have h1 := Nat.mul_le_mul_left 2 (Nat.mod_lt ((m + 1) / 2) hd)
+                rw [Nat.succ_eq_add_one, Nat.mul_add, Nat.mul_one] at h1
+                exact Nat.lt_of_lt_of_le (Nat.add_lt_add_left (Nat.mod_lt (m + 1) Nat.zero_lt_two) _) h1
               have hmod_step : (m + 1) % 2 ^ ((bitLen ((m + 1) / 2) - qLen) + 1) =
-                  2 * (((m + 1) / 2) % 2 ^ (bitLen ((m + 1) / 2) - qLen)) + (m + 1) % 2 := by
-                set d := 2 ^ (bitLen ((m + 1) / 2) - qLen)
-                have hd : 0 < d := Nat.two_pow_pos _
-                rw [Nat.pow_succ, Nat.mul_comm d 2]
+                  2 * (((m + 1) / 2) % d) + (m + 1) % 2 := by
                 have hq := Nat.div_add_mod ((m + 1) / 2) d
                 have hc2 := Nat.div_add_mod (m + 1) 2
-                have hlt : 2 * (((m + 1) / 2) % d) + (m + 1) % 2 < 2 * d := by
-                  have := Nat.mod_lt ((m + 1) / 2) hd
-                  have := Nat.mod_lt (m + 1) Nat.zero_lt_two
-                  omega
                 have hdec : m + 1 = (2 * d) * (((m + 1) / 2) / d) +
                     (2 * (((m + 1) / 2) % d) + (m + 1) % 2) := by
-                  have h1 : 2 * ((m + 1) / 2) = 2 * (d * (((m + 1) / 2) / d) + ((m + 1) / 2) % d) :=
-                    congrArg (2 * ·) hq.symm
-                  rw [Nat.mul_add, ← Nat.mul_assoc] at h1
-                  omega
+                  have h1 : 2 * ((m + 1) / 2) =
+                      2 * d * (((m + 1) / 2) / d) + 2 * (((m + 1) / 2) % d) := by
+                    rw [Nat.mul_assoc, ← Nat.mul_add, hq]
+                  conv_lhs => rw [← hc2, h1, Nat.add_assoc]
+                rw [Nat.pow_succ, Nat.mul_comm d 2]
                 conv_lhs => rw [hdec]
                 rw [Nat.mul_add_mod, Nat.mod_eq_of_lt hlt]
-              rcases Decidable.em ((m + 1) % 2 = 0) with hm | hm
-              · simp only [hm, ↓reduceIte, hle, hih]
-                have hval : 2 * (((m + 1) / 2) % 2 ^ (bitLen ((m + 1) / 2) - qLen)) =
+              by_cases hm : (m + 1) % 2 = 0
+              · have hval : 2 * (((m + 1) / 2) % 2 ^ (bitLen ((m + 1) / 2) - qLen)) =
                     (m + 1) % 2 ^ ((bitLen ((m + 1) / 2) - qLen) + 1) := by
-                  rw [hmod_step, hm, Nat.add_zero]
-                  rfl
-                rw [hsub, hval]
+                  rw [hmod_step, hm, Nat.add_zero]; rfl
+                rw [ite_true_val hm, ite_false_val hle, hih, hsub, hval]
                 exact Nat.min_eq_left (Nat.mod_le (m + 1) _)
-              · simp only [hm, ↓reduceIte, hle, hih]
-                have hm1 : (m + 1) % 2 = 1 := by omega
-                have hval : 2 * (((m + 1) / 2) % 2 ^ (bitLen ((m + 1) / 2) - qLen)) + 1 =
+              · have hval : 2 * (((m + 1) / 2) % 2 ^ (bitLen ((m + 1) / 2) - qLen)) + 1 =
                     (m + 1) % 2 ^ ((bitLen ((m + 1) / 2) - qLen) + 1) := by
-                  rw [hmod_step, hm1]
-                rw [hsub, hval]
+                  rw [hmod_step, (succ_div2_odd hm).1]
+                rw [ite_false_val hm, ite_false_val hle, hih, hsub, hval]
                 exact Nat.min_eq_left (Nat.mod_le (m + 1) _)
   exact hgen x
 
@@ -590,14 +601,15 @@ theorem evalPV1Pure_modPow2Func (xs : Fin 2 → Nat) :
         have hj : j' = 0 := Subsingleton.elim j' 0
         subst hj
         change evalPV1Pure (.comp bitLenFunc (fun _ => shrFunc)) xs = bitLen (xs 0 / 2 ^ xs 1)
-        simp only [evalPV1Pure_comp, evalPV1Pure_bitLenFunc, evalPV1Pure_shrFunc]
+        rw [evalPV1Pure_comp, evalPV1Pure_bitLenFunc]; exact congrArg bitLen (evalPV1Pure_shrFunc xs)
   rw [harg, evalPV1Pure_modPow2Aux, bitLen_div_two_pow]
-  rcases Decidable.em (xs 1 ≤ bitLen (xs 0)) with hle | hle
-  · rw [show bitLen (xs 0) - (bitLen (xs 0) - xs 1) = xs 1 by omega]
-  · rw [show bitLen (xs 0) - xs 1 = 0 by omega, Nat.sub_zero]
+  by_cases hle : xs 1 ≤ bitLen (xs 0)
+  · rw [Nat.sub_sub_self hle]
+  · have hlt : bitLen (xs 0) ≤ xs 1 := Nat.le_of_lt (Nat.lt_of_not_ge hle)
+    rw [Nat.sub_eq_zero_of_le hlt, Nat.sub_zero]
     have hlt1 : xs 0 < 2 ^ bitLen (xs 0) := lt_two_pow_bitLen (xs 0)
     have hlt2 : xs 0 < 2 ^ xs 1 :=
-      Nat.lt_of_lt_of_le hlt1 (Nat.pow_le_pow_right (Nat.le_succ 1) (by omega))
+      Nat.lt_of_lt_of_le hlt1 (Nat.pow_le_pow_right (Nat.le_succ 1) hlt)
     rw [Nat.mod_eq_of_lt hlt1, Nat.mod_eq_of_lt hlt2]
 
 /-- Pure `Nat` equal-width pairing `pairNat a b = (2 ^ L + a) * 2 ^ L + b` where `L = max |a| |b|`. -/
@@ -625,31 +637,28 @@ theorem bitLen_pairNat (a b : Nat) :
     unfold pairNat
     change (2 ^ L + a) * 2 ^ L + b < 2 ^ (2 * L + 1)
     have hpow : 2 ^ (2 * L + 1) = (2 ^ L + 2 ^ L) * 2 ^ L := by
-      rw [show 2 * L + 1 = (L + 1) + L by omega, Nat.pow_add, Nat.pow_succ, Nat.mul_two]
+      rw [Nat.two_mul, Nat.add_assoc, Nat.pow_add, Nat.pow_add, Nat.pow_one, Nat.mul_two,
+        Nat.mul_comm (2 ^ L)]
     rw [hpow]
     have h1 : (2 ^ L + a + 1) * 2 ^ L ≤ (2 ^ L + 2 ^ L) * 2 ^ L :=
-      Nat.mul_le_mul_right _ (by omega)
+      Nat.mul_le_mul_right _ (Nat.add_le_add_left ha _)
     rw [Nat.add_mul, Nat.one_mul] at h1
-    omega
+    exact Nat.lt_of_lt_of_le (Nat.add_lt_add_left hb _) h1
   have hp_ge : 2 ^ (2 * L) ≤ pairNat a b := by
     unfold pairNat
     change 2 ^ (2 * L) ≤ (2 ^ L + a) * 2 ^ L + b
-    rw [show 2 * L = L + L by omega, Nat.pow_add, Nat.add_mul]
-    omega
-  have hp_ne : pairNat a b ≠ 0 := Nat.ne_of_gt (Nat.lt_of_lt_of_le (Nat.two_pow_pos _) hp_ge)
-  apply Nat.le_antisymm
-  · exact bitLen_le_iff_lt_two_pow.mpr hp_lt
-  · by_contra hlt
-    have hle : bitLen (pairNat a b) ≤ 2 * L := by omega
-    have := bitLen_le_iff_lt_two_pow.mp hle
-    omega
+    rw [Nat.two_mul, Nat.pow_add, Nat.add_mul]
+    exact Nat.le_trans (Nat.le_add_right _ _) (Nat.le_add_right _ _)
+  apply Nat.le_antisymm (bitLen_le_iff_lt_two_pow.mpr hp_lt)
+  by_contra hlt
+  exact absurd (bitLen_le_iff_lt_two_pow.mp (Nat.le_of_lt_succ (Nat.lt_of_not_ge hlt))) (Nat.not_lt.mpr hp_ge)
 
 /-- Left projection recovers the first component of `pairNat a b`. -/
 @[simp] theorem fstNat_pairNat (a b : Nat) : fstNat (pairNat a b) = a := by
   unfold fstNat; dsimp only
   rw [bitLen_pairNat]
   set L := bitLen (max a b)
-  have hdivL : (2 * L + 1) / 2 = L := by omega
+  have hdivL : (2 * L + 1) / 2 = L := by rw [Nat.mul_add_div Nat.zero_lt_two]; rfl
   rw [hdivL]
   have ha : a < 2 ^ L := bitLen_le_iff_lt_two_pow.mp (bitLen_mono (Nat.le_max_left a b))
   have hb : b < 2 ^ L := bitLen_le_iff_lt_two_pow.mp (bitLen_mono (Nat.le_max_right a b))
@@ -664,7 +673,7 @@ theorem bitLen_pairNat (a b : Nat) :
   unfold sndNat; dsimp only
   rw [bitLen_pairNat]
   set L := bitLen (max a b)
-  have hdivL : (2 * L + 1) / 2 = L := by omega
+  have hdivL : (2 * L + 1) / 2 = L := by rw [Nat.mul_add_div Nat.zero_lt_two]; rfl
   rw [hdivL]
   have hb : b < 2 ^ L := bitLen_le_iff_lt_two_pow.mp (bitLen_mono (Nat.le_max_right a b))
   unfold pairNat; dsimp only
@@ -713,7 +722,7 @@ theorem evalPV1Pure_pairPV1Func (xs : Fin 2 → Nat) :
     evalPV1Pure_bitLenFunc, evalPV1Pure_shrFunc, evalPV1Pure_max2, evalPV1Pure_onePV1,
     evalPV1Pure_proj, vec2_zero, vec2_one, vec3_zero, vec3_one, vec3_two, bitLen_div_two_pow,
     Nat.one_mul]
-  rw [Nat.min_eq_left (by omega), Nat.min_eq_left (by omega),
+  rw [Nat.min_eq_left (Nat.sub_le _ _), Nat.min_eq_left (Nat.sub_le _ _),
     ← Nat.pow_add, Nat.sub_add_cancel haL, Nat.mul_assoc, ← Nat.pow_add, Nat.sub_add_cancel hbL]
   rfl
 
@@ -798,7 +807,7 @@ theorem bitLen_padAppendNat_le (widthMask arr val : Nat) :
   have hv : val % 2 ^ B < 2 ^ B := Nat.mod_lt val (Nat.two_pow_pos B)
   have h1 : (arr + 1) * 2 ^ B ≤ 2 ^ bitLen arr * 2 ^ B := Nat.mul_le_mul_right _ ha
   rw [Nat.add_mul, Nat.one_mul] at h1
-  omega
+  exact Nat.lt_of_lt_of_le (Nat.add_lt_add_left hv _) h1
 
 /-- Cobham `PV₁` implementation of `padAppendNat (xs 0) (xs 1) (xs 2)`. -/
 def padAppendPV1Func : PV1Func false 3 :=
@@ -820,7 +829,7 @@ theorem evalPV1Pure_padAppendPV1Func (xs : Fin 3 → Nat) :
     evalPV1Pure_shlBoundedFunc, evalPV1Pure_bitLenFunc, evalPV1Pure_shrFunc,
     evalPV1Pure_modPow2Func, evalPV1Pure_proj, vec2_zero, vec2_one, vec3_zero, vec3_one, vec3_two,
     bitLen_div_two_pow]
-  rw [Nat.min_eq_left (by omega), Nat.mul_assoc, ← Nat.pow_add, Nat.sub_add_cancel hvm_le]
+  rw [Nat.min_eq_left (Nat.sub_le _ _), Nat.mul_assoc, ← Nat.pow_add, Nat.sub_add_cancel hvm_le]
   rfl
 
 /-- Auxiliary `lrn` for `seqGetPV1Func`: shifts `arr` right by `|widthMask|` for each prefix of
@@ -852,9 +861,7 @@ private theorem evalPV1Pure_seqShiftPV1Func (lenMask widthMask arr y : Nat) :
     rw [evalPV1Pure_comp, evalPV1Pure_cond]
     simp only [vec3_zero, vec3_one, vec3_two, evalPV1Pure_comp, evalPV1Pure_leB,
       evalPV1Pure_shrFunc, evalPV1Pure_bitLenFunc, evalPV1Pure_proj, vec2_zero, vec2_one]
-    change (if (if bitLen c ≤ y then 1 else 0) = 0 then p / 2 ^ bitLen widthMask else p) =
-      if bitLen c ≤ y then p else p / 2 ^ bitLen widthMask
-    rcases Decidable.em (bitLen c ≤ y) with h | h <;> simp [h]
+    exact evalPV1Pure_boolIte_prop (bitLen c ≤ y) p (p / 2 ^ bitLen widthMask)
   rw [hbase, hst, hbd]
   have hgen : ∀ cur : Nat,
       evalLRN arr
@@ -866,21 +873,18 @@ private theorem evalPV1Pure_seqShiftPV1Func (lenMask widthMask arr y : Nat) :
     induction cur using Nat.strongRecOn with
     | ind cur ih =>
         cases cur with
-        | zero => rw [evalLRN, bitLen_zero]; simp
+        | zero => rw [evalLRN, bitLen_zero, Nat.zero_sub, Nat.zero_mul, Nat.pow_zero, Nat.div_one]
         | succ m =>
-            have hih := ih ((m + 1) / 2) (by omega)
-            rw [evalLRN]
-            simp only [ite_self, hih]
+            have hih := ih ((m + 1) / 2) (bitLen_half_lt m)
+            rw [evalLRN, ite_self, hih]
             have hbit : bitLen (m + 1) = bitLen ((m + 1) / 2) + 1 := bitLen_pos (Nat.succ_ne_zero m)
-            rcases Decidable.em (bitLen (m + 1) ≤ y) with hle | hle
-            · simp only [hle, ↓reduceIte]
-              have h1 : bitLen ((m + 1) / 2) - y = 0 := by omega
-              have h2 : bitLen (m + 1) - y = 0 := by omega
-              rw [h1, h2]
-              exact Nat.min_eq_left (by simp)
-            · simp only [hle, ↓reduceIte]
-              have hsub : bitLen (m + 1) - y = (bitLen ((m + 1) / 2) - y) + 1 := by omega
-              rw [hsub, Nat.add_mul, Nat.one_mul, Nat.pow_add, Nat.div_div_eq_div_mul]
+            by_cases hle : bitLen (m + 1) ≤ y
+            · rw [ite_true_val hle, Nat.sub_eq_zero_of_le (Nat.le_trans (bitLen_half_le m) hle),
+                Nat.sub_eq_zero_of_le hle, Nat.zero_mul, Nat.pow_zero, Nat.div_one]
+              exact Nat.min_eq_left (Nat.le_refl _)
+            · have hy_le := le_bitLen_half_of_not_le hle
+              rw [ite_false_val hle, hbit, Nat.sub_add_comm hy_le, Nat.add_mul, Nat.one_mul,
+                Nat.pow_add, Nat.div_div_eq_div_mul]
               exact Nat.min_eq_left (Nat.div_le_self _ _)
   exact hgen lenMask
 
@@ -898,7 +902,7 @@ def seqGetPV1Func : PV1Func false 2 :=
 theorem evalPV1Pure_seqGetPV1Func (xs : Fin 2 → Nat) :
     evalPV1Pure seqGetPV1Func xs = seqGetNat (xs 0) (xs 1) := by
   simp only [seqGetPV1Func, evalPV1Pure_comp, evalPV1Pure_modPow2Func, evalPV1Pure_bitLenFunc,
-    evalPV1Pure_fstFn, evalPV1Pure_sndFn, evalPV1Pure_proj, vec2_zero, vec2_one]
+    evalPV1Pure_fstFn, evalPV1Pure_proj, vec2_zero, vec2_one]
   have harg : (fun j => evalPV1Pure
       (Fin.cases (sndFn (fstFn (.proj 0)))
         (vec3 (fstFn (fstFn (.proj 0))) (sndFn (.proj 0)) (.proj 1)) j) xs) =
@@ -1023,23 +1027,21 @@ def IsSigma1b : ∀ {ctx : Nat}, BussForm ctx → Bool
   | _, .allB _ _ => false
 
 /-- Every sharply bounded (`Σ₀ᵇ`) formula belongs to `Σ₁ᵇ`. -/
-theorem isSigma1b_of_isSigma0b {ctx : Nat} {φ : BussForm ctx} :
-    IsSigma0b φ = true → IsSigma1b φ = true := by
-  induction φ with
-  | bot | top | eq _ _ | le _ _ => intro _; rfl
-  | neg _ _ => intro h; exact h
-  | conj _ _ ih1 ih2 | disj _ _ ih1 ih2 =>
-      intro h
-      simp only [IsSigma0b, Bool.and_eq_true] at h
-      simp only [IsSigma1b, Bool.and_eq_true]
-      exact ⟨ih1 h.1, ih2 h.2⟩
-  | impl _ _ _ ih2 =>
-      intro h
-      simp only [IsSigma0b, Bool.and_eq_true] at h
-      simp only [IsSigma1b, Bool.and_eq_true]
-      exact ⟨h.1, ih2 h.2⟩
-  | exSharp _ _ ih | allSharp _ _ ih => exact ih
-  | exB _ _ _ | allB _ _ _ => intro h; cases h
+theorem isSigma1b_of_isSigma0b : ∀ {ctx : Nat} {φ : BussForm ctx},
+    IsSigma0b φ = true → IsSigma1b φ = true
+  | _, .bot => fun _ => rfl
+  | _, .top => fun _ => rfl
+  | _, .eq _ _ => fun _ => rfl
+  | _, .le _ _ => fun _ => rfl
+  | _, .neg _ => fun h => h
+  | _, .conj φ ψ | _, .disj φ ψ => fun h =>
+      let ⟨h1, h2⟩ := Bool.and_eq_true_iff.mp h
+      Bool.and_eq_true_iff.mpr ⟨isSigma1b_of_isSigma0b (φ := φ) h1, isSigma1b_of_isSigma0b (φ := ψ) h2⟩
+  | _, .impl _ ψ => fun h =>
+      let ⟨h1, h2⟩ := Bool.and_eq_true_iff.mp h
+      Bool.and_eq_true_iff.mpr ⟨h1, isSigma1b_of_isSigma0b (φ := ψ) h2⟩
+  | _, .exSharp _ φ | _, .allSharp _ φ => fun h => isSigma1b_of_isSigma0b (φ := φ) h
+  | _, .exB _ _ | _, .allB _ _ => fun h => Bool.noConfusion h
 
 /-- `IsSigma0b` is invariant under variable renaming. -/
 @[simp] theorem isSigma0b_rename : ∀ {ctx₁ ctx₂ : Nat} (r : Fin ctx₁ → Fin ctx₂) (φ : BussForm ctx₁),
@@ -1107,13 +1109,13 @@ def evalSigma0b : ∀ {ctx : Nat}, (Fin ctx → Nat) → BussForm ctx → Bool
 theorem evalSigma0b_iff_sat {ctx : Nat} (ρ : Fin ctx → Nat) {φ : BussForm ctx} :
     IsSigma0b φ = true → (evalSigma0b ρ φ = true ↔ Sat ρ φ) := by
   induction φ with
-  | bot => intro _; simp [evalSigma0b, Sat]
-  | top => intro _; simp [evalSigma0b, Sat]
-  | eq t₁ t₂ => intro _; simp [evalSigma0b, Sat]
-  | le t₁ t₂ => intro _; simp [evalSigma0b, Sat]
+  | bot => intro _; exact ⟨fun h => Bool.noConfusion h, False.elim⟩
+  | top => intro _; exact ⟨fun _ => trivial, fun _ => rfl⟩
+  | eq t₁ t₂ => intro _; exact decide_eq_true_iff
+  | le t₁ t₂ => intro _; exact decide_eq_true_iff
   | neg φ ih =>
       intro h
-      simp only [evalSigma0b, Sat, Bool.not_eq_true']
+      rw [evalSigma0b, Sat, Bool.not_eq_true']
       have h1 := ih ρ h
       cases hval : evalSigma0b ρ φ with
       | false =>
@@ -1124,22 +1126,22 @@ theorem evalSigma0b_iff_sat {ctx : Nat} (ρ : Fin ctx → Nat) {φ : BussForm ct
           exact ⟨fun hne => Bool.noConfusion hne, fun hn => absurd (h1.mp rfl) hn⟩
   | conj φ ψ ih1 ih2 =>
       intro h
-      simp only [IsSigma0b, Bool.and_eq_true] at h
-      simp only [evalSigma0b, Sat, Bool.and_eq_true, ih1 ρ h.1, ih2 ρ h.2]
+      have ⟨h1, h2⟩ := Bool.and_eq_true_iff.mp h
+      rw [evalSigma0b, Sat, Bool.and_eq_true, ih1 ρ h1, ih2 ρ h2]
   | disj φ ψ ih1 ih2 =>
       intro h
-      simp only [IsSigma0b, Bool.and_eq_true] at h
-      simp only [evalSigma0b, Sat, Bool.or_eq_true, ih1 ρ h.1, ih2 ρ h.2]
+      have ⟨h1, h2⟩ := Bool.and_eq_true_iff.mp h
+      rw [evalSigma0b, Sat, Bool.or_eq_true, ih1 ρ h1, ih2 ρ h2]
   | impl φ ψ ih1 ih2 =>
       intro h
-      simp only [IsSigma0b, Bool.and_eq_true] at h
-      simp only [evalSigma0b, Sat, Bool.or_eq_true, Bool.not_eq_true']
-      have h1 := ih1 ρ h.1
-      have h2 := ih2 ρ h.2
+      have ⟨ha, hb⟩ := Bool.and_eq_true_iff.mp h
+      rw [evalSigma0b, Sat, Bool.or_eq_true, Bool.not_eq_true']
+      have h1 := ih1 ρ ha
+      have h2 := ih2 ρ hb
       constructor
       · intro hor hp
         rcases hor with hf | ht
-        · rw [hf] at h1; exact absurd (h1.mpr hp) (by decide)
+        · rw [hf] at h1; exact Bool.noConfusion (h1.mpr hp)
         · exact h2.mp ht
       · intro himp
         cases hv : evalSigma0b ρ φ with
@@ -1147,20 +1149,20 @@ theorem evalSigma0b_iff_sat {ctx : Nat} (ρ : Fin ctx → Nat) {φ : BussForm ct
         | true => exact Or.inr (h2.mpr (himp (h1.mp hv)))
   | exSharp t φ ih =>
       intro h
-      simp only [evalSigma0b, Sat, List.any_eq_true, List.mem_range]
+      rw [evalSigma0b, Sat, List.any_eq_true]
       constructor
       · rintro ⟨y, hy, hok⟩
-        exact ⟨y, by omega, (ih (consEnv y ρ) h).mp hok⟩
+        exact ⟨y, Nat.lt_succ_iff.mp (List.mem_range.mp hy), (ih (consEnv y ρ) h).mp hok⟩
       · rintro ⟨y, hy, hok⟩
-        exact ⟨y, by omega, (ih (consEnv y ρ) h).mpr hok⟩
+        exact ⟨y, List.mem_range.mpr (Nat.lt_succ_iff.mpr hy), (ih (consEnv y ρ) h).mpr hok⟩
   | allSharp t φ ih =>
       intro h
-      simp only [evalSigma0b, Sat, List.all_eq_true, List.mem_range]
+      rw [evalSigma0b, Sat, List.all_eq_true]
       constructor
       · intro hall y hy
-        exact (ih (consEnv y ρ) h).mp (hall y (by omega))
+        exact (ih (consEnv y ρ) h).mp (hall y (List.mem_range.mpr (Nat.lt_succ_iff.mpr hy)))
       · intro hall y hy
-        exact (ih (consEnv y ρ) h).mpr (hall y (by omega))
+        exact (ih (consEnv y ρ) h).mpr (hall y (Nat.lt_succ_iff.mp (List.mem_range.mp hy)))
   | exB _ _ _ | allB _ _ _ => intro h; cases h
 
 private theorem consEnv_liftRen {ctx₁ ctx₂ : Nat} (r : Fin ctx₁ → Fin ctx₂)
@@ -1190,12 +1192,10 @@ theorem evalSigma0b_rename : ∀ {ctx₁ ctx₂ : Nat} (r : Fin ctx₁ → Fin c
       congrArg₂ (fun a c => !a || c) (evalSigma0b_rename r ρ φ) (evalSigma0b_rename r ρ ψ)
   | _, _, r, ρ, .exSharp t φ => by
       simp only [BussForm.rename, evalSigma0b, evalTermPure, evalTerm_rename]
-      congr 1; funext y
-      rw [evalSigma0b_rename, consEnv_liftRen]
+      exact congrArg (List.any _) (funext fun y => by rw [evalSigma0b_rename, consEnv_liftRen])
   | _, _, r, ρ, .allSharp t φ => by
       simp only [BussForm.rename, evalSigma0b, evalTermPure, evalTerm_rename]
-      congr 1; funext y
-      rw [evalSigma0b_rename, consEnv_liftRen]
+      exact congrArg (List.all _) (funext fun y => by rw [evalSigma0b_rename, consEnv_liftRen])
 
 /-- `evalSigma0b` commutes with term substitution. -/
 theorem evalSigma0b_subst : ∀ {ctx₁ ctx₂ : Nat} (σ : Fin ctx₁ → PV1Term false ctx₂)
@@ -1211,12 +1211,10 @@ theorem evalSigma0b_subst : ∀ {ctx₁ ctx₂ : Nat} (σ : Fin ctx₁ → PV1Te
       congrArg₂ (fun a c => !a || c) (evalSigma0b_subst σ ρ φ) (evalSigma0b_subst σ ρ ψ)
   | _, _, σ, ρ, .exSharp t φ => by
       simp only [BussForm.subst, evalSigma0b, evalTermPure, evalTerm_subst]
-      congr 1; funext y
-      rw [evalSigma0b_subst, consEnv_liftSubst]; rfl
+      exact congrArg (List.any _) (funext fun y => by rw [evalSigma0b_subst, consEnv_liftSubst]; rfl)
   | _, _, σ, ρ, .allSharp t φ => by
       simp only [BussForm.subst, evalSigma0b, evalTermPure, evalTerm_subst]
-      congr 1; funext y
-      rw [evalSigma0b_subst, consEnv_liftSubst]; rfl
+      exact congrArg (List.all _) (funext fun y => by rw [evalSigma0b_subst, consEnv_liftSubst]; rfl)
 
 /-- `Sat` commutes with variable renaming. -/
 theorem sat_rename : ∀ {ctx₁ ctx₂ : Nat} (r : Fin ctx₁ → Fin ctx₂) (ρ : Fin ctx₂ → Nat)
@@ -1387,10 +1385,10 @@ theorem bussBasicAx_sound {ctx : Nat} (ρ : Fin ctx → Nat) {φ : BussForm ctx}
   | halfLe _ => exact decide_eq_true (Nat.div_le_self _ 2)
   | leS0 t =>
       simp only [evalSigma0b, evalTermPure, evalTerm, evalPV1, s0Term, decide_eq_true_eq]
-      omega
+      exact Nat.le_mul_of_pos_left _ Nat.zero_lt_two
   | s0LeS1 t =>
       simp only [evalSigma0b, evalTermPure, evalTerm, evalPV1, s0Term, s1Term, decide_eq_true_eq]
-      omega
+      exact Nat.le_succ _
   | bitLenLeSelf t =>
       simp only [evalSigma0b, evalTermPure_bitLenTerm, decide_eq_true_eq]
       exact bitLen_le_self _
@@ -1402,13 +1400,20 @@ theorem bussBasicAx_sound {ctx : Nat} (ρ : Fin ctx → Nat) {φ : BussForm ctx}
   | bitLenMono t₁ t₂ =>
       simp only [evalSigma0b, evalTermPure_bitLenTerm, Bool.or_eq_true, Bool.not_eq_true',
         decide_eq_false_iff_not, decide_eq_true_eq]
-      rcases Decidable.em (evalTermPure ρ t₁ ≤ evalTermPure ρ t₂) with h1 | h1
+      by_cases h1 : evalTermPure ρ t₁ ≤ evalTermPure ρ t₂
       · exact Or.inr (bitLen_mono h1)
       · exact Or.inl h1
   | binaryCases t =>
       simp only [evalSigma0b, evalTermPure, evalTerm, evalPV1, zeroTerm, s0Term, s1Term, halfTerm,
         Bool.or_eq_true, decide_eq_true_eq]
-      omega
+      set x := evalTerm defaultOracleFamily ρ t
+      by_cases hmod : x % 2 = 0
+      · exact Or.inr (Or.inl (Nat.mul_div_cancel' (Nat.dvd_of_mod_eq_zero hmod)).symm)
+      · have h1 : x % 2 = 1 := Nat.le_antisymm (Nat.le_of_lt_succ (Nat.mod_lt x Nat.zero_lt_two))
+          (Nat.pos_of_ne_zero hmod)
+        have hdm := Nat.div_add_mod x 2
+        rw [h1] at hdm
+        exact Or.inr (Or.inr hdm.symm)
 
 /-- Every formula in a sequent context list belongs to `Σ₁ᵇ`. -/
 def AllSigma1b {ctx : Nat} (Γ : List (BussForm ctx)) : Prop :=
@@ -1653,8 +1658,8 @@ theorem pv1_qf_embeds_into_s12 {ctx : Nat}
       exact .ax (List.mem_map_of_mem h1) (List.mem_map_of_mem h2)
         (isSigma1b_of_isSigma0b (isSigma0b_ofPV1QF _))
   | eqAx hax => exact .basicAx (.pv1Eq hax) List.mem_cons_self
-  | botL h => exact .botL (by simpa [ofPV1QF] using List.mem_map_of_mem (f := ofPV1QF) h)
-  | topR h => exact .topR (by simpa [ofPV1QF] using List.mem_map_of_mem (f := ofPV1QF) h)
+  | botL h => exact .botL (List.mem_map_of_mem (f := ofPV1QF) h)
+  | topR h => exact .topR (List.mem_map_of_mem (f := ofPV1QF) h)
   | negL _ ih =>
       simp only [List.map_cons, ofPV1QF] at ih ⊢
       exact .negL (isSigma0b_ofPV1QF _) (ih ht)
@@ -1748,9 +1753,9 @@ def minFn {k : Nat} (f g : PV1Func false k) : PV1Func false k :=
 @[simp] theorem evalPV1Pure_minFn {k : Nat} (f g : PV1Func false k) (xs : Fin k → Nat) :
     evalPV1Pure (minFn f g) xs = min (evalPV1Pure f xs) (evalPV1Pure g xs) := by
   simp only [minFn, evalPV1Pure_iteFn, evalPV1Pure_comp, evalPV1Pure_leB, vec2_zero, vec2_one]
-  rcases Decidable.em (evalPV1Pure f xs ≤ evalPV1Pure g xs) with h | h
-  · simp [h, Nat.min_eq_left h]
-  · simp [h, Nat.min_eq_right (by omega : evalPV1Pure g xs ≤ evalPV1Pure f xs)]
+  by_cases h : evalPV1Pure f xs ≤ evalPV1Pure g xs
+  · simp [h]
+  · simp [h, Nat.le_of_lt (Nat.lt_of_not_ge h)]
 
 /-- Evaluation of `notBoolFn f` on a `0/1`-valued `PV₁` predicate. -/
 theorem evalPV1Pure_notBoolFn {k : Nat} (f : PV1Func false k) (xs : Fin k → Nat)
@@ -1779,10 +1784,8 @@ theorem evalPV1Pure_orBoolFn {k : Nat} (f g : PV1Func false k) (xs : Fin k → N
 theorem evalPV1Pure_comp_cons {m k : Nat} (f : PV1Func false (m + 1))
     (g0 : PV1Func false k) (gs : Fin m → PV1Func false k) (xs : Fin k → Nat) :
     evalPV1Pure (.comp f (Fin.cases g0 gs)) xs =
-      evalPV1Pure f (consEnv (evalPV1Pure g0 xs) (fun i => evalPV1Pure (gs i) xs)) := by
-  rw [evalPV1Pure_comp]
-  congr 1; funext j
-  cases j using Fin.cases <;> rfl
+      evalPV1Pure f (consEnv (evalPV1Pure g0 xs) (fun i => evalPV1Pure (gs i) xs)) :=
+  congrArg (evalPV1Pure f) (funext fun j => by cases j using Fin.cases <;> rfl)
 
 /-- Evaluation of `.comp f (fun j => Fin.cases g0 gs j)` (eta-expanded form). -/
 theorem evalPV1Pure_comp_cons' {m k : Nat} (f : PV1Func false (m + 1))
@@ -1883,8 +1886,14 @@ private theorem evalPV1Pure_buildSeqArrLoop_spec {k : Nat}
         | zero => simp [evalPV1Pure_comp, evalPV1Pure_bitLenFunc, evalPV1Pure_proj, consEnv]
         | succ i => rfl
       rw [h1, h2]; rfl
-    rw [hbase]
-    congr 1 <;> (funext m p; exact hstep m p)
+    have hs_eq : (fun m p => evalPV1Pure (.comp padAppendPV1Func
+        (vec3 (.comp widthMask (fun i => .proj i.succ.succ)) (.proj 1)
+          (.comp entryFn (Fin.cases (.comp bitLenFunc (fun _ => .proj 0))
+            (fun i => .proj i.succ.succ)))))
+        (consEnv m (consEnv p xs))) =
+        (fun m p => padAppendNat wm p (evalPV1Pure entryFn (consEnv (bitLen m) xs))) :=
+      funext fun m => funext fun p => hstep m p
+    rw [hbase, hs_eq]
   rw [hloop_eq cur]
   induction cur using Nat.strongRecOn with
   | ind c ih =>
@@ -1893,14 +1902,14 @@ private theorem evalPV1Pure_buildSeqArrLoop_spec {k : Nat}
           rw [evalLRN, bitLen_zero, Nat.zero_add, Nat.one_mul]
           refine ⟨bitLen_le_iff_lt_two_pow.mpr (Nat.mod_lt _ (Nat.two_pow_pos B)), ?_⟩
           intro y hy hfit
-          have hy0 : y = 0 := by omega
+          have hy0 : y = 0 := Nat.le_zero.mp hy
           subst hy0
-          simp only [Nat.sub_zero, Nat.zero_mul, Nat.pow_zero, Nat.div_one]
+          rw [Nat.sub_zero, Nat.zero_mul, Nat.pow_zero, Nat.div_one]
           have hlt : evalPV1Pure entryFn (consEnv 0 xs) < 2 ^ B :=
             bitLen_le_iff_lt_two_pow.mp hfit
           rw [Nat.mod_eq_of_lt hlt, Nat.mod_eq_of_lt hlt]
       | succ m =>
-          have hih := ih ((m + 1) / 2) (by omega)
+          have hih := ih ((m + 1) / 2) (bitLen_half_lt m)
           have hbit : bitLen (m + 1) = bitLen ((m + 1) / 2) + 1 := bitLen_pos (Nat.succ_ne_zero m)
           set prev := evalLRN (evalPV1Pure entryFn (consEnv 0 xs) % 2 ^ B)
             (fun m p => padAppendNat wm p (evalPV1Pure entryFn (consEnv (bitLen m) xs)))
@@ -1911,12 +1920,11 @@ private theorem evalPV1Pure_buildSeqArrLoop_spec {k : Nat}
           have hnext_bl :
               bitLen (padAppendNat wm prev (evalPV1Pure entryFn (consEnv (bitLen (m + 1)) xs))) ≤
                 (bitLen (m + 1) + 1) * B := by
-            have h1 : bitLen (padAppendNat wm prev (evalPV1Pure entryFn (consEnv (bitLen (m + 1)) xs))) ≤
-                bitLen prev + B := bitLen_padAppendNat_le wm prev _
-            have h2 := hih.1
+            have h1 := bitLen_padAppendNat_le wm prev (evalPV1Pure entryFn (consEnv (bitLen (m + 1)) xs))
             have hmul : (bitLen (m + 1) + 1) * B = (bitLen ((m + 1) / 2) + 1) * B + B := by
               rw [hbit, Nat.add_mul, Nat.one_mul]
-            omega
+            rw [hmul]
+            exact Nat.le_trans h1 (Nat.add_le_add_right hih.1 B)
           have hbd_le :
               padAppendNat wm prev (evalPV1Pure entryFn (consEnv (bitLen (m + 1)) xs)) ≤
                 evalPV1Pure (polyBoundFunc (k + 1)
@@ -1932,13 +1940,13 @@ private theorem evalPV1Pure_buildSeqArrLoop_spec {k : Nat}
                 (PolyBound.id.add (PolyBound.const 1)).eval (maxBitLen (consEnv (m + 1) xs)) := by
               have hadd := PolyBound.le_eval_add PolyBound.id (PolyBound.const 1)
                 (maxBitLen (consEnv (m + 1) xs))
-              simp only [PolyBound.eval_id, PolyBound.eval_const] at hadd
-              omega
+              rw [PolyBound.eval_id, PolyBound.eval_const] at hadd
+              exact Nat.le_trans (Nat.add_le_add_right hm1 1)
+                (Nat.le_trans (Nat.le_add_right _ (1 + 1)) hadd)
             have hright : B ≤ (lenPoly widthMask).eval (maxBitLen (consEnv (m + 1) xs)) :=
               Nat.le_trans hwm_bl (PolyBound.eval_mono _ hm2)
             exact Nat.le_trans hnext_bl (Nat.mul_le_mul hleft hright)
-          rw [evalLRN]
-          simp only [ite_self]
+          rw [evalLRN, ite_self]
           change bitLen (min (padAppendNat wm prev (evalPV1Pure entryFn (consEnv (bitLen (m + 1)) xs))) _) ≤ _ ∧
             ∀ y, y ≤ bitLen (m + 1) →
               bitLen (evalPV1Pure entryFn (consEnv y xs)) ≤ B →
@@ -1947,12 +1955,14 @@ private theorem evalPV1Pure_buildSeqArrLoop_spec {k : Nat}
           rw [Nat.min_eq_left hbd_le]
           refine ⟨hnext_bl, ?_⟩
           intro y hy hfit
-          rcases Decidable.em (y = bitLen (m + 1)) with hyeq | hyeq
+          by_cases hyeq : y = bitLen (m + 1)
           · subst hyeq
-            simp only [Nat.sub_self, Nat.zero_mul, Nat.pow_zero, Nat.div_one]
+            rw [Nat.sub_self, Nat.zero_mul, Nat.pow_zero, Nat.div_one]
             exact (seqGetNat_padAppend_step wm prev _ hfit).1
-          · have hylt : y ≤ bitLen ((m + 1) / 2) := by omega
-            have hsub : bitLen (m + 1) - y = (bitLen ((m + 1) / 2) - y) + 1 := by omega
+          · have hylt : y ≤ bitLen ((m + 1) / 2) :=
+              Nat.le_of_lt_succ (Nat.lt_of_lt_of_le (Nat.lt_of_le_of_ne hy hyeq) (Nat.le_of_eq hbit))
+            have hsub : bitLen (m + 1) - y = (bitLen ((m + 1) / 2) - y) + 1 := by
+              rw [hbit, Nat.sub_add_comm hylt]
             rw [hsub, Nat.add_mul, Nat.one_mul, Nat.pow_add, Nat.mul_comm _ (2 ^ B),
               ← Nat.div_div_eq_div_mul]
             have hdiv : padAppendNat wm prev
@@ -1996,7 +2006,8 @@ theorem bitLen_buildSeqPV1Func_le {k : Nat} (lenTerm widthMask : PV1Func false k
     rw [evalPV1Pure_comp_cons]; rfl
   rw [harg]
   have harr := (evalPV1Pure_buildSeqArrLoop_spec widthMask entryFn xs (evalPV1Pure lenTerm xs)).1
-  omega
+  exact Nat.add_le_add_right
+    (Nat.mul_le_mul_left 2 (Nat.max_le.mpr ⟨Nat.le_max_left _ _, Nat.le_trans harr (Nat.le_max_right _ _)⟩)) 1
 
 /-- Compile any sharply bounded (`Σ₀ᵇ`) formula `φ` into a `0/1`-valued Cobham `PV₁` decider. -/
 def sigma0bFunc : ∀ {ctx : Nat}, BussForm ctx → PV1Func false ctx
@@ -2030,6 +2041,48 @@ private theorem list_range_all_succ (n : Nat) (p : Nat → Bool) :
     (List.range (n + 1)).all p = ((List.range n).all p && p n) := by
   rw [List.range_succ, List.all_append, List.all_cons, List.all_nil, Bool.and_true]
 
+private theorem env_bitLen_lift {ctx : Nat} (m prev : Nat) (ρ : Fin ctx → Nat) :
+    consEnv (evalPV1Pure (.comp bitLenFunc (fun _ => .proj 0)) (consEnv (m + 1) (consEnv prev ρ)))
+      (fun i => evalPV1Pure (.proj i.succ.succ) (consEnv (m + 1) (consEnv prev ρ))) =
+      consEnv (bitLen (m + 1)) ρ :=
+  congrArg (fun x => consEnv x ρ) (evalPV1Pure_bitLenFunc (fun _ => m + 1))
+
+private theorem evalLRN_orBool_spec (P : Nat → Bool) (base : Nat) (step : Nat → Nat → Nat)
+    (hb : base = if P 0 then 1 else 0)
+    (hs : ∀ c b, step (c + 1) (if b then 1 else 0) = if (b || P (bitLen (c + 1))) then 1 else 0)
+    (cur : Nat) :
+    evalLRN base step step (fun _ => 1) cur =
+      if (List.range (bitLen cur + 1)).any P then 1 else 0 := by
+  induction cur using Nat.strongRecOn with
+  | ind c ih =>
+      cases c with
+      | zero =>
+          rw [evalLRN, bitLen_zero, hb, List.range_one, List.any_cons, List.any_nil, Bool.or_false]
+      | succ m =>
+          have hprev := ih ((m + 1) / 2) (bitLen_half_lt m)
+          have hbit : bitLen (m + 1) = bitLen ((m + 1) / 2) + 1 := bitLen_pos (Nat.succ_ne_zero m)
+          rw [evalLRN, ite_self, hprev, hs m, hbit]
+          conv_rhs => rw [list_range_any_succ]
+          cases ((List.range (bitLen ((m + 1) / 2) + 1)).any P || P (bitLen ((m + 1) / 2) + 1)) <;> rfl
+
+private theorem evalLRN_andBool_spec (P : Nat → Bool) (base : Nat) (step : Nat → Nat → Nat)
+    (hb : base = if P 0 then 1 else 0)
+    (hs : ∀ c b, step (c + 1) (if b then 1 else 0) = if (b && P (bitLen (c + 1))) then 1 else 0)
+    (cur : Nat) :
+    evalLRN base step step (fun _ => 1) cur =
+      if (List.range (bitLen cur + 1)).all P then 1 else 0 := by
+  induction cur using Nat.strongRecOn with
+  | ind c ih =>
+      cases c with
+      | zero =>
+          rw [evalLRN, bitLen_zero, hb, List.range_one, List.all_cons, List.all_nil, Bool.and_true]
+      | succ m =>
+          have hprev := ih ((m + 1) / 2) (bitLen_half_lt m)
+          have hbit : bitLen (m + 1) = bitLen ((m + 1) / 2) + 1 := bitLen_pos (Nat.succ_ne_zero m)
+          rw [evalLRN, ite_self, hprev, hs m, hbit]
+          conv_rhs => rw [list_range_all_succ]
+          cases ((List.range (bitLen ((m + 1) / 2) + 1)).all P && P (bitLen ((m + 1) / 2) + 1)) <;> rfl
+
 /-- `sigma0bFunc φ` computes `if evalSigma0b ρ φ then 1 else 0` for every `Σ₀ᵇ` formula `φ`. -/
 theorem evalPV1Pure_sigma0bFunc {ctx : Nat} (φ : BussForm ctx) :
     IsSigma0b φ = true → ∀ ρ : Fin ctx → Nat,
@@ -2041,150 +2094,45 @@ theorem evalPV1Pure_sigma0bFunc {ctx : Nat} (φ : BussForm ctx) :
       intro _ ρ
       simp only [sigma0bFunc, evalPV1Pure_comp, evalPV1Pure_eqB, vec2_zero, vec2_one,
         evalPV1Pure_termToFunc, evalSigma0b]
-      rcases Decidable.em (evalTermPure ρ t₁ = evalTermPure ρ t₂) with h | h <;> simp [h]
+      exact if_decide_eq _ _
   | le t₁ t₂ =>
       intro _ ρ
       simp only [sigma0bFunc, evalPV1Pure_comp, evalPV1Pure_leB, vec2_zero, vec2_one,
         evalPV1Pure_termToFunc, evalSigma0b]
-      rcases Decidable.em (evalTermPure ρ t₁ ≤ evalTermPure ρ t₂) with h | h <;> simp [h]
+      exact if_decide_le _ _
   | neg φ ih =>
       intro h0 ρ
       exact evalPV1Pure_notBoolFn _ ρ _ (ih h0 ρ)
   | conj φ ψ ih1 ih2 =>
       intro h0 ρ
-      simp only [IsSigma0b, Bool.and_eq_true] at h0
-      exact evalPV1Pure_andBoolFn _ _ ρ _ _ (ih1 h0.1 ρ) (ih2 h0.2 ρ)
+      have ⟨h1, h2⟩ := Bool.and_eq_true_iff.mp h0
+      exact evalPV1Pure_andBoolFn _ _ ρ _ _ (ih1 h1 ρ) (ih2 h2 ρ)
   | disj φ ψ ih1 ih2 =>
       intro h0 ρ
-      simp only [IsSigma0b, Bool.and_eq_true] at h0
-      exact evalPV1Pure_orBoolFn _ _ ρ _ _ (ih1 h0.1 ρ) (ih2 h0.2 ρ)
+      have ⟨h1, h2⟩ := Bool.and_eq_true_iff.mp h0
+      exact evalPV1Pure_orBoolFn _ _ ρ _ _ (ih1 h1 ρ) (ih2 h2 ρ)
   | impl φ ψ ih1 ih2 =>
       intro h0 ρ
-      simp only [IsSigma0b, Bool.and_eq_true] at h0
-      exact evalPV1Pure_orBoolFn _ _ ρ _ _
-        (evalPV1Pure_notBoolFn _ ρ _ (ih1 h0.1 ρ)) (ih2 h0.2 ρ)
+      have ⟨h1, h2⟩ := Bool.and_eq_true_iff.mp h0
+      exact evalPV1Pure_orBoolFn _ _ ρ _ _ (evalPV1Pure_notBoolFn _ ρ _ (ih1 h1 ρ)) (ih2 h2 ρ)
   | exSharp t φ ih =>
       intro h0 ρ
       rw [sigma0bFunc, evalPV1Pure_comp_cons_proj, evalPV1Pure_termToFunc, evalPV1Pure_lrn,
         consEnv_zero, tailEnv_consEnv, evalSigma0b]
-      have hgen : ∀ cur : Nat,
-          evalLRN (evalPV1Pure (.comp (sigma0bFunc φ) (Fin.cases (.zero _) (fun i => .proj i))) ρ)
-            (fun c p => evalPV1Pure (orBoolFn (.proj 1) (.comp (sigma0bFunc φ)
-              (Fin.cases (.comp bitLenFunc (fun _ => .proj 0)) (fun i => .proj i.succ.succ))))
-              (consEnv c (consEnv p ρ)))
-            (fun c p => evalPV1Pure (orBoolFn (.proj 1) (.comp (sigma0bFunc φ)
-              (Fin.cases (.comp bitLenFunc (fun _ => .proj 0)) (fun i => .proj i.succ.succ))))
-              (consEnv c (consEnv p ρ)))
-            (fun c => evalPV1Pure (onePV1 _) (consEnv c ρ)) cur =
-            if (List.range (bitLen cur + 1)).any (fun y => evalSigma0b (consEnv y ρ) φ)
-            then 1 else 0 := by
-        intro cur
-        induction cur using Nat.strongRecOn with
-        | ind c ihc =>
-            cases c with
-            | zero =>
-                rw [evalLRN, bitLen_zero, Nat.zero_add, evalPV1Pure_comp_cons]
-                have harg : consEnv (evalPV1Pure (.zero _) ρ) (fun i => evalPV1Pure (.proj i) ρ) =
-                    consEnv 0 ρ := rfl
-                rw [harg, ih h0 (consEnv 0 ρ)]
-                simp only [List.range_one, List.any_cons, List.any_nil, Bool.or_false]
-            | succ m =>
-                have hprev := ihc ((m + 1) / 2) (by omega)
-                have hbit : bitLen (m + 1) = bitLen ((m + 1) / 2) + 1 := bitLen_pos (Nat.succ_ne_zero m)
-                set prev := evalLRN (evalPV1Pure (.comp (sigma0bFunc φ)
-                    (Fin.cases (.zero _) (fun i => .proj i))) ρ)
-                  (fun c p => evalPV1Pure (orBoolFn (.proj 1) (.comp (sigma0bFunc φ)
-                    (Fin.cases (.comp bitLenFunc (fun _ => .proj 0)) (fun i => .proj i.succ.succ))))
-                    (consEnv c (consEnv p ρ)))
-                  (fun c p => evalPV1Pure (orBoolFn (.proj 1) (.comp (sigma0bFunc φ)
-                    (Fin.cases (.comp bitLenFunc (fun _ => .proj 0)) (fun i => .proj i.succ.succ))))
-                    (consEnv c (consEnv p ρ)))
-                  (fun c => evalPV1Pure (onePV1 _) (consEnv c ρ)) ((m + 1) / 2)
-                rw [evalLRN]; simp only [ite_self, evalPV1Pure_onePV1]
-                have hstep : evalPV1Pure (orBoolFn (.proj 1) (.comp (sigma0bFunc φ)
-                    (Fin.cases (.comp bitLenFunc (fun _ => .proj 0)) (fun i => .proj i.succ.succ))))
-                    (consEnv (m + 1) (consEnv prev ρ)) =
-                    if ((List.range (bitLen ((m + 1) / 2) + 1)).any (fun y => evalSigma0b (consEnv y ρ) φ) ||
-                        evalSigma0b (consEnv (bitLen (m + 1)) ρ) φ) then 1 else 0 := by
-                  apply evalPV1Pure_orBoolFn
-                  · exact hprev
-                  · rw [evalPV1Pure_comp_cons']
-                    have harg : consEnv (evalPV1Pure (.comp bitLenFunc (fun _ => .proj 0))
-                        (consEnv (m + 1) (consEnv prev ρ)))
-                        (fun i => evalPV1Pure (.proj i.succ.succ) (consEnv (m + 1) (consEnv prev ρ))) =
-                        consEnv (bitLen (m + 1)) ρ := by
-                      congr 1
-                      simp [evalPV1Pure_comp, evalPV1Pure_bitLenFunc, evalPV1Pure_proj, consEnv]
-                    rw [harg]; exact ih h0 _
-                change Nat.min (evalPV1Pure (orBoolFn (.proj 1) (.comp (sigma0bFunc φ)
-                    (Fin.cases (.comp bitLenFunc (fun _ => .proj 0)) (fun i => .proj i.succ.succ))))
-                    (consEnv (m + 1) (consEnv prev ρ))) 1 = _
-                rw [hstep, hbit]
-                conv_rhs => rw [list_range_any_succ]
-                cases ((List.range (bitLen ((m + 1) / 2) + 1)).any (fun y => evalSigma0b (consEnv y ρ) φ) ||
-                    evalSigma0b (consEnv (bitLen ((m + 1) / 2) + 1) ρ) φ) <;> rfl
-      exact hgen (evalTermPure ρ t)
+      exact evalLRN_orBool_spec (fun y => evalSigma0b (consEnv y ρ) φ) _ _
+        (by rw [evalPV1Pure_comp_cons]; exact ih h0 (consEnv 0 ρ))
+        (fun c b => evalPV1Pure_orBoolFn _ _ _ b (evalSigma0b (consEnv (bitLen (c + 1)) ρ) φ) rfl
+          (by rw [evalPV1Pure_comp_cons', env_bitLen_lift]; exact ih h0 _))
+        (evalTermPure ρ t)
   | allSharp t φ ih =>
       intro h0 ρ
       rw [sigma0bFunc, evalPV1Pure_comp_cons_proj, evalPV1Pure_termToFunc, evalPV1Pure_lrn,
         consEnv_zero, tailEnv_consEnv, evalSigma0b]
-      have hgen : ∀ cur : Nat,
-          evalLRN (evalPV1Pure (.comp (sigma0bFunc φ) (Fin.cases (.zero _) (fun i => .proj i))) ρ)
-            (fun c p => evalPV1Pure (andBoolFn (.proj 1) (.comp (sigma0bFunc φ)
-              (Fin.cases (.comp bitLenFunc (fun _ => .proj 0)) (fun i => .proj i.succ.succ))))
-              (consEnv c (consEnv p ρ)))
-            (fun c p => evalPV1Pure (andBoolFn (.proj 1) (.comp (sigma0bFunc φ)
-              (Fin.cases (.comp bitLenFunc (fun _ => .proj 0)) (fun i => .proj i.succ.succ))))
-              (consEnv c (consEnv p ρ)))
-            (fun c => evalPV1Pure (onePV1 _) (consEnv c ρ)) cur =
-            if (List.range (bitLen cur + 1)).all (fun y => evalSigma0b (consEnv y ρ) φ)
-            then 1 else 0 := by
-        intro cur
-        induction cur using Nat.strongRecOn with
-        | ind c ihc =>
-            cases c with
-            | zero =>
-                rw [evalLRN, bitLen_zero, Nat.zero_add, evalPV1Pure_comp_cons]
-                have harg : consEnv (evalPV1Pure (.zero _) ρ) (fun i => evalPV1Pure (.proj i) ρ) =
-                    consEnv 0 ρ := rfl
-                rw [harg, ih h0 (consEnv 0 ρ)]
-                simp only [List.range_one, List.all_cons, List.all_nil, Bool.and_true]
-            | succ m =>
-                have hprev := ihc ((m + 1) / 2) (by omega)
-                have hbit : bitLen (m + 1) = bitLen ((m + 1) / 2) + 1 := bitLen_pos (Nat.succ_ne_zero m)
-                set prev := evalLRN (evalPV1Pure (.comp (sigma0bFunc φ)
-                    (Fin.cases (.zero _) (fun i => .proj i))) ρ)
-                  (fun c p => evalPV1Pure (andBoolFn (.proj 1) (.comp (sigma0bFunc φ)
-                    (Fin.cases (.comp bitLenFunc (fun _ => .proj 0)) (fun i => .proj i.succ.succ))))
-                    (consEnv c (consEnv p ρ)))
-                  (fun c p => evalPV1Pure (andBoolFn (.proj 1) (.comp (sigma0bFunc φ)
-                    (Fin.cases (.comp bitLenFunc (fun _ => .proj 0)) (fun i => .proj i.succ.succ))))
-                    (consEnv c (consEnv p ρ)))
-                  (fun c => evalPV1Pure (onePV1 _) (consEnv c ρ)) ((m + 1) / 2)
-                rw [evalLRN]; simp only [ite_self, evalPV1Pure_onePV1]
-                have hstep : evalPV1Pure (andBoolFn (.proj 1) (.comp (sigma0bFunc φ)
-                    (Fin.cases (.comp bitLenFunc (fun _ => .proj 0)) (fun i => .proj i.succ.succ))))
-                    (consEnv (m + 1) (consEnv prev ρ)) =
-                    if ((List.range (bitLen ((m + 1) / 2) + 1)).all (fun y => evalSigma0b (consEnv y ρ) φ) &&
-                        evalSigma0b (consEnv (bitLen (m + 1)) ρ) φ) then 1 else 0 := by
-                  apply evalPV1Pure_andBoolFn
-                  · exact hprev
-                  · rw [evalPV1Pure_comp_cons']
-                    have harg : consEnv (evalPV1Pure (.comp bitLenFunc (fun _ => .proj 0))
-                        (consEnv (m + 1) (consEnv prev ρ)))
-                        (fun i => evalPV1Pure (.proj i.succ.succ) (consEnv (m + 1) (consEnv prev ρ))) =
-                        consEnv (bitLen (m + 1)) ρ := by
-                      congr 1
-                      simp [evalPV1Pure_comp, evalPV1Pure_bitLenFunc, evalPV1Pure_proj, consEnv]
-                    rw [harg]; exact ih h0 _
-                change Nat.min (evalPV1Pure (andBoolFn (.proj 1) (.comp (sigma0bFunc φ)
-                    (Fin.cases (.comp bitLenFunc (fun _ => .proj 0)) (fun i => .proj i.succ.succ))))
-                    (consEnv (m + 1) (consEnv prev ρ))) 1 = _
-                rw [hstep, hbit]
-                conv_rhs => rw [list_range_all_succ]
-                cases ((List.range (bitLen ((m + 1) / 2) + 1)).all (fun y => evalSigma0b (consEnv y ρ) φ) &&
-                    evalSigma0b (consEnv (bitLen ((m + 1) / 2) + 1) ρ) φ) <;> rfl
-      exact hgen (evalTermPure ρ t)
+      exact evalLRN_andBool_spec (fun y => evalSigma0b (consEnv y ρ) φ) _ _
+        (by rw [evalPV1Pure_comp_cons]; exact ih h0 (consEnv 0 ρ))
+        (fun c b => evalPV1Pure_andBoolFn _ _ _ b (evalSigma0b (consEnv (bitLen (c + 1)) ρ) φ) rfl
+          (by rw [evalPV1Pure_comp_cons', env_bitLen_lift]; exact ih h0 _))
+        (evalTermPure ρ t)
   | exB _ _ _ | allB _ _ _ => intro h0; cases h0
 
 /-! ### Buss Witnessing Predicate `witnessBool`, `PV₁` Verifier, Synthesis, and Trimming -/
@@ -2259,7 +2207,7 @@ theorem witnessBool_implies_sat {ctx : Nat} (ρ : Fin ctx → Nat) (w : Nat) {φ
       intro h1 hw
       simp only [witnessBool, List.all_eq_true, List.mem_range] at hw
       intro y hy
-      exact ih (consEnv y ρ) (seqGetNat w y) h1 (hw y (by omega))
+      exact ih (consEnv y ρ) (seqGetNat w y) h1 (hw y (Nat.lt_succ_iff.mpr hy))
   | allB _ _ _ => intro h1; cases h1
 
 /-- `witnessBool` commutes with variable renaming. -/
@@ -2284,8 +2232,7 @@ theorem witnessBool_rename : ∀ {ctx₁ ctx₂ : Nat} (r : Fin ctx₁ → Fin c
       rw [witnessBool_rename, consEnv_liftRen]; rfl
   | _, _, r, ρ, w, .allSharp t φ => by
       simp only [BussForm.rename, witnessBool, evalTermPure, evalTerm_rename]
-      congr 1; funext y
-      rw [witnessBool_rename, consEnv_liftRen]
+      exact congrArg (List.all _) (funext fun y => by rw [witnessBool_rename, consEnv_liftRen])
 
 /-- `witnessBool` commutes with term substitution. -/
 theorem witnessBool_subst : ∀ {ctx₁ ctx₂ : Nat} (σ : Fin ctx₁ → PV1Term false ctx₂)
@@ -2309,8 +2256,7 @@ theorem witnessBool_subst : ∀ {ctx₁ ctx₂ : Nat} (σ : Fin ctx₁ → PV1Te
       rw [witnessBool_subst, consEnv_liftSubst]; rfl
   | _, _, σ, ρ, w, .allSharp t φ => by
       simp only [BussForm.subst, witnessBool, evalTermPure, evalTerm_subst]
-      congr 1; funext y
-      rw [witnessBool_subst, consEnv_liftSubst]; rfl
+      exact congrArg (List.all _) (funext fun y => by rw [witnessBool_subst, consEnv_liftSubst]; rfl)
 
 /-- Compile `witnessBool ρ w φ` (with witness `w` at index `0` and `ρ` at `Fin.succ`) into a
 `0/1`-valued Cobham `PV₁` verifier. -/
@@ -2361,6 +2307,51 @@ def witnessCheckFunc : ∀ {ctx : Nat}, BussForm ctx → PV1Func false (ctx + 1)
         (Fin.cases (.comp t.toFunc (fun i => .proj i.succ)) (fun i => .proj i))
   | ctx, .allB _ _ => .zero (ctx + 1)
 
+private theorem env_pair_fst_snd {ctx : Nat} (w : Nat) (ρ : Fin ctx → Nat) :
+    consEnv (evalPV1Pure (sndFn (.proj 0)) (consEnv w ρ))
+      (fun i => evalPV1Pure (Fin.cases (fstFn (.proj 0)) (fun j => .proj j.succ) i) (consEnv w ρ)) =
+      consEnv (sndNat w) (consEnv (fstNat w) ρ) := by
+  have hsnd : evalPV1Pure (sndFn (.proj 0)) (consEnv w ρ) = sndNat w := evalPV1Pure_sndFn _ _
+  have hfst : (fun i => evalPV1Pure (Fin.cases (fstFn (.proj 0)) (fun j => .proj j.succ) i)
+      (consEnv w ρ)) = consEnv (fstNat w) ρ := by
+    funext i; cases i using Fin.cases with
+    | zero => exact evalPV1Pure_fstFn _ _
+    | succ j => rfl
+  rw [hsnd, hfst]
+
+private theorem env_seqGet_zero {ctx : Nat} (w : Nat) (ρ : Fin ctx → Nat) :
+    consEnv (evalPV1Pure (.comp seqGetPV1Func (vec2 (.proj 0) (.zero (ctx + 1)))) (consEnv w ρ))
+      (fun i => evalPV1Pure (Fin.cases (.zero (ctx + 1)) (fun j => .proj j.succ) i) (consEnv w ρ)) =
+      consEnv (seqGetNat w 0) (consEnv 0 ρ) := by
+  have hs : evalPV1Pure (.comp seqGetPV1Func (vec2 (.proj 0) (.zero (ctx + 1)))) (consEnv w ρ) =
+      seqGetNat w 0 := by
+    rw [evalPV1Pure_comp, evalPV1Pure_seqGetPV1Func]; rfl
+  have hr : (fun i => evalPV1Pure (Fin.cases (.zero (ctx + 1)) (fun j => .proj j.succ) i)
+      (consEnv w ρ)) = consEnv 0 ρ := by
+    funext i; cases i using Fin.cases <;> rfl
+  rw [hs, hr]
+
+private theorem env_seqGet_bitLen {ctx : Nat} (m prev w : Nat) (ρ : Fin ctx → Nat) :
+    consEnv (evalPV1Pure (.comp seqGetPV1Func (vec2 (.proj 2) (.comp bitLenFunc (fun _ => .proj 0))))
+        (consEnv (m + 1) (consEnv prev (consEnv w ρ))))
+      (fun i => evalPV1Pure
+        (Fin.cases (.comp bitLenFunc (fun _ => .proj 0)) (fun j => .proj j.succ.succ.succ) i)
+        (consEnv (m + 1) (consEnv prev (consEnv w ρ)))) =
+      consEnv (seqGetNat w (bitLen (m + 1))) (consEnv (bitLen (m + 1)) ρ) := by
+  have hbl : evalPV1Pure (.comp bitLenFunc (fun _ => .proj 0))
+      (consEnv (m + 1) (consEnv prev (consEnv w ρ))) = bitLen (m + 1) :=
+    evalPV1Pure_bitLenFunc (fun _ => m + 1)
+  have hs : evalPV1Pure (.comp seqGetPV1Func (vec2 (.proj 2) (.comp bitLenFunc (fun _ => .proj 0))))
+      (consEnv (m + 1) (consEnv prev (consEnv w ρ))) = seqGetNat w (bitLen (m + 1)) := by
+    rw [evalPV1Pure_comp, evalPV1Pure_seqGetPV1Func, vec2_zero, vec2_one, hbl]; rfl
+  have hr : (fun i => evalPV1Pure
+      (Fin.cases (.comp bitLenFunc (fun _ => .proj 0)) (fun j => .proj j.succ.succ.succ) i)
+      (consEnv (m + 1) (consEnv prev (consEnv w ρ)))) = consEnv (bitLen (m + 1)) ρ := by
+    funext i; cases i using Fin.cases with
+    | zero => exact hbl
+    | succ j => rfl
+  rw [hs, hr]
+
 /-- `witnessCheckFunc φ` computes `if witnessBool ρ w φ then 1 else 0` for every `Σ₁ᵇ` formula `φ`. -/
 theorem evalPV1Pure_witnessCheckFunc {ctx : Nat} (φ : BussForm ctx) :
     IsSigma1b φ = true → ∀ (ρ : Fin ctx → Nat) (w : Nat),
@@ -2373,17 +2364,16 @@ theorem evalPV1Pure_witnessCheckFunc {ctx : Nat} (φ : BussForm ctx) :
       simp only [witnessCheckFunc, evalPV1Pure_comp, evalPV1Pure_eqB, vec2_zero, vec2_one]
       change (if evalPV1Pure t₁.toFunc ρ = evalPV1Pure t₂.toFunc ρ then 1 else 0) = _
       rw [evalPV1Pure_termToFunc, evalPV1Pure_termToFunc]
-      rcases Decidable.em (evalTermPure ρ t₁ = evalTermPure ρ t₂) with h | h <;> simp [witnessBool, h]
+      exact if_decide_eq _ _
   | le t₁ t₂ =>
       intro _ ρ w
       simp only [witnessCheckFunc, evalPV1Pure_comp, evalPV1Pure_leB, vec2_zero, vec2_one]
       change (if evalPV1Pure t₁.toFunc ρ ≤ evalPV1Pure t₂.toFunc ρ then 1 else 0) = _
       rw [evalPV1Pure_termToFunc, evalPV1Pure_termToFunc]
-      rcases Decidable.em (evalTermPure ρ t₁ ≤ evalTermPure ρ t₂) with h | h <;> simp [witnessBool, h]
+      exact if_decide_le _ _
   | neg φ _ =>
       intro h0 ρ w
-      apply evalPV1Pure_notBoolFn
-      exact evalPV1Pure_sigma0bFunc φ h0 ρ
+      exact evalPV1Pure_notBoolFn _ _ _ (evalPV1Pure_sigma0bFunc φ h0 ρ)
   | conj φ ψ ih1 ih2 =>
       intro h1 ρ w
       simp only [IsSigma1b, Bool.and_eq_true] at h1
@@ -2400,7 +2390,7 @@ theorem evalPV1Pure_witnessCheckFunc {ctx : Nat} (φ : BussForm ctx) :
       intro h1 ρ w
       simp only [IsSigma1b, Bool.and_eq_true] at h1
       apply evalPV1Pure_orBoolFn
-      · apply evalPV1Pure_notBoolFn; exact evalPV1Pure_sigma0bFunc φ h1.1 ρ
+      · exact evalPV1Pure_notBoolFn _ _ _ (evalPV1Pure_sigma0bFunc φ h1.1 ρ)
       · exact ih2 h1.2 ρ w
   | exB t φ ih =>
       intro h1 ρ w
@@ -2409,17 +2399,8 @@ theorem evalPV1Pure_witnessCheckFunc {ctx : Nat} (φ : BussForm ctx) :
           evalPV1Pure_proj, consEnv_zero]
         change (if fstNat w ≤ evalPV1Pure t.toFunc ρ then 1 else 0) = _
         rw [evalPV1Pure_termToFunc]
-        rcases Decidable.em (fstNat w ≤ evalTermPure ρ t) with h | h <;> simp [h]
-      · rw [evalPV1Pure_comp_cons']
-        have harg : consEnv (evalPV1Pure (sndFn (.proj 0)) (consEnv w ρ))
-            (fun i => evalPV1Pure (Fin.cases (fstFn (.proj 0)) (fun j => .proj j.succ) i)
-              (consEnv w ρ)) = consEnv (sndNat w) (consEnv (fstNat w) ρ) := by
-          congr 1
-          · exact evalPV1Pure_sndFn _ _
-          · funext i; cases i using Fin.cases with
-            | zero => simp [evalPV1Pure_fstFn, evalPV1Pure_proj, consEnv]
-            | succ j => rfl
-        rw [harg]; exact ih h1 (consEnv (fstNat w) ρ) (sndNat w)
+        exact if_decide_le _ _
+      · rw [evalPV1Pure_comp_cons', env_pair_fst_snd]; exact ih h1 (consEnv (fstNat w) ρ) (sndNat w)
   | exSharp t φ ih =>
       intro h1 ρ w
       apply evalPV1Pure_andBoolFn
@@ -2427,17 +2408,8 @@ theorem evalPV1Pure_witnessCheckFunc {ctx : Nat} (φ : BussForm ctx) :
           evalPV1Pure_bitLenFunc, evalPV1Pure_proj, consEnv_zero]
         change (if fstNat w ≤ bitLen (evalPV1Pure t.toFunc ρ) then 1 else 0) = _
         rw [evalPV1Pure_termToFunc]
-        rcases Decidable.em (fstNat w ≤ bitLen (evalTermPure ρ t)) with h | h <;> simp [h]
-      · rw [evalPV1Pure_comp_cons']
-        have harg : consEnv (evalPV1Pure (sndFn (.proj 0)) (consEnv w ρ))
-            (fun i => evalPV1Pure (Fin.cases (fstFn (.proj 0)) (fun j => .proj j.succ) i)
-              (consEnv w ρ)) = consEnv (sndNat w) (consEnv (fstNat w) ρ) := by
-          congr 1
-          · exact evalPV1Pure_sndFn _ _
-          · funext i; cases i using Fin.cases with
-            | zero => simp [evalPV1Pure_fstFn, evalPV1Pure_proj, consEnv]
-            | succ j => rfl
-        rw [harg]; exact ih h1 (consEnv (fstNat w) ρ) (sndNat w)
+        exact if_decide_le _ _
+      · rw [evalPV1Pure_comp_cons', env_pair_fst_snd]; exact ih h1 (consEnv (fstNat w) ρ) (sndNat w)
   | allSharp t φ ih =>
       intro h1 ρ w
       rw [witnessCheckFunc, evalPV1Pure_comp_cons_proj, evalPV1Pure_lrn,
@@ -2445,92 +2417,12 @@ theorem evalPV1Pure_witnessCheckFunc {ctx : Nat} (φ : BussForm ctx) :
       have ht : evalPV1Pure (.comp t.toFunc (fun i => .proj i.succ)) (consEnv w ρ) =
           evalTermPure ρ t := evalPV1Pure_termToFunc ρ t
       rw [ht]
-      have hgen : ∀ cur : Nat,
-          evalLRN
-            (evalPV1Pure (.comp (witnessCheckFunc φ)
-              (Fin.cases (.comp seqGetPV1Func (vec2 (.proj 0) (.zero _)))
-                (Fin.cases (.zero _) (fun i => .proj i.succ)))) (consEnv w ρ))
-            (fun c p => evalPV1Pure (andBoolFn (.proj 1) (.comp (witnessCheckFunc φ)
-              (Fin.cases (.comp seqGetPV1Func (vec2 (.proj 2) (.comp bitLenFunc (fun _ => .proj 0))))
-                (Fin.cases (.comp bitLenFunc (fun _ => .proj 0)) (fun i => .proj i.succ.succ.succ)))))
-              (consEnv c (consEnv p (consEnv w ρ))))
-            (fun c p => evalPV1Pure (andBoolFn (.proj 1) (.comp (witnessCheckFunc φ)
-              (Fin.cases (.comp seqGetPV1Func (vec2 (.proj 2) (.comp bitLenFunc (fun _ => .proj 0))))
-                (Fin.cases (.comp bitLenFunc (fun _ => .proj 0)) (fun i => .proj i.succ.succ.succ)))))
-              (consEnv c (consEnv p (consEnv w ρ))))
-            (fun c => evalPV1Pure (onePV1 _) (consEnv c (consEnv w ρ))) cur =
-            if (List.range (bitLen cur + 1)).all (fun y => witnessBool (consEnv y ρ) (seqGetNat w y) φ)
-            then 1 else 0 := by
-        intro cur
-        induction cur using Nat.strongRecOn with
-        | ind c ihc =>
-            cases c with
-            | zero =>
-                rw [evalLRN, bitLen_zero, Nat.zero_add, evalPV1Pure_comp_cons]
-                have harg : consEnv
-                    (evalPV1Pure (.comp seqGetPV1Func (vec2 (.proj 0) (.zero _))) (consEnv w ρ))
-                    (fun i => evalPV1Pure (Fin.cases (.zero _) (fun j => .proj j.succ) i) (consEnv w ρ)) =
-                    consEnv (seqGetNat w 0) (consEnv 0 ρ) := by
-                  congr 1
-                  · simp [evalPV1Pure_comp, evalPV1Pure_seqGetPV1Func, evalPV1Pure_proj,
-                      evalPV1Pure_zero, consEnv]
-                  · funext i; cases i using Fin.cases <;> rfl
-                rw [harg, ih h1 (consEnv 0 ρ) (seqGetNat w 0)]
-                simp only [List.range_one, List.all_cons, List.all_nil, Bool.and_true]
-            | succ m =>
-                have hprev := ihc ((m + 1) / 2) (by omega)
-                have hbit : bitLen (m + 1) = bitLen ((m + 1) / 2) + 1 := bitLen_pos (Nat.succ_ne_zero m)
-                set prev := evalLRN
-                  (evalPV1Pure (.comp (witnessCheckFunc φ)
-                    (Fin.cases (.comp seqGetPV1Func (vec2 (.proj 0) (.zero _)))
-                      (Fin.cases (.zero _) (fun i => .proj i.succ)))) (consEnv w ρ))
-                  (fun c p => evalPV1Pure (andBoolFn (.proj 1) (.comp (witnessCheckFunc φ)
-                    (Fin.cases (.comp seqGetPV1Func (vec2 (.proj 2) (.comp bitLenFunc (fun _ => .proj 0))))
-                      (Fin.cases (.comp bitLenFunc (fun _ => .proj 0)) (fun i => .proj i.succ.succ.succ)))))
-                    (consEnv c (consEnv p (consEnv w ρ))))
-                  (fun c p => evalPV1Pure (andBoolFn (.proj 1) (.comp (witnessCheckFunc φ)
-                    (Fin.cases (.comp seqGetPV1Func (vec2 (.proj 2) (.comp bitLenFunc (fun _ => .proj 0))))
-                      (Fin.cases (.comp bitLenFunc (fun _ => .proj 0)) (fun i => .proj i.succ.succ.succ)))))
-                    (consEnv c (consEnv p (consEnv w ρ))))
-                  (fun c => evalPV1Pure (onePV1 _) (consEnv c (consEnv w ρ))) ((m + 1) / 2)
-                rw [evalLRN]; simp only [ite_self, evalPV1Pure_onePV1]
-                have hstep : evalPV1Pure (andBoolFn (.proj 1) (.comp (witnessCheckFunc φ)
-                    (Fin.cases (.comp seqGetPV1Func (vec2 (.proj 2) (.comp bitLenFunc (fun _ => .proj 0))))
-                      (Fin.cases (.comp bitLenFunc (fun _ => .proj 0)) (fun i => .proj i.succ.succ.succ)))))
-                    (consEnv (m + 1) (consEnv prev (consEnv w ρ))) =
-                    if ((List.range (bitLen ((m + 1) / 2) + 1)).all
-                          (fun y => witnessBool (consEnv y ρ) (seqGetNat w y) φ) &&
-                        witnessBool (consEnv (bitLen (m + 1)) ρ) (seqGetNat w (bitLen (m + 1))) φ)
-                    then 1 else 0 := by
-                  apply evalPV1Pure_andBoolFn
-                  · exact hprev
-                  · rw [evalPV1Pure_comp_cons']
-                    have harg : consEnv
-                        (evalPV1Pure (.comp seqGetPV1Func
-                          (vec2 (.proj 2) (.comp bitLenFunc (fun _ => .proj 0))))
-                          (consEnv (m + 1) (consEnv prev (consEnv w ρ))))
-                        (fun i => evalPV1Pure (Fin.cases (.comp bitLenFunc (fun _ => .proj 0))
-                          (fun j => .proj j.succ.succ.succ) i)
-                          (consEnv (m + 1) (consEnv prev (consEnv w ρ)))) =
-                        consEnv (seqGetNat w (bitLen (m + 1))) (consEnv (bitLen (m + 1)) ρ) := by
-                      congr 1
-                      · simp [evalPV1Pure_comp, evalPV1Pure_seqGetPV1Func, evalPV1Pure_bitLenFunc,
-                          evalPV1Pure_proj, consEnv]; rfl
-                      · funext i; cases i using Fin.cases with
-                        | zero => simp [evalPV1Pure_comp, evalPV1Pure_bitLenFunc, evalPV1Pure_proj, consEnv]
-                        | succ j => rfl
-                    rw [harg]; exact ih h1 _ _
-                change Nat.min (evalPV1Pure (andBoolFn (.proj 1) (.comp (witnessCheckFunc φ)
-                    (Fin.cases (.comp seqGetPV1Func (vec2 (.proj 2) (.comp bitLenFunc (fun _ => .proj 0))))
-                      (Fin.cases (.comp bitLenFunc (fun _ => .proj 0)) (fun i => .proj i.succ.succ.succ)))))
-                    (consEnv (m + 1) (consEnv prev (consEnv w ρ)))) 1 = _
-                rw [hstep, hbit]
-                conv_rhs => rw [list_range_all_succ]
-                cases ((List.range (bitLen ((m + 1) / 2) + 1)).all
-                      (fun y => witnessBool (consEnv y ρ) (seqGetNat w y) φ) &&
-                    witnessBool (consEnv (bitLen ((m + 1) / 2) + 1) ρ)
-                      (seqGetNat w (bitLen ((m + 1) / 2) + 1)) φ) <;> rfl
-      exact hgen (evalTermPure ρ t)
+      exact evalLRN_andBool_spec (fun y => witnessBool (consEnv y ρ) (seqGetNat w y) φ) _ _
+        (by rw [evalPV1Pure_comp_cons, env_seqGet_zero]; exact ih h1 (consEnv 0 ρ) (seqGetNat w 0))
+        (fun c b => evalPV1Pure_andBoolFn _ _ _ b
+          (witnessBool (consEnv (bitLen (c + 1)) ρ) (seqGetNat w (bitLen (c + 1))) φ) rfl
+          (by rw [evalPV1Pure_comp_cons', env_seqGet_bitLen]; exact ih h1 _ _))
+        (evalTermPure ρ t)
   | allB _ _ _ => intro h1; cases h1
 
 /-- Synthesize a canonical `PV₁` witness for any true sharply bounded (`Σ₀ᵇ`) formula `φ`. -/
@@ -2555,6 +2447,14 @@ def sigma0bWitnessFunc : ∀ {ctx : Nat}, BussForm ctx → PV1Func false ctx
       let wPoly := (lenPoly entry).comp ((lenPoly t.toFunc).max PolyBound.id)
       buildSeqPV1Func t.toFunc (polyBoundFunc ctx wPoly) entry
   | ctx, .exB _ _ | ctx, .allB _ _ => .zero ctx
+
+private theorem maxBitLen_cons_le_bound {ctx : Nat} (ρ : Fin ctx → Nat) (y : Nat) (t : PV1Term false ctx)
+    (hy : bitLen y ≤ (lenPoly t.toFunc).eval (maxBitLen ρ)) :
+    maxBitLen (consEnv y ρ) ≤ ((lenPoly t.toFunc).max PolyBound.id).eval (maxBitLen ρ) := by
+  rw [maxBitLen_consEnv]
+  refine Nat.max_le.mpr ⟨Nat.le_trans hy (PolyBound.le_eval_max_left _ _ _), ?_⟩
+  have hid : maxBitLen ρ ≤ PolyBound.id.eval (maxBitLen ρ) := by rw [PolyBound.eval_id]; exact Nat.le_succ _
+  exact Nat.le_trans hid (PolyBound.le_eval_max_right _ _ _)
 
 /-- Whenever a `Σ₀ᵇ` formula `φ` evaluates to `true`, `sigma0bWitnessFunc φ` produces a valid
 `witnessBool` witness for `φ`. -/
@@ -2615,11 +2515,11 @@ theorem witnessBool_sigma0bWitnessFunc {ctx : Nat} (φ : BussForm ctx) :
                 rw [evalLRN, bitLen_zero]
                 refine ⟨Nat.le_refl 0, ?_⟩
                 rintro ⟨z, hz, hok⟩
-                have hz0 : z = 0 := by omega
+                have hz0 : z = 0 := Nat.le_zero.mp hz
                 subst hz0; exact hok
             | succ m =>
                 dsimp only
-                have hprev := ihc ((m + 1) / 2) (by omega)
+                have hprev := ihc ((m + 1) / 2) (bitLen_half_lt m)
                 have hbit : bitLen (m + 1) = bitLen ((m + 1) / 2) + 1 := bitLen_pos (Nat.succ_ne_zero m)
                 set prev := evalLRN 0
                   (fun c p => evalPV1Pure (iteFn (.comp (sigma0bFunc φ)
@@ -2629,19 +2529,12 @@ theorem witnessBool_sigma0bWitnessFunc {ctx : Nat} (φ : BussForm ctx) :
                     (Fin.cases (.comp bitLenFunc (fun _ => .proj 0)) (fun i => .proj i.succ.succ)))
                     (.comp bitLenFunc (fun _ => .proj 0)) (.proj 1)) (consEnv c (consEnv p ρ)))
                   (fun c => evalPV1Pure (.proj 0) (consEnv c ρ)) ((m + 1) / 2)
-                rw [evalLRN]; simp only [ite_self]
+                rw [evalLRN, ite_self]
                 have hchk : evalPV1Pure (.comp (sigma0bFunc φ)
                     (Fin.cases (.comp bitLenFunc (fun _ => .proj 0)) (fun i => .proj i.succ.succ)))
                     (consEnv (m + 1) (consEnv prev ρ)) =
                     if evalSigma0b (consEnv (bitLen (m + 1)) ρ) φ then 1 else 0 := by
-                  rw [evalPV1Pure_comp_cons']
-                  have harg : consEnv (evalPV1Pure (.comp bitLenFunc (fun _ => .proj 0))
-                      (consEnv (m + 1) (consEnv prev ρ)))
-                      (fun i => evalPV1Pure (.proj i.succ.succ) (consEnv (m + 1) (consEnv prev ρ))) =
-                      consEnv (bitLen (m + 1)) ρ := by
-                    congr 1
-                    simp [evalPV1Pure_comp, evalPV1Pure_bitLenFunc, evalPV1Pure_proj, consEnv]
-                  rw [harg]; exact evalPV1Pure_sigma0bFunc φ h0 _
+                  rw [evalPV1Pure_comp_cons', env_bitLen_lift]; exact evalPV1Pure_sigma0bFunc φ h0 _
                 have hstep : evalPV1Pure (iteFn (.comp (sigma0bFunc φ)
                     (Fin.cases (.comp bitLenFunc (fun _ => .proj 0)) (fun i => .proj i.succ.succ)))
                     (.comp bitLenFunc (fun _ => .proj 0)) (.proj 1))
@@ -2649,12 +2542,8 @@ theorem witnessBool_sigma0bWitnessFunc {ctx : Nat} (φ : BussForm ctx) :
                     if evalSigma0b (consEnv (bitLen (m + 1)) ρ) φ then bitLen (m + 1) else prev := by
                   rw [evalPV1Pure_iteFn, hchk]
                   cases evalSigma0b (consEnv (bitLen (m + 1)) ρ) φ with
-                  | true =>
-                      simp only [↓reduceIte, Nat.one_ne_zero]
-                      exact evalPV1Pure_bitLenFunc (fun _ => m + 1)
-                  | false =>
-                      simp only [Bool.false_eq_true, ↓reduceIte]
-                      rfl
+                  | true => exact evalPV1Pure_bitLenFunc (fun _ => m + 1)
+                  | false => rfl
                 change min (evalPV1Pure (iteFn (.comp (sigma0bFunc φ)
                     (Fin.cases (.comp bitLenFunc (fun _ => .proj 0)) (fun i => .proj i.succ.succ)))
                     (.comp bitLenFunc (fun _ => .proj 0)) (.proj 1))
@@ -2672,49 +2561,40 @@ theorem witnessBool_sigma0bWitnessFunc {ctx : Nat} (φ : BussForm ctx) :
                     exact ⟨Nat.le_refl _, fun _ => hcur⟩
                 | false =>
                     simp only [Bool.false_eq_true, ↓reduceIte]
-                    have hle : prev ≤ m + 1 := Nat.le_trans hprev.1
-                      (Nat.le_trans (by omega : bitLen ((m + 1) / 2) ≤ bitLen (m + 1))
-                        (bitLen_le_self (m + 1)))
+                    have hprev_le : prev ≤ bitLen (m + 1) := Nat.le_trans hprev.1 (bitLen_half_le m)
+                    have hle : prev ≤ m + 1 := Nat.le_trans hprev_le (bitLen_le_self (m + 1))
                     rw [Nat.min_eq_left hle]
-                    refine ⟨by omega, ?_⟩
+                    refine ⟨hprev_le, ?_⟩
                     rintro ⟨z, hz, hok⟩
-                    rcases Decidable.em (z = bitLen (m + 1)) with hzeq | hzeq
+                    by_cases hzeq : z = bitLen (m + 1)
                     · subst hzeq; rw [hcur] at hok; cases hok
-                    · exact hprev.2 ⟨z, by omega, hok⟩
+                    · exact hprev.2 ⟨z, Nat.le_of_lt_succ (Nat.lt_of_lt_of_le (Nat.lt_of_le_of_ne hz hzeq)
+                        (Nat.le_of_eq hbit)), hok⟩
       simp only [sigma0bWitnessFunc, evalPV1Pure_pairFn, witnessBool, fstNat_pairNat, sndNat_pairNat,
         Bool.and_eq_true, decide_eq_true_eq]
       have hySpec := hloop (evalTermPure ρ t)
       simp only [evalPV1Pure_comp_cons_proj, evalPV1Pure_termToFunc, evalPV1Pure_lrn,
         consEnv_zero, tailEnv_consEnv, evalPV1Pure_zero]
       have hyOk : evalSigma0b (consEnv _ ρ) φ = true :=
-        hySpec.2 (by rcases he with ⟨z, hz, hok⟩; exact ⟨z, by omega, hok⟩)
+        hySpec.2 (by rcases he with ⟨z, hz, hok⟩; exact ⟨z, Nat.lt_succ_iff.mp hz, hok⟩)
       refine ⟨hySpec.1, ih h0 _ hyOk⟩
   | allSharp t φ ih =>
       intro h0 ρ he
       simp only [evalSigma0b, List.all_eq_true, List.mem_range] at he
       simp only [sigma0bWitnessFunc, witnessBool, List.all_eq_true, List.mem_range]
       intro y hy
-      have hyLe : y ≤ bitLen (evalTermPure ρ t) := by omega
+      have hyLe : y ≤ bitLen (evalTermPure ρ t) := Nat.lt_succ_iff.mp hy
       have hfit : bitLen (evalPV1Pure (sigma0bWitnessFunc φ) (consEnv y ρ)) ≤
           bitLen (evalPV1Pure (polyBoundFunc _ ((lenPoly (sigma0bWitnessFunc φ)).comp
             ((lenPoly t.toFunc).max PolyBound.id))) ρ) := by
         apply bitLen_mono
         apply le_evalPV1_polyBoundFunc_of_bitLen
         refine Nat.le_trans (pv1_poly_bitLen _ (consEnv y ρ)) ?_
-        have hmb : maxBitLen (consEnv y ρ) ≤
-            ((lenPoly t.toFunc).max PolyBound.id).eval (maxBitLen ρ) := by
-          rw [maxBitLen_consEnv]
-          apply Nat.max_le.mpr
-          constructor
-          · have h1 : bitLen y ≤ bitLen (evalTermPure ρ t) :=
-              Nat.le_trans (bitLen_le_self y) hyLe
-            have h2 : bitLen (evalTermPure ρ t) ≤ (lenPoly t.toFunc).eval (maxBitLen ρ) := by
-              rw [← evalPV1Pure_termToFunc]; exact pv1_poly_bitLen t.toFunc ρ
-            exact Nat.le_trans (Nat.le_trans h1 h2) (PolyBound.le_eval_max_left _ _ _)
-          · have h3 : maxBitLen ρ ≤ PolyBound.id.eval (maxBitLen ρ) := by
-              simp only [PolyBound.eval_id]; omega
-            exact Nat.le_trans h3 (PolyBound.le_eval_max_right _ _ _)
-        exact Nat.le_trans (PolyBound.eval_mono _ hmb) (PolyBound.le_eval_comp _ _ _)
+        have h1 : bitLen y ≤ (lenPoly t.toFunc).eval (maxBitLen ρ) := by
+          refine Nat.le_trans (Nat.le_trans (bitLen_le_self y) hyLe) ?_
+          rw [← evalPV1Pure_termToFunc]; exact pv1_poly_bitLen t.toFunc ρ
+        exact Nat.le_trans (PolyBound.eval_mono _ (maxBitLen_cons_le_bound ρ y t h1))
+          (PolyBound.le_eval_comp _ _ _)
       rw [seqGetNat_buildSeqPV1Func _ _ _ ρ y (by rw [evalPV1Pure_termToFunc]; exact hyLe) hfit]
       exact ih h0 (consEnv y ρ) (he y hy)
   | exB _ _ _ | allB _ _ _ => intro h0; cases h0
@@ -2776,18 +2656,56 @@ def trimWitnessFunc : ∀ {ctx : Nat}, BussForm ctx → PV1Func false (ctx + 1)
             (Fin.cases (.proj 0) (fun i => .proj i.succ.succ)))
       buildSeqPV1Func lenTerm widthMask entryFn
 
-/-- Polynomial bit-length envelope for equal-width pairing `pairNat a b`. -/
-theorem pair_bitLen_poly_bound {a b M : Nat} {pa pb : PolyBound}
-    (ha : bitLen a ≤ pa.eval M) (hb : bitLen b ≤ pb.eval M) :
-    bitLen (pairNat a b) ≤ (((pa.max pb).add (pa.max pb)).add (PolyBound.const 1)).eval M := by
-  rw [bitLen_pairNat_eq_max]
-  have hm : max (bitLen a) (bitLen b) ≤ (pa.max pb).eval M :=
+private theorem pair_le_poly_bound {a b M : Nat} {pa pb : PolyBound}
+    (ha : a ≤ pa.eval M) (hb : b ≤ pb.eval M) :
+    2 * max a b + 1 ≤ (((pa.max pb).add (pa.max pb)).add (PolyBound.const 1)).eval M := by
+  have hm : max a b ≤ (pa.max pb).eval M :=
     Nat.max_le.mpr ⟨Nat.le_trans ha (PolyBound.le_eval_max_left _ _ _),
       Nat.le_trans hb (PolyBound.le_eval_max_right _ _ _)⟩
   have h1 := PolyBound.le_eval_add ((pa.max pb).add (pa.max pb)) (PolyBound.const 1) M
   have h2 := PolyBound.le_eval_add (pa.max pb) (pa.max pb) M
-  simp only [PolyBound.eval_const] at h1
-  omega
+  rw [PolyBound.eval_const] at h1
+  rw [Nat.two_mul]
+  exact Nat.le_trans (Nat.add_le_add (Nat.le_trans (Nat.add_le_add hm hm) h2) (Nat.le_succ 1)) h1
+
+/-- Polynomial bit-length envelope for equal-width pairing `pairNat a b`. -/
+theorem pair_bitLen_poly_bound {a b M : Nat} {pa pb : PolyBound}
+    (ha : bitLen a ≤ pa.eval M) (hb : bitLen b ≤ pb.eval M) :
+    bitLen (pairNat a b) ≤ (((pa.max pb).add (pa.max pb)).add (PolyBound.const 1)).eval M := by
+  rw [bitLen_pairNat_eq_max]; exact pair_le_poly_bound ha hb
+
+private theorem env_trim_ex {ctx : Nat} (g : PV1Func false (ctx + 1)) (y w : Nat) (ρ : Fin ctx → Nat)
+    (hg : evalPV1Pure (minFn (fstFn (.proj 0)) g) (consEnv w ρ) = y) :
+    consEnv (evalPV1Pure (sndFn (.proj 0)) (consEnv w ρ))
+      (fun i => evalPV1Pure (Fin.cases (minFn (fstFn (.proj 0)) g)
+        (fun i => .proj i.succ) i) (consEnv w ρ)) = consEnv (sndNat w) (consEnv y ρ) := by
+  have hsnd : evalPV1Pure (sndFn (.proj 0)) (consEnv w ρ) = sndNat w := evalPV1Pure_sndFn _ _
+  have hr : (fun i => evalPV1Pure (Fin.cases (minFn (fstFn (.proj 0)) g)
+      (fun i => .proj i.succ) i) (consEnv w ρ)) = consEnv y ρ := by
+    funext i; cases i using Fin.cases with
+    | zero => exact hg
+    | succ j => rfl
+  rw [hsnd, hr]
+
+private theorem env_trim_seqGet {ctx : Nat} (y w : Nat) (ρ : Fin ctx → Nat) :
+    consEnv (evalPV1Pure (.comp seqGetPV1Func (vec2 (.proj 1) (.proj 0))) (consEnv y (consEnv w ρ)))
+      (fun i => evalPV1Pure (Fin.cases (.proj 0) (fun i => .proj i.succ.succ) i)
+        (consEnv y (consEnv w ρ))) = consEnv (seqGetNat w y) (consEnv y ρ) := by
+  have hs : evalPV1Pure (.comp seqGetPV1Func (vec2 (.proj 1) (.proj 0))) (consEnv y (consEnv w ρ)) =
+      seqGetNat w y := by
+    rw [evalPV1Pure_comp, evalPV1Pure_seqGetPV1Func]; rfl
+  have hr : (fun i => evalPV1Pure (Fin.cases (.proj 0) (fun i => .proj i.succ.succ) i)
+      (consEnv y (consEnv w ρ))) = consEnv y ρ := by
+    funext i; cases i using Fin.cases <;> rfl
+  rw [hs, hr]
+
+private theorem trim_pair_eval {ctx : Nat} (f g : PV1Func false (ctx + 1)) (w : Nat) (ρ : Fin ctx → Nat) :
+    evalPV1Pure (pairFn (.comp f (Fin.cases (fstFn (.proj 0)) (fun i => .proj i.succ)))
+      (.comp g (Fin.cases (sndFn (.proj 0)) (fun i => .proj i.succ)))) (consEnv w ρ) =
+      pairNat (evalPV1Pure f (consEnv (fstNat w) ρ)) (evalPV1Pure g (consEnv (sndNat w) ρ)) := by
+  rw [evalPV1Pure_pairFn, evalPV1Pure_comp_cons_succ, evalPV1Pure_comp_cons_succ,
+    evalPV1Pure_fstFn, evalPV1Pure_sndFn]
+  rfl
 
 /-- Trimming preserves witness validity and enforces the `w`-independent polynomial bit-length
 envelope `(witBoundPoly φ).eval (maxBitLen ρ)` for every `Σ₁ᵇ` formula `φ`. -/
@@ -2805,30 +2723,29 @@ theorem trimWitnessFunc_spec {ctx : Nat} (φ : BussForm ctx) :
       intro ρ w
       have heval : evalPV1Pure (trimWitnessFunc (.conj φ ψ)) (consEnv w ρ) =
           pairNat (evalPV1Pure (trimWitnessFunc φ) (consEnv (fstNat w) ρ))
-            (evalPV1Pure (trimWitnessFunc ψ) (consEnv (sndNat w) ρ)) := by
-        simp only [trimWitnessFunc, evalPV1Pure_pairFn, evalPV1Pure_comp_cons_succ,
-          evalPV1Pure_fstFn, evalPV1Pure_sndFn, evalPV1Pure_proj, consEnv_zero]
+            (evalPV1Pure (trimWitnessFunc ψ) (consEnv (sndNat w) ρ)) :=
+        trim_pair_eval _ _ w ρ
       rw [heval]
       have h1 := ih1 ρ (fstNat w)
       have h2 := ih2 ρ (sndNat w)
       refine ⟨pair_bitLen_poly_bound h1.1 h2.1, ?_⟩
       intro hw
-      simp only [witnessBool, fstNat_pairNat, sndNat_pairNat, Bool.and_eq_true] at hw ⊢
-      exact ⟨h1.2 hw.1, h2.2 hw.2⟩
+      rw [witnessBool, fstNat_pairNat, sndNat_pairNat, Bool.and_eq_true]
+      have ⟨hw1, hw2⟩ := Bool.and_eq_true_iff.mp hw
+      exact ⟨h1.2 hw1, h2.2 hw2⟩
   | disj φ ψ ih1 ih2 =>
       intro ρ w
       have heval : evalPV1Pure (trimWitnessFunc (.disj φ ψ)) (consEnv w ρ) =
           pairNat (evalPV1Pure (trimWitnessFunc φ) (consEnv (fstNat w) ρ))
-            (evalPV1Pure (trimWitnessFunc ψ) (consEnv (sndNat w) ρ)) := by
-        simp only [trimWitnessFunc, evalPV1Pure_pairFn, evalPV1Pure_comp_cons_succ,
-          evalPV1Pure_fstFn, evalPV1Pure_sndFn, evalPV1Pure_proj, consEnv_zero]
+            (evalPV1Pure (trimWitnessFunc ψ) (consEnv (sndNat w) ρ)) :=
+        trim_pair_eval _ _ w ρ
       rw [heval]
       have h1 := ih1 ρ (fstNat w)
       have h2 := ih2 ρ (sndNat w)
       refine ⟨pair_bitLen_poly_bound h1.1 h2.1, ?_⟩
       intro hw
-      simp only [witnessBool, fstNat_pairNat, sndNat_pairNat, Bool.or_eq_true] at hw ⊢
-      rcases hw with h | h
+      rw [witnessBool, fstNat_pairNat, sndNat_pairNat, Bool.or_eq_true]
+      rcases Bool.or_eq_true_iff.mp hw with h | h
       · exact Or.inl (h1.2 h)
       · exact Or.inr (h2.2 h)
   | impl φ ψ _ ih2 =>
@@ -2836,8 +2753,8 @@ theorem trimWitnessFunc_spec {ctx : Nat} (φ : BussForm ctx) :
       have h2 := ih2 ρ w
       refine ⟨h2.1, ?_⟩
       intro hw
-      simp only [witnessBool, Bool.or_eq_true] at hw ⊢
-      rcases hw with h | h
+      rw [witnessBool, Bool.or_eq_true]
+      rcases Bool.or_eq_true_iff.mp hw with h | h
       · exact Or.inl h
       · exact Or.inr (h2.2 h)
   | exB t φ ih =>
@@ -2846,27 +2763,20 @@ theorem trimWitnessFunc_spec {ctx : Nat} (φ : BussForm ctx) :
       have ht : evalPV1Pure (.comp t.toFunc (fun i => .proj i.succ)) (consEnv w ρ) =
           evalTermPure ρ t := evalPV1Pure_termToFunc ρ t
       have hy_bl : bitLen y ≤ (lenPoly t.toFunc).eval (maxBitLen ρ) := by
-        have hle : y ≤ evalTermPure ρ t := Nat.min_le_right _ _
         have h2 : bitLen (evalTermPure ρ t) ≤ (lenPoly t.toFunc).eval (maxBitLen ρ) := by
           rw [← evalPV1Pure_termToFunc]; exact pv1_poly_bitLen t.toFunc ρ
-        exact Nat.le_trans (bitLen_mono hle) h2
-      have hmb : maxBitLen (consEnv y ρ) ≤ ((lenPoly t.toFunc).max PolyBound.id).eval (maxBitLen ρ) := by
-        rw [maxBitLen_consEnv]
-        apply Nat.max_le.mpr
-        exact ⟨Nat.le_trans hy_bl (PolyBound.le_eval_max_left _ _ _),
-          Nat.le_trans (by rw [PolyBound.eval_id]; exact Nat.le_succ _)
-            (PolyBound.le_eval_max_right _ _ _)⟩
+        exact Nat.le_trans (bitLen_mono (Nat.min_le_right _ _)) h2
+      have hmb := maxBitLen_cons_le_bound ρ y t hy_bl
       have hvSpec := ih (consEnv y ρ) (sndNat w)
       have hv_bl : bitLen (evalPV1Pure (trimWitnessFunc φ) (consEnv (sndNat w) (consEnv y ρ))) ≤
           ((witBoundPoly φ).comp ((lenPoly t.toFunc).max PolyBound.id)).eval (maxBitLen ρ) :=
         Nat.le_trans hvSpec.1 (Nat.le_trans (PolyBound.eval_mono _ hmb) (PolyBound.le_eval_comp _ _ _))
+      have hyfn : evalPV1Pure (minFn (fstFn (.proj 0)) (.comp t.toFunc (fun i => .proj i.succ)))
+          (consEnv w ρ) = y := by
+        rw [evalPV1Pure_minFn, evalPV1Pure_fstFn, evalPV1Pure_proj, consEnv_zero, ht]
       have heval : evalPV1Pure (trimWitnessFunc (.exB t φ)) (consEnv w ρ) =
           pairNat y (evalPV1Pure (trimWitnessFunc φ) (consEnv (sndNat w) (consEnv y ρ))) := by
-        simp only [trimWitnessFunc, evalPV1Pure_pairFn, evalPV1Pure_minFn, evalPV1Pure_fstFn,
-          evalPV1Pure_proj, consEnv_zero, ht, evalPV1Pure_comp_cons, evalPV1Pure_sndFn]
-        congr 1; congr 1; congr 1; funext i; cases i using Fin.cases with
-        | zero => simp [evalPV1Pure_minFn, evalPV1Pure_fstFn, evalPV1Pure_proj, consEnv, ht, y]
-        | succ j => rfl
+        rw [trimWitnessFunc, evalPV1Pure_pairFn, hyfn, evalPV1Pure_comp_cons', env_trim_ex _ y w ρ hyfn]
       rw [heval]
       refine ⟨pair_bitLen_poly_bound hy_bl hv_bl, ?_⟩
       intro hw
@@ -2887,23 +2797,17 @@ theorem trimWitnessFunc_spec {ctx : Nat} (φ : BussForm ctx) :
         have h2 : bitLen (evalTermPure ρ t) ≤ (lenPoly t.toFunc).eval (maxBitLen ρ) := by
           rw [← evalPV1Pure_termToFunc]; exact pv1_poly_bitLen t.toFunc ρ
         exact Nat.le_trans hle h2
-      have hmb : maxBitLen (consEnv y ρ) ≤ ((lenPoly t.toFunc).max PolyBound.id).eval (maxBitLen ρ) := by
-        rw [maxBitLen_consEnv]
-        apply Nat.max_le.mpr
-        exact ⟨Nat.le_trans hy_bl (PolyBound.le_eval_max_left _ _ _),
-          Nat.le_trans (by rw [PolyBound.eval_id]; exact Nat.le_succ _)
-            (PolyBound.le_eval_max_right _ _ _)⟩
+      have hmb := maxBitLen_cons_le_bound ρ y t hy_bl
       have hvSpec := ih (consEnv y ρ) (sndNat w)
       have hv_bl : bitLen (evalPV1Pure (trimWitnessFunc φ) (consEnv (sndNat w) (consEnv y ρ))) ≤
           ((witBoundPoly φ).comp ((lenPoly t.toFunc).max PolyBound.id)).eval (maxBitLen ρ) :=
         Nat.le_trans hvSpec.1 (Nat.le_trans (PolyBound.eval_mono _ hmb) (PolyBound.le_eval_comp _ _ _))
+      have hyfn : evalPV1Pure (minFn (fstFn (.proj 0))
+          (.comp bitLenFunc (fun _ => .comp t.toFunc (fun i => .proj i.succ)))) (consEnv w ρ) = y := by
+        rw [evalPV1Pure_minFn, evalPV1Pure_fstFn, evalPV1Pure_proj, consEnv_zero, ht]
       have heval : evalPV1Pure (trimWitnessFunc (.exSharp t φ)) (consEnv w ρ) =
           pairNat y (evalPV1Pure (trimWitnessFunc φ) (consEnv (sndNat w) (consEnv y ρ))) := by
-        simp only [trimWitnessFunc, evalPV1Pure_pairFn, evalPV1Pure_minFn, evalPV1Pure_fstFn,
-          evalPV1Pure_proj, consEnv_zero, ht, evalPV1Pure_comp_cons, evalPV1Pure_sndFn]
-        congr 1; congr 1; congr 1; funext i; cases i using Fin.cases with
-        | zero => simp [evalPV1Pure_minFn, evalPV1Pure_fstFn, evalPV1Pure_proj, consEnv, ht, y]
-        | succ j => rfl
+        rw [trimWitnessFunc, evalPV1Pure_pairFn, hyfn, evalPV1Pure_comp_cons', env_trim_ex _ y w ρ hyfn]
       rw [heval]
       refine ⟨pair_bitLen_poly_bound hy_bl hv_bl, ?_⟩
       intro hw
@@ -2939,66 +2843,34 @@ theorem trimWitnessFunc_spec {ctx : Nat} (φ : BussForm ctx) :
         set wmPoly := lenPoly (polyBoundFunc (b := false) ctx' inner)
         have hhdr : 2 * max B L + 1 ≤
             (((wmPoly.max (lenPoly t.toFunc)).add (wmPoly.max (lenPoly t.toFunc))).add
-              (PolyBound.const 1)).eval (maxBitLen ρ) := by
-          have hm : max B L ≤ (wmPoly.max (lenPoly t.toFunc)).eval (maxBitLen ρ) :=
-            Nat.max_le.mpr ⟨Nat.le_trans hB (PolyBound.le_eval_max_left _ _ _),
-              Nat.le_trans hL (PolyBound.le_eval_max_right _ _ _)⟩
-          have h1 := PolyBound.le_eval_add
-            ((wmPoly.max (lenPoly t.toFunc)).add (wmPoly.max (lenPoly t.toFunc)))
-            (PolyBound.const 1) (maxBitLen ρ)
-          have h2 := PolyBound.le_eval_add (wmPoly.max (lenPoly t.toFunc))
-            (wmPoly.max (lenPoly t.toFunc)) (maxBitLen ρ)
-          simp only [PolyBound.eval_const] at h1
-          omega
+              (PolyBound.const 1)).eval (maxBitLen ρ) :=
+          pair_le_poly_bound hB hL
         have harr : (L + 1) * B ≤
             (((lenPoly t.toFunc).add (PolyBound.const 1)).mul wmPoly).eval (maxBitLen ρ) := by
           rw [PolyBound.eval_mul]
-          have hL1 : L + 1 ≤ ((lenPoly t.toFunc).add (PolyBound.const 1)).eval (maxBitLen ρ) := by
-            have h1 := PolyBound.le_eval_add (lenPoly t.toFunc) (PolyBound.const 1) (maxBitLen ρ)
-            simp only [PolyBound.eval_const] at h1
-            omega
-          exact Nat.mul_le_mul hL1 hB
-        set hdrP := ((wmPoly.max (lenPoly t.toFunc)).add (wmPoly.max (lenPoly t.toFunc))).add
-          (PolyBound.const 1)
-        set arrP := ((lenPoly t.toFunc).add (PolyBound.const 1)).mul wmPoly
-        have hmax : max (2 * max B L + 1) ((L + 1) * B) ≤ (hdrP.max arrP).eval (maxBitLen ρ) :=
-          Nat.max_le.mpr ⟨Nat.le_trans hhdr (PolyBound.le_eval_max_left _ _ _),
-            Nat.le_trans harr (PolyBound.le_eval_max_right _ _ _)⟩
-        have htop1 := PolyBound.le_eval_add ((hdrP.max arrP).add (hdrP.max arrP))
-          (PolyBound.const 1) (maxBitLen ρ)
-        have htop2 := PolyBound.le_eval_add (hdrP.max arrP) (hdrP.max arrP) (maxBitLen ρ)
-        simp only [PolyBound.eval_const] at htop1
-        exact Nat.le_trans hseq (by omega)
+          have h1 := PolyBound.le_eval_add (lenPoly t.toFunc) (PolyBound.const 1) (maxBitLen ρ)
+          rw [PolyBound.eval_const] at h1
+          exact Nat.mul_le_mul (Nat.le_trans (Nat.add_le_add hL (Nat.le_succ 1)) h1) hB
+        exact Nat.le_trans hseq (pair_le_poly_bound hhdr harr)
       · intro hw
         simp only [witnessBool, List.all_eq_true, List.mem_range] at hw ⊢
         intro y hy
-        have hyLe : y ≤ bitLen (evalTermPure ρ t) := by omega
+        have hyLe : y ≤ bitLen (evalTermPure ρ t) := Nat.lt_succ_iff.mp hy
         have hentry : evalPV1Pure entryFn (consEnv y (consEnv w ρ)) =
             evalPV1Pure (trimWitnessFunc φ) (consEnv (seqGetNat w y) (consEnv y ρ)) := by
           dsimp only [entryFn]
-          rw [evalPV1Pure_comp_cons']
-          congr 1; congr 1
-          · simp only [evalPV1Pure_comp, evalPV1Pure_seqGetPV1Func, evalPV1Pure_proj,
-              vec2_zero, vec2_one]; rfl
-          · funext i; cases i using Fin.cases <;> rfl
+          rw [evalPV1Pure_comp_cons', env_trim_seqGet]
         have hfit : bitLen (evalPV1Pure entryFn (consEnv y (consEnv w ρ))) ≤
             bitLen (evalPV1Pure widthMask (consEnv w ρ)) := by
           rw [hentry, hwm]
           apply bitLen_mono
           apply le_evalPV1_polyBoundFunc_of_bitLen
-          have hmb : maxBitLen (consEnv y ρ) ≤ envP.eval (maxBitLen ρ) := by
-            rw [maxBitLen_consEnv]
-            apply Nat.max_le.mpr
-            constructor
-            · have h1 : bitLen y ≤ bitLen (evalTermPure ρ t) :=
-                Nat.le_trans (bitLen_le_self y) hyLe
-              have h2 : bitLen (evalTermPure ρ t) ≤ (lenPoly t.toFunc).eval (maxBitLen ρ) := by
-                rw [← evalPV1Pure_termToFunc]; exact pv1_poly_bitLen t.toFunc ρ
-              exact Nat.le_trans (Nat.le_trans h1 h2) (PolyBound.le_eval_max_left _ _ _)
-            · exact Nat.le_trans (by rw [PolyBound.eval_id]; exact Nat.le_succ _)
-                (PolyBound.le_eval_max_right _ _ _)
+          have hy_bl : bitLen y ≤ (lenPoly t.toFunc).eval (maxBitLen ρ) := by
+            refine Nat.le_trans (Nat.le_trans (bitLen_le_self y) hyLe) ?_
+            rw [← evalPV1Pure_termToFunc]; exact pv1_poly_bitLen t.toFunc ρ
           exact Nat.le_trans (ih (consEnv y ρ) (seqGetNat w y)).1
-            (Nat.le_trans (PolyBound.eval_mono _ hmb) (PolyBound.le_eval_comp _ _ _))
+            (Nat.le_trans (PolyBound.eval_mono _ (maxBitLen_cons_le_bound ρ y t hy_bl))
+              (PolyBound.le_eval_comp _ _ _))
         change witnessBool (consEnv y ρ)
           (seqGetNat (evalPV1Pure (buildSeqPV1Func lenTerm widthMask entryFn) (consEnv w ρ)) y) φ = true
         rw [seqGetNat_buildSeqPV1Func lenTerm widthMask entryFn (consEnv w ρ) y (by rw [hlen]; exact hyLe) hfit,
