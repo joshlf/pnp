@@ -2,10 +2,10 @@
 
 - **Target Venues:** ITP / CPP / LICS / ECCC
 - **Author:** Josh Liebow-Feeser (`hello@joshlf.com`)
-- **Primary Lean 4 Modules (Published in `joshlf/pnp` at `d5b322f`, Lean `v4.34.0`):**
-  - `PNP/IdealProofSystemCore.lean` (`3,493` LoC)
-  - `PNP/IdealProofSystemSimulations.lean` (`3,320` LoC)
-  - `PNP/IdealProofSystemAndValiant.lean` (`2,850` LoC)
+- **Primary Lean 4 Modules (Published in `joshlf/pnp` at `514476a`, Lean `v4.34.0`):**
+  - `PNP/IdealProofSystemCore.lean` (`3,299` LoC)
+  - `PNP/IdealProofSystemSimulations.lean` (`3,312` LoC)
+  - `PNP/IdealProofSystemAndValiant.lean` (`2,820` LoC)
   - `PNP/MonotoneAlgebraicCore.lean` (`2,053` LoC)
   - `PNP/JerrumSnirMonotoneSeparations.lean` (`3,446` LoC)
   - `PNP/AlgebraicNaturalProofsCore.lean` (`3,191` LoC)
@@ -27,7 +27,7 @@ From the root of the Lean repository (`https://github.com/joshlf/pnp`):
 ./scripts/check.sh
 ```
 
-See [`ARTIFACT_MAP.md`](ARTIFACT_MAP.md) for the exact 1-to-1 correspondence between definitions, theorems, and Lean declarations across all seven modules (`18,926` LoC, `1,369` declarations, `959` choice-free, `0` `sorry`s, `0` custom axioms).
+See [`ARTIFACT_MAP.md`](ARTIFACT_MAP.md) for the exact 1-to-1 correspondence between definitions, theorems, and Lean declarations across all seven modules (`18,694` LoC, `4,190` audited declarations, `3,272` choice-free, `4,170` computable, `0` `sorry`s, `0` custom axioms).
 
 ## Disclosure of AI Assistance
 
