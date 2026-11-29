@@ -378,7 +378,7 @@ Combining our four OBDD modules (\id{OBDDProofSystemCore}, \id{OBDDFeasibleInter
 \label{sec:boundaries}
 
 \paragraph{Kernel Audit Methodology.}
-We verified all 18 modules against Lean~4.28/Mathlib~\cite{moura2021lean4,mathlib2020lean} via meta-level reflection (\texttt{Lean.collectAxioms} and \texttt{!Lean.isNoncomputable}). Table~\ref{tab:claims} logs the exact Lean axioms and computability of key exported declarations, and the companion file \texttt{ARTIFACT\_MAP.md} provides a 1-to-1 trace of all modules and line numbers.
+We verified all 18 modules against Lean~4.34.0/Mathlib~\cite{moura2021lean4,mathlib2020lean} via meta-level reflection (\texttt{Lean.collectAxioms} and \texttt{!Lean.isNoncomputable}). Table~\ref{tab:claims} logs the exact Lean axioms and computability of key exported declarations, and the companion file \texttt{ARTIFACT\_MAP.md} provides a 1-to-1 trace of all modules and line numbers.
 
 \begin{table}[htbp]
 \centering
@@ -428,7 +428,7 @@ This work complements several concurrent and foundational formalizations:
 \begin{itemize}[leftmargin=1.5em,itemsep=2pt]
 \item \emph{Lean~4 Complexity Libraries:} \texttt{cslib-frontier}~\cite{barrett2026cslib} provides core CNF Resolution, DPLL Prover--Delayer tools, pyramid pebbling, read-once branching programs and NNFs, a ParitySystem skeleton, Cutting Planes basics, and Spira balancing, without $\RegRes = \SearchROBP$, $\GT'_k$, $\TreeCP \psep \DAGCP$, $\TreeResXor \psep \DAGResXor$, Bonet--Buss Frege equivalence, Prover--Liar games, or OBDD proof systems. Open Goat's \texttt{pequalnp-proofs}~\cite{mantinband2026pequalnp} formalizes $\TreeRes$ Prover--Delayer games and $\mathrm{BitPHP}$ lifting; Kamil Braun~\cite{braun2026bitphp} formalizes $\mathrm{BitPHP}$ lower bounds for unrestricted $\DAGResXor$ (a complementary hardness direction to our tree-vs-DAG separations).
 \item \emph{Cutting Planes and Verified Proof Checkers:} Borges's \texttt{lean-cutting-planes}~\cite{borges2024cutting} formalizes basic Cutting Planes inference in Lean~4, while \texttt{LeanVIPR}~\cite{song2026leanvipr}, \texttt{PBLean}~\cite{szeider2026pblean}, and HOL4/CakeML's \texttt{CakePB}~\cite{koops2025cakepb} focus on verified certificate checking for VIPR mixed-integer and pseudo-Boolean solvers without proof-complexity separations.
-\item \emph{BDDs and Resolution in Other Provers:} Yaron's \texttt{lean4-bdd}~\cite{yaron2025lean4bdd}, Isabelle's AFP \texttt{ROBDD}~\cite{michaelis2016robdd} and \texttt{Ordered\_Resolution\_Prover}~\cite{schlichtkrull2018ordered}, and Rocq's \texttt{bdds}~\cite{thery1999bdds} mechanize decision-diagram data structures and first-order resolution algorithms without Atserias--Kolaitis--Vardi, Kraj\'i\v{c}ek, or BIKS refutation complexity.
+\item \emph{BDDs and Resolution in Other Provers:} Yaron's \texttt{lean4-bdd}~\cite{yaron2025lean4bdd}, Isabelle's AFP \texttt{ROBDD}~\cite{michaelis2016robdd} and \texttt{Ordered\_Resolution\_Prover}~\cite{schlichtkrull2018ordered}, and Rocq's \texttt{bdds}~\cite{verma2000reflecting} mechanize decision-diagram data structures and first-order resolution algorithms without Atserias--Kolaitis--Vardi, Kraj\'i\v{c}ek, or BIKS refutation complexity.
 \end{itemize}
 
 \section{Conclusion}

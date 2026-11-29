@@ -1,3 +1,8 @@
+PNP.ABSRWAC02UpperBounds
+PNP.ABSRWAC0PHPLowerBounds
+PNP.ABSRWBoundaryExpansion
+PNP.ABSRWGeneratorCore
+PNP.ABSRWGeneratorLowerBounds
 PNP.AC02FregeResXorSim
 PNP.AC02FregeWRPBarrier
 PNP.AC02FregeWRPBarrierCore

@@ -55,6 +55,24 @@ open PNP.WilliamsPolynomialMethod
 open PNP.WilliamsACC0Bridge
 open PNP.WilliamsTC0AndNonUniformBarrier
 
+private theorem dg_x_le_x2 {x : Nat} (hx : 1 ≤ x) : x ≤ x ^ 2 := by
+  rw [Nat.pow_two]; exact Nat.le_mul_of_pos_left x hx
+
+private theorem dg_x2_le_x3 {x : Nat} (hx : 1 ≤ x) : x ^ 2 ≤ x ^ 3 := by
+  rw [Nat.pow_succ x 2]; exact Nat.le_mul_of_pos_right _ hx
+
+private theorem dg_drain_cost (c₁ c₂ k T : Nat) :
+    (4 + c₁) * T + 16 * k + c₂ + 26 = 4 * T + 16 * k + (c₁ * T + c₂) + 26 := by
+  rw [Nat.add_mul]; omega
+
+private theorem dg_quad1 {t w a b c d K N : Nat} (hN : 600 ≤ N) (hw : w ≤ a * N) (hb : b ≤ c * N)
+    (ht : t ≤ w * b + d) (hd : d ≤ 600 * N) (hac : a * c + 1 ≤ K) : t ≤ K * N ^ 2 := by
+  have h1 := Nat.mul_le_mul hw hb
+  rw [Nat.mul_assoc a N, Nat.mul_left_comm N c N, ← Nat.pow_two, ← Nat.mul_assoc a c] at h1
+  have h600 : 600 * N ≤ N ^ 2 := by rw [Nat.pow_two]; exact Nat.mul_le_mul_right N hN
+  have : (a * c + 1) * N ^ 2 ≤ K * N ^ 2 := Nat.mul_le_mul_right _ hac
+  rw [Nat.add_mul, Nat.one_mul] at this; omega
+
 /-- Concrete deterministic time class `DTIME(O(T(n) + n + 1))` on `BinaryMachine`. -/
 def InBM_DTIME (T : Nat → Nat) (L : Word → Bool) : Prop :=
   ∃ (p : BinaryMachine.Program) (c : Nat), ∀ x : Word,
@@ -596,12 +614,21 @@ theorem bm_pad_capacity (c n : Nat) :
     | zero => decide
     | succ m ihm => rw [Nat.pow_succ]; omega
   have h1pow : 1 ≤ 2 ^ n := Nat.one_le_two_pow
-  have hstep1 : c * (2 ^ n + n + 1) + 1 ≤ 2 * c * 2 ^ n + 1 := by nlinarith
-  have hstep2 : n + (c + 3) ≤ (c + 3) * 2 ^ n := by nlinarith
+  have hstep1 : c * (2 ^ n + n + 1) + 1 ≤ 2 * c * 2 ^ n + 1 := by
+    have h1 := Nat.mul_le_mul_left c (by omega : 2 ^ n + n + 1 ≤ 2 * 2 ^ n)
+    rw [Nat.mul_left_comm c 2, ← Nat.mul_assoc 2 c] at h1; omega
+  have hstep2 : n + (c + 3) ≤ (c + 3) * 2 ^ n := by
+    have h2 : c + 2 ≤ (c + 2) * 2 ^ n := Nat.le_mul_of_pos_right _ h1pow
+    have hadd : (c + 3) * 2 ^ n = 2 ^ n + (c + 2) * 2 ^ n := by
+      rw [show c + 3 = 1 + (c + 2) by omega, Nat.add_mul, Nat.one_mul]
+    omega
   have hprod : (3 * c + 4) * 2 ^ n ≤ 2 ^ (c + 3) * 2 ^ n :=
     Nat.mul_le_mul_right (2 ^ n) h3c
+  have hsum : (2 * c + (c + 3)) * 2 ^ n + 1 ≤ (3 * c + 4) * 2 ^ n := by
+    rw [show 3 * c + 4 = (2 * c + (c + 3)) + 1 by omega, Nat.add_mul (2 * c + (c + 3)) 1, Nat.one_mul]; omega
+  rw [Nat.add_mul (2 * c) (c + 3)] at hsum
   rw [Nat.pow_add, Nat.mul_comm (2 ^ n) (2 ^ (c + 3))]
-  nlinarith
+  omega
 
 /-- Concrete succinct table verifier backed by `BinaryMachine` execution of `(p, c)` with
 constant input padding `pad`. Given a `2^(|x| + pad)`-bit witness table `W`, the first
@@ -851,10 +878,12 @@ private theorem diag_bounds_of_ge (e c n : Nat) (hn : e + c + 514 ≤ n) :
     have hmul : c * (2 ^ (n / 3) + n + 1) + 1 ≤ (c + 1) * (2 * 2 ^ (n / 3)) := by
       have := Nat.mul_le_mul_left c hadd
       have hpos : 1 ≤ 2 * 2 ^ (n / 3) := by have := @Nat.one_le_two_pow (n / 3); omega
-      nlinarith
+      rw [Nat.add_mul, Nat.one_mul]; omega
     have h2 : (c + 1) * (2 * 2 ^ (n / 3)) ≤ 2 ^ binLen c * 2 ^ 3 * 2 ^ (n / 3) := by
-      have := Nat.mul_le_mul_right (2 * 2 ^ (n / 3)) hle_c
-      nlinarith
+      have hle2 := Nat.mul_le_mul_right (2 * 2 ^ (n / 3)) hle_c
+      have hle8 : 2 ^ binLen c * (2 * 2 ^ (n / 3)) ≤ 2 ^ binLen c * (2 ^ 3 * 2 ^ (n / 3)) :=
+        Nat.mul_le_mul_left _ (Nat.mul_le_mul_right _ (by decide : 2 ≤ 2 ^ 3))
+      rw [← Nat.mul_assoc (2 ^ binLen c) (2 ^ 3)] at hle8; exact le_trans hle2 hle8
     have heq : 2 ^ binLen c * 2 ^ 3 * 2 ^ (n / 3) = 2 ^ (n / 3 + binLen c + 3) := by
       rw [← Nat.pow_add, ← Nat.pow_add]; congr 1; omega
     exact le_trans hmul (le_trans h2 (le_of_eq heq))
@@ -879,7 +908,11 @@ private theorem diag_bounds_of_ge (e c n : Nat) (hn : e + c + 514 ≤ n) :
       _ ≤ 2 ^ (n - 14 * binLen (n + 1)) * (2 ^ 5 * (n + 2) * (n + 2) ^ 14) :=
           Nat.mul_le_mul_left _ (Nat.mul_le_mul_right _ h14_5)
       _ = (n + 2) ^ 15 * 2 ^ (n - 14 * binLen (n + 1) + 5) := by
-          rw [Nat.pow_add, show 15 = 1 + 14 by rfl, Nat.pow_add (n + 2) 1 14, Nat.pow_one]; ring
+          rw [Nat.pow_add, show 15 = 1 + 14 by rfl, Nat.pow_add (n + 2) 1 14, Nat.pow_one,
+            Nat.mul_assoc (2 ^ 5), Nat.mul_comm (2 ^ 5),
+            ← Nat.mul_assoc (2 ^ (n - 14 * binLen (n + 1))),
+            Nat.mul_comm (2 ^ (n - 14 * binLen (n + 1))),
+            Nat.mul_assoc ((n + 2) * (n + 2) ^ 14)]
   have h2 : c * (2 ^ n / (n + 2) ^ 15 + n + 1) ≤ 2 ^ diagShift n c := by
     dsimp only [diagShift]
     have hadd : 2 ^ n / (n + 2) ^ 15 + n + 1 ≤ 2 * 2 ^ (n - 14 * binLen (n + 1) + 5) := by omega
@@ -1071,7 +1104,7 @@ theorem tight_clock_lt_two_pow {n e s wExp k1 k2 m : Nat} {x y : Word}
     have hlt := lt_two_pow_binLen (e + s + 16)
     have hpow : 2 ^ binLen (e + s + 16) ≤ 2 ^ k2 := Nat.pow_le_pow_right (by decide) hk2
     have h35 : 35 * e + 9 * s + 98 ≤ 64 * (e + s + 17) := by omega
-    have h64 : 64 * 2 ^ k2 = 2 ^ (k2 + 6) := by rw [show (64 : Nat) = 2 ^ 6 by decide, ← Nat.pow_add]; ring
+    have h64 : 64 * 2 ^ k2 = 2 ^ (k2 + 6) := by rw [show (64 : Nat) = 2 ^ 6 by decide, ← Nat.pow_add, Nat.add_comm 6]
     have hk_le : 2 ^ (k2 + 6) ≤ 2 ^ (4 * k2 + 12) := Nat.pow_le_pow_right (by decide) (by omega)
     exact le_trans h35 (le_trans (Nat.mul_le_mul_left 64 (by omega)) (le_trans (le_of_eq h64) hk_le))
   have hpoly_lt : 256 * (2 * e + 4) ^ 4 + (35 * e + 9 * s + 98) ≤ 2 ^ (4 * k2 + 13) := by
@@ -1125,6 +1158,15 @@ theorem stEncodeLeft_repEmpty (k : Nat) (w : Word) (hw : w ≠ []) :
       simp only [List.replicate_succ, stEncodeLeft]
       rw [ih [true] (by simp), List.map_cons, List.map_nil, List.flatten_cons]
       simp only [List.cons_append, List.nil_append]
+
+private theorem dg_skipRight_repFalse {prog : Program} {b : Nat} {ex : Fin 1 → Nat}
+    (h : Installed skipRightNonBlank prog b ex) (p : Nat) (L R : List Symbol) :
+    Executes (step prog) (b, (L, some false, List.replicate p (some false) ++ none :: R)) (p + 2)
+      (ex 0, (List.replicate (p + 1) (some false) ++ L, none, R)) := by
+  have s := skipRightNonBlank_exec h (List.replicate (p + 1) false) L R
+  simp only [List.map_replicate, List.length_replicate, List.reverse_replicate] at s
+  simp only [List.replicate_succ, List.cons_append, List.head?_cons, Option.getD_some, List.tail_cons] at s ⊢
+  rwa [entry_of_pos (by rw [skipRightNonBlank_len]; exact Nat.zero_lt_one)] at s
 
 /-- Scan left across the initial `false` bits and erase the `true` sentinel of `r0` plus the 15 empty
 trailing registers `r1 .. r15` on `stLeftTape (List.replicate m false :: List.replicate 15 []) M R`,
@@ -1315,16 +1357,7 @@ theorem wipeTailRegs1to15_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat
   rw [entry_of_pos hB3_pos] at s3
   dsimp only [inv31] at ht3
   simp only [↓reduceIte] at ht3
-  have s4_raw := skipRightNonBlank_exec hB4 (List.replicate (m' + 1) false) (List.replicate (31 + M) none) R
-  have hs4_end : (List.map some (List.replicate (m' + 1) false)).reverse ++ List.replicate (31 + M) none =
-      List.replicate (m' + 1) (some false) ++ List.replicate (31 + M) none := by
-    simp [List.map_replicate, List.reverse_replicate]
-  have hs4_in : (List.map some (List.replicate (m' + 1) false) ++ none :: R).head?.getD none = some false ∧
-      (List.map some (List.replicate (m' + 1) false) ++ none :: R).tail =
-      List.replicate m' (some false) ++ none :: R := by
-    simp [List.map_replicate, List.replicate_succ]
-  rw [entry_of_pos (by rw [skipRightNonBlank_len]; omega), hs4_in.1, hs4_in.2,
-    List.length_replicate, hs4_end] at s4_raw
+  have s4_raw := dg_skipRight_repFalse hB4 m' (List.replicate (31 + M) none) R
   subst ht2 ht3
   have hcomp := execComp s0 (execComp s1 (execComp s2 (execComp s3 s4_raw)))
   simpa [show 1 + (m' + 2 + (15 * 3 + (31 * 1 + (m' + 1 + 1)))) = 2 * (m' + 1) + 79 by omega] using hcomp
@@ -1439,20 +1472,7 @@ theorem binIncBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → Nat}
             (p' + 2)
             (exits3 (exits 0) (exits 1) (base + 1) 0,
               List.replicate (p' + 1) (some false) ++ List.replicate (tn + 1) none, none, R) := by
-          have sraw := skipRightNonBlank_exec hc0' (List.replicate (p' + 1) false)
-            (List.replicate (tn + 1) none) R
-          have hsraw_end : (List.map some (List.replicate (p' + 1) false)).reverse ++
-                List.replicate (tn + 1) none =
-              List.replicate (p' + 1) (some false) ++ List.replicate (tn + 1) none := by
-            simp [List.map_replicate, List.reverse_replicate]
-          have hsraw_in : (List.map some (List.replicate (p' + 1) false) ++ none :: R).head?.getD none =
-              some false ∧
-              (List.map some (List.replicate (p' + 1) false) ++ none :: R).tail =
-              List.replicate p' (some false) ++ none :: R := by
-            simp [List.map_replicate, List.replicate_succ]
-          rw [entry_of_pos (by rw [skipRightNonBlank_len]; exact Nat.zero_lt_one),
-            hsraw_in.1, hsraw_in.2, List.length_replicate, hsraw_end] at sraw
-          simpa [List.replicate_succ] using sraw
+          simpa [List.replicate_succ] using dg_skipRight_repFalse hc0' p' (List.replicate (tn + 1) none) R
         refine ⟨1 + (p' + 1 + 1), by omega, tn + 1, ?_⟩
         simpa [binIncStep, List.map_replicate] using execComp st1 st2
     | cons v vs' ih =>
@@ -1522,11 +1542,9 @@ theorem binIncBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → Nat}
                 obtain ⟨rem, hrem, tn', hex⟩ := ih (pref + 1) tn (by simp at hlen ⊢; omega)
                 dsimp only at hex; rw [hrw_pref] at hex
                 refine ⟨1 + (1 + rem), by simp at hrem ⊢; omega, tn', ?_⟩
-                cases hres : (binIncStep (u :: us)).1
-                · simp only [hres, Bool.false_eq_true, ↓reduceIte] at hex
-                  simpa [binIncStep, hres] using execComp st1 (execComp st2 hex)
-                · simp only [hres, ↓reduceIte] at hex
-                  simpa [binIncStep, hres] using execComp st1 (execComp st2 hex)
+                cases hres : (binIncStep (u :: us)).1 <;>
+                  (simp only [hres, Bool.false_eq_true, ↓reduceIte] at hex;
+                   simpa [binIncStep, hres] using execComp st1 (execComp st2 hex))
   rcases bs with _ | ⟨b₀, bs_rest⟩
   · cases hbs
   · have s0 := atom_seq_exec' 1 hinst (by rw [loop2_len]; exact hbody_pos)
@@ -1654,6 +1672,18 @@ theorem binShiftLeft_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
     have s1 := stepAt (by decide) (by cases b₀ <;> simp <;> omega) (hl1 b₀) (rfl : action 3
         (bs_rest.map some ++ List.replicate tailN none, some b₀, none :: R) =
         some (bs_rest.map some ++ List.replicate tailN none, none, none :: R))
+    have hfin_fn : ∀ (revAcc : Word) (c : Bool),
+        (if revAcc.isEmpty then none else some (revAcc.head?.getD false)) ::
+          ((if revAcc.isEmpty then [] else revAcc.tail.map some) ++ none ::
+            (if revAcc.isEmpty then [] else [none]) ++ R) =
+          revAcc.map some ++ none :: none :: R := fun revAcc _ => by
+      cases revAcc with | nil => rfl | cons _ _ => simp [List.append_assoc]
+    have stepL : ∀ (c : Bool) (L₁ : List Symbol) (prev : Symbol) (rr : List Symbol) (t' : TapeData),
+        action 1 (L₁, prev, rr) = some t' →
+        Executes (step p) (base + (if c then 3 else 2), (L₁, prev, rr)) 1
+          (base + (if c then 5 else 4), t') := fun c L₁ prev rr t' ha => by
+      cases c <;> [exact stepAt (by decide) hlt_all.2.2.2.1 (hl2 prev) ha;
+        exact stepAt (by decide) hlt_all.2.2.2.2.1 (hl3 prev) ha]
     have hloop : ∀ (us revAcc : Word) (c : Bool) (tn : Nat),
         revAcc.reverse ++ c :: us = b₀ :: bs_rest →
         ∃ tn', Executes (step p)
@@ -1670,42 +1700,20 @@ theorem binShiftLeft_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
       induction us with
       | nil =>
           intro revAcc c tn hacc
-          have hr_eq : c :: revAcc = (b₀ :: bs_rest).reverse := by
-            have := congrArg List.reverse hacc
-            simpa using this
-          have stepL : ∀ (prev : Symbol) (rr : List Symbol),
-              Executes (step p) (base + (if c then 3 else 2), (List.replicate tn none, prev, rr)) 1
-                (base + (if c then 5 else 4),
-                  ((List.replicate tn none).tail, (List.replicate tn none).head?.getD none, prev :: rr)) := by
-            intro prev rr
-            cases c with
-            | false => exact stepAt (by decide) hlt_all.2.2.2.1 (hl2 prev) rfl
-            | true => exact stepAt (by decide) hlt_all.2.2.2.2.1 (hl3 prev) rfl
-          have sA := stepL
+          have hr_eq : c :: revAcc = (b₀ :: bs_rest).reverse := by simpa using congrArg List.reverse hacc
+          have sA := stepL c (List.replicate tn none)
             (if revAcc.isEmpty then none else some (revAcc.head?.getD false))
             ((if revAcc.isEmpty then [] else revAcc.tail.map some) ++ none ::
               (if revAcc.isEmpty then [] else [none]) ++ R)
-          have hfin : (if revAcc.isEmpty then none else some (revAcc.head?.getD false)) ::
-              ((if revAcc.isEmpty then [] else revAcc.tail.map some) ++ none ::
-                (if revAcc.isEmpty then [] else [none]) ++ R) =
-              revAcc.map some ++ none :: none :: R := by
-            cases revAcc with
-            | nil => rfl
-            | cons r rs => simp [List.append_assoc]
+            ((List.replicate tn none).tail, (List.replicate tn none).head?.getD none, _) rfl
+          have hfin := hfin_fn revAcc c
           have sB : Executes (step p)
               (base + (if c then 5 else 4),
                 ((List.replicate tn none).tail, none,
                   revAcc.map some ++ none :: none :: R)) 1
               (base + 6, ((List.replicate tn none).tail, some c, revAcc.map some ++ none :: none :: R)) := by
-            cases tn with
-            | zero =>
-                cases c with
-                | false => exact stepAt (by decide) hlt_all.2.2.2.2.2 (hl4 none) rfl
-                | true => exact stepAt (by decide) hlt_all.2.2.2.2.2 (hl5 none) rfl
-            | succ tn' =>
-                cases c with
-                | false => exact stepAt (by decide) hlt_all.2.2.2.2.2 (hl4 none) rfl
-                | true => exact stepAt (by decide) hlt_all.2.2.2.2.2 (hl5 none) rfl
+            cases tn <;> cases c <;>
+              exact stepAt (by decide) hlt_all.2.2.2.2.2 (by first | exact hl4 none | exact hl5 none) rfl
           have htn : (List.replicate tn (none : Symbol)).tail = List.replicate (tn - 1) (none : Symbol) := by
             cases tn <;> rfl
           have hhead : ((List.replicate tn (none : Symbol)).head?.getD (none : Symbol)) = (none : Symbol) := by
@@ -1732,51 +1740,18 @@ theorem binShiftLeft_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
               (base + (if u then 3 else 2),
                 (us'.map some ++ List.replicate tn none, some c,
                   revAcc.map some ++ none :: none :: R)) := by
-            have sA : Executes (step p)
-                (base + (if c then 3 else 2),
-                  (some u :: us'.map some ++ List.replicate tn none,
-                    if revAcc.isEmpty then none else some (revAcc.head?.getD false),
-                    (if revAcc.isEmpty then [] else revAcc.tail.map some) ++ none ::
-                      (if revAcc.isEmpty then [] else [none]) ++ R)) 1
-                (base + (if c then 5 else 4),
-                  (us'.map some ++ List.replicate tn none, some u,
-                    revAcc.map some ++ none :: none :: R)) := by
-              have hfin : (if revAcc.isEmpty then none else some (revAcc.head?.getD false)) ::
-                  ((if revAcc.isEmpty then [] else revAcc.tail.map some) ++ none ::
-                    (if revAcc.isEmpty then [] else [none]) ++ R) =
-                  revAcc.map some ++ none :: none :: R := by
-                cases revAcc with
-                | nil => rfl
-                | cons r rs => simp [List.append_assoc]
-              let prevSym : Symbol := if revAcc.isEmpty then none else some (revAcc.head?.getD false)
-              let restRight : List Symbol :=
-                (if revAcc.isEmpty then [] else revAcc.tail.map some) ++ none ::
-                  (if revAcc.isEmpty then [] else [none]) ++ R
-              have ha_sA : action 1
-                  (some u :: us'.map some ++ List.replicate tn none, prevSym, restRight) =
-                  some (us'.map some ++ List.replicate tn none, some u,
-                    revAcc.map some ++ none :: none :: R) := by
-                change some (us'.map some ++ List.replicate tn none, some u, prevSym :: restRight) =
-                  some (us'.map some ++ List.replicate tn none, some u,
-                    revAcc.map some ++ none :: none :: R)
-                rw [hfin]
-              cases c with
-              | false => exact stepAt (by decide) hlt_all.2.2.2.1 (hl2 prevSym) ha_sA
-              | true => exact stepAt (by decide) hlt_all.2.2.2.2.1 (hl3 prevSym) ha_sA
+            have sA := stepL c (some u :: us'.map some ++ List.replicate tn none) _ _ _ (by
+              change some (us'.map some ++ List.replicate tn none, some u, _) = _; rw [hfin_fn revAcc c])
             have sB : Executes (step p)
                 (base + (if c then 5 else 4),
-                  (us'.map some ++ List.replicate tn none, some u,
-                    revAcc.map some ++ none :: none :: R)) 1
+                  (us'.map some ++ List.replicate tn none, some u, revAcc.map some ++ none :: none :: R)) 1
                 (base + (if u then 3 else 2),
-                  (us'.map some ++ List.replicate tn none, some c,
-                    revAcc.map some ++ none :: none :: R)) := by
-              cases c with
-              | false => cases u with
-                | false => exact stepAt (by decide) hlt_all.2.1 (hl4 (some false)) rfl
-                | true => exact stepAt (by decide) hlt_all.2.2.1 (hl4 (some true)) rfl
-              | true => cases u with
-                | false => exact stepAt (by decide) hlt_all.2.1 (hl5 (some false)) rfl
-                | true => exact stepAt (by decide) hlt_all.2.2.1 (hl5 (some true)) rfl
+                  (us'.map some ++ List.replicate tn none, some c, revAcc.map some ++ none :: none :: R)) := by
+              cases c <;> cases u <;> first
+                | exact stepAt (by decide) hlt_all.2.1 (hl4 (some false)) rfl
+                | exact stepAt (by decide) hlt_all.2.2.1 (hl4 (some true)) rfl
+                | exact stepAt (by decide) hlt_all.2.1 (hl5 (some false)) rfl
+                | exact stepAt (by decide) hlt_all.2.2.1 (hl5 (some true)) rfl
             exact execComp sA sB
           -- `sB` puts `some c` under head and pushes `revAcc`, matching `ih (c :: revAcc) u tn`:
           obtain ⟨tn', hex_ih⟩ := ih (c :: revAcc) u tn (by simpa [List.append_assoc] using hacc)
@@ -1901,10 +1876,8 @@ theorem binaryZeroPadLeft_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat
         rw [show 2 ^ m - 1 - rem = 1 + (2 ^ m - 1 - (rem + 1)) by omega, List.replicate_add]
         rfl
       have hBnd_step : Bnd (rem + 1) - Bnd rem = 6 * m + 7 := by
-        dsimp only [Bnd]
-        have heq : (rem + 1 + 1) * (6 * m + 7) = (rem + 1) * (6 * m + 7) + (6 * m + 7) := by ring
-        omega
-      have hBnd_mono : Bnd rem ≤ Bnd (rem + 1) := by dsimp only [Bnd]; nlinarith
+        dsimp only [Bnd]; rw [Nat.add_mul, Nat.one_mul]; omega
+      have hBnd_mono : Bnd rem ≤ Bnd (rem + 1) := by omega
       refine ⟨kinc + (3 * m + 3), by rw [hBnd_step]; omega, _, htot, ?_, hBnd_mono⟩
       exact ⟨(binIncStep bs).2, tn₂, hspec.1 ▸ hbs_len, by omega, hval', by rw [hrw]⟩)
     (fun t hinv => by
@@ -1983,22 +1956,18 @@ theorem binaryZeroPadLeft_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat
         have : (2 ^ (m2 + 2) - 1 + 1) * (6 * (m2 + 2) + 7) = 2 ^ (m2 + 2) * (6 * (m2 + 2) + 7) := by
           have := @Nat.one_le_two_pow (m2 + 2); rw [Nat.sub_add_cancel this]
         simpa only [Bnd, this] using hkl
-      have hm2_pow : m2 + 2 ≤ 2 ^ (m2 + 2) := by
-        have : ∀ k, k ≤ 2 ^ k := fun k => by
-          induction k with
-          | zero => decide
-          | succ k ih =>
-              have h1 := @Nat.one_le_two_pow k
-              rw [Nat.pow_succ]
-              omega
-        exact this (m2 + 2)
+      have hm2_pow : m2 + 2 ≤ 2 ^ (m2 + 2) := Nat.le_of_lt (Nat.lt_pow_self (by decide : 1 < 2))
       have hlin : 2 * (m2 + 2) + 79 + kl + 4 ≤
           2 * 2 ^ (m2 + 2) + 2 ^ (m2 + 2) * (6 * (m2 + 2) + 7) + 83 := by
         have h2m2 := Nat.mul_le_mul_left 2 hm2_pow
         omega
       calc 2 * (m2 + 2) + 79 + kl + 4
         _ ≤ 2 * 2 ^ (m2 + 2) + 2 ^ (m2 + 2) * (6 * (m2 + 2) + 7) + 83 := hlin
-        _ ≤ (12 * (m2 + 2) + 16) * 2 ^ (m2 + 2) + 100 := by nlinarith
+        _ ≤ (12 * (m2 + 2) + 16) * 2 ^ (m2 + 2) + 100 := by
+          have hmul : (6 * (m2 + 2) + 9) * 2 ^ (m2 + 2) ≤ (12 * (m2 + 2) + 16) * 2 ^ (m2 + 2) :=
+            Nat.mul_le_mul_right _ (by omega)
+          rw [Nat.add_mul (12 * (m2 + 2)) 16, Nat.add_mul (6 * (m2 + 2)) 9] at hmul
+          rw [Nat.add_mul (12 * (m2 + 2)) 16, Nat.mul_comm (2 ^ (m2 + 2)), Nat.add_mul]; omega
     · rw [← Nat.add_assoc (2 * (m2 + 2) + 79) kl 4] at htot
       simpa [hm2] using htot
   · exact absurd hfalse False.elim
@@ -2080,8 +2049,9 @@ theorem paddedBaselineEvalBlock_exec {p : Program} {base : Nat} {exits : Fin 2 �
   rw [hd'_eq] at s2
   have hH2 : 2 * H = 2 ^ m := by
     dsimp only [H]; rw [← Nat.pow_succ']; congr 1; omega
+  have h20H : 20 * H = 10 * 2 ^ m := by rw [← hH2, ← Nat.mul_assoc]
   have h2m : (12 * m + 40) * 2 ^ m = (12 * m + 16) * 2 ^ m + 20 * H + 14 * 2 ^ m := by
-    rw [← hH2]; ring
+    rw [h20H, Nat.add_assoc _ (10 * 2 ^ m), ← Nat.add_mul, ← Nat.add_mul]
   have h1p : 1 ≤ 2 ^ m := @Nat.one_le_two_pow m
   have htot_bd : k₁ + k₂ ≤ (12 * m + 40) * 2 ^ m + 20 * enc.length + 150 := by
     calc k₁ + k₂
@@ -2187,23 +2157,15 @@ private theorem dlDrainWhile_exec {k : Nat} (r : Fin k) (onFalse onTrue : LStack
                 (if b then (compileLStackBlock (.seq onFalse (.jump (1 : Fin 2)))).len else 0),
                 stLeftTape (regs'.set r.val ws) M₁ R') t₂
                 (base, stLeftTape regs₂ M₂ R₂) ∧ 2 ≤ M₂ ∧ P ws regs₂ R₂ := by
-            cases b with
-            | false =>
-                simp only [Bool.false_eq_true, ↓reduceIte, Nat.add_zero]
-                obtain ⟨t₂, ht₂, regs₂, M₂, R₂, s₂, hM₂, hP₂⟩ :=
-                  hstepB false ws regs' M₁ R' p _ _ hlen hM₁ hP' (dlSeq_left hF)
-                have hj := lstack_jump_exec (k := k) (m := 2) (1 : Fin 2) (dlSeq_right hF)
-                  (stLeftTape regs₂ M₂ R₂)
-                simp only [exits2_one] at hj
-                exact ⟨t₂ + 1, by omega, regs₂, M₂, R₂, execComp s₂ hj, hM₂, hP₂⟩
-            | true =>
-                simp only [↓reduceIte]
-                obtain ⟨t₂, ht₂, regs₂, M₂, R₂, s₂, hM₂, hP₂⟩ :=
-                  hstepB true ws regs' M₁ R' p _ _ hlen hM₁ hP' (dlSeq_left hT2)
-                have hj := lstack_jump_exec (k := k) (m := 2) (1 : Fin 2) (dlSeq_right hT2)
-                  (stLeftTape regs₂ M₂ R₂)
-                simp only [exits2_one] at hj
-                exact ⟨t₂ + 1, by omega, regs₂, M₂, R₂, execComp s₂ hj, hM₂, hP₂⟩
+            cases b <;> [simp only [Bool.false_eq_true, ↓reduceIte, Nat.add_zero]; simp only [↓reduceIte]]
+            · obtain ⟨t₂, ht₂, regs₂, M₂, R₂, s₂, hM₂, hP₂⟩ :=
+                hstepB false ws regs' M₁ R' p _ _ hlen hM₁ hP' (dlSeq_left hF)
+              have hj := lstack_jump_exec (k := k) (m := 2) (1 : Fin 2) (dlSeq_right hF) (stLeftTape regs₂ M₂ R₂)
+              simp only [exits2_one] at hj; exact ⟨t₂ + 1, by omega, regs₂, M₂, R₂, execComp s₂ hj, hM₂, hP₂⟩
+            · obtain ⟨t₂, ht₂, regs₂, M₂, R₂, s₂, hM₂, hP₂⟩ :=
+                hstepB true ws regs' M₁ R' p _ _ hlen hM₁ hP' (dlSeq_left hT2)
+              have hj := lstack_jump_exec (k := k) (m := 2) (1 : Fin 2) (dlSeq_right hT2) (stLeftTape regs₂ M₂ R₂)
+              simp only [exits2_one] at hj; exact ⟨t₂ + 1, by omega, regs₂, M₂, R₂, execComp s₂ hj, hM₂, hP₂⟩
           rcases hbr with ⟨t₂, ht₂, regs₂, M₂, R₂, s₂, hM₂, hP₂⟩
           have s₁' : Executes (step p) (base, stLeftTape regs' M' R') t₁
               (base + (compileLStackBlock (.pop r)).len +
@@ -2290,16 +2252,11 @@ private theorem dlPushTrueDelimPair_exec {k : Nat} (b : Bool) {p : Program} {bas
 
 private theorem dl_drain_pushRight_exec {k : Nat} (r : Fin k) (onFalse onTrue : LStackBlock k 1)
     (symFn : Bool → List Symbol) (c₁ c₂ : Nat)
-    (hFalse : ∀ (p' : Program) (base' : Nat) (exits' : Fin 1 → Nat)
+    (hStep : ∀ (b : Bool) (p' : Program) (base' : Nat) (exits' : Fin 1 → Nat)
       (regs : List Word) (M : Nat) (R : List Symbol), regs.length = k → 2 ≤ M →
-      Installed (compileLStackBlock onFalse) p' base' exits' →
+      Installed (compileLStackBlock (if b then onTrue else onFalse)) p' base' exits' →
       ∃ t ≤ c₁ * regsTotalLen regs + c₂, ∃ M' ≥ 2,
-        Executes (step p') (base', stLeftTape regs M R) t (exits' 0, stLeftTape regs M' (symFn false ++ R)))
-    (hTrue : ∀ (p' : Program) (base' : Nat) (exits' : Fin 1 → Nat)
-      (regs : List Word) (M : Nat) (R : List Symbol), regs.length = k → 2 ≤ M →
-      Installed (compileLStackBlock onTrue) p' base' exits' →
-      ∃ t ≤ c₁ * regsTotalLen regs + c₂, ∃ M' ≥ 2,
-        Executes (step p') (base', stLeftTape regs M R) t (exits' 0, stLeftTape regs M' (symFn true ++ R))) :
+        Executes (step p') (base', stLeftTape regs M R) t (exits' 0, stLeftTape regs M' (symFn b ++ R))) :
     ∀ {p : Program} {base : Nat} {exits : Fin 1 → Nat} (regs : List Word) (hlen : regs.length = k)
       (M : Nat), 2 ≤ M → ∀ (R : List Symbol),
       Installed (compileLStackBlock (dlDrainWhile r onFalse onTrue)) p base exits →
@@ -2336,25 +2293,11 @@ private theorem dl_drain_pushRight_exec {k : Nat} (r : Fin k) (onFalse onTrue : 
     have hT'' : regsTotalLen ((regs.set r.val (b :: ws')).set r.val ws') ≤ T :=
       (hwf ws' ((regs.set r.val (b :: ws')).set r.val ws') ((b :: pref).flatMap symFn ++ R)
         ⟨b :: pref, hnext_pre, by rw [List.set_set], rfl⟩).2.2
-    cases b with
-    | false =>
-        simp only [Bool.false_eq_true, ↓reduceIte] at hSub
-        obtain ⟨t, ht, M₂, hM₂, s⟩ := hFalse p' base' exits'
-          ((regs.set r.val (false :: ws')).set r.val ws') M' (pref.flatMap symFn ++ R)
-          (by simp [hlen]) hM' hSub
-        have ht' : t ≤ bodyCost := le_trans ht (Nat.add_le_add_right (Nat.mul_le_mul_left c₁ hT'') c₂)
-        refine ⟨t, ht', (regs.set r.val (false :: ws')).set r.val ws', M₂,
-          (false :: pref).flatMap symFn ++ R, ?_, hM₂, false :: pref, hnext_pre, by rw [List.set_set], rfl⟩
-        simpa only [List.flatMap_cons, List.append_assoc] using s
-    | true =>
-        simp only [↓reduceIte] at hSub
-        obtain ⟨t, ht, M₂, hM₂, s⟩ := hTrue p' base' exits'
-          ((regs.set r.val (true :: ws')).set r.val ws') M' (pref.flatMap symFn ++ R)
-          (by simp [hlen]) hM' hSub
-        have ht' : t ≤ bodyCost := le_trans ht (Nat.add_le_add_right (Nat.mul_le_mul_left c₁ hT'') c₂)
-        refine ⟨t, ht', (regs.set r.val (true :: ws')).set r.val ws', M₂,
-          (true :: pref).flatMap symFn ++ R, ?_, hM₂, true :: pref, hnext_pre, by rw [List.set_set], rfl⟩
-        simpa only [List.flatMap_cons, List.append_assoc] using s
+    obtain ⟨t, ht, M₂, hM₂, s⟩ := hStep b p' base' exits'
+      ((regs.set r.val (b :: ws')).set r.val ws') M' (pref.flatMap symFn ++ R) (by simp [hlen]) hM' hSub
+    exact ⟨t, le_trans ht (Nat.add_le_add_right (Nat.mul_le_mul_left c₁ hT'') c₂), _, M₂,
+      (b :: pref).flatMap symFn ++ R, by simpa only [List.flatMap_cons, List.append_assoc] using s,
+      hM₂, b :: pref, hnext_pre, by rw [List.set_set], rfl⟩
   have hinit : P w regs R := ⟨[], rfl, (List.set_getElem_self (dl_rlt hlen r)).symm, rfl⟩
   obtain ⟨t, ht, regs', M', R', s, hM', pref, hpre, rfl, rfl⟩ :=
     dlDrainWhile_exec r onFalse onTrue P T bodyCost hwf hstep w regs M R hinst hM hinit
@@ -2362,8 +2305,7 @@ private theorem dl_drain_pushRight_exec {k : Nat} (r : Fin k) (onFalse onTrue : 
     have hrev : pref.reverse = w := by simpa only [List.append_nil] using hpre
     rw [← List.reverse_reverse pref, hrev]
   rw [hpre'] at s
-  have heq_bd : (4 + c₁) * regsTotalLen regs + 16 * k + c₂ + 26 = 4 * T + 16 * k + bodyCost + 26 := by
-    dsimp only [T, bodyCost]; ring
+  have heq_bd := dg_drain_cost c₁ c₂ k T
   exact ⟨t, by rw [heq_bd]; exact ht, M', hM', s⟩
 
 private theorem dl_flatMap_rev_const {α β : Type} (l : List α) (seg : List β) (g : Bool → List β)
@@ -2394,12 +2336,31 @@ theorem dlRevPushMarkedFalsePairs_exec {k : Nat} (r : Fin k) {p : Program} {base
   intro w
   obtain ⟨t, ht, M', hM', s⟩ := dl_drain_pushRight_exec r (dlPushPair false) (dlPushPair true)
     (fun b => [some b, some false]) 14 (32 * k + 30)
-    (fun _ _ _ rg M₁ R₁ hl hM₁ hSub => dlPushPair_exec false hSub rg hl M₁ hM₁ R₁)
-    (fun _ _ _ rg M₁ R₁ hl hM₁ hSub => dlPushPair_exec true hSub rg hl M₁ hM₁ R₁)
+    (fun b _ _ _ rg M₁ R₁ hl hM₁ hSub => by cases b <;> exact dlPushPair_exec _ hSub rg hl M₁ hM₁ R₁)
     regs hlen M hM R hinst
-  have heq : 18 * regsTotalLen regs + 48 * k + 56 = (4 + 14) * regsTotalLen regs + 16 * k + (32 * k + 30) + 26 := by
-    ring
-  exact ⟨t, by rw [heq]; exact ht, M', hM', s⟩
+  rw [← show 18 * regsTotalLen regs + 48 * k + 56 = (4 + 14) * regsTotalLen regs + 16 * k + (32 * k + 30) + 26 by
+    rw [Nat.add_mul]; omega] at ht
+  exact ⟨t, ht, M', hM', s⟩
+
+private theorem dg_drain_const_pushRight {k : Nat} (r : Fin k) (B : LStackBlock k 1)
+    (seg : List Symbol) (c₁ c₂ mulT cOff : Nat)
+    (hcost : ∀ T, mulT * T + cOff = (4 + c₁) * T + 16 * k + c₂ + 26)
+    (hB : ∀ {p' : Program} {base' : Nat} {exits' : Fin 1 → Nat} (regs : List Word),
+      regs.length = k → ∀ (M : Nat), 2 ≤ M → ∀ (R : List Symbol),
+      Installed (compileLStackBlock B) p' base' exits' →
+      ∃ t ≤ c₁ * regsTotalLen regs + c₂, ∃ M' ≥ 2,
+        Executes (step p') (base', stLeftTape regs M R) t (exits' 0, stLeftTape regs M' (seg ++ R)))
+    {p : Program} {base : Nat} {exits : Fin 1 → Nat}
+    (hinst : Installed (compileLStackBlock (dlDrainWhile r B B)) p base exits)
+    (regs : List Word) (hlen : regs.length = k) (M : Nat) (hM : 2 ≤ M) (R : List Symbol) :
+    let w := regs[r.val]'(dl_rlt hlen r)
+    ∃ t ≤ w.length * (mulT * regsTotalLen regs + cOff) + (4 * regsTotalLen regs + 16 * k + 26),
+      ∃ M' ≥ 2, Executes (step p) (base, stLeftTape regs M R) t
+        (exits 0, stLeftTape (regs.set r.val []) M' ((w.reverse.flatMap fun _ => seg) ++ R)) := by
+  obtain ⟨t, ht, M', hM', s⟩ := dl_drain_pushRight_exec r B B (fun _ => seg) c₁ c₂
+    (fun b _ _ _ rg M₁ R₁ hl hM₁ hSub => hB rg hl M₁ hM₁ R₁ (by cases b <;> exact hSub))
+    regs hlen M hM R hinst
+  rw [← hcost (regsTotalLen regs)] at ht; exact ⟨t, ht, M', hM', s⟩
 
 /-- Emits unary false-marked `[b, false]` pairs onto `R` while draining `r`. -/
 def dlPushConstFalsePairs {k : Nat} (r : Fin k) (b : Bool) : LStackBlock k 1 :=
@@ -2415,15 +2376,11 @@ theorem dlPushConstFalsePairs_exec {k : Nat} (r : Fin k) (b : Bool) {p : Program
         (exits 0, stLeftTape (regs.set r.val []) M'
           (((List.replicate w.length b).flatMap fun c => [some c, some false]) ++ R)) := by
   intro w
-  obtain ⟨t, ht, M', hM', s⟩ := dl_drain_pushRight_exec r (dlPushPair b) (dlPushPair b)
-    (fun _ => [some b, some false]) 14 (32 * k + 30)
-    (fun _ _ _ rg M₁ R₁ hl hM₁ hSub => dlPushPair_exec b hSub rg hl M₁ hM₁ R₁)
-    (fun _ _ _ rg M₁ R₁ hl hM₁ hSub => dlPushPair_exec b hSub rg hl M₁ hM₁ R₁)
-    regs hlen M hM R hinst
+  obtain ⟨t, ht, M', hM', s⟩ := dg_drain_const_pushRight r (dlPushPair b) [some b, some false] 14 (32 * k + 30)
+    18 (48 * k + 56) (fun _ => by rw [Nat.add_mul]; omega)
+    (fun rg hl M₁ hM₁ R₁ hSub => dlPushPair_exec b hSub rg hl M₁ hM₁ R₁) hinst regs hlen M hM R
   rw [dl_flatMap_rev_const w [some b, some false] (fun c => [some c, some false]) b rfl] at s
-  have heq : 18 * regsTotalLen regs + 48 * k + 56 = (4 + 14) * regsTotalLen regs + 16 * k + (32 * k + 30) + 26 := by
-    ring
-  exact ⟨t, by rw [heq]; exact ht, M', hM', s⟩
+  exact ⟨t, ht, M', hM', s⟩
 
 /-- Emits `[true, false, b, false]` framed pairs onto `R` while draining `r`. -/
 def dlPushConstDelimFalsePairs {k : Nat} (r : Fin k) (b : Bool) : LStackBlock k 1 :=
@@ -2440,16 +2397,13 @@ theorem dlPushConstDelimFalsePairs_exec {k : Nat} (r : Fin k) (b : Bool) {p : Pr
         (exits 0, stLeftTape (regs.set r.val []) M'
           (((List.replicate w.length b).flatMap fun d => [some true, some false, some d, some false]) ++ R)) := by
   intro w
-  obtain ⟨t, ht, M', hM', s⟩ := dl_drain_pushRight_exec r (dlPushDelimPair b) (dlPushDelimPair b)
-    (fun _ => [some true, some false, some b, some false]) 28 (64 * k + 60)
-    (fun _ _ _ rg M₁ R₁ hl hM₁ hSub => dlPushDelimPair_exec b hSub rg hl M₁ hM₁ R₁)
-    (fun _ _ _ rg M₁ R₁ hl hM₁ hSub => dlPushDelimPair_exec b hSub rg hl M₁ hM₁ R₁)
-    regs hlen M hM R hinst
+  obtain ⟨t, ht, M', hM', s⟩ := dg_drain_const_pushRight r (dlPushDelimPair b)
+    [some true, some false, some b, some false] 28 (64 * k + 60)
+    32 (80 * k + 86) (fun _ => by rw [Nat.add_mul]; omega)
+    (fun rg hl M₁ hM₁ R₁ hSub => dlPushDelimPair_exec b hSub rg hl M₁ hM₁ R₁) hinst regs hlen M hM R
   rw [dl_flatMap_rev_const w [some true, some false, some b, some false]
     (fun d => [some true, some false, some d, some false]) b rfl] at s
-  have heq : 32 * regsTotalLen regs + 80 * k + 86 = (4 + 28) * regsTotalLen regs + 16 * k + (64 * k + 60) + 26 := by
-    ring
-  exact ⟨t, by rw [heq]; exact ht, M', hM', s⟩
+  exact ⟨t, ht, M', hM', s⟩
 
 /-- Emits `|r|` copies of `some b` onto `R` while draining `r`. -/
 def dlPushConstRight {k : Nat} (r : Fin k) (b : Bool) : LStackBlock k 1 :=
@@ -2464,20 +2418,15 @@ theorem dlPushConstRight_exec {k : Nat} (r : Fin k) (b : Bool) {p : Program} {ba
       ∃ M' ≥ 2, Executes (step p) (base, stLeftTape regs M R) t
         (exits 0, stLeftTape (regs.set r.val []) M' (List.replicate w.length (some b) ++ R)) := by
   intro w
-  obtain ⟨t, ht, M', hM', s⟩ := dl_drain_pushRight_exec r (.pushRight b) (.pushRight b)
-    (fun _ => [some b]) 7 (16 * k + 15)
-    (fun _ _ _ rg M₁ R₁ hl hM₁ hSub => lstack_pushRight_exec (k := k) b hSub rg hl M₁ hM₁ R₁)
-    (fun _ _ _ rg M₁ R₁ hl hM₁ hSub => lstack_pushRight_exec (k := k) b hSub rg hl M₁ hM₁ R₁)
-    regs hlen M hM R hinst
+  obtain ⟨t, ht, M', hM', s⟩ := dg_drain_const_pushRight r (.pushRight b) [some b] 7 (16 * k + 15)
+    11 (32 * k + 41) (fun _ => by rw [Nat.add_mul]; omega)
+    (fun rg hl M₁ hM₁ R₁ hSub => lstack_pushRight_exec (k := k) b hSub rg hl M₁ hM₁ R₁) hinst regs hlen M hM R
   have hrep : (w.reverse.flatMap fun _ => [some b]) = List.replicate w.length (some b) := by
     rw [dl_flatMap_rev_const w [some b] (fun _ => [some b]) b rfl]
-    clear s ht M' hM' hinst; induction w.length with
-    | zero => rfl
-    | succ n ih => simp only [List.replicate_succ, List.flatMap_cons, List.cons_append, List.nil_append, ih]
+    clear * -; induction w.length with
+    | zero => rfl | succ n ih => simp only [List.replicate_succ, List.flatMap_cons, List.singleton_append, ih]
   rw [hrep] at s
-  have heq : 11 * regsTotalLen regs + 32 * k + 41 = (4 + 7) * regsTotalLen regs + 16 * k + (16 * k + 15) + 26 := by
-    ring
-  exact ⟨t, by rw [heq]; exact ht, M', hM', s⟩
+  exact ⟨t, ht, M', hM', s⟩
 
 /-- Emits `[true, true, true, b]` framed pairs onto `R` while draining `r`. -/
 def dlPushConstDelimTruePairs {k : Nat} (r : Fin k) (b : Bool) : LStackBlock k 1 :=
@@ -2494,16 +2443,13 @@ theorem dlPushConstDelimTruePairs_exec {k : Nat} (r : Fin k) (b : Bool) {p : Pro
         (exits 0, stLeftTape (regs.set r.val []) M'
           (((List.replicate w.length b).flatMap fun d => [some true, some true, some true, some d]) ++ R)) := by
   intro w
-  obtain ⟨t, ht, M', hM', s⟩ := dl_drain_pushRight_exec r (dlPushTrueDelimPair b) (dlPushTrueDelimPair b)
-    (fun _ => [some true, some true, some true, some b]) 28 (64 * k + 60)
-    (fun _ _ _ rg M₁ R₁ hl hM₁ hSub => dlPushTrueDelimPair_exec b hSub rg hl M₁ hM₁ R₁)
-    (fun _ _ _ rg M₁ R₁ hl hM₁ hSub => dlPushTrueDelimPair_exec b hSub rg hl M₁ hM₁ R₁)
-    regs hlen M hM R hinst
+  obtain ⟨t, ht, M', hM', s⟩ := dg_drain_const_pushRight r (dlPushTrueDelimPair b)
+    [some true, some true, some true, some b] 28 (64 * k + 60)
+    32 (80 * k + 86) (fun _ => by rw [Nat.add_mul]; omega)
+    (fun rg hl M₁ hM₁ R₁ hSub => dlPushTrueDelimPair_exec b hSub rg hl M₁ hM₁ R₁) hinst regs hlen M hM R
   rw [dl_flatMap_rev_const w [some true, some true, some true, some b]
     (fun d => [some true, some true, some true, some d]) b rfl] at s
-  have heq : 32 * regsTotalLen regs + 80 * k + 86 = (4 + 28) * regsTotalLen regs + 16 * k + (64 * k + 60) + 26 := by
-    ring
-  exact ⟨t, by rw [heq]; exact ht, M', hM', s⟩
+  exact ⟨t, ht, M', hM', s⟩
 
 /-- Drains `rSrc` while pushing `false` bits onto `rDst` (`rSrc ≠ rDst`). -/
 def dlTrueToFalseMove {k : Nat} (rSrc rDst : Fin k) : LStackBlock k 1 :=
@@ -2525,38 +2471,30 @@ theorem dlTrueToFalseMove_exec {k : Nat} {rSrc rDst : Fin k} (hne : rSrc ≠ rDs
     ∃ pref : Word, pref.length + ws'.length = w.length ∧
       regs' = (regs.set rSrc.val ws').set rDst.val
         (List.replicate pref.length false ++ regs[rDst.val]'(dl_rlt hlen rDst)) ∧ R' = R
+  have htot : ∀ (ws' : Word) (pfx : Nat), pfx + ws'.length ≤ w.length →
+      regsTotalLen ((regs.set rSrc.val ws').set rDst.val
+        (List.replicate pfx false ++ regs[rDst.val]'(dl_rlt hlen rDst))) ≤ T := by
+    intro ws' pfx hpfx
+    have hs1 := dl_regsTotalLen_set regs rSrc.val (dl_rlt hlen rSrc) ws'
+    let r1 := regs.set rSrc.val ws'
+    have hi2 : rDst.val < r1.length := by simp [r1, dl_rlt hlen rDst]
+    have hs2 := dl_regsTotalLen_set r1 rDst.val hi2
+      (List.replicate pfx false ++ regs[rDst.val]'(dl_rlt hlen rDst))
+    have hne_rs : rDst.val ≠ rSrc.val := fun heq => hne (Fin.ext heq.symm)
+    have hget : r1[rDst.val]'hi2 = regs[rDst.val]'(dl_rlt hlen rDst) := by
+      dsimp only [r1]; rw [List.getElem_set_of_ne hne_rs.symm]
+    rw [hget, List.length_append, List.length_replicate] at hs2
+    have hlen_w : w.length = (regs[rSrc.val]'(dl_rlt hlen rSrc)).length := rfl
+    dsimp only [r1, T] at hs1 hs2 ⊢; omega
   have hwf : ∀ ws' regs' R', P ws' regs' R' →
       regs'.length = k ∧ regs'[rSrc.val]? = some ws' ∧ regsTotalLen regs' ≤ T := by
     rintro ws' regs' R' ⟨pref, hlen_eq, rfl, rfl⟩
-    refine ⟨by simp [hlen], ?_, ?_⟩
-    · have hne_v : rDst.val ≠ rSrc.val := fun heq => hne (Fin.ext heq.symm)
-      simp [List.getElem_set_of_ne hne_v, dl_rlt hlen rSrc]
-    · have hs1 := dl_regsTotalLen_set regs rSrc.val (dl_rlt hlen rSrc) ws'
-      let r1 := regs.set rSrc.val ws'
-      have hi2 : rDst.val < r1.length := by simp [r1, dl_rlt hlen rDst]
-      have hs2 := dl_regsTotalLen_set r1 rDst.val hi2
-        (List.replicate pref.length false ++ regs[rDst.val]'(dl_rlt hlen rDst))
-      have hne_rs : rDst.val ≠ rSrc.val := fun heq => hne (Fin.ext heq.symm)
-      have hget : r1[rDst.val]'hi2 = regs[rDst.val]'(dl_rlt hlen rDst) := by
-        dsimp only [r1]; rw [List.getElem_set_of_ne hne_rs.symm]
-      rw [hget, List.length_append, List.length_replicate] at hs2
-      have hlen_w : w.length = (regs[rSrc.val]'(dl_rlt hlen rSrc)).length := rfl
-      dsimp only [r1, T] at hs1 hs2 ⊢; omega
+    refine ⟨by simp [hlen], ?_, htot ws' pref.length (by omega)⟩
+    have hne_v : rDst.val ≠ rSrc.val := fun heq => hne (Fin.ext heq.symm)
+    simp [List.getElem_set_of_ne hne_v, dl_rlt hlen rSrc]
   have hcomm : ∀ (l : List Word) (u v : Word),
-      (l.set rSrc.val u).set rDst.val v = (l.set rDst.val v).set rSrc.val u := by
-    have hne_v : rSrc.val ≠ rDst.val := fun heq => hne (Fin.ext heq)
-    intro l u v
-    suffices ∀ (i j : Nat) (xs : List Word), i ≠ j →
-        (xs.set i u).set j v = (xs.set j v).set i u from this rSrc.val rDst.val l hne_v
-    intro i j xs hij
-    induction xs generalizing i j with
-    | nil => rfl
-    | cons _ _ ih =>
-        cases i <;> cases j
-        · exact absurd rfl hij
-        · rfl
-        · rfl
-        · simp only [List.set_cons_succ]; exact congrArg (_ :: ·) (ih _ _ (by omega))
+      (l.set rSrc.val u).set rDst.val v = (l.set rDst.val v).set rSrc.val u :=
+    fun _ u v => List.set_comm u v (fun heq => hne (Fin.ext heq))
   have hstep : ∀ (b : Bool) ws' regs' M' R' p' base' exits', regs'.length = k → 2 ≤ M' →
       P (b :: ws') regs' R' →
       Installed (compileLStackBlock (if b then .push rDst false else .push rDst false)) p' base' exits' →
@@ -2575,20 +2513,8 @@ theorem dlTrueToFalseMove_exec {k : Nat} {rSrc rDst : Fin k} (hne : rSrc ≠ rDs
       (List.replicate pref.length false ++ regs[rDst.val]'(dl_rlt hlen rDst))).set rSrc.val ws'
     obtain ⟨t, ht, M₂, hM₂, s⟩ := lstack_push_exec rDst false hSub' rCur (by simp [rCur, hlen]) M' hM' R'
     have hT'' : regsTotalLen rCur ≤ T := by
-      have hr : rCur = (regs.set rSrc.val ws').set rDst.val
-          (List.replicate pref.length false ++ regs[rDst.val]'(dl_rlt hlen rDst)) := hlen_sub
-      rw [hr]
-      have hs1 := dl_regsTotalLen_set regs rSrc.val (dl_rlt hlen rSrc) ws'
-      let r1 := regs.set rSrc.val ws'
-      have hi2 : rDst.val < r1.length := by simp [r1, dl_rlt hlen rDst]
-      have hs2 := dl_regsTotalLen_set r1 rDst.val hi2
-        (List.replicate pref.length false ++ regs[rDst.val]'(dl_rlt hlen rDst))
-      have hne_rs : rDst.val ≠ rSrc.val := fun heq => hne (Fin.ext heq.symm)
-      have hget : r1[rDst.val]'hi2 = regs[rDst.val]'(dl_rlt hlen rDst) := by
-        dsimp only [r1]; rw [List.getElem_set_of_ne hne_rs.symm]
-      rw [hget, List.length_append, List.length_replicate] at hs2
-      have hlen_w : w.length = (regs[rSrc.val]'(dl_rlt hlen rSrc)).length := rfl
-      dsimp only [r1, T] at hs1 hs2 ⊢; simp only [List.length_cons] at hlen_eq; omega
+      dsimp only [rCur]; rw [hlen_sub]
+      exact htot ws' pref.length (by simp only [List.length_cons] at hlen_eq; omega)
     have h_tape : rCur.set rDst.val (false :: rCur[rDst.val]'(by simp [rCur, hlen])) =
         (regs.set rSrc.val ws').set rDst.val
           (List.replicate (true :: pref).length false ++ regs[rDst.val]'(dl_rlt hlen rDst)) := by
@@ -2661,6 +2587,25 @@ theorem mkRegs16_totalLen (v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13 v14 v15
       v8.length + v9.length + v10.length + v11.length + v12.length + v13.length + v14.length + v15.length := by
   simp only [regsTotalLen]; omega
 
+private abbrev mkR (k c e n3 n4 n5 n7 n10 n11 : Nat) : List Word :=
+  mkRegs16 (List.replicate k true) (List.replicate c true) (List.replicate e true)
+    (List.replicate n3 true) (List.replicate n4 true) (List.replicate n5 true)
+    [] (List.replicate n7 true) [] [] (List.replicate n10 true) (List.replicate n11 true)
+    [] [] [] []
+
+private abbrev mkECK (k c e : Nat) : List Word := mkR k c e 0 0 0 0 0 0
+
+private theorem dg_mk16_tot (a0 a1 a2 a3 a4 a5 a7 a10 a11 a15 : Word) :
+    regsTotalLen (mkRegs16 a0 a1 a2 a3 a4 a5 [] a7 [] [] a10 a11 [] [] [] a15) =
+      a0.length + a1.length + a2.length + a3.length + a4.length + a5.length +
+        a7.length + a10.length + a11.length + a15.length := by
+  rw [mkRegs16_totalLen]; simp only [List.length_nil]; omega
+
+private theorem dg_mkR_tot (k c e n3 n4 n5 n7 n10 n11 : Nat) :
+    regsTotalLen (mkR k c e n3 n4 n5 n7 n10 n11) =
+      k + c + e + n3 + n4 + n5 + n7 + n10 + n11 := by
+  rw [dg_mk16_tot]; simp only [List.length_replicate, List.length_nil]; omega
+
 /-- Unpacks `(kWord k, ecWord c, ecWord e)` into pure unary `(k, c, e)` in `r0..r2`. -/
 def diagUnpackECKBlock : LStackBlock 16 1 :=
   .seq (sbDivConst 2 r0 r15) (.seq (sbRevMove r15 r0)
@@ -2688,68 +2633,88 @@ theorem diagUnpackECKBlock_exec {p : Program} {base : Nat} {exits : Fin 1 → Na
     [] [] []
   let rg5 := mkRegs16 (List.replicate k true) (List.replicate c true) [] [] [] [] [] [] [] [] [] [] [] [] []
     (List.replicate e true)
-  let rg6 := mkRegs16 (List.replicate k true) (List.replicate c true) (List.replicate e true)
-    [] [] [] [] [] [] [] [] [] [] [] [] []
+  let rg6 := mkECK k c e
   change ∃ t ≤ 400 * (e + c + k + 10) ^ 2, ∃ M' ≥ 2, Executes (step p) (base, stLeftTape rg0 M R) t _
   let N := e + c + k + 10
-  have hS0 : regsTotalLen rg0 ≤ 2 * N := by
-    rw [mkRegs16_totalLen, hkLen, ecWord_length, ecWord_length]; dsimp only [N]; simp; omega
+  have hrt_le : ∀ {w0 w1 w2 w15 : Word}, w0.length + w1.length + w2.length + w15.length ≤ 2 * N →
+      regsTotalLen (mkRegs16 w0 w1 w2 [] [] [] [] [] [] [] [] [] [] [] [] w15) ≤ 2 * N := fun h => by
+    rw [dg_mk16_tot]; simp only [List.length_nil]; omega
+  have hS0 : regsTotalLen rg0 ≤ 2 * N := hrt_le (by rw [hkLen, ecWord_length, ecWord_length]; simp [N]; omega)
   let pc1 := base + (compileLStackBlock (sbDivConst 2 r0 r15)).len
   let pc2 := pc1 + (compileLStackBlock (sbRevMove r15 r0)).len
   let pc3 := pc2 + (compileLStackBlock (sbDivConst 2 r1 r15)).len
   let pc4 := pc3 + (compileLStackBlock (sbRevMove r15 r1)).len
   let pc5 := pc4 + (compileLStackBlock (sbDivConst 2 r2 r15)).len
   have h1 := dlSeq_left hinst; have hr1 := dlSeq_right hinst
-  obtain ⟨t₁, ht₁, M₁, hM₁, s₁⟩ := sbDivConst_exec 2 (by decide) (by decide : r0 ≠ r15) h1 rg0 rfl M hM R
+  obtain ⟨t₁, ht₁, M₁, hM₁, s₁⟩ := sbDivConst_exec 2 (by decide) (by decide) h1 rg0 rfl M hM R
+  rw [show ∀ h, (rg0[r0.val]'h).length = 2 * k from fun _ => hkLen, show 2 * k / 2 = k by omega] at s₁ ht₁
+  have hs1 : ∀ h, (rg0.set r0.val []).set r15.val (List.replicate k true ++ rg0[r15.val]'h) = rg1 := fun h => by
+    rw [show rg0[r15.val]'h = [] from rfl, List.append_nil]; rfl
   have s₁' : Executes (step p) (base, stLeftTape rg0 M R) t₁ (exits1 pc1 0, stLeftTape rg1 M₁ R) := by
-    simpa [rg0, rg1, hkLen, pc1] using s₁
-  obtain ⟨t₂, ht₂, M₂, hM₂, s₂⟩ := sbRevMove_exec (by decide : r15 ≠ r0) (dlSeq_left hr1) rg1 rfl M₁ hM₁ R
+    dsimp only [pc1]; rw [hs1] at s₁; exact s₁
+  obtain ⟨t₂, ht₂, M₂, hM₂, s₂⟩ := sbRevMove_exec (by decide) (dlSeq_left hr1) rg1 rfl M₁ hM₁ R
+  have hs2 : ∀ ha hb, (rg1.set r15.val []).set r0.val ((rg1[r15.val]'ha).reverse ++ rg1[r0.val]'hb) = rg2 :=
+    fun ha hb => by
+      rw [show rg1[r15.val]'ha = List.replicate k true from rfl, show rg1[r0.val]'hb = [] from rfl,
+        List.reverse_replicate, List.append_nil]; rfl
   have s₂' : Executes (step p) (pc1, stLeftTape rg1 M₁ R) t₂ (exits1 pc2 0, stLeftTape rg2 M₂ R) := by
-    simpa [rg1, rg2, pc1, pc2] using s₂
+    dsimp only [pc2, pc1]; rw [hs2] at s₂; exact s₂
   have h2 := dlSeq_right hr1
-  obtain ⟨t₃, ht₃, M₃, hM₃, s₃⟩ := sbDivConst_exec 2 (by decide) (by decide : r1 ≠ r15) (dlSeq_left h2)
-    rg2 rfl M₂ hM₂ R
+  obtain ⟨t₃, ht₃, M₃, hM₃, s₃⟩ := sbDivConst_exec 2 (by decide) (by decide) (dlSeq_left h2) rg2 rfl M₂ hM₂ R
+  rw [show ∀ h, (rg2[r1.val]'h).length = 2 * c from fun _ => ecWord_length c,
+    show 2 * c / 2 = c by omega] at s₃ ht₃
+  have hs3 : ∀ h, (rg2.set r1.val []).set r15.val (List.replicate c true ++ rg2[r15.val]'h) = rg3 := fun h => by
+    rw [show rg2[r15.val]'h = [] from rfl, List.append_nil]; rfl
   have s₃' : Executes (step p) (pc2, stLeftTape rg2 M₂ R) t₃ (exits1 pc3 0, stLeftTape rg3 M₃ R) := by
-    simpa [rg2, rg3, ecWord_length, pc1, pc2, pc3] using s₃
-  obtain ⟨t₄, ht₄, M₄, hM₄, s₄⟩ := sbRevMove_exec (by decide : r15 ≠ r1)
-    (dlSeq_left (dlSeq_right h2)) rg3 rfl M₃ hM₃ R
+    dsimp only [pc3, pc2, pc1]; rw [hs3] at s₃; exact s₃
+  obtain ⟨t₄, ht₄, M₄, hM₄, s₄⟩ := sbRevMove_exec (by decide) (dlSeq_left (dlSeq_right h2)) rg3 rfl M₃ hM₃ R
+  have hs4 : ∀ ha hb, (rg3.set r15.val []).set r1.val ((rg3[r15.val]'ha).reverse ++ rg3[r1.val]'hb) = rg4 :=
+    fun ha hb => by
+      rw [show rg3[r15.val]'ha = List.replicate c true from rfl, show rg3[r1.val]'hb = [] from rfl,
+        List.reverse_replicate, List.append_nil]; rfl
   have s₄' : Executes (step p) (pc3, stLeftTape rg3 M₃ R) t₄ (exits1 pc4 0, stLeftTape rg4 M₄ R) := by
-    simpa [rg3, rg4, pc1, pc2, pc3, pc4] using s₄
+    dsimp only [pc4, pc3, pc2, pc1]; rw [hs4] at s₄; exact s₄
   have h3 := dlSeq_right (dlSeq_right h2)
-  obtain ⟨t₅, ht₅, M₅, hM₅, s₅⟩ := sbDivConst_exec 2 (by decide) (by decide : r2 ≠ r15) (dlSeq_left h3)
-    rg4 rfl M₄ hM₄ R
+  obtain ⟨t₅, ht₅, M₅, hM₅, s₅⟩ := sbDivConst_exec 2 (by decide) (by decide) (dlSeq_left h3) rg4 rfl M₄ hM₄ R
+  rw [show ∀ h, (rg4[r2.val]'h).length = 2 * e from fun _ => ecWord_length e,
+    show 2 * e / 2 = e by omega] at s₅ ht₅
+  have hs5 : ∀ h, (rg4.set r2.val []).set r15.val (List.replicate e true ++ rg4[r15.val]'h) = rg5 := fun h => by
+    rw [show rg4[r15.val]'h = [] from rfl, List.append_nil]; rfl
   have s₅' : Executes (step p) (pc4, stLeftTape rg4 M₄ R) t₅ (exits1 pc5 0, stLeftTape rg5 M₅ R) := by
-    simpa [rg4, rg5, ecWord_length, pc1, pc2, pc3, pc4, pc5] using s₅
-  obtain ⟨t₆, ht₆, M₆, hM₆, s₆⟩ := sbRevMove_exec (by decide : r15 ≠ r2) (dlSeq_right h3) rg5 rfl M₅ hM₅ R
+    dsimp only [pc5, pc4, pc3, pc2, pc1]; rw [hs5] at s₅; exact s₅
+  obtain ⟨t₆, ht₆, M₆, hM₆, s₆⟩ := sbRevMove_exec (by decide) (dlSeq_right h3) rg5 rfl M₅ hM₅ R
+  have hs6 : ∀ ha hb, (rg5.set r15.val []).set r2.val ((rg5[r15.val]'ha).reverse ++ rg5[r2.val]'hb) = rg6 :=
+    fun ha hb => by
+      rw [show rg5[r15.val]'ha = List.replicate e true from rfl, show rg5[r2.val]'hb = [] from rfl,
+        List.reverse_replicate, List.append_nil]; rfl
   have s₆' : Executes (step p) (pc5, stLeftTape rg5 M₅ R) t₆ (exits 0, stLeftTape rg6 M₆ R) := by
-    simpa [rg5, rg6, pc1, pc2, pc3, pc4, pc5] using s₆
+    dsimp only [pc5, pc4, pc3, pc2, pc1]; rw [hs6] at s₆; exact s₆
   have h10N : 10 ≤ N := by dsimp only [N]; omega
-  have hb1 : t₁ ≤ (k + 1) * (154 * N) := by
-    have ht₁' : t₁ ≤ (k + 1) * (4 * (5 * regsTotalLen rg0 + 16 * 16 + 27)) := by simpa [rg0, hkLen] using ht₁
-    exact le_trans ht₁' (Nat.mul_le_mul_left _ (by dsimp only [rg0] at hS0 ⊢; omega))
+  have hb1 : t₁ ≤ (k + 1) * (154 * N) :=
+    le_trans ht₁ (Nat.mul_le_mul_left _ (by clear * - hS0 h10N; omega))
   have hb2 : t₂ ≤ k * (64 * N) + 37 * N := by
-    have hrt : regsTotalLen rg1 ≤ 2 * N := by rw [mkRegs16_totalLen]; simp [ecWord_length, N]; omega
-    have ht₂' : t₂ ≤ k * (9 * regsTotalLen rg1 + 26 * 16 + 41) + (4 * regsTotalLen rg1 + 16 * 16 + 26) := by
-      simpa [rg1] using ht₂
-    exact le_trans ht₂' (Nat.add_le_add (Nat.mul_le_mul_left _ (by omega)) (by omega))
+    have hrt : regsTotalLen rg1 ≤ 2 * N := hrt_le (by
+      simp only [List.length_nil, ecWord_length, List.length_replicate, N]; omega)
+    rw [show ∀ h, (rg1[r15.val]'h).length = k from fun _ => List.length_replicate] at ht₂
+    exact le_trans ht₂ (Nat.add_le_add (Nat.mul_le_mul_left _ (by omega)) (by omega))
   have hb3 : t₃ ≤ (c + 1) * (154 * N) := by
-    have hrt : regsTotalLen rg2 ≤ 2 * N := by rw [mkRegs16_totalLen]; simp [ecWord_length, N]; omega
-    have ht₃' : t₃ ≤ (c + 1) * (4 * (5 * regsTotalLen rg2 + 16 * 16 + 27)) := by simpa [rg2, ecWord_length] using ht₃
-    exact le_trans ht₃' (Nat.mul_le_mul_left _ (by omega))
+    have hrt : regsTotalLen rg2 ≤ 2 * N := hrt_le (by
+      simp only [List.length_nil, ecWord_length, List.length_replicate, N]; omega)
+    exact le_trans ht₃ (Nat.mul_le_mul_left _ (by omega))
   have hb4 : t₄ ≤ c * (64 * N) + 37 * N := by
-    have hrt : regsTotalLen rg3 ≤ 2 * N := by rw [mkRegs16_totalLen]; simp [ecWord_length, N]; omega
-    have ht₄' : t₄ ≤ c * (9 * regsTotalLen rg3 + 26 * 16 + 41) + (4 * regsTotalLen rg3 + 16 * 16 + 26) := by
-      simpa [rg3] using ht₄
-    exact le_trans ht₄' (Nat.add_le_add (Nat.mul_le_mul_left _ (by omega)) (by omega))
+    have hrt : regsTotalLen rg3 ≤ 2 * N := hrt_le (by
+      simp only [List.length_nil, ecWord_length, List.length_replicate, N]; omega)
+    rw [show ∀ h, (rg3[r15.val]'h).length = c from fun _ => List.length_replicate] at ht₄
+    exact le_trans ht₄ (Nat.add_le_add (Nat.mul_le_mul_left _ (by omega)) (by omega))
   have hb5 : t₅ ≤ (e + 1) * (154 * N) := by
-    have hrt : regsTotalLen rg4 ≤ 2 * N := by rw [mkRegs16_totalLen]; simp [ecWord_length, N]; omega
-    have ht₅' : t₅ ≤ (e + 1) * (4 * (5 * regsTotalLen rg4 + 16 * 16 + 27)) := by simpa [rg4, ecWord_length] using ht₅
-    exact le_trans ht₅' (Nat.mul_le_mul_left _ (by omega))
+    have hrt : regsTotalLen rg4 ≤ 2 * N := hrt_le (by
+      simp only [List.length_nil, ecWord_length, List.length_replicate, N]; omega)
+    exact le_trans ht₅ (Nat.mul_le_mul_left _ (by omega))
   have hb6 : t₆ ≤ e * (64 * N) + 37 * N := by
-    have hrt : regsTotalLen rg5 ≤ 2 * N := by rw [mkRegs16_totalLen]; simp [N]; omega
-    have ht₆' : t₆ ≤ e * (9 * regsTotalLen rg5 + 26 * 16 + 41) + (4 * regsTotalLen rg5 + 16 * 16 + 26) := by
-      simpa [rg5] using ht₆
-    exact le_trans ht₆' (Nat.add_le_add (Nat.mul_le_mul_left _ (by omega)) (by omega))
+    have hrt : regsTotalLen rg5 ≤ 2 * N := hrt_le (by
+      simp only [List.length_nil, List.length_replicate, N]; omega)
+    rw [show ∀ h, (rg5[r15.val]'h).length = e from fun _ => List.length_replicate] at ht₆
+    exact le_trans ht₆ (Nat.add_le_add (Nat.mul_le_mul_left _ (by omega)) (by omega))
   have hdivSum : (k + 1) * (154 * N) + (c + 1) * (154 * N) + (e + 1) * (154 * N) ≤ 154 * (N * N) := by
     rw [← Nat.add_mul, ← Nat.add_mul, Nat.mul_comm _ (154 * N), ← Nat.mul_assoc]
     exact Nat.mul_le_mul_left _ (by dsimp only [N]; omega)
@@ -2766,22 +2731,23 @@ theorem diagUnpackECKBlock_exec {p : Program} {base : Nat} {exits : Fin 1 → Na
 /-- Arithmetic bound for `sbPush512_exec` relative to parameter scale `N ≥ 600`. -/
 theorem dl_hb_push512 {t lenR N : Nat} (hN : 600 ≤ N) (hR : lenR ≤ 10 * N)
     (ht : t ≤ 430000 * (lenR + 512) + 1160000 * 16 + 1850000) : t ≤ 10 ^ 4 * N ^ 3 := by
-  have hN2 : 360000 ≤ N ^ 2 := by rw [Nat.pow_two]; nlinarith
-  have hN3 : 2 * 10 ^ 8 ≤ N ^ 3 := by rw [Nat.pow_succ N 2]; nlinarith
-  nlinarith
+  have h600N2 : 600 * N ^ 2 ≤ N ^ 3 := by
+    rw [Nat.pow_succ N 2, Nat.mul_comm (N ^ 2) N]; exact Nat.mul_le_mul_right _ hN
+  have hN12 : 600 * N ≤ N ^ 2 := by rw [Nat.pow_two]; exact Nat.mul_le_mul_right N hN
+  omega
 
 /-- Arithmetic bound for `sbPushUnary_exec` with constant push count `m ≤ 100`. -/
 theorem dl_hb_pushUnary {t m lenR N : Nat} (hN : 600 ≤ N) (hm : m ≤ 100) (hR : lenR ≤ 10 * N)
     (ht : t ≤ m * (5 * (lenR + m) + 10 * 16 + 15) + 1) : t ≤ 10 ^ 4 * N ^ 3 := by
-  have hN12 : N ≤ N ^ 2 := by rw [Nat.pow_two]; nlinarith
-  have hN23 : N ^ 2 ≤ N ^ 3 := by rw [Nat.pow_succ N 2]; nlinarith
-  nlinarith
+  have h1 := Nat.mul_le_mul hm (by omega : 5 * (lenR + m) + 10 * 16 + 15 ≤ 52 * N)
+  have hN13 := le_trans (dg_x_le_x2 (by omega : 1 ≤ N)) (dg_x2_le_x3 (by omega : 1 ≤ N))
+  rw [← Nat.mul_assoc 100 52] at h1; omega
 
 /-- Quadratic arithmetic bound for `sbCopy_exec`. -/
 theorem dl_hb_copy {t lenW lenR N : Nat} (hN : 600 ≤ N) (hW : lenW ≤ 4 * N) (hR : lenR ≤ 15 * N)
     (ht : t ≤ lenW * (37 * (2 * lenR) + 98 * 16 + 153) + (8 * (2 * lenR) + 32 * 16 + 52)) :
-    t ≤ 10 ^ 4 * N ^ 2 := by
-  rw [Nat.pow_two]; nlinarith
+    t ≤ 10 ^ 4 * N ^ 2 :=
+  dg_quad1 hN hW (by omega : _ ≤ 1113 * N) ht (by omega) (by decide)
 
 /-- Quadratic arithmetic bound for `sbMulTo_exec`. -/
 theorem dl_hb_mul {t m lenW lenR N : Nat} (hN : 600 ≤ N) (hm : m ≤ 16) (hW : lenW ≤ 4 * N)
@@ -2789,12 +2755,11 @@ theorem dl_hb_mul {t m lenW lenR N : Nat} (hN : 600 ≤ N) (hm : m ≤ 16) (hW :
     (ht : t ≤ lenW * (4 * (lenR + m * lenW) + 16 * 16 +
         m * (5 * (lenR + m * lenW) + 10 * 16 + 15) + 27) + (4 * (lenR + m * lenW) + 16 * 16 + 26)) :
     t ≤ 2 * 10 ^ 5 * N ^ 2 := by
-  have hm1 : m * lenW ≤ 16 * lenW := Nat.mul_le_mul_right lenW hm
-  have hm2 : m * (5 * (lenR + m * lenW) + 10 * 16 + 15) ≤
-      16 * (5 * (lenR + 16 * lenW) + 10 * 16 + 15) := Nat.mul_le_mul hm (by omega)
-  rw [Nat.pow_two]; nlinarith [Nat.mul_le_mul_left lenW (by omega :
-    4 * (lenR + m * lenW) + 16 * 16 + m * (5 * (lenR + m * lenW) + 10 * 16 + 15) + 27 ≤
-    4 * (lenR + 16 * lenW) + 16 * 16 + 16 * (5 * (lenR + 16 * lenW) + 10 * 16 + 15) + 27)]
+  have hm1 : m * lenW ≤ 64 * N := le_trans (Nat.mul_le_mul hm hW) (by omega)
+  have hm2 : m * (5 * (lenR + m * lenW) + 10 * 16 + 15) ≤ 16 * (396 * N) := Nat.mul_le_mul hm (by omega)
+  exact dg_quad1 hN hW (by omega :
+    4 * (lenR + m * lenW) + 16 * 16 + m * (5 * (lenR + m * lenW) + 10 * 16 + 15) + 27 ≤ 6660 * N) ht
+    (by omega) (by decide)
 
 private theorem dl_hb_binLen_tight {t lenC lenR N : Nat} (hN : 600 ≤ N) (hC : lenC ≤ N) (hR : lenR ≤ 3 * N)
     (ht : t ≤ (lenC + 2) * (600 * (lenR + 6 * lenC + 5) * (lenR + 6 * lenC + 5) +
@@ -2803,26 +2768,41 @@ private theorem dl_hb_binLen_tight {t lenC lenR N : Nat} (hN : 600 ≤ N) (hC : 
   let T := lenR + 6 * lenC + 5
   change t ≤ (lenC + 2) * (600 * T * T + 800 * T * 16 + 1500 * T + 700 * 16 + 1200) at ht
   have hT : T ≤ 10 * N := by dsimp only [T]; omega
-  have hTsq : T * T ≤ 100 * N ^ 2 := by rw [Nat.pow_two]; nlinarith
-  have hN12 : N ≤ N ^ 2 := by rw [Nat.pow_two]; nlinarith
-  have hinner : 600 * (T * T) + 800 * T * 16 + 1500 * T + 700 * 16 + 1200 ≤ 10 ^ 5 * N ^ 2 := by nlinarith
+  have hTsq : T * T ≤ 100 * N ^ 2 := by
+    have h1 := Nat.mul_le_mul hT hT
+    have h2 : (10 * N) * (10 * N) = 100 * N ^ 2 := by
+      rw [Nat.mul_assoc 10 N, Nat.mul_left_comm N 10 N, ← Nat.pow_two, ← Nat.mul_assoc 10 10]
+    exact Nat.le_trans h1 (Nat.le_of_eq h2)
+  have hlin : 800 * T * 16 + 1500 * T + 700 * 16 + 1200 ≤ 240 * (600 * N) := by omega
+  have h600 : 600 * N ≤ N ^ 2 := by rw [Nat.pow_two]; exact Nat.mul_le_mul_right N hN
+  have hlin2 := Nat.le_trans hlin (Nat.mul_le_mul_left 240 h600)
+  have hinner : 600 * (T * T) + (800 * T * 16 + 1500 * T + 700 * 16 + 1200) ≤ 10 ^ 5 * N ^ 2 := by
+    have h1 := Nat.add_le_add (Nat.mul_le_mul_left 600 hTsq) hlin2
+    rw [← Nat.mul_assoc 600 100 (N ^ 2), ← Nat.add_mul (600 * 100) 240] at h1
+    exact Nat.le_trans h1 (Nat.mul_le_mul_right _ (by decide))
   have hmul := Nat.mul_le_mul (by omega : lenC + 2 ≤ 2 * N) hinner
-  have hfinal : 2 * N * (10 ^ 5 * N ^ 2) ≤ 10 ^ 6 * N ^ 3 := by rw [Nat.pow_succ N 2]; nlinarith
-  rw [Nat.mul_assoc 600 T T] at ht
-  exact le_trans ht (le_trans hmul hfinal)
+  have hfinal : 2 * N * (10 ^ 5 * N ^ 2) ≤ 10 ^ 6 * N ^ 3 := by
+    rw [Nat.pow_succ N 2, Nat.mul_assoc 2, Nat.mul_left_comm N (10 ^ 5), ← Nat.mul_assoc 2, Nat.mul_comm N (N ^ 2),
+      Nat.pow_succ 10 5, Nat.mul_comm (10 ^ 5) 10]
+    exact Nat.mul_le_mul_right _ (by decide)
+  rw [Nat.mul_assoc 600 T T, Nat.add_assoc (600 * (T * T)), Nat.add_assoc (600 * (T * T)),
+    Nat.add_assoc (600 * (T * T))] at ht
+  exact Nat.le_trans ht (Nat.le_trans hmul hfinal)
 
 /-- Quadratic arithmetic bound for `sbClear_exec`. -/
 theorem dl_hb_clear {t lenW lenR N : Nat} (hN : 600 ≤ N) (hW : lenW ≤ 4 * N) (hR : lenR ≤ 15 * N)
     (ht : t ≤ lenW * (4 * lenR + 16 * 16 + 27) + (4 * lenR + 16 * 16 + 26)) :
-    t ≤ 10 ^ 4 * N ^ 2 := by
-  rw [Nat.pow_two]; nlinarith
+    t ≤ 10 ^ 4 * N ^ 2 :=
+  dg_quad1 hN hW (by omega : _ ≤ 61 * N) ht (by omega) (by decide)
 
 /-- Quadratic arithmetic bound for `sbCopyCmpClr_exec`. -/
 theorem dl_hb_cmp {t la lb lenR N : Nat} (hN : 600 ≤ N) (ha : la ≤ 4 * N) (hb : lb ≤ 4 * N)
     (hR : lenR ≤ 15 * N)
     (ht : t ≤ (lenR + la + lb + 2) * (175 * (lenR + la + lb) + 280 * 16 + 430)) :
-    t ≤ 10 ^ 5 * N ^ 2 := by
-  rw [Nat.pow_two]; nlinarith
+    t ≤ 10 ^ 5 * N ^ 2 :=
+  dg_quad1 hN (by omega : lenR + la + lb + 2 ≤ 24 * N)
+    (by omega : 175 * (lenR + la + lb) + 280 * 16 + 430 ≤ 4035 * N)
+    (Nat.le_trans ht (Nat.le_add_right _ 0)) (by omega) (by decide)
 
 /-- Cubic arithmetic bound for `sbUnaryPow2_exec`. -/
 theorem dl_hb_pow2 {t elen p2 lenR N : Nat} (hN : 600 ≤ N) (he : elen ≤ N) (hp : p2 ≤ N)
@@ -2830,17 +2810,25 @@ theorem dl_hb_pow2 {t elen p2 lenR N : Nat} (hN : 600 ≤ N) (he : elen ≤ N) (
     (ht : t ≤ (elen + 1) * (p2 * (83 * (lenR + p2) + 222 * 16 + 347) +
         (16 * (lenR + p2) + 64 * 16 + 105)) + 9 * (lenR + p2) + 26 * 16 + 41) :
     t ≤ 2 * 10 ^ 5 * N ^ 3 := by
-  have hN12 : N ≤ N ^ 2 := by rw [Nat.pow_two]; nlinarith
-  have h1 : p2 * (83 * (lenR + p2) + 222 * 16 + 347) + (16 * (lenR + p2) + 64 * 16 + 105) ≤ 500 * N ^ 2 := by
-    rw [Nat.pow_two]; nlinarith
-  rw [Nat.pow_succ N 2]; nlinarith
+  have hN12 := dg_x_le_x2 (by omega : 1 ≤ N)
+  have hp1 := Nat.mul_le_mul hp (by omega : 83 * (lenR + p2) + 222 * 16 + 347 ≤ 256 * N)
+  rw [Nat.mul_left_comm N 256 N, ← Nat.pow_two] at hp1
+  have h1 := Nat.add_le_add hp1
+    (Nat.le_trans (by omega : 16 * (lenR + p2) + 64 * 16 + 105 ≤ 50 * N) (Nat.mul_le_mul_left 50 hN12))
+  rw [← Nat.add_mul 256 50 (N ^ 2)] at h1
+  have h2 := Nat.mul_le_mul (by omega : elen + 1 ≤ 2 * N)
+    (Nat.le_trans h1 (Nat.mul_le_mul_right _ (by decide : 256 + 50 ≤ 500)))
+  have h2_eq : 2 * N * (500 * N ^ 2) = 1000 * N ^ 3 := by
+    rw [Nat.pow_succ N 2, Nat.mul_assoc 2, Nat.mul_left_comm N 500, ← Nat.mul_assoc 2 500, Nat.mul_comm N (N ^ 2)]
+  have hN13 := le_trans hN12 (dg_x2_le_x3 (by omega : 1 ≤ N))
+  have hbig : 1000 * N ^ 3 + N ^ 3 ≤ 2 * 10 ^ 5 * N ^ 3 := by
+    rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right _ (by decide)
+  omega
 
-private theorem dl_N2_le_N3 {N : Nat} (hN : 600 ≤ N) : N ^ 2 ≤ N ^ 3 := by
-  rw [Nat.pow_succ N 2]; exact Nat.le_mul_of_pos_right (N ^ 2) (by omega)
+private theorem dl_N2_le_N3 {N : Nat} (hN : 600 ≤ N) : N ^ 2 ≤ N ^ 3 := dg_x2_le_x3 (by omega)
 
-private theorem dl_N3_pos {N : Nat} (hN : 600 ≤ N) : 1 ≤ N ^ 3 := by
-  have h12 : N ≤ N ^ 2 := by rw [Nat.pow_two]; exact Nat.le_mul_of_pos_left N (by omega)
-  have h23 := dl_N2_le_N3 hN; omega
+private theorem dl_N3_pos {N : Nat} (hN : 600 ≤ N) : 1 ≤ N ^ 3 :=
+  le_trans (by omega) (le_trans (dg_x_le_x2 (by omega)) (dg_x2_le_x3 (by omega)))
 
 private theorem dl_binLen_le_N {e c k N : Nat} (hN_eq : N = 600 + (e + c + k)) : binLen k ≤ N := by
   rw [hN_eq]; clear * -; by_cases hk0 : k = 0
@@ -2849,9 +2837,10 @@ private theorem dl_binLen_le_N {e c k N : Nat} (hN_eq : N = 600 + (e + c + k)) :
     have hlin : Nat.log2 k < 2 ^ Nat.log2 k := Nat.lt_pow_self (by decide : 1 < 2)
     simp only [binLen, hk0, ↓reduceIte]; omega
 
-private theorem dl_1e7N2_le {t N : Nat} (hN : 600 ≤ N) (ht : t ≤ 10 ^ 7 * N ^ 2) :
-    t ≤ 10 ^ 5 * N ^ 3 := by
-  rw [Nat.pow_succ N 2]; nlinarith
+private theorem dl_1e7N2_le {t N : Nat} (hN : 600 ≤ N) (ht : t ≤ 10 ^ 7 * N ^ 2) : t ≤ 10 ^ 5 * N ^ 3 := by
+  have h600 : 600 * N ^ 2 ≤ N ^ 3 := by
+    rw [Nat.pow_succ N 2]; exact le_trans (by rw [Nat.mul_comm]) (Nat.mul_le_mul_left _ hN)
+  omega
 
 private def diagCheckAGeBlock : LStackBlock 16 2 :=
   .seq (sbCopy r2 r3 r15) (.seq (sbCopy r1 r3 r15) (.seq (sbPush512 r11 r15) (.seq (sbRevMove r11 r3)
@@ -2863,97 +2852,84 @@ private theorem diagCheckAGeBlock_exec {p : Program} {base : Nat} {exits : Fin 2
     (e c k M : Nat) (hM : 2 ≤ M) (R : List Symbol) :
     (k < diagA e c → ∃ t ≤ 10 ^ 7 * (e + c + k + 600) ^ 2, ∃ M' ≥ 2, ∃ regs',
       Executes (step p) (base, stLeftTape
-        (mkRegs16 (List.replicate k true) (List.replicate c true) (List.replicate e true)
-          [] [] [] [] [] [] [] [] [] [] [] [] []) M R) t (exits 0, stLeftTape regs' M' R)) ∧
+        (mkECK k c e) M R) t (exits 0, stLeftTape regs' M' R)) ∧
     (diagA e c ≤ k → ∃ t ≤ 10 ^ 7 * (e + c + k + 600) ^ 2, ∃ M' ≥ 2,
       Executes (step p) (base, stLeftTape
-        (mkRegs16 (List.replicate k true) (List.replicate c true) (List.replicate e true)
-          [] [] [] [] [] [] [] [] [] [] [] [] []) M R) t
+        (mkECK k c e) M R) t
         (exits 1, stLeftTape
           (mkRegs16 (List.replicate k true) (List.replicate c true) (List.replicate e true)
             [] [] [] [] [] [] [] [] [] [] [] [] []) M' R)) := by
   let N := 600 + (e + c + k)
   have hN_sym : e + c + k + 600 = N := Nat.add_comm _ 600
   have hN : 600 ≤ N := by dsimp only [N]; omega
-  let rg0 := mkRegs16 (List.replicate k true) (List.replicate c true) (List.replicate e true)
-    [] [] [] [] [] [] [] [] [] [] [] [] []
-  let rg1 := mkRegs16 (List.replicate k true) (List.replicate c true) (List.replicate e true)
-    (List.replicate e true) [] [] [] [] [] [] [] [] [] [] [] []
-  let rg2 := mkRegs16 (List.replicate k true) (List.replicate c true) (List.replicate e true)
-    (List.replicate (c + e) true) [] [] [] [] [] [] [] [] [] [] [] []
-  let rg3 := mkRegs16 (List.replicate k true) (List.replicate c true) (List.replicate e true)
-    (List.replicate (c + e) true) [] [] [] [] [] [] [] (List.replicate 512 true) [] [] [] []
-  let rg4 := mkRegs16 (List.replicate k true) (List.replicate c true) (List.replicate e true)
-    (List.replicate (diagA e c) true) [] [] [] [] [] [] [] [] [] [] [] []
+  let rg0 := (mkECK k c e)
+  let rg1 := mkR k c e e 0 0 0 0 0
+  let rg2 := mkR k c e (c + e) 0 0 0 0 0
+  let rg3 := mkR k c e (c + e) 0 0 0 0 512
+  let rg4 := mkR k c e (diagA e c) 0 0 0 0 0
   let pc1 := base + (compileLStackBlock (sbCopy r2 r3 r15)).len
   let pc2 := pc1 + (compileLStackBlock (sbCopy r1 r3 r15)).len
   let pc3 := pc2 + (compileLStackBlock (sbPush512 r11 r15)).len
   let pc4 := pc3 + (compileLStackBlock (sbRevMove r11 r3)).len
   have h1 := dlSeq_left hinst; have hr1 := dlSeq_right hinst
-  obtain ⟨t₁, ht₁, M₁, hM₁, s₁⟩ := sbCopy_exec (by decide : r2 ≠ r3) (by decide : r2 ≠ r15)
-    (by decide : r3 ≠ r15) h1 rg0 rfl rfl M hM R
-  have g0_2 : ∀ h, rg0[r2.val]'h = List.replicate e true := fun _ => rfl
-  have g0_3 : ∀ h, rg0[r3.val]'h = [] := fun _ => rfl
-  have hr1_eq : ∀ h₂ h₃, rg0.set r3.val (rg0[r2.val]'h₂ ++ rg0[r3.val]'h₃) = rg1 := by
-    intro h₂ h₃; rw [g0_2 h₂, g0_3 h₃, List.append_nil]; rfl
+  obtain ⟨t₁, ht₁, M₁, hM₁, s₁⟩ := sbCopy_exec (by decide) (by decide)
+    (by decide) h1 rg0 rfl rfl M hM R
+  have hr1_eq : ∀ h₂ h₃, rg0.set r3.val (rg0[r2.val]'h₂ ++ rg0[r3.val]'h₃) = rg1 := fun _ _ => by
+    rw [show rg0[r2.val]'_ = List.replicate e true from rfl, show rg0[r3.val]'_ = [] from rfl, List.append_nil]; rfl
   have s₁' : Executes (step p) (base, stLeftTape rg0 M R) t₁ (pc1, stLeftTape rg1 M₁ R) := by
     dsimp only [pc1]; rw [hr1_eq] at s₁; exact s₁
-  obtain ⟨t₂, ht₂, M₂, hM₂, s₂⟩ := sbCopy_exec (by decide : r1 ≠ r3) (by decide : r1 ≠ r15)
-    (by decide : r3 ≠ r15) (dlSeq_left hr1) rg1 rfl rfl M₁ hM₁ R
-  have g1_1 : ∀ h, rg1[r1.val]'h = List.replicate c true := fun _ => rfl
-  have g1_3 : ∀ h, rg1[r3.val]'h = List.replicate e true := fun _ => rfl
-  have hr2_eq : ∀ h₁ h₃, rg1.set r3.val (rg1[r1.val]'h₁ ++ rg1[r3.val]'h₃) = rg2 := by
-    intro h₁ h₃; rw [g1_1 h₁, g1_3 h₃, ← List.replicate_add]; rfl
+  obtain ⟨t₂, ht₂, M₂, hM₂, s₂⟩ := sbCopy_exec (by decide) (by decide)
+    (by decide) (dlSeq_left hr1) rg1 rfl rfl M₁ hM₁ R
+  have hr2_eq : ∀ h₁ h₃, rg1.set r3.val (rg1[r1.val]'h₁ ++ rg1[r3.val]'h₃) = rg2 := fun _ _ => by
+    rw [show rg1[r1.val]'_ = List.replicate c true from rfl,
+      show rg1[r3.val]'_ = List.replicate e true from rfl, ← List.replicate_add]; rfl
   have s₂' : Executes (step p) (pc1, stLeftTape rg1 M₁ R) t₂ (pc2, stLeftTape rg2 M₂ R) := by
     dsimp only [pc2, pc1] at s₂ ⊢; rw [hr2_eq] at s₂; exact s₂
   have hr2 := dlSeq_right hr1
-  obtain ⟨t₃, ht₃, M₃, hM₃, s₃⟩ := sbPush512_exec (by decide : r11 ≠ r15) (dlSeq_left hr2)
+  obtain ⟨t₃, ht₃, M₃, hM₃, s₃⟩ := sbPush512_exec (by decide) (dlSeq_left hr2)
     rg2 rfl rfl rfl M₂ hM₂ R
   have hr3_eq : rg2.set r11.val (List.replicate 512 true) = rg3 := rfl
   have s₃' : Executes (step p) (pc2, stLeftTape rg2 M₂ R) t₃ (pc3, stLeftTape rg3 M₃ R) := by
     dsimp only [pc3, pc2, pc1]; rw [← hr3_eq]; exact s₃
   have hr3 := dlSeq_right hr2
-  obtain ⟨t₄, ht₄, M₄, hM₄, s₄⟩ := sbRevMove_exec (by decide : r11 ≠ r3) (dlSeq_left hr3)
+  obtain ⟨t₄, ht₄, M₄, hM₄, s₄⟩ := sbRevMove_exec (by decide) (dlSeq_left hr3)
     rg3 rfl M₃ hM₃ R
   have h512 : 512 + (c + e) = diagA e c := by dsimp only [diagA]; omega
-  have g3_11 : ∀ h, rg3[r11.val]'h = List.replicate 512 true := fun _ => rfl
-  have g3_3 : ∀ h, rg3[r3.val]'h = List.replicate (c + e) true := fun _ => rfl
-  have hr4_eq : ∀ h11 h₃, (rg3.set r11.val []).set r3.val
-      ((rg3[r11.val]'h11).reverse ++ rg3[r3.val]'h₃) = rg4 := by
-    intro h11 h₃; rw [g3_11 h11, g3_3 h₃, List.reverse_replicate, ← List.replicate_add, h512]; rfl
+  have hr4_eq : ∀ h11 h₃, (rg3.set r11.val []).set r3.val ((rg3[r11.val]'h11).reverse ++ rg3[r3.val]'h₃) = rg4 :=
+    fun _ _ => by
+      rw [show rg3[r11.val]'_ = List.replicate 512 true from rfl,
+        show rg3[r3.val]'_ = List.replicate (c + e) true from rfl,
+        List.reverse_replicate, ← List.replicate_add, h512]; rfl
   have s₄' : Executes (step p) (pc3, stLeftTape rg3 M₃ R) t₄ (pc4, stLeftTape rg4 M₄ R) := by
     dsimp only [pc4, pc3, pc2, pc1] at s₄ ⊢; rw [hr4_eq] at s₄; exact s₄
   obtain ⟨hCmp, hJ0, hEq, hGt⟩ := lstack_seq3_parts (by decide : 0 < 2) (dlSeq_right hr3)
-  obtain ⟨t₅, ht₅, M₅, hM₅, s₅⟩ := sbCopyCmpClr_exec (by decide : r0 ≠ r11) (by decide : r0 ≠ r15)
-    (by decide : r11 ≠ r15) (by decide : r3 ≠ r11) (by decide : r3 ≠ r12) (by decide : r3 ≠ r15)
-    (by decide : r12 ≠ r15) (by decide : r11 ≠ r12) hCmp rg4 rfl rfl rfl rfl M₄ hM₄ R
+  obtain ⟨t₅, ht₅, M₅, hM₅, s₅⟩ := sbCopyCmpClr_exec (by decide) (by decide)
+    (by decide) (by decide) (by decide) (by decide)
+    (by decide) (by decide) hCmp rg4 rfl rfl rfl rfl M₄ hM₄ R
   have g4_0 : ∀ h, (rg4[r0.val]'h).length = k := fun _ => List.length_replicate
   have g4_3 : ∀ h, (rg4[r3.val]'h).length = diagA e c := fun _ => List.length_replicate
   rw [g4_0, g4_3] at s₅
   have s₅' := s₅
   have hA_eq : diagA e c = 512 + (e + c) := by clear * -; dsimp only [diagA]; rw [Nat.add_comm]
-  have hrt0 : regsTotalLen rg0 ≤ N := by
-    rw [mkRegs16_totalLen]; simp only [List.length_replicate, List.length_nil]; clear * -; omega
-  have hrt1 : regsTotalLen rg1 ≤ 2 * N := by
-    rw [mkRegs16_totalLen]; simp only [List.length_replicate, List.length_nil]; clear * -; omega
-  have hrt2 : regsTotalLen rg2 ≤ 2 * N := by
-    rw [mkRegs16_totalLen]; simp only [List.length_replicate, List.length_nil]; clear * -; omega
-  have hrt3 : regsTotalLen rg3 ≤ 2 * N + 512 := by
-    rw [mkRegs16_totalLen]; simp only [List.length_replicate, List.length_nil]; clear * -; omega
-  have hrt4 : regsTotalLen rg4 ≤ 2 * N := by
-    rw [mkRegs16_totalLen]; simp only [List.length_replicate, List.length_nil]; rw [hA_eq]; clear * -; omega
+  have hrt0 : regsTotalLen rg0 ≤ N := by rw [dg_mkR_tot]; omega
+  have hrt1 : regsTotalLen rg1 ≤ 2 * N := by rw [dg_mkR_tot]; omega
+  have hrt2 : regsTotalLen rg2 ≤ 2 * N := by rw [dg_mkR_tot]; omega
+  have hrt3 : regsTotalLen rg3 ≤ 2 * N + 512 := by rw [dg_mkR_tot]; omega
+  have hrt4 : regsTotalLen rg4 ≤ 2 * N := by rw [dg_mkR_tot, hA_eq]; omega
   have hb1 : t₁ ≤ 10 ^ 4 * N ^ 2 := by
-    have gl : ∀ h, (rg0[r2.val]'h).length = e := fun _ => List.length_replicate
-    rw [gl] at ht₁; exact dl_hb_copy hN (by clear * -; omega) (le_trans hrt0 (by clear * -; omega)) ht₁
+    rw [show ∀ h, (rg0[r2.val]'h).length = e from fun _ => List.length_replicate] at ht₁
+    exact dl_hb_copy hN (by clear * -; omega) (le_trans hrt0 (by clear * -; omega)) ht₁
   have hb2 : t₂ ≤ 10 ^ 4 * N ^ 2 := by
-    have gl : ∀ h, (rg1[r1.val]'h).length = c := fun _ => List.length_replicate
-    rw [gl] at ht₂; exact dl_hb_copy hN (by clear * -; omega) (le_trans hrt1 (by clear * -; omega)) ht₂
+    rw [show ∀ h, (rg1[r1.val]'h).length = c from fun _ => List.length_replicate] at ht₂
+    exact dl_hb_copy hN (by clear * -; omega) (le_trans hrt1 (by clear * -; omega)) ht₂
+  have hNN : N ≤ N * N := Nat.le_mul_of_pos_left N (by omega)
+  have h600NN : 600 * N ≤ N * N := Nat.mul_le_mul_right N hN
   have hb3 : t₃ ≤ 10 ^ 6 * (N * N) := by
     have ht₃' : t₃ ≤ 430000 * (regsTotalLen rg2 + 512) + 1160000 * 16 + 1850000 := ht₃
-    clear * - ht₃' hrt2 hN; nlinarith
+    clear * - ht₃' hrt2 hN hNN h600NN; omega
   have hb4 : t₄ ≤ 400 * (N * N) := by
-    have gl : ∀ h, (rg3[r11.val]'h).length = 512 := fun _ => List.length_replicate
-    rw [gl] at ht₄; clear * - ht₄ hrt3 hN; nlinarith
+    rw [show ∀ h, (rg3[r11.val]'h).length = 512 from fun _ => List.length_replicate] at ht₄
+    clear * - ht₄ hrt3 hN hNN h600NN; omega
   have hb5 : t₅ ≤ 10 ^ 5 * N ^ 2 := by
     have g0 : ∀ h, (rg4[r0.val]'h).length = k := fun _ => List.length_replicate
     have g3 : ∀ h, (rg4[r3.val]'h).length = diagA e c := fun _ => List.length_replicate
@@ -2980,11 +2956,9 @@ private theorem diagCheckAGeBlock_exec {p : Program} {base : Nat} {exits : Fin 2
           Executes (step p) (bc, stLeftTape rg4 M₅ R) t₆ (exits 1, stLeftTape rg0 M₆ R) := by
       intro bc hCl
       obtain ⟨t₆, ht₆, M₆, hM₆, s₆⟩ := sbClear_exec r3 (dlSeq_left hCl) rg4 rfl M₅ hM₅ R
-      have hc6 : rg4.set r3.val [] = rg0 := rfl
-      rw [hc6] at s₆
+      rw [show rg4.set r3.val [] = rg0 from rfl] at s₆
       have hj := lstack_jump_exec (k := 16) (m := 2) (1 : Fin 2) (dlSeq_right hCl) (stLeftTape rg0 M₆ R)
-      have gl6 : ∀ h, (rg4[r3.val]'h).length = diagA e c := fun _ => List.length_replicate
-      rw [gl6] at ht₆
+      rw [show ∀ h, (rg4[r3.val]'h).length = diagA e c from fun _ => List.length_replicate] at ht₆
       have hb6 : t₆ ≤ 10 ^ 4 * N ^ 2 :=
         dl_hb_clear hN (by rw [hA_eq]; clear * -; omega) (le_trans hrt4 (by clear * -; omega)) ht₆
       exact ⟨t₆ + 1, by clear * - hb6 h1N2 hsq; omega, M₆, hM₆, execComp s₆ hj⟩
@@ -3002,6 +2976,8 @@ private theorem diagCheckAGeBlock_exec {p : Program} {base : Nat} {exits : Fin 2
       obtain ⟨t₆, ht₆, M₆, hM₆, s₆⟩ := hclr hGt
       exact ⟨t₁ + t₂ + t₃ + t₄ + t₅ + t₆, by rw [hN_sym, ← hsq]; clear * - h12345 ht₆; omega,
         M₆, hM₆, execComp hpre5 s₆⟩
+
+attribute [irreducible] diagCheckAGeBlock
 
 /-- 2-way dispatch combinator chaining exits `0` and `1` of a 2-exit `LStackBlock` into `C₀` and `C₁`. -/
 def dlSeq2 {k m : Nat} (hm : 0 < m) (B : LStackBlock k 2) (C₀ C₁ : LStackBlock k m) :
@@ -3063,10 +3039,8 @@ private def diagPush580ECBlock : LStackBlock 16 1 :=
 private theorem diagPush580ECBlock_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
     (hinst : Installed (compileLStackBlock diagPush580ECBlock) p base exits)
     (e c k M : Nat) (hM : 2 ≤ M) (R : List Symbol) :
-    let rg0 := mkRegs16 (List.replicate k true) (List.replicate c true) (List.replicate e true)
-      [] [] [] [] [] [] [] [] [] [] [] [] []
-    let rgEnd := mkRegs16 (List.replicate k true) (List.replicate c true) (List.replicate e true)
-      [] [] [] [] [] [] [] (List.replicate (c + (e + 580)) true) [] [] [] [] []
+    let rg0 := (mkECK k c e)
+    let rgEnd := mkR k c e 0 0 0 0 (c + (e + 580)) 0
     ∃ t ≤ 10 ^ 5 * (e + c + k + 600) ^ 3, ∃ M' ≥ 2,
       Executes (step p) (base, stLeftTape rg0 M R) t (exits 0, stLeftTape rgEnd M' R) := by
   intro rg0 rgEnd
@@ -3075,17 +3049,14 @@ private theorem diagPush580ECBlock_exec {p : Program} {base : Nat} {exits : Fin 
   have h580 : e + 580 = 580 + e := Nat.add_comm e 580
   have hN : 600 ≤ N := by dsimp only [N]; omega
   have hN23 : N ^ 2 ≤ N ^ 3 := dl_N2_le_N3 hN
-  let rg1 := mkRegs16 (List.replicate k true) (List.replicate c true) (List.replicate e true)
-    [] [] [] [] [] [] [] (List.replicate 512 true) [] [] [] [] []
-  let rg2 := mkRegs16 (List.replicate k true) (List.replicate c true) (List.replicate e true)
-    [] [] [] [] [] [] [] (List.replicate 580 true) [] [] [] [] []
-  let rg3 := mkRegs16 (List.replicate k true) (List.replicate c true) (List.replicate e true)
-    [] [] [] [] [] [] [] (List.replicate (e + 580) true) [] [] [] [] []
+  let rg1 := mkR k c e 0 0 0 0 512 0
+  let rg2 := mkR k c e 0 0 0 0 580 0
+  let rg3 := mkR k c e 0 0 0 0 (e + 580) 0
   let pc1 := base + (compileLStackBlock (sbPush512 r10 r15)).len
   let pc2 := pc1 + (compileLStackBlock (sbPushUnary r10 68)).len
   let pc3 := pc2 + (compileLStackBlock (sbCopy r2 r10 r15)).len
   have hr1 := dlSeq_right hinst; have hr2 := dlSeq_right hr1; have hr3 := dlSeq_right hr2
-  obtain ⟨t₁, ht₁, M₁, hM₁, s₁⟩ := sbPush512_exec (by decide : r10 ≠ r15) (dlSeq_left hinst)
+  obtain ⟨t₁, ht₁, M₁, hM₁, s₁⟩ := sbPush512_exec (by decide) (dlSeq_left hinst)
     rg0 rfl rfl rfl M hM R
   have hc1 : rg0.set r10.val (List.replicate 512 true) = rg1 := rfl
   have s₁' : Executes (step p) (base, stLeftTape rg0 M R) t₁ (pc1, stLeftTape rg1 M₁ R) := by
@@ -3096,40 +3067,38 @@ private theorem diagPush580ECBlock_exec {p : Program} {base : Nat} {exits : Fin 
     rw [g1_10 ha, ← List.replicate_add]; rfl
   have s₂' : Executes (step p) (pc1, stLeftTape rg1 M₁ R) t₂ (pc2, stLeftTape rg2 M₂ R) := by
     dsimp only [pc2, pc1]; rw [← hc2]; exact s₂
-  obtain ⟨t₃, ht₃, M₃, hM₃, s₃⟩ := sbCopy_exec (by decide : r2 ≠ r10) (by decide : r2 ≠ r15)
-    (by decide : r10 ≠ r15) (dlSeq_left hr2) rg2 rfl rfl M₂ hM₂ R
+  obtain ⟨t₃, ht₃, M₃, hM₃, s₃⟩ := sbCopy_exec (by decide) (by decide)
+    (by decide) (dlSeq_left hr2) rg2 rfl rfl M₂ hM₂ R
   have g2_2 : ∀ ha, rg2[r2.val]'ha = List.replicate e true := fun _ => rfl
   have g2_10 : ∀ hb, rg2[r10.val]'hb = List.replicate 580 true := fun _ => rfl
   have hc3 : ∀ ha hb, rg2.set r10.val (rg2[r2.val]'ha ++ rg2[r10.val]'hb) = rg3 := fun ha hb => by
     rw [g2_2 ha, g2_10 hb, ← List.replicate_add]; rfl
   have s₃' : Executes (step p) (pc2, stLeftTape rg2 M₂ R) t₃ (pc3, stLeftTape rg3 M₃ R) := by
     dsimp only [pc3, pc2, pc1]; rw [← hc3]; exact s₃
-  obtain ⟨t₄, ht₄, M₄, hM₄, s₄⟩ := sbCopy_exec (by decide : r1 ≠ r10) (by decide : r1 ≠ r15)
-    (by decide : r10 ≠ r15) hr3 rg3 rfl rfl M₃ hM₃ R
+  obtain ⟨t₄, ht₄, M₄, hM₄, s₄⟩ := sbCopy_exec (by decide) (by decide)
+    (by decide) hr3 rg3 rfl rfl M₃ hM₃ R
   have g3_1 : ∀ ha, rg3[r1.val]'ha = List.replicate c true := fun _ => rfl
   have g3_10 : ∀ hb, rg3[r10.val]'hb = List.replicate (e + 580) true := fun _ => rfl
   have hc4 : ∀ ha hb, rg3.set r10.val (rg3[r1.val]'ha ++ rg3[r10.val]'hb) = rgEnd := fun ha hb => by
     rw [g3_1 ha, g3_10 hb, ← List.replicate_add]; rfl
   have s₄' : Executes (step p) (pc3, stLeftTape rg3 M₃ R) t₄ (exits 0, stLeftTape rgEnd M₄ R) := by
     dsimp only [pc3, pc2, pc1]; rw [← hc4]; exact s₄
-  have hrt0 : regsTotalLen rg0 ≤ 10 * N := by
-    rw [mkRegs16_totalLen]; simp only [List.length_replicate, List.length_nil]; clear * -; omega
-  have hrt1 : regsTotalLen rg1 ≤ 10 * N := by
-    rw [mkRegs16_totalLen]; simp only [List.length_replicate, List.length_nil]; clear * -; omega
-  have hrt2 : regsTotalLen rg2 ≤ 15 * N := by
-    rw [mkRegs16_totalLen]; simp only [List.length_replicate, List.length_nil]; clear * -; omega
-  have hrt3 : regsTotalLen rg3 ≤ 15 * N := by
-    rw [mkRegs16_totalLen]; simp only [List.length_replicate, List.length_nil]; rw [h580]; clear * -; omega
+  have hrt0 : regsTotalLen rg0 ≤ 10 * N := by rw [dg_mkR_tot]; omega
+  have hrt1 : regsTotalLen rg1 ≤ 10 * N := by rw [dg_mkR_tot]; omega
+  have hrt2 : regsTotalLen rg2 ≤ 15 * N := by rw [dg_mkR_tot]; omega
+  have hrt3 : regsTotalLen rg3 ≤ 15 * N := by rw [dg_mkR_tot, h580]; omega
   have hb1 := dl_hb_push512 hN hrt0 ht₁
   have hb2 := dl_hb_pushUnary hN (by omega) hrt1 ht₂
   have hb3 : t₃ ≤ 10 ^ 4 * N ^ 2 := by
-    have gl : ∀ h, (rg2[r2.val]'h).length = e := fun _ => List.length_replicate
-    rw [gl] at ht₃; exact dl_hb_copy hN (by clear * -; omega) hrt2 ht₃
+    rw [show ∀ h, (rg2[r2.val]'h).length = e from fun _ => List.length_replicate] at ht₃
+    exact dl_hb_copy hN (by clear * -; omega) hrt2 ht₃
   have hb4 : t₄ ≤ 10 ^ 4 * N ^ 2 := by
-    have gl : ∀ h, (rg3[r1.val]'h).length = c := fun _ => List.length_replicate
-    rw [gl] at ht₄; exact dl_hb_copy hN (by clear * -; omega) hrt3 ht₄
+    rw [show ∀ h, (rg3[r1.val]'h).length = c from fun _ => List.length_replicate] at ht₄
+    exact dl_hb_copy hN (by clear * -; omega) hrt3 ht₄
   exact ⟨t₁ + t₂ + t₃ + t₄, by rw [hN_sym]; clear * - hb1 hb2 hb3 hb4 hN23; omega,
     M₄, hM₄, execComp (execComp (execComp s₁' s₂') s₃') s₄'⟩
+
+attribute [irreducible] diagPush580ECBlock
 
 private def diagComputeM1LBlock : LStackBlock 16 1 :=
   .seq diagPush580ECBlock (.seq (sbMulTo 2 r10 r3)
@@ -3139,11 +3108,8 @@ private theorem diagComputeM1LBlock_exec {p : Program} {base : Nat} {exits : Fin
     (hinst : Installed (compileLStackBlock diagComputeM1LBlock) p base exits)
     (e c k M : Nat) (hM : 2 ≤ M) (R : List Symbol) :
     ∃ t ≤ 2 * 10 ^ 6 * (e + c + k + 600) ^ 3, ∃ M' ≥ 2,
-      Executes (step p) (base, stLeftTape (mkRegs16 (List.replicate k true) (List.replicate c true)
-          (List.replicate e true) [] [] [] [] [] [] [] [] [] [] [] [] []) M R) t
-        (exits 0, stLeftTape (mkRegs16 (List.replicate k true) (List.replicate c true)
-          (List.replicate e true) (List.replicate (diagM e c + 1) true)
-          (List.replicate (binLen k) true) [] [] [] [] [] [] [] [] [] [] []) M' R) := by
+      Executes (step p) (base, stLeftTape (mkECK k c e) M R) t
+        (exits 0, stLeftTape (mkR k c e (diagM e c + 1) (binLen k) 0 0 0 0) M' R) := by
   let N := 600 + (e + c + k)
   have hN_sym : e + c + k + 600 = N := Nat.add_comm _ 600
   have h580 : e + 580 = 580 + e := Nat.add_comm e 580
@@ -3151,22 +3117,17 @@ private theorem diagComputeM1LBlock_exec {p : Program} {base : Nat} {exits : Fin
     clear * -; dsimp only [diagM]; rw [Nat.add_comm _ 580]
   have hN : 600 ≤ N := by dsimp only [N]; omega
   have hN23 : N ^ 2 ≤ N ^ 3 := dl_N2_le_N3 hN
-  let rg4 := mkRegs16 (List.replicate k true) (List.replicate c true) (List.replicate e true)
-    [] [] [] [] [] [] [] (List.replicate (c + (e + 580)) true) [] [] [] [] []
-  let rg5 := mkRegs16 (List.replicate k true) (List.replicate c true) (List.replicate e true)
-    (List.replicate (diagM e c) true) [] [] [] [] [] [] [] [] [] [] [] []
-  let rg6 := mkRegs16 (List.replicate k true) (List.replicate c true) (List.replicate e true)
-    (List.replicate (diagM e c + 1) true) [] [] [] [] [] [] [] [] [] [] [] []
-  let rg7 := mkRegs16 (List.replicate k true) (List.replicate c true) (List.replicate e true)
-    (List.replicate (diagM e c + 1) true) (List.replicate (binLen k) true)
-    [] [] [] [] [] [] [] [] [] [] []
+  let rg4 := mkR k c e 0 0 0 0 (c + (e + 580)) 0
+  let rg5 := mkR k c e (diagM e c) 0 0 0 0 0
+  let rg6 := mkR k c e (diagM e c + 1) 0 0 0 0 0
+  let rg7 := mkR k c e (diagM e c + 1) (binLen k) 0 0 0 0
   let pc1 := base + (compileLStackBlock diagPush580ECBlock).len
   let pc2 := pc1 + (compileLStackBlock (sbMulTo 2 r10 r3)).len
   let pc3 := pc2 + (compileLStackBlock (sbPushUnary r3 1)).len
   have hr1 := dlSeq_right hinst; have hr2 := dlSeq_right hr1; have hr3 := dlSeq_right hr2
   obtain ⟨t₁, ht₁, M₁, hM₁, s₁⟩ := diagPush580ECBlock_exec (dlSeq_left hinst) e c k M hM R
   rw [hN_sym] at ht₁
-  obtain ⟨t₂, ht₂, M₂, hM₂, s₂⟩ := sbMulTo_exec 2 (by decide : r10 ≠ r3) (dlSeq_left hr1) rg4 rfl M₁ hM₁ R
+  obtain ⟨t₂, ht₂, M₂, hM₂, s₂⟩ := sbMulTo_exec 2 (by decide) (dlSeq_left hr1) rg4 rfl M₁ hM₁ R
   have h2m : 2 * (c + (e + 580)) = diagM e c := by rw [h580, hM_eq]; clear * -; omega
   have g4_10 : ∀ ha, rg4[r10.val]'ha = List.replicate (c + (e + 580)) true := fun _ => rfl
   have g4_3 : ∀ hb, rg4[r3.val]'hb = [] := fun _ => rfl
@@ -3181,32 +3142,31 @@ private theorem diagComputeM1LBlock_exec {p : Program} {base : Nat} {exits : Fin
     rw [g5_3 ha, ← List.replicate_add, show 1 + diagM e c = diagM e c + 1 by omega]; rfl
   have s₃' : Executes (step p) (pc2, stLeftTape rg5 M₂ R) t₃ (pc3, stLeftTape rg6 M₃ R) := by
     dsimp only [pc3, pc2, pc1]; rw [← hc3]; exact s₃
-  obtain ⟨t₄, ht₄, M₄, hM₄, s₄⟩ := sbBinLen_exec (by decide : r0 ≠ r4) (by decide : r0 ≠ r11)
-    (by decide : r0 ≠ r12) (by decide : r0 ≠ r13) (by decide : r0 ≠ r15) (by decide : r4 ≠ r11)
-    (by decide : r4 ≠ r12) (by decide : r4 ≠ r13) (by decide : r4 ≠ r15) (by decide : r11 ≠ r12)
-    (by decide : r11 ≠ r13) (by decide : r11 ≠ r15) (by decide : r12 ≠ r13) (by decide : r12 ≠ r15)
-    (by decide : r13 ≠ r15) hr3 rg6 rfl rfl rfl rfl rfl rfl M₃ hM₃ R
+  obtain ⟨t₄, ht₄, M₄, hM₄, s₄⟩ := sbBinLen_exec (by decide) (by decide)
+    (by decide) (by decide) (by decide) (by decide)
+    (by decide) (by decide) (by decide) (by decide)
+    (by decide) (by decide) (by decide) (by decide)
+    (by decide) hr3 rg6 rfl rfl rfl rfl rfl rfl M₃ hM₃ R
   have g6_0 : ∀ ha, rg6[r0.val]'ha = List.replicate k true := fun _ => rfl
   have hc4 : ∀ ha, rg6.set r4.val (List.replicate (binLen (rg6[r0.val]'ha).length) true) = rg7 := fun ha => by
     rw [g6_0 ha, List.length_replicate]; rfl
   have s₄' : Executes (step p) (pc3, stLeftTape rg6 M₃ R) t₄ (exits 0, stLeftTape rg7 M₄ R) := by
     dsimp only [pc3, pc2, pc1]; rw [← hc4]; exact s₄
-  have hrt4 : regsTotalLen rg4 ≤ 15 * N := by
-    rw [mkRegs16_totalLen]; simp only [List.length_replicate, List.length_nil]; rw [h580]; clear * -; omega
-  have hrt5 : regsTotalLen rg5 ≤ 10 * N := by
-    rw [mkRegs16_totalLen]; simp only [List.length_replicate, List.length_nil]; rw [hM_eq]; clear * -; omega
-  have hrt6 : regsTotalLen rg6 ≤ 3 * N := by
-    rw [mkRegs16_totalLen]; simp only [List.length_replicate, List.length_nil]; rw [hM_eq]; clear * -; omega
+  have hrt4 : regsTotalLen rg4 ≤ 15 * N := by rw [dg_mkR_tot, h580]; omega
+  have hrt5 : regsTotalLen rg5 ≤ 10 * N := by rw [dg_mkR_tot, hM_eq]; omega
+  have hrt6 : regsTotalLen rg6 ≤ 3 * N := by rw [dg_mkR_tot, hM_eq]; omega
   have hb2 : t₂ ≤ 2 * 10 ^ 5 * N ^ 2 := by
-    have gl : ∀ h, (rg4[r10.val]'h).length = c + (e + 580) := fun _ => List.length_replicate
-    rw [gl] at ht₂; exact dl_hb_mul hN (by omega) (by rw [h580]; clear * -; omega) hrt4 ht₂
+    rw [show ∀ h, (rg4[r10.val]'h).length = c + (e + 580) from fun _ => List.length_replicate] at ht₂
+    exact dl_hb_mul hN (by omega) (by rw [h580]; clear * -; omega) hrt4 ht₂
   have hb3 := dl_hb_pushUnary hN (by omega) hrt5 ht₃
   have hb4 : t₄ ≤ 10 ^ 6 * N ^ 3 := by
-    have gl : ∀ h, (rg6[r0.val]'h).length = k := fun _ => List.length_replicate
-    rw [gl] at ht₄; exact dl_hb_binLen_tight hN (by clear * -; omega) hrt6 ht₄
+    rw [show ∀ h, (rg6[r0.val]'h).length = k from fun _ => List.length_replicate] at ht₄
+    exact dl_hb_binLen_tight hN (by clear * -; omega) hrt6 ht₄
   have ht₁' : t₁ ≤ 10 ^ 5 * N ^ 3 := ht₁
   exact ⟨t₁ + t₂ + t₃ + t₄, by rw [hN_sym]; clear * - ht₁' hb2 hb3 hb4 hN23; omega,
     M₄, hM₄, execComp (execComp (execComp s₁ s₂') s₃') s₄'⟩
+
+attribute [irreducible] diagComputeM1LBlock
 
 private theorem mkRegs16_get5 (a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 : Word) :
     let xs := mkRegs16 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15
@@ -3220,11 +3180,8 @@ private def diagCheckBExactBlock : LStackBlock 16 4 :=
 private theorem diagCheckBExactBlock_exec {p : Program} {base : Nat} {exits : Fin 4 → Nat}
     (hinst : Installed (compileLStackBlock diagCheckBExactBlock) p base exits)
     (e c k M : Nat) (hbk : diagB e c ≤ k) (hM : 2 ≤ M) (R : List Symbol) :
-    let rgIn := mkRegs16 (List.replicate k true) (List.replicate c true) (List.replicate e true)
-      (List.replicate (diagM e c + 1) true) (List.replicate (binLen k) true)
-      [] [] [] [] [] [] [] [] [] [] []
-    let rgClean := mkRegs16 (List.replicate k true) (List.replicate c true) (List.replicate e true)
-      [] [] [] [] [] [] [] [] [] [] [] [] []
+    let rgIn := mkR k c e (diagM e c + 1) (binLen k) 0 0 0 0
+    let rgClean := (mkECK k c e)
     (k < diagB e c → ∃ t ≤ 10 ^ 6 * (e + c + k + 600) ^ 3, ∃ M' ≥ 2,
       Executes (step p) (base, stLeftTape rgIn M R) t (exits 1, stLeftTape rgClean M' R)) ∧
     (k = diagB e c → ∃ t ≤ 10 ^ 6 * (e + c + k + 600) ^ 3, ∃ M' ≥ 2,
@@ -3245,14 +3202,10 @@ private theorem diagCheckBExactBlock_exec {p : Program} {base : Nat} {exits : Fi
     have hb : 2 ^ diagM e c ≤ k := hbk
     dsimp only [N]; clear * - hlt hb; omega
   have hdb_le : diagB e c ≤ N := by dsimp only [N]; clear * - hbk; omega
-  let rg1 := mkRegs16 (List.replicate k true) (List.replicate c true) (List.replicate e true)
-    [] (List.replicate (binLen k) true) [] [] [] [] [] [] [] [] [] [] []
-  let rg6 := mkRegs16 (List.replicate k true) (List.replicate c true) (List.replicate e true)
-    [] [] [] [] [] [] [] (List.replicate (c + (e + 580)) true) [] [] [] [] []
-  let rg7 := mkRegs16 (List.replicate k true) (List.replicate c true) (List.replicate e true)
-    [] [] [] [] (List.replicate (diagM e c) true) [] [] [] [] [] [] [] []
-  let rg8 := mkRegs16 (List.replicate k true) (List.replicate c true) (List.replicate e true)
-    [] [] (List.replicate (diagB e c) true) [] [] [] [] [] [] [] [] [] []
+  let rg1 := mkR k c e 0 (binLen k) 0 0 0 0
+  let rg6 := mkR k c e 0 0 0 0 (c + (e + 580)) 0
+  let rg7 := mkR k c e 0 0 0 (diagM e c) 0 0
+  let rg8 := mkR k c e 0 0 (diagB e c) 0 0 0
   let pc1 := base + (compileLStackBlock (sbClear r3)).len
   let pc2 := pc1 + (compileLStackBlock (sbClear r4)).len
   let pc3 := pc2 + (compileLStackBlock diagPush580ECBlock).len
@@ -3270,7 +3223,7 @@ private theorem diagCheckBExactBlock_exec {p : Program} {base : Nat} {exits : Fi
     dsimp only [pc2, pc1]; rw [← hc2]; exact s₂
   obtain ⟨t₃, ht₃, M₃, hM₃, s₃⟩ := diagPush580ECBlock_exec (dlSeq_left hr2) e c k M₂ hM₂ R
   rw [hN_sym] at ht₃
-  obtain ⟨t₄, ht₄, M₄, hM₄, s₄⟩ := sbMulTo_exec 2 (by decide : r10 ≠ r7) (dlSeq_left hr3) rg6 rfl M₃ hM₃ R
+  obtain ⟨t₄, ht₄, M₄, hM₄, s₄⟩ := sbMulTo_exec 2 (by decide) (dlSeq_left hr3) rg6 rfl M₃ hM₃ R
   have h2m : 2 * (c + (e + 580)) = diagM e c := by rw [h580, hM_eq]; clear * -; omega
   have g6_10 : ∀ ha, rg6[r10.val]'ha = List.replicate (c + (e + 580)) true := fun _ => rfl
   have g6_7 : ∀ hb, rg6[r7.val]'hb = [] := fun _ => rfl
@@ -3279,8 +3232,8 @@ private theorem diagCheckBExactBlock_exec {p : Program} {base : Nat} {exits : Fi
     rw [g6_10 ha, g6_7 hb, List.length_replicate, List.append_nil, h2m]; rfl
   have s₄' : Executes (step p) (pc3, stLeftTape rg6 M₃ R) t₄ (pc4, stLeftTape rg7 M₄ R) := by
     dsimp only [pc4, pc3, pc2, pc1]; rw [← hc4]; exact s₄
-  obtain ⟨t₅, ht₅, M₅, hM₅, s₅⟩ := sbUnaryPow2_exec (by decide : r7 ≠ r5) (by decide : r7 ≠ r15)
-    (by decide : r5 ≠ r15) (dlSeq_left hr4) rg7 rfl rfl rfl M₄ hM₄ R
+  obtain ⟨t₅, ht₅, M₅, hM₅, s₅⟩ := sbUnaryPow2_exec (by decide) (by decide)
+    (by decide) (dlSeq_left hr4) rg7 rfl rfl rfl M₄ hM₄ R
   have g7_7 : ∀ ha, rg7[r7.val]'ha = List.replicate (diagM e c) true := fun _ => rfl
   have hc5 : ∀ ha, (rg7.set r7.val []).set r5.val
       (List.replicate (2 ^ (rg7[r7.val]'ha).length) true) = rg8 := fun ha => by
@@ -3288,9 +3241,9 @@ private theorem diagCheckBExactBlock_exec {p : Program} {base : Nat} {exits : Fi
   have s₅' : Executes (step p) (pc4, stLeftTape rg7 M₄ R) t₅ (pc5, stLeftTape rg8 M₅ R) := by
     dsimp only [pc5, pc4, pc3, pc2, pc1]; rw [← hc5]; exact s₅
   obtain ⟨hCmp, hLtB, hEqB, hGtB⟩ := lstack_seq3_parts (by decide : 0 < 4) hr5
-  obtain ⟨t₆, ht₆, M₆, hM₆, s₆⟩ := sbCopyCmpClr_exec (by decide : r0 ≠ r11) (by decide : r0 ≠ r15)
-    (by decide : r11 ≠ r15) (by decide : r5 ≠ r11) (by decide : r5 ≠ r12) (by decide : r5 ≠ r15)
-    (by decide : r12 ≠ r15) (by decide : r11 ≠ r12) hCmp rg8 rfl rfl rfl rfl M₅ hM₅ R
+  obtain ⟨t₆, ht₆, M₆, hM₆, s₆⟩ := sbCopyCmpClr_exec (by decide) (by decide)
+    (by decide) (by decide) (by decide) (by decide)
+    (by decide) (by decide) hCmp rg8 rfl rfl rfl rfl M₅ hM₅ R
   have g8_0 : ∀ h, rg8[r0.val]'h = List.replicate k true := fun _ => rfl
   have g8_5 : ∀ h, rg8[r5.val]'h = List.replicate (diagB e c) true :=
     mkRegs16_get5 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
@@ -3301,29 +3254,25 @@ private theorem diagCheckBExactBlock_exec {p : Program} {base : Nat} {exits : Fi
   have hpre := execComp s₅c s₆
   have hbl_le : binLen k ≤ N := dl_binLen_le_N (e := e) (c := c) rfl
   have hrt_in : regsTotalLen rgIn ≤ 15 * N := by
-    rw [mkRegs16_totalLen]; simp only [List.length_replicate, List.length_nil]
+    rw [dg_mkR_tot]
     clear * - hM_le hbl_le; omega
-  have hrt1 : regsTotalLen rg1 ≤ 15 * N := by
-    rw [mkRegs16_totalLen]; simp only [List.length_replicate, List.length_nil]; clear * - hbl_le; omega
-  have hrt6 : regsTotalLen rg6 ≤ 15 * N := by
-    rw [mkRegs16_totalLen]; simp only [List.length_replicate, List.length_nil]; rw [h580]; clear * -; omega
-  have hrt7 : regsTotalLen rg7 ≤ 2 * N := by
-    rw [mkRegs16_totalLen]; simp only [List.length_replicate, List.length_nil]; clear * - hM_le; omega
-  have hrt8 : regsTotalLen rg8 ≤ 15 * N := by
-    rw [mkRegs16_totalLen]; simp only [List.length_replicate, List.length_nil]; clear * - hdb_le; omega
+  have hrt1 : regsTotalLen rg1 ≤ 15 * N := by rw [dg_mkR_tot]; omega
+  have hrt6 : regsTotalLen rg6 ≤ 15 * N := by rw [dg_mkR_tot, h580]; omega
+  have hrt7 : regsTotalLen rg7 ≤ 2 * N := by rw [dg_mkR_tot]; omega
+  have hrt8 : regsTotalLen rg8 ≤ 15 * N := by rw [dg_mkR_tot]; omega
   have hb1 : t₁ ≤ 10 ^ 4 * N ^ 2 := by
-    have gl : ∀ h, (rgIn[r3.val]'h).length = diagM e c + 1 := fun _ => List.length_replicate
-    rw [gl] at ht₁; exact dl_hb_clear hN (by clear * - hM_le; omega) hrt_in ht₁
+    rw [show ∀ h, (rgIn[r3.val]'h).length = diagM e c + 1 from fun _ => List.length_replicate] at ht₁
+    exact dl_hb_clear hN (by clear * - hM_le; omega) hrt_in ht₁
   have hb2 : t₂ ≤ 10 ^ 4 * N ^ 2 := by
-    have gl : ∀ h, (rg1[r4.val]'h).length = binLen k := fun _ => List.length_replicate
-    rw [gl] at ht₂; exact dl_hb_clear hN (by clear * - hbl_le; omega) hrt1 ht₂
+    rw [show ∀ h, (rg1[r4.val]'h).length = binLen k from fun _ => List.length_replicate] at ht₂
+    exact dl_hb_clear hN (by clear * - hbl_le; omega) hrt1 ht₂
   have hb3 : t₃ ≤ 10 ^ 5 * N ^ 3 := ht₃
   have hb4 : t₄ ≤ 2 * 10 ^ 5 * N ^ 2 := by
-    have gl : ∀ h, (rg6[r10.val]'h).length = c + (e + 580) := fun _ => List.length_replicate
-    rw [gl] at ht₄; exact dl_hb_mul hN (by omega) (by rw [h580]; clear * -; omega) hrt6 ht₄
+    rw [show ∀ h, (rg6[r10.val]'h).length = c + (e + 580) from fun _ => List.length_replicate] at ht₄
+    exact dl_hb_mul hN (by omega) (by rw [h580]; clear * -; omega) hrt6 ht₄
   have hb5 : t₅ ≤ 2 * 10 ^ 5 * N ^ 3 := by
-    have gl : ∀ h, (rg7[r7.val]'h).length = diagM e c := fun _ => List.length_replicate
-    rw [gl] at ht₅; exact dl_hb_pow2 hN hM_le hdb_le hrt7 ht₅
+    rw [show ∀ h, (rg7[r7.val]'h).length = diagM e c from fun _ => List.length_replicate] at ht₅
+    exact dl_hb_pow2 hN hM_le hdb_le hrt7 ht₅
   have hb6 : t₆ ≤ 10 ^ 5 * N ^ 2 := by
     rw [g8_0, g8_5, List.length_replicate, List.length_replicate] at ht₆
     exact dl_hb_cmp hN (by clear * -; omega) (by clear * - hdb_le; omega) hrt8 ht₆
@@ -3355,6 +3304,8 @@ private theorem diagCheckBExactBlock_exec {p : Program} {base : Nat} {exits : Fi
     rw [hi2, exits3_two] at hpre
     have hj := lstack_jump_exec (k := 16) (m := 4) 3 hGtB (stLeftTape rg8 M₆ R)
     exact ⟨_ + 1, by rw [hN_sym]; clear * - hpre_bd hN3_pos; omega, M₆, hM₆, _, execComp hpre hj⟩
+
+attribute [irreducible] diagCheckBExactBlock
 
 /-- Classifies `(k, c, e)` in `r0..r2` into exits `0` (`k < diagA`), `1` (`diagA ≤ k < diagB`),
 `2` (`k = diagB`), or `3` (`diagB < k`), preserving clean `(k, c, e)` in `r0..r2` on exits `1` and `2`. -/
@@ -3400,20 +3351,16 @@ theorem diagClassifyBlock_exec {p : Program} {base : Nat} {exits : Fin 4 → Nat
     have ht₁' := dl_1e7N2_le hN ht₁
     obtain ⟨t₂, ht₂, M₂, hM₂, s₂⟩ := diagComputeM1LBlock_exec (dlSeq_left hGe) e c k M₁ hM₁ R
     rw [hN_sym] at ht₂
-    let rgM := mkRegs16 (List.replicate k true) (List.replicate c true) (List.replicate e true)
-      (List.replicate (diagM e c + 1) true) (List.replicate (binLen k) true)
-      [] [] [] [] [] [] [] [] [] [] []
+    let rgM := mkR k c e (diagM e c + 1) (binLen k) 0 0 0 0
     obtain ⟨hCmp, hLtBr, hEqBr, hGtBr⟩ := lstack_seq3_parts (by decide : 0 < 4) (dlSeq_right hGe)
-    obtain ⟨t₃, ht₃, M₃, hM₃, s₃⟩ := sbCopyCmpClr_exec (by decide : r4 ≠ r11) (by decide : r4 ≠ r15)
-      (by decide : r11 ≠ r15) (by decide : r3 ≠ r11) (by decide : r3 ≠ r12) (by decide : r3 ≠ r15)
-      (by decide : r12 ≠ r15) (by decide : r11 ≠ r12) hCmp rgM rfl rfl rfl rfl M₂ hM₂ R
+    obtain ⟨t₃, ht₃, M₃, hM₃, s₃⟩ := sbCopyCmpClr_exec (by decide) (by decide)
+      (by decide) (by decide) (by decide) (by decide)
+      (by decide) (by decide) hCmp rgM rfl rfl rfl rfl M₂ hM₂ R
     have hdM1 : 1 ≤ diagM e c := by clear * -; dsimp only [diagM]; omega
     have hM_le2N : diagM e c + 1 ≤ 2 * N := by
       dsimp only [diagM, N]; rw [Nat.add_comm _ 580]; clear * -; omega
     have hbl_le : binLen k ≤ N := dl_binLen_le_N (e := e) (c := c) rfl
-    have hrtM : regsTotalLen rgM ≤ 15 * N := by
-      rw [mkRegs16_totalLen]; simp only [List.length_replicate, List.length_nil]
-      clear * - hM_le2N hbl_le; omega
+    have hrtM : regsTotalLen rgM ≤ 15 * N := by rw [dg_mkR_tot]; omega
     have gm4 : ∀ h, (rgM[r4.val]'h).length = binLen k := fun _ => List.length_replicate
     have gm3 : ∀ h, (rgM[r3.val]'h).length = diagM e c + 1 := fun _ => List.length_replicate
     have hb₃ : t₃ ≤ 10 ^ 5 * N ^ 2 := by
@@ -3426,19 +3373,17 @@ theorem diagClassifyBlock_exec {p : Program} {base : Nat} {exits : Fin 4 → Nat
       rw [show (if binLen k < diagM e c + 1 then (0 : Fin 3) else _) = 0 by simp only [hbl_lt, ↓reduceIte],
         exits3_zero] at s₃'
       obtain ⟨t₄, ht₄, M₄, hM₄, s₄⟩ := sbClear_exec r3 (dlSeq_left hLtBr) rgM rfl M₃ hM₃ R
-      let rgM4 := mkRegs16 (List.replicate k true) (List.replicate c true) (List.replicate e true)
-        [] (List.replicate (binLen k) true) [] [] [] [] [] [] [] [] [] [] []
+      let rgM4 := mkR k c e 0 (binLen k) 0 0 0 0
       have hc4 : rgM.set r3.val [] = rgM4 := rfl; rw [hc4] at s₄
       obtain ⟨t₅, ht₅, M₅, hM₅, s₅⟩ := sbClear_exec r4 (dlSeq_left (dlSeq_right hLtBr)) rgM4 rfl M₄ hM₄ R
       have hc5 : rgM4.set r4.val [] = rgClean := rfl; rw [hc5] at s₅
       have hj := lstack_jump_exec (k := 16) (m := 4) 1 (dlSeq_right (dlSeq_right hLtBr)) (stLeftTape rgClean M₅ R)
       have hb4 : t₄ ≤ 10 ^ 4 * N ^ 2 := by
         rw [gm3] at ht₄; exact dl_hb_clear hN (by clear * - hM_le2N; omega) hrtM ht₄
-      have hrt4 : regsTotalLen rgM4 ≤ 15 * N := by
-        rw [mkRegs16_totalLen]; simp only [List.length_replicate, List.length_nil]; clear * - hbl_le; omega
+      have hrt4 : regsTotalLen rgM4 ≤ 15 * N := by rw [dg_mkR_tot]; omega
       have hb5 : t₅ ≤ 10 ^ 4 * N ^ 2 := by
-        have gl4 : ∀ h, (rgM4[r4.val]'h).length = binLen k := fun _ => List.length_replicate
-        rw [gl4] at ht₅; exact dl_hb_clear hN (by clear * - hbl_le; omega) hrt4 ht₅
+        rw [show ∀ h, (rgM4[r4.val]'h).length = binLen k from fun _ => List.length_replicate] at ht₅
+        exact dl_hb_clear hN (by clear * - hbl_le; omega) hrt4 ht₅
       exact ⟨t₁ + t₂ + t₃ + (t₄ + t₅ + 1), by clear * - ht₁' ht₂ hb₃ hb4 hb5 hN23 hN3_pos; omega,
         M₅, hM₅, execComp s₃' (execComp (execComp s₄ s₅) hj)⟩
     · have hbn_nlt : ¬ (binLen k < diagM e c + 1) := by

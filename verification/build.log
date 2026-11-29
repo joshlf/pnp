@@ -1,12 +1,13 @@
-✔ [3348/3358] Built PNP.UniformEPrMANearMaxKannan (12s)
-✔ [3349/3358] Built PNP.TreeCPCommunicationCore (22s)
-✔ [3350/3358] Built PNP.UniformEPrMANearMaxSynth (22s)
-✔ [3351/3358] Built PNP.TreeCPDensityCore (13s)
-✔ [3352/3358] Built PNP.UniformEPrMANearMaxBounds (9.0s)
-✔ [3353/3358] Built PNP.TreeCPVsDAGCP (10s)
-✔ [3354/3358] Built PNP.ResXorLinearAlgebraCore (12s)
-✔ [3355/3358] Built PNP.TreeResXorAndAtlas (21s)
-✔ [3356/3358] Built PNP (3.7s)
-ℹ [3357/3358] Built PNP.AxiomAudit (130s)
-info: PNP/AxiomAudit.lean:543:0: AXIOM_AUDIT_OK declarations=194696 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (3358 jobs).
+✔ [3352/3363] Built PNP.ABSRWGeneratorCore (12s)
+✔ [3353/3363] Built PNP.ABSRWBoundaryExpansion (8.9s)
+✔ [3354/3363] Built PNP.WilliamsBinaryInstantiationMacros (26s)
+✔ [3355/3363] Built PNP.ABSRWAC0PHPLowerBounds (21s)
+✔ [3356/3363] Built PNP.ABSRWAC02UpperBounds (31s)
+✔ [3357/3363] Built PNP.WilliamsBinaryInstantiationDiag (35s)
+✔ [3358/3363] Built PNP.ABSRWGeneratorLowerBounds (12s)
+✔ [3359/3363] Built PNP.WilliamsBinaryInstantiationHierarchy (63s)
+✔ [3360/3363] Built PNP.WilliamsBinaryInstantiation (5.7s)
+✔ [3361/3363] Built PNP (4.3s)
+ℹ [3362/3363] Built PNP.AxiomAudit (150s)
+info: PNP/AxiomAudit.lean:548:0: AXIOM_AUDIT_OK declarations=197660 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (3363 jobs).
