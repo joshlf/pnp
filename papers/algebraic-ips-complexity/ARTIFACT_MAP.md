@@ -1,6 +1,6 @@
-# Artifact Map — Paper 6 (`algebraic-ips-complexity`, v3)
+# Artifact Map — Paper 6 (`algebraic-ips-complexity`, v4)
 
-Every definition, theorem, and claim in `main.tex` maps 1-to-1 to verified Lean 4 (`v4.34.0`) declarations in `https://github.com/joshlf/pnp` (audited at public commit `54ce440`, zero `sorry`s, zero custom axioms; all 26 modules total `61,905` LoC, `11,172` audited `.olean` declarations, `3,064` `#[]`, `7,097` choice-free, `4,075` using `Classical.choice`, `11,027` computable, `145` `noncomputable`).
+Every definition, theorem, and claim in `main.tex` maps 1-to-1 to verified Lean 4 (`v4.34.0`) declarations in `https://github.com/joshlf/pnp` (audited at public commit `02e8d90`, zero `sorry`s, zero custom axioms; all 41 modules total `92,097` LoC, `19,301` audited `.olean` declarations [`10,551` exported], `4,785` `#[]`, `12,995` choice-free [`67.3%`], `6,306` using `Classical.choice`, `19,116` computable [`99.04%`], `185` `noncomputable`).
 
 | Paper Element | Lean 4 Module (`PNP/`) | Verified Lean Declaration(s) | Axioms / Computability |
 |---|---|---|---|
@@ -31,8 +31,15 @@ Every definition, theorem, and claim in `main.tex` maps 1-to-1 to verified Lean 
 | Thm. 9.2 (Agrawal–Vinay / Koiran / Tavenas depth-4 $\Sigma\Pi\Sigma\Pi^{[\sqrt{d}]}$ chasm & trigger) | `AgrawalVinayTavenasDepth4Chasm.lean` | `Depth4SPSP`, `balancedHomog_to_depth4_chasm`, `tavenas_depth4_chasm`, `agrawal_vinay_tavenas_sqrt_chasm`, `nonhomogArithDAGToDepth4`, `tavenas_nonhomog_depth4_chasm`, `chasm_at_depth4_implies_vp_ne_vnp` | `373/427` choice-free (`174` `#[]`); `4` `noncomputable` |
 | Thm. 9.3 ($\mathrm{GKKS}$ char.-$0$ ($\mathbb{Q}$) Ryser/Fischer/Saxena collapse & depth-3 chasm) | `GKKSFischerDepth3Chasm.lean` | `ryser_prod_identity`, `fischer_prod_identity`, `saxena_power_sum_duality`, `GKKSField`, `gkksField_finrank_le`, `gkks_field_descent`, `gkks_depth4_to_depth3_collapse`, `gkks_depth3_chasm_over_rat`, `gkks_nonhomog_depth3_chasm_over_rat`, `gkks_depth3_chasm_implies_vp_ne_vnp`, `gkks_nonhomog_depth3_chasm_implies_vp_ne_vnp`, `gkks_wireSize_chasm_implies_vp_ne_vnp` | `137/387` choice-free (`35` `#[]`); `29` `noncomputable` |
 | Thm. 9.4 (End-to-end $\mathbb{Q}$ cascade & 7-pillar algebraic horizon atlas) | `AlgebraicChasmAndVPBarrierAtlas.lean` | `algCircuit_depth_reduction_cascade`, `vp_ne_vnp_conditional_chasm_suite`, `algebraic_chasm_and_vp_vnp_horizon_atlas` | `100%` computable (`nc=0`); `Classical.choice` (`4/4`) |
+| Sec. 10.1 (Boundary-expander $\mathrm{Mod}_2$, $\mathrm{Mod}_3$, universal $17$-CNF, & BSW size–width) | `BoundaryExpanderKCNFCore.lean`, `BSWWidthSizeAndExpanderRes.lean` | `expanderMod2CNF`, `expanderMod3CNF`, `universalExpanderKCNF_unsat`, `universalExpanderKCNF_subcritical_sat`, `bsw_general_width_size_tradeoff`, `expanderKCNF_families_exp_dagRes_lb` | `BoundaryExpanderKCNFCore` `100%` comp. (`nc=0`); `BSW*` `3` `nc` |
+| Thm. 10.1 (General-ring $\PCR$ multilinearization & IPS99 degree-to-size) | `PCRMultilinearizationCore.lean`, `PCRSizeDegreeTradeoff.lean` | `pcr_multilinearize_of_fatZero`, `pcr_degree_to_monomial_size_lb`, `projectPCRProof_deg_and_size_le` | `10` + `2` `nc` (`MvPolynomial` ops); `[propext, Classical.choice, Quot.sound]` |
+| Thm. 10.2 & Fig. 5 (Coset $R$-operators, `OmegaExt`, $\mathrm{PCR}_{\mathbb{F}_2} \bowtie_p \mathrm{PCR}_{\mathbb{F}_3}$, & simultaneous atlas) | `ExpanderCosetROperatorCore.lean`, `AlekhnovichRazborovExpanderPC.lean`, `ExpanderCNFProofComplexityAtlas.lean` | `ZModGroupAlg`, `OmegaExt`, `cosetROp_mul_gen`, `expanderMod2CNF_pcr_lower_bound`, `expanderMod3CNF_pcr_lower_bound`, `pcr_prime_field_incomparability`, `universalExpanderKCNF_pcr_exp_lb_all_fields`, `expander_cnf_proof_complexity_grand_atlas` | `9` + `11` + `1` `nc`; `universalExpanderKCNF_sos_pseudoExpectation` uses Choice |
+| Thm. 11.1 (Soltys–Cook $\mathsf{LA}/\mathsf{LAP}$ soundness & mutual reductions `HM1`–`HM4`) | `LinearAlgebraProofSystemCore.lean` | `DynMat`, `LAOnlyProof`, `LAPProof`, `laProof_sound`, `lapProof_sound`, `la_hm2_hm4_imp_hm1`, `lap_hm3_imp_hm4`, `lap_hm4_imp_hm3`, `lap_hm3_imp_hm1`, `la_hm_identities_mutual_reductions` | `100%` computable (`nc=0`); `1,889/1,939` choice-free (`915` `#[]`) |
+| Thm. 11.2 (Samuelson–Berkowitz $O(\log^2 n)$ $\mathrm{DET} \in \mathsf{VNC}^2 \subseteq \VP$ & $\mathrm{DET}_{\mathbb{F}_2} \in \mathsf{NC}^2$) | `BerkowitzNC2DeterminantCore.lean` | `berkowitz_charpoly_eq_prod_toeplitz`, `berkowitz_adjugate_eq_poly`, `berkowitzDetCirc_computes_det`, `InVNC2`, `det_in_log2_depth_vp`, `BoolNC2Circuit`, `detF2_in_NC2` | `432/546` choice-free; `4` `nc` Mathlib spec wrappers |
+| Thm. 11.3 ($O(\log^2 n)$-depth $\IPS_R$/$\IPS_{\mathbb{F}_2}$, $O(n^4)$ $\mathrm{ER}$, & $\EF$ matrix refutations) | `HardMatrixIdentitiesIPS.lean`, `HardMatrixIdentitiesF2IPS.lean`, `HardMatrixIdentitiesERCore.lean`, `HardMatrixIdentitiesER.lean`, `HardMatrixIdentitiesIPSAndLA.lean` | `BerkowitzLAPProof`, `lap_proves_cayley_hamilton_and_ab_ba`, `ips_refutes_hard_matrix_identity_poly`, `ips_refutes_cayley_hamilton_poly`, `ips_refutes_rect_matrix_identity_poly`, `ips_refutes_matInvF2CNF_poly`, `ips_refutes_rectMatInvF2CNF_poly`, `er_refutes_rect_matrix_identity_poly`, `er_refutes_hard_matrix_identity_poly`, `extendedFrege_refutes_hard_matrix_identity_poly` | `100%` computable (`nc=0` across all 5 files!) |
+| Thm. 11.4 & Fig. 6 (Rectangular $\mathrm{PHP}$ $\ACzF$/$\DAGRes$ LBs, $\mathrm{Frege} \to \mathsf{NC}^1\text{-Frege}$, & Matrix Atlas) | `HardMatrixIdentitiesIPSAndLA.lean`, `MatrixProofComplexityAtlas.lean` | `rectPhpSubst`, `ac0Frege_rectMatInv_exponential_lower_bound`, `dagRes_rectMatInv_exponential_lower_bound`, `rectMatrixInverse_embeds_php`, `matInv_frege_compiles_to_nc1_frege`, `matrix_proof_complexity_grand_atlas` | `100%` computable (`nc=0`); `Classical.choice` in atlas wrappers |
 
-## Audited Module Totals (`pnp-public@54ce440`)
+## Audited Module Totals (`pnp-public@02e8d90`)
 
 | Module (`PNP/`) | LoC | Decls | `#[]` | C-Free | Choice | Comp. | Noncomp. |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -59,7 +66,22 @@ Every definition, theorem, and claim in `main.tex` maps 1-to-1 to verified Lean 
 | `VSBRFrontierDecomp` | 2,114 | 254 | 28 | 96 | 158 | 247 | 7 |
 | `VSBRBalancedCompilation` | 2,403 | 448 | 128 | 312 | 136 | 440 | 8 |
 | `VSBRMainTheorem` | 1,493 | 241 | 24 | 188 | 53 | 241 | 0 |
-| `AgrawalVinayTavenasDepth4Chasm` | 2,292 | 427 | 174 | 373 | 54 | 423 | 4 |
+| `AgrawalVinayTavenasDepth4Chasm` | 2,293 | 427 | 174 | 373 | 54 | 423 | 4 |
 | `GKKSFischerDepth3Chasm` | 3,407 | 387 | 35 | 137 | 250 | 358 | 29 |
 | `AlgebraicChasmAndVPBarrierAtlas` | 382 | 4 | 0 | 0 | 4 | 4 | 0 |
-| **Total (26 modules)** | **61,905** | **11,172** | **3,064** | **7,097** | **4,075** | **11,027** | **145** |
+| `BoundaryExpanderKCNFCore` | 1,631 | 207 | 18 | 137 | 70 | 207 | 0 |
+| `BSWWidthSizeAndExpanderRes` | 1,320 | 166 | 51 | 128 | 38 | 163 | 3 |
+| `PCRMultilinearizationCore` | 1,795 | 181 | 11 | 38 | 143 | 171 | 10 |
+| `PCRSizeDegreeTradeoff` | 1,828 | 163 | 22 | 70 | 93 | 161 | 2 |
+| `ExpanderCosetROperatorCore` | 1,639 | 301 | 66 | 155 | 146 | 292 | 9 |
+| `AlekhnovichRazborovExpanderPC` | 2,405 | 280 | 31 | 130 | 150 | 269 | 11 |
+| `ExpanderCNFProofComplexityAtlas` | 738 | 100 | 15 | 61 | 39 | 99 | 1 |
+| `LinearAlgebraProofSystemCore` | 3,412 | 1,939 | 915 | 1,889 | 50 | 1,939 | 0 |
+| `BerkowitzNC2DeterminantCore` | 2,981 | 546 | 108 | 432 | 114 | 542 | 4 |
+| `HardMatrixIdentitiesIPS` | 2,912 | 562 | 152 | 473 | 89 | 562 | 0 |
+| `HardMatrixIdentitiesF2IPS` | 1,570 | 265 | 75 | 157 | 108 | 265 | 0 |
+| `HardMatrixIdentitiesERCore` | 2,497 | 1,136 | 199 | 880 | 256 | 1,136 | 0 |
+| `HardMatrixIdentitiesER` | 1,958 | 991 | 19 | 630 | 361 | 991 | 0 |
+| `HardMatrixIdentitiesIPSAndLA` | 3,014 | 1,266 | 39 | 714 | 552 | 1,266 | 0 |
+| `MatrixProofComplexityAtlas` | 491 | 26 | 0 | 4 | 22 | 26 | 0 |
+| **Total (41 modules)** | **92,097** | **19,301** | **4,785** | **12,995** | **6,306** | **19,116** | **185** |

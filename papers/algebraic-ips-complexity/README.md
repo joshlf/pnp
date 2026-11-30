@@ -1,8 +1,8 @@
-# Algebraic Proof Complexity, Multilinear Formula Bounds, Algebraic Depth Chasms, and Natural Proofs in Lean 4
+# Algebraic Proof Complexity, Expander PCR, Matrix Identities, Multilinear Bounds, and Depth Chasms in Lean 4
 
 - **Target Venues:** ITP / CPP / LICS / CCC / ECCC
 - **Author:** Josh Liebow-Feeser (`hello@joshlf.com`)
-- **Primary Lean 4 Modules (Published in `joshlf/pnp` at `54ce440`, Lean `v4.34.0`):**
+- **Primary Lean 4 Modules (Published in `joshlf/pnp` at `02e8d90`, Lean `v4.34.0`):**
   - `PNP/IdealProofSystemCore.lean` (`3,299` LoC)
   - `PNP/IdealProofSystemSimulations.lean` (`3,312` LoC)
   - `PNP/IdealProofSystemAndValiant.lean` (`2,820` LoC)
@@ -26,9 +26,24 @@
   - `PNP/VSBRFrontierDecomp.lean` (`2,114` LoC)
   - `PNP/VSBRBalancedCompilation.lean` (`2,403` LoC)
   - `PNP/VSBRMainTheorem.lean` (`1,493` LoC)
-  - `PNP/AgrawalVinayTavenasDepth4Chasm.lean` (`2,292` LoC)
+  - `PNP/AgrawalVinayTavenasDepth4Chasm.lean` (`2,293` LoC)
   - `PNP/GKKSFischerDepth3Chasm.lean` (`3,407` LoC)
   - `PNP/AlgebraicChasmAndVPBarrierAtlas.lean` (`382` LoC)
+  - `PNP/BoundaryExpanderKCNFCore.lean` (`1,631` LoC)
+  - `PNP/BSWWidthSizeAndExpanderRes.lean` (`1,320` LoC)
+  - `PNP/PCRMultilinearizationCore.lean` (`1,795` LoC)
+  - `PNP/PCRSizeDegreeTradeoff.lean` (`1,828` LoC)
+  - `PNP/ExpanderCosetROperatorCore.lean` (`1,639` LoC)
+  - `PNP/AlekhnovichRazborovExpanderPC.lean` (`2,405` LoC)
+  - `PNP/ExpanderCNFProofComplexityAtlas.lean` (`738` LoC)
+  - `PNP/LinearAlgebraProofSystemCore.lean` (`3,412` LoC)
+  - `PNP/BerkowitzNC2DeterminantCore.lean` (`2,981` LoC)
+  - `PNP/HardMatrixIdentitiesIPS.lean` (`2,912` LoC)
+  - `PNP/HardMatrixIdentitiesF2IPS.lean` (`1,570` LoC)
+  - `PNP/HardMatrixIdentitiesERCore.lean` (`2,497` LoC)
+  - `PNP/HardMatrixIdentitiesER.lean` (`1,958` LoC)
+  - `PNP/HardMatrixIdentitiesIPSAndLA.lean` (`3,014` LoC)
+  - `PNP/MatrixProofComplexityAtlas.lean` (`491` LoC)
 
 *Authored by an AI agent acting on joshlf's behalf.*
 
@@ -48,7 +63,7 @@ From the root of the Lean repository (`https://github.com/joshlf/pnp`):
 ./scripts/check.sh
 ```
 
-See [`ARTIFACT_MAP.md`](ARTIFACT_MAP.md) for the exact 1-to-1 correspondence between definitions, theorems, and Lean declarations across all twenty-six modules (`61,905` LoC, `11,172` audited declarations, `7,097` choice-free [`63.5%`], `11,027` computable [`98.7%`], `145` noncomputable, `0` `sorry`s, `0` custom axioms).
+See [`ARTIFACT_MAP.md`](ARTIFACT_MAP.md) for the exact 1-to-1 correspondence between definitions, theorems, and Lean declarations across all forty-one modules (`92,097` LoC, `19,301` audited declarations [`10,551` exported], `12,995` choice-free [`67.3%`], `19,116` computable [`99.04%`], `185` noncomputable, `0` `sorry`s, `0` custom axioms).
 
 ## Disclosure of AI Assistance
 
