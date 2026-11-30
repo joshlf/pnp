@@ -1,5 +1,5 @@
-✔ [3699/3702] Built PNP.DisjNPAndFiniteConsistencyAtlas (2.0s)
-✔ [3700/3702] Built PNP (3.9s)
-ℹ [3701/3702] Built PNP.AxiomAudit (166s)
-info: PNP/AxiomAudit.lean:737:0: AXIOM_AUDIT_OK declarations=285384 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (3702 jobs).
+✔ [3703/3706] Built PNP.MultilinearCircuitVsFormulaAtlas (14s)
+✔ [3704/3706] Built PNP (3.9s)
+ℹ [3705/3706] Built PNP.AxiomAudit (171s)
+info: PNP/AxiomAudit.lean:741:0: AXIOM_AUDIT_OK declarations=286737 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (3706 jobs).

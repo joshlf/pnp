@@ -444,6 +444,8 @@ import PNP.MovingPacketTerminal
 import PNP.MovingPacketWrites
 import PNP.MullerPichBoundedArithPhaseTransition
 import PNP.MullerPichProvableLBCore
+import PNP.MultilinearCircuitVsFormulaAtlas
+import PNP.MultilinearFormulaAndLogProdCore
 import PNP.MultiplexorAndKRWToPNotInNC1
 import PNP.NaturalProofsBarrier
 import PNP.NearMaxCircuitAndLinearBounds
@@ -516,6 +518,7 @@ import PNP.PV1ToExtendedFregeVectorAlgebra
 import PNP.ParallelKtAndWeakProofBarrier
 import PNP.ParisWilkieAC0FregeCore
 import PNP.ParisWilkieAC0FregeIndependence
+import PNP.PartialDerivMatrixRankBounds
 import PNP.PatternLanguage
 import PNP.PhysicalTMArithmetizedTFNP
 import PNP.PhysicalTMPPPVerifier
@@ -571,6 +574,7 @@ import PNP.RangeAvoidanceAndNktAsymmetry
 import PNP.RawProgramDiagonal
 import PNP.RawProgramSwitchSyntax
 import PNP.RazMcKenzieLiftingTheorem
+import PNP.RazPermanentDeterminantMultilinearLB
 import PNP.RazborovPCPHPLowerBound
 import PNP.RazborovUnprovabilityBarrier
 import PNP.RazborovUnprovabilityCore

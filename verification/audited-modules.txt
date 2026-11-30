@@ -445,6 +445,8 @@ PNP.MovingPacketTerminal
 PNP.MovingPacketWrites
 PNP.MullerPichBoundedArithPhaseTransition
 PNP.MullerPichProvableLBCore
+PNP.MultilinearCircuitVsFormulaAtlas
+PNP.MultilinearFormulaAndLogProdCore
 PNP.MultiplexorAndKRWToPNotInNC1
 PNP.NaturalProofsBarrier
 PNP.NearMaxCircuitAndLinearBounds
@@ -517,6 +519,7 @@ PNP.PV1ToExtendedFregeVectorAlgebra
 PNP.ParallelKtAndWeakProofBarrier
 PNP.ParisWilkieAC0FregeCore
 PNP.ParisWilkieAC0FregeIndependence
+PNP.PartialDerivMatrixRankBounds
 PNP.PatternLanguage
 PNP.PhysicalTMArithmetizedTFNP
 PNP.PhysicalTMPPPVerifier
@@ -572,6 +575,7 @@ PNP.RangeAvoidanceAndNktAsymmetry
 PNP.RawProgramDiagonal
 PNP.RawProgramSwitchSyntax
 PNP.RazMcKenzieLiftingTheorem
+PNP.RazPermanentDeterminantMultilinearLB
 PNP.RazborovPCPHPLowerBound
 PNP.RazborovUnprovabilityBarrier
 PNP.RazborovUnprovabilityCore
