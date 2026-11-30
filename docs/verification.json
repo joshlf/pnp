@@ -1,5 +1,5 @@
 {
-  "verified_at_utc": "2026-11-30T13:25:56.566435+00:00",
+  "verified_at_utc": "2026-11-30T15:06:35.267597+00:00",
   "progress_report": "docs/BEYOND_PNP_AND_POSSIBILITY_TREE.md",
   "lean": "leanprover/lean4:v4.34.0",
   "foundation_revision": "1fb01b72de546e1b50821fd05b1314a8d958583f",
@@ -8,7 +8,7 @@
   "audit_scope": "All declarations owned by every local module, including private/generated; strict compilation also rejects anonymous proof holes",
   "warnings_as_errors": true,
   "audit_regression_exit_code": 0,
-  "environment_declarations_audited": 298464,
+  "environment_declarations_audited": 298462,
   "allowed_axioms_found": [
     "Classical.choice",
     "Quot.sound",
@@ -1571,7 +1571,7 @@
     "PNP/WilliamsBinaryInstantiationCore.lean": "460820956ba0277359502e403c315c807ceb0fbe7450e06b3c113d72bc15a686",
     "PNP/WilliamsBinaryInstantiationDiag.lean": "0766a7261d3d99361f2d7ef70eaa5545a9f664603339771ff2cb13d1fe9ada48",
     "PNP/WilliamsBinaryInstantiationHierarchy.lean": "d3010f58ba3aeb6845937c5de246f147b320f0cb5bab7a158766a8e0a1f1dfbf",
-    "PNP/WilliamsBinaryInstantiationMacros.lean": "e243101b42403c16ab99b3f00b9e0d7dd9da042b77401553b4e996de37cbabb7",
+    "PNP/WilliamsBinaryInstantiationMacros.lean": "109be1669405770f99a6dfee6a8b8e0a76c0ffb62ec667df4fc435c75fa7769c",
     "PNP/WilliamsPolynomialMethod.lean": "66ba0d8f59b142e42e354213ccb3dadab1c43c4fa5c4d787625d28f59a2e61b2",
     "PNP/WilliamsTC0AndNonUniformBarrier.lean": "8e18889bae524870ce22b16ecd13f439fc1e363f8b23cf177cbe273641b67e4c",
     "PNP/WindowCollapseAndMetaComplexity.lean": "62624b86c2a46a3460fc7a7fa653b07579707331c810015512e80d0e5f2f75c3",

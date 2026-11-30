@@ -153,7 +153,7 @@ theorem checkKPosBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → Nat}
     (1 ≤ k → Executes (step p) (base, (diagRawK k ++ [none] ++ rest, none, R))
       5 (exits 1, (diagRawK k ++ [none] ++ rest, none, R))) := by
   dsimp only [checkKPosBlock] at hinst
-  obtain ⟨hbr, h0, h1, _⟩ := Installed.seq3_parts (by decide : 0 < 2) hinst.seq_right.seq_right
+  obtain ⟨hbr, h0, h1, _⟩ := Installed.seq3_parts Nat.zero_lt_two hinst.seq_right.seq_right
   refine ⟨fun hk => ?_, fun hk => ?_⟩
   · subst hk; rw [show diagRawK 0 ++ [none] ++ rest = some false :: none :: rest from rfl]
     have s1 := atom_seq_exec 1 hinst (by simp [Block.seq_len]) (some false :: none :: rest, none, R) rfl
@@ -191,7 +191,7 @@ private theorem setupDiagInit_pos (K : Nat) : 0 < (setupDiagInit K).len := by
 `stLeftTape (kWord k :: ecWord c :: ecWord e :: replicate (K - 3) []) 2 R` when `1 ≤ k`
 (exit `1`), and rejects `k = 0` to exit `0`. -/
 def setupDiagRegs (K : Nat) : Block 2 :=
-  seq2 (by decide : 0 < 2) checkKPosBlock (jumpExit 0) ((setupDiagInit K).seq (jumpExit 1))
+  seq2 Nat.zero_lt_two checkKPosBlock (jumpExit 0) ((setupDiagInit K).seq (jumpExit 1))
 
 private theorem setupDiagRegs_pos (K : Nat) : 0 < (setupDiagRegs K).len := seq2_pos (by decide) _ _ _
 
@@ -207,7 +207,7 @@ theorem setupDiagRegs_exec (K : Nat) (hK : 4 ≤ K) {p : Program} {base : Nat} {
   dsimp only [setupDiagRegs] at hinst
   have hpos0 : 0 < (jumpExit (k := 2) 0).len := by decide
   have hpos1 : 0 < ((setupDiagInit K).seq (jumpExit (k := 2) 1)).len := by simp [Block.seq_len, setupDiagInit_pos]
-  obtain ⟨hchk, h0, h1⟩ := Installed.seq2_parts (by decide : 0 < 2) hpos0 hpos1 hinst
+  obtain ⟨hchk, h0, h1⟩ := Installed.seq2_parts Nat.zero_lt_two hpos0 hpos1 hinst
   refine ⟨fun hk => ?_, fun hk => ?_⟩
   · have s0 := (checkKPosBlock_exec hchk k (diagRawEC c ++ [none] ++ diagRawEC e ++ [none]) R).1 hk
     have s1 := jumpExit_exec 0 h0 (diagRawEC c ++ [none] ++ diagRawEC e ++ [none], none, some false :: none :: R)
@@ -471,7 +471,7 @@ private theorem pfcEraseLeftGap_exec {p : Program} {base : Nat} {exits : Fin 1 �
         (l, (List.replicate k (some true) ++ some false :: r).head?.getD none,
           (List.replicate k (some true) ++ some false :: r).tail))
         (4 * (k + 1)) (exits 0, (List.replicate (k + 1) none ++ l, r.head?.getD none, r.tail)) := by
-  obtain ⟨hbr, _, h1, h2⟩ := Installed.seq3_parts (by decide : 0 < 2) (hinst.loop (by simp [seq3_len]))
+  obtain ⟨hbr, _, h1, h2⟩ := Installed.seq3_parts Nat.zero_lt_two (hinst.loop (by simp [seq3_len]))
   rw [entry_of_pos (by decide : 0 < pfcEraseLeftGap.len)]
   intro k; induction k with
   | zero =>
@@ -504,7 +504,7 @@ private theorem pfcPairLoop_exec {p : Program} {base : Nat} {exits : Fin 1 → N
           r.head?.getD none, r.tail)) := by
   have hpos_b : 0 < pfcPairBody.len := by dsimp [pfcPairBody]; simp [seq3_len]
   have hB := hinst.loop hpos_b; dsimp only [pfcPairBody] at hB
-  obtain ⟨hbr1, _, hsep, hbit⟩ := Installed.seq3_parts (by decide : 0 < 2) hB
+  obtain ⟨hbr1, _, hsep, hbit⟩ := Installed.seq3_parts Nat.zero_lt_two hB
   rw [entry_of_pos (by rw [Block.loop_len]; exact hpos_b)]
   intro u; induction u with
   | nil =>
@@ -529,7 +529,7 @@ private theorem pfcPairLoop_exec {p : Program} {base : Nat} {exits : Fin 1 → N
         List.head?_cons, Option.getD_some, List.tail_cons, List.length_cons]
       have s0 := Block.branch3_exec hbr1
         (by rfl : action _ (l, some true, some b :: tailR) = some (some true :: l, some b, tailR))
-      obtain ⟨hbr2, _, hbF, hbT⟩ := Installed.seq3_parts (by decide : 0 < 2) hbit
+      obtain ⟨hbr2, _, hbF, hbT⟩ := Installed.seq3_parts Nat.zero_lt_two hbit
       rw [exits3_two, entry_of_pos (by simp [seq3_len])] at s0
       have s_step : Executes (step p) (base + (Block.branch3 (k := 3) (0, 3) (1, 4) (2, 2)).len +
           (jumpExit (k := 2) 0).len + ((Block.atom 3).seq ((Block.atom 2).seq ((Block.atom 3).seq
@@ -575,7 +575,7 @@ private theorem pfcEraseRightGap_exec {p : Program} {base : Nat} {exits : Fin 1 
         (l, (List.replicate k (some true) ++ some false :: r).head?.getD none,
           (List.replicate k (some true) ++ some false :: r).tail))
         (4 * k + 3) (exits 0, (List.replicate k none ++ l, none, r)) := by
-  obtain ⟨hbr, _, h1, h2⟩ := Installed.seq3_parts (by decide : 0 < 2) (hinst.loop (by simp [seq3_len]))
+  obtain ⟨hbr, _, h1, h2⟩ := Installed.seq3_parts Nat.zero_lt_two (hinst.loop (by simp [seq3_len]))
   rw [entry_of_pos (by decide : 0 < pfcEraseRightGap.len)]
   intro k; induction k with
   | zero =>
@@ -978,7 +978,7 @@ private theorem sbDrainWhile_exec {k : Nat} (r : Fin k) (onFalse onTrue : LStack
             obtain ⟨hlen', hr_opt, hT'⟩ := hinv_wf (b :: ws) regs' R' hP1
             have hr_eq : regs'[r.val]'(hlen'.symm ▸ r.isLt) = b :: ws := by
               rw [List.getElem?_eq_getElem (hlen'.symm ▸ r.isLt)] at hr_opt; exact Option.some.inj hr_opt
-            obtain ⟨hp, _, hF, hT⟩ := lstack_seq3_parts (by decide : 0 < 2) hB
+            obtain ⟨hp, _, hF, hT⟩ := lstack_seq3_parts Nat.zero_lt_two hB
             obtain ⟨t₀, ht₀, M₁, hM₁, s₀⟩ := lstack_pop_exec r hp regs' hlen' M' hM1 R'; rw [hr_eq] at s₀
             have hsub_eq : bound (n + 1) - bound n = stepB := by
               dsimp only [bound]; rw [Nat.add_mul, Nat.one_mul]; omega
@@ -1004,7 +1004,7 @@ private theorem sbDrainWhile_exec {k : Nat} (r : Fin k) (onFalse onTrue : LStack
         obtain ⟨hlen', hr_opt, hT'⟩ := hinv_wf [] regs' R' hP1
         have hr_eq : regs'[r.val]'(hlen'.symm ▸ r.isLt) = [] := by
           rw [List.getElem?_eq_getElem (hlen'.symm ▸ r.isLt)] at hr_opt; exact Option.some.inj hr_opt
-        obtain ⟨hp, hj, _, _⟩ := lstack_seq3_parts (by decide : 0 < 2) hB
+        obtain ⟨hp, hj, _, _⟩ := lstack_seq3_parts Nat.zero_lt_two hB
         obtain ⟨t₀, ht₀, M₁, hM₁, s₀⟩ := lstack_pop_exec r hp regs' hlen' M' hM1 R'
         rw [hr_eq] at s₀; dsimp only at s₀; rw [exits3_zero, List.tail_nil] at s₀
         rw [show regs'.set r.val [] = regs' by have := set_self_noop regs' (rlt hlen' r); rwa [hr_eq] at this] at s₀
@@ -1485,7 +1485,10 @@ theorem sbPush512_exec {k : Nat} {r tmp : Fin k} (hne : r ≠ tmp)
           (List.replicate (2 ^ (9 - (i + 1))) true)) + 2 ^ (9 - (i + 1))) + 222 * k + 347 ≤ 83 * T + 222 * k + 347)
       have h12 : 12 * (regsTotalLen (regs.set r.val (List.replicate (2 ^ (9 - (i + 1))) true)) +
           2 ^ (9 - (i + 1))) + 48 * k + 78 ≤ 12 * T + 48 * k + 78 := by omega
-      exact ⟨ti, by linarith, _, si, Mi', rfl, hMi', by omega⟩)
+      have h256 : 256 * (83 * T + 222 * k + 347) ≤ 512 * (83 * T + 222 * k + 347) :=
+        Nat.mul_le_mul_right _ (by decide)
+      exact ⟨ti, Nat.le_trans hti (Nat.add_le_add (Nat.le_trans hmul h256) h12),
+        _, si, Mi', rfl, hMi', by omega⟩)
     9 (stLeftTape (regs.set r.val [true]) M₁ R) hinst.seq_right ⟨M₁, rfl, hM₁, le_rfl⟩
   rw [htd', show (2 ^ (9 - 0) : Nat) = 512 by decide] at he
   exact ⟨t₁ + t₂, by dsimp only [T] at *; omega, M₂, hM₂.1, execComp s₁ he⟩
@@ -1538,10 +1541,14 @@ theorem sbUnaryPow2_exec {k : Nat} {rE rOut rTmp : Fin k} (hEO : rE ≠ rOut) (h
           ((regs.set rE.val ws).set rOut.val (List.replicate (2 ^ done) true)) (by simp [hlen]) (2 ^ done)
           (set2_get1 ws _ (by simp [hlen])) (by rw [getElem_set_of_ne _ hneOT, getElem_set_of_ne _ hneET, ht]) M_j hMj R
         rw [List.set_set, ← Nat.pow_succ'] at si
-        have hmul := Nat.mul_le_mul (Nat.pow_le_pow_right (by decide) (by omega) : 2 ^ done ≤ 2 ^ e0)
-          (by dsimp only [e0, T] at *; omega : 83 * (regsTotalLen ((regs.set rE.val ws).set rOut.val
-            (List.replicate (2 ^ done) true)) + 2 ^ done) + 222 * k + 347 ≤ 83 * T + 222 * k + 347)
-        exact ⟨ti, by dsimp only [bCost, e0, T] at *; linarith, _, Mi', R, si, hMi', ⟨done + 1, by omega, rfl⟩, rfl⟩)
+        have hTot : regsTotalLen ((regs.set rE.val ws).set rOut.val (List.replicate (2 ^ done) true)) +
+            2 ^ done ≤ T := by dsimp only [e0, T] at *; omega
+        have hmul := Nat.mul_le_mul (Nat.pow_le_pow_right Nat.zero_lt_two (by omega : done ≤ e0))
+          (Nat.add_le_add_right (Nat.add_le_add_right (Nat.mul_le_mul_left 83 hTot) (222 * k)) 347)
+        have h12 : 12 * (regsTotalLen ((regs.set rE.val ws).set rOut.val (List.replicate (2 ^ done) true)) +
+            2 ^ done) + 48 * k + 78 ≤ 12 * T + 48 * k + 78 :=
+          Nat.add_le_add_right (Nat.add_le_add_right (Nat.mul_le_mul_left 12 hTot) _) _
+        exact ⟨ti, Nat.le_trans hti (Nat.add_le_add hmul h12), _, Mi', R, si, hMi', ⟨done + 1, by omega, rfl⟩, rfl⟩)
       (regs[rE.val]'(rlt hlen rE)) (regs.set rOut.val [true]) M₁ R hinst.seq_right hM₁
       ⟨⟨0, by simp [e0], by rw [set_self_noop _ (rlt hlen rE)]; rfl⟩, rfl⟩
   simp only [List.length_nil, Nat.add_zero] at hdone; rw [hR_end, hdone] at he
@@ -1601,7 +1608,7 @@ theorem sbCmpLen_exec {k : Nat} {r₁ r₂ : Fin k} (hne : r₁ ≠ r₂)
       ∃ t₂ ≤ 5 * T + 16 * k + 26, ∃ Mb ≥ 2, Executes (step p)
         (bp, stLeftTape ((regs.set r₁.val ws₁).set r₂.val (b₂ :: ws₂)) Ma R) t₂
         (base, stLeftTape ((regs.set r₁.val ws₁).set r₂.val ws₂) Mb R) := fun b₁ ws₁ b₂ ws₂ bp e0 Ma hPR _ hMa => by
-    obtain ⟨tb, htb, _, Mb, hMb, hJ, sb⟩ := lstack_seq3_pop_cons_same (by decide : 0 < 2) r₂ _ (.jump 1)
+    obtain ⟨tb, htb, _, Mb, hMb, hJ, sb⟩ := lstack_seq3_pop_cons_same Nat.zero_lt_two r₂ _ (.jump 1)
       hPR ((regs.set r₁.val ws₁).set r₂.val (b₂ :: ws₂)) (by simp [hlen]) b₂ ws₂
       (set2_get1 _ _ (by simp [hlen])) Ma hMa R
     rw [List.set_set] at sb
@@ -1613,7 +1620,7 @@ theorem sbCmpLen_exec {k : Nat} {r₁ r₂ : Fin k} (hne : r₁ ≠ r₂)
       ∃ t₂ ≤ 9 * T + 26 * k + 41, ∃ Mc ≥ 2, Executes (step p)
         (bp, stLeftTape ((regs.set r₁.val ws₁).set r₂.val []) Ma R) t₂
         (e0, stLeftTape ((regs.set r₁.val (b₁ :: ws₁)).set r₂.val []) Mc R) := fun b₁ ws₁ bp e0 Ma hPR _ hMa => by
-    obtain ⟨tb, htb, _, Mb, hMb, h20, sb⟩ := lstack_seq3_pop_nil (by decide : 0 < 2) r₂ _ (.jump 1) (.jump 1)
+    obtain ⟨tb, htb, _, Mb, hMb, h20, sb⟩ := lstack_seq3_pop_nil Nat.zero_lt_two r₂ _ (.jump 1) (.jump 1)
       hPR ((regs.set r₁.val ws₁).set r₂.val []) (by simp [hlen]) (set2_get1 _ _ (by simp [hlen])) Ma hMa R
     obtain ⟨tc, htc, Mc, hMc, sc⟩ := lstack_push_exec r₁ b₁ (lstack_seq_left h20)
       ((regs.set r₁.val ws₁).set r₂.val []) (by simp [hlen]) Mb hMb R
@@ -1627,7 +1634,7 @@ theorem sbCmpLen_exec {k : Nat} {r₁ r₂ : Fin k} (hne : r₁ ≠ r₂)
         subst td; rcases w₁ with _ | ⟨b₁, ws₁⟩ <;> [simp at hmn; rcases w₂ with _ | ⟨b₂, ws₂⟩]
         · simp at hmn
         · have hln : min ws₁.length ws₂.length = n := by simp only [List.length_cons] at hmn; omega
-          obtain ⟨hp1, _, hF, hT⟩ := lstack_seq3_parts (by decide : 0 < 2) hL
+          obtain ⟨hp1, _, hF, hT⟩ := lstack_seq3_parts Nat.zero_lt_two hL
           obtain ⟨ta, hta, Ma, hMa, sa⟩ := lstack_pop_exec r₁ hp1
             ((regs.set r₁.val (b₁ :: ws₁)).set r₂.val (b₂ :: ws₂)) (by simp [hlen]) Mj hMj R
           rw [set2_get0 (xs := regs) hneVal _ _ (by simp [hlen]), set_set_set_comm _ hneVal] at sa
@@ -1640,7 +1647,7 @@ theorem sbCmpLen_exec {k : Nat} {r₁ r₂ : Fin k} (hne : r₁ ≠ r₂)
             _, execComp sa sbj, ⟨ws₁, ws₂, Mb, rfl, hMb, hln, by simp at hdf; omega, hT_end⟩,
             Nat.add_le_add_right (Nat.mul_le_mul_right sCost (Nat.le_succ n)) sCost⟩)
       (fun td hL ⟨w₁, w₂, Mj, htd, hMj, hmn, hdf, hTj⟩ => by
-        subst td; obtain ⟨hp1, h0, hF, hT⟩ := lstack_seq3_parts (by decide : 0 < 2) hL
+        subst td; obtain ⟨hp1, h0, hF, hT⟩ := lstack_seq3_parts Nat.zero_lt_two hL
         obtain ⟨ta, hta, Ma, hMa, sa⟩ :=
           lstack_pop_exec r₁ hp1 ((regs.set r₁.val w₁).set r₂.val w₂) (by simp [hlen]) Mj hMj R
         rcases w₁ with _ | ⟨b₁, ws₁⟩
@@ -1655,12 +1662,10 @@ theorem sbCmpLen_exec {k : Nat} {r₁ r₂ : Fin k} (hne : r₁ ≠ r₂)
           subst hw₂; rw [set2_get0 (xs := regs) hneVal _ _ (by simp [hlen]), set_set_set_comm _ hneVal] at sa
           have hT_sub := hT_dec1 b₁ ws₁ [] hTj
           cases b₁ <;> [
-            (rw [exits3_one] at sa; obtain ⟨tbc, htbc, Mc, hMc, sbc⟩ := popR2_nil false ws₁ Ma hF hT_sub hMa;
-             exact ⟨ta + tbc, by rw [Nat.zero_mul, Nat.zero_add]; dsimp only [sCost]; omega,
-               _, execComp sa sbc, false :: ws₁, [], Mc, rfl, hMc, hmn, hdf, hTj⟩);
-            (rw [exits3_two] at sa; obtain ⟨tbc, htbc, Mc, hMc, sbc⟩ := popR2_nil true ws₁ Ma hT hT_sub hMa;
-             exact ⟨ta + tbc, by rw [Nat.zero_mul, Nat.zero_add]; dsimp only [sCost]; omega,
-               _, execComp sa sbc, true :: ws₁, [], Mc, rfl, hMc, hmn, hdf, hTj⟩)])
+            (rw [exits3_one] at sa; obtain ⟨tbc, htbc, Mc, hMc, sbc⟩ := popR2_nil false ws₁ Ma hF hT_sub hMa);
+            (rw [exits3_two] at sa; obtain ⟨tbc, htbc, Mc, hMc, sbc⟩ := popR2_nil true ws₁ Ma hT hT_sub hMa)] <;>
+          exact ⟨ta + tbc, by rw [Nat.zero_mul, Nat.zero_add]; dsimp only [sCost]; omega,
+            _, execComp sa sbc, _ :: ws₁, [], Mc, rfl, hMc, hmn, hdf, hTj⟩)
       (min l₀₁ l₀₂) (stLeftTape regs M R)
       ⟨regs[r₁.val]'(rlt hlen r₁), regs[r₂.val]'(rlt hlen r₂), M,
         by rw [hnoop], hM, rfl, Nat.add_comm _ _, by rw [hnoop]⟩
@@ -1670,19 +1675,19 @@ theorem sbCmpLen_exec {k : Nat} {r₁ r₂ : Fin k} (hne : r₁ ≠ r₂)
       GetElem?.getElem? ((regs.set r₁.val w1').set r₂.val w2') i.val = regs[i.val]? := fun w1' w2' i h1 h2 => by
     rw [getElem?_set_of_ne _ (fun h => h2 (Fin.ext h.symm)), getElem?_set_of_ne _ (fun h => h1 (Fin.ext h.symm))]
   rcases w₁ with _ | ⟨b₁, ws₁⟩
-  · obtain ⟨ta, hta, _, Ma, hMa, h0, sa⟩ := lstack_seq3_pop_nil (by decide : 0 < 3) r₁ _ _ _
+  · obtain ⟨ta, hta, _, Ma, hMa, h0, sa⟩ := lstack_seq3_pop_nil (Nat.succ_pos 2) r₁ _ _ _
       hinst.seq_right ((regs.set r₁.val []).set r₂.val w₂) (by simp [hlen])
       (set2_get0 (xs := regs) hneVal [] w₂ (by simp [hlen])) M₁ hM₁ R
     rcases w₂ with _ | ⟨b₂, ws₂⟩
     · have heq : l₀₁ = l₀₂ := by simp only [List.length_nil] at hdiff; omega
       dsimp only [l₀₁, l₀₂] at heq ht₁_sum ⊢; simp only [heq, Nat.lt_irrefl, ↓reduceIte]; rw [heq] at ht₁_sum
-      obtain ⟨tb, htb, _, Mb, hMb, k0, sb⟩ := lstack_seq3_pop_nil (by decide : 0 < 3) r₂ _ _ _
+      obtain ⟨tb, htb, _, Mb, hMb, k0, sb⟩ := lstack_seq3_pop_nil (Nat.succ_pos 2) r₂ _ _ _
         h0 ((regs.set r₁.val []).set r₂.val []) (by simp [hlen]) (set2_get1 _ _ (by simp [hlen])) Ma hMa R
       exact ⟨t₁ + (ta + (tb + 1)), by dsimp only [sCost, T] at *; omega, (regs.set r₁.val []).set r₂.val [],
         by simp [hlen], hT₁, hkeep [] [], Mb, hMb, execComp he₁ (execComp sa (execComp sb (lstack_jump_exec 1 k0 _)))⟩
     · have hlt : l₀₁ < l₀₂ := by simp only [List.length_nil, List.length_cons] at hdiff; omega
       dsimp only [l₀₁, l₀₂] at hlt ⊢; simp only [hlt, ↓reduceIte]
-      obtain ⟨tb, htb, _, Mb, hMb, k1, sb⟩ := lstack_seq3_pop_cons_same (by decide : 0 < 3) r₂
+      obtain ⟨tb, htb, _, Mb, hMb, k1, sb⟩ := lstack_seq3_pop_cons_same (Nat.succ_pos 2) r₂
         (.jump 1) (.jump 0) h0 ((regs.set r₁.val []).set r₂.val (b₂ :: ws₂)) (by simp [hlen]) b₂ ws₂
         (set2_get1 _ _ (by simp [hlen])) Ma hMa R
       rw [List.set_set] at sb
@@ -1692,9 +1697,9 @@ theorem sbCmpLen_exec {k : Nat} {r₁ r₂ : Fin k} (hne : r₁ ≠ r₂)
   · have hw₂ : w₂ = [] := by cases w₂ with | nil => rfl | cons _ _ => simp at hmin
     subst hw₂; have hgt : l₀₂ < l₀₁ := by simp only [List.length_nil, List.length_cons] at hdiff; omega
     dsimp only [l₀₁, l₀₂] at hgt ⊢
-    simp only [show ¬ regs[r₁.val].length < regs[r₂.val].length by omega, ↓reduceIte,
-      show regs[r₁.val].length ≠ regs[r₂.val].length by omega]
-    obtain ⟨ta, hta, _, Ma, hMa, h1, sa⟩ := lstack_seq3_pop_cons_same (by decide : 0 < 3) r₁ _ (.jump 2)
+    simp only [show ¬ (regs[r₁.val]'(rlt hlen r₁)).length < (regs[r₂.val]'(rlt hlen r₂)).length by omega, ↓reduceIte,
+      show (regs[r₁.val]'(rlt hlen r₁)).length ≠ (regs[r₂.val]'(rlt hlen r₂)).length by omega]
+    obtain ⟨ta, hta, _, Ma, hMa, h1, sa⟩ := lstack_seq3_pop_cons_same (Nat.succ_pos 2) r₁ _ (.jump 2)
       hinst.seq_right ((regs.set r₁.val (b₁ :: ws₁)).set r₂.val []) (by simp [hlen]) b₁ ws₁
       (set2_get0 (xs := regs) hneVal _ _ (by simp [hlen])) M₁ hM₁ R
     rw [set_set_set_comm _ hneVal] at sa
@@ -1756,7 +1761,7 @@ theorem sbCopyCmpClr_exec {k : Nat} {rA rB rS1 rS2 rTmp : Fin k}
   have hT₂ : regsTotalLen regs₂ = T := by
     have hs := regsTotalLen_set_eq (rlt hlen₁ rS2) (regs[rB.val]'(rlt hlen rB))
     rw [hgS2₁] at hs; simp [regs₂, lb, hT₁, T] at hs ⊢; omega
-  obtain ⟨hCmp, hc0, hc1, hc2⟩ := lstack_seq3_parts (by decide : 0 < 3) hinst.seq_right.seq_right
+  obtain ⟨hCmp, hc0, hc1, hc2⟩ := lstack_seq3_parts (Nat.succ_pos 2) hinst.seq_right.seq_right
   obtain ⟨t₃, ht₃, regs₃, hlen₃, hT₃, hkeep, M₃, hM₃, s₃⟩ := sbCmpLen_exec h12 hCmp regs₂ hlen₂ M₂ hM₂ R
   rw [show regs₂[rS1.val]'(rlt hlen₂ rS1) = regs[rA.val]'(rlt hlen rA) by
     rw [getElem_set_of_ne _ (fun h => h12.symm (Fin.ext h)), getElem_set_of_eq _ _ (by simp [hlen])],
@@ -1808,23 +1813,16 @@ theorem sbCopyCmpClr_exec {k : Nat} {rA rB rS1 rS2 rTmp : Fin k}
     have h4lin : t₄ + (t₅ + 1) ≤ (regs₃[rS1.val]'(rlt hlen₃ rS1)).length * (4 * regsTotalLen regs₃ + 16 * k + 27) +
         (GetElem.getElem (regs₃.set rS1.val []) rS2.val (rlt hlen₃' rS2)).length *
           (4 * regsTotalLen (regs₃.set rS1.val []) + 16 * k + 27) + 2 * (4 * T + 16 * k + 27) := by omega
-    exact ⟨t₄ + (t₅ + 1), by linarith only [h1t, h2t, h3t, h4lin, h4m, h5m, hexp4, ha], M₅, hM₅,
+    exact ⟨t₄ + (t₅ + 1), by omega, M₅, hM₅,
       execComp s₄ (execComp s₅ (lstack_jump_exec e hC.seq_right.seq_right (stLeftTape regs M₅ R)))⟩
   dsimp only [la, lb] at s₃ ⊢
-  by_cases hlt : regs[rA.val].length < regs[rB.val].length
-  · have hc : (if regs[rA.val].length < regs[rB.val].length then (0 : Fin 3)
-        else if regs[rA.val].length = regs[rB.val].length then 1 else 2) = 0 := by simp [hlt]
-    obtain ⟨t₄, ht₄, M₅, hM₅, s₄⟩ := clr_exec 0 hc0; rw [hc] at s₃ ⊢; rw [exits3_zero] at s₃
+  split_ifs at s₃ ⊢
+  · obtain ⟨t₄, ht₄, M₅, hM₅, s₄⟩ := clr_exec 0 hc0; rw [exits3_zero] at s₃
     exact ⟨t₁ + (t₂ + (t₃ + t₄)), ht₄, M₅, hM₅, execComp s₁ (execComp s₂ (execComp s₃ s₄))⟩
-  · by_cases heq : regs[rA.val].length = regs[rB.val].length
-    · have hc : (if regs[rA.val].length < regs[rB.val].length then (0 : Fin 3)
-          else if regs[rA.val].length = regs[rB.val].length then 1 else 2) = 1 := by simp [heq]
-      obtain ⟨t₄, ht₄, M₅, hM₅, s₄⟩ := clr_exec 1 hc1; rw [hc] at s₃ ⊢; rw [exits3_one] at s₃
-      exact ⟨t₁ + (t₂ + (t₃ + t₄)), ht₄, M₅, hM₅, execComp s₁ (execComp s₂ (execComp s₃ s₄))⟩
-    · have hc : (if regs[rA.val].length < regs[rB.val].length then (0 : Fin 3)
-          else if regs[rA.val].length = regs[rB.val].length then 1 else 2) = 2 := by simp [hlt, heq]
-      obtain ⟨t₄, ht₄, M₅, hM₅, s₄⟩ := clr_exec 2 hc2; rw [hc] at s₃ ⊢; rw [exits3_two] at s₃
-      exact ⟨t₁ + (t₂ + (t₃ + t₄)), ht₄, M₅, hM₅, execComp s₁ (execComp s₂ (execComp s₃ s₄))⟩
+  · obtain ⟨t₄, ht₄, M₅, hM₅, s₄⟩ := clr_exec 1 hc1; rw [exits3_one] at s₃
+    exact ⟨t₁ + (t₂ + (t₃ + t₄)), ht₄, M₅, hM₅, execComp s₁ (execComp s₂ (execComp s₃ s₄))⟩
+  · obtain ⟨t₄, ht₄, M₅, hM₅, s₄⟩ := clr_exec 2 hc2; rw [exits3_two] at s₃
+    exact ⟨t₁ + (t₂ + (t₃ + t₄)), ht₄, M₅, hM₅, execComp s₁ (execComp s₂ (execComp s₃ s₄))⟩
 
 private theorem sbCopyCmpClr_exec_le {k : Nat} {rA rB rS1 rS2 rTmp : Fin k}
     (hAS1 : rA ≠ rS1) (hAT : rA ≠ rTmp) (hS1T : rS1 ≠ rTmp)
@@ -1880,7 +1878,9 @@ private theorem sbDoubleAndJump1_exec {k : Nat} {rP rTmp : Fin k} (hPT : rP ≠ 
   have hmul := Nat.mul_le_mul (by omega : pPow ≤ T)
     (by omega : 83 * (regsTotalLen regs + pPow) + 222 * k + 347 ≤ 83 * T + 222 * k + 347)
   have h12 : 12 * (regsTotalLen regs + pPow) ≤ 12 * T := Nat.mul_le_mul_left 12 hRp
-  exact ⟨tc, by linarith only [htc, hmul, h12], Mc, hMc, execComp sc sj⟩
+  have hbd := Nat.add_le_add hmul (Nat.add_le_add_right h12 (48 * k + 78))
+  simp only [Nat.add_assoc] at htc hbd ⊢
+  exact ⟨tc, Nat.le_trans htc hbd, Mc, hMc, execComp sc sj⟩
 
 private theorem sbPushJump_exec {k : Nat} (r : Fin k) (b : Bool) (j : Fin 2) {p : Program} {bp e0 e1 : Nat}
     (hinst : Installed (compileLStackBlock (.seq (.push r b) (.jump j))) p bp (exits2 e0 e1))
@@ -1899,7 +1899,7 @@ private theorem dbl_cmp_step_le {T k ta tb tc : Nat}
   have hexp2 : T * (83 * T + 222 * k + 347) = 83 * (T * T) + 222 * (T * k) + 347 * T := by ring
   rw [show 600 * T * T = 600 * (T * T) from Nat.mul_assoc _ _ _,
     show 800 * T * k = 800 * (T * k) from Nat.mul_assoc _ _ _]
-  linarith only [ha, hb, hc, hexp1, hexp2, Nat.zero_le (T * T), Nat.zero_le (T * k), Nat.zero_le T, Nat.zero_le k]
+  omega
 
 private theorem dbl_post_le {T k t0 t2 t3 : Nat} (h0 : t0 ≤ 5 * T + 10 * k + 15)
     (h2 : t2 ≤ T * (4 * T + 16 * k + 27) + 4 * T + 16 * k + 26)
@@ -1910,7 +1910,7 @@ private theorem dbl_post_le {T k t0 t2 t3 : Nat} (h0 : t0 ≤ 5 * T + 10 * k + 1
   have hexp2 : T * (4 * T + 16 * k + 27) = 4 * (T * T) + 16 * (T * k) + 27 * T := by ring
   rw [show 600 * T * T = 600 * (T * T) from Nat.mul_assoc _ _ _,
     show 800 * T * k = 800 * (T * k) from Nat.mul_assoc _ _ _]
-  linarith only [h0, h2, h3, hexp1, hexp2, Nat.zero_le (T * T), Nat.zero_le (T * k), Nat.zero_le T, Nat.zero_le k]
+  omega
 
 /-- Characterizes `k < 2 ^ m` cleanly in terms of `binLen k ≤ m` for `1 ≤ k`, `1 ≤ m`. -/
 theorem lt_two_pow_iff_binLen_le {k m : Nat} (hk : 1 ≤ k) (_hm : 1 ≤ m) :
@@ -1920,12 +1920,12 @@ theorem lt_two_pow_iff_binLen_le {k m : Nat} (hk : 1 ≤ k) (_hm : 1 ≤ m) :
   rw [hlog_eq]; constructor
   · intro hlt; have hself : 2 ^ Nat.log2 k ≤ k := Nat.log2_self_le hne
     have : 2 ^ Nat.log2 k < 2 ^ m := lt_of_le_of_lt hself hlt
-    exact (Nat.pow_lt_pow_iff_right (by decide : 1 < 2)).mp this
+    exact (Nat.pow_lt_pow_iff_right Nat.one_lt_two).mp this
   · intro hle; exact lt_of_lt_of_le Nat.lt_log2_self (Nat.pow_le_pow_right (by decide) hle)
 
 private def sbPopN {k : Nat} : Nat → Fin k → LStackBlock k 2
   | 0, _ => .jump 1
-  | m + 1, r => sbSeq2 (by decide : 0 < 2) (.seq3 (.pop r) (.jump 0) (.jump 1) (.jump 1))
+  | m + 1, r => sbSeq2 Nat.zero_lt_two (.seq3 (.pop r) (.jump 0) (.jump 1) (.jump 1))
       (.jump 0) (sbPopN m r)
 
 private theorem sbPopN_exec {k : Nat} (m : Nat) (r : Fin k) {p : Program} {base : Nat}
@@ -1941,10 +1941,10 @@ private theorem sbPopN_exec {k : Nat} (m : Nat) (r : Fin k) {p : Program} {base 
       refine ⟨1, by simp, M, hM, fun h => by omega, fun _ => ?_⟩
       simpa [regs_set_noop_of_eq (rlt hlen r) rfl] using lstack_jump_exec (1 : Fin 2) hinst (stLeftTape regs M R)
   | succ m ih =>
-      obtain ⟨hP1, h0, h1⟩ := lstack_seq2_parts (by decide : 0 < 2) hinst
+      obtain ⟨hP1, h0, h1⟩ := lstack_seq2_parts Nat.zero_lt_two hinst
       cases hw : regs[r.val]'(rlt hlen r) with
       | nil =>
-          obtain ⟨ta, hta, _, Ma, hMa, j0, sa⟩ := lstack_seq3_pop_nil (by decide : 0 < 2) r _ _ _
+          obtain ⟨ta, hta, _, Ma, hMa, j0, sa⟩ := lstack_seq3_pop_nil Nat.zero_lt_two r _ _ _
             hP1 regs hlen hw M hM R
           have hmul : 5 * regsTotalLen regs + 16 * k + 27 ≤
               (m + 1 + 1) * (5 * regsTotalLen regs + 16 * k + 27) := Nat.le_mul_of_pos_left _ (by omega)
@@ -1953,7 +1953,7 @@ private theorem sbPopN_exec {k : Nat} (m : Nat) (r : Fin k) {p : Program} {base 
             (lstack_jump_exec (0 : Fin 2) j0 (stLeftTape regs Ma R))
             (lstack_jump_exec (0 : Fin 2) h0 (stLeftTape regs Ma R)))
       | cons b ws =>
-          obtain ⟨ta, hta, _, Ma, hMa, hj1, sa⟩ := lstack_seq3_pop_cons_same (by decide : 0 < 2) r
+          obtain ⟨ta, hta, _, Ma, hMa, hj1, sa⟩ := lstack_seq3_pop_cons_same Nat.zero_lt_two r
             (.jump 0) (.jump 1) hP1 regs hlen b ws hw M hM R
           have sj := lstack_jump_exec (1 : Fin 2) hj1 (stLeftTape (regs.set r.val ws) Ma R)
           have hTs := regsTotalLen_set_le_of_le (rlt hlen r) ws (d := 0) (by rw [hw]; simp)
@@ -1967,7 +1967,7 @@ private theorem sbPopN_exec {k : Nat} (m : Nat) (r : Fin k) {p : Program} {base 
 
 /-- Drains register `r` and adds `|regs[r]| / m` unary `true` bits onto `dst` (`0 < m`, `r ≠ dst`). -/
 def sbDivConst {k : Nat} (m : Nat) (r dst : Fin k) : LStackBlock k 1 :=
-  .loop (sbSeq2 (by decide : 0 < 2) (sbPopN m r) (.jump 0) (.seq (.push dst true) (.jump 1)))
+  .loop (sbSeq2 Nat.zero_lt_two (sbPopN m r) (.jump 0) (.seq (.push dst true) (.jump 1)))
 
 /-- Execution theorem for `sbDivConst m r dst` (`0 < m`, `r ≠ dst`). -/
 theorem sbDivConst_exec {k : Nat} (m : Nat) (hm : 0 < m) {r dst : Fin k} (hne : r ≠ dst)
@@ -1998,7 +1998,7 @@ theorem sbDivConst_exec {k : Nat} (m : Nat) (hm : 0 < m) {r dst : Fin k} (hne : 
     (fun n td hL ⟨cur, acc, Mj, htd, hMj, hdiv, hacc, hle⟩ => by
       subst td
       have hm_le : m ≤ cur.length := by by_contra hlt; rw [Nat.div_eq_of_lt (by omega)] at hdiv; omega
-      have hTj := hT_ok cur acc hle; obtain ⟨hP, _, hPJ⟩ := lstack_seq2_parts (by decide : 0 < 2) hL
+      have hTj := hT_ok cur acc hle; obtain ⟨hP, _, hPJ⟩ := lstack_seq2_parts Nat.zero_lt_two hL
       obtain ⟨ta, hta, Ma, hMa, _, hge⟩ := sbPopN_exec m r hP
         ((regs.set r.val cur).set dst.val (List.replicate acc true ++ d0)) (by simp [hlen]) Mj hMj R
       have sa := hge (by rw [set2_get0 hneVal _ _ (by simp [hlen])]; exact hm_le)
@@ -2024,7 +2024,7 @@ theorem sbDivConst_exec {k : Nat} (m : Nat) (hm : 0 < m) {r dst : Fin k} (hne : 
     (fun td hL ⟨cur, acc, Mj, htd, hMj, hdiv, hacc, hle⟩ => by
       subst td
       have hlt : cur.length < m := by by_contra hge; have := Nat.div_pos (by omega : m ≤ cur.length) hm; omega
-      have hTj := hT_ok cur acc hle; obtain ⟨hP, h0, _⟩ := lstack_seq2_parts (by decide : 0 < 2) hL
+      have hTj := hT_ok cur acc hle; obtain ⟨hP, h0, _⟩ := lstack_seq2_parts Nat.zero_lt_two hL
       obtain ⟨ta, hta, Ma, hMa, hlt_exec, _⟩ := sbPopN_exec m r hP
         ((regs.set r.val cur).set dst.val (List.replicate acc true ++ d0)) (by simp [hlen]) Mj hMj R
       have sa := hlt_exec (by rw [set2_get0 hneVal _ _ (by simp [hlen])]; exact hlt)
@@ -2130,7 +2130,7 @@ theorem sbBinLen_exec {k : Nat} {rC rOut rP rS1 rS2 rTmp : Fin k}
           rcases hrem : c0 + 1 - tPow with _ | m'; omega
           rw [hrem] at hrd; dsimp only [remDoubles] at hrd; split_ifs at hrd with h; exact h
         have hTop := hT_op tPow (2 ^ tPow) (by omega) hp2
-        obtain ⟨hC, hLt, _, _⟩ := lstack_seq3_parts (by decide : 0 < 2) hLp
+        obtain ⟨hC, hLt, _, _⟩ := lstack_seq3_parts Nat.zero_lt_two hLp
         obtain ⟨ta, hta, Ma, hMa, sa⟩ := sbCopyCmpClr_exec_le hPS1 hPT h1T hCS1 hCS2 hCT h2T h12 hC
           (setOP tPow (2 ^ tPow)) (by simp [setOP, hlen]) T (2 ^ tPow) c0 (by dsimp only [c0] at *; omega)
           (by rw [hgP, List.length_replicate]) (by rw [hgC]) (hgS1 _ _) (hgS2 _ _) (hgT _ _) Mj hMj R
@@ -2154,7 +2154,7 @@ theorem sbBinLen_exec {k : Nat} {rC rOut rP rS1 rS2 rTmp : Fin k}
         have htb' : tb ≤ 5 * T + 16 * k + 26 := by
           have h1 : 5 * regsTotalLen (setOP tPow (2 ^ tPow)) ≤ 5 * T :=
             Nat.mul_le_mul_left 5 (by have := Nat.zero_le (2 ^ tPow); dsimp only [c0] at *; omega)
-          linarith only [htb, h1, Nat.zero_le k]
+          omega
         have hsum_step := dbl_cmp_step_le htb' hta htc
         refine ⟨ta + (tb + (tc + 1)),
           by rw [Nat.add_mul, Nat.one_mul, Nat.add_sub_cancel_left, Nat.add_left_comm]; exact hsum_step,
@@ -2166,7 +2166,7 @@ theorem sbBinLen_exec {k : Nat} {rC rOut rP rS1 rS2 rTmp : Fin k}
           rcases hrem : c0 + 1 - tPow with _ | m'; omega
           rw [hrem] at hrd; dsimp only [remDoubles] at hrd; split_ifs at hrd with h; exact Nat.le_of_not_lt h
         have hTop := hT_op tPow (2 ^ tPow) (by omega) hp2
-        obtain ⟨hC, _, hEq, hGt⟩ := lstack_seq3_parts (by decide : 0 < 2) hLp
+        obtain ⟨hC, _, hEq, hGt⟩ := lstack_seq3_parts Nat.zero_lt_two hLp
         obtain ⟨ta, hta, Ma, hMa, sa⟩ := sbCopyCmpClr_exec_le hPS1 hPT h1T hCS1 hCS2 hCT h2T h12 hC
           (setOP tPow (2 ^ tPow)) (by simp [setOP, hlen]) T (2 ^ tPow) c0 (by dsimp only [c0] at *; omega)
           (by rw [hgP, List.length_replicate]) (by rw [hgC]) (hgS1 _ _) (hgS2 _ _) (hgT _ _) Mj hMj R
@@ -2182,7 +2182,7 @@ theorem sbBinLen_exec {k : Nat} {rC rOut rP rS1 rS2 rTmp : Fin k}
           have htb' : tb ≤ 5 * T + 16 * k + 26 := by
             have h1 : 5 * regsTotalLen (setOP tPow (2 ^ tPow)) ≤ 5 * T :=
               Nat.mul_le_mul_left 5 (by dsimp only [c0] at *; omega)
-            linarith only [htb, h1, Nat.zero_le k]
+            omega
           have := dbl_cmp_step_le (tc := 0) htb' hta (Nat.zero_le _)
           exact ⟨ta + (tb + 1), by rw [Nat.zero_mul, Nat.zero_add]; omega, _, execComp sa sbj,
             tPow + 1, 2 ^ tPow, Mb, rfl, hMb, by simp only [show ¬ c0 = 0 by omega, ↓reduceIte]; exact hmtch, hp2⟩
@@ -2231,7 +2231,7 @@ theorem sbBinLen_exec {k : Nat} {rC rOut rP rS1 rS2 rTmp : Fin k}
       have : 1 ≤ binLen c0 := by simp [binLen, h]
       omega
     simp only [h_ov, List.replicate_zero] at he₁ s₂
-    obtain ⟨t₃, _, _, M₃, hM₃, hPsh, s₃⟩ := lstack_seq3_pop_nil (by decide : 0 < 1) rOut _ _ _ hPop
+    obtain ⟨t₃, _, _, M₃, hM₃, hPsh, s₃⟩ := lstack_seq3_pop_nil Nat.zero_lt_one rOut _ _ _ hPop
       (regs.set rOut.val []) (by simp [hlen]) (getElem_set_of_eq regs [] (by simp [hlen])) M₂ hM₂ R
     obtain ⟨t₄, _, M₄, hM₄, s₄⟩ := lstack_push_exec rOut true hPsh (regs.set rOut.val []) (by simp [hlen]) M₃ hM₃ R
     rw [getElem_set_of_eq regs [] (by simp [hlen]), List.set_set,
@@ -2249,7 +2249,7 @@ theorem sbBinLen_exec {k : Nat} {rC rOut rP rS1 rS2 rTmp : Fin k}
       have := hbin_le c0 hc0; simp only [List.length_nil, List.length_replicate] at hs; dsimp only [T]; omega
     have hrOut_eq : GetElem.getElem (regs.set rOut.val (List.replicate ov true)) rOut.val (by simp [hlen]) =
         true :: List.replicate m true := by rw [getElem_set_of_eq regs _ (by simp [hlen]), h_ov, ← List.replicate_succ]
-    obtain ⟨t₃, _, _, M₃, hM₃, hPsh, s₃⟩ := lstack_seq3_pop_cons_same (by decide : 0 < 1) rOut (.push rOut true)
+    obtain ⟨t₃, _, _, M₃, hM₃, hPsh, s₃⟩ := lstack_seq3_pop_cons_same Nat.zero_lt_one rOut (.push rOut true)
       (.push rOut true) hPop (regs.set rOut.val (List.replicate ov true)) (by simp [hlen]) true
       (List.replicate m true) hrOut_eq M₂ hM₂ R
     rw [List.set_set] at s₃; have _ := hT_repl m (by omega)
@@ -2305,13 +2305,13 @@ theorem sbBoundedReadInput_exec {k : Nat} {rW rY rTmp : Fin k} (hWY : rW ≠ rY)
       · have := congrArg List.length hdropW; simp [List.length_drop] at this; omega
       · rcases hdropY : y.drop pos with _ | ⟨by_, wsY⟩
         · have := congrArg List.length hdropY; simp [List.length_drop] at this; omega
-        · obtain ⟨ta, _, _, Ma, hMa, hPopR, sa⟩ := lstack_seq3_pop_cons_same (by decide : 0 < 2) rW (.jump 0) _ hL
+        · obtain ⟨ta, _, _, Ma, hMa, hPopR, sa⟩ := lstack_seq3_pop_cons_same Nat.zero_lt_two rW (.jump 0) _ hL
             ((regs.set rW.val (w0.drop pos)).set rY.val (y.take pos).reverse) (by simp [hlen]) bw wsW
             (by rw [set2_get0 hneWY _ _ (by simp [hlen]), hdropW]) Mj hMj ((y.drop pos).map some)
           rw [set_set_set_comm _ hneWY, show wsW = w0.drop (pos + 1) by
             simpa [List.tail_drop] using (congrArg List.tail hdropW).symm, hdropY, hdropW] at sa
           have _ := hT_ok (w0.drop (pos + 1)) pos (by simp [List.length_drop, W]; omega) hpos
-          obtain ⟨tb, _, _, Mb, hMb, hJ, sb⟩ := lstack_seq3_popInput_cons_same (by decide : 0 < 2)
+          obtain ⟨tb, _, _, Mb, hMb, hJ, sb⟩ := lstack_seq3_popInput_cons_same Nat.zero_lt_two
             rY (.jump 0) (.jump 1) hPopR
             ((regs.set rW.val (w0.drop (pos + 1))).set rY.val (y.take pos).reverse) (by simp [hlen]) by_ wsY Ma hMa
           have hy_pos : y[pos]? = some by_ := by
@@ -2331,7 +2331,7 @@ theorem sbBoundedReadInput_exec {k : Nat} {rW rY rTmp : Fin k} (hWY : rW ≠ rY)
     (fun td hL ⟨pos, Mj, _, hMj, _, _⟩ => by
       subst td; obtain rfl : pos = min W y.length := by omega
       have _ := hT_ok (w0.drop (min W y.length)) (min W y.length) (by simp [List.length_drop, W]) le_rfl
-      obtain ⟨hpW, h0, hF, hT⟩ := lstack_seq3_parts (by decide : 0 < 2) hL
+      obtain ⟨hpW, h0, hF, hT⟩ := lstack_seq3_parts Nat.zero_lt_two hL
       obtain ⟨ta, _, Ma, hMa, sa⟩ := lstack_pop_exec rW hpW
         ((regs.set rW.val (w0.drop (min W y.length))).set rY.val (y.take (min W y.length)).reverse)
         (by simp [hlen]) Mj hMj ((y.drop (min W y.length)).map some)
@@ -2357,7 +2357,7 @@ theorem sbBoundedReadInput_exec {k : Nat} {rW rY rTmp : Fin k} (hWY : rW ≠ rY)
                   (bp, stLeftTape ((regs.set rW.val wsW).set rY.val (y.take (min W y.length)).reverse) Ma []) t₂
                   (e0, stLeftTape ((regs.set rW.val wsW).set rY.val (y.take (min W y.length)).reverse) Mb []) :=
               fun hPR' => by
-            obtain ⟨hpY, hY0, _, _⟩ := lstack_seq3_parts (by decide : 0 < 2) hPR'
+            obtain ⟨hpY, hY0, _, _⟩ := lstack_seq3_parts Nat.zero_lt_two hPR'
             obtain ⟨tb, _, Mb, hMb, sb⟩ := (lstack_popInput_exec rY hpY
               ((regs.set rW.val wsW).set rY.val (y.take (min W y.length)).reverse) (by simp [hlen]) Ma hMa []).1 rfl
             have sj := lstack_jump_exec (0 : Fin 2) hY0
@@ -2371,7 +2371,7 @@ theorem sbBoundedReadInput_exec {k : Nat} {rW rY rTmp : Fin k} (hWY : rW ≠ rY)
     (min W y.length) (stLeftTape regs M (y.map some))
     ⟨0, M, by simp only [List.drop_zero, List.take_zero, List.reverse_nil]; rw [regs_set_noop_of_eq (by simp [hlen])
       (by rw [getElem_set_of_ne _ hneWY, hy0]), regs_set_noop_of_eq (rlt hlen rW) rfl], hM, Nat.zero_le _, rfl⟩
-  rw [exits1_app] at he₁; obtain ⟨hpT, k0, k1, _⟩ := lstack_seq3_parts (by decide : 0 < 2) hinst.seq_right
+  rw [exits1_app] at he₁; obtain ⟨hpT, k0, k1, _⟩ := lstack_seq3_parts Nat.zero_lt_two hinst.seq_right
   have hkeep : ∀ w' y' (i : Fin k), i ≠ rW → i ≠ rY → i ≠ rTmp →
       GetElem?.getElem? ((regs.set rW.val w').set rY.val y') i.val = regs[i.val]? := fun _ _ i h1 h2 _ => by
     rw [getElem?_set_of_ne _ (fun h => h2 (Fin.ext h.symm)), getElem?_set_of_ne _ (fun h => h1 (Fin.ext h.symm))]
@@ -2393,7 +2393,7 @@ theorem sbBoundedReadInput_exec {k : Nat} {rW rY rTmp : Fin k} (hWY : rW ≠ rY)
   · have hgt : W < y.length := Nat.lt_of_not_le hle; rw [min_eq_left (le_of_lt hgt)] at he₁ hT_p
     rcases hdropY : y.drop W with _ | ⟨by_, wsY⟩
     · have := congrArg List.length hdropY; simp [List.length_drop] at this; omega
-    · obtain ⟨t₂, _, _, M₂, hM₂, hJ1, s₂⟩ := lstack_seq3_popInput_cons_same (by decide : 0 < 2) rTmp (.jump 0)
+    · obtain ⟨t₂, _, _, M₂, hM₂, hJ1, s₂⟩ := lstack_seq3_popInput_cons_same Nat.zero_lt_two rTmp (.jump 0)
         (.jump 1) hinst.seq_right ((regs.set rW.val remW).set rY.val (y.take W).reverse) (by simp [hlen]) by_ wsY M₁ hM₁
       rw [hdropY] at he₁
       have hg_rt : GetElem.getElem ((regs.set rW.val remW).set rY.val (y.take W).reverse) rTmp.val (by simp [hlen]) =
@@ -2456,7 +2456,7 @@ theorem sbShortlexNext_exec {k : Nat} {r rTmp : Fin k} (hne : r ≠ rTmp)
         subst td; rcases rem with _ | ⟨_ | _, ws⟩ <;> try (simp [shortlexLead] at hlead; done)
         have hlen_w : acc + (true :: ws).length = w0.length := by
           simpa [List.length_append, List.length_replicate] using congrArg List.length hw
-        have _ := hT_ok (true :: ws) acc (by omega); obtain ⟨hp, _, _, hT⟩ := lstack_seq3_parts (by decide : 0 < 2) hL
+        have _ := hT_ok (true :: ws) acc (by omega); obtain ⟨hp, _, _, hT⟩ := lstack_seq3_parts Nat.zero_lt_two hL
         obtain ⟨ta, _, Ma, hMa, sa⟩ := lstack_pop_exec r hp
           ((regs.set r.val (true :: ws)).set rTmp.val (List.replicate acc false)) (by simp [hlen]) Mj hMj R
         rw [set2_get0 hneVal _ _ (by simp [hlen]), exits3_two, set_set_set_comm _ hneVal] at sa
@@ -2473,7 +2473,7 @@ theorem sbShortlexNext_exec {k : Nat} {r rTmp : Fin k} (hne : r ≠ rTmp)
       (fun td hL ⟨rem, acc, Mj, _, hMj, hw, hlead⟩ => by
         subst td; have hlen_w : acc + rem.length = w0.length := by
           simpa [List.length_append, List.length_replicate] using congrArg List.length hw
-        have _ := hT_ok rem acc (by omega); obtain ⟨hp, h0, hF, _⟩ := lstack_seq3_parts (by decide : 0 < 2) hL
+        have _ := hT_ok rem acc (by omega); obtain ⟨hp, h0, hF, _⟩ := lstack_seq3_parts Nat.zero_lt_two hL
         obtain ⟨ta, _, Ma, hMa, sa⟩ := lstack_pop_exec r hp
           ((regs.set r.val rem).set rTmp.val (List.replicate acc false)) (by simp [hlen]) Mj hMj R
         rw [set2_get0 hneVal _ _ (by simp [hlen])] at sa
@@ -2511,19 +2511,19 @@ theorem sbShortlexNext_exec {k : Nat} {r rTmp : Fin k} (hne : r ≠ rTmp)
   have hlead_le : shortlexLead w0 ≤ w0.length := by
     clear hinst he₁ s₂ ht₁ ht₂
     induction w0 with | nil => simp [shortlexLead] | cons b _ ih => cases b <;> simp [shortlexLead]; omega
-  have ht1' : t₁ ≤ (w0.length + 1) * sCost := by
-    have := Nat.mul_le_mul_right sCost hlead_le; rw [Nat.add_mul, Nat.one_mul]; omega
-  have ht2' : t₂ ≤ (w0.length + 2) * sCost := by
-    have hmul2 := Nat.mul_le_mul hacc_le (by dsimp only [sCost]; omega :
-      9 * regsTotalLen ((regs.set r.val rem).set rTmp.val (List.replicate acc false)) + 26 * k + 41 ≤ sCost)
-    dsimp only [sCost] at *; nlinarith
-  have h12 := Nat.mul_le_mul_right sCost (Nat.le_succ (w0.length + 1))
-  have h2s : (w0.length + 2) * sCost + (w0.length + 2) * sCost = (w0.length + 2) * (18 * T + 52 * k + 82) := by
-    dsimp only [sCost]; rw [← Nat.mul_add]; congr 1; omega
+  have ht1' : t₁ ≤ (w0.length + 1) * sCost := Nat.le_trans ht₁ <|
+    (Nat.succ_mul w0.length sCost).symm ▸ Nat.add_le_add_right (Nat.mul_le_mul_right sCost hlead_le) sCost
+  have ht2' : t₂ ≤ (w0.length + 2) * sCost := Nat.le_trans ht₂ <|
+    (Nat.succ_mul (w0.length + 1) sCost).symm ▸ Nat.add_le_add
+      (Nat.mul_le_mul hacc_le (by dsimp only [sCost]; omega :
+        9 * regsTotalLen ((regs.set r.val rem).set rTmp.val (List.replicate acc false)) + 26 * k + 41 ≤ sCost))
+      (by dsimp only [sCost]; omega :
+        4 * regsTotalLen ((regs.set r.val rem).set rTmp.val (List.replicate acc false)) + 16 * k + 26 ≤ sCost)
   have hsum : t₁ + t₂ ≤ (w0.length + 2) * (18 * T + 52 * k + 82) := by
-    calc t₁ + t₂ ≤ (w0.length + 1) * sCost + (w0.length + 2) * sCost := Nat.add_le_add ht1' ht2'
-      _ ≤ (w0.length + 2) * sCost + (w0.length + 2) * sCost := Nat.add_le_add_right h12 _
-      _ = _ := h2s
+    have h12 := Nat.mul_le_mul_right sCost (Nat.le_succ (w0.length + 1))
+    have h2s : (w0.length + 2) * sCost + (w0.length + 2) * sCost = (w0.length + 2) * (18 * T + 52 * k + 82) := by
+      dsimp only [sCost]; rw [← Nat.mul_add]; exact congrArg ((w0.length + 2) * ·) (by omega)
+    exact Nat.le_trans (Nat.add_le_add ht1' ht2') (h2s ▸ Nat.add_le_add_right h12 _)
   exact ⟨t₁ + t₂, hsum, M₂, hM₂, execComp he₁ s₂⟩
 
 /-- Pops `r` bit-by-bit and prepends `[true, b]` onto `R`
@@ -2611,7 +2611,7 @@ theorem sbSubClamp_exec {k : Nat} {rA rB : Fin k} (hne : rA ≠ rB)
           (by simp [hlen] : rB.val < ((regs.set rA.val (wA0.drop cnt)).set rB.val (b :: ws)).length)
           ws (d := 0) (by rw [getElem_set_of_eq _ _ (by simp [hlen])]; simp)
         rw [List.set_set] at hT2
-        obtain ⟨hpA, j0, j1, j2⟩ := lstack_seq3_parts (by decide : 0 < 1) hStep'
+        obtain ⟨hpA, j0, j1, j2⟩ := lstack_seq3_parts Nat.zero_lt_one hStep'
         obtain ⟨ta, hta, Ma, hMa, sa⟩ := lstack_pop_exec rA hpA
           ((regs.set rA.val (wA0.drop cnt)).set rB.val ws) (by simp [hlen]) M₁ hM₁ R
         rw [set2_get0 hneVal _ _ (by simp [hlen]), set_set_set_comm _ hneVal] at sa
@@ -2645,7 +2645,7 @@ theorem sbPopTail_exec {k : Nat} (r : Fin k) {p : Program} {base : Nat} {exits :
     ∃ t ≤ 4 * regsTotalLen regs + 16 * k + 26, ∃ M' ≥ 2,
       Executes (step p) (base, stLeftTape regs M R) t
         (exits 0, stLeftTape (regs.set r.val (regs[r.val]'(rlt hlen r)).tail) M' R) := by
-  obtain ⟨hp, j0, j1, j2⟩ := lstack_seq3_parts (by decide : 0 < 1) hinst
+  obtain ⟨hp, j0, j1, j2⟩ := lstack_seq3_parts Nat.zero_lt_one hinst
   obtain ⟨ta, hta, Ma, hMa, sa⟩ := lstack_pop_exec r hp regs hlen M hM R
   have _ := regsTotalLen_set_tail_le (rlt hlen r)
   rcases hw : regs[r.val]'(rlt hlen r) with _ | ⟨b, ws⟩
@@ -2719,60 +2719,55 @@ theorem sbMaxUnary_exec {k : Nat} {rA rB rS1 rS2 rTmp : Fin k}
         (exits 0, stLeftTape ((regs.set rA.val []).set rB.val (List.replicate (max a b) true)) M' R) := by
   dsimp only; let T := regsTotalLen regs + a + b
   have hneAB : rA.val ≠ rB.val := fun h => hAB (Fin.ext h)
-  obtain ⟨hCmp, hc0, hc1, hc2⟩ := lstack_seq3_parts (by decide : 0 < 1) hinst
+  obtain ⟨hCmp, hc0, hc1, hc2⟩ := lstack_seq3_parts Nat.zero_lt_one hinst
   obtain ⟨t₁, ht₁, M₁, hM₁, s₁⟩ := sbCopyCmpClr_exec hAS1 hAT h1T hBS1 hBS2 hBT h2T h12 hCmp regs hlen
     hs1 hs2 htmp M hM R
   rw [ha, hb, List.length_replicate, List.length_replicate] at s₁ ht₁
-  have clrA : ∀ {bc} (e : Fin 3), (if a < b then (0 : Fin 3) else if a = b then 1 else 2) = e →
-      max a b = b → Installed (compileLStackBlock (sbClear rA)) p bc exits →
+  have clrA : ∀ {bc}, max a b = b → Installed (compileLStackBlock (sbClear rA)) p bc exits →
       ∃ t₂, t₁ + t₂ ≤ (T + 2) * (190 * T + 330 * k + 500) ∧ ∃ M' ≥ 2,
         Executes (step p) (bc, stLeftTape regs M₁ R) t₂
           (exits 0, stLeftTape ((regs.set rA.val []).set rB.val (List.replicate (max a b) true)) M' R) :=
-      fun e _ hmax hCl => by
+      fun hmax hCl => by
     obtain ⟨t₂, ht₂, M₂, hM₂, s₂⟩ := sbClear_exec rA hCl regs hlen M₁ hM₁ R
     rw [ha, List.length_replicate] at ht₂
     rw [hmax, regs_set_noop_of_eq (by simp [hlen]) (by rw [getElem_set_of_ne _ hneAB, hb])]
     have hmul1 : t₁ ≤ (T + 2) * (175 * T + 280 * k + 430) := le_trans ht₁ (Nat.mul_le_mul (by omega) (by omega))
-    have hmul2 : t₂ ≤ (T + 2) * (4 * T + 16 * k + 27) := by
-      have ha_le : a ≤ T := by dsimp only [T]; omega
-      have := Nat.mul_le_mul ha_le (by omega : 4 * regsTotalLen regs + 16 * k + 27 ≤ 4 * T + 16 * k + 27)
-      rw [Nat.add_mul]; have := Nat.zero_le (T * (4 * T + 16 * k + 27)); omega
+    have hmul2 : t₂ ≤ (T + 2) * (4 * T + 16 * k + 27) := le_trans ht₂ <|
+      (Nat.succ_mul (T + 1) _).symm ▸ Nat.add_le_add (Nat.mul_le_mul (by dsimp only [T]; omega : a ≤ T + 1)
+        (by omega : 4 * regsTotalLen regs + 16 * k + 27 ≤ 4 * T + 16 * k + 27))
+        (by omega : 4 * regsTotalLen regs + 16 * k + 26 ≤ 4 * T + 16 * k + 27)
     have hs := Nat.mul_le_mul_left (T + 2) (by omega : (175 * T + 280 * k + 430) + (4 * T + 16 * k + 27) ≤
       190 * T + 330 * k + 500)
-    rw [Nat.mul_add] at hs; exact ⟨t₂, by omega, M₂, hM₂, s₂⟩
-  by_cases hlt : a < b
-  · have hc : (if a < b then (0 : Fin 3) else if a = b then 1 else 2) = 0 := by simp [hlt]
-    rw [hc, exits3_zero] at s₁
-    obtain ⟨t₂, ht₂, M₂, hM₂, s₂⟩ := clrA 0 hc (Nat.max_eq_right (le_of_lt hlt)) hc0
+    rw [Nat.mul_add] at hs; exact ⟨t₂, Nat.le_trans (Nat.add_le_add hmul1 hmul2) hs, M₂, hM₂, s₂⟩
+  split_ifs at s₁ with hlt heq
+  · rw [exits3_zero] at s₁
+    obtain ⟨t₂, ht₂, M₂, hM₂, s₂⟩ := clrA (Nat.max_eq_right (le_of_lt hlt)) hc0
     exact ⟨t₁ + t₂, ht₂, M₂, hM₂, execComp s₁ s₂⟩
-  · by_cases heq : a = b
-    · have hc : (if a < b then (0 : Fin 3) else if a = b then 1 else 2) = 1 := by simp [heq]
-      rw [hc, exits3_one] at s₁
-      obtain ⟨t₂, ht₂, M₂, hM₂, s₂⟩ := clrA 1 hc (by omega) hc1
-      exact ⟨t₁ + t₂, ht₂, M₂, hM₂, execComp s₁ s₂⟩
-    · have hc : (if a < b then (0 : Fin 3) else if a = b then 1 else 2) = 2 := by simp [hlt, heq]
-      rw [hc, exits3_two] at s₁
-      obtain ⟨t₂, ht₂, M₂, hM₂, s₂⟩ := sbClear_exec rB (lstack_seq_left hc2) regs hlen M₁ hM₁ R
-      rw [hb, List.length_replicate] at ht₂
-      have hT₂ := regsTotalLen_set_le_of_le (rlt hlen rB) [] (d := 0) (by simp)
-      obtain ⟨t₃, ht₃, M₃, hM₃, s₃⟩ := sbRevMove_exec hAB hc2.seq_right (regs.set rB.val []) (by simp [hlen]) M₂ hM₂ R
-      rw [getElem_set_of_ne _ hneAB.symm, ha, List.length_replicate] at ht₃
-      rw [getElem_set_of_ne _ hneAB.symm, ha, List.reverse_replicate, getElem_set_of_eq _ _ (by simp [hlen]),
-        List.append_nil, set_set_comm _ hneAB.symm, List.set_set] at s₃
-      rw [show max a b = a by omega]
-      have hmul1 : t₁ ≤ (T + 2) * (175 * T + 280 * k + 430) := le_trans ht₁ (Nat.mul_le_mul (by omega) (by omega))
-      have hmul2 : t₂ ≤ (T + 2) * (4 * T + 16 * k + 27) := by
-        have := Nat.mul_le_mul (by dsimp only [T]; omega : b ≤ T)
-          (by omega : 4 * regsTotalLen regs + 16 * k + 27 ≤ 4 * T + 16 * k + 27)
-        rw [Nat.add_mul]; have := Nat.zero_le (T * (4 * T + 16 * k + 27)); omega
-      have hmul3 : t₃ ≤ (T + 2) * (9 * T + 26 * k + 41) := by
-        have := Nat.mul_le_mul (by dsimp only [T]; omega : a ≤ T)
-          (by omega : 9 * regsTotalLen (regs.set rB.val []) + 26 * k + 41 ≤ 9 * T + 26 * k + 41)
-        rw [Nat.add_mul]; have := Nat.zero_le (T * (9 * T + 26 * k + 41)); omega
-      have hs := Nat.mul_le_mul_left (T + 2) (by omega :
-        (175 * T + 280 * k + 430) + (4 * T + 16 * k + 27) + (9 * T + 26 * k + 41) ≤ 190 * T + 330 * k + 500)
-      rw [Nat.mul_add, Nat.mul_add] at hs
-      dsimp only [T] at hmul1 hmul2 hmul3 hs
-      exact ⟨t₁ + (t₂ + t₃), by omega, M₃, hM₃, execComp s₁ (execComp s₂ s₃)⟩
+  · rw [exits3_one] at s₁
+    obtain ⟨t₂, ht₂, M₂, hM₂, s₂⟩ := clrA (by omega) hc1
+    exact ⟨t₁ + t₂, ht₂, M₂, hM₂, execComp s₁ s₂⟩
+  · rw [exits3_two] at s₁
+    obtain ⟨t₂, ht₂, M₂, hM₂, s₂⟩ := sbClear_exec rB (lstack_seq_left hc2) regs hlen M₁ hM₁ R
+    rw [hb, List.length_replicate] at ht₂
+    have hT₂ := regsTotalLen_set_le_of_le (rlt hlen rB) [] (d := 0) (by simp)
+    obtain ⟨t₃, ht₃, M₃, hM₃, s₃⟩ := sbRevMove_exec hAB hc2.seq_right (regs.set rB.val []) (by simp [hlen]) M₂ hM₂ R
+    rw [getElem_set_of_ne _ hneAB.symm, ha, List.length_replicate] at ht₃
+    rw [getElem_set_of_ne _ hneAB.symm, ha, List.reverse_replicate, getElem_set_of_eq _ _ (by simp [hlen]),
+      List.append_nil, set_set_comm _ hneAB.symm, List.set_set] at s₃
+    rw [show max a b = a by omega]
+    have hmul1 : t₁ ≤ (T + 2) * (175 * T + 280 * k + 430) := le_trans ht₁ (Nat.mul_le_mul (by omega) (by omega))
+    have hmul2 : t₂ ≤ (T + 2) * (4 * T + 16 * k + 27) := le_trans ht₂ <|
+      (Nat.succ_mul (T + 1) _).symm ▸ Nat.add_le_add (Nat.mul_le_mul (by dsimp only [T]; omega : b ≤ T + 1)
+        (by omega : 4 * regsTotalLen regs + 16 * k + 27 ≤ 4 * T + 16 * k + 27))
+        (by omega : 4 * regsTotalLen regs + 16 * k + 26 ≤ 4 * T + 16 * k + 27)
+    have hmul3 : t₃ ≤ (T + 2) * (9 * T + 26 * k + 41) := le_trans ht₃ <|
+      (Nat.succ_mul (T + 1) _).symm ▸ Nat.add_le_add (Nat.mul_le_mul (by dsimp only [T]; omega : a ≤ T + 1)
+        (by omega : 9 * regsTotalLen (regs.set rB.val []) + 26 * k + 41 ≤ 9 * T + 26 * k + 41))
+        (by dsimp only [T] at *; omega : 4 * regsTotalLen (regs.set rB.val []) + 16 * k + 26 ≤ 9 * T + 26 * k + 41)
+    have hs := Nat.mul_le_mul_left (T + 2) (by omega :
+      (175 * T + 280 * k + 430) + (4 * T + 16 * k + 27) + (9 * T + 26 * k + 41) ≤ 190 * T + 330 * k + 500)
+    rw [Nat.mul_add, Nat.mul_add, Nat.add_assoc] at hs
+    exact ⟨t₁ + (t₂ + t₃), Nat.le_trans (Nat.add_le_add hmul1 (Nat.add_le_add hmul2 hmul3)) hs,
+      M₃, hM₃, execComp s₁ (execComp s₂ s₃)⟩
 
 end PNP.WilliamsBinaryInstantiation

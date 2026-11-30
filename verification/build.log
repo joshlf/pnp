@@ -1,22 +1,11 @@
-ℹ [3981/4016] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [3997/4020] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2746:8: Try this:
   [apply] rwa [sbUpd_val_ne _ _ (by decide)]
-✔ [4003/4020] Built PNP.ExistentialPebbleConsistencyCore (3.0s)
-✔ [4004/4020] Built PNP.AtseriasDalmauWidthDuality (5.3s)
-✔ [4005/4020] Built PNP.BerkholzResolutionWidthHardness (5.8s)
-✔ [4006/4020] Built PNP.ModularFregeParisWilkie (17s)
-✔ [4007/4020] Built PNP.ResolutionWidthGameAndSAAtlas (4.2s)
-✔ [4008/4020] Built PNP.PhysicalTMPPPVerifier (27s)
-✔ [4009/4020] Built PNP.ModularFregeRefutations (31s)
-✔ [4010/4020] Built PNP.PhysicalTMArithmetizedTFNP (29s)
-✔ [4011/4020] Built PNP.ModularFregeSeparations (44s)
-✔ [4012/4020] Built PNP.ModularFregeXorFlatCore (22s)
-✔ [4013/4020] Built PNP.ModularFregeGridRefutation (27s)
-✔ [4014/4020] Built PNP.ModularFregeGridAssembly (22s)
-✔ [4015/4020] Built PNP.ModularFregeHierarchy (17s)
-✔ [4016/4020] Built PNP.AC0FregeDepthHierarchyLB (5.8s)
-✔ [4017/4020] Built PNP.AC0FregeDepthHierarchyAtlas (4.6s)
-✔ [4018/4020] Built PNP (4.5s)
-ℹ [4019/4020] Built PNP.AxiomAudit (182s)
-info: PNP/AxiomAudit.lean:782:0: AXIOM_AUDIT_OK declarations=298464 allowed=[propext, Quot.sound, Classical.choice]
+✔ [4014/4020] Built PNP.WilliamsBinaryInstantiationMacros (15s)
+✔ [4015/4020] Built PNP.WilliamsBinaryInstantiationDiag (33s)
+✔ [4016/4020] Built PNP.WilliamsBinaryInstantiationHierarchy (57s)
+✔ [4017/4020] Built PNP.WilliamsBinaryInstantiation (5.1s)
+✔ [4018/4020] Built PNP (4.1s)
+ℹ [4019/4020] Built PNP.AxiomAudit (187s)
+info: PNP/AxiomAudit.lean:782:0: AXIOM_AUDIT_OK declarations=298462 allowed=[propext, Quot.sound, Classical.choice]
 Build completed successfully (4020 jobs).
