@@ -1,6 +1,5 @@
-✔ [3596/3600] Built PNP.MultiplexorAndKRWToPNotInNC1 (8.0s)
-✔ [3597/3600] Built PNP.KRWMonotoneVsNonMonotoneBarrier (4.6s)
-✔ [3598/3600] Built PNP (4.7s)
-ℹ [3599/3600] Built PNP.AxiomAudit (147s)
-info: PNP/AxiomAudit.lean:636:0: AXIOM_AUDIT_OK declarations=239205 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (3600 jobs).
+✔ [3609/3612] Built PNP.BonetPitassiRazFregeBarrier (15s)
+✔ [3610/3612] Built PNP (3.7s)
+ℹ [3611/3612] Built PNP.AxiomAudit (147s)
+info: PNP/AxiomAudit.lean:648:0: AXIOM_AUDIT_OK declarations=246528 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (3612 jobs).
