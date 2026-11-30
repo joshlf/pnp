@@ -14,6 +14,9 @@ PNP.AC0FregeTseitinSeparations
 PNP.AC0ParityLowerBound
 PNP.APC1ApproxCountingCore
 PNP.APC1RandomizedComplexity
+PNP.APC1WitnessingAndPPLS
+PNP.APC1WitnessingCore
+PNP.APC2HigherApproxCounting
 PNP.AbstractBehavioralSwitch
 PNP.AffineOracleMachines
 PNP.AffineRelativizationBarrier
@@ -534,6 +537,9 @@ PNP.RegisterMachineBlock
 PNP.RegularResAndROBP
 PNP.RegularVsDAGResolution
 PNP.ReifiedPartrec
+PNP.RelativizedAPC1VsAPC2
+PNP.RelativizedAPC1VsAPC2Separation
+PNP.RelativizedAPC2Core
 PNP.RelativizedBoundedArithmeticCore
 PNP.RelativizedBoundedArithmeticKPT
 PNP.RelativizedBoundedArithmeticSeparations
@@ -599,6 +605,7 @@ PNP.StabbingPlanesLowerBounds
 PNP.StabbingPlanesTseitinAndPHP
 PNP.StandardRoot
 PNP.StatmanOrevkovNonelementarySpeedup
+PNP.StockmeyerApproxSharpNPAndAtlas
 PNP.SymmetricAlternationKannan
 PNP.T12PLSCore
 PNP.T22WitnessingCPLS
@@ -633,6 +640,7 @@ PNP.UniformOMLattice
 PNP.UniformSATRefuter
 PNP.UniversalMachineNKt
 PNP.UniversalRelationKRWLowerBound
+PNP.WeakPigeonholeTFNPSubclasses
 PNP.WhiteBoxTableauDiagonal
 PNP.WilkieParisExpIndependence
 PNP.WilliamsACC0Bridge

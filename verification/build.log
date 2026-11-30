@@ -1,18 +1,5 @@
-✔ [3603/3619] Built PNP.ModularFregeTranslation (21s)
-✔ [3604/3619] Built PNP.IntuitionisticVsClassicalFregeSeparation (24s)
-✔ [3605/3619] Built PNP.ModularFregeParisWilkie (19s)
-✔ [3606/3619] Built PNP.PV1ToExtendedFregeAxioms (53s)
-✔ [3607/3619] Built PNP.PV1ToExtendedFregeVectorAlgebra (14s)
-✔ [3608/3619] Built PNP.ModularFregeRefutations (31s)
-✔ [3609/3619] Built PNP.PV1ToExtendedFregeCongruence (21s)
-✔ [3610/3619] Built PNP.ModularFregeSeparations (43s)
-✔ [3611/3619] Built PNP.ModularFregeXorFlatCore (24s)
-✔ [3612/3619] Built PNP.PV1ToExtendedFregeEqAxioms (54s)
-✔ [3613/3619] Built PNP.PV1ToExtendedFregeTranslation (17s)
-✔ [3614/3619] Built PNP.ModularFregeGridRefutation (26s)
-✔ [3615/3619] Built PNP.ModularFregeGridAssembly (22s)
-✔ [3616/3619] Built PNP.ModularFregeHierarchy (16s)
-✔ [3617/3619] Built PNP (4.3s)
-ℹ [3618/3619] Built PNP.AxiomAudit (160s)
-info: PNP/AxiomAudit.lean:655:0: AXIOM_AUDIT_OK declarations=251475 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (3619 jobs).
+✔ [3624/3627] Built PNP.StockmeyerApproxSharpNPAndAtlas (12s)
+✔ [3625/3627] Built PNP (3.8s)
+ℹ [3626/3627] Built PNP.AxiomAudit (159s)
+info: PNP/AxiomAudit.lean:663:0: AXIOM_AUDIT_OK declarations=255372 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (3627 jobs).

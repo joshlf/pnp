@@ -15,6 +15,9 @@ import PNP.AC0FregeTseitinSeparations
 import PNP.AC0ParityLowerBound
 import PNP.APC1ApproxCountingCore
 import PNP.APC1RandomizedComplexity
+import PNP.APC1WitnessingAndPPLS
+import PNP.APC1WitnessingCore
+import PNP.APC2HigherApproxCounting
 import PNP.AbstractBehavioralSwitch
 import PNP.AffineOracleMachines
 import PNP.AffineRelativizationBarrier
@@ -535,6 +538,9 @@ import PNP.RegisterMachineBlock
 import PNP.RegularResAndROBP
 import PNP.RegularVsDAGResolution
 import PNP.ReifiedPartrec
+import PNP.RelativizedAPC1VsAPC2
+import PNP.RelativizedAPC1VsAPC2Separation
+import PNP.RelativizedAPC2Core
 import PNP.RelativizedBoundedArithmeticCore
 import PNP.RelativizedBoundedArithmeticKPT
 import PNP.RelativizedBoundedArithmeticSeparations
@@ -600,6 +606,7 @@ import PNP.StabbingPlanesLowerBounds
 import PNP.StabbingPlanesTseitinAndPHP
 import PNP.StandardRoot
 import PNP.StatmanOrevkovNonelementarySpeedup
+import PNP.StockmeyerApproxSharpNPAndAtlas
 import PNP.SymmetricAlternationKannan
 import PNP.T12PLSCore
 import PNP.T22WitnessingCPLS
@@ -634,6 +641,7 @@ import PNP.UniformOMLattice
 import PNP.UniformSATRefuter
 import PNP.UniversalMachineNKt
 import PNP.UniversalRelationKRWLowerBound
+import PNP.WeakPigeonholeTFNPSubclasses
 import PNP.WhiteBoxTableauDiagonal
 import PNP.WilkieParisExpIndependence
 import PNP.WilliamsACC0Bridge
