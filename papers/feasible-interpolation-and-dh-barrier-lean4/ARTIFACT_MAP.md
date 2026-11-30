@@ -1,8 +1,8 @@
 # Artifact Map: `feasible-interpolation-and-dh-barrier-lean4`
 
-This index maps every claim, theorem, and definition in `main.tex` to its exact verified Lean 4 declaration in `https://github.com/joshlf/pnp` (Lean `v4.34.0`, commit `e308d35`). All declarations compile with `autoImplicit = false`, `warningAsError = true`, `0` `sorry`, and `0` custom axioms as verified by `Lean.collectAxioms` and `!Lean.isNoncomputable`. Modules marked `(Companion: P7)` or `(Companion: P8)` are credited to `papers/resolution-automatability-np-hard/` and `papers/tree-vs-dag-proof-complexity/`, respectively, and integrated here for cross-system comparison and `CuttingPlanes*` / `OBDD*` synthesis.
+This index maps every claim, theorem, and definition in `main.tex` to its exact verified Lean 4 declaration in `https://github.com/joshlf/pnp` (Lean `v4.34.0`, commit `807e5ef`). All declarations compile with `autoImplicit = false`, `warningAsError = true`, `0` `sorry`, and `0` custom axioms as verified by `Lean.collectAxioms` and `!Lean.isNoncomputable`. Modules marked `(Companion: P7)` or `(Companion: P8)` are credited to `papers/resolution-automatability-np-hard/` and `papers/tree-vs-dag-proof-complexity/`, respectively, and integrated here for cross-system comparison and `CuttingPlanes*` / `OBDD*` synthesis.
 
-## 1. Module Inventory Summary (32 Modules, `99,989` LoC, `19,074` Declarations)
+## 1. Module Inventory Summary (38 Modules, `107,325` LoC, `20,216` Declarations)
 
 | Module (`PNP/*.lean`) | Lines | Decls | Exported | `#[]` | Choice-Free | Uses Choice | Comp. | Noncomp. | Role |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
@@ -14,15 +14,15 @@ This index maps every claim, theorem, and definition in `main.tex` to its exact 
 | `CuttingPlanesVerifierCore` | 3,055 | 417 | 208 | 154 | 261 | 156 | 415 | 2 | Part 2 (Companion: P7) |
 | `CuttingPlanesAutomatabilityHardness` | 3,500 | 443 | 143 | 60 | 335 | 108 | 443 | 0 | Part 2 (Companion: P7) |
 | **Part 2 Subtotal (3 modules)** | **9,565** | **1,331** | **539** | **310** | **946** | **385** | **1,329** | **2** | **CP Automatability** |
-| `OBDDProofSystemCore` | 3,491 | 803 | 574 | 310 | 780 | 23 | 803 | 0 | Part 3 (Companion: P8) |
+| `OBDDProofSystemCore` | 3,491 | 807 | 578 | 313 | 784 | 23 | 807 | 0 | Part 3 (Companion: P8) |
 | `OBDDFeasibleInterpolation` | 3,268 | 371 | 80 | 117 | 352 | 19 | 371 | 0 | Part 3 (Companion: P8) |
-| `OBDDUnaryCCRefutation` | 3,275 | 732 | 227 | 51 | 436 | 296 | 732 | 0 | Part 3 (Companion: P8) |
+| `OBDDUnaryCCRefutation` | 3,275 | 734 | 229 | 51 | 438 | 296 | 734 | 0 | Part 3 (Companion: P8) |
 | `OBDDReorderingSeparations` | 3,448 | 632 | 96 | 55 | 230 | 402 | 631 | 1 | Part 3 (Companion: P8) |
-| **Part 3 Subtotal (4 modules)** | **13,482** | **2,538** | **977** | **533** | **1,798** | **740** | **2,537** | **1** | **OBDD Interp & Reordering** |
-| `StabbingPlanesCore` | 3,223 | 988 | 563 | 330 | 933 | 55 | 988 | 0 | Part 4 (New) |
+| **Part 3 Subtotal (4 modules)** | **13,482** | **2,544** | **983** | **536** | **1,804** | **740** | **2,543** | **1** | **OBDD Interp & Reordering** |
+| `StabbingPlanesCore` | 3,223 | 989 | 564 | 331 | 934 | 55 | 989 | 0 | Part 4 (New) |
 | `StabbingPlanesTseitinAndPHP` | 3,488 | 664 | 263 | 43 | 310 | 354 | 664 | 0 | Part 4 (New) |
 | `StabbingPlanesLowerBounds` | 3,273 | 442 | 300 | 110 | 320 | 122 | 442 | 0 | Part 4 (New) |
-| **Part 4 Subtotal (3 modules)** | **9,984** | **2,094** | **1,126** | **483** | **1,563** | **531** | **2,094** | **0** | **Stabbing Planes** |
+| **Part 4 Subtotal (3 modules)** | **9,984** | **2,095** | **1,127** | **484** | **1,564** | **531** | **2,095** | **0** | **Stabbing Planes** |
 | `BonetPitassiRazModExpCore` | 3,499 | 859 | 677 | 261 | 859 | 0 | 859 | 0 | Part 5 (New) |
 | `BonetPitassiRazCRTModExp` | 3,437 | 655 | 594 | 61 | 655 | 0 | 655 | 0 | Part 5 (New) |
 | `BonetPitassiRazModExpProof` | 3,496 | 635 | 548 | 45 | 635 | 0 | 635 | 0 | Part 5 (New) |
@@ -34,8 +34,8 @@ This index maps every claim, theorem, and definition in `main.tex` to its exact 
 | `BonetPitassiRazModExpLaws` | 3,235 | 639 | 518 | 112 | 639 | 0 | 639 | 0 | Part 5 (New) |
 | `BonetPitassiRazModExpAdd` | 3,498 | 261 | 182 | 48 | 261 | 0 | 261 | 0 | Part 5 (New) |
 | `BonetPitassiRazRepSqProof` | 3,500 | 337 | 177 | 35 | 337 | 0 | 337 | 0 | Part 5 (New) |
-| `BonetPitassiRazFregeBarrier` | 3,500 | 657 | 159 | 117 | 584 | 73 | 656 | 1 | Part 5 (New) |
-| **Part 5 Subtotal (12 modules)** | **40,060** | **7,332** | **4,898** | **1,104** | **7,259** | **73** | **7,331** | **1** | **NC¹/Tree/DAG Frege DH Barrier** |
+| `BonetPitassiRazFregeBarrier` | 3,499 | 658 | 160 | 117 | 585 | 73 | 657 | 1 | Part 5 (New) |
+| **Part 5 Subtotal (12 modules)** | **40,059** | **7,333** | **4,899** | **1,104** | **7,260** | **73** | **7,332** | **1** | **NC¹/Tree/DAG Frege DH Barrier** |
 | `MonotoneUnsatCertificateCore` | 1,575 | 205 | 94 | 36 | 193 | 12 | 204 | 1 | Part 6 (New) |
 | `BitPigeonholeCPLowerBound` | 2,942 | 336 | 191 | 19 | 179 | 157 | 326 | 10 | Part 6 (New) |
 | `PKFregeToFregeCompiler` | 2,796 | 892 | 8 | 92 | 471 | 421 | 892 | 0 | Part 6 (New) |
@@ -44,9 +44,16 @@ This index maps every claim, theorem, and definition in `main.tex` to its exact 
 | `SemanticVsSyntacticCPSeparation` | 3,496 | 662 | 165 | 95 | 528 | 134 | 658 | 4 | Part 6 (New) |
 | `FHL16SeparationAndKSemCP` | 2,613 | 661 | 149 | 85 | 576 | 85 | 659 | 2 | Part 6 (New) |
 | **Part 6 Subtotal (7 modules)** | **18,944** | **4,011** | **1,108** | **571** | **2,761** | **1,250** | **3,993** | **18** | **Non-Split BPHP & SemCP** |
-| **Grand Total (32 modules)** | **99,989** | **19,074** | **9,941** | **3,743** | **15,971** | **3,103** | **19,052** | **22** | **25 New (`76,942`L) + 7 Companion (`23,047`L)** |
+| `PolyTimeTransducerBridge` | 2,426 | 304 | 53 | 57 | 252 | 52 | 304 | 0 | Part 7 (New) |
+| `DisjointNPPairsCore` | 1,577 | 278 | 92 | 57 | 186 | 92 | 278 | 0 | Part 7 (New) |
+| `CanonicalPairsAndOptimalSystems` | 1,339 | 217 | 84 | 82 | 137 | 80 | 217 | 0 | Part 7 (New) |
+| `CanonicalPairsInterpolationBridge` | 1,655 | 319 | 130 | 95 | 272 | 47 | 319 | 0 | Part 7 (New) |
+| `PudlakFiniteConsistencyBounds` | 132 | 13 | 12 | 1 | 8 | 5 | 13 | 0 | Part 7 (New) |
+| `DisjNPAndFiniteConsistencyAtlas` | 208 | 3 | 3 | 0 | 0 | 3 | 3 | 0 | Part 7 (New) |
+| **Part 7 Subtotal (6 modules)** | **7,337** | **1,134** | **374** | **292** | **855** | **279** | **1,134** | **0** | **DisjNP, Canonical Pairs & FinCon** |
+| **Grand Total (38 modules)** | **107,325** | **20,216** | **10,323** | **4,039** | **16,834** | **3,382** | **20,194** | **22** | **31 New (`84,278`L) + 7 Companion (`23,047`L)** |
 
-The 22 `noncomputable` declarations across all 32 modules are: 4 in Parts 2–3/5 (`cpSystem` at `CuttingPlanesVerifierCore.lean:2298`, `cpVerifier` at `CuttingPlanesVerifierCore.lean:2333`, private `pullbackOrderFromEmb` at `OBDDReorderingSeparations.lean:834`, and private `dhWitnessFin` at `BonetPitassiRazFregeBarrier.lean:672`) plus 18 in Part 6 (`projWireMapHP9` at `MonotoneUnsatCertificateCore.lean:465`; `graphComp`, `graphComps`, `graphRank`, `graphClosure`, `GraphApprox.evalMono`, `GraphApprox.evalComp`, `combineGraphApprox`, `truncateRank`, and private `approxPotential`, `pluckOneStep` in `BitPigeonholeCPLowerBound.lean`; private `bphpInjectivityDeriv` at `UnaryVsBinaryPigeonholeDichotomy.lean:1225`; private `collectLookup` plus `fhl16_lemma10_F_to_S`, `fhl16_lemma10_F_to_S_sem`, and `fhl16_lemma10_S_to_F` in `SemanticVsSyntacticCPSeparation.lean`; and private `fhl16SplitEquivS`, `splitFHL16T` in `FHL16SeparationAndKSemCP.lean`).
+The 22 `noncomputable` declarations across all 38 modules are unchanged (all 6 Part 7 modules are 100% computable): 4 in Parts 2–3/5 (`cpSystem` at `CuttingPlanesVerifierCore.lean:2298`, `cpVerifier` at `CuttingPlanesVerifierCore.lean:2333`, private `pullbackOrderFromEmb` at `OBDDReorderingSeparations.lean:834`, and private `dhWitnessFin` at `BonetPitassiRazFregeBarrier.lean:672`) plus 18 in Part 6 (`projWireMapHP9` at `MonotoneUnsatCertificateCore.lean:465`; `graphComp`, `graphComps`, `graphRank`, `graphClosure`, `GraphApprox.evalMono`, `GraphApprox.evalComp`, `combineGraphApprox`, `truncateRank`, and private `approxPotential`, `pluckOneStep` in `BitPigeonholeCPLowerBound.lean`; private `bphpInjectivityDeriv` at `UnaryVsBinaryPigeonholeDichotomy.lean:1225`; private `collectLookup` plus `fhl16_lemma10_F_to_S`, `fhl16_lemma10_F_to_S_sem`, and `fhl16_lemma10_S_to_F` in `SemanticVsSyntacticCPSeparation.lean`; and private `fhl16SplitEquivS`, `splitFHL16T` in `FHL16SeparationAndKSemCP.lean`).
 
 ---
 
@@ -166,9 +173,27 @@ The 22 `noncomputable` declarations across all 32 modules are: 4 in Parts 2–3/
 | Corollary 13 single-equation `SemCP` vs. `CP` separation | `fhl16_single_equation_cp_exp_lb` | `FHL16SeparationAndKSemCP` | L2297 | Yes | `[propext, Classical.choice, Quot.sound]` |
 | `k`-ary `SemCP` hierarchy & FHL16 Open Problems 14–16 | `KSemCPProof`, `kSemCP_sound`, `kSemCP_p_simulates_semCP`, `kSemCP_mono`, `FHL16OpenProblem14`–`16` | `FHL16SeparationAndKSemCP` | L2415, L2475, L2536, L2574, L2592–L2611 | Yes | `[propext, Classical.choice, Quot.sound]` |
 
-### Cross-Referenced Support Modules (Imported by Parts 5–6 / Synthesis)
+### Part 7: Disjoint `NP` Pairs, Canonical Pairs, GSSZ, & Finite Consistency (`7,337` LoC)
+
+| Paper Claim / Concept | Lean Declaration | Module (`PNP/*.lean`) | Line | Comp. | Verified Axioms |
+| :--- | :--- | :--- | ---: | :--- | :--- |
+| Three-way transducer equivalence & Cook–Levin reduction | `bmPolyTimeFn_iff_polyTimeBlockMap`, `corePolyTimeFn_iff_polyTimeBlockMap`, `inBM_NP_cookLevin_reduction` | `PolyTimeTransducerBridge` | L2204, L2209, L2223 | Yes | `[propext, Classical.choice, Quot.sound]` |
+| `(DisjNP, ≤_m^pp)` preorder, `join` LUB, & `P/poly` pullback | `DisjNPPair`, `DisjNPReduces`, `inPPoly_comp_corePolyTimeFn`, `disjNP_join_le_iff` | `DisjointNPPairsCore` | L1255, L1270, L915, L1545 | Yes | `[propext, Classical.choice, Quot.sound]` |
+| Downward closure of separability & `P=NP` / `NP=coNP` collapses | `isSeparableInP_of_reduces`, `isSeparableInPPoly_of_reduces`, `p_eq_np_implies_all_disjNP_separable`, `np_eq_conp_implies_all_disjNP_np_conp_separable` | `DisjointNPPairsCore` | L1342, L1349, L1396, L1417 | Yes | `[propext, Classical.choice, Quot.sound]` / `[propext]` |
+| Razborov canonical pair & simulation functoriality | `canonicalPair`, `optimalSimulates_implies_canonicalPair_reduces`, `pSimulates_implies_canonicalPair_reduces` | `CanonicalPairsAndOptimalSystems` | L247, L267, L285 | Yes | `[propext, Classical.choice, Quot.sound]` |
+| Invertible SAT padding & GSSZ universal representation | `padFormulaWord`, `unpadX`, `gssz_canonicalPair_exists`, `gssz_every_disjNP_equiv_canonicalPair` | `CanonicalPairsAndOptimalSystems` | L580, L659, L1303, L1310 | Yes | `[propext, Classical.choice, Quot.sound]` |
+| Full `DisjNP`-completeness & weak-autom. collapse for optimal systems | `optimal_proofSystem_implies_complete_for_all_disjNP`, `optimal_weaklyAutomatizable_implies_all_disjNP_separable`, `optimal_ppolySeparator_implies_all_disjNP_ppoly_separable` | `CanonicalPairsAndOptimalSystems` | L1319, L1327, L1334 | Yes | `[propext, Classical.choice, Quot.sound]` |
+| Exact `InPPoly ↔ InterpCircuit` & `FI ↔ CanonicalPair` equivalence | `inPPoly_iff_exists_interpCircuit_family`, `feasible_interpolation_iff_canonicalPair_separable`, `dagRes_canonicalPair_polySeparable`, `cuttingPlanes_monotone_separable` | `CanonicalPairsInterpolationBridge` | L759, L987, L1042, L1050 | Yes | `[propext, Classical.choice, Quot.sound]` |
+| Split-restriction lifting & BPR canonical-pair / optimal barrier | `SimulatesSplitRestriction`, `hasPPolyCanonicalSeparator_implies_admitsPolyFeasibleInterpolation`, `PolyRefutesDHSplit`, `bonet_pitassi_raz_canonicalPair_barrier` | `CanonicalPairsInterpolationBridge` | L1472, L1483, L1508, L1595 | Yes | `[propext, Classical.choice, Quot.sound]` |
+| Choice-free Pudlák finite-consistency bounds & speedups | `conSent_not_polyBounded`, `pudlak_finite_incompleteness_lb`, `finite_second_incompleteness`, `reflProof_no_poly_simulation_of_con`, `reflPlusCon_proves_con_short` | `PudlakFiniteConsistencyBounds` | L46, L53, L60, L78, L88 | Yes | `[propext, Quot.sound]` |
+| Cook–Reckhow poly-bounded collapse to `NP ∩ coNP`-separability | `polyBounded_proofSystem_implies_np_closed_under_complement`, `polyBounded_implies_all_disjNP_npconp_separable`, `polyBounded_implies_canonicalPair_npconp_separable` | `PudlakFiniteConsistencyBounds` | L105, L113, L120 | Yes | `[propext, Classical.choice, Quot.sound]` |
+| 29-conjunct 7-group master atlas & contrapositives | `cook_reckhow_disjnp_finite_consistency_atlas`, `p_eq_np_disjNP_summary`, `hard_disjNP_pair_consequences` | `DisjNPAndFiniteConsistencyAtlas` | L68, L191, L201 | Yes | `[propext, Classical.choice, Quot.sound]` |
+
+### Cross-Referenced Support Modules (Imported by Parts 5–7 / Synthesis)
 
 | Paper Claim / Concept | Lean Declaration | Module (`PNP/*.lean`) | Line | Comp. | Verified Axioms |
 | :--- | :--- | :--- | ---: | :--- | :--- |
 | Frege `CNFProofSystem` wrappers (`DAGFrege`, `TreeFrege`, `NC¹`-Frege) | `dagFregeCNFSystem`, `treeFregeCNFSystem`, `logDepthFregeCNFSystem` | `FregeTreeAndLogDepthEquiv` | L3236, L3242, L3248 | Yes | `[propext, Quot.sound]` |
 | Concrete `<EF, WRP>` canonical pair conjunct #5 | `wrp_ef_tfnp_concrete_canon_pair_theorem` | `EFTFNPCanonicalPair` | L2953 | Yes | `[propext, Classical.choice, Quot.sound]` |
+| Finitistic proof system & finite consistency base | `FinitisticProofSystem`, `pudlak_con_n_length_lower_bound` | `PudlakFinitisticConsistencyBounds` | imported | Yes | `[propext, Quot.sound]` |
+| Krajíček–Pudlák reflection criterion (`EFIsPOptimal ↔ EFProvesAllSoundRfn`) | `ef_p_optimal_iff_ef_proves_all_sound_rfn` | `EFReflectionPrinciple` | imported | Yes | `[propext, Classical.choice, Quot.sound]` |
