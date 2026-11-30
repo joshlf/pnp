@@ -100,11 +100,10 @@ theorem natRoot_ge_of_pow_le {e n m : Nat} (he : 1 ≤ e) (hle : m ^ e ≤ n) :
     cases e with
     | zero => omega
     | succ e' =>
-      calc m = m ^ 1 := (Nat.pow_one m).symm
-        _ ≤ m ^ (e' + 1) := by
-          cases m with
-          | zero => exact Nat.zero_le _
-          | succ m' => exact Nat.pow_le_pow_right (Nat.succ_pos m') (Nat.succ_le_succ (Nat.zero_le _))
+      cases m with
+      | zero => exact Nat.zero_le _
+      | succ m' =>
+        exact Nat.le_self_pow (Nat.succ_ne_zero e') (m' + 1)
   exact (natRootAux_spec e n he n).2 m (Nat.le_trans hm_le_pow hle) hle
 
 /-- Strict upper bound: `n < (natRoot e n + 1) ^ e` for all `e ≥ 1`. -/
@@ -121,21 +120,13 @@ theorem ac0_frege_php_exp_lower_bound_of_pow (d n m : Nat) (hm : 4 ≤ m)
     (hn : m ^ (5 ^ (d + 2)) ≤ n) (π : AC0FregeRefutation (phpCNF n) d) :
     2 ^ m ≤ π.symbolSize := by
   have h64 : 64 * (m + 1) ≤ m ^ 5 := by
-    have hm4 : 128 ≤ m ^ 4 := by
-      have h4 : 256 ≤ m ^ 4 := by
-        calc 256 = 4 ^ 4 := rfl
-          _ ≤ m ^ 4 := Nat.pow_le_pow_left hm 4
-      omega
-    have hm5 : m ^ 4 * m = m ^ 5 := by rw [← Nat.pow_succ]
-    calc 64 * (m + 1) ≤ 128 * m := by omega
-      _ ≤ m ^ 4 * m := Nat.mul_le_mul_right m hm4
-      _ = m ^ 5 := hm5
+    have hm4 : 128 ≤ m ^ 4 := Nat.le_trans (by omega : 128 ≤ 4 ^ 4) (Nat.pow_le_pow_left hm 4)
+    exact Nat.le_trans (by omega : 64 * (m + 1) ≤ 128 * m)
+      ((Nat.pow_succ m 4).symm ▸ Nat.mul_le_mul_right m hm4)
   have hbound : (64 * (m + 1)) ^ (5 ^ (d + 1)) ≤ n := by
-    calc (64 * (m + 1)) ^ (5 ^ (d + 1))
-        ≤ (m ^ 5) ^ (5 ^ (d + 1)) := Nat.pow_le_pow_left h64 _
-      _ = m ^ (5 * 5 ^ (d + 1)) := by rw [← Nat.pow_mul]
-      _ = m ^ (5 ^ (d + 2)) := by rw [Nat.mul_comm, ← Nat.pow_succ]
-      _ ≤ n := hn
+    have hp := Nat.pow_le_pow_left h64 (5 ^ (d + 1))
+    rw [← Nat.pow_mul, Nat.mul_comm 5, ← Nat.pow_succ] at hp
+    exact Nat.le_trans hp hn
   have hlb := ac0Frege_php_size_lower_bound_of_param d n (m + 1) (by omega) hbound π
   simpa only [Nat.add_sub_cancel] using hlb
 
@@ -172,7 +163,7 @@ private theorem sq_le_two_pow_of_ge_four : ∀ r : Nat, 4 ≤ r → r ^ 2 ≤ 2 
     omega
 
 private theorem lt_two_pow_self : ∀ n : Nat, n < 2 ^ n
-  | 0 => by decide
+  | 0 => Nat.zero_lt_one
   | n + 1 => by
     have ih := lt_two_pow_self n
     rw [Nat.pow_succ]
@@ -190,14 +181,10 @@ theorem ac0_frege_php_superpoly_lower_bound (d k C : Nat) :
   let m := 2 ^ r
   let n := m ^ E
   have hr4 : 4 ≤ r := Nat.le_max_left _ _
-  have hm4 : 4 ≤ m := by
-    calc 4 = 2 ^ 2 := rfl
-      _ ≤ 2 ^ r := Nat.pow_le_pow_right (by omega) (by omega)
+  have hm4 : 4 ≤ m := Nat.pow_le_pow_right Nat.zero_lt_two (Nat.le_trans (by decide : 2 ≤ 4) hr4)
   have hEpos : 1 ≤ E := Nat.pow_pos (by omega)
-  have hn2 : 2 ≤ n := by
-    calc 2 ≤ 4 ^ 1 := by decide
-      _ ≤ m ^ 1 := Nat.pow_le_pow_left hm4 1
-      _ ≤ m ^ E := Nat.pow_le_pow_right (by omega) hEpos
+  have hn2 : 2 ≤ n := Nat.le_trans (by omega : 2 ≤ m)
+    ((Nat.pow_one m).symm ▸ Nat.pow_le_pow_right (by omega) hEpos)
   refine ⟨n, hn2, fun π => ?_⟩
   have hlb : 2 ^ m ≤ π.symbolSize :=
     ac0_frege_php_exp_lower_bound_of_pow d n m hm4 (Nat.le_refl n) π
@@ -209,18 +196,14 @@ theorem ac0_frege_php_superpoly_lower_bound (d k C : Nat) :
     have h2 : (2 * n) ^ k = 2 ^ k * 2 ^ (r * E * k) := by
       dsimp only [n, m]
       rw [Nat.mul_pow, ← Nat.pow_mul, ← Nat.pow_mul, Nat.mul_assoc]
-    calc C * (n + 2) ^ k
-        ≤ C * (2 * n) ^ k := Nat.mul_le_mul_left C h1
-      _ < 2 ^ C * (2 * n) ^ k := Nat.mul_lt_mul_of_pos_right hC hpow_pos
-      _ = 2 ^ C * (2 ^ k * 2 ^ (r * E * k)) := by rw [h2]
-      _ = 2 ^ (C + k + r * E * k) := by rw [← Nat.mul_assoc, ← Nat.pow_add, ← Nat.pow_add]
+    have hlt := Nat.lt_of_le_of_lt (Nat.mul_le_mul_left C h1) (Nat.mul_lt_mul_of_pos_right hC hpow_pos)
+    rwa [h2, ← Nat.mul_assoc, ← Nat.pow_add, ← Nat.pow_add] at hlt
   have hexp_le : C + k + r * E * k ≤ m := by
     have hsq : r ^ 2 ≤ m := sq_le_two_pow_of_ge_four r hr4
     have hge : C + k + E * k + 2 ≤ r := Nat.le_max_right _ _
     have hmul : r * (E * k) + r ≤ r * r := by
-      have hle1 : E * k + 1 ≤ r := by omega
-      calc r * (E * k) + r = r * (E * k + 1) := by rw [Nat.mul_add, Nat.mul_one]
-        _ ≤ r * r := Nat.mul_le_mul_left r hle1
+      have h := Nat.mul_le_mul_left r (by omega : E * k + 1 ≤ r)
+      rwa [Nat.mul_add, Nat.mul_one] at h
     have hr2 : r ^ 2 = r * r := Nat.pow_two r
     rw [Nat.mul_assoc]
     omega
@@ -355,7 +338,7 @@ private theorem pwTranslate_totality_clause_eq (m : Nat) (i : Fin (m + 1)) :
       (.bEx 2 (.var 0) (.mem (.add (.mul (.var 1) (.var 0)) (.var 2)) 0)) =
       clauseToAC02 (phpTotalityClause m i) := by
   dsimp only [pwTranslate, clauseToAC02, phpTotalityClause, NumTerm.evalLen]
-  simp only [updateEnv_ne _ _ (by decide : (0 : Nat) ≠ 1), updateEnv_same]
+  simp only [updateEnv_ne _ _ Nat.zero_ne_one, updateEnv_same]
   congr 1
   rw [List.map_map]
   apply List.ext_getElem
@@ -366,7 +349,7 @@ private theorem pwTranslate_totality_clause_eq (m : Nat) (i : Fin (m + 1)) :
       litToAC02, ↓reduceIte, phpVar, Fin.cast,
       updateEnv_same, updateEnv_ne _ _ (by decide : (0 : Nat) ≠ 2),
       updateEnv_ne _ _ (by decide : (1 : Nat) ≠ 2),
-      updateEnv_ne _ _ (by decide : (0 : Nat) ≠ 1)]
+      updateEnv_ne _ _ Nat.zero_ne_one]
     have hlt : i.val * m + j < (m + 1) * m := (phpVar m i ⟨j, h1⟩).isLt
     simp only [hlt, ↓reduceDIte]
 
@@ -382,7 +365,7 @@ private theorem pwTranslate_inj_clause_eq (m : Nat) (i₁ i₂ : Fin (m + 1)) (j
     updateEnv_ne _ _ (by decide : (1 : Nat) ≠ 3), updateEnv_ne _ _ (by decide : (1 : Nat) ≠ 2),
     updateEnv_ne _ _ (by decide : (2 : Nat) ≠ 3),
     updateEnv_ne _ _ (by decide : (0 : Nat) ≠ 3), updateEnv_ne _ _ (by decide : (0 : Nat) ≠ 2),
-    updateEnv_ne _ _ (by decide : (0 : Nat) ≠ 1)]
+    updateEnv_ne _ _ Nat.zero_ne_one]
   have h1 : i₁.val * m + j.val < (m + 1) * m := (phpVar m i₁ j).isLt
   have h2 : i₂.val * m + j.val < (m + 1) * m := (phpVar m i₂ j).isLt
   simp only [h1, h2, ↓reduceDIte, ↓reduceIte, Bool.false_eq_true, phpVar]
@@ -503,6 +486,287 @@ private theorem append_chain_6 {α : Type} {a b c d e f g s1 s2 s3 s4 s5 s6 : Li
     g = a ++ (s1 ++ s2 ++ (s3 ++ s4 ++ s5 ++ s6)) := by
   subst h6 h5 h4 h3 h2 h1; simp only [List.append_assoc]
 
+private theorem ac0FregeRun_depth_le {n d d' : Nat} (hd : d ≤ d') (steps : List (AC0FregeStep n))
+    (h : (ac0FregeRun [] steps).foldl (fun a S => max a S.depth) 0 ≤ d) :
+    ∀ S ∈ ac0FregeRun [] steps, S.depth ≤ d' := by
+  have hmax : ∀ (l : List (AC0Sequent n)) (acc : Nat),
+      l.foldl (fun a S => max a S.depth) acc ≤ d → ∀ S ∈ l, S.depth ≤ d := by
+    intro l; induction l with
+    | nil => intro _ _ _ h; cases h
+    | cons S ss ih =>
+      intro acc hle T hT; rw [List.foldl_cons] at hle
+      have hge : ∀ (xs : List (AC0Sequent n)) (a : Nat),
+          a ≤ xs.foldl (fun x U => max x U.depth) a := by
+        intro xs; induction xs with
+        | nil => intro a; exact Nat.le_refl a
+        | cons U us ihu => intro a; rw [List.foldl_cons]; exact Nat.le_trans (Nat.le_max_left _ _) (ihu _)
+      rcases List.mem_cons.mp hT with rfl | hrest
+      · exact Nat.le_trans (Nat.le_max_right acc T.depth) (Nat.le_trans (hge ss _) hle)
+      · exact ih (max acc S.depth) hle T hrest
+  intro S hS; exact Nat.le_trans (hmax _ 0 h S hS) hd
+
+private theorem ac0FregeRun_size_le {n maxSz : Nat} (steps : List (AC0FregeStep n))
+    (h : (ac0FregeRun [] steps).foldl (fun acc T => acc + T.size) 0 + 1 ≤ maxSz) :
+    ∀ S ∈ ac0FregeRun [] steps, S.size ≤ maxSz := by
+  have hle_sum : ∀ (l : List (AC0Sequent n)) (S : AC0Sequent n),
+      S ∈ l → S.size ≤ l.foldl (fun acc T => acc + T.size) 0 := by
+    intro l; induction l with
+    | nil => intro _ h; cases h
+    | cons T ts ih =>
+      intro S hS; simp only [List.foldl_cons, Nat.zero_add]; rw [foldl_sum_seqSize_add_lb ts T.size]
+      rcases List.mem_cons.mp hS with rfl | hrest
+      · omega
+      · have := ih S hrest; omega
+  intro S hS; exact Nat.le_trans (Nat.le_trans (hle_sum _ S hS) (Nat.le_succ _)) h
+
+private abbrev phpBound (m : Nat) : Nat :=
+  ((m + 1) * m + 2) ^ phpSigmaB0Form.sizeExp + 10
+
+private abbrev phpRhoM (m : Nat) : Nat → Nat :=
+  updateEnv (fun _ => 0) 0 m
+
+private abbrev phpInjInnerForm : SigmaB0Form :=
+  .bAll 3 (.var 0)
+    (.or (.neg (.mem (.add (.mul (.var 1) (.var 0)) (.var 3)) 0))
+         (.neg (.mem (.add (.mul (.var 2) (.var 0)) (.var 3)) 0)))
+
+private abbrev phpInjPairForm : SigmaB0Form :=
+  .or (.neg (.lt (.var 1) (.var 2))) phpInjInnerForm
+
+private theorem php_rhom_le (m x : Nat) : phpRhoM m x ≤ (m + 1) * m + 2 := by
+  have : m ≤ (m + 1) * m := Nat.le_mul_of_pos_left m (Nat.succ_pos m)
+  dsimp only [phpRhoM, updateEnv]; split <;> omega
+
+private theorem php_rho1_le {m i₁ : Nat} (hi₁ : i₁ ≤ m) (x : Nat) :
+    updateEnv (phpRhoM m) 1 i₁ x ≤ (m + 1) * m + 2 := by
+  have : m ≤ (m + 1) * m := Nat.le_mul_of_pos_left m (Nat.succ_pos m)
+  dsimp only [phpRhoM, updateEnv]; split <;> [omega; (split <;> omega)]
+
+private theorem php_rho2_le {m i₁ i₂ : Nat} (hi₁ : i₁ ≤ m) (hi₂ : i₂ ≤ m) (x : Nat) :
+    updateEnv (updateEnv (phpRhoM m) 1 i₁) 2 i₂ x ≤ (m + 1) * m + 2 := by
+  have : m ≤ (m + 1) * m := Nat.le_mul_of_pos_left m (Nat.succ_pos m)
+  dsimp only [phpRhoM, updateEnv]; split <;> [omega; (split <;> [omega; (split <;> omega)])]
+
+private theorem php_sz_le (m : Nat) (φ : SigmaB0Form) (ρ : Nat → Nat)
+    (hρ : ∀ x, ρ x ≤ (m + 1) * m + 2) (hφ : φ.sizeExp ≤ phpSigmaB0Form.sizeExp) :
+    (AC0Sequent.mk [] [pwTranslate ((m + 1) * m) ρ φ]).size ≤ phpBound m :=
+  (pwTranslate_seq_size_le m φ ρ hρ hφ).1
+
+private theorem php_d_le (m d : Nat) (φ : SigmaB0Form) (ρ : Nat → Nat) (hq : φ.qdepth ≤ 7) :
+    (AC0Sequent.mk [] [pwTranslate ((m + 1) * m) ρ φ]).depth ≤ max d 7 :=
+  (pwTranslate_seq_depth_le ((m + 1) * m) d φ ρ hq).1
+
+private def pushHypBound {m d maxSz : Nat} (b : AC0FregeBuilder (phpCNF m) (max d 7) maxSz)
+    (cl : Clause ((m + 1) * m)) (hmem : cl ∈ phpCNF m)
+    (hd : (AC0Sequent.mk [] [clauseToAC02 cl]).depth ≤ max d 7)
+    (hsz : (AC0Sequent.mk [] [clauseToAC02 cl]).size ≤ phpBound m) (hB : phpBound m ≤ maxSz) :
+    { p : AC0FregeBuilder (phpCNF m) (max d 7) maxSz × Nat //
+      (∃ ext, p.1.steps = b.steps ++ ext ∧ (∀ s ∈ ext, s.sequent.size ≤ phpBound m)) ∧
+      ac0FregeGet (ac0FregeRun [] p.1.steps) p.2 = some ⟨[], [clauseToAC02 cl]⟩ ∧
+      p.1.steps.length ≤ b.steps.length + 1 } :=
+  let r := b.push (.hyp cl) (decide_eq_true hmem) hd (Nat.le_trans hsz hB)
+  ⟨r.1, ⟨[_], r.2.1, fun _ hs => List.mem_singleton.mp hs ▸ hsz⟩, r.2.2.2,
+    by rw [r.2.1, List.length_append, List.length_singleton]⟩
+
+private def emitPHPTotality (m d maxSz : Nat) (b0 : AC0FregeBuilder (phpCNF m) (max d 7) maxSz)
+    (hB_le : phpBound m ≤ maxSz) :
+    { p : AC0FregeBuilder (phpCNF m) (max d 7) maxSz × Nat //
+      (∃ ext, p.1.steps = b0.steps ++ ext ∧ (∀ s ∈ ext, s.sequent.size ≤ phpBound m)) ∧
+      ac0FregeGet (ac0FregeRun [] p.1.steps) p.2 =
+        some ⟨[], [pwTranslate ((m + 1) * m) (phpRhoM m) phpTotalitySigmaB0]⟩ ∧
+      p.1.steps.length ≤ b0.steps.length + (m + 1) + 1 } := by
+  let totForm : SigmaB0Form := .bEx 2 (.var 0) (.mem (.add (.mul (.var 1) (.var 0)) (.var 2)) 0)
+  let totList := (List.range (m + 1)).map fun i => pwTranslate ((m + 1) * m) (updateEnv (phpRhoM m) 1 i) totForm
+  have htot_eq : pwTranslate ((m + 1) * m) (phpRhoM m) phpTotalitySigmaB0 = .andList totList := by
+    dsimp only [phpTotalitySigmaB0, pwTranslate, NumTerm.evalLen, phpRhoM, totList, totForm]; simp only [updateEnv_same]
+  let rTot := emitRangeAndR 1 (phpBound m) b0 totList hB_le (fun i hi b' => by
+    have hilt : i < m + 1 := by simp only [totList, List.length_map, List.length_range] at hi; exact hi
+    have hget : totList[i]'hi = clauseToAC02 (phpTotalityClause m ⟨i, hilt⟩) := by
+      dsimp only [totList, totForm]; simp only [List.getElem_map, List.getElem_range]
+      exact pwTranslate_totality_clause_eq m ⟨i, hilt⟩
+    have hcl_sz : (AC0Sequent.mk [] [clauseToAC02 (phpTotalityClause m ⟨i, hilt⟩)]).size ≤ phpBound m := by
+      rw [← hget]; simpa only [totList, List.getElem_map, List.getElem_range] using
+        php_sz_le m totForm (updateEnv (phpRhoM m) 1 i) (php_rho1_le (by omega)) (by decide)
+    have hcl_d : (AC0Sequent.mk [] [clauseToAC02 (phpTotalityClause m ⟨i, hilt⟩)]).depth ≤ max d 7 := by
+      dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth]; rw [clauseToAC02_depth]; omega
+    have r := pushHypBound b' _ (phpTotalityClause_mem_phpCNF m ⟨i, hilt⟩) hcl_d hcl_sz hB_le
+    exact ⟨r.1, r.2.1, by rw [hget]; exact r.2.2.1, r.2.2.2⟩)
+    (htot_eq ▸ php_d_le m d phpTotalitySigmaB0 (phpRhoM m) (by decide))
+    (htot_eq ▸ php_sz_le m phpTotalitySigmaB0 (phpRhoM m) (php_rhom_le m) (by decide))
+  exact ⟨rTot.1, rTot.2.1, htot_eq.symm ▸ rTot.2.2.1,
+    by simpa only [totList, List.length_map, List.length_range, Nat.mul_one] using rTot.2.2.2⟩
+
+private def emitPHPInjPair (m d maxSz i₁ i₂ : Nat) (hm : 2 ≤ m) (hi₁lt : i₁ < m + 1) (hi₂lt : i₂ < m + 1)
+    (b₂ : AC0FregeBuilder (phpCNF m) (max d 7) maxSz) (hB_le : phpBound m ≤ maxSz) :
+    let ρ2 := updateEnv (updateEnv (phpRhoM m) 1 i₁) 2 i₂
+    { p : AC0FregeBuilder (phpCNF m) (max d 7) maxSz × Nat //
+      (∃ ext, p.1.steps = b₂.steps ++ ext ∧ (∀ s ∈ ext, s.sequent.size ≤ phpBound m)) ∧
+      ac0FregeGet (ac0FregeRun [] p.1.steps) p.2 = some ⟨[], [pwTranslate ((m + 1) * m) ρ2 phpInjPairForm]⟩ ∧
+      p.1.steps.length ≤ b₂.steps.length + (m + 2) } := by
+  let d' := max d 7; let ρ2 := updateEnv (updateEnv (phpRhoM m) 1 i₁) 2 i₂
+  let innerBody := pwTranslate ((m + 1) * m) ρ2 phpInjInnerForm
+  let orPair : List (AC02Formula ((m + 1) * m)) := [.neg (.const (decide (i₁ < i₂))), innerBody]
+  have hor_pw : pwTranslate ((m + 1) * m) ρ2 phpInjPairForm = .orList orPair := by
+    dsimp only [phpInjPairForm, pwTranslate, NumTerm.evalLen, orPair, innerBody, ρ2, phpRhoM]
+    simp only [updateEnv_same, updateEnv_ne _ _ (by decide : (1 : Nat) ≠ 2)]
+  have hor_sz : (AC0Sequent.mk [] [.orList orPair]).size ≤ phpBound m :=
+    hor_pw ▸ php_sz_le m phpInjPairForm ρ2 (php_rho2_le (by omega) (by omega)) (by decide)
+  have hor_d : (AC0Sequent.mk [] [.orList orPair]).depth ≤ d' :=
+    hor_pw ▸ php_d_le m d phpInjPairForm ρ2 (by decide)
+  have hor_nox : orPair.all AC02Formula.hasNoXor = true := by
+    dsimp only [orPair, innerBody]
+    simp only [List.all_cons, List.all_nil, AC02Formula.hasNoXor, pwTranslate_hasNoXor, Bool.and_true]
+  by_cases hlt12 : i₁ < i₂
+  · let injIn := (List.range m).map fun j =>
+      pwTranslate ((m + 1) * m) (updateEnv ρ2 3 j)
+        (.or (.neg (.mem (.add (.mul (.var 1) (.var 0)) (.var 3)) 0))
+             (.neg (.mem (.add (.mul (.var 2) (.var 0)) (.var 3)) 0)))
+    have hin_eq : innerBody = .andList injIn := by
+      dsimp only [innerBody, phpInjInnerForm, pwTranslate, NumTerm.evalLen, ρ2, phpRhoM, injIn]
+      simp only [updateEnv_ne _ _ (by decide : (0 : Nat) ≠ 2), updateEnv_ne _ _ Nat.zero_ne_one, updateEnv_same]
+    let rIn := emitRangeAndR 1 (phpBound m) b₂ injIn hB_le (fun j hj b₃ => by
+      have hjlt : j < m := by simp only [injIn, List.length_map, List.length_range] at hj; exact hj
+      let cl := phpInjectivityClause m ⟨i₁, hi₁lt⟩ ⟨i₂, hi₂lt⟩ ⟨j, hjlt⟩
+      have hget : injIn[j]'hj = clauseToAC02 cl := by
+        dsimp only [injIn, cl]; simp only [List.getElem_map, List.getElem_range]
+        exact pwTranslate_inj_clause_eq m ⟨i₁, hi₁lt⟩ ⟨i₂, hi₂lt⟩ ⟨j, hjlt⟩
+      have hcsz : (AC0Sequent.mk [] [clauseToAC02 cl]).size ≤ phpBound m := by
+        simp only [AC0Sequent.size, cl, clauseToAC02, phpInjectivityClause, litToAC02,
+          AC02Formula.size.sumSize, AC02Formula.size, List.map, Bool.false_eq_true, ↓reduceIte, phpBound]; omega
+      have hcd : (AC0Sequent.mk [] [clauseToAC02 cl]).depth ≤ d' := by
+        dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth]; rw [clauseToAC02_depth]; dsimp only [d']; omega
+      have r := pushHypBound b₃ cl (phpInjectivityClause_mem_phpCNF hlt12 ⟨j, hjlt⟩) hcd hcsz hB_le
+      exact ⟨r.1, r.2.1, by rw [hget]; exact r.2.2.1, r.2.2.2⟩)
+      (hin_eq ▸ php_d_le m d phpInjInnerForm ρ2 (by decide))
+      (hin_eq ▸ php_sz_le m phpInjInnerForm ρ2 (php_rho2_le (by omega) (by omega)) (by decide))
+    have hvOr : (AC0FregeStep.orR rIn.1.2 1 orPair [] []).isValid (phpCNF m)
+        (ac0FregeRun [] rIn.1.1.steps) = true := by
+      dsimp only [AC0FregeStep.isValid]; rw [hor_nox]
+      have hgetIn : ac0FregeGet (ac0FregeRun [] rIn.1.1.steps) rIn.1.2 = some ⟨[], [innerBody]⟩ :=
+        rIn.2.2.1.trans (congrArg (fun f => some (AC0Sequent.mk [] [f])) hin_eq.symm)
+      dsimp only [ac0FregeGet] at hgetIn
+      simp only [orPair, List.length_cons, List.length_nil, (by decide : (1 : Nat) < 2),
+        List.getD_cons_succ, List.getD_cons_zero, hgetIn, decide_true, Bool.and_true]
+    let rOr := rIn.1.1.push (.orR rIn.1.2 1 orPair [] []) hvOr hor_d (Nat.le_trans hor_sz hB_le)
+    refine ⟨rOr.1, ?_, hor_pw.symm ▸ rOr.2.2.2, ?_⟩
+    · obtain ⟨ext1, he1, hs1⟩ := rIn.2.1
+      refine ⟨ext1 ++ [.orR rIn.1.2 1 orPair [] []], (by rw [rOr.2.1, he1, List.append_assoc]), fun s hs => ?_⟩
+      rcases List.mem_append.mp hs with h1 | h2
+      · exact hs1 s h1
+      · exact List.mem_singleton.mp h2 ▸ hor_sz
+    · have h1 := rIn.2.2.2; simp only [injIn, List.length_map, List.length_range, Nat.mul_one] at h1
+      rw [rOr.2.1, List.length_append, List.length_singleton]; omega
+  · have hcf_sz : (AC0Sequent.mk [AC02Formula.const (n := (m + 1) * m) false] []).size ≤ phpBound m := by
+      dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size, phpBound]; omega
+    have hncf_sz : (AC0Sequent.mk [] [.neg (AC02Formula.const (n := (m + 1) * m) false)]).size ≤ phpBound m := by
+      dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size, phpBound]; omega
+    let rA := b₂.push .constFalseL rfl (Nat.zero_le d') (Nat.le_trans hcf_sz hB_le)
+    let rB := rA.1.1.push (.negR rA.1.2 (.const false) [] []) (decide_eq_true rA.2.2.2)
+      (by dsimp only [AC0FregeStep.sequent, AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]; omega)
+      (Nat.le_trans hncf_sz hB_le)
+    have hdec : decide (i₁ < i₂) = false := decide_eq_false hlt12
+    have hvOr : (AC0FregeStep.orR rB.1.2 0 orPair [] []).isValid (phpCNF m)
+        (ac0FregeRun [] rB.1.1.steps) = true := by
+      dsimp only [AC0FregeStep.isValid]; rw [hor_nox]; have hgetB := rB.2.2.2
+      dsimp only [ac0FregeGet, AC0FregeStep.sequent] at hgetB
+      simp only [orPair, hdec, List.length_cons, List.length_nil, (by decide : (0 : Nat) < 2),
+        List.getD_cons_zero, hgetB, decide_true, Bool.and_true]
+    let rOr := rB.1.1.push (.orR rB.1.2 0 orPair [] []) hvOr hor_d (Nat.le_trans hor_sz hB_le)
+    have hstepsOr : rOr.1.1.steps =
+        b₂.steps ++ [.constFalseL, .negR rA.1.2 (.const false) [] [], .orR rB.1.2 0 orPair [] []] :=
+      append_chain_3 rA.2.1 rB.2.1 rOr.2.1
+    refine ⟨rOr.1, ?_, hor_pw.symm ▸ rOr.2.2.2, ?_⟩
+    · refine ⟨[.constFalseL, .negR rA.1.2 (.const false) [] [], .orR rB.1.2 0 orPair [] []], hstepsOr, fun s hs => ?_⟩
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hs
+      rcases hs with rfl | rfl | rfl <;> assumption
+    · rw [hstepsOr, List.length_append, List.length_cons, List.length_cons, List.length_cons, List.length_nil]; omega
+
+private def emitPHPInj (m d maxSz : Nat) (hm : 2 ≤ m) (bTot : AC0FregeBuilder (phpCNF m) (max d 7) maxSz)
+    (hB_le : phpBound m ≤ maxSz) :
+    { p : AC0FregeBuilder (phpCNF m) (max d 7) maxSz × Nat //
+      (∃ ext, p.1.steps = bTot.steps ++ ext ∧ (∀ s ∈ ext, s.sequent.size ≤ phpBound m)) ∧
+      ac0FregeGet (ac0FregeRun [] p.1.steps) p.2 =
+        some ⟨[], [pwTranslate ((m + 1) * m) (phpRhoM m) phpInjectivitySigmaB0]⟩ ∧
+      p.1.steps.length ≤ bTot.steps.length + (m + 1) * ((m + 1) * (m + 2) + 1) + 1 } := by
+  let injMidForm : SigmaB0Form := .bAll 2 (.add (.var 0) .one) phpInjPairForm
+  let injOuter := (List.range (m + 1)).map fun i₁ =>
+    pwTranslate ((m + 1) * m) (updateEnv (phpRhoM m) 1 i₁) injMidForm
+  have hinj_eq : pwTranslate ((m + 1) * m) (phpRhoM m) phpInjectivitySigmaB0 = .andList injOuter := by
+    dsimp only [phpInjectivitySigmaB0, pwTranslate, NumTerm.evalLen, phpRhoM, injOuter, injMidForm,
+      phpInjPairForm, phpInjInnerForm]; simp only [updateEnv_same]
+  let rInj := emitRangeAndR ((m + 1) * (m + 2) + 1) (phpBound m) bTot injOuter hB_le (fun i₁ hi₁ b₁ => by
+    have hi₁lt : i₁ < m + 1 := by simp only [injOuter, List.length_map, List.length_range] at hi₁; exact hi₁
+    let ρ1 := updateEnv (phpRhoM m) 1 i₁
+    let injMid := (List.range (m + 1)).map fun i₂ => pwTranslate ((m + 1) * m) (updateEnv ρ1 2 i₂) phpInjPairForm
+    have hmid_pw : pwTranslate ((m + 1) * m) ρ1 injMidForm = .andList injMid := by
+      dsimp only [injMidForm, pwTranslate, NumTerm.evalLen, ρ1, phpRhoM, injMid]
+      simp only [updateEnv_ne _ _ Nat.zero_ne_one, updateEnv_same]
+    have hmid_eq : injOuter[i₁]'hi₁ = .andList injMid := by
+      dsimp only [injOuter]; simp only [List.getElem_map, List.getElem_range]; exact hmid_pw
+    let rMid := emitRangeAndR (m + 2) (phpBound m) b₁ injMid hB_le (fun i₂ hi₂ b₂ => by
+      have hi₂lt : i₂ < m + 1 := by simp only [injMid, List.length_map, List.length_range] at hi₂; exact hi₂
+      let rPair := emitPHPInjPair m d maxSz i₁ i₂ hm hi₁lt hi₂lt b₂ hB_le
+      refine ⟨rPair.1, rPair.2.1, ?_, rPair.2.2.2⟩
+      dsimp only [injMid]; simp only [List.getElem_map, List.getElem_range]; exact rPair.2.2.1)
+      (hmid_pw ▸ php_d_le m d injMidForm ρ1 (by decide))
+      (hmid_pw ▸ php_sz_le m injMidForm ρ1 (php_rho1_le (by omega)) (by decide))
+    exact ⟨rMid.1, rMid.2.1, by rw [hmid_eq]; exact rMid.2.2.1,
+      by have h1 := rMid.2.2.2; simp only [injMid, List.length_map, List.length_range] at h1; exact h1⟩)
+    (hinj_eq ▸ php_d_le m d phpInjectivitySigmaB0 (phpRhoM m) (by decide))
+    (hinj_eq ▸ php_sz_le m phpInjectivitySigmaB0 (phpRhoM m) (php_rhom_le m) (by decide))
+  exact ⟨rInj.1, rInj.2.1, hinj_eq.symm ▸ rInj.2.2.1,
+    by simpa only [injOuter, List.length_map, List.length_range] using rInj.2.2.2⟩
+
+private theorem php_refutation_size_le {m d : Nat} (hm : 2 ≤ m)
+    {D : AC0FregeDerivation ([] : CNF ((m + 1) * m)) d
+      ⟨[], [pwTranslate ((m + 1) * m) (fun _ => 0) phpSigmaB0Form]⟩}
+    {R : AC0FregeRefutation (phpCNF m) (max d 7)}
+    {extTot extInj : List (AC0FregeStep ((m + 1) * m))} {s1 s2 s3 s4 : AC0FregeStep ((m + 1) * m)}
+    (hsteps_eq : R.steps = D.steps ++ (extTot ++ extInj ++ [s1, s2, s3, s4]))
+    (hsTot : ∀ s ∈ extTot, s.sequent.size ≤ phpBound m) (hsInj : ∀ s ∈ extInj, s.sequent.size ≤ phpBound m)
+    (hs1 : s1.sequent.size ≤ phpBound m) (hs2 : s2.sequent.size ≤ phpBound m)
+    (hs3 : s3.sequent.size ≤ phpBound m) (hs4 : s4.sequent.size ≤ phpBound m)
+    (hlenTot : extTot.length ≤ m + 2) (hlenInj : extInj.length ≤ (m + 1) * ((m + 1) * (m + 2) + 1) + 1) :
+    R.symbolSize ≤ D.symbolSize + (m + 2) ^ 4 * phpBound m := by
+  let extAll := extTot ++ extInj ++ [s1, s2, s3, s4]
+  have hext_sz : ∀ s ∈ extAll, s.sequent.size ≤ phpBound m := fun s hs => by
+    simp only [extAll, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hs
+    rcases hs with ((h1 | h2) | rfl | rfl | rfl | rfl)
+    · exact hsTot s h1
+    · exact hsInj s h2
+    · exact hs1
+    · exact hs2
+    · exact hs3
+    · exact hs4
+  have hext_len : extAll.length ≤ (m + 2) ^ 4 := by
+    have htot_ext : extAll.length = extTot.length + extInj.length + 4 := by
+      dsimp only [extAll]; simp only [List.length_append, List.length_cons, List.length_nil]
+    have h4 : (m + 2) ^ 4 = (m + 2) * (m + 2) * (m + 2) * (m + 2) := by
+      rw [show (4 : Nat) = 3 + 1 from rfl, Nat.pow_succ, show (3 : Nat) = 2 + 1 from rfl, Nat.pow_succ, Nat.pow_two]
+    have hstep1 : (m + 1) * (m + 2) + 1 ≤ (m + 2) * (m + 2) := by
+      have : (m + 1) * (m + 2) + (m + 2) = (m + 2) * (m + 2) := by rw [← Nat.succ_mul]
+      omega
+    have hstep2 := Nat.mul_le_mul_left (m + 1) hstep1
+    have hstep3 : (m + 1) * ((m + 2) * (m + 2)) + (m + 2) * (m + 2) = (m + 2) * ((m + 2) * (m + 2)) := by
+      rw [← Nat.succ_mul]
+    have hstep4 : (m + 2) + 1 + 6 ≤ (m + 2) * (m + 2) := by
+      have : 4 * (m + 2) ≤ (m + 2) * (m + 2) := Nat.mul_le_mul_right (m + 2) (by omega)
+      omega
+    have hstep5 : (m + 2) * ((m + 2) * (m + 2)) ≤ (m + 2) * (m + 2) * (m + 2) * (m + 2) := by
+      rw [Nat.mul_assoc, Nat.mul_assoc]
+      simpa only [Nat.one_mul] using Nat.mul_le_mul_right ((m + 2) * ((m + 2) * (m + 2))) (by omega : 1 ≤ m + 2)
+    rw [h4]; omega
+  dsimp only [AC0FregeDerivation.symbolSize]
+  rw [hsteps_eq, ac0FregeRun_append, ac0FregeRun_eq_append_map, List.foldl_append, foldl_sum_seqSize_add_lb]
+  have hmap_sz : (extAll.map AC0FregeStep.sequent).foldl (fun acc S => acc + S.size) 0 ≤
+      extAll.length * phpBound m := by
+    have h := foldl_sum_seqSize_le_mul (extAll.map AC0FregeStep.sequent) (phpBound m) fun S hS => by
+      obtain ⟨s, hs, rfl⟩ := List.mem_map.mp hS; exact hext_sz s hs
+    rwa [List.length_map] at h
+  have htot_le := Nat.le_trans hmap_sz (Nat.mul_le_mul_right (phpBound m) hext_len)
+  dsimp only [extAll] at htot_le
+  omega
+
 /-- **Concrete Polynomial-Size Depth-`max d 7` Bridge from `V⁰` `PHP` Translation to `phpCNF m`:**
 Given any `m ≥ 2` (`N := (m + 1) * m`) and any empty-CNF depth-`d` `AC⁰`-Frege derivation
 `D : AC0FregeDerivation [] d ⟨[], [pwTranslate N 0 phpSigmaB0Form]⟩`, compiles `D` into an
@@ -512,55 +776,15 @@ def v0_php_derivation_to_phpCNF_refutation (m d : Nat) (hm : 2 ≤ m)
     (D : AC0FregeDerivation ([] : CNF ((m + 1) * m)) d
       ⟨[], [pwTranslate ((m + 1) * m) (fun _ => 0) phpSigmaB0Form]⟩) :
     { R : AC0FregeRefutation (phpCNF m) (max d 7) //
-      R.symbolSize ≤ D.symbolSize +
-        (m + 2) ^ 4 * (((m + 1) * m + 2) ^ phpSigmaB0Form.sizeExp + 10) } := by
-  let d' := max d 7
-  let B := ((m + 1) * m + 2) ^ phpSigmaB0Form.sizeExp + 10
-  let maxSz := max D.symbolSize B
-  have hB_le : B ≤ maxSz := Nat.le_max_right _ _
-  have hmN : m < (m + 1) * m := by
-    rw [Nat.succ_mul]
-    have : 2 * m ≤ m * m := Nat.mul_le_mul_right m hm
-    omega
-  have hD_depth : ∀ S ∈ ac0FregeRun [] D.steps, S.depth ≤ d' := by
-    have hmax : ∀ (l : List (AC0Sequent ((m + 1) * m))) (acc : Nat),
-        l.foldl (fun a S => max a S.depth) acc ≤ d → ∀ S ∈ l, S.depth ≤ d := by
-      intro l; induction l with
-      | nil => intro _ _ _ h; cases h
-      | cons S ss ih =>
-        intro acc hle T hT
-        rw [List.foldl_cons] at hle
-        have hge : ∀ (xs : List (AC0Sequent ((m + 1) * m))) (a : Nat),
-            a ≤ xs.foldl (fun x U => max x U.depth) a := by
-          intro xs; induction xs with
-          | nil => intro a; exact Nat.le_refl a
-          | cons U us ihu =>
-            intro a; rw [List.foldl_cons]; exact Nat.le_trans (Nat.le_max_left _ _) (ihu _)
-        rcases List.mem_cons.mp hT with rfl | hrest
-        · exact Nat.le_trans (Nat.le_max_right acc T.depth) (Nat.le_trans (hge ss _) hle)
-        · exact ih (max acc S.depth) hle T hrest
-    intro S hS; exact Nat.le_trans (hmax _ 0 D.depth_le S hS) (Nat.le_max_left d 7)
-  have hD_size : ∀ S ∈ ac0FregeRun [] D.steps, S.size ≤ maxSz := by
-    have hle_sum : ∀ (l : List (AC0Sequent ((m + 1) * m))) (S : AC0Sequent ((m + 1) * m)),
-        S ∈ l → S.size ≤ l.foldl (fun acc T => acc + T.size) 0 := by
-      intro l; induction l with
-      | nil => intro _ h; cases h
-      | cons T ts ih =>
-        intro S hS
-        simp only [List.foldl_cons, Nat.zero_add]
-        rw [foldl_sum_seqSize_add_lb ts T.size]
-        rcases List.mem_cons.mp hS with rfl | hrest
-        · omega
-        · have := ih S hrest; omega
-    intro S hS
-    have h1 := hle_sum _ S hS
-    have h2 : S.size ≤ D.symbolSize := Nat.le_trans h1 (Nat.le_succ _)
-    exact Nat.le_trans h2 (Nat.le_max_left _ _)
+      R.symbolSize ≤ D.symbolSize + (m + 2) ^ 4 * phpBound m } := by
+  let d' := max d 7; let maxSz := max D.symbolSize (phpBound m)
+  have hB_le : phpBound m ≤ maxSz := Nat.le_max_right _ _
+  have hmN : m < (m + 1) * m := by rw [Nat.succ_mul]; have : 2 * m ≤ m * m := Nat.mul_le_mul_right m hm; omega
   let b0 : AC0FregeBuilder (phpCNF m) d' maxSz :=
     { steps := D.steps
       valid := ac0FregeStepsValid_nil_to_cnf (phpCNF m) D.steps [] D.valid
-      depth_le := hD_depth
-      size_le := hD_size }
+      depth_le := ac0FregeRun_depth_le (Nat.le_max_left d 7) D.steps D.depth_le
+      size_le := ac0FregeRun_size_le D.steps (Nat.le_trans (Nat.le_refl D.symbolSize) (Nat.le_max_left _ _)) }
   have hD_pos : 0 < D.steps.length := List.length_pos_of_ne_nil D.nonempty
   have hD_last : ac0FregeGet (ac0FregeRun [] b0.steps) (D.steps.length - 1) =
       some ⟨[], [pwTranslate ((m + 1) * m) (fun _ => 0) phpSigmaB0Form]⟩ := by
@@ -570,255 +794,42 @@ def v0_php_derivation_to_phpCNF_refutation (m d : Nat) (hm : 2 ≤ m)
     have hl := D.last_eq
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt, Option.getD_some] at hl
     rw [List.getElem?_eq_getElem hlt, hl]
-  let ρm := updateEnv (fun _ => 0) 0 m
-  have hρm_le : ∀ x, ρm x ≤ (m + 1) * m + 2 := fun x => by
-    dsimp only [ρm, updateEnv]; split <;> omega
-  -- 1. Emit totality: [] ⇒ [pwTranslate ((m + 1) * m) ρm phpTotalitySigmaB0]
-  let totList := (List.range (m + 1)).map fun i =>
-    pwTranslate ((m + 1) * m) (updateEnv ρm 1 i)
-      (.bEx 2 (.var 0) (.mem (.add (.mul (.var 1) (.var 0)) (.var 2)) 0))
-  have htot_eq : pwTranslate ((m + 1) * m) ρm phpTotalitySigmaB0 = .andList totList := by
-    dsimp only [phpTotalitySigmaB0, pwTranslate, NumTerm.evalLen, ρm, totList]
-    simp only [updateEnv_same]
-  have htot_sz : (AC0Sequent.mk [] [.andList totList]).size ≤ B := by
-    rw [← htot_eq]; exact (pwTranslate_seq_size_le m phpTotalitySigmaB0 ρm hρm_le (by decide)).1
-  have htot_d : (AC0Sequent.mk [] [.andList totList]).depth ≤ d' := by
-    rw [← htot_eq]
-    exact (pwTranslate_seq_depth_le ((m + 1) * m) d phpTotalitySigmaB0 ρm (by decide)).1
-  let rTot := emitRangeAndR 1 B b0 totList hB_le (fun i hi b' => by
-    have hilt : i < m + 1 := by simp only [totList, List.length_map, List.length_range] at hi; exact hi
-    have hget : totList[i]'hi = clauseToAC02 (phpTotalityClause m ⟨i, hilt⟩) := by
-      dsimp only [totList]; simp only [List.getElem_map, List.getElem_range]
-      exact pwTranslate_totality_clause_eq m ⟨i, hilt⟩
-    have hcl_sz : (AC0Sequent.mk [] [clauseToAC02 (phpTotalityClause m ⟨i, hilt⟩)]).size ≤ B := by
-      rw [← hget]
-      have h1 := (pwTranslate_seq_size_le m
-        (.bEx 2 (.var 0) (.mem (.add (.mul (.var 1) (.var 0)) (.var 2)) 0))
-        (updateEnv ρm 1 i)
-        (fun x => by dsimp only [ρm, updateEnv]; split <;> [omega; (split <;> omega)]) (by decide)).1
-      simpa only [totList, List.getElem_map, List.getElem_range] using h1
-    have hcl_d : (AC0Sequent.mk [] [clauseToAC02 (phpTotalityClause m ⟨i, hilt⟩)]).depth ≤ d' := by
-      dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth]
-      rw [clauseToAC02_depth]; dsimp only [d']; omega
-    let r := b'.push (.hyp (phpTotalityClause m ⟨i, hilt⟩))
-      (decide_eq_true (phpTotalityClause_mem_phpCNF m ⟨i, hilt⟩)) hcl_d (Nat.le_trans hcl_sz hB_le)
-    refine ⟨r.1, ⟨[_], r.2.1, fun s hs => by rcases List.mem_singleton.mp hs with rfl; exact hcl_sz⟩,
-      ?_, by rw [r.2.1, List.length_append, List.length_singleton]⟩
-    rw [hget]; exact r.2.2.2) htot_d htot_sz
-  have hcf_sz : (AC0Sequent.mk [AC02Formula.const (n := (m + 1) * m) false] []).size ≤ B := by
-    dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size, B]; omega
-  have hncf_sz : (AC0Sequent.mk [] [.neg (AC02Formula.const (n := (m + 1) * m) false)]).size ≤ B := by
-    dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size, B]; omega
-  -- 2. Emit injectivity: [] ⇒ [pwTranslate ((m + 1) * m) ρm phpInjectivitySigmaB0]
-  let injOuter := (List.range (m + 1)).map fun i₁ =>
-    pwTranslate ((m + 1) * m) (updateEnv ρm 1 i₁)
-      (.bAll 2 (.add (.var 0) .one)
-        (.or (.neg (.lt (.var 1) (.var 2)))
-          (.bAll 3 (.var 0)
-            (.or (.neg (.mem (.add (.mul (.var 1) (.var 0)) (.var 3)) 0))
-                 (.neg (.mem (.add (.mul (.var 2) (.var 0)) (.var 3)) 0))))))
-  have hinj_eq : pwTranslate ((m + 1) * m) ρm phpInjectivitySigmaB0 = .andList injOuter := by
-    dsimp only [phpInjectivitySigmaB0, pwTranslate, NumTerm.evalLen, ρm, injOuter]
-    simp only [updateEnv_same]
-  have hinj_sz : (AC0Sequent.mk [] [.andList injOuter]).size ≤ B := by
-    rw [← hinj_eq]; exact (pwTranslate_seq_size_le m phpInjectivitySigmaB0 ρm hρm_le (by decide)).1
-  have hinj_d : (AC0Sequent.mk [] [.andList injOuter]).depth ≤ d' := by
-    rw [← hinj_eq]
-    exact (pwTranslate_seq_depth_le ((m + 1) * m) d phpInjectivitySigmaB0 ρm (by decide)).1
-  let rInj := emitRangeAndR ((m + 1) * (m + 2) + 1) B rTot.1.1 injOuter hB_le
-    (fun i₁ hi₁ b₁ => by
-      have hi₁lt : i₁ < m + 1 := by
-        simp only [injOuter, List.length_map, List.length_range] at hi₁; exact hi₁
-      let ρ1 := updateEnv ρm 1 i₁
-      have hρ1_le : ∀ x, ρ1 x ≤ (m + 1) * m + 2 := fun x => by
-        dsimp only [ρ1, ρm, updateEnv]; split <;> [omega; (split <;> omega)]
-      let injMidForm : SigmaB0Form :=
-        .bAll 2 (.add (.var 0) .one)
-          (.or (.neg (.lt (.var 1) (.var 2)))
-            (.bAll 3 (.var 0)
-              (.or (.neg (.mem (.add (.mul (.var 1) (.var 0)) (.var 3)) 0))
-                   (.neg (.mem (.add (.mul (.var 2) (.var 0)) (.var 3)) 0)))))
-      let injMid := (List.range (m + 1)).map fun i₂ =>
-        pwTranslate ((m + 1) * m) (updateEnv ρ1 2 i₂)
-          (.or (.neg (.lt (.var 1) (.var 2)))
-            (.bAll 3 (.var 0)
-              (.or (.neg (.mem (.add (.mul (.var 1) (.var 0)) (.var 3)) 0))
-                   (.neg (.mem (.add (.mul (.var 2) (.var 0)) (.var 3)) 0)))))
-      have hmid_pw : pwTranslate ((m + 1) * m) ρ1 injMidForm = .andList injMid := by
-        dsimp only [injMidForm, pwTranslate, NumTerm.evalLen, ρ1, ρm, injMid]
-        simp only [updateEnv_ne _ _ (by decide : (0 : Nat) ≠ 1), updateEnv_same]
-      have hmid_eq : injOuter[i₁]'hi₁ = .andList injMid := by
-        dsimp only [injOuter]; simp only [List.getElem_map, List.getElem_range]; exact hmid_pw
-      have hmid_sz : (AC0Sequent.mk [] [.andList injMid]).size ≤ B := by
-        rw [← hmid_pw]; exact (pwTranslate_seq_size_le m injMidForm ρ1 hρ1_le (by decide)).1
-      have hmid_d : (AC0Sequent.mk [] [.andList injMid]).depth ≤ d' := by
-        rw [← hmid_pw]; exact (pwTranslate_seq_depth_le ((m + 1) * m) d injMidForm ρ1 (by decide)).1
-      let rMid := emitRangeAndR (m + 2) B b₁ injMid hB_le (fun i₂ hi₂ b₂ => by
-        have hi₂lt : i₂ < m + 1 := by
-          simp only [injMid, List.length_map, List.length_range] at hi₂; exact hi₂
-        let ρ2 := updateEnv ρ1 2 i₂
-        have hρ2_le : ∀ x, ρ2 x ≤ (m + 1) * m + 2 := fun x => by
-          dsimp only [ρ2, ρ1, ρm, updateEnv]
-          split <;> [omega; (split <;> [omega; (split <;> omega)])]
-        let innerForm : SigmaB0Form :=
-          .bAll 3 (.var 0)
-            (.or (.neg (.mem (.add (.mul (.var 1) (.var 0)) (.var 3)) 0))
-                 (.neg (.mem (.add (.mul (.var 2) (.var 0)) (.var 3)) 0)))
-        let orForm : SigmaB0Form := .or (.neg (.lt (.var 1) (.var 2))) innerForm
-        let innerBody := pwTranslate ((m + 1) * m) ρ2 innerForm
-        let orPair : List (AC02Formula ((m + 1) * m)) := [.neg (.const (decide (i₁ < i₂))), innerBody]
-        have hor_pw : pwTranslate ((m + 1) * m) ρ2 orForm = .orList orPair := by
-          dsimp only [orForm, pwTranslate, NumTerm.evalLen, orPair, innerBody, ρ2, ρ1, ρm]
-          simp only [updateEnv_same, updateEnv_ne _ _ (by decide : (1 : Nat) ≠ 2)]
-        have hor_eq : injMid[i₂]'hi₂ = .orList orPair := by
-          dsimp only [injMid]; simp only [List.getElem_map, List.getElem_range]; exact hor_pw
-        have hor_sz : (AC0Sequent.mk [] [.orList orPair]).size ≤ B := by
-          rw [← hor_pw]; exact (pwTranslate_seq_size_le m orForm ρ2 hρ2_le (by decide)).1
-        have hor_d : (AC0Sequent.mk [] [.orList orPair]).depth ≤ d' := by
-          rw [← hor_pw]; exact (pwTranslate_seq_depth_le ((m + 1) * m) d orForm ρ2 (by decide)).1
-        have hor_nox : orPair.all AC02Formula.hasNoXor = true := by
-          dsimp only [orPair, innerBody]
-          simp only [List.all_cons, List.all_nil, AC02Formula.hasNoXor, pwTranslate_hasNoXor,
-            Bool.and_true]
-        by_cases hlt12 : i₁ < i₂
-        · -- Emit all m injectivity clauses for (i₁, i₂), combine with andR, then orR at idx 1.
-          let injIn := (List.range m).map fun j =>
-            pwTranslate ((m + 1) * m) (updateEnv ρ2 3 j)
-              (.or (.neg (.mem (.add (.mul (.var 1) (.var 0)) (.var 3)) 0))
-                   (.neg (.mem (.add (.mul (.var 2) (.var 0)) (.var 3)) 0)))
-          have hin_eq : innerBody = .andList injIn := by
-            dsimp only [innerBody, innerForm, pwTranslate, NumTerm.evalLen, ρ2, ρ1, ρm, injIn]
-            simp only [updateEnv_ne _ _ (by decide : (0 : Nat) ≠ 2),
-              updateEnv_ne _ _ (by decide : (0 : Nat) ≠ 1), updateEnv_same]
-          have hin_sz : (AC0Sequent.mk [] [.andList injIn]).size ≤ B := by
-            rw [← hin_eq]; exact (pwTranslate_seq_size_le m innerForm ρ2 hρ2_le (by decide)).1
-          have hin_d : (AC0Sequent.mk [] [.andList injIn]).depth ≤ d' := by
-            rw [← hin_eq]; exact (pwTranslate_seq_depth_le ((m + 1) * m) d innerForm ρ2 (by decide)).1
-          let rIn := emitRangeAndR 1 B b₂ injIn hB_le (fun j hj b₃ => by
-            have hjlt : j < m := by
-              simp only [injIn, List.length_map, List.length_range] at hj; exact hj
-            let cl := phpInjectivityClause m ⟨i₁, hi₁lt⟩ ⟨i₂, hi₂lt⟩ ⟨j, hjlt⟩
-            have hget : injIn[j]'hj = clauseToAC02 cl := by
-              dsimp only [injIn, cl]; simp only [List.getElem_map, List.getElem_range]
-              exact pwTranslate_inj_clause_eq m ⟨i₁, hi₁lt⟩ ⟨i₂, hi₂lt⟩ ⟨j, hjlt⟩
-            have hcsz : (AC0Sequent.mk [] [clauseToAC02 cl]).size ≤ B := by
-              simp only [AC0Sequent.size, cl, clauseToAC02, phpInjectivityClause, litToAC02,
-                AC02Formula.size.sumSize, AC02Formula.size, List.map, Bool.false_eq_true,
-                ↓reduceIte, B]
-              omega
-            have hcd : (AC0Sequent.mk [] [clauseToAC02 cl]).depth ≤ d' := by
-              dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth]
-              rw [clauseToAC02_depth]; dsimp only [d']; omega
-            let r := b₃.push (.hyp cl)
-              (decide_eq_true (phpInjectivityClause_mem_phpCNF hlt12 ⟨j, hjlt⟩))
-              hcd (Nat.le_trans hcsz hB_le)
-            refine ⟨r.1, ⟨[_], r.2.1, fun s hs => by rcases List.mem_singleton.mp hs with rfl; exact hcsz⟩,
-              ?_, by rw [r.2.1, List.length_append, List.length_singleton]⟩
-            rw [hget]; exact r.2.2.2) hin_d hin_sz
-          have hvOr : (AC0FregeStep.orR rIn.1.2 1 orPair [] []).isValid (phpCNF m)
-              (ac0FregeRun [] rIn.1.1.steps) = true := by
-            dsimp only [AC0FregeStep.isValid]
-            rw [hor_nox]
-            have hgetIn : ac0FregeGet (ac0FregeRun [] rIn.1.1.steps) rIn.1.2 =
-                some ⟨[], [innerBody]⟩ :=
-              rIn.2.2.1.trans (congrArg (fun f => some (AC0Sequent.mk [] [f])) hin_eq.symm)
-            dsimp only [ac0FregeGet] at hgetIn
-            simp only [orPair, List.length_cons, List.length_nil, show (1 : Nat) < 2 by decide,
-              List.getD_cons_succ, List.getD_cons_zero, hgetIn, decide_true, Bool.and_true]
-          let rOr := rIn.1.1.push (.orR rIn.1.2 1 orPair [] []) hvOr hor_d (Nat.le_trans hor_sz hB_le)
-          refine ⟨rOr.1, ?_, ?_, ?_⟩
-          · obtain ⟨ext1, he1, hs1⟩ := rIn.2.1
-            refine ⟨ext1 ++ [.orR rIn.1.2 1 orPair [] []],
-              (by rw [rOr.2.1, he1, List.append_assoc]), fun s hs => ?_⟩
-            rcases List.mem_append.mp hs with h1 | h2
-            · exact hs1 s h1
-            · rcases List.mem_singleton.mp h2 with rfl; exact hor_sz
-          · rw [hor_eq]; exact rOr.2.2.2
-          · have h1 := rIn.2.2.2
-            simp only [injIn, List.length_map, List.length_range, Nat.mul_one] at h1
-            rw [rOr.2.1, List.length_append, List.length_singleton]; omega
-        · -- Non-ordered pair (¬ i₁ < i₂): derive [] ⇒ [.neg (.const false)] in 2 steps, then orR idx 0.
-          let rA := b₂.push .constFalseL rfl (Nat.zero_le d') (Nat.le_trans hcf_sz hB_le)
-          let rB := rA.1.1.push (.negR rA.1.2 (.const false) [] []) (decide_eq_true rA.2.2.2)
-            (by dsimp only [AC0FregeStep.sequent, AC0Sequent.depth, AC02Formula.depth.maxDepth,
-                  AC02Formula.depth]; omega)
-            (Nat.le_trans hncf_sz hB_le)
-          have hdec : decide (i₁ < i₂) = false := decide_eq_false hlt12
-          have hvOr : (AC0FregeStep.orR rB.1.2 0 orPair [] []).isValid (phpCNF m)
-              (ac0FregeRun [] rB.1.1.steps) = true := by
-            dsimp only [AC0FregeStep.isValid]
-            rw [hor_nox]
-            have hgetB := rB.2.2.2
-            dsimp only [ac0FregeGet, AC0FregeStep.sequent] at hgetB
-            simp only [orPair, hdec, List.length_cons, List.length_nil, show (0 : Nat) < 2 by decide,
-              List.getD_cons_zero, hgetB, decide_true, Bool.and_true]
-          let rOr := rB.1.1.push (.orR rB.1.2 0 orPair [] []) hvOr hor_d (Nat.le_trans hor_sz hB_le)
-          have hstepsOr : rOr.1.1.steps =
-              b₂.steps ++ [.constFalseL, .negR rA.1.2 (.const false) [] [], .orR rB.1.2 0 orPair [] []] :=
-            append_chain_3 rA.2.1 rB.2.1 rOr.2.1
-          refine ⟨rOr.1, ?_, ?_, ?_⟩
-          · refine ⟨[.constFalseL, .negR rA.1.2 (.const false) [] [], .orR rB.1.2 0 orPair [] []],
-              hstepsOr, fun s hs => ?_⟩
-            rcases List.mem_cons.mp hs with rfl | h1
-            · exact hcf_sz
-            · rcases List.mem_cons.mp h1 with rfl | h2
-              · exact hncf_sz
-              · rcases List.mem_singleton.mp h2 with rfl; exact hor_sz
-          · rw [hor_eq]; exact rOr.2.2.2
-          · rw [hstepsOr, List.length_append, List.length_cons, List.length_cons,
-              List.length_cons, List.length_nil]; omega)
-        hmid_d hmid_sz
-      refine ⟨rMid.1, rMid.2.1, by rw [hmid_eq]; exact rMid.2.2.1, ?_⟩
-      have h1 := rMid.2.2.2
-      simp only [injMid, List.length_map, List.length_range] at h1
-      exact h1) hinj_d hinj_sz
-  -- 3. Combine Totality and Injectivity with andR, negate with negL, instantiate bAll with andL, cut with D.
-  let A_tot := pwTranslate ((m + 1) * m) ρm phpTotalitySigmaB0
-  let A_inj := pwTranslate ((m + 1) * m) ρm phpInjectivitySigmaB0
+  let rTot := emitPHPTotality m d maxSz b0 hB_le
+  let rInj := emitPHPInj m d maxSz hm rTot.1.1 hB_le
+  let A_tot := pwTranslate ((m + 1) * m) (phpRhoM m) phpTotalitySigmaB0
+  let A_inj := pwTranslate ((m + 1) * m) (phpRhoM m) phpInjectivitySigmaB0
   let A_and := AC02Formula.andList [A_tot, A_inj]
-  have hAnd_eq :
-      pwTranslate ((m + 1) * m) ρm (.and phpTotalitySigmaB0 phpInjectivitySigmaB0) = A_and := rfl
-  have hAnd_sz : (AC0Sequent.mk [] [A_and]).size ≤ B := by
-    rw [← hAnd_eq]
-    exact (pwTranslate_seq_size_le m (.and phpTotalitySigmaB0 phpInjectivitySigmaB0) ρm hρm_le (by decide)).1
-  have hAnd_d : (AC0Sequent.mk [] [A_and]).depth ≤ d' := by
-    rw [← hAnd_eq]
-    exact (pwTranslate_seq_depth_le ((m + 1) * m) d
-      (.and phpTotalitySigmaB0 phpInjectivitySigmaB0) ρm (by decide)).1
+  have hAnd_eq : pwTranslate ((m + 1) * m) (phpRhoM m) (.and phpTotalitySigmaB0 phpInjectivitySigmaB0) = A_and := rfl
+  have hAnd_sz : (AC0Sequent.mk [] [A_and]).size ≤ phpBound m :=
+    hAnd_eq ▸ php_sz_le m (.and phpTotalitySigmaB0 phpInjectivitySigmaB0) (phpRhoM m) (php_rhom_le m) (by decide)
+  have hAnd_d : (AC0Sequent.mk [] [A_and]).depth ≤ d' :=
+    hAnd_eq ▸ php_d_le m d (.and phpTotalitySigmaB0 phpInjectivitySigmaB0) (phpRhoM m) (by decide)
   have hTot_at_inj : ac0FregeGet (ac0FregeRun [] rInj.1.1.steps) rTot.1.2 = some ⟨[], [A_tot]⟩ := by
-    obtain ⟨extInj, heInj, _⟩ := rInj.2.1
-    rw [heInj]
-    have h := ac0FregeRun_mono_get _ extInj _ _ rTot.2.2.1
-    simpa only [A_tot, htot_eq] using h
-  have hInj_at_inj : ac0FregeGet (ac0FregeRun [] rInj.1.1.steps) rInj.1.2 = some ⟨[], [A_inj]⟩ := by
-    simpa only [A_inj, hinj_eq] using rInj.2.2.1
+    obtain ⟨extInj, heInj, _⟩ := rInj.2.1; rw [heInj]; exact ac0FregeRun_mono_get _ extInj _ _ rTot.2.2.1
   have hvAnd : (AC0FregeStep.andR [rTot.1.2, rInj.1.2] [A_tot, A_inj] [] []).isValid (phpCNF m)
       (ac0FregeRun [] rInj.1.1.steps) = true := by
-    dsimp only [AC0FregeStep.isValid, ac0FregeGet] at hTot_at_inj hInj_at_inj ⊢
+    have hInj_at_inj := rInj.2.2.1
+    dsimp only [AC0FregeStep.isValid, ac0FregeGet, A_tot, A_inj] at hTot_at_inj hInj_at_inj ⊢
     simp only [List.length_cons, List.length_nil, List.all_nil, List.zip_cons_cons,
       List.zip_nil_right, List.all_cons, hTot_at_inj, hInj_at_inj, decide_true, Bool.and_true]
   let rAnd := rInj.1.1.push (.andR [rTot.1.2, rInj.1.2] [A_tot, A_inj] [] [])
     hvAnd hAnd_d (Nat.le_trans hAnd_sz hB_le)
-  have hNegA_sz : (AC0Sequent.mk [.neg A_and] []).size ≤ B := by
-    exact (pwTranslate_seq_size_le m
-      (.neg (.and phpTotalitySigmaB0 phpInjectivitySigmaB0)) ρm hρm_le (by decide)).2
-  have hNegA_d : (AC0Sequent.mk [.neg A_and] []).depth ≤ d' := by
-    exact (pwTranslate_seq_depth_le ((m + 1) * m) d
-      (.neg (.and phpTotalitySigmaB0 phpInjectivitySigmaB0)) ρm (by decide)).2
+  have hNegA_sz : (AC0Sequent.mk [.neg A_and] []).size ≤ phpBound m :=
+    (pwTranslate_seq_size_le m (.neg (.and phpTotalitySigmaB0 phpInjectivitySigmaB0)) (phpRhoM m)
+      (php_rhom_le m) (by decide)).2
+  have hNegA_d : (AC0Sequent.mk [.neg A_and] []).depth ≤ d' :=
+    (pwTranslate_seq_depth_le ((m + 1) * m) d (.neg (.and phpTotalitySigmaB0 phpInjectivitySigmaB0))
+      (phpRhoM m) (by decide)).2
   let rNegA := rAnd.1.1.push (.negL rAnd.1.2 A_and [] [])
     (decide_eq_true rAnd.2.2.2) hNegA_d (Nat.le_trans hNegA_sz hB_le)
   let allFs := (List.range ((m + 1) * m)).map fun k =>
-    pwTranslate ((m + 1) * m) (updateEnv (fun _ => 0) 0 k)
-      (.neg (.and phpTotalitySigmaB0 phpInjectivitySigmaB0))
+    pwTranslate ((m + 1) * m) (updateEnv (fun _ => 0) 0 k) (.neg (.and phpTotalitySigmaB0 phpInjectivitySigmaB0))
   have hall_eq : pwTranslate ((m + 1) * m) (fun _ => 0) phpSigmaB0Form = .andList allFs := by
-    dsimp only [phpSigmaB0Form, pwTranslate, NumTerm.evalLen, singleLen, allFs]
-    simp only [↓reduceIte]
-  have hall_sz : (AC0Sequent.mk [.andList allFs] []).size ≤ B := by
-    rw [← hall_eq]
-    exact (pwTranslate_seq_size_le m phpSigmaB0Form (fun _ => 0) (fun _ => Nat.zero_le _) (Nat.le_refl _)).2
-  have hall_d : (AC0Sequent.mk [.andList allFs] []).depth ≤ d' := by
-    rw [← hall_eq]
-    exact (pwTranslate_seq_depth_le ((m + 1) * m) d phpSigmaB0Form (fun _ => 0) (by decide)).2
+    dsimp only [phpSigmaB0Form, pwTranslate, NumTerm.evalLen, singleLen, allFs]; simp only [↓reduceIte]
+  have hall_sz : (AC0Sequent.mk [.andList allFs] []).size ≤ phpBound m :=
+    hall_eq ▸ (pwTranslate_seq_size_le m phpSigmaB0Form (fun _ => 0) (fun _ => Nat.zero_le _) (Nat.le_refl _)).2
+  have hall_d : (AC0Sequent.mk [.andList allFs] []).depth ≤ d' :=
+    hall_eq ▸ (pwTranslate_seq_depth_le ((m + 1) * m) d phpSigmaB0Form (fun _ => 0) (by decide)).2
   have hvAll : (AC0FregeStep.andL rNegA.1.2 m allFs [] []).isValid (phpCNF m)
       (ac0FregeRun [] rNegA.1.1.steps) = true := by
     dsimp only [AC0FregeStep.isValid]
@@ -829,33 +840,22 @@ def v0_php_derivation_to_phpCNF_refutation (m d : Nat) (hm : 2 ≤ m)
     have hgetm : allFs.getD m (.const false) = .neg A_and := by
       rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hmlen, Option.getD_some]
       dsimp only [allFs]; simp only [List.getElem_map, List.getElem_range]; rfl
-    have hneg := rNegA.2.2.2
-    dsimp only [ac0FregeGet, AC0FregeStep.sequent] at hneg
-    rw [hnox, hgetm, hneg]
-    simp only [decide_eq_true hmlen, decide_true, Bool.and_true]
+    have hneg := rNegA.2.2.2; dsimp only [ac0FregeGet, AC0FregeStep.sequent] at hneg
+    rw [hnox, hgetm, hneg]; simp only [decide_eq_true hmlen, decide_true, Bool.and_true]
   let rAll := rNegA.1.1.push (.andL rNegA.1.2 m allFs [] []) hvAll hall_d (Nat.le_trans hall_sz hB_le)
   have hD_at_all : ac0FregeGet (ac0FregeRun [] rAll.1.1.steps) (D.steps.length - 1) =
       some ⟨[], [.andList allFs]⟩ := by
-    obtain ⟨extTot, heTot, _⟩ := rTot.2.1
-    obtain ⟨extInj, heInj, _⟩ := rInj.2.1
-    have hpre : ∃ ext, rAll.1.1.steps = b0.steps ++ ext :=
-      ⟨extTot ++ extInj ++
-        [.andR [rTot.1.2, rInj.1.2] [A_tot, A_inj] [] [],
-         .negL rAnd.1.2 A_and [] [],
-         .andL rNegA.1.2 m allFs [] []],
-        append_chain_5 heTot heInj rAnd.2.1 rNegA.2.1 rAll.2.1⟩
-    obtain ⟨ext, he⟩ := hpre
-    rw [he]
-    exact (ac0FregeRun_mono_get _ ext _ _ hD_last).trans
+    obtain ⟨extTot, heTot, _⟩ := rTot.2.1; obtain ⟨extInj, heInj, _⟩ := rInj.2.1
+    rw [append_chain_5 heTot heInj rAnd.2.1 rNegA.2.1 rAll.2.1]
+    exact (ac0FregeRun_mono_get _ _ _ _ hD_last).trans
       (congrArg (fun f => some (AC0Sequent.mk [] [f])) hall_eq)
   have hvCut : (AC0FregeStep.cut (D.steps.length - 1) rAll.1.2 (.andList allFs) [] []).isValid
       (phpCNF m) (ac0FregeRun [] rAll.1.1.steps) = true := by
     have hall_get := rAll.2.2.2
     dsimp only [AC0FregeStep.isValid, ac0FregeGet, AC0FregeStep.sequent] at hD_at_all hall_get ⊢
-    rw [hD_at_all, hall_get]
-    simp only [decide_true, Bool.and_true]
-  have hempty_sz : (AC0Sequent.mk ([] : List (AC02Formula ((m + 1) * m))) []).size ≤ B := by
-    dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, B]; omega
+    rw [hD_at_all, hall_get]; simp only [decide_true, Bool.and_true]
+  have hempty_sz : (AC0Sequent.mk ([] : List (AC02Formula ((m + 1) * m))) []).size ≤ phpBound m := by
+    dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, phpBound]; omega
   let rCut := rAll.1.1.push (.cut (D.steps.length - 1) rAll.1.2 (.andList allFs) [] [])
     hvCut (Nat.zero_le d') (Nat.le_trans hempty_sz hB_le)
   have hne : rCut.1.1.steps ≠ [] := by
@@ -868,68 +868,10 @@ def v0_php_derivation_to_phpCNF_refutation (m d : Nat) (hm : 2 ≤ m)
   refine ⟨R, ?_⟩
   obtain ⟨extTot, heTot, hsTot⟩ := rTot.2.1
   obtain ⟨extInj, heInj, hsInj⟩ := rInj.2.1
-  let extAll : List (AC0FregeStep ((m + 1) * m)) :=
-    extTot ++ extInj ++
-      [.andR [rTot.1.2, rInj.1.2] [A_tot, A_inj] [] [],
-       .negL rAnd.1.2 A_and [] [],
-       .andL rNegA.1.2 m allFs [] [],
-       .cut (D.steps.length - 1) rAll.1.2 (.andList allFs) [] []]
-  have hsteps_eq : R.steps = D.steps ++ extAll :=
-    append_chain_6 heTot heInj rAnd.2.1 rNegA.2.1 rAll.2.1 rCut.2.1
-  have hext_sz : ∀ s ∈ extAll, s.sequent.size ≤ B := by
-    intro s hs
-    dsimp only [extAll] at hs
-    simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hs
-    rcases hs with ((h1 | h4) | h5 | h6 | h7 | h8)
-    · exact hsTot s h1
-    · exact hsInj s h4
-    · subst h5; exact hAnd_sz
-    · subst h6; exact hNegA_sz
-    · subst h7; exact hall_sz
-    · subst h8; exact hempty_sz
-  have hext_len : extAll.length ≤ (m + 2) ^ 4 := by
-    have h1 := rTot.2.2.2
-    have h2 := rInj.2.2.2
-    simp only [totList, injOuter, List.length_map, List.length_range, Nat.mul_one] at h1 h2
-    have hlenTot : extTot.length ≤ m + 2 := by
-      rw [heTot, List.length_append] at h1; omega
-    have hlenInj : extInj.length ≤ (m + 1) * ((m + 1) * (m + 2) + 1) + 1 := by
-      rw [heInj, List.length_append] at h2; omega
-    have htot_ext : extAll.length = extTot.length + extInj.length + 4 := by
-      dsimp only [extAll]; simp only [List.length_append, List.length_cons, List.length_nil]
-    have hpoly4 : (m + 2) + ((m + 1) * ((m + 1) * (m + 2) + 1) + 1) + 6 ≤ (m + 2) ^ 4 := by
-      have h4 : (m + 2) ^ 4 = (m + 2) * (m + 2) * (m + 2) * (m + 2) := by
-        rw [show (4 : Nat) = 3 + 1 from rfl, Nat.pow_succ, show (3 : Nat) = 2 + 1 from rfl,
-          Nat.pow_succ, Nat.pow_two]
-      have hstep1 : (m + 1) * (m + 2) + 1 ≤ (m + 2) * (m + 2) := by
-        have : (m + 1) * (m + 2) + (m + 2) = (m + 2) * (m + 2) := by rw [← Nat.succ_mul]
-        omega
-      have hstep2 : (m + 1) * ((m + 1) * (m + 2) + 1) ≤ (m + 1) * ((m + 2) * (m + 2)) :=
-        Nat.mul_le_mul_left (m + 1) hstep1
-      have hstep3 : (m + 1) * ((m + 2) * (m + 2)) + (m + 2) * (m + 2) =
-          (m + 2) * ((m + 2) * (m + 2)) := by rw [← Nat.succ_mul]
-      have hstep4 : (m + 2) + 1 + 6 ≤ (m + 2) * (m + 2) := by
-        have : 4 * (m + 2) ≤ (m + 2) * (m + 2) := Nat.mul_le_mul_right (m + 2) (by omega)
-        omega
-      have hstep5 : (m + 2) * ((m + 2) * (m + 2)) ≤ (m + 2) * (m + 2) * (m + 2) * (m + 2) := by
-        rw [Nat.mul_assoc, Nat.mul_assoc]
-        calc (m + 2) * ((m + 2) * (m + 2))
-            = 1 * ((m + 2) * ((m + 2) * (m + 2))) := (Nat.one_mul _).symm
-          _ ≤ (m + 2) * ((m + 2) * ((m + 2) * (m + 2))) := Nat.mul_le_mul_right _ (by omega)
-      rw [h4]; omega
-    omega
-  dsimp only [AC0FregeDerivation.symbolSize]
-  rw [hsteps_eq, ac0FregeRun_append, ac0FregeRun_eq_append_map, List.foldl_append,
-    foldl_sum_seqSize_add_lb]
-  have hmap_sz : (extAll.map AC0FregeStep.sequent).foldl (fun acc S => acc + S.size) 0 ≤
-      extAll.length * B := by
-    have h := foldl_sum_seqSize_le_mul (extAll.map AC0FregeStep.sequent) B fun S hS => by
-      obtain ⟨s, hs, rfl⟩ := List.mem_map.mp hS; exact hext_sz s hs
-    rwa [List.length_map] at h
-  have hmul_le : extAll.length * B ≤ (m + 2) ^ 4 * B := Nat.mul_le_mul_right B hext_len
-  have htot_le := Nat.le_trans hmap_sz hmul_le
-  dsimp only [B] at htot_le
-  omega
+  have h1 := rTot.2.2.2; rw [heTot, List.length_append] at h1
+  have h2 := rInj.2.2.2; rw [heInj, List.length_append] at h2
+  exact php_refutation_size_le hm (append_chain_6 heTot heInj rAnd.2.1 rNegA.2.1 rAll.2.1 rCut.2.1) hsTot hsInj
+    hAnd_sz hNegA_sz hall_sz hempty_sz (by omega) (by omega)
 
 /-- **Theorem 3 (Ajtai 1988 Unconditional Independence `V⁰ ⊬ PHP`):**
 The closed two-sorted `Σ^B_0` sentence `phpSigmaB0Form` expressing the relational Pigeonhole
@@ -950,19 +892,15 @@ theorem v0_cannot_prove_php : IsEmpty (V0Proof [] [phpSigmaB0Form]) := by
     dsimp only [N]
     rw [Nat.pow_two, Nat.add_mul, Nat.mul_add, Nat.add_mul, Nat.one_mul]
     omega
-  have hN_pow : (N + 2) ^ k' ≤ (m + 2) ^ (2 * k') := by
-    calc (N + 2) ^ k' ≤ ((m + 2) ^ 2) ^ k' := Nat.pow_le_pow_left hN2_le k'
-      _ = (m + 2) ^ (2 * k') := by rw [← Nat.pow_mul]
+  have hN_pow : (N + 2) ^ k' ≤ (m + 2) ^ (2 * k') :=
+    (Nat.pow_mul (m + 2) 2 k').symm ▸ Nat.pow_le_pow_left hN2_le k'
   have hD_le : D.symbolSize ≤ (N + 2) ^ k' :=
     Nat.le_trans hDsz (Nat.pow_le_pow_right (by omega) (Nat.le_max_left _ _))
   have hbr_le : (m + 2) ^ 4 * ((N + 2) ^ phpSigmaB0Form.sizeExp + 10) ≤ 2 * (N + 2) ^ k' := by
     have hm_le_N : m + 2 ≤ N + 2 := by
       dsimp only [N]; have : 2 * m ≤ (m + 1) * m := Nat.mul_le_mul_right m (by omega); omega
     have h4 : (m + 2) ^ 4 ≤ (N + 2) ^ 4 := Nat.pow_le_pow_left hm_le_N 4
-    have h10 : 10 ≤ (N + 2) ^ 2 := by
-      have : 4 ≤ N + 2 := by omega
-      calc 10 ≤ 4 ^ 2 := by decide
-        _ ≤ (N + 2) ^ 2 := Nat.pow_le_pow_left this 2
+    have h10 : 10 ≤ (N + 2) ^ 2 := Nat.le_trans (by decide : 10 ≤ 4 ^ 2) (Nat.pow_le_pow_left (by omega) 2)
     have hpos_e : 1 ≤ (N + 2) ^ phpSigmaB0Form.sizeExp := Nat.pow_pos (by omega)
     have hsum : (N + 2) ^ phpSigmaB0Form.sizeExp + 10 ≤ 2 * (N + 2) ^ (phpSigmaB0Form.sizeExp + 2) := by
       have hle2 : (N + 2) ^ phpSigmaB0Form.sizeExp ≤ (N + 2) ^ (phpSigmaB0Form.sizeExp + 2) :=
@@ -971,12 +909,9 @@ theorem v0_cannot_prove_php : IsEmpty (V0Proof [] [phpSigmaB0Form]) := by
         Nat.le_trans h10 (Nat.pow_le_pow_right (by omega) (by omega))
       omega
     have hexp : 4 + (phpSigmaB0Form.sizeExp + 2) ≤ k' := by dsimp only [k']; omega
-    calc (m + 2) ^ 4 * ((N + 2) ^ phpSigmaB0Form.sizeExp + 10)
-        ≤ (N + 2) ^ 4 * (2 * (N + 2) ^ (phpSigmaB0Form.sizeExp + 2)) :=
-            Nat.mul_le_mul h4 hsum
-      _ = 2 * ((N + 2) ^ 4 * (N + 2) ^ (phpSigmaB0Form.sizeExp + 2)) := Nat.mul_left_comm _ _ _
-      _ = 2 * (N + 2) ^ (4 + (phpSigmaB0Form.sizeExp + 2)) := by rw [← Nat.pow_add]
-      _ ≤ 2 * (N + 2) ^ k' := Nat.mul_le_mul_left 2 (Nat.pow_le_pow_right (by omega) hexp)
+    have hmul := Nat.mul_le_mul h4 hsum
+    rw [Nat.mul_left_comm, ← Nat.pow_add] at hmul
+    exact Nat.le_trans hmul (Nat.mul_le_mul_left 2 (Nat.pow_le_pow_right (by omega) hexp))
   have hR_le : Rsub.1.symbolSize ≤ 4 * (m + 2) ^ (2 * k') := by
     have h1 := Rsub.2
     change Rsub.1.symbolSize ≤ D.symbolSize + (m + 2) ^ 4 * ((N + 2) ^ phpSigmaB0Form.sizeExp + 10) at h1
