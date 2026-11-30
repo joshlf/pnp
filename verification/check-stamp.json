@@ -1,5 +1,5 @@
 {
-  "verified_at_utc": "2026-11-30T00:27:17.337080+00:00",
+  "verified_at_utc": "2026-11-30T00:48:30.600658+00:00",
   "command": "./scripts/check.sh",
   "proof_inputs_sha256": {
     "PNP.lean": "aeffdcc8a5d1aa5437687f72606e505bfc6fcf6992045b2766ae43350d880cef",
