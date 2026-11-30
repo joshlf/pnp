@@ -1,7 +1,7 @@
 # Artifact Correspondence Map — Higher Bounded Arithmetic, Approximate Counting, and Syntactic TFNP in Lean 4
 
-- **Audited Public Snapshot:** `https://github.com/joshlf/pnp-public` commit `1ce62c9` (Lean `v4.34.0`)
-- **Audit Summary (`Lean.collectAxioms`, `Lean.isNoncomputable`):** `19` modules, `43,552` LoC, `8,226` declarations (`5,656` exported, `2,042` `#[]` zero-axiom), `7,350` choice-free (`89.4%`), `8,225/8,226` computable (`99.99%`), `1` `noncomputable` (`PNP.APC2HigherApproxCounting.amAcceptCoins`), `0` `sorry`, `0` custom axioms.
+- **Audited Public Snapshot:** `https://github.com/joshlf/pnp-public` commit `a370260` (Lean `v4.34.0`)
+- **Audit Summary (`Lean.collectAxioms`, `Lean.isNoncomputable`):** `24` modules, `51,899` LoC, `9,529` declarations (`6,036` exported, `2,321` `#[]` zero-axiom), `8,497` choice-free (`89.2%`), `9,528/9,529` computable (`99.99%`), `1` `noncomputable` (`PNP.APC2HigherApproxCounting.amAcceptCoins`), `0` `sorry`, `0` custom axioms.
 
 ## 1. Colored `PLS` (`CPLS`) and $T^2_2$ Witnessing (`6` Modules — `17,550` LoC, `2,095` Decls, `100.0%` Comp)
 
@@ -25,16 +25,16 @@
 | Black-box query lower bounds & $T^1_2(\alpha) \subsetneq T^2_2(\alpha)$ | `pls_cannot_reduce_cpls_blackbox`, `t12_cannot_prove_relativized_cpls`, `fp_cannot_reduce_pls_blackbox` | [`RelativizedT12VsT22Separation.lean`](../../PNP/RelativizedT12VsT22Separation.lean#L2030) (`#L2030`, `#L2158`, `#L2472`) | `#[propext, Classical.choice, Quot.sound]` |
 | Relativized chains & conditional collapse | `relativized_tfnp_fp_pls_cpls_strict_chain`, `t12Alpha_strictly_below_t22Alpha`, `t12_eq_t22_sigma1b_implies_cpls_in_pls`, `five_level_relativized_ba_strict_chain` | [`RelativizedT12VsT22Separation.lean`](../../PNP/RelativizedT12VsT22Separation.lean#L2668) (`#L2668`, `#L2689`, `#L2701`, `#L2721`) | `#[propext, Classical.choice, Quot.sound]` |
 
-## 3. Weak-Pigeonhole `TFNP` Lattice & `APC₁` Witnessing (`3` Modules — `6,104` LoC, `1,548` Decls, `100.0%` Comp)
+## 3. Weak-Pigeonhole `TFNP` Lattice & `APC₁` Witnessing (`3` Modules — `6,095` LoC, `1,348` Decls, `100.0%` Comp)
 
 | Paper Claim | Lean 4 Declaration | Module & Line | Axioms |
 | :--- | :--- | :--- | :--- |
 | `sWPHP`, `LossyCode`, `dWPHP` (choice-free) | `PV1SWPHPInstance`, `PV1LossyCodeInstance`, `PV1DWPHPInstance`, `dwphpInstance_provable_in_apc1` | [`WeakPigeonholeTFNPSubclasses.lean`](../../PNP/WeakPigeonholeTFNPSubclasses.lean#L110) (`#L110`, `#L233`, `#L962`, `#L1050`) | `#[propext]` for `dwphpInstance_provable_in_apc1` |
 | Erdős–Szekeres `RamseyTFNP` & `PPLS` upper lattice | `ramsey_erdos_szekeres_total`, `PV1RamseyInstance`, `PV1PPLSInstance`, `weak_pigeonhole_tfnp_lattice_synthesis` | [`WeakPigeonholeTFNPSubclasses.lean`](../../PNP/WeakPigeonholeTFNPSubclasses.lean#L1211) (`#L1211`, `#L1227`, `#L1639`, `#L1798`) | `#[propext, Classical.choice, Quot.sound]` |
 | `APC₁` adaptive `dWPHP` witnessing | `DWPHPQueryTree`, `APC1WitnessProof`, `apc1_sigma1b_witnessed_by_dwphp` | [`APC1WitnessingCore.lean`](../../PNP/APC1WitnessingCore.lean#L255) (`#L255`, `#L583`, `#L1961`) | `#[propext, Classical.choice, Quot.sound]` |
-| $T^1_2 + \mathrm{WPHP} \equiv \mathrm{PPLS}$ & query LB | `t12_plus_wphp_iff_ppls`, `DetQueryTree`, `dwphp_deterministic_query_lower_bound`, `apc1_witnessing_and_ppls_synthesis` | [`APC1WitnessingAndPPLS.lean`](../../PNP/APC1WitnessingAndPPLS.lean#L2046) (`#L2046`, `#L2098`, `#L2155`, `#L2181`) | `#[propext, Classical.choice, Quot.sound]` |
+| $T^1_2 + \mathrm{WPHP} \equiv \mathrm{PPLS}$ & query LB | `t12_plus_wphp_iff_ppls`, `DetQueryTree`, `dwphp_deterministic_query_lower_bound`, `apc1_witnessing_and_ppls_synthesis` | [`APC1WitnessingAndPPLS.lean`](../../PNP/APC1WitnessingAndPPLS.lean#L2037) (`#L2037`, `#L2089`, `#L2146`, `#L2172`) | `#[propext, Classical.choice, Quot.sound]` |
 
-## 4. `APC₂`, Stockmeyer `#NP`, & `APC₁(α) ⊊ APC₂(α)` (`5` Modules — `8,379` LoC, `2,350` Decls, `1` NC Def)
+## 4. `APC₂`, Stockmeyer `#NP`, & `APC₁(α) ⊊ APC₂(α)` (`5` Modules — `8,379` LoC, `2,349` Decls, `1` NC Def)
 
 | Paper Claim | Lean 4 Declaration | Module & Line | Axioms / Comp |
 | :--- | :--- | :--- | :--- |
@@ -52,3 +52,13 @@
 | `PV₁`, `PV₁ + tt`, and succinct `APC₁` lower bounds | `pv1_proves_depth2_parity_lb`, `pv1_tt_proves_ac0_parity_lb`, `pv1_tt_proves_monotone_clique_lb`, `apc1_succinct_proves_ac0_parity_lb`, `apc1_succinct_proves_monotone_lb`, `muller_pich_provable_lb_core_synthesis` | [`MullerPichProvableLBCore.lean`](../../PNP/MullerPichProvableLBCore.lean#L677) (`#L677`, `#L1061`, `#L1707`, `#L2143`, `#L2195`, `#L2245`) | `apc1_succinct_proves_ac0_parity_lb`: `#[propext, Quot.sound]` (choice-free); others: `#[propext, Classical.choice, Quot.sound]` |
 | Refuter extraction & unconditional PRF separation | `apc1_extracts_ac0_parity_refuter`, `apc1_extracts_monotone_clique_refuter`, `no_ac0_prf_unconditional`, `no_monotone_prf_unconditional` | [`MullerPichBoundedArithPhaseTransition.lean`](../../PNP/MullerPichBoundedArithPhaseTransition.lean#L76) (`#L76`, `#L112`, `#L149`, `#L358`) | `no_ac0_prf_unconditional`: `#[propext, Quot.sound]` (choice-free); others: `#[propext, Classical.choice, Quot.sound]` |
 | Bounded-arithmetic & `tt` phase transitions | `muller_pich_bounded_arithmetic_phase_transition`, `muller_pich_tt_proof_complexity_phase_transition`, `muller_pich_grand_synthesis` | [`MullerPichBoundedArithPhaseTransition.lean`](../../PNP/MullerPichBoundedArithPhaseTransition.lean#L433) (`#L433`, `#L513`, `#L564`) | `#[propext, Classical.choice, Quot.sound]` |
+
+## 6. Propositional Ramsey Proof Complexity & `RAMSEY ⊈ PLS` (`5` Modules — `8,356` LoC, `1,504` Decls, `100.0%` Comp)
+
+| Paper Claim | Lean 4 Declaration | Module & Line | Axioms |
+| :--- | :--- | :--- | :--- |
+| Propositional Ramsey CNFs, Ramsey numbers, scaling | `ramseyCNF`, `diagRamseyCNF`, `diagRamseyCNF_quasipoly_regime_bounds`, `ramseyNumber`, `diagRamseyNumber`, `diagRamseyNumber_bounds` | [`PropositionalRamseyCore.lean`](../../PNP/PropositionalRamseyCore.lean#L442) (`#L442`, `#L446`, `#L639`, `#L1475`, `#L1483`, `#L1570`) | `#[propext, Quot.sound]` / `#[propext, Classical.choice, Quot.sound]` |
+| Lexicographic product & depth-2 `TC⁰`-Frege / Frege UBs | `lexProd_ramsey_free`, `lexProd_diagRamsey_sat`, `tc0Frege_proves_ramsey`, `frege_proves_ramsey`, `tc0Frege_proves_diagRamsey_poly`, `frege_proves_diagRamsey_poly` | [`RamseyFregeUpperBounds.lean`](../../PNP/RamseyFregeUpperBounds.lean#L390) (`#L390`, `#L417`, `#L1944`, `#L2015`, `#L2053`, `#L2137`) | `#[propext, Classical.choice, Quot.sound]` |
+| Pudlák `WPHP` pullbacks & `DAGRes` / `AC⁰`-Frege LBs | `ac0Frege_ramsey_to_weakPhp`, `dagRes_ramsey_to_ac0Frege_php`, `ac0Frege_diagRamsey_exp_lb`, `dagRes_diagRamsey_pudlak_lb`, `ac0Frege_diagRamsey_superpoly_in_cnfSize`, `dagRes_diagRamsey_superpoly_in_cnfSize`, `ramsey_resolution_vs_frege_separation` | [`RamseyResolutionAndFregeBounds.lean`](../../PNP/RamseyResolutionAndFregeBounds.lean#L2439) (`#L2439`, `#L2513`, `#L2577`, `#L2629`, `#L2740`, `#L2800`, `#L2863`) | `#[propext, Classical.choice, Quot.sound]` |
+| Succinct `RAMSEY`, syntactic `PV₁` pullback, `BA` landscape | `SuccinctRamseyInstance`, `succinctRamsey_total`, `pv1WPHPPullbackRamsey`, `pv1_ramsey_extracts_wphp_collision`, `ramsey_bounded_arith_landscape` | [`RamseyBoundedArithAndTFNP.lean`](../../PNP/RamseyBoundedArithAndTFNP.lean#L101) (`#L101`, `#L380`, `#L559`, `#L578`, `#L777`) | `pv1_ramsey_extracts_wphp_collision`: `#[propext, Quot.sound]`; others: `#[propext, Classical.choice, Quot.sound]` |
+| Unconditional black-box `RAMSEY ⊈ PLS` & master atlas | `queryRamsey_decision_tree_exp_lb`, `queryRamsey_not_reducible_to_pls`, `ramsey_proof_complexity_and_tfnp_atlas` | [`RamseyBoundedArithAndTFNP.lean`](../../PNP/RamseyBoundedArithAndTFNP.lean#L1134) (`#L1134`, `#L1297`), [`RamseyProofComplexityAtlas.lean`](../../PNP/RamseyProofComplexityAtlas.lean#L319) (`#L319`) | `#[propext, Classical.choice, Quot.sound]` |
