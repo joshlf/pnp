@@ -166,6 +166,7 @@ PNP.BinaryUnionDecider
 PNP.BinaryUnionRelocation
 PNP.BinaryUnpairDriver
 PNP.BitLengthTFNPBridge
+PNP.BitPigeonholeCPLowerBound
 PNP.BlackboardProofSpaceCore
 PNP.BlackboardSpaceSimulations
 PNP.BonetPitassiRazCRTModExp
@@ -307,6 +308,7 @@ PNP.ExternalParserBounds
 PNP.ExternalParserCases
 PNP.ExternalRotationCopyNodes
 PNP.ExtractorNumeral
+PNP.FHL16SeparationAndKSemCP
 PNP.FPHPROABPIPSUpperBound
 PNP.FiniteAutomata
 PNP.FiniteComprehension
@@ -395,6 +397,7 @@ PNP.MonotoneAlgebraicCore
 PNP.MonotoneKWAndRazborovBarrier
 PNP.MonotoneNCHierarchyCore
 PNP.MonotoneNCHierarchySeparations
+PNP.MonotoneUnsatCertificateCore
 PNP.MovingPacketActions
 PNP.MovingPacketBlocks
 PNP.MovingPacketCalls
@@ -472,6 +475,7 @@ PNP.OracleTapePrimitive
 PNP.OracleTrigger
 PNP.OrderingPrincipleSeparation
 PNP.PCRShadowLocalityAndMatching
+PNP.PKFregeToFregeCompiler
 PNP.PRSimulatesInER
 PNP.PRWithoutNewVarsEquiv
 PNP.PV1BoundedArithmetic
@@ -585,6 +589,8 @@ PNP.SelectedDispatchCandidate
 PNP.SelectedListDecoder
 PNP.SelectorCost
 PNP.SelfReduciblePSPACE
+PNP.SemanticVsSyntacticCPSeparation
+PNP.SemanticVsSyntacticCuttingPlanes
 PNP.SeqCPLSCombinators
 PNP.SeqCPLSPi1AndInd
 PNP.SeqCPLSQuantifiers
@@ -631,6 +637,7 @@ PNP.TreeRefAndBlockDegreeLB
 PNP.TreeRefFormulaAndSatUB
 PNP.TreeResXorAndAtlas
 PNP.UltimateKarpLiptonOM
+PNP.UnaryVsBinaryPigeonholeDichotomy
 PNP.UnextractableInvariants
 PNP.UniformEPrMANearMaxBounds
 PNP.UniformEPrMANearMaxCheck

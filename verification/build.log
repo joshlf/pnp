@@ -1,5 +1,6 @@
-✔ [3629/3632] Built PNP.RestrictedVsGeneralIPSSeparations (20s)
-✔ [3630/3632] Built PNP (4.2s)
-ℹ [3631/3632] Built PNP.AxiomAudit (156s)
-info: PNP/AxiomAudit.lean:668:0: AXIOM_AUDIT_OK declarations=257214 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (3632 jobs).
+✔ [3635/3639] Built PNP.UnaryVsBinaryPigeonholeDichotomy (20s)
+✔ [3636/3639] Built PNP.FHL16SeparationAndKSemCP (37s)
+✔ [3637/3639] Built PNP (3.8s)
+ℹ [3638/3639] Built PNP.AxiomAudit (147s)
+info: PNP/AxiomAudit.lean:675:0: AXIOM_AUDIT_OK declarations=261217 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (3639 jobs).

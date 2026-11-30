@@ -167,6 +167,7 @@ import PNP.BinaryUnionDecider
 import PNP.BinaryUnionRelocation
 import PNP.BinaryUnpairDriver
 import PNP.BitLengthTFNPBridge
+import PNP.BitPigeonholeCPLowerBound
 import PNP.BlackboardProofSpaceCore
 import PNP.BlackboardSpaceSimulations
 import PNP.BonetPitassiRazCRTModExp
@@ -308,6 +309,7 @@ import PNP.ExternalParserBounds
 import PNP.ExternalParserCases
 import PNP.ExternalRotationCopyNodes
 import PNP.ExtractorNumeral
+import PNP.FHL16SeparationAndKSemCP
 import PNP.FPHPROABPIPSUpperBound
 import PNP.FiniteAutomata
 import PNP.FiniteComprehension
@@ -396,6 +398,7 @@ import PNP.MonotoneAlgebraicCore
 import PNP.MonotoneKWAndRazborovBarrier
 import PNP.MonotoneNCHierarchyCore
 import PNP.MonotoneNCHierarchySeparations
+import PNP.MonotoneUnsatCertificateCore
 import PNP.MovingPacketActions
 import PNP.MovingPacketBlocks
 import PNP.MovingPacketCalls
@@ -473,6 +476,7 @@ import PNP.OracleTapePrimitive
 import PNP.OracleTrigger
 import PNP.OrderingPrincipleSeparation
 import PNP.PCRShadowLocalityAndMatching
+import PNP.PKFregeToFregeCompiler
 import PNP.PRSimulatesInER
 import PNP.PRWithoutNewVarsEquiv
 import PNP.PV1BoundedArithmetic
@@ -586,6 +590,8 @@ import PNP.SelectedDispatchCandidate
 import PNP.SelectedListDecoder
 import PNP.SelectorCost
 import PNP.SelfReduciblePSPACE
+import PNP.SemanticVsSyntacticCPSeparation
+import PNP.SemanticVsSyntacticCuttingPlanes
 import PNP.SeqCPLSCombinators
 import PNP.SeqCPLSPi1AndInd
 import PNP.SeqCPLSQuantifiers
@@ -632,6 +638,7 @@ import PNP.TreeRefAndBlockDegreeLB
 import PNP.TreeRefFormulaAndSatUB
 import PNP.TreeResXorAndAtlas
 import PNP.UltimateKarpLiptonOM
+import PNP.UnaryVsBinaryPigeonholeDichotomy
 import PNP.UnextractableInvariants
 import PNP.UniformEPrMANearMaxBounds
 import PNP.UniformEPrMANearMaxCheck
