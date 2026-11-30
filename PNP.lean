@@ -214,6 +214,8 @@ import PNP.ChvatalGomoryRankCore
 import PNP.CircuitClosureCollapse
 import PNP.CircuitClosureOracle
 import PNP.ClassicalEmbedding
+import PNP.ClassicalFregeAndBussTranslation
+import PNP.ClassicalFregeCore
 import PNP.ClockedAlternationCookLevin
 import PNP.ClockedAlternationCookLevinCompiler
 import PNP.ClockedAlternationCore
@@ -254,6 +256,7 @@ import PNP.DAGResolutionWordCore
 import PNP.DecoderResources
 import PNP.Depth3TC0AndPRFFrontier
 import PNP.DiagonalReduction
+import PNP.DisjunctionFreeMonotoneInterpolation
 import PNP.DispatchClassifierPorts
 import PNP.DispatchCost
 import PNP.DispatchCostBounds
@@ -336,6 +339,7 @@ import PNP.IdealProofSystemAndValiant
 import PNP.IdealProofSystemCore
 import PNP.IdealProofSystemSimulations
 import PNP.ImpagliazzoHardcoreCore
+import PNP.ImplicationalNaturalDeductionCore
 import PNP.Incompleteness
 import PNP.IndexedBoolReader
 import PNP.IndexedBoolReaderBounds
@@ -352,6 +356,9 @@ import PNP.IndexedBoolReaderPhysical
 import PNP.IndexedBoolReaderPosition
 import PNP.IndexedBoolReaderRestore
 import PNP.IndexedBoolReaderRestoreConfinement
+import PNP.IntuitionisticFregeAndExtCore
+import PNP.IntuitionisticFregeLowerBounds
+import PNP.IntuitionisticVsClassicalFregeSeparation
 import PNP.JerrumSnirMonotoneSeparations
 import PNP.KPTStudentTeacherAndT12PLS
 import PNP.KPTStudentTeacherCore

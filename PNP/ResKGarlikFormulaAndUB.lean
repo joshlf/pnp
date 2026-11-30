@@ -88,7 +88,7 @@ def garlikCopyCount (n m w k : Nat) : Nat :=
 /-- `garlikCopyCount` is always strictly positive (`≥ 8`). -/
 theorem garlikCopyCount_pos (n m w k : Nat) : 0 < garlikCopyCount n m w k := by
   dsimp only [garlikCopyCount]
-  exact Nat.mul_pos (Nat.mul_pos (by decide : 0 < 8) (Nat.succ_pos _)) (Nat.succ_pos _)
+  exact Nat.mul_pos (Nat.mul_pos (Nat.succ_pos _) (Nat.succ_pos _)) (Nat.succ_pos _)
 
 /-- Total number of propositional variables in `multiCopyRefCNF F r B k`. -/
 def multiCopyVarCount (n m r B k : Nat) : Nat :=
@@ -107,6 +107,10 @@ private theorem mul_add_lt_mul {i A j B : Nat} (hi : i < A) (hj : j < B) :
 private theorem ite_pos_eq {α : Type} {P : Prop} [Decidable P] (h : P) (a b : α) :
     (if P then a else b) = a :=
   ite_eq_left_iff.mpr fun hn => absurd h hn
+
+private theorem sq_le_cube (x : Nat) : x * x ≤ (x + 1) ^ 3 := by
+  rw [Nat.pow_succ, Nat.pow_two]
+  exact Nat.le_trans (Nat.mul_le_mul (Nat.le_succ x) (Nat.le_succ x)) (Nat.le_mul_of_pos_right _ (Nat.succ_pos x))
 
 private theorem ite_neg_eq {α : Type} {P : Prop} [Decidable P] (h : ¬ P) (a b : α) :
     (if P then a else b) = b :=
@@ -165,7 +169,7 @@ def decodeMCSym {n m r B k : Nat} (v : Fin (multiCopyVarCount n m r B k)) : MCSy
     have huc : uc < r * B := (Nat.div_lt_iff_lt_mul (Nat.succ_pos k)).mpr hrem
     have hB : 0 < B := by
       rcases Nat.eq_zero_or_pos B with rfl | hp
-      · simp at huc
+      · rw [Nat.mul_zero] at huc; exact absurd huc (Nat.not_lt_zero _)
       · exact hp
     .pShare ⟨uc / B, (Nat.div_lt_iff_lt_mul hB).mpr huc⟩
       ⟨uc % B, Nat.mod_lt _ hB⟩
@@ -174,14 +178,12 @@ def decodeMCSym {n m r B k : Nat} (v : Fin (multiCopyVarCount n m r B k)) : MCSy
     let rem := v.val - (B * M_ref + r * B * (k + 1))
     have hrem : rem < r * B * (k + 1) := by
       have hv : v.val < B * M_ref + 2 * (r * B * (k + 1)) := v.isLt
-      rw [Nat.two_mul] at hv
-      dsimp only [rem]
-      omega
+      rw [Nat.two_mul] at hv; dsimp only [rem]; omega
     let uc := rem / (k + 1)
     have huc : uc < r * B := (Nat.div_lt_iff_lt_mul (Nat.succ_pos k)).mpr hrem
     have hB : 0 < B := by
       rcases Nat.eq_zero_or_pos B with rfl | hp
-      · simp at huc
+      · rw [Nat.mul_zero] at huc; exact absurd huc (Nat.not_lt_zero _)
       · exact hp
     .cpShare ⟨uc / B, (Nat.div_lt_iff_lt_mul hB).mpr huc⟩
       ⟨uc % B, Nat.mod_lt _ hB⟩
@@ -322,14 +324,16 @@ def mcCPList (n m r B k : Nat) (u : Fin r) (c : Fin B) :
 /-- `mcPList` has length `k + 1` and duplicate-free elements. -/
 theorem mcPList_spec (n m r B k : Nat) (u : Fin r) (c : Fin B) :
     (mcPList n m r B k u c).length = k + 1 ∧ (mcPList n m r B k u c).Nodup := by
-  refine ⟨by simp [mcPList], (List.nodup_finRange (k + 1)).map fun q₁ q₂ h => ?_⟩
+  refine ⟨by simp only [mcPList, List.length_map, List.length_finRange],
+    (List.nodup_finRange (k + 1)).map fun q₁ q₂ h => ?_⟩
   have hinj := encodeMCSym_inj (a := .pShare u c q₁) (b := .pShare u c q₂) h
   injection hinj
 
 /-- `mcCPList` has length `k + 1` and duplicate-free elements. -/
 theorem mcCPList_spec (n m r B k : Nat) (u : Fin r) (c : Fin B) :
     (mcCPList n m r B k u c).length = k + 1 ∧ (mcCPList n m r B k u c).Nodup := by
-  refine ⟨by simp [mcCPList], (List.nodup_finRange (k + 1)).map fun q₁ q₂ h => ?_⟩
+  refine ⟨by simp only [mcCPList, List.length_map, List.length_finRange],
+    (List.nodup_finRange (k + 1)).map fun q₁ q₂ h => ?_⟩
   have hinj := encodeMCSym_inj (a := .cpShare u c q₁) (b := .cpShare u c q₂) h
   injection hinj
 
@@ -376,22 +380,22 @@ theorem xorBlockClauses_eval {N : Nat} :
     ∀ (zs : List (Fin N)) (sgn : Bool) (α : Assignment N),
       (xorBlockClauses zs sgn).eval α =
         ((zs.foldl (fun b z => xor b (α z)) false) == sgn)
-  | [], false, _ => by simp [xorBlockClauses, CNF.eval]
-  | [], true, _ => by simp [xorBlockClauses, CNF.eval, Clause.eval]
+  | [], false, _ => rfl
+  | [], true, _ => rfl
   | [z], sgn, α => by
-      cases sgn <;> cases h : α z <;> simp [xorBlockClauses, CNF.eval, Clause.eval, Lit.eval, h]
+      cases sgn <;> cases h : α z <;>
+        simp only [xorBlockClauses, CNF.eval, Clause.eval, Lit.eval, h, List.foldl_cons,
+          List.foldl_nil, List.all_cons, List.all_nil, List.any_cons, List.any_nil, Bool.false_xor,
+          Bool.or_false, Bool.and_true]
   | z :: z₂ :: zs, sgn, α => by
       have ih1 := xorBlockClauses_eval (z₂ :: zs) sgn α
       have ih2 := xorBlockClauses_eval (z₂ :: zs) (!sgn) α
       have hfold_flip : ∀ (xs : List (Fin N)) (init : Bool),
-          xs.foldl (fun b x => xor b (α x)) init =
-            xor init (xs.foldl (fun b x => xor b (α x)) false) := by
-        intro xs
-        induction xs with
-        | nil => intro init; simp
+          xs.foldl (fun b x => xor b (α x)) init = xor init (xs.foldl (fun b x => xor b (α x)) false) := by
+        intro xs; induction xs with
+        | nil => intro init; simp only [List.foldl_nil, Bool.xor_false]
         | cons x xs' ihx =>
-            intro init
-            simp only [List.foldl_cons, Bool.false_xor]
+            intro init; simp only [List.foldl_cons, Bool.false_xor]
             rw [ihx (xor init (α x)), ihx (α x)]
             cases init <;> cases α x <;> cases xs'.foldl (fun b y => xor b (α y)) false <;> rfl
       dsimp only [xorBlockClauses, CNF.eval]
@@ -400,26 +404,30 @@ theorem xorBlockClauses_eval {N : Nat} :
       | true =>
           have hL : (xorBlockClauses (z₂ :: zs) sgn).all
               ((fun c => Clause.eval c α) ∘ fun x => ⟨z, true⟩ :: x) = true :=
-            List.all_eq_true.mpr fun c _ => by simp [Clause.eval, Lit.eval, hz]
+            List.all_eq_true.mpr fun c _ => by
+              simp only [Function.comp_apply, Clause.eval, List.any_cons, Lit.eval, hz, beq_self_eq_true,
+                Bool.true_or]
           have hR : (xorBlockClauses (z₂ :: zs) (!sgn)).all
               ((fun c => Clause.eval c α) ∘ fun x => ⟨z, false⟩ :: x) =
               (xorBlockClauses (z₂ :: zs) (!sgn)).eval α := by
-            dsimp only [CNF.eval]
-            congr 1; funext c
-            simp [Clause.eval, Lit.eval, hz]
+            dsimp only [CNF.eval]; congr 1; funext c
+            simp only [Function.comp_apply, Clause.eval, List.any_cons, Lit.eval, hz]
+            have htf : (true == false) = false := rfl; rw [htf, Bool.false_or]
           rw [hL, Bool.true_and, hR, ih2]
           conv_rhs => rw [List.foldl_cons, hz, Bool.false_xor, hfold_flip (z₂ :: zs) true]
           cases (z₂ :: zs).foldl (fun b x => xor b (α x)) false <;> cases sgn <;> rfl
       | false =>
           have hR : (xorBlockClauses (z₂ :: zs) (!sgn)).all
               ((fun c => Clause.eval c α) ∘ fun x => ⟨z, false⟩ :: x) = true :=
-            List.all_eq_true.mpr fun c _ => by simp [Clause.eval, Lit.eval, hz]
+            List.all_eq_true.mpr fun c _ => by
+              simp only [Function.comp_apply, Clause.eval, List.any_cons, Lit.eval, hz, beq_self_eq_true,
+                Bool.true_or]
           have hL : (xorBlockClauses (z₂ :: zs) sgn).all
               ((fun c => Clause.eval c α) ∘ fun x => ⟨z, true⟩ :: x) =
               (xorBlockClauses (z₂ :: zs) sgn).eval α := by
-            dsimp only [CNF.eval]
-            congr 1; funext c
-            simp [Clause.eval, Lit.eval, hz]
+            dsimp only [CNF.eval]; congr 1; funext c
+            simp only [Function.comp_apply, Clause.eval, List.any_cons, Lit.eval, hz]
+            have hft : (false == true) = false := rfl; rw [hft, Bool.false_or]
           rw [hR, Bool.and_true, hL, ih1]
           conv_rhs => rw [List.foldl_cons, hz, Bool.false_xor]
 
@@ -504,7 +512,7 @@ private theorem dedup_const_nonempty {α : Type} [DecidableEq α] (u : α) :
   | x :: xs, _, hall => by
       have hx : x = u := hall x List.mem_cons_self
       cases xs with
-      | nil => simp [hx]
+      | nil => rw [hx]; rfl
       | cons y ys =>
           have ih := dedup_const_nonempty u (List.cons_ne_nil y ys)
             (fun z hz => hall z (List.mem_cons_of_mem _ hz))
@@ -523,189 +531,158 @@ theorem refClauseIndices_eq_singleton {n m r : Nat} {cl : Clause (refVarCount n 
   obtain ⟨lt, hlt, rfl⟩ := List.mem_map.mp hx
   exact hall lt hlt
 
+private theorem refClauseIndices_pair_cases {n m r : Nat} {cl : Clause (refVarCount n m r)}
+    {u v : Fin r} (huv : u ≠ v)
+    (hu : ∃ l₁ ∈ cl, refMentionIndex l₁.var = u) (hv : ∃ l₂ ∈ cl, refMentionIndex l₂.var = v)
+    (hall : ∀ lt ∈ cl, refMentionIndex lt.var = u ∨ refMentionIndex lt.var = v) :
+    refClauseIndices cl = [u, v] ∨ refClauseIndices cl = [v, u] := by
+  obtain ⟨l₁, hl₁, hm₁⟩ := hu; obtain ⟨l₂, hl₂, hm₂⟩ := hv
+  have hu_in := refClauseIndices_mem.mpr ⟨l₁, hl₁, hm₁⟩
+  have hv_in := refClauseIndices_mem.mpr ⟨l₂, hl₂, hm₂⟩
+  have hnd : (refClauseIndices cl).Nodup := List.nodup_dedup _
+  have hsub : ∀ w ∈ refClauseIndices cl, w = u ∨ w = v := fun w hw => by
+    obtain ⟨lt, hlt, rfl⟩ := refClauseIndices_mem.mp hw; exact hall lt hlt
+  rcases hxs : refClauseIndices cl with _ | ⟨a, _ | ⟨b, _ | ⟨c, _⟩⟩⟩
+  · rw [hxs] at hu_in; cases hu_in
+  · rw [hxs] at hu_in hv_in
+    exact False.elim (huv ((List.mem_singleton.mp hu_in).trans (List.mem_singleton.mp hv_in).symm))
+  · rw [hxs] at hnd
+    have hab : a ≠ b := (List.nodup_cons.mp hnd).1 ∘ List.mem_singleton.mpr
+    rcases hsub a (hxs ▸ List.mem_cons_self) with rfl | rfl <;>
+      rcases hsub b (hxs ▸ List.mem_cons_of_mem _ List.mem_cons_self) with rfl | rfl
+    · exact False.elim (hab rfl)
+    · exact Or.inl rfl
+    · exact Or.inr rfl
+    · exact False.elim (hab rfl)
+  · rw [hxs] at hnd
+    have h1 := (List.nodup_cons.mp hnd).1
+    have h2 := (List.nodup_cons.mp (List.nodup_cons.mp hnd).2).1
+    rcases hsub a (hxs ▸ List.mem_cons_self) with rfl | rfl <;>
+      rcases hsub b (hxs ▸ List.mem_cons_of_mem _ List.mem_cons_self) with rfl | rfl <;>
+      rcases hsub c (hxs ▸ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) with rfl | rfl
+    · exact False.elim (h1 List.mem_cons_self)
+    · exact False.elim (h1 List.mem_cons_self)
+    · exact False.elim (h1 (List.mem_cons_of_mem _ List.mem_cons_self))
+    · exact False.elim (h2 List.mem_cons_self)
+    · exact False.elim (h2 List.mem_cons_self)
+    · exact False.elim (h1 (List.mem_cons_of_mem _ List.mem_cons_self))
+    · exact False.elim (h1 List.mem_cons_self)
+    · exact False.elim (h1 List.mem_cons_self)
+
 /-- Every clause `cl ∈ refCNF F r` (`0 < r`) has `refClauseIndices cl` of length `1` or `2`. -/
 theorem refClauseIndices_mem_refCNF_cases {n : Nat} {F : CNF n} {r : Nat} (hr : 0 < r)
     {cl : Clause (refVarCount n F.length r)} (hcl : cl ∈ refCNF F r) :
     (∃ u : Fin r, refClauseIndices cl = [u]) ∨
     (∃ a b : Fin r, a ≠ b ∧ refClauseIndices cl = [a, b]) := by
-  dsimp only [refCNF] at hcl
-  rw [dite_eq_left_of_eq_true (eq_true hr)] at hcl
+  dsimp only [refCNF] at hcl; rw [dite_eq_left_of_eq_true (eq_true hr)] at hcl
   obtain ⟨kb, _, hblk⟩ := List.mem_flatMap.mp hcl
-  have hsingle : ∀ u : Fin r, cl ≠ [] → (∀ lt ∈ cl, refMentionIndex lt.var = u) →
-      (∃ u' : Fin r, refClauseIndices cl = [u']) ∨
-      (∃ a b : Fin r, a ≠ b ∧ refClauseIndices cl = [a, b]) :=
-    fun u hne hall => Or.inl ⟨u, refClauseIndices_eq_singleton hne hall⟩
-  have hpair : ∀ u v : Fin r, cl ≠ [] →
-      (∃ l₁ ∈ cl, refMentionIndex l₁.var = u) →
-      (∃ l₂ ∈ cl, refMentionIndex l₂.var = v) →
+  have hsingle : ∀ (cl : Clause (refVarCount n F.length r)) (u : Fin r), cl ≠ [] →
+      (∀ lt ∈ cl, refMentionIndex lt.var = u) →
+      (∃ u' : Fin r, refClauseIndices cl = [u']) ∨ (∃ a b : Fin r, a ≠ b ∧ refClauseIndices cl = [a, b]) :=
+    fun _ u hne hall => Or.inl ⟨u, refClauseIndices_eq_singleton hne hall⟩
+  have hpair : ∀ (cl : Clause (refVarCount n F.length r)) (u v : Fin r), cl ≠ [] →
+      (∃ l₁ ∈ cl, refMentionIndex l₁.var = u) → (∃ l₂ ∈ cl, refMentionIndex l₂.var = v) →
       (∀ lt ∈ cl, refMentionIndex lt.var = u ∨ refMentionIndex lt.var = v) →
-      (∃ u' : Fin r, refClauseIndices cl = [u']) ∨
-      (∃ a b : Fin r, a ≠ b ∧ refClauseIndices cl = [a, b]) := by
-    intro u v hne ⟨l₁, hl₁, hm₁⟩ ⟨l₂, hl₂, hm₂⟩ hall
-    by_cases huv : u = v
-    · subst huv
-      exact hsingle u hne fun lt hlt => (hall lt hlt).elim id id
-    · right
-      have hu_in : u ∈ refClauseIndices cl := refClauseIndices_mem.mpr ⟨l₁, hl₁, hm₁⟩
-      have hv_in : v ∈ refClauseIndices cl := refClauseIndices_mem.mpr ⟨l₂, hl₂, hm₂⟩
-      have hnd : (refClauseIndices cl).Nodup := List.nodup_dedup _
-      have hsub : ∀ w ∈ refClauseIndices cl, w = u ∨ w = v := fun w hw => by
-        obtain ⟨lt, hlt, rfl⟩ := refClauseIndices_mem.mp hw
-        exact hall lt hlt
-      rcases hxs : refClauseIndices cl with _ | ⟨a, _ | ⟨b, _ | ⟨c, _⟩⟩⟩
-      · rw [hxs] at hu_in; cases hu_in
-      · rw [hxs] at hu_in hv_in
-        rw [List.mem_singleton.mp hu_in, List.mem_singleton.mp hv_in] at huv
-        exact False.elim (huv rfl)
-      · rw [hxs] at hnd
-        exact ⟨a, b, (List.nodup_cons.mp hnd).1 ∘ fun h => List.mem_singleton.mpr h, rfl⟩
-      · rw [hxs] at hnd
-        have h1 := (List.nodup_cons.mp hnd).1
-        have h2 := (List.nodup_cons.mp (List.nodup_cons.mp hnd).2).1
-        rcases hsub a (by rw [hxs]; simp) with rfl | rfl <;>
-          rcases hsub b (by rw [hxs]; simp) with rfl | rfl <;>
-          rcases hsub c (by rw [hxs]; simp) with rfl | rfl <;>
-          simp_all
+      (∃ u' : Fin r, refClauseIndices cl = [u']) ∨ (∃ a b : Fin r, a ≠ b ∧ refClauseIndices cl = [a, b]) :=
+    fun _ u v hne hu hv hall => by
+      by_cases huv : u = v
+      · subst huv; exact hsingle _ u hne fun lt hlt => (hall lt hlt).elim id id
+      · rcases refClauseIndices_pair_cases huv hu hv hall with h | h <;>
+          exact Or.inr ⟨_, _, by first | exact huv | exact Ne.symm huv, h⟩
+  have hpair2 : ∀ {a b : Fin r} {c₁ c₂ c₃ : Lit (refVarCount n F.length r)},
+      refMentionIndex c₁.var = a → refMentionIndex c₂.var = a → refMentionIndex c₃.var = b → _ :=
+    fun {a b c₁ c₂ c₃} h1 h2 h3 => hpair [c₁, c₂, c₃] a b (List.cons_ne_nil _ _) ⟨_, List.mem_cons_self, h1⟩
+      ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self), h3⟩ fun lt hlt => by
+      rcases List.mem_cons.mp hlt with rfl | hlt; exact Or.inl h1
+      rcases List.mem_cons.mp hlt with rfl | hlt; exact Or.inl h2
+      rw [List.mem_singleton.mp hlt]; exact Or.inr h3
+  have hpair3 : ∀ {a b : Fin r} {c₁ c₂ c₃ c₄ : Lit (refVarCount n F.length r)},
+      refMentionIndex c₁.var = a → refMentionIndex c₂.var = a →
+      refMentionIndex c₃.var = b → refMentionIndex c₄.var = a → _ :=
+    fun {a b c₁ c₂ c₃ c₄} h1 h2 h3 h4 => hpair [c₁, c₂, c₃, c₄] a b (List.cons_ne_nil _ _)
+      ⟨_, List.mem_cons_self, h1⟩
+      ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self), h3⟩ fun lt hlt => by
+      rcases List.mem_cons.mp hlt with rfl | hlt; exact Or.inl h1
+      rcases List.mem_cons.mp hlt with rfl | hlt; exact Or.inl h2
+      rcases List.mem_cons.mp hlt with rfl | hlt; exact Or.inr h3
+      rw [List.mem_singleton.mp hlt]; exact Or.inl h4
   fin_cases kb <;> simp only [refBlock] at hblk
   · obtain ⟨u, _, rfl⟩ := List.mem_map.mp hblk
-    refine hsingle u (by simp [List.finRange_succ]) fun lt hlt => ?_
+    refine hsingle _ u (by rw [List.finRange_succ]; exact List.cons_ne_nil _ _) fun lt hlt => ?_
     obtain ⟨i, _, rfl⟩ := List.mem_map.mp hlt; exact refMentionIndex_refVarV u i
   · obtain ⟨u, _, rfl⟩ := List.mem_map.mp hblk
-    refine hsingle u (by simp [List.finRange_succ]) fun lt hlt => ?_
+    refine hsingle _ u (by rw [List.finRange_succ]; exact List.cons_ne_nil _ _) fun lt hlt => ?_
     obtain ⟨j, _, rfl⟩ := List.mem_map.mp hlt; exact refMentionIndex_refVarI u j
   · obtain ⟨u, _, rfl⟩ := List.mem_map.mp hblk
-    refine hsingle u (by simp [List.finRange_succ]) fun lt hlt => ?_
+    refine hsingle _ u (by rw [List.finRange_succ]; exact List.cons_ne_nil _ _) fun lt hlt => ?_
     obtain ⟨v, _, rfl⟩ := List.mem_map.mp hlt; exact refMentionIndex_refVarL u v
   · obtain ⟨u, _, rfl⟩ := List.mem_map.mp hblk
-    refine hsingle u (by simp [List.finRange_succ]) fun lt hlt => ?_
+    refine hsingle _ u (by rw [List.finRange_succ]; exact List.cons_ne_nil _ _) fun lt hlt => ?_
     obtain ⟨v, _, rfl⟩ := List.mem_map.mp hlt; exact refMentionIndex_refVarR_local u v
-  · obtain ⟨u, _, hu⟩ := List.mem_flatMap.mp hblk
-    obtain ⟨p, _, hp⟩ := List.mem_filterMap.mp hu
+  · obtain ⟨u, _, hu⟩ := List.mem_flatMap.mp hblk; obtain ⟨p, _, hp⟩ := List.mem_filterMap.mp hu
     split_ifs at hp; injection hp with hp; subst hp
-    refine hsingle u (by simp) fun lt hlt => ?_
-    rcases List.mem_cons.mp hlt with rfl | h2
-    · exact refMentionIndex_refVarV u p.1
-    · obtain rfl := List.mem_singleton.mp h2; exact refMentionIndex_refVarV u p.2
-  · obtain ⟨u, _, hu⟩ := List.mem_flatMap.mp hblk
-    obtain ⟨p, _, hp⟩ := List.mem_filterMap.mp hu
+    exact hsingle _ u (List.cons_ne_nil _ _) fun lt hlt => (List.mem_cons.mp hlt).elim
+      (fun h => h ▸ refMentionIndex_refVarV u p.1) (fun h => List.mem_singleton.mp h ▸ refMentionIndex_refVarV u p.2)
+  · obtain ⟨u, _, hu⟩ := List.mem_flatMap.mp hblk; obtain ⟨p, _, hp⟩ := List.mem_filterMap.mp hu
     split_ifs at hp; injection hp with hp; subst hp
-    refine hsingle u (by simp) fun lt hlt => ?_
-    rcases List.mem_cons.mp hlt with rfl | h2
-    · exact refMentionIndex_refVarI u p.1
-    · obtain rfl := List.mem_singleton.mp h2; exact refMentionIndex_refVarI u p.2
-  · obtain ⟨u, _, hu⟩ := List.mem_flatMap.mp hblk
-    obtain ⟨p, _, hp⟩ := List.mem_filterMap.mp hu
+    exact hsingle _ u (List.cons_ne_nil _ _) fun lt hlt => (List.mem_cons.mp hlt).elim
+      (fun h => h ▸ refMentionIndex_refVarI u p.1) (fun h => List.mem_singleton.mp h ▸ refMentionIndex_refVarI u p.2)
+  · obtain ⟨u, _, hu⟩ := List.mem_flatMap.mp hblk; obtain ⟨p, _, hp⟩ := List.mem_filterMap.mp hu
     split_ifs at hp; injection hp with hp; subst hp
-    refine hsingle u (by simp) fun lt hlt => ?_
-    rcases List.mem_cons.mp hlt with rfl | h2
-    · exact refMentionIndex_refVarL u p.1
-    · obtain rfl := List.mem_singleton.mp h2; exact refMentionIndex_refVarL u p.2
-  · obtain ⟨u, _, hu⟩ := List.mem_flatMap.mp hblk
-    obtain ⟨p, _, hp⟩ := List.mem_filterMap.mp hu
+    exact hsingle _ u (List.cons_ne_nil _ _) fun lt hlt => (List.mem_cons.mp hlt).elim
+      (fun h => h ▸ refMentionIndex_refVarL u p.1) (fun h => List.mem_singleton.mp h ▸ refMentionIndex_refVarL u p.2)
+  · obtain ⟨u, _, hu⟩ := List.mem_flatMap.mp hblk; obtain ⟨p, _, hp⟩ := List.mem_filterMap.mp hu
     split_ifs at hp; injection hp with hp; subst hp
-    refine hsingle u (by simp) fun lt hlt => ?_
-    rcases List.mem_cons.mp hlt with rfl | h2
-    · exact refMentionIndex_refVarR_local u p.1
-    · obtain rfl := List.mem_singleton.mp h2; exact refMentionIndex_refVarR_local u p.2
+    exact hsingle _ u (List.cons_ne_nil _ _) fun lt hlt => (List.mem_cons.mp hlt).elim
+      (fun h => h ▸ refMentionIndex_refVarR_local u p.1)
+      (fun h => List.mem_singleton.mp h ▸ refMentionIndex_refVarR_local u p.2)
   · obtain ⟨u, _, rfl⟩ := List.mem_map.mp hblk
-    refine hsingle u (by simp) fun lt hlt => ?_
-    rcases List.mem_cons.mp hlt with rfl | h2
-    · exact refMentionIndex_refVarI u 0
-    · obtain rfl := List.mem_singleton.mp h2; exact refMentionIndex_refVarV u 0
+    exact hsingle _ u (List.cons_ne_nil _ _) fun lt hlt => (List.mem_cons.mp hlt).elim
+      (fun h => h ▸ refMentionIndex_refVarI u 0) (fun h => List.mem_singleton.mp h ▸ refMentionIndex_refVarV u 0)
   · obtain ⟨u, _, rfl⟩ := List.mem_map.mp hblk
-    refine hsingle u (by simp) fun lt hlt => ?_
-    rcases List.mem_cons.mp hlt with rfl | h2
-    · exact refMentionIndex_refVarI u 0
-    · obtain rfl := List.mem_singleton.mp h2; exact refMentionIndex_refVarV u 0
+    exact hsingle _ u (List.cons_ne_nil _ _) fun lt hlt => (List.mem_cons.mp hlt).elim
+      (fun h => h ▸ refMentionIndex_refVarI u 0) (fun h => List.mem_singleton.mp h ▸ refMentionIndex_refVarV u 0)
   · obtain ⟨u, _, rfl⟩ := List.mem_map.mp hblk
-    refine hsingle u (by simp) fun lt hlt => ?_
-    rcases List.mem_cons.mp hlt with rfl | h2
-    · exact refMentionIndex_refVarI u 0
-    · obtain rfl := List.mem_singleton.mp h2; exact refMentionIndex_refVarL u 0
+    exact hsingle _ u (List.cons_ne_nil _ _) fun lt hlt => (List.mem_cons.mp hlt).elim
+      (fun h => h ▸ refMentionIndex_refVarI u 0) (fun h => List.mem_singleton.mp h ▸ refMentionIndex_refVarL u 0)
   · obtain ⟨u, _, rfl⟩ := List.mem_map.mp hblk
-    refine hsingle u (by simp) fun lt hlt => ?_
-    rcases List.mem_cons.mp hlt with rfl | h2
-    · exact refMentionIndex_refVarI u 0
-    · obtain rfl := List.mem_singleton.mp h2; exact refMentionIndex_refVarR_local u 0
-  · obtain ⟨p, _, hp⟩ := List.mem_filterMap.mp hblk
-    split_ifs at hp; injection hp with hp; subst hp
-    refine hsingle p.1 (by simp) fun lt hlt => ?_
-    obtain rfl := List.mem_singleton.mp hlt; exact refMentionIndex_refVarL p.1 _
-  · obtain ⟨p, _, hp⟩ := List.mem_filterMap.mp hblk
-    split_ifs at hp; injection hp with hp; subst hp
-    refine hsingle p.1 (by simp) fun lt hlt => ?_
-    obtain rfl := List.mem_singleton.mp hlt; exact refMentionIndex_refVarR_local p.1 _
-  · obtain ⟨uv, _, huv⟩ := List.mem_flatMap.mp hblk
-    obtain ⟨i, _, rfl⟩ := List.mem_map.mp huv
-    refine hpair uv.1 uv.2 (by simp)
-      ⟨_, List.mem_cons_self, refMentionIndex_refVarL uv.1 _⟩
-      ⟨⟨refVarD uv.2 i false, true⟩, by simp, refMentionIndex_refVarD_local uv.2 i false⟩
-      fun lt hlt => ?_
-    simp only [List.mem_cons, List.mem_nil_iff, or_false] at hlt
-    rcases hlt with rfl | rfl | rfl
-    · exact Or.inl (refMentionIndex_refVarL uv.1 _)
-    · exact Or.inl (refMentionIndex_refVarV uv.1 _)
-    · exact Or.inr (refMentionIndex_refVarD_local uv.2 i false)
-  · obtain ⟨uv, _, huv⟩ := List.mem_flatMap.mp hblk
-    obtain ⟨i, _, rfl⟩ := List.mem_map.mp huv
-    refine hpair uv.1 uv.2 (by simp)
-      ⟨_, List.mem_cons_self, refMentionIndex_refVarR_local uv.1 _⟩
-      ⟨⟨refVarD uv.2 i true, true⟩, by simp, refMentionIndex_refVarD_local uv.2 i true⟩
-      fun lt hlt => ?_
-    simp only [List.mem_cons, List.mem_nil_iff, or_false] at hlt
-    rcases hlt with rfl | rfl | rfl
-    · exact Or.inl (refMentionIndex_refVarR_local uv.1 _)
-    · exact Or.inl (refMentionIndex_refVarV uv.1 _)
-    · exact Or.inr (refMentionIndex_refVarD_local uv.2 i true)
-  · obtain ⟨uv, _, huv⟩ := List.mem_flatMap.mp hblk
-    obtain ⟨ii', _, hii⟩ := List.mem_flatMap.mp huv
+    exact hsingle _ u (List.cons_ne_nil _ _) fun lt hlt => (List.mem_cons.mp hlt).elim
+      (fun h => h ▸ refMentionIndex_refVarI u 0) (fun h => List.mem_singleton.mp h ▸ refMentionIndex_refVarR_local u 0)
+  · obtain ⟨p, _, hp⟩ := List.mem_filterMap.mp hblk; split_ifs at hp; injection hp with hp; subst hp
+    exact hsingle _ p.1 (List.cons_ne_nil _ _) fun lt hlt => List.mem_singleton.mp hlt ▸ refMentionIndex_refVarL p.1 _
+  · obtain ⟨p, _, hp⟩ := List.mem_filterMap.mp hblk; split_ifs at hp; injection hp with hp; subst hp
+    exact hsingle _ p.1 (List.cons_ne_nil _ _) fun lt hlt =>
+      List.mem_singleton.mp hlt ▸ refMentionIndex_refVarR_local p.1 _
+  · obtain ⟨uv, _, huv⟩ := List.mem_flatMap.mp hblk; obtain ⟨i, _, rfl⟩ := List.mem_map.mp huv
+    exact hpair2 (refMentionIndex_refVarL uv.1 _) (refMentionIndex_refVarV uv.1 _)
+      (refMentionIndex_refVarD_local uv.2 i false)
+  · obtain ⟨uv, _, huv⟩ := List.mem_flatMap.mp hblk; obtain ⟨i, _, rfl⟩ := List.mem_map.mp huv
+    exact hpair2 (refMentionIndex_refVarR_local uv.1 _) (refMentionIndex_refVarV uv.1 _)
+      (refMentionIndex_refVarD_local uv.2 i true)
+  · obtain ⟨uv, _, huv⟩ := List.mem_flatMap.mp hblk; obtain ⟨ii', _, hii⟩ := List.mem_flatMap.mp huv
     by_cases hne_ii : ii'.1 ≠ ii'.2
-    · rw [ite_pos_eq hne_ii] at hii
-      obtain ⟨b, _, rfl⟩ := List.mem_map.mp hii
-      refine hpair uv.1 uv.2 (by simp)
-        ⟨_, List.mem_cons_self, refMentionIndex_refVarL uv.1 _⟩
-        ⟨⟨refVarD uv.2 ii'.2 b, false⟩, by simp, refMentionIndex_refVarD_local uv.2 ii'.2 b⟩
-        fun lt hlt => ?_
-      simp only [List.mem_cons, List.mem_nil_iff, or_false] at hlt
-      rcases hlt with rfl | rfl | rfl | rfl
-      · exact Or.inl (refMentionIndex_refVarL uv.1 _)
-      · exact Or.inl (refMentionIndex_refVarV uv.1 _)
-      · exact Or.inr (refMentionIndex_refVarD_local uv.2 ii'.2 b)
-      · exact Or.inl (refMentionIndex_refVarD_local uv.1 ii'.2 b)
+    · rw [ite_pos_eq hne_ii] at hii; obtain ⟨b, _, rfl⟩ := List.mem_map.mp hii
+      exact hpair3 (refMentionIndex_refVarL uv.1 _) (refMentionIndex_refVarV uv.1 _)
+        (refMentionIndex_refVarD_local uv.2 ii'.2 b) (refMentionIndex_refVarD_local uv.1 ii'.2 b)
     · rw [ite_neg_eq hne_ii] at hii; cases hii
-  · obtain ⟨uv, _, huv⟩ := List.mem_flatMap.mp hblk
-    obtain ⟨ii', _, hii⟩ := List.mem_flatMap.mp huv
+  · obtain ⟨uv, _, huv⟩ := List.mem_flatMap.mp hblk; obtain ⟨ii', _, hii⟩ := List.mem_flatMap.mp huv
     by_cases hne_ii : ii'.1 ≠ ii'.2
-    · rw [ite_pos_eq hne_ii] at hii
-      obtain ⟨b, _, rfl⟩ := List.mem_map.mp hii
-      refine hpair uv.1 uv.2 (by simp)
-        ⟨_, List.mem_cons_self, refMentionIndex_refVarR_local uv.1 _⟩
-        ⟨⟨refVarD uv.2 ii'.2 b, false⟩, by simp, refMentionIndex_refVarD_local uv.2 ii'.2 b⟩
-        fun lt hlt => ?_
-      simp only [List.mem_cons, List.mem_nil_iff, or_false] at hlt
-      rcases hlt with rfl | rfl | rfl | rfl
-      · exact Or.inl (refMentionIndex_refVarR_local uv.1 _)
-      · exact Or.inl (refMentionIndex_refVarV uv.1 _)
-      · exact Or.inr (refMentionIndex_refVarD_local uv.2 ii'.2 b)
-      · exact Or.inl (refMentionIndex_refVarD_local uv.1 ii'.2 b)
+    · rw [ite_pos_eq hne_ii] at hii; obtain ⟨b, _, rfl⟩ := List.mem_map.mp hii
+      exact hpair3 (refMentionIndex_refVarR_local uv.1 _) (refMentionIndex_refVarV uv.1 _)
+        (refMentionIndex_refVarD_local uv.2 ii'.2 b) (refMentionIndex_refVarD_local uv.1 ii'.2 b)
     · rw [ite_neg_eq hne_ii] at hii; cases hii
-  · obtain ⟨u, _, hu⟩ := List.mem_flatMap.mp hblk
-    obtain ⟨j, _, hj⟩ := List.mem_flatMap.mp hu
+  · obtain ⟨u, _, hu⟩ := List.mem_flatMap.mp hblk; obtain ⟨j, _, hj⟩ := List.mem_flatMap.mp hu
     obtain ⟨lt0, _, rfl⟩ := List.mem_map.mp hj
-    refine hsingle u (by simp) fun lt hlt => ?_
-    rcases List.mem_cons.mp hlt with rfl | h2
-    · exact refMentionIndex_refVarI u _
-    · obtain rfl := List.mem_singleton.mp h2; exact refMentionIndex_refVarD_local u _ _
-  · obtain ⟨u, _, hu⟩ := List.mem_flatMap.mp hblk
-    obtain ⟨i, _, rfl⟩ := List.mem_map.mp hu
-    refine hsingle u (by simp) fun lt hlt => ?_
-    rcases List.mem_cons.mp hlt with rfl | h2
-    · exact refMentionIndex_refVarD_local u i false
-    · obtain rfl := List.mem_singleton.mp h2; exact refMentionIndex_refVarD_local u i true
-  · obtain ⟨i, _, hi⟩ := List.mem_flatMap.mp hblk
-    obtain ⟨b, _, rfl⟩ := List.mem_map.mp hi
-    refine hsingle ⟨r - 1, Nat.sub_lt hr Nat.zero_lt_one⟩ (by simp) fun lt hlt => ?_
-    obtain rfl := List.mem_singleton.mp hlt; exact refMentionIndex_refVarD_local _ i b
+    exact hsingle _ u (List.cons_ne_nil _ _) fun lt hlt => (List.mem_cons.mp hlt).elim
+      (fun h => h ▸ refMentionIndex_refVarI u _)
+      (fun h => List.mem_singleton.mp h ▸ refMentionIndex_refVarD_local u _ _)
+  · obtain ⟨u, _, hu⟩ := List.mem_flatMap.mp hblk; obtain ⟨i, _, rfl⟩ := List.mem_map.mp hu
+    exact hsingle _ u (List.cons_ne_nil _ _) fun lt hlt => (List.mem_cons.mp hlt).elim
+      (fun h => h ▸ refMentionIndex_refVarD_local u i false)
+      (fun h => List.mem_singleton.mp h ▸ refMentionIndex_refVarD_local u i true)
+  · obtain ⟨i, _, hi⟩ := List.mem_flatMap.mp hblk; obtain ⟨b, _, rfl⟩ := List.mem_map.mp hi
+    exact hsingle _ ⟨r - 1, Nat.sub_lt hr Nat.zero_lt_one⟩ (List.cons_ne_nil _ _) fun lt hlt =>
+      List.mem_singleton.mp hlt ▸ refMentionIndex_refVarD_local _ i b
 
 /-! ## Section 2: `DAGRes` Combinators & Polynomial-Size Satisfiable Refutation -/
 
@@ -722,7 +699,7 @@ private theorem mc_dagStepsValid_append {N : Nat} (cnf : CNF N) :
     ∀ (prev : List (Clause N)) (a b : List (DAGResStep N)),
       dagStepsValid cnf prev (a ++ b) =
         (dagStepsValid cnf prev a && dagStepsValid cnf (prev ++ a.map DAGResStep.clause) b)
-  | prev, [], b => by simp [dagStepsValid]
+  | prev, [], b => by simp only [List.nil_append, List.map_nil, List.append_nil, dagStepsValid, Bool.true_and]
   | prev, st :: as, b => by
       simp only [List.cons_append, List.map_cons, dagStepsValid, Bool.and_assoc]
       rw [mc_dagStepsValid_append cnf (prev ++ [st.clause]) as b, List.append_assoc,
@@ -749,7 +726,7 @@ private def mcPushStep {N : Nat} {cnf : CNF N} (d : MCDeriv cnf) (st : DAGResSte
       valid := by
         rw [mc_dagStepsValid_append, List.nil_append, Bool.and_eq_true]
         exact ⟨d.valid, by dsimp only [dagStepsValid]; rw [hst]; rfl⟩ }
-  refine ⟨d', by simp [d'], ⟨[st], rfl⟩, d.steps.length, ?_⟩
+  refine ⟨d', by simp only [d', List.length_append, List.length_singleton], ⟨[st], rfl⟩, d.steps.length, ?_⟩
   simp only [d', List.getElem?_append_right (Nat.le_refl _), Nat.sub_self,
     List.getElem?_cons_zero, Option.map_some]
 
@@ -760,7 +737,7 @@ private theorem mcEmitAxiom {N : Nat} {cnf : CNF N} (d : MCDeriv cnf) (C : Claus
       (∃ ext, d'.steps = d.steps ++ ext) ∧
       HasMCClause d' C := by
   obtain ⟨d', hl, he, hh⟩ := mcPushStep d (.axiomClause C)
-    (by simp [DAGResStep.isValid, hc])
+    (by simp only [DAGResStep.isValid, decide_eq_true hc])
   exact ⟨d', hl, he, hh⟩
 
 private theorem mcEmitWeaken {N : Nat} {cnf : CNF N} (d : MCDeriv cnf) {C₀ : Clause N}
@@ -798,14 +775,12 @@ private theorem mcEmitResolve {N : Nat} {cnf : CNF N} (d : MCDeriv cnf) (v : Fin
       hcL, hcR]
     simp only [Bool.and_eq_true]
     refine ⟨⟨⟨decide_eq_true hpL, decide_eq_true hpR⟩, ?_⟩, ?_⟩
-    · exact List.all_eq_true.mpr fun lt hlt => by
-        rcases hsL lt hlt with rfl | hinc
-        · simp
-        · simp [hinc]
-    · exact List.all_eq_true.mpr fun lt hlt => by
-        rcases hsR lt hlt with rfl | hinc
-        · simp
-        · simp [hinc]
+    · exact List.all_eq_true.mpr fun lt hlt => (hsL lt hlt).elim
+        (fun h => by subst h; simp only [beq_self_eq_true, decide_true, Bool.or_true, Bool.true_or])
+        (fun h => by simp only [h, decide_true, Bool.or_true, Bool.true_or])
+    · exact List.all_eq_true.mpr fun lt hlt => (hsR lt hlt).elim
+        (fun h => by subst h; simp only [beq_self_eq_true, decide_true, Bool.or_true, Bool.true_or])
+        (fun h => by simp only [h, decide_true, Bool.or_true, Bool.true_or])
   obtain ⟨d', hl, he, hh⟩ := mcPushStep d (.resolve v iL iR C) hv
   exact ⟨d', hl, he, hh⟩
 
@@ -816,7 +791,7 @@ private theorem mcAdmitFamily {N : Nat} {cnf : CNF N} :
         d'.steps.length ≤ d.steps.length + 2 * cls.length ∧
         (∃ ext, d'.steps = d.steps ++ ext) ∧
         (∀ C ∈ cls, HasMCClause d' C)
-  | [], d, _ => ⟨d, by simp, ⟨[], (List.append_nil _).symm⟩, fun _ h => by cases h⟩
+  | [], d, _ => ⟨d, Nat.le_add_right _ _, ⟨[], (List.append_nil _).symm⟩, fun _ h => by cases h⟩
   | C :: rest, d, hall => by
       obtain ⟨A, hA, hsub⟩ := hall C List.mem_cons_self
       obtain ⟨d₁, hl₁, ⟨e₁, he₁⟩, hCA⟩ := mcEmitAxiom d A hA
@@ -843,8 +818,8 @@ theorem resolveXorList {N : Nat} {cnf : CNF N} :
           HasMCClause d' rest
   | [], hne, _, _, _, _ => False.elim (hne rfl)
   | [z], _, rest, d, hT, hF => by
-      have ht := hT [⟨z, true⟩] (by simp [xorBlockClauses])
-      have hf := hF [⟨z, false⟩] (by simp [xorBlockClauses])
+      have ht := hT [⟨z, true⟩] (by simp only [xorBlockClauses, List.mem_singleton])
+      have hf := hF [⟨z, false⟩] (by simp only [xorBlockClauses, List.mem_singleton])
       obtain ⟨d', hl, he, hh⟩ := mcEmitResolve d z rest ht hf
         List.mem_cons_self List.mem_cons_self
         (fun lt hlt => (List.mem_cons.mp hlt).elim Or.inl Or.inr)
@@ -861,7 +836,7 @@ theorem resolveXorList {N : Nat} {cnf : CNF N} :
             (∀ g' ∈ gs, HasMCClause d_out (g' ++ rest)) := by
         intro _ gs
         induction gs with
-        | nil => intro d_in _ _; exact ⟨d_in, by simp, ⟨[], (List.append_nil _).symm⟩, fun _ h => by cases h⟩
+        | nil => intro d_in _ _; exact ⟨d_in, Nat.le_refl _, ⟨[], (List.append_nil _).symm⟩, fun _ h => by cases h⟩
         | cons g₀ gs' ihg =>
             intro d_in h1 h2
             obtain ⟨d₁, hl₁, ⟨e₁, he₁⟩, hg₀⟩ := mcEmitResolve d_in z (g₀ ++ rest)
@@ -907,7 +882,7 @@ private theorem resolveXorOverPrefix {N : Nat} {cnf : CNF N}
       (∃ ext, d'.steps = d.steps ++ ext) ∧
       (∀ p ∈ prefs, HasMCClause d' (p ++ rest)) := by
   induction prefs generalizing d with
-  | nil => exact ⟨d, by simp, ⟨[], (List.append_nil _).symm⟩, fun _ h => by cases h⟩
+  | nil => exact ⟨d, Nat.le_add_right _ _, ⟨[], (List.append_nil _).symm⟩, fun _ h => by cases h⟩
   | cons p₀ ps ih =>
       obtain ⟨d₁, hl₁, ⟨e₁, he₁⟩, hp₀⟩ := resolveXorList zs hne (p₀ ++ rest) d
         (hT p₀ List.mem_cons_self) (hF p₀ List.mem_cons_self)
@@ -933,7 +908,7 @@ theorem elimCopyChain {n : Nat} {F : CNF n} {r B k : Nat} (hr : 0 < r) (hB : 0 <
       HasMCClause d' base := by
   let m := F.length
   let K2 := 2 ^ (k + 1)
-  have hK2_pos : 1 ≤ K2 := Nat.one_le_pow _ 2 (by decide)
+  have hK2_pos : 1 ≤ K2 := Nat.one_le_pow _ 2 (Nat.succ_pos 1)
   have h8k : K2 * K2 * K2 = 8 ^ (k + 1) := by
     dsimp only [K2]
     calc 2 ^ (k + 1) * 2 ^ (k + 1) * 2 ^ (k + 1)
@@ -974,7 +949,7 @@ theorem elimCopyChain {n : Nat} {F : CNF n} {r B k : Nat} (hr : 0 < r) (hB : 0 <
         (∀ C ∈ cls, HasMCClause d_out C) := by
     intro _ _ cls
     induction cls with
-    | nil => intro d_in _; exact ⟨d_in, by simp, ⟨[], (List.append_nil _).symm⟩, fun _ h => by cases h⟩
+    | nil => intro d_in _; exact ⟨d_in, Nat.le_refl _, ⟨[], (List.append_nil _).symm⟩, fun _ h => by cases h⟩
     | cons C cs ihc =>
         intro d_in h
         obtain ⟨C₀, hC₀, hsub⟩ := h C List.mem_cons_self
@@ -1004,7 +979,7 @@ theorem elimCopyChain {n : Nat} {F : CNF n} {r B k : Nat} (hr : 0 < r) (hB : 0 <
       (∀ x ∈ xs, (f x).length ≤ M) → (xs.flatMap f).length ≤ xs.length * M := by
     intro _ _ xs f M hf
     induction xs with
-    | nil => simp
+    | nil => exact Nat.zero_le _
     | cons x xs ihx =>
         simp only [List.flatMap_cons, List.length_append, List.length_cons, Nat.add_mul, Nat.one_mul]
         have hx := hf x List.mem_cons_self
@@ -1012,22 +987,17 @@ theorem elimCopyChain {n : Nat} {F : CNF n} {r B k : Nat} (hr : 0 < r) (hB : 0 <
         omega
   have h₀_steps : d₀.steps.length ≤ d.steps.length + 8 * (8 ^ (k + 1)) := by
     have hc1 : (xorBlockClauses cp0 false).length ≤ K2 := by
-      simpa [hcp0_len, K2] using (xorBlockClauses_spec cp0 false).1
+      dsimp only [K2]; rw [← hcp0_len]; exact (xorBlockClauses_spec cp0 false).1
     have hpT : (xorBlockClauses p0 true).length ≤ K2 := by
-      simpa [hp0_len, K2] using (xorBlockClauses_spec p0 true).1
+      dsimp only [K2]; rw [← hp0_len]; exact (xorBlockClauses_spec p0 true).1
     have hpF : (xorBlockClauses p0 false).length ≤ K2 := by
-      simpa [hp0_len, K2] using (xorBlockClauses_spec p0 false).1
+      dsimp only [K2]; rw [← hp0_len]; exact (xorBlockClauses_spec p0 false).1
     have hax0_l : ax0List.length ≤ K2 * K2 :=
-      Nat.le_trans (hfl_len _ _ K2 fun _ _ => by rw [List.length_map]; exact hpT)
-        (Nat.mul_le_mul_right K2 hc1)
+      Nat.le_trans (hfl_len _ _ K2 fun _ _ => by rw [List.length_map]; exact hpT) (Nat.mul_le_mul_right K2 hc1)
     have hwk0_l : wk0List.length ≤ K2 * K2 :=
-      Nat.le_trans (hfl_len _ _ K2 fun _ _ => by rw [List.length_map]; exact hpF)
-        (Nat.mul_le_mul_right K2 hc1)
+      Nat.le_trans (hfl_len _ _ K2 fun _ _ => by rw [List.length_map]; exact hpF) (Nat.mul_le_mul_right K2 hc1)
     have hr0_l : (xorBlockClauses cp0 false).length * (4 * 2 ^ p0.length) ≤ 4 * (K2 * K2) := by
-      rw [hp0_len]
-      calc (xorBlockClauses cp0 false).length * (4 * K2) ≤ K2 * (4 * K2) :=
-            Nat.mul_le_mul_right _ hc1
-        _ = 4 * (K2 * K2) := by ring
+      rw [hp0_len]; exact Nat.le_trans (Nat.mul_le_mul_right (4 * K2) hc1) (Nat.le_of_eq (by ac_rfl))
     have hK2_le_K3 : K2 * K2 ≤ 8 ^ (k + 1) := by
       rw [← h8k]; exact Nat.le_mul_of_pos_right (K2 * K2) hK2_pos
     omega
@@ -1045,7 +1015,7 @@ theorem elimCopyChain {n : Nat} {F : CNF n} {r B k : Nat} (hr : 0 < r) (hB : 0 <
     induction j with
     | zero =>
         intro _ d_cur _ h0_in
-        exact ⟨d_cur, by simp, ⟨[], (List.append_nil _).symm⟩, h0_in⟩
+        exact ⟨d_cur, Nat.le_add_right _ _, ⟨[], (List.append_nil _).symm⟩, h0_in⟩
     | succ j ih =>
         intro hj1 d_cur hP_cur h0_cur
         have hj : j < B := Nat.lt_of_succ_lt hj1
@@ -1134,39 +1104,29 @@ theorem elimCopyChain {n : Nat} {F : CNF n} {r B k : Nat} (hr : 0 < r) (hB : 0 <
               h₆_wk _ (List.mem_flatMap.mpr ⟨gcp1, hgcp1, List.mem_map_of_mem hgcp⟩))
         have hstep_bd : d₇.steps.length ≤ d₁.steps.length + 13 * (8 ^ (k + 1)) := by
           have hc1F : (xorBlockClauses cpj1 false).length ≤ K2 := by
-            simpa [hcpj1_len, K2] using (xorBlockClauses_spec cpj1 false).1
+            dsimp only [K2]; rw [← hcpj1_len]; exact (xorBlockClauses_spec cpj1 false).1
           have hcT : (xorBlockClauses cpj true).length ≤ K2 := by
-            simpa [hcpj_len, K2] using (xorBlockClauses_spec cpj true).1
+            dsimp only [K2]; rw [← hcpj_len]; exact (xorBlockClauses_spec cpj true).1
           have hcF : (xorBlockClauses cpj false).length ≤ K2 := by
-            simpa [hcpj_len, K2] using (xorBlockClauses_spec cpj false).1
+            dsimp only [K2]; rw [← hcpj_len]; exact (xorBlockClauses_spec cpj false).1
           have hpT : (xorBlockClauses pj1 true).length ≤ K2 := by
-            simpa [hpj1_len, K2] using (xorBlockClauses_spec pj1 true).1
+            dsimp only [K2]; rw [← hpj1_len]; exact (xorBlockClauses_spec pj1 true).1
           have hpF : (xorBlockClauses pj1 false).length ≤ K2 := by
-            simpa [hpj1_len, K2] using (xorBlockClauses_spec pj1 false).1
+            dsimp only [K2]; rw [← hpj1_len]; exact (xorBlockClauses_spec pj1 false).1
           have hpairs_l : pairsCP.length ≤ K2 * K2 :=
-            Nat.le_trans (hfl_len _ _ K2 fun _ _ => by rw [List.length_map]; exact hcT)
-              (Nat.mul_le_mul_right K2 hc1F)
-          have haxS_l : axSList.length ≤ K2 * K2 * K2 :=
-            Nat.le_trans (hfl_len _ _ K2 fun _ _ => by rw [List.length_map]; exact hpT)
-              (Nat.mul_le_mul_right K2 hpairs_l)
-          have hwkP_l : wkPList.length ≤ K2 * K2 * K2 :=
-            Nat.le_trans (hfl_len _ _ K2 fun _ _ => by rw [List.length_map]; exact hpF)
-              (Nat.mul_le_mul_right K2 hpairs_l)
+            Nat.le_trans (hfl_len _ _ K2 fun _ _ => by rw [List.length_map]; exact hcT) (Nat.mul_le_mul_right K2 hc1F)
+          have haxS_l : axSList.length ≤ K2 * K2 * K2 := Nat.le_trans
+            (hfl_len _ _ K2 fun _ _ => by rw [List.length_map]; exact hpT) (Nat.mul_le_mul_right K2 hpairs_l)
+          have hwkP_l : wkPList.length ≤ K2 * K2 * K2 := Nat.le_trans
+            (hfl_len _ _ K2 fun _ _ => by rw [List.length_map]; exact hpF) (Nat.mul_le_mul_right K2 hpairs_l)
           have hr4_l : pairsCP.length * (4 * 2 ^ pj1.length) ≤ 4 * (K2 * K2 * K2) := by
-            rw [hpj1_len]
-            calc pairsCP.length * (4 * K2) ≤ (K2 * K2) * (4 * K2) := Nat.mul_le_mul_right _ hpairs_l
-              _ = 4 * (K2 * K2 * K2) := by ring
+            rw [hpj1_len]; exact Nat.le_trans (Nat.mul_le_mul_right (4 * K2) hpairs_l) (Nat.le_of_eq (by ac_rfl))
           have hre_l : reCPList.length ≤ K2 * K2 :=
-            Nat.le_trans (hfl_len _ _ K2 fun _ _ => by rw [List.length_map]; exact hcT)
-              (Nat.mul_le_mul_right K2 hc1F)
+            Nat.le_trans (hfl_len _ _ K2 fun _ _ => by rw [List.length_map]; exact hcT) (Nat.mul_le_mul_right K2 hc1F)
           have hwkC_l : wkCPList.length ≤ K2 * K2 :=
-            Nat.le_trans (hfl_len _ _ K2 fun _ _ => by rw [List.length_map]; exact hcF)
-              (Nat.mul_le_mul_right K2 hc1F)
+            Nat.le_trans (hfl_len _ _ K2 fun _ _ => by rw [List.length_map]; exact hcF) (Nat.mul_le_mul_right K2 hc1F)
           have hr7_l : (xorBlockClauses cpj1 false).length * (4 * 2 ^ cpj.length) ≤ 4 * (K2 * K2) := by
-            rw [hcpj_len]
-            calc (xorBlockClauses cpj1 false).length * (4 * K2) ≤ K2 * (4 * K2) :=
-                  Nat.mul_le_mul_right _ hc1F
-              _ = 4 * (K2 * K2) := by ring
+            rw [hcpj_len]; exact Nat.le_trans (Nat.mul_le_mul_right (4 * K2) hc1F) (Nat.le_of_eq (by ac_rfl))
           have hK2_le_K3 : K2 * K2 ≤ 8 ^ (k + 1) := by
             rw [← h8k]; exact Nat.le_mul_of_pos_right (K2 * K2) hK2_pos
           have hre_8 : reCPList.length ≤ 8 ^ (k + 1) := Nat.le_trans hre_l hK2_le_K3
@@ -1212,24 +1172,17 @@ theorem elimCopyChain {n : Nat} {F : CNF n} {r B k : Nat} (hr : 0 < r) (hB : 0 <
       simp only [List.append_assoc]⟩,
     hbase_done⟩
   have htT : topAxList.length ≤ K2 := by
-    rw [List.length_map]; simpa [hcpTop_len, K2] using (xorBlockClauses_spec cpTop true).1
-  have hK2_le_8 : K2 ≤ 8 ^ (k + 1) :=
-    Nat.pow_le_pow_left (by decide : 2 ≤ 8) (k + 1)
-  have hr_fin : 4 * 2 ^ cpTop.length ≤ 4 * (8 ^ (k + 1)) := by
-    rw [hcpTop_len]; exact Nat.mul_le_mul_left 4 hK2_le_8
-  have h16B : 8 * (8 ^ (k + 1)) + 13 * (8 ^ (k + 1)) * (B - 1) + 6 * (8 ^ (k + 1)) ≤
-      16 * (8 ^ (k + 1)) * B := by
+    rw [List.length_map]; dsimp only [K2]; rw [← hcpTop_len]; exact (xorBlockClauses_spec cpTop true).1
+  have hK2_le_8 : K2 ≤ 8 ^ (k + 1) := Nat.pow_le_pow_left (by omega) (k + 1)
+  have hr_fin : 4 * 2 ^ cpTop.length ≤ 4 * (8 ^ (k + 1)) := by rw [hcpTop_len]; exact Nat.mul_le_mul_left 4 hK2_le_8
+  have h16B : 8 * (8 ^ (k + 1)) + 13 * (8 ^ (k + 1)) * (B - 1) + 6 * (8 ^ (k + 1)) ≤ 16 * (8 ^ (k + 1)) * B := by
     have hB1 : B = (B - 1) + 1 := (Nat.sub_add_cancel hB).symm
-    calc 8 * (8 ^ (k + 1)) + 13 * (8 ^ (k + 1)) * (B - 1) + 6 * (8 ^ (k + 1))
-        = 13 * (8 ^ (k + 1)) * (B - 1) + 14 * (8 ^ (k + 1)) := by ring
-      _ ≤ 16 * (8 ^ (k + 1)) * (B - 1) + 16 * (8 ^ (k + 1)) :=
-          Nat.add_le_add
-            (Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ (by decide)))
-            (Nat.mul_le_mul_right _ (by decide))
-      _ = 16 * (8 ^ (k + 1)) * ((B - 1) + 1) := by ring
-      _ = 16 * (8 ^ (k + 1)) * B := by rw [← hB1]
+    have hm1 := Nat.mul_le_mul_right (B - 1) (Nat.mul_le_mul_right (8 ^ (k + 1)) (show 13 ≤ 16 by omega))
+    have hm2 := Nat.mul_le_mul_right (8 ^ (k + 1)) (show 14 ≤ 16 by omega)
+    conv_rhs => rw [hB1, Nat.mul_add (16 * 8 ^ (k + 1)) (B - 1) 1, Nat.mul_one]
+    have h14 : 8 * (8 ^ (k + 1)) + 6 * (8 ^ (k + 1)) = 14 * (8 ^ (k + 1)) := by rw [← Nat.add_mul]
+    omega
   omega
-
 
 /-! ### Section 2B: `refCNF` Multi-Copy Axiom Helpers & Constructive `DAGRes` Satisfiable Proof -/
 
@@ -1246,7 +1199,7 @@ private theorem mcMapSteps {N : Nat} {cnf : CNF N} {α_idx : Type}
         d'.steps.length ≤ d.steps.length + xs.length * stepBd ∧
         (∃ ext, d'.steps = d.steps ++ ext) ∧
         (∀ x ∈ xs, HasMCClause d' (goalC x))
-  | [], d, _ => ⟨d, by simp, ⟨[], (List.append_nil _).symm⟩, fun _ h => by cases h⟩
+  | [], d, _ => ⟨d, Nat.le_add_right _ _, ⟨[], (List.append_nil _).symm⟩, fun _ h => by cases h⟩
   | x :: xs, d, hstep => by
       obtain ⟨d₁, hl₁, ⟨e₁, he₁⟩, hx⟩ :=
         hstep x List.mem_cons_self d ⟨[], (List.append_nil _).symm⟩
@@ -1269,7 +1222,7 @@ private theorem cutPosList {N : Nat} {cnf : CNF N} {α_idx : Type}
         d'.steps.length ≤ d.steps.length + xs.length ∧
         (∃ ext, d'.steps = d.steps ++ ext) ∧
         HasMCClause d' base
-  | [], d, hcur, _ => ⟨d, by simp, ⟨[], (List.append_nil _).symm⟩, hcur⟩
+  | [], d, hcur, _ => ⟨d, Nat.le_refl _, ⟨[], (List.append_nil _).symm⟩, hcur⟩
   | x :: xs, d, hcur, hpart => by
       let nextC := xs.map (fun y => ⟨varFn y, true⟩) ++ base
       obtain ⟨d₁, hl₁, ⟨e₁, he₁⟩, hnext⟩ := mcEmitResolve d (varFn x) nextC
@@ -1322,7 +1275,6 @@ private theorem mcAdmitSingleRefAxiom {n : Nat} {F : CNF n} {r B k : Nat}
       exact hsub_c lt₀ hlt₀
   exact ⟨d₂, by omega, ⟨e₁ ++ e₂, by rw [he₂, he₁, List.append_assoc]⟩, h₂⟩
 
-
 private theorem mcAdmitPairRefAxiom {n : Nat} {F : CNF n} {r B k : Nat}
     (hr : 0 < r) (hB : 0 < B) {cl : Clause (refVarCount n F.length r)}
     (hcl : cl ∈ refCNF F r) {u v : Fin r} (huv : u ≠ v)
@@ -1349,27 +1301,8 @@ private theorem mcAdmitPairRefAxiom {n : Nat} {F : CNF n} {r B k : Nat}
   have hsub_idx : ∀ w ∈ refClauseIndices cl, w = u ∨ w = v := fun w hw => by
     obtain ⟨lt, hlt, rfl⟩ := refClauseIndices_mem.mp hw
     exact hall lt hlt
-  have htwo : refClauseIndices cl = [u, v] ∨ refClauseIndices cl = [v, u] := by
-    rcases hxs : refClauseIndices cl with _ | ⟨a, _ | ⟨b, _ | ⟨c, _⟩⟩⟩
-    · rw [hxs] at hu_in; cases hu_in
-    · rw [hxs] at hu_in hv_in
-      rw [List.mem_singleton.mp hu_in, List.mem_singleton.mp hv_in] at huv
-      exact False.elim (huv rfl)
-    · rw [hxs] at hnd
-      have hab : a ≠ b := (List.nodup_cons.mp hnd).1 ∘ List.mem_singleton.mpr
-      rcases hsub_idx a (by rw [hxs]; simp) with rfl | rfl <;>
-        rcases hsub_idx b (by rw [hxs]; simp) with rfl | rfl
-      · exact False.elim (hab rfl)
-      · exact Or.inl rfl
-      · exact Or.inr rfl
-      · exact False.elim (hab rfl)
-    · rw [hxs] at hnd
-      have h1 := (List.nodup_cons.mp hnd).1
-      have h2 := (List.nodup_cons.mp (List.nodup_cons.mp hnd).2).1
-      rcases hsub_idx a (by rw [hxs]; simp) with rfl | rfl <;>
-        rcases hsub_idx b (by rw [hxs]; simp) with rfl | rfl <;>
-        rcases hsub_idx c (by rw [hxs]; simp) with rfl | rfl <;>
-        simp_all
+  have htwo : refClauseIndices cl = [u, v] ∨ refClauseIndices cl = [v, u] :=
+    refClauseIndices_pair_cases huv ⟨l₁, hl₁, hm₁⟩ ⟨l₂, hl₂, hm₂⟩ hall
   rcases htwo with hidx | hidx
   · let A := (gu ++ gv) ++ cl.map (mcLiftLitPair u cu cv)
     have hA_rel : A ∈ mcRelativizeRefClause (B := B) (k := k) cl := by
@@ -1411,7 +1344,7 @@ private theorem mcAdmitPairRefAxiom {n : Nat} {F : CNF n} {r B k : Nat}
 
 private theorem mcExistsSatLit {n : Nat} (α : Assignment n) :
     ∀ {c : Clause n}, c.eval α = true → ∃ lt ∈ c, lt.eval α = true
-  | [], hc => by simp [Clause.eval] at hc
+  | [], hc => by cases hc
   | lt :: lts, hc => by
       by_cases hlt : lt.eval α = true
       · exact ⟨lt, List.mem_cons_self, hlt⟩
@@ -1454,15 +1387,14 @@ private theorem mcAllFalseXorPairs_length_le (n m r B k : Nat) (u : Fin r) :
   have hfl : ∀ cs : List (Fin B), (cs.flatMap f).length ≤ cs.length * 2 ^ (k + 1) := by
     intro cs
     induction cs with
-    | nil => simp
+    | nil => exact Nat.zero_le _
     | cons c cs' ih =>
         rw [List.flatMap_cons, List.length_append, List.length_cons, Nat.add_mul, Nat.one_mul]
         have hfc : (f c).length ≤ 2 ^ (k + 1) := by
-          dsimp only [f]
-          rw [List.length_map, List.length_attach, ← (mcPList_spec n m r B k u c).1]
+          dsimp only [f]; rw [List.length_map, List.length_attach, ← (mcPList_spec n m r B k u c).1]
           exact (xorBlockClauses_spec (mcPList n m r B k u c) false).1
         omega
-  simpa only [List.length_finRange] using hfl (List.finRange B)
+  have hfin := hfl (List.finRange B); rwa [List.length_finRange] at hfin
 
 private theorem mcDeriveA0AndFinishI0 {n : Nat} {F : CNF n} {r B k : Nat}
     (hr : 0 < r) (hB : 0 < B) (α : Assignment n) (hsat : F.eval α = true)
@@ -1484,13 +1416,13 @@ private theorem mcDeriveA0AndFinishI0 {n : Nat} {F : CNF n} {r B k : Nat}
         (List.all_eq_true.mp hsat) (F[j]) (List.getElem_mem j.isLt)
       obtain ⟨wit, hwit_mem, hwit_ev⟩ := mcExistsSatLit α hce
       have hpol : wit.sign = α wit.var := by
-        cases hw : wit.sign <;> cases ha : α wit.var <;> simp_all [Lit.eval]
+        dsimp only [Lit.eval] at hwit_ev; exact beq_iff_eq.mp hwit_ev |>.symm
       let axC : Clause (refVarCount n m r) :=
         [⟨refVarI u ⟨j.val + 1, by omega⟩, false⟩, ⟨refVarD (m := m) u wit.var wit.sign, true⟩]
       have hax : axC ∈ refCNF F r :=
         mem_refCNF_of_block hr 18 (List.mem_flatMap.mpr ⟨u, List.mem_finRange u,
           List.mem_flatMap.mpr ⟨j, List.mem_finRange j, List.mem_map_of_mem hwit_mem⟩⟩)
-      exact mcAdmitSingleRefAxiom hr hB hax (by simp [axC]) u
+      exact mcAdmitSingleRefAxiom hr hB hax (List.cons_ne_nil _ _) u
         (fun lt hlt => by
           rcases List.mem_cons.mp hlt with rfl | h2
           · exact refMentionIndex_refVarI u _
@@ -1514,7 +1446,7 @@ private theorem mcDeriveA0AndFinishI0 {n : Nat} {F : CNF n} {r B k : Nat}
       Lit (multiCopyVarCount n m r B k))
   let tgtI := ⟨mcPayloadVar cu (refVarI u 0), true⟩ :: (posI ++ base)
   obtain ⟨d₂, hl₂, ⟨e₂, he₂⟩, hI_all⟩ := mcAdmitSingleRefAxiom hr hB haxI
-    (by simp [axI, List.finRange_succ]) u
+    (by dsimp only [axI]; rw [List.finRange_succ]; exact List.cons_ne_nil _ _) u
     (fun lt hlt => by
       obtain ⟨j, _, rfl⟩ := List.mem_map.mp hlt; exact refMentionIndex_refVarI u j)
     cu hgu tgtI
@@ -1569,7 +1501,7 @@ private theorem mcDeriveTrueZeroForGu {n : Nat} {F : CNF n} {r B k : Nat}
         mem_refCNF_of_block hr 13
           (List.mem_filterMap.mpr ⟨(u0, v), mem_mkPairs (u0, v),
             by dsimp only; rw [ite_pos_eq (Nat.zero_le v.val)]⟩)
-      exact mcAdmitSingleRefAxiom hr hB haxR (by simp [axR]) u0
+      exact mcAdmitSingleRefAxiom hr hB haxR (List.cons_ne_nil _ _) u0
         (fun lt hlt => by
           obtain rfl := List.mem_singleton.mp hlt; exact refMentionIndex_refVarR u0 _)
         cu hgu _
@@ -1584,7 +1516,7 @@ private theorem mcDeriveTrueZeroForGu {n : Nat} {F : CNF n} {r B k : Nat}
     (⟨mcPayloadVar cu (refVarR (n := n) (m := m) u0 ⟨v.val + 1, by omega⟩), true⟩ :
       Lit (multiCopyVarCount n m r B k))
   obtain ⟨d₂, hl₂, ⟨e₂, he₂⟩, hR_pos⟩ := mcAdmitSingleRefAxiom hr hB haxAllR
-    (by simp [axAllR, List.finRange_succ]) u0
+    (by dsimp only [axAllR]; rw [List.finRange_succ]; exact List.cons_ne_nil _ _) u0
     (fun lt hlt => by
       obtain ⟨v, _, rfl⟩ := List.mem_map.mp hlt; exact refMentionIndex_refVarR u0 v)
     cu hgu (posR ++ r0Base)
@@ -1604,7 +1536,7 @@ private theorem mcDeriveTrueZeroForGu {n : Nat} {F : CNF n} {r B k : Nat}
   have hax11 : ax11 ∈ refCNF F r :=
     mem_refCNF_of_block hr 11 (List.mem_map.mpr ⟨u0, List.mem_finRange u0, rfl⟩)
   let i0Tgt := ⟨mcPayloadVar cu (refVarI u0 0), false⟩ :: base
-  obtain ⟨d₄, hl₄, ⟨e₄, he₄⟩, hc11⟩ := mcAdmitSingleRefAxiom hr hB hax11 (by simp [ax11]) u0
+  obtain ⟨d₄, hl₄, ⟨e₄, he₄⟩, hc11⟩ := mcAdmitSingleRefAxiom hr hB hax11 (List.cons_ne_nil _ _) u0
     (fun lt hlt => by
       rcases List.mem_cons.mp hlt with rfl | h2
       · exact refMentionIndex_refVarI u0 0
@@ -1675,12 +1607,13 @@ private theorem mcDeriveEdgePairForGv {n : Nat} {F : CNF n} {r B k : Nat}
     dsimp only [axMain, eRefVar]
     cases hα : α i
     · exact mem_refCNF_of_block hr 15 (List.mem_flatMap.mpr ⟨(u, v), mem_mkPairs (u, v),
-        List.mem_map.mpr ⟨i, List.mem_finRange i, by simp⟩⟩)
+        List.mem_map.mpr ⟨i, List.mem_finRange i, by simp only [hα]; rfl⟩⟩)
     · exact mem_refCNF_of_block hr 14 (List.mem_flatMap.mpr ⟨(u, v), mem_mkPairs (u, v),
-        List.mem_map.mpr ⟨i, List.mem_finRange i, by simp⟩⟩)
+        List.mem_map.mpr ⟨i, List.mem_finRange i, by simp only [hα]; rfl⟩⟩)
   obtain ⟨d₁, hl₁, ⟨e₁, he₁⟩, hmain⟩ := mcAdmitPairRefAxiom hr hB haxMain huv
     ⟨⟨eRefVar, false⟩, List.mem_cons_self, he_idx⟩
-    ⟨⟨refVarD v i (!(α i)), true⟩, by simp [axMain], refMentionIndex_refVarD v i _⟩
+    ⟨⟨refVarD v i (!(α i)), true⟩, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self),
+      refMentionIndex_refVarD v i _⟩
     (fun lt hlt => by
       simp only [axMain, List.mem_cons, List.mem_nil_iff, or_false] at hlt
       rcases hlt with rfl | rfl | rfl
@@ -1708,7 +1641,7 @@ private theorem mcDeriveEdgePairForGv {n : Nat} {F : CNF n} {r B k : Nat}
     mem_refCNF_of_block hr 19 (List.mem_flatMap.mpr ⟨v, List.mem_finRange v,
       List.mem_map.mpr ⟨i, List.mem_finRange i, rfl⟩⟩)
   let flipTgt := ⟨mcPayloadVar cv (refVarD v i (α i)), false⟩ :: targetGv
-  obtain ⟨d₂, hl₂, ⟨e₂, he₂⟩, hc19⟩ := mcAdmitSingleRefAxiom hr hB hax19 (by simp [ax19]) v
+  obtain ⟨d₂, hl₂, ⟨e₂, he₂⟩, hc19⟩ := mcAdmitSingleRefAxiom hr hB hax19 (List.cons_ne_nil _ _) v
     (fun lt hlt => by
       rcases List.mem_cons.mp hlt with rfl | h2
       · exact refMentionIndex_refVarD v i false
@@ -1749,7 +1682,7 @@ private theorem mcDeriveEdgePairForGv {n : Nat} {F : CNF n} {r B k : Nat}
         by_cases heq : i' = i
         · subst heq; exact Or.inl rfl
         · refine Or.inr (List.mem_append_left _ (List.mem_map.mpr ⟨i', ?_, rfl⟩))
-          simp [restI, heq])
+          exact List.mem_filter.mpr ⟨List.mem_finRange i', bne_iff_ne.mpr heq⟩)
     (fun lt hlt => by
       rcases List.mem_cons.mp hlt with rfl | htl
       · exact Or.inl rfl
@@ -1770,15 +1703,16 @@ private theorem mcDeriveEdgePairForGv {n : Nat} {F : CNF n} {r B k : Nat}
           refine mem_refCNF_of_block hr 17 (List.mem_flatMap.mpr ⟨(u, v), mem_mkPairs (u, v),
             List.mem_flatMap.mpr ⟨(i, i'), mem_mkPairs (i, i'), ?_⟩⟩)
           rw [ite_pos_eq hne_i]
-          exact List.mem_map.mpr ⟨α i', by cases α i' <;> simp, rfl⟩
+          exact List.mem_map.mpr ⟨α i', by cases α i' <;> simp only [List.mem_cons, or_true, true_or], rfl⟩
         · simp only [↓reduceIte]
           refine mem_refCNF_of_block hr 16 (List.mem_flatMap.mpr ⟨(u, v), mem_mkPairs (u, v),
             List.mem_flatMap.mpr ⟨(i, i'), mem_mkPairs (i, i'), ?_⟩⟩)
           rw [ite_pos_eq hne_i]
-          exact List.mem_map.mpr ⟨α i', by cases α i' <;> simp, rfl⟩
+          exact List.mem_map.mpr ⟨α i', by cases α i' <;> simp only [List.mem_cons, or_true, true_or], rfl⟩
       exact mcAdmitPairRefAxiom hr hB haxT huv
         ⟨⟨eRefVar, false⟩, List.mem_cons_self, he_idx⟩
-        ⟨⟨refVarD v i' (α i'), false⟩, by simp [axT], refMentionIndex_refVarD v i' _⟩
+        ⟨⟨refVarD v i' (α i'), false⟩, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self),
+          refMentionIndex_refVarD v i' _⟩
         (fun lt hlt => by
           simp only [axT, List.mem_cons, List.mem_nil_iff, or_false] at hlt
           rcases hlt with rfl | rfl | rfl | rfl
@@ -1809,7 +1743,7 @@ private theorem mcDeriveEdgePairForGv {n : Nat} {F : CNF n} {r B k : Nat}
     (fun i' : Fin n => mcPayloadVar cv (refVarD v i' (α i'))) targetGv
     restI d₅ (hasMCClause_mono ⟨e₅, he₅⟩ hpost) htrs
   have hrest_len : restI.length ≤ n :=
-    Nat.le_trans (List.length_filter_le _ _) (by simp)
+    Nat.le_trans (List.length_filter_le _ _) (by rw [List.length_finRange])
   refine ⟨d₆, ?_,
     ⟨e₁ ++ e₂ ++ e₃ ++ e₄ ++ e₅ ++ e₆, by
       rw [he₆, he₅, he₄, he₃, he₂, he₁]; simp only [List.append_assoc]⟩,
@@ -1833,25 +1767,20 @@ private theorem mcDeriveTrueForGu {n : Nat} {F : CNF n} {r B k : Nat}
   let m := F.length
   let K2 := 2 ^ (k + 1)
   let K8 := 8 ^ (k + 1)
-  have hK8_ge8 : 8 ≤ K8 := by
-    dsimp only [K8]
-    calc 8 = 8 ^ 1 := by simp
-      _ ≤ 8 ^ (k + 1) := Nat.pow_le_pow_right (by decide) (by omega)
-  have hK2_le_K8 : K2 ≤ K8 := Nat.pow_le_pow_left (by decide : 2 ≤ 8) (k + 1)
+  have hK8_ge8 : 8 ≤ K8 := Nat.le_trans (by rw [Nat.pow_one]) (Nat.pow_le_pow_right (Nat.succ_pos 7) (by omega))
+  have hK2_le_K8 : K2 ≤ K8 := Nat.pow_le_pow_left (by omega) (k + 1)
   by_cases hu0 : u.val = 0
-  · have hueq : u = ⟨0, hr⟩ := Fin.ext hu0
-    subst hueq
+  · obtain rfl : u = ⟨0, hr⟩ := Fin.ext hu0
     obtain ⟨d', hl', he', hfin⟩ := mcDeriveTrueZeroForGu hr hB α hsat cu hgu d
     refine ⟨d', ?_, he', hfin⟩
-    have h1 : 3 * r + 12 ≤ 12 * (r + 1) := by omega
-    have h2 : 12 * (r + 1) ≤ 32 * K8 * (r + 1) * (B + 1) * (n + 1) ^ 2 := by
-      have hp : 1 ≤ K8 * (B + 1) * (n + 1) ^ 2 :=
-        Nat.mul_pos (Nat.mul_pos (by omega) (by omega)) (Nat.pow_pos (Nat.succ_pos n))
-      calc 12 * (r + 1) ≤ 32 * (r + 1) * 1 := by omega
-        _ ≤ 32 * (r + 1) * (K8 * (B + 1) * (n + 1) ^ 2) := Nat.mul_le_mul_left _ hp
-        _ = 32 * K8 * (r + 1) * (B + 1) * (n + 1) ^ 2 := by ring
+    have hp : 1 ≤ K8 * (B + 1) * (n + 1) ^ 2 :=
+      Nat.mul_pos (Nat.mul_pos (by omega) (Nat.succ_pos B)) (Nat.pow_pos (Nat.succ_pos n))
+    have h2_le := Nat.mul_le_mul_left (32 * (r + 1)) hp
+    rw [Nat.mul_one] at h2_le
+    have h2 : 32 * (r + 1) ≤ 32 * K8 * (r + 1) * (B + 1) * (n + 1) ^ 2 :=
+      Nat.le_trans h2_le (Nat.le_of_eq (by ac_rfl))
     dsimp only [K8] at h2
-    have h3F : 3 * (F.length + 1) = 3 * F.length + 3 := by ring
+    have h3F : 3 * (F.length + 1) = 3 * F.length + 3 := by rw [Nat.mul_add, Nat.mul_one]
     omega
   · let base := gu ++ mcTrueLits m r B k α u cu
     let v0Base : Clause (multiCopyVarCount n m r B k) :=
@@ -1899,19 +1828,16 @@ private theorem mcDeriveTrueForGu {n : Nat} {F : CNF n} {r B k : Nat}
                 ⟨ec₁ ++ ec₂ ++ ec₃, by rw [hec₃, hec₂, hec₁]; simp only [List.append_assoc]⟩,
                 hmid_v⟩
               have hpair_bd := mcAllFalseXorPairs_length_le n m r B k v
-              have hm1 : (mcAllFalseXorPairs n m r B k v).length * (3 * n + 8) ≤
-                  B * K8 * (3 * n + 8) := by
-                calc (mcAllFalseXorPairs n m r B k v).length * (3 * n + 8)
-                    ≤ (B * K2) * (3 * n + 8) := Nat.mul_le_mul_right _ hpair_bd
-                  _ ≤ (B * K8) * (3 * n + 8) :=
-                      Nat.mul_le_mul_right _ (Nat.mul_le_mul_left B hK2_le_K8)
+              have hm1 : (mcAllFalseXorPairs n m r B k v).length * (3 * n + 8) ≤ B * K8 * (3 * n + 8) :=
+                Nat.mul_le_mul_right _ (Nat.le_trans hpair_bd (Nat.mul_le_mul_left B hK2_le_K8))
               have hm2 : B * K8 * (3 * n + 8) + 16 * K8 * B + 1 ≤ stepPerV := by
                 have hBK8 : 1 ≤ B * K8 := Nat.mul_pos hB (by omega)
                 dsimp only [stepPerV]
-                calc B * K8 * (3 * n + 8) + 16 * K8 * B + 1
-                    = B * K8 * (3 * n + 24) + 1 := by ring
-                  _ ≤ B * K8 * (3 * n + 24) + B * K8 := Nat.add_le_add_left hBK8 _
-                  _ = B * K8 * (3 * n + 25) := by ring
+                rw [Nat.mul_add (B * K8) (3 * n) 8, Nat.mul_add (B * K8) (3 * n + 24) 1, Nat.mul_one,
+                  Nat.mul_add (B * K8) (3 * n) 24]
+                have h24 : B * K8 * 8 + 16 * K8 * B = B * K8 * 24 := by
+                  rw [Nat.mul_comm 16 K8, Nat.mul_comm (K8 * 16) B, ← Nat.mul_assoc B K8 16, ← Nat.mul_add]
+                omega
               dsimp only [K8] at hm1 hm2
               omega
             · have hle_uv : u.val ≤ v.val := Nat.le_of_not_lt hvu
@@ -1920,11 +1846,10 @@ private theorem mcDeriveTrueForGu {n : Nat} {F : CNF n} {r B k : Nat}
                 dsimp only [axO, eRefFn]
                 cases hα : α i
                 · exact mem_refCNF_of_block hr 13
-                    (List.mem_filterMap.mpr ⟨(u, v), mem_mkPairs (u, v), by simp [hle_uv]⟩)
+                    (List.mem_filterMap.mpr ⟨(u, v), mem_mkPairs (u, v), by rw [ite_pos_eq hle_uv]; rfl⟩)
                 · exact mem_refCNF_of_block hr 12
-                    (List.mem_filterMap.mpr ⟨(u, v), mem_mkPairs (u, v), by simp [hle_uv]⟩)
-              obtain ⟨dc₁, hlc₁, hec₁, hmid_v⟩ := mcAdmitSingleRefAxiom hr hB haxO
-                (by simp [axO]) u
+                    (List.mem_filterMap.mpr ⟨(u, v), mem_mkPairs (u, v), by rw [ite_pos_eq hle_uv]; rfl⟩)
+              obtain ⟨dc₁, hlc₁, hec₁, hmid_v⟩ := mcAdmitSingleRefAxiom hr hB haxO (List.cons_ne_nil _ _) u
                 (fun lt hlt => by
                   obtain rfl := List.mem_singleton.mp hlt
                   dsimp only [eRefFn]
@@ -1938,12 +1863,8 @@ private theorem mcDeriveTrueForGu {n : Nat} {F : CNF n} {r B k : Nat}
                 d_v
               refine ⟨dc₁, ?_, hec₁, hmid_v⟩
               have h2_le : 2 ≤ stepPerV := by
-                have hBK8 : 8 ≤ B * K8 := by
-                  calc 8 = 1 * 8 := by simp
-                    _ ≤ B * K8 := Nat.mul_le_mul hB hK8_ge8
-                dsimp only [stepPerV]
-                calc 2 ≤ 8 * 25 := by decide
-                  _ ≤ (B * K8) * (3 * n + 25) := Nat.mul_le_mul hBK8 (by omega)
+                have hBK8 := Nat.le_trans (by rw [Nat.one_mul]) (Nat.mul_le_mul hB hK8_ge8)
+                exact Nat.le_trans (by omega) (Nat.mul_le_mul hBK8 (show 25 ≤ 3 * n + 25 by omega))
               omega
         -- Admit Block 2/3: ⋁_{v=0}^r eRef(u, v)
         let axEdgeAll : Clause (refVarCount n m r) :=
@@ -1952,12 +1873,14 @@ private theorem mcDeriveTrueForGu {n : Nat} {F : CNF n} {r B k : Nat}
         have haxEdgeAll : axEdgeAll ∈ refCNF F r := by
           dsimp only [axEdgeAll]
           cases hα : α i
-          · exact mem_refCNF_of_block hr 3 (List.mem_map.mpr ⟨u, List.mem_finRange u, by simp⟩)
-          · exact mem_refCNF_of_block hr 2 (List.mem_map.mpr ⟨u, List.mem_finRange u, by simp⟩)
+          · exact mem_refCNF_of_block hr 3
+              (List.mem_map.mpr ⟨u, List.mem_finRange u, by simp only [hα, Bool.false_eq_true, ↓reduceIte]⟩)
+          · exact mem_refCNF_of_block hr 2
+              (List.mem_map.mpr ⟨u, List.mem_finRange u, by simp only [hα, ↓reduceIte]⟩)
         let posE := (List.finRange r).map fun v : Fin r =>
           (⟨mcPayloadVar cu (eRefFn v), true⟩ : Lit (multiCopyVarCount n m r B k))
         obtain ⟨dv₂, hlv₂, ⟨ev₂, hev₂⟩, hE_pos⟩ := mcAdmitSingleRefAxiom hr hB haxEdgeAll
-          (by simp [axEdgeAll, List.finRange_succ]) u
+          (by dsimp only [axEdgeAll]; rw [List.finRange_succ]; exact List.cons_ne_nil _ _) u
           (fun lt hlt => by
             obtain ⟨v, _, rfl⟩ := List.mem_map.mp hlt
             cases α i
@@ -1984,7 +1907,11 @@ private theorem mcDeriveTrueForGu {n : Nat} {F : CNF n} {r B k : Nat}
           fun lt hlt => by
             rcases List.mem_cons.mp hlt with rfl | htl
             · dsimp only [eRef0, v0Base]
-              cases α i <;> simp
+              cases α i
+              · simp only [Bool.false_eq_true, ↓reduceIte]
+                exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
+              · simp only [↓reduceIte]
+                exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
             · rcases List.mem_cons.mp htl with rfl | htl'
               · exact List.mem_cons_self
               · exact List.mem_cons_of_mem _
@@ -2005,7 +1932,7 @@ private theorem mcDeriveTrueForGu {n : Nat} {F : CNF n} {r B k : Nat}
       (⟨mcPayloadVar cu (refVarV u ⟨i.val + 1, by omega⟩), true⟩ :
         Lit (multiCopyVarCount n m r B k))
     obtain ⟨d₂, hl₂, ⟨e₂, he₂⟩, hV_pos⟩ := mcAdmitSingleRefAxiom hr hB haxAllV
-      (by simp [axAllV, List.finRange_succ]) u
+      (by dsimp only [axAllV]; rw [List.finRange_succ]; exact List.cons_ne_nil _ _) u
       (fun lt hlt => by
         obtain ⟨i, _, rfl⟩ := List.mem_map.mp hlt; exact refMentionIndex_refVarV u i)
       cu hgu (posV ++ v0Base)
@@ -2029,7 +1956,7 @@ private theorem mcDeriveTrueForGu {n : Nat} {F : CNF n} {r B k : Nat}
     let ax8 : Clause (refVarCount n m r) := [⟨refVarI u 0, false⟩, ⟨refVarV u 0, false⟩]
     have hax8 : ax8 ∈ refCNF F r :=
       mem_refCNF_of_block hr 8 (List.mem_map.mpr ⟨u, List.mem_finRange u, rfl⟩)
-    obtain ⟨d₄, hl₄, ⟨e₄, he₄⟩, hc8⟩ := mcAdmitSingleRefAxiom hr hB hax8 (by simp [ax8]) u
+    obtain ⟨d₄, hl₄, ⟨e₄, he₄⟩, hc8⟩ := mcAdmitSingleRefAxiom hr hB hax8 (List.cons_ne_nil _ _) u
       (fun lt hlt => by
         rcases List.mem_cons.mp hlt with rfl | h2
         · exact refMentionIndex_refVarI u 0
@@ -2058,7 +1985,7 @@ private theorem mcDeriveTrueForGu {n : Nat} {F : CNF n} {r B k : Nat}
     let ax10 : Clause (refVarCount n m r) := [⟨refVarI u 0, false⟩, ⟨refVarL u 0, false⟩]
     have hax10 : ax10 ∈ refCNF F r :=
       mem_refCNF_of_block hr 10 (List.mem_map.mpr ⟨u, List.mem_finRange u, rfl⟩)
-    obtain ⟨d₆, hl₆, ⟨e₆, he₆⟩, hc10⟩ := mcAdmitSingleRefAxiom hr hB hax10 (by simp [ax10]) u
+    obtain ⟨d₆, hl₆, ⟨e₆, he₆⟩, hc10⟩ := mcAdmitSingleRefAxiom hr hB hax10 (List.cons_ne_nil _ _) u
       (fun lt hlt => by
         rcases List.mem_cons.mp hlt with rfl | h2
         · exact refMentionIndex_refVarI u 0
@@ -2078,7 +2005,7 @@ private theorem mcDeriveTrueForGu {n : Nat} {F : CNF n} {r B k : Nat}
     let ax11 : Clause (refVarCount n m r) := [⟨refVarI u 0, false⟩, ⟨refVarR u 0, false⟩]
     have hax11 : ax11 ∈ refCNF F r :=
       mem_refCNF_of_block hr 11 (List.mem_map.mpr ⟨u, List.mem_finRange u, rfl⟩)
-    obtain ⟨d₈, hl₈, ⟨e₈, he₈⟩, hc11⟩ := mcAdmitSingleRefAxiom hr hB hax11 (by simp [ax11]) u
+    obtain ⟨d₈, hl₈, ⟨e₈, he₈⟩, hc11⟩ := mcAdmitSingleRefAxiom hr hB hax11 (List.cons_ne_nil _ _) u
       (fun lt hlt => by
         rcases List.mem_cons.mp hlt with rfl | h2
         · exact refMentionIndex_refVarI u 0
@@ -2103,49 +2030,32 @@ private theorem mcDeriveTrueForGu {n : Nat} {F : CNF n} {r B k : Nat}
     simp only [List.length_finRange] at hl₁ hl₃
     have h_quad : n * stepPerI + n + 12 ≤ 32 * K8 * (r + 1) * (B + 1) * (n + 1) ^ 2 := by
       dsimp only [stepPerI, stepPerV]
-      have h3n25 : 3 * n + 25 ≤ 25 * (n + 1) := by omega
-      have hB1 : B ≤ B + 1 := Nat.le_succ B
-      have hr1 : r ≤ r + 1 := Nat.le_succ r
-      have hn1 : n ≤ n + 1 := Nat.le_succ n
-      have hmain_t : n * (r * (B * K8 * (3 * n + 25))) ≤
-          25 * K8 * (r + 1) * (B + 1) * (n + 1) ^ 2 := by
-        calc n * (r * (B * K8 * (3 * n + 25)))
-            ≤ (n + 1) * ((r + 1) * ((B + 1) * K8 * (25 * (n + 1)))) :=
-              Nat.mul_le_mul hn1
-                (Nat.mul_le_mul hr1
-                  (Nat.mul_le_mul (Nat.mul_le_mul_right K8 hB1) h3n25))
-          _ = 25 * K8 * (r + 1) * (B + 1) * (n + 1) ^ 2 := by ring
-      have hrem_t : n * (r + 3) + n + 12 ≤ 7 * K8 * (r + 1) * (B + 1) * (n + 1) ^ 2 := by
-        have hKB : 16 ≤ K8 * (B + 1) := by
-          calc 16 = 8 * 2 := by decide
-            _ ≤ K8 * (B + 1) := Nat.mul_le_mul hK8_ge8 (by omega)
-        let Z := (r + 1) * ((n + 1) * (n + 1))
-        have hZ1 : 1 ≤ Z := Nat.mul_pos (Nat.succ_pos r) (Nat.mul_pos (Nat.succ_pos n) (Nat.succ_pos n))
-        have hnr_Z : n * r ≤ Z := by
-          dsimp only [Z]
-          calc n * r = r * n := Nat.mul_comm n r
-            _ ≤ (r + 1) * ((n + 1) * (n + 1)) :=
-                Nat.mul_le_mul (Nat.le_succ r)
-                  (Nat.le_trans (Nat.le_succ n) (Nat.le_mul_of_pos_right _ (Nat.succ_pos n)))
-        have hn_Z : n ≤ Z := by
-          dsimp only [Z]
-          calc n ≤ 1 * ((n + 1) * 1) := by omega
-            _ ≤ (r + 1) * ((n + 1) * (n + 1)) :=
-                Nat.mul_le_mul (Nat.succ_pos r) (Nat.mul_le_mul_left _ (Nat.succ_pos n))
-        calc n * (r + 3) + n + 12
-            = n * r + 4 * n + 12 := by ring
-          _ ≤ Z + 4 * Z + 12 * Z := by omega
-          _ = Z * 17 := by ring
-          _ ≤ Z * (7 * (K8 * (B + 1))) := Nat.mul_le_mul_left Z (by omega)
-          _ = 7 * K8 * (r + 1) * (B + 1) * (n + 1) ^ 2 := by dsimp only [Z]; ring
-      have hexp : n * (r * (B * K8 * (3 * n + 25)) + r + 3) + n + 12 =
-          n * (r * (B * K8 * (3 * n + 25))) + (n * (r + 3) + n + 12) := by ring
-      have hsum32 : 25 * K8 * (r + 1) * (B + 1) * (n + 1) ^ 2 +
-          7 * K8 * (r + 1) * (B + 1) * (n + 1) ^ 2 =
-          32 * K8 * (r + 1) * (B + 1) * (n + 1) ^ 2 := by ring
-      omega
+      have hmain_t : n * (r * (B * K8 * (3 * n + 25))) ≤ 25 * K8 * (r + 1) * (B + 1) * (n + 1) ^ 2 :=
+        Nat.le_trans (Nat.mul_le_mul (show n ≤ n + 1 by omega) (Nat.mul_le_mul (show r ≤ r + 1 by omega)
+          (Nat.mul_le_mul (Nat.mul_le_mul_right K8 (show B ≤ B + 1 by omega))
+            (show 3 * n + 25 ≤ 25 * (n + 1) by omega))))
+          (Nat.le_of_eq (by rw [Nat.pow_two]; ac_rfl))
+      have hKB : 16 ≤ K8 * (B + 1) := Nat.le_trans (by omega) (Nat.mul_le_mul hK8_ge8 (show 2 ≤ B + 1 by omega))
+      let Z := (r + 1) * ((n + 1) * (n + 1))
+      have hZ1 : 1 ≤ Z := Nat.mul_pos (Nat.succ_pos r) (Nat.mul_pos (Nat.succ_pos n) (Nat.succ_pos n))
+      have hnr_Z : n * r ≤ Z := by
+        rw [Nat.mul_comm n r]
+        exact Nat.mul_le_mul (Nat.le_succ r) (Nat.le_trans (Nat.le_succ n) (Nat.le_mul_of_pos_right _ (Nat.succ_pos n)))
+      have hn_Z : n ≤ Z := Nat.le_trans (by omega)
+        (Nat.mul_le_mul (Nat.succ_pos r) (Nat.mul_le_mul_left _ (Nat.succ_pos n)))
+      have hrem1 : Z * 17 ≤ 7 * K8 * (r + 1) * (B + 1) * (n + 1) ^ 2 :=
+        Nat.le_trans (Nat.mul_le_mul_left Z (Nat.le_trans (by omega : 17 ≤ 7 * 16) (Nat.mul_le_mul_left 7 hKB)))
+          (Nat.le_of_eq (by dsimp only [Z]; rw [Nat.pow_two]; ac_rfl))
+      let T := K8 * (r + 1) * (B + 1) * (n + 1) ^ 2
+      have h25T : 25 * K8 * (r + 1) * (B + 1) * (n + 1) ^ 2 = 25 * T := by dsimp only [T]; ac_rfl
+      have h7T : 7 * K8 * (r + 1) * (B + 1) * (n + 1) ^ 2 = 7 * T := by dsimp only [T]; ac_rfl
+      have h32T : 32 * K8 * (r + 1) * (B + 1) * (n + 1) ^ 2 = 32 * T := by dsimp only [T]; ac_rfl
+      have hsum32 : 25 * T + 7 * T = 32 * T := by rw [← Nat.add_mul]
+      have hrem_z : n * r + n * 3 + n + 12 ≤ Z * 17 := by omega
+      rw [Nat.mul_add n, Nat.mul_add n]
+      rw [h25T] at hmain_t; rw [h7T] at hrem1; rw [h32T]; omega
     dsimp only [K8, m] at h_quad hl₁₀ ⊢
-    have h3F : 3 * (F.length + 1) = 3 * F.length + 3 := by ring
+    have h3F : 3 * (F.length + 1) = 3 * F.length + 3 := by rw [Nat.mul_add, Nat.mul_one]
     omega
 
 /-- **Constructive Polynomial-Size `DAGRes` Refutation of `multiCopyRefCNF F r B k` (`F ∈ SAT`):**
@@ -2164,7 +2074,7 @@ theorem multiCopyRef_sat_dagRes {n : Nat} (F : CNF n) (α : Assignment n)
       let K2 := 2 ^ (k + 1)
       let K8 := 8 ^ (k + 1)
       let K16 := 16 ^ (k + 1)
-      have hK2_pos : 1 ≤ K2 := Nat.one_le_pow _ 2 (by decide)
+      have hK2_pos : 1 ≤ K2 := Nat.one_le_pow _ 2 (Nat.succ_pos 1)
       have hK16_eq : K2 * K8 = K16 := by
         dsimp only [K2, K8, K16]
         rw [← Nat.mul_pow]
@@ -2181,7 +2091,7 @@ theorem multiCopyRef_sat_dagRes {n : Nat} (F : CNF n) (α : Assignment n)
         induction uBound with
         | zero =>
             intro _
-            exact ⟨⟨[], rfl⟩, by simp, fun _ h => absurd h (Nat.not_lt_zero _)⟩
+            exact ⟨⟨[], rfl⟩, Nat.zero_le _, fun _ h => absurd h (Nat.not_lt_zero _)⟩
         | succ ub ih =>
             intro hub1
             obtain ⟨d_prev, hl_prev, hprev⟩ := ih (Nat.le_of_succ_le hub1)
@@ -2225,8 +2135,8 @@ theorem multiCopyRef_sat_dagRes {n : Nat} (F : CNF n) (α : Assignment n)
               let ax20 : Clause (refVarCount n m r) := [⟨refVarD (m := m) lastU i (α i), false⟩]
               have hax20 : ax20 ∈ refCNF F r := by
                 refine mem_refCNF_of_block hr 20 (List.mem_flatMap.mpr ⟨i, List.mem_finRange i, ?_⟩)
-                exact List.mem_map.mpr ⟨α i, by cases α i <;> simp, rfl⟩
-              exact mcAdmitSingleRefAxiom hr hB hax20 (by simp [ax20]) lastU
+                exact List.mem_map.mpr ⟨α i, by cases α i <;> simp only [List.mem_cons, or_true, true_or], rfl⟩
+              exact mcAdmitSingleRefAxiom hr hB hax20 (List.cons_ne_nil _ _) lastU
                 (fun lt hlt => by
                   obtain rfl := List.mem_singleton.mp hlt; exact refMentionIndex_refVarD lastU i _)
                 cu hgu _
@@ -2278,93 +2188,81 @@ theorem multiCopyRef_sat_dagRes {n : Nat} (F : CNF n) (α : Assignment n)
       rw [List.length_append, List.length_singleton]
       have hp_last := mcAllFalseXorPairs_length_le n m r B k lastU
       have h_main_bd : r * stepU ≤
-          32 * K16 * (r + 1) ^ 2 * (B + 1) ^ 2 * (n + 1) ^ 2 +
-            3 * K2 * (r + 1) * (B + 1) * (m + 1) := by
+          32 * K16 * (r + 1) ^ 2 * (B + 1) ^ 2 * (n + 1) ^ 2 + 3 * K2 * (r + 1) * (B + 1) * (m + 1) := by
         dsimp only [stepU, stepGu]
-        calc r * (B * K2 * (32 * K8 * (r + 1) * (B + 1) * (n + 1) ^ 2 + 3 * (m + 1)))
-            ≤ (r + 1) * ((B + 1) * K2 * (32 * K8 * (r + 1) * (B + 1) * (n + 1) ^ 2 + 3 * (m + 1))) :=
-              Nat.mul_le_mul (Nat.le_succ r)
-                (Nat.mul_le_mul_right _ (Nat.mul_le_mul_right K2 (Nat.le_succ B)))
-          _ = 32 * (K2 * K8) * (r + 1) ^ 2 * (B + 1) ^ 2 * (n + 1) ^ 2 +
-                3 * K2 * (r + 1) * (B + 1) * (m + 1) := by ring
-          _ = 32 * K16 * (r + 1) ^ 2 * (B + 1) ^ 2 * (n + 1) ^ 2 +
-                3 * K2 * (r + 1) * (B + 1) * (m + 1) := by rw [hK16_eq]
-      have h_tail_bd : (mcAllFalseXorPairs n m r B k lastU).length * (3 * n + 1) +
-          16 * K8 * B + 1 ≤
-          32 * K16 * (r + 1) ^ 2 * (B + 1) ^ 2 * (n + 1) ^ 2 := by
-        have hK8_le_K16 : K8 ≤ K16 := Nat.pow_le_pow_left (by decide : 8 ≤ 16) (k + 1)
-        have hK2_le_K16 : K2 ≤ K16 := Nat.pow_le_pow_left (by decide : 2 ≤ 16) (k + 1)
-        have h1 : (mcAllFalseXorPairs n m r B k lastU).length * (3 * n + 1) ≤
-            (B + 1) * K16 * (3 * (n + 1)) := by
-          calc (mcAllFalseXorPairs n m r B k lastU).length * (3 * n + 1)
-              ≤ (B * K2) * (3 * n + 1) := Nat.mul_le_mul_right _ hp_last
-            _ ≤ ((B + 1) * K16) * (3 * (n + 1)) :=
-                Nat.mul_le_mul (Nat.mul_le_mul (Nat.le_succ B) hK2_le_K16) (by omega)
-            _ = (B + 1) * K16 * (3 * (n + 1)) := by ring
-        have h2 : (B + 1) * K16 * (3 * (n + 1)) + 16 * K8 * B + 1 ≤
+        have h := Nat.mul_le_mul (show r ≤ r + 1 by omega)
+          (Nat.mul_le_mul_right (32 * K8 * (r + 1) * (B + 1) * (n + 1) ^ 2 + 3 * (m + 1))
+            (Nat.mul_le_mul_right K2 (show B ≤ B + 1 by omega)))
+        have hL_eq : (r + 1) * ((B + 1) * K2) * (32 * K8 * (r + 1) * (B + 1) * (n + 1) ^ 2) =
             32 * K16 * (r + 1) ^ 2 * (B + 1) ^ 2 * (n + 1) ^ 2 := by
-          have h16B : 16 * K8 * B + 1 ≤ 17 * K16 * (B + 1) := by
-            have hK16_pos : 1 ≤ K16 := Nat.one_le_pow _ 16 (by decide)
-            calc 16 * K8 * B + 1 ≤ 16 * K16 * (B + 1) + K16 * (B + 1) :=
-                  Nat.add_le_add
-                    (Nat.mul_le_mul (Nat.mul_le_mul_left 16 hK8_le_K16) (Nat.le_succ B))
-                    (Nat.mul_pos hK16_pos (Nat.succ_pos B))
-              _ = 17 * K16 * (B + 1) := by ring
-          have hgrow : (B + 1) * (n + 1) ≤ (r + 1) ^ 2 * (B + 1) ^ 2 * (n + 1) ^ 2 := by
-            have hr_pos : 1 ≤ (r + 1) ^ 2 := Nat.pow_pos (Nat.succ_pos r)
-            have hB_sq : B + 1 ≤ (B + 1) ^ 2 := Nat.le_self_pow (by decide) (B + 1)
-            have hn_sq : n + 1 ≤ (n + 1) ^ 2 := Nat.le_self_pow (by decide) (n + 1)
-            calc (B + 1) * (n + 1) = 1 * ((B + 1) * (n + 1)) := by ring
-              _ ≤ (r + 1) ^ 2 * ((B + 1) ^ 2 * (n + 1) ^ 2) :=
-                  Nat.mul_le_mul hr_pos (Nat.mul_le_mul hB_sq hn_sq)
-              _ = (r + 1) ^ 2 * (B + 1) ^ 2 * (n + 1) ^ 2 := by ring
-          calc (B + 1) * K16 * (3 * (n + 1)) + 16 * K8 * B + 1
-              ≤ 3 * K16 * ((B + 1) * (n + 1)) + 17 * K16 * ((B + 1) * (n + 1)) := by
-                have h3 : (B + 1) * K16 * (3 * (n + 1)) = 3 * K16 * ((B + 1) * (n + 1)) := by ring
-                have h17 : 17 * K16 * (B + 1) ≤ 17 * K16 * ((B + 1) * (n + 1)) := by
-                  calc 17 * K16 * (B + 1) = 17 * K16 * ((B + 1) * 1) := by ring
-                    _ ≤ 17 * K16 * ((B + 1) * (n + 1)) :=
-                        Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ (Nat.succ_pos n))
-                omega
-            _ = 20 * K16 * ((B + 1) * (n + 1)) := by ring
-            _ ≤ 32 * K16 * ((r + 1) ^ 2 * (B + 1) ^ 2 * (n + 1) ^ 2) :=
-                Nat.mul_le_mul (Nat.mul_le_mul_right K16 (by decide : 20 ≤ 32)) hgrow
-            _ = 32 * K16 * (r + 1) ^ 2 * (B + 1) ^ 2 * (n + 1) ^ 2 := by ring
+          rw [← hK16_eq, Nat.pow_two (r + 1), Nat.pow_two (B + 1)]; ac_rfl
+        have hR_eq : (r + 1) * ((B + 1) * K2) * (3 * (m + 1)) = 3 * K2 * (r + 1) * (B + 1) * (m + 1) := by ac_rfl
+        rw [← Nat.mul_assoc (r + 1) ((B + 1) * K2), Nat.mul_add ((r + 1) * ((B + 1) * K2)), hL_eq, hR_eq] at h
+        exact h
+      have h_tail_bd : (mcAllFalseXorPairs n m r B k lastU).length * (3 * n + 1) + 16 * K8 * B + 1 ≤
+          32 * K16 * (r + 1) ^ 2 * (B + 1) ^ 2 * (n + 1) ^ 2 := by
+        have hK8_le_K16 : K8 ≤ K16 := Nat.pow_le_pow_left (by omega) (k + 1)
+        have hK2_le_K16 : K2 ≤ K16 := Nat.pow_le_pow_left (by omega) (k + 1)
+        let T2 := K16 * ((B + 1) * (n + 1))
+        have h1 : (mcAllFalseXorPairs n m r B k lastU).length * (3 * n + 1) ≤ 3 * T2 :=
+          Nat.le_trans (Nat.le_trans (Nat.mul_le_mul_right _ hp_last)
+            (Nat.mul_le_mul (Nat.mul_le_mul (show B ≤ B + 1 by omega) hK2_le_K16)
+              (show 3 * n + 1 ≤ 3 * (n + 1) by omega)))
+            (Nat.le_of_eq (by dsimp only [T2]; ac_rfl))
+        have h16B : 16 * K8 * B + 1 ≤ 17 * T2 := by
+          have h_a := Nat.add_le_add (Nat.mul_le_mul (Nat.mul_le_mul_left 16 hK8_le_K16) (show B ≤ B + 1 by omega))
+            (Nat.mul_pos (show 1 ≤ K16 from Nat.one_le_pow (k + 1) 16 (Nat.succ_pos 15)) (show 1 ≤ B + 1 by omega))
+          have h_b := Nat.mul_le_mul_left (17 * K16 * (B + 1)) (show 1 ≤ n + 1 by omega)
+          rw [Nat.mul_one] at h_b
+          have h_eq1 : 16 * K16 * (B + 1) + K16 * (B + 1) = 17 * K16 * (B + 1) := by
+            rw [Nat.mul_assoc 16, Nat.mul_assoc 17, Nat.succ_mul 16]
+          have h_eq2 : 17 * K16 * (B + 1) * (n + 1) = 17 * T2 := by dsimp only [T2]; ac_rfl
+          omega
+        have hgrow : T2 ≤ K16 * (r + 1) ^ 2 * (B + 1) ^ 2 * (n + 1) ^ 2 := by
+          dsimp only [T2]
+          exact Nat.le_trans (Nat.mul_le_mul_left K16 (Nat.le_trans (by rw [Nat.one_mul])
+            (Nat.mul_le_mul (Nat.pow_pos (Nat.succ_pos r) : 1 ≤ (r + 1) ^ 2)
+              (Nat.mul_le_mul (Nat.le_self_pow (Nat.succ_ne_zero 1) (B + 1))
+                (Nat.le_self_pow (Nat.succ_ne_zero 1) (n + 1))))))
+            (Nat.le_of_eq (by ac_rfl))
+        have h20 : 3 * T2 + 17 * T2 = 20 * T2 := by rw [← Nat.add_mul]
+        have h32 : 20 * T2 ≤ 32 * K16 * (r + 1) ^ 2 * (B + 1) ^ 2 * (n + 1) ^ 2 :=
+          Nat.le_trans (Nat.mul_le_mul (show 20 ≤ 32 by omega) hgrow) (Nat.le_of_eq (by ac_rfl))
         omega
       have h1_extra : 1 ≤ 5 * K2 * (r + 1) * (B + 1) * (m + 1) :=
-        Nat.mul_pos (Nat.mul_pos (Nat.mul_pos (Nat.mul_pos (by decide) hK2_pos)
+        Nat.mul_pos (Nat.mul_pos (Nat.mul_pos (Nat.mul_pos (Nat.succ_pos 4) hK2_pos)
           (Nat.succ_pos r)) (Nat.succ_pos B)) (Nat.succ_pos m)
-      have h64_sum :
-          32 * K16 * (r + 1) ^ 2 * (B + 1) ^ 2 * (n + 1) ^ 2 +
-          32 * K16 * (r + 1) ^ 2 * (B + 1) ^ 2 * (n + 1) ^ 2 =
-          64 * K16 * (r + 1) ^ 2 * (B + 1) ^ 2 * (n + 1) ^ 2 := by ring
-      have h8_sum :
-          3 * K2 * (r + 1) * (B + 1) * (m + 1) +
-          5 * K2 * (r + 1) * (B + 1) * (m + 1) =
-          8 * K2 * (r + 1) * (B + 1) * (m + 1) := by ring
-      dsimp only [K2, K8, K16, m] at hl_all hl_gu hl_emp h_main_bd h_tail_bd h1_extra h64_sum h8_sum ⊢
+      let S1 := K16 * (r + 1) ^ 2 * (B + 1) ^ 2 * (n + 1) ^ 2
+      have h32S : 32 * K16 * (r + 1) ^ 2 * (B + 1) ^ 2 * (n + 1) ^ 2 = 32 * S1 := by dsimp only [S1]; ac_rfl
+      have h64S : 64 * K16 * (r + 1) ^ 2 * (B + 1) ^ 2 * (n + 1) ^ 2 = 64 * S1 := by dsimp only [S1]; ac_rfl
+      have h64_sum : 32 * S1 + 32 * S1 = 64 * S1 := by rw [← Nat.add_mul]
+      let S2 := K2 * (r + 1) * (B + 1) * (m + 1)
+      have h3S : 3 * K2 * (r + 1) * (B + 1) * (m + 1) = 3 * S2 := by dsimp only [S2]; ac_rfl
+      have h5S : 5 * K2 * (r + 1) * (B + 1) * (m + 1) = 5 * S2 := by dsimp only [S2]; ac_rfl
+      have h8S : 8 * K2 * (r + 1) * (B + 1) * (m + 1) = 8 * S2 := by dsimp only [S2]; ac_rfl
+      have h8_sum : 3 * S2 + 5 * S2 = 8 * S2 := by rw [← Nat.add_mul]
+      rw [h32S] at h_main_bd h_tail_bd; rw [h3S] at h_main_bd; rw [h5S] at h1_extra; rw [h64S, h8S]
+      dsimp only [S1, S2, K2, K8, K16, m] at hl_all hl_gu hl_emp h_main_bd h_tail_bd h1_extra h64_sum h8_sum ⊢
       omega
     · have hmem : ([] : Clause _) ∈ multiCopyRefCNF F r B k := by
         dsimp only [multiCopyRefCNF]
         rw [dite_eq_left_of_eq_true (eq_true hr), dite_eq_right_of_eq_false (eq_false hB)]
         exact List.mem_singleton_self _
-      refine ⟨⟨[.axiomClause []], by simp [dagStepsValid, DAGResStep.isValid, hmem],
+      refine ⟨⟨[.axiomClause []], by simp only [dagStepsValid, DAGResStep.isValid, decide_eq_true hmem, Bool.true_and],
         List.cons_ne_nil _ _, rfl⟩, ?_⟩
       dsimp only [DAGResProof.size, List.length_singleton]
       have hp : 1 ≤ 8 * (2 ^ (k + 1)) * (r + 1) * (B + 1) * (F.length + 1) :=
-        Nat.mul_pos (Nat.mul_pos (Nat.mul_pos (Nat.mul_pos (by decide)
-          (Nat.one_le_pow _ 2 (by decide))) (Nat.succ_pos r)) (Nat.succ_pos B)) (Nat.succ_pos _)
+        Nat.mul_pos (Nat.mul_pos (Nat.mul_pos (Nat.mul_pos (Nat.succ_pos 7)
+          (Nat.one_le_pow _ 2 (Nat.succ_pos 1))) (Nat.succ_pos r)) (Nat.succ_pos B)) (Nat.succ_pos _)
       omega
   · have hmem : ([] : Clause _) ∈ multiCopyRefCNF F r B k := by
-      dsimp only [multiCopyRefCNF]
-      rw [dite_eq_right_of_eq_false (eq_false hr)]
-      exact List.mem_singleton_self _
-    refine ⟨⟨[.axiomClause []], by simp [dagStepsValid, DAGResStep.isValid, hmem],
+      dsimp only [multiCopyRefCNF]; rw [dite_eq_right_of_eq_false (eq_false hr)]; exact List.mem_singleton_self _
+    refine ⟨⟨[.axiomClause []], by simp only [dagStepsValid, DAGResStep.isValid, decide_eq_true hmem, Bool.true_and],
       List.cons_ne_nil _ _, rfl⟩, ?_⟩
     dsimp only [DAGResProof.size, List.length_singleton]
     have hp : 1 ≤ 8 * (2 ^ (k + 1)) * (r + 1) * (B + 1) * (F.length + 1) :=
-      Nat.mul_pos (Nat.mul_pos (Nat.mul_pos (Nat.mul_pos (by decide)
-        (Nat.one_le_pow _ 2 (by decide))) (Nat.succ_pos r)) (Nat.succ_pos B)) (Nat.succ_pos _)
+      Nat.mul_pos (Nat.mul_pos (Nat.mul_pos (Nat.mul_pos (Nat.succ_pos 7)
+        (Nat.one_le_pow _ 2 (Nat.succ_pos 1))) (Nat.succ_pos r)) (Nat.succ_pos B)) (Nat.succ_pos _)
     omega
 
 /-! ### Section 2C: Explicit CNF Size Bound & `Res(k)` / `resKVerifier k` Satisfiable Upper Bound -/
@@ -2381,7 +2279,7 @@ private theorem cnfSize_le_of_bounds {N : Nat} :
     ∀ (cnf : CNF N) (W : Nat),
       (∀ c ∈ cnf, c.length ≤ W) →
       cnfSize cnf ≤ cnf.length * (W + 1)
-  | [], _, _ => by simp [cnfSize]
+  | [], _, _ => Nat.zero_le _
   | c :: cs, W, hW => by
       dsimp only [cnfSize, List.length_cons]
       have hc := hW c List.mem_cons_self
@@ -2392,7 +2290,7 @@ private theorem cnfSize_le_of_bounds {N : Nat} :
 private theorem list_flatMap_len_le {α β : Type} {xs : List α} {f : α → List β} (M : Nat) :
     (∀ x ∈ xs, (f x).length ≤ M) → (xs.flatMap f).length ≤ xs.length * M := by
   induction xs with
-  | nil => intro _; simp
+  | nil => intro _; exact Nat.zero_le _
   | cons x xs' ih =>
       intro hf
       rw [List.flatMap_cons, List.length_append, List.length_cons, Nat.add_mul, Nat.one_mul]
@@ -2406,12 +2304,12 @@ private theorem length_mkPairs_eq (a b : Nat) : (mkPairs a b).length = a * b := 
   have h : ∀ xs : List (Fin a), (xs.flatMap f).length = xs.length * b := by
     intro xs
     induction xs with
-    | nil => simp
+    | nil => simp only [List.flatMap_nil, List.length_nil, Nat.zero_mul]
     | cons x xs' ih =>
         rw [List.flatMap_cons, List.length_append, ih, List.length_cons, Nat.add_mul, Nat.one_mul]
-        have hfb : (f x).length = b := by simp [f]
+        have hfb : (f x).length = b := by simp only [f, List.length_map, List.length_finRange]
         omega
-  simpa only [List.length_finRange] using h (List.finRange a)
+  have hfin := h (List.finRange a); rwa [List.length_finRange] at hfin
 
 private theorem refCNF_len_and_width_le {n : Nat} (F : CNF n) (r : Nat) :
     (refCNF F r).length ≤ 84 * (r + 1) ^ 3 * (n + cnfSize F + 2) ^ 2 ∧
@@ -2429,239 +2327,150 @@ private theorem refCNF_len_and_width_le {n : Nat} (F : CNF n) (r : Nat) :
         have h2Q : 2 ≤ Q := by dsimp only [Q]; omega
         rw [Nat.pow_two]; exact Nat.mul_le_mul h2Q h2Q
       have hmkP : ∀ a b, (mkPairs a b).length = a * b := length_mkPairs_eq
-      have hr_le_r3 : r ≤ 4 * (r + 1) ^ 3 * Q ^ 2 := by
-        have h1 : r ≤ (r + 1) ^ 3 :=
-          Nat.le_trans (Nat.le_succ r) (Nat.le_self_pow (by decide) (r + 1))
-        calc r ≤ 1 * (r + 1) ^ 3 * 1 := by omega
-          _ ≤ 4 * (r + 1) ^ 3 * Q ^ 2 :=
-              Nat.mul_le_mul (Nat.mul_le_mul_right _ (by decide)) (by omega)
       have hr_c : r ≤ 4 * (r + 1) ^ 3 := by
-        have := Nat.le_self_pow (n := 3) (by decide) (r + 1); omega
-      have hr2_c : r * r ≤ 4 * (r + 1) ^ 3 := by
-        have h0 : r * r ≤ (r + 1) ^ 3 := by
-          calc r * r ≤ (r + 1) * (r + 1) * (r + 1) :=
-                Nat.le_trans (Nat.mul_le_mul (Nat.le_succ r) (Nat.le_succ r))
-                  (Nat.le_mul_of_pos_right _ (Nat.succ_pos r))
-            _ = (r + 1) ^ 3 := by ring
+        have := Nat.le_self_pow (n := 3) (Nat.succ_ne_zero 2) (r + 1); omega
+      have hr_le_r3 : r ≤ 4 * (r + 1) ^ 3 * Q ^ 2 := by
+        have := Nat.mul_le_mul hr_c hQ1; omega
+      have hr2_c : r * r ≤ 4 * (r + 1) ^ 3 := Nat.le_trans (sq_le_cube r) (by omega)
+      have hnQ : n ≤ Q ^ 2 := Nat.le_trans (by dsimp only [Q]; omega) (Nat.le_self_pow (Nat.succ_ne_zero 1) Q)
+      have hr2_bd : r * r ≤ 4 * (r + 1) ^ 3 * Q ^ 2 := by
+        have := Nat.mul_le_mul hr2_c (show 1 ≤ Q ^ 2 by omega); rwa [Nat.mul_one] at this
+      have hr3_bd : r * ((r + 1) * (r + 1)) ≤ 4 * (r + 1) ^ 3 * Q ^ 2 := by
+        have h1 : r * ((r + 1) * (r + 1)) ≤ (r + 1) ^ 3 := by
+          rw [Nat.pow_succ _ 2, Nat.pow_two, Nat.mul_comm ((r + 1) * (r + 1)) (r + 1)]
+          exact Nat.mul_le_mul_right _ (Nat.le_succ r)
+        have := Nat.mul_le_mul (show (r + 1) ^ 3 ≤ 4 * (r + 1) ^ 3 by omega) (show 1 ≤ Q ^ 2 by omega)
         omega
-      have hnQ : n ≤ Q ^ 2 := by
-        dsimp only [Q]; exact Nat.le_trans (by omega : n ≤ n + cnfSize F + 2)
-          (Nat.le_self_pow (by decide) _)
+      have h2r2_Q2 : r * r * (n * n * 2) ≤ 4 * (r + 1) ^ 3 * Q ^ 2 := by
+        have h0 : 2 * (r * r) ≤ 4 * (r + 1) ^ 3 := by have := sq_le_cube r; omega
+        have hn2 : n * n ≤ Q ^ 2 := by dsimp only [Q]; rw [Nat.pow_two]; exact Nat.mul_le_mul (by omega) (by omega)
+        rw [Nat.mul_comm (n * n) 2, Nat.mul_left_comm (r * r) 2, ← Nat.mul_assoc 2]
+        exact Nat.mul_le_mul h0 hn2
+      have hmap_r : ∀ f : Fin r → Clause (refVarCount n F.length r),
+          let W := n + F.length + r + 4
+          (∀ u, (f u).length ≤ W) →
+          ((List.finRange r).map f).length ≤ 4 * (r + 1) ^ 3 * Q ^ 2 ∧
+            ∀ cl ∈ (List.finRange r).map f, cl.length ≤ W := fun f hf =>
+        ⟨by rw [List.length_map, List.length_finRange]; exact hr_le_r3,
+         fun cl hcl => by obtain ⟨u, _, rfl⟩ := List.mem_map.mp hcl; exact hf u⟩
+      have hfm_r : ∀ f : Fin r → Fin (r + 1) × Fin (r + 1) → Option (Clause (refVarCount n F.length r)),
+          let W := n + F.length + r + 4
+          (∀ u p cl, f u p = some cl → cl.length ≤ W) →
+          ((List.finRange r).flatMap fun u => (mkPairs (r + 1) (r + 1)).filterMap (f u)).length ≤
+              4 * (r + 1) ^ 3 * Q ^ 2 ∧
+            ∀ cl ∈ (List.finRange r).flatMap fun u => (mkPairs (r + 1) (r + 1)).filterMap (f u),
+              cl.length ≤ W :=
+        fun f hf =>
+          ⟨Nat.le_trans (list_flatMap_len_le ((r + 1) * (r + 1)) fun u _ =>
+              Nat.le_trans (List.length_filterMap_le _ _) (by rw [hmkP]))
+              (by rw [List.length_finRange]; exact hr3_bd),
+           fun cl hcl => by
+            obtain ⟨u, _, hu⟩ := List.mem_flatMap.mp hcl; obtain ⟨p, _, hp⟩ := List.mem_filterMap.mp hu
+            exact hf u p cl hp⟩
+      have hfm_p : ∀ f : Fin r × Fin r → Option (Clause (refVarCount n F.length r)),
+          let W := n + F.length + r + 4
+          (∀ p cl, f p = some cl → cl.length ≤ W) →
+          ((mkPairs r r).filterMap f).length ≤ 4 * (r + 1) ^ 3 * Q ^ 2 ∧
+            ∀ cl ∈ (mkPairs r r).filterMap f, cl.length ≤ W := fun f hf =>
+        ⟨Nat.le_trans (List.length_filterMap_le _ _) (by rw [hmkP]; exact hr2_bd),
+         fun cl hcl => by obtain ⟨p, _, hp⟩ := List.mem_filterMap.mp hcl; exact hf p cl hp⟩
+      have hfl_n : ∀ f : Fin r × Fin r → Fin n → Clause (refVarCount n F.length r),
+          let W := n + F.length + r + 4
+          (∀ uv i, (f uv i).length ≤ W) →
+          ((mkPairs r r).flatMap fun uv => (List.finRange n).map (f uv)).length ≤
+              4 * (r + 1) ^ 3 * Q ^ 2 ∧
+            ∀ cl ∈ (mkPairs r r).flatMap fun uv => (List.finRange n).map (f uv), cl.length ≤ W :=
+        fun f hf =>
+          ⟨Nat.le_trans (list_flatMap_len_le n fun _ _ =>
+              by simp only [List.length_map, List.length_finRange, Nat.le_refl])
+              (by rw [hmkP]; exact Nat.mul_le_mul hr2_c hnQ),
+           fun cl hcl => by
+            obtain ⟨_, _, huv⟩ := List.mem_flatMap.mp hcl; obtain ⟨_, _, rfl⟩ := List.mem_map.mp huv
+            exact hf _ _⟩
+      have hfl_nn : ∀ f : Fin r × Fin r → Fin n × Fin n → Bool → Clause (refVarCount n F.length r),
+          let W := n + F.length + r + 4
+          (∀ uv ii b, (f uv ii b).length ≤ W) →
+          ((mkPairs r r).flatMap fun uv => (mkPairs n n).flatMap fun ii =>
+              if ii.1 ≠ ii.2 then [false, true].map (f uv ii) else []).length ≤
+              4 * (r + 1) ^ 3 * Q ^ 2 ∧
+            ∀ cl ∈ (mkPairs r r).flatMap fun uv => (mkPairs n n).flatMap fun ii =>
+              if ii.1 ≠ ii.2 then [false, true].map (f uv ii) else [], cl.length ≤ W :=
+        fun f hf =>
+          ⟨Nat.le_trans (list_flatMap_len_le (n * n * 2) fun _ _ =>
+              Nat.le_trans (list_flatMap_len_le 2 fun _ _ => by
+                split_ifs <;> simp only [List.length_map, List.length_cons, List.length_nil,
+                  Nat.zero_le, Nat.le_refl])
+                (by rw [hmkP])) (by rw [hmkP]; exact h2r2_Q2),
+           fun cl hcl => by
+            obtain ⟨_, _, huv⟩ := List.mem_flatMap.mp hcl; obtain ⟨ii', _, hii⟩ := List.mem_flatMap.mp huv
+            by_cases hne_ii : ii'.1 ≠ ii'.2
+            · rw [ite_pos_eq hne_ii] at hii; obtain ⟨_, _, rfl⟩ := List.mem_map.mp hii; exact hf _ _ _
+            · rw [ite_neg_eq hne_ii] at hii; cases hii⟩
       rcases kb with ⟨kval, hklt⟩
       interval_cases kval <;> simp only [refBlock]
-      · refine ⟨by rw [List.length_map, List.length_finRange]; exact hr_le_r3, fun cl hcl => ?_⟩
-        obtain ⟨u, _, rfl⟩ := List.mem_map.mp hcl
-        simp only [List.length_cons, List.length_nil, List.length_map, List.length_finRange]
-        omega
-      · refine ⟨by rw [List.length_map, List.length_finRange]; exact hr_le_r3, fun cl hcl => ?_⟩
-        obtain ⟨u, _, rfl⟩ := List.mem_map.mp hcl
-        simp only [List.length_cons, List.length_nil, List.length_map, List.length_finRange]
-        omega
-      · refine ⟨by rw [List.length_map, List.length_finRange]; exact hr_le_r3, fun cl hcl => ?_⟩
-        obtain ⟨u, _, rfl⟩ := List.mem_map.mp hcl
-        simp only [List.length_cons, List.length_nil, List.length_map, List.length_finRange]
-        omega
-      · refine ⟨by rw [List.length_map, List.length_finRange]; exact hr_le_r3, fun cl hcl => ?_⟩
-        obtain ⟨u, _, rfl⟩ := List.mem_map.mp hcl
-        simp only [List.length_cons, List.length_nil, List.length_map, List.length_finRange]
-        omega
-      · refine ⟨?_, fun cl hcl => ?_⟩
-        · refine Nat.le_trans (list_flatMap_len_le ((n + 1) * (n + 1)) fun u _ =>
-            Nat.le_trans (List.length_filterMap_le _ _) (by rw [hmkP])) ?_
-          rw [List.length_finRange]
-          have hnQ2 : (n + 1) * (n + 1) ≤ Q ^ 2 := by
-            dsimp only [Q]; rw [Nat.pow_two]; exact Nat.mul_le_mul (by omega) (by omega)
-          exact Nat.mul_le_mul hr_c hnQ2
-        · obtain ⟨_, _, hu⟩ := List.mem_flatMap.mp hcl
-          obtain ⟨_, _, hp⟩ := List.mem_filterMap.mp hu
-          split_ifs at hp; injection hp with hp; subst hp
-          simp only [List.length_cons, List.length_nil, List.length_map, List.length_finRange]
-          omega
-      · refine ⟨?_, fun cl hcl => ?_⟩
-        · refine Nat.le_trans (list_flatMap_len_le ((F.length + 1) * (F.length + 1)) fun u _ =>
-            Nat.le_trans (List.length_filterMap_le _ _) (by rw [hmkP])) ?_
-          rw [List.length_finRange]
-          have hmQ2 : (F.length + 1) * (F.length + 1) ≤ Q ^ 2 := by
-            dsimp only [Q]; rw [Nat.pow_two]; exact Nat.mul_le_mul (by omega) (by omega)
-          exact Nat.mul_le_mul hr_c hmQ2
-        · obtain ⟨_, _, hu⟩ := List.mem_flatMap.mp hcl
-          obtain ⟨_, _, hp⟩ := List.mem_filterMap.mp hu
-          split_ifs at hp; injection hp with hp; subst hp
-          simp only [List.length_cons, List.length_nil, List.length_map, List.length_finRange]
-          omega
-      · refine ⟨?_, fun cl hcl => ?_⟩
-        · refine Nat.le_trans (list_flatMap_len_le ((r + 1) * (r + 1)) fun u _ =>
-            Nat.le_trans (List.length_filterMap_le _ _) (by rw [hmkP])) ?_
-          rw [List.length_finRange]
-          calc r * ((r + 1) * (r + 1)) ≤ (r + 1) * ((r + 1) * (r + 1)) :=
-                Nat.mul_le_mul_right _ (Nat.le_succ r)
-            _ = 1 * (r + 1) ^ 3 * 1 := by ring
-            _ ≤ 4 * (r + 1) ^ 3 * Q ^ 2 :=
-                Nat.mul_le_mul (Nat.mul_le_mul_right _ (by decide)) (by omega)
-        · obtain ⟨_, _, hu⟩ := List.mem_flatMap.mp hcl
-          obtain ⟨_, _, hp⟩ := List.mem_filterMap.mp hu
-          split_ifs at hp; injection hp with hp; subst hp
-          simp only [List.length_cons, List.length_nil, List.length_map, List.length_finRange]
-          omega
-      · refine ⟨?_, fun cl hcl => ?_⟩
-        · refine Nat.le_trans (list_flatMap_len_le ((r + 1) * (r + 1)) fun u _ =>
-            Nat.le_trans (List.length_filterMap_le _ _) (by rw [hmkP])) ?_
-          rw [List.length_finRange]
-          calc r * ((r + 1) * (r + 1)) ≤ (r + 1) * ((r + 1) * (r + 1)) :=
-                Nat.mul_le_mul_right _ (Nat.le_succ r)
-            _ = 1 * (r + 1) ^ 3 * 1 := by ring
-            _ ≤ 4 * (r + 1) ^ 3 * Q ^ 2 :=
-                Nat.mul_le_mul (Nat.mul_le_mul_right _ (by decide)) (by omega)
-        · obtain ⟨_, _, hu⟩ := List.mem_flatMap.mp hcl
-          obtain ⟨_, _, hp⟩ := List.mem_filterMap.mp hu
-          split_ifs at hp; injection hp with hp; subst hp
-          simp only [List.length_cons, List.length_nil, List.length_map, List.length_finRange]
-          omega
-      · refine ⟨by rw [List.length_map, List.length_finRange]; exact hr_le_r3, fun cl hcl => ?_⟩
-        obtain ⟨_, _, rfl⟩ := List.mem_map.mp hcl
-        simp only [List.length_cons, List.length_nil, List.length_map, List.length_finRange]
-        omega
-      · refine ⟨by rw [List.length_map, List.length_finRange]; exact hr_le_r3, fun cl hcl => ?_⟩
-        obtain ⟨_, _, rfl⟩ := List.mem_map.mp hcl
-        simp only [List.length_cons, List.length_nil, List.length_map, List.length_finRange]
-        omega
-      · refine ⟨by rw [List.length_map, List.length_finRange]; exact hr_le_r3, fun cl hcl => ?_⟩
-        obtain ⟨_, _, rfl⟩ := List.mem_map.mp hcl
-        simp only [List.length_cons, List.length_nil, List.length_map, List.length_finRange]
-        omega
-      · refine ⟨by rw [List.length_map, List.length_finRange]; exact hr_le_r3, fun cl hcl => ?_⟩
-        obtain ⟨_, _, rfl⟩ := List.mem_map.mp hcl
-        simp only [List.length_cons, List.length_nil, List.length_map, List.length_finRange]
-        omega
-      · refine ⟨?_, fun cl hcl => ?_⟩
-        · refine Nat.le_trans (List.length_filterMap_le _ _) ?_
-          rw [hmkP]
-          calc r * r = (r * r) * 1 := by ring
-            _ ≤ 4 * (r + 1) ^ 3 * Q ^ 2 := Nat.mul_le_mul hr2_c (by omega)
-        · obtain ⟨_, _, hp⟩ := List.mem_filterMap.mp hcl
-          split_ifs at hp; injection hp with hp; subst hp
-          simp only [List.length_cons, List.length_nil, List.length_map, List.length_finRange]
-          omega
-      · refine ⟨?_, fun cl hcl => ?_⟩
-        · refine Nat.le_trans (List.length_filterMap_le _ _) ?_
-          rw [hmkP]
-          calc r * r = (r * r) * 1 := by ring
-            _ ≤ 4 * (r + 1) ^ 3 * Q ^ 2 := Nat.mul_le_mul hr2_c (by omega)
-        · obtain ⟨_, _, hp⟩ := List.mem_filterMap.mp hcl
-          split_ifs at hp; injection hp with hp; subst hp
-          simp only [List.length_cons, List.length_nil, List.length_map, List.length_finRange]
-          omega
-      · refine ⟨?_, fun cl hcl => ?_⟩
-        · refine Nat.le_trans (list_flatMap_len_le n fun _ _ => by simp) ?_
-          rw [hmkP]; exact Nat.mul_le_mul hr2_c hnQ
-        · obtain ⟨_, _, huv⟩ := List.mem_flatMap.mp hcl
-          obtain ⟨_, _, rfl⟩ := List.mem_map.mp huv
-          simp only [List.length_cons, List.length_nil, List.length_map, List.length_finRange]
-          omega
-      · refine ⟨?_, fun cl hcl => ?_⟩
-        · refine Nat.le_trans (list_flatMap_len_le n fun _ _ => by simp) ?_
-          rw [hmkP]; exact Nat.mul_le_mul hr2_c hnQ
-        · obtain ⟨_, _, huv⟩ := List.mem_flatMap.mp hcl
-          obtain ⟨_, _, rfl⟩ := List.mem_map.mp huv
-          simp only [List.length_cons, List.length_nil, List.length_map, List.length_finRange]
-          omega
-      · refine ⟨?_, fun cl hcl => ?_⟩
-        · refine Nat.le_trans (list_flatMap_len_le (n * n * 2) fun _ _ => ?_) ?_
-          · refine Nat.le_trans (list_flatMap_len_le 2 fun _ _ => by split_ifs <;> simp) ?_
-            rw [hmkP]
-          · rw [hmkP]
-            have hr2_2 : 2 * (r * r) ≤ 4 * (r + 1) ^ 3 := by
-              have h0 : r * r ≤ (r + 1) ^ 3 := by
-                calc r * r ≤ (r + 1) * (r + 1) * (r + 1) :=
-                      Nat.le_trans (Nat.mul_le_mul (Nat.le_succ r) (Nat.le_succ r))
-                        (Nat.le_mul_of_pos_right _ (Nat.succ_pos r))
-                  _ = (r + 1) ^ 3 := by ring
-              omega
-            have hn2 : n * n ≤ Q ^ 2 := by
-              dsimp only [Q]; rw [Nat.pow_two]; exact Nat.mul_le_mul (by omega) (by omega)
-            calc r * r * (n * n * 2) = (2 * (r * r)) * (n * n) := by ring
-              _ ≤ 4 * (r + 1) ^ 3 * Q ^ 2 := Nat.mul_le_mul hr2_2 hn2
-        · obtain ⟨_, _, huv⟩ := List.mem_flatMap.mp hcl
-          obtain ⟨ii', _, hii⟩ := List.mem_flatMap.mp huv
-          by_cases hne_ii : ii'.1 ≠ ii'.2
-          · rw [ite_pos_eq hne_ii] at hii
-            obtain ⟨_, _, rfl⟩ := List.mem_map.mp hii
-            simp only [List.length_cons, List.length_nil, List.length_map, List.length_finRange]
-            omega
-          · rw [ite_neg_eq hne_ii] at hii; cases hii
-      · refine ⟨?_, fun cl hcl => ?_⟩
-        · refine Nat.le_trans (list_flatMap_len_le (n * n * 2) fun _ _ => ?_) ?_
-          · refine Nat.le_trans (list_flatMap_len_le 2 fun _ _ => by split_ifs <;> simp) ?_
-            rw [hmkP]
-          · rw [hmkP]
-            have hr2_2 : 2 * (r * r) ≤ 4 * (r + 1) ^ 3 := by
-              have h0 : r * r ≤ (r + 1) ^ 3 := by
-                calc r * r ≤ (r + 1) * (r + 1) * (r + 1) :=
-                      Nat.le_trans (Nat.mul_le_mul (Nat.le_succ r) (Nat.le_succ r))
-                        (Nat.le_mul_of_pos_right _ (Nat.succ_pos r))
-                  _ = (r + 1) ^ 3 := by ring
-              omega
-            have hn2 : n * n ≤ Q ^ 2 := by
-              dsimp only [Q]; rw [Nat.pow_two]; exact Nat.mul_le_mul (by omega) (by omega)
-            calc r * r * (n * n * 2) = (2 * (r * r)) * (n * n) := by ring
-              _ ≤ 4 * (r + 1) ^ 3 * Q ^ 2 := Nat.mul_le_mul hr2_2 hn2
-        · obtain ⟨_, _, huv⟩ := List.mem_flatMap.mp hcl
-          obtain ⟨ii', _, hii⟩ := List.mem_flatMap.mp huv
-          by_cases hne_ii : ii'.1 ≠ ii'.2
-          · rw [ite_pos_eq hne_ii] at hii
-            obtain ⟨_, _, rfl⟩ := List.mem_map.mp hii
-            simp only [List.length_cons, List.length_nil, List.length_map, List.length_finRange]
-            omega
-          · rw [ite_neg_eq hne_ii] at hii; cases hii
-      · refine ⟨?_, fun cl hcl => ?_⟩
-        · refine Nat.le_trans (list_flatMap_len_le (cnfSize F * Q) fun u _ => ?_) ?_
-          · refine Nat.le_trans (list_flatMap_len_le (cnfSize F) fun j _ => ?_) ?_
-            · rw [List.length_map]
-              have hlt : (F[j]).length < cnfSize F := length_lt_cnfSize (List.getElem_mem j.isLt)
-              exact Nat.le_of_lt hlt
-            · rw [List.length_finRange, Nat.mul_comm]
-              exact Nat.mul_le_mul_left _ (by dsimp only [Q]; omega)
-          · rw [List.length_finRange]
-            have hFQ : cnfSize F * Q ≤ Q ^ 2 := by
-              dsimp only [Q]; rw [Nat.pow_two]; exact Nat.mul_le_mul (by omega) (by omega)
-            exact Nat.mul_le_mul hr_c hFQ
-        · obtain ⟨_, _, hu⟩ := List.mem_flatMap.mp hcl
-          obtain ⟨_, _, hj⟩ := List.mem_flatMap.mp hu
-          obtain ⟨_, _, rfl⟩ := List.mem_map.mp hj
-          simp only [List.length_cons, List.length_nil, List.length_map, List.length_finRange]
-          omega
-      · refine ⟨?_, fun cl hcl => ?_⟩
-        · refine Nat.le_trans (list_flatMap_len_le n fun _ _ => by simp) ?_
-          rw [List.length_finRange]; exact Nat.mul_le_mul hr_c hnQ
-        · obtain ⟨_, _, hu⟩ := List.mem_flatMap.mp hcl
-          obtain ⟨_, _, rfl⟩ := List.mem_map.mp hu
-          simp only [List.length_cons, List.length_nil, List.length_map, List.length_finRange]
-          omega
-      · refine ⟨?_, fun cl hcl => ?_⟩
-        · refine Nat.le_trans (list_flatMap_len_le 2 fun _ _ => by simp) ?_
-          rw [List.length_finRange]
-          have hn2 : n * 2 ≤ Q ^ 2 := by
-            dsimp only [Q]; rw [Nat.pow_two]; exact Nat.mul_le_mul (by omega) (by omega)
-          calc n * 2 = 1 * (n * 2) := by ring
-            _ ≤ 4 * (r + 1) ^ 3 * Q ^ 2 := Nat.mul_le_mul (by omega) hn2
-        · obtain ⟨_, _, hi⟩ := List.mem_flatMap.mp hcl
-          obtain ⟨_, _, rfl⟩ := List.mem_map.mp hi
-          simp only [List.length_cons, List.length_nil, List.length_map, List.length_finRange]
-          omega
-    dsimp only [refCNF]
-    rw [dite_eq_left_of_eq_true (eq_true hr)]
+      · exact hmap_r _ fun _ => by simp only [List.length_map, List.length_finRange]; omega
+      · exact hmap_r _ fun _ => by simp only [List.length_map, List.length_finRange]; omega
+      · exact hmap_r _ fun _ => by simp only [List.length_map, List.length_finRange]; omega
+      · exact hmap_r _ fun _ => by simp only [List.length_map, List.length_finRange]; omega
+      · refine ⟨Nat.le_trans (list_flatMap_len_le ((n + 1) * (n + 1)) fun u _ =>
+            Nat.le_trans (List.length_filterMap_le _ _) (by rw [hmkP])) ?_, fun cl hcl => ?_⟩
+        · rw [List.length_finRange]
+          exact Nat.mul_le_mul hr_c (by dsimp only [Q]; rw [Nat.pow_two]; exact Nat.mul_le_mul (by omega) (by omega))
+        · obtain ⟨_, _, hu⟩ := List.mem_flatMap.mp hcl; obtain ⟨_, _, hp⟩ := List.mem_filterMap.mp hu
+          split_ifs at hp; injection hp with hp; subst hp; simp only [List.length_cons, List.length_nil]; omega
+      · refine ⟨Nat.le_trans (list_flatMap_len_le ((F.length + 1) * (F.length + 1)) fun u _ =>
+            Nat.le_trans (List.length_filterMap_le _ _) (by rw [hmkP])) ?_, fun cl hcl => ?_⟩
+        · rw [List.length_finRange]
+          exact Nat.mul_le_mul hr_c (by dsimp only [Q]; rw [Nat.pow_two]; exact Nat.mul_le_mul (by omega) (by omega))
+        · obtain ⟨_, _, hu⟩ := List.mem_flatMap.mp hcl; obtain ⟨_, _, hp⟩ := List.mem_filterMap.mp hu
+          split_ifs at hp; injection hp with hp; subst hp; simp only [List.length_cons, List.length_nil]; omega
+      · refine hfm_r _ fun _ _ _ hp => ?_
+        split_ifs at hp; injection hp with hp; subst hp; simp only [List.length_cons, List.length_nil]; omega
+      · refine hfm_r _ fun _ _ _ hp => ?_
+        split_ifs at hp; injection hp with hp; subst hp; simp only [List.length_cons, List.length_nil]; omega
+      · exact hmap_r _ fun _ => by simp only [List.length_cons, List.length_nil]; omega
+      · exact hmap_r _ fun _ => by simp only [List.length_cons, List.length_nil]; omega
+      · exact hmap_r _ fun _ => by simp only [List.length_cons, List.length_nil]; omega
+      · exact hmap_r _ fun _ => by simp only [List.length_cons, List.length_nil]; omega
+      · refine hfm_p _ fun _ _ hp => ?_
+        split_ifs at hp; injection hp with hp; subst hp; simp only [List.length_cons, List.length_nil]; omega
+      · refine hfm_p _ fun _ _ hp => ?_
+        split_ifs at hp; injection hp with hp; subst hp; simp only [List.length_cons, List.length_nil]; omega
+      · exact hfl_n _ fun _ _ => by simp only [List.length_cons, List.length_nil]; omega
+      · exact hfl_n _ fun _ _ => by simp only [List.length_cons, List.length_nil]; omega
+      · exact hfl_nn _ fun _ _ _ => by simp only [List.length_cons, List.length_nil]; omega
+      · exact hfl_nn _ fun _ _ _ => by simp only [List.length_cons, List.length_nil]; omega
+      · refine ⟨Nat.le_trans (list_flatMap_len_le (cnfSize F * Q) fun u _ =>
+            Nat.le_trans (list_flatMap_len_le (cnfSize F) fun j _ => by
+              rw [List.length_map]; exact Nat.le_of_lt (length_lt_cnfSize (List.getElem_mem j.isLt)))
+              (by rw [List.length_finRange, Nat.mul_comm]; exact Nat.mul_le_mul_left _ (by dsimp only [Q]; omega))) ?_,
+            fun cl hcl => ?_⟩
+        · rw [List.length_finRange]
+          exact Nat.mul_le_mul hr_c (by dsimp only [Q]; rw [Nat.pow_two]; exact Nat.mul_le_mul (by omega) (by omega))
+        · obtain ⟨_, _, hu⟩ := List.mem_flatMap.mp hcl; obtain ⟨_, _, hj⟩ := List.mem_flatMap.mp hu
+          obtain ⟨_, _, rfl⟩ := List.mem_map.mp hj; simp only [List.length_cons, List.length_nil]; omega
+      · refine ⟨Nat.le_trans (list_flatMap_len_le n fun _ _ =>
+            by simp only [List.length_map, List.length_finRange, Nat.le_refl]) ?_, fun cl hcl => ?_⟩
+        · rw [List.length_finRange]; exact Nat.mul_le_mul hr_c hnQ
+        · obtain ⟨_, _, hu⟩ := List.mem_flatMap.mp hcl; obtain ⟨_, _, rfl⟩ := List.mem_map.mp hu
+          simp only [List.length_cons, List.length_nil]; omega
+      · refine ⟨Nat.le_trans (list_flatMap_len_le 2 fun _ _ =>
+            by simp only [List.length_map, List.length_cons, List.length_nil, Nat.le_refl]) ?_, fun cl hcl => ?_⟩
+        · rw [List.length_finRange]
+          have hn2 : n * 2 ≤ Q ^ 2 := by dsimp only [Q]; rw [Nat.pow_two]; exact Nat.mul_le_mul (by omega) (by omega)
+          have h := Nat.mul_le_mul (show 1 ≤ 4 * (r + 1) ^ 3 by omega) hn2; rwa [Nat.one_mul] at h
+        · obtain ⟨_, _, hi⟩ := List.mem_flatMap.mp hcl; obtain ⟨_, _, rfl⟩ := List.mem_map.mp hi
+          simp only [List.length_cons, List.length_nil]; omega
+    dsimp only [refCNF]; rw [dite_eq_left_of_eq_true (eq_true hr)]
     refine ⟨?_, fun cl hcl => ?_⟩
     · refine Nat.le_trans (list_flatMap_len_le (4 * (r + 1) ^ 3 * Q ^ 2) fun kb _ => (hblk_bd kb).1) ?_
-      rw [List.length_finRange]; exact le_of_eq (by ring)
-    · obtain ⟨kb, _, hkb⟩ := List.mem_flatMap.mp hcl
-      exact (hblk_bd kb).2 cl hkb
-  · dsimp only [refCNF]
-    rw [dite_eq_right_of_eq_false (eq_false hr)]
+      rw [List.length_finRange, ← Nat.mul_assoc 21 (4 * (r + 1) ^ 3), ← Nat.mul_assoc 21 4]
+    · obtain ⟨kb, _, hkb⟩ := List.mem_flatMap.mp hcl; exact (hblk_bd kb).2 cl hkb
+  · dsimp only [refCNF]; rw [dite_eq_right_of_eq_false (eq_false hr)]
     refine ⟨?_, fun cl hcl => ?_⟩
     · simp only [List.length_singleton]
-      exact Nat.mul_pos (Nat.mul_pos (by decide) (Nat.pow_pos (Nat.succ_pos r)))
-        (Nat.pow_pos (by omega))
-    · obtain rfl := List.mem_singleton.mp hcl; simp
+      exact Nat.mul_pos (Nat.mul_pos (Nat.succ_pos 83) (Nat.pow_pos (Nat.succ_pos r))) (Nat.pow_pos (by omega))
+    · obtain rfl := List.mem_singleton.mp hcl; exact Nat.zero_le _
 
 /-- Explicit polynomial upper bound on `cnfSize (multiCopyRefCNF F r B k)`. -/
 theorem multiCopyRefCNF_cnfSize_le {n : Nat} (F : CNF n) (r B k : Nat) :
@@ -2670,7 +2479,7 @@ theorem multiCopyRefCNF_cnfSize_le {n : Nat} (F : CNF n) (r B k : Nat) :
   let Q := n + cnfSize F + k + 6
   let K2 := 2 ^ (k + 1)
   let K8 := 8 ^ (k + 1)
-  have hK2_pos : 1 ≤ K2 := Nat.one_le_pow _ 2 (by decide)
+  have hK2_pos : 1 ≤ K2 := Nat.one_le_pow _ 2 (Nat.succ_pos 1)
   have hK8_eq : K2 * K2 * K2 = K8 := by
     dsimp only [K2, K8]; rw [← Nat.mul_pow, ← Nat.mul_pow]
   have hK22_le_K8 : K2 * K2 ≤ K8 := by
@@ -2696,10 +2505,8 @@ theorem multiCopyRefCNF_cnfSize_le {n : Nat} (F : CNF n) (r B k : Nat) :
               exact (xorBlockClauses_spec (mcPList n F.length r B k u c) false).1
             ) ?_
             rw [List.length_finRange]
-            calc B * K2 = B * 1 * K2 := by ring
-              _ ≤ B * B * K8 :=
-                  Nat.mul_le_mul (Nat.mul_le_mul_left B hB)
-                    (Nat.pow_le_pow_left (by decide : 2 ≤ 8) (k + 1))
+            have h := Nat.mul_le_mul (Nat.mul_le_mul_left B hB) (Nat.pow_le_pow_left (show 2 ≤ 8 by omega) (k + 1))
+            rwa [Nat.mul_one] at h
           · obtain ⟨c, _, hc⟩ := List.mem_flatMap.mp hC
             obtain ⟨g, hg, rfl⟩ := List.mem_map.mp hc
             have hgl : g.length ≤ k + 1 := by
@@ -2772,7 +2579,7 @@ theorem multiCopyRefCNF_cnfSize_le {n : Nat} (F : CNF n) (r B k : Nat) :
                     (xorBlockClauses (mcCPList n F.length r B k u c) true))
                   (xorBlockClauses (mcPList n F.length r B k u ⟨c.val + 1, hc⟩) true)
               else []).length ≤ B * K8 := by
-            refine Nat.le_trans (list_flatMap_len_le K8 fun c _ => ?_) (by simp)
+            refine Nat.le_trans (list_flatMap_len_le K8 fun c _ => ?_) (by rw [List.length_finRange])
             split_ifs with hc
             · have h1 : (xorBlockClauses
                   (mcCPList n F.length r B k u ⟨c.val + 1, hc⟩) false).length ≤ K2 := by
@@ -2806,15 +2613,14 @@ theorem multiCopyRefCNF_cnfSize_le {n : Nat} (F : CNF n) (r B k : Nat) :
                   (list_flatMap_len_le K2 fun _ _ => by rw [List.length_map]; exact h3)
                   (Nat.mul_le_mul_right K2 h12)
               rwa [hK8_eq] at h123
-            · simp
+            · exact Nat.zero_le _
           have htop : (xorBlockClauses
               (mcCPList n F.length r B k u ⟨B - 1, Nat.sub_lt hB Nat.zero_lt_one⟩) true).length ≤ K8 := by
             let topCu : Fin B := ⟨B - 1, Nat.sub_lt hB Nat.zero_lt_one⟩
             have h1 : (xorBlockClauses (mcCPList n F.length r B k u topCu) true).length ≤ K2 := by
-              dsimp only [K2]
-              rw [← (mcCPList_spec n F.length r B k u topCu).1]
+              dsimp only [K2]; rw [← (mcCPList_spec n F.length r B k u topCu).1]
               exact (xorBlockClauses_spec _ true).1
-            exact Nat.le_trans h1 (Nat.pow_le_pow_left (by decide : 2 ≤ 8) (k + 1))
+            exact Nat.le_trans h1 (Nat.pow_le_pow_left (show 2 ≤ 8 by omega) (k + 1))
           rw [Nat.add_mul]
           omega
         · rcases List.mem_append.mp hC with hBS | hT
@@ -2877,63 +2683,51 @@ theorem multiCopyRefCNF_cnfSize_le {n : Nat} (F : CNF n) (r B k : Nat) :
         have hBB : B * B ≤ (B + 1) ^ 2 := by
           rw [Nat.pow_two]; exact Nat.mul_le_mul (Nat.le_succ B) (Nat.le_succ B)
         have hL_bd : ((refCNF F r).flatMap (mcRelativizeRefClause (B := B) (k := k))).length ≤
-            84 * K8 * (r + 1) ^ 3 * (B + 1) ^ 2 * Q ^ 2 := by
-          calc ((refCNF F r).flatMap (mcRelativizeRefClause (B := B) (k := k))).length
-              ≤ (84 * (r + 1) ^ 3 * Q ^ 2) * ((B + 1) ^ 2 * K8) :=
-                Nat.le_trans hL_len (Nat.mul_le_mul href_Q (Nat.mul_le_mul_right K8 hBB))
-            _ = 84 * K8 * (r + 1) ^ 3 * (B + 1) ^ 2 * Q ^ 2 := by ring
+            84 * K8 * (r + 1) ^ 3 * (B + 1) ^ 2 * Q ^ 2 :=
+          Nat.le_trans (Nat.le_trans hL_len (Nat.mul_le_mul href_Q (Nat.mul_le_mul_right K8 hBB)))
+            (Nat.le_of_eq (by ac_rfl))
+        have hB2 : B + 2 ≤ 2 * (B + 1) ^ 2 := by
+          rw [Nat.pow_two, Nat.succ_mul, Nat.mul_succ]; omega
+        have hr_r3 : r ≤ (r + 1) ^ 3 := Nat.le_trans (Nat.le_succ r) (Nat.le_self_pow (Nat.succ_ne_zero 2) (r + 1))
+        have h1_Q2 : 1 ≤ Q ^ 2 := Nat.pow_pos (by dsimp only [Q]; omega)
+        have hR_Q := Nat.mul_le_mul hR_len h1_Q2; rw [Nat.mul_one] at hR_Q
         have hR_bd : ((List.finRange r).flatMap (mcChainClauses n F.length r B k hB)).length ≤
-            2 * K8 * (r + 1) ^ 3 * (B + 1) ^ 2 * Q ^ 2 := by
-          have hB2 : B + 2 ≤ 2 * (B + 1) ^ 2 := by
-            rw [Nat.pow_two]
-            have : (B + 1) * (B + 1) = B * B + 2 * B + 1 := by ring
-            omega
-          have hr_r3 : r ≤ (r + 1) ^ 3 :=
-            Nat.le_trans (Nat.le_succ r) (Nat.le_self_pow (by decide) (r + 1))
-          have h1_Q2 : 1 ≤ Q ^ 2 := Nat.pow_pos (by dsimp only [Q]; omega)
-          calc ((List.finRange r).flatMap (mcChainClauses n F.length r B k hB)).length
-              ≤ r * ((B + 2) * K8) := hR_len
-            _ ≤ (r + 1) ^ 3 * ((2 * (B + 1) ^ 2) * K8) * Q ^ 2 := by
-                have hm := Nat.mul_le_mul hr_r3 (Nat.mul_le_mul_right K8 hB2)
-                calc r * ((B + 2) * K8) = (r * ((B + 2) * K8)) * 1 := by ring
-                  _ ≤ ((r + 1) ^ 3 * (2 * (B + 1) ^ 2 * K8)) * Q ^ 2 := Nat.mul_le_mul hm h1_Q2
-                  _ = (r + 1) ^ 3 * ((2 * (B + 1) ^ 2) * K8) * Q ^ 2 := by ring
-            _ = 2 * K8 * (r + 1) ^ 3 * (B + 1) ^ 2 * Q ^ 2 := by ring
-        have h86 : 84 * K8 * (r + 1) ^ 3 * (B + 1) ^ 2 * Q ^ 2 +
-            2 * K8 * (r + 1) ^ 3 * (B + 1) ^ 2 * Q ^ 2 =
-            86 * K8 * (r + 1) ^ 3 * (B + 1) ^ 2 * Q ^ 2 := by ring
-        omega
+            2 * K8 * (r + 1) ^ 3 * (B + 1) ^ 2 * Q ^ 2 :=
+          Nat.le_trans (Nat.le_trans hR_Q
+            (Nat.mul_le_mul (Nat.mul_le_mul hr_r3 (Nat.mul_le_mul_right K8 hB2)) (Nat.le_refl (Q ^ 2))))
+            (Nat.le_of_eq (by ac_rfl))
+        let U := K8 * (r + 1) ^ 3 * (B + 1) ^ 2 * Q ^ 2
+        have h84U : 84 * K8 * (r + 1) ^ 3 * (B + 1) ^ 2 * Q ^ 2 = 84 * U := by dsimp only [U]; ac_rfl
+        have h2U : 2 * K8 * (r + 1) ^ 3 * (B + 1) ^ 2 * Q ^ 2 = 2 * U := by dsimp only [U]; ac_rfl
+        have h86U : 86 * K8 * (r + 1) ^ 3 * (B + 1) ^ 2 * Q ^ 2 = 86 * U := by dsimp only [U]; ac_rfl
+        have h86 : 84 * U + 2 * U = 86 * U := by rw [← Nat.add_mul]
+        rw [h84U] at hL_bd; rw [h2U] at hR_bd; rw [h86U]; omega
       have hcs := cnfSize_le_of_bounds (multiCopyRefCNF F r B k) W htot_w
       have hW_bd : W + 1 ≤ 4 * (r + 1) * Q := by
         have h1 : W + 1 ≤ 4 * r + 4 * Q := by dsimp only [W, Q]; omega
-        have h2 : 4 * r ≤ 4 * r * Q :=
-          Nat.le_mul_of_pos_right (4 * r) (by dsimp only [Q]; omega)
-        calc W + 1 ≤ 4 * r * Q + 4 * Q := by omega
-          _ = 4 * (r + 1) * Q := by ring
-      calc cnfSize (multiCopyRefCNF F r B k)
-          ≤ (86 * K8 * (r + 1) ^ 3 * (B + 1) ^ 2 * Q ^ 2) * (4 * (r + 1) * Q) :=
-            Nat.le_trans hcs (Nat.mul_le_mul htot_len hW_bd)
-        _ = 344 * K8 * (r + 1) ^ 4 * (B + 1) ^ 2 * Q ^ 3 := by ring
-        _ ≤ 512 * K8 * (r + 1) ^ 4 * (B + 1) ^ 2 * Q ^ 3 :=
-            Nat.mul_le_mul_right _
-              (Nat.mul_le_mul_right _
-                (Nat.mul_le_mul_right _
-                  (Nat.mul_le_mul_right _ (by decide : 344 ≤ 512))))
+        have h2 : 4 * r ≤ 4 * r * Q := Nat.le_mul_of_pos_right (4 * r) (by dsimp only [Q]; omega)
+        rw [Nat.mul_add 4 r 1, Nat.mul_one, Nat.add_mul (4 * r) 4 Q]; omega
+      have hmul_reassoc : ∀ a b c d e f : Nat,
+          (86 * a * b * c * d) * (4 * e * f) = 344 * a * (b * e) * c * (d * f) := by
+        intro a b c d e f; rw [show (344 : Nat) = 86 * 4 from rfl]; ac_rfl
+      have h344 := Nat.le_trans hcs (Nat.mul_le_mul htot_len hW_bd)
+      rw [hmul_reassoc K8 ((r + 1) ^ 3) ((B + 1) ^ 2) (Q ^ 2) (r + 1) Q,
+        ← Nat.pow_succ (r + 1) 3, ← Nat.pow_succ Q 2] at h344
+      exact Nat.le_trans h344 (Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _
+        (Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ (by omega)))))
     · dsimp only [multiCopyRefCNF]
       rw [dite_eq_left_of_eq_true (eq_true hr), dite_eq_right_of_eq_false (eq_false hB)]
       dsimp only [cnfSize, List.length_nil]
       have hp : 1 ≤ 512 * K8 * (r + 1) ^ 4 * (B + 1) ^ 2 * Q ^ 3 :=
-        Nat.mul_pos (Nat.mul_pos (Nat.mul_pos (Nat.mul_pos (by decide)
-          (Nat.one_le_pow _ 8 (by decide))) (Nat.pow_pos (Nat.succ_pos r)))
+        Nat.mul_pos (Nat.mul_pos (Nat.mul_pos (Nat.mul_pos (Nat.succ_pos 511)
+          (Nat.one_le_pow _ 8 (Nat.succ_pos 7))) (Nat.pow_pos (Nat.succ_pos r)))
           (Nat.pow_pos (Nat.succ_pos B))) (Nat.pow_pos (by dsimp only [Q]; omega))
-      dsimp only [K8, Q] at hp
-      omega
-  · dsimp only [multiCopyRefCNF]
-    rw [dite_eq_right_of_eq_false (eq_false hr)]
+      dsimp only [K8, Q] at hp; omega
+  · dsimp only [multiCopyRefCNF]; rw [dite_eq_right_of_eq_false (eq_false hr)]
     dsimp only [cnfSize, List.length_nil]
     have hp : 1 ≤ 512 * K8 * (r + 1) ^ 4 * (B + 1) ^ 2 * Q ^ 3 :=
-      Nat.mul_pos (Nat.mul_pos (Nat.mul_pos (Nat.mul_pos (by decide)
-        (Nat.one_le_pow _ 8 (by decide))) (Nat.pow_pos (Nat.succ_pos r)))
+      Nat.mul_pos (Nat.mul_pos (Nat.mul_pos (Nat.mul_pos (Nat.succ_pos 511)
+        (Nat.one_le_pow _ 8 (Nat.succ_pos 7))) (Nat.pow_pos (Nat.succ_pos r)))
         (Nat.pow_pos (Nat.succ_pos B))) (Nat.pow_pos (by dsimp only [Q]; omega))
     dsimp only [K8, Q] at hp
     omega
@@ -3079,7 +2873,9 @@ theorem multiCopyRefCNF_unsat_iff {n : Nat} (F : CNF n) (r B k : Nat) (hB : 0 < 
         exfalso
         have hr : 0 < r := by
           rcases Nat.eq_zero_or_pos r with rfl | hp
-          · simp [refCNF, CNF.eval, Clause.eval] at hβ
+          · dsimp only [refCNF, CNF.eval] at hβ
+            rw [dite_eq_right_of_eq_false (eq_false (Nat.not_lt_zero _))] at hβ
+            cases hβ
           · exact hp
         let α : Assignment (multiCopyVarCount n m r B k) := fun v =>
           match decodeMCSym v with
@@ -3092,13 +2888,15 @@ theorem multiCopyRefCNF_unsat_iff {n : Nat} (F : CNF n) (r B k : Nat) (hB : 0 < 
         have hα_p : ∀ (u : Fin r) (c : Fin B),
             mcXorParity (mcPList n m r B k u c) α = decide (c.val = 0) := fun u c =>
           mcXorParity_mcPList_zero u c α (decide (c.val = 0))
-            (by dsimp only [α]; rw [decodeMCSym_mcPVar]; simp)
-            (fun q hq => by dsimp only [α]; rw [decodeMCSym_mcPVar]; simp [hq])
+            (by dsimp only [α]; rw [decodeMCSym_mcPVar]; simp only [Fin.val_zero, decide_true, Bool.and_true])
+            (fun q hq => by
+              dsimp only [α]; rw [decodeMCSym_mcPVar]
+              simp only [decide_eq_false hq, Bool.and_false])
         have hα_cp : ∀ (u : Fin r) (c : Fin B),
             mcXorParity (mcCPList n m r B k u c) α = true := fun u c =>
           mcXorParity_mcCPList_zero u c α true
-            (by dsimp only [α]; rw [decodeMCSym_mcCPVar]; simp)
-            (fun q hq => by dsimp only [α]; rw [decodeMCSym_mcCPVar]; simp [hq])
+            (by dsimp only [α]; rw [decodeMCSym_mcCPVar]; simp only [Fin.val_zero, decide_true])
+            (fun q hq => by dsimp only [α]; rw [decodeMCSym_mcCPVar]; exact decide_eq_false hq)
         have hmc_sat : (multiCopyRefCNF F r B k).eval α = true := by
           dsimp only [multiCopyRefCNF, CNF.eval]
           rw [dite_eq_left_of_eq_true (eq_true hr), dite_eq_left_of_eq_true (eq_true hB),
@@ -3138,7 +2936,7 @@ theorem multiCopyRefCNF_unsat_iff {n : Nat} (F : CNF n) (r B k : Nat) (hB : 0 < 
                     (xorBlockClauses (mcPList n m r B k u ⟨0, hB⟩) true)).eval α = true := by
                   rw [cnfCartAppend_eval, xorBlockClauses_eval, xorBlockClauses_eval]
                   change (mcXorParity _ α == false || mcXorParity _ α == true) = true
-                  rw [hα_p u ⟨0, hB⟩]; simp
+                  rw [hα_p u ⟨0, hB⟩]; simp only [Fin.val_zero, decide_true, beq_self_eq_true, Bool.or_true]
                 exact List.all_eq_true.mp hev C hB0
               · obtain ⟨c, _, hc_m⟩ := List.mem_flatMap.mp hSt
                 by_cases hc : c.val + 1 < B
@@ -3152,7 +2950,7 @@ theorem multiCopyRefCNF_unsat_iff {n : Nat} (F : CNF n) (r B k : Nat) (hB : 0 < 
                       xorBlockClauses_eval, xorBlockClauses_eval]
                     change ((mcXorParity _ α == false || mcXorParity _ α == true) ||
                       mcXorParity _ α == true) = true
-                    rw [hα_cp u c]; simp
+                    rw [hα_cp u c]; simp only [beq_self_eq_true, Bool.or_true, Bool.true_or]
                   exact List.all_eq_true.mp hev C hc_m
                 · simp only [hc, ↓reduceDIte] at hc_m; cases hc_m
             · have hev : (xorBlockClauses
@@ -3170,7 +2968,9 @@ theorem multiCopyRefCNF_unsat_iff {n : Nat} (F : CNF n) (r B k : Nat) (hB : 0 < 
         exfalso
         have hr : 0 < r := by
           rcases Nat.eq_zero_or_pos r with rfl | hp
-          · simp [multiCopyRefCNF, CNF.eval, Clause.eval] at hα
+          · dsimp only [multiCopyRefCNF, CNF.eval] at hα
+            rw [dite_eq_right_of_eq_false (eq_false (Nat.not_lt_zero _))] at hα
+            cases hα
           · exact hp
         dsimp only [multiCopyRefCNF, CNF.eval] at hα
         rw [dite_eq_left_of_eq_true (eq_true hr), dite_eq_left_of_eq_true (eq_true hB),
@@ -3201,7 +3001,9 @@ theorem multiCopyRefCNF_unsat_iff {n : Nat} (F : CNF n) (r B k : Nat) (hB : 0 < 
                 have hj_eq : (⟨0, hj⟩ : Fin B) = ⟨0, hB⟩ := rfl
                 rw [hj_eq] at hcp0
                 rw [hcp0] at hev0
-                exact ⟨⟨0, hB⟩, by simpa using hev0⟩
+                have htf : (true == false) = false := rfl
+                rw [htf, Bool.false_or] at hev0
+                exact ⟨⟨0, hB⟩, beq_iff_eq.mp hev0⟩
             | succ j ih =>
                 intro hj1 hcp1
                 have hj : j < B := Nat.lt_of_succ_lt hj1
@@ -3212,7 +3014,7 @@ theorem multiCopyRefCNF_unsat_iff {n : Nat} (F : CNF n) (r B k : Nat) (hB : 0 < 
                     (xorBlockClauses (mcPList n m r B k u ⟨j + 1, hj1⟩) true),
                     C.eval α = true := fun C hC =>
                   List.all_eq_true.mp hst C (List.mem_flatMap.mpr ⟨⟨j, hj⟩, List.mem_finRange _, by
-                    simp [hj1, hC]⟩)
+                    simp only [hj1, ↓reduceDIte, hC]⟩)
                 have hevj : (cnfCartAppend
                     (cnfCartAppend
                       (xorBlockClauses (mcCPList n m r B k u ⟨j + 1, hj1⟩) false)

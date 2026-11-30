@@ -1,5 +1,9 @@
-✔ [3609/3612] Built PNP.BonetPitassiRazFregeBarrier (15s)
-✔ [3610/3612] Built PNP (3.7s)
-ℹ [3611/3612] Built PNP.AxiomAudit (147s)
-info: PNP/AxiomAudit.lean:648:0: AXIOM_AUDIT_OK declarations=246528 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (3612 jobs).
+✔ [3612/3619] Built PNP.ResKGarlikFormulaAndUB (10s)
+✔ [3613/3619] Built PNP.ResKGarlikPluckingCore (9.2s)
+✔ [3614/3619] Built PNP.ResKGarlikRRefLB (9.5s)
+✔ [3615/3619] Built PNP.ResKAutomatabilityHardness (75s)
+✔ [3616/3619] Built PNP.IntuitionisticVsClassicalFregeSeparation (148s)
+✔ [3617/3619] Built PNP (3.9s)
+ℹ [3618/3619] Built PNP.AxiomAudit (154s)
+info: PNP/AxiomAudit.lean:655:0: AXIOM_AUDIT_OK declarations=251323 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (3619 jobs).

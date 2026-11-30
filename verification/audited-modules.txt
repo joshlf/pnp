@@ -215,6 +215,8 @@ PNP.ChvatalGomoryRankCore
 PNP.CircuitClosureCollapse
 PNP.CircuitClosureOracle
 PNP.ClassicalEmbedding
+PNP.ClassicalFregeAndBussTranslation
+PNP.ClassicalFregeCore
 PNP.ClockedAlternationCookLevin
 PNP.ClockedAlternationCookLevinCompiler
 PNP.ClockedAlternationCore
@@ -255,6 +257,7 @@ PNP.DAGResolutionWordCore
 PNP.DecoderResources
 PNP.Depth3TC0AndPRFFrontier
 PNP.DiagonalReduction
+PNP.DisjunctionFreeMonotoneInterpolation
 PNP.DispatchClassifierPorts
 PNP.DispatchCost
 PNP.DispatchCostBounds
@@ -337,6 +340,7 @@ PNP.IdealProofSystemAndValiant
 PNP.IdealProofSystemCore
 PNP.IdealProofSystemSimulations
 PNP.ImpagliazzoHardcoreCore
+PNP.ImplicationalNaturalDeductionCore
 PNP.Incompleteness
 PNP.IndexedBoolReader
 PNP.IndexedBoolReaderBounds
@@ -353,6 +357,9 @@ PNP.IndexedBoolReaderPhysical
 PNP.IndexedBoolReaderPosition
 PNP.IndexedBoolReaderRestore
 PNP.IndexedBoolReaderRestoreConfinement
+PNP.IntuitionisticFregeAndExtCore
+PNP.IntuitionisticFregeLowerBounds
+PNP.IntuitionisticVsClassicalFregeSeparation
 PNP.JerrumSnirMonotoneSeparations
 PNP.KPTStudentTeacherAndT12PLS
 PNP.KPTStudentTeacherCore
