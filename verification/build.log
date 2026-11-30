@@ -1,9 +1,5 @@
-✔ [3689/3696] Built PNP.BinaryRatPolyWordCore (5.6s)
-✔ [3690/3696] Built PNP.SAAndSoSWordVerifiers (44s)
-✔ [3691/3696] Built PNP.SoSWordVerifier (29s)
-✔ [3692/3696] Built PNP.ODonnellSoSBitComplexity (16s)
-✔ [3693/3696] Built PNP.SoSAndSheraliAdamsAtlas (6.9s)
-✔ [3694/3696] Built PNP (3.9s)
-ℹ [3695/3696] Built PNP.AxiomAudit (164s)
-info: PNP/AxiomAudit.lean:731:0: AXIOM_AUDIT_OK declarations=284251 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (3696 jobs).
+✔ [3699/3702] Built PNP.DisjNPAndFiniteConsistencyAtlas (2.0s)
+✔ [3700/3702] Built PNP (3.9s)
+ℹ [3701/3702] Built PNP.AxiomAudit (166s)
+info: PNP/AxiomAudit.lean:737:0: AXIOM_AUDIT_OK declarations=285384 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (3702 jobs).

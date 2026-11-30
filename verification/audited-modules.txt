@@ -215,6 +215,8 @@ PNP.BussS12Witnessing
 PNP.BussS12WitnessingCore
 PNP.CDCLAssertingLearningCore
 PNP.CDCLRestartsEquivDAGRes
+PNP.CanonicalPairsAndOptimalSystems
+PNP.CanonicalPairsInterpolationBridge
 PNP.Certificates
 PNP.Challenge
 PNP.ChokepointFrontierSynthesis
@@ -266,6 +268,8 @@ PNP.DecoderResources
 PNP.Depth3TC0AndPRFFrontier
 PNP.DiagonalReduction
 PNP.DinurMeirTopDownFormulaDepth
+PNP.DisjNPAndFiniteConsistencyAtlas
+PNP.DisjointNPPairsCore
 PNP.DisjunctionFreeMonotoneInterpolation
 PNP.DispatchClassifierPorts
 PNP.DispatchCost
@@ -527,6 +531,7 @@ PNP.PichSanthanamMetaComplexity
 PNP.PichSanthanamUnprovCore
 PNP.PigeonDanceReduction
 PNP.PigeonholeTreeResolution
+PNP.PolyTimeTransducerBridge
 PNP.PolynomialCalculusPHPCore
 PNP.PoolResBeatsRegularRes
 PNP.PoolResLemmaExtract
@@ -541,6 +546,7 @@ PNP.ProofAutomatabilityCore
 PNP.ProofComplexityGenerators
 PNP.ProofComplexityGeneratorsCore
 PNP.PudlakCuttingPlanesLowerBound
+PNP.PudlakFiniteConsistencyBounds
 PNP.PudlakFinitisticConsistencyBounds
 PNP.PudlakRealMonotoneCore
 PNP.PyramidPebblingAndDARTCore

@@ -70,6 +70,8 @@
 % Notation macros
 \newcommand{\TreeRes}{\mathsf{TreeRes}}
 \newcommand{\RegRes}{\mathsf{RegularRes}}
+\newcommand{\PoolRes}{\mathsf{PoolRes}}
+\newcommand{\CDCLRestarts}{\mathsf{CDCL{+}Restarts}}
 \newcommand{\SearchROBP}{\mathsf{SearchROBP}}
 \newcommand{\DAGRes}{\mathsf{DAGRes}}
 \newcommand{\TreeCP}{\mathsf{TreeCP}}
@@ -103,57 +105,59 @@
 
 \author{Josh Liebow-Feeser\thanks{Email: \texttt{hello@joshlf.com}. Portions of the Lean~4 formalization and manuscript drafting were carried out with AI assistance under human architectural direction, theorem specification review, and automated Lean~4 kernel auditing.}}
 
-\date{November 29, 2026}
+\date{November 30, 2026}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-We present a Lean~4 formalization of the classical phase transition separating weak tree-like propositional proof systems from balanced general Frege calculi, verified across 18 self-contained modules totaling 48,768 lines and 12,769 kernel-checked declarations (10,886 choice-free, 12,768 computable, one \texttt{noncomputable} definition, zero \texttt{sorry}s, and zero custom axioms). First, we formalize the three-tier Resolution refinement hierarchy $\TreeRes \psep \RegRes = \SearchROBP \psep \DAGRes$ using read-once branching-program duality, the ordering principle $\GT_n$, and an explicit modularly guarded ordering principle $\GT'_k$. Second, we separate tree-like from DAG-like reasoning in Cutting Planes ($\TreeCP \psep \DAGCP$ and $\TreeCP \pincomp \DAGRes$) via real communication protocols, Lindsey's inner-product discrepancy lemma, and $\mathrm{IND}_m$-lifted pyramid pebbling, and in parity resolution ($\TreeResXor \psep \DAGResXor$ and $\DAGRes \not\le_p \TreeResXor$) via $\Ftwo$ reduced row-echelon invariance, Rado's matroid pivot theorem, and $\mathrm{MAJ}_3$-lifted pyramid pebbling. Third, we prove the balancing collapse $\TreeFrege \pequiv \DAGFrege \pequiv \LogFrege$ via Kraj\'i\v{c}ek's prefix compiler and Bonet--Buss formula balancing, alongside Buss and Pudl\'ak's Prover--Liar game round characterization and depth separation on the pigeonhole principle. Fourth, we formalize constraint-propagation proof systems based on ordered binary decision diagrams ($\DAGRes <_{p} \OBDDConj \subseteq_p \OBDDProj \psep \OBDDReord$) via grid Tseitin refutations, Kraj\'i\v{c}ek's monotone feasible interpolation for Clique--Coloring, and arbitrary-order reordering separations. We conclude with an explicit audit of all scope boundaries and related mechanizations.
+We present a Lean~4 formalization of the classical phase transition separating weak tree-like propositional proof systems and SAT-solver calculi from balanced general Frege systems, verified across 24 self-contained modules totaling 61,507 lines and 15,003 kernel-checked declarations (12,591 choice-free [83.9\%], 15,002 computable [99.99\%], one \texttt{noncomputable} helper, zero \texttt{sorry}s, and zero custom axioms). First, we formalize the complete six-tier SAT-solver and Resolution proof-complexity lattice $\TreeRes (= \mathsf{DPLL}) \psep \RegRes (= \SearchROBP) \psep \PoolRes \psim \CDCLRestarts \pequiv \DAGRes \pequiv \mathrm{Res}(1) \psep \mathrm{Res}(2) \psep \cdots \psep \mathrm{Res}(k) \psep \ACzF$: we verify read-once branching-program duality, the ordering principle $\GT_n$, Van Gelder's pool resolution with an $O(k^6)$ refutation of deterministic guarded $\GT'_k$ separating $\RegRes \psep \PoolRes$, and a genuine asserting-$1\mathrm{UIP}$ $\CDCLRestarts$ transition calculus proved polynomially equivalent to general $\DAGRes$ via unit-propagation absorption. Second, we separate tree-like from DAG-like reasoning in Cutting Planes ($\TreeCP \psep \DAGCP$ and $\TreeCP \pincomp \DAGRes$) via real communication protocols, Lindsey's inner-product discrepancy lemma, and $\mathrm{IND}_m$-lifted pyramid pebbling, and in parity resolution ($\TreeResXor \psep \DAGResXor$ and $\DAGRes \not\le_p \TreeResXor$) via $\Ftwo$ reduced row-echelon invariance, Rado's matroid pivot theorem, and $\mathrm{MAJ}_3$-lifted pyramid pebbling. Third, we prove the balancing collapse $\TreeFrege \pequiv \DAGFrege \pequiv \LogFrege$ via Kraj\'i\v{c}ek's prefix compiler and Bonet--Buss formula balancing, alongside Buss and Pudl\'ak's Prover--Liar game round characterization and depth separation on the pigeonhole principle. Fourth, we formalize constraint-propagation proof systems based on ordered binary decision diagrams ($\DAGRes <_{p} \OBDDConj \subseteq_p \OBDDProj \psep \OBDDReord$) via grid Tseitin refutations, Kraj\'i\v{c}ek's monotone feasible interpolation for Clique--Coloring, and arbitrary-order reordering separations. We conclude with an explicit audit of all scope boundaries and related mechanizations.
 \end{abstract}
 
 \section{Introduction}
 \label{sec:intro}
 
-In propositional proof complexity~\cite{cook1979relative}, disallowing proof-line reuse (restricting a proof directed acyclic graph, or DAG, to a tree) induces a sharp structural phase transition across proof strength. Below Frege systems, forbidding sharing exacts an exponential penalty: tree-like Resolution is strictly weaker than regular Resolution, which is strictly weaker than general DAG Resolution~\cite{bonet2000relative,bonet2001optimality,alekhnovich2007exponential}; tree-like Cutting Planes is strictly weaker than DAG Cutting Planes and incomparable to general Resolution~\cite{impagliazzo1994upper,bonet2000relative}; tree-like Resolution over linear equations modulo two ($\TreeResXor$) is strictly weaker than its DAG counterpart~\cite{itsykson2020resolution,chattopadhyay2023lifting,beame2023disperser}; and fixed-order OBDD refutations without variable reordering are exponentially weaker than reordered OBDD refutations~\cite{krajicek2008exponential,buss2018reordering}. At full Frege systems, by contrast, Kraj\'i\v{c}ek's prefix compilation and Spira--Bonet--Buss formula balancing reverse the penalty into a polynomial equivalence: $\TreeFrege$, $\DAGFrege$, and logarithmic-depth $\NCone$-Frege polynomially simulate one another~\cite{krajicek1994lower,krajicek1995bounded,spira1971time,bonet1994size,pudlak1995lie}.
+In propositional proof complexity~\cite{cook1979relative}, disallowing proof-line reuse (restricting a proof directed acyclic graph, or DAG, to a tree) induces a sharp structural phase transition across proof strength. Below Frege systems, forbidding sharing exacts an exponential penalty: tree-like Resolution (equivalent to backtracking $\mathsf{DPLL}$) is strictly weaker than regular Resolution, which is strictly weaker than Van Gelder's pool resolution~\cite{vangelder2005pool,bonet2014improved}, which in turn is simulated by conflict-driven clause learning with restarts ($\CDCLRestarts$), proved polynomially equivalent to general DAG Resolution~\cite{bonet2000relative,bonet2001optimality,alekhnovich2007exponential,pipatsrisawat2011power,atserias2011clause}; tree-like Cutting Planes is strictly weaker than DAG Cutting Planes and incomparable to general Resolution~\cite{impagliazzo1994upper,bonet2000relative}; tree-like Resolution over linear equations modulo two ($\TreeResXor$) is strictly weaker than its DAG counterpart~\cite{itsykson2020resolution,chattopadhyay2023lifting,beame2023disperser}; and fixed-order OBDD refutations without variable reordering are exponentially weaker than reordered OBDD refutations~\cite{krajicek2008exponential,buss2018reordering}. At full Frege systems, by contrast, Kraj\'i\v{c}ek's prefix compilation and Spira--Bonet--Buss formula balancing reverse the penalty into a polynomial equivalence: $\TreeFrege$, $\DAGFrege$, and logarithmic-depth $\NCone$-Frege polynomially simulate one another~\cite{krajicek1994lower,krajicek1995bounded,spira1971time,bonet1994size,pudlak1995lie}.
 
-Most existing mechanizations verify individual SAT or pseudo-Boolean certificates~\cite{szeider2026pblean,koops2025cakepb,song2026leanvipr} or target isolated lower bounds such as Resolution and $\mathrm{Res}(\oplus)$ on pigeonhole principles~\cite{barrett2026cslib,mantinband2026pequalnp,braun2026bitphp}. Here we report a unified Lean~4~\cite{moura2021lean4,mathlib2020lean} formalization uniting all five regimes of the tree-versus-DAG transition within a shared proof-system and SAT-certificate framework~\cite{cook1979relative}. Figure~\ref{fig:atlas} summarizes the verified relations, and Theorem~\ref{thm:atlas} gives the exact machine-checked conjunction proved in \id{PNP/TreeResXorAndAtlas.lean}.
+Most existing mechanizations verify individual SAT or pseudo-Boolean certificates~\cite{cruzfilipe2017efficient,szeider2026pblean,koops2025cakepb,song2026leanvipr}, verify concrete SAT-solver implementations~\cite{blanchette2018verified}, or target isolated lower bounds such as Resolution and $\mathrm{Res}(\oplus)$ on pigeonhole principles~\cite{barrett2026cslib,mantinband2026pequalnp,braun2026bitphp}. Here we report a unified Lean~4~\cite{moura2021lean4,mathlib2020lean} formalization uniting all six tiers of the SAT-solver Resolution lattice alongside Cutting Planes, parity resolution, OBDD constraint propagation, Prover--Liar games, and $\NCone$-Frege within a shared proof-system and SAT-certificate framework~\cite{cook1979relative}. Figure~\ref{fig:atlas} summarizes the verified relations, and Theorem~\ref{thm:atlas} gives the exact machine-checked synthesis theorems proved in \id{PNP/TreeResXorAndAtlas.lean} and \id{PNP/CDCLRestartsEquivDAGRes.lean}.
 
 \begin{figure}[t]
 \centering
+\resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[
-  scale=0.84,
-  transform shape,
   >=Stealth,
   sys/.style={draw, rounded corners=2pt, fill=blue!4, inner sep=4pt, font=\scriptsize, align=center},
+  sat/.style={draw, rounded corners=2pt, fill=green!5, inner sep=4pt, font=\scriptsize, align=center},
   sep/.style={->, thick, color=blue!55!black},
   incomp/.style={<->, dashed, thick, color=red!65!black},
   nonsim/.style={dashed, thick, color=red!65!black}
 ]
-% Middle row: Resolution hierarchy and OBDD systems
-\node[sys] (treeres)  at (0.0,  0.0) {$\TreeRes$};
-\node[sys] (regres)   at (3.2,  0.0) {$\RegRes$\\($=\SearchROBP$)};
-\node[sys] (dagres)   at (6.5,  0.0) {$\DAGRes$};
-\node[sys] (obddconj) at (10.2, 0.0) {$\OBDDConj$\\$\subseteq_p \OBDDProj$};
-\node[sys] (obddreord)at (14.2, 0.0) {$\OBDDReord$};
+% Middle row: SAT-solver / Resolution hierarchy and OBDD systems
+\node[sys] (treeres)  at (0.0,  0.0) {$\TreeRes$\\($=\mathsf{DPLL}$)};
+\node[sys] (regres)   at (3.7,  0.0) {$\RegRes$\\($=\SearchROBP$)};
+\node[sat] (poolres)  at (7.5,  0.0) {$\PoolRes$};
+\node[sat] (dagres)   at (11.1, 0.0) {$\CDCLRestarts$\\$\pequiv \DAGRes$};
+\node[sys] (obddconj) at (15.4, 0.0) {$\OBDDConj$\\$\subseteq_p \OBDDProj$};
+\node[sys] (obddreord)at (19.9, 0.0) {$\OBDDReord$};
 
 % Top row: Cutting Planes and Frege collapse
-\node[sys] (treecp)   at (6.5,  2.2) {$\TreeCP$};
-\node[sys] (dagcp)    at (10.2, 2.2) {$\DAGCP$};
-\node[sys] (frege)    at (14.2, 2.2) {$\TreeFrege \pequiv \DAGFrege \pequiv \LogFrege$\\$\leftrightarrow$ $O(\log n)$-round Liar Game};
+\node[sys] (treecp)   at (11.1, 2.5) {$\TreeCP$};
+\node[sys] (dagcp)    at (15.4, 2.5) {$\DAGCP$};
+\node[sys] (frege)    at (19.9, 2.5) {$\TreeFrege \pequiv \DAGFrege \pequiv \LogFrege$\\$\leftrightarrow$ $O(\log n)$-round Liar Game};
 
 % Bottom row: Parity Resolution
-\node[sys] (treexor)  at (6.5, -2.1) {$\TreeResXor$};
-\node[sys] (dagxor)   at (10.2,-2.1) {$\DAGResXor$};
+\node[sys] (treexor)  at (11.1,-2.4) {$\TreeResXor$};
+\node[sys] (dagxor)   at (15.4,-2.4) {$\DAGResXor$};
 
 % Main horizontal chains
-\draw[sep] (treeres)  -- node[above=3pt, font=\tiny] {$\psep$ ($\GT_n$)} (regres);
-\draw[sep] (regres)   -- node[above=3pt, font=\tiny] {$\psep$ ($\GT'_k$)} (dagres);
-\draw[sep] (dagres)   -- node[above=3pt, font=\tiny] {$<_p$ (Tseitin)} (obddconj);
-\draw[sep] (obddconj) -- node[above=3pt, font=\tiny] {$\psep$ ($\mathrm{BIKS}$)} (obddreord);
-\draw[sep] (treecp)   -- node[above=3pt, font=\tiny] {$\psep$ ($\mathrm{pebInd}$)} (dagcp);
+\draw[sep] (treeres)  -- node[above=2pt, font=\tiny, align=center] {$\psep$\\($\GT_n$)} (regres);
+\draw[sep] (regres)   -- node[above=2pt, font=\tiny, align=center] {$\psep$\\($\GT'_k$)} (poolres);
+\draw[sep] (poolres)  -- node[above=3pt, font=\tiny] {$\psim$} (dagres);
+\draw[sep] (dagres)   -- node[above=2pt, font=\tiny, align=center] {$<_p$\\(Tseitin)} (obddconj);
+\draw[sep] (obddconj) -- node[above=2pt, font=\tiny, align=center] {$\psep$\\($\mathrm{BIKS}$)} (obddreord);
+\draw[sep] (treecp)   -- node[above=2pt, font=\tiny, align=center] {$\psep$ ($\mathrm{pebInd}$)} (dagcp);
 \draw[sep] (dagcp)    -- (frege);
-\draw[sep] (treexor)  -- node[below=4pt, font=\tiny] {$\psep$ ($\mathrm{pebMaj}_3$)} (dagxor);
+\draw[sep] (treexor)  -- node[below=3pt, font=\tiny, align=center] {$\psep$ ($\mathrm{pebMaj}_3$)} (dagxor);
 
 % Vertical incomparability / non-simulation links
 \draw[incomp] (dagres.north) -- node[right=3pt, font=\tiny, align=left] {$\pincomp$ ($\PHP_n$\\vs.\ $\mathrm{pebInd}$)} (treecp.south);
@@ -161,27 +165,28 @@ Most existing mechanizations verify individual SAT or pseudo-Boolean certificate
 
 % Simulation arrows into Frege
 \draw[sep] (obddreord.north) -- (frege.south);
-\draw[sep, rounded corners=8pt] (dagxor.east) -- (16.4, -2.1) -- (16.4, 2.2) -- (frege.east);
-\end{tikzpicture}
-\caption{Verified phase-transition atlas across tree-like, regular, DAG-like, OBDD, and Frege proof systems. Solid arrows mark polynomial simulation (labeled $\psep$ or $<_p$ when strictly separated); dashed links mark verified polynomial incomparability ($\pincomp$) or non-simulation.}
+\draw[sep, rounded corners=8pt] (dagxor.east) -- (22.6, -2.4) -- (22.6, 2.5) -- (frege.east);
+\end{tikzpicture}%
+}
+\caption{Verified phase-transition atlas across tree-like, regular, pool, $\CDCLRestarts$, DAG-like, OBDD, and Frege proof systems. Solid arrows mark polynomial simulation (labeled $\psep$ or $<_p$ when strictly separated, and $\psim$ for $\PoolRes \psim \CDCLRestarts \pequiv \DAGRes$); dashed links mark verified polynomial incomparability ($\pincomp$) or non-simulation.}
 \label{fig:atlas}
 \end{figure}
 
-\begin{theorem}[Master Atlas, \id{master_tree_vs_dag_phase_transition_atlas}]
+\begin{theorem}[Master Phase-Transition Atlas and Six-Tier SAT-Solver Lattice]
 \label{thm:atlas}
-Within the audited Lean~4 kernel development (\id{PNP/TreeResXorAndAtlas.lean}), all five following clauses are proved unconditionally:
+Within the audited Lean~4 kernel development (\id{PNP/TreeResXorAndAtlas.lean} and \id{PNP/CDCLRestartsEquivDAGRes.lean}), all six following clauses are proved unconditionally:
 \begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
-\item $\TreeRes \psep \RegRes \psep \DAGRes$, witnessed explicitly by $\GT_n$ and the modularly guarded formula $\GT'_k$ (\id{ajpuGtCNF}).
+\item \emph{Six-Tier SAT-Solver and Resolution Lattice (\id{sat_solver_resolution_lattice_synthesis}):} $\TreeRes (= \mathsf{DPLL}) \psep \RegRes (= \SearchROBP) \psep \PoolRes \psim \CDCLRestarts \pequiv \DAGRes \pequiv \mathrm{Res}(1) \psep \mathrm{Res}(2) \psep \cdots \psep \mathrm{Res}(k) \psep \ACzF$ (plus embeddings into $\mathsf{TC}^0\text{-Frege}$ and unrestricted Frege), with $\TreeRes \psep \RegRes$ witnessed by $\GT_n$ and $\RegRes \psep \PoolRes$ witnessed by the deterministic guarded formula $\GT'_k$ (\id{ajpuGtCNF}).
 \item $\TreeCP \psep \DAGCP$, witnessed by $\mathrm{IND}_m$-lifted pyramid pebbling (\id{pebIndCNF}).
 \item $\TreeCP \pincomp \DAGRes$, witnessed by $\PHP_n$ ($\TreeCP$-easy, $\DAGRes$-hard) and $\mathrm{pebIndCNF}$ ($\DAGRes$-easy, $\TreeCP$-hard).
 \item $\TreeResXor \psep \DAGResXor$ and $\DAGRes \not\le_p \TreeResXor$, witnessed by $\mathrm{MAJ}_3$-lifted pyramid pebbling (\id{pebMaj3CNF}).
-\item $\TreeFrege \pequiv \DAGFrege$ at both the formula level (\id{TreeFregeProof} and \id{DAGFregeProof}) and the CNF \id{PSimulates} level.
+\item $\TreeFrege \pequiv \DAGFrege$ at both the formula level (\id{TreeFregeProof} and \id{DAGFregeProof}) and the CNF \id{PSimulates} level (\id{master_tree_vs_dag_phase_transition_atlas}).
+\item Companion theorems complete the atlas across \id{FregeTreeAndLogDepthEquiv} ($\NCone$-Frege collapse), \id{BussPudlakFregeGameEquiv} (Prover--Liar round duality and $\PHP_n$ depth separation), and \id{OBDDReorderingSeparations} ($\DAGRes <_p \OBDDConj \subseteq_p \OBDDProj$ and $\OBDDProj \psep \OBDDReord$).
 \end{enumerate}
-Companion theorems in \id{FregeTreeAndLogDepthEquiv} ($\NCone$-Frege collapse), \id{BussPudlakFregeGameEquiv} (Prover--Liar round duality and $\PHP_n$ depth separation), and \id{OBDDReorderingSeparations} ($\DAGRes <_p \OBDDConj \subseteq_p \OBDDProj \psep \OBDDReord$) complete the atlas.
 \end{theorem}
 
 \paragraph{Contributions and Verification Footprint.}
-Every theorem is formalized directly in Lean~4 over standard axioms only (\texttt{propext}, \texttt{Quot.sound}, and optionally \texttt{Classical.choice}). Across all 18 audited modules (\Cref{tab:inventory}), 85.3\% of declarations (10,886 of 12,769) are choice-free, 99.99\% (12,768 of 12,769) are computable, and zero declarations rely on \texttt{sorry} or custom axioms. Throughout, we document subtle divergences between informal folklore and kernel-checked bounds: for instance, our $\TreeCP$ node counter omits bit-weight penalties on coefficients, $\OBDDConj$ uses semantic weakening over arbitrary OBDD pairs, and the BIKS reordering polynomial bound carries large explicit constants ($10^{97}(t+1)^{272}$) and the single \texttt{noncomputable} helper across all 48,768 lines.
+Every theorem is formalized directly in Lean~4 over standard axioms only (\texttt{propext}, \texttt{Quot.sound}, and optionally \texttt{Classical.choice}). Across all 24 audited modules at public snapshot \texttt{joshlf/pnp@9d78ee4} (\Cref{tab:inventory}), 83.9\% of declarations (12,591 of 15,003) are choice-free, 99.99\% (15,002 of 15,003) are computable (including 100.0\% of all 2,192 declarations across the six Pool Resolution and $\CDCLRestarts$ modules), and zero declarations rely on \texttt{sorry} or custom axioms. Throughout, we document subtle divergences between informal folklore and kernel-checked bounds: our $\TreeCP$ node counter omits bit-weight penalties on coefficients, $\OBDDConj$ uses semantic weakening over arbitrary OBDD pairs, $\PoolRes \psim \DAGRes$ leaves the open $\PoolRes$ vs.\ $\DAGRes$ and restart-free $\mathsf{CDCL}$ questions explicitly open, and the BIKS reordering polynomial bound carries large explicit constants ($10^{97}(t+1)^{272}$) alongside the sole \texttt{noncomputable} helper across all 61,507 lines.
 
 \begin{table}[t]
 \centering
@@ -203,33 +208,44 @@ Pillar / Module & LoC & Total & Exp. & \texttt{\#[]} & C-Free & Choice & Comp. &
 \quad \id{OrderingPrincipleSeparation} & 1,311 & 389 & 142 & 39 & 381 & 8 & 389 & 0 \\
 \quad \id{RegularVsDAGResolution} & 2,009 & 282 & 94 & 38 & 267 & 15 & 282 & 0 \\
 \midrule
-\textbf{Frege Balancing \& $\NCone$ (3 mods)} & \textbf{8,319} & \textbf{2,973} & \textbf{1,786} & \textbf{1,210} & \textbf{2,596} & \textbf{377} & \textbf{2,973} & \textbf{0} \\
+\textbf{PoolRes \& $\CDCLRestarts$ (6 mods)} & \textbf{12,910} & \textbf{2,192} & \textbf{973} & \textbf{546} & \textbf{1,647} & \textbf{545} & \textbf{2,192} & \textbf{0} \\
+\quad \id{PoolResolutionCore} & 1,359 & 265 & 184 & 79 & 252 & 13 & 265 & 0 \\
+\quad \id{PoolResStageElim} & 2,892 & 466 & 145 & 60 & 247 & 219 & 466 & 0 \\
+\quad \id{PoolResLemmaExtract} & 2,086 & 254 & 135 & 27 & 152 & 102 & 254 & 0 \\
+\quad \id{PoolResBeatsRegularRes} & 2,160 & 305 & 29 & 15 & 180 & 125 & 305 & 0 \\
+\quad \id{CDCLAssertingLearningCore} & 1,796 & 522 & 315 & 209 & 491 & 31 & 522 & 0 \\
+\quad \id{CDCLRestartsEquivDAGRes} & 2,617 & 380 & 165 & 156 & 325 & 55 & 380 & 0 \\
+\midrule
+\textbf{Frege Balancing \& $\NCone$ (3 mods)} & \textbf{8,211} & \textbf{3,005} & \textbf{1,785} & \textbf{1,210} & \textbf{2,634} & \textbf{371} & \textbf{3,005} & \textbf{0} \\
 \quad \id{FregeTreeAndDepthCore} & 2,862 & 1,061 & 902 & 666 & 1,061 & 0 & 1,061 & 0 \\
 \quad \id{SpiraFormulaBalancing} & 1,960 & 727 & 462 & 245 & 682 & 45 & 727 & 0 \\
-\quad \id{FregeTreeAndLogDepthEquiv} & 3,497 & 1,185 & 422 & 299 & 853 & 332 & 1,185 & 0 \\
+\quad \id{FregeTreeAndLogDepthEquiv} & 3,389 & 1,217 & 421 & 299 & 891 & 326 & 1,217 & 0 \\
 \midrule
 \textbf{Prover--Liar Games (3 mods)} & \textbf{7,961} & \textbf{3,237} & \textbf{2,091} & \textbf{1,363} & \textbf{3,208} & \textbf{29} & \textbf{3,237} & \textbf{0} \\
 \quad \id{BussPudlakLiarGameCore} & 2,222 & 970 & 873 & 653 & 970 & 0 & 970 & 0 \\
 \quad \id{BussPudlakGameToFrege} & 3,300 & 1,527 & 949 & 500 & 1,518 & 9 & 1,527 & 0 \\
 \quad \id{BussPudlakFregeGameEquiv} & 2,439 & 740 & 269 & 210 & 720 & 20 & 740 & 0 \\
 \midrule
-\textbf{OBDD Proof Systems (4 mods)} & \textbf{13,545} & \textbf{2,530} & \textbf{981} & \textbf{526} & \textbf{1,780} & \textbf{750} & \textbf{2,529} & \textbf{1} \\
+\textbf{OBDD Proof Systems (4 mods)} & \textbf{13,482} & \textbf{2,540} & \textbf{979} & \textbf{533} & \textbf{1,800} & \textbf{740} & \textbf{2,539} & \textbf{1} \\
 \quad \id{OBDDProofSystemCore} & 3,491 & 803 & 574 & 310 & 780 & 23 & 803 & 0 \\
 \quad \id{OBDDFeasibleInterpolation} & 3,268 & 371 & 80 & 117 & 352 & 19 & 371 & 0 \\
-\quad \id{OBDDUnaryCCRefutation} & 3,287 & 729 & 232 & 48 & 426 & 303 & 729 & 0 \\
-\quad \id{OBDDReorderingSeparations} & 3,499 & 627 & 95 & 51 & 222 & 405 & 626 & 1 \\
+\quad \id{OBDDUnaryCCRefutation} & 3,275 & 734 & 229 & 51 & 438 & 296 & 734 & 0 \\
+\quad \id{OBDDReorderingSeparations} & 3,448 & 632 & 96 & 55 & 230 & 402 & 631 & 1 \\
 \midrule
-\textbf{Grand Total (18 Modules)} & \textbf{48,768} & \textbf{12,769} & \textbf{7,110} & \textbf{3,971} & \textbf{10,886} & \textbf{1,883} & \textbf{12,768} & \textbf{1} \\
+\textbf{Grand Total (24 Modules)} & \textbf{61,507} & \textbf{15,003} & \textbf{8,080} & \textbf{4,524} & \textbf{12,591} & \textbf{2,412} & \textbf{15,002} & \textbf{1} \\
 \bottomrule
 \end{tabular}
-\caption{Kernel-audited module metrics for all 18 files in the atlas (zero \texttt{sorry}s, zero custom axioms). Columns give lines of code (LoC), total declarations, exported declarations, zero-axiom (\texttt{\#[]}) declarations, choice-free declarations, declarations using \texttt{Classical.choice}, computable declarations, and \texttt{noncomputable} (NC) declarations.}
+\caption{Kernel-audited module metrics for all 24 files in the atlas at \texttt{joshlf/pnp@9d78ee4} (zero \texttt{sorry}s, zero custom axioms). Columns give lines of code (LoC), total declarations, exported declarations, zero-axiom (\texttt{\#[]}) declarations, choice-free declarations, declarations using \texttt{Classical.choice}, computable declarations, and \texttt{noncomputable} (NC) declarations.}
 \label{tab:inventory}
 \end{table}
 
-\section{The Three-Tier Resolution Refinement Hierarchy}
+\section{The Six-Tier Resolution and SAT-Solver Proof-Complexity Lattice}
 \label{sec:resolution}
 
-The first pillar separates tree-like, regular, and general DAG-like Resolution following St\aa lmarck~\cite{stalmarck1996short}, Bonet--Esteban--Galesi--Johannsen~\cite{bonet2000relative,bonet2001optimality}, and Alekhnovich--Johannsen--Pitassi--Urquhart (AJPU)~\cite{alekhnovich2007exponential}.
+The first pillar maps the entire proof-complexity spectrum between backtracking DPLL search and general DAG Resolution, refining the classical three-tier Resolution hierarchy~\cite{stalmarck1996short,bonet2000relative,bonet2001optimality,alekhnovich2007exponential} with Van Gelder's pool resolution~\cite{vangelder2005pool,bonet2014improved} and conflict-driven clause learning with restarts ($\CDCLRestarts$)~\cite{pipatsrisawat2011power,atserias2011clause}.
+
+\subsection{Tree-Like and Regular Resolution}
+\label{subsec:regres}
 
 \begin{definition}[Regular Resolution and Search ROBPs]
 A \id{RegularResProof} over \id{cnf} is a valid Resolution DAG in which every root-to-axiom path resolves on each propositional variable at most once. A \id{SearchROBP} over \id{cnf} is a topologically ordered binary decision DAG computing an unsatisfiable CNF's falsified-clause search problem (each leaf outputs a clause $C \in \mathrm{cnf}$ falsified on every path reaching that leaf, and no variable is queried twice along any path). Both structures depend only on \texttt{[propext]}.
@@ -239,15 +255,46 @@ Compiling between top-down branching decisions and bottom-up regular derivations
 
 \begin{theorem}[Regular Resolution Duality and Hierarchy]
 \label{thm:regres}
-The three resolution modules (\id{RegularResAndROBP}, \id{OrderingPrincipleSeparation}, and \id{RegularVsDAGResolution}) verify:
+The three regular-resolution modules (\id{RegularResAndROBP}, \id{OrderingPrincipleSeparation}, and \id{RegularVsDAGResolution}) verify:
 \begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
-\item \emph{Exact Duality (\id{regularRes_duality_and_embeddings}):} For every CNF \id{cnf}, every \id{RegularResProof} over \id{cnf} compiles to a \id{SearchROBP} of at most equal size, and conversely every \id{SearchROBP} compiles to a \id{RegularResProof} of identical size (\texttt{[propext, Quot.sound]}). Every \id{TreeResProof} over \id{cnf} compiles to a \id{RegularResProof} of size $\le 2 \cdot |t|$ (\id{treeRes_to_regularRes}), and every \id{RegularResProof} is a \id{DAGResProof} of the same size.
+\item \emph{Exact Duality (\id{regularRes_duality_and_embeddings}):} For any CNF \id{cnf}, each \id{RegularResProof} over \id{cnf} compiles to a \id{SearchROBP} of at most equal size, and conversely each \id{SearchROBP} compiles to a \id{RegularResProof} of identical size (\texttt{[propext, Quot.sound]}). Every \id{TreeResProof} over \id{cnf} compiles to a \id{RegularResProof} of size $\le 2 \cdot |t|$ (\id{treeRes_to_regularRes}), and every \id{RegularResProof} is a \id{DAGResProof} of the same size.
 \item \emph{$\TreeRes \psep \RegRes$ (\id{treeRes_strictly_p_dominated_by_regularRes}):} The ordering principle \id{gtCNF}~$n$ admits an $O(n^3)$ \id{RegularResProof} of size $\le 3n^3 + n$, whereas every \id{TreeResProof} requires at least $2^{n-1}$ leaves and size (\id{gtCNF_treeRes_exp_lower_bound}, via Prover--Delayer game \id{gtDelayer}).
 \item \emph{$\RegRes \psep \DAGRes$ (\id{regularRes_strictly_p_dominated_by_dagRes}):} For $N = 27k$, the deterministic guarded ordering principle \id{ajpuGtCNF}~$k$ admits an explicit \id{DAGResProof} of size $\le 300{,}000 k^3$, whereas every \id{RegularResProof} requires size $\ge 2^{\lfloor(k-4)/6\rfloor}$ (\id{ajpuGtCNF_regularRes_exp_lower_bound}).
 \end{enumerate}
 \end{theorem}
 
 Theorem~\ref{thm:regres}(3) avoids AJPU's probabilistic construction of guarding maps by defining an explicit deterministic modular bijection-block map \id{ajpuRho} over $N = 27k$ elements and proving \id{ajpuRho_exists_fresh_triple} constructively: for any forbidden element set $S$ with $3|S| < k$, every target pair $(p,q)$ admits fresh elements $a < b < c \notin S$ mapped to $(p,q)$. Forgotten-variable isolation on partial linear orders then separates $2^{\lfloor(k-4)/6\rfloor}$ \id{SearchROBP} states without any probability or entropy estimates.
+
+\subsection{Pool Resolution and the Separation \texorpdfstring{$\RegRes \psep \PoolRes$}{RegularRes <p PoolRes}}
+\label{subsec:poolres}
+
+Van Gelder~\cite{vangelder2005pool} introduced \emph{pool resolution} ($\PoolRes$) to model depth-first clause-learning solvers that reuse previously completed sub-derivations (the ``pool'') while remaining regular on every active DFS stack path. Four strictly computable modules (\id{PoolResolutionCore}, \id{PoolResStageElim}, \id{PoolResLemmaExtract}, and \id{PoolResBeatsRegularRes}; 8,497 lines, 1,290 declarations) formalize this calculus and prove Bonet, Buss, and Johannsen's~\cite{bonet2014improved} exponential separation $\RegRes \psep \PoolRes$ over \id{ajpuGtCNF}~$k$:
+
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
+\item \emph{Calculus and Choice-Free Soundness (\id{PoolResolutionCore}):} Each \id{PoolResNode} (\texttt{\#[]}) is either an input clause \texttt{.leaf c} or a resolution step \texttt{.resolve v iL iR leftFirst c} validated by \id{poolStepValid} (allowing standard resolution with weakening plus Van Gelder's degenerate resolution when one parent lacks the pivot literal). The depth-first checker \id{poolDFSCheck} traverses the DAG from root to leaves while forbidding duplicate pivot variables on the active path \texttt{pathVars} and caching finished nodes in postorder \texttt{pool}. Soundness (\id{poolRes_sound}, \id{poolRes_sound_unSatWord}) and linear translation into $\DAGRes$ (\id{poolRes_to_dagRes}, \id{dagRes_p_simulates_poolRes}: $\PoolRes \psim \DAGRes$) are verified choice-free (\texttt{[propext, Quot.sound]}), while \id{searchROBPToPoolRes} embeds both $\RegRes$ and $\TreeRes$ linearly into $\PoolRes$ (\id{regularRes_to_poolRes}, \id{treeRes_to_poolRes}).
+\item \emph{Stage Elimination, Lemma Caching, and Separation (\id{PoolResStageElim}, \id{PoolResLemmaExtract}, \id{PoolResBeatsRegularRes}):} Over \id{ajpuGtCNF}~$k$, \id{PoolResStageElim} maintains the ordered partial-assignment invariant \id{OrdPoolInv}, detects guard-variable collisions via \id{findCollision}, and constructs the $O(N^3)$ ordered regular sub-derivation \id{buildPPi}. On top of it, \id{PoolResLemmaExtract} caches guarded 3-cycle lemmas in at most 3 nodes (\id{deriveCycLemma}) and lifts outside witness edges $w \to \mathrm{mid} \to \mathrm{tgt}$ in at most 6 nodes per outside vertex (\id{processWList}). Assembling the recursion produces \id{ajpuGtCNF_poolRes_poly_refutation}, constructing a \id{PoolResProof} of \id{ajpuGtCNF}~$k$ of size $\le 7 \times 10^9\, k^6$ for every $k \ge 1$. Paired with Theorem~\ref{thm:regres}(3)'s $2^{\lfloor(k-4)/6\rfloor}$ regular-resolution lower bound, this proves \id{poolRes_exp_separates_regularRes} and \id{regularRes_strictly_p_dominated_by_poolRes} ($\RegRes \psep \PoolRes$).
+\end{itemize}
+
+\subsection{CDCL with Restarts and the Six-Tier SAT-Solver Lattice}
+\label{subsec:cdcl}
+
+Two strictly computable modules (\id{CDCLAssertingLearningCore} and \id{CDCLRestartsEquivDAGRes}; 4,413 lines, 902 declarations) model modern conflict-driven clause-learning SAT solvers as a transition proof system \id{cdclSystem} and prove its polynomial equivalence with $\DAGRes$~\cite{pipatsrisawat2011power,atserias2011clause}:
+
+\begin{definition}[\id{CDCLStep}, \id{CDCLState}, and \id{CDCLRefutation}]
+A \id{CDCLState}~$n$ pairs an active clause database \id{db} with a newest-first assignment trail \id{tr}. A transition \id{CDCLStep}~$n$ (\texttt{\#[]}) is one of five operations guarded by \id{CDCLStep.isValid}: \texttt{.decide l} (branching on an unassigned literal at level $\mathrm{currentLevel}+1$), \texttt{.unitProp rIdx l} (unit propagation justified by clause \texttt{db[rIdx]}), \texttt{.learn1UIP} (reverse-trail conflict resolution deriving an asserting $1\mathrm{UIP}$ clause and non-chronologically backjumping to \id{bjLevel}), \texttt{.closeAtLevel0} (deriving the empty clause \texttt{[]} via conflict resolution), and \texttt{.restart} (clearing the trail while retaining all learned clauses). A \id{CDCLRefutation}~\id{cnf} (\texttt{[propext]}) is a valid transition list from $\{ \mathrm{db} := \mathrm{cnf},\, \mathrm{tr} := [] \}$ ending with $[] \in \mathrm{db}$, measured by transition count $|\pi| = \pi.\mathrm{steps}.\mathrm{length}$.
+\end{definition}
+
+In \id{CDCLAssertingLearningCore}, \id{cdcl_sound} and \id{cdcl_sound_unSatWord} prove choice-free soundness (\texttt{[propext, Quot.sound]}), and \id{cdclRefutation_to_dagRes} compiles each asserting learning step back to an input-resolution chain in $\DAGRes$ of total size $\le |\mathrm{cnf}| + 1 + |\pi|\cdot(n+1)$ (\id{dagRes_p_simulates_cdcl}: $\CDCLRestarts \psim \DAGRes$). In the reverse direction, \id{CDCLRestartsEquivDAGRes} mechanizes the Pipatsrisawat--Darwiche~\cite{pipatsrisawat2011power} and Atserias--Fichte--Thurley~\cite{atserias2011clause} absorption method without probability: defining unit-propagation quiescence (\id{IsUPQuiescentAssign}, \texttt{\#[]}), non-$1$-empowering absorption (\id{UPAbsorbed}, \texttt{\#[]}), confluent unit-propagation closure (\id{upCloseAssign}, \texttt{\#[]}), and the strictly decreasing potential \id{sumUpScore} (\texttt{\#[]}), the constructive compiler \id{dagResToCDCLRefutation} absorbs every clause of an arbitrary \id{DAGResProof} $\delta$ via bounded restarts (\id{absorbClauseLit}, \id{absorbClause}, \id{absorbDAGSteps}) in at most $|\delta|\cdot n((n+1)^2+1)(n+2) + (n+1) \le 2Z^5$ steps.
+
+\begin{theorem}[Pool Separation, $\CDCLRestarts \pequiv \DAGRes$, and Six-Tier Lattice]
+\label{thm:sat-lattice}
+Across the six pool-resolution and $\CDCLRestarts$ modules:
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+\item \emph{Pool Resolution Separation:} $\TreeRes \psim \RegRes \psep \PoolRes \psim \DAGRes$ (\id{regularRes_strictly_p_dominated_by_poolRes}, \id{dagRes_p_simulates_poolRes}), with explicit $O(k^6)$ refutations of \id{ajpuGtCNF}~$k$ (\id{ajpuGtCNF_poolRes_poly_refutation}).
+\item \emph{CDCL Polynomial Equivalence (\id{cdcl_equiv_dagRes}):} Both $\CDCLRestarts \psim \DAGRes$ (\id{dagRes_p_simulates_cdcl}, bound $Z^2$) and $\DAGRes \psim \CDCLRestarts$ (\id{cdcl_p_simulates_dagRes}, bound $2Z^5$) hold constructively, hence $\PoolRes \psim \CDCLRestarts \pequiv \DAGRes$.
+\item \emph{Six-Tier Lattice Synthesis (\id{sat_solver_resolution_lattice_synthesis}):} End-to-end inside Lean~4, $\TreeRes (= \mathsf{DPLL}) \psep \RegRes (= \SearchROBP) \psep \PoolRes \psim \CDCLRestarts \pequiv \DAGRes \pequiv \mathrm{Res}(1) \psep \mathrm{Res}(2) \psep \cdots \psep \mathrm{Res}(k) \psep \ACzF$ (connected to our $k$-DNF Resolution and $\ACzF$/$\mathsf{TC}^0\text{-Frege}$/Frege modules).
+\end{enumerate}
+\end{theorem}
 
 \section{Tree-like Separations for Cutting Planes and Parity Resolution}
 \label{sec:cp-resxor}
@@ -378,66 +425,71 @@ Combining our four OBDD modules (\id{OBDDProofSystemCore}, \id{OBDDFeasibleInter
 \label{sec:boundaries}
 
 \paragraph{Kernel Audit Methodology.}
-We verified all 18 modules against Lean~4.34.0/Mathlib~\cite{moura2021lean4,mathlib2020lean} via meta-level reflection (\texttt{Lean.collectAxioms} and \texttt{!Lean.isNoncomputable}). Table~\ref{tab:claims} logs the exact Lean axioms and computability of key exported declarations, and the companion file \texttt{ARTIFACT\_MAP.md} provides a 1-to-1 trace of all modules and line numbers.
+We verified all 24 modules against Lean~4.34.0/Mathlib~\cite{moura2021lean4,mathlib2020lean} via meta-level reflection (\texttt{Lean.collectAxioms} and \texttt{!Lean.isNoncomputable}). Table~\ref{tab:claims} logs the exact Lean axioms and computability of key exported declarations, and the companion file \texttt{ARTIFACT\_MAP.md} provides a 1-to-1 trace of all modules and line numbers.
 
-\begin{table}[htbp]
+\begin{table}[!tbp]
 \centering
 \scriptsize
-\setlength{\tabcolsep}{4pt}
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{0.95}
 \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{4.3cm} c l@{}}
 \toprule
 Claim / Theorem & Module & Comp. & Verified Lean Axioms \\
 \midrule
-\tid{TreeCPProof}, \tid{IsRREF}, \tid{thresholdDT_to_realProtocol} & \tid{TreeCPCommunicationCore},\newline \tid{ResXorLinearAlgebraCore} & Yes & \texttt{\#[]} \\
-\tid{SearchROBP}, \tid{RegularResProof} & \tid{RegularResAndROBP} & Yes & \texttt{[propext]} \\
-\tid{treeRes_to_regularRes}, \tid{regularRes_duality_and_embeddings} & \tid{RegularResAndROBP} & Yes & \texttt{[propext, Quot.sound]} \\
-\tid{realProtocol_rectangle_split}, \tid{dagCP_p_simulates_treeCP} & \tid{TreeCPCommunicationCore} & Yes & \texttt{[propext, Quot.sound]} \\
-\tid{treeFrege_p_equiv_dagFrege}, \tid{frege_proves_spiraBalance_iff} & \tid{FregeTreeAndDepthCore},\newline \tid{SpiraFormulaBalancing} & Yes & \texttt{[propext, Quot.sound]} \\
-\tid{RemainingBudgetLiarStrategy.}\newline \tid{implies_exp_prover_tree_leaves} & \tid{BussPudlakLiarGameCore} & Yes & \texttt{[propext, Quot.sound]} \\
-\tid{buss_pudlak_treeFrege_iff_liar_rounds} & \tid{BussPudlakFregeGameEquiv} & Yes & \texttt{[propext, Quot.sound]} \\
-\tid{OBDDConjProof}, \tid{OBDDProjProof}, \tid{OBDDReorderProof} & \tid{OBDDProofSystemCore} & Yes & \texttt{[propext, Quot.sound]} \\
-\tid{complete_resolution_refinement_hierarchy} & \tid{RegularVsDAGResolution} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\
-\tid{treeCP_strictly_p_dominated_by_dagCP}, \tid{treeCP_incomparable_dagRes} & \tid{TreeCPVsDAGCP} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\
-\tid{treeResXor_strictly_p_dominated_by_dagResXor} & \tid{TreeResXorAndAtlas} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\
-\tid{master_tree_vs_dag_phase_transition_atlas} & \tid{TreeResXorAndAtlas} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\
-\tid{frege_tree_dag_logdepth_grand_synthesis} & \tid{FregeTreeAndLogDepthEquiv} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\
-\tid{ac0_liar_game_php_lower_bound}, \tid{php_liar_game_depth_separation} & \tid{BussPudlakFregeGameEquiv} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\
-\tid{obddProj_p_simulates_dagRes}, \tid{obddProj_clique_coloring_exp_lower_bound} & \tid{OBDDProofSystemCore},\newline \tid{OBDDFeasibleInterpolation} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\
-\tid{obddReorder_exponentially_separates_from_fixedOrder} & \tid{OBDDReorderingSeparations} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\
+\tid{TreeCPProof}, \tid{IsRREF}, \tid{thresholdDT_to_realProtocol} & \tid{TreeCPCommunicationCore},\newline \tid{ResXorLinearAlgebraCore} & Yes & \texttt{\#[]} \\[1pt]
+\tid{PoolResNode}, \tid{CDCLStep}, \tid{CDCLState}, \tid{IsUPQuiescentAssign}, \tid{UPAbsorbed}, \tid{sumUpScore} & \tid{PoolResolutionCore},\newline \tid{CDCLAssertingLearningCore},\newline \tid{CDCLRestartsEquivDAGRes} & Yes & \texttt{\#[]} \\[1pt]
+\tid{SearchROBP}, \tid{RegularResProof}, \tid{CDCLRefutation} & \tid{RegularResAndROBP},\newline \tid{CDCLAssertingLearningCore} & Yes & \texttt{[propext]} \\[1pt]
+\tid{treeRes_to_regularRes}, \tid{regularRes_duality_and_embeddings} & \tid{RegularResAndROBP} & Yes & \texttt{[propext, Quot.sound]} \\[1pt]
+\tid{poolRes_sound}, \tid{dagRes_p_simulates_poolRes}, \tid{cdcl_sound} & \tid{PoolResolutionCore},\newline \tid{CDCLAssertingLearningCore} & Yes & \texttt{[propext, Quot.sound]} \\[1pt]
+\tid{realProtocol_rectangle_split}, \tid{dagCP_p_simulates_treeCP} & \tid{TreeCPCommunicationCore} & Yes & \texttt{[propext, Quot.sound]} \\[1pt]
+\tid{treeFrege_p_equiv_dagFrege}, \tid{frege_proves_spiraBalance_iff} & \tid{FregeTreeAndDepthCore},\newline \tid{SpiraFormulaBalancing} & Yes & \texttt{[propext, Quot.sound]} \\[1pt]
+\tid{RemainingBudgetLiarStrategy.implies_exp_prover_tree_leaves}, \tid{buss_pudlak_treeFrege_iff_liar_rounds} & \tid{BussPudlakLiarGameCore},\newline \tid{BussPudlakFregeGameEquiv} & Yes & \texttt{[propext, Quot.sound]} \\[1pt]
+\tid{OBDDConjProof}, \tid{OBDDProjProof}, \tid{OBDDReorderProof} & \tid{OBDDProofSystemCore} & Yes & \texttt{[propext, Quot.sound]} \\[1pt]
+\tid{complete_resolution_refinement_hierarchy}, \tid{regularRes_strictly_p_dominated_by_poolRes} & \tid{RegularVsDAGResolution},\newline \tid{PoolResBeatsRegularRes} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\[1pt]
+\tid{cdcl_equiv_dagRes}, \tid{sat_solver_resolution_lattice_synthesis} & \tid{CDCLRestartsEquivDAGRes} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\[1pt]
+\tid{treeCP_strictly_p_dominated_by_dagCP}, \tid{treeCP_incomparable_dagRes} & \tid{TreeCPVsDAGCP} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\[1pt]
+\tid{treeResXor_strictly_p_dominated_by_dagResXor}, \tid{master_tree_vs_dag_phase_transition_atlas} & \tid{TreeResXorAndAtlas} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\[1pt]
+\tid{frege_tree_dag_logdepth_grand_synthesis}, \tid{php_liar_game_depth_separation} & \tid{FregeTreeAndLogDepthEquiv},\newline \tid{BussPudlakFregeGameEquiv} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\[1pt]
+\tid{obddProj_p_simulates_dagRes}, \tid{obddProj_clique_coloring_exp_lower_bound} & \tid{OBDDProofSystemCore},\newline \tid{OBDDFeasibleInterpolation} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\[1pt]
+\tid{obddReorder_exponentially_separates_from_fixedOrder} & \tid{OBDDReorderingSeparations} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\[1pt]
 \tid{pullbackOrderFromEmb} (private helper) & \tid{OBDDReorderingSeparations} & No & \texttt{\#[]} \\
 \bottomrule
 \end{tabularx}
-\caption{Representative audit of key types, lemmas, and synthesis theorems across the 18 modules.}
+\caption{Representative audit of key types, lemmas, and synthesis theorems across all 24 modules.}
 \label{tab:claims}
 \end{table}
 
 \paragraph{Explicit Scope Boundaries and Caveats.}
-To keep every claim strictly commensurate with the Lean~4 kernel statements, we record seven formalization boundaries:
+To keep every claim strictly commensurate with the Lean~4 kernel statements, we record eight formalization boundaries:
 \begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+\item \emph{Pool Resolution vs.\ General $\DAGRes$ and the Role of Restarts:} We verify $\RegRes \psep \PoolRes \psim \CDCLRestarts \pequiv \DAGRes$. Whether $\PoolRes$ polynomially simulates $\DAGRes$ (or is strictly weaker) and whether $\mathsf{CDCL}$ \emph{without} restarts polynomially simulates $\DAGRes$ remain classical open problems not settled here~\cite{vangelder2005pool,pipatsrisawat2011power,atserias2011clause,bonet2014improved}. Our polynomial upper bounds carry explicit constants: $\le 7 \times 10^9\,k^6$ for \id{ajpuGtCNF_poolRes_poly_refutation} and $\le 2Z^5$ for \id{cdcl_p_simulates_dagRes}.
 \item \emph{TreeCP Size Measure and Lifted Gadget Size:} \id{TreeCPTree.size} (\id{TreeCPCommunicationCore.lean:99}) counts derivation nodes without coefficient bit-weight penalties. Likewise, \id{pebIndCNF_treeCP_exp_lower_bound} uses polynomial gadget width $m = (128\,\mathrm{tri}(h))^5$ and requires $h \ge 10$ to yield the $2^{\lfloor(h-8)/2\rfloor}$ leaf and size lower bound.
 \item \emph{Beyond Tree-like $\mathrm{Res}(\oplus)$:} \id{pebMaj3CNF_treeResXor_exp_lower_bound} establishes an exponential lower bound for $\TreeResXor$, separating it from $\DAGRes$ and $\DAGResXor$; exponential lower bounds for \emph{regular} $\mathrm{Res}(\oplus)$ remain outside the scope of this work.
 \item \emph{OBDD Weakening and Simulation Conditions:} \id{OBDDConjProof} includes polynomial-time semantic weakening via \id{obddImpliesPair} (formalizing $\OBDD(\land,\mathrm{weakening})$). In turn, \id{obddProj_p_simulates_dagRes} requires existential projection (\id{obddExists}) and does not extend to \id{OBDDConjProof}, while Kraj\'i\v{c}ek's Clique--Coloring bound requires \id{XBeforeY} variable orderings.
-\item \emph{BIKS Reordering Constants and Noncomputability:} The arbitrary-order reordering separation \id{obddReorder_biksReorderSep_poly_refutation} proves an explicit but loose polynomial bound of $10^{97}(t+1)^{272}$ (reflecting nested explicit constructions), and its lower-bound companion relies on one \texttt{private noncomputable def} (\id{pullbackOrderFromEmb})---the sole \texttt{noncomputable} declaration in the 48,768-line corpus.
-\item \emph{Deterministic Guarded Ordering Principle:} Our $\RegRes \psep \DAGRes$ separation constructs an explicit deterministic bijection-block guard map \id{ajpuRho} over $N = 27k$ vertices in place of AJPU's probabilistic guard construction.
-\item \emph{Constant-Depth Liar Thresholds and Literature Corrections:} The $\ACzF$ Prover--Liar separation (\id{ac0_liar_game_php_lower_bound}) inherits the explicit constant $E = 5^{\max(d,1)+2}$ from our underlying bounded-depth $\PHP_n$ formalization. In our bibliography, we correct two citation slips present in Lean source comments: Impagliazzo--Pitassi--Urquhart appeared at LICS~1994~\cite{impagliazzo1994upper} (whereas \emph{SICOMP} 2000 is Bonet--Esteban--Galesi--Johannsen~\cite{bonet2000relative}), and Pudl\'ak--Buss's Prover--Liar paper appeared at CSL~1994~\cite{pudlak1995lie}, not in a 2001 \emph{Theoretical Computer Science} issue.
+\item \emph{BIKS Reordering Constants and Noncomputability:} The arbitrary-order reordering separation \id{obddReorder_biksReorderSep_poly_refutation} proves an explicit but loose polynomial bound of $10^{97}(t+1)^{272}$ (reflecting nested explicit constructions), and its lower-bound companion relies on one \texttt{private noncomputable def} (\id{pullbackOrderFromEmb}, \id{OBDDReorderingSeparations.lean:834}), which is the sole \texttt{noncomputable} declaration in the 61,507-line corpus.
+\item \emph{Deterministic Guarded Ordering Principle:} Our $\RegRes \psep \PoolRes$ and $\RegRes \psep \DAGRes$ separations use an explicit deterministic bijection-block guard map \id{ajpuRho} over $N = 27k$ vertices in place of AJPU's probabilistic guard construction.
+\item \emph{Constant-Depth Liar Thresholds and Literature Corrections:} The $\ACzF$ Prover--Liar separation (\id{ac0_liar_game_php_lower_bound}) inherits the explicit constant $E = 5^{\max(d,1)+2}$ from our underlying bounded-depth $\PHP_n$ formalization. In our bibliography, we correct three venue slips present in Lean source comments: Impagliazzo--Pitassi--Urquhart appeared at LICS~1994~\cite{impagliazzo1994upper} (whereas \emph{SICOMP} 2000 is Bonet--Esteban--Galesi--Johannsen~\cite{bonet2000relative}), Pudl\'ak--Buss's Prover--Liar paper appeared at CSL~1994~\cite{pudlak1995lie} (not a 2001 \emph{TCS} issue), and Pipatsrisawat--Darwiche (2011) appeared in \emph{Artificial Intelligence}~\cite{pipatsrisawat2011power} (whereas Atserias--Fichte--Thurley 2011~\cite{atserias2011clause} and Bonet--Buss--Johannsen 2014~\cite{bonet2014improved} appeared in \emph{JAIR}).
 \item \emph{Open Complexity Conjectures:} Nothing in this artifact settles $\mathsf{P} \neq \mathsf{NP}$, superpolynomial lower bounds for unrestricted Frege, or $p$-optimality questions.
 \end{enumerate}
 
 \paragraph{Related Mechanizations.}
 This work complements several concurrent and foundational formalizations:
 \begin{itemize}[leftmargin=1.5em,itemsep=2pt]
-\item \emph{Lean~4 Complexity Libraries:} \texttt{cslib-frontier}~\cite{barrett2026cslib} provides core CNF Resolution, DPLL Prover--Delayer tools, pyramid pebbling, read-once branching programs and NNFs, a ParitySystem skeleton, Cutting Planes basics, and Spira balancing, without $\RegRes = \SearchROBP$, $\GT'_k$, $\TreeCP \psep \DAGCP$, $\TreeResXor \psep \DAGResXor$, Bonet--Buss Frege equivalence, Prover--Liar games, or OBDD proof systems. Open Goat's \texttt{pequalnp-proofs}~\cite{mantinband2026pequalnp} formalizes $\TreeRes$ Prover--Delayer games and $\mathrm{BitPHP}$ lifting; Kamil Braun~\cite{braun2026bitphp} formalizes $\mathrm{BitPHP}$ lower bounds for unrestricted $\DAGResXor$ (a complementary hardness direction to our tree-vs-DAG separations).
-\item \emph{Cutting Planes and Verified Proof Checkers:} Borges's \texttt{lean-cutting-planes}~\cite{borges2024cutting} formalizes basic Cutting Planes inference in Lean~4, while \texttt{LeanVIPR}~\cite{song2026leanvipr}, \texttt{PBLean}~\cite{szeider2026pblean}, and HOL4/CakeML's \texttt{CakePB}~\cite{koops2025cakepb} focus on verified certificate checking for VIPR mixed-integer and pseudo-Boolean solvers without proof-complexity separations.
+\item \emph{Verified SAT Solvers and Certified Checkers:} Blanchette, Fleury, Lammich, and Weidenbach~\cite{blanchette2018verified} formalize a full CDCL SAT-solver framework in Isabelle/HOL (\texttt{IsaSAT}) supporting unit propagation, clause learning, forgetting, restarts, and incrementality via stepwise refinement, while Cruz-Filipe et al.~\cite{cruzfilipe2017efficient} verify efficient DRAT/LRAT unsatisfiability checkers in Coq and ACL2. Those projects prove soundness, termination, and high-performance code extraction for SAT solving and checking; our work complements them by mechanizing the proof-complexity \emph{polynomial simulations and exponential separations} ($\RegRes \psep \PoolRes \psim \CDCLRestarts \pequiv \DAGRes$).
+\item \emph{Lean~4 Complexity Libraries:} \texttt{cslib-frontier}~\cite{barrett2026cslib} provides core CNF Resolution, DPLL Prover--Delayer tools, pyramid pebbling, read-once branching programs and NNFs, a ParitySystem skeleton, Cutting Planes basics, and Spira balancing, without $\RegRes = \SearchROBP$, $\GT'_k$, $\PoolRes$, $\CDCLRestarts \pequiv \DAGRes$, $\TreeCP \psep \DAGCP$, $\TreeResXor \psep \DAGResXor$, Bonet--Buss Frege equivalence, Prover--Liar games, or OBDD proof systems. Open Goat's \texttt{pequalnp-proofs}~\cite{mantinband2026pequalnp} formalizes $\TreeRes$ Prover--Delayer games and $\mathrm{BitPHP}$ lifting; Kamil Braun~\cite{braun2026bitphp} formalizes $\mathrm{BitPHP}$ lower bounds for unrestricted $\DAGResXor$ (a complementary hardness direction to our tree-vs-DAG separations).
+\item \emph{Cutting Planes and Pseudo-Boolean Proof Checkers:} Borges's \texttt{lean-cutting-planes}~\cite{borges2024cutting} formalizes basic Cutting Planes inference in Lean~4, while \texttt{LeanVIPR}~\cite{song2026leanvipr}, \texttt{PBLean}~\cite{szeider2026pblean}, and HOL4/CakeML's \texttt{CakePB}~\cite{koops2025cakepb} focus on verified certificate checking for VIPR mixed-integer and pseudo-Boolean solvers without proof-complexity separations.
 \item \emph{BDDs and Resolution in Other Provers:} Yaron's \texttt{lean4-bdd}~\cite{yaron2025lean4bdd}, Isabelle's AFP \texttt{ROBDD}~\cite{michaelis2016robdd} and \texttt{Ordered\_Resolution\_Prover}~\cite{schlichtkrull2018ordered}, and Rocq's \texttt{bdds}~\cite{verma2000reflecting} mechanize decision-diagram data structures and first-order resolution algorithms without Atserias--Kolaitis--Vardi, Kraj\'i\v{c}ek, or BIKS refutation complexity.
 \end{itemize}
 
 \section{Conclusion}
 \label{sec:conclusion}
 
-We have presented a self-contained Lean~4 phase-transition atlas connecting all major tree-like and DAG-like propositional proof systems---Resolution refinements, Cutting Planes, $\mathrm{Res}(\oplus)$, OBDD constraint propagation, Prover--Liar games, and $\NCone$-balanced Frege systems---across 18 modules (48,768 lines, 12,769 kernel-checked declarations, 85.3\% choice-free, zero \texttt{sorry}s, and zero custom axioms). Making the exact proof-theoretic, communication-complexity, matroid, and formula-balancing invariants explicit in a single typed kernel surfaces subtle definitional dependencies (node vs.\ weight measures, semantic OBDD weakening, variable-order hypotheses, and noncomputable index pullbacks) while unifying textbook upper and lower bounds under a shared SAT-certificate architecture. The full public Lean~4 source is available at \url{https://github.com/joshlf/pnp}.
+We have presented a self-contained Lean~4 phase-transition atlas connecting all major tree-like, SAT-solver, and DAG-like propositional proof systems (Resolution refinements, Van Gelder pool resolution, asserting-$1\mathrm{UIP}$ $\CDCLRestarts$, Cutting Planes, $\mathrm{Res}(\oplus)$, OBDD constraint propagation, Prover--Liar games, and $\NCone$-balanced Frege systems) across 24 modules totaling 61,507 lines and 15,003 kernel-checked declarations (83.9\% choice-free, 99.99\% computable, zero \texttt{sorry}s, and zero custom axioms). Making the exact proof-theoretic, unit-propagation absorption, communication-complexity, matroid, and formula-balancing invariants explicit in a single typed kernel surfaces subtle definitional dependencies (restart requirements, node vs.\ weight measures, semantic OBDD weakening, variable-order hypotheses, and noncomputable index pullbacks) while unifying textbook upper and lower bounds under a shared SAT-certificate architecture. The full public Lean~4 source is available at \url{https://github.com/joshlf/pnp}.
 
 \FloatBarrier
+{\small
 \bibliographystyle{plainnat}
 \bibliography{references}
+}
 
 \end{document}

@@ -216,6 +216,8 @@ import PNP.BussS12Witnessing
 import PNP.BussS12WitnessingCore
 import PNP.CDCLAssertingLearningCore
 import PNP.CDCLRestartsEquivDAGRes
+import PNP.CanonicalPairsAndOptimalSystems
+import PNP.CanonicalPairsInterpolationBridge
 import PNP.Certificates
 import PNP.Challenge
 import PNP.ChokepointFrontierSynthesis
@@ -267,6 +269,8 @@ import PNP.DecoderResources
 import PNP.Depth3TC0AndPRFFrontier
 import PNP.DiagonalReduction
 import PNP.DinurMeirTopDownFormulaDepth
+import PNP.DisjNPAndFiniteConsistencyAtlas
+import PNP.DisjointNPPairsCore
 import PNP.DisjunctionFreeMonotoneInterpolation
 import PNP.DispatchClassifierPorts
 import PNP.DispatchCost
@@ -528,6 +532,7 @@ import PNP.PichSanthanamMetaComplexity
 import PNP.PichSanthanamUnprovCore
 import PNP.PigeonDanceReduction
 import PNP.PigeonholeTreeResolution
+import PNP.PolyTimeTransducerBridge
 import PNP.PolynomialCalculusPHPCore
 import PNP.PoolResBeatsRegularRes
 import PNP.PoolResLemmaExtract
@@ -542,6 +547,7 @@ import PNP.ProofAutomatabilityCore
 import PNP.ProofComplexityGenerators
 import PNP.ProofComplexityGeneratorsCore
 import PNP.PudlakCuttingPlanesLowerBound
+import PNP.PudlakFiniteConsistencyBounds
 import PNP.PudlakFinitisticConsistencyBounds
 import PNP.PudlakRealMonotoneCore
 import PNP.PyramidPebblingAndDARTCore
