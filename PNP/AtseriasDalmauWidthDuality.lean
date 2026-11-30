@@ -9,8 +9,8 @@ import PNP.SheraliAdamsCore
 # Atserias–Dalmau Width–Consistency Duality & Sherali–Adams Pseudo-Expectation Bridge
 
 This module formalizes the exact combinatorial characterization of narrow Resolution width
-due to Atserias and Dalmau (*J. Comput. System Sci.* 74(3):323–334, 2008, Lemma 2 and
-Theorem 3), together with the Sherali–Adams level-`(k + 1)` pseudo-expectation to
+due to Atserias and Dalmau (*J. Comput. System Sci.* 74(3):323–334, 2008, Lemmas 2–3 and
+Theorem 2), together with the Sherali–Adams level-`(k + 1)` pseudo-expectation to
 `(k + 1)`-consistency bridge and the `Res(⊕)` parity separation:
 
 1. **Narrow Width-`k` Resolution (`NarrowDAGResProof`, `HasNarrowWidthRefutation`):**
@@ -51,11 +51,12 @@ Theorem 3), together with the Sherali–Adams level-`(k + 1)` pseudo-expectation
 
 ## Prior-Art Context
 
-Complements `cslib-community/cslib-frontier` (`Logics/FirstOrder/FiniteVariable/PebbleGame.lean`
-and `Logics/Propositional/Resolution/SpaceWidth.lean`) and `PierreSenellart/descriptive-complexity`
-(`PebbleGames.lean`) by mechanizing the propositional Atserias–Dalmau bidirectional equivalence
-between narrow `DAGRes` width `k`, existential `(k + 1)`-pebble games, and `(k + 1)`-consistency,
-together with the Sherali–Adams degree-`(k + 1)` pseudo-expectation bridge.
+Complements `cslib-community/cslib-frontier` (`Logics/Propositional/Resolution/ExistentialPebble.lean`,
+`Logics/Propositional/Resolution/SpaceWidth.lean`, `Logics/SecondOrder/Horn/PebbleGame.lean`,
+`Logics/FirstOrder/FiniteVariable/PebbleGame.lean`, and `Problems/HornSAT.lean`) and
+`PierreSenellart/descriptive-complexity` (`PebbleGames.lean`) by mechanizing derived-only
+`HasNarrowWidthRefutation` duality (`cnfWidth F ≤ k`), the Sherali–Adams degree-`(k + 1)`
+pseudo-expectation to `(k + 1)`-consistency bridge, and the `gridTseitinCNF` `Res(⊕)` separation.
 
 ## References
 
@@ -775,7 +776,7 @@ theorem no_width_k_refutation_implies_kConsistencyFamily {n k : Nat} {F : CNF n}
     (hno : ¬ HasNarrowWidthRefutation F k) : Nonempty (KConsistencyFamily F (k + 1)) :=
   ⟨completenessKConsistencyFamily F hno⟩
 
-/-- **The Atserias–Dalmau Theorem (*JCSS* 2008, Theorem 3 — `atserias_dalmau_width_duality`):**
+/-- **The Atserias–Dalmau Theorem (*JCSS* 2008, Theorem 2 — `atserias_dalmau_width_duality`):**
 For every `F : CNF n` and every `k : Nat`, narrow width-`≤ k` `DAGRes` refutability is
 equivalent to Spoiler winning the existential `(k + 1)`-pebble game and to emptiness of
 `KConsistencyFamily F (k + 1)`. -/

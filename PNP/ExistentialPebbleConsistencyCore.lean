@@ -46,13 +46,12 @@ propositional CNF formulas `F : CNF n`, strictly within `[propext, Quot.sound]`
 
 ## Prior-Art Context
 
-General first-order Ehrenfeucht–Fraïssé / finite-variable pebble games on relational
-structures appear in `cslib-community/cslib-frontier` (`Logics/FirstOrder/FiniteVariable/PebbleGame.lean`,
-alongside propositional Resolution width/space infrastructure in
-`Logics/Propositional/Resolution/SpaceWidth.lean`) and `PierreSenellart/descriptive-complexity`
-(`PebbleGames.lean`). Here we develop the propositional existential `(k + 1)`-pebble game
-directly over `CNF n` and `PartialAssign n` so that Module 2 (`PNP.AtseriasDalmauWidthDuality`)
-and Module 3 (`PNP.BerkholzResolutionWidthHardness`) connect directly to `DAGResProof`,
+Complements `cslib-community/cslib-frontier` (`Logics/Propositional/Resolution/ExistentialPebble.lean`,
+`Logics/Propositional/Resolution/SpaceWidth.lean`, `Logics/SecondOrder/Horn/PebbleGame.lean`,
+`Logics/FirstOrder/FiniteVariable/PebbleGame.lean`, and `Problems/HornSAT.lean`) and
+`PierreSenellart/descriptive-complexity` (`PebbleGames.lean`) by formalizing the operational
+`r`-round propositional existential `(k + 1)`-pebble game with explicit `2^(k+1) * binomLe n (k+1)`
+round saturation over `CNF n` and `PartialAssign n`, wired directly into `DAGResProof`,
 `SAPseudoExpectation`, and `MonotoneCircuit`.
 
 ## References

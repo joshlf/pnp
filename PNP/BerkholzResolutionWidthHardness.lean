@@ -10,7 +10,7 @@ import PNP.BoundedDepthFregeAndInterpolation
 
 This module formalizes the algorithmic upper bound (`O(2^k · binomLe n k)` canonical width
 saturation) and the complementary fixed-width and variable-width hardness reductions of
-Christoph Berkholz (*FOCS 2012*, pp. 499–506; *J. ACM* 65(6):40:1–40:30, 2018) and
+Christoph Berkholz (*53rd IEEE FOCS* 2012, pp. 351–360 / `arXiv:1204.0775v2`) and
 Atserias–Dalmau (*J. Comput. System Sci.* 74(3):323–334, 2008, Section 4):
 
 1. **Canonical Width-`k` Resolution Saturation Algorithm (`Section 1`):**
@@ -47,16 +47,18 @@ Atserias–Dalmau (*J. Comput. System Sci.* 74(3):323–334, 2008, Section 4):
 
 ## Prior-Art Context
 
-Constructively complements `cslib-community/cslib-frontier` (`Logics/FirstOrder/FiniteVariable/PebbleGame.lean`
-and `Logics/Propositional/Resolution/SpaceWidth.lean`) and `PierreSenellart/descriptive-complexity`
+Constructively complements `cslib-community/cslib-frontier` (`Logics/Propositional/Resolution/ExistentialPebble.lean`,
+`Logics/Propositional/Resolution/SpaceWidth.lean`, `Logics/SecondOrder/Horn/PebbleGame.lean`,
+`Logics/FirstOrder/FiniteVariable/PebbleGame.lean`, and `Problems/HornSAT.lean`) and
+`PierreSenellart/descriptive-complexity`
 (`PebbleGames.lean`) by formalizing canonical width-`k` Resolution saturation alongside
 Berkholz's `MonotoneCircuitEval` / Horn-SAT to width-`3` reduction and variable-width
 alternating/relational pebble reductions.
 
 ## References
 
-- Christoph Berkholz (2012 / 2018), *On the complexity of finding narrow proofs*,
-  53rd IEEE FOCS (2012), 499–506; J. ACM 65(6) (2018), Article 40.
+- Christoph Berkholz (2012), *On the complexity of finding narrow proofs*,
+  53rd IEEE FOCS (2012), 351–360 (arXiv:1204.0775v2).
 - Albert Atserias and Víctor Dalmau (2008), *A combinatorial characterization of resolution
   width*, J. Comput. System Sci. 74(3), 323–334.
 - Phokion G. Kolaitis and Juha Panttaja (2003), *On the complexity of existential pebble

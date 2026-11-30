@@ -51,8 +51,10 @@ circuit / Cutting Planes lifting (`PNP.GGKSResolutionLifting`, `PNP.MonotoneCirc
 
 ## Prior-Art Context
 
-Constructively complements `cslib-community/cslib-frontier` (`Logics/FirstOrder/FiniteVariable/PebbleGame.lean`
-and `Logics/Propositional/Resolution/SpaceWidth.lean`) and `PierreSenellart/descriptive-complexity`
+Constructively complements `cslib-community/cslib-frontier` (`Logics/Propositional/Resolution/ExistentialPebble.lean`,
+`Logics/Propositional/Resolution/SpaceWidth.lean`, `Logics/SecondOrder/Horn/PebbleGame.lean`,
+`Logics/FirstOrder/FiniteVariable/PebbleGame.lean`, and `Problems/HornSAT.lean`) and
+`PierreSenellart/descriptive-complexity`
 (`PebbleGames.lean`) by linking propositional existential pebble games and `(k + 1)`-consistency
 families simultaneously to Sherali–Adams pseudo-expectations, `BSW` width-to-size bounds, `GGKS`
 monotone-circuit and Cutting Planes lifting, and Berkholz width-decision hardness.
@@ -61,8 +63,8 @@ monotone-circuit and Cutting Planes lifting, and Berkholz width-decision hardnes
 
 - Albert Atserias and Víctor Dalmau (2008), *A combinatorial characterization of resolution
   width*, J. Comput. System Sci. 74(3), 323–334.
-- Christoph Berkholz (2012 / 2018), *On the complexity of finding narrow proofs*,
-  53rd IEEE FOCS (2012), 499–506; J. ACM 65(6) (2018), Article 40.
+- Christoph Berkholz (2012), *On the complexity of finding narrow proofs*,
+  53rd IEEE FOCS (2012), 351–360 (arXiv:1204.0775v2).
 - Eli Ben-Sasson and Avi Wigderson (2001), *Short proofs are narrow—resolution made simple*,
   J. ACM 48(2), 149–169.
 - Stefan S. Dantchev, Barnaby Martin, and Mark N. C. Rhodes (2009), *Tight rank lower bounds for
