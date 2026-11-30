@@ -83,6 +83,7 @@ import PNP.BSWWidthSizeAndExpanderRes
 import PNP.BellantoniCookFPCharacterization
 import PNP.BellantoniCookSafeRecCore
 import PNP.BerkholzResolutionWidthHardness
+import PNP.BerkowitzNC2DeterminantCore
 import PNP.BinaryAssignmentEnumeration
 import PNP.BinaryBlock
 import PNP.BinaryBooleanize
@@ -362,6 +363,11 @@ import PNP.GrandBarrierSynthesis
 import PNP.HAClassicalEmbedding
 import PNP.HANegativeTranslation
 import PNP.HFSWordTable
+import PNP.HardMatrixIdentitiesER
+import PNP.HardMatrixIdentitiesERCore
+import PNP.HardMatrixIdentitiesF2IPS
+import PNP.HardMatrixIdentitiesIPS
+import PNP.HardMatrixIdentitiesIPSAndLA
 import PNP.HardnessVsRandomnessNW
 import PNP.HerbrandAndCutFreeLKCore
 import PNP.HeytingFPBinaryBridge
@@ -434,11 +440,13 @@ import PNP.LightLinearLogicSoundBridge
 import PNP.LightLinearLogicSoundStep
 import PNP.LightLinearLogicStrat
 import PNP.LightLinearLogicTokens
+import PNP.LinearAlgebraProofSystemCore
 import PNP.LocalCorrectness
 import PNP.LongDistanceQResCore
 import PNP.LovaszSchrijverPSDCore
 import PNP.MachineAlgebrizationBarrier
 import PNP.MachineAlgebrizationCore
+import PNP.MatrixProofComplexityAtlas
 import PNP.MinskyPartrec
 import PNP.ModularBoundedArithCore
 import PNP.ModularBoundedArithSeparations

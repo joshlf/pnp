@@ -22,6 +22,14 @@ open PNP.PV1BoundedArithmetic
 open PNP.BussS12Witnessing
 open PNP.S12FreeCutElimination
 
+local macro "mem_here" : tactic => `(tactic| repeat (first | exact List.Mem.head _ | apply List.Mem.tail))
+local macro "mem_of " h:ident : tactic => `(tactic| repeat (first | exact $h | apply List.Mem.tail))
+
+private theorem strMap_shift {k : Nat} {sMap : Fin k → Nat} {sB a b d : Nat} (ha : a ≤ b)
+    (h : ∀ j, sMap j < sB ∨ sB + (d + b) ≤ sMap j) : ∀ j, sMap j < sB + d ∨ sB + d + a ≤ sMap j :=
+  fun j => (h j).elim (fun hlt => Or.inl (Nat.lt_of_lt_of_le hlt (Nat.le_add_right sB d)))
+    (fun hge => Or.inr (Nat.le_trans (Nat.add_le_add_left ha (sB + d)) (by omega)))
+
 /-! ## Section 1: Comprehension Copy, `pv1StrSpan` Freshness, and Auxiliary Existence -/
 
 private theorem sat_binMinForm' (ρ : Nat → Nat) (σ : Nat → List Bool) (A B R nBase : Nat) :
@@ -112,13 +120,8 @@ theorem v1_compR_copy {Γ Δ : List SOForm} {X vj : Nat} (Y : Nat) {tL : NumTerm
   refine .cut (.s0 (hasBitLenLeForm X tL vj))
     (.weaken (fun _ m => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ m)) (fun _ m => m) hbd) ?_
   refine v1_cut1L (.s0 (binEqForm Y X 1)) ?_
-    (.weaken (fun _ mg => by
-        rcases List.mem_cons.mp mg with rfl | m1
-        · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
-        · rcases List.mem_cons.mp m1 with rfl | m2
-          · exact List.mem_cons_self
-          · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _
-              (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ m2)))) (fun _ m => m) huse)
+    (.weaken (fun _ mg => (List.mem_cons.mp mg).elim (· ▸ by mem_here)
+      fun m1 => (List.mem_cons.mp m1).elim (· ▸ List.mem_cons_self) fun m2 => by mem_of m2) (fun _ m => m) huse)
   have h3 := v1_s0_1 (Γ := [hasBitLenLeForm X tL vj, .eq (.len Y) tL, copyS0]) (d := binEqForm Y X 1)
     fun ρ σ hall => by
       have hbl := hall _ List.mem_cons_self
@@ -140,11 +143,10 @@ theorem v1_compR_copy {Γ Δ : List SOForm} {X vj : Nat} (Y : Nat) {tL : NumTerm
         OracleCircuit.lookup (σ X) (updateEnv ρ i j i) at h
       rw [updateEnv_same] at h
       rw [testBit_binWordToNat, testBit_binWordToNat, h]
-  exact .weaken (fun _ mg => by
-      rcases List.mem_cons.mp mg with rfl | m1; · exact List.Mem.head _
-      rcases List.mem_cons.mp m1 with rfl | m2; · exact List.Mem.tail _ (List.Mem.head _)
-      rcases List.mem_cons.mp m2 with rfl | m3; · exact List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))
-      exact False.elim (List.not_mem_nil m3)) (fun _ m => m) h3
+  exact .weaken (fun _ mg => (List.mem_cons.mp mg).elim (· ▸ by mem_here) fun m1 =>
+    (List.mem_cons.mp m1).elim (· ▸ by mem_here) fun m2 =>
+      (List.mem_cons.mp m2).elim (· ▸ by mem_here) fun m3 => False.elim (List.not_mem_nil m3))
+    (fun _ m => m) h3
 
 /-! ### Variable-Span & Renaming Lemmas for `pv1FuncEval` -/
 
@@ -808,28 +810,49 @@ theorem sat_isBinBitLenForm_var {ρ : Nat → Nat} {σ : Nat → List Bool} {X y
     exact ⟨fun h hkj => h.elim (fun hle => absurd hkj (Nat.not_lt.mpr hle)) id,
       fun h => (Nat.lt_or_ge k j).elim (fun hlt => Or.inr (h hlt)) Or.inl⟩
 
+private theorem sat_prefBitLen (ρ : Nat → Nat) (σ : Nat → List Bool)
+    {X x yL nB : Nat} (hx : x ≠ nB) (hxy : yL ≠ x) (hy : yL ≠ nB) (hn1 : nB ≠ nB + 1) (tb tv : Nat) :
+    (satSigmaB0 (updateEnv (updateEnv ρ yL tv) x tb) σ
+      (maxBitLenPredForm (.var x) (.var yL) (fun u => .mem u X) nB) = true) ↔
+      (tv = 0 ∧ ∀ u < tb, OracleCircuit.lookup (σ X) u = false) ∨
+        (∃ u < tb, tv = u + 1 ∧ OracleCircuit.lookup (σ X) u = true ∧
+          ∀ v < tb, v ≤ u ∨ OracleCircuit.lookup (σ X) v = false) := by
+  dsimp only [maxBitLenPredForm, SigmaB0Form.imp]
+  simp only [satSigmaB0, Bool.or_eq_true, Bool.and_eq_true, List.all_eq_true, List.any_eq_true,
+    List.mem_range, Bool.not_eq_true', NumTerm.eval, NumTerm.evalLen,
+    updateEnv_same, updateEnv_ne _ _ hxy, updateEnv_ne _ _ hy, updateEnv_ne _ _ hx,
+    updateEnv_ne _ _ hn1, decide_eq_true_eq, decide_eq_false_iff_not, Nat.not_lt]
+
 /-- Provable binary bit-length existence `∃ yL < |X| + 1, isBinBitLenForm X (.var yL) nB` in `V¹`. -/
 theorem v1_bitLen_exists {Γ Δ : List SOForm} (X yL nB : Nat) (h0 : yL ≠ nB) :
     V1SOProof Γ (.bEx yL (.add (.len X) .one) (.s0 (isBinBitLenForm X (.var yL) nB)) :: Δ) := by
-  let x := max yL (nB + 2) + 1; let y := x + 1
+  obtain ⟨x, hx_gt⟩ : ∃ x, max yL (nB + 2) < x := ⟨max yL (nB + 2) + 1, Nat.lt_succ_self _⟩
+  obtain ⟨y, hy_gt⟩ : ∃ y, x < y := ⟨x + 1, Nat.lt_succ_self _⟩
   let prefForm : SigmaB0Form := maxBitLenPredForm (.var x) (.var yL) (fun u => .mem u X) nB
   let φ : SOForm := .bEx yL (.add (.var x) .one) (.s0 prefForm)
+  have hxy : yL ≠ x := by omega
+  have hx : x ≠ nB := by omega
+  have hn1 : nB ≠ nB + 1 := by omega
   have hcap : noCaptureSubstSO x (.len X) φ = true := by
-    dsimp only [φ, noCaptureSubstSO]; simp [show yL ≠ x by omega, hasNumVarTerm]
+    dsimp only [φ, noCaptureSubstSO]; simp [hxy, hasNumVarTerm]
+  have h0y : 0 < y := by omega
+  have hyLy : yL < y := by omega
+  have hn0y : nB < y := by omega
+  have hn1y : nB + 1 < y := by omega
   have hmax : maxNumVarSO φ < y := by
-    dsimp only [φ, prefForm, maxBitLenPredForm, SigmaB0Form.imp, maxNumVarSO, SigmaB0Form.maxVar, NumTerm.maxVar]; omega
-  have hxnB : ∀ (f : Nat → Nat) (v : Nat), updateEnv f nB v x = f x :=
-    fun f v => updateEnv_ne f v (show x ≠ nB by omega)
+    dsimp only [φ, prefForm, maxBitLenPredForm, SigmaB0Form.imp, maxNumVarSO, SigmaB0Form.maxVar, NumTerm.maxVar]
+    simp only [Nat.max_lt, h0y, hyLy, hy_gt, hn0y, hn1y, and_self]
   have hbase : V1SOProof [] [substNumSO x .zero φ] := by
-    dsimp only [φ, substNumSO, NumTerm.substNum]; simp only [show yL ≠ x by omega, ↓reduceIte]
+    dsimp only [φ, substNumSO, NumTerm.substNum]; simp only [hxy, ↓reduceIte]
     exact .bExR .zero rfl (v1_s0_1 (Γ := []) (d := .lt .zero (.add .zero .one)) fun _ _ _ => rfl)
       (v1_s0_1 (Γ := []) (d := (prefForm.substNum x .zero).substNum yL .zero) fun ρ σ _ => by
         rw [satSigmaB0_substNum, satSigmaB0_substNum]
-        simp only [prefForm, maxBitLenPredForm, satSigmaB0, NumTerm.eval, NumTerm.evalLen,
-          updateEnv_same, updateEnv_ne _ _ (show yL ≠ x by omega)]; rfl)
+        dsimp only [NumTerm.substNum, NumTerm.eval]; rw [sat_prefBitLen ρ σ hx hxy h0 hn1]
+        exact Or.inl ⟨rfl, fun _ h => absurd h (Nat.not_lt_zero _)⟩)
   have hstep : V1SOProof [substNumSO x (.var y) φ] [substNumSO x (.add (.var y) .one) φ] := by
-    dsimp only [φ, substNumSO, NumTerm.substNum]; simp only [show yL ≠ x by omega, ↓reduceIte]
+    dsimp only [φ, substNumSO, NumTerm.substNum]; simp only [hxy, ↓reduceIte]
     refine v1_bExL_any (y + 1) fun y1 hy1 _ => ?_
+    have hy_yL : y ≠ yL := by omega
     have hsp : V1SOProof [] [.s0 (.neg (.mem (.var y) X)), .s0 (.mem (.var y) X)] :=
       v1_s0_valid [] [.neg (.mem (.var y) X), .mem (.var y) X] fun ρ σ _ => by
         cases h : OracleCircuit.lookup (σ X) (ρ y)
@@ -851,12 +874,8 @@ theorem v1_bitLen_exists {Γ Δ : List SOForm} (X yL nB : Nat) (h0 : yL ≠ nB) 
             have hneg := hall _ List.mem_cons_self; have hprev := hall _ (List.mem_cons_of_mem _ List.mem_cons_self)
             rw [satSigmaB0_substNum, satSigmaB0_substNum] at hprev ⊢
             simp only [satSigmaB0, NumTerm.eval, NumTerm.evalLen, Bool.not_eq_true'] at hneg
-            simp only [prefForm, maxBitLenPredForm, satSigmaB0, Bool.or_eq_true, Bool.and_eq_true,
-              List.all_eq_true, List.any_eq_true, List.mem_range, Bool.not_eq_true', satSigmaB0_imp,
-              NumTerm.eval, NumTerm.evalLen, updateEnv_same, updateEnv_ne _ _ (show yL ≠ x by omega),
-              hxnB, updateEnv_ne _ _ h0, updateEnv_ne _ _ (show nB ≠ nB + 1 by omega),
-              updateEnv_ne _ _ (show y ≠ yL by omega), decide_eq_true_eq, decide_eq_false_iff_not,
-                Nat.not_lt] at hprev ⊢
+            simp only [NumTerm.eval, NumTerm.evalLen, updateEnv_ne _ _ hy_yL] at hprev ⊢
+            rw [sat_prefBitLen ρ σ hx hxy h0 hn1] at hprev ⊢
             rcases hprev with ⟨h0v, hall0⟩ | ⟨u, hu, heq, htu, hab⟩
             · exact Or.inl ⟨h0v, fun u hu => (Nat.lt_or_eq_of_le (Nat.le_of_lt_succ hu)).elim (hall0 u) (· ▸ hneg)⟩
             · exact Or.inr ⟨u, Nat.lt_succ_of_lt hu, heq, htu, fun v hv =>
@@ -874,11 +893,8 @@ theorem v1_bitLen_exists {Γ Δ : List SOForm} (X yL nB : Nat) (h0 : yL ≠ nB) 
             have hmem := hall _ List.mem_cons_self
             rw [satSigmaB0_substNum, satSigmaB0_substNum]
             simp only [satSigmaB0, NumTerm.eval, NumTerm.evalLen] at hmem
-            simp only [prefForm, maxBitLenPredForm, satSigmaB0, Bool.or_eq_true, Bool.and_eq_true,
-              List.all_eq_true, List.any_eq_true, List.mem_range, Bool.not_eq_true', satSigmaB0_imp,
-              NumTerm.eval, NumTerm.evalLen, updateEnv_same, updateEnv_ne _ _ (show yL ≠ x by omega),
-              hxnB, updateEnv_ne _ _ h0, updateEnv_ne _ _ (show nB ≠ nB + 1 by omega),
-              updateEnv_ne _ _ (show y ≠ yL by omega), decide_eq_true_eq, decide_eq_false_iff_not, Nat.not_lt]
+            simp only [NumTerm.eval, NumTerm.evalLen, updateEnv_ne _ _ hy_yL]
+            rw [sat_prefBitLen ρ σ hx hxy h0 hn1]
             exact Or.inr ⟨ρ y, Nat.lt_succ_self _, rfl, hmem, fun v hv => Or.inl (Nat.le_of_lt_succ hv)⟩)
           List.mem_cons_self)
     exact .cut (.s0 (.mem (.var y) X))
@@ -896,18 +912,20 @@ theorem v1_bitLen_exists {Γ Δ : List SOForm} (X yL nB : Nat) (h0 : yL ≠ nB) 
     ⟨hmax, fun _ m => False.elim (List.not_mem_nil m), fun _ m => False.elim (List.not_mem_nil m)⟩ hbase hstep
   have hfin : V1SOProof [substNumSO x (.len X) φ] [.bEx yL (.add (.len X) .one) (.s0 (isBinBitLenForm X
     (.var yL) nB))] := by
-    dsimp only [φ, substNumSO, NumTerm.substNum]; simp only [show yL ≠ x by omega, ↓reduceIte]
+    dsimp only [φ, substNumSO, NumTerm.substNum]; simp only [hxy, ↓reduceIte]
     exact v1_bEx_imp fun y1 _ _ _ _ =>
       v1_wL1 (v1_s0_1 (Γ := [(prefForm.substNum x (.len X)).substNum yL (.var y1)])
         (d := (isBinBitLenForm X (.var yL) nB).substNum yL (.var y1)) fun ρ σ hall => by
           have h := hall _ List.mem_cons_self
-          rw [satSigmaB0_substNum, satSigmaB0_substNum] at h; rw [satSigmaB0_substNum]
-          dsimp only [isBinBitLenForm, prefForm, maxBitLenPredForm] at h ⊢
-          simp only [satSigmaB0, Bool.or_eq_true, Bool.and_eq_true, List.all_eq_true, List.any_eq_true,
-            List.mem_range, Bool.not_eq_true', satSigmaB0_imp, NumTerm.eval, NumTerm.evalLen,
-            updateEnv_same, updateEnv_ne _ _ (show yL ≠ x by omega), hxnB,
-            updateEnv_ne _ _ h0, updateEnv_ne _ _ (show nB ≠ nB + 1 by omega)] at h ⊢
-          exact h) List.mem_cons_self
+          rw [satSigmaB0_substNum, satSigmaB0_substNum] at h
+          rw [satSigmaB0_substNum, sat_isBinBitLenForm_var h0, decide_eq_true_eq,
+            bitLen_eq_iff_max_true_bit (bitLen_binWordToNat_le (σ X))]
+          dsimp only [NumTerm.substNum, NumTerm.eval, NumTerm.evalLen] at h ⊢
+          rw [sat_prefBitLen ρ σ hx hxy h0 hn1] at h
+          simp only [updateEnv_same, testBit_binWordToNat] at h ⊢
+          exact h.imp id fun ⟨u, hu, heq, htu, hab⟩ =>
+            ⟨u, hu, heq, htu, fun v hv hlt => (hab v hv).elim (fun hle => absurd hlt (Nat.not_lt.mpr hle)) id⟩)
+        List.mem_cons_self
   exact .weaken (fun _ m => False.elim (List.not_mem_nil m))
     (fun _ md => (List.mem_cons.mp md).elim (· ▸ List.mem_cons_self) (fun m => False.elim (List.not_mem_nil m)))
     (v1_cut1L (substNumSO x (.len X) φ) hind hfin)
@@ -946,30 +964,34 @@ private theorem hasStrVar_s11CodeBitForm {Z : Nat} {k : Nat} (sm : Fin k → Nat
       tIdx.hasStrVar Z = false → (s11CodeBitForm sm c tIdx nB).hasStrVar Z = false
   | .cvar i, _, _, ht => by dsimp [s11CodeBitForm, SigmaB0Form.hasStrVar]; rw [ht, decide_eq_false (h i)]; rfl
   | .zero, _, _, _ => rfl
-  | .one, _, _, ht | .two, _, _, ht => by simpa [s11CodeBitForm, SigmaB0Form.hasStrVar, NumTerm.hasStrVar] using ht
+  | .one, _, _, ht | .two, _, _, ht => by
+      dsimp only [s11CodeBitForm, SigmaB0Form.hasStrVar, NumTerm.hasStrVar]; rw [ht]; rfl
   | .s0 c, _, nB, ht | .s1 c, _, nB, ht => by
-      dsimp [s11CodeBitForm, SigmaB0Form.hasStrVar, NumTerm.hasStrVar]
-      rw [ht, hasStrVar_s11CodeBitForm sm h c (.var nB) (nB + 1) rfl]; simp
+      dsimp only [s11CodeBitForm, SigmaB0Form.hasStrVar, NumTerm.hasStrVar]
+      rw [ht, hasStrVar_s11CodeBitForm sm h c (.var nB) (nB + 1) rfl]; rfl
   | .half c, tIdx, nB, ht =>
-      hasStrVar_s11CodeBitForm sm h c (.add tIdx .one) nB (by simp [NumTerm.hasStrVar, ht])
+      hasStrVar_s11CodeBitForm sm h c (.add tIdx .one) nB (by
+        dsimp only [NumTerm.hasStrVar]; rw [ht]; rfl)
   | .smash c₁ c₂, _, nB, ht => by
-      dsimp [s11CodeBitForm, maxBitLenPredForm, SigmaB0Form.imp, SigmaB0Form.hasStrVar, NumTerm.hasStrVar]
-      rw [hasStrVar_s11CodeLenBound sm h c₁, hasStrVar_s11CodeLenBound sm h c₂, ht,
+      dsimp only [s11CodeBitForm, maxBitLenPredForm, SigmaB0Form.imp, SigmaB0Form.hasStrVar, NumTerm.hasStrVar]
+      simp only [hasStrVar_s11CodeLenBound sm h c₁, hasStrVar_s11CodeLenBound sm h c₂, ht,
         hasStrVar_s11CodeBitForm sm h c₁ (.var (nB + 2)) (nB + 4) rfl,
         hasStrVar_s11CodeBitForm sm h c₁ (.var (nB + 3)) (nB + 4) rfl,
         hasStrVar_s11CodeBitForm sm h c₂ (.var (nB + 2)) (nB + 4) rfl,
-        hasStrVar_s11CodeBitForm sm h c₂ (.var (nB + 3)) (nB + 4) rfl]; simp
+        hasStrVar_s11CodeBitForm sm h c₂ (.var (nB + 3)) (nB + 4) rfl, Bool.or_self]
 
 /-- Any string variable disjoint from `inVars` and `outVar` is not free in `pv1FuncEval`. -/
 theorem hasFreeStrSO_pv1FuncEval : ∀ {k : Nat} (f : PV1Func false k)
     (inVars : Fin k → Nat) (outVar nBase sBase Z : Nat),
     (∀ i, inVars i ≠ Z) → outVar ≠ Z →
     hasFreeStrSO Z (pv1FuncEval f inVars outVar nBase sBase) = false
-  | _, .zero _, _, _, _, _, _, _, ho =>
-      by simp [pv1FuncEval, binZeroForm, hasFreeStrSO, SigmaB0Form.hasStrVar, NumTerm.hasStrVar, ho]
-  | _, .proj i, iv, _, _, _, _, hi, ho =>
-      by simp [pv1FuncEval, binEqForm, SigmaB0Form.iff, SigmaB0Form.imp, hasFreeStrSO, SigmaB0Form.hasStrVar,
-           NumTerm.hasStrVar, hi i, ho]
+  | _, .zero _, _, _, _, _, _, _, ho => by
+      dsimp only [pv1FuncEval, binZeroForm, hasFreeStrSO, SigmaB0Form.hasStrVar, NumTerm.hasStrVar]
+      rw [decide_eq_false ho]; rfl
+  | _, .proj i, iv, _, _, _, _, hi, ho => by
+      dsimp only [pv1FuncEval, binEqForm, SigmaB0Form.iff, SigmaB0Form.imp, hasFreeStrSO,
+        SigmaB0Form.hasStrVar, NumTerm.hasStrVar]
+      rw [decide_eq_false (hi i), decide_eq_false ho]; rfl
   | 1, .s0, iv, _, nB, _, _, hi, ho | 1, .s1, iv, _, nB, _, _, hi, ho | 1, .half, iv, _, nB, _, _, hi, ho => by
       dsimp [pv1FuncEval, codeEqOutForm, SigmaB0Form.iff, SigmaB0Form.imp, hasFreeStrSO, SigmaB0Form.hasStrVar,
         NumTerm.hasStrVar]
@@ -1046,7 +1068,7 @@ theorem hasFreeStrSO_pv1FuncEval : ∀ {k : Nat} (f : PV1Func false k)
             (pv1FuncEval base (fun j => iv j.succ) (sB + 1) (nB + 6) (sB + 8)))) = false := by
           dsimp only [hasFreeStrSO]; rw [htW, Bool.false_or]
           rcases Decidable.em (sB + 1 = Z) with rfl | hs1
-          · simp
+          · simp only [↓reduceIte]
           · simp only [hs1, ↓reduceIte]
             rw [hrc _ .zero hs1 hs0 rfl, hasFreeStrSO_pv1FuncEval base _ _ (nB + 6) (sB + 8) Z (fun j =>
               hi j.succ) hs1]; rfl
@@ -1054,10 +1076,11 @@ theorem hasFreeStrSO_pv1FuncEval : ∀ {k : Nat} (f : PV1Func false k)
             (.s0 (binEqForm ov (sB + 2) (nB + 4))))) = false := by
           dsimp only [hasFreeStrSO]; rw [htW, Bool.false_or]
           rcases Decidable.em (sB + 2 = Z) with rfl | hs2
-          · simp
+          · simp only [↓reduceIte]
           · simp only [hs2, ↓reduceIte]
             rw [hrc _ (.var nB) hs2 hs0 rfl]
-            simp [binEqForm, SigmaB0Form.iff, SigmaB0Form.imp, SigmaB0Form.hasStrVar, NumTerm.hasStrVar, ho, hs2]
+            simp only [binEqForm, SigmaB0Form.iff, SigmaB0Form.imp, SigmaB0Form.hasStrVar, NumTerm.hasStrVar,
+              decide_eq_false ho, decide_eq_false hs2, Bool.or_self]
         rw [h1, h2, Bool.false_or, Bool.or_false]
         dsimp only [lrnStepBodyForm, hasFreeStrSO, NumTerm.hasStrVar]
         rw [decide_eq_false (hi 0)]; simp only [Bool.false_or, Bool.or_false]
@@ -1065,26 +1088,27 @@ theorem hasFreeStrSO_pv1FuncEval : ∀ {k : Nat} (f : PV1Func false k)
           (.var nB)).hasStrVar Z = false := rfl
         rw [hdeq, Bool.false_or]
         rcases Decidable.em (sB + 3 = Z) with rfl | hs3
-        · simp
+        · simp only [↓reduceIte]
         · simp only [hs3, ↓reduceIte]
           have hsh : (SigmaB0Form.bAll (nB + 3) (.len (iv 0)) (.iff (.mem (.var (nB + 3)) (sB + 3))
               (.mem (.add (.var (nB + 2)) (.var (nB + 3))) (iv 0)))).hasStrVar Z = false := by
-            simp [SigmaB0Form.iff, SigmaB0Form.imp, SigmaB0Form.hasStrVar, NumTerm.hasStrVar, hi 0, hs3]
+            simp only [SigmaB0Form.iff, SigmaB0Form.imp, SigmaB0Form.hasStrVar, NumTerm.hasStrVar,
+              decide_eq_false (hi 0), decide_eq_false hs3, Bool.or_self]
           have htWp : (polyBoundNumTerm (lenPoly (.lrn base step0 step1 bound))
             (sumInputLens iv)).hasStrVar Z = false :=
             hasStrVar_polyBoundNumTerm _ (hasStrVar_sumInputLens iv hi)
           rw [hsh, htWp]; simp only [Bool.false_or]
           rcases Decidable.em (sB + 4 = Z) with rfl | hs4
-          · simp
+          · simp only [↓reduceIte]
           · simp only [hs4, ↓reduceIte]; rw [hrc _ (.var (nB + 1)) hs4 hs0 rfl]; simp only [Bool.false_or]
             rcases Decidable.em (sB + 5 = Z) with rfl | hs5
-            · simp
+            · simp only [↓reduceIte]
             · simp only [hs5, ↓reduceIte]
               rw [hrc _ (.add (.var (nB + 1)) .one) hs5 hs0 rfl,
                 hasStrVar_polyBoundNumTerm _ (by dsimp [NumTerm.hasStrVar]; rw [hasStrVar_sumInputLens iv hi]; rfl)]
               simp only [Bool.false_or]
               rcases Decidable.em (sB + 6 = Z) with rfl | hs6
-              · simp
+              · simp only [↓reduceIte]
               · simp only [hs6, ↓reduceIte]
                 have hfc3 : ∀ i, Fin.cases (sB + 3) (fun j => iv j.succ) i ≠ Z := fun i => by
                   cases i using Fin.cases with | zero => exact hs3 | succ j => exact hi j.succ
@@ -1099,12 +1123,13 @@ theorem hasFreeStrSO_pv1FuncEval : ∀ {k : Nat} (f : PV1Func false k)
                 simp only [SigmaB0Form.hasStrVar, NumTerm.hasStrVar, decide_eq_false (hi 0), hpb, Bool.false_or,
                   Bool.or_false]
                 rcases Decidable.em (sB + 7 = Z) with rfl | hs7
-                · simp
+                · simp only [↓reduceIte, Bool.or_self]
                 · simp only [hs7, ↓reduceIte]
                   rw [hasFreeStrSO_pv1FuncEval step0 _ _ (nB + 6) (sB + 8) Z hfc34 hs7,
                     hasFreeStrSO_pv1FuncEval step1 _ _ (nB + 6) (sB + 8) Z hfc34 hs7]
-                  simp [binMinForm, binLeForm, binEqForm, SigmaB0Form.iff, SigmaB0Form.imp,
-                    SigmaB0Form.hasStrVar, NumTerm.hasStrVar, hs5, hs6, hs7]
+                  simp only [binMinForm, binLeForm, binEqForm, SigmaB0Form.iff, SigmaB0Form.imp,
+                    SigmaB0Form.hasStrVar, NumTerm.hasStrVar, decide_eq_false hs5, decide_eq_false hs6,
+                    decide_eq_false hs7, Bool.or_self]
   | _, .oracleF hb, _, _, _, _, _, _, _ | _, .oracleG hb, _, _, _, _, _, _, _ => by cases hb
 
 /-! ### `PV₁` Function-Graph Uniqueness and `V1BaseEntry.rsuvS0` Bridge -/
@@ -1310,8 +1335,7 @@ private theorem v1_bindCompArgs_unique {k₁ k₂ m : Nat}
           (.and (pv1FuncEval (hs₂ ⟨idx, hlt⟩) in₂ (sB₂ + idx) nB₂ (sB₂ + m))
             (bindCompArgs m (fun i W => pv1FuncEval (hs₂ i) in₂ W nB₂ (sB₂ + m))
               (fun i => polyBoundNumTerm (lenPoly (hs₂ i)) (sumInputLens in₂))
-              (pv1FuncEval g mid₂ out₂ nB₂ (sB₂ + m)) sB₂ rem (idx + 1)))) ?_
-          (by repeat (first | exact List.Mem.head _ | apply List.Mem.tail))
+              (pv1FuncEval g mid₂ out₂ nB₂ (sB₂ + m)) sB₂ rem (idx + 1)))) ?_ (by mem_here)
         let fl2 := sB₂ + m + max (pv1StrSpan g) (finMaxNat fun j => pv1StrSpan (hs₂ j))
         refine v1_exStrL_any fl2 fun Z₂ hZ2_fl _ => ?_
         refine v1_wSwapL (.andL ?_)
@@ -1332,10 +1356,9 @@ private theorem v1_bindCompArgs_unique {k₁ k₂ m : Nat}
           (.weaken (fun _ mg => by
               simp only [List.mem_cons] at mg
               rcases mg with rfl | rfl | m2
-              · exact List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))
+              · mem_here
               · exact List.Mem.head _
-              · exact List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _
-                  (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.mem_append_left _ m2))))))))
+              · have m2' := List.mem_append_left Γacc m2; mem_of m2')
             (fun _ m => m) hEqZ) ?_
         let mid₂' := fun j => if mid₂ j = sB₂ + idx then Z₂ else mid₂ j
         have hmg1 := Nat.le_max_left (pv1StrSpan g) (finMaxNat fun j => pv1StrSpan (hs₁ j))
@@ -1364,13 +1387,11 @@ private theorem v1_bindCompArgs_unique {k₁ k₂ m : Nat}
         exact .weaken (fun _ mg => by
             simp only [List.mem_cons, List.mem_append] at mg
             rcases mg with (rfl | rfl | mL) | rfl | mR'
-            · repeat (first | exact List.Mem.head _ | apply List.Mem.tail)
-            · repeat (first | exact List.Mem.head _ | apply List.Mem.tail)
-            · exact List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _
-                (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.mem_append_left _ mL))))))))
+            · mem_here
+            · mem_here
+            · have mL' := List.mem_append_left Γacc mL; mem_of mL'
             · exact List.Mem.head _
-            · exact List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _
-                (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.mem_append_right _ mR')))))))))
+            · have mR'' := List.mem_append_right Γ_eq mR'; mem_of mR'')
           (fun _ m => m) hnext
   have hfin := hrec m 0 (fun j => sB₁ + j.val) (fun j => sB₂ + j.val) [] (Nat.add_zero m)
     (fun j => Or.inl (by omega)) (fun j => Or.inl (by omega)) (fun _ _ => ⟨rfl, rfl⟩)
@@ -1483,7 +1504,7 @@ theorem v1_lrn_row0_elim {k : Nat} (base : PV1Func false k) (step0 step1 : PV1Fu
   rw [applyOps_and, applyOps_s0]
   refine v1_wSwapL (.andL ?_)
   have hrc := v1_lrnRowCopy_s0 (R0 := sB + 1) (Z0 := Z0) (sB := sB) (ZT := ZT) (nB := nB) (yL := yL)
-    (tW := tW) (tRow₀ := .zero) (tRow₁ := .zero) htW_mv (by simpa using htW_s 0 (by omega)) (htW_s 1 (by omega))
+    (tW := tW) (tRow₀ := .zero) (tRow₁ := .zero) htW_mv (Nat.add_zero sB ▸ htW_s 0 (by omega)) (htW_s 1 (by omega))
     rfl rfl (by omega) (by omega) hp (fun _ _ _ => rfl)
   have hpeel : V1Iff [] (applyOps [.inr (sB + 1, Z0), .inr (sB, ZT), .inl (nB, .var yL)] evalB)
       (applyOps [.inr (sB + 1, Z0)] evalB) :=
@@ -1503,7 +1524,7 @@ theorem v1_lrn_row0_elim {k : Nat} (base : PV1Func false k) (step0 step1 : PV1Fu
           rw [m.2]; exact hZ0_ev))
       fun _ _ =>
         ⟨fun j : Fin k => by
-          dsimp only [evalOps]; rw [updateEnv_ne _ _ (by simpa only [Nat.add_zero] using hIn_ne 0 (by omega) j.succ)],
+          dsimp only [evalOps]; rw [updateEnv_ne _ _ (Nat.add_zero sB ▸ hIn_ne 0 (by omega) j.succ)],
          by dsimp only [evalOps]; rw [updateEnv_ne _ _ (show sB + 1 ≠ sB by omega)]⟩
   have hren_ev : applyOps [.inr (sB + 1, Z0)] evalB =
       pv1FuncEval base (fun j => iv j.succ) Z0 (nB + 6) (sB + 8) := by
@@ -1519,10 +1540,10 @@ theorem v1_lrn_row0_elim {k : Nat} (base : PV1Func false k) (step0 step1 : PV1Fu
   exact .weaken (fun _ mg => by
       simp only [List.mem_cons] at mg
       rcases mg with rfl | rfl | rfl | m3
-      · (iterate 4 (apply List.Mem.tail)); exact List.Mem.head _
+      · mem_here
       · exact List.Mem.tail _ (List.Mem.head _)
       · exact List.Mem.head _
-      · (iterate 5 (apply List.Mem.tail)); exact m3)
+      · mem_of m3)
     (fun _ m => m) (hcont Z0 hZ0_fl hZ0_ev)
 
 /-- Extract the final row `ZR` from the output clause of `lrnTableBodyForm`. -/
@@ -1549,9 +1570,10 @@ theorem v1_lrn_rowFin_elim {k : Nat} (base : PV1Func false k) (step0 step1 : PV1
   have hIn_ne : ∀ r, r < 8 → ∀ i, iv i ≠ sB + r := fun r hr i => by rcases hIn i with h1 | h2 <;> omega
   have htW_s : ∀ r, r < 8 → tW.hasStrVar (sB + r) = false := fun r hr => by
     dsimp [tW, NumTerm.hasStrVar]; rw [hasStrVar_polyBoundNumTerm _ (hasStrVar_sumInputLens iv (hIn_ne r hr))]; rfl
+  have htW_s0 : tW.hasStrVar sB = false := Nat.add_zero sB ▸ htW_s 0 (by omega)
   have htW_op : applyOpsTerm [.inr (sB, ZT), .inl (nB, .var yL)] tW = tW :=
     applyOpsTerm_eq_self _ tW htW_mv (fun _ _ m => by simp at m; omega)
-      (fun _ _ m => by simp at m; rcases m with ⟨rfl, rfl⟩; exact htW_s 0 (by omega))
+      (fun _ _ m => by simp at m; rcases m with ⟨rfl, rfl⟩; exact htW_s0)
   rw [applyOps_exStr, htW_op, show filterStrOps (sB + 2) [.inr (sB, ZT), .inl (nB, .var yL)] =
       [.inr (sB, ZT), .inl (nB, .var yL)] by
     dsimp only [filterStrOps]; rw [ite_eq_right fun e => by omega]]
@@ -1562,7 +1584,7 @@ theorem v1_lrn_rowFin_elim {k : Nat} (base : PV1Func false k) (step0 step1 : PV1
   rw [applyOps_and, applyOps_s0, applyOps_s0]
   refine v1_wSwapL (.andL ?_)
   have hrc := v1_lrnRowCopy_s0 (R0 := sB + 2) (Z0 := ZR) (sB := sB) (ZT := ZT) (nB := nB) (yL := yL)
-    (tW := tW) (tRow₀ := .var nB) (tRow₁ := .var yL) htW_mv (by simpa using htW_s 0 (by omega)) (htW_s 2 (by omega))
+    (tW := tW) (tRow₀ := .var nB) (tRow₁ := .var yL) htW_mv (Nat.add_zero sB ▸ htW_s 0 (by omega)) (htW_s 2 (by omega))
     rfl rfl (by omega) (by omega) hp fun ρ _ x => by
       dsimp only [NumTerm.eval, NumTerm.evalLen]
       rw [updateEnv_ne _ _ (show nB ≠ nB + 3 by omega), updateEnv_same, updateEnv_ne _ _ (show yL ≠ nB + 3 by omega)]
@@ -1579,11 +1601,11 @@ theorem v1_lrn_rowFin_elim {k : Nat} (base : PV1Func false k) (step0 step1 : PV1
   refine v1_cut1L (.s0 (binEqForm ov ZR (nB + 4)))
     (v1_wL1 hbe (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))) ?_
   exact .weaken (fun _ mg => by
-      simp only [List.mem_cons] at mg ⊢; rcases mg with rfl | rfl | rfl | m3
-      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl rfl))))
-      · exact Or.inr (Or.inl rfl)
-      · exact Or.inl rfl
-      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr m3))))) (fun _ m => m) (hcont ZR)
+      simp only [List.mem_cons] at mg; rcases mg with rfl | rfl | rfl | m3
+      · mem_here
+      · exact List.Mem.tail _ (List.Mem.head _)
+      · exact List.Mem.head _
+      · mem_of m3) (fun _ m => m) (hcont ZR)
 
 private theorem le_maxL {k a b : Nat} (h : k ≤ a) : k ≤ max a b := Nat.le_trans h (Nat.le_max_left a b)
 private theorem le_maxR {k a b : Nat} (h : k ≤ b) : k ≤ max a b := Nat.le_trans h (Nat.le_max_right a b)
@@ -1713,42 +1735,41 @@ private theorem v1_lrn_step_hsem (b : Bool) (nB sB yL ys yd ZT ZC ZP ZN ZB ZS X0
       ZC ≠ sB + k ∧ ZT ≠ sB + k :=
     ⟨ne_add_lt8 hk hS8, ne_add_lt8 hk hB8, ne_add_lt8 hk hN8,
      ne_add_lt8 hk hP8, ne_add_lt8 hk hC8, ne_add_lt8 hk hZT8⟩
+  have hX0_0 : X0 ≠ sB := Nat.add_zero sB ▸ hX0 0 (by omega)
+  have htW_s0 : tW.hasStrVar sB = false := Nat.add_zero sB ▸ htW_s 0 (by omega)
   have hmin : binWordToNat (σ ZN) = min (binWordToNat (σ ZS)) (binWordToNat (σ ZB)) := by
     rw [sat_binMinForm', decide_eq_true_eq] at h0
-    simpa only [updateEnv_same, updateEnv_ne _ _ (show sB + 5 ≠ sB by omega),
+    simp only [updateEnv_same, updateEnv_ne _ _ (show sB + 5 ≠ sB by omega),
       updateEnv_ne _ _ (show sB + 5 ≠ sB + 3 by omega), updateEnv_ne _ _ (show sB + 5 ≠ sB + 4 by omega),
       updateEnv_ne _ _ (hnd 6 (by omega)).2.2.1, updateEnv_ne _ _ (hnd 7 (by omega)).2.2.1,
       updateEnv_ne _ _ (show sB + 7 ≠ sB by omega), updateEnv_ne _ _ (show sB + 7 ≠ sB + 3 by omega),
       updateEnv_ne _ _ (show sB + 7 ≠ sB + 4 by omega), updateEnv_ne _ _ (show sB + 7 ≠ sB + 5 by omega),
       updateEnv_ne _ _ (show sB + 7 ≠ sB + 6 by omega), updateEnv_ne _ _ (show sB + 6 ≠ sB by omega),
       updateEnv_ne _ _ (show sB + 6 ≠ sB + 3 by omega), updateEnv_ne _ _ (show sB + 6 ≠ sB + 4 by omega),
-      updateEnv_ne _ _ (show sB + 6 ≠ sB + 5 by omega), updateEnv_ne _ _ (hnd 7 (by omega)).2.1] using h0
+      updateEnv_ne _ _ (show sB + 6 ≠ sB + 5 by omega), updateEnv_ne _ _ (hnd 7 (by omega)).2.1] at h0
+    exact h0
   have hbit : (binWordToNat (σ X0)).testBit (ρ yd) = b := by
     rw [testBit_binWordToNat]
-    cases b <;> simp only [Bool.false_eq_true, ↓reduceIte, satSigmaB0, NumTerm.eval, NumTerm.evalLen] at h1
-    · rw [Bool.not_eq_true'] at h1
-      simpa only [updateEnv_ne _ _ (by simpa only [Nat.add_zero] using hX0 0 (by omega)),
-        updateEnv_ne _ _ (hX0 3 (by omega)), updateEnv_ne _ _ (hX0 4 (by omega)),
-        updateEnv_ne _ _ (hX0 5 (by omega)), updateEnv_ne _ _ (hX0 6 (by omega)),
-        updateEnv_ne _ _ (by omega : nB + 2 ≠ nB), updateEnv_ne _ _ (by omega : nB + 2 ≠ nB + 1),
-        updateEnv_same] using h1
-    · simpa only [updateEnv_ne _ _ (by simpa only [Nat.add_zero] using hX0 0 (by omega)),
-        updateEnv_ne _ _ (hX0 3 (by omega)), updateEnv_ne _ _ (hX0 4 (by omega)),
-        updateEnv_ne _ _ (hX0 5 (by omega)), updateEnv_ne _ _ (hX0 6 (by omega)),
-        updateEnv_ne _ _ (by omega : nB + 2 ≠ nB), updateEnv_ne _ _ (by omega : nB + 2 ≠ nB + 1),
-        updateEnv_same] using h1
+    cases b <;> simp only [Bool.false_eq_true, ↓reduceIte, satSigmaB0, NumTerm.eval, NumTerm.evalLen,
+      updateEnv_ne _ _ hX0_0, updateEnv_ne _ _ (hX0 3 (by omega)), updateEnv_ne _ _ (hX0 4 (by omega)),
+      updateEnv_ne _ _ (hX0 5 (by omega)), updateEnv_ne _ _ (hX0 6 (by omega)),
+      updateEnv_ne _ _ (by omega : nB + 2 ≠ nB), updateEnv_ne _ _ (by omega : nB + 2 ≠ nB + 1),
+      updateEnv_same] at h1
+    · rw [Bool.not_eq_true'] at h1; exact h1
+    · exact h1
   have hsum_d : ρ yd + ρ ys + 1 = ρ yL := by
     dsimp only [satSigmaB0] at h8; rw [decide_eq_true_eq] at h8
     dsimp only [NumTerm.eval, NumTerm.evalLen] at h8
-    simpa only [updateEnv_same, updateEnv_ne _ _ (by omega : nB + 2 ≠ nB),
+    simp only [updateEnv_same, updateEnv_ne _ _ (by omega : nB + 2 ≠ nB),
       updateEnv_ne _ _ (by omega : nB + 2 ≠ nB + 1), updateEnv_ne _ _ (by omega : nB + 1 ≠ nB),
       updateEnv_ne _ _ (by omega : ys ≠ nB + 2), updateEnv_ne _ _ (by omega : yL ≠ nB + 1),
-      updateEnv_ne _ _ (by omega : yL ≠ nB + 2)] using h8
+      updateEnv_ne _ _ (by omega : yL ≠ nB + 2)] at h8
+    exact h8
   have hZClen : (σ ZC).length = (σ X0).length := by
     dsimp only [satSigmaB0] at h7; simp only [decide_eq_true_eq] at h7; exact h7
   have hZC_val : binWordToNat (σ ZC) = binWordToNat (σ X0) / 2 ^ ρ yd := by
     simp only [satSigmaB0, List.all_eq_true, List.mem_range, satSigmaB0_iff, beq_iff_eq,
-      NumTerm.eval, NumTerm.evalLen, updateEnv_ne _ _ (by simpa only [Nat.add_zero] using hX0 0 (by omega)),
+      NumTerm.eval, NumTerm.evalLen, updateEnv_ne _ _ hX0_0,
       updateEnv_ne _ _ (hX0 3 (by omega)), updateEnv_ne _ _ (show sB + 3 ≠ sB by omega),
       updateEnv_same, updateEnv_ne _ _ (by omega : nB + 2 ≠ nB + 3),
       updateEnv_ne _ _ (by omega : nB + 2 ≠ nB), updateEnv_ne _ _ (by omega : nB + 2 ≠ nB + 1)] at h6
@@ -1760,46 +1781,42 @@ private theorem v1_lrn_step_hsem (b : Bool) (nB sB yL ys yd ZT ZC ZP ZN ZB ZS X0
   have hZNlen : (σ ZN).length = tW.eval ρ σ := by dsimp only [satSigmaB0] at h3; rw [decide_eq_true_eq] at h3; exact h3
   have htW_u4 : ∀ (v2 v1 v0 : Nat) (w4 w3 w0 : List Bool),
       tW.eval (updateEnv (updateEnv (updateEnv ρ (nB + 2) v2) (nB + 1) v1) nB v0)
-        (updateEnv (updateEnv (updateEnv σ (sB + 4) w4) (sB + 3) w3) sB w0) = tW.eval ρ σ := by
-    intro v2 v1 v0 w4 w3 w0
-    rw [eval_updateStr_unused _ _ _ _ tW (by simpa only [Nat.add_zero] using htW_s 0 (by omega)),
-      eval_updateStr_unused _ _ _ _ tW (htW_s 3 (by omega)),
-      eval_updateStr_unused _ _ _ _ tW (htW_s 4 (by omega)),
-      eval_update_fresh nB _ _ _ tW (by rw [htW_mv]; exact hp),
+        (updateEnv (updateEnv (updateEnv σ (sB + 4) w4) (sB + 3) w3) sB w0) = tW.eval ρ σ := fun _ _ _ _ _ _ => by
+    rw [eval_updateStr_unused _ _ _ _ tW htW_s0, eval_updateStr_unused _ _ _ _ tW (htW_s 3 (by omega)),
+      eval_updateStr_unused _ _ _ _ tW (htW_s 4 (by omega)), eval_update_fresh nB _ _ _ tW (by rw [htW_mv]; exact hp),
       eval_update_fresh (nB + 1) _ _ _ tW (by rw [htW_mv]; omega),
       eval_update_fresh (nB + 2) _ _ _ tW (by rw [htW_mv]; omega)]
   have hZP_val : binWordToNat (σ ZP) = binWordToNat (extractRow (σ ZT) (tW.eval ρ σ) (ρ ys)) := by
     have h1' := binWordToNat_eq_extractRow_of_rowCopy (W := tW.eval ρ σ) (htW_u4 _ _ _ _ _ _)
-      (by simpa only [updateEnv_ne _ _ (show sB + 4 ≠ sB by omega),
-        updateEnv_ne _ _ (show sB + 4 ≠ sB + 3 by omega), updateEnv_same] using hZPlen)
+      (by rw [updateEnv_ne _ _ (show sB + 4 ≠ sB by omega), updateEnv_ne _ _ (show sB + 4 ≠ sB + 3 by omega),
+        updateEnv_same]; exact hZPlen)
       (by rw [htW_mv]; omega) (by dsimp [hasNumVarTerm]; exact decide_eq_false (by omega)) h4
-    simpa only [updateEnv_ne _ _ (show sB + 4 ≠ sB by omega), updateEnv_ne _ _ (show sB + 4 ≠ sB + 3 by omega),
+    simp only [updateEnv_ne _ _ (show sB + 4 ≠ sB by omega), updateEnv_ne _ _ (show sB + 4 ≠ sB + 3 by omega),
       updateEnv_same, updateEnv_ne _ _ (hnd 3 (by omega)).2.2.2.2.2, updateEnv_ne _ _ (hnd 4 (by omega)).2.2.2.2.2,
       NumTerm.eval, NumTerm.evalLen, updateEnv_ne _ _ (by omega : nB + 1 ≠ nB),
-      updateEnv_ne _ _ (by omega : ys ≠ nB + 2)] using h1'
+      updateEnv_ne _ _ (by omega : ys ≠ nB + 2)] at h1'
+    exact h1'
   have hZN_val : binWordToNat (σ ZN) = binWordToNat (extractRow (σ ZT) (tW.eval ρ σ) (ρ ys + 1)) := by
     have htW_u5 : ∀ (v2 v1 v0 : Nat) (w5 w4 w3 w0 : List Bool),
         tW.eval (updateEnv (updateEnv (updateEnv ρ (nB + 2) v2) (nB + 1) v1) nB v0)
           (updateEnv (updateEnv (updateEnv (updateEnv σ (sB + 5) w5) (sB + 4) w4)
-            (sB + 3) w3) sB w0) = tW.eval ρ σ := by
-      intro v2 v1 v0 w5 w4 w3 w0
-      rw [eval_updateStr_unused _ _ _ _ tW (by simpa only [Nat.add_zero] using htW_s 0 (by omega)),
-        eval_updateStr_unused _ _ _ _ tW (htW_s 3 (by omega)),
-        eval_updateStr_unused _ _ _ _ tW (htW_s 4 (by omega)),
-        eval_updateStr_unused _ _ _ _ tW (htW_s 5 (by omega)),
+            (sB + 3) w3) sB w0) = tW.eval ρ σ := fun _ _ _ _ _ _ _ => by
+      rw [eval_updateStr_unused _ _ _ _ tW htW_s0, eval_updateStr_unused _ _ _ _ tW (htW_s 3 (by omega)),
+        eval_updateStr_unused _ _ _ _ tW (htW_s 4 (by omega)), eval_updateStr_unused _ _ _ _ tW (htW_s 5 (by omega)),
         eval_update_fresh nB _ _ _ tW (by rw [htW_mv]; exact hp),
         eval_update_fresh (nB + 1) _ _ _ tW (by rw [htW_mv]; omega),
         eval_update_fresh (nB + 2) _ _ _ tW (by rw [htW_mv]; omega)]
     have h1' := binWordToNat_eq_extractRow_of_rowCopy (W := tW.eval ρ σ) (htW_u5 _ _ _ _ _ _ _)
-      (by simpa only [updateEnv_ne _ _ (show sB + 5 ≠ sB by omega),
-        updateEnv_ne _ _ (show sB + 5 ≠ sB + 3 by omega),
-        updateEnv_ne _ _ (show sB + 5 ≠ sB + 4 by omega), updateEnv_same] using hZNlen)
-      (by rw [htW_mv]; omega) (by simp [hasNumVarTerm]) h2
-    simpa only [updateEnv_ne _ _ (show sB + 5 ≠ sB by omega), updateEnv_ne _ _ (show sB + 5 ≠ sB + 3 by omega),
+      (by rw [updateEnv_ne _ _ (show sB + 5 ≠ sB by omega), updateEnv_ne _ _ (show sB + 5 ≠ sB + 3 by omega),
+        updateEnv_ne _ _ (show sB + 5 ≠ sB + 4 by omega), updateEnv_same]; exact hZNlen)
+      (by rw [htW_mv]; omega)
+      (by dsimp only [hasNumVarTerm]; rw [Bool.or_false]; exact decide_eq_false (by omega)) h2
+    simp only [updateEnv_ne _ _ (show sB + 5 ≠ sB by omega), updateEnv_ne _ _ (show sB + 5 ≠ sB + 3 by omega),
       updateEnv_ne _ _ (show sB + 5 ≠ sB + 4 by omega), updateEnv_same,
       updateEnv_ne _ _ (hnd 3 (by omega)).2.2.2.2.2, updateEnv_ne _ _ (hnd 4 (by omega)).2.2.2.2.2,
       updateEnv_ne _ _ (hnd 5 (by omega)).2.2.2.2.2, NumTerm.eval, NumTerm.evalLen,
-      updateEnv_ne _ _ (by omega : nB + 1 ≠ nB), updateEnv_ne _ _ (by omega : ys ≠ nB + 2)] using h1'
+      updateEnv_ne _ _ (by omega : nB + 1 ≠ nB), updateEnv_ne _ _ (by omega : ys ≠ nB + 2)] at h1'
+    exact h1'
   exact ⟨hsum_d, hZC_val, hZP_val, hZN_val, hbit, hmin⟩
 
 private theorem v1_lrn_step_branch {k : Nat} (base : PV1Func false k) (step0 step1 : PV1Func false (k + 2))
@@ -1936,26 +1953,23 @@ private theorem v1_lrn_step_branch {k : Nat} (base : PV1Func false k) (step0 ste
           · exact hmaxS.2.1))
       fun ρ σ => by
         dsimp only [evalOps, ops7, ops6, ops5, ops4, ops3, ops2]
-        have hsp8 : sB + 8 ≤ sB + span := sB_add8_le_lrn sB _ _ _ _
-        have hnd (k) (hk : k < 8) : ZS ≠ sB + k ∧ ZB ≠ sB + k ∧ ZN ≠ sB + k ∧ ZP ≠ sB + k ∧
-            ZC ≠ sB + k ∧ ZT ≠ sB + k :=
-          ⟨ne_add_lt8 hk (by omega), ne_add_lt8 hk (by omega), ne_add_lt8 hk (by omega),
-           ne_add_lt8 hk (by omega), ne_add_lt8 hk (by omega), ne_add_lt8 hk (by omega)⟩
+        have hne (j : Nat) {Z : Nat} (hj : j < 8) (hZ : sB + span < Z) : Z ≠ sB + j :=
+          ne_add_lt8 hj (Nat.le_trans (sB_add8_le_lrn sB _ _ _ _) (Nat.le_of_lt hZ))
         constructor
         · intro i; cases i using Fin.cases with
           | zero =>
               simp only [Fin.cases_zero, updateEnv_ne _ _ (show sB + 3 ≠ sB by omega), updateEnv_same,
-                updateEnv_ne _ _ (hnd 4 (by omega)).2.2.2.2.1, updateEnv_ne _ _ (hnd 5 (by omega)).2.2.2.2.1,
-                updateEnv_ne _ _ (hnd 6 (by omega)).2.2.2.2.1, updateEnv_ne _ _ (hnd 7 (by omega)).2.2.2.2.1]
+                updateEnv_ne _ _ (hne 4 (by omega) hZC), updateEnv_ne _ _ (hne 5 (by omega) hZC),
+                updateEnv_ne _ _ (hne 6 (by omega) hZC), updateEnv_ne _ _ (hne 7 (by omega) hZC)]
           | succ i' => cases i' using Fin.cases with
             | zero =>
                 simp only [Fin.cases_succ, Fin.cases_zero, updateEnv_ne _ _ (show sB + 4 ≠ sB by omega),
                   updateEnv_ne _ _ (show sB + 4 ≠ sB + 3 by omega), updateEnv_same,
-                  updateEnv_ne _ _ (hnd 5 (by omega)).2.2.2.1, updateEnv_ne _ _ (hnd 6 (by omega)).2.2.2.1,
-                  updateEnv_ne _ _ (hnd 7 (by omega)).2.2.2.1]
+                  updateEnv_ne _ _ (hne 5 (by omega) hZP), updateEnv_ne _ _ (hne 6 (by omega) hZP),
+                  updateEnv_ne _ _ (hne 7 (by omega) hZP)]
             | succ j =>
                 simp only [Fin.cases_succ]
-                rw [updateEnv_ne _ _ (by simpa only [Nat.add_zero] using hIn_ne 0 (by omega) j.succ),
+                rw [updateEnv_ne _ _ (Nat.add_zero sB ▸ hIn_ne 0 (by omega) j.succ),
                   updateEnv_ne _ _ (hIn_ne 3 (by omega) j.succ), updateEnv_ne _ _ (hIn_ne 4 (by omega) j.succ),
                   updateEnv_ne _ _ (hIn_ne 5 (by omega) j.succ), updateEnv_ne _ _ (hIn_ne 6 (by omega) j.succ),
                   updateEnv_ne _ _ (hIn_ne 7 (by omega) j.succ), updateEnv_ne _ _ (hIn_ne 3 (by omega) j.succ),
@@ -1991,7 +2005,7 @@ private theorem v1_lrn_step_branch {k : Nat} (base : PV1Func false k) (step0 ste
   have hsem := v1_lrn_step_hsem b nB sB yL ys yd ZT ZC ZP ZN ZB ZS (iv 0) tW hp hyL hys hyd
     (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (fun r hr => hIn_ne r hr 0) htW_mv htW_s
   refine v1_cut1L (pv1FuncEval bound (Fin.cases ZC fun j => iv j.succ) ZB (nB + 6) (sB + 8))
-    (v1_wL1 hpeelB.1 (by (iterate 4 (apply List.Mem.tail)); exact List.Mem.head _)) ?_
+    (v1_wL1 hpeelB.1 (by mem_here)) ?_
   refine v1_cut1L (pv1FuncEval st (Fin.cases ZC (Fin.cases ZP fun j => iv j.succ)) ZS (nB + 6) (sB + 8))
     (v1_wL1 hpeelS.1 (List.Mem.tail _ (List.Mem.head _))) ?_
   exact .weaken (fun _ mg => by
@@ -2200,19 +2214,18 @@ theorem v1_lrn_step_elim {k : Nat} (base : PV1Func false k) (step0 step1 : PV1Fu
           · exact Nat.lt_of_le_of_lt (le_maxR (le_maxL le_rfl)) hZC))
       fun ρ σ => by
         dsimp only [evalOps, ops6, ops5, ops4, ops3, ops2, ops1]
-        have hsp8 : sB + 8 ≤ sB + span := sB_add8_le_lrn sB _ _ _ _
-        have hnd (k) (hk : k < 8) : ZB ≠ sB + k ∧ ZN ≠ sB + k ∧ ZP ≠ sB + k ∧ ZC ≠ sB + k ∧ ZT ≠ sB + k :=
-          ⟨ne_add_lt8 hk (by omega), ne_add_lt8 hk (by omega), ne_add_lt8 hk (by omega),
-           ne_add_lt8 hk (by omega), ne_add_lt8 hk (by omega)⟩
+        have hne (j : Nat) {Z : Nat} (hj : j < 8) (hZ : flS < Z) : Z ≠ sB + j :=
+          ne_add_lt8 hj (Nat.le_trans (sB_add8_le_lrn sB _ _ _ _)
+            (Nat.le_of_lt (Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hZ)))
         constructor
         · intro i; cases i using Fin.cases with
           | zero =>
               simp only [Fin.cases_zero, updateEnv_ne _ _ (show sB + 3 ≠ sB by omega), updateEnv_same,
-                updateEnv_ne _ _ (hnd 4 (by omega)).2.2.2.1, updateEnv_ne _ _ (hnd 5 (by omega)).2.2.2.1,
-                updateEnv_ne _ _ (hnd 6 (by omega)).2.2.2.1]
+                updateEnv_ne _ _ (hne 4 (by omega) hZC), updateEnv_ne _ _ (hne 5 (by omega) hZC),
+                updateEnv_ne _ _ (hne 6 (by omega) hZC)]
           | succ j =>
               simp only [Fin.cases_succ]
-              rw [updateEnv_ne _ _ (by simpa only [Nat.add_zero] using hIn_ne 0 (by omega) j.succ),
+              rw [updateEnv_ne _ _ (Nat.add_zero sB ▸ hIn_ne 0 (by omega) j.succ),
                 updateEnv_ne _ _ (hIn_ne 3 (by omega) j.succ), updateEnv_ne _ _ (hIn_ne 4 (by omega) j.succ),
                 updateEnv_ne _ _ (hIn_ne 5 (by omega) j.succ), updateEnv_ne _ _ (hIn_ne 6 (by omega) j.succ),
                 updateEnv_ne _ _ (hIn_ne 3 (by omega) j.succ), updateEnv_ne _ _ (hIn_ne 6 (by omega) j.succ)]
@@ -2293,7 +2306,7 @@ private theorem v1_pv1Eval_u0 {k : Nat} (f : PV1Func false k)
         have hi := hall _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_map_of_mem (List.mem_finRange i))))
         rwa [sat_binEqForm, decide_eq_true_eq] at hi
       rw [hs1, hs2, harg]
-  simpa only [List.map_cons, List.map_map, Function.comp_def] using hS
+  rw [List.map_cons, List.map_cons, List.map_map] at hS; exact hS
 
 private theorem v1_pv1Eval_u_lrn_br {k : Nat} (step0 step1 : PV1Func false (k + 2))
     (bound : PV1Func false (k + 1)) (in₁ in₂ : Fin (k + 1) → Nat)
@@ -2365,6 +2378,28 @@ private theorem v1_pv1Eval_u_lrn_br {k : Nat} (step0 step1 : PV1Func false (k + 
     fun hall =>
       ⟨hsem₁ _ _ fun g mg => hall g (List.mem_append_left _ (List.mem_append_left _ mg)),
        hsem₂ _ _ fun g mg => hall g (List.mem_append_left _ (List.mem_append_right _ mg))⟩
+  have hw_base : ∀ {a},
+      a ∈ (raw₁ ++ raw₂ ++ [.eq (.var yL₁) (.var yL₂), binEqForm (in₁ 0) (in₂ 0) vj]).map .s0 →
+      a ∈ (raw₂.map .s0 ++ pv1FuncEval bound (Fin.cases ZC₂ fun j => in₂ j.succ) ZB₂ (nB₂ + 6) (sB₂ + 8) ::
+        pv1FuncEval (if b₂ then step1 else step0) (Fin.cases ZC₂ (Fin.cases ZP₂ fun j => in₂ j.succ)) ZS₂
+          (nB₂ + 6) (sB₂ + 8) ::
+        (raw₁.map .s0 ++
+          pv1FuncEval bound (Fin.cases ZC₁ fun j => in₁ j.succ) ZB₁ (nB₁ + 6) (sB₁ + 8) ::
+          pv1FuncEval (if b₁ then step1 else step0) (Fin.cases ZC₁ (Fin.cases ZP₁ fun j => in₁ j.succ)) ZS₁
+            (nB₁ + 6) (sB₁ + 8) ::
+          .s0 (.lt (.var ys) (.var yL₂)) :: .s0 (.lt (.var ys) (.var yL₁)) :: substNumSO x (.var ys) (.s0 rowsEq) ::
+          ((.s0 (.eq (.var yL₁) (.var yL₂)) :: Γr) ++ Γeq))) := fun {a} mg => by
+    obtain ⟨g, mg', rfl⟩ := List.mem_map.mp mg
+    simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at mg'
+    rcases mg' with (m1 | m2) | rfl | rfl
+    · exact List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+        (List.mem_append_left _ (List.mem_map_of_mem (f := SOForm.s0) m1))))
+    · exact List.mem_append_left _ (List.mem_map_of_mem (f := SOForm.s0) m2)
+    · apply List.mem_append_right; (iterate 2 (apply List.Mem.tail)); apply List.mem_append_right
+      (iterate 5 (apply List.Mem.tail)); exact List.Mem.head _
+    · apply List.mem_append_right; (iterate 2 (apply List.Mem.tail)); apply List.mem_append_right
+      (iterate 5 (apply List.Mem.tail)); apply List.mem_append_right
+      exact List.mem_map.mpr ⟨0, List.mem_finRange 0, rfl⟩
   rcases Decidable.em (b₁ = b₂) with rfl | hne_b
   · have hC_eq : V1SOProof ((raw₁ ++ raw₂ ++ [.eq (.var yL₁) (.var yL₂), binEqForm (in₁ 0) (in₂ 0) vj]).map .s0)
         [.s0 (binEqForm ZC₁ ZC₂ vj)] :=
@@ -2393,19 +2428,7 @@ private theorem v1_pv1Eval_u_lrn_br {k : Nat} (step0 step1 : PV1Func false (k + 
         dsimp only [NumTerm.eval, NumTerm.evalLen] at hr
         rw [sat_binEqForm, decide_eq_true_eq, hzp1, hzp2]
         exact hr.elim (fun h => absurd hlt (by omega)) id
-    refine v1_cut1L (.s0 (binEqForm ZC₁ ZC₂ vj)) (.weaken (fun _ mg => by
-        obtain ⟨g, mg', rfl⟩ := List.mem_map.mp mg
-        simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at mg'
-        rcases mg' with (m1 | m2) | rfl | rfl
-        · exact List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
-            (List.mem_append_left _ (List.mem_map_of_mem (f := SOForm.s0) m1))))
-        · exact List.mem_append_left _ (List.mem_map_of_mem (f := SOForm.s0) m2)
-        · apply List.mem_append_right; (iterate 2 (apply List.Mem.tail)); apply List.mem_append_right
-          (iterate 5 (apply List.Mem.tail)); exact List.Mem.head _
-        · apply List.mem_append_right; (iterate 2 (apply List.Mem.tail)); apply List.mem_append_right
-          (iterate 5 (apply List.Mem.tail)); apply List.mem_append_right
-          exact List.mem_map.mpr ⟨0, List.mem_finRange 0, rfl⟩)
-      (fun _ m => m) hC_eq) ?_
+    refine v1_cut1L (.s0 (binEqForm ZC₁ ZC₂ vj)) (.weaken (fun _ => hw_base) (fun _ m => m) hC_eq) ?_
     refine v1_cut1L (.s0 (binEqForm ZP₁ ZP₂ vj)) (.weaken (fun _ mg => by
         obtain ⟨g, mg', rfl⟩ := List.mem_map.mp mg
         simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at mg'
@@ -2413,40 +2436,38 @@ private theorem v1_pv1Eval_u_lrn_br {k : Nat} (step0 step1 : PV1Func false (k + 
         · exact List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
             (List.mem_append_left _ (List.mem_map_of_mem (f := SOForm.s0) m1)))))
         · exact List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_map_of_mem (f := SOForm.s0) m2))
-        · apply List.Mem.tail; apply List.mem_append_right; (iterate 2 (apply List.Mem.tail))
-          apply List.mem_append_right; (iterate 4 (apply List.Mem.tail)); exact List.Mem.head _
-        · apply List.Mem.tail; apply List.mem_append_right; (iterate 2 (apply List.Mem.tail))
-          apply List.mem_append_right; (iterate 3 (apply List.Mem.tail)); exact List.Mem.head _)
+        · apply List.Mem.tail; apply List.mem_append_right; (iterate 2 apply List.Mem.tail)
+          exact List.mem_append_right _ (by mem_here)
+        · apply List.Mem.tail; apply List.mem_append_right; (iterate 2 apply List.Mem.tail)
+          exact List.mem_append_right _ (by mem_here))
       (fun _ m => m) hP_eq) ?_
     refine v1_cut1L (.s0 (binEqForm ZB₁ ZB₂ vj)) (.weaken (fun _ mg => by
         rcases List.mem_cons.mp mg with rfl | m1
-        · (iterate 2 (apply List.Mem.tail)); apply List.mem_append_right; (iterate 2 (apply List.Mem.tail))
-          apply List.mem_append_right; exact List.Mem.head _
+        · (iterate 2 apply List.Mem.tail); apply List.mem_append_right; (iterate 2 apply List.Mem.tail)
+          exact List.mem_append_right _ (List.Mem.head _)
         rcases List.mem_cons.mp m1 with rfl | m2
-        · (iterate 2 (apply List.Mem.tail)); apply List.mem_append_right; exact List.Mem.head _
-        obtain ⟨i, _, rfl⟩ := List.mem_map.mp m2
-        cases i using Fin.cases with
-        | zero => simp only [Fin.cases_zero]; exact List.Mem.tail _ (List.Mem.head _)
+        · (iterate 2 apply List.Mem.tail); exact List.mem_append_right _ (List.Mem.head _)
+        obtain ⟨i, _, rfl⟩ := List.mem_map.mp m2; cases i using Fin.cases with
+        | zero => simp only [Fin.cases_zero]; mem_here
         | succ j =>
-            simp only [Fin.cases_succ]; (iterate 2 (apply List.Mem.tail)); apply List.mem_append_right
-            (iterate 2 (apply List.Mem.tail)); apply List.mem_append_right; (iterate 5 (apply List.Mem.tail))
-            apply List.mem_append_right; exact List.mem_map.mpr ⟨j.succ, List.mem_finRange j.succ, rfl⟩)
+            simp only [Fin.cases_succ]; (iterate 2 apply List.Mem.tail); apply List.mem_append_right
+            (iterate 2 apply List.Mem.tail); apply List.mem_append_right; (iterate 5 apply List.Mem.tail)
+            exact List.mem_append_right _ (List.mem_map.mpr ⟨j.succ, List.mem_finRange j.succ, rfl⟩))
       (fun _ m => m) (hB_u rfl)) ?_
     refine v1_cut1L (.s0 (binEqForm ZS₁ ZS₂ vj)) (.weaken (fun _ mg => by
         rcases List.mem_cons.mp mg with rfl | m1
-        · (iterate 3 (apply List.Mem.tail)); apply List.mem_append_right; (iterate 2 (apply List.Mem.tail))
-          apply List.mem_append_right; exact List.Mem.tail _ (List.Mem.head _)
+        · (iterate 3 apply List.Mem.tail); apply List.mem_append_right; (iterate 2 apply List.Mem.tail)
+          exact List.mem_append_right _ (List.Mem.tail _ (List.Mem.head _))
         rcases List.mem_cons.mp m1 with rfl | m2
-        · (iterate 3 (apply List.Mem.tail)); apply List.mem_append_right; exact List.Mem.tail _ (List.Mem.head _)
-        obtain ⟨i, _, rfl⟩ := List.mem_map.mp m2
-        cases i using Fin.cases with
-        | zero => simp only [Fin.cases_zero]; exact List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))
+        · (iterate 3 apply List.Mem.tail); exact List.mem_append_right _ (List.Mem.tail _ (List.Mem.head _))
+        obtain ⟨i, _, rfl⟩ := List.mem_map.mp m2; cases i using Fin.cases with
+        | zero => simp only [Fin.cases_zero]; mem_here
         | succ i' => cases i' using Fin.cases with
-          | zero => simp only [Fin.cases_succ, Fin.cases_zero]; exact List.Mem.tail _ (List.Mem.head _)
+          | zero => simp only [Fin.cases_succ, Fin.cases_zero]; mem_here
           | succ j =>
-              simp only [Fin.cases_succ]; (iterate 3 (apply List.Mem.tail)); apply List.mem_append_right
-              (iterate 2 (apply List.Mem.tail)); apply List.mem_append_right; (iterate 5 (apply List.Mem.tail))
-              apply List.mem_append_right; exact List.mem_map.mpr ⟨j.succ, List.mem_finRange j.succ, rfl⟩)
+              simp only [Fin.cases_succ]; (iterate 3 apply List.Mem.tail); apply List.mem_append_right
+              (iterate 2 apply List.Mem.tail); apply List.mem_append_right; (iterate 5 apply List.Mem.tail)
+              exact List.mem_append_right _ (List.mem_map.mpr ⟨j.succ, List.mem_finRange j.succ, rfl⟩))
       (fun _ m => m) (hS_u rfl)) ?_
     have hfin_st : V1SOProof ((raw₁ ++ raw₂ ++ [binEqForm ZB₁ ZB₂ vj, binEqForm ZS₁ ZS₂ vj]).map .s0)
         [substNumSO x (.add (.var ys) .one) (.s0 rowsEq)] :=
@@ -2467,11 +2488,11 @@ private theorem v1_pv1Eval_u_lrn_br {k : Nat} (step0 step1 : PV1Func false (k + 
         obtain ⟨g, mg', rfl⟩ := List.mem_map.mp mg
         simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at mg'
         rcases mg' with (m1 | m2) | rfl | rfl
-        · (iterate 4 (apply List.Mem.tail)); exact List.mem_append_right _ (List.mem_cons_of_mem _
+        · (iterate 4 apply List.Mem.tail); exact List.mem_append_right _ (List.mem_cons_of_mem _
             (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_map_of_mem (f := SOForm.s0) m1))))
-        · (iterate 4 (apply List.Mem.tail)); exact List.mem_append_left _ (List.mem_map_of_mem (f := SOForm.s0) m2)
-        · exact List.Mem.tail _ (List.Mem.head _)
-        · exact List.Mem.head _) (fun _ m => m) hfin_st
+        · (iterate 4 apply List.Mem.tail); exact List.mem_append_left _ (List.mem_map_of_mem (f := SOForm.s0) m2)
+        · mem_here
+        · mem_here) (fun _ m => m) hfin_st
   · have hbot : V1SOProof ((raw₁ ++ raw₂ ++ [.eq (.var yL₁) (.var yL₂), binEqForm (in₁ 0) (in₂ 0) vj]).map .s0)
         [] := v1_s0_0 fun ρ σ hall => by
         obtain ⟨⟨_, _, _, _, hb1, _⟩, ⟨_, _, _, _, hb2, _⟩⟩ := extract12 hall
@@ -2481,19 +2502,7 @@ private theorem v1_pv1Eval_u_lrn_br {k : Nat} (step0 step1 : PV1Func false (k + 
         dsimp only [satSigmaB0] at hy; rw [decide_eq_true_eq] at hy
         dsimp only [NumTerm.eval, NumTerm.evalLen] at hy; rw [sat_binEqForm, decide_eq_true_eq] at hx0
         rw [hx0, show ρ yd₁ = ρ yd₂ by omega, hb2] at hb1; exact hne_b hb1.symm
-    exact .weaken (fun _ mg => by
-        obtain ⟨g, mg', rfl⟩ := List.mem_map.mp mg
-        simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at mg'
-        rcases mg' with (m1 | m2) | rfl | rfl
-        · exact List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
-            (List.mem_append_left _ (List.mem_map_of_mem (f := SOForm.s0) m1))))
-        · exact List.mem_append_left _ (List.mem_map_of_mem (f := SOForm.s0) m2)
-        · apply List.mem_append_right; (iterate 2 (apply List.Mem.tail)); apply List.mem_append_right
-          (iterate 5 (apply List.Mem.tail)); exact List.Mem.head _
-        · apply List.mem_append_right; (iterate 2 (apply List.Mem.tail)); apply List.mem_append_right
-          (iterate 5 (apply List.Mem.tail)); apply List.mem_append_right
-          exact List.mem_map.mpr ⟨0, List.mem_finRange 0, rfl⟩)
-      (fun _ m => False.elim (List.not_mem_nil m)) hbot
+    exact .weaken (fun _ => hw_base) (fun _ m => False.elim (List.not_mem_nil m)) hbot
 
 private theorem v1_pv1Eval_u_lrn_base {k : Nat} (base : PV1Func false k) (step0 step1 : PV1Func false (k + 2))
     (bound : PV1Func false (k + 1)) (in₁ in₂ : Fin (k + 1) → Nat)
@@ -2571,8 +2580,8 @@ private theorem v1_pv1Eval_u_lrn_base {k : Nat} (base : PV1Func false k) (step0 
     (fun j : Fin k => (hIn₂ j.succ).elim (fun h => Or.inl (lt_add8 h)) (fun h => Or.inr (add_le_of_sp hsp_base h)))
     (Or.inr (add_lt_of_sp hsp_base hZ0₂_sp))
   refine v1_cut1L (.s0 (binEqForm Z0₁ Z0₂ vj)) (.weaken (fun _ mg => by
-        rcases List.mem_cons.mp mg with rfl | m1; · (iterate 5 apply List.Mem.tail); exact List.Mem.head _
-        rcases List.mem_cons.mp m1 with rfl | m2; · (iterate 2 apply List.Mem.tail); exact List.Mem.head _
+        rcases List.mem_cons.mp mg with rfl | m1; · mem_here
+        rcases List.mem_cons.mp m1 with rfl | m2; · mem_here
         obtain ⟨j, _, rfl⟩ := List.mem_map.mp m2
         (iterate 7 apply List.Mem.tail); apply List.mem_append_right; dsimp only [Γeq]
         exact List.mem_map.mpr ⟨j.succ, List.mem_finRange j.succ, rfl⟩)
@@ -2591,12 +2600,7 @@ private theorem v1_pv1Eval_u_lrn_base {k : Nat} (base : PV1Func false k) (step0 
         eval_update_fresh x _ ρ σ tW₂ (by rw [htW₂_mv]; exact hx_pos)]; exact hr1.symm.trans (heq.trans hr2)
   exact .weaken (fun _ mg => by
       simp only [List.map, List.mem_cons, List.not_mem_nil, or_false] at mg
-      rcases mg with rfl | rfl | rfl | rfl | rfl
-      · exact List.Mem.head _
-      · exact List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))
-      · (iterate 5 apply List.Mem.tail); exact List.Mem.head _
-      · exact List.Mem.tail _ (List.Mem.head _)
-      · exact List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))
+      rcases mg with rfl | rfl | rfl | rfl | rfl <;> mem_here)
     (fun _ m => m) h0
 
 private theorem v1_pv1Eval_u_lrn_step {k : Nat} (base : PV1Func false k) (step0 step1 : PV1Func false (k + 2))
@@ -2786,6 +2790,40 @@ private theorem v1_pv1Eval_u_lrn_step {k : Nat} (base : PV1Func false k) (step0 
         (lrn_in_shift2 hsp_s hIn₁ hC1 hP1) (Or.inr (add_lt_of_sp hsp_s hS1))
         (lrn_in_shift2 hsp_s hIn₂ hC2 hP2) (Or.inr (add_lt_of_sp hsp_s hS2)))
 
+private theorem max3_lt {a b c d : Nat} (h : max a (max b c) < d) : a < d ∧ b < d ∧ c < d :=
+  ⟨Nat.lt_of_le_of_lt (Nat.le_max_left _ _) h, Nat.max_lt.mp (Nat.lt_of_le_of_lt (Nat.le_max_right _ _) h)⟩
+
+private theorem v1_pv1Eval_u_lrn_rowsEq_sem (tW₁ tW₂ : NumTerm) (yL₁ x vj' ZT₁ ZT₂ : Nat)
+    (htW₁_mv : tW₁.maxVar < vj') (htW₂_mv : tW₂.maxVar < vj') (hxv : x ≠ vj')
+    (ρ : Nat → Nat) (σ : Nat → List Bool) :
+    satSigmaB0 ρ σ (.or (.lt (.var yL₁) (.var x)) (.bAll vj' (.add tW₁ tW₂)
+      (.iff (.and (.lt (.var vj') tW₁) (.mem (.add (.mul (.var x) tW₁) (.var vj')) ZT₁))
+            (.and (.lt (.var vj') tW₂) (.mem (.add (.mul (.var x) tW₂) (.var vj')) ZT₂))))) = true ↔
+      (ρ yL₁ < ρ x ∨ binWordToNat (extractRow (σ ZT₁) (tW₁.eval ρ σ) (ρ x)) =
+        binWordToNat (extractRow (σ ZT₂) (tW₂.eval ρ σ) (ρ x))) := by
+  simp only [satSigmaB0, Bool.or_eq_true, List.all_eq_true, List.mem_range, satSigmaB0_iff,
+    beq_iff_eq, NumTerm.eval, NumTerm.evalLen, updateEnv_same, updateEnv_ne _ _ hxv]
+  refine or_congr decide_eq_true_iff ?_
+  have htb (W s j : Nat) (w : List Bool) :
+      (binWordToNat (extractRow w W s)).testBit j = (decide (j < W) && OracleCircuit.lookup w (s * W + j)) := by
+    rw [testBit_binWordToNat]; dsimp only [extractRow]; rw [lookup_tab]
+  have hf1 (j) : tW₁.evalLen (updateEnv ρ vj' j) (fun X => (σ X).length) =
+      tW₁.evalLen ρ (fun X => (σ X).length) := eval_update_fresh vj' j ρ σ tW₁ htW₁_mv
+  have hf2 (j) : tW₂.evalLen (updateEnv ρ vj' j) (fun X => (σ X).length) =
+      tW₂.evalLen ρ (fun X => (σ X).length) := eval_update_fresh vj' j ρ σ tW₂ htW₂_mv
+  constructor
+  · intro hall; refine Nat.eq_of_testBit_eq fun j => ?_
+    rw [htb, htb]
+    rcases Nat.lt_or_ge j (tW₁.eval ρ σ + tW₂.eval ρ σ) with hlt | hge
+    · have hj := Bool.eq_iff_iff.mp (hall j hlt); rw [hf1 j, hf2 j] at hj
+      exact Bool.eq_iff_iff.mpr hj
+    · dsimp only [NumTerm.eval] at hge
+      rw [decide_eq_false (by omega : ¬j < tW₁.evalLen ρ (fun X => (σ X).length)),
+        decide_eq_false (by omega : ¬j < tW₂.evalLen ρ (fun X => (σ X).length))]; rfl
+  · intro heq j _; have h := Bool.eq_iff_iff.mp (congrArg (fun n => n.testBit j) heq)
+    rw [htb, htb] at h; rw [hf1 j, hf2 j]
+    exact Bool.eq_iff_iff.mpr h
+
 /-- **Provable Uniqueness / Functionality of `pv1FuncEval` in `V¹`:**
 any two `pv1FuncEval f` graphs on bin-equal inputs (at arbitrary `(nBase, sBase)`) prove bin-equal
 outputs in `V1SOProof`. -/
@@ -2811,10 +2849,10 @@ theorem v1_pv1FuncEval_unique : ∀ {k : Nat} (f : PV1Func false k)
       dsimp only [pv1StrSpan] at hIn₁ ho₁ hIn₂ ho₂
       have hmg := Nat.le_max_left (pv1StrSpan g) (finMaxNat fun j => pv1StrSpan (hs j))
       refine v1_bindCompArgs_unique g hs hs in₁ in₂ out₁ out₂ nB₁ sB₁ nB₂ sB₂ vj _ hIn₁ ho₁ hIn₂ ho₂
-        (fun i Z₁ Z₂ hZ1 hZ2 => have hi_le := le_finMaxNat (fun j => pv1StrSpan (hs j)) i
+        (fun i Z₁ Z₂ hZ1 hZ2 =>
+          have hi_le := Nat.le_trans (le_finMaxNat (fun j => pv1StrSpan (hs j)) i) (Nat.le_max_right _ _)
           v1_pv1FuncEval_unique (hs i) in₁ in₂ Z₁ Z₂ nB₁ (sB₁ + m) nB₂ (sB₂ + m) vj hp1 hp2
-            (fun r => (hIn₁ r).elim (fun h => Or.inl (by omega)) (fun h => Or.inr (by omega))) hZ1
-            (fun r => (hIn₂ r).elim (fun h => Or.inl (by omega)) (fun h => Or.inr (by omega))) hZ2)
+            (strMap_shift hi_le hIn₁) hZ1 (strMap_shift hi_le hIn₂) hZ2)
         (fun mid₁ mid₂ hm1 hm2 => v1_pv1FuncEval_unique g mid₁ mid₂ out₁ out₂ nB₁ (sB₁ + m) nB₂ (sB₂ + m) vj hp1 hp2
           hm1 (ho₁.elim (fun h => Or.inl (by omega)) (fun h => Or.inr (by omega)))
           hm2 (ho₂.elim (fun h => Or.inl (by omega)) (fun h => Or.inr (by omega))))
@@ -2854,7 +2892,7 @@ theorem v1_pv1FuncEval_unique : ∀ {k : Nat} (f : PV1Func false k)
       refine v1_wSwapL (.andL (v1_wSwapL (.andL ?_)))
       refine v1_focusL (A := pv1FuncEval (.lrn base step0 step1 bound) in₂ out₂ nB₂ sB₂)
         (v1_bExL_any (max (nB₂ + 6) (max (maxNumVarSO eb₂) (maxNumVarSO stB₂))) fun yL₂ hyL₂ _ => ?_)
-          (by repeat (first | exact List.Mem.head _ | apply List.Mem.tail))
+          (by (iterate 6 (apply List.Mem.tail)); exact List.Mem.head _)
       dsimp only [substNumSO, NumTerm.substNum]; refine v1_wSwapL (.andL (v1_wSwapL ?_))
       refine v1_exStrL_any (max (sB₂ + span) (max (maxStrVarSO eb₂) (maxStrVarSO stB₂))) fun ZT₂ hZT₂ _ => ?_
       change V1SOProof (_ :: applyOps [.inr (sB₂, ZT₂), .inl (nB₂, .var yL₂)]
@@ -2877,28 +2915,13 @@ theorem v1_pv1FuncEval_unique : ∀ {k : Nat} (f : PV1Func false k)
       refine v1_cut1L (.s0 (.eq (.var yL₁) (.var yL₂)))
         (.weaken (fun _ mg => by
             rcases List.mem_cons.mp mg with rfl | m1
-            · (iterate 10 (apply List.Mem.tail)); exact List.Mem.head _
+            · mem_here
             · rcases List.mem_cons.mp m1 with rfl | m2
-              · (iterate 4 (apply List.Mem.tail)); exact List.Mem.head _
+              · mem_here
               · rcases List.mem_cons.mp m2 with rfl | m3
                 · (iterate 13 (apply List.Mem.tail)); exact List.mem_map.mpr ⟨0, List.mem_finRange 0, rfl⟩
                 · exact False.elim (List.not_mem_nil m3)) (fun _ m => m) hbl_eq) ?_
-      have h_b1 : nB₁ + 6 < yL₁ ∧ maxNumVarSO eb₁ < yL₁ ∧ maxNumVarSO stB₁ < yL₁ :=
-        ⟨Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hyL₁,
-         Nat.lt_of_le_of_lt (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _)) hyL₁,
-         Nat.lt_of_le_of_lt (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)) hyL₁⟩
-      have h_s1 : sB₁ + span < ZT₁ ∧ maxStrVarSO eb₁ < ZT₁ ∧ maxStrVarSO stB₁ < ZT₁ :=
-        ⟨Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hZT₁,
-         Nat.lt_of_le_of_lt (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _)) hZT₁,
-         Nat.lt_of_le_of_lt (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)) hZT₁⟩
-      have h_b2 : nB₂ + 6 < yL₂ ∧ maxNumVarSO eb₂ < yL₂ ∧ maxNumVarSO stB₂ < yL₂ :=
-        ⟨Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hyL₂,
-         Nat.lt_of_le_of_lt (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _)) hyL₂,
-         Nat.lt_of_le_of_lt (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)) hyL₂⟩
-      have h_s2 : sB₂ + span < ZT₂ ∧ maxStrVarSO eb₂ < ZT₂ ∧ maxStrVarSO stB₂ < ZT₂ :=
-        ⟨Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hZT₂,
-         Nat.lt_of_le_of_lt (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _)) hZT₂,
-         Nat.lt_of_le_of_lt (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)) hZT₂⟩
+      have h_b1 := max3_lt hyL₁; have h_s1 := max3_lt hZT₁; have h_b2 := max3_lt hyL₂; have h_s2 := max3_lt hZT₂
       clear hyL₁ hZT₁ hyL₂ hZT₂
       let Γcore : List SOForm :=
         [.s0 (.eq (.var yL₁) (.var yL₂)),
@@ -2908,14 +2931,15 @@ theorem v1_pv1FuncEval_unique : ∀ {k : Nat} (f : PV1Func false k)
            (.exStr (sB₂ + 1) tW₂ (.and (.s0 (lrnRowCopyForm (nB₂ + 3) (sB₂ + 1) sB₂ tW₂ .zero)) eb₂)),
          applyOps [.inr (sB₁, ZT₁), .inl (nB₁, .var yL₁)] stB₁,
          applyOps [.inr (sB₂, ZT₂), .inl (nB₂, .var yL₂)] stB₂] ++ Γeq
-      obtain ⟨x, hx_y1, hx_y2, hx_n1, hx_n2, hx_g, hx_out⟩ :
-          ∃ x, yL₁ < x ∧ yL₂ < x ∧ nB₁ + 6 < x ∧ nB₂ + 6 < x ∧ maxNumList Γcore < x ∧
-            maxNumVarSO (.s0 (binEqForm out₁ out₂ vj)) < x :=
-        ⟨max (max yL₁ yL₂) (max (nB₁ + 6) (max (nB₂ + 6) (max (maxNumList Γcore)
-          (maxNumVarSO (.s0 (binEqForm out₁ out₂ vj)))))) + 1,
-         by omega, by omega, by omega, by omega, by omega, by omega⟩
-      obtain ⟨vj', hvj'⟩ : ∃ vj', x < vj' := ⟨x + 1, by omega⟩
-      obtain ⟨ys, hys⟩ : ∃ ys, vj' < ys := ⟨vj' + 1, by omega⟩
+      let mx := max (max yL₁ yL₂) (max (nB₁ + 6) (max (nB₂ + 6) (max (maxNumList Γcore)
+        (maxNumVarSO (.s0 (binEqForm out₁ out₂ vj))))))
+      obtain ⟨x, hx⟩ : ∃ x, mx < x := ⟨mx + 1, Nat.lt_succ_self _⟩
+      obtain ⟨hx_y12, hx_n1, hx2⟩ := max3_lt hx
+      obtain ⟨hx_y1, hx_y2⟩ := Nat.max_lt.mp hx_y12
+      obtain ⟨hx_n2, hx_g, hx_out⟩ := max3_lt hx2
+      obtain ⟨vj', hvj'⟩ : ∃ vj', x < vj' := ⟨x + 1, Nat.lt_succ_self _⟩
+      obtain ⟨ys, hys⟩ : ∃ ys, vj' < ys := ⟨vj' + 1, Nat.lt_succ_self _⟩
+      have hxy' : x < ys := Nat.lt_trans hvj' hys
       let rowsEq : SigmaB0Form :=
         .or (.lt (.var yL₁) (.var x))
           (.bAll vj' (.add tW₁ tW₂)
@@ -2924,45 +2948,18 @@ theorem v1_pv1FuncEval_unique : ∀ {k : Nat} (f : PV1Func false k)
       have hrowsEq_sem : ∀ (ρ : Nat → Nat) (σ : Nat → List Bool),
           satSigmaB0 ρ σ rowsEq = true ↔
             (ρ yL₁ < ρ x ∨ binWordToNat (extractRow (σ ZT₁) (tW₁.eval ρ σ) (ρ x)) =
-              binWordToNat (extractRow (σ ZT₂) (tW₂.eval ρ σ) (ρ x))) := fun ρ σ => by
-        dsimp only [rowsEq]
-        simp only [satSigmaB0, Bool.or_eq_true, List.all_eq_true, List.mem_range, satSigmaB0_iff,
-          beq_iff_eq, NumTerm.eval, NumTerm.evalLen, updateEnv_same,
-          updateEnv_ne _ _ (show x ≠ vj' by omega)]
-        apply or_congr decide_eq_true_iff
-        have htb : ∀ (ZT W s j : Nat) (w : List Bool),
-            (binWordToNat (extractRow w W s)).testBit j =
-              (decide (j < W) && OracleCircuit.lookup w (s * W + j)) := fun _ W s j w => by
-          rw [testBit_binWordToNat]; dsimp only [extractRow]; rw [lookup_tab]
-        have hf1 (j) : NumTerm.evalLen (updateEnv ρ vj' j) (fun X => (σ X).length) tW₁ =
-            NumTerm.evalLen ρ (fun X => (σ X).length) tW₁ := eval_update_fresh vj' j ρ σ tW₁ (by rw [htW₁_mv]; omega)
-        have hf2 (j) : NumTerm.evalLen (updateEnv ρ vj' j) (fun X => (σ X).length) tW₂ =
-            NumTerm.evalLen ρ (fun X => (σ X).length) tW₂ := eval_update_fresh vj' j ρ σ tW₂ (by rw [htW₂_mv]; omega)
-        constructor
-        · intro hall; apply Nat.eq_of_testBit_eq; intro j
-          rw [htb 0 _ _ j _, htb 0 _ _ j _]
-          rcases Nat.lt_or_ge j (tW₁.eval ρ σ + tW₂.eval ρ σ) with hlt | hge
-          · have hj := Bool.eq_iff_iff.mp (hall j hlt); rw [hf1 j, hf2 j] at hj
-            exact Bool.eq_iff_iff.mpr (by simpa only [Bool.and_eq_true, decide_eq_true_eq] using hj)
-          · dsimp only [NumTerm.eval] at hge
-            rw [decide_eq_false (by omega : ¬j < NumTerm.evalLen ρ (fun X => (σ X).length) tW₁),
-              decide_eq_false (by omega : ¬j < NumTerm.evalLen ρ (fun X => (σ X).length) tW₂)]; rfl
-        · intro heq j _; have h := congrArg (fun n => n.testBit j) heq
-          rw [htb 0 _ _ j _, htb 0 _ _ j _] at h; rw [hf1 j, hf2 j]
-          exact Bool.eq_iff_iff.mpr (by simpa only [Bool.and_eq_true, decide_eq_true_eq] using Bool.eq_iff_iff.mp h)
+              binWordToNat (extractRow (σ ZT₂) (tW₂.eval ρ σ) (ρ x))) :=
+        v1_pv1Eval_u_lrn_rowsEq_sem tW₁ tW₂ yL₁ x vj' ZT₁ ZT₂
+          (by rw [htW₁_mv]; omega) (by rw [htW₂_mv]; omega) (by omega)
       have hbase : V1SOProof Γcore [substNumSO x .zero (.s0 rowsEq)] :=
         v1_pv1Eval_u_lrn_base base step0 step1 bound in₁ in₂ nB₁ sB₁ yL₁ ZT₁ nB₂ sB₂ yL₂ ZT₂ vj x rowsEq
           hp1 hp2 (by omega) h_s1.1 h_s2.1 h_b1.2.1 h_s1.2.1 h_b2.2.1 h_s2.2.1 hIn₁ hIn₂ hrowsEq_sem
           fun Z0₁ Z0₂ h11 h12 h21 h22 => v1_pv1FuncEval_unique base (fun j => in₁ j.succ) (fun j => in₂ j.succ)
             Z0₁ Z0₂ (nB₁ + 6) (sB₁ + 8) (nB₂ + 6) (sB₂ + 8) vj (by omega) (by omega) h11 h12 h21 h22
       have hys1 : maxNumVarSO (applyOps [.inr (sB₁, ZT₁), .inl (nB₁, .var yL₁)] stB₁) < ys :=
-        Nat.lt_trans (Nat.lt_of_le_of_lt (maxNumVarSO_le_maxNumList (List.mem_append_left _
-          (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))) hx_g)
-          (Nat.lt_trans hvj' hys)
+        Nat.lt_trans (Nat.lt_of_le_of_lt (maxNumVarSO_le_maxNumList (by mem_here)) hx_g) (Nat.lt_trans hvj' hys)
       have hys2 : maxNumVarSO (applyOps [.inr (sB₂, ZT₂), .inl (nB₂, .var yL₂)] stB₂) < ys :=
-        Nat.lt_trans (Nat.lt_of_le_of_lt (maxNumVarSO_le_maxNumList (List.mem_append_left _
-          (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))) hx_g)
-          (Nat.lt_trans hvj' hys)
+        Nat.lt_trans (Nat.lt_of_le_of_lt (maxNumVarSO_le_maxNumList (by mem_here)) hx_g) (Nat.lt_trans hvj' hys)
       have hstep : V1SOProof (substNumSO x (.var ys) (.s0 rowsEq) :: Γcore)
           [substNumSO x (.add (.var ys) .one) (.s0 rowsEq)] :=
         v1_pv1Eval_u_lrn_step base step0 step1 bound in₁ in₂ nB₁ sB₁ yL₁ ZT₁ nB₂ sB₂ yL₂ ZT₂ vj x ys rowsEq
@@ -2982,26 +2979,20 @@ theorem v1_pv1FuncEval_unique : ∀ {k : Nat} (f : PV1Func false k)
                 (nB₁ + 6) (sB₁ + 8) (nB₂ + 6) (sB₂ + 8) vj (Nat.succ_pos _) (Nat.succ_pos _) ha hb hc hd)
       have hmax_r : maxNumVarSO (.s0 rowsEq) < ys := by
         dsimp only [rowsEq, SigmaB0Form.iff, SigmaB0Form.imp, maxNumVarSO, SigmaB0Form.maxVar, NumTerm.maxVar]
-        rw [htW₁_mv, htW₂_mv]; omega
+        rw [htW₁_mv, htW₂_mv]
+        simp only [Nat.max_lt, Nat.lt_trans hx_y1 hxy', hxy', hys, Nat.zero_lt_of_lt hys, and_self]
       have hΓcore_lt : ∀ γ ∈ Γcore, maxNumVarSO γ < ys :=
-        fun _ m => Nat.lt_trans (Nat.lt_of_le_of_lt (maxNumVarSO_le_maxNumList m) hx_g) (Nat.lt_trans hvj' hys)
+        fun _ m => Nat.lt_trans (Nat.lt_of_le_of_lt (maxNumVarSO_le_maxNumList m) hx_g) hxy'
       have hind := V1SOProof.indSigma11b (Γ := Γcore) (Δ := []) x ys (.var yL₁) (.s0 rowsEq) rfl rfl
         ⟨hmax_r, hΓcore_lt, fun _ m => False.elim (List.not_mem_nil m)⟩ hbase hstep
       refine v1_cut1L (substNumSO x (.var yL₁) (.s0 rowsEq)) (.weaken (fun _ mg => by
             dsimp only [Γcore] at mg; simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at mg
-            rcases mg with (rfl | rfl | rfl | rfl | rfl) | mR
-            · exact List.Mem.head _
-            · (iterate 9 (apply List.Mem.tail)); exact List.Mem.head _
-            · (iterate 3 (apply List.Mem.tail)); exact List.Mem.head _
-            · (iterate 7 (apply List.Mem.tail)); exact List.Mem.head _
-            · exact List.Mem.tail _ (List.Mem.head _)
-            · (iterate 14 (apply List.Mem.tail)); exact mR) (fun _ m => m) hind) ?_
+            rcases mg with h | mR; · rcases h with rfl | rfl | rfl | rfl | rfl <;> mem_here
+            · mem_of mR) (fun _ m => m) hind) ?_
       refine v1_focusL (v1_lrn_rowFin_elim base step0 step1 bound in₁ out₁ nB₁ sB₁ yL₁ ZT₁ hp1
-        (Nat.lt_trans (by omega) h_b1.1) h_s1.1 hIn₁ ho₁ fun ZR₁ => ?_)
-        (by (iterate 9 (apply List.Mem.tail)); exact List.Mem.head _)
+        (Nat.lt_trans (by omega) h_b1.1) h_s1.1 hIn₁ ho₁ fun ZR₁ => ?_) (by mem_here)
       refine v1_focusL (v1_lrn_rowFin_elim base step0 step1 bound in₂ out₂ nB₂ sB₂ yL₂ ZT₂ hp2
-        (Nat.lt_trans (by omega) h_b2.1) h_s2.1 hIn₂ ho₂ fun ZR₂ => ?_)
-        (by (iterate 6 (apply List.Mem.tail)); exact List.Mem.head _)
+        (Nat.lt_trans (by omega) h_b2.1) h_s2.1 hIn₂ ho₂ fun ZR₂ => ?_) (by mem_here)
       have hfin := v1_s0_1 (Γ := [rowsEq.substNum x (.var yL₁), .eq (.var yL₁) (.var yL₂),
           .eq (.len ZR₁) tW₁, lrnRowCopyForm (nB₁ + 3) ZR₁ ZT₁ tW₁ (.var yL₁), binEqForm out₁ ZR₁ (nB₁ + 4),
           .eq (.len ZR₂) tW₂, lrnRowCopyForm (nB₂ + 3) ZR₂ ZT₂ tW₂ (.var yL₂), binEqForm out₂ ZR₂ (nB₂ + 4)])
@@ -3015,14 +3006,13 @@ theorem v1_pv1FuncEval_unique : ∀ {k : Nat} (f : PV1Func false k)
             eval_update_fresh x _ ρ σ tW₂ (by rw [htW₂_mv]; omega)] at hr
           have hr' := hr.elim (fun h => absurd h (Nat.lt_irrefl _)) id
           have he1 := binWordToNat_eq_extractRow_of_rowCopy rfl hl1 (by rw [htW₁_mv]; omega)
-            (by simp [hasNumVarTerm]; omega) hc1
+            (by dsimp only [hasNumVarTerm]; exact decide_eq_false (by omega)) hc1
           have he2 := binWordToNat_eq_extractRow_of_rowCopy rfl hl2 (by rw [htW₂_mv]; omega)
-            (by simp [hasNumVarTerm]; omega) hc2
+            (by dsimp only [hasNumVarTerm]; exact decide_eq_false (by omega)) hc2
           dsimp only [NumTerm.eval, NumTerm.evalLen] at hy he1 he2; rw [hb1, hb2, he1, he2, ← hy]; exact hr'
       exact .weaken (fun _ mg => by
           simp only [List.map, List.mem_cons, List.not_mem_nil, or_false] at mg
-          rcases mg with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-            repeat (first | exact List.Mem.head _ | apply List.Mem.tail)) (fun _ m => m) hfin
+          rcases mg with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> mem_here) (fun _ m => m) hfin
   | _, .oracleF hb, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _
   | _, .oracleG hb, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ => by cases hb
 

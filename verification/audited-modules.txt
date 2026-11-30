@@ -84,6 +84,7 @@ PNP.BSWWidthSizeAndExpanderRes
 PNP.BellantoniCookFPCharacterization
 PNP.BellantoniCookSafeRecCore
 PNP.BerkholzResolutionWidthHardness
+PNP.BerkowitzNC2DeterminantCore
 PNP.BinaryAssignmentEnumeration
 PNP.BinaryBlock
 PNP.BinaryBooleanize
@@ -363,6 +364,11 @@ PNP.GrandBarrierSynthesis
 PNP.HAClassicalEmbedding
 PNP.HANegativeTranslation
 PNP.HFSWordTable
+PNP.HardMatrixIdentitiesER
+PNP.HardMatrixIdentitiesERCore
+PNP.HardMatrixIdentitiesF2IPS
+PNP.HardMatrixIdentitiesIPS
+PNP.HardMatrixIdentitiesIPSAndLA
 PNP.HardnessVsRandomnessNW
 PNP.HerbrandAndCutFreeLKCore
 PNP.HeytingFPBinaryBridge
@@ -435,11 +441,13 @@ PNP.LightLinearLogicSoundBridge
 PNP.LightLinearLogicSoundStep
 PNP.LightLinearLogicStrat
 PNP.LightLinearLogicTokens
+PNP.LinearAlgebraProofSystemCore
 PNP.LocalCorrectness
 PNP.LongDistanceQResCore
 PNP.LovaszSchrijverPSDCore
 PNP.MachineAlgebrizationBarrier
 PNP.MachineAlgebrizationCore
+PNP.MatrixProofComplexityAtlas
 PNP.MinskyPartrec
 PNP.ModularBoundedArithCore
 PNP.ModularBoundedArithSeparations

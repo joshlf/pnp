@@ -1,30 +1,17 @@
-ℹ [4026/4075] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [4030/4083] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2746:8: Try this:
   [apply] rwa [sbUpd_val_ne _ _ (by decide)]
-✔ [4050/4075] Built PNP.RamseyResolutionAndFregeBounds (12s)
-✔ [4051/4075] Built PNP.RamseyProofComplexityAtlas (3.8s)
-✔ [4052/4075] Built PNP.RSUVS12ToV1Compiler (22s)
-✔ [4053/4075] Built PNP.RSUVS12BasicAxToV1 (8.0s)
-✔ [4054/4075] Built PNP.VNC1ToFregeBFV (37s)
-✔ [4055/4075] Built PNP.VTC0ToTC0FregeTranslation (45s)
-✔ [4056/4075] Built PNP.RSUVS12ProofToV1 (23s)
-✔ [4057/4075] Built PNP.RSUVCrossSortTransfers (6.5s)
-✔ [4058/4075] Built PNP.VNC1ToFregeV0 (38s)
-✔ [4059/4075] Built PNP.VTC0PKTBitVecCore (31s)
-✔ [4060/4075] Built PNP.VNC1ToFregeV0Ext (18s)
-✔ [4061/4075] Built PNP.VTC0PKTReflection (18s)
-✔ [4062/4075] Built PNP.VTC0PKTReflectionAdequacy (8.9s)
-✔ [4063/4075] Built PNP.VNC1ToFregeTranslation (44s)
-✔ [4064/4075] Built PNP.VTC0PKTReflectionProof (52s)
-✔ [4065/4075] Built PNP.VTC0PKTStepSoundness (50s)
-✔ [4066/4075] Built PNP.VTC0PKTReflectionFinal (46s)
-✔ [4067/4075] Built PNP.VNC1FregeReflectionCore (9.1s)
-✔ [4068/4075] Built PNP.VNC1FregeReflection (15s)
-✔ [4069/4075] Built PNP.VTC0PKTReflectionTheorem (64s)
-✔ [4070/4075] Built PNP.VNC1FregeReflectionProof (60s)
-✔ [4071/4075] Built PNP.VNC1FregeReflectionTheorem (47s)
-✔ [4072/4075] Built PNP.VTC0AndVNC1FregeReflection (10s)
-✔ [4073/4075] Built PNP (4.9s)
-ℹ [4074/4075] Built PNP.AxiomAudit (188s)
-info: PNP/AxiomAudit.lean:837:0: AXIOM_AUDIT_OK declarations=325858 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (4075 jobs).
+✔ [4071/4083] Built PNP.RSUVPV1FuncGraphV1 (10s)
+✔ [4072/4083] Built PNP.RSUVPV1LrnExistenceCore (20s)
+✔ [4073/4083] Built PNP.RSUVPV1ExistenceV1 (20s)
+✔ [4074/4083] Built PNP.RSUVLevel1Biinterpret (20s)
+✔ [4075/4083] Built PNP.RSUVLevel1Compiler (18s)
+✔ [4076/4083] Built PNP.RSUVLevel1S12Compiler (12s)
+✔ [4077/4083] Built PNP.RSUVS12ToV1Compiler (19s)
+✔ [4078/4083] Built PNP.RSUVS12BasicAxToV1 (7.9s)
+✔ [4079/4083] Built PNP.RSUVS12ProofToV1 (20s)
+✔ [4080/4083] Built PNP.RSUVCrossSortTransfers (6.3s)
+✔ [4081/4083] Built PNP (4.4s)
+ℹ [4082/4083] Built PNP.AxiomAudit (201s)
+info: PNP/AxiomAudit.lean:845:0: AXIOM_AUDIT_OK declarations=332558 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (4083 jobs).
