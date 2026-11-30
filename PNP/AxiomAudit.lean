@@ -249,6 +249,7 @@ import PNP.CoNPQuestionsAndKPT
 import PNP.CodedClockedFamily
 import PNP.CodedTableMachine
 import PNP.ColoredPLSAndT22Core
+import PNP.CommunicationLiftingGrandAtlas
 import PNP.ComprehensionReduction
 import PNP.ComputablePeanoProof
 import PNP.ComputableTableCompiler
@@ -337,6 +338,7 @@ import PNP.FregeTreeAndDepthCore
 import PNP.FregeTreeAndLogDepthEquiv
 import PNP.FreshBlock
 import PNP.FunctionalLowerBoundMethodIPS
+import PNP.GGKSResolutionLifting
 import PNP.GKMPDagLiftingAndRRefLB
 import PNP.GalesiKolodziejczykThapenPCRSpace
 import PNP.GalesiPudlakThapenCPSpace
@@ -423,6 +425,7 @@ import PNP.ModularFregeSeparations
 import PNP.ModularFregeTranslation
 import PNP.ModularFregeXorFlatCore
 import PNP.MonotoneAlgebraicCore
+import PNP.MonotoneCircuitFromResolutionLB
 import PNP.MonotoneKWAndRazborovBarrier
 import PNP.MonotoneNCHierarchyCore
 import PNP.MonotoneNCHierarchySeparations
@@ -581,6 +584,7 @@ import PNP.RazborovPCPHPLowerBound
 import PNP.RazborovUnprovabilityBarrier
 import PNP.RazborovUnprovabilityCore
 import PNP.ReadingTranslation
+import PNP.RectangleDAGCore
 import PNP.RegisterMachineBlock
 import PNP.RegularResAndROBP
 import PNP.RegularVsDAGResolution

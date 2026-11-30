@@ -248,6 +248,7 @@ PNP.CoNPQuestionsAndKPT
 PNP.CodedClockedFamily
 PNP.CodedTableMachine
 PNP.ColoredPLSAndT22Core
+PNP.CommunicationLiftingGrandAtlas
 PNP.ComprehensionReduction
 PNP.ComputablePeanoProof
 PNP.ComputableTableCompiler
@@ -336,6 +337,7 @@ PNP.FregeTreeAndDepthCore
 PNP.FregeTreeAndLogDepthEquiv
 PNP.FreshBlock
 PNP.FunctionalLowerBoundMethodIPS
+PNP.GGKSResolutionLifting
 PNP.GKMPDagLiftingAndRRefLB
 PNP.GalesiKolodziejczykThapenPCRSpace
 PNP.GalesiPudlakThapenCPSpace
@@ -422,6 +424,7 @@ PNP.ModularFregeSeparations
 PNP.ModularFregeTranslation
 PNP.ModularFregeXorFlatCore
 PNP.MonotoneAlgebraicCore
+PNP.MonotoneCircuitFromResolutionLB
 PNP.MonotoneKWAndRazborovBarrier
 PNP.MonotoneNCHierarchyCore
 PNP.MonotoneNCHierarchySeparations
@@ -580,6 +583,7 @@ PNP.RazborovPCPHPLowerBound
 PNP.RazborovUnprovabilityBarrier
 PNP.RazborovUnprovabilityCore
 PNP.ReadingTranslation
+PNP.RectangleDAGCore
 PNP.RegisterMachineBlock
 PNP.RegularResAndROBP
 PNP.RegularVsDAGResolution

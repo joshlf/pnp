@@ -1,5 +1,14 @@
-✔ [3703/3706] Built PNP.MultilinearCircuitVsFormulaAtlas (14s)
-✔ [3704/3706] Built PNP (3.9s)
-ℹ [3705/3706] Built PNP.AxiomAudit (171s)
-info: PNP/AxiomAudit.lean:741:0: AXIOM_AUDIT_OK declarations=286737 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (3706 jobs).
+✔ [3698/3710] Built PNP.ABSRWAC02UpperBounds (10s)
+✔ [3699/3710] Built PNP.ABSRWGeneratorLowerBounds (11s)
+✔ [3700/3710] Built PNP.AtseriasHakoniemiSizeDegree (14s)
+✔ [3701/3710] Built PNP.GKMPDagLiftingAndRRefLB (19s)
+✔ [3702/3710] Built PNP.ExpanderSoSLowerBounds (6.8s)
+✔ [3703/3710] Built PNP.MonotoneCircuitFromResolutionLB (6.1s)
+✔ [3704/3710] Built PNP.CommunicationLiftingGrandAtlas (7.6s)
+✔ [3705/3710] Built PNP.SoSAndSheraliAdamsAtlas (11s)
+✔ [3706/3710] Built PNP.CuttingPlanesAutomatabilityHardness (19s)
+✔ [3707/3710] Built PNP.AlgebraicVsSemiAlgebraicSpaceAtlas (49s)
+✔ [3708/3710] Built PNP (4.8s)
+ℹ [3709/3710] Built PNP.AxiomAudit (161s)
+info: PNP/AxiomAudit.lean:745:0: AXIOM_AUDIT_OK declarations=287344 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (3710 jobs).

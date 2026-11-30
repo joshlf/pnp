@@ -189,6 +189,37 @@ private theorem ac02_imp_size {n : Nat} (φ ψ : AC02Formula n) :
   dsimp only [AC02Formula.imp, AC02Formula.size, AC02Formula.size.sumSize]
   omega
 
+private theorem imp_d {n : Nat} {φ ψ : AC02Formula n} {a b : Nat}
+    (ha : φ.depth ≤ a) (hb : ψ.depth ≤ b) : (φ.imp ψ).depth ≤ 1 + max a b := by
+  rw [ac02_imp_depth]
+  exact Nat.add_le_add_left (Nat.max_le.mpr ⟨Nat.le_trans ha (Nat.le_max_left a b),
+    Nat.le_trans hb (Nat.le_max_right a b)⟩) 1
+
+private theorem imp_s {n : Nat} {φ ψ : AC02Formula n} {a b : Nat}
+    (ha : φ.size ≤ a) (hb : ψ.size ≤ b) : (φ.imp ψ).size ≤ a + b + 2 := by
+  rw [ac02_imp_size]; omega
+
+private theorem all2 {α : Type} {P : α → Prop} {a b : α} (ha : P a) (hb : P b) :
+    ∀ x ∈ [a, b], P x := fun _ h =>
+  match List.mem_cons.mp h with | .inl h => h ▸ ha | .inr h => List.mem_singleton.mp h ▸ hb
+
+private theorem all3 {α : Type} {P : α → Prop} {a b c : α} (ha : P a) (hb : P b) (hc : P c) :
+    ∀ x ∈ [a, b, c], P x := fun _ h =>
+  match List.mem_cons.mp h with | .inl h => h ▸ ha | .inr h => all2 hb hc _ h
+
+private theorem all4 {α : Type} {P : α → Prop} {a b c d : α}
+    (ha : P a) (hb : P b) (hc : P c) (hd : P d) :
+    ∀ x ∈ [a, b, c, d], P x := fun _ h =>
+  match List.mem_cons.mp h with | .inl h => h ▸ ha | .inr h => all3 hb hc hd _ h
+
+private theorem mh {α : Type} {a : α} {xs : List α} : a ∈ a :: xs := List.mem_cons_self
+private theorem mt {α : Type} {a b : α} {xs : List α} (h : a ∈ xs) : a ∈ b :: xs :=
+  List.mem_cons_of_mem b h
+
+private theorem add_le_chain {a b c d e : Nat} (h1 : b ≤ a + d) (h2 : c ≤ b + e) :
+    c ≤ a + (d + e) := by
+  rw [← Nat.add_assoc]; exact Nat.le_trans h2 (Nat.add_le_add_right h1 e)
+
 private theorem ac02_xorEq_depth {n : Nat} (fs : List (AC02Formula n)) (rhs : Bool)
     (h : ∀ f ∈ fs, f.depth = 0) : (xorEqFormula fs rhs).depth ≤ 1 := by
   have hm : ∀ l : List (AC02Formula n), (∀ f ∈ l, f.depth = 0) →
@@ -232,122 +263,135 @@ private theorem ex_append_trans {α : Type} {a b c : List α}
   obtain ⟨e2, rfl⟩ := h2
   exact ⟨e1 ++ e2, List.append_assoc a e1 e2⟩
 
-private def ac02Push {n : Nat} {cnf : CNF n} {maxSz : Nat} (b : AC02Builder cnf 6 maxSz)
+private theorem ac02Push {n : Nat} {cnf : CNF n} {maxSz : Nat} (b : AC02Builder cnf 6 maxSz)
     (s : AC02Step n) (hv : s.isValid cnf (ac02Run [] b.steps) = true)
     (hd : (s.formula (ac02Run [] b.steps)).depth ≤ 6)
     (hs : (s.formula (ac02Run [] b.steps)).size ≤ maxSz) :
-    { p : AC02Builder cnf 6 maxSz × Nat //
-      (∃ extra, p.1.steps = b.steps ++ extra) ∧
-      getF (ac02Run [] p.1.steps) p.2 = some (s.formula (ac02Run [] b.steps)) ∧
-      p.1.steps.length = b.steps.length + 1 } :=
+    ∃ (b' : AC02Builder cnf 6 maxSz) (i' : Nat),
+      (∃ extra, b'.steps = b.steps ++ extra) ∧
+      getF (ac02Run [] b'.steps) i' = some (s.formula (ac02Run [] b.steps)) ∧
+      b'.steps.length = b.steps.length + 1 :=
   let p := b.push s hv hd hs
-  ⟨p, ⟨[s], rfl⟩, ac02Run_push_get_lb b.steps s, by simp [p, AC02Builder.push]⟩
+  ⟨p.1, p.2, ⟨[s], rfl⟩, ac02Run_push_get_lb b.steps s, by simp [p, AC02Builder.push]⟩
 
-private def ac02EmitHyp {n : Nat} {cnf : CNF n} {maxSz : Nat} (b : AC02Builder cnf 6 maxSz)
+private theorem ac02EmitHyp {n : Nat} {cnf : CNF n} {maxSz : Nat} (b : AC02Builder cnf 6 maxSz)
     (c : Clause n) (hc : c ∈ cnf) (hs : (clauseToAC02 c).size ≤ maxSz) :
-    { p : AC02Builder cnf 6 maxSz × Nat //
-      (∃ extra, p.1.steps = b.steps ++ extra) ∧
-      getF (ac02Run [] p.1.steps) p.2 = some (clauseToAC02 c) ∧
-      p.1.steps.length = b.steps.length + 1 } :=
+    ∃ (b' : AC02Builder cnf 6 maxSz) (i' : Nat),
+      (∃ extra, b'.steps = b.steps ++ extra) ∧
+      getF (ac02Run [] b'.steps) i' = some (clauseToAC02 c) ∧
+      b'.steps.length = b.steps.length + 1 :=
   ac02Push b (.hyp c) (by dsimp only [AC02Step.isValid]; exact decide_eq_true hc)
     (by dsimp only [AC02Step.formula]; rw [clauseToAC02_depth]; omega) hs
 
-private def ac02EmitMP {n : Nat} {cnf : CNF n} {maxSz : Nat} (b : AC02Builder cnf 6 maxSz)
+private theorem ac02EmitMP {n : Nat} {cnf : CNF n} {maxSz : Nat} (b : AC02Builder cnf 6 maxSz)
     (i j : Nat) (φ ψ : AC02Formula n)
     (hi : getF (ac02Run [] b.steps) i = some φ) (hj : getF (ac02Run [] b.steps) j = some (φ.imp ψ))
     (hd : ψ.depth ≤ 6) (hs : ψ.size ≤ maxSz) :
-    { p : AC02Builder cnf 6 maxSz × Nat //
-      (∃ extra, p.1.steps = b.steps ++ extra) ∧
-      getF (ac02Run [] p.1.steps) p.2 = some ψ ∧
-      p.1.steps.length = b.steps.length + 1 } := by
+    ∃ (b' : AC02Builder cnf 6 maxSz) (i' : Nat),
+      (∃ extra, b'.steps = b.steps ++ extra) ∧
+      getF (ac02Run [] b'.steps) i' = some ψ ∧
+      b'.steps.length = b.steps.length + 1 := by
   have hv : (AC02Step.mp i j).isValid cnf (ac02Run [] b.steps) = true := by
     dsimp only [AC02Step.isValid, AC02Formula.imp, getF] at hi hj ⊢
     rw [hi, hj]; exact decide_eq_true rfl
   have hf : (AC02Step.mp i j).formula (ac02Run [] b.steps) = ψ := by
     dsimp only [AC02Step.formula, AC02Formula.imp, getF] at hj ⊢
     rw [hj]
-  rcases ac02Push b (.mp i j) hv (hf ▸ hd) (hf ▸ hs) with ⟨⟨b1, i1⟩, h1⟩
-  exact ⟨(b1, i1), h1.1, hf ▸ h1.2.1, h1.2.2⟩
+  obtain ⟨b1, i1, h1⟩ := ac02Push b (.mp i j) hv (hf ▸ hd) (hf ▸ hs)
+  exact ⟨b1, i1, h1.1, hf ▸ h1.2.1, h1.2.2⟩
 
-private def ac02EmitChainImp {n : Nat} {cnf : CNF n} {maxSz : Nat} (b : AC02Builder cnf 6 maxSz)
+private theorem ac02EmitChainImp {n : Nat} {cnf : CNF n} {maxSz : Nat} (b : AC02Builder cnf 6 maxSz)
     (α β γ : AC02Formula n) (iAB iBC : Nat)
     (hAB : getF (ac02Run [] b.steps) iAB = some (α.imp β))
     (hBC : getF (ac02Run [] b.steps) iBC = some (β.imp γ))
     (hα : α.depth ≤ 1) (hβ : β.depth ≤ 3) (hγ : γ.depth ≤ 3)
     (hsz : 3 * α.size + 2 * β.size + 2 * γ.size + 24 ≤ maxSz) :
-    { p : AC02Builder cnf 6 maxSz × Nat //
-      (∃ extra, p.1.steps = b.steps ++ extra) ∧
-      getF (ac02Run [] p.1.steps) p.2 = some (α.imp γ) ∧
-      p.1.steps.length = b.steps.length + 5 } := by
-  rcases ac02Push b (.axK (β.imp γ) α) rfl
-    (by simp only [AC02Step.formula, ac02_imp_depth]; omega)
-    (by simp only [AC02Step.formula, ac02_imp_size]; omega) with ⟨⟨b1, i1⟩, h1⟩
-  rcases ac02EmitMP b1 iBC i1 (β.imp γ) (α.imp (β.imp γ))
+    ∃ (b' : AC02Builder cnf 6 maxSz) (i' : Nat),
+      (∃ extra, b'.steps = b.steps ++ extra) ∧
+      getF (ac02Run [] b'.steps) i' = some (α.imp γ) ∧
+      b'.steps.length = b.steps.length + 5 := by
+  have hdBC : (β.imp γ).depth ≤ 4 := imp_d hβ hγ
+  have hsBC : (β.imp γ).size ≤ β.size + γ.size + 2 := imp_s (Nat.le_refl _) (Nat.le_refl _)
+  have hdAB : (α.imp β).depth ≤ 4 := imp_d hα hβ
+  have hsAB : (α.imp β).size ≤ α.size + β.size + 2 := imp_s (Nat.le_refl _) (Nat.le_refl _)
+  have hdAC : (α.imp γ).depth ≤ 4 := imp_d hα hγ
+  have hsAC : (α.imp γ).size ≤ α.size + γ.size + 2 := imp_s (Nat.le_refl _) (Nat.le_refl _)
+  have hdA_BC : (α.imp (β.imp γ)).depth ≤ 5 := imp_d hα hdBC
+  have hsA_BC : (α.imp (β.imp γ)).size ≤ α.size + (β.size + γ.size + 2) + 2 :=
+    imp_s (Nat.le_refl _) hsBC
+  have hd_rr : ((α.imp β).imp (α.imp γ)).depth ≤ 5 := imp_d hdAB hdAC
+  have hs_rr : ((α.imp β).imp (α.imp γ)).size ≤ (α.size + β.size + 2) + (α.size + γ.size + 2) + 2 :=
+    imp_s hsAB hsAC
+  obtain ⟨b1, i1, h1⟩ := ac02Push b (.axK (β.imp γ) α) rfl
+    (Nat.le_trans (imp_d hdBC hdA_BC) (by omega))
+    (Nat.le_trans (imp_s hsBC hsA_BC) (by omega))
+  obtain ⟨b2, i2, h2⟩ := ac02EmitMP b1 iBC i1 (β.imp γ) (α.imp (β.imp γ))
     (ac02Run_mono_of_ex h1.1 hBC) h1.2.1
-    (by simp only [ac02_imp_depth]; omega) (by simp only [ac02_imp_size]; omega) with ⟨⟨b2, i2⟩, h2⟩
-  rcases ac02Push b2 (.axS α β γ) rfl
-    (by simp only [AC02Step.formula, ac02_imp_depth]; omega)
-    (by simp only [AC02Step.formula, ac02_imp_size]; omega) with ⟨⟨b3, i3⟩, h3⟩
-  rcases ac02EmitMP b3 i2 i3 (α.imp (β.imp γ)) ((α.imp β).imp (α.imp γ))
+    (Nat.le_trans hdA_BC (by omega)) (Nat.le_trans hsA_BC (by omega))
+  obtain ⟨b3, i3, h3⟩ := ac02Push b2 (.axS α β γ) rfl
+    (Nat.le_trans (imp_d hdA_BC hd_rr) (by omega))
+    (Nat.le_trans (imp_s hsA_BC hs_rr) (by omega))
+  obtain ⟨b4, i4, h4⟩ := ac02EmitMP b3 i2 i3 (α.imp (β.imp γ)) ((α.imp β).imp (α.imp γ))
     (ac02Run_mono_of_ex h3.1 h2.2.1) h3.2.1
-    (by simp only [ac02_imp_depth]; omega) (by simp only [ac02_imp_size]; omega) with ⟨⟨b4, i4⟩, h4⟩
+    (Nat.le_trans hd_rr (by omega)) (Nat.le_trans hs_rr (by omega))
   have hex4 : ∃ e, b4.steps = b.steps ++ e :=
     ex_append_trans h1.1 (ex_append_trans h2.1 (ex_append_trans h3.1 h4.1))
-  rcases ac02EmitMP b4 iAB i4 (α.imp β) (α.imp γ)
+  obtain ⟨b5, i5, h5⟩ := ac02EmitMP b4 iAB i4 (α.imp β) (α.imp γ)
     (ac02Run_mono_of_ex hex4 hAB) h4.2.1
-    (by simp only [ac02_imp_depth]; omega) (by simp only [ac02_imp_size]; omega) with ⟨⟨b5, i5⟩, h5⟩
-  exact ⟨(b5, i5), ex_append_trans hex4 h5.1, h5.2.1, by
-    have h1l : b1.steps.length = b.steps.length + 1 := h1.2.2
-    have h2l : b2.steps.length = b1.steps.length + 1 := h2.2.2
-    have h3l : b3.steps.length = b2.steps.length + 1 := h3.2.2
-    have h4l : b4.steps.length = b3.steps.length + 1 := h4.2.2
-    have h5l : b5.steps.length = b4.steps.length + 1 := h5.2.2
-    dsimp only; omega⟩
+    (Nat.le_trans hdAC (by omega)) (Nat.le_trans hsAC (by omega))
+  exact ⟨b5, i5, ex_append_trans hex4 h5.1, h5.2.1, by
+    rw [h5.2.2, h4.2.2, h3.2.2, h2.2.2, h1.2.2]⟩
 
-private def ac02EmitId {n : Nat} {cnf : CNF n} {maxSz : Nat} (b : AC02Builder cnf 6 maxSz)
+private theorem ac02EmitId {n : Nat} {cnf : CNF n} {maxSz : Nat} (b : AC02Builder cnf 6 maxSz)
     (φ : AC02Formula n) (hφ_d : φ.depth ≤ 2) (hφ_s : 9 * φ.size + 30 ≤ maxSz) :
-    { p : AC02Builder cnf 6 maxSz × Nat //
-      (∃ extra, p.1.steps = b.steps ++ extra) ∧
-      getF (ac02Run [] p.1.steps) p.2 = some (φ.imp φ) ∧
-      p.1.steps.length = b.steps.length + 5 } := by
-  rcases ac02Push b (.axK φ (φ.imp φ)) rfl
-    (by simp only [AC02Step.formula, ac02_imp_depth]; omega)
-    (by simp only [AC02Step.formula, ac02_imp_size]; omega) with ⟨⟨b1, i1⟩, h1⟩
-  rcases ac02Push b1 (.axK φ φ) rfl
-    (by simp only [AC02Step.formula, ac02_imp_depth]; omega)
-    (by simp only [AC02Step.formula, ac02_imp_size]; omega) with ⟨⟨b2, i2⟩, h2⟩
-  rcases ac02Push b2 (.axS φ (φ.imp φ) φ) rfl
-    (by simp only [AC02Step.formula, ac02_imp_depth]; omega)
-    (by simp only [AC02Step.formula, ac02_imp_size]; omega) with ⟨⟨b3, i3⟩, h3⟩
-  rcases ac02EmitMP b3 i1 i3 _ ((φ.imp (φ.imp φ)).imp (φ.imp φ))
+    ∃ (b' : AC02Builder cnf 6 maxSz) (i' : Nat),
+      (∃ extra, b'.steps = b.steps ++ extra) ∧
+      getF (ac02Run [] b'.steps) i' = some (φ.imp φ) ∧
+      b'.steps.length = b.steps.length + 5 := by
+  have hd1 : (φ.imp φ).depth ≤ 3 := imp_d hφ_d hφ_d
+  have hs1 : (φ.imp φ).size ≤ 2 * φ.size + 2 := by rw [ac02_imp_size]; omega
+  have hd2 : ((φ.imp φ).imp φ).depth ≤ 4 := imp_d hd1 hφ_d
+  have hs2 : ((φ.imp φ).imp φ).size ≤ 3 * φ.size + 4 :=
+    Nat.le_trans (imp_s hs1 (Nat.le_refl _)) (by omega)
+  have hd2r : (φ.imp (φ.imp φ)).depth ≤ 4 := imp_d hφ_d hd1
+  have hs2r : (φ.imp (φ.imp φ)).size ≤ 3 * φ.size + 4 :=
+    Nat.le_trans (imp_s (Nat.le_refl _) hs1) (by omega)
+  have hd_rr : ((φ.imp (φ.imp φ)).imp (φ.imp φ)).depth ≤ 5 := imp_d hd2r hd1
+  have hs_rr : ((φ.imp (φ.imp φ)).imp (φ.imp φ)).size ≤ 5 * φ.size + 8 :=
+    Nat.le_trans (imp_s hs2r hs1) (by omega)
+  obtain ⟨b1, i1, h1⟩ := ac02Push b (.axK φ (φ.imp φ)) rfl
+    (by dsimp only [AC02Step.formula]; exact Nat.le_trans (imp_d hφ_d hd2) (by omega))
+    (by dsimp only [AC02Step.formula]; exact Nat.le_trans (imp_s (Nat.le_refl _) hs2) (by omega))
+  obtain ⟨b2, i2, h2⟩ := ac02Push b1 (.axK φ φ) rfl
+    (by dsimp only [AC02Step.formula]; exact Nat.le_trans (imp_d hφ_d hd1) (by omega))
+    (by dsimp only [AC02Step.formula]; exact Nat.le_trans (imp_s (Nat.le_refl _) hs1) (by omega))
+  obtain ⟨b3, i3, h3⟩ := ac02Push b2 (.axS φ (φ.imp φ) φ) rfl
+    (by dsimp only [AC02Step.formula]; exact Nat.le_trans (imp_d (imp_d hφ_d hd2) hd_rr) (by omega))
+    (by dsimp only [AC02Step.formula]; exact Nat.le_trans (imp_s (imp_s (Nat.le_refl _) hs2) hs_rr) (by omega))
+  obtain ⟨b4, i4, h4⟩ := ac02EmitMP b3 i1 i3 _ ((φ.imp (φ.imp φ)).imp (φ.imp φ))
     (ac02Run_mono_of_ex (ex_append_trans h2.1 h3.1) h1.2.1) h3.2.1
-    (by simp only [ac02_imp_depth]; omega) (by simp only [ac02_imp_size]; omega) with ⟨⟨b4, i4⟩, h4⟩
-  rcases ac02EmitMP b4 i2 i4 _ (φ.imp φ)
+    (Nat.le_trans hd_rr (by omega)) (Nat.le_trans hs_rr (by omega))
+  obtain ⟨b5, i5, h5⟩ := ac02EmitMP b4 i2 i4 _ (φ.imp φ)
     (ac02Run_mono_of_ex (ex_append_trans h3.1 h4.1) h2.2.1) h4.2.1
-    (by simp only [ac02_imp_depth]; omega) (by simp only [ac02_imp_size]; omega) with ⟨⟨b5, i5⟩, h5⟩
-  exact ⟨(b5, i5), ex_append_trans h1.1
+    (Nat.le_trans hd1 (by omega)) (Nat.le_trans hs1 (by omega))
+  exact ⟨b5, i5, ex_append_trans h1.1
     (ex_append_trans h2.1 (ex_append_trans h3.1 (ex_append_trans h4.1 h5.1))), h5.2.1, by
-    have h1l : b1.steps.length = b.steps.length + 1 := h1.2.2
-    have h2l : b2.steps.length = b1.steps.length + 1 := h2.2.2
-    have h3l : b3.steps.length = b2.steps.length + 1 := h3.2.2
-    have h4l : b4.steps.length = b3.steps.length + 1 := h4.2.2
-    have h5l : b5.steps.length = b4.steps.length + 1 := h5.2.2
-    dsimp only; omega⟩
+    rw [h5.2.2, h4.2.2, h3.2.2, h2.2.2, h1.2.2]⟩
 
-private def ac02EmitOrWeakenAux {n : Nat} {cnf : CNF n} {maxSz : Nat}
+private theorem ac02EmitOrWeakenAux {n : Nat} {cnf : CNF n} {maxSz : Nat}
     (gs : List (AC02Formula n)) (hgs_d : (AC02Formula.orList gs).depth ≤ 2)
-    (hgs_s : (AC02Formula.orList gs).size + 24 ≤ maxSz) :
-    ∀ (fs : List (AC02Formula n)) (b : AC02Builder cnf 6 maxSz),
-      (∀ f ∈ fs, f ∈ gs) → (∀ f ∈ fs, f.depth ≤ 1) → (∀ f ∈ fs, f.size ≤ 20) →
-      { p : AC02Builder cnf 6 maxSz × List Nat //
-        (∃ extra, p.1.steps = b.steps ++ extra) ∧
-        p.2.length = fs.length ∧
-        (∀ pr ∈ p.2.zip fs,
-          getF (ac02Run [] p.1.steps) pr.1 = some (pr.2.imp (.orList gs))) ∧
-        p.1.steps.length = b.steps.length + fs.length }
-  | [], b, _, _, _ =>
-      ⟨(b, []), ⟨[], by simp⟩, rfl, fun _ h => False.elim (by cases h), by simp⟩
-  | f :: fs, b, hsub, hfd, hfs => by
+    (hgs_s : (AC02Formula.orList gs).size + 24 ≤ maxSz)
+    (fs : List (AC02Formula n)) (b : AC02Builder cnf 6 maxSz)
+    (hsub : ∀ f ∈ fs, f ∈ gs) (hfd : ∀ f ∈ fs, f.depth ≤ 1) (hfs : ∀ f ∈ fs, f.size ≤ 20) :
+    ∃ (b' : AC02Builder cnf 6 maxSz) (is : List Nat),
+      (∃ extra, b'.steps = b.steps ++ extra) ∧
+      is.length = fs.length ∧
+      (∀ pr ∈ is.zip fs,
+        getF (ac02Run [] b'.steps) pr.1 = some (pr.2.imp (.orList gs))) ∧
+      b'.steps.length = b.steps.length + fs.length := by
+  induction fs generalizing b with
+  | nil => exact ⟨b, [], ⟨[], by simp⟩, rfl, fun _ h => False.elim (by cases h), by simp⟩
+  | cons f fs ih =>
       have hf_in : f ∈ gs := hsub f List.mem_cons_self
       let k := gs.idxOf f
       have hk_lt : k < gs.length := List.idxOf_lt_length_of_mem hf_in
@@ -359,76 +403,76 @@ private def ac02EmitOrWeakenAux {n : Nat} {cnf : CNF n} {maxSz : Nat}
       have hstep_f : (AC02Step.axOrIntro gs k).formula (ac02Run [] b.steps) =
           f.imp (.orList gs) := by
         dsimp only [AC02Step.formula]; simp only [hk_lt, ↓reduceIte, hk_eq]
-      rcases ac02Push b (.axOrIntro gs k) rfl
+      obtain ⟨b1, i1, h1⟩ := ac02Push b (.axOrIntro gs k) rfl
         (by rw [hstep_f, ac02_imp_depth]; omega)
-        (by rw [hstep_f, ac02_imp_size]; omega) with ⟨⟨b1, i1⟩, h1⟩
-      rcases ac02EmitOrWeakenAux gs hgs_d hgs_s fs b1
+        (by rw [hstep_f, ac02_imp_size]; omega)
+      obtain ⟨b2, is2, h2⟩ := ih b1
         (fun g hg => hsub g (List.mem_cons_of_mem f hg))
         (fun g hg => hfd g (List.mem_cons_of_mem f hg))
-        (fun g hg => hfs g (List.mem_cons_of_mem f hg)) with ⟨⟨b2, is2⟩, h2⟩
-      refine ⟨(b2, i1 :: is2), ex_append_trans h1.1 h2.1,
+        (fun g hg => hfs g (List.mem_cons_of_mem f hg))
+      refine ⟨b2, i1 :: is2, ex_append_trans h1.1 h2.1,
         by simp [h2.2.1], fun pr hpr => ?_, by
         have h1l : b1.steps.length = b.steps.length + 1 := h1.2.2
         have h2l : b2.steps.length = b1.steps.length + fs.length := h2.2.2.2
-        dsimp only; rw [List.length_cons]; omega⟩
+        rw [List.length_cons]; omega⟩
       rcases List.mem_cons.mp hpr with rfl | htail
       · exact ac02Run_mono_of_ex h2.1 (hstep_f ▸ h1.2.1)
       · exact h2.2.2.1 pr htail
 
-private def ac02EmitOrWeaken {n : Nat} {cnf : CNF n} {maxSz : Nat}
+private theorem ac02EmitOrWeaken {n : Nat} {cnf : CNF n} {maxSz : Nat}
     (b : AC02Builder cnf 6 maxSz) (idx : Nat) (fs gs : List (AC02Formula n))
     (hidx : getF (ac02Run [] b.steps) idx = some (.orList fs))
     (hsub : ∀ f ∈ fs, f ∈ gs) (hfd : ∀ f ∈ fs, f.depth ≤ 1) (hfs : ∀ f ∈ fs, f.size ≤ 20)
     (hgs_d : (AC02Formula.orList gs).depth ≤ 2)
     (hgs_s : (AC02Formula.orList gs).size + 24 ≤ maxSz) :
-    { p : AC02Builder cnf 6 maxSz × Nat //
-      (∃ extra, p.1.steps = b.steps ++ extra) ∧
-      getF (ac02Run [] p.1.steps) p.2 = some (.orList gs) ∧
-      p.1.steps.length = b.steps.length + fs.length + 1 } := by
-  rcases ac02EmitOrWeakenAux gs hgs_d hgs_s fs b hsub hfd hfs with ⟨⟨b1, is1⟩, h1⟩
+    ∃ (b' : AC02Builder cnf 6 maxSz) (i' : Nat),
+      (∃ extra, b'.steps = b.steps ++ extra) ∧
+      getF (ac02Run [] b'.steps) i' = some (.orList gs) ∧
+      b'.steps.length = b.steps.length + fs.length + 1 := by
+  obtain ⟨b1, is1, h1⟩ := ac02EmitOrWeakenAux gs hgs_d hgs_s fs b hsub hfd hfs
   have hidx1 := ac02Run_mono_of_ex h1.1 hidx
   have hv : (AC02Step.orCases idx is1 (.orList gs)).isValid cnf (ac02Run [] b1.steps) = true := by
     dsimp only [AC02Step.isValid, getF] at hidx1 ⊢
     rw [hidx1]
     simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true]
     exact ⟨h1.2.1, fun pr hpr => h1.2.2.1 pr hpr⟩
-  rcases ac02Push b1 (.orCases idx is1 (.orList gs)) hv
+  obtain ⟨b2, i2, h2⟩ := ac02Push b1 (.orCases idx is1 (.orList gs)) hv
     (by dsimp only [AC02Step.formula]; omega)
-    (by dsimp only [AC02Step.formula]; omega) with ⟨⟨b2, i2⟩, h2⟩
-  exact ⟨(b2, i2), ex_append_trans h1.1 h2.1, h2.2.1, by
+    (by dsimp only [AC02Step.formula]; omega)
+  exact ⟨b2, i2, ex_append_trans h1.1 h2.1, h2.2.1, by
     have h1l : b1.steps.length = b.steps.length + fs.length := h1.2.2.2
     have h2l : b2.steps.length = b1.steps.length + 1 := h2.2.2
-    dsimp only; omega⟩
+    omega⟩
 
-private def ac02EmitElimDoubleNeg {n : Nat} {cnf : CNF n} {maxSz : Nat}
+private theorem ac02EmitElimDoubleNeg {n : Nat} {cnf : CNF n} {maxSz : Nat}
     (b : AC02Builder cnf 6 maxSz) (idx : Nat) (v : AC02Formula n) (fs : List (AC02Formula n))
     (hidx : getF (ac02Run [] b.steps) idx = some (.orList (v.neg.neg :: fs)))
     (hv_d : v.depth = 0) (hv_s : v.size ≤ 2)
     (hfd : ∀ f ∈ fs, f.depth ≤ 1) (hfs : ∀ f ∈ fs, f.size ≤ 20)
     (hres_s : 4 * (AC02Formula.orList (v :: fs)).size + 80 ≤ maxSz) :
-    { p : AC02Builder cnf 6 maxSz × Nat //
-      (∃ extra, p.1.steps = b.steps ++ extra) ∧
-      getF (ac02Run [] p.1.steps) p.2 = some (.orList (v :: fs)) ∧
-      p.1.steps.length = b.steps.length + fs.length + 8 } := by
+    ∃ (b' : AC02Builder cnf 6 maxSz) (i' : Nat),
+      (∃ extra, b'.steps = b.steps ++ extra) ∧
+      getF (ac02Run [] b'.steps) i' = some (.orList (v :: fs)) ∧
+      b'.steps.length = b.steps.length + fs.length + 8 := by
   let G : AC02Formula n := .orList (v :: fs)
   have hG_s : G.size = (AC02Formula.orList (v :: fs)).size := rfl
   have hG_d : G.depth ≤ 2 := ac02_or_depth_le 1 fun f hf => by
     rcases List.mem_cons.mp hf with rfl | htail
     · omega
     · exact hfd f htail
-  rcases ac02Push b (.axDN v) rfl
+  obtain ⟨b1, i1, h1⟩ := ac02Push b (.axDN v) rfl
     (by simp only [AC02Step.formula, ac02_imp_depth, AC02Formula.depth]; omega)
-    (by simp only [AC02Step.formula, ac02_imp_size, AC02Formula.size]; omega) with ⟨⟨b1, i1⟩, h1⟩
+    (by simp only [AC02Step.formula, ac02_imp_size, AC02Formula.size]; omega)
   have hsf : (AC02Step.axOrIntro (v :: fs) 0).formula (ac02Run [] b1.steps) = v.imp G := rfl
-  rcases ac02Push b1 (.axOrIntro (v :: fs) 0) rfl
+  obtain ⟨b2, i2, h2⟩ := ac02Push b1 (.axOrIntro (v :: fs) 0) rfl
     (by rw [hsf, ac02_imp_depth]; omega)
-    (by rw [hsf, ac02_imp_size]; omega) with ⟨⟨b2, i2⟩, h2⟩
-  rcases ac02EmitChainImp b2 v.neg.neg v G i1 i2
+    (by rw [hsf, ac02_imp_size]; omega)
+  obtain ⟨b3, i3, h3⟩ := ac02EmitChainImp b2 v.neg.neg v G i1 i2
     (ac02Run_mono_of_ex h2.1 h1.2.1) (hsf ▸ h2.2.1)
     (by simp only [AC02Formula.depth]; omega) (by omega) (by omega)
-    (by simp only [AC02Formula.size]; omega) with ⟨⟨b3, i3⟩, h3⟩
-  rcases ac02EmitOrWeakenAux (v :: fs) hG_d (by omega) fs b3
-    (fun f hf => List.mem_cons_of_mem v hf) hfd hfs with ⟨⟨b4, is4⟩, h4⟩
+    (by simp only [AC02Formula.size]; omega)
+  obtain ⟨b4, is4, h4⟩ := ac02EmitOrWeakenAux (v :: fs) hG_d (by omega) fs b3
+    (fun f hf => List.mem_cons_of_mem v hf) hfd hfs
   have hex4 : ∃ e, b4.steps = b.steps ++ e :=
     ex_append_trans h1.1 (ex_append_trans h2.1 (ex_append_trans h3.1 h4.1))
   have hidx4 := ac02Run_mono_of_ex hex4 hidx
@@ -440,18 +484,18 @@ private def ac02EmitElimDoubleNeg {n : Nat} {cnf : CNF n} {maxSz : Nat}
     rcases List.mem_cons.mp hpr with rfl | htail
     · exact hi3_4
     · exact h4.2.2.1 pr htail
-  rcases ac02Push b4 (.orCases idx (i3 :: is4) G) hv
+  obtain ⟨b5, i5, h5⟩ := ac02Push b4 (.orCases idx (i3 :: is4) G) hv
     (by dsimp only [AC02Step.formula]; omega)
-    (by dsimp only [AC02Step.formula]; omega) with ⟨⟨b5, i5⟩, h5⟩
-  exact ⟨(b5, i5), ex_append_trans hex4 h5.1, h5.2.1, by
+    (by dsimp only [AC02Step.formula]; omega)
+  exact ⟨b5, i5, ex_append_trans hex4 h5.1, h5.2.1, by
     have h1l : b1.steps.length = b.steps.length + 1 := h1.2.2
     have h2l : b2.steps.length = b1.steps.length + 1 := h2.2.2
     have h3l : b3.steps.length = b2.steps.length + 5 := h3.2.2
     have h4l : b4.steps.length = b3.steps.length + fs.length := h4.2.2.2
     have h5l : b5.steps.length = b4.steps.length + 1 := h5.2.2
-    dsimp only; omega⟩
+    omega⟩
 
-private def ac02EmitResolveOr {n : Nat} {cnf : CNF n} {maxSz : Nat}
+private theorem ac02EmitResolveOr {n : Nat} {cnf : CNF n} {maxSz : Nat}
     (b : AC02Builder cnf 6 maxSz) (α : AC02Formula n) (fs gs : List (AC02Formula n))
     (iL iR : Nat)
     (hL : getF (ac02Run [] b.steps) iL = some (.orList (α :: fs)))
@@ -460,35 +504,35 @@ private def ac02EmitResolveOr {n : Nat} {cnf : CNF n} {maxSz : Nat}
     (hfs_d : ∀ f ∈ fs, f.depth ≤ 1) (hgs_d : ∀ g ∈ gs, g.depth ≤ 1)
     (hfs_s : ∀ f ∈ fs, f.size ≤ 20) (hgs_s : ∀ g ∈ gs, g.size ≤ 20)
     (hres_s : 4 * (AC02Formula.orList (fs ++ gs)).size + 140 ≤ maxSz) :
-    { p : AC02Builder cnf 6 maxSz × Nat //
-      (∃ extra, p.1.steps = b.steps ++ extra) ∧
-      getF (ac02Run [] p.1.steps) p.2 = some (.orList (fs ++ gs)) ∧
-      p.1.steps.length ≤ b.steps.length + fs.length + 7 * gs.length + 8 } := by
+    ∃ (b' : AC02Builder cnf 6 maxSz) (i' : Nat),
+      (∃ extra, b'.steps = b.steps ++ extra) ∧
+      getF (ac02Run [] b'.steps) i' = some (.orList (fs ++ gs)) ∧
+      b'.steps.length ≤ b.steps.length + fs.length + 7 * gs.length + 8 := by
   let C : AC02Formula n := .orList (fs ++ gs)
   have hC_s : C.size = (AC02Formula.orList (fs ++ gs)).size := rfl
   have hC_d : C.depth ≤ 2 := ac02_or_depth_le 1 fun f hf => by
     rcases List.mem_append.mp hf with h1 | h2
     · exact hfs_d f h1
     · exact hgs_d f h2
-  rcases ac02Push b (.axExFalso α C) rfl
+  obtain ⟨b1, iEx, h1⟩ := ac02Push b (.axExFalso α C) rfl
     (by simp only [AC02Step.formula, ac02_imp_depth, AC02Formula.depth]; omega)
-    (by simp only [AC02Step.formula, ac02_imp_size, AC02Formula.size]; omega) with ⟨⟨b1, iEx⟩, h1⟩
-  rcases ac02Push b1 (.axK C α) rfl
+    (by simp only [AC02Step.formula, ac02_imp_size, AC02Formula.size]; omega)
+  obtain ⟨b2, iK, h2⟩ := ac02Push b1 (.axK C α) rfl
     (by simp only [AC02Step.formula, ac02_imp_depth]; omega)
-    (by simp only [AC02Step.formula, ac02_imp_size]; omega) with ⟨⟨b2, iK⟩, h2⟩
+    (by simp only [AC02Step.formula, ac02_imp_size]; omega)
   have hGImps : ∀ (ls : List (AC02Formula n)) (b0 : AC02Builder cnf 6 maxSz),
       (∀ g ∈ ls, g ∈ fs ++ gs) → (∀ g ∈ ls, g.depth ≤ 1) → (∀ g ∈ ls, g.size ≤ 20) →
       getF (ac02Run [] b0.steps) iK = some (C.imp (α.imp C)) →
-      { p : AC02Builder cnf 6 maxSz × List Nat //
-        (∃ extra, p.1.steps = b0.steps ++ extra) ∧
-        p.2.length = ls.length ∧
-        (∀ pr ∈ p.2.zip ls, getF (ac02Run [] p.1.steps) pr.1 = some (pr.2.imp (α.imp C))) ∧
-        p.1.steps.length = b0.steps.length + 6 * ls.length } := by
+      ∃ (b' : AC02Builder cnf 6 maxSz) (is' : List Nat),
+        (∃ extra, b'.steps = b0.steps ++ extra) ∧
+        is'.length = ls.length ∧
+        (∀ pr ∈ is'.zip ls, getF (ac02Run [] b'.steps) pr.1 = some (pr.2.imp (α.imp C))) ∧
+        b'.steps.length = b0.steps.length + 6 * ls.length := by
     intro ls
     induction ls with
     | nil =>
         intro b0 _ _ _ _
-        exact ⟨(b0, []), ⟨[], by simp⟩, rfl, fun _ h => False.elim (by cases h), by simp⟩
+        exact ⟨b0, [], ⟨[], by simp⟩, rfl, fun _ h => False.elim (by cases h), by simp⟩
     | cons g rest ih =>
         intro b0 hsub hgd hgs hk0
         have hg_in : g ∈ fs ++ gs := hsub g List.mem_cons_self
@@ -501,28 +545,28 @@ private def ac02EmitResolveOr {n : Nat} {cnf : CNF n} {maxSz : Nat}
         have hgs0 := hgs g List.mem_cons_self
         have hsf : (AC02Step.axOrIntro (fs ++ gs) k).formula (ac02Run [] b0.steps) = g.imp C := by
           dsimp only [AC02Step.formula, C]; simp only [hk_lt, ↓reduceIte, hk_eq]
-        rcases ac02Push b0 (.axOrIntro (fs ++ gs) k) rfl
+        obtain ⟨bO, iO, hO⟩ := ac02Push b0 (.axOrIntro (fs ++ gs) k) rfl
           (by rw [hsf, ac02_imp_depth]; omega)
-          (by rw [hsf, ac02_imp_size]; omega) with ⟨⟨bO, iO⟩, hO⟩
+          (by rw [hsf, ac02_imp_size]; omega)
         have hk1 := ac02Run_mono_of_ex hO.1 hk0
-        rcases ac02EmitChainImp bO g C (α.imp C) iO iK (hsf ▸ hO.2.1) hk1
+        obtain ⟨bCh, iCh, hCh⟩ := ac02EmitChainImp bO g C (α.imp C) iO iK (hsf ▸ hO.2.1) hk1
           hgd0 (by omega) (by simp only [ac02_imp_depth]; omega)
-          (by simp only [ac02_imp_size]; omega) with ⟨⟨bCh, iCh⟩, hCh⟩
-        rcases ih bCh (fun x hx => hsub x (List.mem_cons_of_mem g hx))
+          (by simp only [ac02_imp_size]; omega)
+        obtain ⟨bR, isR, hR⟩ := ih bCh (fun x hx => hsub x (List.mem_cons_of_mem g hx))
           (fun x hx => hgd x (List.mem_cons_of_mem g hx))
           (fun x hx => hgs x (List.mem_cons_of_mem g hx))
-          (ac02Run_mono_of_ex hCh.1 hk1) with ⟨⟨bR, isR⟩, hR⟩
-        refine ⟨(bR, iCh :: isR), ex_append_trans hO.1 (ex_append_trans hCh.1 hR.1),
+          (ac02Run_mono_of_ex hCh.1 hk1)
+        refine ⟨bR, iCh :: isR, ex_append_trans hO.1 (ex_append_trans hCh.1 hR.1),
           by simp [hR.2.1], fun pr hpr => ?_, by
           have hOl : bO.steps.length = b0.steps.length + 1 := hO.2.2
           have hChl : bCh.steps.length = bO.steps.length + 5 := hCh.2.2
           have hRl : bR.steps.length = bCh.steps.length + 6 * rest.length := hR.2.2.2
-          dsimp only; rw [List.length_cons]; omega⟩
+          rw [List.length_cons]; omega⟩
         rcases List.mem_cons.mp hpr with rfl | htail
         · exact ac02Run_mono_of_ex hR.1 hCh.2.1
         · exact hR.2.2.1 pr htail
-  rcases hGImps gs b2 (fun g hg => List.mem_append_right fs hg) hgs_d hgs_s h2.2.1 with
-    ⟨⟨b3, isGs⟩, h3⟩
+  obtain ⟨b3, isGs, h3⟩ :=
+    hGImps gs b2 (fun g hg => List.mem_append_right fs hg) hgs_d hgs_s h2.2.1
   have hex3 : ∃ e, b3.steps = b.steps ++ e :=
     ex_append_trans h1.1 (ex_append_trans h2.1 h3.1)
   have hR_3 := ac02Run_mono_of_ex hex3 hR
@@ -535,11 +579,11 @@ private def ac02EmitResolveOr {n : Nat} {cnf : CNF n} {maxSz : Nat}
     rcases List.mem_cons.mp hpr with rfl | htail
     · exact hEx_3
     · exact h3.2.2.1 pr htail
-  rcases ac02Push b3 (.orCases iR (iEx :: isGs) (α.imp C)) hv_imp
+  obtain ⟨b4, iImp, h4⟩ := ac02Push b3 (.orCases iR (iEx :: isGs) (α.imp C)) hv_imp
     (by simp only [AC02Step.formula, ac02_imp_depth]; omega)
-    (by simp only [AC02Step.formula, ac02_imp_size]; omega) with ⟨⟨b4, iImp⟩, h4⟩
-  rcases ac02EmitOrWeakenAux (fs ++ gs) hC_d (by omega) fs b4
-    (fun f hf => List.mem_append_left gs hf) hfs_d hfs_s with ⟨⟨b5, isFs⟩, h5⟩
+    (by simp only [AC02Step.formula, ac02_imp_size]; omega)
+  obtain ⟨b5, isFs, h5⟩ := ac02EmitOrWeakenAux (fs ++ gs) hC_d (by omega) fs b4
+    (fun f hf => List.mem_append_left gs hf) hfs_d hfs_s
   have hex5 : ∃ e, b5.steps = b.steps ++ e :=
     ex_append_trans hex3 (ex_append_trans h4.1 h5.1)
   have hL_5 := ac02Run_mono_of_ex hex5 hL
@@ -551,19 +595,19 @@ private def ac02EmitResolveOr {n : Nat} {cnf : CNF n} {maxSz : Nat}
     rcases List.mem_cons.mp hpr with rfl | htail
     · exact hImp_5
     · exact h5.2.2.1 pr htail
-  rcases ac02Push b5 (.orCases iL (iImp :: isFs) C) hv_end
+  obtain ⟨b6, i6, h6⟩ := ac02Push b5 (.orCases iL (iImp :: isFs) C) hv_end
     (by dsimp only [AC02Step.formula]; omega)
-    (by dsimp only [AC02Step.formula]; omega) with ⟨⟨b6, i6⟩, h6⟩
-  exact ⟨(b6, i6), ex_append_trans hex5 h6.1, h6.2.1, by
+    (by dsimp only [AC02Step.formula]; omega)
+  exact ⟨b6, i6, ex_append_trans hex5 h6.1, h6.2.1, by
     have h1l : b1.steps.length = b.steps.length + 1 := h1.2.2
     have h2l : b2.steps.length = b1.steps.length + 1 := h2.2.2
     have h3l : b3.steps.length = b2.steps.length + 6 * gs.length := h3.2.2.2
     have h4l : b4.steps.length = b3.steps.length + 1 := h4.2.2
     have h5l : b5.steps.length = b4.steps.length + fs.length := h5.2.2.2
     have h6l : b6.steps.length = b5.steps.length + 1 := h6.2.2
-    dsimp only; omega⟩
+    omega⟩
 
-private def ac02EmitRes {n : Nat} {cnf : CNF n} {maxSz : Nat}
+private theorem ac02EmitRes {n : Nat} {cnf : CNF n} {maxSz : Nat}
     (b : AC02Builder cnf 6 maxSz) (α : AC02Formula n) (fs gs hs : List (AC02Formula n))
     (iL iR : Nat)
     (hL : getF (ac02Run [] b.steps) iL = some (.orList fs))
@@ -573,10 +617,10 @@ private def ac02EmitRes {n : Nat} {cnf : CNF n} {maxSz : Nat}
     (hα_d : α.depth ≤ 1) (hα_s : α.size ≤ 10)
     (hhs_d : ∀ h ∈ hs, h.depth ≤ 1) (hhs_s : ∀ h ∈ hs, h.size ≤ 16)
     (hmax : 8 * (AC02Formula.orList hs).size + 200 ≤ maxSz) :
-    { p : AC02Builder cnf 6 maxSz × Nat //
-      (∃ extra, p.1.steps = b.steps ++ extra) ∧
-      getF (ac02Run [] p.1.steps) p.2 = some (.orList hs) ∧
-      p.1.steps.length ≤ b.steps.length + fs.length + gs.length + 10 * hs.length + 12 } := by
+    ∃ (b' : AC02Builder cnf 6 maxSz) (i' : Nat),
+      (∃ extra, b'.steps = b.steps ++ extra) ∧
+      getF (ac02Run [] b'.steps) i' = some (.orList hs) ∧
+      b'.steps.length ≤ b.steps.length + fs.length + gs.length + 10 * hs.length + 12 := by
   have hfs_d : ∀ f ∈ fs, f.depth ≤ 1 := fun f hf => by
     rcases hsubL f hf with rfl | h2; exact hα_d; exact hhs_d f h2
   have hfs_s : ∀ f ∈ fs, f.size ≤ 20 := fun f hf => by
@@ -602,42 +646,42 @@ private def ac02EmitRes {n : Nat} {cnf : CNF n} {maxSz : Nat}
     exact hgen hs hs
   have hsz_hh : (AC02Formula.orList (hs ++ hs)).size ≤ 2 * (AC02Formula.orList hs).size := by
     simp only [AC02Formula.size, hsum_app]; omega
-  rcases ac02EmitOrWeaken b iL fs (α :: hs) hL
+  obtain ⟨b1, i1, h1⟩ := ac02EmitOrWeaken b iL fs (α :: hs) hL
     (fun f hf => by rcases hsubL f hf with rfl | h2; exact List.mem_cons_self; exact List.mem_cons_of_mem _ h2)
     hfs_d hfs_s h1_d
-    (by simp only [AC02Formula.size, AC02Formula.size.sumSize] at hmax ⊢; omega) with ⟨⟨b1, i1⟩, h1⟩
-  rcases ac02EmitOrWeaken b1 iR gs (α.neg :: hs)
+    (by simp only [AC02Formula.size, AC02Formula.size.sumSize] at hmax ⊢; omega)
+  obtain ⟨b2, i2, h2⟩ := ac02EmitOrWeaken b1 iR gs (α.neg :: hs)
     (ac02Run_mono_of_ex h1.1 hR)
     (fun g hg => by rcases hsubR g hg with rfl | h2; exact List.mem_cons_self; exact List.mem_cons_of_mem _ h2)
     hgs_d hgs_s h2_d
-    (by simp only [AC02Formula.size, AC02Formula.size.sumSize] at hmax ⊢; omega) with ⟨⟨b2, i2⟩, h2⟩
-  rcases ac02EmitResolveOr b2 α hs hs i1 i2
+    (by simp only [AC02Formula.size, AC02Formula.size.sumSize] at hmax ⊢; omega)
+  obtain ⟨b3, i3, h3⟩ := ac02EmitResolveOr b2 α hs hs i1 i2
     (ac02Run_mono_of_ex h2.1 h1.2.1) h2.2.1 hα_d hα_s hhs_d hhs_d
     (fun h hh => by have := hhs_s h hh; omega) (fun h hh => by have := hhs_s h hh; omega)
-    (by omega) with ⟨⟨b3, i3⟩, h3⟩
-  rcases ac02EmitOrWeaken b3 i3 (hs ++ hs) hs h3.2.1
+    (by omega)
+  obtain ⟨b4, i4, h4⟩ := ac02EmitOrWeaken b3 i3 (hs ++ hs) hs h3.2.1
     (fun h hh => by rcases List.mem_append.mp hh with h1 | h2 <;> assumption)
     (fun h hh => by rcases List.mem_append.mp hh with h1 | h2 <;> exact hhs_d h ‹_›)
     (fun h hh => by rcases List.mem_append.mp hh with h1 | h2 <;> (have := hhs_s h ‹_›; omega))
-    h3_d (by omega) with ⟨⟨b4, i4⟩, h4⟩
+    h3_d (by omega)
   have hlen_hh : (hs ++ hs).length = hs.length + hs.length := List.length_append
-  exact ⟨(b4, i4), ex_append_trans h1.1 (ex_append_trans h2.1 (ex_append_trans h3.1 h4.1)),
+  exact ⟨b4, i4, ex_append_trans h1.1 (ex_append_trans h2.1 (ex_append_trans h3.1 h4.1)),
     h4.2.1, by
     have h1l : b1.steps.length = b.steps.length + fs.length + 1 := h1.2.2
     have h2l : b2.steps.length = b1.steps.length + gs.length + 1 := h2.2.2
     have h3l : b3.steps.length ≤ b2.steps.length + hs.length + 7 * hs.length + 8 := h3.2.2
     have h4l : b4.steps.length = b3.steps.length + (hs ++ hs).length + 1 := h4.2.2
-    dsimp only; omega⟩
+    omega⟩
 
-private def ac02EmitStripSingletonOr {n : Nat} {cnf : CNF n} {maxSz : Nat}
+private theorem ac02EmitStripSingletonOr {n : Nat} {cnf : CNF n} {maxSz : Nat}
     (b : AC02Builder cnf 6 maxSz) (idx : Nat) (X : AC02Formula n)
     (hidx : getF (ac02Run [] b.steps) idx = some (.orList [X]))
     (hX_d : X.depth ≤ 1) (hX_s : 9 * X.size + 30 ≤ maxSz) :
-    { p : AC02Builder cnf 6 maxSz × Nat //
-      (∃ extra, p.1.steps = b.steps ++ extra) ∧
-      getF (ac02Run [] p.1.steps) p.2 = some X ∧
-      p.1.steps.length = b.steps.length + 6 } := by
-  rcases ac02EmitId b X (by omega) hX_s with ⟨⟨b1, iId⟩, h1⟩
+    ∃ (b' : AC02Builder cnf 6 maxSz) (i' : Nat),
+      (∃ extra, b'.steps = b.steps ++ extra) ∧
+      getF (ac02Run [] b'.steps) i' = some X ∧
+      b'.steps.length = b.steps.length + 6 := by
+  obtain ⟨b1, iId, h1⟩ := ac02EmitId b X (by omega) hX_s
   have hidx1 := ac02Run_mono_of_ex h1.1 hidx
   have hv : (AC02Step.orCases idx [iId] X).isValid cnf (ac02Run [] b1.steps) = true := by
     dsimp only [AC02Step.isValid, getF] at hidx1 ⊢; rw [hidx1]
@@ -645,95 +689,99 @@ private def ac02EmitStripSingletonOr {n : Nat} {cnf : CNF n} {maxSz : Nat}
     refine ⟨rfl, fun pr hpr => ?_⟩
     simp only [List.zip_cons_cons, List.zip_nil_left, List.mem_singleton] at hpr
     subst hpr; exact h1.2.1
-  rcases ac02Push b1 (.orCases idx [iId] X) hv
+  obtain ⟨b2, i2, h2⟩ := ac02Push b1 (.orCases idx [iId] X) hv
     (by dsimp only [AC02Step.formula]; omega)
-    (by dsimp only [AC02Step.formula]; omega) with ⟨⟨b2, i2⟩, h2⟩
-  exact ⟨(b2, i2), ex_append_trans h1.1 h2.1, h2.2.1, by
+    (by dsimp only [AC02Step.formula]; omega)
+  exact ⟨b2, i2, ex_append_trans h1.1 h2.1, h2.2.1, by
     have h1l : b1.steps.length = b.steps.length + 5 := h1.2.2
     have h2l : b2.steps.length = b1.steps.length + 1 := h2.2.2
-    dsimp only; omega⟩
+    omega⟩
 
-private def ac02EmitUnpack2Imp {n : Nat} {cnf : CNF n} {maxSz : Nat}
+private theorem ac02EmitUnpack2Imp {n : Nat} {cnf : CNF n} {maxSz : Nat}
     (b : AC02Builder cnf 6 maxSz) (A B C : AC02Formula n) (iImp : Nat)
     (hImp : getF (ac02Run [] b.steps) iImp = some (A.imp (B.imp C)))
     (hA_d : A.depth ≤ 1) (hB_d : B.depth ≤ 1) (hC_d : C.depth ≤ 1)
     (hA_s : A.size ≤ 8) (hB_s : B.size ≤ 8) (hC_s : C.size ≤ 8) (hsz : 500 ≤ maxSz) :
-    { p : AC02Builder cnf 6 maxSz × Nat //
-      (∃ extra, p.1.steps = b.steps ++ extra) ∧
-      getF (ac02Run [] p.1.steps) p.2 = some (.orList [A.neg, B.neg, C]) ∧
-      p.1.steps.length ≤ b.steps.length + 40 } := by
+    ∃ (b' : AC02Builder cnf 6 maxSz) (i' : Nat),
+      (∃ extra, b'.steps = b.steps ++ extra) ∧
+      getF (ac02Run [] b'.steps) i' = some (.orList [A.neg, B.neg, C]) ∧
+      b'.steps.length ≤ b.steps.length + 40 := by
   let G : AC02Formula n := .orList [A.neg, B.neg, C]
-  have hG_d : G.depth ≤ 2 := ac02_or_depth_le 1 fun f hf => by
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-    rcases hf with rfl | rfl | rfl
-    · simp only [AC02Formula.depth]; omega
-    · simp only [AC02Formula.depth]; omega
-    · omega
+  have hAn_d : A.neg.depth ≤ 1 := by simp only [AC02Formula.depth]; omega
+  have hBn_d : B.neg.depth ≤ 1 := by simp only [AC02Formula.depth]; omega
+  have hAn_s : A.neg.size ≤ 9 := by simp only [AC02Formula.size]; omega
+  have hBn_s : B.neg.size ≤ 9 := by simp only [AC02Formula.size]; omega
+  have hG_d : G.depth ≤ 2 := ac02_or_depth_le 1 (all3 hAn_d hBn_d hC_d)
   have hG_s : G.size ≤ 28 := by
     dsimp only [G, AC02Formula.size, AC02Formula.size.sumSize]; omega
+  have hdBC : (B.imp C).depth ≤ 2 := imp_d hB_d hC_d
+  have hsBC : (B.imp C).size ≤ 18 := imp_s hB_s hC_s
+  have hdCG : (C.imp G).depth ≤ 3 := imp_d hC_d hG_d
+  have hsCG : (C.imp G).size ≤ 38 := imp_s hC_s hG_s
+  have hdBCB : ((B.imp C).imp B).depth ≤ 3 := imp_d hdBC hB_d
+  have hsBCB : ((B.imp C).imp B).size ≤ 28 := imp_s hsBC hB_s
+  have hdBCC : ((B.imp C).imp C).depth ≤ 3 := imp_d hdBC hC_d
+  have hsBCC : ((B.imp C).imp C).size ≤ 28 := imp_s hsBC hC_s
+  have hdBCG : ((B.imp C).imp G).depth ≤ 3 := imp_d hdBC hG_d
+  have hsBCG : ((B.imp C).imp G).size ≤ 48 := imp_s hsBC hG_s
+  have hdBC_CG : ((B.imp C).imp (C.imp G)).depth ≤ 4 := imp_d hdBC hdCG
+  have hsBC_CG : ((B.imp C).imp (C.imp G)).size ≤ 58 := imp_s hsBC hsCG
+  have hdS1r : (((B.imp C).imp B).imp ((B.imp C).imp C)).depth ≤ 4 := imp_d hdBCB hdBCC
+  have hsS1r : (((B.imp C).imp B).imp ((B.imp C).imp C)).size ≤ 58 := imp_s hsBCB hsBCC
+  have hdS2r : (((B.imp C).imp C).imp ((B.imp C).imp G)).depth ≤ 4 := imp_d hdBCC hdBCG
+  have hsS2r : (((B.imp C).imp C).imp ((B.imp C).imp G)).size ≤ 78 := imp_s hsBCC hsBCG
   have hsA : ∀ prev, (AC02Step.axOrIntro [A.neg, B.neg, C] 0).formula prev = A.neg.imp G :=
     fun _ => rfl
   have hsB : ∀ prev, (AC02Step.axOrIntro [A.neg, B.neg, C] 1).formula prev = B.neg.imp G :=
     fun _ => rfl
   have hsC : ∀ prev, (AC02Step.axOrIntro [A.neg, B.neg, C] 2).formula prev = C.imp G :=
     fun _ => rfl
-  rcases ac02Push b (.axOrIntro [A.neg, B.neg, C] 0) rfl
-    (by rw [hsA, ac02_imp_depth]; simp only [AC02Formula.depth]; omega)
-    (by rw [hsA, ac02_imp_size]; simp only [AC02Formula.size]; omega) with ⟨⟨bA, iA⟩, hA⟩
-  rcases ac02Push bA (.axOrIntro [A.neg, B.neg, C] 1) rfl
-    (by rw [hsB, ac02_imp_depth]; simp only [AC02Formula.depth]; omega)
-    (by rw [hsB, ac02_imp_size]; simp only [AC02Formula.size]; omega) with ⟨⟨bB, iB⟩, hB⟩
-  rcases ac02Push bB (.axOrIntro [A.neg, B.neg, C] 2) rfl
-    (by rw [hsC, ac02_imp_depth]; omega)
-    (by rw [hsC, ac02_imp_size]; omega) with ⟨⟨bC, iC⟩, hC⟩
-  rcases ac02EmitId bC B (by omega) (by omega) with ⟨⟨bIdB, iIdB⟩, hIdB⟩
-  rcases ac02EmitId bIdB (B.imp C) (by simp only [ac02_imp_depth]; omega)
-    (by simp only [ac02_imp_size]; omega) with ⟨⟨bIdBC, iIdBC⟩, hIdBC⟩
-  rcases ac02Push bIdBC (.axS (B.imp C) B C) rfl
-    (by simp only [AC02Step.formula, ac02_imp_depth]; omega)
-    (by simp only [AC02Step.formula, ac02_imp_size]; omega) with ⟨⟨bS1, iS1⟩, hS1⟩
-  rcases ac02EmitMP bS1 iIdBC iS1 _ (((B.imp C).imp B).imp ((B.imp C).imp C))
+  obtain ⟨bA, iA, hA⟩ := ac02Push b (.axOrIntro [A.neg, B.neg, C] 0) rfl
+    (by rw [hsA]; exact Nat.le_trans (imp_d hAn_d hG_d) (by decide))
+    (by rw [hsA]; exact Nat.le_trans (imp_s hAn_s hG_s) (by omega))
+  obtain ⟨bB, iB, hB⟩ := ac02Push bA (.axOrIntro [A.neg, B.neg, C] 1) rfl
+    (by rw [hsB]; exact Nat.le_trans (imp_d hBn_d hG_d) (by decide))
+    (by rw [hsB]; exact Nat.le_trans (imp_s hBn_s hG_s) (by omega))
+  obtain ⟨bC, iC, hC⟩ := ac02Push bB (.axOrIntro [A.neg, B.neg, C] 2) rfl
+    (by rw [hsC]; omega) (by rw [hsC]; omega)
+  obtain ⟨bIdB, iIdB, hIdB⟩ := ac02EmitId bC B (by omega) (by omega)
+  obtain ⟨bIdBC, iIdBC, hIdBC⟩ := ac02EmitId bIdB (B.imp C) hdBC (by omega)
+  obtain ⟨bS1, iS1, hS1⟩ := ac02Push bIdBC (.axS (B.imp C) B C) rfl
+    (Nat.le_trans (imp_d (imp_d hdBC hdBC) hdS1r) (by decide))
+    (Nat.le_trans (imp_s (imp_s hsBC hsBC) hsS1r) (by omega))
+  obtain ⟨bM1, iM1, hM1⟩ := ac02EmitMP bS1 iIdBC iS1 _ (((B.imp C).imp B).imp ((B.imp C).imp C))
     (ac02Run_mono_of_ex hS1.1 hIdBC.2.1) hS1.2.1
-    (by simp only [ac02_imp_depth]; omega) (by simp only [ac02_imp_size]; omega) with ⟨⟨bM1, iM1⟩, hM1⟩
-  rcases ac02Push bM1 (.axK B (B.imp C)) rfl
-    (by simp only [AC02Step.formula, ac02_imp_depth]; omega)
-    (by simp only [AC02Step.formula, ac02_imp_size]; omega) with ⟨⟨bK1, iK1⟩, hK1⟩
-  rcases ac02EmitChainImp bK1 B ((B.imp C).imp B) ((B.imp C).imp C) iK1 iM1
-    hK1.2.1 (ac02Run_mono_of_ex hK1.1 hM1.2.1) hB_d
-    (by simp only [ac02_imp_depth]; omega) (by simp only [ac02_imp_depth]; omega)
-    (by simp only [ac02_imp_size]; omega) with ⟨⟨bBToC, iBToC⟩, hBToC⟩
-  rcases ac02Push bBToC (.axK (C.imp G) (B.imp C)) rfl
-    (by simp only [AC02Step.formula, ac02_imp_depth]; omega)
-    (by simp only [AC02Step.formula, ac02_imp_size]; omega) with ⟨⟨bK2, iK2⟩, hK2⟩
+    (Nat.le_trans hdS1r (by decide)) (Nat.le_trans hsS1r (by omega))
+  obtain ⟨bK1, iK1, hK1⟩ := ac02Push bM1 (.axK B (B.imp C)) rfl
+    (Nat.le_trans (imp_d hB_d hdBCB) (by decide)) (Nat.le_trans (imp_s hB_s hsBCB) (by omega))
+  obtain ⟨bBToC, iBToC, hBToC⟩ := ac02EmitChainImp bK1 B ((B.imp C).imp B) ((B.imp C).imp C) iK1 iM1
+    hK1.2.1 (ac02Run_mono_of_ex hK1.1 hM1.2.1) hB_d hdBCB hdBCC (by omega)
+  obtain ⟨bK2, iK2, hK2⟩ := ac02Push bBToC (.axK (C.imp G) (B.imp C)) rfl
+    (Nat.le_trans (imp_d hdCG hdBC_CG) (by decide)) (Nat.le_trans (imp_s hsCG hsBC_CG) (by omega))
   have hex_C_K2 : ∃ e, bK2.steps = bC.steps ++ e :=
     ex_append_trans hIdB.1 (ex_append_trans hIdBC.1 (ex_append_trans hS1.1
       (ex_append_trans hM1.1 (ex_append_trans hK1.1 (ex_append_trans hBToC.1 hK2.1)))))
-  rcases ac02EmitMP bK2 iC iK2 _ ((B.imp C).imp (C.imp G))
+  obtain ⟨bM2, iM2, hM2⟩ := ac02EmitMP bK2 iC iK2 _ ((B.imp C).imp (C.imp G))
     (ac02Run_mono_of_ex hex_C_K2 (hsC _ ▸ hC.2.1)) hK2.2.1
-    (by simp only [ac02_imp_depth]; omega) (by simp only [ac02_imp_size]; omega) with ⟨⟨bM2, iM2⟩, hM2⟩
-  rcases ac02Push bM2 (.axS (B.imp C) C G) rfl
-    (by simp only [AC02Step.formula, ac02_imp_depth]; omega)
-    (by simp only [AC02Step.formula, ac02_imp_size]; omega) with ⟨⟨bS2, iS2⟩, hS2⟩
-  rcases ac02EmitMP bS2 iM2 iS2 _ (((B.imp C).imp C).imp ((B.imp C).imp G))
+    (Nat.le_trans hdBC_CG (by decide)) (Nat.le_trans hsBC_CG (by omega))
+  obtain ⟨bS2, iS2, hS2⟩ := ac02Push bM2 (.axS (B.imp C) C G) rfl
+    (Nat.le_trans (imp_d hdBC_CG hdS2r) (by decide))
+    (Nat.le_trans (imp_s hsBC_CG hsS2r) (by omega))
+  obtain ⟨bCG, iCG, hCG⟩ := ac02EmitMP bS2 iM2 iS2 _ (((B.imp C).imp C).imp ((B.imp C).imp G))
     (ac02Run_mono_of_ex hS2.1 hM2.2.1) hS2.2.1
-    (by simp only [ac02_imp_depth]; omega) (by simp only [ac02_imp_size]; omega) with ⟨⟨bCG, iCG⟩, hCG⟩
+    (Nat.le_trans hdS2r (by decide)) (Nat.le_trans hsS2r (by omega))
   have hex_BC_CG : ∃ e, bCG.steps = bBToC.steps ++ e :=
     ex_append_trans hK2.1 (ex_append_trans hM2.1 (ex_append_trans hS2.1 hCG.1))
-  rcases ac02EmitChainImp bCG B ((B.imp C).imp C) ((B.imp C).imp G) iBToC iCG
-    (ac02Run_mono_of_ex hex_BC_CG hBToC.2.1) hCG.2.1 hB_d
-    (by simp only [ac02_imp_depth]; omega) (by simp only [ac02_imp_depth]; omega)
-    (by simp only [ac02_imp_size]; omega) with ⟨⟨bBToG, iBToG⟩, hBToG⟩
-  rcases ac02Push bBToG (.axK G (B.imp C)) rfl
-    (by simp only [AC02Step.formula, ac02_imp_depth]; omega)
-    (by simp only [AC02Step.formula, ac02_imp_size]; omega) with ⟨⟨bKG, iKG⟩, hKG⟩
+  obtain ⟨bBToG, iBToG, hBToG⟩ := ac02EmitChainImp bCG B ((B.imp C).imp C) ((B.imp C).imp G) iBToC iCG
+    (ac02Run_mono_of_ex hex_BC_CG hBToC.2.1) hCG.2.1 hB_d hdBCC hdBCG (by omega)
+  obtain ⟨bKG, iKG, hKG⟩ := ac02Push bBToG (.axK G (B.imp C)) rfl
+    (Nat.le_trans (imp_d hG_d hdBCG) (by decide)) (Nat.le_trans (imp_s hG_s hsBCG) (by omega))
   have hex_C_KG : ∃ e, bKG.steps = bC.steps ++ e :=
     ex_append_trans hex_C_K2 (ex_append_trans hM2.1 (ex_append_trans hS2.1
       (ex_append_trans hCG.1 (ex_append_trans hBToG.1 hKG.1))))
-  rcases ac02EmitChainImp bKG B.neg G ((B.imp C).imp G) iB iKG
+  obtain ⟨bBNeg, iBNeg, hBNeg⟩ := ac02EmitChainImp bKG B.neg G ((B.imp C).imp G) iB iKG
     (ac02Run_mono_of_ex (ex_append_trans hC.1 hex_C_KG) (hsB _ ▸ hB.2.1)) hKG.2.1
-    (by simp only [AC02Formula.depth]; omega) (by omega)
-    (by simp only [ac02_imp_depth]; omega)
-    (by simp only [ac02_imp_size, AC02Formula.size]; omega) with ⟨⟨bBNeg, iBNeg⟩, hBNeg⟩
+    hBn_d (by omega) hdBCG (by omega)
   have hex_IdB_BN : ∃ e, bBNeg.steps = bIdB.steps ++ e :=
     ex_append_trans hIdBC.1 (ex_append_trans hS1.1 (ex_append_trans hM1.1
       (ex_append_trans hK1.1 (ex_append_trans hBToC.1 (ex_append_trans hex_BC_CG
@@ -745,14 +793,9 @@ private def ac02EmitUnpack2Imp {n : Nat} {cnf : CNF n} {maxSz : Nat}
       cnf (ac02Run [] bBNeg.steps) = true := by
     dsimp only [AC02Step.isValid, getF] at hIdB_f ⊢; rw [hIdB_f]
     simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true]
-    refine ⟨rfl, fun pr hpr => ?_⟩
-    simp only [List.zip_cons_cons, List.zip_nil_left, List.mem_cons, List.not_mem_nil, or_false] at hpr
-    rcases hpr with rfl | rfl
-    · exact hBNeg.2.1
-    · exact hBToG_f
-  rcases ac02Push bBNeg (.orCases iIdB [iBNeg, iBToG] ((B.imp C).imp G)) hv_bc
-    (by simp only [AC02Step.formula, ac02_imp_depth]; omega)
-    (by simp only [AC02Step.formula, ac02_imp_size]; omega) with ⟨⟨bBC, iBC⟩, hBC⟩
+    exact ⟨rfl, all2 hBNeg.2.1 hBToG_f⟩
+  obtain ⟨bBC, iBC, hBC⟩ := ac02Push bBNeg (.orCases iIdB [iBNeg, iBToG] ((B.imp C).imp G)) hv_bc
+    (Nat.le_trans hdBCG (by decide)) (Nat.le_trans hsBCG (by omega))
   have hex_A_BC : ∃ e, bBC.steps = bA.steps ++ e :=
     ex_append_trans hB.1 (ex_append_trans hC.1 (ex_append_trans hex_C_KG
       (ex_append_trans hBNeg.1 hBC.1)))
@@ -762,34 +805,13 @@ private def ac02EmitUnpack2Imp {n : Nat} {cnf : CNF n} {maxSz : Nat}
   have hv_end : (AC02Step.orCases iImp [iA, iBC] G).isValid cnf (ac02Run [] bBC.steps) = true := by
     dsimp only [AC02Step.isValid, getF] at hImp_f ⊢; rw [hImp_f]
     simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true]
-    refine ⟨rfl, fun pr hpr => ?_⟩
-    simp only [List.zip_cons_cons, List.zip_nil_left, List.mem_cons, List.not_mem_nil, or_false] at hpr
-    rcases hpr with rfl | rfl
-    · exact hA_f
-    · exact hBC.2.1
-  rcases ac02Push bBC (.orCases iImp [iA, iBC] G) hv_end
-    (by dsimp only [AC02Step.formula]; omega)
-    (by dsimp only [AC02Step.formula]; omega) with ⟨⟨bEnd, iEnd⟩, hEnd⟩
-  exact ⟨(bEnd, iEnd), ex_append_trans hA.1 (ex_append_trans hex_A_BC hEnd.1), hEnd.2.1, by
-    have hAl : bA.steps.length = b.steps.length + 1 := hA.2.2
-    have hBl : bB.steps.length = bA.steps.length + 1 := hB.2.2
-    have hCl : bC.steps.length = bB.steps.length + 1 := hC.2.2
-    have hIdBl : bIdB.steps.length = bC.steps.length + 5 := hIdB.2.2
-    have hIdBCl : bIdBC.steps.length = bIdB.steps.length + 5 := hIdBC.2.2
-    have hS1l : bS1.steps.length = bIdBC.steps.length + 1 := hS1.2.2
-    have hM1l : bM1.steps.length = bS1.steps.length + 1 := hM1.2.2
-    have hK1l : bK1.steps.length = bM1.steps.length + 1 := hK1.2.2
-    have hBToCl : bBToC.steps.length = bK1.steps.length + 5 := hBToC.2.2
-    have hK2l : bK2.steps.length = bBToC.steps.length + 1 := hK2.2.2
-    have hM2l : bM2.steps.length = bK2.steps.length + 1 := hM2.2.2
-    have hS2l : bS2.steps.length = bM2.steps.length + 1 := hS2.2.2
-    have hCGl : bCG.steps.length = bS2.steps.length + 1 := hCG.2.2
-    have hBToGl : bBToG.steps.length = bCG.steps.length + 5 := hBToG.2.2
-    have hKGl : bKG.steps.length = bBToG.steps.length + 1 := hKG.2.2
-    have hBNegl : bBNeg.steps.length = bKG.steps.length + 5 := hBNeg.2.2
-    have hBCl : bBC.steps.length = bBNeg.steps.length + 1 := hBC.2.2
-    have hEndl : bEnd.steps.length = bBC.steps.length + 1 := hEnd.2.2
-    dsimp only; omega⟩
+    exact ⟨rfl, all2 hA_f hBC.2.1⟩
+  obtain ⟨bEnd, iEnd, hEnd⟩ := ac02Push bBC (.orCases iImp [iA, iBC] G) hv_end
+    (by dsimp only [AC02Step.formula]; omega) (by dsimp only [AC02Step.formula]; omega)
+  refine ⟨bEnd, iEnd, ex_append_trans hA.1 (ex_append_trans hex_A_BC hEnd.1), hEnd.2.1, ?_⟩
+  rw [hEnd.2.2, hBC.2.2, hBNeg.2.2, hKG.2.2, hBToG.2.2, hCG.2.2, hS2.2.2, hM2.2.2, hK2.2.2,
+    hBToC.2.2, hK1.2.2, hM1.2.2, hS1.2.2, hIdBC.2.2, hIdB.2.2, hC.2.2, hB.2.2, hA.2.2]
+  simp only [Nat.add_assoc]; omega
 
 private def varF {n : Nat} (v : Fin n) : AC02Formula n :=
   AC02Formula.var v
@@ -836,7 +858,7 @@ private theorem sumSize_le_of_forall {n : Nat} (k : Nat) :
       have h2 := sumSize_le_of_forall k gs fun g hg => h g (List.mem_cons_of_mem f hg)
       simp only [AC02Formula.size.sumSize, List.length_cons, Nat.mul_succ]; omega
 
-private def ac02EmitResLit {n : Nat} {cnf : CNF n} {maxSz : Nat}
+private theorem ac02EmitResLit {n : Nat} {cnf : CNF n} {maxSz : Nat}
     (b : AC02Builder cnf 6 maxSz) (p : AC02Formula n) (fs1 fs2 gs : List (AC02Formula n))
     (i1 i2 : Nat)
     (h1 : getF (ac02Run [] b.steps) i1 = some (.orList fs1))
@@ -846,21 +868,21 @@ private def ac02EmitResLit {n : Nat} {cnf : CNF n} {maxSz : Nat}
     (hgd : ∀ h ∈ gs, h.depth ≤ 1) (hgs : ∀ h ∈ gs, h.size ≤ 6)
     (hlen1 : fs1.length ≤ 4) (hlen2 : fs2.length ≤ 4) (hleng : gs.length ≤ 4)
     (hsz : 600 ≤ maxSz) :
-    { q : AC02Builder cnf 6 maxSz × Nat //
-      (∃ extra, q.1.steps = b.steps ++ extra) ∧
-      getF (ac02Run [] q.1.steps) q.2 = some (.orList gs) ∧
-      q.1.steps.length ≤ b.steps.length + 60 } := by
+    ∃ (b' : AC02Builder cnf 6 maxSz) (i' : Nat),
+      (∃ extra, b'.steps = b.steps ++ extra) ∧
+      getF (ac02Run [] b'.steps) i' = some (.orList gs) ∧
+      b'.steps.length ≤ b.steps.length + 60 := by
   have hgsz : 8 * (AC02Formula.orList gs).size + 200 ≤ maxSz := by
     have hsum := sumSize_le_of_forall 6 gs hgs
     dsimp only [AC02Formula.size]; omega
-  rcases ac02EmitRes b p fs1 fs2 gs i1 i2 h1 h2 hsub1 hsub2 hpd (by omega) hgd
-    (fun h hh => Nat.le_trans (hgs h hh) (by omega)) hgsz with ⟨⟨b1, iEnd⟩, hEnd⟩
-  exact ⟨(b1, iEnd), hEnd.1, hEnd.2.1, by
+  obtain ⟨b1, iEnd, hEnd⟩ := ac02EmitRes b p fs1 fs2 gs i1 i2 h1 h2 hsub1 hsub2 hpd (by omega) hgd
+    (fun h hh => Nat.le_trans (hgs h hh) (by omega)) hgsz
+  exact ⟨b1, iEnd, hEnd.1, hEnd.2.1, by
     have hl : b1.steps.length ≤ b.steps.length + fs1.length + fs2.length + 10 * gs.length + 12 :=
       hEnd.2.2
-    dsimp only; omega⟩
+    omega⟩
 
-private def ac02EmitResVar {n : Nat} {cnf : CNF n} {maxSz : Nat}
+private theorem ac02EmitResVar {n : Nat} {cnf : CNF n} {maxSz : Nat}
     (b : AC02Builder cnf 6 maxSz) (v : Fin n) (fs1 fs2 gs : List (AC02Formula n))
     (i1 i2 : Nat)
     (h1 : getF (ac02Run [] b.steps) i1 = some (.orList fs1))
@@ -869,13 +891,36 @@ private def ac02EmitResVar {n : Nat} {cnf : CNF n} {maxSz : Nat}
     (hgd : ∀ h ∈ gs, h.depth ≤ 1) (hgs : ∀ h ∈ gs, h.size ≤ 6)
     (hlen1 : fs1.length ≤ 4) (hlen2 : fs2.length ≤ 4) (hleng : gs.length ≤ 4)
     (hsz : 600 ≤ maxSz) :
-    { q : AC02Builder cnf 6 maxSz × Nat //
-      (∃ extra, q.1.steps = b.steps ++ extra) ∧
-      getF (ac02Run [] q.1.steps) q.2 = some (.orList gs) ∧
-      q.1.steps.length ≤ b.steps.length + 60 } :=
+    ∃ (b' : AC02Builder cnf 6 maxSz) (i' : Nat),
+      (∃ extra, b'.steps = b.steps ++ extra) ∧
+      getF (ac02Run [] b'.steps) i' = some (.orList gs) ∧
+      b'.steps.length ≤ b.steps.length + 60 :=
   ac02EmitResLit b (varF v) fs1 fs2 gs i1 i2 h1 h2 hsub1 hsub2
     (by simp only [varF_depth]; omega) (by simp only [varF_size]; omega)
     hgd hgs hlen1 hlen2 hleng hsz
+
+private theorem varF_d1 {n : Nat} (v : Fin n) : (varF v).depth ≤ 1 := Nat.zero_le 1
+private theorem nvarF_d1 {n : Nat} (v : Fin n) : (nvarF v).depth ≤ 1 := Nat.zero_le 1
+private theorem varF_s6 {n : Nat} (v : Fin n) : (varF v).size ≤ 6 := by rw [varF_size]; decide
+private theorem nvarF_s6 {n : Nat} (v : Fin n) : (nvarF v).size ≤ 6 := by rw [nvarF_size]; decide
+private theorem posLitF_d1 {n : Nat} (v : Fin n) (s : Bool) : (posLitF v s).depth ≤ 1 := by
+  rw [posLitF_depth]; decide
+private theorem posLitF_s6 {n : Nat} (v : Fin n) (s : Bool) : (posLitF v s).size ≤ 6 :=
+  Nat.le_trans (posLitF_size v s) (by decide)
+private theorem negLitF_d1 {n : Nat} (v : Fin n) (s : Bool) : (negLitF v s).depth ≤ 1 := by
+  rw [negLitF_depth]; decide
+private theorem negLitF_s6 {n : Nat} (v : Fin n) (s : Bool) : (negLitF v s).size ≤ 6 :=
+  Nat.le_trans (negLitF_size v s) (by decide)
+private theorem neg_d1 {n : Nat} {φ : AC02Formula n} (h : φ.depth ≤ 1) : φ.neg.depth ≤ 1 := by
+  simp only [AC02Formula.depth]; omega
+private theorem neg_s6 {n : Nat} {φ : AC02Formula n} (h : φ.size ≤ 5) : φ.neg.size ≤ 6 := by
+  simp only [AC02Formula.size]; omega
+private theorem s20 {n : Nat} {φ : AC02Formula n} (h : φ.size ≤ 6) : φ.size ≤ 20 :=
+  Nat.le_trans h (by decide)
+private theorem len1_le4 {α : Type} (a : α) : [a].length ≤ 4 := by change 1 ≤ 4; decide
+private theorem len2_le4 {α : Type} (a b : α) : [a, b].length ≤ 4 := by change 2 ≤ 4; decide
+private theorem len3_le4 {α : Type} (a b c : α) : [a, b, c].length ≤ 4 := by change 3 ≤ 4; decide
+private theorem len4_le4 {α : Type} (a b c d : α) : [a, b, c, d].length ≤ 4 := Nat.le_refl 4
 
 private theorem clause1_size_le {n : Nat} (v : Fin n) (s : Bool) :
     (clauseToAC02 [⟨v, s⟩]).size ≤ 3 := by
@@ -895,23 +940,23 @@ private theorem clause2_size_le {n : Nat} (v1 v2 : Fin n) (s1 s2 : Bool) :
   dsimp only [AC02Formula.size, AC02Formula.size.sumSize]
   omega
 
-private def ac02EmitUnitXorEq {n : Nat} {cnf : CNF n} {maxSz : Nat}
+private theorem ac02EmitUnitXorEq {n : Nat} {cnf : CNF n} {maxSz : Nat}
     (b : AC02Builder cnf 6 maxSz) (v : Fin n) (s : Bool)
     (hc : [⟨v, s⟩] ∈ cnf) (hsz : 200 ≤ maxSz) :
-    { p : AC02Builder cnf 6 maxSz × Nat //
-      (∃ extra, p.1.steps = b.steps ++ extra) ∧
-      getF (ac02Run [] p.1.steps) p.2 = some (xorEqFormula [varF v] s) ∧
-      p.1.steps.length = b.steps.length + 9 } := by
+    ∃ (b' : AC02Builder cnf 6 maxSz) (i' : Nat),
+      (∃ extra, b'.steps = b.steps ++ extra) ∧
+      getF (ac02Run [] b'.steps) i' = some (xorEqFormula [varF v] s) ∧
+      b'.steps.length = b.steps.length + 9 := by
   have hcl_sz : (clauseToAC02 [⟨v, s⟩]).size ≤ maxSz :=
     Nat.le_trans (clause1_size_le v s) (by omega)
-  rcases ac02EmitHyp b [⟨v, s⟩] hc hcl_sz with ⟨⟨b1, i1⟩, h1⟩
+  obtain ⟨b1, i1, h1⟩ := ac02EmitHyp b [⟨v, s⟩] hc hcl_sz
   let lv : AC02Formula n := posLitF v s
   have hl_eq : clauseToAC02 [⟨v, s⟩] = .orList [lv] := by
     cases s <;> rfl
   have hld : lv.depth ≤ 1 := by
     have := posLitF_depth v s; dsimp only [lv]; omega
   have hls : lv.size ≤ 2 := posLitF_size v s
-  rcases ac02EmitStripSingletonOr b1 i1 lv (hl_eq ▸ h1.2.1) hld (by omega) with ⟨⟨b2, i2⟩, h2⟩
+  obtain ⟨b2, i2, h2⟩ := ac02EmitStripSingletonOr b1 i1 lv (hl_eq ▸ h1.2.1) hld (by omega)
   have hdX : (xorEqFormula [varF v] s).depth ≤ 1 :=
     ac02_xorEq_depth _ _ fun f hf => by obtain rfl := List.mem_singleton.mp hf; rfl
   have hsX : (xorEqFormula [varF v] s).size ≤ 3 :=
@@ -919,48 +964,47 @@ private def ac02EmitUnitXorEq {n : Nat} {cnf : CNF n} {maxSz : Nat}
   have hax_eq : (AC02Step.axXorSingleton (varF v) s).formula (ac02Run [] b2.steps) =
       lv.imp (xorEqFormula [varF v] s) := by
     cases s <;> rfl
-  rcases ac02Push b2 (.axXorSingleton (varF v) s) rfl
+  obtain ⟨b3, i3, h3⟩ := ac02Push b2 (.axXorSingleton (varF v) s) rfl
     (by rw [hax_eq, ac02_imp_depth]; omega)
-    (by rw [hax_eq, ac02_imp_size]; omega) with ⟨⟨b3, i3⟩, h3⟩
-  rcases ac02EmitMP b3 i2 i3 lv (xorEqFormula [varF v] s)
-    (ac02Run_mono_of_ex h3.1 h2.2.1) (hax_eq ▸ h3.2.1)
-    (by omega) (by omega) with ⟨⟨b4, i4⟩, h4⟩
-  exact ⟨(b4, i4), ex_append_trans h1.1 (ex_append_trans h2.1 (ex_append_trans h3.1 h4.1)),
+    (by rw [hax_eq, ac02_imp_size]; omega)
+  obtain ⟨b4, i4, h4⟩ := ac02EmitMP b3 i2 i3 lv (xorEqFormula [varF v] s)
+    (ac02Run_mono_of_ex h3.1 h2.2.1) (hax_eq ▸ h3.2.1) (by omega) (by omega)
+  exact ⟨b4, i4, ex_append_trans h1.1 (ex_append_trans h2.1 (ex_append_trans h3.1 h4.1)),
     h4.2.1, by
     have h1l : b1.steps.length = b.steps.length + 1 := h1.2.2
     have h2l : b2.steps.length = b1.steps.length + 6 := h2.2.2
     have h3l : b3.steps.length = b2.steps.length + 1 := h3.2.2
     have h4l : b4.steps.length = b3.steps.length + 1 := h4.2.2
-    dsimp only; omega⟩
+    omega⟩
 
-private def ac02EmitCleanNeg {n : Nat} {cnf : CNF n} {maxSz : Nat}
+private theorem ac02EmitCleanNeg {n : Nat} {cnf : CNF n} {maxSz : Nat}
     (b : AC02Builder cnf 6 maxSz) (idx : Nat) (v : Fin n) (s : Bool)
     (fs : List (AC02Formula n))
     (hidx : getF (ac02Run [] b.steps) idx = some (.orList ((posLitF v s).neg :: fs)))
     (hfd : ∀ f ∈ fs, f.depth ≤ 1) (hfs : ∀ f ∈ fs, f.size ≤ 20)
     (hsz : 4 * (AC02Formula.orList (negLitF v s :: fs)).size + 80 ≤ maxSz) :
-    { p : AC02Builder cnf 6 maxSz × Nat //
-      (∃ extra, p.1.steps = b.steps ++ extra) ∧
-      getF (ac02Run [] p.1.steps) p.2 = some (.orList (negLitF v s :: fs)) ∧
-      p.1.steps.length ≤ b.steps.length + fs.length + 8 } := by
+    ∃ (b' : AC02Builder cnf 6 maxSz) (i' : Nat),
+      (∃ extra, b'.steps = b.steps ++ extra) ∧
+      getF (ac02Run [] b'.steps) i' = some (.orList (negLitF v s :: fs)) ∧
+      b'.steps.length ≤ b.steps.length + fs.length + 8 := by
   cases s with
   | true =>
-      exact ⟨(b, idx), ⟨[], (List.append_nil _).symm⟩, hidx, by dsimp only; omega⟩
+      exact ⟨b, idx, ⟨[], (List.append_nil _).symm⟩, hidx, by omega⟩
   | false =>
-      rcases ac02EmitElimDoubleNeg b idx (varF v) fs hidx rfl (by simp only [varF_size]; omega)
-        hfd hfs hsz with ⟨⟨b1, i1⟩, h1⟩
-      exact ⟨(b1, i1), h1.1, h1.2.1, by
+      obtain ⟨b1, i1, h1⟩ := ac02EmitElimDoubleNeg b idx (varF v) fs hidx rfl
+        (by simp only [varF_size]; omega) hfd hfs hsz
+      exact ⟨b1, i1, h1.1, h1.2.1, by
         have h1l : b1.steps.length = b.steps.length + fs.length + 8 := h1.2.2
-        dsimp only; omega⟩
+        omega⟩
 
-private def ac02EmitInputEq {n : Nat} {cnf : CNF n} {maxSz : Nat}
+private theorem ac02EmitInputEq {n : Nat} {cnf : CNF n} {maxSz : Nat}
     (b : AC02Builder cnf 6 maxSz) (g x : Fin n)
     (hc1 : [⟨g, false⟩, ⟨x, true⟩] ∈ cnf) (hc2 : [⟨g, true⟩, ⟨x, false⟩] ∈ cnf)
     (hsz : 600 ≤ maxSz) :
-    { p : AC02Builder cnf 6 maxSz × Nat //
-      (∃ extra, p.1.steps = b.steps ++ extra) ∧
-      getF (ac02Run [] p.1.steps) p.2 = some (xorEqFormula [varF g, varF x] false) ∧
-      p.1.steps.length ≤ b.steps.length + 350 } := by
+    ∃ (b' : AC02Builder cnf 6 maxSz) (i' : Nat),
+      (∃ extra, b'.steps = b.steps ++ extra) ∧
+      getF (ac02Run [] b'.steps) i' = some (xorEqFormula [varF g, varF x] false) ∧
+      b'.steps.length ≤ b.steps.length + 350 := by
   let X : AC02Formula n := xorEqFormula [varF g, varF x] false
   have hXd : X.depth ≤ 1 := ac02_xorEq_depth _ _ fun f hf => by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
@@ -968,22 +1012,20 @@ private def ac02EmitInputEq {n : Nat} {cnf : CNF n} {maxSz : Nat}
   have hXs : X.size ≤ 4 := ac02_xorEq_size _ _ fun f hf => by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
     rcases hf with rfl | rfl <;> exact Nat.le_refl 1
-  rcases ac02EmitHyp b [⟨g, false⟩, ⟨x, true⟩] hc1
-    (Nat.le_trans (clause2_size_le g x false true) (by omega)) with ⟨⟨b1, iC1⟩, h1⟩
-  rcases ac02EmitHyp b1 [⟨g, true⟩, ⟨x, false⟩] hc2
-    (Nat.le_trans (clause2_size_le g x true false) (by omega)) with ⟨⟨b2, iC2⟩, h2⟩
+  obtain ⟨b1, iC1, h1⟩ := ac02EmitHyp b [⟨g, false⟩, ⟨x, true⟩] hc1
+    (Nat.le_trans (clause2_size_le g x false true) (by omega))
+  obtain ⟨b2, iC2, h2⟩ := ac02EmitHyp b1 [⟨g, true⟩, ⟨x, false⟩] hc2
+    (Nat.le_trans (clause2_size_le g x true false) (by omega))
   have hp1_eq : (AC02Step.xorPairIntro (varF g) (varF x) true true).formula (ac02Run [] b2.steps) =
       (varF g).imp ((varF x).imp X) := rfl
-  rcases ac02Push b2 (.xorPairIntro (varF g) (varF x) true true) rfl
+  obtain ⟨b3, iP1, h3⟩ := ac02Push b2 (.xorPairIntro (varF g) (varF x) true true) rfl
     (by rw [hp1_eq, ac02_imp_depth, ac02_imp_depth, varF_depth, varF_depth]; omega)
-    (by rw [hp1_eq, ac02_imp_size, ac02_imp_size, varF_size, varF_size]; omega) with
-    ⟨⟨b3, iP1⟩, h3⟩
-  rcases ac02EmitUnpack2Imp b3 (varF g) (varF x) X iP1 (hp1_eq ▸ h3.2.1)
+    (by rw [hp1_eq, ac02_imp_size, ac02_imp_size, varF_size, varF_size]; omega)
+  obtain ⟨b4, iU1, h4⟩ := ac02EmitUnpack2Imp b3 (varF g) (varF x) X iP1 (hp1_eq ▸ h3.2.1)
     (by simp only [varF_depth]; omega) (by simp only [varF_depth]; omega) hXd
-    (by simp only [varF_size]; omega) (by simp only [varF_size]; omega) (by omega)
-    (by omega) with ⟨⟨b4, iU1⟩, h4⟩
-  rcases ac02EmitResVar b4 g [varF g, nvarF x] [nvarF g, nvarF x, X] [nvarF x, X] iC2 iU1
-    (ac02Run_mono_of_ex (ex_append_trans h3.1 h4.1) h2.2.1) h4.2.1
+    (by simp only [varF_size]; omega) (by simp only [varF_size]; omega) (by omega) (by omega)
+  obtain ⟨b5, iD1, h5⟩ := ac02EmitResVar b4 g [varF g, nvarF x] [nvarF g, nvarF x, X] [nvarF x, X]
+    iC2 iU1 (ac02Run_mono_of_ex (ex_append_trans h3.1 h4.1) h2.2.1) h4.2.1
     (by
       rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
       rcases hf with rfl | rfl <;> simp)
@@ -1000,22 +1042,20 @@ private def ac02EmitInputEq {n : Nat} {cnf : CNF n} {maxSz : Nat}
       rcases hh with rfl | rfl
       · simp only [nvarF_size]; omega
       · omega)
-    (by simp) (by simp) (by simp) hsz with ⟨⟨b5, iD1⟩, h5⟩
+    (by simp) (by simp) (by simp) hsz
   have hp2_eq : (AC02Step.xorPairIntro (varF g) (varF x) false false).formula
       (ac02Run [] b5.steps) = (nvarF g).imp ((nvarF x).imp X) := rfl
-  rcases ac02Push b5 (.xorPairIntro (varF g) (varF x) false false) rfl
+  obtain ⟨b6, iP2, h6⟩ := ac02Push b5 (.xorPairIntro (varF g) (varF x) false false) rfl
     (by rw [hp2_eq, ac02_imp_depth, ac02_imp_depth, nvarF_depth, nvarF_depth]; omega)
-    (by rw [hp2_eq, ac02_imp_size, ac02_imp_size, nvarF_size, nvarF_size]; omega) with
-    ⟨⟨b6, iP2⟩, h6⟩
-  rcases ac02EmitUnpack2Imp b6 (nvarF g) (nvarF x) X iP2 (hp2_eq ▸ h6.2.1)
+    (by rw [hp2_eq, ac02_imp_size, ac02_imp_size, nvarF_size, nvarF_size]; omega)
+  obtain ⟨b7, iU2, h7⟩ := ac02EmitUnpack2Imp b6 (nvarF g) (nvarF x) X iP2 (hp2_eq ▸ h6.2.1)
     (by simp only [nvarF_depth]; omega) (by simp only [nvarF_depth]; omega) hXd
-    (by simp only [nvarF_size]; omega) (by simp only [nvarF_size]; omega) (by omega)
-    (by omega) with ⟨⟨b7, iU2⟩, h7⟩
+    (by simp only [nvarF_size]; omega) (by simp only [nvarF_size]; omega) (by omega) (by omega)
   have hex_1_7 : ∃ e, b7.steps = b1.steps ++ e :=
     ex_append_trans h2.1 (ex_append_trans h3.1 (ex_append_trans h4.1
       (ex_append_trans h5.1 (ex_append_trans h6.1 h7.1))))
-  rcases ac02EmitResLit b7 (nvarF g) [nvarF g, varF x] [(nvarF g).neg, (nvarF x).neg, X]
-    [(nvarF x).neg, varF x, X] iC1 iU2
+  obtain ⟨b8, iD2, h8⟩ := ac02EmitResLit b7 (nvarF g) [nvarF g, varF x]
+    [(nvarF g).neg, (nvarF x).neg, X] [(nvarF x).neg, varF x, X] iC1 iU2
     (ac02Run_mono_of_ex hex_1_7 h1.2.1) h7.2.1
     (by
       rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
@@ -1036,8 +1076,8 @@ private def ac02EmitInputEq {n : Nat} {cnf : CNF n} {maxSz : Nat}
       · simp only [AC02Formula.size, nvarF_size]; omega
       · simp only [varF_size]; omega
       · omega)
-    (by simp) (by simp) (by simp) hsz with ⟨⟨b8, iD2⟩, h8⟩
-  rcases ac02EmitElimDoubleNeg b8 iD2 (varF x) [varF x, X] h8.2.1 rfl
+    (by simp) (by simp) (by simp) hsz
+  obtain ⟨b9, iD3, h9⟩ := ac02EmitElimDoubleNeg b8 iD2 (varF x) [varF x, X] h8.2.1 rfl
     (by simp only [varF_size]; omega)
     (fun f hf => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
@@ -1049,11 +1089,10 @@ private def ac02EmitInputEq {n : Nat} {cnf : CNF n} {maxSz : Nat}
       rcases hf with rfl | rfl
       · simp only [varF_size]; omega
       · omega)
-    (by simp only [AC02Formula.size, AC02Formula.size.sumSize, varF_size]; omega) with
-    ⟨⟨b9, iD3⟩, h9⟩
+    (by simp only [AC02Formula.size, AC02Formula.size.sumSize, varF_size]; omega)
   have hex_5_9 : ∃ e, b9.steps = b5.steps ++ e :=
     ex_append_trans h6.1 (ex_append_trans h7.1 (ex_append_trans h8.1 h9.1))
-  rcases ac02EmitResVar b9 x [varF x, varF x, X] [nvarF x, X] [X] iD3 iD1
+  obtain ⟨b10, iD4, h10⟩ := ac02EmitResVar b9 x [varF x, varF x, X] [nvarF x, X] [X] iD3 iD1
     h9.2.1 (ac02Run_mono_of_ex hex_5_9 h5.2.1)
     (by
       rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
@@ -1063,12 +1102,12 @@ private def ac02EmitInputEq {n : Nat} {cnf : CNF n} {maxSz : Nat}
       rcases hf with rfl | rfl <;> simp)
     (fun h hh => by obtain rfl := List.mem_singleton.mp hh; exact hXd)
     (fun h hh => by obtain rfl := List.mem_singleton.mp hh; omega)
-    (by simp) (by simp) (by simp) hsz with ⟨⟨b10, iD4⟩, h10⟩
-  rcases ac02EmitStripSingletonOr b10 iD4 X h10.2.1 hXd (by omega) with ⟨⟨b11, iEnd⟩, h11⟩
+    (by simp) (by simp) (by simp) hsz
+  obtain ⟨b11, iEnd, h11⟩ := ac02EmitStripSingletonOr b10 iD4 X h10.2.1 hXd (by omega)
   have hexAll : ∃ e, b11.steps = b.steps ++ e :=
     ex_append_trans h1.1 (ex_append_trans hex_1_7 (ex_append_trans h8.1
       (ex_append_trans h9.1 (ex_append_trans h10.1 h11.1))))
-  exact ⟨(b11, iEnd), hexAll, h11.2.1, by
+  exact ⟨b11, iEnd, hexAll, h11.2.1, by
     have hl1 : b1.steps.length = b.steps.length + 1 := h1.2.2
     have hl2 : b2.steps.length = b1.steps.length + 1 := h2.2.2
     have hl3 : b3.steps.length = b2.steps.length + 1 := h3.2.2
@@ -1080,16 +1119,16 @@ private def ac02EmitInputEq {n : Nat} {cnf : CNF n} {maxSz : Nat}
     have hl9 : b9.steps.length = b8.steps.length + 2 + 8 := h9.2.2
     have hl10 : b10.steps.length ≤ b9.steps.length + 60 := h10.2.2
     have hl11 : b11.steps.length = b10.steps.length + 6 := h11.2.2
-    dsimp only; omega⟩
+    omega⟩
 
-private def ac02EmitXor2Leaf {n : Nat} {cnf : CNF n} {maxSz : Nat}
+private theorem ac02EmitXor2Leaf {n : Nat} {cnf : CNF n} {maxSz : Nat}
     (b : AC02Builder cnf 6 maxSz) (g6 a bV : Fin n) (sa sb : Bool) (hsz : 600 ≤ maxSz) :
-    { p : AC02Builder cnf 6 maxSz × Nat //
-      (∃ extra, p.1.steps = b.steps ++ extra) ∧
-      getF (ac02Run [] p.1.steps) p.2 = some (.orList
+    ∃ (b' : AC02Builder cnf 6 maxSz) (i' : Nat),
+      (∃ extra, b'.steps = b.steps ++ extra) ∧
+      getF (ac02Run [] b'.steps) i' = some (.orList
         [negLitF g6 (xor sa sb), negLitF a sa, negLitF bV sb,
          xorEqFormula [varF g6, varF a, varF bV] false]) ∧
-      p.1.steps.length ≤ b.steps.length + 400 } := by
+      b'.steps.length ≤ b.steps.length + 400 := by
   let s6 := xor sa sb
   let la : AC02Formula n := posLitF a sa
   let lb : AC02Formula n := posLitF bV sb
@@ -1097,215 +1136,146 @@ private def ac02EmitXor2Leaf {n : Nat} {cnf : CNF n} {maxSz : Nat}
   let Xab : AC02Formula n := xorEqFormula [varF a, varF bV] s6
   let Xg : AC02Formula n := xorEqFormula [varF g6] s6
   let X3 : AC02Formula n := xorEqFormula [varF g6, varF a, varF bV] false
-  have hla_d : la.depth = 0 := posLitF_depth a sa
-  have hlb_d : lb.depth = 0 := posLitF_depth bV sb
-  have hlg_d : lg.depth = 0 := posLitF_depth g6 s6
-  have hla_s : la.size ≤ 2 := posLitF_size a sa
-  have hlb_s : lb.size ≤ 2 := posLitF_size bV sb
-  have hlg_s : lg.size ≤ 2 := posLitF_size g6 s6
-  have hna_d : (negLitF a sa).depth = 0 := negLitF_depth a sa
-  have hnb_d : (negLitF bV sb).depth = 0 := negLitF_depth bV sb
-  have hng_d : (negLitF g6 s6).depth = 0 := negLitF_depth g6 s6
-  have hna_s : (negLitF a sa).size ≤ 2 := negLitF_size a sa
-  have hnb_s : (negLitF bV sb).size ≤ 2 := negLitF_size bV sb
-  have hng_s : (negLitF g6 s6).size ≤ 2 := negLitF_size g6 s6
-  have hXab_d : Xab.depth ≤ 1 := ac02_xorEq_depth _ _ fun f hf => by
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hf; rcases hf with rfl | rfl <;> rfl
-  have hXg_d : Xg.depth ≤ 1 := ac02_xorEq_depth _ _ fun f hf => by
-    obtain rfl := List.mem_singleton.mp hf; rfl
-  have hX3_d : X3.depth ≤ 1 := ac02_xorEq_depth _ _ fun f hf => by
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-    rcases hf with rfl | rfl | rfl <;> rfl
-  have hXab_s : Xab.size ≤ 4 := ac02_xorEq_size _ _ fun f hf => by
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-    rcases hf with rfl | rfl <;> exact Nat.le_refl 1
-  have hXg_s : Xg.size ≤ 3 := ac02_xorEq_size _ _ fun f hf => by
-    obtain rfl := List.mem_singleton.mp hf; exact Nat.le_refl 1
-  have hX3_s : X3.size ≤ 5 := ac02_xorEq_size _ _ fun f hf => by
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-    rcases hf with rfl | rfl | rfl <;> exact Nat.le_refl 1
+  have hla_d : la.depth ≤ 1 := posLitF_d1 a sa
+  have hlb_d : lb.depth ≤ 1 := posLitF_d1 bV sb
+  have hlg_d : lg.depth ≤ 1 := posLitF_d1 g6 s6
+  have hla_s2 : la.size ≤ 2 := posLitF_size a sa
+  have hlb_s2 : lb.size ≤ 2 := posLitF_size bV sb
+  have hlg_s2 : lg.size ≤ 2 := posLitF_size g6 s6
+  have hla_s : la.size ≤ 6 := posLitF_s6 a sa
+  have hlb_s : lb.size ≤ 6 := posLitF_s6 bV sb
+  have hlg_s : lg.size ≤ 6 := posLitF_s6 g6 s6
+  have hlan_d : la.neg.depth ≤ 1 := neg_d1 hla_d
+  have hlbn_d : lb.neg.depth ≤ 1 := neg_d1 hlb_d
+  have hlgn_d : lg.neg.depth ≤ 1 := neg_d1 hlg_d
+  have hlan_s : la.neg.size ≤ 6 := neg_s6 (Nat.le_trans hla_s2 (by decide))
+  have hlbn_s : lb.neg.size ≤ 6 := neg_s6 (Nat.le_trans hlb_s2 (by decide))
+  have hlgn_s : lg.neg.size ≤ 6 := neg_s6 (Nat.le_trans hlg_s2 (by decide))
+  have hna_d : (negLitF a sa).depth ≤ 1 := negLitF_d1 a sa
+  have hnb_d : (negLitF bV sb).depth ≤ 1 := negLitF_d1 bV sb
+  have hng_d : (negLitF g6 s6).depth ≤ 1 := negLitF_d1 g6 s6
+  have hna_s : (negLitF a sa).size ≤ 6 := negLitF_s6 a sa
+  have hnb_s : (negLitF bV sb).size ≤ 6 := negLitF_s6 bV sb
+  have hng_s : (negLitF g6 s6).size ≤ 6 := negLitF_s6 g6 s6
+  have hXab_d : Xab.depth ≤ 1 := ac02_xorEq_depth _ _ (all2 rfl rfl)
+  have hXg_d : Xg.depth ≤ 1 := ac02_xorEq_depth _ _ fun _ h => List.mem_singleton.mp h ▸ rfl
+  have hX3_d : X3.depth ≤ 1 := ac02_xorEq_depth _ _ (all3 rfl rfl rfl)
+  have hXab_s : Xab.size ≤ 4 := ac02_xorEq_size _ _ (all2 (Nat.le_refl 1) (Nat.le_refl 1))
+  have hXg_s : Xg.size ≤ 3 := ac02_xorEq_size _ _ fun _ h => List.mem_singleton.mp h ▸ Nat.le_refl 1
+  have hX3_s : X3.size ≤ 5 := ac02_xorEq_size _ _ (all3 (Nat.le_refl 1) (Nat.le_refl 1) (Nat.le_refl 1))
+  have hX3_s6 : X3.size ≤ 6 := by omega
   have hpair_eq : (AC02Step.xorPairIntro (varF a) (varF bV) sa sb).formula (ac02Run [] b.steps) =
       la.imp (lb.imp Xab) := by
     cases sa <;> cases sb <;> rfl
-  rcases ac02Push b (.xorPairIntro (varF a) (varF bV) sa sb) rfl
-    (by rw [hpair_eq, ac02_imp_depth, ac02_imp_depth]; omega)
-    (by rw [hpair_eq, ac02_imp_size, ac02_imp_size]; omega) with ⟨⟨b1, i1⟩, h1⟩
-  rcases ac02EmitUnpack2Imp b1 la lb Xab i1 (hpair_eq ▸ h1.2.1) (by omega) (by omega) hXab_d
-    (by omega) (by omega) (by omega) (by omega) with ⟨⟨b2, i2⟩, h2⟩
+  obtain ⟨b1, i1, h1⟩ := ac02Push b (.xorPairIntro (varF a) (varF bV) sa sb) rfl
+    (by rw [hpair_eq]; exact Nat.le_trans (imp_d hla_d (imp_d hlb_d hXab_d)) (by decide))
+    (by rw [hpair_eq]; exact Nat.le_trans (imp_s hla_s (imp_s hlb_s hXab_s)) (by omega))
+  obtain ⟨b2, i2, h2⟩ := ac02EmitUnpack2Imp b1 la lb Xab i1 (hpair_eq ▸ h1.2.1) hla_d hlb_d
+    hXab_d (by omega) (by omega) (by omega) (by omega)
   have hcomb_eq : (AC02Step.axXorCombine [varF g6] [varF a, varF bV] s6 s6).formula
       (ac02Run [] b2.steps) = Xg.imp (Xab.imp X3) := by
     dsimp only [AC02Step.formula, Xg, Xab, X3]; rw [Bool.xor_self]; rfl
-  rcases ac02Push b2 (.axXorCombine [varF g6] [varF a, varF bV] s6 s6) rfl
-    (by rw [hcomb_eq, ac02_imp_depth, ac02_imp_depth]; omega)
-    (by rw [hcomb_eq, ac02_imp_size, ac02_imp_size]; omega) with ⟨⟨b3, i3⟩, h3⟩
-  rcases ac02EmitUnpack2Imp b3 Xg Xab X3 i3 (hcomb_eq ▸ h3.2.1) hXg_d hXab_d hX3_d
-    (by omega) (by omega) (by omega) (by omega) with ⟨⟨b4, i4⟩, h4⟩
-  rcases ac02EmitResLit b4 Xab [la.neg, lb.neg, Xab] [Xg.neg, Xab.neg, X3]
+  obtain ⟨b3, i3, h3⟩ := ac02Push b2 (.axXorCombine [varF g6] [varF a, varF bV] s6 s6) rfl
+    (by rw [hcomb_eq]; exact Nat.le_trans (imp_d hXg_d (imp_d hXab_d hX3_d)) (by decide))
+    (by rw [hcomb_eq]; exact Nat.le_trans (imp_s hXg_s (imp_s hXab_s hX3_s)) (by omega))
+  obtain ⟨b4, i4, h4⟩ := ac02EmitUnpack2Imp b3 Xg Xab X3 i3 (hcomb_eq ▸ h3.2.1) hXg_d hXab_d hX3_d
+    (by omega) (by omega) (by omega) (by omega)
+  have hXgn_d : Xg.neg.depth ≤ 1 := neg_d1 hXg_d
+  have hXgn_s : Xg.neg.size ≤ 6 := neg_s6 (by omega)
+  obtain ⟨b5, i5, h5⟩ := ac02EmitResLit b4 Xab [la.neg, lb.neg, Xab] [Xg.neg, Xab.neg, X3]
     [Xg.neg, la.neg, lb.neg, X3] i2 i4
     (ac02Run_mono_of_ex (ex_append_trans h3.1 h4.1) h2.2.1) h4.2.1
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl <;> simp)
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl <;> simp)
-    hXab_d (by omega)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl | rfl | rfl <;>
-        (try dsimp only [AC02Formula.depth]) <;> omega)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl | rfl | rfl <;>
-        (try dsimp only [AC02Formula.size]) <;> omega)
-    (by simp) (by simp) (by simp) hsz with ⟨⟨b5, i5⟩, h5⟩
+    (all3 (Or.inr (mt mh)) (Or.inr (mt (mt mh))) (Or.inl rfl))
+    (all3 (Or.inr mh) (Or.inl rfl) (Or.inr (mt (mt (mt mh)))))
+    hXab_d (by omega) (all4 hXgn_d hlan_d hlbn_d hX3_d) (all4 hXgn_s hlan_s hlbn_s hX3_s6)
+    (len3_le4 _ _ _) (len3_le4 _ _ _) (len4_le4 _ _ _ _) hsz
   have hsing_eq : (AC02Step.axXorSingleton (varF g6) s6).formula (ac02Run [] b5.steps) =
       .orList [lg.neg, Xg] := by
     have hgen : ∀ s : Bool,
         (AC02Step.axXorSingleton (varF g6) s).formula (ac02Run [] b5.steps) =
-          .orList [(posLitF g6 s).neg, xorEqFormula [varF g6] s] := by
-      intro s; cases s <;> rfl
+          .orList [(posLitF g6 s).neg, xorEqFormula [varF g6] s] := fun s => by cases s <;> rfl
     exact hgen s6
-  rcases ac02Push b5 (.axXorSingleton (varF g6) s6) rfl
-    (by
-      rw [hsing_eq]
-      exact ac02_or_depth_le 5 fun f hf => by
-        simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-        rcases hf with rfl | rfl <;> (try dsimp only [AC02Formula.depth]) <;> omega)
-    (by
-      rw [hsing_eq]
-      dsimp only [AC02Formula.size, AC02Formula.size.sumSize]
-      omega) with ⟨⟨b6, i6⟩, h6⟩
-  rcases ac02EmitResLit b6 Xg [lg.neg, Xg] [Xg.neg, la.neg, lb.neg, X3]
+  obtain ⟨b6, i6, h6⟩ := ac02Push b5 (.axXorSingleton (varF g6) s6) rfl
+    (by rw [hsing_eq]; exact ac02_or_depth_le 5 (all2 (by omega) (by omega)))
+    (by rw [hsing_eq]; dsimp only [AC02Formula.size, AC02Formula.size.sumSize]; omega)
+  obtain ⟨b7, i7, h7⟩ := ac02EmitResLit b6 Xg [lg.neg, Xg] [Xg.neg, la.neg, lb.neg, X3]
     [lg.neg, la.neg, lb.neg, X3] i6 i5
     (hsing_eq ▸ h6.2.1) (ac02Run_mono_of_ex h6.1 h5.2.1)
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl <;> simp)
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl | rfl <;> simp)
-    hXg_d (by omega)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl | rfl | rfl <;>
-        (try dsimp only [AC02Formula.depth]) <;> omega)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl | rfl | rfl <;>
-        (try dsimp only [AC02Formula.size]) <;> omega)
-    (by simp) (by simp) (by simp) hsz with ⟨⟨b7, i7⟩, h7⟩
-  rcases ac02EmitCleanNeg b7 i7 g6 s6 [la.neg, lb.neg, X3] h7.2.1
-    (fun f hf => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl <;> (try dsimp only [AC02Formula.depth]) <;> omega)
-    (fun f hf => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl <;> (try dsimp only [AC02Formula.size]) <;> omega)
-    (by dsimp only [AC02Formula.size, AC02Formula.size.sumSize]; omega) with ⟨⟨b8, i8⟩, h8⟩
-  rcases ac02EmitOrWeaken b8 i8 [negLitF g6 s6, la.neg, lb.neg, X3]
+    (all2 (Or.inr mh) (Or.inl rfl))
+    (all4 (Or.inl rfl) (Or.inr (mt mh)) (Or.inr (mt (mt mh))) (Or.inr (mt (mt (mt mh)))))
+    hXg_d (by omega) (all4 hlgn_d hlan_d hlbn_d hX3_d) (all4 hlgn_s hlan_s hlbn_s hX3_s6)
+    (len2_le4 _ _) (len4_le4 _ _ _ _) (len4_le4 _ _ _ _) hsz
+  obtain ⟨b8, i8, h8⟩ := ac02EmitCleanNeg b7 i7 g6 s6 [la.neg, lb.neg, X3] h7.2.1
+    (all3 hlan_d hlbn_d hX3_d) (all3 (s20 hlan_s) (s20 hlbn_s) (s20 hX3_s6))
+    (by dsimp only [AC02Formula.size, AC02Formula.size.sumSize]; omega)
+  obtain ⟨b9, i9, h9⟩ := ac02EmitOrWeaken b8 i8 [negLitF g6 s6, la.neg, lb.neg, X3]
     [la.neg, negLitF g6 s6, lb.neg, X3] h8.2.1
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl | rfl <;> simp)
-    (fun f hf => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl | rfl <;> (try dsimp only [AC02Formula.depth]) <;> omega)
-    (fun f hf => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl | rfl <;> (try dsimp only [AC02Formula.size]) <;> omega)
-    (ac02_or_depth_le 1 fun f hf => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl | rfl <;> (try dsimp only [AC02Formula.depth]) <;> omega)
-    (by dsimp only [AC02Formula.size, AC02Formula.size.sumSize]; omega) with ⟨⟨b9, i9⟩, h9⟩
-  rcases ac02EmitCleanNeg b9 i9 a sa [negLitF g6 s6, lb.neg, X3] h9.2.1
-    (fun f hf => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl <;> (try dsimp only [AC02Formula.depth]) <;> omega)
-    (fun f hf => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl <;> (try dsimp only [AC02Formula.size]) <;> omega)
-    (by dsimp only [AC02Formula.size, AC02Formula.size.sumSize]; omega) with ⟨⟨b10, i10⟩, h10⟩
-  rcases ac02EmitOrWeaken b10 i10 [negLitF a sa, negLitF g6 s6, lb.neg, X3]
+    (all4 (mt mh) mh (mt (mt mh)) (mt (mt (mt mh))))
+    (all4 hng_d hlan_d hlbn_d hX3_d) (all4 (s20 hng_s) (s20 hlan_s) (s20 hlbn_s) (s20 hX3_s6))
+    (ac02_or_depth_le 1 (all4 hlan_d hng_d hlbn_d hX3_d))
+    (by dsimp only [AC02Formula.size, AC02Formula.size.sumSize]; omega)
+  obtain ⟨b10, i10, h10⟩ := ac02EmitCleanNeg b9 i9 a sa [negLitF g6 s6, lb.neg, X3] h9.2.1
+    (all3 hng_d hlbn_d hX3_d) (all3 (s20 hng_s) (s20 hlbn_s) (s20 hX3_s6))
+    (by dsimp only [AC02Formula.size, AC02Formula.size.sumSize]; omega)
+  obtain ⟨b11, i11, h11⟩ := ac02EmitOrWeaken b10 i10 [negLitF a sa, negLitF g6 s6, lb.neg, X3]
     [lb.neg, negLitF g6 s6, negLitF a sa, X3] h10.2.1
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl | rfl <;> simp)
-    (fun f hf => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl | rfl <;> (try dsimp only [AC02Formula.depth]) <;> omega)
-    (fun f hf => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl | rfl <;> (try dsimp only [AC02Formula.size]) <;> omega)
-    (ac02_or_depth_le 1 fun f hf => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl | rfl <;> (try dsimp only [AC02Formula.depth]) <;> omega)
-    (by dsimp only [AC02Formula.size, AC02Formula.size.sumSize]; omega) with ⟨⟨b11, i11⟩, h11⟩
-  rcases ac02EmitCleanNeg b11 i11 bV sb [negLitF g6 s6, negLitF a sa, X3] h11.2.1
-    (fun f hf => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl <;> omega)
-    (fun f hf => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl <;> omega)
-    (by dsimp only [AC02Formula.size, AC02Formula.size.sumSize]; omega) with ⟨⟨b12, i12⟩, h12⟩
-  rcases ac02EmitOrWeaken b12 i12 [negLitF bV sb, negLitF g6 s6, negLitF a sa, X3]
+    (all4 (mt (mt mh)) (mt mh) mh (mt (mt (mt mh))))
+    (all4 hna_d hng_d hlbn_d hX3_d) (all4 (s20 hna_s) (s20 hng_s) (s20 hlbn_s) (s20 hX3_s6))
+    (ac02_or_depth_le 1 (all4 hlbn_d hng_d hna_d hX3_d))
+    (by dsimp only [AC02Formula.size, AC02Formula.size.sumSize]; omega)
+  obtain ⟨b12, i12, h12⟩ := ac02EmitCleanNeg b11 i11 bV sb [negLitF g6 s6, negLitF a sa, X3]
+    h11.2.1 (all3 hng_d hna_d hX3_d) (all3 (s20 hng_s) (s20 hna_s) (s20 hX3_s6))
+    (by dsimp only [AC02Formula.size, AC02Formula.size.sumSize]; omega)
+  obtain ⟨b13, i13, h13⟩ := ac02EmitOrWeaken b12 i12
+    [negLitF bV sb, negLitF g6 s6, negLitF a sa, X3]
     [negLitF g6 s6, negLitF a sa, negLitF bV sb, X3] h12.2.1
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl | rfl <;> simp)
-    (fun f hf => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl | rfl <;> omega)
-    (fun f hf => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl | rfl <;> omega)
-    (ac02_or_depth_le 1 fun f hf => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl | rfl <;> omega)
-    (by dsimp only [AC02Formula.size, AC02Formula.size.sumSize]; omega) with ⟨⟨b13, i13⟩, h13⟩
+    (all4 (mt (mt mh)) mh (mt mh) (mt (mt (mt mh))))
+    (all4 hnb_d hng_d hna_d hX3_d) (all4 (s20 hnb_s) (s20 hng_s) (s20 hna_s) (s20 hX3_s6))
+    (ac02_or_depth_le 1 (all4 hng_d hna_d hnb_d hX3_d))
+    (by dsimp only [AC02Formula.size, AC02Formula.size.sumSize]; omega)
   have hexAll : ∃ e, b13.steps = b.steps ++ e :=
     ex_append_trans h1.1 (ex_append_trans h2.1 (ex_append_trans h3.1 (ex_append_trans h4.1
       (ex_append_trans h5.1 (ex_append_trans h6.1 (ex_append_trans h7.1 (ex_append_trans h8.1
         (ex_append_trans h9.1 (ex_append_trans h10.1 (ex_append_trans h11.1
           (ex_append_trans h12.1 h13.1)))))))))))
-  exact ⟨(b13, i13), hexAll, h13.2.1, by
-    have hl1 : b1.steps.length = b.steps.length + 1 := h1.2.2
-    have hl2 : b2.steps.length ≤ b1.steps.length + 40 := h2.2.2
-    have hl3 : b3.steps.length = b2.steps.length + 1 := h3.2.2
-    have hl4 : b4.steps.length ≤ b3.steps.length + 40 := h4.2.2
-    have hl5 : b5.steps.length ≤ b4.steps.length + 60 := h5.2.2
-    have hl6 : b6.steps.length = b5.steps.length + 1 := h6.2.2
-    have hl7 : b7.steps.length ≤ b6.steps.length + 60 := h7.2.2
-    have hl8 : b8.steps.length ≤ b7.steps.length + 3 + 8 := h8.2.2
-    have hl9 : b9.steps.length = b8.steps.length + 4 + 1 := h9.2.2
-    have hl10 : b10.steps.length ≤ b9.steps.length + 3 + 8 := h10.2.2
-    have hl11 : b11.steps.length = b10.steps.length + 4 + 1 := h11.2.2
-    have hl12 : b12.steps.length ≤ b11.steps.length + 3 + 8 := h12.2.2
-    have hl13 : b13.steps.length = b12.steps.length + 4 + 1 := h13.2.2
-    dsimp only; omega⟩
+  refine ⟨b13, i13, hexAll, h13.2.1, ?_⟩
+  have ha : b5.steps.length ≤ b.steps.length + 142 := by
+    have l1 := h1.2.2; have l2 := h2.2.2; have l3 := h3.2.2; have l4 := h4.2.2; have l5 := h5.2.2
+    omega
+  have hb : b10.steps.length ≤ b5.steps.length + 88 := by
+    have l6 := h6.2.2; have l7 := h7.2.2
+    have l8 : b8.steps.length ≤ b7.steps.length + 3 + 8 := h8.2.2
+    have l9 : b9.steps.length = b8.steps.length + 4 + 1 := h9.2.2
+    have l10 : b10.steps.length ≤ b9.steps.length + 3 + 8 := h10.2.2
+    omega
+  have hc : b13.steps.length ≤ b10.steps.length + 22 := by
+    have l11 : b11.steps.length = b10.steps.length + 4 + 1 := h11.2.2
+    have l12 : b12.steps.length ≤ b11.steps.length + 3 + 8 := h12.2.2
+    have l13 : b13.steps.length = b12.steps.length + 4 + 1 := h13.2.2
+    omega
+  omega
 
-private def ac02EmitHyp2 {n : Nat} {cnf : CNF n} {maxSz : Nat}
+private theorem ac02EmitHyp2 {n : Nat} {cnf : CNF n} {maxSz : Nat}
     (b : AC02Builder cnf 6 maxSz) (v1 v2 : Fin n) (s1 s2 : Bool)
     (hc : [⟨v1, s1⟩, ⟨v2, s2⟩] ∈ cnf) (hsz : 10 ≤ maxSz) :
-    { p : AC02Builder cnf 6 maxSz × Nat //
-      (∃ extra, p.1.steps = b.steps ++ extra) ∧
-      getF (ac02Run [] p.1.steps) p.2 = some (.orList [posLitF v1 s1, posLitF v2 s2]) ∧
-      p.1.steps.length = b.steps.length + 1 } := by
+    ∃ (b' : AC02Builder cnf 6 maxSz) (i' : Nat),
+      (∃ extra, b'.steps = b.steps ++ extra) ∧
+      getF (ac02Run [] b'.steps) i' = some (.orList [posLitF v1 s1, posLitF v2 s2]) ∧
+      b'.steps.length = b.steps.length + 1 := by
   have heq : clauseToAC02 [⟨v1, s1⟩, ⟨v2, s2⟩] = .orList [posLitF v1 s1, posLitF v2 s2] := by
     cases s1 <;> cases s2 <;> rfl
-  rcases ac02EmitHyp b [⟨v1, s1⟩, ⟨v2, s2⟩] hc
-    (Nat.le_trans (clause2_size_le v1 v2 s1 s2) (by omega)) with ⟨⟨b1, i1⟩, h1⟩
-  exact ⟨(b1, i1), h1.1, heq ▸ h1.2.1, h1.2.2⟩
+  obtain ⟨b1, i1, h1⟩ := ac02EmitHyp b [⟨v1, s1⟩, ⟨v2, s2⟩] hc
+    (Nat.le_trans (clause2_size_le v1 v2 s1 s2) (by omega))
+  exact ⟨b1, i1, h1.1, heq ▸ h1.2.1, h1.2.2⟩
 
-private def ac02EmitHyp3 {n : Nat} {cnf : CNF n} {maxSz : Nat}
+private theorem ac02EmitHyp3 {n : Nat} {cnf : CNF n} {maxSz : Nat}
     (b : AC02Builder cnf 6 maxSz) (v1 v2 v3 : Fin n) (s1 s2 s3 : Bool)
     (hc : [⟨v1, s1⟩, ⟨v2, s2⟩, ⟨v3, s3⟩] ∈ cnf) (hsz : 10 ≤ maxSz) :
-    { p : AC02Builder cnf 6 maxSz × Nat //
-      (∃ extra, p.1.steps = b.steps ++ extra) ∧
-      getF (ac02Run [] p.1.steps) p.2 =
+    ∃ (b' : AC02Builder cnf 6 maxSz) (i' : Nat),
+      (∃ extra, b'.steps = b.steps ++ extra) ∧
+      getF (ac02Run [] b'.steps) i' =
         some (.orList [posLitF v1 s1, posLitF v2 s2, posLitF v3 s3]) ∧
-      p.1.steps.length = b.steps.length + 1 } := by
+      b'.steps.length = b.steps.length + 1 := by
   have heq : clauseToAC02 [⟨v1, s1⟩, ⟨v2, s2⟩, ⟨v3, s3⟩] =
       .orList [posLitF v1 s1, posLitF v2 s2, posLitF v3 s3] := by
     cases s1 <;> cases s2 <;> cases s3 <;> rfl
@@ -1313,10 +1283,10 @@ private def ac02EmitHyp3 {n : Nat} {cnf : CNF n} {maxSz : Nat}
     rw [heq]
     have h1 := posLitF_size v1 s1; have h2 := posLitF_size v2 s2; have h3 := posLitF_size v3 s3
     dsimp only [AC02Formula.size, AC02Formula.size.sumSize]; omega
-  rcases ac02EmitHyp b [⟨v1, s1⟩, ⟨v2, s2⟩, ⟨v3, s3⟩] hc hclSz with ⟨⟨b1, i1⟩, h1⟩
-  exact ⟨(b1, i1), h1.1, heq ▸ h1.2.1, h1.2.2⟩
+  obtain ⟨b1, i1, h1⟩ := ac02EmitHyp b [⟨v1, s1⟩, ⟨v2, s2⟩, ⟨v3, s3⟩] hc hclSz
+  exact ⟨b1, i1, h1.1, heq ▸ h1.2.1, h1.2.2⟩
 
-private def ac02EmitXor2TruthTable {n : Nat} {cnf : CNF n} {maxSz : Nat}
+private theorem ac02EmitXor2TruthTable {n : Nat} {cnf : CNF n} {maxSz : Nat}
     (b : AC02Builder cnf 6 maxSz) (a bV g0 g1 g2 g3 g4 g5 g6 : Fin n)
     (hc0a : [⟨g0, false⟩, ⟨a, true⟩] ∈ cnf) (hc0b : [⟨g0, false⟩, ⟨bV, true⟩] ∈ cnf)
     (hc0c : [⟨g0, true⟩, ⟨a, false⟩, ⟨bV, false⟩] ∈ cnf)
@@ -1329,35 +1299,31 @@ private def ac02EmitXor2TruthTable {n : Nat} {cnf : CNF n} {maxSz : Nat}
     (hc6a : [⟨g6, false⟩, ⟨g1, true⟩] ∈ cnf) (hc6b : [⟨g6, false⟩, ⟨g5, true⟩] ∈ cnf)
     (hc6c : [⟨g6, true⟩, ⟨g1, false⟩, ⟨g5, false⟩] ∈ cnf)
     (hsz : 600 ≤ maxSz) :
-    { p : AC02Builder cnf 6 maxSz × (Nat × Nat × Nat × Nat) //
-      (∃ extra, p.1.steps = b.steps ++ extra) ∧
-      getF (ac02Run [] p.1.steps) p.2.1 = some (.orList [nvarF g6, nvarF a, nvarF bV]) ∧
-      getF (ac02Run [] p.1.steps) p.2.2.1 = some (.orList [nvarF g6, varF a, varF bV]) ∧
-      getF (ac02Run [] p.1.steps) p.2.2.2.1 = some (.orList [varF g6, nvarF a, varF bV]) ∧
-      getF (ac02Run [] p.1.steps) p.2.2.2.2 = some (.orList [varF g6, varF a, nvarF bV]) ∧
-      p.1.steps.length ≤ b.steps.length + 900 } := by
-  have hvd : ∀ v : Fin n, (varF v).depth ≤ 1 := fun _ => by simp only [varF_depth]; omega
-  have hnd : ∀ v : Fin n, (nvarF v).depth ≤ 1 := fun _ => by simp only [nvarF_depth]; omega
-  have hvs : ∀ v : Fin n, (varF v).size ≤ 6 := fun _ => by simp only [varF_size]; omega
-  have hns : ∀ v : Fin n, (nvarF v).size ≤ 6 := fun _ => by simp only [nvarF_size]; omega
+    ∃ (b' : AC02Builder cnf 6 maxSz) (iP11 iP00 iP10 iP01 : Nat),
+      (∃ extra, b'.steps = b.steps ++ extra) ∧
+      getF (ac02Run [] b'.steps) iP11 = some (.orList [nvarF g6, nvarF a, nvarF bV]) ∧
+      getF (ac02Run [] b'.steps) iP00 = some (.orList [nvarF g6, varF a, varF bV]) ∧
+      getF (ac02Run [] b'.steps) iP10 = some (.orList [varF g6, nvarF a, varF bV]) ∧
+      getF (ac02Run [] b'.steps) iP01 = some (.orList [varF g6, varF a, nvarF bV]) ∧
+      b'.steps.length ≤ b.steps.length + 900 := by
   have h10 : 10 ≤ maxSz := by omega
-  rcases ac02EmitHyp2 b g0 a false true hc0a h10 with ⟨⟨b01, i0a⟩, h01⟩
-  rcases ac02EmitHyp2 b01 g0 bV false true hc0b h10 with ⟨⟨b02, i0b⟩, h02⟩
-  rcases ac02EmitHyp3 b02 g0 a bV true false false hc0c h10 with ⟨⟨b03, i0c⟩, h03⟩
-  rcases ac02EmitHyp2 b03 g1 g0 false false hc1a h10 with ⟨⟨b04, i1a⟩, h04⟩
-  rcases ac02EmitHyp2 b04 g1 g0 true true hc1b h10 with ⟨⟨b05, i1b⟩, h05⟩
-  rcases ac02EmitHyp2 b05 g2 a false false hc2a h10 with ⟨⟨b06, i2a⟩, h06⟩
-  rcases ac02EmitHyp2 b06 g2 a true true hc2b h10 with ⟨⟨b07, i2b⟩, h07⟩
-  rcases ac02EmitHyp2 b07 g3 bV false false hc3a h10 with ⟨⟨b08, i3a⟩, h08⟩
-  rcases ac02EmitHyp2 b08 g3 bV true true hc3b h10 with ⟨⟨b09, i3b⟩, h09⟩
-  rcases ac02EmitHyp2 b09 g4 g2 false true hc4a h10 with ⟨⟨b10, i4a⟩, h10'⟩
-  rcases ac02EmitHyp2 b10 g4 g3 false true hc4b h10 with ⟨⟨b11, i4b⟩, h11⟩
-  rcases ac02EmitHyp3 b11 g4 g2 g3 true false false hc4c h10 with ⟨⟨b12, i4c⟩, h12⟩
-  rcases ac02EmitHyp2 b12 g5 g4 false false hc5a h10 with ⟨⟨b13, i5a⟩, h13⟩
-  rcases ac02EmitHyp2 b13 g5 g4 true true hc5b h10 with ⟨⟨b14, i5b⟩, h14⟩
-  rcases ac02EmitHyp2 b14 g6 g1 false true hc6a h10 with ⟨⟨b15, i6a⟩, h15⟩
-  rcases ac02EmitHyp2 b15 g6 g5 false true hc6b h10 with ⟨⟨b16, i6b⟩, h16⟩
-  rcases ac02EmitHyp3 b16 g6 g1 g5 true false false hc6c h10 with ⟨⟨b17, i6c⟩, h17⟩
+  obtain ⟨b01, i0a, h01⟩ := ac02EmitHyp2 b g0 a false true hc0a h10
+  obtain ⟨b02, i0b, h02⟩ := ac02EmitHyp2 b01 g0 bV false true hc0b h10
+  obtain ⟨b03, i0c, h03⟩ := ac02EmitHyp3 b02 g0 a bV true false false hc0c h10
+  obtain ⟨b04, i1a, h04⟩ := ac02EmitHyp2 b03 g1 g0 false false hc1a h10
+  obtain ⟨b05, i1b, h05⟩ := ac02EmitHyp2 b04 g1 g0 true true hc1b h10
+  obtain ⟨b06, i2a, h06⟩ := ac02EmitHyp2 b05 g2 a false false hc2a h10
+  obtain ⟨b07, i2b, h07⟩ := ac02EmitHyp2 b06 g2 a true true hc2b h10
+  obtain ⟨b08, i3a, h08⟩ := ac02EmitHyp2 b07 g3 bV false false hc3a h10
+  obtain ⟨b09, i3b, h09⟩ := ac02EmitHyp2 b08 g3 bV true true hc3b h10
+  obtain ⟨b10, i4a, h10'⟩ := ac02EmitHyp2 b09 g4 g2 false true hc4a h10
+  obtain ⟨b11, i4b, h11⟩ := ac02EmitHyp2 b10 g4 g3 false true hc4b h10
+  obtain ⟨b12, i4c, h12⟩ := ac02EmitHyp3 b11 g4 g2 g3 true false false hc4c h10
+  obtain ⟨b13, i5a, h13⟩ := ac02EmitHyp2 b12 g5 g4 false false hc5a h10
+  obtain ⟨b14, i5b, h14⟩ := ac02EmitHyp2 b13 g5 g4 true true hc5b h10
+  obtain ⟨b15, i6a, h15⟩ := ac02EmitHyp2 b14 g6 g1 false true hc6a h10
+  obtain ⟨b16, i6b, h16⟩ := ac02EmitHyp2 b15 g6 g5 false true hc6b h10
+  obtain ⟨b17, i6c, h17⟩ := ac02EmitHyp3 b16 g6 g1 g5 true false false hc6c h10
   have hx16 : ∃ e, b17.steps = b16.steps ++ e := h17.1
   have hx15 : ∃ e, b17.steps = b15.steps ++ e := ex_append_trans h16.1 hx16
   have hx14 : ∃ e, b17.steps = b14.steps ++ e := ex_append_trans h15.1 hx15
@@ -1376,279 +1342,111 @@ private def ac02EmitXor2TruthTable {n : Nat} {cnf : CNF n} {maxSz : Nat}
   have hx01 : ∃ e, b17.steps = b01.steps ++ e := ex_append_trans h02.1 hx02
   have hx00 : ∃ e, b17.steps = b.steps ++ e := ex_append_trans h01.1 hx01
   -- P11 = [¬g6, ¬a, ¬bV]
-  rcases ac02EmitResVar b17 g1 [nvarF g6, varF g1] [nvarF g1, nvarF g0]
+  obtain ⟨r1, j1, hr1⟩ := ac02EmitResVar b17 g1 [nvarF g6, varF g1] [nvarF g1, nvarF g0]
     [nvarF g6, nvarF g0] i6a i1a
     (ac02Run_mono_of_ex hx15 h15.2.1) (ac02Run_mono_of_ex hx04 h04.2.1)
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl <;> simp)
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl <;> simp)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl <;> exact hnd _)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl <;> exact hns _)
-    (by simp) (by simp) (by simp) hsz with ⟨⟨r1, j1⟩, hr1⟩
-  rcases ac02EmitResVar r1 g0 [varF g0, nvarF a, nvarF bV] [nvarF g6, nvarF g0]
+    (all2 (Or.inr mh) (Or.inl rfl)) (all2 (Or.inl rfl) (Or.inr (mt mh)))
+    (all2 (nvarF_d1 _) (nvarF_d1 _)) (all2 (nvarF_s6 _) (nvarF_s6 _))
+    (len2_le4 _ _) (len2_le4 _ _) (len2_le4 _ _) hsz
+  obtain ⟨r2, iP11, hr2⟩ := ac02EmitResVar r1 g0 [varF g0, nvarF a, nvarF bV] [nvarF g6, nvarF g0]
     [nvarF g6, nvarF a, nvarF bV] i0c j1
     (ac02Run_mono_of_ex (ex_append_trans hx03 hr1.1) h03.2.1) hr1.2.1
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl <;> simp)
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl <;> simp)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl | rfl <;> exact hnd _)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl | rfl <;> exact hns _)
-    (by simp) (by simp) (by simp) hsz with ⟨⟨r2, iP11⟩, hr2⟩
+    (all3 (Or.inl rfl) (Or.inr (mt mh)) (Or.inr (mt (mt mh)))) (all2 (Or.inr mh) (Or.inl rfl))
+    (all3 (nvarF_d1 _) (nvarF_d1 _) (nvarF_d1 _)) (all3 (nvarF_s6 _) (nvarF_s6 _) (nvarF_s6 _))
+    (len3_le4 _ _ _) (len2_le4 _ _) (len3_le4 _ _ _) hsz
   -- P00 = [¬g6, a, bV]
   have hy2 : ∃ e, r2.steps = b17.steps ++ e := ex_append_trans hr1.1 hr2.1
-  rcases ac02EmitResVar r2 g5 [nvarF g6, varF g5] [nvarF g5, nvarF g4]
+  obtain ⟨r3, j3, hr3⟩ := ac02EmitResVar r2 g5 [nvarF g6, varF g5] [nvarF g5, nvarF g4]
     [nvarF g6, nvarF g4] i6b i5a
     (ac02Run_mono_of_ex (ex_append_trans hx16 hy2) h16.2.1)
     (ac02Run_mono_of_ex (ex_append_trans hx13 hy2) h13.2.1)
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl <;> simp)
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl <;> simp)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl <;> exact hnd _)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl <;> exact hns _)
-    (by simp) (by simp) (by simp) hsz with ⟨⟨r3, j3⟩, hr3⟩
+    (all2 (Or.inr mh) (Or.inl rfl)) (all2 (Or.inl rfl) (Or.inr (mt mh)))
+    (all2 (nvarF_d1 _) (nvarF_d1 _)) (all2 (nvarF_s6 _) (nvarF_s6 _))
+    (len2_le4 _ _) (len2_le4 _ _) (len2_le4 _ _) hsz
   have hy3 : ∃ e, r3.steps = b17.steps ++ e := ex_append_trans hy2 hr3.1
-  rcases ac02EmitResVar r3 g4 [varF g4, nvarF g2, nvarF g3] [nvarF g6, nvarF g4]
+  obtain ⟨r4, j4, hr4⟩ := ac02EmitResVar r3 g4 [varF g4, nvarF g2, nvarF g3] [nvarF g6, nvarF g4]
     [nvarF g6, nvarF g2, nvarF g3] i4c j3
     (ac02Run_mono_of_ex (ex_append_trans hx12 hy3) h12.2.1) hr3.2.1
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl <;> simp)
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl <;> simp)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl | rfl <;> exact hnd _)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl | rfl <;> exact hns _)
-    (by simp) (by simp) (by simp) hsz with ⟨⟨r4, j4⟩, hr4⟩
+    (all3 (Or.inl rfl) (Or.inr (mt mh)) (Or.inr (mt (mt mh)))) (all2 (Or.inr mh) (Or.inl rfl))
+    (all3 (nvarF_d1 _) (nvarF_d1 _) (nvarF_d1 _)) (all3 (nvarF_s6 _) (nvarF_s6 _) (nvarF_s6 _))
+    (len3_le4 _ _ _) (len2_le4 _ _) (len3_le4 _ _ _) hsz
   have hy4 : ∃ e, r4.steps = b17.steps ++ e := ex_append_trans hy3 hr4.1
-  rcases ac02EmitResVar r4 g2 [varF g2, varF a] [nvarF g6, nvarF g2, nvarF g3]
+  obtain ⟨r5, j5, hr5⟩ := ac02EmitResVar r4 g2 [varF g2, varF a] [nvarF g6, nvarF g2, nvarF g3]
     [nvarF g6, varF a, nvarF g3] i2b j4
     (ac02Run_mono_of_ex (ex_append_trans hx07 hy4) h07.2.1) hr4.2.1
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl <;> simp)
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl <;> simp)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl | rfl
-      · exact hnd _
-      · exact hvd _
-      · exact hnd _)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl | rfl
-      · exact hns _
-      · exact hvs _
-      · exact hns _)
-    (by simp) (by simp) (by simp) hsz with ⟨⟨r5, j5⟩, hr5⟩
+    (all2 (Or.inl rfl) (Or.inr (mt mh))) (all3 (Or.inr mh) (Or.inl rfl) (Or.inr (mt (mt mh))))
+    (all3 (nvarF_d1 _) (varF_d1 _) (nvarF_d1 _)) (all3 (nvarF_s6 _) (varF_s6 _) (nvarF_s6 _))
+    (len2_le4 _ _) (len3_le4 _ _ _) (len3_le4 _ _ _) hsz
   have hy5 : ∃ e, r5.steps = b17.steps ++ e := ex_append_trans hy4 hr5.1
-  rcases ac02EmitResVar r5 g3 [varF g3, varF bV] [nvarF g6, varF a, nvarF g3]
+  obtain ⟨r6, iP00, hr6⟩ := ac02EmitResVar r5 g3 [varF g3, varF bV] [nvarF g6, varF a, nvarF g3]
     [nvarF g6, varF a, varF bV] i3b j5
     (ac02Run_mono_of_ex (ex_append_trans hx09 hy5) h09.2.1) hr5.2.1
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl <;> simp)
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl <;> simp)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl | rfl
-      · exact hnd _
-      · exact hvd _
-      · exact hvd _)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl | rfl
-      · exact hns _
-      · exact hvs _
-      · exact hvs _)
-    (by simp) (by simp) (by simp) hsz with ⟨⟨r6, iP00⟩, hr6⟩
+    (all2 (Or.inl rfl) (Or.inr (mt (mt mh))))
+    (all3 (Or.inr mh) (Or.inr (mt mh)) (Or.inl rfl))
+    (all3 (nvarF_d1 _) (varF_d1 _) (varF_d1 _)) (all3 (nvarF_s6 _) (varF_s6 _) (varF_s6 _))
+    (len2_le4 _ _) (len3_le4 _ _ _) (len3_le4 _ _ _) hsz
   -- Shared [g6, g0, g4], then P10 = [g6, ¬a, bV] and P01 = [g6, a, ¬bV]
   have hy6 : ∃ e, r6.steps = b17.steps ++ e := ex_append_trans hy5 hr6.1
-  rcases ac02EmitResVar r6 g1 [varF g1, varF g0] [varF g6, nvarF g1, nvarF g5]
+  obtain ⟨r7, j7, hr7⟩ := ac02EmitResVar r6 g1 [varF g1, varF g0] [varF g6, nvarF g1, nvarF g5]
     [varF g6, varF g0, nvarF g5] i1b i6c
     (ac02Run_mono_of_ex (ex_append_trans hx05 hy6) h05.2.1)
     (ac02Run_mono_of_ex hy6 h17.2.1)
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl <;> simp)
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl <;> simp)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl | rfl
-      · exact hvd _
-      · exact hvd _
-      · exact hnd _)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl | rfl
-      · exact hvs _
-      · exact hvs _
-      · exact hns _)
-    (by simp) (by simp) (by simp) hsz with ⟨⟨r7, j7⟩, hr7⟩
+    (all2 (Or.inl rfl) (Or.inr (mt mh))) (all3 (Or.inr mh) (Or.inl rfl) (Or.inr (mt (mt mh))))
+    (all3 (varF_d1 _) (varF_d1 _) (nvarF_d1 _)) (all3 (varF_s6 _) (varF_s6 _) (nvarF_s6 _))
+    (len2_le4 _ _) (len3_le4 _ _ _) (len3_le4 _ _ _) hsz
   have hy7 : ∃ e, r7.steps = b17.steps ++ e := ex_append_trans hy6 hr7.1
-  rcases ac02EmitResVar r7 g5 [varF g5, varF g4] [varF g6, varF g0, nvarF g5]
+  obtain ⟨r8, j8, hr8⟩ := ac02EmitResVar r7 g5 [varF g5, varF g4] [varF g6, varF g0, nvarF g5]
     [varF g6, varF g0, varF g4] i5b j7
     (ac02Run_mono_of_ex (ex_append_trans hx14 hy7) h14.2.1) hr7.2.1
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl <;> simp)
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl <;> simp)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl | rfl <;> exact hvd _)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl | rfl <;> exact hvs _)
-    (by simp) (by simp) (by simp) hsz with ⟨⟨r8, j8⟩, hr8⟩
+    (all2 (Or.inl rfl) (Or.inr (mt (mt mh))))
+    (all3 (Or.inr mh) (Or.inr (mt mh)) (Or.inl rfl))
+    (all3 (varF_d1 _) (varF_d1 _) (varF_d1 _)) (all3 (varF_s6 _) (varF_s6 _) (varF_s6 _))
+    (len2_le4 _ _) (len3_le4 _ _ _) (len3_le4 _ _ _) hsz
   have hy8 : ∃ e, r8.steps = b17.steps ++ e := ex_append_trans hy7 hr8.1
-  rcases ac02EmitResVar r8 g0 [varF g6, varF g0, varF g4] [nvarF g0, varF bV]
+  obtain ⟨r9, j9, hr9⟩ := ac02EmitResVar r8 g0 [varF g6, varF g0, varF g4] [nvarF g0, varF bV]
     [varF g6, varF bV, varF g4] j8 i0b
     hr8.2.1 (ac02Run_mono_of_ex (ex_append_trans hx02 hy8) h02.2.1)
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl <;> simp)
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl <;> simp)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl | rfl <;> exact hvd _)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl | rfl <;> exact hvs _)
-    (by simp) (by simp) (by simp) hsz with ⟨⟨r9, j9⟩, hr9⟩
+    (all3 (Or.inr mh) (Or.inl rfl) (Or.inr (mt (mt mh)))) (all2 (Or.inl rfl) (Or.inr (mt mh)))
+    (all3 (varF_d1 _) (varF_d1 _) (varF_d1 _)) (all3 (varF_s6 _) (varF_s6 _) (varF_s6 _))
+    (len3_le4 _ _ _) (len2_le4 _ _) (len3_le4 _ _ _) hsz
   have hy9 : ∃ e, r9.steps = b17.steps ++ e := ex_append_trans hy8 hr9.1
-  rcases ac02EmitResVar r9 g4 [varF g6, varF bV, varF g4] [nvarF g4, varF g2]
+  obtain ⟨r10, j10, hr10⟩ := ac02EmitResVar r9 g4 [varF g6, varF bV, varF g4] [nvarF g4, varF g2]
     [varF g6, varF bV, varF g2] j9 i4a
     hr9.2.1 (ac02Run_mono_of_ex (ex_append_trans hx10 hy9) h10'.2.1)
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl <;> simp)
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl <;> simp)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl | rfl <;> exact hvd _)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl | rfl <;> exact hvs _)
-    (by simp) (by simp) (by simp) hsz with ⟨⟨r10, j10⟩, hr10⟩
+    (all3 (Or.inr mh) (Or.inr (mt mh)) (Or.inl rfl)) (all2 (Or.inl rfl) (Or.inr (mt (mt mh))))
+    (all3 (varF_d1 _) (varF_d1 _) (varF_d1 _)) (all3 (varF_s6 _) (varF_s6 _) (varF_s6 _))
+    (len3_le4 _ _ _) (len2_le4 _ _) (len3_le4 _ _ _) hsz
   have hy10 : ∃ e, r10.steps = b17.steps ++ e := ex_append_trans hy9 hr10.1
-  rcases ac02EmitResVar r10 g2 [varF g6, varF bV, varF g2] [nvarF g2, nvarF a]
-    [varF g6, nvarF a, varF bV] j10 i2a
+  obtain ⟨r11, iP10, hr11⟩ := ac02EmitResVar r10 g2 [varF g6, varF bV, varF g2]
+    [nvarF g2, nvarF a] [varF g6, nvarF a, varF bV] j10 i2a
     hr10.2.1 (ac02Run_mono_of_ex (ex_append_trans hx06 hy10) h06.2.1)
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl <;> simp)
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl <;> simp)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl | rfl
-      · exact hvd _
-      · exact hnd _
-      · exact hvd _)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl | rfl
-      · exact hvs _
-      · exact hns _
-      · exact hvs _)
-    (by simp) (by simp) (by simp) hsz with ⟨⟨r11, iP10⟩, hr11⟩
+    (all3 (Or.inr mh) (Or.inr (mt (mt mh))) (Or.inl rfl)) (all2 (Or.inl rfl) (Or.inr (mt mh)))
+    (all3 (varF_d1 _) (nvarF_d1 _) (varF_d1 _)) (all3 (varF_s6 _) (nvarF_s6 _) (varF_s6 _))
+    (len3_le4 _ _ _) (len2_le4 _ _) (len3_le4 _ _ _) hsz
   have hy11 : ∃ e, r11.steps = b17.steps ++ e := ex_append_trans hy10 hr11.1
   have hz_8_11 : ∃ e, r11.steps = r8.steps ++ e :=
     ex_append_trans hr9.1 (ex_append_trans hr10.1 hr11.1)
-  rcases ac02EmitResVar r11 g0 [varF g6, varF g0, varF g4] [nvarF g0, varF a]
+  obtain ⟨r12, j12, hr12⟩ := ac02EmitResVar r11 g0 [varF g6, varF g0, varF g4] [nvarF g0, varF a]
     [varF g6, varF a, varF g4] j8 i0a
     (ac02Run_mono_of_ex hz_8_11 hr8.2.1)
     (ac02Run_mono_of_ex (ex_append_trans hx01 hy11) h01.2.1)
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl <;> simp)
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl <;> simp)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl | rfl <;> exact hvd _)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl | rfl <;> exact hvs _)
-    (by simp) (by simp) (by simp) hsz with ⟨⟨r12, j12⟩, hr12⟩
+    (all3 (Or.inr mh) (Or.inl rfl) (Or.inr (mt (mt mh)))) (all2 (Or.inl rfl) (Or.inr (mt mh)))
+    (all3 (varF_d1 _) (varF_d1 _) (varF_d1 _)) (all3 (varF_s6 _) (varF_s6 _) (varF_s6 _))
+    (len3_le4 _ _ _) (len2_le4 _ _) (len3_le4 _ _ _) hsz
   have hy12 : ∃ e, r12.steps = b17.steps ++ e := ex_append_trans hy11 hr12.1
-  rcases ac02EmitResVar r12 g4 [varF g6, varF a, varF g4] [nvarF g4, varF g3]
+  obtain ⟨r13, j13, hr13⟩ := ac02EmitResVar r12 g4 [varF g6, varF a, varF g4] [nvarF g4, varF g3]
     [varF g6, varF a, varF g3] j12 i4b
     hr12.2.1 (ac02Run_mono_of_ex (ex_append_trans hx11 hy12) h11.2.1)
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl <;> simp)
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl <;> simp)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl | rfl <;> exact hvd _)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl | rfl <;> exact hvs _)
-    (by simp) (by simp) (by simp) hsz with ⟨⟨r13, j13⟩, hr13⟩
+    (all3 (Or.inr mh) (Or.inr (mt mh)) (Or.inl rfl)) (all2 (Or.inl rfl) (Or.inr (mt (mt mh))))
+    (all3 (varF_d1 _) (varF_d1 _) (varF_d1 _)) (all3 (varF_s6 _) (varF_s6 _) (varF_s6 _))
+    (len3_le4 _ _ _) (len2_le4 _ _) (len3_le4 _ _ _) hsz
   have hy13 : ∃ e, r13.steps = b17.steps ++ e := ex_append_trans hy12 hr13.1
-  rcases ac02EmitResVar r13 g3 [varF g6, varF a, varF g3] [nvarF g3, nvarF bV]
+  obtain ⟨r14, iP01, hr14⟩ := ac02EmitResVar r13 g3 [varF g6, varF a, varF g3] [nvarF g3, nvarF bV]
     [varF g6, varF a, nvarF bV] j13 i3a
     hr13.2.1 (ac02Run_mono_of_ex (ex_append_trans hx08 hy13) h08.2.1)
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl <;> simp)
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl <;> simp)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl | rfl
-      · exact hvd _
-      · exact hvd _
-      · exact hnd _)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl | rfl
-      · exact hvs _
-      · exact hvs _
-      · exact hns _)
-    (by simp) (by simp) (by simp) hsz with ⟨⟨r14, iP01⟩, hr14⟩
+    (all3 (Or.inr mh) (Or.inr (mt mh)) (Or.inl rfl)) (all2 (Or.inl rfl) (Or.inr (mt (mt mh))))
+    (all3 (varF_d1 _) (varF_d1 _) (nvarF_d1 _)) (all3 (varF_s6 _) (varF_s6 _) (nvarF_s6 _))
+    (len3_le4 _ _ _) (len2_le4 _ _) (len3_le4 _ _ _) hsz
   have hz_11_14 : ∃ e, r14.steps = r11.steps ++ e :=
     ex_append_trans hr12.1 (ex_append_trans hr13.1 hr14.1)
   have hz_6_14 : ∃ e, r14.steps = r6.steps ++ e :=
@@ -1656,46 +1454,25 @@ private def ac02EmitXor2TruthTable {n : Nat} {cnf : CNF n} {maxSz : Nat}
   have hz_2_14 : ∃ e, r14.steps = r2.steps ++ e :=
     ex_append_trans hr3.1 (ex_append_trans hr4.1 (ex_append_trans hr5.1
       (ex_append_trans hr6.1 hz_6_14)))
-  exact ⟨(r14, (iP11, iP00, iP10, iP01)),
+  refine ⟨r14, iP11, iP00, iP10, iP01,
     ex_append_trans hx00 (ex_append_trans hy13 hr14.1),
     ac02Run_mono_of_ex hz_2_14 hr2.2.1,
     ac02Run_mono_of_ex hz_6_14 hr6.2.1,
     ac02Run_mono_of_ex hz_11_14 hr11.2.1,
-    hr14.2.1, by
-    have l01 : b01.steps.length = b.steps.length + 1 := h01.2.2
-    have l02 : b02.steps.length = b01.steps.length + 1 := h02.2.2
-    have l03 : b03.steps.length = b02.steps.length + 1 := h03.2.2
-    have l04 : b04.steps.length = b03.steps.length + 1 := h04.2.2
-    have l05 : b05.steps.length = b04.steps.length + 1 := h05.2.2
-    have l06 : b06.steps.length = b05.steps.length + 1 := h06.2.2
-    have l07 : b07.steps.length = b06.steps.length + 1 := h07.2.2
-    have l08 : b08.steps.length = b07.steps.length + 1 := h08.2.2
-    have l09 : b09.steps.length = b08.steps.length + 1 := h09.2.2
-    have l10 : b10.steps.length = b09.steps.length + 1 := h10'.2.2
-    have l11 : b11.steps.length = b10.steps.length + 1 := h11.2.2
-    have l12 : b12.steps.length = b11.steps.length + 1 := h12.2.2
-    have l13 : b13.steps.length = b12.steps.length + 1 := h13.2.2
-    have l14 : b14.steps.length = b13.steps.length + 1 := h14.2.2
-    have l15 : b15.steps.length = b14.steps.length + 1 := h15.2.2
-    have l16 : b16.steps.length = b15.steps.length + 1 := h16.2.2
-    have l17 : b17.steps.length = b16.steps.length + 1 := h17.2.2
-    have lr1 : r1.steps.length ≤ b17.steps.length + 60 := hr1.2.2
-    have lr2 : r2.steps.length ≤ r1.steps.length + 60 := hr2.2.2
-    have lr3 : r3.steps.length ≤ r2.steps.length + 60 := hr3.2.2
-    have lr4 : r4.steps.length ≤ r3.steps.length + 60 := hr4.2.2
-    have lr5 : r5.steps.length ≤ r4.steps.length + 60 := hr5.2.2
-    have lr6 : r6.steps.length ≤ r5.steps.length + 60 := hr6.2.2
-    have lr7 : r7.steps.length ≤ r6.steps.length + 60 := hr7.2.2
-    have lr8 : r8.steps.length ≤ r7.steps.length + 60 := hr8.2.2
-    have lr9 : r9.steps.length ≤ r8.steps.length + 60 := hr9.2.2
-    have lr10 : r10.steps.length ≤ r9.steps.length + 60 := hr10.2.2
-    have lr11 : r11.steps.length ≤ r10.steps.length + 60 := hr11.2.2
-    have lr12 : r12.steps.length ≤ r11.steps.length + 60 := hr12.2.2
-    have lr13 : r13.steps.length ≤ r12.steps.length + 60 := hr13.2.2
-    have lr14 : r14.steps.length ≤ r13.steps.length + 60 := hr14.2.2
-    dsimp only; omega⟩
+    hr14.2.1, ?_⟩
+  have lb17 : b17.steps.length = b.steps.length + 17 := by
+    rw [h17.2.2, h16.2.2, h15.2.2, h14.2.2, h13.2.2, h12.2.2, h11.2.2, h10'.2.2, h09.2.2,
+      h08.2.2, h07.2.2, h06.2.2, h05.2.2, h04.2.2, h03.2.2, h02.2.2, h01.2.2]
+  have lr4 : r4.steps.length ≤ b17.steps.length + 240 :=
+    add_le_chain (add_le_chain (add_le_chain hr1.2.2 hr2.2.2) hr3.2.2) hr4.2.2
+  have lr8 : r8.steps.length ≤ r4.steps.length + 240 :=
+    add_le_chain (add_le_chain (add_le_chain hr5.2.2 hr6.2.2) hr7.2.2) hr8.2.2
+  have lr12 : r12.steps.length ≤ r8.steps.length + 240 :=
+    add_le_chain (add_le_chain (add_le_chain hr9.2.2 hr10.2.2) hr11.2.2) hr12.2.2
+  have lr14 : r14.steps.length ≤ r12.steps.length + 120 := add_le_chain hr13.2.2 hr14.2.2
+  omega
 
-private def ac02EmitXor2Eq {n : Nat} {cnf : CNF n} {maxSz : Nat}
+private theorem ac02EmitXor2Eq {n : Nat} {cnf : CNF n} {maxSz : Nat}
     (b : AC02Builder cnf 6 maxSz) (a bV g0 g1 g2 g3 g4 g5 g6 : Fin n)
     (hc0a : [⟨g0, false⟩, ⟨a, true⟩] ∈ cnf) (hc0b : [⟨g0, false⟩, ⟨bV, true⟩] ∈ cnf)
     (hc0c : [⟨g0, true⟩, ⟨a, false⟩, ⟨bV, false⟩] ∈ cnf)
@@ -1708,200 +1485,94 @@ private def ac02EmitXor2Eq {n : Nat} {cnf : CNF n} {maxSz : Nat}
     (hc6a : [⟨g6, false⟩, ⟨g1, true⟩] ∈ cnf) (hc6b : [⟨g6, false⟩, ⟨g5, true⟩] ∈ cnf)
     (hc6c : [⟨g6, true⟩, ⟨g1, false⟩, ⟨g5, false⟩] ∈ cnf)
     (hsz : 600 ≤ maxSz) :
-    { p : AC02Builder cnf 6 maxSz × Nat //
-      (∃ extra, p.1.steps = b.steps ++ extra) ∧
-      getF (ac02Run [] p.1.steps) p.2 =
+    ∃ (b' : AC02Builder cnf 6 maxSz) (i' : Nat),
+      (∃ extra, b'.steps = b.steps ++ extra) ∧
+      getF (ac02Run [] b'.steps) i' =
         some (xorEqFormula [varF g6, varF a, varF bV] false) ∧
-      p.1.steps.length ≤ b.steps.length + 3200 } := by
+      b'.steps.length ≤ b.steps.length + 3200 := by
   let X3 : AC02Formula n := xorEqFormula [varF g6, varF a, varF bV] false
-  have hX3_d : X3.depth ≤ 1 := ac02_xorEq_depth _ _ fun f hf => by
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-    rcases hf with rfl | rfl | rfl <;> rfl
-  have hX3_s : X3.size ≤ 5 := ac02_xorEq_size _ _ fun f hf => by
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-    rcases hf with rfl | rfl | rfl <;> exact Nat.le_refl 1
-  have hvd : ∀ v : Fin n, (varF v).depth ≤ 1 := fun _ => by simp only [varF_depth]; omega
-  have hnd : ∀ v : Fin n, (nvarF v).depth ≤ 1 := fun _ => by simp only [nvarF_depth]; omega
-  have hvs : ∀ v : Fin n, (varF v).size ≤ 6 := fun _ => by simp only [varF_size]; omega
-  have hns : ∀ v : Fin n, (nvarF v).size ≤ 6 := fun _ => by simp only [nvarF_size]; omega
-  rcases ac02EmitXor2TruthTable b a bV g0 g1 g2 g3 g4 g5 g6
-    hc0a hc0b hc0c hc1a hc1b hc2a hc2b hc3a hc3b hc4a hc4b hc4c hc5a hc5b hc6a hc6b hc6c hsz with
-    ⟨⟨r14, iP11, iP00, iP10, iP01⟩, hTT⟩
-  rcases ac02EmitXor2Leaf r14 g6 a bV false false hsz with ⟨⟨q1, iLFF⟩, hq1⟩
-  rcases ac02EmitXor2Leaf q1 g6 a bV false true hsz with ⟨⟨q2, iLFT⟩, hq2⟩
-  rcases ac02EmitXor2Leaf q2 g6 a bV true false hsz with ⟨⟨q3, iLTF⟩, hq3⟩
-  rcases ac02EmitXor2Leaf q3 g6 a bV true true hsz with ⟨⟨q4, iLTT⟩, hq4⟩
+  have hX3_d : X3.depth ≤ 1 := ac02_xorEq_depth _ _ (all3 rfl rfl rfl)
+  have hX3_s : X3.size ≤ 5 := ac02_xorEq_size _ _ (all3 (Nat.le_refl 1) (Nat.le_refl 1) (Nat.le_refl 1))
+  have hX3_s6 : X3.size ≤ 6 := by omega
+  obtain ⟨r14, iP11, iP00, iP10, iP01, hTT⟩ := ac02EmitXor2TruthTable b a bV g0 g1 g2 g3 g4 g5 g6
+    hc0a hc0b hc0c hc1a hc1b hc2a hc2b hc3a hc3b hc4a hc4b hc4c hc5a hc5b hc6a hc6b hc6c hsz
+  obtain ⟨q1, iLFF, hq1⟩ := ac02EmitXor2Leaf r14 g6 a bV false false hsz
+  obtain ⟨q2, iLFT, hq2⟩ := ac02EmitXor2Leaf q1 g6 a bV false true hsz
+  obtain ⟨q3, iLTF, hq3⟩ := ac02EmitXor2Leaf q2 g6 a bV true false hsz
+  obtain ⟨q4, iLTT, hq4⟩ := ac02EmitXor2Leaf q3 g6 a bV true true hsz
   have hz_14_q4 : ∃ e, q4.steps = r14.steps ++ e :=
     ex_append_trans hq1.1 (ex_append_trans hq2.1 (ex_append_trans hq3.1 hq4.1))
-  rcases ac02EmitResVar q4 g6 [varF g6, varF a, varF bV, X3] [nvarF g6, varF a, varF bV]
-    [varF a, varF bV, X3] iLFF iP00
+  obtain ⟨t1, k00, ht1⟩ := ac02EmitResVar q4 g6 [varF g6, varF a, varF bV, X3]
+    [nvarF g6, varF a, varF bV] [varF a, varF bV, X3] iLFF iP00
     (ac02Run_mono_of_ex (ex_append_trans hq2.1 (ex_append_trans hq3.1 hq4.1)) hq1.2.1)
     (ac02Run_mono_of_ex hz_14_q4 hTT.2.2.1)
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl | rfl <;> simp)
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl <;> simp)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl | rfl
-      · exact hvd _
-      · exact hvd _
-      · exact hX3_d)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl | rfl
-      · exact hvs _
-      · exact hvs _
-      · omega)
-    (by simp) (by simp) (by simp) hsz with ⟨⟨t1, k00⟩, ht1⟩
-  rcases ac02EmitResVar t1 g6 [varF g6, varF a, nvarF bV]
+    (all4 (Or.inl rfl) (Or.inr mh) (Or.inr (mt mh)) (Or.inr (mt (mt mh))))
+    (all3 (Or.inl rfl) (Or.inr mh) (Or.inr (mt mh)))
+    (all3 (varF_d1 _) (varF_d1 _) hX3_d) (all3 (varF_s6 _) (varF_s6 _) hX3_s6)
+    (len4_le4 _ _ _ _) (len3_le4 _ _ _) (len3_le4 _ _ _) hsz
+  obtain ⟨t2, k01, ht2⟩ := ac02EmitResVar t1 g6 [varF g6, varF a, nvarF bV]
     [nvarF g6, varF a, nvarF bV, X3] [varF a, nvarF bV, X3] iP01 iLFT
     (ac02Run_mono_of_ex (ex_append_trans hz_14_q4 ht1.1) hTT.2.2.2.2.1)
     (ac02Run_mono_of_ex (ex_append_trans hq3.1 (ex_append_trans hq4.1 ht1.1)) hq2.2.1)
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl <;> simp)
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl | rfl <;> simp)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl | rfl
-      · exact hvd _
-      · exact hnd _
-      · exact hX3_d)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl | rfl
-      · exact hvs _
-      · exact hns _
-      · omega)
-    (by simp) (by simp) (by simp) hsz with ⟨⟨t2, k01⟩, ht2⟩
-  rcases ac02EmitResVar t2 g6 [varF g6, nvarF a, varF bV]
+    (all3 (Or.inl rfl) (Or.inr mh) (Or.inr (mt mh)))
+    (all4 (Or.inl rfl) (Or.inr mh) (Or.inr (mt mh)) (Or.inr (mt (mt mh))))
+    (all3 (varF_d1 _) (nvarF_d1 _) hX3_d) (all3 (varF_s6 _) (nvarF_s6 _) hX3_s6)
+    (len3_le4 _ _ _) (len4_le4 _ _ _ _) (len3_le4 _ _ _) hsz
+  obtain ⟨t3, k10, ht3⟩ := ac02EmitResVar t2 g6 [varF g6, nvarF a, varF bV]
     [nvarF g6, nvarF a, varF bV, X3] [nvarF a, varF bV, X3] iP10 iLTF
     (ac02Run_mono_of_ex (ex_append_trans hz_14_q4 (ex_append_trans ht1.1 ht2.1)) hTT.2.2.2.1)
     (ac02Run_mono_of_ex (ex_append_trans hq4.1 (ex_append_trans ht1.1 ht2.1)) hq3.2.1)
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl <;> simp)
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl | rfl <;> simp)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl | rfl
-      · exact hnd _
-      · exact hvd _
-      · exact hX3_d)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl | rfl
-      · exact hns _
-      · exact hvs _
-      · omega)
-    (by simp) (by simp) (by simp) hsz with ⟨⟨t3, k10⟩, ht3⟩
+    (all3 (Or.inl rfl) (Or.inr mh) (Or.inr (mt mh)))
+    (all4 (Or.inl rfl) (Or.inr mh) (Or.inr (mt mh)) (Or.inr (mt (mt mh))))
+    (all3 (nvarF_d1 _) (varF_d1 _) hX3_d) (all3 (nvarF_s6 _) (varF_s6 _) hX3_s6)
+    (len3_le4 _ _ _) (len4_le4 _ _ _ _) (len3_le4 _ _ _) hsz
   have hz_14_t3 : ∃ e, t3.steps = r14.steps ++ e :=
     ex_append_trans hz_14_q4 (ex_append_trans ht1.1 (ex_append_trans ht2.1 ht3.1))
-  rcases ac02EmitResVar t3 g6 [varF g6, nvarF a, nvarF bV, X3]
+  obtain ⟨t4, k11, ht4⟩ := ac02EmitResVar t3 g6 [varF g6, nvarF a, nvarF bV, X3]
     [nvarF g6, nvarF a, nvarF bV] [nvarF a, nvarF bV, X3] iLTT iP11
     (ac02Run_mono_of_ex (ex_append_trans ht1.1 (ex_append_trans ht2.1 ht3.1)) hq4.2.1)
     (ac02Run_mono_of_ex hz_14_t3 hTT.2.1)
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl | rfl <;> simp)
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl <;> simp)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl | rfl
-      · exact hnd _
-      · exact hnd _
-      · exact hX3_d)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl | rfl
-      · exact hns _
-      · exact hns _
-      · omega)
-    (by simp) (by simp) (by simp) hsz with ⟨⟨t4, k11⟩, ht4⟩
-  rcases ac02EmitResVar t4 bV [varF a, varF bV, X3] [varF a, nvarF bV, X3] [varF a, X3]
-    k00 k01
+    (all4 (Or.inl rfl) (Or.inr mh) (Or.inr (mt mh)) (Or.inr (mt (mt mh))))
+    (all3 (Or.inl rfl) (Or.inr mh) (Or.inr (mt mh)))
+    (all3 (nvarF_d1 _) (nvarF_d1 _) hX3_d) (all3 (nvarF_s6 _) (nvarF_s6 _) hX3_s6)
+    (len4_le4 _ _ _ _) (len3_le4 _ _ _) (len3_le4 _ _ _) hsz
+  obtain ⟨t5, k0, ht5⟩ := ac02EmitResVar t4 bV [varF a, varF bV, X3] [varF a, nvarF bV, X3]
+    [varF a, X3] k00 k01
     (ac02Run_mono_of_ex (ex_append_trans ht2.1 (ex_append_trans ht3.1 ht4.1)) ht1.2.1)
     (ac02Run_mono_of_ex (ex_append_trans ht3.1 ht4.1) ht2.2.1)
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl <;> simp)
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl <;> simp)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl
-      · exact hvd _
-      · exact hX3_d)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl
-      · exact hvs _
-      · omega)
-    (by simp) (by simp) (by simp) hsz with ⟨⟨t5, k0⟩, ht5⟩
-  rcases ac02EmitResVar t5 bV [nvarF a, varF bV, X3] [nvarF a, nvarF bV, X3]
+    (all3 (Or.inr mh) (Or.inl rfl) (Or.inr (mt mh)))
+    (all3 (Or.inr mh) (Or.inl rfl) (Or.inr (mt mh)))
+    (all2 (varF_d1 _) hX3_d) (all2 (varF_s6 _) hX3_s6)
+    (len3_le4 _ _ _) (len3_le4 _ _ _) (len2_le4 _ _) hsz
+  obtain ⟨t6, k1, ht6⟩ := ac02EmitResVar t5 bV [nvarF a, varF bV, X3] [nvarF a, nvarF bV, X3]
     [nvarF a, X3] k10 k11
     (ac02Run_mono_of_ex (ex_append_trans ht4.1 ht5.1) ht3.2.1)
     (ac02Run_mono_of_ex ht5.1 ht4.2.1)
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl <;> simp)
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl | rfl <;> simp)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl
-      · exact hnd _
-      · exact hX3_d)
-    (fun h hh => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
-      rcases hh with rfl | rfl
-      · exact hns _
-      · omega)
-    (by simp) (by simp) (by simp) hsz with ⟨⟨t6, k1⟩, ht6⟩
-  rcases ac02EmitResVar t6 a [varF a, X3] [nvarF a, X3] [X3] k0 k1
+    (all3 (Or.inr mh) (Or.inl rfl) (Or.inr (mt mh)))
+    (all3 (Or.inr mh) (Or.inl rfl) (Or.inr (mt mh)))
+    (all2 (nvarF_d1 _) hX3_d) (all2 (nvarF_s6 _) hX3_s6)
+    (len3_le4 _ _ _) (len3_le4 _ _ _) (len2_le4 _ _) hsz
+  obtain ⟨t7, kF, ht7⟩ := ac02EmitResVar t6 a [varF a, X3] [nvarF a, X3] [X3] k0 k1
     (ac02Run_mono_of_ex ht6.1 ht5.2.1) ht6.2.1
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl <;> simp)
-    (by
-      rintro f hf; simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-      rcases hf with rfl | rfl <;> simp)
-    (fun h hh => by obtain rfl := List.mem_singleton.mp hh; exact hX3_d)
-    (fun h hh => by obtain rfl := List.mem_singleton.mp hh; omega)
-    (by simp) (by simp) (by simp) hsz with ⟨⟨t7, kF⟩, ht7⟩
-  rcases ac02EmitStripSingletonOr t7 kF X3 ht7.2.1 hX3_d (by omega) with ⟨⟨t8, iEnd⟩, ht8⟩
+    (all2 (Or.inl rfl) (Or.inr mh)) (all2 (Or.inl rfl) (Or.inr mh))
+    (fun _ h => List.mem_singleton.mp h ▸ hX3_d) (fun _ h => List.mem_singleton.mp h ▸ hX3_s6)
+    (len2_le4 _ _) (len2_le4 _ _) (len1_le4 _) hsz
+  obtain ⟨t8, iEnd, ht8⟩ := ac02EmitStripSingletonOr t7 kF X3 ht7.2.1 hX3_d (by omega)
   have hexAll : ∃ e, t8.steps = b.steps ++ e :=
     ex_append_trans hTT.1 (ex_append_trans hz_14_t3
       (ex_append_trans ht4.1 (ex_append_trans ht5.1 (ex_append_trans ht6.1
         (ex_append_trans ht7.1 ht8.1)))))
-  exact ⟨(t8, iEnd), hexAll, ht8.2.1, by
-    have lTT : r14.steps.length ≤ b.steps.length + 900 := hTT.2.2.2.2.2
-    have lq1 : q1.steps.length ≤ r14.steps.length + 400 := hq1.2.2
-    have lq2 : q2.steps.length ≤ q1.steps.length + 400 := hq2.2.2
-    have lq3 : q3.steps.length ≤ q2.steps.length + 400 := hq3.2.2
-    have lq4 : q4.steps.length ≤ q3.steps.length + 400 := hq4.2.2
-    have lt1 : t1.steps.length ≤ q4.steps.length + 60 := ht1.2.2
-    have lt2 : t2.steps.length ≤ t1.steps.length + 60 := ht2.2.2
-    have lt3 : t3.steps.length ≤ t2.steps.length + 60 := ht3.2.2
-    have lt4 : t4.steps.length ≤ t3.steps.length + 60 := ht4.2.2
-    have lt5 : t5.steps.length ≤ t4.steps.length + 60 := ht5.2.2
-    have lt6 : t6.steps.length ≤ t5.steps.length + 60 := ht6.2.2
-    have lt7 : t7.steps.length ≤ t6.steps.length + 60 := ht7.2.2
-    have lt8 : t8.steps.length = t7.steps.length + 6 := ht8.2.2
-    dsimp only; omega⟩
+  refine ⟨t8, iEnd, hexAll, ht8.2.1, ?_⟩
+  have lq : q4.steps.length ≤ b.steps.length + 2500 :=
+    add_le_chain (add_le_chain (add_le_chain (add_le_chain hTT.2.2.2.2.2 hq1.2.2) hq2.2.2) hq3.2.2)
+      hq4.2.2
+  have lt4 : t4.steps.length ≤ q4.steps.length + 240 :=
+    add_le_chain (add_le_chain (add_le_chain ht1.2.2 ht2.2.2) ht3.2.2) ht4.2.2
+  have lt8 : t8.steps.length ≤ t4.steps.length + 186 := by
+    have l5 := ht5.2.2; have l6 := ht6.2.2; have l7 := ht7.2.2; have l8 := ht8.2.2; omega
+  omega
 
-private def ac02EmitXorCombineCancel {n : Nat} {cnf : CNF n} {maxSz : Nat}
+private theorem ac02EmitXorCombineCancel {n : Nat} {cnf : CNF n} {maxSz : Nat}
     (b : AC02Builder cnf 6 maxSz) (i1 i2 : Nat)
     (fs1 fs2 gs : List (AC02Formula n)) (r1 r2 : Bool)
     (h1 : getF (ac02Run [] b.steps) i1 = some (xorEqFormula fs1 r1))
@@ -1912,10 +1583,10 @@ private def ac02EmitXorCombineCancel {n : Nat} {cnf : CNF n} {maxSz : Nat}
     (hgs_s : ∀ g ∈ gs, g.size ≤ 1)
     (hmod : ∀ φ : AC02Formula n, countEq (fs1 ++ fs2) φ % 2 = countEq gs φ % 2)
     (hsz : fs1.length + fs2.length + gs.length + 4 ≤ maxSz) :
-    { p : AC02Builder cnf 6 maxSz × Nat //
-      (∃ extra, p.1.steps = b.steps ++ extra) ∧
-      getF (ac02Run [] p.1.steps) p.2 = some (xorEqFormula gs (xor r1 r2)) ∧
-      p.1.steps.length = b.steps.length + 2 } := by
+    ∃ (b' : AC02Builder cnf 6 maxSz) (i' : Nat),
+      (∃ extra, b'.steps = b.steps ++ extra) ∧
+      getF (ac02Run [] b'.steps) i' = some (xorEqFormula gs (xor r1 r2)) ∧
+      b'.steps.length = b.steps.length + 2 := by
   have hv1 : (AC02Step.xorCombine i1 i2).isValid cnf (ac02Run [] b.steps) = true := by
     dsimp only [AC02Step.isValid, getF] at h1 h2 ⊢
     rw [h1, h2]; simp [asXorEq_xorEqFormula]
@@ -1930,7 +1601,7 @@ private def ac02EmitXorCombineCancel {n : Nat} {cnf : CNF n} {maxSz : Nat}
     have := ac02_xorEq_size (fs1 ++ fs2) (xor r1 r2) fun f hf => by
       rcases List.mem_append.mp hf with ha | hb; exact hfs1_s f ha; exact hfs2_s f hb
     rw [List.length_append] at this; omega
-  rcases ac02Push b (.xorCombine i1 i2) hv1 (hf1 ▸ hd1) (hf1 ▸ hs1) with ⟨⟨b1, j1⟩, hj1⟩
+  obtain ⟨b1, j1, hj1⟩ := ac02Push b (.xorCombine i1 i2) hv1 (hf1 ▸ hd1) (hf1 ▸ hs1)
   have hj1f : getF (ac02Run [] b1.steps) j1 = some (xorEqFormula (fs1 ++ fs2) (xor r1 r2)) :=
     hf1 ▸ hj1.2.1
   have hv2 : (AC02Step.xorMod2 j1 gs).isValid cnf (ac02Run [] b1.steps) = true := by
@@ -1945,36 +1616,35 @@ private def ac02EmitXorCombineCancel {n : Nat} {cnf : CNF n} {maxSz : Nat}
     Nat.le_trans (ac02_xorEq_depth _ _ hgs_d) (by omega)
   have hs2 : (xorEqFormula gs (xor r1 r2)).size ≤ maxSz := by
     have := ac02_xorEq_size gs (xor r1 r2) hgs_s; omega
-  rcases ac02Push b1 (.xorMod2 j1 gs) hv2 (hf2 ▸ hd2) (hf2 ▸ hs2) with ⟨⟨b2, j2⟩, hj2⟩
-  exact ⟨(b2, j2), ex_append_trans hj1.1 hj2.1, hf2 ▸ hj2.2.1, by
+  obtain ⟨b2, j2, hj2⟩ := ac02Push b1 (.xorMod2 j1 gs) hv2 (hf2 ▸ hd2) (hf2 ▸ hs2)
+  exact ⟨b2, j2, ex_append_trans hj1.1 hj2.1, hf2 ▸ hj2.2.1, by
     have hl1 : b1.steps.length = b.steps.length + 1 := hj1.2.2
     have hl2 : b2.steps.length = b1.steps.length + 1 := hj2.2.2
-    dsimp only; omega⟩
+    omega⟩
 
-private def ac02EmitContraFromXor {n : Nat} {cnf : CNF n} {maxSz : Nat}
+private theorem ac02EmitContraFromXor {n : Nat} {cnf : CNF n} {maxSz : Nat}
     (b : AC02Builder cnf 6 maxSz) (idx : Nat)
     (hi : getF (ac02Run [] b.steps) idx = some (xorEqFormula [] true))
     (hsz : 20 ≤ maxSz) :
-    { bEnd : AC02Builder cnf 6 maxSz //
+    ∃ bEnd : AC02Builder cnf 6 maxSz,
       (∃ extra, bEnd.steps = b.steps ++ extra) ∧
       getF (ac02Run [] bEnd.steps) (bEnd.steps.length - 1) = some (.orList []) ∧
-      bEnd.steps.length = b.steps.length + 4 } := by
+      bEnd.steps.length = b.steps.length + 4 := by
   let xn : AC02Formula n := .xorList []
   let bot : AC02Formula n := .orList []
   have hxn_d : xn.depth = 1 := rfl
   have hbot_d : bot.depth = 1 := rfl
-  rcases ac02Push b .xorNil rfl
+  obtain ⟨b1, i1, h1⟩ := ac02Push b .xorNil rfl
     (by simp only [AC02Step.formula, AC02Formula.depth, AC02Formula.depth.maxDepth]; omega)
-    (by simp only [AC02Step.formula, AC02Formula.size, AC02Formula.size.sumSize]; omega) with
-    ⟨⟨b1, i1⟩, h1⟩
-  rcases ac02Push b1 (.axExFalso xn bot) rfl
+    (by simp only [AC02Step.formula, AC02Formula.size, AC02Formula.size.sumSize]; omega)
+  obtain ⟨b2, i2, h2⟩ := ac02Push b1 (.axExFalso xn bot) rfl
     (by simp only [AC02Step.formula, ac02_imp_depth, AC02Formula.depth, hxn_d, hbot_d]; omega)
     (by simp only [AC02Step.formula, ac02_imp_size, AC02Formula.size, AC02Formula.size.sumSize,
-      xn, bot]; omega) with ⟨⟨b2, i2⟩, h2⟩
-  rcases ac02EmitMP b2 i1 i2 xn.neg (xn.imp bot) (ac02Run_mono_of_ex h2.1 h1.2.1) h2.2.1
+      xn, bot]; omega)
+  obtain ⟨b3, i3, h3⟩ := ac02EmitMP b2 i1 i2 xn.neg (xn.imp bot)
+    (ac02Run_mono_of_ex h2.1 h1.2.1) h2.2.1
     (by simp only [ac02_imp_depth, hxn_d, hbot_d]; omega)
-    (by simp only [ac02_imp_size, AC02Formula.size, AC02Formula.size.sumSize, xn, bot]; omega) with
-    ⟨⟨b3, i3⟩, h3⟩
+    (by simp only [ac02_imp_size, AC02Formula.size, AC02Formula.size.sumSize, xn, bot]; omega)
   have hidx3 : getF (ac02Run [] b3.steps) idx = some xn :=
     ac02Run_mono_of_ex (ex_append_trans h1.1 (ex_append_trans h2.1 h3.1)) hi
   have hv4 : (AC02Step.mp idx i3).isValid cnf (ac02Run [] b3.steps) = true := by
@@ -2492,48 +2162,52 @@ private def nwSeedVar {m n k : Nat} (A : F2Matrix m n) (j : Fin n) :
     Fin (nwTauVars (k + 1) (matrixSetSystem A) (xorCircuit (k + 1))) :=
   ⟨j.val, by rw [nwTauVars_eq]; omega⟩
 
-private def ac02EmitRowPrefix {m n k : Nat} (A : F2Matrix m n) (b : Word) (i : Fin m)
+private theorem ac02EmitRowPrefix {m n k : Nat} (A : F2Matrix m n) (b : Word) (i : Fin m)
     {maxSz : Nat} (hsz : 4 * (k + 1) + 650 ≤ maxSz) :
     ∀ (t : Nat) (ht : t ≤ k)
       (b0 : AC02Builder (tauCNF (nwXorCircuit (k + 1) A) b) 6 maxSz),
-      { p : AC02Builder (tauCNF (nwXorCircuit (k + 1) A) b) 6 maxSz × Nat //
-        (∃ extra, p.1.steps = b0.steps ++ extra) ∧
-        getF (ac02Run [] p.1.steps) p.2 =
+      ∃ (b' : AC02Builder (tauCNF (nwXorCircuit (k + 1) A) b) 6 maxSz) (i' : Nat),
+        (∃ extra, b'.steps = b0.steps ++ extra) ∧
+        getF (ac02Run [] b'.steps) i' =
           some (xorEqFormula
             (varF (nwGateVar (k + 1) (matrixSetSystem A) (xorCircuit (k + 1)) i (8 * t)
               (by simp [xorCircuit]; omega)) ::
              ((rowSupport A i).take (t + 1)).map (fun j => varF (nwSeedVar (k := k) A j)))
             false) ∧
-        p.1.steps.length ≤ b0.steps.length + (t + 1) * 3600 }
-  | 0, _, b0 => by
+        b'.steps.length ≤ b0.steps.length + (t + 1) * 3600 := by
+  intro t
+  induction t with
+  | zero =>
+      intro _ b0
       let g0 := nwGateVar (k + 1) (matrixSetSystem A) (xorCircuit (k + 1)) i 0
         (by simp [xorCircuit])
       by_cases h0 : 0 < (rowSupport A i).length
       · have hcl := tauCNF_nwXor_gate_clauses_input_in A b i 0 0 (by omega) (by omega) h0
           (xorGatesChain_input0 k)
         let j0 : Fin n := (rowSupport A i).get ⟨0, h0⟩
-        rcases ac02EmitInputEq b0 g0 (nwSeedVar (k := k) A j0)
-          hcl.1 hcl.2 (by omega) with ⟨⟨b1, i1⟩, h1⟩
+        obtain ⟨b1, i1, h1⟩ := ac02EmitInputEq b0 g0 (nwSeedVar (k := k) A j0)
+          hcl.1 hcl.2 (by omega)
         have htake : (rowSupport A i).take 1 = [j0] := by
           dsimp only [j0]
           rw [List.take_succ_eq_append_getElem h0, List.take_zero, List.nil_append,
             List.get_eq_getElem]
-        refine ⟨(b1, i1), h1.1, ?_, by
+        refine ⟨b1, i1, h1.1, ?_, by
           have hl1 : b1.steps.length ≤ b0.steps.length + 350 := h1.2.2
-          dsimp only; omega⟩
+          omega⟩
         rw [htake]; exact h1.2.1
       · have hle : (rowSupport A i).length ≤ 0 := Nat.le_of_not_lt h0
         have hcl := tauCNF_nwXor_gate_clauses_input_out A b i 0 0 (by omega) (by omega) hle
           (xorGatesChain_input0 k)
-        rcases ac02EmitUnitXorEq b0 g0 false hcl (by omega) with ⟨⟨b1, i1⟩, h1⟩
+        obtain ⟨b1, i1, h1⟩ := ac02EmitUnitXorEq b0 g0 false hcl (by omega)
         have htake : (rowSupport A i).take 1 = [] := by
           have hnil : rowSupport A i = [] := List.eq_nil_of_length_eq_zero (by omega)
           rw [hnil]; rfl
-        refine ⟨(b1, i1), h1.1, ?_, by
+        refine ⟨b1, i1, h1.1, ?_, by
           have hl1 : b1.steps.length = b0.steps.length + 9 := h1.2.2
-          dsimp only; omega⟩
+          omega⟩
         rw [htake]; exact h1.2.1
-  | u + 1, ht, b0 => by
+  | succ u ih =>
+      intro ht b0
       let gPrev := nwGateVar (k + 1) (matrixSetSystem A) (xorCircuit (k + 1)) i (8 * u)
         (by simp [xorCircuit]; omega)
       let gIn := nwGateVar (k + 1) (matrixSetSystem A) (xorCircuit (k + 1)) i (8 * u + 1)
@@ -2559,7 +2233,7 @@ private def ac02EmitRowPrefix {m n k : Nat} (A : F2Matrix m n) (b : Word) (i : F
         obtain ⟨j, _, rfl⟩ := List.mem_map.mp hf; rfl
       have hpref_s : ∀ f ∈ pref, f.size ≤ 1 := fun f hf => by
         obtain ⟨j, _, rfl⟩ := List.mem_map.mp hf; exact Nat.le_refl 1
-      rcases ac02EmitRowPrefix A b i hsz u (Nat.le_of_succ_le ht) b0 with ⟨⟨b1, iPrev⟩, h1⟩
+      obtain ⟨b1, iPrev, h1⟩ := ih (Nat.le_of_succ_le ht) b0
       have hsg := xorGatesChain_step_gates k u ht
       have hc0 := tauCNF_nwXor_gate_clauses_conj A b i (8 * u + 2) (8 * u) (8 * u + 1)
         (by omega) (by omega) (by omega) hsg.2.1
@@ -2575,10 +2249,10 @@ private def ac02EmitRowPrefix {m n k : Nat} (A : F2Matrix m n) (b : Word) (i : F
         (by omega) (by omega) hsg.2.2.2.2.2.2.1
       have hc6 := tauCNF_nwXor_gate_clauses_conj A b i (8 * u + 8) (8 * u + 3) (8 * u + 7)
         (by omega) (by omega) (by omega) hsg.2.2.2.2.2.2.2
-      rcases ac02EmitXor2Eq b1 gPrev gIn g0 g1 g2 g3 g4 g5 g6
+      obtain ⟨b2, iX2, h2⟩ := ac02EmitXor2Eq b1 gPrev gIn g0 g1 g2 g3 g4 g5 g6
         hc0.1 hc0.2.1 hc0.2.2 hc1.1 hc1.2 hc2.1 hc2.2 hc3.1 hc3.2
-        hc4.1 hc4.2.1 hc4.2.2 hc5.1 hc5.2 hc6.1 hc6.2.1 hc6.2.2 (by omega) with ⟨⟨b2, iX2⟩, h2⟩
-      rcases ac02EmitXorCombineCancel b2 iX2 iPrev [varF g6, varF gPrev, varF gIn]
+        hc4.1 hc4.2.1 hc4.2.2 hc5.1 hc5.2 hc6.1 hc6.2.1 hc6.2.2 (by omega)
+      obtain ⟨b3, iMid, h3⟩ := ac02EmitXorCombineCancel b2 iX2 iPrev [varF g6, varF gPrev, varF gIn]
         (varF gPrev :: pref) (varF g6 :: varF gIn :: pref) false false
         h2.2.1 (ac02Run_mono_of_ex h2.1 h1.2.1)
         (fun f hf => by
@@ -2602,7 +2276,7 @@ private def ac02EmitRowPrefix {m n k : Nat} (A : F2Matrix m n) (b : Word) (i : F
         (by
           simp only [List.length_cons, List.length_nil]
           change 0 + 1 + 1 + 1 + (pref.length + 1) + (pref.length + 1 + 1) + 4 ≤ maxSz
-          omega) with ⟨⟨b3, iMid⟩, h3⟩
+          omega)
       have hg6_eq : g6 = nwGateVar (k + 1) (matrixSetSystem A) (xorCircuit (k + 1)) i
           (8 * (u + 1)) (by simp [xorCircuit]; omega) := by
         apply Fin.ext; dsimp only [g6, nwGateVar]; omega
@@ -2611,14 +2285,14 @@ private def ac02EmitRowPrefix {m n k : Nat} (A : F2Matrix m n) (b : Word) (i : F
           (by omega) hlt hsg.1
         let jNext : Fin n := (rowSupport A i).get ⟨u + 1, hlt⟩
         let xv := nwSeedVar (k := k) A jNext
-        rcases ac02EmitInputEq b3 gIn xv hcl.1 hcl.2 (by omega) with ⟨⟨b4, iIn⟩, h4⟩
+        obtain ⟨b4, iIn, h4⟩ := ac02EmitInputEq b3 gIn xv hcl.1 hcl.2 (by omega)
         let nextPref := pref ++ [varF xv]
         have htake_eq : ((rowSupport A i).take (u + 2)).map (fun j => varF (nwSeedVar (k := k) A j)) =
             nextPref := by
           dsimp only [nextPref, pref, xv, jNext]
           rw [List.take_succ_eq_append_getElem hlt, List.map_append, List.map_singleton,
             List.get_eq_getElem]
-        rcases ac02EmitXorCombineCancel b4 iMid iIn (varF g6 :: varF gIn :: pref)
+        obtain ⟨b5, iEnd, h5⟩ := ac02EmitXorCombineCancel b4 iMid iIn (varF g6 :: varF gIn :: pref)
           [varF gIn, varF xv] (varF g6 :: nextPref) false false
           (ac02Run_mono_of_ex h4.1 h3.2.1) h4.2.1
           (fun f hf => by
@@ -2655,8 +2329,8 @@ private def ac02EmitRowPrefix {m n k : Nat} (A : F2Matrix m n) (b : Word) (i : F
             change (varF g6 :: varF gIn :: pref).length + ([varF gIn, varF xv]).length +
               (varF g6 :: nextPref).length + 4 ≤ maxSz
             rw [hlA, hlB, hlC]
-            omega) with ⟨⟨b5, iEnd⟩, h5⟩
-        refine ⟨(b5, iEnd),
+            omega)
+        refine ⟨b5, iEnd,
           ex_append_trans h1.1 (ex_append_trans h2.1
             (ex_append_trans h3.1 (ex_append_trans h4.1 h5.1))),
           ?_, by
@@ -2665,17 +2339,17 @@ private def ac02EmitRowPrefix {m n k : Nat} (A : F2Matrix m n) (b : Word) (i : F
           have hl3 : b3.steps.length = b2.steps.length + 2 := h3.2.2
           have hl4 : b4.steps.length ≤ b3.steps.length + 350 := h4.2.2
           have hl5 : b5.steps.length = b4.steps.length + 2 := h5.2.2
-          dsimp only; omega⟩
+          omega⟩
         rw [htake_eq, ← hg6_eq]; exact h5.2.1
       · have hle : (rowSupport A i).length ≤ u + 1 := Nat.le_of_not_lt hlt
         have hcl := tauCNF_nwXor_gate_clauses_input_out A b i (8 * u + 1) (u + 1) (by omega)
           (by omega) hle hsg.1
-        rcases ac02EmitUnitXorEq b3 gIn false hcl (by omega) with ⟨⟨b4, iIn⟩, h4⟩
+        obtain ⟨b4, iIn, h4⟩ := ac02EmitUnitXorEq b3 gIn false hcl (by omega)
         have htake_eq : ((rowSupport A i).take (u + 2)).map (fun j => varF (nwSeedVar (k := k) A j)) =
             pref := by
           dsimp only [pref]
           rw [List.take_of_length_le (by omega), List.take_of_length_le hle]
-        rcases ac02EmitXorCombineCancel b4 iMid iIn (varF g6 :: varF gIn :: pref)
+        obtain ⟨b5, iEnd, h5⟩ := ac02EmitXorCombineCancel b4 iMid iIn (varF g6 :: varF gIn :: pref)
           [varF gIn] (varF g6 :: pref) false false
           (ac02Run_mono_of_ex h4.1 h3.2.1) h4.2.1
           (fun f hf => by
@@ -2695,8 +2369,8 @@ private def ac02EmitRowPrefix {m n k : Nat} (A : F2Matrix m n) (b : Word) (i : F
           (by
             simp only [List.length_cons, List.length_nil]
             change pref.length + 1 + 1 + (0 + 1) + (pref.length + 1) + 4 ≤ maxSz
-            omega) with ⟨⟨b5, iEnd⟩, h5⟩
-        refine ⟨(b5, iEnd),
+            omega)
+        refine ⟨b5, iEnd,
           ex_append_trans h1.1 (ex_append_trans h2.1
             (ex_append_trans h3.1 (ex_append_trans h4.1 h5.1))),
           ?_, by
@@ -2705,18 +2379,18 @@ private def ac02EmitRowPrefix {m n k : Nat} (A : F2Matrix m n) (b : Word) (i : F
           have hl3 : b3.steps.length = b2.steps.length + 2 := h3.2.2
           have hl4 : b4.steps.length = b3.steps.length + 9 := h4.2.2
           have hl5 : b5.steps.length = b4.steps.length + 2 := h5.2.2
-          dsimp only; omega⟩
+          omega⟩
         rw [htake_eq, ← hg6_eq]; exact h5.2.1
 
-private def ac02EmitRowEq {m n k : Nat} (A : F2Matrix m n) (b : Word) (i : Fin m)
+private theorem ac02EmitRowEq {m n k : Nat} (A : F2Matrix m n) (b : Word) (i : Fin m)
     (hwt : HasBoundedRowWeight A (k + 1)) {maxSz : Nat} (hsz : 4 * (k + 1) + 650 ≤ maxSz)
     (b0 : AC02Builder (tauCNF (nwXorCircuit (k + 1) A) b) 6 maxSz) :
-    { p : AC02Builder (tauCNF (nwXorCircuit (k + 1) A) b) 6 maxSz × Nat //
-      (∃ extra, p.1.steps = b0.steps ++ extra) ∧
-      getF (ac02Run [] p.1.steps) p.2 =
+    ∃ (b' : AC02Builder (tauCNF (nwXorCircuit (k + 1) A) b) 6 maxSz) (i' : Nat),
+      (∃ extra, b'.steps = b0.steps ++ extra) ∧
+      getF (ac02Run [] b'.steps) i' =
         some (xorEqFormula ((rowSupport A i).map (fun j => varF (nwSeedVar (k := k) A j)))
           (lookup b i.val)) ∧
-      p.1.steps.length ≤ b0.steps.length + (k + 1) * 3600 + 20 } := by
+      b'.steps.length ≤ b0.steps.length + (k + 1) * 3600 + 20 := by
   let G := nwXorCircuit (k + 1) A
   let gOut := nwGateVar (k + 1) (matrixSetSystem A) (xorCircuit (k + 1)) i (8 * k)
     (by simp [xorCircuit])
@@ -2725,7 +2399,7 @@ private def ac02EmitRowEq {m n k : Nat} (A : F2Matrix m n) (b : Word) (i : Fin m
     dsimp only [rowFs]; rw [List.length_map]; exact hwt i
   have htake : (rowSupport A i).take (k + 1) = rowSupport A i :=
     List.take_of_length_le (hwt i)
-  rcases ac02EmitRowPrefix A b i hsz k (Nat.le_refl k) b0 with ⟨⟨b1, iPref⟩, h1⟩
+  obtain ⟨b1, iPref, h1⟩ := ac02EmitRowPrefix A b i hsz k (Nat.le_refl k) b0
   have h1f : getF (ac02Run [] b1.steps) iPref = some (xorEqFormula (varF gOut :: rowFs) false) := by
     simpa only [htake] using h1.2.1
   have hout_len : i.val < G.outputs.length := by
@@ -2744,12 +2418,12 @@ private def ac02EmitRowEq {m n k : Nat} (A : F2Matrix m n) (b : Word) (i : Fin m
     apply Fin.ext; dsimp only [gOut, nwGateVar]
     rw [hout_get]; simp [G, nwXorCircuit, nwCircuit, xorCircuit]
   have hout_cl : [⟨gOut, lookup b i.val⟩] ∈ tauCNF G b := hgOut_eq ▸ hout_cl_raw
-  rcases ac02EmitUnitXorEq b1 gOut (lookup b i.val) hout_cl (by omega) with ⟨⟨b2, iOut⟩, h2⟩
+  obtain ⟨b2, iOut, h2⟩ := ac02EmitUnitXorEq b1 gOut (lookup b i.val) hout_cl (by omega)
   have hrow_d : ∀ f ∈ rowFs, f.depth = 0 := fun f hf => by
     obtain ⟨j, _, rfl⟩ := List.mem_map.mp hf; rfl
   have hrow_s : ∀ f ∈ rowFs, f.size ≤ 1 := fun f hf => by
     obtain ⟨j, _, rfl⟩ := List.mem_map.mp hf; exact Nat.le_refl 1
-  rcases ac02EmitXorCombineCancel b2 iPref iOut (varF gOut :: rowFs) [varF gOut] rowFs
+  obtain ⟨b3, iEnd, h3⟩ := ac02EmitXorCombineCancel b2 iPref iOut (varF gOut :: rowFs) [varF gOut] rowFs
     false (lookup b i.val) (ac02Run_mono_of_ex h2.1 h1f) h2.2.1
     (fun f hf => by rcases List.mem_cons.mp hf with rfl | h; rfl; exact hrow_d f h)
     (fun f hf => by obtain rfl := List.mem_singleton.mp hf; rfl)
@@ -2761,15 +2435,15 @@ private def ac02EmitRowEq {m n k : Nat} (A : F2Matrix m n) (b : Word) (i : Fin m
     (by
       simp only [List.length_cons, List.length_nil]
       change rowFs.length + 1 + (0 + 1) + rowFs.length + 4 ≤ maxSz
-      omega) with ⟨⟨b3, iEnd⟩, h3⟩
+      omega)
   have hxr : xor false (lookup b i.val) = lookup b i.val := Bool.false_xor _
-  exact ⟨(b3, iEnd), ex_append_trans h1.1 (ex_append_trans h2.1 h3.1), hxr ▸ h3.2.1, by
+  exact ⟨b3, iEnd, ex_append_trans h1.1 (ex_append_trans h2.1 h3.1), hxr ▸ h3.2.1, by
     have hl1 : b1.steps.length ≤ b0.steps.length + (k + 1) * 3600 := h1.2.2
     have hl2 : b2.steps.length = b1.steps.length + 9 := h2.2.2
     have hl3 : b3.steps.length = b2.steps.length + 2 := h3.2.2
-    dsimp only; omega⟩
+    omega⟩
 
-private def ac02FoldActiveRows {m n k : Nat} (A : F2Matrix m n) (b : Word)
+private theorem ac02FoldActiveRows {m n k : Nat} (A : F2Matrix m n) (b : Word)
     (hwt : HasBoundedRowWeight A (k + 1)) {maxSz : Nat}
     (hsz : 4 * (n + (k + 1)) + 650 ≤ maxSz) :
     ∀ (rs : List (Fin m)) (b0 : AC02Builder (tauCNF (nwXorCircuit (k + 1) A) b) 6 maxSz)
@@ -2777,20 +2451,25 @@ private def ac02FoldActiveRows {m n k : Nat} (A : F2Matrix m n) (b : Word)
       acc.length ≤ n → acc.Nodup →
       getF (ac02Run [] b0.steps) iAcc =
         some (xorEqFormula (acc.map (fun j => varF (nwSeedVar (k := k) A j))) rhs) →
-      { p : AC02Builder (tauCNF (nwXorCircuit (k + 1) A) b) 6 maxSz × Nat × List (Fin n) × Bool //
-        (∃ extra, p.1.steps = b0.steps ++ extra) ∧
-        p.2.2.1.length ≤ n ∧ p.2.2.1.Nodup ∧
-        getF (ac02Run [] p.1.steps) p.2.1 =
-          some (xorEqFormula (p.2.2.1.map (fun j => varF (nwSeedVar (k := k) A j))) p.2.2.2) ∧
+      ∃ (b' : AC02Builder (tauCNF (nwXorCircuit (k + 1) A) b) 6 maxSz)
+        (i' : Nat) (acc' : List (Fin n)) (rhs' : Bool),
+        (∃ extra, b'.steps = b0.steps ++ extra) ∧
+        acc'.length ≤ n ∧ acc'.Nodup ∧
+        getF (ac02Run [] b'.steps) i' =
+          some (xorEqFormula (acc'.map (fun j => varF (nwSeedVar (k := k) A j))) rhs') ∧
         (∀ j : Fin n,
-          (countEq p.2.2.1 j % 2 == 1) =
+          (countEq acc' j % 2 == 1) =
             xor (countEq acc j % 2 == 1) (xorList (fun i => A i j) rs)) ∧
-        p.2.2.2 = xor rhs (xorList (fun i => lookup b i.val) rs) ∧
-        p.1.steps.length ≤ b0.steps.length + rs.length * ((k + 1) * 3600 + 25) }
-  | [], b0, iAcc, acc, rhs, hlen, hnd, hacc =>
-      ⟨(b0, iAcc, acc, rhs), ⟨[], (List.append_nil _).symm⟩, hlen, hnd, hacc,
+        rhs' = xor rhs (xorList (fun i => lookup b i.val) rs) ∧
+        b'.steps.length ≤ b0.steps.length + rs.length * ((k + 1) * 3600 + 25) := by
+  intro rs
+  induction rs with
+  | nil =>
+      intro b0 iAcc acc rhs hlen hnd hacc
+      exact ⟨b0, iAcc, acc, rhs, ⟨[], (List.append_nil _).symm⟩, hlen, hnd, hacc,
         fun _ => (Bool.xor_false _).symm, (Bool.xor_false _).symm, by simp⟩
-  | i :: rs, b0, iAcc, acc, rhs, hlen, _, hacc => by
+  | cons i rs ih =>
+      intro b0 iAcc acc rhs hlen _ hacc
       let seedF :
           Fin n → AC02Formula (nwTauVars (k + 1) (matrixSetSystem A) (xorCircuit (k + 1))) :=
         fun j => varF (nwSeedVar (k := k) A j)
@@ -2798,7 +2477,7 @@ private def ac02FoldActiveRows {m n k : Nat} (A : F2Matrix m n) (b : Word)
         dsimp only [seedF, varF] at heq
         have h1 : nwSeedVar (k := k) A j1 = nwSeedVar (k := k) A j2 := AC02Formula.var.inj heq
         exact Fin.ext (by simpa only [nwSeedVar] using congrArg Fin.val h1)
-      rcases ac02EmitRowEq A b i hwt (by omega) b0 with ⟨⟨b1, iRow⟩, h1⟩
+      obtain ⟨b1, iRow, h1⟩ := ac02EmitRowEq A b i hwt (by omega) b0
       let acc' := parityCancel n (acc ++ rowSupport A i)
       have hacc'_len : acc'.length ≤ n := by
         dsimp only [acc', parityCancel]
@@ -2820,8 +2499,8 @@ private def ac02FoldActiveRows {m n k : Nat} (A : F2Matrix m n) (b : Word)
       have hsz_comb : (acc.map seedF).length + ((rowSupport A i).map seedF).length +
           (acc'.map seedF).length + 4 ≤ maxSz := by
         rw [List.length_map, List.length_map, List.length_map]; omega
-      rcases ac02EmitXorCombineCancel b1 iAcc iRow (acc.map seedF) ((rowSupport A i).map seedF)
-        (acc'.map seedF) rhs (lookup b i.val)
+      obtain ⟨b2, iNext, h2⟩ := ac02EmitXorCombineCancel b1 iAcc iRow (acc.map seedF)
+        ((rowSupport A i).map seedF) (acc'.map seedF) rhs (lookup b i.val)
         (ac02Run_mono_of_ex h1.1 hacc) h1.2.1
         (fun f hf => by obtain ⟨j, _, rfl⟩ := List.mem_map.mp hf; rfl)
         (fun f hf => by obtain ⟨j, _, rfl⟩ := List.mem_map.mp hf; rfl)
@@ -2829,10 +2508,10 @@ private def ac02FoldActiveRows {m n k : Nat} (A : F2Matrix m n) (b : Word)
         (fun f hf => by obtain ⟨j, _, rfl⟩ := List.mem_map.mp hf; exact Nat.le_refl 1)
         (fun f hf => by obtain ⟨j, _, rfl⟩ := List.mem_map.mp hf; exact Nat.le_refl 1)
         (fun f hf => by obtain ⟨j, _, rfl⟩ := List.mem_map.mp hf; exact Nat.le_refl 1)
-        hmod hsz_comb with ⟨⟨b2, iNext⟩, h2⟩
-      rcases ac02FoldActiveRows A b hwt hsz rs b2 iNext acc' (xor rhs (lookup b i.val))
-        hacc'_len hacc'_nd h2.2.1 with ⟨⟨b3, iEnd, accEnd, rhsEnd⟩, h3⟩
-      refine ⟨(b3, iEnd, accEnd, rhsEnd),
+        hmod hsz_comb
+      obtain ⟨b3, iEnd, accEnd, rhsEnd, h3⟩ :=
+        ih b2 iNext acc' (xor rhs (lookup b i.val)) hacc'_len hacc'_nd h2.2.1
+      refine ⟨b3, iEnd, accEnd, rhsEnd,
         ex_append_trans h1.1 (ex_append_trans h2.1 h3.1),
         h3.2.1, h3.2.2.1, h3.2.2.2.1, ?_, ?_, ?_⟩
       · intro j
@@ -2889,16 +2568,15 @@ theorem tauCNF_nwXor_ac02_poly_refutation {m n k : Nat} (A : F2Matrix m n) (b : 
       valid := rfl
       depth_le := fun _ h => by cases h
       size_le := fun _ h => by cases h }
-  rcases ac02Push bInit .xorNil rfl
+  obtain ⟨b0, i0, h0⟩ := ac02Push bInit .xorNil rfl
     (by simp only [AC02Step.formula, AC02Formula.depth, AC02Formula.depth.maxDepth]; omega)
-    (by simp only [AC02Step.formula, AC02Formula.size, AC02Formula.size.sumSize]; omega) with
-    ⟨⟨b0, i0⟩, h0⟩
+    (by simp only [AC02Step.formula, AC02Formula.size, AC02Formula.size.sumSize]; omega)
   have h0f : getF (ac02Run [] b0.steps) i0 =
       some (xorEqFormula (([] : List (Fin n)).map (fun j => varF (nwSeedVar (k := k) A j)))
         false) := h0.2.1
   let active := (List.finRange m).filter u
-  rcases ac02FoldActiveRows A b hwt (Nat.le_refl maxSz) active b0 i0 [] false (Nat.zero_le n)
-    List.nodup_nil h0f with ⟨⟨b1, i1, accEnd, rhsEnd⟩, h1⟩
+  obtain ⟨b1, i1, accEnd, rhsEnd, h1⟩ := ac02FoldActiveRows A b hwt (Nat.le_refl maxSz) active
+    b0 i0 [] false (Nat.zero_le n) List.nodup_nil h0f
   have hacc_empty : accEnd = [] := by
     cases hacc : accEnd with
     | nil => rfl
