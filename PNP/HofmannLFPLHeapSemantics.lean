@@ -294,81 +294,80 @@ mutual
         · exact heapListRel_lt h2 a h
 end
 
-mutual
-  /-- **Heap Frame Invariance (`heapValRel_frame`):**
-  Any heap `H'` of the same length that agrees with `H` on every address in `O` preserves
-  `HeapValRel H vh vp O` verbatim. -/
-  theorem heapValRel_frame {H H' : Heap} (hlen : H'.length = H.length) :
-      ∀ {vh : HeapVal} {vp : LFPLVal} {O : List Addr},
-        HeapValRel H vh vp O → (∀ a ∈ O, H'[a]? = H[a]?) → HeapValRel H' vh vp O
-    | _, _, _, .unit, _ => .unit
-    | _, _, _, .bool b, _ => .bool b
-    | _, _, _, .diamond hlt, _ => .diamond (hlen.symm ▸ hlt)
-    | _, _, _, .wordNil, _ => .wordNil
-    | _, _, _, .wordCons hlt hget hr hna, hfr =>
-        .wordCons (hlen.symm ▸ hlt)
-          (by rw [hfr _ (List.mem_cons_self ..), hget])
-          (heapValRel_frame hlen hr fun x hx => hfr x (List.mem_cons_of_mem _ hx))
-          hna
-    | _, _, _, .pair h1 h2 hd, hfr =>
-        .pair
-          (heapValRel_frame hlen h1 fun x hx => hfr x (List.mem_append_left _ hx))
-          (heapValRel_frame hlen h2 fun x hx => hfr x (List.mem_append_right _ hx))
-          hd
-    | _, _, _, .inl h, hfr => .inl (heapValRel_frame hlen h hfr)
-    | _, _, _, .inr h, hfr => .inr (heapValRel_frame hlen h hfr)
-    | _, _, _, .clos h, hfr => .clos (heapListRel_frame hlen h hfr)
+private theorem heapRel_frame_both {H H' : Heap} (hlen : H'.length = H.length) :
+    (∀ {vh : HeapVal} {vp : LFPLVal} {O : List Addr},
+      HeapValRel H vh vp O → (∀ a ∈ O, H'[a]? = H[a]?) → HeapValRel H' vh vp O) ∧
+    (∀ {vhs : List HeapVal} {vps : List LFPLVal} {O : List Addr},
+      HeapListRel H vhs vps O → (∀ a ∈ O, H'[a]? = H[a]?) → HeapListRel H' vhs vps O) := by
+  refine (fun r1 r2 => ⟨fun h => r1 h, fun h => r2 h⟩)
+    (@HeapValRel.rec H _ _ ?cu ?cb ?cd ?cwn ?cwc ?cp ?cil ?cir ?ccl ?cln ?clc)
+    (@HeapListRel.rec H _ _ ?cu ?cb ?cd ?cwn ?cwc ?cp ?cil ?cir ?ccl ?cln ?clc)
+  case cwc =>
+      exact fun _ hget _ hna ih hfr => .wordCons (hlen.symm ▸ ‹_›)
+        (by rw [hfr _ (List.mem_cons_self ..), hget])
+        (ih fun x hx => hfr x (List.mem_cons_of_mem _ hx)) hna
+  all_goals first
+    | exact fun _ => .unit | exact fun b _ => .bool b | exact fun _ => .nil
+    | exact fun h _ => .diamond (hlen.symm ▸ h) | exact fun _ => .wordNil
+    | exact fun _ ih hfr => .inl (ih hfr) | exact fun _ ih hfr => .inr (ih hfr)
+    | exact fun _ ih hfr => .clos (ih hfr)
+    | exact fun _ _ hd ih1 ih2 hfr => .pair (ih1 fun x hx => hfr x (List.mem_append_left _ hx))
+        (ih2 fun x hx => hfr x (List.mem_append_right _ hx)) hd
+    | exact fun _ _ hd ih1 ih2 hfr => .cons (ih1 fun x hx => hfr x (List.mem_append_left _ hx))
+        (ih2 fun x hx => hfr x (List.mem_append_right _ hx)) hd
 
-  /-- List-level companion to `heapValRel_frame`. -/
-  theorem heapListRel_frame {H H' : Heap} (hlen : H'.length = H.length) :
-      ∀ {vhs : List HeapVal} {vps : List LFPLVal} {O : List Addr},
-        HeapListRel H vhs vps O → (∀ a ∈ O, H'[a]? = H[a]?) → HeapListRel H' vhs vps O
-    | _, _, _, .nil, _ => .nil
-    | _, _, _, .cons h1 h2 hd, hfr =>
-        .cons
-          (heapValRel_frame hlen h1 fun x hx => hfr x (List.mem_append_left _ hx))
-          (heapListRel_frame hlen h2 fun x hx => hfr x (List.mem_append_right _ hx))
-          hd
-end
+/-- **Heap Frame Invariance (`heapValRel_frame`):**
+Any heap `H'` of the same length that agrees with `H` on every address in `O` preserves
+`HeapValRel H vh vp O` verbatim. -/
+theorem heapValRel_frame {H H' : Heap} (hlen : H'.length = H.length) :
+    ∀ {vh : HeapVal} {vp : LFPLVal} {O : List Addr},
+      HeapValRel H vh vp O → (∀ a ∈ O, H'[a]? = H[a]?) → HeapValRel H' vh vp O :=
+  (heapRel_frame_both hlen).1
+
+/-- List-level companion to `heapValRel_frame`. -/
+theorem heapListRel_frame {H H' : Heap} (hlen : H'.length = H.length) :
+    ∀ {vhs : List HeapVal} {vps : List LFPLVal} {O : List Addr},
+      HeapListRel H vhs vps O → (∀ a ∈ O, H'[a]? = H[a]?) → HeapListRel H' vhs vps O :=
+  (heapRel_frame_both hlen).2
 
 /-- Environment-level frame invariance: modifying heap cells outside `O` leaves `HeapEnvRel`
 completely intact. -/
 theorem heapEnvRel_frame {H H' : Heap} (hlen : H'.length = H.length) :
     ∀ {ρh : List HeapVal} {ρp : List LFPLVal} {Γ : Ctx} {O : List Addr},
-      HeapEnvRel H ρh ρp Γ O → (∀ a ∈ O, H'[a]? = H[a]?) → HeapEnvRel H' ρh ρp Γ O
-  | _, _, _, _, .nil, _ => .nil
-  | _, _, _, _, .consDead h, hfr => .consDead (heapEnvRel_frame hlen h hfr)
-  | _, _, _, _, .consAffine hv h hd, hfr =>
-      .consAffine
+      HeapEnvRel H ρh ρp Γ O → (∀ a ∈ O, H'[a]? = H[a]?) → HeapEnvRel H' ρh ρp Γ O := by
+  intro _ _ _ _ hhr; induction hhr with
+  | nil => exact fun _ => .nil
+  | consDead _ ih => exact fun hfr => .consDead (ih hfr)
+  | consAffine hv _ hd ih =>
+      exact fun hfr => .consAffine
         (heapValRel_frame hlen hv fun x hx => hfr x (List.mem_append_left _ hx))
-        (heapEnvRel_frame hlen h fun x hx => hfr x (List.mem_append_right _ hx))
-        hd
-  | _, _, _, _, .consPureFun hv h, hfr =>
-      .consPureFun
-        (heapValRel_frame hlen hv fun _ hx => nomatch hx)
-        (heapEnvRel_frame hlen h hfr)
+        (ih fun x hx => hfr x (List.mem_append_right _ hx)) hd
+  | consPureFun hv _ ih =>
+      exact fun hfr => .consPureFun (heapValRel_frame hlen hv fun _ hx => nomatch hx) (ih hfr)
 
 /-- Exact length of the owned address list of `HeapEnvRel H ρh ρp Γ O` equals `envCells ρp Γ`. -/
 theorem heapEnvRel_length_eq {mode : LFPLMode} :
     ∀ {H : Heap} {ρh : List HeapVal} {ρp : List LFPLVal} {Γ : Ctx} {O : List Addr},
-      HeapEnvRel H ρh ρp Γ O → EnvTyped mode ρp Γ → O.length = envCells ρp Γ
-  | _, _, _, _, _, .nil, .nil => rfl
-  | _, _, _, _, _, .consDead h, .consDead ht => by
-      simp only [envCells]; exact heapEnvRel_length_eq h ht
-  | _, _, _, _, _, .consAffine hv h _, .consAffine _ ht => by
-      simp only [List.length_append, envCells, heapValRel_length_eq hv, heapEnvRel_length_eq h ht]
-  | _, _, _, _, _, .consPureFun _ h, .consPureFun _ _ _ hz ht => by
-      simp only [envCells, hz, Nat.zero_add, heapEnvRel_length_eq h ht]
+      HeapEnvRel H ρh ρp Γ O → EnvTyped mode ρp Γ → O.length = envCells ρp Γ := by
+  intro _ _ _ _ _ hhr ht; induction hhr with
+  | nil => cases ht; rfl
+  | consDead _ ih => cases ht with | consDead ht => simp only [envCells]; exact ih ht
+  | consAffine hv _ _ ih =>
+      cases ht with
+      | consAffine _ ht => simp only [List.length_append, envCells, heapValRel_length_eq hv, ih ht]
+  | consPureFun _ _ ih =>
+      cases ht with
+      | consPureFun _ _ _ hz ht => simp only [envCells, hz, Nat.zero_add, ih ht]
 
 /-- `HeapEnvRel` footprints are always duplicate-free. -/
 theorem heapEnvRel_nodup :
     ∀ {H : Heap} {ρh : List HeapVal} {ρp : List LFPLVal} {Γ : Ctx} {O : List Addr},
-      HeapEnvRel H ρh ρp Γ O → O.Nodup
-  | _, _, _, _, _, .nil => List.nodup_nil
-  | _, _, _, _, _, .consDead h => heapEnvRel_nodup h
-  | _, _, _, _, _, .consAffine hv h hd =>
-      nodup_append_of_disjoint (heapValRel_nodup hv) (heapEnvRel_nodup h) hd
-  | _, _, _, _, _, .consPureFun _ h => heapEnvRel_nodup h
+      HeapEnvRel H ρh ρp Γ O → O.Nodup := by
+  intro _ _ _ _ _ hhr; induction hhr with
+  | nil => exact List.nodup_nil
+  | consDead _ ih => exact ih
+  | consAffine hv _ hd ih => exact nodup_append_of_disjoint (heapValRel_nodup hv) ih hd
+  | consPureFun _ _ ih => exact ih
 
 /-- Looking up an affine variable in `HeapEnvRel` yields a concrete `HeapVal` owning a sub-list
 of `O`. -/
@@ -377,24 +376,24 @@ theorem heapEnvRel_lookup_affine :
       HeapEnvRel H ρh ρp Γ O →
       ∀ {i : Nat} {A : LFPLTy} {vp : LFPLVal},
         Γ[i]? = some (.affine A) → ρp[i]? = some vp →
-        ∃ vh O', ρh[i]? = some vh ∧ HeapValRel H vh vp O' ∧ SubAddrs O' O
-  | _, _, _, _, _, .nil, _, _, _, hg, _ => by simp at hg
-  | _, _, _, _, _, .consDead _, 0, _, _, hg, _ => by simp at hg
-  | _, _, _, _, _, .consDead h, k + 1, _, _, hg, hp => by
-      simp only [List.getElem?_cons_succ] at hg hp ⊢
-      exact heapEnvRel_lookup_affine h hg hp
-  | _, _, _, _, _, .consAffine hv _ _, 0, _, _, hg, hp => by
-      simp only [List.getElem?_cons_zero, Option.some.injEq] at hp ⊢
-      subst hp
-      exact ⟨_, _, rfl, hv, subAddrs_append_left _ _⟩
-  | _, _, _, _, _, .consAffine _ h _, k + 1, _, _, hg, hp => by
-      simp only [List.getElem?_cons_succ] at hg hp ⊢
-      obtain ⟨vh, O', hget, hrel, hsub⟩ := heapEnvRel_lookup_affine h hg hp
-      exact ⟨vh, O', hget, hrel, subAddrs_trans hsub (subAddrs_append_right _ _)⟩
-  | _, _, _, _, _, .consPureFun _ _, 0, _, _, hg, _ => by simp at hg
-  | _, _, _, _, _, .consPureFun _ h, k + 1, _, _, hg, hp => by
-      simp only [List.getElem?_cons_succ] at hg hp ⊢
-      exact heapEnvRel_lookup_affine h hg hp
+        ∃ vh O', ρh[i]? = some vh ∧ HeapValRel H vh vp O' ∧ SubAddrs O' O := by
+  intro _ _ _ _ _ hhr; induction hhr with
+  | nil => intro _ _ _ hg; simp at hg
+  | consDead _ ih =>
+      rintro (_ | _) _ _ hg hp
+      · simp at hg
+      · simp only [List.getElem?_cons_succ] at hg hp ⊢; exact ih hg hp
+  | consAffine hv _ _ ih =>
+      rintro (_ | _) _ _ hg hp
+      · simp only [List.getElem?_cons_zero, Option.some.injEq] at hp ⊢
+        subst hp; exact ⟨_, _, rfl, hv, subAddrs_append_left _ _⟩
+      · simp only [List.getElem?_cons_succ] at hg hp ⊢
+        obtain ⟨vh, O', hget, hrel, hsub⟩ := ih hg hp
+        exact ⟨vh, O', hget, hrel, subAddrs_trans hsub (subAddrs_append_right _ _)⟩
+  | consPureFun _ _ ih =>
+      rintro (_ | _) _ _ hg hp
+      · simp at hg
+      · simp only [List.getElem?_cons_succ] at hg hp ⊢; exact ih hg hp
 
 /-- Looking up a `pureFun` variable in `HeapEnvRel` yields a concrete zero-footprint `HeapVal`. -/
 theorem heapEnvRel_lookup_pureFun :
@@ -402,23 +401,21 @@ theorem heapEnvRel_lookup_pureFun :
       HeapEnvRel H ρh ρp Γ O →
       ∀ {i : Nat} {A B : LFPLTy} {vp : LFPLVal},
         Γ[i]? = some (.pureFun A B) → ρp[i]? = some vp →
-        ∃ vh, ρh[i]? = some vh ∧ HeapValRel H vh vp []
-  | _, _, _, _, _, .nil, _, _, _, _, hg, _ => by simp at hg
-  | _, _, _, _, _, .consDead _, 0, _, _, _, hg, _ => by simp at hg
-  | _, _, _, _, _, .consDead h, k + 1, _, _, _, hg, hp => by
-      simp only [List.getElem?_cons_succ] at hg hp ⊢
-      exact heapEnvRel_lookup_pureFun h hg hp
-  | _, _, _, _, _, .consAffine _ _ _, 0, _, _, _, hg, _ => by simp at hg
-  | _, _, _, _, _, .consAffine _ h _, k + 1, _, _, _, hg, hp => by
-      simp only [List.getElem?_cons_succ] at hg hp ⊢
-      exact heapEnvRel_lookup_pureFun h hg hp
-  | _, _, _, _, _, .consPureFun hv _, 0, _, _, _, hg, hp => by
-      simp only [List.getElem?_cons_zero, Option.some.injEq] at hp ⊢
-      subst hp
-      exact ⟨_, rfl, hv⟩
-  | _, _, _, _, _, .consPureFun _ h, k + 1, _, _, _, hg, hp => by
-      simp only [List.getElem?_cons_succ] at hg hp ⊢
-      exact heapEnvRel_lookup_pureFun h hg hp
+        ∃ vh, ρh[i]? = some vh ∧ HeapValRel H vh vp [] := by
+  intro _ _ _ _ _ hhr; induction hhr with
+  | nil => intro _ _ _ _ hg; simp at hg
+  | consDead _ ih =>
+      rintro (_ | _) _ _ _ hg hp
+      · simp at hg
+      · simp only [List.getElem?_cons_succ] at hg hp ⊢; exact ih hg hp
+  | consAffine _ _ _ ih =>
+      rintro (_ | _) _ _ _ hg hp
+      · simp at hg
+      · simp only [List.getElem?_cons_succ] at hg hp ⊢; exact ih hg hp
+  | consPureFun hv _ ih =>
+      rintro (_ | _) _ _ _ hg hp
+      · simp only [List.getElem?_cons_zero, Option.some.injEq] at hp ⊢; subst hp; exact ⟨_, rfl, hv⟩
+      · simp only [List.getElem?_cons_succ] at hg hp ⊢; exact ih hg hp
 
 /-- **Concrete Disjoint Heap Splitting (`heapEnvRel_split`):**
 Splitting a typed heap environment along `CtxSplit Γ Γ₁ Γ₂` yields strictly disjoint owned
@@ -494,23 +491,23 @@ theorem heapEnvRel_split {mode : LFPLMode} {H : Heap} {ρh : List HeapVal} {ρp 
 theorem heapEnvRel_scalarOnly {mode : LFPLMode} {H : Heap} :
     ∀ {ρh : List HeapVal} {ρp : List LFPLVal} {Γ : Ctx} {O : List Addr},
       EnvTyped mode ρp Γ → HeapEnvRel H ρh ρp Γ O →
-      HeapEnvRel H ρh ρp (scalarOnly Γ) []
-  | _, _, _, _, .nil, .nil => .nil
-  | _, _, _, _, .consDead hwt, .consDead hhr => .consDead (heapEnvRel_scalarOnly hwt hhr)
-  | _, _, _, _, .consAffine (A := A) hvt hwt, .consAffine hv hhr _ => by
-      have ih := heapEnvRel_scalarOnly hwt hhr
-      simp only [scalarOnly]
-      cases hhf : IsHeapFree A with
-      | false =>
-          exact .consDead ih
-      | true =>
-          have hlen0 := (heapValRel_length_eq hv).trans (valCells_zero_of_isHeapFree hvt hhf)
-          have hnil := List.eq_nil_of_length_eq_zero hlen0
-          rw [hnil] at hv
-          simpa only [↓reduceIte, List.nil_append] using
-            HeapEnvRel.consAffine (A := A) hv ih (disjointAddrs_nil_left [])
-  | _, _, _, _, .consPureFun _ _ _ _ hwt, .consPureFun _ hhr =>
-      .consDead (heapEnvRel_scalarOnly hwt hhr)
+      HeapEnvRel H ρh ρp (scalarOnly Γ) [] := by
+  intro _ _ _ _ hwt hhr; induction hhr with
+  | nil => cases hwt; exact .nil
+  | consDead _ ih => cases hwt with | consDead hwt => exact .consDead (ih hwt)
+  | @consAffine _ _ _ _ A _ _ _ hv _ _ ih =>
+      cases hwt with
+      | consAffine hvt hwt =>
+          have ih' := ih hwt; simp only [scalarOnly]
+          cases hhf : IsHeapFree A with
+          | false => exact .consDead ih'
+          | true =>
+              have hnil := List.eq_nil_of_length_eq_zero
+                ((heapValRel_length_eq hv).trans (valCells_zero_of_isHeapFree hvt hhf))
+              rw [hnil] at hv
+              simpa only [↓reduceIte, List.nil_append] using
+                HeapEnvRel.consAffine (A := A) hv ih' (disjointAddrs_nil_left [])
+  | consPureFun _ _ ih => cases hwt with | consPureFun _ _ _ _ hwt => exact .consDead (ih hwt)
 
 /-- Masking a heap environment with `CtxCap Γ cap Γ'` yields a `HeapListRel` owning a sub-list
 of `O`. -/
@@ -561,22 +558,25 @@ sub-footprint `O' ⊆ O` (skipping `.dead` slots). -/
 theorem heapListRel_to_heapEnvRel {mode : LFPLMode} {H : Heap} :
     ∀ {envH : List HeapVal} {envP : List LFPLVal} {Γ : Ctx} {O : List Addr},
       HeapListRel H envH envP O → EnvTyped mode envP Γ →
-      ∃ O', HeapEnvRel H envH envP Γ O' ∧ SubAddrs O' O
-  | _, _, _, _, .nil, .nil => ⟨[], .nil, subAddrs_nil []⟩
-  | _, _, _, _, .cons _ hlr _, .consDead hwt => by
-      obtain ⟨O', her, hsub⟩ := heapListRel_to_heapEnvRel hlr hwt
-      exact ⟨O', .consDead her, subAddrs_trans hsub (subAddrs_append_right _ _)⟩
-  | _, _, _, _, .cons hv hlr hd, .consAffine _ hwt => by
-      obtain ⟨O', her, hsub⟩ := heapListRel_to_heapEnvRel hlr hwt
-      have hd' := disjointAddrs_mono (subAddrs_refl _) hsub hd
-      refine ⟨_ ++ O', .consAffine hv her hd', ?_⟩
-      exact subAddrs_append (subAddrs_append_left _ _) (subAddrs_trans hsub (subAddrs_append_right _ _))
-  | _, _, _, _, .cons hv hlr _, .consPureFun _ _ _ hz hwt => by
-      have hlen0 := (heapValRel_length_eq hv).trans hz
-      have hnil := List.eq_nil_of_length_eq_zero hlen0
-      rw [hnil] at hv ⊢
-      obtain ⟨O', her, hsub⟩ := heapListRel_to_heapEnvRel hlr hwt
-      exact ⟨O', .consPureFun hv her, by simpa only [List.nil_append] using hsub⟩
+      ∃ O', HeapEnvRel H envH envP Γ O' ∧ SubAddrs O' O := by
+  intro envH envP Γ O hlr ht; induction envH generalizing envP Γ O with
+  | nil => cases hlr; cases ht; exact ⟨[], .nil, subAddrs_nil []⟩
+  | cons _ _ ih =>
+      cases hlr with
+      | cons hv hlr hd =>
+          cases ht with
+          | consDead hwt =>
+              obtain ⟨O', her, hsub⟩ := ih hlr hwt
+              exact ⟨O', .consDead her, subAddrs_trans hsub (subAddrs_append_right _ _)⟩
+          | consAffine _ hwt =>
+              obtain ⟨O', her, hsub⟩ := ih hlr hwt
+              exact ⟨_ ++ O', .consAffine hv her (disjointAddrs_mono (subAddrs_refl _) hsub hd),
+                subAddrs_append (subAddrs_append_left _ _) (subAddrs_trans hsub (subAddrs_append_right _ _))⟩
+          | consPureFun _ _ _ hz hwt =>
+              have hnil := List.eq_nil_of_length_eq_zero ((heapValRel_length_eq hv).trans hz)
+              rw [hnil] at hv ⊢
+              obtain ⟨O', her, hsub⟩ := ih hlr hwt
+              exact ⟨O', .consPureFun hv her, by simpa only [List.nil_append] using hsub⟩
 
 mutual
   /-- Concrete in-place heap operational semantics `EvalHeapLFPL H ρh e H' vh steps`.
@@ -678,6 +678,20 @@ mutual
         EvalHeapFold H ρh eStep (some a) v₀ H₂ v (1 + s₁ + s₂)
 end
 
+private theorem evalHeapLFPL_length_both :
+    (∀ {H H' ρh e vh s}, EvalHeapLFPL H ρh e H' vh s → H'.length = H.length) ∧
+    (∀ {H H' ρh eStep head v₀ vh s}, EvalHeapFold H ρh eStep head v₀ H' vh s → H'.length = H.length) := by
+  refine (fun r1 r2 => ⟨fun h => r1 h, fun h => r2 h⟩)
+    (@EvalHeapLFPL.rec _ _
+      ?c1 ?c2 ?c3 ?c4 ?c5 ?c6 ?c7 ?c8 ?c9 ?c10 ?c11 ?c12 ?c13 ?c14 ?c15 ?c16 ?c17 ?c18 ?c19 ?c20 ?c21 ?c22)
+    (@EvalHeapFold.rec _ _
+      ?c1 ?c2 ?c3 ?c4 ?c5 ?c6 ?c7 ?c8 ?c9 ?c10 ?c11 ?c12 ?c13 ?c14 ?c15 ?c16 ?c17 ?c18 ?c19 ?c20 ?c21 ?c22)
+  all_goals first
+    | exact rfl | exact fun _ => rfl | exact fun _ _ _ => rfl | exact fun _ a => a
+    | exact fun _ _ a b => b.trans a | exact fun _ _ _ a b => b.trans a
+    | exact fun _ _ _ a b c => c.trans (b.trans a)
+    | exact fun _ _ _ _ a b c => by rw [List.length_set, c, b, a]
+
 /-- Every concrete `EvalHeapLFPL` evaluation leaves the heap length strictly invariant
 (`H'.length = H.length`, zero fresh allocations). -/
 theorem evalHeapLFPL_length_const :
@@ -685,31 +699,10 @@ theorem evalHeapLFPL_length_const :
     (∀ {H H' ρh eStep head v₀ vh s}, EvalHeapFold H ρh eStep head v₀ H' vh s → H'.length = H.length) :=
   ⟨evalH, evalF⟩
 where
-  evalH : ∀ {H H' ρh e vh s}, EvalHeapLFPL H ρh e H' vh s → H'.length = H.length
-    | _, _, _, _, _, _, .var _ => rfl
-    | _, _, _, _, _, _, .unit => rfl
-    | _, _, _, _, _, _, .bLit _ => rfl
-    | _, _, _, _, _, _, .ifTrue h1 h2 => (evalH h2).trans (evalH h1)
-    | _, _, _, _, _, _, .ifFalse h1 h2 => (evalH h2).trans (evalH h1)
-    | _, _, _, _, _, _, .pair h1 h2 => (evalH h2).trans (evalH h1)
-    | _, _, _, _, _, _, .letPair h1 h2 => (evalH h2).trans (evalH h1)
-    | _, _, _, _, _, _, .inl h => evalH h
-    | _, _, _, _, _, _, .inr h => evalH h
-    | _, _, _, _, _, _, .caseInl h1 h2 => (evalH h2).trans (evalH h1)
-    | _, _, _, _, _, _, .caseInr h1 h2 => (evalH h2).trans (evalH h1)
-    | _, _, _, _, _, _, .nil => rfl
-    | _, _, _, _, _, _, .cons h1 h2 h3 _ => by
-        rw [List.length_set, evalH h3, evalH h2, evalH h1]
-    | _, _, _, _, _, _, .matchNil h1 h2 => (evalH h2).trans (evalH h1)
-    | _, _, _, _, _, _, .matchCons h1 _ h2 => (evalH h2).trans (evalH h1)
-    | _, _, _, _, _, _, .foldWord h1 h2 h3 => (evalF h3).trans ((evalH h2).trans (evalH h1))
-    | _, _, _, _, _, _, .dupScalar h => evalH h
-    | _, _, _, _, _, _, .letIn h1 h2 => (evalH h2).trans (evalH h1)
-    | _, _, _, _, _, _, .lam _ _ _ => rfl
-    | _, _, _, _, _, _, .app h1 h2 h3 => (evalH h3).trans ((evalH h2).trans (evalH h1))
-  evalF : ∀ {H H' ρh eStep head v₀ vh s}, EvalHeapFold H ρh eStep head v₀ H' vh s → H'.length = H.length
-    | _, _, _, _, _, _, _, _, .nil => rfl
-    | _, _, _, _, _, _, _, _, .cons _ h1 h2 => (evalH h2).trans (evalF h1)
+  evalH : ∀ {H H' ρh e vh s}, EvalHeapLFPL H ρh e H' vh s → H'.length = H.length :=
+    fun h => evalHeapLFPL_length_both.1 h
+  evalF : ∀ {H H' ρh eStep head v₀ vh s}, EvalHeapFold H ρh eStep head v₀ H' vh s → H'.length = H.length :=
+    fun h => evalHeapLFPL_length_both.2 h
 
 /-- Inversion lemma: any `HeapVal` representing `.word ws` is of the form `.word head`. -/
 theorem heapValRel_word_inv {H : Heap} {vh : HeapVal} {ws : Word} {O : List Addr}
@@ -718,440 +711,410 @@ theorem heapValRel_word_inv {H : Heap} {vh : HeapVal} {ws : Word} {O : List Addr
   | wordNil => exact ⟨none, rfl⟩
   | @wordCons a _ _ _ _ _ _ _ _ => exact ⟨some a, rfl⟩
 
-mutual
-  /-- **Theorem 1b (Hofmann's Exact Zero-Allocation & In-Place Heap-Safety Invariant,
-  `lfpl_zero_allocation_invariant`):**
-  Every well-typed `LFPL` evaluation (`EvalLFPL ρp e vp steps`, in either `firstOrder` or
-  `higherOrder` mode) executes in place on any representing concrete cell pool `(H, ρh)` with:
-  1. `EvalHeapLFPL H ρh e H' vh steps` (exact step count),
-  2. `H'.length = H.length` (`0` fresh heap allocations / zero `malloc`),
-  3. `HeapValRel H' vh vp O'` (exact agreement with `vp`, `O'.Nodup`, `O'.length = valCells vp`),
-  4. `SubAddrs O' O` (all output cells come strictly from recycled input cells),
-  5. Frame invariance: `∀ a ∉ O, H'[a]? = H[a]?`. -/
-  theorem lfpl_zero_allocation_invariant {mode : LFPLMode} :
-      ∀ {ρp : List LFPLVal} {Γ : Ctx} {e : LFPLTerm} {A : LFPLTy} {vp : LFPLVal} {steps : Nat}
-        {H : Heap} {ρh : List HeapVal} {O : List Addr},
-        EvalLFPL ρp e vp steps →
-        HasLFPLType mode Γ e A →
-        EnvTyped mode ρp Γ →
-        HeapEnvRel H ρh ρp Γ O →
-        ∃ H' vh O',
-          EvalHeapLFPL H ρh e H' vh steps ∧
-          H'.length = H.length ∧
-          HeapValRel H' vh vp O' ∧
-          SubAddrs O' O ∧
-          (∀ a, a ∉ O → H'[a]? = H[a]?)
-    | _, _, _, _, _, _, H, _, O, .var hg, ht, _, hhr => by
-        cases ht with
-        | varAffine hga =>
-            obtain ⟨vh, O', hget, hrel, hsub⟩ := heapEnvRel_lookup_affine hhr hga hg
-            exact ⟨H, vh, O', .var hget, rfl, hrel, hsub, fun _ _ => rfl⟩
-        | varPureFun _ _ hgp =>
-            obtain ⟨vh, hget, hrel⟩ := heapEnvRel_lookup_pureFun hhr hgp hg
-            exact ⟨H, vh, [], .var hget, rfl, hrel, subAddrs_nil O, fun _ _ => rfl⟩
-    | _, _, _, _, _, _, H, _, O, .unit, ht, _, _ => by
-        cases ht
-        exact ⟨H, .unit, [], .unit, rfl, .unit, subAddrs_nil O, fun _ _ => rfl⟩
-    | _, _, _, _, _, _, H, _, O, .bLit b, ht, _, _ => by
-        cases ht
-        exact ⟨H, .bool b, [], .bLit b, rfl, .bool b, subAddrs_nil O, fun _ _ => rfl⟩
-    | _, _, _, _, _, _, H, _, O, .ifTrue hcEv htEv, ht, hwt, hhr => by
-        cases ht with
-        | ifB hsp hc ht' _ =>
-            obtain ⟨hwt1, hwt2, _⟩ := envCells_split hsp hwt
-            obtain ⟨O₁, O₂, hhr1, hhr2, hdisj, hs1, hs2⟩ := heapEnvRel_split hsp hwt hhr
-            obtain ⟨H₁, vh₁, _, hev1, hlen1, hrel1, _, hfr1⟩ :=
-              lfpl_zero_allocation_invariant hcEv hc hwt1 hhr1
-            cases hrel1
-            have hhr2' := heapEnvRel_frame hlen1 hhr2 fun a ha => hfr1 a (disjointAddrs_symm hdisj a ha)
-            obtain ⟨H₂, vh₂, O₂', hev2, hlen2, hrel2, hs2', hfr2⟩ :=
-              lfpl_zero_allocation_invariant htEv ht' hwt2 hhr2'
-            refine ⟨H₂, vh₂, O₂', .ifTrue hev1 hev2, hlen2.trans hlen1, hrel2,
-              subAddrs_trans hs2' hs2, fun a ha => ?_⟩
-            rw [hfr2 a (fun h => ha (hs2 a h)), hfr1 a (fun h => ha (hs1 a h))]
-    | _, _, _, _, _, _, H, _, O, .ifFalse hcEv hfEv, ht, hwt, hhr => by
-        cases ht with
-        | ifB hsp hc _ hf' =>
-            obtain ⟨hwt1, hwt2, _⟩ := envCells_split hsp hwt
-            obtain ⟨O₁, O₂, hhr1, hhr2, hdisj, hs1, hs2⟩ := heapEnvRel_split hsp hwt hhr
-            obtain ⟨H₁, vh₁, _, hev1, hlen1, hrel1, _, hfr1⟩ :=
-              lfpl_zero_allocation_invariant hcEv hc hwt1 hhr1
-            cases hrel1
-            have hhr2' := heapEnvRel_frame hlen1 hhr2 fun a ha => hfr1 a (disjointAddrs_symm hdisj a ha)
-            obtain ⟨H₂, vh₂, O₂', hev2, hlen2, hrel2, hs2', hfr2⟩ :=
-              lfpl_zero_allocation_invariant hfEv hf' hwt2 hhr2'
-            refine ⟨H₂, vh₂, O₂', .ifFalse hev1 hev2, hlen2.trans hlen1, hrel2,
-              subAddrs_trans hs2' hs2, fun a ha => ?_⟩
-            rw [hfr2 a (fun h => ha (hs2 a h)), hfr1 a (fun h => ha (hs1 a h))]
-    | _, _, _, _, _, _, H, _, O, .pair h1Ev h2Ev, ht, hwt, hhr => by
-        cases ht with
-        | pair hsp h1 h2 =>
-            obtain ⟨hwt1, hwt2, _⟩ := envCells_split hsp hwt
-            obtain ⟨O₁, O₂, hhr1, hhr2, hdisj, hs1, hs2⟩ := heapEnvRel_split hsp hwt hhr
-            obtain ⟨H₁, vh₁, O₁', hev1, hlen1, hrel1, hs1', hfr1⟩ :=
-              lfpl_zero_allocation_invariant h1Ev h1 hwt1 hhr1
-            have hhr2' := heapEnvRel_frame hlen1 hhr2 fun a ha => hfr1 a (disjointAddrs_symm hdisj a ha)
-            obtain ⟨H₂, vh₂, O₂', hev2, hlen2, hrel2, hs2', hfr2⟩ :=
-              lfpl_zero_allocation_invariant h2Ev h2 hwt2 hhr2'
-            have hrel1' := heapValRel_frame hlen2 hrel1 fun a ha => hfr2 a (hdisj a (hs1' a ha))
-            have hd' := disjointAddrs_mono hs1' hs2' hdisj
-            refine ⟨H₂, .pair vh₁ vh₂, O₁' ++ O₂', .pair hev1 hev2, hlen2.trans hlen1,
-              .pair hrel1' hrel2 hd',
-              subAddrs_append (subAddrs_trans hs1' hs1) (subAddrs_trans hs2' hs2), fun a ha => ?_⟩
-            rw [hfr2 a (fun h => ha (hs2 a h)), hfr1 a (fun h => ha (hs1 a h))]
-    | _, _, _, _, _, _, H, _, O, .letPair h1Ev h2Ev, ht, hwt, hhr => by
-        cases ht with
-        | @letPair _ _ _ _ _ A B _ hsp he hb =>
-            obtain ⟨hwt1, hwt2, _⟩ := envCells_split hsp hwt
-            obtain ⟨O₁, O₂, hhr1, hhr2, hdisj, hs1, hs2⟩ := heapEnvRel_split hsp hwt hhr
-            obtain ⟨H₁, vh₁, O₁', hev1, hlen1, hrel1, hs1', hfr1⟩ :=
-              lfpl_zero_allocation_invariant h1Ev he hwt1 hhr1
-            obtain ⟨htp, _⟩ := lfpl_diamond_conservation h1Ev he hwt1
-            cases htp with
-            | pair hta htb =>
-                cases hrel1 with
-                | pair hrA hrB hdAB =>
-                    have hhr2' := heapEnvRel_frame hlen1 hhr2 fun a ha =>
-                      hfr1 a (disjointAddrs_symm hdisj a ha)
-                    have hdA2 := disjointAddrs_mono (subAddrs_trans (subAddrs_append_left _ _) hs1')
-                      (subAddrs_refl _) hdisj
-                    have hdB2 := disjointAddrs_mono (subAddrs_trans (subAddrs_append_right _ _) hs1')
-                      (subAddrs_refl _) hdisj
-                    have hhrB := HeapEnvRel.consAffine (A := A) hrA
-                      (HeapEnvRel.consAffine (A := B) hrB hhr2' hdB2)
-                      (disjointAddrs_append_right hdAB hdA2)
-                    obtain ⟨H₂, vh₂, O₂', hev2, hlen2, hrel2, hs2', hfr2⟩ :=
-                      lfpl_zero_allocation_invariant h2Ev hb (.consAffine hta (.consAffine htb hwt2)) hhrB
-                    have hsubAll : SubAddrs (_ ++ (_ ++ O₂)) O :=
-                      subAddrs_append
-                        (subAddrs_trans (subAddrs_append_left _ _) (subAddrs_trans hs1' hs1))
-                        (subAddrs_append
-                          (subAddrs_trans (subAddrs_append_right _ _) (subAddrs_trans hs1' hs1))
-                          hs2)
-                    refine ⟨H₂, vh₂, O₂', .letPair hev1 hev2, hlen2.trans hlen1, hrel2,
-                      subAddrs_trans hs2' hsubAll, fun a ha => ?_⟩
-                    rw [hfr2 a (fun h => ha (hsubAll a h)), hfr1 a (fun h => ha (hs1 a h))]
-    | _, _, _, _, _, _, H, _, O, .inl hEv, ht, hwt, hhr => by
-        cases ht with
-        | inl h1 =>
-            obtain ⟨H₁, vh₁, O₁, hev1, hlen1, hrel1, hs1, hfr1⟩ :=
-              lfpl_zero_allocation_invariant hEv h1 hwt hhr
-            exact ⟨H₁, .inl vh₁, O₁, .inl hev1, hlen1, .inl hrel1, hs1, hfr1⟩
-    | _, _, _, _, _, _, H, _, O, .inr hEv, ht, hwt, hhr => by
-        cases ht with
-        | inr h2 =>
-            obtain ⟨H₁, vh₁, O₁, hev1, hlen1, hrel1, hs1, hfr1⟩ :=
-              lfpl_zero_allocation_invariant hEv h2 hwt hhr
-            exact ⟨H₁, .inr vh₁, O₁, .inr hev1, hlen1, .inr hrel1, hs1, hfr1⟩
-    | _, _, _, _, _, _, H, _, O, .caseInl h1Ev h2Ev, ht, hwt, hhr => by
-        cases ht with
-        | @caseSum _ _ _ _ _ _ A _ _ hsp he hl _ =>
-            obtain ⟨hwt1, hwt2, _⟩ := envCells_split hsp hwt
-            obtain ⟨O₁, O₂, hhr1, hhr2, hdisj, hs1, hs2⟩ := heapEnvRel_split hsp hwt hhr
-            obtain ⟨H₁, vh₁, O₁', hev1, hlen1, hrel1, hs1', hfr1⟩ :=
-              lfpl_zero_allocation_invariant h1Ev he hwt1 hhr1
-            obtain ⟨hts, _⟩ := lfpl_diamond_conservation h1Ev he hwt1
-            cases hts with
-            | inl hta =>
-                cases hrel1 with
-                | inl hrA =>
-                    have hhr2' := heapEnvRel_frame hlen1 hhr2 fun a ha =>
-                      hfr1 a (disjointAddrs_symm hdisj a ha)
-                    have hd12 := disjointAddrs_mono hs1' (subAddrs_refl _) hdisj
-                    have hhrL := HeapEnvRel.consAffine (A := A) hrA hhr2' hd12
-                    obtain ⟨H₂, vh₂, O₂', hev2, hlen2, hrel2, hs2', hfr2⟩ :=
-                      lfpl_zero_allocation_invariant h2Ev hl (.consAffine hta hwt2) hhrL
-                    have hsubAll := subAddrs_append (subAddrs_trans hs1' hs1) hs2
-                    refine ⟨H₂, vh₂, O₂', .caseInl hev1 hev2, hlen2.trans hlen1, hrel2,
-                      subAddrs_trans hs2' hsubAll, fun a ha => ?_⟩
-                    rw [hfr2 a (fun h => ha (hsubAll a h)), hfr1 a (fun h => ha (hs1 a h))]
-    | _, _, _, _, _, _, H, _, O, .caseInr h1Ev h2Ev, ht, hwt, hhr => by
-        cases ht with
-        | @caseSum _ _ _ _ _ _ _ B _ hsp he _ hr =>
-            obtain ⟨hwt1, hwt2, _⟩ := envCells_split hsp hwt
-            obtain ⟨O₁, O₂, hhr1, hhr2, hdisj, hs1, hs2⟩ := heapEnvRel_split hsp hwt hhr
-            obtain ⟨H₁, vh₁, O₁', hev1, hlen1, hrel1, hs1', hfr1⟩ :=
-              lfpl_zero_allocation_invariant h1Ev he hwt1 hhr1
-            obtain ⟨hts, _⟩ := lfpl_diamond_conservation h1Ev he hwt1
-            cases hts with
-            | inr htb =>
-                cases hrel1 with
-                | inr hrB =>
-                    have hhr2' := heapEnvRel_frame hlen1 hhr2 fun a ha =>
-                      hfr1 a (disjointAddrs_symm hdisj a ha)
-                    have hd12 := disjointAddrs_mono hs1' (subAddrs_refl _) hdisj
-                    have hhrR := HeapEnvRel.consAffine (A := B) hrB hhr2' hd12
-                    obtain ⟨H₂, vh₂, O₂', hev2, hlen2, hrel2, hs2', hfr2⟩ :=
-                      lfpl_zero_allocation_invariant h2Ev hr (.consAffine htb hwt2) hhrR
-                    have hsubAll := subAddrs_append (subAddrs_trans hs1' hs1) hs2
-                    refine ⟨H₂, vh₂, O₂', .caseInr hev1 hev2, hlen2.trans hlen1, hrel2,
-                      subAddrs_trans hs2' hsubAll, fun a ha => ?_⟩
-                    rw [hfr2 a (fun h => ha (hsubAll a h)), hfr1 a (fun h => ha (hs1 a h))]
-    | _, _, _, _, _, _, H, _, O, .nil, ht, _, _ => by
-        cases ht
-        exact ⟨H, .word none, [], .nil, rfl, .wordNil, subAddrs_nil O, fun _ _ => rfl⟩
-    | _, _, _, _, _, _, H, _, O, .cons (bit := bit) h1Ev h2Ev h3Ev, ht, hwt, hhr => by
-        cases ht with
-        | cons hsp1 hsp2 hd hb htl =>
-            obtain ⟨hwt1, hwt23, _⟩ := envCells_split hsp1 hwt
-            obtain ⟨hwt2, hwt3, _⟩ := envCells_split hsp2 hwt23
-            obtain ⟨O₁, O₂₃, hhr1, hhr23, hdisj1, hs1, hs23⟩ := heapEnvRel_split hsp1 hwt hhr
-            obtain ⟨O₂, O₃, hhr2, hhr3, hdisj2, hs2, hs3⟩ := heapEnvRel_split hsp2 hwt23 hhr23
-            obtain ⟨H₁, vh₁, O₁', hev1, hlen1, hrel1, hs1', hfr1⟩ :=
-              lfpl_zero_allocation_invariant h1Ev hd hwt1 hhr1
-            cases hrel1 with
-            | @diamond a hlt_a =>
-                have hhr2' := heapEnvRel_frame hlen1 hhr2 fun x hx =>
-                  hfr1 x (disjointAddrs_symm hdisj1 x (hs2 x hx))
-                obtain ⟨H₂, vh₂, O₂', hev2, hlen2, hrel2, hs2', hfr2⟩ :=
-                  lfpl_zero_allocation_invariant h2Ev hb hwt2 hhr2'
-                cases hrel2
-                have hhr3' := heapEnvRel_frame (hlen2.trans hlen1) hhr3 fun x hx => by
-                  rw [hfr2 x (disjointAddrs_symm hdisj2 x hx),
-                    hfr1 x (disjointAddrs_symm hdisj1 x (hs3 x hx))]
-                obtain ⟨H₃, vh₃, O₃', hev3, hlen3, hrel3, hs3', hfr3⟩ :=
-                  lfpl_zero_allocation_invariant h3Ev htl hwt3 hhr3'
-                cases hrel3 with
-                | wordNil =>
-                    have hlt3 : a < H₃.length := by rw [hlen3, hlen2]; exact hlt_a
-                    refine ⟨H₃.set a ⟨bit, none⟩, .word (some a), [a],
-                      .cons hev1 hev2 hev3 hlt3, ?_, ?_, ?_, fun x hx => ?_⟩
-                    · rw [List.length_set, hlen3, hlen2, hlen1]
-                    · exact .wordCons (by rw [List.length_set]; exact hlt3)
-                        (by simp only [List.getElem?_set_self hlt3]) .wordNil (by simp)
-                    · exact subAddrs_trans hs1' hs1
-                    · have hne : x ≠ a := fun heq => by
-                        subst heq; exact hx (hs1 _ (hs1' _ (List.mem_singleton_self _)))
-                      rw [List.getElem?_set_ne hne.symm,
-                        hfr3 x (fun h => hx (hs23 x (hs3 x h))),
-                        hfr2 x (fun h => hx (hs23 x (hs2 x h))),
-                        hfr1 x (fun h => hx (hs1 x h))]
-                | @wordCons a_n b_n next_n ws_n rest_n hlt_n hget_n hrel_n hna_n =>
-                    have hlt3 : a < H₃.length := by rw [hlen3, hlen2]; exact hlt_a
-                    have ha_notin : a ∉ (a_n :: rest_n) := fun hmem =>
-                      hdisj1 a (hs1' a (List.mem_singleton_self _)) (hs3 a (hs3' a hmem))
-                    have hrel3' : HeapValRel (H₃.set a ⟨bit, some a_n⟩) (.word (some a_n))
-                        (.word (b_n :: ws_n)) (a_n :: rest_n) :=
-                      heapValRel_frame (List.length_set ..) (.wordCons hlt_n hget_n hrel_n hna_n) fun x hx =>
-                        List.getElem?_set_ne (fun heq => by subst heq; exact ha_notin hx)
-                    refine ⟨H₃.set a ⟨bit, some a_n⟩, .word (some a), a :: a_n :: rest_n,
-                      .cons hev1 hev2 hev3 hlt3, ?_, ?_, ?_, fun x hx => ?_⟩
-                    · rw [List.length_set, hlen3, hlen2, hlen1]
-                    · exact .wordCons (by rw [List.length_set]; exact hlt3)
-                        (by simp only [List.getElem?_set_self hlt3]) hrel3' ha_notin
-                    · intro x hx
-                      rcases List.mem_cons.mp hx with rfl | hmem
-                      · exact hs1 x (hs1' x (List.mem_singleton_self _))
-                      · exact hs23 x (hs3 x (hs3' x hmem))
-                    · have hne : x ≠ a := fun heq => by
-                        subst heq; exact hx (hs1 _ (hs1' _ (List.mem_singleton_self _)))
-                      rw [List.getElem?_set_ne hne.symm,
-                        hfr3 x (fun h => hx (hs23 x (hs3 x h))),
-                        hfr2 x (fun h => hx (hs23 x (hs2 x h))),
-                        hfr1 x (fun h => hx (hs1 x h))]
-    | _, _, _, _, _, _, H, _, O, .matchNil h1Ev h2Ev, ht, hwt, hhr => by
-        cases ht with
-        | matchWord hsp he hn _ =>
-            obtain ⟨hwt1, hwt2, _⟩ := envCells_split hsp hwt
-            obtain ⟨O₁, O₂, hhr1, hhr2, hdisj, hs1, hs2⟩ := heapEnvRel_split hsp hwt hhr
-            obtain ⟨H₁, vh₁, _, hev1, hlen1, hrel1, _, hfr1⟩ :=
-              lfpl_zero_allocation_invariant h1Ev he hwt1 hhr1
-            cases hrel1
-            have hhr2' := heapEnvRel_frame hlen1 hhr2 fun a ha => hfr1 a (disjointAddrs_symm hdisj a ha)
-            obtain ⟨H₂, vh₂, O₂', hev2, hlen2, hrel2, hs2', hfr2⟩ :=
-              lfpl_zero_allocation_invariant h2Ev hn hwt2 hhr2'
-            refine ⟨H₂, vh₂, O₂', .matchNil hev1 hev2, hlen2.trans hlen1, hrel2,
-              subAddrs_trans hs2' hs2, fun a ha => ?_⟩
-            rw [hfr2 a (fun h => ha (hs2 a h)), hfr1 a (fun h => ha (hs1 a h))]
-    | _, _, _, _, _, _, H, _, O, .matchCons (b := b) h1Ev h2Ev, ht, hwt, hhr => by
-        cases ht with
-        | matchWord hsp he _ hc =>
-            obtain ⟨hwt1, hwt2, _⟩ := envCells_split hsp hwt
-            obtain ⟨O₁, O₂, hhr1, hhr2, hdisj, hs1, hs2⟩ := heapEnvRel_split hsp hwt hhr
-            obtain ⟨H₁, vh₁, O₁', hev1, hlen1, hrel1, hs1', hfr1⟩ :=
-              lfpl_zero_allocation_invariant h1Ev he hwt1 hhr1
-            cases hrel1 with
-            | @wordCons a _ next _ rest hlt_a hget_a hrel_tl hna_a =>
-                have hhr2' := heapEnvRel_frame hlen1 hhr2 fun x hx =>
-                  hfr1 x (disjointAddrs_symm hdisj x hx)
-                have hd_tl2 : DisjointAddrs rest O₂ := fun x hx h2 =>
-                  hdisj x (hs1' x (List.mem_cons_of_mem _ hx)) h2
-                have hd_a_rest : DisjointAddrs [a] ([] ++ (rest ++ O₂)) := fun x hx hmem => by
-                  simp only [List.mem_singleton] at hx; subst hx
-                  simp only [List.nil_append, List.mem_append] at hmem
-                  rcases hmem with htl | h2
-                  · exact hna_a htl
-                  · exact hdisj _ (hs1' _ (List.mem_cons_self ..)) h2
-                have hhrC : HeapEnvRel H₁ (.diamond a :: .bool b :: .word next :: _)
-                    (.diamond :: .bool b :: .word _ :: _)
-                    (.affine .diamond :: .affine .bool :: .affine .word :: _)
-                    ([a] ++ ([] ++ (rest ++ O₂))) :=
-                  .consAffine (.diamond hlt_a)
-                    (.consAffine (.bool b)
-                      (.consAffine hrel_tl hhr2' hd_tl2)
-                      (disjointAddrs_nil_left _))
-                    hd_a_rest
-                obtain ⟨H₂, vh₂, O₂', hev2, hlen2, hrel2, hs2', hfr2⟩ :=
-                  lfpl_zero_allocation_invariant h2Ev hc
-                    (.consAffine .diamond (.consAffine (.bool b) (.consAffine (.word _) hwt2))) hhrC
-                have hsubAll : SubAddrs ([a] ++ ([] ++ (rest ++ O₂))) O := by
-                  intro x hx
-                  simp only [List.cons_append, List.nil_append, List.mem_cons, List.mem_append] at hx
-                  rcases hx with rfl | htl | h2
-                  · exact hs1 _ (hs1' _ (List.mem_cons_self ..))
-                  · exact hs1 _ (hs1' _ (List.mem_cons_of_mem _ htl))
-                  · exact hs2 _ h2
-                refine ⟨H₂, vh₂, O₂', .matchCons hev1 hget_a hev2, hlen2.trans hlen1, hrel2,
-                  subAddrs_trans hs2' hsubAll, fun x hx => ?_⟩
-                rw [hfr2 x (fun h => hx (hsubAll x h)), hfr1 x (fun h => hx (hs1 x h))]
-    | _, _, _, _, _, _, H, _, O, .foldWord (v₀ := v₀) hw hn hf, ht, hwt, hhr => by
-        cases ht with
-        | foldWord _ hsp htw htn hts =>
-            obtain ⟨hwt1, hwt2, _⟩ := envCells_split hsp hwt
-            obtain ⟨O₁, O₂, hhr1, hhr2, hdisj, hs1, hs2⟩ := heapEnvRel_split hsp hwt hhr
-            obtain ⟨H₁, vhw, Ow, hevw, hlen1, hrelw, hsw, hfr1⟩ :=
-              lfpl_zero_allocation_invariant hw htw hwt1 hhr1
-            obtain ⟨head, rfl⟩ := heapValRel_word_inv hrelw
-            obtain ⟨hwt_sc, _⟩ := envTyped_scalarOnly hwt
-            have hhr2' := heapEnvRel_frame hlen1 hhr2 fun a ha => hfr1 a (disjointAddrs_symm hdisj a ha)
-            obtain ⟨H₂, vh0, O0, hevn, hlen2, hrel0, hs0, hfr2⟩ :=
-              lfpl_zero_allocation_invariant hn htn hwt2 hhr2'
-            obtain ⟨hv0_t, _⟩ := lfpl_diamond_conservation hn htn hwt2
-            have hrelw' := heapValRel_frame hlen2 hrelw fun a ha => hfr2 a (hdisj a (hsw a ha))
-            have hhr_sc : HeapEnvRel H₂ _ _ (scalarOnly _) [] :=
-              heapEnvRel_frame (hlen2.trans hlen1) (heapEnvRel_scalarOnly hwt hhr) (fun _ h => nomatch h)
-            have hdw0 := disjointAddrs_mono hsw hs0 hdisj
-            obtain ⟨H₃, vh3, O3, hevf, hlen3, hrel3, hs3, hfr3⟩ :=
-              lfpl_fold_zero_allocation_firstOrder hf hts hwt_sc hhr_sc hv0_t hrelw' hrel0 hdw0
-            have hsubW0 := subAddrs_append (subAddrs_trans hsw hs1) (subAddrs_trans hs0 hs2)
-            refine ⟨H₃, vh3, O3, .foldWord hevw hevn hevf, hlen3.trans (hlen2.trans hlen1), hrel3,
-              subAddrs_trans hs3 hsubW0, fun a ha => ?_⟩
-            rw [hfr3 a (fun h => ha (hsubW0 a h)),
-              hfr2 a (fun h => ha (hs2 a h)),
-              hfr1 a (fun h => ha (hs1 a h))]
-        | foldWordHO hmode hA hB htw htn hts =>
-            subst hmode
-            obtain ⟨H₁, vhw, Ow, hevw, hlen1, hrelw, hsw, hfr1⟩ :=
-              lfpl_zero_allocation_invariant hw htw hwt hhr
-            obtain ⟨head, rfl⟩ := heapValRel_word_inv hrelw
-            obtain ⟨hwt_sc, hsc_z⟩ := envTyped_scalarOnly hwt
-            have hhr_sc1 : HeapEnvRel H₁ _ _ (scalarOnly _) [] :=
-              heapEnvRel_frame hlen1 (heapEnvRel_scalarOnly hwt hhr) (fun _ h => nomatch h)
-            obtain ⟨H₂, vh0, O0, hevn, hlen2, hrel0, hs0, hfr2⟩ :=
-              lfpl_zero_allocation_invariant hn htn hwt_sc hhr_sc1
-            have hO0_nil : O0 = [] := by
-              cases hO0 : O0 with
-              | nil => rfl
-              | cons a _ => exact nomatch (hs0 a (by rw [hO0]; exact List.mem_cons_self ..))
-            subst hO0_nil
-            obtain ⟨hv0_t, hv0_c⟩ := lfpl_diamond_conservation hn htn hwt_sc
-            have hv0_z : valCells v₀ = 0 := by omega
-            have hrelw' := heapValRel_frame hlen2 hrelw fun a _ => hfr2 a (by simp)
-            have hhr_sc2 : HeapEnvRel H₂ _ _ (scalarOnly _) [] :=
-              heapEnvRel_frame hlen2 hhr_sc1 (fun _ h => nomatch h)
-            obtain ⟨H₃, vh3, hevf, hlen3, hrel3, hfr3⟩ :=
-              lfpl_fold_zero_allocation_higherOrder hf hA hB hts hwt_sc hhr_sc2 hv0_t hv0_z hrelw' hrel0
-            refine ⟨H₃, vh3, [], .foldWord hevw hevn hevf, hlen3.trans (hlen2.trans hlen1), hrel3,
-              subAddrs_nil O, fun a ha => ?_⟩
-            rw [hfr3 a, hfr2 a (by simp), hfr1 a ha]
-    | _, _, _, _, _, _, H, _, O, .dupScalar hEv, ht, hwt, hhr => by
-        cases ht with
-        | dupScalar hhf he =>
-            obtain ⟨H₁, vh₁, O₁, hev1, hlen1, hrel1, hs1, hfr1⟩ :=
-              lfpl_zero_allocation_invariant hEv he hwt hhr
-            obtain ⟨hvt, _⟩ := lfpl_diamond_conservation hEv he hwt
-            have hlen0 := (heapValRel_length_eq hrel1).trans (valCells_zero_of_isHeapFree hvt hhf)
-            have hnil := List.eq_nil_of_length_eq_zero hlen0
-            rw [hnil] at hrel1
-            exact ⟨H₁, .pair vh₁ vh₁, [], .dupScalar hev1, hlen1,
-              .pair hrel1 hrel1 (disjointAddrs_nil_left []), subAddrs_nil O, hfr1⟩
-    | _, _, _, _, _, _, H, _, O, .letIn h1Ev h2Ev, ht, hwt, hhr => by
-        cases ht with
-        | @letIn _ _ _ _ _ A _ hsp he hb =>
-            obtain ⟨hwt1, hwt2, _⟩ := envCells_split hsp hwt
-            obtain ⟨O₁, O₂, hhr1, hhr2, hdisj, hs1, hs2⟩ := heapEnvRel_split hsp hwt hhr
-            obtain ⟨H₁, vh₁, O₁', hev1, hlen1, hrel1, hs1', hfr1⟩ :=
-              lfpl_zero_allocation_invariant h1Ev he hwt1 hhr1
-            obtain ⟨hvt1, _⟩ := lfpl_diamond_conservation h1Ev he hwt1
-            have hhr2' := heapEnvRel_frame hlen1 hhr2 fun a ha =>
-              hfr1 a (disjointAddrs_symm hdisj a ha)
-            have hd12 := disjointAddrs_mono hs1' (subAddrs_refl _) hdisj
-            have hhrB := HeapEnvRel.consAffine (A := A) hrel1 hhr2' hd12
-            obtain ⟨H₂, vh₂, O₂', hev2, hlen2, hrel2, hs2', hfr2⟩ :=
-              lfpl_zero_allocation_invariant h2Ev hb (.consAffine hvt1 hwt2) hhrB
-            have hsubAll := subAddrs_append (subAddrs_trans hs1' hs1) hs2
-            refine ⟨H₂, vh₂, O₂', .letIn hev1 hev2, hlen2.trans hlen1, hrel2,
-              subAddrs_trans hs2' hsubAll, fun a ha => ?_⟩
-            rw [hfr2 a (fun h => ha (hsubAll a h)), hfr1 a (fun h => ha (hs1 a h))]
-    | _, _, _, _, _, _, H, _, O, .lam A cap body, ht, _, hhr => by
-        cases ht with
-        | lam hcap _ =>
-            obtain ⟨O', hlr, _, hsub⟩ := heapEnvRel_mask hcap hhr
-            exact ⟨H, .clos (maskHeapEnv _ cap) body, O', .lam A cap body, rfl, .clos hlr, hsub,
-              fun _ _ => rfl⟩
-    | _, _, _, _, _, _, H, _, O, .app hfEv haEv hbEv, ht, hwt, hhr => by
-        cases ht with
-        | @app _ _ _ _ _ A _ hsp hf ha =>
-            obtain ⟨hwt1, hwt2, _⟩ := envCells_split hsp hwt
-            obtain ⟨O₁, O₂, hhr1, hhr2, hdisj, hs1, hs2⟩ := heapEnvRel_split hsp hwt hhr
-            obtain ⟨H₁, vhf, Of, hevf, hlen1, hrelf, hsf, hfr1⟩ :=
-              lfpl_zero_allocation_invariant hfEv hf hwt1 hhr1
-            obtain ⟨hvft, _⟩ := lfpl_diamond_conservation hfEv hf hwt1
-            have hhr2' := heapEnvRel_frame hlen1 hhr2 fun a ha =>
-              hfr1 a (disjointAddrs_symm hdisj a ha)
-            obtain ⟨H₂, vha, Oa, heva, hlen2, hrela, hsa, hfr2⟩ :=
-              lfpl_zero_allocation_invariant haEv ha hwt2 hhr2'
-            obtain ⟨hvat, _⟩ := lfpl_diamond_conservation haEv ha hwt2
-            cases hvft with
-            | clos henv_c hbody_c =>
-                cases hrelf with
-                | clos hlr_c =>
-                    have hlr_c' := heapListRel_frame hlen2 hlr_c fun a ha =>
-                      hfr2 a (hdisj a (hsf a ha))
-                    obtain ⟨Oc, her_c, hsOc⟩ := heapListRel_to_heapEnvRel hlr_c' henv_c
-                    have hda_c : DisjointAddrs Oa Oc :=
-                      disjointAddrs_symm (disjointAddrs_mono (subAddrs_trans hsOc hsf) hsa hdisj)
-                    have hhrB := HeapEnvRel.consAffine (A := A) hrela her_c hda_c
-                    obtain ⟨H₃, vhr, Or, hevb, hlen3, hrelr, hsr, hfr3⟩ :=
-                      lfpl_zero_allocation_invariant hbEv hbody_c (.consAffine hvat henv_c) hhrB
-                    have hsubAll := subAddrs_append (subAddrs_trans hsa hs2)
-                      (subAddrs_trans (subAddrs_trans hsOc hsf) hs1)
-                    refine ⟨H₃, vhr, Or, .app hevf heva hevb, hlen3.trans (hlen2.trans hlen1),
-                      hrelr, subAddrs_trans hsr hsubAll, fun a ha => ?_⟩
-                    rw [hfr3 a (fun h => ha (hsubAll a h)),
-                      hfr2 a (fun h => ha (hs2 a h)),
-                      hfr1 a (fun h => ha (hs1 a h))]
+private abbrev ZAM1 ρp e vp steps (_ : EvalLFPL ρp e vp steps) : Prop :=
+  ∀ {mode Γ A H ρh O},
+    HasLFPLType mode Γ e A → EnvTyped mode ρp Γ → HeapEnvRel H ρh ρp Γ O →
+    ∃ H' vh O', EvalHeapLFPL H ρh e H' vh steps ∧ H'.length = H.length ∧
+      HeapValRel H' vh vp O' ∧ SubAddrs O' O ∧ (∀ a, a ∉ O → H'[a]? = H[a]?)
 
-  /-- First-order fold companion to `lfpl_zero_allocation_invariant`. -/
-  theorem lfpl_fold_zero_allocation_firstOrder {mode : LFPLMode} :
-      ∀ {ρp : List LFPLVal} {Γ : Ctx} {eStep : LFPLTerm} {C : LFPLTy}
-        {ws : Word} {v₀ vp : LFPLVal} {steps : Nat}
-        {H : Heap} {ρh : List HeapVal} {head : Option Addr} {vh0 : HeapVal} {Ow O0 : List Addr},
-        EvalFold ρp eStep ws v₀ vp steps →
-        HasLFPLType mode (.affine .diamond :: .affine .bool :: .affine C :: scalarOnly Γ) eStep C →
-        EnvTyped mode ρp (scalarOnly Γ) →
-        HeapEnvRel H ρh ρp (scalarOnly Γ) [] →
-        ValTyped mode v₀ C →
-        HeapValRel H (.word head) (.word ws) Ow →
-        HeapValRel H vh0 v₀ O0 →
-        DisjointAddrs Ow O0 →
-        ∃ H' vh O',
-          EvalHeapFold H ρh eStep head vh0 H' vh steps ∧
-          H'.length = H.length ∧
-          HeapValRel H' vh vp O' ∧
-          SubAddrs O' (Ow ++ O0) ∧
-          (∀ a, a ∉ (Ow ++ O0) → H'[a]? = H[a]?)
-    | _, _, _, _, [], _, _, _, H, _, _, vh0, _, O0, .nil, _, _, _, _, hrelw, hrel0, _ => by
-        cases hrelw
-        exact ⟨H, vh0, O0, .nil, rfl, hrel0, subAddrs_append_right _ _, fun _ _ => rfl⟩
-    | _, _, _, C, b :: ws, _, _, _, H, _, _, vh0, _, O0, .cons hf hst, hts, hwt_sc, hhr_sc,
-        hv0_t, hrelw, hrel0, hdw0 => by
+private abbrev ZAM2 ρp eStep ws v₀ vp steps (_ : EvalFold ρp eStep ws v₀ vp steps) : Prop :=
+  (∀ {mode Γ C H ρh head vh0 Ow O0},
+    HasLFPLType mode (.affine .diamond :: .affine .bool :: .affine C :: scalarOnly Γ) eStep C →
+    EnvTyped mode ρp (scalarOnly Γ) → HeapEnvRel H ρh ρp (scalarOnly Γ) [] →
+    ValTyped mode v₀ C → HeapValRel H (.word head) (.word ws) Ow → HeapValRel H vh0 v₀ O0 →
+    DisjointAddrs Ow O0 →
+    ∃ H' vh O', EvalHeapFold H ρh eStep head vh0 H' vh steps ∧ H'.length = H.length ∧
+      HeapValRel H' vh vp O' ∧ SubAddrs O' (Ow ++ O0) ∧ (∀ a, a ∉ (Ow ++ O0) → H'[a]? = H[a]?)) ∧
+  (∀ {Γ A B H ρh head vh0 Ow},
+    IsFirstOrder A = true → IsFirstOrder B = true →
+    HasLFPLType .higherOrder (.dead :: .affine .bool :: .pureFun A B :: scalarOnly Γ) eStep
+      (.lollipop A B) →
+    EnvTyped .higherOrder ρp (scalarOnly Γ) → HeapEnvRel H ρh ρp (scalarOnly Γ) [] →
+    ValTyped .higherOrder v₀ (.lollipop A B) → valCells v₀ = 0 →
+    HeapValRel H (.word head) (.word ws) Ow → HeapValRel H vh0 v₀ [] →
+    ∃ H' vh, EvalHeapFold H ρh eStep head vh0 H' vh steps ∧ H'.length = H.length ∧
+      HeapValRel H' vh vp [] ∧ (∀ a : Addr, H'[a]? = H[a]?))
+
+private theorem lfpl_zero_alloc_combined :
+    (∀ {ρp e vp steps} (h : EvalLFPL ρp e vp steps), ZAM1 ρp e vp steps h) ∧
+    (∀ {ρp eStep ws v₀ vp steps} (h : EvalFold ρp eStep ws v₀ vp steps), ZAM2 ρp eStep ws v₀ vp steps h) := by
+  refine (fun r1 r2 => ⟨r1, r2⟩)
+    (@EvalLFPL.rec ZAM1 ZAM2
+      ?c1 ?c2 ?c3 ?c4 ?c5 ?c6 ?c7 ?c8 ?c9 ?c10 ?c11 ?c12 ?c13 ?c14 ?c15 ?c16 ?c17 ?c18 ?c19 ?c20 ?c21 ?c22)
+    (@EvalFold.rec ZAM1 ZAM2
+      ?c1 ?c2 ?c3 ?c4 ?c5 ?c6 ?c7 ?c8 ?c9 ?c10 ?c11 ?c12 ?c13 ?c14 ?c15 ?c16 ?c17 ?c18 ?c19 ?c20 ?c21 ?c22)
+  case c1 =>
+      intro ρ i v hg mode Γ A H ρh O ht _ hhr
+      cases ht with
+      | varAffine hga =>
+          obtain ⟨vh, O', hget, hrel, hsub⟩ := heapEnvRel_lookup_affine hhr hga hg
+          exact ⟨H, vh, O', .var hget, rfl, hrel, hsub, fun _ _ => rfl⟩
+      | varPureFun _ _ hgp =>
+          obtain ⟨vh, hget, hrel⟩ := heapEnvRel_lookup_pureFun hhr hgp hg
+          exact ⟨H, vh, [], .var hget, rfl, hrel, subAddrs_nil O, fun _ _ => rfl⟩
+  case c2 =>
+      intro ρ mode Γ A H ρh O ht _ _
+      cases ht; exact ⟨H, .unit, [], .unit, rfl, .unit, subAddrs_nil O, fun _ _ => rfl⟩
+  case c3 =>
+      intro ρ b mode Γ A H ρh O ht _ _
+      cases ht; exact ⟨H, .bool b, [], .bLit b, rfl, .bool b, subAddrs_nil O, fun _ _ => rfl⟩
+  case c4 =>
+      intro ρ c t f v s₁ s₂ _ _ ihc iht mode Γ A H ρh O ht hwt hhr
+      cases ht with
+      | ifB hsp hc ht' _ =>
+          obtain ⟨hwt1, hwt2, _⟩ := envCells_split hsp hwt
+          obtain ⟨O₁, O₂, hhr1, hhr2, hdisj, hs1, hs2⟩ := heapEnvRel_split hsp hwt hhr
+          obtain ⟨H₁, vh₁, _, hev1, hlen1, hrel1, _, hfr1⟩ := ihc hc hwt1 hhr1
+          cases hrel1
+          have hhr2' := heapEnvRel_frame hlen1 hhr2 fun a ha => hfr1 a (disjointAddrs_symm hdisj a ha)
+          obtain ⟨H₂, vh₂, O₂', hev2, hlen2, hrel2, hs2', hfr2⟩ := iht ht' hwt2 hhr2'
+          refine ⟨H₂, vh₂, O₂', .ifTrue hev1 hev2, hlen2.trans hlen1, hrel2,
+            subAddrs_trans hs2' hs2, fun a ha => ?_⟩
+          rw [hfr2 a (fun h => ha (hs2 a h)), hfr1 a (fun h => ha (hs1 a h))]
+  case c5 =>
+      intro ρ c t f v s₁ s₂ _ _ ihc ihf mode Γ A H ρh O ht hwt hhr
+      cases ht with
+      | ifB hsp hc _ hf' =>
+          obtain ⟨hwt1, hwt2, _⟩ := envCells_split hsp hwt
+          obtain ⟨O₁, O₂, hhr1, hhr2, hdisj, hs1, hs2⟩ := heapEnvRel_split hsp hwt hhr
+          obtain ⟨H₁, vh₁, _, hev1, hlen1, hrel1, _, hfr1⟩ := ihc hc hwt1 hhr1
+          cases hrel1
+          have hhr2' := heapEnvRel_frame hlen1 hhr2 fun a ha => hfr1 a (disjointAddrs_symm hdisj a ha)
+          obtain ⟨H₂, vh₂, O₂', hev2, hlen2, hrel2, hs2', hfr2⟩ := ihf hf' hwt2 hhr2'
+          refine ⟨H₂, vh₂, O₂', .ifFalse hev1 hev2, hlen2.trans hlen1, hrel2,
+            subAddrs_trans hs2' hs2, fun a ha => ?_⟩
+          rw [hfr2 a (fun h => ha (hs2 a h)), hfr1 a (fun h => ha (hs1 a h))]
+  case c6 =>
+      intro ρ e₁ e₂ v₁ v₂ s₁ s₂ _ _ ih1 ih2 mode Γ A H ρh O ht hwt hhr
+      cases ht with
+      | pair hsp h1 h2 =>
+          obtain ⟨hwt1, hwt2, _⟩ := envCells_split hsp hwt
+          obtain ⟨O₁, O₂, hhr1, hhr2, hdisj, hs1, hs2⟩ := heapEnvRel_split hsp hwt hhr
+          obtain ⟨H₁, vh₁, O₁', hev1, hlen1, hrel1, hs1', hfr1⟩ := ih1 h1 hwt1 hhr1
+          have hhr2' := heapEnvRel_frame hlen1 hhr2 fun a ha => hfr1 a (disjointAddrs_symm hdisj a ha)
+          obtain ⟨H₂, vh₂, O₂', hev2, hlen2, hrel2, hs2', hfr2⟩ := ih2 h2 hwt2 hhr2'
+          have hrel1' := heapValRel_frame hlen2 hrel1 fun a ha => hfr2 a (hdisj a (hs1' a ha))
+          have hd' := disjointAddrs_mono hs1' hs2' hdisj
+          refine ⟨H₂, .pair vh₁ vh₂, O₁' ++ O₂', .pair hev1 hev2, hlen2.trans hlen1,
+            .pair hrel1' hrel2 hd',
+            subAddrs_append (subAddrs_trans hs1' hs1) (subAddrs_trans hs2' hs2), fun a ha => ?_⟩
+          rw [hfr2 a (fun h => ha (hs2 a h)), hfr1 a (fun h => ha (hs1 a h))]
+  case c7 =>
+      intro ρ e body v₁ v₂ v s₁ s₂ h1Ev _ ih1 ih2 mode Γ C H ρh O ht hwt hhr
+      cases ht with
+      | @letPair _ _ _ _ _ A B _ hsp he hb =>
+          obtain ⟨hwt1, hwt2, _⟩ := envCells_split hsp hwt
+          obtain ⟨O₁, O₂, hhr1, hhr2, hdisj, hs1, hs2⟩ := heapEnvRel_split hsp hwt hhr
+          obtain ⟨H₁, vh₁, O₁', hev1, hlen1, hrel1, hs1', hfr1⟩ := ih1 he hwt1 hhr1
+          obtain ⟨htp, _⟩ := lfpl_diamond_conservation h1Ev he hwt1
+          cases htp with
+          | pair hta htb =>
+              cases hrel1 with
+              | pair hrA hrB hdAB =>
+                  have hhr2' := heapEnvRel_frame hlen1 hhr2 fun a ha =>
+                    hfr1 a (disjointAddrs_symm hdisj a ha)
+                  have hdA2 := disjointAddrs_mono (subAddrs_trans (subAddrs_append_left _ _) hs1')
+                    (subAddrs_refl _) hdisj
+                  have hdB2 := disjointAddrs_mono (subAddrs_trans (subAddrs_append_right _ _) hs1')
+                    (subAddrs_refl _) hdisj
+                  have hhrB := HeapEnvRel.consAffine (A := A) hrA
+                    (HeapEnvRel.consAffine (A := B) hrB hhr2' hdB2)
+                    (disjointAddrs_append_right hdAB hdA2)
+                  obtain ⟨H₂, vh₂, O₂', hev2, hlen2, hrel2, hs2', hfr2⟩ :=
+                    ih2 hb (.consAffine hta (.consAffine htb hwt2)) hhrB
+                  have hsubAll : SubAddrs (_ ++ (_ ++ O₂)) O :=
+                    subAddrs_append
+                      (subAddrs_trans (subAddrs_append_left _ _) (subAddrs_trans hs1' hs1))
+                      (subAddrs_append
+                        (subAddrs_trans (subAddrs_append_right _ _) (subAddrs_trans hs1' hs1)) hs2)
+                  refine ⟨H₂, vh₂, O₂', .letPair hev1 hev2, hlen2.trans hlen1, hrel2,
+                    subAddrs_trans hs2' hsubAll, fun a ha => ?_⟩
+                  rw [hfr2 a (fun h => ha (hsubAll a h)), hfr1 a (fun h => ha (hs1 a h))]
+  case c8 =>
+      intro ρ e v s _ ih mode Γ A H ρh O ht hwt hhr
+      cases ht with
+      | inl h1 =>
+          obtain ⟨H₁, vh₁, O₁, hev1, hlen1, hrel1, hs1, hfr1⟩ := ih h1 hwt hhr
+          exact ⟨H₁, .inl vh₁, O₁, .inl hev1, hlen1, .inl hrel1, hs1, hfr1⟩
+  case c9 =>
+      intro ρ e v s _ ih mode Γ A H ρh O ht hwt hhr
+      cases ht with
+      | inr h2 =>
+          obtain ⟨H₁, vh₁, O₁, hev1, hlen1, hrel1, hs1, hfr1⟩ := ih h2 hwt hhr
+          exact ⟨H₁, .inr vh₁, O₁, .inr hev1, hlen1, .inr hrel1, hs1, hfr1⟩
+  case c10 =>
+      intro ρ e l r v₁ v s₁ s₂ h1Ev _ ih1 ih2 mode Γ C H ρh O ht hwt hhr
+      cases ht with
+      | @caseSum _ _ _ _ _ _ A _ _ hsp he hl _ =>
+          obtain ⟨hwt1, hwt2, _⟩ := envCells_split hsp hwt
+          obtain ⟨O₁, O₂, hhr1, hhr2, hdisj, hs1, hs2⟩ := heapEnvRel_split hsp hwt hhr
+          obtain ⟨H₁, vh₁, O₁', hev1, hlen1, hrel1, hs1', hfr1⟩ := ih1 he hwt1 hhr1
+          obtain ⟨hts, _⟩ := lfpl_diamond_conservation h1Ev he hwt1
+          cases hts with
+          | inl hta =>
+              cases hrel1 with
+              | inl hrA =>
+                  have hhr2' := heapEnvRel_frame hlen1 hhr2 fun a ha =>
+                    hfr1 a (disjointAddrs_symm hdisj a ha)
+                  have hd12 := disjointAddrs_mono hs1' (subAddrs_refl _) hdisj
+                  have hhrL := HeapEnvRel.consAffine (A := A) hrA hhr2' hd12
+                  obtain ⟨H₂, vh₂, O₂', hev2, hlen2, hrel2, hs2', hfr2⟩ :=
+                    ih2 hl (.consAffine hta hwt2) hhrL
+                  have hsubAll := subAddrs_append (subAddrs_trans hs1' hs1) hs2
+                  refine ⟨H₂, vh₂, O₂', .caseInl hev1 hev2, hlen2.trans hlen1, hrel2,
+                    subAddrs_trans hs2' hsubAll, fun a ha => ?_⟩
+                  rw [hfr2 a (fun h => ha (hsubAll a h)), hfr1 a (fun h => ha (hs1 a h))]
+  case c11 =>
+      intro ρ e l r v₂ v s₁ s₂ h1Ev _ ih1 ih2 mode Γ C H ρh O ht hwt hhr
+      cases ht with
+      | @caseSum _ _ _ _ _ _ _ B _ hsp he _ hr =>
+          obtain ⟨hwt1, hwt2, _⟩ := envCells_split hsp hwt
+          obtain ⟨O₁, O₂, hhr1, hhr2, hdisj, hs1, hs2⟩ := heapEnvRel_split hsp hwt hhr
+          obtain ⟨H₁, vh₁, O₁', hev1, hlen1, hrel1, hs1', hfr1⟩ := ih1 he hwt1 hhr1
+          obtain ⟨hts, _⟩ := lfpl_diamond_conservation h1Ev he hwt1
+          cases hts with
+          | inr htb =>
+              cases hrel1 with
+              | inr hrB =>
+                  have hhr2' := heapEnvRel_frame hlen1 hhr2 fun a ha =>
+                    hfr1 a (disjointAddrs_symm hdisj a ha)
+                  have hd12 := disjointAddrs_mono hs1' (subAddrs_refl _) hdisj
+                  have hhrR := HeapEnvRel.consAffine (A := B) hrB hhr2' hd12
+                  obtain ⟨H₂, vh₂, O₂', hev2, hlen2, hrel2, hs2', hfr2⟩ :=
+                    ih2 hr (.consAffine htb hwt2) hhrR
+                  have hsubAll := subAddrs_append (subAddrs_trans hs1' hs1) hs2
+                  refine ⟨H₂, vh₂, O₂', .caseInr hev1 hev2, hlen2.trans hlen1, hrel2,
+                    subAddrs_trans hs2' hsubAll, fun a ha => ?_⟩
+                  rw [hfr2 a (fun h => ha (hsubAll a h)), hfr1 a (fun h => ha (hs1 a h))]
+  case c12 =>
+      intro ρ mode Γ A H ρh O ht _ _
+      cases ht; exact ⟨H, .word none, [], .nil, rfl, .wordNil, subAddrs_nil O, fun _ _ => rfl⟩
+  case c13 =>
+      intro ρ d b tl bit ws s₁ s₂ s₃ _ _ _ ih1 ih2 ih3 mode Γ A H ρh O ht hwt hhr
+      cases ht with
+      | cons hsp1 hsp2 hd hb htl =>
+          obtain ⟨hwt1, hwt23, _⟩ := envCells_split hsp1 hwt
+          obtain ⟨hwt2, hwt3, _⟩ := envCells_split hsp2 hwt23
+          obtain ⟨O₁, O₂₃, hhr1, hhr23, hdisj1, hs1, hs23⟩ := heapEnvRel_split hsp1 hwt hhr
+          obtain ⟨O₂, O₃, hhr2, hhr3, hdisj2, hs2, hs3⟩ := heapEnvRel_split hsp2 hwt23 hhr23
+          obtain ⟨H₁, vh₁, O₁', hev1, hlen1, hrel1, hs1', hfr1⟩ := ih1 hd hwt1 hhr1
+          cases hrel1 with
+          | @diamond a hlt_a =>
+              have hhr2' := heapEnvRel_frame hlen1 hhr2 fun x hx =>
+                hfr1 x (disjointAddrs_symm hdisj1 x (hs2 x hx))
+              obtain ⟨H₂, vh₂, O₂', hev2, hlen2, hrel2, hs2', hfr2⟩ := ih2 hb hwt2 hhr2'
+              cases hrel2
+              have hhr3' := heapEnvRel_frame (hlen2.trans hlen1) hhr3 fun x hx => by
+                rw [hfr2 x (disjointAddrs_symm hdisj2 x hx),
+                  hfr1 x (disjointAddrs_symm hdisj1 x (hs3 x hx))]
+              obtain ⟨H₃, vh₃, O₃', hev3, hlen3, hrel3, hs3', hfr3⟩ := ih3 htl hwt3 hhr3'
+              cases hrel3 with
+              | wordNil =>
+                  have hlt3 : a < H₃.length := by rw [hlen3, hlen2]; exact hlt_a
+                  refine ⟨H₃.set a ⟨bit, none⟩, .word (some a), [a],
+                    .cons hev1 hev2 hev3 hlt3, ?_, ?_, ?_, fun x hx => ?_⟩
+                  · rw [List.length_set, hlen3, hlen2, hlen1]
+                  · exact .wordCons (by rw [List.length_set]; exact hlt3)
+                      (by simp only [List.getElem?_set_self hlt3]) .wordNil (by simp)
+                  · exact subAddrs_trans hs1' hs1
+                  · have hne : x ≠ a := fun heq => by
+                      subst heq; exact hx (hs1 _ (hs1' _ (List.mem_singleton_self _)))
+                    rw [List.getElem?_set_ne hne.symm,
+                      hfr3 x (fun h => hx (hs23 x (hs3 x h))),
+                      hfr2 x (fun h => hx (hs23 x (hs2 x h))),
+                      hfr1 x (fun h => hx (hs1 x h))]
+              | @wordCons a_n b_n next_n ws_n rest_n hlt_n hget_n hrel_n hna_n =>
+                  have hlt3 : a < H₃.length := by rw [hlen3, hlen2]; exact hlt_a
+                  have ha_notin := fun hmem =>
+                    hdisj1 a (hs1' a (List.mem_singleton_self _)) (hs3 a (hs3' a hmem))
+                  have hrel3' : HeapValRel (H₃.set a ⟨bit, some a_n⟩) _ _ _ :=
+                    heapValRel_frame (List.length_set ..) (.wordCons hlt_n hget_n hrel_n hna_n)
+                      fun x hx => List.getElem?_set_ne (fun heq => by subst heq; exact ha_notin hx)
+                  refine ⟨H₃.set a ⟨bit, some a_n⟩, .word (some a), a :: a_n :: rest_n,
+                    .cons hev1 hev2 hev3 hlt3, ?_, ?_, ?_, fun x hx => ?_⟩
+                  · rw [List.length_set, hlen3, hlen2, hlen1]
+                  · exact .wordCons (by rw [List.length_set]; exact hlt3)
+                      (by simp only [List.getElem?_set_self hlt3]) hrel3' ha_notin
+                  · intro x hx
+                    rcases List.mem_cons.mp hx with rfl | hmem
+                    · exact hs1 x (hs1' x (List.mem_singleton_self _))
+                    · exact hs23 x (hs3 x (hs3' x hmem))
+                  · have hne : x ≠ a := fun heq => by
+                      subst heq; exact hx (hs1 _ (hs1' _ (List.mem_singleton_self _)))
+                    rw [List.getElem?_set_ne hne.symm,
+                      hfr3 x (fun h => hx (hs23 x (hs3 x h))),
+                      hfr2 x (fun h => hx (hs23 x (hs2 x h))),
+                      hfr1 x (fun h => hx (hs1 x h))]
+  case c14 =>
+      intro ρ e eNil eCons v s₁ s₂ _ _ ih1 ih2 mode Γ A H ρh O ht hwt hhr
+      cases ht with
+      | matchWord hsp he hn _ =>
+          obtain ⟨hwt1, hwt2, _⟩ := envCells_split hsp hwt
+          obtain ⟨O₁, O₂, hhr1, hhr2, hdisj, hs1, hs2⟩ := heapEnvRel_split hsp hwt hhr
+          obtain ⟨H₁, vh₁, _, hev1, hlen1, hrel1, _, hfr1⟩ := ih1 he hwt1 hhr1
+          cases hrel1
+          have hhr2' := heapEnvRel_frame hlen1 hhr2 fun a ha => hfr1 a (disjointAddrs_symm hdisj a ha)
+          obtain ⟨H₂, vh₂, O₂', hev2, hlen2, hrel2, hs2', hfr2⟩ := ih2 hn hwt2 hhr2'
+          refine ⟨H₂, vh₂, O₂', .matchNil hev1 hev2, hlen2.trans hlen1, hrel2,
+            subAddrs_trans hs2' hs2, fun a ha => ?_⟩
+          rw [hfr2 a (fun h => ha (hs2 a h)), hfr1 a (fun h => ha (hs1 a h))]
+  case c15 =>
+      intro ρ e eNil eCons b ws v s₁ s₂ _ _ ih1 ih2 mode Γ A H ρh O ht hwt hhr
+      cases ht with
+      | matchWord hsp he _ hc =>
+          obtain ⟨hwt1, hwt2, _⟩ := envCells_split hsp hwt
+          obtain ⟨O₁, O₂, hhr1, hhr2, hdisj, hs1, hs2⟩ := heapEnvRel_split hsp hwt hhr
+          obtain ⟨H₁, vh₁, O₁', hev1, hlen1, hrel1, hs1', hfr1⟩ := ih1 he hwt1 hhr1
+          cases hrel1 with
+          | @wordCons a _ next _ rest hlt_a hget_a hrel_tl hna_a =>
+              have hhr2' := heapEnvRel_frame hlen1 hhr2 fun x hx =>
+                hfr1 x (disjointAddrs_symm hdisj x hx)
+              have hd_tl2 := fun x hx h2 =>
+                hdisj x (hs1' x (List.mem_cons_of_mem _ hx)) h2
+              have hd_a_rest : DisjointAddrs [a] ([] ++ (rest ++ O₂)) := fun x hx hmem => by
+                simp only [List.mem_singleton] at hx; subst hx
+                simp only [List.nil_append, List.mem_append] at hmem
+                rcases hmem with htl | h2
+                · exact hna_a htl
+                · exact hdisj _ (hs1' _ (List.mem_cons_self ..)) h2
+              have hhrC : HeapEnvRel H₁ (.diamond a :: .bool b :: .word next :: _)
+                  (.diamond :: .bool b :: .word _ :: _)
+                  (.affine .diamond :: .affine .bool :: .affine .word :: _)
+                  ([a] ++ ([] ++ (rest ++ O₂))) :=
+                .consAffine (.diamond hlt_a)
+                  (.consAffine (.bool b) (.consAffine hrel_tl hhr2' hd_tl2) (disjointAddrs_nil_left _))
+                  hd_a_rest
+              obtain ⟨H₂, vh₂, O₂', hev2, hlen2, hrel2, hs2', hfr2⟩ :=
+                ih2 hc (.consAffine .diamond (.consAffine (.bool b) (.consAffine (.word _) hwt2))) hhrC
+              have hsubAll : SubAddrs ([a] ++ ([] ++ (rest ++ O₂))) O := by
+                intro x hx
+                simp only [List.cons_append, List.nil_append, List.mem_cons, List.mem_append] at hx
+                rcases hx with rfl | htl | h2
+                · exact hs1 _ (hs1' _ (List.mem_cons_self ..))
+                · exact hs1 _ (hs1' _ (List.mem_cons_of_mem _ htl))
+                · exact hs2 _ h2
+              refine ⟨H₂, vh₂, O₂', .matchCons hev1 hget_a hev2, hlen2.trans hlen1, hrel2,
+                subAddrs_trans hs2' hsubAll, fun x hx => ?_⟩
+              rw [hfr2 x (fun h => hx (hsubAll x h)), hfr1 x (fun h => hx (hs1 x h))]
+  case c16 =>
+      intro ρ w eNil eStep ws v₀ v s₁ s₂ s₃ _ hn _ ihw ihn ihf mode Γ A H ρh O ht hwt hhr
+      cases ht with
+      | foldWord _ hsp htw htn hts =>
+          obtain ⟨hwt1, hwt2, _⟩ := envCells_split hsp hwt
+          obtain ⟨O₁, O₂, hhr1, hhr2, hdisj, hs1, hs2⟩ := heapEnvRel_split hsp hwt hhr
+          obtain ⟨H₁, vhw, Ow, hevw, hlen1, hrelw, hsw, hfr1⟩ := ihw htw hwt1 hhr1
+          obtain ⟨head, rfl⟩ := heapValRel_word_inv hrelw
+          obtain ⟨hwt_sc, _⟩ := envTyped_scalarOnly hwt
+          have hhr2' := heapEnvRel_frame hlen1 hhr2 fun a ha => hfr1 a (disjointAddrs_symm hdisj a ha)
+          obtain ⟨H₂, vh0, O0, hevn, hlen2, hrel0, hs0, hfr2⟩ := ihn htn hwt2 hhr2'
+          obtain ⟨hv0_t, _⟩ := lfpl_diamond_conservation hn htn hwt2
+          have hrelw' := heapValRel_frame hlen2 hrelw fun a ha => hfr2 a (hdisj a (hsw a ha))
+          have hhr_sc : HeapEnvRel H₂ _ _ (scalarOnly _) [] :=
+            heapEnvRel_frame (hlen2.trans hlen1) (heapEnvRel_scalarOnly hwt hhr) (fun _ h => nomatch h)
+          have hdw0 := disjointAddrs_mono hsw hs0 hdisj
+          obtain ⟨H₃, vh3, O3, hevf, hlen3, hrel3, hs3, hfr3⟩ :=
+            ihf.1 hts hwt_sc hhr_sc hv0_t hrelw' hrel0 hdw0
+          have hsubW0 := subAddrs_append (subAddrs_trans hsw hs1) (subAddrs_trans hs0 hs2)
+          refine ⟨H₃, vh3, O3, .foldWord hevw hevn hevf, hlen3.trans (hlen2.trans hlen1), hrel3,
+            subAddrs_trans hs3 hsubW0, fun a ha => ?_⟩
+          rw [hfr3 a (fun h => ha (hsubW0 a h)), hfr2 a (fun h => ha (hs2 a h)), hfr1 a (fun h => ha (hs1 a h))]
+      | foldWordHO hmode hA hB htw htn hts =>
+          subst hmode
+          obtain ⟨H₁, vhw, Ow, hevw, hlen1, hrelw, hsw, hfr1⟩ := ihw htw hwt hhr
+          obtain ⟨head, rfl⟩ := heapValRel_word_inv hrelw
+          obtain ⟨hwt_sc, _⟩ := envTyped_scalarOnly hwt
+          have hhr_sc1 :=
+            heapEnvRel_frame hlen1 (heapEnvRel_scalarOnly hwt hhr) (fun _ h => nomatch h)
+          obtain ⟨H₂, vh0, O0, hevn, hlen2, hrel0, hs0, hfr2⟩ := ihn htn hwt_sc hhr_sc1
+          have hO0_nil : O0 = [] := by
+            cases O0 with | nil => rfl | cons a _ => exact nomatch (hs0 a (by simp))
+          subst hO0_nil
+          obtain ⟨hv0_t, hv0_c⟩ := lfpl_diamond_conservation hn htn hwt_sc
+          have hv0_z : valCells v₀ = 0 := by omega
+          have hrelw' := heapValRel_frame hlen2 hrelw fun a _ => hfr2 a (by simp)
+          have hhr_sc2 := heapEnvRel_frame hlen2 hhr_sc1 (fun _ h => nomatch h)
+          obtain ⟨H₃, vh3, hevf, hlen3, hrel3, hfr3⟩ :=
+            ihf.2 hA hB hts hwt_sc hhr_sc2 hv0_t hv0_z hrelw' hrel0
+          refine ⟨H₃, vh3, [], .foldWord hevw hevn hevf, hlen3.trans (hlen2.trans hlen1), hrel3,
+            subAddrs_nil O, fun a ha => ?_⟩
+          rw [hfr3 a, hfr2 a (by simp), hfr1 a ha]
+  case c17 =>
+      intro ρ e v s hEv ih mode Γ A H ρh O ht hwt hhr
+      cases ht with
+      | dupScalar hhf he =>
+          obtain ⟨H₁, vh₁, O₁, hev1, hlen1, hrel1, hs1, hfr1⟩ := ih he hwt hhr
+          obtain ⟨hvt, _⟩ := lfpl_diamond_conservation hEv he hwt
+          have hnil := List.eq_nil_of_length_eq_zero
+            ((heapValRel_length_eq hrel1).trans (valCells_zero_of_isHeapFree hvt hhf))
+          rw [hnil] at hrel1
+          exact ⟨H₁, .pair vh₁ vh₁, [], .dupScalar hev1, hlen1,
+            .pair hrel1 hrel1 (disjointAddrs_nil_left []), subAddrs_nil O, hfr1⟩
+  case c18 =>
+      intro ρ e body v₁ v s₁ s₂ h1Ev _ ih1 ih2 mode Γ C H ρh O ht hwt hhr
+      cases ht with
+      | @letIn _ _ _ _ _ A _ hsp he hb =>
+          obtain ⟨hwt1, hwt2, _⟩ := envCells_split hsp hwt
+          obtain ⟨O₁, O₂, hhr1, hhr2, hdisj, hs1, hs2⟩ := heapEnvRel_split hsp hwt hhr
+          obtain ⟨H₁, vh₁, O₁', hev1, hlen1, hrel1, hs1', hfr1⟩ := ih1 he hwt1 hhr1
+          obtain ⟨hvt1, _⟩ := lfpl_diamond_conservation h1Ev he hwt1
+          have hhr2' := heapEnvRel_frame hlen1 hhr2 fun a ha => hfr1 a (disjointAddrs_symm hdisj a ha)
+          have hd12 := disjointAddrs_mono hs1' (subAddrs_refl _) hdisj
+          have hhrB := HeapEnvRel.consAffine (A := A) hrel1 hhr2' hd12
+          obtain ⟨H₂, vh₂, O₂', hev2, hlen2, hrel2, hs2', hfr2⟩ :=
+            ih2 hb (.consAffine hvt1 hwt2) hhrB
+          have hsubAll := subAddrs_append (subAddrs_trans hs1' hs1) hs2
+          refine ⟨H₂, vh₂, O₂', .letIn hev1 hev2, hlen2.trans hlen1, hrel2,
+            subAddrs_trans hs2' hsubAll, fun a ha => ?_⟩
+          rw [hfr2 a (fun h => ha (hsubAll a h)), hfr1 a (fun h => ha (hs1 a h))]
+  case c19 =>
+      intro ρ A cap body mode Γ C H ρh O ht _ hhr
+      cases ht with
+      | lam hcap _ =>
+          obtain ⟨O', hlr, _, hsub⟩ := heapEnvRel_mask hcap hhr
+          exact ⟨H, .clos (maskHeapEnv _ cap) body, O', .lam A cap body, rfl, .clos hlr, hsub, fun _ _ => rfl⟩
+  case c20 =>
+      intro ρ env fn arg body va vr s₁ s₂ s₃ hfEv haEv _ ihf iha ihb mode Γ C H ρh O ht hwt hhr
+      cases ht with
+      | @app _ _ _ _ _ A _ hsp hf ha =>
+          obtain ⟨hwt1, hwt2, _⟩ := envCells_split hsp hwt
+          obtain ⟨O₁, O₂, hhr1, hhr2, hdisj, hs1, hs2⟩ := heapEnvRel_split hsp hwt hhr
+          obtain ⟨H₁, vhf, Of, hevf, hlen1, hrelf, hsf, hfr1⟩ := ihf hf hwt1 hhr1
+          obtain ⟨hvft, _⟩ := lfpl_diamond_conservation hfEv hf hwt1
+          have hhr2' := heapEnvRel_frame hlen1 hhr2 fun a ha => hfr1 a (disjointAddrs_symm hdisj a ha)
+          obtain ⟨H₂, vha, Oa, heva, hlen2, hrela, hsa, hfr2⟩ := iha ha hwt2 hhr2'
+          obtain ⟨hvat, _⟩ := lfpl_diamond_conservation haEv ha hwt2
+          cases hvft with
+          | clos henv_c hbody_c =>
+              cases hrelf with
+              | clos hlr_c =>
+                  have hlr_c' := heapListRel_frame hlen2 hlr_c fun a ha => hfr2 a (hdisj a (hsf a ha))
+                  obtain ⟨Oc, her_c, hsOc⟩ := heapListRel_to_heapEnvRel hlr_c' henv_c
+                  have hda_c :=
+                    disjointAddrs_symm (disjointAddrs_mono (subAddrs_trans hsOc hsf) hsa hdisj)
+                  have hhrB := HeapEnvRel.consAffine (A := A) hrela her_c hda_c
+                  obtain ⟨H₃, vhr, Or, hevb, hlen3, hrelr, hsr, hfr3⟩ :=
+                    ihb hbody_c (.consAffine hvat henv_c) hhrB
+                  have hsubAll := subAddrs_append (subAddrs_trans hsa hs2)
+                    (subAddrs_trans (subAddrs_trans hsOc hsf) hs1)
+                  refine ⟨H₃, vhr, Or, .app hevf heva hevb, hlen3.trans (hlen2.trans hlen1),
+                    hrelr, subAddrs_trans hsr hsubAll, fun a ha => ?_⟩
+                  rw [hfr3 a (fun h => ha (hsubAll a h)), hfr2 a (fun h => ha (hs2 a h)),
+                    hfr1 a (fun h => ha (hs1 a h))]
+  case c21 =>
+      refine ⟨?_, ?_⟩
+      · intro mode Γ C H ρh head vh0 Ow O0 _ _ _ _ hrelw hrel0 _
+        cases hrelw; exact ⟨H, vh0, O0, .nil, rfl, hrel0, subAddrs_append_right _ _, fun _ _ => rfl⟩
+      · intro Γ A B H ρh head vh0 Ow _ _ _ _ _ _ _ hrelw hrel0
+        cases hrelw; exact ⟨H, vh0, .nil, rfl, hrel0, fun _ => rfl⟩
+  case c22 =>
+      intro ρ eStep b ws v₀ acc v s₁ s₂ hf _ ihf ihst
+      refine ⟨?_, ?_⟩
+      · intro mode Γ C H ρh head vh0 Ow O0 hts hwt_sc hhr_sc hv0_t hrelw hrel0 hdw0
         cases hrelw with
         | @wordCons a _ next _ rest hlt_a hget_a hrel_tl hna_a =>
-            have hdtl0 : DisjointAddrs _ O0 := fun x hx h0 =>
-              hdw0 x (List.mem_cons_of_mem _ hx) h0
+            have hdtl0 := fun x hx h0 => hdw0 x (List.mem_cons_of_mem _ hx) h0
             obtain ⟨H₁, vh_acc, O_acc, hevf, hlen1, hrel_acc, hs_acc, hfr1⟩ :=
-              lfpl_fold_zero_allocation_firstOrder hf hts hwt_sc hhr_sc hv0_t hrel_tl hrel0 hdtl0
+              ihf.1 hts hwt_sc hhr_sc hv0_t hrel_tl hrel0 hdtl0
             have ⟨_, hsc_z⟩ := envTyped_scalarOnly hwt_sc
             rw [scalarOnly_idem] at hsc_z
             obtain ⟨hacc_t, _⟩ := lfpl_fold_conservation_firstOrder hf hts hwt_sc hsc_z hv0_t
@@ -1166,16 +1129,13 @@ mutual
                 (.affine .diamond :: .affine .bool :: .affine C :: scalarOnly _)
                 ([a] ++ ([] ++ (O_acc ++ []))) :=
               .consAffine (.diamond hlt_a1)
-                (.consAffine (.bool b)
-                  (.consAffine hrel_acc hhr_sc1 (disjointAddrs_nil_right _))
+                (.consAffine (.bool b) (.consAffine hrel_acc hhr_sc1 (disjointAddrs_nil_right _))
                   (disjointAddrs_nil_left _))
                 (fun x hx hmem => by
                   simp only [List.mem_singleton] at hx; subst hx
-                  simp only [List.nil_append, List.append_nil] at hmem
-                  exact ha_notin_acc hmem)
+                  simp only [List.nil_append, List.append_nil] at hmem; exact ha_notin_acc hmem)
             obtain ⟨H₂, vh₂, O₂, hevst, hlen2, hrel2, hs2, hfr2⟩ :=
-              lfpl_zero_allocation_invariant hst hts
-                (.consAffine .diamond (.consAffine (.bool b) (.consAffine hacc_t hwt_sc))) hhr_st
+              ihst hts (.consAffine .diamond (.consAffine (.bool b) (.consAffine hacc_t hwt_sc))) hhr_st
             have hsubAll : SubAddrs ([a] ++ ([] ++ (O_acc ++ []))) ((a :: rest) ++ O0) := by
               intro x hx
               simp only [List.cons_append, List.nil_append, List.append_nil, List.mem_cons] at hx ⊢
@@ -1184,63 +1144,102 @@ mutual
               · exact Or.inr (hs_acc x hmem)
             refine ⟨H₂, vh₂, O₂, .cons hget_a hevf hevst, hlen2.trans hlen1, hrel2,
               subAddrs_trans hs2 hsubAll, fun x hx => ?_⟩
-            have hnx1 : x ∉ rest ++ O0 := fun h => hx (by simp only [List.cons_append, List.mem_cons]; exact Or.inr h)
+            have hnx1 := fun h => hx (by simp only [List.cons_append, List.mem_cons]; exact Or.inr h)
             rw [hfr2 x (fun h => hx (hsubAll x h)), hfr1 x hnx1]
-
-  /-- Higher-order fold companion to `lfpl_zero_allocation_invariant` (zero owned footprint and
-  zero heap mutations across all iterations). -/
-  theorem lfpl_fold_zero_allocation_higherOrder :
-      ∀ {ρp : List LFPLVal} {Γ : Ctx} {eStep : LFPLTerm} {A B : LFPLTy}
-        {ws : Word} {v₀ vp : LFPLVal} {steps : Nat}
-        {H : Heap} {ρh : List HeapVal} {head : Option Addr} {vh0 : HeapVal} {Ow : List Addr},
-        EvalFold ρp eStep ws v₀ vp steps →
-        IsFirstOrder A = true →
-        IsFirstOrder B = true →
-        HasLFPLType .higherOrder (.dead :: .affine .bool :: .pureFun A B :: scalarOnly Γ) eStep
-          (.lollipop A B) →
-        EnvTyped .higherOrder ρp (scalarOnly Γ) →
-        HeapEnvRel H ρh ρp (scalarOnly Γ) [] →
-        ValTyped .higherOrder v₀ (.lollipop A B) →
-        valCells v₀ = 0 →
-        HeapValRel H (.word head) (.word ws) Ow →
-        HeapValRel H vh0 v₀ [] →
-        ∃ H' vh,
-          EvalHeapFold H ρh eStep head vh0 H' vh steps ∧
-          H'.length = H.length ∧
-          HeapValRel H' vh vp [] ∧
-          (∀ a : Addr, H'[a]? = H[a]?)
-    | _, _, _, _, _, [], _, _, _, H, _, _, vh0, _, .nil, _, _, _, _, _, _, _, hrelw, hrel0 => by
-        cases hrelw
-        exact ⟨H, vh0, .nil, rfl, hrel0, fun _ => rfl⟩
-    | _, _, _, A, B, b :: ws, _, _, _, H, _, _, vh0, _, .cons hf hst, hA, hB, hts, hwt_sc, hhr_sc,
-        hv0_t, hv0_z, hrelw, hrel0 => by
+      · intro Γ A B H ρh head vh0 Ow hA hB hts hwt_sc hhr_sc hv0_t hv0_z hrelw hrel0
         cases hrelw with
         | @wordCons a _ next _ rest _ hget_a hrel_tl _ =>
             obtain ⟨H₁, vh_acc, hevf, hlen1, hrel_acc, hfr1⟩ :=
-              lfpl_fold_zero_allocation_higherOrder hf hA hB hts hwt_sc hhr_sc hv0_t hv0_z hrel_tl hrel0
+              ihf.2 hA hB hts hwt_sc hhr_sc hv0_t hv0_z hrel_tl hrel0
             have ⟨_, hsc_z⟩ := envTyped_scalarOnly hwt_sc
             rw [scalarOnly_idem] at hsc_z
-            obtain ⟨hacc_t, hacc_z⟩ :=
-              lfpl_fold_conservation_higherOrder hf hA hB hts hwt_sc hsc_z hv0_t hv0_z
+            obtain ⟨hacc_t, hacc_z⟩ := lfpl_fold_conservation_higherOrder hf hA hB hts hwt_sc hsc_z hv0_t hv0_z
             have hhr_sc1 := heapEnvRel_frame hlen1 hhr_sc (fun _ h => nomatch h)
             have hhr_st : HeapEnvRel H₁ (.diamond a :: .bool b :: vh_acc :: _)
                 (.diamond :: .bool b :: _ :: _)
                 (.dead :: .affine .bool :: .pureFun A B :: scalarOnly _) [] :=
               .consDead (by
                 simpa only [List.nil_append] using
-                  HeapEnvRel.consAffine (A := .bool) (.bool b)
-                    (.consPureFun hrel_acc hhr_sc1) (disjointAddrs_nil_left []))
+                  HeapEnvRel.consAffine (A := .bool) (.bool b) (.consPureFun hrel_acc hhr_sc1)
+                    (disjointAddrs_nil_left []))
             obtain ⟨H₂, vh₂, O₂, hevst, hlen2, hrel2, hs2, hfr2⟩ :=
-              lfpl_zero_allocation_invariant hst hts
-                (.consDead (.consAffine (.bool b) (.consPureFun hA hB hacc_t hacc_z hwt_sc))) hhr_st
+              ihst hts (.consDead (.consAffine (.bool b) (.consPureFun hA hB hacc_t hacc_z hwt_sc))) hhr_st
             have hO2_nil : O₂ = [] := by
-              cases hO : O₂ with
-              | nil => rfl
-              | cons x _ => exact nomatch (hs2 x (by rw [hO]; exact List.mem_cons_self ..))
+              cases O₂ with | nil => rfl | cons x _ => exact nomatch (hs2 x (by simp))
             subst hO2_nil
             refine ⟨H₂, vh₂, .cons hget_a hevf hevst, hlen2.trans hlen1, hrel2, fun x => ?_⟩
             rw [hfr2 x (by simp), hfr1 x]
-end
+
+/-- **Theorem 1b (Hofmann's Exact Zero-Allocation & In-Place Heap-Safety Invariant,
+`lfpl_zero_allocation_invariant`):**
+Every well-typed `LFPL` evaluation (`EvalLFPL ρp e vp steps`, in either `firstOrder` or
+`higherOrder` mode) executes in place on any representing concrete cell pool `(H, ρh)` with:
+1. `EvalHeapLFPL H ρh e H' vh steps` (exact step count),
+2. `H'.length = H.length` (`0` fresh heap allocations / zero `malloc`),
+3. `HeapValRel H' vh vp O'` (exact agreement with `vp`, `O'.Nodup`, `O'.length = valCells vp`),
+4. `SubAddrs O' O` (all output cells come strictly from recycled input cells),
+5. Frame invariance: `∀ a ∉ O, H'[a]? = H[a]?`. -/
+theorem lfpl_zero_allocation_invariant {mode : LFPLMode} :
+    ∀ {ρp : List LFPLVal} {Γ : Ctx} {e : LFPLTerm} {A : LFPLTy} {vp : LFPLVal} {steps : Nat}
+      {H : Heap} {ρh : List HeapVal} {O : List Addr},
+      EvalLFPL ρp e vp steps →
+      HasLFPLType mode Γ e A →
+      EnvTyped mode ρp Γ →
+      HeapEnvRel H ρh ρp Γ O →
+      ∃ H' vh O',
+        EvalHeapLFPL H ρh e H' vh steps ∧
+        H'.length = H.length ∧
+        HeapValRel H' vh vp O' ∧
+        SubAddrs O' O ∧
+        (∀ a, a ∉ O → H'[a]? = H[a]?) :=
+  fun hev ht hwt hhr => lfpl_zero_alloc_combined.1 hev ht hwt hhr
+
+/-- First-order fold companion to `lfpl_zero_allocation_invariant`. -/
+theorem lfpl_fold_zero_allocation_firstOrder {mode : LFPLMode} :
+    ∀ {ρp : List LFPLVal} {Γ : Ctx} {eStep : LFPLTerm} {C : LFPLTy}
+      {ws : Word} {v₀ vp : LFPLVal} {steps : Nat}
+      {H : Heap} {ρh : List HeapVal} {head : Option Addr} {vh0 : HeapVal} {Ow O0 : List Addr},
+      EvalFold ρp eStep ws v₀ vp steps →
+      HasLFPLType mode (.affine .diamond :: .affine .bool :: .affine C :: scalarOnly Γ) eStep C →
+      EnvTyped mode ρp (scalarOnly Γ) →
+      HeapEnvRel H ρh ρp (scalarOnly Γ) [] →
+      ValTyped mode v₀ C →
+      HeapValRel H (.word head) (.word ws) Ow →
+      HeapValRel H vh0 v₀ O0 →
+      DisjointAddrs Ow O0 →
+      ∃ H' vh O',
+        EvalHeapFold H ρh eStep head vh0 H' vh steps ∧
+        H'.length = H.length ∧
+        HeapValRel H' vh vp O' ∧
+        SubAddrs O' (Ow ++ O0) ∧
+        (∀ a, a ∉ (Ow ++ O0) → H'[a]? = H[a]?) :=
+  fun hf hts hwt_sc hhr_sc hv0_t hrelw hrel0 hdw0 =>
+    (lfpl_zero_alloc_combined.2 hf).1 hts hwt_sc hhr_sc hv0_t hrelw hrel0 hdw0
+
+/-- Higher-order fold companion to `lfpl_zero_allocation_invariant` (zero owned footprint and
+zero heap mutations across all iterations). -/
+theorem lfpl_fold_zero_allocation_higherOrder :
+    ∀ {ρp : List LFPLVal} {Γ : Ctx} {eStep : LFPLTerm} {A B : LFPLTy}
+      {ws : Word} {v₀ vp : LFPLVal} {steps : Nat}
+      {H : Heap} {ρh : List HeapVal} {head : Option Addr} {vh0 : HeapVal} {Ow : List Addr},
+      EvalFold ρp eStep ws v₀ vp steps →
+      IsFirstOrder A = true →
+      IsFirstOrder B = true →
+      HasLFPLType .higherOrder (.dead :: .affine .bool :: .pureFun A B :: scalarOnly Γ) eStep
+        (.lollipop A B) →
+      EnvTyped .higherOrder ρp (scalarOnly Γ) →
+      HeapEnvRel H ρh ρp (scalarOnly Γ) [] →
+      ValTyped .higherOrder v₀ (.lollipop A B) →
+      valCells v₀ = 0 →
+      HeapValRel H (.word head) (.word ws) Ow →
+      HeapValRel H vh0 v₀ [] →
+      ∃ H' vh,
+        EvalHeapFold H ρh eStep head vh0 H' vh steps ∧
+        H'.length = H.length ∧
+        HeapValRel H' vh vp [] ∧
+        (∀ a : Addr, H'[a]? = H[a]?) :=
+  fun hf hA hB hts hwt_sc hhr_sc hv0_t hv0_z hrelw hrel0 =>
+    (lfpl_zero_alloc_combined.2 hf).2 hA hB hts hwt_sc hhr_sc hv0_t hv0_z hrelw hrel0
 
 /-- Allocate a binary word `w : Word` into a fresh contiguous heap array of exact length
 `w.length`, placing cell `i` at address `i` with `next = some (i + 1)` (or `none` at the end). -/
@@ -1447,129 +1446,91 @@ private theorem cek_unwind_exec (eNil eStep : LFPLTerm) (env : List LFPLVal) :
         (c' := .apply (.foldUnwind bs eNil eStep env :: .foldStep b eStep env :: k) .unit)
         rfl hrest
 
-mutual
-  /-- **Exact CEK Equivalence (`cek_of_evalLFPL`):**
-  Every `EvalLFPL ρ e v steps` derivation executes on the concrete `cekStep` abstract machine
-  under any continuation `k` in `t` transitions satisfying `steps ≤ t ≤ 5 * steps`. -/
-  theorem cek_of_evalLFPL :
-      ∀ {ρ : List LFPLVal} {e : LFPLTerm} {v : LFPLVal} {steps : Nat} (k : List CEKFrame),
-        EvalLFPL ρ e v steps →
-        ∃ t, steps ≤ t ∧ t ≤ 5 * steps ∧ Executes cekStep (.eval e ρ k) t (.apply k v)
-    | _, _, _, _, k, .var hg =>
+private theorem cek_of_eval_combined :
+    (∀ {ρ e v steps}, EvalLFPL ρ e v steps → ∀ (k : List CEKFrame),
+      ∃ t, steps ≤ t ∧ t ≤ 5 * steps ∧ Executes cekStep (.eval e ρ k) t (.apply k v)) ∧
+    (∀ {ρ eStep ws v₀ v steps}, EvalFold ρ eStep ws v₀ v steps →
+      (∀ (k : List CEKFrame), ∃ t, steps ≤ t ∧ t + ws.length ≤ 5 * steps ∧
+        Executes cekStep (.apply (foldFrames eStep ρ ws k) v₀) t (.apply k v)) ∧
+      ws.length ≤ steps) := by
+  refine (fun r1 r2 => ⟨fun h => r1 h, fun h => r2 h⟩)
+    (@EvalLFPL.rec _ _
+      ?c1 ?c2 ?c3 ?c4 ?c5 ?c6 ?c7 ?c8 ?c9 ?c10 ?c11 ?c12 ?c13 ?c14 ?c15 ?c16 ?c17 ?c18 ?c19 ?c20 ?c21 ?c22)
+    (@EvalFold.rec _ _
+      ?c1 ?c2 ?c3 ?c4 ?c5 ?c6 ?c7 ?c8 ?c9 ?c10 ?c11 ?c12 ?c13 ?c14 ?c15 ?c16 ?c17 ?c18 ?c19 ?c20 ?c21 ?c22)
+  case c1 =>
+      exact fun hg k =>
         ⟨1, Nat.le_refl 1, by omega, .next (by simp only [cekStep, hg, Option.map_some]) (.refl _)⟩
-    | _, _, _, _, k, .unit => ⟨1, Nat.le_refl 1, by omega, .next rfl (.refl _)⟩
-    | _, _, _, _, k, .bLit _ => ⟨1, Nat.le_refl 1, by omega, .next rfl (.refl _)⟩
-    | _, _, _, _, k, .ifTrue hc ht => by
-        obtain ⟨t₁, hl₁, hu₁, hex₁⟩ := cek_of_evalLFPL _ hc
-        obtain ⟨t₂, hl₂, hu₂, hex₂⟩ := cek_of_evalLFPL k ht
-        refine ⟨(t₁ + 1) + (t₂ + 1), by omega, by omega, ?_⟩
-        exact executes_trans (.next rfl hex₁) (.next rfl hex₂)
-    | _, _, _, _, k, .ifFalse hc hf => by
-        obtain ⟨t₁, hl₁, hu₁, hex₁⟩ := cek_of_evalLFPL _ hc
-        obtain ⟨t₂, hl₂, hu₂, hex₂⟩ := cek_of_evalLFPL k hf
-        refine ⟨(t₁ + 1) + (t₂ + 1), by omega, by omega, ?_⟩
-        exact executes_trans (.next rfl hex₁) (.next rfl hex₂)
-    | _, _, _, _, k, .pair h1 h2 => by
-        obtain ⟨t₁, hl₁, hu₁, hex₁⟩ := cek_of_evalLFPL _ h1
-        obtain ⟨t₂, hl₂, hu₂, hex₂⟩ := cek_of_evalLFPL _ h2
-        refine ⟨((t₁ + 1) + (t₂ + 1)) + 1, by omega, by omega, ?_⟩
-        exact executes_trans (executes_trans (.next rfl hex₁) (.next rfl hex₂)) (.next rfl (.refl _))
-    | _, _, _, _, k, .letPair h1 h2 => by
-        obtain ⟨t₁, hl₁, hu₁, hex₁⟩ := cek_of_evalLFPL _ h1
-        obtain ⟨t₂, hl₂, hu₂, hex₂⟩ := cek_of_evalLFPL k h2
-        refine ⟨(t₁ + 1) + (t₂ + 1), by omega, by omega, ?_⟩
-        exact executes_trans (.next rfl hex₁) (.next rfl hex₂)
-    | _, _, _, _, k, .inl h => by
-        obtain ⟨t, hl, hu, hex⟩ := cek_of_evalLFPL _ h
-        refine ⟨(t + 1) + 1, by omega, by omega, ?_⟩
-        exact executes_trans (.next rfl hex) (.next rfl (.refl _))
-    | _, _, _, _, k, .inr h => by
-        obtain ⟨t, hl, hu, hex⟩ := cek_of_evalLFPL _ h
-        refine ⟨(t + 1) + 1, by omega, by omega, ?_⟩
-        exact executes_trans (.next rfl hex) (.next rfl (.refl _))
-    | _, _, _, _, k, .caseInl h1 h2 => by
-        obtain ⟨t₁, hl₁, hu₁, hex₁⟩ := cek_of_evalLFPL _ h1
-        obtain ⟨t₂, hl₂, hu₂, hex₂⟩ := cek_of_evalLFPL k h2
-        refine ⟨(t₁ + 1) + (t₂ + 1), by omega, by omega, ?_⟩
-        exact executes_trans (.next rfl hex₁) (.next rfl hex₂)
-    | _, _, _, _, k, .caseInr h1 h2 => by
-        obtain ⟨t₁, hl₁, hu₁, hex₁⟩ := cek_of_evalLFPL _ h1
-        obtain ⟨t₂, hl₂, hu₂, hex₂⟩ := cek_of_evalLFPL k h2
-        refine ⟨(t₁ + 1) + (t₂ + 1), by omega, by omega, ?_⟩
-        exact executes_trans (.next rfl hex₁) (.next rfl hex₂)
-    | _, _, _, _, k, .nil => ⟨1, Nat.le_refl 1, by omega, .next rfl (.refl _)⟩
-    | _, _, _, _, k, .cons h1 h2 h3 => by
-        obtain ⟨t₁, hl₁, hu₁, hex₁⟩ := cek_of_evalLFPL _ h1
-        obtain ⟨t₂, hl₂, hu₂, hex₂⟩ := cek_of_evalLFPL _ h2
-        obtain ⟨t₃, hl₃, hu₃, hex₃⟩ := cek_of_evalLFPL _ h3
-        refine ⟨(((t₁ + 1) + (t₂ + 1)) + (t₃ + 1)) + 1, by omega, by omega, ?_⟩
-        exact executes_trans
-          (executes_trans (executes_trans (.next rfl hex₁) (.next rfl hex₂)) (.next rfl hex₃))
-          (.next rfl (.refl _))
-    | _, _, _, _, k, .matchNil h1 h2 => by
-        obtain ⟨t₁, hl₁, hu₁, hex₁⟩ := cek_of_evalLFPL _ h1
-        obtain ⟨t₂, hl₂, hu₂, hex₂⟩ := cek_of_evalLFPL k h2
-        refine ⟨(t₁ + 1) + (t₂ + 1), by omega, by omega, ?_⟩
-        exact executes_trans (.next rfl hex₁) (.next rfl hex₂)
-    | _, _, _, _, k, .matchCons h1 h2 => by
-        obtain ⟨t₁, hl₁, hu₁, hex₁⟩ := cek_of_evalLFPL _ h1
-        obtain ⟨t₂, hl₂, hu₂, hex₂⟩ := cek_of_evalLFPL k h2
-        refine ⟨(t₁ + 1) + (t₂ + 1), by omega, by omega, ?_⟩
-        exact executes_trans (.next rfl hex₁) (.next rfl hex₂)
-    | ρ, _, _, _, k, .foldWord (ws := ws) (eNil := eNil) (eStep := eStep) hw hn hf => by
-        obtain ⟨t₁, hl₁, hu₁, hex₁⟩ := cek_of_evalLFPL (.foldW eNil eStep ρ :: k) hw
-        obtain ⟨t₂, hl₂, hu₂, hex₂⟩ := cek_of_evalLFPL (foldFrames eStep ρ ws k) hn
-        obtain ⟨t₃, hl₃, hu₃, hex₃⟩ := cek_of_evalFold k hf
-        have huw := cek_unwind_exec eNil eStep ρ ws k
-        have hws_le := evalFold_len_le hf
+  case c6 =>
+      exact fun _ _ ih1 ih2 k =>
+        let ⟨t₁, _, _, hex₁⟩ := ih1 _; let ⟨t₂, _, _, hex₂⟩ := ih2 _
+        ⟨((t₁ + 1) + (t₂ + 1)) + 1, by omega, by omega,
+          executes_trans (executes_trans (.next rfl hex₁) (.next rfl hex₂)) (.next rfl (.refl _))⟩
+  case c13 =>
+      exact fun _ _ _ ih1 ih2 ih3 k =>
+        let ⟨t₁, _, _, hex₁⟩ := ih1 _; let ⟨t₂, _, _, hex₂⟩ := ih2 _; let ⟨t₃, _, _, hex₃⟩ := ih3 _
+        ⟨(((t₁ + 1) + (t₂ + 1)) + (t₃ + 1)) + 1, by omega, by omega,
+          executes_trans (executes_trans (executes_trans (.next rfl hex₁) (.next rfl hex₂)) (.next rfl hex₃))
+            (.next rfl (.refl _))⟩
+  case c16 =>
+      exact fun {ρ _ eNil eStep ws _ _ _ _ _} _ _ _ ihw ihn ihf k =>
+        let ⟨t₁, _, _, hex₁⟩ := ihw (.foldW eNil eStep ρ :: k)
+        let ⟨t₂, _, _, hex₂⟩ := ihn (foldFrames eStep ρ ws k)
+        let ⟨t₃, _, _, hex₃⟩ := ihf.1 k
+        have hws_le := ihf.2
         have hstepW : Executes cekStep (.apply (.foldW eNil eStep ρ :: k) (.word ws))
             ((ws.length + 1) + 1) (.eval eNil ρ (foldFrames eStep ρ ws k)) :=
-          Executes.next (step := cekStep) rfl huw
+          Executes.next rfl (cek_unwind_exec eNil eStep ρ ws k)
         have hex1' : Executes cekStep (.eval (.foldWord _ eNil eStep) ρ k) (t₁ + 1)
-            (.apply (.foldW eNil eStep ρ :: k) (.word ws)) :=
-          Executes.next (step := cekStep) rfl hex₁
-        have hex := executes_trans (executes_trans (executes_trans hex1' hstepW) hex₂) hex₃
-        exact ⟨(((t₁ + 1) + ((ws.length + 1) + 1)) + t₂) + t₃, by omega, by omega, hex⟩
-    | _, _, _, _, k, .dupScalar h => by
-        obtain ⟨t, hl, hu, hex⟩ := cek_of_evalLFPL _ h
-        refine ⟨(t + 1) + 1, by omega, by omega, ?_⟩
-        exact executes_trans (.next rfl hex) (.next rfl (.refl _))
-    | _, _, _, _, k, .letIn h1 h2 => by
-        obtain ⟨t₁, hl₁, hu₁, hex₁⟩ := cek_of_evalLFPL _ h1
-        obtain ⟨t₂, hl₂, hu₂, hex₂⟩ := cek_of_evalLFPL k h2
-        refine ⟨(t₁ + 1) + (t₂ + 1), by omega, by omega, ?_⟩
-        exact executes_trans (.next rfl hex₁) (.next rfl hex₂)
-    | _, _, _, _, k, .lam _ _ _ => ⟨1, Nat.le_refl 1, by omega, .next rfl (.refl _)⟩
-    | _, _, _, _, k, .app hf ha hb => by
-        obtain ⟨t₁, hl₁, hu₁, hex₁⟩ := cek_of_evalLFPL _ hf
-        obtain ⟨t₂, hl₂, hu₂, hex₂⟩ := cek_of_evalLFPL _ ha
-        obtain ⟨t₃, hl₃, hu₃, hex₃⟩ := cek_of_evalLFPL k hb
-        refine ⟨((t₁ + 1) + (t₂ + 1)) + (t₃ + 1), by omega, by omega, ?_⟩
-        exact executes_trans (executes_trans (.next rfl hex₁) (.next rfl hex₂)) (.next rfl hex₃)
+            (.apply (.foldW eNil eStep ρ :: k) (.word ws)) := Executes.next rfl hex₁
+        ⟨(((t₁ + 1) + ((ws.length + 1) + 1)) + t₂) + t₃, by omega, by omega,
+          executes_trans (executes_trans (executes_trans hex1' hstepW) hex₂) hex₃⟩
+  case c20 =>
+      exact fun _ _ _ ihf iha ihb k =>
+        let ⟨t₁, _, _, hex₁⟩ := ihf _; let ⟨t₂, _, _, hex₂⟩ := iha _; let ⟨t₃, _, _, hex₃⟩ := ihb k
+        ⟨((t₁ + 1) + (t₂ + 1)) + (t₃ + 1), by omega, by omega,
+          executes_trans (executes_trans (.next rfl hex₁) (.next rfl hex₂)) (.next rfl hex₃)⟩
+  case c21 => exact ⟨fun k => ⟨0, Nat.le_refl 0, Nat.le_refl 0, .refl _⟩, Nat.le_refl 0⟩
+  case c22 =>
+      exact fun {ρ eStep b ws _ _ _ _ _} _ _ ihf ihst =>
+        ⟨fun k =>
+          let ⟨t₁, _, _, hex₁⟩ := ihf.1 (.foldStep b eStep ρ :: k); let ⟨t₂, _, _, hex₂⟩ := ihst k
+          ⟨t₁ + (t₂ + 1), by omega, by simp only [List.length_cons]; omega,
+            executes_trans hex₁ (.next rfl hex₂)⟩,
+          by have := ihf.2; simp only [List.length_cons]; omega⟩
+  all_goals first
+    | exact fun k => ⟨1, Nat.le_refl 1, by omega, .next rfl (.refl _)⟩
+    | exact fun _ k => ⟨1, Nat.le_refl 1, by omega, .next rfl (.refl _)⟩
+    | exact fun _ _ _ k => ⟨1, Nat.le_refl 1, by omega, .next rfl (.refl _)⟩
+    | exact fun _ ih k => let ⟨t, _, _, hex⟩ := ih _
+        ⟨(t + 1) + 1, by omega, by omega, executes_trans (.next rfl hex) (.next rfl (.refl _))⟩
+    | exact fun _ _ ih1 ih2 k =>
+        let ⟨t₁, _, _, hex₁⟩ := ih1 _; let ⟨t₂, _, _, hex₂⟩ := ih2 k
+        ⟨(t₁ + 1) + (t₂ + 1), by omega, by omega, executes_trans (.next rfl hex₁) (.next rfl hex₂)⟩
 
-  /-- Companion CEK theorem for `EvalFold` consuming `foldFrames eStep ρ ws k`. -/
-  theorem cek_of_evalFold :
-      ∀ {ρ : List LFPLVal} {eStep : LFPLTerm} {ws : Word} {v₀ v : LFPLVal} {steps : Nat}
-        (k : List CEKFrame),
-        EvalFold ρ eStep ws v₀ v steps →
-        ∃ t, steps ≤ t ∧ t + ws.length ≤ 5 * steps ∧
-          Executes cekStep (.apply (foldFrames eStep ρ ws k) v₀) t (.apply k v)
-    | _, _, [], _, _, _, k, .nil => ⟨0, Nat.le_refl 0, Nat.le_refl 0, .refl _⟩
-    | ρ, eStep, b :: bs, _, _, _, k, .cons hf hst => by
-        obtain ⟨t₁, hl₁, hu₁, hex₁⟩ := cek_of_evalFold (.foldStep b eStep ρ :: k) hf
-        obtain ⟨t₂, hl₂, hu₂, hex₂⟩ := cek_of_evalLFPL k hst
-        refine ⟨t₁ + (t₂ + 1), by omega, by simp only [List.length_cons]; omega, ?_⟩
-        exact executes_trans hex₁ (.next rfl hex₂)
+/-- **Exact CEK Equivalence (`cek_of_evalLFPL`):**
+Every `EvalLFPL ρ e v steps` derivation executes on the concrete `cekStep` abstract machine
+under any continuation `k` in `t` transitions satisfying `steps ≤ t ≤ 5 * steps`. -/
+theorem cek_of_evalLFPL :
+    ∀ {ρ : List LFPLVal} {e : LFPLTerm} {v : LFPLVal} {steps : Nat} (k : List CEKFrame),
+      EvalLFPL ρ e v steps →
+      ∃ t, steps ≤ t ∧ t ≤ 5 * steps ∧ Executes cekStep (.eval e ρ k) t (.apply k v) :=
+  fun k h => cek_of_eval_combined.1 h k
 
-  /-- Helper bound: `EvalFold` charges at least `ws.length` steps. -/
-  theorem evalFold_len_le :
-      ∀ {ρ : List LFPLVal} {eStep : LFPLTerm} {ws : Word} {v₀ v : LFPLVal} {steps : Nat},
-        EvalFold ρ eStep ws v₀ v steps → ws.length ≤ steps
-    | _, _, [], _, _, _, .nil => Nat.le_refl 0
-    | _, _, _ :: _, _, _, _, .cons hf _ => by
-        have ih := evalFold_len_le hf
-        simp only [List.length_cons]; omega
-end
+/-- Companion CEK theorem for `EvalFold` consuming `foldFrames eStep ρ ws k`. -/
+theorem cek_of_evalFold :
+    ∀ {ρ : List LFPLVal} {eStep : LFPLTerm} {ws : Word} {v₀ v : LFPLVal} {steps : Nat}
+      (k : List CEKFrame),
+      EvalFold ρ eStep ws v₀ v steps →
+      ∃ t, steps ≤ t ∧ t + ws.length ≤ 5 * steps ∧
+        Executes cekStep (.apply (foldFrames eStep ρ ws k) v₀) t (.apply k v) :=
+  fun k h => (cek_of_eval_combined.2 h).1 k
+
+/-- Helper bound: `EvalFold` charges at least `ws.length` steps. -/
+theorem evalFold_len_le :
+    ∀ {ρ : List LFPLVal} {eStep : LFPLTerm} {ws : Word} {v₀ v : LFPLVal} {steps : Nat},
+      EvalFold ρ eStep ws v₀ v steps → ws.length ≤ steps :=
+  fun h => (cek_of_eval_combined.2 h).2
 
 /-- Top-level CEK run theorem: every `EvalLFPL ρ e v steps` halts at `.done v` in
 `steps + 1 ≤ t ≤ 5 * steps + 1` concrete CEK transitions. -/
@@ -1670,48 +1631,50 @@ theorem decFOVal_encFOVal {mode : LFPLMode} :
     ∀ {T : LFPLTy} {v : LFPLVal},
       IsFirstOrder T = true → ValTyped mode v T →
       (encFOVal T v).length ≤ foBits T * (valCells v + 1) ∧
-      (∀ rest : Word, decFOVal T (encFOVal T v ++ rest) = some (v, rest))
-  | .unit, _, _, .unit => ⟨by decide, fun _ => rfl⟩
-  | .bool, _, _, .bool _ => ⟨by simp only [encFOVal, foBits, valCells, List.length_singleton]; omega, fun _ => rfl⟩
-  | .diamond, _, _, .diamond => ⟨by decide, fun _ => rfl⟩
-  | .word, _, _, .word w => by
-      refine ⟨by simp only [encFOVal, encWordPrefix_length, foBits, valCells]; omega, fun rest => ?_⟩
-      simp only [encFOVal, decFOVal]
-      have hlen : w.length < (encWordPrefix w ++ rest).length + 1 := by
-        simp only [List.length_append, encWordPrefix_length]; omega
-      rw [decWordPrefixAux_enc w rest _ hlen]; rfl
-  | .tensor A B, _, hfo, .pair (v₁ := v₁) (v₂ := v₂) h1 h2 => by
+      (∀ rest : Word, decFOVal T (encFOVal T v ++ rest) = some (v, rest)) := by
+  intro T v hfo hv
+  induction T generalizing v with
+  | unit => cases hv; exact ⟨by decide, fun _ => rfl⟩
+  | bool => cases hv; exact ⟨by simp only [encFOVal, foBits, valCells, List.length_singleton]; omega, fun _ => rfl⟩
+  | diamond => cases hv; exact ⟨by decide, fun _ => rfl⟩
+  | word =>
+      cases hv with
+      | word w =>
+          refine ⟨by simp only [encFOVal, encWordPrefix_length, foBits, valCells]; omega, fun rest => ?_⟩
+          simp only [encFOVal, decFOVal]
+          have hlen : w.length < (encWordPrefix w ++ rest).length + 1 := by
+            simp only [List.length_append, encWordPrefix_length]; omega
+          rw [decWordPrefixAux_enc w rest _ hlen]; rfl
+  | tensor A B ihA ihB =>
+      cases hv with
+      | @pair v₁ v₂ _ _ h1 h2 =>
+          simp only [IsFirstOrder, Bool.and_eq_true] at hfo
+          obtain ⟨hl1, hd1⟩ := ihA hfo.1 h1
+          obtain ⟨hl2, hd2⟩ := ihB hfo.2 h2
+          refine ⟨?_, fun rest => ?_⟩
+          · simp only [encFOVal, List.length_append, foBits, valCells]
+            have := Nat.mul_le_mul_left (foBits A) (by omega : valCells v₁ + 1 ≤ valCells v₁ + valCells v₂ + 1)
+            have := Nat.mul_le_mul_left (foBits B) (by omega : valCells v₂ + 1 ≤ valCells v₁ + valCells v₂ + 1)
+            rw [Nat.add_mul]; omega
+          · simp only [encFOVal, decFOVal, List.append_assoc, hd1, bind, Option.bind, hd2, pure]
+  | sum A B ihA ihB =>
       simp only [IsFirstOrder, Bool.and_eq_true] at hfo
-      obtain ⟨hl1, hd1⟩ := decFOVal_encFOVal hfo.1 h1
-      obtain ⟨hl2, hd2⟩ := decFOVal_encFOVal hfo.2 h2
-      refine ⟨?_, fun rest => ?_⟩
-      · simp only [encFOVal, List.length_append, foBits, valCells]
-        have h1' : foBits A * (valCells v₁ + 1) ≤ foBits A * (valCells v₁ + valCells v₂ + 1) :=
-          Nat.mul_le_mul_left _ (by omega)
-        have h2' : foBits B * (valCells v₂ + 1) ≤ foBits B * (valCells v₁ + valCells v₂ + 1) :=
-          Nat.mul_le_mul_left _ (by omega)
-        rw [Nat.add_mul]
-        omega
-      · simp only [encFOVal, decFOVal, List.append_assoc, hd1, bind, Option.bind, hd2, pure]
-  | .sum A B, _, hfo, .inl (v := v₁) h1 => by
-      simp only [IsFirstOrder, Bool.and_eq_true] at hfo
-      obtain ⟨hl1, hd1⟩ := decFOVal_encFOVal hfo.1 h1
-      refine ⟨?_, fun rest => ?_⟩
-      · simp only [encFOVal, List.length_cons, foBits, valCells]
-        have hm : foBits A ≤ max (foBits A) (foBits B) := le_max_left _ _
-        have hmul := Nat.mul_le_mul_right (valCells v₁ + 1) hm
-        rw [Nat.add_mul, Nat.one_mul]; omega
-      · simp only [encFOVal, List.cons_append, decFOVal, hd1, Option.map_some]
-  | .sum A B, _, hfo, .inr (v := v₂) h2 => by
-      simp only [IsFirstOrder, Bool.and_eq_true] at hfo
-      obtain ⟨hl2, hd2⟩ := decFOVal_encFOVal hfo.2 h2
-      refine ⟨?_, fun rest => ?_⟩
-      · simp only [encFOVal, List.length_cons, foBits, valCells]
-        have hm : foBits B ≤ max (foBits A) (foBits B) := le_max_right _ _
-        have hmul := Nat.mul_le_mul_right (valCells v₂ + 1) hm
-        rw [Nat.add_mul, Nat.one_mul]; omega
-      · simp only [encFOVal, List.cons_append, decFOVal, hd2, Option.map_some]
-  | .lollipop _ _, _, hfo, _ => nomatch hfo
+      cases hv with
+      | @inl v₁ _ _ h1 =>
+          obtain ⟨hl1, hd1⟩ := ihA hfo.1 h1
+          refine ⟨?_, fun rest => ?_⟩
+          · simp only [encFOVal, List.length_cons, foBits, valCells]
+            have hmul := Nat.mul_le_mul_right (valCells v₁ + 1) (le_max_left (foBits A) (foBits B))
+            rw [Nat.add_mul, Nat.one_mul]; omega
+          · simp only [encFOVal, List.cons_append, decFOVal, hd1, Option.map_some]
+      | @inr v₂ _ _ h2 =>
+          obtain ⟨hl2, hd2⟩ := ihB hfo.2 h2
+          refine ⟨?_, fun rest => ?_⟩
+          · simp only [encFOVal, List.length_cons, foBits, valCells]
+            have hmul := Nat.mul_le_mul_right (valCells v₂ + 1) (le_max_right (foBits A) (foBits B))
+            rw [Nat.add_mul, Nat.one_mul]; omega
+          · simp only [encFOVal, List.cons_append, decFOVal, hd2, Option.map_some]
+  | lollipop _ _ => exact nomatch hfo
 
 /-- Sentinel-terminated binary word-to-Nat injection (`[] ↦ 1`, `b :: w ↦ 2 * code w + bit b`),
 satisfying `1 ≤ wordCodeNat w < 2 ^ (w.length + 1)`. -/

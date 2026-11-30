@@ -74,11 +74,13 @@ PNP.ArithmeticSquareRows
 PNP.ArithmeticTapeValidity
 PNP.ArithmeticTapeWords
 PNP.ArithmeticTranslation
+PNP.AtseriasDalmauWidthDuality
 PNP.AtseriasHakoniemiSizeDegree
 PNP.AuditSupport
 PNP.AvoidAndIntuitionisticBounds
 PNP.BellantoniCookFPCharacterization
 PNP.BellantoniCookSafeRecCore
+PNP.BerkholzResolutionWidthHardness
 PNP.BinaryAssignmentEnumeration
 PNP.BinaryBlock
 PNP.BinaryBooleanize
@@ -306,6 +308,7 @@ PNP.ElementaryLinearLogicSoundness
 PNP.ElementaryLinearLogicSoundnessCore
 PNP.EqualityTransport
 PNP.ExistentialClockErasure
+PNP.ExistentialPebbleConsistencyCore
 PNP.ExpanderSoSLowerBounds
 PNP.ExplicitDisperserLinearBounds
 PNP.ExponentialDomination
@@ -631,6 +634,7 @@ PNP.ResKSwitchingCore
 PNP.ResKVerifierCore
 PNP.ResXorLinearAlgebraCore
 PNP.ResolutionAutomatabilityHardness
+PNP.ResolutionWidthGameAndSAAtlas
 PNP.RestrictedVsGeneralIPSSeparations
 PNP.S12FreeCutElimination
 PNP.S12FreeCutEliminationCore

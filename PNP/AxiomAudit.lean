@@ -75,11 +75,13 @@ import PNP.ArithmeticSquareRows
 import PNP.ArithmeticTapeValidity
 import PNP.ArithmeticTapeWords
 import PNP.ArithmeticTranslation
+import PNP.AtseriasDalmauWidthDuality
 import PNP.AtseriasHakoniemiSizeDegree
 import PNP.AuditSupport
 import PNP.AvoidAndIntuitionisticBounds
 import PNP.BellantoniCookFPCharacterization
 import PNP.BellantoniCookSafeRecCore
+import PNP.BerkholzResolutionWidthHardness
 import PNP.BinaryAssignmentEnumeration
 import PNP.BinaryBlock
 import PNP.BinaryBooleanize
@@ -307,6 +309,7 @@ import PNP.ElementaryLinearLogicSoundness
 import PNP.ElementaryLinearLogicSoundnessCore
 import PNP.EqualityTransport
 import PNP.ExistentialClockErasure
+import PNP.ExistentialPebbleConsistencyCore
 import PNP.ExpanderSoSLowerBounds
 import PNP.ExplicitDisperserLinearBounds
 import PNP.ExponentialDomination
@@ -632,6 +635,7 @@ import PNP.ResKSwitchingCore
 import PNP.ResKVerifierCore
 import PNP.ResXorLinearAlgebraCore
 import PNP.ResolutionAutomatabilityHardness
+import PNP.ResolutionWidthGameAndSAAtlas
 import PNP.RestrictedVsGeneralIPSSeparations
 import PNP.S12FreeCutElimination
 import PNP.S12FreeCutEliminationCore
