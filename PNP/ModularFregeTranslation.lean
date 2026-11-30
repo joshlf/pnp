@@ -330,6 +330,100 @@ def ModPAllResiduesTrace.compose {p n : Nat} {hp : 0 < p} {cnf : CNF n} {d : Nat
     rw [hmul, hsz₁₂] at hsz
     exact hsz⟩
 
+private theorem modPPullHead_step_arith {csum ssum stsum dsw A B gms gas gbs : Nat}
+    (hs : ssum ≤ stsum + dsw)
+    (hc : csum ≤ ssum + 3 * (gms + (gas + 0 + (gbs + 0) + 1) + 4))
+    (h8 : 8 ≤ B) (hdsw : dsw ≤ 300 * A) (hAB : A ≤ B)
+    (hgm : gms ≤ B) (hga : gas ≤ B) (hgb : gbs ≤ B) :
+    csum ≤ stsum + 330 * B := by
+  have hdswB : dsw ≤ 300 * B := Nat.le_trans hdsw (Nat.mul_le_mul_left 300 hAB)
+  omega
+
+private theorem modPPullHead_tail_arith
+    {p rlen B sfin slift srest A1 A2 : Nat}
+    (hfin : sfin ≤ slift + p * (330 * B))
+    (hlift : slift ≤ srest + 120 * p * A2)
+    (hrest : srest ≤ 600 * p * (rlen + 1) * A1)
+    (hB1 : A1 ≤ B) (hB2 : A2 ≤ 2 * B) :
+    sfin ≤ 600 * p * (rlen + 1 + 1) * B := by
+  have hm_lift : 120 * p * A2 ≤ 240 * p * B := by
+    have h1 := Nat.mul_le_mul_left (120 * p) hB2
+    have h2 : 120 * p * (2 * B) = 240 * p * B := by
+      calc 120 * p * (2 * B) = (120 * 2) * p * B := by ac_rfl
+        _ = 240 * p * B := rfl
+    omega
+  have hm_rest := Nat.mul_le_mul_left (600 * p * (rlen + 1)) hB1
+  have hp_sw : p * (330 * B) = 330 * p * B := by
+    rw [← Nat.mul_assoc, Nat.mul_comm p 330]
+  have ha1 : 600 * p * (rlen + 1) * B = 600 * (rlen + 1) * (p * B) := by ac_rfl
+  have ha2 : 240 * p * B = 240 * (p * B) := by ac_rfl
+  have ha3 : 330 * p * B = 330 * (p * B) := by ac_rfl
+  have ha4 : 600 * p * (rlen + 1 + 1) * B = 600 * (rlen + 2) * (p * B) := by ac_rfl
+  have hcoeff : 600 * (rlen + 1) + (240 + 330) ≤ 600 * (rlen + 2) := by omega
+  have h_mul := Nat.mul_le_mul_right (p * B) hcoeff
+  rw [Nat.add_mul, Nat.add_mul, ← ha1, ← ha2, ← ha3, ← ha4] at h_mul
+  omega
+
+private theorem modPPerm_comb_arith
+    {p plen m B scmp spull slift srec Ap Al Ar : Nat}
+    (hlen : plen ≤ m) (hBp : Ap ≤ B) (hBr : Ar ≤ B) (hBl : Al ≤ 2 * B)
+    (hpull : spull ≤ 600 * p * (plen + 1) * Ap)
+    (hlift : slift ≤ srec + 120 * p * Al)
+    (hrec : srec ≤ 900 * p * (m + 1) * (m + 1) * Ar)
+    (hcmp : scmp ≤ spull + slift + 3 * p * (4 * B)) :
+    scmp ≤ 900 * p * (m + 1 + 1) * (m + 1 + 1) * B := by
+  have hp_pull : spull ≤ 600 * p * (m + 1) * B :=
+    Nat.le_trans hpull (Nat.le_trans (Nat.mul_le_mul_left (600 * p * (plen + 1)) hBp)
+      (Nat.mul_le_mul_right B (Nat.mul_le_mul_left (600 * p) (Nat.succ_le_succ hlen))))
+  have hp_lift : 120 * p * Al ≤ 240 * p * B := by
+    have h1 := Nat.mul_le_mul_left (120 * p) hBl
+    have h2 : 120 * p * (2 * B) = 240 * p * B := by
+      calc 120 * p * (2 * B) = (120 * 2) * p * B := by ac_rfl
+        _ = 240 * p * B := rfl
+    exact Nat.le_trans h1 (Nat.le_of_eq h2)
+  have hp_rec : srec ≤ 900 * p * (m + 1) * (m + 1) * B :=
+    Nat.le_trans hrec (Nat.mul_le_mul_left _ hBr)
+  have h12 : 3 * p * (4 * B) = 12 * p * B := by
+    calc 3 * p * (4 * B) = (3 * 4) * p * B := by ac_rfl
+      _ = 12 * p * B := rfl
+  have hcomb : scmp ≤ 900 * p * (m + 1) * (m + 1) * B +
+      600 * p * (m + 1) * B + 240 * p * B + 12 * p * B := by
+    have h_sl : slift ≤ 900 * p * (m + 1) * (m + 1) * B + 240 * p * B :=
+      Nat.le_trans hlift (Nat.add_le_add hp_rec hp_lift)
+    have h_all := Nat.le_trans hcmp (Nat.add_le_add (Nat.add_le_add hp_pull h_sl) (Nat.le_of_eq h12))
+    rw [← Nat.add_assoc (600 * p * (m + 1) * B),
+      Nat.add_comm (600 * p * (m + 1) * B) (900 * p * (m + 1) * (m + 1) * B)] at h_all
+    exact h_all
+  have ha1 : 900 * p * (m + 1) * (m + 1) * B = 900 * (m + 1) * (m + 1) * (p * B) := by ac_rfl
+  have ha2 : 600 * p * (m + 1) * B = 600 * (m + 1) * (p * B) := by ac_rfl
+  have ha3 : 240 * p * B = 240 * (p * B) := by ac_rfl
+  have ha4 : 12 * p * B = 12 * (p * B) := by ac_rfl
+  have hsum_all : scmp ≤ (900 * (m + 1) * (m + 1) + 600 * (m + 1) + 252) * (p * B) := by
+    rw [ha1, ha2, ha3, ha4] at hcomb
+    rw [Nat.add_mul, Nat.add_mul]
+    omega
+  have hcoeff : 900 * (m + 1) * (m + 1) + 600 * (m + 1) + 252 ≤
+      900 * (m + 1 + 1) * (m + 1 + 1) := by
+    have hexp1 : 900 * (m + 1) * (m + 1) = 900 * (m * m) + 1800 * m + 900 := by
+      have hsq : (m + 1) * (m + 1) = m * m + 2 * m + 1 := by
+        simp only [Nat.mul_add, Nat.add_mul, Nat.mul_one, Nat.one_mul]; omega
+      rw [Nat.mul_assoc, hsq, Nat.mul_add, Nat.mul_add, Nat.mul_one]
+      have hm : 900 * (2 * m) = 1800 * m := by ac_rfl
+      rw [hm]
+    have hexp2 : 900 * (m + 2) * (m + 2) = 900 * (m * m) + 3600 * m + 3600 := by
+      have hsq : (m + 2) * (m + 2) = m * m + 4 * m + 4 := by
+        simp only [Nat.mul_add, Nat.add_mul]; omega
+      rw [Nat.mul_assoc, hsq, Nat.mul_add, Nat.mul_add]
+      have hm : 900 * (4 * m) = 3600 * m := by ac_rfl
+      rw [hm]
+    rw [hexp1, show m + 1 + 1 = m + 2 from rfl, hexp2]
+    omega
+  have hfin := Nat.mul_le_mul_right (p * B) hcoeff
+  have htarget : 900 * (m + 1 + 1) * (m + 1 + 1) * (p * B) =
+      900 * p * (m + 1 + 1) * (m + 1 + 1) * B := by ac_rfl
+  rw [htarget] at hfin
+  exact Nat.le_trans hsum_all hfin
+
 /-- Pull-element trace across all `p` residues: `pfx ++ a :: sfx ⇒ a :: pfx ++ sfx`. -/
 def modPPullHeadAllTrace {p n : Nat} (hp : 0 < p) (cnf : CNF n) (d : Nat)
     (a : AC0ModPFormula p n) :
@@ -454,27 +548,27 @@ def modPPullHeadAllTrace {p n : Nat} (hp : 0 < p) (cnf : CNF n) (d : Nat)
           have hs_e := s_sw.2.2.1
           have hc_e := cFin.2.2.1
           have hw := AC0ModPFregeDerivation.weakenDepth_symbolSize D_sw hd_sw
-          have hD_sw_B : D_sw.symbolSize ≤ 300 * B := by
-            rw [listSumSize_append] at hD_sw
+          rw [listSumSize_append] at hD_sw
+          have hAB : b.size + a.size +
+              (AC0ModPCircuit.size.listSumSize rest + AC0ModPCircuit.size.listSumSize sfx) + 4 ≤
+              B := by
             dsimp only [B, AC0ModPCircuit.size.listSumSize]
             omega
           have hga_s : ga.size ≤ B := by
             dsimp only [ga, B, AC0ModPCircuit.size, AC0ModPCircuit.size.listSumSize]
-            rw [listSumSize_append]
-            dsimp only [AC0ModPCircuit.size.listSumSize]
-            omega
+            rw [listSumSize_append]; dsimp only [AC0ModPCircuit.size.listSumSize]; omega
           have hgm_s : gm.size ≤ B := by
             dsimp only [gm, B, AC0ModPCircuit.size, AC0ModPCircuit.size.listSumSize]
-            rw [listSumSize_append]
-            dsimp only [AC0ModPCircuit.size.listSumSize]
-            omega
+            rw [listSumSize_append]; dsimp only [AC0ModPCircuit.size.listSumSize]; omega
           have hgb_s : gb.size ≤ B := by
             dsimp only [gb, B, AC0ModPCircuit.size, AC0ModPCircuit.size.listSumSize]
-            rw [listSumSize_append]
-            dsimp only [AC0ModPCircuit.size.listSumSize]
-            omega
+            rw [listSumSize_append]; dsimp only [AC0ModPCircuit.size.listSumSize]; omega
           dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize] at hc_e
-          omega
+          have hss : s_sw.1.1.sumSize ≤ st.sumSize + D_sw.symbolSize := by
+            rw [← hw]
+            exact hs_e
+          have h8 : 8 ≤ B := by dsimp only [B]; omega
+          exact modPPullHead_step_arith hss hc_e h8 hD_sw hAB hgm_s hga_s hgb_s
         exact ⟨cFin.1, cFin.2.1, hsum_step, fun i S hi => cFin.2.2.2 _ _ (s_sw.2.2.2 _ _ hi)⟩
       let ⟨T_fin, hT_fin, _⟩ := buildFinPTrace hp cnf d (330 * B) T_lift.toTraceState stepFn
       exact ⟨T_fin, by
@@ -488,31 +582,7 @@ def modPPullHeadAllTrace {p n : Nat} (hp : 0 < p) (cnf : CNF n) (d : Nat)
           rw [listSumSize_append, listSumSize_append]
           dsimp only [AC0ModPCircuit.size.listSumSize]
           omega
-        have hm_lift : 120 * p * (b.size + AC0ModPCircuit.size.listSumSize (rest ++ a :: sfx) +
-            AC0ModPCircuit.size.listSumSize (a :: rest ++ sfx) + 8) ≤ 240 * p * B := by
-          have h1 := Nat.mul_le_mul_left (120 * p) hB2
-          have h240 : 120 * 2 = 240 := rfl
-          have h2 : 120 * p * (2 * B) = 240 * p * B := by
-            calc 120 * p * (2 * B) = (120 * 2) * p * B := by ac_rfl
-              _ = 240 * p * B := by rw [h240]
-          omega
-        have hm_rest := Nat.mul_le_mul_left (600 * p * (rest.length + 1)) hB1
-        have hp_sw : p * (330 * B) = 330 * p * B := by
-          rw [← Nat.mul_assoc, Nat.mul_comm p 330]
-        have ha1 : 600 * p * (rest.length + 1) * B = 600 * (rest.length + 1) * (p * B) := by
-          ac_rfl
-        have ha2 : 240 * p * B = 240 * (p * B) := by ac_rfl
-        have ha3 : 330 * p * B = 330 * (p * B) := by ac_rfl
-        have ha4 : 600 * p * ((b :: rest).length + 1) * B =
-            600 * (rest.length + 2) * (p * B) := by
-          dsimp only [List.length_cons]
-          ac_rfl
-        have hcoeff : 600 * (rest.length + 1) + (240 + 330) ≤ 600 * (rest.length + 2) := by
-          omega
-        have h_mul := Nat.mul_le_mul_right (p * B) hcoeff
-        rw [Nat.add_mul, Nat.add_mul, ← ha1, ← ha2, ← ha3, ← ha4] at h_mul
-        change T_fin.toTraceState.sumSize ≤ 600 * p * ((b :: rest).length + 1) * B
-        omega⟩
+        exact modPPullHead_tail_arith hT_fin hT_lift hT_rest hB1 hB2⟩
 
 /-- Split `xs` at the first occurrence of `a` (`xs = pfx ++ a :: sfx`). -/
 def splitAtElem {α : Type} [DecidableEq α] (a : α) :
@@ -707,74 +777,8 @@ def modPPermTrace {p n : Nat} (hp : 0 < p) (cnf : CNF n) (d : Nat) :
             AC0ModPCircuit.size.listSumSize ys' + 8 ≤ 2 * B := by
           dsimp only [B, AC0ModPCircuit.size.listSumSize]
           omega
-        have hp_pull : 600 * p * (pfx.length + 1) * (y.size + AC0ModPCircuit.size.listSumSize pfx +
-            AC0ModPCircuit.size.listSumSize sfx + 8) ≤ 600 * p * (ys'.length + 1) * B := by
-          have h1 := Nat.mul_le_mul_left (600 * p * (pfx.length + 1)) hB_pull
-          have h2 : 600 * p * (pfx.length + 1) * B ≤ 600 * p * (ys'.length + 1) * B :=
-            Nat.mul_le_mul_right B (Nat.mul_le_mul_left (600 * p) (by omega))
-          exact Nat.le_trans h1 h2
-        have hp_lift : 120 * p * (y.size + AC0ModPCircuit.size.listSumSize (pfx ++ sfx) +
-            AC0ModPCircuit.size.listSumSize ys' + 8) ≤ 240 * p * B := by
-          have h1 := Nat.mul_le_mul_left (120 * p) hB_lift
-          have h240 : 120 * 2 = 240 := rfl
-          have h2 : 120 * p * (2 * B) = 240 * p * B := by
-            calc 120 * p * (2 * B) = (120 * 2) * p * B := by ac_rfl
-              _ = 240 * p * B := by rw [h240]
-          omega
-        have hp_rec : 900 * p * (ys'.length + 1) * (ys'.length + 1) *
-            (AC0ModPCircuit.size.listSumSize ys' + 8) ≤
-            900 * p * (ys'.length + 1) * (ys'.length + 1) * B :=
-          Nat.mul_le_mul_left _ hB_rec
-        have h12 : 3 * p * (4 * B) = 12 * p * B := by
-          have h34 : 3 * 4 = 12 := rfl
-          calc 3 * p * (4 * B) = (3 * 4) * p * B := by ac_rfl
-            _ = 12 * p * B := by rw [h34]
-        have hsum_all : T_out.toTraceState.sumSize ≤
-            (900 * (ys'.length + 1) * (ys'.length + 1) + 600 * (ys'.length + 1) + 252) *
-              (p * B) := by
-          have h_tr : T_out.toTraceState.sumSize = T_cmp.toTraceState.sumSize := rfl
-          have hcomb : T_cmp.toTraceState.sumSize ≤
-              900 * p * (ys'.length + 1) * (ys'.length + 1) * B +
-                600 * p * (ys'.length + 1) * B + 240 * p * B + 12 * p * B := by
-            omega
-          have ha1 : 900 * p * (ys'.length + 1) * (ys'.length + 1) * B =
-              900 * (ys'.length + 1) * (ys'.length + 1) * (p * B) := by ac_rfl
-          have ha2 : 600 * p * (ys'.length + 1) * B = 600 * (ys'.length + 1) * (p * B) := by
-            ac_rfl
-          have ha3 : 240 * p * B = 240 * (p * B) := by ac_rfl
-          have ha4 : 12 * p * B = 12 * (p * B) := by ac_rfl
-          rw [h_tr]
-          rw [ha1, ha2, ha3, ha4] at hcomb
-          rw [Nat.add_mul, Nat.add_mul]
-          omega
-        have hcoeff : 900 * (ys'.length + 1) * (ys'.length + 1) + 600 * (ys'.length + 1) + 252 ≤
-            900 * ((ys'.length + 1) + 1) * ((ys'.length + 1) + 1) := by
-          have hexp1 : ∀ m : Nat, 900 * (m + 1) * (m + 1) = 900 * (m * m) + 1800 * m + 900 := by
-            intro m
-            have hsq : (m + 1) * (m + 1) = m * m + 2 * m + 1 := by
-              simp only [Nat.mul_add, Nat.add_mul, Nat.mul_one, Nat.one_mul]
-              omega
-            rw [Nat.mul_assoc, hsq, Nat.mul_add, Nat.mul_add, Nat.mul_one]
-            have hm : 900 * (2 * m) = 1800 * m := by ac_rfl
-            rw [hm]
-          have hexp2 : ∀ m : Nat, 900 * (m + 2) * (m + 2) = 900 * (m * m) + 3600 * m + 3600 := by
-            intro m
-            have hsq : (m + 2) * (m + 2) = m * m + 4 * m + 4 := by
-              simp only [Nat.mul_add, Nat.add_mul]
-              omega
-            rw [Nat.mul_assoc, hsq, Nat.mul_add, Nat.mul_add]
-            have hm : 900 * (4 * m) = 3600 * m := by ac_rfl
-            rw [hm]
-          rw [hexp1 ys'.length, show (ys'.length + 1) + 1 = ys'.length + 2 from rfl,
-            hexp2 ys'.length]
-          omega
-        have hfin := Nat.mul_le_mul_right (p * B) hcoeff
-        have htarget : 900 * ((ys'.length + 1) + 1) * ((ys'.length + 1) + 1) * (p * B) =
-            900 * p * ((y :: ys').length + 1) * ((y :: ys').length + 1) * B := by
-          dsimp only [List.length_cons]
-          ac_rfl
-        rw [htarget] at hfin
-        exact Nat.le_trans hsum_all hfin⟩
+        dsimp only [List.length_cons]
+        exact modPPerm_comb_arith hlen_pfx hB_pull hB_rec hB_lift hT_pull hT_lift hT_rec hT_cmp⟩
 
 /-- Extract a single derivation `[.modPGate r xs] ⇒ [.modPGate r ys]` from `modPPermTrace`. -/
 def modPPermDeriv {p n : Nat} (hp : 0 < p) (cnf : CNF n) (r : Fin p)
@@ -903,6 +907,34 @@ def traceCutBound {p n : Nat} {hp : 0 < p} {cnf : CNF n} {d : Nat}
       exact hs) hpiv hres,
     c.2.2.2⟩
 
+private theorem seq_depth_32 {p n d : Nat} {a b c e f : AC0ModPFormula p n}
+    (ha : a.depth ≤ d) (hb : b.depth ≤ d) (hc : c.depth ≤ d)
+    (he : e.depth ≤ d) (hf : f.depth ≤ d) :
+    (AC0ModPSequent.mk [a, b, c] [e, f]).depth ≤ d := by
+  dsimp only [AC0ModPSequent.depth, AC0ModPCircuit.depth.listMaxDepth]
+  omega
+
+private theorem seq_depth_41 {p n d : Nat} {a b c e f : AC0ModPFormula p n}
+    (ha : a.depth ≤ d) (hb : b.depth ≤ d) (hc : c.depth ≤ d)
+    (he : e.depth ≤ d) (hf : f.depth ≤ d) :
+    (AC0ModPSequent.mk [a, b, c, e] [f]).depth ≤ d := by
+  dsimp only [AC0ModPSequent.depth, AC0ModPCircuit.depth.listMaxDepth]
+  omega
+
+private theorem modPAllPairs_length (p : Nat) :
+    ((List.finRange p).flatMap fun r₁ =>
+      (List.finRange p).map fun r₂ => (r₁, r₂)).length = p * p := by
+  have hgen : ∀ l : List (Fin p),
+      (l.flatMap fun r₁ => (List.finRange p).map fun r₂ => (r₁, r₂)).length =
+        l.length * p := by
+    intro l
+    induction l with
+    | nil => simp only [List.flatMap_nil, List.length_nil, Nat.zero_mul]
+    | cons _ _ ih =>
+        rw [List.flatMap_cons, List.length_append, List.length_map, List.length_finRange,
+          ih, List.length_cons, Nat.add_mul, Nat.one_mul, Nat.add_comm]
+  rw [hgen (List.finRange p), List.length_finRange]
+
 private def modPAppendMergeTrueBranch {p n : Nat} {hp : 0 < p} {cnf : CNF n} {d : Nat}
     (st : AC0ModPTraceState p n hp cnf d) (r₁ r₂ : Fin p)
     (x : AC0ModPFormula p n) (xs' ys : List (AC0ModPFormula p n))
@@ -967,32 +999,8 @@ private def modPAppendMergeTrueBranch {p n : Nat} {hp : 0 < p} {cnf : CNF n} {d 
           exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _
             (List.mem_cons_of_mem _ (List.mem_cons_self ..))))
       (fun _ hy => hy)
-      (seq_depth_le_of_all
-        (fun z hz => by
-          rcases List.mem_cons.mp hz with rfl | hz1
-          · exact hx_d
-          · rcases List.mem_cons.mp hz1 with rfl | hz2
-            · exact hxxs_d r₁
-            · rw [List.mem_singleton.mp hz2]
-              exact hys_d r₂)
-        (fun z hz => by
-          rcases List.mem_cons.mp hz with rfl | hz1
-          · exact hxs_d p1
-          · rw [List.mem_singleton.mp hz1]
-            exact hxys_d (p1 + r₂)))
-      (seq_depth_le_of_all
-        (fun z hz => by
-          rcases List.mem_cons.mp hz with rfl | hz1
-          · exact hxs_d p1
-          · rcases List.mem_cons.mp hz1 with rfl | hz2
-            · exact hx_d
-            · rcases List.mem_cons.mp hz2 with rfl | hz3
-              · exact hxxs_d r₁
-              · rw [List.mem_singleton.mp hz3]
-                exact hys_d r₂)
-        (fun z hz => by
-          rw [List.mem_singleton.mp hz]
-          exact hxys_d (p1 + r₂)))
+      (seq_depth_32 hx_d (hxxs_d r₁) (hys_d r₂) (hxs_d p1) (hxys_d (p1 + r₂)))
+      (seq_depth_41 (hxs_d p1) hx_d (hxxs_d r₁) (hys_d r₂) (hxys_d (p1 + r₂)))
       (seq_depth_31 hx_d (hxxs_d r₁) (hys_d r₂) (hxys_d (p1 + r₂)))
       B h8 hbg1x (by
         dsimp only [AC0ModPCircuit.size.listSumSize, gx, gy, gm1, p1]
@@ -1029,32 +1037,8 @@ private def modPAppendMergeTrueBranch {p n : Nat} {hp : 0 < p} {cnf : CNF n} {d 
         · rw [List.mem_singleton.mp hx1]
           exact List.mem_cons_self ..)
       (fun _ hy => hy)
-      (seq_depth_le_of_all
-        (fun z hz => by
-          rcases List.mem_cons.mp hz with rfl | hz1
-          · exact hx_d
-          · rcases List.mem_cons.mp hz1 with rfl | hz2
-            · exact hxxs_d r₁
-            · rw [List.mem_singleton.mp hz2]
-              exact hys_d r₂)
-        (fun z hz => by
-          rcases List.mem_cons.mp hz with rfl | hz1
-          · exact hxys_d (p1 + r₂)
-          · rw [List.mem_singleton.mp hz1]
-            exact hxxys_d rs))
-      (seq_depth_le_of_all
-        (fun z hz => by
-          rcases List.mem_cons.mp hz with rfl | hz1
-          · exact hxys_d (p1 + r₂)
-          · rcases List.mem_cons.mp hz1 with rfl | hz2
-            · exact hx_d
-            · rcases List.mem_cons.mp hz2 with rfl | hz3
-              · exact hxxs_d r₁
-              · rw [List.mem_singleton.mp hz3]
-                exact hys_d r₂)
-        (fun z hz => by
-          rw [List.mem_singleton.mp hz]
-          exact hxxys_d rs))
+      (seq_depth_32 hx_d (hxxs_d r₁) (hys_d r₂) (hxys_d (p1 + r₂)) (hxxys_d rs))
+      (seq_depth_41 (hxys_d (p1 + r₂)) hx_d (hxxs_d r₁) (hys_d r₂) (hxxys_d rs))
       (seq_depth_31 hx_d (hxxs_d r₁) (hys_d r₂) (hxxys_d rs))
       B h8 hbgm1 (by
         dsimp only [AC0ModPCircuit.size.listSumSize, gx, gy, gtot, rs]
@@ -1125,19 +1109,7 @@ private def modPAppendMergeFalseBranch {p n : Nat} {hp : 0 < p} {cnf : CNF n} {d
         rw [List.mem_singleton.mp hy]
         exact List.mem_cons_of_mem _ (List.mem_cons_self ..))
       (seq_depth_23 (hxxs_d r₁) (hys_d r₂) (hxs_d r₁) hx_d (hxys_d rs))
-      (seq_depth_le_of_all
-        (fun z hz => by
-          rcases List.mem_cons.mp hz with rfl | hz1
-          · exact hxs_d r₁
-          · rcases List.mem_cons.mp hz1 with rfl | hz2
-            · exact hxxs_d r₁
-            · rw [List.mem_singleton.mp hz2]
-              exact hys_d r₂)
-        (fun z hz => by
-          rcases List.mem_cons.mp hz with rfl | hz1
-          · exact hx_d
-          · rw [List.mem_singleton.mp hz1]
-            exact hxys_d rs))
+      (seq_depth_32 (hxs_d r₁) (hxxs_d r₁) (hys_d r₂) hx_d (hxys_d rs))
       (seq_depth_22 (hxxs_d r₁) (hys_d r₂) hx_d (hxys_d rs))
       B h8 hbgx0 (by
         dsimp only [AC0ModPCircuit.size.listSumSize, gx, gy, gm0, rs]
@@ -1166,19 +1138,7 @@ private def modPAppendMergeFalseBranch {p n : Nat} {hp : 0 < p} {cnf : CNF n} {d
         exact List.mem_cons_self ..)
       (fun _ hy => hy)
       (seq_depth_23 (hxxs_d r₁) (hys_d r₂) (hxys_d rs) hx_d (hxxys_d rs))
-      (seq_depth_le_of_all
-        (fun z hz => by
-          rcases List.mem_cons.mp hz with rfl | hz1
-          · exact hxys_d rs
-          · rcases List.mem_cons.mp hz1 with rfl | hz2
-            · exact hxxs_d r₁
-            · rw [List.mem_singleton.mp hz2]
-              exact hys_d r₂)
-        (fun z hz => by
-          rcases List.mem_cons.mp hz with rfl | hz1
-          · exact hx_d
-          · rw [List.mem_singleton.mp hz1]
-            exact hxxys_d rs))
+      (seq_depth_32 (hxys_d rs) (hxxs_d r₁) (hys_d r₂) hx_d (hxxys_d rs))
       (seq_depth_22 (hxxs_d r₁) (hys_d r₂) hx_d (hxxys_d rs))
       B h8 hbgm0 (by
         dsimp only [AC0ModPCircuit.size.listSumSize, gx, gy, gtot, rs]
@@ -1430,18 +1390,7 @@ def modPAppendMergeTrace {p n : Nat} (hp : 0 < p) (cnf : CNF n) (d : Nat) :
             rw [List.mem_map]
             exact ⟨rp.2, List.mem_finRange _, rfl⟩) }
       exact ⟨T, by
-        have hlen_ap : allPairs.length = p * p := by
-          have hgen : ∀ l : List (Fin p),
-              (l.flatMap fun r₁ => (List.finRange p).map fun r₂ => (r₁, r₂)).length =
-                l.length * p := by
-            intro l
-            induction l with
-            | nil => simp
-            | cons a as ih =>
-                rw [List.flatMap_cons, List.length_append, List.length_map, List.length_finRange,
-                  ih, List.length_cons, Nat.add_mul, Nat.one_mul, Nat.add_comm]
-          dsimp only [allPairs]
-          rw [hgen (List.finRange p), List.length_finRange]
+        have hlen_ap : allPairs.length = p * p := modPAllPairs_length p
         have he : (AC0ModPTraceState.empty hp cnf d).sumSize = 0 := rfl
         have hsum0 : AC0ModPCircuit.size.listSumSize ([] : List (AC0ModPFormula p n)) = 0 := rfl
         change stF.sumSize ≤ 160 * p * p * (0 + 1) * (0 + AC0ModPCircuit.size.listSumSize ys + 8)
@@ -1492,18 +1441,7 @@ def modPAppendMergeTrace {p n : Nat} (hp : 0 < p) (cnf : CNF n) (d : Nat) :
             rw [List.mem_map]
             exact ⟨rp.2, List.mem_finRange _, rfl⟩) }
       exact ⟨T, by
-        have hlen_ap : allPairs.length = p * p := by
-          have hgen : ∀ l : List (Fin p),
-              (l.flatMap fun r₁ => (List.finRange p).map fun r₂ => (r₁, r₂)).length =
-                l.length * p := by
-            intro l
-            induction l with
-            | nil => simp
-            | cons a as ih =>
-                rw [List.flatMap_cons, List.length_append, List.length_map, List.length_finRange,
-                  ih, List.length_cons, Nat.add_mul, Nat.one_mul, Nat.add_comm]
-          dsimp only [allPairs]
-          rw [hgen (List.finRange p), List.length_finRange]
+        have hlen_ap : allPairs.length = p * p := modPAllPairs_length p
         have hB_sub : AC0ModPCircuit.size.listSumSize xs' +
             AC0ModPCircuit.size.listSumSize ys + 8 ≤ B := by
           dsimp only [B, AC0ModPCircuit.size.listSumSize]
@@ -1631,6 +1569,375 @@ theorem listMaxDepth_flatten_cons {p n : Nat} (xs : List (AC0ModPFormula p n))
           (AC0ModPCircuit.depth.listMaxDepth xss.flatten) :=
   listMaxDepth_append xs xss.flatten
 
+private def modPStructCut {p n : Nat} {hp : 0 < p} {cnf : CNF n}
+    {d₁ d₂ d_out : Nat} {S₁ S₂ : AC0ModPSequent p n}
+    (D₁ : AC0ModPFregeDerivation p hp cnf d₁ S₁)
+    (D₂ : AC0ModPFregeDerivation p hp cnf d₂ S₂)
+    (Γ Δ : List (AC0ModPFormula p n)) (φ : AC0ModPFormula p n)
+    (hL1 : ∀ f ∈ S₁.lhs, f ∈ Γ) (hR1 : ∀ f ∈ S₁.rhs, f ∈ φ :: Δ)
+    (hL2 : ∀ f ∈ S₂.lhs, f ∈ φ :: Γ) (hR2 : ∀ f ∈ S₂.rhs, f ∈ Δ)
+    (hd1 : d₁ ≤ d_out) (hd2 : d₂ ≤ d_out)
+    (hΓ : ∀ z ∈ Γ, z.depth ≤ d_out) (hΔ : ∀ z ∈ Δ, z.depth ≤ d_out)
+    (hφ : φ.depth ≤ d_out) :
+    { D : AC0ModPFregeDerivation p hp cnf d_out ⟨Γ, Δ⟩ //
+      D.symbolSize ≤ D₁.symbolSize + D₂.symbolSize +
+        3 * AC0ModPCircuit.size.listSumSize Γ +
+        3 * AC0ModPCircuit.size.listSumSize Δ + 2 * φ.size + 3 } := by
+  have hd_s1 : max d₁ (AC0ModPSequent.mk Γ (φ :: Δ)).depth ≤ d_out :=
+    Nat.max_le.mpr ⟨hd1, seq_depth_le_of_all hΓ (fun z hz => by
+      rcases List.mem_cons.mp hz with rfl | hz1
+      · exact hφ
+      · exact hΔ z hz1)⟩
+  have hd_s2 : max d₂ (AC0ModPSequent.mk (φ :: Γ) Δ).depth ≤ d_out :=
+    Nat.max_le.mpr ⟨hd2, seq_depth_le_of_all (fun z hz => by
+      rcases List.mem_cons.mp hz with rfl | hz1
+      · exact hφ
+      · exact hΓ z hz1) hΔ⟩
+  have hd_out : max (max d_out d_out) (AC0ModPSequent.mk Γ Δ).depth ≤ d_out :=
+    Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨Nat.le_refl _, Nat.le_refl _⟩,
+      seq_depth_le_of_all hΓ hΔ⟩
+  let D₁' := (D₁.structDeriv Γ (φ :: Δ) hL1 hR1).weakenDepth hd_s1
+  let D₂' := (D₂.structDeriv (φ :: Γ) Δ hL2 hR2).weakenDepth hd_s2
+  let D_cut := (D₁'.cutDeriv D₂').weakenDepth hd_out
+  refine ⟨D_cut, ?_⟩
+  have hw_cut := AC0ModPFregeDerivation.weakenDepth_symbolSize (D₁'.cutDeriv D₂') hd_out
+  have hcut_sz := D₁'.cutDeriv_symbolSize D₂'
+  have hw1 := AC0ModPFregeDerivation.weakenDepth_symbolSize
+    (D₁.structDeriv Γ (φ :: Δ) hL1 hR1) hd_s1
+  have hst1 := D₁.structDeriv_symbolSize Γ (φ :: Δ) hL1 hR1
+  have hw2 := AC0ModPFregeDerivation.weakenDepth_symbolSize
+    (D₂.structDeriv (φ :: Γ) Δ hL2 hR2) hd_s2
+  have hst2 := D₂.structDeriv_symbolSize (φ :: Γ) Δ hL2 hR2
+  have h1 : D_cut.symbolSize ≤
+      D₁'.symbolSize + D₂'.symbolSize + (AC0ModPSequent.mk Γ Δ).size :=
+    Nat.le_trans (Nat.le_of_eq hw_cut) hcut_sz
+  dsimp only [D₁', D₂'] at h1
+  rw [hw1, hst1, hw2, hst2] at h1
+  dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize] at h1
+  omega
+
+private theorem modPSumList_cut_arith {dcut drec dmrg sΓ sgt sgr Stot : Nat}
+    (hc : dcut ≤ drec + dmrg + 3 * sΓ + 3 * sgt + 2 * sgr + 3)
+    (hΓ : sΓ ≤ Stot) (hgt : sgt ≤ Stot) (hgr : sgr ≤ Stot) (h8 : 8 ≤ Stot) :
+    dcut ≤ drec + dmrg + 12 * Stot := by
+  omega
+
+private theorem modPRep_step_arith {drec dfin k xs : Nat} (hx : 1 ≤ xs)
+    (hrec : drec ≤ (k + 1) * (20 * k + 10) * (xs + 4))
+    (hfin : dfin ≤ drec + 15 * ((k + 1) * (xs + 4)) + 20) :
+    dfin ≤ (k + 1 + 1) * (20 * (k + 1) + 10) * (xs + 4) := by
+  have ha : (k + 1 + 1) * (20 * (k + 1) + 10) =
+      (k + 1) * (20 * k + 10) + (40 * k + 50) := by
+    simp only [Nat.mul_add, Nat.add_mul]
+    omega
+  have h5 : 5 ≤ (k + 1) * (xs + 4) := by
+    have h1 : 1 * 5 ≤ (k + 1) * (xs + 4) := Nat.mul_le_mul (Nat.succ_pos k) (by omega)
+    omega
+  have h20 : 15 * ((k + 1) * (xs + 4)) + 20 ≤ 20 * (k + 1) * (xs + 4) := by
+    have hb : 20 * (k + 1) * (xs + 4) = 15 * ((k + 1) * (xs + 4)) + 5 * ((k + 1) * (xs + 4)) := by
+      have hc : 20 * (k + 1) * (xs + 4) = 20 * ((k + 1) * (xs + 4)) := by ac_rfl
+      rw [hc, show (20 : Nat) = 15 + 5 from rfl, Nat.add_mul]
+    omega
+  have hstep_m : 20 * (k + 1) * (xs + 4) ≤ (40 * k + 50) * (xs + 4) :=
+    Nat.mul_le_mul_right (xs + 4) (by omega)
+  have hrec_le : (k + 1) * (20 * k + 10) * (xs + 4) + 20 * (k + 1) * (xs + 4) ≤
+      (k + 1 + 1) * (20 * (k + 1) + 10) * (xs + 4) := by
+    calc (k + 1) * (20 * k + 10) * (xs + 4) + 20 * (k + 1) * (xs + 4)
+        ≤ (k + 1) * (20 * k + 10) * (xs + 4) + (40 * k + 50) * (xs + 4) :=
+          Nat.add_le_add_left hstep_m _
+      _ = ((k + 1) * (20 * k + 10) + (40 * k + 50)) * (xs + 4) := (Nat.add_mul _ _ _).symm
+      _ = (k + 1 + 1) * (20 * (k + 1) + 10) * (xs + 4) := congrArg (· * (xs + 4)) ha.symm
+  omega
+
+private theorem modPRep_false_fin_arith {dfin drec k xs : Nat} (hx : 1 ≤ xs)
+    (hcut : dfin ≤ drec + (1 + k * xs + 0 + (xs + (1 + (xs + k * xs) + 0)) + 1 + 1) +
+      3 * 0 + 3 * (xs + (1 + (k + 1) * xs + 0) + 0) + 2 * (1 + k * xs) + 3) :
+    dfin ≤ drec + 15 * ((k + 1) * (xs + 4)) + 20 := by
+  have hk_x : k * xs ≤ (k + 1) * (xs + 4) := by
+    have h1 : k * xs ≤ (k + 1) * xs := Nat.mul_le_mul_right xs (Nat.le_succ k)
+    have h2 : (k + 1) * xs ≤ (k + 1) * (xs + 4) := Nat.mul_le_mul_left (k + 1) (by omega)
+    omega
+  have hk1_x : (k + 1) * xs ≤ (k + 1) * (xs + 4) := Nat.mul_le_mul_left (k + 1) (by omega)
+  have hx_bound : xs ≤ (k + 1) * (xs + 4) := by
+    have h1 : xs ≤ (k + 1) * xs := Nat.le_mul_of_pos_left xs (Nat.succ_pos k)
+    omega
+  omega
+
+private theorem modPRepPZero_arith {p xs dcut df dt : Nat} (hp : 0 < p)
+    (hdf : df ≤ (p + 1) * (20 * p + 10) * (xs + 4))
+    (hdt : dt ≤ (p + 1) * (20 * p + 10) * (xs + 4))
+    (hcut : dcut ≤ df + dt + (0 + (1 + p * xs + 0) + 1)) :
+    dcut ≤ 60 * (p + 1) * (p + 1) * (xs + 4) := by
+  have hsq : (p + 1) * (20 * p + 10) ≤ 20 * (p + 1) * (p + 1) := by
+    have h1 : 20 * p + 10 ≤ 20 * (p + 1) := by omega
+    have hm := Nat.mul_le_mul_left (p + 1) h1
+    have ha : (p + 1) * (20 * (p + 1)) = 20 * (p + 1) * (p + 1) := by ac_rfl
+    omega
+  have hmul_b : (p + 1) * (20 * p + 10) * (xs + 4) ≤ 20 * (p + 1) * (p + 1) * (xs + 4) :=
+    Nat.mul_le_mul_right (xs + 4) hsq
+  have hpx : p * xs ≤ (p + 1) * (xs + 4) := Nat.mul_le_mul (Nat.le_succ p) (by omega)
+  have hm2 : 2 ≤ (p + 1) * (xs + 4) := by
+    have h1 : 2 * 1 ≤ (p + 1) * (xs + 4) := Nat.mul_le_mul (Nat.succ_le_succ hp) (by omega)
+    omega
+  have h2a : 2 * (p + 1) * (xs + 4) = 2 * ((p + 1) * (xs + 4)) := by ac_rfl
+  have h2_b : 2 * (p + 1) * (xs + 4) ≤ 20 * (p + 1) * (p + 1) * (xs + 4) := by
+    have hm := Nat.mul_le_mul_right ((p + 1) * (xs + 4)) (show 2 ≤ 20 * (p + 1) by omega)
+    calc 2 * (p + 1) * (xs + 4) = 2 * ((p + 1) * (xs + 4)) := by ac_rfl
+      _ ≤ 20 * (p + 1) * ((p + 1) * (xs + 4)) := hm
+      _ = 20 * (p + 1) * (p + 1) * (xs + 4) := by ac_rfl
+  have h60 : 20 * (p + 1) * (p + 1) * (xs + 4) +
+      20 * (p + 1) * (p + 1) * (xs + 4) +
+      20 * (p + 1) * (p + 1) * (xs + 4) =
+      60 * (p + 1) * (p + 1) * (xs + 4) := by
+    let U := (p + 1) * (p + 1) * (xs + 4)
+    have ha : 20 * (p + 1) * (p + 1) * (xs + 4) = 20 * U := by dsimp only [U]; ac_rfl
+    have hb : 60 * (p + 1) * (p + 1) * (xs + 4) = 60 * U := by dsimp only [U]; ac_rfl
+    rw [ha, hb]
+    omega
+  omega
+
+private theorem modPCancelGroup_flatMap_len {p n : Nat} (l : List (AC0ModPFormula p n)) :
+    (l.flatMap (List.replicate p)).length = p * l.length := by
+  induction l with
+  | nil => rfl
+  | cons _ _ ih =>
+      rw [List.flatMap_cons, List.length_append, List.length_replicate, ih,
+        List.length_cons, Nat.mul_add, Nat.mul_one, Nat.add_comm]
+
+private theorem modPCancelGroup_flatMap_size {p n : Nat} (l : List (AC0ModPFormula p n)) :
+    AC0ModPCircuit.size.listSumSize (l.flatMap (List.replicate p)) =
+      p * AC0ModPCircuit.size.listSumSize l := by
+  induction l with
+  | nil =>
+      rw [List.flatMap_nil]
+      dsimp only [AC0ModPCircuit.size.listSumSize]
+      rw [Nat.mul_zero]
+  | cons z zs ih =>
+      rw [List.flatMap_cons, listSumSize_append, listSumSize_replicate p z, ih]
+      dsimp only [AC0ModPCircuit.size.listSumSize]
+      rw [Nat.mul_add]
+
+private theorem modPCancelGroup_step_arith {p L B rlen Lm Lr Bm Br dhd drec dfin : Nat}
+    (hp : 0 < p) (h1L : 1 ≤ L)
+    (hLm : Lm ≤ L) (hLr : Lr ≤ L) (hBm : Bm ≤ 2 * B) (hBr : Br ≤ B)
+    (hd : dhd ≤ 1200 * p * p * p * Lm * Lm * Bm)
+    (hr : drec ≤ 2600 * p * p * p * (rlen + 1) * Lr * Lr * Br)
+    (hstep : dfin ≤ dhd + drec + 12 * B) :
+    dfin ≤ 2600 * p * p * p * (rlen + 1 + 1) * L * L * B := by
+  have hD_hd' : dhd ≤ 2400 * p * p * p * L * L * B := by
+    have hm := Nat.mul_le_mul (Nat.mul_le_mul_left (1200 * p * p * p)
+      (Nat.mul_le_mul hLm hLm)) hBm
+    calc dhd ≤ 1200 * p * p * p * Lm * Lm * Bm := hd
+      _ = 1200 * p * p * p * (Lm * Lm) * Bm := by ac_rfl
+      _ ≤ 1200 * p * p * p * (L * L) * (2 * B) := hm
+      _ = (1200 * 2) * p * p * p * L * L * B := by ac_rfl
+      _ = 2400 * p * p * p * L * L * B := rfl
+  have hD_rec' : drec ≤ 2600 * p * p * p * (rlen + 1) * L * L * B := by
+    have hm := Nat.mul_le_mul (Nat.mul_le_mul_left (2600 * p * p * p * (rlen + 1))
+      (Nat.mul_le_mul hLr hLr)) hBr
+    calc drec ≤ 2600 * p * p * p * (rlen + 1) * Lr * Lr * Br := hr
+      _ = 2600 * p * p * p * (rlen + 1) * (Lr * Lr) * Br := by ac_rfl
+      _ ≤ 2600 * p * p * p * (rlen + 1) * (L * L) * B := hm
+      _ = 2600 * p * p * p * (rlen + 1) * L * L * B := by ac_rfl
+  have hover : 12 * B ≤ 200 * p * p * p * L * L * B := by
+    have h1P : 1 ≤ p * p * p := Nat.mul_pos (Nat.mul_pos hp hp) hp
+    have hge : 1 ≤ p * p * p * L * L := Nat.mul_pos (Nat.mul_pos h1P h1L) h1L
+    have hm := Nat.mul_le_mul_right B (show 12 ≤ 200 * (p * p * p * L * L) by omega)
+    calc 12 * B ≤ 200 * (p * p * p * L * L) * B := hm
+      _ = 200 * p * p * p * L * L * B := by ac_rfl
+  have hadd : 2400 * p * p * p * L * L * B + 2600 * p * p * p * (rlen + 1) * L * L * B +
+      200 * p * p * p * L * L * B = 2600 * p * p * p * (rlen + 1 + 1) * L * L * B := by
+    let U := p * p * p * L * L * B
+    have ha : 2400 * p * p * p * L * L * B + 200 * p * p * p * L * L * B = 2600 * U := by
+      have h1 : 2400 * p * p * p * L * L * B = 2400 * U := by dsimp only [U]; ac_rfl
+      have h2 : 200 * p * p * p * L * L * B = 200 * U := by dsimp only [U]; ac_rfl
+      rw [h1, h2]; omega
+    have hb : 2600 * p * p * p * (rlen + 1) * L * L * B = (rlen + 1) * (2600 * U) := by
+      dsimp only [U]; ac_rfl
+    have hc : 2600 * p * p * p * (rlen + 1 + 1) * L * L * B = (rlen + 1 + 1) * (2600 * U) := by
+      dsimp only [U]; ac_rfl
+    rw [Nat.add_right_comm (2400 * p * p * p * L * L * B), ha, hb, hc,
+      Nat.succ_mul (rlen + 1), Nat.add_comm ((rlen + 1) * _)]
+  omega
+
+private theorem modPDupP_arith {p B dcut drep dmrg0 gin gout g0 : Nat} (hp : 0 < p)
+    (h12 : 12 ≤ B) (hgin : gin ≤ B) (hgout : gout ≤ B) (hg0 : g0 ≤ B)
+    (hrep : drep ≤ 60 * (p + 1) * (p + 1) * B)
+    (hmrg : dmrg0 ≤ 160 * p * p * (p + 1) * B + 2 * B + 16)
+    (hcut : dcut ≤ drep + dmrg0 + 3 * (gin + 0) + 3 * (gout + 0) + 2 * g0 + 3) :
+    dcut ≤ 200 * p * p * (p + 1) * (p + 1) * B := by
+  have hfin_raw : dcut ≤
+      60 * (p + 1) * (p + 1) * B + 160 * p * p * (p + 1) * B + 12 * B := by
+    omega
+  have hp1 : 1 ≤ p := hp
+  have h2_p1 : 2 ≤ p + 1 := by omega
+  have hm1 : 60 * (p + 1) * (p + 1) ≤ 60 * p * p * (p + 1) * (p + 1) := by
+    have hp2 : 1 ≤ p * p := Nat.mul_pos hp1 hp1
+    have hmul := Nat.mul_le_mul_right ((p + 1) * (p + 1)) (Nat.mul_le_mul_left 60 hp2)
+    calc 60 * (p + 1) * (p + 1) = 60 * 1 * ((p + 1) * (p + 1)) := by ac_rfl
+      _ ≤ 60 * (p * p) * ((p + 1) * (p + 1)) := hmul
+      _ = 60 * p * p * (p + 1) * (p + 1) := by ac_rfl
+  have hm2 : 160 * p * p * (p + 1) ≤ 80 * p * p * (p + 1) * (p + 1) := by
+    have hmul := Nat.mul_le_mul_left (80 * p * p * (p + 1)) h2_p1
+    calc 160 * p * p * (p + 1) = (80 * 2) * p * p * (p + 1) := rfl
+      _ = 80 * p * p * (p + 1) * 2 := by ac_rfl
+      _ ≤ 80 * p * p * (p + 1) * (p + 1) := hmul
+  have hm3 : 12 ≤ 60 * p * p * (p + 1) * (p + 1) := by
+    have hp2_ge : 1 ≤ p * p * (p + 1) * (p + 1) := by
+      have hp2 : 1 ≤ p * p := Nat.mul_pos hp1 hp1
+      have hp1_sq : 1 ≤ (p + 1) * (p + 1) := Nat.mul_pos (Nat.succ_pos p) (Nat.succ_pos p)
+      have hassoc : p * p * (p + 1) * (p + 1) = (p * p) * ((p + 1) * (p + 1)) := by ac_rfl
+      rw [hassoc]
+      exact Nat.mul_pos hp2 hp1_sq
+    have hm := Nat.mul_le_mul_left 60 hp2_ge
+    calc 12 ≤ 60 * 1 := by omega
+      _ ≤ 60 * (p * p * (p + 1) * (p + 1)) := hm
+      _ = 60 * p * p * (p + 1) * (p + 1) := by ac_rfl
+  have hm1_b := Nat.mul_le_mul_right B hm1
+  have hm2_b := Nat.mul_le_mul_right B hm2
+  have hm3_b := Nat.mul_le_mul_right B hm3
+  have h200 : 60 * p * p * (p + 1) * (p + 1) * B +
+      80 * p * p * (p + 1) * (p + 1) * B +
+      60 * p * p * (p + 1) * (p + 1) * B =
+      200 * p * p * (p + 1) * (p + 1) * B := by
+    let U := p * p * (p + 1) * (p + 1) * B
+    have ha : 60 * p * p * (p + 1) * (p + 1) * B = 60 * U := by dsimp only [U]; ac_rfl
+    have hb : 80 * p * p * (p + 1) * (p + 1) * B = 80 * U := by dsimp only [U]; ac_rfl
+    have hc : 200 * p * p * (p + 1) * (p + 1) * B = 200 * U := by dsimp only [U]; ac_rfl
+    rw [ha, hb, hc]; omega
+  omega
+
+private theorem modPCancelRep_raw_arith
+    {dfin dstep1 dperm drep dcanc gin gmid g0 gout B : Nat}
+    (h12 : 12 ≤ B) (hgin : gin ≤ B) (hgmid : gmid ≤ B) (hg0 : g0 ≤ B) (hgout : gout ≤ B)
+    (hs1 : dstep1 ≤ drep + dcanc + 3 * (gmid + 0) + 3 * (gout + 0) + 2 * g0 + 3)
+    (hfin : dfin ≤ dperm + dstep1 + 3 * (gin + 0) + 3 * (gout + 0) + 2 * gmid + 3) :
+    dfin ≤ dperm + drep + dcanc + 20 * B := by
+  omega
+
+private theorem modPCancelRep_arith {p L B dfin dperm drep dcanc : Nat}
+    (hp : 0 < p) (h2L : 2 ≤ L) (hp1L : p + 1 ≤ L)
+    (hperm : dperm ≤ 900 * p * L * L * B + 2 * B)
+    (hcanc : dcanc ≤ 320 * p * p * p * L * B)
+    (hrep : drep ≤ 60 * (p + 1) * (p + 1) * B)
+    (hraw : dfin ≤ dperm + drep + dcanc + 20 * B) :
+    dfin ≤ 1200 * p * p * p * L * L * B := by
+  have hp2 : 1 ≤ p * p := Nat.mul_pos hp hp
+  have hm_perm : 900 * p * L * L * B ≤ 900 * p * p * p * L * L * B := by
+    have hm := Nat.mul_le_mul_left (900 * p) hp2
+    have hm2 := Nat.mul_le_mul_right (L * L * B) hm
+    calc 900 * p * L * L * B = (900 * p * 1) * (L * L * B) := by ac_rfl
+      _ ≤ 900 * p * (p * p) * (L * L * B) := hm2
+      _ = 900 * p * p * p * L * L * B := by ac_rfl
+  have hm_rep : 60 * (p + 1) * (p + 1) * B ≤ 60 * p * p * p * L * L * B := by
+    have hsq : (p + 1) * (p + 1) ≤ L * L := Nat.mul_le_mul hp1L hp1L
+    have hmul := Nat.mul_le_mul (Nat.mul_le_mul_left 60 (Nat.mul_pos hp2 hp)) hsq
+    have hm2 := Nat.mul_le_mul_right B hmul
+    calc 60 * (p + 1) * (p + 1) * B = (60 * 1 * ((p + 1) * (p + 1))) * B := by ac_rfl
+      _ ≤ (60 * (p * p * p) * (L * L)) * B := hm2
+      _ = 60 * p * p * p * L * L * B := by ac_rfl
+  have hm_canc : 320 * p * p * p * L * B ≤ 160 * p * p * p * L * L * B := by
+    have hm := Nat.mul_le_mul_left (160 * p * p * p * L) h2L
+    have hm2 := Nat.mul_le_mul_right B hm
+    calc 320 * p * p * p * L * B = (160 * p * p * p * L * 2) * B := by ac_rfl
+      _ ≤ (160 * p * p * p * L * L) * B := hm2
+      _ = 160 * p * p * p * L * L * B := by ac_rfl
+  have hm_22 : 22 * B ≤ 80 * p * p * p * L * L * B := by
+    have hge : 1 ≤ p * p * p * L * L :=
+      Nat.mul_pos (Nat.mul_pos (Nat.mul_pos hp2 hp) (by omega)) (by omega)
+    have hm := Nat.mul_le_mul_right B (show 22 ≤ 80 * (p * p * p * L * L) by omega)
+    calc 22 * B ≤ 80 * (p * p * p * L * L) * B := hm
+      _ = 80 * p * p * p * L * L * B := by ac_rfl
+  have h1200 : 900 * p * p * p * L * L * B + 60 * p * p * p * L * L * B +
+      160 * p * p * p * L * L * B + 80 * p * p * p * L * L * B =
+      1200 * p * p * p * L * L * B := by
+    let U := p * p * p * L * L * B
+    have h1 : 900 * p * p * p * L * L * B = 900 * U := by dsimp only [U]; ac_rfl
+    have h2 : 60 * p * p * p * L * L * B = 60 * U := by dsimp only [U]; ac_rfl
+    have h3 : 160 * p * p * p * L * L * B = 160 * U := by dsimp only [U]; ac_rfl
+    have h4 : 80 * p * p * p * L * L * B = 80 * U := by dsimp only [U]; ac_rfl
+    have h5 : 1200 * p * p * p * L * L * B = 1200 * U := by dsimp only [U]; ac_rfl
+    rw [h1, h2, h3, h4, h5]; omega
+  have hraw1 : dfin ≤ 900 * p * L * L * B + 60 * (p + 1) * (p + 1) * B +
+      320 * p * p * p * L * B + 22 * B :=
+    Nat.le_trans hraw (by
+      have := Nat.add_le_add_right
+        (Nat.add_le_add (Nat.add_le_add hperm hrep) hcanc) (20 * B)
+      omega)
+  have hraw2 : 900 * p * L * L * B + 60 * (p + 1) * (p + 1) * B +
+      320 * p * p * p * L * B + 22 * B ≤
+      900 * p * p * p * L * L * B + 60 * p * p * p * L * L * B +
+      160 * p * p * p * L * L * B + 80 * p * p * p * L * L * B :=
+    Nat.add_le_add (Nat.add_le_add (Nat.add_le_add hm_perm hm_rep) hm_canc) hm_22
+  exact Nat.le_trans hraw1 (Nat.le_trans hraw2 (Nat.le_of_eq h1200))
+
+private theorem modPElim_true_arith {dfin dnext dacc rlen Tsum p Q sLHS sRHS : Nat}
+    (hnext : dnext = dacc + (sLHS + sRHS + 1))
+    (hLHS : sLHS ≤ Q) (hRHS : sRHS ≤ (p + 1) * Q) (hQ1 : 1 ≤ Q)
+    (hfin : dfin ≤ dnext + rlen * (Tsum + 30 * (p + 1) * Q)) :
+    dfin ≤ dacc + (rlen + 1) * (Tsum + 30 * (p + 1) * Q) := by
+  have hQ_le : Q ≤ (p + 1) * Q := Nat.le_mul_of_pos_left Q (Nat.succ_pos p)
+  have hQ_pos : 1 ≤ (p + 1) * Q := Nat.le_trans hQ1 hQ_le
+  have h30 : 2 * ((p + 1) * Q) + 1 ≤ 30 * (p + 1) * Q := by
+    have ha : 30 * (p + 1) * Q = 30 * ((p + 1) * Q) := by ac_rfl
+    omega
+  have hD_next_bd : dnext ≤ dacc + (Tsum + 30 * (p + 1) * Q) := by omega
+  rw [Nat.succ_mul rlen]
+  omega
+
+private theorem modPElim_false_arith
+    {p rlen Tsum Q dacc dnext dfin dbot dT du grxs grys grysp sH srhs : Nat}
+    (hQ1 : 1 ≤ Q)
+    (hLHS : grys + sH ≤ Q) (hRHS : srhs ≤ (p + 1) * Q)
+    (hgrxs : grxs ≤ Q) (_hgrys : grys ≤ Q) (hgrysp : grysp ≤ Q)
+    (hDT : dT ≤ Tsum + 2 * Q) (hDu : du ≤ 2 * Q)
+    (hbot : dbot ≤ dT + du + 3 * (grxs + (grys + sH)) + 3 * srhs + 2 * grysp + 3)
+    (hA : dnext ≤ dacc + dbot + (grys + sH + srhs + 1))
+    (hfin : dfin ≤ dnext + rlen * (Tsum + 30 * (p + 1) * Q)) :
+    dfin ≤ dacc + (rlen + 1) * (Tsum + 30 * (p + 1) * Q) := by
+  have h1p : 1 ≤ p + 1 := Nat.succ_pos p
+  have h20Q : 20 * Q ≤ 20 * (p + 1) * Q := by
+    have hm := Nat.mul_le_mul_right Q (Nat.mul_le_mul_left 20 h1p)
+    calc 20 * Q = 20 * 1 * Q := by ac_rfl
+      _ ≤ 20 * (p + 1) * Q := hm
+  have h30eq : 30 * (p + 1) * Q = 20 * (p + 1) * Q + 10 * ((p + 1) * Q) := by
+    have ha : 30 * (p + 1) * Q = 30 * ((p + 1) * Q) := by ac_rfl
+    have hb : 20 * (p + 1) * Q = 20 * ((p + 1) * Q) := by ac_rfl
+    rw [ha, hb, show (30 : Nat) = 20 + 10 from rfl, Nat.add_mul 20 10 ((p + 1) * Q)]
+  have hPQ1 : 1 ≤ (p + 1) * Q := Nat.le_trans hQ1 (Nat.le_mul_of_pos_left Q h1p)
+  have h10j : 4 * ((p + 1) * Q) + 4 ≤ 10 * ((p + 1) * Q) := by omega
+  have hD_next_bd : dnext ≤ dacc + (Tsum + 30 * (p + 1) * Q) := by omega
+  rw [Nat.succ_mul rlen]
+  omega
+
+private theorem modPCancelGroup_nil_arith {p tlen stail d0 : Nat} (hp : 0 < p)
+    (hbd0 : d0 ≤ 2600 * (stail + 12)) :
+    d0 ≤ 2600 * p * p * p * (0 + 1) * (p * 0 + tlen + p + 1) *
+      (p * 0 + tlen + p + 1) * (p * 0 + stail + 12) := by
+  have hP : 1 ≤ p * p * p := Nat.mul_pos (Nat.mul_pos hp hp) hp
+  have hL1 : 1 ≤ p * 0 + tlen + p + 1 := by omega
+  have hPL : 1 ≤ p * p * p * (0 + 1) * (p * 0 + tlen + p + 1) * (p * 0 + tlen + p + 1) :=
+    Nat.mul_pos (Nat.mul_pos (Nat.mul_pos hP (Nat.succ_pos 0)) hL1) hL1
+  have hm := Nat.mul_le_mul_right (2600 * (stail + 12)) hPL
+  rw [Nat.one_mul] at hm
+  have h_rhs : (p * p * p * (0 + 1) * (p * 0 + tlen + p + 1) * (p * 0 + tlen + p + 1)) *
+      (2600 * (stail + 12)) =
+      2600 * p * p * p * (0 + 1) * (p * 0 + tlen + p + 1) *
+        (p * 0 + tlen + p + 1) * (p * 0 + stail + 12) := by ac_rfl
+  rw [h_rhs] at hm
+  exact Nat.le_trans hbd0 hm
+
+private theorem modPCancelGroup_flatMap_depth {p n : Nat} (l : List (AC0ModPFormula p n)) :
+    AC0ModPCircuit.depth.listMaxDepth (l.flatMap (List.replicate p)) ≤
+      AC0ModPCircuit.depth.listMaxDepth l := by
+  induction l with
+  | nil => exact Nat.le_refl 0
+  | cons z _ ih =>
+      rw [List.flatMap_cons, listMaxDepth_append]
+      dsimp only [AC0ModPCircuit.depth.listMaxDepth]
+      have hz_d := listMaxDepth_replicate p z
+      omega
+
 private theorem sumList_step_arith {drec dmrg S_tot w_xs w_rest p : Nat}
     (hp : 1 ≤ p) (hw : 1 ≤ w_xs)
     (hrec : drec ≤ 200 * p * p * w_rest * S_tot)
@@ -1733,26 +2040,6 @@ def modPSumListDeriv {p n : Nat} (hp : 0 < p) (cnf : CNF n) :
           have hle := AC0ModPCircuit.listMaxDepth_le (AC0ModPCircuit.depth.listMaxDepth ys) q.2
             fun z' hz' => AC0ModPCircuit.depth_le_listMaxDepth (hsub z' hz')
           omega
-      have hd_grest : g_rest.depth ≤ d_tot := by
-        dsimp only [g_rest, AC0ModPCircuit.depth]
-        exact hd_rec_le
-      have hd_gtot : g_tot.depth ≤ d_tot := Nat.le_refl _
-      have hseq1_d : max (1 + AC0ModPCircuit.depth.listMaxDepth ys)
-          (AC0ModPSequent.mk Γ_tot [g_rest, g_tot]).depth ≤ d_tot := by
-        refine Nat.max_le.mpr ⟨hd_rec_le, seq_depth_le_of_all hd_Γ (fun z hz => by
-          rcases List.mem_cons.mp hz with rfl | hz1
-          · exact hd_grest
-          · rw [List.mem_singleton.mp hz1]
-            exact hd_gtot)⟩
-      have hseq2_d : max (1 + max (AC0ModPCircuit.depth.listMaxDepth xs)
-            (AC0ModPCircuit.depth.listMaxDepth ys))
-          (AC0ModPSequent.mk (g_rest :: Γ_tot) [g_tot]).depth ≤ d_tot := by
-        refine Nat.max_le.mpr ⟨Nat.le_of_eq hd_mrg_eq, seq_depth_le_of_all (fun z hz => by
-          rcases List.mem_cons.mp hz with rfl | hz1
-          · exact hd_grest
-          · exact hd_Γ z hz1) (fun z hz => by
-          rw [List.mem_singleton.mp hz]
-          exact hd_gtot)⟩
       let hL1 : ∀ φ ∈ rest.map (fun q => AC0ModPCircuit.modPGate q.1 q.2), φ ∈ Γ_tot :=
         fun _ hx => List.mem_cons_of_mem _ hx
       let hR1 : ∀ ψ ∈ [g_rest], ψ ∈ [g_rest, g_tot] := fun _ hy => by
@@ -1764,15 +2051,9 @@ def modPSumListDeriv {p n : Nat} (hp : 0 < p) (cnf : CNF n) :
           · exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
           · rw [List.mem_singleton.mp hx1]
             exact List.mem_cons_self ..
-      let hR2 : ∀ ψ ∈ [g_tot], ψ ∈ [g_tot] := fun _ hy => hy
-      let D₁ := (D_rec.structDeriv Γ_tot [g_rest, g_tot] hL1 hR1).weakenDepth hseq1_d
-      let D₂ := (D_merge.structDeriv (g_rest :: Γ_tot) [g_tot] hL2 hR2).weakenDepth hseq2_d
-      have hcut_d : max (max d_tot d_tot) (AC0ModPSequent.mk Γ_tot [g_tot]).depth ≤ d_tot :=
-        Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨Nat.le_refl _, Nat.le_refl _⟩,
-          seq_depth_le_of_all hd_Γ (fun z hz => by
-            rw [List.mem_singleton.mp hz]
-            exact hd_gtot)⟩
-      let D_cut := (D₁.cutDeriv D₂).weakenDepth hcut_d
+      let ⟨D_cut, hD_cut⟩ := modPStructCut D_rec D_merge Γ_tot [g_tot] g_rest
+        hL1 hR1 hL2 (fun _ hy => hy) hd_rec_le (Nat.le_of_eq hd_mrg_eq) hd_Γ
+        (fun z hz => by rw [List.mem_singleton.mp hz]; exact Nat.le_refl _) hd_rec_le
       refine ⟨D_cut, ?_⟩
       let S_tot := AC0ModPCircuit.size.listSumSize (xs ++ ys) + ((r, xs) :: rest).length + 8
       have hw_Γ : AC0ModPCircuit.size.listSumSize Γ_tot ≤ S_tot := by
@@ -1810,19 +2091,10 @@ def modPSumListDeriv {p n : Nat} (hp : 0 < p) (cnf : CNF n) :
           rw [listSumSize_append]
           omega
         exact Nat.le_trans hD_merge (Nat.add_le_add hmul hS2)
-      have hw_cut := AC0ModPFregeDerivation.weakenDepth_symbolSize (D₁.cutDeriv D₂) hcut_d
-      have hcut_sz := D₁.cutDeriv_symbolSize D₂
-      have hw1 := AC0ModPFregeDerivation.weakenDepth_symbolSize
-        (D_rec.structDeriv Γ_tot [g_rest, g_tot] hL1 hR1) hseq1_d
-      have hst1 := D_rec.structDeriv_symbolSize Γ_tot [g_rest, g_tot] hL1 hR1
-      have hw2 := AC0ModPFregeDerivation.weakenDepth_symbolSize
-        (D_merge.structDeriv (g_rest :: Γ_tot) [g_tot] hL2 hR2) hseq2_d
-      have hst2 := D_merge.structDeriv_symbolSize (g_rest :: Γ_tot) [g_tot] hL2 hR2
-      have htot_bd : D_cut.symbolSize ≤ D_rec.symbolSize + D_merge.symbolSize + 12 * S_tot := by
-        dsimp only [D_cut, D₁, D₂] at hw_cut hcut_sz hw1 hw2 ⊢
-        dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize]
-          at hcut_sz hst1 hst2
-        omega
+      have hw_gtot_l : AC0ModPCircuit.size.listSumSize [g_tot] ≤ S_tot := by
+        dsimp only [AC0ModPCircuit.size.listSumSize]; omega
+      have htot_bd : D_cut.symbolSize ≤ D_rec.symbolSize + D_merge.symbolSize + 12 * S_tot :=
+        modPSumList_cut_arith hD_cut hw_Γ hw_gtot_l hw_grest (by dsimp only [S_tot]; omega)
       have hw_eq : (xs.length + 1) + (ys.length + rest.length + 1) =
           (xs ++ ys).length + ((r, xs) :: rest).length + 1 := by
         rw [List.length_append, List.length_cons]
@@ -1931,27 +2203,12 @@ private def modPElimResiduesLoop {p n : Nat} (hp : 0 < p) (cnf : CNF n) (d : Nat
         have hw := AC0ModPFregeDerivation.weakenDepth_symbolSize
           (D_acc.structDeriv (grys :: H) rhsRest hL_eq hR_eq0) hd_st
         have hst := D_acc.structDeriv_symbolSize (grys :: H) rhsRest hL_eq hR_eq0
-        have hD_next_bd : D_next.symbolSize ≤
-            D_acc.symbolSize + (T.toTraceState.sumSize + 30 * (p + 1) * Q) := by
-          have hnext : D_next.symbolSize =
-              D_acc.symbolSize + (AC0ModPSequent.mk (grys :: H) rhsRest).size := hw.trans hst
-          dsimp only [AC0ModPSequent.size] at hnext
-          have hQ_le : Q ≤ (p + 1) * Q := Nat.le_mul_of_pos_left Q (Nat.succ_pos p)
-          have hQ_pos : 1 ≤ (p + 1) * Q := by
-            have hQ1 : 1 ≤ Q := by
-              dsimp only [Q]
-              omega
-            exact Nat.le_trans hQ1 hQ_le
-          have h30 : 2 * ((p + 1) * Q) + 1 ≤ 30 * (p + 1) * Q := by
-            have ha : 30 * (p + 1) * Q = 30 * ((p + 1) * Q) := by ac_rfl
-            omega
-          omega
-        change D_fin.symbolSize ≤
-          D_next.symbolSize + rs.length * (T.toTraceState.sumSize + 30 * (p + 1) * Q) at hD_fin
-        change D_fin.symbolSize ≤
-          D_acc.symbolSize + (r' :: rs).length * (T.toTraceState.sumSize + 30 * (p + 1) * Q)
-        rw [List.length_cons, Nat.succ_mul rs.length]
-        omega
+        have hnext : D_next.symbolSize =
+            D_acc.symbolSize + (AC0ModPCircuit.size.listSumSize (grys :: H) +
+              AC0ModPCircuit.size.listSumSize rhsRest + 1) := hw.trans hst
+        have hQ1 : 1 ≤ Q := by dsimp only [Q]; omega
+        rw [List.length_cons]
+        exact modPElim_true_arith hnext hLHS_sz hrs_sz hQ1 hD_fin
       · let ⟨D_T, hD_T⟩ := T.toDeriv r'
         let D_u : AC0ModPFregeDerivation p hp cnf
             (AC0ModPFregeStep.sequent hp (.modPUnique r' r ys)).depth ⟨[gr'ys, grys], []⟩ :=
@@ -1962,50 +2219,19 @@ private def modPElimResiduesLoop {p n : Nat} (hp : 0 < p) (cnf : CNF n) (d : Nat
           have hd1 : (AC0ModPCircuit.modPGate r' ys).depth ≤ d := hd_ys
           have hd2 : (AC0ModPCircuit.modPGate r ys).depth ≤ d := hd_ys
           omega
-        have hd_DT_src : (AC0ModPSequent.mk [gr'xs] [gr'ys]).depth ≤ d :=
-          seq_depth_11 hd_gr'xs hd_gr'ys
-        have hd_DT_src2 : (AC0ModPSequent.mk (gr'xs :: H) [gr'ys]).depth ≤ d :=
-          seq_depth_le_of_all
+        have hd_DT : max d (AC0ModPSequent.mk (gr'xs :: H) [gr'ys]).depth ≤ d :=
+          Nat.max_le.mpr ⟨Nat.le_refl d, seq_depth_le_of_all
             (fun z hz => by
               rcases List.mem_cons.mp hz with rfl | hz1
               · exact hd_gr'xs
               · exact hd_H z hz1)
-            (fun z hz => by
-              rw [List.mem_singleton.mp hz]
-              exact hd_gr'ys)
-        have hd_bot_l : max (max d (AC0ModPSequent.mk (gr'xs :: H) [gr'ys]).depth)
-            (AC0ModPSequent.mk (gr'xs :: grys :: H) (gr'ys :: rhsRest)).depth ≤ d :=
-          Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨Nat.le_refl d, hd_DT_src2⟩,
-            seq_depth_le_of_all
-              (fun z hz => by
-                rcases List.mem_cons.mp hz with rfl | hz1
-                · exact hd_gr'xs
-                · rcases List.mem_cons.mp hz1 with rfl | hz2
-                  · exact hd_grys
-                  · exact hd_H z hz2)
-              (fun z hz => by
-                rcases List.mem_cons.mp hz with rfl | hz1
-                · exact hd_gr'ys
-                · exact hd_rhsRest z hz1)⟩
-        have hd_bot_r : max (AC0ModPFregeStep.sequent hp (.modPUnique r' r ys)).depth
-            (AC0ModPSequent.mk (gr'ys :: gr'xs :: grys :: H) rhsRest).depth ≤ d :=
-          Nat.max_le.mpr ⟨hDu_dep, seq_depth_le_of_all
-            (fun z hz => by
-              rcases List.mem_cons.mp hz with rfl | hz1
-              · exact hd_gr'ys
-              · rcases List.mem_cons.mp hz1 with rfl | hz2
-                · exact hd_gr'xs
-                · rcases List.mem_cons.mp hz2 with rfl | hz3
-                  · exact hd_grys
-                  · exact hd_H z hz3)
-            hd_rhsRest⟩
+            (fun z hz => by rw [List.mem_singleton.mp hz]; exact hd_gr'ys)⟩
         let hL_T : ∀ φ ∈ gr'xs :: H, φ ∈ gr'xs :: grys :: H := fun _ hx => by
           rcases List.mem_cons.mp hx with rfl | hx1
           · exact List.mem_cons_self ..
           · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hx1)
         let hR_T : ∀ ψ ∈ [gr'ys], ψ ∈ gr'ys :: rhsRest := fun _ hy => by
-          rw [List.mem_singleton.mp hy]
-          exact List.mem_cons_self ..
+          rw [List.mem_singleton.mp hy]; exact List.mem_cons_self ..
         let hL_u : ∀ φ ∈ (AC0ModPFregeStep.sequent hp (.modPUnique r' r ys)).lhs,
             φ ∈ gr'ys :: gr'xs :: grys :: H := fun _ hx => by
           rcases List.mem_cons.mp hx with rfl | hx1
@@ -2014,21 +2240,15 @@ private def modPElimResiduesLoop {p n : Nat} (hp : 0 < p) (cnf : CNF n) (d : Nat
             exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))
         let hR_u : ∀ ψ ∈ (AC0ModPFregeStep.sequent hp (.modPUnique r' r ys)).rhs,
             ψ ∈ rhsRest := fun _ hy => by cases hy
-        let D_T' := (D_T.structDeriv (gr'xs :: grys :: H) (gr'ys :: rhsRest) hL_T hR_T).weakenDepth
-          hd_bot_l
-        let D_u' := (D_u.structDeriv (gr'ys :: gr'xs :: grys :: H) rhsRest hL_u hR_u).weakenDepth
-          hd_bot_r
-        have hd_bot_w : max (max d d) (AC0ModPSequent.mk (gr'xs :: grys :: H) rhsRest).depth ≤ d :=
-          Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨Nat.le_refl d, Nat.le_refl d⟩,
-            seq_depth_le_of_all
-              (fun z hz => by
-                rcases List.mem_cons.mp hz with rfl | hz1
-                · exact hd_gr'xs
-                · rcases List.mem_cons.mp hz1 with rfl | hz2
-                  · exact hd_grys
-                  · exact hd_H z hz2)
-              hd_rhsRest⟩
-        let D_bot := (D_T'.cutDeriv D_u').weakenDepth hd_bot_w
+        let ⟨D_bot, hD_bot⟩ := modPStructCut D_T D_u (gr'xs :: grys :: H) rhsRest gr'ys
+          hL_T hR_T hL_u hR_u hd_DT hDu_dep
+          (fun z hz => by
+            rcases List.mem_cons.mp hz with rfl | hz1
+            · exact hd_gr'xs
+            · rcases List.mem_cons.mp hz1 with rfl | hz2
+              · exact hd_grys
+              · exact hd_H z hz2)
+          hd_rhsRest hd_gr'ys
         have hd_fin_w : max (max d d) (AC0ModPSequent.mk (grys :: H) rhsRest).depth ≤ d :=
           Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨Nat.le_refl d, Nat.le_refl d⟩,
             seq_depth_le_of_all
@@ -2039,37 +2259,16 @@ private def modPElimResiduesLoop {p n : Nat} (hp : 0 < p) (cnf : CNF n) (d : Nat
               hd_rhsRest⟩
         let D_next := (D_acc.cutDeriv D_bot).weakenDepth hd_fin_w
         let ⟨D_fin, hD_fin⟩ := modPElimResiduesLoop hp cnf d H xs ys hd_H hd_xs hd_ys r T rs
-          D_next (by
-            dsimp only [List.length_cons] at hrem
-            omega)
+          D_next (by dsimp only [List.length_cons] at hrem; omega)
         refine ⟨D_fin, ?_⟩
-        have _ := hd_DT_src
         have hw_fin := AC0ModPFregeDerivation.weakenDepth_symbolSize (D_acc.cutDeriv D_bot) hd_fin_w
         have hcut_fin := D_acc.cutDeriv_symbolSize D_bot
-        have hw_bot := AC0ModPFregeDerivation.weakenDepth_symbolSize (D_T'.cutDeriv D_u') hd_bot_w
-        have hcut_bot := D_T'.cutDeriv_symbolSize D_u'
-        have hw1 := AC0ModPFregeDerivation.weakenDepth_symbolSize
-          (D_T.structDeriv (gr'xs :: grys :: H) (gr'ys :: rhsRest) hL_T hR_T) hd_bot_l
-        have hst1 := D_T.structDeriv_symbolSize (gr'xs :: grys :: H) (gr'ys :: rhsRest) hL_T hR_T
-        have hw2 := AC0ModPFregeDerivation.weakenDepth_symbolSize
-          (D_u.structDeriv (gr'ys :: gr'xs :: grys :: H) rhsRest hL_u hR_u) hd_bot_r
-        have hst2 := D_u.structDeriv_symbolSize (gr'ys :: gr'xs :: grys :: H) rhsRest hL_u hR_u
-        have hstep_u : D_u.symbolSize =
-            (AC0ModPSequent.mk [gr'ys, grys] []).size + 1 := by
-          calc D_u.symbolSize
-              = (AC0ModPFregeStep.sequent hp (.modPUnique r' r ys)).size + 1 :=
-                AC0ModPFregeDerivation.ofStep_symbolSize hp cnf (.modPUnique r' r ys)
-                  (decide_eq_true heq)
-            _ = (AC0ModPSequent.mk [gr'ys, grys] []).size + 1 := rfl
-        have hgr'xs_sz : gr'xs.size ≤ Q := by
-          dsimp only [gr'xs, AC0ModPCircuit.size, Q]
-          omega
-        have hgr'ys_sz : gr'ys.size ≤ Q := by
-          dsimp only [gr'ys, AC0ModPCircuit.size, Q]
-          omega
-        have hgrys_sz : grys.size ≤ Q := by
-          dsimp only [grys, AC0ModPCircuit.size, Q]
-          omega
+        have hstep_u : D_u.symbolSize = (AC0ModPSequent.mk [gr'ys, grys] []).size + 1 :=
+          AC0ModPFregeDerivation.ofStep_symbolSize hp cnf (.modPUnique r' r ys)
+            (decide_eq_true heq)
+        have hgr'xs_sz : gr'xs.size ≤ Q := by dsimp only [gr'xs, AC0ModPCircuit.size, Q]; omega
+        have hgr'ys_sz : gr'ys.size ≤ Q := by dsimp only [gr'ys, AC0ModPCircuit.size, Q]; omega
+        have hgrys_sz : grys.size ≤ Q := by dsimp only [grys, AC0ModPCircuit.size, Q]; omega
         have hDT_bd : D_T.symbolSize ≤ T.toTraceState.sumSize + 2 * Q := by
           change D_T.symbolSize ≤ T.toTraceState.sumSize +
             (AC0ModPSequent.mk (gr'xs :: H) [gr'ys]).size + 1 at hD_T
@@ -2080,38 +2279,17 @@ private def modPElimResiduesLoop {p n : Nat} (hp : 0 < p) (cnf : CNF n) (d : Nat
           dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize,
             gr'ys, grys, AC0ModPCircuit.size, Q] at hstep_u ⊢
           omega
-        have hD_next_bd : D_next.symbolSize ≤
-            D_acc.symbolSize + (T.toTraceState.sumSize + 30 * (p + 1) * Q) := by
-          have hA : D_next.symbolSize ≤ D_acc.symbolSize + D_bot.symbolSize +
-              (AC0ModPSequent.mk (grys :: H) rhsRest).size :=
-            Nat.le_trans (Nat.le_of_eq hw_fin) hcut_fin
-          have hB : D_bot.symbolSize ≤ D_T'.symbolSize + D_u'.symbolSize +
-              (AC0ModPSequent.mk (gr'xs :: grys :: H) rhsRest).size :=
-            Nat.le_trans (Nat.le_of_eq hw_bot) hcut_bot
-          rw [hw1, hst1, hw2, hst2] at hB
-          dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize] at hA hB
-          have h20Q : 20 * Q ≤ 20 * (p + 1) * Q := by
-            have h1p : 1 ≤ p + 1 := Nat.succ_pos p
-            have hm := Nat.mul_le_mul_right Q (Nat.mul_le_mul_left 20 h1p)
-            calc 20 * Q = 20 * 1 * Q := by ac_rfl
-              _ ≤ 20 * (p + 1) * Q := hm
-          have h30eq : 30 * (p + 1) * Q = 20 * (p + 1) * Q + 10 * ((p + 1) * Q) := by
-            have ha : 30 * (p + 1) * Q = 30 * ((p + 1) * Q) := by ac_rfl
-            have hb : 20 * (p + 1) * Q = 20 * ((p + 1) * Q) := by ac_rfl
-            rw [ha, hb, show (30 : Nat) = 20 + 10 from rfl, Nat.add_mul 20 10 ((p + 1) * Q)]
-          have hQ1 : 1 ≤ Q := by
-            dsimp only [Q]
-            omega
-          have hPQ1 : 1 ≤ (p + 1) * Q :=
-            Nat.le_trans hQ1 (Nat.le_mul_of_pos_left Q (Nat.succ_pos p))
-          have h10j : 4 * ((p + 1) * Q) + 4 ≤ 10 * ((p + 1) * Q) := by omega
-          omega
-        change D_fin.symbolSize ≤
-          D_next.symbolSize + rs.length * (T.toTraceState.sumSize + 30 * (p + 1) * Q) at hD_fin
-        change D_fin.symbolSize ≤
-          D_acc.symbolSize + (r' :: rs).length * (T.toTraceState.sumSize + 30 * (p + 1) * Q)
-        rw [List.length_cons, Nat.succ_mul rs.length]
-        omega
+        have hA : D_next.symbolSize ≤ D_acc.symbolSize + D_bot.symbolSize +
+            (grys.size + AC0ModPCircuit.size.listSumSize H +
+              AC0ModPCircuit.size.listSumSize rhsRest + 1) := by
+          have h0 := Nat.le_trans (Nat.le_of_eq hw_fin) hcut_fin
+          dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize] at h0
+          exact h0
+        dsimp only [AC0ModPCircuit.size.listSumSize] at hD_bot hLHS_sz
+        rw [List.length_cons]
+        have hQ1 : 1 ≤ Q := by dsimp only [Q]; omega
+        exact modPElim_false_arith hQ1 hLHS_sz hrs_sz
+          hgr'xs_sz hgrys_sz hgr'ys_sz hDT_bd hDu_bd hD_bot hA hD_fin
 
 /-- Invert an all-residue `ModPAllResiduesTrace` `H ∪ {.modPGate r' xs} ⊢ [.modPGate r' ys]`
 into a single derivation `[.modPGate r ys] ++ H ⊢ [.modPGate r xs]` via `modPExhaust` and
@@ -2502,20 +2680,11 @@ private def modPReplicateTrueDeriv {p n : Nat} (hp : 0 < p) (cnf : CNF n)
       have hk1_x : (k + 1) * x.size ≤ (k + 1) * (x.size + 4) :=
         Nat.mul_le_mul_left (k + 1) (by omega)
       have hx_pos : 1 ≤ x.size := AC0ModPCircuit.size_pos x
-      have hconst_prod : 15 * ((k + 1) * (x.size + 4)) + 20 ≤ 20 * (k + 1) * (x.size + 4) := by
-        have h5 : 5 ≤ (k + 1) * (x.size + 4) := by
-          have h1 : 1 * 5 ≤ (k + 1) * (x.size + 4) :=
-            Nat.mul_le_mul (Nat.succ_pos k) (by omega)
-          omega
-        have ha : 20 * (k + 1) * (x.size + 4) =
-            15 * ((k + 1) * (x.size + 4)) + 5 * ((k + 1) * (x.size + 4)) := by
-          have hb : 20 * (k + 1) * (x.size + 4) = 20 * ((k + 1) * (x.size + 4)) := by ac_rfl
-          rw [hb, show (20 : Nat) = 15 + 5 from rfl, Nat.add_mul]
-        omega
       have hD_fin_bd : D_fin.symbolSize ≤
           D_rec.symbolSize + 15 * ((k + 1) * (x.size + 4)) + 20 := by
         have hcut_bd : D_fin.symbolSize ≤ D₁.symbolSize + D₂.symbolSize +
-            (AC0ModPSequent.mk [x] [AC0ModPCircuit.modPGate r_next (List.replicate (k + 1) x)]).size :=
+            (AC0ModPSequent.mk [x]
+              [AC0ModPCircuit.modPGate r_next (List.replicate (k + 1) x)]).size :=
           Nat.le_trans (Nat.le_of_eq hw_fin) hcut
         dsimp only [D₁, D₂] at hcut_bd
         rw [hw1, hst1, hw2, hst2, hsubst, hstep] at hcut_bd
@@ -2526,20 +2695,7 @@ private def modPReplicateTrueDeriv {p n : Nat} (hp : 0 < p) (cnf : CNF n)
           have h1 : x.size ≤ (k + 1) * x.size := Nat.le_mul_of_pos_left x.size (Nat.succ_pos k)
           omega
         omega
-      have hrec_le : (k + 1) * (20 * k + 10) * (x.size + 4) + 20 * (k + 1) * (x.size + 4) ≤
-          (k + 1 + 1) * (20 * (k + 1) + 10) * (x.size + 4) := by
-        have ha : (k + 1 + 1) * (20 * (k + 1) + 10) =
-            (k + 1) * (20 * k + 10) + (40 * k + 50) := by
-          simp only [Nat.mul_add, Nat.add_mul]
-          omega
-        have hstep_m : 20 * (k + 1) * (x.size + 4) ≤ (40 * k + 50) * (x.size + 4) :=
-          Nat.mul_le_mul_right (x.size + 4) (by omega)
-        calc (k + 1) * (20 * k + 10) * (x.size + 4) + 20 * (k + 1) * (x.size + 4)
-            ≤ (k + 1) * (20 * k + 10) * (x.size + 4) + (40 * k + 50) * (x.size + 4) :=
-              Nat.add_le_add_left hstep_m _
-          _ = ((k + 1) * (20 * k + 10) + (40 * k + 50)) * (x.size + 4) := (Nat.add_mul _ _ _).symm
-          _ = (k + 1 + 1) * (20 * (k + 1) + 10) * (x.size + 4) := congrArg (· * (x.size + 4)) ha.symm
-      omega
+      exact modPRep_step_arith hx_pos hD_rec hD_fin_bd
 
 private def modPReplicateFalseDeriv {p n : Nat} (hp : 0 < p) (cnf : CNF n)
     (x : AC0ModPFormula p n) :
@@ -2595,104 +2751,44 @@ private def modPReplicateFalseDeriv {p n : Nat} (hp : 0 < p) (cnf : CNF n)
       have hrep_d := listMaxDepth_replicate k x
       let g0 := AC0ModPCircuit.modPGate ⟨0, hp⟩ (List.replicate k x)
       let g1 := AC0ModPCircuit.modPGate ⟨0, hp⟩ (List.replicate (k + 1) x)
-      have hd_cut_l : max (x.depth + 1) (AC0ModPSequent.mk [] [g0, x, g1]).depth ≤
-          x.depth + 1 := by
-        refine Nat.max_le.mpr ⟨Nat.le_refl _, seq_depth_le_of_all (fun _ hx => by cases hx)
-          (fun z hz => by
-            rcases List.mem_cons.mp hz with rfl | hz1
-            · dsimp only [g0, AC0ModPCircuit.depth]
-              omega
-            · rcases List.mem_cons.mp hz1 with rfl | hz2
-              · omega
-              · rw [List.mem_singleton.mp hz2]
-                dsimp only [g1, AC0ModPCircuit.depth]
-                rw [List.replicate_succ]
-                dsimp only [AC0ModPCircuit.depth.listMaxDepth]
-                omega)⟩
       have hd_cut_r : (AC0ModPFregeStep.sequent hp
             (.modPStepFalseIn ⟨0, hp⟩ x (List.replicate k x))).depth ≤ x.depth + 1 := by
         dsimp only [AC0ModPFregeStep.sequent, AC0ModPSequent.depth,
           AC0ModPCircuit.depth.listMaxDepth, AC0ModPCircuit.depth]
         omega
-      let hL1 : ∀ φ ∈ ([] : List (AC0ModPFormula p n)), φ ∈ [] := fun _ hx => hx
+      have hg0_d : g0.depth ≤ x.depth + 1 := by
+        dsimp only [g0, AC0ModPCircuit.depth]
+        omega
+      have hg1_d : g1.depth ≤ x.depth + 1 := by
+        dsimp only [g1, AC0ModPCircuit.depth]
+        rw [List.replicate_succ]
+        dsimp only [AC0ModPCircuit.depth.listMaxDepth]
+        omega
       let hR1 : ∀ ψ ∈ [x, g0], ψ ∈ [g0, x, g1] := fun _ hy => by
         rcases List.mem_cons.mp hy with rfl | hy1
         · exact List.mem_cons_of_mem _ List.mem_cons_self
         · rw [List.mem_singleton.mp hy1]
           exact List.mem_cons_self ..
-      let D₁ := (D_rec.structDeriv [] [g0, x, g1] hL1 hR1).weakenDepth hd_cut_l
-      let D₂ := d_st.weakenDepth hd_cut_r
-      have hd_fin_w : max (max (x.depth + 1) (x.depth + 1))
-          (AC0ModPSequent.mk [] [x, g1]).depth ≤ x.depth + 1 :=
-        Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨Nat.le_refl _, Nat.le_refl _⟩,
-          seq_depth_le_of_all (fun _ hx => by cases hx) (fun z hz => by
-            rcases List.mem_cons.mp hz with rfl | hz1
-            · omega
-            · rw [List.mem_singleton.mp hz1]
-              dsimp only [g1, AC0ModPCircuit.depth]
-              rw [List.replicate_succ]
-              dsimp only [AC0ModPCircuit.depth.listMaxDepth]
-              omega)⟩
-      let D_fin := (D₁.cutDeriv D₂).weakenDepth hd_fin_w
+      let ⟨D_fin, hD_fin⟩ := modPStructCut D_rec d_st [] [x, g1] g0
+        (fun _ hx => hx) hR1 (fun _ hx => hx) (fun _ hy => hy)
+        (Nat.le_refl _) hd_cut_r (fun _ hx => by cases hx)
+        (fun z hz => by
+          rcases List.mem_cons.mp hz with rfl | hz1
+          · exact Nat.le_succ _
+          · rw [List.mem_singleton.mp hz1]; exact hg1_d)
+        hg0_d
       refine ⟨D_fin, ?_⟩
-      have hw_fin := AC0ModPFregeDerivation.weakenDepth_symbolSize (D₁.cutDeriv D₂) hd_fin_w
-      have hcut := D₁.cutDeriv_symbolSize D₂
-      have hw1 := AC0ModPFregeDerivation.weakenDepth_symbolSize
-        (D_rec.structDeriv [] [g0, x, g1] hL1 hR1) hd_cut_l
-      have hst1 := D_rec.structDeriv_symbolSize [] [g0, x, g1] hL1 hR1
-      have hw2 := AC0ModPFregeDerivation.weakenDepth_symbolSize d_st hd_cut_r
       have hstep : d_st.symbolSize =
-          (AC0ModPFregeStep.sequent hp (.modPStepFalseIn ⟨0, hp⟩ x (List.replicate k x))).size + 1 :=
+          (AC0ModPFregeStep.sequent hp
+            (.modPStepFalseIn ⟨0, hp⟩ x (List.replicate k x))).size + 1 :=
         AC0ModPFregeDerivation.ofStep_symbolSize hp cnf
           (.modPStepFalseIn ⟨0, hp⟩ x (List.replicate k x)) rfl
-      have hrk := listSumSize_replicate k x
-      have hrk1 := listSumSize_replicate (k + 1) x
-      have hk_x : k * x.size ≤ (k + 1) * (x.size + 4) := by
-        have h1 : k * x.size ≤ (k + 1) * x.size := Nat.mul_le_mul_right x.size (Nat.le_succ k)
-        have h2 : (k + 1) * x.size ≤ (k + 1) * (x.size + 4) :=
-          Nat.mul_le_mul_left (k + 1) (by omega)
-        omega
-      have hk1_x : (k + 1) * x.size ≤ (k + 1) * (x.size + 4) :=
-        Nat.mul_le_mul_left (k + 1) (by omega)
+      rw [hstep] at hD_fin
+      dsimp only [g0, g1, AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize,
+        AC0ModPCircuit.size, AC0ModPFregeStep.sequent] at hD_fin
+      rw [listSumSize_replicate k x, listSumSize_replicate (k + 1) x] at hD_fin
       have hx_pos : 1 ≤ x.size := AC0ModPCircuit.size_pos x
-      have hconst_prod : 15 * ((k + 1) * (x.size + 4)) + 20 ≤ 20 * (k + 1) * (x.size + 4) := by
-        have h5 : 5 ≤ (k + 1) * (x.size + 4) := by
-          have h1 : 1 * 5 ≤ (k + 1) * (x.size + 4) :=
-            Nat.mul_le_mul (Nat.succ_pos k) (by omega)
-          omega
-        have ha : 20 * (k + 1) * (x.size + 4) =
-            15 * ((k + 1) * (x.size + 4)) + 5 * ((k + 1) * (x.size + 4)) := by
-          have hb : 20 * (k + 1) * (x.size + 4) = 20 * ((k + 1) * (x.size + 4)) := by ac_rfl
-          rw [hb, show (20 : Nat) = 15 + 5 from rfl, Nat.add_mul]
-        omega
-      have hD_fin_bd : D_fin.symbolSize ≤
-          D_rec.symbolSize + 15 * ((k + 1) * (x.size + 4)) + 20 := by
-        have hcut_bd : D_fin.symbolSize ≤ D₁.symbolSize + D₂.symbolSize +
-            (AC0ModPSequent.mk [] [x, g1]).size :=
-          Nat.le_trans (Nat.le_of_eq hw_fin) hcut
-        dsimp only [D₁, D₂] at hcut_bd
-        rw [hw1, hst1, hw2, hstep] at hcut_bd
-        dsimp only [g0, g1, AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize,
-          AC0ModPCircuit.size, AC0ModPFregeStep.sequent] at hcut_bd
-        rw [hrk, hrk1] at hcut_bd
-        have hx_bound : x.size ≤ (k + 1) * (x.size + 4) := by
-          have h1 : x.size ≤ (k + 1) * x.size := Nat.le_mul_of_pos_left x.size (Nat.succ_pos k)
-          omega
-        omega
-      have hrec_le : (k + 1) * (20 * k + 10) * (x.size + 4) + 20 * (k + 1) * (x.size + 4) ≤
-          (k + 1 + 1) * (20 * (k + 1) + 10) * (x.size + 4) := by
-        have ha : (k + 1 + 1) * (20 * (k + 1) + 10) =
-            (k + 1) * (20 * k + 10) + (40 * k + 50) := by
-          simp only [Nat.mul_add, Nat.add_mul]
-          omega
-        have hstep_m : 20 * (k + 1) * (x.size + 4) ≤ (40 * k + 50) * (x.size + 4) :=
-          Nat.mul_le_mul_right (x.size + 4) (by omega)
-        calc (k + 1) * (20 * k + 10) * (x.size + 4) + 20 * (k + 1) * (x.size + 4)
-            ≤ (k + 1) * (20 * k + 10) * (x.size + 4) + (40 * k + 50) * (x.size + 4) :=
-              Nat.add_le_add_left hstep_m _
-          _ = ((k + 1) * (20 * k + 10) + (40 * k + 50)) * (x.size + 4) := (Nat.add_mul _ _ _).symm
-          _ = (k + 1 + 1) * (20 * (k + 1) + 10) * (x.size + 4) := congrArg (· * (x.size + 4)) ha.symm
-      omega
+      exact modPRep_step_arith hx_pos hD_rec (modPRep_false_fin_arith hx_pos hD_fin)
 
 /-- Every `p`-fold repetition `List.replicate p x` automatically has `MOD_{p,0}` residue `0`
 (`[] ⇒ [.modPGate ⟨0, hp⟩ (List.replicate p x)]`). -/
@@ -2725,53 +2821,15 @@ def modPReplicatePZeroDeriv {p n : Nat} (hp : 0 < p) (cnf : CNF n)
     (congrArg (fun q =>
       AC0ModPSequent.mk [x] [AC0ModPCircuit.modPGate q (List.replicate p x)]) hpp) D_t0
   have hrep_sz := listSumSize_replicate p x
-  have hsq : (p + 1) * (20 * p + 10) ≤ 20 * (p + 1) * (p + 1) := by
-    have h1 : 20 * p + 10 ≤ 20 * (p + 1) := by omega
-    have hm := Nat.mul_le_mul_left (p + 1) h1
-    have ha : (p + 1) * (20 * (p + 1)) = 20 * (p + 1) * (p + 1) := by ac_rfl
-    omega
-  have hmul_b : (p + 1) * (20 * p + 10) * (x.size + 4) ≤ 20 * (p + 1) * (p + 1) * (x.size + 4) :=
-    Nat.mul_le_mul_right (x.size + 4) hsq
-  have hseq_b : (AC0ModPSequent.mk []
-      [AC0ModPCircuit.modPGate ⟨0, hp⟩ (List.replicate p x)]).size ≤
-      2 * (p + 1) * (x.size + 4) := by
-    dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize, AC0ModPCircuit.size]
-    rw [hrep_sz]
-    have hpx : p * x.size ≤ (p + 1) * (x.size + 4) :=
-      Nat.mul_le_mul (Nat.le_succ p) (by omega)
-    have hm2 : 2 ≤ (p + 1) * (x.size + 4) := by
-      have h2p : 2 ≤ p + 1 := Nat.succ_le_succ hp
-      have h1x : 1 ≤ x.size + 4 := by omega
-      have hmul := Nat.mul_le_mul h2p h1x
-      omega
-    have h2a : 2 * (p + 1) * (x.size + 4) = 2 * ((p + 1) * (x.size + 4)) := by ac_rfl
-    omega
-  have h2_b : 2 * (p + 1) * (x.size + 4) ≤ 20 * (p + 1) * (p + 1) * (x.size + 4) := by
-    have h2 : 2 ≤ 20 * (p + 1) := by omega
-    have hm := Nat.mul_le_mul_right ((p + 1) * (x.size + 4)) h2
-    calc 2 * (p + 1) * (x.size + 4) = 2 * ((p + 1) * (x.size + 4)) := by ac_rfl
-      _ ≤ 20 * (p + 1) * ((p + 1) * (x.size + 4)) := hm
-      _ = 20 * (p + 1) * (p + 1) * (x.size + 4) := by ac_rfl
   have hcut_bd : D_cut.symbolSize ≤ D_f.symbolSize + D_t0.symbolSize +
-      (AC0ModPSequent.mk [] [AC0ModPCircuit.modPGate ⟨0, hp⟩ (List.replicate p x)]).size := by
+      (0 + (1 + p * x.size + 0) + 1) := by
     have hc := Nat.le_trans (Nat.le_of_eq hw) hcut
     dsimp only [D_t] at hc
     rw [hsub] at hc
+    dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize, AC0ModPCircuit.size] at hc
+    rw [hrep_sz] at hc
     exact hc
-  have h60 : 20 * (p + 1) * (p + 1) * (x.size + 4) +
-      20 * (p + 1) * (p + 1) * (x.size + 4) +
-      20 * (p + 1) * (p + 1) * (x.size + 4) =
-      60 * (p + 1) * (p + 1) * (x.size + 4) := by
-    let U := (p + 1) * (p + 1) * (x.size + 4)
-    have ha : 20 * (p + 1) * (p + 1) * (x.size + 4) = 20 * U := by
-      dsimp only [U]
-      ac_rfl
-    have hb : 60 * (p + 1) * (p + 1) * (x.size + 4) = 60 * U := by
-      dsimp only [U]
-      ac_rfl
-    rw [ha, hb]
-    omega
-  omega
+  exact modPRepPZero_arith hp hD_f hD_t0 hcut_bd
 
 /-- Insert `List.replicate p x` at the head of a `modPGate`:
 `[.modPGate r xs] ⇒ [.modPGate r (List.replicate p x ++ xs)]`. -/
@@ -2792,156 +2850,57 @@ def modP_dup_p_head {p n : Nat} (hp : 0 < p) (cnf : CNF n) (r : Fin p)
     AC0ModPSequent.mk [AC0ModPCircuit.modPGate ⟨0, hp⟩ rep, AC0ModPCircuit.modPGate r xs]
       [AC0ModPCircuit.modPGate q (rep ++ xs)]) (zero_add_fin hp r)) D_mrg0
   have hrep_d : AC0ModPCircuit.depth.listMaxDepth rep ≤ x.depth := listMaxDepth_replicate p x
-  have hd_l : max (x.depth + 1)
-      (AC0ModPSequent.mk [AC0ModPCircuit.modPGate r xs]
-        [AC0ModPCircuit.modPGate ⟨0, hp⟩ rep,
-         AC0ModPCircuit.modPGate r (rep ++ xs)]).depth ≤ d := by
-    refine Nat.max_le.mpr ⟨by
-      dsimp only [d]
-      omega, seq_depth_le_of_all
-      (fun z hz => by
-        rw [List.mem_singleton.mp hz]
-        dsimp only [AC0ModPCircuit.depth, d]
-        omega)
-      (fun z hz => by
-        rcases List.mem_cons.mp hz with rfl | hz1
-        · dsimp only [AC0ModPCircuit.depth, d]
-          omega
-        · rw [List.mem_singleton.mp hz1]
-          dsimp only [AC0ModPCircuit.depth, d]
-          rw [listMaxDepth_append]
-          omega)⟩
+  have hd_gxs : (AC0ModPCircuit.modPGate r xs).depth ≤ d := by
+    dsimp only [AC0ModPCircuit.depth, d]; omega
+  have hd_g0 : (AC0ModPCircuit.modPGate ⟨0, hp⟩ rep).depth ≤ d := by
+    dsimp only [AC0ModPCircuit.depth, d]; omega
+  have hd_gr : (AC0ModPCircuit.modPGate r (rep ++ xs)).depth ≤ d := by
+    dsimp only [AC0ModPCircuit.depth, d]; rw [listMaxDepth_append]; omega
   have hd_r : 1 + max (AC0ModPCircuit.depth.listMaxDepth rep)
       (AC0ModPCircuit.depth.listMaxDepth xs) ≤ d := by
-    dsimp only [d]
-    omega
-  let hL1 : ∀ φ ∈ ([] : List (AC0ModPFormula p n)), φ ∈ [AC0ModPCircuit.modPGate r xs] :=
-    fun _ hx => by cases hx
+    dsimp only [d]; omega
   let hR1 : ∀ ψ ∈ [AC0ModPCircuit.modPGate ⟨0, hp⟩ rep],
       ψ ∈ [AC0ModPCircuit.modPGate ⟨0, hp⟩ rep, AC0ModPCircuit.modPGate r (rep ++ xs)] :=
-    fun _ hy => by
-      rw [List.mem_singleton.mp hy]
-      exact List.mem_cons_self ..
-  let D₁ := (D_rep.structDeriv [AC0ModPCircuit.modPGate r xs]
-    [AC0ModPCircuit.modPGate ⟨0, hp⟩ rep, AC0ModPCircuit.modPGate r (rep ++ xs)]
-    hL1 hR1).weakenDepth hd_l
-  let D₂ := D_mrg.weakenDepth hd_r
-  have hd_fin : max (max d d)
-      (AC0ModPSequent.mk [AC0ModPCircuit.modPGate r xs]
-        [AC0ModPCircuit.modPGate r (rep ++ xs)]).depth ≤ d :=
-    Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨Nat.le_refl _, Nat.le_refl _⟩,
-      seq_depth_le_of_all
-        (fun z hz => by
-          rw [List.mem_singleton.mp hz]
-          dsimp only [AC0ModPCircuit.depth, d]
-          omega)
-        (fun z hz => by
-          rw [List.mem_singleton.mp hz]
-          dsimp only [AC0ModPCircuit.depth, d]
-          rw [listMaxDepth_append]
-          omega)⟩
-  let D_cut := (D₁.cutDeriv D₂).weakenDepth hd_fin
+    fun _ hy => by rw [List.mem_singleton.mp hy]; exact List.mem_cons_self ..
+  let hL2 : ∀ φ ∈ [AC0ModPCircuit.modPGate ⟨0, hp⟩ rep, AC0ModPCircuit.modPGate r xs],
+      φ ∈ [AC0ModPCircuit.modPGate ⟨0, hp⟩ rep, AC0ModPCircuit.modPGate r xs] := fun _ hx => hx
+  let ⟨D_cut, hD_cut⟩ := modPStructCut D_rep D_mrg
+    [AC0ModPCircuit.modPGate r xs] [AC0ModPCircuit.modPGate r (rep ++ xs)]
+    (AC0ModPCircuit.modPGate ⟨0, hp⟩ rep)
+    (fun _ hx => by cases hx) hR1 hL2 (fun _ hy => hy)
+    (by dsimp only [d]; omega) hd_r
+    (fun z hz => by rw [List.mem_singleton.mp hz]; exact hd_gxs)
+    (fun z hz => by rw [List.mem_singleton.mp hz]; exact hd_gr)
+    hd_g0
   refine ⟨D_cut, ?_⟩
-  have hw_fin := AC0ModPFregeDerivation.weakenDepth_symbolSize (D₁.cutDeriv D₂) hd_fin
-  have hcut := D₁.cutDeriv_symbolSize D₂
-  have hw1 := AC0ModPFregeDerivation.weakenDepth_symbolSize
-    (D_rep.structDeriv [AC0ModPCircuit.modPGate r xs]
-      [AC0ModPCircuit.modPGate ⟨0, hp⟩ rep, AC0ModPCircuit.modPGate r (rep ++ xs)] hL1 hR1) hd_l
-  have hst1 := D_rep.structDeriv_symbolSize [AC0ModPCircuit.modPGate r xs]
-    [AC0ModPCircuit.modPGate ⟨0, hp⟩ rep, AC0ModPCircuit.modPGate r (rep ++ xs)] hL1 hR1
-  have hw2 := AC0ModPFregeDerivation.weakenDepth_symbolSize D_mrg hd_r
   have hsub := substDerivSeq_symbolSize
     (congrArg (fun q =>
       AC0ModPSequent.mk [AC0ModPCircuit.modPGate ⟨0, hp⟩ rep, AC0ModPCircuit.modPGate r xs]
         [AC0ModPCircuit.modPGate q (rep ++ xs)]) (zero_add_fin hp r)) D_mrg0
+  dsimp only [D_mrg] at hD_cut
+  rw [hsub] at hD_cut
+  dsimp only [AC0ModPCircuit.size.listSumSize] at hD_cut
   have hrep_sz : AC0ModPCircuit.size.listSumSize rep = p * x.size := listSumSize_replicate p x
   let B := p * x.size + AC0ModPCircuit.size.listSumSize xs + x.size + 12
-  have hx_B : x.size + 4 ≤ B := by
-    dsimp only [B]
-    omega
   have hD_rep' : D_rep.symbolSize ≤ 60 * (p + 1) * (p + 1) * B :=
-    Nat.le_trans hD_rep (Nat.mul_le_mul_left _ hx_B)
+    Nat.le_trans hD_rep (Nat.mul_le_mul_left _ (by dsimp only [B]; omega))
   have hB8 : AC0ModPCircuit.size.listSumSize rep + AC0ModPCircuit.size.listSumSize xs + 8 ≤ B := by
-    dsimp only [B]
-    omega
+    dsimp only [B]; omega
   have hrep_len : rep.length + 1 = p + 1 := by
-    dsimp only [rep]
-    rw [List.length_replicate]
+    dsimp only [rep]; rw [List.length_replicate]
   have hD_mrg' : D_mrg0.symbolSize ≤ 160 * p * p * (p + 1) * B + 2 * B + 16 := by
     rw [hrep_len] at hD_mrg0
     have hm1 := Nat.mul_le_mul_left (160 * p * p * (p + 1)) hB8
     have hm2 := Nat.mul_le_mul_left 2 hB8
     omega
-  have hsq1 : (AC0ModPSequent.mk [AC0ModPCircuit.modPGate r xs]
-      [AC0ModPCircuit.modPGate ⟨0, hp⟩ rep, AC0ModPCircuit.modPGate r (rep ++ xs)]).size ≤
-      4 * B := by
-    dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize, AC0ModPCircuit.size, B]
-    rw [listSumSize_append]
-    omega
-  have hsq2 : (AC0ModPSequent.mk [AC0ModPCircuit.modPGate r xs]
-      [AC0ModPCircuit.modPGate r (rep ++ xs)]).size ≤ 3 * B := by
-    dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize, AC0ModPCircuit.size, B]
-    rw [listSumSize_append]
-    omega
-  have h12B : 16 + 4 * B + 3 * B ≤ 9 * B := by
-    have h12 : 12 ≤ B := by
-      dsimp only [B]
-      omega
-    omega
-  have hfin_raw : D_cut.symbolSize ≤
-      60 * (p + 1) * (p + 1) * B + 160 * p * p * (p + 1) * B + 11 * B := by
-    have hcut_bd : D_cut.symbolSize ≤ D₁.symbolSize + D₂.symbolSize +
-        (AC0ModPSequent.mk [AC0ModPCircuit.modPGate r xs]
-          [AC0ModPCircuit.modPGate r (rep ++ xs)]).size :=
-      Nat.le_trans (Nat.le_of_eq hw_fin) hcut
-    dsimp only [D₁, D₂, D_mrg] at hcut_bd
-    rw [hw1, hst1, hw2, hsub] at hcut_bd
-    omega
-  have hp1 : 1 ≤ p := hp
-  have h2_p1 : 2 ≤ p + 1 := by omega
-  have hm1 : 60 * (p + 1) * (p + 1) ≤ 60 * p * p * (p + 1) * (p + 1) := by
-    have hp2 : 1 ≤ p * p := Nat.mul_pos hp1 hp1
-    have hmul := Nat.mul_le_mul_right ((p + 1) * (p + 1)) (Nat.mul_le_mul_left 60 hp2)
-    calc 60 * (p + 1) * (p + 1) = 60 * 1 * ((p + 1) * (p + 1)) := by ac_rfl
-      _ ≤ 60 * (p * p) * ((p + 1) * (p + 1)) := hmul
-      _ = 60 * p * p * (p + 1) * (p + 1) := by ac_rfl
-  have hm2 : 160 * p * p * (p + 1) ≤ 80 * p * p * (p + 1) * (p + 1) := by
-    have hmul := Nat.mul_le_mul_left (80 * p * p * (p + 1)) h2_p1
-    calc 160 * p * p * (p + 1) = (80 * 2) * p * p * (p + 1) := rfl
-      _ = 80 * p * p * (p + 1) * 2 := by ac_rfl
-      _ ≤ 80 * p * p * (p + 1) * (p + 1) := hmul
-  have hm3 : 11 ≤ 60 * p * p * (p + 1) * (p + 1) := by
-    have hp2_ge : 1 ≤ p * p * (p + 1) * (p + 1) := by
-      have hp2 : 1 ≤ p * p := Nat.mul_pos hp1 hp1
-      have hp1_sq : 1 ≤ (p + 1) * (p + 1) := Nat.mul_pos (Nat.succ_pos p) (Nat.succ_pos p)
-      have hassoc : p * p * (p + 1) * (p + 1) = (p * p) * ((p + 1) * (p + 1)) := by ac_rfl
-      rw [hassoc]
-      exact Nat.mul_pos hp2 hp1_sq
-    have hm := Nat.mul_le_mul_left 60 hp2_ge
-    calc 11 ≤ 60 * 1 := by omega
-      _ ≤ 60 * (p * p * (p + 1) * (p + 1)) := hm
-      _ = 60 * p * p * (p + 1) * (p + 1) := by ac_rfl
-  have hm1_b := Nat.mul_le_mul_right B hm1
-  have hm2_b := Nat.mul_le_mul_right B hm2
-  have hm3_b := Nat.mul_le_mul_right B hm3
-  have h200 : 60 * p * p * (p + 1) * (p + 1) * B +
-      80 * p * p * (p + 1) * (p + 1) * B +
-      60 * p * p * (p + 1) * (p + 1) * B =
-      200 * p * p * (p + 1) * (p + 1) * B := by
-    let U := p * p * (p + 1) * (p + 1) * B
-    have ha : 60 * p * p * (p + 1) * (p + 1) * B = 60 * U := by
-      dsimp only [U]
-      ac_rfl
-    have hb : 80 * p * p * (p + 1) * (p + 1) * B = 80 * U := by
-      dsimp only [U]
-      ac_rfl
-    have hc : 200 * p * p * (p + 1) * (p + 1) * B = 200 * U := by
-      dsimp only [U]
-      ac_rfl
-    rw [ha, hb, hc]
-    omega
-  change D_cut.symbolSize ≤ 200 * p * p * (p + 1) * (p + 1) * B
-  omega
+  have hgin : (AC0ModPCircuit.modPGate r xs).size ≤ B := by
+    dsimp only [AC0ModPCircuit.size, B]; omega
+  have hgout : (AC0ModPCircuit.modPGate r (rep ++ xs)).size ≤ B := by
+    dsimp only [AC0ModPCircuit.size, B]; rw [listSumSize_append]; omega
+  have hg0 : (AC0ModPCircuit.modPGate ⟨0, hp⟩ rep).size ≤ B := by
+    dsimp only [AC0ModPCircuit.size, B]; omega
+  have h12 : 12 ≤ B := by dsimp only [B]; omega
+  exact modPDupP_arith hp h12 hgin hgout hg0 hD_rep' hD_mrg' hD_cut
 
 /-- Cancel `List.replicate p x` from the head of a `modPGate`:
 `[.modPGate r (List.replicate p x ++ xs)] ⇒ [.modPGate r xs]`. -/
@@ -2990,212 +2949,56 @@ def modPCancelReplicatePDeriv {p n : Nat} (hp : 0 < p) (cnf : CNF n) (r : Fin p)
   have hd_g_out : g_out.depth ≤ d := by
     dsimp only [g_out, AC0ModPCircuit.depth, d]
     omega
-  have hd_c1_l : max (x.depth + 1) (AC0ModPSequent.mk [g_mid] [g0rep, g_out]).depth ≤ d :=
-    Nat.max_le.mpr ⟨hd_rep, seq_depth_le_of_all
-      (fun z hz => by
-        rw [List.mem_singleton.mp hz]
-        exact hd_g_mid)
-      (fun z hz => by
-        rcases List.mem_cons.mp hz with rfl | hz1
-        · exact hd_g0rep
-        · rw [List.mem_singleton.mp hz1]
-          exact hd_g_out)⟩
-  have hd_c1_r : max (1 + max (AC0ModPCircuit.depth.listMaxDepth xs)
-        (AC0ModPCircuit.depth.listMaxDepth rep))
-      (AC0ModPSequent.mk [g0rep, g_mid] [g_out]).depth ≤ d :=
-    Nat.max_le.mpr ⟨hd_canc, seq_depth_le_of_all
-      (fun z hz => by
-        rcases List.mem_cons.mp hz with rfl | hz1
-        · exact hd_g0rep
-        · rw [List.mem_singleton.mp hz1]
-          exact hd_g_mid)
-      (fun z hz => by
-        rw [List.mem_singleton.mp hz]
-        exact hd_g_out)⟩
-  let hL_r1 : ∀ φ ∈ ([] : List (AC0ModPFormula p n)), φ ∈ [g_mid] := fun _ hx => by cases hx
   let hR_r1 : ∀ ψ ∈ [g0rep], ψ ∈ [g0rep, g_out] := fun _ hy => by
-    rw [List.mem_singleton.mp hy]
-    exact List.mem_cons_self ..
+    rw [List.mem_singleton.mp hy]; exact List.mem_cons_self ..
   let hL_r2 : ∀ φ ∈ [g_mid, g0rep], φ ∈ [g0rep, g_mid] := fun _ hx => by
     rcases List.mem_cons.mp hx with rfl | hx1
     · exact List.mem_cons_of_mem _ List.mem_cons_self
-    · rw [List.mem_singleton.mp hx1]
-      exact List.mem_cons_self ..
-  let hR_r2 : ∀ ψ ∈ [g_out], ψ ∈ [g_out] := fun _ hy => hy
-  let D_r1 := (D_rep.structDeriv [g_mid] [g0rep, g_out] hL_r1 hR_r1).weakenDepth hd_c1_l
-  let D_r2 := (D_canc.structDeriv [g0rep, g_mid] [g_out] hL_r2 hR_r2).weakenDepth hd_c1_r
-  have hd_step1 : max (max d d) (AC0ModPSequent.mk [g_mid] [g_out]).depth ≤ d :=
-    Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨Nat.le_refl d, Nat.le_refl d⟩,
-      seq_depth_le_of_all
-        (fun z hz => by
-          rw [List.mem_singleton.mp hz]
-          exact hd_g_mid)
-        (fun z hz => by
-          rw [List.mem_singleton.mp hz]
-          exact hd_g_out)⟩
-  let D_step1 := (D_r1.cutDeriv D_r2).weakenDepth hd_step1
-  have hd_c2_l : max (1 + AC0ModPCircuit.depth.listMaxDepth (xs ++ rep))
-      (AC0ModPSequent.mk [g_in] [g_mid, g_out]).depth ≤ d :=
-    Nat.max_le.mpr ⟨hd_perm, seq_depth_le_of_all
-      (fun z hz => by
-        rw [List.mem_singleton.mp hz]
-        exact hd_g_in)
-      (fun z hz => by
-        rcases List.mem_cons.mp hz with rfl | hz1
-        · exact hd_g_mid
-        · rw [List.mem_singleton.mp hz1]
-          exact hd_g_out)⟩
-  have hd_c2_r : max d (AC0ModPSequent.mk [g_mid, g_in] [g_out]).depth ≤ d :=
-    Nat.max_le.mpr ⟨Nat.le_refl d, seq_depth_le_of_all
-      (fun z hz => by
-        rcases List.mem_cons.mp hz with rfl | hz1
-        · exact hd_g_mid
-        · rw [List.mem_singleton.mp hz1]
-          exact hd_g_in)
-      (fun z hz => by
-        rw [List.mem_singleton.mp hz]
-        exact hd_g_out)⟩
-  let hL_p1 : ∀ φ ∈ [g_in], φ ∈ [g_in] := fun _ hx => hx
+    · rw [List.mem_singleton.mp hx1]; exact List.mem_cons_self ..
+  let ⟨D_step1, hD_step1⟩ := modPStructCut D_rep D_canc [g_mid] [g_out] g0rep
+    (fun _ hx => by cases hx) hR_r1 hL_r2 (fun _ hy => hy) hd_rep hd_canc
+    (fun z hz => by rw [List.mem_singleton.mp hz]; exact hd_g_mid)
+    (fun z hz => by rw [List.mem_singleton.mp hz]; exact hd_g_out) hd_g0rep
   let hR_p1 : ∀ ψ ∈ [g_mid], ψ ∈ [g_mid, g_out] := fun _ hy => by
-    rw [List.mem_singleton.mp hy]
-    exact List.mem_cons_self ..
+    rw [List.mem_singleton.mp hy]; exact List.mem_cons_self ..
   let hL_p2 : ∀ φ ∈ [g_mid], φ ∈ [g_mid, g_in] := fun _ hx => by
-    rw [List.mem_singleton.mp hx]
-    exact List.mem_cons_self ..
-  let hR_p2 : ∀ ψ ∈ [g_out], ψ ∈ [g_out] := fun _ hy => hy
-  let D_p1 := (D_perm.structDeriv [g_in] [g_mid, g_out] hL_p1 hR_p1).weakenDepth hd_c2_l
-  let D_p2 := (D_step1.structDeriv [g_mid, g_in] [g_out] hL_p2 hR_p2).weakenDepth hd_c2_r
-  have hd_fin : max (max d d) (AC0ModPSequent.mk [g_in] [g_out]).depth ≤ d :=
-    Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨Nat.le_refl d, Nat.le_refl d⟩,
-      seq_depth_le_of_all
-        (fun z hz => by
-          rw [List.mem_singleton.mp hz]
-          exact hd_g_in)
-        (fun z hz => by
-          rw [List.mem_singleton.mp hz]
-          exact hd_g_out)⟩
-  let D_fin := (D_p1.cutDeriv D_p2).weakenDepth hd_fin
+    rw [List.mem_singleton.mp hx]; exact List.mem_cons_self ..
+  let ⟨D_fin, hD_fin⟩ := modPStructCut D_perm D_step1 [g_in] [g_out] g_mid
+    (fun _ hx => hx) hR_p1 hL_p2 (fun _ hy => hy) hd_perm (Nat.le_refl d)
+    (fun z hz => by rw [List.mem_singleton.mp hz]; exact hd_g_in)
+    (fun z hz => by rw [List.mem_singleton.mp hz]; exact hd_g_out) hd_g_mid
   refine ⟨D_fin, ?_⟩
   have hrep_sz : AC0ModPCircuit.size.listSumSize rep = p * x.size := listSumSize_replicate p x
   let L := p + xs.length + 1
   let B := p * x.size + AC0ModPCircuit.size.listSumSize xs + x.size + 12
   have hlen_eq : (xs ++ rep).length + 1 = L := by
-    rw [List.length_append]
-    dsimp only [rep, L]
-    rw [List.length_replicate]
-    omega
+    rw [List.length_append]; dsimp only [rep, L]; rw [List.length_replicate]; omega
   have hxs_rep_sz : AC0ModPCircuit.size.listSumSize (xs ++ rep) + 12 ≤ B := by
-    rw [listSumSize_append]
-    dsimp only [B]
-    omega
+    rw [listSumSize_append]; dsimp only [B]; omega
   have hperm_bd : D_perm.symbolSize ≤ 900 * p * L * L * B + 2 * B := by
     rw [hlen_eq] at hD_perm
     have h8 : AC0ModPCircuit.size.listSumSize (xs ++ rep) + 8 ≤ B := by omega
     have h12 : AC0ModPCircuit.size.listSumSize (xs ++ rep) * 2 + 12 ≤ 2 * B := by omega
-    have hmul := Nat.mul_le_mul_left (900 * p * L * L) h8
-    omega
+    exact Nat.le_trans hD_perm (Nat.add_le_add (Nat.mul_le_mul_left (900 * p * L * L) h8) h12)
   have hcanc_bd : D_canc.symbolSize ≤ 320 * p * p * p * L * B := by
-    have h1 : xs.length + 1 ≤ L := by
-      dsimp only [L]
-      omega
+    have h1 : xs.length + 1 ≤ L := by dsimp only [L]; omega
     have h2 : AC0ModPCircuit.size.listSumSize xs +
-        AC0ModPCircuit.size.listSumSize rep + 12 ≤ B := by
-      dsimp only [B]
-      omega
-    have hm := Nat.mul_le_mul (Nat.mul_le_mul_left (320 * p * p * p) h1) h2
-    exact Nat.le_trans hD_canc hm
-  have hrep_bd : D_rep.symbolSize ≤ 60 * (p + 1) * (p + 1) * B := by
-    have hxB : x.size + 4 ≤ B := by
-      dsimp only [B]
-      omega
-    exact Nat.le_trans hD_rep (Nat.mul_le_mul_left _ hxB)
-  have hw_fin := AC0ModPFregeDerivation.weakenDepth_symbolSize (D_p1.cutDeriv D_p2) hd_fin
-  have hw_step1 := AC0ModPFregeDerivation.weakenDepth_symbolSize (D_r1.cutDeriv D_r2) hd_step1
-  have hcut2 := D_p1.cutDeriv_symbolSize D_p2
-  have hcut1 := D_r1.cutDeriv_symbolSize D_r2
-  have hw_p1 := AC0ModPFregeDerivation.weakenDepth_symbolSize
-    (D_perm.structDeriv [g_in] [g_mid, g_out] hL_p1 hR_p1) hd_c2_l
-  have hw_p2 := AC0ModPFregeDerivation.weakenDepth_symbolSize
-    (D_step1.structDeriv [g_mid, g_in] [g_out] hL_p2 hR_p2) hd_c2_r
-  have hw_r1 := AC0ModPFregeDerivation.weakenDepth_symbolSize
-    (D_rep.structDeriv [g_mid] [g0rep, g_out] hL_r1 hR_r1) hd_c1_l
-  have hw_r2 := AC0ModPFregeDerivation.weakenDepth_symbolSize
-    (D_canc.structDeriv [g0rep, g_mid] [g_out] hL_r2 hR_r2) hd_c1_r
-  have hst_p1 := D_perm.structDeriv_symbolSize [g_in] [g_mid, g_out] hL_p1 hR_p1
-  have hst_p2 := D_step1.structDeriv_symbolSize [g_mid, g_in] [g_out] hL_p2 hR_p2
-  have hst_r1 := D_rep.structDeriv_symbolSize [g_mid] [g0rep, g_out] hL_r1 hR_r1
-  have hst_r2 := D_canc.structDeriv_symbolSize [g0rep, g_mid] [g_out] hL_r2 hR_r2
+        AC0ModPCircuit.size.listSumSize rep + 12 ≤ B := by dsimp only [B]; omega
+    exact Nat.le_trans hD_canc (Nat.mul_le_mul (Nat.mul_le_mul_left (320 * p * p * p) h1) h2)
+  have hrep_bd : D_rep.symbolSize ≤ 60 * (p + 1) * (p + 1) * B :=
+    Nat.le_trans hD_rep (Nat.mul_le_mul_left _ (by dsimp only [B]; omega))
   have hg_in_b : g_in.size ≤ B := by
-    dsimp only [g_in, AC0ModPCircuit.size, B]
-    rw [listSumSize_append]
-    omega
+    dsimp only [g_in, AC0ModPCircuit.size, B]; rw [listSumSize_append]; omega
   have hg_mid_b : g_mid.size ≤ B := by
-    dsimp only [g_mid, AC0ModPCircuit.size, B]
-    rw [listSumSize_append]
-    omega
-  have hg0rep_b : g0rep.size ≤ B := by
-    dsimp only [g0rep, AC0ModPCircuit.size, B]
-    omega
-  have hg_out_b : g_out.size ≤ B := by
-    dsimp only [g_out, AC0ModPCircuit.size, B]
-    omega
-  have h12_B : 12 ≤ B := by
-    dsimp only [B]
-    omega
-  have hraw : D_fin.symbolSize ≤ D_perm.symbolSize + D_rep.symbolSize + D_canc.symbolSize + 20 * B := by
-    have hraw1 : D_fin.symbolSize ≤ D_p1.symbolSize + D_p2.symbolSize +
-        (AC0ModPSequent.mk [g_in] [g_out]).size :=
-      Nat.le_trans (Nat.le_of_eq hw_fin) hcut2
-    have hraw2 : D_step1.symbolSize ≤ D_r1.symbolSize + D_r2.symbolSize +
-        (AC0ModPSequent.mk [g_mid] [g_out]).size :=
-      Nat.le_trans (Nat.le_of_eq hw_step1) hcut1
-    dsimp only [D_p1, D_p2] at hraw1
-    dsimp only [D_r1, D_r2] at hraw2
-    rw [hw_p1, hst_p1, hw_p2, hst_p2] at hraw1
-    rw [hw_r1, hst_r1, hw_r2, hst_r2] at hraw2
-    dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize] at hraw1 hraw2
-    omega
-  have hpow : 1 ≤ p ∧ 2 ≤ L ∧ p + 1 ≤ L := by
-    dsimp only [L]
-    omega
-  have hp2 : 1 ≤ p * p := Nat.mul_pos hpow.1 hpow.1
-  have hm_perm : 900 * p * L * L * B ≤ 900 * p * p * p * L * L * B := by
-    have hm := Nat.mul_le_mul_left (900 * p) hp2
-    have hm2 := Nat.mul_le_mul_right (L * L * B) hm
-    calc 900 * p * L * L * B = (900 * p * 1) * (L * L * B) := by ac_rfl
-      _ ≤ 900 * p * (p * p) * (L * L * B) := hm2
-      _ = 900 * p * p * p * L * L * B := by ac_rfl
-  have hm_rep : 60 * (p + 1) * (p + 1) * B ≤ 60 * p * p * p * L * L * B := by
-    have hL1 : p + 1 ≤ L := hpow.2.2
-    have hsq : (p + 1) * (p + 1) ≤ L * L := Nat.mul_le_mul hL1 hL1
-    have hmul := Nat.mul_le_mul (Nat.mul_le_mul_left 60 (Nat.mul_pos hp2 hpow.1)) hsq
-    have hm2 := Nat.mul_le_mul_right B hmul
-    calc 60 * (p + 1) * (p + 1) * B = (60 * 1 * ((p + 1) * (p + 1))) * B := by ac_rfl
-      _ ≤ (60 * (p * p * p) * (L * L)) * B := hm2
-      _ = 60 * p * p * p * L * L * B := by ac_rfl
-  have hm_canc : 320 * p * p * p * L * B ≤ 160 * p * p * p * L * L * B := by
-    have hm := Nat.mul_le_mul_left (160 * p * p * p * L) hpow.2.1
-    have hm2 := Nat.mul_le_mul_right B hm
-    calc 320 * p * p * p * L * B = (160 * p * p * p * L * 2) * B := by ac_rfl
-      _ ≤ (160 * p * p * p * L * L) * B := hm2
-      _ = 160 * p * p * p * L * L * B := by ac_rfl
-  have hm_22 : 22 * B ≤ 80 * p * p * p * L * L * B := by
-    have hge : 1 ≤ p * p * p * L * L :=
-      Nat.mul_pos (Nat.mul_pos (Nat.mul_pos hp2 hpow.1) (by omega)) (by omega)
-    have hm := Nat.mul_le_mul_right B (show 22 ≤ 80 * (p * p * p * L * L) by omega)
-    calc 22 * B ≤ 80 * (p * p * p * L * L) * B := hm
-      _ = 80 * p * p * p * L * L * B := by ac_rfl
-  have h1200 : 900 * p * p * p * L * L * B + 60 * p * p * p * L * L * B +
-      160 * p * p * p * L * L * B + 80 * p * p * p * L * L * B =
-      1200 * p * p * p * L * L * B := by
-    have h1 : 900 * p * p * p * L * L * B = 900 * (p * p * p * L * L * B) := by ac_rfl
-    have h2 : 60 * p * p * p * L * L * B = 60 * (p * p * p * L * L * B) := by ac_rfl
-    have h3 : 160 * p * p * p * L * L * B = 160 * (p * p * p * L * L * B) := by ac_rfl
-    have h4 : 80 * p * p * p * L * L * B = 80 * (p * p * p * L * L * B) := by ac_rfl
-    have h5 : 1200 * p * p * p * L * L * B = 1200 * (p * p * p * L * L * B) := by ac_rfl
-    rw [h1, h2, h3, h4, h5, ← Nat.add_mul, ← Nat.add_mul, ← Nat.add_mul]
-  change D_fin.symbolSize ≤ 1200 * p * p * p * L * L * B
-  omega
+    dsimp only [g_mid, AC0ModPCircuit.size, B]; rw [listSumSize_append]; omega
+  have hg0rep_b : g0rep.size ≤ B := by dsimp only [g0rep, AC0ModPCircuit.size, B]; omega
+  have hg_out_b : g_out.size ≤ B := by dsimp only [g_out, AC0ModPCircuit.size, B]; omega
+  have h12_B : 12 ≤ B := by dsimp only [B]; omega
+  dsimp only [AC0ModPCircuit.size.listSumSize] at hD_step1 hD_fin
+  have hraw := modPCancelRep_raw_arith h12_B hg_in_b hg_mid_b hg0rep_b hg_out_b hD_step1 hD_fin
+  have h2L : 2 ≤ L := by dsimp only [L]; omega
+  have hp1L : p + 1 ≤ L := by dsimp only [L]; omega
+  exact modPCancelRep_arith hp h2L hp1L hperm_bd hcanc_bd hrep_bd hraw
 
 /-- Cancel all `p`-fold blocks `(reps.flatMap (List.replicate p))` from a `modPGate`:
 `[.modPGate r (reps.flatMap (List.replicate p) ++ tail)] ⇒ [.modPGate r tail]`. -/
@@ -3225,45 +3028,16 @@ def modPCancelGroupListDeriv {p n : Nat} (hp : 0 < p) (cnf : CNF n) (r : Fin p)
       have hw := AC0ModPFregeDerivation.weakenDepth_symbolSize d_ax hgd
       have hax := AC0ModPFregeDerivation.axDeriv_symbolSize hp cnf g
       have hbd0 : D0.symbolSize ≤ 2600 * (AC0ModPCircuit.size.listSumSize tail + 12) := by
-        rw [hw, hax]
-        dsimp only [g, AC0ModPCircuit.size]
-        omega
-      have hP : 1 ≤ p * p * p := Nat.mul_pos (Nat.mul_pos hp hp) hp
-      have hL1 : 1 ≤ p * 0 + tail.length + p + 1 := by omega
-      have hPL : 1 ≤ p * p * p * (0 + 1) * (p * 0 + tail.length + p + 1) *
-          (p * 0 + tail.length + p + 1) :=
-        Nat.mul_pos (Nat.mul_pos (Nat.mul_pos hP (Nat.succ_pos 0)) hL1) hL1
-      have hm := Nat.mul_le_mul_right (2600 * (AC0ModPCircuit.size.listSumSize tail + 12)) hPL
-      rw [Nat.one_mul] at hm
-      have h_rhs : (p * p * p * (0 + 1) * (p * 0 + tail.length + p + 1) *
-            (p * 0 + tail.length + p + 1)) *
-            (2600 * (AC0ModPCircuit.size.listSumSize tail + 12)) =
-          2600 * p * p * p * (([] : List (AC0ModPFormula p n)).length + 1) *
-            (p * ([] : List (AC0ModPFormula p n)).length + tail.length + p + 1) *
-            (p * ([] : List (AC0ModPFormula p n)).length + tail.length + p + 1) *
-            (p * AC0ModPCircuit.size.listSumSize ([] : List (AC0ModPFormula p n)) +
-              AC0ModPCircuit.size.listSumSize tail + 12) := by
-        simp only [List.length_nil, AC0ModPCircuit.size.listSumSize, Nat.mul_zero, Nat.zero_add]
-        ac_rfl
-      rw [h_rhs] at hm
-      exact Nat.le_trans hbd0 hm
+        rw [hw, hax]; dsimp only [g, AC0ModPCircuit.size]; omega
+      dsimp only [List.length_nil, AC0ModPCircuit.size.listSumSize]
+      exact modPCancelGroup_nil_arith hp hbd0
   | x :: rest => by
       let mid := rest.flatMap (List.replicate p) ++ tail
       let ⟨D_rec, hD_rec⟩ := modPCancelGroupListDeriv hp cnf r tail rest
       let ⟨D_hd, hD_hd⟩ := modPCancelReplicatePDeriv hp cnf r x mid
       let d_tot := 1 + max (AC0ModPCircuit.depth.listMaxDepth (x :: rest))
         (AC0ModPCircuit.depth.listMaxDepth tail)
-      have hrep_d : ∀ l : List (AC0ModPFormula p n),
-          AC0ModPCircuit.depth.listMaxDepth (l.flatMap (List.replicate p)) ≤
-            AC0ModPCircuit.depth.listMaxDepth l := by
-        intro l
-        induction l with
-        | nil => exact Nat.le_refl 0
-        | cons z zs ih =>
-            rw [List.flatMap_cons, listMaxDepth_append]
-            dsimp only [AC0ModPCircuit.depth.listMaxDepth]
-            have hz_d := listMaxDepth_replicate p z
-            omega
+      have hrep_d := @modPCancelGroup_flatMap_depth p n
       have hd_hd : 1 + max x.depth (AC0ModPCircuit.depth.listMaxDepth mid) ≤ d_tot := by
         dsimp only [mid, d_tot, AC0ModPCircuit.depth.listMaxDepth]
         rw [listMaxDepth_append]
@@ -3290,83 +3064,19 @@ def modPCancelGroupListDeriv {p n : Nat} (hp : 0 < p) (cnf : CNF n) (r : Fin p)
       have hd_gout : g_out.depth ≤ d_tot := by
         dsimp only [g_out, AC0ModPCircuit.depth, d_tot]
         omega
-      have hdl : max (1 + max x.depth (AC0ModPCircuit.depth.listMaxDepth mid))
-          (AC0ModPSequent.mk [g_in] [g_mid, g_out]).depth ≤ d_tot :=
-        Nat.max_le.mpr ⟨hd_hd, seq_depth_le_of_all
-          (fun z hz => by
-            rw [List.mem_singleton.mp hz]
-            exact hd_gin)
-          (fun z hz => by
-            rcases List.mem_cons.mp hz with rfl | hz1
-            · exact hd_gmid
-            · rw [List.mem_singleton.mp hz1]
-              exact hd_gout)⟩
-      have hdr : max (1 + max (AC0ModPCircuit.depth.listMaxDepth rest)
-            (AC0ModPCircuit.depth.listMaxDepth tail))
-          (AC0ModPSequent.mk [g_mid, g_in] [g_out]).depth ≤ d_tot :=
-        Nat.max_le.mpr ⟨hd_rec, seq_depth_le_of_all
-          (fun z hz => by
-            rcases List.mem_cons.mp hz with rfl | hz1
-            · exact hd_gmid
-            · rw [List.mem_singleton.mp hz1]
-              exact hd_gin)
-          (fun z hz => by
-            rw [List.mem_singleton.mp hz]
-            exact hd_gout)⟩
       let hL1 : ∀ φ ∈ [AC0ModPCircuit.modPGate r (List.replicate p x ++ mid)], φ ∈ [g_in] :=
-        fun _ hx => by
-          dsimp only [g_in, mid]
-          rw [List.flatMap_cons, List.append_assoc]
-          exact hx
+        fun _ hx => by dsimp only [g_in, mid]; rw [List.flatMap_cons, List.append_assoc]; exact hx
       let hR1 : ∀ ψ ∈ [g_mid], ψ ∈ [g_mid, g_out] := fun _ hy => by
-        rw [List.mem_singleton.mp hy]
-        exact List.mem_cons_self ..
+        rw [List.mem_singleton.mp hy]; exact List.mem_cons_self ..
       let hL2 : ∀ φ ∈ [g_mid], φ ∈ [g_mid, g_in] := fun _ hx => by
-        rw [List.mem_singleton.mp hx]
-        exact List.mem_cons_self ..
-      let hR2 : ∀ ψ ∈ [g_out], ψ ∈ [g_out] := fun _ hy => hy
-      let D₁ := (D_hd.structDeriv [g_in] [g_mid, g_out] hL1 hR1).weakenDepth hdl
-      let D₂ := (D_rec.structDeriv [g_mid, g_in] [g_out] hL2 hR2).weakenDepth hdr
-      have hd_fin : max (max d_tot d_tot) (AC0ModPSequent.mk [g_in] [g_out]).depth ≤ d_tot :=
-        Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨Nat.le_refl _, Nat.le_refl _⟩,
-          seq_depth_le_of_all
-            (fun z hz => by
-              rw [List.mem_singleton.mp hz]
-              exact hd_gin)
-            (fun z hz => by
-              rw [List.mem_singleton.mp hz]
-              exact hd_gout)⟩
-      let D_fin := (D₁.cutDeriv D₂).weakenDepth hd_fin
+        rw [List.mem_singleton.mp hx]; exact List.mem_cons_self ..
+      let ⟨D_fin, hD_fin⟩ := modPStructCut D_hd D_rec [g_in] [g_out] g_mid
+        hL1 hR1 hL2 (fun _ hy => hy) hd_hd hd_rec
+        (fun z hz => by rw [List.mem_singleton.mp hz]; exact hd_gin)
+        (fun z hz => by rw [List.mem_singleton.mp hz]; exact hd_gout) hd_gmid
       refine ⟨D_fin, ?_⟩
-      have hw_fin := AC0ModPFregeDerivation.weakenDepth_symbolSize (D₁.cutDeriv D₂) hd_fin
-      have hcut := D₁.cutDeriv_symbolSize D₂
-      have hw1 := AC0ModPFregeDerivation.weakenDepth_symbolSize
-        (D_hd.structDeriv [g_in] [g_mid, g_out] hL1 hR1) hdl
-      have hst1 := D_hd.structDeriv_symbolSize [g_in] [g_mid, g_out] hL1 hR1
-      have hw2 := AC0ModPFregeDerivation.weakenDepth_symbolSize
-        (D_rec.structDeriv [g_mid, g_in] [g_out] hL2 hR2) hdr
-      have hst2 := D_rec.structDeriv_symbolSize [g_mid, g_in] [g_out] hL2 hR2
-      have hrep_len : ∀ l : List (AC0ModPFormula p n),
-          (l.flatMap (List.replicate p)).length = p * l.length := by
-        intro l
-        induction l with
-        | nil => simp
-        | cons z zs ih =>
-            rw [List.flatMap_cons, List.length_append, List.length_replicate, ih,
-              List.length_cons, Nat.mul_add, Nat.mul_one, Nat.add_comm]
-      have hrep_sz : ∀ l : List (AC0ModPFormula p n),
-          AC0ModPCircuit.size.listSumSize (l.flatMap (List.replicate p)) =
-            p * AC0ModPCircuit.size.listSumSize l := by
-        intro l
-        induction l with
-        | nil =>
-            rw [List.flatMap_nil]
-            dsimp only [AC0ModPCircuit.size.listSumSize]
-            rw [Nat.mul_zero]
-        | cons z zs ih =>
-            rw [List.flatMap_cons, listSumSize_append, listSumSize_replicate p z, ih]
-            dsimp only [AC0ModPCircuit.size.listSumSize]
-            rw [Nat.mul_add]
+      have hrep_len := @modPCancelGroup_flatMap_len p n
+      have hrep_sz := @modPCancelGroup_flatMap_size p n
       let L := p * (x :: rest).length + tail.length + p + 1
       let B := p * AC0ModPCircuit.size.listSumSize (x :: rest) +
         AC0ModPCircuit.size.listSumSize tail + 12
@@ -3388,31 +3098,6 @@ def modPCancelGroupListDeriv {p n : Nat} (hp : 0 < p) (cnf : CNF n) (r : Fin p)
         dsimp only [B, AC0ModPCircuit.size.listSumSize]
         rw [Nat.mul_add]
         omega
-      have hD_hd' : D_hd.symbolSize ≤ 2400 * p * p * p * L * L * B := by
-        have hm := Nat.mul_le_mul (Nat.mul_le_mul_left (1200 * p * p * p)
-          (Nat.mul_le_mul hL_mid hL_mid)) hB_hd
-        exact Nat.le_trans hD_hd (by
-          calc 1200 * p * p * p * (p + mid.length + 1) * (p + mid.length + 1) *
-                (p * x.size + AC0ModPCircuit.size.listSumSize mid + x.size + 12)
-              = 1200 * p * p * p * ((p + mid.length + 1) * (p + mid.length + 1)) *
-                (p * x.size + AC0ModPCircuit.size.listSumSize mid + x.size + 12) := by ac_rfl
-            _ ≤ 1200 * p * p * p * (L * L) * (2 * B) := hm
-            _ = (1200 * 2) * p * p * p * L * L * B := by ac_rfl
-            _ = 2400 * p * p * p * L * L * B := rfl)
-      have hD_rec' : D_rec.symbolSize ≤
-          2600 * p * p * p * (rest.length + 1) * L * L * B := by
-        have hm := Nat.mul_le_mul (Nat.mul_le_mul_left (2600 * p * p * p * (rest.length + 1))
-          (Nat.mul_le_mul hL_rest hL_rest)) hB_rest
-        exact Nat.le_trans hD_rec (by
-          calc 2600 * p * p * p * (rest.length + 1) * (p * rest.length + tail.length + p + 1) *
-                (p * rest.length + tail.length + p + 1) *
-                (p * AC0ModPCircuit.size.listSumSize rest + AC0ModPCircuit.size.listSumSize tail + 12)
-              = 2600 * p * p * p * (rest.length + 1) *
-                ((p * rest.length + tail.length + p + 1) * (p * rest.length + tail.length + p + 1)) *
-                (p * AC0ModPCircuit.size.listSumSize rest + AC0ModPCircuit.size.listSumSize tail + 12) := by
-                  ac_rfl
-            _ ≤ 2600 * p * p * p * (rest.length + 1) * (L * L) * B := hm
-            _ = 2600 * p * p * p * (rest.length + 1) * L * L * B := by ac_rfl)
       have hgin_b : g_in.size ≤ B := by
         dsimp only [g_in, AC0ModPCircuit.size, B]
         rw [listSumSize_append, hrep_sz (x :: rest)]
@@ -3426,53 +3111,13 @@ def modPCancelGroupListDeriv {p n : Nat} (hp : 0 < p) (cnf : CNF n) (r : Fin p)
       have hgout_b : g_out.size ≤ B := by
         dsimp only [g_out, AC0ModPCircuit.size, B]
         omega
-      have h12_B : 12 ≤ B := by
-        dsimp only [B]
-        omega
-      have hover : 12 * B ≤ 200 * p * p * p * L * L * B := by
-        have h1L : 1 ≤ L := by
-          dsimp only [L]
-          omega
-        have h1P : 1 ≤ p * p * p := Nat.mul_pos (Nat.mul_pos hp hp) hp
-        have hge : 1 ≤ p * p * p * L * L :=
-          Nat.mul_pos (Nat.mul_pos h1P h1L) h1L
-        have hm := Nat.mul_le_mul_right B (show 12 ≤ 200 * (p * p * p * L * L) by omega)
-        calc 12 * B ≤ 200 * (p * p * p * L * L) * B := hm
-          _ = 200 * p * p * p * L * L * B := by ac_rfl
       have hstep : D_fin.symbolSize ≤ D_hd.symbolSize + D_rec.symbolSize + 12 * B := by
-        have hcut_bd : D_fin.symbolSize ≤ D₁.symbolSize + D₂.symbolSize +
-            (AC0ModPSequent.mk [g_in] [g_out]).size :=
-          Nat.le_trans (Nat.le_of_eq hw_fin) hcut
-        dsimp only [D₁, D₂] at hcut_bd
-        rw [hw1, hst1, hw2, hst2] at hcut_bd
-        dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize] at hcut_bd
+        dsimp only [AC0ModPCircuit.size.listSumSize] at hD_fin
         omega
-      have hadd : 2400 * p * p * p * L * L * B +
-          2600 * p * p * p * (rest.length + 1) * L * L * B +
-          200 * p * p * p * L * L * B =
-          2600 * p * p * p * ((x :: rest).length + 1) * L * L * B := by
-        let U := p * p * p * L * L * B
-        have ha : 2400 * p * p * p * L * L * B + 200 * p * p * p * L * L * B = 2600 * U := by
-          have h1 : 2400 * p * p * p * L * L * B = 2400 * U := by
-            dsimp only [U]
-            ac_rfl
-          have h2 : 200 * p * p * p * L * L * B = 200 * U := by
-            dsimp only [U]
-            ac_rfl
-          rw [h1, h2]
-          omega
-        have hb : 2600 * p * p * p * (rest.length + 1) * L * L * B =
-            (rest.length + 1) * (2600 * U) := by
-          dsimp only [U]
-          ac_rfl
-        have hc : 2600 * p * p * p * ((x :: rest).length + 1) * L * L * B =
-            ((rest.length + 1) + 1) * (2600 * U) := by
-          dsimp only [List.length_cons, U]
-          ac_rfl
-        rw [Nat.add_right_comm (2400 * p * p * p * L * L * B)]
-        rw [ha, hb, hc, Nat.succ_mul (rest.length + 1), Nat.add_comm ((rest.length + 1) * _)]
-      exact Nat.le_trans hstep (by
-        rw [← hadd]
-        exact Nat.add_le_add (Nat.add_le_add hD_hd' hD_rec') hover)
+      have h1L : 1 ≤ L := by
+        dsimp only [L]
+        omega
+      exact modPCancelGroup_step_arith hp h1L
+        hL_mid hL_rest hB_hd hB_rest hD_hd hD_rec hstep
 
 end PNP.ModularFregeTranslation

@@ -1,0 +1,425 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{placeins}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=blue!55!black,urlcolor=blue!55!black]{hyperref}
+\usepackage[nameinlink,capitalise]{cleveref}
+
+% Theorem environments
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+% Lean 4 listing style
+\definecolor{leanbg}{HTML}{F8F9FA}
+\definecolor{leankw}{HTML}{005CC5}
+\definecolor{leancomment}{HTML}{6A737D}
+\definecolor{leanstring}{HTML}{22863A}
+\lstdefinelanguage{Lean4}{
+  morekeywords={theorem,lemma,def,structure,inductive,where,let,in,if,then,else,by,have,show,obtain,exact,intro,fun,Prop,Type,Nat,Bool,Fin,List,Option,noncomputable,private,open,namespace,end,match,with},
+  sensitive=true,
+  morecomment=[l]{--},
+  morecomment=[s]{/-}{-/},
+  morestring=[b]",
+}
+\lstset{
+  language=Lean4,
+  basicstyle=\ttfamily\scriptsize,
+  keywordstyle=\color{leankw}\bfseries,
+  commentstyle=\color{leancomment}\itshape,
+  stringstyle=\color{leanstring},
+  backgroundcolor=\color{leanbg},
+  frame=single,
+  rulecolor=\color{black!15},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  xleftmargin=0.5em,
+  xrightmargin=0.5em,
+  aboveskip=0.6em,
+  belowskip=0.6em,
+  literate=
+    {₀}{{$_0$}}1 {₁}{{$_1$}}1 {₂}{{$_2$}}1
+    {Γ}{{$\Gamma$}}1 {Φ}{{$\Phi$}}1 {α}{{$\alpha$}}1 {β}{{$\beta$}}1 {γ}{{$\gamma$}}1 {⊥}{{$\bot$}}1
+    {→}{{$\to$}}2 {↔}{{$\leftrightarrow$}}2 {∀}{{$\forall$}}1 {∃}{{$\exists$}}1
+    {≤}{{$\le$}}1 {≥}{{$\ge$}}1 {≠}{{$\ne$}}1 {∧}{{$\land$}}1 {∨}{{$\lor$}}1
+    {¬}{{$\neg$}}1 {∈}{{$\in$}}1 {∉}{{$\notin$}}1 {⟨}{{$\langle$}}1 {⟩}{{$\rangle$}}1
+    {⊆}{{$\subseteq$}}1 {·}{{$\cdot$}}1 {π}{{$\pi$}}1 {ρ}{{$\rho$}}1
+}
+
+% Notation macros
+\newcommand{\ClassP}{\mathsf{P}}
+\newcommand{\NP}{\mathsf{NP}}
+\newcommand{\IPC}{\mathsf{IPC}}
+\newcommand{\IPCImp}{\mathsf{IPC}_{\to}}
+\newcommand{\IPCFrege}{\mathsf{IPC\text{-}Frege}}
+\newcommand{\IPCEF}{\mathsf{IPC\text{-}EF}}
+\newcommand{\IPCSF}{\mathsf{IPC\text{-}SF}}
+\newcommand{\NMImp}{\mathsf{NM}_{\to}}
+\newcommand{\NMImpTree}{\mathsf{NM}_{\to}^*}
+\newcommand{\NMIPC}{\mathsf{NM}_{\mathsf{IPC}}}
+\newcommand{\CFrege}{\mathsf{Classical\text{-}Frege}}
+\newcommand{\PK}{\mathsf{PK}}
+\newcommand{\PHP}{\mathrm{PHP}}
+\newcommand{\LEM}{\mathsf{LEM}}
+\newcommand{\id}[1]{\ifmmode\text{\small\nolinkurl{#1}}\else{\small\nolinkurl{#1}}\fi}
+\newcommand{\tid}[1]{\nolinkurl{#1}}
+\makeatletter
+\g@addto@macro{\UrlBreaks}{\UrlOrds\do\_\do\.}
+\makeatother
+\emergencystretch=1.5em
+
+\title{Intuitionistic vs.\ Classical Propositional Proof Complexity in Lean~4}
+\author{
+  Josh Liebow-Feeser\thanks{Code and machine-checked proofs are publicly available at \url{https://github.com/joshlf/pnp}. Formalization and manuscript drafting were performed with AI-agent assistance acting on Josh Liebow-Feeser's behalf under human architectural direction and automated Lean~4 kernel verification.}\\
+  \texttt{hello@joshlf.com}
+}
+\date{November 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Classical Frege systems resist unconditional superpolynomial lower bounds and defeat feasible monotone interpolation under cryptographic assumptions, whereas intuitionistic propositional proof systems admit constructive disjunction extraction and unconditional exponential lower bounds even in the purely implicational fragment. We present a formalization in Lean~4 (\id{v4.34.0}, 7 modules, 18,166 lines of code, 840 exported public declarations across 4,793 compiled \tid{.olean} constants, zero \id{sorry}, zero custom axioms) that mechanizes both sides of this separation end to end. First, we formalize implicational and full intuitionistic natural deduction (\id{NMImpDAG}, \id{NMImpTree}, \id{NMIPCDAG}) alongside Hilbert-style intuitionistic Frege and acyclic extended Frege (\id{IPCImpFrege}, \id{IPCFrege}, \id{IPCEF}), prove constructive Kripke soundness, and establish polynomial simulations linking them, including linear simulation of \tid{IPCFrege} in \tid{NMIPCDAG} ($\le 11t$ lines) and backward extension elimination for \tid{IPCEF} line counts ($\le 5t$ lines). Second, following Buss--Mints and Je\v{r}\'abek's simplified closure construction via Aczel's $P$-slash realizability, we compile any $t$-line intuitionistic derivation of a split formula into an explicit negation-free monotone circuit of at most $4(t+1)^3 + 4$ gates separating the disjoint halves. Third, instantiating this compiler on purely implicational Clique--Coloring formulas $\Phi_{n,k}$ with $n \ge 256\,t^8$ and $k = t^2 + 1$ yields unconditional $2^{\Omega(n^{1/8})}$ lower bounds across \tid{NMImpDAG}, \tid{NMImpTree}, \tid{IPCImpFrege}, empty-context \tid{IPCFrege}, and line-bounded \tid{IPCEF}. Fourth, we compile Buss's polynomial-size Frege refutations of the propositional pigeonhole principle into Hilbert-style \tid{ClassicalFrege}, proving that $\Phi_{n,k}$ admits explicit classical proofs of at most $2^{260}(n+k+2)^{80}$ lines and symbols. Together these theorems verify strict polynomial domination $\IPCImp \equiv_p \IPCFrege \subsetneq_p \CFrege$ and quantify the exponential speedup induced by excluded middle.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Superpolynomial lower bounds for classical Frege proof systems remain open in propositional proof complexity~\cite{cook1979relative,krajicek1995bounded}, and Bonet, Pitassi, and Raz showed that feasible interpolation fails even for bounded-depth Frege under factoring or Diffie--Hellman assumptions~\cite{krajicek1997interpolation}. Constructive logics behave markedly differently. Building on Buss and Mints's complexity analysis of the disjunction property~\cite{buss1999complexity} via Aczel's $P$-slash realizability~\cite{aczel1968saturated}, Hrube\v{s}~\cite{hrubes2007lower,hrubes2007modal,hrubes2009lengths} established exponential proof-length lower bounds for intuitionistic and modal Frege systems by extracting monotone circuits and applying the Razborov--Alon--Boppana Clique--Coloring theorem~\cite{razborov1985lower,alon1987monotone}. Je\v{r}\'abek~\cite{jerabek2006frege,jerabek2009substitution,jerabek2017proof} extended these results across modal and extended calculi, showed that even the purely implicational fragment $\{\to\}$ captures the phenomenon, and recently gave a simplified lower-bound proof via $P$-slash rule closure in DAG natural deduction~\cite{jerabek2025simplified}. Because the same Clique--Coloring tautologies encode the pigeonhole principle once classical case distinctions are available, Buss's polynomial-size classical Frege proofs of $\PHP$~\cite{buss1987polynomial} yield polynomial classical upper bounds, separating intuitionistic Frege from classical Frege unconditionally~\cite{hrubes2007lower}.
+
+This paper reports a complete machine-checked formalization of this unconditional separation in Lean~4~\cite{moura2021lean4} and Mathlib~\cite{mathlib2020lean}. The artifact comprises 7 Lean~4 modules totaling 18,166 lines of code (4,793 compiled \tid{.olean} constants and 840 exported public declarations, of which 666 are free of \id{Classical.choice}, with zero \id{sorry} placeholders and zero custom axioms), linking natural deduction DAGs, Kripke semantics, $P$-slash monotone circuit extraction, Clique--Coloring hardness, and Buss's classical $\PHP$ translation inside a single formal theory (\cref{fig:arch}).
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=black!65, rounded corners=2pt, align=center, font=\footnotesize, minimum height=0.86cm, inner sep=3.5pt},
+  upstream/.style={box, fill=gray!10, text width=3.1cm},
+  core/.style={box, fill=blue!7, text width=3.95cm},
+  sep/.style={box, fill=green!8, text width=8.4cm},
+  arr/.style={-{Stealth[length=5pt]}, thick, black!70}
+]
+% Row 2 first as structural anchor columns (Col 1: impnd/interp/lb, Col 2: ipcext/cfcore/cfbuss)
+\node[core] (impnd) {\tid{ImplicationalNatural}\\\tid{DeductionCore}\\{\scriptsize$\NMImp$, $\NMImpTree$, $\IPCImp$, Kripke, $\le 9t$ / $O(t^3)$ sim.}};
+\node[core, right=0.45cm of impnd] (ipcext) {\tid{IntuitionisticFrege}\\\tid{AndExtCore}\\{\scriptsize$\NMIPC$, $\IPCFrege$ ($\le 11t$), $\IPCEF$ ($\le 5t$)}};
+
+% Row 1: Upstream formula core above Col 1
+\node[upstream, above=0.75cm of impnd, text width=3.95cm] (ext) {\tid{ExtendedAndSubFregeCore}\\{\scriptsize(\tid{PForm}, upstream)}};
+
+% Row 3: Interpolation (Col 1) + Classical Core (Col 2) + upstream BDF on left of Col 1
+\node[core, below=0.85cm of impnd] (interp) {\tid{DisjunctionFreeMonotone}\\\tid{Interpolation}\\{\scriptsize\tid{clPiCircuit}, $P$-slash, $4(t+1)^3+4$}};
+\node[upstream, left=0.4cm of interp] (bdf) {\tid{BoundedDepthFrege}\\\tid{AndInterpolation}\\{\scriptsize(\tid{MonotoneCircuit}, up.)}};
+\node[core, below=0.85cm of ipcext] (cfcore) {\tid{ClassicalFregeCore}\\{\scriptsize\tid{ClassicalFrege}, $\LEM$, \id{cfDeduction}}};
+
+% Row 4: Lower bounds (Col 1) + Buss translation (Col 2) + upstream KW/Buss flanking Cols 1 and 2
+\node[core, below=0.85cm of interp] (lb) {\tid{IntuitionisticFrege}\\\tid{LowerBounds}\\{\scriptsize$\Phi_{n,k}$ proofs, $2^t$ LBs, refutations}};
+\node[upstream, left=0.4cm of lb] (kw) {\tid{MonotoneKWAnd}\\\tid{RazborovBarrier}\\{\scriptsize(\tid{razborov\_alon\_boppana}, up.)}};
+\node[core, below=0.85cm of cfcore] (cfbuss) {\tid{ClassicalFregeAndBuss}\\\tid{Translation}\\{\scriptsize\tid{ac0ToIPC}, \id{fregeDerivation\_to\_classical}}};
+\node[upstream, right=0.4cm of cfbuss, text width=3.0cm] (buss) {\tid{BussFregePHP*}\\{\scriptsize(\tid{FregeDerivation}, \tid{phpCNF}, up.)}};
+
+% Row 5: Grand synthesis centered beneath Cols 1 & 2
+\node[sep, below=0.9cm of $(lb.south)!0.5!(cfbuss.south)$] (final) {\tid{IntuitionisticVsClassicalFregeSeparation}\\{\scriptsize\tid{cliqueColorImp\_classicalFrege\_poly\_proof}}\\{\scriptsize$\le 2^{260}(n+k+2)^{80}$, $\IPCFrege \subsetneq_p \CFrege$}};
+
+% Clean non-crossing arrows
+\draw[arr] (ext.south) -- (impnd.north);
+\draw[arr] (impnd.east) -- (ipcext.west);
+\draw[arr] (impnd.south) -- (interp.north);
+\draw[arr] ([xshift=-0.85cm]ipcext.south) -- ++(0,-0.28) -| ([xshift=1.0cm]interp.north);
+\draw[arr] (bdf.east) -- (interp.west);
+\draw[arr] (ipcext.south) -- (cfcore.north);
+\draw[arr] (interp.south) -- (lb.north);
+\draw[arr] (kw.east) -- (lb.west);
+\draw[arr] (cfcore.south) -- (cfbuss.north);
+\draw[arr] (buss.west) -- (cfbuss.east);
+\draw[arr] (lb.south) -- ++(0,-0.45) -| ([xshift=-1.6cm]final.north);
+\draw[arr] (cfbuss.south) -- ++(0,-0.45) -| ([xshift=1.6cm]final.north);
+\end{tikzpicture}
+\caption{Dependency architecture of the 7 modules in this development (blue/green) and imported upstream infrastructure (gray) within \tid{https://github.com/joshlf/pnp}.}
+\label{fig:arch}
+\end{figure}
+
+Our formalization makes four technical contributions:
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+\item \emph{Constructive intuitionistic proof systems and explicit simulations (\cref{sec:calculi}).} We formalize $\NMImp$, $\NMImpTree$, $\IPCImp$, $\NMIPC$, $\IPCFrege$, line-counted $\IPCEF$, and $\CFrege$, verify Kripke and Boolean soundness, and construct verified compilers proving $\IPCImp \equiv_p \NMImp \equiv_p \NMImpTree$ and $\IPCEF \le_p^{\mathrm{lines}} \IPCFrege \le_p \NMIPC \le_p \CFrege$ with explicit polynomial bounds.
+\item \emph{Aczel $P$-slash rule-closure interpolation (\cref{sec:interp}).} We formalize Je\v{r}\'abek's \tid{clPi} closure fixpoint and compile it into negation-free monotone circuits (\id{clPiCircuit}) of at most $4(t+1)^3 + 4$ gates. Combined with Kripke-free $P$-slash soundness (\id{nmImp_slash_sound}, \id{nmIPC_slash_sound}), this delivers constructive feasible disjunction (\id{nmIPC_feasible_disjunction}) and monotone interpolation theorems across all five intuitionistic calculi.
+\item \emph{Exponential implicational Clique--Coloring lower bounds (\cref{sec:lbs}).} We encode the purely implicational Clique--Coloring tautologies $\Phi_{n,k}$ (\id{cliqueColorImp}), prove constructive Kripke validity via an explicit $\NMImpTree$ derivation, and establish $2^t$ lower bounds for $n \ge 256\,t^8$ and $k = t^2 + 1$, refuting polynomial-size proof claims unconditionally.
+\item \emph{Classical polynomial simulation and strict separation (\cref{sec:upper}).} We verify a linear deduction theorem and structural compilation from Gentzen $\PK$ derivations (\id{FregeDerivation}) to Hilbert \id{ClassicalFrege}, translate Buss's $\PHP_{k-1}$ refutations along a composite bipartite formula matrix \id{phpMatIPC}, and prove \id{ipcFrege_strictly_p_dominated_by_classicalFrege} and \id{excluded_middle_exponential_speedup_atlas}.
+\end{enumerate}
+
+All claims, constants, and dependencies reported in this paper were verified by direct execution against Lean~4.34.0 compiled \tid{.olean} artifacts; \cref{sec:audit} records the exact axiom profile, the single private \id{noncomputable} definition inside the semantic separation lemma, and scope boundaries relative to substitution Frege and related formalizations.
+
+\section{Syntax, Kripke Semantics, and Constructive Calculi}
+\label{sec:calculi}
+
+The foundation in \tid{ImplicationalNaturalDeductionCore} and \tid{IntuitionisticFregeAndExtCore} separates two inductive formula algebras indexed by propositional variables in $\mathbb{N}$: pure implicational formulas \id{ImpForm} over $\{\mathrm{var}, \to\}$, and full intuitionistic formulas \id{IPCForm} over $\{\mathrm{var}, \bot, \to, \land, \lor\}$, defining $\neg\alpha := \alpha \to \bot$ and $\top := \bot \to \bot$. Both types equip every formula with a positive syntactic symbol size $\id{size} \ge 1$ (\id{ImpForm.size_pos}, \id{IPCForm.size_pos}) and decidable occurrence/substitution operations \id{occursIn}, \id{vars}, and \id{subst}. The natural embedding \id{ImpForm.toIPCForm} preserves syntactic size identically (\id{toIPCForm_size}).
+
+\subsection{Kripke Semantics and Single-World Classical Specialization}
+
+A general intuitionistic model \id{KripkeModel} packages a type \id{World}, a reflexive transitive accessibility relation \id{le}, and a persistent atomic valuation \id{val} satisfying $\id{le}\;u\;v \to \id{val}\;u\;p = \mathtt{true} \to \id{val}\;v\;p = \mathtt{true}$. Forcing relations \id{forces} (on \id{IPCForm}) and \id{forcesImp} (on \id{ImpForm}) satisfy upward monotonicity (\id{forces_mono}, \id{forcesImp_mono}) and coincide via \id{forcesImp_iff_forces_toIPCForm}. We also define constructive finite models \id{FinKripkeModel} over $\mathrm{Fin}\;\id{numWorlds}$ with Boolean accessibility and prove a constructive maximal-counterworld lemma \id{finKripke_exists_max_not} via reachability counting (\id{reachCount}).
+
+Specializing \id{KripkeModel} to the one-element frame \id{KripkeModel.singleton} induced by a classical Boolean valuation $\rho : \mathbb{N} \to \mathbb{B}$ equates Kripke forcing at its unique world with Boolean evaluation (\id{forcesImp_singleton_iff_eval}), giving immediate classical soundness from any Kripke soundness theorem.
+
+\subsection{Natural Deduction DAGs, Hilbert Frege, and Extended Frege}
+
+\begin{definition}[Proof Systems Formalized]
+Over $\Gamma$ (a context list of formulas) and goal $\gamma$, we formalize seven propositional calculi:
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+\item \emph{Implicational Natural Deduction DAG (\tid{NMImpDAG}, $\NMImp$).} A nonempty validated trace of steps \id{NMStep} (\id{leaf}, \id{impI}, \id{impE}) maintaining pairs $(\gamma_v, A_v)$ where $A_v$ tracks undischarged assumptions and the final node derives $\gamma$ with $A_{\mathrm{last}} \subseteq \Gamma$. Line count is trace length $\pi.\id{lines}$; symbol size sums conclusion sizes along \id{nmRun}.
+\item \emph{Tree-Like Implicational Natural Deduction (\tid{NMImpTree}, $\NMImpTree$).} An inductive proof tree with \id{hyp}, \id{impI}, and \id{impE} constructors.
+\item \emph{Implicational Hilbert Frege (\tid{IPCImpFrege}, $\IPCImp$).} A nonempty trace of \id{IPCImpStep} lines using hypotheses in $\Gamma$, the $K$ ($\alpha \to \beta \to \alpha$) and $S$ ($(\alpha \to \beta \to \gamma) \to (\alpha \to \beta) \to \alpha \to \gamma$) schemas (\id{IPCImpAxiom}), and modus ponens.
+\item \emph{Full Intuitionistic Natural Deduction DAG (\tid{NMIPCDAG}, $\NMIPC$).} A nonempty validated trace of \id{NMIPCStep} lines extending $\NMImp$ with $\land\mathrm{I}$, $\land\mathrm{E}_L$, $\land\mathrm{E}_R$, $\lor\mathrm{I}_L$, $\lor\mathrm{I}_R$, $\lor\mathrm{E}$, and $\bot\mathrm{E}$ ($\mathrm{EFQ}$), tracking undischarged hypotheses in \id{nmIPCRun}.
+\item \emph{Full Intuitionistic Hilbert Frege (\tid{IPCFrege}, $\IPCFrege$).} Modus ponens plus the nine standard intuitionistic axiom schemas (\id{IPCAxiom}: $K$, $S$, $\land\mathrm{I}$, $\land\mathrm{E}_L$, $\land\mathrm{E}_R$, $\lor\mathrm{I}_L$, $\lor\mathrm{I}_R$, $\lor\mathrm{E}$, and $\bot \to \alpha$).
+\item \emph{Acyclic Extended Intuitionistic Frege (\tid{IPCEF}, $\IPCEF$).} A list \id{defs} of extension definitions $q \leftrightarrow \psi$ validated in reverse order by \id{ipcExtDefsValidRev} (requiring $q$ to be fresh in $\Gamma$, goal, $\psi$, and earlier definitions) paired with a core \id{IPCFrege} proof from $\Gamma$ augmented by $q \to \psi$ and $\psi \to q$. Its line metric is $\pi.\id{lines} := \id{defs}.\id{length} + \id{core}.\id{lines}$.
+\item \emph{Classical Hilbert Frege (\tid{ClassicalFrege}, $\CFrege$).} Enriches \id{IPCAxiom} with the excluded-middle schema \id{ClassicalAxiom.lem} ($\alpha \lor \neg\alpha$).
+\end{enumerate}
+\end{definition}
+
+Soundness holds constructively across the board: \id{nmImpTree_sound} uses only \id{propext}; \id{nmImpDAG_sound}, \id{ipcImpFrege_sound}, \id{nmIPCDAG_sound}, \id{ipcFrege_sound}, and \id{classicalFrege_sound} depend only on \id{[propext, Quot.sound]}; and \id{ipcEF_sound} reduces soundness to \id{ipcFrege_sound} via backward extension elimination.
+
+\subsection{\texorpdfstring{Explicit $p$-Simulations and Extension Elimination}{Explicit p-Simulations and Extension Elimination}}
+
+Unlike classical Frege, where the relationship between DAG natural deduction and Hilbert calculi requires care for discharged assumptions, all intuitionistic variants above translate constructively with explicit polynomial bounds (\cref{thm:simulations}). Notice that for $\IPCEF$, translating backward in reverse definition order by substituting $\psi$ for extension atom $q$ eliminates every pair $(q \to \psi, \psi \to q)$ using only 5 lines per definition ($\mathrm{id}(\psi)$ plus hypothesis discharge via \id{elimOneDefWithBound}), leaving line count bounded by $5t$ even though formula symbol sizes can grow exponentially. This linear line-count elimination matches Hrube\v{s}~\cite{hrubes2007lower} and Je\v{r}\'abek~\cite{jerabek2009substitution} (see \cref{sec:audit} for symbol-size and $\IPCSF$ scope).
+
+\begin{theorem}[Constructive Polynomial Simulations]
+\label{thm:simulations}
+All translations below are verified as explicit Lean~4 functions with proved line-count bounds:
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+\item $\IPCImp \le_p \NMImp$: \id{ipcImpFrege_to_nmImpDAG} converts any $t$-line \id{IPCImpFrege} derivation into an \id{NMImpDAG} derivation with at most $9t$ lines (\id{ipcImpFrege_to_nmImpDAG_lines_le}).
+\item $\IPCImp \le_p \NMImpTree$: \id{ipcImpFrege_to_nmImpTree} targets tree-like natural deduction with at most $12t$ lines (\id{ipcImpFrege_to_nmImpTree_lines_le}).
+\item $\NMImp \le_p \IPCImp$: \id{nmImpDAG_to_ipcImpFrege} simulates each node $(\gamma_v, A_v)$ as an iterated implication $\bigwedge A_v \to \gamma_v$ in at most $t\bigl(100(t+1)^2 + 10\bigr) + 6$ lines (\id{nmImpDAG_to_ipcImpFrege_lines_le}).
+\item Implicational embeddings: \id{nmImpDAG_to_nmIPCDAG} and \id{ipcImpFrege_to_ipcFrege} embed $\NMImp$ into $\NMIPC$ and $\IPCImp$ into $\IPCFrege$ with identical line counts.
+\item $\IPCFrege \le_p \NMIPC$: \id{ipcFrege_to_nmIPCDAG} compiles each of the nine axiom schemas into constant-length natural-deduction blocks, giving at most $11t$ lines (\id{ipcFrege_to_nmIPCDAG_lines_le}).
+\item Extension elimination on lines: \id{ipcEF_to_ipcFrege} eliminates acyclic definitions in at most $5t$ lines (\id{ipcEF_to_ipcFrege_lines_le}), and \id{ipcEF_to_nmIPCDAG} compiles directly to $\NMIPC$ in at most $55t$ lines (\id{ipcEF_to_nmIPCDAG_lines_le}).
+\item Intuitionistic-to-classical embedding: \id{ipcFrege_to_classicalFrege} maps \id{IPCFrege} into \id{ClassicalFrege} preserving both \id{lines} and \id{symbolSize} identically, depending only on \id{propext}.
+\end{enumerate}
+\end{theorem}
+
+An essential invariant for the interpolation construction in \cref{sec:interp} is subformula closure of assumptions: \id{nmRun_hyps_sub_formulas} and \id{nmIPCRun_hyps_sub_formulas} verify that every formula in a node's undischarged list $A_v$ already appeared as the conclusion $\gamma_u$ of an earlier node $u \le v$ in the trace.
+
+\section{Disjunction-Free Monotone Interpolation via Aczel's \texorpdfstring{$P$-Slash}{P-Slash}}
+\label{sec:interp}
+
+To avoid constructing countermodel Kripke frames directly as in Hrube\v{s}'s original argument~\cite{hrubes2007lower}, \tid{DisjunctionFreeMonotoneInterpolation} mechanizes the simplified feasible disjunction and interpolation method due to Buss--Mints~\cite{buss1999complexity} and Je\v{r}\'abek~\cite{jerabek2025simplified}. The proof composes three modular layers: rule-closure compilation into monotone circuits, Aczel $P$-slash soundness, and syntactic split reduction.
+
+\subsection{\texorpdfstring{Monotone $\Pi$-Closure Circuits}{Monotone Pi-Closure Circuits}}
+
+Every $t$-line natural deduction DAG (\id{NMImpDAG} or \id{NMIPCDAG}) extracts via \id{nmImpRules} / \id{nmIPCRules} into a list \id{rules} of $t$ inference rules \id{ClPiRule}, where the $v$-th rule carries conclusion $\gamma_v$ and hypothesis list $A_v$. Given a base Boolean predicate $P_0$, let \id{clPiStep} mark rule $v$ active whenever every hypothesis $\theta \in A_v$ either satisfies $P_0(\theta)$ or already matches an active rule conclusion; iterating \id{clPiStep} $t$ times (\id{clPiIter}) reaches a fixed point \id{clPiMem} (\id{clPiActive_fixed}). Because rule satisfaction checks only membership in a finite universe of $O(t)$ conclusions plus $P_0$-inputs with positive monotonicity across steps, \id{clPiCircuit} compiles $t$ synchronous closure rounds directly into a negation-free well-formed \id{MonotoneCircuit} using at most $4(t+1)^3 + 4$ two-input monotone gates. Any predicate $\id{Inv}$ holding on $P_0$ and preserved by all rules holds throughout \id{clPiMem} (\id{clPiMem_sound_prop}).
+
+\subsection{\texorpdfstring{Aczel's $P$-Slash and Constructive Disjunction Property}{Aczel's P-Slash and Constructive Disjunction Property}}
+
+Given a rule-closed predicate $P$, we define two realizability predicates~\cite{aczel1968saturated}:
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
+\item On \id{ImpForm} relative to a designated target atom $u$ (\id{slashedImp}\;$u\;P$): an atom $p$ is slashed iff $p \ne u$ (abbreviated $\nmid u$ and $\mid p$ for $p \ne u$), and $(\alpha \to \beta)$ is slashed iff $(P(\alpha) \land \alpha \mid_u) \to (P(\beta) \land \beta \mid_u)$.
+\item On full \id{IPCForm} (\id{slashedIPC}\;$P$): every atom satisfies \id{True}, $\bot$ satisfies \id{False}, implications require $(P(\alpha) \land \mid\alpha) \to (P(\beta) \land \mid\beta)$, conjunctions require both realized conjuncts, and disjunctions require a constructive disjunct witness $(P(\alpha) \land \mid\alpha) \lor (P(\beta) \land \mid\beta)$.
+\end{itemize}
+Induction over valid DAG steps proves \id{nmImp_slash_sound} and \id{nmIPC_slash_sound}: if $P$ is closed under \id{rules} and every assumption in $\Gamma$ satisfies $P(\theta) \land \mid\theta$, then the goal $\gamma$ satisfies $P(\gamma) \land \mid\gamma$.
+
+Instantiating $P$ with \id{clPiMem} under empty base predicate $P_0 \equiv \mathtt{false}$ on an empty-context disjunction proof yields a purely constructive proof of Buss and Mints's feasible disjunction property~\cite{buss1999complexity} in quadratic line count:
+
+\begin{theorem}[Feasible Disjunction Property, \tid{nmIPC_feasible_disjunction}]
+\label{thm:feasible-disj}
+From any $t$-line \id{NMIPCDAG} proof of $\alpha_0 \lor \alpha_1$ from empty context, the compiler constructively extracts $i \in \{0, 1\}$ and an \id{NMIPCDAG} proof of $\alpha_i$ of at most $4(t+1)^2$ lines, together with Kripke validity of $\alpha_i$.
+\end{theorem}
+
+\subsection{Disjunction-Free Monotone Interpolation Theorems}
+
+To interpolate split disjunctions $\bigwedge_{i<m}(p_i \lor p'_i) \vdash \alpha_0(\vec{p}, \vec{r}) \lor \alpha_1(\vec{p}', \vec{s})$ where $\vec{p}$ is disjoint from $\alpha_1$ and $\vec{p}'$ is disjoint from $\alpha_0$, an assignment $a : \mathrm{Fin}\;m \to \mathbb{B}$ activates $P_0(p_i) = a(i)$ and keeps $\vec{p}'$ unactivated. Classical soundness of every rule in \id{nmIPCRules} ensures that if $\alpha_0$ fails under an extension $v$ agreeing with $a$ on $\vec{p}$, then $a$ cannot derive $\alpha_0$ via \id{clPiMem}, forcing \id{clPiCircuit} to evaluate to \texttt{false} (and symmetrically to \texttt{true} when $\alpha_1$ fails on $\vec{p}' \mapsto \neg a$). For the implicational fragment, \id{impSplitGoal}\;$u\;\vec{p}\;\vec{p}'\;\alpha_0\;\alpha_1$ encodes disjunctions via the Russell--Prawitz translation using fresh target variable $u$:
+\[
+\Phi_{\mathrm{split}}(u, \vec{p}, \vec{p}', \alpha_0, \alpha_1)
+:= \Bigl(\bigwedge_{i<m}\bigl((p_i \to u) \to (p'_i \to u) \to u\bigr)\Bigr)
+\longrightarrow \bigl((\alpha_0 \to u) \to (\alpha_1 \to u) \to u\bigr).
+\]
+Substituting $u \mapsto (\alpha_0 \lor \alpha_1)$ lifts any $\NMImp$ proof into $\NMIPC$ with equal line count while preserving split realizability. Combining with \cref{thm:simulations} gives five monotone interpolation theorems:
+
+\begin{theorem}[Disjunction-Free Monotone Interpolation]
+\label{thm:monotone-interp}
+Let $p, p' : \mathrm{Fin}\;m \to \mathbb{N}$ have disjoint ranges ($p$ injective), $p'_j \notin \alpha_0.\id{vars}$, and $p_i \notin \alpha_1.\id{vars}$. From a $t$-line proof $\pi$, there constructively exists a well-formed negation-free \id{MonotoneCircuit} $C$ separating falsifying assignments of $\alpha_0$ ($C(a) = \mathtt{false}$) from falsifying assignments of $\alpha_1$ ($C(a) = \mathtt{true}$) with gate count bound:
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+\item $C.\id{size} \le 4(t+1)^3 + 4$ for $\NMIPC$ (\id{nmIPC_monotone_interpolation}) and for $\NMImp$ on \id{impSplitGoal} (\id{nmImp_monotone_interpolation}, with $u$ fresh);
+\item $C.\id{size} \le 4(9t+1)^3 + 4$ for $\IPCImp$ on \id{impSplitGoal} (\id{ipcImpFrege_monotone_interpolation});
+\item $C.\id{size} \le 4(11t+1)^3 + 4$ for $\IPCFrege$ from \id{ipcSplitHyps} (\id{ipcFrege_monotone_interpolation}); and
+\item $C.\id{size} \le 4(55t+1)^3 + 4$ for line-counted $\IPCEF$ from \id{ipcSplitHyps} (\id{ipcEF_monotone_interpolation}).
+\end{enumerate}
+\end{theorem}
+
+\section{Exponential Lower Bounds on Implicational Clique--Coloring}
+\label{sec:lbs}
+
+\tid{IntuitionisticFregeLowerBounds} instantiates \cref{thm:monotone-interp} on purely implicational Clique--Coloring tautologies $\Phi_{n,k}$ (\id{cliqueColorImp}\;$n\;k$). Because classical negation and disjunction are absent from \id{ImpForm}, refutations encode contradiction relative to fresh target atoms $v$ (for coloring), $w$ (for cliques), and $u$ (for the top-level implicational split). Let $E = \mathrm{Fin}\;(n \cdot n)$ index ordered vertex pairs $(x_e, y_e)$, and allocate pairwise disjoint variable blocks for split edge atoms $p_e, p'_e$, coloring variables $q_{i,\ell}$ ($i < n, \ell < k - 1$), clique variables $r_{a,i}$ ($a < k, i < n$), and target atoms $u, v, w$. We define:
+\begin{align*}
+\alpha_{n,k}(\vec{p}, \vec{q}, v) &:=
+\Bigl(\bigwedge_{i<n} \bigl(\bigwedge_{\ell<k-1}(q_{i,\ell} \to v) \to v\bigr)\Bigr)
+\land \Bigl(\bigwedge_{i_1 \ne i_2, \ell} (q_{i_1,\ell} \to q_{i_2,\ell} \to p_{(i_1,i_2)} \to v)\Bigr)
+\longrightarrow v,\\
+\beta_{n,k}(\vec{p}', \vec{r}, w) &:=
+\Bigl(\bigwedge_{a<k} \bigl(\bigwedge_{i<n}(r_{a,i} \to w) \to w\bigr)\Bigr)
+\land \Bigl(\bigwedge_{a<b, i} (r_{a,i} \to r_{b,i} \to w)\Bigr)\\
+&\qquad\land \Bigl(\bigwedge_{a\ne b, e} (r_{a,x_e} \to r_{b,y_e} \to p'_e \to w)\Bigr)
+\longrightarrow w,
+\end{align*}
+\noindent Syntactic formulas \id{alphaColoringImp}\;$n\;k$ and \id{betaCliqueImp}\;$n\;k$ formalize these clauses via iterated right-nested implications (\id{impChain}), giving $\Phi_{n,k} := \id{impSplitGoal}\;\id{ccUVar}\;\vec{p}\;\vec{p}'\;\alpha_{n,k}\;\beta_{n,k}$. Constructive derivation \id{cliqueColorImp_nmImpTree} proves intuitionistic validity for every $n$ and $k \ge 1$ (\id{cliqueColorImp_ipcImp_provable} and \id{cliqueColorImp_kripke_valid}), while \id{cliqueColorImp_size_le} bounds syntactic size by $30(n+k+2)^4$.
+
+Every $(k-1)$-coloring falsifies $\alpha_{n,k}$ (\id{alphaColoringImp_coloringAssign_false}), and every $k$-clique $S \subseteq \mathrm{Fin}\;n$ falsifies $\beta_{n,k}$ (\id{betaCliqueImp_cliqueAssign_false}) via the private valuation \id{cliqueVal} that enumerates $S$ into $r_{a,i}$. Applying \id{separatesCliqueColoring_of_interpolator} to the upstream monotone lower bound \id{razborov_alon_boppana_exp_bound} yields unconditional exponential proof-line lower bounds across all intuitionistic systems:
+
+\begin{theorem}[Exponential Lower Bounds for Clique--Coloring]
+\label{thm:exp-lbs}
+For every $t \ge 2$ and $n \ge 256\,t^8$, set $k = t^2 + 1$. Then:
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+\item \emph{Empty-context implicational systems:}
+\begin{align*}
+2^t &\le 4(\pi.\id{lines} + 1)^3 + 4 &&\text{for every }\pi : \id{NMImpDAG}\;[]\;\Phi_{n,k},\\
+2^t &\le 4(d.\id{lines} + 1)^3 + 4 &&\text{for every }d : \id{NMImpTree}\;[]\;\Phi_{n,k},\\
+2^t &\le 4(9\,\pi.\id{lines} + 1)^3 + 4 &&\text{for every }\pi : \id{IPCImpFrege}\;[]\;\Phi_{n,k}.
+\end{align*}
+\item \emph{Split-hypothesis full intuitionistic Frege and line-counted $\IPCEF$:} for \id{cliqueColorIPC} $= \alpha_{n,k} \lor \beta_{n,k}$ under \id{ipcSplitHyps}, $2^t \le 4(11\,\pi.\id{lines}+1)^3+4$ on \id{IPCFrege} and $2^t \le 4(55\,\pi.\id{lines}+1)^3+4$ on \id{IPCEF}.
+\item \emph{Empty-context full intuitionistic Frege and $\IPCEF$:} unpacking each implication split in $\Phi_{n,k}$ via $n^2$ linear natural-deduction disjunction elimination steps (\id{applyDisjSplits}) adds $11\,n^2 + 8$ lines, proving
+\begin{align*}
+2^t &\le 4(11\,\pi.\id{lines} + 11\,n^2 + 9)^3 + 4 &&\text{for every }\pi : \id{IPCFrege}\;[]\;\Phi_{n,k},\\
+2^t &\le 4(55\,\pi.\id{lines} + 11\,n^2 + 9)^3 + 4 &&\text{for every }\pi : \id{IPCEF}\;[]\;\Phi_{n,k}.
+\end{align*}
+\end{enumerate}
+\end{theorem}
+
+Taking $n = 256\,t^8$ in \cref{thm:exp-lbs} refutes polynomial proof-size bounds universally: theorems \id{no_polysize_nmImp_proofs_for_ipcImp_tautologies}, \id{no_polysize_ipcImpFrege_proofs_for_ipcImp_tautologies}, \id{no_polysize_ipcFrege_proofs_for_ipcImp_tautologies}, and \id{no_polysize_ipcEF_line_proofs_for_ipcImp_tautologies} establish $\neg\exists C\,d,\;\forall \varphi,\;\id{kripkeValidImp}\;\varphi \to \exists \pi,\;\pi.\id{lines} \le C\,\varphi.\id{size}^d$.
+
+\section{Classical Upper Bound and Strict \texorpdfstring{$p$-Domination}{p-Domination}}
+\label{sec:upper}
+
+To turn \cref{thm:exp-lbs} into an unconditional separation against $\CFrege$, \tid{ClassicalFregeCore}, \tid{ClassicalFregeAndBussTranslation}, and \tid{IntuitionisticVsClassicalFregeSeparation} construct explicit polynomial-size \id{ClassicalFrege} proofs of $\Phi_{n,k}$.
+
+\subsection{Linear Combinators and Gentzen \texorpdfstring{$\PK$}{PK} Translation}
+
+\tid{ClassicalFregeCore} develops infrastructure for compositional Hilbert derivations while tracking both line count and per-formula maximum symbol size (\id{cfMaxSizeBound}):
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
+\item \emph{Bounded Deduction Theorem (\id{cfDeduction}):} discharges a hypothesis $\alpha$ from $\id{ClassicalFrege}\;(\alpha :: \Gamma)\;\gamma$ with line blowup at most a constant factor ($O(\pi.\id{lines})$) and additive formula growth bounded by $O(\alpha.\id{size} + M)$.
+\item \emph{Embedding via Lookup (\id{cfEmbedAppend}):} splices pre-derived lemma environments without duplicating shared proof lines.
+\item \emph{Structural Compilation of Gentzen $\PK$ (\id{fregeDerivation_to_classicalFrege}):} translates upstream bounded-depth Gentzen derivations \id{FregeDerivation} (formulas \id{AC02Formula} over $\{\bot,\top,\neg,\bigwedge,\bigvee\}$ and sequents \id{AC0Sequent}) via \id{ac0ToIPC} and \id{seqToIPC} along any substitution $\tau$ bounded by $B \ge 1$. Each of the 12 Gentzen inference steps compiles into constant-size Hilbert combinators (\id{cfCutComb}, \id{cfNegLComb}, \id{cfNegRComb}, \id{cfDistAndR}), proving total \id{ClassicalFrege} line count at most $30000 \cdot \pi.\id{symbolSize}^3$ and polynomial total symbol size. Specializing to a $\bot$-free refutation yields \id{fregeRefutation_to_classicalFrege_bot} deriving $\bot$ in at most $30000 \cdot \pi.\id{symbolSize}^3 + 6$ lines.
+\end{itemize}
+
+\subsection{\texorpdfstring{Polynomial Proofs of $\Phi_{n,k}$ from Buss's $\PHP$}{Polynomial Proofs of Clique-Coloring from Buss's PHP}}
+
+Given $m = k - 1$, \tid{IntuitionisticVsClassicalFregeSeparation} defines the composite bipartite indicator matrix in \id{IPCForm}:
+\[
+\id{phpMatIPC}\;n\;m\;a\;\ell := \bigvee_{i < n} \bigl(\id{var}(\id{ccRVar}\;n\;(m+1)\;a\;i) \land \id{var}(\id{ccQVar}\;n\;(m+1)\;i\;\ell)\bigr),
+\]
+mapping the $(m+1)m$ variables of $\PHP_m$ (\id{phpCNF}\;$m$) to witness ``clique vertex $a < m+1$ receives color $\ell < m$.'' The classical upper bound proceeds inside a bounded hypothesis context consisting of the split assumptions, $\neg\alpha_{n,k}$, and $\neg\beta_{n,k}$, assembled as follows:
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+\item Excluded middle (\id{cfSplitLem}, using \id{ClassicalAxiom.lem}) converts each implicational hypothesis $(p_e \to u) \to (p'_e \to u) \to u$ under $\neg u$ into the true classical disjunction $p_e \lor p'_e$, and similarly converts $\neg\alpha_{n,k}$ and $\neg\beta_{n,k}$ into falsified conjunctions/disjunctions (\id{cfNegWrapExtract}, \id{cfNegTotElim}, \id{cfImpNegToDisjNeg}).
+\item Short Hilbert derivations prove every substituted clause of $\PHP_m$ (\id{cfProvePhpTotalityClause}, \id{cfProvePhpInjectivityClause}, collected in \id{cfProvePhpCNFClause}): every vertex $a$ in the $(m+1)$-clique maps to some vertex $i$ carrying some color $\ell$, and two distinct clique vertices $a_1 \ne a_2$ cannot map to distinct graph vertices of the same color because $p_e \lor p'_e$ forces either a coloring conflict or a non-edge conflict.
+\item Substituting these clauses into the translated polynomial \id{FregeRefutation} of \id{phpCNF}\;$m$ from upstream \tid{BussFregePHPPolyProof}~\cite{buss1987polynomial} yields $\bot$, and iterated deduction steps discharge $\neg u$ (via double-negation elimination from excluded middle) and all context hypotheses to reconstruct the implicational chain $\Phi_{n,k}$.
+\end{enumerate}
+
+Theorem~\id{cliqueColorImp_classicalFrege_poly_proof} delivers explicit \id{ClassicalFrege} derivations of $\Phi_{n,k}$ whose line count and total symbol size are both bounded by $2^{260}(n + k + 2)^{80}$. Combining this classical upper bound with \cref{thm:simulations} and \cref{thm:exp-lbs} yields \id{ipcFrege_strictly_p_dominated_by_classicalFrege} and \id{excluded_middle_exponential_speedup_atlas} (\cref{lst:atlas}).
+
+\begin{lstlisting}[float=t,caption={Main unified separation theorem in \tid{IntuitionisticVsClassicalFregeSeparation.lean} (lines 2168--2187).},label={lst:atlas}]
+theorem excluded_middle_exponential_speedup_atlas :
+    (∀ {Γ : List IPCForm} {goal : IPCForm}, ClassicalFrege Γ goal → ∀ (ρ : Nat → Bool),
+      (∀ α ∈ Γ, α.eval ρ = true) → goal.eval ρ = true) ∧
+    (∀ n k : Nat, 1 ≤ k → kripkeValidImp (cliqueColorImp n k) ∧
+      (cliqueColorImp n k).size ≤ 30 * (n + k + 2) ^ 4) ∧
+    (∀ n k : Nat, 1 ≤ k →
+      ∃ π : ClassicalFrege [] (cliqueColorImp n k).toIPCForm,
+        π.lines ≤ 2 ^ 260 * (n + k + 2) ^ 80 ∧
+        π.symbolSize ≤ 2 ^ 260 * (n + k + 2) ^ 80) ∧
+    (∀ {t n : Nat}, 2 ≤ t → 256 * t ^ 8 ≤ n →
+      (∀ π : NMImpDAG [] (cliqueColorImp n (t ^ 2 + 1)),
+        2 ^ t ≤ 4 * (π.lines + 1) ^ 3 + 4) ∧
+      (∀ d : NMImpTree [] (cliqueColorImp n (t ^ 2 + 1)),
+        2 ^ t ≤ 4 * (d.lines + 1) ^ 3 + 4) ∧
+      (∀ π : IPCImpFrege [] (cliqueColorImp n (t ^ 2 + 1)),
+        2 ^ t ≤ 4 * (9 * π.lines + 1) ^ 3 + 4) ∧
+      (∀ π : IPCFrege [] (cliqueColorImp n (t ^ 2 + 1)).toIPCForm,
+        2 ^ t ≤ 4 * (11 * π.lines + 11 * (n * n) + 9) ^ 3 + 4) ∧
+      (∀ π : IPCEF [] (cliqueColorImp n (t ^ 2 + 1)).toIPCForm,
+        2 ^ t ≤ 4 * (55 * π.lines + 11 * (n * n) + 9) ^ 3 + 4))
+\end{lstlisting}
+
+\section{Verification Audit, Artifact Scope, and Related Work}
+\label{sec:audit}
+
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X r r r r r r@{}}
+\toprule
+Module (\tid{PNP/*.lean}) & LoC & Pub.\ Decls & Choice-Free & Pub.\ NC & Src.\ Decls (Thms) & Raw Consts \\
+\midrule
+\tid{ImplicationalNaturalDeductionCore} & 3,498 & 283 & 273 & 0 & 195 (107) & 1,089 \\
+\tid{IntuitionisticFregeAndExtCore} & 2,234 & 191 & 183 & 0 & 88 (43) & 747 \\
+\tid{DisjunctionFreeMonotoneInterpolation} & 3,346 & 50 & 36 & 0 & 105 (74) & 519 \\
+\tid{IntuitionisticFregeLowerBounds} & 2,070 & 50 & 20 & 0$^*$ & 93 (62) & 384 \\
+\tid{ClassicalFregeCore} & 2,186 & 133 & 85 & 0 & 114 (71) & 513 \\
+\tid{ClassicalFregeAndBussTranslation} & 2,634 & 124 & 65 & 0 & 173 (111) & 1,020 \\
+\tid{IntuitionisticVsClassicalFregeSeparation} & 2,198 & 9 & 4 & 0 & 44 (32) & 521 \\
+\midrule
+\textbf{Total (7 Modules)} & \textbf{18,166} & \textbf{840} & \textbf{666 (79.3\%)} & \textbf{0$^*$} & \textbf{812 (500)} & \textbf{4,793} \\
+\bottomrule
+\end{tabularx}
+\caption{Audited Lean~4.34.0 module inventory (0 \texttt{sorry}, 0 custom axioms across all 4,793 raw compiled \tid{.olean} constants). ``Pub.\ Decls'' counts non-internal exported constants, ``Choice-Free'' counts exported constants free of \tid{Classical.choice}, ``Src.\ Decls (Thms)'' counts explicit top-level declarations (and theorems), and ``Raw Consts'' counts all module constants in the \tid{.olean} environment including private and compiler auxiliaries. $^*$One private helper \tid{cliqueVal} at \tid{IntuitionisticFregeLowerBounds.lean:1019} is \tid{noncomputable}.}
+\label{tab:modules}
+\end{table}
+
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{6.05cm} c >{\raggedright\arraybackslash}p{2.95cm}@{}}
+\toprule
+Declaration & Module & Comp. & Verified Lean Axioms \\
+\midrule
+\tid{nmImpTree_sound} & \tid{ImplicationalNaturalDeductionCore} & Yes & \texttt{[propext]} \\[1pt]
+\tid{nmImpDAG_sound}, \tid{ipcImpFrege_sound} & \tid{ImplicationalNaturalDeductionCore} & Yes & \texttt{[propext, Quot.sound]} \\[1pt]
+\tid{ipcImpFrege_to_nmImpDAG}, \tid{nmImpDAG_to_ipcImpFrege} & \tid{ImplicationalNaturalDeductionCore} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\[1pt]
+\tid{ipcFrege_sound} & \tid{IntuitionisticFregeAndExtCore} & Yes & \texttt{[propext, Quot.sound]} \\[1pt]
+\tid{ipcEF_to_ipcFrege}, \tid{ipcEF_sound} & \tid{IntuitionisticFregeAndExtCore} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\[1pt]
+\tid{nmIPC_feasible_disjunction}, \tid{nmImp_monotone_interpolation}, \tid{ipcEF_monotone_interpolation} & \tid{DisjunctionFreeMonotoneInterpolation} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\[1pt]
+\tid{nmImp_exponential_line_lower_bound}, \tid{ipcFrege_emptyCtx_exponential_lower_bound} & \tid{IntuitionisticFregeLowerBounds} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\[1pt]
+\tid{classicalFrege_sound} & \tid{ClassicalFregeCore} & Yes & \texttt{[propext, Quot.sound]} \\[1pt]
+\tid{ipcFrege_to_classicalFrege} & \tid{ClassicalFregeCore} & Yes & \texttt{[propext]} \\[1pt]
+\tid{fregeDerivation_to_classicalFrege}, \tid{fregeRefutation_to_classicalFrege_bot} & \tid{ClassicalFregeAndBussTranslation} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\[1pt]
+\tid{cliqueColorImp_classicalFrege_poly_proof}, \tid{ipcFrege_strictly_p_dominated_by_classicalFrege}, \tid{excluded_middle_exponential_speedup_atlas} & \tid{IntuitionisticVsClassicalFregeSeparation} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\
+\bottomrule
+\end{tabularx}
+\caption{Representative kernel axiom and computability audit across key definitions and theorems.}
+\label{tab:axioms}
+\end{table}
+
+We audited all seven modules directly under Lean~4.34.0 (\id{Lean.collectAxioms}, \id{Lean.isNoncomputable}, and environment inspection across all 4,793 compiled constants), summarized in \cref{tab:modules,tab:axioms}. Core syntactic and Kripke-soundness definitions (\id{nmImpTree_sound}, \id{ipcFrege_to_classicalFrege}) depend only on \id{propext}, standard Hilbert/DAG soundness theorems depend only on \id{[propext, Quot.sound]}, and all 840 exported public declarations are computable (509 carry docstrings). Five explicit scope boundaries govern the formalization:
+
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+\item \emph{Extension Elimination by Line Count vs.\ Symbol Size and Substitution Frege.} Our lower bound for \id{IPCEF} (\id{no_polysize_ipcEF_line_proofs_for_ipcImp_tautologies}) measures total proof lines via constructive backward extension elimination ($\le 5\,\pi.\id{lines}$). Because unfolding extension definitions can increase formula sizes exponentially, this result establishes exponential line-count lower bounds for $\IPCEF$ (matching Hrube\v{s}~\cite{hrubes2007lower} and Je\v{r}\'abek~\cite{jerabek2009substitution} on line counts) and leaves substitution intuitionistic Frege ($\IPCSF$) and symbol-size lower bounds for unrestricted $\IPCEF$ outside our formal statements.
+\item \emph{Private Noncomputable Semantic Helper.} Inside \tid{IntuitionisticFregeLowerBounds}, the private helper \id{cliqueVal} (line~1019) is marked \id{noncomputable} because it extracts the bijection \id{S.equivFinOfCardEq} mapping a finite $k$-subset $S \subseteq \mathrm{Fin}\;n$ to $\mathrm{Fin}\;k$. It is used solely in the semantic proof that a $k$-clique falsifies $\beta_{n,k}$; every exported proof compiler, interpolant circuit constructor, and classical upper-bound compiler is computable.
+\item \emph{Closure Realizability vs.\ Kripke Constructions.} \tid{DisjunctionFreeMonotoneInterpolation} mechanizes the simplified $P$-slash rule-closure interpolation of Buss--Mints~\cite{buss1999complexity} and Je\v{r}\'abek~\cite{jerabek2025simplified} on natural-deduction DAGs. It does not formalize Hrube\v{s}'s original Kripke countermodel construction~\cite{hrubes2007lower}, modal-logic lower bounds~\cite{hrubes2007modal,hrubes2009lengths}, or Je\v{r}\'abek's general characterization of admissible rules and implicational subclasses~\cite{jerabek2017proof}.
+\item \emph{Audited Simulation Constants and Choice Profile.} Direct kernel and source inspection establishes tight linear bounds $\le 11t$ for \id{ipcFrege_to_nmIPCDAG_lines_le} and $\le 5t$ for \id{ipcEF_to_ipcFrege_lines_le}. Across the 840 public declarations, 174 (including \id{ipcImpFrege_to_nmImpDAG} and \id{cfDeduction}) touch \id{Classical.choice} through list/membership automation or finite-set combinatorics, while 666 public declarations ($79.3\%$) remain entirely choice-free.
+\item \emph{Polynomial Headroom and Open Classical Lower Bounds.} The classical upper bound \id{cliqueColorImp_classicalFrege_poly_proof} establishes an explicit degree-80 bound $2^{260}(n+k+2)^{80}$ sufficient for strict $p$-separation without optimizing constant factors. Nothing in this development establishes superpolynomial lower bounds for $\CFrege$, extended classical Frege, or unrestricted $\IPCSF$.
+\end{enumerate}
+
+\paragraph{Related Mechanized Work.}
+Within our broader repository, a companion development formalizes constructive bounded Heyting arithmetic (\id{TextbookHA}) and bounded-arithmetic unprovability results independently. Across the external Lean~4 ecosystem, \tid{FormalizedFormalLogic/Foundation}~\cite{saitou2026mechanizing} formalizes intuitionistic, minimal, classical, and modal Hilbert entailment alongside Heyting algebraic semantics and provability logic without propositional proof-length complexity bounds. Both \tid{leanprover/cslib}~\cite{barrett2026cslib} (via its frontier extensions) and \tid{open-goat/pequalnp-proofs}~\cite{mantinband2026pequalnp} formalize Cook--Reckhow proof systems, resolution width/space bounds, and monotone clique or Cutting Planes separations, while Thiemann~\cite{thiemann2022clique} verifies Razborov--Alon--Boppana's monotone clique bound in Isabelle/HOL and Forster, Kirst, and Wehr~\cite{forster2021completeness} analyze constructive completeness in Coq. To our knowledge, no prior formalization in any proof assistant mechanizes constructive $P$-slash monotone interpolation for intuitionistic DAG natural deduction, $2^{\Omega(n^{1/8})}$ lower bounds for implicational and full intuitionistic Frege, and Buss's polynomial $\PHP$ translation to separate intuitionistic Frege from classical Frege.
+
+\FloatBarrier
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}
