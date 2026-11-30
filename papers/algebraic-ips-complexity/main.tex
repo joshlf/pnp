@@ -76,6 +76,7 @@
 \newcommand{\IPS}{\mathsf{IPS}}
 \newcommand{\IPSLin}{\mathsf{IPS}_{\mathrm{LIN}}}
 \newcommand{\IPSLinF}{\mathsf{IPS}_{\mathrm{LIN},F}}
+\newcommand{\IPSLinQ}{\mathsf{IPS}_{\mathrm{LIN},\mathbb{Q}}}
 \newcommand{\EF}{\mathrm{EF}}
 \newcommand{\PK}{\mathsf{PK}}
 \newcommand{\ACz}{\mathsf{AC}^0}
@@ -88,6 +89,8 @@
 \newcommand{\PC}{\mathsf{PC}}
 \newcommand{\PCR}{\mathsf{PCR}}
 \newcommand{\PHP}{\mathrm{PHP}}
+\newcommand{\PSimulatesCircuit}{\mathsf{PSimulatesCircuit}}
+\newcommand{\ROABP}{\mathrm{ROABP}}
 \newcommand{\FPHP}{\mathrm{FPHP}}
 \newcommand{\PARITY}{\mathrm{PARITY}}
 \newcommand{\psim}{\le_p}
@@ -96,29 +99,31 @@
 \makeatletter
 \g@addto@macro{\UrlBreaks}{\UrlOrds\do\_\do\.}
 \makeatother
+\emergencystretch=1.5em
 
-\title{\textbf{Algebraic Proof Complexity ($\NS, \PC \subsetneq_p \IPSLin$), Monotone Algebraic Separations ($\mVP \subsetneq \mVNP, \VP$), and Coefficient-Space Algebraic Natural Proofs in Lean~4}}
+\title{\textbf{Algebraic Proof Complexity ($\NS, \PC \subsetneq_p \ROABP\text{-}\IPSLin \subsetneq_p \IPSLin$), Monotone Separations, and Algebraic Natural Proofs in Lean~4}}
 
 \author{Josh Liebow-Feeser\thanks{Email: \texttt{hello@joshlf.com}. Portions of the Lean~4 formalization and manuscript drafting were carried out with AI assistance under human architectural direction, theorem specification review, and automated Lean~4 kernel auditing.}}
 
-\date{November 29, 2026}
+\date{November 30, 2026}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-We present a verified Lean~4 formalization spanning algebraic proof complexity, monotone algebraic circuit separations, and coefficient-space algebraic natural proofs across ten self-contained modules totaling 28,528 lines and 5,675 kernel-checked declarations (3,877 choice-free; 5,607 computable; zero \texttt{sorry}s; zero custom axioms). First, we mechanize Grochow and Pitassi's Ideal Proof System ($\IPS$ and linear $\IPSLin$) over arbitrary commutative rings, proving unconditional soundness, polynomial simulations of Nullstellensatz ($\NS$), arbitrary-ring dynamic Polynomial Calculus ($\PC$), Extended Frege ($\EF$), Hilbert Frege, and Gentzen $\PK$, $O(n^3)$ $\IPS$ and $O(n^6)$ $\IPSLin$ refutations of the pigeonhole principle ($\PHP_n$) over $\mathbb{Q}$, $O(m^8)$ refutations of 4D-grid Tseitin formulas over $\mathbb{F}_2$, strict $p$-dominance over $\TreeRes$, $\DAGRes$ (over $\mathbb{F}_2$), and $\ACzF$ (over $\mathbb{Q}$), and the conditional reduction $\text{superpolynomial }\IPS \implies \VP \ne \VNP$ alongside a deterministic $\mathrm{PIT}$-oracle verification bridge to Cook--Reckhow optimality. Second, we formalize Razborov's partial-injection pigeon-dance reduction and Impagliazzo--Pudlák--Sgall partial-matching restrictions over arbitrary fields (including characteristic~$0$), proving $> n/2$ degree lower bounds for $\NS$, $\PC$, and $\PCR$ on functional and relational pigeonhole systems ($\FPHP_n^m$, $\PHP_n^m$), $2^{\lfloor n/8 \rfloor}$ monomial-size lower bounds on degree-$\le 2$ $\FPHP_n^{n+1}$ ($2^n$ on $\PHP_n^{n+1}$), and unconditional strict separations $\NS_F \subsetneq_p \IPSLinF$, $\PC_F \subsetneq_p \IPSLinF$, and $\PC_F \subsetneq_p \IPS_F$ across every field $F$. Third, we formalize monotone versus general algebraic DAG circuits ($\mVP$, $\mVNP$, $\VP$), prove Hyafil--Jerrum--Snir balanced product-rectangle decomposition, establish Jerrum and Snir's exponential permanent lower bound ($\mVP \subsetneq \mVNP$), and formalize Valiant's exponential cancellation separation ($\mVP \subsetneq \VP$) via Bird's $O(n^4)$ division-free determinant circuit and Tutte's Directed Matrix-Tree Theorem. Fourth, we prove $2^k$ partial-derivative and partition-matrix rank lower bounds for set-multilinear and bounded-product depth-3 circuits, certify that minor-determinant distinguishers naturalize over coefficient space, prove the Forbes--Shpilka--Volk / Grochow--Kumar--Saks--Saraf algebraic natural proofs barrier and hitting-set dichotomy, derive quantitative Schwartz--Zippel $\mathbb{Z}/p\mathbb{Z}$ coefficient-space density alongside sparse evasion, and combine Boolean and algebraic barriers in one theorem. We conclude with an explicit audit of conditional hypotheses, oracle abstractions, degree/size conventions, and choice and computability footprints.
+We present a verified Lean~4 formalization spanning algebraic proof complexity, restricted versus general Ideal Proof Systems, monotone algebraic circuit separations, and coefficient-space algebraic natural proofs across fifteen modules totaling 40,736 lines and 7,517 kernel-checked declarations (4,853 choice-free; 7,442 computable; zero \texttt{sorry}s; zero custom axioms). First, we mechanize Grochow and Pitassi's Ideal Proof System ($\IPS$ and linear $\IPSLin$) over arbitrary commutative rings, proving unconditional soundness, polynomial simulations of Nullstellensatz ($\NS$), arbitrary-ring dynamic Polynomial Calculus ($\PC$), Extended Frege ($\EF$), Hilbert Frege, and Gentzen $\PK$, $O(n^3)$ $\IPS$ and $O(n^6)$ $\IPSLin$ refutations of the pigeonhole principle ($\PHP_n$) over $\mathbb{Q}$, $O(m^8)$ refutations of 4D-grid Tseitin formulas over $\mathbb{F}_2$, strict $p$-dominance over $\TreeRes$, $\DAGRes$ (over $\mathbb{F}_2$), and $\ACzF$ (over $\mathbb{Q}$), and the conditional reduction $\text{superpolynomial }\IPS \implies \VP \ne \VNP$ alongside a deterministic $\mathrm{PIT}$-oracle verification bridge to Cook--Reckhow optimality. Second, we formalize Razborov's partial-injection pigeon-dance reduction and Impagliazzo--Pudlák--Sgall partial-matching restrictions over arbitrary fields (including characteristic~$0$), proving $> n/2$ degree lower bounds for $\NS$, $\PC$, and $\PCR$ on functional and relational pigeonhole systems ($\FPHP_n^m$, $\PHP_n^m$), $2^{\lfloor n/8 \rfloor}$ monomial-size lower bounds on degree-$\le 2$ $\FPHP_n^{n+1}$ ($2^n$ on $\PHP_n^{n+1}$), and unconditional strict separations $\NS_F \subsetneq_p \IPSLinF$, $\PC_F \subsetneq_p \IPSLinF$, and $\PC_F \subsetneq_p \IPS_F$ across every field $F$. Third, following Forbes, Shpilka, Tzameret, and Wigderson, we formalize $\ROABP\text{-}\IPSLin$ (fixed-order and per-multiplier-order) and depth-3 $\Sigma\Pi\Sigma\text{-}\IPSLin$ (bounded product-degree and unbounded-degree multilinear), verify Nisan's evaluation-dimension matrix-rank theorem and functional inverse rank transfer for $1/f(x)$, establish $2^{\Omega(n)}$ subset-sum lower bounds via Cauchy nonsingularity and alternating harmonic M\"obius inversion, construct explicit $O(n^{12})$ fixed-order $\ROABP\text{-}\IPSLin$ refutations of $\FPHP_n^{n+1}$ over $\mathbb{Q}$, and prove the unconditional three-tier hierarchy $\NS_{\mathbb{Q}} \subsetneq_p \mathrm{FixedOrder}\text{-}\ROABP\text{-}\IPSLinQ \le_p \ROABP\text{-}\IPSLinQ \subsetneq_p \IPSLinQ$ ($\PC_{\mathbb{Q}} \not\ge_p \mathrm{FixedOrder}\text{-}\ROABP\text{-}\IPSLinQ$, $\PC_{\mathbb{Q}} \subsetneq_p \IPSLinQ$, and $\Sigma\Pi\Sigma\text{-}\IPSLinQ \subsetneq_p \IPSLinQ$). Fourth, we formalize monotone versus general algebraic DAG circuits ($\mVP \subsetneq \mVNP$ and $\mVP \subsetneq \VP$ via Bird's determinant and Tutte's Directed Matrix-Tree Theorem). Fifth, we prove $2^k$ rank lower bounds, certify that minor-determinant distinguishers naturalize over coefficient space, prove the algebraic natural proofs barrier and hitting-set dichotomy, derive quantitative Schwartz--Zippel density alongside sparse evasion, and combine Boolean and algebraic barriers in one theorem.
 \end{abstract}
 
 \section{Introduction}
 \label{sec:intro}
 
-Algebraic complexity theory and propositional proof complexity meet at polynomial identity testing ($\mathrm{PIT}$): Grochow and Pitassi \citep{grochow2018ideal} proved that algebraic circuits certifying unsatisfiability as polynomial ideal combinations ($\IPS$) simultaneously $p$-simulate Extended Frege ($\EF$) and reduce superpolynomial proof-complexity lower bounds to Valiant's \citep{valiant1979completeness} $\VP \ne \VNP$ conjecture. Beneath $\IPS$, monomial-basis algebraic proof systems---Hilbert Nullstellensatz ($\NS$ \citep{beame1996lower}) and dynamic Polynomial Calculus ($\PC$/$\PCR$ \citep{clegg1996using})---suffer unconditional linear degree lower bounds \citep{razborov1998lower} and exponential monomial-size lower bounds \citep{impagliazzo1999lower} on the functional pigeonhole principle ($\FPHP_n^m$) over every field, separating them exponentially from linear $\IPSLin$. In circuit complexity, two parallel phenomena explain why unconditional lower bounds behave asymmetrically across algebraic models: forbidding subtraction yields unconditional exponential separations for monotone algebraic circuits ($\mVP \subsetneq \mVNP$ and $\mVP \subsetneq \VP$ \citep{valiant1980negation,jerrum1982exact}), whereas general rank-based lower bounds naturalize over polynomial coefficient space and collide with succinct hitting sets unless the algebraic natural proofs barrier is evaded \citep{forbes2018succinct,grochow2017towards}.
+Algebraic complexity theory and propositional proof complexity meet at polynomial identity testing ($\mathrm{PIT}$): Grochow and Pitassi \citep{grochow2018ideal} proved that algebraic circuits certifying unsatisfiability as polynomial ideal combinations ($\IPS$) simultaneously $p$-simulate Extended Frege ($\EF$) and reduce superpolynomial proof-complexity lower bounds to Valiant's \citep{valiant1979completeness} $\VP \ne \VNP$ conjecture. Beneath $\IPS$, monomial-basis algebraic proof systems---Hilbert Nullstellensatz ($\NS$ \citep{beame1996lower}) and dynamic Polynomial Calculus ($\PC$/$\PCR$ \citep{clegg1996using})---suffer unconditional linear degree lower bounds \citep{razborov1998lower} and exponential monomial-size lower bounds \citep{impagliazzo1999lower} on the functional pigeonhole principle ($\FPHP_n^m$) over every field, separating them exponentially from linear $\IPSLin$. Bridging these extremes, Forbes, Shpilka, Tzameret, and Wigderson \citep{forbes2021proof} introduced restricted $\IPSLin$ systems whose multipliers come from Read-Once Oblivious Algebraic Branching Programs ($\ROABP$s \citep{nisan1991lower}) or depth-3 $\Sigma\Pi\Sigma$ circuits \citep{raz2009lower}, proving unconditional exponential lower bounds via functional inverse rank transfer while showing that fixed-order $\ROABP\text{-}\IPSLin$ already simulates $\PHP$ counting arguments. In circuit complexity, forbidding subtraction yields unconditional exponential separations for monotone algebraic circuits ($\mVP \subsetneq \mVNP$ and $\mVP \subsetneq \VP$ \citep{valiant1980negation,jerrum1982exact}), whereas general rank-based lower bounds naturalize over polynomial coefficient space and collide with succinct hitting sets unless the algebraic natural proofs barrier is evaded \citep{forbes2018succinct,grochow2017towards}.
 
-Recent Lean~4 \citep{moura2021lean4} libraries have mechanized core algebraic algorithms and proof-complexity results, including \id{cslib-frontier} \citep{barrett2026cslib} (Nullstellensatz, Polynomial Calculus on Tseitin formulas, $\FPHP$ completeness, degree-$2$ Sum-of-Squares $\PHP$ \citep{grigoriev2002complexity}, Bird's division-free determinant \citep{bird2011simple}, Tutte's Directed Matrix-Tree theorem \citep{tutte1948dissection}, Ryser's permanent \citep{valiant1979completeness}, Nisan--Wigderson \citep{nisan1996lower} depth-3 bounds, Limaye--Srinivasan--Tavenas \citep{limaye2025superpolynomial} set-multilinear bounds, and input-space $\mathrm{PIT}$ hitting sets), \id{open-goat/pequalnp-proofs} \citep{mantinband2026pequalnp} (geometric complexity tools, $\mathrm{Res}(\oplus) \to \PC_{\mathbb{F}_2}$, and Razborov-style pseudo-reduction helpers), \citet{riis2026degree} (linear $> h/2$ $\NS$/$\PC$ degree lower bounds on $\FPHP$ over fields of positive prime characteristic), and \id{mathlib4} \citep{mathlib2020lean}. Building on and crediting those components, we present ten audited Lean~4.34 modules in \texttt{joshlf/pnp}\footnote{Public repository at \url{https://github.com/joshlf/pnp} (commit \texttt{7dd3573}, Lean \texttt{v4.34.0}).} contributing:
+Recent Lean~4 \citep{moura2021lean4} libraries have mechanized core algebraic algorithms and proof-complexity results, including \id{cslib-frontier} \citep{barrett2026cslib} (Nullstellensatz, Polynomial Calculus on Tseitin formulas, $\FPHP$ completeness, degree-$2$ Sum-of-Squares $\PHP$ \citep{grigoriev2002complexity}, $\ROABP$ split rank, Bird's division-free determinant \citep{bird2011simple}, Tutte's Directed Matrix-Tree theorem \citep{tutte1948dissection}, Ryser's permanent \citep{valiant1979completeness}, Nisan--Wigderson \citep{nisan1996lower} depth-3 bounds, Limaye--Srinivasan--Tavenas \citep{limaye2025superpolynomial} set-multilinear bounds, and input-space $\mathrm{PIT}$ hitting sets), \id{open-goat/pequalnp-proofs} \citep{mantinband2026pequalnp} (geometric complexity tools, $\mathrm{Res}(\oplus) \to \PC_{\mathbb{F}_2}$, and Razborov-style pseudo-reduction helpers), \citet{riis2026degree} (linear $> h/2$ $\NS$/$\PC$ degree lower bounds on $\FPHP$ over fields of positive prime characteristic), and \id{mathlib4} \citep{mathlib2020lean}. Building on and crediting those components, we present fifteen audited Lean~4.34 modules in \texttt{joshlf/pnp}\footnote{Public repository at \url{https://github.com/joshlf/pnp} (commit \texttt{f895262}, Lean \texttt{v4.34.0}).} contributing:
 \begin{enumerate}[leftmargin=1.5em]
   \item \textbf{Grochow--Pitassi $\IPS$ and conditional $\VP \ne \VNP$ (\cref{sec:ips}).} Straight-line algebraic DAG proofs $\IPS$ and $\IPSLin$ over arbitrary commutative rings, simulations of $\NS$, $\mathbb{F}_2$-$\PC$, $\EF$, Frege, and $\PK$, $O(n^3)$ $\PHP_n$ and Tseitin refutations, strict $p$-dominance over $\TreeRes$, $\DAGRes$, and $\ACzF$, Ryser's $\mathrm{Permanent} \in \VNP$, and the conditional $\VP \ne \VNP$ and $\mathrm{PIT}$-oracle optimality bridges.
   \item \textbf{Arbitrary-field $\NS$/$\PC$/$\PCR$ lower bounds and $\NS_F, \PC_F \subsetneq_p \IPSLinF$ (\cref{sec:pc-php}).} General commutative-ring $\PC \psim \IPSLin, \IPS$ compilation, Razborov's partial-injection pigeon-dance reduction over every field (including characteristic~$0$), $> n/2$ degree lower bounds for $\NS$/$\PC$/$\PCR$ on $\FPHP_n^m$ and $\PHP_n^m$, Impagliazzo--Pudlák--Sgall $2^{\lfloor n/8 \rfloor}$ and $2^n$ monomial-size lower bounds, and unconditional strict separations $\NS_F, \PC_F \subsetneq_p \IPSLinF$ and $\PC_F \subsetneq_p \IPS_F$ over every field $F$.
+  \item \textbf{FSTW restricted $\IPSLin$ hierarchy and $\FPHP$ vs.\ Subset-Sum (\cref{sec:fstw}).} Computable $\ROABP$ algebra, Nisan evaluation-dimension rank via subset M\"obius inversion, FSTW functional inverse rank transfer for $1/f(x)$, $2^{\Omega(n)}$ subset-sum lower bounds for $\ROABP\text{-}\IPSLin$, product-degree-$d$ $\Sigma\Pi\Sigma\text{-}\IPSLin$, and unbounded-degree multilinear $\Sigma\Pi\Sigma\text{-}\IPSLin$, explicit $O(n^{12})$ fixed-order $\ROABP\text{-}\IPSLin$ refutations of $\FPHP_n^{n+1}$, and strict three-tier separations over $\mathbb{Q}$.
   \item \textbf{Monotone algebraic separations $\mVP \subsetneq \mVNP$ and $\mVP \subsetneq \VP$ (\cref{sec:monotone}).} Kronecker support equivalence, balanced rectangle decomposition, the $2^{\Omega(n)}$ permanent lower bound, and the $2^{\Omega(n)}$ spanning-arborescence lower bound contrasted against an explicit $O(n^4)$ general circuit using subtraction.
   \item \textbf{Coefficient-space algebraic natural proofs and five-barriers synthesis (\cref{sec:alg-nat}).} Explicit monomial coefficient indexing, unconditional $2^k$ rank bounds, certified minor-determinant naturalization, the algebraic natural proofs barrier and finite hitting-set win--win dichotomy, Schwartz--Zippel $\mathbb{Z}/p\mathbb{Z}$ density and sparse evasion, and a unified Boolean $\times$ algebraic five-barriers theorem.
 \end{enumerate}
@@ -127,9 +132,9 @@ Recent Lean~4 \citep{moura2021lean4} libraries have mechanized core algebraic al
 \centering
 \caption{Main claims mapped to verified Lean~4 declarations in \texttt{PNP/} (\texttt{C-Free} denotes at most \texttt{[propext, Quot.sound]}).}
 \label{tab:claims}
-\footnotesize
-\setlength{\tabcolsep}{3pt}
-\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.95cm} l >{\raggedright\arraybackslash}X c@{}}
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.95cm} >{\raggedright\arraybackslash}p{5.0cm} >{\raggedright\arraybackslash}X c@{}}
 \toprule
 \textbf{Claim} & \textbf{Module (\texttt{PNP/})} & \textbf{Lean Declaration} & \textbf{C-Free?} \\
 \midrule
@@ -140,6 +145,9 @@ $\mathrm{Permanent} \in \VNP$ \& $\IPS \to \VP \ne \VNP$ & \tid{IdealProofSystem
 Ring $\PC \psim \IPSLin$, $\PCR$, $\FPHP$ & \tid{PolynomialCalculusPHPCore} & \tid{linearIPS_p_simulates_pc}, \tid{pcr_to_pc_same_degree}, \tid{fphpAxioms} & Mixed \\
 Partial-injection quotient \& cubes & \tid{PigeonDanceReduction} & \tid{PartialInj}, \tid{toPartialInjPoly}, \tid{dual_cubes_mem_N}, \tid{M_space} & Mixed \\
 $> n/2$ deg., $2^{\Omega(n)}$ size, $\PC \subsetneq_p \IPSLin$ & \tid{RazborovPCPHPLowerBound} & \tid{pc_fphp_degree_lower_bound}, \tid{ips_lin_exponentially_beats_ns_and_pc_on_php} & No \\
+$\ROABP$ Nisan rank \& FSTW transfer & \tid{ROABPAndEvalDimensionCore}, \tid{FunctionalLowerBoundMethodIPS} & \tid{nisan_roabp_width_ge_evalMatrix_rank}, \tid{fstw_roabp_ips_restrict_evalMatrix_rank_le} & No \\
+Subset-Sum $\ROABP$/$\Sigma\Pi\Sigma$ exp.\ LBs & \tid{SubsetSumROABPIPSLowerBound} & \tid{subsetSumUniv_roabp_ips_exp_lb}, \tid{subsetSumUniv_multilinear_sps_ips_exp_lb} & No \\
+$O(n^{12})$ $\FPHP$ $\ROABP$ \& FSTW atlas & \tid{FPHPROABPIPSUpperBound}, \tid{RestrictedVsGeneralIPSSeparations} & \tid{fphp_fixedOrder_roabp_ips_lin_poly_ub}, \tid{fstw_restricted_ips_hierarchy_atlas} & No \\
 Balanced rect.\ decomp. & \tid{MonotoneAlgebraicCore} & \tid{balanced_monotone_rectangle_decomposition}, \tid{mvp_subset_vp} & No \\
 $\mVP \subsetneq \mVNP$ & \tid{JerrumSnirMonotoneSeparations} & \tid{perm_monotone_exp_lower_bound}, \tid{mvp_strict_subset_mvnp} & No \\
 $\mVP \subsetneq \VP$ & \tid{JerrumSnirMonotoneSeparations} & \tid{arborescenceGenCirc_spec}, \tid{arborescence_monotone_exp_lower_bound}, \tid{mvp_strict_subset_vp} & No \\
@@ -154,7 +162,7 @@ Five-barriers grand synthesis & \tid{AlgebraicNaturalProofsBarrier} & \tid{five_
 \section{Architecture, Kernel Metrics, and Related Formalizations}
 \label{sec:arch}
 
-\cref{fig:arch} shows how the algebraic modules connect to shared propositional, monotone-Boolean, and barrier modules, while \cref{tab:metrics} reports exact audited counts gathered from the Lean~4 kernel environment across all ten modules using \id{Lean.collectAxioms} and \id{Lean.isNoncomputable} (matching \id{PNP.Audit.checkModules}). Of 5,675 audited declarations, 3,877 (68.3\%) avoid \id{Classical.choice}, 1,813 (31.9\%) depend on zero axioms (\texttt{\#[]}), 5,607 (98.8\%) are computable, 68 (1.2\%) are \id{noncomputable}, and zero declarations contain \id{sorryAx} or custom axioms.
+\cref{fig:arch} shows how the algebraic modules connect to shared propositional, monotone-Boolean, and barrier modules, while \cref{tab:metrics} reports exact audited counts gathered from the Lean~4 kernel environment across all fifteen modules using \id{Lean.collectAxioms} and \id{Lean.isNoncomputable} (matching \id{PNP.Audit.checkModules}). Of 7,517 audited declarations, 4,853 (64.6\%) avoid \id{Classical.choice}, 2,165 (28.8\%) depend on zero axioms (\texttt{\#[]}), 7,442 (99.0\%) are computable, 75 (1.0\%) are \id{noncomputable}, and zero declarations contain \id{sorryAx} or custom axioms.
 
 \begin{figure}[htbp]
 \centering
@@ -172,21 +180,25 @@ Five-barriers grand synthesis & \tid{AlgebraicNaturalProofsBarrier} & \tid{five_
   \node[box]  (pcphp) at (0, -2.25)  {\textbf{Pillar I-B: Razborov $\NS$/$\PC$/$\PCR$ $\FPHP$}\\ \tid{PolynomialCalculusPHPCore}, \tid{PigeonDanceReduction},\\ \tid{RazborovPCPHPLowerBound} (9,834 LoC)};
   \node[box]  (mono)  at (5.4, 0.2)  {\textbf{Pillar II: Monotone Algebra}\\ \tid{MonotoneAlgebraicCore},\\ \tid{JerrumSnirMonotoneSeparations} (5,499 LoC)};
   \node[box]  (alg)   at (10.8, 0.2) {\textbf{Pillar III: Alg.\ Natural Proofs}\\ \tid{AlgebraicNaturalProofsCore},\\ \tid{AlgebraicNaturalProofsBarrier} (3,764 LoC)};
+  \node[box]  (fstw)  at (5.4, -2.25){\textbf{Pillar I-C: FSTW Restricted $\IPSLin$}\\ \tid{ROABPAndEvalDimensionCore}, \tid{FunctionalLB*},\\ \tid{SubsetSum*}, \tid{FPHPROABP*}, \tid{Restricted*} (12,208 LoC)};
 
   \draw[arr] (bbase) -- (ips);
   \draw[arr] (ips) -- (pcphp);
   \draw[arr] (bbase.west) -- ++(-0.35, 0) |- (pcphp.west);
   \draw[arr] (mbase) -- (mono);
   \draw[arr] (nbase) -- (alg);
+  \draw[arr] (pcphp.east) -- (fstw.west);
+  \draw[arr] ([xshift=1.2cm]ips.south) -- ++(0,-0.45) -| ([xshift=-1.0cm]fstw.north);
+  \draw[arr] (alg.south) |- (fstw.east);
 \end{tikzpicture}%
 }%
-\caption{Module architecture linking shared Boolean/propositional foundations to the ten algebraic modules.}
+\caption{Module architecture linking shared Boolean/propositional foundations to the fifteen algebraic modules.}
 \label{fig:arch}
 \end{figure}
 
 \begin{table}[htbp]
 \centering
-\caption{Audited Lean~4 metrics across the 10 Paper~6 modules at commit \texttt{7dd3573} (zero \texttt{sorry}s, zero custom axioms).}
+\caption{Audited Lean~4 metrics across the 15 Paper~6 modules at commit \texttt{f895262} (zero \texttt{sorry}s, zero custom axioms).}
 \label{tab:metrics}
 \footnotesize
 \setlength{\tabcolsep}{3.5pt}
@@ -194,26 +206,31 @@ Five-barriers grand synthesis & \tid{AlgebraicNaturalProofsBarrier} & \tid{five_
 \toprule
 \textbf{Module (\texttt{PNP/})} & \textbf{LoC} & \textbf{Decls} & \textbf{\#[]} & \textbf{C-Free} & \textbf{Choice} & \textbf{Comp.} & \textbf{Noncomp.} \\
 \midrule
-\tid{IdealProofSystemCore}          & 3,299 & 808 & 213 & 713 & 95  & 807 & 1 \\
-\tid{IdealProofSystemSimulations}   & 3,312 & 485 & 111 & 355 & 130 & 485 & 0 \\
-\tid{IdealProofSystemAndValiant}    & 2,820 & 694 & 232 & 614 & 80  & 694 & 0 \\
-\tid{PolynomialCalculusPHPCore}     & 3,380 & 843 & 253 & 418 & 425 & 822 & 21 \\
-\tid{PigeonDanceReduction}          & 2,963 & 307 & 47  & 98  & 209 & 290 & 17 \\
-\tid{RazborovPCPHPLowerBound}       & 3,491 & 335 & 20  & 89  & 246 & 325 & 10 \\
-\tid{MonotoneAlgebraicCore}         & 2,053 & 680 & 317 & 503 & 177 & 680 & 0 \\
-\tid{JerrumSnirMonotoneSeparations} & 3,446 & 649 & 260 & 484 & 165 & 649 & 0 \\
-\tid{AlgebraicNaturalProofsCore}    & 3,191 & 770 & 360 & 602 & 168 & 754 & 16 \\
-\tid{AlgebraicNaturalProofsBarrier} & 573   & 104 & 0   & 1   & 103 & 101 & 3 \\
+\tid{IdealProofSystemCore}              & 3,299 & 808 & 213 & 713 & 95  & 807 & 1 \\
+\tid{IdealProofSystemSimulations}       & 3,312 & 485 & 111 & 355 & 130 & 485 & 0 \\
+\tid{IdealProofSystemAndValiant}        & 2,820 & 694 & 232 & 614 & 80  & 694 & 0 \\
+\tid{PolynomialCalculusPHPCore}         & 3,380 & 843 & 253 & 418 & 425 & 822 & 21 \\
+\tid{PigeonDanceReduction}              & 2,963 & 307 & 47  & 98  & 209 & 290 & 17 \\
+\tid{RazborovPCPHPLowerBound}           & 3,491 & 335 & 20  & 89  & 246 & 325 & 10 \\
+\tid{ROABPAndEvalDimensionCore}         & 2,542 & 453 & 153 & 303 & 150 & 450 & 3 \\
+\tid{FunctionalLowerBoundMethodIPS}     & 2,179 & 353 & 34  & 131 & 222 & 351 & 2 \\
+\tid{SubsetSumROABPIPSLowerBound}       & 2,362 & 302 & 19  & 143 & 159 & 300 & 2 \\
+\tid{FPHPROABPIPSUpperBound}            & 3,203 & 483 & 97  & 239 & 244 & 483 & 0 \\
+\tid{RestrictedVsGeneralIPSSeparations} & 1,922 & 251 & 49  & 160 & 91  & 251 & 0 \\
+\tid{MonotoneAlgebraicCore}             & 2,053 & 680 & 317 & 503 & 177 & 680 & 0 \\
+\tid{JerrumSnirMonotoneSeparations}     & 3,446 & 649 & 260 & 484 & 165 & 649 & 0 \\
+\tid{AlgebraicNaturalProofsCore}        & 3,191 & 770 & 360 & 602 & 168 & 754 & 16 \\
+\tid{AlgebraicNaturalProofsBarrier}     & 573   & 104 & 0   & 1   & 103 & 101 & 3 \\
 \midrule
-\textbf{Total (10 modules)}         & \textbf{28,528} & \textbf{5,675} & \textbf{1,813} & \textbf{3,877} & \textbf{1,798} & \textbf{5,607} & \textbf{68} \\
+\textbf{Total (15 modules)}             & \textbf{40,736} & \textbf{7,517} & \textbf{2,165} & \textbf{4,853} & \textbf{2,664} & \textbf{7,442} & \textbf{75} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \paragraph{Related Formalizations.}
-Several Lean~4 libraries formalize algebraic components that our work builds on and credits explicitly. \id{mathlib4} \citep{mathlib2020lean} provides \id{MvPolynomial}, \id{Matrix.det}, \id{Matrix.permanent}, \id{schwartz_zippel_totalDegree}, and Bird's division-free determinant algorithm \citep{bird2011simple} (\id{BirdDet}). \id{cslib-frontier} \citep{barrett2026cslib} mechanizes Hilbert Nullstellensatz (\tid{Nullstellensatz/*}), algebraic $\FPHP$ completeness (\tid{Algebraic/FunctionalPigeonhole.lean}, without degree lower bounds), Impagliazzo--Pudlák--Sgall subset-sum degree bounds (\tid{Algebraic/SubsetSum.lean}), Polynomial Calculus Tseitin $\Omega(n)$ bounds in $\mathrm{char} \ne 2$ and $\mathrm{Res} \psim \PCR$ (\tid{PolynomialCalculus/Tseitin.lean}, \tid{TseitinExpander.lean}, \tid{Resolution.lean}), Grigoriev--Hirsch--Pasechnik \citep{grigoriev2002complexity} degree-$2$ Sum-of-Squares $\PHP$ upper bounds (\tid{SumOfSquares/Pigeonhole.lean}), Bird's determinant circuit (\tid{Circuit/Bird.lean}), Tutte's weighted Directed Matrix-Tree theorem \citep{tutte1948dissection} (\tid{Digraph/MatrixTree.lean}), Ryser's permanent (\tid{Data/Matrix/Ryser.lean}), general $\VP$/$\VNP$ (\tid{Circuit/Arithmetic/*}), Nisan--Wigderson \citep{nisan1996lower} depth-3 bounds (\tid{DepthThree.lean}), Limaye--Srinivasan--Tavenas \citep{limaye2025superpolynomial} set-multilinear bounds (\tid{SetMultilinearLowerBound.lean}), and input-space $\mathrm{PIT}$ hitting sets (\tid{HittingSet/*}). \citet{mantinband2026pequalnp} (\id{open-goat/pequalnp-proofs}) mechanize $\mathrm{Res}(\oplus) \to \PC_{\mathbb{F}_2}$ (\tid{L109}), Razborov-style $\PC$ pseudo-reduction helpers (without $\PHP$/$\FPHP$ lower bounds or $\IPS$ simulations), and Geometric Complexity Theory helpers (\tid{Gct/*}). For pigeonhole bounds, \citet{riis2026degree} (\tid{SR123/degree-profiles-linear-bounds}) already mechanizes linear $> h/2$ degree lower bounds for Nullstellensatz and Polynomial Calculus on functional pigeonhole axioms (\tid{PigeonholePadding.lean} \id{H_half_linear} and \tid{PigeonholeRestriction.lean} \id{gap_one_both_linear}) over fields of positive prime characteristic (\texttt{[CharP F p]}). Independent formalizations of Bird/Berkowitz determinants also exist in Coq (\texttt{CoqEAL}) and Isabelle/AFP (\texttt{Kirchhoff\_Matrix\_Tree}, \texttt{Berkowitz}).
+Several Lean~4 libraries formalize algebraic components that our work builds on and credits explicitly. \id{mathlib4} \citep{mathlib2020lean} provides \id{MvPolynomial}, \id{Matrix.det}, \id{Matrix.permanent}, \id{schwartz_zippel_totalDegree}, and Bird's division-free determinant algorithm \citep{bird2011simple} (\id{BirdDet}). \id{cslib-frontier} \citep{barrett2026cslib} mechanizes Hilbert Nullstellensatz (\tid{Nullstellensatz/*}), algebraic $\FPHP$ completeness (\tid{Algebraic/FunctionalPigeonhole.lean}, without degree lower bounds), Impagliazzo--Pudlák--Sgall subset-sum degree bounds (\tid{Algebraic/SubsetSum.lean}), Polynomial Calculus Tseitin $\Omega(n)$ bounds in $\mathrm{char} \ne 2$ and $\mathrm{Res} \psim \PCR$ (\tid{PolynomialCalculus/Tseitin.lean}, \tid{TseitinExpander.lean}, \tid{Resolution.lean}), Grigoriev--Hirsch--Pasechnik \citep{grigoriev2002complexity} degree-$2$ Sum-of-Squares $\PHP$ upper bounds (\tid{SumOfSquares/Pigeonhole.lean}), $\ROABP$ split-rank primitives (\tid{Computability/Circuit/Arithmetic/ROABP.lean}, \tid{ROABP/SplitRank.lean}), Bird's determinant circuit (\tid{Circuit/Bird.lean}), Tutte's weighted Directed Matrix-Tree theorem \citep{tutte1948dissection} (\tid{Digraph/MatrixTree.lean}), Ryser's permanent (\tid{Data/Matrix/Ryser.lean}), general $\VP$/$\VNP$ (\tid{Circuit/Arithmetic/*}), Nisan--Wigderson \citep{nisan1996lower} depth-3 bounds (\tid{DepthThree.lean}), Limaye--Srinivasan--Tavenas \citep{limaye2025superpolynomial} set-multilinear bounds (\tid{SetMultilinearLowerBound.lean}), and input-space $\mathrm{PIT}$ hitting sets (\tid{HittingSet/*}). \citet{mantinband2026pequalnp} (\id{open-goat/pequalnp-proofs}) mechanize $\mathrm{Res}(\oplus) \to \PC_{\mathbb{F}_2}$ (\tid{L109}), Razborov-style $\PC$ pseudo-reduction helpers (without $\PHP$/$\FPHP$ lower bounds or $\IPS$ simulations), and Geometric Complexity Theory helpers (\tid{Gct/*}). For pigeonhole bounds, \citet{riis2026degree} (\tid{SR123/degree-profiles-linear-bounds}) already mechanizes linear $> h/2$ degree lower bounds for Nullstellensatz and Polynomial Calculus on functional pigeonhole axioms (\tid{PigeonholePadding.lean} \id{H_half_linear} and \tid{PigeonholeRestriction.lean} \id{gap_one_both_linear}) over fields of positive prime characteristic (\texttt{[CharP F p]}). Independent formalizations of Bird/Berkowitz determinants also exist in Coq (\texttt{CoqEAL}) and Isabelle/AFP (\texttt{Kirchhoff\_Matrix\_Tree}, \texttt{Berkowitz}).
 
-To our knowledge, no prior formalization in Lean~4 or other interactive theorem provers mechanizes Grochow--Pitassi's Ideal Proof System ($\IPS$ and $\IPSLin$) with simulations of $\EF$/Frege/$\PK$ and arbitrary-ring $\PC$, Razborov's characteristic-free pigeon-dance degree bounds over arbitrary fields (including characteristic~$0$ $\mathbb{Q}$ and $\mathbb{R}$) together with $\PCR$ $\FPHP$ bounds, Impagliazzo--Pudlák--Sgall $2^{\Omega(n)}$ monomial-size bounds on degree-$\le 2$ $\FPHP_n^{n+1}$, and unconditional arbitrary-field separations $\NS_F, \PC_F \subsetneq_p \IPSLinF$ and $\PC_F \subsetneq_p \IPS_F$, the conditional $\VP \ne \VNP$ bridge, the monotone algebraic classes $\mVP$/$\mVNP$ with Jerrum--Snir's $\mVP \subsetneq \mVNP$ and $\mVP \subsetneq \VP$ separations, or Forbes--Shpilka--Volk / Grochow--Kumar--Saks--Saraf coefficient-space algebraic natural proofs, certified rank naturalization, and the hitting-set win--win dichotomy.
+To our knowledge, no prior formalization in Lean~4 or other interactive theorem provers mechanizes Grochow--Pitassi's Ideal Proof System ($\IPS$ and $\IPSLin$) with simulations of $\EF$/Frege/$\PK$ and arbitrary-ring $\PC$, Razborov's characteristic-free pigeon-dance degree bounds over arbitrary fields (including characteristic~$0$ $\mathbb{Q}$ and $\mathbb{R}$) together with $\PCR$ $\FPHP$ bounds, Impagliazzo--Pudlák--Sgall $2^{\Omega(n)}$ monomial-size bounds on degree-$\le 2$ $\FPHP_n^{n+1}$, and unconditional arbitrary-field separations $\NS_F, \PC_F \subsetneq_p \IPSLinF$ and $\PC_F \subsetneq_p \IPS_F$, the FSTW restricted $\IPSLin$ hierarchy ($\ROABP\text{-}\IPSLin$, bounded-degree and multilinear $\Sigma\Pi\Sigma\text{-}\IPSLin$, functional inverse rank transfer, $O(n^{12})$ $\FPHP_n^{n+1}$ refutations, and unconditional three-tier separations $\NS_{\mathbb{Q}}, \PC_{\mathbb{Q}} \subsetneq_p \ROABP\text{-}\IPSLinQ \subsetneq_p \IPSLinQ$), the conditional $\VP \ne \VNP$ bridge, the monotone algebraic classes $\mVP$/$\mVNP$ with Jerrum--Snir's $\mVP \subsetneq \mVNP$ and $\mVP \subsetneq \VP$ separations, or Forbes--Shpilka--Volk / Grochow--Kumar--Saks--Saraf coefficient-space algebraic natural proofs, certified rank naturalization, and the hitting-set win--win dichotomy.
 
 \section{Grochow--Pitassi Ideal Proof System and Conditional \texorpdfstring{$\VP \ne \VNP$}{VP != VNP}}
 \label{sec:ips}
@@ -321,6 +338,81 @@ theorem ips_lin_exponentially_beats_ns_and_pc_on_php :
 \label{fig:pc-sep}
 \end{figure}
 
+\section{Restricted \texorpdfstring{$\IPSLin$}{IPS\_LIN} Hierarchy and Subset-Sum Separations}
+\label{sec:fstw}
+
+While \cref{thm:pc-lb-sep} separates polynomial-degree algebraic systems ($\NS_F$, $\PC_F$) from general $\IPSLinF$, Forbes, Shpilka, Tzameret, and Wigderson \citep{forbes2021proof} mapped the intermediate complexity landscape obtained when $\IPSLin$ multipliers are restricted to structured circuit classes. Across five audited modules (\id{ROABPAndEvalDimensionCore}, \id{FunctionalLowerBoundMethodIPS}, \id{SubsetSumROABPIPSLowerBound}, \id{FPHPROABPIPSUpperBound}, and \id{RestrictedVsGeneralIPSSeparations}, totaling 12,208~LoC), we mechanize this full three-tier hierarchy over $\mathbb{Q}$.
+
+\begin{definition}[Circuit Proof Systems and Restricted $\IPSLin$ Variants]
+\label{def:fstw}
+Over a commutative ring $R$ and finite axiom list $\texttt{axioms} : \texttt{List}\;(\texttt{AlgCircuit}\;R\;n)$:
+\begin{enumerate}[leftmargin=1.5em]
+  \item A \texttt{CircuitProofSystem}~$R$ pairs proof objects with size cost $\id{size}(\pi)$ and Boolean-cube refutation soundness (\id{PSimulatesCircuit} and \id{StrictlyPDominatesCircuit} quantify over arbitrary $n$ and axiom lists with polynomial overhead $c \cdot (\id{size}(\pi) + \sum |\texttt{axioms}| + n + 2)^k$).
+  \item A \texttt{FixedOrderROABPIPSProof} (\id{fixedOrderROABPIPSCircuitSystem}) constrains every axiom multiplier $G_j$ and Boolean multiplier $H_i$ to a computable layered $\ROABP$ sharing one global permutation \id{order} (\id{VarOrder}~$n$), whereas \texttt{ROABPIPSProof} (\id{roabpIPSLinCircuitSystem}) permits each multiplier to choose its own variable ordering.
+  \item A \texttt{Depth3SPSIPSProof} restricts all multipliers to depth-3 $\Sigma\Pi\Sigma$ circuits (\id{Depth3SPS}~$R$~$n$), giving bounded product-degree systems ({\small\texttt{depth3SPSIPSLin\allowbreak{}CircuitSystem}}~$R$~$d$, via \id{HasProdDegreeBound}~$d$) and unbounded-degree multilinear systems ({\small\texttt{multilinearSPSIPSLin\allowbreak{}CircuitSystem}}~$R$, via \id{IsMultilinear}).
+\end{enumerate}
+\end{definition}
+
+Compiling layered matrix-product layers directly into straight-line circuits gives
+\[
+\mathrm{FixedOrder}\text{-}\ROABP\text{-}\IPSLin \psim \ROABP\text{-}\IPSLin \psim \IPSLin \psim \IPS,
+\]
+while embedding sparse polynomials (\id{sparsePolyToROABP}) puts $\NS$ inside fixed-order $\ROABP\text{-}\IPSLin$ under every variable ordering. Similarly, product-degree-$d$ and multilinear $\Sigma\Pi\Sigma\text{-}\IPSLin$ compile cleanly into general $\IPSLin$ (\id{ips_lin_circuit_p_simulates_sps_ips_lin}).
+
+To prove lower bounds against single-axiom nonvanishing systems $[f]$ ($f(x) \ne 0$ on $\{0,1\}^n$), \id{ROABPAndEvalDimensionCore} defines the Boolean prefix--suffix evaluation matrix \id{evalMatrix}~$\sigma$~$t$~$P$ of size $2^t \times 2^{n-t}$ and proves functional invariance (\id{evalMatrix_eq_of_bool_agree}): any two polynomials agreeing pointwise on $\{0,1\}^n$ produce the exact same matrix. \id{FunctionalLowerBoundMethodIPS} then constructs the multilinear Boolean functional inverse polynomial \id{invBoolPoly}~$f$ satisfying $\id{invBoolPoly}(f)(a) = f(a)^{-1}$ on every Boolean point $a \in \{0,1\}^n$:
+
+\begin{theorem}[Nisan Rank, Hadamard Closure, and FSTW Functional Rank Transfer]
+\label{thm:fstw-transfer}\leavevmode
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Nisan evaluation-dimension theorem \citep{nisan1991lower}:} Over every field $F$, if an $\ROABP$ $B$ of width $w$ agrees with $P$ on $\{0,1\}^n$, then $\mathrm{rank}(\id{evalMatrix}\;B.\id{order}\;t\;P) \le w$ (\id{nisan_roabp_width_ge_evalMatrix_rank}). Characteristic-free subset M\"obius inversion (\id{mobiusMat_mul_zetaMat}) proves full rank $2^m$ on the bipartite inner-product polynomial \id{pairEqPoly}~$m$~$F$ (\id{roabp_exp_width_lower_bound}).
+  \item \emph{Restriction rank transfer for $\ROABP\text{-}\IPSLin$ \citep{forbes2021proof}:} For any single Boolean-nonvanishing axiom $f$, refutation $\pi : \texttt{ROABPIPSProof}\;F\;[f]$, monotone active position embedding $\id{pos} : \mathrm{Fin}\;m \to \mathrm{Fin}\;n$, Boolean fixing $\id{fixBool}$, sub-ordering $\sigma'$, and restricted axiom $g$ matching $f$ on active coordinates, $\mathrm{rank}(\id{evalMatrix}\;\sigma'\;t\;(\id{invBoolPoly}\;g)) \le \pi.\id{size}$ ({\small\texttt{fstw\_roabp\_\allowbreak{}ips\_restrict\_\allowbreak{}evalMatrix\_rank\_le}}).
+  \item \emph{Depth-3 Hadamard rank transfer \citep{raz2009lower,forbes2021proof}:} Under constructive factor-rank closure for Hadamard products (\id{hasFactorRank_hadamard}), any restricted single-axiom refutation $\pi$ of depth-3 type \id{Depth3SPSIPSProof} over $(F, [f])$ satisfies $\mathrm{rank}(\id{evalMatrix}\;\sigma'\;t\;(\id{invBoolPoly}\;g)) \le \pi.\id{size} \cdot 2^d$ under product-degree bound $d$ ({\small\texttt{fstw\_depth3\_\allowbreak{}ips\_restrict\_\allowbreak{}evalMatrix\_rank\_le}}), and $\le \sum_G 2^{\mathrm{mixedFactorCount}(\sigma', t, G)}$ in the unbounded-degree multilinear case ({\small\texttt{fstw\_multilinear\_\allowbreak{}ips\_restrict\_\allowbreak{}evalMatrix\_rank\_le}}).
+\end{enumerate}
+\end{theorem}
+
+\id{SubsetSumROABPIPSLowerBound} instantiates \cref{thm:fstw-transfer} on three concrete Boolean-nonvanishing axioms over $\mathbb{Q}$: binary subset-sum $\id{binarySubsetSumAxiom} := 1 + \sum_{i<n} 2^i x_i$, bipartite inner product $\id{pairInnerProdAxiom} := 1 + \sum_{i<m} x_i y_i$, and universal subset-sum $\id{subsetSumUnivAxiom} := 1 + \sum_{i<j<n} z_{i,j} x_i x_j$ over $n + n^2$ variables. Proving Cauchy matrix nonsingularity over every field (\id{cauchyMatrix_det_ne_zero}) and the alternating harmonic subset identity $\sum_{B \subseteq I} (-1)^{|B|}/(|B|+1) = 1/(|I|+1)$ (\id{finsetAltHarmonicSum_zero}) yields unconditional exponential lower bounds contrasted against polynomial-size general $\IPSLin$ refutations in \id{RestrictedVsGeneralIPSSeparations}:
+
+\begin{theorem}[Exponential Subset-Sum Bounds vs.\ Polynomial General $\IPSLin$]
+\label{thm:subset-sum}
+Over $\mathbb{Q}$:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Any-order $\ROABP\text{-}\IPSLin$ lower bounds:} Every \texttt{ROABPIPSProof}~$\mathbb{Q}$ refutation has size $\ge 2^{\lfloor n/2 \rfloor}$ on \id{binarySubsetSumAxiom} (\id{binarySubsetSum_roabp_ips_exp_lb}), $\ge 2^m$ under the bipartite ordering on \id{pairInnerProdAxiom} (\id{pairInnerProd_roabp_ips_exp_lb}), and $\ge 2^{\lfloor n/2 \rfloor}$ under every multiplier ordering on \id{subsetSumUnivAxiom} via monotone extraction of the $x$-variables in the ordering of $\pi$ and a planted matching in $z_{i,j}$ ({\small\texttt{subsetSumUniv\_\allowbreak{}roabp\_\allowbreak{}ips\_exp\_lb}}, {\small\texttt{subsetSumUniv\_\allowbreak{}fixedOrder\_\allowbreak{}roabp\_\allowbreak{}ips\_exp\_lb}}).
+  \item \emph{Depth-3 $\Sigma\Pi\Sigma\text{-}\IPSLin$ lower bounds:} On \id{subsetSumUnivAxiom}, every product-degree-$d$ $\Sigma\Pi\Sigma\text{-}\IPSLin$ refutation satisfies $2^{\lfloor n/2 \rfloor} \le \pi.\id{size} \cdot 2^d$ (\id{subsetSumUniv_depth3_ips_exp_lb}), and for $n \ge 30$ every unbounded-degree multilinear $\Sigma\Pi\Sigma\text{-}\IPSLin$ refutation satisfies $2^{\lfloor n/10 \rfloor - 1} \le \pi.\id{size}$ via balanced bipartition averaging ({\small\texttt{subsetSumUniv\_\allowbreak{}multilinear\_\allowbreak{}sps\_ips\_exp\_lb}}).
+  \item \emph{General $\IPSLin$ polynomial upper bounds:} Using falling factorials over the integer value set $\{1, \dots, 1 + \binom{n}{2}\}$, straight-line $\IPSLinQ$ refutes \id{pairInnerProdAxiom} in size $\le 200(m+2)^3$ ({\small\texttt{general\_ips\_\allowbreak{}lin\_pairInnerProd\_poly\_ub}}) and \id{subsetSumUnivAxiom} in size $\le 1000(n+2)^6$ ({\small\texttt{general\_ips\_\allowbreak{}lin\_subsetSumUniv\_poly\_ub}}).
+\end{enumerate}
+\end{theorem}
+
+Next, \id{FPHPROABPIPSUpperBound} builds explicit polynomial-size fixed-order $\ROABP\text{-}\IPSLinQ$ refutations of $\FPHP_n^{n+1}$ in the column-major variable ordering (\id{colMajorOrder}). Compiling falling-factorial Lagrange interpolation across column sums into banded $\ROABP$s produces polynomial multipliers bounded in total size by $40(n+2)^{12}$ ({\small\texttt{fphp\_fixedOrder\_\allowbreak{}roabp\_ips\_lin\_poly\_ub}}), transferred cleanly to size-transparent axioms \id{linFphpAxioms} of total circuit size $\le 10(n+2)^3$ ({\small\texttt{linFphp\_fixedOrder\_\allowbreak{}roabp\_ips\_lin\_poly\_ub}}). Composing this upper bound with \id{linFphp_ns_exp_lb}, \id{linFphp_pc_exp_lb}, \cref{thm:pc-lb-sep}, and \cref{thm:subset-sum} proves the complete FSTW hierarchy over $\mathbb{Q}$ (\cref{fig:fstw-atlas}):
+
+\begin{theorem}[FSTW Three-Tier Algebraic Proof Hierarchy over $\mathbb{Q}$]
+\label{thm:fstw-hierarchy}
+Verified unconditionally in \id{fstw_restricted_ips_hierarchy_atlas} (\cref{fig:fstw-atlas}):
+\[
+\NS_{\mathbb{Q}} \subsetneq_p \mathrm{FixedOrder}\text{-}\ROABP\text{-}\IPSLinQ \psim \ROABP\text{-}\IPSLinQ \subsetneq_p \IPSLinQ,
+\]
+together with $\PC_{\mathbb{Q}} \not\ge_p \mathrm{FixedOrder}\text{-}\ROABP\text{-}\IPSLinQ$, $\PC_{\mathbb{Q}} \not\ge_p \ROABP\text{-}\IPSLinQ$, $\PC_{\mathbb{Q}} \subsetneq_p \IPSLinQ$, $\Sigma\Pi\Sigma\text{-}\IPSLinQ(d) \subsetneq_p \IPSLinQ$ for every fixed $d$, and multilinear $\Sigma\Pi\Sigma\text{-}\IPSLinQ \subsetneq_p \IPSLinQ$.
+\end{theorem}
+
+\begin{figure}[t]
+\begin{lstlisting}
+theorem fstw_restricted_ips_hierarchy_atlas :
+    StrictlyPDominatesCircuit (fixedOrderROABPIPSCircuitSystem ℚ) (nsCircuitSystem ℚ) ∧
+    StrictlyPDominatesCircuit (roabpIPSLinCircuitSystem ℚ) (nsCircuitSystem ℚ) ∧
+    ¬ PSimulatesCircuit (pcCircuitSystem ℚ) (fixedOrderROABPIPSCircuitSystem ℚ) ∧
+    ¬ PSimulatesCircuit (pcCircuitSystem ℚ) (roabpIPSLinCircuitSystem ℚ) ∧
+    StrictlyPDominatesCircuit (linearIPSCircuitSystem ℚ) (pcCircuitSystem ℚ) ∧
+    StrictlyPDominatesCircuit (linearIPSCircuitSystem ℚ) (nsCircuitSystem ℚ) ∧
+    PSimulatesCircuit (roabpIPSLinCircuitSystem ℚ) (fixedOrderROABPIPSCircuitSystem ℚ) ∧
+    StrictlyPDominatesCircuit (linearIPSCircuitSystem ℚ) (fixedOrderROABPIPSCircuitSystem ℚ) ∧
+    StrictlyPDominatesCircuit (linearIPSCircuitSystem ℚ) (roabpIPSLinCircuitSystem ℚ) ∧
+    (∀ d : Nat,
+      StrictlyPDominatesCircuit (linearIPSCircuitSystem ℚ) (depth3SPSIPSLinCircuitSystem ℚ d)) ∧
+    StrictlyPDominatesCircuit (linearIPSCircuitSystem ℚ) (multilinearSPSIPSLinCircuitSystem ℚ)
+\end{lstlisting}
+\caption{Complete three-tier restricted-versus-general $\IPSLin$ separation atlas over $\mathbb{Q}$ in \texttt{PNP/RestrictedVsGeneralIPSSeparations.lean}.}
+\label{fig:fstw-atlas}
+\end{figure}
+
 \section{Monotone Algebraic Separations (\texorpdfstring{$\mVP \subsetneq \mVNP$ and $\mVP \subsetneq \VP$}{mVP < mVNP and mVP < VP})}
 \label{sec:monotone}
 
@@ -356,7 +448,7 @@ theorem monotone_vs_general_boolean_and_algebraic_synthesis :
       ∀ n, 2 ≤ n → ∀ C : MonotoneAlgCirc (n * (n + 1)), C.WellFormed →
         (∀ x, evalMonotone C x = arborescenceFamily.eval n x) → 2 ^ (n / 3) ≤ 2 * n ^ 2 * C.size)
 \end{lstlisting}
-\caption{Unified Boolean vs.\ algebraic monotone complexity synthesis in \texttt{PNP/JerrumSnirMonotoneSeparations.lean}.}
+\caption{Unified Boolean versus algebraic monotone complexity synthesis proved in \texttt{PNP/JerrumSnirMonotoneSeparations.lean}.}
 \label{fig:mono-synth}
 \end{figure}
 
@@ -385,17 +477,17 @@ In \id{AlgebraicNaturalProofsBarrier}:
 \section{Limitations, Formalization Boundaries, and Conclusion}
 \label{sec:limits}
 
-An accurate accounting of these ten modules requires highlighting six formalization boundaries:
+An accurate accounting of these fifteen modules requires highlighting six formalization boundaries:
 \begin{enumerate}[leftmargin=1.5em]
-  \item \emph{No open complexity conjectures resolved.} Neither $\VP \ne \VNP$ nor superpolynomial $\IPS$ lower bounds are proved unconditionally: \cref{thm:ips-vp} takes {\small\texttt{Requires\allowbreak{}SuperpolyIPS}}~$R$~$F$ or {\small\texttt{Requires\allowbreak{}Superpoly\allowbreak{}PolyDegIPS}}~$R$~$F$ as an explicit hypothesis.
+  \item \emph{No open complexity conjectures resolved.} Neither $\VP \ne \VNP$ nor superpolynomial general $\IPS$ lower bounds are proved unconditionally: \cref{thm:ips-vp} takes {\small\texttt{Requires\allowbreak{}SuperpolyIPS}}~$R$~$F$ or {\small\texttt{Requires\allowbreak{}Superpoly\allowbreak{}PolyDegIPS}}~$R$~$F$ as an explicit hypothesis.
   \item \emph{$\mathrm{PIT}$-oracle abstraction.} While \id{pitChecksIPS_sound_unSatWord} proves soundness of $\IPS$ verification over \id{unSatWord}, polynomial-time Cook--Reckhow verification in \id{ips_cookReckhow_optimality_bridge} assumes an abstract deterministic \texttt{PITOracle R}, matching the open status of deterministic $\mathrm{PIT} \in \mathsf{P}$.
   \item \emph{$\PC$ degree/size conventions and $\PHP$ vs.\ $\FPHP$ encodings.} \id{PCProof.degree} measures the maximum semantic \id{MvPolynomial.totalDegree} of derived lines (ignoring uncancelled intermediate terms inside \id{SparsePoly}), whereas \id{PCProof.size} sums syntactic \id{SparsePoly.symbolSize}. On relational \id{phpCNF}, \id{pc_php_exponential_monomial_size_lower_bound} derives $2^n$ monomials directly from the expanded totality polynomial (\id{pc_phpCNF_monomialCount_ge_exp}), whereas \id{pc_fphp_exponential_monomial_size_lower_bound} derives $2^{\lfloor n/8 \rfloor}$ monomials for degree-$\le 2$ \id{fphpAxioms} via partial-matching restriction and \id{pigeonDanceReduce}.
-  \item \emph{Specialized circuit representations across pillars.} Each pillar uses a tailored AST suited to its proofs---\id{AlgCircuit} in \id{IdealProofSystem*} and \id{PolynomialCalculusPHPCore}, \id{MonotoneAlgCirc} and \id{GenAlgCirc} over $\mathbb{Z}/\mathbb{N}$ in \id{MonotoneAlgebraic*}, and \id{ArithDAG} with \id{MvPolynomial} semantics in \id{AlgebraicNaturalProofs*}---all proved faithful to \id{MvPolynomial} or formal ring evaluation.
-  \item \emph{Ground-ring scope in monotone bounds.} Whereas $\IPS$ soundness, $\NS$/$\PC$ simulations, and Ryser's $\mathrm{Permanent} \in \VNP$ hold over arbitrary commutative rings $R$ (and the $\NS$/$\PC$/$\PCR$ lower bounds and separations hold over every field $F$), \id{perm_monotone_exp_lower_bound} and \id{arborescence_monotone_exp_lower_bound} quantify over well-formed monotone circuits agreeing pointwise on $\mathbb{Z}^N$.
-  \item \emph{Choice and computability footprint.} Overall 3,877/5,675 declarations (68.3\%) are choice-free and 5,607/5,675 (98.8\%) are computable, with 68 \id{noncomputable} definitions across {\small\texttt{IdealProof\allowbreak{}SystemCore}}~(1), {\small\texttt{Polynomial\allowbreak{}Calculus\allowbreak{}PHPCore}}~(21), {\small\texttt{PigeonDance\allowbreak{}Reduction}}~(17), {\small\texttt{RazborovPC\allowbreak{}PHP\allowbreak{}LowerBound}}~(10), {\small\texttt{Algebraic\allowbreak{}Natural\allowbreak{}ProofsCore}}~(16), and {\small\texttt{Algebraic\allowbreak{}Natural\allowbreak{}ProofsBarrier}}~(3), primarily arising from Mathlib \id{MvPolynomial}, \id{PartialInjPoly}, and submodule-complement constructions. Core syntactic circuits, compilers, and $\IPS$ definitions (\id{AlgCircuit}, \id{IPSProof}, {\small\texttt{pc\_to\_ips\_\allowbreak{}and\_linearIPS}}, {\small\texttt{linearIPS\_\allowbreak{}phpCNF\_to\_\allowbreak{}fphpAxioms}}, \id{fphpAxioms}, \id{PartialInj}, {\small\texttt{Monotone\allowbreak{}AlgCirc}}, {\small\texttt{Gen\allowbreak{}AlgCirc}}) remain computable, whereas {\small\texttt{Algebraic\allowbreak{}Natural\allowbreak{}ProofsBarrier}} (103/104) and the Mathlib vector-space constructions in {\small\texttt{RazborovPC\allowbreak{}PHP\allowbreak{}LowerBound}} (246/335) rely on \id{Classical.choice}.
+  \item \emph{Specialized circuit representations across pillars.} Each pillar uses a tailored AST suited to its proofs---\id{AlgCircuit} in \id{IdealProofSystem*} and \id{PolynomialCalculusPHPCore}, \id{ROABP} and \id{Depth3SPS} in \id{ROABPAndEvalDimensionCore} and \id{FunctionalLowerBoundMethodIPS}, \id{MonotoneAlgCirc} and \id{GenAlgCirc} over $\mathbb{Z}/\mathbb{N}$ in \id{MonotoneAlgebraic*}, and \id{ArithDAG} with \id{MvPolynomial} semantics in \id{AlgebraicNaturalProofs*}---all proved faithful to \id{MvPolynomial} or formal ring evaluation.
+  \item \emph{Ground-ring scope across pillars.} $\IPS$ soundness, $\NS$/$\PC$ simulations, $\ROABP\text{-}\IPSLin$ simulations, and Ryser's $\mathrm{Permanent} \in \VNP$ hold over arbitrary commutative rings $R$, and the $\NS$/$\PC$/$\PCR$ lower bounds, separations, and Nisan evaluation-dimension width theorems hold over every field $F$. The FSTW restricted-versus-general $\IPSLin$ hierarchy in \cref{sec:fstw} is proved specifically over $\mathbb{Q}$ (where alternating harmonic identities and falling-factorial interpolation are nondegenerate), and \id{perm_monotone_exp_lower_bound} and \id{arborescence_monotone_exp_lower_bound} quantify over well-formed monotone circuits agreeing pointwise on $\mathbb{Z}^N$.
+  \item \emph{Choice and computability footprint.} Overall 4,853/7,517 declarations (64.6\%) are choice-free and 7,442/7,517 (99.0\%) are computable, with 75 \id{noncomputable} definitions across {\small\texttt{IdealProof\allowbreak{}SystemCore}}~(1), {\small\texttt{Polynomial\allowbreak{}Calculus\allowbreak{}PHPCore}}~(21), {\small\texttt{PigeonDance\allowbreak{}Reduction}}~(17), {\small\texttt{RazborovPC\allowbreak{}PHP\allowbreak{}LowerBound}}~(10), {\small\texttt{ROABPAndEvalDimensionCore}}~(3), {\small\texttt{FunctionalLowerBoundMethodIPS}}~(2), {\small\texttt{SubsetSumROABPIPSLowerBound}}~(2), {\small\texttt{Algebraic\allowbreak{}Natural\allowbreak{}ProofsCore}}~(16), and {\small\texttt{Algebraic\allowbreak{}Natural\allowbreak{}ProofsBarrier}}~(3), primarily arising from Mathlib \id{MvPolynomial}, \id{PartialInjPoly}, submodule-complement constructions, and field inverses in \id{evalMatrix}, \id{invBoolPoly}, \id{finsetAltHarmonicSum}, and \id{diagInvMat}. All 483 declarations in \id{FPHPROABPIPSUpperBound} and all 251 declarations in \id{RestrictedVsGeneralIPSSeparations} are 100\% computable, and core syntactic circuits, $\ROABP$s, compilers, and $\IPS$ definitions (\id{AlgCircuit}, \id{IPSProof}, \id{ROABP}, \id{FixedOrderROABPIPSProof}, {\small\texttt{pc\_to\_ips\_\allowbreak{}and\_linearIPS}}, {\small\texttt{linearIPS\_\allowbreak{}phpCNF\_to\_\allowbreak{}fphpAxioms}}, \id{fphpAxioms}, \id{PartialInj}, {\small\texttt{Monotone\allowbreak{}AlgCirc}}, {\small\texttt{Gen\allowbreak{}AlgCirc}}) remain computable, whereas {\small\texttt{Algebraic\allowbreak{}Natural\allowbreak{}ProofsBarrier}} (103/104) and Mathlib vector-space arguments rely on \id{Classical.choice}.
 \end{enumerate}
 
-Grounded in 28,528 lines of Lean~4 across shared CNF, circuit, and polynomial semantics, these ten audited modules establish an integrated formal bridge connecting Grochow--Pitassi $\IPS$/$\IPSLin$ proof complexity, arbitrary-field Razborov $\NS$/$\PC$/$\PCR$ lower bounds and $\NS_F, \PC_F \subsetneq_p \IPSLinF$ separations, unconditional monotone algebraic separations, and coefficient-space algebraic natural proofs.
+Grounded in 40,736 lines of Lean~4 across shared CNF, circuit, $\ROABP$, and polynomial semantics, these fifteen audited modules establish an integrated formal bridge connecting Grochow--Pitassi $\IPS$/$\IPSLin$ proof complexity, arbitrary-field Razborov $\NS$/$\PC$/$\PCR$ lower bounds and $\NS_F, \PC_F \subsetneq_p \IPSLinF$ separations, the Forbes--Shpilka--Tzameret--Wigderson restricted $\IPSLin$ hierarchy ($\NS_{\mathbb{Q}}, \PC_{\mathbb{Q}} \subsetneq_p \ROABP\text{-}\IPSLinQ \subsetneq_p \IPSLinQ$), unconditional monotone algebraic separations, and coefficient-space algebraic natural proofs.
 
 \FloatBarrier
 \bibliographystyle{plainnat}
