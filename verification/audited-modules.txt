@@ -307,6 +307,7 @@ PNP.ExternalParserBounds
 PNP.ExternalParserCases
 PNP.ExternalRotationCopyNodes
 PNP.ExtractorNumeral
+PNP.FPHPROABPIPSUpperBound
 PNP.FiniteAutomata
 PNP.FiniteComprehension
 PNP.FiniteCover
@@ -322,6 +323,7 @@ PNP.FramedCallTableFacts
 PNP.FregeTreeAndDepthCore
 PNP.FregeTreeAndLogDepthEquiv
 PNP.FreshBlock
+PNP.FunctionalLowerBoundMethodIPS
 PNP.GKMPDagLiftingAndRRefLB
 PNP.GalesiKolodziejczykThapenPCRSpace
 PNP.GalesiPudlakThapenCPSpace
@@ -521,6 +523,7 @@ PNP.QBFStrategyLowerBounds
 PNP.QuantifiedFregeG0AndG1Star
 PNP.QuantifiedFregeGCore
 PNP.QuantifiedFregeGEquiv
+PNP.ROABPAndEvalDimensionCore
 PNP.RRefExponentialLowerBound
 PNP.RRefReflectionCore
 PNP.RRefWidth2Proof
@@ -557,6 +560,7 @@ PNP.ResKSwitchingCore
 PNP.ResKVerifierCore
 PNP.ResXorLinearAlgebraCore
 PNP.ResolutionAutomatabilityHardness
+PNP.RestrictedVsGeneralIPSSeparations
 PNP.S12FreeCutElimination
 PNP.S12FreeCutEliminationCore
 PNP.SATCandidateCombiner
@@ -606,6 +610,7 @@ PNP.StabbingPlanesTseitinAndPHP
 PNP.StandardRoot
 PNP.StatmanOrevkovNonelementarySpeedup
 PNP.StockmeyerApproxSharpNPAndAtlas
+PNP.SubsetSumROABPIPSLowerBound
 PNP.SymmetricAlternationKannan
 PNP.T12PLSCore
 PNP.T22WitnessingCPLS
