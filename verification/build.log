@@ -1,8 +1,25 @@
-ℹ [4027/4051] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [4010/4051] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2746:8: Try this:
   [apply] rwa [sbUpd_val_ne _ _ (by decide)]
-✔ [4048/4051] Built PNP.FirstOrderTreeVsDAGResolutionAtlas (3.2s)
-✔ [4049/4051] Built PNP (3.0s)
-ℹ [4050/4051] Built PNP.AxiomAudit (179s)
-info: PNP/AxiomAudit.lean:813:0: AXIOM_AUDIT_OK declarations=309166 allowed=[propext, Quot.sound, Classical.choice]
+✔ [4031/4051] Built PNP.VTC0AndVNC1MultiCompilers (15s)
+✔ [4032/4051] Built PNP.RamseyFregeUpperBounds (16s)
+✔ [4033/4051] Built PNP.AC0FregeTseitinSeparations (33s)
+✔ [4034/4051] Built PNP.VTC0AndVNC1KPTWitnessing (17s)
+✔ [4035/4051] Built PNP.AC0FregeMultiSwitchingCore (4.2s)
+✔ [4036/4051] Built PNP.RamseyResolutionAndFregeBounds (25s)
+✔ [4037/4051] Built PNP.VTC0AndVNC1KPTStudents (13s)
+✔ [4038/4051] Built PNP.RamseyProofComplexityAtlas (3.0s)
+✔ [4039/4051] Built PNP.PichVTC0AndVNC1Unprovability (6.6s)
+✔ [4040/4051] Built PNP.BoundedArithUnprovabilityHorizonAtlas (3.5s)
+✔ [4041/4051] Built PNP.ModularFregeRefutations (31s)
+✔ [4042/4051] Built PNP.ModularFregeSeparations (46s)
+✔ [4043/4051] Built PNP.ModularFregeXorFlatCore (24s)
+✔ [4044/4051] Built PNP.ModularFregeGridRefutation (26s)
+✔ [4045/4051] Built PNP.ModularFregeGridAssembly (23s)
+✔ [4046/4051] Built PNP.ModularFregeHierarchy (16s)
+✔ [4047/4051] Built PNP.AC0FregeDepthHierarchyLB (5.1s)
+✔ [4048/4051] Built PNP.AC0FregeDepthHierarchyAtlas (4.6s)
+✔ [4049/4051] Built PNP (4.1s)
+ℹ [4050/4051] Built PNP.AxiomAudit (192s)
+info: PNP/AxiomAudit.lean:813:0: AXIOM_AUDIT_OK declarations=309093 allowed=[propext, Quot.sound, Classical.choice]
 Build completed successfully (4051 jobs).

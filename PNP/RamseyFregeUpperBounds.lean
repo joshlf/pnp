@@ -648,38 +648,35 @@ private theorem pkt_andL_unpack {n : Nat} {cnf : CNF n} {avail : List (PKTSequen
         intro x hx
         exact Nat.le_trans (PKTFormula.depth_le_maxDepth_of_mem (hsub x (List.mem_cons_of_mem g hx)))
           (by omega)
+      have h_d0 : (⟨sub' ++ (.andList fs :: Γ), Δ⟩ : PKTSequent n).depth ≤ d := by
+        dsimp only [PKTSequent.depth] at hd_seq ⊢
+        rw [PKTFormula.maxDepth_append]
+        simp only [PKTFormula.depth.maxDepth, PKTFormula.depth, Nat.max_le] at hd_seq ⊢; omega
+      have h_sz0 : (⟨.andList fs :: (sub' ++ (.andList fs :: Γ)), Δ⟩ : PKTSequent n).size ≤ w := by
+        dsimp only [PKTSequent.size, PKTFormula.size.sumSize, PKTFormula.size] at hw_base ⊢
+        rw [PKTFormula.sumSize_append]
+        dsimp only [PKTFormula.size.sumSize, PKTFormula.size] at hsz_sub ⊢; omega
       have hst1 : PKTDerives cnf avail d w
           ⟨fs.getD idx (.const false) :: (sub' ++ (.andList fs :: Γ)), Δ⟩ (k + 1) := by
         rw [hgetD]
         exact PKTDerives.struct h (fun x hx => hx) (fun x hx => hx)
-          (by dsimp only [PKTSequent.depth] at hd_seq ⊢
-              rw [PKTFormula.depth.maxDepth, PKTFormula.maxDepth_append]
-              simp only [PKTFormula.depth.maxDepth, PKTFormula.depth, Nat.max_le] at hd_seq ⊢
-              omega)
-          (by dsimp only [PKTSequent.size, PKTFormula.size.sumSize, PKTFormula.size] at hw_base hsz_sub ⊢
-              rw [PKTFormula.sumSize_append]; dsimp only [PKTFormula.size.sumSize, PKTFormula.size]; omega)
+          (by dsimp only [PKTSequent.depth, PKTFormula.depth.maxDepth] at h_d0 ⊢
+              simp only [Nat.max_le] at h_d0 ⊢; exact ⟨⟨hg_d, h_d0.1⟩, h_d0.2⟩)
+          (by dsimp only [PKTSequent.size, PKTFormula.size.sumSize, PKTFormula.size] at h_sz0 ⊢; omega)
       have hal : PKTDerives cnf avail d w
           ⟨.andList fs :: (sub' ++ (.andList fs :: Γ)), Δ⟩ (k + 2) :=
         PKTDerives.andL idx fs hidx hst1
-          (by dsimp only [PKTSequent.depth] at hd_seq ⊢
-              rw [PKTFormula.depth.maxDepth, PKTFormula.maxDepth_append]
-              simp only [PKTFormula.depth.maxDepth, PKTFormula.depth, Nat.max_le] at hd_seq ⊢
-              omega)
-          (by dsimp only [PKTSequent.size, PKTFormula.size.sumSize, PKTFormula.size] at hw_base hsz_sub ⊢
-              rw [PKTFormula.sumSize_append]; dsimp only [PKTFormula.size.sumSize, PKTFormula.size]; omega)
+          (by dsimp only [PKTSequent.depth, PKTFormula.depth.maxDepth, PKTFormula.depth] at h_d0 ⊢
+              simp only [Nat.max_le] at h_d0 ⊢; exact ⟨⟨by omega, h_d0.1⟩, h_d0.2⟩)
+          h_sz0
       have hst2 : PKTDerives cnf avail d w ⟨sub' ++ (.andList fs :: Γ), Δ⟩ (k + 3) :=
         PKTDerives.struct hal
           (fun x hx => by
             rcases List.mem_cons.mp hx with rfl | hx'
             · rw [List.mem_append]; exact Or.inr List.mem_cons_self
             · exact hx')
-          (fun x hx => hx)
-          (by dsimp only [PKTSequent.depth] at hd_seq ⊢
-              rw [PKTFormula.maxDepth_append]
-              simp only [PKTFormula.depth.maxDepth, PKTFormula.depth, Nat.max_le] at hd_seq ⊢
-              omega)
-          (by dsimp only [PKTSequent.size, PKTFormula.size.sumSize] at hw_base hsz_sub ⊢
-              rw [PKTFormula.sumSize_append]; dsimp only [PKTFormula.size.sumSize, PKTFormula.size]; omega)
+          (fun x hx => hx) h_d0
+          (by dsimp only [PKTSequent.size, PKTFormula.size.sumSize] at h_sz0 ⊢; omega)
       have hsz' : PKTFormula.size.sumSize sub' ≤ PKTFormula.size.sumSize fs := by
         dsimp only [PKTFormula.size.sumSize] at hsz_sub; omega
       have ih := pkt_andL_unpack fs Γ Δ hd_fs hd_seq hw_base sub'
@@ -741,16 +738,89 @@ private theorem branchCtx_snoc_right_sub {N : Nat} {C₁ C₀ : List (Fin N)} {v
 private theorem max_add_k_loc (a b k : Nat) : max a b + k = max (a + k) (b + k) := by omega
 private theorem k_add_max_loc (k a b : Nat) : k + max a b = max (k + a) (k + b) := by omega
 
+private theorem pairwise_snoc_lt {N : Nat} {xs : List (Fin N)} {v : Fin N}
+    (hpw : xs.Pairwise (fun a b => a.val < b.val)) (hlt : ∀ u ∈ xs, u.val < v.val) :
+    (xs ++ [v]).Pairwise (fun a b => a.val < b.val) :=
+  List.pairwise_append.mpr ⟨hpw, List.pairwise_singleton _ _, fun a ha b hb => by
+    rw [List.mem_singleton.mp hb]; exact hlt a ha⟩
+
 local macro "ramsey_pkt_depth" : tactic =>
   `(tactic| (
     (try simp only [PKTSequent.depth, PKTFormula.depth, PKTFormula.depth.maxDepth,
       PKTFormula.maxDepth_append, aliveForm_depth, branchCtx_depth_zero, aliveLits_depth_zero,
-      depth_clauseToPKT, max_add_k_loc, k_add_max_loc, Nat.max_le] at *)
+      depth_clauseToPKT, max_add_k_loc, k_add_max_loc, Nat.max_le])
     (repeat' refine And.intro ?_ ?_) <;> first | assumption | exact Nat.zero_le _ | omega))
 
 local macro "ramsey_pkt_size" : tactic =>
   `(tactic| ((try simp only [PKTSequent.size, PKTFormula.size, PKTFormula.size.sumSize,
-      PKTFormula.sumSize_append] at *); omega))
+      PKTFormula.sumSize_append]); omega))
+
+private theorem pkt_refute_vertex_core {s t N w : Nat}
+    {avail : List (PKTSequent (ramseyNumVars N))}
+    (C₁ C₀ : List (Fin N)) (v : Fin N) (K B : Nat) (c : Clause (ramseyNumVars N))
+    (hc_mem : c ∈ ramseyCNF s t N) (hc_len : c.length ≤ K * K)
+    (hKU : K * K ≤ (s + t + 2) * (s + t + 2))
+    (hlen₁ : C₁.length ≤ s) (hlen₀ : C₀.length ≤ t)
+    (hB : B ≤ 4) (hw : 32 * ((s + t + 2) * (s + t + 2)) ≤ w)
+    (hbranches : PKTDerivesL (ramseyCNF s t N) avail 2 w
+      ((c.map litToPKT).map fun f => ⟨f :: (aliveLits C₁ C₀ v ++ branchCtx C₁ C₀), []⟩)
+      (B * (c.map litToPKT).length)) :
+    PKTDerives (ramseyCNF s t N) avail 2 w
+      ⟨aliveForm C₁ C₀ v :: branchCtx C₁ C₀, []⟩ (4 * (K * K) + 3 * (s + t) + 12) := by
+  let U := (s + t + 2) * (s + t + 2)
+  have hwU : 32 * U ≤ w := hw
+  have hU_pos : 4 ≤ U :=
+    Nat.mul_le_mul (show 2 ≤ s + t + 2 by omega) (show 2 ≤ s + t + 2 by omega)
+  let Γ₀ := aliveLits C₁ C₀ v ++ branchCtx C₁ C₀
+  have hΓ₀_d : PKTFormula.depth.maxDepth Γ₀ = 0 := by
+    dsimp only [Γ₀]; rw [PKTFormula.maxDepth_append, aliveLits_depth_zero, branchCtx_depth_zero]; rfl
+  have hlin_sq : C₁.length + C₀.length ≤ U := by
+    have h1 : C₁.length + C₀.length ≤ (s + t + 2) * 1 := by omega
+    exact Nat.le_trans h1 (Nat.mul_le_mul_left _ (show 1 ≤ s + t + 2 by omega))
+  have hC_sq : C₁.length * C₁.length + C₀.length * C₀.length ≤ 2 * U := by
+    rw [Nat.two_mul]
+    exact Nat.add_le_add
+      (Nat.mul_le_mul (show C₁.length ≤ s + t + 2 by omega) (show C₁.length ≤ s + t + 2 by omega))
+      (Nat.mul_le_mul (show C₀.length ≤ s + t + 2 by omega) (show C₀.length ≤ s + t + 2 by omega))
+  have hal_sz := aliveLits_sumSize_le C₁ C₀ v
+  have hctx_sz := branchCtx_sumSize_le C₁ C₀
+  have hΓ₀_sz : PKTFormula.size.sumSize Γ₀ ≤ 6 * U := by
+    dsimp only [Γ₀]; rw [PKTFormula.sumSize_append]; omega
+  have hc_sz : (clauseToPKT c).size ≤ 2 * (K * K) + 1 := by
+    have h := size_clauseToPKT_le c; omega
+  have hhyp : PKTDerives (ramseyCNF s t N) avail 2 w ⟨[], [clauseToPKT c]⟩ 1 :=
+    PKTDerives.hyp hc_mem (by ramsey_pkt_depth) (by ramsey_pkt_size)
+  let lits := c.map litToPKT
+  have hor : PKTDerives (ramseyCNF s t N) avail 2 w ⟨clauseToPKT c :: Γ₀, []⟩ (B * lits.length + 1) :=
+    PKTDerives.orL lits hbranches
+      (by change max (max (clauseToPKT c).depth (PKTFormula.depth.maxDepth Γ₀)) 0 ≤ 2
+          rw [depth_clauseToPKT, hΓ₀_d]; decide)
+      (by change (clauseToPKT c).size + PKTFormula.size.sumSize Γ₀ + 0 + 1 ≤ w; omega)
+  have href₀ : PKTDerives (ramseyCNF s t N) avail 2 w ⟨Γ₀, []⟩ (1 + (B * lits.length + 1) + 3) :=
+    PKTDerives.cutGen (clauseToPKT c) hhyp hor nofun nofun (fun x hx => hx) nofun
+      (by rw [depth_clauseToPKT]; decide) (by ramsey_pkt_depth) (by ramsey_pkt_size)
+  have hunpack := pkt_unpack_andList_full (aliveLits C₁ C₀ v) (branchCtx C₁ C₀) []
+    (by rw [aliveLits_depth_zero]; decide) (by ramsey_pkt_depth) (by ramsey_pkt_size) href₀
+  have hlen_lits : lits.length ≤ K * K := by dsimp only [lits]; rw [List.length_map]; exact hc_len
+  have hB_mul : B * lits.length ≤ 4 * (K * K) := Nat.mul_le_mul hB hlen_lits
+  have hal_len := aliveLits_length_le C₁ C₀ v
+  exact hunpack.steps_le (by omega)
+
+private theorem pkt_ctx_bounds {N : Nat} (C₁ C₀ : List (Fin N)) (v : Fin N) (s t : Nat)
+    (hc1 : C₁.length ≤ s) (hc0 : C₀.length ≤ t) :
+    PKTFormula.depth.maxDepth (aliveLits C₁ C₀ v ++ branchCtx C₁ C₀) = 0 ∧
+    PKTFormula.size.sumSize (aliveLits C₁ C₀ v ++ branchCtx C₁ C₀) ≤
+      6 * ((s + t + 2) * (s + t + 2)) := by
+  let U := (s + t + 2) * (s + t + 2)
+  have h1 := aliveLits_sumSize_le C₁ C₀ v; have h2 := branchCtx_sumSize_le C₁ C₀
+  have hU : 4 ≤ U := Nat.mul_le_mul (show 2 ≤ s + t + 2 by omega) (show 2 ≤ s + t + 2 by omega)
+  have hC1 : C₁.length * C₁.length ≤ U := Nat.mul_le_mul (by omega) (by omega)
+  have hC0 : C₀.length * C₀.length ≤ U := Nat.mul_le_mul (by omega) (by omega)
+  have hlin : C₁.length + C₀.length ≤ U :=
+    Nat.le_trans (by omega : C₁.length + C₀.length ≤ (s + t + 2) * 1) (Nat.mul_le_mul_left _ (by omega))
+  refine ⟨?_, ?_⟩
+  · rw [PKTFormula.maxDepth_append, aliveLits_depth_zero, branchCtx_depth_zero]; rfl
+  · rw [PKTFormula.sumSize_append]; omega
 
 private theorem pkt_refute_clique_vertex {s t N w : Nat}
     {avail : List (PKTSequent (ramseyNumVars N))}
@@ -761,72 +831,36 @@ private theorem pkt_refute_clique_vertex {s t N w : Nat}
     (hw : 32 * ((s + t + 2) * (s + t + 2)) ≤ w) :
     PKTDerives (ramseyCNF s t N) avail 2 w
       ⟨aliveForm C₁ C₀ v :: branchCtx C₁ C₀, []⟩ (4 * (s * s) + 3 * (s + t) + 12) := by
-  obtain ⟨U, hU⟩ : ∃ U : Nat, U = (s + t + 2) * (s + t + 2) := ⟨_, rfl⟩
-  rw [← hU] at hw
-  have hU_pos : 4 ≤ U := by
-    rw [hU]; exact Nat.mul_le_mul (show 2 ≤ s + t + 2 by omega) (show 2 ≤ s + t + 2 by omega)
   let S := C₁ ++ [v]
-  have hpwS : S.Pairwise (fun a b => a.val < b.val) := by
-    rw [List.pairwise_append]
-    exact ⟨hpw₁, List.pairwise_singleton _ _, fun a ha b hb => by
-      rw [List.mem_singleton.mp hb]; exact hlt₁ a ha⟩
   have hlenS : S.length = s := by rw [List.length_append, List.length_singleton, hlen₁]
-  have hmem_k : S ∈ kSublists s (List.finRange N) := hlenS ▸ mem_kSublists_finRange_of_pairwise_lt hpwS
   have hc_mem : noCliqueClause S ∈ ramseyCNF s t N :=
-    List.mem_append_left _ (List.mem_map_of_mem hmem_k)
-  let Γ₀ := aliveLits C₁ C₀ v ++ branchCtx C₁ C₀
-  have hΓ₀_d : PKTFormula.depth.maxDepth Γ₀ = 0 := by
-    dsimp only [Γ₀]; rw [PKTFormula.maxDepth_append, aliveLits_depth_zero, branchCtx_depth_zero]; rfl
-  have hlin_sq : C₁.length + C₀.length ≤ U := by
-    rw [hU]
-    have h1 : C₁.length + C₀.length ≤ (s + t + 2) * 1 := by omega
-    exact Nat.le_trans h1 (Nat.mul_le_mul_left _ (show 1 ≤ s + t + 2 by omega))
-  have hC_sq : C₁.length * C₁.length + C₀.length * C₀.length ≤ 2 * U := by
-    rw [hU, Nat.two_mul]
-    exact Nat.add_le_add
-      (Nat.mul_le_mul (show C₁.length ≤ s + t + 2 by omega) (show C₁.length ≤ s + t + 2 by omega))
-      (Nat.mul_le_mul (show C₀.length ≤ s + t + 2 by omega) (show C₀.length ≤ s + t + 2 by omega))
-  have hal_sz := aliveLits_sumSize_le C₁ C₀ v
-  have hctx_sz := branchCtx_sumSize_le C₁ C₀
-  have hΓ₀_sz : PKTFormula.size.sumSize Γ₀ ≤ 6 * U := by
-    dsimp only [Γ₀]; rw [PKTFormula.sumSize_append]; omega
-  let c := noCliqueClause S
-  obtain ⟨S2, hS2⟩ : ∃ S2 : Nat, S2 = s * s := ⟨_, rfl⟩
-  have hsq_ge : S2 ≤ U := by
-    rw [hS2, hU]; exact Nat.mul_le_mul (show s ≤ s + t + 2 by omega) (show s ≤ s + t + 2 by omega)
-  have hc_len : c.length ≤ S2 := by
-    rw [hS2]; dsimp only [c, noCliqueClause]; rw [List.length_map]
+    List.mem_append_left _ (List.mem_map_of_mem
+      (hlenS ▸ mem_kSublists_finRange_of_pairwise_lt (pairwise_snoc_lt hpw₁ hlt₁)))
+  have hc_len : (noCliqueClause S).length ≤ s * s := by
+    dsimp only [noCliqueClause]; rw [List.length_map]
     simpa only [hlenS] using length_orderedEdgeVars_le S
-  have hc_sz : (clauseToPKT c).size ≤ 2 * S2 + 1 := by
-    have h := size_clauseToPKT_le c; omega
-  have hhyp : PKTDerives (ramseyCNF s t N) avail 2 w ⟨[], [clauseToPKT c]⟩ 1 :=
-    PKTDerives.hyp hc_mem (by ramsey_pkt_depth) (by ramsey_pkt_size)
-  let lits := c.map litToPKT
-  have hbranches : PKTDerivesL (ramseyCNF s t N) avail 2 w
-      (lits.map fun f => ⟨f :: Γ₀, []⟩) (3 * lits.length) :=
-    PKTDerivesL.of_forall_mem lits (fun f => ⟨f :: Γ₀, []⟩) 3 fun f hf => by
+  have hU_pos : 4 ≤ (s + t + 2) * (s + t + 2) :=
+    Nat.mul_le_mul (show 2 ≤ s + t + 2 by omega) (show 2 ≤ s + t + 2 by omega)
+  let Γ₀ := aliveLits C₁ C₀ v ++ branchCtx C₁ C₀
+  have hΓ₀ := pkt_ctx_bounds C₁ C₀ v s t (by omega) hlen₀
+  have hΓ₀_d : PKTFormula.depth.maxDepth Γ₀ = 0 := hΓ₀.1
+  have hΓ₀_sz : PKTFormula.size.sumSize Γ₀ ≤ 6 * ((s + t + 2) * (s + t + 2)) := hΓ₀.2
+  refine pkt_refute_vertex_core C₁ C₀ v s 3 (noCliqueClause S) hc_mem hc_len
+    (Nat.mul_le_mul (by omega) (by omega)) (by omega) hlen₀ (by decide) hw ?_
+  exact PKTDerivesL.of_forall_mem ((noCliqueClause S).map litToPKT)
+    (fun f => ⟨f :: Γ₀, []⟩) 3 fun f hf => by
       obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hf
       obtain ⟨e, he, rfl⟩ := List.mem_map.mp hl
       change PKTDerives (ramseyCNF s t N) avail 2 w ⟨.neg (.var e) :: Γ₀, []⟩ 3
       have hvar_in : PKTFormula.var e ∈ Γ₀ :=
         branchCtx_snoc_left_sub (.var e) (List.mem_append_left _ (List.mem_map_of_mem he))
       have hax : PKTDerives (ramseyCNF s t N) avail 2 w ⟨Γ₀, [.var e]⟩ 2 :=
-        PKTDerives.ax (.var e) hvar_in List.mem_cons_self (by ramsey_pkt_depth) (by ramsey_pkt_size)
-      exact PKTDerives.negL (.var e) hax (by ramsey_pkt_depth) (by ramsey_pkt_size)
-  have hor : PKTDerives (ramseyCNF s t N) avail 2 w ⟨clauseToPKT c :: Γ₀, []⟩ (3 * lits.length + 1) :=
-    PKTDerives.orL lits hbranches
-      (by change max (max (clauseToPKT c).depth (PKTFormula.depth.maxDepth Γ₀)) 0 ≤ 2
-          rw [depth_clauseToPKT, hΓ₀_d]; decide)
-      (by change (clauseToPKT c).size + PKTFormula.size.sumSize Γ₀ + 0 + 1 ≤ w; omega)
-  have href₀ : PKTDerives (ramseyCNF s t N) avail 2 w ⟨Γ₀, []⟩ (1 + (3 * lits.length + 1) + 3) :=
-    PKTDerives.cutGen (clauseToPKT c) hhyp hor nofun nofun (fun x hx => hx) nofun
-      (by rw [depth_clauseToPKT]; decide) (by ramsey_pkt_depth) (by ramsey_pkt_size)
-  have hunpack := pkt_unpack_andList_full (aliveLits C₁ C₀ v) (branchCtx C₁ C₀) []
-    (by rw [aliveLits_depth_zero]; decide) (by ramsey_pkt_depth) (by ramsey_pkt_size) href₀
-  have hlen_lits : lits.length ≤ S2 := by dsimp only [lits]; rw [List.length_map]; exact hc_len
-  have hal_len := aliveLits_length_le C₁ C₀ v
-  rw [← hS2]
-  exact hunpack.steps_le (by omega)
+        PKTDerives.ax (.var e) hvar_in List.mem_cons_self
+          (by simp only [PKTSequent.depth, PKTFormula.depth, PKTFormula.depth.maxDepth, hΓ₀_d]; decide)
+          (by ramsey_pkt_size)
+      exact PKTDerives.negL (.var e) hax
+        (by simp only [PKTSequent.depth, PKTFormula.depth, PKTFormula.depth.maxDepth, hΓ₀_d]; decide)
+        (by ramsey_pkt_size)
 
 private theorem pkt_refute_indep_vertex {s t N w : Nat}
     {avail : List (PKTSequent (ramseyNumVars N))}
@@ -838,50 +872,24 @@ private theorem pkt_refute_indep_vertex {s t N w : Nat}
     (hw : 32 * ((s + t + 2) * (s + t + 2)) ≤ w) :
     PKTDerives (ramseyCNF s t N) avail 2 w
       ⟨aliveForm C₁ C₀ v :: branchCtx C₁ C₀, []⟩ (4 * (t * t) + 3 * (s + t) + 12) := by
-  obtain ⟨U, hU⟩ : ∃ U : Nat, U = (s + t + 2) * (s + t + 2) := ⟨_, rfl⟩
-  rw [← hU] at hw
-  have hU_pos : 4 ≤ U := by
-    rw [hU]; exact Nat.mul_le_mul (show 2 ≤ s + t + 2 by omega) (show 2 ≤ s + t + 2 by omega)
   let T := C₀ ++ [v]
-  have hpwT : T.Pairwise (fun a b => a.val < b.val) := by
-    rw [List.pairwise_append]
-    exact ⟨hpw₀, List.pairwise_singleton _ _, fun a ha b hb => by
-      rw [List.mem_singleton.mp hb]; exact hlt₀ a ha⟩
   have hlenT : T.length = t := by rw [List.length_append, List.length_singleton, hlen₀]
-  have hmem_k : T ∈ kSublists t (List.finRange N) := hlenT ▸ mem_kSublists_finRange_of_pairwise_lt hpwT
   have hc_mem : noIndepClause T ∈ ramseyCNF s t N :=
-    List.mem_append_right _ (List.mem_map_of_mem hmem_k)
-  let Γ₀ := aliveLits C₁ C₀ v ++ branchCtx C₁ C₀
-  have hΓ₀_d : PKTFormula.depth.maxDepth Γ₀ = 0 := by
-    dsimp only [Γ₀]; rw [PKTFormula.maxDepth_append, aliveLits_depth_zero, branchCtx_depth_zero]; rfl
-  have hlin_sq : C₁.length + C₀.length ≤ U := by
-    rw [hU]
-    have h1 : C₁.length + C₀.length ≤ (s + t + 2) * 1 := by omega
-    exact Nat.le_trans h1 (Nat.mul_le_mul_left _ (show 1 ≤ s + t + 2 by omega))
-  have hC_sq : C₁.length * C₁.length + C₀.length * C₀.length ≤ 2 * U := by
-    rw [hU, Nat.two_mul]
-    exact Nat.add_le_add
-      (Nat.mul_le_mul (show C₁.length ≤ s + t + 2 by omega) (show C₁.length ≤ s + t + 2 by omega))
-      (Nat.mul_le_mul (show C₀.length ≤ s + t + 2 by omega) (show C₀.length ≤ s + t + 2 by omega))
-  have hal_sz := aliveLits_sumSize_le C₁ C₀ v
-  have hctx_sz := branchCtx_sumSize_le C₁ C₀
-  have hΓ₀_sz : PKTFormula.size.sumSize Γ₀ ≤ 6 * U := by
-    dsimp only [Γ₀]; rw [PKTFormula.sumSize_append]; omega
-  let c := noIndepClause T
-  obtain ⟨T2, hT2⟩ : ∃ T2 : Nat, T2 = t * t := ⟨_, rfl⟩
-  have hsq_ge : T2 ≤ U := by
-    rw [hT2, hU]; exact Nat.mul_le_mul (show t ≤ s + t + 2 by omega) (show t ≤ s + t + 2 by omega)
-  have hc_len : c.length ≤ T2 := by
-    rw [hT2]; dsimp only [c, noIndepClause]; rw [List.length_map]
+    List.mem_append_right _ (List.mem_map_of_mem
+      (hlenT ▸ mem_kSublists_finRange_of_pairwise_lt (pairwise_snoc_lt hpw₀ hlt₀)))
+  have hc_len : (noIndepClause T).length ≤ t * t := by
+    dsimp only [noIndepClause]; rw [List.length_map]
     simpa only [hlenT] using length_orderedEdgeVars_le T
-  have hc_sz : (clauseToPKT c).size ≤ 2 * T2 + 1 := by
-    have h := size_clauseToPKT_le c; omega
-  have hhyp : PKTDerives (ramseyCNF s t N) avail 2 w ⟨[], [clauseToPKT c]⟩ 1 :=
-    PKTDerives.hyp hc_mem (by ramsey_pkt_depth) (by ramsey_pkt_size)
-  let lits := c.map litToPKT
-  have hbranches : PKTDerivesL (ramseyCNF s t N) avail 2 w
-      (lits.map fun f => ⟨f :: Γ₀, []⟩) (4 * lits.length) :=
-    PKTDerivesL.of_forall_mem lits (fun f => ⟨f :: Γ₀, []⟩) 4 fun f hf => by
+  have hU_pos : 4 ≤ (s + t + 2) * (s + t + 2) :=
+    Nat.mul_le_mul (show 2 ≤ s + t + 2 by omega) (show 2 ≤ s + t + 2 by omega)
+  let Γ₀ := aliveLits C₁ C₀ v ++ branchCtx C₁ C₀
+  have hΓ₀ := pkt_ctx_bounds C₁ C₀ v s t hlen₁ (by omega)
+  have hΓ₀_d : PKTFormula.depth.maxDepth Γ₀ = 0 := hΓ₀.1
+  have hΓ₀_sz : PKTFormula.size.sumSize Γ₀ ≤ 6 * ((s + t + 2) * (s + t + 2)) := hΓ₀.2
+  refine pkt_refute_vertex_core C₁ C₀ v t 4 (noIndepClause T) hc_mem hc_len
+    (Nat.mul_le_mul (by omega) (by omega)) hlen₁ (by omega) (Nat.le_refl 4) hw ?_
+  exact PKTDerivesL.of_forall_mem ((noIndepClause T).map litToPKT)
+    (fun f => ⟨f :: Γ₀, []⟩) 4 fun f hf => by
       obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hf
       obtain ⟨e, he, rfl⟩ := List.mem_map.mp hl
       change PKTDerives (ramseyCNF s t N) avail 2 w ⟨.var e :: Γ₀, []⟩ 4
@@ -896,21 +904,8 @@ private theorem pkt_refute_indep_vertex {s t N w : Nat}
           rcases List.mem_cons.mp hx with rfl | hx'
           · exact List.mem_cons_of_mem _ hneg_in
           · rw [List.mem_singleton.mp hx']; exact List.mem_cons_self)
-        nofun (by ramsey_pkt_depth) (by ramsey_pkt_size)).steps_le (by decide)
-  have hor : PKTDerives (ramseyCNF s t N) avail 2 w ⟨clauseToPKT c :: Γ₀, []⟩ (4 * lits.length + 1) :=
-    PKTDerives.orL lits hbranches
-      (by change max (max (clauseToPKT c).depth (PKTFormula.depth.maxDepth Γ₀)) 0 ≤ 2
-          rw [depth_clauseToPKT, hΓ₀_d]; decide)
-      (by change (clauseToPKT c).size + PKTFormula.size.sumSize Γ₀ + 0 + 1 ≤ w; omega)
-  have href₀ : PKTDerives (ramseyCNF s t N) avail 2 w ⟨Γ₀, []⟩ (1 + (4 * lits.length + 1) + 3) :=
-    PKTDerives.cutGen (clauseToPKT c) hhyp hor nofun nofun (fun x hx => hx) nofun
-      (by rw [depth_clauseToPKT]; decide) (by ramsey_pkt_depth) (by ramsey_pkt_size)
-  have hunpack := pkt_unpack_andList_full (aliveLits C₁ C₀ v) (branchCtx C₁ C₀) []
-    (by rw [aliveLits_depth_zero]; decide) (by ramsey_pkt_depth) (by ramsey_pkt_size) href₀
-  have hlen_lits : lits.length ≤ T2 := by dsimp only [lits]; rw [List.length_map]; exact hc_len
-  have hal_len := aliveLits_length_le C₁ C₀ v
-  rw [← hT2]
-  exact hunpack.steps_le (by omega)
+        nofun (by simp only [PKTSequent.depth, PKTFormula.depth, PKTFormula.depth.maxDepth, hΓ₀_d]; decide)
+        (by ramsey_pkt_size)).steps_le (by decide)
 
 private theorem pkt_peel_th1 {n : Nat} {cnf : CNF n} {avail : List (PKTSequent n)} {w : Nat}
     (B : Nat) (Γ : List (PKTFormula n)) (hdΓ : PKTFormula.depth.maxDepth Γ ≤ 2) :
@@ -968,6 +963,49 @@ private theorem aliveLits_snoc_right_mem {N : Nat} (C₁ C₀ : List (Fin N)) (v
     · simp only [List.filterMap_cons, List.filterMap_nil, hvw, ↓reduceDIte, List.mem_singleton] at hv0
       subst hv0; exact List.mem_cons_self
 
+private theorem pkt_alive_split_side {n : Nat} {cnf : CNF n} {avail : List (PKTSequent n)} {w : Nat}
+    (B : Nat) (lφ : PKTFormula n) (L L' : List (PKTFormula n)) (g_side g₁ g₂ : PKTFormula n)
+    (hlit_d : lφ.depth = 0) (hlit_sz : lφ.size ≤ 2)
+    (hL_d : PKTFormula.depth.maxDepth L = 0) (hL'_d : PKTFormula.depth.maxDepth L' = 0)
+    (hL_sz : PKTFormula.size.sumSize L ≤ B) (hL'_sz : PKTFormula.size.sumSize L' ≤ B)
+    (hg_side : g_side = .andList L') (hg₁_d : g₁.depth = 1) (hg₂_d : g₂.depth = 1)
+    (hg₁_sz : g₁.size ≤ B + 2) (hg₂_sz : g₂.size ≤ B + 2)
+    (hg_mem : g_side ∈ [g₁, g₂])
+    (hsub : ∀ φ ∈ L', φ ∈ lφ :: L)
+    (hw : 10 * B + 32 ≤ w) :
+    PKTDerives cnf avail 2 w ⟨lφ :: L, [.th 1 [g₁, g₂]]⟩ (2 * L'.length + 364) := by
+  have hball : PKTDerivesL cnf avail 2 w (L'.map fun φ => ⟨lφ :: L, [φ]⟩) (2 * L'.length) :=
+    PKTDerivesL.of_forall_mem L' (fun φ => ⟨lφ :: L, [φ]⟩) 2 fun φ hφ => by
+      have hφ_d : φ.depth = 0 := by
+        have := PKTFormula.depth_le_maxDepth_of_mem hφ; omega
+      have hφ_sz : φ.size ≤ B := (PKTFormula.size_le_sumSize_of_mem hφ).trans hL'_sz
+      exact PKTDerives.ax φ (hsub φ hφ) List.mem_cons_self (by ramsey_pkt_depth) (by ramsey_pkt_size)
+  have hand : PKTDerives cnf avail 2 w ⟨lφ :: L, [g_side]⟩ (2 * L'.length + 1) := by
+    rw [hg_side]
+    exact PKTDerives.andR L' hball
+      (by simp only [PKTSequent.depth, PKTFormula.depth, PKTFormula.depth.maxDepth, hL_d, hL'_d, hlit_d]; decide)
+      (by ramsey_pkt_size)
+  have hmem : PKTDerives cnf avail 2 w ⟨[g_side], [.th 1 [g₁, g₂]]⟩ 360 :=
+    (pkt_mem_imp_th1 (cnf := cnf) (avail := avail) (d := 2) (w := w) [g₁, g₂] hg_mem
+      (by ramsey_pkt_depth) (by ramsey_pkt_size)).steps_le
+      (by simp only [List.length_cons, List.length_nil]; decide)
+  have hg_d : g_side.depth ≤ 2 := by
+    rw [hg_side]; change 1 + PKTFormula.depth.maxDepth L' ≤ 2; rw [hL'_d]; decide
+  have hg_sz : g_side.size ≤ B + 2 := by
+    rw [hg_side]; change 1 + PKTFormula.size.sumSize L' ≤ B + 2; omega
+  exact (PKTDerives.cutGen g_side hand hmem (Γ := lφ :: L) (Δ := [.th 1 [g₁, g₂]])
+    (fun x hx => hx) nofun nofun (fun x hx => hx)
+    hg_d (by ramsey_pkt_depth) (by ramsey_pkt_size)).steps_le (by omega)
+
+private theorem alive_snoc_bounds {N : Nat} (D₁ D₀ : List (Fin N)) (z : Fin N) {M : Nat}
+    (hD : D₁.length + D₀.length ≤ M) :
+    (aliveForm D₁ D₀ z).depth = 1 ∧ (aliveForm D₁ D₀ z).size ≤ 2 * M + 2 ∧
+    PKTFormula.depth.maxDepth (aliveLits D₁ D₀ z) = 0 ∧
+    PKTFormula.size.sumSize (aliveLits D₁ D₀ z) ≤ 2 * M ∧ (aliveLits D₁ D₀ z).length ≤ M :=
+  ⟨aliveForm_depth D₁ D₀ z, Nat.le_trans (aliveForm_size_le D₁ D₀ z) (by omega),
+   aliveLits_depth_zero D₁ D₀ z, Nat.le_trans (aliveLits_sumSize_le D₁ D₀ z) (by omega),
+   Nat.le_trans (aliveLits_length_le D₁ D₀ z) hD⟩
+
 private theorem pkt_alive_split_vertex {s t N w : Nat}
     {avail : List (PKTSequent (ramseyNumVars N))}
     (C₁ C₀ : List (Fin N)) (v₀ z : Fin N) (hvz : v₀.val < z.val)
@@ -977,108 +1015,43 @@ private theorem pkt_alive_split_vertex {s t N w : Nat}
       ⟨[aliveForm C₁ C₀ z],
        [.th 1 [aliveForm (C₁ ++ [v₀]) C₀ z, aliveForm C₁ (C₀ ++ [v₀]) z]]⟩
       (8 * (s + t) + 800) := by
-  obtain ⟨U, hU⟩ : ∃ U : Nat, U = (s + t + 4) * (s + t + 4) := ⟨_, rfl⟩
-  rw [← hU] at hw
-  have hU_pos : 16 ≤ U := by
-    rw [hU]; exact Nat.mul_le_mul (show 4 ≤ s + t + 4 by omega) (show 4 ≤ s + t + 4 by omega)
-  have hsq_lin : s + t + 4 ≤ U := by
-    rw [hU]
-    exact Nat.le_trans (by omega : s + t + 4 ≤ (s + t + 4) * 1)
-      (Nat.mul_le_mul_left _ (show 1 ≤ s + t + 4 by omega))
+  let U := (s + t + 4) * (s + t + 4)
+  have hU_pos : 16 ≤ U := Nat.mul_le_mul (show 4 ≤ s + t + 4 by omega) (show 4 ≤ s + t + 4 by omega)
+  have hsq_lin : s + t + 4 ≤ U :=
+    Nat.le_trans (by omega : s + t + 4 ≤ (s + t + 4) * 1) (Nat.mul_le_mul_left _ (by omega))
+  have hlin_w : 32 * (s + t + 4) ≤ w := Nat.le_trans (Nat.mul_le_mul_left 32 hsq_lin) hw
   let e := edgeVar v₀ z hvz
   let L := aliveLits C₁ C₀ z
   let g₁ := aliveForm (C₁ ++ [v₀]) C₀ z
   let g₂ := aliveForm C₁ (C₀ ++ [v₀]) z
-  have hL_d : PKTFormula.depth.maxDepth L = 0 := aliveLits_depth_zero C₁ C₀ z
-  have hL_sz : PKTFormula.size.sumSize L ≤ 2 * (s + t) := by
-    have h := aliveLits_sumSize_le C₁ C₀ z
-    exact Nat.le_trans h (by omega)
-  have hg₁_d : g₁.depth = 1 := aliveForm_depth (C₁ ++ [v₀]) C₀ z
-  have hg₂_d : g₂.depth = 1 := aliveForm_depth C₁ (C₀ ++ [v₀]) z
-  have hg₁_sz : g₁.size ≤ 2 * (s + t + 1) + 1 := by
-    have h := aliveForm_size_le (C₁ ++ [v₀]) C₀ z
-    rw [List.length_append, List.length_singleton] at h
-    exact Nat.le_trans h (by omega)
-  have hg₂_sz : g₂.size ≤ 2 * (s + t + 1) + 1 := by
-    have h := aliveForm_size_le C₁ (C₀ ++ [v₀]) z
-    rw [List.length_append, List.length_singleton] at h
-    exact Nat.le_trans h (by omega)
   let L₁ := aliveLits (C₁ ++ [v₀]) C₀ z
-  have hL₁_d : PKTFormula.depth.maxDepth L₁ = 0 := aliveLits_depth_zero (C₁ ++ [v₀]) C₀ z
-  have hL₁_sz : PKTFormula.size.sumSize L₁ ≤ 2 * (s + t + 1) := by
-    have h := aliveLits_sumSize_le (C₁ ++ [v₀]) C₀ z
-    rw [List.length_append, List.length_singleton] at h
-    exact Nat.le_trans h (by omega)
-  have hL₁_len : L₁.length ≤ s + t + 1 := by
-    have h := aliveLits_length_le (C₁ ++ [v₀]) C₀ z
-    rw [List.length_append, List.length_singleton] at h
-    exact Nat.le_trans h (by omega)
-  have hb1_all : PKTDerivesL (ramseyCNF s t N) avail 2 w
-      (L₁.map fun φ => ⟨.var e :: L, [φ]⟩) (2 * L₁.length) :=
-    PKTDerivesL.of_forall_mem L₁ (fun φ => ⟨.var e :: L, [φ]⟩) 2 fun φ hφ => by
-      have hmem := aliveLits_snoc_left_mem C₁ C₀ v₀ z hvz φ hφ
-      have hφ_d : φ.depth = 0 := by
-        have := PKTFormula.depth_le_maxDepth_of_mem hφ; omega
-      have hφ_sz : φ.size ≤ 2 * (s + t + 1) := (PKTFormula.size_le_sumSize_of_mem hφ).trans hL₁_sz
-      exact PKTDerives.ax φ hmem List.mem_cons_self (by ramsey_pkt_depth) (by ramsey_pkt_size)
-  have hb1_and : PKTDerives (ramseyCNF s t N) avail 2 w ⟨.var e :: L, [g₁]⟩ (2 * L₁.length + 1) :=
-    PKTDerives.andR L₁ hb1_all
-      (by change max (max 0 (PKTFormula.depth.maxDepth L)) (max (1 + PKTFormula.depth.maxDepth L₁) 0) ≤ 2
-          rw [hL_d, hL₁_d]; decide)
-      (by change 1 + PKTFormula.size.sumSize L + ((1 + PKTFormula.size.sumSize L₁) + 0) + 1 ≤ w; omega)
-  have hmem1 : PKTDerives (ramseyCNF s t N) avail 2 w ⟨[g₁], [.th 1 [g₁, g₂]]⟩ 360 :=
-    (pkt_mem_imp_th1 (cnf := ramseyCNF s t N) (avail := avail) (d := 2) (w := w)
-      [g₁, g₂] (φ := g₁) List.mem_cons_self
-      (by ramsey_pkt_depth) (by ramsey_pkt_size)).steps_le
-      (by simp only [List.length_cons, List.length_nil]; decide)
-  have hb1 := PKTDerives.cutGen g₁ hb1_and hmem1
-    (Γ := .var e :: L) (Δ := [.th 1 [g₁, g₂]])
-    (fun x hx => hx) nofun nofun (fun x hx => hx)
-    (by ramsey_pkt_depth) (by ramsey_pkt_depth) (by ramsey_pkt_size)
   let L₂ := aliveLits C₁ (C₀ ++ [v₀]) z
-  have hL₂_d : PKTFormula.depth.maxDepth L₂ = 0 := aliveLits_depth_zero C₁ (C₀ ++ [v₀]) z
-  have hL₂_sz : PKTFormula.size.sumSize L₂ ≤ 2 * (s + t + 1) := by
-    have h := aliveLits_sumSize_le C₁ (C₀ ++ [v₀]) z
-    rw [List.length_append, List.length_singleton] at h
-    exact Nat.le_trans h (by omega)
-  have hL₂_len : L₂.length ≤ s + t + 1 := by
-    have h := aliveLits_length_le C₁ (C₀ ++ [v₀]) z
-    rw [List.length_append, List.length_singleton] at h
-    exact Nat.le_trans h (by omega)
-  have hb2_all : PKTDerivesL (ramseyCNF s t N) avail 2 w
-      (L₂.map fun φ => ⟨.neg (.var e) :: L, [φ]⟩) (2 * L₂.length) :=
-    PKTDerivesL.of_forall_mem L₂ (fun φ => ⟨.neg (.var e) :: L, [φ]⟩) 2 fun φ hφ => by
-      have hmem := aliveLits_snoc_right_mem C₁ C₀ v₀ z hvz φ hφ
-      have hφ_d : φ.depth = 0 := by
-        have := PKTFormula.depth_le_maxDepth_of_mem hφ; omega
-      have hφ_sz : φ.size ≤ 2 * (s + t + 1) := (PKTFormula.size_le_sumSize_of_mem hφ).trans hL₂_sz
-      exact PKTDerives.ax φ hmem List.mem_cons_self (by ramsey_pkt_depth) (by ramsey_pkt_size)
-  have hb2_and : PKTDerives (ramseyCNF s t N) avail 2 w ⟨.neg (.var e) :: L, [g₂]⟩ (2 * L₂.length + 1) :=
-    PKTDerives.andR L₂ hb2_all
-      (by change max (max 0 (PKTFormula.depth.maxDepth L)) (max (1 + PKTFormula.depth.maxDepth L₂) 0) ≤ 2
-          rw [hL_d, hL₂_d]; decide)
-      (by change 2 + PKTFormula.size.sumSize L + ((1 + PKTFormula.size.sumSize L₂) + 0) + 1 ≤ w; omega)
-  have hmem2 : PKTDerives (ramseyCNF s t N) avail 2 w ⟨[g₂], [.th 1 [g₁, g₂]]⟩ 360 :=
-    (pkt_mem_imp_th1 (cnf := ramseyCNF s t N) (avail := avail) (d := 2) (w := w)
-      [g₁, g₂] (φ := g₂) (List.mem_cons_of_mem _ List.mem_cons_self)
-      (by ramsey_pkt_depth) (by ramsey_pkt_size)).steps_le
-      (by simp only [List.length_cons, List.length_nil]; decide)
-  have hb2_th := PKTDerives.cutGen g₂ hb2_and hmem2
-    (Γ := .neg (.var e) :: L) (Δ := [.th 1 [g₁, g₂]])
-    (fun x hx => hx) nofun nofun (fun x hx => hx)
-    (by ramsey_pkt_depth) (by ramsey_pkt_depth) (by ramsey_pkt_size)
-  have hb2_inv := PKTDerives.negL_inv (.var e) hb2_th (by ramsey_pkt_depth) (by ramsey_pkt_size)
-  have hcomb := PKTDerives.cutGen (.var e) hb2_inv hb1
-    (Γ := L) (Δ := [.th 1 [g₁, g₂]])
+  obtain ⟨hL_d, hL_sz, hL_len⟩ := (alive_snoc_bounds C₁ C₀ z (by omega : C₁.length + C₀.length ≤ s + t + 1)).2.2
+  obtain ⟨hg₁_d, hg₁_sz, hL₁_d, hL₁_sz, hL₁_len⟩ := alive_snoc_bounds (C₁ ++ [v₀]) C₀ z
+    (by rw [List.length_append, List.length_singleton]; omega : (C₁ ++ [v₀]).length + C₀.length ≤ s + t + 1)
+  obtain ⟨hg₂_d, hg₂_sz, hL₂_d, hL₂_sz, hL₂_len⟩ := alive_snoc_bounds C₁ (C₀ ++ [v₀]) z
+    (by rw [List.length_append, List.length_singleton]; omega : C₁.length + (C₀ ++ [v₀]).length ≤ s + t + 1)
+  have hb1 := pkt_alive_split_side (cnf := ramseyCNF s t N) (avail := avail) (w := w)
+    (2 * (s + t + 1)) (.var e) L L₁ g₁ g₁ g₂ rfl (by simp [PKTFormula.size])
+    hL_d hL₁_d hL_sz hL₁_sz rfl hg₁_d hg₂_d hg₁_sz hg₂_sz
+    List.mem_cons_self (aliveLits_snoc_left_mem C₁ C₀ v₀ z hvz) (by omega)
+  have hb2 := pkt_alive_split_side (cnf := ramseyCNF s t N) (avail := avail) (w := w)
+    (2 * (s + t + 1)) (.neg (.var e)) L L₂ g₂ g₁ g₂ rfl (by simp [PKTFormula.size])
+    hL_d hL₂_d hL_sz hL₂_sz rfl hg₁_d hg₂_d hg₁_sz hg₂_sz
+    (List.mem_cons_of_mem _ List.mem_cons_self) (aliveLits_snoc_right_mem C₁ C₀ v₀ z hvz) (by omega)
+  have hb2_inv := PKTDerives.negL_inv (.var e) hb2
+    (by dsimp only [L, g₁, g₂]; ramsey_pkt_depth) (by dsimp only [L, g₁, g₂]; ramsey_pkt_size)
+  have hcomb := PKTDerives.cutGen (.var e) hb2_inv hb1 (Γ := L) (Δ := [.th 1 [g₁, g₂]])
     (fun x hx => hx) (fun x hx => hx) (fun x hx => hx) (fun x hx => hx)
-    (Nat.zero_le 2) (by ramsey_pkt_depth) (by ramsey_pkt_size)
-  have hcomb_app := (List.append_nil L).symm ▸ hcomb
+    (Nat.zero_le 2) (by dsimp only [L, g₁, g₂]; ramsey_pkt_depth) (by dsimp only [L, g₁, g₂]; ramsey_pkt_size)
+  have hcomb_app : PKTDerives (ramseyCNF s t N) avail 2 w ⟨L ++ [], [.th 1 [g₁, g₂]]⟩ _ :=
+    (List.append_nil L).symm ▸ hcomb
   have hunpack := pkt_unpack_andList_full (d := 2) (w := w) L [] [.th 1 [g₁, g₂]]
     (by rw [hL_d]; decide)
-    (by dsimp only [PKTSequent.depth, PKTFormula.depth.maxDepth, PKTFormula.depth]
+    (by dsimp only [PKTSequent.depth, PKTFormula.depth.maxDepth, PKTFormula.depth, g₁, g₂]
         rw [hg₁_d, hg₂_d]; decide)
-    (by ramsey_pkt_size) hcomb_app
-  have hL_len : L.length ≤ C₁.length + C₀.length := aliveLits_length_le C₁ C₀ z
+    (by dsimp only [L, g₁, g₂]; ramsey_pkt_size) hcomb_app
+  dsimp only [L, L₁, L₂] at hunpack
   exact hunpack.steps_le (by omega)
 
 private theorem flatMap_pair_perm {α β : Type} (g₁ g₂ : α → β) :
@@ -1117,6 +1090,144 @@ private theorem sumSize_flatMap_pair_le {n : Nat} {α : Type} (g₁ g₂ : α �
     · rw [List.mem_singleton.mp hp']; exact h2 x hx
   rwa [length_flatMap_pair] at h
 
+private theorem step_cons_le {A c D K : Nat} (h : A ≤ D) :
+    c * D + K + A ≤ (c + 1) * D + K := by rw [Nat.add_mul, Nat.one_mul]; omega
+
+private theorem step_pack_le {A c D : Nat} (h : A + 1 ≤ D) :
+    A + (c * D + 2) + 1 ≤ (c + 1) * D + 2 := by rw [Nat.add_mul, Nat.one_mul]; omega
+
+private theorem u_sq_le_pow5 (U : Nat) (hU : 8 ≤ U) : U ≤ U * U ∧ U * U ≤ U ^ 5 := by
+  refine ⟨Nat.le_trans (by omega : U ≤ U * 1) (Nat.mul_le_mul_left U (by omega)), ?_⟩
+  rw [← Nat.pow_two]; exact Nat.pow_le_pow_right (by omega) (by decide)
+
+private theorem prod3_222_le {c a b d U : Nat} (ha : a ≤ 2 * U) (hb : b ≤ 2 * U) (hd : d ≤ 2 * U) :
+    c * (a * b * d) ≤ (8 * c) * (U * U * U) := by
+  have hm := Nat.mul_le_mul_left c (Nat.mul_le_mul (Nat.mul_le_mul ha hb) hd)
+  have heq : c * (2 * U * (2 * U) * (2 * U)) = (8 * c) * (U * U * U) := by
+    rw [show (8 : Nat) = 2 * 2 * 2 by decide]; ac_rfl
+  exact hm.trans (le_of_eq heq)
+
+private theorem prod4_2221_le {c a b d e A : Nat}
+    (ha : a ≤ 2 * A) (hb : b ≤ 2 * A) (hd : d ≤ 2 * A) (he : e ≤ A) :
+    c * a * b * d * e ≤ (8 * c) * (A * A * A * A) := by
+  have hm := Nat.mul_le_mul (Nat.mul_le_mul (Nat.mul_le_mul (Nat.mul_le_mul_left c ha) hb) hd) he
+  have heq : c * (2 * A) * (2 * A) * (2 * A) * A = (8 * c) * (A * A * A * A) := by
+    rw [show (8 : Nat) = 2 * 2 * 2 by decide]; ac_rfl
+  exact hm.trans (le_of_eq heq)
+
+private theorem map_maxDepth_le_one {n : Nat} {α : Type} (g : α → PKTFormula n) (xs : List α)
+    (h : ∀ x ∈ xs, (g x).depth ≤ 1) : PKTFormula.depth.maxDepth (xs.map g) ≤ 1 := by
+  rw [PKTFormula.maxDepth_le_iff]; intro φ hφ
+  obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hφ; exact h x hx
+
+private theorem map_sumSize_le_mul {n : Nat} {α : Type} (g : α → PKTFormula n) (B M : Nat)
+    (xs : List α) (hlen : xs.length ≤ M) (h : ∀ x ∈ xs, (g x).size ≤ B) :
+    PKTFormula.size.sumSize (xs.map g) ≤ M * B := by
+  have hm := PKTFormula.sumSize_le_length_mul B (xs.map g) fun φ hφ => by
+    obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hφ; exact h x hx
+  rw [List.length_map] at hm; exact hm.trans (Nat.mul_le_mul_right B hlen)
+
+private theorem pkt_split_succ_steps_le (M k' lenG : Nat) (hk : k' + 1 ≤ M) (hlen : lenG ≤ 2 * M) :
+    (2 + 1) * (60 * ((2 + lenG + 2) * (2 + lenG + 2) * (2 + lenG + 2)) +
+      20 * (k' + 2) * (2 + lenG + 2)) + 14 * (2 + 1) * (1 + 1) + 3 * 1 + 10 ≤
+      1800 * ((M + 4) * (M + 4) * (M + 4)) := by
+  let P3 := (M + 4) * (M + 4) * (M + 4)
+  have hP3_pos : 1 ≤ P3 := Nat.mul_pos (Nat.mul_pos (by omega) (by omega)) (by omega)
+  have h2len : 2 + lenG + 2 ≤ 2 * (M + 4) := by omega
+  have h1 : 60 * ((2 + lenG + 2) * (2 + lenG + 2) * (2 + lenG + 2)) ≤ 480 * P3 :=
+    prod3_222_le h2len h2len h2len
+  have hk_term : (k' + 2) * (2 + lenG + 2) ≤ 2 * P3 := by
+    have hm := Nat.mul_le_mul (show k' + 2 ≤ M + 4 by omega) h2len
+    calc (k' + 2) * (2 + lenG + 2) ≤ (M + 4) * (2 * (M + 4)) := hm
+      _ = 2 * ((M + 4) * (M + 4) * 1) := by rw [Nat.mul_one]; ac_rfl
+      _ ≤ 2 * P3 := Nat.mul_le_mul_left 2 (Nat.mul_le_mul_left _ (by omega))
+  have h2 : 20 * (k' + 2) * (2 + lenG + 2) ≤ 40 * P3 := by
+    rw [Nat.mul_assoc 20]
+    exact (Nat.mul_le_mul_left 20 hk_term).trans (le_of_eq (Nat.mul_assoc 20 2 P3).symm)
+  omega
+
+private theorem pkt_split_cons_steps_le (n K B_step xs_len : Nat) (hlen : xs_len < n) (hK : K ≤ n) :
+    xs_len * (B_step + 2500 * ((n + 4) * (n + 4) * (n + 4) * (n + 4))) + 2 * (n + 1) +
+      (B_step + (14 * (2 * xs_len + 1) * (K + 1) +
+        (14 * (2 * xs_len + 1 + 1) * (K + 1) +
+          2000 * ((n + 4) * (n + 4) * (n + 4)) * (K + 1)))) ≤
+      (xs_len + 1) * (B_step + 2500 * ((n + 4) * (n + 4) * (n + 4) * (n + 4))) + 2 * (n + 1) := by
+  let P3 := (n + 4) * (n + 4) * (n + 4); let P4 := P3 * (n + 4)
+  refine step_cons_le ?_
+  have hpos : 1 ≤ (n + 4) * (n + 4) := Nat.mul_pos (by omega) (by omega)
+  have hb : ∀ a, a ≤ 2 * (n + 4) → 14 * a * (K + 1) ≤ 28 * P4 := fun a ha => by
+    have hm := Nat.mul_le_mul (Nat.mul_le_mul_left 14 ha) (show K + 1 ≤ n + 4 by omega)
+    have h1 := Nat.mul_le_mul_left (28 * ((n + 4) * (n + 4))) hpos
+    rw [Nat.mul_one] at h1
+    exact hm.trans ((le_of_eq (by rw [show (28 : Nat) = 14 * 2 by decide]; ac_rfl)).trans
+      (h1.trans (le_of_eq (by dsimp only [P4, P3]; ac_rfl))))
+  have hs : 2000 * P3 * (K + 1) ≤ 2000 * P4 := by
+    rw [Nat.mul_assoc]; exact Nat.mul_le_mul_left 2000 (Nat.mul_le_mul_left P3 (by omega))
+  have hm1 := hb _ (by omega : 2 * xs_len + 1 ≤ 2 * (n + 4))
+  have hm2 := hb _ (by omega : 2 * xs_len + 1 + 1 ≤ 2 * (n + 4))
+  have h2500 : 28 * P4 + (28 * P4 + 2000 * P4) ≤ 2500 * P4 := by
+    rw [← Nat.add_mul, ← Nat.add_mul]; exact Nat.mul_le_mul_right P4 (by decide)
+  exact Nat.add_le_add_left ((Nat.add_le_add hm1 (Nat.add_le_add hm2 hs)).trans h2500) B_step
+
+private theorem pkt_impRow_split_succ {n : Nat} {cnf : CNF n} {av₄ : List (PKTSequent n)}
+    {w K M B_sz : Nat} (fx g1 g2 : PKTFormula n) (tailF tailG : List (PKTFormula n))
+    (hK : K ≤ M) (htailG_len : tailG.length ≤ 2 * M)
+    (htailF_sz : PKTFormula.size.sumSize tailF ≤ (M + 4) * (B_sz + 4))
+    (htailG_sz : PKTFormula.size.sumSize tailG ≤ 2 * ((M + 4) * (B_sz + 4)))
+    (hfx_sz : fx.size ≤ B_sz) (hg1_sz : g1.size ≤ B_sz) (hg2_sz : g2.size ≤ B_sz)
+    (hw : 64 * ((M + 4) * (B_sz + 4)) ≤ w) (hB : B_sz ≤ (M + 4) * (B_sz + 4))
+    (hfd : fx.depth ≤ 1) (hg1d : g1.depth ≤ 1) (hg2d : g2.depth ≤ 1)
+    (htFd : PKTFormula.depth.maxDepth tailF ≤ 1) (htGd : PKTFormula.depth.maxDepth tailG ≤ 1)
+    (hfx_mem : ⟨[fx], [.th 1 [g1, g2]]⟩ ∈ av₄)
+    (himp_mem : ∀ j ≤ K, ⟨[.th j tailF], [.th j tailG]⟩ ∈ av₄)
+    (hm1_mem : ∀ j ≤ K, (⟨[.th (j + 1) tailG], [.th j tailG]⟩ : PKTSequent n) ∈ av₄)
+    (hm2_mem : ∀ j ≤ K, (⟨[.th (j + 1) (g2 :: tailG)], [.th j (g2 :: tailG)]⟩ : PKTSequent n) ∈ av₄)
+    (k : Nat) (hk : k ≤ K) :
+    PKTDerives cnf av₄ 2 w ⟨[.th k (fx :: tailF)], [.th k (g1 :: g2 :: tailG)]⟩
+      (2000 * ((M + 4) * (M + 4) * (M + 4))) := by
+  let P3 := (M + 4) * (M + 4) * (M + 4)
+  have hP3_pos : 1 ≤ P3 := Nat.mul_pos (Nat.mul_pos (by omega) (by omega)) (by omega)
+  have hW_pos : 1 ≤ (M + 4) * (B_sz + 4) := Nat.mul_pos (by omega) (by omega)
+  cases k with
+  | zero =>
+      exact (PKTDerives.thZeroR (g1 :: g2 :: tailG) (by ramsey_pkt_depth) (by ramsey_pkt_size)).steps_le
+        (by omega)
+  | succ k' =>
+      have himp1 : PKTDerives cnf av₄ 2 w ⟨[.th (k' + 1) tailF], [.th (k' + 1) tailG]⟩ 0 :=
+        PKTDerives.avail_mem (himp_mem (k' + 1) hk)
+      have hwk1 := pkt_th_weaken_cons (cnf := cnf) (avail := av₄) (d := 2) (w := w)
+        (K := K) (k := k' + 1) g2 tailG (Nat.le_succ_of_le hk) hm1_mem (by ramsey_pkt_depth) (by ramsey_pkt_size)
+      have hwk2 := pkt_th_weaken_cons (cnf := cnf) (avail := av₄) (d := 2) (w := w)
+        (K := K) (k := k' + 1) g1 (g2 :: tailG) (Nat.le_succ_of_le hk) hm2_mem
+        (by ramsey_pkt_depth) (by ramsey_pkt_size)
+      have hr_br := PKTDerives.chain1
+        (PKTDerives.chain1 himp1 hwk1 (by ramsey_pkt_depth) (by ramsey_pkt_size))
+        hwk2 (by ramsey_pkt_depth) (by ramsey_pkt_size)
+      have hfx0 : PKTDerives cnf av₄ 2 w ⟨[fx], [.th 1 [g1, g2]]⟩ 0 := PKTDerives.avail_mem hfx_mem
+      have himp0 : PKTDerives cnf av₄ 2 w ⟨[.th k' tailF], [.th k' tailG]⟩ 0 :=
+        PKTDerives.avail_mem (himp_mem k' (by omega))
+      have hsup0 := pkt_th_superadd (cnf := cnf) (avail := av₄) (d := 2) (w := w) 1 k' [g1, g2] tailG
+        (by dsimp only [List.cons_append, List.nil_append]; ramsey_pkt_depth)
+        (by dsimp only [List.cons_append, List.nil_append]; ramsey_pkt_size)
+      have hsup : PKTDerives cnf av₄ 2 w
+          ⟨[.th 1 [g1, g2], .th k' tailG], [.th (1 + k') (g1 :: g2 :: tailG)]⟩ (1800 * P3) :=
+        hsup0.steps_le (pkt_split_succ_steps_le M k' tailG.length (by omega) htailG_len)
+      have hc_l1 := PKTDerives.cutGen (.th 1 [g1, g2]) hfx0 hsup
+        (Γ := [fx, .th k' tailG]) (Δ := [.th (1 + k') (g1 :: g2 :: tailG)])
+        (fun z hz => by rw [List.mem_singleton.mp hz]; exact List.mem_cons_self) nofun
+        (fun z hz => List.mem_cons_of_mem _ hz) (fun z hz => hz)
+        (by ramsey_pkt_depth) (by ramsey_pkt_depth) (by ramsey_pkt_size)
+      have hl_br0 := PKTDerives.cutGen (.th k' tailG) himp0 (hc_l1.swapL (by ramsey_pkt_depth) (by ramsey_pkt_size))
+        (Γ := [fx, .th k' tailF]) (Δ := [.th (1 + k') (g1 :: g2 :: tailG)])
+        (fun z hz => by rw [List.mem_singleton.mp hz]; exact List.mem_cons_of_mem _ List.mem_cons_self)
+        nofun (fun z hz => by rw [List.mem_singleton.mp hz]; exact List.mem_cons_self) (fun z hz => hz)
+        (by ramsey_pkt_depth) (by ramsey_pkt_depth) (by ramsey_pkt_size)
+      have hl_br : PKTDerives cnf av₄ 2 w ⟨[fx, .th k' tailF], [.th (k' + 1) (g1 :: g2 :: tailG)]⟩
+          (0 + (0 + 1800 * P3 + 3 + 1) + 3) := by
+        rwa [Nat.add_comm 1 k'] at hl_br0
+      exact (PKTDerives.thConsL k' fx tailF hl_br hr_br (by ramsey_pkt_depth) (by ramsey_pkt_size)).steps_le
+        (by omega)
+
 private theorem pkt_impRow_split_flatMap {n : Nat} {cnf : CNF n} {avail : List (PKTSequent n)}
     {w : Nat} {α : Type} (f g₁ g₂ : α → PKTFormula n) (K M B_sz B_step : Nat)
     (hK : K ≤ M)
@@ -1130,26 +1241,14 @@ private theorem pkt_impRow_split_flatMap {n : Nat} {cnf : CNF n} {avail : List (
         (impRow K (xs.map f) (xs.flatMap fun x => [g₁ x, g₂ x]))
         (xs.length * (B_step + 2500 * ((M + 4) * (M + 4) * (M + 4) * (M + 4))) + 2 * (M + 1))
   | [], _, _, _, _ => by
-      obtain ⟨W₀, hW₀⟩ : ∃ W₀ : Nat, W₀ = (M + 4) * (B_sz + 4) := ⟨_, rfl⟩
-      rw [← hW₀] at hw
-      have hW_pos : 1 ≤ W₀ := by
-        rw [hW₀]; exact Nat.mul_pos (show 0 < M + 4 by omega) (show 0 < B_sz + 4 by omega)
+      have hW_pos : 1 ≤ (M + 4) * (B_sz + 4) := Nat.mul_pos (by omega) (by omega)
       simp only [List.map_nil, List.flatMap_nil, List.length_nil, Nat.zero_mul, Nat.zero_add]
       exact (pkt_impRow_refl K [] (by ramsey_pkt_depth) (by ramsey_pkt_size)).steps_le
         (Nat.mul_le_mul_left 2 (by omega))
   | x :: xs', hlen, hdp, hsz, hdrv => by
-      obtain ⟨W₀, hW₀⟩ : ∃ W₀ : Nat, W₀ = (M + 4) * (B_sz + 4) := ⟨_, rfl⟩
-      have hwW : 64 * W₀ ≤ w := hW₀ ▸ hw
-      have hW_pos : 1 ≤ W₀ := by
-        rw [hW₀]; exact Nat.mul_pos (show 0 < M + 4 by omega) (show 0 < B_sz + 4 by omega)
-      obtain ⟨P3, hP3⟩ : ∃ P3 : Nat, P3 = (M + 4) * (M + 4) * (M + 4) := ⟨_, rfl⟩
-      obtain ⟨P4, hP4⟩ : ∃ P4 : Nat, P4 = (M + 4) * (M + 4) * (M + 4) * (M + 4) := ⟨_, rfl⟩
-      have hP4_P3 : P4 = P3 * (M + 4) := by rw [hP4, hP3]
-      have hP3_pos : 1 ≤ P3 := by
-        rw [hP3]
-        exact Nat.mul_pos
-          (Nat.mul_pos (show 0 < M + 4 by omega) (show 0 < M + 4 by omega))
-          (show 0 < M + 4 by omega)
+      let W₀ := (M + 4) * (B_sz + 4)
+      have hW_pos : 1 ≤ W₀ := Nat.mul_pos (by omega) (by omega)
+      let P3 := (M + 4) * (M + 4) * (M + 4)
       have hlen' : xs'.length < M := by simp only [List.length_cons] at hlen; omega
       have ih := pkt_impRow_split_flatMap f g₁ g₂ K M B_sz B_step hK hw xs' (by omega)
         (fun y hy => hdp y (List.mem_cons_of_mem x hy))
@@ -1158,23 +1257,17 @@ private theorem pkt_impRow_split_flatMap {n : Nat} {cnf : CNF n} {avail : List (
       let tailF := xs'.map f
       let tailG := xs'.flatMap fun y => [g₁ y, g₂ y]
       have htailG_len : tailG.length = 2 * xs'.length := length_flatMap_pair g₁ g₂ xs'
-      have htailF_d : PKTFormula.depth.maxDepth tailF ≤ 1 := by
-        rw [PKTFormula.maxDepth_le_iff]
-        intro φ hφ; obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hφ
-        exact (hdp y (List.mem_cons_of_mem x hy)).1
+      have htailF_d : PKTFormula.depth.maxDepth tailF ≤ 1 :=
+        map_maxDepth_le_one f xs' fun y hy => (hdp y (List.mem_cons_of_mem x hy)).1
       have htailG_d : PKTFormula.depth.maxDepth tailG ≤ 1 :=
         maxDepth_flatMap_pair_le g₁ g₂ xs'
           (fun y hy => (hdp y (List.mem_cons_of_mem x hy)).2.1)
           (fun y hy => (hdp y (List.mem_cons_of_mem x hy)).2.2)
       have hMB_le : M * B_sz + B_sz + M + 4 ≤ W₀ := by
-        rw [hW₀]; simp only [Nat.add_mul, Nat.mul_add]; omega
-      have htailF_sz : PKTFormula.size.sumSize tailF ≤ W₀ := by
-        have h := PKTFormula.sumSize_le_length_mul B_sz tailF fun φ hφ => by
-          obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hφ
-          exact (hsz y (List.mem_cons_of_mem x hy)).1
-        rw [List.length_map] at h
-        have hm := Nat.le_trans h (Nat.mul_le_mul_right B_sz (show xs'.length ≤ M by omega))
-        omega
+        dsimp only [W₀]; simp only [Nat.add_mul, Nat.mul_add]; omega
+      have htailF_sz : PKTFormula.size.sumSize tailF ≤ W₀ :=
+        (map_sumSize_le_mul f B_sz M xs' (by omega) fun y hy =>
+          (hsz y (List.mem_cons_of_mem x hy)).1).trans (by omega)
       have htailG_sz : PKTFormula.size.sumSize tailG ≤ 2 * W₀ := by
         dsimp only [tailG]
         have h := sumSize_flatMap_pair_le g₁ g₂ B_sz xs'
@@ -1205,127 +1298,46 @@ private theorem pkt_impRow_split_flatMap {n : Nat} {cnf : CNF n} {avail : List (
         have hm := PKTDerivesL.of_forall_mem (avail := av₄) (d := 2) (w := w)
           (cnf := cnf) (List.range (K + 1))
           (fun k => ⟨[.th k (f x :: tailF)], [.th k (g₁ x :: g₂ x :: tailG)]⟩) (2000 * P3)
-          fun k hk => by
-            have hkle : k ≤ K := by have := List.mem_range.mp hk; omega
-            cases k with
-            | zero =>
-                exact (PKTDerives.thZeroR (g₁ x :: g₂ x :: tailG)
-                  (by ramsey_pkt_depth) (by ramsey_pkt_size)).steps_le (by omega)
-            | succ k' =>
-                have himp1 : PKTDerives cnf av₄ 2 w ⟨[.th (k' + 1) tailF], [.th (k' + 1) tailG]⟩ 0 :=
-                  PKTDerives.avail_mem (List.mem_append_right _ (List.mem_append_right _
-                    (List.mem_append_right _ (List.mem_append_left _ (mem_impRow tailF tailG hkle)))))
-                have hwk1 := pkt_th_weaken_cons (cnf := cnf) (avail := av₄) (d := 2) (w := w)
-                  (K := K) (k := k' + 1) (g₂ x) tailG (by omega)
-                  (fun j hj => List.mem_append_right _ (List.mem_append_left _ (mem_monoRow tailG hj)))
-                  (by ramsey_pkt_depth) (by ramsey_pkt_size)
-                have hwk2 := pkt_th_weaken_cons (cnf := cnf) (avail := av₄) (d := 2) (w := w)
-                  (K := K) (k := k' + 1) (g₁ x) (g₂ x :: tailG) (by omega)
-                  (fun j hj => List.mem_append_left _ (mem_monoRow (g₂ x :: tailG) hj))
-                  (by ramsey_pkt_depth) (by ramsey_pkt_size)
-                have hch_r1 := PKTDerives.chain1 himp1 hwk1 (by ramsey_pkt_depth) (by ramsey_pkt_size)
-                have hr_br := PKTDerives.chain1 hch_r1 hwk2 (by ramsey_pkt_depth) (by ramsey_pkt_size)
-                have hfx0 : PKTDerives cnf av₄ 2 w ⟨[f x], [.th 1 [g₁ x, g₂ x]]⟩ 0 :=
-                  PKTDerives.avail_mem (List.mem_append_right _ (List.mem_append_right _
-                    (List.mem_append_left _ List.mem_cons_self)))
-                have himp0 : PKTDerives cnf av₄ 2 w ⟨[.th k' tailF], [.th k' tailG]⟩ 0 :=
-                  PKTDerives.avail_mem (List.mem_append_right _ (List.mem_append_right _
-                    (List.mem_append_right _ (List.mem_append_left _
-                      (mem_impRow tailF tailG (by omega))))))
-                have hsup0 := pkt_th_superadd (cnf := cnf) (avail := av₄) (d := 2) (w := w)
-                  1 k' [g₁ x, g₂ x] tailG
-                  (by dsimp only [List.cons_append, List.nil_append]; ramsey_pkt_depth)
-                  (by dsimp only [List.cons_append, List.nil_append]; ramsey_pkt_size)
-                have hsup : PKTDerives cnf av₄ 2 w
-                    ⟨[.th 1 [g₁ x, g₂ x], .th k' tailG], [.th (1 + k') (g₁ x :: g₂ x :: tailG)]⟩
-                    (1800 * P3) := by
-                  refine hsup0.steps_le ?_
-                  change (2 + 1) * (60 * ((2 + tailG.length + 2) *
-                      (2 + tailG.length + 2) * (2 + tailG.length + 2)) +
-                      20 * (k' + 2) * (2 + tailG.length + 2)) +
-                      14 * (2 + 1) * (1 + 1) + 3 * 1 + 10 ≤ 1800 * P3
-                  rw [htailG_len]
-                  obtain ⟨C3, hC3⟩ : ∃ C3 : Nat, C3 = (2 + 2 * xs'.length + 2) *
-                      (2 + 2 * xs'.length + 2) * (2 + 2 * xs'.length + 2) := ⟨_, rfl⟩
-                  have h2len : 2 + 2 * xs'.length + 2 ≤ 2 * (M + 4) := by omega
-                  have hcb : C3 ≤ 8 * P3 := by
-                    rw [hC3, hP3]
-                    have hm := Nat.mul_le_mul (Nat.mul_le_mul h2len h2len) h2len
-                    have heq : 2 * (M + 4) * (2 * (M + 4)) * (2 * (M + 4)) =
-                        8 * ((M + 4) * (M + 4) * (M + 4)) := by ring
-                    rwa [heq] at hm
-                  obtain ⟨Kt, hKt⟩ : ∃ Kt : Nat, Kt = (k' + 2) * (2 + 2 * xs'.length + 2) := ⟨_, rfl⟩
-                  have hk_term : Kt ≤ 2 * P3 := by
-                    rw [hKt, hP3]
-                    have hm := Nat.mul_le_mul (show k' + 2 ≤ M + 4 by omega) h2len
-                    calc (k' + 2) * (2 + 2 * xs'.length + 2) ≤ (M + 4) * (2 * (M + 4)) := hm
-                      _ = 2 * ((M + 4) * (M + 4) * 1) := by ring
-                      _ ≤ 2 * ((M + 4) * (M + 4) * (M + 4)) :=
-                        Nat.mul_le_mul_left 2 (Nat.mul_le_mul_left _ (show 1 ≤ M + 4 by omega))
-                  have h1 : 60 * C3 ≤ 480 * P3 := by
-                    calc 60 * C3 ≤ 60 * (8 * P3) := Nat.mul_le_mul_left 60 hcb
-                      _ = 480 * P3 := by ring
-                  have h2 : 20 * (k' + 2) * (2 + 2 * xs'.length + 2) ≤ 40 * P3 := by
-                    calc 20 * (k' + 2) * (2 + 2 * xs'.length + 2)
-                        = 20 * Kt := by rw [hKt]; ring
-                      _ ≤ 20 * (2 * P3) := Nat.mul_le_mul_left 20 hk_term
-                      _ = 40 * P3 := by ring
-                  rw [← hC3]
-                  omega
-                have hc_l1 := PKTDerives.cutGen (.th 1 [g₁ x, g₂ x]) hfx0 hsup
-                  (Γ := [f x, .th k' tailG]) (Δ := [.th (1 + k') (g₁ x :: g₂ x :: tailG)])
-                  (fun z hz => by rw [List.mem_singleton.mp hz]; exact List.mem_cons_self)
-                  nofun
-                  (fun z hz => List.mem_cons_of_mem _ hz)
-                  (fun z hz => hz)
-                  (by ramsey_pkt_depth) (by ramsey_pkt_depth) (by ramsey_pkt_size)
-                have hc_l1_sw := hc_l1.swapL (by ramsey_pkt_depth) (by ramsey_pkt_size)
-                have hl_br0 := PKTDerives.cutGen (.th k' tailG) himp0 hc_l1_sw
-                  (Γ := [f x, .th k' tailF]) (Δ := [.th (1 + k') (g₁ x :: g₂ x :: tailG)])
-                  (fun z hz => by
-                    rw [List.mem_singleton.mp hz]; exact List.mem_cons_of_mem _ List.mem_cons_self)
-                  nofun
-                  (fun z hz => by rw [List.mem_singleton.mp hz]; exact List.mem_cons_self)
-                  (fun z hz => hz)
-                  (by ramsey_pkt_depth) (by ramsey_pkt_depth) (by ramsey_pkt_size)
-                have hl_br : PKTDerives cnf av₄ 2 w
-                    ⟨[f x, .th k' tailF], [.th (k' + 1) (g₁ x :: g₂ x :: tailG)]⟩
-                    (0 + (0 + 1800 * P3 + 3 + 1) + 3) := by
-                  rwa [Nat.add_comm 1 k'] at hl_br0
-                have hcons := PKTDerives.thConsL k' (f x) tailF hl_br hr_br
-                  (by ramsey_pkt_depth) (by ramsey_pkt_size)
-                exact hcons.steps_le (by omega)
+          fun k hk =>
+            pkt_impRow_split_succ (f x) (g₁ x) (g₂ x) tailF tailG hK (by omega)
+              htailF_sz htailG_sz hfx_sz hg1_sz hg2_sz hw hB_le_W hfx_d hg1_d hg2_d htailF_d htailG_d
+              (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ List.mem_cons_self)))
+              (fun j hj => List.mem_append_right _ (List.mem_append_right _
+                (List.mem_append_right _ (List.mem_append_left _ (mem_impRow tailF tailG hj)))))
+              (fun j hj => List.mem_append_right _ (List.mem_append_left _ (mem_monoRow tailG hj)))
+              (fun j hj => List.mem_append_left _ (mem_monoRow (g₂ x :: tailG) hj))
+              k (by have := List.mem_range.mp hk; omega)
         rwa [List.length_range] at hm
       have htot := PKTDerivesL.chain ih
         (PKTDerivesL.chain hfx_drv (PKTDerivesL.chain hm1 (PKTDerivesL.chain hm2 hstep)))
       simp only [List.map_cons, List.flatMap_cons, List.cons_append, List.nil_append,
         List.length_cons, htailG_len] at htot ⊢
-      refine htot.steps_le ?_
-      have hp_base : 2 * (M + 4) * (M + 4) ≤ 2 * P4 := by
-        rw [hP4]
-        calc 2 * (M + 4) * (M + 4) = 2 * ((M + 4) * (M + 4) * 1 * 1) := by ring
-          _ ≤ 2 * ((M + 4) * (M + 4) * (M + 4) * (M + 4)) :=
-            Nat.mul_le_mul_left 2
-              (Nat.mul_le_mul
-                (Nat.mul_le_mul_left _ (show 1 ≤ M + 4 by omega))
-                (show 1 ≤ M + 4 by omega))
-      have hm1_bd : 14 * (2 * xs'.length + 1) * (K + 1) ≤ 28 * P4 := by
-        have hm := Nat.mul_le_mul (show 2 * xs'.length + 1 ≤ 2 * (M + 4) by omega)
-          (show K + 1 ≤ M + 4 by omega)
-        have hm14 := Nat.mul_le_mul_left 14 (Nat.le_trans hm hp_base)
-        rw [← Nat.mul_assoc 14 _ (K + 1), ← Nat.mul_assoc 14 2 P4] at hm14
-        exact hm14
-      have hm2_bd : 14 * (2 * xs'.length + 1 + 1) * (K + 1) ≤ 28 * P4 := by
-        have hm := Nat.mul_le_mul (show 2 * xs'.length + 1 + 1 ≤ 2 * (M + 4) by omega)
-          (show K + 1 ≤ M + 4 by omega)
-        have hm14 := Nat.mul_le_mul_left 14 (Nat.le_trans hm hp_base)
-        rw [← Nat.mul_assoc 14 _ (K + 1), ← Nat.mul_assoc 14 2 P4] at hm14
-        exact hm14
-      have hstep_bd : 2000 * P3 * (K + 1) ≤ 2000 * P4 := by
-        rw [hP4_P3, Nat.mul_assoc 2000 P3 (K + 1)]
-        exact Nat.mul_le_mul_left 2000 (Nat.mul_le_mul_left P3 (by omega))
-      rw [← hP4, Nat.add_mul xs'.length 1, Nat.one_mul]
-      omega
+      exact htot.steps_le (pkt_split_cons_steps_le M K B_step xs'.length hlen' hK)
+
+private theorem pkt_map_split_two_le (M B_step K lenX : Nat) (hlen : lenX ≤ M) (hK : K ≤ M) :
+    lenX * (B_step + 2500 * ((M + 4) * (M + 4) * (M + 4) * (M + 4))) + 2 * (M + 1) +
+      160 * (2 * lenX + 1) * (2 * lenX + 4) * (2 * lenX + 4) * (K + 1) + 3 ≤
+      M * B_step + 4000 * ((M + 4) * (M + 4) * (M + 4) * (M + 4) * (M + 4)) := by
+  let A := M + 4; let P4 := A * A * A * A; let P5 := P4 * A
+  have hA : 1 ≤ A := by omega
+  have hP4 : 1 ≤ P4 := Nat.mul_pos (Nat.mul_pos (Nat.mul_pos hA hA) hA) hA
+  have hP4_P5 : P4 ≤ P5 := Nat.le_trans (le_of_eq (Nat.mul_one P4).symm) (Nat.mul_le_mul_left P4 hA)
+  have h1 : lenX * (B_step + 2500 * P4) ≤ M * B_step + 2500 * P5 := by
+    rw [Nat.mul_add]
+    have hm : lenX * (2500 * P4) ≤ 2500 * P5 := by
+      rw [Nat.mul_comm lenX, Nat.mul_assoc]; exact Nat.mul_le_mul_left 2500 (Nat.mul_le_mul_left P4 (by omega))
+    exact Nat.add_le_add (Nat.mul_le_mul_right B_step hlen) hm
+  have h2 : 160 * (2 * lenX + 1) * (2 * lenX + 4) * (2 * lenX + 4) * (K + 1) ≤ 1280 * P5 :=
+    (prod4_2221_le (by omega) (by omega) (by omega) (by omega)).trans (Nat.mul_le_mul_left 1280 hP4_P5)
+  have hA_P5 : A ≤ P5 := Nat.le_trans (by omega : A ≤ 1 * A) (Nat.mul_le_mul_right A hP4)
+  have h2M : 2 * (M + 1) ≤ 2 * P5 := Nat.le_trans (by omega) (Nat.mul_le_mul_left 2 hA_P5)
+  have h3 : 3 ≤ 1 * P5 := by rw [Nat.one_mul]; exact Nat.le_trans (by omega) hA_P5
+  have h1500 : 2 * P5 + 1280 * P5 + 1 * P5 ≤ 1500 * P5 := by
+    rw [← Nat.add_mul, ← Nat.add_mul]; exact Nat.mul_le_mul_right P5 (by decide)
+  have hsum : 2 * (M + 1) + 160 * (2 * lenX + 1) * (2 * lenX + 4) * (2 * lenX + 4) * (K + 1) + 3 ≤
+      1500 * P5 := (Nat.add_le_add (Nat.add_le_add h2M h2) h3).trans h1500
+  exact (le_of_eq (by dsimp only [P4, A]; simp only [Nat.add_assoc])).trans
+    ((Nat.add_le_add h1 hsum).trans (le_of_eq (by rw [Nat.add_assoc, ← Nat.add_mul])))
 
 private theorem pkt_th_map_split_two {n : Nat} {cnf : CNF n} {avail : List (PKTSequent n)}
     {w : Nat} {α : Type} (f g₁ g₂ : α → PKTFormula n) (K M B_sz B_step : Nat)
@@ -1338,85 +1350,39 @@ private theorem pkt_th_map_split_two {n : Nat} {cnf : CNF n} {avail : List (PKTS
     PKTDerives cnf avail 2 w
       ⟨[.th K (xs.map f)], [.th K (xs.map g₁ ++ xs.map g₂)]⟩
       (M * B_step + 4000 * ((M + 4) * (M + 4) * (M + 4) * (M + 4) * (M + 4))) := by
-  obtain ⟨W₀, hW₀⟩ : ∃ W₀ : Nat, W₀ = (M + 4) * (B_sz + 4) := ⟨_, rfl⟩
-  have hwW : 64 * W₀ ≤ w := hW₀ ▸ hw
-  have hW_pos : 1 ≤ W₀ := by
-    rw [hW₀]; exact Nat.mul_pos (show 0 < M + 4 by omega) (show 0 < B_sz + 4 by omega)
-  obtain ⟨P4, hP4⟩ : ∃ P4 : Nat, P4 = (M + 4) * (M + 4) * (M + 4) * (M + 4) := ⟨_, rfl⟩
-  obtain ⟨P5, hP5⟩ : ∃ P5 : Nat, P5 = P4 * (M + 4) := ⟨_, rfl⟩
-  have hP4_pos : 1 ≤ P4 := by
-    rw [hP4]
-    exact Nat.mul_pos
-      (Nat.mul_pos (Nat.mul_pos (show 0 < M + 4 by omega) (show 0 < M + 4 by omega))
-        (show 0 < M + 4 by omega))
-      (show 0 < M + 4 by omega)
-  have hMB_le : M * B_sz + 4 ≤ W₀ := by rw [hW₀]; simp only [Nat.add_mul, Nat.mul_add]; omega
+  let W₀ := (M + 4) * (B_sz + 4)
+  have hwW : 64 * W₀ ≤ w := hw
+  have hW_pos : 1 ≤ W₀ := Nat.mul_pos (by omega) (by omega)
+  have hMB_le : M * B_sz + 4 ≤ W₀ := by dsimp only [W₀]; simp only [Nat.add_mul, Nat.mul_add]; omega
   have hrow := (pkt_impRow_split_flatMap f g₁ g₂ K M B_sz B_step hK hw xs hlen hdp hsz hdrv).subset
     fun S hS => by rw [List.mem_singleton.mp hS]; exact mem_impRow _ _ (Nat.le_refl K)
-  have hf_d : PKTFormula.depth.maxDepth (xs.map f) ≤ 1 := by
-    rw [PKTFormula.maxDepth_le_iff]; intro φ hφ
-    obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hφ; exact (hdp x hx).1
+  have hf_d : PKTFormula.depth.maxDepth (xs.map f) ≤ 1 := map_maxDepth_le_one f xs fun x hx => (hdp x hx).1
   have hflat_d : PKTFormula.depth.maxDepth (xs.flatMap fun x => [g₁ x, g₂ x]) ≤ 1 :=
     maxDepth_flatMap_pair_le g₁ g₂ xs (fun x hx => (hdp x hx).2.1) (fun x hx => (hdp x hx).2.2)
   have hg_d : PKTFormula.depth.maxDepth (xs.map g₁ ++ xs.map g₂) ≤ 1 := by
     rw [PKTFormula.maxDepth_append, Nat.max_le]
-    refine ⟨?_, ?_⟩
-    · rw [PKTFormula.maxDepth_le_iff]; intro φ hφ
-      obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hφ; exact (hdp x hx).2.1
-    · rw [PKTFormula.maxDepth_le_iff]; intro φ hφ
-      obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hφ; exact (hdp x hx).2.2
-  have hf_sz : PKTFormula.size.sumSize (xs.map f) ≤ W₀ := by
-    have h := PKTFormula.sumSize_le_length_mul B_sz (xs.map f) fun φ hφ => by
-      obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hφ; exact (hsz x hx).1
-    rw [List.length_map] at h
-    have hm := Nat.le_trans h (Nat.mul_le_mul_right B_sz hlen); omega
+    exact ⟨map_maxDepth_le_one g₁ xs fun x hx => (hdp x hx).2.1,
+           map_maxDepth_le_one g₂ xs fun x hx => (hdp x hx).2.2⟩
+  have hf_sz : PKTFormula.size.sumSize (xs.map f) ≤ W₀ :=
+    (map_sumSize_le_mul f B_sz M xs hlen fun x hx => (hsz x hx).1).trans (by omega)
   have hflat_sz : PKTFormula.size.sumSize (xs.flatMap fun x => [g₁ x, g₂ x]) ≤ 2 * W₀ := by
     have h := sumSize_flatMap_pair_le g₁ g₂ B_sz xs
       (fun x hx => (hsz x hx).2.1) (fun x hx => (hsz x hx).2.2)
-    have hm := Nat.mul_le_mul_right B_sz (show 2 * xs.length ≤ 2 * M by omega)
-    have h1 := Nat.le_trans h hm
+    have h1 := h.trans (Nat.mul_le_mul_right B_sz (by omega : 2 * xs.length ≤ 2 * M))
     have h2 : 2 * M * B_sz = 2 * (M * B_sz) := Nat.mul_assoc 2 M B_sz
     omega
   have hg_sz : PKTFormula.size.sumSize (xs.map g₁ ++ xs.map g₂) ≤ 2 * W₀ := by
     rw [PKTFormula.sumSize_append]
-    have h1 := PKTFormula.sumSize_le_length_mul B_sz (xs.map g₁) fun φ hφ => by
-      obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hφ; exact (hsz x hx).2.1
-    have h2 := PKTFormula.sumSize_le_length_mul B_sz (xs.map g₂) fun φ hφ => by
-      obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hφ; exact (hsz x hx).2.2
-    rw [List.length_map] at h1 h2
-    have hm1 := Nat.le_trans h1 (Nat.mul_le_mul_right B_sz hlen)
-    have hm2 := Nat.le_trans h2 (Nat.mul_le_mul_right B_sz hlen)
+    have h1 := map_sumSize_le_mul g₁ B_sz M xs hlen fun x hx => (hsz x hx).2.1
+    have h2 := map_sumSize_le_mul g₂ B_sz M xs hlen fun x hx => (hsz x hx).2.2
     omega
+  rw [PKTFormula.maxDepth_append, Nat.max_le] at hg_d
+  rw [PKTFormula.sumSize_append] at hg_sz
   have hperm_drv := pkt_th_of_perm (cnf := cnf) (avail := avail) (d := 2) (w := w) K
     (flatMap_pair_perm g₁ g₂ xs) (by ramsey_pkt_depth) (by ramsey_pkt_size)
   have hch := PKTDerives.chain1 hrow hperm_drv (by ramsey_pkt_depth) (by ramsey_pkt_size)
-  rw [← hP4] at hch ⊢
-  rw [← hP5]
-  refine hch.steps_le ?_
-  rw [length_flatMap_pair]
-  have h1 : xs.length * (B_step + 2500 * P4) ≤ M * B_step + 2500 * P5 := by
-    rw [Nat.mul_add, hP5]
-    refine Nat.add_le_add (Nat.mul_le_mul_right B_step hlen) ?_
-    calc xs.length * (2500 * P4) = 2500 * (P4 * xs.length) := by ring
-      _ ≤ 2500 * (P4 * (M + 4)) :=
-        Nat.mul_le_mul_left 2500 (Nat.mul_le_mul_left P4 (by omega))
-  have h2 : 160 * (2 * xs.length + 1) * (2 * xs.length + 4) * (2 * xs.length + 4) * (K + 1) ≤
-      1280 * P5 := by
-    have hm := Nat.mul_le_mul
-      (Nat.mul_le_mul
-        (Nat.mul_le_mul (show 160 * (2 * xs.length + 1) ≤ 320 * (M + 4) by omega)
-          (show 2 * xs.length + 4 ≤ 2 * (M + 4) by omega))
-        (show 2 * xs.length + 4 ≤ 2 * (M + 4) by omega))
-      (show K + 1 ≤ M + 4 by omega)
-    calc 160 * (2 * xs.length + 1) * (2 * xs.length + 4) * (2 * xs.length + 4) * (K + 1)
-        ≤ 320 * (M + 4) * (2 * (M + 4)) * (2 * (M + 4)) * (M + 4) := hm
-      _ = 1280 * (((M + 4) * (M + 4) * (M + 4) * (M + 4)) * 1) := by ring
-      _ ≤ 1280 * P5 := by
-        rw [hP5, hP4]
-        exact Nat.mul_le_mul_left 1280 (Nat.mul_le_mul_left _ (show 1 ≤ M + 4 by omega))
-  have hM_P5 : M + 4 ≤ P5 := by
-    rw [hP5]; exact Nat.le_trans (by omega : M + 4 ≤ 1 * (M + 4)) (Nat.mul_le_mul_right _ hP4_pos)
-  omega
+  rw [length_flatMap_pair] at hch
+  exact hch.steps_le (pkt_map_split_two_le M B_step K xs.length hlen hK)
 
 private theorem choose_ramsey_mono :
     ∀ {r₁ r₂ b₁ b₂ : Nat}, 1 ≤ r₁ → r₁ ≤ r₂ → 1 ≤ b₁ → b₁ ≤ b₂ →
@@ -1452,14 +1418,16 @@ private theorem choose_ramsey_mono :
     induction d with
     | zero => simp
     | succ d' ih =>
-        exact Nat.le_trans ih (by simpa [Nat.add_assoc] using hstep_b r (b₁ + d') hr (by omega))
+        refine Nat.le_trans ih ?_
+        rw [← Nat.add_assoc b₁ d' 1]; exact hstep_b r (b₁ + d') hr (by omega)
   have hind_r : ∀ (r₁ d b : Nat), 1 ≤ r₁ → 1 ≤ b →
       Nat.choose (r₁ + b - 2) (r₁ - 1) ≤ Nat.choose ((r₁ + d) + b - 2) ((r₁ + d) - 1) := by
     intro r₁ d b hr₁ hb
     induction d with
     | zero => simp
     | succ d' ih =>
-        exact Nat.le_trans ih (by simpa [Nat.add_assoc] using hstep_r (r₁ + d') b (by omega) hb)
+        refine Nat.le_trans ih ?_
+        rw [← Nat.add_assoc r₁ d' 1]; exact hstep_r (r₁ + d') b (by omega) hb
   intro r₁ r₂ b₁ b₂ hr₁ hrr hb₁ hbb
   have h1 := hind_r r₁ (r₂ - r₁) b₁ hr₁ hb₁
   rw [Nat.add_sub_of_le hrr] at h1
@@ -1470,6 +1438,225 @@ private theorem choose_ramsey_mono :
 private theorem choose_ramsey_pos {r b : Nat} (hr : 1 ≤ r) (hb : 1 ≤ b) :
     1 ≤ Nat.choose (r + b - 2) (r - 1) :=
   Nat.choose_pos (by omega)
+
+private theorem pkt_ramsey_peel_subadd_le (M s t cand_len A B : Nat)
+    (hcand : cand_len ≤ M) (hA : 1 ≤ A) (hB : 1 ≤ B) (hAB : A + B ≤ M) :
+    (cand_len + 1) *
+        (100 * ((cand_len + cand_len + 2) * (cand_len + cand_len + 2) * (cand_len + cand_len + 2)) +
+          20 * (B - 1 + 3) * (cand_len + cand_len + 2)) +
+        14 * (cand_len + cand_len + 1) * (A - 1 + (B - 1) + 2) + 3 * (A + B - 1) + 12 ≤
+      1200 * ((M + s + t + 8) ^ 5) := by
+  let U := M + s + t + 8; let U2 := U * U; let U5 := U ^ 5
+  have hU : 8 ≤ U := by omega
+  obtain ⟨hU_U2, hU2_U5⟩ := u_sq_le_pow5 U hU
+  have heq_ll : cand_len + cand_len + 2 = 2 * cand_len + 2 := by omega
+  rw [heq_ll]
+  have hlen2 : 2 * cand_len + 2 ≤ 2 * U := by omega
+  let L3 := (2 * cand_len + 2) * (2 * cand_len + 2) * (2 * cand_len + 2)
+  have h100 : 100 * L3 ≤ 800 * (U * U * U) := prod3_222_le hlen2 hlen2 hlen2
+  have ht2 : 20 * (B - 1 + 3) * (2 * cand_len + 2) ≤ 40 * (U * U * U) := by
+    rw [Nat.mul_assoc 20]
+    have hm := (Nat.mul_le_mul (by omega : B - 1 + 3 ≤ U) hlen2).trans
+      ((le_of_eq (by ac_rfl : U * (2 * U) = 2 * (U * U * 1))).trans
+        (Nat.mul_le_mul_left 2 (Nat.mul_le_mul_left U2 (by omega : 1 ≤ U))))
+    exact (Nat.mul_le_mul_left 20 hm).trans (le_of_eq (Nat.mul_assoc 20 2 _).symm)
+  have hsum_in : 100 * L3 + 20 * (B - 1 + 3) * (2 * cand_len + 2) ≤ 840 * (U * U * U) :=
+    (Nat.add_le_add h100 ht2).trans (le_of_eq (Nat.add_mul 800 40 (U * U * U)).symm)
+  have hterm1 : (cand_len + 1) * (100 * L3 + 20 * (B - 1 + 3) * (2 * cand_len + 2)) ≤ 900 * U5 := by
+    have hm := Nat.mul_le_mul (by omega : cand_len + 1 ≤ U) hsum_in
+    rw [Nat.mul_comm U, Nat.mul_assoc 840] at hm
+    have hpow : U * U * U * U ≤ U5 :=
+      (le_of_eq (by simp only [Nat.pow_succ, Nat.pow_zero, Nat.one_mul, Nat.mul_one] :
+        U * U * U * U = U ^ 4 * 1)).trans ((Nat.mul_le_mul_left _ (by omega)).trans
+        (le_of_eq (Nat.pow_succ U 4).symm))
+    exact hm.trans ((Nat.mul_le_mul_left 840 hpow).trans (Nat.mul_le_mul_right U5 (by decide)))
+  have h28 : 14 * (cand_len + cand_len + 1) * (A - 1 + (B - 1) + 2) ≤ 28 * U5 := by
+    rw [Nat.mul_assoc 14]
+    have hm := (Nat.mul_le_mul (by omega : cand_len + cand_len + 1 ≤ 2 * U)
+      (by omega : A - 1 + (B - 1) + 2 ≤ U)).trans (le_of_eq (Nat.mul_assoc 2 U U))
+    exact (Nat.mul_le_mul_left 14 hm).trans
+      ((le_of_eq (Nat.mul_assoc 14 2 U2).symm).trans (Nat.mul_le_mul_left 28 hU2_U5))
+  have hU5_12 : 12 ≤ 1 * U5 := by
+    rw [Nat.one_mul]; exact (by decide : 12 ≤ 64).trans ((Nat.mul_le_mul hU hU).trans hU2_U5)
+  have h3' : 3 * (A + B - 1) ≤ 3 * U5 := Nat.le_trans (by omega) (Nat.mul_le_mul_left 3 (hU_U2.trans hU2_U5))
+  have h1200 : 900 * U5 + 28 * U5 + 3 * U5 + 1 * U5 ≤ 1200 * U5 := by
+    simp only [← Nat.add_mul]; exact Nat.mul_le_mul_right U5 (by decide)
+  exact (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add hterm1 h28) h3') hU5_12).trans h1200
+
+private theorem peel_arith_reassoc (X R L P : Nat) :
+    X + 3 + (R + 1 + 3 * L + 1 + 1) + 3 + (R + 1 + 3 * L + 1 + 1) + 3 + P + 1 =
+      (X + 6 * L + 2 * R + 15) + P + 1 := by omega
+
+private theorem pkt_ramsey_peel_step_le (M s t cand'_len al_len B_rec : Nat)
+    (hal : al_len ≤ s + t) :
+    M * (8 * (s + t) + 800) + 4000 * ((M + 4) * (M + 4) * (M + 4) * (M + 4) * (M + 4)) +
+      1200 * ((M + s + t + 8) ^ 5) + 3 + (B_rec + 1 + 3 * al_len + 1 + 1) + 3 +
+      (B_rec + 1 + 3 * al_len + 1 + 1) + 3 + (cand'_len * (7000 * ((M + s + t + 8) ^ 5) + 2 * B_rec) + 2) + 1 ≤
+      (cand'_len + 1) * (7000 * ((M + s + t + 8) ^ 5) + 2 * B_rec) + 2 := by
+  let U := M + s + t + 8; let U2 := U * U; let U5 := U ^ 5
+  let P5 := (M + 4) * (M + 4) * (M + 4) * (M + 4) * (M + 4)
+  have hU : 8 ≤ U := by omega
+  obtain ⟨hU_U2, hU2_U5⟩ := u_sq_le_pow5 U hU
+  have hm1 : M * (8 * (s + t) + 800) ≤ 800 * U2 :=
+    (Nat.mul_le_mul (by omega : M ≤ U) (by omega : 8 * (s + t) + 800 ≤ 800 * U)).trans
+      (le_of_eq (by dsimp only [U2]; ac_rfl))
+  have hm2 : P5 ≤ U5 := by
+    have hle : M + 4 ≤ U := by omega
+    exact (Nat.mul_le_mul (Nat.mul_le_mul (Nat.mul_le_mul (Nat.mul_le_mul hle hle) hle) hle) hle).trans
+      (by change U * U * U * U * U ≤ U ^ 5; simp only [Nat.pow_succ, Nat.pow_zero, Nat.one_mul]; exact Nat.le_refl _)
+  have hsp1 : M * (8 * (s + t) + 800) ≤ 800 * U5 := hm1.trans (Nat.mul_le_mul_left 800 hU2_U5)
+  have hsp2 : 4000 * P5 ≤ 4000 * U5 := Nat.mul_le_mul_left 4000 hm2
+  have hU5_16 : 16 ≤ 1 * U5 := by
+    rw [Nat.one_mul]; exact (by decide : 16 ≤ 64).trans ((Nat.mul_le_mul hU hU).trans hU2_U5)
+  have h6al : 6 * al_len ≤ 6 * U5 := Nat.mul_le_mul_left 6 ((by omega : al_len ≤ U).trans (hU_U2.trans hU2_U5))
+  have hhead_u : M * (8 * (s + t) + 800) + 4000 * P5 + 1200 * U5 + 6 * al_len + 16 ≤ 7000 * U5 := by
+    have h7000 : 800 * U5 + 4000 * U5 + 1200 * U5 + 6 * U5 + 1 * U5 ≤ 7000 * U5 := by
+      simp only [← Nat.add_mul]; exact Nat.mul_le_mul_right U5 (by decide)
+    exact (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add hsp1 hsp2)
+      (Nat.le_refl _)) h6al) hU5_16).trans h7000
+  have hhead : (M * (8 * (s + t) + 800) + 4000 * P5 + 1200 * U5 + 6 * al_len + 2 * B_rec + 15) + 1 ≤
+      7000 * U5 + 2 * B_rec := by
+    exact (le_of_eq (by rw [show (16 : Nat) = 15 + 1 by decide]; ac_rfl)).trans
+      (Nat.add_le_add_right hhead_u (2 * B_rec))
+  rw [peel_arith_reassoc]; exact step_pack_le hhead
+
+private theorem pkt_ramsey_peel_side_unp {s t N w K B_rec : Nat}
+    (C₁ C₀ C₁' C₀' : List (Fin N)) (v₀ : Fin N) (cand' : List (Fin N))
+    (hs_sum : 3 * PKTFormula.size.sumSize (aliveLits C₁ C₀ v₀) +
+      2 * (PKTFormula.size.sumSize (cand'.map (aliveForm C₁' C₀')) +
+        PKTFormula.size.sumSize (branchCtx C₁ C₀) + 2) + 20 ≤ w)
+    (hbr_sub : ∀ φ ∈ branchCtx C₁' C₀', φ ∈ aliveLits C₁ C₀ v₀ ++ branchCtx C₁ C₀)
+    (hm_d : PKTFormula.depth.maxDepth (cand'.map (aliveForm C₁' C₀')) ≤ 1)
+    (hhref : PKTDerives (ramseyCNF s t N) [] 2 w
+      ⟨.th K (cand'.map (aliveForm C₁' C₀')) :: branchCtx C₁' C₀', []⟩ B_rec) :
+    PKTDerives (ramseyCNF s t N) [] 2 w
+      ⟨.th K (cand'.map (aliveForm C₁' C₀')) :: aliveForm C₁ C₀ v₀ :: branchCtx C₁ C₀, []⟩
+      (B_rec + 1 + 3 * (aliveLits C₁ C₀ v₀).length + 1 + 1) := by
+  have hwk : PKTDerives (ramseyCNF s t N) [] 2 w
+      ⟨aliveLits C₁ C₀ v₀ ++ (.th K (cand'.map (aliveForm C₁' C₀')) :: branchCtx C₁ C₀), []⟩
+      (B_rec + 1) :=
+    PKTDerives.struct hhref
+      (fun x hx => by
+        rcases List.mem_cons.mp hx with rfl | hx'
+        · exact List.mem_append_right _ List.mem_cons_self
+        · rcases List.mem_append.mp (hbr_sub x hx') with h1 | h2
+          · exact List.mem_append_left _ h1
+          · exact List.mem_append_right _ (List.mem_cons_of_mem _ h2))
+      nofun
+      (by ramsey_pkt_depth)
+      (by ramsey_pkt_size)
+  exact (pkt_unpack_andList_full (aliveLits C₁ C₀ v₀)
+    (.th K (cand'.map (aliveForm C₁' C₀')) :: branchCtx C₁ C₀) []
+    (by rw [aliveLits_depth_zero]; decide) (by ramsey_pkt_depth) (by ramsey_pkt_size) hwk).swapL
+    (by ramsey_pkt_depth) (by ramsey_pkt_size)
+
+private theorem pkt_ramsey_peel_step {s t N M w A B B_rec : Nat}
+    (C₁ C₀ : List (Fin N)) (v₀ : Fin N) (cand' : List (Fin N))
+    (hlen₁ : C₁.length + 2 ≤ s) (hlen₀ : C₀.length + 2 ≤ t)
+    (hA_pos : 1 ≤ A) (hB_pos : 1 ≤ B) (hAB_le : A + B ≤ M)
+    (hw : 512 * ((M + s + t + 8) * (M + s + t + 8)) ≤ w)
+    (hlen' : cand'.length < M)
+    (hv₀_lt : ∀ b ∈ cand', v₀.val < b.val)
+    (ih_inner : PKTDerives (ramseyCNF s t N) [] 2 w
+      ⟨.th (A + B) (cand'.map (aliveForm C₁ C₀)) :: branchCtx C₁ C₀, []⟩
+      (cand'.length * (7000 * ((M + s + t + 8) ^ 5) + 2 * B_rec) + 2))
+    (href_L : PKTDerives (ramseyCNF s t N) [] 2 w
+      ⟨.th A (cand'.map (aliveForm (C₁ ++ [v₀]) C₀)) :: branchCtx (C₁ ++ [v₀]) C₀, []⟩ B_rec)
+    (href_R : PKTDerives (ramseyCNF s t N) [] 2 w
+      ⟨.th B (cand'.map (aliveForm C₁ (C₀ ++ [v₀]))) :: branchCtx C₁ (C₀ ++ [v₀]), []⟩ B_rec) :
+    PKTDerives (ramseyCNF s t N) [] 2 w
+      ⟨.th (A + B) ((v₀ :: cand').map (aliveForm C₁ C₀)) :: branchCtx C₁ C₀, []⟩
+      ((cand'.length + 1) * (7000 * ((M + s + t + 8) ^ 5) + 2 * B_rec) + 2) := by
+  let U := M + s + t + 8; let U2 := U * U; let U5 := U ^ 5
+  have hU_ge : 8 ≤ U := by dsimp only [U]; omega
+  obtain ⟨hU_U2, hU2_U5⟩ := u_sq_le_pow5 U hU_ge
+  have hwU : 512 * U2 ≤ w := hw
+  have hctx_sz : PKTFormula.size.sumSize (branchCtx C₁ C₀) ≤ 4 * U2 := by
+    have h := branchCtx_sumSize_le C₁ C₀
+    have hC1 : C₁.length * C₁.length ≤ U2 := Nat.mul_le_mul (by omega) (by omega)
+    have hC0 : C₀.length * C₀.length ≤ U2 := Nat.mul_le_mul (by omega) (by omega)
+    omega
+  have hf_d := maxDepth_map_aliveForm_le C₁ C₀ cand'
+  have hg₁_d := maxDepth_map_aliveForm_le (C₁ ++ [v₀]) C₀ cand'
+  have hg₂_d := maxDepth_map_aliveForm_le C₁ (C₀ ++ [v₀]) cand'
+  have hmap_sz_bd : ∀ (D₁ D₀ : List (Fin N)), D₁.length + D₀.length ≤ s + t →
+      PKTFormula.size.sumSize (cand'.map (aliveForm D₁ D₀)) ≤ 2 * U2 := by
+    intro D₁ D₀ hD
+    have h := map_aliveForm_sumSize_le D₁ D₀ cand'
+    have hm := Nat.mul_le_mul (show cand'.length ≤ U by omega) (show 2 * (D₁.length + D₀.length) + 1 ≤ 2 * U by omega)
+    rw [← Nat.mul_assoc, Nat.mul_comm U 2, Nat.mul_assoc] at hm
+    omega
+  have hf_sz := hmap_sz_bd C₁ C₀ (by omega)
+  have hg₁_sz := hmap_sz_bd (C₁ ++ [v₀]) C₀ (by rw [List.length_append, List.length_singleton]; omega)
+  have hg₂_sz := hmap_sz_bd C₁ (C₀ ++ [v₀]) (by rw [List.length_append, List.length_singleton]; omega)
+  have hv₀_sz : (aliveForm C₁ C₀ v₀).size ≤ 2 * U := by have h := aliveForm_size_le C₁ C₀ v₀; omega
+  have hsplit_w : 64 * ((M + 4) * (2 * (s + t + 2) + 4)) ≤ w := by
+    have hm := Nat.mul_le_mul (show M + 4 ≤ U by omega) (show 2 * (s + t + 2) + 4 ≤ 2 * U by omega)
+    rw [← Nat.mul_assoc, Nat.mul_comm U 2, Nat.mul_assoc] at hm; omega
+  have hsplit := pkt_th_map_split_two (cnf := ramseyCNF s t N) (avail := []) (w := w)
+    (aliveForm C₁ C₀) (aliveForm (C₁ ++ [v₀]) C₀) (aliveForm C₁ (C₀ ++ [v₀]))
+    (A + B - 1) M (2 * (s + t + 2)) (8 * (s + t) + 800) (by omega) hsplit_w cand' (by omega)
+    (fun z _ => ⟨by rw [aliveForm_depth], by rw [aliveForm_depth], by rw [aliveForm_depth]⟩)
+    (fun z _ => by
+      have h0 := aliveForm_size_le C₁ C₀ z
+      have h1 := aliveForm_size_le (C₁ ++ [v₀]) C₀ z
+      have h2 := aliveForm_size_le C₁ (C₀ ++ [v₀]) z
+      rw [List.length_append, List.length_singleton] at h1 h2
+      exact ⟨by omega, by omega, by omega⟩)
+    (fun z hz => pkt_alive_split_vertex C₁ C₀ v₀ z (hv₀_lt z hz) (by omega) (by omega)
+      (by have hm := Nat.mul_le_mul (show s + t + 4 ≤ U by omega) (show s + t + 4 ≤ U by omega); omega))
+  have hsub0 := pkt_th_subadd (cnf := ramseyCNF s t N) (avail := []) (d := 2) (w := w)
+    (A - 1) (B - 1) (cand'.map (aliveForm (C₁ ++ [v₀]) C₀)) (cand'.map (aliveForm C₁ (C₀ ++ [v₀])))
+    (by ramsey_pkt_depth) (by ramsey_pkt_size)
+  have heq_sub : (A - 1) + (B - 1) + 1 = A + B - 1 := by omega
+  have heq_A : A - 1 + 1 = A := by omega
+  have heq_B : B - 1 + 1 = B := by omega
+  rw [heq_sub, heq_A, heq_B] at hsub0
+  have hsub : PKTDerives (ramseyCNF s t N) [] 2 w
+      ⟨[.th (A + B - 1) (cand'.map (aliveForm (C₁ ++ [v₀]) C₀) ++ cand'.map (aliveForm C₁ (C₀ ++ [v₀])))],
+       [.th A (cand'.map (aliveForm (C₁ ++ [v₀]) C₀)), .th B (cand'.map (aliveForm C₁ (C₀ ++ [v₀])))]⟩
+      (1200 * U5) := by
+    refine hsub0.steps_le ?_
+    simp only [List.length_map]
+    exact pkt_ramsey_peel_subadd_le M s t cand'.length A B (by omega) hA_pos hB_pos hAB_le
+  have hsplit_sub := PKTDerives.cutGen
+    (.th (A + B - 1) (cand'.map (aliveForm (C₁ ++ [v₀]) C₀) ++ cand'.map (aliveForm C₁ (C₀ ++ [v₀]))))
+    hsplit hsub
+    (Γ := [.th (A + B - 1) (cand'.map (aliveForm C₁ C₀))])
+    (Δ := [.th A (cand'.map (aliveForm (C₁ ++ [v₀]) C₀)), .th B (cand'.map (aliveForm C₁ (C₀ ++ [v₀])))])
+    (fun x hx => hx) nofun nofun (fun x hx => hx)
+    (by ramsey_pkt_depth) (by ramsey_pkt_depth) (by ramsey_pkt_size)
+  have hal_sz : PKTFormula.size.sumSize (aliveLits C₁ C₀ v₀) ≤ 2 * U :=
+    Nat.le_trans (aliveLits_sumSize_le C₁ C₀ v₀) (by omega)
+  have hal_len : (aliveLits C₁ C₀ v₀).length ≤ s + t :=
+    Nat.le_trans (aliveLits_length_le C₁ C₀ v₀) (by omega)
+  have hL_unp := pkt_ramsey_peel_side_unp C₁ C₀ (C₁ ++ [v₀]) C₀ v₀ cand'
+    (by omega) (fun _ h => branchCtx_snoc_left_sub _ h) hg₁_d href_L
+  have hR_unp := pkt_ramsey_peel_side_unp C₁ C₀ C₁ (C₀ ++ [v₀]) v₀ cand'
+    (by omega) (fun _ h => branchCtx_snoc_right_sub _ h) hg₂_d href_R
+  have hcut1 := PKTDerives.cutGen (.th A (cand'.map (aliveForm (C₁ ++ [v₀]) C₀)))
+    hsplit_sub hL_unp
+    (Γ := aliveForm C₁ C₀ v₀ :: .th (A + B - 1) (cand'.map (aliveForm C₁ C₀)) :: branchCtx C₁ C₀)
+    (Δ := [.th B (cand'.map (aliveForm C₁ (C₀ ++ [v₀])))])
+    (fun x hx => by rw [List.mem_singleton.mp hx]; exact List.mem_cons_of_mem _ List.mem_cons_self)
+    (fun x hx => hx)
+    (fun x hx => by rcases List.mem_cons.mp hx with rfl | hx' <;>
+      [exact List.mem_cons_self; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hx')])
+    nofun (by ramsey_pkt_depth) (by ramsey_pkt_depth) (by ramsey_pkt_size)
+  have hprem1 := PKTDerives.cutGen (.th B (cand'.map (aliveForm C₁ (C₀ ++ [v₀]))))
+    hcut1 hR_unp
+    (Γ := aliveForm C₁ C₀ v₀ :: .th (A + B - 1) (cand'.map (aliveForm C₁ C₀)) :: branchCtx C₁ C₀)
+    (Δ := []) (fun x hx => hx) nofun
+    (fun x hx => by rcases List.mem_cons.mp hx with rfl | hx' <;>
+      [exact List.mem_cons_self; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hx')])
+    nofun (by ramsey_pkt_depth) (by ramsey_pkt_depth) (by ramsey_pkt_size)
+  have heq_ab : A + B = (A + B - 1) + 1 := by omega
+  simp only [List.map_cons, List.length_cons]
+  rw [heq_ab] at ih_inner
+  have hcons0 := PKTDerives.thConsL (A + B - 1) (aliveForm C₁ C₀ v₀)
+    (cand'.map (aliveForm C₁ C₀)) hprem1 ih_inner (by ramsey_pkt_depth) (by ramsey_pkt_size)
+  rw [← heq_ab] at hcons0
+  exact hcons0.steps_le (pkt_ramsey_peel_step_le M s t cand'.length (aliveLits C₁ C₀ v₀).length B_rec hal_len)
 
 private theorem pkt_ramsey_inner_peel {s t N M w A B B_rec : Nat}
     {C₁ C₀ : List (Fin N)}
@@ -1496,22 +1683,15 @@ private theorem pkt_ramsey_inner_peel {s t N M w A B B_rec : Nat}
         ⟨.th (A + B) (cand.map (aliveForm C₁ C₀)) :: branchCtx C₁ C₀, []⟩
         (cand.length * (7000 * ((M + s + t + 8) ^ 5) + 2 * B_rec) + 2)
   | [], _, _, _, _, _ => by
-      obtain ⟨U, hU⟩ : ∃ U : Nat, U = M + s + t + 8 := ⟨_, rfl⟩
-      obtain ⟨U2, hU2⟩ : ∃ U2 : Nat, U2 = U * U := ⟨_, rfl⟩
-      have hwU : 512 * U2 ≤ w := by rwa [hU2, hU]
-      have hU2_pos : 64 ≤ U2 := by
-        rw [hU2, hU]
-        exact Nat.mul_le_mul (show 8 ≤ M + s + t + 8 by omega) (show 8 ≤ M + s + t + 8 by omega)
+      let U := M + s + t + 8
+      have hwU : 512 * (U * U) ≤ w := hw
+      have hU2_pos : 64 ≤ U * U :=
+        Nat.mul_le_mul (show 8 ≤ U by dsimp only [U]; omega) (show 8 ≤ U by dsimp only [U]; omega)
       have hctx_d := branchCtx_depth_zero C₁ C₀
-      have hctx_sz : PKTFormula.size.sumSize (branchCtx C₁ C₀) ≤ 4 * U2 := by
+      have hctx_sz : PKTFormula.size.sumSize (branchCtx C₁ C₀) ≤ 4 * (U * U) := by
         have h := branchCtx_sumSize_le C₁ C₀
-        have hsq : C₁.length * C₁.length + C₀.length * C₀.length ≤ 2 * U2 := by
-          rw [hU2, hU, Nat.two_mul]
-          exact Nat.add_le_add
-            (Nat.mul_le_mul (show C₁.length ≤ M + s + t + 8 by omega)
-              (show C₁.length ≤ M + s + t + 8 by omega))
-            (Nat.mul_le_mul (show C₀.length ≤ M + s + t + 8 by omega)
-              (show C₀.length ≤ M + s + t + 8 by omega))
+        have h1 : C₁.length * C₁.length ≤ U * U := Nat.mul_le_mul (by omega) (by omega)
+        have h2 : C₀.length * C₀.length ≤ U * U := Nat.mul_le_mul (by omega) (by omega)
         omega
       have heq_ab : A + B = (A + B - 1) + 1 := by omega
       simp only [List.map_nil, List.length_nil, Nat.zero_mul, Nat.zero_add]
@@ -1529,281 +1709,64 @@ private theorem pkt_ramsey_inner_peel {s t N M w A B B_rec : Nat}
       obtain ⟨href_L, href_R⟩ := hrec v₀ cand' (by simp) hpw' hv₀_lt
         (fun u hu => hlt₁ u hu v₀ List.mem_cons_self)
         (fun u hu => hlt₀ u hu v₀ List.mem_cons_self)
-      obtain ⟨U, hU⟩ : ∃ U : Nat, U = M + s + t + 8 := ⟨_, rfl⟩
-      obtain ⟨U2, hU2⟩ : ∃ U2 : Nat, U2 = U * U := ⟨_, rfl⟩
-      obtain ⟨U5, hU5⟩ : ∃ U5 : Nat, U5 = U ^ 5 := ⟨_, rfl⟩
-      have hwU : 512 * U2 ≤ w := by rwa [hU2, hU]
-      have hU_ge : 8 ≤ U := by rw [hU]; omega
-      have hU2_ge : 64 ≤ U2 := by rw [hU2]; exact Nat.mul_le_mul hU_ge hU_ge
-      have hU_le_U2 : U ≤ U2 := by
-        rw [hU2]; exact Nat.le_trans (by omega : U ≤ U * 1) (Nat.mul_le_mul_left U (by omega))
-      have hU2_le_U5 : U2 ≤ U5 := by
-        rw [hU5, hU2]
-        calc U * U = U ^ 2 := (Nat.pow_two U).symm
-          _ ≤ U ^ 5 := Nat.pow_le_pow_right (by omega) (by decide)
-      have hctx_d := branchCtx_depth_zero C₁ C₀
-      have hctx_sz : PKTFormula.size.sumSize (branchCtx C₁ C₀) ≤ 4 * U2 := by
-        have h := branchCtx_sumSize_le C₁ C₀
-        have hsq : C₁.length * C₁.length + C₀.length * C₀.length ≤ 2 * U2 := by
-          rw [hU2, hU, Nat.two_mul]
-          exact Nat.add_le_add
-            (Nat.mul_le_mul (show C₁.length ≤ M + s + t + 8 by omega)
-              (show C₁.length ≤ M + s + t + 8 by omega))
-            (Nat.mul_le_mul (show C₀.length ≤ M + s + t + 8 by omega)
-              (show C₀.length ≤ M + s + t + 8 by omega))
-        omega
-      have hf_d := maxDepth_map_aliveForm_le C₁ C₀ cand'
-      have hg₁_d := maxDepth_map_aliveForm_le (C₁ ++ [v₀]) C₀ cand'
-      have hg₂_d := maxDepth_map_aliveForm_le C₁ (C₀ ++ [v₀]) cand'
-      have hf_sz : PKTFormula.size.sumSize (cand'.map (aliveForm C₁ C₀)) ≤ 2 * U2 := by
-        have h := map_aliveForm_sumSize_le C₁ C₀ cand'
-        have hm := Nat.mul_le_mul (show cand'.length ≤ U by omega)
-          (show 2 * (C₁.length + C₀.length) + 1 ≤ 2 * U by omega)
-        rw [← Nat.mul_assoc, Nat.mul_comm U 2, Nat.mul_assoc, ← hU2] at hm
-        omega
-      have hg₁_sz : PKTFormula.size.sumSize (cand'.map (aliveForm (C₁ ++ [v₀]) C₀)) ≤ 2 * U2 := by
-        have h := map_aliveForm_sumSize_le (C₁ ++ [v₀]) C₀ cand'
-        rw [List.length_append, List.length_singleton] at h
-        have hm := Nat.mul_le_mul (show cand'.length ≤ U by omega)
-          (show 2 * (C₁.length + 1 + C₀.length) + 1 ≤ 2 * U by omega)
-        rw [← Nat.mul_assoc, Nat.mul_comm U 2, Nat.mul_assoc, ← hU2] at hm
-        omega
-      have hg₂_sz : PKTFormula.size.sumSize (cand'.map (aliveForm C₁ (C₀ ++ [v₀]))) ≤ 2 * U2 := by
-        have h := map_aliveForm_sumSize_le C₁ (C₀ ++ [v₀]) cand'
-        rw [List.length_append, List.length_singleton] at h
-        have hm := Nat.mul_le_mul (show cand'.length ≤ U by omega)
-          (show 2 * (C₁.length + (C₀.length + 1)) + 1 ≤ 2 * U by omega)
-        rw [← Nat.mul_assoc, Nat.mul_comm U 2, Nat.mul_assoc, ← hU2] at hm
-        omega
-      have hv₀_sz : (aliveForm C₁ C₀ v₀).size ≤ 2 * U := by
-        have h := aliveForm_size_le C₁ C₀ v₀; omega
-      have hsplit_w : 64 * ((M + 4) * (2 * (s + t + 2) + 4)) ≤ w := by
-        have hm := Nat.mul_le_mul (show M + 4 ≤ U by omega)
-          (show 2 * (s + t + 2) + 4 ≤ 2 * U by omega)
-        rw [← Nat.mul_assoc, Nat.mul_comm U 2, Nat.mul_assoc, ← hU2] at hm
-        omega
-      have hsplit := pkt_th_map_split_two (cnf := ramseyCNF s t N) (avail := []) (w := w)
-        (aliveForm C₁ C₀) (aliveForm (C₁ ++ [v₀]) C₀) (aliveForm C₁ (C₀ ++ [v₀]))
-        (A + B - 1) M (2 * (s + t + 2)) (8 * (s + t) + 800)
-        (by omega) hsplit_w cand' (by omega)
-        (fun z _ => ⟨by rw [aliveForm_depth], by rw [aliveForm_depth], by rw [aliveForm_depth]⟩)
-        (fun z _ => by
-          have h0 := aliveForm_size_le C₁ C₀ z
-          have h1 := aliveForm_size_le (C₁ ++ [v₀]) C₀ z
-          have h2 := aliveForm_size_le C₁ (C₀ ++ [v₀]) z
-          rw [List.length_append, List.length_singleton] at h1 h2
-          exact ⟨by omega, by omega, by omega⟩)
-        (fun z hz => pkt_alive_split_vertex C₁ C₀ v₀ z (hv₀_lt z hz) (by omega) (by omega)
-          (by
-            have hm := Nat.mul_le_mul (show s + t + 4 ≤ U by omega) (show s + t + 4 ≤ U by omega)
-            rw [← hU2] at hm; omega))
-      have hsub0 := pkt_th_subadd (cnf := ramseyCNF s t N) (avail := []) (d := 2) (w := w)
-        (A - 1) (B - 1)
-        (cand'.map (aliveForm (C₁ ++ [v₀]) C₀))
-        (cand'.map (aliveForm C₁ (C₀ ++ [v₀])))
-        (by ramsey_pkt_depth) (by ramsey_pkt_size)
-      have heq_sub : (A - 1) + (B - 1) + 1 = A + B - 1 := by omega
-      have heq_A : A - 1 + 1 = A := by omega
-      have heq_B : B - 1 + 1 = B := by omega
-      rw [heq_sub, heq_A, heq_B] at hsub0
-      have hsub : PKTDerives (ramseyCNF s t N) [] 2 w
-          ⟨[.th (A + B - 1)
-             (cand'.map (aliveForm (C₁ ++ [v₀]) C₀) ++ cand'.map (aliveForm C₁ (C₀ ++ [v₀])))],
-           [.th A (cand'.map (aliveForm (C₁ ++ [v₀]) C₀)),
-            .th B (cand'.map (aliveForm C₁ (C₀ ++ [v₀])))]⟩ (1200 * U5) := by
-        refine hsub0.steps_le ?_
-        simp only [List.length_map]
-        change (cand'.length + 1) *
-            (100 * ((cand'.length + cand'.length + 2) * (cand'.length + cand'.length + 2) *
-              (cand'.length + cand'.length + 2)) +
-              20 * (B - 1 + 3) * (cand'.length + cand'.length + 2)) +
-            14 * (cand'.length + cand'.length + 1) * (A - 1 + (B - 1) + 2) +
-            3 * (A + B - 1) + 12 ≤ 1200 * U5
-        have hlen2 : 2 * cand'.length + 2 ≤ 2 * U := by omega
-        have heq_ll : cand'.length + cand'.length + 2 = 2 * cand'.length + 2 := by omega
-        rw [heq_ll]
-        have hcb : (2 * cand'.length + 2) * (2 * cand'.length + 2) * (2 * cand'.length + 2) ≤
-            8 * (U * U * U) := by
-          have hm := Nat.mul_le_mul (Nat.mul_le_mul hlen2 hlen2) hlen2
-          calc (2 * cand'.length + 2) * (2 * cand'.length + 2) * (2 * cand'.length + 2)
-              ≤ 2 * U * (2 * U) * (2 * U) := hm
-            _ = 8 * (U * U * U) := by ring
-        have hterm1 : (cand'.length + 1) *
-            (100 * ((2 * cand'.length + 2) * (2 * cand'.length + 2) * (2 * cand'.length + 2)) +
-              20 * (B - 1 + 3) * (2 * cand'.length + 2)) ≤ 900 * U5 := by
-          have hB2 : B - 1 + 3 ≤ U := by omega
-          have ht2 : 20 * (B - 1 + 3) * (2 * cand'.length + 2) ≤ 40 * (U * U * U) := by
-            have hm := Nat.mul_le_mul hB2 hlen2
-            calc 20 * (B - 1 + 3) * (2 * cand'.length + 2)
-                = 20 * ((B - 1 + 3) * (2 * cand'.length + 2)) := by ring
-              _ ≤ 20 * (U * (2 * U)) := Nat.mul_le_mul_left 20 hm
-              _ = 40 * (U * U * 1) := by ring
-              _ ≤ 40 * (U * U * U) :=
-                Nat.mul_le_mul_left 40 (Nat.mul_le_mul_left _ (by omega))
-          have hsum_in : 100 * ((2 * cand'.length + 2) * (2 * cand'.length + 2) *
-              (2 * cand'.length + 2)) + 20 * (B - 1 + 3) * (2 * cand'.length + 2) ≤
-              840 * (U * U * U) := by
-            have h100 : 100 * ((2 * cand'.length + 2) * (2 * cand'.length + 2) *
-                (2 * cand'.length + 2)) ≤ 800 * (U * U * U) := by
-              calc 100 * _ ≤ 100 * (8 * (U * U * U)) := Nat.mul_le_mul_left 100 hcb
-                _ = 800 * (U * U * U) := by ring
-            omega
-          have hm_out := Nat.mul_le_mul (show cand'.length + 1 ≤ U by omega) hsum_in
-          calc (cand'.length + 1) * _ ≤ U * (840 * (U * U * U)) := hm_out
-            _ = 840 * (U ^ 4 * 1) := by ring
-            _ ≤ 840 * (U ^ 4 * U) := Nat.mul_le_mul_left 840 (Nat.mul_le_mul_left _ (by omega))
-            _ = 840 * U5 := by rw [hU5, ← Nat.pow_succ]
-            _ ≤ 900 * U5 := Nat.mul_le_mul_right U5 (by decide)
-        have hterm2 : 14 * (cand'.length + cand'.length + 1) * (A - 1 + (B - 1) + 2) +
-            3 * (A + B - 1) + 12 ≤ 300 * U5 := by
-          have hm := Nat.mul_le_mul (show cand'.length + cand'.length + 1 ≤ 2 * U by omega)
-            (show A - 1 + (B - 1) + 2 ≤ U by omega)
-          have h28 : 14 * (cand'.length + cand'.length + 1) * (A - 1 + (B - 1) + 2) ≤ 28 * U2 := by
-            calc 14 * (cand'.length + cand'.length + 1) * (A - 1 + (B - 1) + 2)
-                = 14 * ((cand'.length + cand'.length + 1) * (A - 1 + (B - 1) + 2)) := by ring
-              _ ≤ 14 * (2 * U * U) := Nat.mul_le_mul_left 14 hm
-              _ = 28 * U2 := by rw [hU2]; ring
-          have h3 : 3 * (A + B - 1) ≤ 3 * U := by omega
-          omega
-        omega
-      have hsplit_sub := PKTDerives.cutGen
-        (.th (A + B - 1)
-          (cand'.map (aliveForm (C₁ ++ [v₀]) C₀) ++ cand'.map (aliveForm C₁ (C₀ ++ [v₀]))))
-        hsplit hsub
-        (Γ := [.th (A + B - 1) (cand'.map (aliveForm C₁ C₀))])
-        (Δ := [.th A (cand'.map (aliveForm (C₁ ++ [v₀]) C₀)),
-               .th B (cand'.map (aliveForm C₁ (C₀ ++ [v₀])))])
-        (fun x hx => hx) nofun nofun (fun x hx => hx)
-        (by ramsey_pkt_depth) (by ramsey_pkt_depth) (by ramsey_pkt_size)
-      have hal_sz := aliveLits_sumSize_le C₁ C₀ v₀
-      have hal_len := aliveLits_length_le C₁ C₀ v₀
-      have hL_wk : PKTDerives (ramseyCNF s t N) [] 2 w
-          ⟨aliveLits C₁ C₀ v₀ ++
-             (.th A (cand'.map (aliveForm (C₁ ++ [v₀]) C₀)) :: branchCtx C₁ C₀), []⟩
-          (B_rec + 1) :=
-        PKTDerives.struct href_L
-          (fun x hx => by
-            rcases List.mem_cons.mp hx with rfl | hx'
-            · exact List.mem_append_right _ List.mem_cons_self
-            · rcases List.mem_append.mp (branchCtx_snoc_left_sub x hx') with h1 | h2
-              · exact List.mem_append_left _ h1
-              · exact List.mem_append_right _ (List.mem_cons_of_mem _ h2))
-          nofun (by ramsey_pkt_depth)
-          (by rw [PKTSequent.size, PKTFormula.sumSize_append]; ramsey_pkt_size)
-      have hL_unp := (pkt_unpack_andList_full (aliveLits C₁ C₀ v₀)
-        (.th A (cand'.map (aliveForm (C₁ ++ [v₀]) C₀)) :: branchCtx C₁ C₀) []
-        (by rw [aliveLits_depth_zero]; decide) (by ramsey_pkt_depth) (by ramsey_pkt_size)
-        hL_wk).swapL (by ramsey_pkt_depth) (by ramsey_pkt_size)
-      have hR_wk : PKTDerives (ramseyCNF s t N) [] 2 w
-          ⟨aliveLits C₁ C₀ v₀ ++
-             (.th B (cand'.map (aliveForm C₁ (C₀ ++ [v₀]))) :: branchCtx C₁ C₀), []⟩
-          (B_rec + 1) :=
-        PKTDerives.struct href_R
-          (fun x hx => by
-            rcases List.mem_cons.mp hx with rfl | hx'
-            · exact List.mem_append_right _ List.mem_cons_self
-            · rcases List.mem_append.mp (branchCtx_snoc_right_sub x hx') with h1 | h2
-              · exact List.mem_append_left _ h1
-              · exact List.mem_append_right _ (List.mem_cons_of_mem _ h2))
-          nofun (by ramsey_pkt_depth)
-          (by rw [PKTSequent.size, PKTFormula.sumSize_append]; ramsey_pkt_size)
-      have hR_unp := (pkt_unpack_andList_full (aliveLits C₁ C₀ v₀)
-        (.th B (cand'.map (aliveForm C₁ (C₀ ++ [v₀]))) :: branchCtx C₁ C₀) []
-        (by rw [aliveLits_depth_zero]; decide) (by ramsey_pkt_depth) (by ramsey_pkt_size)
-        hR_wk).swapL (by ramsey_pkt_depth) (by ramsey_pkt_size)
-      have hcut1 := PKTDerives.cutGen (.th A (cand'.map (aliveForm (C₁ ++ [v₀]) C₀)))
-        hsplit_sub hL_unp
-        (Γ := aliveForm C₁ C₀ v₀ :: .th (A + B - 1) (cand'.map (aliveForm C₁ C₀)) :: branchCtx C₁ C₀)
-        (Δ := [.th B (cand'.map (aliveForm C₁ (C₀ ++ [v₀])))])
-        (fun x hx => by
-          rw [List.mem_singleton.mp hx]; exact List.mem_cons_of_mem _ List.mem_cons_self)
-        (fun x hx => hx)
-        (fun x hx => by
-          rcases List.mem_cons.mp hx with rfl | hx'
-          · exact List.mem_cons_self
-          · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hx'))
-        nofun
-        (by ramsey_pkt_depth) (by ramsey_pkt_depth) (by ramsey_pkt_size)
-      have hprem1 := PKTDerives.cutGen (.th B (cand'.map (aliveForm C₁ (C₀ ++ [v₀]))))
-        hcut1 hR_unp
-        (Γ := aliveForm C₁ C₀ v₀ :: .th (A + B - 1) (cand'.map (aliveForm C₁ C₀)) :: branchCtx C₁ C₀)
-        (Δ := [])
-        (fun x hx => hx) nofun
-        (fun x hx => by
-          rcases List.mem_cons.mp hx with rfl | hx'
-          · exact List.mem_cons_self
-          · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hx'))
-        nofun
-        (by ramsey_pkt_depth) (by ramsey_pkt_depth) (by ramsey_pkt_size)
-      have heq_ab : A + B = (A + B - 1) + 1 := by omega
-      simp only [List.map_cons, List.length_cons]
-      rw [heq_ab] at ih_inner
-      have hcons0 := PKTDerives.thConsL (A + B - 1) (aliveForm C₁ C₀ v₀)
-        (cand'.map (aliveForm C₁ C₀)) hprem1 ih_inner
-        (by ramsey_pkt_depth) (by ramsey_pkt_size)
-      rw [← heq_ab] at hcons0
-      obtain ⟨P5, hP5⟩ : ∃ P5 : Nat, P5 =
-          (M + 4) * (M + 4) * (M + 4) * (M + 4) * (M + 4) := ⟨_, rfl⟩
-      rw [← hP5] at hcons0
-      clear hsplit hsplit_sub hcut1 hprem1 ih_inner hrec
-      rw [← hU, ← hU5] at hcons0 ⊢
-      refine hcons0.steps_le ?_
-      have hsp_bd : M * (8 * (s + t) + 800) + 4000 * P5 ≤ 5000 * U5 := by
-        have hm1 : M * (8 * (s + t) + 800) ≤ 800 * U2 := by
-          have hm := Nat.mul_le_mul (show M ≤ U by rw [hU]; omega)
-            (show 8 * (s + t) + 800 ≤ 800 * U by rw [hU]; omega)
-          calc M * (8 * (s + t) + 800) ≤ U * (800 * U) := hm
-            _ = 800 * U2 := by rw [hU2]; ring
-        have hm2 : P5 ≤ U5 := by
-          rw [hP5, hU5]
-          have hle : M + 4 ≤ U := by rw [hU]; omega
-          calc (M + 4) * (M + 4) * (M + 4) * (M + 4) * (M + 4) = (M + 4) ^ 5 := by ring
-            _ ≤ U ^ 5 := Nat.pow_le_pow_left hle 5
-        calc M * (8 * (s + t) + 800) + 4000 * P5
-            ≤ 800 * U2 + 4000 * P5 := Nat.add_le_add_right hm1 _
-          _ ≤ 800 * U5 + 4000 * U5 :=
-            Nat.add_le_add (Nat.mul_le_mul_left 800 hU2_le_U5) (Nat.mul_le_mul_left 4000 hm2)
-          _ ≤ 5000 * U5 := by
-            rw [← Nat.add_mul]; exact Nat.mul_le_mul_right U5 (by decide)
-      have hal_U5 : 3 * (aliveLits C₁ C₀ v₀).length + 8 ≤ 100 * U5 := by
-        have h1 : (aliveLits C₁ C₀ v₀).length ≤ U :=
-          Nat.le_trans hal_len (by rw [hU]; omega)
-        have hU_U5 : U ≤ U5 := Nat.le_trans hU_le_U2 hU2_le_U5
-        have h8_U5 : 8 ≤ U5 := Nat.le_trans hU_ge hU_U5
-        calc 3 * (aliveLits C₁ C₀ v₀).length + 8 ≤ 3 * U + 8 :=
-              Nat.add_le_add (Nat.mul_le_mul_left 3 h1) (by decide)
-          _ ≤ 3 * U5 + U5 := Nat.add_le_add (Nat.mul_le_mul_left 3 hU_U5) h8_U5
-          _ ≤ 100 * U5 := by
-              have : 3 * U5 + U5 = 4 * U5 := by ring
-              rw [this]; exact Nat.mul_le_mul_right U5 (by decide)
-      have hprem1_bd : M * (8 * (s + t) + 800) + 4000 * P5 + 1200 * U5 + 3 +
-          (B_rec + 1 + 3 * (aliveLits C₁ C₀ v₀).length + 1 + 1) + 3 +
-          (B_rec + 1 + 3 * (aliveLits C₁ C₀ v₀).length + 1 + 1) + 3 + 1 ≤
-          7000 * U5 + 2 * B_rec := by
-        have heq_lhs : M * (8 * (s + t) + 800) + 4000 * P5 + 1200 * U5 + 3 +
-            (B_rec + 1 + 3 * (aliveLits C₁ C₀ v₀).length + 1 + 1) + 3 +
-            (B_rec + 1 + 3 * (aliveLits C₁ C₀ v₀).length + 1 + 1) + 3 + 1 =
-            (M * (8 * (s + t) + 800) + 4000 * P5) + 1200 * U5 +
-              2 * (3 * (aliveLits C₁ C₀ v₀).length + 8) + 2 * B_rec := by ring
-        rw [heq_lhs]
-        refine Nat.add_le_add_right ?_ (2 * B_rec)
-        calc (M * (8 * (s + t) + 800) + 4000 * P5) + 1200 * U5 +
-              2 * (3 * (aliveLits C₁ C₀ v₀).length + 8)
-            ≤ 5000 * U5 + 1200 * U5 + 2 * (100 * U5) :=
-              Nat.add_le_add (Nat.add_le_add_right hsp_bd _) (Nat.mul_le_mul_left 2 hal_U5)
-          _ = 6400 * U5 := by ring
-          _ ≤ 7000 * U5 := Nat.mul_le_mul_right U5 (by decide)
-      calc (M * (8 * (s + t) + 800) + 4000 * P5 + 1200 * U5 + 3 +
-              (B_rec + 1 + 3 * (aliveLits C₁ C₀ v₀).length + 1 + 1) + 3 +
-              (B_rec + 1 + 3 * (aliveLits C₁ C₀ v₀).length + 1 + 1) + 3) +
-              (cand'.length * (7000 * U5 + 2 * B_rec) + 2) + 1
-          = ((M * (8 * (s + t) + 800) + 4000 * P5 + 1200 * U5 + 3 +
-              (B_rec + 1 + 3 * (aliveLits C₁ C₀ v₀).length + 1 + 1) + 3 +
-              (B_rec + 1 + 3 * (aliveLits C₁ C₀ v₀).length + 1 + 1) + 3 + 1)) +
-              cand'.length * (7000 * U5 + 2 * B_rec) + 2 := by ring
-        _ ≤ (7000 * U5 + 2 * B_rec) + cand'.length * (7000 * U5 + 2 * B_rec) + 2 :=
-              Nat.add_le_add_right (Nat.add_le_add_right hprem1_bd _) 2
-        _ = (cand'.length + 1) * (7000 * U5 + 2 * B_rec) + 2 := by ring
+      simpa only [List.length_cons] using
+        pkt_ramsey_peel_step C₁ C₀ v₀ cand' hlen₁ hlen₀ hA_pos hB_pos hAB_le hw hlen' hv₀_lt
+          ih_inner href_L href_R
+
+private theorem pkt_ramsey_leaf_core {s t N M w d_rec dim : Nat}
+    {C₁ C₀ cand : List (Fin N)}
+    (hw : 512 * ((M + s + t + 8) * (M + s + t + 8)) ≤ w)
+    (hdim : dim ≤ s + t) (hc1 : C₁.length ≤ s) (hc0 : C₀.length ≤ t)
+    (hlen_c : cand.length ≤ M)
+    (hstep : ∀ v ∈ cand, PKTDerives (ramseyCNF s t N) [] 2 w
+      ⟨aliveForm C₁ C₀ v :: branchCtx C₁ C₀, []⟩ (4 * (dim * dim) + 3 * (s + t) + 12)) :
+    PKTDerives (ramseyCNF s t N) [] 2 w
+      ⟨.th 1 (cand.map (aliveForm C₁ C₀)) :: branchCtx C₁ C₀, []⟩
+      (8000 * ((M + s + t + 8) ^ 5) * (3 * M + 3) ^ d_rec) := by
+  let U := M + s + t + 8
+  let U2 := U * U
+  let U5 := U ^ 5
+  have hU_ge : 8 ≤ U := by dsimp only [U]; omega
+  obtain ⟨hU_U2, hU2_U5⟩ := u_sq_le_pow5 U hU_ge
+  have hU2_ge : 64 ≤ U2 := Nat.mul_le_mul hU_ge hU_ge
+  have hwU : 512 * U2 ≤ w := hw
+  have hctx_d := branchCtx_depth_zero C₁ C₀
+  have hctx_sz : PKTFormula.size.sumSize (branchCtx C₁ C₀) ≤ 4 * U2 := by
+    have h := branchCtx_sumSize_le C₁ C₀
+    have h1 : C₁.length * C₁.length ≤ U2 := Nat.mul_le_mul (by omega) (by omega)
+    have h2 : C₀.length * C₀.length ≤ U2 := Nat.mul_le_mul (by omega) (by omega)
+    omega
+  have hf_d := maxDepth_map_aliveForm_le C₁ C₀ cand
+  have hf_sz : PKTFormula.size.sumSize (cand.map (aliveForm C₁ C₀)) ≤ 2 * U2 := by
+    have h := map_aliveForm_sumSize_le C₁ C₀ cand
+    have hm := Nat.mul_le_mul (show cand.length ≤ U by omega)
+      (show 2 * (C₁.length + C₀.length) + 1 ≤ 2 * U by omega)
+    rw [← Nat.mul_assoc, Nat.mul_comm U 2, Nat.mul_assoc] at hm; omega
+  have hpow_pos : 1 ≤ (3 * M + 3) ^ d_rec := Nat.pow_pos (by omega)
+  have hpeel := pkt_peel_th1 (cnf := ramseyCNF s t N) (avail := []) (w := w)
+    (4 * (dim * dim) + 3 * (s + t) + 12) (branchCtx C₁ C₀) (by omega) (cand.map (aliveForm C₁ C₀))
+    hf_d (by omega) fun f hf => by
+      obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hf; exact hstep v hv
+  rw [List.length_map] at hpeel
+  refine hpeel.steps_le ?_
+  have hdim2 : dim * dim ≤ U2 := Nat.mul_le_mul (by omega) (by omega)
+  have hm := Nat.mul_le_mul (show cand.length ≤ U by omega)
+    (show 4 * (dim * dim) + 3 * (s + t) + 12 + 2 ≤ 8 * U2 by omega)
+  have hpow3 : U * (8 * U2) = 8 * (U ^ 3 * 1) := by
+    rw [Nat.mul_comm U (8 * U2), Nat.mul_assoc 8 U2 U, Nat.mul_one]
+    change 8 * (U * U * U) = 8 * (U ^ 3)
+    simp only [Nat.pow_succ, Nat.pow_zero, Nat.one_mul]
+  have hpow5 : U ^ 3 * U2 = U5 := by
+    change U ^ 3 * (U * U) = U ^ 5
+    rw [← Nat.mul_assoc, ← Nat.pow_succ, ← Nat.pow_succ]
+  have hleaf : cand.length * (4 * (dim * dim) + 3 * (s + t) + 12 + 2) + 2 ≤ 8000 * U5 := by
+    calc cand.length * (4 * (dim * dim) + 3 * (s + t) + 12 + 2) + 2
+        ≤ U * (8 * U2) + 2 := Nat.add_le_add_right hm 2
+      _ = 8 * (U ^ 3 * 1) + 2 := by rw [hpow3]
+      _ ≤ 8 * (U ^ 3 * U2) + 2 := Nat.add_le_add_right (Nat.mul_le_mul_left 8 (Nat.mul_le_mul_left _ (by omega))) 2
+      _ = 8 * U5 + 2 := by rw [hpow5]
+      _ ≤ 8000 * U5 := by omega
+  exact Nat.le_trans hleaf (Nat.le_mul_of_pos_right _ hpow_pos)
 
 private theorem pkt_ramsey_leaf_r1 {s t N M w d_rec b : Nat}
     {C₁ C₀ cand : List (Fin N)}
@@ -1815,63 +1778,12 @@ private theorem pkt_ramsey_leaf_r1 {s t N M w d_rec b : Nat}
     PKTDerives (ramseyCNF s t N) [] 2 w
       ⟨.th (Nat.choose (1 + b - 2) (1 - 1)) (cand.map (aliveForm C₁ C₀)) :: branchCtx C₁ C₀, []⟩
       (8000 * ((M + s + t + 8) ^ 5) * (3 * M + 3) ^ d_rec) := by
-  obtain ⟨U, hU⟩ : ∃ U : Nat, U = M + s + t + 8 := ⟨_, rfl⟩
-  obtain ⟨U2, hU2⟩ : ∃ U2 : Nat, U2 = U * U := ⟨_, rfl⟩
-  obtain ⟨U5, hU5⟩ : ∃ U5 : Nat, U5 = U ^ 5 := ⟨_, rfl⟩
-  have hwU : 512 * U2 ≤ w := by rwa [hU2, hU]
-  have hU_ge : 8 ≤ U := by rw [hU]; omega
-  have hU2_ge : 64 ≤ U2 := by rw [hU2]; exact Nat.mul_le_mul hU_ge hU_ge
-  have hU2_le_U5 : U2 ≤ U5 := by
-    rw [hU5, hU2]
-    calc U * U = U ^ 2 := (Nat.pow_two U).symm
-      _ ≤ U ^ 5 := Nat.pow_le_pow_right (by omega) (by decide)
-  have hctx_d := branchCtx_depth_zero C₁ C₀
-  have hctx_sz : PKTFormula.size.sumSize (branchCtx C₁ C₀) ≤ 4 * U2 := by
-    have h := branchCtx_sumSize_le C₁ C₀
-    have hsq : C₁.length * C₁.length + C₀.length * C₀.length ≤ 2 * U2 := by
-      rw [hU2, hU, Nat.two_mul]
-      exact Nat.add_le_add
-        (Nat.mul_le_mul (show C₁.length ≤ M + s + t + 8 by omega)
-          (show C₁.length ≤ M + s + t + 8 by omega))
-        (Nat.mul_le_mul (show C₀.length ≤ M + s + t + 8 by omega)
-          (show C₀.length ≤ M + s + t + 8 by omega))
-    omega
-  have hf_d := maxDepth_map_aliveForm_le C₁ C₀ cand
-  have hf_sz : PKTFormula.size.sumSize (cand.map (aliveForm C₁ C₀)) ≤ 2 * U2 := by
-    have h := map_aliveForm_sumSize_le C₁ C₀ cand
-    have hm := Nat.mul_le_mul (show cand.length ≤ U by omega)
-      (show 2 * (C₁.length + C₀.length) + 1 ≤ 2 * U by omega)
-    rw [← Nat.mul_assoc, Nat.mul_comm U 2, Nat.mul_assoc, ← hU2] at hm
-    omega
-  have hpow_pos : 1 ≤ (3 * M + 3) ^ d_rec := Nat.pow_pos (by omega)
   have hch1 : Nat.choose (1 + b - 2) (1 - 1) = 1 := by simp
   rw [hch1]
-  have hpeel := pkt_peel_th1 (cnf := ramseyCNF s t N) (avail := []) (w := w)
-    (4 * (s * s) + 3 * (s + t) + 12) (branchCtx C₁ C₀) (by omega) (cand.map (aliveForm C₁ C₀))
-    hf_d (by omega) fun f hf => by
-      obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hf
-      exact pkt_refute_clique_vertex hpw₁ hlen₁ (by omega) (fun u hu => hlt₁ u hu v hv)
-        (by
-          have hm := Nat.mul_le_mul (show s + t + 2 ≤ U by omega) (show s + t + 2 ≤ U by omega)
-          rw [← hU2] at hm; omega)
-  rw [List.length_map] at hpeel
-  rw [← hU, ← hU5]
-  refine hpeel.steps_le ?_
-  have hleaf : cand.length * (4 * (s * s) + 3 * (s + t) + 12 + 2) + 2 ≤ 8000 * U5 := by
-    have hs2 : s * s ≤ U2 := by
-      rw [hU2]; exact Nat.mul_le_mul (show s ≤ U by omega) (show s ≤ U by omega)
-    have hU_U2 : U ≤ U2 := by
-      rw [hU2]; exact Nat.le_trans (by omega : U ≤ U * 1) (Nat.mul_le_mul_left U (by omega))
-    have hm := Nat.mul_le_mul (show cand.length ≤ U by omega)
-      (show 4 * (s * s) + 3 * (s + t) + 12 + 2 ≤ 8 * U2 by omega)
-    calc cand.length * (4 * (s * s) + 3 * (s + t) + 12 + 2) + 2
-        ≤ U * (8 * U2) + 2 := Nat.add_le_add_right hm 2
-      _ = 8 * (U ^ 3 * 1) + 2 := by rw [hU2]; ring
-      _ ≤ 8 * (U ^ 3 * U2) + 2 :=
-        Nat.add_le_add_right (Nat.mul_le_mul_left 8 (Nat.mul_le_mul_left _ (by omega))) 2
-      _ = 8 * U5 + 2 := by rw [hU5, hU2]; ring
-      _ ≤ 8000 * U5 := by omega
-  exact Nat.le_trans hleaf (Nat.le_mul_of_pos_right _ hpow_pos)
+  refine pkt_ramsey_leaf_core hw (by omega) (by omega) (by omega) hlen_c fun v hv =>
+    pkt_refute_clique_vertex hpw₁ hlen₁ (by omega) (fun u hu => hlt₁ u hu v hv) ?_
+  have hm := Nat.mul_le_mul (show s + t + 2 ≤ M + s + t + 8 by omega) (show s + t + 2 ≤ M + s + t + 8 by omega)
+  omega
 
 private theorem pkt_ramsey_leaf_b1 {s t N M w d_rec r : Nat}
     {C₁ C₀ cand : List (Fin N)}
@@ -1884,65 +1796,14 @@ private theorem pkt_ramsey_leaf_b1 {s t N M w d_rec r : Nat}
     PKTDerives (ramseyCNF s t N) [] 2 w
       ⟨.th (Nat.choose (r + 1 - 2) (r - 1)) (cand.map (aliveForm C₁ C₀)) :: branchCtx C₁ C₀, []⟩
       (8000 * ((M + s + t + 8) ^ 5) * (3 * M + 3) ^ d_rec) := by
-  obtain ⟨U, hU⟩ : ∃ U : Nat, U = M + s + t + 8 := ⟨_, rfl⟩
-  obtain ⟨U2, hU2⟩ : ∃ U2 : Nat, U2 = U * U := ⟨_, rfl⟩
-  obtain ⟨U5, hU5⟩ : ∃ U5 : Nat, U5 = U ^ 5 := ⟨_, rfl⟩
-  have hwU : 512 * U2 ≤ w := by rwa [hU2, hU]
-  have hU_ge : 8 ≤ U := by rw [hU]; omega
-  have hU2_ge : 64 ≤ U2 := by rw [hU2]; exact Nat.mul_le_mul hU_ge hU_ge
-  have hU2_le_U5 : U2 ≤ U5 := by
-    rw [hU5, hU2]
-    calc U * U = U ^ 2 := (Nat.pow_two U).symm
-      _ ≤ U ^ 5 := Nat.pow_le_pow_right (by omega) (by decide)
-  have hctx_d := branchCtx_depth_zero C₁ C₀
-  have hctx_sz : PKTFormula.size.sumSize (branchCtx C₁ C₀) ≤ 4 * U2 := by
-    have h := branchCtx_sumSize_le C₁ C₀
-    have hsq : C₁.length * C₁.length + C₀.length * C₀.length ≤ 2 * U2 := by
-      rw [hU2, hU, Nat.two_mul]
-      exact Nat.add_le_add
-        (Nat.mul_le_mul (show C₁.length ≤ M + s + t + 8 by omega)
-          (show C₁.length ≤ M + s + t + 8 by omega))
-        (Nat.mul_le_mul (show C₀.length ≤ M + s + t + 8 by omega)
-          (show C₀.length ≤ M + s + t + 8 by omega))
-    omega
-  have hf_d := maxDepth_map_aliveForm_le C₁ C₀ cand
-  have hf_sz : PKTFormula.size.sumSize (cand.map (aliveForm C₁ C₀)) ≤ 2 * U2 := by
-    have h := map_aliveForm_sumSize_le C₁ C₀ cand
-    have hm := Nat.mul_le_mul (show cand.length ≤ U by omega)
-      (show 2 * (C₁.length + C₀.length) + 1 ≤ 2 * U by omega)
-    rw [← Nat.mul_assoc, Nat.mul_comm U 2, Nat.mul_assoc, ← hU2] at hm
-    omega
-  have hpow_pos : 1 ≤ (3 * M + 3) ^ d_rec := Nat.pow_pos (by omega)
   have hch1 : Nat.choose (r + 1 - 2) (r - 1) = 1 := by
     have heq : r + 1 - 2 = r - 1 := by omega
     rw [heq, Nat.choose_self]
   rw [hch1]
-  have hpeel := pkt_peel_th1 (cnf := ramseyCNF s t N) (avail := []) (w := w)
-    (4 * (t * t) + 3 * (s + t) + 12) (branchCtx C₁ C₀) (by omega) (cand.map (aliveForm C₁ C₀))
-    hf_d (by omega) fun f hf => by
-      obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hf
-      exact pkt_refute_indep_vertex (by omega) hpw₀ hlen₀ (fun u hu => hlt₀ u hu v hv)
-        (by
-          have hm := Nat.mul_le_mul (show s + t + 2 ≤ U by omega) (show s + t + 2 ≤ U by omega)
-          rw [← hU2] at hm; omega)
-  rw [List.length_map] at hpeel
-  rw [← hU, ← hU5]
-  refine hpeel.steps_le ?_
-  have hleaf : cand.length * (4 * (t * t) + 3 * (s + t) + 12 + 2) + 2 ≤ 8000 * U5 := by
-    have ht2 : t * t ≤ U2 := by
-      rw [hU2]; exact Nat.mul_le_mul (show t ≤ U by omega) (show t ≤ U by omega)
-    have hU_U2 : U ≤ U2 := by
-      rw [hU2]; exact Nat.le_trans (by omega : U ≤ U * 1) (Nat.mul_le_mul_left U (by omega))
-    have hm := Nat.mul_le_mul (show cand.length ≤ U by omega)
-      (show 4 * (t * t) + 3 * (s + t) + 12 + 2 ≤ 8 * U2 by omega)
-    calc cand.length * (4 * (t * t) + 3 * (s + t) + 12 + 2) + 2
-        ≤ U * (8 * U2) + 2 := Nat.add_le_add_right hm 2
-      _ = 8 * (U ^ 3 * 1) + 2 := by rw [hU2]; ring
-      _ ≤ 8 * (U ^ 3 * U2) + 2 :=
-        Nat.add_le_add_right (Nat.mul_le_mul_left 8 (Nat.mul_le_mul_left _ (by omega))) 2
-      _ = 8 * U5 + 2 := by rw [hU5, hU2]; ring
-      _ ≤ 8000 * U5 := by omega
-  exact Nat.le_trans hleaf (Nat.le_mul_of_pos_right _ hpow_pos)
+  refine pkt_ramsey_leaf_core hw (by omega) (by omega) (by omega) hlen_c fun v hv =>
+    pkt_refute_indep_vertex (by omega) hpw₀ hlen₀ (fun u hu => hlt₀ u hu v hv) ?_
+  have hm := Nat.mul_le_mul (show s + t + 2 ≤ M + s + t + 8 by omega) (show s + t + 2 ≤ M + s + t + 8 by omega)
+  omega
 
 private theorem pkt_ramsey_branch {s t N M w : Nat}
     (hs : 2 ≤ s) (ht : 2 ≤ t)
@@ -1997,14 +1858,8 @@ private theorem pkt_ramsey_branch {s t N M w : Nat}
             (B_rec := 8000 * ((M + s + t + 8) ^ 5) * (3 * M + 3) ^ d')
             hs ht (by omega) (by omega) hA_pos hB_pos hAB_le hw cand hlen_c hpw_c hlt₁ hlt₀
             fun v₀ cand' _ hpw' hv₀_lt hv₀_1 hv₀_0 => by
-              have hpw₁' : (C₁ ++ [v₀]).Pairwise (fun u v => u.val < v.val) := by
-                rw [List.pairwise_append]
-                exact ⟨hpw₁, List.pairwise_singleton _ _, fun a ha b hb => by
-                  rw [List.mem_singleton.mp hb]; exact hv₀_1 a ha⟩
-              have hpw₀' : (C₀ ++ [v₀]).Pairwise (fun u v => u.val < v.val) := by
-                rw [List.pairwise_append]
-                exact ⟨hpw₀, List.pairwise_singleton _ _, fun a ha b hb => by
-                  rw [List.mem_singleton.mp hb]; exact hv₀_0 a ha⟩
+              have hpw₁' := pairwise_snoc_lt hpw₁ hv₀_1
+              have hpw₀' := pairwise_snoc_lt hpw₀ hv₀_0
               refine ⟨?_, ?_⟩
               · exact pkt_ramsey_branch hs ht hM hw d' (r - 1) b (C₁ ++ [v₀]) C₀ cand'
                   (by omega) (by omega) hb1
@@ -2034,12 +1889,16 @@ private theorem pkt_ramsey_branch {s t N M w : Nat}
               (Nat.le_mul_of_pos_right _ hPd_pos)
           have hsum_in : 7000 * U5 + 2 * (8000 * U5 * Pd) ≤ 3 * (8000 * U5 * Pd) := by omega
           have hm := Nat.mul_le_mul hlen_c hsum_in
+          have hmul_re : M * (3 * (8000 * U5 * Pd)) + 8000 * U5 * Pd =
+              8000 * U5 * (Pd * (3 * M + 1)) := by
+            rw [Nat.mul_add, Nat.mul_add, Nat.mul_one,
+              show M * (3 * (8000 * U5 * Pd)) = 8000 * U5 * (Pd * (3 * M)) by ac_rfl]
           calc cand.length * (7000 * U5 + 2 * (8000 * U5 * Pd)) + 2
               ≤ M * (3 * (8000 * U5 * Pd)) + 8000 * U5 * Pd :=
                 Nat.add_le_add hm (by
                   have : 2 ≤ 8000 * U5 * 1 := by omega
                   exact Nat.le_trans this (Nat.mul_le_mul_left _ hPd_pos))
-            _ = 8000 * U5 * (Pd * (3 * M + 1)) := by ring
+            _ = 8000 * U5 * (Pd * (3 * M + 1)) := hmul_re
             _ ≤ 8000 * U5 * (Pd * (3 * M + 3)) :=
                 Nat.mul_le_mul_left _ (Nat.mul_le_mul_left Pd (by omega))
             _ = 8000 * U5 * (3 * M + 3) ^ (d' + 1) := by
@@ -2132,19 +1991,19 @@ theorem tc0Frege_proves_ramsey {s t N : Nat} (hs : 2 ≤ s) (ht : 2 ≤ t)
   have hrem_le : 12 * M + 2 + 3 + 1 ≤ U ^ 5 * P := by
     have h1 : 12 * M + 6 ≤ 12 * U := by dsimp only [U]; omega
     have h2 : 12 * U ≤ U ^ 5 := by
-      calc 12 * U ≤ (U * U) * U :=
-            Nat.mul_le_mul_right U (by omega : 12 ≤ U * U)
-        _ = U ^ 3 * 1 := by ring
+      calc 12 * U ≤ (U * U) * U := Nat.mul_le_mul_right U (by omega : 12 ≤ U * U)
+        _ = U ^ 3 * 1 := by simp only [Nat.pow_succ, Nat.pow_zero, Nat.one_mul, Nat.mul_one]
         _ ≤ U ^ 3 * (U * U) := Nat.mul_le_mul_left _ (by omega)
-        _ = U ^ 5 := by ring
+        _ = U ^ 5 := by simp only [Nat.pow_succ, Nat.pow_zero, Nat.one_mul, Nat.mul_assoc]
     exact Nat.le_trans (Nat.le_trans h1 h2) (Nat.le_mul_of_pos_right _ hP_pos)
-  change ((12 * M + 2 + 8000 * U ^ 5 * P + 3) + 1) * (512 * (U * U)) + 1 ≤
-    5000000 * U ^ 7 * P
+  change ((12 * M + 2 + 8000 * U ^ 5 * P + 3) + 1) * (512 * (U * U)) + 1 ≤ 5000000 * U ^ 7 * P
   have hsum_k : (12 * M + 2 + 8000 * U ^ 5 * P + 3) + 1 ≤ 8001 * U ^ 5 * P := by
-    rw [Nat.mul_assoc 8000, Nat.mul_assoc 8001]
-    omega
+    rw [Nat.mul_assoc 8000, Nat.mul_assoc 8001]; omega
   have hmul_w : 8001 * U ^ 5 * P * (512 * (U * U)) + 1 ≤ 5000000 * U ^ 7 * P := by
-    have heq : 8001 * U ^ 5 * P * (512 * (U * U)) = 4096512 * (U ^ 7 * P) := by ring
+    have hp : U ^ 5 * (U * U) = U ^ 7 := by
+      simp only [Nat.pow_succ, Nat.pow_zero, Nat.one_mul]; ac_rfl
+    have heq : 8001 * U ^ 5 * P * (512 * (U * U)) = 4096512 * (U ^ 7 * P) := by
+      rw [← hp, show (4096512 : Nat) = 8001 * 512 by decide]; ac_rfl
     rw [heq, Nat.mul_assoc 5000000]
     have h1 : 1 ≤ U ^ 7 * P := Nat.mul_pos (Nat.pow_pos (by omega)) hP_pos
     omega
@@ -2194,112 +2053,81 @@ For every `k : Nat` and every `N ≥ 4 ^ k`, `diagRamseyCNF k N` admits an expli
 theorem tc0Frege_proves_diagRamsey_poly (k N : Nat) (hN : 4 ^ k ≤ N) :
     ∃ π : PKTRefutation (diagRamseyCNF k N) 2,
       π.symbolSize ≤ 5000000 * ((diagRamseyCNF k N).length + 2) ^ 18 := by
-  cases k with
-  | zero =>
-      have hnil : ([] : Clause (ramseyNumVars N)) ∈ diagRamseyCNF 0 N := by
-        refine List.mem_append_left _ ?_
-        have hm : ([] : List (Fin N)) ∈ kSublists 0 (List.finRange N) := by
-          cases List.finRange N <;> simp [kSublists]
-        exact List.mem_map.mpr ⟨[], hm, rfl⟩
-      obtain ⟨π, hπ⟩ := pkt_refute_of_nil_mem hnil
+  have hfin : ∀ m, ([] : Clause (ramseyNumVars N)) ∈ diagRamseyCNF m N →
+      ∃ π : PKTRefutation (diagRamseyCNF m N) 2,
+        π.symbolSize ≤ 5000000 * ((diagRamseyCNF m N).length + 2) ^ 18 := fun m hnil => by
+    obtain ⟨π, hπ⟩ := pkt_refute_of_nil_mem hnil
+    have hpos : 1 ≤ ((diagRamseyCNF m N).length + 2) ^ 18 := Nat.pow_pos (by omega)
+    exact ⟨π, by omega⟩
+  rcases (by omega : k = 0 ∨ k = 1 ∨ 2 ≤ k) with rfl | rfl | hk2
+  · exact hfin 0 (List.mem_append_left _ (List.mem_map.mpr
+      ⟨[], by cases List.finRange N <;> simp [kSublists], rfl⟩))
+  · have hN4 : 4 ≤ N := hN
+    exact hfin 1 (List.mem_append_left _ (List.mem_map.mpr
+      ⟨[⟨0, by omega⟩], mem_kSublists_finRange_of_pairwise_lt (List.pairwise_singleton _ _), rfl⟩))
+  ·
+      let M := Nat.choose (2 * k - 2) (k - 1)
+      have hM_pow : M ≤ 2 ^ (2 * k - 2) := choose_le_two_pow (2 * k - 2) (k - 1)
+      have h4k_2k : 4 ^ k = 2 ^ (2 * k) := by
+        change (2 ^ 2) ^ k = 2 ^ (2 * k); rw [← Nat.pow_mul]
+      have h4k_split : 4 ^ k = 4 * 2 ^ (2 * k - 2) := by
+        calc 4 ^ k = 2 ^ (2 * k) := h4k_2k
+          _ = 2 ^ ((2 * k - 2) + 2) := congrArg (2 ^ ·) (by omega)
+          _ = 2 ^ (2 * k - 2) * 2 ^ 2 := Nat.pow_add 2 (2 * k - 2) 2
+          _ = 4 * 2 ^ (2 * k - 2) := Nat.mul_comm _ 4
+      have h4_le_pow : 4 ≤ 2 ^ (2 * k - 2) := by
+        calc 4 = 2 ^ 2 := rfl
+          _ ≤ 2 ^ (2 * k - 2) := Nat.pow_le_pow_right (by decide) (by omega)
+      have hM_le_4k : M ≤ 4 ^ k := by omega
+      have h3M_le : 3 * M + 3 ≤ 2 ^ (2 * k) := by omega
+      have heq_st : k + k - 2 = 2 * k - 2 := by omega
+      obtain ⟨π, hπ⟩ := tc0Frege_proves_ramsey (s := k) (t := k) (N := N) hk2 hk2
+        (by rw [heq_st]; exact Nat.le_trans hM_le_4k hN)
+      rw [heq_st] at hπ
       refine ⟨π, Nat.le_trans hπ ?_⟩
-      have hpos : 1 ≤ ((diagRamseyCNF 0 N).length + 2) ^ 18 := Nat.pow_pos (by omega)
-      omega
-  | succ k₀ =>
-      cases k₀ with
-      | zero =>
-          change ∃ π : PKTRefutation (diagRamseyCNF 1 N) 2,
-            π.symbolSize ≤ 5000000 * ((diagRamseyCNF 1 N).length + 2) ^ 18
-          have hN4 : 4 ≤ N := hN
-          let v₀ : Fin N := ⟨0, by omega⟩
-          have hmem_k : [v₀] ∈ kSublists 1 (List.finRange N) :=
-            mem_kSublists_finRange_of_pairwise_lt (List.pairwise_singleton _ v₀)
-          have hnil : ([] : Clause (ramseyNumVars N)) ∈ diagRamseyCNF 1 N :=
-            List.mem_append_left _ (List.mem_map.mpr ⟨[v₀], hmem_k, rfl⟩)
-          obtain ⟨π, hπ⟩ := pkt_refute_of_nil_mem hnil
-          refine ⟨π, Nat.le_trans hπ ?_⟩
-          have hpos : 1 ≤ ((diagRamseyCNF 1 N).length + 2) ^ 18 := Nat.pow_pos (by omega)
-          omega
-      | succ k' =>
-          let k := k' + 2
-          change 4 ^ k ≤ N at hN
-          change ∃ π : PKTRefutation (diagRamseyCNF k N) 2,
-            π.symbolSize ≤ 5000000 * ((diagRamseyCNF k N).length + 2) ^ 18
-          have hk2 : 2 ≤ k := by omega
-          let M := Nat.choose (2 * k - 2) (k - 1)
-          have hM_pow : M ≤ 2 ^ (2 * k - 2) := choose_le_two_pow (2 * k - 2) (k - 1)
-          have h4k_split : 4 ^ k = 4 * 2 ^ (2 * k - 2) := by
-            have h4 : 4 ^ k = 2 ^ (2 * k) := by
-              change (2 ^ 2) ^ k = 2 ^ (2 * k); rw [← Nat.pow_mul]
-            have heq : 2 * k = (2 * k - 2) + 2 := by omega
-            calc 4 ^ k = 2 ^ (2 * k) := h4
-              _ = 2 ^ ((2 * k - 2) + 2) := congrArg (2 ^ ·) heq
-              _ = 2 ^ (2 * k - 2) * 2 ^ 2 := Nat.pow_add 2 (2 * k - 2) 2
-              _ = 4 * 2 ^ (2 * k - 2) := Nat.mul_comm _ 4
-          have h4_le_pow : 4 ≤ 2 ^ (2 * k - 2) := by
-            calc 4 = 2 ^ 2 := rfl
-              _ ≤ 2 ^ (2 * k - 2) := Nat.pow_le_pow_right (by decide) (by omega)
-          have hM_le_4k : M ≤ 4 ^ k := by omega
-          have h3M_le : 3 * M + 3 ≤ 2 ^ (2 * k) := by
-            have h4eq : 4 ^ k = 2 ^ (2 * k) := by
-              change (2 ^ 2) ^ k = 2 ^ (2 * k); rw [← Nat.pow_mul]
-            omega
-          have heq_st : k + k - 2 = 2 * k - 2 := by omega
-          obtain ⟨π, hπ⟩ := tc0Frege_proves_ramsey (s := k) (t := k) (N := N) hk2 hk2
-            (by rw [heq_st]; exact Nat.le_trans hM_le_4k hN)
-          rw [heq_st] at hπ
-          refine ⟨π, Nat.le_trans hπ ?_⟩
-          let L := (diagRamseyCNF k N).length
-          have hL_ge : 2 ^ (k ^ 2) ≤ L := by
-            dsimp only [L]
-            rw [length_diagRamseyCNF]
-            have hc1 := two_pow_sq_le_choose_four_pow k
-            have hc2 := Nat.choose_le_choose k hN
-            omega
-          have h2k_le_L2 : 2 * k ≤ 2 ^ (k ^ 2) := by
-            have h2k_pow : 2 * k ≤ 2 ^ (2 * k) := by
-              have haux : ∀ m : Nat, m ≤ 2 ^ m := fun m => by
-                induction m with
-                | zero => decide
-                | succ m' ih => rw [Nat.pow_succ]; have := @Nat.one_le_two_pow m'; omega
-              exact haux (2 * k)
-            have h2k_k2 : 2 * k ≤ k ^ 2 := by
-              rw [Nat.pow_two]; exact Nat.mul_le_mul_right k hk2
-            exact Nat.le_trans h2k_pow (Nat.pow_le_pow_right (by decide) h2k_k2)
-          have hU_le : M + k + k + 8 ≤ (L + 2) ^ 2 := by
-            have h4k_le : 4 ^ k ≤ 2 ^ (k ^ 2) * 2 ^ (k ^ 2) := by
-              have h4 : 4 ^ k = 2 ^ (2 * k) := by
-                change (2 ^ 2) ^ k = 2 ^ (2 * k); rw [← Nat.pow_mul]
-              rw [h4, ← Nat.pow_add]
-              refine Nat.pow_le_pow_right (by decide) ?_
-              rw [Nat.pow_two]
-              have hm : 2 * k ≤ k * k := Nat.mul_le_mul_right k hk2
-              omega
-            rw [Nat.pow_two (L + 2)]
-            have h2k2_ge : 16 ≤ 2 ^ (k ^ 2) := by
-              calc 16 = 2 ^ 4 := rfl
-                _ ≤ 2 ^ (k ^ 2) := Nat.pow_le_pow_right (by decide) (by
-                  rw [Nat.pow_two]; exact Nat.mul_le_mul hk2 hk2)
-            have hlin : (L + 2) * (L + 2) = L * L + 4 * L + 4 := by ring
-            have hprod : 2 ^ (k ^ 2) * 2 ^ (k ^ 2) ≤ L * L := Nat.mul_le_mul hL_ge hL_ge
-            omega
-          have hU7 : (M + k + k + 8) ^ 7 ≤ (L + 2) ^ 14 := by
-            calc (M + k + k + 8) ^ 7 ≤ ((L + 2) ^ 2) ^ 7 := Nat.pow_le_pow_left hU_le 7
-              _ = (L + 2) ^ 14 := by rw [← Nat.pow_mul]
-          have hP_le : (3 * M + 3) ^ (2 * k - 2) ≤ (L + 2) ^ 4 := by
-            calc (3 * M + 3) ^ (2 * k - 2)
-                ≤ (2 ^ (2 * k)) ^ (2 * k) :=
-                  Nat.le_trans (Nat.pow_le_pow_left h3M_le _)
-                    (Nat.pow_le_pow_right (Nat.two_pow_pos _) (by omega))
-              _ = 2 ^ (4 * (k ^ 2)) := by
-                  rw [← Nat.pow_mul, Nat.pow_two]; congr 1; ring
-              _ = (2 ^ (k ^ 2)) ^ 4 := by rw [← Nat.pow_mul, Nat.mul_comm]
-              _ ≤ (L + 2) ^ 4 := Nat.pow_le_pow_left (by omega) 4
-          calc 5000000 * (M + k + k + 8) ^ 7 * (3 * M + 3) ^ (2 * k - 2)
-              ≤ 5000000 * (L + 2) ^ 14 * (L + 2) ^ 4 :=
-                Nat.mul_le_mul (Nat.mul_le_mul_left 5000000 hU7) hP_le
-            _ = 5000000 * ((L + 2) ^ 14 * (L + 2) ^ 4) := by ring
-            _ = 5000000 * (L + 2) ^ 18 := by rw [← Nat.pow_add]
+      let L := (diagRamseyCNF k N).length
+      have hL_ge : 2 ^ (k ^ 2) ≤ L := by
+        dsimp only [L]; rw [length_diagRamseyCNF]
+        have hc1 := two_pow_sq_le_choose_four_pow k
+        have hc2 := Nat.choose_le_choose k hN
+        omega
+      have h2k_le_L2 : 2 * k ≤ 2 ^ (k ^ 2) := by
+        have haux : ∀ m : Nat, m ≤ 2 ^ m := fun m => by
+          induction m with
+          | zero => decide
+          | succ m' ih => rw [Nat.pow_succ]; have := @Nat.one_le_two_pow m'; omega
+        exact Nat.le_trans (haux (2 * k))
+          (Nat.pow_le_pow_right (by decide) (by rw [Nat.pow_two]; exact Nat.mul_le_mul_right k hk2))
+      have hU_le : M + k + k + 8 ≤ (L + 2) ^ 2 := by
+        have h4k_le : 4 ^ k ≤ 2 ^ (k ^ 2) * 2 ^ (k ^ 2) := by
+          rw [h4k_2k, ← Nat.pow_add]
+          refine Nat.pow_le_pow_right (by decide) ?_
+          rw [Nat.pow_two]; have hm : 2 * k ≤ k * k := Nat.mul_le_mul_right k hk2; omega
+        rw [Nat.pow_two (L + 2)]
+        have h2k2_ge : 16 ≤ 2 ^ (k ^ 2) :=
+          (by rfl : 16 = 2 ^ 4) ▸ Nat.pow_le_pow_right (by decide) (by rw [Nat.pow_two]; exact Nat.mul_le_mul hk2 hk2)
+        have hlin : (L + 2) * (L + 2) = L * L + 4 * L + 4 := by
+          rw [Nat.add_mul, Nat.mul_add, Nat.mul_add, Nat.mul_comm L 2]; omega
+        have hprod : 2 ^ (k ^ 2) * 2 ^ (k ^ 2) ≤ L * L := Nat.mul_le_mul hL_ge hL_ge
+        omega
+      have hU7 : (M + k + k + 8) ^ 7 ≤ (L + 2) ^ 14 := by
+        calc (M + k + k + 8) ^ 7 ≤ ((L + 2) ^ 2) ^ 7 := Nat.pow_le_pow_left hU_le 7
+          _ = (L + 2) ^ 14 := by rw [← Nat.pow_mul]
+      have hP_le : (3 * M + 3) ^ (2 * k - 2) ≤ (L + 2) ^ 4 := by
+        calc (3 * M + 3) ^ (2 * k - 2)
+            ≤ (2 ^ (2 * k)) ^ (2 * k) :=
+              Nat.le_trans (Nat.pow_le_pow_left h3M_le _)
+                (Nat.pow_le_pow_right (Nat.two_pow_pos _) (by omega))
+          _ = 2 ^ (4 * (k ^ 2)) := by
+              rw [← Nat.pow_mul, Nat.pow_two]; congr 1
+              rw [show (4 : Nat) = 2 * 2 by decide]; ac_rfl
+          _ = (2 ^ (k ^ 2)) ^ 4 := by rw [← Nat.pow_mul, Nat.mul_comm]
+          _ ≤ (L + 2) ^ 4 := Nat.pow_le_pow_left (by omega) 4
+      calc 5000000 * (M + k + k + 8) ^ 7 * (3 * M + 3) ^ (2 * k - 2)
+          ≤ 5000000 * (L + 2) ^ 14 * (L + 2) ^ 4 :=
+            Nat.mul_le_mul (Nat.mul_le_mul_left 5000000 hU7) hP_le
+        _ = 5000000 * ((L + 2) ^ 14 * (L + 2) ^ 4) := Nat.mul_assoc _ _ _
+        _ = 5000000 * (L + 2) ^ 18 := by rw [← Nat.pow_add]
 
 /-- **Polynomial-in-`|CNF|` Unrestricted `Frege` Refutations of Diagonal Ramsey
 (`frege_proves_diagRamsey_poly`, Pudlák 1991 / Krishnamurthy 1985):**

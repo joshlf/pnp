@@ -1,5 +1,5 @@
 {
-  "verified_at_utc": "2026-11-30T18:50:20.879413+00:00",
+  "verified_at_utc": "2026-11-30T20:18:51.032967+00:00",
   "command": "./scripts/check.sh",
   "proof_inputs_sha256": {
     "PNP.lean": "5a1d98b5defb015e187c64af9d4a6935aeb071ea9e6f040707ce54447c6332f3",
@@ -21,7 +21,7 @@
     "PNP/AC0FregePHPLowerBound.lean": "10f764ba2b6abcadce7771c21b877f0dbb57bdcc5e5601420705a646d0d447db",
     "PNP/AC0FregePHPSwitchingCore.lean": "d1e504b0945397c26f9061838d75e0d79596eae19bdb450f862e8eb6b6abab58",
     "PNP/AC0FregeTseitinCore.lean": "eb301daeb300d6cfedeb05bc255bdb211f94b0a6d18fc84eddfa3aecbd7999a4",
-    "PNP/AC0FregeTseitinSeparations.lean": "2bb05ca1feebfd170cd26ff3e8034ac10e4b6d284a7576667b1ad3cdbda4cc90",
+    "PNP/AC0FregeTseitinSeparations.lean": "2b8844a264e3aec77e228ed43c6e557fe234ce436739bc518688539c61b1c01c",
     "PNP/AC0ParityLowerBound.lean": "7fe60e762fbd2372cc204e61fac527c9efb3d38e5cd643fbd22f28d94095fe34",
     "PNP/APC1ApproxCountingCore.lean": "c00af2a0ff82378ffc479176beb77637291d4077fe40cf6f2b1bfb04961d322d",
     "PNP/APC1RandomizedComplexity.lean": "9a85ac092b533aff47e33311eb1c000260addfd6bc3aea4fa98644f516b470ca",
@@ -636,7 +636,7 @@
     "PNP/RSUVSOOps.lean": "8cf4f64292a734932354ce598d94727d7e80f428ba1be45480c87200ea185802",
     "PNP/RSUVV1ForwardCompiler.lean": "0eb23aaa9f995a2f6ee9d3d1cc6db29bd9b6ab6f30f6be2f2e1f8ce7c773ac79",
     "PNP/RamseyBoundedArithAndTFNP.lean": "b8ea937fafb3e5cc53926437cfd93545a6fedc97ff51eb9e2fdfaa7110ee17e7",
-    "PNP/RamseyFregeUpperBounds.lean": "a091b9b5cf0e7c9962c625278daf0dfcf96f5da697cbd32b2971cfe50bf52b5f",
+    "PNP/RamseyFregeUpperBounds.lean": "91c2eeffa252c301e0d0e5e87896f9f4ac1232db1a07617f44ce069f32e7556a",
     "PNP/RamseyProofComplexityAtlas.lean": "54eaf3e013a6306b4c76abc205e60782166f7f6fba2512d5dc6c1ccf9127ef47",
     "PNP/RamseyResolutionAndFregeBounds.lean": "7877f6f537ca8b120741ac98a27ce3a510b3c15bd6adbb93b583b38896a92ff7",
     "PNP/RangeAvoidanceAndNktAsymmetry.lean": "582219d611ca36c374724056d5ee7de7919c701ff0d76ad3f5bf1c1fc203caf7",
@@ -798,7 +798,7 @@
     "PNP/VTC0AndVNC1KPTStudents.lean": "b10b11060156bd6c937219af3c2426d1c2c833f3b669f3fb20492547b3508d19",
     "PNP/VTC0AndVNC1KPTWitnessing.lean": "f02b1e652849dd0e6224c8bf2cff0d3eb511bcfb8dd767c3800e401e8a4ad6a1",
     "PNP/VTC0AndVNC1KPTWitnessingCore.lean": "21b2106d8576e026d6c299074feacbb0ea9f3349ecf248b7c9ab72d344a124c9",
-    "PNP/VTC0AndVNC1MultiCompilers.lean": "009097b55839f2c74508478e287b4971479c5263a6e43ecb3a731c606bec4d06",
+    "PNP/VTC0AndVNC1MultiCompilers.lean": "e65b0e62f1b7f5bc3766543d9b76fc69e3c2a0ee1f884de240146f6fcddfbc23",
     "PNP/WeakPigeonholeTFNPSubclasses.lean": "fb5f1c9b01acc26cb3f54ebf97810e6229601e1a872ff2def9b4a290524c1ee5",
     "PNP/WhiteBoxTableauDiagonal.lean": "d8e95d2759e9478068694ed6944b846f132fa6890082b552fa83f5cc6c23efc0",
     "PNP/WilkieParisExpIndependence.lean": "7abbd9c0fce9b0c4529d7bfdb201976d3c278e0a7a82b75788fd83b97aaac2f4",

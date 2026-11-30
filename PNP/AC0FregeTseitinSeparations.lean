@@ -477,6 +477,24 @@ private def deriveTotalitySplit {m : Nat} {cnf : CNF m} {maxSz : Nat}
           hx1.len_eq, hLbr.len_eq]
         omega }
 
+private theorem orList_var_depth_le2 {m : Nat} (xs : List (Fin m)) :
+    (AC02Formula.orList (xs.map AC02Formula.var)).depth ≤ 2 := by
+  change 1 + AC02Formula.depth.maxDepth _ ≤ 2; rw [maxDepth_varMap]; omega
+
+private theorem orList_var_sumSize {m : Nat} (xs : List (Fin m)) :
+    AC02Formula.size.sumSize (xs.map AC02Formula.var) = xs.length :=
+  sumSize_varMap xs
+
+private theorem orList_var_sumSize_snoc {m : Nat} (ps : List (Fin m)) (x : Fin m) :
+    AC02Formula.size.sumSize ((ps ++ [x]).map AC02Formula.var) = ps.length + 1 := by
+  rw [sumSize_varMap, List.length_append, List.length_singleton]
+
+private theorem seqDepth_ax_var {m : Nat} (x : Fin m) :
+    (⟨[.var x], [.var x]⟩ : AC0Sequent m).depth ≤ 2 :=
+  seqDepth_le_of_all [.var x] [.var x] 2
+    (fun φ hφ => by rcases List.mem_singleton.mp hφ with rfl; exact Nat.zero_le 2)
+    (fun φ hφ => by rcases List.mem_singleton.mp hφ with rfl; exact Nat.zero_le 2)
+
 private def deriveBaseParityCore {m : Nat} (cnf : CNF m) (x : Fin m) :
     (s0 s1 : Bool) → xor s0 s1 = true →
     { p : AC0FregeBuilder cnf 2 40 × Nat //
@@ -490,32 +508,27 @@ private def deriveBaseParityCore {m : Nat} (cnf : CNF m) (x : Fin m) :
     let X : AC02Formula m := .var x
     let P : AC02Formula m := .orList [X]
     let b0 := AC0FregeBuilder.empty cnf 2 40
-    let h1 := pushSt b0 (.ax X) rfl
-      (seqDepth_le_of_all [X] [X] 2
-        (fun φ hφ => by rcases List.mem_singleton.mp hφ with rfl; exact Nat.zero_le 2)
-        (fun φ hφ => by rcases List.mem_singleton.mp hφ with rfl; exact Nat.zero_le 2))
+    have h1 := pushSt b0 (.ax X) rfl (seqDepth_ax_var x)
       (by
         dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize, X,
           AC02Formula.size]
         omega)
-    let h2 := pushOrR h1.builder h1.idx 0 [X] [X] [] (by simp)
+    have h2 := pushOrR h1.builder h1.idx 0 [X] [X] [] (by simp)
       (by simp [X, AC02Formula.hasNoXor]) h1.get_eq
       (seqDepth_le_of_all [X] [P] 2
         (fun φ hφ => by rcases List.mem_singleton.mp hφ with rfl; exact Nat.zero_le 2)
         (fun φ hφ => by
           rcases List.mem_singleton.mp hφ with rfl
-          dsimp only [P, X, AC02Formula.depth, AC02Formula.depth.maxDepth]
-          omega))
+          exact orList_var_depth_le2 [x]))
       (by
         dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, P, X, AC02Formula.size]
         omega)
-    let h3 := pushNegR h2.builder h2.idx X [] [P] h2.get_eq
+    have h3 := pushNegR h2.builder h2.idx X [] [P] h2.get_eq
       (seqDepth_le_of_all [] [.neg X, P] 2 (fun _ h => by cases h) (fun φ hφ => by
         rcases List.mem_cons.mp hφ with rfl | h1'
         · exact Nat.zero_le 2
         · rcases List.mem_singleton.mp h1' with rfl
-          dsimp only [P, X, AC02Formula.depth, AC02Formula.depth.maxDepth]
-          omega))
+          exact orList_var_depth_le2 [x]))
       (by
         dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, P, X, AC02Formula.size]
         omega)
@@ -528,15 +541,12 @@ private def deriveBaseParityCore {m : Nat} (cnf : CNF m) (x : Fin m) :
     let X : AC02Formula m := .var x
     let P : AC02Formula m := .orList [X]
     let b0 := AC0FregeBuilder.empty cnf 2 40
-    let h1 := pushSt b0 (.ax X) rfl
-      (seqDepth_le_of_all [X] [X] 2
-        (fun φ hφ => by rcases List.mem_singleton.mp hφ with rfl; exact Nat.zero_le 2)
-        (fun φ hφ => by rcases List.mem_singleton.mp hφ with rfl; exact Nat.zero_le 2))
+    have h1 := pushSt b0 (.ax X) rfl (seqDepth_ax_var x)
       (by
         dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize, X,
           AC02Formula.size]
         omega)
-    let h2 := pushOrL h1.builder [h1.idx] [X] [] [X] rfl rfl
+    have h2 := pushOrL h1.builder [h1.idx] [X] [] [X] rfl rfl
       (by simp [X, AC02Formula.hasNoXor])
       (fun q hq => by
         simp only [List.zip_cons_cons, List.zip_nil_right, List.mem_singleton] at hq
@@ -545,23 +555,21 @@ private def deriveBaseParityCore {m : Nat} (cnf : CNF m) (x : Fin m) :
       (seqDepth_le_of_all [P] [X] 2
         (fun φ hφ => by
           rcases List.mem_singleton.mp hφ with rfl
-          dsimp only [P, X, AC02Formula.depth, AC02Formula.depth.maxDepth]
-          omega)
+          exact orList_var_depth_le2 [x])
         (fun φ hφ => by rcases List.mem_singleton.mp hφ with rfl; exact Nat.zero_le 2))
       (by
         dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, P, X, AC02Formula.size]
         omega)
-    let h3 := pushNegR h2.builder h2.idx P [] [X] h2.get_eq
+    have h3 := pushNegR h2.builder h2.idx P [] [X] h2.get_eq
       (seqDepth_le_of_all [] [.neg P, X] 2 (fun _ h => by cases h) (fun φ hφ => by
         rcases List.mem_cons.mp hφ with rfl | h1'
-        · dsimp only [P, X, AC02Formula.depth, AC02Formula.depth.maxDepth]
-          omega
+        · exact orList_var_depth_le2 [x]
         · rcases List.mem_singleton.mp h1' with rfl
           exact Nat.zero_le 2))
       (by
         dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, P, X, AC02Formula.size]
         omega)
-    let h4 := pushStruct h3.builder h3.idx [] [.neg P, X] [] [X, .neg P] h3.get_eq
+    have h4 := pushStruct h3.builder h3.idx [] [.neg P, X] [] [X, .neg P] h3.get_eq
       (fun _ h => by cases h)
       (fun a ha => by
         rcases List.mem_cons.mp ha with rfl | h1'
@@ -573,8 +581,7 @@ private def deriveBaseParityCore {m : Nat} (cnf : CNF m) (x : Fin m) :
         rcases List.mem_cons.mp hφ with rfl | h1'
         · exact Nat.zero_le 2
         · rcases List.mem_singleton.mp h1' with rfl
-          dsimp only [P, X, AC02Formula.depth, AC02Formula.depth.maxDepth]
-          omega))
+          exact orList_var_depth_le2 [x]))
       (by
         dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, P, X, AC02Formula.size]
         omega)
@@ -644,6 +651,241 @@ private def deriveBaseParityClause {m : Nat} (cnf : CNF m) (x : Fin m)
     simp only [List.length_cons, List.length_nil]
     omega)
 
+private theorem hasNoXor_seq3_step {m : Nat} (x : Fin m) (ps : List (Fin m)) (s0 s1 s2 : Bool) :
+    ([if s0 then .var x else .neg (.var x),
+      if s1 then .orList (ps.map AC02Formula.var) else .neg (.orList (ps.map AC02Formula.var)),
+      if s2 then .orList ((ps ++ [x]).map AC02Formula.var)
+        else .neg (.orList ((ps ++ [x]).map AC02Formula.var))].all AC02Formula.hasNoXor) = true := by
+  cases s0 <;> cases s1 <;> cases s2 <;>
+    simp [-List.map_append, AC02Formula.hasNoXor, allNoXor_varMap]
+
+private theorem size_seq3_step {m : Nat} (x : Fin m) (ps : List (Fin m)) (s0 s1 s2 : Bool) :
+    (AC0Sequent.mk []
+      [if s0 then .var x else .neg (.var x),
+       if s1 then .orList (ps.map AC02Formula.var) else .neg (.orList (ps.map AC02Formula.var)),
+       if s2 then .orList ((ps ++ [x]).map AC02Formula.var)
+         else .neg (.orList ((ps ++ [x]).map AC02Formula.var))]).size ≤ 12 * ps.length + 40 := by
+  have h1 : (if s0 then AC02Formula.var x else .neg (.var x)).size ≤ 2 := by
+    cases s0 <;> simp [AC02Formula.size]
+  have h2 : (if s1 then AC02Formula.orList (ps.map AC02Formula.var)
+      else .neg (.orList (ps.map AC02Formula.var))).size ≤ 2 + ps.length := by
+    cases s1 <;> simp [-List.map_append, AC02Formula.size, orList_var_sumSize]
+    all_goals omega
+  have h3 : (if s2 then AC02Formula.orList ((ps ++ [x]).map AC02Formula.var)
+      else .neg (.orList ((ps ++ [x]).map AC02Formula.var))).size ≤ 3 + ps.length := by
+    cases s2 <;> simp [-List.map_append, AC02Formula.size, orList_var_sumSize_snoc]
+    all_goals omega
+  dsimp only [AC0Sequent.size, AC02Formula.size.sumSize]; omega
+
+private theorem depth_seq3_step {m : Nat} (x : Fin m) (ps : List (Fin m)) (s0 s1 s2 : Bool) :
+    (⟨[],
+      [if s0 then .var x else .neg (.var x),
+       if s1 then .orList (ps.map AC02Formula.var) else .neg (.orList (ps.map AC02Formula.var)),
+       if s2 then .orList ((ps ++ [x]).map AC02Formula.var)
+         else .neg (.orList ((ps ++ [x]).map AC02Formula.var))]⟩ : AC0Sequent m).depth ≤ 2 := by
+  cases s0 <;> cases s1 <;> cases s2 <;>
+    · apply seqDepth_le_of_all
+      · intro _ h; cases h
+      · intro φ hφ
+        rcases List.mem_cons.mp hφ with rfl | h1'
+        · exact Nat.zero_le 2
+        · rcases List.mem_cons.mp h1' with rfl | h2'
+          · exact orList_var_depth_le2 ps
+          · rcases List.mem_singleton.mp h2' with rfl; exact orList_var_depth_le2 (ps ++ [x])
+
+private theorem deriveStepParityCore_empty_len {m : Nat} (cnf : CNF m) (maxSz : Nat) :
+    (AC0FregeBuilder.empty cnf 2 maxSz).steps.length = 0 := rfl
+
+private abbrev StepCoreRes {m : Nat} (cnf : CNF m) (ps : List (Fin m)) (x : Fin m)
+    (s0 s1 s2 : Bool) : Type :=
+  { p : AC0FregeBuilder cnf 2 (12 * ps.length + 40) × Nat //
+    ac0FregeGet (ac0FregeRun [] p.1.steps) p.2 =
+      some ⟨[], [if s0 then .var x else .neg (.var x),
+                 if s1 then .orList (ps.map AC02Formula.var)
+                   else .neg (.orList (ps.map AC02Formula.var)),
+                 if s2 then .orList ((ps ++ [x]).map AC02Formula.var)
+                   else .neg (.orList ((ps ++ [x]).map AC02Formula.var))]⟩ ∧
+    p.1.steps.length ≤ 10 * ps.length + 10 }
+
+private def deriveStepParityCore_fff {m : Nat} (cnf : CNF m) (ps : List (Fin m)) (x : Fin m)
+    (hpairs : ∀ a ∈ ps, [⟨a, false⟩, ⟨x, false⟩] ∈ cnf) :
+    StepCoreRes cnf ps x false false false := by
+  let X := AC02Formula.var x
+  let P := AC02Formula.orList (ps.map AC02Formula.var)
+  let Q := AC02Formula.orList ((ps ++ [x]).map AC02Formula.var)
+  let maxSz := 12 * ps.length + 40
+  have hneg := derivePrefixNegOr (AC0FregeBuilder.empty cnf 2 maxSz) ps x hpairs (by omega)
+  have hw := pushStruct hneg.builder hneg.idx [] [.neg X, .neg P] [] [.neg X, .neg P, .neg Q]
+    hneg.get_eq (fun _ h => by cases h)
+    (fun u hu => by
+      rcases List.mem_cons.mp hu with rfl | h1'
+      · exact List.mem_cons_self
+      · rcases List.mem_singleton.mp h1' with rfl
+        exact List.mem_cons_of_mem _ List.mem_cons_self)
+    rfl (hasNoXor_seq3_step x ps false false false)
+    (depth_seq3_step x ps false false false)
+    (size_seq3_step x ps false false false)
+  exact ⟨(hw.builder, hw.idx), hw.get_eq, by
+    rw [hw.len_eq, hneg.len_eq, deriveStepParityCore_empty_len]; omega⟩
+
+private def deriveStepParityCore_ftt {m : Nat} (cnf : CNF m) (ps : List (Fin m)) (x : Fin m) :
+    StepCoreRes cnf ps x false true true := by
+  let X := AC02Formula.var x
+  let P := AC02Formula.orList (ps.map AC02Formula.var)
+  let Q := AC02Formula.orList ((ps ++ [x]).map AC02Formula.var)
+  let maxSz := 12 * ps.length + 40
+  have hx1 := pushSt (AC0FregeBuilder.empty cnf 2 maxSz) (.ax X) rfl (seqDepth_ax_var x)
+    (by dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize, maxSz, X, AC02Formula.size]; omega)
+  have hgetx : ((ps ++ [x]).map AC02Formula.var).getD ps.length (.const false) = X := by
+    dsimp only [List.getD]
+    rw [List.getElem?_map, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self, List.getElem?_cons_zero]; rfl
+  have hx2 := pushOrR hx1.builder hx1.idx ps.length ((ps ++ [x]).map AC02Formula.var) [X] []
+    (by rw [List.length_map, List.length_append, List.length_singleton]; omega)
+    (all_hasNoXor_of_varMap _) (by rw [hgetx]; exact hx1.get_eq)
+    (seqDepth_le_of_all [X] [Q] 2
+      (fun φ hφ => by rcases List.mem_singleton.mp hφ with rfl; exact Nat.zero_le 2)
+      (fun φ hφ => by rcases List.mem_singleton.mp hφ with rfl; exact orList_var_depth_le2 _))
+    (by
+      dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, maxSz, X, AC02Formula.size, Q]
+      rw [orList_var_sumSize_snoc]; omega)
+  have hx3 := pushNegR hx2.builder hx2.idx X [] [Q] hx2.get_eq
+    (seqDepth_le_of_all [] [.neg X, Q] 2 (fun _ h => by cases h) (fun φ hφ => by
+      rcases List.mem_cons.mp hφ with rfl | h1'
+      · exact Nat.zero_le 2
+      · rcases List.mem_singleton.mp h1' with rfl; exact orList_var_depth_le2 _))
+    (by
+      dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size, maxSz, X, Q]
+      rw [orList_var_sumSize_snoc]; omega)
+  have hw := pushStruct hx3.builder hx3.idx [] [.neg X, Q] [] [.neg X, P, Q] hx3.get_eq
+    (fun _ h => by cases h)
+    (fun u hu => by
+      rcases List.mem_cons.mp hu with rfl | h1'
+      · exact List.mem_cons_self
+      · rcases List.mem_singleton.mp h1' with rfl
+        exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
+    rfl (hasNoXor_seq3_step x ps false true true)
+    (depth_seq3_step x ps false true true)
+    (size_seq3_step x ps false true true)
+  exact ⟨(hw.builder, hw.idx), hw.get_eq, by
+    rw [hw.len_eq, hx3.len_eq, hx2.len_eq, hx1.len_eq, deriveStepParityCore_empty_len]; omega⟩
+
+private def deriveStepParityCore_tft {m : Nat} (cnf : CNF m) (ps : List (Fin m)) (x : Fin m) :
+    StepCoreRes cnf ps x true false true := by
+  let X := AC02Formula.var x
+  let P := AC02Formula.orList (ps.map AC02Formula.var)
+  let Q := AC02Formula.orList ((ps ++ [x]).map AC02Formula.var)
+  let maxSz := 12 * ps.length + 40
+  have hbr := derivePrefixOrRSub (AC0FregeBuilder.empty cnf 2 maxSz) (ps ++ [x]) [] rfl
+    (fun _ h => by cases h)
+    (by dsimp only [AC02Formula.size.sumSize, maxSz]; rw [List.length_append, List.length_singleton]; omega)
+    0 ps (fun t ht => by rw [Nat.zero_add]; exact varMap_getD_prefix ps [x] t ht)
+    (by rw [List.length_append, List.length_singleton]; omega)
+  have hbr_len : hbr.idxs.length = ps.length := by simpa using hbr.len_idxs
+  have hbr_vars : ∀ q ∈ hbr.idxs.zip (ps.map AC02Formula.var),
+      ac0FregeGet (ac0FregeRun [] hbr.builder.steps) q.1 = some ⟨[q.2], [Q]⟩ :=
+    zip_br_map_eq hbr.idxs ps (ac0FregeRun [] hbr.builder.steps) (fun φ => ⟨[φ], [Q]⟩) hbr_len hbr.get_all
+  have h1 := pushOrL hbr.builder hbr.idxs (ps.map AC02Formula.var) [] [Q]
+    (by rw [hbr_len, List.length_map]) rfl
+    (by have hQ : Q.hasNoXor = true := allNoXor_varMap _; simp [hQ]) hbr_vars
+    (seqDepth_le_of_all [P] [Q] 2
+      (fun φ hφ => by rcases List.mem_singleton.mp hφ with rfl; exact orList_var_depth_le2 _)
+      (fun φ hφ => by rcases List.mem_singleton.mp hφ with rfl; exact orList_var_depth_le2 _))
+    (by
+      dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size, maxSz, P, Q]
+      rw [orList_var_sumSize ps, orList_var_sumSize_snoc ps x]; omega)
+  have h2 := pushNegR h1.builder h1.idx P [] [Q] h1.get_eq
+    (seqDepth_le_of_all [] [.neg P, Q] 2 (fun _ h => by cases h) (fun φ hφ => by
+      rcases List.mem_cons.mp hφ with rfl | h1'
+      · exact orList_var_depth_le2 _
+      · rcases List.mem_singleton.mp h1' with rfl; exact orList_var_depth_le2 _))
+    (by
+      dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size, maxSz, P, Q]
+      rw [orList_var_sumSize ps, orList_var_sumSize_snoc ps x]; omega)
+  have hw := pushStruct h2.builder h2.idx [] [.neg P, Q] [] [X, .neg P, Q] h2.get_eq
+    (fun _ h => by cases h) (fun u hu => List.mem_cons_of_mem X hu)
+    rfl (hasNoXor_seq3_step x ps true false true)
+    (depth_seq3_step x ps true false true)
+    (size_seq3_step x ps true false true)
+  exact ⟨(hw.builder, hw.idx), hw.get_eq, by
+    rw [hw.len_eq, h2.len_eq, h1.len_eq, hbr.len_eq, deriveStepParityCore_empty_len]; omega⟩
+
+private def deriveStepParityCore_ttf {m : Nat} (cnf : CNF m) (ps : List (Fin m)) (x : Fin m) :
+    StepCoreRes cnf ps x true true false := by
+  let X := AC02Formula.var x
+  let P := AC02Formula.orList (ps.map AC02Formula.var)
+  let Q := AC02Formula.orList ((ps ++ [x]).map AC02Formula.var)
+  let maxSz := 12 * ps.length + 40
+  have hPbr := derivePrefixOrRSub (AC0FregeBuilder.empty cnf 2 maxSz) ps [X]
+    (by simp [X, AC02Formula.hasNoXor])
+    (fun φ hφ => by rcases List.mem_singleton.mp hφ with rfl; exact Nat.zero_le 2)
+    (by dsimp only [AC02Formula.size.sumSize, maxSz, X, AC02Formula.size]; omega)
+    0 ps (fun t ht => by
+      rw [Nat.zero_add]; dsimp only [List.getD]
+      rw [List.getElem?_map, List.getElem?_eq_getElem ht]; rfl) (by omega)
+  have hPlen : hPbr.idxs.length = ps.length := by simpa using hPbr.len_idxs
+  have hPbr_vars : ∀ q ∈ hPbr.idxs.zip (ps.map AC02Formula.var),
+      ac0FregeGet (ac0FregeRun [] hPbr.builder.steps) q.1 = some ⟨[q.2], [P, X]⟩ :=
+    zip_br_map_eq hPbr.idxs ps (ac0FregeRun [] hPbr.builder.steps) (fun φ => ⟨[φ], [P, X]⟩) hPlen hPbr.get_all
+  have hx1 := pushSt hPbr.builder (.ax X) rfl (seqDepth_ax_var x)
+    (by dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize, maxSz, X, AC02Formula.size]; omega)
+  have hx2 := pushStruct hx1.builder hx1.idx [X] [X] [X] [P, X] hx1.get_eq
+    (fun _ ha => ha)
+    (fun _ ha => by rcases List.mem_singleton.mp ha with rfl; exact List.mem_cons_of_mem P List.mem_cons_self)
+    rfl (by have hP : P.hasNoXor = true := allNoXor_varMap _; simp [X, AC02Formula.hasNoXor, hP])
+    (seqDepth_le_of_all [X] [P, X] 2
+      (fun φ hφ => by rcases List.mem_singleton.mp hφ with rfl; exact Nat.zero_le 2)
+      (fun φ hφ => by
+        rcases List.mem_cons.mp hφ with rfl | h1'
+        · exact orList_var_depth_le2 _
+        · rcases List.mem_singleton.mp h1' with rfl; exact Nat.zero_le 2))
+    (by
+      dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, maxSz, X, AC02Formula.size, P]
+      rw [orList_var_sumSize]; omega)
+  have hzip : (hPbr.idxs ++ [hx2.idx]).zip ((ps ++ [x]).map AC02Formula.var) =
+      (hPbr.idxs.zip (ps.map AC02Formula.var)) ++ [(hx2.idx, X)] := by
+    rw [List.map_append, List.map_singleton]; exact List.zip_append (by rw [hPlen, List.length_map])
+  have hor := pushOrL hx2.builder (hPbr.idxs ++ [hx2.idx]) ((ps ++ [x]).map AC02Formula.var)
+    [] [P, X] (by rw [List.length_append, List.length_singleton, hPlen]; simp) rfl
+    (by have hP : P.hasNoXor = true := allNoXor_varMap _; simp [X, AC02Formula.hasNoXor, hP])
+    (fun q hq => by
+      rw [hzip, List.mem_append, List.mem_singleton] at hq
+      rcases hq with hq1 | rfl
+      · exact hx2.mono _ _ (hx1.mono _ _ (hPbr_vars q hq1))
+      · exact hx2.get_eq)
+    (seqDepth_le_of_all [Q] [P, X] 2
+      (fun φ hφ => by rcases List.mem_singleton.mp hφ with rfl; exact orList_var_depth_le2 _)
+      (fun φ hφ => by
+        rcases List.mem_cons.mp hφ with rfl | h1'
+        · exact orList_var_depth_le2 _
+        · rcases List.mem_singleton.mp h1' with rfl; exact Nat.zero_le 2))
+    (by
+      dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size, maxSz, X, P, Q]
+      rw [orList_var_sumSize ps, orList_var_sumSize_snoc ps x]; omega)
+  have hnegQ := pushNegR hor.builder hor.idx Q [] [P, X] hor.get_eq
+    (seqDepth_le_of_all [] [.neg Q, P, X] 2 (fun _ h => by cases h) (fun φ hφ => by
+      rcases List.mem_cons.mp hφ with rfl | h1'
+      · exact orList_var_depth_le2 _
+      · rcases List.mem_cons.mp h1' with rfl | h2'
+        · exact orList_var_depth_le2 _
+        · rcases List.mem_singleton.mp h2' with rfl; exact Nat.zero_le 2))
+    (by
+      dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size, maxSz, X, P, Q]
+      rw [orList_var_sumSize ps, orList_var_sumSize_snoc ps x]; omega)
+  have hw := pushStruct hnegQ.builder hnegQ.idx [] [.neg Q, P, X] [] [X, P, .neg Q]
+    hnegQ.get_eq (fun _ h => by cases h)
+    (fun u hu => by
+      rcases List.mem_cons.mp hu with rfl | h1'
+      · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
+      · rcases List.mem_cons.mp h1' with rfl | h2'
+        · exact List.mem_cons_of_mem _ List.mem_cons_self
+        · rcases List.mem_singleton.mp h2' with rfl; exact List.mem_cons_self)
+    rfl (hasNoXor_seq3_step x ps true true false)
+    (depth_seq3_step x ps true true false)
+    (size_seq3_step x ps true true false)
+  exact ⟨(hw.builder, hw.idx), hw.get_eq, by
+    rw [hw.len_eq, hnegQ.len_eq, hor.len_eq, hx2.len_eq, hx1.len_eq, hPbr.len_eq,
+      deriveStepParityCore_empty_len]; omega⟩
+
 private def deriveStepParityCore {m : Nat} (cnf : CNF m) (ps : List (Fin m)) (x : Fin m)
     (hpairs : ∀ a ∈ ps, [⟨a, false⟩, ⟨x, false⟩] ∈ cnf) :
     (s0 s1 s2 : Bool) → xor s0 (xor s1 s2) = false →
@@ -655,334 +897,14 @@ private def deriveStepParityCore {m : Nat} (cnf : CNF m) (ps : List (Fin m)) (x 
                    if s2 then .orList ((ps ++ [x]).map AC02Formula.var)
                      else .neg (.orList ((ps ++ [x]).map AC02Formula.var))]⟩ ∧
       p.1.steps.length ≤ 10 * ps.length + 10 }
+  | false, false, false, _ => deriveStepParityCore_fff cnf ps x hpairs
+  | false, true, true, _ => deriveStepParityCore_ftt cnf ps x
+  | true, false, true, _ => deriveStepParityCore_tft cnf ps x
+  | true, true, false, _ => deriveStepParityCore_ttf cnf ps x
   | false, false, true, hpar => False.elim (by cases hpar)
   | false, true, false, hpar => False.elim (by cases hpar)
   | true, false, false, hpar => False.elim (by cases hpar)
   | true, true, true, hpar => False.elim (by cases hpar)
-  | false, false, false, _ =>
-    let X := AC02Formula.var x
-    let P := AC02Formula.orList (ps.map AC02Formula.var)
-    let Q := AC02Formula.orList ((ps ++ [x]).map AC02Formula.var)
-    let maxSz := 12 * ps.length + 40
-    let b0 := AC0FregeBuilder.empty cnf 2 maxSz
-    have hnxP : P.hasNoXor = true := by
-      change AC02Formula.hasNoXor.allNoXor _ = true
-      exact allNoXor_varMap _
-    have hnxQ : Q.hasNoXor = true := by
-      change AC02Formula.hasNoXor.allNoXor _ = true
-      exact allNoXor_varMap _
-    have hdP : P.depth ≤ 1 := by
-      change 1 + AC02Formula.depth.maxDepth _ ≤ 1
-      rw [maxDepth_varMap]
-    have hdQ : Q.depth ≤ 1 := by
-      change 1 + AC02Formula.depth.maxDepth _ ≤ 1
-      rw [maxDepth_varMap]
-    have hsumP : AC02Formula.size.sumSize (ps.map AC02Formula.var) = ps.length := sumSize_varMap ps
-    have hsumQ : AC02Formula.size.sumSize ((ps ++ [x]).map AC02Formula.var) = ps.length + 1 := by
-      rw [sumSize_varMap, List.length_append, List.length_singleton]
-    let hneg := derivePrefixNegOr b0 ps x hpairs (by omega)
-    let hw := pushStruct hneg.builder hneg.idx [] [.neg X, .neg P] [] [.neg X, .neg P, .neg Q]
-      hneg.get_eq (fun _ h => by cases h)
-      (fun u hu => by
-        rcases List.mem_cons.mp hu with rfl | h1'
-        · exact List.mem_cons_self
-        · rcases List.mem_singleton.mp h1' with rfl
-          exact List.mem_cons_of_mem _ List.mem_cons_self)
-      rfl (by simp [X, AC02Formula.hasNoXor, hnxP, hnxQ])
-      (seqDepth_le_of_all [] [.neg X, .neg P, .neg Q] 2 (fun _ h => by cases h) (fun φ hφ => by
-        rcases List.mem_cons.mp hφ with rfl | h1'
-        · exact Nat.zero_le 2
-        · rcases List.mem_cons.mp h1' with rfl | h2'
-          · exact Nat.le_trans hdP (Nat.le_succ 1)
-          · rcases List.mem_singleton.mp h2' with rfl
-            exact Nat.le_trans hdQ (Nat.le_succ 1)))
-      (by
-        dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size, maxSz, X, P, Q]
-        rw [hsumP, hsumQ]
-        omega)
-    ⟨(hw.builder, hw.idx), hw.get_eq, by
-      rw [hw.len_eq, hneg.len_eq]
-      dsimp only [b0, AC0FregeBuilder.empty]
-      rw [List.length_nil]
-      omega⟩
-  | false, true, true, _ =>
-    let X := AC02Formula.var x
-    let P := AC02Formula.orList (ps.map AC02Formula.var)
-    let Q := AC02Formula.orList ((ps ++ [x]).map AC02Formula.var)
-    let maxSz := 12 * ps.length + 40
-    let b0 := AC0FregeBuilder.empty cnf 2 maxSz
-    have hnxP : P.hasNoXor = true := by
-      change AC02Formula.hasNoXor.allNoXor _ = true
-      exact allNoXor_varMap _
-    have hnxQ : Q.hasNoXor = true := by
-      change AC02Formula.hasNoXor.allNoXor _ = true
-      exact allNoXor_varMap _
-    have hdP : P.depth ≤ 1 := by
-      change 1 + AC02Formula.depth.maxDepth _ ≤ 1
-      rw [maxDepth_varMap]
-    have hdQ : Q.depth ≤ 1 := by
-      change 1 + AC02Formula.depth.maxDepth _ ≤ 1
-      rw [maxDepth_varMap]
-    have hsumP : AC02Formula.size.sumSize (ps.map AC02Formula.var) = ps.length := sumSize_varMap ps
-    have hsumQ : AC02Formula.size.sumSize ((ps ++ [x]).map AC02Formula.var) = ps.length + 1 := by
-      rw [sumSize_varMap, List.length_append, List.length_singleton]
-    let hx1 := pushSt b0 (.ax X) rfl
-      (seqDepth_le_of_all [X] [X] 2
-        (fun φ hφ => by rcases List.mem_singleton.mp hφ with rfl; exact Nat.zero_le 2)
-        (fun φ hφ => by rcases List.mem_singleton.mp hφ with rfl; exact Nat.zero_le 2))
-      (by
-        dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize, maxSz, X,
-          AC02Formula.size]
-        omega)
-    have hgetx : ((ps ++ [x]).map AC02Formula.var).getD ps.length (.const false) = X := by
-      dsimp only [List.getD]
-      rw [List.getElem?_map, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self,
-        List.getElem?_cons_zero]
-      rfl
-    let hx2 := pushOrR hx1.builder hx1.idx ps.length ((ps ++ [x]).map AC02Formula.var) [X] []
-      (by rw [List.length_map, List.length_append, List.length_singleton]; omega)
-      (all_hasNoXor_of_varMap _) (by rw [hgetx]; exact hx1.get_eq)
-      (seqDepth_le_of_all [X] [Q] 2
-        (fun φ hφ => by rcases List.mem_singleton.mp hφ with rfl; exact Nat.zero_le 2)
-        (fun φ hφ => by
-          rcases List.mem_singleton.mp hφ with rfl
-          exact Nat.le_trans hdQ (Nat.le_succ 1)))
-      (by
-        dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, maxSz, X, AC02Formula.size, Q]
-        rw [hsumQ]
-        omega)
-    let hx3 := pushNegR hx2.builder hx2.idx X [] [Q] hx2.get_eq
-      (seqDepth_le_of_all [] [.neg X, Q] 2 (fun _ h => by cases h) (fun φ hφ => by
-        rcases List.mem_cons.mp hφ with rfl | h1'
-        · exact Nat.zero_le 2
-        · rcases List.mem_singleton.mp h1' with rfl
-          exact Nat.le_trans hdQ (Nat.le_succ 1)))
-      (by
-        dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size, maxSz, X, Q]
-        rw [hsumQ]
-        omega)
-    let hw := pushStruct hx3.builder hx3.idx [] [.neg X, Q] [] [.neg X, P, Q] hx3.get_eq
-      (fun _ h => by cases h)
-      (fun u hu => by
-        rcases List.mem_cons.mp hu with rfl | h1'
-        · exact List.mem_cons_self
-        · rcases List.mem_singleton.mp h1' with rfl
-          exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
-      rfl (by simp [X, AC02Formula.hasNoXor, hnxP, hnxQ])
-      (seqDepth_le_of_all [] [.neg X, P, Q] 2 (fun _ h => by cases h) (fun φ hφ => by
-        rcases List.mem_cons.mp hφ with rfl | h1'
-        · exact Nat.zero_le 2
-        · rcases List.mem_cons.mp h1' with rfl | h2'
-          · exact Nat.le_trans hdP (Nat.le_succ 1)
-          · rcases List.mem_singleton.mp h2' with rfl
-            exact Nat.le_trans hdQ (Nat.le_succ 1)))
-      (by
-        dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size, maxSz, X, P, Q]
-        rw [hsumP, hsumQ]
-        omega)
-    ⟨(hw.builder, hw.idx), hw.get_eq, by
-      rw [hw.len_eq, hx3.len_eq, hx2.len_eq, hx1.len_eq]
-      dsimp only [b0, AC0FregeBuilder.empty]
-      rw [List.length_nil]
-      omega⟩
-  | true, false, true, _ =>
-    let X := AC02Formula.var x
-    let P := AC02Formula.orList (ps.map AC02Formula.var)
-    let Q := AC02Formula.orList ((ps ++ [x]).map AC02Formula.var)
-    let maxSz := 12 * ps.length + 40
-    let b0 := AC0FregeBuilder.empty cnf 2 maxSz
-    have hnxP : P.hasNoXor = true := by
-      change AC02Formula.hasNoXor.allNoXor _ = true
-      exact allNoXor_varMap _
-    have hnxQ : Q.hasNoXor = true := by
-      change AC02Formula.hasNoXor.allNoXor _ = true
-      exact allNoXor_varMap _
-    have hdP : P.depth ≤ 1 := by
-      change 1 + AC02Formula.depth.maxDepth _ ≤ 1
-      rw [maxDepth_varMap]
-    have hdQ : Q.depth ≤ 1 := by
-      change 1 + AC02Formula.depth.maxDepth _ ≤ 1
-      rw [maxDepth_varMap]
-    have hsumP : AC02Formula.size.sumSize (ps.map AC02Formula.var) = ps.length := sumSize_varMap ps
-    have hsumQ : AC02Formula.size.sumSize ((ps ++ [x]).map AC02Formula.var) = ps.length + 1 := by
-      rw [sumSize_varMap, List.length_append, List.length_singleton]
-    let hbr := derivePrefixOrRSub b0 (ps ++ [x]) [] rfl (fun _ h => by cases h)
-      (by
-        dsimp only [AC02Formula.size.sumSize, maxSz]
-        rw [List.length_append, List.length_singleton]
-        omega)
-      0 ps (fun t ht => by rw [Nat.zero_add]; exact varMap_getD_prefix ps [x] t ht)
-      (by rw [List.length_append, List.length_singleton]; omega)
-    have hbr_len : hbr.idxs.length = ps.length := by simpa using hbr.len_idxs
-    have hbr_vars : ∀ q ∈ hbr.idxs.zip (ps.map AC02Formula.var),
-        ac0FregeGet (ac0FregeRun [] hbr.builder.steps) q.1 = some ⟨[q.2], [Q]⟩ :=
-      zip_br_map_eq hbr.idxs ps (ac0FregeRun [] hbr.builder.steps)
-        (fun φ => ⟨[φ], [Q]⟩) hbr_len hbr.get_all
-    let h1 := pushOrL hbr.builder hbr.idxs (ps.map AC02Formula.var) [] [Q]
-      (by rw [hbr_len, List.length_map]) rfl (by simp [hnxQ]) hbr_vars
-      (seqDepth_le_of_all [P] [Q] 2
-        (fun φ hφ => by
-          rcases List.mem_singleton.mp hφ with rfl
-          exact Nat.le_trans hdP (Nat.le_succ 1))
-        (fun φ hφ => by
-          rcases List.mem_singleton.mp hφ with rfl
-          exact Nat.le_trans hdQ (Nat.le_succ 1)))
-      (by
-        dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size, maxSz, P, Q]
-        rw [hsumP, hsumQ]
-        omega)
-    let h2 := pushNegR h1.builder h1.idx P [] [Q] h1.get_eq
-      (seqDepth_le_of_all [] [.neg P, Q] 2 (fun _ h => by cases h) (fun φ hφ => by
-        rcases List.mem_cons.mp hφ with rfl | h1'
-        · exact Nat.le_trans hdP (Nat.le_succ 1)
-        · rcases List.mem_singleton.mp h1' with rfl
-          exact Nat.le_trans hdQ (Nat.le_succ 1)))
-      (by
-        dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size, maxSz, P, Q]
-        rw [hsumP, hsumQ]
-        omega)
-    let hw := pushStruct h2.builder h2.idx [] [.neg P, Q] [] [X, .neg P, Q] h2.get_eq
-      (fun _ h => by cases h) (fun u hu => List.mem_cons_of_mem X hu)
-      rfl (by simp [X, AC02Formula.hasNoXor, hnxP, hnxQ])
-      (seqDepth_le_of_all [] [X, .neg P, Q] 2 (fun _ h => by cases h) (fun φ hφ => by
-        rcases List.mem_cons.mp hφ with rfl | h1'
-        · exact Nat.zero_le 2
-        · rcases List.mem_cons.mp h1' with rfl | h2'
-          · exact Nat.le_trans hdP (Nat.le_succ 1)
-          · rcases List.mem_singleton.mp h2' with rfl
-            exact Nat.le_trans hdQ (Nat.le_succ 1)))
-      (by
-        dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size, maxSz, X, P, Q]
-        rw [hsumP, hsumQ]
-        omega)
-    ⟨(hw.builder, hw.idx), hw.get_eq, by
-      rw [hw.len_eq, h2.len_eq, h1.len_eq, hbr.len_eq]
-      dsimp only [b0, AC0FregeBuilder.empty]
-      rw [List.length_nil]
-      omega⟩
-  | true, true, false, _ =>
-    let X := AC02Formula.var x
-    let P := AC02Formula.orList (ps.map AC02Formula.var)
-    let Q := AC02Formula.orList ((ps ++ [x]).map AC02Formula.var)
-    let maxSz := 12 * ps.length + 40
-    let b0 := AC0FregeBuilder.empty cnf 2 maxSz
-    have hnxP : P.hasNoXor = true := by
-      change AC02Formula.hasNoXor.allNoXor _ = true
-      exact allNoXor_varMap _
-    have hnxQ : Q.hasNoXor = true := by
-      change AC02Formula.hasNoXor.allNoXor _ = true
-      exact allNoXor_varMap _
-    have hdP : P.depth ≤ 1 := by
-      change 1 + AC02Formula.depth.maxDepth _ ≤ 1
-      rw [maxDepth_varMap]
-    have hdQ : Q.depth ≤ 1 := by
-      change 1 + AC02Formula.depth.maxDepth _ ≤ 1
-      rw [maxDepth_varMap]
-    have hsumP : AC02Formula.size.sumSize (ps.map AC02Formula.var) = ps.length := sumSize_varMap ps
-    have hsumQ : AC02Formula.size.sumSize ((ps ++ [x]).map AC02Formula.var) = ps.length + 1 := by
-      rw [sumSize_varMap, List.length_append, List.length_singleton]
-    let hPbr := derivePrefixOrRSub b0 ps [X] (by simp [X, AC02Formula.hasNoXor])
-      (fun φ hφ => by rcases List.mem_singleton.mp hφ with rfl; exact Nat.zero_le 2)
-      (by
-        dsimp only [AC02Formula.size.sumSize, maxSz, X, AC02Formula.size]
-        omega)
-      0 ps
-      (fun t ht => by
-        rw [Nat.zero_add]
-        dsimp only [List.getD]
-        rw [List.getElem?_map, List.getElem?_eq_getElem ht]
-        rfl)
-      (by omega)
-    have hPlen : hPbr.idxs.length = ps.length := by simpa using hPbr.len_idxs
-    have hPbr_vars : ∀ q ∈ hPbr.idxs.zip (ps.map AC02Formula.var),
-        ac0FregeGet (ac0FregeRun [] hPbr.builder.steps) q.1 = some ⟨[q.2], [P, X]⟩ :=
-      zip_br_map_eq hPbr.idxs ps (ac0FregeRun [] hPbr.builder.steps)
-        (fun φ => ⟨[φ], [P, X]⟩) hPlen hPbr.get_all
-    let hx1 := pushSt hPbr.builder (.ax X) rfl
-      (seqDepth_le_of_all [X] [X] 2
-        (fun φ hφ => by rcases List.mem_singleton.mp hφ with rfl; exact Nat.zero_le 2)
-        (fun φ hφ => by rcases List.mem_singleton.mp hφ with rfl; exact Nat.zero_le 2))
-      (by
-        dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize, maxSz, X,
-          AC02Formula.size]
-        omega)
-    let hx2 := pushStruct hx1.builder hx1.idx [X] [X] [X] [P, X] hx1.get_eq
-      (fun a ha => ha)
-      (fun a ha => by
-        rcases List.mem_singleton.mp ha with rfl
-        exact List.mem_cons_of_mem P List.mem_cons_self)
-      rfl (by simp [X, AC02Formula.hasNoXor, hnxP])
-      (seqDepth_le_of_all [X] [P, X] 2
-        (fun φ hφ => by rcases List.mem_singleton.mp hφ with rfl; exact Nat.zero_le 2)
-        (fun φ hφ => by
-          rcases List.mem_cons.mp hφ with rfl | h1'
-          · exact Nat.le_trans hdP (Nat.le_succ 1)
-          · rcases List.mem_singleton.mp h1' with rfl; exact Nat.zero_le 2))
-      (by
-        dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, maxSz, X, AC02Formula.size, P]
-        rw [hsumP]
-        omega)
-    have hzip : (hPbr.idxs ++ [hx2.idx]).zip ((ps ++ [x]).map AC02Formula.var) =
-        (hPbr.idxs.zip (ps.map AC02Formula.var)) ++ [(hx2.idx, X)] := by
-      rw [List.map_append, List.map_singleton]
-      exact List.zip_append (by rw [hPlen, List.length_map])
-    let hor := pushOrL hx2.builder (hPbr.idxs ++ [hx2.idx]) ((ps ++ [x]).map AC02Formula.var)
-      [] [P, X]
-      (by rw [List.length_append, List.length_singleton, hPlen]; simp)
-      rfl (by simp [X, AC02Formula.hasNoXor, hnxP])
-      (fun q hq => by
-        rw [hzip, List.mem_append, List.mem_singleton] at hq
-        rcases hq with hq1 | rfl
-        · exact hx2.mono _ _ (hx1.mono _ _ (hPbr_vars q hq1))
-        · exact hx2.get_eq)
-      (seqDepth_le_of_all [Q] [P, X] 2
-        (fun φ hφ => by
-          rcases List.mem_singleton.mp hφ with rfl
-          exact Nat.le_trans hdQ (Nat.le_succ 1))
-        (fun φ hφ => by
-          rcases List.mem_cons.mp hφ with rfl | h1'
-          · exact Nat.le_trans hdP (Nat.le_succ 1)
-          · rcases List.mem_singleton.mp h1' with rfl; exact Nat.zero_le 2))
-      (by
-        dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, maxSz, X, AC02Formula.size, P, Q]
-        rw [hsumP, hsumQ]
-        omega)
-    let hnegQ := pushNegR hor.builder hor.idx Q [] [P, X] hor.get_eq
-      (seqDepth_le_of_all [] [.neg Q, P, X] 2 (fun _ h => by cases h) (fun φ hφ => by
-        rcases List.mem_cons.mp hφ with rfl | h1'
-        · exact Nat.le_trans hdQ (Nat.le_succ 1)
-        · rcases List.mem_cons.mp h1' with rfl | h2'
-          · exact Nat.le_trans hdP (Nat.le_succ 1)
-          · rcases List.mem_singleton.mp h2' with rfl; exact Nat.zero_le 2))
-      (by
-        dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size, maxSz, X, P, Q]
-        rw [hsumP, hsumQ]
-        omega)
-    let hw := pushStruct hnegQ.builder hnegQ.idx [] [.neg Q, P, X] [] [X, P, .neg Q]
-      hnegQ.get_eq (fun _ h => by cases h)
-      (fun u hu => by
-        rcases List.mem_cons.mp hu with rfl | h1'
-        · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
-        · rcases List.mem_cons.mp h1' with rfl | h2'
-          · exact List.mem_cons_of_mem _ List.mem_cons_self
-          · rcases List.mem_singleton.mp h2' with rfl; exact List.mem_cons_self)
-      rfl (by simp [X, AC02Formula.hasNoXor, hnxP, hnxQ])
-      (seqDepth_le_of_all [] [X, P, .neg Q] 2 (fun _ h => by cases h) (fun φ hφ => by
-        rcases List.mem_cons.mp hφ with rfl | h1'
-        · exact Nat.zero_le 2
-        · rcases List.mem_cons.mp h1' with rfl | h2'
-          · exact Nat.le_trans hdP (Nat.le_succ 1)
-          · rcases List.mem_singleton.mp h2' with rfl
-            exact Nat.le_trans hdQ (Nat.le_succ 1)))
-      (by
-        dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size, maxSz, X, P, Q]
-        rw [hsumP, hsumQ]
-        omega)
-    ⟨(hw.builder, hw.idx), hw.get_eq, by
-      rw [hw.len_eq, hnegQ.len_eq, hor.len_eq, hx2.len_eq, hx1.len_eq, hPbr.len_eq]
-      dsimp only [b0, AC0FregeBuilder.empty]
-      rw [List.length_nil]
-      omega⟩
 
 private def deriveStepParityClause {m : Nat} (cnf : CNF m) (ps : List (Fin m)) (x : Fin m)
     (hpairs : ∀ a ∈ ps, [⟨a, false⟩, ⟨x, false⟩] ∈ cnf)
@@ -1101,7 +1023,7 @@ private def deriveEndParityCore {m : Nat} (cnf : CNF m) (ps : List (Fin m)) (x :
   | true, false, hpar => False.elim (by cases hpar)
   | false, false, _ =>
     let b0 := AC0FregeBuilder.empty cnf 2 (12 * ps.length + 40)
-    let hneg := derivePrefixNegOr b0 ps x hpairs (by omega)
+    have hneg := derivePrefixNegOr b0 ps x hpairs (by omega)
     ⟨(hneg.builder, hneg.idx), hneg.get_eq, by
       rw [hneg.len_eq]
       dsimp only [b0, AC0FregeBuilder.empty]
@@ -1109,7 +1031,7 @@ private def deriveEndParityCore {m : Nat} (cnf : CNF m) (ps : List (Fin m)) (x :
       omega⟩
   | true, true, _ =>
     let b0 := AC0FregeBuilder.empty cnf 2 (12 * ps.length + 40)
-    let htot' := deriveTotalitySplit b0 ps x htot (by omega)
+    have htot' := deriveTotalitySplit b0 ps x htot (by omega)
     ⟨(htot'.builder, htot'.idx), htot'.get_eq, by
       rw [htot'.len_eq]
       dsimp only [b0, AC0FregeBuilder.empty]
@@ -1294,6 +1216,31 @@ private def castSubstDeriv {n B : Nat} {f₁ f₂ : AC02Formula ((n + 1) * n)} (
   subst hf
   exact res
 
+private theorem subst_parity2_eq {n : Nat} {e0 e1 : Fin (bsNumE n)}
+    {f0 f1 : AC02Formula ((n + 1) * n)}
+    (hs0 : benSassonSubst n e0 = f0) (hs1 : benSassonSubst n e1 = f1)
+    (b0 b1 : Bool) {c : Clause (bsNumE n)} (hc : c = [⟨e0, b0⟩, ⟨e1, b1⟩]) :
+    AC02Formula.orList [if b0 then f0 else .neg f0, if b1 then f1 else .neg f1] =
+      substAC02 (benSassonSubst n) (clauseToAC02 c) := by
+  subst hc; rw [substAC02_clauseToAC02]
+  cases b0 <;> cases b1 <;>
+    simp only [List.map_cons, List.map_nil, substLit, Bool.false_eq_true, ↓reduceIte, hs0, hs1]
+
+private theorem subst_parity3_eq {n : Nat} {e0 e1 e2 : Fin (bsNumE n)}
+    {ps : List (Fin ((n + 1) * n))} {x : Fin ((n + 1) * n)}
+    (hs0 : benSassonSubst n e0 = .var x)
+    (hs1 : benSassonSubst n e1 = .orList (ps.map AC02Formula.var))
+    (hs2 : benSassonSubst n e2 = .orList ((ps ++ [x]).map AC02Formula.var))
+    (b0 b1 b2 : Bool) {c : Clause (bsNumE n)} (hc : c = [⟨e0, b0⟩, ⟨e1, b1⟩, ⟨e2, b2⟩]) :
+    AC02Formula.orList
+      [if b0 then .var x else .neg (.var x),
+       if b1 then .orList (ps.map AC02Formula.var) else .neg (.orList (ps.map AC02Formula.var)),
+       if b2 then .orList ((ps ++ [x]).map AC02Formula.var) else .neg (.orList ((ps ++ [x]).map AC02Formula.var))] =
+      substAC02 (benSassonSubst n) (clauseToAC02 c) := by
+  subst hc; rw [substAC02_clauseToAC02]
+  cases b0 <;> cases b1 <;> cases b2 <;>
+    simp only [List.map_cons, List.map_nil, substLit, Bool.false_eq_true, ↓reduceIte, hs0, hs1, hs2]
+
 private def deriveBaseSubstClause {n B : Nat} (e0 e1 : Fin (bsNumE n)) (x : Fin ((n + 1) * n))
     (hs0 : benSassonSubst n e0 = .var x)
     (hs1 : benSassonSubst n e1 = .orList [.var x])
@@ -1304,25 +1251,15 @@ private def deriveBaseSubstClause {n B : Nat} (e0 e1 : Fin (bsNumE n)) (x : Fin 
         ⟨[], [substAC02 (benSassonSubst n) (clauseToAC02 c)]⟩ //
       πc.symbolSize ≤ B } :=
   if h0 : c = [⟨e0, false⟩, ⟨e1, true⟩] then
-    let res := deriveBaseParityClause (fOntoPhpCNF n) x false true rfl
-    have heq : .orList [.neg (.var x), .orList [.var x]] =
-        substAC02 (benSassonSubst n) (clauseToAC02 c) := by
-      rw [h0, substAC02_clauseToAC02]
-      simp only [List.map_cons, List.map_nil, substLit, Bool.false_eq_true, ↓reduceIte, hs0, hs1]
-    castSubstDeriv heq ⟨res.1, Nat.le_trans res.2 hB450⟩
+    have res := deriveBaseParityClause (fOntoPhpCNF n) x false true rfl
+    castSubstDeriv (subst_parity2_eq hs0 hs1 false true h0) ⟨res.1, Nat.le_trans res.2 hB450⟩
   else if h1 : c = [⟨e0, true⟩, ⟨e1, false⟩] then
-    let res := deriveBaseParityClause (fOntoPhpCNF n) x true false rfl
-    have heq : .orList [.var x, .neg (.orList [.var x])] =
-        substAC02 (benSassonSubst n) (clauseToAC02 c) := by
-      rw [h1, substAC02_clauseToAC02]
-      simp only [List.map_cons, List.map_nil, substLit, Bool.false_eq_true, ↓reduceIte, hs0, hs1]
-    castSubstDeriv heq ⟨res.1, Nat.le_trans res.2 hB450⟩
+    have res := deriveBaseParityClause (fOntoPhpCNF n) x true false rfl
+    castSubstDeriv (subst_parity2_eq hs0 hs1 true false h1) ⟨res.1, Nat.le_trans res.2 hB450⟩
   else
     False.elim (by
       have hm := (mem_parity2_false e0 e1 c).mp hc
-      rcases hm with rfl | rfl
-      · exact h0 rfl
-      · exact h1 rfl)
+      rcases hm with rfl | rfl <;> contradiction)
 
 private def deriveStepSubstClause {n B : Nat} (e0 e1 e2 : Fin (bsNumE n))
     (ps : List (Fin ((n + 1) * n))) (x : Fin ((n + 1) * n))
@@ -1336,46 +1273,17 @@ private def deriveStepSubstClause {n B : Nat} (e0 e1 e2 : Fin (bsNumE n))
     { πc : AC0FregeDerivation (fOntoPhpCNF n) 2
         ⟨[], [substAC02 (benSassonSubst n) (clauseToAC02 c)]⟩ //
       πc.symbolSize ≤ B } :=
-  if h0 : c = [⟨e0, false⟩, ⟨e1, false⟩, ⟨e2, false⟩] then
-    let res := deriveStepParityClause (fOntoPhpCNF n) ps x hpairs false false false rfl
-    have heq : .orList [.neg (.var x), .neg (.orList (ps.map AC02Formula.var)),
-          .neg (.orList ((ps ++ [x]).map AC02Formula.var))] =
-        substAC02 (benSassonSubst n) (clauseToAC02 c) := by
-      rw [h0, substAC02_clauseToAC02]
-      simp only [List.map_cons, List.map_nil, substLit, Bool.false_eq_true, ↓reduceIte, hs0, hs1, hs2]
-    castSubstDeriv heq ⟨res.1, Nat.le_trans res.2 hBps⟩
-  else if h1 : c = [⟨e0, false⟩, ⟨e1, true⟩, ⟨e2, true⟩] then
-    let res := deriveStepParityClause (fOntoPhpCNF n) ps x hpairs false true true rfl
-    have heq : .orList [.neg (.var x), .orList (ps.map AC02Formula.var),
-          .orList ((ps ++ [x]).map AC02Formula.var)] =
-        substAC02 (benSassonSubst n) (clauseToAC02 c) := by
-      rw [h1, substAC02_clauseToAC02]
-      simp only [List.map_cons, List.map_nil, substLit, Bool.false_eq_true, ↓reduceIte, hs0, hs1, hs2]
-    castSubstDeriv heq ⟨res.1, Nat.le_trans res.2 hBps⟩
-  else if h2 : c = [⟨e0, true⟩, ⟨e1, false⟩, ⟨e2, true⟩] then
-    let res := deriveStepParityClause (fOntoPhpCNF n) ps x hpairs true false true rfl
-    have heq : .orList [.var x, .neg (.orList (ps.map AC02Formula.var)),
-          .orList ((ps ++ [x]).map AC02Formula.var)] =
-        substAC02 (benSassonSubst n) (clauseToAC02 c) := by
-      rw [h2, substAC02_clauseToAC02]
-      simp only [List.map_cons, List.map_nil, substLit, Bool.false_eq_true, ↓reduceIte, hs0, hs1, hs2]
-    castSubstDeriv heq ⟨res.1, Nat.le_trans res.2 hBps⟩
-  else if h3 : c = [⟨e0, true⟩, ⟨e1, true⟩, ⟨e2, false⟩] then
-    let res := deriveStepParityClause (fOntoPhpCNF n) ps x hpairs true true false rfl
-    have heq : .orList [.var x, .orList (ps.map AC02Formula.var),
-          .neg (.orList ((ps ++ [x]).map AC02Formula.var))] =
-        substAC02 (benSassonSubst n) (clauseToAC02 c) := by
-      rw [h3, substAC02_clauseToAC02]
-      simp only [List.map_cons, List.map_nil, substLit, Bool.false_eq_true, ↓reduceIte, hs0, hs1, hs2]
-    castSubstDeriv heq ⟨res.1, Nat.le_trans res.2 hBps⟩
+  let mk (b0 b1 b2 : Bool) (hpar : xor b0 (xor b1 b2) = false) (heq : c = [⟨e0, b0⟩, ⟨e1, b1⟩, ⟨e2, b2⟩]) :=
+    have res := deriveStepParityClause (fOntoPhpCNF n) ps x hpairs b0 b1 b2 hpar
+    castSubstDeriv (subst_parity3_eq hs0 hs1 hs2 b0 b1 b2 heq) ⟨res.1, Nat.le_trans res.2 hBps⟩
+  if h0 : c = [⟨e0, false⟩, ⟨e1, false⟩, ⟨e2, false⟩] then mk false false false rfl h0
+  else if h1 : c = [⟨e0, false⟩, ⟨e1, true⟩, ⟨e2, true⟩] then mk false true true rfl h1
+  else if h2 : c = [⟨e0, true⟩, ⟨e1, false⟩, ⟨e2, true⟩] then mk true false true rfl h2
+  else if h3 : c = [⟨e0, true⟩, ⟨e1, true⟩, ⟨e2, false⟩] then mk true true false rfl h3
   else
     False.elim (by
       have hm := (mem_parity3_false e0 e1 e2 c).mp hc
-      rcases hm with rfl | rfl | rfl | rfl
-      · exact h0 rfl
-      · exact h1 rfl
-      · exact h2 rfl
-      · exact h3 rfl)
+      rcases hm with rfl | rfl | rfl | rfl <;> contradiction)
 
 private def deriveEndSubstClause {n B : Nat} (e0 e1 : Fin (bsNumE n))
     (ps : List (Fin ((n + 1) * n))) (x : Fin ((n + 1) * n))
@@ -1390,25 +1298,15 @@ private def deriveEndSubstClause {n B : Nat} (e0 e1 : Fin (bsNumE n))
         ⟨[], [substAC02 (benSassonSubst n) (clauseToAC02 c)]⟩ //
       πc.symbolSize ≤ B } :=
   if h0 : c = [⟨e0, false⟩, ⟨e1, false⟩] then
-    let res := deriveEndParityClause (fOntoPhpCNF n) ps x hpairs htot false false rfl
-    have heq : .orList [.neg (.var x), .neg (.orList (ps.map AC02Formula.var))] =
-        substAC02 (benSassonSubst n) (clauseToAC02 c) := by
-      rw [h0, substAC02_clauseToAC02]
-      simp only [List.map_cons, List.map_nil, substLit, Bool.false_eq_true, ↓reduceIte, hs0, hs1]
-    castSubstDeriv heq ⟨res.1, Nat.le_trans res.2 hBps⟩
+    have res := deriveEndParityClause (fOntoPhpCNF n) ps x hpairs htot false false rfl
+    castSubstDeriv (subst_parity2_eq hs0 hs1 false false h0) ⟨res.1, Nat.le_trans res.2 hBps⟩
   else if h1 : c = [⟨e0, true⟩, ⟨e1, true⟩] then
-    let res := deriveEndParityClause (fOntoPhpCNF n) ps x hpairs htot true true rfl
-    have heq : .orList [.var x, .orList (ps.map AC02Formula.var)] =
-        substAC02 (benSassonSubst n) (clauseToAC02 c) := by
-      rw [h1, substAC02_clauseToAC02]
-      simp only [List.map_cons, List.map_nil, substLit, ↓reduceIte, hs0, hs1]
-    castSubstDeriv heq ⟨res.1, Nat.le_trans res.2 hBps⟩
+    have res := deriveEndParityClause (fOntoPhpCNF n) ps x hpairs htot true true rfl
+    castSubstDeriv (subst_parity2_eq hs0 hs1 true true h1) ⟨res.1, Nat.le_trans res.2 hBps⟩
   else
     False.elim (by
       have hm := (mem_parity2_true e0 e1 c).mp hc
-      rcases hm with rfl | rfl
-      · exact h0 rfl
-      · exact h1 rfl)
+      rcases hm with rfl | rfl <;> contradiction)
 
 private def litEqB {m : Nat} (a b : Lit m) : Bool :=
   a.var == b.var && a.sign == b.sign
@@ -1730,9 +1628,7 @@ theorem ac0Frege_tseitin_exponential_lower_bound (d : Nat) :
   intro E₀ E N₀ n hn π
   have hE₀pos : 1 ≤ E₀ := Nat.pow_pos (by omega)
   have hE₀25 : 25 ≤ E₀ := by
-    dsimp only [E₀]
-    calc 25 = 5 ^ 2 := rfl
-      _ ≤ 5 ^ (d + 4) := Nat.pow_le_pow_right (by omega) (by omega)
+    dsimp only [E₀]; exact le_trans (by decide : 25 ≤ 5 ^ 2) (Nat.pow_le_pow_right (by omega) (by omega))
   have hEpos : 1 ≤ E := Nat.pow_pos (by omega)
   have hEeq : E = 5 * E₀ := by
     dsimp only [E, E₀]; rw [Nat.mul_comm, ← Nat.pow_succ]
@@ -1742,10 +1638,8 @@ theorem ac0Frege_tseitin_exponential_lower_bound (d : Nat) :
     omega
   have hm2_pow : (natRoot E n) ^ E ≤ n := natRoot_pow_le E n hEpos
   have hn2 : 2 ≤ n := by
-    have h4 : 4 ≤ (natRoot E n) ^ E := by
-      calc 4 ≤ natRoot E n := hm2_4
-        _ = (natRoot E n) ^ 1 := (Nat.pow_one _).symm
-        _ ≤ (natRoot E n) ^ E := Nat.pow_le_pow_right (by omega) hEpos
+    have h4 : 4 ≤ (natRoot E n) ^ E :=
+      hm2_4.trans ((Nat.pow_one _).symm.le.trans (Nat.pow_le_pow_right (by omega) hEpos))
     omega
   let B := (15 * (n + 1) + 30) * (12 * (n + 1) + 40) + 1
   have hBpos : 1 ≤ B := by dsimp only [B]; omega
@@ -1767,9 +1661,7 @@ theorem ac0Frege_tseitin_exponential_lower_bound (d : Nat) :
     rw [← Nat.pow_mul, ← hEeq]
     exact hm2_pow
   have hm1_ge_m2 : 2 * m₂ ≤ m₁ := by
-    have h2 : 2 ≤ m₂ ^ 4 := by
-      calc 2 ≤ 4 ^ 4 := by decide
-        _ ≤ m₂ ^ 4 := Nat.pow_le_pow_left hm2_4 4
+    have h2 : 2 ≤ m₂ ^ 4 := le_trans (by decide) (Nat.pow_le_pow_left hm2_4 4)
     have hm2_5 : m₂ ^ 5 = m₂ ^ 4 * m₂ := by rw [Nat.pow_succ]
     have hmul : 2 * m₂ ≤ m₂ ^ 4 * m₂ := Nat.mul_le_mul_right m₂ h2
     omega
@@ -1827,16 +1719,13 @@ theorem ac0Frege_tseitin_exponential_lower_bound (d : Nat) :
         exact Nat.mul_le_mul_right (2 * u) (Nat.mul_le_mul_left 8 hE2)
       have hmul2 : 8 * (u / 2) * (2 * u) ≤ 8 * u ^ 2 := by
         have h2u : 2 * (u / 2) ≤ u := by omega
-        calc 8 * (u / 2) * (2 * u) = 8 * (2 * (u / 2)) * u := by ring
-          _ ≤ 8 * u * u := Nat.mul_le_mul_right u (Nat.mul_le_mul_left 8 h2u)
-          _ = 8 * u ^ 2 := by ring
+        exact (by ring : 8 * (u / 2) * (2 * u) = 8 * (2 * (u / 2)) * u).le.trans
+          ((Nat.mul_le_mul_right u (Nat.mul_le_mul_left 8 h2u)).trans_eq (by ring))
       omega
     exact Nat.le_trans h1 (eight_sq_le_two_pow u hu10)
   have h1024_le : 1024 * (n + 2) ^ 2 ≤ 2 ^ (m₁ / 2) := by
-    have hpow_le : (m₁ + 2) ^ (2 * E₀) ≤ 2 ^ (2 * E₀ * u) := by
-      calc (m₁ + 2) ^ (2 * E₀) ≤ (2 ^ u) ^ (2 * E₀) := Nat.pow_le_pow_left hm1_bound _
-        _ = 2 ^ (u * (2 * E₀)) := (Nat.pow_mul 2 u (2 * E₀)).symm
-        _ = 2 ^ (2 * E₀ * u) := by rw [Nat.mul_comm]
+    have hpow_le : (m₁ + 2) ^ (2 * E₀) ≤ 2 ^ (2 * E₀ * u) :=
+      (Nat.pow_le_pow_left hm1_bound _).trans_eq (by rw [← Nat.pow_mul, Nat.mul_comm])
     have hnpow : (n + 2) ^ 2 ≤ (m₁ + 2) ^ (2 * E₀) := by
       have hn2_le : n + 2 ≤ (m₁ + 2) ^ E₀ := by
         have hbi : (m₁ + 1) ^ E₀ + E₀ ≤ (m₁ + 2) ^ E₀ := by
@@ -1854,13 +1743,10 @@ theorem ac0Frege_tseitin_exponential_lower_bound (d : Nat) :
               have h2 : (a ^ k + k) * a + 1 ≤ (a + 1) ^ k * a + (a + 1) ^ k := by
                 have hm := Nat.mul_le_mul_right a ihk
                 omega
-              calc a ^ k * a + (k + 1) ≤ (a + 1) ^ k * a + (a + 1) ^ k := Nat.le_trans h1 h2
-                _ = (a + 1) ^ k * (a + 1) := by ring
+              exact (Nat.le_trans h1 h2).trans_eq (by ring)
           exact hbase E₀ (m₁ + 1) (by omega)
         omega
-      calc (n + 2) ^ 2 ≤ ((m₁ + 2) ^ E₀) ^ 2 := Nat.pow_le_pow_left hn2_le 2
-        _ = (m₁ + 2) ^ (E₀ * 2) := (Nat.pow_mul _ _ _).symm
-        _ = (m₁ + 2) ^ (2 * E₀) := by rw [Nat.mul_comm]
+      exact (Nat.pow_le_pow_left hn2_le 2).trans_eq (by rw [← Nat.pow_mul, Nat.mul_comm])
     have hmul1024 : 1024 * (n + 2) ^ 2 ≤ 2 ^ (10 + 2 * E₀ * u) := by
       have h10 : 1024 = 2 ^ 10 := rfl
       rw [h10, Nat.pow_add]
@@ -1876,11 +1762,9 @@ theorem ac0Frege_tseitin_exponential_lower_bound (d : Nat) :
       exact (Nat.le_div_iff_mul_le (by decide : 0 < 2)).mpr h2x
     exact Nat.le_trans hmul1024 (Nat.pow_le_pow_right (by omega) hexp)
   have hmul_lb : 2 ^ m₂ * (1024 * (n + 2) ^ 2) ≤ π.symbolSize * (1024 * (n + 2) ^ 2) := by
-    have h2prod : 2 ^ m₂ * (1024 * (n + 2) ^ 2) ≤ 2 ^ m₁ := by
-      calc 2 ^ m₂ * (1024 * (n + 2) ^ 2)
-          ≤ 2 ^ m₂ * 2 ^ (m₁ / 2) := Nat.mul_le_mul_left _ h1024_le
-        _ = 2 ^ (m₂ + m₁ / 2) := (Nat.pow_add 2 m₂ (m₁ / 2)).symm
-        _ ≤ 2 ^ m₁ := Nat.pow_le_pow_right (by omega) (by omega)
+    have h2prod : 2 ^ m₂ * (1024 * (n + 2) ^ 2) ≤ 2 ^ m₁ :=
+      (Nat.mul_le_mul_left _ h1024_le).trans
+        ((Nat.pow_add 2 m₂ (m₁ / 2)).symm.le.trans (Nat.pow_le_pow_right (by omega) (by omega)))
     have hsym : π''.symbolSize ≤ π.symbolSize * (1024 * (n + 2) ^ 2) := by
       change π'.symbolSize ≤ π.symbolSize * (1024 * (n + 2) ^ 2)
       exact Nat.le_trans hsz' (Nat.mul_le_mul_left π.symbolSize hB_le)
@@ -3119,8 +3003,8 @@ private def ac0BoundedProof_to_pk {n d : Nat} {cnf : CNF n}
   let T := S + 2
   have hS_le : S ≤ T := by dsimp only [T]; omega
   have h2 : 2 ≤ T := by dsimp only [T]; omega
-  have hT2 : 4 ≤ T ^ 2 := by rw [Nat.pow_two]; nlinarith
-  have h2S : 2 * S ≤ T ^ 2 := by rw [Nat.pow_two]; nlinarith
+  have hT2 : 4 ≤ T ^ 2 := le_trans (by decide : 4 ≤ 2 ^ 2) (Nat.pow_le_pow_left h2 2)
+  have h2S : 2 * S ≤ T ^ 2 := by rw [Nat.pow_two]; exact Nat.mul_le_mul h2 hS_le
   have hsteps_T : hcut.builder.steps.length ≤ 22 * T ^ 2 := by
     have hsq : S * S ≤ T ^ 2 := by rw [Nat.pow_two]; exact Nat.mul_le_mul hS_le hS_le
     have hmul : S * (8 * S + 26) = 8 * (S * S) + 26 * S := by ring
@@ -3190,11 +3074,13 @@ theorem benSassonTseitin_ac02_poly_refutation (n : Nat) (hn : 1 ≤ n) :
   have hw3 : maxCNFClauseLen (benSassonTseitin n) ≤ 3 :=
     benSassonTseitin_maxClauseLen_le_3 n
   have hV : (benSassonGraph n).numV ≤ 2 * (n + 2) ^ 2 := by
-    dsimp only [benSassonGraph, bsNumV]; rw [Nat.pow_two]; nlinarith
+    dsimp only [benSassonGraph, bsNumV]
+    rw [Nat.pow_two]; exact Nat.mul_le_mul_left 2 (Nat.mul_le_mul (by omega) (by omega))
   have hE : (benSassonGraph n).numE ≤ 3 * (n + 2) ^ 2 := by
-    have hm1 : n - 1 ≤ n := Nat.sub_le n 1
-    have hmul1 : (n + 1) * (n - 1) ≤ (n + 1) * n := Nat.mul_le_mul_left (n + 1) hm1
-    dsimp only [benSassonGraph, bsNumE]; rw [Nat.pow_two]; nlinarith
+    have hm1 : (n + 1) * n ≤ (n + 2) * (n + 2) := Nat.mul_le_mul (by omega) (by omega)
+    have hm2 : (n + 1) * (n - 1) ≤ (n + 2) * (n + 2) := Nat.mul_le_mul (by omega) (by omega)
+    have hm3 : n * n ≤ (n + 2) * (n + 2) := Nat.mul_le_mul (by omega) (by omega)
+    dsimp only [benSassonGraph, bsNumE]; rw [Nat.pow_two]; omega
   have hpow2 : 2 ^ maxCNFClauseLen (benSassonTseitin n) ≤ 8 :=
     Nat.pow_le_pow_right Nat.two_pos hw3
   have hw_poly :
@@ -3212,7 +3098,7 @@ theorem benSassonTseitin_ac02_poly_refutation (n : Nat) (hn : 1 ≤ n) :
       2000 * (n + 2) ^ 2 := by
     have hmul := Nat.mul_le_mul hpow2 hw_poly
     have h1 : 1 ≤ (n + 2) ^ 2 := Nat.pow_pos (by omega)
-    nlinarith
+    omega
   have hpi0 : pi0.size ≤ 5 * (n + 2) ^ 2 := by
     have h1 : 1 ≤ (n + 2) ^ 2 := Nat.pow_pos (by omega)
     omega
@@ -3227,8 +3113,9 @@ theorem benSassonTseitin_ac02_poly_refutation (n : Nat) (hn : 1 ≤ n) :
     have hpow4 : (n + 2) ^ 4 = (n + 2) ^ 2 * (n + 2) ^ 2 := by ring
     have h1 : 1 ≤ (n + 2) ^ 4 := Nat.pow_pos (by omega)
     have hm := Nat.mul_le_mul hpi0 hper
-    rw [hpow4]
-    nlinarith
+    have h10k : (5 * (n + 2) ^ 2) * (2000 * (n + 2) ^ 2) = 10000 * (n + 2) ^ 4 := by
+      rw [hpow4]; ring
+    omega
   have hW_le :
       32 * max (maxCNFClauseLen (benSassonTseitin n)) (2 * (benSassonGraph n).numE) + 280 ≤
       512 * (n + 2) ^ 2 := by
@@ -3317,7 +3204,7 @@ private theorem benSassonTseitin_cnfSize_le (n : Nat) :
     have hw := benSassonTseitin_width_le n c hc
     omega
   have hV : bsNumV n ≤ 2 * (n + 2) ^ 2 := by
-    dsimp only [bsNumV]; rw [Nat.pow_two]; nlinarith
+    dsimp only [bsNumV]; rw [Nat.pow_two]; exact Nat.mul_le_mul_left 2 (Nat.mul_le_mul (by omega) (by omega))
   have h1 : cnfSize (benSassonTseitin n) ≤ 32 * bsNumV n := by omega
   omega
 
@@ -3329,9 +3216,10 @@ private theorem benSassonTseitin_rhs_le (n : Nat) (hn : 1 ≤ n) :
   refine ⟨pi2, ?_⟩
   have hc := benSassonTseitin_cnfSize_le n
   have hE : bsNumE n ≤ 3 * (n + 2) ^ 2 := by
-    have hm1 : n - 1 ≤ n := Nat.sub_le n 1
-    have hmul1 : (n + 1) * (n - 1) ≤ (n + 1) * n := Nat.mul_le_mul_left (n + 1) hm1
-    dsimp only [bsNumE]; rw [Nat.pow_two]; nlinarith
+    have hm1 : (n + 1) * n ≤ (n + 2) * (n + 2) := Nat.mul_le_mul (by omega) (by omega)
+    have hm2 : (n + 1) * (n - 1) ≤ (n + 2) * (n + 2) := Nat.mul_le_mul (by omega) (by omega)
+    have hm3 : n * n ≤ (n + 2) * (n + 2) := Nat.mul_le_mul (by omega) (by omega)
+    dsimp only [bsNumE]; rw [Nat.pow_two]; omega
   have h2_6 : (n + 2) ^ 2 ≤ (n + 2) ^ 6 := Nat.pow_le_pow_right (by omega) (by decide)
   have h1 : 1 ≤ (n + 2) ^ 6 := Nat.pow_pos (by omega)
   dsimp only [ac02FregeSystem]
@@ -3378,9 +3266,7 @@ theorem ac0PKFrege_cannot_p_simulate_ac02 (d : Nat) :
               Nat.mul_le_mul_right b (Nat.pow_le_pow_left (by omega) e)
             omega
     have hbi2 := hpos m 2 E (by omega) (by decide) hEpos
-    have h2E : 2 ≤ 2 ^ E := by
-      calc 2 = 2 ^ 1 := rfl
-        _ ≤ 2 ^ E := Nat.pow_le_pow_right Nat.two_pos hEpos
+    have h2E : 2 ≤ 2 ^ E := Nat.pow_le_pow_right Nat.two_pos hEpos
     dsimp only [n]
     omega
   have hpoly : c * (2 ^ 26 * (n + 2) ^ 6) ^ k ≤ C * (m + 2) ^ K := by
@@ -3398,12 +3284,8 @@ theorem ac0PKFrege_cannot_p_simulate_ac02 (d : Nat) :
       have h1' : 2 ^ (26 * k) ≤ 2 ^ (26 * k) + 1 := Nat.le_succ _
       have h2' := Nat.mul_le_mul_left c h1'
       omega
-    calc c * (2 ^ 26 * (n + 2) ^ 6) ^ k
-        = c * (2 ^ (26 * k) * ((n + 2) ^ 6) ^ k) := by rw [h1, h2]
-      _ ≤ (c * 2 ^ (26 * k)) * (m + 2) ^ K := by
-          rw [← Nat.mul_assoc]
-          exact Nat.mul_le_mul_left _ (h4 ▸ h3)
-      _ ≤ C * (m + 2) ^ K := Nat.mul_le_mul_right _ hc_le
+    rw [h1, h2, ← Nat.mul_assoc]
+    exact Nat.le_trans (Nat.mul_le_mul_left _ (h4 ▸ h3)) (Nat.mul_le_mul_right _ hc_le)
   have hup : 2 ^ natRoot E n ≤ C * (m + 2) ^ K :=
     Nat.le_trans hlb (Nat.le_trans hπ (Nat.le_trans (Nat.mul_le_mul_left c hpow_rhs) hpoly))
   have hlow : 2 ^ m ≤ 2 ^ natRoot E n := Nat.pow_le_pow_right Nat.two_pos hm_root
