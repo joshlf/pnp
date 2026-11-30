@@ -1,6 +1,6 @@
-# Artifact Map — Paper 6 (`algebraic-ips-complexity`, v2)
+# Artifact Map — Paper 6 (`algebraic-ips-complexity`, v3)
 
-Every definition, theorem, and claim in `main.tex` maps 1-to-1 to verified Lean 4 (`v4.34.0`) declarations in `https://github.com/joshlf/pnp` (audited at public commit `f895262`, zero `sorry`s, zero custom axioms; all 15 modules total `40,736` LoC, `7,517` audited `.olean` declarations, `2,165` `#[]`, `4,853` choice-free, `2,664` using `Classical.choice`, `7,442` computable, `75` `noncomputable`).
+Every definition, theorem, and claim in `main.tex` maps 1-to-1 to verified Lean 4 (`v4.34.0`) declarations in `https://github.com/joshlf/pnp` (audited at public commit `54ce440`, zero `sorry`s, zero custom axioms; all 26 modules total `61,905` LoC, `11,172` audited `.olean` declarations, `3,064` `#[]`, `7,097` choice-free, `4,075` using `Classical.choice`, `11,027` computable, `145` `noncomputable`).
 
 | Paper Element | Lean 4 Module (`PNP/`) | Verified Lean Declaration(s) | Axioms / Computability |
 |---|---|---|---|
@@ -22,8 +22,17 @@ Every definition, theorem, and claim in `main.tex` maps 1-to-1 to verified Lean 
 | Thm. 6.1 & Fig. 4 ($\mVP \subsetneq \mVNP$ & $\mVP \subsetneq \VP$) | `JerrumSnirMonotoneSeparations.lean` | `perm_rect_card_le`, `perm_monotone_exp_lower_bound`, `mvp_strict_subset_mvnp`, `det_reducedDirLaplacian_eq_arb`, `arborescenceGenCirc_spec`, `arb_rect_card_bound`, `arborescence_monotone_exp_lower_bound`, `mvp_strict_subset_vp`, `monotone_vs_general_boolean_and_algebraic_synthesis` | `100%` computable; `484/649` choice-free (`260` `#[]`) |
 | Sec. 7 Core (Coefficient indexing, rank LBs & naturalization) | `AlgebraicNaturalProofsCore.lean` | `allBoundedExps`, `monomialDim`, `coeffVec`, `polyOfCoeffVec`, `partitionMatrix`, `partialDerivMatrix`, `setMultilinear_exp_lower_bound`, `homogeneous_depth3_exp_lower_bound`, `minorDetDAG`, `rankMethod_is_algebraic_natural_proof` | `602/770` choice-free; `16` `noncomputable` |
 | Thm. 7.1 (Algebraic natural proofs barrier, dichotomy, density & 5-barriers synthesis) | `AlgebraicNaturalProofsBarrier.lean` | `AlgNaturalProof`, `SuccinctHittingSet`, `AlgebraicPRG`, `algebraic_natural_proofs_barrier`, `vp_algebraic_natural_proofs_barrier`, `alg_natural_proof_iff_no_universal_hitting_set`, `alg_natural_proof_or_finite_hitting_set_dichotomy`, `algNaturalProof_dense_over_zmod`, `algNaturalProof_implies_half_coeff_density`, `singleton_diagProd_useful_yet_evades_alg_natural_proof`, `five_barriers_p_vs_np_and_vp_synthesis` | `103/104` `Classical.choice`; `3` `noncomputable` |
+| Def. 8.1 & Thm. 8.1 (Syntactic multilinear formulas/circuits & Raz log-product decomp.) | `MultilinearFormulaAndLogProdCore.lean` | `DependsOnlyOn`, `RawMLFormula`, `MultilinearFormula`, `MultilinearCirc`, `MultilinearFormula.toMultilinearCirc_spec`, `FormulaCtx`, `BlockProd`, `raz_log_product_decomposition`, `permPoly`, `detPoly`, `birdDetDAG_computes_detPoly` | `305/531` choice-free (`234` `#[]`); `9` `noncomputable` |
+| Thm. 8.2 (Characteristic-free partial-derivative rank & paired-product full rank) | `PartialDerivMatrixRankBounds.lean` | `subsetMono`, `partMatrix`, `partMatrix_eq_iterPDeriv_eval_zero`, `kroneckerMat_rank_le`, `partMatrix_mul_rank_le`, `blockProd_rank_le_two_pow_sum_min`, `logProduct_rank_deficiency_missing`, `logProduct_rank_deficiency_unbalanced`, `pairedProdPoly`, `pairedProd_partMatrix_rank_eq`, `partMatrix_rank_eq_partitionMatrix_rank` | `Classical.choice` (`Field.rank`); `4` `noncomputable` |
+| Thm. 8.3 (Arbitrary-field $n^{\Omega(\log n)}$ `Perm`/`Det` syntactic multilinear formula LBs) | `RazPermanentDeterminantMultilinearLB.lean` | `exists_unbalanced_balanced_partition`, `razThreshold`, `raz_perm_multilinear_formula_lb_explicit`, `raz_det_multilinear_formula_lb_explicit`, `raz_perm_multilinear_formula_n_pow_log_n`, `raz_det_multilinear_formula_n_pow_log_n`, `raz_perm_multilinear_formula_superpoly_lb`, `raz_det_multilinear_formula_superpoly_lb` | `175/323` choice-free (`11` `#[]`); `1` `noncomputable` (`322/323` comp.) |
+| Thm. 8.4 (Raz witness $O(m^3)$ circuit vs.\ $m^{\Omega(\log m)}$ formula & `MultilinearFormula ⊊ MultilinearCircuit ⊆ VP`) | `MultilinearCircuitVsFormulaAtlas.lean` | `arithDAGToAlgCircuit`, `InMultilinearFormulaPoly`, `InMultilinearCircuitPoly`, `detFamily`, `razWitnessPoly`, `razWitnessCirc_spec`, `razWitnessFamily_inMultilinearCircuitPoly`, `razWitnessPoly_multilinear_formula_n_pow_log_n`, `multilinear_formula_strictly_below_multilinear_circuit`, `multilinear_formula_strictly_below_vp`, `raz_multilinear_and_algebraic_separations_atlas` | `208/410` choice-free (`56` `#[]`); `3` `noncomputable` (`407/410` comp.) |
+| Sec. 9.1 (Homogeneous DAGs, Strassen homogenization, frontier quotients & balanced compilation) | `VSBRDepthReductionCore.lean`, `VSBRFrontierDecomp.lean`, `VSBRBalancedCompilation.lean` | `HomogArithDAG`, `arithDAGMultDepth`, `arithDAGBinaryDepth`, `strassenHomogenizeAt`, `strassen_homogenization`, `isFrontierGate`, `vsbr_gate_decomp`, `vsbr_quotient_decomp`, `BalancedHomogDAG`, `balancedHomogToArithDAG_spec`, `rVecWire_spec`, `quot0Wire_spec`, `quot1Wire_spec` | `847/1,243` choice-free (`365` `#[]`); `20` `noncomputable` |
+| Thm. 9.1 ($\mathrm{VSBR}$ $O(\log d)$ multiplicative-depth reduction) | `VSBRMainTheorem.lean` | `vsbrCompile`, `vsbrCompile_spec`, `vsbr_log_depth_reduction`, `vsbr_general_circuit_log_depth_reduction`, `vsbr_alg_circuit_log_depth_reduction` | `100%` computable (`nc=0`); `188/241` choice-free (`24` `#[]`) |
+| Thm. 9.2 (Agrawal–Vinay / Koiran / Tavenas depth-4 $\Sigma\Pi\Sigma\Pi^{[\sqrt{d}]}$ chasm & trigger) | `AgrawalVinayTavenasDepth4Chasm.lean` | `Depth4SPSP`, `balancedHomog_to_depth4_chasm`, `tavenas_depth4_chasm`, `agrawal_vinay_tavenas_sqrt_chasm`, `nonhomogArithDAGToDepth4`, `tavenas_nonhomog_depth4_chasm`, `chasm_at_depth4_implies_vp_ne_vnp` | `373/427` choice-free (`174` `#[]`); `4` `noncomputable` |
+| Thm. 9.3 ($\mathrm{GKKS}$ char.-$0$ ($\mathbb{Q}$) Ryser/Fischer/Saxena collapse & depth-3 chasm) | `GKKSFischerDepth3Chasm.lean` | `ryser_prod_identity`, `fischer_prod_identity`, `saxena_power_sum_duality`, `GKKSField`, `gkksField_finrank_le`, `gkks_field_descent`, `gkks_depth4_to_depth3_collapse`, `gkks_depth3_chasm_over_rat`, `gkks_nonhomog_depth3_chasm_over_rat`, `gkks_depth3_chasm_implies_vp_ne_vnp`, `gkks_nonhomog_depth3_chasm_implies_vp_ne_vnp`, `gkks_wireSize_chasm_implies_vp_ne_vnp` | `137/387` choice-free (`35` `#[]`); `29` `noncomputable` |
+| Thm. 9.4 (End-to-end $\mathbb{Q}$ cascade & 7-pillar algebraic horizon atlas) | `AlgebraicChasmAndVPBarrierAtlas.lean` | `algCircuit_depth_reduction_cascade`, `vp_ne_vnp_conditional_chasm_suite`, `algebraic_chasm_and_vp_vnp_horizon_atlas` | `100%` computable (`nc=0`); `Classical.choice` (`4/4`) |
 
-## Audited Module Totals (`pnp-public@f895262`)
+## Audited Module Totals (`pnp-public@54ce440`)
 
 | Module (`PNP/`) | LoC | Decls | `#[]` | C-Free | Choice | Comp. | Noncomp. |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -42,4 +51,15 @@ Every definition, theorem, and claim in `main.tex` maps 1-to-1 to verified Lean 
 | `JerrumSnirMonotoneSeparations` | 3,446 | 649 | 260 | 484 | 165 | 649 | 0 |
 | `AlgebraicNaturalProofsCore` | 3,191 | 770 | 360 | 602 | 168 | 754 | 16 |
 | `AlgebraicNaturalProofsBarrier` | 573 | 104 | 0 | 1 | 103 | 101 | 3 |
-| **Total (15 modules)** | **40,736** | **7,517** | **2,165** | **4,853** | **2,664** | **7,442** | **75** |
+| `MultilinearFormulaAndLogProdCore` | 1,769 | 531 | 234 | 305 | 226 | 522 | 9 |
+| `PartialDerivMatrixRankBounds` | 920 | 89 | 0 | 11 | 78 | 85 | 4 |
+| `RazPermanentDeterminantMultilinearLB` | 1,872 | 323 | 11 | 175 | 148 | 322 | 1 |
+| `MultilinearCircuitVsFormulaAtlas` | 2,103 | 410 | 56 | 208 | 202 | 407 | 3 |
+| `VSBRDepthReductionCore` | 2,414 | 541 | 209 | 439 | 102 | 536 | 5 |
+| `VSBRFrontierDecomp` | 2,114 | 254 | 28 | 96 | 158 | 247 | 7 |
+| `VSBRBalancedCompilation` | 2,403 | 448 | 128 | 312 | 136 | 440 | 8 |
+| `VSBRMainTheorem` | 1,493 | 241 | 24 | 188 | 53 | 241 | 0 |
+| `AgrawalVinayTavenasDepth4Chasm` | 2,292 | 427 | 174 | 373 | 54 | 423 | 4 |
+| `GKKSFischerDepth3Chasm` | 3,407 | 387 | 35 | 137 | 250 | 358 | 29 |
+| `AlgebraicChasmAndVPBarrierAtlas` | 382 | 4 | 0 | 0 | 4 | 4 | 0 |
+| **Total (26 modules)** | **61,905** | **11,172** | **3,064** | **7,097** | **4,075** | **11,027** | **145** |
