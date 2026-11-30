@@ -1,5 +1,5 @@
-✔ [3674/3677] Built PNP.UniformOUHKarpLipton (6.7s)
-✔ [3675/3677] Built PNP (3.7s)
-ℹ [3676/3677] Built PNP.AxiomAudit (151s)
-info: PNP/AxiomAudit.lean:713:0: AXIOM_AUDIT_OK declarations=279621 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (3677 jobs).
+✔ [3678/3681] Built PNP.KRWFormulaDepthHorizonAtlas (4.8s)
+✔ [3679/3681] Built PNP (4.3s)
+ℹ [3680/3681] Built PNP.AxiomAudit (163s)
+info: PNP/AxiomAudit.lean:717:0: AXIOM_AUDIT_OK declarations=280661 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (3681 jobs).

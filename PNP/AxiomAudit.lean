@@ -262,6 +262,7 @@ import PNP.DAGResolutionWordCore
 import PNP.DecoderResources
 import PNP.Depth3TC0AndPRFFrontier
 import PNP.DiagonalReduction
+import PNP.DinurMeirTopDownFormulaDepth
 import PNP.DisjunctionFreeMonotoneInterpolation
 import PNP.DispatchClassifierPorts
 import PNP.DispatchCost
@@ -372,6 +373,7 @@ import PNP.JerrumSnirMonotoneSeparations
 import PNP.KPTStudentTeacherAndT12PLS
 import PNP.KPTStudentTeacherCore
 import PNP.KRWBlockCompositionCore
+import PNP.KRWFormulaDepthHorizonAtlas
 import PNP.KRWMonotoneVsNonMonotoneBarrier
 import PNP.KannanTheorem
 import PNP.KrajicekRandomForcingCore
@@ -521,6 +523,7 @@ import PNP.PichSanthanamUnprovCore
 import PNP.PigeonDanceReduction
 import PNP.PigeonholeTreeResolution
 import PNP.PolynomialCalculusPHPCore
+import PNP.PredictabilityAndDeficiencyCore
 import PNP.PrimitiveDiagonal
 import PNP.PrimitiveProofPredicate
 import PNP.ProbabilisticBoundedArithmeticAPX1
@@ -609,6 +612,7 @@ import PNP.SelectorCost
 import PNP.SelfReduciblePSPACE
 import PNP.SemanticVsSyntacticCPSeparation
 import PNP.SemanticVsSyntacticCuttingPlanes
+import PNP.SemiMonotoneKRWComposition
 import PNP.SeqCPLSCombinators
 import PNP.SeqCPLSPi1AndInd
 import PNP.SeqCPLSQuantifiers

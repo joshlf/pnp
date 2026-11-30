@@ -261,6 +261,7 @@ PNP.DAGResolutionWordCore
 PNP.DecoderResources
 PNP.Depth3TC0AndPRFFrontier
 PNP.DiagonalReduction
+PNP.DinurMeirTopDownFormulaDepth
 PNP.DisjunctionFreeMonotoneInterpolation
 PNP.DispatchClassifierPorts
 PNP.DispatchCost
@@ -371,6 +372,7 @@ PNP.JerrumSnirMonotoneSeparations
 PNP.KPTStudentTeacherAndT12PLS
 PNP.KPTStudentTeacherCore
 PNP.KRWBlockCompositionCore
+PNP.KRWFormulaDepthHorizonAtlas
 PNP.KRWMonotoneVsNonMonotoneBarrier
 PNP.KannanTheorem
 PNP.KrajicekRandomForcingCore
@@ -520,6 +522,7 @@ PNP.PichSanthanamUnprovCore
 PNP.PigeonDanceReduction
 PNP.PigeonholeTreeResolution
 PNP.PolynomialCalculusPHPCore
+PNP.PredictabilityAndDeficiencyCore
 PNP.PrimitiveDiagonal
 PNP.PrimitiveProofPredicate
 PNP.ProbabilisticBoundedArithmeticAPX1
@@ -608,6 +611,7 @@ PNP.SelectorCost
 PNP.SelfReduciblePSPACE
 PNP.SemanticVsSyntacticCPSeparation
 PNP.SemanticVsSyntacticCuttingPlanes
+PNP.SemiMonotoneKRWComposition
 PNP.SeqCPLSCombinators
 PNP.SeqCPLSPi1AndInd
 PNP.SeqCPLSQuantifiers
