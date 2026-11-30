@@ -1,6 +1,6 @@
-✔ [3635/3639] Built PNP.UnaryVsBinaryPigeonholeDichotomy (20s)
-✔ [3636/3639] Built PNP.FHL16SeparationAndKSemCP (37s)
-✔ [3637/3639] Built PNP (3.8s)
-ℹ [3638/3639] Built PNP.AxiomAudit (147s)
-info: PNP/AxiomAudit.lean:675:0: AXIOM_AUDIT_OK declarations=261217 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (3639 jobs).
+✔ [3652/3656] Built PNP.LightLinearLogicFPEquiv (7.9s)
+✔ [3653/3656] Built PNP.PhysicalTMArithmetizedTFNP (30s)
+✔ [3654/3656] Built PNP (3.8s)
+ℹ [3655/3656] Built PNP.AxiomAudit (160s)
+info: PNP/AxiomAudit.lean:692:0: AXIOM_AUDIT_OK declarations=271216 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (3656 jobs).

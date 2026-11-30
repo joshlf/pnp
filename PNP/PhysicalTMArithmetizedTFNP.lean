@@ -83,6 +83,10 @@ local macro "ptm_fast_is1" v:term : tactic => `(tactic| (
   have : ($v)↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻ := PNP.TFNPUniversalQ4.FastORing.instPAminusOfISigma1;
   have : CharZero $v := PNP.TFNPUniversalQ4.FastORingSimp.instCharZeroORing))
 
+private theorem ptm_succ_le_of_ne {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻]
+    {n j : V} (hle : n ≤ j) (hne : j ≠ n) : n + 1 ≤ j :=
+  lt_iff_succ_le.mp (lt_of_le_of_ne hle hne.symm)
+
 private theorem ptm_fin_succ_3 {n : Nat} : (Fin.succ (3 : Fin (n + 4))) = 4 := rfl
 private theorem ptm_fin_succ_4 {n : Nat} : (Fin.succ (4 : Fin (n + 5))) = 5 := rfl
 private theorem ptm_fin_succ_5 {n : Nat} : (Fin.succ (5 : Fin (n + 6))) = 6 := rfl
@@ -173,9 +177,9 @@ local macro_rules
       Tarski.Structure.eq_iff_eq, Tarski.Structure.lt_iff_lt,
       ORingStructure.zero_eq_zero, ORingStructure.one_eq_one, numeral_two_eq_two,
       numeral_three_eq_three, numeral_eq_natCast, Nat.cast_ofNat, Nat.cast_zero, Nat.cast_one,
-      pi₁_pair, pi₂_pair, pairWordHFSDef_eval, ↓existsAndEq, exists_and_left, exists_eq_left, exists_eq_right,
-      exists_eq_right_right, exists_eq_left', exists_eq_right', forall_eq, forall_eq',
-      true_and, and_true, ne_eq] $[$loc]?)
+      pi₁_pair, pi₂_pair, pairWordHFSDef_eval, ↓existsAndEq, exists_and_left, exists_eq_left,
+      exists_eq_right, exists_eq_right_right, exists_eq_left', exists_eq_right',
+      forall_eq, forall_eq', true_and, and_true, ne_eq] $[$loc]?)
 
 /-! ## Section 3: Arithmetized Physical `OracleTapeMachine` `TMBitLengthTFNP_Q1`–`Q4` -/
 
@@ -360,7 +364,8 @@ theorem tmBitLengthCert_evalV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semis
   · intro h x hx
     obtain ⟨hne, hv⟩ := h x _ _ _ _ _ _ _ rfl rfl rfl hx rfl rfl rfl rfl
     rw [length_of_word hx] at hne hv
-    rcases zero_or_succ (evalWordCodeV OVal hO 0 (program w) x (coefficient w * power (lh x + 2) (exponent w))) with h0 | ⟨y, hy⟩
+    let r1 := evalWordCodeV OVal hO 0 (program w) x (coefficient w * power (lh x + 2) (exponent w))
+    rcases zero_or_succ r1 with h0 | ⟨y, hy⟩
     · exact absurd h0 hne
     · obtain ⟨hlen, hr2⟩ := hv y (wlen y) (pairWordHFS x y) (wlen (pairWordHFS x y)) _ _ hy rfl rfl rfl rfl rfl
       rw [length_of_word (pairWordHFS_word x y)] at hr2
@@ -371,9 +376,8 @@ theorem tmBitLengthCert_evalV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semis
     refine ⟨by rw [hy]; exact ne_of_gt (add_pos_of_nonneg_of_pos (Arithmetic.zero_le y) Arithmetic.zero_lt_one),
       fun y' ly' xy' lxy' qxy' r2 hy' hly' hxy' hlxy' hqxy' hr2 => ?_⟩
     have hyEq : y' = y := (add_left_inj 1).mp (hy'.symm.trans hy)
-    subst hyEq; subst hly'; subst hxy'; subst hlxy'; subst hqxy'; subst hr2
-    rw [length_of_word (pairWordHFS_word x y')]
-    exact ⟨hlen, hv⟩
+    subst hyEq hly' hxy' hlxy' hqxy' hr2
+    rw [length_of_word (pairWordHFS_word x y')]; exact ⟨hlen, hv⟩
 
 /-- Semantic evaluation of `tmBitLengthRunsWithinMatrix` in any `Peano` model `V`. -/
 theorem tmBitLengthRunsWithinMatrix_evalV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisentence 3}
@@ -425,9 +429,8 @@ theorem tmBitLengthPsiMatrix_evalV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.
     refine ⟨by rw [hy]; exact ne_of_gt (add_pos_of_nonneg_of_pos (Arithmetic.zero_le y) Arithmetic.zero_lt_one),
       fun y' ly' xy' lxy' qxy' r2 hy' hly' hxy' hlxy' hqxy' hr2 => ?_⟩
     have hyEq : y' = y := (add_left_inj 1).mp (hy'.symm.trans hy)
-    subst hyEq; subst hly'; subst hxy'; subst hlxy'; subst hqxy'; subst hr2
-    rw [length_of_word (pairWordHFS_word x y')]
-    exact ⟨hlen, hv⟩
+    subst hyEq hly' hxy' hlxy' hqxy' hr2
+    rw [length_of_word (pairWordHFS_word x y')]; exact ⟨hlen, hv⟩
 
 /-- Semantic evaluation of `tmBitLengthCorrect` in any `Peano` model `V`. -/
 theorem tmBitLengthCorrect_evalV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisentence 3}
@@ -566,69 +569,45 @@ private theorem ptm_levin_clock_bound (vCode cV kV : Nat) (e0 c0 k0 x y : V)
   have hp1 : (1 : V) ≤ power (lh x + 2) kM := one_le_power hx1 kM
   have hpk0 : power (lh x + 2) k0 ≤ power (lh x + 2) kM :=
     power_exp_mono hx1 (le_trans le_self_add le_self_add)
-  have hpx1 : lh x + 2 ≤ power (lh x + 2) kM := by
-    calc lh x + 2 = power (lh x + 2) 1 := (power_one _).symm
-      _ ≤ power (lh x + 2) kM := power_exp_mono hx1 le_add_self
+  have hpx1 : lh x + 2 ≤ power (lh x + 2) kM :=
+    (power_one (lh x + 2)).symm.trans_le (power_exp_mono hx1 le_add_self)
   have hPairLe : lh (pairWordHFS x y) + 2 ≤ ((cV : V) + 3) * power (lh x + 2) ((kV : V) + 1) := by
-    rw [ptm_lh_pairWordHFS hx hy]
-    rw [length_of_word hy] at hyLen
-    have hpkv1 : (1 : V) ≤ power (lh x + 2) (kV : V) := one_le_power hx1 _
-    have hpkv_le : power (lh x + 2) (kV : V) ≤ power (lh x + 2) ((kV : V) + 1) :=
-      power_exp_mono hx1 le_self_add
-    have hlin_le : lh x + 2 ≤ power (lh x + 2) ((kV : V) + 1) := by
-      calc lh x + 2 = power (lh x + 2) 1 := (power_one _).symm
-        _ ≤ power (lh x + 2) ((kV : V) + 1) := power_exp_mono hx1 le_add_self
+    rw [ptm_lh_pairWordHFS hx hy]; rw [length_of_word hy] at hyLen
+    have hpkv_le : power (lh x + 2) (kV : V) ≤ power (lh x + 2) ((kV : V) + 1) := power_exp_mono hx1 le_self_add
+    have hlin_le : lh x + 2 ≤ power (lh x + 2) ((kV : V) + 1) :=
+      (power_one (lh x + 2)).symm.trans_le (power_exp_mono hx1 le_add_self)
     calc 2 * lh x + lh y + 1 + 2
-        ≤ 2 * (lh x + 2) + (cV : V) * power (lh x + 2) (kV : V) + 1 := by
-          rw [mul_add]
-          calc 2 * lh x + lh y + 1 + 2
-              ≤ 2 * lh x + (cV : V) * power (lh x + 2) (kV : V) + 1 + 2 :=
-                add_le_add_left (add_le_add_left (add_le_add_right hyLen _) 1) 2
-            _ ≤ 2 * lh x + 2 * 2 + (cV : V) * power (lh x + 2) (kV : V) + 1 := by
-                have h35 : (1 : V) + 2 ≤ 2 * 2 + 1 := by norm_num
-                calc _ = (2 * lh x + (cV : V) * power (lh x + 2) (kV : V)) + (1 + 2) := by ac_rfl
-                  _ ≤ (2 * lh x + (cV : V) * power (lh x + 2) (kV : V)) + (2 * 2 + 1) :=
-                        add_le_add_right h35 _
-                  _ = _ := by ac_rfl
+        ≤ (2 * lh x + (cV : V) * power (lh x + 2) (kV : V)) + (1 + 2) :=
+          (add_le_add_left (add_le_add_left (add_le_add_right hyLen (2 * lh x)) 1) 2).trans_eq (by ac_rfl)
+      _ ≤ (2 * lh x + (cV : V) * power (lh x + 2) (kV : V)) + (2 * 2 + 1) := add_le_add_right (by norm_num) _
+      _ = 2 * (lh x + 2) + (cV : V) * power (lh x + 2) (kV : V) + 1 := by rw [mul_add]; ac_rfl
       _ ≤ 2 * power (lh x + 2) ((kV : V) + 1) + (cV : V) * power (lh x + 2) ((kV : V) + 1) +
           power (lh x + 2) ((kV : V) + 1) :=
           add_le_add (add_le_add (Arithmetic.mul_le_mul_left hlin_le) (Arithmetic.mul_le_mul_left hpkv_le))
-            (hpkv1.trans hpkv_le)
+            ((one_le_power hx1 _).trans hpkv_le)
       _ = ((cV : V) + 3) * power (lh x + 2) ((kV : V) + 1) := by
           rw [show (3 : V) = 2 + 1 by norm_num, add_mul, add_mul, one_mul]; ac_rfl
   have htVLe : (cV : V) * power (lh (pairWordHFS x y) + 2) (kV : V) ≤
       ((cV : V) * power ((cV : V) + 3) (kV : V)) * power (lh x + 2) kM := by
-    have hp := power_base_mono hPairLe (kV : V)
-    rw [mul_power, ← power_mul] at hp
+    have hp := power_base_mono hPairLe (kV : V); rw [mul_power, ← power_mul] at hp
     have hExpLe : ((kV : V) + 1) * (kV : V) ≤ kM := by
       dsimp only [kM]; rw [mul_comm]; exact le_trans le_add_self le_self_add
-    calc (cV : V) * power (lh (pairWordHFS x y) + 2) (kV : V)
-        ≤ (cV : V) * (power ((cV : V) + 3) (kV : V) * power (lh x + 2) (((kV : V) + 1) * (kV : V))) :=
-          Arithmetic.mul_le_mul_left hp
-      _ = ((cV : V) * power ((cV : V) + 3) (kV : V)) * power (lh x + 2) (((kV : V) + 1) * (kV : V)) :=
-          (mul_assoc _ _ _).symm
-      _ ≤ ((cV : V) * power ((cV : V) + 3) (kV : V)) * power (lh x + 2) kM :=
-          Arithmetic.mul_le_mul_left (power_exp_mono hx1 hExpLe)
+    exact (Arithmetic.mul_le_mul_left hp).trans ((mul_assoc _ _ _).symm.trans_le
+      (Arithmetic.mul_le_mul_left (power_exp_mono hx1 hExpLe)))
   have hBase : e0 + c0 * power (lh x + 2) k0 +
       (cV : V) * power (lh (pairWordHFS x y) + 2) (kV : V) + lh x + 2 ≤ A * power (lh x + 2) kM := by
+    have h3 : lh x + 2 ≤ 3 * power (lh x + 2) kM :=
+      hpx1.trans (by rw [show (3 : V) = 1 + 2 by norm_num, add_mul, one_mul]; exact le_self_add)
     calc e0 + c0 * power (lh x + 2) k0 + (cV : V) * power (lh (pairWordHFS x y) + 2) (kV : V) + lh x + 2
         = e0 * 1 + c0 * power (lh x + 2) k0 + (cV : V) * power (lh (pairWordHFS x y) + 2) (kV : V) + (lh x + 2) := by
           rw [mul_one]; ac_rfl
       _ ≤ e0 * power (lh x + 2) kM + c0 * power (lh x + 2) kM +
-          ((cV : V) * power ((cV : V) + 3) (kV : V)) * power (lh x + 2) kM +
-          3 * power (lh x + 2) kM := by
-          have h3 : lh x + 2 ≤ 3 * power (lh x + 2) kM :=
-            hpx1.trans (by rw [show (3 : V) = 1 + 2 by norm_num, add_mul, one_mul]; exact le_self_add)
-          exact add_le_add (add_le_add (add_le_add (Arithmetic.mul_le_mul_left hp1)
+          ((cV : V) * power ((cV : V) + 3) (kV : V)) * power (lh x + 2) kM + 3 * power (lh x + 2) kM :=
+          add_le_add (add_le_add (add_le_add (Arithmetic.mul_le_mul_left hp1)
             (Arithmetic.mul_le_mul_left hpk0)) htVLe) h3
       _ = A * power (lh x + 2) kM := by dsimp only [A]; rw [add_mul, add_mul, add_mul]
-  have hPow := power_base_mono hBase (uTMTFNPExp : V)
-  rw [mul_power, ← power_mul] at hPow
-  calc (uTMTFNPConst vCode : V) * power _ (uTMTFNPExp : V)
-      ≤ (uTMTFNPConst vCode : V) * (power A (uTMTFNPExp : V) * power (lh x + 2) (kM * (uTMTFNPExp : V))) :=
-        Arithmetic.mul_le_mul_left hPow
-    _ = ((uTMTFNPConst vCode : V) * power A (uTMTFNPExp : V)) * power (lh x + 2) (kM * (uTMTFNPExp : V)) :=
-        (mul_assoc _ _ _).symm
+  have hPow := power_base_mono hBase (uTMTFNPExp : V); rw [mul_power, ← power_mul] at hPow
+  exact (Arithmetic.mul_le_mul_left hPow).trans_eq (mul_assoc _ _ _).symm
 
 end PhysicalTMTFNPEval
 
@@ -789,9 +768,6 @@ private theorem ptm_heyting_rawCert_of_pa_clock (M : ArithmeticSemisentence 3) (
   exact ⟨by simpa only [N, rawCert, Rewriting.subst, Rewriting.app_exs,
     reading_rew, intuitionisticReading] using d3⟩
 
-private theorem ptm_pow_natCast {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* Peano] (a : V) (n : Nat) :
-    power a (n : V) = power a (n : V) := rfl
-
 private theorem ptm_nat_pow_eq_power {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* Peano] (a b : Nat) :
     ((a ^ b : Nat) : V) = power (a : V) (b : V) := by
   ptm_fast_pa V
@@ -814,7 +790,8 @@ theorem tm_bitLength_tfnp_q1_iff_clock_extraction (OValDef : 𝚺ᴬ₁.Semisent
     (TMBitLengthTFNP_Q1 OValDef vCode cV kV ↔
       ∃ c k : Nat, Peano ⊢ (tmBitLengthRunsWithinMatrix OValDef)/[(↑k : ClosedTerm ℒₒᵣ), ↑c, ↑(uTMTFNPCode vCode)]) ∧
     (TMBitLengthTFNP_Q1 OValDef vCode cV kV ↔
-      ∃ c k : Nat, Peano ⊢ (tmBitLengthPsiMatrix OValDef vCode cV kV)/[(↑k : ClosedTerm ℒₒᵣ), ↑c, ↑(uTMTFNPCode vCode)]) ∧
+      ∃ c k : Nat, Peano ⊢
+        (tmBitLengthPsiMatrix OValDef vCode cV kV)/[(↑k : ClosedTerm ℒₒᵣ), ↑c, ↑(uTMTFNPCode vCode)]) ∧
     (TMBitLengthTFNP_Q1 OValDef vCode cV kV ↔
       StandardRoot.Heyting ⊢ intuitionisticReading
         ((tmBitLengthPsi OValDef vCode cV kV)/[(↑(uTMTFNPCode vCode) : ClosedTerm ℒₒᵣ)])) := by
@@ -823,9 +800,10 @@ theorem tm_bitLength_tfnp_q1_iff_clock_extraction (OValDef : 𝚺ᴬ₁.Semisent
     ⟨fun h1 => (existential_iff_pa_certificate _ (tmBitLengthCert_supported OValDef vCode cV kV)).mp (h1 hEx),
      fun hw _ => (existential_iff_pa_certificate _ (tmBitLengthCert_supported OValDef vCode cV kV)).mpr hw⟩
   have hCorr := pa_tm_uTMTFNP_correct OValDef hO vCode cV kV hClk hTot
+  let uC : ClosedTerm ℒₒᵣ := ↑(uTMTFNPCode vCode)
   have hClockToPsi : ∀ c k : Nat,
-      (Peano ⊢ (tmBitLengthRunsWithinMatrix OValDef)/[(↑k : ClosedTerm ℒₒᵣ), ↑c, ↑(uTMTFNPCode vCode)]) →
-      Peano ⊢ (tmBitLengthPsiMatrix OValDef vCode cV kV)/[(↑k : ClosedTerm ℒₒᵣ), ↑c, ↑(uTMTFNPCode vCode)] := by
+      (Peano ⊢ (tmBitLengthRunsWithinMatrix OValDef)/[(↑k : ClosedTerm ℒₒᵣ), ↑c, uC]) →
+      Peano ⊢ (tmBitLengthPsiMatrix OValDef vCode cV kV)/[(↑k : ClosedTerm ℒₒᵣ), ↑c, uC] := by
     intro c k hRun
     apply complete.{0} Peano _; intro M _ _
     obtain ⟨OVal, hOM⟩ := hO M
@@ -837,12 +815,13 @@ theorem tm_bitLength_tfnp_q1_iff_clock_extraction (OValDef : 𝚺ᴬ₁.Semisent
         (Theory.Proof.sound hCorr (inferInstance : M↓[ℒₒᵣ] ⊧* Peano)))
     rw [ptm_models_subst3_eval, tmBitLengthPsiMatrix_evalV hOM]
     intro x hx
-    rcases zero_or_succ (evalWordCodeV OVal hOM 0 (uTMTFNPCode vCode : M) x ((c : M) * power (lh x + 2) (k : M))) with h0 | ⟨y, hy⟩
+    let r := evalWordCodeV OVal hOM 0 (uTMTFNPCode vCode : M) x ((c : M) * power (lh x + 2) (k : M))
+    rcases zero_or_succ r with h0 | ⟨y, hy⟩
     · exact absurd h0 (hRunM x hx)
     · obtain ⟨hlen, hv⟩ := (hCorrM x hx).2 _ y hy
       exact ⟨y, hy, hlen, hv⟩
   have hPsiToCert : ∀ c k : Nat,
-      (Peano ⊢ (tmBitLengthPsiMatrix OValDef vCode cV kV)/[(↑k : ClosedTerm ℒₒᵣ), ↑c, ↑(uTMTFNPCode vCode)]) →
+      (Peano ⊢ (tmBitLengthPsiMatrix OValDef vCode cV kV)/[(↑k : ClosedTerm ℒₒᵣ), ↑c, uC]) →
       ∃ w : Nat, Peano ⊢ (tmBitLengthCert OValDef vCode cV kV)/[(↑w : ClosedTerm ℒₒᵣ)] := by
     intro c k hPsi
     let w := PNP.CodedClockedFamily.index (uTMTFNPCode vCode) c k
@@ -856,7 +835,7 @@ theorem tm_bitLength_tfnp_q1_iff_clock_extraction (OValDef : 𝚺ᴬ₁.Semisent
     rw [ptm_models_subst1_eval, tmBitLengthCert_evalV hOM, hwEq]
     simpa using hPsiM
   have hCertToClock : (∃ w : Nat, Peano ⊢ (tmBitLengthCert OValDef vCode cV kV)/[(↑w : ClosedTerm ℒₒᵣ)]) →
-      ∃ c k : Nat, Peano ⊢ (tmBitLengthRunsWithinMatrix OValDef)/[(↑k : ClosedTerm ℒₒᵣ), ↑c, ↑(uTMTFNPCode vCode)] := by
+      ∃ c k : Nat, Peano ⊢ (tmBitLengthRunsWithinMatrix OValDef)/[(↑k : ClosedTerm ℒₒᵣ), ↑c, uC] := by
     rintro ⟨w, hw⟩
     let e0 := w.unpair.1; let c0 := w.unpair.2.unpair.1; let k0 := w.unpair.2.unpair.2
     let C := uTMTFNPConst vCode * (e0 + c0 + cV * (cV + 3) ^ kV + 3) ^ uTMTFNPExp
@@ -876,10 +855,12 @@ theorem tm_bitLength_tfnp_q1_iff_clock_extraction (OValDef : 𝚺ᴬ₁.Semisent
     obtain ⟨y0, he0, hyLen, hv0⟩ := hwM x hx
     have hy0W : Word y0 := by
       unfold evalWordCodeV at he0; dsimp only at he0
-      by_cases h2 : observeOracle (e0 : M) (π₁ (execOracle OVal hOM 0 (e0 : M) x ((c0 : M) * power (lh x + 2) (k0 : M)))) = 2
-      · simp only [h2, ↓reduceIte] at he0
+      let obs := observeOracle (e0 : M)
+        (π₁ (execOracle OVal hOM 0 (e0 : M) x ((c0 : M) * power (lh x + 2) (k0 : M))))
+      by_cases h2 : obs = 2
+      · simp only [obs] at h2; simp only [h2, ↓reduceIte] at he0
         rw [← (add_left_inj 1).mp he0]; exact readWorkWord_word _
-      · simp only [h2, ↓reduceIte] at he0
+      · simp only [obs] at h2; simp only [h2, ↓reduceIte] at he0
         exact False.elim (ne_of_lt (add_pos_of_nonneg_of_pos (Arithmetic.zero_le y0) Arithmetic.zero_lt_one) he0)
     obtain ⟨t, y, _, ht, _, hEval, _⟩ := uTMTFNP_halts_of_solverV hOM vCode hx he0 hv0
     have hCeq : (C : M) = (uTMTFNPConst vCode : M) *
@@ -894,16 +875,15 @@ theorem tm_bitLength_tfnp_q1_iff_clock_extraction (OValDef : 𝚺ᴬ₁.Semisent
       (ht.trans (ptm_levin_clock_bound vCode cV kV (e0 : M) (c0 : M) (k0 : M) x y0 hx hy0W hyLen)) hEval
     rw [hmono]; exact ne_of_gt (add_pos_of_nonneg_of_pos (Arithmetic.zero_le y) Arithmetic.zero_lt_one)
   have h1 : TMBitLengthTFNP_Q1 OValDef vCode cV kV ↔
-      ∃ c k : Nat, Peano ⊢ (tmBitLengthRunsWithinMatrix OValDef)/[(↑k : ClosedTerm ℒₒᵣ), ↑c, ↑(uTMTFNPCode vCode)] :=
+      ∃ c k : Nat, Peano ⊢ (tmBitLengthRunsWithinMatrix OValDef)/[(↑k : ClosedTerm ℒₒᵣ), ↑c, uC] :=
     hQ1Cert.trans ⟨hCertToClock, fun ⟨c, k, h⟩ => hPsiToCert c k (hClockToPsi c k h)⟩
   have h2 : TMBitLengthTFNP_Q1 OValDef vCode cV kV ↔
-      ∃ c k : Nat, Peano ⊢ (tmBitLengthPsiMatrix OValDef vCode cV kV)/[(↑k : ClosedTerm ℒₒᵣ), ↑c, ↑(uTMTFNPCode vCode)] :=
+      ∃ c k : Nat, Peano ⊢ (tmBitLengthPsiMatrix OValDef vCode cV kV)/[(↑k : ClosedTerm ℒₒᵣ), ↑c, uC] :=
     hQ1Cert.trans ⟨fun h => let ⟨c, k, hc⟩ := hCertToClock h; ⟨c, k, hClockToPsi c k hc⟩,
       fun ⟨c, k, h⟩ => hPsiToCert c k h⟩
   have h3 : TMBitLengthTFNP_Q1 OValDef vCode cV kV ↔
-      StandardRoot.Heyting ⊢ intuitionisticReading
-        ((tmBitLengthPsi OValDef vCode cV kV)/[(↑(uTMTFNPCode vCode) : ClosedTerm ℒₒᵣ)]) :=
-    h2.trans ⟨fun ⟨c, k, hp⟩ => ptm_heyting_rawCert_of_pa_clock _ (tmBitLengthPsiMatrix_supported OValDef vCode cV kV) _ c k hp,
+      StandardRoot.Heyting ⊢ intuitionisticReading ((tmBitLengthPsi OValDef vCode cV kV)/[uC]) :=
+    h2.trans ⟨fun ⟨c, k, hp⟩ => ptm_heyting_rawCert_of_pa_clock _ (tmBitLengthPsiMatrix_supported _ _ _ _) _ c k hp,
       fun hh => heyting_rawCert_instance_has_pa_clock _ (uTMTFNPCode vCode) hh⟩
   exact ⟨h1, h2, h3⟩
 
@@ -1033,13 +1013,21 @@ variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
 noncomputable def firstZeroConstruction : PR.Construction V firstZeroBlueprint where
   zero v := lh (v 0)
   succ v i z := if z < lh (v 0) then z else if znth (v 0) i = 0 then i else z
-  zero_defined := .mk fun _ => by simp [firstZeroBlueprint]
+  zero_defined := .mk fun _ => by
+    simp only [firstZeroBlueprint, Semiformula.Evalb, Bounding.HierarchySymbol.Semiformula.val_mkSigma,
+      Semiformula.eval_substs, Semiterm.val_bvar, Fin.succ_zero_eq_one,
+      Matrix.comp₂, Matrix.cons_val_zero, Matrix.cons_val_one, lh_defined.iff]
   succ_defined := .mk fun v => by
-    ptm_evalb_simp [firstZeroBlueprint]
+    ptm_fast_is1 V
+    ptm_evalb_simp [firstZeroBlueprint, lh_defined.iff, znth_defined.iff]
     by_cases hz : v 1 < lh (v 3)
-    · simp [hz, not_le_of_gt hz]
+    · simp only [hz, ↓reduceIte, not_le_of_gt hz, false_and, or_false, true_and]
     · have hle : lh (v 3) ≤ v 1 := le_of_not_gt hz
-      by_cases hb : znth (v 3) (v 2) = 0 <;> simp [hz, hle, hb]
+      by_cases hb : znth (v 3) (v 2) = 0
+      · simp only [hz, hle, hb, ↓reduceIte, not_true_eq_false, false_and, false_or, or_false, true_and,
+          not_lt_of_ge hle, not_false_eq_true]
+      · simp only [hz, hle, hb, ↓reduceIte, not_lt_of_ge hle, false_and, false_or, true_and,
+          not_false_eq_true]
 
 /-- Partial scan for the first `0`-bit in `q` across indices `< k`. -/
 noncomputable def firstZeroIter (q k : V) : V := firstZeroConstruction.result ![q] k
@@ -1088,8 +1076,7 @@ private theorem parseQueryDefOf_eval (FIdxDef : 𝚺ᴬ₁.Semisentence 2)
       (validQueryHFS q ∧ res = ⟪1, ⟪queryIdx q, ⟪queryArg q, queryLen q⟫⟫⟫) ∨
       ((¬Word q ∨ lh q ≤ firstZeroIdx q ∨ lh q - (firstZeroIdx q + 1) = 0 ∨
         (lh q - (firstZeroIdx q + 1)) - 1 ≤ firstZeroIdx q) ∧ res = 0) := by
-    ptm_evalb_simp [parseQueryDefOf, validQueryHFS, queryIdx, queryArg, queryLen, hF]
-    simp only [and_assoc]
+    ptm_evalb_simp [parseQueryDefOf, validQueryHFS, queryIdx, queryArg, queryLen, hF]; simp only [and_assoc]
   have hneg : (¬Word q ∨ lh q ≤ firstZeroIdx q ∨ lh q - (firstZeroIdx q + 1) = 0 ∨
       (lh q - (firstZeroIdx q + 1)) - 1 ≤ firstZeroIdx q) ↔ ¬validQueryHFS q := by
     unfold validQueryHFS
@@ -1145,11 +1132,10 @@ private theorem tmLazyStepDefOf_eval (PQDef : 𝚺ᴬ₁.Semisentence 2) (InsDef
       by_cases hn : queryLen (cfgQueryWord (π₁ st)) = N
       · simp only [hn, ↓reduceIte, not_true_eq_false, false_and, or_false, true_and]
         by_cases hmem : queryIdx (cfgQueryWord (π₁ st)) ∈
-            lookup1V (insertKeyV (π₂ st) (queryArg (cfgQueryWord (π₁ st)))) (queryArg (cfgQueryWord (π₁ st))) <;>
-          simp [hmem]
+            lookup1V (insertKeyV (π₂ st) (queryArg (cfgQueryWord (π₁ st))))
+              (queryArg (cfgQueryWord (π₁ st))) <;> simp [hmem]
       · simp [hn]
-    · have h01 : (0 : V) ≠ 1 := zero_ne_one
-      simp [hv, ptm_pi1_zero, h01]
+    · simp [hv, ptm_pi1_zero, Arithmetic.one_ne_zero.symm]
   · simp [hm]
 
 /-- Graph correspondence for `tmLazyStepDef`. -/
@@ -1165,7 +1151,7 @@ private noncomputable def tmLazyRunConstructionOf (StepDef : 𝚺ᴬ₁.Semisent
     PR.Construction V (tmLazyRunBlueprintOf StepDef) where
   zero v := v 2
   succ v _ z := tmLazyStepV (v 0) (v 1) z
-  zero_defined := .mk fun _ => by ptm_evalb_simp [tmLazyRunBlueprintOf]
+  zero_defined := .mk fun _ => by ptm_evalb_simp [tmLazyRunBlueprintOf, Semiformula.Evalb]
   succ_defined := .mk fun _ => by ptm_evalb_simp [tmLazyRunBlueprintOf, hS]
 
 /-- `PR.Construction` realizing `tmLazyRunBlueprint` in any `𝗜𝚺₁` model `V`. -/
@@ -1285,7 +1271,9 @@ private theorem switchedTMPPPOracleDefOf_eval_iff (PQDef TrDef : 𝚺ᴬ₁.Semi
     (switchedTMPPPOracleDefOf PQDef TrDef LPS LPP AdvDef LkpDef).val.Evalb ![r, param, q] ↔
       (validQueryHFS q ∧
         ((∃ d ≤ queryLen q, leastProof.val.Evalb ![d] ∧ queryLen q = triggerNBL d ∧
-            r = by classical exact if queryIdx q ∈ lookup1V (tmAdvTableV (queryLen q) d) (queryArg q) then 1 else 0) ∨
+            r = by
+              classical
+              exact if queryIdx q ∈ lookup1V (tmAdvTableV (queryLen q) d) (queryArg q) then 1 else 0) ∨
          ((∀ d ≤ queryLen q, ¬leastProof.val.Evalb ![d] ∨ triggerNBL d ≠ queryLen q) ∧ r = 0))) ∨
       (¬validQueryHFS q ∧ r = 0) := by
   classical
@@ -1296,22 +1284,21 @@ private theorem switchedTMPPPOracleDefOf_eval_iff (PQDef TrDef : 𝚺ᴬ₁.Semi
     constructor
     · rintro (⟨d, hdn, hdL, hnd, hmem⟩ | ⟨hno, hr0⟩)
       · left; refine ⟨d, hdn, hdL, hnd, ?_⟩
-        rcases hmem with ⟨hm, rfl⟩ | ⟨hm, rfl⟩
-        · simp at hm; simp [hm]
-        · simp at hm; simp [hm]
+        rcases hmem with ⟨hm, rfl⟩ | ⟨hm, rfl⟩ <;> simp_all
       · right; exact ⟨hno, hr0⟩
     · rintro (⟨d, hdn, hdL, hnd, rfl⟩ | ⟨hno, hr0⟩)
       · left; refine ⟨d, hdn, hdL, hnd, ?_⟩
         by_cases hm : queryIdx q ∈ lookup1V (tmAdvTableV (queryLen q) d) (queryArg q) <;> simp [hm]
       · right; exact ⟨hno, hr0⟩
-  · have h01 : (0 : V) ≠ 1 := zero_ne_one
-    simp [hv, ptm_pi1_zero, h01]
+  · simp [hv, ptm_pi1_zero, Arithmetic.one_ne_zero.symm]
 
 private theorem switchedTMPPPOracleDef_eval_iff (r param q : V) :
     switchedTMPPPOracleDef.val.Evalb ![r, param, q] ↔
       (validQueryHFS q ∧
         ((∃ d ≤ queryLen q, leastProof.val.Evalb ![d] ∧ queryLen q = triggerNBL d ∧
-            r = by classical exact if queryIdx q ∈ lookup1V (tmAdvTableV (queryLen q) d) (queryArg q) then 1 else 0) ∨
+            r = by
+              classical
+              exact if queryIdx q ∈ lookup1V (tmAdvTableV (queryLen q) d) (queryArg q) then 1 else 0) ∨
          ((∀ d ≤ queryLen q, ¬leastProof.val.Evalb ![d] ∨ triggerNBL d ≠ queryLen q) ∧ r = 0))) ∨
       (¬validQueryHFS q ∧ r = 0) :=
   switchedTMPPPOracleDefOf_eval_iff parseQueryDef triggerNBLDef leastProofSigmaComp leastProofPiComp
@@ -1369,6 +1356,7 @@ attribute [irreducible] switchedTMPPPOracleDef
 /-- `switchedTMPPPOracleV` is strictly Boolean (`< 2`) on every query word. -/
 theorem switchedTMPPPOracleV_lt_two (param q : V) : switchedTMPPPOracleV param q < 2 := by
   classical
+  ptm_fast_is1 V
   have h := (switchedTMPPPOracleDef_eval_iff _ param q).mp ((switchedTMPPPOracleDef_eval _ param q).mpr rfl)
   rcases h with ⟨_, ⟨_, _, _, _, heq⟩ | ⟨_, h0⟩⟩ | ⟨_, h0⟩
   · rw [heq]; split_ifs <;> norm_num
@@ -1589,9 +1577,7 @@ private theorem tmLazyRunV_agrees_with_oracle {OVal : V → V → V} {OValDef : 
       ![ex, k', e, x, param] ↔ ex = execOracle OVal hO param e x k' := fun ex k' => by
     have h := (execOracleConstruction OVal OValDef hO).result_defined_iff ![ex, k', e, x, param]
     have hf : (fun i : Fin 3 => (![ex, k', e, x, param] : Fin 5 → V) i.succ.succ) = ![e, x, param] :=
-      funext fun ⟨i, hi⟩ => match i with
-        | 0 | 1 | 2 => rfl
-        | _ + 3 => absurd hi (by omega)
+      funext fun ⟨i, hi⟩ => match i with | 0 | 1 | 2 => rfl | _ + 3 => absurd hi (by omega)
     rw [hf] at h
     simpa only [execOracle, Matrix.cons_val_zero, Matrix.cons_val_one] using h
   have hall : ∀ k : V, k ≤ t →
@@ -1599,8 +1585,7 @@ private theorem tmLazyRunV_agrees_with_oracle {OVal : V → V → V} {OValDef : 
     refine pa_ind_param φ ![t, e, N, x, L0, param]
       (fun k => k ≤ t → π₁ (tmLazyRunV e N ⟪initOracle x, L0⟫ k) = π₁ (execOracle OVal hO param e x k))
       (fun k => by ptm_evalb_simp [φ, tmLazyRunDef_eval, hEx])
-      (fun _ => by
-        rw [tmLazyRunV_zero]; simp [execOracle, execOracleConstruction])
+      (fun _ => by rw [tmLazyRunV_zero]; simp [execOracle, execOracleConstruction])
       (fun k ih hk1 => by
         have hk : k ≤ t := le_trans le_self_add hk1
         have hEqK := ih hk
@@ -1609,15 +1594,13 @@ private theorem tmLazyRunV_agrees_with_oracle {OVal : V → V → V} {OValDef : 
         have hPreK1 : PrefixSeq (π₂ (tmLazyRunV e N ⟪initOracle x, L0⟫ (k + 1))) LFinal := by
           have hNDk1 := (tmLazyRunV_props e N ⟪initOracle x, L0⟫ (k + 1) (by simpa using hND)).1
           have hRem := (tmLazyRunV_props e N (tmLazyRunV e N ⟪initOracle x, L0⟫ (k + 1)) d hNDk1).2.1
-          rw [← tmLazyRunV_add, ← hd] at hRem
-          exact prefixSeq_trans hRem hPre
+          rw [← tmLazyRunV_add, ← hd] at hRem; exact prefixSeq_trans hRem hPre
         have hStep := tmLazyStepV_agrees_with_oracle (OVal := OVal) (param := param)
           (e := e) (N := N) (cfg := π₁ (tmLazyRunV e N ⟪initOracle x, L0⟫ k))
           (L := π₂ (tmLazyRunV e N ⟪initOracle x, L0⟫ k)) (tr := π₂ (execOracle OVal hO param e x k))
           hOeq hNDk (by rw [pair_unpair, ← tmLazyRunV_succ]; exact hPreK1)
         rw [pair_unpair, ← tmLazyRunV_succ] at hStep
-        rw [hStep, hEqK, pair_unpair]
-        simp [execOracle, execOracleConstruction]) k
+        rw [hStep, hEqK, pair_unpair]; simp [execOracle, execOracleConstruction]) k
   exact hall t (le_refl t)
 
 private theorem tmDefeatOneV_props {w N L : V} (hND : NoDupSeq L) :
@@ -1782,8 +1765,7 @@ theorem switchedTMPPPOracleV_defeats_lt {d0 w : V} (hd0 : leastProof.val.Evalb !
   · simp only [h2, ↓reduceIte, e, T] at heval
     have hyEq : readWorkWord (π₁ st) = y := by rw [hCfEq]; exact (add_left_inj 1).mp heval
     have h2St : observeOracle e (π₁ st) = 2 := hCfEq ▸ h2
-    have hDefEq : tmDefeatOneV w N (tmAdvTableV N w) =
-        insertKeyV (insertKeyV (π₂ st) u) v := by
+    have hDefEq : tmDefeatOneV w N (tmAdvTableV N w) = insertKeyV (insertKeyV (π₂ st) u) v := by
       rw [hDefEq0]; simp only [h2St, ↓reduceIte, hyEq, hly, u, v]
     rw [hDefEq] at hPreW1
     obtain ⟨hND2, _, _, hNZ1⟩ := insertKeyV_props hND1 u
@@ -1818,19 +1800,28 @@ end SwitchedTMPPPOraclePeano
 
 /-! ### Part 4C: Linear-Step Physical Baseline & Tape-Patching Solvers (`baseTMPPPSolverCode`, `patchTMWordCode`) -/
 
+private def patchRowScanDef : 𝚺ᴬ₁.Semisentence 4 := .mkSigma
+  “r B q N.
+    (∃ j <⁺ q, q = 3 * j ∧ ∃ p0 p1, !packDef p0 (B + 3) (B + 3) 5 ∧
+      !packDef p1 (q + 1) (q + 1) 9 ∧ !hfsRowWDef r p0 p1 p1) ∨
+    (∃ j <⁺ q, q = 3 * j + 1 ∧ ∃ p0, !packDef p0 (q + 1) (q + 1) 7 ∧ !hfsRowAllDef r p0) ∨
+    (∃ j <⁺ q, q = 3 * j + 2 ∧ ∃ p0, !packDef p0 (q + 1) (q + 1) 2 ∧ !hfsRowAllDef r p0)”
+
+private def patchRowWriteDef : 𝚺ᴬ₁.Semisentence 5 := .mkSigma
+  “r N yS q qW.
+    (∃ j <⁺ q, q = qW + 2 * j ∧ ∃ idx b op p0, !subDef idx (2 * N + 2) (j + 1) ∧
+      !znthDef b yS idx ∧ ((b = 0 ∧ op = 4) ∨ (b ≠ 0 ∧ op = 5)) ∧
+      !packDef p0 (q + 1) (q + 1) op ∧ !hfsRowAllDef r p0) ∨
+    (∃ j <⁺ q, q = qW + 2 * j + 1 ∧ ∃ p0, !packDef p0 (q + 1) (q + 1) 1 ∧ !hfsRowAllDef r p0)”
+
 private def patchRowDef : 𝚺ᴬ₁.Semisentence 4 := .mkSigma
   “r N yS q. ∃ B qW qEnd,
     B = 7 * N + 7 ∧ qW = 3 * N + 2 ∧ qEnd = 7 * N + 6 ∧
-    ((q < 3 * N ∧
-      ((∃ j <⁺ q, q = 3 * j ∧ ∃ p0 p1, !packDef p0 (B + 3) (B + 3) 5 ∧ !packDef p1 (q + 1) (q + 1) 9 ∧ !hfsRowWDef r p0 p1 p1) ∨
-       (∃ j <⁺ q, q = 3 * j + 1 ∧ ∃ p0, !packDef p0 (q + 1) (q + 1) 7 ∧ !hfsRowAllDef r p0) ∨
-       (∃ j <⁺ q, q = 3 * j + 2 ∧ ∃ p0, !packDef p0 (q + 1) (q + 1) 2 ∧ !hfsRowAllDef r p0))) ∨
-     (q = 3 * N ∧ ∃ p0 p1, !packDef p0 (3 * N + 1) (3 * N + 1) 3 ∧ !packDef p1 (B + 1) (B + 1) 9 ∧ !hfsRowWDef r p0 p1 p1) ∨
+    ((q < 3 * N ∧ !patchRowScanDef.val r B q N) ∨
+     (q = 3 * N ∧ ∃ p0 p1, !packDef p0 (3 * N + 1) (3 * N + 1) 3 ∧
+       !packDef p1 (B + 1) (B + 1) 9 ∧ !hfsRowWDef r p0 p1 p1) ∨
      (q = 3 * N + 1 ∧ ∃ p0, !packDef p0 qW qW 3 ∧ !hfsRowAllDef r p0) ∨
-     (qW ≤ q ∧ q < qEnd ∧
-      ((∃ j <⁺ q, q = qW + 2 * j ∧ ∃ idx b op p0, !subDef idx (2 * N + 2) (j + 1) ∧ !znthDef b yS idx ∧
-          ((b = 0 ∧ op = 4) ∨ (b ≠ 0 ∧ op = 5)) ∧ !packDef p0 (q + 1) (q + 1) op ∧ !hfsRowAllDef r p0) ∨
-       (∃ j <⁺ q, q = qW + 2 * j + 1 ∧ ∃ p0, !packDef p0 (q + 1) (q + 1) 1 ∧ !hfsRowAllDef r p0))) ∨
+     (qW ≤ q ∧ q < qEnd ∧ !patchRowWriteDef.val r N yS q qW) ∨
      (q = qEnd ∧ ∃ p0, !packDef p0 (B + 11) (B + 11) 5 ∧ !hfsRowAllDef r p0) ∨
      (B ≤ q ∧ ∃ d, !subDef d q B ∧ !fallbackRowDef r B d))”
 
@@ -1871,14 +1862,14 @@ private theorem div3_cases (q : V) :
     “q. (∃ j <⁺ q, q = 3 * j) ∨ (∃ j <⁺ q, q = 3 * j + 1) ∨ (∃ j <⁺ q, q = 3 * j + 2)”
   have h := pa_ind_param φ ![]
     (fun q => (∃ j ≤ q, q = 3 * j) ∨ (∃ j ≤ q, q = 3 * j + 1) ∨ (∃ j ≤ q, q = 3 * j + 2))
-    (fun q => by ptm_evalb_simp [φ])
+    (fun q => by ptm_evalb_simp [φ, Semiformula.Evalb])
     (Or.inl ⟨0, le_refl 0, by simp⟩)
     (fun k ih => by
       rcases ih with ⟨j, hjk, rfl⟩ | ⟨j, hjk, rfl⟩ | ⟨j, hjk, rfl⟩
       · exact Or.inr (Or.inl ⟨j, hjk.trans le_self_add, rfl⟩)
       · exact Or.inr (Or.inr ⟨j, hjk.trans le_self_add, by rw [add_assoc, one_add_one_eq_two]⟩)
-      · exact Or.inl ⟨j + 1, add_le_add_left hjk 1, by
-          rw [mul_add, mul_one, add_assoc]; norm_num⟩) q
+      · exact Or.inl ⟨j + 1, add_le_add_left hjk 1,
+          by rw [mul_add, mul_one, add_assoc, show (2 : V) + 1 = 3 by norm_num]⟩) q
   rcases h with ⟨j, _, hq⟩ | ⟨j, _, hq⟩ | ⟨j, _, hq⟩
   · exact Or.inl ⟨j, hq⟩
   · exact Or.inr (Or.inl ⟨j, hq⟩)
@@ -1888,7 +1879,7 @@ private theorem div2_cases (d : V) : (∃ j : V, d = 2 * j) ∨ (∃ j : V, d = 
   ptm_fast_pa V
   let φ : ArithmeticSemisentence 1 := “d. (∃ j <⁺ d, d = 2 * j) ∨ (∃ j <⁺ d, d = 2 * j + 1)”
   have h := pa_ind_param φ ![] (fun d => (∃ j ≤ d, d = 2 * j) ∨ (∃ j ≤ d, d = 2 * j + 1))
-    (fun d => by ptm_evalb_simp [φ]) (Or.inl ⟨0, le_refl 0, by simp⟩)
+    (fun d => by ptm_evalb_simp [φ, Semiformula.Evalb]) (Or.inl ⟨0, le_refl 0, by simp⟩)
     (fun k ih => by
       rcases ih with ⟨j, hjk, rfl⟩ | ⟨j, hjk, rfl⟩
       · exact Or.inr ⟨j, hjk.trans le_self_add, rfl⟩
@@ -1897,205 +1888,204 @@ private theorem div2_cases (d : V) : (∃ j : V, d = 2 * j) ∨ (∃ j : V, d = 
   · exact Or.inl ⟨j, hd⟩
   · exact Or.inr ⟨j, hd⟩
 
+private theorem ptm_mul_lt_step {k a b : V} (h : a < b) : k * a + k ≤ k * b := by
+  ptm_fast_pa V
+  exact (by rw [mul_add, mul_one] : k * a + k = k * (a + 1)) ▸ Arithmetic.mul_le_mul_left (lt_iff_succ_le.mp h)
+
 private theorem three_mul_disjoint (a b : V) :
     3 * a ≠ 3 * b + 1 ∧ 3 * a ≠ 3 * b + 2 ∧ 3 * a + 1 ≠ 3 * b + 2 := by
   ptm_fast_pa V
-  have hDiff : ∀ x y r : V, 0 < r → r < 3 → 3 * x ≠ 3 * y + r := by
-    intro x y r hr0 hr3 heq
+  have hDiff : ∀ x y r : V, 0 < r → r < 3 → 3 * x ≠ 3 * y + r := fun x y r hr0 hr3 heq => by
     rcases lt_trichotomy x y with hlt | rfl | hgt
-    · have hle : 3 * x + 3 ≤ 3 * y := by
-        calc 3 * x + 3 = 3 * (x + 1) := by rw [mul_add, mul_one]
-          _ ≤ 3 * y := Arithmetic.mul_le_mul_left (lt_iff_succ_le.mp hlt)
-      have hle2 : 3 * x + 3 ≤ 3 * x := by
-        calc 3 * x + 3 ≤ 3 * y := hle
-          _ ≤ 3 * y + r := le_self_add
-          _ = 3 * x := heq.symm
-      exact not_lt_of_ge hle2 (lt_add_of_pos_right (3 * x) (by norm_num : (0 : V) < 3))
+    · exact not_lt_of_ge (((ptm_mul_lt_step hlt).trans le_self_add).trans_eq heq.symm)
+        (lt_add_of_pos_right (3 * x) (by norm_num))
     · exact ne_of_gt hr0 ((add_right_inj (3 * x)).mp (by simpa using heq.symm))
-    · have hle : 3 * y + 3 ≤ 3 * x := by
-        calc 3 * y + 3 = 3 * (y + 1) := by rw [mul_add, mul_one]
-          _ ≤ 3 * x := Arithmetic.mul_le_mul_left (lt_iff_succ_le.mp hgt)
-      exact not_lt_of_ge hle (heq ▸ add_lt_add_right hr3 (3 * y))
-  exact ⟨hDiff a b 1 (by norm_num) (by norm_num), hDiff a b 2 (by norm_num) (by norm_num), fun h => by
-    have h1 : 3 * a + 1 = (3 * b + 1) + 1 := by rw [h, add_assoc, one_add_one_eq_two]
-    exact hDiff a b 1 (by norm_num) (by norm_num) ((add_left_inj 1).mp h1)⟩
+    · exact not_lt_of_ge (ptm_mul_lt_step hgt) (heq ▸ add_lt_add_right hr3 (3 * y))
+  exact ⟨hDiff a b 1 (by norm_num) (by norm_num), hDiff a b 2 (by norm_num) (by norm_num), fun h =>
+    hDiff a b 1 (by norm_num) (by norm_num)
+      ((add_left_inj 1).mp (by rw [h, add_assoc, one_add_one_eq_two] : 3 * a + 1 = (3 * b + 1) + 1))⟩
 
 private theorem two_mul_disjoint (a b : V) : 2 * a ≠ 2 * b + 1 := by
   ptm_fast_pa V; intro heq
   rcases lt_trichotomy a b with hlt | rfl | hgt
-  · have hle : 2 * a + 2 ≤ 2 * b := by
-      calc 2 * a + 2 = 2 * (a + 1) := by rw [mul_add, mul_one]
-        _ ≤ 2 * b := Arithmetic.mul_le_mul_left (lt_iff_succ_le.mp hlt)
-    have hle2 : 2 * a + 2 ≤ 2 * a := by
-      calc 2 * a + 2 ≤ 2 * b := hle
-        _ ≤ 2 * b + 1 := le_self_add
-        _ = 2 * a := heq.symm
-    exact not_lt_of_ge hle2 (lt_add_of_pos_right (2 * a) (by norm_num : (0 : V) < 2))
+  · exact not_lt_of_ge (((ptm_mul_lt_step hlt).trans le_self_add).trans_eq heq.symm)
+      (lt_add_of_pos_right (2 * a) (by norm_num))
   · exact Arithmetic.one_ne_zero ((add_right_inj (2 * a)).mp (by simpa using heq.symm))
-  · have hle : 2 * b + 2 ≤ 2 * a := by
-      calc 2 * b + 2 = 2 * (b + 1) := by rw [mul_add, mul_one]
-        _ ≤ 2 * a := Arithmetic.mul_le_mul_left (lt_iff_succ_le.mp hgt)
-    exact not_lt_of_ge hle (heq ▸ add_lt_add_right (by norm_num) (2 * b))
+  · exact not_lt_of_ge (ptm_mul_lt_step (k := 2) hgt) (by rw [heq]; exact add_lt_add_right (by norm_num) (2 * b))
 
 private theorem two_mul_inj {a b : V} (h : 2 * a = 2 * b) : a = b := by
   ptm_fast_pa V
   rcases lt_trichotomy a b with hlt | rfl | hgt
-  · exfalso; exact not_le_of_gt (by calc 2 * a < 2 * a + 2 := lt_add_of_pos_right _ (by norm_num)
-      _ = 2 * (a + 1) := by rw [mul_add, mul_one]
-      _ ≤ 2 * b := Arithmetic.mul_le_mul_left (lt_iff_succ_le.mp hlt)) (le_of_eq h.symm)
+  · exact absurd ((lt_add_of_pos_right (2 * a) (by norm_num)).trans_le (ptm_mul_lt_step hlt)) (not_lt_of_ge h.ge)
   · rfl
-  · exfalso; exact not_le_of_gt (by calc 2 * b < 2 * b + 2 := lt_add_of_pos_right _ (by norm_num)
-      _ = 2 * (b + 1) := by rw [mul_add, mul_one]
-      _ ≤ 2 * a := Arithmetic.mul_le_mul_left (lt_iff_succ_le.mp hgt)) (le_of_eq h)
+  · exact absurd ((lt_add_of_pos_right (2 * b) (by norm_num)).trans_le (ptm_mul_lt_step hgt)) (not_lt_of_ge h.le)
+
+private theorem ptm_hfsRowAllDef_eval (a b : V) :
+    hfsRowAllDef.val.Evalb ![a, b] ↔ a = hfsRowAll b := by
+  ptm_evalb_simp [hfsRowAllDef, hfsRowAll]
+
+private theorem ptm_hfsRowWDef_eval (a i0 i1 i2 : V) :
+    hfsRowWDef.val.Evalb ![a, i0, i1, i2] ↔ a = hfsRowW i0 i1 i2 := by
+  ptm_evalb_simp [hfsRowWDef, hfsRowW]
+
+private theorem ptm_ite_cons {c : Prop} [Decidable c] {R : Prop} {a x y : V}
+    (h : ¬c → (R ↔ a = y)) (hExcl : c → ¬R) : ((c ∧ a = x) ∨ R) ↔ a = if c then x else y := by
+  by_cases hc : c
+  · simp [hc, hExcl hc]
+  · simp [hc, h hc]
+
+private theorem ptm_step_le {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻]
+    {n m j : V} (hn : n ≤ j) (hne : j ≠ n) (hm : n + 1 = m) : m ≤ j :=
+  hm ▸ ptm_succ_le_of_ne hn hne
+
+private theorem ptm_fallbackRow_ge11 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] {j : V}
+    (h0 : j ≠ 0) (h1 : j ≠ 1) (h2 : j ≠ 2) (h3 : j ≠ 3) (h4 : j ≠ 4) (h5 : j ≠ 5)
+    (h6 : j ≠ 6) (h7 : j ≠ 7) (h8 : j ≠ 8) (h9 : j ≠ 9) (h10 : j ≠ 10) : (11 : V) ≤ j :=
+  have s1 := ptm_step_le (Arithmetic.zero_le j) h0 (zero_add 1)
+  have s2 := ptm_step_le s1 h1 one_add_one_eq_two
+  have s3 := ptm_step_le s2 h2 (by norm_num); have s4 := ptm_step_le s3 h3 (by norm_num)
+  have s5 := ptm_step_le s4 h4 (by norm_num); have s6 := ptm_step_le s5 h5 (by norm_num)
+  have s7 := ptm_step_le s6 h6 (by norm_num); have s8 := ptm_step_le s7 h7 (by norm_num)
+  have s9 := ptm_step_le s8 h8 (by norm_num); have s10 := ptm_step_le s9 h9 (by norm_num)
+  ptm_step_le s10 h10 (by norm_num)
+
+private theorem patchRowScanDef_eval (r B q N : V) :
+    patchRowScanDef.val.Evalb ![r, B, q, N] ↔
+      r = (by
+        classical exact
+          if ∃ j : V, q = 3 * j then hfsRowW (pack (B + 3) (B + 3) 5) (pack (q + 1) (q + 1) 9) (pack (q + 1) (q + 1) 9)
+          else if ∃ j : V, q = 3 * j + 1 then hfsRowAll (pack (q + 1) (q + 1) 7)
+          else hfsRowAll (pack (q + 1) (q + 1) 2)) := by
+  classical
+  ptm_fast_pa V
+  ptm_evalb_simp [patchRowScanDef, ptm_hfsRowAllDef_eval, ptm_hfsRowWDef_eval]
+  have hj3 : ∀ j : V, j ≤ 3 * j := fun j => by
+    rw [show (3 : V) = 1 + 2 by norm_num, add_mul, one_mul]
+    exact le_self_add
+  rcases div3_cases q with ⟨j, rfl⟩ | ⟨j, rfl⟩ | ⟨j, rfl⟩
+  · have hjle := hj3 j
+    simp only [show ∃ k : V, 3 * j = 3 * k from ⟨j, rfl⟩, ↓reduceIte]
+    exact ⟨fun h => h.elim (fun ⟨_, _, _, hr⟩ => hr) (fun h => h.elim
+        (fun ⟨k, _, hk, _⟩ => absurd hk (three_mul_disjoint j k).1)
+        (fun ⟨k, _, hk, _⟩ => absurd hk (three_mul_disjoint j k).2.1)),
+      fun hr => Or.inl ⟨j, hjle, rfl, hr⟩⟩
+  · have hjle : j ≤ 3 * j + 1 := (hj3 j).trans le_self_add
+    have hne0 : ¬∃ k : V, 3 * j + 1 = 3 * k := fun ⟨k, hk⟩ => (three_mul_disjoint k j).1 hk.symm
+    simp only [hne0, show ∃ k : V, 3 * j + 1 = 3 * k + 1 from ⟨j, rfl⟩, ↓reduceIte]
+    exact ⟨fun h => h.elim (fun ⟨k, _, hk, _⟩ => absurd hk.symm (three_mul_disjoint k j).1) (fun h => h.elim
+        (fun ⟨_, _, _, hr⟩ => hr) (fun ⟨k, _, hk, _⟩ => absurd hk (three_mul_disjoint j k).2.2)),
+      fun hr => Or.inr (Or.inl ⟨j, hjle, rfl, hr⟩)⟩
+  · have hjle : j ≤ 3 * j + 2 := (hj3 j).trans le_self_add
+    have hne0 : ¬∃ k : V, 3 * j + 2 = 3 * k := fun ⟨k, hk⟩ => (three_mul_disjoint k j).2.1 hk.symm
+    have hne1 : ¬∃ k : V, 3 * j + 2 = 3 * k + 1 := fun ⟨k, hk⟩ => (three_mul_disjoint k j).2.2 hk.symm
+    simp only [hne0, hne1, ↓reduceIte]
+    exact ⟨fun h => h.elim (fun ⟨k, _, hk, _⟩ => absurd hk.symm (three_mul_disjoint k j).2.1) (fun h => h.elim
+        (fun ⟨k, _, hk, _⟩ => absurd hk.symm (three_mul_disjoint k j).2.2) (fun ⟨_, _, _, hr⟩ => hr)),
+      fun hr => Or.inr (Or.inr ⟨j, hjle, rfl, hr⟩)⟩
+
+private theorem patchRowWriteDef_eval (r N yStar q qW : V) (hqW : qW ≤ q) :
+    patchRowWriteDef.val.Evalb ![r, N, yStar, q, qW] ↔
+      r = (by
+        classical exact
+          if h : ∃ j : V, q = qW + 2 * j then
+            let j := Classical.choose h
+            let op : V := if znth yStar ((2 * N + 2) - (j + 1)) = 0 then 4 else 5
+            hfsRowAll (pack (q + 1) (q + 1) op)
+          else hfsRowAll (pack (q + 1) (q + 1) 1)) := by
+  classical
+  ptm_fast_pa V
+  ptm_evalb_simp [patchRowWriteDef, ptm_hfsRowAllDef_eval]
+  obtain ⟨d, rfl⟩ := le_iff_exists_add.mp hqW
+  rcases div2_cases d with ⟨j, rfl⟩ | ⟨j, rfl⟩
+  · have hEx : ∃ k : V, qW + 2 * j = qW + 2 * k := ⟨j, rfl⟩
+    have hChoose : Classical.choose hEx = j := two_mul_inj ((add_right_inj qW).mp (Classical.choose_spec hEx).symm)
+    have hjle : j ≤ qW + 2 * j := (show j ≤ 2 * j by rw [two_mul]; exact le_self_add).trans le_add_self
+    simp only [hEx, ↓reduceDIte, hChoose]
+    constructor
+    · rintro (⟨k, _, hk, hBit⟩ | ⟨k, _, hk⟩)
+      · have hkj : k = j := two_mul_inj ((add_right_inj qW).mp hk.symm)
+        rw [hkj] at hBit
+        obtain ⟨op, hBit, hr⟩ := hBit
+        rcases hBit with ⟨h0, rfl⟩ | ⟨h0, rfl⟩ <;> simp [h0, hr]
+      · exact absurd ((add_right_inj qW).mp (by rw [← add_assoc]; exact hk.1)) (two_mul_disjoint j k)
+    · intro hr; left; refine ⟨j, hjle, rfl, ?_⟩
+      by_cases h0 : znth yStar ((2 * N + 2) - (j + 1)) = 0
+      · exact ⟨4, Or.inl ⟨h0, rfl⟩, by simpa [h0] using hr⟩
+      · exact ⟨5, Or.inr ⟨h0, rfl⟩, by simpa [h0] using hr⟩
+  · have hNo : ¬∃ k : V, qW + (2 * j + 1) = qW + 2 * k := fun ⟨k, hk⟩ =>
+      two_mul_disjoint k j ((add_right_inj qW).mp hk).symm
+    have hjle : j ≤ qW + (2 * j + 1) :=
+      ((show j ≤ 2 * j by rw [two_mul]; exact le_self_add).trans le_self_add).trans le_add_self
+    simp only [hNo, ↓reduceDIte]
+    constructor
+    · rintro (⟨k, _, hk, _⟩ | ⟨_, _, _, hr⟩)
+      · exact absurd ⟨k, hk⟩ hNo
+      · exact hr
+    · intro hr; right; exact ⟨j, hjle, by ac_rfl, hr⟩
 
 private theorem patchRowDef_eval (r N yStar q : V) :
     patchRowDef.val.Evalb ![r, N, yStar, q] ↔ r = patchRow N yStar q := by
   classical
   ptm_fast_pa V
-  have hAll : ∀ a b : V, hfsRowAllDef.val.Evalb ![a, b] ↔ a = hfsRowAll b := fun a b => by
-    ptm_evalb_simp [hfsRowAllDef, hfsRowAll]
-  have hW : ∀ a i0 i1 i2 : V, hfsRowWDef.val.Evalb ![a, i0, i1, i2] ↔ a = hfsRowW i0 i1 i2 := fun a i0 i1 i2 => by
-    ptm_evalb_simp [hfsRowWDef, hfsRowW]
   have hQ : ∀ a i0 i1 i2 : V, hfsRowQDef.val.Evalb ![a, i0, i1, i2] ↔ a = hfsRowQ i0 i1 i2 := fun a i0 i1 i2 => by
     ptm_evalb_simp [hfsRowQDef, hfsRowQ]
   have hFb : ∀ a B j : V, fallbackRowDef.val.Evalb ![a, B, j] ↔ a = fallbackRow B j := fun a B j => by
-    ptm_evalb_simp [fallbackRowDef, hAll, hW, hQ]
+    ptm_evalb_simp [fallbackRowDef, ptm_hfsRowAllDef_eval, ptm_hfsRowWDef_eval, hQ]
+    simp only [exists_or, exists_const, ↓existsAndEq, exists_and_left, exists_eq_left,
+      exists_eq_left', true_and]
     unfold fallbackRow
-    by_cases h11 : (11 : V) ≤ j
-    · have hne : ∀ k : V, k < 11 → j ≠ k := fun k hk h => not_le_of_gt (h ▸ hk) h11
-      simp [h11, hne 0 (by norm_num), hne 1 (by norm_num), hne 2 (by norm_num), hne 3 (by norm_num),
-        hne 4 (by norm_num), hne 5 (by norm_num), hne 6 (by norm_num), hne 7 (by norm_num),
-        hne 8 (by norm_num), hne 9 (by norm_num), hne 10 (by norm_num)]
-    · have hj := lt_of_not_ge h11
-      have hcases : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨
-          j = 6 ∨ j = 7 ∨ j = 8 ∨ j = 9 ∨ j = 10 := by
-        rcases zero_or_succ j with rfl | ⟨j1, rfl⟩; · exact Or.inl rfl
-        rcases zero_or_succ j1 with rfl | ⟨j2, rfl⟩; · exact Or.inr (Or.inl (by simp))
-        rcases zero_or_succ j2 with rfl | ⟨j3, rfl⟩; · exact Or.inr (Or.inr (Or.inl (by norm_num)))
-        rcases zero_or_succ j3 with rfl | ⟨j4, rfl⟩; · exact Or.inr (Or.inr (Or.inr (Or.inl (by norm_num))))
-        rcases zero_or_succ j4 with rfl | ⟨j5, rfl⟩; · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl (by norm_num)))))
-        rcases zero_or_succ j5 with rfl | ⟨j6, rfl⟩; · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl (by norm_num))))))
-        rcases zero_or_succ j6 with rfl | ⟨j7, rfl⟩; · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl (by norm_num)))))))
-        rcases zero_or_succ j7 with rfl | ⟨j8, rfl⟩; · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl (by norm_num))))))))
-        rcases zero_or_succ j8 with rfl | ⟨j9, rfl⟩; · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl (by norm_num)))))))))
-        rcases zero_or_succ j9 with rfl | ⟨j10, rfl⟩; · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl (by norm_num))))))))))
-        rcases zero_or_succ j10 with rfl | ⟨j11, rfl⟩; · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (by norm_num))))))))))
-        exfalso; exact not_le_of_gt hj (by
-          rw [show (11 : V) = 0 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 by norm_num]
-          exact add_le_add_left (add_le_add_left (add_le_add_left (add_le_add_left (add_le_add_left
-            (add_le_add_left (add_le_add_left (add_le_add_left (add_le_add_left (add_le_add_left
-              (add_le_add_left (Arithmetic.zero_le j11) 1) 1) 1) 1) 1) 1) 1) 1) 1) 1) 1)
-      rcases hcases with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> norm_num
-  ptm_evalb_simp [patchRowDef, hAll, hW, hQ, hFb]
+    refine ptm_ite_cons (fun h0 => ptm_ite_cons (fun h1 => ptm_ite_cons (fun h2 =>
+      ptm_ite_cons (fun h3 => ptm_ite_cons (fun h4 => ptm_ite_cons (fun h5 =>
+      ptm_ite_cons (fun h6 => ptm_ite_cons (fun h7 => ptm_ite_cons (fun h8 =>
+      ptm_ite_cons (fun h9 => ptm_ite_cons (fun h10 =>
+        ⟨fun ⟨_, hr⟩ => hr, fun hr => ⟨ptm_fallbackRow_ge11 h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10, hr⟩⟩)
+        ?_) ?_) ?_) ?_) ?_) ?_) ?_) ?_) ?_) ?_) ?_
+    all_goals
+      intro hk; subst hk
+      repeat refine not_or.mpr ⟨fun h => absurd h.1 (by norm_num), ?_⟩
+      exact fun h => absurd h.1 (not_le_of_gt (by norm_num))
+  ptm_evalb_simp [patchRowDef, ptm_hfsRowAllDef_eval, ptm_hfsRowWDef_eval, hFb, patchRowScanDef_eval]
   unfold patchRow; dsimp only
   let B := 7 * N + 7; let qW := 3 * N + 2; let qEnd := 7 * N + 6
   have h1 : 3 * N < 3 * N + 1 := lt_add_one _
   have h2 : 3 * N + 1 < qW := by dsimp only [qW]; rw [show (2 : V) = 1 + 1 by norm_num, ← add_assoc]; exact lt_add_one _
   have h3 : qW < qEnd := by
     dsimp only [qW, qEnd]; rw [show (7 : V) = 3 + 4 by norm_num, add_mul, show (6 : V) = 2 + 4 by norm_num]
-    calc 3 * N + 2 < 3 * N + 2 + 4 := lt_add_of_pos_right _ (by norm_num)
-      _ ≤ 3 * N + 4 * N + (2 + 4) := by have : 3 * N + 2 + 4 ≤ 3 * N + 2 + 4 + 4 * N := le_self_add; exact this.trans (le_of_eq (by ac_rfl))
+    exact (lt_add_of_pos_right _ (by norm_num)).trans_le
+      ((le_self_add : 3 * N + 2 + 4 ≤ 3 * N + 2 + 4 + 4 * N).trans_eq (by ac_rfl))
   have h4 : qEnd < B := by dsimp only [qEnd, B]; rw [show (7 : V) = 6 + 1 by norm_num, ← add_assoc]; exact lt_add_one _
   by_cases hc1 : q < 3 * N
-  · have hn2 : q ≠ 3 * N := ne_of_lt hc1
-    have hn3 : q ≠ 3 * N + 1 := ne_of_lt (lt_trans hc1 h1)
-    have hn4 : ¬(qW ≤ q) := not_le.mpr (lt_trans hc1 (lt_trans h1 h2))
+  · have hn4 : ¬(qW ≤ q) := not_le.mpr (lt_trans hc1 (lt_trans h1 h2))
     have hn5 : q ≠ qEnd := ne_of_lt (lt_trans hc1 (lt_trans h1 (lt_trans h2 h3)))
     have hn6 : ¬(B ≤ q) := not_le.mpr (lt_trans hc1 (lt_trans h1 (lt_trans h2 (lt_trans h3 h4))))
     simp only [qW, qEnd, B] at hn4 hn5 hn6 ⊢
-    simp only [hc1, hn2, hn3, hn4, hn5, hn6, false_and, true_and, false_or, or_false, ↓reduceIte]
-    rcases div3_cases q with ⟨j, rfl⟩ | ⟨j, rfl⟩ | ⟨j, rfl⟩
-    · have hjle : j ≤ 3 * j := by rw [show (3 : V) = 1 + 2 by norm_num, add_mul, one_mul]; exact le_self_add
-      have hne1 : ¬∃ k : V, 3 * j = 3 * k + 1 := fun ⟨k, hk⟩ => (three_mul_disjoint j k).1 hk
-      have hne2 : ¬∃ k : V, 3 * j = 3 * k + 2 := fun ⟨k, hk⟩ => (three_mul_disjoint j k).2.1 hk
-      simp only [show ∃ k : V, 3 * j = 3 * k from ⟨j, rfl⟩, ↓reduceIte]
-      constructor
-      · rintro (⟨_, _, _, hr⟩ | ⟨k, _, hk, _⟩ | ⟨k, _, hk, _⟩)
-        · exact hr
-        · exact absurd hk (three_mul_disjoint j k).1
-        · exact absurd hk (three_mul_disjoint j k).2.1
-      · intro hr; exact Or.inl ⟨j, hjle, rfl, hr⟩
-    · have hjle : j ≤ 3 * j + 1 :=
-        (show j ≤ 3 * j by rw [show (3 : V) = 1 + 2 by norm_num, add_mul, one_mul]; exact le_self_add).trans le_self_add
-      have hne0 : ¬∃ k : V, 3 * j + 1 = 3 * k := fun ⟨k, hk⟩ => (three_mul_disjoint k j).1 hk.symm
-      simp only [hne0, show ∃ k : V, 3 * j + 1 = 3 * k + 1 from ⟨j, rfl⟩, ↓reduceIte]
-      constructor
-      · rintro (⟨k, _, hk, _⟩ | ⟨_, _, _, hr⟩ | ⟨k, _, hk, _⟩)
-        · exact absurd hk.symm (three_mul_disjoint k j).1
-        · exact hr
-        · exact absurd hk (three_mul_disjoint j k).2.2
-      · intro hr; exact Or.inr (Or.inl ⟨j, hjle, rfl, hr⟩)
-    · have hjle : j ≤ 3 * j + 2 :=
-        (show j ≤ 3 * j by rw [show (3 : V) = 1 + 2 by norm_num, add_mul, one_mul]; exact le_self_add).trans le_self_add
-      have hne0 : ¬∃ k : V, 3 * j + 2 = 3 * k := fun ⟨k, hk⟩ => (three_mul_disjoint k j).2.1 hk.symm
-      have hne1 : ¬∃ k : V, 3 * j + 2 = 3 * k + 1 := fun ⟨k, hk⟩ => (three_mul_disjoint k j).2.2 hk.symm
-      simp only [hne0, hne1, ↓reduceIte]
-      constructor
-      · rintro (⟨k, _, hk, _⟩ | ⟨k, _, hk, _⟩ | ⟨_, _, _, hr⟩)
-        · exact absurd hk.symm (three_mul_disjoint k j).2.1
-        · exact absurd hk.symm (three_mul_disjoint k j).2.2
-        · exact hr
-      · intro hr; exact Or.inr (Or.inr ⟨j, hjle, rfl, hr⟩)
+    simp only [hc1, ne_of_lt hc1, ne_of_lt (lt_trans hc1 h1), hn4, hn5, hn6,
+      false_and, true_and, false_or, or_false, ↓reduceIte]
   · by_cases hc2 : q = 3 * N
-    · subst hc2
-      simp only [qW, qEnd, B] at h1 h2 h3 h4 ⊢
+    · subst hc2; simp only [qW, qEnd, B] at h1 h2 h3 h4 ⊢
       simp only [_root_.lt_irrefl, ne_of_lt h1, not_le.mpr (lt_trans h1 h2), ne_of_lt (lt_trans h1 (lt_trans h2 h3)),
         not_le.mpr (lt_trans h1 (lt_trans h2 (lt_trans h3 h4))), false_and, true_and, false_or, or_false, ↓reduceIte]
     · by_cases hc3 : q = 3 * N + 1
-      · subst hc3
-        simp only [qW, qEnd, B] at h1 h2 h3 h4 ⊢
+      · subst hc3; simp only [qW, qEnd, B] at h1 h2 h3 h4 ⊢
         simp only [not_lt.mpr (le_of_lt h1), (ne_of_lt h1).symm, not_le.mpr h2, ne_of_lt (lt_trans h2 h3),
           not_le.mpr (lt_trans h2 (lt_trans h3 h4)), false_and, true_and, false_or, or_false, ↓reduceIte]
       · by_cases hc4 : qW ≤ q ∧ q < qEnd
-        · have hn5 : q ≠ qEnd := ne_of_lt hc4.2
-          have hn6 : ¬(B ≤ q) := not_le.mpr (lt_trans hc4.2 h4)
+        · have hn5 : q ≠ qEnd := ne_of_lt hc4.2; have hn6 : ¬(B ≤ q) := not_le.mpr (lt_trans hc4.2 h4)
           simp only [qW, qEnd, B] at hc4 hn5 hn6 ⊢
           simp only [hc1, hc2, hc3, hc4.1, hc4.2, hn5, hn6, false_and, true_and, false_or, or_false, ↓reduceIte]
-          obtain ⟨d, rfl⟩ := le_iff_exists_add.mp hc4.1
-          rcases div2_cases d with ⟨j, rfl⟩ | ⟨j, rfl⟩
-          · have hEx : ∃ k : V, qW + 2 * j = qW + 2 * k := ⟨j, rfl⟩
-            have hChoose : Classical.choose hEx = j := two_mul_inj ((add_right_inj qW).mp (Classical.choose_spec hEx).symm)
-            have hjle : j ≤ qW + 2 * j := (show j ≤ 2 * j by rw [two_mul]; exact le_self_add).trans le_add_self
-            simp only [qW] at hEx hChoose hjle
-            simp only [hEx, ↓reduceDIte, hChoose]
-            constructor
-            · rintro (⟨k, _, hk, hBit⟩ | ⟨k, _, hk⟩)
-              · have hkj : k = j := two_mul_inj ((add_right_inj (3 * N + 2)).mp hk.symm)
-                rw [hkj] at hBit
-                obtain ⟨op, hBit, hr⟩ := hBit
-                rcases hBit with ⟨h0, rfl⟩ | ⟨h0, rfl⟩ <;> simp [h0, hr]
-              · exact absurd ((add_right_inj (3 * N + 2)).mp (by rw [← add_assoc]; exact hk.1)) (two_mul_disjoint j k)
-            · intro hr; left; refine ⟨j, hjle, rfl, ?_⟩
-              by_cases h0 : znth yStar ((2 * N + 2) - (j + 1)) = 0
-              · exact ⟨4, Or.inl ⟨h0, rfl⟩, by simpa [h0] using hr⟩
-              · exact ⟨5, Or.inr ⟨h0, rfl⟩, by simpa [h0] using hr⟩
-          · have hNo : ¬∃ k : V, qW + (2 * j + 1) = qW + 2 * k := fun ⟨k, hk⟩ =>
-              two_mul_disjoint k j ((add_right_inj qW).mp hk).symm
-            have hjle : j ≤ qW + (2 * j + 1) :=
-              ((show j ≤ 2 * j by rw [two_mul]; exact le_self_add).trans le_self_add).trans le_add_self
-            simp only [qW] at hNo hjle
-            simp only [hNo, ↓reduceDIte]
-            constructor
-            · rintro (⟨k, _, hk, _⟩ | ⟨_, _, _, hr⟩)
-              · exact absurd ⟨k, hk⟩ hNo
-              · exact hr
-            · intro hr; right; exact ⟨j, hjle, by ac_rfl, hr⟩
+          exact patchRowWriteDef_eval r N yStar q (3 * N + 2) hc4.1
         · by_cases hc5 : q = qEnd
-          · subst hc5
-            simp only [qW, qEnd, B] at hc1 hc2 hc3 h4 ⊢
-            simp only [hc1, hc2, hc3, _root_.lt_irrefl, and_false, not_le.mpr h4, false_and, true_and, false_or, or_false, ↓reduceIte]
+          · subst hc5; simp only [qW, qEnd, B] at hc1 hc2 hc3 h4 ⊢
+            simp only [hc1, hc2, hc3, _root_.lt_irrefl, and_false, not_le.mpr h4,
+              false_and, true_and, false_or, or_false, ↓reduceIte]
           · have hc6 : B ≤ q := by
-              by_contra hlt; have hqB : q < B := lt_of_not_ge hlt
-              have hqLeEnd : q ≤ qEnd := lt_succ_iff_le.mp (by dsimp only [B, qEnd] at hqB ⊢; rwa [show (7 : V) = 6 + 1 by norm_num, ← add_assoc] at hqB)
-              have hqLtEnd : q < qEnd := lt_of_le_of_ne hqLeEnd hc5
-              have hqGeQW : qW ≤ q := by
-                have h1' : 3 * N ≤ q := le_of_not_gt hc1
-                have h2' : 3 * N + 1 ≤ q := lt_iff_succ_le.mp (lt_of_le_of_ne h1' (Ne.symm hc2))
-                have h3' : 3 * N + 2 ≤ q := by
-                  rw [show (2 : V) = 1 + 1 by norm_num, ← add_assoc]
-                  exact lt_iff_succ_le.mp (lt_of_le_of_ne h2' (Ne.symm hc3))
-                exact h3'
-              exact hc4 ⟨hqGeQW, hqLtEnd⟩
+              by_contra hlt
+              have hqLtEnd : q < qEnd := lt_of_le_of_ne (lt_succ_iff_le.mp (by
+                have hqB : q < B := lt_of_not_ge hlt
+                dsimp only [B, qEnd] at hqB ⊢; rwa [show (7 : V) = 6 + 1 by norm_num, ← add_assoc] at hqB)) hc5
+              have h2' : 3 * N + 1 ≤ q := lt_iff_succ_le.mp (lt_of_le_of_ne (le_of_not_gt hc1) (Ne.symm hc2))
+              rw [show qW = 3 * N + 1 + 1 by dsimp only [qW]; rw [show (2 : V) = 1 + 1 by norm_num, ← add_assoc]] at hc4
+              exact hc4 ⟨lt_iff_succ_le.mp (lt_of_le_of_ne h2' (Ne.symm hc3)), hqLtEnd⟩
             simp only [qW, qEnd, B] at hc1 hc2 hc3 hc4 hc5 hc6 ⊢
             simp only [hc1, hc2, hc3, hc4, hc5, hc6, false_and, true_and, false_or, or_false, ↓reduceIte]
             exact ⟨fun h => h.elim (fun h' => absurd ⟨h'.1, h'.2.1⟩ hc4) id, Or.inr⟩
@@ -2103,7 +2093,7 @@ private theorem patchRowDef_eval (r N yStar q : V) :
 private noncomputable def patchTMBuildConstruction : PR.Construction V patchTMBuildBlueprint where
   zero := fun _ => 0
   succ := fun v k z => patchRow (v 0) (v 1) ((7 * v 0 + 19) - (k + 1)) ∷ z
-  zero_defined := .mk fun _ => by ptm_evalb_simp [patchTMBuildBlueprint]
+  zero_defined := .mk fun _ => by ptm_evalb_simp [patchTMBuildBlueprint, Semiformula.Evalb]
   succ_defined := .mk fun v => by ptm_evalb_simp [patchTMBuildBlueprint, patchRowDef_eval]
 
 /-- Genuine linear-step `(7 * N + 19)`-state physical two-tape patching machine `patchTMWordCode N yStar`
@@ -2131,7 +2121,7 @@ private theorem patchTMWordCode_rows (N yStar : V) :
           have hf : (fun i : Fin 2 => (![r, m, N, yStar] : Fin 4 → V) i.succ.succ) = ![N, yStar] :=
             funext fun ⟨i, hi⟩ => match i with | 0 | 1 => rfl | _ + 2 => absurd hi (by omega)
           rw [hf] at h; simpa only [iter, Matrix.cons_val_zero, Matrix.cons_val_one] using h
-        ptm_evalb_simp [φ, hRes, patchRowDef_eval, L]
+        ptm_evalb_simp [φ, L, hRes, patchRowDef_eval]
         exact ⟨fun h hm => ⟨(h hm).1, fun i hi => ((h hm).2 i hi).symm⟩,
           fun h hm => ⟨(h hm).1, fun i hi => ((h hm).2 i hi).symm⟩⟩)
       (fun _ => ⟨by simp [iter, patchTMBuildConstruction], fun i hi => absurd hi (not_lt_of_ge (Arithmetic.zero_le i))⟩)
@@ -2146,17 +2136,247 @@ private theorem patchTMWordCode_rows (N yStar : V) :
         · rw [nth_adjoin_zero, add_zero]
         · rw [nth_adjoin_succ, hNm j ((add_lt_add_iff_right 1).mp (by simpa using hi))]
           congr 1
-          have h1 := sub_add_self_of_le hm1
-          have h2 := sub_add_self_of_le hm
           have hSub : L - m = (L - (m + 1)) + 1 := (add_left_inj m).mp
-            (h2.trans (by calc L = (L - (m + 1)) + (m + 1) := h1.symm
-              _ = ((L - (m + 1)) + 1) + m := by ac_rfl))
+            ((sub_add_self_of_le hm).trans (by
+              calc L = (L - (m + 1)) + (m + 1) := (sub_add_self_of_le hm1).symm
+                _ = ((L - (m + 1)) + 1) + m := by ac_rfl))
           rw [hSub]; ac_rfl)
   obtain ⟨hLen, hNth⟩ := hInd L (le_refl L)
   refine ⟨hLen, fun q hq => ?_⟩
   have h0 := hNth q hq
-  rw [Arithmetic.sub_self, zero_add] at h0
-  exact h0
+  rw [Arithmetic.sub_self, zero_add] at h0; exact h0
+
+private theorem ptm_step_hfs_all {OVal : V → V → V} {param e q q' wL s wR bR qH qR tr op : V}
+    (hq : q < len e) (hq' : q' < len e) (hs : s < 3) (hqH : qH < 3)
+    (hR : nth e q = hfsRowAll (pack q' q' op))
+    (hop1 : 1 ≤ op := by norm_num) (hop10 : op ≤ 10 := by norm_num) :
+    stepOracleVal OVal param e ⟪pack q (pack wL s wR) (pack bR qH qR), tr⟫ =
+      ⟪ordinaryOracle q' op (pack q (pack wL s wR) (pack bR qH qR)), tr⟫ :=
+  step_hfs_ord op hq hq' hs hqH (by rw [hR, hfsRowAll_len]) (by rw [hR]; exact hfsRowAll_nth hs hqH)
+    hop1 hop10
+
+private theorem patchRow_scan0 {N yStar k : V} (hq : 3 * k < 3 * N) :
+    patchRow N yStar (3 * k) = hfsRowW (pack (7 * N + 7 + 3) (7 * N + 7 + 3) 5)
+      (pack (3 * k + 1) (3 * k + 1) 9) (pack (3 * k + 1) (3 * k + 1) 9) := by
+  unfold patchRow; simp only [hq, show ∃ j : V, 3 * k = 3 * j from ⟨k, rfl⟩, ↓reduceIte]
+
+private theorem patchRow_scan1 {N yStar k : V} (hq : 3 * k + 1 < 3 * N) :
+    patchRow N yStar (3 * k + 1) = hfsRowAll (pack (3 * k + 2) (3 * k + 2) 7) := by
+  unfold patchRow
+  have h0 : ¬∃ j : V, 3 * k + 1 = 3 * j := fun ⟨j, hj⟩ => (three_mul_disjoint j k).1 hj.symm
+  simp only [hq, h0, show ∃ j : V, 3 * k + 1 = 3 * j + 1 from ⟨k, rfl⟩, ↓reduceIte, add_assoc, one_add_one_eq_two]
+
+private theorem patchRow_scan2 {N yStar k : V} (hq : 3 * k + 2 < 3 * N) :
+    patchRow N yStar (3 * k + 2) = hfsRowAll (pack (3 * (k + 1)) (3 * (k + 1)) 2) := by
+  unfold patchRow
+  have h0 : ¬∃ j : V, 3 * k + 2 = 3 * j := fun ⟨j, hj⟩ => (three_mul_disjoint j k).2.1 hj.symm
+  have h1 : ¬∃ j : V, 3 * k + 2 = 3 * j + 1 := fun ⟨j, hj⟩ => (three_mul_disjoint j k).2.2 hj.symm
+  simp only [hq, h0, h1, ↓reduceIte]; rw [mul_add, mul_one, add_assoc, show (2 : V) + 1 = 3 by norm_num]
+
+private theorem patchRow_3N (N yStar : V) :
+    patchRow N yStar (3 * N) = hfsRowW (pack (3 * N + 1) (3 * N + 1) 3)
+      (pack (7 * N + 7 + 1) (7 * N + 7 + 1) 9) (pack (7 * N + 7 + 1) (7 * N + 7 + 1) 9) := by unfold patchRow; simp
+
+private theorem patchRow_3N1 (N yStar : V) :
+    patchRow N yStar (3 * N + 1) = hfsRowAll (pack (3 * N + 2) (3 * N + 2) 3) := by
+  ptm_fast_pa V; unfold patchRow
+  simp [not_lt.mpr (le_self_add : 3 * N ≤ 3 * N + 1), ne_of_gt (lt_add_one (3 * N))]
+
+private theorem patchRow_not_low {N q : V} (hq : 3 * N + 2 ≤ q) :
+    ¬(q < 3 * N) ∧ q ≠ 3 * N ∧ q ≠ 3 * N + 1 := by
+  ptm_fast_pa V
+  have h1 : 3 * N + 1 < 3 * N + 2 := by rw [show (2 : V) = 1 + 1 by norm_num, ← add_assoc]; exact lt_add_one _
+  exact ⟨not_lt.mpr (le_trans (le_self_add.trans (le_of_lt h1)) hq),
+    ne_of_gt (lt_of_lt_of_le (lt_trans (lt_add_one _) h1) hq), ne_of_gt (lt_of_lt_of_le h1 hq)⟩
+
+private theorem patchRow_write0 {N yStar j : V} (hlt : 3 * N + 2 + 2 * j < 7 * N + 6) :
+    patchRow N yStar (3 * N + 2 + 2 * j) = hfsRowAll (pack (3 * N + 2 + 2 * j + 1)
+      (3 * N + 2 + 2 * j + 1) (if znth yStar ((2 * N + 2) - (j + 1)) = 0 then 4 else 5)) := by
+  classical
+  ptm_fast_pa V; unfold patchRow; dsimp only
+  obtain ⟨c1, c2, c3⟩ := patchRow_not_low (le_self_add : 3 * N + 2 ≤ 3 * N + 2 + 2 * j)
+  have hEx : ∃ k : V, 3 * N + 2 + 2 * j = 3 * N + 2 + 2 * k := ⟨j, rfl⟩
+  have hCh : Classical.choose hEx = j := two_mul_inj ((add_right_inj (3 * N + 2)).mp (Classical.choose_spec hEx).symm)
+  simp only [c1, c2, c3, (le_self_add : 3 * N + 2 ≤ 3 * N + 2 + 2 * j), hlt, and_self,
+    ↓reduceIte, hEx, ↓reduceDIte, hCh]
+
+private theorem patchRow_write1 {N yStar j : V} (hlt : 3 * N + 2 + 2 * j + 1 < 7 * N + 6) :
+    patchRow N yStar (3 * N + 2 + 2 * j + 1) =
+      hfsRowAll (pack (3 * N + 2 + 2 * (j + 1)) (3 * N + 2 + 2 * (j + 1)) 1) := by
+  classical
+  ptm_fast_pa V; unfold patchRow; dsimp only
+  obtain ⟨c1, c2, c3⟩ := patchRow_not_low (le_self_add.trans le_self_add : 3 * N + 2 ≤ 3 * N + 2 + 2 * j + 1)
+  have hNo : ¬∃ k : V, 3 * N + 2 + 2 * j + 1 = 3 * N + 2 + 2 * k := fun ⟨k, hk⟩ => by
+    rw [add_assoc] at hk; exact two_mul_disjoint k j ((add_right_inj (3 * N + 2)).mp hk).symm
+  simp only [c1, c2, c3, (le_self_add.trans le_self_add : 3 * N + 2 ≤ 3 * N + 2 + 2 * j + 1),
+    hlt, and_self, ↓reduceIte, hNo, ↓reduceDIte]
+  rw [mul_add, mul_one, add_assoc, add_assoc, one_add_one_eq_two]
+
+private theorem patchRow_end (N yStar : V) :
+    patchRow N yStar (7 * N + 6) = hfsRowAll (pack (7 * N + 7 + 11) (7 * N + 7 + 11) 5) := by
+  ptm_fast_pa V; unfold patchRow; dsimp only
+  obtain ⟨h1, h2, h3⟩ := patchRow_not_low
+    (add_le_add (Arithmetic.mul_le_mul_right (by norm_num)) (by norm_num) : 3 * N + 2 ≤ 7 * N + 6)
+  simp only [h1, h2, h3, _root_.lt_irrefl, and_false, ↓reduceIte]
+
+private theorem patchRow_fb (N yStar j : V) :
+    patchRow N yStar (7 * N + 7 + j) = fallbackRow (7 * N + 7) j := by
+  ptm_fast_pa V; unfold patchRow; dsimp only
+  obtain ⟨h3N, hEq3N, hEq3N1⟩ := patchRow_not_low
+    (le_trans (add_le_add (Arithmetic.mul_le_mul_right (by norm_num)) (by norm_num)) le_self_add :
+      3 * N + 2 ≤ 7 * N + 7 + j)
+  have hNotW : ¬(3 * N + 2 ≤ 7 * N + 7 + j ∧ 7 * N + 7 + j < 7 * N + 6) := fun h =>
+    not_lt_of_ge ((add_le_add_right (by norm_num) (7 * N)).trans le_self_add) h.2
+  have hNeEnd : 7 * N + 7 + j ≠ 7 * N + 6 := ne_of_gt (lt_of_lt_of_le (add_lt_add_right (by norm_num) _) le_self_add)
+  simp only [h3N, hEq3N, hEq3N1, hNotW, hNeEnd, ↓reduceIte,
+    show (7 * N + 7) + j - (7 * N + 7) = j by rw [add_comm, add_sub_self]]
+
+private theorem patchTMWordCode_pre_execV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisentence 3}
+    (hO : 𝚺ᴬ₁-Function₂[V] OVal via OValDef) (param N yStar x : V) (hx : Word x) :
+    ∀ k : V, k ≤ N ∧ k ≤ lh x → ∃ wLk : V, TapeSymsLt3 wLk ∧
+      runOracle OVal hO param (patchTMWordCode N yStar) ⟪initOracle x, 0⟫ (3 * k) =
+        ⟪pack (3 * k) (pack wLk (fstIdx (encodeSymsIter x (lh x) 0 (lh x - k)))
+          (sndIdx (encodeSymsIter x (lh x) 0 (lh x - k)))) (pack (oneTape k) 0 0), 0⟫ := by
+  ptm_fast_pa V
+  let e := patchTMWordCode N yStar; let s0 : V := ⟪initOracle x, 0⟫
+  obtain ⟨hLenE, hNthE⟩ := patchTMWordCode_rows N yStar
+  have hLtAll : ∀ q : V, q < 7 * N + 19 → q < len e := fun q hq => hLenE ▸ hq
+  let φPre : ArithmeticSemisentence 6 :=
+    “k paramV eV NV xV s0V. ∃ lx rem, !lhDef lx xV ∧ !subDef rem lx k ∧ (k ≤ NV ∧ k ≤ lx →
+      ∃ wLk suf fh sh ot wt qt cfg st,
+        !tapeSymsLt3Def wLk ∧ !encodeSymsIterDef.val suf rem xV lx 0 ∧
+        !fstIdxDef.val fh suf ∧ !sndIdxDef.val sh suf ∧ !oneTapeBlueprint.resultDef.val ot k ∧
+        !packDef wt wLk fh sh ∧ !packDef qt ot 0 0 ∧ !packDef cfg (3 * k) wt qt ∧
+        !pairDef st cfg 0 ∧ !(runOracleBlueprint OValDef).resultDef.val st (3 * k) eV paramV s0V)”
+  exact pa_ind_param φPre ![param, e, N, x, s0]
+    (fun k => k ≤ N ∧ k ≤ lh x → ∃ wLk : V, TapeSymsLt3 wLk ∧
+      runOracle OVal hO param e s0 (3 * k) =
+        ⟪pack (3 * k) (pack wLk (fstIdx (encodeSymsIter x (lh x) 0 (lh x - k)))
+          (sndIdx (encodeSymsIter x (lh x) 0 (lh x - k)))) (pack (oneTape k) 0 0), 0⟫)
+    (fun k => by
+      ptm_evalb_simp [φPre, tapeSymsLt3Def_eval, encodeSymsIter_defined.iff, oneTapeDef_eval, ptm_runOracle_eval hO]
+      exact ⟨fun h hk => let ⟨wLk, h1, h2⟩ := h hk; ⟨wLk, h1, h2.symm⟩,
+        fun h hk => let ⟨wLk, h1, h2⟩ := h hk; ⟨wLk, h1, h2.symm⟩⟩)
+    (fun _ => ⟨0, tapeSymsLt3_zero, by simp [s0, initOracle_eq_suffix0 hx]⟩)
+    (fun k ih ⟨hkN1, hkX1⟩ => by
+      have hkN : k < N := lt_of_lt_of_le (lt_add_one k) hkN1
+      have hkX : k < lh x := lt_of_lt_of_le (lt_add_one k) hkX1
+      obtain ⟨wLk, hWLk, hAt⟩ := ih ⟨le_of_lt hkN, le_of_lt hkX⟩
+      have hBit : znth x k < 2 := hx.2 k hkX
+      have hSym3 : znth x k + 1 < 3 := by rcases lt_two_cases_pp hBit with h | h <;> rw [h] <;> norm_num
+      let nxt := encodeSymsIter x (lh x) 0 (lh x - (k + 1))
+      have hAt' : runOracle OVal hO param e s0 (3 * k) =
+          ⟪pack (3 * k) (pack wLk (znth x k + 1) nxt) (pack (oneTape k) 0 0), 0⟫ := by
+        rw [hAt, encodeSymsIter_suffix_succ hkX, fstIdx_adjoin, sndIdx_adjoin]
+      have h3kLt3N : 3 * k + 2 < 3 * N :=
+        (add_lt_add_right (by norm_num : (2 : V) < 3) (3 * k)).trans_le
+          ((by rw [mul_add, mul_one] : 3 * k + 3 = 3 * (k + 1)).symm ▸ Arithmetic.mul_le_mul_left hkN1)
+      have h3NLeE : 3 * N < 7 * N + 19 :=
+        lt_of_le_of_lt (Arithmetic.mul_le_mul_right (by norm_num)) (lt_add_of_pos_right _ (by norm_num))
+      have hq0Lt : 3 * k < 3 * N := lt_trans (lt_add_of_pos_right _ (by norm_num : (0 : V) < 2)) h3kLt3N
+      have hq1Lt : 3 * k + 1 < 3 * N := lt_trans (add_lt_add_right (by norm_num : (1 : V) < 2) _) h3kLt3N
+      have hR0 := (hNthE _ (lt_trans hq0Lt h3NLeE)).trans (patchRow_scan0 hq0Lt)
+      have hR1 := (hNthE _ (lt_trans hq1Lt h3NLeE)).trans (patchRow_scan1 hq1Lt)
+      have hR2 := (hNthE _ (lt_trans h3kLt3N h3NLeE)).trans (patchRow_scan2 h3kLt3N)
+      have st1 : stepOracleVal OVal param e ⟪pack (3 * k) (pack wLk (znth x k + 1) nxt) (pack (oneTape k) 0 0), 0⟫ =
+          ⟪pack (3 * k + 1) (pack wLk (znth x k + 1) nxt) (pack (oneTape k) 1 0), 0⟫ := by
+        refine (step_hfs_ord 9 (hLtAll _ (lt_trans hq0Lt h3NLeE)) (hLtAll _ (lt_trans hq1Lt h3NLeE))
+          hSym3 (by norm_num) (by rw [hR0, hfsRowW_len]) ?_).trans (by rw [pp_ord_op9])
+        rw [hR0, hfsRowW_nth hSym3 (by norm_num)]
+        rcases lt_two_cases_pp hBit with h | h <;> simp [h, (by norm_num : (1 : V) ≠ 0),
+          (by norm_num : (2 : V) ≠ 0), (by norm_num : (2 : V) ≠ 1)]
+      have st2 : stepOracleVal OVal param e
+          ⟪pack (3 * k + 1) (pack wLk (znth x k + 1) nxt) (pack (oneTape k) 1 0), 0⟫ =
+          ⟪pack (3 * k + 2) (pack wLk (znth x k + 1) nxt) (pack (oneTape (k + 1)) 0 0), 0⟫ :=
+        (ptm_step_hfs_all (hLtAll _ (lt_trans hq1Lt h3NLeE)) (hLtAll _ (lt_trans h3kLt3N h3NLeE))
+          hSym3 (by norm_num) hR1).trans (by
+            rw [pp_ord_op7, oneTape_succ, show fstIdx (0 : V) = 0 by simp [fstIdx, pi₁_zero],
+              show sndIdx (0 : V) = 0 by simp [sndIdx, pi₂_zero]])
+      have st3 : stepOracleVal OVal param e
+          ⟪pack (3 * k + 2) (pack wLk (znth x k + 1) nxt) (pack (oneTape (k + 1)) 0 0), 0⟫ =
+          ⟪pack (3 * (k + 1)) (pack ((znth x k + 1) ∷ wLk) (fstIdx nxt) (sndIdx nxt))
+            (pack (oneTape (k + 1)) 0 0), 0⟫ :=
+        (ptm_step_hfs_all (hLtAll _ (lt_trans h3kLt3N h3NLeE))
+          (hLtAll _ (lt_of_le_of_lt (Arithmetic.mul_le_mul_left hkN1) h3NLeE)) hSym3 (by norm_num) hR2).trans
+          (by rw [tm_ord_op2])
+      refine ⟨(znth x k + 1) ∷ wLk, tapeSymsLt3_adjoin hSym3 hWLk, ?_⟩
+      conv_lhs => rw [show 3 * (k + 1) = 3 * k + 1 + 1 + 1 by
+        rw [mul_add, mul_one, show (3 : V) = 1 + 1 + 1 by norm_num]; ac_rfl]
+      rw [runOracle_succ, runOracle_succ, runOracle_succ, hAt', st1, st2, st3])
+
+private theorem patchTMWordCode_write_execV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisentence 3}
+    (hO : 𝚺ᴬ₁-Function₂[V] OVal via OValDef) (param N yStar s0 wL1 : V)
+    (hy : Word yStar) (hly : lh yStar = 2 * N + 2) (hWL1 : TapeSymsLt3 wL1)
+    (hAtQW : runOracle OVal hO param (patchTMWordCode N yStar) s0 (3 * N + 2) =
+      ⟪pack (3 * N + 2) (pack wL1 0 0) (pack (oneTape N) 0 0), 0⟫) :
+    ∀ j : V, j ≤ 2 * N + 2 → ∃ wLj wHj : V, TapeSymsLt3 wLj ∧ wHj < 3 ∧
+      runOracle OVal hO param (patchTMWordCode N yStar) s0 (3 * N + 2 + 2 * j) =
+        ⟪pack (3 * N + 2 + 2 * j) (pack wLj wHj (encodeSymsIter yStar (2 * N + 2) 0 j))
+          (pack (oneTape N) 0 0), 0⟫ := by
+  ptm_fast_pa V
+  let e := patchTMWordCode N yStar; let qW := 3 * N + 2; let qEnd := 7 * N + 6
+  obtain ⟨hLenE, hNthE⟩ := patchTMWordCode_rows N yStar
+  have hLtAll : ∀ q : V, q < 7 * N + 19 → q < len e := fun q hq => hLenE ▸ hq
+  have hqEndEq : qW + 2 * (2 * N + 2) = qEnd := by
+    dsimp only [qW, qEnd]; rw [mul_add, ← mul_assoc, show (2 : V) * 2 = 4 by norm_num,
+      show (7 : V) = 3 + 4 by norm_num, add_mul, show (6 : V) = 2 + 4 by norm_num]; ac_rfl
+  let φWr : ArithmeticSemisentence 7 :=
+    “j paramV eV NV ySV qWV s0V. j ≤ 2 * NV + 2 →
+      ∃ wLj wHj enc ot wt qt cfg st,
+        !tapeSymsLt3Def wLj ∧ wHj < 3 ∧ !encodeSymsIterDef.val enc j ySV (2 * NV + 2) 0 ∧
+        !oneTapeBlueprint.resultDef.val ot NV ∧ !packDef wt wLj wHj enc ∧ !packDef qt ot 0 0 ∧
+        !packDef cfg (qWV + 2 * j) wt qt ∧ !pairDef st cfg 0 ∧
+        !(runOracleBlueprint OValDef).resultDef.val st (qWV + 2 * j) eV paramV s0V”
+  exact pa_ind_param φWr ![param, e, N, yStar, qW, s0]
+    (fun j => j ≤ 2 * N + 2 → ∃ wLj wHj : V, TapeSymsLt3 wLj ∧ wHj < 3 ∧
+      runOracle OVal hO param e s0 (qW + 2 * j) =
+        ⟪pack (qW + 2 * j) (pack wLj wHj (encodeSymsIter yStar (2 * N + 2) 0 j)) (pack (oneTape N) 0 0), 0⟫)
+    (fun j => by
+      ptm_evalb_simp [φWr, tapeSymsLt3Def_eval, encodeSymsIter_defined.iff, oneTapeDef_eval, ptm_runOracle_eval hO]
+      exact ⟨fun h hj => let ⟨wLj, wHj, h1, h2, h3⟩ := h hj; ⟨wLj, wHj, h1, h2, h3.symm⟩,
+        fun h hj => let ⟨wLj, wHj, h1, h2, h3⟩ := h hj; ⟨wLj, wHj, h1, h2, h3.symm⟩⟩)
+    (fun _ => ⟨wL1, 0, hWL1, by norm_num, by simpa [qW] using hAtQW⟩)
+    (fun j ih hj1 => by
+      have hj : j < 2 * N + 2 := lt_of_lt_of_le (lt_add_one j) hj1
+      obtain ⟨wLj, wHj, hWLj, hwHj, hAtJ⟩ := ih (le_of_lt hj)
+      have hq1LtEnd : qW + 2 * j + 1 < qEnd := by
+        rw [← hqEndEq]
+        exact (add_lt_add_right (by norm_num) _).trans_le
+          ((by rw [mul_add, mul_one, add_assoc] : qW + 2 * j + 2 = qW + 2 * (j + 1)).symm ▸
+            add_le_add_right (Arithmetic.mul_le_mul_left hj1) _)
+      have hq0LtEnd : qW + 2 * j < qEnd := lt_trans (lt_add_one _) hq1LtEnd
+      have hEndLtE : qEnd < 7 * N + 19 := add_lt_add_right (by norm_num) _
+      have hR0 := (hNthE _ (lt_trans hq0LtEnd hEndLtE)).trans (patchRow_write0 hq0LtEnd)
+      have hR1 := (hNthE _ (lt_trans hq1LtEnd hEndLtE)).trans (patchRow_write1 hq1LtEnd)
+      have hBit : znth yStar ((2 * N + 2) - (j + 1)) < 2 := hy.2 _ (by
+        rw [hly]
+        exact (lt_add_of_pos_right _ (add_pos_of_nonneg_of_pos (Arithmetic.zero_le j) Arithmetic.zero_lt_one)).trans_eq
+          (sub_add_self_of_le hj1))
+      have hSt1 : stepOracleVal OVal param e
+          ⟪pack (qW + 2 * j) (pack wLj wHj (encodeSymsIter yStar (2 * N + 2) 0 j)) (pack (oneTape N) 0 0), 0⟫ =
+          ⟪pack (qW + 2 * j + 1) (pack wLj (znth yStar ((2 * N + 2) - (j + 1)) + 1)
+            (encodeSymsIter yStar (2 * N + 2) 0 j)) (pack (oneTape N) 0 0), 0⟫ := by
+        rcases lt_two_cases_pp hBit with h0 | h1
+        · refine (ptm_step_hfs_all (hLtAll _ (lt_trans hq0LtEnd hEndLtE)) (hLtAll _ (lt_trans hq1LtEnd hEndLtE))
+            hwHj (by norm_num) (by simpa [h0] using hR0)).trans (by rw [tm_ord_op4, h0, zero_add])
+        · refine (ptm_step_hfs_all (hLtAll _ (lt_trans hq0LtEnd hEndLtE)) (hLtAll _ (lt_trans hq1LtEnd hEndLtE))
+            hwHj (by norm_num) (by simpa [h1, Arithmetic.one_ne_zero] using hR0)).trans
+            (by rw [tm_ord_op5, h1, one_add_one_eq_two])
+      have hSym3 : znth yStar ((2 * N + 2) - (j + 1)) + 1 < 3 := by
+        rcases lt_two_cases_pp hBit with h | h <;> rw [h] <;> norm_num
+      have hSt2 : stepOracleVal OVal param e
+          ⟪pack (qW + 2 * j + 1) (pack wLj (znth yStar ((2 * N + 2) - (j + 1)) + 1)
+            (encodeSymsIter yStar (2 * N + 2) 0 j)) (pack (oneTape N) 0 0), 0⟫ =
+          ⟪pack (qW + 2 * (j + 1)) (pack (sndIdx wLj) (fstIdx wLj)
+            (encodeSymsIter yStar (2 * N + 2) 0 (j + 1))) (pack (oneTape N) 0 0), 0⟫ :=
+        (ptm_step_hfs_all (hLtAll _ (lt_trans hq1LtEnd hEndLtE)) (hLtAll _ (lt_of_le_of_lt
+          (by rw [← hqEndEq]; exact add_le_add_right (Arithmetic.mul_le_mul_left hj1) _) hEndLtE))
+          hSym3 (by norm_num) hR1).trans (by rw [tm_ord_op1, encodeSymsIter_succ])
+      have ⟨hf, hs⟩ := tapeSymsLt3_head_tail hWLj
+      refine ⟨sndIdx wLj, fstIdx wLj, hs, hf, ?_⟩
+      conv_lhs => rw [show qW + 2 * (j + 1) = (qW + 2 * j) + 1 + 1 by
+        rw [mul_add, mul_one, show (2 : V) = 1 + 1 by norm_num]; ac_rfl]
+      rw [runOracle_succ, runOracle_succ, hAtJ, hSt1, hSt2])
 
 /-- Execution theorem for the linear-step tape-patching machine `patchTMWordCode N yStar`:
 for any normalized `(2 * N + 2)`-bit witness `yStar` and any normalized binary input `x`,
@@ -2170,286 +2390,81 @@ theorem patchTMWordCode_execV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semis
       (by classical exact if lh x = N then yStar else canonTMPPPWitness (lh x)) + 1 := by
   classical
   ptm_fast_pa V
-  let e := patchTMWordCode N yStar
-  let B := 7 * N + 7
-  let qW := 3 * N + 2
-  let qEnd := 7 * N + 6
+  let e := patchTMWordCode N yStar; let B := 7 * N + 7; let qW := 3 * N + 2; let qEnd := 7 * N + 6
   obtain ⟨hLenE, hNthE⟩ := patchTMWordCode_rows N yStar
-  have hLenFb : B + 12 ≤ len e := by
-    rw [hLenE]; dsimp only [B]; rw [add_assoc]; norm_num
-  have hRowsFb : ∀ j < (12 : V), nth e (B + j) = fallbackRow B j := fun j hj => by
-    have hqLt : B + j < 7 * N + 19 := lt_of_lt_of_le (add_lt_add_right hj B)
-      (by show (7 * N + 7) + 12 ≤ 7 * N + 19; rw [add_assoc]; norm_num)
-    rw [hNthE (B + j) hqLt]; unfold patchRow; dsimp only
-    have h3N : ¬(B + j < 3 * N) := not_lt.mpr (le_trans (Arithmetic.mul_le_mul_right (by norm_num)) (le_self_add.trans le_self_add))
-    have hEq3N : B + j ≠ 3 * N := ne_of_gt (lt_of_lt_of_le (by
-      calc 3 * N < 3 * N + 7 := lt_add_of_pos_right _ (by norm_num)
-        _ ≤ 7 * N + 7 := add_le_add_left (Arithmetic.mul_le_mul_right (by norm_num)) 7) le_self_add)
-    have hEq3N1 : B + j ≠ 3 * N + 1 := ne_of_gt (lt_of_lt_of_le (by
-      calc 3 * N + 1 < 3 * N + 7 := add_lt_add_right (by norm_num) _
-        _ ≤ 7 * N + 7 := add_le_add_left (Arithmetic.mul_le_mul_right (by norm_num)) 7) le_self_add)
-    have hNotW : ¬(qW ≤ B + j ∧ B + j < qEnd) := fun h => not_lt_of_ge (by
-      dsimp only [qEnd, B]; exact (add_le_add_right (by norm_num) (7 * N)).trans le_self_add) h.2
-    have hNeEnd : B + j ≠ qEnd := ne_of_gt (lt_of_lt_of_le (by dsimp only [qEnd, B]; exact add_lt_add_right (by norm_num) _) le_self_add)
-    simp only [qW, qEnd, B] at h3N hEq3N hEq3N1 hNotW hNeEnd ⊢
-    simp only [h3N, hEq3N, hEq3N1, hNotW, hNeEnd, ↓reduceIte, show (7 * N + 7) + j - (7 * N + 7) = j by rw [add_comm, add_sub_self]]
+  have hLenFb : B + 12 ≤ len e := by rw [hLenE]; dsimp only [B]; rw [add_assoc, show (7 : V) + 12 = 19 by norm_num]
+  have hRowsFb : ∀ j < (12 : V), nth e (B + j) = fallbackRow B j := fun j hj =>
+    (hNthE (B + j) (lt_of_lt_of_le (add_lt_add_right hj B)
+      (by show (7 * N + 7) + 12 ≤ 7 * N + 19; rw [add_assoc, show (7 : V) + 12 = 19 by norm_num]))).trans
+      (patchRow_fb N yStar j)
   have hLtAll : ∀ q : V, q < 7 * N + 19 → q < len e := fun q hq => hLenE ▸ hq
-  -- Prefix scan induction: for k ≤ N and k ≤ lh x, reach (3 * k, wLk, fstIdx s_k, sndIdx s_k, oneTape k, 0, 0) in 3 * k steps
   let s0 : V := ⟪initOracle x, 0⟫
-  let φPre2 : ArithmeticSemisentence 6 :=
-    “k paramV eV NV xV s0V. ∃ lx rem, !lhDef lx xV ∧ !subDef rem lx k ∧ (k ≤ NV ∧ k ≤ lx →
-      ∃ wLk suf fh sh ot wt qt cfg st,
-        !tapeSymsLt3Def wLk ∧ !encodeSymsIterDef.val suf rem xV lx 0 ∧
-        !fstIdxDef.val fh suf ∧ !sndIdxDef.val sh suf ∧ !oneTapeBlueprint.resultDef.val ot k ∧
-        !packDef wt wLk fh sh ∧ !packDef qt ot 0 0 ∧ !packDef cfg (3 * k) wt qt ∧
-        !pairDef st cfg 0 ∧ !(runOracleBlueprint OValDef).resultDef.val st (3 * k) eV paramV s0V)”
-  have hPre : ∀ k : V, k ≤ N ∧ k ≤ lh x → ∃ wLk : V, TapeSymsLt3 wLk ∧
-      runOracle OVal hO param e s0 (3 * k) =
-        ⟪pack (3 * k) (pack wLk (fstIdx (encodeSymsIter x (lh x) 0 (lh x - k)))
-          (sndIdx (encodeSymsIter x (lh x) 0 (lh x - k)))) (pack (oneTape k) 0 0), 0⟫ :=
-    pa_ind_param φPre2 ![param, e, N, x, s0]
-      (fun k => k ≤ N ∧ k ≤ lh x → ∃ wLk : V, TapeSymsLt3 wLk ∧
-        runOracle OVal hO param e s0 (3 * k) =
-          ⟪pack (3 * k) (pack wLk (fstIdx (encodeSymsIter x (lh x) 0 (lh x - k)))
-            (sndIdx (encodeSymsIter x (lh x) 0 (lh x - k)))) (pack (oneTape k) 0 0), 0⟫)
-      (fun k => by
-        ptm_evalb_simp [φPre2, tapeSymsLt3Def_eval, encodeSymsIter_defined.iff, oneTapeDef_eval,
-          ptm_runOracle_eval hO]
-        constructor
-        · intro h hk; obtain ⟨wLk, h1, h2⟩ := h hk; exact ⟨wLk, h1, h2.symm⟩
-        · intro h hk; obtain ⟨wLk, h1, h2⟩ := h hk; exact ⟨wLk, h1, h2.symm⟩)
-      (fun _ => ⟨0, tapeSymsLt3_zero, by simp [s0, initOracle_eq_suffix0 hx]⟩)
-      (fun k ih ⟨hkN1, hkX1⟩ => by
-        have hkN : k < N := lt_of_lt_of_le (lt_add_one k) hkN1
-        have hkX : k < lh x := lt_of_lt_of_le (lt_add_one k) hkX1
-        obtain ⟨wLk, hWLk, hAt⟩ := ih ⟨le_of_lt hkN, le_of_lt hkX⟩
-        have hSuf := encodeSymsIter_suffix_succ hkX
-        have hBit : znth x k < 2 := hx.2 k hkX
-        have hSym3 : znth x k + 1 < 3 := by rcases lt_two_cases_pp hBit with h | h <;> rw [h] <;> norm_num
-        let nxt := encodeSymsIter x (lh x) 0 (lh x - (k + 1))
-        have hAt' : runOracle OVal hO param e s0 (3 * k) =
-            ⟪pack (3 * k) (pack wLk (znth x k + 1) nxt) (pack (oneTape k) 0 0), 0⟫ := by
-          rw [hAt, hSuf, fstIdx_adjoin, sndIdx_adjoin]
-        have h3kLt3N : 3 * k + 2 < 3 * N := by
-          calc 3 * k + 2 < 3 * k + 3 := add_lt_add_right (by norm_num : (2 : V) < 3) (3 * k)
-            _ = 3 * (k + 1) := by rw [mul_add, mul_one]
-            _ ≤ 3 * N := Arithmetic.mul_le_mul_left hkN1
-        have h3NLeE : 3 * N < 7 * N + 19 :=
-          lt_of_le_of_lt (Arithmetic.mul_le_mul_right (by norm_num)) (lt_add_of_pos_right _ (by norm_num))
-        have hq0Lt : 3 * k < 3 * N := lt_trans (lt_add_of_pos_right (3 * k) (by norm_num : (0 : V) < 2)) h3kLt3N
-        have hq1Lt : 3 * k + 1 < 3 * N := lt_trans (add_lt_add_right (by norm_num : (1 : V) < 2) (3 * k)) h3kLt3N
-        have hR0 : nth e (3 * k) = hfsRowW (pack (B + 3) (B + 3) 5) (pack (3 * k + 1) (3 * k + 1) 9) (pack (3 * k + 1) (3 * k + 1) 9) := by
-          rw [hNthE _ (lt_trans hq0Lt h3NLeE)]; unfold patchRow; simp only [hq0Lt, show ∃ j : V, 3 * k = 3 * j from ⟨k, rfl⟩, ↓reduceIte, B]
-        have hR1 : nth e (3 * k + 1) = hfsRowAll (pack (3 * k + 2) (3 * k + 2) 7) := by
-          rw [hNthE _ (lt_trans hq1Lt h3NLeE)]; unfold patchRow
-          have hno0 : ¬∃ j : V, 3 * k + 1 = 3 * j := fun ⟨j, hj⟩ => (three_mul_disjoint j k).1 hj.symm
-          simp only [hq1Lt, hno0, show ∃ j : V, 3 * k + 1 = 3 * j + 1 from ⟨k, rfl⟩, ↓reduceIte, add_assoc, one_add_one_eq_two]
-        have hR2 : nth e (3 * k + 2) = hfsRowAll (pack (3 * (k + 1)) (3 * (k + 1)) 2) := by
-          rw [hNthE _ (lt_trans h3kLt3N h3NLeE)]; unfold patchRow
-          have hno0 : ¬∃ j : V, 3 * k + 2 = 3 * j := fun ⟨j, hj⟩ => (three_mul_disjoint j k).2.1 hj.symm
-          have hno1 : ¬∃ j : V, 3 * k + 2 = 3 * j + 1 := fun ⟨j, hj⟩ => (three_mul_disjoint j k).2.2 hj.symm
-          simp only [h3kLt3N, hno0, hno1, ↓reduceIte]
-          rw [mul_add, mul_one, add_assoc, show (2 : V) + 1 = 3 by norm_num]
-        have st1 : stepOracleVal OVal param e ⟪pack (3 * k) (pack wLk (znth x k + 1) nxt) (pack (oneTape k) 0 0), 0⟫ =
-            ⟪pack (3 * k + 1) (pack wLk (znth x k + 1) nxt) (pack (oneTape k) 1 0), 0⟫ := by
-          refine (step_hfs_ord 9 (hLtAll _ (lt_trans hq0Lt h3NLeE)) (hLtAll _ (lt_trans hq1Lt h3NLeE))
-            hSym3 (by norm_num) (by rw [hR0, hfsRowW_len]) ?_).trans (by rw [pp_ord_op9])
-          rw [hR0, hfsRowW_nth hSym3 (by norm_num)]
-          rcases lt_two_cases_pp hBit with h | h <;> simp [h, show (1 : V) ≠ 0 by norm_num, show (2 : V) ≠ 0 by norm_num, show (2 : V) ≠ 1 by norm_num]
-        have st2 : stepOracleVal OVal param e ⟪pack (3 * k + 1) (pack wLk (znth x k + 1) nxt) (pack (oneTape k) 1 0), 0⟫ =
-            ⟪pack (3 * k + 2) (pack wLk (znth x k + 1) nxt) (pack (oneTape (k + 1)) 0 0), 0⟫ := by
-          refine (step_hfs_ord 7 (hLtAll _ (lt_trans hq1Lt h3NLeE)) (hLtAll _ (lt_trans h3kLt3N h3NLeE))
-            hSym3 (by norm_num) (by rw [hR1, hfsRowAll_len]) (by rw [hR1]; exact hfsRowAll_nth hSym3 (by norm_num))).trans
-            (by rw [pp_ord_op7, oneTape_succ, show fstIdx (0 : V) = 0 by simp [fstIdx, pi₁_zero],
-              show sndIdx (0 : V) = 0 by simp [sndIdx, pi₂_zero]])
-        have st3 : stepOracleVal OVal param e ⟪pack (3 * k + 2) (pack wLk (znth x k + 1) nxt) (pack (oneTape (k + 1)) 0 0), 0⟫ =
-            ⟪pack (3 * (k + 1)) (pack ((znth x k + 1) ∷ wLk) (fstIdx nxt) (sndIdx nxt)) (pack (oneTape (k + 1)) 0 0), 0⟫ := by
-          refine (step_hfs_ord 2 (hLtAll _ (lt_trans h3kLt3N h3NLeE))
-            (hLtAll _ (lt_of_le_of_lt (Arithmetic.mul_le_mul_left hkN1) h3NLeE))
-            hSym3 (by norm_num) (by rw [hR2, hfsRowAll_len]) (by rw [hR2]; exact hfsRowAll_nth hSym3 (by norm_num))).trans
-            (by rw [tm_ord_op2])
-        refine ⟨(znth x k + 1) ∷ wLk, tapeSymsLt3_adjoin hSym3 hWLk, ?_⟩
-        have hT3 : 3 * (k + 1) = 3 * k + 1 + 1 + 1 := by
-          rw [mul_add, mul_one, show (3 : V) = 1 + 1 + 1 by norm_num]; ac_rfl
-        conv_lhs => rw [hT3]
-        rw [runOracle_succ, runOracle_succ, runOracle_succ, hAt', st1, st2, st3])
+  have hPre := patchTMWordCode_pre_execV hO param N yStar x hx
   have hRowHalt : nth e (B + 11) = hfsRowAll (pack 0 0 0) := by
-    have hr := hRowsFb 11 (by norm_num)
-    simp only [fallbackRow, show (11 : V) ≠ 0 by norm_num, show (11 : V) ≠ 1 by norm_num,
-      show (11 : V) ≠ 2 by norm_num, show (11 : V) ≠ 3 by norm_num, show (11 : V) ≠ 4 by norm_num,
-      show (11 : V) ≠ 5 by norm_num, show (11 : V) ≠ 6 by norm_num, show (11 : V) ≠ 7 by norm_num,
-      show (11 : V) ≠ 8 by norm_num, show (11 : V) ≠ 9 by norm_num, show (11 : V) ≠ 10 by norm_num, ↓reduceIte] at hr
-    exact hr
+    rw [hRowsFb 11 (by norm_num), fallbackRow]; repeat rw [ite_eq_right (by norm_num)]
   have hB11Lt : B + 11 < len e := lt_of_lt_of_le (add_lt_add_right (by norm_num : (11 : V) < 12) B) hLenFb
   have hTime86 : (3 * lh x + 1) + (5 * lh x + 5) ≤ 10 * power (lh x + 2) 1 := by
     rw [power_one, mul_add]
     calc (3 * lh x + 1) + (5 * lh x + 5) = 8 * lh x + 6 := by
           rw [show (8 : V) = 3 + 5 by norm_num, add_mul, show (6 : V) = 1 + 5 by norm_num]; ac_rfl
       _ ≤ 10 * lh x + 10 * 2 := add_le_add (Arithmetic.mul_le_mul_right (by norm_num)) (by norm_num)
+  have hFz : fstIdx (0 : V) = 0 ∧ sndIdx (0 : V) = 0 := ⟨by simp [fstIdx, pi₁_zero], by simp [sndIdx, pi₂_zero]⟩
   rcases lt_trichotomy (lh x) N with hLtN | hEqN | hGtN
-  · -- Case 1: lh x < N
-    simp only [ne_of_lt hLtN, ↓reduceIte]
+  · simp only [ne_of_lt hLtN, ↓reduceIte]
     obtain ⟨wL1, hWL1, hAtPre⟩ := hPre (lh x) ⟨le_of_lt hLtN, le_refl _⟩
-    rw [Arithmetic.sub_self, encodeSymsIter_zero, show fstIdx (0 : V) = 0 by simp [fstIdx, pi₁_zero],
-      show sndIdx (0 : V) = 0 by simp [sndIdx, pi₂_zero]] at hAtPre
-    have h3xLt3N : 3 * lh x < 3 * N := by
-      have h1 : lh x + 1 ≤ N := lt_iff_succ_le.mp hLtN
-      calc 3 * lh x < 3 * lh x + 3 := lt_add_of_pos_right _ (by norm_num)
-        _ = 3 * (lh x + 1) := by rw [mul_add, mul_one]
-        _ ≤ 3 * N := Arithmetic.mul_le_mul_left h1
-    have h3NLeE : 3 * N < 7 * N + 19 := lt_of_le_of_lt (Arithmetic.mul_le_mul_right (by norm_num)) (lt_add_of_pos_right _ (by norm_num))
-    have hR0 : nth e (3 * lh x) = hfsRowW (pack (B + 3) (B + 3) 5) (pack (3 * lh x + 1) (3 * lh x + 1) 9) (pack (3 * lh x + 1) (3 * lh x + 1) 9) := by
-      rw [hNthE _ (lt_trans h3xLt3N h3NLeE)]; unfold patchRow; simp only [h3xLt3N, show ∃ j : V, 3 * lh x = 3 * j from ⟨lh x, rfl⟩, ↓reduceIte, B]
+    rw [Arithmetic.sub_self, encodeSymsIter_zero, hFz.1, hFz.2] at hAtPre
+    have h3xLt3N : 3 * lh x < 3 * N := (lt_add_of_pos_right _ (by norm_num)).trans_le
+      ((by rw [mul_add, mul_one] : 3 * lh x + 3 = 3 * (lh x + 1)).symm ▸
+        Arithmetic.mul_le_mul_left (lt_iff_succ_le.mp hLtN))
+    have h3NLeE : 3 * N < 7 * N + 19 :=
+      lt_of_le_of_lt (Arithmetic.mul_le_mul_right (by norm_num)) (lt_add_of_pos_right _ (by norm_num))
+    have hR0 := (hNthE _ (lt_trans h3xLt3N h3NLeE)).trans (patchRow_scan0 h3xLt3N)
     have hJump : stepOracleVal OVal param e ⟪pack (3 * lh x) (pack wL1 0 0) (pack (oneTape (lh x)) 0 0), 0⟫ =
         ⟪pack (B + 3) (pack wL1 2 0) (pack (oneTape (lh x)) 0 0), 0⟫ := by
       refine (step_hfs_ord 5 (hLtAll _ (lt_trans h3xLt3N h3NLeE))
         (lt_of_lt_of_le (add_lt_add_right (by norm_num : (3 : V) < 12) B) hLenFb)
         (by norm_num) (by norm_num) (by rw [hR0, hfsRowW_len]) ?_).trans (by rw [tm_ord_op5])
-      rw [hR0, hfsRowW_nth (by norm_num) (by norm_num)]; simp
+      rw [hR0, hfsRowW_nth (by norm_num) (by norm_num)]; simp [B]
     obtain ⟨wL2, qR2, hEmit⟩ := fallback_emit_execV hO hLenFb hRowsFb param wL1 (lh x) 0 hWL1
     have hAt : execOracle OVal hO param e x ((3 * lh x + 1) + (5 * lh x + 5)) =
         ⟪pack (B + 11) (pack wL2 2 (encodeSyms (canonTMPPPWitness (lh x)) 0)) (pack 0 0 qR2), 0⟫ := by
-      rw [execOracle_eq_runOracle, runOracle_add, runOracle_succ, show ⟪initOracle x, 0⟫ = s0 from rfl, hAtPre, hJump, hEmit]
+      rw [execOracle_eq_runOracle, runOracle_add, runOracle_succ,
+        show ⟪initOracle x, 0⟫ = s0 from rfl, hAtPre, hJump, hEmit]
     exact evalWordCodeV_of_halt_at hO (canonTMPPPWitness_props (lh x)).1 hTime86 hB11Lt (by norm_num)
       (by rw [hRowHalt, hfsRowAll_len]) (by rw [hRowHalt]; exact hfsRowAll_nth (by norm_num) (by norm_num)) hAt
-  · -- Case 2: lh x = N (linear-step cell-by-cell write of yStar!)
-    simp only [hEqN, ↓reduceIte]
+  · simp only [hEqN, ↓reduceIte]
     obtain ⟨wL1, hWL1, hAtPre⟩ := hPre N ⟨le_refl N, le_of_eq hEqN.symm⟩
-    rw [hEqN, Arithmetic.sub_self, encodeSymsIter_zero, show fstIdx (0 : V) = 0 by simp [fstIdx, pi₁_zero],
-      show sndIdx (0 : V) = 0 by simp [sndIdx, pi₂_zero]] at hAtPre
+    rw [hEqN, Arithmetic.sub_self, encodeSymsIter_zero, hFz.1, hFz.2] at hAtPre
     have h3NLtE : 3 * N + 2 < 7 * N + 19 :=
       add_lt_add_of_le_of_lt (Arithmetic.mul_le_mul_right (by norm_num)) (by norm_num)
     have h3N0LtE : 3 * N < 7 * N + 19 := lt_trans (lt_add_of_pos_right (3 * N) (by norm_num : (0 : V) < 2)) h3NLtE
     have h3N1LtE : 3 * N + 1 < 7 * N + 19 := lt_trans (add_lt_add_right (by norm_num : (1 : V) < 2) (3 * N)) h3NLtE
-    have hR3N : nth e (3 * N) = hfsRowW (pack (3 * N + 1) (3 * N + 1) 3) (pack (B + 1) (B + 1) 9) (pack (B + 1) (B + 1) 9) := by
-      rw [hNthE _ h3N0LtE]; unfold patchRow; simp [B]
-    have hR3N1 : nth e (3 * N + 1) = hfsRowAll (pack qW qW 3) := by
-      rw [hNthE _ h3N1LtE]; unfold patchRow
-      simp [show ¬(3 * N + 1 < 3 * N) from not_lt.mpr le_self_add, show 3 * N + 1 ≠ 3 * N from ne_of_gt (lt_add_one _), qW]
+    have hR3N := (hNthE _ h3N0LtE).trans (patchRow_3N N yStar)
+    have hR3N1 := (hNthE _ h3N1LtE).trans (patchRow_3N1 N yStar)
     have hStA : stepOracleVal OVal param e ⟪pack (3 * N) (pack wL1 0 0) (pack (oneTape N) 0 0), 0⟫ =
         ⟪pack (3 * N + 1) (pack wL1 0 0) (pack (oneTape N) 0 0), 0⟫ := by
-      refine (step_hfs_ord 3 (hLtAll _ h3N0LtE) (hLtAll _ h3N1LtE)
-        (by norm_num) (by norm_num) (by rw [hR3N, hfsRowW_len]) ?_).trans (by rw [tm_ord_op3])
+      refine (step_hfs_ord 3 (hLtAll _ h3N0LtE) (hLtAll _ h3N1LtE) (by norm_num) (by norm_num)
+        (by rw [hR3N, hfsRowW_len]) ?_).trans (by rw [tm_ord_op3])
       rw [hR3N, hfsRowW_nth (by norm_num) (by norm_num)]; simp
     have hStB : stepOracleVal OVal param e ⟪pack (3 * N + 1) (pack wL1 0 0) (pack (oneTape N) 0 0), 0⟫ =
-        ⟪pack qW (pack wL1 0 0) (pack (oneTape N) 0 0), 0⟫ := by
-      refine (step_hfs_ord 3 (hLtAll _ h3N1LtE) (hLtAll _ h3NLtE) (by norm_num) (by norm_num)
-        (by rw [hR3N1, hfsRowAll_len]) (by rw [hR3N1]; exact hfsRowAll_nth (by norm_num) (by norm_num))).trans (by rw [tm_ord_op3])
+        ⟪pack qW (pack wL1 0 0) (pack (oneTape N) 0 0), 0⟫ :=
+      (ptm_step_hfs_all (hLtAll _ h3N1LtE) (hLtAll _ h3NLtE) (by norm_num) (by norm_num) hR3N1).trans
+        (by rw [tm_ord_op3])
     have hAtQW : runOracle OVal hO param e s0 (3 * N + 2) =
         ⟪pack qW (pack wL1 0 0) (pack (oneTape N) 0 0), 0⟫ := by
       rw [show (3 * N + 2 : V) = 3 * N + 1 + 1 by rw [add_assoc, one_add_one_eq_two],
         runOracle_succ, runOracle_succ, hAtPre, hStA, hStB]
-    -- Write loop induction: for j ≤ 2 * N + 2, write j cells of yStar in 2 * j steps
-    let φWr : ArithmeticSemisentence 7 :=
-      “j paramV eV NV ySV qWV s0V. j ≤ 2 * NV + 2 →
-        ∃ wLj wHj enc ot wt qt cfg st,
-          !tapeSymsLt3Def wLj ∧ wHj < 3 ∧
-          !encodeSymsIterDef.val enc j ySV (2 * NV + 2) 0 ∧
-          !oneTapeBlueprint.resultDef.val ot NV ∧
-          !packDef wt wLj wHj enc ∧ !packDef qt ot 0 0 ∧ !packDef cfg (qWV + 2 * j) wt qt ∧
-          !pairDef st cfg 0 ∧ !(runOracleBlueprint OValDef).resultDef.val st (qWV + 2 * j) eV paramV s0V”
-    have hWr : ∀ j : V, j ≤ 2 * N + 2 → ∃ wLj wHj : V, TapeSymsLt3 wLj ∧ wHj < 3 ∧
-        runOracle OVal hO param e s0 (qW + 2 * j) =
-          ⟪pack (qW + 2 * j) (pack wLj wHj (encodeSymsIter yStar (2 * N + 2) 0 j)) (pack (oneTape N) 0 0), 0⟫ :=
-      pa_ind_param φWr ![param, e, N, yStar, qW, s0]
-        (fun j => j ≤ 2 * N + 2 → ∃ wLj wHj : V, TapeSymsLt3 wLj ∧ wHj < 3 ∧
-          runOracle OVal hO param e s0 (qW + 2 * j) =
-            ⟪pack (qW + 2 * j) (pack wLj wHj (encodeSymsIter yStar (2 * N + 2) 0 j)) (pack (oneTape N) 0 0), 0⟫)
-        (fun j => by
-          ptm_evalb_simp [φWr, tapeSymsLt3Def_eval, encodeSymsIter_defined.iff, oneTapeDef_eval,
-            ptm_runOracle_eval hO]
-          constructor
-          · intro h hj; obtain ⟨wLj, wHj, h1, h2, h3⟩ := h hj; exact ⟨wLj, wHj, h1, h2, h3.symm⟩
-          · intro h hj; obtain ⟨wLj, wHj, h1, h2, h3⟩ := h hj; exact ⟨wLj, wHj, h1, h2, h3.symm⟩)
-        (fun _ => ⟨wL1, 0, hWL1, by norm_num, by simpa [qW] using hAtQW⟩)
-        (fun j ih hj1 => by
-          have hj : j < 2 * N + 2 := lt_of_lt_of_le (lt_add_one j) hj1
-          obtain ⟨wLj, wHj, hWLj, hwHj, hAtJ⟩ := ih (le_of_lt hj)
-          have hqEndEq : qW + 2 * (2 * N + 2) = qEnd := by
-            dsimp only [qW, qEnd]; rw [mul_add, ← mul_assoc, show (2 : V) * 2 = 4 by norm_num,
-              show (7 : V) = 3 + 4 by norm_num, add_mul, show (6 : V) = 2 + 4 by norm_num]; ac_rfl
-          have hq1LtEnd : qW + 2 * j + 1 < qEnd := by
-            rw [← hqEndEq]
-            calc qW + 2 * j + 1 < qW + 2 * j + 2 := add_lt_add_right (by norm_num) _
-              _ = qW + 2 * (j + 1) := by rw [mul_add, mul_one, add_assoc]
-              _ ≤ qW + 2 * (2 * N + 2) := add_le_add_right (Arithmetic.mul_le_mul_left hj1) _
-          have hq0LtEnd : qW + 2 * j < qEnd := lt_trans (lt_add_one _) hq1LtEnd
-          have hEndLtE : qEnd < 7 * N + 19 := add_lt_add_right (by norm_num) _
-          have hgeQW0 : qW ≤ qW + 2 * j := le_self_add
-          have hgeQW1 : qW ≤ qW + 2 * j + 1 := le_self_add.trans le_self_add
-          have hNotLow : ∀ q : V, qW ≤ q → ¬(q < 3 * N) ∧ q ≠ 3 * N ∧ q ≠ 3 * N + 1 := fun q hq => by
-            have h1 : 3 * N + 1 < qW := by dsimp only [qW]; rw [show (2 : V) = 1 + 1 by norm_num, ← add_assoc]; exact lt_add_one _
-            exact ⟨not_lt.mpr (le_trans (le_self_add.trans (le_of_lt h1)) hq),
-              ne_of_gt (lt_of_lt_of_le (lt_trans (lt_add_one _) h1) hq),
-              ne_of_gt (lt_of_lt_of_le h1 hq)⟩
-          have hR0 : nth e (qW + 2 * j) = hfsRowAll (pack (qW + 2 * j + 1) (qW + 2 * j + 1)
-              (if znth yStar ((2 * N + 2) - (j + 1)) = 0 then 4 else 5)) := by
-            rw [hNthE _ (lt_trans hq0LtEnd hEndLtE)]; unfold patchRow; dsimp only
-            obtain ⟨c1, c2, c3⟩ := hNotLow (qW + 2 * j) hgeQW0
-            have hEx : ∃ k : V, qW + 2 * j = qW + 2 * k := ⟨j, rfl⟩
-            have hCh : Classical.choose hEx = j := two_mul_inj ((add_right_inj qW).mp (Classical.choose_spec hEx).symm)
-            simp only [c1, c2, c3, hgeQW0, hq0LtEnd, and_self, ↓reduceIte, hEx, ↓reduceDIte, hCh, qW, qEnd]
-          have hR1 : nth e (qW + 2 * j + 1) = hfsRowAll (pack (qW + 2 * (j + 1)) (qW + 2 * (j + 1)) 1) := by
-            rw [hNthE _ (lt_trans hq1LtEnd hEndLtE)]; unfold patchRow; dsimp only
-            obtain ⟨c1, c2, c3⟩ := hNotLow (qW + 2 * j + 1) hgeQW1
-            have hNo : ¬∃ k : V, qW + 2 * j + 1 = qW + 2 * k := fun ⟨k, hk⟩ => by
-              rw [add_assoc] at hk; exact two_mul_disjoint k j ((add_right_inj qW).mp hk).symm
-            simp only [c1, c2, c3, hgeQW1, hq1LtEnd, and_self, ↓reduceIte, hNo, ↓reduceDIte, qW, qEnd]
-            rw [mul_add, mul_one, add_assoc, add_assoc, one_add_one_eq_two]
-          have hIdxLt : (2 * N + 2) - (j + 1) < lh yStar := by
-            rw [hly]; have h1 := sub_add_self_of_le hj1
-            calc (2 * N + 2) - (j + 1) < ((2 * N + 2) - (j + 1)) + (j + 1) :=
-                  lt_add_of_pos_right _ (add_pos_of_nonneg_of_pos (Arithmetic.zero_le j) Arithmetic.zero_lt_one)
-              _ = 2 * N + 2 := h1
-          have hBit : znth yStar ((2 * N + 2) - (j + 1)) < 2 := hy.2 _ hIdxLt
-          have hSt1 : stepOracleVal OVal param e
-              ⟪pack (qW + 2 * j) (pack wLj wHj (encodeSymsIter yStar (2 * N + 2) 0 j)) (pack (oneTape N) 0 0), 0⟫ =
-              ⟪pack (qW + 2 * j + 1) (pack wLj (znth yStar ((2 * N + 2) - (j + 1)) + 1)
-                (encodeSymsIter yStar (2 * N + 2) 0 j)) (pack (oneTape N) 0 0), 0⟫ := by
-            rcases lt_two_cases_pp hBit with h0 | h1
-            · refine (step_hfs_ord 4 (hLtAll _ (lt_trans hq0LtEnd hEndLtE)) (hLtAll _ (lt_trans hq1LtEnd hEndLtE))
-                hwHj (by norm_num) (by rw [hR0, hfsRowAll_len])
-                (by rw [hR0, h0]; simp only [↓reduceIte]; exact hfsRowAll_nth hwHj (by norm_num))).trans
-                (by rw [tm_ord_op4, h0, zero_add])
-            · refine (step_hfs_ord 5 (hLtAll _ (lt_trans hq0LtEnd hEndLtE)) (hLtAll _ (lt_trans hq1LtEnd hEndLtE))
-                hwHj (by norm_num) (by rw [hR0, hfsRowAll_len])
-                (by rw [hR0, h1]; simp only [Arithmetic.one_ne_zero, ↓reduceIte]; exact hfsRowAll_nth hwHj (by norm_num))).trans
-                (by rw [tm_ord_op5, h1, one_add_one_eq_two])
-          have hSym3 : znth yStar ((2 * N + 2) - (j + 1)) + 1 < 3 := by
-            rcases lt_two_cases_pp hBit with h | h <;> rw [h] <;> norm_num
-          have hSt2 : stepOracleVal OVal param e
-              ⟪pack (qW + 2 * j + 1) (pack wLj (znth yStar ((2 * N + 2) - (j + 1)) + 1)
-                (encodeSymsIter yStar (2 * N + 2) 0 j)) (pack (oneTape N) 0 0), 0⟫ =
-              ⟪pack (qW + 2 * (j + 1)) (pack (sndIdx wLj) (fstIdx wLj)
-                (encodeSymsIter yStar (2 * N + 2) 0 (j + 1))) (pack (oneTape N) 0 0), 0⟫ := by
-            have hNextLt : qW + 2 * (j + 1) < 7 * N + 19 :=
-              lt_of_le_of_lt (by rw [← hqEndEq]; exact add_le_add_right (Arithmetic.mul_le_mul_left hj1) _) hEndLtE
-            refine (step_hfs_ord 1 (hLtAll _ (lt_trans hq1LtEnd hEndLtE)) (hLtAll _ hNextLt)
-              hSym3 (by norm_num) (by rw [hR1, hfsRowAll_len])
-              (by rw [hR1]; exact hfsRowAll_nth hSym3 (by norm_num))).trans (by rw [tm_ord_op1, encodeSymsIter_succ])
-          have ⟨hf, hs⟩ := tapeSymsLt3_head_tail hWLj
-          refine ⟨sndIdx wLj, fstIdx wLj, hs, hf, ?_⟩
-          have hT2 : qW + 2 * (j + 1) = (qW + 2 * j) + 1 + 1 := by
-            rw [mul_add, mul_one, show (2 : V) = 1 + 1 by norm_num]; ac_rfl
-          conv_lhs => rw [hT2]
-          rw [runOracle_succ, runOracle_succ, hAtJ, hSt1, hSt2])
-    obtain ⟨wLf, wHf, _, hwHf, hAtEnd⟩ := hWr (2 * N + 2) (le_refl _)
     have hqEndEq : qW + 2 * (2 * N + 2) = qEnd := by
       dsimp only [qW, qEnd]; rw [mul_add, ← mul_assoc, show (2 : V) * 2 = 4 by norm_num,
         show (7 : V) = 3 + 4 by norm_num, add_mul, show (6 : V) = 2 + 4 by norm_num]; ac_rfl
+    obtain ⟨wLf, wHf, _, hwHf, hAtEnd⟩ :=
+      patchTMWordCode_write_execV hO param N yStar s0 wL1 hy hly hWL1 hAtQW (2 * N + 2) (le_refl _)
     rw [hqEndEq, ← hly] at hAtEnd
-    have hREnd : nth e qEnd = hfsRowAll (pack (B + 11) (B + 11) 5) := by
-      rw [hNthE qEnd (add_lt_add_right (by norm_num) _)]; unfold patchRow; dsimp only
-      have h1 : ¬(qEnd < 3 * N) := not_lt.mpr ((Arithmetic.mul_le_mul_right (by norm_num)).trans le_self_add)
-      have h2 : qEnd ≠ 3 * N := ne_of_gt (lt_of_le_of_lt (Arithmetic.mul_le_mul_right (by norm_num)) (lt_add_of_pos_right _ (by norm_num)))
-      have h3 : qEnd ≠ 3 * N + 1 := ne_of_gt (add_lt_add_of_le_of_lt (Arithmetic.mul_le_mul_right (by norm_num)) (by norm_num))
-      simp only [h1, h2, h3, _root_.lt_irrefl, and_false, ↓reduceIte, qEnd, B]
     have hStFin : stepOracleVal OVal param e
         ⟪pack qEnd (pack wLf wHf (encodeSyms yStar 0)) (pack (oneTape N) 0 0), 0⟫ =
-        ⟪pack (B + 11) (pack wLf 2 (encodeSyms yStar 0)) (pack (oneTape N) 0 0), 0⟫ := by
-      refine (step_hfs_ord 5 (hLtAll _ (add_lt_add_right (by norm_num) _)) hB11Lt
-        hwHf (by norm_num) (by rw [hREnd, hfsRowAll_len])
-        (by rw [hREnd]; exact hfsRowAll_nth hwHf (by norm_num))).trans (by rw [tm_ord_op5])
+        ⟪pack (B + 11) (pack wLf 2 (encodeSyms yStar 0)) (pack (oneTape N) 0 0), 0⟫ :=
+      (ptm_step_hfs_all (hLtAll _ (add_lt_add_right (by norm_num) _)) hB11Lt hwHf (by norm_num)
+        ((hNthE qEnd (add_lt_add_right (by norm_num) _)).trans (patchRow_end N yStar))).trans (by rw [tm_ord_op5])
     have hAt : execOracle OVal hO param e x (qEnd + 1) =
         ⟪pack (B + 11) (pack wLf 2 (encodeSyms yStar 0)) (pack (oneTape N) 0 0), 0⟫ := by
       change runOracle OVal hO param e s0 qEnd =
@@ -2457,52 +2472,49 @@ theorem patchTMWordCode_execV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semis
       rw [execOracle_eq_runOracle, runOracle_succ, show ⟪initOracle x, 0⟫ = s0 from rfl, hAtEnd, hStFin]
     have hTimeEq : qEnd + 1 ≤ 10 * power (N + 2) 1 := by
       rw [power_one, mul_add]; dsimp only [qEnd]
-      calc 7 * N + 6 + 1 = 7 * N + 7 := by rw [add_assoc]; norm_num
+      calc 7 * N + 6 + 1 = 7 * N + 7 := by rw [add_assoc, show (6 : V) + 1 = 7 by norm_num]
         _ ≤ 10 * N + 10 * 2 := add_le_add (Arithmetic.mul_le_mul_right (by norm_num)) (by norm_num)
     exact evalWordCodeV_of_halt_at hO hy hTimeEq hB11Lt (by norm_num)
       (by rw [hRowHalt, hfsRowAll_len]) (by rw [hRowHalt]; exact hfsRowAll_nth (by norm_num) (by norm_num)) hAt
-  · -- Case 3: N < lh x
-    simp only [ne_of_gt hGtN, ↓reduceIte]
+  · simp only [ne_of_gt hGtN, ↓reduceIte]
     obtain ⟨wL1, hWL1, hAtPre⟩ := hPre N ⟨le_refl N, le_of_lt hGtN⟩
-    have hSuf := encodeSymsIter_suffix_succ hGtN
     have hBit : znth x N < 2 := hx.2 N hGtN
     have hSym3 : znth x N + 1 < 3 := by rcases lt_two_cases_pp hBit with h | h <;> rw [h] <;> norm_num
     let nxt := encodeSymsIter x (lh x) 0 (lh x - (N + 1))
-    rw [hSuf, fstIdx_adjoin, sndIdx_adjoin] at hAtPre
-    have h3NLtE : 3 * N < 7 * N + 19 := lt_of_le_of_lt (Arithmetic.mul_le_mul_right (by norm_num)) (lt_add_of_pos_right _ (by norm_num))
-    have hR3N : nth e (3 * N) = hfsRowW (pack (3 * N + 1) (3 * N + 1) 3) (pack (B + 1) (B + 1) 9) (pack (B + 1) (B + 1) 9) := by
-      rw [hNthE _ h3NLtE]; unfold patchRow; simp [B]
+    rw [encodeSymsIter_suffix_succ hGtN, fstIdx_adjoin, sndIdx_adjoin] at hAtPre
+    have h3NLtE : 3 * N < 7 * N + 19 :=
+      lt_of_le_of_lt (Arithmetic.mul_le_mul_right (by norm_num)) (lt_add_of_pos_right _ (by norm_num))
+    have hR3N := (hNthE _ h3NLtE).trans (patchRow_3N N yStar)
+    have hB1Lt : B + 1 < len e := lt_of_lt_of_le (add_lt_add_right (by norm_num : (1 : V) < 12) B) hLenFb
+    have hB2Lt : B + 2 < len e := lt_of_lt_of_le (add_lt_add_right (by norm_num : (2 : V) < 12) B) hLenFb
+    have hB0Lt : B < len e := lt_of_lt_of_le (lt_add_of_pos_right B (by norm_num : (0 : V) < 12)) hLenFb
+    have hRB1 : nth e (B + 1) = hfsRowAll (pack (B + 2) (B + 2) 7) := by
+      rw [hRowsFb 1 (by norm_num)]; simp only [fallbackRow, Arithmetic.one_ne_zero, ↓reduceIte]
+    have hRB2 : nth e (B + 2) = hfsRowAll (pack B B 2) := by
+      rw [hRowsFb 2 (by norm_num), fallbackRow, ite_eq_right (by norm_num), ite_eq_right (by norm_num), ite_eq_left rfl]
     have st1 : stepOracleVal OVal param e ⟪pack (3 * N) (pack wL1 (znth x N + 1) nxt) (pack (oneTape N) 0 0), 0⟫ =
         ⟪pack (B + 1) (pack wL1 (znth x N + 1) nxt) (pack (oneTape N) 1 0), 0⟫ := by
-      refine (step_hfs_ord 9 (hLtAll _ h3NLtE)
-        (lt_of_lt_of_le (add_lt_add_right (by norm_num : (1 : V) < 12) B) hLenFb)
-        hSym3 (by norm_num) (by rw [hR3N, hfsRowW_len]) ?_).trans (by rw [pp_ord_op9])
+      refine (step_hfs_ord 9 (hLtAll _ h3NLtE) hB1Lt hSym3 (by norm_num) (by rw [hR3N, hfsRowW_len]) ?_).trans
+        (by rw [pp_ord_op9])
       rw [hR3N, hfsRowW_nth hSym3 (by norm_num)]
-      rcases lt_two_cases_pp hBit with h | h <;> simp [h, show (1 : V) ≠ 0 by norm_num, show (2 : V) ≠ 0 by norm_num, show (2 : V) ≠ 1 by norm_num]
-    have st2 : stepOracleVal OVal param e ⟪pack (B + 1) (pack wL1 (znth x N + 1) nxt) (pack (oneTape N) 1 0), 0⟫ =
-        ⟪pack (B + 2) (pack wL1 (znth x N + 1) nxt) (pack (oneTape (N + 1)) 0 0), 0⟫ := by
-      refine (step_hfs_ord 7 (lt_of_lt_of_le (add_lt_add_right (by norm_num : (1 : V) < 12) B) hLenFb)
-        (lt_of_lt_of_le (add_lt_add_right (by norm_num : (2 : V) < 12) B) hLenFb)
-        hSym3 (by norm_num) (by rw [hRowsFb 1 (by norm_num)]; simp [fallbackRow, hfsRowAll_len]) ?_).trans
-        (by rw [pp_ord_op7, oneTape_succ, show fstIdx (0 : V) = 0 by simp [fstIdx, pi₁_zero],
-          show sndIdx (0 : V) = 0 by simp [sndIdx, pi₂_zero]])
-      rw [hRowsFb 1 (by norm_num)]; simp only [fallbackRow, show (1 : V) ≠ 0 by norm_num, ↓reduceIte]
-      exact hfsRowAll_nth hSym3 (by norm_num)
-    have st3 : stepOracleVal OVal param e ⟪pack (B + 2) (pack wL1 (znth x N + 1) nxt) (pack (oneTape (N + 1)) 0 0), 0⟫ =
-        ⟪pack B (pack ((znth x N + 1) ∷ wL1) (fstIdx nxt) (sndIdx nxt)) (pack (oneTape (N + 1)) 0 0), 0⟫ := by
-      refine (step_hfs_ord 2 (lt_of_lt_of_le (add_lt_add_right (by norm_num : (2 : V) < 12) B) hLenFb)
-        (lt_of_lt_of_le (lt_add_of_pos_right B (by norm_num : (0 : V) < 12)) hLenFb)
-        hSym3 (by norm_num)
-        (by rw [hRowsFb 2 (by norm_num)]; simp [fallbackRow, hfsRowAll_len]) ?_).trans (by rw [tm_ord_op2])
-      rw [hRowsFb 2 (by norm_num)]; simp only [fallbackRow, show (2 : V) ≠ 0 by norm_num, show (2 : V) ≠ 1 by norm_num, ↓reduceIte]
-      exact hfsRowAll_nth hSym3 (by norm_num)
+      rcases lt_two_cases_pp hBit with h | h <;> simp [h, B, (by norm_num : (1 : V) ≠ 0),
+        (by norm_num : (2 : V) ≠ 0), (by norm_num : (2 : V) ≠ 1)]
+    have st2 : stepOracleVal OVal param e
+        ⟪pack (B + 1) (pack wL1 (znth x N + 1) nxt) (pack (oneTape N) 1 0), 0⟫ =
+        ⟪pack (B + 2) (pack wL1 (znth x N + 1) nxt) (pack (oneTape (N + 1)) 0 0), 0⟫ :=
+      (ptm_step_hfs_all hB1Lt hB2Lt hSym3 (by norm_num) hRB1).trans
+        (by rw [pp_ord_op7, oneTape_succ, hFz.1, hFz.2])
+    have st3 : stepOracleVal OVal param e
+        ⟪pack (B + 2) (pack wL1 (znth x N + 1) nxt) (pack (oneTape (N + 1)) 0 0), 0⟫ =
+        ⟪pack B (pack ((znth x N + 1) ∷ wL1) (fstIdx nxt) (sndIdx nxt)) (pack (oneTape (N + 1)) 0 0), 0⟫ :=
+      (ptm_step_hfs_all hB2Lt hB0Lt hSym3 (by norm_num) hRB2).trans (by rw [tm_ord_op2])
     have hN1Le : N + 1 ≤ lh x := lt_iff_succ_le.mp hGtN
-    obtain ⟨wL2, hWL2, hScan⟩ := fallback_scan_execV hO hx hLenFb hRowsFb param ((znth x N + 1) ∷ wL1) (N + 1) 0
-      (tapeSymsLt3_adjoin hSym3 hWL1) hN1Le
+    obtain ⟨wL2, hWL2, hScan⟩ := fallback_scan_execV hO hx hLenFb hRowsFb param
+      ((znth x N + 1) ∷ wL1) (N + 1) 0 (tapeSymsLt3_adjoin hSym3 hWL1) hN1Le
     obtain ⟨wL3, qR3, hEmit⟩ := fallback_emit_execV hO hLenFb hRowsFb param wL2 (lh x) 0 hWL2
     have h3N3 : runOracle OVal hO param e s0 (3 * N + 3) =
         ⟪pack B (pack ((znth x N + 1) ∷ wL1) (fstIdx nxt) (sndIdx nxt)) (pack (oneTape (N + 1)) 0 0), 0⟫ := by
-      rw [show (3 * N + 3 : V) = 3 * N + 1 + 1 + 1 by rw [add_assoc, add_assoc]; norm_num,
+      rw [show (3 * N + 3 : V) = 3 * N + 1 + 1 + 1 by rw [add_assoc, add_assoc, show (1 : V) + (1 + 1) = 3 by norm_num],
         runOracle_succ, runOracle_succ, runOracle_succ, hAtPre, st1, st2, st3]
     have hAt : execOracle OVal hO param e x (((3 * N + 3) + (3 * (lh x - (N + 1)) + 1)) + (5 * lh x + 5)) =
         ⟪pack (B + 11) (pack wL3 2 (encodeSyms (canonTMPPPWitness (lh x)) 0)) (pack 0 0 qR3), 0⟫ := by
@@ -2513,9 +2525,8 @@ theorem patchTMWordCode_execV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semis
         calc 3 * N + 3 + 3 * (lh x - (N + 1)) = 3 * (N + 1) + 3 * (lh x - (N + 1)) := by rw [mul_add, mul_one]
           _ = 3 * ((lh x - (N + 1)) + (N + 1)) := by rw [← mul_add, add_comm]
           _ = 3 * lh x := by rw [sub_add_self_of_le hN1Le]
-      calc ((3 * N + 3) + (3 * (lh x - (N + 1)) + 1)) + (5 * lh x + 5)
-          = ((3 * N + 3 + 3 * (lh x - (N + 1))) + 1) + (5 * lh x + 5) := by ac_rfl
-        _ = (3 * lh x + 1) + (5 * lh x + 5) := by rw [h1]
+      rw [show ((3 * N + 3) + (3 * (lh x - (N + 1)) + 1)) + (5 * lh x + 5) =
+        ((3 * N + 3 + 3 * (lh x - (N + 1))) + 1) + (5 * lh x + 5) by ac_rfl, h1]
     exact evalWordCodeV_of_halt_at hO (canonTMPPPWitness_props (lh x)).1 (hTimeEq ▸ hTime86) hB11Lt (by norm_num)
       (by rw [hRowHalt, hfsRowAll_len]) (by rw [hRowHalt]; exact hfsRowAll_nth (by norm_num) (by norm_num)) hAt
 
@@ -2568,70 +2579,60 @@ private theorem pairWordHFS_inj_V {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ
   ptm_fast_pa V
   have htw : ∀ w : V, Word w → testWord (wlen w) 0 = unaryWord (lh w) ⁀' 0 := fun w hw => by
     simp only [testWord, unaryWord, length_of_word hw, repeat_succ, repeat_zero]
+  have htwW : ∀ w : V, Word w → Word (testWord (wlen w) 0) := fun w hw =>
+    htw w hw ▸ (unaryWord_word (lh w)).append (by norm_num)
+  have hLtw : ∀ w : V, Word w → lh (testWord (wlen w) 0) = lh w + 1 := fun w hw => by
+    rw [htw w hw, (unaryWord_word (lh w)).1.lh_seqCons, lh_unaryWord]
   have hZ : ∀ w y : V, Word w → Word y →
-      znth (pairWordHFS w y) (lh w) = 0 ∧ ∀ i < lh w, znth (pairWordHFS w y) i = 1 := fun w y hw hy => by
-    have htwW : Word (testWord (wlen w) 0) := htw w hw ▸ (unaryWord_word (lh w)).append (by norm_num)
-    have hL1 : lh (testWord (wlen w) 0) = lh w + 1 := by
-      rw [htw w hw, (unaryWord_word (lh w)).1.lh_seqCons, lh_unaryWord]
+      znth (pairWordHFS w y) (lh w) = 0 ∧ ∀ i < lh w, znth (pairWordHFS w y) i = 1 := fun w y hw _ => by
+    have hc := (concatWord_lh (testWord (wlen w) 0) w).trans (by rw [length_of_word (htwW w hw), hLtw w hw])
     refine ⟨?_, fun i hi => ?_⟩
-    · have hL1' : lh w < wlen (concatWord (testWord (wlen w) 0) w) := by
-        rw [length_of_word (concatWord_word _ _), concatWord_lh, length_of_word htwW, hL1]
-        exact lt_of_lt_of_le (lt_add_one _) le_self_add
-      rw [pairWordHFS, concatWord_znth_left _ y hL1',
+    · rw [pairWordHFS, concatWord_znth_left _ y (by
+          rw [length_of_word (concatWord_word _ _), hc]; exact lt_of_lt_of_le (lt_add_one _) le_self_add),
         norm_of_word (concatWord_word _ _),
-        concatWord_znth_left _ w (by rw [length_of_word htwW, hL1]; exact lt_add_one _),
-        norm_of_word htwW, htw w hw]
+        concatWord_znth_left _ w (by rw [length_of_word (htwW w hw), hLtw w hw]; exact lt_add_one _),
+        norm_of_word (htwW w hw), htw w hw]
       simpa [lh_unaryWord] using znth_append_last (a := (0 : V)) (unaryWord_word (lh w)).1
-    · have hLi' : i < wlen (concatWord (testWord (wlen w) 0) w) := by
-        rw [length_of_word (concatWord_word _ _), concatWord_lh, length_of_word htwW, hL1]
-        exact lt_of_lt_of_le (lt_trans hi (lt_add_one _)) le_self_add
-      rw [pairWordHFS, concatWord_znth_left _ y hLi',
+    · rw [pairWordHFS, concatWord_znth_left _ y (by
+          rw [length_of_word (concatWord_word _ _), hc]; exact lt_of_lt_of_le (lt_trans hi (lt_add_one _)) le_self_add),
         norm_of_word (concatWord_word _ _),
-        concatWord_znth_left _ w (by rw [length_of_word htwW, hL1]; exact lt_trans hi (lt_add_one _)),
-        norm_of_word htwW, htw w hw,
-        znth_append_old (a := (0 : V)) (unaryWord_word (lh w)).1 (by rwa [lh_unaryWord]),
-        znth_unaryWord (lh w) i hi]
+        concatWord_znth_left _ w (by rw [length_of_word (htwW w hw), hLtw w hw]; exact lt_trans hi (lt_add_one _)),
+        norm_of_word (htwW w hw), htw w hw,
+        znth_append_old (a := (0 : V)) (unaryWord_word (lh w)).1 (by rwa [lh_unaryWord]), znth_unaryWord (lh w) i hi]
   have hlx : lh x1 = lh x2 := by
     rcases lt_trichotomy (lh x1) (lh x2) with hlt | heq | hgt
-    · have h0 := (hZ x1 y1 hx1 hy1).1; have h1 := (hZ x2 y2 hx2 hy2).2 (lh x1) hlt
-      rw [hEq] at h0; exact absurd (h0.symm.trans h1) Arithmetic.one_ne_zero.symm
+    · have h0 := (hZ x1 y1 hx1 hy1).1; rw [hEq] at h0
+      exact absurd (h0.symm.trans ((hZ x2 y2 hx2 hy2).2 (lh x1) hlt)) Arithmetic.one_ne_zero.symm
     · exact heq
-    · have h0 := (hZ x2 y2 hx2 hy2).1; have h1 := (hZ x1 y1 hx1 hy1).2 (lh x2) hgt
-      rw [← hEq] at h0; exact absurd (h0.symm.trans h1) Arithmetic.one_ne_zero.symm
+    · have h0 := (hZ x2 y2 hx2 hy2).1; rw [← hEq] at h0
+      exact absurd (h0.symm.trans ((hZ x1 y1 hx1 hy1).2 (lh x2) hgt)) Arithmetic.one_ne_zero.symm
   have hLPair : ∀ w y : V, Word w → Word y → lh (pairWordHFS w y) = 2 * lh w + 1 + lh y := fun w y hw hy => by
-    have htwW : Word (testWord (wlen w) 0) := htw w hw ▸ (unaryWord_word (lh w)).append (by norm_num)
     rw [pairWordHFS, concatWord_lh, length_of_word (concatWord_word _ _), concatWord_lh,
-      length_of_word htwW, htw w hw, (unaryWord_word (lh w)).1.lh_seqCons, lh_unaryWord,
-      length_of_word hw, length_of_word hy, two_mul]; ac_rfl
+      length_of_word (htwW w hw), hLtw w hw, length_of_word hw, length_of_word hy, two_mul]; ac_rfl
   have hly : lh y1 = lh y2 := by
     have h1 := congrArg lh hEq
-    rw [hLPair x1 y1 hx1 hy1, hLPair x2 y2 hx2 hy2, hlx] at h1
-    exact (add_right_inj (2 * lh x2 + 1)).mp h1
-  have htw12 : testWord (wlen x1) 0 = testWord (wlen x2) 0 := by rw [htw x1 hx1, htw x2 hx2, hlx]
-  have htwW : Word (testWord (wlen x1) 0) := htw x1 hx1 ▸ (unaryWord_word (lh x1)).append (by norm_num)
-  have hLtw : lh (testWord (wlen x1) 0) = lh x1 + 1 := by
-    rw [htw x1 hx1, (unaryWord_word (lh x1)).1.lh_seqCons, lh_unaryWord]
+    rw [hLPair x1 y1 hx1 hy1, hLPair x2 y2 hx2 hy2, hlx] at h1; exact (add_right_inj (2 * lh x2 + 1)).mp h1
   refine ⟨word_ext hx1 hx2 hlx fun i hi => ?_, word_ext hy1 hy2 hly fun i hi => ?_⟩
   · have hz := congrArg (fun w => znth w (lh x1 + 1 + i)) hEq
     have hSide : ∀ x y : V, Word x → Word y → lh x = lh x1 → i < lh x →
-        znth (pairWordHFS x y) (lh x1 + 1 + i) = znth x i := fun x y hx hy hl hi' => by
-      have htw' : testWord (wlen x) 0 = testWord (wlen x1) 0 := by rw [htw x hx, htw x1 hx1, hl]
-      rw [pairWordHFS, htw', concatWord_znth_left _ y (by
-          rw [length_of_word (concatWord_word _ _), concatWord_lh, length_of_word htwW, hLtw, length_of_word hx]
-          exact add_lt_add_right hi' _),
-        norm_of_word (concatWord_word _ _), show lh x1 + 1 = wlen (testWord (wlen x1) 0) by rw [length_of_word htwW, hLtw],
+        znth (pairWordHFS x y) (lh x1 + 1 + i) = znth x i := fun x y hx _ hl hi' => by
+      rw [pairWordHFS, show testWord (wlen x) 0 = testWord (wlen x1) 0 by rw [htw x hx, htw x1 hx1, hl],
+        concatWord_znth_left _ y (by
+          rw [length_of_word (concatWord_word _ _), concatWord_lh, length_of_word (htwW x1 hx1), hLtw x1 hx1,
+            length_of_word hx]; exact add_lt_add_right hi' _),
+        norm_of_word (concatWord_word _ _),
+        show lh x1 + 1 = wlen (testWord (wlen x1) 0) by rw [length_of_word (htwW x1 hx1), hLtw x1 hx1],
         concatWord_znth_right _ x (by rwa [length_of_word hx]), norm_of_word hx]
-    rw [hSide x1 y1 hx1 hy1 rfl hi, hSide x2 y2 hx2 hy2 hlx.symm (hlx ▸ hi)] at hz
-    exact hz
+    rw [hSide x1 y1 hx1 hy1 rfl hi, hSide x2 y2 hx2 hy2 hlx.symm (hlx ▸ hi)] at hz; exact hz
   · have hz := congrArg (fun w => znth w (2 * lh x1 + 1 + i)) hEq
     have hSide : ∀ x y : V, Word x → Word y → lh x = lh x1 → i < lh y →
         znth (pairWordHFS x y) (2 * lh x1 + 1 + i) = znth y i := fun x y hx hy hl hi' => by
-      have htw' : testWord (wlen x) 0 = testWord (wlen x1) 0 := by rw [htw x hx, htw x1 hx1, hl]
       have hL : 2 * lh x1 + 1 = wlen (concatWord (testWord (wlen x1) 0) x) := by
-        rw [length_of_word (concatWord_word _ _), concatWord_lh, length_of_word htwW, hLtw, length_of_word hx, hl, two_mul]; ac_rfl
-      rw [pairWordHFS, htw', hL, concatWord_znth_right _ y (by rwa [length_of_word hy]), norm_of_word hy]
-    rw [hSide x1 y1 hx1 hy1 rfl hi, hSide x2 y2 hx2 hy2 hlx.symm (hly ▸ hi)] at hz
-    exact hz
+        rw [length_of_word (concatWord_word _ _), concatWord_lh, length_of_word (htwW x1 hx1), hLtw x1 hx1,
+          length_of_word hx, hl, two_mul]; ac_rfl
+      rw [pairWordHFS, show testWord (wlen x) 0 = testWord (wlen x1) 0 by rw [htw x hx, htw x1 hx1, hl],
+        hL, concatWord_znth_right _ y (by rwa [length_of_word hy]), norm_of_word hy]
+    rw [hSide x1 y1 hx1 hy1 rfl hi, hSide x2 y2 hx2 hy2 hlx.symm (hly ▸ hi)] at hz; exact hz
 
 /-- Unconditional `Peano` provability that `vCodeTMPPP` is bit-length clocked at
 `(cVTMPPP, kVTMPPP)` relative to `switchedTMPPPOracleDef`. -/
@@ -2689,38 +2690,30 @@ theorem tm_bitLength_ppp_pa_tfnpExists :
       switchedTMPPPOracle_defined 0 N yStar x hyStarW hlyStar hx
     refine ⟨y, by simpa [y] using hEv, ?_, ?_⟩
     · by_cases hxN : lh x = N
-      · simp only [y, hxN, ↓reduceIte]
-        rw [length_of_word hyStarW, hlyStar]; exact tm_ppp_len_le_poly N
+      · simp only [y, hxN, ↓reduceIte]; rw [length_of_word hyStarW, hlyStar]; exact tm_ppp_len_le_poly N
       · simp only [y, hxN, ↓reduceIte]
         rw [length_of_word (canonTMPPPWitness_props (lh x)).1, (canonTMPPPWitness_props (lh x)).2.1]
         exact tm_ppp_len_le_poly (lh x)
-    · have hyW : Word y := by
-        by_cases hxN : lh x = N
-        · simpa [y, hxN] using hyStarW
-        · simpa [y, hxN] using (canonTMPPPWitness_props (lh x)).1
-      refine (vCodeTMPPP_execV (V := M) (OVal := switchedTMPPPOracleV (V := M))
-        switchedTMPPPOracle_defined 0 (pairWordHFS x y) (pairWordHFS_word x y)).2.mpr
-        ⟨x, y, hx, hyW, rfl, ?_, ?_, ?_⟩
-      · by_cases hxN : lh x = N
-        · simp only [y, hxN, ↓reduceIte]; exact hlyStar
-        · simp only [y, hxN, ↓reduceIte]; exact (canonTMPPPWitness_props (lh x)).2.1
-      · by_cases hxN : lh x = N
-        · simp only [y, hxN, ↓reduceIte]; exact huvStar
-        · simp only [y, hxN, ↓reduceIte]; exact (canonTMPPPWitness_props (lh x)).2.2
-      · intro i hi
-        by_cases hxN : lh x = N
-        · simp only [y, hxN, ↓reduceIte]; exact hAgreeStar i (hxN ▸ hi)
-        · simp only [y, hxN, ↓reduceIte]
-          have hCw := canonTMPPPWitness_props (lh x)
-          have huW : Word (sliceWord (canonTMPPPWitness (lh x)) 0 (lh x + 1)) :=
-            sliceWord_word hCw.1 (by rw [zero_add, hCw.2.1, two_mul]; exact add_le_add le_self_add (by norm_num))
-          have hvW : Word (sliceWord (canonTMPPPWitness (lh x)) (lh x + 1) (lh x + 1)) :=
-            sliceWord_word hCw.1 (le_of_eq (by rw [hCw.2.1, two_mul, show (2 : M) = 1 + 1 by norm_num]; ac_rfl))
-          have hpu := parseQuery_concat_unary_zero huW (sliceWord_lh _ _ _) hi
-          have hpv := parseQuery_concat_unary_zero hvW (sliceWord_lh _ _ _) hi
-          rw [switchedTMPPPOracleV_at_trigger hd0 0 _, switchedTMPPPOracleV_at_trigger hd0 0 _,
-            hpu.2.2.2, hpv.2.2.2]
-          simp only [show ¬(lh x = triggerNBL d0) from hxN, and_false, ↓reduceIte]
+    · by_cases hxN : lh x = N
+      · simp only [y, hxN, ↓reduceIte]
+        exact (vCodeTMPPP_execV (V := M) (OVal := switchedTMPPPOracleV (V := M))
+          switchedTMPPPOracle_defined 0 (pairWordHFS x yStar) (pairWordHFS_word x yStar)).2.mpr
+          ⟨x, yStar, hx, hyStarW, rfl, hxN.symm ▸ hlyStar, hxN.symm ▸ huvStar,
+            fun i hi => by rw [hxN]; exact hAgreeStar i (hxN ▸ hi)⟩
+      · simp only [y, hxN, ↓reduceIte]
+        have hCw := canonTMPPPWitness_props (lh x)
+        refine (vCodeTMPPP_execV (V := M) (OVal := switchedTMPPPOracleV (V := M))
+          switchedTMPPPOracle_defined 0 (pairWordHFS x (canonTMPPPWitness (lh x)))
+          (pairWordHFS_word x (canonTMPPPWitness (lh x)))).2.mpr
+          ⟨x, canonTMPPPWitness (lh x), hx, hCw.1, rfl, hCw.2.1, hCw.2.2, fun i hi => ?_⟩
+        have huW : Word (sliceWord (canonTMPPPWitness (lh x)) 0 (lh x + 1)) :=
+          sliceWord_word hCw.1 (by rw [zero_add, hCw.2.1, two_mul]; exact add_le_add le_self_add (by norm_num))
+        have hvW : Word (sliceWord (canonTMPPPWitness (lh x)) (lh x + 1) (lh x + 1)) :=
+          sliceWord_word hCw.1 (le_of_eq (by rw [hCw.2.1, two_mul, show (2 : M) = 1 + 1 by norm_num]; ac_rfl))
+        have hpu := parseQuery_concat_unary_zero huW (sliceWord_lh _ _ _) hi
+        have hpv := parseQuery_concat_unary_zero hvW (sliceWord_lh _ _ _) hi
+        rw [switchedTMPPPOracleV_at_trigger hd0 0 _, switchedTMPPPOracleV_at_trigger hd0 0 _, hpu.2.2.2, hpv.2.2.2]
+        simp only [show ¬(lh x = triggerNBL d0) from hxN, and_false, ↓reduceIte]
   · push Not at hex
     refine ⟨pack (baseTMPPPSolverCode : M) 10 1,
       (tmBitLengthCert_evalV (V := M) (OVal := switchedTMPPPOracleV (V := M))
@@ -2728,13 +2721,11 @@ theorem tm_bitLength_ppp_pa_tfnpExists :
     rw [program_pack, coefficient_pack, exponent_pack]
     have hCw := canonTMPPPWitness_props (lh x)
     refine ⟨canonTMPPPWitness (lh x),
-      baseTMPPPSolverCode_execV (V := M) (OVal := switchedTMPPPOracleV (V := M))
-        switchedTMPPPOracle_defined 0 x hx,
+      baseTMPPPSolverCode_execV (V := M) (OVal := switchedTMPPPOracleV (V := M)) switchedTMPPPOracle_defined 0 x hx,
       by rw [length_of_word hCw.1, hCw.2.1]; exact tm_ppp_len_le_poly (lh x), ?_⟩
-    refine (vCodeTMPPP_execV (V := M) (OVal := switchedTMPPPOracleV (V := M))
-      switchedTMPPPOracle_defined 0
+    refine (vCodeTMPPP_execV (V := M) (OVal := switchedTMPPPOracleV (V := M)) switchedTMPPPOracle_defined 0
       (pairWordHFS x (canonTMPPPWitness (lh x))) (pairWordHFS_word x (canonTMPPPWitness (lh x)))).2.mpr
-      ⟨x, canonTMPPPWitness (lh x), hx, hCw.1, rfl, hCw.2.1, hCw.2.2, fun i _ => ?_⟩
+      ⟨x, canonTMPPPWitness (lh x), hx, hCw.1, rfl, hCw.2.1, hCw.2.2, fun _ _ => ?_⟩
     simp [switchedTMPPPOracleV_eq_zero_of_no_proof hex]
 
 /-- Unconditional `TMBitLengthTFNP_Q4` for the physical two-tape switched `PPP^O` instance
@@ -2747,7 +2738,8 @@ theorem tm_bitLength_ppp_q4 :
 
 /-- Unconditional `Peano` provability of `tmBitLengthPsi/[↑(uTMTFNPCode vCodeTMPPP)]`. -/
 theorem tm_bitLength_ppp_uTMTFNP_psi :
-    Peano ⊢ (tmBitLengthPsi switchedTMPPPOracleDef vCodeTMPPP cVTMPPP kVTMPPP)/[(↑(uTMTFNPCode vCodeTMPPP) : ClosedTerm ℒₒᵣ)] :=
+    Peano ⊢ (tmBitLengthPsi switchedTMPPPOracleDef vCodeTMPPP cVTMPPP kVTMPPP)/[
+      (↑(uTMTFNPCode vCodeTMPPP) : ClosedTerm ℒₒᵣ)] :=
   Entailment.mdp
     (pa_tm_uTMTFNP_conditional_psi switchedTMPPPOracleDef
       (fun M _ _ => ⟨switchedTMPPPOracleV (V := M), inferInstance⟩)
@@ -2796,7 +2788,7 @@ theorem tm_bitLength_ppp_tfnpCert_forces_cutoff (w : Nat) :
       rcases lt_two_cases_pp h1 with ha | ha <;> rcases lt_two_cases_pp h2 with hb | hb <;>
         (rw [ha, hb] at hIff ⊢; try simp [Arithmetic.one_ne_zero] at hIff ⊢)
     exact switchedTMPPPOracleV_defeats_lt hd0 hlt ⟨y, heval, hyW, hly', huv', hEqVal⟩
-  ptm_evalb_simp [firstProofAtMost]; exact hgoal
+  ptm_evalb_simp [firstProofAtMost, Semiformula.Evalb]; exact hgoal
 
 /-- Under `[Entailment.Consistent Peano]`, no standard certificate `w : Nat` can be proved in `Peano`. -/
 theorem tm_bitLength_ppp_no_pa_cert [Entailment.Consistent Peano] (w : Nat) :
@@ -2807,7 +2799,9 @@ theorem tm_bitLength_ppp_no_pa_cert [Entailment.Consistent Peano] (w : Nat) :
 theorem tm_bitLength_ppp_not_q1 [Entailment.Consistent Peano] :
     ¬TMBitLengthTFNP_Q1 switchedTMPPPOracleDef vCodeTMPPP cVTMPPP kVTMPPP := by
   intro h1
-  obtain ⟨w, hw⟩ := (existential_iff_pa_certificate _ (tmBitLengthCert_supported switchedTMPPPOracleDef vCodeTMPPP cVTMPPP kVTMPPP)).mp
+  obtain ⟨w, hw⟩ :=
+    (existential_iff_pa_certificate _
+      (tmBitLengthCert_supported switchedTMPPPOracleDef vCodeTMPPP cVTMPPP kVTMPPP)).mp
     (h1 tm_bitLength_ppp_pa_tfnpExists)
   exact tm_bitLength_ppp_no_pa_cert w hw
 
@@ -2816,7 +2810,8 @@ theorem tm_bitLength_ppp_not_q2 [Entailment.Consistent Peano] :
     ¬TMBitLengthTFNP_Q2 switchedTMPPPOracleDef vCodeTMPPP cVTMPPP kVTMPPP := by
   intro h2
   obtain ⟨w, hw⟩ :=
-    (stability_iff_conditional_pa_certificate _ (tmBitLengthCert_supported switchedTMPPPOracleDef vCodeTMPPP cVTMPPP kVTMPPP)).mp h2
+    (stability_iff_conditional_pa_certificate _
+      (tmBitLengthCert_supported switchedTMPPPOracleDef vCodeTMPPP cVTMPPP kVTMPPP)).mp h2
   exact tm_bitLength_ppp_no_pa_cert w (Entailment.mdp hw tm_bitLength_ppp_pa_tfnpExists)
 
 /-- Under `[Entailment.Consistent Peano]`, `¬TMBitLengthTFNP_Q3` holds for physical two-tape switched `PPP^O`. -/
@@ -2831,21 +2826,25 @@ theorem tm_bitLength_ppp_not_q3 [Entailment.Consistent Peano] :
 /-- Under `[Entailment.Consistent Peano]`, `Peano` certifies no standard bit-length polynomial clock
 `(c, k)` for `uTMTFNPCode vCodeTMPPP`. -/
 theorem tm_bitLength_ppp_uTMTFNP_no_pa_clock [Entailment.Consistent Peano] (c k : Nat) :
-    Peano ⊬ (tmBitLengthRunsWithinMatrix switchedTMPPPOracleDef)/[(↑k : ClosedTerm ℒₒᵣ), ↑c, ↑(uTMTFNPCode vCodeTMPPP)] := by
+    Peano ⊬ (tmBitLengthRunsWithinMatrix switchedTMPPPOracleDef)/[
+      (↑k : ClosedTerm ℒₒᵣ), ↑c, ↑(uTMTFNPCode vCodeTMPPP)] := by
   intro hck
   have hiff := (tm_bitLength_tfnp_q1_iff_clock_extraction switchedTMPPPOracleDef
     (fun M _ _ => ⟨switchedTMPPPOracleV (V := M), inferInstance⟩)
-    vCodeTMPPP cVTMPPP kVTMPPP tm_bitLength_ppp_verifier_clocked tm_bitLength_ppp_search_total tm_bitLength_ppp_pa_tfnpExists).1
+    vCodeTMPPP cVTMPPP kVTMPPP tm_bitLength_ppp_verifier_clocked tm_bitLength_ppp_search_total
+    tm_bitLength_ppp_pa_tfnpExists).1
   exact tm_bitLength_ppp_not_q1 (hiff.mpr ⟨c, k, hck⟩)
 
 /-- Under `[Entailment.Consistent Peano]`, `Peano` certifies no standard bit-length polynomial clock
 `(c, k)` for the combined specification `tmBitLengthPsiMatrix` of `uTMTFNPCode vCodeTMPPP`. -/
 theorem tm_bitLength_ppp_uTMTFNP_no_pa_psi_clock [Entailment.Consistent Peano] (c k : Nat) :
-    Peano ⊬ (tmBitLengthPsiMatrix switchedTMPPPOracleDef vCodeTMPPP cVTMPPP kVTMPPP)/[(↑k : ClosedTerm ℒₒᵣ), ↑c, ↑(uTMTFNPCode vCodeTMPPP)] := by
+    Peano ⊬ (tmBitLengthPsiMatrix switchedTMPPPOracleDef vCodeTMPPP cVTMPPP kVTMPPP)/[
+      (↑k : ClosedTerm ℒₒᵣ), ↑c, ↑(uTMTFNPCode vCodeTMPPP)] := by
   intro hck
   have hiff := (tm_bitLength_tfnp_q1_iff_clock_extraction switchedTMPPPOracleDef
     (fun M _ _ => ⟨switchedTMPPPOracleV (V := M), inferInstance⟩)
-    vCodeTMPPP cVTMPPP kVTMPPP tm_bitLength_ppp_verifier_clocked tm_bitLength_ppp_search_total tm_bitLength_ppp_pa_tfnpExists).2.1
+    vCodeTMPPP cVTMPPP kVTMPPP tm_bitLength_ppp_verifier_clocked tm_bitLength_ppp_search_total
+    tm_bitLength_ppp_pa_tfnpExists).2.1
   exact tm_bitLength_ppp_not_q1 (hiff.mpr ⟨c, k, hck⟩)
 
 /-- `Heyting` double-negation, unprovability, and Markov-rule instability consequences for the
