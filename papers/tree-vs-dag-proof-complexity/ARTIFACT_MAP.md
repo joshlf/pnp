@@ -1,8 +1,8 @@
 # Tree-like vs. DAG-like Proof Complexity Atlas in Lean 4 Artifact Map
 
-This document maps every section, theorem, and table in `main.tex` to its exact verified declaration in the public Lean 4 development (`https://github.com/joshlf/pnp`, commit `9d78ee4`). Every module compiles with zero `sorry` placeholders and zero custom axioms, and all metrics below were verified directly via Lean 4.34.0 kernel reflection (`Lean.collectAxioms` and `!Lean.isNoncomputable`).
+This document maps every section, theorem, and table in `main.tex` to its exact verified declaration in the public Lean 4 development (`https://github.com/joshlf/pnp`, commit `7a0d614`). Every module compiles with zero `sorry` placeholders and zero custom axioms, and all metrics below were verified directly via Lean 4.34.0 kernel reflection (`Lean.collectAxioms` and `!Lean.isNoncomputable`).
 
-## 1. Audited Module Inventory (24 Modules, 61,507 LoC)
+## 1. Audited Module Inventory (28 Modules, 67,297 LoC)
 
 | Pillar / Module | LoC | Total Decls | Exported | `#[]` | Choice-Free | `Classical.choice` | Computable | Noncomp |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -16,30 +16,35 @@ This document maps every section, theorem, and table in `main.tex` to its exact 
 | `PNP/RegularResAndROBP.lean` | 1,746 | 387 | 260 | 100 | 387 | 0 | 387 | 0 |
 | `PNP/OrderingPrincipleSeparation.lean` | 1,311 | 389 | 142 | 39 | 381 | 8 | 389 | 0 |
 | `PNP/RegularVsDAGResolution.lean` | 2,009 | 282 | 94 | 38 | 267 | 15 | 282 | 0 |
-| **PoolRes & CDCL+Restarts (6 mods)** | **12,910** | **2,192** | **973** | **546** | **1,647** | **545** | **2,192** | **0** |
-| `PNP/PoolResolutionCore.lean` | 1,359 | 265 | 184 | 79 | 252 | 13 | 265 | 0 |
+| **PoolRes & CDCL+Restarts (6 mods)** | **12,910** | **2,190** | **971** | **544** | **1,645** | **545** | **2,190** | **0** |
+| `PNP/PoolResolutionCore.lean` | 1,359 | 264 | 183 | 78 | 251 | 13 | 264 | 0 |
 | `PNP/PoolResStageElim.lean` | 2,892 | 466 | 145 | 60 | 247 | 219 | 466 | 0 |
 | `PNP/PoolResLemmaExtract.lean` | 2,086 | 254 | 135 | 27 | 152 | 102 | 254 | 0 |
 | `PNP/PoolResBeatsRegularRes.lean` | 2,160 | 305 | 29 | 15 | 180 | 125 | 305 | 0 |
-| `PNP/CDCLAssertingLearningCore.lean` | 1,796 | 522 | 315 | 209 | 491 | 31 | 522 | 0 |
+| `PNP/CDCLAssertingLearningCore.lean` | 1,796 | 521 | 314 | 208 | 490 | 31 | 521 | 0 |
 | `PNP/CDCLRestartsEquivDAGRes.lean` | 2,617 | 380 | 165 | 156 | 325 | 55 | 380 | 0 |
+| **Asym. Delayer, $\mathrm{LNP}_n$ & Riis Gap (4 mods)** | **5,928** | **1,393** | **599** | **518** | **1,291** | **102** | **1,388** | **5** |
+| `PNP/AsymmetricProverDelayerCore.lean` | 1,033 | 235 | 145 | 119 | 230 | 5 | 235 | 0 |
+| `PNP/LeastNumberPrincipleSeparations.lean` | 1,242 | 368 | 95 | 21 | 362 | 6 | 368 | 0 |
+| `PNP/RiisCombinatorialGapTheorem.lean` | 3,351 | 772 | 341 | 374 | 689 | 83 | 767 | 5 |
+| `PNP/FirstOrderTreeVsDAGResolutionAtlas.lean` | 302 | 18 | 18 | 4 | 10 | 8 | 18 | 0 |
 | **Frege Balancing & $\mathsf{NC}^1$ (3 mods)** | **8,211** | **3,005** | **1,785** | **1,210** | **2,634** | **371** | **3,005** | **0** |
 | `PNP/FregeTreeAndDepthCore.lean` | 2,862 | 1,061 | 902 | 666 | 1,061 | 0 | 1,061 | 0 |
 | `PNP/SpiraFormulaBalancing.lean` | 1,960 | 727 | 462 | 245 | 682 | 45 | 727 | 0 |
 | `PNP/FregeTreeAndLogDepthEquiv.lean` | 3,389 | 1,217 | 421 | 299 | 891 | 326 | 1,217 | 0 |
-| **Prover--Liar Logical Games (3 mods)** | **7,961** | **3,237** | **2,091** | **1,363** | **3,208** | **29** | **3,237** | **0** |
+| **Prover--Liar Logical Games (3 mods)** | **7,823** | **3,065** | **1,858** | **1,378** | **3,036** | **29** | **3,065** | **0** |
 | `PNP/BussPudlakLiarGameCore.lean` | 2,222 | 970 | 873 | 653 | 970 | 0 | 970 | 0 |
-| `PNP/BussPudlakGameToFrege.lean` | 3,300 | 1,527 | 949 | 500 | 1,518 | 9 | 1,527 | 0 |
-| `PNP/BussPudlakFregeGameEquiv.lean` | 2,439 | 740 | 269 | 210 | 720 | 20 | 740 | 0 |
-| **OBDD Proof Systems (4 mods)** | **13,482** | **2,540** | **979** | **533** | **1,800** | **740** | **2,539** | **1** |
+| `PNP/BussPudlakGameToFrege.lean` | 3,162 | 1,354 | 715 | 514 | 1,345 | 9 | 1,354 | 0 |
+| `PNP/BussPudlakFregeGameEquiv.lean` | 2,439 | 741 | 270 | 211 | 721 | 20 | 741 | 0 |
+| **OBDD Proof Systems (4 mods)** | **13,482** | **2,539** | **978** | **533** | **1,799** | **740** | **2,538** | **1** |
 | `PNP/OBDDProofSystemCore.lean` | 3,491 | 803 | 574 | 310 | 780 | 23 | 803 | 0 |
 | `PNP/OBDDFeasibleInterpolation.lean` | 3,268 | 371 | 80 | 117 | 352 | 19 | 371 | 0 |
-| `PNP/OBDDUnaryCCRefutation.lean` | 3,275 | 734 | 229 | 51 | 438 | 296 | 734 | 0 |
+| `PNP/OBDDUnaryCCRefutation.lean` | 3,275 | 733 | 228 | 51 | 437 | 296 | 733 | 0 |
 | `PNP/OBDDReorderingSeparations.lean` | 3,448 | 632 | 96 | 55 | 230 | 402 | 631 | 1 |
-| **Grand Total (24 Modules)** | **61,507** | **15,003** | **8,080** | **4,524** | **12,591** | **2,412** | **15,002** | **1** |
+| **Grand Total (28 Modules)** | **67,297** | **16,221** | **8,443** | **5,055** | **13,707** | **2,514** | **16,215** | **6** |
 
-- **Choice-free rate:** 12,591 / 15,003 declarations (83.9%). All 6 new Pool Resolution and `CDCL+Restarts` modules are 100.0% computable (2,192 / 2,192 declarations) with 75.1% choice-free (1,647 / 2,192), including choice-free soundness (`poolRes_sound`, `cdcl_sound`) and `PoolRes ≤_p DAGRes`.
-- **Computability rate:** 15,002 / 15,003 declarations (99.99%), with one `private noncomputable def` (`pullbackOrderFromEmb`, `PNP/OBDDReorderingSeparations.lean:834`).
+- **Choice-free rate:** 13,707 / 16,221 declarations (84.5%). All 6 Pool Resolution and `CDCL+Restarts` modules are 100.0% computable (2,190 / 2,190 declarations) with 75.1% choice-free (1,645 / 2,190), and `AsymmetricProverDelayerCore` + `LeastNumberPrincipleSeparations` are 100.0% computable (603 / 603) and 98.2% choice-free (592 / 603).
+- **Computability rate:** 16,215 / 16,221 declarations (99.96%), with six `noncomputable` items: `pullbackOrderFromEmb` (`PNP/OBDDReorderingSeparations.lean:834`, `#[]`) plus `riisInfiniteModelDelayer` (`PNP/RiisCombinatorialGapTheorem.lean:630`) and four private compactness helpers (`riisPrefSeq`, `riisInfVal`, `nextCanon`, `nthCanon` in `PNP/RiisCombinatorialGapTheorem.lean`, `[propext, Classical.choice, Quot.sound]`).
 
 ## 2. Paper-to-Lean Declaration Correspondence
 
@@ -62,6 +67,10 @@ This document maps every section, theorem, and table in `main.tex` to its exact 
 | CDCL+Restarts $\le_p$ DAGRes (Sec. 2.3) | `cdclRefutation_to_dagRes`, `dagRes_p_simulates_cdcl` | `PNP/CDCLAssertingLearningCore.lean:1744,1778` | `true` | `[propext, Classical.choice, Quot.sound]` |
 | UP Quiescence, Absorption, & Potential (Sec. 2.3) | `IsUPQuiescentAssign`, `UPAbsorbed`, `upCloseAssign`, `sumUpScore` | `PNP/CDCLRestartsEquivDAGRes.lean:60,169,466,654` | `true` | `#[]` |
 | DAGRes $\le_p$ CDCL+Restarts & Equivalence (Sec. 2.3) | `dagResToCDCLRefutation`, `dagRes_to_cdclRefutation`, `cdcl_p_simulates_dagRes`, `cdcl_equiv_dagRes` | `PNP/CDCLRestartsEquivDAGRes.lean:2282,2302,2320,2365` | `true` | `[propext, Classical.choice, Quot.sound]` |
+| Asymmetric Delayers & Comb vs. PHP (Sec. 2.4) | `NatMassDelayer`, `PosFrac`, `FracAsymDelayer`, `natMassDelayer_treeRes_lower_bound`, `symDelayer_comb_log_ceiling`, `asymDelayer_php_factorial_lb`, `asymDelayer_php_superexp_and_exp_lb` | `PNP/AsymmetricProverDelayerCore.lean:66,143,159,169,417,960,1012` | `true` | `#[]` (`Types`), `[propext, Quot.sound]` (`natMass`, `comb`), `[propext, Classical.choice, Quot.sound]` (`php`) |
+| $\mathrm{LNP}_n$ Regular/DAG vs. TreeRes (Sec. 2.4) | `lnpCNF`, `lnpSearchROBP`, `lnpCNF_poly_regularRes_refutation`, `lnpCNF_poly_dagRes_refutation`, `lnpCNF_unsat`, `lnpCNF_exp_treeRes_lower_bound`, `treeRes_strictly_p_dominated_by_regularRes_on_lnp` | `PNP/LeastNumberPrincipleSeparations.lean:97,724,780,788,795,1131,1147` | `true` | `[propext, Quot.sound]` (`poly`/`unsat`), `[propext, Classical.choice, Quot.sound]` (`exp`/`sep`) |
+| Riis Relational Gap & Compactness (Sec. 2.4) | `RelAEPrinciple`, `relAECNF`, `InfiniteModelOf`, `riisInfiniteModelDelayer`, `infinite_model_implies_exp_treeRes`, `HerbrandInstUnsat`, `sk_compactness`, `herbrand_depth_implies_poly_treeRes`, `herbrand_depth_implies_const_treeRes`, `riis_combinatorial_gap_dichotomy`, `lnpRelPrinciple`, `lnp_infinite_model`, `lnpRelPrinciple_exp_treeRes_from_riis` | `PNP/RiisCombinatorialGapTheorem.lean:94,303,335,630,804,1003,1985,3231,3240,3256,3283,3301,3342` | `true` (`false` for `riisInfiniteModelDelayer`) | `#[]` (`RelAEPrinciple`, `lnpRelPrinciple`), `[propext, Quot.sound]` (`lnp_infinite_model`), `[propext, Classical.choice, Quot.sound]` (`dichotomy`/`sk`) |
+| First-Order Gap & Delayer Atlas (Sec. 1, Sec. 2.4) | `natMassToFracAsymDelayer`, `asymmetric_vs_symmetric_delayer_summary`, `constContradictionRelPrinciple`, `constContradictionRelPrinciple_const_treeRes`, `lnp_and_gt_tree_vs_regular_collapse`, `first_order_resolution_gap_and_delayer_atlas` | `PNP/FirstOrderTreeVsDAGResolutionAtlas.lean:70,138,160,189,203,237` | `true` | `#[]` (`constContradictionRelPrinciple`), `[propext, Classical.choice, Quot.sound]` (`atlas`) |
 | TreeCP Calculus (Sec. 3.1) | `TreeCPProof` | `PNP/TreeCPCommunicationCore.lean` | `true` | `#[]` |
 | TreeCP Soundness & Sim (Sec. 3.1) | `treeCPSystem`, `dagCP_p_simulates_treeCP` | `PNP/TreeCPCommunicationCore.lean` | `true` | `[propext, Quot.sound]` |
 | PHP in TreeCP vs. DAGRes (Sec. 3.1) | `php_treeCP_poly_refutation`, `dagRes_cannot_p_simulate_treeCP` | `PNP/TreeCPCommunicationCore.lean:1453,2356` | `true` | `[propext, Classical.choice, Quot.sound]` |
