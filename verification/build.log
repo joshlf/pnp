@@ -1,17 +1,31 @@
-ℹ [4030/4083] Replayed PNP.UniformOUHCanonicalOptP
-info: PNP/UniformOUHCanonicalOptP.lean:2746:8: Try this:
-  [apply] rwa [sbUpd_val_ne _ _ (by decide)]
-✔ [4071/4083] Built PNP.RSUVPV1FuncGraphV1 (10s)
-✔ [4072/4083] Built PNP.RSUVPV1LrnExistenceCore (20s)
-✔ [4073/4083] Built PNP.RSUVPV1ExistenceV1 (20s)
-✔ [4074/4083] Built PNP.RSUVLevel1Biinterpret (20s)
-✔ [4075/4083] Built PNP.RSUVLevel1Compiler (18s)
-✔ [4076/4083] Built PNP.RSUVLevel1S12Compiler (12s)
-✔ [4077/4083] Built PNP.RSUVS12ToV1Compiler (19s)
-✔ [4078/4083] Built PNP.RSUVS12BasicAxToV1 (7.9s)
-✔ [4079/4083] Built PNP.RSUVS12ProofToV1 (20s)
-✔ [4080/4083] Built PNP.RSUVCrossSortTransfers (6.3s)
-✔ [4081/4083] Built PNP (4.4s)
-ℹ [4082/4083] Built PNP.AxiomAudit (201s)
-info: PNP/AxiomAudit.lean:845:0: AXIOM_AUDIT_OK declarations=332558 allowed=[propext, Quot.sound, Classical.choice]
+✔ [4056/4083] Built PNP.RSUVPV1LrnExistenceCore (8.4s)
+✔ [4057/4083] Built PNP.StabbingPlanesTseitinAndPHP (15s)
+ℹ [4058/4083] Built PNP.UniformOUHCanonicalOptP (16s)
+info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
+  [apply] rwa [upd_ne _ _ rfl]
+✔ [4059/4083] Built PNP.StabbingPlanesLowerBounds (10s)
+✔ [4060/4083] Built PNP.RSUVPV1ExistenceV1 (20s)
+✔ [4061/4083] Built PNP.UniformOUHCanonicalEquiv (16s)
+✔ [4062/4083] Built PNP.UniformOUHLooseOptP (14s)
+✔ [4063/4083] Built PNP.RSUVLevel1Biinterpret (21s)
+✔ [4064/4083] Built PNP.UniformOUHLooseOptPSound (14s)
+✔ [4065/4083] Built PNP.RSUVLevel1Compiler (18s)
+✔ [4066/4083] Built PNP.RSUVLevel1S12Compiler (12s)
+✔ [4067/4083] Built PNP.UniformOUHLooseCollapse (22s)
+✔ [4068/4083] Built PNP.RSUVS12ToV1Compiler (19s)
+✔ [4069/4083] Built PNP.UniformOUHLooseEvaluators (22s)
+✔ [4070/4083] Built PNP.RSUVS12BasicAxToV1 (7.0s)
+✔ [4071/4083] Built PNP.RSUVS12ProofToV1 (21s)
+✔ [4072/4083] Built PNP.UniformOUHLooseTreeExtract (30s)
+✔ [4073/4083] Built PNP.RSUVCrossSortTransfers (6.7s)
+✔ [4074/4083] Built PNP.UniformOUHLooseEvalTrees (17s)
+✔ [4075/4083] Built PNP.UniformOUHLooseCertStep (26s)
+✔ [4076/4083] Built PNP.UniformOUHLooseCertCompile (19s)
+✔ [4077/4083] Built PNP.UniformOUHLooseMain (35s)
+✔ [4078/4083] Built PNP.UniformOUHLooseDecide (47s)
+✔ [4079/4083] Built PNP.UniformOUHSynth (36s)
+✔ [4080/4083] Built PNP.UniformOUHKarpLipton (6.3s)
+✔ [4081/4083] Built PNP (4.1s)
+ℹ [4082/4083] Built PNP.AxiomAudit (191s)
+info: PNP/AxiomAudit.lean:845:0: AXIOM_AUDIT_OK declarations=332333 allowed=[propext, Quot.sound, Classical.choice]
 Build completed successfully (4083 jobs).

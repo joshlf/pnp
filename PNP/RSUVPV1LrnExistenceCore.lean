@@ -34,6 +34,157 @@ private theorem maxVar_natConstNumTerm' : ∀ n, (natConstNumTerm n).maxVar = 0
   | 0 => rfl
   | n + 1 => by dsimp only [natConstNumTerm, NumTerm.maxVar]; rw [maxVar_natConstNumTerm' n]; rfl
 
+private theorem ne_of_disj_add {x s span r : Nat} (h : x < s ∨ s + span ≤ x) (hr : r < span) :
+    x ≠ s + r :=
+  h.elim (fun h1 => Nat.ne_of_lt (Nat.lt_of_lt_of_le h1 (Nat.le_add_right s r)))
+    (fun h2 => Nat.ne_of_gt (Nat.lt_of_lt_of_le (Nat.add_lt_add_left hr s) h2))
+
+private theorem ne_of_disj_between {x lo hi Z : Nat} (h : x < lo ∨ hi ≤ x) (hlo : lo ≤ Z) (hhi : Z < hi) :
+    x ≠ Z :=
+  h.elim (fun h1 => Nat.ne_of_lt (Nat.lt_of_lt_of_le h1 hlo))
+    (fun h2 => Nat.ne_of_gt (Nat.lt_of_lt_of_le hhi h2))
+
+private theorem le_of_add_maxL {a b c d e : Nat} (h : a + (b + max c d) ≤ e) : a + b + c ≤ e :=
+  Nat.le_trans (Nat.add_assoc a b c ▸ Nat.add_le_add_left (Nat.add_le_add_left (Nat.le_max_left c d) b) a) h
+
+private theorem le_of_add_maxR {a b c d e : Nat} (h : a + (b + max c d) ≤ e) : a + b + d ≤ e :=
+  Nat.le_trans (Nat.add_assoc a b d ▸ Nat.add_le_add_left (Nat.add_le_add_left (Nat.le_max_right c d) b) a) h
+
+private theorem lt_of_add_maxL {a b c d e : Nat} (h : a + (b + max c d) < e) : a + b + c < e :=
+  Nat.lt_of_le_of_lt (Nat.add_assoc a b c ▸ Nat.add_le_add_left (Nat.add_le_add_left (Nat.le_max_left c d) b) a) h
+
+private theorem lt_of_add_maxR {a b c d e : Nat} (h : a + (b + max c d) < e) : a + b + d < e :=
+  Nat.lt_of_le_of_lt (Nat.add_assoc a b d ▸ Nat.add_le_add_left (Nat.add_le_add_left (Nat.le_max_right c d) b) a) h
+
+private theorem disj_shift_maxL {x s m a b : Nat} (h : x < s ∨ s + (m + max a b) ≤ x) :
+    x < s + m ∨ s + m + a ≤ x :=
+  h.elim (fun h1 => Or.inl (Nat.lt_of_lt_of_le h1 (Nat.le_add_right s m)))
+    (fun h2 => Or.inr (le_of_add_maxL h2))
+
+private theorem disj_shift_maxR {x s m a b : Nat} (h : x < s ∨ s + (m + max a b) ≤ x) :
+    x < s + m ∨ s + m + b ≤ x :=
+  h.elim (fun h1 => Or.inl (Nat.lt_of_lt_of_le h1 (Nat.le_add_right s m)))
+    (fun h2 => Or.inr (le_of_add_maxR h2))
+
+private theorem lt_comp_span {idx m g h : Nat} (hlt : idx < m) : idx < m + max g h :=
+  Nat.lt_of_lt_of_le hlt (Nat.le_add_right m _)
+
+private theorem add_succ_ne (a k : Nat) : a + (k + 1) ≠ a :=
+  Nat.ne_of_gt (Nat.lt_add_of_pos_right (Nat.zero_lt_succ k))
+
+private theorem fun_ite_ne {k : Nat} (f : Fin k → Nat) (a b : Nat) (h : ∀ i, f i ≠ a) :
+    (fun i => if f i = a then b else f i) = f :=
+  funext fun i => ite_eq_right fun e => absurd e (h i)
+
+private theorem le_max2L {a b c : Nat} : b ≤ max a (max b c) :=
+  Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _)
+
+private theorem le_max3L {a b c d : Nat} : c ≤ max a (max b (max c d)) :=
+  Nat.le_trans le_max2L (Nat.le_max_right _ _)
+
+private theorem le_max4L {a b c d e : Nat} : d ≤ max a (max b (max c (max d e))) :=
+  Nat.le_trans le_max3L (Nat.le_max_right _ _)
+
+private theorem step_le_maxR {x a b : Nat} (h : x ≤ b) : x ≤ max a b :=
+  Nat.le_trans h (Nat.le_max_right a b)
+
+private theorem add_lt_of_lrn {s r sp Z : Nat} (hsp : 8 ≤ sp) (hr : r < 8) (hZ : s + sp ≤ Z) :
+    s + r < Z :=
+  Nat.lt_of_lt_of_le (Nat.add_lt_add_left (Nat.lt_of_lt_of_le hr hsp) s) hZ
+
+private theorem comp_add_maxL_le {s m a b : Nat} : s + m + a ≤ s + (m + max a b) :=
+  Nat.le_trans (Nat.add_assoc s m a).le (Nat.add_le_add_left (Nat.add_le_add_left (Nat.le_max_left a b) m) s)
+
+private theorem comp_add_maxR_le {s m a b : Nat} : s + m + b ≤ s + (m + max a b) :=
+  Nat.le_trans (Nat.add_assoc s m b).le (Nat.add_le_add_left (Nat.add_le_add_left (Nat.le_max_right a b) m) s)
+
+private theorem lrn_span_ge8 {k : Nat} (base : PV1Func false k) (f0 f1 : PV1Func false (k + 2))
+    (bnd : PV1Func false (k + 1)) : 8 ≤ pv1StrSpan (.lrn base f0 f1 bnd) :=
+  Nat.le_add_right 8 _
+
+private theorem lrn_le_base {k : Nat} {s x : Nat} (base : PV1Func false k) (f0 f1 : PV1Func false (k + 2))
+    (bnd : PV1Func false (k + 1)) (h : s + pv1StrSpan (.lrn base f0 f1 bnd) ≤ x) :
+    s + 8 + pv1StrSpan base ≤ x :=
+  le_of_add_maxL h
+
+private theorem lrn_le_bound {k : Nat} {s x : Nat} (base : PV1Func false k) (f0 f1 : PV1Func false (k + 2))
+    (bnd : PV1Func false (k + 1)) (h : s + pv1StrSpan (.lrn base f0 f1 bnd) ≤ x) :
+    s + 8 + pv1StrSpan bnd ≤ x :=
+  Nat.le_trans (Nat.add_le_add_left (Nat.le_max_left _ _) (s + 8)) (le_of_add_maxR h)
+
+private theorem lrn_disj_base {k : Nat} {x s : Nat} (base : PV1Func false k) (f0 f1 : PV1Func false (k + 2))
+    (bnd : PV1Func false (k + 1)) (h : x < s ∨ s + pv1StrSpan (.lrn base f0 f1 bnd) ≤ x) :
+    x < s + 8 ∨ s + 8 + pv1StrSpan base ≤ x :=
+  h.elim (fun h1 => Or.inl (Nat.lt_of_lt_of_le h1 (Nat.le_add_right s 8)))
+    (fun h2 => Or.inr (lrn_le_base base f0 f1 bnd h2))
+
+private theorem lrn_disj_bound {k : Nat} {x s : Nat} (base : PV1Func false k) (f0 f1 : PV1Func false (k + 2))
+    (bnd : PV1Func false (k + 1)) (h : x < s ∨ s + pv1StrSpan (.lrn base f0 f1 bnd) ≤ x) :
+    x < s + 8 ∨ s + 8 + pv1StrSpan bnd ≤ x :=
+  h.elim (fun h1 => Or.inl (Nat.lt_of_lt_of_le h1 (Nat.le_add_right s 8)))
+    (fun h2 => Or.inr (lrn_le_bound base f0 f1 bnd h2))
+
+private theorem lrn_lt_span_of_8 {k : Nat} {W s : Nat} (base : PV1Func false k) (f0 f1 : PV1Func false (k + 2))
+    (bnd : PV1Func false (k + 1)) {d : Nat} (hd : d ≤ max (pv1StrSpan base) (max (pv1StrSpan bnd)
+      (max (pv1StrSpan f0) (pv1StrSpan f1)))) (hW : W < s + 8 + d) :
+    W < s + pv1StrSpan (.lrn base f0 f1 bnd) :=
+  Nat.lt_of_lt_of_le hW (Nat.le_trans (Nat.add_assoc s 8 d).le
+    (Nat.add_le_add_left (Nat.add_le_add_left hd 8) s))
+
+private theorem lrn_lt_span_base {k : Nat} {W s : Nat} (base : PV1Func false k) (f0 f1 : PV1Func false (k + 2))
+    (bnd : PV1Func false (k + 1)) (hW : W < s + 8 + pv1StrSpan base) :
+    W < s + pv1StrSpan (.lrn base f0 f1 bnd) :=
+  lrn_lt_span_of_8 base f0 f1 bnd (Nat.le_max_left _ _) hW
+
+private theorem lrn_lt_span_bound {k : Nat} {W s : Nat} (base : PV1Func false k) (f0 f1 : PV1Func false (k + 2))
+    (bnd : PV1Func false (k + 1)) (hW : W < s + 8 + pv1StrSpan bnd) :
+    W < s + pv1StrSpan (.lrn base f0 f1 bnd) :=
+  lrn_lt_span_of_8 base f0 f1 bnd (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _)) hW
+
+private theorem lt_of_add_succ_eq {rem idx m : Nat} (h : rem + 1 + idx = m) : idx < m :=
+  Nat.lt_of_lt_of_le (Nat.lt_of_le_of_lt (Nat.le_add_left _ rem)
+    (Nat.add_lt_add_right (Nat.lt_succ_self rem) idx)) (Nat.le_of_eq h)
+
+private theorem succ_eq_of_add_succ {rem idx m : Nat} (h : rem + 1 + idx = m) : rem + (idx + 1) = m := by
+  rw [Nat.add_assoc, Nat.add_comm 1 idx] at h; exact h
+
+private theorem lt_of_add_succ_le {rem idx m : Nat} (h : rem + 1 + idx ≤ m) : idx < m :=
+  Nat.lt_of_lt_of_le (Nat.lt_of_le_of_lt (Nat.le_add_left _ rem)
+    (Nat.add_lt_add_right (Nat.lt_succ_self rem) idx)) h
+
+private theorem succ_le_of_add_succ {rem idx m : Nat} (h : rem + 1 + idx ≤ m) : rem + (idx + 1) ≤ m := by
+  rw [Nat.add_assoc, Nat.add_comm 1 idx] at h; exact h
+
+private theorem lt_of_zero_add_eq {idx m : Nat} (h : 0 + idx = m) (j : Nat) (hj : j < m) : j < idx :=
+  (Nat.zero_add idx ▸ h) ▸ hj
+
+private theorem mem_tail3 {α : Type} {x a b c : α} {l : List α} (h : x ∈ l) : x ∈ a :: b :: c :: l :=
+  .tail _ (.tail _ (.tail _ h))
+
+private theorem mem_tail4 {α : Type} {x a b c d : α} {l : List α} (h : x ∈ l) : x ∈ a :: b :: c :: d :: l :=
+  .tail _ (mem_tail3 h)
+
+private theorem mem_tail6 {α : Type} {x a b c d e f : α} {l : List α} (h : x ∈ l) :
+    x ∈ a :: b :: c :: d :: e :: f :: l :=
+  mem_tail3 (mem_tail3 h)
+
+private theorem mem_tail12 {α : Type} {x a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 : α} {l : List α}
+    (h : x ∈ l) : x ∈ a1 :: a2 :: a3 :: a4 :: a5 :: a6 :: a7 :: a8 :: a9 :: a10 :: a11 :: a12 :: l :=
+  mem_tail6 (mem_tail6 h)
+
+private theorem mem_of_singleton {α : Type} {x a : α} {l : List α} (h : x ∈ [a]) : x ∈ a :: l :=
+  (List.mem_cons.mp h).elim (· ▸ .head _) fun m => False.elim (List.not_mem_nil m)
+
+private theorem v1_cut_map {α : Type} (f : α → SOForm) : ∀ (L : List α) {Γc Δc : List SOForm},
+    (∀ r ∈ L, V1SOProof Γc [f r]) → V1SOProof (L.map f ++ Γc) Δc → V1SOProof Γc Δc
+  | [], _, _, _, p => p
+  | r :: rs, _, _, hok, p =>
+      v1_cut_map f rs (fun u hu => hok u (List.mem_cons_of_mem _ hu))
+        (v1_cut1L (f r) (.weaken (fun _ m => List.mem_append_right _ m) (fun _ m => m) (hok r List.mem_cons_self))
+          (.weaken (fun _ mg => (List.mem_cons.mp mg).elim (· ▸ List.Mem.head _) fun m1 =>
+              List.Mem.tail _ ((List.mem_append.mp m1).elim (List.mem_append_left _) (List.mem_append_right _)))
+            (fun _ m => m) p))
+
 private theorem maxVar_powNumTerm_lt (vj : Nat) : ∀ (d : Nat) (u : NumTerm),
     u.maxVar < vj → (powNumTerm u d).maxVar < vj
   | 0, _, hu => Nat.lt_of_le_of_lt (Nat.zero_le _) hu
@@ -129,9 +280,7 @@ private theorem hasBitLenLeForm_mono {Γ Δ : List SOForm} {X vj : Nat} {t₁ t�
     (ht1 : t₁.maxVar < vj) (ht2 : t₂.maxVar < vj)
     (hle : ∀ (ρ : Nat → Nat) (σ : Nat → Word), t₁.eval ρ σ ≤ t₂.eval ρ σ) :
     V1SOProof (.s0 (hasBitLenLeForm X t₁ vj) :: Γ) (.s0 (hasBitLenLeForm X t₂ vj) :: Δ) :=
-  .weaken
-    (fun _ m => (List.mem_cons.mp m).elim (· ▸ List.mem_cons_self) fun m0 => False.elim (List.not_mem_nil m0))
-    (fun _ m => (List.mem_cons.mp m).elim (· ▸ List.mem_cons_self) fun m0 => False.elim (List.not_mem_nil m0))
+  .weaken (fun _ m => mem_of_singleton m) (fun _ m => mem_of_singleton m)
     (v1_s0_1 (Γ := [hasBitLenLeForm X t₁ vj]) (d := hasBitLenLeForm X t₂ vj) fun ρ σ hall => by
       have h1 := hall _ List.mem_cons_self
       rw [sat_hasBitLenLeForm ht1, decide_eq_true_eq] at h1
@@ -160,30 +309,31 @@ private theorem renameFreeStrSO_bindCompArgs {k m : Nat} (g : PV1Func false m) (
         (fun i => polyBoundNumTerm (lenPoly (hs i)) (sumInputLens iv))
         (pv1FuncEval g (fun j => if midVars j = W then Z else midVars j) ov nB (sB + m))
         sB rem idx
-  | 0, idx, midVars, _, hW, _, hov => by
+  | 0, idx, midVars, hle, hW, _, hov => by
       dsimp only [bindCompArgs]
       have hWg : W < sB + m ∨ sB + m + pv1StrSpan g ≤ W :=
-        hW.elim (fun h => Or.inl (by omega))
-          (fun h => Or.inr (by have := Nat.le_max_left (pv1StrSpan g) (finMaxNat fun j => pv1StrSpan (hs j)); omega))
+        hW.elim (fun h => Or.inl (Nat.lt_of_lt_of_le h (Nat.add_le_add_left (Nat.zero_add idx ▸ hle) sB)))
+          (fun h => Or.inr (Nat.le_trans (Nat.add_le_add_left (Nat.le_max_left _ _) _) h))
       rw [renameFreeStrSO_pv1FuncEval W Z g midVars ov nB (sB + m) hWg]
       simp only [hov, ↓reduceIte]
   | rem + 1, idx, midVars, hle, hW, hWin, hov => by
-      have hlt : idx < m := by omega
+      have hlt : idx < m := lt_of_add_succ_le hle
       dsimp only [bindCompArgs]; simp only [hlt, ↓reduceDIte, renameFreeStrSO]
-      have hne : sB + idx ≠ W := hW.elim (fun h => by omega) (fun h => by omega)
+      have hne : sB + idx ≠ W := hW.elim Nat.ne_of_gt
+        (fun h => Nat.ne_of_lt (Nat.lt_of_lt_of_le (Nat.add_lt_add_left (lt_comp_span hlt) sB)
+          (Nat.le_trans (Nat.add_assoc sB m _).symm.le h)))
       have hren_t : renameStrTerm W Z (polyBoundNumTerm (lenPoly (hs ⟨idx, hlt⟩)) (sumInputLens iv)) =
           polyBoundNumTerm (lenPoly (hs ⟨idx, hlt⟩)) (sumInputLens iv) :=
         renameStrTerm_unused _ (hasStrVarTerm_polyBound_eq_false _ (hasStrVarTerm_sumInputLens_eq_false iv hWin))
-      have hfin : (fun j => if iv j = W then Z else iv j) = iv :=
-        funext fun j => by simp only [hWin j, ↓reduceIte]
+      have hfin : (fun j => if iv j = W then Z else iv j) = iv := fun_ite_ne iv W Z hWin
       have hWh : W < sB + m ∨ sB + m + pv1StrSpan (hs ⟨idx, hlt⟩) ≤ W :=
-        hW.elim (fun h => Or.inl (by omega)) (fun h => Or.inr (by
-          have := Nat.le_trans (le_finMaxNat (fun j => pv1StrSpan (hs j)) ⟨idx, hlt⟩)
-            (Nat.le_max_right (pv1StrSpan g) _); omega))
+        hW.elim (fun h => Or.inl (Nat.lt_of_lt_of_le h (Nat.add_le_add_left (Nat.le_of_lt hlt) sB)))
+          (fun h => Or.inr (Nat.le_trans (Nat.add_le_add_left
+            (Nat.le_trans (le_finMaxNat (fun j => pv1StrSpan (hs j)) ⟨idx, hlt⟩) (Nat.le_max_right _ _)) _) h))
       have hren_h := renameFreeStrSO_pv1FuncEval W Z (hs ⟨idx, hlt⟩) iv (sB + idx) nB (sB + m) hWh
       rw [hfin] at hren_h; simp only [hne, ↓reduceIte] at hren_h
       have hren_rest := renameFreeStrSO_bindCompArgs g hs iv ov nB sB W Z rem (idx + 1) midVars
-        (by omega) (hW.elim (fun h => Or.inl (by omega)) Or.inr) hWin hov
+        (succ_le_of_add_succ hle) (hW.elim (fun h => Or.inl (Nat.lt_succ_of_lt h)) Or.inr) hWin hov
       simp only [hne, ↓reduceIte, hren_t, hren_h, hren_rest]
 
 private theorem renameFreeStrSO_bindCompArgs_ov {k m : Nat} (g : PV1Func false m)
@@ -202,29 +352,27 @@ private theorem renameFreeStrSO_bindCompArgs_ov {k m : Nat} (g : PV1Func false m
   | 0, idx, midVars, _, hov, _, hmid => by
       dsimp only [bindCompArgs]
       have hov_g : ov < sB + m ∨ sB + m + pv1StrSpan g ≤ ov :=
-        Or.inr (by have := Nat.le_max_left (pv1StrSpan g) (finMaxNat fun j => pv1StrSpan (hs j)); omega)
-      rw [renameFreeStrSO_pv1FuncEval ov ovNew g midVars ov nB (sB + m) hov_g]
-      have hfin : (fun j => if midVars j = ov then ovNew else midVars j) = midVars :=
-        funext fun j => by simp only [hmid j, ↓reduceIte]
-      rw [hfin]; simp only [↓reduceIte]
+        Or.inr (Nat.le_trans (Nat.add_le_add_left (Nat.le_max_left _ _) _) hov)
+      rw [renameFreeStrSO_pv1FuncEval ov ovNew g midVars ov nB (sB + m) hov_g,
+        fun_ite_ne midVars ov ovNew hmid]
+      simp only [↓reduceIte]
   | rem + 1, idx, midVars, hle, hov, hiv, hmid => by
-      have hlt : idx < m := by omega
+      have hlt : idx < m := lt_of_add_succ_le hle
       dsimp only [bindCompArgs]; simp only [hlt, ↓reduceDIte, renameFreeStrSO]
-      have hne : sB + idx ≠ ov := by omega
+      have hne : sB + idx ≠ ov := Nat.ne_of_lt (Nat.lt_of_lt_of_le (Nat.add_lt_add_left (lt_comp_span hlt) sB)
+        (Nat.le_trans (Nat.add_assoc sB m _).symm.le hov))
       have hren_t : renameStrTerm ov ovNew (polyBoundNumTerm (lenPoly (hs ⟨idx, hlt⟩)) (sumInputLens iv)) =
           polyBoundNumTerm (lenPoly (hs ⟨idx, hlt⟩)) (sumInputLens iv) :=
         renameStrTerm_unused _
           (hasStrVarTerm_polyBound_eq_false _ (hasStrVarTerm_sumInputLens_eq_false iv hiv))
-      have hfin : (fun j => if iv j = ov then ovNew else iv j) = iv :=
-        funext fun j => by simp only [hiv j, ↓reduceIte]
+      have hfin : (fun j => if iv j = ov then ovNew else iv j) = iv := fun_ite_ne iv ov ovNew hiv
       have hov_h : ov < sB + m ∨ sB + m + pv1StrSpan (hs ⟨idx, hlt⟩) ≤ ov :=
-        Or.inr (by
-          have := Nat.le_trans (le_finMaxNat (fun j => pv1StrSpan (hs j)) ⟨idx, hlt⟩)
-            (Nat.le_max_right (pv1StrSpan g) _); omega)
+        Or.inr (Nat.le_trans (Nat.add_le_add_left
+          (Nat.le_trans (le_finMaxNat (fun j => pv1StrSpan (hs j)) ⟨idx, hlt⟩) (Nat.le_max_right _ _)) _) hov)
       have hren_h := renameFreeStrSO_pv1FuncEval ov ovNew (hs ⟨idx, hlt⟩) iv (sB + idx) nB (sB + m) hov_h
       rw [hfin] at hren_h; simp only [hne, ↓reduceIte] at hren_h
       have hren_rest := renameFreeStrSO_bindCompArgs_ov g hs iv ov ovNew nB sB rem (idx + 1) midVars
-        (by omega) hov hiv hmid
+        (succ_le_of_add_succ hle) hov hiv hmid
       simp only [hne, ↓reduceIte, hren_t, hren_h, hren_rest]
 
 private theorem v1_pv1FuncEval_bitLenBound_base {k : Nat} (f : PV1Func false k)
@@ -302,18 +450,19 @@ private theorem v1_pv1FuncEval_bitLenBound_comp {m k : Nat} (g : PV1Func false m
         intro idx mid Γacc hsum hm_ok _ hm_acc
         dsimp only [bindCompArgs]
         have hpg := ihg mid (Γg := Γ ++ Γacc) (Δg := [])
-          (fun j => Or.inr (hm_ok j (by omega)))
-          (ho.elim (fun h => Or.inl (by omega)) (fun h => Or.inr (by dsimp only [pv1StrSpan] at h; omega)))
+          (fun j => Or.inr (hm_ok j (lt_of_zero_add_eq hsum j.val j.isLt)))
+          (disj_shift_maxL ho)
           (fun Z hZ1 hZ2 => hasStrVarTerm_polyBound_eq_false pMax
-            (htB_str Z (by omega) (by dsimp only [pv1StrSpan]; omega)))
-          (fun j => List.mem_append_right _ (hm_acc j (by omega)))
+            (htB_str Z (Nat.le_trans (Nat.le_add_right _ _) hZ1)
+              (Nat.lt_of_lt_of_le hZ2 comp_add_maxL_le)))
+          (fun j => List.mem_append_right _ (hm_acc j (lt_of_zero_add_eq hsum j.val j.isLt)))
         refine v1_cut1L (SOForm.s0 (hasBitLenLeForm outVar (polyBoundNumTerm (lenPoly g) tMid) vj)) hpg ?_
         exact hasBitLenLeForm_mono htGMid_mv htComp_mv fun ρ σ => by
           rw [eval_polyBoundNumTerm, eval_polyBoundNumTerm, eval_polyBoundNumTerm]
           exact PolyBound.le_eval_comp _ _ _
     | succ rem ih =>
         intro idx mid Γacc hsum hm_ok hm_eq hm_acc
-        have hlt : idx < m := by omega
+        have hlt : idx < m := lt_of_add_succ_eq hsum
         dsimp only [bindCompArgs]; simp only [hlt, ↓reduceDIte]
         let fl := max (sBase + pv1StrSpan (.comp g hs))
           (max (maxStrList Γ) (max (maxStrList Δ) (max (maxStrList Γacc)
@@ -322,24 +471,20 @@ private theorem v1_pv1FuncEval_bitLenBound_comp {m k : Nat} (g : PV1Func false m
         refine v1_wSwapL (.andL ?_)
         have hZ_lt : sBase + pv1StrSpan (.comp g hs) < Z :=
           Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hZ_fl
-        have hZ_span : sBase + m + max (pv1StrSpan g) (pv1StrSpan (hs ⟨idx, hlt⟩)) < Z := by
-          have hi := le_finMaxNat (fun j => pv1StrSpan (hs j)) ⟨idx, hlt⟩
-          dsimp only [pv1StrSpan] at hZ_lt; omega
-        have hZ_g : sBase + m + pv1StrSpan g ≤ Z := Nat.le_of_lt (Nat.lt_of_le_of_lt
-          (Nat.add_le_add_left (Nat.le_max_left _ _) _) hZ_span)
+        have hZ_g : sBase + m + pv1StrSpan g ≤ Z := Nat.le_of_lt (lt_of_add_maxL hZ_lt)
         have hZ_hs : sBase + m + pv1StrSpan (hs ⟨idx, hlt⟩) ≤ Z := Nat.le_of_lt (Nat.lt_of_le_of_lt
-          (Nat.add_le_add_left (Nat.le_max_right _ _) _) hZ_span)
-        have hW_in : ∀ i, inVars i ≠ sBase + idx := fun i =>
-          (hIn i).elim (fun h => by omega) (fun h => by dsimp only [pv1StrSpan] at h; omega)
-        have hW_ov : outVar ≠ sBase + idx :=
-          ho.elim (fun h => by omega) (fun h => by dsimp only [pv1StrSpan] at h; omega)
+          (Nat.add_le_add_left (le_finMaxNat (fun j => pv1StrSpan (hs j)) ⟨idx, hlt⟩) (sBase + m))
+          (lt_of_add_maxR hZ_lt))
+        have hW_in : ∀ i, inVars i ≠ sBase + idx := fun i => ne_of_disj_add (hIn i) (lt_comp_span hlt)
+        have hW_ov : outVar ≠ sBase + idx := ne_of_disj_add ho (lt_comp_span hlt)
         have hren_h := renameFreeStrSO_pv1FuncEval (sBase + idx) Z (hs ⟨idx, hlt⟩) inVars (sBase + idx)
-          nBase (sBase + m) (Or.inl (by omega))
+          nBase (sBase + m) (Or.inl (Nat.add_lt_add_left hlt sBase))
         have hfin_in : (fun i => if inVars i = sBase + idx then Z else inVars i) = inVars :=
           funext fun i => by simp only [hW_in i, ↓reduceIte]
         rw [hfin_in] at hren_h; simp only [↓reduceIte] at hren_h
+        have hsum' := succ_eq_of_add_succ hsum
         rw [hren_h, renameFreeStrSO_bindCompArgs g hs inVars outVar nBase sBase (sBase + idx) Z
-          rem (idx + 1) mid (by omega) (by omega) hW_in hW_ov]
+          rem (idx + 1) mid (Nat.le_of_eq hsum') (Or.inl (Nat.lt_succ_self _)) hW_in hW_ov]
         let mid' : Fin m → Nat := fun j => if mid j = sBase + idx then Z else mid j
         have ht_i_mv := maxVar_polyBoundNumTerm_lt (lenPoly (hs ⟨idx, hlt⟩)) hvj
         have hbound_mid : V1SOProof
@@ -352,35 +497,37 @@ private theorem v1_pv1FuncEval_bitLenBound_comp {m k : Nat} (g : PV1Func false m
               rw [eval_polyBoundNumTerm, eval_polyBoundNumTerm]
               exact le_maxPolyFin (fun r => lenPoly (hs r)) ⟨idx, hlt⟩ _)
         refine v1_cut1L (SOForm.s0 (hasBitLenLeForm Z tMid vj))
-          (.weaken (fun _ mg => (List.mem_cons.mp mg).elim (· ▸ List.mem_cons_self)
-              fun m' => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ m')))
+          (.weaken (fun _ mg => (List.mem_cons.mp mg).elim (· ▸ .head _) fun m' => mem_tail3 m')
             (fun _ m' => m') hbound_mid) ?_
-        have hnext := ih (idx + 1) mid' (.s0 (hasBitLenLeForm Z tMid vj) :: Γacc) (by omega)
+        have hidx_lt_m : sBase + idx < sBase + m := Nat.add_lt_add_left hlt sBase
+        have hnext := ih (idx + 1) mid' (.s0 (hasBitLenLeForm Z tMid vj) :: Γacc) hsum'
           (fun j hj => by
             dsimp only [mid']
             rcases Nat.lt_or_eq_of_le (Nat.le_of_lt_succ hj) with hj' | heq
             · have hge := hm_ok j hj'
-              rw [ite_eq_right fun e => by omega]; exact hge
+              rw [ite_eq_right fun e => absurd e (Nat.ne_of_gt
+                (Nat.lt_of_lt_of_le (Nat.lt_of_lt_of_le hidx_lt_m (Nat.le_add_right _ _)) hge))]
+              exact hge
             · rw [hm_eq j (Nat.le_of_eq heq.symm), heq]; simp only [↓reduceIte]; exact hZ_g)
           (fun j hj => by
-            dsimp only [mid']; rw [hm_eq j (by omega)]
-            exact ite_eq_right fun e => by omega)
+            dsimp only [mid']; rw [hm_eq j (Nat.le_of_lt hj)]
+            exact ite_eq_right fun e => absurd (Nat.add_left_cancel e) (Nat.ne_of_gt hj))
           (fun j hj => by
             dsimp only [mid']
             rcases Nat.lt_or_eq_of_le (Nat.le_of_lt_succ hj) with hj' | heq
             · have hge := hm_ok j hj'
-              rw [ite_eq_right fun e => by omega]; exact List.mem_cons_of_mem _ (hm_acc j hj')
+              rw [ite_eq_right fun e => absurd e (Nat.ne_of_gt
+                (Nat.lt_of_lt_of_le (Nat.lt_of_lt_of_le hidx_lt_m (Nat.le_add_right _ _)) hge))]
+              exact List.mem_cons_of_mem _ (hm_acc j hj')
             · rw [hm_eq j (Nat.le_of_eq heq.symm), heq]; simp only [↓reduceIte]; exact List.mem_cons_self)
         exact .weaken (fun _ mg => by
             rcases List.mem_cons.mp mg with rfl | m1
-            · exact List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))
+            · exact .tail _ (.tail _ List.mem_cons_self)
             · rcases List.mem_append.mp m1 with mΓ | mAcc
-              · exact List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _
-                  (List.mem_append_left Γacc mΓ))))
+              · exact mem_tail4 (List.mem_append_left Γacc mΓ)
               · rcases List.mem_cons.mp mAcc with rfl | mAcc'
-                · exact List.Mem.head _
-                · exact List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _
-                    (List.mem_append_right Γ mAcc')))))
+                · exact .head _
+                · exact mem_tail4 (List.mem_append_right Γ mAcc'))
           (fun _ m' => m') hnext
   have hfin := hrec m 0 (fun j => sBase + j.val) [] (Nat.add_zero m)
     (fun _ h => absurd h (Nat.not_lt_zero _)) (fun _ _ => rfl)
@@ -446,22 +593,27 @@ private theorem v1_pv1FuncEval_bitLenBound_lrn {k : Nat} (base : PV1Func false k
     (Nat.le_max_right _ _)) hZT
   have hZT_st : maxStrVarSO stB < ZT := Nat.lt_of_le_of_lt (Nat.le_trans (Nat.le_max_left _ _)
     (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))) hZT
-  have hyL_nb : nBase + 4 < yL := Nat.lt_of_lt_of_le (by omega : nBase + 4 < nBase + 6)
+  have hyL_nb : nBase + 4 < yL := Nat.lt_of_lt_of_le (Nat.lt_succ_of_lt (Nat.lt_succ_self _))
     (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_of_lt hyL))
   have hyL_eb : maxNumVarSO eb < yL := Nat.lt_of_le_of_lt (Nat.le_trans (Nat.le_max_left _ _)
     (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))) hyL
   have hyL_st : maxNumVarSO stB < yL := Nat.lt_of_le_of_lt (Nat.le_trans (Nat.le_max_left _ _)
     (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)))) hyL
   refine v1_focusL (v1_lrn_rowFin_elim base step0 step1 bound inVars outVar nBase sBase yL ZT hp
-    (by omega) hZT_s hIn ho fun ZR => ?_) (List.Mem.tail _ (List.Mem.head _))
+    (Nat.lt_trans (Nat.lt_succ_self (nBase + 3)) hyL_nb) hZT_s hIn ho fun ZR => ?_)
+    (List.Mem.tail _ List.mem_cons_self)
   let flYp := max flY (max yL (maxNumVarSO (applyOps [.inr (sBase, ZT), .inl (nBase, .var yL)] stB))) + 1
+  have hyL_flYp : yL < flYp := Nat.lt_of_le_of_lt
+    (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _)) (Nat.lt_succ_self _)
   refine v1_cut1L (.or (.s0 (.eq (.var yL) .zero)) (.bEx flYp (.var yL) (.s0 (.eq (.add (.var flYp) .one) (.var yL)))))
-    (v1_pred_exists flYp (.var yL) (by dsimp only [NumTerm.maxVar]; omega)) ?_
+    (v1_pred_exists flYp (.var yL) hyL_flYp) ?_
+  have hnz : hasNumVarTerm (nBase + 3) (.var yL) = false :=
+    decide_eq_false (Nat.ne_of_gt (Nat.lt_trans (Nat.lt_succ_self (nBase + 3)) hyL_nb))
+  have htW_mv3 : tW.maxVar < nBase + 3 := htW_mv ▸ Nat.zero_lt_succ _
   refine .orL ?_ ?_
   · refine v1_focusL (v1_lrn_row0_elim base step0 step1 bound inVars nBase sBase yL ZT hp hyL_eb hZT_eb
         hZT_s hIn fun Z0 hZ0_sp _ => ?_) (by repeat (first | exact List.Mem.head _ | apply List.Mem.tail))
-    have hZ0_b : sBase + 8 + pv1StrSpan base ≤ Z0 := by
-      dsimp only [pv1StrSpan] at hZ0_sp; omega
+    have hZ0_b : sBase + 8 + pv1StrSpan base ≤ Z0 := lrn_le_base base step0 step1 bound (Nat.le_of_lt hZ0_sp)
     have hb0 := ih_base (Z0 := Z0) (Γb := [.s0 (.eq (.var yL) .zero), .s0 (.eq (.len Z0) tW),
         .s0 (lrnRowCopyForm (nBase + 3) Z0 ZT tW .zero), .s0 (.eq (.len ZR) tW),
         .s0 (lrnRowCopyForm (nBase + 3) ZR ZT tW (.var yL)), .s0 (binEqForm outVar ZR (nBase + 4))] ++ Γ) (Δb := [])
@@ -481,7 +633,7 @@ private theorem v1_pv1FuncEval_bitLenBound_lrn {k : Nat} (base : PV1Func false k
         simp only [List.mem_cons, List.not_mem_nil, or_false] at mg'
         rcases mg' with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
           repeat (first | exact List.Mem.head _ | apply List.Mem.tail))
-      (fun _ m => (List.mem_cons.mp m).elim (· ▸ List.mem_cons_self) fun m0 => False.elim (List.not_mem_nil m0))
+      (fun _ m => mem_of_singleton m)
       (v1_s0_1 (Γ := [hasBitLenLeForm Z0 (polyBoundNumTerm (lenPoly base) tB) vj,
         .eq (.var yL) .zero, .eq (.len Z0) tW, lrnRowCopyForm (nBase + 3) Z0 ZT tW .zero,
         .eq (.len ZR) tW, lrnRowCopyForm (nBase + 3) ZR ZT tW (.var yL), binEqForm outVar ZR (nBase + 4)])
@@ -494,10 +646,8 @@ private theorem v1_pv1FuncEval_bitLenBound_lrn {k : Nat} (base : PV1Func false k
           rw [decide_eq_true_eq] at hy0 hl0 hlr
           dsimp only [NumTerm.eval, NumTerm.evalLen] at hy0 hl0 hlr
           rw [sat_binEqForm, decide_eq_true_eq] at heq_or
-          have hnz : hasNumVarTerm (nBase + 3) (NumTerm.var yL) = false := by
-            dsimp only [hasNumVarTerm]; exact decide_eq_false (by omega)
-          have he0 := binWordToNat_eq_extractRow_of_rowCopy rfl hl0 (by rw [htW_mv]; omega) rfl hc0
-          have her := binWordToNat_eq_extractRow_of_rowCopy rfl hlr (by rw [htW_mv]; omega) hnz hcr
+          have he0 := binWordToNat_eq_extractRow_of_rowCopy rfl hl0 htW_mv3 rfl hc0
+          have her := binWordToNat_eq_extractRow_of_rowCopy rfl hlr htW_mv3 hnz hcr
           dsimp only [NumTerm.eval, NumTerm.evalLen] at he0 her; rw [hy0] at her
           rw [sat_hasBitLenLeForm hGoal_mv, decide_eq_true_eq, eval_polyBoundNumTerm, heq_or, her, ← he0]
           exact Nat.le_trans hb_z0 (PolyBound.le_eval_max_left _ _ _))
@@ -508,8 +658,8 @@ private theorem v1_pv1FuncEval_bitLenBound_lrn {k : Nat} (base : PV1Func false k
     refine v1_focusL (v1_lrn_step_elim base step0 step1 bound inVars nBase sBase yL ys ZT hp
         hyL_st hys_st hZT_st hZT_s hIn fun b yd ZC ZP ZN ZB ZS rawS0 hZC hZP hZN hZB hZS hsem => ?_)
       (by repeat (first | exact List.Mem.head _ | apply List.Mem.tail))
-    have hZC_bnd : sBase + 8 + pv1StrSpan bound ≤ ZC := by dsimp only [pv1StrSpan] at hZC; omega
-    have hZB_bnd : sBase + 8 + pv1StrSpan bound ≤ ZB := by dsimp only [pv1StrSpan] at hZB; omega
+    have hZC_bnd : sBase + 8 + pv1StrSpan bound ≤ ZC := lrn_le_bound base step0 step1 bound (Nat.le_of_lt hZC)
+    have hZB_bnd : sBase + 8 + pv1StrSpan bound ≤ ZB := lrn_le_bound base step0 step1 bound (Nat.le_of_lt hZB)
     have hZC_le : V1SOProof (rawS0.map SOForm.s0 ++ [.s0 (hasBitLenLeForm (inVars 0) tB vj)])
         [.s0 (hasBitLenLeForm ZC tB vj)] := by
       have h0 := v1_s0_1 (Γ := rawS0 ++ [hasBitLenLeForm (inVars 0) tB vj]) (d := hasBitLenLeForm ZC tB vj)
@@ -540,7 +690,7 @@ private theorem v1_pv1FuncEval_bitLenBound_lrn {k : Nat} (base : PV1Func false k
     refine v1_cut1L (.s0 (hasBitLenLeForm ZB (polyBoundNumTerm (lenPoly bound) tB) vj))
       (.weaken (fun _ mg => by
           rcases List.mem_cons.mp mg with rfl | m1
-          · apply List.Mem.tail; exact List.mem_append_right _ (List.Mem.head _)
+          · apply List.Mem.tail; exact List.mem_append_right _ List.mem_cons_self
           · rcases List.mem_append.mp m1 with mA | mΓ
             · rcases List.mem_append.mp mA with mZC | mRest
               · rcases List.mem_cons.mp mZC with rfl | m0
@@ -548,21 +698,16 @@ private theorem v1_pv1FuncEval_bitLenBound_lrn {k : Nat} (base : PV1Func false k
                 · rcases List.mem_append.mp m0 with mNil | mRaw
                   · exact False.elim (List.not_mem_nil mNil)
                   · apply List.Mem.tail; exact List.mem_append_left _ mRaw
-              · rcases List.mem_cons.mp mRest with rfl | mRest2
-                · apply List.Mem.tail; apply List.mem_append_right
-                  repeat (first | exact List.Mem.head _ | apply List.Mem.tail)
-                · rcases List.mem_cons.mp mRest2 with rfl | mRest3
-                  · apply List.Mem.tail; apply List.mem_append_right
-                    repeat (first | exact List.Mem.head _ | apply List.Mem.tail)
-                  · rcases List.mem_cons.mp mRest3 with rfl | mRest4
-                    · apply List.Mem.tail; apply List.mem_append_right
-                      repeat (first | exact List.Mem.head _ | apply List.Mem.tail)
-                    · rcases List.mem_cons.mp mRest4 with rfl | mNil
-                      · apply List.Mem.tail; apply List.mem_append_right
-                        repeat (first | exact List.Mem.head _ | apply List.Mem.tail)
-                      · exact False.elim (List.not_mem_nil mNil)
-            · apply List.Mem.tail; apply List.mem_append_right
-              repeat (first | exact mΓ | apply List.Mem.tail))
+              · rcases List.mem_cons.mp mRest with rfl | mR1
+                · exact .tail _ (List.mem_append_right _ (.tail _ (.tail _ List.mem_cons_self)))
+                · rcases List.mem_cons.mp mR1 with rfl | mR2
+                  · exact .tail _ (List.mem_append_right _ (mem_tail3 List.mem_cons_self))
+                  · rcases List.mem_cons.mp mR2 with rfl | mR3
+                    · exact .tail _ (List.mem_append_right _ (mem_tail4 List.mem_cons_self))
+                    · rcases List.mem_cons.mp mR3 with rfl | mN
+                      · exact .tail _ (List.mem_append_right _ (.tail _ (mem_tail4 List.mem_cons_self)))
+                      · exact False.elim (List.not_mem_nil mN)
+            · exact .tail _ (List.mem_append_right _ (mem_tail12 mΓ)))
         (fun _ m => m) hbb) ?_
     have hfin := v1_s0_1 (Γ := [hasBitLenLeForm ZB (polyBoundNumTerm (lenPoly bound) tB) vj] ++ rawS0 ++
         [eqStepS0, .eq (.len ZR) tW,
@@ -585,12 +730,10 @@ private theorem v1_pv1FuncEval_bitLenBound_lrn {k : Nat} (base : PV1Func false k
         dsimp only [satSigmaB0] at hy_step hlr
         rw [decide_eq_true_eq] at hy_step hlr
         dsimp only [NumTerm.eval, NumTerm.evalLen] at hy_step hlr
-        rw [updateEnv_same, updateEnv_ne _ _ (by omega : yL ≠ flYp)] at hy_step
+        rw [updateEnv_same, updateEnv_ne _ _ (Nat.ne_of_lt hyL_flYp)] at hy_step
         rw [sat_binEqForm, decide_eq_true_eq] at heq_or
         obtain ⟨_, _, _, hZN_eq, _, hZN_min⟩ := hsem ρ σ hraw
-        have hnz : hasNumVarTerm (nBase + 3) (.var yL) = false := by
-          dsimp only [hasNumVarTerm]; exact decide_eq_false (by omega)
-        have her := binWordToNat_eq_extractRow_of_rowCopy rfl hlr (by rw [htW_mv]; omega) hnz hcr
+        have her := binWordToNat_eq_extractRow_of_rowCopy rfl hlr htW_mv3 hnz hcr
         dsimp only [tW, NumTerm.eval, NumTerm.evalLen] at her hZN_eq; rw [← hy_step] at her
         have hle_zb : binWordToNat (σ outVar) ≤ binWordToNat (σ ZB) := by
           rw [heq_or, her, ← hZN_eq, hZN_min]; exact Nat.min_le_right _ _
@@ -610,7 +753,7 @@ private theorem v1_pv1FuncEval_bitLenBound_lrn {k : Nat} (base : PV1Func false k
           rcases mTail with ⟨_, (rfl | rfl | rfl | rfl), rfl⟩ <;>
             (apply List.Mem.tail; apply List.Mem.tail; apply List.mem_append_right;
               repeat (first | exact List.Mem.head _ | apply List.Mem.tail)))
-      (fun _ m => (List.mem_cons.mp m).elim (· ▸ List.mem_cons_self) fun m0 => False.elim (List.not_mem_nil m0)) hfin
+      (fun _ m => mem_of_singleton m) hfin
 
 /-- Provable bit-length upper bound propagation through `pv1FuncEval` in `V1SOProof`.
 Given `hasBitLenLeForm (inVars i) tB vj` for every input, `pv1FuncEval f inVars outVar nB sB`
@@ -624,58 +767,46 @@ theorem v1_pv1FuncEval_bitLenBound : ∀ {k : Nat} (f : PV1Func false k)
     (∀ i : Fin k, .s0 (hasBitLenLeForm (inVars i) tB vj) ∈ Γ) →
     V1SOProof (pv1FuncEval f inVars outVar nBase sBase :: Γ)
       (.s0 (hasBitLenLeForm outVar (polyBoundNumTerm (lenPoly f) tB) vj) :: Δ)
-  | _, .zero _, iv, ov, nB, sB, vj, tB, _, _, hp, hvj, _, _, _, hΓ =>
-      v1_pv1FuncEval_bitLenBound_base (.zero _) iv ov nB sB vj tB _ (fun _ => rfl) hp hvj hΓ
-  | _, .proj i, iv, ov, nB, sB, vj, tB, _, _, hp, hvj, _, _, _, hΓ =>
-      v1_pv1FuncEval_bitLenBound_base (.proj i) iv ov nB sB vj tB _ (fun _ => rfl) hp hvj hΓ
-  | _, .s0, iv, ov, nB, sB, vj, tB, _, _, hp, hvj, _, _, _, hΓ =>
-      v1_pv1FuncEval_bitLenBound_base .s0 iv ov nB sB vj tB _ (fun _ => rfl) hp hvj hΓ
-  | _, .s1, iv, ov, nB, sB, vj, tB, _, _, hp, hvj, _, _, _, hΓ =>
-      v1_pv1FuncEval_bitLenBound_base .s1 iv ov nB sB vj tB _ (fun _ => rfl) hp hvj hΓ
-  | _, .half, iv, ov, nB, sB, vj, tB, _, _, hp, hvj, _, _, _, hΓ =>
-      v1_pv1FuncEval_bitLenBound_base .half iv ov nB sB vj tB _ (fun _ => rfl) hp hvj hΓ
-  | _, .smash, iv, ov, nB, sB, vj, tB, _, _, hp, hvj, _, _, _, hΓ =>
-      v1_pv1FuncEval_bitLenBound_base .smash iv ov nB sB vj tB _ (fun _ => rfl) hp hvj hΓ
-  | _, .cond, iv, ov, nB, sB, vj, tB, _, _, hp, hvj, _, _, _, hΓ =>
-      v1_pv1FuncEval_bitLenBound_base .cond iv ov nB sB vj tB _ (fun _ => rfl) hp hvj hΓ
-  | _, .eqB, iv, ov, nB, sB, vj, tB, _, _, hp, hvj, _, _, _, hΓ =>
-      v1_pv1FuncEval_bitLenBound_base .eqB iv ov nB sB vj tB _ (fun _ => rfl) hp hvj hΓ
+  | _, .zero _, iv, ov, nB, sB, vj, tB, _, _, hp, hvj, _, _, _, hΓ
+  | _, .proj _, iv, ov, nB, sB, vj, tB, _, _, hp, hvj, _, _, _, hΓ
+  | _, .s0, iv, ov, nB, sB, vj, tB, _, _, hp, hvj, _, _, _, hΓ
+  | _, .s1, iv, ov, nB, sB, vj, tB, _, _, hp, hvj, _, _, _, hΓ
+  | _, .half, iv, ov, nB, sB, vj, tB, _, _, hp, hvj, _, _, _, hΓ
+  | _, .smash, iv, ov, nB, sB, vj, tB, _, _, hp, hvj, _, _, _, hΓ
+  | _, .cond, iv, ov, nB, sB, vj, tB, _, _, hp, hvj, _, _, _, hΓ
+  | _, .eqB, iv, ov, nB, sB, vj, tB, _, _, hp, hvj, _, _, _, hΓ
   | _, .leB, iv, ov, nB, sB, vj, tB, _, _, hp, hvj, _, _, _, hΓ =>
-      v1_pv1FuncEval_bitLenBound_base .leB iv ov nB sB vj tB _ (fun _ => rfl) hp hvj hΓ
+      v1_pv1FuncEval_bitLenBound_base _ iv ov nB sB vj tB _ (fun _ => rfl) hp hvj hΓ
   | _, .comp (m := m) g hs, iv, ov, nB, sB, vj, tB, Γ, Δ, hp, hvj, hIn, ho, htB_str, hΓ =>
       v1_pv1FuncEval_bitLenBound_comp g hs iv ov nB sB vj tB hp hvj hIn ho htB_str hΓ
         (fun mid {Γg Δg} h1 h2 h3 h4 => v1_pv1FuncEval_bitLenBound g mid ov nB (sB + m) vj _
           (Γ := Γg) (Δ := Δg) hp (maxVar_polyBoundNumTerm_lt _ hvj) h1 h2 h3 h4)
         (fun i Z {Γi Δi} h1 h2 => v1_pv1FuncEval_bitLenBound (hs i) iv Z nB (sB + m) vj tB
           (Γ := Γi) (Δ := Δi) hp hvj
-          (fun j => (hIn j).elim (fun h => Or.inl (by omega)) (fun h => by
-            have hi := le_finMaxNat (fun r => pv1StrSpan (hs r)) i
-            dsimp only [pv1StrSpan] at h; exact Or.inr (by omega)))
+          (fun j => (disj_shift_maxR (hIn j)).elim Or.inl (fun h => Or.inr
+            (Nat.le_trans (Nat.add_le_add_left (le_finMaxNat (fun r => pv1StrSpan (hs r)) i) (sB + m)) h)))
           h1
-          (fun W hW1 hW2 => htB_str W (by omega) (by
-            have hi := le_finMaxNat (fun r => pv1StrSpan (hs r)) i
-            dsimp only [pv1StrSpan]; omega))
+          (fun W hW1 hW2 => htB_str W (Nat.le_trans (Nat.le_add_right sB m) hW1)
+            (Nat.lt_of_lt_of_le hW2 (Nat.le_trans (Nat.add_le_add_left (Nat.le_trans
+              (le_finMaxNat (fun r => pv1StrSpan (hs r)) i) (Nat.le_refl _)) (sB + m)) comp_add_maxR_le)))
           h2)
   | _, .lrn base step0 step1 bound, iv, ov, nB, sB, vj, tB, Γ, Δ, hp, hvj, hIn, ho, htB_str, hΓ =>
       v1_pv1FuncEval_bitLenBound_lrn base step0 step1 bound iv ov nB sB vj tB hp hvj hIn ho htB_str hΓ
         (fun {Z0 Γb Δb} hZ0 hbΓ => v1_pv1FuncEval_bitLenBound base (fun j => iv j.succ) Z0 (nB + 6) (sB + 8) vj tB
-          (Γ := Γb) (Δ := Δb) (by omega) hvj
-          (fun j => (hIn j.succ).elim (fun h => Or.inl (by omega)) (fun h => by
-            dsimp only [pv1StrSpan] at h; exact Or.inr (by omega)))
-          hZ0
-          (fun W hW1 hW2 => htB_str W (by omega) (by dsimp only [pv1StrSpan]; omega))
-          hbΓ)
+          (Γ := Γb) (Δ := Δb) (Nat.zero_lt_succ _) hvj
+          (fun j => lrn_disj_base base step0 step1 bound (hIn j.succ))
+          hZ0 (fun W hW1 hW2 => htB_str W (Nat.le_trans (Nat.le_add_right sB 8) hW1)
+            (lrn_lt_span_base base step0 step1 bound hW2)) hbΓ)
         (fun {Zc ZB Γb Δb} hZc hZB hZcΓ hbΓ => v1_pv1FuncEval_bitLenBound bound (Fin.cases Zc fun j => iv j.succ) ZB
-          (nB + 6) (sB + 8) vj tB (Γ := Γb) (Δ := Δb) (by omega) hvj
+          (nB + 6) (sB + 8) vj tB (Γ := Γb) (Δ := Δb) (Nat.zero_lt_succ _) hvj
           (fun j => by
             cases j using Fin.cases with
             | zero => simp only [Fin.cases_zero]; exact hZc
             | succ r =>
                 simp only [Fin.cases_succ]
-                exact (hIn r.succ).elim (fun h => Or.inl (by omega)) (fun h => by
-                  dsimp only [pv1StrSpan] at h; exact Or.inr (by omega)))
-          hZB
-          (fun W hW1 hW2 => htB_str W (by omega) (by dsimp only [pv1StrSpan]; omega))
+                exact lrn_disj_bound base step0 step1 bound (hIn r.succ))
+          hZB (fun W hW1 hW2 => htB_str W (Nat.le_trans (Nat.le_add_right sB 8) hW1)
+            (lrn_lt_span_bound base step0 step1 bound hW2))
           (fun j => by cases j using Fin.cases with | zero => exact hZcΓ | succ r => exact hbΓ r))
   | _, .oracleF hb, _, _, _, _, _, _, _, _, _, _, _, _, _, _
   | _, .oracleG hb, _, _, _, _, _, _, _, _, _, _, _, _, _, _ => by cases hb
@@ -763,7 +894,7 @@ private theorem v1_pv1FuncEval_outCongr_base {k : Nat} (f : PV1Func false k)
   · rcases List.mem_cons.mp mg with rfl | m1
     · exact List.Mem.head _
     · rcases List.mem_cons.mp m1 with rfl | m2
-      · rw [← hpe out₁ sBase]; exact List.Mem.tail _ (List.Mem.head _)
+      · rw [← hpe out₁ sBase]; exact List.Mem.tail _ List.mem_cons_self
       · exact False.elim (List.not_mem_nil m2)
   · rcases List.mem_cons.mp md with rfl | m0
     · rw [← hpe out₂ sBase]; exact List.Mem.head _
@@ -784,7 +915,9 @@ private theorem hasBoundStrSO_bindCompArgs {m k : Nat} (g : PV1Func false m)
       rcases Decidable.em (idx < m) with h | h
       · simp only [h, ↓reduceDIte, hasBoundStrSO]
         have hZ_h1 := hZ_hs ⟨idx, h⟩
-        rw [decide_eq_false (by omega), Bool.false_or,
+        rw [decide_eq_false (Nat.ne_of_lt (Nat.lt_trans
+            (Nat.lt_of_lt_of_le (Nat.add_lt_add_left h sBase) (Nat.le_add_right _ _)) hZ_h1)),
+          Bool.false_or,
           hasBoundStrSO_pv1FuncEval (hs ⟨idx, h⟩) inVars (sBase + idx) nBase (sBase + m) Z
             (Or.inr (Nat.le_of_lt hZ_h1)),
           hasBoundStrSO_bindCompArgs g hs inVars out₂ nBase sBase Z hZ_g hZ_hs rem (idx + 1) mid]
@@ -822,91 +955,102 @@ private theorem v1_pv1FuncEval_outCongr_comp {m k : Nat} (g : PV1Func false m)
     | zero =>
         intro idx mid Γr Δr hsum hm_ok _
         dsimp only [bindCompArgs]
-        exact ihg mid (fun j => Or.inr (hm_ok j (by omega)))
-          (ho1.elim (fun h => Or.inl (by omega)) (fun h => Or.inr (by dsimp only [pv1StrSpan] at h; omega)))
-          (ho2.elim (fun h => Or.inl (by omega)) (fun h => Or.inr (by dsimp only [pv1StrSpan] at h; omega)))
+        exact ihg mid (fun j => Or.inr (hm_ok j (lt_of_zero_add_eq hsum j.val j.isLt)))
+          (disj_shift_maxL ho1) (disj_shift_maxL ho2)
     | succ rem ih =>
         intro idx mid Γr Δr hsum hm_ok hm_eq
-        have hlt : idx < m := by omega
+        have hlt : idx < m := lt_of_add_succ_eq hsum
         dsimp only [bindCompArgs]; simp only [hlt, ↓reduceDIte]
         refine v1_focusL (v1_exStrL_any (max (sBase + pv1StrSpan (.comp g hs))
             (max out₁ (max out₂ (finMaxNat inVars)))) fun Z hZ _ => ?_)
           (List.Mem.tail _ List.mem_cons_self)
         refine v1_wSwapL (.andL ?_)
         have hZ_lt : sBase + pv1StrSpan (.comp g hs) < Z := Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hZ
-        have hZ_span : sBase + m + max (pv1StrSpan g) (pv1StrSpan (hs ⟨idx, hlt⟩)) < Z := by
-          have hi := le_finMaxNat (fun j => pv1StrSpan (hs j)) ⟨idx, hlt⟩
-          dsimp only [pv1StrSpan] at hZ_lt; omega
-        have hZ_g : sBase + m + pv1StrSpan g ≤ Z :=
-          Nat.le_of_lt (Nat.lt_of_le_of_lt (Nat.add_le_add_left (Nat.le_max_left _ _) _) hZ_span)
+        have hZ_g : sBase + m + pv1StrSpan g ≤ Z := Nat.le_of_lt (lt_of_add_maxL hZ_lt)
         have hZ_out1 : out₁ ≠ Z := Nat.ne_of_lt (Nat.lt_of_le_of_lt
           (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _)) hZ)
         have hZ_out2 : out₂ ≠ Z := Nat.ne_of_lt (Nat.lt_of_le_of_lt
           (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))) hZ)
-        have hW_in : ∀ i, inVars i ≠ sBase + idx := fun i =>
-          (hIn i).elim (fun h => by omega) (fun h => by dsimp only [pv1StrSpan] at h; omega)
-        have hW_ov1 : out₁ ≠ sBase + idx :=
-          ho1.elim (fun h => by omega) (fun h => by dsimp only [pv1StrSpan] at h; omega)
-        have hW_ov2 : out₂ ≠ sBase + idx :=
-          ho2.elim (fun h => by omega) (fun h => by dsimp only [pv1StrSpan] at h; omega)
+        have hW_in : ∀ i, inVars i ≠ sBase + idx := fun i => ne_of_disj_add (hIn i) (lt_comp_span hlt)
+        have hW_ov1 : out₁ ≠ sBase + idx := ne_of_disj_add ho1 (lt_comp_span hlt)
+        have hW_ov2 : out₂ ≠ sBase + idx := ne_of_disj_add ho2 (lt_comp_span hlt)
+        have hidx_lt_m : sBase + idx < sBase + m := Nat.add_lt_add_left hlt sBase
         have hren_h := renameFreeStrSO_pv1FuncEval (sBase + idx) Z (hs ⟨idx, hlt⟩) inVars (sBase + idx)
-          nBase (sBase + m) (Or.inl (by omega))
+          nBase (sBase + m) (Or.inl hidx_lt_m)
         have hfin_in : (fun i => if inVars i = sBase + idx then Z else inVars i) = inVars :=
           funext fun i => by simp only [hW_in i, ↓reduceIte]
         rw [hfin_in] at hren_h; simp only [↓reduceIte] at hren_h
+        have hsum' := succ_eq_of_add_succ hsum
+        have hZ_in : sBase + idx < Z :=
+          Nat.lt_of_lt_of_le (Nat.add_lt_add_left (lt_comp_span hlt) sBase) (Nat.le_of_lt hZ_lt)
         have hren_bc1 := renameFreeStrSO_bindCompArgs g hs inVars out₁ nBase sBase (sBase + idx) Z
-          rem (idx + 1) mid (by omega) (by omega) hW_in hW_ov1
+          rem (idx + 1) mid (Nat.le_of_eq hsum') (Or.inl (Nat.lt_succ_self _)) hW_in hW_ov1
         have hren_bc2 := renameFreeStrSO_bindCompArgs g hs inVars out₂ nBase sBase (sBase + idx) Z
-          rem (idx + 1) mid (by omega) (by omega) hW_in hW_ov2
+          rem (idx + 1) mid (Nat.le_of_eq hsum') (Or.inl (Nat.lt_succ_self _)) hW_in hW_ov2
         rw [hren_h, hren_bc1]
+        have hZ_hs : sBase + m + pv1StrSpan (hs ⟨idx, hlt⟩) ≤ Z := Nat.le_of_lt (Nat.lt_of_le_of_lt
+          (Nat.add_le_add_left (le_finMaxNat (fun j => pv1StrSpan (hs j)) ⟨idx, hlt⟩) (sBase + m))
+          (lt_of_add_maxR hZ_lt))
         have hZ_bs_h : hasBoundStrSO Z (pv1FuncEval (hs ⟨idx, hlt⟩) inVars (sBase + idx) nBase (sBase + m)) = false :=
-          hasBoundStrSO_pv1FuncEval (hs ⟨idx, hlt⟩) inVars (sBase + idx) nBase (sBase + m) Z (by omega)
-        have hZ_bs_g : hasBoundStrSO Z (pv1FuncEval g mid out₂ nBase (sBase + m)) = false :=
-          hasBoundStrSO_pv1FuncEval g mid out₂ nBase (sBase + m) Z (by omega)
+          hasBoundStrSO_pv1FuncEval (hs ⟨idx, hlt⟩) inVars (sBase + idx) nBase (sBase + m) Z (Or.inr hZ_hs)
         have hZ_bs_bc : hasBoundStrSO Z (bindCompArgs m
             (fun i W => pv1FuncEval (hs i) inVars W nBase (sBase + m))
             (fun i => polyBoundNumTerm (lenPoly (hs i)) (sumInputLens inVars))
             (pv1FuncEval g mid out₂ nBase (sBase + m)) sBase rem (idx + 1)) = false :=
-          hasBoundStrSO_bindCompArgs g hs inVars out₂ nBase sBase Z
-            (Or.inr (Nat.le_of_lt (Nat.lt_of_le_of_lt (Nat.add_le_add_left (Nat.le_max_left _ _) _) (by
-              dsimp only [pv1StrSpan] at hZ_lt; omega))))
-            (fun r => by
-              have hle := Nat.le_trans (le_finMaxNat (fun j => pv1StrSpan (hs j)) r)
-                (Nat.le_max_right (pv1StrSpan g) _)
-              dsimp only [pv1StrSpan] at hZ_lt
-              exact Nat.lt_of_le_of_lt (Nat.le_trans (Nat.add_le_add_left hle _) (Nat.add_assoc _ _ _).le) hZ_lt)
+          hasBoundStrSO_bindCompArgs g hs inVars out₂ nBase sBase Z (Or.inr hZ_g)
+            (fun r => Nat.lt_of_le_of_lt
+              (Nat.add_le_add_left (le_finMaxNat (fun j => pv1StrSpan (hs j)) r) (sBase + m))
+              (lt_of_add_maxR hZ_lt))
             rem (idx + 1) mid
         refine .exStrR Z (show hasBoundStrSO Z _ = false by
             dsimp only [hasBoundStrSO]; rw [hZ_bs_h, hZ_bs_bc]; rfl)
-          (.ax (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))) List.mem_cons_self) ?_
+          (.ax (List.Mem.tail _ (List.Mem.tail _ List.mem_cons_self)) List.mem_cons_self) ?_
         dsimp only [renameFreeStrSO]; rw [hren_h, hren_bc2]
-        refine .andR (.ax (List.Mem.head _) List.mem_cons_self) ?_
+        refine .andR (.ax List.mem_cons_self List.mem_cons_self) ?_
         let mid' : Fin m → Nat := fun j => if mid j = sBase + idx then Z else mid j
         have hnext := ih (idx + 1) mid' (Γr := pv1FuncEval (hs ⟨idx, hlt⟩) inVars Z nBase (sBase + m) ::
             .s0 (.eq (.len Z) (polyBoundNumTerm (lenPoly (hs ⟨idx, hlt⟩)) (sumInputLens inVars))) :: Γr)
-          (Δr := Δr) (by omega)
+          (Δr := Δr) hsum'
           (fun j hj => by
             dsimp only [mid']
             rcases Nat.lt_or_eq_of_le (Nat.le_of_lt_succ hj) with hj' | heq
             · have hge := hm_ok j hj'
-              rw [ite_eq_right fun e => by omega]; exact hge
+              rw [ite_eq_right fun e => absurd e (Nat.ne_of_gt
+                (Nat.lt_of_lt_of_le (Nat.lt_of_lt_of_le hidx_lt_m (Nat.le_add_right _ _)) hge))]
+              exact hge
             · rw [hm_eq j (Nat.le_of_eq heq.symm), heq]; simp only [↓reduceIte]; exact hZ_g)
           (fun j hj => by
-            dsimp only [mid']; rw [hm_eq j (by omega)]
-            exact ite_eq_right fun e => by omega)
+            dsimp only [mid']; rw [hm_eq j (Nat.le_of_lt hj)]
+            exact ite_eq_right fun e => absurd (Nat.add_left_cancel e) (Nat.ne_of_gt hj))
         exact .weaken (fun _ mg => by
             rcases List.mem_cons.mp mg with rfl | m1
-            · exact List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))
+            · exact mem_tail3 List.mem_cons_self
             · rcases List.mem_cons.mp m1 with rfl | m2
-              · exact List.Mem.tail _ (List.Mem.head _)
+              · exact .tail _ List.mem_cons_self
               · rcases List.mem_cons.mp m2 with rfl | m3
-                · exact List.Mem.head _
+                · exact .head _
                 · rcases List.mem_cons.mp m3 with rfl | m4
-                  · exact List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))
+                  · exact .tail _ (.tail _ List.mem_cons_self)
                   · repeat (first | exact m4 | apply List.Mem.tail))
           (fun _ m' => m') hnext
   exact hrec m 0 (fun j => sBase + j.val) (Nat.add_zero m)
     (fun _ h => absurd h (Nat.not_lt_zero _)) (fun _ _ => rfl)
+
+private theorem maxVar_isBinBitLenForm_le (X nB : Nat) :
+    (isBinBitLenForm X (.var nB) (nB + 4)).maxVar ≤ nB + 5 := by
+  dsimp only [isBinBitLenForm, maxBitLenPredForm, SigmaB0Form.imp, SigmaB0Form.maxVar, NumTerm.maxVar]
+  repeat (first | refine Nat.max_le.mpr ⟨?_, ?_⟩ | exact Nat.zero_le _ |
+    exact Nat.le_refl _ | exact Nat.le_succ _ | exact Nat.le_add_right nB 5)
+
+private theorem maxVar_binEqForm_le (A B nB : Nat) : (binEqForm A B nB).maxVar ≤ nB := by
+  dsimp only [binEqForm, SigmaB0Form.iff, SigmaB0Form.imp, SigmaB0Form.maxVar, NumTerm.maxVar]
+  repeat (first | refine Nat.max_le.mpr ⟨?_, ?_⟩ | exact Nat.zero_le _ | exact Nat.le_refl _)
+
+private theorem maxVar_lrnRowCopyForm_le {vj R T : Nat} {tW tRow : NumTerm}
+    (htW : tW.maxVar = 0) (htR : tRow.maxVar ≤ vj) : (lrnRowCopyForm vj R T tW tRow).maxVar ≤ vj := by
+  dsimp only [lrnRowCopyForm, SigmaB0Form.iff, SigmaB0Form.imp, SigmaB0Form.maxVar, NumTerm.maxVar]
+  rw [htW]
+  repeat (first | refine Nat.max_le.mpr ⟨?_, ?_⟩ | exact Nat.zero_le _ | exact Nat.le_refl _ | exact htR)
 
 private theorem v1_pv1FuncEval_outCongr_lrn {k : Nat} (base : PV1Func false k)
     (step0 step1 : PV1Func false (k + 2)) (bound : PV1Func false (k + 1))
@@ -955,31 +1099,29 @@ private theorem v1_pv1FuncEval_outCongr_lrn {k : Nat} (base : PV1Func false k)
         (max (max tW.maxVar (max rc0.maxVar (maxNumVarSO eb)))
           (max (maxNumVarSO stB)
             (max tW.maxVar (max rc1.maxVar (binEqForm out₂ (sBase + 2) (nBase + 4)).maxVar))))) < yL
-    have h1 : (isBinBitLenForm (inVars 0) (.var nBase) (nBase + 4)).maxVar ≤ nBase + 5 := by
-      dsimp only [isBinBitLenForm, maxBitLenPredForm, SigmaB0Form.imp, SigmaB0Form.maxVar, NumTerm.maxVar]
-      omega
-    have h2 : (NumTerm.mul (.add (.len (inVars 0)) .one) tW).maxVar = 0 := by
-      dsimp [NumTerm.maxVar, tW]; rw [maxVar_polyBoundNumTerm _ _ (maxVar_sumInputLens inVars)]; rfl
-    have h3 : (binEqForm out₂ (sBase + 2) (nBase + 4)).maxVar ≤ nBase + 5 := by
-      dsimp only [binEqForm, SigmaB0Form.iff, SigmaB0Form.imp, SigmaB0Form.maxVar, NumTerm.maxVar]
-      omega
-    have h4 : rc1.maxVar ≤ nBase + 3 := by
-      dsimp only [rc1, lrnRowCopyForm, SigmaB0Form.iff, SigmaB0Form.imp, SigmaB0Form.maxVar, NumTerm.maxVar]
-      rw [show tW.maxVar = 0 by
-        dsimp [tW, NumTerm.maxVar]; rw [maxVar_polyBoundNumTerm _ _ (maxVar_sumInputLens inVars)]; rfl]
-      omega
-    have h40 : rc0.maxVar ≤ nBase + 3 := by
-      dsimp only [rc0, lrnRowCopyForm, SigmaB0Form.iff, SigmaB0Form.imp, SigmaB0Form.maxVar, NumTerm.maxVar]
-      rw [show tW.maxVar = 0 by
-        dsimp [tW, NumTerm.maxVar]; rw [maxVar_polyBoundNumTerm _ _ (maxVar_sumInputLens inVars)]; rfl]
-      omega
-    have h5 : tW.maxVar = 0 := by
+    have htW_mv : tW.maxVar = 0 := by
       dsimp [tW, NumTerm.maxVar]; rw [maxVar_polyBoundNumTerm _ _ (maxVar_sumInputLens inVars)]; rfl
-    omega
+    have h1 : (isBinBitLenForm (inVars 0) (.var nBase) (nBase + 4)).maxVar ≤ nBase + 5 :=
+      maxVar_isBinBitLenForm_le (inVars 0) nBase
+    have h2 : (NumTerm.mul (.add (.len (inVars 0)) .one) tW).maxVar = 0 := by
+      dsimp [NumTerm.maxVar]; rw [htW_mv]; rfl
+    have h3 : (binEqForm out₂ (sBase + 2) (nBase + 4)).maxVar ≤ nBase + 5 :=
+      Nat.le_trans (maxVar_binEqForm_le out₂ (sBase + 2) (nBase + 4)) (Nat.le_succ _)
+    have h4 : rc1.maxVar ≤ nBase + 3 :=
+      maxVar_lrnRowCopyForm_le htW_mv (Nat.le_add_right nBase 3)
+    have h40 : rc0.maxVar ≤ nBase + 3 :=
+      maxVar_lrnRowCopyForm_le htW_mv (Nat.zero_le _)
+    have hlt6 : ∀ m, m ≤ nBase + 5 → m < yL := fun m hm =>
+      Nat.lt_trans (Nat.lt_succ_of_le hm) hyL_nb6
+    refine Nat.max_lt.mpr ⟨hlt6 _ h1, Nat.max_lt.mpr ⟨hlt6 _ (Nat.le_trans (Nat.le_of_eq h2) (Nat.zero_le _)),
+      Nat.max_lt.mpr ⟨Nat.max_lt.mpr ⟨hlt6 _ (Nat.le_trans (Nat.le_of_eq htW_mv) (Nat.zero_le _)),
+          Nat.max_lt.mpr ⟨hlt6 _ (Nat.le_trans h40 (Nat.le_add_right _ 2)), hyL_eb⟩⟩,
+        Nat.max_lt.mpr ⟨hyL_st, Nat.max_lt.mpr ⟨hlt6 _ (Nat.le_trans (Nat.le_of_eq htW_mv) (Nat.zero_le _)),
+          Nat.max_lt.mpr ⟨hlt6 _ (Nat.le_trans h4 (Nat.le_add_right _ 2)), hlt6 _ h3⟩⟩⟩⟩⟩⟩
   refine .bExR (.var yL) hnc_outer2
-    (.ax (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))) (List.Mem.head _)) ?_
+    (.ax (List.Mem.tail _ (List.Mem.tail _ List.mem_cons_self)) List.mem_cons_self) ?_
   dsimp only [outerBody, substNumSO, NumTerm.substNum]
-  refine .andR (.ax (List.Mem.head _) (List.Mem.head _)) ?_
+  refine .andR (.ax List.mem_cons_self List.mem_cons_self) ?_
   have htW_num : (polyBoundNumTerm (lenPoly (.lrn base step0 step1 bound))
       (sumInputLens inVars)).substNum nBase (.var yL) =
       polyBoundNumTerm (lenPoly (.lrn base step0 step1 bound)) (sumInputLens inVars) :=
@@ -988,7 +1130,7 @@ private theorem v1_pv1FuncEval_outCongr_lrn {k : Nat} (base : PV1Func false k)
   let flZT := max (sBase + span) (max out₁ (max out₂ (max (maxStrVarSO eb) (max (maxStrVarSO stB)
     (max (maxStrList Γ) (max (maxStrList Δ) (finMaxNat inVars)))))))
   refine v1_focusL (v1_exStrL_any flZT fun ZT hZT _ => ?_)
-    (List.Mem.tail _ (List.Mem.head _))
+    (List.Mem.tail _ List.mem_cons_self)
   refine v1_wSwapL (.andL ?_)
   have hZT_sp : sBase + span < ZT := Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hZT
   have hZT_eb : maxStrVarSO eb < ZT := Nat.lt_of_le_of_lt (Nat.le_trans (Nat.le_max_left _ _)
@@ -996,49 +1138,48 @@ private theorem v1_pv1FuncEval_outCongr_lrn {k : Nat} (base : PV1Func false k)
   have hZT_st : maxStrVarSO stB < ZT := Nat.lt_of_le_of_lt (Nat.le_trans (Nat.le_max_left _ _)
     (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _)
       (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))))) hZT
-  have hsp_ge : 8 ≤ span := by dsimp [span, pv1StrSpan]; omega
+  have hsp_ge : 8 ≤ span := lrn_span_ge8 base step0 step1 bound
   have hbs_mid2 : hasBoundStrSO ZT (substNumSO nBase (.var yL)
       (.and row0Body (.and stB (tailBody out₂)))) = false := by
     refine hasBoundStrSO_substNum_var _ ?_
     dsimp only [hasBoundStrSO, row0Body, tailBody]
-    rw [decide_eq_false (by omega), (soForm_freshStr_of_gt hZT_eb).2,
-      (soForm_freshStr_of_gt hZT_st).2, decide_eq_false (by omega)]; rfl
+    rw [decide_eq_false (Nat.ne_of_lt (Nat.lt_of_lt_of_le (Nat.add_lt_add_left (Nat.lt_of_lt_of_le
+        (by decide : 1 < 8) hsp_ge) sBase) (Nat.le_of_lt hZT_sp))),
+      (soForm_freshStr_of_gt hZT_eb).2, (soForm_freshStr_of_gt hZT_st).2,
+      decide_eq_false (Nat.ne_of_lt (Nat.lt_of_lt_of_le (Nat.add_lt_add_left (Nat.lt_of_lt_of_le
+        (by decide : 2 < 8) hsp_ge) sBase) (Nat.le_of_lt hZT_sp)))]; rfl
   refine .exStrR ZT hbs_mid2
-    (.ax (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))) (List.Mem.head _)) ?_
+    (.ax (List.Mem.tail _ (List.Mem.tail _ List.mem_cons_self)) List.mem_cons_self) ?_
   dsimp only [substNumSO, renameFreeStrSO]
-  refine .andR (.ax (List.Mem.head _) (List.Mem.head _)) ?_
+  refine .andR (.ax List.mem_cons_self List.mem_cons_self) ?_
   refine .weaken (fun _ mg => by
       rcases List.mem_cons.mp mg with rfl | m1
-      · exact List.Mem.tail _ (List.Mem.head _)
+      · exact List.Mem.tail _ List.mem_cons_self
       · exact List.Mem.tail _ (List.Mem.tail _ m1)) (fun _ m => m)
-    (.andL (.andR (.ax (List.Mem.head _) (List.Mem.head _)) ?_))
+    (.andL (.andR (.ax List.mem_cons_self List.mem_cons_self) ?_))
   dsimp only [tailBody, substNumSO, renameFreeStrSO, NumTerm.substNum, NumTerm.hasStrVar]
   have htw_s0 : (polyBoundNumTerm (lenPoly (.lrn base step0 step1 bound))
       (sumInputLens inVars)).hasStrVar sBase = false :=
     hasStrVarTerm_polyBound_eq_false _ (hasStrVarTerm_sumInputLens_eq_false inVars fun i =>
-      (hIn i).elim (fun h => Nat.ne_of_lt h) (fun h => by dsimp only [pv1StrSpan] at h; omega))
+      ne_of_disj_add (hIn i) (Nat.lt_of_lt_of_le (by decide : 0 < 8) hsp_ge))
   rw [htW_num, renameStrTerm_unused (t := tW) (by dsimp only [tW, NumTerm.hasStrVar]; rw [htw_s0]; rfl)]
-  simp only [show sBase + 2 ≠ sBase from by omega, ↓reduceIte]
+  simp only [add_succ_ne sBase 1, ↓reduceIte]
   let flZR := max ZT (max (sBase + span) (max out₁ (max out₂ (max (maxStrList Γ)
     (max (maxStrList Δ) (finMaxNat inVars))))))
   refine v1_focusL (v1_exStrL_any flZR fun ZR hZR _ => ?_)
-    (List.Mem.tail _ (List.Mem.head _))
+    (List.Mem.tail _ List.mem_cons_self)
   refine v1_wSwapL (.andL ?_)
   have hbs_tail2 : hasBoundStrSO ZR (.and (.s0 (renameStrS0 sBase ZT (rc1.substNum nBase (.var yL))))
       (.s0 (renameStrS0 sBase ZT ((binEqForm out₂ (sBase + 2) (nBase + 4)).substNum nBase (.var yL))))) =
       false := rfl
   refine .exStrR ZR hbs_tail2
-    (.ax (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))) (List.Mem.head _)) ?_
+    (.ax (List.Mem.tail _ (List.Mem.tail _ List.mem_cons_self)) List.mem_cons_self) ?_
   dsimp only [renameFreeStrSO]
-  refine .andR (.ax (List.Mem.head _) (List.Mem.head _)) ?_
-  have ho1_s0 : out₁ ≠ sBase := ho1.elim (fun h => Nat.ne_of_lt h)
-    (fun h => by dsimp only [pv1StrSpan] at h; omega)
-  have ho1_s2 : out₁ ≠ sBase + 2 := ho1.elim (fun h => by omega)
-    (fun h => by dsimp only [pv1StrSpan] at h; omega)
-  have ho2_s0 : out₂ ≠ sBase := ho2.elim (fun h => Nat.ne_of_lt h)
-    (fun h => by dsimp only [pv1StrSpan] at h; omega)
-  have ho2_s2 : out₂ ≠ sBase + 2 := ho2.elim (fun h => by omega)
-    (fun h => by dsimp only [pv1StrSpan] at h; omega)
+  refine .andR (.ax List.mem_cons_self List.mem_cons_self) ?_
+  have ho1_s0 : out₁ ≠ sBase := ne_of_disj_add ho1 (Nat.lt_of_lt_of_le (by decide : 0 < 8) hsp_ge)
+  have ho1_s2 : out₁ ≠ sBase + 2 := ne_of_disj_add ho1 (Nat.lt_of_lt_of_le (by decide : 2 < 8) hsp_ge)
+  have ho2_s0 : out₂ ≠ sBase := ne_of_disj_add ho2 (Nat.lt_of_lt_of_le (by decide : 0 < 8) hsp_ge)
+  have ho2_s2 : out₂ ≠ sBase + 2 := ne_of_disj_add ho2 (Nat.lt_of_lt_of_le (by decide : 2 < 8) hsp_ge)
   have htrans := v1_s0_1
     (Γ := [binEqForm out₁ out₂ vj,
       renameStrS0 (sBase + 2) ZR (renameStrS0 sBase ZT
@@ -1052,17 +1193,16 @@ private theorem v1_pv1FuncEval_outCongr_lrn {k : Nat} (base : PV1Func false k)
       rw [satSigmaB0_renameStrS0', satSigmaB0_renameStrS0', satSigmaB0_substNum,
         sat_binEqForm, decide_eq_true_eq] at h2 ⊢
       rw [updateEnv_ne _ _ ho1_s0, updateEnv_ne _ _ ho1_s2,
-        updateEnv_ne _ _ (by omega : sBase + 2 ≠ sBase), updateEnv_same] at h2
+        updateEnv_ne _ _ (add_succ_ne sBase 1), updateEnv_same] at h2
       rw [updateEnv_ne _ _ ho2_s0, updateEnv_ne _ _ ho2_s2,
-        updateEnv_ne _ _ (by omega : sBase + 2 ≠ sBase), updateEnv_same, ← h1, h2]
+        updateEnv_ne _ _ (add_succ_ne sBase 1), updateEnv_same, ← h1, h2]
   exact .weaken (fun _ mg => by
       rcases List.mem_cons.mp mg with rfl | m1
       · repeat (first | exact List.Mem.head _ | apply List.Mem.tail)
       · rcases List.mem_cons.mp m1 with rfl | m2
-        · exact List.Mem.tail _ (List.Mem.head _)
+        · exact List.Mem.tail _ List.mem_cons_self
         · exact False.elim (List.not_mem_nil m2))
-    (fun _ md => (List.mem_cons.mp md).elim (· ▸ List.Mem.head _)
-      fun m0 => False.elim (List.not_mem_nil m0)) htrans
+    (fun _ md => mem_of_singleton md) htrans
 
 /-- Output congruence for `pv1FuncEval`: binary equality `out₁ = out₂` transports `pv1FuncEval`
 from `out₁` to `out₂` constructively in `V1SOProof`. -/
@@ -1074,24 +1214,16 @@ theorem v1_pv1FuncEval_outCongr : ∀ {k : Nat} (f : PV1Func false k)
     (out₂ < sBase ∨ sBase + pv1StrSpan f ≤ out₂) →
     V1SOProof (.s0 (binEqForm out₁ out₂ vj) :: pv1FuncEval f inVars out₁ nBase sBase :: Γ)
       (pv1FuncEval f inVars out₂ nBase sBase :: Δ)
-  | _, .zero _, iv, o1, o2, nB, sB, vj, _, _, hp, _, _, _ =>
-      v1_pv1FuncEval_outCongr_base (.zero _) iv o1 o2 nB sB vj _ (fun _ _ => rfl) hp
-  | _, .proj i, iv, o1, o2, nB, sB, vj, _, _, hp, _, _, _ =>
-      v1_pv1FuncEval_outCongr_base (.proj i) iv o1 o2 nB sB vj _ (fun _ _ => rfl) hp
-  | _, .s0, iv, o1, o2, nB, sB, vj, _, _, hp, _, _, _ =>
-      v1_pv1FuncEval_outCongr_base .s0 iv o1 o2 nB sB vj _ (fun _ _ => rfl) hp
-  | _, .s1, iv, o1, o2, nB, sB, vj, _, _, hp, _, _, _ =>
-      v1_pv1FuncEval_outCongr_base .s1 iv o1 o2 nB sB vj _ (fun _ _ => rfl) hp
-  | _, .half, iv, o1, o2, nB, sB, vj, _, _, hp, _, _, _ =>
-      v1_pv1FuncEval_outCongr_base .half iv o1 o2 nB sB vj _ (fun _ _ => rfl) hp
-  | _, .smash, iv, o1, o2, nB, sB, vj, _, _, hp, _, _, _ =>
-      v1_pv1FuncEval_outCongr_base .smash iv o1 o2 nB sB vj _ (fun _ _ => rfl) hp
-  | _, .cond, iv, o1, o2, nB, sB, vj, _, _, hp, _, _, _ =>
-      v1_pv1FuncEval_outCongr_base .cond iv o1 o2 nB sB vj _ (fun _ _ => rfl) hp
-  | _, .eqB, iv, o1, o2, nB, sB, vj, _, _, hp, _, _, _ =>
-      v1_pv1FuncEval_outCongr_base .eqB iv o1 o2 nB sB vj _ (fun _ _ => rfl) hp
+  | _, .zero _, iv, o1, o2, nB, sB, vj, _, _, hp, _, _, _
+  | _, .proj _, iv, o1, o2, nB, sB, vj, _, _, hp, _, _, _
+  | _, .s0, iv, o1, o2, nB, sB, vj, _, _, hp, _, _, _
+  | _, .s1, iv, o1, o2, nB, sB, vj, _, _, hp, _, _, _
+  | _, .half, iv, o1, o2, nB, sB, vj, _, _, hp, _, _, _
+  | _, .smash, iv, o1, o2, nB, sB, vj, _, _, hp, _, _, _
+  | _, .cond, iv, o1, o2, nB, sB, vj, _, _, hp, _, _, _
+  | _, .eqB, iv, o1, o2, nB, sB, vj, _, _, hp, _, _, _
   | _, .leB, iv, o1, o2, nB, sB, vj, _, _, hp, _, _, _ =>
-      v1_pv1FuncEval_outCongr_base .leB iv o1 o2 nB sB vj _ (fun _ _ => rfl) hp
+      v1_pv1FuncEval_outCongr_base _ iv o1 o2 nB sB vj _ (fun _ _ => rfl) hp
   | _, .comp (m := m) g hs, iv, o1, o2, nB, sB, vj, _, _, hp, hIn, ho1, ho2 =>
       v1_pv1FuncEval_outCongr_comp g hs iv o1 o2 nB sB vj hp hIn ho1 ho2
         (fun mid {Γg Δg} h1 h2 h3 => v1_pv1FuncEval_outCongr g mid o1 o2 nB (sB + m) vj hp h1 h2 h3)
@@ -1106,74 +1238,77 @@ theorem v1_sub1_exists (z a d : Nat) {Γ Δ : List SOForm} (ha : a ≠ d) (hz : 
       (.bEx d (.var z) (.s0 (.eq (.add (.add (.var d) (.var a)) .one) (.var z))) :: Δ) := by
   let x := max (max z a) (max d (max (maxNumList Γ) (maxNumList Δ))) + 1
   let y := x + 1
-  let φ : SOForm := .or (.s0 (.le (.var x) (.var a)))
-    (.bEx d (.var x) (.s0 (.eq (.add (.add (.var d) (.var a)) .one) (.var x))))
+  have hax : a < x := Nat.lt_succ_of_le (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _))
+  have hdx : d < x := Nat.lt_succ_of_le (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
+  have hdx_ne : d ≠ x := Nat.ne_of_lt hdx
+  have hax_ne : a ≠ x := Nat.ne_of_lt hax
+  have hxy : x < y := Nat.lt_succ_self x
+  have hyd_ne : y ≠ d := Nat.ne_of_gt (Nat.lt_trans hdx hxy)
+  let eqF : SigmaB0Form := .eq (.add (.add (.var d) (.var a)) .one) (.var x)
+  let φ : SOForm := .or (.s0 (.le (.var x) (.var a))) (.bEx d (.var x) (.s0 eqF))
   have hcap : noCaptureSubstSO x (.var z) φ = true := by
     dsimp only [φ, noCaptureSubstSO, hasNumVarTerm, NumTerm.hasStrVar]
-    simp only [show d ≠ x by omega, ↓reduceIte, decide_eq_false hz]; rfl
+    simp only [hdx_ne, ↓reduceIte, decide_eq_false hz]; rfl
   have hmax : maxNumVarSO φ < y := by
-    dsimp only [φ, maxNumVarSO, SigmaB0Form.maxVar, NumTerm.maxVar]; omega
+    dsimp only [φ, maxNumVarSO, SigmaB0Form.maxVar, NumTerm.maxVar]
+    exact Nat.max_lt.mpr ⟨Nat.max_lt.mpr ⟨hxy, Nat.lt_trans hax hxy⟩,
+      Nat.max_lt.mpr ⟨Nat.lt_trans hdx hxy, Nat.max_lt.mpr ⟨hxy,
+        Nat.max_lt.mpr ⟨Nat.max_lt.mpr ⟨Nat.max_lt.mpr ⟨Nat.lt_trans hdx hxy, Nat.lt_trans hax hxy⟩,
+          Nat.zero_lt_succ _⟩, hxy⟩⟩⟩⟩
   have hbase : V1SOProof [] [substNumSO x .zero φ] := by
     dsimp only [φ, substNumSO, NumTerm.substNum]
-    simp only [show d ≠ x by omega, ↓reduceIte]
+    simp only [hdx_ne, ↓reduceIte]
     exact .orR (v1_wR1 (v1_s0_1 (Γ := []) (d := (SigmaB0Form.le (.var x) (.var a)).substNum x .zero)
       fun ρ _ _ => by
         rw [satSigmaB0_substNum]; dsimp only [satSigmaB0]; rw [decide_eq_true_eq]
         dsimp only [NumTerm.eval, NumTerm.evalLen]
-        rw [updateEnv_same, updateEnv_ne _ _ (by omega : a ≠ x)]; exact Nat.zero_le _)
+        rw [updateEnv_same, updateEnv_ne _ _ hax_ne]; exact Nat.zero_le _)
       List.mem_cons_self)
   have hstep : V1SOProof [substNumSO x (.var y) φ] [substNumSO x (.add (.var y) .one) φ] := by
     dsimp only [φ, substNumSO, NumTerm.substNum]
-    simp only [show d ≠ x by omega, ↓reduceIte]
+    simp only [hdx_ne, ↓reduceIte]
     have hsp := v1_s0_valid [(SigmaB0Form.le (.var x) (.var a)).substNum x (.var y)]
         [.lt (.var y) (.var a), .eq (.var y) (.var a)] fun ρ _ hall => by
       have hle := hall _ List.mem_cons_self; rw [satSigmaB0_substNum] at hle
       dsimp only [satSigmaB0] at hle; rw [decide_eq_true_eq] at hle
       dsimp only [NumTerm.eval, NumTerm.evalLen] at hle
-      rw [updateEnv_same, updateEnv_ne _ _ (by omega : a ≠ x)] at hle
+      rw [updateEnv_same, updateEnv_ne _ _ hax_ne] at hle
       rcases Nat.lt_or_eq_of_le hle with hlt | heq
-      · exact ⟨_, List.mem_cons_self, by
-          dsimp only [satSigmaB0]; rw [decide_eq_true_eq]; exact hlt⟩
+      · exact ⟨_, List.mem_cons_self, by dsimp only [satSigmaB0]; rw [decide_eq_true_eq]; exact hlt⟩
       · exact ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, by
           dsimp only [satSigmaB0]; rw [decide_eq_true_eq]; exact heq⟩
     refine .orL ?_ ?_
     · refine .cut (.s0 (.lt (.var y) (.var a))) ?_ ?_
       · refine .cut (.s0 (.eq (.var y) (.var a))) ?_ ?_
-        · exact .weaken (fun _ mg => (List.mem_cons.mp mg).elim (· ▸ List.mem_cons_self)
-              fun m0 => False.elim (List.not_mem_nil m0))
+        · exact .weaken (fun _ mg => mem_of_singleton mg)
             (fun _ md => by
               rcases List.mem_cons.mp md with rfl | m1
-              · exact List.mem_cons_of_mem _ List.mem_cons_self
+              · exact .tail _ List.mem_cons_self
               · rcases List.mem_cons.mp m1 with rfl | m2
-                · exact List.mem_cons_self
+                · exact .head _
                 · exact False.elim (List.not_mem_nil m2)) hsp
         · refine v1_wR1 (.orR (v1_wR1 ?_ (List.mem_cons_of_mem _ List.mem_cons_self)))
             (List.mem_cons_of_mem _ List.mem_cons_self)
           refine .bExR .zero rfl
             (.weaken (fun _ m => False.elim (List.not_mem_nil m)) (fun _ m => m)
               (v1_s0_1 (Γ := []) (d := .lt .zero (.add (.var y) .one)) fun _ _ _ => rfl)) ?_
-          exact .weaken (fun _ mg => (List.mem_cons.mp mg).elim (· ▸ List.mem_cons_self)
-              fun m0 => False.elim (List.not_mem_nil m0)) (fun _ m => m)
-            (v1_s0_1 (Γ := [.eq (.var y) (.var a)])
-              (d := ((SigmaB0Form.eq (.add (.add (.var d) (.var a)) .one) (.var x)).substNum x
-                (.add (.var y) .one)).substNum d .zero) fun ρ _ hall => by
-                have h := hall _ List.mem_cons_self
-                rw [satSigmaB0_substNum, satSigmaB0_substNum]
-                dsimp only [satSigmaB0] at h ⊢; rw [decide_eq_true_eq] at h ⊢
-                dsimp only [NumTerm.eval, NumTerm.evalLen] at h ⊢
-                rw [updateEnv_ne _ _ (by omega : d ≠ x), updateEnv_same,
-                  updateEnv_ne _ _ (by omega : a ≠ x), updateEnv_ne _ _ ha,
-                  updateEnv_same, updateEnv_ne _ _ (by omega : y ≠ d)]; omega)
+          exact v1_wL1 (v1_s0_1 (Γ := [.eq (.var y) (.var a)])
+            (d := (eqF.substNum x (.add (.var y) .one)).substNum d .zero) fun ρ _ hall => by
+              have h := hall _ List.mem_cons_self
+              rw [satSigmaB0_substNum, satSigmaB0_substNum]
+              dsimp only [eqF, satSigmaB0] at h ⊢; rw [decide_eq_true_eq] at h ⊢
+              dsimp only [NumTerm.eval, NumTerm.evalLen] at h ⊢
+              rw [updateEnv_ne _ _ hdx_ne, updateEnv_same, updateEnv_ne _ _ hax_ne,
+                updateEnv_ne _ _ ha, updateEnv_same, updateEnv_ne _ _ hyd_ne, Nat.zero_add]
+              exact congrArg (· + 1) h.symm) List.mem_cons_self
       · refine .orR (v1_wR1 ?_ List.mem_cons_self)
-        exact .weaken (fun _ mg => (List.mem_cons.mp mg).elim
-            (· ▸ List.mem_cons_self) fun m0 => False.elim (List.not_mem_nil m0))
-          (fun _ m => m)
+        exact .weaken (fun _ mg => mem_of_singleton mg) (fun _ m => m)
           (v1_s0_1 (Γ := [.lt (.var y) (.var a)])
             (d := (SigmaB0Form.le (.var x) (.var a)).substNum x (.add (.var y) .one)) fun ρ _ hall => by
               have h := hall _ List.mem_cons_self; rw [satSigmaB0_substNum]
               dsimp only [satSigmaB0] at h ⊢; rw [decide_eq_true_eq] at h ⊢
               dsimp only [NumTerm.eval, NumTerm.evalLen] at h ⊢
-              rw [updateEnv_same, updateEnv_ne _ _ (by omega : a ≠ x)]; omega)
+              rw [updateEnv_same, updateEnv_ne _ _ hax_ne]; exact h)
     · refine v1_bExL_any (y + 1) fun d1 hd1 _ => ?_
       refine .orR (v1_wR1 ?_ (List.mem_cons_of_mem _ List.mem_cons_self))
       refine .bExR (.add (.var d1) .one) rfl
@@ -1181,32 +1316,26 @@ theorem v1_sub1_exists (z a d : Nat) {Γ Δ : List SOForm} (ha : a ≠ d) (hz : 
           fun ρ _ hall => by
             have h := hall _ List.mem_cons_self
             dsimp only [satSigmaB0] at h ⊢; rw [decide_eq_true_eq] at h ⊢
-            dsimp only [NumTerm.eval, NumTerm.evalLen] at h ⊢; omega) List.mem_cons_self) ?_
+            dsimp only [NumTerm.eval, NumTerm.evalLen] at h ⊢; exact Nat.add_lt_add_right h 1) List.mem_cons_self) ?_
       exact v1_wL1 (v1_s0_1
-        (Γ := [((SigmaB0Form.eq (.add (.add (.var d) (.var a)) .one) (.var x)).substNum x (.var y)).substNum
-          d (.var d1)])
-        (d := ((SigmaB0Form.eq (.add (.add (.var d) (.var a)) .one) (.var x)).substNum x
-          (.add (.var y) .one)).substNum d (.add (.var d1) .one)) fun ρ _ hall => by
+        (Γ := [(eqF.substNum x (.var y)).substNum d (.var d1)])
+        (d := (eqF.substNum x (.add (.var y) .one)).substNum d (.add (.var d1) .one)) fun ρ _ hall => by
           have h := hall _ List.mem_cons_self
           rw [satSigmaB0_substNum, satSigmaB0_substNum] at h ⊢
-          dsimp only [satSigmaB0] at h ⊢; rw [decide_eq_true_eq] at h ⊢
+          dsimp only [eqF, satSigmaB0] at h ⊢; rw [decide_eq_true_eq] at h ⊢
           dsimp only [NumTerm.eval, NumTerm.evalLen] at h ⊢
-          rw [updateEnv_ne _ _ (by omega : d ≠ x), updateEnv_same,
-            updateEnv_ne _ _ (by omega : a ≠ x), updateEnv_ne _ _ ha,
-            updateEnv_same, updateEnv_ne _ _ (by omega : y ≠ d)] at h
-          rw [updateEnv_ne _ _ (by omega : d ≠ x), updateEnv_same,
-            updateEnv_ne _ _ (by omega : a ≠ x), updateEnv_ne _ _ ha,
-            updateEnv_same, updateEnv_ne _ _ (by omega : y ≠ d)]
-          omega) (List.mem_cons_of_mem _ List.mem_cons_self)
+          rw [updateEnv_ne _ _ hdx_ne, updateEnv_same, updateEnv_ne _ _ hax_ne,
+            updateEnv_ne _ _ ha, updateEnv_same, updateEnv_ne _ _ hyd_ne] at h ⊢
+          exact Nat.add_right_comm (ρ d1) 1 (ρ a) ▸ congrArg (· + 1) h) (List.mem_cons_of_mem _ List.mem_cons_self)
   have hind := V1SOProof.indSigma11b (Γ := []) (Δ := []) x y (.var z) φ rfl hcap
     ⟨hmax, fun _ m => False.elim (List.not_mem_nil m), fun _ m => False.elim (List.not_mem_nil m)⟩
     hbase hstep
   dsimp only [φ, substNumSO, NumTerm.substNum] at hind
-  simp only [show d ≠ x by omega, ↓reduceIte] at hind
+  simp only [hdx_ne, ↓reduceIte] at hind
   refine .cut (substNumSO x (.var z) φ)
     (.weaken (fun _ m => False.elim (List.not_mem_nil m)) (fun _ md => by
         rcases List.mem_cons.mp md with rfl | m0
-        · dsimp only [φ, substNumSO, NumTerm.substNum]; simp only [show d ≠ x by omega, ↓reduceIte]
+        · dsimp only [φ, substNumSO, NumTerm.substNum]; simp only [hdx_ne, ↓reduceIte]
           exact List.mem_cons_self
         · exact False.elim (List.not_mem_nil m0)) hind) ?_
   refine .orL ?_ ?_
@@ -1214,7 +1343,7 @@ theorem v1_sub1_exists (z a d : Nat) {Γ Δ : List SOForm} (ha : a ≠ d) (hz : 
         rcases List.mem_cons.mp mg with rfl | m1
         · exact List.Mem.head _
         · rcases List.mem_cons.mp m1 with rfl | m2
-          · exact List.Mem.tail _ (List.Mem.head _)
+          · exact List.Mem.tail _ List.mem_cons_self
           · exact False.elim (List.not_mem_nil m2)) (fun _ m => False.elim (List.not_mem_nil m))
       (v1_s0_0 (Γ := [(SigmaB0Form.le (.var x) (.var a)).substNum x (.var z), .lt (.var a) (.var z)])
         fun ρ _ hall => by
@@ -1223,29 +1352,23 @@ theorem v1_sub1_exists (z a d : Nat) {Γ Δ : List SOForm} (ha : a ≠ d) (hz : 
           rw [satSigmaB0_substNum] at h1
           dsimp only [satSigmaB0] at h1 h2; rw [decide_eq_true_eq] at h1 h2
           dsimp only [NumTerm.eval, NumTerm.evalLen] at h1 h2
-          rw [updateEnv_same, updateEnv_ne _ _ (by omega : a ≠ x)] at h1; omega)
+          rw [updateEnv_same, updateEnv_ne _ _ hax_ne] at h1
+          exact Nat.not_lt_of_ge h1 h2)
   · refine v1_bExL_any (x + 2) fun d1 hd1 _ => ?_
-    simp only [NumTerm.substNum, show d ≠ x by omega, ↓reduceIte, substNumSO]
+    simp only [NumTerm.substNum, hdx_ne, ↓reduceIte, substNumSO]
     refine .bExR (.var d1) rfl
       (.ax List.mem_cons_self List.mem_cons_self) ?_
-    exact .weaken (fun _ mg => by
-        rcases List.mem_cons.mp mg with rfl | m1
-        · exact List.Mem.tail _ (List.Mem.head _)
-        · exact False.elim (List.not_mem_nil m1))
-      (fun _ md => (List.mem_cons.mp md).elim (· ▸ List.mem_cons_self)
-        fun m0 => False.elim (List.not_mem_nil m0))
-      (v1_s0_1
-        (Γ := [((SigmaB0Form.eq (.add (.add (.var d) (.var a)) .one) (.var x)).substNum x (.var z)).substNum
-          d (.var d1)])
+    exact .weaken (fun _ mg => .tail _ (mem_of_singleton mg)) (fun _ md => mem_of_singleton md)
+      (v1_s0_1 (Γ := [(eqF.substNum x (.var z)).substNum d (.var d1)])
         (d := (SigmaB0Form.eq (.add (.add (.var d) (.var a)) .one) (.var z)).substNum d (.var d1))
         fun ρ _ hall => by
           have h := hall _ List.mem_cons_self
           rw [satSigmaB0_substNum, satSigmaB0_substNum] at h; rw [satSigmaB0_substNum]
-          dsimp only [satSigmaB0] at h ⊢; rw [decide_eq_true_eq] at h ⊢
+          dsimp only [eqF, satSigmaB0] at h ⊢; rw [decide_eq_true_eq] at h ⊢
           dsimp only [NumTerm.eval, NumTerm.evalLen] at h ⊢
-          rw [updateEnv_ne _ _ (by omega : d ≠ x), updateEnv_same, updateEnv_ne _ _ (by omega : a ≠ x),
-            updateEnv_ne _ _ ha, updateEnv_same, updateEnv_ne _ _ (by omega : z ≠ d)] at h
-          rw [updateEnv_same, updateEnv_ne _ _ ha, updateEnv_ne _ _ (by omega : z ≠ d)]; exact h)
+          rw [updateEnv_ne _ _ hdx_ne, updateEnv_same, updateEnv_ne _ _ hax_ne,
+            updateEnv_ne _ _ ha, updateEnv_same, updateEnv_ne _ _ hz] at h
+          rw [updateEnv_same, updateEnv_ne _ _ ha, updateEnv_ne _ _ hz]; exact h)
 
 /-- Semantic evaluation of `binMinForm A B R nBase`. -/
 theorem sat_binMinForm' (ρ : Nat → Nat) (σ : Nat → List Bool) (A B R nBase : Nat) :
@@ -1294,22 +1417,21 @@ theorem v1_min_exists (A B R nB : Nat) (tW : NumTerm) {Γ Δ : List SOForm}
   have hcomp : V1SOProof Γ (.exStr R tW (.s0 (.bAll vi tW (.iff (.mem (.var vi) R) minBit))) :: Δ) :=
     V1SOProof.compR R vi tW minBit htW_R hR_bit (Nat.lt_succ_of_le (Nat.le_max_left _ _))
   refine .cut (.exStr R tW (.s0 (.bAll vi tW (.iff (.mem (.var vi) R) minBit))))
-    (.weaken (fun _ m => m) (fun _ md => (List.mem_cons.mp md).elim (· ▸ List.mem_cons_self)
-      (fun m => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ m))) hcomp) ?_
+    (.weaken (fun _ m => m)
+      (fun _ md => (List.mem_cons.mp md).elim (· ▸ .head _) (fun m => .tail _ (.tail _ m))) hcomp) ?_
   refine v1_exStrL_any (max R (max A (max B (max (maxStrList Γ) (maxStrList Δ))))) fun Z _ _ => ?_
   refine .cut (.s0 (hasBitLenLeForm B tW (nB + 2)))
-    (.weaken (fun _ m => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ m))
-      (fun _ md => (List.mem_cons.mp md).elim (· ▸ List.mem_cons_self)
-        (fun m => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ m))) hB_bd) ?_
-  refine .exStrR Z rfl (.ax (List.Mem.tail _ (List.Mem.head _)) List.mem_cons_self) ?_
+    (.weaken (fun _ m => .tail _ (.tail _ m))
+      (fun _ md => (List.mem_cons.mp md).elim (· ▸ .head _) (fun m => .tail _ (.tail _ m))) hB_bd) ?_
+  refine .exStrR Z rfl (.ax (.tail _ List.mem_cons_self) List.mem_cons_self) ?_
   dsimp only [renameFreeStrSO]
   have hcp := v1_s0_1
     (Γ := [hasBitLenLeForm B tW (nB + 2), .eq (.len Z) tW,
       renameStrS0 R Z (.bAll vi tW (.iff (.mem (.var vi) R) minBit))])
     (d := renameStrS0 R Z (binMinForm A B R nB)) fun ρ σ hall => by
       have hbl := hall _ List.mem_cons_self
-      have hlen := hall _ (List.mem_cons_of_mem _ List.mem_cons_self)
-      have hbit := hall _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
+      have hlen := hall _ (.tail _ List.mem_cons_self)
+      have hbit := hall _ (.tail _ (.tail _ List.mem_cons_self))
       rw [sat_hasBitLenLeForm htW_mv, decide_eq_true_eq] at hbl
       dsimp only [satSigmaB0] at hlen; rw [decide_eq_true_eq] at hlen
       change (σ Z).length = tW.eval ρ σ at hlen
@@ -1343,9 +1465,9 @@ theorem v1_min_exists (A B R nB : Nat) (tW : NumTerm) {Γ Δ : List SOForm}
       rcases List.mem_cons.mp mg with rfl | m1
       · exact List.Mem.head _
       · rcases List.mem_cons.mp m1 with rfl | m2
-        · exact List.Mem.tail _ (List.Mem.head _)
+        · exact List.Mem.tail _ List.mem_cons_self
         · rcases List.mem_cons.mp m2 with rfl | m3
-          · exact List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))
+          · exact List.Mem.tail _ (List.Mem.tail _ List.mem_cons_self)
           · exact False.elim (List.not_mem_nil m3))
     (fun _ md => (List.mem_cons.mp md).elim (· ▸ List.mem_cons_self)
       fun m0 => False.elim (List.not_mem_nil m0)) hcp
@@ -1480,7 +1602,7 @@ theorem v1_pv1FuncEval_exists_base {k : Nat} (f : PV1Func false k)
       (fun i => Nat.ne_of_lt (Nat.lt_succ_of_le (Nat.le_trans (le_finMaxNat inVars i)
         (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))))) rfl
   have hcomp : V1SOProof Γ (.exStr Z0 tL (.s0 (.bAll vi tL (.iff (.mem (.var vi) Z0) bitF))) :: Δ) :=
-    V1SOProof.compR Z0 vi tL bitF htL_Z0 hbit_Z0 (by omega)
+    V1SOProof.compR Z0 vi tL bitF htL_Z0 hbit_Z0 (htL_mv ▸ Nat.zero_lt_succ _)
   refine .cut (.exStr Z0 tL (.s0 (.bAll vi tL (.iff (.mem (.var vi) Z0) bitF))))
     (.weaken (fun _ m => m) (fun _ md => (List.mem_cons.mp md).elim (· ▸ List.mem_cons_self)
       (fun m => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ m))) hcomp) ?_
@@ -1515,7 +1637,7 @@ theorem v1_pv1FuncEval_exists_base {k : Nat} (f : PV1Func false k)
         have hj_b := hbit j (by
           change j < NumTerm.evalLen ρ (fun X => (updateEnv σ Z0 (σ W) X).length) tL
           rw [evalLen_updateStr_unused' (σ W) ρ σ htL_Z0]; exact hj)
-        have hsat_j := sat_basePV1BitForm f inVars (.var vi) (vi + 1) hf (by dsimp [NumTerm.maxVar]; omega)
+        have hsat_j := sat_basePV1BitForm f inVars (.var vi) (vi + 1) hf (Nat.lt_succ_self vi)
           (updateEnv ρ vi j) (updateEnv σ Z0 (σ W))
         dsimp only [satSigmaB0, NumTerm.eval, NumTerm.evalLen] at hj_b
         rw [updateEnv_same, updateEnv_same] at hj_b
@@ -1541,7 +1663,7 @@ theorem v1_pv1FuncEval_exists_base {k : Nat} (f : PV1Func false k)
       rcases List.mem_cons.mp mg with rfl | m1
       · exact List.Mem.head _
       · rcases List.mem_cons.mp m1 with rfl | m2
-        · exact List.Mem.tail _ (List.Mem.head _)
+        · exact List.Mem.tail _ List.mem_cons_self
         · exact False.elim (List.not_mem_nil m2))
     (fun _ md => (List.mem_cons.mp md).elim (· ▸ List.mem_cons_self)
       fun m0 => False.elim (List.not_mem_nil m0)) hcp
@@ -1566,20 +1688,18 @@ private theorem v1_wrap_bindCompArgs {m k : Nat} (g : PV1Func false m)
         (pv1FuncEval g mid' W_out nBase (sBase + m)) sBase rem idx :: Δ)
   | 0, idx, mid', hsum, hm_lt, _ => by
       dsimp only [bindCompArgs]
-      have hmid_eq : mid' = mid := funext fun j => hm_lt j (by omega)
+      have hmid_eq : mid' = mid := funext fun j => hm_lt j (lt_of_zero_add_eq hsum j.val j.isLt)
       rw [hmid_eq]; exact .ax hG_ev List.mem_cons_self
   | rem + 1, idx, mid', hsum, hm_lt, hm_ge => by
-      have hlt : idx < m := by omega
+      have hlt : idx < m := lt_of_add_succ_eq hsum
+      have hsum' := succ_eq_of_add_succ hsum
       dsimp only [bindCompArgs]; simp only [hlt, ↓reduceDIte]
       let Z := mid ⟨idx, hlt⟩
       have hZ_sp : sBase + pv1StrSpan (.comp g hs) < Z := hMid_sp ⟨idx, hlt⟩
-      have hZ_g : sBase + m + pv1StrSpan g < Z := by
-        have hg := Nat.le_max_left (pv1StrSpan g) (finMaxNat fun j => pv1StrSpan (hs j))
-        dsimp only [pv1StrSpan] at hZ_sp; omega
-      have hZ_hs : ∀ r : Fin m, sBase + m + pv1StrSpan (hs r) < Z := fun r => by
-        have hr := Nat.le_trans (le_finMaxNat (fun j => pv1StrSpan (hs j)) r)
-          (Nat.le_max_right (pv1StrSpan g) _)
-        dsimp only [pv1StrSpan] at hZ_sp; omega
+      have hZ_g : sBase + m + pv1StrSpan g < Z := lt_of_add_maxL hZ_sp
+      have hZ_hs : ∀ r : Fin m, sBase + m + pv1StrSpan (hs r) < Z := fun r =>
+        Nat.lt_of_le_of_lt (Nat.add_le_add_left (le_finMaxNat (fun j => pv1StrSpan (hs j)) r) (sBase + m))
+          (lt_of_add_maxR hZ_sp)
       have hZ_bs_h : hasBoundStrSO Z (pv1FuncEval (hs ⟨idx, hlt⟩) inVars (sBase + idx) nBase (sBase + m)) =
           false :=
         hasBoundStrSO_pv1FuncEval (hs ⟨idx, hlt⟩) inVars (sBase + idx) nBase (sBase + m) Z
@@ -1594,34 +1714,33 @@ private theorem v1_wrap_bindCompArgs {m k : Nat} (g : PV1Func false m)
           dsimp only [hasBoundStrSO]; rw [hZ_bs_h, hZ_bs_bc]; rfl)
         (.ax (hMid_eq ⟨idx, hlt⟩) List.mem_cons_self) ?_
       dsimp only [renameFreeStrSO]
-      have hW_in_idx : ∀ i, inVars i ≠ sBase + idx := fun i =>
-        (hIn i).elim (fun h => by omega) (fun h => by dsimp only [pv1StrSpan] at h; omega)
-      have hW_out_idx : W_out ≠ sBase + idx := by
-        dsimp only [pv1StrSpan] at hW_sp; omega
+      have hW_in_idx : ∀ i, inVars i ≠ sBase + idx := fun i => ne_of_disj_add (hIn i) (lt_comp_span hlt)
+      have hW_out_idx : W_out ≠ sBase + idx := Nat.ne_of_gt (Nat.lt_of_lt_of_le
+        (Nat.add_lt_add_left (lt_comp_span hlt) sBase) (Nat.le_of_lt hW_sp))
+      have hidx_lt_m : sBase + idx < sBase + m := Nat.add_lt_add_left hlt sBase
       have hren_h := renameFreeStrSO_pv1FuncEval (sBase + idx) Z (hs ⟨idx, hlt⟩) inVars (sBase + idx)
-        nBase (sBase + m) (Or.inl (by omega))
+        nBase (sBase + m) (Or.inl hidx_lt_m)
       have hfin_in : (fun i => if inVars i = sBase + idx then Z else inVars i) = inVars :=
-        funext fun i => by simp only [hW_in_idx i, ↓reduceIte]
+        fun_ite_ne inVars (sBase + idx) Z hW_in_idx
       rw [hfin_in] at hren_h; simp only [↓reduceIte] at hren_h
       have hren_bc := renameFreeStrSO_bindCompArgs g hs inVars W_out nBase sBase (sBase + idx) Z
-        rem (idx + 1) mid' (by omega) (by omega) hW_in_idx hW_out_idx
+        rem (idx + 1) mid' (Nat.le_of_eq hsum') (Or.inl (Nat.lt_succ_self _)) hW_in_idx hW_out_idx
       rw [hren_h, hren_bc]
       refine .andR (.ax (hMid_ev ⟨idx, hlt⟩) List.mem_cons_self) ?_
       let mid'' : Fin m → Nat := fun j => if mid' j = sBase + idx then Z else mid' j
       exact v1_wrap_bindCompArgs g hs inVars mid W_out nBase sBase hIn hW_sp hW_in hMid_sp
-        hMid_eq hMid_ev hG_ev rem (idx + 1) mid'' (by omega)
+        hMid_eq hMid_ev hG_ev rem (idx + 1) mid'' hsum'
         (fun j hj => by
           dsimp only [mid'']
           rcases Nat.lt_or_eq_of_le (Nat.le_of_lt_succ hj) with h' | heq
           · rw [hm_lt j h']
-            have hne : mid j ≠ sBase + idx := by
-              have hm := hMid_sp j; dsimp only [pv1StrSpan] at hm; omega
-            exact ite_eq_right fun e => absurd e hne
+            exact ite_eq_right fun e => absurd e (Nat.ne_of_gt
+              (Nat.lt_of_lt_of_le (Nat.add_lt_add_left (lt_comp_span hlt) sBase) (Nat.le_of_lt (hMid_sp j))))
           · rw [hm_ge j (Nat.le_of_eq heq.symm), heq]; simp only [↓reduceIte]
             exact congrArg mid (Fin.ext heq.symm))
         (fun j hj => by
-          dsimp only [mid'']; rw [hm_ge j (by omega)]
-          exact ite_eq_right fun e => by omega)
+          dsimp only [mid'']; rw [hm_ge j (Nat.le_of_lt hj)]
+          exact ite_eq_right fun e => absurd (Nat.add_left_cancel e) (Nat.ne_of_gt hj))
 
 private theorem maxStrVarTerm_natConst : ∀ c : Nat, maxStrVarTerm (natConstNumTerm c) = 0
   | 0 => rfl
@@ -1685,90 +1804,65 @@ theorem v1_pv1FuncEval_exists_comp {m k : Nat} (g : PV1Func false m)
         let flG := max (sBase + span) (max outVar (max (finMaxNat inVars)
           (max (finMaxNat mid) (max (maxStrList Γ) (max (maxStrList Δ) (maxStrList Γacc))))))
         let Zg := flG + 1
-        have hZg_g : sBase + m + pv1StrSpan g ≤ Zg := by
-          have hg := Nat.le_max_left (pv1StrSpan g) (finMaxNat fun j => pv1StrSpan (hs j))
-          dsimp only [Zg, flG, span, pv1StrSpan]; omega
-        have hZg_mid : ∀ j, Zg ≠ mid j := fun j => Nat.ne_of_gt (Nat.lt_succ_of_le
-          (Nat.le_trans (le_finMaxNat mid j) (Nat.le_trans (Nat.le_max_left _ _)
-            (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _)
-              (Nat.le_max_right _ _))))))
-        have hmid_g : ∀ j : Fin m, mid j < sBase + m ∨ sBase + m + pv1StrSpan g ≤ mid j := fun j => by
-          have hsp := hMid_sp j (by omega)
-          have hg := Nat.le_max_left (pv1StrSpan g) (finMaxNat fun j => pv1StrSpan (hs j))
-          dsimp only [span, pv1StrSpan] at hsp; exact Or.inr (by omega)
+        have hZg_g : sBase + m + pv1StrSpan g ≤ Zg :=
+          Nat.le_of_lt (lt_of_add_maxL (Nat.lt_of_le_of_lt (Nat.le_max_left _ _) (Nat.lt_succ_self _)))
+        have hZg_mid : ∀ j, Zg ≠ mid j := fun j =>
+          Nat.ne_of_gt (Nat.lt_succ_of_le (Nat.le_trans (le_finMaxNat mid j) le_max4L))
+        have hmid_lt : ∀ j : Fin m, j.val < idx := fun j => lt_of_zero_add_eq hsum j.val j.isLt
+        have hmid_g : ∀ j : Fin m, mid j < sBase + m ∨ sBase + m + pv1StrSpan g ≤ mid j := fun j =>
+          Or.inr (Nat.le_of_lt (lt_of_add_maxL (hMid_sp j (hmid_lt j))))
         have hZg_ex := ihg mid Zg (Γg := Γ ++ Γacc) (Δg := .exStr outVar tComp
             (pv1FuncEval (.comp g hs) inVars outVar nBase sBase) :: Δ) hmid_g hZg_g hZg_mid
         refine .cut (.exStr Zg (polyBoundNumTerm (lenPoly g) (sumInputLens mid))
           (pv1FuncEval g mid Zg nBase (sBase + m))) hZg_ex ?_
         refine v1_exStrL_any flG fun Wg hWg _ => ?_
-        have hWg_g : sBase + m + pv1StrSpan g ≤ Wg := by
-          have hg := Nat.le_max_left (pv1StrSpan g) (finMaxNat fun j => pv1StrSpan (hs j))
-          dsimp only [flG, span, pv1StrSpan] at hWg; omega
+        have hWg_g : sBase + m + pv1StrSpan g ≤ Wg :=
+          Nat.le_of_lt (lt_of_add_maxL (Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hWg))
         have hWg_in : ∀ r, mid r ≠ Zg := fun r => (hZg_mid r).symm
         have hren_g := renameFreeStrSO_pv1FuncEval Zg Wg g mid Zg nBase (sBase + m) (Or.inr hZg_g)
-        have hfin_mid : (fun r => if mid r = Zg then Wg else mid r) = mid :=
-          funext fun r => by simp only [hWg_in r, ↓reduceIte]
-        rw [hfin_mid] at hren_g; simp only [↓reduceIte] at hren_g; rw [hren_g]
+        rw [fun_ite_ne mid Zg Wg hWg_in] at hren_g; simp only [↓reduceIte] at hren_g; rw [hren_g]
         let vj := nBase + 1
         let pMax := maxPolyFin fun r => lenPoly (hs r)
         let tMid := polyBoundNumTerm pMax tM
         have htM_mv : tM.maxVar = 0 := maxVar_sumInputLens inVars
-        have htMid_mv : tMid.maxVar < vj := maxVar_polyBoundNumTerm_lt pMax (by omega)
-        have htComp_mv : tComp.maxVar < vj := maxVar_polyBoundNumTerm_lt _ (by omega)
+        have htM_vj : tM.maxVar < vj := htM_mv ▸ Nat.zero_lt_succ _
+        have htMid_mv : tMid.maxVar < vj := maxVar_polyBoundNumTerm_lt pMax htM_vj
+        have htComp_mv : tComp.maxVar < vj := maxVar_polyBoundNumTerm_lt _ htM_vj
         have htGMid_mv : (polyBoundNumTerm (lenPoly g) tMid).maxVar < vj :=
           maxVar_polyBoundNumTerm_lt _ htMid_mv
         have hMid_bnd : ∀ j : Fin m,
             V1SOProof (Γ ++ Γacc) [.s0 (hasBitLenLeForm (mid j) tMid vj)] := fun j => by
           have hb_j := v1_pv1FuncEval_bitLenBound (hs j) inVars (mid j) nBase (sBase + m) vj tM
             (Γ := (List.finRange k).map fun r => .s0 (hasBitLenLeForm (inVars r) tM vj)) (Δ := [])
-            hp (by rw [htM_mv]; omega)
-            (fun r => (hIn r).elim (fun h => Or.inl (by omega)) (fun h => by
-              have hr := le_finMaxNat (fun r => pv1StrSpan (hs r)) j
-              dsimp only [pv1StrSpan] at h; exact Or.inr (by omega)))
-            (Or.inr (by
-              have hsp := hMid_sp j (by omega)
-              have hr := le_finMaxNat (fun r => pv1StrSpan (hs r)) j
-              dsimp only [span, pv1StrSpan] at hsp; omega))
-            (fun Z hZ1 hZ2 => hasStrVarTerm_sumInputLens_eq_false inVars fun r => by
-              have hr := le_finMaxNat (fun u => pv1StrSpan (hs u)) j
-              rcases hIn r with h1 | h2 <;> dsimp only [pv1StrSpan] at * <;> omega)
+            hp htM_vj
+            (fun r => (disj_shift_maxR (hIn r)).elim Or.inl (fun h => Or.inr
+              (Nat.le_trans (Nat.add_le_add_left (le_finMaxNat (fun u => pv1StrSpan (hs u)) j) (sBase + m)) h)))
+            (Or.inr (Nat.le_of_lt (Nat.lt_of_le_of_lt
+              (Nat.add_le_add_left (le_finMaxNat (fun r => pv1StrSpan (hs r)) j) (sBase + m))
+              (lt_of_add_maxR (hMid_sp j (hmid_lt j))))))
+            (fun Z hZ1 hZ2 => hasStrVarTerm_sumInputLens_eq_false inVars fun r =>
+              ne_of_disj_between (hIn r) (Nat.le_trans (Nat.le_add_right _ _) hZ1)
+                (Nat.lt_of_lt_of_le hZ2 (Nat.le_trans
+                  (Nat.add_le_add_left (le_finMaxNat (fun u => pv1StrSpan (hs u)) j) (sBase + m))
+                  comp_add_maxR_le)))
             (fun r => List.mem_map.mpr ⟨r, List.mem_finRange r, rfl⟩)
           have hin_ok : ∀ r : Fin k, V1SOProof [] [.s0 (hasBitLenLeForm (inVars r) tM vj)] := fun r =>
             v1_s0_1 (Γ := []) (d := hasBitLenLeForm (inVars r) tM vj) fun ρ σ _ => by
-              rw [sat_hasBitLenLeForm (by rw [htM_mv]; omega), decide_eq_true_eq]
+              rw [sat_hasBitLenLeForm htM_vj, decide_eq_true_eq]
               exact Nat.le_trans (bitLen_le_maxBitLen (fun i => binWordToNat (σ (inVars i))) r)
                 (maxBitLen_le_sumInputLens inVars ρ σ)
-          have hcut_in : ∀ (L : List (Fin k)) {Γc Δc : List SOForm},
-              (∀ r ∈ L, V1SOProof Γc [.s0 (hasBitLenLeForm (inVars r) tM vj)]) →
-              V1SOProof (L.map (fun r => SOForm.s0 (hasBitLenLeForm (inVars r) tM vj)) ++ Γc) Δc →
-              V1SOProof Γc Δc := by
-            intro L; induction L with
-            | nil => exact fun _ p => p
-            | cons r rs ihr =>
-                intro Γc Δc hok p
-                refine ihr (fun u hu => hok u (List.mem_cons_of_mem _ hu)) ?_
-                exact v1_cut1L (.s0 (hasBitLenLeForm (inVars r) tM vj))
-                  (.weaken (fun _ m => List.mem_append_right _ m) (fun _ m => m) (hok r List.mem_cons_self))
-                  (.weaken (fun _ mg => by
-                      rcases List.mem_cons.mp mg with rfl | m1
-                      · exact List.Mem.head _
-                      · rcases List.mem_append.mp m1 with mL | mR
-                        · exact List.Mem.tail _ (List.mem_append_left _ mL)
-                        · exact List.Mem.tail _ (List.mem_append_right _ mR)) (fun _ m => m) p)
           have hb_j' : V1SOProof [pv1FuncEval (hs j) inVars (mid j) nBase (sBase + m)]
               [.s0 (hasBitLenLeForm (mid j) tMid vj)] :=
             v1_cut1L (.s0 (hasBitLenLeForm (mid j) (polyBoundNumTerm (lenPoly (hs j)) tM) vj))
-              (hcut_in (List.finRange k) (fun r _ => .weaken (fun _ m => False.elim (List.not_mem_nil m))
-                  (fun _ m => m) (hin_ok r))
-                (.weaken (fun _ mg => by
-                    rcases List.mem_cons.mp mg with rfl | m1
-                    · exact List.mem_append_right _ List.mem_cons_self
-                    · exact List.mem_append_left _ m1) (fun _ m => m) hb_j))
-              (hasBitLenLeForm_mono (maxVar_polyBoundNumTerm_lt _ (by rw [htM_mv]; omega)) htMid_mv fun ρ σ => by
+              (v1_cut_map (fun r => .s0 (hasBitLenLeForm (inVars r) tM vj)) (List.finRange k)
+                (fun r _ => .weaken (fun _ m => False.elim (List.not_mem_nil m)) (fun _ m => m) (hin_ok r))
+                (.weaken (fun _ mg => (List.mem_cons.mp mg).elim (· ▸ List.mem_append_right _ List.mem_cons_self)
+                    (List.mem_append_left _)) (fun _ m => m) hb_j))
+              (hasBitLenLeForm_mono (maxVar_polyBoundNumTerm_lt _ htM_vj) htMid_mv fun ρ σ => by
                 rw [eval_polyBoundNumTerm, eval_polyBoundNumTerm]
                 exact le_maxPolyFin (fun r => lenPoly (hs r)) j _)
           exact .weaken (fun _ mg => (List.mem_cons.mp mg).elim
-              (fun e => e ▸ List.mem_append_right _ (hMid_ev j (by omega)))
+              (fun e => e ▸ List.mem_append_right _ (hMid_ev j (hmid_lt j)))
               fun m0 => False.elim (List.not_mem_nil m0)) (fun _ m => m) hb_j'
         have hg_bnd : V1SOProof
             (pv1FuncEval g mid Wg nBase (sBase + m) :: Γ ++ Γacc)
@@ -1777,28 +1871,11 @@ theorem v1_pv1FuncEval_exists_comp {m k : Nat} (g : PV1Func false m)
             (Γ := (List.finRange m).map fun j => .s0 (hasBitLenLeForm (mid j) tMid vj)) (Δ := [])
             hp htMid_mv hmid_g (Or.inr hWg_g)
             (fun Z hZ1 hZ2 => hasStrVarTerm_polyBound_eq_false pMax
-              (hasStrVarTerm_sumInputLens_eq_false inVars fun r => by
-                have hg := Nat.le_max_left (pv1StrSpan g) (finMaxNat fun j => pv1StrSpan (hs j))
-                rcases hIn r with h1 | h2 <;> dsimp only [pv1StrSpan] at * <;> omega))
+              (hasStrVarTerm_sumInputLens_eq_false inVars fun r =>
+                ne_of_disj_between (hIn r) (Nat.le_trans (Nat.le_add_right _ _) hZ1)
+                  (Nat.lt_of_lt_of_le hZ2 comp_add_maxL_le)))
             (fun j => List.mem_map.mpr ⟨j, List.mem_finRange j, rfl⟩)
-          have hcut_m : ∀ (L : List (Fin m)) {Γc Δc : List SOForm},
-              (∀ j ∈ L, V1SOProof Γc [.s0 (hasBitLenLeForm (mid j) tMid vj)]) →
-              V1SOProof (L.map (fun j => SOForm.s0 (hasBitLenLeForm (mid j) tMid vj)) ++ Γc) Δc →
-              V1SOProof Γc Δc := by
-            intro L; induction L with
-            | nil => exact fun _ p => p
-            | cons j js ihm =>
-                intro Γc Δc hok p
-                refine ihm (fun u hu => hok u (List.mem_cons_of_mem _ hu)) ?_
-                exact v1_cut1L (.s0 (hasBitLenLeForm (mid j) tMid vj))
-                  (.weaken (fun _ m => List.mem_append_right _ m) (fun _ m => m) (hok j List.mem_cons_self))
-                  (.weaken (fun _ mg => by
-                      rcases List.mem_cons.mp mg with rfl | m1
-                      · exact List.Mem.head _
-                      · rcases List.mem_append.mp m1 with mL | mR
-                        · exact List.Mem.tail _ (List.mem_append_left _ mL)
-                        · exact List.Mem.tail _ (List.mem_append_right _ mR)) (fun _ m => m) p)
-          have hb_g' := hcut_m (List.finRange m)
+          have hb_g' := v1_cut_map (fun j => .s0 (hasBitLenLeForm (mid j) tMid vj)) (List.finRange m)
             (fun j _ => .weaken (fun _ m => List.mem_cons_of_mem _ m) (fun _ m => m) (hMid_bnd j))
             (.weaken (fun _ mg => by
                 rcases List.mem_cons.mp mg with rfl | m1
@@ -1814,9 +1891,7 @@ theorem v1_pv1FuncEval_exists_comp {m k : Nat} (g : PV1Func false m)
         let Wout := max Wg (max flG (max (maxStrList Γctx) (maxStrList Δctx))) + 1
         have hflG_lt : flG < Wout := Nat.lt_trans hWg (Nat.lt_succ_of_le (Nat.le_max_left _ _))
         have hWout_sp : sBase + span < Wout := Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hflG_lt
-        have hWout_g : sBase + m + pv1StrSpan g ≤ Wout := by
-          have hg := Nat.le_max_left (pv1StrSpan g) (finMaxNat fun j => pv1StrSpan (hs j))
-          dsimp only [span, pv1StrSpan] at hWout_sp; omega
+        have hWout_g : sBase + m + pv1StrSpan g ≤ Wout := Nat.le_of_lt (lt_of_add_maxL hWout_sp)
         have hWout_in : ∀ i, Wout ≠ inVars i := fun i => Nat.ne_of_gt (Nat.lt_of_le_of_lt
           (Nat.le_trans (le_finMaxNat inVars i) (Nat.le_trans (Nat.le_max_left _ _)
             (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)))) hflG_lt)
@@ -1829,7 +1904,7 @@ theorem v1_pv1FuncEval_exists_comp {m k : Nat} (g : PV1Func false m)
             (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))))
           (Nat.lt_succ_of_le (Nat.le_trans (Nat.le_max_right _ _)
             (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)))) ?_ ?_
-        · exact .weaken (fun _ mg => (List.mem_cons.mp mg).elim (· ▸ List.Mem.tail _ (List.Mem.head _))
+        · exact .weaken (fun _ mg => (List.mem_cons.mp mg).elim (· ▸ List.Mem.tail _ List.mem_cons_self)
               fun m' => List.Mem.tail _ (List.Mem.tail _ m'))
             (fun _ md => (List.mem_cons.mp md).elim (· ▸ List.mem_cons_self)
               fun m0 => False.elim (List.not_mem_nil m0)) hg_bnd
@@ -1837,55 +1912,52 @@ theorem v1_pv1FuncEval_exists_comp {m k : Nat} (g : PV1Func false m)
             (v1_wL1 (v1_s0_1 (Γ := [binEqForm Wout Wg 1]) (d := binEqForm Wg Wout 1) fun ρ σ hall => by
               have h := hall _ List.mem_cons_self
               rw [sat_binEqForm, decide_eq_true_eq] at h ⊢; exact h.symm)
-              (List.Mem.tail _ (List.Mem.head _))) ?_
+              (List.Mem.tail _ List.mem_cons_self)) ?_
           have hcong := v1_pv1FuncEval_outCongr g mid Wg Wout nBase (sBase + m) 1
             (Γ := .s0 (.eq (.len Wout) tComp) :: .s0 (binEqForm Wout Wg 1) :: Γctx) (Δ := []) hp
             hmid_g (Or.inr hWg_g) (Or.inr hWout_g)
           refine v1_cut1L (pv1FuncEval g mid Wout nBase (sBase + m))
             (.weaken (fun _ mg => by
                 rcases List.mem_cons.mp mg with rfl | m1
-                · exact List.Mem.head _
+                · exact .head _
                 · rcases List.mem_cons.mp m1 with rfl | m2
-                  · exact List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))
-                  · exact List.Mem.tail _ m2)
+                  · exact mem_tail4 List.mem_cons_self
+                  · exact .tail _ m2)
               (fun _ m => m) hcong) ?_
           have hW_bs : hasBoundStrSO Wout (pv1FuncEval (.comp g hs) inVars outVar nBase sBase) = false :=
             hasBoundStrSO_pv1FuncEval (.comp g hs) inVars outVar nBase sBase Wout (Or.inr (Nat.le_of_lt hWout_sp))
-          refine .exStrR Wout hW_bs (.ax (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))) List.mem_cons_self) ?_
+          refine .exStrR Wout hW_bs (.ax (.tail _ (.tail _ List.mem_cons_self)) List.mem_cons_self) ?_
           dsimp only [pv1FuncEval]
           have hW_in0 : ∀ i, inVars i ≠ outVar := fun i => (ho_in i).symm
-          have hov_s : ∀ j, j < m → outVar ≠ sBase + j := fun j hj => by
-            dsimp only [span, pv1StrSpan] at ho; omega
-          have hov_bnd : sBase + m + max (pv1StrSpan g) (finMaxNat fun j => pv1StrSpan (hs j)) ≤ outVar := by
-            dsimp only [span, pv1StrSpan] at ho; omega
+          have hov_s : ∀ j, j < m → outVar ≠ sBase + j := fun j hj =>
+            Nat.ne_of_gt (Nat.lt_of_lt_of_le (Nat.add_lt_add_left (lt_comp_span hj) sBase) ho)
+          have hov_bnd : sBase + m + max (pv1StrSpan g) (finMaxNat fun j => pv1StrSpan (hs j)) ≤ outVar :=
+            Nat.add_assoc sBase m _ ▸ ho
           rw [renameFreeStrSO_bindCompArgs_ov g hs inVars outVar Wout nBase sBase m 0
             (fun j => sBase + j.val) (Nat.le_refl m) hov_bnd hW_in0 (fun j => (hov_s j.val j.isLt).symm)]
           exact v1_wrap_bindCompArgs g hs inVars mid Wout nBase sBase hIn hWout_sp hWout_in
-            (fun j => hMid_sp j (by omega))
-            (fun j => List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _
-              (List.Mem.tail _ (List.Mem.tail _ (List.mem_append_right _ (hMid_eq j (by omega)))))))))
-            (fun j => List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _
-              (List.Mem.tail _ (List.Mem.tail _ (List.mem_append_right _ (hMid_ev j (by omega)))))))))
-            (List.Mem.head _) m 0 (fun j => sBase + j.val) (Nat.add_zero m)
+            (fun j => hMid_sp j (hmid_lt j))
+            (fun j => mem_tail6 (List.mem_append_right _ (hMid_eq j (hmid_lt j))))
+            (fun j => mem_tail6 (List.mem_append_right _ (hMid_ev j (hmid_lt j))))
+            List.mem_cons_self m 0 (fun j => sBase + j.val) (Nat.add_zero m)
             (fun _ h => absurd h (Nat.not_lt_zero _)) (fun _ _ => rfl)
     | succ rem ih =>
         intro idx mid Γacc hsum hMid_sp hMid_in hMid_eq hMid_ev
-        have hlt : idx < m := by omega
+        have hlt : idx < m := lt_of_add_succ_eq hsum
+        have hsum' := succ_eq_of_add_succ hsum
         let fl := max (sBase + span) (max outVar (max (finMaxNat inVars)
           (max (maxStrList Γ) (max (maxStrList Δ) (maxStrList Γacc)))))
         let Ztmp := fl + 1
-        have hZ_hs : sBase + m + pv1StrSpan (hs ⟨idx, hlt⟩) ≤ Ztmp := by
-          have hr := Nat.le_trans (le_finMaxNat (fun j => pv1StrSpan (hs j)) ⟨idx, hlt⟩)
-            (Nat.le_max_right (pv1StrSpan g) _)
-          dsimp only [Ztmp, fl, span, pv1StrSpan]; omega
+        have hZ_hs : sBase + m + pv1StrSpan (hs ⟨idx, hlt⟩) ≤ Ztmp :=
+          Nat.le_of_lt (Nat.lt_of_le_of_lt
+            (Nat.add_le_add_left (le_finMaxNat (fun j => pv1StrSpan (hs j)) ⟨idx, hlt⟩) (sBase + m))
+            (lt_of_add_maxR (Nat.lt_of_le_of_lt (Nat.le_max_left _ _) (Nat.lt_succ_self fl))))
         have hZ_in : ∀ r, Ztmp ≠ inVars r := fun r => Nat.ne_of_gt (Nat.lt_succ_of_le
           (Nat.le_trans (le_finMaxNat inVars r) (Nat.le_trans (Nat.le_max_left _ _)
             (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)))))
         have hIn_i : ∀ r, inVars r < sBase + m ∨ sBase + m + pv1StrSpan (hs ⟨idx, hlt⟩) ≤ inVars r :=
-          fun r => (hIn r).elim (fun h => Or.inl (by omega)) (fun h => by
-            have hr := Nat.le_trans (le_finMaxNat (fun j => pv1StrSpan (hs j)) ⟨idx, hlt⟩)
-              (Nat.le_max_right (pv1StrSpan g) _)
-            dsimp only [pv1StrSpan] at h; exact Or.inr (by omega))
+          fun r => (disj_shift_maxR (hIn r)).elim Or.inl (fun h => Or.inr
+            (Nat.le_trans (Nat.add_le_add_left (le_finMaxNat (fun j => pv1StrSpan (hs j)) ⟨idx, hlt⟩) (sBase + m)) h))
         have hEx := ihs ⟨idx, hlt⟩ Ztmp (Γi := Γ ++ Γacc)
           (Δi := .exStr outVar tComp (pv1FuncEval (.comp g hs) inVars outVar nBase sBase) :: Δ)
           hIn_i hZ_hs hZ_in
@@ -1895,46 +1967,44 @@ theorem v1_pv1FuncEval_exists_comp {m k : Nat} (g : PV1Func false m)
         have hW_in : ∀ r, inVars r ≠ Ztmp := fun r => (hZ_in r).symm
         have hren := renameFreeStrSO_pv1FuncEval Ztmp Widx (hs ⟨idx, hlt⟩) inVars Ztmp nBase (sBase + m)
           (Or.inr hZ_hs)
-        have hfin : (fun r => if inVars r = Ztmp then Widx else inVars r) = inVars :=
-          funext fun r => by simp only [hW_in r, ↓reduceIte]
-        rw [hfin] at hren; simp only [↓reduceIte] at hren; rw [hren]
+        rw [fun_ite_ne inVars Ztmp Widx hW_in] at hren; simp only [↓reduceIte] at hren; rw [hren]
         let mid' : Fin m → Nat := fun j => if j.val = idx then Widx else mid j
         have hnext := ih (idx + 1) mid'
           (.s0 (.eq (.len Widx) (polyBoundNumTerm (lenPoly (hs ⟨idx, hlt⟩)) tM)) ::
-            pv1FuncEval (hs ⟨idx, hlt⟩) inVars Widx nBase (sBase + m) :: Γacc) (by omega)
+            pv1FuncEval (hs ⟨idx, hlt⟩) inVars Widx nBase (sBase + m) :: Γacc) hsum'
           (fun j hj => by
             dsimp only [mid']
             rcases Nat.lt_or_eq_of_le (Nat.le_of_lt_succ hj) with hj' | heq
-            · simp only [show j.val ≠ idx by omega, ↓reduceIte]; exact hMid_sp j hj'
+            · simp only [Nat.ne_of_lt hj', ↓reduceIte]; exact hMid_sp j hj'
             · simp only [heq, ↓reduceIte]; exact Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hWidx)
           (fun j hj => by
             dsimp only [mid']
             rcases Nat.lt_or_eq_of_le (Nat.le_of_lt_succ hj) with hj' | heq
-            · simp only [show j.val ≠ idx by omega, ↓reduceIte]; exact hMid_in j hj'
+            · simp only [Nat.ne_of_lt hj', ↓reduceIte]; exact hMid_in j hj'
             · simp only [heq, ↓reduceIte]
               exact Nat.lt_of_le_of_lt (Nat.le_trans (Nat.le_max_left _ _)
                 (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))) hWidx)
           (fun j hj => by
             dsimp only [mid']
             rcases Nat.lt_or_eq_of_le (Nat.le_of_lt_succ hj) with hj' | heq
-            · simp only [show j.val ≠ idx by omega, ↓reduceIte]
+            · simp only [Nat.ne_of_lt hj', ↓reduceIte]
               exact List.Mem.tail _ (List.Mem.tail _ (hMid_eq j hj'))
             · have e : j = ⟨idx, hlt⟩ := Fin.ext heq
               subst e; simp only [↓reduceIte]; exact List.Mem.head _)
           (fun j hj => by
             dsimp only [mid']
             rcases Nat.lt_or_eq_of_le (Nat.le_of_lt_succ hj) with hj' | heq
-            · simp only [show j.val ≠ idx by omega, ↓reduceIte]
+            · simp only [Nat.ne_of_lt hj', ↓reduceIte]
               exact List.Mem.tail _ (List.Mem.tail _ (hMid_ev j hj'))
             · have e : j = ⟨idx, hlt⟩ := Fin.ext heq
-              subst e; simp only [↓reduceIte]; exact List.Mem.tail _ (List.Mem.head _))
+              subst e; simp only [↓reduceIte]; exact List.Mem.tail _ List.mem_cons_self)
         exact .weaken (fun _ mg => by
             rcases List.mem_append.mp mg with mΓ | mAcc
             · exact List.Mem.tail _ (List.Mem.tail _ (List.mem_append_left Γacc mΓ))
             · rcases List.mem_cons.mp mAcc with rfl | m1
               · exact List.Mem.head _
               · rcases List.mem_cons.mp m1 with rfl | m2
-                · exact List.Mem.tail _ (List.Mem.head _)
+                · exact List.Mem.tail _ List.mem_cons_self
                 · exact List.Mem.tail _ (List.Mem.tail _ (List.mem_append_right Γ m2)))
           (fun _ m => m) hnext
   have hfin := hrec m 0 (fun _ => 0) [] (Nat.add_zero m)
@@ -1959,7 +2029,7 @@ theorem hasSOBinder_of_gt {z : Nat} : ∀ {φ : SOForm},
         hasSOBinder_of_gt (Nat.lt_of_le_of_lt (Nat.le_max_right _ _) h)]; rfl
   | .bAll w _ _, h | .bEx w _ _, h => by
       dsimp only [maxNumVarSO] at h; dsimp only [hasSOBinder]
-      rw [decide_eq_false (by omega),
+      rw [decide_eq_false (Nat.ne_of_lt (Nat.lt_of_le_of_lt (Nat.le_max_left _ _) h)),
         hasSOBinder_of_gt (Nat.lt_of_le_of_lt (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)) h)]; rfl
   | .exStr _ _ _, h | .allStr _ _ _, h => by
       dsimp only [maxNumVarSO] at h; dsimp only [hasSOBinder]
@@ -2064,15 +2134,7 @@ private theorem hasStrVar_freshen (Y : Nat) :
 private theorem hasStrVarS0_substNumRaw_of_false {Y x : Nat} {s : NumTerm}
     (hs : s.hasStrVar Y = false) :
     ∀ (φ : SigmaB0Form), φ.hasStrVar Y = false → (φ.substNumRaw x s).hasStrVar Y = false
-  | .eq _ _ => fun h => by
-      dsimp only [SigmaB0Form.hasStrVar, SigmaB0Form.substNumRaw] at h ⊢
-      rcases Bool.or_eq_false_iff.mp h with ⟨h1, h2⟩
-      rw [hasStrVarTerm_substNum_of_false hs h1, hasStrVarTerm_substNum_of_false hs h2]; rfl
-  | .le _ _ => fun h => by
-      dsimp only [SigmaB0Form.hasStrVar, SigmaB0Form.substNumRaw] at h ⊢
-      rcases Bool.or_eq_false_iff.mp h with ⟨h1, h2⟩
-      rw [hasStrVarTerm_substNum_of_false hs h1, hasStrVarTerm_substNum_of_false hs h2]; rfl
-  | .lt _ _ => fun h => by
+  | .eq _ _ | .le _ _ | .lt _ _ => fun h => by
       dsimp only [SigmaB0Form.hasStrVar, SigmaB0Form.substNumRaw] at h ⊢
       rcases Bool.or_eq_false_iff.mp h with ⟨h1, h2⟩
       rw [hasStrVarTerm_substNum_of_false hs h1, hasStrVarTerm_substNum_of_false hs h2]; rfl
@@ -2082,22 +2144,11 @@ private theorem hasStrVarS0_substNumRaw_of_false {Y x : Nat} {s : NumTerm}
       rw [hasStrVarTerm_substNum_of_false hs h1, h2]; rfl
   | .const _ => fun _ => rfl
   | .neg φ => fun h => hasStrVarS0_substNumRaw_of_false hs φ h
-  | .and φ ψ => fun h => by
+  | .and φ ψ | .or φ ψ => fun h => by
       dsimp only [SigmaB0Form.hasStrVar, SigmaB0Form.substNumRaw] at h ⊢
       rcases Bool.or_eq_false_iff.mp h with ⟨h1, h2⟩
       rw [hasStrVarS0_substNumRaw_of_false hs φ h1, hasStrVarS0_substNumRaw_of_false hs ψ h2]; rfl
-  | .or φ ψ => fun h => by
-      dsimp only [SigmaB0Form.hasStrVar, SigmaB0Form.substNumRaw] at h ⊢
-      rcases Bool.or_eq_false_iff.mp h with ⟨h1, h2⟩
-      rw [hasStrVarS0_substNumRaw_of_false hs φ h1, hasStrVarS0_substNumRaw_of_false hs ψ h2]; rfl
-  | .bAll w _ φ => fun h => by
-      dsimp only [SigmaB0Form.hasStrVar, SigmaB0Form.substNumRaw] at h ⊢
-      rcases Bool.or_eq_false_iff.mp h with ⟨h1, h2⟩
-      rw [hasStrVarTerm_substNum_of_false hs h1]
-      rcases Decidable.em (w = x) with hw | hw
-      · simp only [hw, ↓reduceIte, h2]; rfl
-      · simp only [hw, ↓reduceIte, hasStrVarS0_substNumRaw_of_false hs φ h2]; rfl
-  | .bEx w _ φ => fun h => by
+  | .bAll w _ φ | .bEx w _ φ => fun h => by
       dsimp only [SigmaB0Form.hasStrVar, SigmaB0Form.substNumRaw] at h ⊢
       rcases Bool.or_eq_false_iff.mp h with ⟨h1, h2⟩
       rw [hasStrVarTerm_substNum_of_false hs h1]
@@ -2126,15 +2177,7 @@ private theorem hasStrVarTerm_renameStrTerm_ne {Y A B : Nat} (hYA : Y ≠ A) (hY
 
 private theorem hasStrVar_renameStrS0_ne {Y A B : Nat} (hYA : Y ≠ A) (hYB : Y ≠ B) :
     ∀ (φ : SigmaB0Form), φ.hasStrVar Y = false → (renameStrS0 A B φ).hasStrVar Y = false
-  | .eq _ _ => fun h => by
-      dsimp only [SigmaB0Form.hasStrVar, renameStrS0] at h ⊢
-      rcases Bool.or_eq_false_iff.mp h with ⟨h1, h2⟩
-      rw [hasStrVarTerm_renameStrTerm_ne hYA hYB h1, hasStrVarTerm_renameStrTerm_ne hYA hYB h2]; rfl
-  | .le _ _ => fun h => by
-      dsimp only [SigmaB0Form.hasStrVar, renameStrS0] at h ⊢
-      rcases Bool.or_eq_false_iff.mp h with ⟨h1, h2⟩
-      rw [hasStrVarTerm_renameStrTerm_ne hYA hYB h1, hasStrVarTerm_renameStrTerm_ne hYA hYB h2]; rfl
-  | .lt _ _ => fun h => by
+  | .eq _ _ | .le _ _ | .lt _ _ => fun h => by
       dsimp only [SigmaB0Form.hasStrVar, renameStrS0] at h ⊢
       rcases Bool.or_eq_false_iff.mp h with ⟨h1, h2⟩
       rw [hasStrVarTerm_renameStrTerm_ne hYA hYB h1, hasStrVarTerm_renameStrTerm_ne hYA hYB h2]; rfl
@@ -2147,19 +2190,11 @@ private theorem hasStrVar_renameStrS0_ne {Y A B : Nat} (hYA : Y ≠ A) (hYB : Y 
       · simp only [hXA, ↓reduceIte, h2]; rfl
   | .const _ => fun _ => rfl
   | .neg φ => fun h => hasStrVar_renameStrS0_ne hYA hYB φ h
-  | .and φ ψ => fun h => by
+  | .and φ ψ | .or φ ψ => fun h => by
       dsimp only [SigmaB0Form.hasStrVar, renameStrS0] at h ⊢
       rcases Bool.or_eq_false_iff.mp h with ⟨h1, h2⟩
       rw [hasStrVar_renameStrS0_ne hYA hYB φ h1, hasStrVar_renameStrS0_ne hYA hYB ψ h2]; rfl
-  | .or φ ψ => fun h => by
-      dsimp only [SigmaB0Form.hasStrVar, renameStrS0] at h ⊢
-      rcases Bool.or_eq_false_iff.mp h with ⟨h1, h2⟩
-      rw [hasStrVar_renameStrS0_ne hYA hYB φ h1, hasStrVar_renameStrS0_ne hYA hYB ψ h2]; rfl
-  | .bAll _ _ φ => fun h => by
-      dsimp only [SigmaB0Form.hasStrVar, renameStrS0] at h ⊢
-      rcases Bool.or_eq_false_iff.mp h with ⟨h1, h2⟩
-      rw [hasStrVarTerm_renameStrTerm_ne hYA hYB h1, hasStrVar_renameStrS0_ne hYA hYB φ h2]; rfl
-  | .bEx _ _ φ => fun h => by
+  | .bAll _ _ φ | .bEx _ _ φ => fun h => by
       dsimp only [SigmaB0Form.hasStrVar, renameStrS0] at h ⊢
       rcases Bool.or_eq_false_iff.mp h with ⟨h1, h2⟩
       rw [hasStrVarTerm_renameStrTerm_ne hYA hYB h1, hasStrVar_renameStrS0_ne hYA hYB φ h2]; rfl
@@ -2170,37 +2205,18 @@ private theorem hasFreeStrSO_substNumSO (Y x : Nat) (s : NumTerm)
   | .s0 θ => fun h => by
       dsimp only [substNumSO, hasFreeStrSO] at h ⊢
       exact hasStrVar_substNum_of_false (hs := hs) h
-  | .and φ ψ => fun h => by
+  | .and φ ψ | .or φ ψ => fun h => by
       dsimp only [substNumSO, hasFreeStrSO] at h ⊢
       rcases Bool.or_eq_false_iff.mp h with ⟨h1, h2⟩
       rw [hasFreeStrSO_substNumSO Y x s hs φ h1, hasFreeStrSO_substNumSO Y x s hs ψ h2]; rfl
-  | .or φ ψ => fun h => by
-      dsimp only [substNumSO, hasFreeStrSO] at h ⊢
-      rcases Bool.or_eq_false_iff.mp h with ⟨h1, h2⟩
-      rw [hasFreeStrSO_substNumSO Y x s hs φ h1, hasFreeStrSO_substNumSO Y x s hs ψ h2]; rfl
-  | .bAll w _ φ => fun h => by
+  | .bAll w _ φ | .bEx w _ φ => fun h => by
       dsimp only [substNumSO, hasFreeStrSO] at h ⊢
       rcases Bool.or_eq_false_iff.mp h with ⟨hb, hφ⟩
       rw [hasStrVarTerm_substNum_of_false hs hb]
       rcases Decidable.em (w = x) with hw | hw
       · simp only [hw, ↓reduceIte, hφ]; rfl
       · simp only [hw, ↓reduceIte, hasFreeStrSO_substNumSO Y x s hs φ hφ]; rfl
-  | .bEx w _ φ => fun h => by
-      dsimp only [substNumSO, hasFreeStrSO] at h ⊢
-      rcases Bool.or_eq_false_iff.mp h with ⟨hb, hφ⟩
-      rw [hasStrVarTerm_substNum_of_false hs hb]
-      rcases Decidable.em (w = x) with hw | hw
-      · simp only [hw, ↓reduceIte, hφ]; rfl
-      · simp only [hw, ↓reduceIte, hasFreeStrSO_substNumSO Y x s hs φ hφ]; rfl
-  | .exStr X _ φ => fun h => by
-      dsimp only [substNumSO, hasFreeStrSO] at h ⊢
-      rcases Bool.or_eq_false_iff.mp h with ⟨ht, hφ⟩
-      rw [hasStrVarTerm_substNum_of_false hs ht]
-      rcases Decidable.em (X = Y) with hX | hX
-      · simp only [hX, ↓reduceIte]; rfl
-      · simp only [hX, ↓reduceIte] at hφ ⊢
-        rw [hasFreeStrSO_substNumSO Y x s hs φ hφ]; rfl
-  | .allStr X _ φ => fun h => by
+  | .exStr X _ φ | .allStr X _ φ => fun h => by
       dsimp only [substNumSO, hasFreeStrSO] at h ⊢
       rcases Bool.or_eq_false_iff.mp h with ⟨ht, hφ⟩
       rw [hasStrVarTerm_substNum_of_false hs ht]
@@ -2214,33 +2230,15 @@ private theorem hasFreeStrSO_renameFreeStrSO_ne {Y A B : Nat} (hYA : Y ≠ A) (h
   | .s0 θ => fun h => by
       dsimp only [renameFreeStrSO, hasFreeStrSO] at h ⊢
       exact hasStrVar_renameStrS0_ne hYA hYB _ h
-  | .and φ ψ => fun h => by
+  | .and φ ψ | .or φ ψ => fun h => by
       dsimp only [renameFreeStrSO, hasFreeStrSO] at h ⊢
       rcases Bool.or_eq_false_iff.mp h with ⟨h1, h2⟩
       rw [hasFreeStrSO_renameFreeStrSO_ne hYA hYB φ h1, hasFreeStrSO_renameFreeStrSO_ne hYA hYB ψ h2]; rfl
-  | .or φ ψ => fun h => by
-      dsimp only [renameFreeStrSO, hasFreeStrSO] at h ⊢
-      rcases Bool.or_eq_false_iff.mp h with ⟨h1, h2⟩
-      rw [hasFreeStrSO_renameFreeStrSO_ne hYA hYB φ h1, hasFreeStrSO_renameFreeStrSO_ne hYA hYB ψ h2]; rfl
-  | .bAll _ _ φ => fun h => by
+  | .bAll _ _ φ | .bEx _ _ φ => fun h => by
       dsimp only [renameFreeStrSO, hasFreeStrSO] at h ⊢
       rcases Bool.or_eq_false_iff.mp h with ⟨hb, hφ⟩
       rw [hasStrVarTerm_renameStrTerm_ne hYA hYB hb, hasFreeStrSO_renameFreeStrSO_ne hYA hYB φ hφ]; rfl
-  | .bEx _ _ φ => fun h => by
-      dsimp only [renameFreeStrSO, hasFreeStrSO] at h ⊢
-      rcases Bool.or_eq_false_iff.mp h with ⟨hb, hφ⟩
-      rw [hasStrVarTerm_renameStrTerm_ne hYA hYB hb, hasFreeStrSO_renameFreeStrSO_ne hYA hYB φ hφ]; rfl
-  | .exStr X _ φ => fun h => by
-      dsimp only [renameFreeStrSO, hasFreeStrSO] at h ⊢
-      rcases Bool.or_eq_false_iff.mp h with ⟨ht, hφ⟩
-      rw [hasStrVarTerm_renameStrTerm_ne hYA hYB ht]
-      rcases Decidable.em (X = Y) with hXY | hXY
-      · simp only [hXY, ↓reduceIte]; rfl
-      · simp only [hXY, ↓reduceIte] at hφ ⊢
-        rcases Decidable.em (X = A) with hXA | hXA
-        · simp only [hXA, ↓reduceIte, hφ]; rfl
-        · simp only [hXA, ↓reduceIte, hasFreeStrSO_renameFreeStrSO_ne hYA hYB φ hφ]; rfl
-  | .allStr X _ φ => fun h => by
+  | .exStr X _ φ | .allStr X _ φ => fun h => by
       dsimp only [renameFreeStrSO, hasFreeStrSO] at h ⊢
       rcases Bool.or_eq_false_iff.mp h with ⟨ht, hφ⟩
       rw [hasStrVarTerm_renameStrTerm_ne hYA hYB ht]
@@ -2293,6 +2291,10 @@ theorem hasNumVarTerm_of_maxVar_lt {x : Nat} :
       dsimp only [NumTerm.maxVar] at h; dsimp only [hasNumVarTerm]
       rw [hasNumVarTerm_of_maxVar_lt (Nat.lt_of_le_of_lt (Nat.le_max_left _ _) h),
         hasNumVarTerm_of_maxVar_lt (Nat.lt_of_le_of_lt (Nat.le_max_right _ _) h)]; rfl
+
+private theorem hasNumVarTerm_of_zero {t : NumTerm} (ht : t.maxVar = 0) {x : Nat} (hx : 0 < x) :
+    hasNumVarTerm x t = false :=
+  hasNumVarTerm_of_maxVar_lt (ht ▸ hx)
 
 private theorem eval_substNum_unused_term {x : Nat} {v : Nat} {ρ : Nat → Nat} {σ : Nat → List Bool}
     {t : NumTerm} (ht : t.maxVar < x) : t.eval (updateEnv ρ x v) σ = t.eval ρ σ :=
@@ -2358,35 +2360,37 @@ private theorem hasFreeStrSO_lrnTailNoT {k : Nat} (base : PV1Func false k)
     (iv : Fin (k + 1) → Nat) (nB sB : Nat)
     (hIn : ∀ i, iv i < sB ∨ sB + pv1StrSpan (.lrn base step0 step1 bound) ≤ iv i) :
     hasFreeStrSO sB (lrnTailNoT base step0 step1 bound iv nB sB) = false := by
-  have hne : ∀ i, iv i ≠ sB := fun i =>
-    (hIn i).elim (fun h => Nat.ne_of_lt h) (fun h => by dsimp only [pv1StrSpan] at h; omega)
+  have hsp8 : 8 ≤ pv1StrSpan (.lrn base step0 step1 bound) := lrn_span_ge8 base step0 step1 bound
+  have hne : ∀ i, iv i ≠ sB := fun i => ne_of_disj_add (hIn i) (Nat.lt_of_lt_of_le (by decide : 0 < 8) hsp8)
   have htM := hasStrVarTerm_sumInputLens_eq_false iv hne
   have htW' : (polyBoundNumTerm (lenPoly (.lrn base step0 step1 bound))
       (sumInputLens iv)).hasStrVar sB = false :=
     hasStrVarTerm_polyBound_eq_false _ htM
-  have htW : (NumTerm.add (polyBoundNumTerm (lenPoly (.lrn base step0 step1 bound))
-      (sumInputLens iv)) .one).hasStrVar sB = false := by
-    dsimp only [NumTerm.hasStrVar]; rw [htW']; rfl
+  have hsb3 : sB + 3 ≠ sB := add_succ_ne sB 2
+  have hsb4 : sB + 4 ≠ sB := add_succ_ne sB 3
+  have hsb5 : sB + 5 ≠ sB := add_succ_ne sB 4
+  have hsb6 : sB + 6 ≠ sB := add_succ_ne sB 5
+  have hsb7 : sB + 7 ≠ sB := add_succ_ne sB 6
   have heb := hasFreeStrSO_pv1FuncEval bound (Fin.cases (sB + 3) fun j => iv j.succ) (sB + 6)
     (nB + 6) (sB + 8) sB (fun j => by cases j using Fin.cases with
-      | zero => simp only [Fin.cases_zero]; omega
-      | succ r => exact hne r.succ) (by omega)
+      | zero => simp only [Fin.cases_zero]; exact hsb3
+      | succ r => exact hne r.succ) hsb6
   have he0 := hasFreeStrSO_pv1FuncEval step0 (Fin.cases (sB + 3) (Fin.cases (sB + 4) fun j => iv j.succ))
     (sB + 7) (nB + 6) (sB + 8) sB (fun j => by cases j using Fin.cases with
-      | zero => simp only [Fin.cases_zero]; omega
+      | zero => simp only [Fin.cases_zero]; exact hsb3
       | succ r => cases r using Fin.cases with
-        | zero => simp only [Fin.cases_succ, Fin.cases_zero]; omega
-        | succ u => exact hne u.succ) (by omega)
+        | zero => simp only [Fin.cases_succ, Fin.cases_zero]; exact hsb4
+        | succ u => exact hne u.succ) hsb7
   have he1 := hasFreeStrSO_pv1FuncEval step1 (Fin.cases (sB + 3) (Fin.cases (sB + 4) fun j => iv j.succ))
     (sB + 7) (nB + 6) (sB + 8) sB (fun j => by cases j using Fin.cases with
-      | zero => simp only [Fin.cases_zero]; omega
+      | zero => simp only [Fin.cases_zero]; exact hsb3
       | succ r => cases r using Fin.cases with
-        | zero => simp only [Fin.cases_succ, Fin.cases_zero]; omega
-        | succ u => exact hne u.succ) (by omega)
+        | zero => simp only [Fin.cases_succ, Fin.cases_zero]; exact hsb4
+        | succ u => exact hne u.succ) hsb7
   have hm : (binMinForm (sB + 7) (sB + 6) (sB + 5) (nB + 4)).hasStrVar sB = false := by
-    have h1 := (hasStrVarS0_binForms_eq_false (Z := sB) (sB + 7) (sB + 6) (nB + 4) (by omega) (by omega)).2.1
-    have h2 := (hasStrVarS0_binForms_eq_false (Z := sB) (sB + 5) (sB + 7) (nB + 4) (by omega) (by omega)).1
-    have h3 := (hasStrVarS0_binForms_eq_false (Z := sB) (sB + 5) (sB + 6) (nB + 4) (by omega) (by omega)).1
+    have h1 := (hasStrVarS0_binForms_eq_false (Z := sB) (sB + 7) (sB + 6) (nB + 4) hsb7 hsb6).2.1
+    have h2 := (hasStrVarS0_binForms_eq_false (Z := sB) (sB + 5) (sB + 7) (nB + 4) hsb5 hsb7).1
+    have h3 := (hasStrVarS0_binForms_eq_false (Z := sB) (sB + 5) (sB + 6) (nB + 4) hsb5 hsb6).1
     dsimp only [binMinForm, SigmaB0Form.hasStrVar]; rw [h1, h2, h3]; rfl
   dsimp only [lrnTailNoT, hasFreeStrSO]
   rw [hasStrVarTerm_polyBound_eq_false _ (by dsimp only [NumTerm.hasStrVar]; rw [htM]; rfl),
@@ -2394,7 +2398,7 @@ private theorem hasFreeStrSO_lrnTailNoT {k : Nat} (base : PV1Func false k)
     hasStrVarTerm_polyBound_eq_false _ (by dsimp only [NumTerm.hasStrVar]; rw [htM, htW']; rfl),
     heb, he0, he1, hm]
   dsimp only [SigmaB0Form.hasStrVar, NumTerm.hasStrVar]
-  rw [decide_eq_false (hne 0), ite_eq_right fun e => by omega, ite_eq_right fun e => by omega]
+  rw [decide_eq_false (hne 0), ite_eq_right fun e => absurd e hsb6, ite_eq_right fun e => absurd e hsb7]
   rfl
 
 /-- Bound string variables of `lrnTailNoT` exclude fresh `Z`. -/
@@ -2403,12 +2407,17 @@ theorem hasBoundStrSO_lrnTailNoT {k : Nat} (base : PV1Func false k)
     (iv : Fin (k + 1) → Nat) (nB sB Z : Nat)
     (hZ : sB + pv1StrSpan (.lrn base step0 step1 bound) ≤ Z) :
     hasBoundStrSO Z (lrnTailNoT base step0 step1 bound iv nB sB) = false := by
-  dsimp only [pv1StrSpan] at hZ
-  have h1 : sB + 8 + pv1StrSpan bound ≤ Z := by omega
-  have h2 : sB + 8 + pv1StrSpan step0 ≤ Z := by omega
-  have h3 : sB + 8 + pv1StrSpan step1 ≤ Z := by omega
+  have hsp8 := lrn_span_ge8 base step0 step1 bound
+  have h1 := lrn_le_bound base step0 step1 bound hZ
+  have h2 := Nat.le_trans (Nat.add_le_add_left (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
+    (sB + 8)) (le_of_add_maxR hZ)
+  have h3 := Nat.le_trans (Nat.add_le_add_left (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
+    (sB + 8)) (le_of_add_maxR hZ)
   dsimp only [lrnTailNoT, hasBoundStrSO]
-  rw [decide_eq_false (by omega), decide_eq_false (by omega),
+  rw [decide_eq_false (Nat.ne_of_lt (Nat.lt_of_lt_of_le (Nat.add_lt_add_left
+        (Nat.lt_of_lt_of_le (by decide : 6 < 8) hsp8) sB) hZ)),
+    decide_eq_false (Nat.ne_of_lt (Nat.lt_of_lt_of_le (Nat.add_lt_add_left
+        (Nat.lt_of_lt_of_le (by decide : 7 < 8) hsp8) sB) hZ)),
     hasBoundStrSO_pv1FuncEval _ _ _ _ _ Z (Or.inr h1),
     hasBoundStrSO_pv1FuncEval _ _ _ _ _ Z (Or.inr h2),
     hasBoundStrSO_pv1FuncEval _ _ _ _ _ Z (Or.inr h3)]; rfl
@@ -2507,23 +2516,24 @@ theorem lrnInnerRaw_inst {k : Nat} (base : PV1Func false k) (step0 step1 : PV1Fu
   have hX0_sub1 : (NumTerm.len X0).substNum (nB + 1) (.var vs1) = .len X0 := rfl
   have hX0_ren : renameStrTerm sB Z (.len X0) = .len X0 := renameStrTerm_unused _ (by
     dsimp only [NumTerm.hasStrVar]; exact decide_eq_false hX0)
-  have htW_sub : tW.substNum nB (.var yL) = tW := substNumTerm_unused (by rw [htW_mv]; exact hp)
-  have htW_sub1 : tW.substNum (nB + 1) (.var vs1) = tW := substNumTerm_unused (by rw [htW_mv]; omega)
+  have htW_sub : tW.substNum nB (.var yL) = tW := substNumTerm_unused (htW_mv ▸ hp)
+  have htW_sub1 : tW.substNum (nB + 1) (.var vs1) = tW := substNumTerm_unused (htW_mv ▸ Nat.zero_lt_succ _)
   have htW_ren : renameStrTerm sB Z tW = tW := renameStrTerm_unused _ htW_s
   dsimp only [lrnInnerRaw]
-  rw [substNumSO_bEx_ne (by omega), renameFreeStrSO_bEx, substNumSO_bEx_ne (by omega)]
+  rw [substNumSO_bEx_ne (add_succ_ne nB 1), renameFreeStrSO_bEx,
+    substNumSO_bEx_ne (add_succ_ne (nB + 1) 0)]
   rw [hX0_sub, hX0_ren, hX0_sub1]
   rw [substNumSO_and, renameFreeStrSO_and, substNumSO_and]
   rw [substNumSO_s0, renameFreeStrSO_s0, substNumSO_s0]
-  rw [substNumSO_exStr, renameFreeStrSO_exStr_ne (by omega), substNumSO_exStr]
+  rw [substNumSO_exStr, renameFreeStrSO_exStr_ne (add_succ_ne sB 2), substNumSO_exStr]
   rw [hX0_sub, hX0_ren, hX0_sub1]
   rw [substNumSO_and, renameFreeStrSO_and, substNumSO_and]
   rw [substNumSO_s0, renameFreeStrSO_s0, substNumSO_s0]
-  rw [substNumSO_exStr, renameFreeStrSO_exStr_ne (by omega), substNumSO_exStr]
+  rw [substNumSO_exStr, renameFreeStrSO_exStr_ne (add_succ_ne sB 3), substNumSO_exStr]
   rw [htW_sub, htW_ren, htW_sub1]
   rw [substNumSO_and, renameFreeStrSO_and, substNumSO_and]
   rw [substNumSO_s0, renameFreeStrSO_s0, substNumSO_s0]
-  rw [substNumSO_exStr, renameFreeStrSO_exStr_ne (by omega), substNumSO_exStr]
+  rw [substNumSO_exStr, renameFreeStrSO_exStr_ne (add_succ_ne sB 4), substNumSO_exStr]
   rw [htW_sub, htW_ren, htW_sub1]
   rw [substNumSO_and, renameFreeStrSO_and, substNumSO_and]
   rw [substNumSO_s0, renameFreeStrSO_s0, substNumSO_s0]
@@ -2565,6 +2575,101 @@ theorem hasBoundStrSO_lrnTailInst3 {k : Nat} (base : PV1Func false k)
   hasBoundStrSO_renameFreeStrSO_ne hZP _
     (hasBoundStrSO_lrnTailInst2 base step0 step1 bound iv nB sB yL vs1 vd1 ZT ZC Z hZ hZT hZC)
 
+private theorem lrn_rowCopy_lookup_eq {W row xStep q : Nat} {Z Z' : List Bool}
+    (hpref : ∀ j < (xStep + 1) * W, OracleCircuit.lookup Z' j = OracleCircuit.lookup Z j)
+    (hrow : row + 1 ≤ xStep + 1) (hq : q < W) :
+    OracleCircuit.lookup Z (row * W + q) = OracleCircuit.lookup Z' (row * W + q) :=
+  (hpref (row * W + q) (Nat.lt_of_lt_of_le
+    (Nat.succ_mul row W ▸ Nat.add_lt_add_left hq (row * W))
+    (Nat.mul_le_mul_right W hrow))).symm
+
+private theorem tW_evalLen_updNum3 {tW : NumTerm} (htW : tW.maxVar = 0)
+    (ρ : Nat → Nat) {n0 n1 n2 : Nat} (h0 : 0 < n0) (h1 : 0 < n1) (h2 : 0 < n2)
+    {v0 v1 v2 : Nat} (f : Nat → Nat) :
+    tW.evalLen (updateEnv (updateEnv (updateEnv ρ n0 v0) n1 v1) n2 v2) f = tW.evalLen ρ f := by
+  rw [evalLen_updateNum_unused _ _ _ (hasNumVarTerm_of_zero htW h2),
+    evalLen_updateNum_unused _ _ _ (hasNumVarTerm_of_zero htW h1),
+    evalLen_updateNum_unused _ _ _ (hasNumVarTerm_of_zero htW h0)]
+
+private theorem tW_evalLen_updNum4 {tW : NumTerm} (htW : tW.maxVar = 0)
+    (ρ : Nat → Nat) {n0 n1 n2 n3 : Nat} (h0 : 0 < n0) (h1 : 0 < n1) (h2 : 0 < n2) (h3 : 0 < n3)
+    {v0 v1 v2 v3 : Nat} (f : Nat → Nat) :
+    tW.evalLen (updateEnv (updateEnv (updateEnv (updateEnv ρ n0 v0) n1 v1) n2 v2) n3 v3) f =
+      tW.evalLen ρ f := by
+  rw [evalLen_updateNum_unused _ _ _ (hasNumVarTerm_of_zero htW h3)]
+  exact tW_evalLen_updNum3 htW ρ h0 h1 h2 f
+
+private theorem lrn_rowCopy_sem_step {tW : NumTerm} {ρ : Nat → Nat} {σ : Nat → List Bool}
+    {nB yL vs1 vd1 xStep vj slot ZT ZT' row : Nat}
+    (σ_fn : List Bool → Nat → List Bool) (rowFn : (Nat → Nat) → Nat)
+    (htW_mv : tW.maxVar = 0) (hp : 0 < nB)
+    (hpref : satSigmaB0 ρ σ (.bAll vj (.mul (.add (.var xStep) .one) tW)
+      (.iff (.mem (.var vj) ZT') (.mem (.var vj) ZT))) = true)
+    (hrowFn : ∀ ρ', ρ' (nB + 1) = ρ vs1 → rowFn ρ' = row)
+    (hrow_le : row + 1 ≤ ρ xStep + 1)
+    (h_slot : σ_fn (σ ZT) slot = σ_fn (σ ZT') slot)
+    (h_tW : ∀ w, tW.evalLen ρ (fun X => (σ_fn w X).length) = tW.eval ρ σ)
+    (h1 : ∀ q < tW.evalLen (updateEnv (updateEnv (updateEnv ρ (nB + 2) (ρ vd1)) (nB + 1) (ρ vs1)) nB (ρ yL))
+        (fun X => (σ_fn (σ ZT) X).length),
+      OracleCircuit.lookup (σ_fn (σ ZT) slot) q = OracleCircuit.lookup (σ ZT)
+        (rowFn (updateEnv (updateEnv (updateEnv (updateEnv ρ (nB + 2) (ρ vd1))
+          (nB + 1) (ρ vs1)) nB (ρ yL)) (nB + 3) q) *
+          tW.evalLen (updateEnv (updateEnv (updateEnv (updateEnv ρ (nB + 2) (ρ vd1))
+            (nB + 1) (ρ vs1)) nB (ρ yL)) (nB + 3) q) (fun X => (σ_fn (σ ZT) X).length) + q)) :
+    ∀ q < tW.evalLen (updateEnv (updateEnv (updateEnv ρ (nB + 2) (ρ vd1)) (nB + 1) (ρ vs1)) nB (ρ yL))
+        (fun X => (σ_fn (σ ZT') X).length),
+      OracleCircuit.lookup (σ_fn (σ ZT') slot) q = OracleCircuit.lookup (σ ZT')
+        (rowFn (updateEnv (updateEnv (updateEnv (updateEnv ρ (nB + 2) (ρ vd1))
+          (nB + 1) (ρ vs1)) nB (ρ yL)) (nB + 3) q) *
+          tW.evalLen (updateEnv (updateEnv (updateEnv (updateEnv ρ (nB + 2) (ρ vd1))
+            (nB + 1) (ρ vs1)) nB (ρ yL)) (nB + 3) q) (fun X => (σ_fn (σ ZT') X).length) + q) := by
+  have hnb1_pos : 0 < nB + 1 := Nat.zero_lt_succ _
+  have hnb2_pos : 0 < nB + 2 := Nat.zero_lt_succ _
+  have hnb3_pos : 0 < nB + 3 := Nat.zero_lt_succ _
+  have hnb3_ne1 : nB + 1 ≠ nB + 3 := Nat.ne_of_lt (Nat.add_lt_add_left (by decide : 1 < 3) nB)
+  have hnb1_ne0 : nB + 1 ≠ nB := add_succ_ne nB 0
+  dsimp only [satSigmaB0] at hpref
+  simp only [List.all_eq_true, List.mem_range, satSigmaB0_iff, satSigmaB0, beq_iff_eq,
+    NumTerm.eval, NumTerm.evalLen, updateEnv_same] at hpref
+  intro q hq
+  rw [tW_evalLen_updNum3 htW_mv ρ hnb2_pos hnb1_pos hp, h_tW] at hq
+  have hbit := h1 q (by rw [tW_evalLen_updNum3 htW_mv ρ hnb2_pos hnb1_pos hp, h_tW]; exact hq)
+  have hp_w : (updateEnv (updateEnv (updateEnv (updateEnv ρ (nB + 2) (ρ vd1)) (nB + 1) (ρ vs1))
+      nB (ρ yL)) (nB + 3) q) (nB + 1) = ρ vs1 := by
+    rw [updateEnv_ne _ _ hnb3_ne1, updateEnv_ne _ _ hnb1_ne0, updateEnv_same]
+  rw [tW_evalLen_updNum4 htW_mv ρ hnb2_pos hnb1_pos hp hnb3_pos,
+    h_tW, hrowFn _ hp_w] at hbit ⊢
+  rw [← h_slot]
+  exact hbit.trans (lrn_rowCopy_lookup_eq hpref hrow_le hq)
+
+private theorem lrn_tailOps_noCapture {k : Nat} (base : PV1Func false k)
+    (step0 step1 : PV1Func false (k + 2)) (bound : PV1Func false (k + 1))
+    (iv : Fin (k + 1) → Nat) (nB sB yL vs1 vd1 ZT ZC ZP ZN : Nat)
+    (hmax : maxNumVarSO (lrnTailNoT base step0 step1 bound iv nB sB) < yL)
+    (hvs1 : yL < vs1)
+    (hvd1 : maxNumVarSO (lrnTailNoT base step0 step1 bound iv nB sB) < vd1)
+    (hZT : maxStrVarSO (lrnTailNoT base step0 step1 bound iv nB sB) < ZT)
+    (hZC : ZT < ZC) (hZP : ZT < ZP) (hZN : ZT < ZN) :
+    opsNoCapture [.inr (sB + 5, ZN), .inr (sB + 4, ZP), .inr (sB + 3, ZC),
+      .inl (nB + 2, .var vd1), .inl (nB + 1, .var vs1), .inr (sB, ZT), .inl (nB, .var yL)]
+      (lrnTailNoT base step0 step1 bound iv nB sB) :=
+  opsNoCapture_of_fresh _ _
+    (fun _ _ m => by
+      simp only [List.mem_cons, List.not_mem_nil, or_false, reduceCtorEq, Sum.inl.injEq,
+        Prod.mk.injEq, false_or] at m
+      rcases m with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+      · exact ⟨vd1, rfl, hvd1⟩
+      · exact ⟨vs1, rfl, Nat.lt_trans hmax hvs1⟩
+      · exact ⟨yL, rfl, hmax⟩)
+    (fun _ _ m => by
+      simp only [List.mem_cons, List.not_mem_nil, or_false, reduceCtorEq, Sum.inr.injEq,
+        Prod.mk.injEq, false_or] at m
+      rcases m with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+      · exact Nat.lt_trans hZT hZN
+      · exact Nat.lt_trans hZT hZP
+      · exact Nat.lt_trans hZT hZC
+      · exact hZT)
+
 /-- Transports `lrnTailNoT` across `V1Iff` renaming of table and row variables. -/
 theorem v1_lrn_innerStep_transport {k : Nat} (base : PV1Func false k)
     (step0 step1 : PV1Func false (k + 2)) (bound : PV1Func false (k + 1))
@@ -2589,67 +2694,93 @@ theorem v1_lrn_innerStep_transport {k : Nat} (base : PV1Func false k)
       (substNumSO nB (.var yL) (lrnInnerRaw base step0 step1 bound iv nB sB))) ∈ Γ) :
     V1SOProof Γ (substNumSO (nB + 1) (.var vs1) (renameFreeStrSO sB ZT'
       (substNumSO nB (.var yL) (lrnInnerRaw base step0 step1 bound iv nB sB))) :: Δ) := by
+  let _ := hvj_mv; let _ := hEqT'_Γ
   let X0 := iv 0
   let tM := sumInputLens iv
   let tW := NumTerm.add (polyBoundNumTerm (lenPoly (.lrn base step0 step1 bound)) tM) .one
   let tailRaw := lrnTailNoT base step0 step1 bound iv nB sB
-  have hsp8 : 8 ≤ pv1StrSpan (.lrn base step0 step1 bound) := by dsimp only [pv1StrSpan]; omega
+  have hsp8 : 8 ≤ pv1StrSpan (.lrn base step0 step1 bound) := lrn_span_ge8 base step0 step1 bound
   have hmax_tail : maxNumVarSO tailRaw < yL := by
     refine Nat.lt_of_le_of_lt ?_ hyL_st
     dsimp only [lrnInnerRaw, tailRaw, maxNumVarSO]
     (iterate 9 (apply Nat.le_trans _ (Nat.le_max_right _ _))); exact Nat.le_refl _
   have htW_mv : tW.maxVar = 0 := by
     dsimp only [tW, NumTerm.maxVar]; rw [maxVar_polyBoundNumTerm _ _ (maxVar_sumInputLens iv)]; rfl
-  have hX0_s : X0 ≠ sB := (hIn 0).elim (fun h => Nat.ne_of_lt h) (fun h => by dsimp only [pv1StrSpan] at h; omega)
+  have hX0_s : X0 ≠ sB := ne_of_disj_add (hIn 0) (Nat.lt_of_lt_of_le (by decide : 0 < 8) hsp8)
   have htW_s : ∀ r, r < 8 → tW.hasStrVar (sB + r) = false := fun r hr => by
     dsimp only [tW, NumTerm.hasStrVar]
     rw [hasStrVarTerm_polyBound_eq_false _ (hasStrVarTerm_sumInputLens_eq_false iv fun i =>
-      (hIn i).elim (fun h => by omega) (fun h => by dsimp only [pv1StrSpan] at h; omega))]; rfl
+      ne_of_disj_add (hIn i) (Nat.lt_of_lt_of_le hr hsp8))]; rfl
+  have htW_s0 : tW.hasStrVar sB = false := Nat.add_zero sB ▸ htW_s 0 (by decide)
+  have htW_s3 := htW_s 3 (by decide)
+  have htW_s4 := htW_s 4 (by decide)
+  have htW_s5 := htW_s 5 (by decide)
   let fl := max (max nB (max yL (max xStep (max vs1 vj))))
     (max (max ZT ZT') (max (sB + pv1StrSpan (.lrn base step0 step1 bound))
       (max (finMaxNat iv) (max (maxNumVarSO (substNumSO nB (.var yL) tailRaw))
         (max (maxStrVarSO tailRaw) (max (maxNumList Γ) (maxStrList Γ)))))))
-  have hfl_yL : yL ≤ fl :=
-    Nat.le_trans (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _))
-  have hfl_ZT : ZT ≤ fl :=
-    Nat.le_trans (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
-  have hfl_ZT' : ZT' ≤ fl :=
-    Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
-  have hfl_sp : sB + pv1StrSpan (.lrn base step0 step1 bound) ≤ fl :=
-    Nat.le_trans (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
-  rw [lrnInnerRaw_inst base step0 step1 bound iv nB sB yL vs1 ZT' hX0_s (htW_s 0 (by omega)) htW_mv hp]
+  have hfl_yL : yL ≤ fl := Nat.le_trans le_max2L (Nat.le_max_left _ _)
+  have hfl_ZT : ZT ≤ fl := Nat.le_trans (Nat.le_max_left _ _) le_max2L
+  have hfl_ZT' : ZT' ≤ fl := Nat.le_trans (Nat.le_max_right _ _) le_max2L
+  have hfl_sp : sB + pv1StrSpan (.lrn base step0 step1 bound) ≤ fl := Nat.le_trans le_max2L (Nat.le_max_right _ _)
+  have hsb3_ne : sB + 3 ≠ sB := add_succ_ne sB 2
+  have hsb4_ne : sB + 4 ≠ sB := add_succ_ne sB 3
+  have hsb5_ne : sB + 5 ≠ sB := add_succ_ne sB 4
+  have hsb4_ne3 : sB + 4 ≠ sB + 3 := Nat.ne_of_gt (Nat.lt_succ_self (sB + 3))
+  have hsb5_ne3 : sB + 5 ≠ sB + 3 := Nat.ne_of_gt (Nat.add_lt_add_left (by decide : 3 < 5) sB)
+  have hsb5_ne4 : sB + 5 ≠ sB + 4 := Nat.ne_of_gt (Nat.lt_succ_self (sB + 4))
+  have hyL_ne_nb1 : yL ≠ nB + 1 := Nat.ne_of_gt (Nat.lt_trans (Nat.add_lt_add_left (by decide : 1 < 4) nB) hyL)
+  have hvs1_ne_nb2 : vs1 ≠ nB + 2 :=
+    Nat.ne_of_gt (Nat.lt_trans (Nat.add_lt_add_left (by decide : 2 < 4) nB) (Nat.lt_trans hyL hvs1))
+  have hyL_ne_nb2 : yL ≠ nB + 2 := Nat.ne_of_gt (Nat.lt_trans (Nat.add_lt_add_left (by decide : 2 < 4) nB) hyL)
+  rw [lrnInnerRaw_inst base step0 step1 bound iv nB sB yL vs1 ZT' hX0_s htW_s0 htW_mv hp]
   have hIn_Γ' : substNumSO (nB + 1) (.var vs1) (renameFreeStrSO sB ZT
       (substNumSO nB (.var yL) (lrnInnerRaw base step0 step1 bound iv nB sB))) ∈ Γ := hIn_Γ
-  rw [lrnInnerRaw_inst base step0 step1 bound iv nB sB yL vs1 ZT hX0_s (htW_s 0 (by omega)) htW_mv hp] at hIn_Γ'
+  rw [lrnInnerRaw_inst base step0 step1 bound iv nB sB yL vs1 ZT hX0_s htW_s0 htW_mv hp] at hIn_Γ'
   refine v1_focusL (v1_bExL_any fl fun vd1 hvd1 _ => ?_) hIn_Γ'
   have hX0_sub2 : (NumTerm.len X0).substNum (nB + 2) (.var vd1) = .len X0 := rfl
-  have htW_sub2 : tW.substNum (nB + 2) (.var vd1) = tW := substNumTerm_unused (by rw [htW_mv]; omega)
-  have hX0_s3 : X0 ≠ sB + 3 := (hIn 0).elim (fun h => by omega) (fun h => by dsimp only [pv1StrSpan] at h; omega)
-  have hX0_s4 : X0 ≠ sB + 4 := (hIn 0).elim (fun h => by omega) (fun h => by dsimp only [pv1StrSpan] at h; omega)
-  have hX0_s5 : X0 ≠ sB + 5 := (hIn 0).elim (fun h => by omega) (fun h => by dsimp only [pv1StrSpan] at h; omega)
+  have htW_sub2 : tW.substNum (nB + 2) (.var vd1) = tW := substNumTerm_unused (htW_mv ▸ Nat.zero_lt_succ _)
+  have hX0_s3 : X0 ≠ sB + 3 := ne_of_disj_add (hIn 0) (Nat.lt_of_lt_of_le (by decide : 3 < 8) hsp8)
   have hX0_ren3 : ∀ Z, renameStrTerm (sB + 3) Z (.len X0) = .len X0 := fun Z =>
     renameStrTerm_unused _ (by dsimp only [NumTerm.hasStrVar]; exact decide_eq_false hX0_s3)
-  have htW_ren3 : ∀ Z, renameStrTerm (sB + 3) Z tW = tW := fun Z => renameStrTerm_unused _ (htW_s 3 (by omega))
-  have htW_ren4 : ∀ Z, renameStrTerm (sB + 4) Z tW = tW := fun Z => renameStrTerm_unused _ (htW_s 4 (by omega))
+  have htW_ren3 : ∀ Z, renameStrTerm (sB + 3) Z tW = tW := fun Z => renameStrTerm_unused _ htW_s3
+  have htW_ren4 : ∀ Z, renameStrTerm (sB + 4) Z tW = tW := fun Z => renameStrTerm_unused _ htW_s4
   have hvd1_max : maxNumVarSO tailRaw < vd1 :=
     Nat.lt_of_lt_of_le hmax_tail (Nat.le_trans hfl_yL (Nat.le_of_lt hvd1))
   rw [substNumSO_and, substNumSO_s0, substNumSO_exStr, hX0_sub2]
   refine v1_wSwapL (.andL ?_)
-  refine v1_focusL (v1_exStrL_any (max fl vd1) fun ZC hZC _ => ?_) (List.Mem.tail _ (List.Mem.head _))
-  have hZC_sp : sB + pv1StrSpan (.lrn base step0 step1 bound) ≤ ZC := Nat.le_trans hfl_sp (by omega)
+  refine v1_focusL (v1_exStrL_any (max fl vd1) fun ZC hZC _ => ?_) (List.Mem.tail _ List.mem_cons_self)
+  have hfl_ZC : fl < ZC := Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hZC
+  have hZC_sp : sB + pv1StrSpan (.lrn base step0 step1 bound) ≤ ZC := Nat.le_trans hfl_sp (Nat.le_of_lt hfl_ZC)
+  have hZC_gt_s4 := add_lt_of_lrn hsp8 (by decide : 4 < 8) hZC_sp
+  have hZC_gt_s5 := add_lt_of_lrn hsp8 (by decide : 5 < 8) hZC_sp
+  have hZC_gt_ZT : ZT < ZC := Nat.lt_of_le_of_lt hfl_ZT hfl_ZC
+  have hZC_gt_ZT' : ZT' < ZC := Nat.lt_of_le_of_lt hfl_ZT' hfl_ZC
   rw [substNumSO_and, renameFreeStrSO_and, substNumSO_s0, renameFreeStrSO_s0,
-    substNumSO_exStr, renameFreeStrSO_exStr_ne (by omega), htW_sub2, htW_ren3 ZC]
+    substNumSO_exStr, renameFreeStrSO_exStr_ne hsb4_ne3, htW_sub2, htW_ren3 ZC]
   refine v1_wSwapL (.andL ?_)
-  refine v1_focusL (v1_exStrL_any (max fl (max vd1 ZC)) fun ZP hZP _ => ?_) (List.Mem.tail _ (List.Mem.head _))
-  have hZP_sp : sB + pv1StrSpan (.lrn base step0 step1 bound) ≤ ZP := Nat.le_trans hfl_sp (by omega)
+  refine v1_focusL (v1_exStrL_any (max fl (max vd1 ZC)) fun ZP hZP _ => ?_) (List.Mem.tail _ List.mem_cons_self)
+  have hfl_ZP : fl < ZP := Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hZP
+  have hZC_ZP : ZC < ZP := Nat.lt_of_le_of_lt (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)) hZP
+  have hZP_sp : sB + pv1StrSpan (.lrn base step0 step1 bound) ≤ ZP := Nat.le_trans hfl_sp (Nat.le_of_lt hfl_ZP)
+  have hZP_gt_s5 := add_lt_of_lrn hsp8 (by decide : 5 < 8) hZP_sp
+  have hZP_gt_ZT : ZT < ZP := Nat.lt_of_le_of_lt hfl_ZT hfl_ZP
+  have hZP_gt_ZT' : ZT' < ZP := Nat.lt_of_le_of_lt hfl_ZT' hfl_ZP
   rw [substNumSO_and, renameFreeStrSO_and, renameFreeStrSO_and,
     substNumSO_s0, renameFreeStrSO_s0, renameFreeStrSO_s0,
-    substNumSO_exStr, renameFreeStrSO_exStr_ne (by omega), renameFreeStrSO_exStr_ne (by omega),
+    substNumSO_exStr, renameFreeStrSO_exStr_ne hsb5_ne3, renameFreeStrSO_exStr_ne hsb5_ne4,
     htW_sub2, htW_ren3 ZC, htW_ren4 ZP]
   refine v1_wSwapL (.andL ?_)
   refine v1_focusL (v1_exStrL_any (max fl (max vd1 (max ZC ZP))) fun ZN hZN _ => ?_)
-    (List.Mem.tail _ (List.Mem.head _))
-  have hZN_sp : sB + pv1StrSpan (.lrn base step0 step1 bound) ≤ ZN := Nat.le_trans hfl_sp (by omega)
+    (List.Mem.tail _ List.mem_cons_self)
+  have hfl_ZN : fl < ZN := Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hZN
+  have hZC_ZN : ZC < ZN := Nat.lt_of_le_of_lt
+    (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))) hZN
+  have hZP_ZN : ZP < ZN := Nat.lt_of_le_of_lt
+    (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))) hZN
+  have hZN_sp : sB + pv1StrSpan (.lrn base step0 step1 bound) ≤ ZN := Nat.le_trans hfl_sp (Nat.le_of_lt hfl_ZN)
+  have hZN_gt_ZT : ZT < ZN := Nat.lt_of_le_of_lt hfl_ZT hfl_ZN
+  have hZN_gt_ZT' : ZT' < ZN := Nat.lt_of_le_of_lt hfl_ZT' hfl_ZN
   rw [substNumSO_and, renameFreeStrSO_and, renameFreeStrSO_and, renameFreeStrSO_and,
     substNumSO_s0, renameFreeStrSO_s0, renameFreeStrSO_s0, renameFreeStrSO_s0]
   have hc0_eq : renameStrS0 sB ZT' (SigmaB0Form.substNum nB (.var yL)
@@ -2662,7 +2793,7 @@ theorem v1_lrn_innerStep_transport {k : Nat} (base : PV1Func false k)
       (.iff (.mem (.var (nB + 3)) (sB + 3)) (.mem (.add (.var (nB + 2)) (.var (nB + 3))) X0))).hasStrVar sB =
       false := by
     dsimp only [SigmaB0Form.hasStrVar, SigmaB0Form.iff, SigmaB0Form.imp, NumTerm.hasStrVar]
-    rw [decide_eq_false hX0_s, decide_eq_false (by omega : sB + 3 ≠ sB)]; rfl
+    rw [decide_eq_false hX0_s, decide_eq_false hsb3_ne]; rfl
   have hc3_eq : renameStrS0 sB ZT' (SigmaB0Form.substNum nB (.var yL)
       (.bAll (nB + 3) (.len (iv 0))
         (.iff (.mem (.var (nB + 3)) (sB + 3)) (.mem (.add (.var (nB + 2)) (.var (nB + 3))) (iv 0))))) =
@@ -2678,272 +2809,154 @@ theorem v1_lrn_innerStep_transport {k : Nat} (base : PV1Func false k)
     dsimp only [hasSOBinder]; simp only [Bool.false_or]
     rw [hasSOBinder_substNumSO, hasSOBinder_renameFreeStrSO, hasSOBinder_substNumSO]
     exact hasSOBinder_of_gt hvd1_max
-  · exact .ax (by (iterate 11 apply List.Mem.tail); exact List.Mem.head _) List.mem_cons_self
+  · exact .ax (mem_tail6 (.tail _ (mem_tail4 List.mem_cons_self))) List.mem_cons_self
   · rw [substNumSO_and, substNumSO_s0, substNumSO_exStr, hX0_sub2]
     refine .andR ?_ ?_
-    · rw [hc0_eq]; exact .ax (by (iterate 9 apply List.Mem.tail); exact List.Mem.head _) List.mem_cons_self
-    · refine .exStrR ZC ?_ (.ax (by (iterate 8 apply List.Mem.tail); exact List.Mem.head _) List.mem_cons_self) ?_
+    · rw [hc0_eq]; exact .ax (mem_tail6 (mem_tail3 List.mem_cons_self)) List.mem_cons_self
+    · refine .exStrR ZC ?_ (.ax (mem_tail4 (mem_tail4 List.mem_cons_self)) List.mem_cons_self) ?_
       · rw [substNumSO_and, substNumSO_s0, substNumSO_exStr, substNumSO_and, substNumSO_s0, substNumSO_exStr,
           substNumSO_and, substNumSO_s0]
         dsimp only [hasBoundStrSO]
-        rw [decide_eq_false (by omega), decide_eq_false (by omega),
-          hasBoundStrSO_lrnTailInst1 base step0 step1 bound iv nB sB yL vs1 vd1 ZT' ZC hZC_sp (by omega)]
+        rw [decide_eq_false (Nat.ne_of_lt hZC_gt_s4), decide_eq_false (Nat.ne_of_lt hZC_gt_s5),
+          hasBoundStrSO_lrnTailInst1 base step0 step1 bound iv nB sB yL vs1 vd1 ZT' ZC hZC_sp
+            (Nat.ne_of_gt hZC_gt_ZT')]
         rfl
       · rw [substNumSO_and, renameFreeStrSO_and, substNumSO_s0, renameFreeStrSO_s0,
-          substNumSO_exStr, renameFreeStrSO_exStr_ne (by omega), htW_sub2, htW_ren3 ZC]
+          substNumSO_exStr, renameFreeStrSO_exStr_ne hsb4_ne3, htW_sub2, htW_ren3 ZC]
         refine .andR ?_ ?_
-        · rw [hc3_eq]; exact .ax (by (iterate 6 apply List.Mem.tail); exact List.Mem.head _) List.mem_cons_self
-        · refine .exStrR ZP ?_ (.ax (by (iterate 5 apply List.Mem.tail); exact List.Mem.head _) List.mem_cons_self) ?_
+        · rw [hc3_eq]; exact .ax (mem_tail6 List.mem_cons_self) List.mem_cons_self
+        · refine .exStrR ZP ?_ (.ax (.tail _ (mem_tail4 List.mem_cons_self)) List.mem_cons_self) ?_
           · rw [substNumSO_and, renameFreeStrSO_and, substNumSO_s0, renameFreeStrSO_s0,
-              substNumSO_exStr, renameFreeStrSO_exStr_ne (by omega), substNumSO_and, renameFreeStrSO_and]
+              substNumSO_exStr, renameFreeStrSO_exStr_ne hsb5_ne3, substNumSO_and, renameFreeStrSO_and]
             dsimp only [hasBoundStrSO]
-            rw [decide_eq_false (by omega), hasBoundStrSO_lrnTailInst2 base step0 step1 bound iv nB sB
-              yL vs1 vd1 ZT' ZC ZP hZP_sp (by omega) (by omega)]
+            rw [decide_eq_false (Nat.ne_of_lt hZP_gt_s5),
+              hasBoundStrSO_lrnTailInst2 base step0 step1 bound iv nB sB
+                yL vs1 vd1 ZT' ZC ZP hZP_sp (Nat.ne_of_gt hZP_gt_ZT') (Nat.ne_of_gt hZC_ZP)]
             rfl
           · rw [substNumSO_and, renameFreeStrSO_and, renameFreeStrSO_and,
               substNumSO_s0, renameFreeStrSO_s0, renameFreeStrSO_s0,
-              substNumSO_exStr, renameFreeStrSO_exStr_ne (by omega), renameFreeStrSO_exStr_ne (by omega),
+              substNumSO_exStr, renameFreeStrSO_exStr_ne hsb5_ne3, renameFreeStrSO_exStr_ne hsb5_ne4,
               htW_sub2, htW_ren3 ZC, htW_ren4 ZP]
+            let mkP := fun Z => renameStrS0 (sB + 4) ZP (renameStrS0 (sB + 3) ZC
+              (SigmaB0Form.substNum (nB + 2) (.var vd1) (SigmaB0Form.substNum (nB + 1) (.var vs1)
+                (renameStrS0 sB Z (SigmaB0Form.substNum nB (.var yL)
+                  (lrnRowCopyForm (nB + 3) (sB + 4) sB tW (.var (nB + 1))))))))
+            let mkN := fun Z => renameStrS0 (sB + 5) ZN (renameStrS0 (sB + 4) ZP (renameStrS0 (sB + 3) ZC
+              (SigmaB0Form.substNum (nB + 2) (.var vd1) (SigmaB0Form.substNum (nB + 1) (.var vs1)
+                (renameStrS0 sB Z (SigmaB0Form.substNum nB (.var yL)
+                  (lrnRowCopyForm (nB + 3) (sB + 5) sB tW (.add (.var (nB + 1)) .one))))))))
             refine .andR ?_ ?_
-            · have hP_s0 := (v1_s0_1
-                (Γ := [renameStrS0 (sB + 4) ZP (renameStrS0 (sB + 3) ZC
-                    (SigmaB0Form.substNum (nB + 2) (.var vd1) (SigmaB0Form.substNum (nB + 1) (.var vs1)
-                      (renameStrS0 sB ZT (SigmaB0Form.substNum nB (.var yL)
-                        (lrnRowCopyForm (nB + 3) (sB + 4) sB tW (.var (nB + 1)))))))),
-                  .lt (.var vs1) (.var xStep), .eq (.len ZT) (.mul (.add (.len X0) .one) tW),
+            · have hP_s0 := v1_s0_1
+                (Γ := [mkP ZT, .lt (.var vs1) (.var xStep), .eq (.len ZT) (.mul (.add (.len X0) .one) tW),
                   .bAll vj (.mul (.add (.var xStep) .one) tW) (.iff (.mem (.var vj) ZT') (.mem (.var vj) ZT))])
-                (d := renameStrS0 (sB + 4) ZP (renameStrS0 (sB + 3) ZC
-                    (SigmaB0Form.substNum (nB + 2) (.var vd1) (SigmaB0Form.substNum (nB + 1) (.var vs1)
-                      (renameStrS0 sB ZT' (SigmaB0Form.substNum nB (.var yL)
-                        (lrnRowCopyForm (nB + 3) (sB + 4) sB tW (.var (nB + 1)))))))))
+                (d := mkP ZT')
                 fun ρ σ hall => by
-              have h1 := hall _ List.mem_cons_self
-              have hlt := hall _ (List.mem_cons_of_mem _ List.mem_cons_self)
-              have hpref := hall _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
-                List.mem_cons_self)))
-              dsimp only [satSigmaB0] at hlt hpref; rw [decide_eq_true_eq] at hlt
-              simp only [List.all_eq_true, List.mem_range, satSigmaB0_iff, beq_iff_eq] at hpref
-              rw [satSigmaB0_renameStrS0', satSigmaB0_renameStrS0', satSigmaB0_substNum, satSigmaB0_substNum,
-                satSigmaB0_renameStrS0', satSigmaB0_substNum] at h1 ⊢
-              dsimp only [lrnRowCopyForm, satSigmaB0] at h1 ⊢
-              simp only [List.all_eq_true, List.mem_range, satSigmaB0_iff, satSigmaB0, beq_iff_eq,
-                NumTerm.eval, NumTerm.evalLen] at h1 ⊢
-              have h_vs1 : updateEnv ρ (nB + 2) (ρ vd1) vs1 = ρ vs1 := updateEnv_ne _ _ (by omega)
-              have h_yL : updateEnv (updateEnv ρ (nB + 2) (ρ vd1)) (nB + 1) (ρ vs1) yL = ρ yL := by
-                rw [updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega)]
-              have h_ZC : updateEnv σ (sB + 4) (σ ZP) ZC = σ ZC := updateEnv_ne _ _ (by omega)
-              have h_ZT : updateEnv (updateEnv σ (sB + 4) (σ ZP)) (sB + 3) (σ ZC) ZT = σ ZT := by
-                rw [updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega)]
-              have h_ZT' : updateEnv (updateEnv σ (sB + 4) (σ ZP)) (sB + 3) (σ ZC) ZT' = σ ZT' := by
-                rw [updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega)]
-              rw [h_vs1, h_yL, h_ZC, h_ZT] at h1
-              rw [h_vs1, h_yL, h_ZC, h_ZT']
-              intro q hq
-              have htW_s0 : tW.hasStrVar sB = false := Nat.add_zero sB ▸ htW_s 0 (by omega)
-              have htW_nv : ∀ x, 0 < x → hasNumVarTerm x tW = false :=
-                fun x hx => hasNumVarTerm_of_maxVar_lt (by rw [htW_mv]; exact hx)
-              have hq' : q < tW.eval ρ σ := by
-                rw [evalLen_updateStr_unused' (σ ZT') _ _ htW_s0,
-                  evalLen_updateStr_unused' (σ ZC) _ _ (htW_s 3 (by omega)),
-                  evalLen_updateStr_unused' (σ ZP) _ _ (htW_s 4 (by omega)),
-                  evalLen_updateNum_unused _ _ _ (htW_nv nB hp),
-                  evalLen_updateNum_unused _ _ _ (htW_nv (nB + 1) (by omega)),
-                  evalLen_updateNum_unused _ _ _ (htW_nv (nB + 2) (by omega))] at hq; exact hq
-              have hbit := h1 q (by
-                rw [evalLen_updateStr_unused' (σ ZT) _ _ htW_s0,
-                  evalLen_updateStr_unused' (σ ZC) _ _ (htW_s 3 (by omega)),
-                  evalLen_updateStr_unused' (σ ZP) _ _ (htW_s 4 (by omega)),
-                  evalLen_updateNum_unused _ _ _ (htW_nv nB hp),
-                  evalLen_updateNum_unused _ _ _ (htW_nv (nB + 1) (by omega)),
-                  evalLen_updateNum_unused _ _ _ (htW_nv (nB + 2) (by omega))]; exact hq')
-              have hW_e : ∀ σ0, tW.evalLen (updateEnv (updateEnv (updateEnv (updateEnv ρ (nB + 2) (ρ vd1))
-                  (nB + 1) (ρ vs1)) nB (ρ yL)) (nB + 3) q) σ0 = tW.evalLen ρ σ0 := fun σ0 => by
-                rw [evalLen_updateNum_unused _ _ _ (htW_nv (nB + 3) (by omega)),
-                  evalLen_updateNum_unused _ _ _ (htW_nv nB hp),
-                  evalLen_updateNum_unused _ _ _ (htW_nv (nB + 1) (by omega)),
-                  evalLen_updateNum_unused _ _ _ (htW_nv (nB + 2) (by omega))]
-              have hp_w : (updateEnv (updateEnv (updateEnv (updateEnv ρ (nB + 2) (ρ vd1)) (nB + 1) (ρ vs1))
-                  nB (ρ yL)) (nB + 3) q) (nB + 1) = ρ vs1 := by
-                rw [updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega), updateEnv_same]
-              rw [hW_e, evalLen_updateStr_unused' _ _ _ htW_s0,
-                evalLen_updateStr_unused' (σ ZC) _ _ (htW_s 3 (by omega)),
-                evalLen_updateStr_unused' (σ ZP) _ _ (htW_s 4 (by omega)), hp_w,
-                updateEnv_ne _ _ (by omega : (sB + 4) ≠ sB),
-                updateEnv_ne _ _ (by omega : (sB + 4) ≠ sB + 3)] at hbit
-              simp only [updateEnv_same] at hbit
-              rw [hW_e, evalLen_updateStr_unused' _ _ _ htW_s0,
-                evalLen_updateStr_unused' (σ ZC) _ _ (htW_s 3 (by omega)),
-                evalLen_updateStr_unused' (σ ZP) _ _ (htW_s 4 (by omega)), hp_w,
-                updateEnv_ne _ _ (by omega : (sB + 4) ≠ sB),
-                updateEnv_ne _ _ (by omega : (sB + 4) ≠ sB + 3)]
-              simp only [updateEnv_same]
-              have hidx_lt : ρ vs1 * tW.eval ρ σ + q < (ρ xStep + 1) * tW.eval ρ σ := by
-                have h1' : (ρ vs1 + 1) * tW.eval ρ σ ≤ ρ xStep * tW.eval ρ σ :=
-                  Nat.mul_le_mul_right _ (by dsimp [NumTerm.eval] at hlt; exact hlt)
-                rw [Nat.add_mul, Nat.one_mul] at h1' ⊢; omega
-              have hpe := hpref (ρ vs1 * tW.eval ρ σ + q) (by
-                dsimp only [NumTerm.eval, NumTerm.evalLen] at hidx_lt ⊢; exact hidx_lt)
-              dsimp only [satSigmaB0, NumTerm.eval, NumTerm.evalLen] at hpe
-              simp only [updateEnv_same] at hpe; exact hbit.trans hpe.symm)
+                  have h1 := hall _ List.mem_cons_self
+                  have hlt := hall _ (List.mem_cons_of_mem _ List.mem_cons_self)
+                  have hpref := hall _ (mem_tail3 List.mem_cons_self)
+                  dsimp only [satSigmaB0] at hlt; rw [decide_eq_true_eq] at hlt
+                  dsimp only [mkP] at h1 ⊢
+                  rw [satSigmaB0_renameStrS0', satSigmaB0_renameStrS0', satSigmaB0_substNum, satSigmaB0_substNum,
+                    satSigmaB0_renameStrS0', satSigmaB0_substNum] at h1 ⊢
+                  dsimp only [lrnRowCopyForm, satSigmaB0] at h1 ⊢
+                  simp only [List.all_eq_true, List.mem_range, satSigmaB0_iff, satSigmaB0, beq_iff_eq,
+                    NumTerm.eval, NumTerm.evalLen, updateEnv_same] at h1 ⊢
+                  rw [updateEnv_ne _ _ hvs1_ne_nb2, updateEnv_ne _ _ hyL_ne_nb1, updateEnv_ne _ _ hyL_ne_nb2,
+                    updateEnv_ne _ _ (Nat.ne_of_gt hZC_gt_s4),
+                    updateEnv_ne _ _ (Nat.ne_of_gt (add_lt_of_lrn hsp8 (by decide : 3 < 8) (Nat.le_of_lt hZT))),
+                    updateEnv_ne _ _ (Nat.ne_of_gt (add_lt_of_lrn hsp8 (by decide : 4 < 8) (Nat.le_of_lt hZT)))] at h1
+                  rw [updateEnv_ne _ _ hvs1_ne_nb2, updateEnv_ne _ _ hyL_ne_nb1, updateEnv_ne _ _ hyL_ne_nb2,
+                    updateEnv_ne _ _ (Nat.ne_of_gt hZC_gt_s4),
+                    updateEnv_ne _ _ (Nat.ne_of_gt (add_lt_of_lrn hsp8 (by decide : 3 < 8) (Nat.le_of_lt hZT'))),
+                    updateEnv_ne _ _ (Nat.ne_of_gt (add_lt_of_lrn hsp8 (by decide : 4 < 8) (Nat.le_of_lt hZT')))]
+                  exact lrn_rowCopy_sem_step (yL := yL) (vd1 := vd1) (slot := sB + 4)
+                    (ZT := ZT) (ZT' := ZT') (row := ρ vs1)
+                    (fun w => updateEnv (updateEnv (updateEnv σ (sB + 4) (σ ZP)) (sB + 3) (σ ZC)) sB w)
+                    (fun ρ' => ρ' (nB + 1)) htW_mv hp hpref (fun _ e => e)
+                    (Nat.le_of_lt (Nat.succ_lt_succ hlt))
+                    (by rw [updateEnv_ne _ _ (add_succ_ne sB 3), updateEnv_ne _ _ (add_succ_ne sB 3)])
+                    (fun w => by
+                      rw [evalLen_updateStr_unused' w _ _ htW_s0, evalLen_updateStr_unused' (σ ZC) _ _ htW_s3,
+                        evalLen_updateStr_unused' (σ ZP) _ _ htW_s4]; rfl) h1
               exact .weaken (fun _ mg => by
                   rcases List.mem_cons.mp mg with rfl | m1
-                  · (iterate 3 apply List.Mem.tail); exact List.Mem.head _
-                  · rcases List.mem_cons.mp m1 with rfl | m2
-                    · (iterate 12 apply List.Mem.tail); exact hLT_Γ
+                  · exact mem_tail3 List.mem_cons_self
+                  · obtain ⟨_, m1', rfl⟩ := List.mem_map.mp m1
+                    rcases List.mem_cons.mp m1' with rfl | m2
+                    · exact mem_tail12 hLT_Γ
                     · rcases List.mem_cons.mp m2 with rfl | m3
-                      · (iterate 12 apply List.Mem.tail); exact hEqT_Γ
+                      · exact mem_tail12 hEqT_Γ
                       · rcases List.mem_cons.mp m3 with rfl | m4
-                        · (iterate 12 apply List.Mem.tail); exact hPref_Γ
+                        · exact mem_tail12 hPref_Γ
                         · exact False.elim (List.not_mem_nil m4))
-                (fun _ md => (List.mem_cons.mp md).elim (· ▸ List.mem_cons_self)
-                  fun m0 => False.elim (List.not_mem_nil m0)) hP_s0
-            · refine .exStrR ZN ?_ (.ax (by (iterate 2 apply List.Mem.tail); exact List.Mem.head _)
-                List.mem_cons_self) ?_
+                (fun _ md => mem_of_singleton md) hP_s0
+            · refine .exStrR ZN ?_ (.ax (.tail _ (.tail _ List.mem_cons_self)) List.mem_cons_self) ?_
               · rw [substNumSO_and, renameFreeStrSO_and]
                 exact hasBoundStrSO_lrnTailInst3 base step0 step1 bound iv nB sB yL vs1 vd1 ZT' ZC ZP ZN
-                  hZN_sp (by omega) (by omega) (by omega)
+                  hZN_sp (Nat.ne_of_gt hZN_gt_ZT') (Nat.ne_of_gt hZC_ZN) (Nat.ne_of_gt hZP_ZN)
               · rw [substNumSO_and, renameFreeStrSO_and, renameFreeStrSO_and, renameFreeStrSO_and,
                   substNumSO_s0, renameFreeStrSO_s0, renameFreeStrSO_s0, renameFreeStrSO_s0]
                 refine .andR ?_ ?_
-                · have hN_s0 := (v1_s0_1
-                    (Γ := [renameStrS0 (sB + 5) ZN (renameStrS0 (sB + 4) ZP (renameStrS0 (sB + 3) ZC
-                        (SigmaB0Form.substNum (nB + 2) (.var vd1) (SigmaB0Form.substNum (nB + 1) (.var vs1)
-                          (renameStrS0 sB ZT (SigmaB0Form.substNum nB (.var yL)
-                            (lrnRowCopyForm (nB + 3) (sB + 5) sB tW (.add (.var (nB + 1)) .one)))))))),
-                      .lt (.var vs1) (.var xStep),
+                · have hN_s0 := v1_s0_1
+                    (Γ := [mkN ZT, .lt (.var vs1) (.var xStep),
                       .bAll vj (.mul (.add (.var xStep) .one) tW) (.iff (.mem (.var vj) ZT') (.mem (.var vj) ZT))])
-                    (d := renameStrS0 (sB + 5) ZN (renameStrS0 (sB + 4) ZP (renameStrS0 (sB + 3) ZC
-                        (SigmaB0Form.substNum (nB + 2) (.var vd1) (SigmaB0Form.substNum (nB + 1) (.var vs1)
-                          (renameStrS0 sB ZT' (SigmaB0Form.substNum nB (.var yL)
-                            (lrnRowCopyForm (nB + 3) (sB + 5) sB tW (.add (.var (nB + 1)) .one)))))))))
+                    (d := mkN ZT')
                     fun ρ σ hall => by
                       have h1 := hall _ List.mem_cons_self
                       have hlt := hall _ (List.mem_cons_of_mem _ List.mem_cons_self)
                       have hpref := hall _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
                       dsimp only [satSigmaB0] at hlt; rw [decide_eq_true_eq] at hlt
-                      dsimp only [satSigmaB0] at hpref
-                      simp only [List.all_eq_true, List.mem_range, satSigmaB0_iff, beq_iff_eq] at hpref
+                      dsimp only [mkN] at h1 ⊢
                       rw [satSigmaB0_renameStrS0', satSigmaB0_renameStrS0', satSigmaB0_renameStrS0',
                         satSigmaB0_substNum, satSigmaB0_substNum, satSigmaB0_renameStrS0',
                         satSigmaB0_substNum] at h1 ⊢
                       dsimp only [lrnRowCopyForm, satSigmaB0] at h1 ⊢
                       simp only [List.all_eq_true, List.mem_range, satSigmaB0_iff, satSigmaB0, beq_iff_eq,
-                        NumTerm.eval, NumTerm.evalLen] at h1 ⊢
-                      have h_vs1 : updateEnv ρ (nB + 2) (ρ vd1) vs1 = ρ vs1 := updateEnv_ne _ _ (by omega)
-                      have h_yL : updateEnv (updateEnv ρ (nB + 2) (ρ vd1)) (nB + 1) (ρ vs1) yL = ρ yL := by
-                        rw [updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega)]
-                      have h_ZP : updateEnv σ (sB + 5) (σ ZN) ZP = σ ZP := updateEnv_ne _ _ (by omega)
-                      have h_ZC : updateEnv (updateEnv σ (sB + 5) (σ ZN)) (sB + 4) (σ ZP) ZC = σ ZC := by
-                        rw [updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega)]
-                      have h_ZT : updateEnv (updateEnv (updateEnv σ (sB + 5) (σ ZN)) (sB + 4) (σ ZP))
-                          (sB + 3) (σ ZC) ZT = σ ZT := by
-                        rw [updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega)]
-                      have h_ZT' : updateEnv (updateEnv (updateEnv σ (sB + 5) (σ ZN)) (sB + 4) (σ ZP))
-                          (sB + 3) (σ ZC) ZT' = σ ZT' := by
-                        rw [updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega)]
-                      rw [h_vs1, h_yL, h_ZP, h_ZC, h_ZT] at h1
-                      rw [h_vs1, h_yL, h_ZP, h_ZC, h_ZT']
-                      intro q hq
-                      have htW_s0 : tW.hasStrVar sB = false := Nat.add_zero sB ▸ htW_s 0 (by omega)
-                      have htW_nv : ∀ x, 0 < x → hasNumVarTerm x tW = false :=
-                        fun x hx => hasNumVarTerm_of_maxVar_lt (by rw [htW_mv]; exact hx)
-                      have hq' : q < tW.eval ρ σ := by
-                        rw [evalLen_updateStr_unused' (σ ZT') _ _ htW_s0,
-                          evalLen_updateStr_unused' (σ ZC) _ _ (htW_s 3 (by omega)),
-                          evalLen_updateStr_unused' (σ ZP) _ _ (htW_s 4 (by omega)),
-                          evalLen_updateStr_unused' (σ ZN) _ _ (htW_s 5 (by omega)),
-                          evalLen_updateNum_unused _ _ _ (htW_nv nB hp),
-                          evalLen_updateNum_unused _ _ _ (htW_nv (nB + 1) (by omega)),
-                          evalLen_updateNum_unused _ _ _ (htW_nv (nB + 2) (by omega))] at hq; exact hq
-                      have hbit := h1 q (by
-                        rw [evalLen_updateStr_unused' (σ ZT) _ _ htW_s0,
-                          evalLen_updateStr_unused' (σ ZC) _ _ (htW_s 3 (by omega)),
-                          evalLen_updateStr_unused' (σ ZP) _ _ (htW_s 4 (by omega)),
-                          evalLen_updateStr_unused' (σ ZN) _ _ (htW_s 5 (by omega)),
-                          evalLen_updateNum_unused _ _ _ (htW_nv nB hp),
-                          evalLen_updateNum_unused _ _ _ (htW_nv (nB + 1) (by omega)),
-                          evalLen_updateNum_unused _ _ _ (htW_nv (nB + 2) (by omega))]; exact hq')
-                      have hW_e : ∀ σ0, tW.evalLen (updateEnv (updateEnv (updateEnv (updateEnv ρ (nB + 2) (ρ vd1))
-                          (nB + 1) (ρ vs1)) nB (ρ yL)) (nB + 3) q) σ0 = tW.evalLen ρ σ0 := fun σ0 => by
-                        rw [evalLen_updateNum_unused _ _ _ (htW_nv (nB + 3) (by omega)),
-                          evalLen_updateNum_unused _ _ _ (htW_nv nB hp),
-                          evalLen_updateNum_unused _ _ _ (htW_nv (nB + 1) (by omega)),
-                          evalLen_updateNum_unused _ _ _ (htW_nv (nB + 2) (by omega))]
-                      have hp_w : (updateEnv (updateEnv (updateEnv (updateEnv ρ (nB + 2) (ρ vd1)) (nB + 1) (ρ vs1))
-                          nB (ρ yL)) (nB + 3) q) (nB + 1) = ρ vs1 := by
-                        rw [updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega), updateEnv_same]
-                      rw [hW_e, evalLen_updateStr_unused' _ _ _ htW_s0,
-                        evalLen_updateStr_unused' (σ ZC) _ _ (htW_s 3 (by omega)),
-                        evalLen_updateStr_unused' (σ ZP) _ _ (htW_s 4 (by omega)),
-                        evalLen_updateStr_unused' (σ ZN) _ _ (htW_s 5 (by omega)), hp_w,
-                        updateEnv_ne _ _ (by omega : (sB + 5) ≠ sB),
-                        updateEnv_ne _ _ (by omega : (sB + 5) ≠ sB + 3),
-                        updateEnv_ne _ _ (by omega : (sB + 5) ≠ sB + 4)] at hbit
-                      simp only [updateEnv_same] at hbit
-                      rw [hW_e, evalLen_updateStr_unused' _ _ _ htW_s0,
-                        evalLen_updateStr_unused' (σ ZC) _ _ (htW_s 3 (by omega)),
-                        evalLen_updateStr_unused' (σ ZP) _ _ (htW_s 4 (by omega)),
-                        evalLen_updateStr_unused' (σ ZN) _ _ (htW_s 5 (by omega)), hp_w,
-                        updateEnv_ne _ _ (by omega : (sB + 5) ≠ sB),
-                        updateEnv_ne _ _ (by omega : (sB + 5) ≠ sB + 3),
-                        updateEnv_ne _ _ (by omega : (sB + 5) ≠ sB + 4)]
-                      simp only [updateEnv_same]
-                      have hidx_lt : (ρ vs1 + 1) * tW.eval ρ σ + q < (ρ xStep + 1) * tW.eval ρ σ := by
-                        have h1' : (ρ vs1 + 1) * tW.eval ρ σ ≤ ρ xStep * tW.eval ρ σ :=
-                          Nat.mul_le_mul_right _ (by dsimp [NumTerm.eval] at hlt; exact hlt)
-                        simp only [Nat.add_mul, Nat.one_mul] at h1' ⊢; omega
-                      have hpe := hpref ((ρ vs1 + 1) * tW.eval ρ σ + q) (by
-                        dsimp only [NumTerm.eval, NumTerm.evalLen] at hidx_lt ⊢; exact hidx_lt)
-                      dsimp only [satSigmaB0, NumTerm.eval, NumTerm.evalLen] at hpe
-                      simp only [updateEnv_same] at hpe; exact hbit.trans hpe.symm)
+                        NumTerm.eval, NumTerm.evalLen, updateEnv_same] at h1 ⊢
+                      rw [updateEnv_ne _ _ hvs1_ne_nb2, updateEnv_ne _ _ hyL_ne_nb1, updateEnv_ne _ _ hyL_ne_nb2,
+                        updateEnv_ne _ _ (Nat.ne_of_gt hZP_gt_s5), updateEnv_ne _ _ (Nat.ne_of_gt hZC_gt_s4),
+                        updateEnv_ne _ _ (Nat.ne_of_gt hZC_gt_s5),
+                        updateEnv_ne _ _ (Nat.ne_of_gt (add_lt_of_lrn hsp8 (by decide : 3 < 8) (Nat.le_of_lt hZT))),
+                        updateEnv_ne _ _ (Nat.ne_of_gt (add_lt_of_lrn hsp8 (by decide : 4 < 8) (Nat.le_of_lt hZT))),
+                        updateEnv_ne _ _ (Nat.ne_of_gt (add_lt_of_lrn hsp8 (by decide : 5 < 8) (Nat.le_of_lt hZT)))]
+                        at h1
+                      rw [updateEnv_ne _ _ hvs1_ne_nb2, updateEnv_ne _ _ hyL_ne_nb1, updateEnv_ne _ _ hyL_ne_nb2,
+                        updateEnv_ne _ _ (Nat.ne_of_gt hZP_gt_s5), updateEnv_ne _ _ (Nat.ne_of_gt hZC_gt_s4),
+                        updateEnv_ne _ _ (Nat.ne_of_gt hZC_gt_s5),
+                        updateEnv_ne _ _ (Nat.ne_of_gt (add_lt_of_lrn hsp8 (by decide : 3 < 8) (Nat.le_of_lt hZT'))),
+                        updateEnv_ne _ _ (Nat.ne_of_gt (add_lt_of_lrn hsp8 (by decide : 4 < 8) (Nat.le_of_lt hZT'))),
+                        updateEnv_ne _ _ (Nat.ne_of_gt (add_lt_of_lrn hsp8 (by decide : 5 < 8) (Nat.le_of_lt hZT')))]
+                      exact lrn_rowCopy_sem_step (yL := yL) (vd1 := vd1) (slot := sB + 5)
+                        (ZT := ZT) (ZT' := ZT') (row := ρ vs1 + 1)
+                        (fun w => updateEnv (updateEnv (updateEnv (updateEnv σ (sB + 5) (σ ZN))
+                          (sB + 4) (σ ZP)) (sB + 3) (σ ZC)) sB w)
+                        (fun ρ' => ρ' (nB + 1) + 1) htW_mv hp hpref (fun _ e => congrArg (· + 1) e)
+                        (Nat.succ_le_succ (Nat.succ_le_of_lt hlt))
+                        (by rw [updateEnv_ne _ _ (add_succ_ne sB 4), updateEnv_ne _ _ (add_succ_ne sB 4)])
+                        (fun w => by
+                          rw [evalLen_updateStr_unused' w _ _ htW_s0, evalLen_updateStr_unused' (σ ZC) _ _ htW_s3,
+                            evalLen_updateStr_unused' (σ ZP) _ _ htW_s4,
+                            evalLen_updateStr_unused' (σ ZN) _ _ htW_s5]; rfl) h1
                   exact .weaken (fun _ mg => by
-                      rcases List.mem_cons.mp mg with rfl | m1
-                      · exact List.Mem.head _
+                      obtain ⟨_, mg', rfl⟩ := List.mem_map.mp mg
+                      rcases List.mem_cons.mp mg' with rfl | m1
+                      · exact .head _
                       · rcases List.mem_cons.mp m1 with rfl | m2
-                        · (iterate 12 apply List.Mem.tail); exact hLT_Γ
+                        · exact mem_tail12 hLT_Γ
                         · rcases List.mem_cons.mp m2 with rfl | m3
-                          · (iterate 12 apply List.Mem.tail); exact hPref_Γ
+                          · exact mem_tail12 hPref_Γ
                           · exact False.elim (List.not_mem_nil m3))
-                    (fun _ md => (List.mem_cons.mp md).elim (· ▸ List.mem_cons_self)
-                      fun m0 => False.elim (List.not_mem_nil m0)) hN_s0
+                    (fun _ md => mem_of_singleton md) hN_s0
                 · let ops1 : List SubOp := [.inr (sB + 5, ZN), .inr (sB + 4, ZP), .inr (sB + 3, ZC),
                     .inl (nB + 2, .var vd1), .inl (nB + 1, .var vs1), .inr (sB, ZT), .inl (nB, .var yL)]
                   let ops2 : List SubOp := [.inr (sB + 5, ZN), .inr (sB + 4, ZP), .inr (sB + 3, ZC),
                     .inl (nB + 2, .var vd1), .inl (nB + 1, .var vs1), .inr (sB, ZT'), .inl (nB, .var yL)]
                   have hfree := hasFreeStrSO_lrnTailNoT base step0 step1 bound iv nB sB hIn
                   have h12 := v1_applyOps_congr tailRaw ops1 ops2
-                    (opsNoCapture_of_fresh tailRaw ops1
-                      (fun _ _ m => by
-                        simp only [ops1, List.mem_cons, List.not_mem_nil, or_false, reduceCtorEq, Sum.inl.injEq,
-                          Prod.mk.injEq, false_or] at m
-                        rcases m with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-                        · exact ⟨vd1, rfl, hvd1_max⟩
-                        · exact ⟨vs1, rfl, Nat.lt_trans hmax_tail hvs1⟩
-                        · exact ⟨yL, rfl, hmax_tail⟩)
-                      (fun _ _ m => by
-                        simp only [ops1, List.mem_cons, List.not_mem_nil, or_false, reduceCtorEq, Sum.inr.injEq,
-                          Prod.mk.injEq, false_or] at m
-                        rcases m with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-                        · exact Nat.lt_of_lt_of_le hZT_tail (Nat.le_trans hfl_ZT (by omega))
-                        · exact Nat.lt_of_lt_of_le hZT_tail (Nat.le_trans hfl_ZT (by omega))
-                        · exact Nat.lt_of_lt_of_le hZT_tail (Nat.le_trans hfl_ZT (by omega))
-                        · exact hZT_tail))
-                    (opsNoCapture_of_fresh tailRaw ops2
-                      (fun _ _ m => by
-                        simp only [ops2, List.mem_cons, List.not_mem_nil, or_false, reduceCtorEq, Sum.inl.injEq,
-                          Prod.mk.injEq, false_or] at m
-                        rcases m with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-                        · exact ⟨vd1, rfl, hvd1_max⟩
-                        · exact ⟨vs1, rfl, Nat.lt_trans hmax_tail hvs1⟩
-                        · exact ⟨yL, rfl, hmax_tail⟩)
-                      (fun _ _ m => by
-                        simp only [ops2, List.mem_cons, List.not_mem_nil, or_false, reduceCtorEq, Sum.inr.injEq,
-                          Prod.mk.injEq, false_or] at m
-                        rcases m with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-                        · exact Nat.lt_of_lt_of_le hZT'_tail (Nat.le_trans hfl_ZT' (by omega))
-                        · exact Nat.lt_of_lt_of_le hZT'_tail (Nat.le_trans hfl_ZT' (by omega))
-                        · exact Nat.lt_of_lt_of_le hZT'_tail (Nat.le_trans hfl_ZT' (by omega))
-                        · exact hZT'_tail))
+                    (lrn_tailOps_noCapture base step0 step1 bound iv nB sB yL vs1 vd1 ZT ZC ZP ZN
+                      hmax_tail hvs1 hvd1_max hZT_tail hZC_gt_ZT hZP_gt_ZT hZN_gt_ZT)
+                    (lrn_tailOps_noCapture base step0 step1 bound iv nB sB yL vs1 vd1 ZT' ZC ZP ZN
+                      hmax_tail hvs1 hvd1_max hZT'_tail hZC_gt_ZT' hZP_gt_ZT' hZN_gt_ZT')
                     fun ρ σ => by
                       refine ⟨fun _ _ => rfl, fun X hX => ?_⟩
                       have hXs : X ≠ sB := fun e => by rw [e, hfree] at hX; exact Bool.noConfusion hX
@@ -2951,7 +2964,7 @@ theorem v1_lrn_innerStep_transport {k : Nat} (base : PV1Func false k)
                       rw [updateEnv_ne _ _ hXs, updateEnv_ne _ _ hXs]
                   exact .weaken (fun _ m => m) (fun _ md => (List.mem_cons.mp md).elim (· ▸ List.mem_cons_self)
                       fun m0 => False.elim (List.not_mem_nil m0))
-                    (v1_wL1 h12.1 (List.Mem.tail _ (List.Mem.head _)))
+                    (v1_wL1 h12.1 (List.Mem.tail _ List.mem_cons_self))
 
 /-- Distribution of `substNumSO` over `SOForm.or`. -/
 theorem substNumSO_or (x : Nat) (s : NumTerm) (φ ψ : SOForm) :
@@ -2981,7 +2994,7 @@ theorem v1_compR_tblInit {Γ Δ : List SOForm} (X0 R0 vj : Nat) (tW : NumTerm) (
   let tTbl := NumTerm.mul (.add (.len X0) .one) tW
   let vi := vj + 1
   have hvi_t : tTbl.maxVar < vi := by
-    dsimp only [tTbl, NumTerm.maxVar]; rw [htW_mv]; omega
+    dsimp only [tTbl, NumTerm.maxVar]; rw [htW_mv]; exact Nat.zero_lt_succ _
   let bitP : SigmaB0Form := .and (.lt (.var vi) tW) (.mem (.var vi) R0)
   have ht_Z : tTbl.hasStrVar Z0 = false := by
     dsimp only [tTbl, NumTerm.hasStrVar]; rw [decide_eq_false hXR, htW_Z]; rfl
@@ -3015,8 +3028,8 @@ theorem v1_compR_tblInit {Γ Δ : List SOForm} (X0 R0 vj : Nat) (tW : NumTerm) (
           Nat.le_mul_of_pos_left _ (Nat.succ_pos _)
         exact Nat.lt_of_lt_of_le hq hle
       have hbit := hcp (0 * tW.eval ρ σ + q) (by dsimp only [tTbl, NumTerm.evalLen, NumTerm.eval]; exact hqt)
-      rw [Nat.zero_mul, Nat.zero_add, evalLen_updateNum_unused _ _ _ (hasNumVarTerm_of_maxVar_lt
-        (by rw [htW_mv]; omega))] at hbit
+      rw [Nat.zero_mul, Nat.zero_add,
+        evalLen_updateNum_unused _ _ _ (hasNumVarTerm_of_zero htW_mv (Nat.zero_lt_succ _))] at hbit
       rw [Nat.zero_mul, Nat.zero_add]
       have hlt_b : decide (q < NumTerm.evalLen ρ (fun X => (σ X).length) tW) = true := decide_eq_true hq
       rw [hlt_b, Bool.true_and] at hbit
@@ -3026,18 +3039,17 @@ theorem v1_compR_tblInit {Γ Δ : List SOForm} (X0 R0 vj : Nat) (tW : NumTerm) (
         rcases List.mem_cons.mp mg with rfl | m1
         · exact List.Mem.head _
         · rcases List.mem_cons.mp m1 with rfl | m2
-          · exact List.Mem.tail _ (List.Mem.head _)
+          · exact List.Mem.tail _ List.mem_cons_self
           · rcases List.mem_cons.mp m2 with rfl | m3
             · exact List.Mem.tail _ (List.Mem.tail _ hR0_len)
             · exact False.elim (List.not_mem_nil m3))
-      (fun _ md => (List.mem_cons.mp md).elim (· ▸ List.mem_cons_self)
-        fun m0 => False.elim (List.not_mem_nil m0)) hcopy) ?_
+      (fun _ md => mem_of_singleton md) hcopy) ?_
   exact .weaken (fun _ mg => by
       rcases List.mem_cons.mp mg with rfl | m1
-      · exact List.Mem.tail _ (List.Mem.head _)
+      · exact .tail _ List.mem_cons_self
       · rcases List.mem_cons.mp m1 with rfl | m2
-        · exact List.Mem.head _
-        · exact List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ m2)))
+        · exact .head _
+        · exact mem_tail3 m2)
     (fun _ m => m) (huse ZT hZT)
 
 /-- Comprehension witness for row-updated recursion table extending `T` at row `yInd + 1`. -/
@@ -3059,7 +3071,7 @@ theorem v1_compR_tblStep {Γ Δ : List SOForm}
   let tTbl := NumTerm.mul (.add (.len X0) .one) tW
   let vi := vj + 1; let vq := vj + 2
   have hvi_t : tTbl.maxVar < vi := by
-    dsimp only [tTbl, NumTerm.maxVar]; rw [htW_mv]; omega
+    dsimp only [tTbl, NumTerm.maxVar]; rw [htW_mv]; exact Nat.zero_lt_succ _
   let rowBase := NumTerm.mul (.add (.var xStep) .one) tW
   let bitP : SigmaB0Form := .or (.and (.lt (.var vi) rowBase) (.mem (.var vi) ZT))
     (.bEx vq tW (.and (.eq (.add rowBase (.var vq)) (.var vi)) (.mem (.var vq) Rnext)))
@@ -3075,16 +3087,18 @@ theorem v1_compR_tblStep {Γ Δ : List SOForm}
   dsimp only [renameFreeStrSO, renameStrS0, SigmaB0Form.iff, SigmaB0Form.imp, renameStrTerm]
   rw [renameStrTerm_unused _ ht_Z, renameStrS0_unused _ _ _ hbit_Z]
   simp only [↓reduceIte]
-  have hne_ix : vi ≠ xStep := by omega
-  have hne_qx : vq ≠ xStep := by omega
-  have hne_qi : vq ≠ vi := by omega
+  have hne_ix : vi ≠ xStep := Nat.ne_of_gt (Nat.lt_succ_of_lt hvi_x)
+  have hne_qx : vq ≠ xStep := Nat.ne_of_gt (Nat.lt_succ_of_lt (Nat.lt_succ_of_lt hvi_x))
+  have hne_qi : vq ≠ vi := Nat.ne_of_gt (Nat.lt_succ_self vi)
+  have htW_vi := hasNumVarTerm_of_zero htW_mv (Nat.zero_lt_succ vj)
+  have htW_vq := hasNumVarTerm_of_zero htW_mv (Nat.zero_lt_succ (vj + 1))
   have hpref := v1_s0_1 (Γ := [.eq (.len ZT') tTbl,
       .bAll vi tTbl (.iff (.mem (.var vi) ZT') bitP),
       .lt (.var xStep) (.var yL), .lt (.var yL) (.add (.len X0) .one)])
     (d := .bAll vj rowBase (.iff (.mem (.var vj) ZT') (.mem (.var vj) ZT))) fun ρ σ hall => by
       have hcp := hall _ (List.mem_cons_of_mem _ List.mem_cons_self)
       have h1 := hall _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
-      have h2 := hall _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
+      have h2 := hall _ (mem_tail3 List.mem_cons_self)
       dsimp only [satSigmaB0] at h1 h2; rw [decide_eq_true_eq] at h1 h2
       dsimp only [NumTerm.eval, NumTerm.evalLen] at h1 h2
       dsimp only [bitP, rowBase, satSigmaB0] at hcp
@@ -3094,15 +3108,15 @@ theorem v1_compR_tblStep {Γ Δ : List SOForm}
       simp only [List.all_eq_true, List.mem_range, satSigmaB0_iff, satSigmaB0, beq_iff_eq,
         NumTerm.eval, NumTerm.evalLen, updateEnv_same]
       intro j hj
-      have hj_tbl : j < ((σ X0).length + 1) * tW.eval ρ σ := by
-        have hle : (ρ xStep + 1) * tW.eval ρ σ ≤ ((σ X0).length + 1) * tW.eval ρ σ :=
-          Nat.mul_le_mul_right _ (by omega)
+      have hj_tbl : j < ((σ X0).length + 1) * tW.evalLen ρ (fun X => (σ X).length) := by
+        have hle : (ρ xStep + 1) * tW.evalLen ρ (fun X => (σ X).length) ≤
+            ((σ X0).length + 1) * tW.evalLen ρ (fun X => (σ X).length) :=
+          Nat.mul_le_mul_right _ (Nat.succ_le_of_lt (Nat.lt_trans h1 h2))
         exact Nat.lt_of_lt_of_le hj hle
       have hbit := hcp j (by dsimp only [tTbl, NumTerm.evalLen, NumTerm.eval]; exact hj_tbl)
-      rw [updateEnv_ne _ _ hne_ix.symm, evalLen_updateNum_unused _ _ _ (hasNumVarTerm_of_maxVar_lt
-        (by rw [htW_mv]; omega))] at hbit
+      rw [updateEnv_ne _ _ hne_ix.symm, evalLen_updateNum_unused _ _ _ htW_vi] at hbit
       rw [hbit, decide_eq_true hj, Bool.true_and]
-      have hany : ((List.range (NumTerm.evalLen ρ (fun X => (σ X).length) tW)).any fun i =>
+      have hany : ((List.range (tW.evalLen ρ (fun X => (σ X).length))).any fun i =>
           decide ((updateEnv (updateEnv ρ vi j) vq i xStep + 1) * NumTerm.evalLen (updateEnv (updateEnv ρ vi j) vq i)
             (fun X => (σ X).length) tW + i = updateEnv (updateEnv ρ vi j) vq i vi) &&
             OracleCircuit.lookup (σ Rnext) i) = false := by
@@ -3110,12 +3124,9 @@ theorem v1_compR_tblStep {Γ Δ : List SOForm}
         intro q hq
         rw [List.mem_range] at hq
         rw [updateEnv_ne _ _ hne_qx.symm, updateEnv_ne _ _ hne_ix.symm, updateEnv_ne _ _ hne_qi.symm, updateEnv_same,
-          evalLen_updateNum_unused _ _ _ (hasNumVarTerm_of_maxVar_lt (by rw [htW_mv]; omega)),
-          evalLen_updateNum_unused _ _ _ (hasNumVarTerm_of_maxVar_lt (by rw [htW_mv]; omega))]
-        have hne : (ρ xStep + 1) * NumTerm.evalLen ρ (fun X => (σ X).length) tW + q ≠ j := by
-          have hj' : j < (ρ xStep + 1) * NumTerm.evalLen ρ (fun X => (σ X).length) tW := hj
-          omega
-        rw [decide_eq_false hne, Bool.false_and]; exact Bool.false_ne_true
+          evalLen_updateNum_unused _ _ _ htW_vq, evalLen_updateNum_unused _ _ _ htW_vi]
+        rw [decide_eq_false (Nat.ne_of_gt (Nat.lt_of_lt_of_le hj (Nat.le_add_right _ q))), Bool.false_and]
+        exact Bool.false_ne_true
       rw [hany, Bool.or_false]
   have hr0 := v1_s0_1 (Γ := [.bAll vj rowBase (.iff (.mem (.var vj) ZT') (.mem (.var vj) ZT)),
       lrnRowCopyForm vj R0 ZT tW .zero])
@@ -3145,21 +3156,15 @@ theorem v1_compR_tblStep {Γ Δ : List SOForm}
       simp only [List.all_eq_true, List.mem_range, satSigmaB0_iff, satSigmaB0, beq_iff_eq,
         NumTerm.eval, NumTerm.evalLen, updateEnv_same]
       intro q hq
-      rw [updateEnv_ne _ _ (by omega : xStep ≠ vj),
-        evalLen_updateNum_unused _ _ _ (hasNumVarTerm_of_maxVar_lt (by rw [htW_mv]; omega))]
-      have hidx_tbl : (ρ xStep + 1) * NumTerm.evalLen ρ (fun X => (σ X).length) tW + q <
-          ((σ X0).length + 1) * NumTerm.evalLen ρ (fun X => (σ X).length) tW := by
-        have h1' : (ρ xStep + 1 + 1) * NumTerm.evalLen ρ (fun X => (σ X).length) tW ≤
-            ((σ X0).length + 1) * NumTerm.evalLen ρ (fun X => (σ X).length) tW :=
-          Nat.mul_le_mul_right _ (by omega)
-        have h1'' := Nat.add_mul (ρ xStep + 1) 1 (NumTerm.evalLen ρ (fun X => (σ X).length) tW)
-        rw [Nat.one_mul] at h1''
-        have hq' : q < NumTerm.evalLen ρ (fun X => (σ X).length) tW := hq
-        omega
-      have hbit := hcp ((ρ xStep + 1) * NumTerm.evalLen ρ (fun X => (σ X).length) tW + q) (by
+      rw [updateEnv_ne _ _ (Nat.ne_of_lt hvi_x),
+        evalLen_updateNum_unused _ _ _ (hasNumVarTerm_of_zero htW_mv (Nat.lt_of_le_of_lt (Nat.zero_le _) hvi_x))]
+      have hidx_tbl : (ρ xStep + 1) * tW.evalLen ρ (fun X => (σ X).length) + q <
+          ((σ X0).length + 1) * tW.evalLen ρ (fun X => (σ X).length) :=
+        Nat.lt_of_lt_of_le (Nat.succ_mul (ρ xStep + 1) _ ▸ Nat.add_lt_add_left hq _)
+          (Nat.mul_le_mul_right _ (Nat.succ_le_succ (Nat.le_trans h1 (Nat.le_of_lt_succ h2))))
+      have hbit := hcp ((ρ xStep + 1) * tW.evalLen ρ (fun X => (σ X).length) + q) (by
         dsimp only [tTbl, NumTerm.evalLen, NumTerm.eval]; exact hidx_tbl)
-      rw [updateEnv_ne _ _ hne_ix.symm, evalLen_updateNum_unused _ _ _ (hasNumVarTerm_of_maxVar_lt
-        (by rw [htW_mv]; omega))] at hbit
+      rw [updateEnv_ne _ _ hne_ix.symm, evalLen_updateNum_unused _ _ _ htW_vi] at hbit
       rw [hbit, decide_eq_false (Nat.not_lt_of_ge (Nat.le_add_right _ _)), Bool.false_and, Bool.false_or]
       apply Bool.eq_iff_iff.mpr
       rw [List.any_eq_true]
@@ -3167,69 +3172,61 @@ theorem v1_compR_tblStep {Γ Δ : List SOForm}
       · intro hlook
         refine ⟨q, List.mem_range.mpr hq, ?_⟩
         rw [updateEnv_ne _ _ hne_qx.symm, updateEnv_ne _ _ hne_ix.symm, updateEnv_ne _ _ hne_qi.symm, updateEnv_same,
-          evalLen_updateNum_unused _ _ _ (hasNumVarTerm_of_maxVar_lt (by rw [htW_mv]; omega)),
-          evalLen_updateNum_unused _ _ _ (hasNumVarTerm_of_maxVar_lt (by rw [htW_mv]; omega)),
+          evalLen_updateNum_unused _ _ _ htW_vq, evalLen_updateNum_unused _ _ _ htW_vi,
           decide_eq_true rfl, Bool.true_and]
         exact hlook
       · rintro ⟨q', hq', hcond⟩
         rw [List.mem_range] at hq'
         rw [updateEnv_ne _ _ hne_qx.symm, updateEnv_ne _ _ hne_ix.symm, updateEnv_ne _ _ hne_qi.symm, updateEnv_same,
-          evalLen_updateNum_unused _ _ _ (hasNumVarTerm_of_maxVar_lt (by rw [htW_mv]; omega)),
-          evalLen_updateNum_unused _ _ _ (hasNumVarTerm_of_maxVar_lt (by rw [htW_mv]; omega)),
+          evalLen_updateNum_unused _ _ _ htW_vq, evalLen_updateNum_unused _ _ _ htW_vi,
           Bool.and_eq_true, decide_eq_true_eq] at hcond
-        have heq : q' = q := by
-          have hq1 : q < NumTerm.evalLen ρ (fun X => (σ X).length) tW := hq
-          have hq2 : q' < NumTerm.evalLen ρ (fun X => (σ X).length) tW := hq'
-          have hmul : (ρ xStep + 1) * NumTerm.evalLen ρ (fun X => (σ X).length) tW + q' =
-              (ρ xStep + 1) * NumTerm.evalLen ρ (fun X => (σ X).length) tW + q := hcond.1
-          omega
+        have heq : q' = q := Nat.add_left_cancel hcond.1
         subst heq; exact hcond.2
   refine v1_cut1L (.s0 (.bAll vj rowBase (.iff (.mem (.var vj) ZT') (.mem (.var vj) ZT))))
     (.weaken (fun _ mg => by
-        rcases List.mem_cons.mp mg with rfl | m1
-        · exact List.Mem.head _
+        obtain ⟨g, mg', rfl⟩ := List.mem_map.mp mg
+        rcases List.mem_cons.mp mg' with rfl | m1
+        · exact .head _
         · rcases List.mem_cons.mp m1 with rfl | m2
-          · exact List.Mem.tail _ (List.Mem.head _)
+          · exact .tail _ List.mem_cons_self
           · rcases List.mem_cons.mp m2 with rfl | m3
-            · exact List.Mem.tail _ (List.Mem.tail _ hLT_Γ)
+            · exact .tail _ (.tail _ hLT_Γ)
             · rcases List.mem_cons.mp m3 with rfl | m4
-              · exact List.Mem.tail _ (List.Mem.tail _ hYL_Γ)
+              · exact .tail _ (.tail _ hYL_Γ)
               · exact False.elim (List.not_mem_nil m4))
-      (fun _ md => (List.mem_cons.mp md).elim (· ▸ List.mem_cons_self)
-        fun m0 => False.elim (List.not_mem_nil m0)) hpref) ?_
+      (fun _ md => mem_of_singleton md) hpref) ?_
   refine v1_cut1L (.s0 (lrnRowCopyForm vj R0 ZT' tW .zero))
     (.weaken (fun _ mg => by
-        rcases List.mem_cons.mp mg with rfl | m1
-        · exact List.Mem.head _
+        obtain ⟨g, mg', rfl⟩ := List.mem_map.mp mg
+        rcases List.mem_cons.mp mg' with rfl | m1
+        · exact .head _
         · rcases List.mem_cons.mp m1 with rfl | m2
-          · exact List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ hR0_Γ))
+          · exact mem_tail3 hR0_Γ
           · exact False.elim (List.not_mem_nil m2))
-      (fun _ md => (List.mem_cons.mp md).elim (· ▸ List.mem_cons_self)
-        fun m0 => False.elim (List.not_mem_nil m0)) hr0) ?_
+      (fun _ md => mem_of_singleton md) hr0) ?_
   refine v1_cut1L (.s0 (lrnRowCopyForm vj Rnext ZT' tW (.add (.var xStep) .one)))
     (.weaken (fun _ mg => by
-        rcases List.mem_cons.mp mg with rfl | m1
-        · exact List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))
+        obtain ⟨g, mg', rfl⟩ := List.mem_map.mp mg
+        rcases List.mem_cons.mp mg' with rfl | m1
+        · exact mem_tail3 List.mem_cons_self
         · rcases List.mem_cons.mp m1 with rfl | m2
-          · exact List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ hLT_Γ)))
+          · exact mem_tail4 hLT_Γ
           · rcases List.mem_cons.mp m2 with rfl | m3
-            · exact List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ hYL_Γ)))
+            · exact mem_tail4 hYL_Γ
             · rcases List.mem_cons.mp m3 with rfl | m4
-              · exact List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ hRN_len)))
+              · exact mem_tail4 hRN_len
               · exact False.elim (List.not_mem_nil m4))
-      (fun _ md => (List.mem_cons.mp md).elim (· ▸ List.mem_cons_self)
-        fun m0 => False.elim (List.not_mem_nil m0)) hrn) ?_
+      (fun _ md => mem_of_singleton md) hrn) ?_
   exact .weaken (fun _ mg => by
       rcases List.mem_cons.mp mg with rfl | m1
-      · exact List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))
+      · exact mem_tail3 List.mem_cons_self
       · rcases List.mem_cons.mp m1 with rfl | m2
-        · exact List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))
+        · exact .tail _ (.tail _ List.mem_cons_self)
         · rcases List.mem_cons.mp m2 with rfl | m3
-          · exact List.Mem.tail _ (List.Mem.head _)
+          · exact .tail _ List.mem_cons_self
           · rcases List.mem_cons.mp m3 with rfl | m4
-            · exact List.Mem.head _
-            · exact List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _
-                (List.Mem.tail _ m4)))))
+            · exact .head _
+            · exact .tail _ (mem_tail4 m4))
     (fun _ m => m) (huse ZT' hZT')
 
 private theorem opsNoCapture_applyOps_fresh (φ : SOForm) (ops : List SubOp)
@@ -3245,18 +3242,8 @@ private theorem lrnInnerRaw_tail_le_abstract (n2 s3 s4 s5 X0 : Nat) (tW : NumTer
     maxStrVarSO tail ≤ maxStrVarSO (.bEx n2 (.len X0) (.and (.s0 θeq) (.exStr s3 (.len X0) (.and (.s0 θsh)
       (.exStr s4 tW (.and (.s0 θrc1) (.exStr s5 tW (.and (.s0 θrc2) tail)))))))) := by
   dsimp only [maxNumVarSO, maxStrVarSO]
-  refine ⟨?_, ?_⟩
-  · exact Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _)
-      (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _)
-        (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _)
-          (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _)
-            (Nat.le_max_right _ _))))))))
-  · exact Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _)
-      (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _)
-        (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _)
-          (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _)
-            (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _)
-              (Nat.le_max_right _ _))))))))))
+  exact ⟨by (iterate 8 apply step_le_maxR); exact Nat.le_max_right _ _,
+    by (iterate 10 apply step_le_maxR); exact Nat.le_max_right _ _⟩
 
 private theorem lrnTailNoT_parts_le_abstract (s6 s7 : Nat) (tB t0 t1 : NumTerm) (θ0 θ1 θm : SigmaB0Form)
     (B0 S0 S1 : SOForm) :
@@ -3335,12 +3322,12 @@ theorem evalLen_congr_zero : ∀ {t : NumTerm} (_ht : t.maxVar = 0)
       dsimp only [NumTerm.maxVar] at ht; dsimp only [NumTerm.evalLen]
       rw [ht]; exact h0
   | .zero, _, _, _, _, _ | .one, _, _, _, _, _ | .len _, _, _, _, _, _ => rfl
-  | .add t₁ t₂, ht, ρ₁, ρ₂, h0, L => by
-      dsimp only [NumTerm.maxVar] at ht
-      exact congrArg₂ (· + ·) (evalLen_congr_zero (by omega) ρ₁ ρ₂ h0 L) (evalLen_congr_zero (by omega) ρ₁ ρ₂ h0 L)
-  | .mul t₁ t₂, ht, ρ₁, ρ₂, h0, L => by
-      dsimp only [NumTerm.maxVar] at ht
-      exact congrArg₂ (· * ·) (evalLen_congr_zero (by omega) ρ₁ ρ₂ h0 L) (evalLen_congr_zero (by omega) ρ₁ ρ₂ h0 L)
+  | .add _ _, ht, ρ₁, ρ₂, h0, L =>
+      congrArg₂ (· + ·) (evalLen_congr_zero (Nat.eq_zero_of_le_zero (ht ▸ Nat.le_max_left _ _)) ρ₁ ρ₂ h0 L)
+        (evalLen_congr_zero (Nat.eq_zero_of_le_zero (ht ▸ Nat.le_max_right _ _)) ρ₁ ρ₂ h0 L)
+  | .mul _ _, ht, ρ₁, ρ₂, h0, L =>
+      congrArg₂ (· * ·) (evalLen_congr_zero (Nat.eq_zero_of_le_zero (ht ▸ Nat.le_max_left _ _)) ρ₁ ρ₂ h0 L)
+        (evalLen_congr_zero (Nat.eq_zero_of_le_zero (ht ▸ Nat.le_max_right _ _)) ρ₁ ρ₂ h0 L)
 
 /-- `evalOps` preserves string variable `X` not targeted by any `.inr` op. -/
 theorem evalOps_str_eq_of_ne : ∀ (ops : List SubOp) (ρ : Nat → Nat) (σ : Nat → List Bool) (X : Nat),

@@ -51,7 +51,6 @@ and Tseitin parity contradictions (`tseitinCNF`), and establishes the unconditio
 - Daniel Dadush and Samarth Tiwari (2020), *On the Complexity of Branching Proofs*, IPCO 2020.
 -/
 
-set_option maxHeartbeats 1600000
 set_option linter.unusedSimpArgs false
 set_option linter.unusedSectionVars false
 
@@ -613,7 +612,7 @@ theorem farkasBoxLowerAux_bounds {n : Nat} (cnf : CNF n) (ctx : List (CPLineq n)
       apply TermsWeightLe.append
       · intro p hp
         simp only [List.map_cons, List.map_nil, List.mem_singleton] at hp
-        subst hp; simpa using hW v
+        subst hp; dsimp only; rw [Nat.mul_one]; exact hW v
       · exact hw
 
 /-- Derive `∑_v c_v x_v ≥ 0` over all `Fin n` (`n` terms, weights `c v`). -/
@@ -671,7 +670,7 @@ theorem farkasBoxUpperAux_bounds {n : Nat} (cnf : CNF n) (ctx : List (CPLineq n)
       apply TermsWeightLe.append
       · intro p hp
         simp only [List.map_cons, List.map_nil, List.mem_singleton] at hp
-        subst hp; simpa using hW v
+        subst hp; dsimp only; rw [Nat.mul_one]; exact hW v
       · exact hw
 
 /-- Derive `-∑_v c_v x_v ≥ -(∑_v c_v)` over all `Fin n` (`n` terms, weights `c v`). -/
@@ -732,7 +731,8 @@ theorem spBinarySearch {n : Nat} {cnf : CNF n} (a : Fin n → Int)
           dHi.cast (by apply cplineq_ext; intro _; rfl; simp)
         obtain ⟨t, hv, hdp, hlv, hbd⟩ :=
           cont extra lo hlo_ge (by simp at hhi_le; omega) dLo dHi' hdLo_len hdHi_len hdLo_w hdHi_w
-        refine ⟨t, hv, by simpa using hdp, by simpa using hlv, hbd⟩
+        refine ⟨t, hv, by simp only [↓reduceIte, Nat.zero_add]; exact hdp,
+          by simp only [Nat.zero_add, Nat.one_mul]; exact hlv, hbd⟩
       else
         let half := width / 2
         let mid : Int := lo + (half : Int) + 1
@@ -753,8 +753,8 @@ theorem spBinarySearch {n : Nat} {cnf : CNF n} (a : Fin n → Int)
           ((dHi.weaken [q]).cast (by apply cplineq_ext; intro _; rfl; rw [hmid_hi])).castCtx hctxL_eq
         have hdLoL_len : dLoL.terms.length ≤ T_in := by
           dsimp only [dLoL, FarkasDeriv.castCtx, FarkasDeriv.pathLast, FarkasDeriv.cast,
-            FarkasDeriv.path]
-          simpa using hT1
+            FarkasDeriv.path, List.length_singleton]
+          exact hT1
         have hdLoL_w : TermsWeightLe W_in dLoL.terms := fun p hp => by
           dsimp only [dLoL, FarkasDeriv.castCtx, FarkasDeriv.pathLast, FarkasDeriv.cast,
             FarkasDeriv.path] at hp
@@ -775,8 +775,8 @@ theorem spBinarySearch {n : Nat} {cnf : CNF n} (a : Fin n → Int)
             · dsimp only [negSlab, q, mid, wR, half]; omega)).castCtx hctxR_eq
         have hdHiR_len : dHiR.terms.length ≤ T_in := by
           dsimp only [dHiR, FarkasDeriv.castCtx, FarkasDeriv.pathLast, FarkasDeriv.cast,
-            FarkasDeriv.path]
-          simpa using hT1
+            FarkasDeriv.path, List.length_singleton]
+          exact hT1
         have hdHiR_w : TermsWeightLe W_in dHiR.terms := fun p hp => by
           dsimp only [dHiR, FarkasDeriv.castCtx, FarkasDeriv.pathLast, FarkasDeriv.cast,
             FarkasDeriv.path] at hp
@@ -995,6 +995,242 @@ private def phpRootDeriv (n : Nat) :
 
 /-- Helper: given `∑_{i ∈ I} p_{i, j} ≥ 2` (`2 ≤ |I|`), refute `phpCNF n` in depth
 `≤ 2 * Nat.log 2 (|I| - 1) + 4` and exact leaf bound `≤ |I| * (|I| - 1) / 2 + |I|`. -/
+private theorem list_split_half {α : Type _} {L : List α} {k : Nat}
+    (hk : L.length = k) (hnd : L.Nodup) :
+    let h := k / 2
+    L = L.take h ++ L.drop h ∧ (L.take h).Nodup ∧ (L.drop h).Nodup ∧
+      (∀ x ∈ L.take h, x ∉ L.drop h) ∧ (L.take h).length = h ∧ (L.drop h).length = k - h := by
+  intro h
+  have h_eq := (List.take_append_drop h L).symm
+  have hnd_app := List.nodup_append.mp (h_eq ▸ hnd)
+  exact ⟨h_eq, hnd_app.1, hnd_app.2.1, fun x hx hx2 => hnd_app.2.2 x hx x hx2 rfl,
+    by rw [List.length_take]; omega, by rw [List.length_drop]; omega⟩
+
+private theorem log2_half_step (k m : Nat) (_hm1 : 1 ≤ m) (hle : m ≤ (k + 1) / 2) :
+    (if m ≤ 1 then 0 else Nat.log 2 (m - 1) + 1) + 1 ≤ Nat.log 2 (k - 1) + 1 := by
+  if hm : m ≤ 1 then simp [hm]
+  else
+    simp only [hm, ↓reduceIte]
+    rw [← log2_two_mul (by omega : m - 1 ≠ 0)]
+    have := Nat.log_mono_right (b := 2) (show 2 * (m - 1) ≤ k - 1 by omega)
+    omega
+
+private theorem log2_half_substep (k m : Nat) (hm1 : 1 ≤ m) (hle : m ≤ (k + 1) / 2) :
+    (if m ≤ 1 then 0 else Nat.log 2 (m - 1) + 1) ≤ Nat.log 2 (k - 1) := by
+  have := log2_half_step k m hm1 hle; omega
+
+private theorem half_comb_leaves (k : Nat) (hk : 3 ≤ k) :
+    let half := k / 2
+    (half * (half - 1) / 2 + half) +
+      (half * (k - half) + ((k - half) * (k - half - 1) / 2 + (k - half))) ≤
+      k * (k - 1) / 2 + k := by
+  intro half
+  have h2eq : 2 * (half * (half - 1) / 2) = half * (half - 1) :=
+    Nat.mul_div_cancel' (Nat.even_mul_pred_self half |>.two_dvd)
+  have h2eq2 : 2 * ((k - half) * (k - half - 1) / 2) = (k - half) * (k - half - 1) :=
+    Nat.mul_div_cancel' (Nat.even_mul_pred_self (k - half) |>.two_dvd)
+  have h2eqK : 2 * (k * (k - 1) / 2) = k * (k - 1) :=
+    Nat.mul_div_cancel' (Nat.even_mul_pred_self k |>.two_dvd)
+  have hident : half * (half - 1) + 2 * (half * (k - half)) + (k - half) * (k - half - 1) =
+      k * (k - 1) := by
+    let b := k - half
+    have hk_eq' : k = half + b := by dsimp only [b, half]; omega
+    change half * (half - 1) + 2 * (half * b) + b * (b - 1) = k * (k - 1)
+    rw [hk_eq']
+    have h1 : half * (half - 1) + half = half * half := by
+      cases half with | zero => omega | succ m => simp [Nat.mul_succ]
+    have h2 : b * (b - 1) + b = b * b := by
+      cases b with | zero => omega | succ m => simp [Nat.mul_succ]
+    have h3 : (half + b) * (half + b - 1) + (half + b) = (half + b) * (half + b) := by
+      cases hsum : half + b with | zero => omega | succ m => simp [Nat.mul_succ]
+    have hsq : (half + b) * (half + b) = half * half + 2 * (half * b) + b * b := by
+      rw [Nat.add_mul, Nat.mul_add, Nat.mul_add, Nat.mul_comm b half]; omega
+    omega
+  omega
+
+private def phpPigeonSum_split_deriv (n : Nat) (j : Fin n) {A B : List (Fin (n + 1))}
+    {ctx : List (CPLineq ((n + 1) * n))} {c : Int} (a : Int) (hdisj : ∀ x ∈ A, x ∉ B)
+    (d : FarkasDeriv (phpCNF n) ctx (phpPigeonSumIneq n j (A ++ B) c)) :
+    FarkasDeriv (phpCNF n) (ctx ++ [negSlab (phpPigeonSumIneq n j A a)])
+      (phpPigeonSumIneq n j B (c + 1 - a)) :=
+  ((d.weaken [negSlab (phpPigeonSumIneq n j A a)]).add
+    (FarkasDeriv.pathLast (phpCNF n) ctx (negSlab (phpPigeonSumIneq n j A a)))).cast (by
+      apply cplineq_ext
+      · intro v; dsimp only [CPLineq.add, negSlab, phpPigeonSumIneq]
+        by_cases hjv : (decodePhpVar n v).2 = j
+        · by_cases h1 : (decodePhpVar n v).1 ∈ A
+          · simp [hjv, h1, hdisj _ h1]
+          · by_cases h2 : (decodePhpVar n v).1 ∈ B <;> simp [hjv, h1, h2]
+        · simp [hjv]
+      · dsimp only [CPLineq.add, negSlab, phpPigeonSumIneq]; omega)
+
+private theorem phpPigeonSum_split_deriv_terms (n : Nat) (j : Fin n) {A B : List (Fin (n + 1))}
+    {ctx : List (CPLineq ((n + 1) * n))} {c : Int} (a : Int) (hdisj : ∀ x ∈ A, x ∉ B)
+    (d : FarkasDeriv (phpCNF n) ctx (phpPigeonSumIneq n j (A ++ B) c)) :
+    (phpPigeonSum_split_deriv n j a hdisj d).terms.length = d.terms.length + 1 := by
+  dsimp only [phpPigeonSum_split_deriv, FarkasDeriv.cast, FarkasDeriv.add, FarkasDeriv.weaken,
+    FarkasDeriv.pathLast, FarkasDeriv.path]
+  simp only [List.length_append, List.length_singleton]
+
+private theorem phpPair_isContradiction (n : Nat) (j : Fin n) {i₁ i₂ : Fin (n + 1)} :
+    ((phpPigeonSumIneq n j [i₁, i₂] 2).add
+      ⟨fun v => if v = phpVar n i₁ j ∨ v = phpVar n i₂ j then -1 else 0, -1⟩).isContradiction = true := by
+  dsimp only [CPLineq.isContradiction, CPLineq.add, phpPigeonSumIneq]; rw [Bool.and_eq_true]
+  refine ⟨List.all_eq_true.mpr fun v _ => beq_iff_eq.mpr ?_, decide_eq_true (by omega)⟩
+  by_cases h1 : v = phpVar n i₁ j
+  · subst h1; simp [decodePhpVar_phpVar]
+  · by_cases h2 : v = phpVar n i₂ j
+    · subst h2; simp [decodePhpVar_phpVar]
+    · have hno : ¬ ((decodePhpVar n v).2 = j ∧ (decodePhpVar n v).1 ∈ [i₁, i₂]) := by
+        rintro ⟨hjv, hmem⟩
+        rcases List.mem_cons.mp hmem with rfl | h2'
+        · exact h1 ((phpVar_decodePhpVar n v).symm.trans (by rw [hjv]))
+        · exact h2 ((phpVar_decodePhpVar n v).symm.trans (by rw [List.mem_singleton.mp h2', hjv]))
+      simp only [h1, h2, or_self, ↓reduceIte, hno]; rfl
+
+private theorem phpRefuteHole_pairB (n : Nat) (j : Fin n) (i₁ : Fin (n + 1)) :
+    ∀ (m₂ : Nat) (B : List (Fin (n + 1))), B.length = m₂ → B.Nodup → 1 ≤ m₂ → i₁ ∉ B →
+      ∀ (ctxB : List (CPLineq ((n + 1) * n)))
+        (d1 : FarkasDeriv (phpCNF n) ctxB (phpPigeonSumIneq n j [i₁] 1))
+        (d2 : FarkasDeriv (phpCNF n) ctxB (phpPigeonSumIneq n j B 1)),
+        d1.terms.length ≤ n + 3 + ctxB.length → d2.terms.length ≤ n + 3 + ctxB.length →
+        ∃ t : StabbingPlanesTree ((n + 1) * n),
+          t.isValid (phpCNF n) ctxB = true ∧
+          t.depth ≤ (if m₂ ≤ 1 then 0 else Nat.log 2 (m₂ - 1) + 1) ∧ t.leaves ≤ m₂ ∧
+          t.totalFarkasTerms ≤ m₂ *
+            (2 * (n + 3 + ctxB.length + (if m₂ ≤ 1 then 0 else Nat.log 2 (m₂ - 1) + 1)) + 1) := by
+  intro m₂
+  induction m₂ using Nat.strong_induction_on with
+  | h m₂ ih2 =>
+      intro B hm₂ hndB hm₂1 hi₁B ctxB d1 d2 hd1l hd2l
+      if hm2_eq : m₂ = 1 then
+        subst hm2_eq
+        rcases B with _ | ⟨i₂, _ | _⟩
+        · simp at hm₂
+        · have hne : i₁ ≠ i₂ := fun heq => hi₁B (heq ▸ List.mem_cons_self)
+          let d12 : FarkasDeriv (phpCNF n) ctxB (phpPigeonSumIneq n j [i₁, i₂] 2) :=
+            (d1.add d2).cast (by
+              apply cplineq_ext
+              · intro v; dsimp only [CPLineq.add, phpPigeonSumIneq]
+                by_cases h1 : (decodePhpVar n v).1 = i₁
+                · simp [h1, hne]
+                · by_cases h2 : (decodePhpVar n v).1 = i₂ <;> simp [h1, h2, hne.symm]
+              · dsimp only [CPLineq.add, phpPigeonSumIneq]; omega)
+          let dBot := d12.add (phpInjectivityDeriv n ctxB hne j)
+          refine ⟨dBot.toLeaf, dBot.toLeaf_valid (phpPair_isContradiction n j), Nat.zero_le _,
+            by dsimp only [FarkasDeriv.toLeaf, StabbingPlanesTree.leaves]; omega, ?_⟩
+          dsimp only [FarkasDeriv.toLeaf, StabbingPlanesTree.totalFarkasTerms, dBot, d12,
+            FarkasDeriv.cast, FarkasDeriv.add]
+          rw [List.length_append, List.length_append, phpInjectivityDeriv_terms]
+          simp only [Nat.one_mul, Nat.le_refl, ↓reduceIte, Nat.add_zero]; omega
+        · simp at hm₂
+      else
+        obtain ⟨hB_eq, hndB1, hndB2, hdisjB, hlenB1, hlenB2⟩ := list_split_half hm₂ hndB
+        let h2 := m₂ / 2
+        let B₁ := B.take h2; let B₂ := B.drop h2
+        let qB := phpPigeonSumIneq n j B₁ 1
+        let d2L := FarkasDeriv.pathLast (phpCNF n) ctxB qB
+        let d2R := phpPigeonSum_split_deriv n j 1 hdisjB (d2.cast (congrArg (fun L => phpPigeonSumIneq n j L 1) hB_eq))
+        have hlenL : (ctxB ++ [qB]).length = ctxB.length + 1 := by
+          rw [List.length_append, List.length_singleton]
+        have hlenR : (ctxB ++ [negSlab qB]).length = ctxB.length + 1 := by
+          rw [List.length_append, List.length_singleton]
+        obtain ⟨tL, hvL, hdpL, hlvL, hftL⟩ := ih2 h2 (by dsimp only [h2]; omega) B₁ hlenB1 hndB1
+          (by dsimp only [h2]; omega) (fun h => hi₁B (hB_eq ▸ List.mem_append_left _ h))
+          (ctxB ++ [qB]) (d1.weaken [qB]) d2L (by dsimp only [FarkasDeriv.weaken]; omega)
+          (by dsimp only [d2L, FarkasDeriv.pathLast, FarkasDeriv.cast, FarkasDeriv.path,
+                List.length_singleton]; omega)
+        obtain ⟨tR, hvR, hdpR, hlvR, hftR⟩ := ih2 (m₂ - h2) (by dsimp only [h2]; omega) B₂ hlenB2 hndB2
+          (by dsimp only [h2]; omega) (fun h => hi₁B (hB_eq ▸ List.mem_append_right _ h))
+          (ctxB ++ [negSlab qB]) (d1.weaken [negSlab qB]) d2R
+          (by dsimp only [FarkasDeriv.weaken]; omega)
+          (by dsimp only [d2R]; rw [phpPigeonSum_split_deriv_terms]; simp [FarkasDeriv.cast]; omega)
+        have hnm2 : ¬ m₂ ≤ 1 := by omega
+        have hdL := log2_half_step m₂ h2 (by dsimp only [h2]; omega) (by dsimp only [h2]; omega)
+        have hdR := log2_half_step m₂ (m₂ - h2) (by dsimp only [h2]; omega) (by dsimp only [h2]; omega)
+        refine ⟨.branch qB tL tR, by dsimp only [StabbingPlanesTree.isValid]; rw [hvL, hvR]; rfl,
+          ?_, by dsimp only [StabbingPlanesTree.leaves]; omega, ?_⟩
+        · dsimp only [StabbingPlanesTree.depth]; simp only [hnm2, ↓reduceIte]; omega
+        · dsimp only [StabbingPlanesTree.totalFarkasTerms]; simp only [hnm2, ↓reduceIte]
+          have hsum : h2 + (m₂ - h2) = m₂ := by dsimp only [h2]; omega
+          let K := 2 * (n + 3 + ctxB.length + (Nat.log 2 (m₂ - 1) + 1)) + 1
+          have hadd := Nat.add_le_add
+            (Nat.le_trans hftL (Nat.mul_le_mul_left h2 (show _ ≤ K from by rw [hlenL]; omega)))
+            (Nat.le_trans hftR (Nat.mul_le_mul_left (m₂ - h2) (show _ ≤ K from by rw [hlenR]; omega)))
+          rw [← Nat.add_mul, hsum] at hadd; exact hadd
+
+private theorem phpRefuteHole_pairA (n : Nat) (j : Fin n) (I₂ : List (Fin (n + 1))) (mB : Nat)
+    (hmB : I₂.length = mB) (hnd2 : I₂.Nodup) (hmB2 : 2 ≤ mB) :
+    ∀ (m₁ : Nat) (A : List (Fin (n + 1))), A.length = m₁ → A.Nodup → 1 ≤ m₁ → (∀ x ∈ A, x ∉ I₂) →
+      ∀ (ctxA : List (CPLineq ((n + 1) * n)))
+        (dA : FarkasDeriv (phpCNF n) ctxA (phpPigeonSumIneq n j A 1))
+        (dB : FarkasDeriv (phpCNF n) ctxA (phpPigeonSumIneq n j I₂ 1)),
+        dA.terms.length ≤ n + 3 + ctxA.length → dB.terms.length ≤ n + 3 + ctxA.length →
+        ∃ t : StabbingPlanesTree ((n + 1) * n),
+          t.isValid (phpCNF n) ctxA = true ∧
+          t.depth ≤ (if m₁ ≤ 1 then 0 else Nat.log 2 (m₁ - 1) + 1) +
+            (Nat.log 2 (mB - 1) + 1) ∧
+          t.leaves ≤ m₁ * mB ∧
+          t.totalFarkasTerms ≤ m₁ * mB *
+            (2 * (n + 3 + ctxA.length + (if m₁ ≤ 1 then 0 else Nat.log 2 (m₁ - 1) + 1) +
+              (Nat.log 2 (mB - 1) + 1)) + 1) := by
+  intro m₁
+  induction m₁ using Nat.strong_induction_on with
+  | h m₁ ih1 =>
+      intro A hm₁ hndA hm₁1 hdisj ctxA dA dB hdAl hdBl
+      if hm1_eq : m₁ = 1 then
+        subst hm1_eq
+        rcases A with _ | ⟨i₁, _ | _⟩
+        · simp at hm₁
+        · obtain ⟨t, hv, hdp, hlv, hft⟩ := phpRefuteHole_pairB n j i₁ mB I₂ hmB hnd2
+            (by omega) (hdisj i₁ List.mem_cons_self) ctxA dA dB hdAl hdBl
+          have hnk : ¬ mB ≤ 1 := by omega
+          simp only [hnk, ↓reduceIte] at hdp hft
+          refine ⟨t, hv, by simp only [Nat.le_refl, ↓reduceIte, Nat.zero_add]; exact hdp,
+            by simp only [Nat.one_mul]; exact hlv, ?_⟩
+          simp only [Nat.le_refl, ↓reduceIte, Nat.zero_add, Nat.one_mul, Nat.add_zero]; exact hft
+        · simp at hm₁
+      else
+        obtain ⟨hA_eq, hndA1, hndA2, hdisjA, hlenA1, hlenA2⟩ := list_split_half hm₁ hndA
+        let h1 := m₁ / 2; let A₁ := A.take h1; let A₂ := A.drop h1
+        let qA := phpPigeonSumIneq n j A₁ 1
+        let dAL := FarkasDeriv.pathLast (phpCNF n) ctxA qA
+        let dAR := phpPigeonSum_split_deriv n j 1 hdisjA (dA.cast (congrArg (fun L => phpPigeonSumIneq n j L 1) hA_eq))
+        have hlenL : (ctxA ++ [qA]).length = ctxA.length + 1 := by
+          rw [List.length_append, List.length_singleton]
+        have hlenR : (ctxA ++ [negSlab qA]).length = ctxA.length + 1 := by
+          rw [List.length_append, List.length_singleton]
+        obtain ⟨tL, hvL, hdpL, hlvL, hftL⟩ := ih1 h1 (by dsimp only [h1]; omega) A₁ hlenA1 hndA1
+          (by dsimp only [h1]; omega) (fun x hx => hdisj x (hA_eq ▸ List.mem_append_left _ hx))
+          (ctxA ++ [qA]) dAL (dB.weaken [qA])
+          (by dsimp only [dAL, FarkasDeriv.pathLast, FarkasDeriv.cast, FarkasDeriv.path,
+                List.length_singleton]; omega)
+          (by dsimp only [FarkasDeriv.weaken]; omega)
+        obtain ⟨tR, hvR, hdpR, hlvR, hftR⟩ := ih1 (m₁ - h1) (by dsimp only [h1]; omega) A₂ hlenA2 hndA2
+          (by dsimp only [h1]; omega) (fun x hx => hdisj x (hA_eq ▸ List.mem_append_right _ hx))
+          (ctxA ++ [negSlab qA]) dAR (dB.weaken [negSlab qA])
+          (by dsimp only [dAR]; rw [phpPigeonSum_split_deriv_terms]; simp [FarkasDeriv.cast]; omega)
+          (by dsimp only [FarkasDeriv.weaken]; omega)
+        have hnm1 : ¬ m₁ ≤ 1 := by omega
+        have hdL := log2_half_step m₁ h1 (by dsimp only [h1]; omega) (by dsimp only [h1]; omega)
+        have hdR := log2_half_step m₁ (m₁ - h1) (by dsimp only [h1]; omega) (by dsimp only [h1]; omega)
+        refine ⟨.branch qA tL tR, by dsimp only [StabbingPlanesTree.isValid]; rw [hvL, hvR]; rfl,
+          ?_, ?_, ?_⟩
+        · dsimp only [StabbingPlanesTree.depth]; simp only [hnm1, ↓reduceIte]; omega
+        · dsimp only [StabbingPlanesTree.leaves]
+          have hsum : h1 + (m₁ - h1) = m₁ := by dsimp only [h1]; omega
+          have hadd := Nat.add_le_add hlvL hlvR
+          rw [← Nat.add_mul, hsum] at hadd; exact hadd
+        · dsimp only [StabbingPlanesTree.totalFarkasTerms]; simp only [hnm1, ↓reduceIte]
+          have hsum : h1 + (m₁ - h1) = m₁ := by dsimp only [h1]; omega
+          let K := 2 * (n + 3 + ctxA.length + (Nat.log 2 (m₁ - 1) + 1) + (Nat.log 2 (mB - 1) + 1)) + 1
+          have hadd := Nat.add_le_add
+            (Nat.le_trans hftL (Nat.mul_le_mul_left (h1 * mB) (show _ ≤ K from by rw [hlenL]; omega)))
+            (Nat.le_trans hftR (Nat.mul_le_mul_left ((m₁ - h1) * mB) (show _ ≤ K from by rw [hlenR]; omega)))
+          rw [← Nat.add_mul, ← Nat.add_mul, hsum] at hadd; exact hadd
+
+/-- Helper: given `∑_{i ∈ I} p_{i, j} ≥ 2` (`2 ≤ |I|`), refute `phpCNF n` in depth
+`≤ 2 * Nat.log 2 (|I| - 1) + 4` and exact leaf bound `≤ |I| * (|I| - 1) / 2 + |I|`. -/
 private theorem phpRefuteHole (n : Nat) (j : Fin n) :
     ∀ (k : Nat) (I : List (Fin (n + 1))), I.length = k → I.Nodup → 2 ≤ k →
       ∀ (ctx : List (CPLineq ((n + 1) * n)))
@@ -1015,53 +1251,18 @@ private theorem phpRefuteHole (n : Nat) (j : Fin n) :
         rcases I with _ | ⟨i₁, _ | ⟨i₂, _ | _⟩⟩
         · simp at hlen
         · simp at hlen
-        · have hne : i₁ ≠ i₂ := by
-            intro heq; subst heq
-            exact (List.nodup_cons.mp hnd).1 List.mem_cons_self
-          let dInj := phpInjectivityDeriv n ctx hne j
-          let dBot := dI.add dInj
-          have hcon : ((phpPigeonSumIneq n j [i₁, i₂] 2).add
-              ⟨fun v => if v = phpVar n i₁ j ∨ v = phpVar n i₂ j then -1 else 0, -1⟩).isContradiction = true := by
-            dsimp only [CPLineq.isContradiction, CPLineq.add, phpPigeonSumIneq]
-            rw [Bool.and_eq_true]
-            refine ⟨List.all_eq_true.mpr fun v _ => beq_iff_eq.mpr ?_, decide_eq_true (by omega)⟩
-            by_cases h1 : v = phpVar n i₁ j
-            · subst h1; simp [decodePhpVar_phpVar]
-            · by_cases h2 : v = phpVar n i₂ j
-              · subst h2; simp [decodePhpVar_phpVar]
-              · have hno : ¬ ((decodePhpVar n v).2 = j ∧ (decodePhpVar n v).1 ∈ [i₁, i₂]) := by
-                  rintro ⟨hjv, hmem⟩
-                  rcases List.mem_cons.mp hmem with h1' | h2'
-                  · apply h1; rw [← phpVar_decodePhpVar n v, h1', hjv]
-                  · apply h2; rw [← phpVar_decodePhpVar n v, List.mem_singleton.mp h2', hjv]
-                simp only [h1, h2, or_self, ↓reduceIte, hno]; rfl
-          refine ⟨dBot.toLeaf, dBot.toLeaf_valid hcon, Nat.zero_le _,
+        · have hne : i₁ ≠ i₂ := fun heq => (List.nodup_cons.mp hnd).1 (heq ▸ List.mem_cons_self)
+          let dBot := dI.add (phpInjectivityDeriv n ctx hne j)
+          refine ⟨dBot.toLeaf, dBot.toLeaf_valid (phpPair_isContradiction n j), Nat.zero_le _,
             by dsimp only [FarkasDeriv.toLeaf, StabbingPlanesTree.leaves]; omega, ?_⟩
           dsimp only [FarkasDeriv.toLeaf, StabbingPlanesTree.totalFarkasTerms, dBot, FarkasDeriv.add]
-          rw [List.length_append, phpInjectivityDeriv_terms]
-          omega
+          rw [List.length_append, phpInjectivityDeriv_terms]; omega
         · simp at hlen
       else
         have hk3 : 3 ≤ k := by omega
-        let half := k / 2
-        let I₁ := I.take half
-        let I₂ := I.drop half
-        have hI_eq : I = I₁ ++ I₂ := (List.take_append_drop half I).symm
-        have hnd_app : (I₁ ++ I₂).Nodup := hI_eq ▸ hnd
-        have hnd1 : I₁.Nodup := (List.nodup_append.mp hnd_app).1
-        have hnd2 : I₂.Nodup := (List.nodup_append.mp hnd_app).2.1
-        have hdisj : ∀ x ∈ I₁, x ∉ I₂ := fun x hx hx2 => (List.nodup_append.mp hnd_app).2.2 x hx x hx2 rfl
-        have hlen1 : I₁.length = half := by dsimp only [I₁]; rw [List.length_take]; omega
-        have hlen2 : I₂.length = k - half := by dsimp only [I₂]; rw [List.length_drop]; omega
-        have h1_lt : half < k := by dsimp only [half]; omega
-        have h2_lt : k - half < k := by dsimp only [half]; omega
-        have h1_ge1 : 1 ≤ half := by dsimp only [half]; omega
-        have h2_ge2 : 2 ≤ k - half := by dsimp only [half]; omega
-        -- Query 1: `∑_{I₁} p_{i,j} ≥ 2`
-        let q₁ := phpPigeonSumIneq n j I₁ 2
-        let ctxL := ctx ++ [q₁]
-        let ctxR := ctx ++ [negSlab q₁]
-        -- Left child of q₁: `∑_{I₁} ≥ 2`
+        obtain ⟨hI_eq, hnd1, hnd2, hdisj, hlen1, hlen2⟩ := list_split_half hlen hnd
+        let half := k / 2; let I₁ := I.take half; let I₂ := I.drop half
+        let q₁ := phpPigeonSumIneq n j I₁ 2; let ctxL := ctx ++ [q₁]; let ctxR := ctx ++ [negSlab q₁]
         have hLeft : ∃ tL : StabbingPlanesTree ((n + 1) * n),
             tL.isValid (phpCNF n) ctxL = true ∧
             tL.depth ≤ 2 * (Nat.log 2 (k - 1) + 1) + 1 ∧
@@ -1070,7 +1271,7 @@ private theorem phpRefuteHole (n : Nat) (j : Fin n) :
               (2 * (n + 4 + ctx.length + 2 * (Nat.log 2 (k - 1) + 1) + 2)) := by
           if hh1 : half = 1 then
             rcases hI1_cases : I₁ with _ | ⟨i₁, _ | _⟩
-            · rw [hI1_cases] at hlen1; simp at hlen1; omega
+            · dsimp only [I₁] at hI1_cases; rw [hI1_cases] at hlen1; simp at hlen1; omega
             · let d1 : FarkasDeriv (phpCNF n) ctxL (phpPigeonSumIneq n j [i₁] 2) :=
                 (FarkasDeriv.pathLast (phpCNF n) ctx q₁).cast (by dsimp only [q₁]; rw [hI1_cases])
               let dBot := d1.add (FarkasDeriv.boxUpper (phpCNF n) ctxL (phpVar n i₁ j))
@@ -1083,391 +1284,72 @@ private theorem phpRefuteHole (n : Nat) (j : Fin n) :
                 · subst hv; simp [decodePhpVar_phpVar]
                 · have hno : ¬ ((decodePhpVar n v).2 = j ∧ (decodePhpVar n v).1 ∈ [i₁]) := by
                     rintro ⟨hjv, hmem⟩
-                    apply hv; rw [← phpVar_decodePhpVar n v, List.mem_singleton.mp hmem, hjv]
+                    exact hv ((phpVar_decodePhpVar n v).symm.trans (by rw [List.mem_singleton.mp hmem, hjv]))
                   simp only [beq_false_of_ne hv, Bool.false_eq_true, ↓reduceIte, hno]; rfl
               refine ⟨dBot.toLeaf, dBot.toLeaf_valid hcon, Nat.zero_le _,
                 by dsimp only [FarkasDeriv.toLeaf, StabbingPlanesTree.leaves]; simp [hh1], ?_⟩
               dsimp only [FarkasDeriv.toLeaf, StabbingPlanesTree.totalFarkasTerms, dBot,
                 FarkasDeriv.add, d1, FarkasDeriv.pathLast, FarkasDeriv.cast, FarkasDeriv.path,
                 FarkasDeriv.boxUpper]
-              simp only [List.length_append, List.length_singleton, hh1]
-              omega
-            · rw [hI1_cases] at hlen1; simp at hlen1; omega
+              simp only [List.length_append, List.length_singleton, hh1]; omega
+            · dsimp only [I₁] at hI1_cases; rw [hI1_cases] at hlen1; simp at hlen1; omega
           else
-            have hh2 : 2 ≤ half := by omega
-            let d1 : FarkasDeriv (phpCNF n) ctxL (phpPigeonSumIneq n j I₁ 2) :=
-              FarkasDeriv.pathLast (phpCNF n) ctx q₁
-            have hd1_len : d1.terms.length ≤ n + 2 + ctxL.length := by
-              dsimp only [d1, FarkasDeriv.pathLast, FarkasDeriv.cast, FarkasDeriv.path,
-                List.length_singleton]; omega
-            obtain ⟨tL, hvL, hdpL, hlvL, hftL⟩ := ih half h1_lt I₁ hlen1 hnd1 hh2 ctxL d1 hd1_len
-            have hlogL : Nat.log 2 (half - 1) + 1 ≤ Nat.log 2 (k - 1) := by
-              rw [← log2_two_mul (by omega : half - 1 ≠ 0)]
-              exact Nat.log_mono_right (by dsimp only [half]; omega)
+            obtain ⟨tL, hvL, hdpL, hlvL, hftL⟩ := ih half (by dsimp only [half]; omega) I₁ hlen1 hnd1
+              (by omega) ctxL (FarkasDeriv.pathLast (phpCNF n) ctx q₁)
+              (by dsimp only [FarkasDeriv.pathLast, FarkasDeriv.cast, FarkasDeriv.path,
+                    List.length_singleton]; omega)
+            have hlogL := log2_half_substep k half (by dsimp only [half]; omega) (by dsimp only [half]; omega)
+            have hnn : ¬ half ≤ 1 := by omega
+            simp only [hnn, ↓reduceIte] at hlogL
             have hctxL_len : ctxL.length = ctx.length + 1 := by
               dsimp only [ctxL]; rw [List.length_append, List.length_singleton]
             refine ⟨tL, hvL, by omega, hlvL,
               Nat.le_trans hftL (Nat.mul_le_mul_left _ (by rw [hctxL_len]; omega))⟩
-        -- Right child of q₁ (`-∑_{I₁} ≥ -1`): Query 2: `∑_{I₁} ≥ 1`
         let q₂ := phpPigeonSumIneq n j I₁ 1
-        let ctxRL := ctxR ++ [q₂]
-        let ctxRR := ctxR ++ [negSlab q₂]
-        -- Right-Right (`∑_{I₁} ≤ 0`): derive `∑_{I₂} ≥ 2` and recurse on `I₂`
-        have hctxRR_eq : ctx ++ [negSlab q₁, negSlab q₂] = ctxRR := by
-          dsimp only [ctxRR, ctxR]; rw [List.append_assoc]; rfl
-        let dI₂_ge2 : FarkasDeriv (phpCNF n) ctxRR (phpPigeonSumIneq n j I₂ 2) :=
-          (((dI.weaken [negSlab q₁, negSlab q₂]).castCtx hctxRR_eq).add
-            (FarkasDeriv.pathLast (phpCNF n) ctxR (negSlab q₂))).cast (by
-              apply cplineq_ext
-              · intro v
-                dsimp only [CPLineq.add, negSlab, q₂, phpPigeonSumIneq]
-                rw [hI_eq]
-                by_cases hjv : (decodePhpVar n v).2 = j
-                · by_cases h1 : (decodePhpVar n v).1 ∈ I₁
-                  · have h2 : (decodePhpVar n v).1 ∉ I₂ := hdisj _ h1
-                    simp [hjv, h1, h2]
-                  · by_cases h2 : (decodePhpVar n v).1 ∈ I₂ <;> simp [hjv, h1, h2]
-                · simp [hjv]
-              · dsimp only [CPLineq.add, negSlab, q₂, phpPigeonSumIneq]; omega)
+        let ctxRL := ctxR ++ [q₂]; let ctxRR := ctxR ++ [negSlab q₂]
+        let dI₂_ge2 := phpPigeonSum_split_deriv n j 1 hdisj
+          ((dI.weaken [negSlab q₁]).cast (congrArg (fun L => phpPigeonSumIneq n j L 2) hI_eq))
         have hdI₂_len : dI₂_ge2.terms.length ≤ n + 2 + ctxRR.length := by
-          dsimp only [dI₂_ge2, FarkasDeriv.cast, FarkasDeriv.castCtx, FarkasDeriv.add,
-            FarkasDeriv.weaken, FarkasDeriv.pathLast, FarkasDeriv.path, ctxRR, ctxR]
-          simp only [List.length_append, List.length_singleton]
-          omega
-        obtain ⟨tRR, hvRR, hdpRR, hlvRR, hftRR⟩ :=
-          ih (k - half) h2_lt I₂ hlen2 hnd2 h2_ge2 ctxRR dI₂_ge2 hdI₂_len
-        -- Right-Left (`∑_{I₁} ≥ 1` and `-∑_{I₁} ≥ -1`): derive `∑_{I₂} ≥ 1` and search `I₁ × I₂`
+          dsimp only [dI₂_ge2, ctxRR, ctxR]; rw [phpPigeonSum_split_deriv_terms]
+          simp only [FarkasDeriv.cast, FarkasDeriv.weaken, List.length_append, List.length_singleton]; omega
+        obtain ⟨tRR, hvRR, hdpRR, hlvRR, hftRR⟩ := ih (k - half) (by dsimp only [half]; omega) I₂
+          hlen2 hnd2 (by dsimp only [half]; omega) ctxRR dI₂_ge2 hdI₂_len
         let dI₁_ge1 : FarkasDeriv (phpCNF n) ctxRL (phpPigeonSumIneq n j I₁ 1) :=
           FarkasDeriv.pathLast (phpCNF n) ctxR q₂
-        let dI₂_ge1 : FarkasDeriv (phpCNF n) ctxRL (phpPigeonSumIneq n j I₂ 1) :=
-          (((dI.weaken [negSlab q₁]).add (FarkasDeriv.pathLast (phpCNF n) ctx (negSlab q₁))).weaken
-            [q₂]).cast (by
-              apply cplineq_ext
-              · intro v
-                dsimp only [CPLineq.add, negSlab, q₁, phpPigeonSumIneq]
-                rw [hI_eq]
-                by_cases hjv : (decodePhpVar n v).2 = j
-                · by_cases h1 : (decodePhpVar n v).1 ∈ I₁
-                  · have h2 : (decodePhpVar n v).1 ∉ I₂ := hdisj _ h1
-                    simp [hjv, h1, h2]
-                  · by_cases h2 : (decodePhpVar n v).1 ∈ I₂ <;> simp [hjv, h1, h2]
-                · simp [hjv]
-              · dsimp only [CPLineq.add, negSlab, q₁, phpPigeonSumIneq]; omega)
-        -- Helper: for any `i₁ ∈ I₁` with `p_{i₁, j} ≥ 1`, search `I₂` for `i₂ ∈ I₂` and close!
-        have hlog1 : (if half ≤ 1 then 0 else Nat.log 2 (half - 1) + 1) ≤ Nat.log 2 (k - 1) := by
-          if hh : half ≤ 1 then
-            simp [hh]
-          else
-            simp only [hh, ↓reduceIte]
-            rw [← log2_two_mul (by omega : half - 1 ≠ 0)]
-            exact Nat.log_mono_right (by dsimp only [half]; omega)
-        have hlog2 : (if k - half ≤ 1 then 0 else Nat.log 2 (k - half - 1) + 1) ≤
-            Nat.log 2 (k - 1) := by
-          have hn1 : ¬ k - half ≤ 1 := by omega
-          simp only [hn1, ↓reduceIte]
-          rw [← log2_two_mul (by omega : k - half - 1 ≠ 0)]
-          exact Nat.log_mono_right (by dsimp only [half]; omega)
-        -- Use a clean direct search on `I₁` then `I₂`:
-        have hSearchPair : ∀ (m₁ : Nat) (A : List (Fin (n + 1))),
-            A.length = m₁ → A.Nodup → 1 ≤ m₁ → (∀ x ∈ A, x ∈ I₁) →
-            ∀ (ctxA : List (CPLineq ((n + 1) * n)))
-              (dA : FarkasDeriv (phpCNF n) ctxA (phpPigeonSumIneq n j A 1))
-              (dB : FarkasDeriv (phpCNF n) ctxA (phpPigeonSumIneq n j I₂ 1)),
-              dA.terms.length ≤ n + 3 + ctxA.length →
-              dB.terms.length ≤ n + 3 + ctxA.length →
-              ∃ t : StabbingPlanesTree ((n + 1) * n),
-                t.isValid (phpCNF n) ctxA = true ∧
-                t.depth ≤ (if m₁ ≤ 1 then 0 else Nat.log 2 (m₁ - 1) + 1) +
-                  (Nat.log 2 (k - half - 1) + 1) ∧
-                t.leaves ≤ m₁ * (k - half) ∧
-                t.totalFarkasTerms ≤ m₁ * (k - half) *
-                  (2 * (n + 3 + ctxA.length + (if m₁ ≤ 1 then 0 else Nat.log 2 (m₁ - 1) + 1) +
-                    (Nat.log 2 (k - half - 1) + 1)) + 1) := by
-          -- Inner search on `I₂` once `i₁ ∈ I₁` is fixed
-          have hSearchB : ∀ (i₁ : Fin (n + 1)), i₁ ∈ I₁ →
-              ∀ (m₂ : Nat) (B : List (Fin (n + 1))),
-                B.length = m₂ → B.Nodup → 1 ≤ m₂ → (∀ y ∈ B, y ∈ I₂) →
-                ∀ (ctxB : List (CPLineq ((n + 1) * n)))
-                  (d1 : FarkasDeriv (phpCNF n) ctxB (phpPigeonSumIneq n j [i₁] 1))
-                  (d2 : FarkasDeriv (phpCNF n) ctxB (phpPigeonSumIneq n j B 1)),
-                  d1.terms.length ≤ n + 3 + ctxB.length →
-                  d2.terms.length ≤ n + 3 + ctxB.length →
-                  ∃ t : StabbingPlanesTree ((n + 1) * n),
-                    t.isValid (phpCNF n) ctxB = true ∧
-                    t.depth ≤ (if m₂ ≤ 1 then 0 else Nat.log 2 (m₂ - 1) + 1) ∧
-                    t.leaves ≤ m₂ ∧
-                    t.totalFarkasTerms ≤ m₂ *
-                      (2 * (n + 3 + ctxB.length + (if m₂ ≤ 1 then 0 else Nat.log 2 (m₂ - 1) + 1)) + 1) := by
-            intro i₁ hi₁ m₂
-            induction m₂ using Nat.strong_induction_on with
-            | h m₂ ih2 =>
-                intro B hm₂ hndB hm₂1 hsubB ctxB d1 d2 hd1l hd2l
-                if hm2_eq : m₂ = 1 then
-                  subst hm2_eq
-                  rcases B with _ | ⟨i₂, _ | _⟩
-                  · simp at hm₂
-                  · have hne : i₁ ≠ i₂ := fun heq =>
-                      hdisj i₁ hi₁ (heq ▸ hsubB i₂ List.mem_cons_self)
-                    let dInj := phpInjectivityDeriv n ctxB hne j
-                    let dBot := (d1.add d2).add dInj
-                    have hcon : (((phpPigeonSumIneq n j [i₁] 1).add
-                        (phpPigeonSumIneq n j [i₂] 1)).add
-                        ⟨fun v => if v = phpVar n i₁ j ∨ v = phpVar n i₂ j then -1 else 0,
-                          -1⟩).isContradiction = true := by
-                      dsimp only [CPLineq.isContradiction, CPLineq.add, phpPigeonSumIneq]
-                      rw [Bool.and_eq_true]
-                      refine ⟨List.all_eq_true.mpr fun v _ => beq_iff_eq.mpr ?_,
-                        decide_eq_true (by omega)⟩
-                      by_cases h1 : v = phpVar n i₁ j
-                      · subst h1
-                        have h12 : ¬ (i₁ = i₂) := hne
-                        simp [decodePhpVar_phpVar, h12]
-                      · by_cases h2 : v = phpVar n i₂ j
-                        · subst h2
-                          have h21 : ¬ (i₂ = i₁) := fun h => hne h.symm
-                          simp [decodePhpVar_phpVar, h21]
-                        · have hno1 : ¬ ((decodePhpVar n v).2 = j ∧ (decodePhpVar n v).1 = i₁) := by
-                            rintro ⟨hjv, h1'⟩; apply h1; rw [← phpVar_decodePhpVar n v, h1', hjv]
-                          have hno2 : ¬ ((decodePhpVar n v).2 = j ∧ (decodePhpVar n v).1 = i₂) := by
-                            rintro ⟨hjv, h2'⟩; apply h2; rw [← phpVar_decodePhpVar n v, h2', hjv]
-                          simp [h1, h2, hno1, hno2]
-                    refine ⟨dBot.toLeaf, dBot.toLeaf_valid hcon, Nat.zero_le _,
-                      by dsimp only [FarkasDeriv.toLeaf, StabbingPlanesTree.leaves]; omega, ?_⟩
-                    dsimp only [FarkasDeriv.toLeaf, StabbingPlanesTree.totalFarkasTerms, dBot,
-                      FarkasDeriv.add]
-                    rw [List.length_append, List.length_append, phpInjectivityDeriv_terms]
-                    simp only [Nat.one_mul, Nat.le_refl, ↓reduceIte, Nat.add_zero]
-                    omega
-                  · simp at hm₂
-                else
-                  let h2 := m₂ / 2
-                  let B₁ := B.take h2
-                  let B₂ := B.drop h2
-                  have hB_eq : B = B₁ ++ B₂ := (List.take_append_drop h2 B).symm
-                  have hndB_app : (B₁ ++ B₂).Nodup := hB_eq ▸ hndB
-                  have hndB1 : B₁.Nodup := (List.nodup_append.mp hndB_app).1
-                  have hndB2 : B₂.Nodup := (List.nodup_append.mp hndB_app).2.1
-                  have hdisjB : ∀ x ∈ B₁, x ∉ B₂ :=
-                    fun x hx hx2 => (List.nodup_append.mp hndB_app).2.2 x hx x hx2 rfl
-                  have hlenB1 : B₁.length = h2 := by dsimp only [B₁]; rw [List.length_take]; omega
-                  have hlenB2 : B₂.length = m₂ - h2 := by dsimp only [B₂]; rw [List.length_drop]; omega
-                  let qB := phpPigeonSumIneq n j B₁ 1
-                  let d2L : FarkasDeriv (phpCNF n) (ctxB ++ [qB]) (phpPigeonSumIneq n j B₁ 1) :=
-                    FarkasDeriv.pathLast (phpCNF n) ctxB qB
-                  let d2R : FarkasDeriv (phpCNF n) (ctxB ++ [negSlab qB]) (phpPigeonSumIneq n j B₂ 1) :=
-                    ((d2.weaken [negSlab qB]).add (FarkasDeriv.pathLast (phpCNF n) ctxB (negSlab qB))).cast (by
-                      apply cplineq_ext
-                      · intro v
-                        dsimp only [CPLineq.add, negSlab, qB, phpPigeonSumIneq]
-                        rw [hB_eq]
-                        by_cases hjv : (decodePhpVar n v).2 = j
-                        · by_cases h1 : (decodePhpVar n v).1 ∈ B₁
-                          · simp [hjv, h1, hdisjB _ h1]
-                          · by_cases h2' : (decodePhpVar n v).1 ∈ B₂ <;> simp [hjv, h1, h2']
-                        · simp [hjv]
-                      · dsimp only [CPLineq.add, negSlab, qB, phpPigeonSumIneq]; omega)
-                  have hlenL : (ctxB ++ [qB]).length = ctxB.length + 1 := by
-                    rw [List.length_append, List.length_singleton]
-                  have hlenR : (ctxB ++ [negSlab qB]).length = ctxB.length + 1 := by
-                    rw [List.length_append, List.length_singleton]
-                  obtain ⟨tL, hvL, hdpL, hlvL, hftL⟩ := ih2 h2 (by dsimp only [h2]; omega) B₁ hlenB1 hndB1
-                    (by dsimp only [h2]; omega) (fun y hy => hsubB y (hB_eq ▸ List.mem_append_left _ hy))
-                    (ctxB ++ [qB]) (d1.weaken [qB]) d2L (by dsimp only [FarkasDeriv.weaken]; omega)
-                    (by dsimp only [d2L, FarkasDeriv.pathLast, FarkasDeriv.cast, FarkasDeriv.path,
-                          List.length_singleton]; omega)
-                  obtain ⟨tR, hvR, hdpR, hlvR, hftR⟩ := ih2 (m₂ - h2) (by dsimp only [h2]; omega) B₂ hlenB2 hndB2
-                    (by dsimp only [h2]; omega) (fun y hy => hsubB y (hB_eq ▸ List.mem_append_right _ hy))
-                    (ctxB ++ [negSlab qB]) (d1.weaken [negSlab qB]) d2R (by dsimp only [FarkasDeriv.weaken]; omega)
-                    (by dsimp only [d2R, FarkasDeriv.cast, FarkasDeriv.add, FarkasDeriv.weaken,
-                          FarkasDeriv.pathLast, FarkasDeriv.path]
-                        simp only [List.length_append, List.length_singleton]; omega)
-                  have hstep : ∀ m : Nat, 1 ≤ m → m ≤ (m₂ + 1) / 2 →
-                      (if m ≤ 1 then 0 else Nat.log 2 (m - 1) + 1) + 1 ≤ Nat.log 2 (m₂ - 1) + 1 := by
-                    intro m hm1 hle
-                    if hm_eq : m ≤ 1 then simp [hm_eq]
-                    else
-                      simp only [hm_eq, ↓reduceIte]
-                      rw [← log2_two_mul (by omega : m - 1 ≠ 0)]
-                      have := Nat.log_mono_right (b := 2) (show 2 * (m - 1) ≤ m₂ - 1 by omega)
-                      omega
-                  have hnm2 : ¬ m₂ ≤ 1 := by omega
-                  have hdL := hstep h2 (by dsimp only [h2]; omega) (by dsimp only [h2]; omega)
-                  have hdR := hstep (m₂ - h2) (by dsimp only [h2]; omega) (by dsimp only [h2]; omega)
-                  refine ⟨.branch qB tL tR, by dsimp only [StabbingPlanesTree.isValid]; rw [hvL, hvR]; rfl,
-                    ?_, ?_, ?_⟩
-                  · dsimp only [StabbingPlanesTree.depth]; simp only [hnm2, ↓reduceIte]; omega
-                  · dsimp only [StabbingPlanesTree.leaves]; omega
-                  · dsimp only [StabbingPlanesTree.totalFarkasTerms]
-                    simp only [hnm2, ↓reduceIte]
-                    have hsum : h2 + (m₂ - h2) = m₂ := by dsimp only [h2]; omega
-                    let K := 2 * (n + 3 + ctxB.length + (Nat.log 2 (m₂ - 1) + 1)) + 1
-                    have hL' : tL.totalFarkasTerms ≤ h2 * K :=
-                      Nat.le_trans hftL (Nat.mul_le_mul_left h2 (by dsimp only [K]; rw [hlenL]; omega))
-                    have hR' : tR.totalFarkasTerms ≤ (m₂ - h2) * K :=
-                      Nat.le_trans hftR (Nat.mul_le_mul_left (m₂ - h2) (by dsimp only [K]; rw [hlenR]; omega))
-                    have hadd := Nat.add_le_add hL' hR'
-                    rw [← Nat.add_mul, hsum] at hadd
-                    exact hadd
-          intro m₁
-          induction m₁ using Nat.strong_induction_on with
-          | h m₁ ih1 =>
-              intro A hm₁ hndA hm₁1 hsubA ctxA dA dB hdAl hdBl
-              if hm1_eq : m₁ = 1 then
-                subst hm1_eq
-                rcases A with _ | ⟨i₁, _ | _⟩
-                · simp at hm₁
-                · obtain ⟨t, hv, hdp, hlv, hft⟩ := hSearchB i₁ (hsubA i₁ List.mem_cons_self)
-                    (k - half) I₂ hlen2 hnd2 (by omega) (fun _ h => h) ctxA dA dB hdAl hdBl
-                  have hnk : ¬ k - half ≤ 1 := by omega
-                  simp only [hnk, ↓reduceIte] at hdp hft
-                  refine ⟨t, hv, by simp; exact hdp, by simpa using hlv, ?_⟩
-                  simp only [Nat.le_refl, ↓reduceIte, Nat.zero_add, Nat.one_mul, Nat.add_zero]
-                  exact hft
-                · simp at hm₁
-              else
-                let h1 := m₁ / 2
-                let A₁ := A.take h1
-                let A₂ := A.drop h1
-                have hA_eq : A = A₁ ++ A₂ := (List.take_append_drop h1 A).symm
-                have hndA_app : (A₁ ++ A₂).Nodup := hA_eq ▸ hndA
-                have hndA1 : A₁.Nodup := (List.nodup_append.mp hndA_app).1
-                have hndA2 : A₂.Nodup := (List.nodup_append.mp hndA_app).2.1
-                have hdisjA : ∀ x ∈ A₁, x ∉ A₂ :=
-                  fun x hx hx2 => (List.nodup_append.mp hndA_app).2.2 x hx x hx2 rfl
-                have hlenA1 : A₁.length = h1 := by dsimp only [A₁]; rw [List.length_take]; omega
-                have hlenA2 : A₂.length = m₁ - h1 := by dsimp only [A₂]; rw [List.length_drop]; omega
-                let qA := phpPigeonSumIneq n j A₁ 1
-                let dAL : FarkasDeriv (phpCNF n) (ctxA ++ [qA]) (phpPigeonSumIneq n j A₁ 1) :=
-                  FarkasDeriv.pathLast (phpCNF n) ctxA qA
-                let dAR : FarkasDeriv (phpCNF n) (ctxA ++ [negSlab qA]) (phpPigeonSumIneq n j A₂ 1) :=
-                  ((dA.weaken [negSlab qA]).add (FarkasDeriv.pathLast (phpCNF n) ctxA (negSlab qA))).cast (by
-                    apply cplineq_ext
-                    · intro v
-                      dsimp only [CPLineq.add, negSlab, qA, phpPigeonSumIneq]
-                      rw [hA_eq]
-                      by_cases hjv : (decodePhpVar n v).2 = j
-                      · by_cases h1' : (decodePhpVar n v).1 ∈ A₁
-                        · simp [hjv, h1', hdisjA _ h1']
-                        · by_cases h2' : (decodePhpVar n v).1 ∈ A₂ <;> simp [hjv, h1', h2']
-                      · simp [hjv]
-                    · dsimp only [CPLineq.add, negSlab, qA, phpPigeonSumIneq]; omega)
-                have hlenL : (ctxA ++ [qA]).length = ctxA.length + 1 := by
-                  rw [List.length_append, List.length_singleton]
-                have hlenR : (ctxA ++ [negSlab qA]).length = ctxA.length + 1 := by
-                  rw [List.length_append, List.length_singleton]
-                obtain ⟨tL, hvL, hdpL, hlvL, hftL⟩ := ih1 h1 (by dsimp only [h1]; omega) A₁ hlenA1 hndA1
-                  (by dsimp only [h1]; omega) (fun x hx => hsubA x (hA_eq ▸ List.mem_append_left _ hx))
-                  (ctxA ++ [qA]) dAL (dB.weaken [qA])
-                  (by dsimp only [dAL, FarkasDeriv.pathLast, FarkasDeriv.cast, FarkasDeriv.path,
-                        List.length_singleton]; omega)
-                  (by dsimp only [FarkasDeriv.weaken]; omega)
-                obtain ⟨tR, hvR, hdpR, hlvR, hftR⟩ := ih1 (m₁ - h1) (by dsimp only [h1]; omega) A₂ hlenA2 hndA2
-                  (by dsimp only [h1]; omega) (fun x hx => hsubA x (hA_eq ▸ List.mem_append_right _ hx))
-                  (ctxA ++ [negSlab qA]) dAR (dB.weaken [negSlab qA])
-                  (by dsimp only [dAR, FarkasDeriv.cast, FarkasDeriv.add, FarkasDeriv.weaken,
-                        FarkasDeriv.pathLast, FarkasDeriv.path]
-                      simp only [List.length_append, List.length_singleton]; omega)
-                  (by dsimp only [FarkasDeriv.weaken]; omega)
-                have hstep : ∀ m : Nat, 1 ≤ m → m ≤ (m₁ + 1) / 2 →
-                    (if m ≤ 1 then 0 else Nat.log 2 (m - 1) + 1) + 1 ≤ Nat.log 2 (m₁ - 1) + 1 := by
-                  intro m hm1 hle
-                  if hm_eq : m ≤ 1 then simp [hm_eq]
-                  else
-                    simp only [hm_eq, ↓reduceIte]
-                    rw [← log2_two_mul (by omega : m - 1 ≠ 0)]
-                    have := Nat.log_mono_right (b := 2) (show 2 * (m - 1) ≤ m₁ - 1 by omega)
-                    omega
-                have hnm1 : ¬ m₁ ≤ 1 := by omega
-                have hdL := hstep h1 (by dsimp only [h1]; omega) (by dsimp only [h1]; omega)
-                have hdR := hstep (m₁ - h1) (by dsimp only [h1]; omega) (by dsimp only [h1]; omega)
-                refine ⟨.branch qA tL tR, by dsimp only [StabbingPlanesTree.isValid]; rw [hvL, hvR]; rfl,
-                  ?_, ?_, ?_⟩
-                · dsimp only [StabbingPlanesTree.depth]; simp only [hnm1, ↓reduceIte]; omega
-                · dsimp only [StabbingPlanesTree.leaves]
-                  have hsum : h1 + (m₁ - h1) = m₁ := by dsimp only [h1]; omega
-                  have hadd := Nat.add_le_add hlvL hlvR
-                  rw [← Nat.add_mul, hsum] at hadd
-                  exact hadd
-                · dsimp only [StabbingPlanesTree.totalFarkasTerms]
-                  simp only [hnm1, ↓reduceIte]
-                  have hsum : h1 + (m₁ - h1) = m₁ := by dsimp only [h1]; omega
-                  let K := 2 * (n + 3 + ctxA.length + (Nat.log 2 (m₁ - 1) + 1) +
-                    (Nat.log 2 (k - half - 1) + 1)) + 1
-                  have hL' : tL.totalFarkasTerms ≤ h1 * (k - half) * K :=
-                    Nat.le_trans hftL (Nat.mul_le_mul_left (h1 * (k - half)) (by dsimp only [K]; rw [hlenL]; omega))
-                  have hR' : tR.totalFarkasTerms ≤ (m₁ - h1) * (k - half) * K :=
-                    Nat.le_trans hftR (Nat.mul_le_mul_left ((m₁ - h1) * (k - half))
-                      (by dsimp only [K]; rw [hlenR]; omega))
-                  have hadd := Nat.add_le_add hL' hR'
-                  rw [← Nat.add_mul, ← Nat.add_mul, hsum] at hadd
-                  exact hadd
-        -- Combine Left, Right-Left, Right-Right
-        obtain ⟨tL, hvL, hdpL, hlvL, hftL⟩ := hLeft
+        let dI₂_ge1 := ((phpPigeonSum_split_deriv n j 2 hdisj
+          (dI.cast (congrArg (fun L => phpPigeonSumIneq n j L 2) hI_eq))).weaken [q₂]).cast rfl
         have hctxRL_len : ctxRL.length = ctx.length + 2 := by
           dsimp only [ctxRL, ctxR]; simp only [List.length_append, List.length_singleton]
-        obtain ⟨tRL, hvRL, hdpRL, hlvRL, hftRL⟩ := hSearchPair half I₁ hlen1 hnd1 h1_ge1
-          (fun _ h => h) ctxRL dI₁_ge1 dI₂_ge1
-          (by dsimp only [dI₁_ge1, FarkasDeriv.pathLast, FarkasDeriv.cast, FarkasDeriv.path]
-              rw [List.length_singleton]; omega)
-          (by dsimp only [dI₂_ge1, FarkasDeriv.cast, FarkasDeriv.weaken, FarkasDeriv.add,
-                FarkasDeriv.pathLast, FarkasDeriv.path]
-              simp only [List.length_append, List.length_singleton]; omega)
         have hctxRR_len : ctxRR.length = ctx.length + 2 := by
           dsimp only [ctxRR, ctxR]; simp only [List.length_append, List.length_singleton]
-        have hlogRR : Nat.log 2 (k - half - 1) + 1 ≤ Nat.log 2 (k - 1) := by
-          rw [← log2_two_mul (by omega : k - half - 1 ≠ 0)]
-          exact Nat.log_mono_right (by dsimp only [half]; omega)
-        -- Key combinatorial identity: C(half, 2) + half*(k - half) + C(k - half, 2) = C(k, 2)
-        have hcomb_leaves : (half * (half - 1) / 2 + half) +
-            (half * (k - half) + ((k - half) * (k - half - 1) / 2 + (k - half))) ≤
-            k * (k - 1) / 2 + k := by
-          have h2eq : 2 * (half * (half - 1) / 2) = half * (half - 1) :=
-            Nat.mul_div_cancel' (Nat.even_mul_pred_self half |>.two_dvd)
-          have h2eq2 : 2 * ((k - half) * (k - half - 1) / 2) = (k - half) * (k - half - 1) :=
-            Nat.mul_div_cancel' (Nat.even_mul_pred_self (k - half) |>.two_dvd)
-          have h2eqK : 2 * (k * (k - 1) / 2) = k * (k - 1) :=
-            Nat.mul_div_cancel' (Nat.even_mul_pred_self k |>.two_dvd)
-          have hident : half * (half - 1) + 2 * (half * (k - half)) + (k - half) * (k - half - 1) =
-              k * (k - 1) := by
-            let b := k - half
-            have hk_eq' : k = half + b := by dsimp only [b, half]; omega
-            change half * (half - 1) + 2 * (half * b) + b * (b - 1) = k * (k - 1)
-            rw [hk_eq']
-            have h1 : half * (half - 1) + half = half * half := by
-              cases half with | zero => omega | succ m => simp [Nat.mul_succ]
-            have h2 : b * (b - 1) + b = b * b := by
-              cases b with | zero => omega | succ m => simp [Nat.mul_succ]
-            have h3 : (half + b) * (half + b - 1) + (half + b) = (half + b) * (half + b) := by
-              have hpos : 1 ≤ half + b := by omega
-              cases hsum : half + b with
-              | zero => omega
-              | succ m => simp [Nat.mul_succ]
-            have hsq : (half + b) * (half + b) = half * half + 2 * (half * b) + b * b := by
-              rw [Nat.add_mul, Nat.mul_add, Nat.mul_add, Nat.mul_comm b half]
-              omega
-            omega
-          omega
-        refine ⟨.branch q₁ tL (.branch q₂ tRL tRR), ?_, ?_, ?_, ?_⟩
-        · dsimp only [StabbingPlanesTree.isValid]; rw [hvL, hvRL, hvRR]; rfl
-        · dsimp only [StabbingPlanesTree.depth]; omega
-        · dsimp only [StabbingPlanesTree.leaves]; omega
-        · dsimp only [StabbingPlanesTree.totalFarkasTerms]
-          let M := 2 * (n + 4 + ctx.length + 2 * (Nat.log 2 (k - 1) + 1) + 2)
-          have hRL_bd : tRL.totalFarkasTerms ≤ half * (k - half) * M :=
-            Nat.le_trans hftRL (Nat.mul_le_mul_left (half * (k - half)) (by
-              dsimp only [M]; rw [hctxRL_len]; omega))
-          have hRR_bd : tRR.totalFarkasTerms ≤
-              ((k - half) * (k - half - 1) / 2 + (k - half)) * M :=
-            Nat.le_trans hftRR (Nat.mul_le_mul_left ((k - half) * (k - half - 1) / 2 + (k - half)) (by
-              dsimp only [M]; rw [hctxRR_len]; omega))
-          have hsum_bd := Nat.add_le_add hftL (Nat.add_le_add hRL_bd hRR_bd)
-          have hfac : (half * (half - 1) / 2 + half) * M +
-              (half * (k - half) * M + ((k - half) * (k - half - 1) / 2 + (k - half)) * M) =
-              ((half * (half - 1) / 2 + half) +
-                (half * (k - half) + ((k - half) * (k - half - 1) / 2 + (k - half)))) * M := by
-            simp only [Nat.add_mul]
-          rw [hfac] at hsum_bd
-          exact Nat.le_trans hsum_bd (Nat.mul_le_mul_right M hcomb_leaves)
+        obtain ⟨tL, hvL, hdpL, hlvL, hftL⟩ := hLeft
+        obtain ⟨tRL, hvRL, hdpRL, hlvRL, hftRL⟩ := phpRefuteHole_pairA n j I₂ (k - half) hlen2 hnd2
+          (by dsimp only [half]; omega) half I₁ hlen1 hnd1 (by dsimp only [half]; omega) hdisj
+          ctxRL dI₁_ge1 dI₂_ge1
+          (by dsimp only [dI₁_ge1, FarkasDeriv.pathLast, FarkasDeriv.cast, FarkasDeriv.path]; simp; omega)
+          (by dsimp only [dI₂_ge1, FarkasDeriv.cast, FarkasDeriv.weaken]; rw [phpPigeonSum_split_deriv_terms]
+              simp only [FarkasDeriv.cast]; omega)
+        have hlog1 := log2_half_substep k half (by dsimp only [half]; omega) (by dsimp only [half]; omega)
+        have hlogRR := log2_half_substep k (k - half) (by dsimp only [half]; omega) (by dsimp only [half]; omega)
+        have hnk2 : ¬ k - half ≤ 1 := by dsimp only [half]; omega
+        simp only [hnk2, ↓reduceIte] at hlogRR
+        refine ⟨.branch q₁ tL (.branch q₂ tRL tRR),
+          by dsimp only [StabbingPlanesTree.isValid]; rw [hvL, hvRL, hvRR]; rfl,
+          by dsimp only [StabbingPlanesTree.depth]; omega,
+          by dsimp only [StabbingPlanesTree.leaves]
+             exact Nat.le_trans (Nat.add_le_add hlvL (Nat.add_le_add hlvRL hlvRR)) (half_comb_leaves k hk3), ?_⟩
+        dsimp only [StabbingPlanesTree.totalFarkasTerms]
+        let M := 2 * (n + 4 + ctx.length + 2 * (Nat.log 2 (k - 1) + 1) + 2)
+        have hsum_bd := Nat.add_le_add hftL (Nat.add_le_add
+          (Nat.le_trans hftRL (Nat.mul_le_mul_left _ (show _ ≤ M from by rw [hctxRL_len]; omega)))
+          (Nat.le_trans hftRR (Nat.mul_le_mul_left _ (show _ ≤ M from by rw [hctxRR_len]; omega))))
+        have hfac : (half * (half - 1) / 2 + half) * M +
+            (half * (k - half) * M + ((k - half) * (k - half - 1) / 2 + (k - half)) * M) =
+            ((half * (half - 1) / 2 + half) +
+              (half * (k - half) + ((k - half) * (k - half - 1) / 2 + (k - half)))) * M := by
+          simp only [Nat.add_mul]
+        rw [hfac] at hsum_bd
+        exact Nat.le_trans hsum_bd (Nat.mul_le_mul_right M (half_comb_leaves k hk3))
 
 /-- Helper: balanced hole-halving refutation of `phpCNF n` (`1 ≤ n`). -/
 private theorem phpHoleHalving (n : Nat) (hn : 1 ≤ n) :
@@ -1493,43 +1375,29 @@ private theorem phpHoleHalving (n : Nat) (hn : 1 ≤ n) :
         · let dH : FarkasDeriv (phpCNF n) ctx (phpPigeonSumIneq n j (List.finRange (n + 1)) 2) :=
             dJ.cast (by
               apply cplineq_ext
-              · intro v; dsimp only [phpHoleSumIneq, phpPigeonSumIneq]
-                simp [List.mem_finRange]
+              · intro v; dsimp only [phpHoleSumIneq, phpPigeonSumIneq]; simp [List.mem_finRange]
               · dsimp only [phpHoleSumIneq, phpPigeonSumIneq]; rfl)
           obtain ⟨t, hv, hdp, hlv, hft⟩ := phpRefuteHole n j (n + 1) (List.finRange (n + 1))
             (List.length_finRange) (List.nodup_finRange (n + 1)) (by omega) ctx dH hdJ_len
-          refine ⟨t, hv, ?_, by simpa using hlv, ?_⟩
-          · simp only [Nat.le_refl, ↓reduceIte, Nat.zero_add]
-            simpa using hdp
-          · simp only [Nat.one_mul]
-            exact Nat.le_trans hft (Nat.mul_le_mul_left _ (by
-              have hsub : n + 1 - 1 = n := Nat.add_sub_cancel n 1
-              rw [hsub]; omega))
+          refine ⟨t, hv, by simp only [Nat.le_refl, ↓reduceIte, Nat.zero_add]; exact hdp,
+            by simp only [Nat.one_mul]; exact hlv, ?_⟩
+          simp only [Nat.one_mul]
+          exact Nat.le_trans hft (Nat.mul_le_mul_left _ (by rw [Nat.add_sub_cancel]; omega))
         · simp at hm
       else
-        let half := m / 2
-        let J₁ := J.take half
-        let J₂ := J.drop half
-        have hJ_eq : J = J₁ ++ J₂ := (List.take_append_drop half J).symm
-        have hnd_app : (J₁ ++ J₂).Nodup := hJ_eq ▸ hnd
-        have hnd1 : J₁.Nodup := (List.nodup_append.mp hnd_app).1
-        have hnd2 : J₂.Nodup := (List.nodup_append.mp hnd_app).2.1
-        have hdisj : ∀ x ∈ J₁, x ∉ J₂ :=
-          fun x hx hx2 => (List.nodup_append.mp hnd_app).2.2 x hx x hx2 rfl
-        have hlen1 : J₁.length = half := by dsimp only [J₁]; rw [List.length_take]; omega
-        have hlen2 : J₂.length = m - half := by dsimp only [J₂]; rw [List.length_drop]; omega
+        obtain ⟨hJ_eq, hnd1, hnd2, hdisj, hlen1, hlen2⟩ := list_split_half hm hnd
+        let half := m / 2; let J₁ := J.take half; let J₂ := J.drop half
         let q := phpHoleSumIneq n J₁
-        let dL : FarkasDeriv (phpCNF n) (ctx ++ [q]) (phpHoleSumIneq n J₁) :=
-          FarkasDeriv.pathLast (phpCNF n) ctx q
+        let dL := FarkasDeriv.pathLast (phpCNF n) ctx q
         let dR : FarkasDeriv (phpCNF n) (ctx ++ [negSlab q]) (phpHoleSumIneq n J₂) :=
           ((dJ.weaken [negSlab q]).add (FarkasDeriv.pathLast (phpCNF n) ctx (negSlab q))).cast (by
             apply cplineq_ext
-            · intro v
-              dsimp only [CPLineq.add, negSlab, q, phpHoleSumIneq]
-              rw [hJ_eq]
+            · intro v; dsimp only [CPLineq.add, negSlab, q, phpHoleSumIneq]
+              have hmem : (decodePhpVar n v).2 ∈ J ↔ (decodePhpVar n v).2 ∈ J₁ ∨ (decodePhpVar n v).2 ∈ J₂ := by
+                dsimp only [J₁, J₂]; rw [← List.mem_append, ← hJ_eq]
               by_cases h1 : (decodePhpVar n v).2 ∈ J₁
-              · simp [h1, hdisj _ h1]
-              · by_cases h2 : (decodePhpVar n v).2 ∈ J₂ <;> simp [h1, h2]
+              · simp [hmem, h1, show (decodePhpVar n v).2 ∉ J₂ from hdisj _ h1]
+              · by_cases h2 : (decodePhpVar n v).2 ∈ J₂ <;> simp [hmem, h1, h2]
             · dsimp only [CPLineq.add, negSlab, q, phpHoleSumIneq]; rw [hlen1, hlen2, hm]; omega)
         have hlenL : (ctx ++ [q]).length = ctx.length + 1 := by
           rw [List.length_append, List.length_singleton]
@@ -1542,40 +1410,23 @@ private theorem phpHoleHalving (n : Nat) (hn : 1 ≤ n) :
         obtain ⟨tR, hvR, hdpR, hlvR, hftR⟩ := ih (m - half) (by dsimp only [half]; omega) J₂ hlen2 hnd2
           (by dsimp only [half]; omega) (ctx ++ [negSlab q]) dR
           (by dsimp only [dR, FarkasDeriv.cast, FarkasDeriv.add, FarkasDeriv.weaken,
-                FarkasDeriv.pathLast, FarkasDeriv.path]
-              simp only [List.length_append, List.length_singleton]; omega)
-        have hstep : ∀ k : Nat, 1 ≤ k → k ≤ (m + 1) / 2 →
-            (if k ≤ 1 then 0 else Nat.log 2 (k - 1) + 1) + 1 ≤ Nat.log 2 (m - 1) + 1 := by
-          intro k hk1 hle
-          if hk_eq : k ≤ 1 then simp [hk_eq]
-          else
-            simp only [hk_eq, ↓reduceIte]
-            rw [← log2_two_mul (by omega : k - 1 ≠ 0)]
-            have := Nat.log_mono_right (b := 2) (show 2 * (k - 1) ≤ m - 1 by omega)
-            omega
+                FarkasDeriv.pathLast, FarkasDeriv.path]; simp only [List.length_append, List.length_singleton]; omega)
         have hnm : ¬ m ≤ 1 := by omega
-        have hdL := hstep half (by dsimp only [half]; omega) (by dsimp only [half]; omega)
-        have hdR := hstep (m - half) (by dsimp only [half]; omega) (by dsimp only [half]; omega)
+        have hdL := log2_half_step m half (by dsimp only [half]; omega) (by dsimp only [half]; omega)
+        have hdR := log2_half_step m (m - half) (by dsimp only [half]; omega) (by dsimp only [half]; omega)
         refine ⟨.branch q tL tR, by dsimp only [StabbingPlanesTree.isValid]; rw [hvL, hvR]; rfl,
-          ?_, ?_, ?_⟩
-        · dsimp only [StabbingPlanesTree.depth]; simp only [hnm, ↓reduceIte]; omega
+          by dsimp only [StabbingPlanesTree.depth]; simp only [hnm, ↓reduceIte]; omega, ?_, ?_⟩
         · dsimp only [StabbingPlanesTree.leaves]
           have hsum : half + (m - half) = m := by dsimp only [half]; omega
           have hadd := Nat.add_le_add hlvL hlvR
-          rw [← Nat.add_mul, hsum] at hadd
-          exact hadd
+          rw [← Nat.add_mul, hsum] at hadd; exact hadd
         · dsimp only [StabbingPlanesTree.totalFarkasTerms]
           have hsum : half + (m - half) = m := by dsimp only [half]; omega
           let K := 2 * (n + 4 + ctx.length + m + 2 * (Nat.log 2 n + 1) + 2)
-          have hL' : tL.totalFarkasTerms ≤ half * ((n + 1) * n / 2 + (n + 1)) * K :=
-            Nat.le_trans hftL (Nat.mul_le_mul_left (half * ((n + 1) * n / 2 + (n + 1)))
-              (by dsimp only [K]; rw [hlenL]; dsimp only [half]; omega))
-          have hR' : tR.totalFarkasTerms ≤ (m - half) * ((n + 1) * n / 2 + (n + 1)) * K :=
-            Nat.le_trans hftR (Nat.mul_le_mul_left ((m - half) * ((n + 1) * n / 2 + (n + 1)))
-              (by dsimp only [K]; rw [hlenR]; dsimp only [half]; omega))
-          have hadd := Nat.add_le_add hL' hR'
-          rw [← Nat.add_mul, ← Nat.add_mul, hsum] at hadd
-          exact hadd
+          have hadd := Nat.add_le_add
+            (Nat.le_trans hftL (Nat.mul_le_mul_left _ (show _ ≤ K from by rw [hlenL]; dsimp only [half]; omega)))
+            (Nat.le_trans hftR (Nat.mul_le_mul_left _ (show _ ≤ K from by rw [hlenR]; dsimp only [half]; omega)))
+          rw [← Nat.add_mul, ← Nat.add_mul, hsum] at hadd; exact hadd
 
 /-- **Theorem (`sp_refutes_php_poly`):**
 Every pigeonhole contradiction `phpCNF n` admits an explicit balanced Stabbing Planes refutation
@@ -1704,6 +1555,27 @@ private theorem clauseToCPLineq_cons_true_add {m : Nat} (e : Fin m) (c : Clause 
 /-- Single-vertex parity refutation: given `∑_{e ∈ es} x_e = M` with wrong parity (`M % 2 ≠ target`)
 and `FarkasDeriv`s for every clause of `parityClausesAux es target`, refute in depth `≤ es.length`
 and leaves `≤ 2 ^ es.length`. -/
+private theorem lineqUnaryWeight_unit_pair {m : Nat} (e : Fin m) {B : Nat} (hB : 4 ≤ B) :
+    let q : CPLineq m := ⟨fun w => if w == e then 1 else 0, 1⟩
+    lineqUnaryWeight q ≤ B ∧ lineqUnaryWeight (negSlab q) ≤ B := by
+  intro q
+  have hbn := lineqUnaryWeight_boxNonneg e
+  have hbu := lineqUnaryWeight_boxUpper e
+  have hq : lineqUnaryWeight q ≤ 4 := by
+    have h1 : lineqLits q = lineqLits (spBoxNonneg e) := rfl
+    have h2 : lineqShift q = lineqShift (spBoxNonneg e) := rfl
+    dsimp only [lineqUnaryWeight] at hbn ⊢; rw [h1, h2]; dsimp only [q, spBoxNonneg] at hbn ⊢; omega
+  have hnq : lineqUnaryWeight (negSlab q) ≤ 4 := by
+    have h1 : lineqLits (negSlab q) = lineqLits (spBoxUpper e) := by
+      dsimp only [lineqLits, negSlab, q, spBoxUpper]; congr 1; funext w; cases (w == e) <;> rfl
+    have h2 : lineqShift (negSlab q) = lineqShift (spBoxUpper e) := by
+      dsimp only [lineqShift, negSlab, q, spBoxUpper]
+      have : (fun w => -(if w == e then (1 : Int) else 0)) = (fun w => if w == e then (-1 : Int) else 0) := by
+        funext w; cases (w == e) <;> rfl
+      rw [this]
+    dsimp only [lineqUnaryWeight] at hbu ⊢; rw [h1, h2]; dsimp only [negSlab, q, spBoxUpper] at hbu ⊢; omega
+  exact ⟨Nat.le_trans hq hB, Nat.le_trans hnq hB⟩
+
 private theorem spRefuteParityList {m : Nat} {cnf : CNF m} (B W : Nat)
     (hB : 4 ≤ B) (hW : 1 ≤ W) :
     ∀ (es : List (Fin m)), es.Nodup →
@@ -1728,14 +1600,14 @@ private theorem spRefuteParityList {m : Nat} {cnf : CNF m} (B W : Nat)
           rw [Bool.and_eq_true]
           exact ⟨List.all_eq_true.mpr fun _ _ => rfl, decide_eq_true hpos⟩
         exact ⟨dLo.toLeaf, dLo.toLeaf_valid hcon, Nat.zero_le _, Nat.le_refl 1,
-          ⟨by simpa using hdLoL, hdLoW⟩⟩
+          ⟨by simp only [List.length_nil, Nat.add_zero]; exact hdLoL, hdLoW⟩⟩
       else if hneg : M ≤ -1 then
         have hcon : (⟨fun w => -(edgeSetCoeffs [] w), -M⟩ : CPLineq m).isContradiction = true := by
           dsimp only [CPLineq.isContradiction, edgeSetCoeffs]
           rw [Bool.and_eq_true]
           exact ⟨List.all_eq_true.mpr fun _ _ => rfl, decide_eq_true (by omega)⟩
         exact ⟨dHi.toLeaf, dHi.toLeaf_valid hcon, Nat.zero_le _, Nat.le_refl 1,
-          ⟨by simpa using hdHiL, hdHiW⟩⟩
+          ⟨by simp only [List.length_nil, Nat.add_zero]; exact hdHiL, hdHiW⟩⟩
       else
         have hM0 : M = 0 := by omega
         subst hM0
@@ -1748,37 +1620,11 @@ private theorem spRefuteParityList {m : Nat} {cnf : CNF m} (B W : Nat)
               rw [Bool.and_eq_true]
               exact ⟨List.all_eq_true.mpr fun _ _ => rfl, decide_eq_true (by omega)⟩
             exact ⟨dBot.toLeaf, dBot.toLeaf_valid hcon, Nat.zero_le _, Nat.le_refl 1,
-              ⟨by simpa using hlen, hw⟩⟩
+              ⟨by simp only [List.length_nil, Nat.add_zero]; exact hlen, hw⟩⟩
   | e :: es, hnd, target, M, ctx, T, dLo, dHi, dClauses, hpar, hdLoL, hdHiL, hdLoW, hdHiW => by
       obtain ⟨he_nin, hes_nd⟩ := List.nodup_cons.mp hnd
       let q : CPLineq m := ⟨fun w => if w == e then 1 else 0, 1⟩
-      have hqB : lineqUnaryWeight q ≤ B := by
-        have hbn := lineqUnaryWeight_boxNonneg e
-        have heq_lits : lineqLits q = lineqLits (spBoxNonneg e) := rfl
-        have heq_sh : lineqShift q = lineqShift (spBoxNonneg e) := rfl
-        have h1 : lineqUnaryWeight q ≤ 4 := by
-          dsimp only [lineqUnaryWeight] at hbn ⊢
-          rw [heq_lits, heq_sh]
-          dsimp only [q, spBoxNonneg] at hbn ⊢
-          omega
-        omega
-      have hnqB : lineqUnaryWeight (negSlab q) ≤ B := by
-        have hbu := lineqUnaryWeight_boxUpper e
-        have heq_lits : lineqLits (negSlab q) = lineqLits (spBoxUpper e) := by
-          dsimp only [lineqLits, negSlab, q, spBoxUpper]
-          congr 1; funext w; cases (w == e) <;> rfl
-        have heq_sh : lineqShift (negSlab q) = lineqShift (spBoxUpper e) := by
-          dsimp only [lineqShift, negSlab, q, spBoxUpper]
-          have : (fun w => -(if w == e then (1 : Int) else 0)) =
-              (fun w => if w == e then (-1 : Int) else 0) := by
-            funext w; cases (w == e) <;> rfl
-          rw [this]
-        have h1 : lineqUnaryWeight (negSlab q) ≤ 4 := by
-          dsimp only [lineqUnaryWeight] at hbu ⊢
-          rw [heq_lits, heq_sh]
-          dsimp only [negSlab, q, spBoxUpper] at hbu ⊢
-          omega
-        omega
+      obtain ⟨hqB, hnqB⟩ := lineqUnaryWeight_unit_pair e hB
       -- Left branch (`x_e ≥ 1`): `∑_{es} x = M - 1`, parity `!target`
       let ctxL := ctx ++ [q]
       let dLoL : FarkasDeriv cnf ctxL ⟨edgeSetCoeffs es, M - 1⟩ :=
@@ -2073,15 +1919,9 @@ private theorem spRefuteTseitinRec (G : TseitinGraph) (charge : Fin G.numV → B
         · simp at hlen
       else
         have hk2 : 2 ≤ k := by omega
-        let half := k / 2
-        let S₁ := S.take half
-        let S₂ := S.drop half
+        obtain ⟨_, hnd1, hnd2, _, hlen1, hlen2⟩ := list_split_half hlen hnd
+        let half := k / 2; let S₁ := S.take half; let S₂ := S.drop half
         have hS_eq : S = S₁ ++ S₂ := (List.take_append_drop half S).symm
-        have hnd_app : (S₁ ++ S₂).Nodup := hS_eq ▸ hnd
-        have hnd1 : S₁.Nodup := (List.nodup_append.mp hnd_app).1
-        have hnd2 : S₂.Nodup := (List.nodup_append.mp hnd_app).2.1
-        have hlen1 : S₁.length = half := by dsimp only [S₁]; rw [List.length_take]; omega
-        have hlen2 : S₂.length = k - half := by dsimp only [S₂]; rw [List.length_drop]; omega
         let width := finNatSum (vertexEdgeCount G S₁) (List.finRange G.numE)
         have hwidth_le : width ≤ 2 * G.numE := finNatSum_vertexEdgeCount_le G S₁ hnd1
         let dLo₁ := farkasBoxLower (tseitinCNF G charge) ctx (vertexEdgeCount G S₁)
@@ -2093,34 +1933,21 @@ private theorem spRefuteTseitinRec (G : TseitinGraph) (charge : Fin G.numV → B
         let subSteps := Nat.log 2 (k - 1)
         let D_sub := subSteps * (Nat.log 2 (2 * G.numE + 1) + 1) + D
         let L_sub := (2 * G.numE + 1) ^ subSteps * 2 ^ D
-        let T_in := G.numE + 1
-        let T_next := T + (G.numE + 1)
+        let T_in := G.numE + 1; let T_next := T + (G.numE + 1)
         let T_tree := T + (subSteps + 1) * (G.numE + 1) + D
-        have hstep_log : ∀ m : Nat, 1 ≤ m → m ≤ (k + 1) / 2 →
-            (if m ≤ 1 then 0 else Nat.log 2 (m - 1) + 1) ≤ subSteps := by
-          intro m hm1 hle
-          if hm : m ≤ 1 then simp [hm]
-          else
-            simp only [hm, ↓reduceIte]
-            rw [← log2_two_mul (by omega : m - 1 ≠ 0)]
-            exact Nat.log_mono_right (by omega)
         have hsub1 : (if half ≤ 1 then 0 else Nat.log 2 (half - 1) + 1) ≤ subSteps :=
-          hstep_log half (by dsimp only [half]; omega) (by dsimp only [half]; omega)
+          log2_half_substep k half (by dsimp only [half]; omega) (by dsimp only [half]; omega)
         have hsub2 : (if k - half ≤ 1 then 0 else Nat.log 2 (k - half - 1) + 1) ≤ subSteps :=
-          hstep_log (k - half) (by dsimp only [half]; omega) (by dsimp only [half]; omega)
+          log2_half_substep k (k - half) (by dsimp only [half]; omega) (by dsimp only [half]; omega)
         have hQ_bd : ∀ (r : Int), 0 ≤ r → r ≤ 0 + (width : Int) →
             lineqUnaryWeight ⟨vertexSumCoeffs G S₁, r⟩ ≤ B ∧
             lineqUnaryWeight (negSlab ⟨vertexSumCoeffs G S₁, r⟩) ≤ B := by
           intro r h1 h2
           have hq1 := lineqUnaryWeight_le_of_bounds ⟨vertexSumCoeffs G S₁, r⟩ 2 (2 * G.numE)
-            (fun e => by
-              dsimp only [vertexSumCoeffs]; have := vertexEdgeCount_le_two G S₁ hnd1 e; omega)
+            (fun e => by dsimp only [vertexSumCoeffs]; have := vertexEdgeCount_le_two G S₁ hnd1 e; omega)
             (by dsimp only; omega)
-          have hq2 := lineqUnaryWeight_le_of_bounds (negSlab ⟨vertexSumCoeffs G S₁, r⟩) 2
-            (2 * G.numE + 1)
-            (fun e => by
-              dsimp only [negSlab, vertexSumCoeffs]
-              have := vertexEdgeCount_le_two G S₁ hnd1 e; omega)
+          have hq2 := lineqUnaryWeight_le_of_bounds (negSlab ⟨vertexSumCoeffs G S₁, r⟩) 2 (2 * G.numE + 1)
+            (fun e => by dsimp only [negSlab, vertexSumCoeffs]; have := vertexEdgeCount_le_two G S₁ hnd1 e; omega)
             (by dsimp only [negSlab]; omega)
           dsimp only [B]; omega
         have hcont : ∀ (extra : List (CPLineq G.numE)) (r : Int),
@@ -2136,8 +1963,8 @@ private theorem spRefuteTseitinRec (G : TseitinGraph) (charge : Fin G.numV → B
           intro extra r _ _ dLo₁' dHi₁' hdL1 hdH1 hwL1 hwH1
           if hpar1 : r % 2 ≠ (chargeCount G charge S₁ % 2 : Int) then
             obtain ⟨t, hv, hdp, hlv, hbd⟩ := ih half (by dsimp only [half]; omega) S₁ hlen1 hnd1
-              r (ctx ++ extra) T_next dLo₁' dHi₁' hpar1 (by dsimp only [T_next, T_in] at *; omega)
-              (by dsimp only [T_next, T_in] at *; omega) hwL1 hwH1 (by dsimp only [T_next]; omega)
+              r (ctx ++ extra) T_next dLo₁' dHi₁' hpar1 (by dsimp only [T_next, T_in] at hdL1 ⊢; omega)
+              (by dsimp only [T_next, T_in] at hdH1 ⊢; omega) hwL1 hwH1 (by dsimp only [T_next]; omega)
             refine ⟨t, hv, ?_, ?_, ?_⟩
             · have hm := Nat.mul_le_mul_right (Nat.log 2 (2 * G.numE + 1) + 1) hsub1
               dsimp only [D_sub]; omega
@@ -2556,6 +2383,43 @@ private theorem cutEdges_finRange_eq_nil (G : TseitinGraph) :
     sp_memBool_iff.mpr (List.mem_finRange _)
   rw [h1, h2]; decide
 
+private theorem edgeSetCoeffs_unary_pair {m B : Nat} (es : List (Fin m)) (w : Nat)
+    (hw : w ≤ m) (hm : 3 * m + 2 ≤ B) (r : Int) (hr0 : 0 ≤ r) (hr : r ≤ (w : Int)) :
+    lineqUnaryWeight ⟨edgeSetCoeffs es, r⟩ ≤ B ∧
+    lineqUnaryWeight (negSlab ⟨edgeSetCoeffs es, r⟩) ≤ B := by
+  have hq1 := lineqUnaryWeight_le_of_bounds ⟨edgeSetCoeffs es, r⟩ 1 m
+    (fun e => by dsimp only [edgeSetCoeffs]; split <;> decide) (by dsimp only; omega)
+  have hq2 := lineqUnaryWeight_le_of_bounds (negSlab ⟨edgeSetCoeffs es, r⟩) 1 (m + 1)
+    (fun e => by dsimp only [negSlab, edgeSetCoeffs]; split <;> decide) (by dsimp only [negSlab]; omega)
+  omega
+
+private def edgeSetBoxLower {n : Nat} (cnf : CNF n) (ctx : List (CPLineq n)) (es : List (Fin n)) :
+    FarkasDeriv cnf (ctx ++ []) ⟨edgeSetCoeffs es, 0⟩ :=
+  ((farkasBoxLower cnf ctx (fun e => if e ∈ es then 1 else 0)).cast (by
+    apply cplineq_ext
+    · intro e; dsimp only [edgeSetCoeffs]; split <;> rfl
+    · rfl)).castCtx (List.append_nil ctx).symm
+
+private theorem edgeSetBoxLower_bounds {n : Nat} (cnf : CNF n) (ctx : List (CPLineq n)) (es : List (Fin n)) :
+    (edgeSetBoxLower cnf ctx es).terms.length = n ∧ TermsWeightLe 1 (edgeSetBoxLower cnf ctx es).terms :=
+  farkasBoxLower_bounds cnf ctx (fun e => if e ∈ es then 1 else 0) 1
+    (fun _ => by split <;> decide)
+
+private def edgeSetBoxUpper {n : Nat} (cnf : CNF n) (ctx : List (CPLineq n)) (es : List (Fin n))
+    (hsum : finNatSum (fun e => if e ∈ es then 1 else 0) (List.finRange n) = es.length) :
+    FarkasDeriv cnf (ctx ++ []) ⟨fun e => -(edgeSetCoeffs es e), -(0 + (es.length : Int))⟩ :=
+  ((farkasBoxUpper cnf ctx (fun e => if e ∈ es then 1 else 0)).cast (by
+    apply cplineq_ext
+    · intro e; dsimp only [edgeSetCoeffs]; split <;> rfl
+    · dsimp only; rw [hsum]; omega)).castCtx (List.append_nil ctx).symm
+
+private theorem edgeSetBoxUpper_bounds {n : Nat} (cnf : CNF n) (ctx : List (CPLineq n)) (es : List (Fin n))
+    (hsum : finNatSum (fun e => if e ∈ es then 1 else 0) (List.finRange n) = es.length) :
+    (edgeSetBoxUpper cnf ctx es hsum).terms.length = n ∧
+    TermsWeightLe 1 (edgeSetBoxUpper cnf ctx es hsum).terms :=
+  farkasBoxUpper_bounds cnf ctx (fun e => if e ∈ es then 1 else 0) 1
+    (fun _ => by split <;> decide)
+
 /-- Recursive cut-edge parity-halving `SP` refutation for graphs of bisection cutwidth `≤ W`. -/
 private theorem spRefuteTseitinCutwidthRec (G : TseitinGraph) (charge : Fin G.numV → Bool)
     (W D : Nat) (hdeg : ∀ v, (incEdges G v).length ≤ D) :
@@ -2643,22 +2507,13 @@ private theorem spRefuteTseitinCutwidthRec (G : TseitinGraph) (charge : Fin G.nu
         · simp at hlen
       else
         have hk2 : 2 ≤ k := by omega
-        let half := k / 2
-        let S₁ := S.take half
-        let S₂ := S.drop half
+        obtain ⟨_, hnd1, hnd2, hdisj, hlen1, hlen2⟩ := list_split_half hlen hnd
+        let half := k / 2; let S₁ := S.take half; let S₂ := S.drop half
         have hS_eq : S = S₁ ++ S₂ := (List.take_append_drop half S).symm
-        have hnd_app : (S₁ ++ S₂).Nodup := hS_eq ▸ hnd
-        have hnd1 : S₁.Nodup := (List.nodup_append.mp hnd_app).1
-        have hnd2 : S₂.Nodup := (List.nodup_append.mp hnd_app).2.1
-        have hdisj : ∀ v ∈ S₁, v ∉ S₂ :=
-          fun v hv hv2 => (List.nodup_append.mp hnd_app).2.2 v hv v hv2 rfl
-        have hlen1 : S₁.length = half := by dsimp only [S₁]; rw [List.length_take]; omega
-        have hlen2 : S₂.length = k - half := by dsimp only [S₂]; rw [List.length_drop]; omega
         have hcw1 : HasBisectionCutwidth G W S₁ := hcw.take half
         have hcw2 : HasBisectionCutwidth G W S₂ := hcw.drop half
         have hcut1_le : (cutEdges G S₁).length ≤ W := by
-          have h := hcw 0 half (by dsimp only [half]; omega)
-          simpa [S₁] using h
+          dsimp only [S₁]; exact hcw 0 half (by dsimp only [half]; omega)
         have hcut1_le_E : (cutEdges G S₁).length ≤ G.numE := by
           dsimp only [cutEdges]
           exact Nat.le_trans (List.length_filter_le _ _) (by rw [List.length_finRange])
@@ -2669,49 +2524,27 @@ private theorem spRefuteTseitinCutwidthRec (G : TseitinGraph) (charge : Fin G.nu
         let subSteps := Nat.log 2 (k - 1)
         let D_sub := 2 * subSteps * (Nat.log 2 (W + 1) + 1) + D
         let L_sub := ((W + 1) ^ 2) ^ subSteps * 2 ^ D
-        let T_in := G.numE + 1
-        let T_next := T + 2 * (G.numE + 1)
+        let T_in := G.numE + 1; let T_next := T + 2 * (G.numE + 1)
         let T_tree := T + 2 * (subSteps + 1) * (G.numE + 1) + D
-        have hstep_log : ∀ m : Nat, 1 ≤ m → m ≤ (k + 1) / 2 →
-            (if m ≤ 1 then 0 else Nat.log 2 (m - 1) + 1) ≤ subSteps := by
-          intro m hm1 hle
-          if hm : m ≤ 1 then simp [hm]
-          else
-            simp only [hm, ↓reduceIte]
-            rw [← log2_two_mul (by omega : m - 1 ≠ 0)]
-            exact Nat.log_mono_right (by omega)
-        have hsub1 := hstep_log half (by dsimp only [half]; omega) (by dsimp only [half]; omega)
-        have hsub2 := hstep_log (k - half) (by dsimp only [half]; omega) (by dsimp only [half]; omega)
-        let w1 := (cutEdges G S₁).length
-        let wb := (betweenEdges G S₁ S₂).length
-        let ind1 : Fin G.numE → Nat := fun e => if e ∈ cutEdges G S₁ then 1 else 0
-        let indB : Fin G.numE → Nat := fun e => if e ∈ betweenEdges G S₁ S₂ then 1 else 0
-        have hind1_sum : finNatSum ind1 (List.finRange G.numE) = w1 :=
+        have hsub1 : (if half ≤ 1 then 0 else Nat.log 2 (half - 1) + 1) ≤ subSteps :=
+          log2_half_substep k half (by dsimp only [half]; omega) (by dsimp only [half]; omega)
+        have hsub2 : (if k - half ≤ 1 then 0 else Nat.log 2 (k - half - 1) + 1) ≤ subSteps :=
+          log2_half_substep k (k - half) (by dsimp only [half]; omega) (by dsimp only [half]; omega)
+        let w1 := (cutEdges G S₁).length; let wb := (betweenEdges G S₁ S₂).length
+        have hind1_sum : finNatSum (fun e => if e ∈ cutEdges G S₁ then 1 else 0) (List.finRange G.numE) = w1 :=
           finNatSum_indicator_eq_length (cutEdges G S₁) ((List.nodup_finRange G.numE).filter _)
-        have hindB_sum : finNatSum indB (List.finRange G.numE) = wb :=
+        have hindB_sum :
+            finNatSum (fun e => if e ∈ betweenEdges G S₁ S₂ then 1 else 0) (List.finRange G.numE) = wb :=
           finNatSum_indicator_eq_length (betweenEdges G S₁ S₂) ((List.nodup_finRange G.numE).filter _)
+        have hBm : 3 * G.numE + 2 ≤ B := by dsimp only [B]; omega
         have hQ1 : ∀ (r : Int), 0 ≤ r → r ≤ 0 + (w1 : Int) →
             lineqUnaryWeight ⟨edgeSetCoeffs (cutEdges G S₁), r⟩ ≤ B ∧
-            lineqUnaryWeight (negSlab ⟨edgeSetCoeffs (cutEdges G S₁), r⟩) ≤ B := by
-          intro r h1 h2
-          have hq1 := lineqUnaryWeight_le_of_bounds ⟨edgeSetCoeffs (cutEdges G S₁), r⟩ 1 G.numE
-            (fun e => by dsimp only [edgeSetCoeffs]; split <;> decide) (by dsimp only; omega)
-          have hq2 := lineqUnaryWeight_le_of_bounds (negSlab ⟨edgeSetCoeffs (cutEdges G S₁), r⟩)
-            1 (G.numE + 1)
-            (fun e => by dsimp only [negSlab, edgeSetCoeffs]; split <;> decide)
-            (by dsimp only [negSlab]; omega)
-          dsimp only [B]; omega
+            lineqUnaryWeight (negSlab ⟨edgeSetCoeffs (cutEdges G S₁), r⟩) ≤ B :=
+          fun r h1 h2 => edgeSetCoeffs_unary_pair (cutEdges G S₁) w1 hcut1_le_E hBm r h1 (by omega)
         have hQB : ∀ (r : Int), 0 ≤ r → r ≤ 0 + (wb : Int) →
             lineqUnaryWeight ⟨edgeSetCoeffs (betweenEdges G S₁ S₂), r⟩ ≤ B ∧
-            lineqUnaryWeight (negSlab ⟨edgeSetCoeffs (betweenEdges G S₁ S₂), r⟩) ≤ B := by
-          intro r h1 h2
-          have hq1 := lineqUnaryWeight_le_of_bounds ⟨edgeSetCoeffs (betweenEdges G S₁ S₂), r⟩
-            1 G.numE (fun e => by dsimp only [edgeSetCoeffs]; split <;> decide) (by dsimp only; omega)
-          have hq2 := lineqUnaryWeight_le_of_bounds
-            (negSlab ⟨edgeSetCoeffs (betweenEdges G S₁ S₂), r⟩) 1 (G.numE + 1)
-            (fun e => by dsimp only [negSlab, edgeSetCoeffs]; split <;> decide)
-            (by dsimp only [negSlab]; omega)
-          dsimp only [B]; omega
+            lineqUnaryWeight (negSlab ⟨edgeSetCoeffs (betweenEdges G S₁ S₂), r⟩) ≤ B :=
+          fun r h1 h2 => edgeSetCoeffs_unary_pair (betweenEdges G S₁ S₂) wb hbet_le_E hBm r h1 (by omega)
         -- Outer binary search on `cutEdges G S₁` (`[0, w1]`)
         have hcont1 : ∀ (extra1 : List (CPLineq G.numE)) (r₁ : Int),
             0 ≤ r₁ → r₁ ≤ 0 + (w1 : Int) →
@@ -2730,8 +2563,8 @@ private theorem spRefuteTseitinCutwidthRec (G : TseitinGraph) (charge : Fin G.nu
           if hpar1 : r₁ % 2 ≠ (chargeCount G charge S₁ % 2 : Int) then
             obtain ⟨t, hv, hdp, hlv, hbd⟩ := ih half (by dsimp only [half]; omega) S₁ hlen1 hnd1
               hcw1 r₁ (ctx ++ extra1) T_next dLo₁ dHi₁ hpar1
-              (by dsimp only [T_next, T_in] at *; omega)
-              (by dsimp only [T_next, T_in] at *; omega)
+              (by dsimp only [T_next, T_in] at hdL1 ⊢; omega)
+              (by dsimp only [T_next, T_in] at hdH1 ⊢; omega)
               (hwL1.mono (by decide)) (hwH1.mono (by decide))
               (by dsimp only [T_next]; omega)
             refine ⟨t, hv, ?_, ?_, ?_⟩
@@ -2749,9 +2582,7 @@ private theorem spRefuteTseitinCutwidthRec (G : TseitinGraph) (charge : Fin G.nu
                 dsimp only [T_next, T_tree]
                 have h2s : 2 * (subSteps + 1) * (G.numE + 1) =
                     2 * subSteps * (G.numE + 1) + 2 * (G.numE + 1) := by
-                  calc 2 * (subSteps + 1) * (G.numE + 1)
-                      = (2 * subSteps + 2) * (G.numE + 1) := by rw [Nat.mul_add 2 subSteps 1, Nat.mul_one]
-                    _ = 2 * subSteps * (G.numE + 1) + 2 * (G.numE + 1) := Nat.add_mul _ _ _
+                  rw [Nat.mul_add 2 subSteps 1, Nat.mul_one, Nat.add_mul]
                 omega
               exact hbd.mono (Nat.le_refl B) hTle (Nat.le_refl 2)
           else
@@ -2829,70 +2660,33 @@ private theorem spRefuteTseitinCutwidthRec (G : TseitinGraph) (charge : Fin G.nu
                       _ = 2 * subSteps * (G.numE + 1) + 2 * (G.numE + 1) := Nat.add_mul _ _ _
                   omega
                 exact hbd.mono (Nat.le_refl B) hTle (Nat.le_refl 2)
-            let dLoB0 := farkasBoxLower (tseitinCNF G charge) (ctx ++ extra1) indB
-            let dHiB0 := farkasBoxUpper (tseitinCNF G charge) (ctx ++ extra1) indB
-            have hdLoB0_b := farkasBoxLower_bounds (tseitinCNF G charge) (ctx ++ extra1) indB 1
-              (fun e => by dsimp only [indB]; split <;> decide)
-            have hdHiB0_b := farkasBoxUpper_bounds (tseitinCNF G charge) (ctx ++ extra1) indB 1
-              (fun e => by dsimp only [indB]; split <;> decide)
-            have hctxB0 : ctx ++ extra1 = (ctx ++ extra1) ++ [] := (List.append_nil _).symm
-            let dLoB0' : FarkasDeriv (tseitinCNF G charge) ((ctx ++ extra1) ++ [])
-                ⟨edgeSetCoeffs (betweenEdges G S₁ S₂), 0⟩ :=
-              (dLoB0.cast (by
-                apply cplineq_ext
-                · intro e; dsimp only [indB, edgeSetCoeffs]; split <;> rfl
-                · rfl)).castCtx hctxB0
-            let dHiB0' : FarkasDeriv (tseitinCNF G charge) ((ctx ++ extra1) ++ [])
-                ⟨fun e => -(edgeSetCoeffs (betweenEdges G S₁ S₂) e), -(0 + (wb : Int))⟩ :=
-              (dHiB0.cast (by
-                apply cplineq_ext
-                · intro e; dsimp only [indB, edgeSetCoeffs]; split <;> rfl
-                · dsimp only; rw [hindB_sum]; omega)).castCtx hctxB0
-            have hdLB0_l : dLoB0'.terms.length ≤ T_in := by
-              dsimp only [dLoB0', FarkasDeriv.castCtx, FarkasDeriv.cast, T_in]; rw [hdLoB0_b.1]; omega
-            have hdHB0_l : dHiB0'.terms.length ≤ T_in := by
-              dsimp only [dHiB0', FarkasDeriv.castCtx, FarkasDeriv.cast, T_in]; rw [hdHiB0_b.1]; omega
+            have hdLoB0_b := edgeSetBoxLower_bounds (tseitinCNF G charge) (ctx ++ extra1) (betweenEdges G S₁ S₂)
+            have hdHiB0_b := edgeSetBoxUpper_bounds (tseitinCNF G charge) (ctx ++ extra1)
+              (betweenEdges G S₁ S₂) hindB_sum
             obtain ⟨tB, hvB, hdpB, hlvB, hbdB⟩ := spBinarySearch (cnf := tseitinCNF G charge)
               (edgeSetCoeffs (betweenEdges G S₁ S₂)) B D_sub L_sub T_in T_tree 1 2
               (ctx ++ extra1) 0 wb hQB hcontB wb 0 [] (Int.le_refl 0) (Int.le_refl _)
-              dLoB0' dHiB0' hdLB0_l hdHB0_l hdLoB0_b.2 hdHiB0_b.2 (by dsimp only [T_in]; omega)
-              (Nat.le_refl 1)
-            rw [← hctxB0] at hvB
+              (edgeSetBoxLower _ _ _) (edgeSetBoxUpper _ _ _ hindB_sum)
+              (by dsimp only [T_in]; rw [hdLoB0_b.1]; omega)
+              (by dsimp only [T_in]; rw [hdHiB0_b.1]; omega)
+              hdLoB0_b.2 hdHiB0_b.2 (by dsimp only [T_in]; omega) (Nat.le_refl 1)
+            rw [List.append_nil] at hvB
             refine ⟨tB, hvB, ?_, Nat.le_trans hlvB (Nat.mul_le_mul_right L_sub (by omega)), hbdB⟩
             have hlogb : (if wb = 0 then 0 else Nat.log 2 wb + 1) ≤ Nat.log 2 (W + 1) + 1 := by
               split
               · exact Nat.zero_le _
               · have := Nat.log_mono_right (b := 2) (show wb ≤ W + 1 by omega); omega
             omega
-        let dLo10 := farkasBoxLower (tseitinCNF G charge) ctx ind1
-        let dHi10 := farkasBoxUpper (tseitinCNF G charge) ctx ind1
-        have hdLo10_b := farkasBoxLower_bounds (tseitinCNF G charge) ctx ind1 1
-          (fun e => by dsimp only [ind1]; split <;> decide)
-        have hdHi10_b := farkasBoxUpper_bounds (tseitinCNF G charge) ctx ind1 1
-          (fun e => by dsimp only [ind1]; split <;> decide)
-        have hctx0 : ctx = ctx ++ [] := (List.append_nil ctx).symm
-        let dLo10' : FarkasDeriv (tseitinCNF G charge) (ctx ++ [])
-            ⟨edgeSetCoeffs (cutEdges G S₁), 0⟩ :=
-          (dLo10.cast (by
-            apply cplineq_ext
-            · intro e; dsimp only [ind1, edgeSetCoeffs]; split <;> rfl
-            · rfl)).castCtx hctx0
-        let dHi10' : FarkasDeriv (tseitinCNF G charge) (ctx ++ [])
-            ⟨fun e => -(edgeSetCoeffs (cutEdges G S₁) e), -(0 + (w1 : Int))⟩ :=
-          (dHi10.cast (by
-            apply cplineq_ext
-            · intro e; dsimp only [ind1, edgeSetCoeffs]; split <;> rfl
-            · dsimp only; rw [hind1_sum]; omega)).castCtx hctx0
-        have hdL10_l : dLo10'.terms.length ≤ T_in := by
-          dsimp only [dLo10', FarkasDeriv.castCtx, FarkasDeriv.cast, T_in]; rw [hdLo10_b.1]; omega
-        have hdH10_l : dHi10'.terms.length ≤ T_in := by
-          dsimp only [dHi10', FarkasDeriv.castCtx, FarkasDeriv.cast, T_in]; rw [hdHi10_b.1]; omega
+        have hdLo10_b := edgeSetBoxLower_bounds (tseitinCNF G charge) ctx (cutEdges G S₁)
+        have hdHi10_b := edgeSetBoxUpper_bounds (tseitinCNF G charge) ctx (cutEdges G S₁) hind1_sum
         obtain ⟨t, hv, hdp, hlv, hbd⟩ := spBinarySearch (cnf := tseitinCNF G charge)
           (edgeSetCoeffs (cutEdges G S₁)) B ((Nat.log 2 (W + 1) + 1) + D_sub) ((W + 1) * L_sub)
           T_in T_tree 1 2 ctx 0 w1 hQ1 hcont1 w1 0 [] (Int.le_refl 0) (Int.le_refl _)
-          dLo10' dHi10' hdL10_l hdH10_l hdLo10_b.2 hdHi10_b.2 (by dsimp only [T_in]; omega)
-          (Nat.le_refl 1)
-        rw [← hctx0] at hv
+          (edgeSetBoxLower _ _ _) (edgeSetBoxUpper _ _ _ hind1_sum)
+          (by dsimp only [T_in]; rw [hdLo10_b.1]; omega)
+          (by dsimp only [T_in]; rw [hdHi10_b.1]; omega)
+          hdLo10_b.2 hdHi10_b.2 (by dsimp only [T_in]; omega) (Nat.le_refl 1)
+        rw [List.append_nil] at hv
         have hnk1 : ¬ k ≤ 1 := by omega
         refine ⟨t, hv, ?_, ?_, ?_⟩
         · simp only [hnk1, ↓reduceIte]
@@ -2902,25 +2696,16 @@ private theorem spRefuteTseitinCutwidthRec (G : TseitinGraph) (charge : Fin G.nu
             · have := Nat.log_mono_right (b := 2) (show w1 ≤ W + 1 by omega); omega
           have h2s : 2 * (subSteps + 1) * (Nat.log 2 (W + 1) + 1) =
               2 * subSteps * (Nat.log 2 (W + 1) + 1) + 2 * (Nat.log 2 (W + 1) + 1) := by
-            calc 2 * (subSteps + 1) * (Nat.log 2 (W + 1) + 1)
-                = (2 * subSteps + 2) * (Nat.log 2 (W + 1) + 1) := by
-                  rw [Nat.mul_add 2 subSteps 1, Nat.mul_one]
-              _ = 2 * subSteps * (Nat.log 2 (W + 1) + 1) + 2 * (Nat.log 2 (W + 1) + 1) :=
-                  Nat.add_mul _ _ _
+            rw [Nat.mul_add 2 subSteps 1, Nat.mul_one, Nat.add_mul]
           dsimp only [D_sub, subSteps] at hdp h2s ⊢; omega
         · simp only [hnk1, ↓reduceIte]
           have hsq : (W + 1) * ((W + 1) * L_sub) = ((W + 1) ^ 2) ^ (subSteps + 1) * 2 ^ D := by
             dsimp only [L_sub]
-            calc (W + 1) * ((W + 1) * (((W + 1) ^ 2) ^ subSteps * 2 ^ D))
-                = ((W + 1) * (W + 1)) * (((W + 1) ^ 2) ^ subSteps * 2 ^ D) := by rw [← Nat.mul_assoc]
-              _ = ((W + 1) ^ 2) * (((W + 1) ^ 2) ^ subSteps * 2 ^ D) := by rw [← Nat.pow_two]
-              _ = (((W + 1) ^ 2) ^ subSteps * ((W + 1) ^ 2)) * 2 ^ D := by
-                    rw [← Nat.mul_assoc, Nat.mul_comm ((W + 1) ^ 2)]
-              _ = ((W + 1) ^ 2) ^ (subSteps + 1) * 2 ^ D := by rw [← Nat.pow_succ]
+            rw [← Nat.mul_assoc, ← Nat.pow_two, ← Nat.mul_assoc,
+              Nat.mul_comm ((W + 1) ^ 2) (((W + 1) ^ 2) ^ subSteps), ← Nat.pow_succ]
           rw [← hsq]
           exact Nat.le_trans hlv (Nat.mul_le_mul_right ((W + 1) * L_sub) (by omega))
-        · simp only [hnk1, ↓reduceIte]
-          exact hbd
+        · simp only [hnk1, ↓reduceIte]; exact hbd
 
 /-- **Theorem (`sp_refutes_tseitin_cutwidth_poly`):**
 Every odd-charged Tseitin graph `G` of maximum degree `≤ D` admitting a vertex ordering of
@@ -3227,40 +3012,40 @@ private theorem grid_quasipoly_arith (t E V U C : Nat) (ht : 1 ≤ t)
         (3 * (2 * E * 8 + 6 * E + 4 * 8 + 8 + 1) + 1) +
         2 * (2 * E * 8 + 6 * E + 4 * 8 + 8) + 2))) :
     U + C + E + 2 ≤ 2 ^ (1300 * (t + 1) ^ 2) := by
-  have hleEq : ∀ {a b c : Nat}, a ≤ b → b = c → a ≤ c := fun h1 h2 => h2 ▸ h1
-  have heqLe : ∀ {a b c : Nat}, a = b → b ≤ c → a ≤ c := fun h1 h2 => h1 ▸ h2
   have hpm : ∀ (c k a b : Nat), c = 2 ^ k → a + k = b → c * 2 ^ a = 2 ^ b :=
     fun c k a b hc hab => by rw [hc, ← hab, Nat.add_comm, Nat.pow_add]
+  have hlin : ∀ {x : Nat} (m d c k a b : Nat),
+      x ≤ 2 ^ a → m + d ≤ c → c = 2 ^ k → a + k = b → m * x + d ≤ 2 ^ b := by
+    intro x m d c k a b hx hmd hc hab
+    calc m * x + d
+        ≤ m * 2 ^ a + d * 2 ^ a :=
+          Nat.add_le_add (Nat.mul_le_mul_left m hx)
+            (Nat.le_mul_of_pos_right d Nat.one_le_two_pow)
+      _ = (m + d) * 2 ^ a := (Nat.add_mul m d (2 ^ a)).symm
+      _ ≤ c * 2 ^ a := Nat.mul_le_mul_right (2 ^ a) hmd
+      _ = 2 ^ b := hpm c k a b hc hab
   have h2E1 : 2 * E + 1 ≤ 2 ^ (4 * t + 28) :=
-    hleEq
-      ((show ∀ a b : Nat, a ≤ b → 1 ≤ b → 2 * a + 1 ≤ 4 * b from fun _ _ _ _ => by omega)
-        E _ hE Nat.one_le_two_pow)
-      (hpm 4 2 (4 * t + 26) (4 * t + 28) rfl (by omega))
+    hlin 2 1 4 2 (4 * t + 26) (4 * t + 28) hE (by decide) rfl (by omega)
   have hlogV : Nat.log 2 (V + 1) + 2 ≤ 4 * t + 27 := by
     rw [hV]
-    have hge2 : 2 ≤ 2 ^ (4 * t + 24) :=
-      Nat.pow_le_pow_right (by decide : 1 ≤ 2) (show 1 ≤ 4 * t + 24 by omega)
-    have hlt : 2 ^ (4 * t + 24) + 1 < 2 ^ (4 * t + 25) :=
-      Nat.lt_of_lt_of_eq
-        ((show ∀ x : Nat, 2 ≤ x → x + 1 < 2 * x from fun _ _ => by omega) (2 ^ (4 * t + 24)) hge2)
-        (hpm 2 1 (4 * t + 24) (4 * t + 25) rfl (by omega))
-    have hlog_le : Nat.log 2 (2 ^ (4 * t + 24) + 1) ≤ 4 * t + 25 := by
-      have := Nat.log_mono_right (b := 2) (Nat.le_of_lt hlt)
-      rwa [Nat.log_pow (by decide : 1 < 2)] at this
+    have hlt : 2 ^ (4 * t + 24) + 1 < 2 ^ (4 * t + 25) := by
+      have hge2 : 2 ≤ 2 ^ (4 * t + 24) :=
+        Nat.pow_le_pow_right (by decide : 1 ≤ 2) (show 1 ≤ 4 * t + 24 by omega)
+      rw [← hpm 2 1 (4 * t + 24) (4 * t + 25) rfl (by omega)]
+      omega
+    have hlog_le := Nat.log_mono_right (b := 2) (Nat.le_of_lt hlt)
+    rw [Nat.log_pow (by decide : 1 < 2)] at hlog_le
     exact Nat.add_le_add_right hlog_le 2
   have hL_le : (2 * E + 1) ^ (Nat.log 2 (V + 1) + 2) * 2 ^ 8 ≤
       2 ^ ((4 * t + 28) * (4 * t + 27) + 8) := by
-    have h1 := Nat.pow_le_pow_left h2E1 (Nat.log 2 (V + 1) + 2)
-    have h2 := Nat.pow_le_pow_right (Nat.one_le_two_pow : 1 ≤ 2 ^ (4 * t + 28)) hlogV
-    have h12 := Nat.le_trans h1 h2
+    have h12 := Nat.le_trans (Nat.pow_le_pow_left h2E1 _)
+      (Nat.pow_le_pow_right (Nat.one_le_two_pow : 1 ≤ 2 ^ (4 * t + 28)) hlogV)
     rw [← Nat.pow_mul] at h12
     have h3 := Nat.mul_le_mul_right (2 ^ 8) h12
     rwa [← Nat.pow_add] at h3
-  have hB_le : 2 * E * 8 + 6 * E + 4 * 8 + 8 ≤ 2 ^ (4 * t + 32) :=
-    hleEq
-      ((show ∀ a b : Nat, a ≤ b → 1 ≤ b → 2 * a * 8 + 6 * a + 4 * 8 + 8 ≤ 64 * b from
-        fun _ _ _ _ => by omega) E _ hE Nat.one_le_two_pow)
-      (hpm 64 6 (4 * t + 26) (4 * t + 32) rfl (by omega))
+  have hB_le : 2 * E * 8 + 6 * E + 4 * 8 + 8 ≤ 2 ^ (4 * t + 32) := by
+    rw [show 2 * E * 8 + 6 * E + 4 * 8 + 8 = 22 * E + 40 by omega]
+    exact hlin 22 40 64 6 (4 * t + 26) (4 * t + 32) hE (by decide) rfl (by omega)
   have hT_le : (E + 1) * (Nat.log 2 (V + 1) + 2) + 8 ≤ 2 ^ (8 * t + 33) := by
     have h512 : ∀ u : Nat, 1 ≤ u → 4 * u + 27 ≤ 2 ^ (4 * u + 5) := by
       intro u hu
@@ -3269,51 +3054,41 @@ private theorem grid_quasipoly_arith (t E V U C : Nat) (ht : 1 ≤ t)
       | succ u' ih' =>
           if hu0 : u' = 0 then subst hu0; decide
           else
-            exact hleEq
-              ((show ∀ y : Nat, 4 * u' + 27 ≤ y → 4 * (u' + 1) + 27 ≤ 16 * y from
-                fun _ _ => by omega) _ (ih' (by omega)))
-              (hpm 16 4 (4 * u' + 5) (4 * (u' + 1) + 5) rfl (by omega))
-    have hE1_pow : E + 1 ≤ 2 ^ (4 * t + 27) :=
-      hleEq
-        ((show ∀ a b : Nat, a ≤ b → 1 ≤ b → a + 1 ≤ 2 * b from fun _ _ _ _ => by omega)
-          E _ hE Nat.one_le_two_pow)
-        (hpm 2 1 (4 * t + 26) (4 * t + 27) rfl (by omega))
+            have hstep := Nat.mul_le_mul_left 16 (ih' (by omega))
+            rw [hpm 16 4 (4 * u' + 5) (4 * (u' + 1) + 5) rfl (by omega)] at hstep
+            omega
+    have hE1_pow : E + 1 ≤ 2 ^ (4 * t + 27) := by
+      have h := hlin 1 1 2 1 (4 * t + 26) (4 * t + 27) hE (by decide) rfl (by omega)
+      rwa [Nat.one_mul] at h
     have hmul := Nat.mul_le_mul hE1_pow (Nat.le_trans hlogV (h512 t ht))
     rw [← Nat.pow_add, show (4 * t + 27) + (4 * t + 5) = 8 * t + 32 by omega] at hmul
     have h1 : 8 ≤ 2 ^ (8 * t + 32) :=
       Nat.pow_le_pow_right (by decide : 1 ≤ 2) (show 3 ≤ 8 * t + 32 by omega)
     have h2 : 2 ^ (8 * t + 32) + 2 ^ (8 * t + 32) = 2 ^ (8 * t + 33) := by
       rw [← Nat.two_mul]; exact hpm 2 1 (8 * t + 32) (8 * t + 33) rfl (by omega)
-    exact hleEq (Nat.add_le_add hmul h1) h2
+    exact (Nat.add_le_add hmul h1).trans_eq h2
   let B0 := 2 * E * 8 + 6 * E + 4 * 8 + 8
   let T0 := (E + 1) * (Nat.log 2 (V + 1) + 2) + 8
   let L0 := (2 * E + 1) ^ (Nat.log 2 (V + 1) + 2) * 2 ^ 8
   have hfac_le : (T0 + 1) * (3 * (B0 + 1) + 1) + 2 * B0 + 2 ≤ 2 ^ (12 * t + 70) := by
-    have hT1 : T0 + 1 ≤ 2 ^ (8 * t + 34) :=
-      hleEq
-        ((show ∀ a b : Nat, a ≤ b → 1 ≤ b → a + 1 ≤ 2 * b from fun _ _ _ _ => by omega)
-          T0 _ hT_le Nat.one_le_two_pow)
-        (hpm 2 1 (8 * t + 33) (8 * t + 34) rfl (by omega))
-    have hB3 : 3 * (B0 + 1) + 1 ≤ 2 ^ (4 * t + 35) :=
-      hleEq
-        ((show ∀ a b : Nat, a ≤ b → 1 ≤ b → 3 * (a + 1) + 1 ≤ 8 * b from fun _ _ _ _ => by omega)
-          B0 _ hB_le Nat.one_le_two_pow)
-        (hpm 8 3 (4 * t + 32) (4 * t + 35) rfl (by omega))
+    have hT1 : T0 + 1 ≤ 2 ^ (8 * t + 34) := by
+      have h := hlin 1 1 2 1 (8 * t + 33) (8 * t + 34) hT_le (by decide) rfl (by omega)
+      rwa [Nat.one_mul] at h
+    have hB3 : 3 * (B0 + 1) + 1 ≤ 2 ^ (4 * t + 35) := by
+      rw [show 3 * (B0 + 1) + 1 = 3 * B0 + 4 by omega]
+      exact hlin 3 4 8 3 (4 * t + 32) (4 * t + 35) hB_le (by decide) rfl (by omega)
     have hprod := Nat.mul_le_mul hT1 hB3
     rw [← Nat.pow_add, show (8 * t + 34) + (4 * t + 35) = 12 * t + 69 by omega] at hprod
     have hB2_1 : 2 * B0 + 2 ≤ 2 ^ (4 * t + 34) :=
-      hleEq
-        ((show ∀ a b : Nat, a ≤ b → 1 ≤ b → 2 * a + 2 ≤ 4 * b from fun _ _ _ _ => by omega)
-          B0 _ hB_le Nat.one_le_two_pow)
-        (hpm 4 2 (4 * t + 32) (4 * t + 34) rfl (by omega))
+      hlin 2 2 4 2 (4 * t + 32) (4 * t + 34) hB_le (by decide) rfl (by omega)
     have hB2 : 2 * B0 + 2 ≤ 2 ^ (12 * t + 69) :=
       Nat.le_trans hB2_1 (Nat.pow_le_pow_right (by decide : 1 ≤ 2) (by omega))
     have h70 : 2 ^ (12 * t + 69) + 2 ^ (12 * t + 69) = 2 ^ (12 * t + 70) := by
       rw [← Nat.two_mul]; exact hpm 2 1 (12 * t + 69) (12 * t + 70) rfl (by omega)
-    exact heqLe (Nat.add_assoc _ _ _) (hleEq (Nat.add_le_add hprod hB2) h70)
+    rw [Nat.add_assoc]; exact (Nat.add_le_add hprod hB2).trans_eq h70
   have hu_pow : U ≤ 2 ^ ((4 * t + 28) * (4 * t + 27) + 12 * t + 79) := by
     have h2L : 2 * L0 ≤ 2 ^ ((4 * t + 28) * (4 * t + 27) + 9) :=
-      hleEq (Nat.mul_le_mul_left 2 hL_le)
+      (Nat.mul_le_mul_left 2 hL_le).trans_eq
         (hpm 2 1 ((4 * t + 28) * (4 * t + 27) + 8) ((4 * t + 28) * (4 * t + 27) + 9) rfl (by omega))
     have hmul := Nat.mul_le_mul h2L hfac_le
     rw [← Nat.pow_add, show ((4 * t + 28) * (4 * t + 27) + 9) + (12 * t + 70) =
@@ -3321,12 +3096,14 @@ private theorem grid_quasipoly_arith (t E V U C : Nat) (ht : 1 ≤ t)
     exact Nat.le_trans hU hmul
   have hcnf_pow : C + E + 2 ≤ 2 ^ ((4 * t + 28) * (4 * t + 27) + 12 * t + 79) := by
     have hE4 : E ≤ 4 * 2 ^ (4 * t + 24) :=
-      hleEq hE (hpm 4 2 (4 * t + 24) (4 * t + 26) rfl (by omega)).symm
+      hE.trans_eq (hpm 4 2 (4 * t + 24) (4 * t + 26) rfl (by omega)).symm
+    have hsum_bd : C + E + 2 ≤ (2304 + 4 + 2) * 2 ^ (4 * t + 24) := by
+      rw [Nat.add_mul, Nat.add_mul]
+      exact Nat.add_le_add (Nat.add_le_add hC hE4) (Nat.le_mul_of_pos_right 2 Nat.one_le_two_pow)
     have hsum1 : C + E + 2 ≤ 2 ^ (4 * t + 37) :=
-      hleEq
-        ((show ∀ c e p : Nat, c ≤ 2304 * p → e ≤ 4 * p → 1 ≤ p → c + e + 2 ≤ 8192 * p from
-          fun _ _ _ _ _ _ => by omega) C E _ hC hE4 Nat.one_le_two_pow)
-        (hpm 8192 13 (4 * t + 24) (4 * t + 37) (by decide) (by omega))
+      Nat.le_trans hsum_bd
+        ((Nat.mul_le_mul_right _ (by decide : 2304 + 4 + 2 ≤ 8192)).trans_eq
+          (hpm 8192 13 (4 * t + 24) (4 * t + 37) (by decide) (by omega)))
     exact Nat.le_trans hsum1 (Nat.pow_le_pow_right (by decide : 1 ≤ 2) (by omega))
   have htot : U + C + E + 2 ≤ 2 ^ ((4 * t + 28) * (4 * t + 27) + 12 * t + 80) := by
     have h80 : 2 ^ ((4 * t + 28) * (4 * t + 27) + 12 * t + 79) +
@@ -3335,8 +3112,8 @@ private theorem grid_quasipoly_arith (t E V U C : Nat) (ht : 1 ≤ t)
       rw [← Nat.two_mul]
       exact hpm 2 1 ((4 * t + 28) * (4 * t + 27) + 12 * t + 79)
         ((4 * t + 28) * (4 * t + 27) + 12 * t + 80) rfl (by omega)
-    exact heqLe (show U + C + E + 2 = U + (C + E + 2) by omega)
-      (hleEq (Nat.add_le_add hu_pow hcnf_pow) h80)
+    rw [Nat.add_assoc _ C E, Nat.add_assoc _ (C + E) 2]
+    exact (Nat.add_le_add hu_pow hcnf_pow).trans_eq h80
   have hexp_le : (4 * t + 28) * (4 * t + 27) + 12 * t + 80 ≤ 1300 * (t + 1) ^ 2 := by
     have hsq : (t + 1) ^ 2 = t * t + 2 * t + 1 := by
       rw [Nat.pow_two, Nat.add_mul, Nat.mul_add, Nat.mul_add]; omega
