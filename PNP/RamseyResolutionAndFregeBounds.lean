@@ -52,7 +52,6 @@ completing the exponential separation against depth-`2` `TC⁰`-Frege and unrest
   graph is Ramsey*, Combinatorica 37(2):253–268, 2017.
 -/
 
-set_option maxHeartbeats 800000
 set_option linter.unusedSimpArgs false
 set_option linter.unusedSectionVars false
 
@@ -484,6 +483,20 @@ private theorem mem_finPrefix {M : Nat} :
         simp only [hltM, ↓reduceDIte, List.mem_singleton]
         exact Fin.ext heq
 
+private theorem stage3_le_w4 (M : Nat) : 16 * M + 16 ≤ 4 * (M + 2) * (M + 2) := by
+  rw [Nat.mul_add 4 M 2, Nat.add_mul, Nat.mul_add, Nat.mul_add]; omega
+
+private theorem stage3_m2_le_w4 (M : Nat) :
+    M * (2 * M + 2) + 2 * M + 16 ≤ 4 * (M + 2) * (M + 2) := by
+  rw [Nat.mul_add, Nat.mul_left_comm M 2 M, Nat.mul_add 4 M 2, Nat.add_mul, Nat.mul_add,
+    Nat.mul_add, Nat.mul_assoc 4 M M]
+  omega
+
+private theorem stage3_le_6w4 (M : Nat) : M * (6 * M + 6) + 4 ≤ 6 * (M + 2) * (M + 2) := by
+  rw [Nat.mul_add, Nat.mul_left_comm M 6 M, Nat.mul_add 6 M 2, Nat.add_mul, Nat.mul_add,
+    Nat.mul_add, Nat.mul_assoc 6 M M]
+  omega
+
 private theorem stage3_one_var {N M w : Nat} (u : Fin N) (h : Fin M)
     (hw : 4 * (M + 2) * (M + 2) ≤ w)
     (avail : List (AC0Sequent (N * M)))
@@ -506,7 +519,8 @@ private theorem stage3_one_var {N M w : Nat} (u : Fin N) (h : Fin M)
     · exact Nat.le_trans (Nat.le_of_eq (hnb_all f hr).2.1) (Nat.zero_le 2)
   have hconjs_sz : AC02Formula.size.sumSize conjs ≤ 2 * M + 2 := by
     dsimp only [conjs, AC02Formula.size.sumSize, AC02Formula.size]; omega
-  have hM2 : M * (2 * M + 2) + 2 * M + 16 ≤ 4 * (M + 2) * (M + 2) := by nlinarith
+  have hM2 := Nat.le_trans (stage3_m2_le_w4 M) hw
+  have hw8 : 16 * M + 16 ≤ w := Nat.le_trans (stage3_le_w4 M) hw
   have handc : AC0Derives (weakPhpCNF N M) 2 avail w ⟨conjs, [firstHole N M u h]⟩
       (conjs.length * 2 + 1) := by
     refine ac0_andR_list (k_s := 2) conjs conjs [] hconjs_nx nofun (fun f hf => ?_)
@@ -514,7 +528,7 @@ private theorem stage3_one_var {N M w : Nat} (u : Fin N) (h : Fin M)
         rw [List.mem_singleton.mp hψ]; exact Nat.le_trans (Nat.le_of_eq hFd) (by decide))
       (by
         change AC0Sequent.size ⟨conjs, [firstHole N M u h]⟩ ≤ w
-        dsimp only [AC0Sequent.size, AC02Formula.size.sumSize]; nlinarith)
+        dsimp only [AC0Sequent.size, AC02Formula.size.sumSize]; omega)
     have hax : AC0Derives (weakPhpCNF N M) 2 avail w ⟨[f], [f]⟩ 1 :=
       AC0Derives.ax f (hconjs_nx f hf) (ac0_seq_depth_le
         (fun φ hφ => by rw [List.mem_singleton.mp hφ]; exact hconjs_d f hf)
@@ -574,9 +588,9 @@ private theorem stage3_prefix_derives {N M w : Nat} (u : Fin N)
             w ⟨[.var (weakPhpVar N M u ⟨m, hm⟩)], [totTarget N M u]⟩ (6 * M + 6) :=
           stage3_one_var u ⟨m, hm⟩ hw _ fun h' hh' =>
             List.mem_append_left _ (List.mem_map_of_mem (mem_finPrefix m h' hh'))
-        exact (AC0DerivesL.chain_keep ih hone).steps_le (by nlinarith)
+        exact (AC0DerivesL.chain_keep ih hone).steps_le (Nat.le_of_eq (Nat.succ_mul m (6 * M + 6)).symm)
       · simp only [hm, ↓reduceDIte, List.map_nil, List.append_nil]
-        exact ih.steps_le (by nlinarith)
+        exact ih.steps_le (Nat.mul_le_mul_right _ (Nat.le_succ m))
 
 private theorem stage3_tot_clause {N M : Nat} (u : Fin N) :
     let w := 4 * (M + 2) * (M + 2)
@@ -593,7 +607,7 @@ private theorem stage3_tot_clause {N M : Nat} (u : Fin N) :
     exact firstHoleSubst_weakPhpVar u h
   rw [hsub]
   obtain ⟨hOnx, hOd, hOsz⟩ := totTarget_props (M := M) u
-  have hM2 : M * (2 * M + 2) + 2 * M + 16 ≤ w := by dsimp only [w]; nlinarith
+  have hM2 : M * (2 * M + 2) + 2 * M + 16 ≤ w := stage3_m2_le_w4 M
   have hpref := stage3_prefix_derives u (Nat.le_refl w) M
   let totForm := clauseToAC02 (weakPhpTotalityClause N M u)
   have htot_eq : totForm = .orList ((List.finRange M).map fun h => .var (weakPhpVar N M u h)) := by
@@ -653,7 +667,7 @@ private theorem stage3_tot_clause {N M : Nat} (u : Fin N) :
     (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize]; omega)
   exact (AC0DerivesL.chain hpref (ac0_cut totForm hhyp_wk horL
     (ac0_seq_depth_le nofun fun ψ hψ => by rw [List.mem_singleton.mp hψ]; exact hOd)
-    (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize]; omega))).steps_le (by nlinarith)
+    (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize]; omega))).steps_le (by omega)
 
 private theorem stage3_neg_var_imp {N M w : Nat} (u : Fin N) (h : Fin M)
     (fs : List (AC02Formula (N * M)))
@@ -750,9 +764,9 @@ private theorem stage3_inj_clause {N M : Nat} {u₁ u₂ : Fin N} (hlt : u₁.va
     rw [hF1d, hF2d]; decide
   have hOsz : (AC02Formula.orList fs).size ≤ 4 * M + 7 := by
     dsimp only [fs, AC02Formula.size, AC02Formula.size.sumSize]; omega
-  have hw_ok : (AC02Formula.orList fs).size + 2 * M + 10 ≤ w := by
-    have hM1 : 1 ≤ M := Nat.lt_of_le_of_lt (Nat.zero_le _) h.isLt
-    dsimp only [w]; nlinarith
+  have hM1 : 1 ≤ M := Nat.lt_of_le_of_lt (Nat.zero_le _) h.isLt
+  have hw8 : 16 * M + 16 ≤ w := stage3_le_w4 M
+  have hw_ok : (AC02Formula.orList fs).size + 2 * M + 10 ≤ w := by omega
   have hd1 := stage3_neg_var_imp u₁ h fs List.mem_cons_self hfs_nx hOd hw_ok
   have hd2 := stage3_neg_var_imp u₂ h fs (List.mem_cons_of_mem _ List.mem_cons_self) hfs_nx hOd hw_ok
   let cInj := weakPhpInjectivityClause N M u₁ u₂ h
@@ -770,7 +784,7 @@ private theorem stage3_inj_clause {N M : Nat} {u₁ u₂ : Fin N} (hlt : u₁.va
         rw [List.mem_singleton.mp hφ]
         dsimp only [rawFs, AC02Formula.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]; omega)
       (fun ψ hψ => by rw [List.mem_singleton.mp hψ]; exact hOd))
-    (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, rawFs, fs, AC02Formula.size, w]; nlinarith)
+    (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, rawFs, fs, AC02Formula.size]; omega)
   have hhyp : AC0Derives (weakPhpCNF N M) 2 [] w ⟨[], [clauseToAC02 cInj, .orList fs]⟩ 2 := by
     have h0 : AC0Derives (weakPhpCNF N M) 2 [] w ⟨[], [clauseToAC02 cInj]⟩ 1 :=
       AC0Derives.hyp cInj (weakPhpInj_mem hlt h)
@@ -779,7 +793,7 @@ private theorem stage3_inj_clause {N M : Nat} {u₁ u₂ : Fin N} (hlt : u₁.va
           dsimp only [rawFs, AC02Formula.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]; omega)
         (by
           dsimp only [AC0Sequent.size, AC02Formula.size.sumSize]
-          rw [hraw_eq]; dsimp only [rawFs, AC02Formula.size, AC02Formula.size.sumSize, w]; nlinarith)
+          rw [hraw_eq]; dsimp only [rawFs, AC02Formula.size, AC02Formula.size.sumSize]; omega)
     exact ac0_struct (Γ' := []) (Δ' := [clauseToAC02 cInj, .orList fs]) h0 nofun
       (fun ψ hψ => by rw [List.mem_singleton.mp hψ]; exact List.mem_cons_self) nofun
       (fun ψ hψ => by
@@ -793,10 +807,10 @@ private theorem stage3_inj_clause {N M : Nat} {u₁ u₂ : Fin N} (hlt : u₁.va
         · rw [List.mem_singleton.mp hr]; exact hOd)
       (by
         dsimp only [AC0Sequent.size, AC02Formula.size.sumSize]
-        rw [hraw_eq]; dsimp only [rawFs, fs, AC02Formula.size, AC02Formula.size.sumSize, w]; nlinarith)
+        rw [hraw_eq]; dsimp only [rawFs, fs, AC02Formula.size, AC02Formula.size.sumSize]; omega)
   exact (ac0_cut (clauseToAC02 cInj) hhyp horL
     (ac0_seq_depth_le nofun fun ψ hψ => by rw [List.mem_singleton.mp hψ]; exact hOd)
-    (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, w]; nlinarith)).steps_le
+    (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize]; omega)).steps_le
     (by dsimp only [rawFs, List.length]; omega)
 
 private theorem stage3_uniq_clause {N M : Nat} (u : Fin N) {h₁ h₂ : Fin M} (hlt : h₁.val < h₂.val) :
@@ -828,6 +842,10 @@ private theorem stage3_uniq_clause {N M : Nat} (u : Fin N) {h₁ h₂ : Fin M} (
     rw [hF1d, hF2d]; decide
   have hOsz : (AC02Formula.orList fs).size ≤ 4 * M + 7 := by
     dsimp only [fs, F₁, F₂, AC02Formula.size, AC02Formula.size.sumSize]; omega
+  have hF1sz' : F₁.size ≤ 2 * M + 2 := hF1sz
+  have hF2sz' : F₂.size ≤ 2 * M + 2 := hF2sz
+  have hM1 : 1 ≤ M := Nat.lt_of_le_of_lt (Nat.zero_le _) h₁.isLt
+  have hw8 : 16 * M + 16 ≤ w := stage3_le_w4 M
   let p₁ := (AC02Formula.var (weakPhpVar N M u h₁) : AC02Formula (N * M))
   have hneg_in_F2 : .neg p₁ ∈
       (AC02Formula.var (weakPhpVar N M u h₂) : AC02Formula (N * M)) :: negBelowLits N M u h₂.val :=
@@ -837,7 +855,7 @@ private theorem stage3_uniq_clause {N M : Nat} (u : Fin N) {h₁ h₂ : Fin M} (
     AC0Derives.ax p₁ rfl (ac0_seq_depth_le
       (fun φ hφ => by rw [List.mem_singleton.mp hφ]; exact Nat.zero_le 2)
       (fun ψ hψ => by rw [List.mem_singleton.mp hψ]; exact Nat.zero_le 2))
-      (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, p₁, AC02Formula.size, w]; nlinarith)
+      (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, p₁, AC02Formula.size]; omega)
   have s2 := ac0_andL_mem (f := p₁)
     (fs := p₁ :: negBelowLits N M u h₁.val) List.mem_cons_self
     (fun g hg => by
@@ -850,7 +868,7 @@ private theorem stage3_uniq_clause {N M : Nat} (u : Fin N) {h₁ h₂ : Fin M} (
       (fun ψ hψ => by rw [List.mem_singleton.mp hψ]; exact Nat.zero_le 2))
     (by
       change AC0Sequent.size ⟨[F₁], [p₁]⟩ ≤ w
-      dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, p₁, AC02Formula.size, w]; nlinarith)
+      dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, p₁, AC02Formula.size]; omega)
   have s3 := ac0_negL p₁ s2
     (ac0_seq_depth_le
       (fun φ hφ => by
@@ -858,7 +876,7 @@ private theorem stage3_uniq_clause {N M : Nat} (u : Fin N) {h₁ h₂ : Fin M} (
         · exact Nat.zero_le 2
         · rw [List.mem_singleton.mp hr]; exact Nat.le_trans (Nat.le_of_eq hF1d) (by decide))
       nofun)
-    (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, p₁, AC02Formula.size, w]; nlinarith)
+    (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, p₁, AC02Formula.size]; omega)
   have s4 := ac0_andL_mem hneg_in_F2
     (fun g hg => by
       rcases List.mem_cons.mp hg with rfl | hr
@@ -873,7 +891,7 @@ private theorem stage3_uniq_clause {N M : Nat} (u : Fin N) {h₁ h₂ : Fin M} (
       nofun)
     (by
       change AC0Sequent.size ⟨[F₂, F₁], []⟩ ≤ w
-      dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, w]; nlinarith)
+      dsimp only [AC0Sequent.size, AC02Formula.size.sumSize]; omega)
   have s5 := ac0_struct (Γ' := [F₁, F₂]) (Δ' := []) s4
     (fun φ hφ => by
       rcases List.mem_cons.mp hφ with rfl | hr
@@ -891,29 +909,29 @@ private theorem stage3_uniq_clause {N M : Nat} (u : Fin N) {h₁ h₂ : Fin M} (
         · exact Nat.le_trans (Nat.le_of_eq hF1d) (by decide)
         · rw [List.mem_singleton.mp hr]; exact Nat.le_trans (Nat.le_of_eq hF2d) (by decide))
       nofun)
-    (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, w]; nlinarith)
+    (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize]; omega)
   have s6 := ac0_negR F₁ s5
     (ac0_seq_depth_le
       (fun φ hφ => by rw [List.mem_singleton.mp hφ]; exact Nat.le_trans (Nat.le_of_eq hF2d) (by decide))
       (fun ψ hψ => by rw [List.mem_singleton.mp hψ]; exact Nat.le_trans (Nat.le_of_eq hF1d) (by decide)))
-    (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size, w]; nlinarith)
+    (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]; omega)
   have s7 := ac0_orR_mem (fs := fs) List.mem_cons_self hfs_nx s6
     (ac0_seq_depth_le
       (fun φ hφ => by rw [List.mem_singleton.mp hφ]; exact Nat.le_trans (Nat.le_of_eq hF2d) (by decide))
       (fun ψ hψ => by rw [List.mem_singleton.mp hψ]; exact hOd))
-    (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, w]; nlinarith)
+    (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize]; omega)
   have s8 := ac0_negR F₂ s7
     (ac0_seq_depth_le nofun fun ψ hψ => by
       rcases List.mem_cons.mp hψ with rfl | hr
       · exact Nat.le_trans (Nat.le_of_eq hF2d) (by decide)
       · rw [List.mem_singleton.mp hr]; exact hOd)
-    (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, fs, AC02Formula.size, w]; nlinarith)
+    (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, fs, AC02Formula.size]; omega)
   have s9 := ac0_orR_mem (fs := fs) (List.mem_cons_of_mem _ List.mem_cons_self) hfs_nx s8
     (ac0_seq_depth_le nofun fun ψ hψ => by
       rcases List.mem_cons.mp hψ with rfl | hr
       · exact hOd
       · rw [List.mem_singleton.mp hr]; exact hOd)
-    (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, w]; nlinarith)
+    (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize]; omega)
   exact ac0_struct (Γ' := []) (Δ' := [.orList fs]) s9 nofun
     (fun ψ hψ => by
       rcases List.mem_cons.mp hψ with rfl | hr
@@ -921,7 +939,7 @@ private theorem stage3_uniq_clause {N M : Nat} (u : Fin N) {h₁ h₂ : Fin M} (
       · rw [List.mem_singleton.mp hr]; exact List.mem_cons_self)
     nofun (fun ψ hψ => by rw [List.mem_singleton.mp hψ]; exact hOnx)
     (ac0_seq_depth_le nofun fun ψ hψ => by rw [List.mem_singleton.mp hψ]; exact hOd)
-    (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, w]; nlinarith)
+    (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize]; omega)
 
 private theorem funcPhp_to_weakPhp_ac0 {N M d : Nat}
     (π : AC0FregeRefutation (funcPhpCNF N M) d) :
@@ -952,10 +970,11 @@ private theorem funcPhp_to_weakPhp_ac0 {N M d : Nat}
             rw [substAC02_clauseToAC02]; dsimp only [weakPhpTotalityClause, totTarget]
             simp only [List.map_map]; congr 1; apply List.map_congr_left; intro h _; exact firstHoleSubst_weakPhpVar u h
           obtain ⟨hnx, hd, hsz⟩ := totTarget_props (M := M) u
-          refine ⟨(stage3_tot_clause u).steps_le (by nlinarith), ?_, ?_, ?_⟩
+          have hw8 : M * (2 * M + 2) + 2 * M + 16 ≤ w := stage3_m2_le_w4 M
+          refine ⟨(stage3_tot_clause u).steps_le (stage3_le_6w4 M), ?_, ?_, ?_⟩
           · rw [hsub]; exact hnx
           · rw [hsub]; exact hd
-          · rw [hsub]; dsimp only [w]; nlinarith
+          · rw [hsub]; omega
         · obtain ⟨u₁, _, h1⟩ := List.mem_flatMap.mp hinj
           obtain ⟨u₂, hu₂, h2⟩ := List.mem_flatMap.mp h1
           obtain ⟨h, _, rfl⟩ := List.mem_map.mp h2
@@ -967,14 +986,19 @@ private theorem funcPhp_to_weakPhp_ac0 {N M d : Nat}
             rw [firstHoleSubst_weakPhpVar, firstHoleSubst_weakPhpVar]; rfl
           obtain ⟨h1nx, h1d, h1sz⟩ := firstHole_props u₁ h
           obtain ⟨h2nx, h2d, h2sz⟩ := firstHole_props u₂ h
-          refine ⟨(stage3_inj_clause hlt h).steps_le (by nlinarith), ?_, ?_, ?_⟩
+          have hM1 : 1 ≤ M := Nat.lt_of_le_of_lt (Nat.zero_le _) h.isLt
+          have hw8 : 16 * M + 16 ≤ w := stage3_le_w4 M
+          have h16 : 16 ≤ 6 * (M + 2) * (M + 2) :=
+            Nat.le_trans (by decide : 16 ≤ 6 * 2 * 2)
+              (Nat.mul_le_mul (Nat.mul_le_mul_left 6 (by omega)) (by omega))
+          refine ⟨(stage3_inj_clause hlt h).steps_le h16, ?_, ?_, ?_⟩
           · rw [hsub, hasNoXor_orList_iff]
             intro g hg; rcases List.mem_cons.mp hg with rfl | hr
             · exact h1nx
             · rw [List.mem_singleton.mp hr]; exact h2nx
           · rw [hsub]; dsimp only [AC02Formula.depth, AC02Formula.depth.maxDepth]
             rw [h1d, h2d]; decide
-          · rw [hsub]; dsimp only [AC02Formula.size, AC02Formula.size.sumSize, w]; nlinarith
+          · rw [hsub]; dsimp only [AC02Formula.size, AC02Formula.size.sumSize]; omega
       · obtain ⟨u, _, h1⟩ := List.mem_flatMap.mp huniq
         obtain ⟨h₁, _, h2⟩ := List.mem_flatMap.mp h1
         obtain ⟨h₂, hh₂, rfl⟩ := List.mem_map.mp h2
@@ -986,14 +1010,18 @@ private theorem funcPhp_to_weakPhp_ac0 {N M d : Nat}
           rw [firstHoleSubst_weakPhpVar, firstHoleSubst_weakPhpVar]; rfl
         obtain ⟨h1nx, h1d, h1sz⟩ := firstHole_props u h₁
         obtain ⟨h2nx, h2d, h2sz⟩ := firstHole_props u h₂
-        refine ⟨(stage3_uniq_clause u hlt).steps_le (by nlinarith), ?_, ?_, ?_⟩
+        have hw8 : 16 * M + 16 ≤ w := stage3_le_w4 M
+        have h10 : 10 ≤ 6 * (M + 2) * (M + 2) :=
+          Nat.le_trans (by decide : 10 ≤ 6 * 2 * 2)
+            (Nat.mul_le_mul (Nat.mul_le_mul_left 6 (by omega)) (by omega))
+        refine ⟨(stage3_uniq_clause u hlt).steps_le h10, ?_, ?_, ?_⟩
         · rw [hsub, hasNoXor_orList_iff]
           intro g hg; rcases List.mem_cons.mp hg with rfl | hr
           · exact h1nx
           · rw [List.mem_singleton.mp hr]; exact h2nx
         · rw [hsub]; dsimp only [AC02Formula.depth, AC02Formula.depth.maxDepth]
           rw [h1d, h2d]; decide
-        · rw [hsub]; dsimp only [AC02Formula.size, AC02Formula.size.sumSize, w]; nlinarith
+        · rw [hsub]; dsimp only [AC02Formula.size, AC02Formula.size.sumSize]; omega
     obtain ⟨δ, hδ⟩ := ac0Derives_toDerivation
       (w := w + 1) (S := ⟨[], [substAC02 (firstHoleSubst N M) (clauseToAC02 c)]⟩) nofun
       (fun ψ hψ => by rw [List.mem_singleton.mp hψ]; exact hdrv.2.1)
@@ -1003,20 +1031,21 @@ private theorem funcPhp_to_weakPhp_ac0 {N M d : Nat}
     refine ⟨δ, Nat.le_trans hδ ?_⟩
     dsimp only [w, B]
     let X := (M + 2) * (M + 2)
-    have hX : 4 ≤ X := by dsimp only [X]; nlinarith
+    have hX : 4 ≤ X := Nat.mul_le_mul (by omega : 2 ≤ M + 2) (by omega : 2 ≤ M + 2)
     have hpow : (M + 2) ^ 4 = X * X := by dsimp only [X]; ring
-    have hwX : 4 * (M + 2) * (M + 2) = 4 * X := by dsimp only [X]; ring
-    have hkX : 6 * (M + 2) * (M + 2) = 6 * X := by dsimp only [X]; ring
-    rw [hpow, hwX, hkX]; nlinarith
+    have hwX : 4 * (M + 2) * (M + 2) = 4 * X := Nat.mul_assoc 4 (M + 2) (M + 2)
+    have hkX : 6 * (M + 2) * (M + 2) = 6 * X := Nat.mul_assoc 6 (M + 2) (M + 2)
+    rw [hpow, hwX, hkX]
+    have h10 : 10 * X + 2 ≤ 4 * (X * X) := by have := Nat.mul_le_mul_right X hX; omega
+    have hmul : (6 * X + 1) * (4 * X + 1) + 1 = 24 * (X * X) + 10 * X + 2 := by ring
+    rw [hmul]; omega
   obtain ⟨π', hπ'⟩ := ac0Frege_formula_subst (firstHoleSubst N M) hσ_nx hσ_d hσ_sz (by omega)
     hclauses π
   have hmax : max (2 * M + 2) B = B := by
     apply Nat.max_eq_right
     dsimp only [B]
-    have hp : M + 2 ≤ (M + 2) ^ 4 := by
-      calc M + 2 = (M + 2) ^ 1 := (Nat.pow_one _).symm
-        _ ≤ (M + 2) ^ 4 := Nat.pow_le_pow_right (by omega) (by decide)
-    omega
+    have hp := Nat.pow_le_pow_right (by omega : 1 ≤ M + 2) (by decide : 1 ≤ 4)
+    rw [Nat.pow_one] at hp; omega
   rw [hmax] at hπ'
   exact ⟨π', hπ'⟩
 
@@ -2268,8 +2297,8 @@ private theorem ramsey_to_extFuncPhp_ac0 {s t N M d : Nat}
   let B := 256 * (N + 2) ^ 2 * (R + 2) * (M + 4) ^ (R + 4)
   have hM_le_MM : M ≤ M * M := by
     cases M with
-    | zero => simp
-    | succ m => nlinarith
+    | zero => exact Nat.le_refl 0
+    | succ m => exact Nat.le_mul_of_pos_right _ (Nat.succ_pos m)
   have hfr_pw : (List.finRange N).Pairwise (fun u v : Fin N => u.val < v.val) := by
     rw [List.pairwise_iff_getElem]; intro i j _ _ hij; simp [hij]
   have hclauses : ∀ c ∈ ramseyCNF s t N,
@@ -2284,13 +2313,13 @@ private theorem ramsey_to_extFuncPhp_ac0 {s t N M d : Nat}
     have hOsz2 : 2 * O.size + 2 * (M * M) + R + 48 ≤ w := by
       dsimp only [w]
       have h1 : N * N ≤ (N + 2) * (N + 2) := Nat.mul_le_mul (by omega) (by omega)
-      have h2 : M * M + 2 ≤ (M + 2) * (M + 2) := by nlinarith
-      have hprod : N * N * (M * M + 2) ≤ ((N + 2) * (N + 2)) * ((M + 2) * (M + 2)) :=
-        Nat.mul_le_mul h1 h2
-      have hmm : 2 * (M * M) ≤ ((N + 2) * (N + 2)) * ((M + 2) * (M + 2)) := by
-        calc 2 * (M * M) ≤ 4 * (M * M) := by omega
-          _ ≤ ((N + 2) * (N + 2)) * ((M + 2) * (M + 2)) :=
-              Nat.mul_le_mul (by nlinarith) (by nlinarith)
+      have h2 : M * M + 2 ≤ (M + 2) * (M + 2) := by
+        rw [Nat.mul_add, Nat.add_mul, Nat.add_mul]; omega
+      have hprod := Nat.mul_le_mul h1 h2
+      have hmm : 2 * (M * M) ≤ ((N + 2) * (N + 2)) * ((M + 2) * (M + 2)) :=
+        Nat.le_trans (by omega : 2 * (M * M) ≤ 4 * (M * M))
+          (Nat.mul_le_mul (Nat.mul_le_mul (by omega : 2 ≤ N + 2) (by omega : 2 ≤ N + 2))
+            (Nat.mul_le_mul (by omega : M ≤ M + 2) (by omega : M ≤ M + 2)))
       have h4 : 4 * (((N + 2) * (N + 2)) * ((M + 2) * (M + 2))) =
           4 * (N + 2) * (N + 2) * ((M + 2) * (M + 2)) := by ring
       omega
@@ -2363,45 +2392,45 @@ private theorem ramsey_to_extFuncPhp_ac0 {s t N M d : Nat}
       (hdrv.mono (fun _ h => h) (Nat.le_refl 2) (Nat.le_succ w) (Nat.le_refl k_tot))
     refine ⟨δ, Nat.le_trans hδ ?_⟩
     have hk_le : k_tot + 1 ≤ 25 * (M + 4) ^ (R + 2) := by
-      have hKl : K_leaf ≤ 24 * ((M + 4) * (M + 4)) := by dsimp only [K_leaf]; nlinarith
+      have hKl : K_leaf ≤ 24 * ((M + 4) * (M + 4)) := by
+        dsimp only [K_leaf]; rw [Nat.add_mul M 4, Nat.mul_add M, Nat.mul_add 4,
+          Nat.mul_add 24, Nat.mul_add 24]; omega
       have hpow1 : 1 ≤ (M + 4) ^ (R + 2) := Nat.pow_pos (by omega)
       have hmul : k_tot ≤ 24 * (M + 4) ^ (R + 2) := by
-        calc k_tot = (M + 4) ^ R * K_leaf := rfl
-          _ ≤ (M + 4) ^ R * (24 * ((M + 4) * (M + 4))) := Nat.mul_le_mul_left _ hKl
-          _ = 24 * ((M + 4) ^ R * (M + 4) ^ 2) := by ring
-          _ = 24 * (M + 4) ^ (R + 2) := by rw [← Nat.pow_add]
+        have h1 := Nat.mul_le_mul_left ((M + 4) ^ R) hKl
+        rw [Nat.mul_left_comm, ← Nat.pow_two, ← Nat.pow_add] at h1; exact h1
       omega
     have hw_le : w + 1 ≤ 8 * (N + 2) ^ 2 * (R + 2) * (M + 4) ^ 2 := by
       dsimp only [w]
       have hN1 : 1 ≤ (N + 2) ^ 2 := Nat.pow_pos (by omega)
-      have hM2 : (M + 2) * (M + 2) ≤ (M + 4) ^ 2 := by rw [Nat.pow_two]; nlinarith
-      have hM16 : 16 ≤ (M + 4) ^ 2 := by rw [Nat.pow_two]; nlinarith
+      have hM2 : (M + 2) * (M + 2) ≤ (M + 4) ^ 2 := by
+        rw [Nat.pow_two]; exact Nat.mul_le_mul (by omega : M + 2 ≤ M + 4) (by omega : M + 2 ≤ M + 4)
+      have hM16 : 16 ≤ (M + 4) ^ 2 := by
+        rw [Nat.pow_two]; exact Nat.mul_le_mul (by omega : 4 ≤ M + 4) (by omega : 4 ≤ M + 4)
       let Z := (N + 2) ^ 2 * (R + 2) * (M + 4) ^ 2
       have ht1 : 4 * (N + 2) * (N + 2) * ((M + 2) * (M + 2)) ≤ 4 * Z := by
-        calc 4 * (N + 2) * (N + 2) * ((M + 2) * (M + 2))
-            = 4 * ((N + 2) ^ 2 * 1 * ((M + 2) * (M + 2))) := by ring
-          _ ≤ 4 * ((N + 2) ^ 2 * (R + 2) * (M + 4) ^ 2) :=
-              Nat.mul_le_mul_left 4 (Nat.mul_le_mul (Nat.mul_le_mul_left _ (by omega)) hM2)
+        have h := Nat.mul_le_mul_left 4
+          (Nat.mul_le_mul (Nat.mul_le_mul_left ((N + 2) ^ 2) (by omega : 1 ≤ R + 2)) hM2)
+        have hrew : 4 * (N + 2) * (N + 2) * ((M + 2) * (M + 2)) =
+            4 * ((N + 2) ^ 2 * 1 * ((M + 2) * (M + 2))) := by ring
+        rw [hrew]; exact h
       have ht2 : 2 * R + 65 ≤ 4 * Z := by
-        have hb : 64 * (R + 2) ≤ 4 * Z := by
-          calc 64 * (R + 2) = 4 * (1 * (R + 2) * 16) := by ring
-            _ ≤ 4 * ((N + 2) ^ 2 * (R + 2) * (M + 4) ^ 2) :=
-                Nat.mul_le_mul_left 4 (Nat.mul_le_mul (Nat.mul_le_mul_right (R + 2) hN1) hM16)
-        omega
+        have hb := Nat.mul_le_mul_left 4 (Nat.mul_le_mul (Nat.mul_le_mul_right (R + 2) hN1) hM16)
+        rw [Nat.one_mul] at hb; omega
       have h8Z : 8 * (N + 2) ^ 2 * (R + 2) * (M + 4) ^ 2 = 8 * Z := by dsimp only [Z]; ring
       rw [h8Z]; omega
     have hpos_rhs : 1 ≤ (N + 2) ^ 2 * (R + 2) * (M + 4) ^ (R + 4) :=
       Nat.mul_pos (Nat.mul_pos (Nat.pow_pos (by omega)) (by omega)) (Nat.pow_pos (by omega))
-    calc (k_tot + 1) * (w + 1) + 1
-        ≤ (25 * (M + 4) ^ (R + 2)) * (8 * (N + 2) ^ 2 * (R + 2) * (M + 4) ^ 2) + 1 :=
-          Nat.add_le_add_right (Nat.mul_le_mul hk_le hw_le) 1
-      _ = 200 * ((N + 2) ^ 2 * (R + 2) * ((M + 4) ^ (R + 2) * (M + 4) ^ 2)) + 1 := by ring
-      _ = 200 * ((N + 2) ^ 2 * (R + 2) * (M + 4) ^ (R + 4)) + 1 := by
-          rw [← Nat.pow_add, Nat.add_assoc R 2 2]
-      _ ≤ 256 * (N + 2) ^ 2 * (R + 2) * (M + 4) ^ (R + 4) := by
-          have hrw : 256 * (N + 2) ^ 2 * (R + 2) * (M + 4) ^ (R + 4) =
-              256 * ((N + 2) ^ 2 * (R + 2) * (M + 4) ^ (R + 4)) := by ring
-          rw [hrw]; omega
+    have hmul := Nat.add_le_add_right (Nat.mul_le_mul hk_le hw_le) 1
+    have h200 : (25 * (M + 4) ^ (R + 2)) * (8 * (N + 2) ^ 2 * (R + 2) * (M + 4) ^ 2) =
+        200 * ((N + 2) ^ 2 * (R + 2) * (M + 4) ^ (R + 4)) := by
+      have hp : (M + 4) ^ (R + 2) * (M + 4) ^ 2 = (M + 4) ^ (R + 4) := by
+        rw [← Nat.pow_add, Nat.add_assoc R 2 2]
+      rw [← hp]; ring
+    have h256 : 256 * (N + 2) ^ 2 * (R + 2) * (M + 4) ^ (R + 4) =
+        256 * ((N + 2) ^ 2 * (R + 2) * (M + 4) ^ (R + 4)) := by
+      rw [Nat.mul_assoc 256, Nat.mul_assoc 256]
+    rw [h200] at hmul; dsimp only [B]; rw [h256]; omega
   obtain ⟨π', hπ'⟩ := ac0Frege_formula_subst (pudlakSubst N M H)
     (fun e => (pudlakSubst_props H e).1)
     (fun e => Nat.le_of_eq (pudlakSubst_props H e).2.1)
@@ -2410,7 +2439,8 @@ private theorem ramsey_to_extFuncPhp_ac0 {s t N M d : Nat}
   have hmax : max (M * M + 1) B = B := by
     apply Nat.max_eq_right
     dsimp only [B]
-    have h1 : M * M + 1 ≤ (M + 4) ^ 2 := by rw [Nat.pow_two]; nlinarith
+    have h1 : M * M + 1 ≤ (M + 4) ^ 2 := by
+      rw [Nat.pow_two, Nat.mul_add, Nat.add_mul, Nat.add_mul]; omega
     have h2 : (M + 4) ^ 2 ≤ (M + 4) ^ (R + 4) := Nat.pow_le_pow_right (by omega) (by omega)
     have h3 : (M + 4) ^ (R + 4) ≤ 256 * (N + 2) ^ 2 * (R + 2) * (M + 4) ^ (R + 4) :=
       Nat.le_mul_of_pos_left _ (Nat.mul_pos (Nat.mul_pos (by decide) (Nat.pow_pos (by omega)))
@@ -2456,32 +2486,24 @@ theorem ac0Frege_ramsey_to_weakPhp {s t N M d : Nat}
       (28 * (M + 2) ^ 4) * (28 * (M + 18)) *
         (256 * (N + 2) ^ 2 * (R + 2) * (M + 4) ^ (R + 4)) ≤
       pudlakPullbackFactor s t N M := by
-    calc (28 * (M + 2) ^ 4) * (28 * (M + 18)) *
-          (256 * (N + 2) ^ 2 * (R + 2) * (M + 4) ^ (R + 4))
-        ≤ (28 * (M + 18) ^ 4) * (28 * (M + 18)) *
-          (256 * (N + 2) ^ 2 * (R + 2) * (M + 18) ^ (R + 4)) :=
-          Nat.mul_le_mul
-            (Nat.mul_le_mul_right _ (Nat.mul_le_mul_left 28 h1))
-            (Nat.mul_le_mul_left _ h2)
-      _ = (28 * 28 * 256) * ((N + 2) ^ 2 * (R + 2) *
-          ((M + 18) ^ 4 * (M + 18) ^ 1 * (M + 18) ^ (R + 4))) := by ring
-      _ ≤ 2 ^ 18 * ((N + 2) ^ 2 * (R + 2) *
-          ((M + 18) ^ 4 * (M + 18) ^ 1 * (M + 18) ^ (R + 4))) :=
-          Nat.mul_le_mul_right _ hc
-      _ = 2 ^ 18 * (N + 2) ^ 2 * (R + 2) * (M + 18) ^ (R + 9) := by
-          rw [← Nat.pow_add, ← Nat.pow_add, show 4 + 1 + (R + 4) = R + 9 by omega]; ring
-      _ = pudlakPullbackFactor s t N M := rfl
-  calc ref3.symbolSize
-      ≤ 28 * (M + 2) ^ 4 * ref2.symbolSize := href3
-    _ ≤ 28 * (M + 2) ^ 4 * (28 * (M + 18) * ref1.symbolSize) :=
-        Nat.mul_le_mul_left _ href2
-    _ ≤ 28 * (M + 2) ^ 4 * (28 * (M + 18) *
-        (256 * (N + 2) ^ 2 * (R + 2) * (M + 4) ^ (R + 4) * π.symbolSize)) :=
-        Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ href1)
-    _ = ((28 * (M + 2) ^ 4) * (28 * (M + 18)) *
-        (256 * (N + 2) ^ 2 * (R + 2) * (M + 4) ^ (R + 4))) * π.symbolSize := by ring
-    _ ≤ pudlakPullbackFactor s t N M * π.symbolSize :=
-        Nat.mul_le_mul_right _ hprod_f
+    have hs1 := Nat.mul_le_mul
+      (Nat.mul_le_mul_right (28 * (M + 18)) (Nat.mul_le_mul_left 28 h1))
+      (Nat.mul_le_mul_left (256 * (N + 2) ^ 2 * (R + 2)) h2)
+    have hs2 : (28 * (M + 18) ^ 4) * (28 * (M + 18)) *
+          (256 * (N + 2) ^ 2 * (R + 2) * (M + 18) ^ (R + 4)) =
+        (28 * 28 * 256) * ((N + 2) ^ 2 * (R + 2) * (M + 18) ^ (R + 9)) := by
+      have hp : (M + 18) ^ 4 * (M + 18) * (M + 18) ^ (R + 4) = (M + 18) ^ (R + 9) := by
+        rw [← Nat.pow_succ, ← Nat.pow_add, show 4 + 1 + (R + 4) = R + 9 by omega]
+      rw [← hp]; ring
+    have hs3 : 2 ^ 18 * ((N + 2) ^ 2 * (R + 2) * (M + 18) ^ (R + 9)) =
+        pudlakPullbackFactor s t N M := by
+      dsimp only [pudlakPullbackFactor, R]; ring
+    exact Nat.le_trans hs1 (Nat.le_trans (Nat.le_of_eq hs2)
+      (Nat.le_trans (Nat.mul_le_mul_right _ hc) (Nat.le_of_eq hs3)))
+  have hm := Nat.le_trans href3 (Nat.le_trans (Nat.mul_le_mul_left (28 * (M + 2) ^ 4) href2)
+    (Nat.mul_le_mul_left (28 * (M + 2) ^ 4) (Nat.mul_le_mul_left (28 * (M + 18)) href1)))
+  rw [← Nat.mul_assoc, ← Nat.mul_assoc] at hm
+  exact Nat.le_trans hm (Nat.mul_le_mul_right _ hprod_f)
 
 /-- **Pudlák (*IPL* 2012) Diagonal Lexicographic-Square Pullback
 (`lexProd_diagRamsey_weakPhp_pullback`):**
@@ -2527,20 +2549,16 @@ private theorem pullbackFactor_diag_le_two_pow {K : Nat} (hK : 4 ≤ K) :
     pudlakPullbackFactor K K (diagRamseyNumber K) (diagRamseyNumber K - 1) ≤ 2 ^ (10 * K ^ 2) := by
   obtain ⟨_, hleB, hbin4, h4le, _, _⟩ := diagRamseyNumber_bounds hK
   have hN_le : diagRamseyNumber K ≤ 4 ^ K := Nat.le_trans hleB (Nat.le_trans hbin4 h4le)
-  have h4K_ge : 256 ≤ 4 ^ K := by
-    calc 256 = 4 ^ 4 := rfl
-      _ ≤ 4 ^ K := Nat.pow_le_pow_right (by decide) hK
-  have h4K_eq : 4 ^ K = 2 ^ (2 * K) := by
-    rw [show (4 : Nat) = 2 ^ 2 by rfl, ← Nat.pow_mul]
-  have hN2 : diagRamseyNumber K + 2 ≤ 2 ^ (2 * K + 1) := by
-    rw [Nat.pow_succ, ← h4K_eq]; omega
+  have h4K_ge : 256 ≤ 4 ^ K := Nat.pow_le_pow_right (by decide : 0 < 4) hK
+  have h4K_eq : 4 ^ K = 2 ^ (2 * K) := by rw [show (4 : Nat) = 2 ^ 2 by rfl, ← Nat.pow_mul]
+  have hN2 : diagRamseyNumber K + 2 ≤ 2 ^ (2 * K + 1) := by rw [Nat.pow_succ, ← h4K_eq]; omega
   have hN2_sq : (diagRamseyNumber K + 2) ^ 2 ≤ 2 ^ (4 * K + 2) := by
-    calc (diagRamseyNumber K + 2) ^ 2 ≤ (2 ^ (2 * K + 1)) ^ 2 := Nat.pow_le_pow_left hN2 2
-      _ = 2 ^ (4 * K + 2) := by rw [← Nat.pow_mul, show (2 * K + 1) * 2 = 4 * K + 2 by omega]
+    rw [← show (2 ^ (2 * K + 1)) ^ 2 = 2 ^ (4 * K + 2) by
+      rw [← Nat.pow_mul, show (2 * K + 1) * 2 = 4 * K + 2 by omega]]
+    exact Nat.pow_le_pow_left hN2 2
   have hK2 : K + 2 ≤ 2 ^ K := by
     have hle : ∀ n : Nat, 4 ≤ n → n + 2 ≤ 2 ^ n := by
-      intro n hn
-      induction n with
+      intro n hn; induction n with
       | zero => omega
       | succ m ih =>
           by_cases hm : 4 ≤ m
@@ -2548,24 +2566,20 @@ private theorem pullbackFactor_diag_le_two_pow {K : Nat} (hK : 4 ≤ K) :
           · have hm3 : m = 3 := by omega
             subst hm3; decide
     exact hle K hK
-  have hM18 : diagRamseyNumber K - 1 + 18 ≤ 2 ^ (2 * K + 1) := by
-    rw [Nat.pow_succ, ← h4K_eq]; omega
+  have hM18 : diagRamseyNumber K - 1 + 18 ≤ 2 ^ (2 * K + 1) := by rw [Nat.pow_succ, ← h4K_eq]; omega
   have hM_pow : (diagRamseyNumber K - 1 + 18) ^ (K + 9) ≤ 2 ^ ((2 * K + 1) * (K + 9)) := by
-    calc (diagRamseyNumber K - 1 + 18) ^ (K + 9)
-        ≤ (2 ^ (2 * K + 1)) ^ (K + 9) := Nat.pow_le_pow_left hM18 (K + 9)
-      _ = 2 ^ ((2 * K + 1) * (K + 9)) := (Nat.pow_mul 2 (2 * K + 1) (K + 9)).symm
+    rw [Nat.pow_mul]; exact Nat.pow_le_pow_left hM18 (K + 9)
   have hexp_le : 18 + (4 * K + 2) + K + (2 * K + 1) * (K + 9) ≤ 10 * K ^ 2 := by
-    rw [Nat.pow_two]; nlinarith
-  dsimp only [pudlakPullbackFactor]
-  rw [Nat.max_self]
-  calc 2 ^ 18 * (diagRamseyNumber K + 2) ^ 2 * (K + 2) * (diagRamseyNumber K - 1 + 18) ^ (K + 9)
-      ≤ 2 ^ 18 * 2 ^ (4 * K + 2) * 2 ^ K * 2 ^ ((2 * K + 1) * (K + 9)) :=
-        Nat.mul_le_mul
-          (Nat.mul_le_mul (Nat.mul_le_mul_left (2 ^ 18) hN2_sq) hK2)
-          hM_pow
-    _ = 2 ^ (18 + (4 * K + 2) + K + (2 * K + 1) * (K + 9)) := by
-        rw [← Nat.pow_add, ← Nat.pow_add, ← Nat.pow_add]
-    _ ≤ 2 ^ (10 * K ^ 2) := Nat.pow_le_pow_right (by decide) hexp_le
+    have h24 : 24 * K ≤ 6 * (K * K) := by
+      have h6 := Nat.mul_le_mul_left 6 (Nat.mul_le_mul_right K hK)
+      rw [← Nat.mul_assoc] at h6; exact h6
+    have h29 : 29 ≤ 2 * (K * K) := by have := Nat.mul_le_mul hK hK; omega
+    rw [Nat.pow_two, Nat.add_mul, Nat.mul_add, Nat.mul_add, Nat.one_mul, Nat.mul_assoc 2 K K]
+    omega
+  dsimp only [pudlakPullbackFactor]; rw [Nat.max_self]
+  have hm := Nat.mul_le_mul (Nat.mul_le_mul (Nat.mul_le_mul_left (2 ^ 18) hN2_sq) hK2) hM_pow
+  rw [← Nat.pow_add, ← Nat.pow_add, ← Nat.pow_add] at hm
+  exact Nat.le_trans hm (Nat.pow_le_pow_right (by decide) hexp_le)
 
 /-- **Unconditional Doubly-Exponential-in-`K` Constant-Depth `AC⁰`-Frege Lower Bound on Pure
 `diagRamseyCNF` (`ac0Frege_diagRamsey_exp_lb`):**
@@ -2595,30 +2609,26 @@ theorem ac0Frege_diagRamsey_exp_lb (d : Nat) :
   let r := K / (2 * E)
   have hr4 : 4 ≤ r := (Nat.le_div_iff_mul_le (by omega : 0 < 2 * E)).mpr (by omega)
   let m₀ := 2 ^ r
-  have hm₀4 : 4 ≤ m₀ := by
-    calc 4 = 2 ^ 2 := rfl
-      _ ≤ 2 ^ r := Nat.pow_le_pow_right (by decide) (by omega)
+  have hm₀4 : 4 ≤ m₀ := show 2 ^ 2 ≤ 2 ^ r from Nat.pow_le_pow_right (by decide) (by omega)
   have hm₀_pow : m₀ ^ E ≤ M := by
     have hrE : r * E ≤ K / 2 := by
       have h2 : 2 * (r * E) ≤ K := by
-        calc 2 * (r * E) = (K / (2 * E)) * (2 * E) := by dsimp only [r]; ring
-          _ ≤ K := Nat.div_mul_le_self K (2 * E)
+        dsimp only [r]; rw [Nat.mul_left_comm]; exact Nat.div_mul_le_self K (2 * E)
       omega
-    calc m₀ ^ E = (2 ^ r) ^ E := rfl
-      _ = 2 ^ (r * E) := (Nat.pow_mul 2 r E).symm
-      _ ≤ 2 ^ (K / 2) := Nat.pow_le_pow_right (by decide) hrE
-      _ ≤ M := hM_ge
+    have hpow := Nat.pow_le_pow_right (by decide : 0 < 2) hrE
+    rw [Nat.pow_mul] at hpow
+    exact Nat.le_trans hpow hM_ge
   have hπ_cast : ∃ π₀ : AC0FregeRefutation (ramseyCNF K K (M + 1)) d,
       π₀.symbolSize = π.symbolSize := by
     rw [← hNM]; exact ⟨π, rfl⟩
   obtain ⟨π₀, hπ₀_sz⟩ := hπ_cast
   obtain ⟨π_php, hπ_php⟩ := ac0Frege_ramsey_to_php (d := d) hH π₀
   have hlb := ac0_frege_php_exp_lower_bound_of_pow d' M m₀ hm₀4 hm₀_pow π_php
-  have hfac := pullbackFactor_diag_le_two_pow hK4
-  calc 2 ^ m₀ ≤ π_php.symbolSize := hlb
-    _ ≤ pudlakPullbackFactor K K (M + 1) M * π₀.symbolSize := hπ_php
-    _ = pudlakPullbackFactor K K N M * π.symbolSize := by rw [hπ₀_sz, ← hNM]
-    _ ≤ 2 ^ (10 * K ^ 2) * π.symbolSize := Nat.mul_le_mul_right _ hfac
+  have hfac0 := pullbackFactor_diag_le_two_pow hK4
+  conv at hfac0 => lhs; arg 3; rw [show diagRamseyNumber K = diagRamseyNumber K - 1 + 1 from hNM]
+  have hfac := Nat.mul_le_mul_right π.symbolSize hfac0
+  rw [hπ₀_sz] at hπ_php
+  exact Nat.le_trans hlb (Nat.le_trans hπ_php hfac)
 
 /-- **Pudlák (*IPL* 2012) Unconditional Exponential `DAGRes` Lower Bound on Pure `diagRamseyCNF`
 (`dagRes_diagRamsey_pudlak_lb`):**
@@ -2648,46 +2658,36 @@ theorem dagRes_diagRamsey_pudlak_lb :
   have href1 := res.2
   have hlb := hE_eq ▸ hlb_ac0 ref1
   have hL_le : L ≤ 2 ^ (4 * K) := by
-    calc L = N * N := rfl
-      _ ≤ 4 ^ K * 4 ^ K := Nat.mul_le_mul hN_le hN_le
-      _ = 2 ^ (2 * K) * 2 ^ (2 * K) := by rw [h4K_eq]
-      _ = 2 ^ (4 * K) := by rw [← Nat.pow_add, show 2 * K + 2 * K = 4 * K by omega]
-  have hnv_le : ramseyNumVars N ≤ L := by
-    dsimp only [ramseyNumVars, L]
-    exact Nat.le_trans (Nat.div_le_self _ 2) (Nat.mul_le_mul_left N (Nat.sub_le N 1))
-  have h4K_ge : 256 ≤ 2 ^ (4 * K) := by
-    calc 256 = 2 ^ 8 := rfl
-      _ ≤ 2 ^ (4 * K) := Nat.pow_le_pow_right (by decide) (by omega)
+    have hm := Nat.mul_le_mul hN_le hN_le
+    rw [h4K_eq, ← Nat.pow_add, show 2 * K + 2 * K = 4 * K by omega] at hm; exact hm
+  have hnv_le : ramseyNumVars N ≤ L :=
+    Nat.le_trans (Nat.div_le_self _ 2) (Nat.mul_le_mul_left N (Nat.sub_le N 1))
+  have h4K_ge : 256 ≤ 2 ^ (4 * K) := show 2 ^ 8 ≤ 2 ^ (4 * K) from Nat.pow_le_pow_right (by decide) (by omega)
   have hπ_pos : 1 ≤ π.size := DAGResProof.one_le_size π
-  have hf1 : π.size * (3 * L + 4) + 1 ≤ π.size * (4 * 2 ^ (4 * K)) := by
-    have h3L : 3 * L + 5 ≤ 4 * 2 ^ (4 * K) := by omega
-    nlinarith
+  have hf1 : π.size * (3 * L + 4) + 1 ≤ π.size * (4 * 2 ^ (4 * K)) :=
+    Nat.le_trans (Nat.add_le_add_left hπ_pos (π.size * (3 * L + 4)))
+      (by rw [← Nat.mul_succ]; exact Nat.mul_le_mul_left π.size (by omega))
   have hf2 : 2 * ramseyNumVars N + 2 * L + 5 ≤ 5 * 2 ^ (4 * K) := by omega
   have hcomp_le : ref1.symbolSize ≤ 2 ^ (3 * K ^ 2) * π.size := by
     have hprod : (π.size * (3 * L + 4) + 1) * (2 * ramseyNumVars N + 2 * L + 5) + 1 ≤
         32 * 2 ^ (8 * K) * π.size := by
       have hp1 : 1 ≤ 2 ^ (8 * K) * π.size := Nat.mul_pos (Nat.two_pow_pos _) hπ_pos
-      calc (π.size * (3 * L + 4) + 1) * (2 * ramseyNumVars N + 2 * L + 5) + 1
-          ≤ (π.size * (4 * 2 ^ (4 * K))) * (5 * 2 ^ (4 * K)) + 1 :=
-            Nat.add_le_add_right (Nat.mul_le_mul hf1 hf2) 1
-        _ = 20 * ((2 ^ (4 * K) * 2 ^ (4 * K)) * π.size) + 1 := by ring
-        _ = 20 * (2 ^ (8 * K) * π.size) + 1 := by
-            rw [← Nat.pow_add, show 4 * K + 4 * K = 8 * K by omega]
-        _ ≤ 32 * 2 ^ (8 * K) * π.size := by
-            have hrw : 32 * 2 ^ (8 * K) * π.size = 32 * (2 ^ (8 * K) * π.size) := by ring
-            rw [hrw]; omega
-    have hexp3 : 5 + 8 * K ≤ 3 * K ^ 2 := by rw [Nat.pow_two]; nlinarith
+      have hm := Nat.add_le_add_right (Nat.mul_le_mul hf1 hf2) 1
+      have h20 : (π.size * (4 * 2 ^ (4 * K))) * (5 * 2 ^ (4 * K)) = 20 * (2 ^ (8 * K) * π.size) := by
+        have hp : 2 ^ (4 * K) * 2 ^ (4 * K) = 2 ^ (8 * K) := by
+          rw [← Nat.pow_add, show 4 * K + 4 * K = 8 * K by omega]
+        rw [← hp]; ring
+      rw [h20] at hm; rw [Nat.mul_assoc 32]; omega
+    have hexp3 : 5 + 8 * K ≤ 3 * K ^ 2 := by
+      have := Nat.mul_le_mul_right K (by omega : 4 ≤ K); rw [Nat.pow_two]; omega
     have h32 : 32 * 2 ^ (8 * K) ≤ 2 ^ (3 * K ^ 2) := by
-      calc 32 * 2 ^ (8 * K) = 2 ^ 5 * 2 ^ (8 * K) := rfl
-        _ = 2 ^ (5 + 8 * K) := (Nat.pow_add 2 5 (8 * K)).symm
-        _ ≤ 2 ^ (3 * K ^ 2) := Nat.pow_le_pow_right (by decide) hexp3
+      rw [show (32 : Nat) = 2 ^ 5 by rfl, ← Nat.pow_add]
+      exact Nat.pow_le_pow_right (by decide) hexp3
     exact Nat.le_trans href1 (Nat.le_trans hprod (Nat.mul_le_mul_right π.size h32))
-  calc 2 ^ (2 ^ (K / (2 * E)))
-      ≤ 2 ^ (10 * K ^ 2) * ref1.symbolSize := hlb
-    _ ≤ 2 ^ (10 * K ^ 2) * (2 ^ (3 * K ^ 2) * π.size) := Nat.mul_le_mul_left _ hcomp_le
-    _ = (2 ^ (10 * K ^ 2) * 2 ^ (3 * K ^ 2)) * π.size := by ring
-    _ = 2 ^ (13 * K ^ 2) * π.size := by
-        rw [← Nat.pow_add, show 10 * K ^ 2 + 3 * K ^ 2 = 13 * K ^ 2 by ring]
+  have hm := Nat.le_trans hlb (Nat.mul_le_mul_left (2 ^ (10 * K ^ 2)) hcomp_le)
+  have hp : 2 ^ (10 * K ^ 2) * (2 ^ (3 * K ^ 2) * π.size) = 2 ^ (13 * K ^ 2) * π.size := by
+    rw [← Nat.mul_assoc, ← Nat.pow_add, show 10 * K ^ 2 + 3 * K ^ 2 = 13 * K ^ 2 by omega]
+  exact hp ▸ hm
 
 private theorem cube_le_two_pow_of_ge_ten : ∀ r : Nat, 10 ≤ r → r ^ 3 ≤ 2 ^ r
   | 0, h | 1, h | 2, h | 3, h | 4, h | 5, h | 6, h | 7, h | 8, h | 9, h => by omega
@@ -2699,10 +2699,10 @@ private theorem cube_le_two_pow_of_ge_ten : ∀ r : Nat, 10 ≤ r → r ^ 3 ≤ 
         have h2 : 3 * (r + 10) ^ 2 + 3 * (r + 10) + 1 ≤ (r + 10) ^ 3 := by
           have hge : 10 ≤ r + 10 := by omega
           have hsq : 4 * (r + 10) ^ 2 ≤ (r + 10) ^ 3 := by
-            calc 4 * (r + 10) ^ 2 ≤ (r + 10) * (r + 10) ^ 2 :=
-                  Nat.mul_le_mul_right _ (by omega)
-              _ = (r + 10) ^ 3 := by ring
-          have hlin : 3 * (r + 10) + 1 ≤ (r + 10) ^ 2 := by rw [Nat.pow_two]; nlinarith
+            rw [show (r + 10) ^ 3 = (r + 10) * (r + 10) ^ 2 by ring]
+            exact Nat.mul_le_mul_right _ (by omega)
+          have hlin : 3 * (r + 10) + 1 ≤ (r + 10) ^ 2 := by
+            have := Nat.mul_le_mul_right (r + 10) hge; rw [Nat.pow_two]; omega
           omega
         omega
       have hp2 : 2 ^ (r + 11) = 2 * 2 ^ (r + 10) := by
@@ -2715,21 +2715,16 @@ private theorem diagRamseyCNF_len_plus_two_le {K : Nat} (hK : 4 ≤ K) :
   obtain ⟨_, hleB, hbin4, h4le, _, _⟩ := diagRamseyNumber_bounds hK
   have hN_le : diagRamseyNumber K ≤ 4 ^ K := Nat.le_trans hleB (Nat.le_trans hbin4 h4le)
   have h4K : (4 ^ K) ^ K = 2 ^ (2 * K ^ 2) := by
-    rw [show (4 : Nat) = 2 ^ 2 by rfl, ← Nat.pow_mul, ← Nat.pow_mul]
-    congr 1; ring
-  have hch : Nat.choose (diagRamseyNumber K) K ≤ 2 ^ (2 * K ^ 2) := by
-    calc Nat.choose (diagRamseyNumber K) K
-        ≤ (diagRamseyNumber K) ^ K := choose_le_pow _ K
-      _ ≤ (4 ^ K) ^ K := Nat.pow_le_pow_left hN_le K
-      _ = 2 ^ (2 * K ^ 2) := h4K
+    rw [show (4 : Nat) = 2 ^ 2 by rfl, ← Nat.pow_mul, ← Nat.pow_mul]; congr 1; ring
+  have hch : Nat.choose (diagRamseyNumber K) K ≤ 2 ^ (2 * K ^ 2) :=
+    h4K ▸ Nat.le_trans (choose_le_pow _ K) (Nat.pow_le_pow_left hN_le K)
   rw [length_diagRamseyCNF]
-  have hge4 : 4 ≤ 2 ^ (2 * K ^ 2) := by
-    calc 4 = 2 ^ 2 := rfl
-      _ ≤ 2 ^ (2 * K ^ 2) := Nat.pow_le_pow_right (by decide) (by rw [Nat.pow_two]; nlinarith)
+  have hK2 : 4 ≤ K ^ 2 := by
+    rw [Nat.pow_two]; exact Nat.le_trans (by decide : 4 ≤ 4 * 4) (Nat.mul_le_mul hK hK)
+  have hge4 : 4 ≤ 2 ^ (2 * K ^ 2) := show 2 ^ 2 ≤ 2 ^ (2 * K ^ 2) from Nat.pow_le_pow_right (by decide) (by omega)
   have h2pow : 4 * 2 ^ (2 * K ^ 2) ≤ 2 ^ (3 * K ^ 2) := by
-    calc 4 * 2 ^ (2 * K ^ 2) = 2 ^ 2 * 2 ^ (2 * K ^ 2) := rfl
-      _ = 2 ^ (2 + 2 * K ^ 2) := (Nat.pow_add 2 2 (2 * K ^ 2)).symm
-      _ ≤ 2 ^ (3 * K ^ 2) := Nat.pow_le_pow_right (by decide) (by rw [Nat.pow_two]; nlinarith)
+    rw [show (4 : Nat) = 2 ^ 2 by rfl, ← Nat.pow_add]
+    exact Nat.pow_le_pow_right (by decide) (by omega)
   omega
 
 /-- **Super-Polynomial-in-`|CNF|` Constant-Depth `AC⁰`-Frege Lower Bound on `diagRamseyCNF`
@@ -2750,44 +2745,38 @@ theorem ac0Frege_diagRamsey_superpoly_in_cnfSize (d C D : Nat) :
   let K := 2 * E * r
   have hr10 : 10 ≤ r := Nat.le_max_left 10 A
   have hrA : A ≤ r := Nat.le_max_right 10 A
-  have hK_8E : 8 * E ≤ K := by dsimp only [K]; nlinarith
+  have hK_8E : 8 * E ≤ K := by
+    have h8 : 8 * E ≤ 10 * (2 * E) := by
+      rw [← Nat.mul_assoc]; exact Nat.mul_le_mul_right E (by decide)
+    exact Nat.le_trans h8
+      (by dsimp only [K]; rw [Nat.mul_comm (2 * E) r]; exact Nat.mul_le_mul_right (2 * E) hr10)
   have hK4 : 4 ≤ K := by omega
   obtain ⟨hunsat, hlb⟩ := ac0Frege_diagRamsey_exp_lb d K hK_8E
   refine ⟨K, hK4, hunsat, fun π => ?_⟩
   have hdiv : K / (2 * E) = r := by
-    dsimp only [K]
-    rw [Nat.mul_comm (2 * E) r]
-    exact Nat.mul_div_cancel r (by omega : 0 < 2 * E)
+    dsimp only [K]; rw [Nat.mul_comm (2 * E) r]; exact Nat.mul_div_cancel r (by omega : 0 < 2 * E)
   have hlb_r : 2 ^ (2 ^ r) ≤ 2 ^ (10 * K ^ 2) * π.symbolSize := hdiv ▸ hlb π
   by_contra hnot_lt
   have hπ_le : π.symbolSize ≤ C * ((diagRamseyCNF K (diagRamseyNumber K)).length + 2) ^ D := by omega
-  have hlen_le := diagRamseyCNF_len_plus_two_le hK4
   have hlenD : ((diagRamseyCNF K (diagRamseyNumber K)).length + 2) ^ D ≤ 2 ^ (3 * D * K ^ 2) := by
-    calc ((diagRamseyCNF K (diagRamseyNumber K)).length + 2) ^ D
-        ≤ (2 ^ (3 * K ^ 2)) ^ D := Nat.pow_le_pow_left hlen_le D
-      _ = 2 ^ (3 * D * K ^ 2) := by rw [← Nat.pow_mul, show 3 * K ^ 2 * D = 3 * D * K ^ 2 by ring]
-  have hC_lt : C < 2 ^ C := Nat.lt_two_pow_self
+    rw [Nat.mul_right_comm 3 D, Nat.pow_mul]
+    exact Nat.pow_le_pow_left (diagRamseyCNF_len_plus_two_le hK4) D
   have hprod_lt : 2 ^ (10 * K ^ 2) * π.symbolSize < 2 ^ ((11 + 3 * D + C) * K ^ 2) := by
     have hK2_pos : 1 ≤ K ^ 2 := Nat.pow_pos (by omega)
-    have hexp_le : 10 * K ^ 2 + C + 3 * D * K ^ 2 ≤ (11 + 3 * D + C) * K ^ 2 := by nlinarith
-    calc 2 ^ (10 * K ^ 2) * π.symbolSize
-        ≤ 2 ^ (10 * K ^ 2) * (C * ((diagRamseyCNF K (diagRamseyNumber K)).length + 2) ^ D) :=
-          Nat.mul_le_mul_left _ hπ_le
-      _ ≤ 2 ^ (10 * K ^ 2) * (C * 2 ^ (3 * D * K ^ 2)) :=
-          Nat.mul_le_mul_left _ (Nat.mul_le_mul_left C hlenD)
-      _ < 2 ^ (10 * K ^ 2) * (2 ^ C * 2 ^ (3 * D * K ^ 2)) :=
-          Nat.mul_lt_mul_of_pos_left
-            (Nat.mul_lt_mul_of_pos_right hC_lt (Nat.two_pow_pos _))
-            (Nat.two_pow_pos _)
-      _ = 2 ^ (10 * K ^ 2 + C + 3 * D * K ^ 2) := by
-          rw [← Nat.mul_assoc, ← Nat.pow_add, ← Nat.pow_add]
-      _ ≤ 2 ^ ((11 + 3 * D + C) * K ^ 2) := Nat.pow_le_pow_right (by decide) hexp_le
+    have hexp_le : 10 * K ^ 2 + C + 3 * D * K ^ 2 ≤ (11 + 3 * D + C) * K ^ 2 := by
+      have hCK : C ≤ C * K ^ 2 := Nat.le_mul_of_pos_right C hK2_pos
+      rw [Nat.add_mul, Nat.add_mul, Nat.mul_assoc 3 D]; omega
+    have hlt := Nat.lt_of_le_of_lt
+      (Nat.mul_le_mul_left (2 ^ (10 * K ^ 2)) (Nat.le_trans hπ_le (Nat.mul_le_mul_left C hlenD)))
+      (Nat.mul_lt_mul_of_pos_left
+        (Nat.mul_lt_mul_of_pos_right Nat.lt_two_pow_self (Nat.two_pow_pos _)) (Nat.two_pow_pos _))
+    rw [← Nat.mul_assoc, ← Nat.pow_add, ← Nat.pow_add] at hlt
+    exact Nat.lt_of_lt_of_le hlt (Nat.pow_le_pow_right (by decide) hexp_le)
   have hexp_r : (11 + 3 * D + C) * K ^ 2 ≤ 2 ^ r := by
     have hK2 : K ^ 2 = 4 * E * E * r ^ 2 := by dsimp only [K]; ring
     rw [hK2, ← Nat.mul_assoc]
-    calc A * r ^ 2 ≤ r * r ^ 2 := Nat.mul_le_mul_right _ hrA
-      _ = r ^ 3 := by ring
-      _ ≤ 2 ^ r := cube_le_two_pow_of_ge_ten r hr10
+    exact Nat.le_trans (Nat.mul_le_mul_right _ hrA)
+      (by rw [show r * r ^ 2 = r ^ 3 by ring]; exact cube_le_two_pow_of_ge_ten r hr10)
   have hpow_le : 2 ^ ((11 + 3 * D + C) * K ^ 2) ≤ 2 ^ (2 ^ r) :=
     Nat.pow_le_pow_right (by decide) hexp_r
   exact absurd (Nat.lt_of_lt_of_le hprod_lt hpow_le) (Nat.not_lt.mpr hlb_r)
@@ -2809,44 +2798,38 @@ theorem dagRes_diagRamsey_superpoly_in_cnfSize (C D : Nat) :
   let K := 2 * E * r
   have hr10 : 10 ≤ r := Nat.le_max_left 10 A
   have hrA : A ≤ r := Nat.le_max_right 10 A
-  have hK_8E : 8 * E ≤ K := by dsimp only [K]; nlinarith
+  have hK_8E : 8 * E ≤ K := by
+    have h8 : 8 * E ≤ 10 * (2 * E) := by
+      rw [← Nat.mul_assoc]; exact Nat.mul_le_mul_right E (by decide)
+    exact Nat.le_trans h8
+      (by dsimp only [K]; rw [Nat.mul_comm (2 * E) r]; exact Nat.mul_le_mul_right (2 * E) hr10)
   have hK4 : 4 ≤ K := by omega
   obtain ⟨hunsat, hlb⟩ := dagRes_diagRamsey_pudlak_lb K hK_8E
   refine ⟨K, hK4, hunsat, fun π => ?_⟩
   have hdiv : K / (2 * E) = r := by
-    dsimp only [K]
-    rw [Nat.mul_comm (2 * E) r]
-    exact Nat.mul_div_cancel r (by omega : 0 < 2 * E)
+    dsimp only [K]; rw [Nat.mul_comm (2 * E) r]; exact Nat.mul_div_cancel r (by omega : 0 < 2 * E)
   have hlb_r : 2 ^ (2 ^ r) ≤ 2 ^ (13 * K ^ 2) * π.size := hdiv ▸ hlb π
   by_contra hnot_lt
   have hπ_le : π.size ≤ C * ((diagRamseyCNF K (diagRamseyNumber K)).length + 2) ^ D := by omega
-  have hlen_le := diagRamseyCNF_len_plus_two_le hK4
   have hlenD : ((diagRamseyCNF K (diagRamseyNumber K)).length + 2) ^ D ≤ 2 ^ (3 * D * K ^ 2) := by
-    calc ((diagRamseyCNF K (diagRamseyNumber K)).length + 2) ^ D
-        ≤ (2 ^ (3 * K ^ 2)) ^ D := Nat.pow_le_pow_left hlen_le D
-      _ = 2 ^ (3 * D * K ^ 2) := by rw [← Nat.pow_mul, show 3 * K ^ 2 * D = 3 * D * K ^ 2 by ring]
-  have hC_lt : C < 2 ^ C := Nat.lt_two_pow_self
+    rw [Nat.mul_right_comm 3 D, Nat.pow_mul]
+    exact Nat.pow_le_pow_left (diagRamseyCNF_len_plus_two_le hK4) D
   have hprod_lt : 2 ^ (13 * K ^ 2) * π.size < 2 ^ ((14 + 3 * D + C) * K ^ 2) := by
     have hK2_pos : 1 ≤ K ^ 2 := Nat.pow_pos (by omega)
-    have hexp_le : 13 * K ^ 2 + C + 3 * D * K ^ 2 ≤ (14 + 3 * D + C) * K ^ 2 := by nlinarith
-    calc 2 ^ (13 * K ^ 2) * π.size
-        ≤ 2 ^ (13 * K ^ 2) * (C * ((diagRamseyCNF K (diagRamseyNumber K)).length + 2) ^ D) :=
-          Nat.mul_le_mul_left _ hπ_le
-      _ ≤ 2 ^ (13 * K ^ 2) * (C * 2 ^ (3 * D * K ^ 2)) :=
-          Nat.mul_le_mul_left _ (Nat.mul_le_mul_left C hlenD)
-      _ < 2 ^ (13 * K ^ 2) * (2 ^ C * 2 ^ (3 * D * K ^ 2)) :=
-          Nat.mul_lt_mul_of_pos_left
-            (Nat.mul_lt_mul_of_pos_right hC_lt (Nat.two_pow_pos _))
-            (Nat.two_pow_pos _)
-      _ = 2 ^ (13 * K ^ 2 + C + 3 * D * K ^ 2) := by
-          rw [← Nat.mul_assoc, ← Nat.pow_add, ← Nat.pow_add]
-      _ ≤ 2 ^ ((14 + 3 * D + C) * K ^ 2) := Nat.pow_le_pow_right (by decide) hexp_le
+    have hexp_le : 13 * K ^ 2 + C + 3 * D * K ^ 2 ≤ (14 + 3 * D + C) * K ^ 2 := by
+      have hCK : C ≤ C * K ^ 2 := Nat.le_mul_of_pos_right C hK2_pos
+      rw [Nat.add_mul, Nat.add_mul, Nat.mul_assoc 3 D]; omega
+    have hlt := Nat.lt_of_le_of_lt
+      (Nat.mul_le_mul_left (2 ^ (13 * K ^ 2)) (Nat.le_trans hπ_le (Nat.mul_le_mul_left C hlenD)))
+      (Nat.mul_lt_mul_of_pos_left
+        (Nat.mul_lt_mul_of_pos_right Nat.lt_two_pow_self (Nat.two_pow_pos _)) (Nat.two_pow_pos _))
+    rw [← Nat.mul_assoc, ← Nat.pow_add, ← Nat.pow_add] at hlt
+    exact Nat.lt_of_lt_of_le hlt (Nat.pow_le_pow_right (by decide) hexp_le)
   have hexp_r : (14 + 3 * D + C) * K ^ 2 ≤ 2 ^ r := by
     have hK2 : K ^ 2 = 4 * E * E * r ^ 2 := by dsimp only [K]; ring
     rw [hK2, ← Nat.mul_assoc]
-    calc A * r ^ 2 ≤ r * r ^ 2 := Nat.mul_le_mul_right _ hrA
-      _ = r ^ 3 := by ring
-      _ ≤ 2 ^ r := cube_le_two_pow_of_ge_ten r hr10
+    exact Nat.le_trans (Nat.mul_le_mul_right _ hrA)
+      (by rw [show r * r ^ 2 = r ^ 3 by ring]; exact cube_le_two_pow_of_ge_ten r hr10)
   have hpow_le : 2 ^ ((14 + 3 * D + C) * K ^ 2) ≤ 2 ^ (2 ^ r) :=
     Nat.pow_le_pow_right (by decide) hexp_r
   exact absurd (Nat.lt_of_lt_of_le hprod_lt hpow_le) (Nat.not_lt.mpr hlb_r)
