@@ -189,6 +189,7 @@ import PNP.BoundedArithHierarchyConservativity
 import PNP.BoundedArithHierarchyCore
 import PNP.BoundedArithHierarchyPLSWitnessing
 import PNP.BoundedArithHierarchyWitnessing
+import PNP.BoundedArithUnprovabilityHorizonAtlas
 import PNP.BoundedArithmeticCollapseCore
 import PNP.BoundedArithmeticCollapseKPT
 import PNP.BoundedArithmeticCollapseTheorem
@@ -534,8 +535,11 @@ import PNP.PhysicalTMUniversalSim
 import PNP.PhysicalTMWordLib
 import PNP.PhysicalTMWordVM
 import PNP.Pi2AdviceVsSigma2Uniform
+import PNP.PichCircuitLBFormulasCore
+import PNP.PichCircuitLBTTFormulas
 import PNP.PichSanthanamMetaComplexity
 import PNP.PichSanthanamUnprovCore
+import PNP.PichVTC0AndVNC1Unprovability
 import PNP.PigeonDanceReduction
 import PNP.PigeonholeTreeResolution
 import PNP.PolyTimeTransducerBridge
@@ -723,6 +727,10 @@ import PNP.UniformOUPCore
 import PNP.UniformSATRefuter
 import PNP.UniversalMachineNKt
 import PNP.UniversalRelationKRWLowerBound
+import PNP.VTC0AndVNC1KPTStudents
+import PNP.VTC0AndVNC1KPTWitnessing
+import PNP.VTC0AndVNC1KPTWitnessingCore
+import PNP.VTC0AndVNC1MultiCompilers
 import PNP.WeakPigeonholeTFNPSubclasses
 import PNP.WhiteBoxTableauDiagonal
 import PNP.WilkieParisExpIndependence
