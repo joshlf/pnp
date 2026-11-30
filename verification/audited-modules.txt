@@ -25,6 +25,7 @@ PNP.AffineOracleMachines
 PNP.AffineRelativizationBarrier
 PNP.AffineRelativizationCore
 PNP.AgrawalVinayTavenasDepth4Chasm
+PNP.AlekhnovichRazborovExpanderPC
 PNP.AlgebraicAutomatabilityHardness
 PNP.AlgebraicBlockLifting
 PNP.AlgebraicChasmAndVPBarrierAtlas
@@ -78,6 +79,7 @@ PNP.AtseriasDalmauWidthDuality
 PNP.AtseriasHakoniemiSizeDegree
 PNP.AuditSupport
 PNP.AvoidAndIntuitionisticBounds
+PNP.BSWWidthSizeAndExpanderRes
 PNP.BellantoniCookFPCharacterization
 PNP.BellantoniCookSafeRecCore
 PNP.BerkholzResolutionWidthHardness
@@ -190,6 +192,7 @@ PNP.BonetPitassiRazModExpProof
 PNP.BonetPitassiRazNumberTheoryCRT
 PNP.BonetPitassiRazRepSqProof
 PNP.BonetPitassiRazSmallPrimes
+PNP.BoundaryExpanderKCNFCore
 PNP.BoundedAcceptance
 PNP.BoundedArithHierarchyConservativity
 PNP.BoundedArithHierarchyCore
@@ -309,6 +312,8 @@ PNP.ElementaryLinearLogicSoundnessCore
 PNP.EqualityTransport
 PNP.ExistentialClockErasure
 PNP.ExistentialPebbleConsistencyCore
+PNP.ExpanderCNFProofComplexityAtlas
+PNP.ExpanderCosetROperatorCore
 PNP.ExpanderSoSLowerBounds
 PNP.ExplicitDisperserLinearBounds
 PNP.ExponentialDomination
@@ -525,7 +530,9 @@ PNP.OracleTapeMachine
 PNP.OracleTapePrimitive
 PNP.OracleTrigger
 PNP.OrderingPrincipleSeparation
+PNP.PCRMultilinearizationCore
 PNP.PCRShadowLocalityAndMatching
+PNP.PCRSizeDegreeTradeoff
 PNP.PKFregeToFregeCompiler
 PNP.PRSimulatesInER
 PNP.PRWithoutNewVarsEquiv

@@ -26,6 +26,7 @@ import PNP.AffineOracleMachines
 import PNP.AffineRelativizationBarrier
 import PNP.AffineRelativizationCore
 import PNP.AgrawalVinayTavenasDepth4Chasm
+import PNP.AlekhnovichRazborovExpanderPC
 import PNP.AlgebraicAutomatabilityHardness
 import PNP.AlgebraicBlockLifting
 import PNP.AlgebraicChasmAndVPBarrierAtlas
@@ -79,6 +80,7 @@ import PNP.AtseriasDalmauWidthDuality
 import PNP.AtseriasHakoniemiSizeDegree
 import PNP.AuditSupport
 import PNP.AvoidAndIntuitionisticBounds
+import PNP.BSWWidthSizeAndExpanderRes
 import PNP.BellantoniCookFPCharacterization
 import PNP.BellantoniCookSafeRecCore
 import PNP.BerkholzResolutionWidthHardness
@@ -191,6 +193,7 @@ import PNP.BonetPitassiRazModExpProof
 import PNP.BonetPitassiRazNumberTheoryCRT
 import PNP.BonetPitassiRazRepSqProof
 import PNP.BonetPitassiRazSmallPrimes
+import PNP.BoundaryExpanderKCNFCore
 import PNP.BoundedAcceptance
 import PNP.BoundedArithHierarchyConservativity
 import PNP.BoundedArithHierarchyCore
@@ -310,6 +313,8 @@ import PNP.ElementaryLinearLogicSoundnessCore
 import PNP.EqualityTransport
 import PNP.ExistentialClockErasure
 import PNP.ExistentialPebbleConsistencyCore
+import PNP.ExpanderCNFProofComplexityAtlas
+import PNP.ExpanderCosetROperatorCore
 import PNP.ExpanderSoSLowerBounds
 import PNP.ExplicitDisperserLinearBounds
 import PNP.ExponentialDomination
@@ -526,7 +531,9 @@ import PNP.OracleTapeMachine
 import PNP.OracleTapePrimitive
 import PNP.OracleTrigger
 import PNP.OrderingPrincipleSeparation
+import PNP.PCRMultilinearizationCore
 import PNP.PCRShadowLocalityAndMatching
+import PNP.PCRSizeDegreeTradeoff
 import PNP.PKFregeToFregeCompiler
 import PNP.PRSimulatesInER
 import PNP.PRWithoutNewVarsEquiv
