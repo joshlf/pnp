@@ -23,7 +23,6 @@ linear-cost Hilbert combinator layer (`BRes`) and circuit-builder primitives (`C
    - `mkVerifierAB_disjoint`: unconditional disjointness of `verifierA` and `verifierB`.
 -/
 
-set_option maxHeartbeats 1600000
 set_option linter.unusedSimpArgs false
 set_option linter.unusedSectionVars false
 
@@ -1346,15 +1345,12 @@ theorem mkVerifierA_size_le (s n : Nat) (hs : 0 < s) (h8s : 8 * (s * s) ≤ n) :
     | zero => simp [buildImpCircA, CB.empty]
     | succ k ih =>
         dsimp only [buildImpCircA]
-        by_cases h0 : k = 0; · simp only [h0, ↓reduceDIte]; subst h0; exact Nat.le_trans ih (Nat.mul_le_mul_left (8 * s + 10) (Nat.le_succ 0))
-        simp only [h0, ↓reduceDIte]
-        by_cases h1 : k = 1; · simp only [h1, ↓reduceDIte]; subst h1; exact Nat.le_trans ih (Nat.mul_le_mul_left (8 * s + 10) (Nat.le_succ 1))
-        simp only [h1, ↓reduceDIte]
-        by_cases h2 : k < 2 + s; · simp only [h2, ↓reduceDIte]; exact Nat.le_trans ih (Nat.mul_le_mul_left (8 * s + 10) (Nat.le_succ k))
-        simp only [h2, ↓reduceDIte]
-        by_cases h3 : k < 2 + 2 * s
-        · simp only [h3, ↓reduceDIte]; rw [cbImp_len, cbSideA_len, cbSideA_len, List.length_finRange, Nat.mul_succ]; omega
-        · simp only [h3, ↓reduceDIte]; exact Nat.le_trans ih (Nat.mul_le_mul_left (8 * s + 10) (Nat.le_succ k))
+        split_ifs
+        · exact Nat.le_trans ih (Nat.mul_le_mul_left _ (Nat.le_succ k))
+        · exact Nat.le_trans ih (Nat.mul_le_mul_left _ (Nat.le_succ k))
+        · exact Nat.le_trans ih (Nat.mul_le_mul_left _ (Nat.le_succ k))
+        · rw [cbImp_len, cbSideA_len, cbSideA_len, List.length_finRange, Nat.mul_succ]; omega
+        · exact Nat.le_trans ih (Nat.mul_le_mul_left _ (Nat.le_succ k))
   dsimp only [mkVerifierA, InterpCircuit.size]; have := hStep (2 + 2 * s); omega
 
 /-! #### `B`-Side Proof Verifier (`mkVerifierB`) & Unconditional Disjointness -/
@@ -1484,27 +1480,27 @@ theorem cbIsImp_len_le (R : CircuitTFNP) (instSize s n : Nat) (hs : 0 < s) (h8s 
     rw [Nat.add_mul, Nat.add_mul, Nat.mul_assoc]; omega
   omega
 
+private theorem lt_nine_0 : 0 < 9 := Nat.zero_lt_succ 8
+
 /-- Boolean specification of a single proof step `t < T` (6 rules: `axK`, `axS`, `axDN`, `MP`, `A`, `R`). -/
 def stepOKSpec (R : CircuitTFNP) (instSize s n : Nat) (hs : 0 < s) (h8s : 8 * (s * s) ≤ n)
     (t : Fin (dagBudgetConst * (s * s))) (a : Assignment (witLenB R instSize s + n)) : Bool :=
   let G := totalNodes R instSize s; let W := witLenB R instSize s
   let sm := fun (sl : Nat) (hsl : sl < 9) => stepMaskWire R instSize s n t.val sl t.isLt hsl
-  let line := sm 0 (by decide); let cMask := constMaskWire (W + n) G
+  let line := sm 0 lt_nine_0
+  let s1 := sm 1 (by decide); let s2 := sm 2 (by decide); let s3 := sm 3 (by decide); let s4 := sm 4 (by decide)
+  let s5 := sm 5 (by decide); let s6 := sm 6 (by decide); let s7 := sm 7 (by decide); let s8 := sm 8 (by decide)
+  let cMask := constMaskWire (W + n) G
   let isI := isImpSpec R instSize s n hs h8s
-  let rAxK := isI line (sm 1 (by decide)) (sm 3 (by decide)) a && isI (sm 3 (by decide)) (sm 2 (by decide)) (sm 1 (by decide)) a
-  let rAxS := isI line (sm 5 (by decide)) (sm 8 (by decide)) a &&
-    (isI (sm 5 (by decide)) (sm 1 (by decide)) (sm 4 (by decide)) a &&
-     (isI (sm 4 (by decide)) (sm 2 (by decide)) (sm 3 (by decide)) a &&
-      (isI (sm 8 (by decide)) (sm 6 (by decide)) (sm 7 (by decide)) a &&
-       (isI (sm 6 (by decide)) (sm 1 (by decide)) (sm 2 (by decide)) a &&
-        isI (sm 7 (by decide)) (sm 1 (by decide)) (sm 3 (by decide)) a))))
-  let rAxDN := isI line (sm 3 (by decide)) (sm 1 (by decide)) a &&
-    (isI (sm 3 (by decide)) (sm 2 (by decide)) (cMask 0) a && isI (sm 2 (by decide)) (sm 1 (by decide)) (cMask 0) a)
-  let rMP := isI (sm 2 (by decide)) (sm 1 (by decide)) line a &&
+  let rAxK := isI line s1 s3 a && isI s3 s2 s1 a
+  let rAxS := isI line s5 s8 a && (isI s5 s1 s4 a && (isI s4 s2 s3 a &&
+    (isI s8 s6 s7 a && (isI s6 s1 s2 a && isI s7 s1 s3 a))))
+  let rAxDN := isI line s3 s1 a && (isI s3 s2 (cMask 0) a && isI s2 s1 (cMask 0) a)
+  let rMP := isI s2 s1 line a &&
     ((List.finRange t.val).any (fun i =>
-      eqMaskSpec (stepMaskWire R instSize s n i.val 0 (Nat.lt_trans i.isLt t.isLt) (by decide)) (sm 1 (by decide)) a) &&
+      eqMaskSpec (stepMaskWire R instSize s n i.val 0 (Nat.lt_trans i.isLt t.isLt) lt_nine_0) s1 a) &&
      (List.finRange t.val).any (fun j =>
-      eqMaskSpec (stepMaskWire R instSize s n j.val 0 (Nat.lt_trans j.isLt t.isLt) (by decide)) (sm 2 (by decide)) a))
+      eqMaskSpec (stepMaskWire R instSize s n j.val 0 (Nat.lt_trans j.isLt t.isLt) lt_nine_0) s2 a))
   rAxK || (rAxS || (rAxDN || (rMP || (eqMaskSpec line (cMask (aOutNode s)) a || eqMaskSpec line (cMask (rNodeIdx R instSize s)) a))))
 
 /-- `CB` circuit checking `stepOKSpec`. -/
@@ -1514,31 +1510,37 @@ def cbStepOK (R : CircuitTFNP) (instSize s n : Nat) (hs : 0 < s) (h8s : 8 * (s *
   let G := totalNodes R instSize s; let W := witLenB R instSize s
   let sm := fun (sl : Nat) (hsl : sl < 9) => stepMaskWire R instSize s n t.val sl t.isLt hsl
   let smV := fun (sl : Nat) (hsl : sl < 9) => stepMaskWire_valid R instSize s n t.val sl t.isLt hsl
-  let line := sm 0 (by decide); let lineV := smV 0 (by decide)
+  let line := sm 0 lt_nine_0; let lineV := smV 0 lt_nine_0
+  let s1 := sm 1 (by decide); let s2 := sm 2 (by decide); let s3 := sm 3 (by decide); let s4 := sm 4 (by decide)
+  let s5 := sm 5 (by decide); let s6 := sm 6 (by decide); let s7 := sm 7 (by decide); let s8 := sm 8 (by decide)
+  let v1 := smV 1 (by decide); let v2 := smV 2 (by decide); let v3 := smV 3 (by decide); let v4 := smV 4 (by decide)
+  let v5 := smV 5 (by decide); let v6 := smV 6 (by decide); let v7 := smV 7 (by decide); let v8 := smV 8 (by decide)
   let cMask := constMaskWire (W + n) G; let cMaskV := fun idx => constMaskWire_valid (W + n) G idx
   let mkI := cbIsImp R instSize s n hs h8s
-  let mkAxK := cbSeqAnd (mkI line (sm 1 (by decide)) (sm 3 (by decide)) lineV (smV 1 (by decide)) (smV 3 (by decide)))
-    (mkI (sm 3 (by decide)) (sm 2 (by decide)) (sm 1 (by decide)) (smV 3 (by decide)) (smV 2 (by decide)) (smV 1 (by decide)))
-  let mkAxS := cbSeqAnd (mkI line (sm 5 (by decide)) (sm 8 (by decide)) lineV (smV 5 (by decide)) (smV 8 (by decide)))
-    (cbSeqAnd (mkI (sm 5 (by decide)) (sm 1 (by decide)) (sm 4 (by decide)) (smV 5 (by decide)) (smV 1 (by decide)) (smV 4 (by decide)))
-      (cbSeqAnd (mkI (sm 4 (by decide)) (sm 2 (by decide)) (sm 3 (by decide)) (smV 4 (by decide)) (smV 2 (by decide)) (smV 3 (by decide)))
-        (cbSeqAnd (mkI (sm 8 (by decide)) (sm 6 (by decide)) (sm 7 (by decide)) (smV 8 (by decide)) (smV 6 (by decide)) (smV 7 (by decide)))
-          (cbSeqAnd (mkI (sm 6 (by decide)) (sm 1 (by decide)) (sm 2 (by decide)) (smV 6 (by decide)) (smV 1 (by decide)) (smV 2 (by decide)))
-            (mkI (sm 7 (by decide)) (sm 1 (by decide)) (sm 3 (by decide)) (smV 7 (by decide)) (smV 1 (by decide)) (smV 3 (by decide)))))))
-  let mkAxDN := cbSeqAnd (mkI line (sm 3 (by decide)) (sm 1 (by decide)) lineV (smV 3 (by decide)) (smV 1 (by decide)))
-    (cbSeqAnd (mkI (sm 3 (by decide)) (sm 2 (by decide)) (cMask 0) (smV 3 (by decide)) (smV 2 (by decide)) (cMaskV 0))
-      (mkI (sm 2 (by decide)) (sm 1 (by decide)) (cMask 0) (smV 2 (by decide)) (smV 1 (by decide)) (cMaskV 0)))
-  let mkMP := cbSeqAnd (mkI (sm 2 (by decide)) (sm 1 (by decide)) line (smV 2 (by decide)) (smV 1 (by decide)) lineV)
+  let mkAxK := cbSeqAnd (mkI line s1 s3 lineV v1 v3) (mkI s3 s2 s1 v3 v2 v1)
+  let mkAxS := cbSeqAnd (mkI line s5 s8 lineV v5 v8)
+    (cbSeqAnd (mkI s5 s1 s4 v5 v1 v4)
+      (cbSeqAnd (mkI s4 s2 s3 v4 v2 v3)
+        (cbSeqAnd (mkI s8 s6 s7 v8 v6 v7)
+          (cbSeqAnd (mkI s6 s1 s2 v6 v1 v2) (mkI s7 s1 s3 v7 v1 v3)))))
+  let mkAxDN := cbSeqAnd (mkI line s3 s1 lineV v3 v1)
+    (cbSeqAnd (mkI s3 s2 (cMask 0) v3 v2 (cMaskV 0)) (mkI s2 s1 (cMask 0) v2 v1 (cMaskV 0)))
+  let mkMP := cbSeqAnd (mkI s2 s1 line v2 v1 lineV)
     (cbSeqAnd
-      (cbFoldAny _ (fun (i : Fin t.val) =>
-        cbEqMask0 (stepMaskWire R instSize s n i.val 0 (Nat.lt_trans i.isLt t.isLt) (by decide)) (sm 1 (by decide))
-          (stepMaskWire_valid R instSize s n i.val 0 (Nat.lt_trans i.isLt t.isLt) (by decide)) (smV 1 (by decide))) (List.finRange t.val))
-      (cbFoldAny _ (fun (j : Fin t.val) =>
-        cbEqMask0 (stepMaskWire R instSize s n j.val 0 (Nat.lt_trans j.isLt t.isLt) (by decide)) (sm 2 (by decide))
-          (stepMaskWire_valid R instSize s n j.val 0 (Nat.lt_trans j.isLt t.isLt) (by decide)) (smV 2 (by decide))) (List.finRange t.val)))
-  cbSeqOr mkAxK (cbSeqOr mkAxS (cbSeqOr mkAxDN (cbSeqOr mkMP (cbSeqOr
+      (cbFoldAny (fun (i : Fin t.val) a =>
+        eqMaskSpec (stepMaskWire R instSize s n i.val 0 (Nat.lt_trans i.isLt t.isLt) lt_nine_0) s1 a)
+        (fun (i : Fin t.val) =>
+          cbEqMask0 (stepMaskWire R instSize s n i.val 0 (Nat.lt_trans i.isLt t.isLt) lt_nine_0) s1
+            (stepMaskWire_valid R instSize s n i.val 0 (Nat.lt_trans i.isLt t.isLt) lt_nine_0) v1) (List.finRange t.val))
+      (cbFoldAny (fun (j : Fin t.val) a =>
+        eqMaskSpec (stepMaskWire R instSize s n j.val 0 (Nat.lt_trans j.isLt t.isLt) lt_nine_0) s2 a)
+        (fun (j : Fin t.val) =>
+          cbEqMask0 (stepMaskWire R instSize s n j.val 0 (Nat.lt_trans j.isLt t.isLt) lt_nine_0) s2
+            (stepMaskWire_valid R instSize s n j.val 0 (Nat.lt_trans j.isLt t.isLt) lt_nine_0) v2) (List.finRange t.val)))
+  let res := cbSeqOr mkAxK (cbSeqOr mkAxS (cbSeqOr mkAxDN (cbSeqOr mkMP (cbSeqOr
     (cbEqMask0 line (cMask (aOutNode s)) lineV (cMaskV (aOutNode s)))
     (cbEqMask0 line (cMask (rNodeIdx R instSize s)) lineV (cMaskV (rNodeIdx R instSize s))))))) cb
+  res
 
 /-- Semantic Boolean specification of `mkVerifierB`: all `T` Hilbert steps valid and final line is `⊥`. -/
 def verifierBSpec (R : CircuitTFNP) (instSize s n : Nat) (hs : 0 < s) (h8s : 8 * (s * s) ≤ n)
@@ -1637,12 +1639,14 @@ theorem mkVerifierB_size_le (R : CircuitTFNP) (instSize s n : Nat) (hs : 0 < s) 
   dsimp only [mkVerifierB, InterpCircuit.size, cbVerifierB]; rw [cbSeqAnd_len]
   let fold := cbFoldAll (stepOKSpec R instSize s n hs h8s) (cbStepOK R instSize s n hs h8s)
     (List.finRange T) (CB.empty (witLenB R instSize s + n))
-  have he : (cbEqMask0
-      (stepMaskWire R instSize s n (T - 1) 0 (by have := Nat.mul_pos hs hs; dsimp only [T, dagBudgetConst]; omega) (by decide))
-      (constMaskWire (witLenB R instSize s + n) (totalNodes R instSize s) 0)
-      (stepMaskWire_valid R instSize s n (T - 1) 0 (by have := Nat.mul_pos hs hs; dsimp only [T, dagBudgetConst]; omega) (by decide))
-      (constMaskWire_valid (witLenB R instSize s + n) (totalNodes R instSize s) 0)
-      fold.cb).cb.gates.length ≤ fold.cb.gates.length + 6 * G := cbEqMask0_len_le _ _ _ _ fold.cb
+  have hTpos : 0 < T := by have := Nat.mul_pos hs hs; dsimp only [T, dagBudgetConst]; omega
+  let finEq := cbEqMask0
+    (stepMaskWire R instSize s n (T - 1) 0 (Nat.sub_lt hTpos Nat.zero_lt_one) lt_nine_0)
+    (constMaskWire (witLenB R instSize s + n) (totalNodes R instSize s) 0)
+    (stepMaskWire_valid R instSize s n (T - 1) 0 (Nat.sub_lt hTpos Nat.zero_lt_one) lt_nine_0)
+    (constMaskWire_valid (witLenB R instSize s + n) (totalNodes R instSize s) 0)
+    fold.cb
+  have he : finEq.cb.gates.length ≤ fold.cb.gates.length + 6 * G := cbEqMask0_len_le _ _ _ _ fold.cb
   have hf : fold.cb.gates.length ≤ ((199 * (G + 1) ^ 2 + 14 * (T + 1) * (G + 1)) + 1) * T := by
     have h0 := cbFoldAll_len_le (stepOKSpec R instSize s n hs h8s) (cbStepOK R instSize s n hs h8s)
       (199 * (G + 1) ^ 2 + 14 * (T + 1) * (G + 1)) hStep (List.finRange T) (CB.empty _)
@@ -1650,14 +1654,7 @@ theorem mkVerifierB_size_le (R : CircuitTFNP) (instSize s n : Nat) (hs : 0 < s) 
     exact h0
   have hG1 : 1 ≤ (G + 1) ^ 2 := Nat.pow_pos (Nat.succ_pos G)
   have hMul := Nat.mul_le_mul_right T (by omega : (199 * (G + 1) ^ 2 + 14 * (T + 1) * (G + 1)) + 1 ≤ 200 * (G + 1) ^ 2 + 14 * (T + 1) * (G + 1))
-  have hMain : (cbEqMask0
-      (stepMaskWire R instSize s n (T - 1) 0 (by have := Nat.mul_pos hs hs; dsimp only [T, dagBudgetConst]; omega) (by decide))
-      (constMaskWire (witLenB R instSize s + n) (totalNodes R instSize s) 0)
-      (stepMaskWire_valid R instSize s n (T - 1) 0 (by have := Nat.mul_pos hs hs; dsimp only [T, dagBudgetConst]; omega) (by decide))
-      (constMaskWire_valid (witLenB R instSize s + n) (totalNodes R instSize s) 0)
-      fold.cb).cb.gates.length + 1 ≤
-      (200 * (G + 1) ^ 2 + 14 * (T + 1) * (G + 1)) * T + 6 * G + 2 := by omega
-  exact hMain
+  exact (by omega : finEq.cb.gates.length + 1 ≤ (200 * (G + 1) ^ 2 + 14 * (T + 1) * (G + 1)) * T + 6 * G + 2)
 
 /-! #### Semantic Evaluation of the Implication-DAG & Unconditional Disjointness -/
 
@@ -2157,15 +2154,17 @@ theorem evalDagVal_anchor_specs (R : CircuitTFNP) (instSize s n : Nat) (hs : 0 <
             show ¬ (rBase R instSize s + 3 * gi + sub < rBase R instSize s) by omega,
             show rBase R instSize s + 3 * gi + sub < pfBase R instSize s by dsimp only [pfBase]; omega,
             ↓reduceIte, hdiv, hmod]
+        have hFSub : ∀ (sub l r : Nat) (hsub : sub < 3), nodeKind R instSize s (rBase R instSize s + 3 * gi + sub) = .fixed l r →
+            ∃ (hl : l < totalNodes R instSize s) (hr : r < totalNodes R instSize s),
+              V ⟨rBase R instSize s + 3 * gi + sub, by dsimp only [totalNodes, pfBase]; omega⟩ = (!(V ⟨l, hl⟩) || V ⟨r, hr⟩) :=
+          fun sub l r hsub hn => hFixed ⟨rBase R instSize s + 3 * gi + sub, by dsimp only [totalNodes, pfBase]; omega⟩ l r hn
         cases hgDef : (R.verifier instSize).gates.getD gi (.not (.const false)) with
         | not w =>
             rw [hgDef] at hgt; obtain ⟨_, hwEv⟩ := hWireR gi (Nat.le_of_lt hk) w hgt hPrev
-            have hn0 := hNodeR 0 (by decide); rw [hgDef] at hn0; simp only [↓reduceIte] at hn0
-            have hn1 := hNodeR 1 (by decide); rw [hgDef] at hn1; simp only [show ¬(1=0) by decide, ↓reduceIte] at hn1
-            have hn2 := hNodeR 2 (by decide); rw [hgDef] at hn2; simp only [show ¬(2=0) by decide, show ¬(2=1) by decide, ↓reduceIte] at hn2
-            obtain ⟨_, _, e0⟩ := hFixed ⟨rBase R instSize s + 3 * gi + 0, by dsimp only [totalNodes, pfBase]; omega⟩ _ _ hn0
-            obtain ⟨_, _, e1⟩ := hFixed ⟨rBase R instSize s + 3 * gi + 1, by dsimp only [totalNodes, pfBase]; omega⟩ _ _ hn1
-            obtain ⟨_, _, e2⟩ := hFixed ⟨rBase R instSize s + 3 * gi + 2, by dsimp only [totalNodes, pfBase]; omega⟩ _ _ hn2
+            have hn0 := hNodeR 0 (by decide); have hn1 := hNodeR 1 (by decide); have hn2 := hNodeR 2 (by decide)
+            rw [hgDef] at hn0 hn1 hn2; simp only [show ¬(1=0) by decide, show ¬(2=0) by decide, show ¬(2=1) by decide, ↓reduceIte] at hn0 hn1 hn2
+            obtain ⟨_, _, e0⟩ := hFSub 0 _ _ (by decide) hn0; obtain ⟨_, _, e1⟩ := hFSub 1 _ _ (by decide) hn1
+            obtain ⟨_, _, e2⟩ := hFSub 2 _ _ (by decide) hn2
             dsimp only [rGateOut, InterpGate.eval]
             rw [e2, hTop, e1, hTop, show (⟨rBase R instSize s + 3 * gi, _⟩ : Fin _) = ⟨rBase R instSize s + 3 * gi + 0, _⟩ from rfl, e0, hwEv, hBot]
             cases w.eval (concatAssign u y) rVals <;> rfl
@@ -2173,12 +2172,10 @@ theorem evalDagVal_anchor_specs (R : CircuitTFNP) (instSize s n : Nat) (hs : 0 <
             rw [hgDef] at hgt; simp only [InterpGate.valid, Bool.and_eq_true] at hgt
             obtain ⟨_, hlEv⟩ := hWireR gi (Nat.le_of_lt hk) lw hgt.1 hPrev
             obtain ⟨_, hrEv⟩ := hWireR gi (Nat.le_of_lt hk) rw_ hgt.2 hPrev
-            have hn0 := hNodeR 0 (by decide); rw [hgDef] at hn0; simp only [↓reduceIte] at hn0
-            have hn1 := hNodeR 1 (by decide); rw [hgDef] at hn1; simp only [show ¬(1=0) by decide, ↓reduceIte] at hn1
-            have hn2 := hNodeR 2 (by decide); rw [hgDef] at hn2; simp only [show ¬(2=0) by decide, show ¬(2=1) by decide, ↓reduceIte] at hn2
-            obtain ⟨_, _, e0⟩ := hFixed ⟨rBase R instSize s + 3 * gi + 0, by dsimp only [totalNodes, pfBase]; omega⟩ _ _ hn0
-            obtain ⟨_, _, e1⟩ := hFixed ⟨rBase R instSize s + 3 * gi + 1, by dsimp only [totalNodes, pfBase]; omega⟩ _ _ hn1
-            obtain ⟨_, _, e2⟩ := hFixed ⟨rBase R instSize s + 3 * gi + 2, by dsimp only [totalNodes, pfBase]; omega⟩ _ _ hn2
+            have hn0 := hNodeR 0 (by omega); have hn1 := hNodeR 1 (by omega); have hn2 := hNodeR 2 (by omega)
+            rw [hgDef] at hn0 hn1 hn2; simp only [show ¬(1=0) by omega, show ¬(2=0) by omega, show ¬(2=1) by omega, ↓reduceIte] at hn0 hn1 hn2
+            obtain ⟨_, _, e0⟩ := hFSub 0 _ _ (by omega) hn0; obtain ⟨_, _, e1⟩ := hFSub 1 _ _ (by omega) hn1
+            obtain ⟨_, _, e2⟩ := hFSub 2 _ _ (by omega) hn2
             dsimp only [rGateOut, InterpGate.eval]
             rw [e2, e1, hlEv, show (⟨rBase R instSize s + 3 * gi, _⟩ : Fin _) = ⟨rBase R instSize s + 3 * gi + 0, _⟩ from rfl, e0, hrEv, hBot]
             cases lw.eval (concatAssign u y) rVals <;> cases rw_.eval (concatAssign u y) rVals <;> rfl
@@ -2186,12 +2183,10 @@ theorem evalDagVal_anchor_specs (R : CircuitTFNP) (instSize s n : Nat) (hs : 0 <
             rw [hgDef] at hgt; simp only [InterpGate.valid, Bool.and_eq_true] at hgt
             obtain ⟨_, hlEv⟩ := hWireR gi (Nat.le_of_lt hk) lw hgt.1 hPrev
             obtain ⟨_, hrEv⟩ := hWireR gi (Nat.le_of_lt hk) rw_ hgt.2 hPrev
-            have hn0 := hNodeR 0 (by decide); rw [hgDef] at hn0; simp only [↓reduceIte] at hn0
-            have hn1 := hNodeR 1 (by decide); rw [hgDef] at hn1; simp only [show ¬(1=0) by decide, ↓reduceIte] at hn1
-            have hn2 := hNodeR 2 (by decide); rw [hgDef] at hn2; simp only [show ¬(2=0) by decide, show ¬(2=1) by decide, ↓reduceIte] at hn2
-            obtain ⟨_, _, e0⟩ := hFixed ⟨rBase R instSize s + 3 * gi + 0, by dsimp only [totalNodes, pfBase]; omega⟩ _ _ hn0
-            obtain ⟨_, _, e1⟩ := hFixed ⟨rBase R instSize s + 3 * gi + 1, by dsimp only [totalNodes, pfBase]; omega⟩ _ _ hn1
-            obtain ⟨_, _, e2⟩ := hFixed ⟨rBase R instSize s + 3 * gi + 2, by dsimp only [totalNodes, pfBase]; omega⟩ _ _ hn2
+            have hn0 := hNodeR 0 (by omega); have hn1 := hNodeR 1 (by omega); have hn2 := hNodeR 2 (by omega)
+            rw [hgDef] at hn0 hn1 hn2; simp only [show ¬(1=0) by omega, show ¬(2=0) by omega, show ¬(2=1) by omega, ↓reduceIte] at hn0 hn1 hn2
+            obtain ⟨_, _, e0⟩ := hFSub 0 _ _ (by omega) hn0; obtain ⟨_, _, e1⟩ := hFSub 1 _ _ (by omega) hn1
+            obtain ⟨_, _, e2⟩ := hFSub 2 _ _ (by omega) hn2
             dsimp only [rGateOut, InterpGate.eval]
             rw [e2, hTop, e1, show (⟨rBase R instSize s + 3 * gi, _⟩ : Fin _) = ⟨rBase R instSize s + 3 * gi + 0, _⟩ from rfl, e0, hlEv, hrEv, hBot]
             cases lw.eval (concatAssign u y) rVals <;> cases rw_.eval (concatAssign u y) rVals <;> rfl

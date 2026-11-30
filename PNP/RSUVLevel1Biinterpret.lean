@@ -54,7 +54,9 @@ private theorem maxVar_counterTablePrefix_le (C Z nBase : Nat) (tLim : NumTerm) 
   dsimp only [counterTablePrefixForm, SigmaB0Form.maxVar]
   rw [maxVar_iff_eq, maxVar_xorForm_eq]
   dsimp only [SigmaB0Form.maxVar, NumTerm.maxVar]
-  omega
+  simp only [Nat.max_le]
+  repeat' (first | refine ⟨?_, ?_⟩ | exact Nat.le_trans (Nat.le_refl _) (Nat.le_max_right _ _) |
+    exact Nat.le_trans (by omega) (Nat.le_max_left _ _))
 
 /-- Constructive existence of the `(L + 1) × L` binary counter table satisfying
 `isCounterTableForm C Z nBase` (`L = |Z| + 1`) inside `V¹` (`V1SOProof`). -/
@@ -252,17 +254,17 @@ theorem v1_counterTable_exists (Z C nBase : Nat) {Γ Δ : List SOForm}
                 have hlt_ag : ∀ r' j', r' ≤ y → j' < L → r' * L + j' < (y + 1) * L := fun r' j' hr' hj' =>
                   Nat.lt_of_lt_of_le (Nat.add_lt_add_left hj' _)
                     (by rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right L (Nat.succ_le_succ hr'))
-                rw [hC1_agree ((rv + 1) * L + jv) (hlt_ag (rv + 1) jv (by dsimp only [y] at *; omega) hjv),
-                  hC1_agree (rv * L + jv) (hlt_ag rv jv (by dsimp only [y] at *; omega) hjv), hp_r]
+                rw [hC1_agree ((rv + 1) * L + jv) (hlt_ag (rv + 1) jv (by exact hry) hjv),
+                  hC1_agree (rv * L + jv) (hlt_ag rv jv (Nat.le_of_lt hry) hjv), hp_r]
                 congr 1; apply Bool.eq_iff_iff.mpr
                 simp only [List.all_eq_true, List.mem_range]
                 constructor
                 · intro h k hk
                   exact (hC1_agree (rv * L + k)
-                    (hlt_ag rv k (by dsimp only [y] at *; omega) (Nat.lt_trans hk hjv))) ▸ h k hk
+                    (hlt_ag rv k (Nat.le_of_lt hry) (Nat.lt_trans hk hjv))) ▸ h k hk
                 · intro h k hk
                   exact (hC1_agree (rv * L + k)
-                    (hlt_ag rv k (by dsimp only [y] at *; omega) (Nat.lt_trans hk hjv))).symm ▸ h k hk
+                    (hlt_ag rv k (Nat.le_of_lt hry) (Nat.lt_trans hk hjv))).symm ▸ h k hk
               · simp only [updateEnv_ne _ _ (by omega : nBase ≠ nBase + 1),
                   updateEnv_ne _ _ (by omega : nBase ≠ nBase + 2), updateEnv_same]
                 change OracleCircuit.lookup (σ C1) ((y + 1) * L + jv) =
@@ -312,10 +314,10 @@ theorem v1_counterTable_exists (Z C nBase : Nat) {Γ Δ : List SOForm}
             exact absurd (by omega : rv < ρ yInd) hnot
           · refine Or.inr fun jv hjv => ?_
             have hok' := hok jv hjv
-            simpa only [satSigmaB0_xorForm, satSigmaB0, NumTerm.eval, NumTerm.evalLen,
-              updateEnv_ne _ _ (by omega : nBase ≠ xInd),
+            simp only [satSigmaB0_xorForm, satSigmaB0, NumTerm.eval, NumTerm.evalLen,
               updateEnv_ne _ _ (by omega : nBase ≠ nBase + 1),
-              updateEnv_ne _ _ (by omega : nBase ≠ nBase + 2), updateEnv_same] using hok'
+              updateEnv_ne _ _ (by omega : nBase ≠ nBase + 2), updateEnv_same] at hok' ⊢
+            exact hok'
       rw [List.map_cons, List.map_cons, List.map_nil] at hkeep
       exact .weaken (fun _ mg => by
           rcases List.mem_cons.mp mg with rfl | m1; · exact List.mem_cons_self
@@ -353,10 +355,10 @@ theorem v1_counterTable_exists (Z C nBase : Nat) {Γ Δ : List SOForm}
       · rw [updateEnv_ne _ _ (by omega : xInd ≠ nBase), updateEnv_same] at hnot
         exact absurd hrv hnot
       · have hok' := hok jv hjv
-        simpa only [satSigmaB0_xorForm, satSigmaB0, NumTerm.eval, NumTerm.evalLen,
-          updateEnv_ne _ _ (by omega : nBase ≠ xInd),
+        simp only [satSigmaB0_xorForm, satSigmaB0, NumTerm.eval, NumTerm.evalLen,
           updateEnv_ne _ _ (by omega : nBase ≠ nBase + 1),
-          updateEnv_ne _ _ (by omega : nBase ≠ nBase + 2), updateEnv_same] using hok'
+          updateEnv_ne _ _ (by omega : nBase ≠ nBase + 2), updateEnv_same] at hok' ⊢
+        exact hok'
   rw [List.map_cons, List.map_nil] at hfin
   exact .weaken (fun _ mg => (List.mem_cons.mp mg).elim (· ▸ List.Mem.tail _ List.mem_cons_self)
       fun m0 => False.elim (List.not_mem_nil m0))
@@ -683,7 +685,7 @@ private theorem renameStrTerm_natConst' (Y Z : Nat) : ∀ n : Nat,
       dsimp only [natConstNumTerm, renameStrTerm]
       have ih := renameStrTerm_natConst' Y Z (n + 1)
       dsimp only [natConstNumTerm] at ih ⊢
-      rw [renameStrTerm] at *
+      rw [renameStrTerm] at ih
       exact congrArg (NumTerm.add · .one) ih
 
 private theorem renameStrTerm_polyBoundNumTerm' (Y Z : Nat) (p : PolyBound) (t : NumTerm) :
@@ -2287,6 +2289,147 @@ private theorem renameStrS0_binLeForm_right {X Y Z nB : Nat} (hX : X ≠ Y) :
   dsimp only [binLeForm, binEqForm, SigmaB0Form.iff, SigmaB0Form.imp, renameStrS0, renameStrTerm]
   simp only [hX, ↓reduceIte]
 
+local macro "mem_here" : tactic => `(tactic| repeat (first | exact List.Mem.head _ | apply List.Mem.tail))
+local macro "mem_of " h:ident : tactic => `(tactic| repeat (first | exact $h | apply List.Mem.tail))
+
+private theorem v1_weakenL0 {Γ Δ : List SOForm} (h : V1SOProof [] Δ) : V1SOProof Γ Δ :=
+  h.weaken (fun _ m => False.elim (List.not_mem_nil m)) (fun _ m => m)
+
+private theorem v1_weakenL1 {A : SOForm} {Γ Δ : List SOForm} (hA : A ∈ Γ)
+    (h : V1SOProof [A] Δ) : V1SOProof Γ Δ :=
+  h.weaken (fun _ mg => (List.mem_singleton.mp mg) ▸ hA) (fun _ m => m)
+
+private theorem v1_weakenL2 {A B : SOForm} {Γ Δ : List SOForm} (hA : A ∈ Γ) (hB : B ∈ Γ)
+    (h : V1SOProof [A, B] Δ) : V1SOProof Γ Δ :=
+  h.weaken (fun _ mg => (List.mem_cons.mp mg).elim (· ▸ hA) fun m => (List.mem_singleton.mp m) ▸ hB)
+    (fun _ m => m)
+
+private theorem v1_weakenL3 {A B C : SOForm} {Γ Δ : List SOForm}
+    (hA : A ∈ Γ) (hB : B ∈ Γ) (hC : C ∈ Γ) (h : V1SOProof [A, B, C] Δ) : V1SOProof Γ Δ :=
+  h.weaken (fun _ mg => (List.mem_cons.mp mg).elim (· ▸ hA) fun m1 =>
+    (List.mem_cons.mp m1).elim (· ▸ hB) fun m2 => (List.mem_singleton.mp m2) ▸ hC) (fun _ m => m)
+
+private theorem v1_s0_binEq_symm {Γ : List SOForm} (A B : Nat) (h : .s0 (binEqForm A B 0) ∈ Γ) :
+    V1SOProof Γ [.s0 (binEqForm B A 0)] :=
+  v1_wL1 (v1_s0_1 (Γ := [binEqForm A B 0]) (d := binEqForm B A 0) fun _ _ hm => by
+    have ha := hm _ List.mem_cons_self; simp only [sat_binEqForm, decide_eq_true_eq] at ha ⊢
+    exact ha.symm) h
+
+private theorem v1_s0_binEq_trans {A B C vj : Nat} {Γ : List SOForm}
+    (h1 : .s0 (binEqForm A B vj) ∈ Γ) (h2 : .s0 (binEqForm B C 0) ∈ Γ) :
+    V1SOProof Γ [.s0 (binEqForm A C 0)] :=
+  v1_weakenL2 h1 h2 (v1_s0_1 (Γ := [binEqForm A B vj, binEqForm B C 0]) (d := binEqForm A C 0)
+    fun _ _ h => by
+      have ha := h _ List.mem_cons_self; have hb := h _ (List.Mem.tail _ List.mem_cons_self)
+      simp only [sat_binEqForm, decide_eq_true_eq] at ha hb ⊢; exact ha.trans hb)
+
+private theorem v1_s0_binLe_dec {X W nB : Nat} :
+    V1SOProof [.s0 (.eq (.len X) (.len W))] [.s0 (.neg (binLeForm X W nB)), .s0 (binLeForm X W nB)] :=
+  v1_weakenL0 <|
+    v1_s0_valid ([] : List SigmaB0Form) [.neg (binLeForm X W nB), binLeForm X W nB] fun ρ σ _ => by
+      cases hb : satSigmaB0 ρ σ (binLeForm X W nB) with
+      | true => exact ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, hb⟩
+      | false => refine ⟨_, List.mem_cons_self, ?_⟩; dsimp only [satSigmaB0]; rw [hb]; rfl
+
+private theorem v1_s0_binLe_neg_contra {Γ Δ : List SOForm} {X W nB₁ nB₂ : Nat}
+    (h1 : .s0 (.neg (binLeForm X W nB₁)) ∈ Γ) (h2 : .s0 (binLeForm X W nB₂) ∈ Γ) :
+    V1SOProof Γ Δ :=
+  (v1_weakenL2 h1 h2 <|
+    v1_s0_0 (Γ := [.neg (binLeForm X W nB₁), binLeForm X W nB₂]) fun ρ σ hm => by
+      have ha := hm _ List.mem_cons_self; have hb := hm _ (List.Mem.tail _ List.mem_cons_self)
+      dsimp only [satSigmaB0] at ha
+      rw [sat_binLeForm, Bool.not_eq_true', decide_eq_false_iff_not] at ha
+      rw [sat_binLeForm, decide_eq_true_eq] at hb; exact ha hb).weaken (fun _ m => m)
+    (fun _ m => False.elim (List.not_mem_nil m))
+
+private theorem v1_s0_binLe_nB_mono {Γ : List SOForm} {X W nB₁ nB₂ : Nat}
+    (h : .s0 (binLeForm X W nB₁) ∈ Γ) : V1SOProof Γ [.s0 (binLeForm X W nB₂)] :=
+  v1_weakenL1 h (v1_s0_1 (Γ := [binLeForm X W nB₁]) (d := binLeForm X W nB₂) fun _ _ hm => by
+    have ha := hm _ List.mem_cons_self; rwa [sat_binLeForm] at ha ⊢)
+
+private theorem renameFreeStrSO_quantB_body (useEx : Bool) (sB W nB : Nat) (P : SOForm)
+    (hFree : hasFreeStrSO sB P = false) :
+    renameFreeStrSO sB W (if useEx then .exStr (sB + 1) (.len sB) (.and (.s0 (binLeForm (sB + 1) sB nB)) P)
+      else .allStr (sB + 1) (.len sB) (.or (.s0 (.neg (binLeForm (sB + 1) sB nB))) P)) =
+      if useEx then .exStr (sB + 1) (.len W) (.and (.s0 (binLeForm (sB + 1) W nB)) P)
+      else .allStr (sB + 1) (.len W) (.or (.s0 (.neg (binLeForm (sB + 1) W nB))) P) := by
+  have hne : sB + 1 ≠ sB := by omega
+  cases useEx <;> simp only [Bool.false_eq_true, ↓reduceIte] <;>
+    dsimp only [renameFreeStrSO, renameStrTerm] <;>
+    simp only [hne, ↓reduceIte, renameFreeStrSO_unused hFree, renameStrS0, renameStrS0_binLeForm_right hne]
+
+private theorem ite_bindPV1Term (c : Bool) {k : Nat} (t : PV1Term false k) (sMap : Fin k → Nat)
+    (outV nB sB : Nat) (A B : SOForm) :
+    (if c then bindPV1Term t sMap outV nB sB A else bindPV1Term t sMap outV nB sB B) =
+      bindPV1Term t sMap outV nB sB (if c then A else B) := by
+  cases c <;> rfl
+
+private theorem v1_quantB_all_step {nB₁ sB₁ nB₂ W₁ W₂ X₂ fl : Nat}
+    (P Q_ren : SOForm) (Γ_eq Γ₀ : List SOForm)
+    (hX2_ne : X₂ ≠ sB₁ + 1) (hW1_ne : W₁ ≠ sB₁ + 1)
+    (hAll_mem : .allStr (sB₁ + 1) (.len W₁) (.or (.s0 (.neg (binLeForm (sB₁ + 1) W₁ nB₁))) P) ∈ Γ_eq)
+    (hEq_mem : .s0 (binEqForm W₁ W₂ 0) ∈ Γ_eq)
+    (hΓ₀_sub : ∀ a ∈ Γ₀, a ∈ Γ_eq)
+    (hBnd1 : ∀ X, fl < X → hasBoundStrSO X P = false)
+    (hPQ : ∀ X₁, fl < X₁ → V1SOProof (renameFreeStrSO (sB₁ + 1) X₁ P :: .s0 (binEqForm X₁ X₂ 0) :: Γ₀) [Q_ren]) :
+    V1SOProof (.s0 (.eq (.len X₂) (.len W₂)) :: Γ_eq) [.or (.s0 (.neg (binLeForm X₂ W₂ nB₂))) Q_ren] := by
+  refine .orR ?_
+  refine .cut (.s0 (binLeForm X₂ W₂ nB₂))
+    (v1_s0_binLe_dec.weaken (fun _ mg => (List.mem_singleton.mp mg) ▸ List.mem_cons_self)
+      (fun _ md => (List.mem_cons.mp md).elim (· ▸ List.Mem.tail _ List.mem_cons_self)
+        fun m => (List.mem_singleton.mp m) ▸ List.mem_cons_self)) ?_
+  refine v1_cut1L (.s0 (binEqForm W₂ W₁ 0))
+    (v1_s0_binEq_symm W₁ W₂ (List.Mem.tail _ (List.Mem.tail _ hEq_mem))) ?_
+  refine .cut (.exStr (sB₁ + 1) (.len W₁) (.and (.s0 (binEqForm X₂ (sB₁ + 1) 0)) (.s0 (binLeForm (sB₁ + 1) W₁ nB₂))))
+    (v1_binCopy_trunc X₂ W₂ W₁ (sB₁ + 1) nB₂ 0 hX2_ne hW1_ne (List.Mem.tail _ List.mem_cons_self) List.mem_cons_self) ?_
+  refine v1_exStrL_any fl fun X₁ hX1 _ => ?_
+  rw [renameFreeStrSO_and, renameFreeStrSO_s0, renameFreeStrSO_s0,
+    renameStrS0_binEqForm_right hX2_ne, renameStrS0_binLeForm_left hW1_ne]
+  refine v1_wSwapL (.andL ?_)
+  refine v1_cut1L (.s0 (binEqForm X₁ X₂ 0)) (v1_s0_binEq_symm X₂ X₁ List.mem_cons_self) ?_
+  refine v1_focusL (A := .allStr (sB₁ + 1) (.len W₁) (.or (.s0 (.neg (binLeForm (sB₁ + 1) W₁ nB₁))) P))
+    ?_ (by mem_of hAll_mem)
+  refine .allStrL X₁ (hBnd1 X₁ hX1) (.ax (by mem_here) List.mem_cons_self) ?_
+  rw [renameFreeStrSO_or, renameFreeStrSO_s0,
+    show renameStrS0 (sB₁ + 1) X₁ (.neg (binLeForm (sB₁ + 1) W₁ nB₁)) = .neg (binLeForm X₁ W₁ nB₁) by
+      dsimp only [renameStrS0]; rw [renameStrS0_binLeForm_left hW1_ne]]
+  refine .orL (v1_s0_binLe_neg_contra List.mem_cons_self (by mem_here))
+    ((hPQ X₁ hX1).weaken (fun _ mg => (List.mem_cons.mp mg).elim (· ▸ List.mem_cons_self) fun m1 =>
+        (List.mem_cons.mp m1).elim (· ▸ List.Mem.tail _ List.mem_cons_self) fun m => by
+          have hm := hΓ₀_sub _ m; mem_of hm)
+      (fun _ md => (List.mem_singleton.mp md) ▸ List.Mem.tail _ List.mem_cons_self))
+
+private theorem v1_quantB_ex_step {nB₁ sB₁ nB₂ sB₂ W₁ W₂ fl : Nat}
+    (P Q : SOForm) (Γ_eq Γ₀ : List SOForm)
+    (hW1_ne : W₁ ≠ sB₁ + 1) (hW2_ne : W₂ ≠ sB₂ + 1) (hFl_ge : sB₂ + 1 ≤ fl)
+    (hEx_mem : .exStr (sB₁ + 1) (.len W₁) (.and (.s0 (binLeForm (sB₁ + 1) W₁ nB₁)) P) ∈ Γ_eq)
+    (hEq_mem : .s0 (binEqForm W₁ W₂ 0) ∈ Γ_eq)
+    (hΓ₀_sub : ∀ a ∈ Γ₀, a ∈ Γ_eq)
+    (hBnd2 : ∀ X, fl < X → hasBoundStrSO X Q = false)
+    (hPQ : ∀ X₁ X₂, fl < X₁ → fl < X₂ →
+      V1SOProof (renameFreeStrSO (sB₁ + 1) X₁ P :: .s0 (binEqForm X₁ X₂ 0) :: Γ₀)
+        [renameFreeStrSO (sB₂ + 1) X₂ Q]) :
+    V1SOProof Γ_eq [.exStr (sB₂ + 1) (.len W₂) (.and (.s0 (binLeForm (sB₂ + 1) W₂ nB₂)) Q)] := by
+  refine v1_focusL (A := .exStr (sB₁ + 1) (.len W₁) (.and (.s0 (binLeForm (sB₁ + 1) W₁ nB₁)) P)) ?_ hEx_mem
+  refine v1_exStrL_any fl fun X₁ hX1 _ => ?_
+  have hX1_ne : X₁ ≠ sB₂ + 1 := Nat.ne_of_gt (Nat.lt_of_le_of_lt hFl_ge hX1)
+  rw [renameFreeStrSO_and, renameFreeStrSO_s0, renameStrS0_binLeForm_left hW1_ne]
+  refine v1_wSwapL (.andL ?_)
+  refine .cut (.exStr (sB₂ + 1) (.len W₂) (.and (.s0 (binEqForm X₁ (sB₂ + 1) 0)) (.s0 (binLeForm (sB₂ + 1) W₂ nB₁))))
+    (v1_binCopy_trunc X₁ W₁ W₂ (sB₂ + 1) nB₁ 0 hX1_ne hW2_ne List.mem_cons_self (by mem_of hEq_mem)) ?_
+  refine v1_exStrL_any (max fl X₁) fun X₂ hX2 _ => ?_
+  have hX2_fl : fl < X₂ := Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hX2
+  rw [renameFreeStrSO_and, renameFreeStrSO_s0, renameFreeStrSO_s0,
+    renameStrS0_binEqForm_right hX1_ne, renameStrS0_binLeForm_left hW2_ne]
+  refine v1_wSwapL (.andL ?_)
+  refine .exStrR X₂ (by dsimp only [hasBoundStrSO]; simp only [hBnd2 X₂ hX2_fl]; rfl)
+    (.ax (by mem_here) List.mem_cons_self) ?_
+  rw [renameFreeStrSO_and, renameFreeStrSO_s0, renameStrS0_binLeForm_left hW2_ne]
+  refine .andR (v1_s0_binLe_nB_mono (List.Mem.tail _ List.mem_cons_self))
+    ((hPQ X₁ X₂ hX1 hX2_fl).weaken (fun _ mg => (List.mem_cons.mp mg).elim
+      (· ▸ by mem_here) fun m1 => (List.mem_cons.mp m1).elim (· ▸ List.mem_cons_self) fun m => by
+        have hm := hΓ₀_sub _ m; mem_of hm) (fun _ m => m))
+
 private theorem v1_quantB_imp {ctx₁ ctx₂ : Nat} (useEx : Bool) (t₁ : PV1Term false ctx₁) (t₂ : PV1Term false ctx₂)
     (sMap₁ : Fin ctx₁ → Nat) (sMap₂ : Fin ctx₂ → Nat) (nB₁ sB₁ nB₂ sB₂ : Nat) (P Q : SOForm) (Γ₀ : List SOForm)
     (floor₁ floor₂ : Nat := 0)
@@ -2311,176 +2454,53 @@ private theorem v1_quantB_imp {ctx₁ ctx₂ : Nat} (useEx : Bool) (t₁ : PV1Te
       [rsuvQuantBAux useEx t₂ sMap₂ nB₂ sB₂ Q] := by
   let fl1 := max floor₁ (sB₁ + 2 + max (pv1StrSpan t₁.toFunc) (maxStrVarSO P))
   let fl2 := max floor₂ (sB₂ + 2 + max (pv1StrSpan t₂.toFunc) (maxStrVarSO Q))
-  cases useEx <;> dsimp only [rsuvQuantBAux] <;>
-    refine v1_bindPV1Term_elim_any t₁ sMap₁ sB₁ nB₁ (sB₁ + 2) (sB₁ + 2 + pv1StrSpan t₁.toFunc) _
-      (by omega) hz1 fun W₁ hW1 _ => ?_ <;>
-    refine v1_bindPV1Term_exists_any t₂ sMap₂ sB₂ nB₂ (sB₂ + 2) _ (max fl1 (max fl2 W₁)) hp2 hs2 (by omega) hz2
-      fun W₂ hW2 => ?_
-  · have hr1 : renameFreeStrSO sB₁ W₁ (.allStr (sB₁ + 1) (.len sB₁)
-        (.or (.s0 (.neg (binLeForm (sB₁ + 1) sB₁ nB₁))) P)) =
-        .allStr (sB₁ + 1) (.len W₁) (.or (.s0 (.neg (binLeForm (sB₁ + 1) W₁ nB₁))) P) := by
-      dsimp only [renameFreeStrSO, renameStrTerm]; simp only [show sB₁ + 1 ≠ sB₁ by omega, ↓reduceIte]
-      rw [renameFreeStrSO_unused hFree1]
-      congr 2; dsimp only [renameStrS0]; rw [renameStrS0_binLeForm_right (show sB₁ + 1 ≠ sB₁ by omega)]
-    have hr2 : renameFreeStrSO sB₂ W₂ (.allStr (sB₂ + 1) (.len sB₂)
-        (.or (.s0 (.neg (binLeForm (sB₂ + 1) sB₂ nB₂))) Q)) =
-        .allStr (sB₂ + 1) (.len W₂) (.or (.s0 (.neg (binLeForm (sB₂ + 1) W₂ nB₂))) Q) := by
-      dsimp only [renameFreeStrSO, renameStrTerm]; simp only [show sB₂ + 1 ≠ sB₂ by omega, ↓reduceIte]
-      rw [renameFreeStrSO_unused hFree2]
-      congr 2; dsimp only [renameStrS0]; rw [renameStrS0_binLeForm_right (show sB₂ + 1 ≠ sB₂ by omega)]
-    rw [hr1, hr2]
-    dsimp only [fl1, fl2] at hW2
-    refine v1_cut1L (.s0 (binEqForm W₁ W₂ 0))
-      (.weaken (fun _ mg => (List.mem_cons.mp mg).elim (· ▸ List.Mem.tail _ (List.Mem.tail _ List.mem_cons_self))
-          fun m1 => (List.mem_cons.mp m1).elim (· ▸ List.mem_cons_self)
-            fun m2 => List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ m2)))))
-        (fun _ m => m) (hEq_t W₁ W₂ (Or.inr (by omega)) (Or.inr (by omega)))) ?_
+  dsimp only [rsuvQuantBAux]
+  rw [ite_bindPV1Term useEx t₁, ite_bindPV1Term useEx t₂]
+  refine v1_bindPV1Term_elim_any t₁ sMap₁ sB₁ nB₁ (sB₁ + 2) (sB₁ + 2 + pv1StrSpan t₁.toFunc) _
+    (by omega) hz1 fun W₁ hW1 _ => ?_
+  refine v1_bindPV1Term_exists_any t₂ sMap₂ sB₂ nB₂ (sB₂ + 2) _ (max fl1 (max fl2 W₁)) hp2 hs2
+    (by omega) hz2 fun W₂ hW2 => ?_
+  have hW1_span : sB₁ + 2 + pv1StrSpan t₁.toFunc < W₁ := Nat.lt_of_le_of_lt (Nat.le_max_right _ _) hW1
+  have hW2_m1 : max fl1 (max fl2 W₁) < W₂ := Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hW2
+  have hW2_fl2 : fl2 < W₂ := Nat.lt_of_le_of_lt (Nat.le_max_left _ _) (Nat.lt_of_le_of_lt (Nat.le_max_right _ _) hW2_m1)
+  have hW2_bnd2 : sB₂ + 2 + max (pv1StrSpan t₂.toFunc) (maxStrVarSO Q) < W₂ :=
+    Nat.lt_of_le_of_lt (Nat.le_max_right _ _) hW2_fl2
+  have hW1_ne : W₁ ≠ sB₁ + 1 := Nat.ne_of_gt (by omega)
+  have hW2_ne : W₂ ≠ sB₂ + 1 := Nat.ne_of_gt (by omega)
+  have hW2_span : sB₂ + 2 + pv1StrSpan t₂.toFunc ≤ W₂ := by omega
+  rw [renameFreeStrSO_quantB_body useEx sB₁ W₁ nB₁ P hFree1, renameFreeStrSO_quantB_body useEx sB₂ W₂ nB₂ Q hFree2]
+  refine v1_cut1L (.s0 (binEqForm W₁ W₂ 0))
+    ((hEq_t W₁ W₂ (Or.inr (Nat.le_of_lt hW1_span)) (Or.inr hW2_span)).weaken
+      (fun _ mg => (List.mem_cons.mp mg).elim (· ▸ by mem_here)
+        fun m1 => (List.mem_cons.mp m1).elim (· ▸ List.mem_cons_self) fun m2 => by mem_of m2)
+      (fun _ m => m)) ?_
+  cases useEx
+  · simp only [Bool.false_eq_true, ↓reduceIte]
     refine v1_allStrR_any (max fl1 (max fl2 (max W₁ W₂))) fun X₂ hX2 _ => ?_
-    have hX2_m2 : max fl2 (max W₁ W₂) < X₂ := Nat.lt_of_le_of_lt (Nat.le_max_right _ _) hX2
-    have hX2_fl2 : fl2 < X₂ := Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hX2_m2
+    have hX2_fl1 : fl1 < X₂ := Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hX2
+    have hX2_fl2 : fl2 < X₂ :=
+      Nat.lt_of_le_of_lt (Nat.le_max_left _ _) (Nat.lt_of_le_of_lt (Nat.le_max_right _ _) hX2)
+    have hX2_bnd1 := Nat.lt_of_le_of_lt (Nat.le_max_right _ _) hX2_fl1
     have hX2_bnd2 : sB₂ + 2 + max (pv1StrSpan t₂.toFunc) (maxStrVarSO Q) < X₂ :=
       Nat.lt_of_le_of_lt (Nat.le_max_right _ _) hX2_fl2
-    have hW2_m1 : max fl1 (max fl2 W₁) < W₂ := Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hW2
-    have hW2_m2 : max fl2 W₁ < W₂ := Nat.lt_of_le_of_lt (Nat.le_max_right _ _) hW2_m1
-    have hW2_fl2 : fl2 < W₂ := Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hW2_m2
-    have hW2_bnd2 : sB₂ + 2 + max (pv1StrSpan t₂.toFunc) (maxStrVarSO Q) < W₂ :=
-      Nat.lt_of_le_of_lt (Nat.le_max_right _ _) hW2_fl2
-    have hW2_ne : W₂ ≠ sB₂ + 1 := Nat.ne_of_gt (by omega)
-    rw [renameFreeStrSO_or, renameFreeStrSO_s0]
-    have hle2 : renameStrS0 (sB₂ + 1) X₂ (.neg (binLeForm (sB₂ + 1) W₂ nB₂)) = .neg (binLeForm X₂ W₂ nB₂) := by
-      dsimp only [renameStrS0]; rw [renameStrS0_binLeForm_left hW2_ne]
-    rw [hle2]
-    refine .orR ?_
-    have hdec : V1SOProof [.s0 (.eq (.len X₂) (.len W₂))]
-        [.s0 (.neg (binLeForm X₂ W₂ nB₂)), .s0 (binLeForm X₂ W₂ nB₂)] := by
-      have hv := v1_s0_valid ([] : List SigmaB0Form) [.neg (binLeForm X₂ W₂ nB₂), binLeForm X₂ W₂ nB₂] fun ρ σ _ => by
-        cases hb : satSigmaB0 ρ σ (binLeForm X₂ W₂ nB₂) with
-        | true => exact ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, hb⟩
-        | false => refine ⟨_, List.mem_cons_self, ?_⟩; dsimp only [satSigmaB0]; rw [hb]; rfl
-      rw [List.map_nil, List.map_cons, List.map_cons, List.map_nil] at hv
-      exact .weaken (fun _ m => False.elim (List.not_mem_nil m)) (fun _ m => m) hv
-    refine .cut (.s0 (binLeForm X₂ W₂ nB₂))
-      (.weaken (fun _ mg => (List.mem_cons.mp mg).elim (· ▸ List.mem_cons_self)
-          fun m0 => False.elim (List.not_mem_nil m0))
-        (fun _ md => (List.mem_cons.mp md).elim (· ▸ List.Mem.tail _ List.mem_cons_self)
-          fun m1 => (List.mem_cons.mp m1).elim (· ▸ List.mem_cons_self)
-            fun m0 => False.elim (List.not_mem_nil m0)) hdec) ?_
-    refine v1_cut1L (.s0 (binEqForm W₂ W₁ 0))
-      (.weaken (fun _ mg => (List.mem_cons.mp mg).elim
-          (· ▸ List.Mem.tail _ (List.Mem.tail _ List.mem_cons_self)) fun m0 => False.elim (List.not_mem_nil m0))
-        (fun _ m => m) (v1_s0_1 (Γ := [binEqForm W₁ W₂ 0]) (d := binEqForm W₂ W₁ 0) fun ρ σ h => by
-          have ha := h _ List.mem_cons_self; simp only [sat_binEqForm, decide_eq_true_eq] at ha ⊢; exact ha.symm)) ?_
-    refine .cut (.exStr (sB₁ + 1) (.len W₁) (.and (.s0 (binEqForm X₂ (sB₁ + 1) 0)) (.s0 (binLeForm (sB₁ + 1) W₁ nB₂))))
-      (v1_binCopy_trunc X₂ W₂ W₁ (sB₁ + 1) nB₂ 0 (by omega) (by omega)
-        (List.Mem.tail _ List.mem_cons_self) List.mem_cons_self) ?_
-    refine v1_exStrL_any (max fl1 (max fl2 (max W₁ (max W₂ X₂)))) fun X₁ hX1 _ => ?_
-    have hX1_fl1 : fl1 < X₁ := Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hX1
-    have hX1_bnd1 : sB₁ + 2 + max (pv1StrSpan t₁.toFunc) (maxStrVarSO P) < X₁ :=
-      Nat.lt_of_le_of_lt (Nat.le_max_right _ _) hX1_fl1
-    have hX2_ne_sb1 : X₂ ≠ sB₁ + 1 := by
-      have hX2_fl1 : fl1 < X₂ := Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hX2
-      have hX2_bnd1 : sB₁ + 2 + max (pv1StrSpan t₁.toFunc) (maxStrVarSO P) < X₂ :=
-        Nat.lt_of_le_of_lt (Nat.le_max_right _ _) hX2_fl1
-      omega
-    have hW1_ne : W₁ ≠ sB₁ + 1 := by
-      have hW1_span : sB₁ + 2 + pv1StrSpan t₁.toFunc < W₁ := Nat.lt_of_le_of_lt (Nat.le_max_right _ _) hW1
-      omega
-    rw [renameFreeStrSO_and, renameFreeStrSO_s0, renameFreeStrSO_s0,
-      renameStrS0_binEqForm_right hX2_ne_sb1,
-      renameStrS0_binLeForm_left hW1_ne]
-    refine v1_wSwapL (.andL ?_)
-    refine v1_cut1L (.s0 (binEqForm X₁ X₂ 0))
-      (.weaken (fun _ mg => (List.mem_cons.mp mg).elim (· ▸ List.mem_cons_self)
-          fun m0 => False.elim (List.not_mem_nil m0)) (fun _ m => m)
-        (v1_s0_1 (Γ := [binEqForm X₂ X₁ 0]) (d := binEqForm X₁ X₂ 0) fun ρ σ h => by
-          have ha := h _ List.mem_cons_self; simp only [sat_binEqForm, decide_eq_true_eq] at ha ⊢; exact ha.symm)) ?_
-    refine v1_focusL (A := .allStr (sB₁ + 1) (.len W₁) (.or (.s0 (.neg (binLeForm (sB₁ + 1) W₁ nB₁))) P))
-      ?all_in (by repeat (first | exact List.Mem.head _ | apply List.Mem.tail))
-    refine .allStrL X₁ (hBnd1 X₁ hX1_bnd1)
-      (.ax (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ List.mem_cons_self))) List.mem_cons_self) ?_
-    rw [renameFreeStrSO_or, renameFreeStrSO_s0]
-    have hle1 : renameStrS0 (sB₁ + 1) X₁ (.neg (binLeForm (sB₁ + 1) W₁ nB₁)) = .neg (binLeForm X₁ W₁ nB₁) := by
-      dsimp only [renameStrS0]; rw [renameStrS0_binLeForm_left hW1_ne]
-    rw [hle1]
-    refine .orL ?_ ?_
-    · have hs0 : V1SOProof [.s0 (.neg (binLeForm X₁ W₁ nB₁)), .s0 (binLeForm X₁ W₁ nB₂)] [] := by
-        have h := v1_s0_0 (Γ := [.neg (binLeForm X₁ W₁ nB₁), binLeForm X₁ W₁ nB₂]) fun ρ σ h => by
-          have ha := h _ List.mem_cons_self
-          have hb := h _ (List.mem_cons_of_mem _ List.mem_cons_self)
-          dsimp only [satSigmaB0] at ha
-          rw [sat_binLeForm, Bool.not_eq_true', decide_eq_false_iff_not] at ha
-          rw [sat_binLeForm, decide_eq_true_eq] at hb; exact ha hb
-        simpa [List.map_cons, List.map_nil] using h
-      exact .weaken (fun _ mg => (List.mem_cons.mp mg).elim (· ▸ List.mem_cons_self) fun m1 =>
-          (List.mem_cons.mp m1).elim (· ▸ List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _
-            List.mem_cons_self))) fun m0 => False.elim (List.not_mem_nil m0))
-        (fun _ m => False.elim (List.not_mem_nil m)) hs0
-    · exact .weaken (fun _ mg => (List.mem_cons.mp mg).elim (· ▸ List.mem_cons_self) fun m1 =>
-          (List.mem_cons.mp m1).elim (· ▸ List.Mem.tail _ List.mem_cons_self) fun m => by
-            simp only [List.mem_cons, m, or_true])
-        (fun _ md => (List.mem_cons.mp md).elim (· ▸ List.Mem.tail _ List.mem_cons_self)
-          fun m0 => False.elim (List.not_mem_nil m0))
-        (hPQ X₁ X₂ hX1_fl1 hX2_fl2)
-  · have hr1 : renameFreeStrSO sB₁ W₁ (.exStr (sB₁ + 1) (.len sB₁) (.and (.s0 (binLeForm (sB₁ + 1) sB₁ nB₁)) P)) =
-        .exStr (sB₁ + 1) (.len W₁) (.and (.s0 (binLeForm (sB₁ + 1) W₁ nB₁)) P) := by
-      dsimp only [renameFreeStrSO, renameStrTerm]; simp only [show sB₁ + 1 ≠ sB₁ by omega, ↓reduceIte]
-      rw [renameStrS0_binLeForm_right (show sB₁ + 1 ≠ sB₁ by omega), renameFreeStrSO_unused hFree1]
-    have hr2 : renameFreeStrSO sB₂ W₂ (.exStr (sB₂ + 1) (.len sB₂) (.and (.s0 (binLeForm (sB₂ + 1) sB₂ nB₂)) Q)) =
-        .exStr (sB₂ + 1) (.len W₂) (.and (.s0 (binLeForm (sB₂ + 1) W₂ nB₂)) Q) := by
-      dsimp only [renameFreeStrSO, renameStrTerm]; simp only [show sB₂ + 1 ≠ sB₂ by omega, ↓reduceIte]
-      rw [renameStrS0_binLeForm_right (show sB₂ + 1 ≠ sB₂ by omega), renameFreeStrSO_unused hFree2]
-    rw [hr1, hr2]
-    have hW1_span : sB₁ + 2 + pv1StrSpan t₁.toFunc < W₁ :=
-      Nat.lt_of_le_of_lt (Nat.le_max_right _ _) hW1
-    have hW2_m1 : max fl1 (max fl2 W₁) < W₂ := Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hW2
-    have hW2_m2 : max fl2 W₁ < W₂ := Nat.lt_of_le_of_lt (Nat.le_max_right _ _) hW2_m1
-    have hW2_fl2 : fl2 < W₂ := Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hW2_m2
-    have hW2_bnd2 : sB₂ + 2 + max (pv1StrSpan t₂.toFunc) (maxStrVarSO Q) < W₂ :=
-      Nat.lt_of_le_of_lt (Nat.le_max_right _ _) hW2_fl2
-    have hW1_ne : W₁ ≠ sB₁ + 1 := Nat.ne_of_gt (by omega)
-    have hW2_ne : W₂ ≠ sB₂ + 1 := Nat.ne_of_gt (by omega)
-    have hW2_span : sB₂ + 2 + pv1StrSpan t₂.toFunc ≤ W₂ := by omega
-    refine v1_cut1L (.s0 (binEqForm W₁ W₂ 0))
-      (.weaken (fun _ mg => (List.mem_cons.mp mg).elim (· ▸ List.Mem.tail _ (List.Mem.tail _ List.mem_cons_self))
-          fun m1 => (List.mem_cons.mp m1).elim (· ▸ List.mem_cons_self)
-            fun m2 => List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ m2)))))
-        (fun _ m => m) (hEq_t W₁ W₂ (Or.inr (Nat.le_of_lt hW1_span)) (Or.inr hW2_span))) ?_
-    refine v1_focusL (A := .exStr (sB₁ + 1) (.len W₁) (.and (.s0 (binLeForm (sB₁ + 1) W₁ nB₁)) P))
-      ?ex_in (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ List.mem_cons_self))))
-    refine v1_exStrL_any (max fl1 (max fl2 (max W₁ W₂))) fun X₁ hX1 _ => ?_
-    have hX1_fl1 : fl1 < X₁ := Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hX1
-    have hX1_m2 : max fl2 (max W₁ W₂) < X₁ := Nat.lt_of_le_of_lt (Nat.le_max_right _ _) hX1
-    have hX1_fl2 : fl2 < X₁ := Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hX1_m2
-    have hX1_bnd2 : sB₂ + 2 + max (pv1StrSpan t₂.toFunc) (maxStrVarSO Q) < X₁ :=
-      Nat.lt_of_le_of_lt (Nat.le_max_right _ _) hX1_fl2
-    have hX1_ne_sb2 : X₁ ≠ sB₂ + 1 := Nat.ne_of_gt (by omega)
-    rw [renameFreeStrSO_and, renameFreeStrSO_s0, renameStrS0_binLeForm_left hW1_ne]
-    refine v1_wSwapL (.andL ?_)
-    refine .cut (.exStr (sB₂ + 1) (.len W₂) (.and (.s0 (binEqForm X₁ (sB₂ + 1) 0)) (.s0 (binLeForm (sB₂ + 1) W₂ nB₁))))
-      (v1_binCopy_trunc X₁ W₁ W₂ (sB₂ + 1) nB₁ 0 hX1_ne_sb2 hW2_ne
-        List.mem_cons_self (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ List.mem_cons_self)))) ?_
-    refine v1_exStrL_any (max fl1 (max fl2 (max W₁ (max W₂ X₁)))) fun X₂ hX2 _ => ?_
-    have hX2_m2 : max fl2 (max W₁ (max W₂ X₁)) < X₂ := Nat.lt_of_le_of_lt (Nat.le_max_right _ _) hX2
-    have hX2_fl2 : fl2 < X₂ := Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hX2_m2
-    have hX2_bnd2 : sB₂ + 2 + max (pv1StrSpan t₂.toFunc) (maxStrVarSO Q) < X₂ :=
-      Nat.lt_of_le_of_lt (Nat.le_max_right _ _) hX2_fl2
-    rw [renameFreeStrSO_and, renameFreeStrSO_s0, renameFreeStrSO_s0,
-      renameStrS0_binEqForm_right hX1_ne_sb2,
-      renameStrS0_binLeForm_left hW2_ne]
-    refine v1_wSwapL (.andL ?_)
-    refine .exStrR X₂ (by dsimp only [hasBoundStrSO]; simp only [hBnd2 X₂ hX2_bnd2]; rfl)
-      (.ax (List.Mem.tail _ (List.Mem.tail _ List.mem_cons_self)) List.mem_cons_self) ?_
-    rw [renameFreeStrSO_and, renameFreeStrSO_s0, renameStrS0_binLeForm_left hW2_ne]
-    refine .andR ?_ ?_
-    · exact .weaken (fun _ mg => (List.mem_cons.mp mg).elim
-          (· ▸ List.Mem.tail _ List.mem_cons_self) fun m0 => False.elim (List.not_mem_nil m0)) (fun _ m => m)
-        (v1_s0_1 (Γ := [binLeForm X₂ W₂ nB₁]) (d := binLeForm X₂ W₂ nB₂) fun ρ σ h => by
-          have ha := h _ List.mem_cons_self; rwa [sat_binLeForm] at ha ⊢)
-    · exact .weaken (fun _ mg => (List.mem_cons.mp mg).elim
-          (· ▸ List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ List.mem_cons_self)))) fun m1 =>
-          (List.mem_cons.mp m1).elim (· ▸ List.mem_cons_self) fun m => by
-            simp only [List.mem_cons, m, or_true])
-        (fun _ m => m) (hPQ X₁ X₂ hX1_fl1 hX2_fl2)
+    have hX2_ne : X₂ ≠ sB₁ + 1 :=
+      Nat.ne_of_gt (Nat.lt_of_le_of_lt (Nat.le_trans (by omega) (Nat.le_add_right _ _)) hX2_bnd1)
+    rw [renameFreeStrSO_or, renameFreeStrSO_s0,
+      show renameStrS0 (sB₂ + 1) X₂ (.neg (binLeForm (sB₂ + 1) W₂ nB₂)) = .neg (binLeForm X₂ W₂ nB₂) by
+        dsimp only [renameStrS0]; rw [renameStrS0_binLeForm_left hW2_ne]]
+    exact v1_quantB_all_step (nB₁ := nB₁) (sB₁ := sB₁) P (renameFreeStrSO (sB₂ + 1) X₂ Q) _ Γ₀
+      hX2_ne hW1_ne (by mem_here) (by mem_here) (fun _ m => by mem_of m)
+      (fun X hX => hBnd1 X (Nat.lt_of_le_of_lt (Nat.le_max_right _ _) hX))
+      fun X₁ hX1 => hPQ X₁ X₂ hX1 hX2_fl2
+  · simp only [eq_self, ↓reduceIte]
+    have hfl1_ge : sB₂ + 1 ≤ max fl1 fl2 :=
+      Nat.le_trans (by omega : sB₂ + 1 ≤ sB₂ + 2)
+        (Nat.le_trans (Nat.le_add_right _ _) (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)))
+    exact v1_quantB_ex_step (nB₁ := nB₁) (sB₁ := sB₁) (sB₂ := sB₂) P Q _ Γ₀
+      hW1_ne hW2_ne hfl1_ge (by mem_here) (by mem_here) (fun _ m => by mem_of m)
+      (fun X hX => hBnd2 X (Nat.lt_of_le_of_lt (Nat.le_max_right _ _) (Nat.lt_of_le_of_lt (Nat.le_max_right _ _) hX)))
+      fun X₁ X₂ h1 h2 => hPQ X₁ X₂ (Nat.lt_of_le_of_lt (Nat.le_max_left _ _) h1)
+        (Nat.lt_of_le_of_lt (Nat.le_max_right _ _) h2)
 
 /-- Equivalence of bounded string quantifiers `rsuvQuantBAux` under term/body equivalence. -/
 theorem v1_quantB_equiv {ctx₁ ctx₂ : Nat} (useEx : Bool) (t₁ : PV1Term false ctx₁) (t₂ : PV1Term false ctx₂)
@@ -2511,17 +2531,10 @@ theorem v1_quantB_equiv {ctx₁ ctx₂ : Nat} (useEx : Bool) (t₁ : PV1Term fal
   · refine v1_quantB_imp useEx t₂ t₁ sMap₂ sMap₁ nB₂ sB₂ nB₁ sB₁ Q P Γ₀ floor₂ floor₁ hp2 hp1 hs2 hs1
       hz2 hz1 hFree2 hFree1 hBnd2 hBnd1
       (fun W₂ W₁ h2 h1 => v1_cut1L (.s0 (binEqForm W₁ W₂ 0))
-        (v1_wSwapL (hEq_t W₁ W₂ h1 h2))
-        (.weaken (fun _ mg => (List.mem_cons.mp mg).elim (· ▸ List.mem_cons_self) fun m0 =>
-            False.elim (List.not_mem_nil m0)) (fun _ m => m)
-          (v1_s0_1 (Γ := [binEqForm W₁ W₂ 0]) (d := binEqForm W₂ W₁ 0) fun ρ σ h => by
-            have ha := h _ List.mem_cons_self; simp only [sat_binEqForm, decide_eq_true_eq] at ha ⊢; exact ha.symm)))
+        (v1_wSwapL (hEq_t W₁ W₂ h1 h2)) (v1_s0_binEq_symm W₁ W₂ List.mem_cons_self))
       fun X₂ X₁ h2 h1 =>
       v1_cut1L (.s0 (binEqForm X₁ X₂ 0))
-        (.weaken (fun _ mg => (List.mem_cons.mp mg).elim (· ▸ List.Mem.tail _ List.mem_cons_self)
-            fun m0 => False.elim (List.not_mem_nil m0)) (fun _ m => m)
-          (v1_s0_1 (Γ := [binEqForm X₂ X₁ 0]) (d := binEqForm X₁ X₂ 0) fun ρ σ h => by
-            have ha := h _ List.mem_cons_self; simp only [sat_binEqForm, decide_eq_true_eq] at ha ⊢; exact ha.symm))
+        (v1_s0_binEq_symm X₂ X₁ (List.Mem.tail _ List.mem_cons_self))
         (.weaken (fun _ mg => (List.mem_cons.mp mg).elim (· ▸ List.Mem.tail _ List.mem_cons_self) fun m1 =>
             (List.mem_cons.mp m1).elim (· ▸ List.mem_cons_self) fun m =>
               List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ m))) (fun _ m => m) (hPQ X₁ X₂ h1 h2).2)
@@ -2540,7 +2553,9 @@ private theorem maxNumVarS0_isCounterTableForm (C Z nRec : Nat) :
     (isCounterTableForm C Z nRec).maxVar ≤ nRec + 2 := by
   dsimp only [isCounterTableForm, SigmaB0Form.maxVar]
   rw [maxVar_iff_eq, maxVar_xorForm_eq]
-  dsimp only [SigmaB0Form.maxVar, NumTerm.maxVar]; omega
+  dsimp only [SigmaB0Form.maxVar, NumTerm.maxVar]
+  simp only [Nat.max_le]
+  repeat' (first | refine ⟨?_, ?_⟩ | omega)
 
 /-- Maximum numeric variable index inside `bindNumToBinForm` is bounded by its binders and body. -/
 theorem maxNumVarSO_bindNumToBinForm (yVar Zt C Xnew nRec : Nat) (body : SOForm) :
@@ -2592,6 +2607,156 @@ theorem renameFreeStrSO_bindNumToBinForm_base {Zt W C Xnew yVar nRec : Nat} (P :
     simp only [hZC.symm, hZX.symm, ↓reduceIte]
   rw [hct, hrow, renameFreeStrSO_unused hP]
 
+private theorem renameFreeStrSO_quantSharp_body (useEx : Bool) (nB sB W : Nat) (B : SOForm)
+    (_hW : sB + 2 < W) (hFB : hasFreeStrSO sB B = false) :
+    renameFreeStrSO sB W (.bEx nB (.add (.len sB) .one)
+      (.and (.s0 (isBinBitLenForm sB (.var nB) (nB + 2)))
+        (if useEx then .bEx (nB + 1) (.add (.var nB) .one) (bindNumToBinForm (nB + 1) sB (sB + 1) (sB + 2) (nB + 2) B)
+         else .bAll (nB + 1) (.add (.var nB) .one) (bindNumToBinForm (nB + 1) sB (sB + 1) (sB + 2) (nB + 2) B)))) =
+    .bEx nB (.add (.len W) .one)
+      (.and (.s0 (isBinBitLenForm W (.var nB) (nB + 2)))
+        (if useEx then .bEx (nB + 1) (.add (.var nB) .one) (bindNumToBinForm (nB + 1) W (sB + 1) (sB + 2) (nB + 2) B)
+         else .bAll (nB + 1) (.add (.var nB) .one) (bindNumToBinForm (nB + 1) W (sB + 1) (sB + 2) (nB + 2) B))) := by
+  have hbl : renameStrS0 sB W (isBinBitLenForm sB (.var nB) (nB + 2)) =
+      isBinBitLenForm W (.var nB) (nB + 2) := by
+    dsimp only [isBinBitLenForm, maxBitLenPredForm, SigmaB0Form.imp, renameStrS0, renameStrTerm]
+    simp only [↓reduceIte]
+  have hbn := renameFreeStrSO_bindNumToBinForm_base (Zt := sB) (W := W) (C := sB + 1)
+    (Xnew := sB + 2) (yVar := nB + 1) (nRec := nB + 2) B (by omega) (by omega) hFB
+  cases useEx <;> simp only [↓reduceIte, Bool.false_eq_true] <;>
+    dsimp only [renameFreeStrSO, renameStrTerm] <;> simp only [↓reduceIte, hbl, hbn]
+
+private theorem v1_s0_bitLen_lt {W₁ W₂ k₁ nB₁ : Nat} (hk : k₁ ≠ nB₁ + 2) :
+    V1SOProof [.s0 (isBinBitLenForm W₁ (.var k₁) (nB₁ + 2)), .s0 (binEqForm W₁ W₂ 0)]
+      [.s0 (.lt (.var k₁) (.add (.len W₂) .one))] :=
+  v1_s0_1 (Γ := [isBinBitLenForm W₁ (.var k₁) (nB₁ + 2), binEqForm W₁ W₂ 0])
+    (d := .lt (.var k₁) (.add (.len W₂) .one)) fun ρ σ hall => by
+    have ha := hall _ List.mem_cons_self
+    have hb := hall _ (List.mem_cons_of_mem _ List.mem_cons_self)
+    rw [sat_isBinBitLenForm_var hk, decide_eq_true_eq] at ha
+    rw [sat_binEqForm, decide_eq_true_eq] at hb
+    dsimp only [satSigmaB0]; rw [decide_eq_true_eq]; dsimp only [NumTerm.eval, NumTerm.evalLen]; rw [ha, hb]
+    exact Nat.lt_succ_of_le (bitLen_binWordToNat_le (σ W₂))
+
+private theorem v1_s0_bitLen_transfer {W₁ W₂ k₁ nB₁ nB₂ : Nat} (hk : k₁ ≠ nB₁ + 2) :
+    V1SOProof [.s0 (isBinBitLenForm W₁ (.var k₁) (nB₁ + 2)), .s0 (binEqForm W₁ W₂ 0)]
+      [.s0 ((isBinBitLenForm W₂ (.var nB₂) (nB₂ + 2)).substNum nB₂ (.var k₁))] :=
+  v1_s0_1 (Γ := [isBinBitLenForm W₁ (.var k₁) (nB₁ + 2), binEqForm W₁ W₂ 0])
+    (d := (isBinBitLenForm W₂ (.var nB₂) (nB₂ + 2)).substNum nB₂ (.var k₁)) fun ρ σ hall => by
+    have ha := hall _ List.mem_cons_self
+    have hb := hall _ (List.mem_cons_of_mem _ List.mem_cons_self)
+    rw [sat_isBinBitLenForm_var hk, decide_eq_true_eq] at ha
+    rw [sat_binEqForm, decide_eq_true_eq] at hb
+    rw [satSigmaB0_substNum, sat_isBinBitLenForm_var (by omega : nB₂ ≠ nB₂ + 2),
+      decide_eq_true_eq, updateEnv_same]
+    dsimp only [NumTerm.eval, NumTerm.evalLen]; rw [ha, hb]
+
+private theorem v1_s0_bitLen_subst {W₁ k₁ nB₁ : Nat} (hk : k₁ ≠ nB₁ + 2) :
+    V1SOProof [.s0 ((isBinBitLenForm W₁ (.var nB₁) (nB₁ + 2)).substNum nB₁ (.var k₁))]
+      [.s0 (isBinBitLenForm W₁ (.var k₁) (nB₁ + 2))] :=
+  v1_s0_1 (Γ := [(isBinBitLenForm W₁ (.var nB₁) (nB₁ + 2)).substNum nB₁ (.var k₁)])
+    (d := isBinBitLenForm W₁ (.var k₁) (nB₁ + 2)) fun ρ σ hall => by
+    have ha := hall _ List.mem_cons_self
+    rw [satSigmaB0_substNum, sat_isBinBitLenForm_var (by omega : nB₁ ≠ nB₁ + 2),
+      decide_eq_true_eq, updateEnv_same] at ha
+    rw [sat_isBinBitLenForm_var hk, decide_eq_true_eq]; exact ha
+
+private theorem v1_s0_le_len_succ {j k₁ W₁ nB₁ : Nat} (hk : k₁ ≠ nB₁ + 2) :
+    V1SOProof [.s0 (.lt (.var j) (.add (.var k₁) .one)), .s0 (isBinBitLenForm W₁ (.var k₁) (nB₁ + 2))]
+      [.s0 (.le (.var j) (.add (.len W₁) .one))] :=
+  v1_s0_1 (Γ := [.lt (.var j) (.add (.var k₁) .one), isBinBitLenForm W₁ (.var k₁) (nB₁ + 2)])
+    (d := .le (.var j) (.add (.len W₁) .one)) fun ρ σ hall => by
+    have ha := hall _ List.mem_cons_self
+    have hb := hall _ (List.mem_cons_of_mem _ List.mem_cons_self)
+    dsimp only [satSigmaB0] at ha; rw [decide_eq_true_eq] at ha; dsimp only [NumTerm.eval, NumTerm.evalLen] at ha
+    rw [sat_isBinBitLenForm_var hk, decide_eq_true_eq] at hb
+    dsimp only [satSigmaB0]; rw [decide_eq_true_eq]; dsimp only [NumTerm.eval, NumTerm.evalLen]
+    exact Nat.le_trans (Nat.le_of_lt_succ (hb ▸ ha)) (Nat.le_trans (bitLen_binWordToNat_le (σ W₁)) (Nat.le_succ _))
+
+private theorem v1_s0_le_len_succ_eq {j k₁ W₁ W₂ nB₁ : Nat} (hk : k₁ ≠ nB₁ + 2) :
+    V1SOProof [.s0 (.lt (.var j) (.add (.var k₁) .one)), .s0 (isBinBitLenForm W₁ (.var k₁) (nB₁ + 2)),
+        .s0 (binEqForm W₁ W₂ 0)] [.s0 (.le (.var j) (.add (.len W₂) .one))] :=
+  v1_s0_1 (Γ := [.lt (.var j) (.add (.var k₁) .one), isBinBitLenForm W₁ (.var k₁) (nB₁ + 2),
+      binEqForm W₁ W₂ 0]) (d := .le (.var j) (.add (.len W₂) .one)) fun ρ σ hall => by
+    have ha := hall _ List.mem_cons_self
+    have hb := hall _ (List.mem_cons_of_mem _ List.mem_cons_self)
+    have hc := hall _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
+    dsimp only [satSigmaB0] at ha; rw [decide_eq_true_eq] at ha; dsimp only [NumTerm.eval, NumTerm.evalLen] at ha
+    rw [sat_isBinBitLenForm_var hk, decide_eq_true_eq] at hb
+    rw [sat_binEqForm, decide_eq_true_eq] at hc
+    dsimp only [satSigmaB0]; rw [decide_eq_true_eq]; dsimp only [NumTerm.eval, NumTerm.evalLen]
+    exact Nat.le_trans (Nat.le_of_lt_succ (hc ▸ hb ▸ ha)) (Nat.le_trans (bitLen_binWordToNat_le (σ W₂)) (Nat.le_succ _))
+
+private theorem v1_s0_eq_var_refl (j : Nat) : V1SOProof ([] : List SOForm) [.s0 (.eq (.var j) (.var j))] :=
+  v1_s0_1 (Γ := []) (d := .eq (.var j) (.var j)) fun _ _ _ => by simp only [satSigmaB0, decide_eq_true_eq]
+
+private theorem v1_quantSharp_step {j k₁ W₁ W₂ nB₁ sB₁ nB₂ sB₂ fl1 fl2 : Nat}
+    (P Q : SOForm) (Γ₀ Γ_j : List SOForm)
+    (hkn1 : k₁ ≠ nB₁ + 2)
+    (hk1_ge : max (nB₁ + 6) (max (nB₂ + 6) (max (maxNumVarSO P) (maxNumVarSO Q))) < k₁)
+    (h1_ge : max (nB₁ + 6) (max (maxNumVarSO P) k₁) < j)
+    (h2_ge : max (nB₂ + 6) (max (maxNumVarSO Q) k₁) < j)
+    (hW1_ge : sB₁ + 2 < W₁) (hW2_ge : sB₂ + 2 < W₂) (hFl1_ge : sB₁ + 2 ≤ fl1)
+    (hW1_lt : W₁ < W₂) (hW2_fl : fl2 < W₂)
+    (hFree1C : hasFreeStrSO (sB₁ + 1) P = false) (hFree2C : hasFreeStrSO (sB₂ + 1) Q = false)
+    (hNumFree1K : hasFreeNumSO nB₁ P = false) (hNumFree1J : hasFreeNumSO (nB₁ + 1) P = false)
+    (hNumFree2K : hasFreeNumSO nB₂ Q = false) (hNumFree2J : hasFreeNumSO (nB₂ + 1) Q = false)
+    (hlt_j : .s0 (.lt (.var j) (.add (.var k₁) .one)) ∈ Γ_j)
+    (hinst_j : substNumSO (nB₁ + 1) (.var j) (substNumSO nB₁ (.var k₁)
+      (bindNumToBinForm (nB₁ + 1) W₁ (sB₁ + 1) (sB₁ + 2) (nB₁ + 2) P)) ∈ Γ_j)
+    (hbl_j : .s0 (isBinBitLenForm W₁ (.var k₁) (nB₁ + 2)) ∈ Γ_j)
+    (heq_j : .s0 (binEqForm W₁ W₂ 0) ∈ Γ_j)
+    (hΓ₀_j : ∀ a, a ∈ Γ₀ → a ∈ Γ_j)
+    (hPQ : ∀ X₁ X₂ : Nat, fl1 < X₁ → fl2 < X₂ →
+      V1SOProof (renameFreeStrSO (sB₁ + 2) X₁ P :: .s0 (binEqForm X₁ X₂ 0) :: Γ₀) [renameFreeStrSO (sB₂ + 2) X₂ Q]) :
+    V1SOProof Γ_j
+      [substNumSO (nB₂ + 1) (.var j) (substNumSO nB₂ (.var k₁)
+        (bindNumToBinForm (nB₂ + 1) W₂ (sB₂ + 1) (sB₂ + 2) (nB₂ + 2) Q))] := by
+  have hd1 := v1_subst2_bindNumToBinForm_drop (z := nB₁) (y := nB₁ + 1) (Zt := W₁)
+    (C := sB₁ + 1) (Xnew := sB₁ + 2) (nRec := nB₁ + 2) (k := k₁) (j := j) (body := P)
+    (by omega) hNumFree1K (Nat.lt_of_le_of_lt (maxNumVarSO_bindNumToBinForm _ _ _ _ _ _) (by omega))
+  have hd2 := v1_subst2_bindNumToBinForm_drop (z := nB₂) (y := nB₂ + 1) (Zt := W₂)
+    (C := sB₂ + 1) (Xnew := sB₂ + 2) (nRec := nB₂ + 2) (k := k₁) (j := j) (body := Q)
+    (by omega) hNumFree2K (Nat.lt_of_le_of_lt (maxNumVarSO_bindNumToBinForm _ _ _ _ _ _) (by omega))
+  have hs1 := v1_substNumSO_bindNumToBinForm (yVar := nB₁ + 1) (Z := W₁) (C := sB₁ + 1)
+    (Xnew := sB₁ + 2) (nRec := nB₁ + 2) (vJ := j) (body := P)
+    (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) hNumFree1J
+    (noCaptureSubstSO_var_of_gt (by omega))
+  have hs2' := v1_substNumSO_bindNumToBinForm (yVar := nB₂ + 1) (Z := W₂) (C := sB₂ + 1)
+    (Xnew := sB₂ + 2) (nRec := nB₂ + 2) (vJ := j) (body := Q)
+    (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) hNumFree2J
+    (noCaptureSubstSO_var_of_gt (by omega))
+  refine v1_cut1L (bindNumToBinForm j W₁ (sB₁ + 1) (sB₁ + 2) (nB₁ + 2) P)
+    (v1_weakenL1 hinst_j (V1Iff.trans hd1 hs1).1) ?_
+  refine v1_cut1R (A := bindNumToBinForm j W₂ (sB₂ + 1) (sB₂ + 2) (nB₂ + 2) Q) ?_
+    (v1_weakenL1 List.mem_cons_self (V1Iff.trans hd2 hs2').2)
+  refine v1_bindNumToBin_elim j W₁ (sB₁ + 1) (sB₁ + 2) (nB₁ + 2) P
+    (max fl1 (max fl2 (max W₁ W₂))) (by omega) (by omega) (by omega) fun Cw₁ X₁ hCw1 hX1 => ?_
+  have hCw1_fl1 : fl1 < Cw₁ := Nat.lt_of_le_of_lt (Nat.le_max_left _ _) (Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hCw1)
+  have hX1_fl1 : fl1 < X₁ := Nat.lt_trans hCw1_fl1 hX1
+  have hCw1_fl2 : fl2 < Cw₁ := Nat.lt_of_le_of_lt (Nat.le_max_left _ _) (Nat.lt_of_le_of_lt (Nat.le_max_right _ _)
+    (Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hCw1))
+  have hX1_fl2 : fl2 < X₁ := Nat.lt_trans hCw1_fl2 hX1
+  rw [renameFreeStrSO_unused hFree1C]
+  refine v1_bindNumToBin_exists j W₂ (sB₂ + 1) (sB₂ + 2) (nB₂ + 2) Q
+    (by omega) (by omega) (by omega) (by omega) fun Cw₂ X₂ hCw2 hX2 _ _ => ?_
+  have hX2_fl2 : fl2 < X₂ := Nat.lt_trans hW2_fl (Nat.lt_trans hCw2 hX2)
+  rw [renameFreeStrSO_unused hFree2C]
+  refine v1_cut1L (.s0 (.le (.var j) (.add (.len W₁) .one)))
+    (v1_weakenL2 (by mem_of hlt_j) (by mem_of hbl_j) (v1_s0_le_len_succ hkn1)) ?_
+  refine v1_cut1L (.s0 (.le (.var j) (.add (.len W₂) .one)))
+    (v1_weakenL3 (by mem_of hlt_j) (by mem_of hbl_j) (by mem_of heq_j) (v1_s0_le_len_succ_eq hkn1)) ?_
+  refine v1_cut1L (.s0 (.eq (.var j) (.var j))) (v1_weakenL0 (v1_s0_eq_var_refl j)) ?_
+  refine v1_cut1L (.s0 (binEqForm X₁ X₂ 0))
+    (v1_bindNumToBin_unique2 (Δ := []) W₁ W₂ Cw₁ X₁ Cw₂ X₂ j j (nB₁ + 2) (nB₂ + 2) 0
+      (by omega) (by omega) (by omega) (by omega)
+      (by mem_here) (by mem_here) (by mem_here) (by mem_here)
+      (by mem_here) (by mem_here) (by mem_here) (by mem_here)
+      List.mem_cons_self (by mem_here) (List.Mem.tail _ List.mem_cons_self)) ?_
+  exact (hPQ X₁ X₂ hX1_fl1 hX2_fl2).weaken (fun _ mg => (List.mem_cons.mp mg).elim
+      (· ▸ by mem_here) fun m1 => (List.mem_cons.mp m1).elim (· ▸ List.mem_cons_self) fun m => by
+        have hm := hΓ₀_j _ m; mem_of hm) (fun _ m => m)
+
 private theorem v1_quantSharp_imp {ctx₁ ctx₂ : Nat} (useEx : Bool) (t₁ : PV1Term false ctx₁) (t₂ : PV1Term false ctx₂)
     (sMap₁ : Fin ctx₁ → Nat) (sMap₂ : Fin ctx₂ → Nat) (nB₁ sB₁ nB₂ sB₂ : Nat) (P Q : SOForm) (Γ₀ : List SOForm)
     (floor₁ floor₂ : Nat := 0)
@@ -2620,7 +2785,7 @@ private theorem v1_quantSharp_imp {ctx₁ ctx₂ : Nat} (useEx : Bool) (t₁ : P
   refine v1_bindPV1Term_elim_any t₁ sMap₁ sB₁ (nB₁ + 2) (sB₁ + 3) (sB₁ + 3 + pv1StrSpan t₁.toFunc) _
     (by omega) hz1 fun W₁ hW1 _ => ?_
   refine v1_bindPV1Term_exists_any t₂ sMap₂ sB₂ (nB₂ + 2) (sB₂ + 3) _ (max fl1 (max fl2 W₁))
-    (by omega) hs2 (by omega) hz2 fun W₂ hW2 => ?_
+    (Nat.zero_lt_succ _) hs2 (by omega) hz2 fun W₂ hW2 => ?_
   have hW1_span : sB₁ + 3 + pv1StrSpan t₁.toFunc < W₁ := Nat.lt_of_le_of_lt (Nat.le_max_right _ _) hW1
   have hW2_m1 : max fl1 (max fl2 W₁) < W₂ := Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hW2
   have hW2_m2 : max fl2 W₁ < W₂ := Nat.lt_of_le_of_lt (Nat.le_max_right _ _) hW2_m1
@@ -2628,35 +2793,14 @@ private theorem v1_quantSharp_imp {ctx₁ ctx₂ : Nat} (useEx : Bool) (t₁ : P
   have hW2_bnd2 : sB₂ + 3 + max (pv1StrSpan t₂.toFunc) (maxStrVarSO Q) < W₂ :=
     Nat.lt_of_le_of_lt (Nat.le_max_right _ _) hW2_fl2
   have hW2_span : sB₂ + 3 + pv1StrSpan t₂.toFunc ≤ W₂ := by omega
-  have hr_sub : ∀ (useEx : Bool) (nB sB W : Nat) (B : SOForm),
-      sB + 2 < W → hasFreeStrSO sB B = false →
-      renameFreeStrSO sB W (.bEx nB (.add (.len sB) .one)
-        (.and (.s0 (isBinBitLenForm sB (.var nB) (nB + 2)))
-          (if useEx then .bEx (nB + 1) (.add (.var nB) .one) (bindNumToBinForm (nB + 1) sB (sB + 1) (sB + 2) (nB + 2) B)
-           else .bAll (nB + 1) (.add (.var nB) .one) (bindNumToBinForm (nB + 1) sB (sB + 1) (sB + 2) (nB + 2) B)))) =
-      .bEx nB (.add (.len W) .one)
-        (.and (.s0 (isBinBitLenForm W (.var nB) (nB + 2)))
-          (if useEx then .bEx (nB + 1) (.add (.var nB) .one) (bindNumToBinForm (nB + 1) W (sB + 1) (sB + 2) (nB + 2) B)
-           else .bAll (nB + 1) (.add (.var nB) .one) (bindNumToBinForm (nB + 1) W (sB + 1) (sB + 2) (nB + 2) B))) := by
-    intro ue nB sB W B hW hFB
-    have hbl : renameStrS0 sB W (isBinBitLenForm sB (.var nB) (nB + 2)) =
-        isBinBitLenForm W (.var nB) (nB + 2) := by
-      dsimp only [isBinBitLenForm, maxBitLenPredForm, SigmaB0Form.imp, renameStrS0, renameStrTerm]
-      simp only [↓reduceIte]
-    have hbn := renameFreeStrSO_bindNumToBinForm_base (Zt := sB) (W := W) (C := sB + 1)
-      (Xnew := sB + 2) (yVar := nB + 1) (nRec := nB + 2) B
-      (by omega : sB ≠ sB + 1) (by omega : sB ≠ sB + 2) hFB
-    cases ue <;> simp only [↓reduceIte, Bool.false_eq_true] <;>
-      dsimp only [renameFreeStrSO, renameStrTerm] <;>
-      simp only [↓reduceIte, hbl, hbn]
-  rw [hr_sub useEx nB₁ sB₁ W₁ P (by omega) hFree1Z, hr_sub useEx nB₂ sB₂ W₂ Q (by omega) hFree2Z]
+  rw [renameFreeStrSO_quantSharp_body useEx nB₁ sB₁ W₁ P (by omega) hFree1Z,
+    renameFreeStrSO_quantSharp_body useEx nB₂ sB₂ W₂ Q (by omega) hFree2Z]
   refine v1_cut1L (.s0 (binEqForm W₁ W₂ 0))
-    (.weaken (fun _ mg => (List.mem_cons.mp mg).elim (· ▸ List.Mem.tail _ (List.Mem.tail _ List.mem_cons_self))
-        fun m1 => (List.mem_cons.mp m1).elim (· ▸ List.mem_cons_self)
-          fun m2 => List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ m2)))))
-      (fun _ m => m) (hEq_t W₁ W₂ (Or.inr (Nat.le_of_lt hW1_span)) (Or.inr hW2_span))) ?_
-  refine v1_focusL (A := .bEx nB₁ (.add (.len W₁) .one) _) ?_
-    (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ List.mem_cons_self))))
+    ((hEq_t W₁ W₂ (Or.inr (Nat.le_of_lt hW1_span)) (Or.inr hW2_span)).weaken
+      (fun _ mg => (List.mem_cons.mp mg).elim (· ▸ by mem_here)
+        fun m1 => (List.mem_cons.mp m1).elim (· ▸ List.mem_cons_self) fun m2 => by mem_of m2)
+      (fun _ m => m)) ?_
+  refine v1_focusL (A := .bEx nB₁ (.add (.len W₁) .one) _) ?_ (by mem_here)
   refine v1_bExL_any flN fun k₁ hk₁ _ => ?_
   refine v1_wSwapL (.andL ?_)
   have hk1_nb1 : nB₁ + 4 < k₁ := by omega
@@ -2668,178 +2812,45 @@ private theorem v1_quantSharp_imp {ctx₁ ctx₂ : Nat} (useEx : Bool) (t₁ : P
           (bindNumToBinForm (nB₂ + 1) W₂ (sB₂ + 1) (sB₂ + 2) (nB₂ + 2) Q)) < k₁ := by
     have hm2 := maxNumVarSO_bindNumToBinForm (nB₂ + 1) W₂ (sB₂ + 1) (sB₂ + 2) (nB₂ + 2) Q
     cases useEx <;> simp only [↓reduceIte, Bool.false_eq_true, maxNumVarSO, NumTerm.maxVar] <;> omega
-  have hcap2 : noCaptureSubstSO nB₂ (.var k₁) _ = true :=
-    noCaptureSubstSO_var_of_gt hmax_inner2
-  have hlt_k1_W2 : V1SOProof
-      [.s0 (isBinBitLenForm W₁ (.var k₁) (nB₁ + 2)), .s0 (binEqForm W₁ W₂ 0)]
-      [.s0 (.lt (.var k₁) (.add (.len W₂) .one))] :=
-    v1_s0_1 (Γ := [isBinBitLenForm W₁ (.var k₁) (nB₁ + 2), binEqForm W₁ W₂ 0])
-      (d := .lt (.var k₁) (.add (.len W₂) .one)) fun ρ σ hall => by
-      have ha := hall _ List.mem_cons_self
-      have hb := hall _ (List.mem_cons_of_mem _ List.mem_cons_self)
-      rw [sat_isBinBitLenForm_var (by omega : k₁ ≠ nB₁ + 2), decide_eq_true_eq] at ha
-      rw [sat_binEqForm, decide_eq_true_eq] at hb
-      dsimp only [satSigmaB0]; rw [decide_eq_true_eq]
-      dsimp only [NumTerm.eval, NumTerm.evalLen]; rw [ha, hb]
-      exact Nat.lt_succ_of_le (bitLen_binWordToNat_le (σ W₂))
-  have hbl2 : V1SOProof
-      [.s0 (isBinBitLenForm W₁ (.var k₁) (nB₁ + 2)), .s0 (binEqForm W₁ W₂ 0)]
-      [.s0 ((isBinBitLenForm W₂ (.var nB₂) (nB₂ + 2)).substNum nB₂ (.var k₁))] :=
-    v1_s0_1 (Γ := [isBinBitLenForm W₁ (.var k₁) (nB₁ + 2), binEqForm W₁ W₂ 0])
-      (d := (isBinBitLenForm W₂ (.var nB₂) (nB₂ + 2)).substNum nB₂ (.var k₁)) fun ρ σ hall => by
-      have ha := hall _ List.mem_cons_self
-      have hb := hall _ (List.mem_cons_of_mem _ List.mem_cons_self)
-      rw [sat_isBinBitLenForm_var (by omega : k₁ ≠ nB₁ + 2), decide_eq_true_eq] at ha
-      rw [sat_binEqForm, decide_eq_true_eq] at hb
-      rw [satSigmaB0_substNum, sat_isBinBitLenForm_var (by omega : nB₂ ≠ nB₂ + 2),
-        decide_eq_true_eq, updateEnv_same]
-      dsimp only [NumTerm.eval, NumTerm.evalLen]; rw [ha, hb]
   refine v1_cut1L (.s0 (isBinBitLenForm W₁ (.var k₁) (nB₁ + 2)))
-    (.weaken (fun _ mg => (List.mem_cons.mp mg).elim (· ▸ List.mem_cons_self) fun m0 =>
-        False.elim (List.not_mem_nil m0)) (fun _ m => m)
-      (v1_s0_1 (Γ := [(isBinBitLenForm W₁ (.var nB₁) (nB₁ + 2)).substNum nB₁ (.var k₁)])
-        (d := isBinBitLenForm W₁ (.var k₁) (nB₁ + 2)) fun ρ σ hall => by
-        have ha := hall _ List.mem_cons_self
-        rw [satSigmaB0_substNum, sat_isBinBitLenForm_var (by omega : nB₁ ≠ nB₁ + 2),
-          decide_eq_true_eq, updateEnv_same] at ha
-        rw [sat_isBinBitLenForm_var (by omega : k₁ ≠ nB₁ + 2), decide_eq_true_eq]; exact ha)) ?_
+    (v1_weakenL1 List.mem_cons_self (v1_s0_bitLen_subst (by omega : k₁ ≠ nB₁ + 2))) ?_
   refine .bExR (.var k₁)
-    (by dsimp only [noCaptureSubstSO]; rw [Bool.true_and]; exact hcap2)
-    (.weaken (fun _ mg => (List.mem_cons.mp mg).elim (· ▸ List.mem_cons_self) fun m1 =>
-        (List.mem_cons.mp m1).elim (· ▸ List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _
-          (List.Mem.tail _ List.mem_cons_self))))
-          fun m0 => False.elim (List.not_mem_nil m0)) (fun _ m => m) hlt_k1_W2)
-    (.andR (.weaken (fun _ mg => (List.mem_cons.mp mg).elim (· ▸ List.mem_cons_self) fun m1 =>
-        (List.mem_cons.mp m1).elim (· ▸ List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _
-          (List.Mem.tail _ List.mem_cons_self))))
-          fun m0 => False.elim (List.not_mem_nil m0)) (fun _ m => m) hbl2) ?_)
-  refine v1_focusL (A := substNumSO nB₁ (.var k₁) _) ?_
-    (List.Mem.tail _ (List.Mem.tail _ List.mem_cons_self))
-  have hCore : ∀ (j : Nat) (Γ_j : List SOForm),
-      max flN k₁ < j →
-      .s0 (.lt (.var j) (.add (.var k₁) .one)) ∈ Γ_j →
-      substNumSO (nB₁ + 1) (.var j) (substNumSO nB₁ (.var k₁)
-        (bindNumToBinForm (nB₁ + 1) W₁ (sB₁ + 1) (sB₁ + 2) (nB₁ + 2) P)) ∈ Γ_j →
-      .s0 (isBinBitLenForm W₁ (.var k₁) (nB₁ + 2)) ∈ Γ_j →
-      .s0 (binEqForm W₁ W₂ 0) ∈ Γ_j →
-      (∀ a, a ∈ Γ₀ → a ∈ Γ_j) →
-      V1SOProof Γ_j
-        [substNumSO (nB₂ + 1) (.var j) (substNumSO nB₂ (.var k₁)
-          (bindNumToBinForm (nB₂ + 1) W₂ (sB₂ + 1) (sB₂ + 2) (nB₂ + 2) Q))] := by
-    intro j Γ_j hj hlt_j hinst_j hbl_j heq_j hΓ₀_j
-    have hj_k1 : k₁ < j := Nat.lt_of_le_of_lt (Nat.le_max_right _ _) hj
-    have hj_flN : flN < j := Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hj
-    have hd1 := v1_subst2_bindNumToBinForm_drop (z := nB₁) (y := nB₁ + 1) (Zt := W₁)
-      (C := sB₁ + 1) (Xnew := sB₁ + 2) (nRec := nB₁ + 2) (k := k₁) (j := j) (body := P)
-      (by omega) hNumFree1K
-      (Nat.lt_of_le_of_lt (maxNumVarSO_bindNumToBinForm _ _ _ _ _ _) (by omega))
-    have hd2 := v1_subst2_bindNumToBinForm_drop (z := nB₂) (y := nB₂ + 1) (Zt := W₂)
-      (C := sB₂ + 1) (Xnew := sB₂ + 2) (nRec := nB₂ + 2) (k := k₁) (j := j) (body := Q)
-      (by omega) hNumFree2K
-      (Nat.lt_of_le_of_lt (maxNumVarSO_bindNumToBinForm _ _ _ _ _ _) (by omega))
-    have hs1 := v1_substNumSO_bindNumToBinForm (yVar := nB₁ + 1) (Z := W₁) (C := sB₁ + 1)
-      (Xnew := sB₁ + 2) (nRec := nB₁ + 2) (vJ := j) (body := P)
-      (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) hNumFree1J
-      (noCaptureSubstSO_var_of_gt (by omega))
-    have hs2' := v1_substNumSO_bindNumToBinForm (yVar := nB₂ + 1) (Z := W₂) (C := sB₂ + 1)
-      (Xnew := sB₂ + 2) (nRec := nB₂ + 2) (vJ := j) (body := Q)
-      (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) hNumFree2J
-      (noCaptureSubstSO_var_of_gt (by omega))
-    have he1 := V1Iff.trans hd1 hs1
-    have he2 := V1Iff.trans hd2 hs2'
-    refine v1_cut1L (bindNumToBinForm j W₁ (sB₁ + 1) (sB₁ + 2) (nB₁ + 2) P)
-      (.weaken (fun _ mg => (List.mem_cons.mp mg).elim (· ▸ hinst_j) fun m0 =>
-          False.elim (List.not_mem_nil m0)) (fun _ m => m) he1.1) ?_
-    refine v1_cut1R (A := bindNumToBinForm j W₂ (sB₂ + 1) (sB₂ + 2) (nB₂ + 2) Q) ?_
-      (.weaken (fun _ mg => (List.mem_cons.mp mg).elim (· ▸ List.mem_cons_self) fun m0 =>
-          False.elim (List.not_mem_nil m0)) (fun _ m => m) he2.2)
-    refine v1_bindNumToBin_elim j W₁ (sB₁ + 1) (sB₁ + 2) (nB₁ + 2) P
-      (max fl1 (max fl2 (max W₁ W₂))) (by omega) (by omega) (by omega) fun Cw₁ X₁ hCw1 hX1 => ?_
-    have hCw1_fl1 : fl1 < Cw₁ :=
-      Nat.lt_of_le_of_lt (Nat.le_max_left _ _) (Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hCw1)
-    have hX1_fl1 : fl1 < X₁ := Nat.lt_trans hCw1_fl1 hX1
-    have hCw1_fl2 : fl2 < Cw₁ :=
-      Nat.lt_of_le_of_lt (Nat.le_max_left _ _) (Nat.lt_of_le_of_lt (Nat.le_max_right _ _)
-        (Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hCw1))
-    have hX1_fl2 : fl2 < X₁ := Nat.lt_trans hCw1_fl2 hX1
-    rw [renameFreeStrSO_unused hFree1C]
-    refine v1_bindNumToBin_exists j W₂ (sB₂ + 1) (sB₂ + 2) (nB₂ + 2) Q
-      (by omega) (by omega) (by omega) (by omega)
-      fun Cw₂ X₂ hCw2 hX2 _ _ => ?_
-    have hX2_fl2 : fl2 < X₂ := Nat.lt_trans hW2_fl2 (Nat.lt_trans hCw2 hX2)
-    have hX2_bnd2 : sB₂ + 3 + max (pv1StrSpan t₂.toFunc) (maxStrVarSO Q) < X₂ :=
-      Nat.lt_of_le_of_lt (Nat.le_max_right _ _) hX2_fl2
-    rw [renameFreeStrSO_unused hFree2C]
-    have hLe1 : V1SOProof
-        [.s0 (.lt (.var j) (.add (.var k₁) .one)), .s0 (isBinBitLenForm W₁ (.var k₁) (nB₁ + 2))]
-        [.s0 (.le (.var j) (.add (.len W₁) .one))] :=
-      v1_s0_1 (Γ := [.lt (.var j) (.add (.var k₁) .one), isBinBitLenForm W₁ (.var k₁) (nB₁ + 2)])
-        (d := .le (.var j) (.add (.len W₁) .one)) fun ρ σ hall => by
-        have ha := hall _ List.mem_cons_self
-        have hb := hall _ (List.mem_cons_of_mem _ List.mem_cons_self)
-        dsimp only [satSigmaB0] at ha; rw [decide_eq_true_eq] at ha
-        dsimp only [NumTerm.eval, NumTerm.evalLen] at ha
-        rw [sat_isBinBitLenForm_var (by omega : k₁ ≠ nB₁ + 2), decide_eq_true_eq] at hb
-        dsimp only [satSigmaB0]; rw [decide_eq_true_eq]
-        dsimp only [NumTerm.eval, NumTerm.evalLen]
-        have hbl := bitLen_binWordToNat_le (σ W₁)
-        exact Nat.le_trans (Nat.le_of_lt_succ (hb ▸ ha)) (Nat.le_trans hbl (Nat.le_succ _))
-    have hLe2 : V1SOProof
-        [.s0 (.lt (.var j) (.add (.var k₁) .one)), .s0 (isBinBitLenForm W₁ (.var k₁) (nB₁ + 2)),
-          .s0 (binEqForm W₁ W₂ 0)]
-        [.s0 (.le (.var j) (.add (.len W₂) .one))] :=
-      v1_s0_1 (Γ := [.lt (.var j) (.add (.var k₁) .one), isBinBitLenForm W₁ (.var k₁) (nB₁ + 2),
-          binEqForm W₁ W₂ 0]) (d := .le (.var j) (.add (.len W₂) .one)) fun ρ σ hall => by
-        have ha := hall _ List.mem_cons_self
-        have hb := hall _ (List.mem_cons_of_mem _ List.mem_cons_self)
-        have hc := hall _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
-        dsimp only [satSigmaB0] at ha; rw [decide_eq_true_eq] at ha
-        dsimp only [NumTerm.eval, NumTerm.evalLen] at ha
-        rw [sat_isBinBitLenForm_var (by omega : k₁ ≠ nB₁ + 2), decide_eq_true_eq] at hb
-        rw [sat_binEqForm, decide_eq_true_eq] at hc
-        dsimp only [satSigmaB0]; rw [decide_eq_true_eq]
-        dsimp only [NumTerm.eval, NumTerm.evalLen]
-        have hbl := bitLen_binWordToNat_le (σ W₂)
-        exact Nat.le_trans (Nat.le_of_lt_succ (hc ▸ hb ▸ ha)) (Nat.le_trans hbl (Nat.le_succ _))
-    refine v1_cut1L (.s0 (.le (.var j) (.add (.len W₁) .one)))
-      (.weaken (fun _ mg => (List.mem_cons.mp mg).elim
-          (fun e => e ▸ by simp only [List.mem_cons, hlt_j, or_true]) fun m1 =>
-          (List.mem_cons.mp m1).elim (fun e => e ▸ by simp only [List.mem_cons, hbl_j, or_true])
-            fun m0 => False.elim (List.not_mem_nil m0)) (fun _ m => m) hLe1) ?_
-    refine v1_cut1L (.s0 (.le (.var j) (.add (.len W₂) .one)))
-      (.weaken (fun _ mg => (List.mem_cons.mp mg).elim
-          (fun e => e ▸ by simp only [List.mem_cons, hlt_j, or_true]) fun m1 =>
-          (List.mem_cons.mp m1).elim (fun e => e ▸ by simp only [List.mem_cons, hbl_j, or_true]) fun m2 =>
-            (List.mem_cons.mp m2).elim (fun e => e ▸ by simp only [List.mem_cons, heq_j, or_true])
-              fun m0 => False.elim (List.not_mem_nil m0)) (fun _ m => m) hLe2) ?_
-    refine v1_cut1L (.s0 (.eq (.var j) (.var j)))
-      (.weaken (fun _ m => False.elim (List.not_mem_nil m)) (fun _ m => m)
-        (v1_s0_1 (Γ := []) (d := .eq (.var j) (.var j)) fun _ _ _ => by simp only [satSigmaB0, decide_eq_true_eq])) ?_
-    refine v1_cut1L (.s0 (binEqForm X₁ X₂ 0))
-      (v1_bindNumToBin_unique2 (Δ := [])
-        W₁ W₂ Cw₁ X₁ Cw₂ X₂ j j (nB₁ + 2) (nB₂ + 2) 0
-        (by omega) (by omega) (by omega) (by omega)
-        (by simp only [List.mem_cons, or_true, true_or])
-        (by simp only [List.mem_cons, or_true, true_or])
-        (by simp only [List.mem_cons, or_true, true_or])
-        (by simp only [List.mem_cons, or_true, true_or])
-        (by simp only [List.mem_cons, or_true, true_or])
-        (by simp only [List.mem_cons, or_true, true_or])
-        (by simp only [List.mem_cons, or_true, true_or])
-        (by simp only [List.mem_cons, or_true, true_or])
-        List.mem_cons_self
-        (List.Mem.tail _ (List.Mem.tail _ List.mem_cons_self))
-        (List.Mem.tail _ List.mem_cons_self)) ?_
-    exact .weaken (fun _ mg => (List.mem_cons.mp mg).elim
-        (· ▸ by simp only [List.mem_cons, or_true, true_or]) fun m1 =>
-        (List.mem_cons.mp m1).elim (· ▸ List.mem_cons_self) fun m => by
-          simp only [List.mem_cons, hΓ₀_j _ m, or_true])
-      (fun _ m => m) (hPQ X₁ X₂ hX1_fl1 hX2_fl2)
+    (by dsimp only [noCaptureSubstSO]; rw [Bool.true_and]; exact noCaptureSubstSO_var_of_gt hmax_inner2)
+    (v1_weakenL2 List.mem_cons_self (by mem_here) (v1_s0_bitLen_lt (by omega : k₁ ≠ nB₁ + 2)))
+    (.andR (v1_weakenL2 List.mem_cons_self (by mem_here) (v1_s0_bitLen_transfer (by omega : k₁ ≠ nB₁ + 2))) ?_)
+  refine v1_focusL (A := substNumSO nB₁ (.var k₁) _) ?_ (List.Mem.tail _ (List.Mem.tail _ List.mem_cons_self))
   let flJ := max flN (max k₁
     (max (maxNumVarSO (substNumSO nB₁ (.var k₁)
         (bindNumToBinForm (nB₁ + 1) W₁ (sB₁ + 1) (sB₁ + 2) (nB₁ + 2) P)))
       (maxNumVarSO (substNumSO nB₂ (.var k₁)
         (bindNumToBinForm (nB₂ + 1) W₂ (sB₂ + 1) (sB₂ + 2) (nB₂ + 2) Q)))))
+  have hk1_n1 : nB₁ + 6 < k₁ := Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hk₁
+  have hk1_r1 := Nat.lt_of_le_of_lt (Nat.le_max_right _ _) hk₁
+  have hk1_n2 : nB₂ + 6 < k₁ := Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hk1_r1
+  have hk1_r2 := Nat.lt_of_le_of_lt (Nat.le_max_right _ _) hk1_r1
+  have hk1_p : maxNumVarSO P < k₁ := Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hk1_r2
+  have hk1_r3 := Nat.lt_of_le_of_lt (Nat.le_max_right _ _) hk1_r2
+  have hk1_q : maxNumVarSO Q < k₁ := Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hk1_r3
+  have hk1_ge : max (nB₁ + 6) (max (nB₂ + 6) (max (maxNumVarSO P) (maxNumVarSO Q))) < k₁ :=
+    Nat.max_lt.mpr ⟨hk1_n1, Nat.max_lt.mpr ⟨hk1_n2, Nat.max_lt.mpr ⟨hk1_p, hk1_q⟩⟩⟩
+  have hFl1_ge : sB₁ + 2 ≤ fl1 :=
+    Nat.le_trans (Nat.le_trans (by omega : sB₁ + 2 ≤ sB₁ + 3) (Nat.le_add_right _ _)) (Nat.le_max_right _ _)
+  have hW1_lt : W₁ < W₂ := Nat.lt_of_le_of_lt (Nat.le_max_right _ _) hW2_m2
+  have hStep : ∀ j Γ_j, max flN k₁ < j →
+      .s0 (.lt (.var j) (.add (.var k₁) .one)) ∈ Γ_j →
+      substNumSO (nB₁ + 1) (.var j) (substNumSO nB₁ (.var k₁)
+        (bindNumToBinForm (nB₁ + 1) W₁ (sB₁ + 1) (sB₁ + 2) (nB₁ + 2) P)) ∈ Γ_j →
+      .s0 (isBinBitLenForm W₁ (.var k₁) (nB₁ + 2)) ∈ Γ_j →
+      .s0 (binEqForm W₁ W₂ 0) ∈ Γ_j → (∀ a, a ∈ Γ₀ → a ∈ Γ_j) →
+      V1SOProof Γ_j [substNumSO (nB₂ + 1) (.var j) (substNumSO nB₂ (.var k₁)
+        (bindNumToBinForm (nB₂ + 1) W₂ (sB₂ + 1) (sB₂ + 2) (nB₂ + 2) Q))] :=
+    fun j Γ_j hj hlt_j hinst_j hbl_j heq_j hΓ₀_j =>
+    have hj_k1 : k₁ < j := Nat.lt_of_le_of_lt (Nat.le_max_right _ _) hj
+    v1_quantSharp_step P Q Γ₀ Γ_j (Nat.ne_of_gt (Nat.lt_trans (by omega : nB₁ + 2 < nB₁ + 6) hk1_n1)) hk1_ge
+      (Nat.max_lt.mpr ⟨Nat.lt_trans hk1_n1 hj_k1, Nat.max_lt.mpr ⟨Nat.lt_trans hk1_p hj_k1, hj_k1⟩⟩)
+      (Nat.max_lt.mpr ⟨Nat.lt_trans hk1_n2 hj_k1, Nat.max_lt.mpr ⟨Nat.lt_trans hk1_q hj_k1, hj_k1⟩⟩)
+      (by omega) (by omega) hFl1_ge hW1_lt hW2_fl2
+      hFree1C hFree2C hNumFree1K hNumFree1J hNumFree2K hNumFree2J hlt_j hinst_j hbl_j heq_j hΓ₀_j hPQ
   cases useEx
   · simp only [↓reduceIte, Bool.false_eq_true, substNumSO, NumTerm.substNum,
       show nB₁ + 1 ≠ nB₁ by omega, show nB₂ + 1 ≠ nB₂ by omega]
@@ -2852,14 +2863,9 @@ private theorem v1_quantSharp_imp {ctx₁ ctx₂ : Nat} (useEx : Bool) (t₁ : P
         (Nat.lt_of_le_of_lt (Nat.le_max_right _ _) (Nat.lt_of_le_of_lt (Nat.le_max_right _ _) hj))
     refine v1_wSwapL (.bAllL (.var j) (noCaptureSubstSO_var_of_gt hm_in1)
       (.ax List.mem_cons_self List.mem_cons_self) ?_)
-    refine hCore j _ (max_lt hj_flN hj_k1)
-      (List.Mem.tail _ List.mem_cons_self)
-      List.mem_cons_self
-      (List.Mem.tail _ (List.Mem.tail _ List.mem_cons_self))
-      (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _
-        (List.Mem.tail _ List.mem_cons_self))))))
-      fun a ha => by simp only [List.mem_cons, ha, or_true]
-  · simp only [↓reduceIte, substNumSO, NumTerm.substNum,
+    refine hStep j _ (max_lt hj_flN hj_k1) (List.Mem.tail _ List.mem_cons_self) List.mem_cons_self
+      (by mem_here) (by mem_here) fun a ha => by mem_of ha
+  · simp only [eq_self, ↓reduceIte, substNumSO, NumTerm.substNum,
       show nB₁ + 1 ≠ nB₁ by omega, show nB₂ + 1 ≠ nB₂ by omega]
     refine v1_bExL_any flJ fun j hj _ => ?_
     have hj_k1 : k₁ < j := Nat.lt_of_le_of_lt (Nat.le_max_left _ _) (Nat.lt_of_le_of_lt (Nat.le_max_right _ _) hj)
@@ -2869,19 +2875,8 @@ private theorem v1_quantSharp_imp {ctx₁ ctx₂ : Nat} (useEx : Bool) (t₁ : P
       Nat.lt_of_le_of_lt (Nat.le_max_right _ _)
         (Nat.lt_of_le_of_lt (Nat.le_max_right _ _) (Nat.lt_of_le_of_lt (Nat.le_max_right _ _) hj))
     refine .bExR (.var j) (noCaptureSubstSO_var_of_gt hm_in2) (.ax List.mem_cons_self List.mem_cons_self) ?_
-    refine hCore j _ (max_lt hj_flN hj_k1)
-      List.mem_cons_self
-      (List.Mem.tail _ List.mem_cons_self)
-      (List.Mem.tail _ (List.Mem.tail _ List.mem_cons_self))
-      (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _
-        (List.Mem.tail _ List.mem_cons_self))))))
-      fun a ha => by simp only [List.mem_cons, ha, or_true]
-
-private theorem v1_s0_binEq_symm {Γ : List SOForm} (A B : Nat) (h : .s0 (binEqForm A B 0) ∈ Γ) :
-    V1SOProof Γ [.s0 (binEqForm B A 0)] :=
-  v1_wL1 (v1_s0_1 (Γ := [binEqForm A B 0]) (d := binEqForm B A 0) fun _ _ hm => by
-    have ha := hm _ List.mem_cons_self; simp only [sat_binEqForm, decide_eq_true_eq] at ha ⊢
-    exact ha.symm) h
+    refine hStep j _ (max_lt hj_flN hj_k1) List.mem_cons_self (List.Mem.tail _ List.mem_cons_self)
+      (by mem_here) (by mem_here) fun a ha => by mem_of ha
 
 /-- Bidirectional equivalence version of `v1_quantSharp_imp` for sharply bounded quantifiers. -/
 theorem v1_quantSharp_equiv {ctx₁ ctx₂ : Nat} (useEx : Bool) (t₁ : PV1Term false ctx₁)
@@ -2933,6 +2928,30 @@ private theorem renameFreeStrSO_rsuvAtomBody (pol isLe : Bool) (sB nB W₁ W₂ 
       renameStrS0_binLeForm_left (Nat.succ_ne_self sB), renameStrS0_binLeForm_right hW,
       renameStrS0_binEqForm_left (Nat.succ_ne_self sB), renameStrS0_binEqForm_right hW]
 
+private theorem fun_ite_const_eq {k : Nat} {a X : Nat} {f : Fin k → Nat} (hf : ∀ i, a ≠ f i) :
+    (fun i => if f i = a then X else f i) = f :=
+  funext fun i => by simp only [(hf i).symm, ↓reduceIte]
+
+private theorem v1_s0_atom_subst (pol isLe : Bool) (W₁ W₂ Z₁ Z₂ nB₁ nB₂ : Nat) :
+    V1SOProof
+      [.s0 (binEqForm W₂ Z₂ 0), .s0 (binEqForm W₁ Z₁ 0),
+       .s0 (if pol then (if isLe then binLeForm W₁ W₂ nB₁ else binEqForm W₁ W₂ nB₁)
+            else .neg (if isLe then binLeForm W₁ W₂ nB₁ else binEqForm W₁ W₂ nB₁))]
+      [.s0 (if pol then (if isLe then binLeForm Z₁ Z₂ nB₂ else binEqForm Z₁ Z₂ nB₂)
+            else .neg (if isLe then binLeForm Z₁ Z₂ nB₂ else binEqForm Z₁ Z₂ nB₂))] :=
+  v1_s0_1 (Γ := [binEqForm W₂ Z₂ 0, binEqForm W₁ Z₁ 0,
+      if pol then (if isLe then binLeForm W₁ W₂ nB₁ else binEqForm W₁ W₂ nB₁)
+      else .neg (if isLe then binLeForm W₁ W₂ nB₁ else binEqForm W₁ W₂ nB₁)])
+    (d := if pol then (if isLe then binLeForm Z₁ Z₂ nB₂ else binEqForm Z₁ Z₂ nB₂)
+      else .neg (if isLe then binLeForm Z₁ Z₂ nB₂ else binEqForm Z₁ Z₂ nB₂)) fun ρ σ h => by
+    have h2 := h _ List.mem_cons_self
+    have h1 := h _ (List.Mem.tail _ List.mem_cons_self)
+    have ha := h _ (List.Mem.tail _ (List.Mem.tail _ List.mem_cons_self))
+    simp only [sat_binEqForm, decide_eq_true_eq] at h1 h2
+    cases pol <;> cases isLe <;>
+      simp only [↓reduceIte, Bool.false_eq_true, satSigmaB0, sat_binEqForm, sat_binLeForm,
+        decide_eq_true_eq, Bool.not_eq_true', decide_eq_false_iff_not] at ha ⊢ <;> omega
+
 /-- Congruence implication for translated `rsuvAtomAux` equality and inequality atoms in `V¹`. -/
 theorem v1_atom_subst_imp (pol isLe : Bool) {ctx₁ ctx₂ : Nat}
     (t₁₁ t₁₂ : PV1Term false ctx₁) (t₂₁ t₂₂ : PV1Term false ctx₂)
@@ -2958,60 +2977,32 @@ theorem v1_atom_subst_imp (pol isLe : Bool) {ctx₁ ctx₂ : Nat}
   let fl₁ := sB₁ + 2 + max (pv1StrSpan t₁₁.toFunc) (pv1StrSpan t₁₂.toFunc)
   let fl₂ := sB₂ + 2 + max (pv1StrSpan t₂₁.toFunc) (pv1StrSpan t₂₂.toFunc)
   refine v1_bindPV1Term_elim_any t₁₁ sMap₁ sB₁ nB₁ (sB₁ + 2) fl₁ _ (by omega) hz₁₀ fun W₁ hW1 _ => ?_
-  have hs1_id0 : (fun i => if sMap₁ i = sB₁ then W₁ else sMap₁ i) = sMap₁ :=
-    funext fun i => by simp only [(hz₁₀ i).symm, ↓reduceIte]
-  rw [renameFreeStrSO_bindPV1Term sB₁ W₁ t₁₂ sMap₁ (sB₁ + 1) nB₁ (sB₁ + 2) _
-      (Or.inl (by omega)) (by omega), hs1_id0]
+  rw [renameFreeStrSO_bindPV1Term sB₁ W₁ t₁₂ sMap₁ (sB₁ + 1) nB₁ (sB₁ + 2) _ (Or.inl (by omega)) (by omega),
+    fun_ite_const_eq hz₁₀]
   refine v1_wSwapL (v1_bindPV1Term_elim_any t₁₂ sMap₁ (sB₁ + 1) nB₁ (sB₁ + 2) (max W₁ fl₁) _
     (by omega) hz₁₁ fun W₂ hW2 _ => ?_)
   rw [renameFreeStrSO_rsuvAtomBody pol isLe sB₁ nB₁ W₁ W₂ (by omega)]
   refine v1_bindPV1Term_exists_any t₂₁ sMap₂ sB₂ nB₂ (sB₂ + 2) _ fl₂ hp₂ hs₂₁ (by omega) hz₂₀
     fun Z₁ hZ1 => ?_
-  have hs2_id0 : (fun i => if sMap₂ i = sB₂ then Z₁ else sMap₂ i) = sMap₂ :=
-    funext fun i => by simp only [(hz₂₀ i).symm, ↓reduceIte]
-  rw [renameFreeStrSO_bindPV1Term sB₂ Z₁ t₂₂ sMap₂ (sB₂ + 1) nB₂ (sB₂ + 2) _
-      (Or.inl (by omega)) (by omega), hs2_id0]
+  rw [renameFreeStrSO_bindPV1Term sB₂ Z₁ t₂₂ sMap₂ (sB₂ + 1) nB₂ (sB₂ + 2) _ (Or.inl (by omega)) (by omega),
+    fun_ite_const_eq hz₂₀]
   refine v1_bindPV1Term_exists_any t₂₂ sMap₂ (sB₂ + 1) nB₂ (sB₂ + 2) _ (max Z₁ fl₂) hp₂ hs₂₂
     (by omega) hz₂₁ fun Z₂ hZ2 => ?_
   rw [renameFreeStrSO_rsuvAtomBody pol isLe sB₂ nB₂ Z₁ Z₂ (by omega)]
-  have hm11 : pv1StrSpan t₁₁.toFunc ≤ max (pv1StrSpan t₁₁.toFunc) (pv1StrSpan t₁₂.toFunc) :=
-    Nat.le_max_left _ _
-  have hm12 : pv1StrSpan t₁₂.toFunc ≤ max (pv1StrSpan t₁₁.toFunc) (pv1StrSpan t₁₂.toFunc) :=
-    Nat.le_max_right _ _
-  have hm21 : pv1StrSpan t₂₁.toFunc ≤ max (pv1StrSpan t₂₁.toFunc) (pv1StrSpan t₂₂.toFunc) :=
-    Nat.le_max_left _ _
-  have hm22 : pv1StrSpan t₂₂.toFunc ≤ max (pv1StrSpan t₂₁.toFunc) (pv1StrSpan t₂₂.toFunc) :=
-    Nat.le_max_right _ _
+  have hm11 := Nat.le_max_left (pv1StrSpan t₁₁.toFunc) (pv1StrSpan t₁₂.toFunc)
+  have hm12 := Nat.le_max_right (pv1StrSpan t₁₁.toFunc) (pv1StrSpan t₁₂.toFunc)
+  have hm21 := Nat.le_max_left (pv1StrSpan t₂₁.toFunc) (pv1StrSpan t₂₂.toFunc)
+  have hm22 := Nat.le_max_right (pv1StrSpan t₂₁.toFunc) (pv1StrSpan t₂₂.toFunc)
   refine v1_cut1L (.s0 (binEqForm W₁ Z₁ 0))
-    (.weaken (fun _ mg => by
-        simp only [List.mem_cons] at mg
-        rcases mg with rfl | rfl | m <;> simp only [List.mem_cons, *, or_true, true_or])
-      (fun _ m => m) (hEq₁ W₁ Z₁ (Or.inr (by omega)) (Or.inr (by omega)))) ?_
+    ((hEq₁ W₁ Z₁ (Or.inr (by omega)) (Or.inr (by omega))).weaken
+      (fun _ mg => (List.mem_cons.mp mg).elim (· ▸ by mem_here) fun m1 =>
+        (List.mem_cons.mp m1).elim (· ▸ by mem_here) fun m => by mem_of m) (fun _ m => m)) ?_
   refine v1_cut1L (.s0 (binEqForm W₂ Z₂ 0))
-    (.weaken (fun _ mg => by
-        simp only [List.mem_cons] at mg
-        rcases mg with rfl | rfl | m <;> simp only [List.mem_cons, *, or_true, true_or])
-      (fun _ m => m) (hEq₂ W₂ Z₂ (Or.inr (by omega)) (Or.inr (by omega)))) ?_
-  refine .weaken (fun _ mg => by
-      simp only [List.map_cons, List.map_nil, List.mem_cons] at mg
-      rcases mg with rfl | rfl | rfl | m0
-      · simp only [List.mem_cons, true_or]
-      · simp only [List.mem_cons, or_true, true_or]
-      · simp only [List.mem_cons, or_true, true_or]
-      · exact False.elim (List.not_mem_nil m0)) (fun _ m => m)
-    (v1_s0_1 (Γ := [binEqForm W₂ Z₂ 0, binEqForm W₁ Z₁ 0,
-        if pol then (if isLe then binLeForm W₁ W₂ nB₁ else binEqForm W₁ W₂ nB₁)
-        else .neg (if isLe then binLeForm W₁ W₂ nB₁ else binEqForm W₁ W₂ nB₁)])
-      (d := if pol then (if isLe then binLeForm Z₁ Z₂ nB₂ else binEqForm Z₁ Z₂ nB₂)
-        else .neg (if isLe then binLeForm Z₁ Z₂ nB₂ else binEqForm Z₁ Z₂ nB₂)) fun ρ σ h => by
-      have h2 := h _ List.mem_cons_self
-      have h1 := h _ (List.Mem.tail _ List.mem_cons_self)
-      have ha := h _ (List.Mem.tail _ (List.Mem.tail _ List.mem_cons_self))
-      simp only [sat_binEqForm, decide_eq_true_eq] at h1 h2
-      cases pol <;> cases isLe <;>
-        simp only [↓reduceIte, Bool.false_eq_true, satSigmaB0, sat_binEqForm, sat_binLeForm,
-          decide_eq_true_eq, Bool.not_eq_true', decide_eq_false_iff_not] at ha ⊢ <;>
-        omega)
+    ((hEq₂ W₂ Z₂ (Or.inr (by omega)) (Or.inr (by omega))).weaken
+      (fun _ mg => (List.mem_cons.mp mg).elim (· ▸ by mem_here) fun m1 =>
+        (List.mem_cons.mp m1).elim (· ▸ by mem_here) fun m => by mem_of m) (fun _ m => m)) ?_
+  exact v1_weakenL3 List.mem_cons_self (List.Mem.tail _ List.mem_cons_self) (by mem_here)
+    (v1_s0_atom_subst pol isLe W₁ W₂ Z₁ Z₂ nB₁ nB₂)
 
 /-- Bidirectional equivalence version of `v1_atom_subst_imp`. -/
 theorem v1_atom_subst_equiv (pol isLe : Bool) {ctx₁ ctx₂ : Nat}
@@ -3099,7 +3090,7 @@ theorem v1_pv1Term_liftSubst_hσ {ctx₁ ctx₂ : Nat}
         have h1 := Nat.lt_of_le_of_lt (Nat.le_max_right _ _) hZ'_fl
         have h2 := Nat.lt_of_le_of_lt (Nat.le_max_right _ _) h1; omega
       have hsMap_id : (fun j => if sMap₁ j = Z then Z' else sMap₁ j) = sMap₁ :=
-        funext fun j => by simp only [(hZ_ne j).symm, ↓reduceIte]
+        fun_ite_const_eq hZ_ne
       rw [renameFreeStrSO_pv1FuncEval Z Z' (σ i').toFunc sMap₁ Z 1 sBw₂ (Or.inr (Nat.le_refl Z)),
         hsMap_id]
       simp only [↓reduceIte]
@@ -3107,32 +3098,35 @@ theorem v1_pv1Term_liftSubst_hσ {ctx₁ ctx₂ : Nat}
       refine v1_cut1L (.s0 (binEqForm W Z' 0))
         (v1_cut_refl_list Γ_eq (fun A hA => by
           obtain ⟨j, _, rfl⟩ := List.mem_map.mp hA
-          exact .weaken (fun _ m => False.elim (List.not_mem_nil m)) (fun _ m => m)
-            (v1_s0_1 (Γ := []) (d := binEqForm (sMap₁ j) (sMap₁ j) 0) fun _ _ _ => by
-              simp only [sat_binEqForm, decide_eq_true_eq]))
+          exact v1_weakenL0 (v1_s0_1 (Γ := []) (d := binEqForm (sMap₁ j) (sMap₁ j) 0) fun _ _ _ => by
+            simp only [sat_binEqForm, decide_eq_true_eq]))
           (.weaken (fun _ mg => (List.mem_cons.mp mg).elim
-              (fun e => e ▸ List.mem_append_right _
-                (List.Mem.tail _ (List.Mem.tail _ List.mem_cons_self)))
+              (fun e => e ▸ List.mem_append_right _ (by mem_here))
               fun m1 => (List.mem_cons.mp m1).elim
-                (fun e => e ▸ List.mem_append_right _ (List.Mem.tail _ List.mem_cons_self))
+                (fun e => e ▸ List.mem_append_right _ (by mem_here))
                 fun m => List.mem_append_left _ m)
             (fun _ m => m)
             (v1_pv1Term_rename_unique (Γ_eq := Γ_eq) (σ i') Fin.succ (Fin.cases X₁ sMap₁) sMap₁
               W Z' nBw sBw 1 sBw₂ 0 hpn Nat.one_pos hIn₁ hW (fun j => Or.inl (hsMap₂_lt j))
               (Or.inr hZ'_ge) fun j => List.mem_map.mpr ⟨j, List.mem_finRange j, rfl⟩))) ?_
       refine v1_cut1L (.s0 (binEqForm Z' (sMap₂ i') 0))
-        (.weaken (fun _ mg => by
-            simp only [List.mem_cons] at mg
-            rcases mg with rfl | m <;> simp only [List.mem_cons, *, or_true, true_or])
+        (.weaken (fun _ mg => (List.mem_cons.mp mg).elim (· ▸ by mem_here) fun m => by mem_of m)
           (fun _ m => m)
           (hσ i' Z' 1 sBw₂ Nat.one_pos (fun j => Or.inl (hsMap₂_lt j)) (Or.inr hZ'_ge))) ?_
-      exact .weaken (fun _ mg => (List.mem_cons.mp mg).elim (· ▸ List.mem_cons_self) fun m1 =>
-          (List.mem_cons.mp m1).elim (· ▸ List.Mem.tail _ List.mem_cons_self) fun m0 =>
-            False.elim (List.not_mem_nil m0)) (fun _ m => m)
-        (v1_s0_1 (Γ := [binEqForm Z' (sMap₂ i') 0, binEqForm W Z' 0]) (d := binEqForm W (sMap₂ i') 0)
-          fun ρ σ h => by
-            have h1 := h _ List.mem_cons_self; have h2 := h _ (List.Mem.tail _ List.mem_cons_self)
-            simp only [sat_binEqForm, decide_eq_true_eq] at h1 h2 ⊢; exact h2.trans h1)
+      exact v1_s0_binEq_trans (List.Mem.tail _ List.mem_cons_self) List.mem_cons_self
+
+private theorem strMap_shift {k : Nat} {sMap : Fin k → Nat} {sB a b d : Nat} (ha : a ≤ b)
+    (h : ∀ j, sMap j < sB ∨ sB + (d + b) ≤ sMap j) : ∀ j, sMap j < sB + d ∨ sB + d + a ≤ sMap j :=
+  fun j => (h j).elim (fun hlt => Or.inl (Nat.lt_of_lt_of_le hlt (Nat.le_add_right sB d)))
+    (fun hge => Or.inr (Nat.le_trans (Nat.add_le_add_left ha (sB + d)) (by omega)))
+
+private theorem strMap_ne_add {k : Nat} {sMap : Fin k → Nat} {sB c : Nat}
+    (h : ∀ j, sMap j < sB ∨ sB + c ≤ sMap j) (d : Nat) (hd : d < c) : ∀ j, sB + d ≠ sMap j :=
+  fun j => by rcases h j with hlt | hge <;> omega
+
+private theorem strMap_ne_symm {k : Nat} {sMap : Fin k → Nat} {sB c : Nat}
+    (h : ∀ j, sMap j < sB ∨ sB + c ≤ sMap j) (d : Nat) (hd : d < c) : ∀ j, sMap j ≠ sB + d :=
+  fun j => (strMap_ne_add h d hd j).symm
 
 private theorem v1_rsuvBussAux_atom_subst_step (pol isLe : Bool) {ctx₁ ctx₂ : Nat}
     (t₁ t₂ : PV1Term false ctx₁) (σ : Fin ctx₁ → PV1Term false ctx₂)
@@ -3154,22 +3148,13 @@ private theorem v1_rsuvBussAux_atom_subst_step (pol isLe : Bool) {ctx₁ ctx₂ 
   have hm22 := Nat.le_max_right (pv1StrSpan t₁.toFunc) (pv1StrSpan t₂.toFunc)
   exact v1_atom_subst_equiv pol isLe (t₁.subst σ) (t₂.subst σ) t₁ t₂ sMap₁ sMap₂
     nB₁ sB₁ nB₂ sB₂ Γ₀ hp₁ hp₂
-    (fun j => (hs₁ j).elim (fun h => Or.inl (by omega)) (fun h => Or.inr (by omega)))
-    (fun j => (hs₁ j).elim (fun h => Or.inl (by omega)) (fun h => Or.inr (by omega)))
-    (fun i => (hs₂ i).elim (fun h => Or.inl (by omega)) (fun h => Or.inr (by omega)))
-    (fun i => (hs₂ i).elim (fun h => Or.inl (by omega)) (fun h => Or.inr (by omega)))
-    (fun j => by rcases hs₁ j with h | h <;> omega)
-    (fun j => by rcases hs₁ j with h | h <;> omega)
-    (fun i => by rcases hs₂ i with h | h <;> omega)
-    (fun i => by rcases hs₂ i with h | h <;> omega)
+    (strMap_shift hm11 hs₁) (strMap_shift hm12 hs₁) (strMap_shift hm21 hs₂) (strMap_shift hm22 hs₂)
+    (strMap_ne_add hs₁ 0 (by omega)) (strMap_ne_add hs₁ 1 (by omega))
+    (strMap_ne_add hs₂ 0 (by omega)) (strMap_ne_add hs₂ 1 (by omega))
     (fun W₁ W₂ h1 h2 => v1_pv1Term_subst_unique t₁ σ sMap₁ sMap₂ W₁ W₂
-      nB₁ (sB₁ + 2) nB₂ (sB₂ + 2) 0 hp₁ hp₂
-      (fun j => (hs₁ j).elim (fun h => Or.inl (by omega)) (fun h => Or.inr (by omega))) h1
-      (fun i => (hs₂ i).elim (fun h => Or.inl (by omega)) (fun h => Or.inr (by omega))) h2 hσ)
+      nB₁ (sB₁ + 2) nB₂ (sB₂ + 2) 0 hp₁ hp₂ (strMap_shift hm11 hs₁) h1 (strMap_shift hm21 hs₂) h2 hσ)
     (fun W₁ W₂ h1 h2 => v1_pv1Term_subst_unique t₂ σ sMap₁ sMap₂ W₁ W₂
-      nB₁ (sB₁ + 2) nB₂ (sB₂ + 2) 0 hp₁ hp₂
-      (fun j => (hs₁ j).elim (fun h => Or.inl (by omega)) (fun h => Or.inr (by omega))) h1
-      (fun i => (hs₂ i).elim (fun h => Or.inl (by omega)) (fun h => Or.inr (by omega))) h2 hσ)
+      nB₁ (sB₁ + 2) nB₂ (sB₂ + 2) 0 hp₁ hp₂ (strMap_shift hm12 hs₁) h1 (strMap_shift hm22 hs₂) h2 hσ)
 
 private theorem finCases_ne_of_ne {k : Nat} {a b : Nat} {f : Fin k → Nat} (hne : a ≠ b)
     (hf : ∀ j, f j ≠ b) : ∀ j, Fin.cases a f j ≠ b := fun j => by
@@ -3221,26 +3206,20 @@ private theorem v1_rsuvBussAux_quantB_subst_step (useEx pol : Bool) {ctx₁ ctx�
   have hmφ1 := Nat.le_max_right (pv1StrSpan (t.subst σ).toFunc) (rsuvStrSpan (φ.subst (liftSubst σ)))
   have hmt2 := Nat.le_max_left (pv1StrSpan t.toFunc) (rsuvStrSpan φ)
   have hmφ2 := Nat.le_max_right (pv1StrSpan t.toFunc) (rsuvStrSpan φ)
-  have hsMap1_ne1 : ∀ j, sMap₁ j ≠ sB₁ + 1 := fun j => by rcases hs₁ j with h | h <;> omega
-  have hsMap2_ne1 : ∀ i, sMap₂ i ≠ sB₂ + 1 := fun i => by rcases hs₂ i with h | h <;> omega
+  have hsMap1_ne1 := strMap_ne_symm hs₁ 1 (by omega)
+  have hsMap2_ne1 := strMap_ne_symm hs₂ 1 (by omega)
   refine v1_quantB_equiv useEx (t.subst σ) t sMap₁ sMap₂ nB₁ sB₁ nB₂ sB₂ _ _ Γ₀
     (sB₁ + 2 + rsuvStrSpan (φ.subst (liftSubst σ))) (sB₂ + 2 + rsuvStrSpan φ) hp₁ hp₂
-    (fun j => (hs₁ j).elim (fun h => Or.inl (by omega)) (fun h => Or.inr (by omega)))
-    (fun i => (hs₂ i).elim (fun h => Or.inl (by omega)) (fun h => Or.inr (by omega)))
-    (fun j => by rcases hs₁ j with h | h <;> omega)
-    (fun i => by rcases hs₂ i with h | h <;> omega)
-    (hasFreeStrSO_rsuvBussAux _ pol _ _ _ _
-      (finCases_ne_of_ne (by omega) fun j => by rcases hs₁ j with h | h <;> omega))
-    (hasFreeStrSO_rsuvBussAux _ pol _ _ _ _
-      (finCases_ne_of_ne (by omega) fun i => by rcases hs₂ i with h | h <;> omega))
+    (strMap_shift hmt1 hs₁) (strMap_shift hmt2 hs₂)
+    (strMap_ne_add hs₁ 0 (by omega)) (strMap_ne_add hs₂ 0 (by omega))
+    (hasFreeStrSO_rsuvBussAux _ pol _ _ _ _ (finCases_ne_of_ne (by omega) (strMap_ne_symm hs₁ 0 (by omega))))
+    (hasFreeStrSO_rsuvBussAux _ pol _ _ _ _ (finCases_ne_of_ne (by omega) (strMap_ne_symm hs₂ 0 (by omega))))
     (fun X hX => (soForm_freshStr_of_gt (Nat.lt_of_le_of_lt
       (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_add_left _ _)) hX)).2)
     (fun X hX => (soForm_freshStr_of_gt (Nat.lt_of_le_of_lt
       (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_add_left _ _)) hX)).2)
     (fun W₁ W₂ h1 h2 => v1_pv1Term_subst_unique t σ sMap₁ sMap₂ W₁ W₂
-      nB₁ (sB₁ + 2) nB₂ (sB₂ + 2) 0 hp₁ hp₂
-      (fun j => (hs₁ j).elim (fun h => Or.inl (by omega)) (fun h => Or.inr (by omega))) h1
-      (fun i => (hs₂ i).elim (fun h => Or.inl (by omega)) (fun h => Or.inr (by omega))) h2 hσ) ?_
+      nB₁ (sB₁ + 2) nB₂ (sB₂ + 2) 0 hp₁ hp₂ (strMap_shift hmt1 hs₁) h1 (strMap_shift hmt2 hs₂) h2 hσ) ?_
   intro X₁ X₂ hX1 hX2
   have hX1_fl : sB₁ + 2 + rsuvStrSpan (φ.subst (liftSubst σ)) < X₁ :=
     Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hX1
@@ -3250,10 +3229,8 @@ private theorem v1_rsuvBussAux_quantB_subst_step (useEx pol : Bool) {ctx₁ ctx�
     renameFreeStrSO_rsuvBussAux (sB₂ + 1) X₂ φ pol _ nB₂ (sB₂ + 2) (Or.inl (by omega)),
     fun_ite_finCases_eq hsMap1_ne1, fun_ite_finCases_eq hsMap2_ne1]
   exact ih (Fin.cases X₁ sMap₁) (Fin.cases X₂ sMap₂) (.s0 (binEqForm X₁ X₂ 0) :: Γ₀)
-    (finCases_disj_ge (Nat.le_of_lt hX1_fl) fun j =>
-      (hs₁ j).elim (fun h => Or.inl (by omega)) (fun h => Or.inr (by omega)))
-    (finCases_disj_ge (Nat.le_of_lt hX2_fl) fun i =>
-      (hs₂ i).elim (fun h => Or.inl (by omega)) (fun h => Or.inr (by omega)))
+    (finCases_disj_ge (Nat.le_of_lt hX1_fl) (strMap_shift hmφ1 hs₁))
+    (finCases_disj_ge (Nat.le_of_lt hX2_fl) (strMap_shift hmφ2 hs₂))
     (v1_pv1Term_liftSubst_hσ σ sMap₁ sMap₂ Γ₀ X₁ X₂ hσ)
 
 private theorem v1_rsuvBussAux_quantSharp_subst_step (useEx pol : Bool) {ctx₁ ctx₂ : Nat}
@@ -3286,28 +3263,21 @@ private theorem v1_rsuvBussAux_quantSharp_subst_step (useEx pol : Bool) {ctx₁ 
   have hmφ1 := Nat.le_max_right (pv1StrSpan (t.subst σ).toFunc) (rsuvStrSpan (φ.subst (liftSubst σ)))
   have hmt2 := Nat.le_max_left (pv1StrSpan t.toFunc) (rsuvStrSpan φ)
   have hmφ2 := Nat.le_max_right (pv1StrSpan t.toFunc) (rsuvStrSpan φ)
-  have hsMap1_ne2 : ∀ j, sMap₁ j ≠ sB₁ + 2 := fun j => by rcases hs₁ j with h | h <;> omega
-  have hsMap2_ne2 : ∀ i, sMap₂ i ≠ sB₂ + 2 := fun i => by rcases hs₂ i with h | h <;> omega
+  have hsMap1_ne2 := strMap_ne_symm hs₁ 2 (by omega)
+  have hsMap2_ne2 := strMap_ne_symm hs₂ 2 (by omega)
   refine v1_quantSharp_equiv useEx (t.subst σ) t sMap₁ sMap₂ nB₁ sB₁ nB₂ sB₂ _ _ Γ₀
     (sB₁ + 3 + rsuvStrSpan (φ.subst (liftSubst σ))) (sB₂ + 3 + rsuvStrSpan φ)
-    (fun j => (hs₁ j).elim (fun h => Or.inl (by omega)) (fun h => Or.inr (by omega)))
-    (fun i => (hs₂ i).elim (fun h => Or.inl (by omega)) (fun h => Or.inr (by omega)))
-    (fun j => by rcases hs₁ j with h | h <;> omega)
-    (fun i => by rcases hs₂ i with h | h <;> omega)
-    (hasFreeStrSO_rsuvBussAux _ pol _ _ _ _
-      (finCases_ne_of_ne (by omega) fun j => by rcases hs₁ j with h | h <;> omega))
-    (hasFreeStrSO_rsuvBussAux _ pol _ _ _ _
-      (finCases_ne_of_ne (by omega) fun j => by rcases hs₁ j with h | h <;> omega))
-    (hasFreeStrSO_rsuvBussAux _ pol _ _ _ _
-      (finCases_ne_of_ne (by omega) fun i => by rcases hs₂ i with h | h <;> omega))
-    (hasFreeStrSO_rsuvBussAux _ pol _ _ _ _
-      (finCases_ne_of_ne (by omega) fun i => by rcases hs₂ i with h | h <;> omega))
+    (strMap_shift hmt1 hs₁) (strMap_shift hmt2 hs₂)
+    (strMap_ne_add hs₁ 0 (by omega)) (strMap_ne_add hs₂ 0 (by omega))
+    (hasFreeStrSO_rsuvBussAux _ pol _ _ _ _ (finCases_ne_of_ne (by omega) (strMap_ne_symm hs₁ 0 (by omega))))
+    (hasFreeStrSO_rsuvBussAux _ pol _ _ _ _ (finCases_ne_of_ne (by omega) (strMap_ne_symm hs₁ 1 (by omega))))
+    (hasFreeStrSO_rsuvBussAux _ pol _ _ _ _ (finCases_ne_of_ne (by omega) (strMap_ne_symm hs₂ 0 (by omega))))
+    (hasFreeStrSO_rsuvBussAux _ pol _ _ _ _ (finCases_ne_of_ne (by omega) (strMap_ne_symm hs₂ 1 (by omega))))
     (hasFreeNumSO_rsuvBussAux _ pol _ _ _ _) (hasFreeNumSO_rsuvBussAux _ pol _ _ _ _)
     (hasFreeNumSO_rsuvBussAux _ pol _ _ _ _) (hasFreeNumSO_rsuvBussAux _ pol _ _ _ _)
     (fun W₁ W₂ h1 h2 => v1_pv1Term_subst_unique t σ sMap₁ sMap₂ W₁ W₂
       (nB₁ + 2) (sB₁ + 3) (nB₂ + 2) (sB₂ + 3) 0 (by omega) (by omega)
-      (fun j => (hs₁ j).elim (fun h => Or.inl (by omega)) (fun h => Or.inr (by omega))) h1
-      (fun i => (hs₂ i).elim (fun h => Or.inl (by omega)) (fun h => Or.inr (by omega))) h2 hσ) ?_
+      (strMap_shift hmt1 hs₁) h1 (strMap_shift hmt2 hs₂) h2 hσ) ?_
   intro X₁ X₂ hX1 hX2
   have hX1_fl : sB₁ + 3 + rsuvStrSpan (φ.subst (liftSubst σ)) < X₁ :=
     Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hX1
@@ -3317,10 +3287,8 @@ private theorem v1_rsuvBussAux_quantSharp_subst_step (useEx pol : Bool) {ctx₁ 
     renameFreeStrSO_rsuvBussAux (sB₂ + 2) X₂ φ pol _ (nB₂ + 2) (sB₂ + 3) (Or.inl (by omega)),
     fun_ite_finCases_eq hsMap1_ne2, fun_ite_finCases_eq hsMap2_ne2]
   exact ih (Fin.cases X₁ sMap₁) (Fin.cases X₂ sMap₂) (.s0 (binEqForm X₁ X₂ 0) :: Γ₀)
-    (finCases_disj_ge (Nat.le_of_lt hX1_fl) fun j =>
-      (hs₁ j).elim (fun h => Or.inl (by omega)) (fun h => Or.inr (by omega)))
-    (finCases_disj_ge (Nat.le_of_lt hX2_fl) fun i =>
-      (hs₂ i).elim (fun h => Or.inl (by omega)) (fun h => Or.inr (by omega)))
+    (finCases_disj_ge (Nat.le_of_lt hX1_fl) (strMap_shift hmφ1 hs₁))
+    (finCases_disj_ge (Nat.le_of_lt hX2_fl) (strMap_shift hmφ2 hs₂))
     (v1_pv1Term_liftSubst_hσ σ sMap₁ sMap₂ Γ₀ X₁ X₂ hσ)
 
 private theorem strMap_max_left {k : Nat} (sMap : Fin k → Nat) (sB a b : Nat)

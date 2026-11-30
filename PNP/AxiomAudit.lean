@@ -240,6 +240,7 @@ import PNP.CircuitClosureOracle
 import PNP.ClassicalEmbedding
 import PNP.ClassicalFregeAndBussTranslation
 import PNP.ClassicalFregeCore
+import PNP.CliqueCardinalityLSPlusSeparation
 import PNP.ClockedAlternationCookLevin
 import PNP.ClockedAlternationCookLevinCompiler
 import PNP.ClockedAlternationCore
@@ -414,8 +415,10 @@ import PNP.KrajicekRandomForcingCore
 import PNP.KrajicekRandomForcingModels
 import PNP.KreiselNCI
 import PNP.LJPropositional
+import PNP.LSPlusProtectionAndPHPLowerBound
 import PNP.LanguageTransport
 import PNP.LeastNumberPrincipleSeparations
+import PNP.LiftAndProjectGrandAtlas
 import PNP.LightLinearLogicBound
 import PNP.LightLinearLogicComplete
 import PNP.LightLinearLogicConfluence
@@ -435,6 +438,7 @@ import PNP.LightLinearLogicStrat
 import PNP.LightLinearLogicTokens
 import PNP.LocalCorrectness
 import PNP.LongDistanceQResCore
+import PNP.LovaszSchrijverPSDCore
 import PNP.MachineAlgebrizationBarrier
 import PNP.MachineAlgebrizationCore
 import PNP.MinskyPartrec
