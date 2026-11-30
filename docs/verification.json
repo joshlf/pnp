@@ -1,5 +1,5 @@
 {
-  "verified_at_utc": "2026-11-30T04:46:54.224449+00:00",
+  "verified_at_utc": "2026-11-30T05:03:01.786321+00:00",
   "progress_report": "docs/BEYOND_PNP_AND_POSSIBILITY_TREE.md",
   "lean": "leanprover/lean4:v4.34.0",
   "foundation_revision": "1fb01b72de546e1b50821fd05b1314a8d958583f",
@@ -8,7 +8,7 @@
   "audit_scope": "All declarations owned by every local module, including private/generated; strict compilation also rejects anonymous proof holes",
   "warnings_as_errors": true,
   "audit_regression_exit_code": 0,
-  "environment_declarations_audited": 280661,
+  "environment_declarations_audited": 280504,
   "allowed_axioms_found": [
     "Classical.choice",
     "Quot.sound",
@@ -788,7 +788,7 @@
   "beyond_pnp_modules_proved": 5,
   "possibility_tree_and_capstone_modules_proved": 12,
   "possibility_tree_and_capstone_nodes_resolved": 35,
-  "pareto_optimized_modules_installed": 119,
+  "pareto_optimized_modules_installed": 120,
   "phase2_level8_modules_proved": 4,
   "phase2_level9_modules_proved": 4,
   "phase2_level10_modules_proved": 4,
@@ -1145,7 +1145,7 @@
     "PNP/HeytingKleeneSlash.lean": "05ab257fb6b150f75d17947099acf55cc137ec0471c8aab314b05cf217f709c7",
     "PNP/HeytingRefutationLattice.lean": "2f412f44e066674624a813e65f85a3043cf54c7117acd42dc84cb46db2545a09",
     "PNP/HofmannLFPLCharacterization.lean": "6be502d0d4967e2732111a5bf0e8d85cba16d1258266793c67a6ceb3981453d9",
-    "PNP/HofmannLFPLCore.lean": "808f3daa7d0b52fae875e109b9fd1be1125cbc7e1c9ce2fded8aa99a97488ad1",
+    "PNP/HofmannLFPLCore.lean": "8090fec695013f6fa8f9a4757cd65a44a6464c4ec26a7e76c573f32d8cc7048d",
     "PNP/HofmannLFPLCostAndMachine.lean": "9c50256acbee57e7fe6844e33c7e838c3ec61608604272e06c20a5601583fa6d",
     "PNP/HofmannLFPLHeapSemantics.lean": "afdc758237adc8ba018dff62f0bb7f9703f55d151a2d745c02d29179b41e86fe",
     "PNP/IdealProofSystemAndValiant.lean": "02b9cb52927fdae0a69a3d9d32c47e0cfc52e1652b00b338f7bb726dd03f7932",

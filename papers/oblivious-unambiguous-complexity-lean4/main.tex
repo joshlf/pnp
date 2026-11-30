@@ -1,0 +1,501 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{placeins}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+
+\usepackage[numbers,sort&compress]{natbib}
+\setlength{\bibsep}{0.2pt plus 0.1pt}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=green!45!black,urlcolor=blue!55!black]{hyperref}
+\usepackage[nameinlink,capitalise,noabbrev]{cleveref}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\definecolor{leanblue}{rgb}{0.10,0.28,0.62}
+\definecolor{leangreen}{rgb}{0.13,0.45,0.20}
+\definecolor{leangray}{rgb}{0.45,0.45,0.45}
+\definecolor{leanbg}{rgb}{0.975,0.978,0.985}
+
+\lstdefinelanguage{Lean4}{
+  morekeywords={import,namespace,open,section,end,def,abbrev,theorem,lemma,structure,inductive,where,let,in,if,then,else,match,with,fun,forall,exists,by,exact,have,obtain,refine,by_cases,rfl,true,false,Prop,Type,Nat,Bool,List,Option,Fin},
+  sensitive=true,
+  morecomment=[l]{--},
+  morecomment=[s]{/-}{-/},
+  morestring=[b]",
+}
+
+\lstset{
+  language=Lean4,
+  basicstyle=\ttfamily\scriptsize,
+  keywordstyle=\color{leanblue}\bfseries,
+  commentstyle=\color{leangray}\itshape,
+  stringstyle=\color{leangreen},
+  backgroundcolor=\color{leanbg},
+  frame=single,
+  rulecolor=\color{black!15},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  xleftmargin=0.6em,
+  xrightmargin=0.6em,
+  aboveskip=0.7em,
+  belowskip=0.7em,
+  literate=
+    {₀}{{$_0$}}1 {₁}{{$_1$}}1 {₂}{{$_2$}}1 {₃}{{$_3$}}1
+    {⁰}{{$^0$}}1 {¹}{{$^1$}}1 {²}{{$^2$}}1
+    {→}{{$\to$}}2 {↔}{{$\leftrightarrow$}}2 {∀}{{$\forall$}}1 {∃}{{$\exists$}}1
+    {≤}{{$\le$}}1 {≥}{{$\ge$}}1 {≠}{{$\ne$}}1 {∧}{{$\land$}}1 {∨}{{$\lor$}}1
+    {¬}{{$\neg$}}1 {∈}{{$\in$}}1 {∉}{{$\notin$}}1 {⟨}{{$\langle$}}1 {⟩}{{$\rangle$}}1
+    {⊆}{{$\subseteq$}}1 {•}{{$\bullet$}}1 {·}{{$\cdot$}}1 {∥}{{$\parallel$}}1 {▸}{{$\triangleright$}}1
+}
+
+\newcommand{\Pclass}{\mathsf{P}}
+\newcommand{\FP}{\mathsf{FP}}
+\newcommand{\NP}{\mathsf{NP}}
+\newcommand{\coNP}{\mathsf{coNP}}
+\newcommand{\UP}{\mathsf{UP}}
+\newcommand{\prP}{\mathsf{prP}}
+\newcommand{\prUP}{\mathsf{prUP}}
+\newcommand{\PH}{\mathsf{PH}}
+\newcommand{\Ppoly}{\mathsf{P/poly}}
+\newcommand{\TALLY}{\mathsf{TALLY}}
+\newcommand{\OptP}{\mathsf{OptP}}
+\newcommand{\POptP}{\mathsf{P/OptP}}
+\newcommand{\ONP}{\mathsf{ONP}}
+\newcommand{\coONP}{\mathsf{coONP}}
+\newcommand{\prONP}{\mathsf{prONP}}
+\newcommand{\OMA}{\mathsf{OMA}}
+\newcommand{\prOMA}{\mathsf{prOMA}}
+\newcommand{\sOprMA}{\mathsf{sOprMA}}
+\newcommand{\OMIN}{\mathsf{OMIN}}
+\newcommand{\OM}{\mathsf{OM}}
+\newcommand{\coOM}{\mathsf{coOM}}
+\newcommand{\OUM}{\mathsf{OUM}}
+\newcommand{\OUP}{\mathsf{OUP}}
+\newcommand{\coOUP}{\mathsf{coOUP}}
+\newcommand{\prOUP}{\mathsf{prOUP}}
+\newcommand{\SOUP}{\mathsf{SOUP}}
+\newcommand{\OUH}{\mathsf{OUH}}
+\newcommand{\OUHb}{\mathsf{OUH}_\bullet}
+\newcommand{\prOUH}{\mathsf{prOUH}}
+\newcommand{\OGTD}{\mathsf{OGTD}}
+\newcommand{\OUGTD}{\mathsf{OUGTD}}
+\newcommand{\OtwoP}{\mathsf{O}_2^p}
+\newcommand{\StwoP}{\mathsf{S}_2^p}
+\newcommand{\ZPP}{\mathsf{ZPP}}
+\newcommand{\MA}{\mathsf{MA}}
+\newcommand{\SAT}{\mathsf{SAT}}
+\newcommand{\id}[1]{\ifmmode\text{\small\nolinkurl{#1}}\else{\small\nolinkurl{#1}}\fi}
+\newcommand{\tid}[1]{{\scriptsize\nolinkurl{#1}}}
+\makeatletter
+\g@addto@macro{\UrlBreaks}{\UrlOrds\do\_\do\.}
+\makeatother
+\emergencystretch=1.5em
+
+\title{\textbf{Uniform Input-Oblivious and Unambiguous Complexity Hierarchies on Clocked Turing Machines in Lean~4}}
+
+\author{
+  Josh Liebow-Feeser\\
+  \texttt{hello@joshlf.com}
+}
+
+\date{November 30, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Input-oblivious complexity classes restrict nondeterministic, alternating, and randomized witnesses to depend solely on the input length~$n = |x|$, pinning down the sharpest known targets of Karp--Lipton collapses and non-uniform circuit ceilings inside~$\Ppoly$. We present a Lean~4 mechanization of the uniform input-oblivious and unambiguous complexity hierarchies across 24 kernel-audited modules totaling 67,024 lines and 10,408 declarations (8,586 choice-free; 10,396 computable; 12 \texttt{noncomputable}; zero \texttt{sorry}s; zero custom axioms), grounded directly on concrete clocked 1-tape 3-symbol Turing machines (\id{BinaryMachine.Program}) and clocked oracle machines (\id{ClockedOracleMachine}, \id{ClockedOracleTransducer}) with zero non-uniform circuit-verifier shortcuts. First, we formalize the Hirsch--Volkovich--Williams (\texttt{ECCC TR26-250}) and Hirsch--Volkovich (\texttt{ECCC TR26-328}) input-oblivious lattice ($\ONP$, $\OMA$, $\OMIN$, $\OM$, $\OM_{\OGTD}$, and $\OtwoP = \ONP^{\prONP}$), together with the ultimate Karp--Lipton collapse $\SAT \in \Ppoly \implies \PH \subseteq \OM$ and constructive weight-$2/1$ Adleman derandomization $\OMA \subseteq \Ppoly$. Second, we mechanize Edward~A.~Hirsch's (\texttt{ECCC TR26-352}) entire uniform unambiguous hierarchy: $\Pclass \subseteq \SOUP = \OUP \cap \coOUP$, $\SOUP$ self-lowness ($\OUP^{\SOUP} = \OUP$, $\SOUP^{\SOUP} = \SOUP$), single-query promise-to-language equivalences ($\OUP^{\prOUP[1]} = \OUP^{\OUP[1]}$, $\UP^{\prUP[1]} = \UP^{\UP[1]}$), language-oracle collapses ($\OUH \subseteq \Pclass^{\TALLY \cap \NP} \subseteq \Pclass_\parallel^{\ONP}$), the canonical four-way characterization $\OGTD[\NP] = \POptP = \OUGTD[\FP^{\ONP}, \coONP, \Pclass] = \OGTD[\ONP]$, and loose promise-oracle collapses ($\OUHb \subseteq \Pclass^{\prOUH} \subseteq \OGTD[\NP]$ and $\OUHb \subseteq \OUM \cap \Pclass^{\ONP}$ with $\OUM \subseteq \OM$). Finally, we prove an unconditional $\Ppoly$ ceiling across all 11 classes of the uniform $\OUP$/$\OUH$/$\OUM$/$\OGTD$ lattice (blocking a concrete diagonal language), bridge both $\SAT$ encodings so that $\NP \subseteq \OUH \implies \PH \subseteq \OM$, and prove a strictly choice-free (\texttt{[propext, Quot.sound]}) finite-window circuit dichotomy.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Ever since \citet{karp1982turing} proved that $\NP \subseteq \Ppoly$ collapses the polynomial hierarchy~$\PH$ to its second level, structural complexity theory has sought the tightest uniform class inside the second level capable of absorbing~$\PH$. Successive sharpenings lowered the collapse target through symmetric alternation $\StwoP$ \citep{russell1998symmetric,cai2007s2p}, oblivious symmetric alternation $\OtwoP$ \citep{chakaravarthy2006oblivious}, and recently the input-oblivious generator-tester-decoder classes $\ONP$, $\OMIN$, $\OM$, and $\OUM$ introduced by \citet{hirsch2026input} (\texttt{ECCC TR26-250}) and \citet{hirsch2026ultimate} (\texttt{ECCC TR26-328}). Because an input-oblivious verifier receives a single witness~$w_n$ for all inputs of length~$n$, every class in this lattice sits unconditionally inside~$\Ppoly$, creating a sharp ceiling that blocks unconditional super-polynomial circuit lower bounds of the form pioneered by \citet{kannan1982circuit} and \citet{santhanam2009circuit} from entering $\OM$ or $\OtwoP$.
+
+A parallel line of research initiated by \citet{valiant1976relative} ($\UP$) and \citet{lange1994unambiguous} studies unambiguous nondeterministic hierarchies, where every accepting computation carries a unique witness. Combining unambiguity with input-obliviousness yields $\OUP$, its same-witness symmetric intersection $\SOUP$, its language-oracle hierarchy $\OUH = \bigcup_k \mathsf{OU}\Sigma_k^p$, and its loose promise-oracle hierarchy $\OUHb$ modeled after \citet{hirsch2015probabilistic}. In \texttt{ECCC TR26-352}, \citet{hirsch2026note} proved that both unambiguous hierarchies collapse tightly into canonical polynomial-time oracle and optimization-advice classes \citep{krentel1988complexity}: $\OUH \subseteq \Pclass^{\TALLY \cap \NP} \subseteq \Pclass_\parallel^{\ONP}$, $\OGTD[\NP] = \POptP = \OUGTD[\FP^{\ONP}, \coONP, \Pclass] = \OGTD[\ONP]$, and $\OUHb \subseteq \OGTD[\NP] \subseteq \OUM \cap \Pclass^{\ONP}$ with $\OUM \subseteq \OM$.
+
+Formalizing these theorems in a proof assistant presents a concrete methodological trap. If complexity classes are defined using non-uniform circuit families or unclocked meta-level predicates, oblivious witness bounds degenerate into trivial advice wrappers and oracle query-length bounds become vacuous. Every verifier, oracle query generator, and generator-tester transducer in our Lean~4 \citep{moura2021lean4} development is therefore grounded directly on concrete clocked 1-tape 3-symbol Turing machine programs (\id{BinaryMachine.Program}) compiled systematically via a verified multi-register \id{StackBlock} / \id{BinaryBlock} intermediate representation.
+
+\paragraph{Contributions.}
+Across 24 published Lean~4 modules\footnote{Public source at \url{https://github.com/joshlf/pnp} (commit \texttt{a67333c}, Lean \texttt{v4.34.0}).} totaling 67,024 lines and 10,408 kernel-checked declarations (\cref{tab:claims}), we contribute:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Uniform clocked-machine input-oblivious lattice and ultimate Karp--Lipton collapse (\cref{sec:om}).} Three 100\%-computable modules ({\small\texttt{UniformOM\allowbreak{}CollapseCore}}, {\small\texttt{UniformOM\allowbreak{}Lattice}}, {\small\texttt{UniformOM\allowbreak{}Collapse}}, 9,410 LoC) formalizing $\ONP$, $\OMA$, $\OMIN$, $\OM$, $\OM_{\OGTD}$, and $\OtwoP = \ONP^{\prONP}$ over single clocked \id{BinaryMachine.Program}s, a concrete physical circuit evaluator \id{evalCircuitProg} and downward $\SAT$ self-reducer \id{satSelfReduceProg}, the collapse $\SAT \in \Ppoly \implies \PH \subseteq \OM$, and weight-$2/1$ Adleman derandomization $\OMA \subseteq \Ppoly$ \citep{adleman1978two}.
+  \item \textbf{Unambiguous oblivious base classes, $\SOUP$ self-lowness, and single-query reductions (\cref{sec:oup}).} Four 100\%-computable modules ({\small\texttt{UniformOUPCore}}, {\small\texttt{UniformOUHHierarchy}}, {\small\texttt{UniformOUHCollapse}}, {\small\texttt{UniformOUHMainTheorems}}, 13,341 LoC) mechanizing \id{ClockedOracleMachine}, \id{ClockedOracleTransducer}, $\Pclass \subseteq \SOUP \leftrightarrow \OUP \cap \coOUP$, $\OUP^{\SOUP} = \OUP$, $\SOUP^{\SOUP} = \SOUP$ (\texttt{TR26-352} Prop.~6.6(2)), and single-query promise-to-language equivalences $\OUP^{\prOUP[1]} = \OUP^{\OUP[1]}$ and $\UP^{\prUP[1]} = \UP^{\UP[1]}$ (\texttt{TR26-352} Thm.~6.5).
+  \item \textbf{Collapses of $\OUH$, canonical $\OGTD[\NP] = \POptP$, and loose $\OUHb$ (\cref{sec:hierarchies}).} Sixteen modules (43,310 LoC) mechanizing tally parallelization (\texttt{TR26-352} Prop.~2.6), $\OUH \subseteq \Pclass^{\TALLY \cap \NP} \subseteq \Pclass_\parallel^{\ONP}$ (Thm.~4.1, Cor.~4.2), the canonical four-way characterization $\OGTD[\NP] \leftrightarrow \POptP \leftrightarrow \OUGTD[\FP^{\ONP}, \coONP, \Pclass] \leftrightarrow \OGTD[\ONP]$ (Lem.~3.1, Cor.~3.2), certified-run resolution-tree $\OptP$ tower compilation proving $\OUHb \subseteq \Pclass^{\prOUH} \subseteq \OGTD[\NP]$ (Thm.~5.1), $\OUM \subseteq \OM$, and $\OUHb \subseteq \OUM \cap \Pclass^{\ONP}$ (Cor.~5.3).
+  \item \textbf{Unconditional 11-class $\Ppoly$ ceiling, $\SAT$ collapse bridges, and choice-free window dichotomy (\cref{sec:ceiling}).} {\small\texttt{UniformOUHKarpLipton}} (963 LoC) proves that all 11 classes of the uniform $\OUP$/$\OUH$/$\OUM$/$\OGTD$ lattice lie in $\Ppoly$ (excluding a concrete diagonal language \id{diagonalHardLang}), links both $\SAT$ encodings so that $\NP \subseteq \OUH \implies \PH \subseteq \OM$, and establishes a strictly choice-free (\texttt{[propext, Quot.sound]}) computable finite-window circuit dichotomy.
+\end{enumerate}
+
+\begin{table}[t]
+\centering
+\caption{Headline mechanized theorems, Lean~4 declarations, and kernel-audited axiom closures (\texttt{p}: \texttt{propext}, \texttt{q}: \texttt{Quot.sound}, \texttt{c}: \texttt{Classical.choice}).}
+\label{tab:claims}
+\footnotesize
+\setlength{\tabcolsep}{3.4pt}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.0cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{4.8cm} c@{}}
+\toprule
+\textbf{Result / Ref.} & \textbf{Formal Statement} & \textbf{Lean Theorem} & \textbf{Axioms} \\
+\midrule
+$\OM$ lattice \& $\OtwoP$ (\texttt{TR26-250/328}) & $\Pclass \subseteq \ONP \subseteq \OM = \coOM \subseteq \OMIN \cap \OtwoP$; $\OtwoP \leftrightarrow \ONP^{\prONP}$ & {\scriptsize\texttt{uniform\_bm\_om\_\allowbreak{}inclusion\_lattice}}, {\scriptsize\texttt{inBM\_O2P\_Uniform\_\allowbreak{}iff\_inBM\_ONP\_prONP}} & \texttt{p,c,q} \\
+Ultimate Karp--Lipton (\texttt{TR26-328}) & $\mathrm{InPPoly}(\mathrm{satWord}) \implies \mathrm{InBM\_PH} \subseteq \mathrm{InBM\_OM}$ & {\scriptsize\texttt{uniform\_bm\_ultimate\_karp\_\allowbreak{}lipton\_collapse\_to\_OM}} & \texttt{p,c,q} \\
+$\OM$/$\OMA$ $\Ppoly$ ceiling & $\OM, \OMIN, \OtwoP, \OMA \subseteq \Ppoly$ (Adleman $2/1$) & {\scriptsize\texttt{uniform\_bm\_om\_ppoly\_ceiling}} & \texttt{p,c,q} \\
+$\OUP$/$\SOUP$ lattice & $\Pclass \subseteq \SOUP \leftrightarrow \OUP \cap \coOUP$; $\OUP \subseteq \UP \cap \ONP \subseteq \OM \cap \Ppoly$ & {\scriptsize\texttt{oup\_containment\_lattice}} & \texttt{p,c,q} \\
+$\SOUP$ self-lowness (\texttt{TR26-352} P6.6) & $\OUP^{\SOUP} = \OUP$ and $\SOUP^{\SOUP} = \SOUP$ & {\scriptsize\texttt{inBM\_OUP\_SOUP\_eq\_OUP}}, {\scriptsize\texttt{inBM\_SOUP\_SOUP\_eq\_SOUP}} & \texttt{p,c,q} \\
+$1$-query equiv. (\texttt{TR26-352} T6.5) & $\OUP^{\prOUP[1]} = \OUP^{\OUP[1]}$ and $\UP^{\prUP[1]} = \UP^{\UP[1]}$ & {\scriptsize\texttt{thm\_6\_5\_oup\_one\_query}}, {\scriptsize\texttt{thm\_6\_5\_up\_one\_query}} & \texttt{p,c,q} \\
+Tally parallel (\texttt{TR26-352} P2.6) & For $T \in \TALLY \cap \NP$: $\Pclass^T = \Pclass_\parallel^T$ and $T \in \ONP$ & {\scriptsize\texttt{prop\_2\_6\_tally\_NP\_parallel}} & \texttt{p,c,q} \\
+$\OUH$ collapses (\texttt{TR26-352} T4.1/C4.2) & $\OUH \subseteq \Pclass^{\TALLY \cap \NP}$ and $\OUH \subseteq \Pclass_\parallel^{\ONP}$ & {\scriptsize\texttt{thm\_4\_1\_ouh\_subset\_\allowbreak{}p\_tally\_np}}, {\scriptsize\texttt{cor\_4\_2\_ouh\_subset\_\allowbreak{}p\_parallel\_onp}} & \texttt{p,c,q} \\
+Canonical 4-way (\texttt{TR26-352} L3.1/C3.2) & $\OGTD[\NP] \leftrightarrow \POptP \leftrightarrow \OUGTD[\FP^{\ONP}, \coONP, \Pclass] \leftrightarrow \OGTD[\ONP]$ & {\scriptsize\texttt{cor\_3\_2\_ogtd\_np\_\allowbreak{}eq\_p\_optp}} & \texttt{p,c,q} \\
+Loose $\OUHb$ collapse (\texttt{TR26-352} T5.1/C5.3) & $\OUHb \subseteq \Pclass^{\prOUH} \subseteq \OGTD[\NP]$; $\OUHb \subseteq \OUM \cap \Pclass^{\ONP}$; $\OUM \subseteq \OM$ & {\scriptsize\texttt{thm\_5\_1\_prouh\_subset\_\allowbreak{}ogtd\_np}}, {\scriptsize\texttt{cor\_5\_3\_ouh\_bullet\_\allowbreak{}subset\_oum\_and\_p\_onp}} & \texttt{p,c,q} \\
+11-class $\Ppoly$ ceiling & All 11 $\OUP$/$\OUH$/$\OUM$/$\OGTD$ classes $\subseteq \Ppoly$; blocks \id{diagonalHardLang} & {\scriptsize\texttt{uniform\_bm\_ouh\_\allowbreak{}ppoly\_ceiling}}, {\scriptsize\texttt{diagonalHardLang\_\allowbreak{}outside\_ouh\_lattice}} & \texttt{p,c,q} \\
+$\NP \subseteq \OUH$ collapse & Placing $\SAT$ (\id{satWord}/\id{satWordBin}) or $\NP$ in lattice $\implies \PH \subseteq \OM$ & {\scriptsize\texttt{uniform\_bm\_ouh\_karp\_\allowbreak{}lipton\_bridge}}, {\scriptsize\texttt{uniform\_bm\_np\_in\_ouh\_\allowbreak{}collapses\_ph}} & \texttt{p,c,q} \\
+Choice-free window dichotomy & Computable search returns $\SAT$ slice failure or circuit list $+$ hard duel & {\scriptsize\texttt{choice\_free\_oup\_window\_\allowbreak{}circuit\_dichotomy}} & \texttt{p,q} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Uniform Clocked-Machine Grounding and Kernel Audit}
+\label{sec:arch}
+
+All 24 modules share a concrete deterministic 1-tape, 3-symbol (\texttt{none}, \texttt{some false}, \texttt{some true}) Turing machine model \id{BinaryMachine} grounded over \texttt{Turing.TM0}. A single program $p : \id{BinaryMachine.Program}$ runs on input word $x \in \{0,1\}^*$ for an explicit polynomial clock $\id{bmClock}\, c\, k\, x := c \cdot (|x| + 1)^k$, returning \texttt{some b} if it halts with Boolean output $b$ within the clock budget. Structured inputs $(x, w)$ and $(x, u, v)$ are serialized unambiguously via self-delimiting packet codecs \id{pairPacket} and \id{triplePacket}.
+
+To represent adaptive and non-adaptive oracle access without abstract function-oracle shortcuts, {\small\texttt{UniformOUPCore}} and {\small\texttt{UniformOUHHierarchy}} define two explicit clocked-machine structures:
+\begin{itemize}[leftmargin=1.5em]
+  \item \emph{Clocked oracle machines (\id{ClockedOracleMachine}):} Bundles three concrete \id{BinaryMachine.Program}s $(p_{\mathrm{qcont}}, p_{\mathrm{qbit}}, p_{\mathrm{dec}})$ and polynomial clock/query bounds $(c_Q, k_Q, c_L, k_L, c_q, k_q, c_d, k_d)$. On packet $\mathrm{pkt}$ and oracle $O : \mathrm{Word} \to \mathrm{Bool}$, each round $r < c_Q(|\mathrm{pkt}|+1)^{k_Q}$ constructs a query word of length $\le c_L(|\mathrm{pkt}|+1)^{k_L}$ bit-by-bit from the transcript of prior oracle answers (\id{bmBuildQuery}), feeds the full transcript to $p_{\mathrm{dec}}$ (\id{ClockedOracleMachine.eval}), and records the exact query list (\id{queriesOf}). Non-adaptive evaluation (\id{evalNonAdaptive}) computes all queries from $(\mathrm{pkt}, 1^r)$ before reading any oracle answer.
+  \item \emph{Clocked oracle transducers (\id{ClockedOracleTransducer}):} Wraps a \id{ClockedOracleMachine} together with an output-length polynomial $c_{\mathrm{out}}(|x|+1)^{k_{\mathrm{out}}}$, emitting an advice word bit-by-bit via \id{evalWord}~$O\ x$ for generator-tester-decoder classes ($\OGTD$, $\OUGTD$).
+  \item \emph{Loose promise-oracle access (\id{PromiseValid}):} Given a disjoint promise pair $(O_{\mathrm{yes}}, O_{\mathrm{no}})$, an oracle $O : \mathrm{Word} \to \mathrm{Bool}$ is consistent (\id{PromiseValid}~$O_{\mathrm{yes}}\ O_{\mathrm{no}}\ O$) when $O(q) = \mathrm{true}$ on $O_{\mathrm{yes}}$ and $O(q) = \mathrm{false}$ on $O_{\mathrm{no}}$, with arbitrary answers outside the promise. Following \citet{hirsch2015probabilistic} and \citet{hirsch2026note}, loose oracle classes (\id{InBM_P_Oracle}, \id{InBM_prOUP_Oracle}, \id{InBM_OUH_Bullet}) require the machine to produce the correct answer (and unique witness) for \emph{every} consistent extension~$O$.
+\end{itemize}
+
+Compiling complex oracle simulations, witness verifiers, and resolution-tree checkers into 1-tape \id{BinaryMachine.Program}s is handled uniformly by a verified multi-register \id{StackBlock} / \id{BinaryBlock} compiler layer (\id{sbCompilePairDecider}, \id{compileQueryBuilder}, \id{sb_evalTallyTable}), which tracks exact polynomial step budgets at every composition boundary.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  suite/.style={draw=black!65, rounded corners=3pt, fill=leanbg, align=center, font=\scriptsize, inner sep=4.5pt, minimum width=4.4cm},
+  cls/.style={draw=black!75, thick, rounded corners=3pt, fill=blue!5, align=center, font=\scriptsize, inner sep=5pt, minimum width=4.5cm},
+  ceil/.style={draw=black!70, dashed, thick, rounded corners=3pt, fill=black!3, align=center, font=\scriptsize, inner sep=4.5pt, minimum width=21.2cm},
+  inarr/.style={-{Stealth[length=4.8pt]}, semithick, draw=blue!60!black},
+  darr/.style={-{Stealth[length=4.8pt]}, dashed, draw=black!60}
+]
+  \node[ceil]  (ppoly) at (8.4, 4.7) {\textbf{Unconditional Non-Uniform Ceiling: $\Ppoly$} \quad (\tid{uniform_bm_om_ppoly_ceiling} \& \tid{uniform_bm_ouh_ppoly_ceiling}; excludes \tid{diagonalHardLang})};
+
+  \node[cls]   (tally) at (0, 2.95)   {\textbf{$\Pclass^{\TALLY \cap \NP} \subseteq \Pclass_\parallel^{\ONP}$}\\Prop.~2.6, Thm.~4.1, Cor.~4.2};
+  \node[cls]   (om)    at (8.4, 2.95) {\textbf{$\OM$ ($\OM = \coOM$)}\\$\SAT \in \Ppoly \implies \PH \subseteq \OM$};
+  \node[suite] (o2p)   at (16.8, 2.95){\textbf{$\OMIN$, $\OtwoP = \ONP^{\prONP}$, $\OMA$}\\$\OM \subseteq \OMIN \cap \OtwoP$, $\OM_{\OGTD} \subseteq \OMA$};
+
+  \node[suite] (ouh)   at (0, 1.05)   {\textbf{$\OUH = \bigcup_k \mathsf{OU}\Sigma_k^p$}\\Language-oracle hierarchy};
+  \node[cls]   (ogtd)  at (8.4, 1.05) {\textbf{$\OGTD[\NP] = \POptP$}\\$= \OUGTD[\FP^{\ONP}\!,\coONP,\Pclass] = \OGTD[\ONP]$};
+  \node[suite] (oum)   at (16.8, 1.05){\textbf{$\OUM \cap \Pclass^{\ONP}$}\\$\OUM = \OUGTD[\FP^{\sOprMA}\!,\coONP,\Pclass]$};
+
+  \node[suite] (soup)  at (0, -0.85)  {\textbf{$\Pclass \subseteq \SOUP = \OUP \cap \coOUP$}\\$\SOUP^{\SOUP} = \SOUP$ (Prop.~6.6(2))};
+  \node[suite] (oup)   at (8.4, -0.85){\textbf{$\OUP$ ($\OUP^{\SOUP} = \OUP$)}\\$\OUP \subseteq \UP \cap \ONP$, Thm.~6.5};
+  \node[suite] (ouhb)  at (16.8, -0.85){\textbf{$\OUHb = \bigcup_k \OUH_{\bullet,k}$}\\Loose promise hierarchy};
+
+  \draw[inarr] (soup) -- (oup);
+  \draw[inarr] (oup.north west) -- node[below left=0.5pt, pos=0.45, font=\tiny]{$\OUP \subseteq \OUH$} (ouh.south east);
+  \draw[inarr] (oup) -- node[above=1pt, font=\tiny]{$\OUP \subseteq \OUHb$} (ouhb);
+  \draw[inarr] (ouh) -- node[left=1pt, font=\tiny]{Thm.~4.1 / Cor.~4.2} (tally);
+  \draw[inarr] (ouhb.north west) -- node[above right=0.5pt, pos=0.48, font=\tiny]{Thm.~5.1} (ogtd.south east);
+  \draw[inarr] (ogtd) -- node[above=1.5pt, font=\tiny]{Cor.~3.2 / 5.3} (oum);
+  \draw[inarr] (oum.north west) -- node[above right=0.5pt, pos=0.48, font=\tiny]{$\OUM \subseteq \OM$} (om.south east);
+  \draw[inarr] (om) -- node[above=1.5pt, font=\tiny]{$\OM \subseteq \OMIN \cap \OtwoP$} (o2p);
+  \draw[darr]  (tally.north) -- node[right=1pt, font=\tiny]{Tally $\to \Ppoly$} (0, 4.32);
+  \draw[darr]  (om.north) -- node[right=1pt, font=\tiny]{$\OM \subseteq \Ppoly$} (8.4, 4.32);
+  \draw[darr]  (o2p.north) -- node[right=1pt, font=\tiny]{Adleman $\OMA \subseteq \Ppoly$} (16.8, 4.32);
+\end{tikzpicture}%
+}
+\caption{Planar inclusion and collapse lattice across all 24 uniform clocked-\texttt{BinaryMachine} modules, linking \texttt{TR26-250}/\texttt{TR26-328} ($\OM$, $\OMIN$, $\OtwoP$, $\OMA$) with \texttt{TR26-352} ($\SOUP$, $\OUP$, $\OUH$, $\OUHb$, $\OGTD[\NP] = \POptP$, $\OUM$) below the unconditional $\Ppoly$ ceiling.}
+\label{fig:lattice}
+\end{figure}
+
+\cref{fig:lattice} displays the full inclusion and collapse lattice across both suites, and \cref{tab:modules} reports exact per-module metrics audited directly in the Lean~4.34.0 kernel via \id{Lean.collectAxioms} and \id{Lean.isNoncomputable}. Across all 24 modules (67,024 LoC, 10,408 declarations), zero \texttt{sorry}s and zero custom axioms occur; 8,586 declarations (82.5\%) avoid \texttt{Classical.choice}, 1,011 (9.7\%) have empty axiom closure \texttt{\#[]}, and 10,396 (99.88\%) are executable/computable, with exactly 12 \texttt{noncomputable} helper definitions explicitly inventoried in \cref{sec:limitations}.
+
+\begin{table}[htbp]
+\centering
+\caption{Kernel-audited metrics across all 24 uniform oblivious/unambiguous modules at commit \texttt{a67333c} (Lean~4.34.0; zero \texttt{sorry}s, zero custom axioms; \textbf{NC}: \texttt{noncomputable} count).}
+\label{tab:modules}
+\scriptsize
+\setlength{\tabcolsep}{3.4pt}
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+\textbf{Module (\texttt{PNP/})} & \textbf{LoC} & \textbf{Decls} & \textbf{Export.} & \textbf{\texttt{\#[]} Zero} & \textbf{Choice-free} & \textbf{Choice} & \textbf{Comp.} & \textbf{NC} \\
+\midrule
+\tid{UniformOMCollapseCore}          & 3,457 &   690 & 101 &  68 &   598 &    92 &   690 &  0 \\
+\tid{UniformOMLattice}               & 2,478 &   567 &  47 &  40 &   270 &   297 &   567 &  0 \\
+\tid{UniformOMCollapse}              & 3,475 &   746 &  21 &  91 &   479 &   267 &   746 &  0 \\
+\midrule
+\textbf{Subtotal (\tid{UniformOM*}, 3 mods)} & \textbf{9,410} & \textbf{2,003} & \textbf{169} & \textbf{199} & \textbf{1,347} & \textbf{656} & \textbf{2,003} & \textbf{0} \\
+\midrule
+\tid{UniformOUPCore}                 & 3,459 &   552 & 100 &  67 &   446 &   106 &   552 &  0 \\
+\tid{UniformOUHHierarchy}            & 3,291 &   496 &  74 &  61 &   413 &    83 &   496 &  0 \\
+\tid{UniformOUHCollapse}             & 3,212 &   751 &  21 &  50 &   650 &   101 &   751 &  0 \\
+\tid{UniformOUHMainTheorems}         & 3,379 &   554 &  32 &  31 &   495 &    59 &   554 &  0 \\
+\tid{UniformOUHTallyCollapse}        & 3,188 &   561 &  30 &  22 &   499 &    62 &   561 &  0 \\
+\tid{UniformOUHTallyClosure}         & 3,245 &   568 &  12 &  17 &   479 &    89 &   567 &  1 \\
+\tid{UniformOUHCanonicalCollapse}    & 3,014 &   385 &  19 &  23 &   327 &    58 &   384 &  1 \\
+\tid{UniformOUHCanonicalOptP}        & 3,477 &   439 &  18 &  53 &   375 &    64 &   439 &  0 \\
+\tid{UniformOUHCanonicalEquiv}       & 3,089 &   323 &   4 &  32 &   240 &    83 &   320 &  3 \\
+\tid{UniformOUHLooseOptP}            & 3,092 &   606 & 164 & 148 &   505 &   101 &   605 &  1 \\
+\tid{UniformOUHLooseOptPSound}       & 3,083 &   238 &  14 &  43 &   136 &   102 &   238 &  0 \\
+\tid{UniformOUHLooseCollapse}        & 3,410 &   553 &  23 &  55 &   522 &    31 &   553 &  0 \\
+\tid{UniformOUHLooseEvaluators}      & 1,822 &   364 &  25 &  41 &   348 &    16 &   364 &  0 \\
+\tid{UniformOUHLooseTreeExtract}     & 2,322 &   319 &   9 &  32 &   306 &    13 &   319 &  0 \\
+\tid{UniformOUHLooseEvalTrees}       & 2,562 &   339 &  15 &  35 &   308 &    31 &   339 &  0 \\
+\tid{UniformOUHLooseCertStep}        & 3,116 &   394 &  30 &  23 &   337 &    57 &   394 &  0 \\
+\tid{UniformOUHLooseCertCompile}     &   991 &   113 &   2 &  16 &   105 &     8 &   113 &  0 \\
+\tid{UniformOUHLooseMain}            & 2,671 &   264 &  54 &  23 &   256 &     8 &   264 &  0 \\
+\tid{UniformOUHLooseDecide}          & 1,369 &    96 &   4 &  20 &    91 &     5 &    96 &  0 \\
+\tid{UniformOUHSynth}                & 2,859 &   377 &   8 &  13 &   331 &    46 &   371 &  6 \\
+\tid{UniformOUHKarpLipton}           &   963 &   113 &  26 &   7 &    70 &    43 &   113 &  0 \\
+\midrule
+\textbf{Subtotal (\tid{UniformOU*}, 21 mods)} & \textbf{57,614} & \textbf{8,405} & \textbf{684} & \textbf{812} & \textbf{7,239} & \textbf{1,166} & \textbf{8,393} & \textbf{12} \\
+\textbf{Grand Total (24 modules)}    & \textbf{67,024} & \textbf{10,408} & \textbf{853} & \textbf{1,011} & \textbf{8,586} & \textbf{1,822} & \textbf{10,396} & \textbf{12} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Uniform Input-Oblivious Lattice and Ultimate Karp--Lipton Collapse (\texttt{TR26-250} \& \texttt{TR26-328})}
+\label{sec:om}
+
+Building on \citet{chakaravarthy2006oblivious}, \citet{hirsch2026input}, and \citet{hirsch2026ultimate}, {\small\texttt{UniformOM\allowbreak{}CollapseCore}} defines six uniform input-oblivious classes over clocked \id{BinaryMachine.Program} verifiers:
+\begin{itemize}[leftmargin=1.5em]
+  \item \id{InBM_ONP} ($\ONP$) and \id{InBM_prONP} ($\prONP$): At each length~$n$, a single bounded witness $w_n$ ($|w_n| \le c_w(n+1)^{k_w}$) causes $p$ to accept $\id{pairPacket}\ x\ w_n$ on every YES instance of length~$n$, while every bounded witness~$w'$ is rejected on NO instances.
+  \item \id{InBM_OMA} ($\OMA$) and \id{InBM_prOMA} ($\prOMA$): Replaces deterministic verification with acceptance fraction $\ge 2/3$ over uniform random strings $r \in \{0,1\}^{m_r}$ on YES instances and $\le 1/3$ against every bounded witness~$w'$ on NO instances.
+  \item \id{InBM_OM} ($\OM$) and \id{InBM_OMIN} ($\OMIN$): Pairs a decoder program $p_D$ with a tester program $p_T$. In $\OM$, both the generator witness $g_n$ and refutation witness $v_n$ depend only on~$n$: $p_D(x, g_n) = L(x)$, $p_T(x, g_n, v') = \mathrm{true}$ for all bounded $v'$ when $L(x) = \mathrm{true}$, and $p_T(x, g', v_n) = \mathrm{false}$ for all bounded $g'$ when $L(x) = \mathrm{false}$. In $\OMIN$, the refuter $v$ on NO instances may depend on~$x$.
+  \item \id{InBM_OM_OGTD} ($\OM_{\OGTD}$) and \id{InBM_O2P_Uniform} ($\OtwoP$): $\OM_{\OGTD}$ adds a randomized generator program $p_G$ producing a valid $g$ for $\ge 2/3$ of coin strings $r$ tested by an $x$-independent Stage-1 tester $p_{T1}(0^n, g, v')$, while $\OtwoP$ captures uniform oblivious symmetric alternation on \id{triplePacket}~$x\ u\ v$.
+\end{itemize}
+
+{\small\texttt{UniformOMLattice}} compiles composite \id{BinaryBlock} gadgets to prove every inclusion unconditionally on concrete clocked machines, including the exact symmetric oracle characterization $\OtwoP \leftrightarrow \ONP^{\prONP}$ via oblivious $\mathsf{OR}$-witness aggregation:
+
+\begin{theorem}[Uniform Clocked-Machine $\OM$ Inclusion Lattice]
+\label{thm:om-lattice}
+For every binary language $L : \mathrm{Word} \to \mathrm{Bool}$ (\id{uniform_bm_om_inclusion_lattice}, \id{inBM_OM_compl}, \id{inBM_O2P_Uniform_iff_inBM_ONP_prONP}):
+\begin{enumerate}[leftmargin=1.5em]
+  \item $\mathrm{InP}(L) \implies \mathrm{InBM\_ONP}(L) \implies \mathrm{InBM\_OM}(L)$, and $\mathrm{InBM\_OM}$ is closed under complement.
+  \item $\mathrm{InBM\_OM}(L) \implies \mathrm{InBM\_OMIN}(L) \land \mathrm{InBM\_O2P\_Uniform}(L)$, while $\mathrm{InBM\_OM\_OGTD}(L)$ implies both $\mathrm{InBM\_OM}(L)$ and $\mathrm{InBM\_OMA}(L)$.
+  \item $\mathrm{InBM\_O2P\_Uniform}(L) \iff \mathrm{InBM\_ONP\_prONP}(L)$ over uniform adaptive clocked oracle verifiers.
+\end{enumerate}
+\end{theorem}
+
+To establish the uniform Karp--Lipton collapse into $\OM$, {\small\texttt{UniformOMCollapseCore}} constructs two concrete polynomial-time \id{BinaryMachine.Program}s: a pure DAG Boolean circuit evaluator \id{evalCircuitProg} and a downward $\SAT$ self-reducer \id{satSelfReduceProg} that takes a serialized list of slice circuits and verifies a reconstructed satisfying assignment on the input formula. In {\small\texttt{UniformOMCollapse}}, if \id{SATCertificate.satWord} has polynomial-size circuits, then \id{satSelfReduceProg} puts $\SAT$ into $\ONP$ (\id{satWord_inBM_ONP_of_inPPoly}), collapsing $\NP \subseteq \ONP$, $\Sigma_2^p \cup \Pi_2^p \subseteq \OM$, and by induction over alternation depth the entire clocked polynomial hierarchy $\PH$ into $\OM$. Conversely, hardwiring oblivious witnesses into polynomial-size circuits and executing constructive weight-$2/1$ Adleman majority derandomization \citep{adleman1978two} (\id{adleman_good_coin_tuple}) bounds all six classes inside $\Ppoly$:
+
+\begin{theorem}[Ultimate Karp--Lipton Collapse to $\OM$ and $\Ppoly$ Ceiling]
+\label{thm:kl-om}\leavevmode
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Collapse (\id{uniform_bm_ultimate_karp_lipton_collapse_to_OM}):} If $\mathrm{InPPoly}(\mathrm{satWord})$, then $\mathrm{InNP} \subseteq \mathrm{InBM\_ONP}$, $\mathrm{InBM\_Sigma2P} \cup \mathrm{InBM\_Pi2P} \subseteq \mathrm{InBM\_OM}$, and $\mathrm{InBM\_PH} \subseteq \mathrm{InBM\_OM}$.
+  \item \emph{Ceiling (\id{uniform_bm_om_ppoly_ceiling}, \id{uniform_bm_om_ppoly_ceiling_blocks_superpoly}):} Every language in $\ONP$, $\OM$, $\OMIN$, $\OtwoP$, $\OM_{\OGTD}$, or $\OMA$ belongs to $\Ppoly$; any super-polynomial language ($\neg \mathrm{InPPoly}(L)$) lies outside all six classes.
+\end{enumerate}
+\end{theorem}
+
+\section{Input-Oblivious Unambiguous Classes, Single-Query Reductions, and \texorpdfstring{$\SOUP$}{SOUP} Self-Lowness (\texttt{TR26-352} \S6)}
+\label{sec:oup}
+
+Following \citet{valiant1976relative}, \citet{hirsch2026input}, and \citet{hirsch2026note}, {\small\texttt{UniformOUPCore}} defines uniform clocked-machine unambiguous complexity classes:
+\begin{itemize}[leftmargin=1.5em]
+  \item \id{InBM_UP} ($\UP$) and \id{InBM_prUP} ($\prUP$): A single clocked \id{BinaryMachine.Program} $p$ accepts \emph{exactly one} bounded witness $w$ ($|w| \le c_w(|x|+1)^{k_w}$) on each YES instance and rejects all bounded witnesses on NO instances.
+  \item \id{InBM_OUP} ($\OUP$) and \id{InBM_prOUP} ($\prOUP$): Strengthens $\UP$ so that at each length~$n$, a \emph{single} slice-wide witness $w_n$ is the unique bounded witness accepted by $p$ on every YES instance of length~$n$, while every $w' \ne w_n$ is rejected on YES instances and every bounded $w'$ is rejected on NO instances.
+  \item \id{InBM_SOUP} ($\SOUP$): Same-witness oblivious unambiguous polynomial time, where a pair of clocked verifiers $(p_Y, p_Z)$ share the \emph{exact same} length-$n$ unique witness $w_n$ deciding $L$ and $\overline{L}$ respectively.
+\end{itemize}
+
+Across \id{UniformOUPCore}, \id{UniformOUHHierarchy}, \id{UniformOUHCollapse}, and \id{UniformOUHMainTheorems} (all 100\% computable), we compile oblivious witness-pairing and oracle-simulation machines proving the base lattice, $\SOUP$ self-lowness, and single-query promise-to-language collapses of \citet{hirsch2026note}:
+
+\begin{theorem}[$\OUP$/$\SOUP$ Lattice, $\SOUP$ Self-Lowness, and Single-Query Equivalences]
+\label{thm:oup-soup}
+For every binary language $L : \mathrm{Word} \to \mathrm{Bool}$:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Containment lattice (\id{oup_containment_lattice}):} $\mathrm{InBM\_P\_Clocked}(L) \implies \mathrm{InBM\_SOUP}(L)$, $\mathrm{InBM\_SOUP}(L) \iff \mathrm{InBM\_OUP}(L) \land \mathrm{InBM\_OUP}(\overline{L})$, $\mathrm{InBM\_OUP}(L) \implies \mathrm{InBM\_UP}(L) \land \mathrm{InBM\_ONP}(L)$, and $\mathrm{InBM\_OUP}(L)$ implies membership in $\OM$, $\OMIN$, $\OtwoP$, $\OMA$, and $\Ppoly$.
+  \item \emph{$\SOUP$ self-lowness (\texttt{TR26-352} Prop.~6.6(2)):} $\OUP^{\SOUP} = \OUP$ (\id{inBM_OUP_SOUP_eq_OUP}) and $\SOUP^{\SOUP} = \SOUP$ (\id{inBM_SOUP_SOUP_eq_SOUP}).
+  \item \emph{Single-query promise-to-language equivalence (\texttt{TR26-352} Thm.~6.5):} A single loose query to a $\prOUP$ (resp.\ $\prUP$) oracle inside an $\OUP$ (resp.\ $\UP$) computation reduces to a single query to a total language oracle in $\OUP$ (resp.\ $\UP$):
+  \[
+    \OUP^{\prOUP[1]} = \OUP^{\OUP[1]} \qquad\text{and}\qquad \UP^{\prUP[1]} = \UP^{\UP[1]}
+  \]
+  (\id{thm_6_5_oup_one_query}, \id{thm_6_5_up_one_query}).
+\end{enumerate}
+\end{theorem}
+
+The $\SOUP = \OUP \cap \coOUP$ direction pairs the length-$n$ witnesses $(w_n^+, w_n^-)$ of $L$ and $\overline{L}$ into a single packet $\id{pairPacket}\ w_n^+\ w_n^-$ whenever both slices are nonempty, falling back to canonical tag bits on empty slices; for $\SOUP$ self-lowness, an $\OUP^{\SOUP}$ verifier guesses the combined witness tuple $(w_n^{\mathrm{base}}, w_0^{\mathrm{orc}}, \dots, w_{L_q}^{\mathrm{orc}})$ covering all oracle query lengths up to $L_q = c_L(|pkt|+1)^{k_L}$ and resolves every oracle query unambiguously using $(p_Y, p_Z)$.
+
+\section{Collapses of \texorpdfstring{$\OUH$}{OUH}, Canonical \texorpdfstring{$\OGTD[\NP] = \POptP$}{OGTD[NP] = P/OptP}, and Loose \texorpdfstring{$\OUHb$}{OUH-bullet} (\texttt{TR26-352} \S\S3--5)}
+\label{sec:hierarchies}
+
+We formalize both unambiguous oblivious hierarchies of \citet{hirsch2026note} in \id{UniformOUHHierarchy}:
+\begin{itemize}[leftmargin=1.5em]
+  \item \emph{Language-oracle hierarchy ($\OUH$):} $\id{InBM_OUSigmaK}\ 0 := \id{InBM_P_Clocked}$, $\id{InBM_OUSigmaK}\ (k+1)\ L$ holds when $\exists A,\ \id{InBM_OUSigmaK}\ k\ A \land \id{InBM_OUP_Lang}\ A\ L$, and $\id{InBM_OUH}\ L := \exists k,\ \id{InBM_OUSigmaK}\ k\ L$.
+  \item \emph{Loose promise-oracle hierarchy ($\OUHb$):} $\id{InBM_prOUHK}\ 0 := \id{InBM_prP}$, $\id{InBM_prOUHK}\ (k+1)\ G_{\mathrm{yes}}\ G_{\mathrm{no}}$ holds when $\exists O_{\mathrm{yes}}\, O_{\mathrm{no}},\ \id{InBM_prOUHK}\ k\ O_{\mathrm{yes}}\ O_{\mathrm{no}} \land \id{InBM_prOUP_Oracle}\ O_{\mathrm{yes}}\ O_{\mathrm{no}}\ G_{\mathrm{yes}}\ G_{\mathrm{no}}$, with language slice $\id{InBM_OUH_Bullet}\ L := \exists k,\ \id{InBM_prOUHK}\ k\ L\ \overline{L}$.
+\end{itemize}
+
+\subsection{Tally Parallelization and Collapse of \texorpdfstring{$\OUH$}{OUH}}
+\label{subsec:ouh-tally}
+
+A tally language $T$ (\id{InBM_Tally}) contains only unary strings $1^m$ (\texttt{List.replicate m true}). Because a polynomial-time machine querying $T$ can ask at most polynomially many lengths $1^0, \dots, 1^{L_q}$ independently of prior answers, \id{UniformOUHTallyCollapse} proves Proposition~2.6 of \citet{hirsch2026note}: every $T \in \TALLY \cap \NP$ lies in $\ONP$ and satisfies $\Pclass^T = \Pclass_\parallel^T$ (\id{prop_2_6_tally_NP_parallel}).
+
+To collapse the entire language-oracle hierarchy $\OUH$ into $\Pclass^{\TALLY \cap \NP}$, \id{UniformOUHTallyClosure} and \id{UniformOUHCanonicalCollapse} prove that $\OUP^{\Pclass^{T}}$ collapses back into $\Pclass^{T'}$ for an enriched tally $\NP$ oracle $T' \in \TALLY \cap \NP$ encoding the bit-by-bit unique witness certificates of length $n$ together with the answers of $T$ up to the maximum query length. Inducting on hierarchy level $k$ yields:
+
+\begin{theorem}[$\OUH$ Tally and Non-Adaptive $\ONP$ Collapses (\texttt{TR26-352} Thm.~4.1 \& Cor.~4.2)]
+\label{thm:ouh-tally}
+For every language $L \in \mathrm{InBM\_OUH}$:
+\begin{enumerate}[leftmargin=1.5em]
+  \item There exists $T \in \mathrm{InBM\_Tally\_NP}$ such that $\mathrm{InBM\_P\_Lang}\, T\, L$, i.e., $\OUH \subseteq \Pclass^{\TALLY \cap \NP}$ (\id{thm_4_1_ouh_subset_p_tally_np}).
+  \item Combining (1) with \id{prop_2_6_tally_NP_parallel} yields $T \in \mathrm{InBM\_ONP}$ deciding $L$ via non-adaptive queries, i.e., $\OUH \subseteq \Pclass_\parallel^{\ONP}$ (\id{cor_4_2_ouh_subset_p_parallel_onp}).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Canonical Four-Way Equivalence (\texorpdfstring{$\OGTD[\NP] = \POptP = \OGTD[\ONP]$}{OGTD[NP] = P/OptP = OGTD[ONP]})}
+\label{subsec:canonical}
+
+In \id{UniformOUHHierarchy}, we formalize the general generator-tester-decoder schema \id{InBM_OGTD_OracleClass} ($\OGTD[\FP^X, B, C]$), its tester-free specialization \id{InBM_OGTD_NoTester} ($\OGTD[\FP^X, *, C]$), its unique-advice variant \id{InBM_OUGTD_OracleClass} ($\OUGTD[\FP^X, B, C]$ requiring $\exists! a$ of length $G.\mathrm{outLen}(1^n)$ passing tester $T \in B$), and uniform optimization-advice $\POptP$ (\id{InBM_P_OptP}) following \citet{krentel1988complexity}, where $h(n)$ is the lexicographically largest word of length $c_w(n+1)^{k_w}$ accepted by a clocked verifier $p$ on $\id{pairPacket}\, 1^n\, a$.
+
+Across \id{UniformOUHCanonicalOptP} and \id{UniformOUHCanonicalEquiv}, we formalize the circular chain of uniform clocked compilations:
+\begin{itemize}[leftmargin=1.5em]
+  \item $\OGTD[\NP] \subseteq \POptP$: Simulates the $\FP^{\NP}$ generator $G(1^n)$ by encoding the query transcript alongside $\NP$ certificates for all YES queries and taking the lexicographically maximal valid transcript-certificate advice word (maximizing the bit-vector of YES answers forces every NO answer to be truthful).
+  \item $\POptP \subseteq \OUGTD[\FP^{\ONP}, \coONP, \Pclass]$: Builds a prefix-maximizing $\ONP$ oracle querying whether a valid extension exists above a candidate prefix, generates $h(n)$ bit-by-bit via a \id{ClockedOracleTransducer}, and certifies uniqueness of $h(n)$ with a $\coONP$ tester rejecting any advice beaten by a strictly larger valid word.
+  \item $\OUGTD[\FP^{\ONP}, \coONP, \Pclass] \subseteq \OGTD[\ONP] \subseteq \OGTD[\NP]$: Drops the tester and lifts $\ONP \subseteq \NP$.
+\end{itemize}
+
+\begin{theorem}[Canonical Four-Way Characterization (\texttt{TR26-352} Lem.~3.1 \& Cor.~3.2)]
+\label{thm:canonical-ogtd}
+For every binary language $L : \mathrm{Word} \to \mathrm{Bool}$ (\id{lem_3_1_ogtd_np_canonical}, \id{cor_3_2_ogtd_np_eq_p_optp}):
+\[
+\begin{aligned}
+  \mathrm{InBM\_OGTD\_NP}(L) &\iff \mathrm{InBM\_P\_OptP}(L) \\
+  &\iff \mathrm{InBM\_OUGTD\_ONP\_coONP}(L) \iff \mathrm{InBM\_OGTD\_ONP}(L).
+\end{aligned}
+\]
+\end{theorem}
+
+\subsection{Loose Promise-Oracle Hierarchy \texorpdfstring{$\OUHb$}{OUH-bullet}, Resolution-Tree \texorpdfstring{$\OptP$}{OptP} Compilation, and \texorpdfstring{$\OUM \subseteq \OM$}{OUM in OM}}
+\label{subsec:loose}
+
+Collapsing the loose promise-oracle hierarchy $\OUHb$ is the deepest engineering layer of the development, spanning 11 modules (\id{UniformOUHLooseOptP} through \id{UniformOUHLooseDecide} plus \id{UniformOUHSynth}, 27,297 LoC). Unlike $\OUH$, a level-$k$ loose promise machine $\mathrm{InBM\_prOUHK}\, k$ may issue queries outside the lower-level promise, and its unique witness can depend on how off-promise queries are answered.
+
+Following Section~5 of \citet{hirsch2026note}, we formalize a two-layer certified-run / resolution-tree $\OptP$ reduction:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Pure resolution-tree semantics (\id{UniformOUHLooseOptP}, \id{UniformOUHLooseOptPSound}):} Extracts a bounded $\prOUP$ tower \id{OUPTowerSpec} from any $\mathrm{InBM\_prOUHK}\, k$ derivation, defines pure certified evaluation trees \id{evalCertTree} and round-by-round verifier \id{optVerifyTowerFn}, and proves lexicographic-maximum soundness (\id{optVerifyTower_lexMax_sound}): any lexicographically largest valid tower advice encodes the true unambiguous witnesses across all consistent promise extensions, allowing deterministic decoding via \id{optDecideTowerFn}.
+  \item \emph{Uniform \id{StackBlock} tower compilation ({\small\texttt{UniformOUHLooseCollapse}}--{\small\texttt{LooseDecide}}):} Compiles \id{optVerifyTowerFn} and \id{optDecideTowerFn} into concrete polynomial-time \id{BinaryMachine.Program}s via six modular evaluators ({\small\texttt{Loose\allowbreak{}Evaluators}}, {\small\texttt{LooseTree\allowbreak{}Extract}}, {\small\texttt{LooseEval\allowbreak{}Trees}}, {\small\texttt{LooseCert\allowbreak{}Step}}, {\small\texttt{LooseCert\allowbreak{}Compile}}, {\small\texttt{LooseMain}}), proving $\OUHb \subseteq \Pclass^{\prOUH} \subseteq \POptP = \OGTD[\NP]$ (\id{thm_5_1_prouh_subset_ogtd_np}).
+  \item \emph{$\OUM \subseteq \OM$ and $\OGTD[\ONP] \subseteq \Pclass^{\ONP}$ (\id{UniformOUHSynth}):} Formalizes subset oblivious promise Merlin--Arthur (\id{InBM_sOprMA}) and $\OUM := \OUGTD[\FP^{\sOprMA}, \coONP, \Pclass]$ (\id{InBM_OUM}), proves $\ONP \subseteq \sOprMA$, compiles a clocked verifier showing $\OUGTD[X, \coONP, \Pclass] \subseteq \OM$ (hence $\OUM \subseteq \OM$), and compiles a combined \id{ClockedOracleMachine} proving $\OGTD[\ONP] \subseteq \Pclass^{\ONP}$.
+\end{enumerate}
+
+\begin{theorem}[Loose $\OUHb$ Collapses and $\OUM \subseteq \OM$ (\texttt{TR26-352} Thm.~5.1, Cor.~5.3, \& \S2.2)]
+\label{thm:loose-ouh}
+For every binary language $L : \mathrm{Word} \to \mathrm{Bool}$:
+\begin{enumerate}[leftmargin=1.5em]
+  \item $\mathrm{InBM\_OUH\_Bullet}(L) \implies \mathrm{InBM\_OGTD\_NP}(L)$ (\id{thm_5_1_prouh_subset_ogtd_np}).
+  \item $\mathrm{InBM\_OUH\_Bullet}(L) \implies \mathrm{InBM\_OUM}(L) \land (\exists A,\ \mathrm{InBM\_ONP}(A) \land \mathrm{InBM\_P\_Lang}\, A\, L)$ (\id{cor_5_3_ouh_bullet_subset_oum_and_p_onp}).
+  \item $\mathrm{InBM\_OUM}(L) \implies \mathrm{InBM\_OM}(L)$ (\id{inBM_OUM_subset_inBM_OM}).
+\end{enumerate}
+\end{theorem}
+
+\cref{fig:tr26-352} shows the bundled theorem \id{hirsch_tr26_352_main_theorems} in \id{PNP/UniformOUHSynth.lean}, assembling \cref{thm:oup-soup,thm:ouh-tally,thm:canonical-ogtd,thm:loose-ouh} in one statement.
+
+\begin{figure}[t]
+\begin{lstlisting}
+theorem hirsch_tr26_352_main_theorems (L : Word → Bool) :
+    ((InBM_P_Clocked L → InBM_SOUP L) ∧
+      (InBM_SOUP L ↔ InBM_OUP L ∧ InBM_OUP (fun x => !L x)) ∧
+      (InBM_OUP L → InBM_UP L ∧ InBM_ONP L) ∧
+      (InBM_OUP L → InBM_OM L ∧ InBM_OMIN L ∧ InBM_O2P_Uniform L ∧ InBM_OMA L ∧ InPPoly L)) ∧
+    ((∃ A : Word → Bool, InBM_SOUP A ∧ InBM_OUP_Lang A L) ↔ InBM_OUP L) ∧
+    ((∃ A : Word → Bool, InBM_SOUP A ∧ InBM_SOUP_Lang A L) ↔ InBM_SOUP L) ∧
+    ((∃ O_yes O_no, InBM_prOUP O_yes O_no ∧ InBM_prOUP_OneQuery O_yes O_no L (fun x => !L x)) ↔
+      (∃ A, InBM_OUP A ∧ InBM_OUP_OneQuery A L)) ∧
+    ((∃ O_yes O_no, InBM_prUP O_yes O_no ∧ InBM_prUP_OneQuery O_yes O_no L (fun x => !L x)) ↔
+      (∃ A, InBM_UP A ∧ InBM_UP_OneQuery A L)) ∧
+    (InBM_OUH L → ∃ T : Word → Bool, InBM_Tally_NP T ∧ InBM_P_Lang T L) ∧
+    (InBM_OUH L → ∃ T : Word → Bool, InBM_ONP T ∧ InBM_P_Parallel_Lang T L) ∧
+    ((InBM_OGTD_NP L ↔ InBM_P_OptP L) ∧ (InBM_P_OptP L ↔ InBM_OUGTD_ONP_coONP L) ∧
+      (InBM_OUGTD_ONP_coONP L ↔ InBM_OGTD_ONP L)) ∧
+    (InBM_OUH_Bullet L → InBM_OGTD_NP L) ∧
+    (InBM_OUH_Bullet L → InBM_OUM L ∧ (∃ A : Word → Bool, InBM_ONP A ∧ InBM_P_Lang A L)) ∧
+    (InBM_OUM L → InBM_OM L)
+\end{lstlisting}
+\caption{Signature of \texttt{hirsch\_tr26\_352\_main\_theorems} in \texttt{PNP/UniformOUHSynth.lean}.}
+\label{fig:tr26-352}
+\end{figure}
+
+\section{Unconditional \texorpdfstring{$\Ppoly$}{P/poly} Ceiling, \texorpdfstring{$\SAT$}{SAT} Collapse Bridges, and Choice-Free Window Dichotomy}
+\label{sec:ceiling}
+
+\id{UniformOUHKarpLipton} connects the entire \texttt{TR26-352} unambiguous hierarchy back to circuit complexity, Karp--Lipton collapses, and constructive finite-window circuit dichotomies inspired by \citet{gutfreund2007if}, \citet{kannan1982circuit}, and \citet{santhanam2009circuit}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Tally-table circuit compilation and 11-class $\Ppoly$ ceiling:} Compiling any tally-oracle language $\mathrm{InBM\_P\_Lang}\, T\, L$ ($T \in \TALLY$) into polynomial-size Boolean circuits via \id{sb_evalTallyTable} and \id{hardwireDagCircuit} (\id{inBM_P_Tally_implies_inPPoly}), combined with $\OUM \subseteq \OM \subseteq \Ppoly$ and \cref{thm:ouh-tally,thm:canonical-ogtd,thm:loose-ouh}, places all 11 uniform classes ($\Pclass$, $\SOUP$, $\OUP$, $\OUH$, $\OUHb$, $\OUM$, $\OGTD[\NP]$, $\POptP$, $\OUGTD[\FP^{\ONP}, \coONP, \Pclass]$, $\OGTD[\ONP]$, and $\TALLY \cap \NP$) unconditionally inside $\Ppoly$. Thus, our concrete super-polynomial diagonal language \id{diagonalHardLang} lies outside the entire lattice (\id{diagonalHardLang_outside_ouh_lattice}).
+  \item \emph{Dual-$\SAT$ Karp--Lipton bridge:} Proves $\mathrm{InNP}(\mathrm{satWordBin})$ for the compact binary CNF encoding \id{BinarySATCodecBridge.satWordBin} and transfers \cref{thm:kl-om}(1) across \id{inPPoly_satWordBin_iff_inPPoly_satWord}: placing either \id{satWord}, \id{satWordBin}, or all of $\NP$ into any class of the $\OUP$/$\OUH$/$\OUM$/$\OGTD$ lattice implies $\SAT \in \Ppoly$, $\NP \subseteq \ONP$, and $\PH \subseteq \OM$.
+  \item \emph{Strict \texttt{[propext, Quot.sound]} choice-free finite-window dichotomy:} Because upstream \id{BinaryMachine.step} uses \texttt{Classical.choice}, we separate the pure circuit-search core from machine lifting. For every polynomial budget $(c, k)$ and threshold $N_0$, the computable search function \id{uniformOUPWindowCounterexample?}~$c\ k\ N_0$ scans the explicit finite window $[N_0, M_0)$ without \texttt{Classical.choice} (\cref{fig:choice-free}), returning either an explicit $\SAT$ slice $l \in [N_0, M_0)$ lacking $c(l+1)^k$-bit circuits or both an explicit circuit-family list \id{Cs} covering $[0, M_0)$ and a concrete prefix-duel language \id{fixedTableDuelLang}~$S_0$ evading $S_0$-bit circuits at $n_0 \ge N_0$. Compiling the prefix tree of \id{fixedTableDuelLang}~$S_0$ directly into a clocked \id{BinaryMachine.Block} (\id{fixedTableDuelLang_inBM_P_Clocked}) lifts this result simultaneously into $\Pclass$, $\SOUP$, $\OUP$, $\UP$, $\ONP$, $\OUH$, $\OUHb$, and $\OM$ (\id{constructive_uniform_bm_oup_window_dichotomy}).
+\end{enumerate}
+
+\begin{theorem}[$\Ppoly$ Ceiling, $\NP \subseteq \OUH$ Collapse, and Choice-Free Window Dichotomy]
+\label{thm:ceiling-dichotomy}\leavevmode
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{11-class $\Ppoly$ ceiling (\id{uniform_bm_ouh_ppoly_ceiling}, \id{diagonalHardLang_outside_ouh_lattice}):} Every language in $\Pclass$, $\SOUP$, $\OUP$, $\OUH$, $\OUHb$, $\OUM$, $\OGTD[\NP]$, $\POptP$, $\OUGTD[\FP^{\ONP},\allowbreak \coONP,\allowbreak \Pclass]$, $\OGTD[\ONP]$, or $\TALLY \cap \NP$ belongs to $\Ppoly$; \id{diagonalHardLang} lies outside all of them.
+  \item \emph{Karp--Lipton transfer (\id{uniform_bm_ouh_karp_lipton_bridge}, \id{uniform_bm_np_in_ouh_collapses_ph}):} If $\mathrm{satWord}$, $\mathrm{satWordBin}$, or $\NP$ belongs to any class of the uniform $\OUP$/$\OUH$/$\OUM$/$\OGTD$ lattice, then $\mathrm{InBM\_PH} \subseteq \mathrm{InBM\_OM}$.
+  \item \emph{Strict choice-free finite-window dichotomy (\id{choice_free_oup_window_circuit_dichotomy}, \cref{fig:choice-free}):} Proved in \texttt{[propext, Quot.sound]} with zero \texttt{Classical.choice}, and lifted to all eight clocked classes $\Pclass, \SOUP, \OUP, \UP, \ONP, \OUH, \OUHb, \OM$ in \id{constructive_uniform_bm_oup_window_dichotomy} and \id{uniform_bm_hirsch_tr26_352_unified_synthesis}.
+\end{enumerate}
+\end{theorem}
+
+\begin{figure}[t]
+\begin{lstlisting}
+theorem choice_free_oup_window_circuit_dichotomy (c k N₀ : Nat) :
+    let n₀ := SymmetricAlternationKannan.windowTargetLen c k N₀
+    let S₀ := c * (n₀ + 1) ^ k
+    let M₀ := KannanTheorem.synthMaxLen (prefixVarCount S₀) S₀
+    (∃ l : Nat, N₀ ≤ l ∧ l < M₀ ∧
+      ¬HasCircuitOfBitSize SATCertificate.satWord l (c * (l + 1) ^ k)) ∨
+    ((∃ Cs : List OracleCircuit.Circuit, ∃ hlen : Cs.length = M₀,
+        ∀ l (hl : l < M₀),
+          ComputesSlice (Cs[l]'(hlen ▸ hl)) SATCertificate.satWord l ∧
+          (N₀ ≤ l → (OracleCircuit.encode (Cs[l]'(hlen ▸ hl))).length ≤ c * (l + 1) ^ k)) ∧
+      N₀ ≤ n₀ ∧
+      ¬HasCircuitOfBitSize (SymmetricAlternationKannan.fixedTableDuelLang S₀) n₀ S₀)
+\end{lstlisting}
+\caption{Strict \texttt{[propext, Quot.sound]} choice-free window dichotomy in \texttt{PNP/UniformOUHKarpLipton.lean}.}
+\label{fig:choice-free}
+\end{figure}
+
+\section{Related Work}
+\label{sec:related}
+
+Within the Lean~4 ecosystem \citep{moura2021lean4,mathlib2020lean}, \texttt{CSLib} \citep{barrett2026cslib} (including its \texttt{cslib-frontier} modules on $\UP$, $\mathsf{FewP}$, $\TALLY$, $\mathsf{Sparse}$, interactive proofs, classical Karp--Lipton collapse to $\Sigma_2^p$, and Kannan's circuit lower bounds) and \citet{mantinband2026pequalnp} (\texttt{open-goat/pequalnp-proofs}) have built substantial formalizations of structural, circuit, and proof complexity. To the best of our knowledge, neither repository, nor any development in Coq/Rocq, Isabelle/HOL, HOL4, or Agda, mechanizes input-oblivious classes ($\ONP$, $\OMA$, $\OMIN$, $\OM$, $\OtwoP$, $\OUM$), generator-tester-decoder classes ($\OGTD$, $\OUGTD$), $\POptP$, or the unambiguous oblivious hierarchies ($\OUP$, $\SOUP$, $\OUH$, $\OUHb$) of \citet{hirsch2026input}, \citet{hirsch2026ultimate}, and \citet{hirsch2026note}.
+
+In our public repository, the three base modules \id{UniformOMCollapseCore}, \id{UniformOMLattice}, and \id{UniformOMCollapse} also serve as the uniform oblivious component of our companion paper on clocked-Turing-machine circuit lower bounds and complexity barriers (\id{papers/clocked-complexity-barriers/}). Here those three modules provide the uniform $\OM$/$\ONP$ foundation extended by the 21 new \id{UniformOUPCore} / \id{UniformOUH*} modules (57,614 LoC) covering \texttt{ECCC TR26-352}.
+
+\section{Limitations, Formalization Boundaries, and Conclusion}
+\label{sec:limitations}
+
+Five formalization boundaries should be kept in mind when interpreting these results:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Exact \texttt{noncomputable} inventory (12 of 10,408 declarations).} All 2,003 declarations in \id{UniformOM*} and 8,393 of 8,405 declarations in \id{UniformOU*} (99.88\% overall) are computable. The 12 \texttt{noncomputable} declarations (0.12\%) reside in five modules: \id{UniformOUHTallyClosure.evalCertTallyLang} (1), \id{UniformOUHCanonicalCollapse.oupWitnessBitTally} (1), private helpers in \id{UniformOUHCanonicalEquiv} (3), \id{UniformOUHLooseOptP.canonOracle} (1), and private helpers in \id{UniformOUHSynth} (6), where classical existential witness selection constructs intermediate oracle functions. Every compiled \id{BinaryMachine.Program}, \id{ClockedOracleMachine}, and \id{uniformOUPWindowCounterexample?} is computable.
+  \item \emph{\texttt{Classical.choice} footprint.} Across all 24 modules, 8,586 declarations (82.5\%) avoid \texttt{Classical.choice}. The remaining 1,822 declarations (17.5\%) inherit \texttt{Classical.choice} through upstream \id{BinaryMachine.step} or classical witness extraction (\texttt{Classical.choose} on bounded witness existence). Both \id{choice_free_oup_window_circuit_dichotomy} and \id{uniformOUPWindowCounterexample?} are kernel-verified strictly in \texttt{[propext, Quot.sound]}.
+  \item \emph{Conditional collapses and finite-window scope.} Our Karp--Lipton theorems (\cref{thm:kl-om,thm:ceiling-dichotomy}) prove conditional implications ($\SAT \in \Ppoly \implies \PH \subseteq \OM$ and $\NP \subseteq \OUH \implies \PH \subseteq \OM$), and our window dichotomies quantify over each fixed finite window $[N_0, M_0)$ and do not establish unconditional $\Pclass \ne \NP$ or $\NP \not\subseteq \Ppoly$.
+  \item \emph{One-tape clocked simulation overhead.} All machines compile to 1-tape 3-symbol \id{BinaryMachine.Program}s with polynomial clocks $c(|x|+1)^k$ and self-delimiting packet encodings; we do not optimize polynomial clock exponents or formalize tight multi-tape time bounds.
+  \item \emph{Scope of \texttt{TR26-352} and probabilistic closures.} We mechanize all structural theorems of \citet{hirsch2026note} (\S2.2, \S3, \S4, \S5, Thm.~6.5, Prop.~6.6(2)) together with the 11-class $\Ppoly$ ceiling and Karp--Lipton bridges. Probabilistic closures such as \citet{hirsch2015probabilistic}'s $\PH = \mathsf{BP} \cdot \mathsf{prUH}_\bullet$ and relativized oracle separations between $\OUH$, $\OUHb$, and $\OM$ remain natural directions for future work.
+\end{enumerate}
+
+By grounding the input-oblivious and unambiguous complexity hierarchies ($\SOUP$, $\OUP$, $\OUH$, $\OUHb$, $\OGTD[\NP] = \POptP$, $\OUM$, $\OM$, $\OMIN$, $\OtwoP$, and $\OMA$) on concrete clocked Turing machines in 67,024 lines of kernel-audited Lean~4, this development provides a reusable foundation for mechanized structural complexity theory.
+
+\paragraph{Acknowledgments and AI Authorship Disclosure.}
+This work was prepared by Josh Liebow-Feeser (\texttt{hello@joshlf.com}). Formalization, proof engineering, and manuscript drafting were conducted with AI-agent assistance acting on Josh Liebow-Feeser's behalf; all theorem statements, definitions, and axiom footprints were mechanically verified in Lean~4.34.0.
+
+\FloatBarrier
+\bibliographystyle{abbrvnat}
+\bibliography{references}
+
+\end{document}

@@ -168,7 +168,13 @@ def LFPLTerm.astSize : LFPLTerm → Nat
 
 /-- Every `LFPLTerm` has positive AST size (`1 ≤ e.astSize`). -/
 theorem LFPLTerm.astSize_pos (e : LFPLTerm) : 1 ≤ e.astSize := by
-  cases e <;> simp only [LFPLTerm.astSize] <;> omega
+  cases e <;>
+    first
+    | exact Nat.le_refl 1
+    | exact Nat.le_add_right 1 _
+    | exact Nat.le_trans (Nat.le_add_right 1 _) (Nat.le_add_right _ _)
+    | exact Nat.le_trans (Nat.le_trans (Nat.le_add_right 1 _) (Nat.le_add_right _ _))
+        (Nat.le_add_right _ _)
 
 /-! ## Section 2: Slot-Preserving Affine Contexts, Splitting, & Typing Judgment -/
 
@@ -353,14 +359,19 @@ theorem ctxSplit_weaken {Γ Γ' Γ₁ Γ₂ : Ctx} (hle : CtxLe Γ Γ') (hs : Ct
           exact .cons (slotSplit_weaken hleS hslot) (ih hleT)
 
 /-- `scalarOnly` is monotone with respect to `CtxLe`. -/
-theorem scalarOnly_mono : ∀ {Γ Γ' : Ctx}, CtxLe Γ Γ' → CtxLe (scalarOnly Γ) (scalarOnly Γ')
-  | _, _, .nil => .nil
-  | _, _, .cons (.refl .dead) h => .cons (.refl _) (scalarOnly_mono h)
-  | _, _, .cons (.refl (.affine _)) h => .cons (.refl _) (scalarOnly_mono h)
-  | _, _, .cons (.refl (.pureFun _ _)) h => .cons (.refl _) (scalarOnly_mono h)
-  | _, _, .cons (.dead .dead) h => .cons (.dead _) (scalarOnly_mono h)
-  | _, _, .cons (.dead (.affine _)) h => .cons (.dead _) (scalarOnly_mono h)
-  | _, _, .cons (.dead (.pureFun _ _)) h => .cons (.dead _) (scalarOnly_mono h)
+theorem scalarOnly_mono {Γ Γ' : Ctx} (hle : CtxLe Γ Γ') : CtxLe (scalarOnly Γ) (scalarOnly Γ') := by
+  induction hle with
+  | nil => exact .nil
+  | @cons s₁ s₂ _ _ hs _ ih =>
+      cases hs with
+      | refl =>
+          cases s₁ with
+          | dead | pureFun _ _ => exact .cons (.refl _) ih
+          | affine A => exact .cons (.refl _) ih
+      | dead =>
+          cases s₂ with
+          | dead | pureFun _ _ => exact .cons (.dead _) ih
+          | affine A => exact .cons (.dead _) ih
 
 /-- `CtxCap` lifts across `CtxLe` weakening of the outer context. -/
 theorem ctxCap_weaken {Γ Γ' Γc : Ctx} {cap : List Bool} (hle : CtxLe Γ Γ')
@@ -699,82 +710,102 @@ mutual
         EnvTyped mode (v :: vs) (.pureFun A B :: Γ)
 end
 
+private theorem envTyped_recOn {mode : LFPLMode} (P : ∀ {ρ Γ}, EnvTyped mode ρ Γ → Prop)
+    (hnil : P .nil)
+    (hdead : ∀ {v : LFPLVal} {vs Γ} (h : EnvTyped mode vs Γ), P h → P (.consDead (v := v) h))
+    (haff : ∀ {v vs A Γ} (hv : ValTyped mode v A) (h : EnvTyped mode vs Γ),
+      P h → P (.consAffine hv h))
+    (hpure : ∀ {v vs A B Γ} (hA : IsFirstOrder A = true) (hB : IsFirstOrder B = true)
+      (hv : ValTyped mode v (.lollipop A B)) (hz : valCells v = 0)
+      (h : EnvTyped mode vs Γ), P h → P (.consPureFun hA hB hv hz h))
+    {ρ Γ} (h : EnvTyped mode ρ Γ) : P h := by
+  refine EnvTyped.rec (motive_1 := fun _ _ _ => True) (motive_2 := fun _ _ h => P h)
+    ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hnil hdead
+    (fun hv h _ ih => haff hv h ih) (fun hA hB hv hz h _ ih => hpure hA hB hv hz h ih) h
+  all_goals (intros; exact True.intro)
+
 /-- `EnvTyped` enforces equal lengths of runtime environment and typing context. -/
-theorem envTyped_length {mode : LFPLMode} :
-    ∀ {ρ : List LFPLVal} {Γ : Ctx}, EnvTyped mode ρ Γ → ρ.length = Γ.length
-  | _, _, .nil => rfl
-  | _, _, .consDead h => congrArg (· + 1) (envTyped_length h)
-  | _, _, .consAffine _ h => congrArg (· + 1) (envTyped_length h)
-  | _, _, .consPureFun _ _ _ _ h => congrArg (· + 1) (envTyped_length h)
+theorem envTyped_length {mode : LFPLMode} {ρ : List LFPLVal} {Γ : Ctx}
+    (h : EnvTyped mode ρ Γ) : ρ.length = Γ.length :=
+  envTyped_recOn (fun {ρ Γ} _ => ρ.length = Γ.length) rfl
+    (fun _ ih => congrArg (· + 1) ih) (fun _ _ ih => congrArg (· + 1) ih)
+    (fun _ _ _ _ _ ih => congrArg (· + 1) ih) h
 
 /-- Every value of a heap-free scalar type (`IsHeapFree A = true`) holds exactly `0` heap cells. -/
-theorem valCells_zero_of_isHeapFree {mode : LFPLMode} :
-    ∀ {v : LFPLVal} {A : LFPLTy}, ValTyped mode v A → IsHeapFree A = true → valCells v = 0
-  | _, _, .unit, _ => rfl
-  | _, _, .bool _, _ => rfl
-  | _, _, .diamond, hhf => nomatch hhf
-  | _, _, .word _, hhf => nomatch hhf
-  | _, _, .pair h1 h2, hhf => by
-      simp only [IsHeapFree, Bool.and_eq_true] at hhf
-      simp only [valCells, valCells_zero_of_isHeapFree h1 hhf.1,
-        valCells_zero_of_isHeapFree h2 hhf.2]
-  | _, _, .inl h1, hhf => by
-      simp only [IsHeapFree, Bool.and_eq_true] at hhf
-      simp only [valCells]
-      exact valCells_zero_of_isHeapFree h1 hhf.1
-  | _, _, .inr h2, hhf => by
-      simp only [IsHeapFree, Bool.and_eq_true] at hhf
-      simp only [valCells]
-      exact valCells_zero_of_isHeapFree h2 hhf.2
-  | _, _, .clos _ _, hhf => nomatch hhf
+theorem valCells_zero_of_isHeapFree {mode : LFPLMode} {v : LFPLVal} {A : LFPLTy}
+    (hv : ValTyped mode v A) (hhf : IsHeapFree A = true) : valCells v = 0 := by
+  refine (ValTyped.rec
+    (motive_1 := fun v A _ => IsHeapFree A = true → valCells v = 0)
+    (motive_2 := fun _ _ _ => True)
+    (fun _ => rfl) (fun _ _ => rfl) ?_ ?_
+    (fun _ _ ih1 ih2 h => by
+      simp only [IsHeapFree, Bool.and_eq_true] at h
+      simp only [valCells, ih1 h.1, ih2 h.2])
+    (fun _ ih h => by simp only [IsHeapFree, Bool.and_eq_true] at h; exact ih h.1)
+    (fun _ ih h => by simp only [IsHeapFree, Bool.and_eq_true] at h; exact ih h.2)
+    ?_ ?_ ?_ ?_ ?_ hv) hhf
+  · intro h; nomatch h
+  · intro _ h; nomatch h
+  · intros; rename_i h; nomatch h
+  all_goals intros; exact True.intro
 
 /-- Looking up an affine variable slot in a well-typed environment yields a well-typed value
 whose cell count is bounded by `envCells ρ Γ`. -/
-theorem envTyped_lookup_affine {mode : LFPLMode} :
-    ∀ {ρ : List LFPLVal} {Γ : Ctx}, EnvTyped mode ρ Γ →
-      ∀ {i : Nat} {A : LFPLTy}, Γ[i]? = some (.affine A) →
-        ∃ v, ρ[i]? = some v ∧ ValTyped mode v A ∧ valCells v ≤ envCells ρ Γ
-  | _, _, .nil, _, _, hg => nomatch hg
-  | _, _, .consDead _, 0, _, hg => nomatch hg
-  | _, _, .consDead h, k + 1, _, hg => by
-      simp only [List.getElem?_cons_succ] at hg ⊢
-      exact envTyped_lookup_affine h hg
-  | _, _, .consAffine hvt _, 0, _, hg => by
-      simp only [List.getElem?_cons_zero, Option.some.injEq, SlotUsage.affine.injEq] at hg
-      subst hg
-      exact ⟨_, rfl, hvt, Nat.le_add_right _ _⟩
-  | _, _, .consAffine _ h, k + 1, _, hg => by
-      simp only [List.getElem?_cons_succ] at hg ⊢
-      obtain ⟨v, hget, hvt', hle⟩ := envTyped_lookup_affine h hg
-      exact ⟨v, hget, hvt', Nat.le_trans hle (Nat.le_add_left _ _)⟩
-  | _, _, .consPureFun _ _ _ _ _, 0, _, hg => nomatch hg
-  | _, _, .consPureFun _ _ _ _ h, k + 1, _, hg => by
-      simp only [List.getElem?_cons_succ] at hg ⊢
-      obtain ⟨v, hget, hvt', hle⟩ := envTyped_lookup_affine h hg
-      exact ⟨v, hget, hvt', Nat.le_trans hle (Nat.le_add_left _ _)⟩
+theorem envTyped_lookup_affine {mode : LFPLMode} {ρ : List LFPLVal} {Γ : Ctx}
+    (hwt : EnvTyped mode ρ Γ) :
+    ∀ {i : Nat} {A : LFPLTy}, Γ[i]? = some (.affine A) →
+      ∃ v, ρ[i]? = some v ∧ ValTyped mode v A ∧ valCells v ≤ envCells ρ Γ := by
+  intro i A hg
+  refine envTyped_recOn (fun {ρ Γ} _ => ∀ (i : Nat) (A : LFPLTy), Γ[i]? = some (.affine A) →
+      ∃ v, ρ[i]? = some v ∧ ValTyped mode v A ∧ valCells v ≤ envCells ρ Γ)
+    (fun _ _ h => nomatch h)
+    (fun _ ih i' _ h => by
+      cases i' with
+      | zero => nomatch h
+      | succ k => simp only [List.getElem?_cons_succ] at h ⊢; exact ih k _ h)
+    (fun hvt _ ih i' _ h => by
+      cases i' with
+      | zero =>
+          simp only [List.getElem?_cons_zero, Option.some.injEq, SlotUsage.affine.injEq] at h
+          subst h; exact ⟨_, rfl, hvt, Nat.le_add_right _ _⟩
+      | succ k =>
+          simp only [List.getElem?_cons_succ] at h ⊢
+          obtain ⟨v, hget, hvt', hle⟩ := ih k _ h
+          exact ⟨v, hget, hvt', Nat.le_trans hle (Nat.le_add_left _ _)⟩)
+    (fun _ _ _ _ _ ih i' _ h => by
+      cases i' with
+      | zero => nomatch h
+      | succ k =>
+          simp only [List.getElem?_cons_succ] at h ⊢
+          obtain ⟨v, hget, hvt', hle⟩ := ih k _ h
+          exact ⟨v, hget, hvt', Nat.le_trans hle (Nat.le_add_left _ _)⟩)
+    hwt i A hg
 
 /-- Looking up a `pureFun` variable slot in a well-typed environment yields a well-typed
 function value with `valCells v = 0`. -/
-theorem envTyped_lookup_pureFun {mode : LFPLMode} :
-    ∀ {ρ : List LFPLVal} {Γ : Ctx}, EnvTyped mode ρ Γ →
-      ∀ {i : Nat} {A B : LFPLTy}, Γ[i]? = some (.pureFun A B) →
-        ∃ v, ρ[i]? = some v ∧ ValTyped mode v (.lollipop A B) ∧ valCells v = 0
-  | _, _, .nil, _, _, _, hg => nomatch hg
-  | _, _, .consDead _, 0, _, _, hg => nomatch hg
-  | _, _, .consDead h, k + 1, _, _, hg => by
-      simp only [List.getElem?_cons_succ] at hg ⊢
-      exact envTyped_lookup_pureFun h hg
-  | _, _, .consAffine _ _, 0, _, _, hg => nomatch hg
-  | _, _, .consAffine _ h, k + 1, _, _, hg => by
-      simp only [List.getElem?_cons_succ] at hg ⊢
-      exact envTyped_lookup_pureFun h hg
-  | _, _, .consPureFun _ _ hvt hz _, 0, _, _, hg => by
-      simp only [List.getElem?_cons_zero, Option.some.injEq, SlotUsage.pureFun.injEq] at hg
-      rcases hg with ⟨rfl, rfl⟩
-      exact ⟨_, rfl, hvt, hz⟩
-  | _, _, .consPureFun _ _ _ _ h, k + 1, _, _, hg => by
-      simp only [List.getElem?_cons_succ] at hg ⊢
-      exact envTyped_lookup_pureFun h hg
+theorem envTyped_lookup_pureFun {mode : LFPLMode} {ρ : List LFPLVal} {Γ : Ctx}
+    (hwt : EnvTyped mode ρ Γ) :
+    ∀ {i : Nat} {A B : LFPLTy}, Γ[i]? = some (.pureFun A B) →
+      ∃ v, ρ[i]? = some v ∧ ValTyped mode v (.lollipop A B) ∧ valCells v = 0 := by
+  intro i A B hg
+  refine envTyped_recOn (fun {ρ Γ} _ => ∀ (i : Nat) (A B : LFPLTy), Γ[i]? = some (.pureFun A B) →
+      ∃ v, ρ[i]? = some v ∧ ValTyped mode v (.lollipop A B) ∧ valCells v = 0)
+    (fun _ _ _ h => nomatch h)
+    (fun _ ih i' _ _ h => by
+      cases i' with
+      | zero => nomatch h
+      | succ k => simp only [List.getElem?_cons_succ] at h ⊢; exact ih k _ _ h)
+    (fun _ _ ih i' _ _ h => by
+      cases i' with
+      | zero => nomatch h
+      | succ k => simp only [List.getElem?_cons_succ] at h ⊢; exact ih k _ _ h)
+    (fun _ _ hvt hz _ ih i' _ _ h => by
+      cases i' with
+      | zero =>
+          simp only [List.getElem?_cons_zero, Option.some.injEq, SlotUsage.pureFun.injEq] at h
+          rcases h with ⟨rfl, rfl⟩; exact ⟨_, rfl, hvt, hz⟩
+      | succ k => simp only [List.getElem?_cons_succ] at h ⊢; exact ih k _ _ h)
+    hwt i A B hg
 
 /-- **Fundamental Splitting Lemma (`envCells_split`):**
 Splitting a well-typed environment along `CtxSplit Γ Γ₁ Γ₂` preserves typing on both halves and
@@ -828,26 +859,22 @@ theorem envCells_split {mode : LFPLMode} {ρ : List LFPLVal} {Γ Γ₁ Γ₂ : C
 
 /-- Restricting any well-typed environment to `scalarOnly Γ` preserves typing and drops the
 diamond/heap-cell count to exactly `0`. -/
-theorem envTyped_scalarOnly {mode : LFPLMode} :
-    ∀ {ρ : List LFPLVal} {Γ : Ctx}, EnvTyped mode ρ Γ →
-      EnvTyped mode ρ (scalarOnly Γ) ∧ envCells ρ (scalarOnly Γ) = 0
-  | _, _, .nil => ⟨.nil, rfl⟩
-  | _, _, .consDead h =>
-      let ⟨h1, h2⟩ := envTyped_scalarOnly h
-      ⟨.consDead h1, h2⟩
-  | _, _, .consAffine (A := A) hvt h => by
-      obtain ⟨h1, h2⟩ := envTyped_scalarOnly h
+theorem envTyped_scalarOnly {mode : LFPLMode} {ρ : List LFPLVal} {Γ : Ctx}
+    (hwt : EnvTyped mode ρ Γ) :
+    EnvTyped mode ρ (scalarOnly Γ) ∧ envCells ρ (scalarOnly Γ) = 0 :=
+  envTyped_recOn (fun {ρ Γ} _ => EnvTyped mode ρ (scalarOnly Γ) ∧ envCells ρ (scalarOnly Γ) = 0)
+    ⟨.nil, rfl⟩
+    (fun _ ih => ⟨.consDead ih.1, ih.2⟩)
+    (fun { _ _ A _} hvt _ ih => by
       simp only [scalarOnly]
       cases hhf : IsHeapFree A with
-      | false =>
-          exact ⟨.consDead h1, h2⟩
+      | false => exact ⟨.consDead ih.1, ih.2⟩
       | true =>
           have hz := valCells_zero_of_isHeapFree hvt hhf
-          refine ⟨by simp only [↓reduceIte]; exact .consAffine hvt h1, ?_⟩
-          simp only [↓reduceIte, envCells, hz, h2]
-  | _, _, .consPureFun _ _ _ _ h =>
-      let ⟨h1, h2⟩ := envTyped_scalarOnly h
-      ⟨.consDead h1, h2⟩
+          refine ⟨by simp only [↓reduceIte]; exact .consAffine hvt ih.1, ?_⟩
+          simp only [↓reduceIte, envCells, hz, ih.2])
+    (fun _ _ _ _ _ ih => ⟨.consDead ih.1, ih.2⟩)
+    hwt
 
 /-- Masking an environment with `CtxCap Γ cap Γ'` preserves typing under `Γ'` and yields
 exact closure cell accounting `listValCells (maskEnv ρ cap) = envCells ρ Γ' ≤ envCells ρ Γ`. -/
@@ -981,112 +1008,116 @@ mutual
         EvalFold ρ eStep (b :: ws) v₀ v (1 + s₁ + s₂)
 end
 
-mutual
-  /-- Determinism of `EvalLFPL`: both result value and step count are uniquely determined. -/
-  theorem evalLFPL_det :
-      ∀ {ρ : List LFPLVal} {e : LFPLTerm} {v₁ v₂ : LFPLVal} {s₁ s₂ : Nat},
-        EvalLFPL ρ e v₁ s₁ → EvalLFPL ρ e v₂ s₂ → v₁ = v₂ ∧ s₁ = s₂
-    | _, _, _, _, _, _, .var hg, .var hg' => by
-        rw [hg] at hg'; exact ⟨Option.some.inj hg', rfl⟩
-    | _, _, _, _, _, _, .unit, .unit => ⟨rfl, rfl⟩
-    | _, _, _, _, _, _, .bLit _, .bLit _ => ⟨rfl, rfl⟩
-    | _, _, _, _, _, _, .ifTrue hc ht, .ifTrue hc' ht' => by
-        obtain ⟨_, hs1⟩ := evalLFPL_det hc hc'
-        obtain ⟨hv, hs2⟩ := evalLFPL_det ht ht'
-        exact ⟨hv, by omega⟩
-    | _, _, _, _, _, _, .ifTrue hc _, .ifFalse hc' _ => by
-        obtain ⟨hb, _⟩ := evalLFPL_det hc hc'; cases hb
-    | _, _, _, _, _, _, .ifFalse hc _, .ifTrue hc' _ => by
-        obtain ⟨hb, _⟩ := evalLFPL_det hc hc'; cases hb
-    | _, _, _, _, _, _, .ifFalse hc hf, .ifFalse hc' hf' => by
-        obtain ⟨_, hs1⟩ := evalLFPL_det hc hc'
-        obtain ⟨hv, hs2⟩ := evalLFPL_det hf hf'
-        exact ⟨hv, by omega⟩
-    | _, _, _, _, _, _, .pair h1 h2, .pair h1' h2' => by
-        obtain ⟨hv1, hs1⟩ := evalLFPL_det h1 h1'
-        obtain ⟨hv2, hs2⟩ := evalLFPL_det h2 h2'
-        subst hv1; subst hv2; exact ⟨rfl, by omega⟩
-    | _, _, _, _, _, _, .letPair h1 h2, .letPair h1' h2' => by
-        obtain ⟨hp, hs1⟩ := evalLFPL_det h1 h1'
-        injection hp with ha hb; subst ha; subst hb
-        obtain ⟨hv, hs2⟩ := evalLFPL_det h2 h2'
-        exact ⟨hv, by omega⟩
-    | _, _, _, _, _, _, .inl h, .inl h' => by
-        obtain ⟨hv, hs⟩ := evalLFPL_det h h'
-        subst hv; exact ⟨rfl, by omega⟩
-    | _, _, _, _, _, _, .inr h, .inr h' => by
-        obtain ⟨hv, hs⟩ := evalLFPL_det h h'
-        subst hv; exact ⟨rfl, by omega⟩
-    | _, _, _, _, _, _, .caseInl h1 h2, .caseInl h1' h2' => by
-        obtain ⟨he, hs1⟩ := evalLFPL_det h1 h1'
-        injection he with ha; subst ha
-        obtain ⟨hv, hs2⟩ := evalLFPL_det h2 h2'
-        exact ⟨hv, by omega⟩
-    | _, _, _, _, _, _, .caseInl h1 _, .caseInr h1' _ => by
-        obtain ⟨he, _⟩ := evalLFPL_det h1 h1'; cases he
-    | _, _, _, _, _, _, .caseInr h1 _, .caseInl h1' _ => by
-        obtain ⟨he, _⟩ := evalLFPL_det h1 h1'; cases he
-    | _, _, _, _, _, _, .caseInr h1 h2, .caseInr h1' h2' => by
-        obtain ⟨he, hs1⟩ := evalLFPL_det h1 h1'
-        injection he with hb; subst hb
-        obtain ⟨hv, hs2⟩ := evalLFPL_det h2 h2'
-        exact ⟨hv, by omega⟩
-    | _, _, _, _, _, _, .nil, .nil => ⟨rfl, rfl⟩
-    | _, _, _, _, _, _, .cons h1 h2 h3, .cons h1' h2' h3' => by
-        obtain ⟨_, hs1⟩ := evalLFPL_det h1 h1'
-        obtain ⟨hb, hs2⟩ := evalLFPL_det h2 h2'
-        obtain ⟨hw, hs3⟩ := evalLFPL_det h3 h3'
-        injection hb with hbe; injection hw with hwe
-        subst hbe; subst hwe
-        exact ⟨rfl, by omega⟩
-    | _, _, _, _, _, _, .matchNil h1 h2, .matchNil h1' h2' => by
-        obtain ⟨_, hs1⟩ := evalLFPL_det h1 h1'
-        obtain ⟨hv, hs2⟩ := evalLFPL_det h2 h2'
-        exact ⟨hv, by omega⟩
-    | _, _, _, _, _, _, .matchNil h1 _, .matchCons h1' _ => by
-        obtain ⟨hw, _⟩ := evalLFPL_det h1 h1'; cases hw
-    | _, _, _, _, _, _, .matchCons h1 _, .matchNil h1' _ => by
-        obtain ⟨hw, _⟩ := evalLFPL_det h1 h1'; cases hw
-    | _, _, _, _, _, _, .matchCons h1 h2, .matchCons h1' h2' => by
-        obtain ⟨hw, hs1⟩ := evalLFPL_det h1 h1'
-        injection hw with hwe; injection hwe with hb hws
-        subst hb; subst hws
-        obtain ⟨hv, hs2⟩ := evalLFPL_det h2 h2'
-        exact ⟨hv, by omega⟩
-    | _, _, _, _, _, _, .foldWord hw hn hf, .foldWord hw' hn' hf' => by
-        obtain ⟨hwv, hs1⟩ := evalLFPL_det hw hw'
-        obtain ⟨hnv, hs2⟩ := evalLFPL_det hn hn'
+/-- Determinism of `EvalLFPL`: both result value and step count are uniquely determined. -/
+theorem evalLFPL_det :
+    ∀ {ρ : List LFPLVal} {e : LFPLTerm} {v₁ v₂ : LFPLVal} {s₁ s₂ : Nat},
+      EvalLFPL ρ e v₁ s₁ → EvalLFPL ρ e v₂ s₂ → v₁ = v₂ ∧ s₁ = s₂ := by
+  intro ρ e v₁ v₂ s₁ s₂ h1 h2
+  refine (EvalLFPL.rec
+    (motive_1 := fun ρ e v₁ s₁ _ => ∀ {v₂ s₂}, EvalLFPL ρ e v₂ s₂ → v₁ = v₂ ∧ s₁ = s₂)
+    (motive_2 := fun ρ eStep ws v₀ v₁ s₁ _ =>
+      ∀ {v₂ s₂}, EvalFold ρ eStep ws v₀ v₂ s₂ → v₁ = v₂ ∧ s₁ = s₂)
+    ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ h1) h2
+  · intros; rename_i hg _ _ h2'; cases h2' with | var hg' =>
+      rw [hg] at hg'; exact ⟨Option.some.inj hg', rfl⟩
+  · intros; rename_i h2'; cases h2'; exact ⟨rfl, rfl⟩
+  · intros; rename_i h2'; cases h2'; exact ⟨rfl, rfl⟩
+  · intros; rename_i ihc iht _ _ h2'; cases h2' with
+    | ifTrue hc' ht' =>
+        obtain ⟨_, hs1⟩ := ihc hc'; obtain ⟨hv, hs2⟩ := iht ht'; subst hs1; subst hs2; exact ⟨hv, rfl⟩
+    | ifFalse hc' _ => cases (ihc hc').1
+  · intros; rename_i ihc ihf _ _ h2'; cases h2' with
+    | ifTrue hc' _ => cases (ihc hc').1
+    | ifFalse hc' hf' =>
+        obtain ⟨_, hs1⟩ := ihc hc'; obtain ⟨hv, hs2⟩ := ihf hf'; subst hs1; subst hs2; exact ⟨hv, rfl⟩
+  · intros; rename_i ih1 ih2 _ _ h2'; cases h2' with
+    | pair h1' h2'' =>
+        obtain ⟨hv1, hs1⟩ := ih1 h1'; obtain ⟨hv2, hs2⟩ := ih2 h2''
+        subst hv1; subst hv2; subst hs1; subst hs2; exact ⟨rfl, rfl⟩
+  · intros; rename_i ih1 ih2 _ _ h2'; cases h2' with
+    | letPair h1' h2'' =>
+        obtain ⟨hp, hs1⟩ := ih1 h1'; injection hp with ha hb; subst ha; subst hb
+        obtain ⟨hv, hs2⟩ := ih2 h2''; subst hs1; subst hs2; exact ⟨hv, rfl⟩
+  · intros; rename_i ih _ _ h2'; cases h2' with
+    | inl h' => obtain ⟨hv, hs⟩ := ih h'; subst hv; subst hs; exact ⟨rfl, rfl⟩
+  · intros; rename_i ih _ _ h2'; cases h2' with
+    | inr h' => obtain ⟨hv, hs⟩ := ih h'; subst hv; subst hs; exact ⟨rfl, rfl⟩
+  · intros; rename_i ih1 ih2 _ _ h2'; cases h2' with
+    | caseInl h1' h2'' =>
+        obtain ⟨he, hs1⟩ := ih1 h1'; injection he with ha; subst ha
+        obtain ⟨hv, hs2⟩ := ih2 h2''; subst hs1; subst hs2; exact ⟨hv, rfl⟩
+    | caseInr h1' _ => cases (ih1 h1').1
+  · intros; rename_i ih1 ih2 _ _ h2'; cases h2' with
+    | caseInl h1' _ => cases (ih1 h1').1
+    | caseInr h1' h2'' =>
+        obtain ⟨he, hs1⟩ := ih1 h1'; injection he with hb; subst hb
+        obtain ⟨hv, hs2⟩ := ih2 h2''; subst hs1; subst hs2; exact ⟨hv, rfl⟩
+  · intros; rename_i h2'; cases h2'; exact ⟨rfl, rfl⟩
+  · intros; rename_i ih1 ih2 ih3 _ _ h2'; cases h2' with
+    | cons h1' h2'' h3' =>
+        obtain ⟨_, hs1⟩ := ih1 h1'; obtain ⟨hb, hs2⟩ := ih2 h2''; obtain ⟨hw, hs3⟩ := ih3 h3'
+        injection hb with hbe; injection hw with hwe; subst hbe; subst hwe
+        subst hs1; subst hs2; subst hs3; exact ⟨rfl, rfl⟩
+  · intros; rename_i ih1 ih2 _ _ h2'; cases h2' with
+    | matchNil h1' h2'' =>
+        obtain ⟨_, hs1⟩ := ih1 h1'; obtain ⟨hv, hs2⟩ := ih2 h2''; subst hs1; subst hs2; exact ⟨hv, rfl⟩
+    | matchCons h1' _ => cases (ih1 h1').1
+  · intros; rename_i ih1 ih2 _ _ h2'; cases h2' with
+    | matchNil h1' _ => cases (ih1 h1').1
+    | matchCons h1' h2'' =>
+        obtain ⟨hw, hs1⟩ := ih1 h1'; injection hw with hwe; injection hwe with hb hws
+        subst hb; subst hws; obtain ⟨hv, hs2⟩ := ih2 h2''; subst hs1; subst hs2; exact ⟨hv, rfl⟩
+  · intros; rename_i ihw ihn ihf _ _ h2'; cases h2' with
+    | foldWord hw' hn' hf' =>
+        obtain ⟨hwv, hs1⟩ := ihw hw'; obtain ⟨hnv, hs2⟩ := ihn hn'
         injection hwv with hwe; subst hwe; subst hnv
-        obtain ⟨hv, hs3⟩ := evalFold_det hf hf'
-        exact ⟨hv, by omega⟩
-    | _, _, _, _, _, _, .dupScalar h, .dupScalar h' => by
-        obtain ⟨hv, hs⟩ := evalLFPL_det h h'
-        subst hv; exact ⟨rfl, by omega⟩
-    | _, _, _, _, _, _, .letIn h1 h2, .letIn h1' h2' => by
-        obtain ⟨hv1, hs1⟩ := evalLFPL_det h1 h1'
-        subst hv1
-        obtain ⟨hv, hs2⟩ := evalLFPL_det h2 h2'
-        exact ⟨hv, by omega⟩
-    | _, _, _, _, _, _, .lam _ _ _, .lam _ _ _ => ⟨rfl, rfl⟩
-    | _, _, _, _, _, _, .app hf ha hb, .app hf' ha' hb' => by
-        obtain ⟨hfc, hs1⟩ := evalLFPL_det hf hf'
-        obtain ⟨hva, hs2⟩ := evalLFPL_det ha ha'
-        injection hfc with henv hbody
-        subst henv; subst hbody; subst hva
-        obtain ⟨hv, hs3⟩ := evalLFPL_det hb hb'
-        exact ⟨hv, by omega⟩
+        obtain ⟨hv, hs3⟩ := ihf hf'; subst hs1; subst hs2; subst hs3; exact ⟨hv, rfl⟩
+  · intros; rename_i ih _ _ h2'; cases h2' with
+    | dupScalar h' => obtain ⟨hv, hs⟩ := ih h'; subst hv; subst hs; exact ⟨rfl, rfl⟩
+  · intros; rename_i ih1 ih2 _ _ h2'; cases h2' with
+    | letIn h1' h2'' =>
+        obtain ⟨hv1, hs1⟩ := ih1 h1'; subst hv1
+        obtain ⟨hv, hs2⟩ := ih2 h2''; subst hs1; subst hs2; exact ⟨hv, rfl⟩
+  · intros; rename_i h2'; cases h2'; exact ⟨rfl, rfl⟩
+  · intros; rename_i ihf iha ihb _ _ h2'; cases h2' with
+    | app hf' ha' hb' =>
+        obtain ⟨hfc, hs1⟩ := ihf hf'; obtain ⟨hva, hs2⟩ := iha ha'
+        injection hfc with henv hbody; subst henv; subst hbody; subst hva
+        obtain ⟨hv, hs3⟩ := ihb hb'; subst hs1; subst hs2; subst hs3; exact ⟨hv, rfl⟩
+  · intros; rename_i h2'; cases h2'; exact ⟨rfl, rfl⟩
+  · intros; rename_i ihf ihs _ _ h2'; cases h2' with
+    | cons hf' hs' =>
+        obtain ⟨hacc, hs1⟩ := ihf hf'; subst hacc
+        obtain ⟨hv, hs2⟩ := ihs hs'; subst hs1; subst hs2; exact ⟨hv, rfl⟩
 
-  /-- Determinism of `EvalFold`. -/
-  theorem evalFold_det :
-      ∀ {ρ : List LFPLVal} {eStep : LFPLTerm} {ws : Word} {v₀ v₁ v₂ : LFPLVal} {s₁ s₂ : Nat},
-        EvalFold ρ eStep ws v₀ v₁ s₁ → EvalFold ρ eStep ws v₀ v₂ s₂ → v₁ = v₂ ∧ s₁ = s₂
-    | _, _, _, _, _, _, _, _, .nil, .nil => ⟨rfl, rfl⟩
-    | _, _, _, _, _, _, _, _, .cons hf hs, .cons hf' hs' => by
-        obtain ⟨hacc, hs1⟩ := evalFold_det hf hf'
-        subst hacc
-        obtain ⟨hv, hs2⟩ := evalLFPL_det hs hs'
-        exact ⟨hv, by omega⟩
-end
+private theorem evalFold_recOn
+    (P : ∀ {ρ eStep ws v₀ v s}, EvalFold ρ eStep ws v₀ v s → Prop)
+    (hnil : ∀ {ρ eStep v₀}, P (@EvalFold.nil ρ eStep v₀))
+    (hcons : ∀ {ρ eStep b ws v₀ acc v s₁ s₂}
+      (hf : EvalFold ρ eStep ws v₀ acc s₁)
+      (hs : EvalLFPL (.diamond :: .bool b :: acc :: ρ) eStep v s₂),
+      P hf → P (.cons hf hs))
+    {ρ eStep ws v₀ v s} (hf : EvalFold ρ eStep ws v₀ v s) : P hf := by
+  refine EvalFold.rec (motive_1 := fun _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ h => P h)
+    ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
+    hnil (fun hf hs ih _ => hcons hf hs ih) hf
+  all_goals (intros; exact True.intro)
+
+/-- Determinism of `EvalFold`. -/
+theorem evalFold_det :
+    ∀ {ρ : List LFPLVal} {eStep : LFPLTerm} {ws : Word} {v₀ v₁ v₂ : LFPLVal} {s₁ s₂ : Nat},
+      EvalFold ρ eStep ws v₀ v₁ s₁ → EvalFold ρ eStep ws v₀ v₂ s₂ → v₁ = v₂ ∧ s₁ = s₂ := by
+  intro ρ eStep ws v₀ v₁ v₂ s₁ s₂ h1 h2
+  refine evalFold_recOn (fun {ρ eStep ws v₀ v₁ s₁} _ =>
+      ∀ {v₂ s₂}, EvalFold ρ eStep ws v₀ v₂ s₂ → v₁ = v₂ ∧ s₁ = s₂)
+    ?_ ?_ h1 h2
+  · intros; rename_i h2'; cases h2'; exact ⟨rfl, rfl⟩
+  · intros; rename_i hs ih _ _ h2'
+    cases h2' with
+    | cons hf' hs' =>
+        obtain ⟨hacc, hs1⟩ := ih hf'; subst hacc
+        obtain ⟨hv, hs2⟩ := evalLFPL_det hs hs'; subst hs1; subst hs2; exact ⟨hv, rfl⟩
 
 /-- Every `EvalLFPL` derivation charges at least `1` evaluation step (`1 ≤ steps`). -/
 theorem evalLFPL_steps_pos {ρ : List LFPLVal} {e : LFPLTerm} {v : LFPLVal} {s : Nat}
@@ -1103,234 +1134,263 @@ theorem evalLFPL_steps_unique {ρ : List LFPLVal} {e : LFPLTerm} {v₁ v₂ : LF
     (h₁ : EvalLFPL ρ e v₁ s₁) (h₂ : EvalLFPL ρ e v₂ s₂) : s₁ = s₂ :=
   (evalLFPL_det h₁ h₂).2
 
-private theorem envCells_le_listValCells {mode : LFPLMode} :
-    ∀ {ρ : List LFPLVal} {Γ : Ctx}, EnvTyped mode ρ Γ → envCells ρ Γ ≤ listValCells ρ
-  | _, _, .nil => Nat.le_refl 0
-  | _, _, .consDead h => by
-      have ih := envCells_le_listValCells h
-      simp only [envCells, listValCells]; omega
-  | _, _, .consAffine _ h => by
-      have ih := envCells_le_listValCells h
-      simp only [envCells, listValCells]; omega
-  | _, _, .consPureFun _ _ _ _ h => by
-      have ih := envCells_le_listValCells h
-      simp only [envCells, listValCells]; omega
+private theorem envCells_le_listValCells {mode : LFPLMode} {ρ : List LFPLVal} {Γ : Ctx}
+    (hwt : EnvTyped mode ρ Γ) : envCells ρ Γ ≤ listValCells ρ :=
+  envTyped_recOn (fun {ρ Γ} _ => envCells ρ Γ ≤ listValCells ρ) (Nat.le_refl 0)
+    (fun _ ih => by simp only [envCells, listValCells]; omega)
+    (fun _ _ ih => by simp only [envCells, listValCells]; omega)
+    (fun _ _ _ _ _ ih => by simp only [envCells, listValCells]; omega)
+    hwt
 
-mutual
-  /-- **Theorem 1a (Type Preservation & Exact Diamond Conservation, `lfpl_diamond_conservation`):**
-  For EVERY well-typed `LFPL` expression (both `firstOrder` `LFPL₁` and `higherOrder` `LFPL`),
-  every big-step evaluation preserves value typing and NEVER creates fresh heap cells or diamonds:
-  `valCells v ≤ envCells ρ Γ`. -/
-  theorem lfpl_diamond_conservation {mode : LFPLMode} :
-      ∀ {ρ : List LFPLVal} {Γ : Ctx} {e : LFPLTerm} {A : LFPLTy} {v : LFPLVal} {steps : Nat},
-        EvalLFPL ρ e v steps →
-        HasLFPLType mode Γ e A →
-        EnvTyped mode ρ Γ →
-        ValTyped mode v A ∧ valCells v ≤ envCells ρ Γ
-    | _, _, _, _, v, _, .var hg, ht, hwt => by
-        cases ht with
-        | varAffine hga =>
-            obtain ⟨v', hg', hvt, hle⟩ := envTyped_lookup_affine hwt hga
-            rw [hg] at hg'
-            have hveq : v' = v := (Option.some.inj hg').symm
-            subst hveq
-            exact ⟨hvt, hle⟩
-        | varPureFun _ _ hgp =>
-            obtain ⟨v', hg', hvt, hz⟩ := envTyped_lookup_pureFun hwt hgp
-            rw [hg] at hg'
-            have hveq : v' = v := (Option.some.inj hg').symm
-            subst hveq
-            exact ⟨hvt, by omega⟩
-    | _, _, _, _, _, _, .unit, ht, _ => by
-        cases ht; exact ⟨.unit, Nat.zero_le _⟩
-    | _, _, _, _, _, _, .bLit b, ht, _ => by
-        cases ht; exact ⟨.bool b, Nat.zero_le _⟩
-    | _, _, _, _, _, _, .ifTrue _ htEv, ht, hwt => by
-        cases ht with
-        | ifB hsp _ ht' _ =>
-            obtain ⟨_, hwt2, hle⟩ := envCells_split hsp hwt
-            obtain ⟨hvt, hvc⟩ := lfpl_diamond_conservation htEv ht' hwt2
-            exact ⟨hvt, Nat.le_trans hvc (by omega)⟩
-    | _, _, _, _, _, _, .ifFalse _ hfEv, ht, hwt => by
-        cases ht with
-        | ifB hsp _ _ hf' =>
-            obtain ⟨_, hwt2, hle⟩ := envCells_split hsp hwt
-            obtain ⟨hvt, hvc⟩ := lfpl_diamond_conservation hfEv hf' hwt2
-            exact ⟨hvt, Nat.le_trans hvc (by omega)⟩
-    | _, _, _, _, _, _, .pair h1Ev h2Ev, ht, hwt => by
-        cases ht with
-        | pair hsp h1 h2 =>
-            obtain ⟨hwt1, hwt2, hle⟩ := envCells_split hsp hwt
-            obtain ⟨ht1, hc1⟩ := lfpl_diamond_conservation h1Ev h1 hwt1
-            obtain ⟨ht2, hc2⟩ := lfpl_diamond_conservation h2Ev h2 hwt2
-            exact ⟨.pair ht1 ht2, by simp only [valCells]; omega⟩
-    | _, _, _, _, _, _, .letPair h1Ev h2Ev, ht, hwt => by
-        cases ht with
-        | letPair hsp he hb =>
-            obtain ⟨hwt1, hwt2, hle⟩ := envCells_split hsp hwt
-            obtain ⟨htp, hcp⟩ := lfpl_diamond_conservation h1Ev he hwt1
-            cases htp with
-            | pair hta htb =>
-                obtain ⟨hvt, hvc⟩ := lfpl_diamond_conservation h2Ev hb (.consAffine hta (.consAffine htb hwt2))
-                simp only [valCells] at hcp
-                simp only [envCells] at hvc
-                exact ⟨hvt, by omega⟩
-    | _, _, _, _, _, _, .inl hEv, ht, hwt => by
-        cases ht with
-        | inl h1 =>
-            obtain ⟨hvt, hvc⟩ := lfpl_diamond_conservation hEv h1 hwt
-            exact ⟨.inl hvt, hvc⟩
-    | _, _, _, _, _, _, .inr hEv, ht, hwt => by
-        cases ht with
-        | inr h2 =>
-            obtain ⟨hvt, hvc⟩ := lfpl_diamond_conservation hEv h2 hwt
-            exact ⟨.inr hvt, hvc⟩
-    | _, _, _, _, _, _, .caseInl h1Ev h2Ev, ht, hwt => by
-        cases ht with
-        | caseSum hsp he hl _ =>
-            obtain ⟨hwt1, hwt2, hle⟩ := envCells_split hsp hwt
-            obtain ⟨hts, hcs⟩ := lfpl_diamond_conservation h1Ev he hwt1
-            cases hts with
-            | inl hta =>
-                obtain ⟨hvt, hvc⟩ := lfpl_diamond_conservation h2Ev hl (.consAffine hta hwt2)
-                simp only [valCells] at hcs
-                simp only [envCells] at hvc
-                exact ⟨hvt, by omega⟩
-    | _, _, _, _, _, _, .caseInr h1Ev h2Ev, ht, hwt => by
-        cases ht with
-        | caseSum hsp he _ hr =>
-            obtain ⟨hwt1, hwt2, hle⟩ := envCells_split hsp hwt
-            obtain ⟨hts, hcs⟩ := lfpl_diamond_conservation h1Ev he hwt1
-            cases hts with
-            | inr htb =>
-                obtain ⟨hvt, hvc⟩ := lfpl_diamond_conservation h2Ev hr (.consAffine htb hwt2)
-                simp only [valCells] at hcs
-                simp only [envCells] at hvc
-                exact ⟨hvt, by omega⟩
-    | _, _, _, _, _, _, .nil, ht, _ => by
-        cases ht; exact ⟨.word [], Nat.zero_le _⟩
-    | _, _, _, _, _, _, .cons h1Ev h2Ev h3Ev, ht, hwt => by
-        cases ht with
-        | cons hsp1 hsp2 hd hb htl =>
-            obtain ⟨hwt1, hwt23, hle1⟩ := envCells_split hsp1 hwt
-            obtain ⟨hwt2, hwt3, hle2⟩ := envCells_split hsp2 hwt23
-            obtain ⟨_, hc1⟩ := lfpl_diamond_conservation h1Ev hd hwt1
-            obtain ⟨_, _⟩ := lfpl_diamond_conservation h2Ev hb hwt2
-            obtain ⟨_, hc3⟩ := lfpl_diamond_conservation h3Ev htl hwt3
-            simp only [valCells, List.length_cons] at hc1 hc3 ⊢
-            exact ⟨.word _, by omega⟩
-    | _, _, _, _, _, _, .matchNil _ h2Ev, ht, hwt => by
-        cases ht with
-        | matchWord hsp _ hn _ =>
-            obtain ⟨_, hwt2, hle⟩ := envCells_split hsp hwt
-            obtain ⟨hvt, hvc⟩ := lfpl_diamond_conservation h2Ev hn hwt2
-            exact ⟨hvt, Nat.le_trans hvc (by omega)⟩
-    | _, _, _, _, _, _, .matchCons h1Ev h2Ev, ht, hwt => by
-        cases ht with
-        | matchWord hsp he _ hc =>
-            obtain ⟨hwt1, hwt2, hle⟩ := envCells_split hsp hwt
-            obtain ⟨_, hcw⟩ := lfpl_diamond_conservation h1Ev he hwt1
-            obtain ⟨hvt, hvc⟩ := lfpl_diamond_conservation h2Ev hc
-              (.consAffine .diamond (.consAffine (.bool _) (.consAffine (.word _) hwt2)))
-            simp only [valCells, List.length_cons] at hcw
-            simp only [envCells, valCells] at hvc
-            exact ⟨hvt, by omega⟩
-    | _, _, _, _, _, _, .foldWord (v₀ := v₀) hw hn hf, ht, hwt => by
-        cases ht with
-        | foldWord _ hsp htw htn hts =>
-            obtain ⟨hwt1, hwt2, hle⟩ := envCells_split hsp hwt
-            obtain ⟨_, hcw⟩ := lfpl_diamond_conservation hw htw hwt1
-            obtain ⟨hvn_t, hvn_c⟩ := lfpl_diamond_conservation hn htn hwt2
-            obtain ⟨hwt_sc, hsc_z⟩ := envTyped_scalarOnly hwt
-            obtain ⟨hvt, hvc⟩ := lfpl_fold_conservation_firstOrder hf hts hwt_sc hsc_z hvn_t
-            simp only [valCells] at hcw
-            exact ⟨hvt, by omega⟩
-        | foldWordHO hmode hA hB _ htn hts =>
-            subst hmode
-            obtain ⟨hwt_sc, hsc_z⟩ := envTyped_scalarOnly hwt
-            obtain ⟨hvn_t, hvn_c⟩ := lfpl_diamond_conservation hn htn hwt_sc
-            have hv0_z : valCells v₀ = 0 := by omega
-            obtain ⟨hvt, hvc⟩ := lfpl_fold_conservation_higherOrder hf hA hB hts hwt_sc hsc_z hvn_t hv0_z
-            exact ⟨hvt, by omega⟩
-    | _, _, _, _, _, _, .dupScalar hEv, ht, hwt => by
-        cases ht with
-        | dupScalar hhf he =>
-            obtain ⟨hvt, _⟩ := lfpl_diamond_conservation hEv he hwt
-            have hz := valCells_zero_of_isHeapFree hvt hhf
-            exact ⟨.pair hvt hvt, by simp only [valCells, hz]; exact Nat.zero_le _⟩
-    | _, _, _, _, _, _, .letIn h1Ev h2Ev, ht, hwt => by
-        cases ht with
-        | letIn hsp he hb =>
-            obtain ⟨hwt1, hwt2, hle⟩ := envCells_split hsp hwt
-            obtain ⟨hvt1, hvc1⟩ := lfpl_diamond_conservation h1Ev he hwt1
-            obtain ⟨hvt, hvc⟩ := lfpl_diamond_conservation h2Ev hb (.consAffine hvt1 hwt2)
-            simp only [envCells] at hvc
-            exact ⟨hvt, by omega⟩
-    | _, _, _, _, _, _, .lam _ _ _, ht, hwt => by
-        cases ht with
-        | lam hcap hb =>
-            obtain ⟨hwt_m, hcells_m, hle_m⟩ := envTyped_maskEnv hcap hwt
-            exact ⟨.clos hwt_m hb, by simp only [valCells, hcells_m]; exact hle_m⟩
-    | _, _, _, _, _, _, .app hfEv haEv hbEv, ht, hwt => by
-        cases ht with
-        | app hsp hf ha =>
-            obtain ⟨hwt1, hwt2, hle⟩ := envCells_split hsp hwt
-            obtain ⟨hvft, hvfc⟩ := lfpl_diamond_conservation hfEv hf hwt1
-            obtain ⟨hvat, hvac⟩ := lfpl_diamond_conservation haEv ha hwt2
-            cases hvft with
-            | clos henv_c hbody_c =>
-                obtain ⟨hvt, hvc⟩ := lfpl_diamond_conservation hbEv hbody_c (.consAffine hvat henv_c)
-                simp only [valCells] at hvfc
-                simp only [envCells] at hvc
-                have hcl := envCells_le_listValCells henv_c
-                exact ⟨hvt, by omega⟩
-
-  /-- First-order fold diamond conservation companion lemma to `lfpl_diamond_conservation`. -/
-  theorem lfpl_fold_conservation_firstOrder {mode : LFPLMode} :
-      ∀ {ρ : List LFPLVal} {Γ : Ctx} {eStep : LFPLTerm} {C : LFPLTy}
-        {ws : Word} {v₀ v : LFPLVal} {steps : Nat},
-        EvalFold ρ eStep ws v₀ v steps →
+/-- **Theorem 1a (Type Preservation & Exact Diamond Conservation, `lfpl_diamond_conservation`):**
+For EVERY well-typed `LFPL` expression (both `firstOrder` `LFPL₁` and `higherOrder` `LFPL`),
+every big-step evaluation preserves value typing and NEVER creates fresh heap cells or diamonds:
+`valCells v ≤ envCells ρ Γ`. -/
+theorem lfpl_diamond_conservation {mode : LFPLMode} :
+    ∀ {ρ : List LFPLVal} {Γ : Ctx} {e : LFPLTerm} {A : LFPLTy} {v : LFPLVal} {steps : Nat},
+      EvalLFPL ρ e v steps →
+      HasLFPLType mode Γ e A →
+      EnvTyped mode ρ Γ →
+      ValTyped mode v A ∧ valCells v ≤ envCells ρ Γ := by
+  intro ρ Γ e A v steps hev ht hwt
+  refine (EvalLFPL.rec
+    (motive_1 := fun ρ e v _ _ =>
+      ∀ {Γ A}, HasLFPLType mode Γ e A → EnvTyped mode ρ Γ →
+        ValTyped mode v A ∧ valCells v ≤ envCells ρ Γ)
+    (motive_2 := fun ρ eStep ws v₀ v _ _ =>
+      (∀ {Γ C},
         HasLFPLType mode (.affine .diamond :: .affine .bool :: .affine C :: scalarOnly Γ) eStep C →
-        EnvTyped mode ρ (scalarOnly Γ) →
-        envCells ρ (scalarOnly Γ) = 0 →
-        ValTyped mode v₀ C →
-        ValTyped mode v C ∧ valCells v ≤ ws.length + valCells v₀
-    | _, _, _, _, [], _, _, _, .nil, _, _, _, hv0 =>
-        ⟨hv0, by simp only [List.length_nil, Nat.zero_add]; exact Nat.le_refl _⟩
-    | _, _, _, _, b :: _, _, _, _, .cons hf hst, hts, hwt_sc, hsc_z, hv0 => by
-        obtain ⟨hacc_t, hacc_c⟩ := lfpl_fold_conservation_firstOrder hf hts hwt_sc hsc_z hv0
-        have henv : EnvTyped mode (.diamond :: .bool b :: _ :: _)
-            (.affine .diamond :: .affine .bool :: .affine _ :: scalarOnly _) :=
-          .consAffine .diamond (.consAffine (.bool b) (.consAffine hacc_t hwt_sc))
-        obtain ⟨hvt, hvc⟩ := lfpl_diamond_conservation hst hts henv
-        simp only [envCells, valCells, hsc_z, List.length_cons] at hvc ⊢
-        exact ⟨hvt, by omega⟩
-
-  /-- Higher-order fold zero-cell preservation companion lemma to `lfpl_diamond_conservation`. -/
-  theorem lfpl_fold_conservation_higherOrder :
-      ∀ {ρ : List LFPLVal} {Γ : Ctx} {eStep : LFPLTerm} {A B : LFPLTy}
-        {ws : Word} {v₀ v : LFPLVal} {steps : Nat},
-        EvalFold ρ eStep ws v₀ v steps →
-        IsFirstOrder A = true →
-        IsFirstOrder B = true →
+        EnvTyped mode ρ (scalarOnly Γ) → envCells ρ (scalarOnly Γ) = 0 →
+        ValTyped mode v₀ C → ValTyped mode v C ∧ valCells v ≤ ws.length + valCells v₀) ∧
+      (∀ {Γ A B}, mode = .higherOrder → IsFirstOrder A = true → IsFirstOrder B = true →
         HasLFPLType .higherOrder (.dead :: .affine .bool :: .pureFun A B :: scalarOnly Γ) eStep
           (.lollipop A B) →
-        EnvTyped .higherOrder ρ (scalarOnly Γ) →
-        envCells ρ (scalarOnly Γ) = 0 →
-        ValTyped .higherOrder v₀ (.lollipop A B) →
-        valCells v₀ = 0 →
-        ValTyped .higherOrder v (.lollipop A B) ∧ valCells v = 0
-    | _, _, _, _, _, [], _, _, _, .nil, _, _, _, _, _, hv0, hz0 => ⟨hv0, hz0⟩
-    | _, _, _, _, _, b :: _, _, _, _, .cons hf hst, hA, hB, hts, hwt_sc, hsc_z, hv0, hz0 => by
-        obtain ⟨hacc_t, hacc_z⟩ :=
-          lfpl_fold_conservation_higherOrder hf hA hB hts hwt_sc hsc_z hv0 hz0
-        have henv : EnvTyped .higherOrder (.diamond :: .bool b :: _ :: _)
-            (.dead :: .affine .bool :: .pureFun _ _ :: scalarOnly _) :=
-          .consDead (.consAffine (.bool b) (.consPureFun hA hB hacc_t hacc_z hwt_sc))
-        obtain ⟨hvt, hvc⟩ := lfpl_diamond_conservation hst hts henv
-        simp only [envCells, valCells, hacc_z, hsc_z] at hvc
+        EnvTyped .higherOrder ρ (scalarOnly Γ) → envCells ρ (scalarOnly Γ) = 0 →
+        ValTyped .higherOrder v₀ (.lollipop A B) → valCells v₀ = 0 →
+        ValTyped .higherOrder v (.lollipop A B) ∧ valCells v = 0))
+    ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hev) ht hwt
+  · intros; rename_i v hg _ _ ht hwt
+    cases ht with
+    | varAffine hga =>
+        obtain ⟨v', hg', hvt, hle⟩ := envTyped_lookup_affine hwt hga
+        rw [hg] at hg'
+        have hveq : v' = v := (Option.some.inj hg').symm
+        subst hveq
+        exact ⟨hvt, hle⟩
+    | varPureFun _ _ hgp =>
+        obtain ⟨v', hg', hvt, hz⟩ := envTyped_lookup_pureFun hwt hgp
+        rw [hg] at hg'
+        have hveq : v' = v := (Option.some.inj hg').symm
+        subst hveq
         exact ⟨hvt, by omega⟩
-end
+  · intros; rename_i ht _; cases ht; exact ⟨.unit, Nat.zero_le _⟩
+  · intros; rename_i b _ _ ht _; cases ht; exact ⟨.bool b, Nat.zero_le _⟩
+  · intros; rename_i iht _ _ ht hwt
+    cases ht with
+    | ifB hsp _ ht' _ =>
+        obtain ⟨_, hwt2, hle⟩ := envCells_split hsp hwt
+        obtain ⟨hvt, hvc⟩ := iht ht' hwt2
+        exact ⟨hvt, Nat.le_trans hvc (by omega)⟩
+  · intros; rename_i ihf _ _ ht hwt
+    cases ht with
+    | ifB hsp _ _ hf' =>
+        obtain ⟨_, hwt2, hle⟩ := envCells_split hsp hwt
+        obtain ⟨hvt, hvc⟩ := ihf hf' hwt2
+        exact ⟨hvt, Nat.le_trans hvc (by omega)⟩
+  · intros; rename_i ih1 ih2 _ _ ht hwt
+    cases ht with
+    | pair hsp h1 h2 =>
+        obtain ⟨hwt1, hwt2, hle⟩ := envCells_split hsp hwt
+        obtain ⟨ht1, hc1⟩ := ih1 h1 hwt1
+        obtain ⟨ht2, hc2⟩ := ih2 h2 hwt2
+        exact ⟨.pair ht1 ht2, by simp only [valCells]; omega⟩
+  · intros; rename_i ih1 ih2 _ _ ht hwt
+    cases ht with
+    | letPair hsp he hb =>
+        obtain ⟨hwt1, hwt2, hle⟩ := envCells_split hsp hwt
+        obtain ⟨htp, hcp⟩ := ih1 he hwt1
+        cases htp with
+        | pair hta htb =>
+            obtain ⟨hvt, hvc⟩ := ih2 hb (.consAffine hta (.consAffine htb hwt2))
+            simp only [valCells] at hcp
+            simp only [envCells] at hvc
+            exact ⟨hvt, by omega⟩
+  · intros; rename_i ih _ _ ht hwt
+    cases ht with
+    | inl h1 => obtain ⟨hvt, hvc⟩ := ih h1 hwt; exact ⟨.inl hvt, hvc⟩
+  · intros; rename_i ih _ _ ht hwt
+    cases ht with
+    | inr h2 => obtain ⟨hvt, hvc⟩ := ih h2 hwt; exact ⟨.inr hvt, hvc⟩
+  · intros; rename_i ih1 ih2 _ _ ht hwt
+    cases ht with
+    | caseSum hsp he hl _ =>
+        obtain ⟨hwt1, hwt2, hle⟩ := envCells_split hsp hwt
+        obtain ⟨hts, hcs⟩ := ih1 he hwt1
+        cases hts with
+        | inl hta =>
+            obtain ⟨hvt, hvc⟩ := ih2 hl (.consAffine hta hwt2)
+            simp only [valCells] at hcs
+            simp only [envCells] at hvc
+            exact ⟨hvt, by omega⟩
+  · intros; rename_i ih1 ih2 _ _ ht hwt
+    cases ht with
+    | caseSum hsp he _ hr =>
+        obtain ⟨hwt1, hwt2, hle⟩ := envCells_split hsp hwt
+        obtain ⟨hts, hcs⟩ := ih1 he hwt1
+        cases hts with
+        | inr htb =>
+            obtain ⟨hvt, hvc⟩ := ih2 hr (.consAffine htb hwt2)
+            simp only [valCells] at hcs
+            simp only [envCells] at hvc
+            exact ⟨hvt, by omega⟩
+  · intros; rename_i ht _; cases ht; exact ⟨.word [], Nat.zero_le _⟩
+  · intros; rename_i ih1 ih2 ih3 _ _ ht hwt
+    cases ht with
+    | cons hsp1 hsp2 hd hb htl =>
+        obtain ⟨hwt1, hwt23, hle1⟩ := envCells_split hsp1 hwt
+        obtain ⟨hwt2, hwt3, hle2⟩ := envCells_split hsp2 hwt23
+        obtain ⟨_, hc1⟩ := ih1 hd hwt1
+        obtain ⟨_, _⟩ := ih2 hb hwt2
+        obtain ⟨_, hc3⟩ := ih3 htl hwt3
+        simp only [valCells, List.length_cons] at hc1 hc3 ⊢
+        exact ⟨.word _, by omega⟩
+  · intros; rename_i ih2 _ _ ht hwt
+    cases ht with
+    | matchWord hsp _ hn _ =>
+        obtain ⟨_, hwt2, hle⟩ := envCells_split hsp hwt
+        obtain ⟨hvt, hvc⟩ := ih2 hn hwt2
+        exact ⟨hvt, Nat.le_trans hvc (by omega)⟩
+  · intros; rename_i ih1 ih2 _ _ ht hwt
+    cases ht with
+    | matchWord hsp he _ hc =>
+        obtain ⟨hwt1, hwt2, hle⟩ := envCells_split hsp hwt
+        obtain ⟨_, hcw⟩ := ih1 he hwt1
+        obtain ⟨hvt, hvc⟩ := ih2 hc
+          (.consAffine .diamond (.consAffine (.bool _) (.consAffine (.word _) hwt2)))
+        simp only [valCells, List.length_cons] at hcw
+        simp only [envCells, valCells] at hvc
+        exact ⟨hvt, by omega⟩
+  · intros; rename_i ihw ihn ihf _ _ ht hwt
+    cases ht with
+    | foldWord _ hsp htw htn hts =>
+        obtain ⟨hwt1, hwt2, hle⟩ := envCells_split hsp hwt
+        obtain ⟨_, hcw⟩ := ihw htw hwt1
+        obtain ⟨hvn_t, hvn_c⟩ := ihn htn hwt2
+        obtain ⟨hwt_sc, hsc_z⟩ := envTyped_scalarOnly hwt
+        obtain ⟨hvt, hvc⟩ := ihf.1 hts hwt_sc hsc_z hvn_t
+        simp only [valCells] at hcw
+        exact ⟨hvt, by omega⟩
+    | foldWordHO hmode hA hB _ htn hts =>
+        subst hmode
+        obtain ⟨hwt_sc, hsc_z⟩ := envTyped_scalarOnly hwt
+        obtain ⟨hvn_t, hvn_c⟩ := ihn htn hwt_sc
+        obtain ⟨hvt, hvc⟩ := ihf.2 rfl hA hB hts hwt_sc hsc_z hvn_t (by omega)
+        exact ⟨hvt, by omega⟩
+  · intros; rename_i ih _ _ ht hwt
+    cases ht with
+    | dupScalar hhf he =>
+        obtain ⟨hvt, _⟩ := ih he hwt
+        have hz := valCells_zero_of_isHeapFree hvt hhf
+        exact ⟨.pair hvt hvt, by simp only [valCells, hz]; exact Nat.zero_le _⟩
+  · intros; rename_i ih1 ih2 _ _ ht hwt
+    cases ht with
+    | letIn hsp he hb =>
+        obtain ⟨hwt1, hwt2, hle⟩ := envCells_split hsp hwt
+        obtain ⟨hvt1, hvc1⟩ := ih1 he hwt1
+        obtain ⟨hvt, hvc⟩ := ih2 hb (.consAffine hvt1 hwt2)
+        simp only [envCells] at hvc
+        exact ⟨hvt, by omega⟩
+  · intros; rename_i ht hwt
+    cases ht with
+    | lam hcap hb =>
+        obtain ⟨hwt_m, hcells_m, hle_m⟩ := envTyped_maskEnv hcap hwt
+        exact ⟨.clos hwt_m hb, by simp only [valCells, hcells_m]; exact hle_m⟩
+  · intros; rename_i ihf iha ihb _ _ ht hwt
+    cases ht with
+    | app hsp hf ha =>
+        obtain ⟨hwt1, hwt2, hle⟩ := envCells_split hsp hwt
+        obtain ⟨hvft, hvfc⟩ := ihf hf hwt1
+        obtain ⟨hvat, hvac⟩ := iha ha hwt2
+        cases hvft with
+        | clos henv_c hbody_c =>
+            obtain ⟨hvt, hvc⟩ := ihb hbody_c (.consAffine hvat henv_c)
+            simp only [valCells] at hvfc
+            simp only [envCells] at hvc
+            have hcl := envCells_le_listValCells henv_c
+            exact ⟨hvt, by omega⟩
+  · intros
+    exact ⟨fun _ _ _ hv0 => ⟨hv0, by simp only [List.length_nil, Nat.zero_add]; exact Nat.le_refl _⟩,
+      fun _ _ _ _ _ _ hv0 hz0 => ⟨hv0, hz0⟩⟩
+  · intros; rename_i ihf ihs
+    refine ⟨fun {Γ _} hts hwt_sc hsc_z hv0 => ?_, fun {Γ _ _} hmode hA hB hts hwt_sc hsc_z hv0 hz0 => ?_⟩
+    · obtain ⟨hacc_t, hacc_c⟩ := ihf.1 (Γ := Γ) hts hwt_sc hsc_z hv0
+      obtain ⟨hvt, hvc⟩ := ihs hts
+        (.consAffine .diamond (.consAffine (.bool _) (.consAffine hacc_t hwt_sc)))
+      simp only [envCells, valCells, hsc_z, List.length_cons] at hvc ⊢
+      exact ⟨hvt, by omega⟩
+    · subst hmode
+      obtain ⟨hacc_t, hacc_z⟩ := ihf.2 rfl hA hB (Γ := Γ) hts hwt_sc hsc_z hv0 hz0
+      obtain ⟨hvt, hvc⟩ := ihs hts
+        (.consDead (.consAffine (.bool _) (.consPureFun hA hB hacc_t hacc_z hwt_sc)))
+      simp only [envCells, valCells, hacc_z, hsc_z] at hvc
+      exact ⟨hvt, by omega⟩
+
+/-- First-order fold diamond conservation companion lemma to `lfpl_diamond_conservation`. -/
+theorem lfpl_fold_conservation_firstOrder {mode : LFPLMode} :
+    ∀ {ρ : List LFPLVal} {Γ : Ctx} {eStep : LFPLTerm} {C : LFPLTy}
+      {ws : Word} {v₀ v : LFPLVal} {steps : Nat},
+      EvalFold ρ eStep ws v₀ v steps →
+      HasLFPLType mode (.affine .diamond :: .affine .bool :: .affine C :: scalarOnly Γ) eStep C →
+      EnvTyped mode ρ (scalarOnly Γ) →
+      envCells ρ (scalarOnly Γ) = 0 →
+      ValTyped mode v₀ C →
+      ValTyped mode v C ∧ valCells v ≤ ws.length + valCells v₀ := by
+  intro ρ Γ eStep C ws v₀ v steps hf hts hwt_sc hsc_z hv0
+  refine evalFold_recOn (fun {ρ eStep ws v₀ v _} _ =>
+      ∀ {Γ C},
+        HasLFPLType mode (.affine .diamond :: .affine .bool :: .affine C :: scalarOnly Γ) eStep C →
+        EnvTyped mode ρ (scalarOnly Γ) → envCells ρ (scalarOnly Γ) = 0 →
+        ValTyped mode v₀ C → ValTyped mode v C ∧ valCells v ≤ ws.length + valCells v₀)
+    ?_ ?_ hf hts hwt_sc hsc_z hv0
+  · intros; rename_i hv0'
+    exact ⟨hv0', by simp only [List.length_nil, Nat.zero_add]; exact Nat.le_refl _⟩
+  · intros; rename_i hst ih _ _ hts' hwt_sc' hsc_z' hv0'
+    obtain ⟨hacc_t, _⟩ := ih hts' hwt_sc' hsc_z' hv0'
+    obtain ⟨hvt, hvc⟩ := lfpl_diamond_conservation hst hts'
+      (.consAffine .diamond (.consAffine (.bool _) (.consAffine hacc_t hwt_sc')))
+    simp only [envCells, valCells, hsc_z', List.length_cons] at hvc ⊢
+    exact ⟨hvt, by omega⟩
+
+/-- Higher-order fold zero-cell preservation companion lemma to `lfpl_diamond_conservation`. -/
+theorem lfpl_fold_conservation_higherOrder :
+    ∀ {ρ : List LFPLVal} {Γ : Ctx} {eStep : LFPLTerm} {A B : LFPLTy}
+      {ws : Word} {v₀ v : LFPLVal} {steps : Nat},
+      EvalFold ρ eStep ws v₀ v steps →
+      IsFirstOrder A = true →
+      IsFirstOrder B = true →
+      HasLFPLType .higherOrder (.dead :: .affine .bool :: .pureFun A B :: scalarOnly Γ) eStep
+        (.lollipop A B) →
+      EnvTyped .higherOrder ρ (scalarOnly Γ) →
+      envCells ρ (scalarOnly Γ) = 0 →
+      ValTyped .higherOrder v₀ (.lollipop A B) →
+      valCells v₀ = 0 →
+      ValTyped .higherOrder v (.lollipop A B) ∧ valCells v = 0 := by
+  intro ρ Γ eStep A B ws v₀ v steps hf hA hB hts hwt_sc hsc_z hv0 hz0
+  refine evalFold_recOn (fun {ρ eStep ws v₀ v _} _ =>
+      ∀ {Γ A B}, IsFirstOrder A = true → IsFirstOrder B = true →
+        HasLFPLType .higherOrder (.dead :: .affine .bool :: .pureFun A B :: scalarOnly Γ) eStep
+          (.lollipop A B) →
+        EnvTyped .higherOrder ρ (scalarOnly Γ) → envCells ρ (scalarOnly Γ) = 0 →
+        ValTyped .higherOrder v₀ (.lollipop A B) → valCells v₀ = 0 →
+        ValTyped .higherOrder v (.lollipop A B) ∧ valCells v = 0)
+    ?_ ?_ hf hA hB hts hwt_sc hsc_z hv0 hz0
+  · intros; rename_i hv0' hz0'; exact ⟨hv0', hz0'⟩
+  · intros; rename_i hst ih _ _ _ hA' hB' hts' hwt_sc' hsc_z' hv0' hz0'
+    obtain ⟨hacc_t, hacc_z⟩ := ih hA' hB' hts' hwt_sc' hsc_z' hv0' hz0'
+    obtain ⟨hvt, hvc⟩ := lfpl_diamond_conservation hst hts'
+      (.consDead (.consAffine (.bool _) (.consPureFun hA' hB' hacc_t hacc_z hwt_sc')))
+    simp only [envCells, valCells, hacc_z, hsc_z'] at hvc
+    exact ⟨hvt, by omega⟩
 
 /-- Exact non-size-increasing corollary for closed `LFPL` word functions `w : Word ⊢ e : Word`:
 `|out| ≤ |w|` for EVERY input word `w` (requiring `0` fresh heap allocations beyond `|w|`). -/
@@ -1452,6 +1512,13 @@ mutual
         pure (v, 1 + s₁ + s₂)
 end
 
+private theorem evalLFPLFuel_bind_some {α : Type} {x : Option (LFPLVal × Nat)}
+    {f : LFPLVal × Nat → Option α} {y : α} (h : Option.bind x f = some y) :
+    ∃ v s, x = some (v, s) ∧ f (v, s) = some y := by
+  cases x with
+  | none => cases h
+  | some p => exact ⟨p.1, p.2, rfl, h⟩
+
 /-- Soundness of `evalLFPLFuel` and `evalFoldFuel`: every `some (v, s)` return certifies an
 exact `EvalLFPL` / `EvalFold` derivation. -/
 theorem evalLFPLFuel_sound_both :
@@ -1461,153 +1528,130 @@ theorem evalLFPLFuel_sound_both :
         EvalFold ρ eStep ws v₀ v s)
   | 0 => by
       constructor
-      · intro _ _ _ _ h
-        nomatch h
+      · intro _ _ _ _ h; cases h
       · intro _ _ ws _ _ _ h
         cases ws with
-        | nil =>
-            simp only [evalFoldFuel, Option.some.injEq, Prod.mk.injEq] at h
-            rcases h with ⟨rfl, rfl⟩; exact .nil
-        | cons _ _ => nomatch h
+        | nil => cases h; exact .nil
+        | cons _ _ => cases h
   | fuel + 1 => by
       obtain ⟨ihE, ihF⟩ := evalLFPLFuel_sound_both fuel
       refine ⟨fun ρ e v s h => ?_, fun ρ eStep ws v₀ v s h => ?_⟩
       · cases e with
         | var i =>
-            simp only [evalLFPLFuel, Option.map_eq_some_iff, Prod.mk.injEq] at h
-            rcases h with ⟨v', hg, rfl, rfl⟩
-            exact .var hg
-        | unit =>
-            simp only [evalLFPLFuel, Option.some.injEq, Prod.mk.injEq] at h
-            rcases h with ⟨rfl, rfl⟩; exact .unit
-        | bLit b =>
-            simp only [evalLFPLFuel, Option.some.injEq, Prod.mk.injEq] at h
-            rcases h with ⟨rfl, rfl⟩; exact .bLit b
+            dsimp only [evalLFPLFuel] at h
+            cases hg : ρ[i]? with
+            | none => rw [hg] at h; cases h
+            | some v' => rw [hg, Option.map_some] at h; cases h; exact .var hg
+        | unit => cases h; exact .unit
+        | bLit b => cases h; exact .bLit b
         | ifB c t f =>
-            simp only [evalLFPLFuel, bind, Option.bind_eq_some_iff] at h
-            rcases h with ⟨⟨vc, s₁⟩, hc, hrest⟩
+            dsimp only [evalLFPLFuel] at h
+            obtain ⟨vc, s₁, hc, hrest⟩ := evalLFPLFuel_bind_some h
             cases vc with
             | bool b =>
                 cases b with
                 | true =>
-                    simp only [Option.bind_eq_some_iff, pure, Option.some.injEq, Prod.mk.injEq] at hrest
-                    rcases hrest with ⟨⟨vt, s₂⟩, ht, rfl, rfl⟩
-                    exact .ifTrue (ihE _ _ _ _ hc) (ihE _ _ _ _ ht)
+                    obtain ⟨vt, s₂, ht, h2⟩ := evalLFPLFuel_bind_some hrest
+                    cases h2; exact .ifTrue (ihE _ _ _ _ hc) (ihE _ _ _ _ ht)
                 | false =>
-                    simp only [Option.bind_eq_some_iff, pure, Option.some.injEq, Prod.mk.injEq] at hrest
-                    rcases hrest with ⟨⟨vf, s₂⟩, hf, rfl, rfl⟩
-                    exact .ifFalse (ihE _ _ _ _ hc) (ihE _ _ _ _ hf)
+                    obtain ⟨vf, s₂, hf, h2⟩ := evalLFPLFuel_bind_some hrest
+                    cases h2; exact .ifFalse (ihE _ _ _ _ hc) (ihE _ _ _ _ hf)
             | _ => cases hrest
         | pair e₁ e₂ =>
-            simp only [evalLFPLFuel, bind, Option.bind_eq_some_iff, pure, Option.some.injEq,
-              Prod.mk.injEq] at h
-            rcases h with ⟨⟨v₁, s₁⟩, h1, ⟨v₂, s₂⟩, h2, rfl, rfl⟩
-            exact .pair (ihE _ _ _ _ h1) (ihE _ _ _ _ h2)
+            dsimp only [evalLFPLFuel] at h
+            obtain ⟨v₁, s₁, h1, hrest⟩ := evalLFPLFuel_bind_some h
+            obtain ⟨v₂, s₂, h2, h3⟩ := evalLFPLFuel_bind_some hrest
+            cases h3; exact .pair (ihE _ _ _ _ h1) (ihE _ _ _ _ h2)
         | letPair e body =>
-            simp only [evalLFPLFuel, bind, Option.bind_eq_some_iff] at h
-            rcases h with ⟨⟨vp, s₁⟩, h1, hrest⟩
+            dsimp only [evalLFPLFuel] at h
+            obtain ⟨vp, s₁, h1, hrest⟩ := evalLFPLFuel_bind_some h
             cases vp with
             | pair v₁ v₂ =>
-                simp only [Option.bind_eq_some_iff, pure, Option.some.injEq, Prod.mk.injEq] at hrest
-                rcases hrest with ⟨⟨vr, s₂⟩, h2, rfl, rfl⟩
-                exact .letPair (ihE _ _ _ _ h1) (ihE _ _ _ _ h2)
+                obtain ⟨vr, s₂, h2, h3⟩ := evalLFPLFuel_bind_some hrest
+                cases h3; exact .letPair (ihE _ _ _ _ h1) (ihE _ _ _ _ h2)
             | _ => cases hrest
         | inl e =>
-            simp only [evalLFPLFuel, bind, Option.bind_eq_some_iff, pure, Option.some.injEq,
-              Prod.mk.injEq] at h
-            rcases h with ⟨⟨v₁, s₁⟩, h1, rfl, rfl⟩
-            exact .inl (ihE _ _ _ _ h1)
+            dsimp only [evalLFPLFuel] at h
+            obtain ⟨v₁, s₁, h1, h2⟩ := evalLFPLFuel_bind_some h
+            cases h2; exact .inl (ihE _ _ _ _ h1)
         | inr e =>
-            simp only [evalLFPLFuel, bind, Option.bind_eq_some_iff, pure, Option.some.injEq,
-              Prod.mk.injEq] at h
-            rcases h with ⟨⟨v₁, s₁⟩, h1, rfl, rfl⟩
-            exact .inr (ihE _ _ _ _ h1)
+            dsimp only [evalLFPLFuel] at h
+            obtain ⟨v₁, s₁, h1, h2⟩ := evalLFPLFuel_bind_some h
+            cases h2; exact .inr (ihE _ _ _ _ h1)
         | caseSum e l r =>
-            simp only [evalLFPLFuel, bind, Option.bind_eq_some_iff] at h
-            rcases h with ⟨⟨vs, s₁⟩, h1, hrest⟩
+            dsimp only [evalLFPLFuel] at h
+            obtain ⟨vs, s₁, h1, hrest⟩ := evalLFPLFuel_bind_some h
             cases vs with
             | inl v₁ =>
-                simp only [Option.bind_eq_some_iff, pure, Option.some.injEq, Prod.mk.injEq] at hrest
-                rcases hrest with ⟨⟨vr, s₂⟩, h2, rfl, rfl⟩
-                exact .caseInl (ihE _ _ _ _ h1) (ihE _ _ _ _ h2)
+                obtain ⟨vr, s₂, h2, h3⟩ := evalLFPLFuel_bind_some hrest
+                cases h3; exact .caseInl (ihE _ _ _ _ h1) (ihE _ _ _ _ h2)
             | inr v₂ =>
-                simp only [Option.bind_eq_some_iff, pure, Option.some.injEq, Prod.mk.injEq] at hrest
-                rcases hrest with ⟨⟨vr, s₂⟩, h2, rfl, rfl⟩
-                exact .caseInr (ihE _ _ _ _ h1) (ihE _ _ _ _ h2)
+                obtain ⟨vr, s₂, h2, h3⟩ := evalLFPLFuel_bind_some hrest
+                cases h3; exact .caseInr (ihE _ _ _ _ h1) (ihE _ _ _ _ h2)
             | _ => cases hrest
-        | nil =>
-            simp only [evalLFPLFuel, Option.some.injEq, Prod.mk.injEq] at h
-            rcases h with ⟨rfl, rfl⟩; exact .nil
+        | nil => cases h; exact .nil
         | cons d b tl =>
-            simp only [evalLFPLFuel, bind, Option.bind_eq_some_iff] at h
-            rcases h with ⟨⟨vd, s₁⟩, h1, ⟨vb, s₂⟩, h2, ⟨vt, s₃⟩, h3, hrest⟩
+            dsimp only [evalLFPLFuel] at h
+            obtain ⟨vd, s₁, h1, hr1⟩ := evalLFPLFuel_bind_some h
+            obtain ⟨vb, s₂, h2, hr2⟩ := evalLFPLFuel_bind_some hr1
+            obtain ⟨vt, s₃, h3, hr3⟩ := evalLFPLFuel_bind_some hr2
             cases vd with
             | diamond =>
                 cases vb with
                 | bool bit =>
                     cases vt with
-                    | word ws =>
-                        simp only [pure, Option.some.injEq, Prod.mk.injEq] at hrest
-                        rcases hrest with ⟨rfl, rfl⟩
-                        exact .cons (ihE _ _ _ _ h1) (ihE _ _ _ _ h2) (ihE _ _ _ _ h3)
-                    | _ => cases hrest
-                | _ => cases hrest
-            | _ => cases hrest
+                    | word ws => cases hr3; exact .cons (ihE _ _ _ _ h1) (ihE _ _ _ _ h2) (ihE _ _ _ _ h3)
+                    | _ => cases hr3
+                | _ => cases hr3
+            | _ => cases hr3
         | matchWord e eNil eCons =>
-            simp only [evalLFPLFuel, bind, Option.bind_eq_some_iff] at h
-            rcases h with ⟨⟨vw, s₁⟩, h1, hrest⟩
+            dsimp only [evalLFPLFuel] at h
+            obtain ⟨vw, s₁, h1, hrest⟩ := evalLFPLFuel_bind_some h
             cases vw with
             | word ws =>
                 cases ws with
                 | nil =>
-                    simp only [Option.bind_eq_some_iff, pure, Option.some.injEq, Prod.mk.injEq] at hrest
-                    rcases hrest with ⟨⟨vr, s₂⟩, h2, rfl, rfl⟩
-                    exact .matchNil (ihE _ _ _ _ h1) (ihE _ _ _ _ h2)
+                    obtain ⟨vr, s₂, h2, h3⟩ := evalLFPLFuel_bind_some hrest
+                    cases h3; exact .matchNil (ihE _ _ _ _ h1) (ihE _ _ _ _ h2)
                 | cons b bs =>
-                    simp only [Option.bind_eq_some_iff, pure, Option.some.injEq, Prod.mk.injEq] at hrest
-                    rcases hrest with ⟨⟨vr, s₂⟩, h2, rfl, rfl⟩
-                    exact .matchCons (ihE _ _ _ _ h1) (ihE _ _ _ _ h2)
+                    obtain ⟨vr, s₂, h2, h3⟩ := evalLFPLFuel_bind_some hrest
+                    cases h3; exact .matchCons (ihE _ _ _ _ h1) (ihE _ _ _ _ h2)
             | _ => cases hrest
         | foldWord w eNil eStep =>
-            simp only [evalLFPLFuel, bind, Option.bind_eq_some_iff] at h
-            rcases h with ⟨⟨vw, s₁⟩, h1, hrest⟩
+            dsimp only [evalLFPLFuel] at h
+            obtain ⟨vw, s₁, h1, hr1⟩ := evalLFPLFuel_bind_some h
             cases vw with
             | word ws =>
-                simp only [Option.bind_eq_some_iff, pure, Option.some.injEq, Prod.mk.injEq] at hrest
-                rcases hrest with ⟨⟨v₀, s₂⟩, h2, ⟨vr, s₃⟩, h3, rfl, rfl⟩
-                exact .foldWord (ihE _ _ _ _ h1) (ihE _ _ _ _ h2) (ihF _ _ _ _ _ _ h3)
-            | _ => cases hrest
+                obtain ⟨v₀, s₂, h2, hr2⟩ := evalLFPLFuel_bind_some hr1
+                obtain ⟨vr, s₃, h3, hr3⟩ := evalLFPLFuel_bind_some hr2
+                cases hr3; exact .foldWord (ihE _ _ _ _ h1) (ihE _ _ _ _ h2) (ihF _ _ _ _ _ _ h3)
+            | _ => cases hr1
         | dupScalar e =>
-            simp only [evalLFPLFuel, bind, Option.bind_eq_some_iff, pure, Option.some.injEq,
-              Prod.mk.injEq] at h
-            rcases h with ⟨⟨v₁, s₁⟩, h1, rfl, rfl⟩
-            exact .dupScalar (ihE _ _ _ _ h1)
+            dsimp only [evalLFPLFuel] at h
+            obtain ⟨v₁, s₁, h1, h2⟩ := evalLFPLFuel_bind_some h
+            cases h2; exact .dupScalar (ihE _ _ _ _ h1)
         | letIn e body =>
-            simp only [evalLFPLFuel, bind, Option.bind_eq_some_iff, pure, Option.some.injEq,
-              Prod.mk.injEq] at h
-            rcases h with ⟨⟨v₁, s₁⟩, h1, ⟨vr, s₂⟩, h2, rfl, rfl⟩
-            exact .letIn (ihE _ _ _ _ h1) (ihE _ _ _ _ h2)
-        | lam A cap body =>
-            simp only [evalLFPLFuel, Option.some.injEq, Prod.mk.injEq] at h
-            rcases h with ⟨rfl, rfl⟩; exact .lam A cap body
+            dsimp only [evalLFPLFuel] at h
+            obtain ⟨v₁, s₁, h1, hr1⟩ := evalLFPLFuel_bind_some h
+            obtain ⟨vr, s₂, h2, hr2⟩ := evalLFPLFuel_bind_some hr1
+            cases hr2; exact .letIn (ihE _ _ _ _ h1) (ihE _ _ _ _ h2)
+        | lam A cap body => cases h; exact .lam A cap body
         | app fn arg =>
-            simp only [evalLFPLFuel, bind, Option.bind_eq_some_iff] at h
-            rcases h with ⟨⟨vf, s₁⟩, h1, ⟨va, s₂⟩, h2, hrest⟩
+            dsimp only [evalLFPLFuel] at h
+            obtain ⟨vf, s₁, h1, hr1⟩ := evalLFPLFuel_bind_some h
+            obtain ⟨va, s₂, h2, hr2⟩ := evalLFPLFuel_bind_some hr1
             cases vf with
             | clos env body =>
-                simp only [Option.bind_eq_some_iff, pure, Option.some.injEq, Prod.mk.injEq] at hrest
-                rcases hrest with ⟨⟨vr, s₃⟩, h3, rfl, rfl⟩
-                exact .app (ihE _ _ _ _ h1) (ihE _ _ _ _ h2) (ihE _ _ _ _ h3)
-            | _ => cases hrest
+                obtain ⟨vr, s₃, h3, hr3⟩ := evalLFPLFuel_bind_some hr2
+                cases hr3; exact .app (ihE _ _ _ _ h1) (ihE _ _ _ _ h2) (ihE _ _ _ _ h3)
+            | _ => cases hr2
       · cases ws with
-        | nil =>
-            simp only [evalFoldFuel, Option.some.injEq, Prod.mk.injEq] at h
-            rcases h with ⟨rfl, rfl⟩; exact .nil
+        | nil => cases h; exact .nil
         | cons b bs =>
-            simp only [evalFoldFuel, bind, Option.bind_eq_some_iff, pure, Option.some.injEq,
-              Prod.mk.injEq] at h
-            rcases h with ⟨⟨acc, s₁⟩, h1, ⟨vr, s₂⟩, h2, rfl, rfl⟩
-            exact .cons (ihF _ _ _ _ _ _ h1) (ihE _ _ _ _ h2)
+            dsimp only [evalFoldFuel] at h
+            obtain ⟨acc, s₁, h1, hr1⟩ := evalLFPLFuel_bind_some h
+            obtain ⟨vr, s₂, h2, hr2⟩ := evalLFPLFuel_bind_some hr1
+            cases hr2; exact .cons (ihF _ _ _ _ _ _ h1) (ihE _ _ _ _ h2)
 
 /-! ## Section 4: Constructive Zero-Allocation `LFPL₁` Examples -/
 
@@ -1875,8 +1919,6 @@ def splitQuarterLFPL : LFPLTerm :=
 
 private theorem hasLFPLType_splitQuarterLFPL (Γ : Ctx) :
     HasLFPLType .firstOrder (.affine .word :: deadCtx Γ) splitQuarterLFPL (.tensor .word .word) := by
-  have hd : ∀ (s₁ s₂ : Ctx), s₁.length = s₂.length → CtxSplit (deadCtx s₁) (deadCtx s₁) (deadCtx s₁) :=
-    fun s₁ _ _ => ctxSplit_dead_all s₁
   have hstep : HasLFPLType .firstOrder
       (.affine .diamond :: .affine .bool :: .affine SplitTy :: scalarOnly (.affine .word :: deadCtx Γ))
       splitStepLFPL SplitTy := by
@@ -1884,66 +1926,91 @@ private theorem hasLFPLType_splitQuarterLFPL (Γ : Ctx) :
     have ht_drop : CtxSplit tail (deadCtx tail) (deadCtx tail) := ctxSplit_drop_all tail
     let dT := deadCtx tail
     have hdT : CtxSplit dT dT dT := ctxSplit_dead_all tail
-    -- Helper for building the pair branch putting diamond into `fl` (var 0) or `pl` (var 1)
+    have hdT2 := CtxSplit.cons .dead (.cons .dead hdT)
+    have hdT4 := CtxSplit.cons .dead (.cons .dead hdT2)
+    have hdT9 := CtxSplit.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead hdT4))))
+    have hrd := CtxSplit.cons (.right .diamond) hdT2
+    have hld := CtxSplit.cons (.left .diamond) hdT2
+    have hd4rd := CtxSplit.cons .dead (.cons .dead (.cons .dead (.cons .dead hrd)))
+    have hd4ld := CtxSplit.cons .dead (.cons .dead (.cons .dead (.cons .dead hld)))
+    have hd5d2 := CtxSplit.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead hdT2))))
     have hfl (p1 p2 : Bool) : HasLFPLType .firstOrder
         (.affine .word :: .affine .word :: .dead :: .dead :: .dead :: .dead :: .affine .diamond ::
           .dead :: .dead :: dT)
-        (.pair (.pair (.bLit p1) (.bLit p2))
-          (.pair (.cons (.var 6) (.bLit true) (.var 0)) (.var 1))) SplitTy := by
-      refine .pair (.cons (.right .word) (.cons (.right .word) (.cons .dead (.cons .dead
-        (.cons .dead (.cons .dead (.cons (.right .diamond) (.cons .dead (.cons .dead hdT)))))))))
-        (.pair (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead
-          (.cons .dead (.cons .dead (.cons .dead hdT))))))))) (.bLit p1) (.bLit p2)) ?_
-      refine .pair (.cons (.left .word) (.cons (.right .word) (.cons .dead (.cons .dead
-        (.cons .dead (.cons .dead (.cons (.left .diamond) (.cons .dead (.cons .dead hdT)))))))))
-        ?_ (.varAffine rfl)
-      refine .cons (.cons (.right .word) (.cons .dead (.cons .dead (.cons .dead
-        (.cons .dead (.cons .dead (.cons (.left .diamond) (.cons .dead (.cons .dead hdT)))))))))
-        (.cons (.right .word) (.cons .dead (.cons .dead (.cons .dead
-          (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead hdT)))))))))
+        (.pair (.pair (.bLit p1) (.bLit p2)) (.pair (.cons (.var 6) (.bLit true) (.var 0)) (.var 1)))
+        SplitTy := by
+      refine .pair (.cons (.right .word) (.cons (.right .word) hd4rd))
+        (.pair hdT9 (.bLit p1) (.bLit p2)) ?_
+      refine .pair (.cons (.left .word) (.cons (.right .word) hd4ld)) ?_ (.varAffine rfl)
+      exact .cons (.cons (.right .word) (.cons .dead hd4ld)) (.cons (.right .word) (.cons .dead hd5d2))
         (.varAffine rfl) (.bLit true) (.varAffine rfl)
     have hpl (p1 p2 : Bool) : HasLFPLType .firstOrder
         (.affine .word :: .affine .word :: .dead :: .dead :: .dead :: .dead :: .affine .diamond ::
           .dead :: .dead :: dT)
-        (.pair (.pair (.bLit p1) (.bLit p2))
-          (.pair (.var 0) (.cons (.var 6) (.bLit true) (.var 1)))) SplitTy := by
-      refine .pair (.cons (.right .word) (.cons (.right .word) (.cons .dead (.cons .dead
-        (.cons .dead (.cons .dead (.cons (.right .diamond) (.cons .dead (.cons .dead hdT)))))))))
-        (.pair (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead
-          (.cons .dead (.cons .dead (.cons .dead hdT))))))))) (.bLit p1) (.bLit p2)) ?_
-      refine .pair (.cons (.left .word) (.cons (.right .word) (.cons .dead (.cons .dead
-        (.cons .dead (.cons .dead (.cons (.right .diamond) (.cons .dead (.cons .dead hdT)))))))))
-        (.varAffine rfl) ?_
-      refine .cons (.cons .dead (.cons (.right .word) (.cons .dead (.cons .dead
-        (.cons .dead (.cons .dead (.cons (.left .diamond) (.cons .dead (.cons .dead hdT)))))))))
-        (.cons .dead (.cons (.right .word) (.cons .dead (.cons .dead
-          (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead hdT)))))))))
+        (.pair (.pair (.bLit p1) (.bLit p2)) (.pair (.var 0) (.cons (.var 6) (.bLit true) (.var 1))))
+        SplitTy := by
+      refine .pair (.cons (.right .word) (.cons (.right .word) hd4rd))
+        (.pair hdT9 (.bLit p1) (.bLit p2)) ?_
+      refine .pair (.cons (.left .word) (.cons (.right .word) hd4rd)) (.varAffine rfl) ?_
+      exact .cons (.cons .dead (.cons (.right .word) hd4ld)) (.cons .dead (.cons (.right .word) hd5d2))
         (.varAffine rfl) (.bLit true) (.varAffine rfl)
     refine .letPair (.cons (.right .diamond) (.cons (.drop .bool) (.cons (.left SplitTy) ht_drop)))
       (.varAffine rfl) ?_
-    refine .letPair (.cons (.left (.tensor .bool .bool)) (.cons (.right (.tensor .word .word))
-      (.cons (.right .diamond) (.cons .dead (.cons .dead hdT))))) (.varAffine rfl) ?_
-    refine .letPair (.cons (.right .bool) (.cons (.right .bool) (.cons .dead
-      (.cons (.left (.tensor .word .word)) (.cons (.right .diamond) (.cons .dead (.cons .dead hdT)))))))
+    refine .letPair (.cons (.left (.tensor .bool .bool)) (.cons (.right (.tensor .word .word)) hrd))
       (.varAffine rfl) ?_
+    refine .letPair (.cons (.right .bool) (.cons (.right .bool) (.cons .dead
+      (.cons (.left (.tensor .word .word)) hrd)))) (.varAffine rfl) ?_
+    have hif := CtxSplit.cons (.right .word) (.cons (.right .word)
+      (.cons .dead (.cons (.left .bool) (.cons .dead (.cons .dead hrd)))))
     refine .ifB (.cons (.right .word) (.cons (.right .word) (.cons (.left .bool) (.cons (.right .bool)
-      (.cons .dead (.cons .dead (.cons (.right .diamond) (.cons .dead (.cons .dead hdT)))))))))
-      (.varAffine rfl) ?_ ?_
-    · exact .ifB (.cons (.right .word) (.cons (.right .word) (.cons .dead (.cons (.left .bool)
-        (.cons .dead (.cons .dead (.cons (.right .diamond) (.cons .dead (.cons .dead hdT)))))))))
-        (.varAffine rfl) (hfl false false) (hpl true true)
-    · exact .ifB (.cons (.right .word) (.cons (.right .word) (.cons .dead (.cons (.left .bool)
-        (.cons .dead (.cons .dead (.cons (.right .diamond) (.cons .dead (.cons .dead hdT)))))))))
-        (.varAffine rfl) (hpl true false) (hpl false true)
+      (.cons .dead (.cons .dead hrd)))))) (.varAffine rfl) ?_ ?_
+    · exact .ifB hif (.varAffine rfl) (hfl false false) (hpl true true)
+    · exact .ifB hif (.varAffine rfl) (hpl true false) (hpl false true)
   have hfold : HasLFPLType .firstOrder (.affine .word :: deadCtx Γ)
       (.foldWord (.var 0) (.pair (.pair (.bLit false) (.bLit false)) (.pair .nil .nil)) splitStepLFPL)
       SplitTy :=
     .foldWord rfl (.cons (.left .word) (ctxSplit_dead_all Γ)) (.varAffine rfl)
       (.pair (.cons .dead (ctxSplit_dead_all Γ))
         (.pair (.cons .dead (ctxSplit_dead_all Γ)) (.bLit false) (.bLit false))
-        (.pair (.cons .dead (ctxSplit_dead_all Γ)) .nil .nil))
-      hstep
+        (.pair (.cons .dead (ctxSplit_dead_all Γ)) .nil .nil)) hstep
   exact .letPair (.cons (.left .word) (ctxSplit_dead_all Γ)) hfold (.varAffine rfl)
+
+private theorem evalLFPL_splitStep_step (ρ : List LFPLVal) (b q2 q1 : Bool) (fl pl : Word) :
+    ∃ s, EvalLFPL (.diamond :: .bool b ::
+        .pair (.pair (.bool q2) (.bool q1)) (.pair (.word fl) (.word pl)) :: ρ)
+      splitStepLFPL
+      (.pair (.pair (.bool (q2 != q1)) (.bool (!q1)))
+        (.pair (.word (if q2 && q1 then true :: fl else fl))
+               (.word (if q2 && q1 then pl else true :: pl)))) s := by
+  cases q2 <;> cases q1
+  · exact ⟨_, .letPair (.var rfl) (.letPair (.var rfl) (.letPair (.var rfl)
+      (.ifFalse (.var rfl) (.ifFalse (.var rfl)
+        (.pair (.pair (.bLit false) (.bLit true)) (.pair (.var rfl) (.cons (.var rfl) (.bLit true) (.var rfl))))))))⟩
+  · exact ⟨_, .letPair (.var rfl) (.letPair (.var rfl) (.letPair (.var rfl)
+      (.ifFalse (.var rfl) (.ifTrue (.var rfl)
+        (.pair (.pair (.bLit true) (.bLit false)) (.pair (.var rfl) (.cons (.var rfl) (.bLit true) (.var rfl))))))))⟩
+  · exact ⟨_, .letPair (.var rfl) (.letPair (.var rfl) (.letPair (.var rfl)
+      (.ifTrue (.var rfl) (.ifFalse (.var rfl)
+        (.pair (.pair (.bLit true) (.bLit true)) (.pair (.var rfl) (.cons (.var rfl) (.bLit true) (.var rfl))))))))⟩
+  · exact ⟨_, .letPair (.var rfl) (.letPair (.var rfl) (.letPair (.var rfl)
+      (.ifTrue (.var rfl) (.ifTrue (.var rfl)
+        (.pair (.pair (.bLit false) (.bLit false)) (.pair (.cons (.var rfl) (.bLit true) (.var rfl)) (.var rfl)))))))⟩
+
+private theorem splitStep_mod4 (n : Nat) :
+    decide (2 ≤ (n + 1) % 4) = (decide (2 ≤ n % 4) != decide (n % 4 % 2 = 1)) ∧
+    decide ((n + 1) % 4 % 2 = 1) = !(decide (n % 4 % 2 = 1)) ∧
+    (if decide (2 ≤ n % 4) && decide (n % 4 % 2 = 1) then n / 4 + 1 else n / 4) = (n + 1) / 4 := by
+  have hmod : n % 4 = 0 ∨ n % 4 = 1 ∨ n % 4 = 2 ∨ n % 4 = 3 := by omega
+  have hs : (n + 1) % 4 = (n % 4 + 1) % 4 := Nat.add_mod n 1 4
+  rcases hmod with h | h | h | h
+  · have h4 : (n + 1) / 4 = n / 4 := by omega
+    simp only [hs, h, h4]; exact ⟨rfl, rfl, rfl⟩
+  · have h4 : (n + 1) / 4 = n / 4 := by omega
+    simp only [hs, h, h4]; exact ⟨rfl, rfl, rfl⟩
+  · have h4 : (n + 1) / 4 = n / 4 := by omega
+    simp only [hs, h, h4]; exact ⟨rfl, rfl, rfl⟩
+  · have h4 : (n + 1) / 4 = n / 4 + 1 := by omega
+    simp only [hs, h, h4]; exact ⟨rfl, rfl, rfl⟩
 
 private theorem evalLFPL_splitQuarterLFPL (pad : Word) (ρ : List LFPLVal) :
     ∃ fuel pool s,
@@ -1960,53 +2027,17 @@ private theorem evalLFPL_splitQuarterLFPL (pad : Word) (ρ : List LFPLVal) :
     | nil => exact ⟨[], [], 0, .nil, rfl, rfl⟩
     | cons b bs ih =>
         obtain ⟨fl, pl, sf, hsf, hfl, hpl⟩ := ih
-        have hrem : bs.length % 4 = 0 ∨ bs.length % 4 = 1 ∨ bs.length % 4 = 2 ∨ bs.length % 4 = 3 := by
-          omega
-        rcases hrem with h0 | h1 | h2 | h3
-        · have hb1 : decide (2 ≤ bs.length % 4) = false := by simp [h0]
-          have hb0 : decide (bs.length % 4 % 2 = 1) = false := by simp [h0]
-          have hn1 : decide (2 ≤ (b :: bs).length % 4) = false := by simp [List.length_cons]; omega
-          have hn0 : decide ((b :: bs).length % 4 % 2 = 1) = true := by simp [List.length_cons]; omega
-          rw [hb1, hb0] at hsf; rw [hn1, hn0]
-          exact ⟨fl, true :: pl, _, .cons hsf
-            (.letPair (.var rfl) (.letPair (.var rfl) (.letPair (.var rfl)
-              (.ifFalse (.var rfl) (.ifFalse (.var rfl)
-                (.pair (.pair (.bLit false) (.bLit true))
-                  (.pair (.var rfl) (.cons (.var rfl) (.bLit true) (.var rfl))))))))),
-            by simp only [List.length_cons]; omega, by simp only [List.length_cons]; omega⟩
-        · have hb1 : decide (2 ≤ bs.length % 4) = false := by simp [h1]
-          have hb0 : decide (bs.length % 4 % 2 = 1) = true := by simp [h1]
-          have hn1 : decide (2 ≤ (b :: bs).length % 4) = true := by simp [List.length_cons]; omega
-          have hn0 : decide ((b :: bs).length % 4 % 2 = 1) = false := by simp [List.length_cons]; omega
-          rw [hb1, hb0] at hsf; rw [hn1, hn0]
-          exact ⟨fl, true :: pl, _, .cons hsf
-            (.letPair (.var rfl) (.letPair (.var rfl) (.letPair (.var rfl)
-              (.ifFalse (.var rfl) (.ifTrue (.var rfl)
-                (.pair (.pair (.bLit true) (.bLit false))
-                  (.pair (.var rfl) (.cons (.var rfl) (.bLit true) (.var rfl))))))))),
-            by simp only [List.length_cons]; omega, by simp only [List.length_cons]; omega⟩
-        · have hb1 : decide (2 ≤ bs.length % 4) = true := by simp [h2]
-          have hb0 : decide (bs.length % 4 % 2 = 1) = false := by simp [h2]
-          have hn1 : decide (2 ≤ (b :: bs).length % 4) = true := by simp [List.length_cons]; omega
-          have hn0 : decide ((b :: bs).length % 4 % 2 = 1) = true := by simp [List.length_cons]; omega
-          rw [hb1, hb0] at hsf; rw [hn1, hn0]
-          exact ⟨fl, true :: pl, _, .cons hsf
-            (.letPair (.var rfl) (.letPair (.var rfl) (.letPair (.var rfl)
-              (.ifTrue (.var rfl) (.ifFalse (.var rfl)
-                (.pair (.pair (.bLit true) (.bLit true))
-                  (.pair (.var rfl) (.cons (.var rfl) (.bLit true) (.var rfl))))))))),
-            by simp only [List.length_cons]; omega, by simp only [List.length_cons]; omega⟩
-        · have hb1 : decide (2 ≤ bs.length % 4) = true := by simp [h3]
-          have hb0 : decide (bs.length % 4 % 2 = 1) = true := by simp [h3]
-          have hn1 : decide (2 ≤ (b :: bs).length % 4) = false := by simp [List.length_cons]; omega
-          have hn0 : decide ((b :: bs).length % 4 % 2 = 1) = false := by simp [List.length_cons]; omega
-          rw [hb1, hb0] at hsf; rw [hn1, hn0]
-          exact ⟨true :: fl, pl, _, .cons hsf
-            (.letPair (.var rfl) (.letPair (.var rfl) (.letPair (.var rfl)
-              (.ifTrue (.var rfl) (.ifTrue (.var rfl)
-                (.pair (.pair (.bLit false) (.bLit false))
-                  (.pair (.cons (.var rfl) (.bLit true) (.var rfl)) (.var rfl)))))))),
-            by simp only [List.length_cons]; omega, by simp only [List.length_cons]; omega⟩
+        obtain ⟨_, hstep⟩ := evalLFPL_splitStep_step (.word pad :: ρ) b
+          (decide (2 ≤ bs.length % 4)) (decide (bs.length % 4 % 2 = 1)) fl pl
+        have hlen : (b :: bs).length = bs.length + 1 := List.length_cons
+        obtain ⟨hm1, hm2, hm3⟩ := splitStep_mod4 bs.length
+        have hle1 : bs.length / 4 ≤ bs.length := Nat.div_le_self _ 4
+        have hle2 : (bs.length + 1) / 4 ≤ bs.length + 1 := Nat.div_le_self _ 4
+        rw [hlen, hm1, hm2]
+        refine ⟨_, _, _, .cons hsf hstep, ?_, ?_⟩ <;>
+          · cases h1 : decide (2 ≤ bs.length % 4) <;> cases h2 : decide (bs.length % 4 % 2 = 1) <;>
+              simp only [h1, h2, Bool.and_false, Bool.and_true, Bool.false_eq_true, ↓reduceIte,
+                List.length_cons] at hm3 ⊢ <;> omega
   obtain ⟨fl, pl, sf, hsf, hfl, hpl⟩ := hfold pad
   refine ⟨fl, pl, _, .letPair (.foldWord (.var rfl)
     (.pair (.pair (.bLit false) (.bLit false)) (.pair .nil .nil)) hsf) (.var rfl), hfl, hpl⟩
@@ -2026,48 +2057,38 @@ private theorem hasLFPLType_pushSym2LFPL (Γ : Ctx) :
     HasLFPLType .firstOrder (.affine SymTy :: .affine .word :: .affine .word :: deadCtx Γ)
       pushSym2LFPL (.tensor .word .word) := by
   have hd := ctxSplit_dead_all Γ
+  have hd4 := CtxSplit.cons .dead (.cons .dead (.cons .dead (.cons .dead hd)))
+  have hd6 := CtxSplit.cons .dead (.cons .dead hd4)
+  have hrw := CtxSplit.cons (.right .word) (.cons .dead hd)
+  have hd3rw := CtxSplit.cons .dead (.cons .dead (.cons .dead hrw))
+  have hd6rw := CtxSplit.cons .dead (.cons .dead (.cons .dead hd3rw))
   refine .matchWord (.cons (.right SymTy) (.cons (.right .word) (.cons (.left .word) hd)))
     (.varAffine rfl)
     (.pair (.cons (.drop SymTy) (.cons (.left .word) (.cons .dead hd))) (.varAffine rfl) .nil) ?_
   refine .matchWord (.cons (.right .diamond) (.cons (.drop .bool) (.cons (.left .word)
-    (.cons (.right SymTy) (.cons (.right .word) (.cons .dead hd))))))
-    (.varAffine rfl) ?_ ?_
-  · refine .pair (.cons (.right .diamond) (.cons .dead (.cons .dead
-      (.cons (.drop SymTy) (.cons (.left .word) (.cons .dead hd))))))
-      (.varAffine rfl) ?_
-    exact .cons (.cons (.left .diamond) (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead hd))))))
-      (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead hd))))))
-      (.varAffine rfl) (.bLit true) .nil
+    (.cons (.right SymTy) hrw)))) (.varAffine rfl) ?_ ?_
+  · refine .pair (.cons (.right .diamond) (.cons .dead (.cons .dead (.cons (.drop SymTy)
+      (.cons (.left .word) (.cons .dead hd)))))) (.varAffine rfl) ?_
+    exact .cons (.cons (.left .diamond) (.cons .dead hd4)) hd6 (.varAffine rfl) (.bLit true) .nil
   · refine .caseSum (.cons (.right .diamond) (.cons (.drop .bool) (.cons (.right .word)
-      (.cons (.right .diamond) (.cons .dead (.cons .dead
-        (.cons (.left SymTy) (.cons (.right .word) (.cons .dead hd)))))))))
+      (.cons (.right .diamond) (.cons .dead (.cons .dead (.cons (.left SymTy) hrw)))))))
       (.varAffine rfl) ?_ ?_
     · refine .pair (.cons (.drop .unit) (.cons (.left .diamond) (.cons .dead (.cons (.right .word)
-        (.cons (.left .diamond) (.cons .dead (.cons .dead (.cons .dead (.cons (.left .word) (.cons .dead hd))))))))))
-        ?_ (.varAffine rfl)
+        (.cons (.left .diamond) (.cons .dead (.cons .dead (.cons .dead
+        (.cons (.left .word) (.cons .dead hd)))))))))) ?_ (.varAffine rfl)
       refine .cons (.cons .dead (.cons (.right .diamond) (.cons .dead (.cons .dead
-        (.cons (.left .diamond) (.cons .dead (.cons .dead (.cons .dead (.cons (.right .word) (.cons .dead hd))))))))))
-        (.cons .dead (.cons (.right .diamond) (.cons .dead (.cons .dead
-          (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons (.right .word) (.cons .dead hd))))))))))
+        (.cons (.left .diamond) hd3rw))))) (.cons .dead (.cons (.right .diamond) hd6rw))
         (.varAffine rfl) (.bLit false) ?_
-      exact .cons (.cons .dead (.cons (.left .diamond) (.cons .dead (.cons .dead
-        (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons (.right .word) (.cons .dead hd))))))))))
-        (.cons .dead (.cons .dead (.cons .dead (.cons .dead
-          (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons (.right .word) (.cons .dead hd))))))))))
+      exact .cons (.cons .dead (.cons (.left .diamond) hd6rw)) (.cons .dead (.cons .dead hd6rw))
         (.varAffine rfl) (.bLit false) (.varAffine rfl)
     · refine .pair (.cons (.left .bool) (.cons (.left .diamond) (.cons .dead (.cons (.right .word)
-        (.cons (.left .diamond) (.cons .dead (.cons .dead (.cons .dead (.cons (.left .word) (.cons .dead hd))))))))))
-        ?_ (.varAffine rfl)
+        (.cons (.left .diamond) (.cons .dead (.cons .dead (.cons .dead
+        (.cons (.left .word) (.cons .dead hd)))))))))) ?_ (.varAffine rfl)
       refine .cons (.cons (.right .bool) (.cons (.right .diamond) (.cons .dead (.cons .dead
-        (.cons (.left .diamond) (.cons .dead (.cons .dead (.cons .dead (.cons (.right .word) (.cons .dead hd))))))))))
-        (.cons (.right .bool) (.cons (.right .diamond) (.cons .dead (.cons .dead
-          (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons (.right .word) (.cons .dead hd))))))))))
+        (.cons (.left .diamond) hd3rw))))) (.cons (.right .bool) (.cons (.right .diamond) hd6rw))
         (.varAffine rfl) (.bLit true) ?_
-      exact .cons (.cons (.right .bool) (.cons (.left .diamond) (.cons .dead (.cons .dead
-        (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons (.right .word) (.cons .dead hd))))))))))
-        (.cons (.left .bool) (.cons .dead (.cons .dead (.cons .dead
-          (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons (.right .word) (.cons .dead hd))))))))))
-        (.varAffine rfl) (.varAffine rfl) (.varAffine rfl)
+      exact .cons (.cons (.right .bool) (.cons (.left .diamond) hd6rw))
+        (.cons (.left .bool) (.cons .dead hd6rw)) (.varAffine rfl) (.varAffine rfl) (.varAffine rfl)
 
 private theorem evalLFPL_pushSym2LFPL (sym : BinaryMachine.Symbol) (xs : List BinaryMachine.Symbol)
     (b₁ b₂ : Bool) (pl : Word) (ρ : List LFPLVal) :
@@ -2097,6 +2118,10 @@ private theorem hasLFPLType_popSym2LFPL (Γ : Ctx) :
     HasLFPLType .firstOrder (.affine .word :: .affine .word :: deadCtx Γ)
       popSym2LFPL (.tensor SymTy (.tensor .word .word)) := by
   have hd := ctxSplit_dead_all Γ
+  have hd3 := CtxSplit.cons .dead (.cons .dead (.cons .dead hd))
+  have hrw2 := CtxSplit.cons .dead (.cons .dead (.cons (.right .word) hd))
+  have hrw := CtxSplit.cons .dead hrw2
+  have hrw6 := CtxSplit.cons .dead (.cons .dead (.cons .dead hrw))
   refine .matchWord (.cons (.left .word) (.cons (.right .word) hd)) (.varAffine rfl)
     (.pair (.cons .dead (.cons (.right .word) hd)) (.inl .unit)
       (.pair (.cons .dead (.cons (.right .word) hd)) .nil (.varAffine rfl))) ?_
@@ -2106,27 +2131,16 @@ private theorem hasLFPLType_popSym2LFPL (Γ : Ctx) :
       (.cons .dead (.cons (.right .word) hd))))) (.inl .unit) ?_
     refine .pair (.cons (.right .diamond) (.cons .dead (.cons .dead
       (.cons .dead (.cons (.right .word) hd))))) .nil ?_
-    exact .cons (.cons (.left .diamond) (.cons .dead (.cons .dead (.cons .dead (.cons (.right .word) hd)))))
-      (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons (.right .word) hd)))))
-      (.varAffine rfl) (.bLit true) (.varAffine rfl)
+    exact .cons (.cons (.left .diamond) hrw) (.cons .dead hrw) (.varAffine rfl) (.bLit true) (.varAffine rfl)
   · refine .pair (.cons (.right .diamond) (.cons (.left .bool) (.cons (.right .word)
-      (.cons (.right .diamond) (.cons (.left .bool) (.cons .dead (.cons .dead (.cons (.right .word) hd))))))))
-      (.ifB (.cons .dead (.cons (.right .bool) (.cons .dead (.cons .dead
-        (.cons (.left .bool) (.cons .dead (.cons .dead (.cons .dead hd))))))))
+      (.cons (.right .diamond) (.cons (.left .bool) hrw2)))))
+      (.ifB (.cons .dead (.cons (.right .bool) (.cons .dead (.cons .dead (.cons (.left .bool) hd3)))))
         (.varAffine rfl) (.inr (.varAffine rfl)) (.inl .unit)) ?_
-    refine .pair (.cons (.right .diamond) (.cons .dead (.cons (.left .word)
-      (.cons (.right .diamond) (.cons .dead (.cons .dead (.cons .dead (.cons (.right .word) hd))))))))
+    refine .pair (.cons (.right .diamond) (.cons .dead (.cons (.left .word) (.cons (.right .diamond) hrw))))
       (.varAffine rfl) ?_
-    refine .cons (.cons (.right .diamond) (.cons .dead (.cons .dead
-      (.cons (.left .diamond) (.cons .dead (.cons .dead (.cons .dead (.cons (.right .word) hd))))))))
-      (.cons (.right .diamond) (.cons .dead (.cons .dead
-        (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons (.right .word) hd))))))))
-      (.varAffine rfl) (.bLit true) ?_
-    exact .cons (.cons (.left .diamond) (.cons .dead (.cons .dead
-      (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons (.right .word) hd))))))))
-      (.cons .dead (.cons .dead (.cons .dead
-        (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons (.right .word) hd))))))))
-      (.varAffine rfl) (.bLit true) (.varAffine rfl)
+    refine .cons (.cons (.right .diamond) (.cons .dead (.cons .dead (.cons (.left .diamond) hrw))))
+      (.cons (.right .diamond) hrw6) (.varAffine rfl) (.bLit true) ?_
+    exact .cons (.cons (.left .diamond) hrw6) (.cons .dead hrw6) (.varAffine rfl) (.bLit true) (.varAffine rfl)
 
 private theorem evalLFPL_popSym2LFPL (xs : List BinaryMachine.Symbol) (pl : Word) (ρ : List LFPLVal) :
     ∃ pl' s,
@@ -2216,104 +2230,91 @@ private theorem hasLFPLType_stepInstrLFPL (n q : Nat) (oins : Option BinaryMachi
         (.pair (.cons .dead (.cons (.left .word) (.cons (.right .word) (.cons .dead hd))))
           (.varAffine rfl) (.varAffine rfl))
         (.varAffine rfl))
+  have hd3 := CtxSplit.cons .dead (.cons .dead (.cons .dead hd))
+  have hpushTail (q' : Nat) (isLeft : Bool) : HasLFPLType .firstOrder
+      (.affine SymTy :: .affine .word :: .affine .word :: .affine .word :: .dead ::
+        .affine SymTy :: .dead :: .dead :: .dead :: .dead :: .dead :: .dead :: .dead :: deadCtx Γ)
+      (.letPair pushSym2LFPL (.pair (.pair (natToStateTerm n q') (.var 7))
+        (.pair (.pair (.var (if isLeft then 5 else 0)) (.var (if isLeft then 0 else 5))) (.var 1))))
+      (CfgTy n) := by
+    let g1 := .dead :: .dead :: .dead :: .dead :: .dead :: .dead :: .dead :: Γ
+    have hd7 := ctxSplit_dead_all g1
+    have hst7 := CtxSplit.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead
+      (.cons (.right SymTy) hd7)))))
+    have hrw7 := CtxSplit.cons .dead (.cons .dead (.cons .dead (.cons (.right .word)
+      (.cons .dead (.cons .dead hd7)))))
+    refine .letPair (.cons (.left SymTy) (.cons (.left .word) (.cons (.left .word) (.cons (.right .word)
+      (.cons .dead (.cons (.right SymTy) hd7))))))
+      (hasLFPLType_pushSym2LFPL (.dead :: .dead :: .affine SymTy :: g1)) ?_
+    refine .pair (.cons (.right .word) (.cons (.right .word) (.cons .dead (.cons .dead (.cons .dead
+      (.cons (.right .word) (.cons .dead (.cons (.left SymTy) hd7))))))))
+      (.pair (.cons .dead (.cons .dead hst7)) (hasLFPLType_natToStateTerm n q' _) (.varAffine rfl)) ?_
+    cases isLeft
+    · exact .pair (.cons (.left .word) (.cons (.right .word) (.cons .dead (.cons .dead (.cons .dead
+        (.cons (.left .word) (.cons .dead (.cons .dead hd7))))))))
+        (.pair (.cons (.left .word) (.cons .dead hrw7)) (.varAffine rfl) (.varAffine rfl)) (.varAffine rfl)
+    · exact .pair (.cons (.left .word) (.cons (.right .word) (.cons .dead (.cons .dead (.cons .dead
+        (.cons (.left .word) (.cons .dead (.cons .dead hd7))))))))
+        (.pair (.cons (.right .word) (.cons .dead (.cons .dead (.cons .dead (.cons .dead
+          (.cons (.left .word) (.cons .dead (.cons .dead hd7)))))))) (.varAffine rfl) (.varAffine rfl))
+        (.varAffine rfl)
   unfold stepInstrLFPL
   cases oins with
   | none => exact hstay
   | some ins =>
       rcases ins with ⟨q', op⟩
       dsimp only
-      split_ifs with hlt h1 h2 h3 h4 h5
-      · -- op = 1 (left)
-        refine .letIn (.cons (.right SymTy) (.cons (.right .word) (.cons (.right .word)
-          (.cons (.left .word) hd)))) (.varAffine rfl) ?_
-        refine .letIn (.cons (.right .word) (.cons (.right SymTy) (.cons (.left .word)
-          (.cons (.right .word) (.cons .dead hd))))) (.varAffine rfl) ?_
-        refine .letPair (.cons (.left .word) (.cons (.left .word) (.cons (.right SymTy)
-          (.cons .dead (.cons (.right .word) (.cons .dead hd))))))
-          (hasLFPLType_popSym2LFPL (.affine SymTy :: .dead :: .affine .word :: .dead :: Γ)) ?_
-        refine .letPair (.cons (.right SymTy) (.cons (.left (.tensor .word .word)) (.cons .dead
-          (.cons .dead (.cons (.right SymTy) (.cons .dead (.cons (.right .word) (.cons .dead hd))))))))
-          (.varAffine rfl) ?_
-        refine .letIn (.cons (.right .word) (.cons (.left .word) (.cons (.right SymTy)
-          (.cons .dead (.cons .dead (.cons .dead (.cons (.right SymTy)
-            (.cons .dead (.cons (.right .word) (.cons .dead hd))))))))))
-          (.varAffine rfl) ?_
-        refine .letIn (.cons (.right .word) (.cons (.right .word) (.cons .dead (.cons (.right SymTy)
-          (.cons .dead (.cons .dead (.cons .dead (.cons (.right SymTy)
-            (.cons .dead (.cons (.left .word) (.cons .dead hd)))))))))))
-          (.varAffine rfl) ?_
-        refine .letIn (.cons (.right .word) (.cons (.right .word) (.cons (.right .word)
-          (.cons .dead (.cons (.right SymTy) (.cons .dead (.cons .dead (.cons .dead
-            (.cons (.left SymTy) (.cons .dead (.cons .dead (.cons .dead hd))))))))))))
-          (.varAffine rfl) ?_
-        refine .letPair (.cons (.left SymTy) (.cons (.left .word) (.cons (.left .word)
-          (.cons (.right .word) (.cons .dead (.cons (.right SymTy) (.cons .dead (.cons .dead
-            (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead hd)))))))))))))
-          (hasLFPLType_pushSym2LFPL (.affine .word :: .dead :: .affine SymTy ::
-            .dead :: .dead :: .dead :: .dead :: .dead :: .dead :: .dead :: Γ)) ?_
-        refine .pair (.cons (.right .word) (.cons (.right .word) (.cons .dead (.cons .dead (.cons .dead
-          (.cons (.right .word) (.cons .dead (.cons (.left SymTy) (.cons .dead (.cons .dead
-            (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead hd)))))))))))))))
-          (.pair (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead
-            (.cons .dead (.cons (.right SymTy) (.cons .dead (.cons .dead (.cons .dead (.cons .dead
-              (.cons .dead (.cons .dead (.cons .dead hd)))))))))))))))
-            (hasLFPLType_natToStateTerm n q' _) (.varAffine rfl))
-          (.pair (.cons (.left .word) (.cons (.right .word) (.cons .dead (.cons .dead (.cons .dead
-            (.cons (.left .word) (.cons .dead (.cons .dead (.cons .dead (.cons .dead
-              (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead hd)))))))))))))))
-            (.pair (.cons (.right .word) (.cons .dead (.cons .dead (.cons .dead (.cons .dead
-              (.cons (.left .word) (.cons .dead (.cons .dead (.cons .dead (.cons .dead
-                (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead hd)))))))))))))))
-              (.varAffine rfl) (.varAffine rfl))
-            (.varAffine rfl))
-      · -- op = 2 (right)
-        refine .letIn (.cons (.right SymTy) (.cons (.right .word) (.cons (.right .word)
-          (.cons (.left .word) hd)))) (.varAffine rfl) ?_
-        refine .letIn (.cons (.right .word) (.cons (.right SymTy) (.cons (.right .word)
-          (.cons (.left .word) (.cons .dead hd))))) (.varAffine rfl) ?_
-        refine .letPair (.cons (.left .word) (.cons (.left .word) (.cons (.right SymTy)
-          (.cons (.right .word) (.cons .dead (.cons .dead hd))))))
-          (hasLFPLType_popSym2LFPL (.affine SymTy :: .affine .word :: .dead :: .dead :: Γ)) ?_
-        refine .letPair (.cons (.right SymTy) (.cons (.left (.tensor .word .word)) (.cons .dead
-          (.cons .dead (.cons (.right SymTy) (.cons (.right .word) (.cons .dead (.cons .dead hd))))))))
-          (.varAffine rfl) ?_
-        refine .letIn (.cons (.right .word) (.cons (.left .word) (.cons (.right SymTy)
-          (.cons .dead (.cons .dead (.cons .dead (.cons (.right SymTy)
-            (.cons (.right .word) (.cons .dead (.cons .dead hd))))))))))
-          (.varAffine rfl) ?_
-        refine .letIn (.cons (.right .word) (.cons (.right .word) (.cons .dead (.cons (.right SymTy)
-          (.cons .dead (.cons .dead (.cons .dead (.cons (.right SymTy)
-            (.cons (.left .word) (.cons .dead (.cons .dead hd)))))))))))
-          (.varAffine rfl) ?_
-        refine .letIn (.cons (.right .word) (.cons (.right .word) (.cons (.right .word)
-          (.cons .dead (.cons (.right SymTy) (.cons .dead (.cons .dead (.cons .dead
-            (.cons (.left SymTy) (.cons .dead (.cons .dead (.cons .dead hd))))))))))))
-          (.varAffine rfl) ?_
-        refine .letPair (.cons (.left SymTy) (.cons (.left .word) (.cons (.left .word)
-          (.cons (.right .word) (.cons .dead (.cons (.right SymTy) (.cons .dead (.cons .dead
-            (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead hd)))))))))))))
-          (hasLFPLType_pushSym2LFPL (.affine .word :: .dead :: .affine SymTy ::
-            .dead :: .dead :: .dead :: .dead :: .dead :: .dead :: .dead :: Γ)) ?_
-        refine .pair (.cons (.right .word) (.cons (.right .word) (.cons .dead (.cons .dead (.cons .dead
-          (.cons (.right .word) (.cons .dead (.cons (.left SymTy) (.cons .dead (.cons .dead
-            (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead hd)))))))))))))))
-          (.pair (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead
-            (.cons .dead (.cons (.right SymTy) (.cons .dead (.cons .dead (.cons .dead (.cons .dead
-              (.cons .dead (.cons .dead (.cons .dead hd)))))))))))))))
-            (hasLFPLType_natToStateTerm n q' _) (.varAffine rfl))
-          (.pair (.cons (.left .word) (.cons (.right .word) (.cons .dead (.cons .dead (.cons .dead
-            (.cons (.left .word) (.cons .dead (.cons .dead (.cons .dead (.cons .dead
-              (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead hd)))))))))))))))
-            (.pair (.cons (.left .word) (.cons .dead (.cons .dead (.cons .dead (.cons .dead
-              (.cons (.right .word) (.cons .dead (.cons .dead (.cons .dead (.cons .dead
-                (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead hd)))))))))))))))
-              (.varAffine rfl) (.varAffine rfl))
-            (.varAffine rfl))
-      · exact hwrite q' (.inl .unit) (.inl .unit)
-      · exact hwrite q' (.inr (.bLit false)) (.inr (.bLit false))
-      · exact hwrite q' (.inr (.bLit true)) (.inr (.bLit true))
-      · exact hstay
-      · exact hstay
+      by_cases hlt : q' < n
+      · simp only [hlt, ↓reduceIte]
+        by_cases h1 : op = 1
+        · subst h1; simp only [↓reduceIte]
+          have hrw1 := CtxSplit.cons (.right .word) (.cons .dead hd)
+          refine .letIn (.cons (.right SymTy) (.cons (.right .word) (.cons (.right .word)
+            (.cons (.left .word) hd)))) (.varAffine rfl) ?_
+          refine .letIn (.cons (.right .word) (.cons (.right SymTy) (.cons (.left .word) hrw1)))
+            (.varAffine rfl) ?_
+          refine .letPair (.cons (.left .word) (.cons (.left .word) (.cons (.right SymTy)
+            (.cons .dead hrw1)))) (hasLFPLType_popSym2LFPL
+            (.affine SymTy :: .dead :: .affine .word :: .dead :: Γ)) ?_
+          refine .letPair (.cons (.right SymTy) (.cons (.left (.tensor .word .word)) (.cons .dead (.cons .dead
+            (.cons (.right SymTy) (.cons .dead hrw1)))))) (.varAffine rfl) ?_
+          refine .letIn (.cons (.right .word) (.cons (.left .word) (.cons (.right SymTy) (.cons .dead
+            (.cons .dead (.cons .dead (.cons (.right SymTy) (.cons .dead hrw1)))))))) (.varAffine rfl) ?_
+          refine .letIn (.cons (.right .word) (.cons (.right .word) (.cons .dead (.cons (.right SymTy)
+            (.cons .dead (.cons .dead (.cons .dead (.cons (.right SymTy) (.cons .dead
+            (.cons (.left .word) (.cons .dead hd))))))))))) (.varAffine rfl) ?_
+          refine .letIn (.cons (.right .word) (.cons (.right .word) (.cons (.right .word) (.cons .dead
+            (.cons (.right SymTy) (.cons .dead (.cons .dead (.cons .dead (.cons (.left SymTy)
+            hd3))))))))) (.varAffine rfl) (by simpa only [↓reduceIte] using hpushTail q' true)
+        · by_cases h2 : op = 2
+          · subst h2; simp only [h1, ↓reduceIte]
+            have hwr2 := CtxSplit.cons (.right .word) (.cons .dead (.cons .dead hd))
+            have hwl2 := CtxSplit.cons (.left .word) (.cons .dead (.cons .dead hd))
+            refine .letIn (.cons (.right SymTy) (.cons (.right .word) (.cons (.right .word)
+              (.cons (.left .word) hd)))) (.varAffine rfl) ?_
+            refine .letIn (.cons (.right .word) (.cons (.right SymTy) (.cons (.right .word)
+              (.cons (.left .word) (.cons .dead hd))))) (.varAffine rfl) ?_
+            refine .letPair (.cons (.left .word) (.cons (.left .word) (.cons (.right SymTy) hwr2)))
+              (hasLFPLType_popSym2LFPL (.affine SymTy :: .affine .word :: .dead :: .dead :: Γ)) ?_
+            refine .letPair (.cons (.right SymTy) (.cons (.left (.tensor .word .word)) (.cons .dead (.cons .dead
+              (.cons (.right SymTy) hwr2))))) (.varAffine rfl) ?_
+            refine .letIn (.cons (.right .word) (.cons (.left .word) (.cons (.right SymTy) (.cons .dead
+              (.cons .dead (.cons .dead (.cons (.right SymTy) hwr2))))))) (.varAffine rfl) ?_
+            refine .letIn (.cons (.right .word) (.cons (.right .word) (.cons .dead (.cons (.right SymTy)
+              (.cons .dead (.cons .dead (.cons .dead (.cons (.right SymTy) hwl2)))))))) (.varAffine rfl) ?_
+            refine .letIn (.cons (.right .word) (.cons (.right .word) (.cons (.right .word) (.cons .dead
+              (.cons (.right SymTy) (.cons .dead (.cons .dead (.cons .dead (.cons (.left SymTy)
+              hd3))))))))) (.varAffine rfl) (by simpa only [Bool.false_eq_true, ↓reduceIte] using hpushTail q' false)
+          · by_cases h3 : op = 3
+            · subst h3; simp only [h1, h2, ↓reduceIte]; exact hwrite q' (.inl .unit) (.inl .unit)
+            · by_cases h4 : op = 4
+              · subst h4; simp only [h1, h2, h3, ↓reduceIte]
+                exact hwrite q' (.inr (.bLit false)) (.inr (.bLit false))
+              · by_cases h5 : op = 5
+                · subst h5; simp only [h1, h2, h3, h4, ↓reduceIte]
+                  exact hwrite q' (.inr (.bLit true)) (.inr (.bLit true))
+                · simp only [h1, h2, h3, h4, h5, ↓reduceIte]; exact hstay
+      · simp only [hlt, ↓reduceIte]; exact hstay
 
 /-- Unpack `((L, R), pool)` at `tIdx` and push `headTerm`, putting `[head, L, R, pool]` at indices
 `0, 1, 2, 3` before evaluating `cont`. -/
@@ -2451,6 +2452,16 @@ theorem hasLFPLType_tickBM_LFPL (p : BinaryMachine.Program) (Γ : Ctx) :
     (.varAffine rfl) ?_
   exact hasLFPLType_dispatchStateLFPL p.length p 0 0 _ rfl
 
+private theorem stepInstr_move_len (popHalf pushHalf : List BinaryMachine.Symbol)
+    (hd : BinaryMachine.Symbol) (poolLen : Nat) (a1 a2 : Bool) (pl2 : Word)
+    (hpop : (a1 :: a2 :: pl2).length = poolLen + if popHalf.isEmpty = true then 0 else 2) :
+    2 * popHalf.tail.length + 2 * (hd :: pushHalf).length + pl2.length =
+    2 * popHalf.length + 2 * pushHalf.length + poolLen ∧
+    poolLen ≤ pl2.length + 2 := by
+  cases popHalf <;> simp only [List.isEmpty_nil, List.isEmpty_cons, Bool.false_eq_true,
+    ↓reduceIte, List.tail_nil, List.tail_cons, List.length_nil, List.length_cons] at hpop ⊢ <;>
+    omega
+
 private theorem evalLFPL_stepInstrLFPL (p : BinaryMachine.Program) (q : Nat)
     (oins : Option BinaryMachine.Instruction) (t : BinaryMachine.TapeData) (pool : Word)
     (hpl : 2 ≤ pool.length) (ρ : List LFPLVal) :
@@ -2481,90 +2492,68 @@ private theorem evalLFPL_stepInstrLFPL (p : BinaryMachine.Program) (q : Nat)
   | some ins =>
       rcases ins with ⟨q', op⟩
       dsimp only
-      split_ifs with hlt h1 h2 h3 h4 h5
-      · -- op = 1 (left)
-        subst h1
-        simp only [hlt, BinaryMachine.action, ↓reduceIte, Option.map_some, Option.bind_some,
-          BinaryMachine.left]
-        obtain ⟨pl1, sp1, hpop, hpl1⟩ := evalLFPL_popSym2LFPL L pool _
-        have hpl1_ge : 2 ≤ pl1.length := by omega
-        rcases pl1 with _ | ⟨a1, _ | ⟨a2, pl2⟩⟩
-        · simp only [List.length_nil] at hpl1_ge; omega
-        · simp only [List.length_cons, List.length_nil] at hpl1_ge; omega
-        · obtain ⟨sp2, hpush⟩ := evalLFPL_pushSym2LFPL hd R a1 a2 pl2 _
-          obtain ⟨sq', hsq'⟩ := evalLFPL_natToStateTerm p.length q' _
-          refine ⟨pl2, _,
-            .letIn (.var rfl) (.letIn (.var rfl) (.letPair hpop (.letPair (.var rfl)
-              (.letIn (.var rfl) (.letIn (.var rfl) (.letIn (.var rfl) (.letPair hpush
-                (.pair (.pair hsq' (.var rfl)) (.pair (.pair (.var rfl) (.var rfl)) (.var rfl)))))))))),
-            ?_, ?_⟩
-          · cases L with
-            | nil =>
-                simp only [List.isEmpty_nil, ↓reduceIte, List.length_cons, List.length_nil,
-                  List.tail_nil] at hpl1 ⊢
-                omega
-            | cons _ ls =>
-                simp only [List.isEmpty_cons, Bool.false_eq_true, ↓reduceIte, List.length_cons,
-                  List.tail_cons] at hpl1 ⊢
-                omega
-          · simp only [List.length_cons] at hpl1; omega
-      · -- op = 2 (right)
-        subst h2
-        simp only [hlt, BinaryMachine.action, show (2 : Nat) ≠ 1 by decide, ↓reduceIte, Option.map_some,
-          Option.bind_some, BinaryMachine.right]
-        obtain ⟨pl1, sp1, hpop, hpl1⟩ := evalLFPL_popSym2LFPL R pool _
-        have hpl1_ge : 2 ≤ pl1.length := by omega
-        rcases pl1 with _ | ⟨a1, _ | ⟨a2, pl2⟩⟩
-        · simp only [List.length_nil] at hpl1_ge; omega
-        · simp only [List.length_cons, List.length_nil] at hpl1_ge; omega
-        · obtain ⟨sp2, hpush⟩ := evalLFPL_pushSym2LFPL hd L a1 a2 pl2 _
-          obtain ⟨sq', hsq'⟩ := evalLFPL_natToStateTerm p.length q' _
-          refine ⟨pl2, _,
-            .letIn (.var rfl) (.letIn (.var rfl) (.letPair hpop (.letPair (.var rfl)
-              (.letIn (.var rfl) (.letIn (.var rfl) (.letIn (.var rfl) (.letPair hpush
-                (.pair (.pair hsq' (.var rfl)) (.pair (.pair (.var rfl) (.var rfl)) (.var rfl)))))))))),
-            ?_, ?_⟩
-          · cases R with
-            | nil =>
-                simp only [List.isEmpty_nil, ↓reduceIte, List.length_cons, List.length_nil,
-                  List.tail_nil] at hpl1 ⊢
-                omega
-            | cons _ rs =>
-                simp only [List.isEmpty_cons, Bool.false_eq_true, ↓reduceIte, List.length_cons,
-                  List.tail_cons] at hpl1 ⊢
-                omega
-          · simp only [List.length_cons] at hpl1; omega
-      · -- op = 3 (write none)
-        subst h3
-        simp only [hlt, BinaryMachine.action, show (3 : Nat) ≠ 1 by decide, show (3 : Nat) ≠ 2 by decide,
-          ↓reduceIte, Option.map_some, Option.bind_some, BinaryMachine.write]
-        obtain ⟨sq', hsq'⟩ := evalLFPL_natToStateTerm p.length q' _
-        exact ⟨pool, _, .pair (.pair hsq' (.inl .unit)) (.pair (.pair (.var rfl) (.var rfl)) (.var rfl)),
-          rfl, by omega⟩
-      · -- op = 4 (write some false)
-        subst h4
-        simp only [hlt, BinaryMachine.action, show (4 : Nat) ≠ 1 by decide, show (4 : Nat) ≠ 2 by decide,
-          show (4 : Nat) ≠ 3 by decide, ↓reduceIte, Option.map_some, Option.bind_some,
-          BinaryMachine.write]
-        obtain ⟨sq', hsq'⟩ := evalLFPL_natToStateTerm p.length q' _
-        exact ⟨pool, _,
-          .pair (.pair hsq' (.inr (.bLit false))) (.pair (.pair (.var rfl) (.var rfl)) (.var rfl)),
-          rfl, by omega⟩
-      · -- op = 5 (write some true)
-        subst h5
-        simp only [hlt, BinaryMachine.action, show (5 : Nat) ≠ 1 by decide, show (5 : Nat) ≠ 2 by decide,
-          show (5 : Nat) ≠ 3 by decide, show (5 : Nat) ≠ 4 by decide, ↓reduceIte, Option.map_some,
-          Option.bind_some, BinaryMachine.write]
-        obtain ⟨sq', hsq'⟩ := evalLFPL_natToStateTerm p.length q' _
-        exact ⟨pool, _,
-          .pair (.pair hsq' (.inr (.bLit true))) (.pair (.pair (.var rfl) (.var rfl)) (.var rfl)),
-          rfl, by omega⟩
-      · -- op ∉ {1..5}
-        simp only [hlt, BinaryMachine.action, h1, h2, h3, h4, h5, ↓reduceIte, Option.map_none,
-          Option.bind_some]
-        exact hstay
-      · -- q' ≥ p.length
-        simp only [hlt, ↓reduceIte, Option.bind_some]
+      by_cases hlt : q' < p.length
+      · simp only [hlt, ↓reduceIte]
+        by_cases h1 : op = 1
+        · subst h1
+          simp only [hlt, ↓reduceIte, BinaryMachine.action, Option.map_some, Option.bind_some, BinaryMachine.left]
+          obtain ⟨pl1, sp1, hpop, hpl1⟩ := evalLFPL_popSym2LFPL L pool _
+          have hpl1_ge : 2 ≤ pl1.length := by omega
+          rcases pl1 with _ | ⟨a1, _ | ⟨a2, pl2⟩⟩
+          · cases hpl1_ge
+          · cases Nat.le_of_succ_le_succ hpl1_ge
+          · obtain ⟨sp2, hpush⟩ := evalLFPL_pushSym2LFPL hd R a1 a2 pl2 _
+            obtain ⟨sq', hsq'⟩ := evalLFPL_natToStateTerm p.length q' _
+            have hm := stepInstr_move_len L R hd pool.length a1 a2 pl2 hpl1
+            exact ⟨pl2, _,
+              .letIn (.var rfl) (.letIn (.var rfl) (.letPair hpop (.letPair (.var rfl)
+                (.letIn (.var rfl) (.letIn (.var rfl) (.letIn (.var rfl) (.letPair hpush
+                  (.pair (.pair hsq' (.var rfl)) (.pair (.pair (.var rfl) (.var rfl)) (.var rfl)))))))))),
+              hm.1, hm.2⟩
+        · by_cases h2 : op = 2
+          · subst h2
+            simp only [hlt, h1, ↓reduceIte, BinaryMachine.action, Option.map_some, Option.bind_some,
+              BinaryMachine.right]
+            obtain ⟨pl1, sp1, hpop, hpl1⟩ := evalLFPL_popSym2LFPL R pool _
+            have hpl1_ge : 2 ≤ pl1.length := by omega
+            rcases pl1 with _ | ⟨a1, _ | ⟨a2, pl2⟩⟩
+            · cases hpl1_ge
+            · cases Nat.le_of_succ_le_succ hpl1_ge
+            · obtain ⟨sp2, hpush⟩ := evalLFPL_pushSym2LFPL hd L a1 a2 pl2 _
+              obtain ⟨sq', hsq'⟩ := evalLFPL_natToStateTerm p.length q' _
+              have hm := stepInstr_move_len R L hd pool.length a1 a2 pl2 hpl1
+              exact ⟨pl2, _,
+                .letIn (.var rfl) (.letIn (.var rfl) (.letPair hpop (.letPair (.var rfl)
+                  (.letIn (.var rfl) (.letIn (.var rfl) (.letIn (.var rfl) (.letPair hpush
+                    (.pair (.pair hsq' (.var rfl)) (.pair (.pair (.var rfl) (.var rfl)) (.var rfl)))))))))),
+                by have hm1 := hm.1; omega, hm.2⟩
+          · by_cases h3 : op = 3
+            · subst h3
+              simp only [hlt, h1, h2, ↓reduceIte, BinaryMachine.action, Option.map_some, Option.bind_some,
+                BinaryMachine.write]
+              obtain ⟨sq', hsq'⟩ := evalLFPL_natToStateTerm p.length q' _
+              exact ⟨pool, _, .pair (.pair hsq' (.inl .unit)) (.pair (.pair (.var rfl) (.var rfl)) (.var rfl)),
+                rfl, Nat.le_add_right _ _⟩
+            · by_cases h4 : op = 4
+              · subst h4
+                simp only [hlt, h1, h2, h3, ↓reduceIte, BinaryMachine.action, Option.map_some,
+                  Option.bind_some, BinaryMachine.write]
+                obtain ⟨sq', hsq'⟩ := evalLFPL_natToStateTerm p.length q' _
+                exact ⟨pool, _,
+                  .pair (.pair hsq' (.inr (.bLit false))) (.pair (.pair (.var rfl) (.var rfl)) (.var rfl)),
+                  rfl, Nat.le_add_right _ _⟩
+              · by_cases h5 : op = 5
+                · subst h5
+                  simp only [hlt, h1, h2, h3, h4, ↓reduceIte, BinaryMachine.action, Option.map_some,
+                    Option.bind_some, BinaryMachine.write]
+                  obtain ⟨sq', hsq'⟩ := evalLFPL_natToStateTerm p.length q' _
+                  exact ⟨pool, _,
+                    .pair (.pair hsq' (.inr (.bLit true))) (.pair (.pair (.var rfl) (.var rfl)) (.var rfl)),
+                    rfl, Nat.le_add_right _ _⟩
+                · simp only [hlt, h1, h2, h3, h4, h5, ↓reduceIte, BinaryMachine.action,
+                    Option.map_none, Option.bind_some]
+                  exact hstay
+      · simp only [hlt, ↓reduceIte, Option.bind_some]
         exact hstay
 
 private theorem evalLFPL_unpackTapeAndRun (tIdx : Nat) (sym : BinaryMachine.Symbol)
@@ -2688,42 +2677,36 @@ private theorem evalLFPL_dispatchStateLFPL (p : BinaryMachine.Program) :
       simp_rw [hcfg_eq]
       have hb' : (natToStateVal 0 q :: ρ)[bIdx + 1]? = some (.pair (symToLFPL hd)
           (.pair (.pair (.word (encHalf2 L)) (.word (encHalf2 R))) (.word pool))) := hb
+      have hstep (v0 : LFPLVal) : ∃ pool' su,
+          EvalLFPL (v0 :: symToLFPL hd ::
+              .pair (.pair (.word (encHalf2 L)) (.word (encHalf2 R))) (.word pool) ::
+              natToStateVal 0 q :: ρ)
+            (unpackTapeAndRun 2 (match hd with | none => .inl .unit | some b => .inr (.bLit b))
+              (stepInstrLFPL p.length base none))
+            (CfgVal p.length (base, L, hd, R) pool') su ∧
+          2 * L.length + 2 * R.length + pool'.length = 2 * L.length + 2 * R.length + pool.length ∧
+          pool.length ≤ pool'.length + 2 := by
+        let ρ' : List LFPLVal := v0 :: symToLFPL hd ::
+          .pair (.pair (.word (encHalf2 L)) (.word (encHalf2 R))) (.word pool) ::
+          natToStateVal 0 q :: ρ
+        obtain ⟨pool', sc, hsc, hcons, hdec⟩ := evalLFPL_stepInstrLFPL p base none (L, hd, R) pool hpl
+          (.word (encHalf2 L) :: .word (encHalf2 R) ::
+            .pair (.word (encHalf2 L)) (.word (encHalf2 R)) :: .word pool :: ρ')
+        obtain ⟨su, hsu⟩ := evalLFPL_unpackTapeAndRun 2 hd (stepInstrLFPL p.length base none)
+          L R pool ρ' _ sc rfl hsc
+        exact ⟨pool', su, hsu, hcons, hdec⟩
       cases hd with
       | none =>
-          let ρ' : List LFPLVal := .unit :: symToLFPL none ::
-            .pair (.pair (.word (encHalf2 L)) (.word (encHalf2 R))) (.word pool) ::
-            natToStateVal 0 q :: ρ
-          obtain ⟨pool', sc, hsc, hcons, hdec⟩ :=
-            evalLFPL_stepInstrLFPL p base none (L, none, R) pool hpl
-              (.word (encHalf2 L) :: .word (encHalf2 R) ::
-                .pair (.word (encHalf2 L)) (.word (encHalf2 R)) :: .word pool :: ρ')
-          obtain ⟨su, hsu⟩ := evalLFPL_unpackTapeAndRun 2 none (stepInstrLFPL p.length base none)
-            L R pool ρ' _ sc rfl hsc
+          obtain ⟨pool', su, hsu, hcons, hdec⟩ := hstep .unit
           exact ⟨pool', _, .letPair (.var hb') (.caseInl (.var rfl) hsu), hcons, hdec⟩
       | some b =>
           cases b with
           | false =>
-              let ρ' : List LFPLVal := .bool false :: symToLFPL (some false) ::
-                .pair (.pair (.word (encHalf2 L)) (.word (encHalf2 R))) (.word pool) ::
-                natToStateVal 0 q :: ρ
-              obtain ⟨pool', sc, hsc, hcons, hdec⟩ :=
-                evalLFPL_stepInstrLFPL p base none (L, some false, R) pool hpl
-                  (.word (encHalf2 L) :: .word (encHalf2 R) ::
-                    .pair (.word (encHalf2 L)) (.word (encHalf2 R)) :: .word pool :: ρ')
-              obtain ⟨su, hsu⟩ := evalLFPL_unpackTapeAndRun 2 (some false)
-                (stepInstrLFPL p.length base none) L R pool ρ' _ sc rfl hsc
+              obtain ⟨pool', su, hsu, hcons, hdec⟩ := hstep (.bool false)
               exact ⟨pool', _, .letPair (.var hb') (.caseInr (.var rfl) (.ifFalse (.var rfl) hsu)),
                 hcons, hdec⟩
           | true =>
-              let ρ' : List LFPLVal := .bool true :: symToLFPL (some true) ::
-                .pair (.pair (.word (encHalf2 L)) (.word (encHalf2 R))) (.word pool) ::
-                natToStateVal 0 q :: ρ
-              obtain ⟨pool', sc, hsc, hcons, hdec⟩ :=
-                evalLFPL_stepInstrLFPL p base none (L, some true, R) pool hpl
-                  (.word (encHalf2 L) :: .word (encHalf2 R) ::
-                    .pair (.word (encHalf2 L)) (.word (encHalf2 R)) :: .word pool :: ρ')
-              obtain ⟨su, hsu⟩ := evalLFPL_unpackTapeAndRun 2 (some true)
-                (stepInstrLFPL p.length base none) L R pool ρ' _ sc rfl hsc
+              obtain ⟨pool', su, hsu, hcons, hdec⟩ := hstep (.bool true)
               exact ⟨pool', _, .letPair (.var hb') (.caseInr (.var rfl) (.ifTrue (.var rfl) hsu)),
                 hcons, hdec⟩
   | row :: rest, base, q, bIdx, t, pool, ρ, hbase, hpl, hb => by
@@ -2804,6 +2787,11 @@ private theorem hasLFPLType_encRightStepLFPL (Γ : Ctx) :
   have ht_drop : CtxSplit tail (deadCtx tail) (deadCtx tail) := ctxSplit_drop_all tail
   let dT := deadCtx tail
   have hdT : CtxSplit dT dT dT := ctxSplit_dead_all tail
+  have hrw_rb := CtxSplit.cons (.right .word) (.cons .dead (.cons .dead (.cons (.right .bool) (.cons .dead hdT))))
+  have hrw_lb := CtxSplit.cons (.right .word) (.cons .dead (.cons .dead (.cons (.left .bool) (.cons .dead hdT))))
+  have h1 := CtxSplit.cons (.right .diamond) (.cons .dead (.cons .dead (.cons (.right .word)
+    (.cons .dead (.cons (.left .diamond) (.cons (.right .bool) (.cons .dead hdT)))))))
+  have h2 := CtxSplit.cons (.left .diamond) (.cons .dead (.cons .dead hrw_rb))
   refine .letPair (.cons (.right .diamond) (.cons (.right .bool) (.cons (.left (.tensor .word .word)) ht_drop)))
     (.varAffine rfl) ?_
   refine .matchWord (.cons (.right .word) (.cons (.left .word)
@@ -2812,21 +2800,12 @@ private theorem hasLFPLType_encRightStepLFPL (Γ : Ctx) :
       (.cons (.left .diamond) (.cons (.left .bool) (.cons .dead hdT))))) ?_ .nil
     refine .cons (.cons (.right .word) (.cons .dead
         (.cons (.left .diamond) (.cons (.right .bool) (.cons .dead hdT)))))
-      (.cons (.right .word) (.cons .dead (.cons .dead (.cons (.left .bool) (.cons .dead hdT)))))
-      (.varAffine rfl) (.varAffine rfl) (.varAffine rfl)
+      hrw_lb (.varAffine rfl) (.varAffine rfl) (.varAffine rfl)
   · refine .pair (.cons (.left .diamond) (.cons (.drop .bool) (.cons (.right .word)
       (.cons (.left .word) (.cons .dead (.cons (.left .diamond) (.cons (.left .bool) (.cons .dead hdT))))))))
       ?_ (.varAffine rfl)
-    refine .cons (.cons (.right .diamond) (.cons .dead (.cons .dead (.cons (.right .word)
-        (.cons .dead (.cons (.left .diamond) (.cons (.right .bool) (.cons .dead hdT))))))))
-      (.cons (.right .diamond) (.cons .dead (.cons .dead (.cons (.right .word)
-        (.cons .dead (.cons .dead (.cons (.right .bool) (.cons .dead hdT))))))))
-      (.varAffine rfl) (.bLit true) ?_
-    exact .cons (.cons (.left .diamond) (.cons .dead (.cons .dead (.cons (.right .word)
-        (.cons .dead (.cons .dead (.cons (.right .bool) (.cons .dead hdT))))))))
-      (.cons .dead (.cons .dead (.cons .dead (.cons (.right .word)
-        (.cons .dead (.cons .dead (.cons (.left .bool) (.cons .dead hdT))))))))
-      (.varAffine rfl) (.varAffine rfl) (.varAffine rfl)
+    refine .cons h1 (.cons (.right .diamond) (.cons .dead (.cons .dead hrw_rb))) (.varAffine rfl) (.bLit true) ?_
+    exact .cons h2 (.cons .dead (.cons .dead (.cons .dead hrw_lb))) (.varAffine rfl) (.varAffine rfl) (.varAffine rfl)
 
 /-- Initialize `CfgTy p.length` from input word `x` (`var 0`) and diamond pool `pool₀` (`var 1`),
 constructing `CfgVal p.length (BinaryMachine.initial x) pool₁` with exact diamond conservation. -/
@@ -2842,6 +2821,8 @@ private theorem hasLFPLType_initTapeLFPL (p : BinaryMachine.Program) (Γ : Ctx) 
     HasLFPLType .firstOrder (.affine .word :: .affine .word :: deadCtx Γ)
       (initTapeLFPL p) (CfgTy p.length) := by
   have hd := ctxSplit_dead_all Γ
+  have hd3 := CtxSplit.cons .dead (.cons .dead (.cons .dead hd))
+  have hrw3 := CtxSplit.cons .dead (.cons .dead (.cons .dead (.cons (.right .word) hd)))
   refine .matchWord (.cons (.left .word) (.cons (.right .word) hd)) (.varAffine rfl) ?_ ?_
   · exact .pair (.cons .dead (.cons (.right .word) hd))
       (.pair (.cons .dead (.cons .dead hd)) (hasLFPLType_natToStateTerm p.length 0 _) (.inl .unit))
@@ -2852,21 +2833,14 @@ private theorem hasLFPLType_initTapeLFPL (p : BinaryMachine.Program) (Γ : Ctx) 
     · refine .foldWord rfl (.cons (.right .diamond) (.cons .dead (.cons (.left .word)
         (.cons .dead (.cons (.right .word) hd))))) (.varAffine rfl) ?_
         (hasLFPLType_encRightStepLFPL _)
-      refine .pair (.cons (.right .diamond) (.cons .dead (.cons .dead (.cons .dead (.cons (.right .word) hd)))))
-        .nil ?_
-      exact .cons (.cons (.left .diamond) (.cons .dead (.cons .dead (.cons .dead (.cons (.right .word) hd)))))
-        (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons (.right .word) hd)))))
-        (.varAffine rfl) (.bLit true) (.varAffine rfl)
-    · exact .pair (.cons (.right .word) (.cons (.right .word) (.cons .dead (.cons (.left .bool)
-        (.cons .dead (.cons .dead (.cons .dead hd)))))))
-        (.pair (.cons .dead (.cons .dead (.cons .dead (.cons (.right .bool)
-          (.cons .dead (.cons .dead (.cons .dead hd)))))))
+      refine .pair (.cons (.right .diamond) hrw3) .nil ?_
+      exact .cons (.cons (.left .diamond) hrw3) (.cons .dead hrw3) (.varAffine rfl) (.bLit true) (.varAffine rfl)
+    · exact .pair (.cons (.right .word) (.cons (.right .word) (.cons .dead (.cons (.left .bool) hd3))))
+        (.pair (.cons .dead (.cons .dead (.cons .dead (.cons (.right .bool) hd3))))
           (hasLFPLType_natToStateTerm p.length 0 _) (.inr (.varAffine rfl)))
-        (.pair (.cons (.left .word) (.cons (.right .word) (.cons .dead (.cons .dead
-          (.cons .dead (.cons .dead (.cons .dead hd)))))))
-          (.pair (.cons (.right .word) (.cons .dead (.cons .dead (.cons .dead
-            (.cons .dead (.cons .dead (.cons .dead hd))))))) .nil (.varAffine rfl))
-          (.varAffine rfl))
+        (.pair (.cons (.left .word) (.cons (.right .word) (.cons .dead (.cons .dead hd3))))
+          (.pair (.cons (.right .word) (.cons .dead (.cons .dead (.cons .dead hd3))))
+            .nil (.varAffine rfl)) (.varAffine rfl))
 
 private theorem evalLFPL_initTapeLFPL (p : BinaryMachine.Program) (x pool0 : Word)
     (hpl : x.length ≤ pool0.length + 1) (ρ : List LFPLVal) :
@@ -2944,6 +2918,13 @@ private theorem hasLFPLType_extStepLFPL (Γ : Ctx) :
   have ht_drop : CtxSplit tail (deadCtx tail) (deadCtx tail) := ctxSplit_drop_all tail
   let dT := deadCtx tail
   have hdT : CtxSplit dT dT dT := ctxSplit_dead_all tail
+  have hdT2 := CtxSplit.cons .dead (.cons .dead hdT)
+  have hdT5 := CtxSplit.cons .dead (.cons .dead (.cons .dead hdT2))
+  have hdT7 := CtxSplit.cons .dead (.cons .dead hdT5)
+  have hdT9 := CtxSplit.cons .dead (.cons .dead hdT7)
+  have hrd := CtxSplit.cons (.right .diamond) hdT2
+  have hld := CtxSplit.cons (.left .diamond) hdT2
+  have h3ld := CtxSplit.cons .dead (.cons .dead (.cons .dead hld))
   refine .letPair (.cons (.right .diamond) (.cons (.right .bool) (.cons (.left ExtAccTy) ht_drop)))
     (.varAffine rfl) ?_
   refine .letPair (.cons (.left (.tensor .bool .bool)) (.cons (.right (.tensor .word .word))
@@ -2958,47 +2939,28 @@ private theorem hasLFPLType_extStepLFPL (Γ : Ctx) :
       (.cons .dead (.cons .dead (.cons (.right .diamond) (.cons (.left .bool) (.cons .dead hdT)))))))))
       (.varAffine rfl) ?_ ?_
     · refine .pair (.cons (.right .word) (.cons (.right .word) (.cons .dead (.cons (.right .bool)
-        (.cons .dead (.cons .dead (.cons (.right .diamond) (.cons .dead (.cons .dead hdT)))))))))
-        (.pair (.cons .dead (.cons .dead (.cons .dead (.cons .dead
-          (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead hdT)))))))))
-          (.bLit false) (.bLit false)) ?_
+        (.cons .dead (.cons .dead hrd)))))) (.pair hdT9 (.bLit false) (.bLit false)) ?_
       refine .pair (.cons (.left .word) (.cons (.right .word) (.cons .dead (.cons (.left .bool)
-        (.cons .dead (.cons .dead (.cons (.left .diamond) (.cons .dead (.cons .dead hdT)))))))))
-        ?_ (.varAffine rfl)
+        (.cons .dead (.cons .dead hld)))))) ?_ (.varAffine rfl)
       exact .cons (.cons (.right .word) (.cons .dead (.cons .dead (.cons (.right .bool)
-          (.cons .dead (.cons .dead (.cons (.left .diamond) (.cons .dead (.cons .dead hdT)))))))))
-        (.cons (.right .word) (.cons .dead (.cons .dead (.cons (.left .bool)
-          (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead hdT)))))))))
+        (.cons .dead (.cons .dead hld))))))
+        (.cons (.right .word) (.cons .dead (.cons .dead (.cons (.left .bool) hdT5))))
         (.varAffine rfl) (.varAffine rfl) (.varAffine rfl)
     · refine .pair (.cons (.right .word) (.cons (.right .word) (.cons .dead (.cons (.drop .bool)
-        (.cons .dead (.cons .dead (.cons (.right .diamond) (.cons .dead (.cons .dead hdT)))))))))
-        (.pair (.cons .dead (.cons .dead (.cons .dead (.cons .dead
-          (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead hdT)))))))))
-          (.bLit false) (.bLit false)) ?_
-      refine .pair (.cons (.right .word) (.cons (.right .word) (.cons .dead (.cons .dead
-        (.cons .dead (.cons .dead (.cons (.right .diamond) (.cons .dead (.cons .dead hdT)))))))))
-        .nil ?_
-      refine .cons (.cons (.right .word) (.cons (.right .word) (.cons .dead (.cons .dead
-          (.cons .dead (.cons .dead (.cons (.left .diamond) (.cons .dead (.cons .dead hdT)))))))))
-        (.cons (.right .word) (.cons (.right .word) (.cons .dead (.cons .dead
-          (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead hdT)))))))))
-        (.varAffine rfl) (.bLit true) ?_
-      exact hasLFPLType_reclaimWord
-        (.cons (.left .word) (.cons (.right .word) (.cons .dead (.cons .dead
-          (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead hdT))))))))) rfl rfl
+        (.cons .dead (.cons .dead hrd)))))) (.pair hdT9 (.bLit false) (.bLit false)) ?_
+      refine .pair (.cons (.right .word) (.cons (.right .word) (.cons .dead (.cons .dead (.cons .dead
+        (.cons .dead hrd)))))) .nil ?_
+      refine .cons (.cons (.right .word) (.cons (.right .word) (.cons .dead h3ld)))
+        (.cons (.right .word) (.cons (.right .word) hdT7)) (.varAffine rfl) (.bLit true) ?_
+      exact hasLFPLType_reclaimWord (.cons (.left .word) (.cons (.right .word) hdT7)) rfl rfl
   · refine .pair (.cons (.right .word) (.cons (.right .word) (.cons .dead (.cons (.drop .bool)
       (.cons .dead (.cons .dead (.cons (.right .diamond) (.cons (.left .bool) (.cons .dead hdT)))))))))
-      (.pair (.cons .dead (.cons .dead (.cons .dead (.cons .dead
-        (.cons .dead (.cons .dead (.cons .dead (.cons (.right .bool) (.cons .dead hdT)))))))))
-        (.bLit true) (.varAffine rfl)) ?_
-    refine .pair (.cons (.left .word) (.cons (.right .word) (.cons .dead (.cons .dead
-      (.cons .dead (.cons .dead (.cons (.right .diamond) (.cons .dead (.cons .dead hdT)))))))))
-      (.varAffine rfl) ?_
-    exact .cons (.cons .dead (.cons (.right .word) (.cons .dead (.cons .dead
-        (.cons .dead (.cons .dead (.cons (.left .diamond) (.cons .dead (.cons .dead hdT)))))))))
-      (.cons .dead (.cons (.right .word) (.cons .dead (.cons .dead
-        (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead hdT)))))))))
-      (.varAffine rfl) (.bLit true) (.varAffine rfl)
+      (.pair (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead
+        (.cons (.right .bool) (.cons .dead hdT))))))))) (.bLit true) (.varAffine rfl)) ?_
+    refine .pair (.cons (.left .word) (.cons (.right .word) (.cons .dead (.cons .dead (.cons .dead
+      (.cons .dead hrd)))))) (.varAffine rfl) ?_
+    exact .cons (.cons .dead (.cons (.right .word) (.cons .dead h3ld)))
+      (.cons .dead (.cons (.right .word) hdT7)) (.varAffine rfl) (.bLit true) (.varAffine rfl)
 
 /-- Extract `(bmReadPrefix (cfg.head :: cfg.right), rem)` from a `CfgTy n` value (`var 0`),
 reclaiming every left-tape cell, blank cell, and unused diamond into `rem` without loss. -/
@@ -3022,70 +2984,47 @@ private theorem hasLFPLType_extractOutputLFPL (n : Nat) (Γ : Ctx) :
     HasLFPLType .firstOrder (.affine (CfgTy n) :: deadCtx Γ)
       extractOutputLFPL (.tensor .word .word) := by
   have hd := ctxSplit_dead_all Γ
+  have hd3 := CtxSplit.cons .dead (.cons .dead (.cons .dead hd))
+  have hd4 := CtxSplit.cons .dead hd3
+  have hd5 := CtxSplit.cons .dead hd4
+  have hd7 := CtxSplit.cons .dead (.cons .dead hd5)
+  have hd8 := CtxSplit.cons .dead hd7
+  have hd10 := CtxSplit.cons .dead (.cons .dead hd8)
+  have hd12 := CtxSplit.cons .dead (.cons .dead hd10)
+  have hsym3 := CtxSplit.cons (.right SymTy) hd3
+  have hsym9 := CtxSplit.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead hsym3)))))
   refine .letPair (.cons (.left (CfgTy n)) hd) (.varAffine rfl) ?_
   refine .letPair (.cons (.left (.tensor (StateTy n) SymTy))
     (.cons (.right (.tensor (.tensor .word .word) .word)) (.cons .dead hd))) (.varAffine rfl) ?_
   refine .letPair (.cons (.drop (StateTy n)) (.cons (.right SymTy) (.cons .dead
     (.cons (.left (.tensor (.tensor .word .word) .word)) (.cons .dead hd))))) (.varAffine rfl) ?_
-  refine .letPair (.cons (.left (.tensor .word .word)) (.cons (.right .word) (.cons .dead
-    (.cons (.right SymTy) (.cons .dead (.cons .dead (.cons .dead hd))))))) (.varAffine rfl) ?_
-  refine .letIn (.cons (.left .word) (.cons (.right .word) (.cons .dead (.cons (.left .word)
-    (.cons .dead (.cons (.right SymTy) (.cons .dead (.cons .dead (.cons .dead hd)))))))))
-    (hasLFPLType_reclaimWord
-      (.cons (.left .word) (.cons .dead (.cons .dead (.cons (.right .word)
-        (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead hd))))))))) rfl rfl) ?_
+  refine .letPair (.cons (.left (.tensor .word .word)) (.cons (.right .word) (.cons .dead hsym3)))
+    (.varAffine rfl) ?_
+  refine .letIn (.cons (.left .word) (.cons (.right .word) (.cons .dead (.cons (.left .word) (.cons .dead hsym3)))))
+    (hasLFPLType_reclaimWord (.cons (.left .word) (.cons .dead (.cons .dead (.cons (.right .word)
+      (.cons .dead hd4))))) rfl rfl) ?_
   refine .letPair (A := .tensor .bool .bool) (B := .tensor .word .word)
-    (.cons (.left .word) (.cons .dead (.cons (.left .word) (.cons .dead (.cons .dead
-      (.cons .dead (.cons (.right SymTy) (.cons .dead (.cons .dead (.cons .dead hd)))))))))) ?_ ?_
-  · refine .foldWord rfl (.cons (.right .word) (.cons .dead (.cons (.left .word) (.cons .dead (.cons .dead
-      (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead hd)))))))))) (.varAffine rfl) ?_
-      (hasLFPLType_extStepLFPL _)
-    exact .pair (.cons (.right .word) (.cons .dead (.cons .dead (.cons .dead (.cons .dead
-        (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead hd))))))))))
-      (.pair (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead
-        (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead hd))))))))))
-        (.bLit false) (.bLit false))
-      (.pair (.cons (.right .word) (.cons .dead (.cons .dead (.cons .dead (.cons .dead
-        (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead hd))))))))))
-        .nil (.varAffine rfl))
+    (.cons (.left .word) (.cons .dead (.cons (.left .word) (.cons .dead (.cons .dead (.cons .dead hsym3)))))) ?_ ?_
+  · refine .foldWord rfl (.cons (.right .word) (.cons .dead (.cons (.left .word) hd7)))
+      (.varAffine rfl) ?_ (hasLFPLType_extStepLFPL _)
+    exact .pair (.cons (.right .word) (.cons .dead hd8)) (.pair hd10 (.bLit false) (.bLit false))
+      (.pair (.cons (.right .word) (.cons .dead hd8)) .nil (.varAffine rfl))
   · refine .letPair (.cons (.drop (.tensor .bool .bool)) (.cons (.left (.tensor .word .word))
-      (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead
-        (.cons (.right SymTy) (.cons .dead (.cons .dead (.cons .dead hd)))))))))))) (.varAffine rfl) ?_
+      hsym9)) (.varAffine rfl) ?_
     refine .caseSum (.cons (.right .word) (.cons (.right .word) (.cons .dead (.cons .dead
       (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead
-        (.cons (.left SymTy) (.cons .dead (.cons .dead (.cons .dead hd))))))))))))))
-      (.varAffine rfl) ?_ ?_
-    · refine .pair (.cons (.drop .unit) (.cons (.right .word) (.cons (.right .word)
-        (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead
-          (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead hd)))))))))))))))
-        .nil ?_
-      exact hasLFPLType_reclaimWord
-        (.cons .dead (.cons (.left .word) (.cons (.right .word)
-          (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead
-            (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead hd)))))))))))))))
-        rfl rfl
-    · refine .matchWord (.cons (.right .bool) (.cons (.right .word) (.cons (.left .word)
-        (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead
-          (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead hd)))))))))))))))
-        (.varAffine rfl)
-        (.pair (.cons (.drop .bool) (.cons (.left .word) (.cons .dead
-          (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead
-            (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead hd)))))))))))))))
-          (.varAffine rfl) .nil) ?_
-      refine .pair (.cons (.left .diamond) (.cons (.drop .bool) (.cons (.right .word)
-        (.cons (.left .bool) (.cons (.left .word) (.cons .dead
-          (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead
-            (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead hd))))))))))))))))))
-        ?_ (.varAffine rfl)
-      exact .cons (.cons (.left .diamond) (.cons .dead (.cons .dead
-          (.cons (.right .bool) (.cons (.right .word) (.cons .dead
-            (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead
-              (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead hd))))))))))))))))))
-        (.cons .dead (.cons .dead (.cons .dead
-          (.cons (.left .bool) (.cons (.right .word) (.cons .dead
-            (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead
-              (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead hd))))))))))))))))))
-        (.varAffine rfl) (.varAffine rfl) (.varAffine rfl)
+      (.cons (.left SymTy) hd3))))))))))) (.varAffine rfl) ?_ ?_
+    · refine .pair (.cons (.drop .unit) (.cons (.right .word) (.cons (.right .word) hd12))) .nil ?_
+      exact hasLFPLType_reclaimWord (.cons .dead (.cons (.left .word) (.cons (.right .word) hd12))) rfl rfl
+    · refine .matchWord (.cons (.right .bool) (.cons (.right .word) (.cons (.left .word) hd12)))
+        (.varAffine rfl) (.pair (.cons (.drop .bool) (.cons (.left .word) (.cons .dead hd12)))
+        (.varAffine rfl) .nil) ?_
+      refine .pair (.cons (.left .diamond) (.cons (.drop .bool) (.cons (.right .word) (.cons (.left .bool)
+        (.cons (.left .word) (.cons .dead hd12)))))) ?_ (.varAffine rfl)
+      exact .cons (.cons (.left .diamond) (.cons .dead (.cons .dead (.cons (.right .bool)
+          (.cons (.right .word) (.cons .dead hd12))))))
+        (.cons .dead (.cons .dead (.cons .dead (.cons (.left .bool) (.cons (.right .word)
+          (.cons .dead hd12)))))) (.varAffine rfl) (.varAffine rfl) (.varAffine rfl)
 
 private theorem evalLFPL_extractOutputLFPL (n : Nat) (cfg : BinaryMachine.Config) (pool : Word)
     (hpl : 1 ≤ pool.length) (ρ : List LFPLVal) :
@@ -3114,73 +3053,48 @@ private theorem evalLFPL_extractOutputLFPL (n : Nat) (cfg : BinaryMachine.Config
           (.pair (.word (bmReadPrefix Rs)) (.word rem1))) s ∧
       (bmReadPrefix Rs).length + rem1.length = 2 * Rs.length + rem0.length := by
     intro Rs
+    have hstep1 (sb : Bool) (rem1 : Word) (w : Word) : EvalLFPL
+        (.diamond :: .bool sb :: .pair (.pair (.bool false) (.bool false))
+          (.pair (.word w) (.word rem1)) :: ρB) extStepLFPL
+        (.pair (.pair (.bool true) (.bool sb)) (.pair (.word w) (.word (true :: rem1)))) _ :=
+      .letPair (.var rfl) (.letPair (.var rfl) (.letPair (.var rfl)
+        (.ifFalse (.var rfl) (.pair (.pair (.bLit true) (.var rfl))
+          (.pair (.var rfl) (.cons (.var rfl) (.bLit true) (.var rfl)))))))
     induction Rs with
     | nil => exact ⟨rem0, 0, .nil, rfl⟩
     | cons sym rest ih =>
         obtain ⟨rem1, sf, hsf, hlen⟩ := ih
         cases sym with
         | none =>
-            have hstep1 : EvalLFPL
-                (.diamond :: .bool false ::
-                  .pair (.pair (.bool false) (.bool false))
-                    (.pair (.word (bmReadPrefix rest)) (.word rem1)) :: ρB)
-                extStepLFPL
-                (.pair (.pair (.bool true) (.bool false))
-                  (.pair (.word (bmReadPrefix rest)) (.word (true :: rem1)))) _ :=
-              .letPair (.var rfl) (.letPair (.var rfl) (.letPair (.var rfl)
-                (.ifFalse (.var rfl)
-                  (.pair (.pair (.bLit true) (.var rfl))
-                    (.pair (.var rfl) (.cons (.var rfl) (.bLit true) (.var rfl)))))))
             obtain ⟨sr, hsr⟩ := evalLFPL_reclaimWord (wIdx := 0) (accIdx := 1)
               (w := bmReadPrefix rest) (acc := true :: rem1)
               (ρ := .word (bmReadPrefix rest) :: .word (true :: rem1) :: .bool true :: .bool false ::
-                .pair (.bool true) (.bool false) ::
-                .pair (.word (bmReadPrefix rest)) (.word (true :: rem1)) ::
+                .pair (.bool true) (.bool false) :: .pair (.word (bmReadPrefix rest)) (.word (true :: rem1)) ::
                 .diamond :: .bool false ::
                 .pair (.pair (.bool true) (.bool false))
                   (.pair (.word (bmReadPrefix rest)) (.word (true :: rem1))) :: ρB)
               rfl rfl
             let rem2 : Word := true :: (List.replicate (bmReadPrefix rest).length true ++ true :: rem1)
-            have hstep2 : EvalLFPL
-                (.diamond :: .bool false ::
-                  .pair (.pair (.bool true) (.bool false))
-                    (.pair (.word (bmReadPrefix rest)) (.word (true :: rem1))) :: ρB)
-                extStepLFPL
+            have hstep2 : EvalLFPL (.diamond :: .bool false :: .pair (.pair (.bool true) (.bool false))
+                  (.pair (.word (bmReadPrefix rest)) (.word (true :: rem1))) :: ρB) extStepLFPL
                 (.pair (.pair (.bool false) (.bool false)) (.pair (.word []) (.word rem2))) _ :=
               .letPair (.var rfl) (.letPair (.var rfl) (.letPair (.var rfl)
                 (.ifTrue (.var rfl) (.ifFalse (.var rfl)
-                  (.pair (.pair (.bLit false) (.bLit false))
-                    (.pair .nil (.cons (.var rfl) (.bLit true) hsr)))))))
-            refine ⟨rem2, _, .cons (.cons hsf hstep1) hstep2, ?_⟩
+                  (.pair (.pair (.bLit false) (.bLit false)) (.pair .nil (.cons (.var rfl) (.bLit true) hsr)))))))
+            refine ⟨rem2, _, .cons (.cons hsf (hstep1 false rem1 (bmReadPrefix rest))) hstep2, ?_⟩
             simp only [rem2, bmReadPrefix, List.length_cons, List.length_nil, List.length_append,
-              List.length_replicate] at hlen ⊢
-            omega
+              List.length_replicate] at hlen ⊢; omega
         | some b =>
-            have hstep1 : EvalLFPL
-                (.diamond :: .bool b ::
-                  .pair (.pair (.bool false) (.bool false))
-                    (.pair (.word (bmReadPrefix rest)) (.word rem1)) :: ρB)
-                extStepLFPL
-                (.pair (.pair (.bool true) (.bool b))
-                  (.pair (.word (bmReadPrefix rest)) (.word (true :: rem1)))) _ :=
-              .letPair (.var rfl) (.letPair (.var rfl) (.letPair (.var rfl)
-                (.ifFalse (.var rfl)
-                  (.pair (.pair (.bLit true) (.var rfl))
-                    (.pair (.var rfl) (.cons (.var rfl) (.bLit true) (.var rfl)))))))
-            have hstep2 : EvalLFPL
-                (.diamond :: .bool true ::
-                  .pair (.pair (.bool true) (.bool b))
-                    (.pair (.word (bmReadPrefix rest)) (.word (true :: rem1))) :: ρB)
-                extStepLFPL
+            have hstep2 : EvalLFPL (.diamond :: .bool true :: .pair (.pair (.bool true) (.bool b))
+                  (.pair (.word (bmReadPrefix rest)) (.word (true :: rem1))) :: ρB) extStepLFPL
                 (.pair (.pair (.bool false) (.bool false))
                   (.pair (.word (b :: bmReadPrefix rest)) (.word (true :: rem1)))) _ :=
               .letPair (.var rfl) (.letPair (.var rfl) (.letPair (.var rfl)
                 (.ifTrue (.var rfl) (.ifTrue (.var rfl)
                   (.pair (.pair (.bLit false) (.bLit false))
                     (.pair (.cons (.var rfl) (.var rfl) (.var rfl)) (.var rfl)))))))
-            refine ⟨true :: rem1, _, .cons (.cons hsf hstep1) hstep2, ?_⟩
-            simp only [bmReadPrefix, List.length_cons] at hlen ⊢
-            omega
+            refine ⟨true :: rem1, _, .cons (.cons hsf (hstep1 b rem1 (bmReadPrefix rest))) hstep2, ?_⟩
+            simp only [bmReadPrefix, List.length_cons] at hlen ⊢; omega
   obtain ⟨rem1, sR, hsR, hlenR⟩ := hfoldR R
   have hbase_f : EvalLFPL ρB
       (.pair (.pair (.bLit false) (.bLit false)) (.pair .nil (.var 0)))
@@ -3229,25 +3143,21 @@ private theorem hasLFPLType_foldTickStepLFPL (p : BinaryMachine.Program) (Γ : C
   have ht_drop : CtxSplit tail (deadCtx tail) (deadCtx tail) := ctxSplit_drop_all tail
   let dT := deadCtx tail
   have hdT : CtxSplit dT dT dT := ctxSplit_dead_all tail
+  have hdT2 := CtxSplit.cons .dead (.cons .dead hdT)
+  have hrw := CtxSplit.cons (.right .word) (.cons .dead (.cons .dead (.cons .dead hdT2)))
   refine .letPair (.cons (.right .diamond) (.cons (.drop .bool) (.cons (.left (CfgTy p.length)) ht_drop)))
     (.varAffine rfl) ?_
   refine .letPair (.cons (.right (.tensor (StateTy p.length) SymTy))
-    (.cons (.left (.tensor (.tensor .word .word) .word))
-      (.cons (.right .diamond) (.cons .dead (.cons .dead hdT))))) (.varAffine rfl) ?_
+    (.cons (.left (.tensor (.tensor .word .word) .word)) (.cons (.right .diamond) hdT2))) (.varAffine rfl) ?_
   refine .letIn (A := CfgTy p.length) (.cons (.left (.tensor .word .word)) (.cons (.left .word)
-    (.cons (.left (.tensor (StateTy p.length) SymTy)) (.cons .dead
-      (.cons (.left .diamond) (.cons .dead (.cons .dead hdT))))))) ?_ ?_
+    (.cons (.left (.tensor (StateTy p.length) SymTy)) (.cons .dead (.cons (.left .diamond) hdT2))))) ?_ ?_
   · refine .pair (.cons (.right (.tensor .word .word)) (.cons (.right .word)
-      (.cons (.left (.tensor (StateTy p.length) SymTy)) (.cons .dead
-        (.cons (.right .diamond) (.cons .dead (.cons .dead hdT))))))) (.varAffine rfl) ?_
-    refine .pair (.cons (.left (.tensor .word .word)) (.cons (.right .word)
-      (.cons .dead (.cons .dead (.cons (.right .diamond) (.cons .dead (.cons .dead hdT)))))))
+      (.cons (.left (.tensor (StateTy p.length) SymTy)) (.cons .dead (.cons (.right .diamond) hdT2)))))
       (.varAffine rfl) ?_
-    exact .cons (.cons .dead (.cons (.right .word) (.cons .dead (.cons .dead
-        (.cons (.left .diamond) (.cons .dead (.cons .dead hdT)))))))
-      (.cons .dead (.cons (.right .word) (.cons .dead (.cons .dead
-        (.cons .dead (.cons .dead (.cons .dead hdT)))))))
-      (.varAffine rfl) (.bLit true) (.varAffine rfl)
+    refine .pair (.cons (.left (.tensor .word .word)) (.cons (.right .word)
+      (.cons .dead (.cons .dead (.cons (.right .diamond) hdT2))))) (.varAffine rfl) ?_
+    exact .cons (.cons .dead (.cons (.right .word) (.cons .dead (.cons .dead (.cons (.left .diamond) hdT2)))))
+      (.cons .dead hrw) (.varAffine rfl) (.bLit true) (.varAffine rfl)
   · exact hasLFPLType_tickBM_LFPL p (.dead :: .dead :: .dead :: .dead :: .dead :: .dead :: .dead :: tail)
 
 /-- Complete diamond-conserving `BinaryMachine → LFPL₁` simulator:
@@ -3267,6 +3177,7 @@ def simBM_LFPL (p : BinaryMachine.Program) : LFPLTerm :=
 /-- First-order `LFPL₁` typing certification of `simBM_LFPL p : Word ⊗ Word ⊢ Word ⊗ Word`. -/
 theorem hasLFPLType_simBM_LFPL (p : BinaryMachine.Program) :
     HasLFPLType .firstOrder [.affine (.tensor .word .word)] (simBM_LFPL p) (.tensor .word .word) := by
+  have hd5 := CtxSplit.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead .nil))))
   refine .letPair (.cons (.left (.tensor .word .word)) .nil) (.varAffine rfl) ?_
   refine .letIn (.cons (.right .word) (.cons (.left .word) (.cons .dead .nil))) (.varAffine rfl) ?_
   refine .letPair (.cons (.left .word) (.cons (.right .word) (.cons .dead (.cons .dead .nil))))
@@ -3275,15 +3186,12 @@ theorem hasLFPLType_simBM_LFPL (p : BinaryMachine.Program) :
     (.cons .dead (.cons (.right .word) (.cons .dead (.cons .dead .nil)))))) (.varAffine rfl) ?_
   refine .letIn (.cons (.right .word) (.cons (.right .word) (.cons .dead (.cons .dead
     (.cons (.left .word) (.cons .dead (.cons .dead .nil))))))) (.varAffine rfl) ?_
-  refine .letIn (.cons (.left .word) (.cons (.left .word) (.cons (.right .word)
-    (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead .nil))))))))
+  refine .letIn (.cons (.left .word) (.cons (.left .word) (.cons (.right .word) hd5)))
     (hasLFPLType_initTapeLFPL p [.dead, .dead, .dead, .dead, .dead, .dead]) ?_
   refine .letIn (A := CfgTy p.length) (.cons (.left (CfgTy p.length)) (.cons .dead (.cons .dead
-    (.cons (.left .word) (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead .nil)))))))))
-    ?_ ?_
+    (.cons (.left .word) hd5)))) ?_ ?_
   · exact .foldWord (isFirstOrder_cfgTy p.length)
-      (.cons (.right (CfgTy p.length)) (.cons .dead (.cons .dead (.cons (.left .word)
-        (.cons .dead (.cons .dead (.cons .dead (.cons .dead (.cons .dead .nil)))))))))
+      (.cons (.right (CfgTy p.length)) (.cons .dead (.cons .dead (.cons (.left .word) hd5))))
       (.varAffine rfl) (.varAffine rfl) (hasLFPLType_foldTickStepLFPL p _)
   · exact hasLFPLType_extractOutputLFPL p.length
       [.dead, .dead, .dead, .dead, .dead, .dead, .dead, .dead, .dead]
@@ -3357,9 +3265,10 @@ theorem evalLFPL_simBM_LFPL (p : BinaryMachine.Program) (x pad : Word)
         refine ⟨poolN, _, .cons hsM hstep, ?_, ?_⟩
         · rw [List.length_cons, boundedRun_fst_succ]
           dsimp only [cfgM] at hconsT
-          simp only [List.length_cons] at hconsT ⊢
-          omega
-        · simp only [List.length_cons] at hdecT hws ⊢
+          rw [List.length_cons] at hconsT
+          clear hsQ hsI hsM hstep hsT; omega
+        · clear hsQ hsI hsM hstep hsT
+          simp only [List.length_cons] at hdecT hws ⊢
           omega
   obtain ⟨poolF, sF, hsF, hconsF, hpF⟩ := hfold fuel hp1_enough
   have hpF_pos : 1 ≤ poolF.length := by omega
@@ -3369,11 +3278,14 @@ theorem evalLFPL_simBM_LFPL (p : BinaryMachine.Program) (x pad : Word)
   obtain ⟨rem, sE, hsE, hconsE⟩ :=
     evalLFPL_extractOutputLFPL p.length cfgFin poolF hpF_pos ρ4
   dsimp only [cfgFin, cfg0] at hconsE hconsF ⊢
-  refine ⟨rem, _,
+  have hfinal : (bmReadPrefix ((BinaryMachine.boundedRun p (pad.length / 4) (BinaryMachine.initial x)).1.2.2.1 ::
+        (BinaryMachine.boundedRun p (pad.length / 4) (BinaryMachine.initial x)).1.2.2.2)).length + rem.length =
+      x.length + pad.length := by
+    clear hsQ hsI hsF hsE; omega
+  exact ⟨rem, _,
     .letPair (.var rfl) (.letIn (.var rfl) (.letPair hsQ (.letIn (.var rfl) (.letIn (.var rfl)
       (.letIn hsI (.letIn (.foldWord (.var rfl) (.var rfl) hsF) hsE)))))),
-    ?_⟩
-  omega
+    hfinal⟩
 
 end DirectMachineSimulation
 
