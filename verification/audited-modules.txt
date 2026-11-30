@@ -180,6 +180,7 @@ PNP.BinaryUnionRelocation
 PNP.BinaryUnpairDriver
 PNP.BitLengthTFNPBridge
 PNP.BitPigeonholeCPLowerBound
+PNP.BlackboardFregeSpaceCore
 PNP.BlackboardProofSpaceCore
 PNP.BlackboardSpaceSimulations
 PNP.BonetPitassiRazCRTModExp
@@ -268,6 +269,7 @@ PNP.ComputablePeanoProof
 PNP.ComputableTableCompiler
 PNP.ConcreteBoundedArithSNARG
 PNP.ConsistencySwitch
+PNP.ConstantFormulaSpaceFregeAndAC0
 PNP.ConstructiveKarpLipton
 PNP.ConstructivePrenex
 PNP.CookUrquhartIPVOmegaRealizability
@@ -313,6 +315,7 @@ PNP.ElementaryLinearLogicRoundStep
 PNP.ElementaryLinearLogicSoundness
 PNP.ElementaryLinearLogicSoundnessCore
 PNP.EqualityTransport
+PNP.EstebanToranStrahlerTreeSpace
 PNP.ExistentialClockErasure
 PNP.ExistentialPebbleConsistencyCore
 PNP.ExpanderCNFProofComplexityAtlas
@@ -749,6 +752,7 @@ PNP.TFNPSubclassesCore
 PNP.TFNPUniversalQ4
 PNP.TextbookHAEquivalence
 PNP.ThresholdAndNaturalProofsFrontier
+PNP.TotalSymbolSpaceLowerBoundsAndAtlas
 PNP.TranslationErasure
 PNP.TreeCPCommunicationCore
 PNP.TreeCPDensityCore

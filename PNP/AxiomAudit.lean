@@ -181,6 +181,7 @@ import PNP.BinaryUnionRelocation
 import PNP.BinaryUnpairDriver
 import PNP.BitLengthTFNPBridge
 import PNP.BitPigeonholeCPLowerBound
+import PNP.BlackboardFregeSpaceCore
 import PNP.BlackboardProofSpaceCore
 import PNP.BlackboardSpaceSimulations
 import PNP.BonetPitassiRazCRTModExp
@@ -269,6 +270,7 @@ import PNP.ComputablePeanoProof
 import PNP.ComputableTableCompiler
 import PNP.ConcreteBoundedArithSNARG
 import PNP.ConsistencySwitch
+import PNP.ConstantFormulaSpaceFregeAndAC0
 import PNP.ConstructiveKarpLipton
 import PNP.ConstructivePrenex
 import PNP.CookUrquhartIPVOmegaRealizability
@@ -314,6 +316,7 @@ import PNP.ElementaryLinearLogicRoundStep
 import PNP.ElementaryLinearLogicSoundness
 import PNP.ElementaryLinearLogicSoundnessCore
 import PNP.EqualityTransport
+import PNP.EstebanToranStrahlerTreeSpace
 import PNP.ExistentialClockErasure
 import PNP.ExistentialPebbleConsistencyCore
 import PNP.ExpanderCNFProofComplexityAtlas
@@ -750,6 +753,7 @@ import PNP.TFNPSubclassesCore
 import PNP.TFNPUniversalQ4
 import PNP.TextbookHAEquivalence
 import PNP.ThresholdAndNaturalProofsFrontier
+import PNP.TotalSymbolSpaceLowerBoundsAndAtlas
 import PNP.TranslationErasure
 import PNP.TreeCPCommunicationCore
 import PNP.TreeCPDensityCore
