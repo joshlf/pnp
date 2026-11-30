@@ -15,7 +15,7 @@
 \usepackage{listings}
 \usepackage{placeins}
 \usepackage{tikz}
-\usetikzlibrary{arrows.meta,positioning}
+\usetikzlibrary{arrows.meta,positioning,calc}
 
 \usepackage[numbers,sort&compress]{natbib}
 \usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=green!45!black,urlcolor=blue!55!black]{hyperref}
@@ -74,6 +74,7 @@
 \newcommand{\PPoly}{\mathsf{P}/\mathsf{poly}}
 \newcommand{\PH}{\mathsf{PH}}
 \newcommand{\PSPACE}{\mathsf{PSPACE}}
+\newcommand{\IP}{\mathsf{IP}}
 \newcommand{\MAone}{\mathsf{MA}/1}
 \newcommand{\EprMA}{\mathsf{E}^{\mathrm{prMA}}}
 \newcommand{\SigmaE}[1]{\Sigma^E_{#1}}
@@ -88,13 +89,15 @@
 \newcommand{\Btwo}{B_2}
 \newcommand{\SIZE}{\mathsf{SIZE}}
 \newcommand{\SAT}{\mathsf{SAT}}
+\newcommand{\VP}{\mathsf{VP}}
+\newcommand{\VNP}{\mathsf{VNP}}
 \newcommand{\id}[1]{{\small\nolinkurl{#1}}}
 \makeatletter
-\g@addto@macro{\UrlBreaks}{\UrlOrds\do\_}
+\g@addto@macro{\UrlBreaks}{\UrlOrds\do\_\do\.\do\/}
 \makeatother
 \emergencystretch=1.5em
 
-\title{\textbf{Uniform Clocked Turing-Machine Circuit Lower Bounds, Oblivious Collapse, Self-Reduction Refuters, and Machine-Grounded Algebrization in Lean~4}}
+\title{\textbf{Uniform Clocked Turing-Machine Circuit Lower Bounds,\\ Oblivious Collapse, Self-Reduction Refuters, and\\ Symmetric Affine \& Algebraic Complexity Barriers in Lean~4}}
 
 \author{
   Josh Liebow-Feeser\\
@@ -107,31 +110,34 @@
 \maketitle
 
 \begin{abstract}
-Formalizing complexity-theoretic collapses and circuit lower bounds over abstract polynomial-time predicates risks vacuity if the underlying uniformity model allows unclocked or non-constructive verifiers. We present a Lean~4 formalization across 30 published modules totaling 99,785 lines and 4,010 kernel-checked declarations (2,905 choice-free; zero \texttt{sorry}s; zero custom axioms) that grounds four major results directly on explicit, polynomial-time clocked Turing machines (\id{BinaryMachine.Program} and \id{AlgOracleMachine}). First, we bridge unary-variable SAT (\id{satWord}) and binary-indexed CNF SAT (\id{satWordBin}) in both $\ClassP$ and $\PPoly$, and formalize the Hirsch--Volkovich--Williams input-oblivious complexity lattice ($\ONP \subseteq \OM \subseteq \OMIN \cap \OtwoP$, $\PPoly$ ceiling, and $\SAT \in \PPoly \implies \PH \subseteq \OM$) together with a zero-excluded-middle finite-window dichotomy. Second, we discharge \id{KannanShamirBMRealizable} unconditionally to formalize Santhanam's $\MAone \not\subseteq \SIZE(n^k)$, easy-$\PSPACE$ $\EprMA$ near-maximum bounds, unconditional $\SigmaE{3}$ near-maximum $2^n/(8n)$ full-basis $\Btwo$ bounds, and the clocked alternation and constructive single-language Kannan hierarchy across $\SigmaP{3}$, $\StwoP$, $\OtwoP$, $\SigmaP{2}$, and $\StwoP/1$. Third, we construct polynomial-time clocked candidate-list and single-formula Gutfreund--Shaltiel--Ta-Shma SAT refuters yielding a nine-way equivalence for $\SAT \notin \ClassP$. Fourth, we formalize Aaronson--Wigderson algebrization natively on fixed per-length prime multilinear extensions and a 60-instruction clocked \id{AlgOracleMachine} Sumcheck verifier, proving both $\ClassNP^O \not\subseteq \ClassP^{\tilde{O}}/\mathsf{poly}$ and $\ClasscoNP^O \not\subseteq \ClassP^{\tilde{O}}/\mathsf{poly}$.
+Formalizing complexity-theoretic collapses and circuit lower bounds over abstract polynomial-time predicates risks vacuity if the underlying uniformity model allows unclocked or non-constructive verifiers. We present a Lean~4 formalization across 35 published modules totaling 110,753 lines and 19,814 kernel-checked declarations (16,179 choice-free [81.7\%], 19,779 computable [99.82\%], zero \texttt{sorry}s, zero custom axioms) grounded directly on explicit polynomial-time clocked Turing machines (\id{BinaryMachine.Program} and \id{AlgOracleMachine}) and multivariate polynomial circuits. First, we bridge unary-variable SAT (\id{satWord}) and binary-indexed CNF SAT (\id{satWordBin}) in both $\ClassP$ and $\PPoly$, and formalize the Hirsch--Volkovich--Williams input-oblivious complexity lattice ($\ONP \subseteq \OM \subseteq \OMIN \cap \OtwoP$, $\PPoly$ ceiling, and $\SAT \in \PPoly \implies \PH \subseteq \OM$) together with a zero-excluded-middle finite-window dichotomy. Second, we discharge \id{KannanShamirBMRealizable} unconditionally to formalize Santhanam's $\MAone \not\subseteq \SIZE(n^k)$, easy-$\PSPACE$ $\EprMA$ near-maximum bounds, unconditional $\SigmaE{3}$ near-maximum $2^n/(8n)$ full-basis $\Btwo$ bounds, and the clocked alternation and constructive single-language Kannan hierarchy across $\SigmaP{3}$, $\StwoP$, $\OtwoP$, $\SigmaP{2}$, and $\StwoP/1$. Third, we construct polynomial-time clocked candidate-list and single-formula Gutfreund--Shaltiel--Ta-Shma SAT refuters yielding a nine-way equivalence for $\SAT \notin \ClassP$. Fourth, we formalize Aaronson--Wigderson algebrization natively on fixed per-length prime multilinear extensions and a 60-instruction clocked \id{AlgOracleMachine} Sumcheck verifier, proving both $\ClassNP^O \not\subseteq \ClassP^{\tilde{O}}/\mathsf{poly}$ and $\ClasscoNP^O \not\subseteq \ClassP^{\tilde{O}}/\mathsf{poly}$. Fifth, resolving the asymmetric $O$ versus $\tilde{O}$ oracle gap, we mechanize Ayd{\i}nl{\i}o\u{g}lu--Bach symmetric affine relativization over single affine oracles $A$ (\id{IsAffineOracle}\ $A$), proving positive $\IP^A$ Sumcheck for every affine oracle, symmetric $\ClassNP^A = \ClassP^A = \ClasscoNP^A$ collapse, simultaneous dual separations $\ClassNP^A \not\subseteq \ClassP^A/\mathsf{poly}$ and $\ClasscoNP^A \not\subseteq \ClassNP^A$ over one oracle, white-box non-affine evasion, and a unified six-barriers synthesis. Sixth, we mechanize coefficient-space Forbes--Shpilka--Volk / Grochow--Kumar--Saks--Saraf algebraic natural proofs alongside Bird's division-free determinant DAG, unconditional $2^k$ set-multilinear and depth-3 $\Sigma\Pi\Sigma$ rank lower bounds, a hitting-set win--win dichotomy, a finite-field Schwartz--Zippel density bridge, and sparse-property evasion.
 \end{abstract}
 
 \section{Introduction}
 \label{sec:intro}
 
-Mechanizing structural complexity theory in an interactive theorem prover requires strict discipline in how uniform complexity classes are defined. If a formalization abstracts a uniform machine class as an existential quantifier over total functions without explicit step-counted syntax and a universal evaluator, diagonalization and Karp--Lipton collapses can become vacuous or depend on uninstantiated realizability axioms. Even when concrete machines are used, encoding choices, such as unary variable indices in $\SAT$ instances, must be shown equivalent to standard binary-indexed encodings.
+Mechanizing structural complexity theory in an interactive theorem prover requires strict discipline in how uniform complexity classes are defined. If a formalization abstracts a uniform machine class as an existential quantifier over total functions without explicit step-counted syntax and a universal evaluator, diagonalization and Karp--Lipton collapses \citep{karp1982turing} can become vacuous or depend on uninstantiated realizability axioms. Even when concrete machines are used, encoding choices, such as unary variable indices in $\SAT$ instances, must be shown equivalent to standard binary-indexed encodings.
 
-Recent Lean~4 \citep{moura2021lean4} libraries have mechanized important foundational components of complexity theory. Notably, \id{cslib-frontier} \citep{barrett2026cslib} formalizes semantic two-language Kannan and Karp--Lipton theorems, Shamir's $\mathsf{IP}=\PSPACE$ protocol, fine-grained nondeterministic exponential time, Boolean gate counting and Lupanov bounds, Reed--Muller local decoding, multilinear extensions, and Schwartz--Zippel; \citet{mantinband2026pequalnp} formalizes Aaronson--Wigderson algebrization over Mathlib's \id{OracleTM2}. Building atop a concrete, self-contained clocked one-tape machine model (\id{BinaryMachine.Program}) and clocked arithmetic oracle machine (\id{AlgOracleMachine}), we complement and extend those efforts across four uniform complexity pillars in \texttt{joshlf/pnp}\footnote{Public source at \url{https://github.com/joshlf/pnp} (commit \texttt{6bff8b1}, Lean \texttt{v4.34.0}).}:
+Recent Lean~4 \citep{moura2021lean4} libraries have mechanized core foundational components of complexity theory. In particular, \id{cslib-frontier} \citep{barrett2026cslib} formalizes semantic two-language Kannan and Karp--Lipton theorems, Shamir's $\IP=\PSPACE$ protocol, fine-grained nondeterministic exponential time, Boolean gate counting and Lupanov bounds, Reed--Muller local decoding, multilinear extensions, Schwartz--Zippel, Bird's determinant circuit, and arithmetic set-multilinear lower bounds with input-space polynomial identity testing ($\mathrm{PIT}$); \citet{mantinband2026pequalnp} formalizes Aaronson--Wigderson algebrization over Mathlib's \id{OracleTM2}, Razborov--Rudich natural proofs, and Geometric Complexity Theory (GCT) tools. Building atop a concrete, self-contained clocked one-tape machine model (\id{BinaryMachine.Program}), a clocked arithmetic oracle machine (\id{AlgOracleMachine}), and coefficient-space arithmetic DAGs, we complement and extend those efforts across six complexity pillars in \texttt{joshlf/pnp}\footnote{Public source at \url{https://github.com/joshlf/pnp} (commit \texttt{39d4974}, Lean \texttt{v4.34.0}).}:
 \begin{enumerate}[leftmargin=1.5em]
   \item \textbf{Binary-indexed $\SAT$ and input-oblivious collapse (\cref{sec:om}).} We prove bidirectional polynomial-time and $\PPoly$ reductions between unary \id{satWord} and binary-indexed \id{satWordBin}, formalize uniform clocked oblivious classes ($\ONP$, $\OM$, $\OMA$, $\OMIN$, $\OtwoP$, $\PH$) following \citet{hirsch2026input} and \citet{hirsch2026ultimate}, prove $\PH \subseteq \OM$ under $\SAT \in \PPoly$, and derive a computable zero-excluded-middle finite-window dichotomy.
   \item \textbf{Uniform clocked $\MAone$, $\EprMA$, $\SigmaE{3}$, and Kannan alternation (\cref{sec:kannan}).} We compile syntactic \id{Val} AST evaluators into clocked \id{BinaryMachine} programs, prove unconditional $\MAone \not\subseteq \SIZE(n^k)$ \citep{santhanam2007circuit,santhanam2009circuit}, unconditional $\SigmaE{3}$ near-maximum $2^n/(8n)$ $\Btwo$-circuit bounds, easy-$\PSPACE$ $\EprMA$ bounds, and constructive single-language Kannan bounds across $\SigmaP{3}$, $\StwoP$, $\OtwoP$, $\SigmaP{2}$, and $\StwoP/1$.
   \item \textbf{Clocked self-reduction SAT refuters (\cref{sec:gst}).} We formalize \citet{gutfreund2007if} refuters compiled to clocked \id{BinaryMachine} programs emitting tableaux and perturbed instances, obtaining a nine-way equivalence for $\SAT \notin \ClassP$.
-  \item \textbf{Machine-grounded algebrization (\cref{sec:alg}).} Using fixed per-length prime multilinear extensions \id{mleExtFixed} and a concrete 60-instruction clocked \id{AlgOracleMachine} Sumcheck verifier, we prove collapse and separation barriers ($\ClassNP^O \not\subseteq \ClassP^{\tilde{O}}/\mathsf{poly}$, $\ClasscoNP^O \not\subseteq \ClassP^{\tilde{O}}/\mathsf{poly}$) alongside positive algebrization of Sumcheck.
+  \item \textbf{Machine-grounded algebrization (\cref{sec:alg}).} Using fixed per-length prime multilinear extensions \id{mleExtFixed} and a concrete 60-instruction clocked \id{AlgOracleMachine} Sumcheck verifier, we prove asymmetric collapse and separation barriers ($\ClassNP^O \not\subseteq \ClassP^{\tilde{O}}/\mathsf{poly}$, $\ClasscoNP^O \not\subseteq \ClassP^{\tilde{O}}/\mathsf{poly}$) alongside positive algebrization of Sumcheck.
+  \item \textbf{Symmetric affine relativization (\cref{sec:affine}).} Formalizing \citet{aydinlioglu2018affine} on single-oracle classes (\id{InSymP}, \id{InSymNP}, \id{InSymCoNP}, \id{InSymPPoly}, \id{InSymIP}) and clocked Boolean-query machine filters (\id{filterBoolQueryMachine}), we prove full BGS/AW subsumption, positive Sumcheck for every affine oracle, symmetric $\ClassNP^A = \ClassP^A = \ClasscoNP^A$ collapse, simultaneous dual separations $\ClassNP^A \not\subseteq \ClassP^A/\mathsf{poly}$ and $\ClasscoNP^A \not\subseteq \ClassNP^A$ on one oracle, white-box evasion, and a six-barriers synthesis.
+  \item \textbf{Coefficient-space algebraic natural proofs (\cref{sec:algnat}).} Formalizing \citet{forbes2018succinct}, \citet{grochow2017towards}, and \citet{blaser2018generalized}, we compile Bird's division-free determinant \citep{bird2011simple} into an arithmetic DAG certifying rank lower bounds as coefficient-space algebraic natural proofs, prove the universal hitting-set win--win dichotomy and $\mathbb{Z}/p\mathbb{Z}$ Schwartz--Zippel density bridge, exhibit sparse evasion, and prove a five-barriers synthesis across Boolean and algebraic complexity.
 \end{enumerate}
 
 \cref{tab:claims} summarizes the correspondence between our mathematical claims and exact Lean~4 theorems.
 
-\begin{table}[htbp]
+\begin{table}[!tbp]
 \centering
 \caption{Correspondence between main results, Lean~4 declarations, and audited axioms (\texttt{p}: \texttt{propext}, \texttt{q}: \texttt{Quot.sound}, \texttt{c}: \texttt{Classical.choice}).}
 \label{tab:claims}
-\scriptsize
-\setlength{\tabcolsep}{3.5pt}
-\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.0cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{5.5cm} c@{}}
+\fontsize{7.2}{8.4}\selectfont
+\setlength{\tabcolsep}{3.0pt}
+\renewcommand{\arraystretch}{0.94}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.9cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{5.55cm} c@{}}
 \toprule
 \textbf{Area} & \textbf{Formal Theorem} & \textbf{Lean Declaration} & \textbf{Axioms} \\
 \midrule
@@ -147,10 +153,17 @@ Single-lang.\ Kannan & Constructive $\SigmaP{2}$ i.o.\ \& $\SigmaP{2}/1$ a.e.\ L
 Clocked GST refuter & $\SAT \notin \ClassP \iff$ single-formula clocked refuter & \id{not_inP_satWord_iff_clocked_single_gst_refuter} & \texttt{p,c,q} \\
 9-way SAT barrier & 9 equivalent clocked GST \& local-defect statements & \id{upgraded_not_inP_satWord_equivalence} & \texttt{p,c,q} \\
 Algebrizing collapse & $\ClassNP^O = \ClassP^O$ \& $\ClassNP^O \subseteq \ClassP^{\tilde{O}}/\mathsf{poly}$ & \id{machine_algebrizing_collapse_np_eq_p} & \texttt{p,c,q} \\
-Algebrizing $\ClassNP$ & $\ClassNP^O \not\subseteq \ClassP^{\tilde{O}}/\mathsf{poly}$ and $\ClassNP^O \not\subseteq \ClassP^{\tilde{O}}$ & \id{machine_algebrizing_separation_np_not_in_ppoly_tilde} & \texttt{p,c,q} \\
-Algebrizing $\ClasscoNP$ & $\ClasscoNP^O \not\subseteq \ClassP^{\tilde{O}}/\mathsf{poly}$ and $\ClasscoNP^O \not\subseteq \ClassP^{\tilde{O}}$ & \id{machine_algebrizing_separation_conp_not_in_ppoly_tilde} & \texttt{p,c,q} \\
-Clocked Sumcheck & 60-instr.\ verifier gives $\mathsf{IP}^{\tilde{A}}$ counting & \id{sumcheck_algOracleMachine_algebrizes} & \texttt{p,c,q} \\
-Three barriers & Unified BGS, Razborov--Rudich, AW synthesis & \id{machine_three_barriers_grand_synthesis} & \texttt{p,c,q} \\
+Algebrizing $\ClassNP$/$\ClasscoNP$ & $\ClassNP^O, \ClasscoNP^O \not\subseteq \ClassP^{\tilde{O}}/\mathsf{poly}$ & \id{machine_algebrizing_separation_conp_not_in_ppoly_tilde} & \texttt{p,c,q} \\
+Clocked Sumcheck & 60-instr.\ verifier gives $\IP^{\tilde{A}}$ counting & \id{sumcheck_algOracleMachine_algebrizes} & \texttt{p,c,q} \\
+Affine filter & Clocked Boolean-query machine filter (\texttt{comp.}) & \id{filterBoolQueryMachine} & \texttt{p} \\
+Symmetric subsumption & BGS \& AW embed into \id{InSymP}/\id{InSymNP}/\id{InSymPPoly} & \id{affine_relativization_subsumes_bgs_and_aw} & \texttt{p,c,q} \\
+Symmetric Sumcheck & Every \id{IsAffineOracle} $A$ satisfies $\mathrm{count}(O) \in \IP^A$ & \id{sumcheck_holds_for_all_affine_oracles} & \texttt{p,c,q} \\
+Symmetric collapse & $\exists$ affine $A$: $\ClassNP^A = \ClassP^A$ and $\ClasscoNP^A = \ClassP^A$ & \id{exists_affine_oracle_np_eq_p} & \texttt{p,c,q} \\
+Dual affine sep. & One affine $A$: $\ClassNP^A \not\subseteq \ClassP^A/\mathsf{poly} \land \ClasscoNP^A \not\subseteq \ClassNP^A$ & \id{exists_affine_oracle_conp_not_in_np} & \texttt{p,c,q} \\
+White-box evasion & Tableau, \id{bitDecompOracle}, \id{fastZetaNat} evade affine invariance & \id{non_affine_whitebox_evades_affine_relativization} & \texttt{p,c,q} \\
+Six-barriers synthesis & Unified BGS, NatProofs, AW, BA, AlgNat, Affine & \id{affine_relativization_six_barriers_synthesis} & \texttt{p,c,q} \\
+Bird det.\ \& rank LBs & $O(m^4)$ \id{birdDetDAG}; $2^k$ $\mathrm{SetMultilinear}$ \& $\Sigma\Pi\Sigma$ LBs & \id{rankMethod_is_algebraic_natural_proof} & \texttt{p,c,q} \\
+Alg.\ natural proofs & $\mathrm{SuccinctHittingSet}$ barrier, win--win, density, 5-barriers & \id{five_barriers_p_vs_np_and_vp_synthesis} & \texttt{p,c,q} \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -158,57 +171,77 @@ Three barriers & Unified BGS, Razborov--Rudich, AW synthesis & \id{machine_three
 \section{Architecture and Kernel Metrics}
 \label{sec:arch}
 
-\cref{fig:arch} illustrates how the seven module clusters compose atop the shared \id{BinaryMachine} evaluator, while \cref{tab:modules} gives audited line counts, declaration counts, choice-free counts, and computability metrics from \id{Lean.collectAxioms}. All 30 primary modules contain zero references to superseded non-uniform \id{InPoly*} predicates.
+\cref{fig:arch} illustrates how the nine module clusters compose atop the shared \id{BinaryMachine} evaluator, \id{AlgOracleMachine}, and multivariate arithmetic DAG foundations, while \cref{tab:modules} gives audited line counts, declaration counts, exported counts, choice-free counts, and computability metrics from \id{Lean.collectAxioms} and \id{!Lean.isNoncomputable}. All 35 primary modules contain zero references to superseded non-uniform \id{InPoly*} predicates.
 
 \begin{figure}[htbp]
 \centering
 \resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[
-  box/.style={draw=black!65, rounded corners=3pt, fill=leanbg, align=center, font=\scriptsize, inner sep=5pt, minimum width=4.3cm},
-  arr/.style={-{Stealth[length=5pt]}, semithick, draw=black!70}
+  >=Stealth,
+  box/.style={draw=black!65, rounded corners=3pt, fill=leanbg, align=center, font=\scriptsize, inner sep=4.5pt, minimum width=4.3cm},
+  newbox/.style={draw=blue!65!black, rounded corners=3pt, fill=blue!4, align=center, font=\scriptsize, inner sep=4.5pt, minimum width=4.3cm},
+  arr/.style={->, semithick, draw=black!70}
 ]
-  \node[box] (bin)   at (0, 2.8)   {\textbf{BinarySATCodec (4)}\\$\mathrm{satWordBin} \leftrightarrow \mathrm{satWord}$};
-  \node[box] (near)  at (5.4, 2.8) {\textbf{NearMaxCircuitAndLinear (1)}\\Clocked $\MAone$, $\EprMA$, $\Btwo$};
-  \node[box] (alg)   at (10.8, 2.8){\textbf{MachineAlgebrization (2)}\\$\mathrm{AlgOracleMachine}$, Sumcheck};
+  % Row 0
+  \node[box] (bin)   at (0, 3.0)   {\textbf{BinarySATCodec (4)}\\$\mathrm{satWordBin} \leftrightarrow \mathrm{satWord}$};
+  \node[box] (near)  at (5.4, 3.0) {\textbf{NearMaxCircuitAndLinear (1)}\\Clocked $\MAone$, $\EprMA$, $\Btwo$};
+  \node[box] (alg)   at (10.8, 3.0){\textbf{MachineAlgebrization (2)}\\$\mathrm{AlgOracleMachine}$, Sumcheck};
 
-  \node[box] (om)    at (0, 0.2)   {\textbf{UniformOMCollapse (3)}\\$\ONP \subseteq \OM$, $\PH \subseteq \OM$};
-  \node[box] (eprma) at (5.4, 0.2) {\textbf{UniformEPrMANearMax (7)}\\$\MAone \not\subseteq \SIZE(n^k)$, $\SigmaE{3}$ $\Btwo$};
-  \node[box] (gst)   at (10.8, 0.2){\textbf{ClockedGSTRefuter (4)}\\9-way $\SAT \notin \ClassP$ refuters};
+  % Row 1
+  \node[box] (om)    at (0, 0.7)   {\textbf{UniformOMCollapse (3)}\\$\ONP \subseteq \OM$, $\PH \subseteq \OM$};
+  \node[box] (eprma) at (5.4, 0.7) {\textbf{UniformEPrMANearMax (7)}\\$\MAone \not\subseteq \SIZE(n^k)$, $\SigmaE{3}$ $\Btwo$};
+  \node[box] (gst)   at (10.8, 0.7){\textbf{ClockedGSTRefuter (4)}\\9-way $\SAT \notin \ClassP$ refuters};
 
-  \node[box] (alt)   at (5.4, -1.8){\textbf{ClockedAlternation (9)}\\Cook--Levin, $\SigmaP{3}$, $\StwoP$, $\OtwoP$, Kannan};
+  % Row 2
+  \node[box] (alt)    at (0, -1.6)  {\textbf{ClockedAlternation (9)}\\Cook--Levin, $\SigmaP{3}$, $\StwoP$, $\OtwoP$, Kannan};
+  \node[newbox] (algn) at (5.4, -1.6){\textbf{AlgebraicNaturalProofs (2)}\\Bird DAG, $\mathrm{SuccinctHittingSet}$, 5-Barriers};
+  \node[newbox] (aff)  at (10.8,-1.6){\textbf{AffineRelativization (3)}\\$\mathrm{IsAffineOracle}$, $\IP^A$, 6-Barriers};
 
+  % Channel coordinates
+  \coordinate (ch01) at ($ (bin.south)!0.5!(om.north) $);
+  \coordinate (ch12) at ($ (om.south)!0.5!(alt.north) $);
+  \coordinate (col12) at ($ (bin.east)!0.5!(near.west) $);
+  \coordinate (col23) at ($ (near.east)!0.5!(alg.west) $);
+
+  % Vertical & direct edges
   \draw[arr] (bin) -- (om);
   \draw[arr] (near) -- (eprma);
-  \draw[arr] (near.south west) .. controls (3.4, 1.8) and (2.0, 1.8) .. (om.north east);
-  \draw[arr] (bin.south east) .. controls (2.6, 1.4) and (8.2, 1.4) .. (gst.north west);
-  \draw[arr] (near.south east) .. controls (7.6, 1.8) and (8.8, 1.8) .. (gst.north west);
-  \draw[arr] (eprma) -- (alt);
-  \draw[arr] (om.south east) -- (alt.north west);
+  \draw[arr] (om) -- (alt);
+
+  % Clean channel-routed edges avoiding all boxes
+  \draw[arr] (near.south west) -- ([yshift=1.5mm]col12 |- ch01) -- (om.north east);
+  \draw[arr] ([xshift=6mm]bin.south east) -- ([yshift=-1.5mm]col12 |- ch01) -- ([yshift=-1.5mm]col23 |- ch01) -- ([xshift=-6mm]gst.north west);
+  \draw[arr] (near.south east) -- ([yshift=1.5mm]col23 |- ch01) -- ([xshift=-12mm]gst.north);
+  \draw[arr] (eprma.south west) -- ([yshift=1.5mm]col12 |- ch12) -- (alt.north east);
+  \draw[arr] (algn.east) -- (aff.west);
+  \draw[arr] (alg.east) -- ([xshift=5mm]alg.east) |- (aff.east);
 \end{tikzpicture}%
 }
-\caption{Architecture of the 30 uniform clocked-machine modules in \texttt{PNP/}.}
+\caption{Architecture of the 35 uniform clocked-machine, affine-oracle, and algebraic-barrier modules in \texttt{PNP/} (shaded blue: newly integrated affine relativization and algebraic natural proofs clusters).}
 \label{fig:arch}
 \end{figure}
 
 \begin{table}[htbp]
 \centering
-\caption{Audited metrics across the 30 primary published modules in Lean~4.34.0 (commit \texttt{6bff8b1}). Zero \texttt{sorry}s and zero custom axioms appear in any module.}
+\caption{Audited metrics across all 35 primary published modules in Lean~4.34.0 (commit \texttt{39d4974}). Zero \texttt{sorry}s and zero custom axioms appear in any module; 35 declarations are \texttt{noncomputable} (22 exported, 13 private).}
 \label{tab:modules}
 \scriptsize
-\setlength{\tabcolsep}{3.5pt}
-\begin{tabular}{@{}lrrrrrrrr@{}}
+\setlength{\tabcolsep}{3.1pt}
+\begin{tabular}{@{}lrrrrrrrrr@{}}
 \toprule
-\textbf{Module Cluster (\texttt{PNP/})} & \textbf{Files} & \textbf{LoC} & \textbf{Decls} & \textbf{Export.} & \textbf{\texttt{\#[]} Zero} & \textbf{Choice-free} & \textbf{Choice} & \textbf{Comp.} \\
+\textbf{Module Cluster (\texttt{PNP/})} & \textbf{Files} & \textbf{LoC} & \textbf{Decls} & \textbf{Export.} & \textbf{\texttt{\#[]} Zero} & \textbf{C-Free} & \textbf{Choice} & \textbf{Comp.} & \textbf{NC} \\
 \midrule
-\texttt{BinarySATCodec*}               &  4 & 13,561 &   374 &   359 &    91 &   273 &   101 &   374 \\
-\texttt{UniformOMCollapse*}            &  3 &  9,410 &   260 &   247 &    34 &   148 &   112 &   260 \\
-\texttt{NearMaxCircuitAndLinearBounds} &  1 &  9,498 &   544 &   524 &   260 &   510 &    34 &   544 \\
-\texttt{UniformEPrMANearMax*}          &  7 & 19,486 &   824 &   790 &   301 &   550 &   274 &   823 \\
-\texttt{ClockedAlternation*}           &  9 & 30,151 &   711 &   671 &   256 &   523 &   188 &   711 \\
-\texttt{ClockedGSTRefuter*}            &  4 & 10,718 &   631 &   608 &   302 &   446 &   185 &   631 \\
-\texttt{MachineAlgebrization*}         &  2 &  6,961 &   666 &   639 &   313 &   455 &   211 &   664 \\
+\texttt{BinarySATCodec*}               &  4 &  13,561 &  2,663 &   864 &   353 &  2,322 &   341 &  2,663 &  0 \\
+\texttt{UniformOMCollapse*}            &  3 &   9,410 &  2,003 &   688 &   199 &  1,347 &   656 &  2,003 &  0 \\
+\texttt{NearMaxCircuitAndLinearBounds} &  1 &   9,498 &  1,401 &   925 &   413 &  1,321 &    80 &  1,401 &  0 \\
+\texttt{UniformEPrMANearMax*}          &  7 &  19,469 &  3,280 & 1,800 &   979 &  2,847 &   433 &  3,279 &  1 \\
+\texttt{ClockedAlternation*}           &  9 &  30,125 &  4,785 & 2,028 &   941 &  4,300 &   485 &  4,785 &  0 \\
+\texttt{ClockedGSTRefuter*}            &  4 &  10,718 &  2,219 & 1,195 &   554 &  1,628 &   591 &  2,219 &  0 \\
+\texttt{MachineAlgebrization*}         &  2 &   6,934 &  1,627 & 1,118 &   613 &  1,112 &   515 &  1,620 &  7 \\
+\texttt{AffineRelativization*}         &  3 &   7,274 &    962 &   348 &   186 &    699 &   263 &    954 &  8 \\
+\texttt{AlgebraicNaturalProofs*}       &  2 &   3,764 &    874 &   621 &   360 &    603 &   271 &    855 & 19 \\
 \midrule
-\textbf{Total}                         & \textbf{30} & \textbf{99,785} & \textbf{4,010} & \textbf{3,838} & \textbf{1,557} & \textbf{2,905} & \textbf{1,105} & \textbf{4,007} \\
+\textbf{Total}                         & \textbf{35} & \textbf{110,753} & \textbf{19,814} & \textbf{9,587} & \textbf{4,598} & \textbf{16,179} & \textbf{3,635} & \textbf{19,779} & \textbf{35} \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -298,7 +331,7 @@ For a candidate clocked SAT machine index $w$, \texttt{HasClockedListGSTRefuter 
 \id{satWord} $\notin \ClassP$ holds if and only if every clocked candidate solver $w$ admits a clocked candidate-list GST refuter (\id{not_inP_satWord_iff_clocked_list_gst_refuter}), equivalently a clocked single-formula GST refuter (\id{not_inP_satWord_iff_clocked_single_gst_refuter}), equivalently unbounded local defects (\id{upgraded_not_inP_satWord_equivalence}).
 \end{theorem}
 
-\begin{figure}[t]
+\begin{figure}[htbp]
 \begin{lstlisting}
 theorem not_inP_satWord_iff_clocked_single_gst_refuter :
     ¬SATCertificate.InP SATCertificate.satWord ↔
@@ -319,32 +352,105 @@ To formalize \citet{aaronson2009algebrization} without multi-prime caveats or ab
 \begin{enumerate}[leftmargin=1.5em]
   \item \emph{Collapse:} There exists an explicit Boolean oracle \id{collapseOracle} such that $\ClassNP^O = \ClassP^O$, $\ClassNP^O \subseteq \ClassP^{\tilde{O}}$, and $\ClassNP^O \subseteq \ClassP^{\tilde{O}}/\mathsf{poly}$ (\id{machine_algebrizing_collapse_np_eq_p}).
   \item \emph{Non-uniform and uniform separations:} There exists a single Boolean oracle \id{sepAlgOracle} separating simultaneously $\ClassNP^O \not\subseteq \ClassP^{\tilde{O}}/\mathsf{poly}$, $\ClassNP^O \not\subseteq \ClassP^{\tilde{O}}$, $\ClasscoNP^O \not\subseteq \ClassP^{\tilde{O}}/\mathsf{poly}$, and $\ClasscoNP^O \not\subseteq \ClassP^{\tilde{O}}$ (\id{machine_algebrizing_separation_np_not_in_ppoly_tilde}, \id{machine_algebrizing_separation_conp_not_in_ppoly_tilde}), plus a uniform diagonal separation on \id{neqSepOracle}.
-  \item \emph{Positive Sumcheck algebrization:} A concrete 60-instruction clocked \id{AlgOracleMachine} verifier (\id{sumcheckVerifierMachine}) establishes completeness $1$, soundness $< 2^{-n}$, and $\mathrm{sumcheckCountLang}(A) \in \mathsf{IP}^{\tilde{A}}$ for every Boolean oracle $A$ (\id{sumcheck_algOracleMachine_algebrizes}).
+  \item \emph{Positive Sumcheck algebrization:} A concrete 60-instruction clocked \id{AlgOracleMachine} verifier (\id{sumcheckVerifierMachine}) establishes completeness $1$, soundness $< 2^{-n}$, and $\mathrm{sumcheckCountLang}(A) \in \IP^{\tilde{A}}$ for every Boolean oracle $A$ (\id{sumcheck_algOracleMachine_algebrizes}).
   \item \emph{Three-barriers grand synthesis:} \id{machine_three_barriers_grand_synthesis} unifies Baker--Gill--Solovay relativization \citep{baker1975relativizations}, Razborov--Rudich natural proofs \citep{razborov1997natural}, and machine-grounded Aaronson--Wigderson algebrization \citep{aaronson2009algebrization} in one audited theorem.
+\end{enumerate}
+\end{theorem}
+
+\section{Symmetric Affine Relativization}
+\label{sec:affine}
+
+Aaronson--Wigderson algebrization uses two distinct oracles in every statement: a Boolean oracle $O$ on the lower-bound or collapse premise and its algebraic extension $\tilde{O}$ on the simulation side. \citet{aydinlioglu2018affine} resolved this oracle asymmetry by characterizing single algebraic oracles $A$ that are closed under affine extensions and proving every relativizing and algebrizing result symmetrically relative to the same oracle $A$. We formalize this entire theory across \id{AffineRelativizationCore} (2,232 lines, 447 decls, 100\% computable), \id{AffineOracleMachines} (2,638 lines, 243 decls, 100\% computable), and \id{AffineRelativizationBarrier} (2,404 lines, 272 decls, 264 computable):
+
+\begin{definition}[Affine Oracles and Symmetric Single-Oracle Classes]
+\label{def:affine}
+An algebraic oracle $A : \mathrm{AlgOracle}$ satisfies \id{IsAffineOracle}\ $A$ if at every dimension $m$, $A(m)$ is coordinate-wise multilinear (\id{IsCoordMultilinear}) over $\mathbb{F}_{\mathrm{algPrime}(m)}$ and Boolean-valued on $\{0,1\}^m$ (\id{IsBoolValuedOnCube}). Defining \id{affineExt}\ $O$ as \id{mleExtFixed}\ $O$ and \id{extractBoolOracle}\ $A$ on $\{0,1\}^m$, theorem \id{affineOracle_eq_affineExt} proves the bijection
+\[
+\mathrm{IsAffineOracle}\;A \iff A = \mathrm{affineExt}\;(\mathrm{extractBoolOracle}\;A),
+\]
+while \id{boolOracleAsAlg_not_isAffineOracle} proves that every nontrivial zero-padded Boolean oracle fails \id{IsAffineOracle}, isolating why classical Boolean oracles violate affine-line Sumcheck. Symmetric single-oracle classes \id{InSymP}, \id{InSymNP}, \id{InSymCoNP}, \id{InSymPSPACE}, \id{InSymPPoly}, and \id{InSymIP} query the exact same affine oracle $A$ on all machines and circuits.
+\end{definition}
+
+At the polynomial level, \id{affineExt_comp_affineLine_deg_le} proves that restricting any affine oracle along a line $t \mapsto u + t \cdot v$ yields a univariate polynomial of degree $\le m$, and \id{affineExt_comp_affineMap} proves closure under arbitrary affine maps $y \mapsto \mathrm{shift} + M y$. To project both Baker--Gill--Solovay Boolean arguments and Aaronson--Wigderson asymmetric arguments into single-oracle symmetric classes, \id{AffineOracleMachines} compiles any clocked \id{AlgOracleMachine} into \id{filterBoolQueryMachine} (16-instruction clock preamble plus 40-instruction stride virtualizing 8 registers and projecting queries onto $\{0,1\}^m$):
+
+\begin{theorem}[Boolean-Query Machine Filter and Full BGS/AW Subsumption]
+\label{thm:affine-sub}
+For any clocked machine $M$ and affine oracle $A$, \id{filterBoolQueryMachine_halted_iff} proves exact simulation equivalence with polynomial step overhead between running $M$ on the zero-padded Boolean trace $\mathrm{extractBoolOracle}\;A$ and running \id{filterBoolQueryMachine} directly on $A$. Together with circuit filter \id{filterBoolQueryCircuit}, \id{affine_relativization_subsumes_bgs_and_aw} embeds Boolean-oracle $\ClassP^O$, $\ClassNP^O$, $\ClasscoNP^O$, and $\ClassP^O/\mathsf{poly}$ into $\ClassP^A$, $\ClassNP^A$, $\ClasscoNP^A$, and $\ClassP^A/\mathsf{poly}$, projecting asymmetric inclusions and separations cleanly onto single affine oracles.
+\end{theorem}
+
+Building on this symmetric foundation, \id{AffineRelativizationBarrier} proves all four main theorems of \citet{aydinlioglu2018affine} together with a unified six-barriers synthesis (\cref{fig:sixbarriers}):
+
+\begin{theorem}[Symmetric Affine Sumcheck, Collapse, Dual Separations, and White-Box Evasion]
+\label{thm:affine-main}
+Across \id{AffineRelativizationBarrier}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Positive Sumcheck for every affine oracle (\id{sumcheck_holds_for_all_affine_oracles}):} For every $A$ satisfying \id{IsAffineOracle}\ $A$, the clocked verifier \id{sumcheckVerifierMachine} querying only $A$ decides \id{sumcheckCountLang}~$(\mathrm{extractBoolOracle}\;A)$ in \id{InSymIP}\ $A$ with completeness~$1$ and soundness error strictly below $2^{-n}$ (complemented by \id{arithQBF_correct}).
+  \item \emph{Symmetric affine collapse (\id{exists_affine_oracle_np_eq_p}):} An explicit length-stratified universal affine oracle \id{symCollapseOracle} satisfies $\ClassNP^A = \ClassP^A$, $\ClasscoNP^A = \ClassP^A$, and $\ClassNP^A \subseteq \ClassP^A/\mathsf{poly}$ relative to the exact same oracle $A$.
+  \item \emph{Simultaneous dual separations over one affine oracle (\id{exists_affine_oracle_np_not_in_p_poly}, \id{exists_affine_oracle_conp_not_in_np}):} Alternating diagonalization stages construct a single affine oracle \id{symSepOracle} separating simultaneously $\ClassNP^A \not\subseteq \ClassP^A/\mathsf{poly}$, $\ClassNP^A \neq \ClassP^A$, and $\ClasscoNP^A \not\subseteq \ClassNP^A$ on the same $A$.
+  \item \emph{Non-affine white-box evasion and six-barriers synthesis (\id{non_affine_whitebox_evades_affine_relativization}, \id{affine_relativization_six_barriers_synthesis}):} Concrete white-box mechanisms escape affine-oracle invariance, including Cook--Levin tableau syntax non-extensionality (\id{compileTableauWord_non_extensional}), distinct extensionally equal circuits (\id{whiteboxIdCirc_non_extensional}), bit-decomposition oracles (\id{bitDecompOracle_not_isAffine}), and the butterfly zeta transform (\id{fastZetaNat_spec}), uniting BGS relativization, Boolean natural proofs, asymmetric AW algebrization, bounded-arithmetic unprovability, algebraic natural proofs, and symmetric affine relativization in a single theorem.
+\end{enumerate}
+\end{theorem}
+
+\begin{figure}[htbp]
+\begin{lstlisting}
+theorem affine_relativization_six_barriers_synthesis :
+    -- (1) BA unprovability & algebraic rank LBs
+    -- (2) Machine BGS/AW + symmetric subsumption + affine substitution closure
+    -- (3) ∀ A, IsAffineOracle A → InSymIP A (sumcheckCountLang (extractBoolOracle A)) ∧ ...
+    -- (4) ∃ A, IsAffineOracle A ∧ (InSymNP A ↔ InSymP A) ∧ (InSymCoNP A ↔ InSymP A)
+    -- (5) ∃ A, IsAffineOracle A ∧ InSymNP A L ∧ ¬ InSymPPoly A L ∧ ¬ InSymP A L ∧
+    --         InSymCoNP A L' ∧ ¬ InSymNP A L'
+    -- (6) Tableau non-extensionality, ¬IsAffineOracle bitDecompOracle, fastZetaNat_spec
+\end{lstlisting}
+\caption{Six-barriers grand synthesis in \texttt{PNP/AffineRelativizationBarrier.lean} (abridged; \texttt{[propext, Classical.choice, Quot.sound]}).}
+\label{fig:sixbarriers}
+\end{figure}
+
+\section{Coefficient-Space Algebraic Natural Proofs}
+\label{sec:algnat}
+
+Whereas Boolean natural proofs \citep{razborov1997natural} govern truth-table properties on $\{0,1\}^{2^n}$, algebraic circuit lower bounds via partial-derivative and partition-matrix rank \citep{nisan1991lower,nisan1996lower} correspond to algebraic distinguisher polynomials evaluated on the \emph{coefficient vectors} of candidate low-degree polynomials \citep{forbes2018succinct,grochow2017towards}. We mechanize this coefficient-space barrier in \id{AlgebraicNaturalProofsCore} (3,191 lines, 770 decls, 602 choice-free) and \id{AlgebraicNaturalProofsBarrier} (573 lines, 104 decls).
+
+First, \id{AlgebraicNaturalProofsCore} builds a duplicate-free computable monomial enumeration \id{allBoundedExps}\ $n\ d$ of cardinality $\mathrm{monomialDim}\;n\;d \le (n+1)^d$, defines coefficient-vector mappings \id{coeffVec} and \id{polyOfCoeffVec} on \id{MvPolynomial}\ (\id{Fin}\ $n$)\ $F$, formalizes arithmetic formulas (\id{ArithCirc}) and DAG circuits (\id{ArithDAG}), and compiles Bird's division-free $O(m^4)$ determinant algorithm \citep{bird2011simple} into an explicit DAG \id{birdDetDAG}\ $F\ m$ valid over every commutative ring. Linking partial-derivative matrices (\id{partialDerivMatrix}) to multilinear partition matrices (\id{partitionMatrix}) over arbitrary fields proves two exponential rank lower bounds and certifies the minor-determinant rank method itself as an algebraic natural proof:
+
+\begin{definition}[Coefficient-Space Algebraic Natural Proof and Hitting Sets]
+\label{def:algnat}
+An \id{AlgNaturalProof}\ $F\ n\ d\ C\ D_{\mathrm{class}}$ is a polynomial $D$ over coefficient space $\mathrm{MonomialBound}\;n\;d$ such that $D \ne 0$ (Zariski-largeness), $D(\mathrm{coeffVec}(P)) = 0$ for every degree-$\le d$ polynomial $P \in C$ (usefulness against $C$), and $D \in D_{\mathrm{class}}$ (constructiveness). A \id{SuccinctHittingSet} (or indexed \id{AlgebraicPRG}) is a finite list of bounded-degree polynomials in $C$ on which every nonzero $D \in D_{\mathrm{class}}$ evaluates to nonzero, while \id{UniversalHittingSet} requires hitting across all degree-$\le d$ elements of $C$.
+\end{definition}
+
+\begin{theorem}[Rank Naturalization, PIT Win--Win, Density Bridge, and Evasion]
+\label{thm:algnat}
+Across \id{AlgebraicNaturalProofsCore} and \id{AlgebraicNaturalProofsBarrier}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Exponential rank lower bounds and certified naturalization:} Computing $\prod_{i=1}^k (1 + x_i y_i)$ requires \id{SetMultilinearCirc} size $\ge 2^k$ (\id{setMultilinear_exp_lower_bound}), and computing $\prod_{i=1}^k \sum_{b=0}^7 x_{i,b} y_{i,b}$ requires bounded-product-degree homogeneous depth-3 $\Sigma\Pi\Sigma$ size $\ge 2^k$ (\id{homogeneous_depth3_exp_lower_bound}). For $r + 1 \le 2^k \le 2^{d/2}$, Bird's $(r+1)\times(r+1)$ minor determinant \id{minorDetDAG} defines an explicit \id{AlgNaturalProof} against \id{SetMultilinearSizeClass}\ $F\ k\ r$ inside size $\le 4(r+1)^4 + 5(r+1)^3 + (r+1)^2 + 2$ and degree $\le r + 1$ (\id{rankMethod_is_algebraic_natural_proof}, \id{setMultilinear_no_succinct_hitting_set}).
+  \item \emph{Barrier and hitting-set win--win dichotomy:} Any \id{SuccinctHittingSet} (or \id{AlgebraicPRG}) rules out constructive algebraic natural proofs (\id{algebraic_natural_proofs_barrier}, \id{vp_algebraic_natural_proofs_barrier}). Over any commutative semiring, an \id{AlgNaturalProof} exists iff $C$ fails \id{UniversalHittingSet} (\id{alg_natural_proof_iff_no_universal_hitting_set}); for any finite distinguisher list $D_s$ \citep{blaser2018generalized}, either an \id{AlgNaturalProof} exists or $C$ has a finite hitting set of size $\le |D_s|$ (\id{alg_natural_proof_or_finite_hitting_set_dichotomy}).
+  \item \emph{Finite-field Schwartz--Zippel density bridge and sparse evasion:} Over $\mathbb{Z}/p\mathbb{Z}$ ($p$ prime), Schwartz--Zippel bounds vanishing coefficient vectors (\id{algNaturalProof_dense_over_zmod}) so $2\,d_D \le p$ forces Boolean-style \id{LargeCoeffDensity} $\ge 1/2$ (\id{algNaturalProof_implies_half_coeff_density}). Conversely, coefficient-sparse hard properties evade every degree-$\le (p-2)$ distinguisher (\id{singleton_diagProd_useful_yet_evades_alg_natural_proof}).
+  \item \emph{Five-barriers synthesis (\id{five_barriers_p_vs_np_and_vp_synthesis}):} Combines Boolean relativization, Boolean natural proofs, asymmetric algebrization, bounded-arithmetic unprovability, depth-3 $\mathsf{TC}^0$ natural proofs and evasion, unconditional algebraic rank lower bounds, and the algebraic natural proofs win--win barrier.
 \end{enumerate}
 \end{theorem}
 
 \section{Related Work}
 \label{sec:related}
 
-Several mechanized complexity developments in Lean~4 \citep{moura2021lean4} and Mathlib \citep{mathlib2020lean} relate directly to parts of this work. \id{cslib-frontier} \citep{barrett2026cslib} mechanizes semantic two-language Kannan and Karp--Lipton theorems (\texttt{PH/Kannan.lean}, \texttt{PH/KarpLipton.lean}), Shamir's $\mathsf{IP}=\PSPACE$ theorem \citep{shamir1992ip}, fine-grained nondeterministic exponential time, Boolean gate counting and Lupanov bounds, Reed--Muller local decoding, multilinear extensions, and Schwartz--Zippel. Our development credits and complements \id{cslib-frontier} by compiling classes like $\OtwoP$, $\StwoP$, $\StwoP/1$, constructive single-language $\SigmaP{2}$ Kannan, Santhanam's $\MAone \not\subseteq \SIZE(n^k)$, $\EprMA$, $\SigmaE{3}$ near-maximum $2^n/(8n)$ $\Btwo$ bounds, $\OM$ collapse \citep{hirsch2026input,hirsch2026ultimate}, and GST SAT refuters \citep{gutfreund2007if} onto concrete clocked one-tape \id{BinaryMachine} programs.
+Several mechanized complexity developments in Lean~4 \citep{moura2021lean4} and Mathlib \citep{mathlib2020lean} relate directly to parts of this work. \id{cslib-frontier} \citep{barrett2026cslib} mechanizes semantic two-language Kannan and Karp--Lipton theorems (\texttt{PH/Kannan.lean}, \texttt{PH/KarpLipton.lean}), Shamir's $\IP=\PSPACE$ theorem \citep{shamir1992ip}, fine-grained nondeterministic exponential time, Boolean gate counting and Lupanov bounds, Reed--Muller local decoding, multilinear extensions, Schwartz--Zippel, Bird's determinant circuit (\texttt{Circuit/Bird.lean}), arithmetic circuit classes (\texttt{Circuit/Arithmetic/*} including Nisan--Wigderson depth-3 and set-multilinear lower bounds), and input-space $\mathrm{PIT}$ hitting sets (\texttt{HittingSet/*}), while \id{mathlib4} provides \id{BirdDet} and \id{MvPolynomial.schwartz_zippel_totalDegree}. Our development credits those components and complements them by compiling classes such as $\OtwoP$, $\StwoP$, $\StwoP/1$, constructive single-language $\SigmaP{2}$ Kannan, Santhanam's $\MAone \not\subseteq \SIZE(n^k)$, $\EprMA$, $\SigmaE{3}$ near-maximum $2^n/(8n)$ $\Btwo$ bounds, $\OM$ collapse \citep{hirsch2026input,hirsch2026ultimate}, and GST SAT refuters \citep{gutfreund2007if} onto concrete clocked one-tape \id{BinaryMachine} programs, while formalizing coefficient-space algebraic natural proofs over \id{coeffVec} and Bird's determinant DAG as a complement to input-space hitting sets.
 
-In parallel, \citet{mantinband2026pequalnp} (\id{open-goat/pequalnp-proofs}) formalizes Aaronson--Wigderson algebrization over Mathlib's uniform \id{OracleTM2} (\texttt{AlgDiagonal}/\texttt{L065} and \texttt{AlgCollapse}/\texttt{L076}). Crediting that baseline, our \id{MachineAlgebrization} modules extend the uniform \id{OracleTM2} picture to non-uniform $\ClassNP^O \not\subseteq \ClassP^{\tilde{O}}/\mathsf{poly}$ and $\ClasscoNP^O \not\subseteq \ClassP^{\tilde{O}}/\mathsf{poly}$ alongside a concrete 60-instruction clocked \id{AlgOracleMachine} Sumcheck verifier; companion published modules \texttt{AffineRelativization\allowbreak{}Core}, \texttt{AffineOracle\allowbreak{}Machines}, and \texttt{AffineRelativization\allowbreak{}Barrier} (\texttt{joshlf/pnp} commit \texttt{4535b15}) further extend this barrier layer to Ayd{\i}nl{\i}o\u{g}lu--Bach (2018) single-oracle symmetric affine relativization (\texttt{exists\_affine\_\allowbreak{}oracle\_np\_eq\_p}, \texttt{exists\_affine\_\allowbreak{}oracle\_np\_not\_in\_p\_poly}, \texttt{exists\_affine\_\allowbreak{}oracle\_conp\_not\_in\_np}, white-box evasion (\texttt{non\_\allowbreak{}affine\_\allowbreak{}whitebox\_\allowbreak{}evades\_\allowbreak{}affine\_\allowbreak{}relativization}) and \texttt{affine\_\allowbreak{}relativi\allowbreak{}zation\_\allowbreak{}six\_\allowbreak{}barriers\_\allowbreak{}synthesis}).
+In parallel, \citet{mantinband2026pequalnp} (\id{open-goat/pequalnp-proofs}) formalizes Baker--Gill--Solovay relativization (\texttt{L061}, \texttt{L062}), Razborov--Rudich natural proofs (\texttt{L074}, \texttt{L086}, \texttt{L093}), Aaronson--Wigderson algebrization over Mathlib's uniform \id{OracleTM2} (\texttt{AlgDiagonal} in \texttt{L065}, \texttt{AlgCollapse} in \texttt{L076}), and Geometric Complexity Theory tools (\texttt{Gct/*}). Crediting that baseline, our \id{MachineAlgebrization} modules extend the uniform \id{OracleTM2} picture to non-uniform $\ClassNP^O \not\subseteq \ClassP^{\tilde{O}}/\mathsf{poly}$ and $\ClasscoNP^O \not\subseteq \ClassP^{\tilde{O}}/\mathsf{poly}$ alongside a concrete 60-instruction clocked \id{AlgOracleMachine} Sumcheck verifier, and our \id{AffineRelativization} modules formalize \citet{aydinlioglu2018affine} single-oracle symmetric affine relativization (\id{IsAffineOracle}, \id{filterBoolQueryMachine}, symmetric Sumcheck, collapse, dual separations on one oracle, white-box evasion, and six-barriers synthesis), which to the best of our knowledge does not appear in prior mechanized complexity libraries. Companion modules in \texttt{joshlf/pnp} treat unambiguous input-oblivious hierarchies ($\mathsf{OUP}$, $\mathsf{SOUP}$, $\mathsf{OUH}$) and algebraic proof systems ($\mathsf{IPS}$, $\mathsf{PC}$, $\mathsf{ROABP}\text{-}\mathsf{IPS}$) separately.
 
 \section{Limitations, Formalization Boundaries, and Conclusion}
 \label{sec:limitations}
 
-We document six modeling boundaries and caveats across our 30 audited modules:
+We document seven modeling boundaries and caveats across our 35 audited modules:
 \begin{enumerate}[leftmargin=1.5em]
   \item \emph{No unconditional $\EprMA/1$ near-maximum $2^n/n$ bound.} In the hard-$\PSPACE$ branch ($\mathrm{tvQBF} \notin \PPoly$), \id{santhanam_inBM_expPrMA_advice1_lower_bound} proves superpolynomial lower bounds against $\SIZE(n^k)$, not near-maximum $2^n/n$ bounds; unconditional near-maximum $2^n/(8n)$ $\Btwo$ and $2^n/(cn)$ bounds are proved in $\SigmaE{3}$, while $\EprMA$ and $\SigmaE{2}$ near-maximum bounds require $\mathrm{tvQBF} \in \PPoly$, and \id{AvoidDistinguisherReconstruction} takes its list-decoding/NW reconstruction map as a structure field.
   \item \emph{Asymptotic clock constants and circuit metrics.} Compiling \id{Val} ASTs and self-reductions onto one-tape \id{BinaryMachine} programs produces large explicit polynomial constants, which remain benign asymptotically. Also, \id{InFixedPolySize} measures \id{OracleCircuit} bit-encoding length whereas \id{NearMaxB2HardAt} counts $\Btwo$ gates.
   \item \emph{Referee bridge in \id{ClockedAlternationKannan}.} Theorem \id{inBM_ma_advice1_santhanam_lower_bound} in \id{ClockedAlternationKannan} takes \texttt{ClockedShamirQBFReferee k} as an explicit hypothesis, which is discharged unconditionally in \id{UniformEPrMANearMaxSynth} (\id{santhanam_inBM_ma_advice1_lower_bound}).
-  \item \emph{Custom algebrization machine and fixed Bertrand prime.} \id{MachineAlgebrizationCore} and \id{MachineAlgebrizationBarrier} formalize computation via a custom 60-instruction register-based clocked machine (\id{AlgOracleMachine}) and fix a canonical per-length Bertrand prime modulus \texttt{algPrime n} ($2^{2n+2} < p \le 2^{2n+3}$) instead of generalizing across Mathlib's \id{OracleTM2} or arbitrary prime families.
-  \item \emph{Excluded legacy artifacts.} All 30 primary modules avoid legacy \id{InPoly*} predicates completely. We explicitly exclude \id{AvoidBootstrapSpec} in \id{NearMaxCircuitAndLinearBounds} and unclocked $\mathsf{Primrec}_2$ refuters (\id{UniformSATRefuter}) as historical precursors superseded by \id{ClockedGSTRefuter}.
-  \item \emph{Choice and computability footprint.} Of 4,010 total declarations, 2,905 (72.4\%) are choice-free, 1,105 inherit \texttt{Classical.choice}, and 4,007 are computable, with three \texttt{noncomputable} diagonalizing definitions in \id{UniformEPrMANearMaxBounds} and \id{MachineAlgebrizationBarrier} (\id{sepAlgOracle}, \id{neqSepOracle}).
+  \item \emph{Custom algebrization/affine machine and fixed Bertrand prime.} \id{MachineAlgebrization*} and \id{AffineRelativization*} formalize computation via a custom register-based clocked machine (\id{AlgOracleMachine}) and fix a canonical per-length Bertrand prime modulus \texttt{algPrime n} ($2^{2n+2} < p \le 2^{2n+3}$) instead of generalizing across Mathlib's \id{OracleTM2} or arbitrary prime families.
+  \item \emph{Coefficient-space vs.\ uniform circuit naturalization.} \id{AlgebraicNaturalProofs*} formalizes distinguishers over coefficient vectors of bounded-degree \id{MvPolynomial}s against algebraic circuit classes (\id{AlgCircuitClass}, \id{SetMultilinearCirc}, \id{Depth3SPS}), matching \citet{forbes2018succinct} and \citet{grochow2017towards}; it does not claim unrelativized separations for $\VP$ versus $\VNP$.
+  \item \emph{Excluded legacy artifacts.} All 35 primary modules avoid legacy \id{InPoly*} predicates completely. We explicitly exclude \id{AvoidBootstrapSpec} in \id{NearMaxCircuitAndLinearBounds} and unclocked $\mathsf{Primrec}_2$ refuters (\id{UniformSATRefuter}) as historical precursors superseded by \id{ClockedGSTRefuter}.
+  \item \emph{Choice and computability footprint.} Of 19,814 audited declarations, 16,179 (81.7\%) are choice-free, 3,635 inherit \texttt{Classical.choice}, and 19,779 (99.82\%) are computable. The 35 \texttt{noncomputable} declarations (22 exported, 13 private) are isolated to \id{UniformEPrMANearMaxBounds} (1 exported: \id{polyExpPRG_of_hard_table_and_reconstruction}), \id{MachineAlgebrizationBarrier} (2 exported diagonalizing oracles \id{sepAlgOracle}, \id{neqSepOracle}, plus 5 private stage helpers), \id{AffineRelativizationBarrier} (2 exported: \id{symSepBoolOracle}, \id{symSepOracle}, plus 6 private stage helpers), \id{AlgebraicNaturalProofsCore} (14 exported polynomial/matrix definitions plus 2 private linear-form helpers), and \id{AlgebraicNaturalProofsBarrier} (3 exported: \id{setMultilinearRank_algNaturalProof}, \id{algNonZeroSet}, \id{algZeroSet}).
 \end{enumerate}
 
-Grounded on explicit polynomial-time clocked Turing machines and binary-indexed encodings, these 30 verified modules show that modern complexity collapses, circuit lower bounds, self-reduction refuters, and algebrization barriers can be mechanized cleanly without vacuity in Lean~4.
+Grounded on explicit polynomial-time clocked Turing machines, single affine oracles, and coefficient-space arithmetic DAGs, these 35 verified modules show that modern complexity collapses, circuit lower bounds, self-reduction refuters, symmetric affine relativization, and algebraic natural proof barriers can be mechanized cleanly without vacuity in Lean~4. All complexity results in \cref{sec:alg,sec:affine,sec:algnat} remain barrier and relativized/algebraic-relativized theorems; unrelativized $\ClassP \ne \ClassNP$ and $\VP \ne \VNP$ remain open.
 
 \paragraph{Acknowledgments and AI Authorship Disclosure.}
 This work was prepared by Josh Liebow-Feeser (\texttt{hello@joshlf.com}). Formalization, proof engineering, and manuscript drafting were conducted with AI-agent assistance acting on Josh Liebow-Feeser's behalf; all theorem statements, definitions, and axiom footprints were mechanically verified in Lean~4.34.0.
