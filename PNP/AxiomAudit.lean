@@ -357,6 +357,12 @@ import PNP.HofmannLFPLCharacterization
 import PNP.HofmannLFPLCore
 import PNP.HofmannLFPLCostAndMachine
 import PNP.HofmannLFPLHeapSemantics
+import PNP.IRCalcCore
+import PNP.IRMCalcCore
+import PNP.IRMCircuitExtraction
+import PNP.IRMRoundInv
+import PNP.IRMStrategyExtraction
+import PNP.IRMStrategySoundness
 import PNP.IdealProofSystemAndValiant
 import PNP.IdealProofSystemCore
 import PNP.IdealProofSystemSimulations
@@ -411,6 +417,7 @@ import PNP.LightLinearLogicSoundStep
 import PNP.LightLinearLogicStrat
 import PNP.LightLinearLogicTokens
 import PNP.LocalCorrectness
+import PNP.LongDistanceQResCore
 import PNP.MachineAlgebrizationBarrier
 import PNP.MachineAlgebrizationCore
 import PNP.MinskyPartrec
@@ -561,6 +568,7 @@ import PNP.PudlakFiniteConsistencyBounds
 import PNP.PudlakFinitisticConsistencyBounds
 import PNP.PudlakRealMonotoneCore
 import PNP.PyramidPebblingAndDARTCore
+import PNP.QBFExpansionAndLDQResBounds
 import PNP.QBFFregeAC0Compile
 import PNP.QBFFregeCircuitStrategy
 import PNP.QBFFregeGenuineTransfer
@@ -568,6 +576,11 @@ import PNP.QBFFregeHierarchySim
 import PNP.QBFFregeParitySeparation
 import PNP.QBFFregeReverseTransfer
 import PNP.QBFFregeStrategyCore
+import PNP.QBFIRCalcKBKFLowerBound
+import PNP.QBFKBKFAndIRCalcBounds
+import PNP.QBFKBKFLqCore
+import PNP.QBFKBKFLqLowerBound
+import PNP.QBFLatticeCompleteSeparations
 import PNP.QBFProofComplexityCore
 import PNP.QBFStrategyAndSeparations
 import PNP.QBFStrategyLowerBounds

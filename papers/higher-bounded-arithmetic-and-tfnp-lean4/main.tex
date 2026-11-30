@@ -1,0 +1,408 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{placeins}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=green!45!black,urlcolor=blue!55!black]{hyperref}
+\usepackage[nameinlink,capitalise,noabbrev]{cleveref}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\definecolor{leanblue}{rgb}{0.10,0.28,0.62}
+\definecolor{leangreen}{rgb}{0.13,0.45,0.20}
+\definecolor{leangray}{rgb}{0.45,0.45,0.45}
+\definecolor{leanbg}{rgb}{0.975,0.978,0.985}
+
+\lstdefinelanguage{Lean4}{
+  morekeywords={import,namespace,open,section,end,def,abbrev,theorem,lemma,structure,inductive,where,let,in,if,then,else,match,with,fun,forall,exists,by,exact,have,obtain,refine,by_cases,rfl,true,false,Prop,Type,Nat,Bool,List,Option,Fin,IsEmpty,Nonempty},
+  sensitive=true,
+  morecomment=[l]{--},
+  morecomment=[s]{/-}{-/},
+  morestring=[b]",
+}
+
+\lstset{
+  language=Lean4,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{leanblue}\bfseries,
+  commentstyle=\color{leangray}\itshape,
+  stringstyle=\color{leangreen},
+  backgroundcolor=\color{leanbg},
+  frame=single,
+  rulecolor=\color{black!15},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  xleftmargin=0.6em,
+  xrightmargin=0.6em,
+  aboveskip=0.7em,
+  belowskip=0.7em,
+  literate=
+    {₀}{{$_0$}}1 {₁}{{$_1$}}1 {₂}{{$_2$}}1 {₃}{{$_3$}}1
+    {⁰}{{$^0$}}1 {¹}{{$^1$}}1 {²}{{$^2$}}1
+    {→}{{$\to$}}2 {↔}{{$\leftrightarrow$}}2 {∀}{{$\forall$}}1 {∃}{{$\exists$}}1
+    {≤}{{$\le$}}1 {≥}{{$\ge$}}1 {≠}{{$\ne$}}1 {∧}{{$\land$}}1 {∨}{{$\lor$}}1
+    {¬}{{$\neg$}}1 {∈}{{$\in$}}1 {∉}{{$\notin$}}1 {⟨}{{$\langle$}}1 {⟩}{{$\rangle$}}1
+    {·}{{$\cdot$}}1 {α}{{$\alpha$}}1 {β}{{$\beta$}}1 {φ}{{$\varphi$}}1 {ψ}{{$\psi$}}1
+    {ρ}{{$\rho$}}1 {σ}{{$\sigma$}}1 {π}{{$\pi$}}1 {δ}{{$\delta$}}1 {τ}{{$\tau$}}1
+    {Γ}{{$\Gamma$}}1 {Δ}{{$\Delta$}}1 {Φ}{{$\Phi$}}1 {ℱ}{{$\mathcal{F}$}}1 {ℬ}{{$\mathcal{B}$}}1
+    {Σ}{{$\Sigma$}}1 {Π}{{$\Pi$}}1 {⊕}{{$\oplus$}}1 {⇒}{{$\Rightarrow$}}2
+    {⌊}{{$\lfloor$}}1 {⌋}{{$\rfloor$}}1 {…}{{$\dots$}}1 {ᵇ}{{$^b$}}1
+}
+
+\newcommand{\ClassP}{\mathsf{P}}
+\newcommand{\NP}{\mathsf{NP}}
+\newcommand{\FP}{\mathsf{FP}}
+\newcommand{\AM}{\mathsf{AM}}
+\newcommand{\BPP}{\mathsf{BPP}}
+\newcommand{\ACz}{\mathsf{AC}^0}
+\newcommand{\PARITY}{\mathrm{PARITY}}
+\newcommand{\CLIQUE}{\mathrm{CLIQUE}}
+\newcommand{\PVone}{\mathsf{PV}_1}
+\newcommand{\PVonea}{\mathsf{PV}_1(\alpha)}
+\newcommand{\Vzero}{V^0}
+\newcommand{\Vzeroa}{V^0(\alpha)}
+\newcommand{\Sone}{S^1_2}
+\newcommand{\Stwo}{S^2_2}
+\newcommand{\Sthree}{S^3_2}
+\newcommand{\Tone}{T^1_2}
+\newcommand{\Ttwo}{T^2_2}
+\newcommand{\Sonea}{S^1_2(\alpha)}
+\newcommand{\Stwoa}{S^2_2(\alpha)}
+\newcommand{\Tonea}{T^1_2(\alpha)}
+\newcommand{\Ttwoa}{T^2_2(\alpha)}
+\newcommand{\APC}{\mathsf{APC}_1}
+\newcommand{\APCa}{\mathsf{APC}_1(\alpha)}
+\newcommand{\APCTwo}{\mathsf{APC}_2}
+\newcommand{\APCTwoa}{\mathsf{APC}_2(\alpha)}
+\newcommand{\APX}{\mathsf{APX}_1}
+\newcommand{\SigmaB}[1]{\Sigma^b_{#1}}
+\newcommand{\PiB}[1]{\Pi^b_{#1}}
+\newcommand{\EF}{\mathrm{EF}}
+\newcommand{\TFNP}{\mathsf{TFNP}}
+\newcommand{\PLS}{\mathsf{PLS}}
+\newcommand{\PPAD}{\mathsf{PPAD}}
+\newcommand{\CPLS}{\mathsf{CPLS}}
+\newcommand{\LogCPLS}{\mathrm{LogColorCPLS}}
+\newcommand{\PPLS}{\mathsf{PPLS}}
+\newcommand{\EOPL}{\mathsf{EOPL}}
+\newcommand{\PPP}{\mathsf{PPP}}
+\newcommand{\PWPP}{\mathsf{PWPP}}
+\newcommand{\sWPHP}{\mathrm{sWPHP}}
+\newcommand{\dWPHP}{\mathrm{dWPHP}}
+\newcommand{\rWPHP}{\mathrm{rWPHP}}
+\newcommand{\WPHP}{\mathrm{WPHP}}
+\newcommand{\Lossy}{\mathrm{LossyCode}}
+\newcommand{\Ramsey}{\mathrm{Ramsey}}
+\newcommand{\SharpNP}{\#\mathsf{NP}}
+\newcommand{\id}[1]{{\small\nolinkurl{#1}}}
+\makeatletter
+\g@addto@macro{\UrlBreaks}{\UrlOrds\do\_}
+\makeatother
+\emergencystretch=1.5em
+
+\title{\textbf{Mechanizing Higher Bounded Arithmetic, Approximate Counting, and Syntactic TFNP in Lean~4}}
+
+\author{
+  Josh Liebow-Feeser \\
+  \texttt{hello@joshlf.com}
+}
+
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+We present a machine-checked Lean~4 formalization uniting higher levels of Buss's bounded arithmetic hierarchy ($\Stwo$, $\Ttwo$, $\Sthree$), Je\v{r}\'abek's approximate counting theories ($\APC$ and $\APCTwo$), the upper lattice of syntactic $\TFNP$ search classes ($\PLS$, $\CPLS$, $\sWPHP$, $\dWPHP$, $\Lossy$, $\Ramsey$, $\PPLS$), and the M\"uller--Pich constructive lower-bound phase transition. Across 19 kernel-audited modules ($43{,}552$ lines of Lean~4 code, $8{,}226$ declarations, $89.4\%$ choice-free, $99.99\%$ computable, zero \texttt{sorry}, and zero custom axioms), our development establishes five interconnected theorem suites:
+(1)~Colored Polynomial Local Search ($\CPLS$) and the $\forall\SigmaB{1}$ witnessing characterization $\Ttwo \equiv_{\forall\SigmaB{1}} \PVone + \CPLS$, paired with Buss's $\Stwo$ vs.\ $\Ttwo$ witnessing boundary;
+(2)~relativized black-box query separations establishing $\FP^{\mathcal{O}} \subsetneq \PLS^{\mathcal{O}} \subsetneq \CPLS^{\mathcal{O}}$ and the five-level strict relativized hierarchy $\Vzeroa \subsetneq \PVonea \subsetneq \Sonea \subsetneq \Tonea \subsetneq \Ttwoa$;
+(3)~the weak-pigeonhole $\TFNP$ lattice culminating in $\PPLS$ and adaptive $\dWPHP$-tree witnessing proving $\Tone + \WPHP \equiv_{\forall\SigmaB{1}} \PPLS$;
+(4)~higher approximate counting in $\APCTwo$ via Carter--Wegman $\mathbb{F}_2$-linear hashing, yielding $\AM \subseteq \Pi_2^p$, $\BPP^{\NP} \subseteq \Sigma_3^p \cap \Pi_3^p$, Stockmeyer's $\#\NP$ approximation in $\FP^{\Sigma_2^p}$, and a birthday-paradox oracle separation $\Tonea \subseteq \APCa \subsetneq \APCTwoa$; and
+(5)~M\"uller--Pich succinct $\APC$ lower bounds for $\ACz$ parity and monotone clique circuits, explicit refuter extraction, unconditional non-existence of $\ACz$ and monotone pseudorandom functions, and the bounded-arithmetic / truth-table proof-complexity phase transitions.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+A central theme of bounded arithmetic~\cite{buss1986bounded,krajicek1995bounded,cook2010logical} is the correspondence between induction depth in arithmetic proofs and the complexity of witnessing total $\NP$ search problems ($\TFNP$)~\cite{papadimitriou1994complexity}. At the base level $\Tone$, witnessed by Polynomial Local Search ($\PLS$)~\cite{buss1994application}, a single polynomial-time potential function guides deterministic search to a local optimum. Moving to the second level $\Ttwo$, to Je\v{r}\'abek's approximate counting hierarchy $\APC \subsetneq \APCTwo$~\cite{jerabek2004dual,jerabek2007approximate,jerabek2009hashing}, and to constructive circuit lower bounds~\cite{muller2020feasibly} introduces substantially richer proof-theoretic machinery: iterated color-elimination games ($\CPLS$)~\cite{krajicek2007np}, weak-pigeonhole and $\Lossy$ reductions ($\sWPHP$, $\dWPHP$, $\Lossy$, $\Ramsey$, $\PPLS$)~\cite{skelley2011provably,korten2021hardest}, $\mathbb{F}_2$-linear universal hashing in $\APCTwo$, adversary-tree lower bounds separating relativized fragments, and truth-table proof complexity barriers ($\mathrm{tt}(f,s)$)~\cite{razborov1995unprovability,razborov1997natural,muller2020feasibly}.
+
+This paper reports a unified Lean~4~\cite{moura2021lean4} formalization of these higher bounded-arithmetic, approximate-counting, syntactic-$\TFNP$, and constructive lower-bound results, extending a companion mechanization of foundational fragments ($\PVone$, $\Sone$, $\Tone$, KPT, $\Vzero$, $\EF$, and random forcing)~\cite{buss1986bounded,buss1994application}. Every theorem is verified by Lean~4 (\texttt{v4.34.0}) against an explicit standard-library audit (\texttt{Lean.collectAxioms} and \texttt{Lean.isNoncomputable}) across $19$ modules comprising $43{,}552$ lines of code and $8{,}226$ declarations, with zero \texttt{sorry} placeholders, zero custom axioms, $7{,}350$ choice-free declarations ($89.4\%$), and $8{,}225/8{,}226$ computable declarations ($99.99\%$).
+
+\subsection{Contributions and Overview}
+\label{sec:contributions}
+
+\Cref{fig:arch} illustrates the five architectural layers of the formalization, and \Cref{tab:claims} indexes the principal theorem statements against their Lean~4 declarations.
+
+\begin{enumerate}[leftmargin=1.5em,itemsep=0.35em]
+  \item \textbf{Colored $\PLS$ and $\Ttwo$ Witnessing (\Cref{sec:cpls}).} We formalize Kraj\'i\v{c}ek--Skelley--Thapen $\CPLS$~\cite{krajicek2007np} (\id{CPLSInstance}, \id{PV1CPLSInstance}), prove $\PLS \le_m \CPLS$, $\mathrm{LogLevelCPLS} \in \FP$, $\LogCPLS \le_m \PLS$, and upper provability in $\Ttwo$, $\Sthree$, and $\Stwo$ (\id{s22_proves_logColorCpls}). Using a syntactic $\SigmaB{2}$ normal-form translator (\id{Sigma2bNormalForm}) and modular sequential $\CPLS$ combinators (\texttt{SeqCPLS*}), we establish $\Ttwo \equiv_{\forall\SigmaB{1}} \PVone + \CPLS$ (\id{t22_iff_pv1_plus_cpls_sigma1b}) together with Buss's~\cite{buss1990axiomatizations} $\Stwo$ vs.\ $\Ttwo$ witnessing boundary (\id{s22_vs_t22_buss_boundary}).
+  \item \textbf{Relativized $\Tonea \subsetneq \Ttwoa$ and Five-Level Hierarchy (\Cref{sec:rel-t22}).} We construct relativized witnessing $\Tonea \to \PLS^\alpha$ (\id{t12Alpha_sequent_witnessing_relPLS}), relativized calculi $\Stwoa$ and $\Ttwoa$ (\id{t22_proves_relativized_cpls}), and adaptive adversary arguments showing that black-box $\PLS$ cannot reduce $\CPLS$ and $\FP$ cannot reduce $\PLS$, yielding $\FP^{\mathcal{O}} \subsetneq \PLS^{\mathcal{O}} \subsetneq \CPLS^{\mathcal{O}}$, $\Tonea \subsetneq \Ttwoa$, and the five-level chain $\Vzeroa \subsetneq \PVonea \subsetneq \Sonea \subsetneq \Tonea \subsetneq \Ttwoa$ (\id{five_level_relativized_ba_strict_chain}).
+  \item \textbf{Weak-Pigeonhole $\TFNP$ Lattice and $\APC$ Witnessing (\Cref{sec:wphp-apc1}).} We formalize $\sWPHP$, $\dWPHP$ (proved choice-free with axioms \texttt{[propext]}), $\Lossy$, Erd\H{o}s--Szekeres $\Ramsey$, and $\PPLS$~\cite{skelley2011provably}, embedding $\PLS$, $\PWPP$, $\sWPHP$, $\Lossy$, $\rWPHP$, and $\EOPL$ into $\PPLS$. We then prove adaptive $\dWPHP$ query-tree $\forall\SigmaB{1}$-witnessing for $\APC$ (\id{apc1_sigma1b_witnessed_by_dwphp}), deterministic query lower bounds for $\dWPHP$, and $\Tone + \WPHP \equiv_{\forall\SigmaB{1}} \PPLS$ (\id{t12_plus_wphp_iff_ppls}).
+  \item \textbf{$\APCTwo$, Stockmeyer $\#\NP$, and $\APCa \subsetneq \APCTwoa$ (\Cref{sec:apc2}).} We formalize $\APCTwo = \Sone + \mathrm{OPEN}(\PVone(\SigmaB{1}))\text{-}\mathrm{PIND} + \dWPHP(\PVone(\SigmaB{1}))$~\cite{jerabek2007approximate,jerabek2009hashing}, Carter--Wegman $\mathbb{F}_2$-linear hash isolation~\cite{carter1979universal}, $\AM \subseteq \Pi_2^p$~\cite{babai1988arthur}, $\BPP^{\NP} \subseteq \Sigma_3^p \cap \Pi_3^p$~\cite{sipser1983complexity}, $\APCTwo \vdash \Ramsey$, Stockmeyer~\cite{stockmeyer1985approximation} $\#\NP$ approximation in $\FP^{\Sigma_2^p}$ (\id{stockmeyer_in_fp_sigma2}), and a birthday-paradox $\mathrm{RTree}$ separation establishing $\Tonea \subseteq \APCa \subsetneq \APCTwoa$ (\id{apc1Alpha_strictly_below_apc2Alpha}).
+  \item \textbf{Constructive Lower Bounds and $\APC$ Phase Transition (\Cref{sec:muller-pich}).} Following M\"uller and Pich~\cite{muller2020feasibly}, we formalize $\PVone$ depth-2 parity lower bounds, $\PVone + \mathrm{tt}$ lower bounds for $\ACz$ parity and monotone clique circuits, succinct $\APC$ lower bounds (proved choice-free with \texttt{[propext, Quot.sound]} for $\ACz$ parity), explicit refuter extraction, unconditional separations against $\ACz$ and monotone PRFs, and the bounded-arithmetic and $\mathrm{tt}$ proof-complexity phase transitions (\id{muller_pich_grand_synthesis}).
+\end{enumerate}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  >=Stealth,
+  node distance=6mm and 7mm,
+  box/.style={
+    draw=black!55,
+    rounded corners=3pt,
+    fill=#1,
+    align=center,
+    font=\small,
+    inner sep=5pt,
+    minimum height=12mm
+  },
+  arr/.style={->,thick,draw=black!65},
+  darr/.style={->,thick,dashed,draw=black!55}
+]
+  \node[box=blue!7,text width=4.3cm] (cpls) {\textbf{1. $\CPLS$ \& $\Ttwo$ Witnessing}\\{\scriptsize \texttt{ColoredPLSAndT22Core}, \texttt{Sigma2bNormalForm}, \texttt{SeqCPLS*}, \texttt{T22WitnessingCPLS}}};
+  \node[box=teal!8,right=8mm of cpls,text width=4.3cm] (relt) {\textbf{2. Relativized $\Tonea \subsetneq \Ttwoa$}\\{\scriptsize \texttt{RelativizedT12PLSWitnessing}, \texttt{RelativizedS22AndT22Calculi}, \texttt{RelativizedT12VsT22Separation}}};
+  \node[box=green!7,right=8mm of relt,text width=4.3cm] (wphp) {\textbf{3. $\WPHP$ Lattice \& $\APC$}\\{\scriptsize \texttt{WeakPigeonholeTFNPSubclasses}, \texttt{APC1WitnessingCore}, \texttt{APC1WitnessingAndPPLS}}};
+
+  \node[box=orange!8,below=17mm of cpls,xshift=1.9cm,text width=6.1cm] (apc2) {\textbf{4. $\APCTwo$, Stockmeyer $\#\NP$, \& $\APCa \subsetneq \APCTwoa$}\\{\scriptsize \texttt{APC2HigherApproxCounting}, \texttt{RelativizedAPC2Core}, \texttt{RelativizedAPC1VsAPC2*}, \texttt{StockmeyerApproxSharpNPAndAtlas}}};
+  \node[box=purple!7,below=17mm of wphp,xshift=-1.6cm,text width=5.4cm] (mp) {\textbf{5. M\"uller--Pich Phase Transition}\\{\scriptsize \texttt{MullerPichProvableLBCore}, \texttt{MullerPichBoundedArithPhaseTransition}}};
+
+  \draw[arr] (cpls.east) -- node[above,font=\scriptsize]{$\Ttwo \vdash \CPLS$} (relt.west);
+  \draw[arr] ([xshift=6mm]cpls.south) -- node[midway,left,font=\scriptsize]{$\SigmaB{2}$ NF} ([xshift=-1.3cm]apc2.north);
+  \draw[darr] ([xshift=-4mm]relt.south) -- ++(0,-5.5mm) coordinate (rjoint) -| ([xshift=1.4cm]apc2.north);
+  \node[above,font=\scriptsize] at ([xshift=-0.95cm]rjoint) {$\mathrm{RTree}$ / oracle sep.};
+  \draw[arr] ([xshift=-15mm]wphp.south) -- ++(0,-10.5mm) coordinate (wjoint) -| ([xshift=2.3cm]apc2.north);
+  \node[below,font=\scriptsize] at ([xshift=-2.3cm]wjoint) {$\APC \subseteq \APCTwo$, $\PPLS$};
+  \draw[arr] ([xshift=-1.6cm]wphp.south) -- node[midway,right,font=\scriptsize]{$\dWPHP$ / $\APC$} (mp.north);
+\end{tikzpicture}
+\caption{Architecture of the five Lean~4 module clusters ($19$ modules, $43{,}552$ LoC). Solid edges indicate syntactic embeddings and witnessing reductions; dashed edges indicate shared oracle-tree separation infrastructure.}
+\label{fig:arch}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{@{}p{2.65cm}>{\raggedright\arraybackslash}p{4.15cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Domain} & \textbf{Lean~4 Declaration} & \textbf{Formalized Statement (Module)} \\
+\midrule
+$\CPLS$ Reductions & \id{pls_reduces_to_cpls}, \id{logColorCpls_reduces_to_pls} & $\PLS \le_m \CPLS$, $\mathrm{LogLevelCPLS} \in \FP$, $\LogCPLS \le_m \PLS$ (\id{ColoredPLSAndT22Core}) \\
+$\Ttwo$ Characterization & \id{t22_iff_pv1_plus_cpls_sigma1b} & $\Ttwo \vdash \forall\SigmaB{1} \iff \PVone + \CPLS \vdash \forall\SigmaB{1}$ (\id{T22WitnessingCPLS}) \\
+Buss Boundary & \id{s22_vs_t22_buss_boundary} & $\Stwo$ witnesses $\SigmaB{2}$ with $\FP^{\NP}$ via witness sequences vs.\ $\Ttwo$ $\CPLS$ (\id{T22WitnessingCPLS}) \\
+5-Level Chain & \id{five_level_relativized_ba_strict_chain} & $\Vzeroa \subsetneq \PVonea \subsetneq \Sonea \subsetneq \Tonea \subsetneq \Ttwoa$ (\id{RelativizedT12VsT22Separation}) \\
+$\TFNP$ Lattice & \id{weak_pigeonhole_tfnp_lattice_synthesis} & $\PLS, \PWPP, \sWPHP, \Lossy, \rWPHP, \EOPL \le_m \PPLS$ (\id{WeakPigeonholeTFNPSubclasses}) \\
+$\APC$ Witnessing & \id{t12_plus_wphp_iff_ppls} & $\Tone + \WPHP \equiv_{\forall\SigmaB{1}} \PPLS$ (\id{APC1WitnessingAndPPLS}) \\
+Higher Counting & \id{am_subset_pi2p_via_apc2}, \id{apc2_proves_ramsey} & $\AM \subseteq \Pi_2^p$, $\BPP^{\NP} \subseteq \Sigma_3^p \cap \Pi_3^p$, $\APCTwo \vdash \Ramsey$ (\id{APC2HigherApproxCounting}) \\
+$\APCTwo$ Separation & \id{apc1Alpha_strictly_below_apc2Alpha} & $\Tonea \subseteq \APCa \subsetneq \APCTwoa$ via birthday $\mathrm{RTree}$ (\id{RelativizedAPC1VsAPC2Separation}) \\
+Stockmeyer $\#\NP$ & \id{stockmeyer_in_fp_sigma2} & Hash-isolated $\#\NP$ $(1 \pm \varepsilon)$ approximation in $\FP^{\Sigma_2^p}$ (\id{StockmeyerApproxSharpNPAndAtlas}) \\
+Phase Transition & \id{muller_pich_grand_synthesis} & Succinct $\APC$ LBs, refuters, no $\ACz$/monotone PRFs (\id{MullerPichBoundedArithPhaseTransition}) \\
+\bottomrule
+\end{tabularx}
+\caption{Principal Lean~4 theorems and their exact module locations in \texttt{PNP}.}
+\label{tab:claims}
+\end{table}
+
+\section{Colored PLS and \texorpdfstring{$T^2_2$}{T2\_2} Witnessing}
+\label{sec:cpls}
+
+Kraj\'i\v{c}ek, Skelley, and Thapen~\cite{krajicek2007np} characterized the $\forall\SigmaB{1}$ consequences of $\Ttwo$ by a game-theoretic search principle, Colored Polynomial Local Search ($\CPLS$), generalizing Johnson--Papadimitriou--Yannakakis $\PLS$. In \id{ColoredPLSAndT22Core}, we formalize both semantic instances (\id{CPLSInstance}) and explicit Cobham $\PVone$ syntactic instances (\id{PV1CPLSInstance}).
+
+\begin{definition}[Colored PLS Instance]
+A \id{PV1CPLSInstance} at context arity $k$ specifies polynomial-time functions for domain bound $L$ (levels $0 \le \ell \le L$), color bound $C$, coloring $c(i,x)$, transition $f(i,x)$, neighborhood check $N(i,x)$, and failure witness extraction, satisfying boundedness, level-0 termination, and the monotonic progress invariant that at level $i > 0$, either $N(i,x)$ holds (yielding a color $c(i,x)$) or $f(i,x)$ preserves all colors already cleared below $i$. Totality (\id{cpls_total}) follows in Lean by well-founded descent on level indices.
+\end{definition}
+
+Three complexity reductions locate $\CPLS$ relative to $\PLS$ and $\FP$ (\id{ColoredPLSAndT22Core}):
+\begin{enumerate}[leftmargin=1.5em,itemsep=0.25em]
+  \item \id{pls_reduces_to_cpls}: any $\PVone$ $\PLS$ instance reduces many-one to a $\CPLS$ instance by encoding $\PLS$ costs into colors and forcing an immediate level-0 contradiction.
+  \item \id{logLevelCpls_in_fp}: when the number of levels $L$ is logarithmic ($O(\log |x|)$), greedy top-down simulation computes a $\CPLS$ solution in polynomial time ($\FP$).
+  \item \id{logColorCpls_reduces_to_pls}: when the color palette size is logarithmic ($O(\log |x|)$), the subset of cleared colors fits in a polynomial-size bitmask whose binary value acts as a monotonic $\PLS$ potential, giving $\LogCPLS \le_m \PLS$.
+\end{enumerate}
+
+Direct upper-bound proofs establish $\Ttwo \vdash \CPLS$ (\id{t22_proves_cpls}), $\Sthree \vdash \CPLS$ (\id{s32_proves_cpls}), and $\Stwo \vdash \LogCPLS$ (\id{s22_proves_logColorCpls}) by $\SigmaB{2}$-$\mathrm{IND}$, $\SigmaB{3}$-$\mathrm{PIND}$, and $\SigmaB{2}$-$\mathrm{PIND}$ over cleared-color predicates.
+
+\paragraph{Syntactic $\SigmaB{2}$ Normal Form and Sequential Witnessing.}
+Extracting a single $\PVone$ $\CPLS$ instance from an arbitrary $\Ttwo$ sequent proof $\Gamma \vdash \Delta$ of $\SigmaB{2}$ formulas requires eliminating nested bounded quantifiers in a way that preserves polynomial bit-length bounds and substitution commutes. \id{Sigma2bNormalForm} defines two mutually dual translators over \id{BussForm}: \id{s1CanonFn} (computable $\SigmaB{1}$ existential canonization) and \id{pi1CexFn} (computable $\PiB{1}$ universal counterexample search). \id{s1CanonBool_implies_no_s2Cex} and \id{s1Canonize_of_no_s2Cex} prove equivalence between truth of a $\SigmaB{2}$ sequent formula and absence of bounded counterexamples up to canonized length bounds (\id{s1CanonBool_bitLen_le}).
+
+Over normalized sequents, \id{SeqCPLSCombinators}, \id{SeqCPLSPi1AndInd}, and \id{SeqCPLSQuantifiers} assemble a complete structural and logical combinator library matching every rule of the $\Ttwo$ sequent calculus: weakening (\id{scplsWeaken}), branching (\id{scplsBranch}), cut elimination (\id{scplsCut}), propositional rules (\id{scplsConjR}, \id{scplsNegR}, \id{scplsImplR}), bounded and sharp universal/existential introductions (\id{scplsAllBL}, \id{scplsAllSharpL}, \id{scplsAllBR}, \id{scplsAllSharpR}, \id{scplsExBL}, \id{scplsExSharpR}), and $\SigmaB{2}$-induction. Combining these yields the exact characterization of $\Ttwo$~\cite{krajicek2007np}:
+
+\begin{theorem}[$\Ttwo$ Witnessing and Buss Boundary; \id{T22WitnessingCPLS}]
+\label{thm:t22-cpls}
+\leavevmode
+\begin{enumerate}[leftmargin=1.5em,itemsep=0.2em]
+  \item Every $\Ttwo$-provable $\SigmaB{1}$ sequent is witnessed by a $\PVone$ $\CPLS$ instance (\id{t22_sigma1b_witnessed_by_cpls}) and every $\SigmaB{0}$-specified search problem provable in $\Ttwo$ many-one reduces to $\CPLS$ (\id{t22_sigma0b_manyOneReduces_to_cpls}).
+  \item For every $\forall\SigmaB{1}$ sentence $\varphi$, $\Ttwo \vdash \varphi$ if and only if $\PVone + \CPLS \vdash \varphi$ (\id{t22_iff_pv1_plus_cpls_sigma1b}).
+  \item (\id{s22_vs_t22_buss_boundary}) $\Stwo$ witnesses its $\SigmaB{2}$ consequences via $\FP^{\NP}$-style queries using polynomial witness sequences, whereas $\Ttwo$ requires full $\CPLS$ search, mirroring Buss's~\cite{buss1990axiomatizations} witnessing conservation boundary.
+\end{enumerate}
+\end{theorem}
+
+\section{Relativized \texorpdfstring{$\Tonea \subsetneq \Ttwoa$}{T1\_2(alpha) < T2\_2(alpha)} and the Five-Level Hierarchy}
+\label{sec:rel-t22}
+
+While unconditional separations between bounded-arithmetic fragments imply major complexity collapses, relativized separations are provable by oracle adversary arguments~\cite{buss1994application,krajicek2007np}. We mechanize the full oracle-relativized separation pipeline across three modules ($8{,}648$ LoC).
+
+First, \id{RelativizedT12PLSWitnessing} lifts Cobham programs to oracle programs \id{RelPV1Func} and defines relativized $\PLS$ instances \id{RelPV1PLSInstance} with query polynomial \id{relPlsQueryPoly}. Using lexicographic sequential composition (\id{relPlsSeqCompose}) and $(T+1)$-stage descending induction (\id{relPlsIndCompose}), we formalize a complete 25-rule witnessing theorem \id{t12Alpha_sequent_witnessing_relPLS} compiling any $\Tonea$ proof of $\SigmaB{1}(\alpha)$ sequents into a single $\PLS^\alpha$ instance. Second, \id{RelativizedS22AndT22Calculi} defines the oracle calculi \id{RelS22AlphaProof} ($\Stwoa$) and \id{RelT22AlphaProof} ($\Ttwoa$), proving $\Ttwoa \vdash \CPLS(\alpha)$ (\id{t22_proves_relativized_cpls}) and $\Stwoa \vdash \LogCPLS(\alpha)$ (\id{s22_proves_relativized_logCpls}).
+
+Third, \id{RelativizedT12VsT22Separation} constructs an interactive adversary state (\id{CplsAdvState}) answering oracle queries consistently while hiding a valid $\CPLS$ solution beyond any polynomial query budget of a $\PLS$ or $\FP$ solver:
+
+\begin{theorem}[Relativized $\TFNP$ and Bounded-Arithmetic Separations]
+\label{thm:rel-t22}
+The interactive adversary construction establishes:
+\begin{enumerate}[leftmargin=1.5em,itemsep=0.2em]
+  \item Black-box $\PLS$ cannot reduce $\CPLS$ (\id{pls_cannot_reduce_cpls_blackbox}), and black-box $\FP$ cannot reduce $\PLS$ (\id{fp_cannot_reduce_pls_blackbox}), yielding a relativized oracle $\mathcal{O}$ with $\FP^{\mathcal{O}} \subsetneq \PLS^{\mathcal{O}} \subsetneq \CPLS^{\mathcal{O}}$ (\id{relativized_tfnp_fp_pls_cpls_strict_chain}).
+  \item Consequently, $\Tonea \nvdash \CPLS(\alpha)$ (\id{t12_cannot_prove_relativized_cpls}), so $\Tonea \subsetneq \Ttwoa$ (\id{t12Alpha_strictly_below_t22Alpha}), and any equality $\Tone = \Ttwo$ on $\forall\SigmaB{1}$ sentences would collapse $\CPLS$ to $\PLS$ (\id{t12_eq_t22_sigma1b_implies_cpls_in_pls}).
+  \item Combining with the companion lower-level relativized separations yields the five-level strict hierarchy (\id{five_level_relativized_ba_strict_chain}):
+  \[
+    \Vzeroa \subsetneq \PVonea \subsetneq \Sonea \subsetneq \Tonea \subsetneq \Ttwoa.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\noindent Notice the exact boundary in \id{RelativizedT12VsT22Separation}: $\Stwoa$ derives $\LogCPLS(\alpha) \le_m \PLS(\alpha)$ and $\Ttwoa$ derives $\CPLS(\alpha)$, while the intermediate inclusions $\Tonea \subseteq \Stwoa$ and $\Stwoa \subseteq \Ttwoa$ are not individually proved strict there; strictness is established directly between $\Tonea$ and $\Ttwoa$.
+
+\section{Weak-Pigeonhole \texorpdfstring{$\TFNP$}{TFNP} Lattice and \texorpdfstring{$\APC$}{APC1} Witnessing}
+\label{sec:wphp-apc1}
+
+In \id{WeakPigeonholeTFNPSubclasses}, we formalize the weak-pigeonhole branch of syntactic $\TFNP$ over $\PVone$ circuits~\cite{papadimitriou1994complexity,krajicek1995bounded,jerabek2004dual,korten2021hardest}:
+\begin{itemize}[leftmargin=1.5em,itemsep=0.25em]
+  \item \textbf{Surjective and Dual Weak Pigeonhole (\id{PV1SWPHPInstance}, \id{PV1DWPHPInstance}):} For $f : [0, b) \to [0, a)$ with $b \ge 2a$ (or dual $g : [0, a) \to [0, b)$), find either a collision in $f$ or a missed point in $[0,b) \setminus \mathrm{range}(g)$. We prove \id{dwphpInstance_provable_in_apc1} using only \texttt{[propext]}, making the syntactic $\APC$ embedding strictly choice-free.
+  \item \textbf{Lossy Compression and Ramsey (\id{PV1LossyCodeInstance}, \id{PV1RamseyInstance}):} \id{LossyCode} asks for a non-decompressible input under a compression/decompression pair shrinking bit-length by at least $1$; we prove $\sWPHP \le_m \Lossy$ (\id{swphp_reduces_to_lossyCode}). \id{Ramsey} asks for a monochromatic $k$-subset of a 2-colored complete graph on $2^{2k}$ vertices, proved total via a constructive Erd\H{o}s--Szekeres bound (\id{ramsey_erdos_szekeres_total}).
+  \item \textbf{Pigeonhole Local Search (\id{PV1PPLSInstance}):} Combining local search with pigeonhole misses, $\PPLS$~\cite{skelley2011provably} receives explicit $\PVone$ many-one reductions from all six classes $\PLS$, $\PWPP$, $\sWPHP$, $\Lossy$, $\rWPHP$, and $\EOPL$ (\id{weak_pigeonhole_tfnp_lattice_synthesis}).
+\end{itemize}
+
+\paragraph{Adaptive $\dWPHP$-Tree Witnessing for $\APC$ and $\PPLS$ Equivalence.}
+Je\v{r}\'abek~\cite{jerabek2004dual,jerabek2007approximate} defined $\APC = \PVone + \dWPHP(\PVone)$ as the base theory for probabilistic reasoning and approximate counting. \id{APC1WitnessingCore} defines adaptive polynomial-time $\dWPHP$ query trees (\id{DWPHPQueryTree}), proves half-dense avoidance (\id{dwphp_avoided_dense_half}) and exponential error amplification (\id{dwphp_amplified_bad_tuples_bound}) choice-freely, and establishes the syntactic witnessing theorem \id{apc1_sigma1b_witnessed_by_dwphp}: every $\APC$-provable $\SigmaB{1}$ sequent is witnessed by an adaptive $\dWPHP$ query tree. Conversely, \id{APC1WitnessingAndPPLS} establishes deterministic query lower bounds (\id{DetQueryTree}, \id{dwphp_deterministic_query_lower_bound}) and proves Skelley--Thapen's~\cite{skelley2011provably} characterization:
+
+\begin{theorem}[\id{t12_plus_wphp_iff_ppls}; \id{APC1WitnessingAndPPLS}]
+A $\forall\SigmaB{1}$ sentence is provable in $\Tone + \WPHP$ if and only if its search problem reduces to $\PPLS$. Also, $\APC$ coincides with bounded-depth randomized approximate counting $\APX$ (\id{rel_apc1_strict_above_apx1} separates the relativized theories).
+\end{theorem}
+
+\section{Higher Approximate Counting in \texorpdfstring{$\APCTwo$}{APC2}, Stockmeyer \texorpdfstring{$\#\NP$}{\#NP}, and \texorpdfstring{$\APCa \subsetneq \APCTwoa$}{APC1(alpha) < APC2(alpha)}}
+\label{sec:apc2}
+
+Beyond $\APC$, Je\v{r}\'abek~\cite{jerabek2007approximate,jerabek2009hashing} introduced $\APCTwo = \Sone + \mathrm{OPEN}(\PVone(\SigmaB{1}))\text{-}\mathrm{PIND} + \dWPHP(\PVone(\SigmaB{1}))$ (equivalently $\PVone(\NP)$ extended with $\dWPHP$ for $\FP^{\NP}$ circuits) to internalize approximate counting of $\NP$ sets and Sipser--Lautemann / Babai--Moran collapses~\cite{sipser1983complexity,babai1988arthur}. Across five modules ($8{,}379$ LoC), we formalize both the unrelativized and oracle-relativized theories.
+
+\paragraph{Hashing, $\AM$, $\BPP^{\NP}$, and $\Ramsey$ in $\APCTwo$.}
+\id{APC2HigherApproxCounting} constructs the $\FP^{\NP}$ function algebra \id{OraclePV1Func} at level $1$, the sequent calculus \id{APC2Proof}, and the embedding \id{apc1_to_apc2}. To bridge counting and $\SigmaB{2}$ bounds, it proves Carter--Wegman~\cite{carter1979universal} pairwise-independent $\mathbb{F}_2$-linear hash isolation (\id{gf2LinHash_injective_of_card_sq_lt}): whenever $|S|^2 < 2^m$, an explicit linear hash $h : \mathbb{F}_2^n \to \mathbb{F}_2^m$ is injective on $S$. Building on finite-set acceptance cones (\id{amAcceptCoins}, the sole \texttt{noncomputable} definition in the 19-module corpus), we prove:
+
+\begin{theorem}[Higher Approximate Counting; \id{APC2HigherApproxCounting}]
+\leavevmode
+\begin{enumerate}[leftmargin=1.5em,itemsep=0.2em]
+  \item Arthur--Merlin protocols lie in $\Pi_2^p$ (\id{am_subset_pi2p_via_apc2}) via $\dWPHP(\FP^{\NP})$ coin refutation (\id{apc2_am_refutation_via_dwphp2}).
+  \item $\BPP^{\NP} \subseteq \Sigma_3^p \cap \Pi_3^p$ (\id{bppNP_subset_sigma3_pi3_via_apc2}) over finite random-shift cones.
+  \item $\APCTwo$ proves the Erd\H{o}s--Szekeres Ramsey principle (\id{apc2_proves_ramsey}).
+\end{enumerate}
+\end{theorem}
+
+\paragraph{Stockmeyer $\#\NP$ Approximation and Unified Counting Atlas.}
+Carter--Wegman hashing in \id{StockmeyerApproxSharpNPAndAtlas} isolates arbitrary $\NP$ witness sets within $(1 \pm \varepsilon)$ relative error (\id{stockmeyer_approx_sharp_np}) and amplifies success probability exponentially (\id{stockmeyer_amplified_sharp_np}). Using a level-2 $\FP^{\Sigma_2^p}$ oracle machine (\texttt{OraclePV1Func\_i 2}), \id{stockmeyer_in_fp_sigma2} places Stockmeyer's~\cite{stockmeyer1985approximation} $\#\NP$ approximation inside $\FP^{\Sigma_2^p}$. The synthesis theorem \id{jerabek_apc1_apc2_tfnp_counting_atlas} unifies $\APC \subseteq \APCTwo$, Stockmeyer approximation, and the relativized hierarchy.
+
+\paragraph{Birthday-Paradox Separation $\APCa \subsetneq \APCTwoa$.}
+First, \id{RelativizedAPC2Core} defines the relativized oracle algebra \id{OracleRelPV1Func} ($\PVone(\SigmaB{1}(\alpha))$), the calculus $\APCTwoa$, and standard-model soundness \id{relAPC2_sound}. Next, \id{RelativizedAPC1VsAPC2} shows that $\APCTwoa$ proves $\dWPHP(\PVone(\SigmaB{1}(\alpha)))$ (\id{relAPC2_proves_wphp}), embeds $\APCa \subseteq \APCTwoa$ (\id{relAPC1_to_relAPC2}), and compiles any $\APCa$ proof into a randomized $\mathrm{RTree}$ whose winning probability is bounded by \id{compileAPC1_wins}. Finally, \id{RelativizedAPC1VsAPC2Separation} applies a birthday-paradox collision bound on $\mathrm{RTree}$ (\id{rtree_peel_asks}, \id{birthday_tree_bound}) to prove that $\APCa$ cannot witness $\SigmaB{1}(\alpha)$ $\dWPHP$ (\id{relAPC1_unprovable_wphp}), giving:
+
+\begin{theorem}[\id{apc1Alpha_strictly_below_apc2Alpha}; \id{RelativizedAPC1VsAPC2Separation}]
+Relative to oracle $\alpha$, $\Tonea \subseteq \APCa \subsetneq \APCTwoa$.
+\end{theorem}
+
+\section{Constructive Circuit Lower Bounds and the \texorpdfstring{$\APC$}{APC1} Phase Transition}
+\label{sec:muller-pich}
+
+M\"uller and Pich~\cite{muller2020feasibly} established a sharp proof-theoretic threshold for circuit lower bounds: weak theories ($\PVone$ and $\PVone + \mathrm{tt}(f,s)$) prove strong explicit lower bounds for $\ACz$ parity and monotone $\CLIQUE$ only at polynomial truth-table scale or in weak fragments, whereas in $\APC$ the provability of succinct $\ACz$/monotone circuit lower bounds becomes equivalent to explicit refuter extraction and rules out pseudorandom functions (PRFs) in those classes, while colliding with Razborov's~\cite{razborov1995unprovability} and Razborov--Rudich's~\cite{razborov1997natural} natural-proof barrier at stronger circuit models. Across $2{,}871$ LoC (\id{MullerPichProvableLBCore} and \id{MullerPichBoundedArithPhaseTransition}), we mechanize this full phase transition.
+
+\begin{theorem}[Constructive Lower Bounds and Phase Transitions; \texttt{MullerPich*}]
+\label{thm:muller-pich}
+\leavevmode
+\begin{enumerate}[leftmargin=1.5em,itemsep=0.2em]
+  \item \textbf{Feasibly Constructive Lower Bounds (\id{MullerPichProvableLBCore}):} $\PVone$ proves the depth-2 parity lower bound (\id{pv1_proves_depth2_parity_lb}); $\PVone$ augmented with truth-table tautologies $\mathrm{tt}$ proves the $\ACz$ parity (\id{pv1_tt_proves_ac0_parity_lb}) and monotone clique (\id{pv1_tt_proves_monotone_clique_lb}) lower bounds; and succinct $\APC$ proves both the $\ACz$ parity lower bound (\id{apc1_succinct_proves_ac0_parity_lb}, verified choice-free under \texttt{[propext, Quot.sound]}) and the monotone clique lower bound (\id{apc1_succinct_proves_monotone_lb}).
+  \item \textbf{Refuter Extraction and Unconditional PRF Separation:} Using the phase-transition theorems in \id{MullerPichBoundedArithPhaseTransition}, $\APC$ witnessing extracts polynomial-time randomized refuters breaking any candidate $\ACz$ circuit for parity (\id{apc1_extracts_ac0_parity_refuter}) or monotone circuit for clique (\id{apc1_extracts_monotone_clique_refuter}), yielding unconditional non-existence of $\ACz$ PRFs (\id{no_ac0_prf_unconditional}, choice-free \texttt{[propext, Quot.sound]}) and monotone PRFs (\id{no_monotone_prf_unconditional}).
+  \item \textbf{Bounded-Arithmetic and Proof-Complexity Phase Transitions:} \id{muller_pich_bounded_arithmetic_phase_transition}, \id{muller_pich_tt_proof_complexity_phase_transition}, and \id{muller_pich_grand_synthesis} unify the positive $\ACz$/monotone constructive regime with the $\APC$ unprovability threshold for stronger circuit classes possessing PRFs.
+\end{enumerate}
+\end{theorem}
+
+\section{Audit Metrics, Related Work, and Scope Boundaries}
+\label{sec:audit-related}
+
+\paragraph{Kernel Audit Metrics.}
+Every module in our $19$-file suite was checked against Lean~4.34 with a batched script running \id{Lean.collectAxioms} and \id{Lean.isNoncomputable} over all declarations (\Cref{tab:modules}). Across $43{,}552$ lines of code and $8{,}226$ declarations ($5{,}656$ exported), there are zero \texttt{sorry} placeholders and zero custom axioms; $2{,}042$ declarations ($24.8\%$) depend on no axioms (\texttt{\#[]}), $7{,}350$ ($89.4\%$) are choice-free (at most \texttt{[propext, Quot.sound]}), and $8{,}225/8{,}226$ ($99.99\%$) are computable, with \id{amAcceptCoins} in \id{APC2HigherApproxCounting} as the sole \texttt{noncomputable} definition. Key structural results including \id{dwphpInstance_provable_in_apc1} (\texttt{[propext]}), \id{apc1_succinct_proves_ac0_parity_lb} (\texttt{[propext, Quot.sound]}), and \id{no_ac0_prf_unconditional} (\texttt{[propext, Quot.sound]}) are strictly choice-free.
+
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{@{}Xrrrrrrr@{}}
+\toprule
+\textbf{Module (\texttt{PNP.*})} & \textbf{LoC} & \textbf{Decls} & \textbf{Exp.} & \textbf{\texttt{\#[]}} & \textbf{CF} & \textbf{Comp.} & \textbf{NC} \\
+\midrule
+\id{ColoredPLSAndT22Core} & 3,094 & 427 & 394 & 141 & 407 & 427 & 0 \\
+\id{Sigma2bNormalForm} & 3,110 & 714 & 528 & 194 & 672 & 714 & 0 \\
+\id{SeqCPLSCombinators} & 2,597 & 293 & 257 & 38 & 256 & 293 & 0 \\
+\id{SeqCPLSPi1AndInd} & 3,174 & 290 & 278 & 9 & 202 & 290 & 0 \\
+\id{SeqCPLSQuantifiers} & 2,784 & 181 & 181 & 1 & 134 & 181 & 0 \\
+\id{T22WitnessingCPLS} & 2,791 & 190 & 154 & 14 & 151 & 190 & 0 \\
+\id{RelativizedT12PLSWitnessing} & 2,986 & 336 & 136 & 55 & 317 & 336 & 0 \\
+\id{RelativizedS22AndT22Calculi} & 2,903 & 1,190 & 619 & 183 & 1,117 & 1,190 & 0 \\
+\id{RelativizedT12VsT22Separation} & 2,759 & 436 & 183 & 123 & 416 & 436 & 0 \\
+\id{WeakPigeonholeTFNPSubclasses} & 1,834 & 324 & 250 & 105 & 276 & 324 & 0 \\
+\id{APC1WitnessingCore} & 2,062 & 615 & 521 & 203 & 586 & 615 & 0 \\
+\id{APC1WitnessingAndPPLS} & 2,208 & 609 & 411 & 80 & 547 & 609 & 0 \\
+\id{APC2HigherApproxCounting} & 2,011 & 551 & 486 & 253 & 485 & 550 & 1 \\
+\id{RelativizedAPC2Core} & 1,447 & 721 & 612 & 365 & 714 & 721 & 0 \\
+\id{RelativizedAPC1VsAPC2} & 3,217 & 880 & 369 & 217 & 758 & 880 & 0 \\
+\id{RelativizedAPC1VsAPC2Separation} & 712 & 93 & 49 & 13 & 31 & 93 & 0 \\
+\id{StockmeyerApproxSharpNPAndAtlas} & 992 & 105 & 52 & 7 & 73 & 105 & 0 \\
+\id{MullerPichProvableLBCore} & 2,280 & 242 & 158 & 40 & 190 & 242 & 0 \\
+\id{MullerPichBoundedArithPhaseTransition} & 591 & 29 & 18 & 1 & 18 & 29 & 0 \\
+\midrule
+\textbf{Total (19 Modules)} & \textbf{43,552} & \textbf{8,226} & \textbf{5,656} & \textbf{2,042} & \textbf{7,350} & \textbf{8,225} & \textbf{1} \\
+\bottomrule
+\end{tabularx}
+\caption{Per-module Lean~4.34 kernel audit across all 19 modules: lines of code (LoC), total declarations (Decls), exported (Exp.), zero-axiom (\texttt{\#[]}), choice-free (CF), computable (Comp.), and \texttt{noncomputable} (NC). Zero \texttt{sorry} and zero custom axioms.}
+\label{tab:modules}
+\end{table}
+
+\paragraph{Related Work.}
+In Lean~4, \texttt{Foundation}~\cite{balawender2025bounded} formalizes weak bounded arithmetic fragments ($I\Delta_0$, $I\Sigma_n$, $I\mathrm{Open}$) and G\"odel incompleteness, while \texttt{cslib-frontier}~\cite{barrett2026cslib} mechanizes standard-model $\TFNP$ subclasses ($\PLS$, $\PPAD$), Sipser--Lautemann, range avoidance, and $\ACz$ parity lower bounds. \texttt{open-goat/pequalnp-proofs}~\cite{mantinband2026pequalnp} formalizes Razborov--Rudich natural proofs on standard-model circuit classes. Our companion paper formalizes base bounded arithmetic ($\PVone$, $\Sone$, $\Tone$, KPT witnessing, $\Vzero$, $\EF$ reflection, Razborov unprovability, and random forcing); the present paper extends that syntactic proof-theoretic framework to $\Stwo$, $\Ttwo$, $\CPLS$, $\PPLS$, $\APCTwo$, Stockmeyer hashing, relativized $\APCa \subsetneq \APCTwoa$, and M\"uller--Pich constructive lower bounds~\cite{buss1990axiomatizations,buss2012propositional,beckmann2009polynomial,krajicek2007np,jerabek2004dual,jerabek2007approximate,jerabek2007variants,jerabek2009hashing,kolodziejczyk2022approximate,skelley2011provably,korten2021hardest,muller2020feasibly}. Built on Mathlib~\cite{mathlib2020lean}.
+
+\paragraph{Scope Boundaries and Precision Notes.}
+We highlight four exact scope boundaries documented in the Lean sources and audit:
+\begin{enumerate}[leftmargin=1.5em,itemsep=0.2em]
+  \item \emph{$\Stwoa$ vs.\ $\Ttwoa$ boundary:} In \id{RelativizedT12VsT22Separation}, $\Ttwoa \vdash \CPLS(\alpha)$ and $\Stwoa \vdash \LogCPLS(\alpha) \le_m \PLS(\alpha)$, while strictness is proved across $\Tonea \subsetneq \Ttwoa$; the individual boundaries $\Tonea \subseteq \Stwoa$ and $\Stwoa \subseteq \Ttwoa$ remain undecided by that separation.
+  \item \emph{$\APCTwo$ vs.\ $\Sthree$ inclusion:} In \id{StockmeyerApproxSharpNPAndAtlas} (\id{apc1_subseteq_apc2_and_s32_witnessing}), both $\Sone \subseteq \APC \subseteq \APCTwo$ and $\Sone \subseteq \Stwo \subseteq \Ttwo(\SigmaB{3}) \subseteq \Sthree \leftrightarrow \FP^{\Sigma_2^p}$ are mechanized without adding unproved $\Delta_2^b$ counting axioms to \texttt{Si2Proof 3}; the full inclusion $\APCTwo \subseteq \Ttwo$~\cite{kolodziejczyk2022approximate} is not asserted axiomatically.
+  \item \emph{Finite-cone $\AM$ / $\BPP^{\NP}$ and Stockmeyer:} Theorems \id{am_subset_pi2p_via_apc2} and \id{bppNP_subset_sigma3_pi3_via_apc2} are formalized over finite \id{Finset}/\id{Fintype} random-shift cones paired with syntactic $\dWPHP$ refutation (\id{apc2_am_refutation_via_dwphp2}), and \id{stockmeyer_in_fp_sigma2} uses \texttt{OraclePV1Func\_i 2} binary search over Carter--Wegman hashes; \id{amAcceptCoins} is the single \texttt{noncomputable} definition across all 19 modules.
+  \item \emph{Bibliographic note:} Although several Lean module header comments mention \emph{APAL} 2007/2009 for Je\v{r}\'abek's approximate counting by hashing, the published journal reference is \emph{Journal of Symbolic Logic} 74(3):829--860 (2009)~\cite{jerabek2009hashing}, alongside Je\v{r}\'abek (2007)~\cite{jerabek2007approximate,jerabek2007variants} and Ko\l{}odziejczyk--Thapen (2022)~\cite{kolodziejczyk2022approximate} on $\APCTwo$ vs.\ $\CPLS$.
+\end{enumerate}
+
+\paragraph{AI Authorship Disclosure.}
+Formalization, proof engineering, and manuscript drafting were conducted with AI-agent assistance acting on Josh Liebow-Feeser's behalf under human architectural direction and automated Lean~4 kernel verification.
+
+\FloatBarrier
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}

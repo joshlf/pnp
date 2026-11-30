@@ -356,6 +356,12 @@ PNP.HofmannLFPLCharacterization
 PNP.HofmannLFPLCore
 PNP.HofmannLFPLCostAndMachine
 PNP.HofmannLFPLHeapSemantics
+PNP.IRCalcCore
+PNP.IRMCalcCore
+PNP.IRMCircuitExtraction
+PNP.IRMRoundInv
+PNP.IRMStrategyExtraction
+PNP.IRMStrategySoundness
 PNP.IdealProofSystemAndValiant
 PNP.IdealProofSystemCore
 PNP.IdealProofSystemSimulations
@@ -410,6 +416,7 @@ PNP.LightLinearLogicSoundStep
 PNP.LightLinearLogicStrat
 PNP.LightLinearLogicTokens
 PNP.LocalCorrectness
+PNP.LongDistanceQResCore
 PNP.MachineAlgebrizationBarrier
 PNP.MachineAlgebrizationCore
 PNP.MinskyPartrec
@@ -560,6 +567,7 @@ PNP.PudlakFiniteConsistencyBounds
 PNP.PudlakFinitisticConsistencyBounds
 PNP.PudlakRealMonotoneCore
 PNP.PyramidPebblingAndDARTCore
+PNP.QBFExpansionAndLDQResBounds
 PNP.QBFFregeAC0Compile
 PNP.QBFFregeCircuitStrategy
 PNP.QBFFregeGenuineTransfer
@@ -567,6 +575,11 @@ PNP.QBFFregeHierarchySim
 PNP.QBFFregeParitySeparation
 PNP.QBFFregeReverseTransfer
 PNP.QBFFregeStrategyCore
+PNP.QBFIRCalcKBKFLowerBound
+PNP.QBFKBKFAndIRCalcBounds
+PNP.QBFKBKFLqCore
+PNP.QBFKBKFLqLowerBound
+PNP.QBFLatticeCompleteSeparations
 PNP.QBFProofComplexityCore
 PNP.QBFStrategyAndSeparations
 PNP.QBFStrategyLowerBounds
