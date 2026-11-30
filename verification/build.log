@@ -1,6 +1,5 @@
-✔ [3652/3656] Built PNP.LightLinearLogicFPEquiv (7.9s)
-✔ [3653/3656] Built PNP.PhysicalTMArithmetizedTFNP (30s)
-✔ [3654/3656] Built PNP (3.8s)
-ℹ [3655/3656] Built PNP.AxiomAudit (160s)
-info: PNP/AxiomAudit.lean:692:0: AXIOM_AUDIT_OK declarations=271216 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (3656 jobs).
+✔ [3674/3677] Built PNP.UniformOUHKarpLipton (6.7s)
+✔ [3675/3677] Built PNP (3.7s)
+ℹ [3676/3677] Built PNP.AxiomAudit (151s)
+info: PNP/AxiomAudit.lean:713:0: AXIOM_AUDIT_OK declarations=279621 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (3677 jobs).
