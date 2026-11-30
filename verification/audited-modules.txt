@@ -578,6 +578,7 @@ PNP.PromotionSelectorCandidate
 PNP.ProofAutomatabilityCore
 PNP.ProofComplexityGenerators
 PNP.ProofComplexityGeneratorsCore
+PNP.PropositionalRamseyCore
 PNP.PudlakCuttingPlanesLowerBound
 PNP.PudlakFiniteConsistencyBounds
 PNP.PudlakFinitisticConsistencyBounds
@@ -607,6 +608,10 @@ PNP.RRefExponentialLowerBound
 PNP.RRefReflectionCore
 PNP.RRefWidth2Proof
 PNP.RRefWidthLowerBound
+PNP.RamseyBoundedArithAndTFNP
+PNP.RamseyFregeUpperBounds
+PNP.RamseyProofComplexityAtlas
+PNP.RamseyResolutionAndFregeBounds
 PNP.RangeAvoidanceAndNktAsymmetry
 PNP.RawProgramDiagonal
 PNP.RawProgramSwitchSyntax

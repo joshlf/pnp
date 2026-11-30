@@ -31,15 +31,9 @@ set_option linter.unusedSectionVars false
 
 namespace PNP.APC1WitnessingAndPPLS
 
-open PNP.PV1BoundedArithmetic
-open PNP.KPTStudentTeacherAndT12PLS
-open PNP.TFNPBoundedArithLattice
-open PNP.APC1ApproxCounting
-open PNP.APC1RandomizedComplexity
-open PNP.ProbabilisticBoundedArithmeticAPX1
-open PNP.RelativizedBoundedArithmetic
-open PNP.WeakPigeonholeTFNPSubclasses
-open PNP.APC1WitnessingCore
+open PNP.PV1BoundedArithmetic PNP.KPTStudentTeacherAndT12PLS PNP.TFNPBoundedArithLattice
+open PNP.APC1ApproxCounting PNP.APC1RandomizedComplexity PNP.ProbabilisticBoundedArithmeticAPX1
+open PNP.RelativizedBoundedArithmetic PNP.WeakPigeonholeTFNPSubclasses PNP.APC1WitnessingCore
 
 /-! ## Section 3: `T¹₂ + WPHP(PV₁) ↔ PPLS` Bidirectional Characterization (Jeřábek 2009) -/
 
@@ -50,11 +44,9 @@ private theorem evalTermPure_pairBoundTerm_congr {ctx₁ ctx₂ : Nat}
     (ha : evalTermPure ρ₁ a₁ = evalTermPure ρ₂ a₂)
     (hb : evalTermPure ρ₁ b₁ = evalTermPure ρ₂ b₂) :
     evalTermPure ρ₁ (pairBoundTerm a₁ b₁) = evalTermPure ρ₂ (pairBoundTerm a₂ b₂) := by
-  change evalTerm defaultOracleFamily ρ₁ (pairBoundTerm a₁ b₁) =
-    evalTerm defaultOracleFamily ρ₂ (pairBoundTerm a₂ b₂)
-  simp only [pairBoundTerm, evalTerm, evalPV1, vec2, Fin.val_zero, Fin.val_one,
-    ↓reduceIte, Nat.one_ne_zero, evalPV1_max2Func, evalTerm_s1Term, smash,
-    bitLen_evalPV1_iterS1, bitLen_zero, Nat.zero_add, bitLen_s1]
+  change evalTerm defaultOracleFamily ρ₁ (pairBoundTerm a₁ b₁) = evalTerm defaultOracleFamily ρ₂ (pairBoundTerm a₂ b₂)
+  simp only [pairBoundTerm, evalTerm, evalPV1, vec2, Fin.val_zero, Fin.val_one, ↓reduceIte, Nat.one_ne_zero,
+    evalPV1_max2Func, evalTerm_s1Term, smash, bitLen_evalPV1_iterS1, bitLen_zero, Nat.zero_add, bitLen_s1]
   have h1 : evalTerm defaultOracleFamily ρ₁ a₁ = evalTerm defaultOracleFamily ρ₂ a₂ := ha
   have h2 : evalTerm defaultOracleFamily ρ₁ b₁ = evalTerm defaultOracleFamily ρ₂ b₂ := hb
   rw [h1, h2]
@@ -65,13 +57,10 @@ def packPPLSArity1 {ctx : Nat} (P : PV1PPLSInstance ctx) : PV1PPLSInstance 1 whe
   pwpp := AxInstance.packArity1 (ax := .wphp) P.pwpp
 
 /-- Packing a `PV1PPLSInstance` to arity `1` preserves `IsSolution` on packed inputs. -/
-theorem packPPLSArity1_isSolution_iff {ctx : Nat} (P : PV1PPLSInstance ctx)
-    (ρ : Fin ctx → Nat) (y : Nat) :
-    (packPPLSArity1 P).toSearchProblem.IsSolution
-      (fun _ => evalTermPure ρ (packTermVec PV1Term.var)) y ↔
+theorem packPPLSArity1_isSolution_iff {ctx : Nat} (P : PV1PPLSInstance ctx) (ρ : Fin ctx → Nat) (y : Nat) :
+    (packPPLSArity1 P).toSearchProblem.IsSolution (fun _ => evalTermPure ρ (packTermVec PV1Term.var)) y ↔
       P.toSearchProblem.IsSolution ρ y := by
-  rw [PV1PPLSInstance.toSearchProblem_isSolution_iff,
-    PV1PPLSInstance.toSearchProblem_isSolution_iff]
+  rw [PV1PPLSInstance.toSearchProblem_isSolution_iff, PV1PPLSInstance.toSearchProblem_isSolution_iff]
   have hplsF : ∀ a, (AxInstance.packArity1 (ax := .pls) P.pls).IsLocalOpt
       (fun _ => evalTermPure ρ (packTermVec PV1Term.var)) a ↔ P.pls.IsLocalOpt ρ a := fun a => by
     have h := AxInstance.packArity1_isSolution_iff (ax := .pls) P.pls ρ a
@@ -83,8 +72,8 @@ theorem packPPLSArity1_isSolution_iff {ctx : Nat} (P : PV1PPLSInstance ctx)
     dsimp only [AxInstance.toSearchProblem] at h
     rwa [PV1WeakPigeonInstance.toSearchProblem_isSolution_iff,
       PV1WeakPigeonInstance.toSearchProblem_isSolution_iff] at h
-  have hwbd : evalTermPure (fun _ => evalTermPure ρ (packTermVec PV1Term.var))
-      (packPPLSArity1 P).witBound = evalTermPure ρ P.witBound := by
+  have hwbd : evalTermPure (fun _ => evalTermPure ρ (packTermVec PV1Term.var)) (packPPLSArity1 P).witBound =
+      evalTermPure ρ P.witBound := by
     let σ : Fin ctx → PV1Term false 1 := unpackTermAt (.var 0)
     have henv : (fun i : Fin ctx =>
         evalTermPure (fun _ : Fin 1 => evalTermPure ρ (packTermVec PV1Term.var)) (σ i)) = ρ := by
@@ -155,31 +144,23 @@ private theorem evalTermPure_disjointUnionPPLS_witBound
     evalTermPure (fun _ => pairNat tag x) (disjointUnionPPLS P₁ P₂).witBound =
       evalTermPure (fun _ => x) (if tag = 0 then P₁ else P₂).witBound := by
   let J := if tag = 0 then P₁ else P₂
-  have hbd : evalTermPure (fun _ => pairNat tag x) (disjointUnionPPLS P₁ P₂).pls.bound =
-      evalTermPure (fun _ => x) J.pls.bound := by
+  have ⟨hbd, hlp⟩ :
+      evalTermPure (fun _ => pairNat tag x) (disjointUnionPPLS P₁ P₂).pls.bound =
+        evalTermPure (fun _ => x) J.pls.bound ∧
+      evalTermPure (fun _ => pairNat tag x) (disjointUnionPPLS P₁ P₂).pwpp.lenParam =
+        evalTermPure (fun _ => x) J.pwpp.lenParam := by
     by_cases htag : tag = 0 <;>
       · simp only [disjointUnionPPLS, AxInstance.disjointUnion, J, htag, ↓reduceIte,
           evalTermPure_condSharp, evalSharp, decide_eq_true_eq, evalTermPure_fstTerm,
           evalTermPure_var, evalTermPure_zeroTerm, fstNat_pairNat, evalTermPure_subst,
           evalTermPure_sndTerm, sndNat_pairNat]
-        try rfl
-  have hlp : evalTermPure (fun _ => pairNat tag x) (disjointUnionPPLS P₁ P₂).pwpp.lenParam =
-      evalTermPure (fun _ => x) J.pwpp.lenParam := by
-    by_cases htag : tag = 0 <;>
-      · simp only [disjointUnionPPLS, AxInstance.disjointUnion, J, htag, ↓reduceIte,
-          evalTermPure_condSharp, evalSharp, decide_eq_true_eq, evalTermPure_fstTerm,
-          evalTermPure_var, evalTermPure_zeroTerm, fstNat_pairNat, evalTermPure_subst,
-          evalTermPure_sndTerm, sndNat_pairNat]
-        try rfl
+        exact ⟨trivial, trivial⟩
   have hdom : evalTermPure (fun _ => pairNat tag x) (disjointUnionPPLS P₁ P₂).pwpp.domBound =
       evalTermPure (fun _ => x) J.pwpp.domBound := by
     simp only [PV1WeakPigeonInstance.domBound, evalTermPure_ones2LenTerm,
       evalTermPure_s1Term, hlp]
-  have hw1 : evalTermPure (fun _ => pairNat tag x) (disjointUnionPPLS P₁ P₂).pwpp.witBound =
-      evalTermPure (fun _ => x) J.pwpp.witBound :=
-    evalTermPure_pairBoundTerm_congr hdom hdom
-  simp only [PV1PPLSInstance.witBound]
-  exact evalTermPure_pairBoundTerm_congr hbd hw1
+  exact evalTermPure_pairBoundTerm_congr hbd
+    (evalTermPure_pairBoundTerm_congr hdom hdom)
 
 /-- Left projection of `disjointUnionPPLS` at `pairNat 0 x`. -/
 theorem disjointUnionPPLS_left_iff (P₁ P₂ : PV1PPLSInstance 1) (x y : Nat) :
@@ -213,57 +194,54 @@ theorem disjointUnionPPLS_right_iff (P₁ P₂ : PV1PPLSInstance 1) (x y : Nat) 
   dsimp only [disjointUnionPPLS] at hwbd
   rw [hwbd, hpls, hpwpp]
 
-/-- Lift a single `OracleQueryTree 1 ctx` targeting `P₁` into `(disjointUnionPPLS P₁ P₂)` via
-`tagQueries zeroTerm`. -/
-private theorem oracleTree_ppls_tagLeft (P₁ P₂ : PV1PPLSInstance 1) :
+/-- Lift a single `OracleQueryTree 1 ctx` targeting one side of `disjointUnionPPLS P₁ P₂`. -/
+private theorem oracleTree_ppls_tag_aux (P P₁ P₂ : PV1PPLSInstance 1)
+    (tagTerm : PV1Term false 0) (tagVal : Nat)
+    (htag : evalTermPure Fin.elim0 tagTerm = tagVal)
+    (hiff : ∀ x y, (disjointUnionPPLS P₁ P₂).toSearchProblem.IsSolution
+      (fun _ => pairNat tagVal x) y ↔ P.toSearchProblem.IsSolution (fun _ => x) y) :
     ∀ {ctx : Nat} (T : OracleQueryTree 1 ctx) (ρ : Fin ctx → Nat) (y : Nat),
-      (T.tagQueries zeroTerm).RelEval (disjointUnionPPLS P₁ P₂).toSearchProblem ρ y →
-      T.RelEval P₁.toSearchProblem ρ y
-  | _, .leaf out, ρ, _, h => by cases h; exact .leaf out ρ
-  | _, .branch c t e, ρ, y, h => by
+      (T.tagQueries tagTerm).RelEval (disjointUnionPPLS P₁ P₂).toSearchProblem ρ y →
+      T.RelEval P.toSearchProblem ρ y := by
+  intro ctx T
+  induction T with
+  | leaf out => intro ρ _ h; cases h; exact .leaf out ρ
+  | branch _ t e iht ihe =>
+      intro ρ y h
       cases h with
-      | branchTrue hc ht => exact .branchTrue hc (oracleTree_ppls_tagLeft P₁ P₂ t ρ y ht)
-      | branchFalse hc he => exact .branchFalse hc (oracleTree_ppls_tagLeft P₁ P₂ e ρ y he)
-  | _, .ask q cont, ρ, y, h => by
+      | branchTrue hc ht => exact .branchTrue hc (iht ρ y ht)
+      | branchFalse hc he => exact .branchFalse hc (ihe ρ y he)
+  | ask q cont ih =>
+      intro ρ y h
       cases h with
       | ask ha hcont =>
           have hq0 : (fun i : Fin 1 =>
-              evalTermPure ρ ((fun _ => pairTerm (zeroTerm.rename Fin.elim0) (q 0)) i)) =
-              (fun _ => pairNat 0 (evalTermPure ρ (q 0))) := by
+              evalTermPure ρ ((fun _ => pairTerm (tagTerm.rename Fin.elim0) (q 0)) i)) =
+              (fun _ => pairNat tagVal (evalTermPure ρ (q 0))) := by
             funext i; fin_cases i
-            simp [evalTermPure_pairTerm, evalTermPure_rename, evalTermPure_zeroTerm]
+            rw [evalTermPure_pairTerm, evalTermPure_rename]
+            rw [show (fun j => ρ (Fin.elim0 j)) = Fin.elim0 from funext fun j => Fin.elim0 j, htag]
           have hq1 : (fun i : Fin 1 => evalTermPure ρ (q i)) =
               (fun _ => evalTermPure ρ (q 0)) := by
             funext i; fin_cases i; rfl
-          rw [hq0, disjointUnionPPLS_left_iff] at ha
-          rw [← hq1] at ha
-          exact .ask ha (oracleTree_ppls_tagLeft P₁ P₂ cont _ y hcont)
+          rw [hq0, hiff] at ha; rw [← hq1] at ha
+          exact .ask ha (ih _ y hcont)
+
+/-- Lift a single `OracleQueryTree 1 ctx` targeting `P₁` into `(disjointUnionPPLS P₁ P₂)` via
+`tagQueries zeroTerm`. -/
+private theorem oracleTree_ppls_tagLeft (P₁ P₂ : PV1PPLSInstance 1)
+    {ctx : Nat} (T : OracleQueryTree 1 ctx) (ρ : Fin ctx → Nat) (y : Nat)
+    (h : (T.tagQueries zeroTerm).RelEval (disjointUnionPPLS P₁ P₂).toSearchProblem ρ y) :
+    T.RelEval P₁.toSearchProblem ρ y :=
+  oracleTree_ppls_tag_aux P₁ P₁ P₂ zeroTerm 0 rfl (disjointUnionPPLS_left_iff P₁ P₂) T ρ y h
 
 /-- Lift a single `OracleQueryTree 1 ctx` targeting `P₂` into `(disjointUnionPPLS P₁ P₂)` via
 `tagQueries oneTerm`. -/
-private theorem oracleTree_ppls_tagRight (P₁ P₂ : PV1PPLSInstance 1) :
-    ∀ {ctx : Nat} (T : OracleQueryTree 1 ctx) (ρ : Fin ctx → Nat) (y : Nat),
-      (T.tagQueries oneTerm).RelEval (disjointUnionPPLS P₁ P₂).toSearchProblem ρ y →
-      T.RelEval P₂.toSearchProblem ρ y
-  | _, .leaf out, ρ, _, h => by cases h; exact .leaf out ρ
-  | _, .branch c t e, ρ, y, h => by
-      cases h with
-      | branchTrue hc ht => exact .branchTrue hc (oracleTree_ppls_tagRight P₁ P₂ t ρ y ht)
-      | branchFalse hc he => exact .branchFalse hc (oracleTree_ppls_tagRight P₁ P₂ e ρ y he)
-  | _, .ask q cont, ρ, y, h => by
-      cases h with
-      | ask ha hcont =>
-          have hq0 : (fun i : Fin 1 =>
-              evalTermPure ρ ((fun _ => pairTerm (oneTerm.rename Fin.elim0) (q 0)) i)) =
-              (fun _ => pairNat 1 (evalTermPure ρ (q 0))) := by
-            funext i; fin_cases i
-            simp [evalTermPure_pairTerm, evalTermPure_rename, evalTermPure_oneTerm]
-          have hq1 : (fun i : Fin 1 => evalTermPure ρ (q i)) =
-              (fun _ => evalTermPure ρ (q 0)) := by
-            funext i; fin_cases i; rfl
-          rw [hq0, disjointUnionPPLS_right_iff] at ha
-          rw [← hq1] at ha
-          exact .ask ha (oracleTree_ppls_tagRight P₁ P₂ cont _ y hcont)
+private theorem oracleTree_ppls_tagRight (P₁ P₂ : PV1PPLSInstance 1)
+    {ctx : Nat} (T : OracleQueryTree 1 ctx) (ρ : Fin ctx → Nat) (y : Nat)
+    (h : (T.tagQueries oneTerm).RelEval (disjointUnionPPLS P₁ P₂).toSearchProblem ρ y) :
+    T.RelEval P₂.toSearchProblem ρ y :=
+  oracleTree_ppls_tag_aux P₂ P₁ P₂ oneTerm 1 rfl (disjointUnionPPLS_right_iff P₁ P₂) T ρ y h
 
 /-- Syntactic sequent calculus `T12PlusWPHPProof semAx Γ Δ` formalizing `T¹₂ + WPHP(PV₁)`
 (`PV₁(Th_∀) + PLS + WPHP`, Jeřábek 2009): lifts `PV₁(Th_∀)` derivations (`liftPV1`), closes under
@@ -367,191 +345,169 @@ inductive T12PlusWPHPProof (semAx : Bool) :
 
 /-- Sequential `PLS`/`WPHP` oracle query depth `maxAxDepth` of a `T12PlusWPHPProof`. -/
 def T12PlusWPHPProof.maxAxDepth {semAx : Bool} :
-    {ctx : Nat} → {Γ Δ : List (Sigma1bFormula ctx)} → T12PlusWPHPProof semAx Γ Δ → Nat
-  | _, _, _, .liftPV1 _ => 0
-  | _, _, _, .weakenL π => π.maxAxDepth
-  | _, _, _, .weakenR π => π.maxAxDepth
-  | _, _, _, .contractL π => π.maxAxDepth
-  | _, _, _, .contractR π => π.maxAxDepth
-  | _, _, _, .exchangeL π => π.maxAxDepth
-  | _, _, _, .exchangeR π => π.maxAxDepth
-  | _, _, _, .sharpNegL π => π.maxAxDepth
-  | _, _, _, .sharpNegR π => π.maxAxDepth
-  | _, _, _, .sharpConjL π => π.maxAxDepth
-  | _, _, _, .sharpConjR d₁ d₂ => Nat.max d₁.maxAxDepth d₂.maxAxDepth
-  | _, _, _, .sharpDisjL d₁ d₂ => Nat.max d₁.maxAxDepth d₂.maxAxDepth
-  | _, _, _, .sharpDisjR π => π.maxAxDepth
-  | _, _, _, .sharpImplL d₁ d₂ => Nat.max d₁.maxAxDepth d₂.maxAxDepth
-  | _, _, _, .sharpImplR π => π.maxAxDepth
-  | _, _, _, .sAllL _ π => π.maxAxDepth
-  | _, _, _, .sAllR π => π.maxAxDepth
-  | _, _, _, .sExL π => π.maxAxDepth
-  | _, _, _, .sExR _ π => π.maxAxDepth
-  | _, _, _, .conjL π => π.maxAxDepth
-  | _, _, _, .conjR d₁ d₂ => d₁.maxAxDepth + d₂.maxAxDepth
-  | _, _, _, .disjL d₁ d₂ => Nat.max d₁.maxAxDepth d₂.maxAxDepth
-  | _, _, _, .disjR π => π.maxAxDepth
-  | _, _, _, .bExL π => π.maxAxDepth
-  | _, _, _, .bExR _ d₁ d₂ => d₁.maxAxDepth + d₂.maxAxDepth
-  | _, _, _, .cut _ d₁ d₂ => d₁.maxAxDepth + d₂.maxAxDepth
-  | _, _, _, .axPLS _ => 1
-  | _, _, _, .axWPHP _ => 1
+    {ctx : Nat} → {Γ Δ : List (Sigma1bFormula ctx)} → T12PlusWPHPProof semAx Γ Δ → Nat :=
+  fun π => match π with
+  | .liftPV1 _ => 0
+  | .weakenL π | .weakenR π | .contractL π | .contractR π | .exchangeL π | .exchangeR π
+  | .sharpNegL π | .sharpNegR π | .sharpConjL π | .sharpDisjR π | .sharpImplR π
+  | .sAllL _ π | .sAllR π | .sExL π | .sExR _ π | .conjL π | .disjR π | .bExL π =>
+      π.maxAxDepth
+  | .sharpConjR d₁ d₂ | .sharpDisjL d₁ d₂ | .sharpImplL d₁ d₂ | .disjL d₁ d₂ =>
+      Nat.max d₁.maxAxDepth d₂.maxAxDepth
+  | .conjR d₁ d₂ | .bExR _ d₁ d₂ | .cut _ d₁ d₂ => d₁.maxAxDepth + d₂.maxAxDepth
+  | .axPLS _ | .axWPHP _ => 1
 
 /-- Lift `semAx = false` into `semAx = true`. -/
 def T12PlusWPHPProof.liftSem :
     {ctx : Nat} → {Γ Δ : List (Sigma1bFormula ctx)} →
-    T12PlusWPHPProof false Γ Δ → T12PlusWPHPProof true Γ Δ
-  | _, _, _, .liftPV1 π => .liftPV1 π.liftSem
-  | _, _, _, .weakenL π => .weakenL π.liftSem
-  | _, _, _, .weakenR π => .weakenR π.liftSem
-  | _, _, _, .contractL π => .contractL π.liftSem
-  | _, _, _, .contractR π => .contractR π.liftSem
-  | _, _, _, .exchangeL π => .exchangeL π.liftSem
-  | _, _, _, .exchangeR π => .exchangeR π.liftSem
-  | _, _, _, .sharpNegL π => .sharpNegL π.liftSem
-  | _, _, _, .sharpNegR π => .sharpNegR π.liftSem
-  | _, _, _, .sharpConjL π => .sharpConjL π.liftSem
-  | _, _, _, .sharpConjR d₁ d₂ => .sharpConjR d₁.liftSem d₂.liftSem
-  | _, _, _, .sharpDisjL d₁ d₂ => .sharpDisjL d₁.liftSem d₂.liftSem
-  | _, _, _, .sharpDisjR π => .sharpDisjR π.liftSem
-  | _, _, _, .sharpImplL d₁ d₂ => .sharpImplL d₁.liftSem d₂.liftSem
-  | _, _, _, .sharpImplR π => .sharpImplR π.liftSem
-  | _, _, _, .sAllL t π => .sAllL t π.liftSem
-  | _, _, _, .sAllR π => .sAllR π.liftSem
-  | _, _, _, .sExL π => .sExL π.liftSem
-  | _, _, _, .sExR t π => .sExR t π.liftSem
-  | _, _, _, .conjL π => .conjL π.liftSem
-  | _, _, _, .conjR d₁ d₂ => .conjR d₁.liftSem d₂.liftSem
-  | _, _, _, .disjL d₁ d₂ => .disjL d₁.liftSem d₂.liftSem
-  | _, _, _, .disjR π => .disjR π.liftSem
-  | _, _, _, .bExL π => .bExL π.liftSem
-  | _, _, _, .bExR t d₁ d₂ => .bExR t d₁.liftSem d₂.liftSem
-  | _, _, _, .cut A d₁ d₂ => .cut A d₁.liftSem d₂.liftSem
-  | _, _, _, .axPLS P => .axPLS P
-  | _, _, _, .axWPHP W => .axWPHP W
+    T12PlusWPHPProof false Γ Δ → T12PlusWPHPProof true Γ Δ :=
+  fun π => match π with
+  | .liftPV1 π => .liftPV1 π.liftSem
+  | .weakenL π => .weakenL π.liftSem
+  | .weakenR π => .weakenR π.liftSem
+  | .contractL π => .contractL π.liftSem
+  | .contractR π => .contractR π.liftSem
+  | .exchangeL π => .exchangeL π.liftSem
+  | .exchangeR π => .exchangeR π.liftSem
+  | .sharpNegL π => .sharpNegL π.liftSem
+  | .sharpNegR π => .sharpNegR π.liftSem
+  | .sharpConjL π => .sharpConjL π.liftSem
+  | .sharpConjR d₁ d₂ => .sharpConjR d₁.liftSem d₂.liftSem
+  | .sharpDisjL d₁ d₂ => .sharpDisjL d₁.liftSem d₂.liftSem
+  | .sharpDisjR π => .sharpDisjR π.liftSem
+  | .sharpImplL d₁ d₂ => .sharpImplL d₁.liftSem d₂.liftSem
+  | .sharpImplR π => .sharpImplR π.liftSem
+  | .sAllL t π => .sAllL t π.liftSem
+  | .sAllR π => .sAllR π.liftSem
+  | .sExL π => .sExL π.liftSem
+  | .sExR t π => .sExR t π.liftSem
+  | .conjL π => .conjL π.liftSem
+  | .conjR d₁ d₂ => .conjR d₁.liftSem d₂.liftSem
+  | .disjL d₁ d₂ => .disjL d₁.liftSem d₂.liftSem
+  | .disjR π => .disjR π.liftSem
+  | .bExL π => .bExL π.liftSem
+  | .bExR t d₁ d₂ => .bExR t d₁.liftSem d₂.liftSem
+  | .cut A d₁ d₂ => .cut A d₁.liftSem d₂.liftSem
+  | .axPLS P => .axPLS P
+  | .axWPHP W => .axWPHP W
+
+private theorem allSat_cons_elim {ctx : Nat} {ρ : Fin ctx → Nat} {φ : Sigma1bFormula ctx}
+    {Γ : List (Sigma1bFormula ctx)} (hφ : evalSigma1b ρ φ)
+    (hΓ : ∀ γ ∈ Γ, evalSigma1b ρ γ) : ∀ γ ∈ φ :: Γ, evalSigma1b ρ γ := fun _ hm =>
+  (List.mem_cons.mp hm).elim (· ▸ hφ) (hΓ _)
+
+private theorem evalTermPure_bitLen_weaken {ctx : Nat} (a : Nat) (ρ : Fin ctx → Nat)
+    (b : PV1Term false ctx) :
+    evalTermPure (consEnv a ρ) (bitLenTerm (b.rename Fin.succ)) = bitLen (evalTermPure ρ b) := by
+  rw [show evalTermPure (consEnv a ρ) (bitLenTerm (b.rename Fin.succ)) =
+    bitLen (evalTermPure (consEnv a ρ) (b.rename Fin.succ)) from
+    KPTStudentTeacherAndT12PLS.evalTerm_bitLenTerm defaultOracleFamily _ _, evalTermPure_weaken]
 
 /-- Standard-model soundness of `T12PlusWPHPProof` (`t12PlusWPHP_sound`). -/
 theorem t12PlusWPHP_sound {semAx : Bool} :
     ∀ {ctx : Nat} {Γ Δ : List (Sigma1bFormula ctx)} (_ : T12PlusWPHPProof semAx Γ Δ)
-      (ρ : Fin ctx → Nat), (∀ γ ∈ Γ, evalSigma1b ρ γ) → ∃ δ ∈ Δ, evalSigma1b ρ δ
-  | _, _, _, .liftPV1 π, ρ, hΓ => pv1PlusAx_sound π ρ hΓ
-  | _, _, _, .weakenL π, ρ, hΓ =>
-      t12PlusWPHP_sound π ρ fun γ hm => hΓ γ (List.mem_cons_of_mem _ hm)
-  | _, _, _, .weakenR π, ρ, hΓ =>
-      let ⟨δ, hm, hs⟩ := t12PlusWPHP_sound π ρ hΓ; ⟨δ, List.mem_cons_of_mem _ hm, hs⟩
-  | _, _, _, .contractL π, ρ, hΓ =>
-      t12PlusWPHP_sound π ρ fun γ hm =>
-        match List.mem_cons.mp hm with
-        | Or.inl h => h ▸ hΓ _ List.mem_cons_self
-        | Or.inr hm' => hΓ γ hm'
-  | _, _, _, .contractR π, ρ, hΓ =>
-      let ⟨δ, hm, hs⟩ := t12PlusWPHP_sound π ρ hΓ
-      match List.mem_cons.mp hm with
-      | Or.inl h => ⟨_, List.mem_cons_self, h ▸ hs⟩
-      | Or.inr hm' => ⟨δ, hm', hs⟩
-  | _, _, _, .exchangeL π, ρ, hΓ =>
-      t12PlusWPHP_sound π ρ fun γ hm => by
+      (ρ : Fin ctx → Nat), (∀ γ ∈ Γ, evalSigma1b ρ γ) → ∃ δ ∈ Δ, evalSigma1b ρ δ := by
+  intro ctx Γ Δ π
+  induction π with
+  | liftPV1 π => exact pv1PlusAx_sound π
+  | weakenL _ ih => intro ρ hΓ; exact ih ρ fun γ hm => hΓ γ (.tail _ hm)
+  | weakenR _ ih => intro ρ hΓ; let ⟨δ, hm, hs⟩ := ih ρ hΓ; exact ⟨δ, .tail _ hm, hs⟩
+  | contractL _ ih => intro ρ hΓ; exact ih ρ (allSat_cons_elim (hΓ _ List.mem_cons_self) hΓ)
+  | contractR _ ih =>
+      intro ρ hΓ
+      let ⟨δ, hm, hs⟩ := ih ρ hΓ
+      exact (List.mem_cons.mp hm).elim (fun h => ⟨_, List.mem_cons_self, h ▸ hs⟩) (⟨δ, ·, hs⟩)
+  | exchangeL _ ih =>
+      intro ρ hΓ
+      exact ih ρ fun γ hm => by
         rw [List.mem_append, List.mem_cons, List.mem_cons] at hm
         apply hΓ; rw [List.mem_append, List.mem_cons, List.mem_cons]; tauto
-  | _, _, _, .exchangeR π, ρ, hΓ => by
-      obtain ⟨δ, hm, hs⟩ := t12PlusWPHP_sound π ρ hΓ
+  | exchangeR _ ih =>
+      intro ρ hΓ
+      obtain ⟨δ, hm, hs⟩ := ih ρ hΓ
       rw [List.mem_append, List.mem_cons, List.mem_cons] at hm
       refine ⟨δ, ?_, hs⟩; rw [List.mem_append, List.mem_cons, List.mem_cons]; tauto
-  | _, _, _, .sharpNegL (q := q) π, ρ, hΓ => by
+  | @sharpNegL _ _ _ q _ ih =>
+      intro ρ hΓ
       have hhd := hΓ _ List.mem_cons_self
       simp only [evalSigma1b, evalSharp, Bool.not_eq_true'] at hhd
-      obtain ⟨δ, hm, hs⟩ := t12PlusWPHP_sound π ρ fun γ hm => hΓ γ (List.mem_cons_of_mem _ hm)
+      obtain ⟨δ, hm, hs⟩ := ih ρ fun γ hm => hΓ γ (.tail _ hm)
       rcases List.mem_cons.mp hm with rfl | hrest
       · change evalSharp ρ q = true at hs; rw [hs] at hhd; cases hhd
       · exact ⟨δ, hrest, hs⟩
-  | _, _, _, .sharpNegR (q := q) π, ρ, hΓ => by
+  | @sharpNegR _ _ _ q _ ih =>
+      intro ρ hΓ
       by_cases hq : evalSharp ρ q = true
-      · obtain ⟨δ, hm, hs⟩ := t12PlusWPHP_sound π ρ fun γ hm =>
-          match List.mem_cons.mp hm with
-          | Or.inl h => h ▸ hq
-          | Or.inr hm' => hΓ γ hm'
-        exact ⟨δ, List.mem_cons_of_mem _ hm, hs⟩
-      · have hqf : evalSharp ρ q = false := by cases h : evalSharp ρ q <;> [exact rfl; exact absurd h hq]
-        exact ⟨_, List.mem_cons_self, by simp only [evalSigma1b, evalSharp, hqf]; rfl⟩
-  | _, _, _, .sharpConjL π, ρ, hΓ => by
+      · obtain ⟨δ, hm, hs⟩ := ih ρ (allSat_cons_elim hq hΓ)
+        exact ⟨δ, .tail _ hm, hs⟩
+      · exact ⟨_, List.mem_cons_self, by
+          simp only [evalSigma1b, evalSharp, Bool.eq_false_iff.mpr hq]; rfl⟩
+  | sharpConjL _ ih =>
+      intro ρ hΓ
       have hhd := hΓ _ List.mem_cons_self
       simp only [evalSigma1b, evalSharp, Bool.and_eq_true] at hhd
-      exact t12PlusWPHP_sound π ρ fun γ hm =>
-        match List.mem_cons.mp hm with
-        | Or.inl h => h ▸ hhd.1
-        | Or.inr hm' =>
-            match List.mem_cons.mp hm' with
-            | Or.inl h => h ▸ hhd.2
-            | Or.inr hm'' => hΓ γ (List.mem_cons_of_mem _ hm'')
-  | _, _, _, .sharpConjR d₁ d₂, ρ, hΓ => by
-      obtain ⟨δ₁, hm₁, hs₁⟩ := t12PlusWPHP_sound d₁ ρ hΓ
+      exact ih ρ (allSat_cons_elim hhd.1 (allSat_cons_elim hhd.2 fun γ hm => hΓ γ (.tail _ hm)))
+  | sharpConjR _ _ ih₁ ih₂ =>
+      intro ρ hΓ
+      obtain ⟨δ₁, hm₁, hs₁⟩ := ih₁ ρ hΓ
       rcases List.mem_cons.mp hm₁ with rfl | hΔ₁
-      · obtain ⟨δ₂, hm₂, hs₂⟩ := t12PlusWPHP_sound d₂ ρ hΓ
+      · obtain ⟨δ₂, hm₂, hs₂⟩ := ih₂ ρ hΓ
         rcases List.mem_cons.mp hm₂ with rfl | hΔ₂
         · exact ⟨_, List.mem_cons_self,
             by simp only [evalSigma1b, evalSharp, Bool.and_eq_true] at *; exact ⟨hs₁, hs₂⟩⟩
-        · exact ⟨δ₂, List.mem_cons_of_mem _ hΔ₂, hs₂⟩
-      · exact ⟨δ₁, List.mem_cons_of_mem _ hΔ₁, hs₁⟩
-  | _, _, _, .sharpDisjL d₁ d₂, ρ, hΓ => by
+        · exact ⟨δ₂, .tail _ hΔ₂, hs₂⟩
+      · exact ⟨δ₁, .tail _ hΔ₁, hs₁⟩
+  | sharpDisjL _ _ ih₁ ih₂ =>
+      intro ρ hΓ
       have hhd := hΓ _ List.mem_cons_self
       simp only [evalSigma1b, evalSharp, Bool.or_eq_true] at hhd
+      have htl := fun γ hm => hΓ γ (.tail _ hm)
       rcases hhd with h1 | h2
-      · exact t12PlusWPHP_sound d₁ ρ fun γ hm =>
-          match List.mem_cons.mp hm with
-          | Or.inl h => h ▸ h1
-          | Or.inr hm' => hΓ γ (List.mem_cons_of_mem _ hm')
-      · exact t12PlusWPHP_sound d₂ ρ fun γ hm =>
-          match List.mem_cons.mp hm with
-          | Or.inl h => h ▸ h2
-          | Or.inr hm' => hΓ γ (List.mem_cons_of_mem _ hm')
-  | _, _, _, .sharpDisjR π, ρ, hΓ => by
-      obtain ⟨δ, hm, hs⟩ := t12PlusWPHP_sound π ρ hΓ
+      · exact ih₁ ρ (allSat_cons_elim h1 htl)
+      · exact ih₂ ρ (allSat_cons_elim h2 htl)
+  | sharpDisjR _ ih =>
+      intro ρ hΓ
+      obtain ⟨δ, hm, hs⟩ := ih ρ hΓ
       rcases List.mem_cons.mp hm with rfl | hrest
       · exact ⟨_, List.mem_cons_self, by simp only [evalSigma1b, evalSharp, Bool.or_eq_true]; exact Or.inl hs⟩
       · rcases List.mem_cons.mp hrest with rfl | hrest2
         · exact ⟨_, List.mem_cons_self, by simp only [evalSigma1b, evalSharp, Bool.or_eq_true]; exact Or.inr hs⟩
-        · exact ⟨δ, List.mem_cons_of_mem _ hrest2, hs⟩
-  | _, _, _, .sharpImplL (q₁ := q₁) (q₂ := q₂) d₁ d₂, ρ, hΓ => by
+        · exact ⟨δ, .tail _ hrest2, hs⟩
+  | @sharpImplL _ _ _ q₁ q₂ _ _ ih₁ ih₂ =>
+      intro ρ hΓ
       have hhd := hΓ _ List.mem_cons_self
       simp only [evalSigma1b, evalSharp, Bool.or_eq_true, Bool.not_eq_true'] at hhd
-      obtain ⟨δ₁, hm₁, hs₁⟩ := t12PlusWPHP_sound d₁ ρ fun γ hm => hΓ γ (List.mem_cons_of_mem _ hm)
+      have htl := fun γ hm => hΓ γ (.tail _ hm)
+      obtain ⟨δ₁, hm₁, hs₁⟩ := ih₁ ρ htl
       rcases List.mem_cons.mp hm₁ with rfl | hΔ₁
       · dsimp only [evalSigma1b] at hs₁
         have hq₂ : evalSharp ρ q₂ = true := by
           cases hhd with | inl hf => rw [hs₁] at hf; cases hf | inr ht => exact ht
-        exact t12PlusWPHP_sound d₂ ρ fun γ hm =>
-          match List.mem_cons.mp hm with
-          | Or.inl h => h ▸ hq₂
-          | Or.inr hm' => hΓ γ (List.mem_cons_of_mem _ hm')
+        exact ih₂ ρ (allSat_cons_elim hq₂ htl)
       · exact ⟨δ₁, hΔ₁, hs₁⟩
-  | _, _, _, .sharpImplR (q₁ := q₁) (q₂ := q₂) π, ρ, hΓ => by
+  | @sharpImplR _ _ _ q₁ q₂ _ ih =>
+      intro ρ hΓ
       by_cases hq₁ : evalSharp ρ q₁ = true
-      · obtain ⟨δ, hm, hs⟩ := t12PlusWPHP_sound π ρ fun γ hm =>
-          match List.mem_cons.mp hm with
-          | Or.inl h => h ▸ hq₁
-          | Or.inr hm' => hΓ γ hm'
+      · obtain ⟨δ, hm, hs⟩ := ih ρ (allSat_cons_elim hq₁ hΓ)
         rcases List.mem_cons.mp hm with rfl | hrest
         · exact ⟨_, List.mem_cons_self,
             by simp only [evalSigma1b, evalSharp, Bool.or_eq_true]; exact Or.inr hs⟩
-        · exact ⟨δ, List.mem_cons_of_mem _ hrest, hs⟩
-      · have hqf : evalSharp ρ q₁ = false := by cases h : evalSharp ρ q₁ <;> [exact rfl; exact absurd h hq₁]
-        exact ⟨_, List.mem_cons_self,
-          by simp only [evalSigma1b, evalSharp, hqf]; rfl⟩
-  | _, _, _, .sAllL (b := b) (q := q) t π, ρ, hΓ => by
+        · exact ⟨δ, .tail _ hrest, hs⟩
+      · exact ⟨_, List.mem_cons_self, by
+          simp only [evalSigma1b, evalSharp, Bool.eq_false_iff.mpr hq₁]; rfl⟩
+  | @sAllL _ _ _ b q t _ ih =>
+      intro ρ hΓ
       have hle := hΓ _ List.mem_cons_self
-      have hall := hΓ _ (List.mem_cons_of_mem _ List.mem_cons_self)
+      have hall := hΓ _ (.tail _ List.mem_cons_self)
       rw [evalSigma1b, evalSharp, decide_eq_true_eq] at hle
       change evalTerm defaultOracleFamily ρ t ≤ evalTerm defaultOracleFamily ρ (bitLenTerm b) at hle
       rw [KPTStudentTeacherAndT12PLS.evalTerm_bitLenTerm] at hle
       rw [evalSigma1b, evalSharp_sAll_iff] at hall
-      exact t12PlusWPHP_sound π ρ fun γ hm =>
-        match List.mem_cons.mp hm with
-        | Or.inl h => by
-            subst h; dsimp only [evalSigma1b]
-            rw [KPTStudentTeacherAndT12PLS.evalSharp_substOne]
-            exact hall _ hle
-        | Or.inr hm' => hΓ γ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hm'))
-  | _, _, _, .sAllR (b := b) (q := q) π, ρ, hΓ => by
+      exact ih ρ (allSat_cons_elim
+        (by dsimp only [evalSigma1b]; rw [KPTStudentTeacherAndT12PLS.evalSharp_substOne]; exact hall _ hle)
+        fun γ hm => hΓ γ (.tail _ (.tail _ hm)))
+  | @sAllR _ _ _ b q _ ih =>
+      intro ρ hΓ
       by_cases hall : ∀ y ≤ bitLen (evalTermPure ρ b), evalSharp (consEnv y ρ) q = true
       · exact ⟨_, List.mem_cons_self, by simpa only [evalSigma1b, evalSharp_sAll_iff] using hall⟩
       · have hex : ∃ y ≤ bitLen (evalTermPure ρ b), evalSharp (consEnv y ρ) q = false := by
@@ -559,38 +515,34 @@ theorem t12PlusWPHP_sound {semAx : Bool} :
           cases hv : evalSharp (consEnv y ρ) q with
           | true => rfl | false => exact False.elim (hnone ⟨y, hy, hv⟩)
         obtain ⟨y, hy, hfalse⟩ := hex
-        obtain ⟨δ, hm, hs⟩ := t12PlusWPHP_sound π (consEnv y ρ) fun γ hgm => by
+        obtain ⟨δ, hm, hs⟩ := ih (consEnv y ρ) fun γ hgm => by
           rcases List.mem_cons.mp hgm with rfl | hrest
-          · simp only [evalSigma1b, evalSharp, decide_eq_true_eq, evalTermPure_var, consEnv_zero]
-            rw [show evalTermPure (consEnv y ρ) (bitLenTerm (b.rename Fin.succ)) =
-              bitLen (evalTermPure (consEnv y ρ) (b.rename Fin.succ)) from
-              KPTStudentTeacherAndT12PLS.evalTerm_bitLenTerm defaultOracleFamily _ _]
-            rw [evalTermPure_weaken]; exact decide_eq_true hy
+          · simp only [evalSigma1b, evalSharp, decide_eq_true_eq, evalTermPure_var, consEnv_zero,
+              evalTermPure_bitLen_weaken, decide_eq_true hy]
           · obtain ⟨γ₀, hm₀, rfl⟩ := List.mem_map.mp hrest
             simpa only [evalSigma1b_weaken] using hΓ γ₀ hm₀
         rcases List.mem_cons.mp hm with rfl | hrest
         · change evalSharp (consEnv y ρ) q = true at hs; rw [hs] at hfalse; cases hfalse
         · obtain ⟨δ₀, hm₀, rfl⟩ := List.mem_map.mp hrest
-          rw [evalSigma1b_weaken] at hs; exact ⟨δ₀, List.mem_cons_of_mem _ hm₀, hs⟩
-  | _, _, _, .sExL (b := b) π, ρ, hΓ => by
+          rw [evalSigma1b_weaken] at hs; exact ⟨δ₀, .tail _ hm₀, hs⟩
+  | @sExL _ _ _ b _ _ ih =>
+      intro ρ hΓ
       have hex := hΓ _ List.mem_cons_self
       simp only [evalSigma1b, evalSharp_sEx_iff] at hex
       obtain ⟨y, hy, hq⟩ := hex
-      obtain ⟨δ, hm, hs⟩ := t12PlusWPHP_sound π (consEnv y ρ) fun γ hgm => by
+      obtain ⟨δ, hm, hs⟩ := ih (consEnv y ρ) fun γ hgm => by
         rcases List.mem_cons.mp hgm with rfl | hrest
-        · simp only [evalSigma1b, evalSharp, decide_eq_true_eq, evalTermPure_var, consEnv_zero]
-          rw [show evalTermPure (consEnv y ρ) (bitLenTerm (b.rename Fin.succ)) =
-            bitLen (evalTermPure (consEnv y ρ) (b.rename Fin.succ)) from
-            KPTStudentTeacherAndT12PLS.evalTerm_bitLenTerm defaultOracleFamily _ _]
-          rw [evalTermPure_weaken]; exact decide_eq_true hy
+        · simp only [evalSigma1b, evalSharp, decide_eq_true_eq, evalTermPure_var, consEnv_zero,
+            evalTermPure_bitLen_weaken, decide_eq_true hy]
         · rcases List.mem_cons.mp hrest with rfl | hrest2
           · exact hq
           · obtain ⟨γ₀, hm₀, rfl⟩ := List.mem_map.mp hrest2
-            simpa only [evalSigma1b_weaken] using hΓ γ₀ (List.mem_cons_of_mem _ hm₀)
+            simpa only [evalSigma1b_weaken] using hΓ γ₀ (.tail _ hm₀)
       obtain ⟨δ₀, hm₀, rfl⟩ := List.mem_map.mp hm
       rw [evalSigma1b_weaken] at hs; exact ⟨δ₀, hm₀, hs⟩
-  | _, _, _, .sExR (b := b) (q := q) t π, ρ, hΓ => by
-      obtain ⟨δ, hm, hs⟩ := t12PlusWPHP_sound π ρ fun γ hgm => hΓ γ (List.mem_cons_of_mem _ hgm)
+  | @sExR _ _ _ b q t _ ih =>
+      intro ρ hΓ
+      obtain ⟨δ, hm, hs⟩ := ih ρ fun γ hgm => hΓ γ (.tail _ hgm)
       rcases List.mem_cons.mp hm with rfl | hrest
       · refine ⟨_, List.mem_cons_self, ?_⟩
         have hle := hΓ _ List.mem_cons_self
@@ -601,80 +553,76 @@ theorem t12PlusWPHP_sound {semAx : Bool} :
         rw [evalSigma1b, evalSharp_sEx_iff]
         refine ⟨evalTermPure ρ t, hle, ?_⟩
         rwa [← KPTStudentTeacherAndT12PLS.evalSharp_substOne ρ t q]
-      · exact ⟨δ, List.mem_cons_of_mem _ hrest, hs⟩
-  | _, _, _, .conjL π, ρ, hΓ => by
+      · exact ⟨δ, .tail _ hrest, hs⟩
+  | conjL _ ih =>
+      intro ρ hΓ
       have hc := hΓ _ List.mem_cons_self; simp only [evalSigma1b] at hc
-      exact t12PlusWPHP_sound π ρ fun γ hm =>
-        match List.mem_cons.mp hm with
-        | Or.inl h => h ▸ hc.1
-        | Or.inr hm' =>
-            match List.mem_cons.mp hm' with
-            | Or.inl h => h ▸ hc.2
-            | Or.inr hm'' => hΓ γ (List.mem_cons_of_mem _ hm'')
-  | _, _, _, .conjR d₁ d₂, ρ, hΓ => by
-      obtain ⟨δ₁, hm₁, hs₁⟩ := t12PlusWPHP_sound d₁ ρ hΓ
+      exact ih ρ (allSat_cons_elim hc.1 (allSat_cons_elim hc.2 fun γ hm => hΓ γ (.tail _ hm)))
+  | conjR _ _ ih₁ ih₂ =>
+      intro ρ hΓ
+      obtain ⟨δ₁, hm₁, hs₁⟩ := ih₁ ρ hΓ
       rcases List.mem_cons.mp hm₁ with rfl | hΔ₁
-      · obtain ⟨δ₂, hm₂, hs₂⟩ := t12PlusWPHP_sound d₂ ρ hΓ
+      · obtain ⟨δ₂, hm₂, hs₂⟩ := ih₂ ρ hΓ
         rcases List.mem_cons.mp hm₂ with rfl | hΔ₂
         · exact ⟨_, List.mem_cons_self, ⟨hs₁, hs₂⟩⟩
-        · exact ⟨δ₂, List.mem_cons_of_mem _ hΔ₂, hs₂⟩
-      · exact ⟨δ₁, List.mem_cons_of_mem _ hΔ₁, hs₁⟩
-  | _, _, _, .disjL d₁ d₂, ρ, hΓ => by
+        · exact ⟨δ₂, .tail _ hΔ₂, hs₂⟩
+      · exact ⟨δ₁, .tail _ hΔ₁, hs₁⟩
+  | disjL _ _ ih₁ ih₂ =>
+      intro ρ hΓ
       have hd := hΓ _ List.mem_cons_self; simp only [evalSigma1b] at hd
+      have htl := fun γ hm => hΓ γ (.tail _ hm)
       rcases hd with h1 | h2
-      · exact t12PlusWPHP_sound d₁ ρ fun γ hm =>
-          match List.mem_cons.mp hm with
-          | Or.inl h => h ▸ h1
-          | Or.inr hm' => hΓ γ (List.mem_cons_of_mem _ hm')
-      · exact t12PlusWPHP_sound d₂ ρ fun γ hm =>
-          match List.mem_cons.mp hm with
-          | Or.inl h => h ▸ h2
-          | Or.inr hm' => hΓ γ (List.mem_cons_of_mem _ hm')
-  | _, _, _, .disjR π, ρ, hΓ => by
-      obtain ⟨δ, hm, hs⟩ := t12PlusWPHP_sound π ρ hΓ
+      · exact ih₁ ρ (allSat_cons_elim h1 htl)
+      · exact ih₂ ρ (allSat_cons_elim h2 htl)
+  | disjR _ ih =>
+      intro ρ hΓ
+      obtain ⟨δ, hm, hs⟩ := ih ρ hΓ
       rcases List.mem_cons.mp hm with rfl | hrest
       · exact ⟨_, List.mem_cons_self, Or.inl hs⟩
       · rcases List.mem_cons.mp hrest with rfl | hrest2
         · exact ⟨_, List.mem_cons_self, Or.inr hs⟩
-        · exact ⟨δ, List.mem_cons_of_mem _ hrest2, hs⟩
-  | _, _, _, .bExL π, ρ, hΓ => by
+        · exact ⟨δ, .tail _ hrest2, hs⟩
+  | bExL _ ih =>
+      intro ρ hΓ
       have hex := hΓ _ List.mem_cons_self; simp only [evalSigma1b] at hex
       obtain ⟨y, hy, hφ⟩ := hex
-      obtain ⟨δ, hm, hs⟩ := t12PlusWPHP_sound π (consEnv y ρ) fun γ hgm => by
+      obtain ⟨δ, hm, hs⟩ := ih (consEnv y ρ) fun γ hgm => by
         rcases List.mem_cons.mp hgm with rfl | hrest
         · simpa only [evalSigma1b, evalSharp, decide_eq_true_eq, evalTermPure_var,
             evalTermPure_weaken, consEnv_zero] using hy
         · rcases List.mem_cons.mp hrest with rfl | hrest2
           · exact hφ
           · obtain ⟨γ₀, hm₀, rfl⟩ := List.mem_map.mp hrest2
-            simpa only [evalSigma1b_weaken] using hΓ γ₀ (List.mem_cons_of_mem _ hm₀)
+            simpa only [evalSigma1b_weaken] using hΓ γ₀ (.tail _ hm₀)
       obtain ⟨δ₀, hm₀, rfl⟩ := List.mem_map.mp hm
       rw [evalSigma1b_weaken] at hs; exact ⟨δ₀, hm₀, hs⟩
-  | _, _, _, .bExR t d₁ d₂, ρ, hΓ => by
-      obtain ⟨δ₁, hm₁, hs₁⟩ := t12PlusWPHP_sound d₁ ρ hΓ
+  | bExR t _ _ ih₁ ih₂ =>
+      intro ρ hΓ
+      obtain ⟨δ₁, hm₁, hs₁⟩ := ih₁ ρ hΓ
       rcases List.mem_cons.mp hm₁ with rfl | hΔ₁
-      · obtain ⟨δ₂, hm₂, hs₂⟩ := t12PlusWPHP_sound d₂ ρ hΓ
+      · obtain ⟨δ₂, hm₂, hs₂⟩ := ih₂ ρ hΓ
         rcases List.mem_cons.mp hm₂ with rfl | hΔ₂
         · exact ⟨_, List.mem_cons_self, evalTermPure ρ t,
             by simpa only [evalSigma1b, evalSharp, decide_eq_true_eq] using hs₁,
             (evalSigma1b_substOne ρ t _).mp hs₂⟩
-        · exact ⟨δ₂, List.mem_cons_of_mem _ hΔ₂, hs₂⟩
-      · exact ⟨δ₁, List.mem_cons_of_mem _ hΔ₁, hs₁⟩
-  | _, _, _, .cut A d₁ d₂, ρ, hΓ => by
-      obtain ⟨δ₁, hm₁, hs₁⟩ := t12PlusWPHP_sound d₁ ρ hΓ
+        · exact ⟨δ₂, .tail _ hΔ₂, hs₂⟩
+      · exact ⟨δ₁, .tail _ hΔ₁, hs₁⟩
+  | cut _ _ _ ih₁ ih₂ =>
+      intro ρ hΓ
+      obtain ⟨δ₁, hm₁, hs₁⟩ := ih₁ ρ hΓ
       rcases List.mem_cons.mp hm₁ with heq | hΔ₁
-      · exact t12PlusWPHP_sound d₂ ρ fun γ hm =>
-          match List.mem_cons.mp hm with | Or.inl h => h ▸ heq ▸ hs₁ | Or.inr hm' => hΓ γ hm'
+      · exact ih₂ ρ (allSat_cons_elim (heq ▸ hs₁) hΓ)
       · exact ⟨δ₁, hΔ₁, hs₁⟩
-  | _, _, _, .axPLS P, ρ, _ => by
+  | axPLS P =>
+      intro ρ _
       obtain ⟨s, hs⟩ := pls_has_local_opt P ρ
       exact ⟨P.totalityFormula, List.mem_cons_self, (P.eval_totalityFormula_iff ρ).mpr ⟨s, hs⟩⟩
-  | _, _, _, .axWPHP W, ρ, _ => by
+  | axWPHP W =>
+      intro ρ _
       obtain ⟨w, hw⟩ := weakPigeon_total W ρ
       refine ⟨W.totalityFormula, List.mem_cons_self, ?_⟩
       simp only [PV1WeakPigeonInstance.totalityFormula, evalSigma1b]
       exact ⟨w, hw.1, (W.eval_isSolutionForm_iff ρ w).mpr hw.2⟩
-termination_by _ _ _ π _ _ => sizeOf π
 
 /-- Helper: weaken antecedent by a list in `T12PlusWPHPProof`, preserving `maxAxDepth`. -/
 private def t12PlusWPHP_weakenLList {semAx : Bool} {ctx : Nat} :
@@ -703,121 +651,94 @@ private theorem maxAxDepth_t12PlusWPHP_weakenRSingle {semAx : Bool} {ctx : Nat}
     (t12PlusWPHP_weakenRSingle Δ π).maxAxDepth = π.maxAxDepth := by
   induction Δ with | nil => rfl | cons _ Δ' ih => exact ih
 
+/-- Shared embedding of `PV1PlusAxProof semAx ax` into `T12PlusWPHPProof semAx`. -/
+private def of_pv1PlusAx {semAx : Bool} {ax : TFNPPrinciple}
+    (hax : ∀ {ctx : Nat} {Γ Δ : List (Sigma1bFormula ctx)} (I : AxInstance ax ctx),
+      T12PlusWPHPProof semAx Γ (I.totalityFormula :: Δ)) :
+    {ctx : Nat} → {Γ Δ : List (Sigma1bFormula ctx)} →
+    PV1PlusAxProof semAx ax Γ Δ → T12PlusWPHPProof semAx Γ Δ :=
+  fun π => match π with
+  | .ax => .liftPV1 .ax
+  | .basicAx h => .liftPV1 (.basicAx h)
+  | .trueSharpAx hsem h => .liftPV1 (.trueSharpAx hsem h)
+  | .botL => .liftPV1 .botL
+  | .topR => .liftPV1 .topR
+  | .eqRefl t => .liftPV1 (.eqRefl t)
+  | .eqSubst t₁ t₂ φ => .liftPV1 (.eqSubst t₁ t₂ φ)
+  | .weakenL π => .weakenL (of_pv1PlusAx hax π)
+  | .weakenR π => .weakenR (of_pv1PlusAx hax π)
+  | .contractL π => .contractL (of_pv1PlusAx hax π)
+  | .contractR π => .contractR (of_pv1PlusAx hax π)
+  | .exchangeL π => .exchangeL (of_pv1PlusAx hax π)
+  | .exchangeR π => .exchangeR (of_pv1PlusAx hax π)
+  | .sharpNegL π => .sharpNegL (of_pv1PlusAx hax π)
+  | .sharpNegR π => .sharpNegR (of_pv1PlusAx hax π)
+  | .sharpConjL π => .sharpConjL (of_pv1PlusAx hax π)
+  | .sharpConjR d₁ d₂ => .sharpConjR (of_pv1PlusAx hax d₁) (of_pv1PlusAx hax d₂)
+  | .sharpDisjL d₁ d₂ => .sharpDisjL (of_pv1PlusAx hax d₁) (of_pv1PlusAx hax d₂)
+  | .sharpDisjR π => .sharpDisjR (of_pv1PlusAx hax π)
+  | .sharpImplL d₁ d₂ => .sharpImplL (of_pv1PlusAx hax d₁) (of_pv1PlusAx hax d₂)
+  | .sharpImplR π => .sharpImplR (of_pv1PlusAx hax π)
+  | .sAllL t π => .sAllL t (of_pv1PlusAx hax π)
+  | .sAllR π => .sAllR (of_pv1PlusAx hax π)
+  | .sExL π => .sExL (of_pv1PlusAx hax π)
+  | .sExR t π => .sExR t (of_pv1PlusAx hax π)
+  | .conjL π => .conjL (of_pv1PlusAx hax π)
+  | .conjR d₁ d₂ => .conjR (of_pv1PlusAx hax d₁) (of_pv1PlusAx hax d₂)
+  | .disjL d₁ d₂ => .disjL (of_pv1PlusAx hax d₁) (of_pv1PlusAx hax d₂)
+  | .disjR π => .disjR (of_pv1PlusAx hax π)
+  | .bExL π => .bExL (of_pv1PlusAx hax π)
+  | .bExR t d₁ d₂ => .bExR t (of_pv1PlusAx hax d₁) (of_pv1PlusAx hax d₂)
+  | .cut A d₁ d₂ => .cut A (of_pv1PlusAx hax d₁) (of_pv1PlusAx hax d₂)
+  | .axPrinciple I => hax I
+
+private theorem maxAxDepth_of_pv1PlusAx {semAx : Bool} {ax : TFNPPrinciple}
+    (hax : ∀ {ctx : Nat} {Γ Δ : List (Sigma1bFormula ctx)} (I : AxInstance ax ctx),
+      T12PlusWPHPProof semAx Γ (I.totalityFormula :: Δ))
+    (haxd : ∀ {ctx : Nat} {Γ Δ : List (Sigma1bFormula ctx)} (I : AxInstance ax ctx),
+      (hax (Γ := Γ) (Δ := Δ) I).maxAxDepth = 1)
+    {ctx : Nat} {Γ Δ : List (Sigma1bFormula ctx)} (π : PV1PlusAxProof semAx ax Γ Δ) :
+    (of_pv1PlusAx hax π).maxAxDepth = π.maxAxDepth := by
+  induction π with
+  | ax | basicAx _ | trueSharpAx _ _ | botL | topR | eqRefl _ | eqSubst _ _ _ => rfl
+  | axPrinciple I => exact haxd I
+  | weakenL _ ih | weakenR _ ih | contractL _ ih | contractR _ ih
+  | exchangeL _ ih | exchangeR _ ih | sharpNegL _ ih | sharpNegR _ ih
+  | sharpConjL _ ih | sharpDisjR _ ih | sharpImplR _ ih
+  | sAllL _ _ ih | sAllR _ ih | sExL _ ih | sExR _ _ ih
+  | conjL _ ih | disjR _ ih | bExL _ ih => exact ih
+  | sharpConjR _ _ ih₁ ih₂ | sharpDisjL _ _ ih₁ ih₂ | sharpImplL _ _ ih₁ ih₂
+  | disjL _ _ ih₁ ih₂ => exact congrArg₂ Nat.max ih₁ ih₂
+  | conjR _ _ ih₁ ih₂ | bExR _ _ _ ih₁ ih₂ | cut _ _ _ ih₁ ih₂ =>
+      exact congrArg₂ (· + ·) ih₁ ih₂
+
 /-- Embed `PV₁(Th_∀) + PLS` (`PV1PlusAxProof semAx .pls`) into `T12PlusWPHPProof semAx`,
 preserving `maxAxDepth` on the nose. -/
 def of_pv1PlusPLS {semAx : Bool} :
     {ctx : Nat} → {Γ Δ : List (Sigma1bFormula ctx)} →
-    PV1PlusAxProof semAx .pls Γ Δ → T12PlusWPHPProof semAx Γ Δ
-  | _, _, _, .ax => .liftPV1 .ax
-  | _, _, _, .basicAx h => .liftPV1 (.basicAx h)
-  | _, _, _, .trueSharpAx hsem h => .liftPV1 (.trueSharpAx hsem h)
-  | _, _, _, .botL => .liftPV1 .botL
-  | _, _, _, .topR => .liftPV1 .topR
-  | _, _, _, .eqRefl t => .liftPV1 (.eqRefl t)
-  | _, _, _, .eqSubst t₁ t₂ φ => .liftPV1 (.eqSubst t₁ t₂ φ)
-  | _, _, _, .weakenL π => .weakenL (of_pv1PlusPLS π)
-  | _, _, _, .weakenR π => .weakenR (of_pv1PlusPLS π)
-  | _, _, _, .contractL π => .contractL (of_pv1PlusPLS π)
-  | _, _, _, .contractR π => .contractR (of_pv1PlusPLS π)
-  | _, _, _, .exchangeL π => .exchangeL (of_pv1PlusPLS π)
-  | _, _, _, .exchangeR π => .exchangeR (of_pv1PlusPLS π)
-  | _, _, _, .sharpNegL π => .sharpNegL (of_pv1PlusPLS π)
-  | _, _, _, .sharpNegR π => .sharpNegR (of_pv1PlusPLS π)
-  | _, _, _, .sharpConjL π => .sharpConjL (of_pv1PlusPLS π)
-  | _, _, _, .sharpConjR d₁ d₂ => .sharpConjR (of_pv1PlusPLS d₁) (of_pv1PlusPLS d₂)
-  | _, _, _, .sharpDisjL d₁ d₂ => .sharpDisjL (of_pv1PlusPLS d₁) (of_pv1PlusPLS d₂)
-  | _, _, _, .sharpDisjR π => .sharpDisjR (of_pv1PlusPLS π)
-  | _, _, _, .sharpImplL d₁ d₂ => .sharpImplL (of_pv1PlusPLS d₁) (of_pv1PlusPLS d₂)
-  | _, _, _, .sharpImplR π => .sharpImplR (of_pv1PlusPLS π)
-  | _, _, _, .sAllL t π => .sAllL t (of_pv1PlusPLS π)
-  | _, _, _, .sAllR π => .sAllR (of_pv1PlusPLS π)
-  | _, _, _, .sExL π => .sExL (of_pv1PlusPLS π)
-  | _, _, _, .sExR t π => .sExR t (of_pv1PlusPLS π)
-  | _, _, _, .conjL π => .conjL (of_pv1PlusPLS π)
-  | _, _, _, .conjR d₁ d₂ => .conjR (of_pv1PlusPLS d₁) (of_pv1PlusPLS d₂)
-  | _, _, _, .disjL d₁ d₂ => .disjL (of_pv1PlusPLS d₁) (of_pv1PlusPLS d₂)
-  | _, _, _, .disjR π => .disjR (of_pv1PlusPLS π)
-  | _, _, _, .bExL π => .bExL (of_pv1PlusPLS π)
-  | _, _, _, .bExR t d₁ d₂ => .bExR t (of_pv1PlusPLS d₁) (of_pv1PlusPLS d₂)
-  | _, _, _, .cut A d₁ d₂ => .cut A (of_pv1PlusPLS d₁) (of_pv1PlusPLS d₂)
-  | _, _, _, .axPrinciple P => .axPLS P
+    PV1PlusAxProof semAx .pls Γ Δ → T12PlusWPHPProof semAx Γ Δ :=
+  fun π => of_pv1PlusAx (fun P => T12PlusWPHPProof.axPLS P) π
 
 /-- `of_pv1PlusPLS` preserves `maxAxDepth`. -/
-@[simp] theorem maxAxDepth_of_pv1PlusPLS {semAx : Bool} :
-    ∀ {ctx : Nat} {Γ Δ : List (Sigma1bFormula ctx)} (π : PV1PlusAxProof semAx .pls Γ Δ),
-      (of_pv1PlusPLS π).maxAxDepth = π.maxAxDepth
-  | _, _, _, .ax | _, _, _, .basicAx _ | _, _, _, .trueSharpAx _ _
-  | _, _, _, .botL | _, _, _, .topR | _, _, _, .eqRefl _ | _, _, _, .eqSubst _ _ _
-  | _, _, _, .axPrinciple _ => rfl
-  | _, _, _, .weakenL π | _, _, _, .weakenR π | _, _, _, .contractL π | _, _, _, .contractR π
-  | _, _, _, .exchangeL π | _, _, _, .exchangeR π | _, _, _, .sharpNegL π
-  | _, _, _, .sharpNegR π | _, _, _, .sharpConjL π | _, _, _, .sharpDisjR π
-  | _, _, _, .sharpImplR π | _, _, _, .sAllL _ π | _, _, _, .sAllR π | _, _, _, .sExL π
-  | _, _, _, .sExR _ π | _, _, _, .conjL π | _, _, _, .disjR π | _, _, _, .bExL π =>
-      maxAxDepth_of_pv1PlusPLS π
-  | _, _, _, .sharpConjR d₁ d₂ | _, _, _, .sharpDisjL d₁ d₂ | _, _, _, .sharpImplL d₁ d₂
-  | _, _, _, .conjR d₁ d₂ | _, _, _, .disjL d₁ d₂ | _, _, _, .bExR _ d₁ d₂
-  | _, _, _, .cut _ d₁ d₂ => by
-      simp only [of_pv1PlusPLS, T12PlusWPHPProof.maxAxDepth, PV1PlusAxProof.maxAxDepth,
-        maxAxDepth_of_pv1PlusPLS d₁, maxAxDepth_of_pv1PlusPLS d₂]
+@[simp] theorem maxAxDepth_of_pv1PlusPLS {semAx : Bool}
+    {ctx : Nat} {Γ Δ : List (Sigma1bFormula ctx)} (π : PV1PlusAxProof semAx .pls Γ Δ) :
+    (of_pv1PlusPLS π).maxAxDepth = π.maxAxDepth := by
+  dsimp only [of_pv1PlusPLS]
+  exact maxAxDepth_of_pv1PlusAx (fun P => T12PlusWPHPProof.axPLS P) (fun _ => rfl) π
 
 /-- Embed `PV₁(Th_∀) + WPHP` (`PV1PlusAxProof semAx .wphp`) into `T12PlusWPHPProof semAx`,
 preserving `maxAxDepth` on the nose. -/
 def of_pv1PlusWPHP {semAx : Bool} :
     {ctx : Nat} → {Γ Δ : List (Sigma1bFormula ctx)} →
-    PV1PlusAxProof semAx .wphp Γ Δ → T12PlusWPHPProof semAx Γ Δ
-  | _, _, _, .ax => .liftPV1 .ax
-  | _, _, _, .basicAx h => .liftPV1 (.basicAx h)
-  | _, _, _, .trueSharpAx hsem h => .liftPV1 (.trueSharpAx hsem h)
-  | _, _, _, .botL => .liftPV1 .botL
-  | _, _, _, .topR => .liftPV1 .topR
-  | _, _, _, .eqRefl t => .liftPV1 (.eqRefl t)
-  | _, _, _, .eqSubst t₁ t₂ φ => .liftPV1 (.eqSubst t₁ t₂ φ)
-  | _, _, _, .weakenL π => .weakenL (of_pv1PlusWPHP π)
-  | _, _, _, .weakenR π => .weakenR (of_pv1PlusWPHP π)
-  | _, _, _, .contractL π => .contractL (of_pv1PlusWPHP π)
-  | _, _, _, .contractR π => .contractR (of_pv1PlusWPHP π)
-  | _, _, _, .exchangeL π => .exchangeL (of_pv1PlusWPHP π)
-  | _, _, _, .exchangeR π => .exchangeR (of_pv1PlusWPHP π)
-  | _, _, _, .sharpNegL π => .sharpNegL (of_pv1PlusWPHP π)
-  | _, _, _, .sharpNegR π => .sharpNegR (of_pv1PlusWPHP π)
-  | _, _, _, .sharpConjL π => .sharpConjL (of_pv1PlusWPHP π)
-  | _, _, _, .sharpConjR d₁ d₂ => .sharpConjR (of_pv1PlusWPHP d₁) (of_pv1PlusWPHP d₂)
-  | _, _, _, .sharpDisjL d₁ d₂ => .sharpDisjL (of_pv1PlusWPHP d₁) (of_pv1PlusWPHP d₂)
-  | _, _, _, .sharpDisjR π => .sharpDisjR (of_pv1PlusWPHP π)
-  | _, _, _, .sharpImplL d₁ d₂ => .sharpImplL (of_pv1PlusWPHP d₁) (of_pv1PlusWPHP d₂)
-  | _, _, _, .sharpImplR π => .sharpImplR (of_pv1PlusWPHP π)
-  | _, _, _, .sAllL t π => .sAllL t (of_pv1PlusWPHP π)
-  | _, _, _, .sAllR π => .sAllR (of_pv1PlusWPHP π)
-  | _, _, _, .sExL π => .sExL (of_pv1PlusWPHP π)
-  | _, _, _, .sExR t π => .sExR t (of_pv1PlusWPHP π)
-  | _, _, _, .conjL π => .conjL (of_pv1PlusWPHP π)
-  | _, _, _, .conjR d₁ d₂ => .conjR (of_pv1PlusWPHP d₁) (of_pv1PlusWPHP d₂)
-  | _, _, _, .disjL d₁ d₂ => .disjL (of_pv1PlusWPHP d₁) (of_pv1PlusWPHP d₂)
-  | _, _, _, .disjR π => .disjR (of_pv1PlusWPHP π)
-  | _, _, _, .bExL π => .bExL (of_pv1PlusWPHP π)
-  | _, _, _, .bExR t d₁ d₂ => .bExR t (of_pv1PlusWPHP d₁) (of_pv1PlusWPHP d₂)
-  | _, _, _, .cut A d₁ d₂ => .cut A (of_pv1PlusWPHP d₁) (of_pv1PlusWPHP d₂)
-  | _, _, _, .axPrinciple W => .axWPHP W
+    PV1PlusAxProof semAx .wphp Γ Δ → T12PlusWPHPProof semAx Γ Δ :=
+  fun π => of_pv1PlusAx (fun W => T12PlusWPHPProof.axWPHP W) π
 
 /-- `of_pv1PlusWPHP` preserves `maxAxDepth`. -/
-@[simp] theorem maxAxDepth_of_pv1PlusWPHP {semAx : Bool} :
-    ∀ {ctx : Nat} {Γ Δ : List (Sigma1bFormula ctx)} (π : PV1PlusAxProof semAx .wphp Γ Δ),
-      (of_pv1PlusWPHP π).maxAxDepth = π.maxAxDepth
-  | _, _, _, .ax | _, _, _, .basicAx _ | _, _, _, .trueSharpAx _ _
-  | _, _, _, .botL | _, _, _, .topR | _, _, _, .eqRefl _ | _, _, _, .eqSubst _ _ _
-  | _, _, _, .axPrinciple _ => rfl
-  | _, _, _, .weakenL π | _, _, _, .weakenR π | _, _, _, .contractL π | _, _, _, .contractR π
-  | _, _, _, .exchangeL π | _, _, _, .exchangeR π | _, _, _, .sharpNegL π
-  | _, _, _, .sharpNegR π | _, _, _, .sharpConjL π | _, _, _, .sharpDisjR π
-  | _, _, _, .sharpImplR π | _, _, _, .sAllL _ π | _, _, _, .sAllR π | _, _, _, .sExL π
-  | _, _, _, .sExR _ π | _, _, _, .conjL π | _, _, _, .disjR π | _, _, _, .bExL π =>
-      maxAxDepth_of_pv1PlusWPHP π
-  | _, _, _, .sharpConjR d₁ d₂ | _, _, _, .sharpDisjL d₁ d₂ | _, _, _, .sharpImplL d₁ d₂
-  | _, _, _, .conjR d₁ d₂ | _, _, _, .disjL d₁ d₂ | _, _, _, .bExR _ d₁ d₂
-  | _, _, _, .cut _ d₁ d₂ => by
-      simp only [of_pv1PlusWPHP, T12PlusWPHPProof.maxAxDepth, PV1PlusAxProof.maxAxDepth,
-        maxAxDepth_of_pv1PlusWPHP d₁, maxAxDepth_of_pv1PlusWPHP d₂]
+@[simp] theorem maxAxDepth_of_pv1PlusWPHP {semAx : Bool}
+    {ctx : Nat} {Γ Δ : List (Sigma1bFormula ctx)} (π : PV1PlusAxProof semAx .wphp Γ Δ) :
+    (of_pv1PlusWPHP π).maxAxDepth = π.maxAxDepth := by
+  dsimp only [of_pv1PlusWPHP]
+  exact maxAxDepth_of_pv1PlusAx (fun W => T12PlusWPHPProof.axWPHP W) (fun _ => rfl) π
 
 /-- Canonical default unary `PV1PPLSInstance 1`. -/
 def defaultPPLS1 : PV1PPLSInstance 1 :=
@@ -842,13 +763,17 @@ private theorem oracleTreeNoneToOracle_maxQueries :
 private theorem oracleTreeNoneToOracle_relEval :
     ∀ {ctx : Nat} (T : OracleQueryTree 1 ctx) (I : AxInstance .none 1)
       (Q : PV1SearchProblem 1) (ρ : Fin ctx → Nat) (y : Nat),
-      (oracleTreeNoneToOracle T).RelEval Q ρ y → T.RelEval I.toSearchProblem ρ y
-  | _, .leaf out, _, _, ρ, _, h => by cases h; exact .leaf out ρ
-  | _, .branch c t e, I, Q, ρ, y, h => by
+      (oracleTreeNoneToOracle T).RelEval Q ρ y → T.RelEval I.toSearchProblem ρ y := by
+  intro ctx T
+  induction T with
+  | leaf out => intro _ _ ρ _ h; cases h; exact .leaf out ρ
+  | branch _ _ _ iht ihe =>
+      intro I Q ρ y h
       cases h with
-      | branchTrue hc ht => exact .branchTrue hc (oracleTreeNoneToOracle_relEval t I Q ρ y ht)
-      | branchFalse hc he => exact .branchFalse hc (oracleTreeNoneToOracle_relEval e I Q ρ y he)
-  | _, .ask q cont, I, Q, ρ, y, h => by
+      | branchTrue hc ht => exact .branchTrue hc (iht I Q ρ y ht)
+      | branchFalse hc he => exact .branchFalse hc (ihe I Q ρ y he)
+  | ask q cont ih =>
+      intro I Q ρ y h
       change ((oracleTreeNoneToOracle cont).subst (Fin.cases zeroTerm PV1Term.var)).RelEval Q ρ y at h
       have hsub := OracleQueryTree.relEval_subst Q (Fin.cases zeroTerm PV1Term.var)
         (oracleTreeNoneToOracle cont) ρ y h
@@ -859,7 +784,7 @@ private theorem oracleTreeNoneToOracle_relEval :
         simp only [AxInstance.toSearchProblem, trivialSearchProblem, PV1SearchProblem.IsSolution,
           evalTermPure_zeroTerm, evalPV1Pure, evalPV1_oneFunc]
         exact ⟨Nat.le_refl 0, trivial⟩
-      exact .ask hsol (oracleTreeNoneToOracle_relEval cont I Q (consEnv 0 ρ) y hsub)
+      exact .ask hsol (ih I Q (consEnv 0 ρ) y hsub)
 
 /-- Helper: `OracleQueryTree.relEval` along `substZeroInPlace u`. -/
 private theorem oracleTree_relEval_substZero {Q : PV1SearchProblem 1} {ctx : Nat}
@@ -899,50 +824,580 @@ def PPLSWitnessesSequent {ctx : Nat} (P : PV1PPLSInstance 1)
     T.RelEval P.toSearchProblem (consEnv wIn ρ) wOut →
     evalSharp (consEnv wOut ρ) (listDisj Δ).checkWitForm = true
 
+private theorem wit_sharpConjR {ctx : Nat} {Γ Δ : List (Sigma1bFormula ctx)} {q₁ q₂ : PV1SharpFormula ctx}
+    {m₁ m₂ : Nat}
+    (ih₁ : ∃ P T, T.maxQueries ≤ m₁ ∧ PPLSWitnessesSequent P Γ (.sharp q₁ :: Δ) T)
+    (ih₂ : ∃ P T, T.maxQueries ≤ m₂ ∧ PPLSWitnessesSequent P Γ (.sharp q₂ :: Δ) T) :
+    ∃ P T, T.maxQueries ≤ Nat.max m₁ m₂ ∧ PPLSWitnessesSequent P Γ (.sharp (.conj q₁ q₂) :: Δ) T := by
+  obtain ⟨P₁, T₁, hq₁, hw₁⟩ := ih₁
+  obtain ⟨P₂, T₂, hq₂, hw₂⟩ := ih₂
+  let P := disjointUnionPPLS P₁ P₂
+  let T : OracleQueryTree 1 (ctx + 1) :=
+    .branch (q₁.rename Fin.succ) (T₂.tagQueries oneTerm) (T₁.tagQueries zeroTerm)
+  refine ⟨P, T, by
+      simp only [T, OracleQueryTree.maxQueries, OracleQueryTree.maxQueries_tagQueries]
+      exact Nat.max_le.mpr ⟨Nat.le_trans hq₂ (Nat.le_max_right _ _),
+        Nat.le_trans hq₁ (Nat.le_max_left _ _)⟩,
+    fun ρ wIn wOut hIn hrel => ?_⟩
+  dsimp only [T] at hrel
+  cases hrel with
+  | branchTrue hc ht =>
+      rw [evalSharp_weaken] at hc
+      have h2 := hw₂ ρ wIn wOut hIn (oracleTree_ppls_tagRight P₁ P₂ T₂ (consEnv wIn ρ) wOut ht)
+      rw [checkWit_listDisj_cons] at h2 ⊢
+      rcases h2 with ⟨h0, hq₂t⟩ | ⟨hne, hΔ⟩
+      · left; refine ⟨h0, ?_⟩
+        rw [checkWit_sharp] at hq₂t ⊢; simp only [evalSharp, Bool.and_eq_true]; exact ⟨hc, hq₂t⟩
+      · exact Or.inr ⟨hne, hΔ⟩
+  | branchFalse hc he =>
+      rw [evalSharp_weaken] at hc
+      have h1 := hw₁ ρ wIn wOut hIn (oracleTree_ppls_tagLeft P₁ P₂ T₁ (consEnv wIn ρ) wOut he)
+      rw [checkWit_listDisj_cons] at h1 ⊢
+      rcases h1 with ⟨_, hq₁t⟩ | ⟨hne, hΔ⟩
+      · rw [checkWit_sharp] at hq₁t; rw [hq₁t] at hc; cases hc
+      · exact Or.inr ⟨hne, hΔ⟩
+
+private theorem wit_sharpDisjL {ctx : Nat} {Γ Δ : List (Sigma1bFormula ctx)} {q₁ q₂ : PV1SharpFormula ctx}
+    {m₁ m₂ : Nat}
+    (ih₁ : ∃ P T, T.maxQueries ≤ m₁ ∧ PPLSWitnessesSequent P (.sharp q₁ :: Γ) Δ T)
+    (ih₂ : ∃ P T, T.maxQueries ≤ m₂ ∧ PPLSWitnessesSequent P (.sharp q₂ :: Γ) Δ T) :
+    ∃ P T, T.maxQueries ≤ Nat.max m₁ m₂ ∧ PPLSWitnessesSequent P (.sharp (.disj q₁ q₂) :: Γ) Δ T := by
+  obtain ⟨P₁, T₁, hq₁, hw₁⟩ := ih₁
+  obtain ⟨P₂, T₂, hq₂, hw₂⟩ := ih₂
+  let P := disjointUnionPPLS P₁ P₂
+  let T : OracleQueryTree 1 (ctx + 1) :=
+    .branch (q₁.rename Fin.succ) (T₁.tagQueries zeroTerm) (T₂.tagQueries oneTerm)
+  refine ⟨P, T, by
+      simp only [T, OracleQueryTree.maxQueries, OracleQueryTree.maxQueries_tagQueries]
+      exact Nat.max_le.mpr ⟨Nat.le_trans hq₁ (Nat.le_max_left _ _),
+        Nat.le_trans hq₂ (Nat.le_max_right _ _)⟩,
+    fun ρ wIn wOut hIn hrel => ?_⟩
+  rw [checkWit_listConj_cons, checkWit_sharp, evalSharp, Bool.or_eq_true] at hIn
+  dsimp only [T] at hrel
+  cases hrel with
+  | branchTrue hc ht =>
+      rw [evalSharp_weaken] at hc
+      exact hw₁ ρ wIn wOut (by rw [checkWit_listConj_cons, checkWit_sharp]; exact ⟨hc, hIn.2⟩)
+        (oracleTree_ppls_tagLeft P₁ P₂ T₁ (consEnv wIn ρ) wOut ht)
+  | branchFalse hc he =>
+      rw [evalSharp_weaken] at hc
+      rcases hIn.1 with h1 | h2
+      · rw [h1] at hc; cases hc
+      · exact hw₂ ρ wIn wOut (by rw [checkWit_listConj_cons, checkWit_sharp]; exact ⟨h2, hIn.2⟩)
+          (oracleTree_ppls_tagRight P₁ P₂ T₂ (consEnv wIn ρ) wOut he)
+
+private theorem wit_sharpDisjR {ctx : Nat} {Γ Δ : List (Sigma1bFormula ctx)} {q₁ q₂ : PV1SharpFormula ctx}
+    {m : Nat} (ih : ∃ P T, T.maxQueries ≤ m ∧ PPLSWitnessesSequent P Γ (.sharp q₁ :: .sharp q₂ :: Δ) T) :
+    ∃ P T, T.maxQueries ≤ m ∧ PPLSWitnessesSequent P Γ (.sharp (.disj q₁ q₂) :: Δ) T := by
+  obtain ⟨P, T, hq, hw⟩ := ih
+  let post : PV1Term false (ctx + 1 + 1) :=
+    condSharp (.eq (fstTerm (.var 0)) zeroTerm) (pairTerm zeroTerm zeroTerm) (sndTerm (.var 0))
+  refine ⟨P, T.mapOut post, by rw [OracleQueryTree.maxQueries_mapOut]; exact hq,
+    fun ρ wIn wOut hIn hrel => ?_⟩
+  obtain ⟨z, hz, rfl⟩ := T.relEval_mapOut P.toSearchProblem post (consEnv wIn ρ) wOut hrel
+  have hz' := hw ρ wIn z hIn hz
+  rw [checkWit_listDisj_cons] at hz'
+  simp only [post, evalTermPure_condSharp, evalSharp, decide_eq_true_eq, evalTermPure_fstTerm,
+    evalTermPure_var, evalTermPure_zeroTerm, consEnv_zero]
+  rcases hz' with ⟨h0, hq₁⟩ | ⟨hne0, hrest⟩
+  · simp only [h0, ↓reduceIte]; rw [checkWit_listDisj_cons]; left
+    simp only [evalTermPure_pairTerm, evalTermPure_zeroTerm, fstNat_pairNat]
+    rw [checkWit_sharp] at hq₁ ⊢
+    simp only [evalSharp, Bool.or_eq_true]; exact ⟨trivial, Or.inl hq₁⟩
+  · simp only [hne0, ↓reduceIte, evalTermPure_sndTerm]
+    rw [checkWit_listDisj_cons] at hrest ⊢
+    rcases hrest with ⟨h1, hq₂⟩ | ⟨hne1, hΔ⟩
+    · left; refine ⟨h1, ?_⟩
+      rw [checkWit_sharp] at hq₂ ⊢; simp only [evalSharp, Bool.or_eq_true]; exact Or.inr hq₂
+    · exact Or.inr ⟨hne1, hΔ⟩
+
+private theorem wit_sharpImplL {ctx : Nat} {Γ Δ : List (Sigma1bFormula ctx)} {q₁ q₂ : PV1SharpFormula ctx}
+    {m₁ m₂ : Nat}
+    (ih₁ : ∃ P T, T.maxQueries ≤ m₁ ∧ PPLSWitnessesSequent P Γ (.sharp q₁ :: Δ) T)
+    (ih₂ : ∃ P T, T.maxQueries ≤ m₂ ∧ PPLSWitnessesSequent P (.sharp q₂ :: Γ) Δ T) :
+    ∃ P T, T.maxQueries ≤ Nat.max m₁ m₂ ∧ PPLSWitnessesSequent P (.sharp (.impl q₁ q₂) :: Γ) Δ T := by
+  obtain ⟨P₁, T₁, hq₁, hw₁⟩ := ih₁
+  obtain ⟨P₂, T₂, hq₂, hw₂⟩ := ih₂
+  let P := disjointUnionPPLS P₁ P₂
+  let u₂ : PV1Term false (ctx + 1) := pairTerm zeroTerm (sndTerm (.var 0))
+  let u₁ : PV1Term false (ctx + 1) := sndTerm (.var 0)
+  let T : OracleQueryTree 1 (ctx + 1) :=
+    .branch (q₁.rename Fin.succ)
+      ((T₂.subst (substZeroInPlace u₂)).tagQueries oneTerm)
+      (((T₁.subst (substZeroInPlace u₁)).mapOut (sndTerm (.var 0))).tagQueries zeroTerm)
+  refine ⟨P, T, by
+      simp only [T, OracleQueryTree.maxQueries, OracleQueryTree.maxQueries_tagQueries,
+        OracleQueryTree.maxQueries_subst, OracleQueryTree.maxQueries_mapOut]
+      exact Nat.max_le.mpr ⟨Nat.le_trans hq₂ (Nat.le_max_right _ _),
+        Nat.le_trans hq₁ (Nat.le_max_left _ _)⟩,
+    fun ρ wIn wOut hIn hrel => ?_⟩
+  rw [checkWit_listConj_cons, checkWit_sharp, evalSharp, Bool.or_eq_true, Bool.not_eq_true'] at hIn
+  dsimp only [T] at hrel
+  cases hrel with
+  | branchTrue hc ht =>
+      rw [evalSharp_weaken] at hc
+      rcases hIn.1 with h1 | hq₂
+      · rw [hc] at h1; cases h1
+      · have ht' := oracleTree_relEval_substZero T₂ u₂ ρ wIn wOut
+          (oracleTree_ppls_tagRight P₁ P₂ (T₂.subst (substZeroInPlace u₂)) (consEnv wIn ρ) wOut ht)
+        simp only [u₂, evalTermPure_pairTerm, evalTermPure_zeroTerm, evalTermPure_sndTerm,
+          evalTermPure_var, consEnv_zero] at ht'
+        exact hw₂ ρ (pairNat 0 (sndNat wIn)) wOut
+          (by rw [checkWit_listConj_cons, checkWit_sharp, sndNat_pairNat]; exact ⟨hq₂, hIn.2⟩) ht'
+  | branchFalse hc he =>
+      rw [evalSharp_weaken] at hc
+      have he' := oracleTree_ppls_tagLeft P₁ P₂
+        ((T₁.subst (substZeroInPlace u₁)).mapOut (sndTerm (.var 0))) (consEnv wIn ρ) wOut he
+      obtain ⟨z, hz, rfl⟩ := OracleQueryTree.relEval_mapOut P₁.toSearchProblem
+        (sndTerm (.var 0)) (T₁.subst (substZeroInPlace u₁)) (consEnv wIn ρ) wOut he'
+      have hz' := oracleTree_relEval_substZero T₁ u₁ ρ wIn z hz
+      simp only [u₁, evalTermPure_sndTerm, evalTermPure_var, consEnv_zero] at hz'
+      have hres := hw₁ ρ (sndNat wIn) z hIn.2 hz'
+      rw [checkWit_listDisj_cons] at hres
+      rcases hres with ⟨_, hq₁t⟩ | ⟨_, hΔ⟩
+      · rw [checkWit_sharp] at hq₁t; rw [hq₁t] at hc; cases hc
+      · simpa only [evalTermPure_sndTerm, evalTermPure_var, consEnv_zero] using hΔ
+
+private theorem wit_sharpImplR {ctx : Nat} {Γ Δ : List (Sigma1bFormula ctx)} {q₁ q₂ : PV1SharpFormula ctx}
+    {m : Nat} (ih : ∃ P T, T.maxQueries ≤ m ∧ PPLSWitnessesSequent P (.sharp q₁ :: Γ) (.sharp q₂ :: Δ) T) :
+    ∃ P T, T.maxQueries ≤ m ∧ PPLSWitnessesSequent P Γ (.sharp (.impl q₁ q₂) :: Δ) T := by
+  obtain ⟨P, T, hq, hw⟩ := ih
+  let u : PV1Term false (ctx + 1) := pairTerm zeroTerm (.var 0)
+  let post : PV1Term false (ctx + 1 + 1) :=
+    condSharp (.eq (fstTerm (.var 0)) zeroTerm) (pairTerm zeroTerm zeroTerm) (.var 0)
+  let T' : OracleQueryTree 1 (ctx + 1) :=
+    .branch (q₁.rename Fin.succ) ((T.subst (substZeroInPlace u)).mapOut post)
+      (.leaf (pairTerm zeroTerm zeroTerm))
+  refine ⟨P, T', by
+      simp only [T', OracleQueryTree.maxQueries, OracleQueryTree.maxQueries_mapOut,
+        OracleQueryTree.maxQueries_subst]
+      exact Nat.max_le.mpr ⟨hq, Nat.zero_le _⟩,
+    fun ρ wIn wOut hIn hrel => ?_⟩
+  dsimp only [T'] at hrel
+  cases hrel with
+  | branchTrue hc ht =>
+      rw [evalSharp_weaken] at hc
+      obtain ⟨z, hz, rfl⟩ := OracleQueryTree.relEval_mapOut P.toSearchProblem post
+        (T.subst (substZeroInPlace u)) (consEnv wIn ρ) wOut ht
+      have hz' := oracleTree_relEval_substZero T u ρ wIn z hz
+      simp only [u, evalTermPure_pairTerm, evalTermPure_zeroTerm, evalTermPure_var, consEnv_zero] at hz'
+      have hres := hw ρ (pairNat 0 wIn) z (by
+        rw [checkWit_listConj_cons, checkWit_sharp, sndNat_pairNat]; exact ⟨hc, hIn⟩) hz'
+      rw [checkWit_listDisj_cons] at hres
+      simp only [post, evalTermPure_condSharp, evalSharp, decide_eq_true_eq,
+        evalTermPure_fstTerm, evalTermPure_var, evalTermPure_zeroTerm, consEnv_zero]
+      rcases hres with ⟨h0, hq₂⟩ | ⟨hne0, hrest⟩
+      · simp only [h0, ↓reduceIte]; rw [checkWit_listDisj_cons]; left
+        simp only [evalTermPure_pairTerm, evalTermPure_zeroTerm, fstNat_pairNat]
+        rw [checkWit_sharp] at hq₂ ⊢; simp only [evalSharp, Bool.or_eq_true]; exact ⟨trivial, Or.inr hq₂⟩
+      · simp only [hne0, ↓reduceIte]; rw [checkWit_listDisj_cons]; exact Or.inr ⟨hne0, hrest⟩
+  | branchFalse hc he =>
+      cases he; rw [evalSharp_weaken] at hc
+      rw [checkWit_listDisj_cons]; left
+      simp only [evalTermPure_pairTerm, evalTermPure_zeroTerm, fstNat_pairNat,
+        checkWit_sharp, evalSharp, Bool.or_eq_true, Bool.not_eq_true', hc]
+      exact ⟨trivial, Or.inl trivial⟩
+
+private theorem wit_sAllR {ctx : Nat} {Γ Δ : List (Sigma1bFormula ctx)}
+    {b : PV1Term false ctx} {q : PV1SharpFormula (ctx + 1)} {m : Nat}
+    (ih : ∃ P T, T.maxQueries ≤ m ∧ PPLSWitnessesSequent P
+      (.sharp (.le (.var 0) (bitLenTerm (b.rename Fin.succ))) :: Γ.map (Sigma1bFormula.rename Fin.succ))
+      (.sharp q :: Δ.map (Sigma1bFormula.rename Fin.succ)) T) :
+    ∃ P T, T.maxQueries ≤ m ∧ PPLSWitnessesSequent P Γ (.sharp (.sAll b q) :: Δ) T := by
+  obtain ⟨P, T, hq, hw⟩ := ih
+  let ce : PV1Term false (ctx + 1) := (sAllCounterexTerm b q).rename Fin.succ
+  let cond : PV1SharpFormula (ctx + 1) := (PV1SharpFormula.sAll b q).rename Fin.succ
+  let post : OracleQueryTree 1 (ctx + 1) := .branch cond (.leaf (pairTerm zeroTerm zeroTerm))
+    (T.subst (Fin.cases (pairTerm zeroTerm (.var 0)) (Fin.cases ce (fun i => .var i.succ))))
+  refine ⟨P, post, by
+      simp only [post, OracleQueryTree.maxQueries, OracleQueryTree.maxQueries_subst,
+        Nat.zero_le, Nat.max_eq_right]
+      exact hq,
+    fun ρ wIn wOut hIn hrel => ?_⟩
+  dsimp only [post] at hrel
+  cases hrel with
+  | branchTrue hc ht =>
+      cases ht; rw [evalSharp_weaken] at hc
+      rw [checkWit_listDisj_cons]; left
+      simp only [evalTermPure_pairTerm, evalTermPure_zeroTerm, fstNat_pairNat, checkWit_sharp]
+      exact ⟨trivial, hc⟩
+  | branchFalse hc he =>
+      rw [evalSharp_weaken] at hc
+      have hce := evalSharp_sAllCounterexTerm ρ b q hc
+      have he' := oracleTree_relEval_finCases2 T (pairTerm zeroTerm (.var 0)) ce ρ wIn wOut he
+      simp only [ce, evalTermPure_pairTerm, evalTermPure_zeroTerm, evalTermPure_var,
+        evalTermPure_weaken, consEnv_zero] at he'
+      have hres := hw (consEnv (evalTermPure ρ (sAllCounterexTerm b q)) ρ) (pairNat 0 wIn) wOut (by
+        rw [checkWit_listConj_cons, checkWit_sharp, sndNat_pairNat,
+          listConj_map_rename, evalSharp_checkWit_rename]
+        refine ⟨?_, hIn⟩
+        simp only [evalSharp, decide_eq_true_eq, evalTermPure_var, consEnv_zero,
+          evalTermPure_bitLen_weaken, decide_eq_true hce.1]) he'
+      rw [checkWit_listDisj_cons] at hres
+      rcases hres with ⟨_, hqT⟩ | ⟨hne, hΔ⟩
+      · rw [checkWit_sharp] at hqT; exact absurd hqT (by simp [hce.2])
+      · rw [listDisj_map_rename, evalSharp_checkWit_rename] at hΔ
+        rw [checkWit_listDisj_cons]; exact Or.inr ⟨hne, hΔ⟩
+
+private theorem wit_sExL {ctx : Nat} {Γ Δ : List (Sigma1bFormula ctx)}
+    {b : PV1Term false ctx} {q : PV1SharpFormula (ctx + 1)} {m : Nat}
+    (ih : ∃ P T, T.maxQueries ≤ m ∧ PPLSWitnessesSequent P
+      (.sharp (.le (.var 0) (bitLenTerm (b.rename Fin.succ))) :: .sharp q ::
+        Γ.map (Sigma1bFormula.rename Fin.succ))
+      (Δ.map (Sigma1bFormula.rename Fin.succ)) T) :
+    ∃ P T, T.maxQueries ≤ m ∧ PPLSWitnessesSequent P (.sharp (.sEx b q) :: Γ) Δ T := by
+  obtain ⟨P, T, hq, hw⟩ := ih
+  let wWit : PV1Term false (ctx + 1) := (sExWitnessTerm b q).rename Fin.succ
+  let a0 : PV1Term false (ctx + 1) := pairTerm zeroTerm (pairTerm zeroTerm (sndTerm (.var 0)))
+  refine ⟨P, T.subst (Fin.cases a0 (Fin.cases wWit (fun i => .var i.succ))),
+    by rw [OracleQueryTree.maxQueries_subst]; exact hq, fun ρ wIn wOut hIn hrel => ?_⟩
+  rw [checkWit_listConj_cons, checkWit_sharp] at hIn
+  have hEx := evalSharp_sExWitnessTerm ρ b q hIn.1
+  have hrel' := oracleTree_relEval_finCases2 T a0 wWit ρ wIn wOut hrel
+  simp only [a0, wWit, evalTermPure_pairTerm, evalTermPure_zeroTerm, evalTermPure_sndTerm,
+    evalTermPure_var, evalTermPure_weaken, consEnv_zero] at hrel'
+  have hres := hw (consEnv (evalTermPure ρ (sExWitnessTerm b q)) ρ)
+    (pairNat 0 (pairNat 0 (sndNat wIn))) wOut (by
+      rw [checkWit_listConj_cons, checkWit_sharp, sndNat_pairNat,
+        checkWit_listConj_cons, checkWit_sharp, sndNat_pairNat,
+        listConj_map_rename, evalSharp_checkWit_rename]
+      refine ⟨?_, hEx.2, hIn.2⟩
+      simp only [evalSharp, decide_eq_true_eq, evalTermPure_var, consEnv_zero,
+        evalTermPure_bitLen_weaken, decide_eq_true hEx.1]) hrel'
+  rwa [listDisj_map_rename, evalSharp_checkWit_rename] at hres
+
+private theorem wit_conjR {ctx : Nat} {Γ Δ : List (Sigma1bFormula ctx)} {φ ψ : Sigma1bFormula ctx}
+    {m₁ m₂ : Nat}
+    (ih₁ : ∃ P T, T.maxQueries ≤ m₁ ∧ PPLSWitnessesSequent P Γ (φ :: Δ) T)
+    (ih₂ : ∃ P T, T.maxQueries ≤ m₂ ∧ PPLSWitnessesSequent P Γ (ψ :: Δ) T) :
+    ∃ P T, T.maxQueries ≤ m₁ + m₂ ∧ PPLSWitnessesSequent P Γ (.conj φ ψ :: Δ) T := by
+  obtain ⟨P₁, T₁, hq₁, hw₁⟩ := ih₁
+  obtain ⟨P₂, T₂, hq₂, hw₂⟩ := ih₂
+  let P := disjointUnionPPLS P₁ P₂
+  let post : OracleQueryTree 1 (ctx + 2) :=
+    .branch (.eq (fstTerm (.var 0)) zeroTerm)
+      (((T₂.rename Fin.succ).tagQueries oneTerm).mapOut
+        (condSharp (.eq (fstTerm (.var 0)) zeroTerm)
+          (pairTerm zeroTerm (pairTerm (sndTerm (.var 1)) (sndTerm (.var 0)))) (.var 0)))
+      (.leaf (.var 0))
+  let T : OracleQueryTree 1 (ctx + 1) := (T₁.tagQueries zeroTerm).bind post
+  refine ⟨P, T, by
+      have hb := OracleQueryTree.maxQueries_bind (T₁.tagQueries zeroTerm) post
+      simp only [OracleQueryTree.maxQueries_tagQueries, post, OracleQueryTree.maxQueries,
+        OracleQueryTree.maxQueries_mapOut, OracleQueryTree.maxQueries_rename, Nat.max_zero] at hb
+      exact Nat.le_trans hb (Nat.add_le_add hq₁ hq₂),
+    fun ρ wIn wOut hIn hrel => ?_⟩
+  obtain ⟨z₁, hz₁, hpost⟩ := OracleQueryTree.relEval_bind P.toSearchProblem
+    (T₁.tagQueries zeroTerm) post (consEnv wIn ρ) wOut hrel
+  have h1 := hw₁ ρ wIn z₁ hIn (oracleTree_ppls_tagLeft P₁ P₂ T₁ (consEnv wIn ρ) z₁ hz₁)
+  rw [checkWit_listDisj_cons] at h1
+  dsimp only [post] at hpost
+  cases hpost with
+  | branchTrue hc ht =>
+      simp only [evalSharp, decide_eq_true_eq, evalTermPure_fstTerm, evalTermPure_var,
+        evalTermPure_zeroTerm, consEnv_zero] at hc
+      have hφ : evalSharp (consEnv (sndNat z₁) ρ) φ.checkWitForm = true := by
+        rcases h1 with ⟨_, hφ⟩ | ⟨hne, _⟩; exact hφ; exact absurd hc hne
+      obtain ⟨z₂, hz₂, rfl⟩ := OracleQueryTree.relEval_mapOut P.toSearchProblem _ _
+        (consEnv z₁ (consEnv wIn ρ)) wOut ht
+      have hz₂' := T₂.relEval_rename P₂.toSearchProblem Fin.succ (consEnv z₁ (consEnv wIn ρ)) z₂
+        (oracleTree_ppls_tagRight P₁ P₂ (T₂.rename Fin.succ) (consEnv z₁ (consEnv wIn ρ)) z₂ hz₂)
+      have h2 := hw₂ ρ wIn z₂ hIn hz₂'
+      rw [checkWit_listDisj_cons] at h2
+      simp only [evalTermPure_condSharp, evalSharp, decide_eq_true_eq, evalTermPure_fstTerm,
+        evalTermPure_var, evalTermPure_zeroTerm, consEnv_zero]
+      rcases h2 with ⟨h0, hψ⟩ | ⟨hne, hΔ⟩
+      · simp only [h0, ↓reduceIte]; rw [checkWit_listDisj_cons]; left
+        simp only [evalTermPure_pairTerm, evalTermPure_zeroTerm, evalTermPure_sndTerm,
+          evalTermPure_var, consEnv_zero, PV1BoundedArithmetic.consEnv_succ,
+          fstNat_pairNat, sndNat_pairNat, checkWit_conj]
+        exact ⟨trivial, hφ, hψ⟩
+      · simp only [hne, ↓reduceIte]; rw [checkWit_listDisj_cons]; exact Or.inr ⟨hne, hΔ⟩
+  | branchFalse hc he =>
+      simp only [evalSharp, decide_eq_false_iff_not, evalTermPure_fstTerm, evalTermPure_var,
+        evalTermPure_zeroTerm, consEnv_zero] at hc
+      cases he; rw [checkWit_listDisj_cons]
+      rcases h1 with ⟨h0, _⟩ | ⟨hne, hΔ⟩
+      · exact absurd h0 hc
+      · simp only [evalTermPure_var, consEnv_zero]; exact Or.inr ⟨hne, hΔ⟩
+
+private theorem wit_disjL {ctx : Nat} {Γ Δ : List (Sigma1bFormula ctx)} {φ ψ : Sigma1bFormula ctx}
+    {m₁ m₂ : Nat}
+    (ih₁ : ∃ P T, T.maxQueries ≤ m₁ ∧ PPLSWitnessesSequent P (φ :: Γ) Δ T)
+    (ih₂ : ∃ P T, T.maxQueries ≤ m₂ ∧ PPLSWitnessesSequent P (ψ :: Γ) Δ T) :
+    ∃ P T, T.maxQueries ≤ Nat.max m₁ m₂ ∧ PPLSWitnessesSequent P (.disj φ ψ :: Γ) Δ T := by
+  obtain ⟨P₁, T₁, hq₁, hw₁⟩ := ih₁
+  obtain ⟨P₂, T₂, hq₂, hw₂⟩ := ih₂
+  let P := disjointUnionPPLS P₁ P₂
+  let u : PV1Term false (ctx + 1) := pairTerm (sndTerm (fstTerm (.var 0))) (sndTerm (.var 0))
+  let T : OracleQueryTree 1 (ctx + 1) :=
+    .branch (.eq (fstTerm (fstTerm (.var 0))) zeroTerm)
+      ((T₁.subst (substZeroInPlace u)).tagQueries zeroTerm)
+      ((T₂.subst (substZeroInPlace u)).tagQueries oneTerm)
+  refine ⟨P, T, by
+      simp only [T, OracleQueryTree.maxQueries, OracleQueryTree.maxQueries_tagQueries,
+        OracleQueryTree.maxQueries_subst]
+      exact Nat.max_le.mpr ⟨Nat.le_trans hq₁ (Nat.le_max_left _ _),
+        Nat.le_trans hq₂ (Nat.le_max_right _ _)⟩,
+    fun ρ wIn wOut hIn hrel => ?_⟩
+  rw [checkWit_listConj_cons, checkWit_disj] at hIn
+  dsimp only [T] at hrel
+  cases hrel with
+  | branchTrue hc ht =>
+      simp only [evalSharp, decide_eq_true_eq, evalTermPure_fstTerm, evalTermPure_var,
+        evalTermPure_zeroTerm, consEnv_zero] at hc
+      have hφ : evalSharp (consEnv (sndNat (fstNat wIn)) ρ) φ.checkWitForm = true := by
+        rcases hIn.1 with ⟨_, hφ⟩ | ⟨hne, _⟩; exact hφ; exact absurd hc hne
+      have ht' := oracleTree_relEval_substZero T₁ u ρ wIn wOut
+        (oracleTree_ppls_tagLeft P₁ P₂ (T₁.subst (substZeroInPlace u)) (consEnv wIn ρ) wOut ht)
+      simp only [u, evalTermPure_pairTerm, evalTermPure_fstTerm, evalTermPure_sndTerm,
+        evalTermPure_var, consEnv_zero] at ht'
+      exact hw₁ ρ _ wOut (by rw [checkWit_listConj_cons, fstNat_pairNat, sndNat_pairNat]; exact ⟨hφ, hIn.2⟩) ht'
+  | branchFalse hc he =>
+      simp only [evalSharp, decide_eq_false_iff_not, evalTermPure_fstTerm, evalTermPure_var,
+        evalTermPure_zeroTerm, consEnv_zero] at hc
+      have hψ : evalSharp (consEnv (sndNat (fstNat wIn)) ρ) ψ.checkWitForm = true := by
+        rcases hIn.1 with ⟨h0, _⟩ | ⟨_, hψ⟩; exact absurd h0 hc; exact hψ
+      have he' := oracleTree_relEval_substZero T₂ u ρ wIn wOut
+        (oracleTree_ppls_tagRight P₁ P₂ (T₂.subst (substZeroInPlace u)) (consEnv wIn ρ) wOut he)
+      simp only [u, evalTermPure_pairTerm, evalTermPure_fstTerm, evalTermPure_sndTerm,
+        evalTermPure_var, consEnv_zero] at he'
+      exact hw₂ ρ _ wOut (by rw [checkWit_listConj_cons, fstNat_pairNat, sndNat_pairNat]; exact ⟨hψ, hIn.2⟩) he'
+
+private theorem wit_disjR {ctx : Nat} {Γ Δ : List (Sigma1bFormula ctx)} {φ ψ : Sigma1bFormula ctx}
+    {m : Nat} (ih : ∃ P T, T.maxQueries ≤ m ∧ PPLSWitnessesSequent P Γ (φ :: ψ :: Δ) T) :
+    ∃ P T, T.maxQueries ≤ m ∧ PPLSWitnessesSequent P Γ (.disj φ ψ :: Δ) T := by
+  obtain ⟨P, T, hq, hw⟩ := ih
+  let post : PV1Term false (ctx + 1 + 1) :=
+    condSharp (.eq (fstTerm (.var 0)) zeroTerm)
+      (pairTerm zeroTerm (pairTerm zeroTerm (sndTerm (.var 0))))
+      (condSharp (.eq (fstTerm (sndTerm (.var 0))) zeroTerm)
+        (pairTerm zeroTerm (pairTerm oneTerm (sndTerm (sndTerm (.var 0)))))
+        (pairTerm oneTerm (sndTerm (sndTerm (.var 0)))))
+  refine ⟨P, T.mapOut post, by rw [OracleQueryTree.maxQueries_mapOut]; exact hq,
+    fun ρ wIn wOut hIn hrel => ?_⟩
+  obtain ⟨z, hz, rfl⟩ := T.relEval_mapOut P.toSearchProblem post (consEnv wIn ρ) wOut hrel
+  have hz' := hw ρ wIn z hIn hz
+  rw [checkWit_listDisj_cons] at hz'
+  simp only [post, evalTermPure_condSharp, evalSharp, decide_eq_true_eq,
+    evalTermPure_fstTerm, evalTermPure_var, evalTermPure_zeroTerm, consEnv_zero]
+  rcases hz' with ⟨h0, hφ⟩ | ⟨hne0, hrest⟩
+  · simp only [h0, ↓reduceIte]; rw [checkWit_listDisj_cons]; left
+    simp only [evalTermPure_pairTerm, evalTermPure_zeroTerm, evalTermPure_sndTerm,
+      evalTermPure_var, consEnv_zero, fstNat_pairNat, sndNat_pairNat, checkWit_disj]
+    exact ⟨trivial, Or.inl ⟨trivial, hφ⟩⟩
+  · simp only [hne0, ↓reduceIte]; rw [checkWit_listDisj_cons] at hrest
+    rcases hrest with ⟨h1, hψ⟩ | ⟨hne1, hΔ⟩
+    · simp only [evalTermPure_sndTerm, evalTermPure_var, consEnv_zero, h1, ↓reduceIte]
+      rw [checkWit_listDisj_cons]; left
+      simp only [evalTermPure_pairTerm, evalTermPure_zeroTerm, evalTermPure_oneTerm,
+        evalTermPure_sndTerm, evalTermPure_var, consEnv_zero, fstNat_pairNat, sndNat_pairNat, checkWit_disj]
+      exact ⟨trivial, Or.inr ⟨Nat.one_ne_zero, hψ⟩⟩
+    · simp only [evalTermPure_sndTerm, evalTermPure_var, consEnv_zero, hne1, ↓reduceIte]
+      rw [checkWit_listDisj_cons]; right
+      simp only [evalTermPure_pairTerm, evalTermPure_oneTerm, evalTermPure_sndTerm,
+        evalTermPure_var, consEnv_zero, fstNat_pairNat, sndNat_pairNat]
+      exact ⟨Nat.one_ne_zero, hΔ⟩
+
+private theorem wit_bExR {ctx : Nat} {Γ Δ : List (Sigma1bFormula ctx)}
+    {b : PV1Term false ctx} {φ : Sigma1bFormula (ctx + 1)} (t : PV1Term false ctx) {m₁ m₂ : Nat}
+    (ih₁ : ∃ P T, T.maxQueries ≤ m₁ ∧ PPLSWitnessesSequent P Γ (.sharp (.le t b) :: Δ) T)
+    (ih₂ : ∃ P T, T.maxQueries ≤ m₂ ∧ PPLSWitnessesSequent P Γ (φ.subst (substOne t) :: Δ) T) :
+    ∃ P T, T.maxQueries ≤ m₁ + m₂ ∧ PPLSWitnessesSequent P Γ (.bEx b φ :: Δ) T := by
+  obtain ⟨P₁, T₁, hq₁, hw₁⟩ := ih₁
+  obtain ⟨P₂, T₂, hq₂, hw₂⟩ := ih₂
+  let P := disjointUnionPPLS P₁ P₂
+  let tW : PV1Term false (ctx + 1 + 1) := (t.rename Fin.succ).rename Fin.succ
+  let post : OracleQueryTree 1 (ctx + 2) :=
+    .branch (.eq (fstTerm (.var 0)) zeroTerm)
+      (((T₂.rename Fin.succ).tagQueries oneTerm).mapOut
+        (condSharp (.eq (fstTerm (.var 0)) zeroTerm)
+          (pairTerm zeroTerm (pairTerm (tW.rename Fin.succ) (sndTerm (.var 0)))) (.var 0)))
+      (.leaf (.var 0))
+  let T : OracleQueryTree 1 (ctx + 1) := (T₁.tagQueries zeroTerm).bind post
+  refine ⟨P, T, by
+      have hb := OracleQueryTree.maxQueries_bind (T₁.tagQueries zeroTerm) post
+      simp only [OracleQueryTree.maxQueries_tagQueries, post, OracleQueryTree.maxQueries,
+        OracleQueryTree.maxQueries_mapOut, OracleQueryTree.maxQueries_rename, Nat.max_zero] at hb
+      exact Nat.le_trans hb (Nat.add_le_add hq₁ hq₂),
+    fun ρ wIn wOut hIn hrel => ?_⟩
+  obtain ⟨z₁, hz₁, hpost⟩ := OracleQueryTree.relEval_bind P.toSearchProblem
+    (T₁.tagQueries zeroTerm) post (consEnv wIn ρ) wOut hrel
+  have h1 := hw₁ ρ wIn z₁ hIn (oracleTree_ppls_tagLeft P₁ P₂ T₁ (consEnv wIn ρ) z₁ hz₁)
+  rw [checkWit_listDisj_cons, checkWit_sharp] at h1
+  dsimp only [post] at hpost
+  cases hpost with
+  | branchTrue hc ht =>
+      simp only [evalSharp, decide_eq_true_eq, evalTermPure_fstTerm, evalTermPure_var,
+        evalTermPure_zeroTerm, consEnv_zero] at hc
+      have hle : evalTermPure ρ t ≤ evalTermPure ρ b := by
+        rcases h1 with ⟨_, hle⟩ | ⟨hne, _⟩
+        · simp only [evalSharp, decide_eq_true_eq] at hle; exact hle
+        · exact absurd hc hne
+      obtain ⟨z₂, hz₂, rfl⟩ := OracleQueryTree.relEval_mapOut P.toSearchProblem _ _
+        (consEnv z₁ (consEnv wIn ρ)) wOut ht
+      have hz₂' := T₂.relEval_rename P₂.toSearchProblem Fin.succ (consEnv z₁ (consEnv wIn ρ)) z₂
+        (oracleTree_ppls_tagRight P₁ P₂ (T₂.rename Fin.succ) (consEnv z₁ (consEnv wIn ρ)) z₂ hz₂)
+      have h2 := hw₂ ρ wIn z₂ hIn hz₂'
+      rw [checkWit_listDisj_cons] at h2
+      simp only [evalTermPure_condSharp, evalSharp, decide_eq_true_eq, evalTermPure_fstTerm,
+        evalTermPure_var, evalTermPure_zeroTerm, consEnv_zero]
+      rcases h2 with ⟨h0, hφt⟩ | ⟨hne, hΔ⟩
+      · simp only [h0, ↓reduceIte]; rw [checkWit_listDisj_cons]; left
+        simp only [evalTermPure_pairTerm, evalTermPure_zeroTerm, evalTermPure_sndTerm,
+          evalTermPure_var, consEnv_zero, fstNat_pairNat, sndNat_pairNat,
+          checkWit_bEx, tW, evalTermPure_weaken]
+        refine ⟨trivial, hle, ?_⟩
+        rw [evalSharp_checkWit_subst] at hφt
+        have henv : (fun i => evalTermPure ρ (substOne t i)) = consEnv (evalTermPure ρ t) ρ := by
+          funext i; cases i using Fin.cases <;> rfl
+        rw [henv] at hφt; exact hφt
+      · simp only [hne, ↓reduceIte]; rw [checkWit_listDisj_cons]; exact Or.inr ⟨hne, hΔ⟩
+  | branchFalse hc he =>
+      simp only [evalSharp, decide_eq_false_iff_not, evalTermPure_fstTerm, evalTermPure_var,
+        evalTermPure_zeroTerm, consEnv_zero] at hc
+      cases he; rw [checkWit_listDisj_cons]
+      rcases h1 with ⟨h0, _⟩ | ⟨hne, hΔ⟩
+      · exact absurd h0 hc
+      · simp only [evalTermPure_var, consEnv_zero]; exact Or.inr ⟨hne, hΔ⟩
+
+private theorem wit_cut {ctx : Nat} {Γ Δ : List (Sigma1bFormula ctx)} (A : Sigma1bFormula ctx)
+    {m₁ m₂ : Nat}
+    (ih₁ : ∃ P T, T.maxQueries ≤ m₁ ∧ PPLSWitnessesSequent P Γ (A :: Δ) T)
+    (ih₂ : ∃ P T, T.maxQueries ≤ m₂ ∧ PPLSWitnessesSequent P (A :: Γ) Δ T) :
+    ∃ P T, T.maxQueries ≤ m₁ + m₂ ∧ PPLSWitnessesSequent P Γ Δ T := by
+  obtain ⟨P₁, T₁, hq₁, hw₁⟩ := ih₁
+  obtain ⟨P₂, T₂, hq₂, hw₂⟩ := ih₂
+  let P := disjointUnionPPLS P₁ P₂
+  let σ₂ : Fin (ctx + 1) → PV1Term false (ctx + 2) :=
+    Fin.cases (pairTerm (sndTerm (.var 0)) (.var 1)) (fun i => .var i.succ.succ)
+  let post : OracleQueryTree 1 (ctx + 2) :=
+    .branch (.eq (fstTerm (.var 0)) zeroTerm)
+      ((T₂.subst σ₂).tagQueries oneTerm) (.leaf (sndTerm (.var 0)))
+  let T : OracleQueryTree 1 (ctx + 1) := (T₁.tagQueries zeroTerm).bind post
+  refine ⟨P, T, by
+      have hb := OracleQueryTree.maxQueries_bind (T₁.tagQueries zeroTerm) post
+      simp only [OracleQueryTree.maxQueries_tagQueries, post, OracleQueryTree.maxQueries,
+        OracleQueryTree.maxQueries_subst, Nat.max_zero] at hb
+      exact Nat.le_trans hb (Nat.add_le_add hq₁ hq₂),
+    fun ρ wIn wOut hIn hrel => ?_⟩
+  obtain ⟨z₁, hz₁, hpost⟩ := OracleQueryTree.relEval_bind P.toSearchProblem
+    (T₁.tagQueries zeroTerm) post (consEnv wIn ρ) wOut hrel
+  have h1 := hw₁ ρ wIn z₁ hIn (oracleTree_ppls_tagLeft P₁ P₂ T₁ (consEnv wIn ρ) z₁ hz₁)
+  rw [checkWit_listDisj_cons] at h1
+  dsimp only [post] at hpost
+  cases hpost with
+  | branchTrue hc ht =>
+      simp only [evalSharp, decide_eq_true_eq, evalTermPure_fstTerm, evalTermPure_var,
+        evalTermPure_zeroTerm, consEnv_zero] at hc
+      have hA : evalSharp (consEnv (sndNat z₁) ρ) A.checkWitForm = true := by
+        rcases h1 with ⟨_, hA⟩ | ⟨hne, _⟩; exact hA; exact absurd hc hne
+      have ht' := T₂.relEval_subst P₂.toSearchProblem σ₂ (consEnv z₁ (consEnv wIn ρ)) wOut
+        (oracleTree_ppls_tagRight P₁ P₂ (T₂.subst σ₂) (consEnv z₁ (consEnv wIn ρ)) wOut ht)
+      have henv : (fun i => evalTermPure (consEnv z₁ (consEnv wIn ρ)) (σ₂ i)) =
+          consEnv (pairNat (sndNat z₁) wIn) ρ := by
+        funext i; cases i using Fin.cases with
+        | zero => simp only [σ₂, Fin.cases_zero, evalTermPure_pairTerm, evalTermPure_sndTerm,
+            evalTermPure_var, consEnv_zero]; rfl
+        | succ _ => rfl
+      rw [henv] at ht'
+      exact hw₂ ρ _ wOut (by rw [checkWit_listConj_cons, fstNat_pairNat, sndNat_pairNat]; exact ⟨hA, hIn⟩) ht'
+  | branchFalse hc he =>
+      simp only [evalSharp, decide_eq_false_iff_not, evalTermPure_fstTerm, evalTermPure_var,
+        evalTermPure_zeroTerm, consEnv_zero] at hc
+      cases he; rcases h1 with ⟨h0, _⟩ | ⟨_, hΔ⟩
+      · exact absurd h0 hc
+      · simp only [evalTermPure_sndTerm, evalTermPure_var, consEnv_zero]; exact hΔ
+
+private theorem wit_axPLS {ctx : Nat} {Γ Δ : List (Sigma1bFormula ctx)} (P : PV1PLSInstance ctx) :
+    ∃ P' T, T.maxQueries ≤ 1 ∧ PPLSWitnessesSequent P' Γ (P.totalityFormula :: Δ) T := by
+  let P' : PV1PPLSInstance 1 := ⟨AxInstance.packArity1 (ax := .pls) P, AxInstance.default1 .wphp⟩
+  let qVec : Fin 1 → PV1Term false (ctx + 1) := fun _ => (packTermVec PV1Term.var).rename Fin.succ
+  refine ⟨P', .ask qVec (.leaf (pairTerm zeroTerm (pairTerm (fstTerm (.var 0)) zeroTerm))),
+    Nat.le_refl 1, fun ρ wIn wOut _ hrel => ?_⟩
+  cases hrel with
+  | ask ha hcont =>
+      cases hcont; rw [PV1PPLSInstance.toSearchProblem_isSolution_iff] at ha
+      have hq : (fun _ : Fin 1 => evalTermPure (consEnv wIn ρ) (qVec 0)) =
+          (fun _ => evalTermPure ρ (packTermVec PV1Term.var)) := by
+        funext _; simp only [qVec, evalTermPure_weaken]
+      rw [hq] at ha
+      have hsol := (AxInstance.packArity1_isSolution_iff (ax := .pls) P ρ _).mp
+        (by simpa [AxInstance.toSearchProblem, plsToSearchProblem_isSolution_iff] using ha.2.1)
+      dsimp only [AxInstance.toSearchProblem] at hsol; rw [plsToSearchProblem_isSolution_iff] at hsol
+      rw [checkWit_listDisj_cons]; left
+      simp only [evalTermPure_pairTerm, evalTermPure_zeroTerm, evalTermPure_fstTerm,
+        evalTermPure_var, consEnv_zero, fstNat_pairNat, sndNat_pairNat,
+        PV1PLSInstance.totalityFormula, checkWit_bEx, checkWit_sharp]
+      refine ⟨trivial, hsol.1, ?_⟩
+      simp only [PV1PLSInstance.isLocalOptForm, evalSharp, decide_eq_true_eq, P.eval_nextCost]
+      exact hsol.2
+
+private theorem wit_axWPHP {ctx : Nat} {Γ Δ : List (Sigma1bFormula ctx)} (W : PV1WeakPigeonInstance ctx) :
+    ∃ P'' T, T.maxQueries ≤ 1 ∧ PPLSWitnessesSequent P'' Γ (W.totalityFormula :: Δ) T := by
+  let P'' : PV1PPLSInstance 1 := ⟨AxInstance.default1 .pls, AxInstance.packArity1 (ax := .wphp) W⟩
+  let qVec : Fin 1 → PV1Term false (ctx + 1) := fun _ => (packTermVec PV1Term.var).rename Fin.succ
+  refine ⟨P'', .ask qVec (.leaf (pairTerm zeroTerm (pairTerm (sndTerm (.var 0)) zeroTerm))),
+    Nat.le_refl 1, fun ρ wIn wOut _ hrel => ?_⟩
+  cases hrel with
+  | ask ha hcont =>
+      cases hcont; rw [PV1PPLSInstance.toSearchProblem_isSolution_iff] at ha
+      have hq : (fun _ : Fin 1 => evalTermPure (consEnv wIn ρ) (qVec 0)) =
+          (fun _ => evalTermPure ρ (packTermVec PV1Term.var)) := by
+        funext _; simp only [qVec, evalTermPure_weaken]
+      rw [hq] at ha
+      have hsol := (AxInstance.packArity1_isSolution_iff (ax := .wphp) W ρ _).mp (by
+        simpa [AxInstance.toSearchProblem, PV1WeakPigeonInstance.toSearchProblem_isSolution_iff] using ha.2.2)
+      dsimp only [AxInstance.toSearchProblem] at hsol
+      rw [PV1WeakPigeonInstance.toSearchProblem_isSolution_iff] at hsol
+      rw [checkWit_listDisj_cons]; left
+      simp only [evalTermPure_pairTerm, evalTermPure_zeroTerm, evalTermPure_sndTerm,
+        evalTermPure_var, consEnv_zero, fstNat_pairNat, sndNat_pairNat,
+        PV1WeakPigeonInstance.totalityFormula, checkWit_bEx, checkWit_sharp]
+      exact ⟨trivial, hsol.1, (W.eval_isSolutionForm_iff ρ _).mpr hsol.2⟩
+
 /-- **Sequent Witnessing for `T12PlusWPHPProof` (`t12PlusWPHP_sequent_witnessing`):**
 Every `T12PlusWPHPProof true Γ Δ` constructively extracts a unary `PV1PPLSInstance 1` and a
 bounded-depth `OracleQueryTree 1 (ctx + 1)` (`T.maxQueries ≤ π.maxAxDepth`) witnessing `Γ ⊢ Δ`. -/
 theorem t12PlusWPHP_sequent_witnessing :
     ∀ {ctx : Nat} {Γ Δ : List (Sigma1bFormula ctx)} (π : T12PlusWPHPProof true Γ Δ),
       ∃ (P : PV1PPLSInstance 1) (T : OracleQueryTree 1 (ctx + 1)),
-        T.maxQueries ≤ π.maxAxDepth ∧ PPLSWitnessesSequent P Γ Δ T
-  | _, _, _, .liftPV1 π => by
+        T.maxQueries ≤ π.maxAxDepth ∧ PPLSWitnessesSequent P Γ Δ T := by
+  intro ctx Γ Δ π
+  induction π with
+  | liftPV1 π =>
       obtain ⟨I, T₀, _, hw⟩ := pv1PlusAx_sequent_witnessing π
-      refine ⟨defaultPPLS1, oracleTreeNoneToOracle T₀,
-        by rw [oracleTreeNoneToOracle_maxQueries]; exact Nat.zero_le _,
-        fun ρ wIn wOut hIn hrel =>
-          hw ρ wIn wOut hIn (oracleTreeNoneToOracle_relEval T₀ I _ (consEnv wIn ρ) wOut hrel)⟩
-  | _, _, _, .weakenL π => by
-      obtain ⟨P, T, hq, hw⟩ := t12PlusWPHP_sequent_witnessing π
+      exact ⟨defaultPPLS1, oracleTreeNoneToOracle T₀, by rw [oracleTreeNoneToOracle_maxQueries]; exact Nat.zero_le _,
+        fun ρ wIn wOut hIn hrel => hw ρ wIn wOut hIn (oracleTreeNoneToOracle_relEval T₀ I _ (consEnv wIn ρ) wOut hrel)⟩
+  | weakenL _ ih =>
+      obtain ⟨P, T, hq, hw⟩ := ih
       refine ⟨P, T.subst (substZeroInPlace (sndTerm (.var 0))),
         by rw [OracleQueryTree.maxQueries_subst]; exact hq, fun ρ wIn wOut hIn hrel => ?_⟩
       rw [checkWit_listConj_cons] at hIn
       have hrel' := oracleTree_relEval_substZero T (sndTerm (.var 0)) ρ wIn wOut hrel
       simp only [evalTermPure_sndTerm, evalTermPure_var, consEnv_zero] at hrel'
       exact hw ρ (sndNat wIn) wOut hIn.2 hrel'
-  | _, _, _, .weakenR π => by
-      obtain ⟨P, T, hq, hw⟩ := t12PlusWPHP_sequent_witnessing π
-      refine ⟨P, T.mapOut (pairTerm oneTerm (.var 0)),
-        by rw [OracleQueryTree.maxQueries_mapOut]; exact hq, fun ρ wIn wOut hIn hrel => ?_⟩
-      obtain ⟨z, hz, rfl⟩ := T.relEval_mapOut P.toSearchProblem (pairTerm oneTerm (.var 0))
-        (consEnv wIn ρ) wOut hrel
+  | weakenR _ ih =>
+      obtain ⟨P, T, hq, hw⟩ := ih
+      refine ⟨P, T.mapOut (pairTerm oneTerm (.var 0)), by rw [OracleQueryTree.maxQueries_mapOut]; exact hq,
+        fun ρ wIn wOut hIn hrel => ?_⟩
+      obtain ⟨z, hz, rfl⟩ := T.relEval_mapOut P.toSearchProblem (pairTerm oneTerm (.var 0)) (consEnv wIn ρ) wOut hrel
       rw [checkWit_listDisj_cons]; right
       simp only [evalTermPure_pairTerm, evalTermPure_oneTerm, evalTermPure_var, consEnv_zero,
         fstNat_pairNat, sndNat_pairNat]
       exact ⟨Nat.one_ne_zero, hw ρ wIn z hIn hz⟩
-  | ctx, _, _, .contractL π => by
-      obtain ⟨P, T, hq, hw⟩ := t12PlusWPHP_sequent_witnessing π
-      let u : PV1Term false (ctx + 1) := pairTerm (fstTerm (.var 0)) (.var 0)
+  | @contractL ctx₀ _ _ _ _ ih =>
+      obtain ⟨P, T, hq, hw⟩ := ih
+      let u : PV1Term false (ctx₀ + 1) := pairTerm (fstTerm (.var 0)) (.var 0)
       refine ⟨P, T.subst (substZeroInPlace u), by rw [OracleQueryTree.maxQueries_subst]; exact hq,
         fun ρ wIn wOut hIn hrel => ?_⟩
-      have hInPair := hIn
-      rw [checkWit_listConj_cons] at hIn
+      have hInPair := hIn; rw [checkWit_listConj_cons] at hIn
       have hrel' := oracleTree_relEval_substZero T u ρ wIn wOut hrel
       simp only [u, evalTermPure_pairTerm, evalTermPure_fstTerm, evalTermPure_var, consEnv_zero] at hrel'
       exact hw ρ _ wOut (by rw [checkWit_listConj_cons, fstNat_pairNat, sndNat_pairNat]; exact ⟨hIn.1, hInPair⟩) hrel'
-  | ctx, _, _, .contractR π => by
-      obtain ⟨P, T, hq, hw⟩ := t12PlusWPHP_sequent_witnessing π
-      let g : PV1Term false (ctx + 1 + 1) :=
+  | @contractR ctx₀ _ _ _ _ ih =>
+      obtain ⟨P, T, hq, hw⟩ := ih
+      let g : PV1Term false (ctx₀ + 1 + 1) :=
         condSharp (.eq (fstTerm (.var 0)) zeroTerm) (.var 0) (sndTerm (.var 0))
       refine ⟨P, T.mapOut g, by rw [OracleQueryTree.maxQueries_mapOut]; exact hq,
         fun ρ wIn wOut hIn hrel => ?_⟩
@@ -956,23 +1411,23 @@ theorem t12PlusWPHP_sequent_witnessing :
       · simp only [g, evalTermPure_condSharp, evalSharp, decide_eq_true_eq, evalTermPure_fstTerm,
           evalTermPure_var, evalTermPure_zeroTerm, consEnv_zero, hne0, ↓reduceIte, evalTermPure_sndTerm]
         exact hrest
-  | ctx, _, _, .exchangeL (Γ₁ := Γ₁) (Γ₂ := Γ₂) (φ := φ) (ψ := ψ) π => by
-      obtain ⟨P, T, hq, hw⟩ := t12PlusWPHP_sequent_witnessing π
+  | @exchangeL _ Γ₁ Γ₂ _ φ ψ _ ih =>
+      obtain ⟨P, T, hq, hw⟩ := ih
       let rt := reorderTermL Γ₁ (.var 0)
       refine ⟨P, T.subst (substZeroInPlace rt),
         by rw [OracleQueryTree.maxQueries_subst]; exact hq, fun ρ wIn wOut hIn hrel => ?_⟩
       exact hw ρ _ wOut (checkWit_reorderTermL Γ₂ Γ₁ φ ψ (.var 0) wIn ρ hIn)
         (oracleTree_relEval_substZero T rt ρ wIn wOut hrel)
-  | ctx, _, _, .exchangeR (Δ₁ := Δ₁) (Δ₂ := Δ₂) (φ := φ) (ψ := ψ) π => by
-      obtain ⟨P, T, hq, hw⟩ := t12PlusWPHP_sequent_witnessing π
-      let rr : PV1Term false (ctx + 1 + 1) := reorderTermR Δ₁ (.var 0)
+  | @exchangeR ctx₀ _ Δ₁ Δ₂ φ ψ _ ih =>
+      obtain ⟨P, T, hq, hw⟩ := ih
+      let rr : PV1Term false (ctx₀ + 1 + 1) := reorderTermR Δ₁ (.var 0)
       refine ⟨P, T.mapOut rr, by rw [OracleQueryTree.maxQueries_mapOut]; exact hq,
         fun ρ wIn wOut hIn hrel => ?_⟩
       obtain ⟨z, hz, rfl⟩ := T.relEval_mapOut P.toSearchProblem rr (consEnv wIn ρ) wOut hrel
       exact checkWit_reorderTermR Δ₂ Δ₁ φ ψ (.var 0) (consEnv z (consEnv wIn ρ)) ρ
         (by simpa only [evalTermPure_var, consEnv_zero] using hw ρ wIn z hIn hz)
-  | ctx, _, _, .sharpNegL (q := q) π => by
-      obtain ⟨P, T, hq, hw⟩ := t12PlusWPHP_sequent_witnessing π
+  | sharpNegL _ ih =>
+      obtain ⟨P, T, hq, hw⟩ := ih
       refine ⟨P, (T.subst (substZeroInPlace (sndTerm (.var 0)))).mapOut (sndTerm (.var 0)),
         by rw [OracleQueryTree.maxQueries_mapOut, OracleQueryTree.maxQueries_subst]; exact hq,
         fun ρ wIn wOut hIn hrel => ?_⟩
@@ -986,14 +1441,16 @@ theorem t12PlusWPHP_sequent_witnessing :
       rcases hres with ⟨_, hqt⟩ | ⟨_, hΔ⟩
       · rw [checkWit_sharp] at hqt; rw [hqt] at hIn; cases hIn.1
       · simpa only [evalTermPure_sndTerm, evalTermPure_var, consEnv_zero] using hΔ
-  | ctx, _, _, .sharpNegR (q := q) π => by
-      obtain ⟨P, T, hq, hw⟩ := t12PlusWPHP_sequent_witnessing π
-      let u : PV1Term false (ctx + 1) := pairTerm zeroTerm (.var 0)
-      let T' : OracleQueryTree 1 (ctx + 1) :=
+  | @sharpNegR ctx₀ _ _ q _ ih =>
+      obtain ⟨P, T, hq, hw⟩ := ih
+      let u : PV1Term false (ctx₀ + 1) := pairTerm zeroTerm (.var 0)
+      let T' : OracleQueryTree 1 (ctx₀ + 1) :=
         .branch (q.rename Fin.succ) ((T.subst (substZeroInPlace u)).mapOut (pairTerm oneTerm (.var 0)))
           (.leaf (pairTerm zeroTerm zeroTerm))
-      refine ⟨P, T', by simp only [T', OracleQueryTree.maxQueries, OracleQueryTree.maxQueries_mapOut,
-          OracleQueryTree.maxQueries_subst, T12PlusWPHPProof.maxAxDepth]; exact Nat.max_le.mpr ⟨hq, Nat.zero_le _⟩,
+      refine ⟨P, T', by
+          simp only [T', OracleQueryTree.maxQueries, OracleQueryTree.maxQueries_mapOut,
+            OracleQueryTree.maxQueries_subst]
+          exact Nat.max_le.mpr ⟨hq, Nat.zero_le _⟩,
         fun ρ wIn wOut hIn hrel => ?_⟩
       dsimp only [T'] at hrel
       cases hrel with
@@ -1015,9 +1472,9 @@ theorem t12PlusWPHP_sequent_witnessing :
           simp only [evalTermPure_pairTerm, evalTermPure_zeroTerm, fstNat_pairNat,
             checkWit_sharp, evalSharp, hc]
           exact ⟨trivial, rfl⟩
-  | ctx, _, _, .sharpConjL π => by
-      obtain ⟨P, T, hq, hw⟩ := t12PlusWPHP_sequent_witnessing π
-      let u : PV1Term false (ctx + 1) := pairTerm zeroTerm (pairTerm zeroTerm (sndTerm (.var 0)))
+  | @sharpConjL ctx₀ _ _ _ _ _ ih =>
+      obtain ⟨P, T, hq, hw⟩ := ih
+      let u : PV1Term false (ctx₀ + 1) := pairTerm zeroTerm (pairTerm zeroTerm (sndTerm (.var 0)))
       refine ⟨P, T.subst (substZeroInPlace u), by rw [OracleQueryTree.maxQueries_subst]; exact hq,
         fun ρ wIn wOut hIn hrel => ?_⟩
       rw [checkWit_listConj_cons, checkWit_sharp, evalSharp, Bool.and_eq_true] at hIn
@@ -1028,157 +1485,14 @@ theorem t12PlusWPHP_sequent_witnessing :
         rw [checkWit_listConj_cons, checkWit_sharp, sndNat_pairNat,
           checkWit_listConj_cons, checkWit_sharp, sndNat_pairNat]
         exact ⟨hIn.1.1, hIn.1.2, hIn.2⟩) hrel'
-  | ctx, _, _, .sharpConjR (q₁ := q₁) d₁ d₂ => by
-      obtain ⟨P₁, T₁, hq₁, hw₁⟩ := t12PlusWPHP_sequent_witnessing d₁
-      obtain ⟨P₂, T₂, hq₂, hw₂⟩ := t12PlusWPHP_sequent_witnessing d₂
-      let P := disjointUnionPPLS P₁ P₂
-      let T : OracleQueryTree 1 (ctx + 1) :=
-        .branch (q₁.rename Fin.succ) (T₂.tagQueries oneTerm) (T₁.tagQueries zeroTerm)
-      refine ⟨P, T, by simp only [T, OracleQueryTree.maxQueries, OracleQueryTree.maxQueries_tagQueries,
-          T12PlusWPHPProof.maxAxDepth]; exact Nat.max_le.mpr ⟨Nat.le_trans hq₂ (Nat.le_max_right _ _),
-          Nat.le_trans hq₁ (Nat.le_max_left _ _)⟩, fun ρ wIn wOut hIn hrel => ?_⟩
-      dsimp only [T] at hrel
-      cases hrel with
-      | branchTrue hc ht =>
-          rw [evalSharp_weaken] at hc
-          have h2 := hw₂ ρ wIn wOut hIn (oracleTree_ppls_tagRight P₁ P₂ T₂ (consEnv wIn ρ) wOut ht)
-          rw [checkWit_listDisj_cons] at h2 ⊢
-          rcases h2 with ⟨h0, hq₂t⟩ | ⟨hne, hΔ⟩
-          · left; refine ⟨h0, ?_⟩
-            rw [checkWit_sharp] at hq₂t ⊢; simp only [evalSharp, Bool.and_eq_true]; exact ⟨hc, hq₂t⟩
-          · exact Or.inr ⟨hne, hΔ⟩
-      | branchFalse hc he =>
-          rw [evalSharp_weaken] at hc
-          have h1 := hw₁ ρ wIn wOut hIn (oracleTree_ppls_tagLeft P₁ P₂ T₁ (consEnv wIn ρ) wOut he)
-          rw [checkWit_listDisj_cons] at h1 ⊢
-          rcases h1 with ⟨_, hq₁t⟩ | ⟨hne, hΔ⟩
-          · rw [checkWit_sharp] at hq₁t; rw [hq₁t] at hc; cases hc
-          · exact Or.inr ⟨hne, hΔ⟩
-  | ctx, _, _, .sharpDisjL (q₁ := q₁) d₁ d₂ => by
-      obtain ⟨P₁, T₁, hq₁, hw₁⟩ := t12PlusWPHP_sequent_witnessing d₁
-      obtain ⟨P₂, T₂, hq₂, hw₂⟩ := t12PlusWPHP_sequent_witnessing d₂
-      let P := disjointUnionPPLS P₁ P₂
-      let T : OracleQueryTree 1 (ctx + 1) :=
-        .branch (q₁.rename Fin.succ) (T₁.tagQueries zeroTerm) (T₂.tagQueries oneTerm)
-      refine ⟨P, T, by simp only [T, OracleQueryTree.maxQueries, OracleQueryTree.maxQueries_tagQueries,
-          T12PlusWPHPProof.maxAxDepth]; exact Nat.max_le.mpr ⟨Nat.le_trans hq₁ (Nat.le_max_left _ _),
-          Nat.le_trans hq₂ (Nat.le_max_right _ _)⟩, fun ρ wIn wOut hIn hrel => ?_⟩
-      rw [checkWit_listConj_cons, checkWit_sharp, evalSharp, Bool.or_eq_true] at hIn
-      dsimp only [T] at hrel
-      cases hrel with
-      | branchTrue hc ht =>
-          rw [evalSharp_weaken] at hc
-          exact hw₁ ρ wIn wOut (by rw [checkWit_listConj_cons, checkWit_sharp]; exact ⟨hc, hIn.2⟩)
-            (oracleTree_ppls_tagLeft P₁ P₂ T₁ (consEnv wIn ρ) wOut ht)
-      | branchFalse hc he =>
-          rw [evalSharp_weaken] at hc
-          rcases hIn.1 with h1 | h2
-          · rw [h1] at hc; cases hc
-          · exact hw₂ ρ wIn wOut (by rw [checkWit_listConj_cons, checkWit_sharp]; exact ⟨h2, hIn.2⟩)
-              (oracleTree_ppls_tagRight P₁ P₂ T₂ (consEnv wIn ρ) wOut he)
-  | ctx, _, _, .sharpDisjR π => by
-      obtain ⟨P, T, hq, hw⟩ := t12PlusWPHP_sequent_witnessing π
-      let post : PV1Term false (ctx + 1 + 1) :=
-        condSharp (.eq (fstTerm (.var 0)) zeroTerm) (pairTerm zeroTerm zeroTerm) (sndTerm (.var 0))
-      refine ⟨P, T.mapOut post, by rw [OracleQueryTree.maxQueries_mapOut]; exact hq,
-        fun ρ wIn wOut hIn hrel => ?_⟩
-      obtain ⟨z, hz, rfl⟩ := T.relEval_mapOut P.toSearchProblem post (consEnv wIn ρ) wOut hrel
-      have hz' := hw ρ wIn z hIn hz
-      rw [checkWit_listDisj_cons] at hz'
-      simp only [post, evalTermPure_condSharp, evalSharp, decide_eq_true_eq, evalTermPure_fstTerm,
-        evalTermPure_var, evalTermPure_zeroTerm, consEnv_zero]
-      rcases hz' with ⟨h0, hq₁⟩ | ⟨hne0, hrest⟩
-      · simp only [h0, ↓reduceIte]
-        rw [checkWit_listDisj_cons]; left
-        simp only [evalTermPure_pairTerm, evalTermPure_zeroTerm, fstNat_pairNat]
-        rw [checkWit_sharp] at hq₁ ⊢
-        simp only [evalSharp, Bool.or_eq_true]; exact ⟨trivial, Or.inl hq₁⟩
-      · simp only [hne0, ↓reduceIte, evalTermPure_sndTerm]
-        rw [checkWit_listDisj_cons] at hrest ⊢
-        rcases hrest with ⟨h1, hq₂⟩ | ⟨hne1, hΔ⟩
-        · left; refine ⟨h1, ?_⟩
-          rw [checkWit_sharp] at hq₂ ⊢; simp only [evalSharp, Bool.or_eq_true]; exact Or.inr hq₂
-        · exact Or.inr ⟨hne1, hΔ⟩
-  | ctx, _, _, .sharpImplL (q₁ := q₁) d₁ d₂ => by
-      obtain ⟨P₁, T₁, hq₁, hw₁⟩ := t12PlusWPHP_sequent_witnessing d₁
-      obtain ⟨P₂, T₂, hq₂, hw₂⟩ := t12PlusWPHP_sequent_witnessing d₂
-      let P := disjointUnionPPLS P₁ P₂
-      let u₂ : PV1Term false (ctx + 1) := pairTerm zeroTerm (sndTerm (.var 0))
-      let u₁ : PV1Term false (ctx + 1) := sndTerm (.var 0)
-      let T : OracleQueryTree 1 (ctx + 1) :=
-        .branch (q₁.rename Fin.succ)
-          ((T₂.subst (substZeroInPlace u₂)).tagQueries oneTerm)
-          (((T₁.subst (substZeroInPlace u₁)).mapOut (sndTerm (.var 0))).tagQueries zeroTerm)
-      refine ⟨P, T, by simp only [T, OracleQueryTree.maxQueries, OracleQueryTree.maxQueries_tagQueries,
-          OracleQueryTree.maxQueries_subst, OracleQueryTree.maxQueries_mapOut,
-          T12PlusWPHPProof.maxAxDepth]; exact Nat.max_le.mpr ⟨Nat.le_trans hq₂ (Nat.le_max_right _ _),
-          Nat.le_trans hq₁ (Nat.le_max_left _ _)⟩, fun ρ wIn wOut hIn hrel => ?_⟩
-      rw [checkWit_listConj_cons, checkWit_sharp, evalSharp, Bool.or_eq_true, Bool.not_eq_true'] at hIn
-      dsimp only [T] at hrel
-      cases hrel with
-      | branchTrue hc ht =>
-          rw [evalSharp_weaken] at hc
-          rcases hIn.1 with h1 | hq₂
-          · rw [hc] at h1; cases h1
-          · have ht' := oracleTree_relEval_substZero T₂ u₂ ρ wIn wOut
-              (oracleTree_ppls_tagRight P₁ P₂ (T₂.subst (substZeroInPlace u₂)) (consEnv wIn ρ) wOut ht)
-            simp only [u₂, evalTermPure_pairTerm, evalTermPure_zeroTerm, evalTermPure_sndTerm,
-              evalTermPure_var, consEnv_zero] at ht'
-            exact hw₂ ρ (pairNat 0 (sndNat wIn)) wOut
-              (by rw [checkWit_listConj_cons, checkWit_sharp, sndNat_pairNat]; exact ⟨hq₂, hIn.2⟩) ht'
-      | branchFalse hc he =>
-          rw [evalSharp_weaken] at hc
-          have he' := oracleTree_ppls_tagLeft P₁ P₂
-            ((T₁.subst (substZeroInPlace u₁)).mapOut (sndTerm (.var 0))) (consEnv wIn ρ) wOut he
-          obtain ⟨z, hz, rfl⟩ := OracleQueryTree.relEval_mapOut P₁.toSearchProblem
-            (sndTerm (.var 0)) (T₁.subst (substZeroInPlace u₁)) (consEnv wIn ρ) wOut he'
-          have hz' := oracleTree_relEval_substZero T₁ u₁ ρ wIn z hz
-          simp only [u₁, evalTermPure_sndTerm, evalTermPure_var, consEnv_zero] at hz'
-          have hres := hw₁ ρ (sndNat wIn) z hIn.2 hz'
-          rw [checkWit_listDisj_cons] at hres
-          rcases hres with ⟨_, hq₁t⟩ | ⟨_, hΔ⟩
-          · rw [checkWit_sharp] at hq₁t; rw [hq₁t] at hc; cases hc
-          · simpa only [evalTermPure_sndTerm, evalTermPure_var, consEnv_zero] using hΔ
-  | ctx, _, _, .sharpImplR (q₁ := q₁) π => by
-      obtain ⟨P, T, hq, hw⟩ := t12PlusWPHP_sequent_witnessing π
-      let u : PV1Term false (ctx + 1) := pairTerm zeroTerm (.var 0)
-      let post : PV1Term false (ctx + 1 + 1) :=
-        condSharp (.eq (fstTerm (.var 0)) zeroTerm) (pairTerm zeroTerm zeroTerm) (.var 0)
-      let T' : OracleQueryTree 1 (ctx + 1) :=
-        .branch (q₁.rename Fin.succ) ((T.subst (substZeroInPlace u)).mapOut post)
-          (.leaf (pairTerm zeroTerm zeroTerm))
-      refine ⟨P, T', by simp only [T', OracleQueryTree.maxQueries, OracleQueryTree.maxQueries_mapOut,
-          OracleQueryTree.maxQueries_subst, T12PlusWPHPProof.maxAxDepth]; exact Nat.max_le.mpr ⟨hq, Nat.zero_le _⟩,
-        fun ρ wIn wOut hIn hrel => ?_⟩
-      dsimp only [T'] at hrel
-      cases hrel with
-      | branchTrue hc ht =>
-          rw [evalSharp_weaken] at hc
-          obtain ⟨z, hz, rfl⟩ := OracleQueryTree.relEval_mapOut P.toSearchProblem post
-            (T.subst (substZeroInPlace u)) (consEnv wIn ρ) wOut ht
-          have hz' := oracleTree_relEval_substZero T u ρ wIn z hz
-          simp only [u, evalTermPure_pairTerm, evalTermPure_zeroTerm, evalTermPure_var, consEnv_zero] at hz'
-          have hres := hw ρ (pairNat 0 wIn) z (by
-            rw [checkWit_listConj_cons, checkWit_sharp, sndNat_pairNat]; exact ⟨hc, hIn⟩) hz'
-          rw [checkWit_listDisj_cons] at hres
-          simp only [post, evalTermPure_condSharp, evalSharp, decide_eq_true_eq,
-            evalTermPure_fstTerm, evalTermPure_var, evalTermPure_zeroTerm, consEnv_zero]
-          rcases hres with ⟨h0, hq₂⟩ | ⟨hne0, hrest⟩
-          · simp only [h0, ↓reduceIte]
-            rw [checkWit_listDisj_cons]; left
-            simp only [evalTermPure_pairTerm, evalTermPure_zeroTerm, fstNat_pairNat]
-            rw [checkWit_sharp] at hq₂ ⊢
-            simp only [evalSharp, Bool.or_eq_true]; exact ⟨trivial, Or.inr hq₂⟩
-          · simp only [hne0, ↓reduceIte]; rw [checkWit_listDisj_cons]; exact Or.inr ⟨hne0, hrest⟩
-      | branchFalse hc he =>
-          cases he; rw [evalSharp_weaken] at hc
-          rw [checkWit_listDisj_cons]; left
-          simp only [evalTermPure_pairTerm, evalTermPure_zeroTerm, fstNat_pairNat,
-            checkWit_sharp, evalSharp, Bool.or_eq_true, Bool.not_eq_true', hc]
-          exact ⟨trivial, Or.inl trivial⟩
-  | ctx, _, _, .sAllL (b := b) (q := q) t π => by
-      obtain ⟨P, T, hq, hw⟩ := t12PlusWPHP_sequent_witnessing π
-      let u : PV1Term false (ctx + 1) := pairTerm zeroTerm (sndTerm (sndTerm (.var 0)))
+  | sharpConjR _ _ ih₁ ih₂ => exact wit_sharpConjR ih₁ ih₂
+  | sharpDisjL _ _ ih₁ ih₂ => exact wit_sharpDisjL ih₁ ih₂
+  | sharpDisjR _ ih => exact wit_sharpDisjR ih
+  | sharpImplL _ _ ih₁ ih₂ => exact wit_sharpImplL ih₁ ih₂
+  | sharpImplR _ ih => exact wit_sharpImplR ih
+  | @sAllL ctx₀ _ _ b q t _ ih =>
+      obtain ⟨P, T, hq, hw⟩ := ih
+      let u : PV1Term false (ctx₀ + 1) := pairTerm zeroTerm (sndTerm (sndTerm (.var 0)))
       refine ⟨P, T.subst (substZeroInPlace u), by rw [OracleQueryTree.maxQueries_subst]; exact hq,
         fun ρ wIn wOut hIn hrel => ?_⟩
       rw [checkWit_listConj_cons, checkWit_sharp] at hIn
@@ -1194,71 +1508,10 @@ theorem t12PlusWPHP_sequent_witnessing :
       refine hw ρ (pairNat 0 (sndNat (sndNat wIn))) wOut ?_ hrel'
       rw [checkWit_listConj_cons, checkWit_sharp, sndNat_pairNat]
       exact ⟨(KPTStudentTeacherAndT12PLS.evalSharp_substOne ρ t q).symm ▸ hAll _ hbd, hIn2.2⟩
-  | ctx, _, _, .sAllR (b := b) (q := q) π => by
-      obtain ⟨P, T, hq, hw⟩ := t12PlusWPHP_sequent_witnessing π
-      let ce : PV1Term false (ctx + 1) := (sAllCounterexTerm b q).rename Fin.succ
-      let cond : PV1SharpFormula (ctx + 1) := (PV1SharpFormula.sAll b q).rename Fin.succ
-      let post : OracleQueryTree 1 (ctx + 1) := .branch cond (.leaf (pairTerm zeroTerm zeroTerm))
-        (T.subst (Fin.cases (pairTerm zeroTerm (.var 0)) (Fin.cases ce (fun i => .var i.succ))))
-      refine ⟨P, post, by simp only [post, OracleQueryTree.maxQueries, OracleQueryTree.maxQueries_subst,
-          T12PlusWPHPProof.maxAxDepth, Nat.zero_le, Nat.max_eq_right]; exact hq,
-        fun ρ wIn wOut hIn hrel => ?_⟩
-      dsimp only [post] at hrel
-      cases hrel with
-      | branchTrue hc ht =>
-          cases ht; rw [evalSharp_weaken] at hc
-          rw [checkWit_listDisj_cons]; left
-          simp only [evalTermPure_pairTerm, evalTermPure_zeroTerm, fstNat_pairNat, checkWit_sharp]
-          exact ⟨trivial, hc⟩
-      | branchFalse hc he =>
-          rw [evalSharp_weaken] at hc
-          have hce := evalSharp_sAllCounterexTerm ρ b q hc
-          have he' := oracleTree_relEval_finCases2 T (pairTerm zeroTerm (.var 0)) ce ρ wIn wOut he
-          simp only [ce, evalTermPure_pairTerm, evalTermPure_zeroTerm, evalTermPure_var,
-            evalTermPure_weaken, consEnv_zero] at he'
-          have hres := hw (consEnv (evalTermPure ρ (sAllCounterexTerm b q)) ρ) (pairNat 0 wIn) wOut (by
-            rw [checkWit_listConj_cons, checkWit_sharp, sndNat_pairNat,
-              listConj_map_rename, evalSharp_checkWit_rename]
-            refine ⟨?_, hIn⟩
-            simp only [evalSharp, decide_eq_true_eq, evalTermPure_var, consEnv_zero]
-            rw [show evalTermPure (consEnv (evalTermPure ρ (sAllCounterexTerm b q)) ρ)
-                (bitLenTerm (b.rename Fin.succ)) =
-              bitLen (evalTermPure (consEnv (evalTermPure ρ (sAllCounterexTerm b q)) ρ)
-                (b.rename Fin.succ)) from
-              KPTStudentTeacherAndT12PLS.evalTerm_bitLenTerm defaultOracleFamily _ _]
-            rw [evalTermPure_weaken]; exact decide_eq_true hce.1) he'
-          rw [checkWit_listDisj_cons] at hres
-          rcases hres with ⟨_, hqT⟩ | ⟨hne, hΔ⟩
-          · rw [checkWit_sharp] at hqT; exact absurd hqT (by simp [hce.2])
-          · rw [listDisj_map_rename, evalSharp_checkWit_rename] at hΔ
-            rw [checkWit_listDisj_cons]; exact Or.inr ⟨hne, hΔ⟩
-  | ctx, _, _, .sExL (b := b) (q := q) π => by
-      obtain ⟨P, T, hq, hw⟩ := t12PlusWPHP_sequent_witnessing π
-      let wWit : PV1Term false (ctx + 1) := (sExWitnessTerm b q).rename Fin.succ
-      let a0 : PV1Term false (ctx + 1) := pairTerm zeroTerm (pairTerm zeroTerm (sndTerm (.var 0)))
-      refine ⟨P, T.subst (Fin.cases a0 (Fin.cases wWit (fun i => .var i.succ))),
-        by rw [OracleQueryTree.maxQueries_subst]; exact hq, fun ρ wIn wOut hIn hrel => ?_⟩
-      rw [checkWit_listConj_cons, checkWit_sharp] at hIn
-      have hEx := evalSharp_sExWitnessTerm ρ b q hIn.1
-      have hrel' := oracleTree_relEval_finCases2 T a0 wWit ρ wIn wOut hrel
-      simp only [a0, wWit, evalTermPure_pairTerm, evalTermPure_zeroTerm, evalTermPure_sndTerm,
-        evalTermPure_var, evalTermPure_weaken, consEnv_zero] at hrel'
-      have hres := hw (consEnv (evalTermPure ρ (sExWitnessTerm b q)) ρ)
-        (pairNat 0 (pairNat 0 (sndNat wIn))) wOut (by
-          rw [checkWit_listConj_cons, checkWit_sharp, sndNat_pairNat,
-            checkWit_listConj_cons, checkWit_sharp, sndNat_pairNat,
-            listConj_map_rename, evalSharp_checkWit_rename]
-          refine ⟨?_, hEx.2, hIn.2⟩
-          simp only [evalSharp, decide_eq_true_eq, evalTermPure_var, consEnv_zero]
-          rw [show evalTermPure (consEnv (evalTermPure ρ (sExWitnessTerm b q)) ρ)
-              (bitLenTerm (b.rename Fin.succ)) =
-            bitLen (evalTermPure (consEnv (evalTermPure ρ (sExWitnessTerm b q)) ρ)
-              (b.rename Fin.succ)) from
-            KPTStudentTeacherAndT12PLS.evalTerm_bitLenTerm defaultOracleFamily _ _]
-          rw [evalTermPure_weaken]; exact decide_eq_true hEx.1) hrel'
-      rwa [listDisj_map_rename, evalSharp_checkWit_rename] at hres
-  | ctx, _, _, .sExR (b := b) (q := q) t π => by
-      obtain ⟨P, T, hq, hw⟩ := t12PlusWPHP_sequent_witnessing π
+  | sAllR _ ih => exact wit_sAllR ih
+  | sExL _ ih => exact wit_sExL ih
+  | @sExR _ _ _ b q t _ ih =>
+      obtain ⟨P, T, hq, hw⟩ := ih
       refine ⟨P, T.subst (substZeroInPlace (sndTerm (.var 0))),
         by rw [OracleQueryTree.maxQueries_subst]; exact hq, fun ρ wIn wOut hIn hrel => ?_⟩
       rw [checkWit_listConj_cons, checkWit_sharp] at hIn
@@ -1273,12 +1526,11 @@ theorem t12PlusWPHP_sequent_witnessing :
       rcases hres with ⟨h0, hqt⟩ | ⟨hne, hΔ⟩
       · left; refine ⟨h0, ?_⟩
         rw [checkWit_sharp] at hqt ⊢; rw [evalSharp_sEx_iff]
-        exact ⟨evalTermPure ρ t, hbd,
-          (KPTStudentTeacherAndT12PLS.evalSharp_substOne ρ t q) ▸ hqt⟩
+        exact ⟨evalTermPure ρ t, hbd, (KPTStudentTeacherAndT12PLS.evalSharp_substOne ρ t q) ▸ hqt⟩
       · exact Or.inr ⟨hne, hΔ⟩
-  | ctx, _, _, .conjL π => by
-      obtain ⟨P, T, hq, hw⟩ := t12PlusWPHP_sequent_witnessing π
-      let u : PV1Term false (ctx + 1) :=
+  | @conjL ctx₀ _ _ _ _ _ ih =>
+      obtain ⟨P, T, hq, hw⟩ := ih
+      let u : PV1Term false (ctx₀ + 1) :=
         pairTerm (fstTerm (fstTerm (.var 0))) (pairTerm (sndTerm (fstTerm (.var 0))) (sndTerm (.var 0)))
       refine ⟨P, T.subst (substZeroInPlace u), by rw [OracleQueryTree.maxQueries_subst]; exact hq,
         fun ρ wIn wOut hIn hrel => ?_⟩
@@ -1290,129 +1542,14 @@ theorem t12PlusWPHP_sequent_witnessing :
       rw [checkWit_listConj_cons, fstNat_pairNat, sndNat_pairNat,
         checkWit_listConj_cons, fstNat_pairNat, sndNat_pairNat]
       exact ⟨hIn.1.1, hIn.1.2, hIn.2⟩
-  | ctx, _, _, .conjR (φ := φ) d₁ d₂ => by
-      obtain ⟨P₁, T₁, hq₁, hw₁⟩ := t12PlusWPHP_sequent_witnessing d₁
-      obtain ⟨P₂, T₂, hq₂, hw₂⟩ := t12PlusWPHP_sequent_witnessing d₂
-      let P := disjointUnionPPLS P₁ P₂
-      let post : OracleQueryTree 1 (ctx + 2) :=
-        .branch (.eq (fstTerm (.var 0)) zeroTerm)
-          (((T₂.rename Fin.succ).tagQueries oneTerm).mapOut
-            (condSharp (.eq (fstTerm (.var 0)) zeroTerm)
-              (pairTerm zeroTerm (pairTerm (sndTerm (.var 1)) (sndTerm (.var 0)))) (.var 0)))
-          (.leaf (.var 0))
-      let T : OracleQueryTree 1 (ctx + 1) := (T₁.tagQueries zeroTerm).bind post
-      refine ⟨P, T, by
-          have hb := OracleQueryTree.maxQueries_bind (T₁.tagQueries zeroTerm) post
-          simp only [OracleQueryTree.maxQueries_tagQueries, post, OracleQueryTree.maxQueries,
-            OracleQueryTree.maxQueries_mapOut, OracleQueryTree.maxQueries_rename, Nat.max_zero] at hb
-          exact Nat.le_trans hb (Nat.add_le_add hq₁ hq₂), fun ρ wIn wOut hIn hrel => ?_⟩
-      obtain ⟨z₁, hz₁, hpost⟩ := OracleQueryTree.relEval_bind P.toSearchProblem
-        (T₁.tagQueries zeroTerm) post (consEnv wIn ρ) wOut hrel
-      have h1 := hw₁ ρ wIn z₁ hIn (oracleTree_ppls_tagLeft P₁ P₂ T₁ (consEnv wIn ρ) z₁ hz₁)
-      rw [checkWit_listDisj_cons] at h1
-      dsimp only [post] at hpost
-      cases hpost with
-      | branchTrue hc ht =>
-          simp only [evalSharp, decide_eq_true_eq, evalTermPure_fstTerm, evalTermPure_var,
-            evalTermPure_zeroTerm, consEnv_zero] at hc
-          have hφ : evalSharp (consEnv (sndNat z₁) ρ) φ.checkWitForm = true := by
-            rcases h1 with ⟨_, hφ⟩ | ⟨hne, _⟩; exact hφ; exact absurd hc hne
-          obtain ⟨z₂, hz₂, rfl⟩ := OracleQueryTree.relEval_mapOut P.toSearchProblem _ _
-            (consEnv z₁ (consEnv wIn ρ)) wOut ht
-          have hz₂' := T₂.relEval_rename P₂.toSearchProblem Fin.succ (consEnv z₁ (consEnv wIn ρ)) z₂
-            (oracleTree_ppls_tagRight P₁ P₂ (T₂.rename Fin.succ) (consEnv z₁ (consEnv wIn ρ)) z₂ hz₂)
-          have h2 := hw₂ ρ wIn z₂ hIn hz₂'
-          rw [checkWit_listDisj_cons] at h2
-          simp only [evalTermPure_condSharp, evalSharp, decide_eq_true_eq, evalTermPure_fstTerm,
-            evalTermPure_var, evalTermPure_zeroTerm, consEnv_zero]
-          rcases h2 with ⟨h0, hψ⟩ | ⟨hne, hΔ⟩
-          · simp only [h0, ↓reduceIte]; rw [checkWit_listDisj_cons]; left
-            simp only [evalTermPure_pairTerm, evalTermPure_zeroTerm, evalTermPure_sndTerm,
-              evalTermPure_var, consEnv_zero, PV1BoundedArithmetic.consEnv_succ,
-              fstNat_pairNat, sndNat_pairNat, checkWit_conj]
-            exact ⟨trivial, hφ, hψ⟩
-          · simp only [hne, ↓reduceIte]; rw [checkWit_listDisj_cons]; exact Or.inr ⟨hne, hΔ⟩
-      | branchFalse hc he =>
-          simp only [evalSharp, decide_eq_false_iff_not, evalTermPure_fstTerm, evalTermPure_var,
-            evalTermPure_zeroTerm, consEnv_zero] at hc
-          cases he; rw [checkWit_listDisj_cons]
-          rcases h1 with ⟨h0, _⟩ | ⟨hne, hΔ⟩
-          · exact absurd h0 hc
-          · simp only [evalTermPure_var, consEnv_zero]; exact Or.inr ⟨hne, hΔ⟩
-  | ctx, _, _, .disjL (φ := φ) (ψ := ψ) d₁ d₂ => by
-      obtain ⟨P₁, T₁, hq₁, hw₁⟩ := t12PlusWPHP_sequent_witnessing d₁
-      obtain ⟨P₂, T₂, hq₂, hw₂⟩ := t12PlusWPHP_sequent_witnessing d₂
-      let P := disjointUnionPPLS P₁ P₂
-      let u : PV1Term false (ctx + 1) := pairTerm (sndTerm (fstTerm (.var 0))) (sndTerm (.var 0))
-      let T : OracleQueryTree 1 (ctx + 1) :=
-        .branch (.eq (fstTerm (fstTerm (.var 0))) zeroTerm)
-          ((T₁.subst (substZeroInPlace u)).tagQueries zeroTerm)
-          ((T₂.subst (substZeroInPlace u)).tagQueries oneTerm)
-      refine ⟨P, T, by
-          simp only [T, OracleQueryTree.maxQueries, OracleQueryTree.maxQueries_tagQueries,
-            OracleQueryTree.maxQueries_subst, T12PlusWPHPProof.maxAxDepth]
-          exact Nat.max_le.mpr ⟨Nat.le_trans hq₁ (Nat.le_max_left _ _),
-            Nat.le_trans hq₂ (Nat.le_max_right _ _)⟩, fun ρ wIn wOut hIn hrel => ?_⟩
-      rw [checkWit_listConj_cons, checkWit_disj] at hIn
-      dsimp only [T] at hrel
-      cases hrel with
-      | branchTrue hc ht =>
-          simp only [evalSharp, decide_eq_true_eq, evalTermPure_fstTerm, evalTermPure_var,
-            evalTermPure_zeroTerm, consEnv_zero] at hc
-          have hφ : evalSharp (consEnv (sndNat (fstNat wIn)) ρ) φ.checkWitForm = true := by
-            rcases hIn.1 with ⟨_, hφ⟩ | ⟨hne, _⟩; exact hφ; exact absurd hc hne
-          have ht' := oracleTree_relEval_substZero T₁ u ρ wIn wOut
-            (oracleTree_ppls_tagLeft P₁ P₂ (T₁.subst (substZeroInPlace u)) (consEnv wIn ρ) wOut ht)
-          simp only [u, evalTermPure_pairTerm, evalTermPure_fstTerm, evalTermPure_sndTerm,
-            evalTermPure_var, consEnv_zero] at ht'
-          exact hw₁ ρ _ wOut (by rw [checkWit_listConj_cons, fstNat_pairNat, sndNat_pairNat]; exact ⟨hφ, hIn.2⟩) ht'
-      | branchFalse hc he =>
-          simp only [evalSharp, decide_eq_false_iff_not, evalTermPure_fstTerm, evalTermPure_var,
-            evalTermPure_zeroTerm, consEnv_zero] at hc
-          have hψ : evalSharp (consEnv (sndNat (fstNat wIn)) ρ) ψ.checkWitForm = true := by
-            rcases hIn.1 with ⟨h0, _⟩ | ⟨_, hψ⟩; exact absurd h0 hc; exact hψ
-          have he' := oracleTree_relEval_substZero T₂ u ρ wIn wOut
-            (oracleTree_ppls_tagRight P₁ P₂ (T₂.subst (substZeroInPlace u)) (consEnv wIn ρ) wOut he)
-          simp only [u, evalTermPure_pairTerm, evalTermPure_fstTerm, evalTermPure_sndTerm,
-            evalTermPure_var, consEnv_zero] at he'
-          exact hw₂ ρ _ wOut (by rw [checkWit_listConj_cons, fstNat_pairNat, sndNat_pairNat]; exact ⟨hψ, hIn.2⟩) he'
-  | ctx, _, _, .disjR π => by
-      obtain ⟨P, T, hq, hw⟩ := t12PlusWPHP_sequent_witnessing π
-      let post : PV1Term false (ctx + 1 + 1) :=
-        condSharp (.eq (fstTerm (.var 0)) zeroTerm)
-          (pairTerm zeroTerm (pairTerm zeroTerm (sndTerm (.var 0))))
-          (condSharp (.eq (fstTerm (sndTerm (.var 0))) zeroTerm)
-            (pairTerm zeroTerm (pairTerm oneTerm (sndTerm (sndTerm (.var 0)))))
-            (pairTerm oneTerm (sndTerm (sndTerm (.var 0)))))
-      refine ⟨P, T.mapOut post, by rw [OracleQueryTree.maxQueries_mapOut]; exact hq,
-        fun ρ wIn wOut hIn hrel => ?_⟩
-      obtain ⟨z, hz, rfl⟩ := T.relEval_mapOut P.toSearchProblem post (consEnv wIn ρ) wOut hrel
-      have hz' := hw ρ wIn z hIn hz
-      rw [checkWit_listDisj_cons] at hz'
-      simp only [post, evalTermPure_condSharp, evalSharp, decide_eq_true_eq,
-        evalTermPure_fstTerm, evalTermPure_var, evalTermPure_zeroTerm, consEnv_zero]
-      rcases hz' with ⟨h0, hφ⟩ | ⟨hne0, hrest⟩
-      · simp only [h0, ↓reduceIte]; rw [checkWit_listDisj_cons]; left
-        simp only [evalTermPure_pairTerm, evalTermPure_zeroTerm, evalTermPure_sndTerm,
-          evalTermPure_var, consEnv_zero, fstNat_pairNat, sndNat_pairNat, checkWit_disj]
-        exact ⟨trivial, Or.inl ⟨trivial, hφ⟩⟩
-      · simp only [hne0, ↓reduceIte]; rw [checkWit_listDisj_cons] at hrest
-        rcases hrest with ⟨h1, hψ⟩ | ⟨hne1, hΔ⟩
-        · simp only [evalTermPure_sndTerm, evalTermPure_var, consEnv_zero, h1, ↓reduceIte]
-          rw [checkWit_listDisj_cons]; left
-          simp only [evalTermPure_pairTerm, evalTermPure_zeroTerm, evalTermPure_oneTerm,
-            evalTermPure_sndTerm, evalTermPure_var, consEnv_zero, fstNat_pairNat, sndNat_pairNat, checkWit_disj]
-          exact ⟨trivial, Or.inr ⟨Nat.one_ne_zero, hψ⟩⟩
-        · simp only [evalTermPure_sndTerm, evalTermPure_var, consEnv_zero, hne1, ↓reduceIte]
-          rw [checkWit_listDisj_cons]; right
-          simp only [evalTermPure_pairTerm, evalTermPure_oneTerm, evalTermPure_sndTerm,
-            evalTermPure_var, consEnv_zero, fstNat_pairNat, sndNat_pairNat]
-          exact ⟨Nat.one_ne_zero, hΔ⟩
-  | ctx, _, _, .bExL π => by
-      obtain ⟨P, T, hq, hw⟩ := t12PlusWPHP_sequent_witnessing π
-      let a0 : PV1Term false (ctx + 1) :=
+  | conjR _ _ ih₁ ih₂ => exact wit_conjR ih₁ ih₂
+  | disjL _ _ ih₁ ih₂ => exact wit_disjL ih₁ ih₂
+  | disjR _ ih => exact wit_disjR ih
+  | @bExL ctx₀ _ _ _ _ _ ih =>
+      obtain ⟨P, T, hq, hw⟩ := ih
+      let a0 : PV1Term false (ctx₀ + 1) :=
         pairTerm zeroTerm (pairTerm (sndTerm (fstTerm (.var 0))) (sndTerm (.var 0)))
-      let b0 : PV1Term false (ctx + 1) := fstTerm (fstTerm (.var 0))
+      let b0 : PV1Term false (ctx₀ + 1) := fstTerm (fstTerm (.var 0))
       refine ⟨P, T.subst (Fin.cases a0 (Fin.cases b0 (fun i => .var i.succ))),
         by rw [OracleQueryTree.maxQueries_subst]; exact hq, fun ρ wIn wOut hIn hrel => ?_⟩
       rw [checkWit_listConj_cons, checkWit_bEx] at hIn
@@ -1428,146 +1565,10 @@ theorem t12PlusWPHP_sequent_witnessing :
             exact hIn.1.1
           · rw [listConj_map_rename, evalSharp_checkWit_rename]; exact hIn.2) hrel'
       rwa [listDisj_map_rename, evalSharp_checkWit_rename] at hres
-  | ctx, _, _, .bExR (b := b) (φ := φ) t d₁ d₂ => by
-      obtain ⟨P₁, T₁, hq₁, hw₁⟩ := t12PlusWPHP_sequent_witnessing d₁
-      obtain ⟨P₂, T₂, hq₂, hw₂⟩ := t12PlusWPHP_sequent_witnessing d₂
-      let P := disjointUnionPPLS P₁ P₂
-      let tW : PV1Term false (ctx + 1 + 1) := (t.rename Fin.succ).rename Fin.succ
-      let post : OracleQueryTree 1 (ctx + 2) :=
-        .branch (.eq (fstTerm (.var 0)) zeroTerm)
-          (((T₂.rename Fin.succ).tagQueries oneTerm).mapOut
-            (condSharp (.eq (fstTerm (.var 0)) zeroTerm)
-              (pairTerm zeroTerm (pairTerm (tW.rename Fin.succ) (sndTerm (.var 0)))) (.var 0)))
-          (.leaf (.var 0))
-      let T : OracleQueryTree 1 (ctx + 1) := (T₁.tagQueries zeroTerm).bind post
-      refine ⟨P, T, by
-          have hb := OracleQueryTree.maxQueries_bind (T₁.tagQueries zeroTerm) post
-          simp only [OracleQueryTree.maxQueries_tagQueries, post, OracleQueryTree.maxQueries,
-            OracleQueryTree.maxQueries_mapOut, OracleQueryTree.maxQueries_rename, Nat.max_zero] at hb
-          exact Nat.le_trans hb (Nat.add_le_add hq₁ hq₂), fun ρ wIn wOut hIn hrel => ?_⟩
-      obtain ⟨z₁, hz₁, hpost⟩ := OracleQueryTree.relEval_bind P.toSearchProblem
-        (T₁.tagQueries zeroTerm) post (consEnv wIn ρ) wOut hrel
-      have h1 := hw₁ ρ wIn z₁ hIn (oracleTree_ppls_tagLeft P₁ P₂ T₁ (consEnv wIn ρ) z₁ hz₁)
-      rw [checkWit_listDisj_cons, checkWit_sharp] at h1
-      dsimp only [post] at hpost
-      cases hpost with
-      | branchTrue hc ht =>
-          simp only [evalSharp, decide_eq_true_eq, evalTermPure_fstTerm, evalTermPure_var,
-            evalTermPure_zeroTerm, consEnv_zero] at hc
-          have hle : evalTermPure ρ t ≤ evalTermPure ρ b := by
-            rcases h1 with ⟨_, hle⟩ | ⟨hne, _⟩
-            · simp only [evalSharp, decide_eq_true_eq] at hle; exact hle
-            · exact absurd hc hne
-          obtain ⟨z₂, hz₂, rfl⟩ := OracleQueryTree.relEval_mapOut P.toSearchProblem _ _
-            (consEnv z₁ (consEnv wIn ρ)) wOut ht
-          have hz₂' := T₂.relEval_rename P₂.toSearchProblem Fin.succ (consEnv z₁ (consEnv wIn ρ)) z₂
-            (oracleTree_ppls_tagRight P₁ P₂ (T₂.rename Fin.succ) (consEnv z₁ (consEnv wIn ρ)) z₂ hz₂)
-          have h2 := hw₂ ρ wIn z₂ hIn hz₂'
-          rw [checkWit_listDisj_cons] at h2
-          simp only [evalTermPure_condSharp, evalSharp, decide_eq_true_eq, evalTermPure_fstTerm,
-            evalTermPure_var, evalTermPure_zeroTerm, consEnv_zero]
-          rcases h2 with ⟨h0, hφt⟩ | ⟨hne, hΔ⟩
-          · simp only [h0, ↓reduceIte]; rw [checkWit_listDisj_cons]; left
-            simp only [evalTermPure_pairTerm, evalTermPure_zeroTerm, evalTermPure_sndTerm,
-              evalTermPure_var, consEnv_zero, fstNat_pairNat, sndNat_pairNat, checkWit_bEx, tW, evalTermPure_weaken]
-            refine ⟨trivial, hle, ?_⟩
-            rw [evalSharp_checkWit_subst] at hφt
-            have henv : (fun i => evalTermPure ρ (substOne t i)) = consEnv (evalTermPure ρ t) ρ := by
-              funext i; cases i using Fin.cases <;> rfl
-            rw [henv] at hφt; exact hφt
-          · simp only [hne, ↓reduceIte]; rw [checkWit_listDisj_cons]; exact Or.inr ⟨hne, hΔ⟩
-      | branchFalse hc he =>
-          simp only [evalSharp, decide_eq_false_iff_not, evalTermPure_fstTerm, evalTermPure_var,
-            evalTermPure_zeroTerm, consEnv_zero] at hc
-          cases he; rw [checkWit_listDisj_cons]
-          rcases h1 with ⟨h0, _⟩ | ⟨hne, hΔ⟩
-          · exact absurd h0 hc
-          · simp only [evalTermPure_var, consEnv_zero]; exact Or.inr ⟨hne, hΔ⟩
-  | ctx, _, _, .cut A d₁ d₂ => by
-      obtain ⟨P₁, T₁, hq₁, hw₁⟩ := t12PlusWPHP_sequent_witnessing d₁
-      obtain ⟨P₂, T₂, hq₂, hw₂⟩ := t12PlusWPHP_sequent_witnessing d₂
-      let P := disjointUnionPPLS P₁ P₂
-      let σ₂ : Fin (ctx + 1) → PV1Term false (ctx + 2) :=
-        Fin.cases (pairTerm (sndTerm (.var 0)) (.var 1)) (fun i => .var i.succ.succ)
-      let post : OracleQueryTree 1 (ctx + 2) :=
-        .branch (.eq (fstTerm (.var 0)) zeroTerm)
-          ((T₂.subst σ₂).tagQueries oneTerm) (.leaf (sndTerm (.var 0)))
-      let T : OracleQueryTree 1 (ctx + 1) := (T₁.tagQueries zeroTerm).bind post
-      refine ⟨P, T, by
-          have hb := OracleQueryTree.maxQueries_bind (T₁.tagQueries zeroTerm) post
-          simp only [OracleQueryTree.maxQueries_tagQueries, post, OracleQueryTree.maxQueries,
-            OracleQueryTree.maxQueries_subst, Nat.max_zero] at hb
-          exact Nat.le_trans hb (Nat.add_le_add hq₁ hq₂), fun ρ wIn wOut hIn hrel => ?_⟩
-      obtain ⟨z₁, hz₁, hpost⟩ := OracleQueryTree.relEval_bind P.toSearchProblem
-        (T₁.tagQueries zeroTerm) post (consEnv wIn ρ) wOut hrel
-      have h1 := hw₁ ρ wIn z₁ hIn (oracleTree_ppls_tagLeft P₁ P₂ T₁ (consEnv wIn ρ) z₁ hz₁)
-      rw [checkWit_listDisj_cons] at h1
-      dsimp only [post] at hpost
-      cases hpost with
-      | branchTrue hc ht =>
-          simp only [evalSharp, decide_eq_true_eq, evalTermPure_fstTerm, evalTermPure_var,
-            evalTermPure_zeroTerm, consEnv_zero] at hc
-          have hA : evalSharp (consEnv (sndNat z₁) ρ) A.checkWitForm = true := by
-            rcases h1 with ⟨_, hA⟩ | ⟨hne, _⟩; exact hA; exact absurd hc hne
-          have ht' := T₂.relEval_subst P₂.toSearchProblem σ₂ (consEnv z₁ (consEnv wIn ρ)) wOut
-            (oracleTree_ppls_tagRight P₁ P₂ (T₂.subst σ₂) (consEnv z₁ (consEnv wIn ρ)) wOut ht)
-          have henv : (fun i => evalTermPure (consEnv z₁ (consEnv wIn ρ)) (σ₂ i)) =
-              consEnv (pairNat (sndNat z₁) wIn) ρ := by
-            funext i; cases i using Fin.cases with
-            | zero => simp only [σ₂, Fin.cases_zero, evalTermPure_pairTerm, evalTermPure_sndTerm,
-                evalTermPure_var, consEnv_zero]; rfl
-            | succ _ => rfl
-          rw [henv] at ht'
-          exact hw₂ ρ _ wOut (by rw [checkWit_listConj_cons, fstNat_pairNat, sndNat_pairNat]; exact ⟨hA, hIn⟩) ht'
-      | branchFalse hc he =>
-          simp only [evalSharp, decide_eq_false_iff_not, evalTermPure_fstTerm, evalTermPure_var,
-            evalTermPure_zeroTerm, consEnv_zero] at hc
-          cases he; rcases h1 with ⟨h0, _⟩ | ⟨_, hΔ⟩
-          · exact absurd h0 hc
-          · simp only [evalTermPure_sndTerm, evalTermPure_var, consEnv_zero]; exact hΔ
-  | ctx, _, _, .axPLS P => by
-      let P' : PV1PPLSInstance 1 := ⟨AxInstance.packArity1 (ax := .pls) P, AxInstance.default1 .wphp⟩
-      let qVec : Fin 1 → PV1Term false (ctx + 1) := fun _ => (packTermVec PV1Term.var).rename Fin.succ
-      refine ⟨P', .ask qVec (.leaf (pairTerm zeroTerm (pairTerm (fstTerm (.var 0)) zeroTerm))),
-        Nat.le_refl 1, fun ρ wIn wOut _ hrel => ?_⟩
-      cases hrel with
-      | ask ha hcont =>
-          cases hcont; rw [PV1PPLSInstance.toSearchProblem_isSolution_iff] at ha
-          have hq : (fun _ : Fin 1 => evalTermPure (consEnv wIn ρ) (qVec 0)) =
-              (fun _ => evalTermPure ρ (packTermVec PV1Term.var)) := by
-            funext _; simp only [qVec, evalTermPure_weaken]
-          rw [hq] at ha
-          have hsol := (AxInstance.packArity1_isSolution_iff (ax := .pls) P ρ _).mp
-            (by simpa [AxInstance.toSearchProblem, plsToSearchProblem_isSolution_iff] using ha.2.1)
-          dsimp only [AxInstance.toSearchProblem] at hsol; rw [plsToSearchProblem_isSolution_iff] at hsol
-          rw [checkWit_listDisj_cons]; left
-          simp only [evalTermPure_pairTerm, evalTermPure_zeroTerm, evalTermPure_fstTerm,
-            evalTermPure_var, consEnv_zero, fstNat_pairNat, sndNat_pairNat,
-            PV1PLSInstance.totalityFormula, checkWit_bEx, checkWit_sharp]
-          refine ⟨trivial, hsol.1, ?_⟩
-          simp only [PV1PLSInstance.isLocalOptForm, evalSharp, decide_eq_true_eq, P.eval_nextCost]
-          exact hsol.2
-  | ctx, _, _, .axWPHP W => by
-      let P'' : PV1PPLSInstance 1 := ⟨AxInstance.default1 .pls, AxInstance.packArity1 (ax := .wphp) W⟩
-      let qVec : Fin 1 → PV1Term false (ctx + 1) := fun _ => (packTermVec PV1Term.var).rename Fin.succ
-      refine ⟨P'', .ask qVec (.leaf (pairTerm zeroTerm (pairTerm (sndTerm (.var 0)) zeroTerm))),
-        Nat.le_refl 1, fun ρ wIn wOut _ hrel => ?_⟩
-      cases hrel with
-      | ask ha hcont =>
-          cases hcont; rw [PV1PPLSInstance.toSearchProblem_isSolution_iff] at ha
-          have hq : (fun _ : Fin 1 => evalTermPure (consEnv wIn ρ) (qVec 0)) =
-              (fun _ => evalTermPure ρ (packTermVec PV1Term.var)) := by
-            funext _; simp only [qVec, evalTermPure_weaken]
-          rw [hq] at ha
-          have hsol := (AxInstance.packArity1_isSolution_iff (ax := .wphp) W ρ _).mp (by
-            simpa [AxInstance.toSearchProblem, PV1WeakPigeonInstance.toSearchProblem_isSolution_iff] using ha.2.2)
-          dsimp only [AxInstance.toSearchProblem] at hsol
-          rw [PV1WeakPigeonInstance.toSearchProblem_isSolution_iff] at hsol
-          rw [checkWit_listDisj_cons]; left
-          simp only [evalTermPure_pairTerm, evalTermPure_zeroTerm, evalTermPure_sndTerm,
-            evalTermPure_var, consEnv_zero, fstNat_pairNat, sndNat_pairNat,
-            PV1WeakPigeonInstance.totalityFormula, checkWit_bEx, checkWit_sharp]
-          exact ⟨trivial, hsol.1, (W.eval_isSolutionForm_iff ρ _).mpr hsol.2⟩
+  | bExR t _ _ ih₁ ih₂ => exact wit_bExR t ih₁ ih₂
+  | cut A _ _ ih₁ ih₂ => exact wit_cut A ih₁ ih₂
+  | axPLS P => exact wit_axPLS P
+  | axWPHP W => exact wit_axWPHP W
 
 /-- **Forward `T¹₂ + WPHP(PV₁) ⇒ PPLS` Witnessing (`t12PlusWPHP_witnessing`):**
 Every `PV1SearchProblem ctx` proved total in `T12PlusWPHPProof true [] [R.toSigma1b]` admits a
@@ -1667,17 +1668,18 @@ private def t12PlusWPHP_sharp_of_four {ctx : Nat} (c₁ c₂ c₃ c₄ g : PV1Sh
       (.sharpImplL (.weakenL (.weakenL t12Ax))
         (.sharpImplL (.weakenL (.weakenL (.weakenL t12Ax))) t12Ax))))
 
+private theorem consEnv2_eta {ctx : Nat} (ρ : Fin (ctx + 2) → Nat) :
+    ρ = consEnv (ρ 0) (consEnv (ρ 1) (fun i => ρ i.succ.succ)) := by
+  funext i; cases i using Fin.cases with | zero => rfl | succ j => cases j using Fin.cases <;> rfl
+
 /-- Every `PV1PPLSInstance ctx` is provably total in `T12PlusWPHPProof true` (`maxAxDepth ≤ 2`). -/
 def ppls_provable_in_t12PlusWPHP {ctx : Nat} (P : PV1PPLSInstance ctx) :
     T12PlusWPHPProof true [] [P.toSearchProblem.toSigma1b] :=
   let dPLS : T12PlusWPHPProof true [] [P.pls.totalityFormula] := .axPLS P.pls
-  let dWPHP : T12PlusWPHPProof true [P.pls.totalityFormula] [P.pwpp.totalityFormula] :=
-    .weakenL (.axWPHP P.pwpp)
-  let c₃ : PV1SharpFormula (ctx + 2) :=
-    .le (.var 0) ((P.pwpp.witBound.rename Fin.succ).rename Fin.succ)
+  let dWPHP : T12PlusWPHPProof true [P.pls.totalityFormula] [P.pwpp.totalityFormula] := .weakenL (.axWPHP P.pwpp)
+  let c₃ : PV1SharpFormula (ctx + 2) := .le (.var 0) ((P.pwpp.witBound.rename Fin.succ).rename Fin.succ)
   let c₄ : PV1SharpFormula (ctx + 2) := P.pwpp.isSolutionForm.rename (liftRen Fin.succ)
-  let c₁ : PV1SharpFormula (ctx + 2) :=
-    (PV1SharpFormula.le (.var 0) (P.pls.bound.rename Fin.succ)).rename Fin.succ
+  let c₁ : PV1SharpFormula (ctx + 2) := (PV1SharpFormula.le (.var 0) (P.pls.bound.rename Fin.succ)).rename Fin.succ
   let c₂ : PV1SharpFormula (ctx + 2) := P.pls.isLocalOptForm.rename Fin.succ
   let wit : PV1Term false (ctx + 2) := pairTerm (.var 1) (.var 0)
   let wb₂ : PV1Term false (ctx + 2) := (P.witBound.rename Fin.succ).rename Fin.succ
@@ -1686,10 +1688,7 @@ def ppls_provable_in_t12PlusWPHP {ctx : Nat} (P : PV1PPLSInstance ctx) :
   let dLe : T12PlusWPHPProof true [.sharp c₃, .sharp c₄, .sharp c₁, .sharp c₂] [.sharp (.le wit wb₂)] :=
     t12PlusWPHP_sharp_of_four c₃ c₄ c₁ c₂ (.le wit wb₂) fun ρ hs3 hs4 hs1 hs2 => by
       let s := ρ 1; let c := ρ 0; let ρ₀ : Fin ctx → Nat := fun i => ρ i.succ.succ
-      have hρ : ρ = consEnv c (consEnv s ρ₀) := by
-        funext i; cases i using Fin.cases with
-        | zero => rfl
-        | succ j => cases j using Fin.cases <;> rfl
+      have hρ : ρ = consEnv c (consEnv s ρ₀) := consEnv2_eta ρ
       rw [hρ] at hs1 hs3 ⊢
       have hbd1 : s ≤ evalTermPure ρ₀ P.pls.bound := by
         simpa only [c₁, evalSharp_weaken, evalSharp, decide_eq_true_eq,
@@ -1699,34 +1698,28 @@ def ppls_provable_in_t12PlusWPHP {ctx : Nat} (P : PV1PPLSInstance ctx) :
           evalTermPure_weaken, evalTermPure_var, consEnv_zero] using hs3
       have hwb : evalTermPure (consEnv c (consEnv s ρ₀)) wb₂ = evalTermPure ρ₀ P.witBound := by
         simp only [wb₂, evalTermPure_weaken]
+      have h1 : (1 : Fin (ctx + 2)) = Fin.succ 0 :=
+        Fin.ext (Nat.mod_eq_of_lt (Nat.succ_lt_succ (Nat.zero_lt_succ ctx)))
       simp only [evalSharp, decide_eq_true_eq, wit, evalTermPure_pairTerm, evalTermPure_var,
-        consEnv_zero, PV1BoundedArithmetic.consEnv_succ, hwb]
+        consEnv_zero, h1, PV1BoundedArithmetic.consEnv_succ, hwb]
       exact pairNat_le_eval_pairBoundTerm defaultOracleFamily ρ₀ P.pls.bound P.pwpp.witBound hbd1 hbd2
-  let dVer : T12PlusWPHPProof true [.sharp c₃, .sharp c₄, .sharp c₁, .sharp c₂]
-      [.sharp (ver₂.subst (substOne wit))] :=
+  let dVer : T12PlusWPHPProof true [.sharp c₃, .sharp c₄, .sharp c₁, .sharp c₂] [.sharp (ver₂.subst (substOne wit))] :=
     t12PlusWPHP_sharp_of_four c₃ c₄ c₁ c₂ (ver₂.subst (substOne wit)) fun ρ hs3 hs4 hs1 hs2 => by
       let s := ρ 1; let c := ρ 0; let ρ₀ : Fin ctx → Nat := fun i => ρ i.succ.succ
-      have hρ : ρ = consEnv c (consEnv s ρ₀) := by
-        funext i; cases i using Fin.cases with
-        | zero => rfl
-        | succ j => cases j using Fin.cases <;> rfl
+      have hρ : ρ = consEnv c (consEnv s ρ₀) := consEnv2_eta ρ
       rw [hρ] at hs1 hs2 hs3 hs4 ⊢
       have hpls : P.pls.IsLocalOpt ρ₀ s := by
         have h1 : s ≤ evalTermPure ρ₀ P.pls.bound := by
-          simpa only [c₁, evalSharp_weaken, evalSharp, decide_eq_true_eq,
-            evalTermPure_weaken, evalTermPure_var, consEnv_zero] using hs1
-        have h2 : evalSharp (consEnv s ρ₀) P.pls.isLocalOptForm = true := by
-          simpa only [c₂, evalSharp_weaken] using hs2
+          simpa only [c₁, evalSharp_weaken, evalSharp, decide_eq_true_eq, evalTermPure_weaken,
+            evalTermPure_var, consEnv_zero] using hs1
+        have h2 : evalSharp (consEnv s ρ₀) P.pls.isLocalOptForm = true := by simpa only [c₂, evalSharp_weaken] using hs2
         simp only [PV1PLSInstance.isLocalOptForm, evalSharp, decide_eq_true_eq, P.pls.eval_nextCost] at h2
         exact ⟨h1, h2⟩
       have hpwpp : P.pwpp.IsSolution ρ₀ c := by
         have h3 : c ≤ evalTermPure ρ₀ P.pwpp.witBound := by
-          simpa only [c₃, evalSharp, decide_eq_true_eq,
-            evalTermPure_weaken, evalTermPure_var, consEnv_zero] using hs3
+          simpa only [c₃, evalSharp, decide_eq_true_eq, evalTermPure_weaken, evalTermPure_var, consEnv_zero] using hs3
         have h4 : evalSharp (consEnv c ρ₀) P.pwpp.isSolutionForm = true := by
-          have hs4' := hs4
-          dsimp only [c₄] at hs4'
-          rw [evalSharp_rename] at hs4'
+          have hs4' := hs4; dsimp only [c₄] at hs4'; rw [evalSharp_rename] at hs4'
           have henv4 : (fun i => consEnv c (consEnv s ρ₀) (liftRen Fin.succ i)) = consEnv c ρ₀ := by
             funext i; cases i using Fin.cases <;> rfl
           rwa [henv4] at hs4'
@@ -1736,13 +1729,11 @@ def ppls_provable_in_t12PlusWPHP {ctx : Nat} (P : PV1PPLSInstance ctx) :
           ⟨pairNat_le_eval_pairBoundTerm defaultOracleFamily ρ₀ P.pls.bound P.pwpp.witBound hpls.1 hpwpp.1,
            by simpa only [fstNat_pairNat, sndNat_pairNat] using ⟨hpls, hpwpp⟩⟩
       rw [KPTStudentTeacherAndT12PLS.evalSharp_substOne, evalSharp_rename, evalSharp_rename]
-      have henv : (fun i =>
-          consEnv (evalTermPure (consEnv c (consEnv s ρ₀)) wit) (consEnv c (consEnv s ρ₀))
-            (liftRen Fin.succ (liftRen Fin.succ i))) = consEnv (pairNat s c) ρ₀ := by
+      have henv : (fun i => consEnv (evalTermPure (consEnv c (consEnv s ρ₀)) wit) (consEnv c (consEnv s ρ₀))
+          (liftRen Fin.succ (liftRen Fin.succ i))) = consEnv (pairNat s c) ρ₀ := by
         funext i; cases i using Fin.cases with
         | zero =>
-            simp only [wit, evalTermPure_pairTerm, evalTermPure_var, liftRen,
-              Fin.cases_zero, consEnv_zero]
+            simp only [wit, evalTermPure_pairTerm, evalTermPure_var, liftRen, Fin.cases_zero, consEnv_zero]
             have h1 : (1 : Fin (ctx + 2)) = Fin.succ 0 :=
               Fin.ext (Nat.mod_eq_of_lt (Nat.succ_lt_succ (Nat.zero_lt_succ ctx)))
             rw [h1, PV1BoundedArithmetic.consEnv_succ]; rfl
@@ -1750,14 +1741,11 @@ def ppls_provable_in_t12PlusWPHP {ctx : Nat} (P : PV1PPLSInstance ctx) :
       rw [henv]
       simp only [PV1SearchProblem.verForm, evalSharp, evalTermPure, evalTerm, evalTerm_oneTerm]
       exact decide_eq_true hsol.2
-  let c₀ : Sigma1bFormula (ctx + 1) :=
-    .sharp (PV1SharpFormula.le (.var 0) (P.pls.bound.rename Fin.succ))
-  have dPair : T12PlusWPHPProof true [P.pls.totalityFormula, P.pwpp.totalityFormula]
-      [P.toSearchProblem.toSigma1b] :=
+  let c₀ : Sigma1bFormula (ctx + 1) := .sharp (PV1SharpFormula.le (.var 0) (P.pls.bound.rename Fin.succ))
+  have dPair : T12PlusWPHPProof true [P.pls.totalityFormula, P.pwpp.totalityFormula] [P.toSearchProblem.toSigma1b] :=
     .bExL (.exchangeL (Γ₁ := [c₀]) (.exchangeL (Γ₁ := []) (.bExL (.bExR wit dLe dVer))))
   .cut P.pls.totalityFormula (.exchangeR (Δ₁ := []) (.weakenR dPLS))
-    (.cut P.pwpp.totalityFormula (.exchangeR (Δ₁ := []) (.weakenR dWPHP))
-      (.exchangeL (Γ₁ := []) dPair))
+    (.cut P.pwpp.totalityFormula (.exchangeR (Δ₁ := []) (.weakenR dWPHP)) (.exchangeL (Γ₁ := []) dPair))
 
 private theorem maxAxDepth_t12PlusWPHP_sharp_of_four {ctx : Nat} (c₁ c₂ c₃ c₄ g : PV1SharpFormula ctx)
     (h : ∀ ρ, evalSharp ρ c₁ = true → evalSharp ρ c₂ = true →
@@ -1765,10 +1753,7 @@ private theorem maxAxDepth_t12PlusWPHP_sharp_of_four {ctx : Nat} (c₁ c₂ c₃
     (t12PlusWPHP_sharp_of_four c₁ c₂ c₃ c₄ g h).maxAxDepth = 0 := rfl
 
 private theorem maxAxDepth_ppls_provable_in_t12PlusWPHP {ctx : Nat} (P : PV1PPLSInstance ctx) :
-    (ppls_provable_in_t12PlusWPHP P).maxAxDepth = 2 := by
-  simp only [ppls_provable_in_t12PlusWPHP, T12PlusWPHPProof.maxAxDepth,
-    t12PlusWPHP_sharp_of_four, t12Ax]
-  decide
+    (ppls_provable_in_t12PlusWPHP P).maxAxDepth = 2 := rfl
 
 private def t12PlusWPHP_em {ctx : Nat} (Γ Δ : List (Sigma1bFormula ctx)) (c : PV1SharpFormula ctx) :
     T12PlusWPHPProof true Γ (.sharp (.disj c (.neg c)) :: Δ) :=
@@ -1859,6 +1844,36 @@ private theorem maxAxDepth_t12CastL {semAx : Bool} {ctx : Nat} {Γ Δ : List (Si
   subst h; rfl
 
 /-- Helper: inductive `T12PlusWPHPProof true` construction from an `OracleQueryTree 1` solving `R` via `P`. -/
+private def oracleAskStep {ctx : Nat} (Pq : PV1PPLSInstance ctx) (guard : PV1SharpFormula ctx)
+    (ψ : Sigma1bFormula ctx) {t₁ : Sigma1bFormula (ctx + 1)} (hEq : t₁ = ψ.rename Fin.succ)
+    (dCont : T12PlusWPHPProof true
+      [.sharp (.conj (.le (.var 0) (Pq.witBound.rename Fin.succ))
+        (.conj Pq.toSearchProblem.verForm (guard.rename Fin.succ)))] [t₁]) :
+    T12PlusWPHPProof true [.sharp guard] [ψ] :=
+  let guard' : PV1SharpFormula (ctx + 1) :=
+    .conj (.le (.var 0) (Pq.witBound.rename Fin.succ)) (.conj Pq.toSearchProblem.verForm (guard.rename Fin.succ))
+  let dGuard : T12PlusWPHPProof true [.sharp (.le (.var 0) (Pq.witBound.rename Fin.succ)),
+      .sharp Pq.toSearchProblem.verForm, .sharp (guard.rename Fin.succ)] [.sharp guard', ψ.rename Fin.succ] :=
+    .sharpConjR t12Ax (.sharpConjR (.exchangeL (Γ₁ := []) t12Ax)
+      (.exchangeL (Γ₁ := []) (.weakenL (.exchangeL (Γ₁ := []) t12Ax))))
+  let dBody : T12PlusWPHPProof true [.sharp (.le (.var 0) (Pq.witBound.rename Fin.succ)),
+      .sharp Pq.toSearchProblem.verForm, .sharp (guard.rename Fin.succ)] [ψ.rename Fin.succ] :=
+    .cut (.sharp guard') dGuard (.exchangeL (Γ₁ := []) (.weakenL
+      (.exchangeL (Γ₁ := []) (.weakenL (.exchangeL (Γ₁ := []) (.weakenL (hEq ▸ dCont)))))))
+  have hTot : Pq.toSearchProblem.toSigma1b = .bEx Pq.witBound (.sharp Pq.toSearchProblem.verForm) := rfl
+  .cut Pq.toSearchProblem.toSigma1b
+    (.weakenL (.exchangeR (Δ₁ := []) (.weakenR (ppls_provable_in_t12PlusWPHP Pq)))) (hTot.symm ▸ .bExL dBody)
+
+private theorem maxAxDepth_oracleAskStep {ctx : Nat} (Pq : PV1PPLSInstance ctx) (guard : PV1SharpFormula ctx)
+    (ψ : Sigma1bFormula ctx) {t₁ : Sigma1bFormula (ctx + 1)} (hEq : t₁ = ψ.rename Fin.succ)
+    (dCont : T12PlusWPHPProof true
+      [.sharp (.conj (.le (.var 0) (Pq.witBound.rename Fin.succ))
+        (.conj Pq.toSearchProblem.verForm (guard.rename Fin.succ)))] [t₁]) :
+    (oracleAskStep Pq guard ψ hEq dCont).maxAxDepth = 2 + dCont.maxAxDepth := by
+  subst hEq; dsimp only [oracleAskStep]
+  change (ppls_provable_in_t12PlusWPHP Pq).maxAxDepth + (0 + dCont.maxAxDepth) = 2 + dCont.maxAxDepth
+  rw [maxAxDepth_ppls_provable_in_t12PlusWPHP, Nat.zero_add]
+
 private def oracleTree_to_t12PlusWPHP (P : PV1PPLSInstance 1) {ctxR : Nat} (R : PV1SearchProblem ctxR) :
     {ctx : Nat} → (T : OracleQueryTree 1 ctx) → (ren : Fin ctxR → Fin ctx) →
     (guard : PV1SharpFormula ctx) →
@@ -1922,72 +1937,50 @@ private def oracleTree_to_t12PlusWPHP (P : PV1PPLSInstance 1) {ctxR : Nat} (R : 
           exact of_decide_eq_true hv
         have haP := (pplsSubst_isSolution_iff q P ρ a).mp haPq
         exact hsound ρ y hg'.2.2 (.ask haP hcont)
-      have hRenEq : R.toSigma1b.rename ren' = (R.toSigma1b.rename ren).rename Fin.succ :=
-        (sigma1bRenComp ren Fin.succ R.toSigma1b).symm
-      let dGuard : T12PlusWPHPProof true
-          [.sharp (.le (.var 0) (Pq.witBound.rename Fin.succ)),
-           .sharp Pq.toSearchProblem.verForm, .sharp (guard.rename Fin.succ)]
-          [.sharp guard', (R.toSigma1b.rename ren).rename Fin.succ] :=
-        .sharpConjR t12Ax
-          (.sharpConjR (.exchangeL (Γ₁ := []) t12Ax)
-            (.exchangeL (Γ₁ := []) (.weakenL (.exchangeL (Γ₁ := []) t12Ax))))
-      let dBody : T12PlusWPHPProof true
-          [.sharp (.le (.var 0) (Pq.witBound.rename Fin.succ)),
-           .sharp Pq.toSearchProblem.verForm, .sharp (guard.rename Fin.succ)]
-          [(R.toSigma1b.rename ren).rename Fin.succ] :=
-        .cut (.sharp guard') dGuard
-          (.exchangeL (Γ₁ := []) (.weakenL
-            (.exchangeL (Γ₁ := []) (.weakenL
-              (.exchangeL (Γ₁ := []) (.weakenL (hRenEq ▸ dCont)))))))
-      have hTot : Pq.toSearchProblem.toSigma1b = .bEx Pq.witBound (.sharp Pq.toSearchProblem.verForm) := rfl
-      .cut Pq.toSearchProblem.toSigma1b
-        (.weakenL (.exchangeR (Δ₁ := [])
-          (.weakenR (ppls_provable_in_t12PlusWPHP Pq))))
-        (hTot.symm ▸ .bExL dBody)
+      oracleAskStep Pq guard (R.toSigma1b.rename ren) (sigma1bRenComp ren Fin.succ R.toSigma1b).symm dCont
 
 private theorem maxAxDepth_oracleTree_to_t12PlusWPHP (P : PV1PPLSInstance 1) {ctxR : Nat}
     (R : PV1SearchProblem ctxR) :
     ∀ {ctx : Nat} (T : OracleQueryTree 1 ctx) (ren : Fin ctxR → Fin ctx)
-      (guard : PV1SharpFormula ctx)
-      (hsound : ∀ (ρ : Fin ctx → Nat) (y : Nat),
+      (guard : PV1SharpFormula ctx) (hsound : ∀ (ρ : Fin ctx → Nat) (y : Nat),
         evalSharp ρ guard = true → T.RelEval P.toSearchProblem ρ y → R.IsSolution (fun i => ρ (ren i)) y),
-      (oracleTree_to_t12PlusWPHP P R T ren guard hsound).maxAxDepth ≤ 2 * T.maxQueries
-  | _, .leaf out, _, _, _ => by
-      simp only [oracleTree_to_t12PlusWPHP, T12PlusWPHPProof.maxAxDepth, OracleQueryTree.maxQueries]
-      exact Nat.le_refl 0
-  | _, .branch c t e, ren, guard, hsound => by
-      have ht := maxAxDepth_oracleTree_to_t12PlusWPHP P R t ren (.conj c guard) fun ρ y hg ht => by
+      (oracleTree_to_t12PlusWPHP P R T ren guard hsound).maxAxDepth ≤ 2 * T.maxQueries := by
+  intro ctx T
+  induction T with
+  | leaf out => intro _ _ _; exact Nat.zero_le _
+  | branch c t e iht ihe =>
+      intro ren guard hsound
+      have ht := iht ren (.conj c guard) fun ρ y hg ht => by
         simp only [evalSharp, Bool.and_eq_true] at hg; exact hsound ρ y hg.2 (.branchTrue hg.1 ht)
-      have he := maxAxDepth_oracleTree_to_t12PlusWPHP P R e ren (.conj (.neg c) guard) fun ρ y hg he => by
-        simp only [evalSharp, Bool.and_eq_true, Bool.not_eq_true'] at hg; exact hsound ρ y hg.2 (.branchFalse hg.1 he)
-      simp only [oracleTree_to_t12PlusWPHP, T12PlusWPHPProof.maxAxDepth,
-        t12Ax, maxAxDepth_t12PlusWPHP_em,
-        OracleQueryTree.maxQueries, Nat.max_self, Nat.zero_add]
+      have he := ihe ren (.conj (.neg c) guard) fun ρ y hg he => by
+        simp only [evalSharp, Bool.and_eq_true, Bool.not_eq_true'] at hg
+        exact hsound ρ y hg.2 (.branchFalse hg.1 he)
+      dsimp only [oracleTree_to_t12PlusWPHP]
+      change 0 + Nat.max (0 + _) (0 + _) ≤ _
+      rw [Nat.zero_add, Nat.zero_add, Nat.zero_add]
       exact Nat.max_le.mpr ⟨ht.trans (Nat.mul_le_mul_left 2 (Nat.le_max_left _ _)),
         he.trans (Nat.mul_le_mul_left 2 (Nat.le_max_right _ _))⟩
-  | ctx, .ask q cont, ren, guard, hsound => by
-      let Pq : PV1PPLSInstance ctx := pplsSubst q P
-      let guard' : PV1SharpFormula (ctx + 1) :=
-        .conj (.le (.var 0) (Pq.witBound.rename Fin.succ))
-          (.conj Pq.toSearchProblem.verForm (guard.rename Fin.succ))
-      have hc := maxAxDepth_oracleTree_to_t12PlusWPHP P R cont (fun i => (ren i).succ) guard'
-        fun ρ' y hg' hcont => by
-          let a := ρ' 0; let ρ : Fin ctx → Nat := fun i => ρ' i.succ
-          have hρ' : ρ' = consEnv a ρ := by funext i; cases i using Fin.cases <;> rfl
-          rw [hρ'] at hg' hcont ⊢
-          simp only [guard', evalSharp, Bool.and_eq_true, decide_eq_true_eq,
-            evalTermPure_var, evalTermPure_weaken, evalSharp_weaken, consEnv_zero] at hg'
-          have haPq : Pq.toSearchProblem.IsSolution ρ a := by
-            refine ⟨hg'.1, ?_⟩
-            have hv := hg'.2.1
-            simp only [PV1SearchProblem.verForm, evalSharp, evalTermPure, evalTerm, evalTerm_oneTerm] at hv
-            exact of_decide_eq_true hv
-          exact hsound ρ y hg'.2.2 (.ask ((pplsSubst_isSolution_iff q P ρ a).mp haPq) hcont)
-      dsimp only [guard', Pq] at hc
-      simp only [oracleTree_to_t12PlusWPHP, T12PlusWPHPProof.maxAxDepth, OracleQueryTree.maxQueries,
-        t12Ax, maxAxDepth_ppls_provable_in_t12PlusWPHP,
-        maxAxDepth_t12CastL, maxAxDepth_t12CastR, Nat.max_self, Nat.zero_add]
-      omega
+  | @ask ctx₀ q cont ih =>
+      intro ren guard hsound
+      let Pq : PV1PPLSInstance ctx₀ := pplsSubst q P
+      let guard' : PV1SharpFormula (ctx₀ + 1) :=
+        .conj (.le (.var 0) (Pq.witBound.rename Fin.succ)) (.conj Pq.toSearchProblem.verForm (guard.rename Fin.succ))
+      have hc := ih (fun i => (ren i).succ) guard' fun ρ' y hg' hcont => by
+        let a := ρ' 0; let ρ : Fin ctx₀ → Nat := fun i => ρ' i.succ
+        have hρ' : ρ' = consEnv a ρ := by funext i; cases i using Fin.cases <;> rfl
+        rw [hρ'] at hg' hcont ⊢
+        simp only [guard', evalSharp, Bool.and_eq_true, decide_eq_true_eq,
+          evalTermPure_var, evalTermPure_weaken, evalSharp_weaken, consEnv_zero] at hg'
+        have haPq : Pq.toSearchProblem.IsSolution ρ a := by
+          refine ⟨hg'.1, ?_⟩
+          have hv := hg'.2.1
+          simp only [PV1SearchProblem.verForm, evalSharp, evalTermPure, evalTerm, evalTerm_oneTerm] at hv
+          exact of_decide_eq_true hv
+        exact hsound ρ y hg'.2.2 (.ask ((pplsSubst_isSolution_iff q P ρ a).mp haPq) hcont)
+      dsimp only [oracleTree_to_t12PlusWPHP]
+      rw [maxAxDepth_oracleAskStep]
+      change 2 + _ ≤ 2 * (1 + cont.maxQueries)
+      exact Nat.le_trans (Nat.add_le_add_left hc 2) (by omega)
 
 /-- **Converse `PPLS ⇒ T¹₂ + WPHP(PV₁)` (`boundedTuring_to_t12PlusWPHP`):**
 Every `BoundedTuringReduces R P.toSearchProblem` constructs a concrete `T12PlusWPHPProof true [] [R.toSigma1b]`
@@ -1998,9 +1991,9 @@ theorem boundedTuring_to_t12PlusWPHP {ctx : Nat} {R : PV1SearchProblem ctx} {P :
   let d0 := oracleTree_to_t12PlusWPHP P R r.tree id .top fun ρ y _ hrel => r.sound ρ y hrel
   have hid : R.toSigma1b.rename id = R.toSigma1b := sigma1bRenId R.toSigma1b
   refine ⟨.cut (.sharp .top) (.liftPV1 .topR) (hid ▸ d0), ?_⟩
-  have hd := maxAxDepth_oracleTree_to_t12PlusWPHP P R r.tree id .top fun ρ y _ hrel => r.sound ρ y hrel
-  simpa only [T12PlusWPHPProof.maxAxDepth, PV1PlusAxProof.maxAxDepth,
-    maxAxDepth_t12CastR, Nat.zero_add] using hd
+  change 0 + (hid ▸ d0).maxAxDepth ≤ 2 * r.tree.maxQueries
+  rw [Nat.zero_add, maxAxDepth_t12CastR]
+  exact maxAxDepth_oracleTree_to_t12PlusWPHP P R r.tree id .top fun ρ y _ hrel => r.sound ρ y hrel
 
 private theorem evalTermPure_packVecApp {ctx : Nat} :
     ∀ {k : Nat} (fs : Fin k → PV1Func false ctx) (ρ : Fin ctx → Nat),
@@ -2031,12 +2024,10 @@ theorem manyOne_to_t12PlusWPHP {ctx ctxQ : Nat} {R : PV1SearchProblem ctx} {P : 
     { instMap := fun _ => (packTermVec (fun i => .app (r.instMap i) PV1Term.var)).toFunc
       witMap := r.witMap
       sound := fun ρ a ha => by
-        have hpack : (fun _ : Fin 1 =>
-            evalPV1Pure (packTermVec (fun i => .app (r.instMap i) PV1Term.var)).toFunc ρ) =
+        have hpack : (fun _ : Fin 1 => evalPV1Pure (packTermVec (fun i => .app (r.instMap i) PV1Term.var)).toFunc ρ) =
             (fun _ => evalTermPure (fun i => evalPV1Pure (r.instMap i) ρ) (packTermVec PV1Term.var)) := by
           funext _; rw [evalPV1Pure_toFunc]; exact evalTermPure_packVecApp r.instMap ρ
-        rw [hpack] at ha
-        exact r.sound ρ a ((packPPLSArity1_isSolution_iff P _ a).mp ha) }
+        rw [hpack] at ha; exact r.sound ρ a ((packPPLSArity1_isSolution_iff P _ a).mp ha) }
   exact boundedTuring_to_t12PlusWPHP r1.toBoundedTuring
 
 /-- **Jeřábek (2009) Bidirectional Equivalence `T¹₂ + WPHP(PV₁) ↔ PPLS` (`t12_plus_wphp_iff_ppls`):**

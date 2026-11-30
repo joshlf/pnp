@@ -577,6 +577,7 @@ import PNP.PromotionSelectorCandidate
 import PNP.ProofAutomatabilityCore
 import PNP.ProofComplexityGenerators
 import PNP.ProofComplexityGeneratorsCore
+import PNP.PropositionalRamseyCore
 import PNP.PudlakCuttingPlanesLowerBound
 import PNP.PudlakFiniteConsistencyBounds
 import PNP.PudlakFinitisticConsistencyBounds
@@ -606,6 +607,10 @@ import PNP.RRefExponentialLowerBound
 import PNP.RRefReflectionCore
 import PNP.RRefWidth2Proof
 import PNP.RRefWidthLowerBound
+import PNP.RamseyBoundedArithAndTFNP
+import PNP.RamseyFregeUpperBounds
+import PNP.RamseyProofComplexityAtlas
+import PNP.RamseyResolutionAndFregeBounds
 import PNP.RangeAvoidanceAndNktAsymmetry
 import PNP.RawProgramDiagonal
 import PNP.RawProgramSwitchSyntax
