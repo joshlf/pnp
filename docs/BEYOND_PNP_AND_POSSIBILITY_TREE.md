@@ -1,6 +1,6 @@
 # Beyond-PNP Generalizations and Multi-Level Possibility Tree (`508` Post-Baseline Modules Total)
 
-**Verified Snapshot:** `4,016` strict build jobs (`-DwarningAsError=true`), **`297,853` audited owned declarations** across **`775` proof/support modules** (`776` total `PNP/*.lean` files including `PNP/AxiomAudit.lean`), **`8 / 8` negative audit regressions**, and **`0` code diffs against any of the `267` baseline modules** (comment-only docstring updates preserve every non-comment Lean token 100% identically).
+**Verified Snapshot:** `4,016` strict build jobs (`-DwarningAsError=true`), **`297,732` audited owned declarations** across **`775` proof/support modules** (`776` total `PNP/*.lean` files including `PNP/AxiomAudit.lean`), **`8 / 8` negative audit regressions**, and **`0` code diffs against any of the `267` baseline modules** (comment-only docstring updates preserve every non-comment Lean token 100% identically).
 
 > **Scope & Honesty Boundary (`AGENTS.md`):** Ordinary unrelativized `P` versus `NP`, `NP` versus `coNP`, and ordinary `SAT` / `UNSAT` questions `OrdinaryQ1`–`OrdinaryQ4` and `OrdinaryCoNP_Q1`–`OrdinaryCoNP_Q4` remain genuinely open mathematical problems and are **not** resolved here. Every theorem below keeps `ℕ` truth, classical provability (`Peano`, `𝗜𝚺₁`, `𝗣𝗔⁻`), constructive provability (`StandardRoot.Heyting`, `OpenHeyting`, `OpenInduction.H`), recursion-theoretic computability (`Primrec`, `Partrec`), and step-counted physical execution (`BinaryMachine`, `OracleTapeMachine`, `OracleRAM`) strictly distinct.
 

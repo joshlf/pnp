@@ -358,15 +358,24 @@ def soWitListGetSlot {T : BoundArithTheory} :
 theorem soWitListGetSlot_lenTerm {T : BoundArithTheory} :
     ∀ (Δ : List SigmaB1Form) (W : SOWitList T Δ) (j : Nat) (Y : Nat) (t : NumTerm)
       (φ : SigmaB0Form),
-      Δ[j]? = some (.bExStr Y t φ) → (soWitListGetSlot Δ W j).lenTerm = t
-  | [], _, _, _, _, _, h => by cases h
-  | .s0 _ :: _, _, 0, _, _, _, h => by simp at h
-  | .s0 _ :: Δ, W, j + 1, Y, t, φ, h => soWitListGetSlot_lenTerm Δ W j Y t φ h
-  | .bExStr _ _ _ :: _, (w, _), 0, _, _, _, h => by
-      simp only [List.getElem?_cons_zero, Option.some.injEq, SigmaB1Form.bExStr.injEq] at h
-      rcases h with ⟨rfl, rfl, rfl⟩
-      exact w.2
-  | .bExStr _ _ _ :: Δ, (_, W), j + 1, Y, t, φ, h => soWitListGetSlot_lenTerm Δ W j Y t φ h
+      Δ[j]? = some (.bExStr Y t φ) → (soWitListGetSlot Δ W j).lenTerm = t := by
+  intro Δ
+  induction Δ with
+  | nil => intro _ _ _ _ _ h; cases h
+  | cons δ Δ ih =>
+      intro W j Y t φ h
+      cases δ with
+      | s0 _ =>
+          cases j with
+          | zero => simp at h
+          | succ j' => exact ih W j' Y t φ h
+      | bExStr _ _ _ =>
+          cases j with
+          | zero =>
+              simp only [List.getElem?_cons_zero, Option.some.injEq, SigmaB1Form.bExStr.injEq] at h
+              rcases h with ⟨rfl, rfl, rfl⟩
+              exact W.1.2
+          | succ j' => exact ih W.2 j' Y t φ h
 
 /-- Index swap permutation for `exchR` at prefix length `m`. -/
 def kptSwapSlot (m i : Nat) : Nat :=
@@ -431,13 +440,14 @@ def SecondOrderKPTProof.kptSlot {T : BoundArithTheory} {L : List (Nat × NumTerm
   | .exchR (Δ₁ := Δ₁) _ _ p => fun r => kptSwapSlot Δ₁.length (p.kptSlot r)
   | .cutSigmaB0 _ p₁ p₂ => fun r =>
       if h : r.val < p₁.kptRounds then p₁.kptSlot ⟨r.val, h⟩ - 1
-      else p₂.kptSlot ⟨r.val - p₁.kptRounds, by have := r.isLt; simp [kptRounds] at this; omega⟩
+      else p₂.kptSlot ⟨r.val - p₁.kptRounds, Nat.sub_lt_left_of_lt_add (Nat.not_lt.mp h) r.isLt⟩
   | .cutSigmaB1 _ _ _ _ _ _ _ _ _ p₁ p₂ => fun r =>
       if h : r.val < p₁.kptRounds then p₁.kptSlot ⟨r.val, h⟩ - 1
-      else p₂.kptSlot ⟨r.val - p₁.kptRounds, by have := r.isLt; simp [kptRounds] at this; omega⟩
+      else p₂.kptSlot ⟨r.val - p₁.kptRounds, Nat.sub_lt_left_of_lt_add (Nat.not_lt.mp h) r.isLt⟩
   | .allStrR _ _ _ _ _ _ _ p₁ => fun r =>
       if h : r.val = 0 then 0
-      else p₁.kptSlot ⟨r.val - 1, by have := r.isLt; simp [kptRounds] at this; omega⟩
+      else p₁.kptSlot ⟨r.val - 1,
+        Nat.sub_lt_left_of_lt_add (Nat.succ_le_of_lt (Nat.pos_of_ne_zero h)) r.isLt⟩
   | .exAllStrR _ _ _ _ _ _ _ _ _ _ p => p.kptSlot
   | .exAllStrRename _ _ _ _ _ _ _ _ _ _ p => p.kptSlot
 
@@ -453,61 +463,46 @@ theorem SecondOrderKPTProof.kptSlot_isQuery {T : BoundArithTheory} {L : List (Na
   | exchL _ _ _ ih => exact ih
   | weakR _ _ ih => intro r; exact ih r
   | contrR F p₁ ih =>
-      intro r
-      obtain ⟨G, hG, hq⟩ := ih r
-      dsimp only [kptSlot]
-      split_ifs with h0
-      · rw [h0] at hG
-        simp only [List.getElem?_cons_zero, Option.some.injEq] at hG
-        subst hG
-        exact ⟨F, rfl, hq⟩
-      · obtain ⟨k, hk⟩ : ∃ k, p₁.kptSlot r = k + 1 := ⟨p₁.kptSlot r - 1, by omega⟩
-        rw [hk] at hG ⊢
-        exact ⟨G, hG, hq⟩
+      intro r; obtain ⟨G, hG, hq⟩ := ih r; dsimp only [kptSlot]; split_ifs with h0
+      · rw [h0] at hG; simp only [List.getElem?_cons_zero, Option.some.injEq] at hG
+        subst hG; exact ⟨F, rfl, hq⟩
+      · obtain ⟨k, hk⟩ : ∃ k, p₁.kptSlot r = k + 1 :=
+          ⟨p₁.kptSlot r - 1, (Nat.sub_add_cancel (Nat.pos_of_ne_zero h0)).symm⟩
+        rw [hk] at hG ⊢; exact ⟨G, hG, hq⟩
   | @exchR _ _ Δ₁ Δ₂ F₁ F₂ p₁ ih =>
-      intro r
-      obtain ⟨G, hG, hq⟩ := ih r
-      refine ⟨G, ?_, hq⟩
-      dsimp only [kptSlot]
+      intro r; obtain ⟨G, hG, hq⟩ := ih r; refine ⟨G, ?_, hq⟩; dsimp only [kptSlot]
       rw [← getElem?_exch Δ₁ Δ₂ F₁ F₂ (kptSwapSlot Δ₁.length (p₁.kptSlot r)),
         kptSwapSlot_involutive]
       exact hG
   | cutSigmaB0 _ p₁ p₂ ih₁ ih₂ =>
-      intro r
-      dsimp only [kptSlot]
-      split_ifs with hlt
+      intro r; dsimp only [kptSlot]; split_ifs with hlt
       · obtain ⟨G, hG, hq⟩ := ih₁ ⟨r.val, hlt⟩
         have hne : p₁.kptSlot ⟨r.val, hlt⟩ ≠ 0 := by
           intro h0; rw [h0] at hG; simp at hG; subst hG; cases hq
         obtain ⟨k, hk⟩ : ∃ k, p₁.kptSlot ⟨r.val, hlt⟩ = k + 1 :=
-          ⟨p₁.kptSlot ⟨r.val, hlt⟩ - 1, by omega⟩
-        rw [hk] at hG ⊢
-        exact ⟨G, hG, hq⟩
-      · exact ih₂ ⟨r.val - p₁.kptRounds, by have := r.isLt; simp [kptRounds] at this; omega⟩
+          ⟨p₁.kptSlot ⟨r.val, hlt⟩ - 1, (Nat.sub_add_cancel (Nat.pos_of_ne_zero hne)).symm⟩
+        rw [hk] at hG ⊢; exact ⟨G, hG, hq⟩
+      · exact ih₂ ⟨r.val - p₁.kptRounds, Nat.sub_lt_left_of_lt_add (Nat.not_lt.mp hlt) r.isLt⟩
   | cutSigmaB1 _ _ _ _ _ _ _ _ _ p₁ p₂ ih₁ ih₂ =>
-      intro r
-      dsimp only [kptSlot]
-      split_ifs with hlt
+      intro r; dsimp only [kptSlot]; split_ifs with hlt
       · obtain ⟨G, hG, hq⟩ := ih₁ ⟨r.val, hlt⟩
         have hne : p₁.kptSlot ⟨r.val, hlt⟩ ≠ 0 := by
           intro h0; rw [h0] at hG; simp at hG; subst hG; cases hq
         obtain ⟨k, hk⟩ : ∃ k, p₁.kptSlot ⟨r.val, hlt⟩ = k + 1 :=
-          ⟨p₁.kptSlot ⟨r.val, hlt⟩ - 1, by omega⟩
-        rw [hk] at hG ⊢
-        exact ⟨G, hG, hq⟩
-      · exact ih₂ ⟨r.val - p₁.kptRounds, by have := r.isLt; simp [kptRounds] at this; omega⟩
+          ⟨p₁.kptSlot ⟨r.val, hlt⟩ - 1, (Nat.sub_add_cancel (Nat.pos_of_ne_zero hne)).symm⟩
+        rw [hk] at hG ⊢; exact ⟨G, hG, hq⟩
+      · exact ih₂ ⟨r.val - p₁.kptRounds, Nat.sub_lt_left_of_lt_add (Nat.not_lt.mp hlt) r.isLt⟩
   | allStrR Z u φ _ _ _ _ p₁ ih =>
-      intro r
-      dsimp only [kptSlot]
-      split_ifs with h0
+      intro r; dsimp only [kptSlot]; split_ifs with h0
       · exact ⟨.bAllStr Z u φ, rfl, rfl⟩
-      · let r₁ : Fin p₁.kptRounds := ⟨r.val - 1, by have := r.isLt; simp [kptRounds] at this; omega⟩
+      · let r₁ : Fin p₁.kptRounds := ⟨r.val - 1,
+          Nat.sub_lt_left_of_lt_add (Nat.succ_le_of_lt (Nat.pos_of_ne_zero h0)) r.isLt⟩
         obtain ⟨G, hG, hq⟩ := ih r₁
         have hne : p₁.kptSlot r₁ ≠ 0 := by
           intro hz; rw [hz] at hG; simp at hG; subst hG; cases hq
-        obtain ⟨k, hk⟩ : ∃ k, p₁.kptSlot r₁ = k + 1 := ⟨p₁.kptSlot r₁ - 1, by omega⟩
-        rw [hk] at hG ⊢
-        exact ⟨G, hG, hq⟩
+        obtain ⟨k, hk⟩ : ∃ k, p₁.kptSlot r₁ = k + 1 :=
+          ⟨p₁.kptSlot r₁ - 1, (Nat.sub_add_cancel (Nat.pos_of_ne_zero hne)).symm⟩
+        rw [hk] at hG ⊢; exact ⟨G, hG, hq⟩
   | exAllStrR Y Z t u φ _ _ _ _ _ p₁ ih =>
       intro r
       obtain ⟨G, hG, hq⟩ := ih r
@@ -523,6 +518,33 @@ theorem SecondOrderKPTProof.kptSlot_isQuery {T : BoundArithTheory} {L : List (Na
       | zero => exact ⟨.s2 Y t Z u φ, rfl, rfl⟩
       | succ k => rw [hs] at hG; exact ⟨G, hG, hq⟩
 
+private theorem kptSlot_succ_of_not_query {T : BoundArithTheory} {L : List (Nat × NumTerm)}
+    {Γ : List SigmaB0Form} {F : SOKPTForm} {Δ : List SOKPTForm}
+    (hF : F.isQuery = false) (p : SecondOrderKPTProof T L Γ (F :: Δ)) (r : Fin p.kptRounds) :
+    ∃ k, p.kptSlot r = k + 1 := by
+  obtain ⟨G, hG, hq⟩ := p.kptSlot_isQuery r
+  have hne : p.kptSlot r ≠ 0 := by
+    intro h0; rw [h0] at hG; simp at hG; subst hG; rw [hF] at hq; cases hq
+  exact ⟨p.kptSlot r - 1, by omega⟩
+
+private theorem hasStrVar_s2_t {Z Y : Nat} {t : NumTerm} {Z' : Nat} {u : NumTerm}
+    {ψ : SigmaB0Form} (h : (SOKPTForm.s2 Y t Z' u ψ).hasStrVar Z = false) :
+    t.hasStrVar Z = false := by
+  simp only [SOKPTForm.hasStrVar, Bool.or_eq_false_iff] at h; exact h.1.1.1.2
+
+private theorem hasStrVar_s1_t {Z Y : Nat} {t : NumTerm} {ψ : SigmaB0Form}
+    (h : (SOKPTForm.s1 (.bExStr Y t ψ)).hasStrVar Z = false) :
+    t.hasStrVar Z = false := by
+  simp only [SOKPTForm.hasStrVar, SigmaB1Form.hasStrVar, Bool.or_eq_false_iff] at h; exact h.1.2
+
+private theorem evalLen_updateEnv_unused {α : Type} (Z : Nat) (w : List α) (ρ : Nat → Nat)
+    (senv : Nat → List α) (t : NumTerm) (ht : t.hasStrVar Z = false) :
+    t.evalLen ρ (fun U => (updateEnv senv Z w U).length) = t.evalLen ρ (fun U => (senv U).length) := by
+  have hfun : (fun U => (updateEnv senv Z w U).length) =
+      updateEnv (fun U => (senv U).length) Z w.length := by
+    funext U; by_cases hU : U = Z <;> simp [updateEnv, hU]
+  rw [hfun]; exact evalLen_updateStr_unused Z w.length ρ _ t ht
+
 /-- Output of evaluating a `K`-round KPT strategy on a sequence of Teacher answers:
 `cands r` is the Student's round-`r` candidate word, and `finals j` is the fallback `.s1` witness
 for succedent slot `j`. -/
@@ -532,80 +554,68 @@ structure KPTOutcome (K : Nat) where
   -- Fallback witness word for `.s1` succedent slot `j`.
   finals : Nat → Word
 
+private abbrev kptWeakR {K : Nat} (F : SOKPTForm) (ρ : Nat → Nat) (σ : Nat → Word)
+    (res : KPTOutcome K) : KPTOutcome K :=
+  { cands := res.cands
+    finals := fun j =>
+      if j = 0 then match F with | .s1 (.bExStr _ t _) => List.replicate (t.eval ρ σ) false | _ => []
+      else res.finals (j - 1) }
+
+private abbrev kptContrR {K : Nat} (F : SOKPTForm) (ρ : Nat → Nat) (σ : Nat → Word)
+    (res : KPTOutcome K) : KPTOutcome K :=
+  { cands := res.cands
+    finals := fun j =>
+      if j = 0 then match F with
+        | .s1 (.bExStr Y _ φ) =>
+            if satSigmaB0 ρ (updateEnv σ Y (res.finals 0)) φ then res.finals 0 else res.finals 1
+        | _ => []
+      else res.finals (j + 1) }
+
+private abbrev kptCut {K₁ K₂ : Nat} (cond : Bool) (res₁ : KPTOutcome K₁) (res₂ : KPTOutcome K₂) :
+    KPTOutcome (K₁ + K₂) :=
+  { cands := fun r =>
+      if h : r.val < K₁ then res₁.cands ⟨r.val, h⟩
+      else res₂.cands ⟨r.val - K₁, Nat.sub_lt_left_of_lt_add (Nat.not_lt.mp h) r.isLt⟩
+    finals := fun j => if cond then res₂.finals j else res₁.finals (j + 1) }
+
 /-- Choice-free operational KPT evaluation of `π : SecondOrderKPTProof T L Γ Δ` at `(ρ, σ)`
 against Teacher-answer transcript `zs : List Word`. -/
 def kptEval {T : BoundArithTheory} {L : List (Nat × NumTerm)}
     {Γ : List SigmaB0Form} {Δ : List SOKPTForm} :
     (π : SecondOrderKPTProof T L Γ Δ) → (Nat → Nat) → (Nat → Word) → List Word →
       KPTOutcome π.kptRounds
-  | .ofSO (Δ := Δ₀) π₀, ρ, σ, _ =>
+  | .ofSO (Δ := Δ₀) π₀ => fun ρ σ _ =>
       let W := (extractSOWitness π₀).1
-      { cands := Fin.elim0
-        finals := fun j => (soWitListGetSlot Δ₀ W j).eval ρ σ }
-  | .weakLen _ p, ρ, σ, zs => kptEval p ρ σ zs
-  | .weakL _ p, ρ, σ, zs => kptEval p ρ σ zs
-  | .contrL _ p, ρ, σ, zs => kptEval p ρ σ zs
-  | .exchL _ _ p, ρ, σ, zs => kptEval p ρ σ zs
-  | .weakR F p, ρ, σ, zs =>
-      let res := kptEval p ρ σ zs
-      { cands := res.cands
-        finals := fun j =>
-          if j = 0 then
-            match F with
-            | .s1 (.bExStr _ t _) => List.replicate (t.eval ρ σ) false
-            | _ => []
-          else res.finals (j - 1) }
-  | .contrR F π, ρ, σ, zs =>
+      { cands := Fin.elim0, finals := fun j => (soWitListGetSlot Δ₀ W j).eval ρ σ }
+  | .weakLen _ p => kptEval p
+  | .weakL _ p => kptEval p
+  | .contrL _ p => kptEval p
+  | .exchL _ _ p => kptEval p
+  | .weakR F p => fun ρ σ zs => kptWeakR F ρ σ (kptEval p ρ σ zs)
+  | .contrR F π => fun ρ σ zs => kptContrR F ρ σ (kptEval π ρ σ zs)
+  | .exchR (Δ₁ := Δ₁) _ _ π => fun ρ σ zs =>
       let res := kptEval π ρ σ zs
-      { cands := res.cands
-        finals := fun j =>
-          if j = 0 then
-            match F with
-            | .s1 (.bExStr Y _ φ) =>
-                if satSigmaB0 ρ (updateEnv σ Y (res.finals 0)) φ then res.finals 0
-                else res.finals 1
-            | _ => []
-          else res.finals (j + 1) }
-  | .exchR (Δ₁ := Δ₁) _ _ π, ρ, σ, zs =>
-      let res := kptEval π ρ σ zs
-      { cands := res.cands
-        finals := fun j => res.finals (kptSwapSlot Δ₁.length j) }
-  | .cutSigmaB0 φ p₁ p₂, ρ, σ, zs =>
-      let res₁ := kptEval p₁ ρ σ zs
-      let res₂ := kptEval p₂ ρ σ (zs.drop p₁.kptRounds)
-      { cands := fun r =>
-          if h : r.val < p₁.kptRounds then res₁.cands ⟨r.val, h⟩
-          else res₂.cands ⟨r.val - p₁.kptRounds,
-            by have := r.isLt; simp [SecondOrderKPTProof.kptRounds] at this; omega⟩
-        finals := fun j => if satSigmaB0 ρ σ φ then res₂.finals j else res₁.finals (j + 1) }
-  | .cutSigmaB1 Y Z _ φ _ _ _ _ _ p₁ p₂, ρ, σ, zs =>
+      { cands := res.cands, finals := fun j => res.finals (kptSwapSlot Δ₁.length j) }
+  | .cutSigmaB0 φ p₁ p₂ => fun ρ σ zs =>
+      kptCut (satSigmaB0 ρ σ φ) (kptEval p₁ ρ σ zs) (kptEval p₂ ρ σ (zs.drop p₁.kptRounds))
+  | .cutSigmaB1 Y Z _ φ _ _ _ _ _ p₁ p₂ => fun ρ σ zs =>
       let res₁ := kptEval p₁ ρ σ zs
       let w := res₁.finals 0
-      let res₂ := kptEval p₂ ρ (updateEnv σ Z w) (zs.drop p₁.kptRounds)
-      { cands := fun r =>
-          if h : r.val < p₁.kptRounds then res₁.cands ⟨r.val, h⟩
-          else res₂.cands ⟨r.val - p₁.kptRounds,
-            by have := r.isLt; simp [SecondOrderKPTProof.kptRounds] at this; omega⟩
-        finals := fun j =>
-          if satSigmaB0 ρ (updateEnv σ Y w) φ then res₂.finals j else res₁.finals (j + 1) }
-  | .allStrR Z _ _ _ _ _ _ p₁, ρ, σ, zs =>
+      kptCut (satSigmaB0 ρ (updateEnv σ Y w) φ) res₁ (kptEval p₂ ρ (updateEnv σ Z w) (zs.drop p₁.kptRounds))
+  | .allStrR Z _ _ _ _ _ _ p₁ => fun ρ σ zs =>
       let z0 := zs.getD 0 []
       let res₁ := kptEval p₁ ρ (updateEnv σ Z z0) (zs.drop 1)
       { cands := fun r =>
           if h : r.val = 0 then []
           else res₁.cands ⟨r.val - 1,
-            by have := r.isLt; simp [SecondOrderKPTProof.kptRounds] at this; omega⟩
+            Nat.sub_lt_left_of_lt_add (Nat.succ_le_of_lt (Nat.pos_of_ne_zero h)) r.isLt⟩
         finals := fun j => if j = 0 then [] else res₁.finals j }
-  | .exAllStrR _ _ _ _ _ F _ _ _ _ p₁, ρ, σ, zs =>
-      let res₁ := kptEval p₁ ρ σ zs
-      let y0 := F.eval ρ σ
-      { cands := fun r => if p₁.kptSlot r = 0 then y0 else res₁.cands r
-        finals := res₁.finals }
-  | .exAllStrRename _ W _ t _ _ _ _ _ _ p₁, ρ, σ, zs =>
-      let res₁ := kptEval p₁ ρ σ zs
-      let y0 := padToLen (σ W) (t.eval ρ σ)
-      { cands := fun r => if p₁.kptSlot r = 0 then y0 else res₁.cands r
-        finals := res₁.finals }
+  | .exAllStrR _ _ _ _ _ F _ _ _ _ p₁ => fun ρ σ zs =>
+      let res₁ := kptEval p₁ ρ σ zs; let y0 := F.eval ρ σ
+      { cands := fun r => if p₁.kptSlot r = 0 then y0 else res₁.cands r, finals := res₁.finals }
+  | .exAllStrRename _ W _ t _ _ _ _ _ _ p₁ => fun ρ σ zs =>
+      let res₁ := kptEval p₁ ρ σ zs; let y0 := padToLen (σ W) (t.eval ρ σ)
+      { cands := fun r => if p₁.kptSlot r = 0 then y0 else res₁.cands r, finals := res₁.finals }
 
 private theorem take_drop_congr {α : Type} {xs ys : List α} {a b : Nat}
     (h : xs.take (a + b) = ys.take (a + b)) :
@@ -740,6 +750,78 @@ theorem kptEval_prefix_causal {T : BoundArithTheory} {L : List (Nat × NumTerm)}
       · rfl
       · exact ih.1 ρ σ zs₁ zs₂ r h
 
+private def KPTLenOK {T : BoundArithTheory} {L : List (Nat × NumTerm)}
+    {Γ : List SigmaB0Form} {Δ : List SOKPTForm} (π : SecondOrderKPTProof T L Γ Δ) : Prop :=
+  (∀ (ρ : Nat → Nat) (σ : Nat → Word) (zs : List Word) (r : Fin π.kptRounds)
+    (Y : Nat) (t : NumTerm) (Z : Nat) (u : NumTerm) (φ : SigmaB0Form),
+    Δ[π.kptSlot r]? = some (.s2 Y t Z u φ) →
+    ((kptEval π ρ σ zs).cands r).length = t.eval ρ σ) ∧
+  (∀ (ρ : Nat → Nat) (σ : Nat → Word) (zs : List Word) (j : Nat)
+    (Y : Nat) (t : NumTerm) (φ : SigmaB0Form),
+    Δ[j]? = some (.s1 (.bExStr Y t φ)) →
+    ((kptEval π ρ σ zs).finals j).length = t.eval ρ σ)
+
+private theorem kptLen_contrR {T L Γ Δ} (F : SOKPTForm) {p₁ : SecondOrderKPTProof T L Γ (F :: F :: Δ)}
+    (ih : KPTLenOK p₁) : KPTLenOK (.contrR F p₁) := by
+  refine ⟨fun ρ σ zs r Y t Z u φ h => ?_, fun ρ σ zs j Y t φ h => ?_⟩
+  · dsimp only [SecondOrderKPTProof.kptSlot] at h; split_ifs at h with h0
+    · rw [List.getElem?_cons_zero, Option.some.injEq] at h; subst h
+      exact ih.1 ρ σ zs r Y t Z u φ (by rw [h0]; rfl)
+    · obtain ⟨k, hk⟩ := Nat.exists_eq_succ_of_ne_zero h0
+      rw [hk] at h; exact ih.1 ρ σ zs r Y t Z u φ (by rw [hk]; exact h)
+  · dsimp only [kptEval]
+    cases j with
+    | zero =>
+        simp only [List.getElem?_cons_zero, Option.some.injEq] at h; subst h
+        simp only [↓reduceIte]; split_ifs
+        · exact ih.2 ρ σ zs 0 Y t φ rfl
+        · exact ih.2 ρ σ zs 1 Y t φ rfl
+    | succ j' =>
+        simp only [Nat.add_eq_zero_iff, one_ne_zero, and_false, ↓reduceIte]
+        exact ih.2 ρ σ zs (j' + 2) Y t φ h
+
+private theorem kptLen_cut1 {T L Γ Δc} (Yc Zc : Nat) (tc : NumTerm) (φc : SigmaB0Form)
+    {hZ_L hZ_t hZ_Γ} {hZ_Δ : ∀ F ∈ Δc, F.hasStrVar Zc = false} {hZ_φ}
+    {p₁ : SecondOrderKPTProof T L Γ (.s1 (.bExStr Yc tc φc) :: Δc)}
+    {p₂ : SecondOrderKPTProof T ((Zc, tc) :: L) (sigmaB0RenameStr Yc Zc φc :: Γ) Δc}
+    (ih₁ : KPTLenOK p₁) (ih₂ : KPTLenOK p₂) :
+    KPTLenOK (.cutSigmaB1 Yc Zc tc φc hZ_L hZ_t hZ_Γ hZ_Δ hZ_φ p₁ p₂) := by
+  refine ⟨fun ρ σ zs r Y t Z u ψ h => ?_, fun ρ σ zs j Y t ψ h => ?_⟩
+  · dsimp only [SecondOrderKPTProof.kptSlot] at h; dsimp only [kptEval]; split_ifs with hlt
+    · simp only [hlt, ↓reduceDIte] at h
+      obtain ⟨k, hk⟩ := kptSlot_succ_of_not_query rfl p₁ ⟨r.val, hlt⟩
+      rw [hk] at h; exact ih₁.1 ρ σ zs ⟨r.val, hlt⟩ Y t Z u ψ (by rw [hk]; exact h)
+    · simp only [hlt, ↓reduceDIte] at h
+      have htZ := hasStrVar_s2_t (hZ_Δ _ (List.mem_of_getElem? h))
+      rw [ih₂.1 ρ _ _ _ Y t Z u ψ h, numTerm_eval_updateStr_unused_kpt Zc _ ρ σ t htZ]
+  · dsimp only [kptEval]; split_ifs
+    · have htZ := hasStrVar_s1_t (hZ_Δ _ (List.mem_of_getElem? h))
+      rw [ih₂.2 ρ _ _ j Y t ψ h, numTerm_eval_updateStr_unused_kpt Zc _ ρ σ t htZ]
+    · exact ih₁.2 ρ σ zs (j + 1) Y t ψ h
+
+private theorem kptLen_allStrR {T L Γ Δc} (Za : Nat) (ua : NumTerm) (φa : SigmaB0Form)
+    {hZ_L hZ_u hZ_Γ} {hZ_Δ : ∀ F ∈ Δc, F.hasStrVar Za = false}
+    {p₁ : SecondOrderKPTProof T ((Za, ua) :: L) Γ (.s1 (.s0 φa) :: Δc)}
+    (ih : KPTLenOK p₁) : KPTLenOK (.allStrR Za ua φa hZ_L hZ_u hZ_Γ hZ_Δ p₁) := by
+  refine ⟨fun ρ σ zs r Y t Z u ψ h => ?_, fun ρ σ zs j Y t ψ h => ?_⟩
+  · dsimp only [SecondOrderKPTProof.kptSlot] at h; dsimp only [kptEval]; split_ifs with h0
+    · simp only [h0, ↓reduceDIte] at h; simp at h
+    · simp only [h0, ↓reduceDIte] at h
+      let r₁ : Fin p₁.kptRounds := ⟨r.val - 1,
+        Nat.sub_lt_left_of_lt_add (Nat.succ_le_of_lt (Nat.pos_of_ne_zero h0)) r.isLt⟩
+      obtain ⟨k, hk⟩ := kptSlot_succ_of_not_query rfl p₁ r₁
+      rw [hk] at h
+      have htZ := hasStrVar_s2_t (hZ_Δ _ (List.mem_of_getElem? h))
+      rw [ih.1 ρ _ _ r₁ Y t Z u ψ (by rw [hk]; exact h),
+        numTerm_eval_updateStr_unused_kpt Za _ ρ σ t htZ]
+  · cases j with
+    | zero => simp at h
+    | succ j' =>
+        dsimp only [kptEval]
+        simp only [Nat.add_eq_zero_iff, one_ne_zero, and_false, ↓reduceIte]
+        have htZ := hasStrVar_s1_t (hZ_Δ _ (List.mem_of_getElem? h))
+        rw [ih.2 ρ _ _ (j' + 1) Y t ψ h, numTerm_eval_updateStr_unused_kpt Za _ ρ σ t htZ]
+
 /-- Length exactness of `kptEval` for every `.s2` query round and every `.s1` existential slot. -/
 theorem kptEval_lengths {T : BoundArithTheory} {L : List (Nat × NumTerm)}
     {Γ : List SigmaB0Form} {Δ : List SOKPTForm} (π : SecondOrderKPTProof T L Γ Δ) :
@@ -751,189 +833,65 @@ theorem kptEval_lengths {T : BoundArithTheory} {L : List (Nat × NumTerm)}
       (Y : Nat) (t : NumTerm) (φ : SigmaB0Form),
       Δ[j]? = some (.s1 (.bExStr Y t φ)) →
       ((kptEval π ρ σ zs).finals j).length = t.eval ρ σ) := by
+  change KPTLenOK π
   induction π with
   | @ofSO _ _ Δ₀ π₀ =>
       refine ⟨fun _ _ _ r _ _ _ _ _ _ => Fin.elim0 r, fun ρ σ _ j Y t φ h => ?_⟩
-      dsimp only [kptEval]
-      rw [List.getElem?_map] at h
+      dsimp only [kptEval]; rw [List.getElem?_map] at h
       cases h0 : Δ₀[j]? with
       | none => rw [h0] at h; cases h
       | some δ =>
-          rw [h0] at h
-          simp only [Option.map_some, Option.some.injEq, SOKPTForm.s1.injEq] at h
-          subst h
-          rw [SOWit.eval_length, soWitListGetSlot_lenTerm Δ₀ _ j Y t φ h0]
-  | weakLen _ _ ih => exact ih
-  | weakL _ _ ih => exact ih
-  | contrL _ _ ih => exact ih
-  | exchL _ _ _ ih => exact ih
+          rw [h0] at h; simp only [Option.map_some, Option.some.injEq, SOKPTForm.s1.injEq] at h
+          subst h; rw [SOWit.eval_length, soWitListGetSlot_lenTerm Δ₀ _ j Y t φ h0]
+  | weakLen _ _ ih | weakL _ _ ih | contrL _ _ ih | exchL _ _ _ ih => exact ih
   | weakR F _ ih =>
       refine ⟨ih.1, fun ρ σ zs j Y t φ h => ?_⟩
       cases j with
       | zero =>
           simp only [List.getElem?_cons_zero, Option.some.injEq] at h
-          subst h
-          simp [kptEval]
+          subst h; dsimp only [kptEval]; simp only [↓reduceIte, List.length_replicate]
       | succ j' => exact ih.2 ρ σ zs j' Y t φ h
-  | contrR F p₁ ih =>
-      constructor
-      · intro ρ σ zs r Y t Z u φ h
-        dsimp only [SecondOrderKPTProof.kptSlot] at h
-        split_ifs at h with h0
-        · rw [List.getElem?_cons_zero, Option.some.injEq] at h
-          subst h
-          exact ih.1 ρ σ zs r Y t Z u φ (by rw [h0]; rfl)
-        · obtain ⟨k, hk⟩ : ∃ k, p₁.kptSlot r = k + 1 := ⟨p₁.kptSlot r - 1, by omega⟩
-          rw [hk] at h
-          exact ih.1 ρ σ zs r Y t Z u φ (by rw [hk]; exact h)
-      · intro ρ σ zs j Y t φ h
-        dsimp only [kptEval]
-        cases j with
-        | zero =>
-            simp only [List.getElem?_cons_zero, Option.some.injEq] at h
-            subst h
-            simp only [↓reduceIte]
-            split_ifs
-            · exact ih.2 ρ σ zs 0 Y t φ rfl
-            · exact ih.2 ρ σ zs 1 Y t φ rfl
-        | succ j' =>
-            simp only [Nat.add_eq_zero_iff, one_ne_zero, and_false, ↓reduceIte]
-            exact ih.2 ρ σ zs (j' + 2) Y t φ h
+  | contrR F _ ih => exact kptLen_contrR F ih
   | @exchR _ _ Δ₁ Δ₂ F₁ F₂ p₁ ih =>
-      constructor
-      · intro ρ σ zs r Y t Z u φ h
-        dsimp only [SecondOrderKPTProof.kptSlot] at h
+      refine ⟨fun ρ σ zs r Y t Z u φ h => ?_, fun ρ σ zs j Y t φ h => ?_⟩
+      · dsimp only [SecondOrderKPTProof.kptSlot] at h
         rw [← getElem?_exch Δ₁ Δ₂ F₁ F₂ (kptSwapSlot Δ₁.length (p₁.kptSlot r)),
           kptSwapSlot_involutive] at h
         exact ih.1 ρ σ zs r Y t Z u φ h
-      · intro ρ σ zs j Y t φ h
-        dsimp only [kptEval]
-        rw [← getElem?_exch Δ₁ Δ₂ F₁ F₂ j] at h
+      · dsimp only [kptEval]; rw [← getElem?_exch Δ₁ Δ₂ F₁ F₂ j] at h
         exact ih.2 ρ σ zs (kptSwapSlot Δ₁.length j) Y t φ h
-  | cutSigmaB0 φ p₁ p₂ ih₁ ih₂ =>
-      constructor
-      · intro ρ σ zs r Y t Z u ψ h
-        dsimp only [SecondOrderKPTProof.kptSlot] at h
-        dsimp only [kptEval]
-        split_ifs with hlt
+  | cutSigmaB0 φ p₁ _ ih₁ ih₂ =>
+      refine ⟨fun ρ σ zs r Y t Z u ψ h => ?_, fun ρ σ zs j Y t ψ h => ?_⟩
+      · dsimp only [SecondOrderKPTProof.kptSlot] at h; dsimp only [kptEval]; split_ifs with hlt
         · simp only [hlt, ↓reduceDIte] at h
-          obtain ⟨G, hG, hq⟩ := p₁.kptSlot_isQuery ⟨r.val, hlt⟩
-          have hne : p₁.kptSlot ⟨r.val, hlt⟩ ≠ 0 := by
-            intro h0; rw [h0] at hG; simp at hG; subst hG; cases hq
-          obtain ⟨k, hk⟩ : ∃ k, p₁.kptSlot ⟨r.val, hlt⟩ = k + 1 :=
-            ⟨p₁.kptSlot ⟨r.val, hlt⟩ - 1, by omega⟩
-          rw [hk] at h
-          exact ih₁.1 ρ σ zs ⟨r.val, hlt⟩ Y t Z u ψ (by rw [hk]; exact h)
-        · simp only [hlt, ↓reduceDIte] at h
-          exact ih₂.1 ρ σ _ _ Y t Z u ψ h
-      · intro ρ σ zs j Y t ψ h
-        dsimp only [kptEval]
-        split_ifs
+          obtain ⟨k, hk⟩ := kptSlot_succ_of_not_query rfl p₁ ⟨r.val, hlt⟩
+          rw [hk] at h; exact ih₁.1 ρ σ zs ⟨r.val, hlt⟩ Y t Z u ψ (by rw [hk]; exact h)
+        · simp only [hlt, ↓reduceDIte] at h; exact ih₂.1 ρ σ _ _ Y t Z u ψ h
+      · dsimp only [kptEval]; split_ifs
         · exact ih₂.2 ρ σ _ j Y t ψ h
         · exact ih₁.2 ρ σ zs (j + 1) Y t ψ h
-  | cutSigmaB1 Yc Zc tc φc _ _ _ hZ_Δ _ p₁ p₂ ih₁ ih₂ =>
-      constructor
-      · intro ρ σ zs r Y t Z u ψ h
-        dsimp only [SecondOrderKPTProof.kptSlot] at h
-        dsimp only [kptEval]
-        split_ifs with hlt
-        · simp only [hlt, ↓reduceDIte] at h
-          obtain ⟨G, hG, hq⟩ := p₁.kptSlot_isQuery ⟨r.val, hlt⟩
-          have hne : p₁.kptSlot ⟨r.val, hlt⟩ ≠ 0 := by
-            intro h0; rw [h0] at hG; simp at hG; subst hG; cases hq
-          obtain ⟨k, hk⟩ : ∃ k, p₁.kptSlot ⟨r.val, hlt⟩ = k + 1 :=
-            ⟨p₁.kptSlot ⟨r.val, hlt⟩ - 1, by omega⟩
-          rw [hk] at h
-          exact ih₁.1 ρ σ zs ⟨r.val, hlt⟩ Y t Z u ψ (by rw [hk]; exact h)
-        · simp only [hlt, ↓reduceDIte] at h
-          have hmem : SOKPTForm.s2 Y t Z u ψ ∈ _ := List.mem_of_getElem? h
-          have htZ : t.hasStrVar Zc = false := by
-            have hz := hZ_Δ _ hmem
-            simp only [SOKPTForm.hasStrVar, Bool.or_eq_false_iff] at hz
-            exact hz.1.1.1.2
-          rw [ih₂.1 ρ _ _ _ Y t Z u ψ h, numTerm_eval_updateStr_unused_kpt Zc _ ρ σ t htZ]
-      · intro ρ σ zs j Y t ψ h
-        dsimp only [kptEval]
-        split_ifs
-        · have hmem : SOKPTForm.s1 (.bExStr Y t ψ) ∈ _ := List.mem_of_getElem? h
-          have htZ : t.hasStrVar Zc = false := by
-            have hz := hZ_Δ _ hmem
-            simp only [SOKPTForm.hasStrVar, SigmaB1Form.hasStrVar, Bool.or_eq_false_iff] at hz
-            exact hz.1.2
-          rw [ih₂.2 ρ _ _ j Y t ψ h, numTerm_eval_updateStr_unused_kpt Zc _ ρ σ t htZ]
-        · exact ih₁.2 ρ σ zs (j + 1) Y t ψ h
-  | @allStrR _ _ Δc Za ua φa _ _ _ hZ_Δ p₁ ih =>
-      constructor
-      · intro ρ σ zs r Y t Z u ψ h
-        dsimp only [SecondOrderKPTProof.kptSlot] at h
-        dsimp only [kptEval]
-        split_ifs with h0
-        · simp only [h0, ↓reduceDIte] at h; simp at h
-        · simp only [h0, ↓reduceDIte] at h
-          let r₁ : Fin p₁.kptRounds :=
-            ⟨r.val - 1, by have := r.isLt; simp [SecondOrderKPTProof.kptRounds] at this; omega⟩
-          obtain ⟨G, hG, hq⟩ := p₁.kptSlot_isQuery r₁
-          have hne : p₁.kptSlot r₁ ≠ 0 := by
-            intro hz; rw [hz] at hG; simp at hG; subst hG; cases hq
-          obtain ⟨k, hk⟩ : ∃ k, p₁.kptSlot r₁ = k + 1 := ⟨p₁.kptSlot r₁ - 1, by omega⟩
-          have h1 : GetElem?.getElem? (.bAllStr Za ua φa :: Δc) (p₁.kptSlot r₁) =
-              some (.s2 Y t Z u ψ) := h
-          rw [hk] at h1
-          have hmem : SOKPTForm.s2 Y t Z u ψ ∈ Δc := List.mem_of_getElem? h1
-          have htZ : t.hasStrVar Za = false := by
-            have hz := hZ_Δ _ hmem
-            simp only [SOKPTForm.hasStrVar, Bool.or_eq_false_iff] at hz
-            exact hz.1.1.1.2
-          rw [ih.1 ρ _ _ r₁ Y t Z u ψ (by rw [hk]; exact h1),
-            numTerm_eval_updateStr_unused_kpt Za _ ρ σ t htZ]
-      · intro ρ σ zs j Y t ψ h
-        cases j with
-        | zero => simp at h
-        | succ j' =>
-            dsimp only [kptEval]
-            simp only [Nat.add_eq_zero_iff, one_ne_zero, and_false, ↓reduceIte]
-            have hmem : SOKPTForm.s1 (.bExStr Y t ψ) ∈ Δc := List.mem_of_getElem? h
-            have htZ : t.hasStrVar Za = false := by
-              have hz := hZ_Δ _ hmem
-              simp only [SOKPTForm.hasStrVar, SigmaB1Form.hasStrVar, Bool.or_eq_false_iff] at hz
-              exact hz.1.2
-            rw [ih.2 ρ _ _ (j' + 1) Y t ψ h, numTerm_eval_updateStr_unused_kpt Za _ ρ σ t htZ]
-  | exAllStrR Ye Ze te ue φe F hlen _ _ _ p₁ ih =>
-      constructor
-      · intro ρ σ zs r Y t Z u ψ h
-        dsimp only [kptEval]
-        split_ifs with h0
-        · dsimp only [SecondOrderKPTProof.kptSlot] at h
-          rw [h0] at h
+  | cutSigmaB1 Yc Zc tc φc _ _ _ _ _ _ _ ih₁ ih₂ => exact kptLen_cut1 Yc Zc tc φc ih₁ ih₂
+  | allStrR Za ua φa _ _ _ _ _ ih => exact kptLen_allStrR Za ua φa ih
+  | exAllStrR _ _ _ _ _ F hlen _ _ _ _ ih =>
+      refine ⟨fun ρ σ zs r Y t Z u ψ h => ?_, fun ρ σ zs j Y t ψ h => ?_⟩
+      · dsimp only [kptEval]; split_ifs with h0
+        · dsimp only [SecondOrderKPTProof.kptSlot] at h; rw [h0] at h
           simp only [List.getElem?_cons_zero, Option.some.injEq, SOKPTForm.s2.injEq] at h
-          rcases h with ⟨rfl, rfl, rfl, rfl, rfl⟩
-          rw [SigmaB0StrDef.eval_length, hlen]
+          rcases h with ⟨rfl, rfl, rfl, rfl, rfl⟩; rw [SigmaB0StrDef.eval_length, hlen]
         · dsimp only [SecondOrderKPTProof.kptSlot] at h
-          obtain ⟨k, hk⟩ : ∃ k, p₁.kptSlot r = k + 1 := ⟨p₁.kptSlot r - 1, by omega⟩
-          rw [hk] at h
-          exact ih.1 ρ σ zs r Y t Z u ψ (by rw [hk]; exact h)
-      · intro ρ σ zs j Y t ψ h
-        cases j with
-        | zero => simp at h
-        | succ j' => exact ih.2 ρ σ zs (j' + 1) Y t ψ h
-  | exAllStrRename Ye We Ze te ue φe _ _ _ _ p₁ ih =>
-      constructor
-      · intro ρ σ zs r Y t Z u ψ h
-        dsimp only [kptEval]
-        split_ifs with h0
-        · dsimp only [SecondOrderKPTProof.kptSlot] at h
-          rw [h0] at h
+          obtain ⟨k, hk⟩ := Nat.exists_eq_succ_of_ne_zero h0
+          rw [hk] at h; exact ih.1 ρ σ zs r Y t Z u ψ (by rw [hk]; exact h)
+      · cases j with | zero => simp at h | succ j' => exact ih.2 ρ σ zs (j' + 1) Y t ψ h
+  | exAllStrRename _ _ _ _ _ _ _ _ _ _ _ ih =>
+      refine ⟨fun ρ σ zs r Y t Z u ψ h => ?_, fun ρ σ zs j Y t ψ h => ?_⟩
+      · dsimp only [kptEval]; split_ifs with h0
+        · dsimp only [SecondOrderKPTProof.kptSlot] at h; rw [h0] at h
           simp only [List.getElem?_cons_zero, Option.some.injEq, SOKPTForm.s2.injEq] at h
-          rcases h with ⟨rfl, rfl, rfl, rfl, rfl⟩
-          exact padToLen_length _ _
+          rcases h with ⟨rfl, rfl, rfl, rfl, rfl⟩; exact padToLen_length _ _
         · dsimp only [SecondOrderKPTProof.kptSlot] at h
-          obtain ⟨k, hk⟩ : ∃ k, p₁.kptSlot r = k + 1 := ⟨p₁.kptSlot r - 1, by omega⟩
-          rw [hk] at h
-          exact ih.1 ρ σ zs r Y t Z u ψ (by rw [hk]; exact h)
-      · intro ρ σ zs j Y t ψ h
-        cases j with
-        | zero => simp at h
-        | succ j' => exact ih.2 ρ σ zs (j' + 1) Y t ψ h
+          obtain ⟨k, hk⟩ := Nat.exists_eq_succ_of_ne_zero h0
+          rw [hk] at h; exact ih.1 ρ σ zs r Y t Z u ψ (by rw [hk]; exact h)
+      · cases j with | zero => simp at h | succ j' => exact ih.2 ρ σ zs (j' + 1) Y t ψ h
 
 /-- Valid Teacher counterexample predicate for a query slot `optF`, Student candidate `y`,
 and Teacher answer `z`. -/
@@ -991,22 +949,48 @@ private theorem satKPTFinal_updateStr_unused (V : Nat) (w : Word)
           rw [updateEnv_comm_kpt σ (fun h => hVY h.symm) w y, satSigmaB0_updateStr_unused V w _ φ ρ hVφ]
   | bAllStr _ _ _ | s2 _ _ _ _ _ => exact Iff.rfl
 
+private theorem so_kpt_hLen_cons (Z : Nat) (t : NumTerm) (w : Word) (ρ : Nat → Nat)
+    (σ : Nat → Word) (Lc : List (Nat × NumTerm))
+    (hLen : ∀ p ∈ Lc, (σ p.1).length = p.2.eval ρ σ)
+    (hZ_L : ∀ p ∈ Lc, p.1 ≠ Z ∧ p.2.hasStrVar Z = false)
+    (hZ_t : t.hasStrVar Z = false) (hw : w.length = t.eval ρ σ) :
+    ∀ p ∈ (Z, t) :: Lc, (updateEnv σ Z w p.1).length = p.2.eval ρ (updateEnv σ Z w) := by
+  intro p hp
+  rcases List.mem_cons.mp hp with rfl | hp'
+  · rw [updateEnv_same, hw, numTerm_eval_updateStr_unused_kpt Z w ρ σ t hZ_t]
+  · obtain ⟨hne, hnu⟩ := hZ_L p hp'
+    rw [updateEnv_ne _ _ hne, numTerm_eval_updateStr_unused_kpt Z w ρ σ p.2 hnu]
+    exact hLen p hp'
+
+private theorem kpt_singleton_slot0 {T L Γ Y Z t u φ}
+    (π : SecondOrderKPTProof T L Γ [.s2 Y t Z u φ]) (r : Fin π.kptRounds) :
+    π.kptSlot r = 0 := by
+  obtain ⟨_, hF, _⟩ := π.kptSlot_isQuery r
+  cases hs : π.kptSlot r with
+  | zero => rfl
+  | succ _ => rw [hs] at hF; simp at hF
+
 private theorem satSOWitList_to_satKPTFinal {T : BoundArithTheory} (ρ : Nat → Nat) (σ : Nat → Word) :
     ∀ (Δ₀ : List SigmaB1Form) (W : SOWitList T Δ₀),
       satSOWitList ρ σ Δ₀ W →
       ∃ j < Δ₀.length, satKPTFinal ρ σ (GetElem?.getElem? (Δ₀.map SOKPTForm.s1) j)
-        ((soWitListGetSlot Δ₀ W j).eval ρ σ)
-  | [], _, h => False.elim h
-  | .s0 φ :: Δ₀, W, h => by
-      rcases h with hφ | hr
-      · exact ⟨0, Nat.zero_lt_succ _, hφ⟩
-      · obtain ⟨j, hj, hsat⟩ := satSOWitList_to_satKPTFinal ρ σ Δ₀ W hr
-        exact ⟨j + 1, Nat.succ_lt_succ hj, hsat⟩
-  | .bExStr Y t φ :: Δ₀, (w, W), h => by
-      rcases h with hφ | hr
-      · exact ⟨0, Nat.zero_lt_succ _, hφ⟩
-      · obtain ⟨j, hj, hsat⟩ := satSOWitList_to_satKPTFinal ρ σ Δ₀ W hr
-        exact ⟨j + 1, Nat.succ_lt_succ hj, hsat⟩
+        ((soWitListGetSlot Δ₀ W j).eval ρ σ) := by
+  intro Δ₀
+  induction Δ₀ with
+  | nil => intro _ h; exact False.elim h
+  | cons δ Δ₀ ih =>
+      intro W h
+      cases δ with
+      | s0 φ =>
+          rcases h with hφ | hr
+          · exact ⟨0, Nat.zero_lt_succ _, hφ⟩
+          · obtain ⟨j, hj, hsat⟩ := ih W hr
+            exact ⟨j + 1, Nat.succ_lt_succ hj, hsat⟩
+      | bExStr Y t φ =>
+          rcases h with hφ | hr
+          · exact ⟨0, Nat.zero_lt_succ _, hφ⟩
+          · obtain ⟨j, hj, hsat⟩ := ih W.2 hr
+            exact ⟨j + 1, Nat.succ_lt_succ hj, hsat⟩
 
 /-- Choice-free second-order KPT Witnessing Theorem (`so_kpt_witnessing`):
 for every proof `π : SecondOrderKPTProof T L Γ Δ` (`T ∈ {V⁰, VTC⁰, VNC¹, V¹}`), whenever `(ρ, σ)`
@@ -1131,12 +1115,8 @@ theorem so_kpt_witnessing {T : BoundArithTheory} {L : List (Nat × NumTerm)}
             have hr := hce r'
             dsimp only [SecondOrderKPTProof.kptSlot, kptEval, r'] at hr
             simp only [r.isLt, ↓reduceDIte] at hr
-            obtain ⟨G, hG, hq⟩ := p₁.kptSlot_isQuery r
-            have hne : p₁.kptSlot r ≠ 0 := by
-              intro h0; rw [h0] at hG; simp at hG; subst hG; cases hq
-            obtain ⟨k, hk⟩ : ∃ k, p₁.kptSlot r = k + 1 := ⟨p₁.kptSlot r - 1, by omega⟩
-            rw [hk] at hr ⊢
-            exact hr
+            obtain ⟨k, hk⟩ := kptSlot_succ_of_not_query rfl p₁ r
+            rw [hk] at hr ⊢; exact hr
           obtain ⟨j, hj, hwin⟩ := ih₁ σ zs hLen hΓ hce₁
           cases j with
           | zero =>
@@ -1155,39 +1135,25 @@ theorem so_kpt_witnessing {T : BoundArithTheory} {L : List (Nat × NumTerm)}
         have hr := hce r'
         dsimp only [SecondOrderKPTProof.kptSlot, kptEval, r'] at hr
         simp only [r.isLt, ↓reduceDIte] at hr
-        obtain ⟨G, hG, hq⟩ := p₁.kptSlot_isQuery r
-        have hne : p₁.kptSlot r ≠ 0 := by
-          intro h0; rw [h0] at hG; simp at hG; subst hG; cases hq
-        obtain ⟨k, hk⟩ : ∃ k, p₁.kptSlot r = k + 1 := ⟨p₁.kptSlot r - 1, by omega⟩
-        rw [hk] at hr ⊢
-        exact hr
+        obtain ⟨k, hk⟩ := kptSlot_succ_of_not_query rfl p₁ r
+        rw [hk] at hr ⊢; exact hr
       let w := (kptEval p₁ ρ σ zs).finals 0
       cases hwSat : satSigmaB0 ρ (updateEnv σ Y w) φ with
       | true =>
           let σ' := updateEnv σ Z w
           have hwlen : w.length = t.eval ρ σ := (kptEval_lengths p₁).2 ρ σ zs 0 Y t φ rfl
-          have hLen' : ∀ p ∈ (Z, t) :: Lc, (σ' p.1).length = p.2.eval ρ σ' := by
-            intro p hp
-            rcases List.mem_cons.mp hp with rfl | hp'
-            · dsimp only [σ']
-              rw [updateEnv_same, hwlen, numTerm_eval_updateStr_unused_kpt Z w ρ σ t hZ_t]
-            · obtain ⟨hne, hnu⟩ := hZ_L p hp'
-              dsimp only [σ']
-              rw [updateEnv_ne _ _ hne, numTerm_eval_updateStr_unused_kpt Z w ρ σ p.2 hnu]
-              exact hLen p hp'
+          have hLen' := so_kpt_hLen_cons Z t w ρ σ Lc hLen hZ_L hZ_t hwlen
           have hΓ' : ∀ γ ∈ sigmaB0RenameStr Y Z φ :: Γc, satSigmaB0 ρ σ' γ = true := by
             intro γ hγ
             rcases List.mem_cons.mp hγ with rfl | hγ'
-            · rw [satSigmaB0_renameStr]
-              dsimp only [σ']; rw [updateEnv_same]
+            · rw [satSigmaB0_renameStr]; dsimp only [σ']; rw [updateEnv_same]
               rcases hZ_φ with rfl | hφZ
               · rw [updateEnv_same_twice_kpt]; exact hwSat
               · by_cases hZY : Z = Y
                 · subst hZY; rw [updateEnv_same_twice_kpt]; exact hwSat
                 · rw [updateEnv_comm_kpt σ hZY w w, satSigmaB0_updateStr_unused Z w _ φ ρ hφZ]
                   exact hwSat
-            · dsimp only [σ']
-              rw [satSigmaB0_updateStr_unused Z w σ γ ρ (hZ_Γ γ hγ')]; exact hΓ γ hγ'
+            · rw [satSigmaB0_updateStr_unused Z w σ γ ρ (hZ_Γ γ hγ')]; exact hΓ γ hγ'
           have hce₂ : ∀ r : Fin p₂.kptRounds,
               isKPTCounterexample ρ σ' (Δc[p₂.kptSlot r]?)
                 ((kptEval p₂ ρ σ' (zs.drop p₁.kptRounds)).cands r)
@@ -1215,31 +1181,20 @@ theorem so_kpt_witnessing {T : BoundArithTheory} {L : List (Nat × NumTerm)}
           obtain ⟨j, hj, hwin⟩ := ih₁ σ zs hLen hΓ hce₁
           cases j with
           | zero =>
-              rw [List.getElem?_cons_zero] at hwin
-              dsimp only [satKPTFinal] at hwin
+              rw [List.getElem?_cons_zero] at hwin; dsimp only [satKPTFinal] at hwin
               change satSigmaB0 ρ (updateEnv σ Y w) φ = true at hwin
               rw [hwSat] at hwin; cases hwin
           | succ j' =>
               refine ⟨j', Nat.lt_of_succ_lt_succ hj, ?_⟩
               dsimp only [kptEval]
               change satKPTFinal ρ σ (Δc[j']?) (if satSigmaB0 ρ (updateEnv σ Y w) φ then _ else _)
-              rw [hwSat]; simp only [Bool.false_eq_true, ↓reduceIte]
-              exact hwin
+              rw [hwSat]; simp only [Bool.false_eq_true, ↓reduceIte]; exact hwin
   | @allStrR Lc Γc Δc Z u φ hZ_L hZ_u hZ_Γ hZ_Δ p₁ ih =>
       let z0 := zs.getD 0 []
-      have hz0 : z0.length = u.eval ρ σ ∧ satSigmaB0 ρ (updateEnv σ Z z0) φ = false := by
-        have h0 := hce ⟨0, by simp [SecondOrderKPTProof.kptRounds]⟩
-        exact h0
+      have hz0 : z0.length = u.eval ρ σ ∧ satSigmaB0 ρ (updateEnv σ Z z0) φ = false :=
+        hce ⟨0, Nat.zero_lt_one.trans_le (Nat.le_add_right 1 _)⟩
       let σ' := updateEnv σ Z z0
-      have hLen' : ∀ p ∈ (Z, u) :: Lc, (σ' p.1).length = p.2.eval ρ σ' := by
-        intro p hp
-        rcases List.mem_cons.mp hp with rfl | hp'
-        · dsimp only [σ']
-          rw [updateEnv_same, hz0.1, numTerm_eval_updateStr_unused_kpt Z z0 ρ σ u hZ_u]
-        · obtain ⟨hne, hnu⟩ := hZ_L p hp'
-          dsimp only [σ']
-          rw [updateEnv_ne _ _ hne, numTerm_eval_updateStr_unused_kpt Z z0 ρ σ p.2 hnu]
-          exact hLen p hp'
+      have hLen' := so_kpt_hLen_cons Z u z0 ρ σ Lc hLen hZ_L hZ_u hz0.1
       have hΓ' : ∀ γ ∈ Γc, satSigmaB0 ρ σ' γ = true := fun γ hγ => by
         dsimp only [σ']; rw [satSigmaB0_updateStr_unused Z z0 σ γ ρ (hZ_Γ γ hγ)]; exact hΓ γ hγ
       have hce₁ : ∀ r : Fin p₁.kptRounds,
@@ -1249,29 +1204,23 @@ theorem so_kpt_witnessing {T : BoundArithTheory} {L : List (Nat × NumTerm)}
         let r' : Fin (1 + p₁.kptRounds) := ⟨r.val + 1, by omega⟩
         have hr := hce r'
         dsimp only [SecondOrderKPTProof.kptSlot, kptEval, r'] at hr
-        have hne0 : r.val + 1 ≠ 0 := Nat.succ_ne_zero _
-        simp only [hne0, ↓reduceDIte, Nat.add_sub_cancel] at hr
+        simp only [Nat.succ_ne_zero, ↓reduceDIte, Nat.add_sub_cancel] at hr
         simp only [List.getD_eq_getElem?_getD, List.getElem?_drop] at hr ⊢
-        obtain ⟨G, hG, hq⟩ := p₁.kptSlot_isQuery r
-        have hne : p₁.kptSlot r ≠ 0 := by
-          intro h0; rw [h0] at hG; simp at hG; subst hG; cases hq
-        obtain ⟨k, hk⟩ : ∃ k, p₁.kptSlot r = k + 1 := ⟨p₁.kptSlot r - 1, by omega⟩
+        obtain ⟨k, hk⟩ := kptSlot_succ_of_not_query rfl p₁ r
+        obtain ⟨G, hG, _⟩ := p₁.kptSlot_isQuery r
         rw [hk] at hr hG ⊢
         change isKPTCounterexample ρ σ (Δc[k]?) _ _ at hr
         change isKPTCounterexample ρ σ' (Δc[k]?) _ _
         change Δc[k]? = some G at hG
         rw [hG] at hr ⊢
-        have hget : zs[1 + r.val]?.getD [] = zs[r.val + 1]?.getD [] := by
-          rw [Nat.add_comm]
-        rw [hget]
+        rw [show zs[1 + r.val]?.getD [] = zs[r.val + 1]?.getD [] by rw [Nat.add_comm]]
         exact (isKPTCounterexample_updateStr_unused Z z0 ρ σ G
           (hZ_Δ G (List.mem_of_getElem? hG)) _ _).mpr hr
       obtain ⟨j, hj, hwin⟩ := ih σ' (zs.drop 1) hLen' hΓ' hce₁
       cases j with
       | zero =>
           dsimp only [satKPTFinal, σ'] at hwin
-          rw [List.getElem?_cons_zero] at hwin
-          dsimp only [satKPTFinal] at hwin
+          rw [List.getElem?_cons_zero] at hwin; dsimp only [satKPTFinal] at hwin
           rw [hz0.2] at hwin; cases hwin
       | succ j' =>
           refine ⟨j' + 1, Nat.succ_lt_succ (Nat.lt_of_succ_lt_succ hj), ?_⟩
@@ -1376,15 +1325,19 @@ private theorem runAdaptiveKPT_go_spec (K : Nat) (roundFn : Fin K → List Word 
         ∃ (k : Fin K) (zs : List Word), zs.length = k.val ∧ y = roundFn k zs ∧ τ y = none) ∨
       (runAdaptiveKPT.go K roundFn τ r hist = none ∧
         ∃ zs : List Word, zs.length = K ∧
-          ∀ k : Fin K, ∃ z, τ (roundFn k (zs.take k.val)) = some z ∧ zs.getD k.val [] = z)
-  | 0, r, hsum, hist, hlen, hprev => by
+          ∀ k : Fin K, ∃ z, τ (roundFn k (zs.take k.val)) = some z ∧ zs.getD k.val [] = z) := by
+  intro rem
+  induction rem with
+  | zero =>
+      intro r hsum hist hlen hprev
       have hrK : r = K := by omega
       subst hrK
       right
       refine ⟨?_, hist, hlen, fun k => hprev k.val k.isLt⟩
       unfold runAdaptiveKPT.go
       simp [Nat.lt_irrefl]
-  | rem + 1, r, hsum, hist, hlen, hprev => by
+  | succ rem ih =>
+      intro r hsum hist hlen hprev
       have hlt : r < K := by omega
       let y := roundFn ⟨r, hlt⟩ hist
       cases hτ : τ y with
@@ -1415,7 +1368,7 @@ private theorem runAdaptiveKPT_go_spec (K : Nat) (roundFn : Fin K → List Word 
                   rw [← hlen, List.take_append_of_le_length (le_refl _), List.take_length]
                 rw [htk]; exact hτ
               · simp [List.getD_eq_getElem?_getD, hlen]
-          exact runAdaptiveKPT_go_spec K roundFn τ rem (r + 1) (by omega) (hist ++ [z]) hlen' hprev'
+          exact ih (r + 1) (by omega) (hist ++ [z]) hlen' hprev'
 
 /-- Singleton `Σ^B_2` KPT Witnessing Corollary: for any `SecondOrderKPTProof T L Γ [.s2 Y t Z u φ]`
 and any honest Teacher `τ`, running `kptEval` interactively for `π.kptRounds` rounds returns a
@@ -1438,34 +1391,18 @@ theorem so_kpt_witnessing_s2_singleton {T : BoundArithTheory} {L : List (Nat × 
   rcases hgo with ⟨y, hrun, k, zs, _, hy, hnone⟩ | ⟨_, zs, _, hall⟩
   · refine ⟨y, hrun, ?_, ?_⟩
     · subst hy
-      have hslot0 : π.kptSlot k = 0 := by
-        obtain ⟨F, hF, _⟩ := π.kptSlot_isQuery k
-        cases hs : π.kptSlot k with
-        | zero => rfl
-        | succ _ => rw [hs] at hF; simp at hF
-      exact (kptEval_lengths π).1 ρ σ zs k Y t Z u φ (by rw [hslot0]; rfl)
-    · have hh := hτ y
-      rw [hnone] at hh
-      exact hh
+      exact (kptEval_lengths π).1 ρ σ zs k Y t Z u φ (by rw [kpt_singleton_slot0 π k]; rfl)
+    · have hh := hτ y; rw [hnone] at hh; exact hh
   · exfalso
     let Δs : List SOKPTForm := [.s2 Y t Z u φ]
     have hce : ∀ r : Fin π.kptRounds,
         isKPTCounterexample ρ σ Δs[π.kptSlot r]?
           ((kptEval π ρ σ zs).cands r) (zs.getD r.val []) := by
-      intro r
-      have hslot0 : π.kptSlot r = 0 := by
-        obtain ⟨F, hF, _⟩ := π.kptSlot_isQuery r
-        cases hs : π.kptSlot r with
-        | zero => rfl
-        | succ _ => rw [hs] at hF; simp at hF
-      obtain ⟨z, hzτ, hzget⟩ := hall r
+      intro r; obtain ⟨z, hzτ, hzget⟩ := hall r
       have hpre := (kptEval_prefix_causal π).1 ρ σ (zs.take r.val) zs r (by simp)
-      rw [hslot0]
-      dsimp only [Δs]
+      rw [kpt_singleton_slot0 π r]; dsimp only [Δs]
       rw [List.getElem?_cons_zero, hzget, ← hpre]
-      have hh := hτ ((kptEval π ρ σ (zs.take r.val)).cands r)
-      rw [hzτ] at hh
-      exact hh
+      have hh := hτ ((kptEval π ρ σ (zs.take r.val)).cands r); rw [hzτ] at hh; exact hh
     obtain ⟨j, hj, hwin⟩ := so_kpt_witnessing π ρ σ zs hLen hΓ hce
     cases j with
     | zero => cases hwin
@@ -1581,79 +1518,170 @@ private theorem tc0_mux_bound {n B D S d1 d2 k1 k2 : Nat} (hB : 2 ≤ B) (_hS : 
     _ ≤ B ^ 3 * (B ^ max k1 k2 * S) := Nat.mul_le_mul_right _ (eight_le_pow3 hB)
     _ = B ^ (max k1 k2 + 3) * S := by rw [Nat.pow_add]; ac_rfl
 
+private theorem updateEnv_len_le {α : Type} {B : Nat} {senv : Nat → List α} {Z : Nat}
+    {w : List α} (hL : ∀ U, (senv U).length ≤ B) (hw : w.length ≤ B) (U : Nat) :
+    (updateEnv senv Z w U).length ≤ B := by
+  by_cases hU : U = Z
+  · subst hU; rw [updateEnv_same]; exact hw
+  · rw [updateEnv_ne _ _ hU]; exact hL U
+
+private theorem zEnv_drop_eval {α : Type} {n K₁ K₂ : Nat} (eval : α → Word → Bool)
+    {zEnv : Fin (K₁ + K₂) → List α} {zFn : Word → List Word}
+    (hzE : ∀ x : Word, x.length = n → ∀ r : Fin (K₁ + K₂),
+      (zEnv r).map (eval · x) = (zFn x).getD r.val [])
+    (x : Word) (hx : x.length = n) (r : Fin K₂) :
+    (zEnv ⟨K₁ + r.val, Nat.add_lt_add_left r.isLt _⟩).map (eval · x) =
+      ((zFn x).drop K₁).getD r.val [] := by
+  simpa [List.getD_eq_getElem?_getD, List.getElem?_drop] using
+    hzE x hx ⟨K₁ + r.val, Nat.add_lt_add_left r.isLt _⟩
+
+private theorem zEnv_drop1_eval {α : Type} {n K : Nat} (eval : α → Word → Bool)
+    {zEnv : Fin (1 + K) → List α} {zFn : Word → List Word}
+    (hzE : ∀ x : Word, x.length = n → ∀ r : Fin (1 + K),
+      (zEnv r).map (eval · x) = (zFn x).getD r.val [])
+    (x : Word) (hx : x.length = n) (r : Fin K) :
+    (zEnv ⟨r.val + 1, by omega⟩).map (eval · x) = ((zFn x).drop 1).getD r.val [] := by
+  have h := hzE x hx ⟨r.val + 1, by omega⟩
+  simpa [List.getD_eq_getElem?_getD, List.getElem?_drop, Nat.add_comm] using h
+
+private abbrev AC0OutOK (n B D S l d k len : Nat) (outs : List (AC02Formula n)) (val : Word → Word) :
+    Prop :=
+  outs.length = len ∧ outs.length ≤ B ^ l ∧
+    (∀ f ∈ outs, f.hasNoXor = true ∧ f.depth ≤ D + d ∧ f.size ≤ B ^ k * S) ∧
+    ∀ x, x.length = n → outs.map (·.eval (wordAssignment x)) = val x
+
+private theorem ac0Out_widen {n B D S l1 l2 d1 d2 k1 k2 len outs val} (hB : 2 ≤ B)
+    (hl : l1 ≤ l2) (hd : d1 ≤ d2) (hk : k1 ≤ k2) (h : AC0OutOK n B D S l1 d1 k1 len outs val) :
+    AC0OutOK n B D S l2 d2 k2 len outs val :=
+  ⟨h.1, le_trans h.2.1 (pow_le_pow_of_le_exp hB hl),
+   fun f hf => ⟨(h.2.2.1 f hf).1, le_trans (h.2.2.1 f hf).2.1 (Nat.add_le_add_left hd D),
+     le_trans (h.2.2.1 f hf).2.2 (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB hk))⟩,
+   h.2.2.2⟩
+
+private abbrev TC0OutOK (n B D S l d k len : Nat) (outs : List TC0Circuit) (val : Word → Word) :
+    Prop :=
+  outs.length = len ∧ outs.length ≤ B ^ l ∧
+    (∀ C ∈ outs, C.WellFormed ∧ C.varCount = n ∧ C.depth ≤ D + d ∧
+      C.gates.length ≤ B ^ k * S ∧ C.maxAbsWeight ≤ 1) ∧
+    ∀ x, x.length = n → outs.map (·.eval x) = val x
+
+private theorem tc0Out_widen {n B D S l1 l2 d1 d2 k1 k2 len outs val} (hB : 2 ≤ B)
+    (hl : l1 ≤ l2) (hd : d1 ≤ d2) (hk : k1 ≤ k2) (h : TC0OutOK n B D S l1 d1 k1 len outs val) :
+    TC0OutOK n B D S l2 d2 k2 len outs val :=
+  ⟨h.1, le_trans h.2.1 (pow_le_pow_of_le_exp hB hl),
+   fun C hC => ⟨(h.2.2.1 C hC).1, (h.2.2.1 C hC).2.1,
+     le_trans (h.2.2.1 C hC).2.2.1 (Nat.add_le_add_left hd D),
+     le_trans (h.2.2.1 C hC).2.2.2.1 (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB hk)),
+     (h.2.2.1 C hC).2.2.2.2⟩,
+   h.2.2.2⟩
+
+private theorem tc0Mux_zipWith_eval {n D S : Nat} (cond : TC0Circuit) (xs ys : List TC0Circuit)
+    (bCond : Bool) (x : Word)
+    (hc : cond.WellFormed ∧ cond.varCount = n ∧ cond.depth ≤ D ∧ cond.gates.length ≤ S ∧
+      cond.maxAbsWeight ≤ 1 ∧ cond.eval x = bCond)
+    (hxs : ∀ C ∈ xs, C.WellFormed ∧ C.varCount = n ∧ C.depth ≤ D ∧ C.gates.length ≤ S ∧
+      C.maxAbsWeight ≤ 1)
+    (hys : ∀ C ∈ ys, C.WellFormed ∧ C.varCount = n ∧ C.depth ≤ D ∧ C.gates.length ≤ S ∧
+      C.maxAbsWeight ≤ 1)
+    (hlenEq : xs.length = ys.length) :
+    (List.zipWith (tc0Mux n cond) xs ys).map (·.eval x) =
+      if bCond then xs.map (·.eval x) else ys.map (·.eval x) := by
+  apply List.ext_getElem (by
+    rw [List.length_map, list_zipWith_length_eq _ hlenEq]; split_ifs <;> simp [hlenEq])
+  intro i hi1 _
+  have hi0 : i < xs.length := by
+    rw [List.length_map, list_zipWith_length_eq _ hlenEq] at hi1; exact hi1
+  have hi1' : i < ys.length := by omega
+  rw [List.getElem_map, List.getElem_zipWith]
+  have hx := hxs xs[i] (List.getElem_mem hi0)
+  have hy := hys ys[i] (List.getElem_mem hi1')
+  have hm := tc0Mux_spec n cond xs[i] ys[i] D 1 S
+    hc.1 hx.1 hy.1 hc.2.1 hx.2.1 hy.2.1
+    ⟨hc.2.2.1, hx.2.2.1, hy.2.2.1⟩
+    ⟨hc.2.2.2.1, hx.2.2.2.1, hy.2.2.2.1⟩
+    ⟨hc.2.2.2.2.1, hx.2.2.2.2, hy.2.2.2.2⟩
+  rw [hm.2.2.2.2.2 x, hc.2.2.2.2.2]
+  split_ifs <;> simp
+
+private abbrev ac0WeakR {n K : Nat} (F : SOKPTForm) (ρ : Nat → Nat)
+    (senv : Nat → List (AC02Formula n)) (res : KPTCircuitOut (AC02Formula n) K) :
+    KPTCircuitOut (AC02Formula n) K :=
+  { cands := res.cands
+    finals := fun j =>
+      if j = 0 then
+        match F with
+        | .s1 (.bExStr _ t _) =>
+            List.replicate (t.evalLen ρ fun U => (senv U).length) (.const false)
+        | _ => []
+      else res.finals (j - 1) }
+
+private abbrev ac0ContrR {n K : Nat} (F : SOKPTForm) (ρ : Nat → Nat)
+    (senv : Nat → List (AC02Formula n)) (res : KPTCircuitOut (AC02Formula n) K) :
+    KPTCircuitOut (AC02Formula n) K :=
+  { cands := res.cands
+    finals := fun j =>
+      if j = 0 then
+        match F with
+        | .s1 (.bExStr Y _ φ) =>
+            let cond := multiAC0CompileForm ρ (updateEnv senv Y (res.finals 0)) φ
+            List.zipWith (ac02Mux cond) (res.finals 0) (res.finals 1)
+        | _ => []
+      else res.finals (j + 1) }
+
+private abbrev ac0Cut {n K₁ K₂ : Nat} (cond : AC02Formula n)
+    (res₁ : KPTCircuitOut (AC02Formula n) K₁)
+    (res₂ : KPTCircuitOut (AC02Formula n) K₂) :
+    KPTCircuitOut (AC02Formula n) (K₁ + K₂) :=
+  { cands := fun r =>
+      if h : r.val < K₁ then res₁.cands ⟨r.val, h⟩
+      else res₂.cands ⟨r.val - K₁, Nat.sub_lt_left_of_lt_add (Nat.not_lt.mp h) r.isLt⟩
+    finals := fun j => List.zipWith (ac02Mux cond) (res₂.finals j) (res₁.finals (j + 1)) }
+
 /-- Compiles a `V⁰` KPT proof `π : SecondOrderKPTProof .v0 L Γ Δ` into constant-depth,
 polynomial-size, XOR-free `AC⁰` round-candidate and final-witness circuits. -/
 def compileKPT_AC0 {n : Nat} {L : List (Nat × NumTerm)} {Γ : List SigmaB0Form} {Δ : List SOKPTForm} :
     (π : SecondOrderKPTProof .v0 L Γ Δ) → (Nat → Nat) → (Nat → List (AC02Formula n)) →
     (Fin π.kptRounds → List (AC02Formula n)) → KPTCircuitOut (AC02Formula n) π.kptRounds
-  | .ofSO (Δ := Δ₀) π₀, ρ, senv, _ =>
+  | .ofSO (Δ := Δ₀) π₀ => fun ρ senv _ =>
       let W := (extractSOWitness π₀).1
       { cands := Fin.elim0
         finals := fun j => multiAC0CompileSOWit ρ senv (soWitListGetSlot Δ₀ W j) }
-  | .weakLen _ p, ρ, senv, zEnv => compileKPT_AC0 p ρ senv zEnv
-  | .weakL _ p, ρ, senv, zEnv => compileKPT_AC0 p ρ senv zEnv
-  | .weakR F p, ρ, senv, zEnv =>
+  | .weakLen _ p => compileKPT_AC0 p
+  | .weakL _ p => compileKPT_AC0 p
+  | .weakR F p => fun ρ senv zEnv => ac0WeakR F ρ senv (compileKPT_AC0 p ρ senv zEnv)
+  | .contrL _ p => compileKPT_AC0 p
+  | .contrR F p => fun ρ senv zEnv => ac0ContrR F ρ senv (compileKPT_AC0 p ρ senv zEnv)
+  | .exchL _ _ p => compileKPT_AC0 p
+  | .exchR (Δ₁ := Δ₁) _ _ p => fun ρ senv zEnv =>
       let res := compileKPT_AC0 p ρ senv zEnv
-      { cands := res.cands
-        finals := fun j =>
-          if j = 0 then
-            match F with
-            | .s1 (.bExStr _ t _) =>
-                List.replicate (t.evalLen ρ fun U => (senv U).length) (.const false)
-            | _ => []
-          else res.finals (j - 1) }
-  | .contrL _ p, ρ, senv, zEnv => compileKPT_AC0 p ρ senv zEnv
-  | .contrR F p, ρ, senv, zEnv =>
-      let res := compileKPT_AC0 p ρ senv zEnv
-      { cands := res.cands
-        finals := fun j =>
-          if j = 0 then
-            match F with
-            | .s1 (.bExStr Y _ φ) =>
-                let cond := multiAC0CompileForm ρ (updateEnv senv Y (res.finals 0)) φ
-                List.zipWith (ac02Mux cond) (res.finals 0) (res.finals 1)
-            | _ => []
-          else res.finals (j + 1) }
-  | .exchL _ _ p, ρ, senv, zEnv => compileKPT_AC0 p ρ senv zEnv
-  | .exchR (Δ₁ := Δ₁) _ _ p, ρ, senv, zEnv =>
-      let res := compileKPT_AC0 p ρ senv zEnv
-      { cands := res.cands
-        finals := fun j => res.finals (kptSwapSlot Δ₁.length j) }
-  | .cutSigmaB0 φ p₁ p₂, ρ, senv, zEnv =>
+      { cands := res.cands, finals := fun j => res.finals (kptSwapSlot Δ₁.length j) }
+  | .cutSigmaB0 φ p₁ p₂ => fun ρ senv zEnv =>
       let cond := multiAC0CompileForm ρ senv φ
       let res₁ := compileKPT_AC0 p₁ ρ senv (fun r => zEnv ⟨r.val, Nat.lt_of_lt_of_le r.isLt (Nat.le_add_right _ _)⟩)
       let res₂ := compileKPT_AC0 p₂ ρ senv (fun r => zEnv ⟨p₁.kptRounds + r.val, Nat.add_lt_add_left r.isLt _⟩)
-      { cands := fun r =>
-          if h : r.val < p₁.kptRounds then res₁.cands ⟨r.val, h⟩
-          else res₂.cands ⟨r.val - p₁.kptRounds,
-            by have := r.isLt; simp [SecondOrderKPTProof.kptRounds] at this; omega⟩
-        finals := fun j => List.zipWith (ac02Mux cond) (res₂.finals j) (res₁.finals (j + 1)) }
-  | .cutSigmaB1 Y Z _ φ _ _ _ _ _ p₁ p₂, ρ, senv, zEnv =>
+      ac0Cut cond res₁ res₂
+  | .cutSigmaB1 Y Z _ φ _ _ _ _ _ p₁ p₂ => fun ρ senv zEnv =>
       let res₁ := compileKPT_AC0 p₁ ρ senv (fun r => zEnv ⟨r.val, Nat.lt_of_lt_of_le r.isLt (Nat.le_add_right _ _)⟩)
       let w := res₁.finals 0
       let cond := multiAC0CompileForm ρ (updateEnv senv Y w) φ
       let res₂ := compileKPT_AC0 p₂ ρ (updateEnv senv Z w)
         (fun r => zEnv ⟨p₁.kptRounds + r.val, Nat.add_lt_add_left r.isLt _⟩)
-      { cands := fun r =>
-          if h : r.val < p₁.kptRounds then res₁.cands ⟨r.val, h⟩
-          else res₂.cands ⟨r.val - p₁.kptRounds,
-            by have := r.isLt; simp [SecondOrderKPTProof.kptRounds] at this; omega⟩
-        finals := fun j => List.zipWith (ac02Mux cond) (res₂.finals j) (res₁.finals (j + 1)) }
-  | .allStrR Z _ _ _ _ _ _ p₁, ρ, senv, zEnv =>
-      let z0 := zEnv ⟨0, by simp [SecondOrderKPTProof.kptRounds]⟩
+      ac0Cut cond res₁ res₂
+  | .allStrR Z _ _ _ _ _ _ p₁ => fun ρ senv zEnv =>
+      let z0 := zEnv ⟨0, Nat.zero_lt_one.trans_le (Nat.le_add_right 1 _)⟩
       let res₁ := compileKPT_AC0 p₁ ρ (updateEnv senv Z z0)
-        (fun r => zEnv ⟨r.val + 1, by simp [SecondOrderKPTProof.kptRounds]; omega⟩)
+        (fun r => zEnv ⟨r.val + 1, Nat.lt_of_lt_of_eq (Nat.succ_lt_succ r.isLt) (Nat.add_comm _ 1)⟩)
       { cands := fun r =>
           if h : r.val = 0 then []
           else res₁.cands ⟨r.val - 1,
-            by have := r.isLt; simp [SecondOrderKPTProof.kptRounds] at this; omega⟩
+            Nat.sub_lt_left_of_lt_add (Nat.succ_le_of_lt (Nat.pos_of_ne_zero h)) r.isLt⟩
         finals := fun j => if j = 0 then [] else res₁.finals j }
-  | .exAllStrR _ _ _ _ _ F _ _ _ _ p₁, ρ, senv, zEnv =>
+  | .exAllStrR _ _ _ _ _ F _ _ _ _ p₁ => fun ρ senv zEnv =>
       let res₁ := compileKPT_AC0 p₁ ρ senv zEnv
       let y0 := multiAC0CompileSOWit ρ senv (.strDef F)
       { cands := fun r => if p₁.kptSlot r = 0 then y0 else res₁.cands r
         finals := res₁.finals }
-  | .exAllStrRename _ W _ t _ _ _ _ _ _ p₁, ρ, senv, zEnv =>
+  | .exAllStrRename _ W _ t _ _ _ _ _ _ p₁ => fun ρ senv zEnv =>
       let res₁ := compileKPT_AC0 p₁ ρ senv zEnv
       let y0 := multiAC0CompileSOWit ρ senv (.strVarClamp W t)
       { cands := fun r => if p₁.kptSlot r = 0 then y0 else res₁.cands r
@@ -1665,44 +1693,39 @@ private theorem multiAC0_soWitListGetSlot_uniform :
         (ρ : Nat → Nat) (senv : Nat → List (AC02Formula n)) (σFn : Word → Nat → Word),
         (∀ y, ρ y ≤ B) → (∀ U, (senv U).length ≤ B) → AC0EnvOk n D S senv σFn →
         let w := soWitListGetSlot Δ₀ W j
-        let outs := multiAC0CompileSOWit ρ senv w
-        outs.length = w.lenTerm.evalLen ρ (fun U => (senv U).length) ∧
-        outs.length ≤ B ^ lW ∧
-        (∀ f ∈ outs, f.hasNoXor = true ∧ f.depth ≤ D + dW ∧ f.size ≤ B ^ kW * S) ∧
-        ∀ x : Word, x.length = n → outs.map (·.eval (wordAssignment x)) = w.eval ρ (σFn x)
-  | [], _ => by
+        AC0OutOK n B D S lW dW kW (w.lenTerm.evalLen ρ (fun U => (senv U).length))
+          (multiAC0CompileSOWit ρ senv w) (fun x => w.eval ρ (σFn x)) := by
+  intro Δ₀
+  induction Δ₀ with
+  | nil =>
+      intro _
       obtain ⟨d0, l0, k0, h0⟩ := multiAC0CompileSOWit_spec (.constFalse .zero)
       exact ⟨d0, l0, k0, fun _ => h0⟩
-  | .s0 _ :: Δ₀, W => by
-      obtain ⟨d0, l0, k0, h0⟩ := multiAC0CompileSOWit_spec (.constFalse .zero)
-      obtain ⟨dr, lr, kr, hr⟩ := multiAC0_soWitListGetSlot_uniform Δ₀ W
-      refine ⟨max d0 dr, max l0 lr, max k0 kr, fun j n B D S hB hS ρ senv σFn hρ hL hEnv => ?_⟩
-      cases j with
-      | zero =>
-          obtain ⟨a1, a2, a3, a4⟩ := h0 n B D S hB hS ρ senv σFn hρ hL hEnv
-          exact ⟨a1, le_trans a2 (pow_le_pow_of_le_exp hB (le_max_left _ _)),
-            fun f hf => ⟨(a3 f hf).1, le_trans (a3 f hf).2.1 (by omega),
-              le_trans (a3 f hf).2.2 (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (le_max_left _ _)))⟩, a4⟩
-      | succ j' =>
-          obtain ⟨a1, a2, a3, a4⟩ := hr j' n B D S hB hS ρ senv σFn hρ hL hEnv
-          exact ⟨a1, le_trans a2 (pow_le_pow_of_le_exp hB (le_max_right _ _)),
-            fun f hf => ⟨(a3 f hf).1, le_trans (a3 f hf).2.1 (by omega),
-              le_trans (a3 f hf).2.2 (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (le_max_right _ _)))⟩, a4⟩
-  | .bExStr _ _ _ :: Δ₀, (w, W) => by
-      obtain ⟨d0, l0, k0, h0⟩ := multiAC0CompileSOWit_spec w.1
-      obtain ⟨dr, lr, kr, hr⟩ := multiAC0_soWitListGetSlot_uniform Δ₀ W
-      refine ⟨max d0 dr, max l0 lr, max k0 kr, fun j n B D S hB hS ρ senv σFn hρ hL hEnv => ?_⟩
-      cases j with
-      | zero =>
-          obtain ⟨a1, a2, a3, a4⟩ := h0 n B D S hB hS ρ senv σFn hρ hL hEnv
-          exact ⟨a1, le_trans a2 (pow_le_pow_of_le_exp hB (le_max_left _ _)),
-            fun f hf => ⟨(a3 f hf).1, le_trans (a3 f hf).2.1 (by omega),
-              le_trans (a3 f hf).2.2 (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (le_max_left _ _)))⟩, a4⟩
-      | succ j' =>
-          obtain ⟨a1, a2, a3, a4⟩ := hr j' n B D S hB hS ρ senv σFn hρ hL hEnv
-          exact ⟨a1, le_trans a2 (pow_le_pow_of_le_exp hB (le_max_right _ _)),
-            fun f hf => ⟨(a3 f hf).1, le_trans (a3 f hf).2.1 (by omega),
-              le_trans (a3 f hf).2.2 (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (le_max_right _ _)))⟩, a4⟩
+  | cons δ Δ₀ ih =>
+      intro W
+      cases δ with
+      | s0 _ =>
+          obtain ⟨d0, l0, k0, h0⟩ := multiAC0CompileSOWit_spec (.constFalse .zero)
+          obtain ⟨dr, lr, kr, hr⟩ := ih W
+          refine ⟨max d0 dr, max l0 lr, max k0 kr, fun j n B D S hB hS ρ senv σFn hρ hL hEnv => ?_⟩
+          cases j with
+          | zero =>
+              exact ac0Out_widen hB (le_max_left _ _) (le_max_left _ _) (le_max_left _ _)
+                (h0 n B D S hB hS ρ senv σFn hρ hL hEnv)
+          | succ j' =>
+              exact ac0Out_widen hB (le_max_right _ _) (le_max_right _ _) (le_max_right _ _)
+                (hr j' n B D S hB hS ρ senv σFn hρ hL hEnv)
+      | bExStr _ _ _ =>
+          obtain ⟨d0, l0, k0, h0⟩ := multiAC0CompileSOWit_spec W.1.1
+          obtain ⟨dr, lr, kr, hr⟩ := ih W.2
+          refine ⟨max d0 dr, max l0 lr, max k0 kr, fun j n B D S hB hS ρ senv σFn hρ hL hEnv => ?_⟩
+          cases j with
+          | zero =>
+              exact ac0Out_widen hB (le_max_left _ _) (le_max_left _ _) (le_max_left _ _)
+                (h0 n B D S hB hS ρ senv σFn hρ hL hEnv)
+          | succ j' =>
+              exact ac0Out_widen hB (le_max_right _ _) (le_max_right _ _) (le_max_right _ _)
+                (hr j' n B D S hB hS ρ senv σFn hρ hL hEnv)
 
 private theorem ac0EnvOk_update {n D S : Nat} {senv : Nat → List (AC02Formula n)}
     {σFn : Word → Nat → Word} (hEnv : AC0EnvOk n D S senv σFn)
@@ -1723,6 +1746,360 @@ private theorem ac0EnvOk_mono {n D D' S S' : Nat} {senv : Nat → List (AC02Form
     (hD : D ≤ D') (hS : S ≤ S') : AC0EnvOk n D' S' senv σFn :=
   ⟨fun U f hf => ⟨(hEnv.1 U f hf).1, le_trans (hEnv.1 U f hf).2.1 hD, le_trans (hEnv.1 U f hf).2.2 hS⟩,
     hEnv.2⟩
+
+private def AC0SpecOK {L : List (Nat × NumTerm)} {Γ : List SigmaB0Form} {Δ : List SOKPTForm}
+    (π : SecondOrderKPTProof .v0 L Γ Δ) : Prop :=
+  ∃ (dP lP kP : Nat), ∀ (n B D S : Nat) (_hB : 2 ≤ B) (_hS : 1 ≤ S)
+    (ρ : Nat → Nat) (senv : Nat → List (AC02Formula n)) (σFn : Word → Nat → Word)
+    (zEnv : Fin π.kptRounds → List (AC02Formula n)) (zFn : Word → List Word),
+    (∀ y, ρ y ≤ B) → (∀ U, (senv U).length ≤ B) → (∀ r, (zEnv r).length ≤ B) →
+    AC0EnvOk n D S senv σFn →
+    (∀ r, ∀ f ∈ zEnv r, f.hasNoXor = true ∧ f.depth ≤ D ∧ f.size ≤ S) →
+    (∀ x : Word, x.length = n → ∀ r : Fin π.kptRounds,
+      (zEnv r).map (·.eval (wordAssignment x)) = (zFn x).getD r.val []) →
+    let out := compileKPT_AC0 π ρ senv zEnv
+    (∀ r Y t Z u φ, Δ[π.kptSlot r]? = some (.s2 Y t Z u φ) →
+      AC0OutOK n B D S lP dP kP (t.evalLen ρ (fun U => (senv U).length)) (out.cands r)
+        (fun x => (kptEval π ρ (σFn x) (zFn x)).cands r)) ∧
+    (∀ j Y t φ, Δ[j]? = some (.s1 (.bExStr Y t φ)) →
+      AC0OutOK n B D S lP dP kP (t.evalLen ρ (fun U => (senv U).length)) (out.finals j)
+        (fun x => (kptEval π ρ (σFn x) (zFn x)).finals j))
+
+private theorem ac0_weakR {L Γ Δ} (F : SOKPTForm) {p : SecondOrderKPTProof .v0 L Γ Δ}
+    (ih : AC0SpecOK p) : AC0SpecOK (.weakR F p) := by
+  obtain ⟨d1, l1, k1, h1⟩ := ih
+  let lF := match F with | .s1 (.bExStr _ t _) => t.polyExp | _ => 0
+  refine ⟨d1, max l1 lF, k1, fun n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE => ?_⟩
+  obtain ⟨hc, hf⟩ := h1 n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE
+  refine ⟨fun r Y t Z u φ h => ac0Out_widen hB (le_max_left _ _) (le_refl _) (le_refl _)
+    (hc r Y t Z u φ h), fun j Y t φ h => ?_⟩
+  cases j with
+  | zero =>
+      simp only [List.getElem?_cons_zero, Option.some.injEq] at h; subst h
+      dsimp only [compileKPT_AC0, kptEval]; simp only [↓reduceIte]
+      refine ⟨List.length_replicate,
+        by rw [List.length_replicate]
+           exact le_trans (numTerm_evalLen_le_pow_kpt t B hB ρ _ hρ hL)
+             (pow_le_pow_of_le_exp hB (le_max_right _ _)),
+        fun f hf' => by
+          obtain ⟨_, rfl⟩ := List.mem_replicate.mp hf'
+          exact ⟨rfl, Nat.zero_le _, by
+            simp [AC02Formula.size]; exact Nat.mul_pos (Nat.pow_pos (by omega)) (by omega)⟩,
+        fun x hx => by
+          rw [List.map_replicate]
+          have hlen_eq : (fun U => (senv U).length) = (fun U => (σFn x U).length) := by
+            funext U; rw [← hEnv.2 x hx U, List.length_map]
+          dsimp only [NumTerm.eval]; rw [← hlen_eq]; rfl⟩
+  | succ j' =>
+      dsimp only [compileKPT_AC0, kptEval]
+      exact ac0Out_widen hB (le_max_left _ _) (le_refl _) (le_refl _) (hf j' Y t φ h)
+
+private theorem ac0_contrR {L Γ Δ} (F : SOKPTForm) {p₁ : SecondOrderKPTProof .v0 L Γ (F :: F :: Δ)}
+    (ih : AC0SpecOK p₁) : AC0SpecOK (.contrR F p₁) := by
+  obtain ⟨d1, l1, k1, h1⟩ := ih
+  have hNonQuery (hns : ∀ Y t Z u ψ, F ≠ .s2 Y t Z u ψ)
+      (hne : ∀ Y t ψ, F ≠ .s1 (.bExStr Y t ψ)) : AC0SpecOK (.contrR F p₁) := by
+    refine ⟨d1, l1, k1, fun n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE => ?_⟩
+    obtain ⟨hc, hf⟩ := h1 n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE
+    refine ⟨fun r Y t Z u ψ h => ?_, fun j Y t ψ h => ?_⟩
+    · dsimp only [SecondOrderKPTProof.kptSlot] at h; split_ifs at h with h0
+      · simp only [List.getElem?_cons_zero, Option.some.injEq] at h
+        exact absurd h (hns Y t Z u ψ)
+      · obtain ⟨k, hk⟩ := Nat.exists_eq_succ_of_ne_zero h0
+        rw [hk] at h; exact hc r Y t Z u ψ (by rw [hk]; exact h)
+    · cases j with
+      | zero =>
+          simp only [List.getElem?_cons_zero, Option.some.injEq] at h
+          exact absurd h (hne Y t ψ)
+      | succ j' => exact hf (j' + 2) Y t ψ h
+  cases F with
+  | s1 δ =>
+      cases δ with
+      | s0 _ => exact hNonQuery (fun _ _ _ _ _ => nofun) (fun _ _ _ => nofun)
+      | bExStr Yf tf φf =>
+          obtain ⟨dφ, kφ, hφ⟩ := multiAC0CompileForm_spec φf
+          refine ⟨d1 + dφ + 2, l1, max 1 l1 * kφ + k1 + 3,
+            fun n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE => ?_⟩
+          obtain ⟨hc, hf⟩ := h1 n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE
+          have hd1le : d1 ≤ d1 + dφ + 2 := by omega
+          have hk1le : k1 ≤ max 1 l1 * kφ + k1 + 3 := by omega
+          refine ⟨fun r Y t Z u ψ h => ?_, fun j Y t ψ h => ?_⟩
+          · dsimp only [SecondOrderKPTProof.kptSlot] at h; split_ifs at h with h0
+            · simp at h
+            · obtain ⟨k, hk⟩ := Nat.exists_eq_succ_of_ne_zero h0
+              rw [hk] at h
+              exact ac0Out_widen hB (le_refl _) hd1le hk1le (hc r Y t Z u ψ (by rw [hk]; exact h))
+          · cases j with
+            | zero =>
+                simp only [List.getElem?_cons_zero, Option.some.injEq, SOKPTForm.s1.injEq,
+                  SigmaB1Form.bExStr.injEq] at h
+                rcases h with ⟨rfl, rfl, rfl⟩
+                obtain ⟨u1, u2, u3, u4⟩ := hf 0 Yf tf φf rfl
+                obtain ⟨v1, v2, v3, v4⟩ := hf 1 Yf tf φf rfl
+                let B' := B ^ max 1 l1
+                have hB' : 2 ≤ B' := le_trans hB (pow_le_pow_max_one hB)
+                have hS' : 1 ≤ B ^ k1 * S := Nat.mul_pos (Nat.pow_pos (by omega)) (by omega)
+                have hEnv' : AC0EnvOk n (D + d1) (B ^ k1 * S)
+                    (updateEnv senv Yf ((compileKPT_AC0 p₁ ρ senv zEnv).finals 0))
+                    (fun x => updateEnv (σFn x) Yf ((kptEval p₁ ρ (σFn x) (zFn x)).finals 0)) :=
+                  ac0EnvOk_update (ac0EnvOk_mono hEnv (Nat.le_add_right _ _)
+                    (Nat.le_mul_of_pos_left S (Nat.pow_pos (by omega)))) _ _ _ u3 u4
+                have hL' := updateEnv_len_le (Z := Yf) (fun U => le_trans (hL U) (pow_le_pow_max_one hB))
+                  (le_trans u2 (pow_le_pow_of_le_exp hB (le_max_right 1 l1)))
+                obtain ⟨c1, c2, c3, c4⟩ := hφ n B' (D + d1) (B ^ k1 * S) hB' hS' ρ _ _
+                  (fun y => le_trans (hρ y) (pow_le_pow_max_one hB)) hL' hEnv'
+                have hc3' : (multiAC0CompileForm ρ
+                    (updateEnv senv Yf ((compileKPT_AC0 p₁ ρ senv zEnv).finals 0)) φf).size ≤
+                    B ^ (max 1 l1 * kφ + k1) * S := by
+                  calc _ ≤ B' ^ kφ * (B ^ k1 * S) := c3
+                    _ = B ^ (max 1 l1 * kφ + k1) * S := by
+                        dsimp only [B']; rw [← Nat.pow_mul, ← Nat.mul_assoc, ← Nat.pow_add]
+                dsimp only [compileKPT_AC0, kptEval]; simp only [↓reduceIte]
+                have hlenEq : ((compileKPT_AC0 p₁ ρ senv zEnv).finals 0).length =
+                    ((compileKPT_AC0 p₁ ρ senv zEnv).finals 1).length := u1.trans v1.symm
+                refine ⟨by rw [list_zipWith_length_eq _ hlenEq]; exact u1,
+                  by rw [list_zipWith_length_eq _ hlenEq]; exact u2,
+                  fun f hf' => ?_, fun x hx => ?_⟩
+                · obtain ⟨a, ha, b, hb, rfl⟩ := list_mem_zipWith hf'
+                  have hmb := ac0_mux_bound (d1 := d1 + dφ) (d2 := d1)
+                    (k1 := max 1 l1 * kφ + k1) (k2 := k1) hB hS
+                    ⟨c1, by omega, hc3'⟩ (u3 a ha) (v3 b hb)
+                  refine ⟨hmb.1, by have := hmb.2.1; omega, ?_⟩
+                  rw [Nat.max_eq_left (Nat.le_add_left _ _)] at hmb; exact hmb.2.2
+                · rw [list_map_zipWith_mux (fun g => g.eval (wordAssignment x)) _
+                    (satSigmaB0 ρ (updateEnv (σFn x) Yf ((kptEval p₁ ρ (σFn x) (zFn x)).finals 0)) φf)
+                    (fun a b => by rw [ac02Mux_eval, c4 x hx]) hlenEq, u4 x hx, v4 x hx]
+            | succ j' =>
+                exact ac0Out_widen hB (le_refl _) hd1le hk1le (hf (j' + 2) Y t ψ h)
+  | bAllStr _ _ _ => exact hNonQuery (fun _ _ _ _ _ => nofun) (fun _ _ _ => nofun)
+  | s2 Yf tf Zf uf φf =>
+      refine ⟨d1, l1, k1, fun n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE => ?_⟩
+      obtain ⟨hc, hf⟩ := h1 n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE
+      refine ⟨fun r Y t Z u ψ h => ?_, fun j Y t ψ h => ?_⟩
+      · dsimp only [SecondOrderKPTProof.kptSlot] at h; split_ifs at h with h0
+        · simp only [List.getElem?_cons_zero, Option.some.injEq, SOKPTForm.s2.injEq] at h
+          rcases h with ⟨rfl, rfl, rfl, rfl, rfl⟩; exact hc r Yf tf Zf uf φf (by rw [h0]; rfl)
+        · obtain ⟨k, hk⟩ := Nat.exists_eq_succ_of_ne_zero h0
+          rw [hk] at h; exact hc r Y t Z u ψ (by rw [hk]; exact h)
+      · cases j with | zero => simp at h | succ j' => exact hf (j' + 2) Y t ψ h
+
+private theorem ac0_cut0 {L Γ Δc} (φ : SigmaB0Form)
+    {p₁ : SecondOrderKPTProof .v0 L Γ (.s1 (.s0 φ) :: Δc)}
+    {p₂ : SecondOrderKPTProof .v0 L (φ :: Γ) Δc}
+    (ih₁ : AC0SpecOK p₁) (ih₂ : AC0SpecOK p₂) : AC0SpecOK (.cutSigmaB0 φ p₁ p₂) := by
+  obtain ⟨d1, l1, k1, h1⟩ := ih₁
+  obtain ⟨d2, l2, k2, h2⟩ := ih₂
+  obtain ⟨dφ, kφ, hφ⟩ := multiAC0CompileForm_spec φ
+  refine ⟨max dφ (max d1 d2) + 2, max l1 l2, max kφ (max k1 k2) + 3,
+    fun n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE => ?_⟩
+  obtain ⟨hc1, hf1⟩ := h1 n B D S hB hS ρ senv σFn
+    (fun r => zEnv ⟨r.val, Nat.lt_of_lt_of_le r.isLt (Nat.le_add_right _ _)⟩) zFn
+    hρ hL (fun r => hzL _) hEnv (fun r => hzB _) (fun x hx r => hzE x hx _)
+  obtain ⟨hc2, hf2⟩ := h2 n B D S hB hS ρ senv σFn
+    (fun r => zEnv ⟨p₁.kptRounds + r.val, Nat.add_lt_add_left r.isLt _⟩)
+    (fun x => (zFn x).drop p₁.kptRounds)
+    hρ hL (fun r => hzL _) hEnv (fun r => hzB _)
+    (zEnv_drop_eval (fun (f : AC02Formula n) x => f.eval (wordAssignment x)) hzE)
+  obtain ⟨c1, c2, c3, c4⟩ := hφ n B D S hB hS ρ senv σFn hρ hL hEnv
+  have hd1 : d1 ≤ max dφ (max d1 d2) + 2 := by omega
+  have hd2 : d2 ≤ max dφ (max d1 d2) + 2 := by omega
+  have hk1 : k1 ≤ max kφ (max k1 k2) + 3 := by omega
+  have hk2 : k2 ≤ max kφ (max k1 k2) + 3 := by omega
+  refine ⟨fun r Y t Z u ψ h => ?_, fun j Y t ψ h => ?_⟩
+  · dsimp only [SecondOrderKPTProof.kptSlot] at h; dsimp only [compileKPT_AC0, kptEval]
+    split_ifs with hlt
+    · simp only [hlt, ↓reduceDIte] at h
+      obtain ⟨k, hk⟩ := kptSlot_succ_of_not_query rfl p₁ ⟨r.val, hlt⟩
+      rw [hk] at h
+      exact ac0Out_widen hB (le_max_left _ _) hd1 hk1 (hc1 ⟨r.val, hlt⟩ Y t Z u ψ (by rw [hk]; exact h))
+    · simp only [hlt, ↓reduceDIte] at h
+      exact ac0Out_widen hB (le_max_right _ _) hd2 hk2 (hc2 _ Y t Z u ψ h)
+  · obtain ⟨u1, u2, u3, u4⟩ := hf2 j Y t ψ h
+    obtain ⟨v1, v2, v3, v4⟩ := hf1 (j + 1) Y t ψ h
+    have hlenEq := u1.trans v1.symm
+    dsimp only [compileKPT_AC0, kptEval]
+    refine ⟨by rw [list_zipWith_length_eq _ hlenEq]; exact u1,
+      by rw [list_zipWith_length_eq _ hlenEq]; exact le_trans u2 (pow_le_pow_of_le_exp hB (le_max_right _ _)),
+      fun f hf' => ?_, fun x hx => ?_⟩
+    · obtain ⟨a, ha, b, hb, rfl⟩ := list_mem_zipWith hf'
+      exact ac0_mux_bound (d1 := dφ) (d2 := max d1 d2) (k1 := kφ) (k2 := max k1 k2) hB hS
+        ⟨c1, c2, c3⟩
+        ⟨(u3 a ha).1, le_trans (u3 a ha).2.1 (Nat.add_le_add_left (le_max_right _ _) D),
+          le_trans (u3 a ha).2.2 (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (le_max_right _ _)))⟩
+        ⟨(v3 b hb).1, le_trans (v3 b hb).2.1 (Nat.add_le_add_left (le_max_left _ _) D),
+          le_trans (v3 b hb).2.2 (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (le_max_left _ _)))⟩
+    · rw [list_map_zipWith_mux (fun g => g.eval (wordAssignment x)) _ (satSigmaB0 ρ (σFn x) φ)
+        (fun a b => by rw [ac02Mux_eval, c4 x hx]) hlenEq, u4 x hx, v4 x hx]
+
+private theorem ac0_cut1 {L Γ Δc} (Yc Zc : Nat) (tc : NumTerm) (φc : SigmaB0Form)
+    {hZ_L hZ_t hZ_Γ} {hZ_Δ : ∀ F ∈ Δc, F.hasStrVar Zc = false} {hZ_φ}
+    {p₁ : SecondOrderKPTProof .v0 L Γ (.s1 (.bExStr Yc tc φc) :: Δc)}
+    {p₂ : SecondOrderKPTProof .v0 ((Zc, tc) :: L) (sigmaB0RenameStr Yc Zc φc :: Γ) Δc}
+    (ih₁ : AC0SpecOK p₁) (ih₂ : AC0SpecOK p₂) :
+    AC0SpecOK (.cutSigmaB1 Yc Zc tc φc hZ_L hZ_t hZ_Γ hZ_Δ hZ_φ p₁ p₂) := by
+  obtain ⟨d1, l1, k1, h1⟩ := ih₁
+  obtain ⟨d2, l2, k2, h2⟩ := ih₂
+  obtain ⟨dφ, kφ, hφ⟩ := multiAC0CompileForm_spec φc
+  refine ⟨d1 + max dφ d2 + 2, max l1 (max 1 l1 * l2), max 1 l1 * max kφ k2 + k1 + 3,
+    fun n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE => ?_⟩
+  obtain ⟨hc1, hf1⟩ := h1 n B D S hB hS ρ senv σFn
+    (fun r => zEnv ⟨r.val, Nat.lt_of_lt_of_le r.isLt (Nat.le_add_right _ _)⟩) zFn
+    hρ hL (fun r => hzL _) hEnv (fun r => hzB _) (fun x hx r => hzE x hx _)
+  obtain ⟨w1, w2, w3, w4⟩ := hf1 0 Yc tc φc rfl
+  let w := (compileKPT_AC0 p₁ ρ senv
+    (fun r => zEnv ⟨r.val, Nat.lt_of_lt_of_le r.isLt (Nat.le_add_right _ _)⟩)).finals 0
+  let B' := B ^ max 1 l1
+  have hBB' : B ≤ B' := pow_le_pow_max_one hB
+  have hB' : 2 ≤ B' := le_trans hB hBB'
+  have hS' : 1 ≤ B ^ k1 * S := Nat.mul_pos (Nat.pow_pos (by omega)) (by omega)
+  have hkS' : S ≤ B ^ k1 * S := Nat.le_mul_of_pos_left S (Nat.pow_pos (by omega))
+  have hEnvY : AC0EnvOk n (D + d1) (B ^ k1 * S) (updateEnv senv Yc w)
+      (fun x => updateEnv (σFn x) Yc ((kptEval p₁ ρ (σFn x) (zFn x)).finals 0)) :=
+    ac0EnvOk_update (ac0EnvOk_mono hEnv (Nat.le_add_right _ _) hkS') _ _ _ w3 w4
+  have hEnvZ : AC0EnvOk n (D + d1) (B ^ k1 * S) (updateEnv senv Zc w)
+      (fun x => updateEnv (σFn x) Zc ((kptEval p₁ ρ (σFn x) (zFn x)).finals 0)) :=
+    ac0EnvOk_update (ac0EnvOk_mono hEnv (Nat.le_add_right _ _) hkS') _ _ _ w3 w4
+  have hwB' : w.length ≤ B' := le_trans w2 (pow_le_pow_of_le_exp hB (le_max_right 1 l1))
+  have hL' : ∀ U, (senv U).length ≤ B' := fun U => le_trans (hL U) hBB'
+  obtain ⟨c1, c2, c3, c4⟩ := hφ n B' (D + d1) (B ^ k1 * S) hB' hS' ρ _ _
+    (fun y => le_trans (hρ y) hBB') (updateEnv_len_le hL' hwB') hEnvY
+  obtain ⟨hc2, hf2⟩ := h2 n B' (D + d1) (B ^ k1 * S) hB' hS' ρ (updateEnv senv Zc w)
+    (fun x => updateEnv (σFn x) Zc ((kptEval p₁ ρ (σFn x) (zFn x)).finals 0))
+    (fun r => zEnv ⟨p₁.kptRounds + r.val, Nat.add_lt_add_left r.isLt _⟩)
+    (fun x => (zFn x).drop p₁.kptRounds)
+    (fun y => le_trans (hρ y) hBB') (updateEnv_len_le hL' hwB')
+    (fun r => le_trans (hzL _) hBB') hEnvZ
+    (fun r f hf' => ⟨(hzB _ f hf').1, le_trans (hzB _ f hf').2.1 (Nat.le_add_right _ _),
+      le_trans (hzB _ f hf').2.2 hkS'⟩)
+    (zEnv_drop_eval (fun (f : AC02Formula n) x => f.eval (wordAssignment x)) hzE)
+  have hB'mul : ∀ e, B' ^ e * (B ^ k1 * S) = B ^ (max 1 l1 * e + k1) * S := fun e => by
+    dsimp only [B']; rw [← Nat.pow_mul, ← Nat.mul_assoc, ← Nat.pow_add]
+  have hd1le : d1 ≤ d1 + max dφ d2 + 2 := by omega
+  have hk1le : k1 ≤ max 1 l1 * max kφ k2 + k1 + 3 := by omega
+  refine ⟨fun r Y t Z u ψ h => ?_, fun j Y t ψ h => ?_⟩
+  · dsimp only [SecondOrderKPTProof.kptSlot] at h; dsimp only [compileKPT_AC0, kptEval]
+    split_ifs with hlt
+    · simp only [hlt, ↓reduceDIte] at h
+      obtain ⟨k, hk⟩ := kptSlot_succ_of_not_query rfl p₁ ⟨r.val, hlt⟩
+      rw [hk] at h
+      exact ac0Out_widen hB (le_max_left _ _) hd1le hk1le
+        (hc1 ⟨r.val, hlt⟩ Y t Z u ψ (by rw [hk]; exact h))
+    · simp only [hlt, ↓reduceDIte] at h
+      have htZ := hasStrVar_s2_t (hZ_Δ _ (List.mem_of_getElem? h))
+      obtain ⟨a1, a2, a3, a4⟩ := hc2 _ Y t Z u ψ h
+      rw [evalLen_updateEnv_unused Zc w ρ senv t htZ] at a1
+      refine ⟨a1, le_trans a2 (by
+          dsimp only [B']; rw [← Nat.pow_mul]; exact pow_le_pow_of_le_exp hB (le_max_right _ _)),
+        fun f hf' => ⟨(a3 f hf').1, by have := (a3 f hf').2.1; omega,
+          le_trans (a3 f hf').2.2 (by
+            rw [hB'mul]; exact Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (by
+              have : max 1 l1 * k2 ≤ max 1 l1 * max kφ k2 := Nat.mul_le_mul_left _ (le_max_right _ _)
+              omega)))⟩, a4⟩
+  · have htZ := hasStrVar_s1_t (hZ_Δ _ (List.mem_of_getElem? h))
+    obtain ⟨u1, u2, u3, u4⟩ := hf2 j Y t ψ h
+    rw [evalLen_updateEnv_unused Zc w ρ senv t htZ] at u1
+    obtain ⟨v1, v2, v3, v4⟩ := hf1 (j + 1) Y t ψ h
+    have hlenEq := u1.trans v1.symm
+    dsimp only [compileKPT_AC0, kptEval]
+    refine ⟨by rw [list_zipWith_length_eq _ hlenEq]; exact u1,
+      by rw [list_zipWith_length_eq _ hlenEq]
+         exact le_trans u2 (by dsimp only [B']; rw [← Nat.pow_mul]; exact pow_le_pow_of_le_exp hB (le_max_right _ _)),
+      fun f hf' => ?_, fun x hx => ?_⟩
+    · obtain ⟨a, ha, b, hb, rfl⟩ := list_mem_zipWith hf'
+      have hmb := ac0_mux_bound (D := D) (S := S) (d1 := d1 + dφ) (d2 := d1 + d2)
+        (k1 := max 1 l1 * kφ + k1) (k2 := max 1 l1 * k2 + k1) hB hS
+        ⟨c1, by have := c2; omega, by rw [← hB'mul]; exact c3⟩
+        ⟨(u3 a ha).1, by have := (u3 a ha).2.1; omega, by rw [← hB'mul]; exact (u3 a ha).2.2⟩
+        ⟨(v3 b hb).1, by have := (v3 b hb).2.1; omega,
+          le_trans (v3 b hb).2.2 (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (Nat.le_add_left _ _)))⟩
+      dsimp only [w] at hmb
+      refine ⟨hmb.1, by have := hmb.2.1; omega, le_trans hmb.2.2 ?_⟩
+      exact Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (by
+        have h1' : max 1 l1 * kφ ≤ max 1 l1 * max kφ k2 := Nat.mul_le_mul_left _ (le_max_left _ _)
+        have h2' : max 1 l1 * k2 ≤ max 1 l1 * max kφ k2 := Nat.mul_le_mul_left _ (le_max_right _ _)
+        omega))
+    · rw [list_map_zipWith_mux (fun g => g.eval (wordAssignment x)) _
+        (satSigmaB0 ρ (updateEnv (σFn x) Yc ((kptEval p₁ ρ (σFn x) (zFn x)).finals 0)) φc)
+        (fun a b => by rw [ac02Mux_eval, c4 x hx]) hlenEq, u4 x hx, v4 x hx]
+
+private theorem ac0_allStrR {L Γ Δc} (Za : Nat) (ua : NumTerm) (φa : SigmaB0Form)
+    {hZ_L hZ_u hZ_Γ} {hZ_Δ : ∀ F ∈ Δc, F.hasStrVar Za = false}
+    {p₁ : SecondOrderKPTProof .v0 ((Za, ua) :: L) Γ (.s1 (.s0 φa) :: Δc)}
+    (ih : AC0SpecOK p₁) : AC0SpecOK (.allStrR Za ua φa hZ_L hZ_u hZ_Γ hZ_Δ p₁) := by
+  obtain ⟨d1, l1, k1, h1⟩ := ih
+  refine ⟨d1, l1, k1, fun n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE => ?_⟩
+  let z0 := zEnv ⟨0, Nat.zero_lt_one.trans_le (Nat.le_add_right 1 _)⟩
+  have hEnv' : AC0EnvOk n D S (updateEnv senv Za z0)
+      (fun x => updateEnv (σFn x) Za ((zFn x).getD 0 [])) :=
+    ac0EnvOk_update hEnv Za z0 (fun x => (zFn x).getD 0 []) (hzB _) (fun x hx => hzE x hx _)
+  obtain ⟨hc1, hf1⟩ := h1 n B D S hB hS ρ (updateEnv senv Za z0)
+    (fun x => updateEnv (σFn x) Za ((zFn x).getD 0 []))
+    (fun r => zEnv ⟨r.val + 1, Nat.lt_of_lt_of_eq (Nat.succ_lt_succ r.isLt) (Nat.add_comm _ 1)⟩)
+    (fun x => (zFn x).drop 1)
+    hρ (updateEnv_len_le hL (hzL _)) (fun r => hzL _) hEnv' (fun r => hzB _)
+    (zEnv_drop1_eval (fun (f : AC02Formula n) x => f.eval (wordAssignment x)) hzE)
+  refine ⟨fun r Y t Z u ψ h => ?_, fun j Y t ψ h => ?_⟩
+  · dsimp only [SecondOrderKPTProof.kptSlot] at h; dsimp only [compileKPT_AC0, kptEval]
+    split_ifs with h0
+    · simp only [h0, ↓reduceDIte] at h; simp at h
+    · simp only [h0, ↓reduceDIte] at h
+      let r₁ : Fin p₁.kptRounds := ⟨r.val - 1,
+        Nat.sub_lt_left_of_lt_add (Nat.succ_le_of_lt (Nat.pos_of_ne_zero h0)) r.isLt⟩
+      obtain ⟨k, hk⟩ := kptSlot_succ_of_not_query rfl p₁ r₁
+      rw [hk] at h
+      have htZ := hasStrVar_s2_t (hZ_Δ _ (List.mem_of_getElem? h))
+      obtain ⟨a1, a2, a3, a4⟩ := hc1 r₁ Y t Z u ψ (by rw [hk]; exact h)
+      rw [evalLen_updateEnv_unused Za z0 ρ senv t htZ] at a1; exact ⟨a1, a2, a3, a4⟩
+  · cases j with
+    | zero => simp at h
+    | succ j' =>
+        dsimp only [compileKPT_AC0, kptEval]
+        simp only [Nat.add_eq_zero_iff, one_ne_zero, and_false, ↓reduceIte]
+        have htZ := hasStrVar_s1_t (hZ_Δ _ (List.mem_of_getElem? h))
+        obtain ⟨a1, a2, a3, a4⟩ := hf1 (j' + 1) Y t ψ h
+        rw [evalLen_updateEnv_unused Za z0 ρ senv t htZ] at a1; exact ⟨a1, a2, a3, a4⟩
+
+private theorem ac0_exAll_aux {L Γ Δc F0} {Ye Ze : Nat} {te ue : NumTerm} {φe : SigmaB0Form}
+    {p₁ : SecondOrderKPTProof .v0 L Γ (F0 :: Δc)} (w : SOWit .v0) (hlen : w.lenTerm = te)
+    (ih : AC0SpecOK p₁) :
+    ∃ (dP lP kP : Nat), ∀ (n B D S : Nat) (_hB : 2 ≤ B) (_hS : 1 ≤ S)
+      (ρ : Nat → Nat) (senv : Nat → List (AC02Formula n)) (σFn : Word → Nat → Word)
+      (zEnv : Fin p₁.kptRounds → List (AC02Formula n)) (zFn : Word → List Word),
+      (∀ y, ρ y ≤ B) → (∀ U, (senv U).length ≤ B) → (∀ r, (zEnv r).length ≤ B) →
+      AC0EnvOk n D S senv σFn →
+      (∀ r, ∀ f ∈ zEnv r, f.hasNoXor = true ∧ f.depth ≤ D ∧ f.size ≤ S) →
+      (∀ x : Word, x.length = n → ∀ r : Fin p₁.kptRounds,
+        (zEnv r).map (·.eval (wordAssignment x)) = (zFn x).getD r.val []) →
+      let res₁ := compileKPT_AC0 p₁ ρ senv zEnv
+      let y0 := multiAC0CompileSOWit ρ senv w
+      let Δ' : List SOKPTForm := .s2 Ye te Ze ue φe :: Δc
+      (∀ r Y t Z u ψ, Δ'[p₁.kptSlot r]? = some (.s2 Y t Z u ψ) →
+        let cs := if p₁.kptSlot r = 0 then y0 else res₁.cands r
+        AC0OutOK n B D S lP dP kP (t.evalLen ρ (fun U => (senv U).length)) cs
+          (fun x => if p₁.kptSlot r = 0 then w.eval ρ (σFn x)
+            else (kptEval p₁ ρ (σFn x) (zFn x)).cands r)) ∧
+      (∀ j Y t ψ, Δ'[j]? = some (.s1 (.bExStr Y t ψ)) →
+        AC0OutOK n B D S lP dP kP (t.evalLen ρ (fun U => (senv U).length)) (res₁.finals j)
+          (fun x => (kptEval p₁ ρ (σFn x) (zFn x)).finals j)) := by
+  obtain ⟨d1, l1, k1, h1⟩ := ih; obtain ⟨dF, lF, kF, hF⟩ := multiAC0CompileSOWit_spec w
+  refine ⟨max d1 dF, max l1 lF, max k1 kF,
+    fun n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE => ?_⟩
+  obtain ⟨hc1, hf1⟩ := h1 n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE
+  obtain ⟨f1, f2, f3, f4⟩ := hF n B D S hB hS ρ senv σFn hρ hL hEnv
+  refine ⟨fun r Y t Z u ψ h => ?_, fun j Y t ψ h => ?_⟩
+  · dsimp only; split_ifs with h0
+    · rw [h0] at h; simp only [List.getElem?_cons_zero, Option.some.injEq, SOKPTForm.s2.injEq] at h
+      rcases h with ⟨rfl, rfl, rfl, rfl, rfl⟩; rw [hlen] at f1
+      exact ac0Out_widen hB (le_max_right _ _) (le_max_right _ _) (le_max_right _ _) ⟨f1, f2, f3, f4⟩
+    · obtain ⟨k, hk⟩ := Nat.exists_eq_succ_of_ne_zero h0
+      rw [hk] at h
+      exact ac0Out_widen hB (le_max_left _ _) (le_max_left _ _) (le_max_left _ _)
+        (hc1 r Y t Z u ψ (by rw [hk]; exact h))
+  · cases j with
+    | zero => simp at h
+    | succ j' =>
+        exact ac0Out_widen hB (le_max_left _ _) (le_max_left _ _) (le_max_left _ _)
+          (hf1 (j' + 1) Y t ψ h)
 
 /-- Exact specification of `compileKPT_AC0`: every `V⁰` KPT proof compiles to constant-depth,
 polynomial-size, XOR-free `AC⁰` round-candidate and fallback circuits matching `kptEval`. -/
@@ -1749,166 +2126,23 @@ theorem compileKPT_AC0_spec {L : List (Nat × NumTerm)} {Γ : List SigmaB0Form} 
         (∀ f ∈ out.finals j, f.hasNoXor = true ∧ f.depth ≤ D + dP ∧ f.size ≤ B ^ kP * S) ∧
         ∀ x, x.length = n →
           (out.finals j).map (·.eval (wordAssignment x)) = (kptEval π ρ (σFn x) (zFn x)).finals j) := by
+  change AC0SpecOK π
   induction π with
   | @ofSO _ _ Δ₀ π₀ =>
       obtain ⟨dW, lW, kW, hW⟩ := multiAC0_soWitListGetSlot_uniform Δ₀ (extractSOWitness π₀).1
-      refine ⟨dW, lW, kW, fun n B D S hB hS ρ senv σFn _ _ hρ hL _ hEnv _ _ => ?_⟩
-      refine ⟨fun r => Fin.elim0 r, fun j Y t φ h => ?_⟩
+      refine ⟨dW, lW, kW, fun n B D S hB hS ρ senv σFn _ _ hρ hL _ hEnv _ _ =>
+        ⟨fun r => Fin.elim0 r, fun j Y t φ h => ?_⟩⟩
       rw [List.getElem?_map] at h
       cases h0 : Δ₀[j]? with
       | none => rw [h0] at h; cases h
-      | some δ =>
-          rw [h0] at h
-          simp only [Option.map_some, Option.some.injEq, SOKPTForm.s1.injEq] at h
-          subst h
-          have hlt := soWitListGetSlot_lenTerm Δ₀ (extractSOWitness π₀).1 j Y t φ h0
+      | some _ =>
+          rw [h0] at h; simp only [Option.map_some, Option.some.injEq, SOKPTForm.s1.injEq] at h
+          subst h; have hlt := soWitListGetSlot_lenTerm Δ₀ (extractSOWitness π₀).1 j Y t φ h0
           obtain ⟨a1, a2, a3, a4⟩ := hW j n B D S hB hS ρ senv σFn hρ hL hEnv
-          rw [hlt] at a1
-          exact ⟨a1, a2, a3, a4⟩
-  | weakLen _ _ ih => exact ih
-  | weakL _ _ ih => exact ih
-  | contrL _ _ ih => exact ih
-  | exchL _ _ _ ih => exact ih
-  | weakR F p ih =>
-      obtain ⟨d1, l1, k1, h1⟩ := ih
-      let lF := match F with | .s1 (.bExStr _ t _) => t.polyExp | _ => 0
-      refine ⟨d1, max l1 lF, k1, fun n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE => ?_⟩
-      obtain ⟨hc, hf⟩ := h1 n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE
-      refine ⟨fun r Y t Z u φ h => ?_, fun j Y t φ h => ?_⟩
-      · obtain ⟨a1, a2, a3, a4⟩ := hc r Y t Z u φ h
-        exact ⟨a1, le_trans a2 (pow_le_pow_of_le_exp hB (le_max_left _ _)), a3, a4⟩
-      · cases j with
-        | zero =>
-            simp only [List.getElem?_cons_zero, Option.some.injEq] at h
-            subst h
-            dsimp only [compileKPT_AC0, kptEval]
-            simp only [↓reduceIte]
-            refine ⟨List.length_replicate,
-              by rw [List.length_replicate]
-                 exact le_trans (numTerm_evalLen_le_pow_kpt t B hB ρ _ hρ hL)
-                   (pow_le_pow_of_le_exp hB (le_max_right _ _)),
-              fun f hf' => by
-                obtain ⟨_, rfl⟩ := List.mem_replicate.mp hf'
-                exact ⟨rfl, Nat.zero_le _, by
-                  simp [AC02Formula.size]; exact Nat.mul_pos (Nat.pow_pos (by omega)) (by omega)⟩,
-              fun x hx => by
-                rw [List.map_replicate]
-                have hlen_eq : (fun U => (senv U).length) = (fun U => (σFn x U).length) := by
-                  funext U; rw [← hEnv.2 x hx U, List.length_map]
-                dsimp only [NumTerm.eval]; rw [← hlen_eq]; rfl⟩
-        | succ j' =>
-            obtain ⟨a1, a2, a3, a4⟩ := hf j' Y t φ h
-            exact ⟨a1, le_trans a2 (pow_le_pow_of_le_exp hB (le_max_left _ _)), a3, a4⟩
-  | contrR F p₁ ih =>
-      obtain ⟨d1, l1, k1, h1⟩ := ih
-      cases F with
-      | s1 δ =>
-          cases δ with
-          | s0 φ =>
-              refine ⟨d1, l1, k1, fun n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE => ?_⟩
-              obtain ⟨hc, hf⟩ := h1 n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE
-              refine ⟨fun r Y t Z u ψ h => ?_, fun j Y t ψ h => ?_⟩
-              · dsimp only [SecondOrderKPTProof.kptSlot] at h
-                split_ifs at h with h0
-                · simp at h
-                · obtain ⟨k, hk⟩ : ∃ k, p₁.kptSlot r = k + 1 := ⟨p₁.kptSlot r - 1, by omega⟩
-                  rw [hk] at h; exact hc r Y t Z u ψ (by rw [hk]; exact h)
-              · cases j with
-                | zero => simp at h
-                | succ j' => exact hf (j' + 2) Y t ψ h
-          | bExStr Yf tf φf =>
-              obtain ⟨dφ, kφ, hφ⟩ := multiAC0CompileForm_spec φf
-              refine ⟨d1 + dφ + 2, l1, max 1 l1 * kφ + k1 + 3,
-                fun n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE => ?_⟩
-              obtain ⟨hc, hf⟩ := h1 n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE
-              have hk1le : k1 ≤ max 1 l1 * kφ + k1 + 3 := by omega
-              refine ⟨fun r Y t Z u ψ h => ?_, fun j Y t ψ h => ?_⟩
-              · dsimp only [SecondOrderKPTProof.kptSlot] at h
-                split_ifs at h with h0
-                · simp at h
-                · obtain ⟨k, hk⟩ : ∃ k, p₁.kptSlot r = k + 1 := ⟨p₁.kptSlot r - 1, by omega⟩
-                  rw [hk] at h
-                  obtain ⟨a1, a2, a3, a4⟩ := hc r Y t Z u ψ (by rw [hk]; exact h)
-                  exact ⟨a1, a2, fun f hf' => ⟨(a3 f hf').1, by have := (a3 f hf').2.1; omega,
-                    le_trans (a3 f hf').2.2 (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB hk1le))⟩, a4⟩
-              · cases j with
-                | zero =>
-                    simp only [List.getElem?_cons_zero, Option.some.injEq, SOKPTForm.s1.injEq,
-                      SigmaB1Form.bExStr.injEq] at h
-                    rcases h with ⟨rfl, rfl, rfl⟩
-                    obtain ⟨u1, u2, u3, u4⟩ := hf 0 Yf tf φf rfl
-                    obtain ⟨v1, v2, v3, v4⟩ := hf 1 Yf tf φf rfl
-                    let B' := B ^ max 1 l1
-                    have hB' : 2 ≤ B' := le_trans hB (pow_le_pow_max_one hB)
-                    have hS' : 1 ≤ B ^ k1 * S := Nat.mul_pos (Nat.pow_pos (by omega)) (by omega)
-                    have hEnv' : AC0EnvOk n (D + d1) (B ^ k1 * S)
-                        (updateEnv senv Yf ((compileKPT_AC0 p₁ ρ senv zEnv).finals 0))
-                        (fun x => updateEnv (σFn x) Yf ((kptEval p₁ ρ (σFn x) (zFn x)).finals 0)) :=
-                      ac0EnvOk_update (ac0EnvOk_mono hEnv (Nat.le_add_right _ _)
-                        (Nat.le_mul_of_pos_left S (Nat.pow_pos (by omega)))) _ _ _ u3 u4
-                    have hL' : ∀ U, (updateEnv senv Yf ((compileKPT_AC0 p₁ ρ senv zEnv).finals 0) U).length ≤ B' := by
-                      intro U; by_cases hU : U = Yf
-                      · subst hU; rw [updateEnv_same]
-                        exact le_trans u2 (pow_le_pow_of_le_exp hB (le_max_right 1 l1))
-                      · rw [updateEnv_ne _ _ hU]; exact le_trans (hL U) (pow_le_pow_max_one hB)
-                    obtain ⟨c1, c2, c3, c4⟩ := hφ n B' (D + d1) (B ^ k1 * S) hB' hS' ρ _ _
-                      (fun y => le_trans (hρ y) (pow_le_pow_max_one hB)) hL' hEnv'
-                    have hc3' : (multiAC0CompileForm ρ
-                        (updateEnv senv Yf ((compileKPT_AC0 p₁ ρ senv zEnv).finals 0)) φf).size ≤
-                        B ^ (max 1 l1 * kφ + k1) * S := by
-                      calc (multiAC0CompileForm ρ
-                            (updateEnv senv Yf ((compileKPT_AC0 p₁ ρ senv zEnv).finals 0)) φf).size
-                          ≤ B' ^ kφ * (B ^ k1 * S) := c3
-                        _ = B ^ (max 1 l1 * kφ + k1) * S := by
-                            dsimp only [B']; rw [← Nat.pow_mul, ← Nat.mul_assoc, ← Nat.pow_add]
-                    dsimp only [compileKPT_AC0, kptEval]
-                    simp only [↓reduceIte]
-                    have hlenEq : ((compileKPT_AC0 p₁ ρ senv zEnv).finals 0).length =
-                        ((compileKPT_AC0 p₁ ρ senv zEnv).finals 1).length := u1.trans v1.symm
-                    refine ⟨by rw [list_zipWith_length_eq _ hlenEq]; exact u1,
-                      by rw [list_zipWith_length_eq _ hlenEq]; exact u2,
-                      fun f hf' => ?_, fun x hx => ?_⟩
-                    · obtain ⟨a, ha, b, hb, rfl⟩ := list_mem_zipWith hf'
-                      have hmb := ac0_mux_bound (d1 := d1 + dφ) (d2 := d1)
-                        (k1 := max 1 l1 * kφ + k1) (k2 := k1) hB hS
-                        ⟨c1, by omega, hc3'⟩ (u3 a ha) (v3 b hb)
-                      refine ⟨hmb.1, by have := hmb.2.1; omega, ?_⟩
-                      have hmx : max (max 1 l1 * kφ + k1) k1 = max 1 l1 * kφ + k1 :=
-                        Nat.max_eq_left (Nat.le_add_left _ _)
-                      rw [hmx] at hmb; exact hmb.2.2
-                    · rw [list_map_zipWith_mux (fun g => g.eval (wordAssignment x)) _
-                        (satSigmaB0 ρ (updateEnv (σFn x) Yf ((kptEval p₁ ρ (σFn x) (zFn x)).finals 0)) φf)
-                        (fun a b => by rw [ac02Mux_eval, c4 x hx]) hlenEq, u4 x hx, v4 x hx]
-                | succ j' =>
-                    obtain ⟨a1, a2, a3, a4⟩ := hf (j' + 2) Y t ψ h
-                    exact ⟨a1, a2, fun f hf' => ⟨(a3 f hf').1, by have := (a3 f hf').2.1; omega,
-                      le_trans (a3 f hf').2.2 (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB hk1le))⟩, a4⟩
-      | bAllStr _ _ _ =>
-          refine ⟨d1, l1, k1, fun n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE => ?_⟩
-          obtain ⟨hc, hf⟩ := h1 n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE
-          refine ⟨fun r Y t Z u ψ h => ?_, fun j Y t ψ h => ?_⟩
-          · dsimp only [SecondOrderKPTProof.kptSlot] at h
-            split_ifs at h with h0
-            · simp at h
-            · obtain ⟨k, hk⟩ : ∃ k, p₁.kptSlot r = k + 1 := ⟨p₁.kptSlot r - 1, by omega⟩
-              rw [hk] at h; exact hc r Y t Z u ψ (by rw [hk]; exact h)
-          · cases j with
-            | zero => simp at h
-            | succ j' => exact hf (j' + 2) Y t ψ h
-      | s2 Yf tf Zf uf φf =>
-          refine ⟨d1, l1, k1, fun n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE => ?_⟩
-          obtain ⟨hc, hf⟩ := h1 n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE
-          refine ⟨fun r Y t Z u ψ h => ?_, fun j Y t ψ h => ?_⟩
-          · dsimp only [SecondOrderKPTProof.kptSlot] at h
-            split_ifs at h with h0
-            · simp only [List.getElem?_cons_zero, Option.some.injEq, SOKPTForm.s2.injEq] at h
-              rcases h with ⟨rfl, rfl, rfl, rfl, rfl⟩
-              exact hc r Yf tf Zf uf φf (by rw [h0]; rfl)
-            · obtain ⟨k, hk⟩ : ∃ k, p₁.kptSlot r = k + 1 := ⟨p₁.kptSlot r - 1, by omega⟩
-              rw [hk] at h; exact hc r Y t Z u ψ (by rw [hk]; exact h)
-          · cases j with
-            | zero => simp at h
-            | succ j' => exact hf (j' + 2) Y t ψ h
+          rw [hlt] at a1; exact ⟨a1, a2, a3, a4⟩
+  | weakLen _ _ ih | weakL _ _ ih | contrL _ _ ih | exchL _ _ _ ih => exact ih
+  | weakR F _ ih => exact ac0_weakR F ih
+  | contrR F _ ih => exact ac0_contrR F ih
   | @exchR _ _ Δ₁ Δ₂ F₁ F₂ p₁ ih =>
       obtain ⟨d1, l1, k1, h1⟩ := ih
       refine ⟨d1, l1, k1, fun n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE => ?_⟩
@@ -1918,370 +2152,95 @@ theorem compileKPT_AC0_spec {L : List (Nat × NumTerm)} {Γ : List SigmaB0Form} 
         rw [← getElem?_exch Δ₁ Δ₂ F₁ F₂ (kptSwapSlot Δ₁.length (p₁.kptSlot r)),
           kptSwapSlot_involutive] at h
         exact hc r Y t Z u ψ h
-      · rw [← getElem?_exch Δ₁ Δ₂ F₁ F₂ j] at h
-        exact hf (kptSwapSlot Δ₁.length j) Y t ψ h
-  | cutSigmaB0 φ p₁ p₂ ih₁ ih₂ =>
-      obtain ⟨d1, l1, k1, h1⟩ := ih₁
-      obtain ⟨d2, l2, k2, h2⟩ := ih₂
-      obtain ⟨dφ, kφ, hφ⟩ := multiAC0CompileForm_spec φ
-      refine ⟨max dφ (max d1 d2) + 2, max l1 l2, max kφ (max k1 k2) + 3,
-        fun n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE => ?_⟩
-      obtain ⟨hc1, hf1⟩ := h1 n B D S hB hS ρ senv σFn
-        (fun r => zEnv ⟨r.val, Nat.lt_of_lt_of_le r.isLt (Nat.le_add_right _ _)⟩) zFn
-        hρ hL (fun r => hzL _) hEnv (fun r => hzB _) (fun x hx r => hzE x hx _)
-      obtain ⟨hc2, hf2⟩ := h2 n B D S hB hS ρ senv σFn
-        (fun r => zEnv ⟨p₁.kptRounds + r.val, Nat.add_lt_add_left r.isLt _⟩)
-        (fun x => (zFn x).drop p₁.kptRounds)
-        hρ hL (fun r => hzL _) hEnv (fun r => hzB _)
-        (fun x hx r => by
-          simpa [List.getD_eq_getElem?_getD, List.getElem?_drop] using
-            hzE x hx ⟨p₁.kptRounds + r.val, Nat.add_lt_add_left r.isLt _⟩)
-      obtain ⟨c1, c2, c3, c4⟩ := hφ n B D S hB hS ρ senv σFn hρ hL hEnv
-      refine ⟨fun r Y t Z u ψ h => ?_, fun j Y t ψ h => ?_⟩
-      · dsimp only [SecondOrderKPTProof.kptSlot] at h
-        dsimp only [compileKPT_AC0, kptEval]
-        split_ifs with hlt
-        · simp only [hlt, ↓reduceDIte] at h
-          obtain ⟨G, hG, hq⟩ := p₁.kptSlot_isQuery ⟨r.val, hlt⟩
-          have hne : p₁.kptSlot ⟨r.val, hlt⟩ ≠ 0 := by
-            intro h0; rw [h0] at hG; simp at hG; subst hG; cases hq
-          obtain ⟨k, hk⟩ : ∃ k, p₁.kptSlot ⟨r.val, hlt⟩ = k + 1 :=
-            ⟨p₁.kptSlot ⟨r.val, hlt⟩ - 1, by omega⟩
-          rw [hk] at h
-          obtain ⟨a1, a2, a3, a4⟩ := hc1 ⟨r.val, hlt⟩ Y t Z u ψ (by rw [hk]; exact h)
-          exact ⟨a1, le_trans a2 (pow_le_pow_of_le_exp hB (le_max_left _ _)),
-            fun f hf' => ⟨(a3 f hf').1, by have := (a3 f hf').2.1; omega,
-              le_trans (a3 f hf').2.2 (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (by omega)))⟩, a4⟩
-        · simp only [hlt, ↓reduceDIte] at h
-          obtain ⟨a1, a2, a3, a4⟩ := hc2 _ Y t Z u ψ h
-          exact ⟨a1, le_trans a2 (pow_le_pow_of_le_exp hB (le_max_right _ _)),
-            fun f hf' => ⟨(a3 f hf').1, by have := (a3 f hf').2.1; omega,
-              le_trans (a3 f hf').2.2 (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (by omega)))⟩, a4⟩
-      · obtain ⟨u1, u2, u3, u4⟩ := hf2 j Y t ψ h
-        obtain ⟨v1, v2, v3, v4⟩ := hf1 (j + 1) Y t ψ h
-        have hlenEq := u1.trans v1.symm
-        dsimp only [compileKPT_AC0, kptEval]
-        refine ⟨by rw [list_zipWith_length_eq _ hlenEq]; exact u1,
-          by rw [list_zipWith_length_eq _ hlenEq]; exact le_trans u2 (pow_le_pow_of_le_exp hB (le_max_right _ _)),
-          fun f hf' => ?_, fun x hx => ?_⟩
-        · obtain ⟨a, ha, b, hb, rfl⟩ := list_mem_zipWith hf'
-          have hmb := ac0_mux_bound (d1 := dφ) (d2 := max d1 d2) (k1 := kφ) (k2 := max k1 k2) hB hS
-            ⟨c1, c2, c3⟩
-            ⟨(u3 a ha).1, by have := (u3 a ha).2.1; omega,
-              le_trans (u3 a ha).2.2 (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (le_max_right _ _)))⟩
-            ⟨(v3 b hb).1, by have := (v3 b hb).2.1; omega,
-              le_trans (v3 b hb).2.2 (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (le_max_left _ _)))⟩
-          exact hmb
-        · rw [list_map_zipWith_mux (fun g => g.eval (wordAssignment x)) _ (satSigmaB0 ρ (σFn x) φ)
-            (fun a b => by rw [ac02Mux_eval, c4 x hx]) hlenEq, u4 x hx, v4 x hx]
-  | @cutSigmaB1 _ _ Δc Yc Zc tc φc _ _ _ hZ_Δ _ p₁ p₂ ih₁ ih₂ =>
-      obtain ⟨d1, l1, k1, h1⟩ := ih₁
-      obtain ⟨d2, l2, k2, h2⟩ := ih₂
-      obtain ⟨dφ, kφ, hφ⟩ := multiAC0CompileForm_spec φc
-      refine ⟨d1 + max dφ d2 + 2, max l1 (max 1 l1 * l2), max 1 l1 * max kφ k2 + k1 + 3,
-        fun n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE => ?_⟩
-      obtain ⟨hc1, hf1⟩ := h1 n B D S hB hS ρ senv σFn
-        (fun r => zEnv ⟨r.val, Nat.lt_of_lt_of_le r.isLt (Nat.le_add_right _ _)⟩) zFn
-        hρ hL (fun r => hzL _) hEnv (fun r => hzB _) (fun x hx r => hzE x hx _)
-      obtain ⟨w1, w2, w3, w4⟩ := hf1 0 Yc tc φc rfl
-      let w := (compileKPT_AC0 p₁ ρ senv
-        (fun r => zEnv ⟨r.val, Nat.lt_of_lt_of_le r.isLt (Nat.le_add_right _ _)⟩)).finals 0
-      let B' := B ^ max 1 l1
-      have hB' : 2 ≤ B' := le_trans hB (pow_le_pow_max_one hB)
-      have hS' : 1 ≤ B ^ k1 * S := Nat.mul_pos (Nat.pow_pos (by omega)) (by omega)
-      have hEnvY : AC0EnvOk n (D + d1) (B ^ k1 * S) (updateEnv senv Yc w)
-          (fun x => updateEnv (σFn x) Yc ((kptEval p₁ ρ (σFn x) (zFn x)).finals 0)) :=
-        ac0EnvOk_update (ac0EnvOk_mono hEnv (Nat.le_add_right _ _)
-          (Nat.le_mul_of_pos_left S (Nat.pow_pos (by omega)))) _ _ _ w3 w4
-      have hEnvZ : AC0EnvOk n (D + d1) (B ^ k1 * S) (updateEnv senv Zc w)
-          (fun x => updateEnv (σFn x) Zc ((kptEval p₁ ρ (σFn x) (zFn x)).finals 0)) :=
-        ac0EnvOk_update (ac0EnvOk_mono hEnv (Nat.le_add_right _ _)
-          (Nat.le_mul_of_pos_left S (Nat.pow_pos (by omega)))) _ _ _ w3 w4
-      have hLY : ∀ U, (updateEnv senv Yc w U).length ≤ B' := fun U => by
-        by_cases hU : U = Yc
-        · subst hU; rw [updateEnv_same]; exact le_trans w2 (pow_le_pow_of_le_exp hB (le_max_right 1 l1))
-        · rw [updateEnv_ne _ _ hU]; exact le_trans (hL U) (pow_le_pow_max_one hB)
-      have hLZ : ∀ U, (updateEnv senv Zc w U).length ≤ B' := fun U => by
-        by_cases hU : U = Zc
-        · subst hU; rw [updateEnv_same]; exact le_trans w2 (pow_le_pow_of_le_exp hB (le_max_right 1 l1))
-        · rw [updateEnv_ne _ _ hU]; exact le_trans (hL U) (pow_le_pow_max_one hB)
-      obtain ⟨c1, c2, c3, c4⟩ := hφ n B' (D + d1) (B ^ k1 * S) hB' hS' ρ _ _
-        (fun y => le_trans (hρ y) (pow_le_pow_max_one hB)) hLY hEnvY
-      obtain ⟨hc2, hf2⟩ := h2 n B' (D + d1) (B ^ k1 * S) hB' hS' ρ (updateEnv senv Zc w)
-        (fun x => updateEnv (σFn x) Zc ((kptEval p₁ ρ (σFn x) (zFn x)).finals 0))
-        (fun r => zEnv ⟨p₁.kptRounds + r.val, Nat.add_lt_add_left r.isLt _⟩)
-        (fun x => (zFn x).drop p₁.kptRounds)
-        (fun y => le_trans (hρ y) (pow_le_pow_max_one hB)) hLZ
-        (fun r => le_trans (hzL _) (pow_le_pow_max_one hB)) hEnvZ
-        (fun r f hf' => ⟨(hzB _ f hf').1, le_trans (hzB _ f hf').2.1 (Nat.le_add_right _ _),
-          le_trans (hzB _ f hf').2.2 (Nat.le_mul_of_pos_left S (Nat.pow_pos (by omega)))⟩)
-        (fun x hx r => by
-          simpa [List.getD_eq_getElem?_getD, List.getElem?_drop] using
-            hzE x hx ⟨p₁.kptRounds + r.val, Nat.add_lt_add_left r.isLt _⟩)
-      have hB'mul : ∀ e, B' ^ e * (B ^ k1 * S) = B ^ (max 1 l1 * e + k1) * S := fun e => by
-        dsimp only [B']; rw [← Nat.pow_mul, ← Nat.mul_assoc, ← Nat.pow_add]
-      refine ⟨fun r Y t Z u ψ h => ?_, fun j Y t ψ h => ?_⟩
-      · dsimp only [SecondOrderKPTProof.kptSlot] at h
-        dsimp only [compileKPT_AC0, kptEval]
-        split_ifs with hlt
-        · simp only [hlt, ↓reduceDIte] at h
-          obtain ⟨G, hG, hq⟩ := p₁.kptSlot_isQuery ⟨r.val, hlt⟩
-          have hne : p₁.kptSlot ⟨r.val, hlt⟩ ≠ 0 := by
-            intro h0; rw [h0] at hG; simp at hG; subst hG; cases hq
-          obtain ⟨k, hk⟩ : ∃ k, p₁.kptSlot ⟨r.val, hlt⟩ = k + 1 :=
-            ⟨p₁.kptSlot ⟨r.val, hlt⟩ - 1, by omega⟩
-          rw [hk] at h
-          obtain ⟨a1, a2, a3, a4⟩ := hc1 ⟨r.val, hlt⟩ Y t Z u ψ (by rw [hk]; exact h)
-          exact ⟨a1, le_trans a2 (pow_le_pow_of_le_exp hB (le_max_left _ _)),
-            fun f hf' => ⟨(a3 f hf').1, by have := (a3 f hf').2.1; omega,
-              le_trans (a3 f hf').2.2 (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (by omega)))⟩, a4⟩
-        · simp only [hlt, ↓reduceDIte] at h
-          have hmem : SOKPTForm.s2 Y t Z u ψ ∈ Δc := List.mem_of_getElem? h
-          have htZ : t.hasStrVar Zc = false := by
-            have hz := hZ_Δ _ hmem
-            simp only [SOKPTForm.hasStrVar, Bool.or_eq_false_iff] at hz; exact hz.1.1.1.2
-          obtain ⟨a1, a2, a3, a4⟩ := hc2 _ Y t Z u ψ h
-          have hfun : (fun U => (updateEnv senv Zc w U).length) =
-              updateEnv (fun U => (senv U).length) Zc w.length := by
-            funext U; by_cases hU : U = Zc <;> simp [updateEnv, hU]
-          rw [hfun, evalLen_updateStr_unused Zc w.length ρ _ t htZ] at a1
-          refine ⟨a1, le_trans a2 (by
-              dsimp only [B']; rw [← Nat.pow_mul]; exact pow_le_pow_of_le_exp hB (le_max_right _ _)),
-            fun f hf' => ⟨(a3 f hf').1, by have := (a3 f hf').2.1; omega,
-              le_trans (a3 f hf').2.2 (by rw [hB'mul]; exact Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (by
-                have : max 1 l1 * k2 ≤ max 1 l1 * max kφ k2 := Nat.mul_le_mul_left _ (le_max_right _ _)
-                omega)))⟩, a4⟩
-      · have hmem : SOKPTForm.s1 (.bExStr Y t ψ) ∈ Δc := List.mem_of_getElem? h
-        have htZ : t.hasStrVar Zc = false := by
-          have hz := hZ_Δ _ hmem
-          simp only [SOKPTForm.hasStrVar, SigmaB1Form.hasStrVar, Bool.or_eq_false_iff] at hz; exact hz.1.2
-        obtain ⟨u1, u2, u3, u4⟩ := hf2 j Y t ψ h
-        have hfun : (fun U => (updateEnv senv Zc w U).length) =
-            updateEnv (fun U => (senv U).length) Zc w.length := by
-          funext U; by_cases hU : U = Zc <;> simp [updateEnv, hU]
-        rw [hfun, evalLen_updateStr_unused Zc w.length ρ _ t htZ] at u1
-        obtain ⟨v1, v2, v3, v4⟩ := hf1 (j + 1) Y t ψ h
-        have hlenEq := u1.trans v1.symm
-        dsimp only [compileKPT_AC0, kptEval]
-        refine ⟨by rw [list_zipWith_length_eq _ hlenEq]; exact u1,
-          by rw [list_zipWith_length_eq _ hlenEq]
-             exact le_trans u2 (by
-               dsimp only [B']; rw [← Nat.pow_mul]; exact pow_le_pow_of_le_exp hB (le_max_right _ _)),
-          fun f hf' => ?_, fun x hx => ?_⟩
-        · obtain ⟨a, ha, b, hb, rfl⟩ := list_mem_zipWith hf'
-          have hmb := ac0_mux_bound (D := D) (S := S) (d1 := d1 + dφ) (d2 := d1 + d2)
-            (k1 := max 1 l1 * kφ + k1) (k2 := max 1 l1 * k2 + k1) hB hS
-            ⟨c1, by have := c2; omega, by rw [← hB'mul]; exact c3⟩
-            ⟨(u3 a ha).1, by have := (u3 a ha).2.1; omega, by rw [← hB'mul]; exact (u3 a ha).2.2⟩
-            ⟨(v3 b hb).1, by have := (v3 b hb).2.1; omega,
-              le_trans (v3 b hb).2.2 (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (Nat.le_add_left _ _)))⟩
-          dsimp only [w] at hmb
-          refine ⟨hmb.1, by have := hmb.2.1; omega, le_trans hmb.2.2 ?_⟩
-          exact Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (by
-            have hmk : max (max 1 l1 * kφ + k1) (max 1 l1 * k2 + k1) ≤ max 1 l1 * max kφ k2 + k1 := by
-              have h1' : max 1 l1 * kφ ≤ max 1 l1 * max kφ k2 := Nat.mul_le_mul_left _ (le_max_left _ _)
-              have h2' : max 1 l1 * k2 ≤ max 1 l1 * max kφ k2 := Nat.mul_le_mul_left _ (le_max_right _ _)
-              omega
-            omega))
-        · rw [list_map_zipWith_mux (fun g => g.eval (wordAssignment x)) _
-            (satSigmaB0 ρ (updateEnv (σFn x) Yc ((kptEval p₁ ρ (σFn x) (zFn x)).finals 0)) φc)
-            (fun a b => by rw [ac02Mux_eval, c4 x hx]) hlenEq, u4 x hx, v4 x hx]
-  | @allStrR _ _ Δc Za ua φa _ _ _ hZ_Δ p₁ ih =>
-      obtain ⟨d1, l1, k1, h1⟩ := ih
-      refine ⟨d1, l1, k1, fun n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE => ?_⟩
-      let z0 := zEnv ⟨0, by simp [SecondOrderKPTProof.kptRounds]⟩
-      have hEnv' : AC0EnvOk n D S (updateEnv senv Za z0)
-          (fun x => updateEnv (σFn x) Za ((zFn x).getD 0 [])) :=
-        ac0EnvOk_update hEnv Za z0 (fun x => (zFn x).getD 0 []) (hzB _) (fun x hx => hzE x hx _)
-      have hL' : ∀ U, (updateEnv senv Za z0 U).length ≤ B := fun U => by
-        by_cases hU : U = Za
-        · subst hU; rw [updateEnv_same]; exact hzL _
-        · rw [updateEnv_ne _ _ hU]; exact hL U
-      obtain ⟨hc1, hf1⟩ := h1 n B D S hB hS ρ (updateEnv senv Za z0)
-        (fun x => updateEnv (σFn x) Za ((zFn x).getD 0 []))
-        (fun r => zEnv ⟨r.val + 1, by simp [SecondOrderKPTProof.kptRounds]; omega⟩)
-        (fun x => (zFn x).drop 1)
-        hρ hL' (fun r => hzL _) hEnv' (fun r => hzB _)
-        (fun x hx r => by
-          have h := hzE x hx ⟨r.val + 1, by simp [SecondOrderKPTProof.kptRounds]; omega⟩
-          simpa [List.getD_eq_getElem?_getD, List.getElem?_drop, Nat.add_comm] using h)
-      have hfun : (fun U => (updateEnv senv Za z0 U).length) =
-          updateEnv (fun U => (senv U).length) Za z0.length := by
-        funext U; by_cases hU : U = Za <;> simp [updateEnv, hU]
-      refine ⟨fun r Y t Z u ψ h => ?_, fun j Y t ψ h => ?_⟩
-      · dsimp only [SecondOrderKPTProof.kptSlot] at h
-        dsimp only [compileKPT_AC0, kptEval]
-        split_ifs with h0
-        · simp only [h0, ↓reduceDIte] at h; simp at h
-        · simp only [h0, ↓reduceDIte] at h
-          let r₁ : Fin p₁.kptRounds :=
-            ⟨r.val - 1, by have := r.isLt; simp [SecondOrderKPTProof.kptRounds] at this; omega⟩
-          obtain ⟨G, hG, hq⟩ := p₁.kptSlot_isQuery r₁
-          have hne : p₁.kptSlot r₁ ≠ 0 := by
-            intro hz; rw [hz] at hG; simp at hG; subst hG; cases hq
-          obtain ⟨k, hk⟩ : ∃ k, p₁.kptSlot r₁ = k + 1 := ⟨p₁.kptSlot r₁ - 1, by omega⟩
-          have h' : GetElem?.getElem? (.bAllStr Za ua φa :: Δc) (p₁.kptSlot r₁) =
-              some (.s2 Y t Z u ψ) := h
-          rw [hk] at h'
-          have hmem : SOKPTForm.s2 Y t Z u ψ ∈ Δc := List.mem_of_getElem? h'
-          have htZ : t.hasStrVar Za = false := by
-            have hz := hZ_Δ _ hmem
-            simp only [SOKPTForm.hasStrVar, Bool.or_eq_false_iff] at hz; exact hz.1.1.1.2
-          obtain ⟨a1, a2, a3, a4⟩ := hc1 r₁ Y t Z u ψ (by rw [hk]; exact h')
-          rw [hfun, evalLen_updateStr_unused Za z0.length ρ _ t htZ] at a1
-          exact ⟨a1, a2, a3, a4⟩
-      · cases j with
-        | zero => simp at h
-        | succ j' =>
-            dsimp only [compileKPT_AC0, kptEval]
-            simp only [Nat.add_eq_zero_iff, one_ne_zero, and_false, ↓reduceIte]
-            have hmem : SOKPTForm.s1 (.bExStr Y t ψ) ∈ Δc := List.mem_of_getElem? h
-            have htZ : t.hasStrVar Za = false := by
-              have hz := hZ_Δ _ hmem
-              simp only [SOKPTForm.hasStrVar, SigmaB1Form.hasStrVar, Bool.or_eq_false_iff] at hz; exact hz.1.2
-            obtain ⟨a1, a2, a3, a4⟩ := hf1 (j' + 1) Y t ψ h
-            rw [hfun, evalLen_updateStr_unused Za z0.length ρ _ t htZ] at a1
-            exact ⟨a1, a2, a3, a4⟩
-  | exAllStrR Ye Ze te ue φe F hlen _ _ _ p₁ ih =>
-      obtain ⟨d1, l1, k1, h1⟩ := ih
-      obtain ⟨dF, lF, kF, hF⟩ := multiAC0CompileSOWit_spec (.strDef F)
-      refine ⟨max d1 dF, max l1 lF, max k1 kF,
-        fun n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE => ?_⟩
-      obtain ⟨hc1, hf1⟩ := h1 n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE
-      obtain ⟨f1, f2, f3, f4⟩ := hF n B D S hB hS ρ senv σFn hρ hL hEnv
-      refine ⟨fun r Y t Z u ψ h => ?_, fun j Y t ψ h => ?_⟩
-      · dsimp only [compileKPT_AC0, kptEval]
-        split_ifs with h0
-        · dsimp only [SecondOrderKPTProof.kptSlot] at h
-          rw [h0] at h
-          simp only [List.getElem?_cons_zero, Option.some.injEq, SOKPTForm.s2.injEq] at h
-          rcases h with ⟨rfl, rfl, rfl, rfl, rfl⟩
-          dsimp only [SOWit.lenTerm] at f1; rw [hlen] at f1
-          exact ⟨f1, le_trans f2 (pow_le_pow_of_le_exp hB (le_max_right _ _)),
-            fun g hg => ⟨(f3 g hg).1, by have := (f3 g hg).2.1; omega,
-              le_trans (f3 g hg).2.2 (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (le_max_right _ _)))⟩, f4⟩
-        · dsimp only [SecondOrderKPTProof.kptSlot] at h
-          obtain ⟨k, hk⟩ : ∃ k, p₁.kptSlot r = k + 1 := ⟨p₁.kptSlot r - 1, by omega⟩
-          rw [hk] at h
-          obtain ⟨a1, a2, a3, a4⟩ := hc1 r Y t Z u ψ (by rw [hk]; exact h)
-          exact ⟨a1, le_trans a2 (pow_le_pow_of_le_exp hB (le_max_left _ _)),
-            fun g hg => ⟨(a3 g hg).1, by have := (a3 g hg).2.1; omega,
-              le_trans (a3 g hg).2.2 (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (le_max_left _ _)))⟩, a4⟩
-      · cases j with
-        | zero => simp at h
-        | succ j' =>
-            obtain ⟨a1, a2, a3, a4⟩ := hf1 (j' + 1) Y t ψ h
-            exact ⟨a1, le_trans a2 (pow_le_pow_of_le_exp hB (le_max_left _ _)),
-              fun g hg => ⟨(a3 g hg).1, by have := (a3 g hg).2.1; omega,
-                le_trans (a3 g hg).2.2 (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (le_max_left _ _)))⟩, a4⟩
-  | exAllStrRename Ye We Ze te ue φe _ _ _ _ p₁ ih =>
-      obtain ⟨d1, l1, k1, h1⟩ := ih
-      obtain ⟨dF, lF, kF, hF⟩ := multiAC0CompileSOWit_spec (.strVarClamp We te)
-      refine ⟨max d1 dF, max l1 lF, max k1 kF,
-        fun n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE => ?_⟩
-      obtain ⟨hc1, hf1⟩ := h1 n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE
-      obtain ⟨f1, f2, f3, f4⟩ := hF n B D S hB hS ρ senv σFn hρ hL hEnv
-      refine ⟨fun r Y t Z u ψ h => ?_, fun j Y t ψ h => ?_⟩
-      · dsimp only [compileKPT_AC0, kptEval]
-        split_ifs with h0
-        · dsimp only [SecondOrderKPTProof.kptSlot] at h
-          rw [h0] at h
-          simp only [List.getElem?_cons_zero, Option.some.injEq, SOKPTForm.s2.injEq] at h
-          rcases h with ⟨rfl, rfl, rfl, rfl, rfl⟩
-          exact ⟨f1, le_trans f2 (pow_le_pow_of_le_exp hB (le_max_right _ _)),
-            fun g hg => ⟨(f3 g hg).1, by have := (f3 g hg).2.1; omega,
-              le_trans (f3 g hg).2.2 (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (le_max_right _ _)))⟩, f4⟩
-        · dsimp only [SecondOrderKPTProof.kptSlot] at h
-          obtain ⟨k, hk⟩ : ∃ k, p₁.kptSlot r = k + 1 := ⟨p₁.kptSlot r - 1, by omega⟩
-          rw [hk] at h
-          obtain ⟨a1, a2, a3, a4⟩ := hc1 r Y t Z u ψ (by rw [hk]; exact h)
-          exact ⟨a1, le_trans a2 (pow_le_pow_of_le_exp hB (le_max_left _ _)),
-            fun g hg => ⟨(a3 g hg).1, by have := (a3 g hg).2.1; omega,
-              le_trans (a3 g hg).2.2 (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (le_max_left _ _)))⟩, a4⟩
-      · cases j with
-        | zero => simp at h
-        | succ j' =>
-            obtain ⟨a1, a2, a3, a4⟩ := hf1 (j' + 1) Y t ψ h
-            exact ⟨a1, le_trans a2 (pow_le_pow_of_le_exp hB (le_max_left _ _)),
-              fun g hg => ⟨(a3 g hg).1, by have := (a3 g hg).2.1; omega,
-                le_trans (a3 g hg).2.2 (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (le_max_left _ _)))⟩, a4⟩
+      · rw [← getElem?_exch Δ₁ Δ₂ F₁ F₂ j] at h; exact hf (kptSwapSlot Δ₁.length j) Y t ψ h
+  | cutSigmaB0 φ _ _ ih₁ ih₂ => exact ac0_cut0 φ ih₁ ih₂
+  | cutSigmaB1 Yc Zc tc φc _ _ _ _ _ _ _ ih₁ ih₂ => exact ac0_cut1 Yc Zc tc φc ih₁ ih₂
+  | allStrR Za ua φa _ _ _ _ _ ih => exact ac0_allStrR Za ua φa ih
+  | exAllStrR Ye Ze te ue φe F hlen _ _ _ _ ih =>
+      exact ac0_exAll_aux (Ye := Ye) (Ze := Ze) (te := te) (ue := ue) (φe := φe) (.strDef F) hlen ih
+  | exAllStrRename Ye We Ze te ue φe _ _ _ _ _ ih =>
+      exact ac0_exAll_aux (Ye := Ye) (Ze := Ze) (te := te) (ue := ue) (φe := φe)
+        (.strVarClamp We te) rfl ih
+
+private abbrev tc0WeakR (n K : Nat) (F : SOKPTForm) (ρ : Nat → Nat) (senv : Nat → List TC0Circuit)
+    (res : KPTCircuitOut TC0Circuit K) : KPTCircuitOut TC0Circuit K :=
+  { cands := res.cands
+    finals := fun j =>
+      if j = 0 then
+        match F with
+        | .s1 (.bExStr _ t _) =>
+            List.replicate (t.evalLen ρ fun U => (senv U).length) (tc0ConstCircuit n false)
+        | _ => []
+      else res.finals (j - 1) }
+
+private abbrev tc0ContrR (n K : Nat) (F : SOKPTForm) (ρ : Nat → Nat) (senv : Nat → List TC0Circuit)
+    (res : KPTCircuitOut TC0Circuit K) : KPTCircuitOut TC0Circuit K :=
+  { cands := res.cands
+    finals := fun j =>
+      if j = 0 then
+        match F with
+        | .s1 (.bExStr Y _ φ) =>
+            let cond := multiTC0CompileForm n ρ (updateEnv senv Y (res.finals 0)) φ
+            List.zipWith (tc0Mux n cond) (res.finals 0) (res.finals 1)
+        | _ => []
+      else res.finals (j + 1) }
+
+private abbrev tc0Cut (n K₁ K₂ : Nat) (cond : TC0Circuit)
+    (res₁ : KPTCircuitOut TC0Circuit K₁) (res₂ : KPTCircuitOut TC0Circuit K₂) :
+    KPTCircuitOut TC0Circuit (K₁ + K₂) :=
+  { cands := fun r =>
+      if h : r.val < K₁ then res₁.cands ⟨r.val, h⟩
+      else res₂.cands ⟨r.val - K₁, Nat.sub_lt_left_of_lt_add (Nat.not_lt.mp h) r.isLt⟩
+    finals := fun j => List.zipWith (tc0Mux n cond) (res₂.finals j) (res₁.finals (j + 1)) }
 
 /-- Compiles a `VTC⁰` KPT proof `π : SecondOrderKPTProof .vtc0 L Γ Δ` into constant-depth,
 polynomial-size, unit-weight `TC⁰` round-candidate and final-witness circuits. -/
 def compileKPT_TC0 (n : Nat) {L : List (Nat × NumTerm)} {Γ : List SigmaB0Form} {Δ : List SOKPTForm} :
     (π : SecondOrderKPTProof .vtc0 L Γ Δ) → (Nat → Nat) → (Nat → List TC0Circuit) →
     (Fin π.kptRounds → List TC0Circuit) → KPTCircuitOut TC0Circuit π.kptRounds
-  | .ofSO (Δ := Δ₀) π₀, ρ, senv, _ =>
+  | .ofSO (Δ := Δ₀) π₀ => fun ρ senv _ =>
       let W := (extractSOWitness π₀).1
       { cands := Fin.elim0
         finals := fun j => multiTC0CompileSOWit n ρ senv (soWitListGetSlot Δ₀ W j) }
-  | .weakLen _ p, ρ, senv, zEnv => compileKPT_TC0 n p ρ senv zEnv
-  | .weakL _ p, ρ, senv, zEnv => compileKPT_TC0 n p ρ senv zEnv
-  | .weakR F p, ρ, senv, zEnv =>
+  | .weakLen _ p => compileKPT_TC0 n p
+  | .weakL _ p => compileKPT_TC0 n p
+  | .weakR F p => fun ρ senv zEnv => tc0WeakR n _ F ρ senv (compileKPT_TC0 n p ρ senv zEnv)
+  | .contrL _ p => compileKPT_TC0 n p
+  | .contrR F p => fun ρ senv zEnv => tc0ContrR n _ F ρ senv (compileKPT_TC0 n p ρ senv zEnv)
+  | .exchL _ _ p => compileKPT_TC0 n p
+  | .exchR (Δ₁ := Δ₁) _ _ p => fun ρ senv zEnv =>
       let res := compileKPT_TC0 n p ρ senv zEnv
-      { cands := res.cands
-        finals := fun j =>
-          if j = 0 then
-            match F with
-            | .s1 (.bExStr _ t _) =>
-                List.replicate (t.evalLen ρ fun U => (senv U).length) (tc0ConstCircuit n false)
-            | _ => []
-          else res.finals (j - 1) }
-  | .contrL _ p, ρ, senv, zEnv => compileKPT_TC0 n p ρ senv zEnv
-  | .contrR F p, ρ, senv, zEnv =>
-      let res := compileKPT_TC0 n p ρ senv zEnv
-      { cands := res.cands
-        finals := fun j =>
-          if j = 0 then
-            match F with
-            | .s1 (.bExStr Y _ φ) =>
-                let cond := multiTC0CompileForm n ρ (updateEnv senv Y (res.finals 0)) φ
-                List.zipWith (tc0Mux n cond) (res.finals 0) (res.finals 1)
-            | _ => []
-          else res.finals (j + 1) }
-  | .exchL _ _ p, ρ, senv, zEnv => compileKPT_TC0 n p ρ senv zEnv
-  | .exchR (Δ₁ := Δ₁) _ _ p, ρ, senv, zEnv =>
-      let res := compileKPT_TC0 n p ρ senv zEnv
-      { cands := res.cands
-        finals := fun j => res.finals (kptSwapSlot Δ₁.length j) }
-  | .cutSigmaB0 φ p₁ p₂, ρ, senv, zEnv =>
+      { cands := res.cands, finals := fun j => res.finals (kptSwapSlot Δ₁.length j) }
+  | .cutSigmaB0 φ p₁ p₂ => fun ρ senv zEnv =>
       let cond := multiTC0CompileForm n ρ senv φ
       let res₁ := compileKPT_TC0 n p₁ ρ senv
         (fun r => zEnv ⟨r.val, Nat.lt_of_lt_of_le r.isLt (Nat.le_add_right _ _)⟩)
       let res₂ := compileKPT_TC0 n p₂ ρ senv
         (fun r => zEnv ⟨p₁.kptRounds + r.val, Nat.add_lt_add_left r.isLt _⟩)
-      { cands := fun r =>
-          if h : r.val < p₁.kptRounds then res₁.cands ⟨r.val, h⟩
-          else res₂.cands ⟨r.val - p₁.kptRounds,
-            by have := r.isLt; simp [SecondOrderKPTProof.kptRounds] at this; omega⟩
-        finals := fun j => List.zipWith (tc0Mux n cond) (res₂.finals j) (res₁.finals (j + 1)) }
-  | .cutSigmaB1 Y Z _ φ _ _ _ _ _ p₁ p₂, ρ, senv, zEnv =>
+      tc0Cut n _ _ cond res₁ res₂
+  | .cutSigmaB1 Y Z _ φ _ _ _ _ _ p₁ p₂ => fun ρ senv zEnv =>
       let res₁ := compileKPT_TC0 n p₁ ρ senv
         (fun r => zEnv ⟨r.val, Nat.lt_of_lt_of_le r.isLt (Nat.le_add_right _ _)⟩)
       let w := res₁.finals 0
       let cond := multiTC0CompileForm n ρ (updateEnv senv Y w) φ
       let res₂ := compileKPT_TC0 n p₂ ρ (updateEnv senv Z w)
         (fun r => zEnv ⟨p₁.kptRounds + r.val, Nat.add_lt_add_left r.isLt _⟩)
-      { cands := fun r =>
-          if h : r.val < p₁.kptRounds then res₁.cands ⟨r.val, h⟩
-          else res₂.cands ⟨r.val - p₁.kptRounds,
-            by have := r.isLt; simp [SecondOrderKPTProof.kptRounds] at this; omega⟩
-        finals := fun j => List.zipWith (tc0Mux n cond) (res₂.finals j) (res₁.finals (j + 1)) }
-  | .allStrR Z _ _ _ _ _ _ p₁, ρ, senv, zEnv =>
-      let z0 := zEnv ⟨0, by simp [SecondOrderKPTProof.kptRounds]⟩
+      tc0Cut n _ _ cond res₁ res₂
+  | .allStrR Z _ _ _ _ _ _ p₁ => fun ρ senv zEnv =>
+      let z0 := zEnv ⟨0, Nat.zero_lt_one.trans_le (Nat.le_add_right 1 _)⟩
       let res₁ := compileKPT_TC0 n p₁ ρ (updateEnv senv Z z0)
-        (fun r => zEnv ⟨r.val + 1, by simp [SecondOrderKPTProof.kptRounds]; omega⟩)
+        (fun r => zEnv ⟨r.val + 1, Nat.lt_of_lt_of_eq (Nat.succ_lt_succ r.isLt) (Nat.add_comm _ 1)⟩)
       { cands := fun r =>
           if h : r.val = 0 then []
           else res₁.cands ⟨r.val - 1,
-            by have := r.isLt; simp [SecondOrderKPTProof.kptRounds] at this; omega⟩
+            Nat.sub_lt_left_of_lt_add (Nat.succ_le_of_lt (Nat.pos_of_ne_zero h)) r.isLt⟩
         finals := fun j => if j = 0 then [] else res₁.finals j }
-  | .exAllStrR _ _ _ _ _ F _ _ _ _ p₁, ρ, senv, zEnv =>
+  | .exAllStrR _ _ _ _ _ F _ _ _ _ p₁ => fun ρ senv zEnv =>
       let res₁ := compileKPT_TC0 n p₁ ρ senv zEnv
       let y0 := multiTC0CompileSOWit n ρ senv (.strDef F)
       { cands := fun r => if p₁.kptSlot r = 0 then y0 else res₁.cands r
         finals := res₁.finals }
-  | .exAllStrRename _ W _ t _ _ _ _ _ _ p₁, ρ, senv, zEnv =>
+  | .exAllStrRename _ W _ t _ _ _ _ _ _ p₁ => fun ρ senv zEnv =>
       let res₁ := compileKPT_TC0 n p₁ ρ senv zEnv
       let y0 := multiTC0CompileSOWit n ρ senv (.strVarClamp W t)
       { cands := fun r => if p₁.kptSlot r = 0 then y0 else res₁.cands r
@@ -2304,53 +2263,39 @@ private theorem multiTC0_soWitListGetSlot_uniform :
         (ρ : Nat → Nat) (senv : Nat → List TC0Circuit) (σFn : Word → Nat → Word),
         (∀ y, ρ y ≤ B) → (∀ U, (senv U).length ≤ B) → TC0MultiEnvOk n D S senv σFn →
         let w := soWitListGetSlot Δ₀ W j
-        let outs := multiTC0CompileSOWit n ρ senv w
-        outs.length = w.lenTerm.evalLen ρ (fun U => (senv U).length) ∧
-        outs.length ≤ B ^ lW ∧
-        (∀ C ∈ outs, C.WellFormed ∧ C.varCount = n ∧ C.depth ≤ D + dW ∧
-          C.gates.length ≤ B ^ kW * S ∧ C.maxAbsWeight ≤ 1) ∧
-        ∀ x : Word, x.length = n → outs.map (·.eval x) = w.eval ρ (σFn x)
-  | [], _ => by
+        TC0OutOK n B D S lW dW kW (w.lenTerm.evalLen ρ (fun U => (senv U).length))
+          (multiTC0CompileSOWit n ρ senv w) (fun x => w.eval ρ (σFn x)) := by
+  intro Δ₀
+  induction Δ₀ with
+  | nil =>
+      intro _
       obtain ⟨d0, l0, k0, h0⟩ := multiTC0CompileSOWit_spec (.constFalse .zero)
       exact ⟨d0, l0, k0, fun _ => h0⟩
-  | .s0 _ :: Δ₀, W => by
-      obtain ⟨d0, l0, k0, h0⟩ := multiTC0CompileSOWit_spec (.constFalse .zero)
-      obtain ⟨dr, lr, kr, hr⟩ := multiTC0_soWitListGetSlot_uniform Δ₀ W
-      refine ⟨max d0 dr, max l0 lr, max k0 kr, fun j n B D S hB hS ρ senv σFn hρ hL hEnv => ?_⟩
-      cases j with
-      | zero =>
-          obtain ⟨a1, a2, a3, a4⟩ := h0 n B D S hB hS ρ senv σFn hρ hL hEnv
-          exact ⟨a1, le_trans a2 (pow_le_pow_of_le_exp hB (le_max_left _ _)),
-            fun C hC => ⟨(a3 C hC).1, (a3 C hC).2.1, le_trans (a3 C hC).2.2.1 (by omega),
-              le_trans (a3 C hC).2.2.2.1
-                (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (le_max_left _ _))),
-              (a3 C hC).2.2.2.2⟩, a4⟩
-      | succ j' =>
-          obtain ⟨a1, a2, a3, a4⟩ := hr j' n B D S hB hS ρ senv σFn hρ hL hEnv
-          exact ⟨a1, le_trans a2 (pow_le_pow_of_le_exp hB (le_max_right _ _)),
-            fun C hC => ⟨(a3 C hC).1, (a3 C hC).2.1, le_trans (a3 C hC).2.2.1 (by omega),
-              le_trans (a3 C hC).2.2.2.1
-                (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (le_max_right _ _))),
-              (a3 C hC).2.2.2.2⟩, a4⟩
-  | .bExStr _ _ _ :: Δ₀, (w, W) => by
-      obtain ⟨d0, l0, k0, h0⟩ := multiTC0CompileSOWit_spec w.1
-      obtain ⟨dr, lr, kr, hr⟩ := multiTC0_soWitListGetSlot_uniform Δ₀ W
-      refine ⟨max d0 dr, max l0 lr, max k0 kr, fun j n B D S hB hS ρ senv σFn hρ hL hEnv => ?_⟩
-      cases j with
-      | zero =>
-          obtain ⟨a1, a2, a3, a4⟩ := h0 n B D S hB hS ρ senv σFn hρ hL hEnv
-          exact ⟨a1, le_trans a2 (pow_le_pow_of_le_exp hB (le_max_left _ _)),
-            fun C hC => ⟨(a3 C hC).1, (a3 C hC).2.1, le_trans (a3 C hC).2.2.1 (by omega),
-              le_trans (a3 C hC).2.2.2.1
-                (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (le_max_left _ _))),
-              (a3 C hC).2.2.2.2⟩, a4⟩
-      | succ j' =>
-          obtain ⟨a1, a2, a3, a4⟩ := hr j' n B D S hB hS ρ senv σFn hρ hL hEnv
-          exact ⟨a1, le_trans a2 (pow_le_pow_of_le_exp hB (le_max_right _ _)),
-            fun C hC => ⟨(a3 C hC).1, (a3 C hC).2.1, le_trans (a3 C hC).2.2.1 (by omega),
-              le_trans (a3 C hC).2.2.2.1
-                (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (le_max_right _ _))),
-              (a3 C hC).2.2.2.2⟩, a4⟩
+  | cons δ Δ₀ ih =>
+      intro W
+      cases δ with
+      | s0 _ =>
+          obtain ⟨d0, l0, k0, h0⟩ := multiTC0CompileSOWit_spec (.constFalse .zero)
+          obtain ⟨dr, lr, kr, hr⟩ := ih W
+          refine ⟨max d0 dr, max l0 lr, max k0 kr, fun j n B D S hB hS ρ senv σFn hρ hL hEnv => ?_⟩
+          cases j with
+          | zero =>
+              exact tc0Out_widen hB (le_max_left _ _) (le_max_left _ _) (le_max_left _ _)
+                (h0 n B D S hB hS ρ senv σFn hρ hL hEnv)
+          | succ j' =>
+              exact tc0Out_widen hB (le_max_right _ _) (le_max_right _ _) (le_max_right _ _)
+                (hr j' n B D S hB hS ρ senv σFn hρ hL hEnv)
+      | bExStr _ _ _ =>
+          obtain ⟨d0, l0, k0, h0⟩ := multiTC0CompileSOWit_spec W.1.1
+          obtain ⟨dr, lr, kr, hr⟩ := ih W.2
+          refine ⟨max d0 dr, max l0 lr, max k0 kr, fun j n B D S hB hS ρ senv σFn hρ hL hEnv => ?_⟩
+          cases j with
+          | zero =>
+              exact tc0Out_widen hB (le_max_left _ _) (le_max_left _ _) (le_max_left _ _)
+                (h0 n B D S hB hS ρ senv σFn hρ hL hEnv)
+          | succ j' =>
+              exact tc0Out_widen hB (le_max_right _ _) (le_max_right _ _) (le_max_right _ _)
+                (hr j' n B D S hB hS ρ senv σFn hρ hL hEnv)
 
 private theorem tc0MultiEnvOk_update {n D S : Nat} {senv : Nat → List TC0Circuit}
     {σFn : Word → Nat → Word} (hEnv : TC0MultiEnvOk n D S senv σFn)
@@ -2372,6 +2317,402 @@ private theorem tc0MultiEnvOk_mono {n D D' S S' : Nat} {senv : Nat → List TC0C
     (hD : D ≤ D') (hS : S ≤ S') : TC0MultiEnvOk n D' S' senv σFn :=
   ⟨fun U C hC => ⟨(hEnv.1 U C hC).1, (hEnv.1 U C hC).2.1, le_trans (hEnv.1 U C hC).2.2.1 hD,
     le_trans (hEnv.1 U C hC).2.2.2.1 hS, (hEnv.1 U C hC).2.2.2.2⟩, hEnv.2⟩
+
+private def TC0SpecOK {L : List (Nat × NumTerm)} {Γ : List SigmaB0Form} {Δ : List SOKPTForm}
+    (π : SecondOrderKPTProof .vtc0 L Γ Δ) : Prop :=
+  ∃ (dP lP kP : Nat), ∀ (n B D S : Nat) (_hB : 2 ≤ B) (_hS : 1 ≤ S)
+    (ρ : Nat → Nat) (senv : Nat → List TC0Circuit) (σFn : Word → Nat → Word)
+    (zEnv : Fin π.kptRounds → List TC0Circuit) (zFn : Word → List Word),
+    (∀ y, ρ y ≤ B) → (∀ U, (senv U).length ≤ B) → (∀ r, (zEnv r).length ≤ B) →
+    TC0MultiEnvOk n D S senv σFn →
+    (∀ r, ∀ C ∈ zEnv r, C.WellFormed ∧ C.varCount = n ∧ C.depth ≤ D ∧ C.gates.length ≤ S ∧
+      C.maxAbsWeight ≤ 1) →
+    (∀ x : Word, x.length = n → ∀ r : Fin π.kptRounds,
+      (zEnv r).map (·.eval x) = (zFn x).getD r.val []) →
+    let out := compileKPT_TC0 n π ρ senv zEnv
+    (∀ r Y t Z u φ, Δ[π.kptSlot r]? = some (.s2 Y t Z u φ) →
+      TC0OutOK n B D S lP dP kP (t.evalLen ρ (fun U => (senv U).length)) (out.cands r)
+        (fun x => (kptEval π ρ (σFn x) (zFn x)).cands r)) ∧
+    (∀ j Y t φ, Δ[j]? = some (.s1 (.bExStr Y t φ)) →
+      TC0OutOK n B D S lP dP kP (t.evalLen ρ (fun U => (senv U).length)) (out.finals j)
+        (fun x => (kptEval π ρ (σFn x) (zFn x)).finals j))
+
+private theorem tc0_weakR {L Γ Δ} (F : SOKPTForm) {p : SecondOrderKPTProof .vtc0 L Γ Δ}
+    (ih : TC0SpecOK p) : TC0SpecOK (.weakR F p) := by
+  obtain ⟨d1, l1, k1, h1⟩ := ih
+  let lF := match F with | .s1 (.bExStr _ t _) => t.polyExp | _ => 0
+  refine ⟨d1, max l1 lF, k1, fun n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE => ?_⟩
+  obtain ⟨hc, hf⟩ := h1 n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE
+  refine ⟨fun r Y t Z u φ h => tc0Out_widen hB (le_max_left _ _) (le_refl _) (le_refl _)
+    (hc r Y t Z u φ h), fun j Y t φ h => ?_⟩
+  cases j with
+  | zero =>
+      simp only [List.getElem?_cons_zero, Option.some.injEq] at h; subst h
+      obtain ⟨c1, c2, c3, c4, c5, c6⟩ := tc0ConstCircuit_spec_kpt n false
+      dsimp only [compileKPT_TC0, kptEval]; simp only [↓reduceIte]
+      refine ⟨List.length_replicate,
+        by rw [List.length_replicate]
+           exact le_trans (numTerm_evalLen_le_pow_kpt t B hB ρ _ hρ hL)
+             (pow_le_pow_of_le_exp hB (le_max_right _ _)),
+        fun C hC => by
+          obtain ⟨_, rfl⟩ := List.mem_replicate.mp hC
+          exact ⟨c1, c2, by omega,
+            le_trans c4 (Nat.mul_pos (Nat.pow_pos (by omega)) (by omega)), c5⟩,
+        fun x hx => by
+          rw [List.map_replicate, c6 x]
+          have hlen_eq : (fun U => (senv U).length) = (fun U => (σFn x U).length) := by
+            funext U; rw [← hEnv.2 x hx U, List.length_map]
+          dsimp only [NumTerm.eval]; rw [← hlen_eq]⟩
+  | succ j' =>
+      dsimp only [compileKPT_TC0, kptEval]
+      exact tc0Out_widen hB (le_max_left _ _) (le_refl _) (le_refl _) (hf j' Y t φ h)
+
+private theorem tc0_contrR {L Γ Δ} (F : SOKPTForm) {p₁ : SecondOrderKPTProof .vtc0 L Γ (F :: F :: Δ)}
+    (ih : TC0SpecOK p₁) : TC0SpecOK (.contrR F p₁) := by
+  obtain ⟨d1, l1, k1, h1⟩ := ih
+  have hNonQuery (hns : ∀ Y t Z u ψ, F ≠ .s2 Y t Z u ψ)
+      (hne : ∀ Y t ψ, F ≠ .s1 (.bExStr Y t ψ)) : TC0SpecOK (.contrR F p₁) := by
+    refine ⟨d1, l1, k1, fun n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE => ?_⟩
+    obtain ⟨hc, hf⟩ := h1 n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE
+    refine ⟨fun r Y t Z u ψ h => ?_, fun j Y t ψ h => ?_⟩
+    · dsimp only [SecondOrderKPTProof.kptSlot] at h; split_ifs at h with h0
+      · simp only [List.getElem?_cons_zero, Option.some.injEq] at h
+        exact absurd h (hns Y t Z u ψ)
+      · obtain ⟨k, hk⟩ := Nat.exists_eq_succ_of_ne_zero h0
+        rw [hk] at h; exact hc r Y t Z u ψ (by rw [hk]; exact h)
+    · cases j with
+      | zero =>
+          simp only [List.getElem?_cons_zero, Option.some.injEq] at h
+          exact absurd h (hne Y t ψ)
+      | succ j' => exact hf (j' + 2) Y t ψ h
+  cases F with
+  | s1 δ =>
+      cases δ with
+      | s0 _ => exact hNonQuery (fun _ _ _ _ _ => nofun) (fun _ _ _ => nofun)
+      | bExStr Yf tf φf =>
+          obtain ⟨dφ, kφ, hφ⟩ := multiTC0CompileForm_spec φf
+          refine ⟨d1 + dφ + 2, l1, max 1 l1 * kφ + k1 + 3,
+            fun n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE => ?_⟩
+          obtain ⟨hc, hf⟩ := h1 n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE
+          have hd1le : d1 ≤ d1 + dφ + 2 := by omega
+          have hk1le : k1 ≤ max 1 l1 * kφ + k1 + 3 := by omega
+          refine ⟨fun r Y t Z u ψ h => ?_, fun j Y t ψ h => ?_⟩
+          · dsimp only [SecondOrderKPTProof.kptSlot] at h; split_ifs at h with h0
+            · simp at h
+            · obtain ⟨k, hk⟩ := Nat.exists_eq_succ_of_ne_zero h0
+              rw [hk] at h
+              exact tc0Out_widen hB (le_refl _) hd1le hk1le (hc r Y t Z u ψ (by rw [hk]; exact h))
+          · cases j with
+            | zero =>
+                simp only [List.getElem?_cons_zero, Option.some.injEq, SOKPTForm.s1.injEq,
+                  SigmaB1Form.bExStr.injEq] at h
+                rcases h with ⟨rfl, rfl, rfl⟩
+                obtain ⟨u1, u2, u3, u4⟩ := hf 0 Yf tf φf rfl
+                obtain ⟨v1, v2, v3, v4⟩ := hf 1 Yf tf φf rfl
+                let B' := B ^ max 1 l1
+                have hB' : 2 ≤ B' := le_trans hB (pow_le_pow_max_one hB)
+                have hS' : 1 ≤ B ^ k1 * S := Nat.mul_pos (Nat.pow_pos (by omega)) (by omega)
+                let senv' := updateEnv senv Yf ((compileKPT_TC0 n p₁ ρ senv zEnv).finals 0)
+                have hEnv' : TC0MultiEnvOk n (D + d1) (B ^ k1 * S) senv'
+                    (fun x => updateEnv (σFn x) Yf ((kptEval p₁ ρ (σFn x) (zFn x)).finals 0)) :=
+                  tc0MultiEnvOk_update (tc0MultiEnvOk_mono hEnv (Nat.le_add_right _ _)
+                    (Nat.le_mul_of_pos_left S (Nat.pow_pos (by omega)))) _ _ _ u3 u4
+                have hL' := updateEnv_len_le (Z := Yf)
+                  (fun U => le_trans (hL U) (pow_le_pow_max_one hB))
+                  (le_trans u2 (pow_le_pow_of_le_exp hB (le_max_right 1 l1)))
+                obtain ⟨c1, c2, c3, c4, c5, c6⟩ := hφ n B' (D + d1) (B ^ k1 * S) hB' hS' ρ senv' _
+                  (fun y => le_trans (hρ y) (pow_le_pow_max_one hB)) hL' hEnv'
+                have hc4' : (multiTC0CompileForm n ρ senv' φf).gates.length ≤
+                    B ^ (max 1 l1 * kφ + k1) * S := by
+                  calc _ ≤ B' ^ kφ * (B ^ k1 * S) := c4
+                    _ = B ^ (max 1 l1 * kφ + k1) * S := by
+                        dsimp only [B']; rw [← Nat.pow_mul, ← Nat.mul_assoc, ← Nat.pow_add]
+                dsimp only [compileKPT_TC0, kptEval]; simp only [↓reduceIte]
+                have hlenEq : ((compileKPT_TC0 n p₁ ρ senv zEnv).finals 0).length =
+                    ((compileKPT_TC0 n p₁ ρ senv zEnv).finals 1).length := u1.trans v1.symm
+                refine ⟨by rw [list_zipWith_length_eq _ hlenEq]; exact u1,
+                  by rw [list_zipWith_length_eq _ hlenEq]; exact u2,
+                  fun C hC => ?_, fun x hx => ?_⟩
+                · obtain ⟨a, ha, b, hb, rfl⟩ := list_mem_zipWith hC
+                  have hmb := tc0_mux_bound (D := D) (S := S) (d1 := d1 + dφ) (d2 := d1)
+                    (k1 := max 1 l1 * kφ + k1) (k2 := k1) hB hS
+                    ⟨c1, c2, by have := c3; omega, hc4', c5⟩ (u3 a ha) (v3 b hb)
+                  dsimp only [senv'] at hmb
+                  refine ⟨hmb.1, hmb.2.1, by have := hmb.2.2.1; omega, ?_, hmb.2.2.2.2⟩
+                  rw [Nat.max_eq_left (Nat.le_add_left _ _)] at hmb; exact hmb.2.2.2.1
+                · have hkS : B ^ k1 * S ≤ B ^ (max 1 l1 * kφ + k1) * S :=
+                    Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (Nat.le_add_left _ _))
+                  have hzip := tc0Mux_zipWith_eval (multiTC0CompileForm n ρ senv' φf)
+                    ((compileKPT_TC0 n p₁ ρ senv zEnv).finals 0)
+                    ((compileKPT_TC0 n p₁ ρ senv zEnv).finals 1)
+                    (satSigmaB0 ρ (updateEnv (σFn x) Yf ((kptEval p₁ ρ (σFn x) (zFn x)).finals 0)) φf) x
+                    ⟨c1, c2, by omega, hc4', c5, c6 x hx⟩
+                    (fun C hC => ⟨(u3 C hC).1, (u3 C hC).2.1, by have := (u3 C hC).2.2.1; omega,
+                      le_trans (u3 C hC).2.2.2.1 hkS, (u3 C hC).2.2.2.2⟩)
+                    (fun C hC => ⟨(v3 C hC).1, (v3 C hC).2.1, by have := (v3 C hC).2.2.1; omega,
+                      le_trans (v3 C hC).2.2.2.1 hkS, (v3 C hC).2.2.2.2⟩)
+                    hlenEq
+                  rw [hzip, u4 x hx, v4 x hx]
+            | succ j' =>
+                exact tc0Out_widen hB (le_refl _) hd1le hk1le (hf (j' + 2) Y t ψ h)
+  | bAllStr _ _ _ => exact hNonQuery (fun _ _ _ _ _ => nofun) (fun _ _ _ => nofun)
+  | s2 Yf tf Zf uf φf =>
+      refine ⟨d1, l1, k1, fun n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE => ?_⟩
+      obtain ⟨hc, hf⟩ := h1 n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE
+      refine ⟨fun r Y t Z u ψ h => ?_, fun j Y t ψ h => ?_⟩
+      · dsimp only [SecondOrderKPTProof.kptSlot] at h; split_ifs at h with h0
+        · simp only [List.getElem?_cons_zero, Option.some.injEq, SOKPTForm.s2.injEq] at h
+          rcases h with ⟨rfl, rfl, rfl, rfl, rfl⟩; exact hc r Yf tf Zf uf φf (by rw [h0]; rfl)
+        · obtain ⟨k, hk⟩ := Nat.exists_eq_succ_of_ne_zero h0
+          rw [hk] at h; exact hc r Y t Z u ψ (by rw [hk]; exact h)
+      · cases j with | zero => simp at h | succ j' => exact hf (j' + 2) Y t ψ h
+
+private theorem tc0_cut0 {L Γ Δc} (φ : SigmaB0Form)
+    {p₁ : SecondOrderKPTProof .vtc0 L Γ (.s1 (.s0 φ) :: Δc)}
+    {p₂ : SecondOrderKPTProof .vtc0 L (φ :: Γ) Δc}
+    (ih₁ : TC0SpecOK p₁) (ih₂ : TC0SpecOK p₂) : TC0SpecOK (.cutSigmaB0 φ p₁ p₂) := by
+  obtain ⟨d1, l1, k1, h1⟩ := ih₁
+  obtain ⟨d2, l2, k2, h2⟩ := ih₂
+  obtain ⟨dφ, kφ, hφ⟩ := multiTC0CompileForm_spec φ
+  refine ⟨max dφ (max d1 d2) + 2, max l1 l2, max kφ (max k1 k2) + 3,
+    fun n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE => ?_⟩
+  obtain ⟨hc1, hf1⟩ := h1 n B D S hB hS ρ senv σFn
+    (fun r => zEnv ⟨r.val, Nat.lt_of_lt_of_le r.isLt (Nat.le_add_right _ _)⟩) zFn
+    hρ hL (fun r => hzL _) hEnv (fun r => hzB _) (fun x hx r => hzE x hx _)
+  obtain ⟨hc2, hf2⟩ := h2 n B D S hB hS ρ senv σFn
+    (fun r => zEnv ⟨p₁.kptRounds + r.val, Nat.add_lt_add_left r.isLt _⟩)
+    (fun x => (zFn x).drop p₁.kptRounds)
+    hρ hL (fun r => hzL _) hEnv (fun r => hzB _) (zEnv_drop_eval TC0Circuit.eval hzE)
+  obtain ⟨c1, c2, c3, c4, c5, c6⟩ := hφ n B D S hB hS ρ senv σFn hρ hL hEnv
+  have hd1 : d1 ≤ max dφ (max d1 d2) + 2 := by omega
+  have hd2 : d2 ≤ max dφ (max d1 d2) + 2 := by omega
+  have hk1 : k1 ≤ max kφ (max k1 k2) + 3 := by omega
+  have hk2 : k2 ≤ max kφ (max k1 k2) + 3 := by omega
+  refine ⟨fun r Y t Z u ψ h => ?_, fun j Y t ψ h => ?_⟩
+  · dsimp only [SecondOrderKPTProof.kptSlot] at h; dsimp only [compileKPT_TC0, kptEval]
+    split_ifs with hlt
+    · simp only [hlt, ↓reduceDIte] at h
+      obtain ⟨k, hk⟩ := kptSlot_succ_of_not_query rfl p₁ ⟨r.val, hlt⟩
+      rw [hk] at h
+      exact tc0Out_widen hB (le_max_left _ _) hd1 hk1 (hc1 ⟨r.val, hlt⟩ Y t Z u ψ (by rw [hk]; exact h))
+    · simp only [hlt, ↓reduceDIte] at h
+      exact tc0Out_widen hB (le_max_right _ _) hd2 hk2 (hc2 _ Y t Z u ψ h)
+  · obtain ⟨u1, u2, u3, u4⟩ := hf2 j Y t ψ h
+    obtain ⟨v1, v2, v3, v4⟩ := hf1 (j + 1) Y t ψ h
+    have hlenEq := u1.trans v1.symm
+    dsimp only [compileKPT_TC0, kptEval]
+    have hkφ : B ^ kφ * S ≤ B ^ max kφ (max k1 k2) * S :=
+      Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (le_max_left _ _))
+    have hk_u : B ^ k2 * S ≤ B ^ max kφ (max k1 k2) * S :=
+      Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (le_trans (le_max_right _ _) (le_max_right _ _)))
+    have hk_v : B ^ k1 * S ≤ B ^ max kφ (max k1 k2) * S :=
+      Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (le_trans (le_max_left _ _) (le_max_right _ _)))
+    have hc' := And.intro c1 (And.intro c2 (And.intro (show (multiTC0CompileForm n ρ senv φ).depth ≤
+        D + max dφ (max d1 d2) by have := c3; omega) (And.intro (le_trans c4 hkφ) c5)))
+    have hu' := fun a ha => And.intro (u3 a ha).1 (And.intro (u3 a ha).2.1
+      (And.intro (show a.depth ≤ D + max dφ (max d1 d2) by have := (u3 a ha).2.2.1; omega)
+        (And.intro (le_trans (u3 a ha).2.2.2.1 hk_u) (u3 a ha).2.2.2.2)))
+    have hv' := fun b hb => And.intro (v3 b hb).1 (And.intro (v3 b hb).2.1
+      (And.intro (show b.depth ≤ D + max dφ (max d1 d2) by have := (v3 b hb).2.2.1; omega)
+        (And.intro (le_trans (v3 b hb).2.2.2.1 hk_v) (v3 b hb).2.2.2.2)))
+    refine ⟨by rw [list_zipWith_length_eq _ hlenEq]; exact u1,
+      by rw [list_zipWith_length_eq _ hlenEq]; exact le_trans u2 (pow_le_pow_of_le_exp hB (le_max_right _ _)),
+      fun C hC => ?_, fun x hx => ?_⟩
+    · obtain ⟨a, ha, b, hb, rfl⟩ := list_mem_zipWith hC
+      simpa [max_self] using tc0_mux_bound (D := D) (S := S)
+        (d1 := max dφ (max d1 d2)) (d2 := max dφ (max d1 d2))
+        (k1 := max kφ (max k1 k2)) (k2 := max kφ (max k1 k2)) hB hS
+        (by simpa [max_self] using hc') (by simpa [max_self] using hu' a ha)
+        (by simpa [max_self] using hv' b hb)
+    · rw [tc0Mux_zipWith_eval _ _ _ (satSigmaB0 ρ (σFn x) φ) x ⟨hc'.1, hc'.2.1, hc'.2.2.1,
+        hc'.2.2.2.1, hc'.2.2.2.2, c6 x hx⟩ hu' hv' hlenEq, u4 x hx, v4 x hx]
+
+private theorem tc0_cut1 {L Γ Δc} (Yc Zc : Nat) (tc : NumTerm) (φc : SigmaB0Form)
+    {hZ_L hZ_t hZ_Γ} {hZ_Δ : ∀ F ∈ Δc, F.hasStrVar Zc = false} {hZ_φ}
+    {p₁ : SecondOrderKPTProof .vtc0 L Γ (.s1 (.bExStr Yc tc φc) :: Δc)}
+    {p₂ : SecondOrderKPTProof .vtc0 ((Zc, tc) :: L) (sigmaB0RenameStr Yc Zc φc :: Γ) Δc}
+    (ih₁ : TC0SpecOK p₁) (ih₂ : TC0SpecOK p₂) :
+    TC0SpecOK (.cutSigmaB1 Yc Zc tc φc hZ_L hZ_t hZ_Γ hZ_Δ hZ_φ p₁ p₂) := by
+  obtain ⟨d1, l1, k1, h1⟩ := ih₁
+  obtain ⟨d2, l2, k2, h2⟩ := ih₂
+  obtain ⟨dφ, kφ, hφ⟩ := multiTC0CompileForm_spec φc
+  refine ⟨d1 + max dφ d2 + 2, max l1 (max 1 l1 * l2), max 1 l1 * max kφ k2 + k1 + 3,
+    fun n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE => ?_⟩
+  obtain ⟨hc1, hf1⟩ := h1 n B D S hB hS ρ senv σFn
+    (fun r => zEnv ⟨r.val, Nat.lt_of_lt_of_le r.isLt (Nat.le_add_right _ _)⟩) zFn
+    hρ hL (fun r => hzL _) hEnv (fun r => hzB _) (fun x hx r => hzE x hx _)
+  obtain ⟨w1, w2, w3, w4⟩ := hf1 0 Yc tc φc rfl
+  let w := (compileKPT_TC0 n p₁ ρ senv
+    (fun r => zEnv ⟨r.val, Nat.lt_of_lt_of_le r.isLt (Nat.le_add_right _ _)⟩)).finals 0
+  let B' := B ^ max 1 l1
+  have hBB' : B ≤ B' := pow_le_pow_max_one hB
+  have hB' : 2 ≤ B' := le_trans hB hBB'
+  have hS' : 1 ≤ B ^ k1 * S := Nat.mul_pos (Nat.pow_pos (by omega)) (by omega)
+  have hkS' : S ≤ B ^ k1 * S := Nat.le_mul_of_pos_left S (Nat.pow_pos (by omega))
+  have hEnvY : TC0MultiEnvOk n (D + d1) (B ^ k1 * S) (updateEnv senv Yc w)
+      (fun x => updateEnv (σFn x) Yc ((kptEval p₁ ρ (σFn x) (zFn x)).finals 0)) :=
+    tc0MultiEnvOk_update (tc0MultiEnvOk_mono hEnv (Nat.le_add_right _ _) hkS') _ _ _ w3 w4
+  have hEnvZ : TC0MultiEnvOk n (D + d1) (B ^ k1 * S) (updateEnv senv Zc w)
+      (fun x => updateEnv (σFn x) Zc ((kptEval p₁ ρ (σFn x) (zFn x)).finals 0)) :=
+    tc0MultiEnvOk_update (tc0MultiEnvOk_mono hEnv (Nat.le_add_right _ _) hkS') _ _ _ w3 w4
+  have hwB' : w.length ≤ B' := le_trans w2 (pow_le_pow_of_le_exp hB (le_max_right 1 l1))
+  have hL' : ∀ U, (senv U).length ≤ B' := fun U => le_trans (hL U) hBB'
+  obtain ⟨c1, c2, c3, c4, c5, c6⟩ := hφ n B' (D + d1) (B ^ k1 * S) hB' hS' ρ
+    (updateEnv senv Yc w) _ (fun y => le_trans (hρ y) hBB')
+    (updateEnv_len_le hL' hwB') hEnvY
+  obtain ⟨hc2, hf2⟩ := h2 n B' (D + d1) (B ^ k1 * S) hB' hS' ρ (updateEnv senv Zc w)
+    (fun x => updateEnv (σFn x) Zc ((kptEval p₁ ρ (σFn x) (zFn x)).finals 0))
+    (fun r => zEnv ⟨p₁.kptRounds + r.val, Nat.add_lt_add_left r.isLt _⟩)
+    (fun x => (zFn x).drop p₁.kptRounds)
+    (fun y => le_trans (hρ y) hBB') (updateEnv_len_le hL' hwB')
+    (fun r => le_trans (hzL _) hBB') hEnvZ
+    (fun r C hC => ⟨(hzB _ C hC).1, (hzB _ C hC).2.1,
+      le_trans (hzB _ C hC).2.2.1 (Nat.le_add_right _ _),
+      le_trans (hzB _ C hC).2.2.2.1 hkS', (hzB _ C hC).2.2.2.2⟩)
+    (zEnv_drop_eval TC0Circuit.eval hzE)
+  have hB'mul : ∀ e, B' ^ e * (B ^ k1 * S) = B ^ (max 1 l1 * e + k1) * S := fun e => by
+    dsimp only [B']; rw [← Nat.pow_mul, ← Nat.mul_assoc, ← Nat.pow_add]
+  have hd1le : d1 ≤ d1 + max dφ d2 + 2 := by omega
+  have hk1le : k1 ≤ max 1 l1 * max kφ k2 + k1 + 3 := by omega
+  refine ⟨fun r Y t Z u ψ h => ?_, fun j Y t ψ h => ?_⟩
+  · dsimp only [SecondOrderKPTProof.kptSlot] at h; dsimp only [compileKPT_TC0, kptEval]
+    split_ifs with hlt
+    · simp only [hlt, ↓reduceDIte] at h
+      obtain ⟨k, hk⟩ := kptSlot_succ_of_not_query rfl p₁ ⟨r.val, hlt⟩
+      rw [hk] at h
+      exact tc0Out_widen hB (le_max_left _ _) hd1le hk1le
+        (hc1 ⟨r.val, hlt⟩ Y t Z u ψ (by rw [hk]; exact h))
+    · simp only [hlt, ↓reduceDIte] at h
+      have htZ := hasStrVar_s2_t (hZ_Δ _ (List.mem_of_getElem? h))
+      obtain ⟨a1, a2, a3, a4⟩ := hc2 _ Y t Z u ψ h
+      rw [evalLen_updateEnv_unused Zc w ρ senv t htZ] at a1
+      refine ⟨a1, le_trans a2 (by
+          dsimp only [B']; rw [← Nat.pow_mul]; exact pow_le_pow_of_le_exp hB (le_max_right _ _)),
+        fun C hC => ⟨(a3 C hC).1, (a3 C hC).2.1, by have := (a3 C hC).2.2.1; omega,
+          le_trans (a3 C hC).2.2.2.1 (by rw [hB'mul]; exact Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (by
+            have : max 1 l1 * k2 ≤ max 1 l1 * max kφ k2 := Nat.mul_le_mul_left _ (le_max_right _ _)
+            omega))),
+          (a3 C hC).2.2.2.2⟩, a4⟩
+  · have htZ := hasStrVar_s1_t (hZ_Δ _ (List.mem_of_getElem? h))
+    obtain ⟨u1, u2, u3, u4⟩ := hf2 j Y t ψ h
+    rw [evalLen_updateEnv_unused Zc w ρ senv t htZ] at u1
+    obtain ⟨v1, v2, v3, v4⟩ := hf1 (j + 1) Y t ψ h
+    have hlenEq := u1.trans v1.symm
+    dsimp only [compileKPT_TC0, kptEval]
+    have h1' : max 1 l1 * kφ ≤ max 1 l1 * max kφ k2 := Nat.mul_le_mul_left _ (le_max_left _ _)
+    have h2' : max 1 l1 * k2 ≤ max 1 l1 * max kφ k2 := Nat.mul_le_mul_left _ (le_max_right _ _)
+    have hkφ' : B ^ (max 1 l1 * kφ + k1) * S ≤ B ^ (max 1 l1 * max kφ k2 + k1) * S :=
+      Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (by omega))
+    have hk2' : B ^ (max 1 l1 * k2 + k1) * S ≤ B ^ (max 1 l1 * max kφ k2 + k1) * S :=
+      Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (by omega))
+    have hk1' : B ^ k1 * S ≤ B ^ (max 1 l1 * max kφ k2 + k1) * S :=
+      Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (by omega))
+    have hc' := And.intro c1 (And.intro c2 (And.intro
+      (show (multiTC0CompileForm n ρ (updateEnv senv Yc w) φc).depth ≤ D + (d1 + max dφ d2) by
+        have := c3; omega)
+      (And.intro (le_trans c4 (le_trans (le_of_eq (hB'mul kφ)) hkφ')) c5)))
+    have hu' := fun a ha => And.intro (u3 a ha).1 (And.intro (u3 a ha).2.1
+      (And.intro (show a.depth ≤ D + (d1 + max dφ d2) by have := (u3 a ha).2.2.1; omega)
+        (And.intro (le_trans (u3 a ha).2.2.2.1 (le_trans (le_of_eq (hB'mul k2)) hk2'))
+          (u3 a ha).2.2.2.2)))
+    have hv' := fun b hb => And.intro (v3 b hb).1 (And.intro (v3 b hb).2.1
+      (And.intro (show b.depth ≤ D + (d1 + max dφ d2) by have := (v3 b hb).2.2.1; omega)
+        (And.intro (le_trans (v3 b hb).2.2.2.1 hk1') (v3 b hb).2.2.2.2)))
+    refine ⟨by rw [list_zipWith_length_eq _ hlenEq]; exact u1,
+      by rw [list_zipWith_length_eq _ hlenEq]
+         exact le_trans u2 (by dsimp only [B']; rw [← Nat.pow_mul]; exact pow_le_pow_of_le_exp hB (le_max_right _ _)),
+      fun C hC => ?_, fun x hx => ?_⟩
+    · obtain ⟨a, ha, b, hb, rfl⟩ := list_mem_zipWith hC
+      dsimp only [w] at hc'
+      have hmb := tc0_mux_bound (D := D) (S := S) (d1 := d1 + max dφ d2) (d2 := d1 + max dφ d2)
+        (k1 := max 1 l1 * max kφ k2 + k1) (k2 := max 1 l1 * max kφ k2 + k1) hB hS
+        (by simpa [max_self] using hc') (by simpa [max_self] using hu' a ha)
+        (by simpa [max_self] using hv' b hb)
+      simpa [max_self] using hmb
+    · rw [tc0Mux_zipWith_eval (D := D + (d1 + max dφ d2)) (S := B ^ (max 1 l1 * max kφ k2 + k1) * S)
+        _ _ _ (satSigmaB0 ρ (updateEnv (σFn x) Yc ((kptEval p₁ ρ (σFn x) (zFn x)).finals 0)) φc) x
+        ⟨hc'.1, hc'.2.1, hc'.2.2.1, hc'.2.2.2.1, hc'.2.2.2.2, c6 x hx⟩ hu' hv' hlenEq,
+        u4 x hx, v4 x hx]
+
+private theorem tc0_allStrR {L Γ Δc} (Za : Nat) (ua : NumTerm) (φa : SigmaB0Form)
+    {hZ_L hZ_u hZ_Γ} {hZ_Δ : ∀ F ∈ Δc, F.hasStrVar Za = false}
+    {p₁ : SecondOrderKPTProof .vtc0 ((Za, ua) :: L) Γ (.s1 (.s0 φa) :: Δc)}
+    (ih : TC0SpecOK p₁) : TC0SpecOK (.allStrR Za ua φa hZ_L hZ_u hZ_Γ hZ_Δ p₁) := by
+  obtain ⟨d1, l1, k1, h1⟩ := ih
+  refine ⟨d1, l1, k1, fun n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE => ?_⟩
+  let z0 := zEnv ⟨0, Nat.zero_lt_one.trans_le (Nat.le_add_right 1 _)⟩
+  have hEnv' : TC0MultiEnvOk n D S (updateEnv senv Za z0)
+      (fun x => updateEnv (σFn x) Za ((zFn x).getD 0 [])) :=
+    tc0MultiEnvOk_update hEnv Za z0 (fun x => (zFn x).getD 0 []) (hzB _) (fun x hx => hzE x hx _)
+  obtain ⟨hc1, hf1⟩ := h1 n B D S hB hS ρ (updateEnv senv Za z0)
+    (fun x => updateEnv (σFn x) Za ((zFn x).getD 0 []))
+    (fun r => zEnv ⟨r.val + 1, Nat.lt_of_lt_of_eq (Nat.succ_lt_succ r.isLt) (Nat.add_comm _ 1)⟩)
+    (fun x => (zFn x).drop 1)
+    hρ (updateEnv_len_le hL (hzL _)) (fun r => hzL _) hEnv' (fun r => hzB _)
+    (zEnv_drop1_eval TC0Circuit.eval hzE)
+  refine ⟨fun r Y t Z u ψ h => ?_, fun j Y t ψ h => ?_⟩
+  · dsimp only [SecondOrderKPTProof.kptSlot] at h; dsimp only [compileKPT_TC0, kptEval]
+    split_ifs with h0
+    · simp only [h0, ↓reduceDIte] at h; simp at h
+    · simp only [h0, ↓reduceDIte] at h
+      let r₁ : Fin p₁.kptRounds := ⟨r.val - 1,
+        Nat.sub_lt_left_of_lt_add (Nat.succ_le_of_lt (Nat.pos_of_ne_zero h0)) r.isLt⟩
+      obtain ⟨k, hk⟩ := kptSlot_succ_of_not_query rfl p₁ r₁
+      rw [hk] at h
+      have htZ := hasStrVar_s2_t (hZ_Δ _ (List.mem_of_getElem? h))
+      obtain ⟨a1, a2, a3, a4⟩ := hc1 r₁ Y t Z u ψ (by rw [hk]; exact h)
+      rw [evalLen_updateEnv_unused Za z0 ρ senv t htZ] at a1; exact ⟨a1, a2, a3, a4⟩
+  · cases j with
+    | zero => simp at h
+    | succ j' =>
+        dsimp only [compileKPT_TC0, kptEval]
+        simp only [Nat.add_eq_zero_iff, one_ne_zero, and_false, ↓reduceIte]
+        have htZ := hasStrVar_s1_t (hZ_Δ _ (List.mem_of_getElem? h))
+        obtain ⟨a1, a2, a3, a4⟩ := hf1 (j' + 1) Y t ψ h
+        rw [evalLen_updateEnv_unused Za z0 ρ senv t htZ] at a1; exact ⟨a1, a2, a3, a4⟩
+
+private theorem tc0_exAll_aux {L Γ Δc F0} {Ye Ze : Nat} {te ue : NumTerm} {φe : SigmaB0Form}
+    {p₁ : SecondOrderKPTProof .vtc0 L Γ (F0 :: Δc)} (w : SOWit .vtc0) (hlen : w.lenTerm = te)
+    (ih : TC0SpecOK p₁) :
+    ∃ (dP lP kP : Nat), ∀ (n B D S : Nat) (_hB : 2 ≤ B) (_hS : 1 ≤ S)
+      (ρ : Nat → Nat) (senv : Nat → List TC0Circuit) (σFn : Word → Nat → Word)
+      (zEnv : Fin p₁.kptRounds → List TC0Circuit) (zFn : Word → List Word),
+      (∀ y, ρ y ≤ B) → (∀ U, (senv U).length ≤ B) → (∀ r, (zEnv r).length ≤ B) →
+      TC0MultiEnvOk n D S senv σFn →
+      (∀ r, ∀ C ∈ zEnv r, C.WellFormed ∧ C.varCount = n ∧ C.depth ≤ D ∧ C.gates.length ≤ S ∧
+        C.maxAbsWeight ≤ 1) →
+      (∀ x : Word, x.length = n → ∀ r : Fin p₁.kptRounds,
+        (zEnv r).map (·.eval x) = (zFn x).getD r.val []) →
+      let res₁ := compileKPT_TC0 n p₁ ρ senv zEnv
+      let y0 := multiTC0CompileSOWit n ρ senv w
+      let Δ' : List SOKPTForm := .s2 Ye te Ze ue φe :: Δc
+      (∀ r Y t Z u ψ, Δ'[p₁.kptSlot r]? = some (.s2 Y t Z u ψ) →
+        let cs := if p₁.kptSlot r = 0 then y0 else res₁.cands r
+        TC0OutOK n B D S lP dP kP (t.evalLen ρ (fun U => (senv U).length)) cs
+          (fun x => if p₁.kptSlot r = 0 then w.eval ρ (σFn x)
+            else (kptEval p₁ ρ (σFn x) (zFn x)).cands r)) ∧
+      (∀ j Y t ψ, Δ'[j]? = some (.s1 (.bExStr Y t ψ)) →
+        TC0OutOK n B D S lP dP kP (t.evalLen ρ (fun U => (senv U).length)) (res₁.finals j)
+          (fun x => (kptEval p₁ ρ (σFn x) (zFn x)).finals j)) := by
+  obtain ⟨d1, l1, k1, h1⟩ := ih; obtain ⟨dF, lF, kF, hF⟩ := multiTC0CompileSOWit_spec w
+  refine ⟨max d1 dF, max l1 lF, max k1 kF,
+    fun n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE => ?_⟩
+  obtain ⟨hc1, hf1⟩ := h1 n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE
+  obtain ⟨f1, f2, f3, f4⟩ := hF n B D S hB hS ρ senv σFn hρ hL hEnv
+  refine ⟨fun r Y t Z u ψ h => ?_, fun j Y t ψ h => ?_⟩
+  · dsimp only; split_ifs with h0
+    · rw [h0] at h; simp only [List.getElem?_cons_zero, Option.some.injEq, SOKPTForm.s2.injEq] at h
+      rcases h with ⟨rfl, rfl, rfl, rfl, rfl⟩; rw [hlen] at f1
+      exact tc0Out_widen hB (le_max_right _ _) (le_max_right _ _) (le_max_right _ _) ⟨f1, f2, f3, f4⟩
+    · obtain ⟨k, hk⟩ := Nat.exists_eq_succ_of_ne_zero h0
+      rw [hk] at h
+      exact tc0Out_widen hB (le_max_left _ _) (le_max_left _ _) (le_max_left _ _)
+        (hc1 r Y t Z u ψ (by rw [hk]; exact h))
+  · cases j with
+    | zero => simp at h
+    | succ j' =>
+        exact tc0Out_widen hB (le_max_left _ _) (le_max_left _ _) (le_max_left _ _)
+          (hf1 (j' + 1) Y t ψ h)
 
 /-- Exact specification of `compileKPT_TC0`: every `VTC⁰` KPT proof compiles to constant-depth,
 polynomial-size, unit-weight `TC⁰` round-candidate and fallback circuits matching `kptEval`. -/
@@ -2401,205 +2742,23 @@ theorem compileKPT_TC0_spec {L : List (Nat × NumTerm)} {Γ : List SigmaB0Form} 
           C.gates.length ≤ B ^ kP * S ∧ C.maxAbsWeight ≤ 1) ∧
         ∀ x, x.length = n →
           (out.finals j).map (·.eval x) = (kptEval π ρ (σFn x) (zFn x)).finals j) := by
+  change TC0SpecOK π
   induction π with
   | @ofSO _ _ Δ₀ π₀ =>
       obtain ⟨dW, lW, kW, hW⟩ := multiTC0_soWitListGetSlot_uniform Δ₀ (extractSOWitness π₀).1
-      refine ⟨dW, lW, kW, fun n B D S hB hS ρ senv σFn _ _ hρ hL _ hEnv _ _ => ?_⟩
-      refine ⟨fun r => Fin.elim0 r, fun j Y t φ h => ?_⟩
+      refine ⟨dW, lW, kW, fun n B D S hB hS ρ senv σFn _ _ hρ hL _ hEnv _ _ =>
+        ⟨fun r => Fin.elim0 r, fun j Y t φ h => ?_⟩⟩
       rw [List.getElem?_map] at h
       cases h0 : Δ₀[j]? with
       | none => rw [h0] at h; cases h
-      | some δ =>
-          rw [h0] at h
-          simp only [Option.map_some, Option.some.injEq, SOKPTForm.s1.injEq] at h
-          subst h
-          have hlt := soWitListGetSlot_lenTerm Δ₀ (extractSOWitness π₀).1 j Y t φ h0
+      | some _ =>
+          rw [h0] at h; simp only [Option.map_some, Option.some.injEq, SOKPTForm.s1.injEq] at h
+          subst h; have hlt := soWitListGetSlot_lenTerm Δ₀ (extractSOWitness π₀).1 j Y t φ h0
           obtain ⟨a1, a2, a3, a4⟩ := hW j n B D S hB hS ρ senv σFn hρ hL hEnv
-          rw [hlt] at a1
-          exact ⟨a1, a2, a3, a4⟩
-  | weakLen _ _ ih => exact ih
-  | weakL _ _ ih => exact ih
-  | contrL _ _ ih => exact ih
-  | exchL _ _ _ ih => exact ih
-  | weakR F p ih =>
-      obtain ⟨d1, l1, k1, h1⟩ := ih
-      let lF := match F with | .s1 (.bExStr _ t _) => t.polyExp | _ => 0
-      refine ⟨d1, max l1 lF, k1, fun n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE => ?_⟩
-      obtain ⟨hc, hf⟩ := h1 n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE
-      refine ⟨fun r Y t Z u φ h => ?_, fun j Y t φ h => ?_⟩
-      · obtain ⟨a1, a2, a3, a4⟩ := hc r Y t Z u φ h
-        exact ⟨a1, le_trans a2 (pow_le_pow_of_le_exp hB (le_max_left _ _)), a3, a4⟩
-      · cases j with
-        | zero =>
-            simp only [List.getElem?_cons_zero, Option.some.injEq] at h
-            subst h
-            obtain ⟨c1, c2, c3, c4, c5, c6⟩ := tc0ConstCircuit_spec_kpt n false
-            dsimp only [compileKPT_TC0, kptEval]
-            simp only [↓reduceIte]
-            refine ⟨List.length_replicate,
-              by rw [List.length_replicate]
-                 exact le_trans (numTerm_evalLen_le_pow_kpt t B hB ρ _ hρ hL)
-                   (pow_le_pow_of_le_exp hB (le_max_right _ _)),
-              fun C hC => by
-                obtain ⟨_, rfl⟩ := List.mem_replicate.mp hC
-                exact ⟨c1, c2, by omega,
-                  le_trans c4 (Nat.mul_pos (Nat.pow_pos (by omega)) (by omega)), c5⟩,
-              fun x hx => by
-                rw [List.map_replicate, c6 x]
-                have hlen_eq : (fun U => (senv U).length) = (fun U => (σFn x U).length) := by
-                  funext U; rw [← hEnv.2 x hx U, List.length_map]
-                dsimp only [NumTerm.eval]; rw [← hlen_eq]⟩
-        | succ j' =>
-            obtain ⟨a1, a2, a3, a4⟩ := hf j' Y t φ h
-            exact ⟨a1, le_trans a2 (pow_le_pow_of_le_exp hB (le_max_left _ _)), a3, a4⟩
-  | contrR F p₁ ih =>
-      obtain ⟨d1, l1, k1, h1⟩ := ih
-      cases F with
-      | s1 δ =>
-          cases δ with
-          | s0 φ =>
-              refine ⟨d1, l1, k1, fun n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE => ?_⟩
-              obtain ⟨hc, hf⟩ := h1 n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE
-              refine ⟨fun r Y t Z u ψ h => ?_, fun j Y t ψ h => ?_⟩
-              · dsimp only [SecondOrderKPTProof.kptSlot] at h
-                split_ifs at h with h0
-                · simp at h
-                · obtain ⟨k, hk⟩ : ∃ k, p₁.kptSlot r = k + 1 := ⟨p₁.kptSlot r - 1, by omega⟩
-                  rw [hk] at h; exact hc r Y t Z u ψ (by rw [hk]; exact h)
-              · cases j with
-                | zero => simp at h
-                | succ j' => exact hf (j' + 2) Y t ψ h
-          | bExStr Yf tf φf =>
-              obtain ⟨dφ, kφ, hφ⟩ := multiTC0CompileForm_spec φf
-              refine ⟨d1 + dφ + 2, l1, max 1 l1 * kφ + k1 + 3,
-                fun n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE => ?_⟩
-              obtain ⟨hc, hf⟩ := h1 n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE
-              have hk1le : k1 ≤ max 1 l1 * kφ + k1 + 3 := by omega
-              refine ⟨fun r Y t Z u ψ h => ?_, fun j Y t ψ h => ?_⟩
-              · dsimp only [SecondOrderKPTProof.kptSlot] at h
-                split_ifs at h with h0
-                · simp at h
-                · obtain ⟨k, hk⟩ : ∃ k, p₁.kptSlot r = k + 1 := ⟨p₁.kptSlot r - 1, by omega⟩
-                  rw [hk] at h
-                  obtain ⟨a1, a2, a3, a4⟩ := hc r Y t Z u ψ (by rw [hk]; exact h)
-                  exact ⟨a1, a2, fun C hC => ⟨(a3 C hC).1, (a3 C hC).2.1,
-                    by have := (a3 C hC).2.2.1; omega,
-                    le_trans (a3 C hC).2.2.2.1
-                      (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB hk1le)),
-                    (a3 C hC).2.2.2.2⟩, a4⟩
-              · cases j with
-                | zero =>
-                    simp only [List.getElem?_cons_zero, Option.some.injEq, SOKPTForm.s1.injEq,
-                      SigmaB1Form.bExStr.injEq] at h
-                    rcases h with ⟨rfl, rfl, rfl⟩
-                    obtain ⟨u1, u2, u3, u4⟩ := hf 0 Yf tf φf rfl
-                    obtain ⟨v1, v2, v3, v4⟩ := hf 1 Yf tf φf rfl
-                    let B' := B ^ max 1 l1
-                    have hB' : 2 ≤ B' := le_trans hB (pow_le_pow_max_one hB)
-                    have hS' : 1 ≤ B ^ k1 * S := Nat.mul_pos (Nat.pow_pos (by omega)) (by omega)
-                    let senv' := updateEnv senv Yf ((compileKPT_TC0 n p₁ ρ senv zEnv).finals 0)
-                    have hEnv' : TC0MultiEnvOk n (D + d1) (B ^ k1 * S) senv'
-                        (fun x => updateEnv (σFn x) Yf ((kptEval p₁ ρ (σFn x) (zFn x)).finals 0)) :=
-                      tc0MultiEnvOk_update (tc0MultiEnvOk_mono hEnv (Nat.le_add_right _ _)
-                        (Nat.le_mul_of_pos_left S (Nat.pow_pos (by omega)))) _ _ _ u3 u4
-                    have hL' : ∀ U, (senv' U).length ≤ B' := fun U => by
-                      by_cases hU : U = Yf
-                      · subst hU; dsimp only [senv']; rw [updateEnv_same]
-                        exact le_trans u2 (pow_le_pow_of_le_exp hB (le_max_right 1 l1))
-                      · dsimp only [senv']; rw [updateEnv_ne _ _ hU]
-                        exact le_trans (hL U) (pow_le_pow_max_one hB)
-                    obtain ⟨c1, c2, c3, c4, c5, c6⟩ := hφ n B' (D + d1) (B ^ k1 * S) hB' hS' ρ senv' _
-                      (fun y => le_trans (hρ y) (pow_le_pow_max_one hB)) hL' hEnv'
-                    have hc4' : (multiTC0CompileForm n ρ senv' φf).gates.length ≤
-                        B ^ (max 1 l1 * kφ + k1) * S := by
-                      calc (multiTC0CompileForm n ρ senv' φf).gates.length
-                          ≤ B' ^ kφ * (B ^ k1 * S) := c4
-                        _ = B ^ (max 1 l1 * kφ + k1) * S := by
-                            dsimp only [B']; rw [← Nat.pow_mul, ← Nat.mul_assoc, ← Nat.pow_add]
-                    dsimp only [compileKPT_TC0, kptEval]
-                    simp only [↓reduceIte]
-                    have hlenEq : ((compileKPT_TC0 n p₁ ρ senv zEnv).finals 0).length =
-                        ((compileKPT_TC0 n p₁ ρ senv zEnv).finals 1).length := u1.trans v1.symm
-                    refine ⟨by rw [list_zipWith_length_eq _ hlenEq]; exact u1,
-                      by rw [list_zipWith_length_eq _ hlenEq]; exact u2,
-                      fun C hC => ?_, fun x hx => ?_⟩
-                    · obtain ⟨a, ha, b, hb, rfl⟩ := list_mem_zipWith hC
-                      have hmb := tc0_mux_bound (D := D) (S := S) (d1 := d1 + dφ) (d2 := d1)
-                        (k1 := max 1 l1 * kφ + k1) (k2 := k1) hB hS
-                        ⟨c1, c2, by have := c3; omega, hc4', c5⟩ (u3 a ha) (v3 b hb)
-                      dsimp only [senv'] at hmb
-                      refine ⟨hmb.1, hmb.2.1, by have := hmb.2.2.1; omega, ?_, hmb.2.2.2.2⟩
-                      have hmx : max (max 1 l1 * kφ + k1) k1 = max 1 l1 * kφ + k1 :=
-                        Nat.max_eq_left (Nat.le_add_left _ _)
-                      rw [hmx] at hmb; exact hmb.2.2.2.1
-                    · have hmuxEval : ∀ a ∈ (compileKPT_TC0 n p₁ ρ senv zEnv).finals 0,
-                          ∀ b ∈ (compileKPT_TC0 n p₁ ρ senv zEnv).finals 1,
-                          (tc0Mux n (multiTC0CompileForm n ρ senv' φf) a b).eval x =
-                            if satSigmaB0 ρ (updateEnv (σFn x) Yf
-                              ((kptEval p₁ ρ (σFn x) (zFn x)).finals 0)) φf
-                            then a.eval x else b.eval x := fun a ha b hb => by
-                        have hm := tc0Mux_spec n (multiTC0CompileForm n ρ senv' φf) a b
-                          (D + d1 + dφ) 1 (B ^ (max 1 l1 * kφ + k1) * S)
-                          c1 (u3 a ha).1 (v3 b hb).1 c2 (u3 a ha).2.1 (v3 b hb).2.1
-                          ⟨by omega, by have := (u3 a ha).2.2.1; omega, by have := (v3 b hb).2.2.1; omega⟩
-                          ⟨hc4', le_trans (u3 a ha).2.2.2.1 (Nat.mul_le_mul_right S
-                              (pow_le_pow_of_le_exp hB (Nat.le_add_left _ _))),
-                            le_trans (v3 b hb).2.2.2.1 (Nat.mul_le_mul_right S
-                              (pow_le_pow_of_le_exp hB (Nat.le_add_left _ _)))⟩
-                          ⟨c5, (u3 a ha).2.2.2.2, (v3 b hb).2.2.2.2⟩
-                        rw [hm.2.2.2.2.2 x, c6 x hx]
-                      have hzip : (List.zipWith (tc0Mux n (multiTC0CompileForm n ρ senv' φf))
-                          ((compileKPT_TC0 n p₁ ρ senv zEnv).finals 0)
-                          ((compileKPT_TC0 n p₁ ρ senv zEnv).finals 1)).map (·.eval x) =
-                          if satSigmaB0 ρ (updateEnv (σFn x) Yf
-                            ((kptEval p₁ ρ (σFn x) (zFn x)).finals 0)) φf
-                          then ((compileKPT_TC0 n p₁ ρ senv zEnv).finals 0).map (·.eval x)
-                          else ((compileKPT_TC0 n p₁ ρ senv zEnv).finals 1).map (·.eval x) := by
-                        apply List.ext_getElem (by
-                          rw [List.length_map, list_zipWith_length_eq _ hlenEq]
-                          split_ifs <;> simp [hlenEq])
-                        intro i hi1 hi2
-                        have hi0 : i < ((compileKPT_TC0 n p₁ ρ senv zEnv).finals 0).length := by
-                          rw [List.length_map, list_zipWith_length_eq _ hlenEq] at hi1; exact hi1
-                        have hi1' : i < ((compileKPT_TC0 n p₁ ρ senv zEnv).finals 1).length := by
-                          omega
-                        rw [List.getElem_map, List.getElem_zipWith]
-                        rw [hmuxEval _ (List.getElem_mem hi0) _ (List.getElem_mem hi1')]
-                        split_ifs <;> simp
-                      rw [hzip, u4 x hx, v4 x hx]
-                | succ j' =>
-                    obtain ⟨a1, a2, a3, a4⟩ := hf (j' + 2) Y t ψ h
-                    exact ⟨a1, a2, fun C hC => ⟨(a3 C hC).1, (a3 C hC).2.1,
-                      by have := (a3 C hC).2.2.1; omega,
-                      le_trans (a3 C hC).2.2.2.1
-                        (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB hk1le)),
-                      (a3 C hC).2.2.2.2⟩, a4⟩
-      | bAllStr _ _ _ =>
-          refine ⟨d1, l1, k1, fun n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE => ?_⟩
-          obtain ⟨hc, hf⟩ := h1 n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE
-          refine ⟨fun r Y t Z u ψ h => ?_, fun j Y t ψ h => ?_⟩
-          · dsimp only [SecondOrderKPTProof.kptSlot] at h
-            split_ifs at h with h0
-            · simp at h
-            · obtain ⟨k, hk⟩ : ∃ k, p₁.kptSlot r = k + 1 := ⟨p₁.kptSlot r - 1, by omega⟩
-              rw [hk] at h; exact hc r Y t Z u ψ (by rw [hk]; exact h)
-          · cases j with
-            | zero => simp at h
-            | succ j' => exact hf (j' + 2) Y t ψ h
-      | s2 Yf tf Zf uf φf =>
-          refine ⟨d1, l1, k1, fun n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE => ?_⟩
-          obtain ⟨hc, hf⟩ := h1 n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE
-          refine ⟨fun r Y t Z u ψ h => ?_, fun j Y t ψ h => ?_⟩
-          · dsimp only [SecondOrderKPTProof.kptSlot] at h
-            split_ifs at h with h0
-            · simp only [List.getElem?_cons_zero, Option.some.injEq, SOKPTForm.s2.injEq] at h
-              rcases h with ⟨rfl, rfl, rfl, rfl, rfl⟩
-              exact hc r Yf tf Zf uf φf (by rw [h0]; rfl)
-            · obtain ⟨k, hk⟩ : ∃ k, p₁.kptSlot r = k + 1 := ⟨p₁.kptSlot r - 1, by omega⟩
-              rw [hk] at h; exact hc r Y t Z u ψ (by rw [hk]; exact h)
-          · cases j with
-            | zero => simp at h
-            | succ j' => exact hf (j' + 2) Y t ψ h
+          rw [hlt] at a1; exact ⟨a1, a2, a3, a4⟩
+  | weakLen _ _ ih | weakL _ _ ih | contrL _ _ ih | exchL _ _ _ ih => exact ih
+  | weakR F _ ih => exact tc0_weakR F ih
+  | contrR F _ ih => exact tc0_contrR F ih
   | @exchR _ _ Δ₁ Δ₂ F₁ F₂ p₁ ih =>
       obtain ⟨d1, l1, k1, h1⟩ := ih
       refine ⟨d1, l1, k1, fun n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE => ?_⟩
@@ -2609,378 +2768,14 @@ theorem compileKPT_TC0_spec {L : List (Nat × NumTerm)} {Γ : List SigmaB0Form} 
         rw [← getElem?_exch Δ₁ Δ₂ F₁ F₂ (kptSwapSlot Δ₁.length (p₁.kptSlot r)),
           kptSwapSlot_involutive] at h
         exact hc r Y t Z u ψ h
-      · rw [← getElem?_exch Δ₁ Δ₂ F₁ F₂ j] at h
-        exact hf (kptSwapSlot Δ₁.length j) Y t ψ h
-  | cutSigmaB0 φ p₁ p₂ ih₁ ih₂ =>
-      obtain ⟨d1, l1, k1, h1⟩ := ih₁
-      obtain ⟨d2, l2, k2, h2⟩ := ih₂
-      obtain ⟨dφ, kφ, hφ⟩ := multiTC0CompileForm_spec φ
-      refine ⟨max dφ (max d1 d2) + 2, max l1 l2, max kφ (max k1 k2) + 3,
-        fun n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE => ?_⟩
-      obtain ⟨hc1, hf1⟩ := h1 n B D S hB hS ρ senv σFn
-        (fun r => zEnv ⟨r.val, Nat.lt_of_lt_of_le r.isLt (Nat.le_add_right _ _)⟩) zFn
-        hρ hL (fun r => hzL _) hEnv (fun r => hzB _) (fun x hx r => hzE x hx _)
-      obtain ⟨hc2, hf2⟩ := h2 n B D S hB hS ρ senv σFn
-        (fun r => zEnv ⟨p₁.kptRounds + r.val, Nat.add_lt_add_left r.isLt _⟩)
-        (fun x => (zFn x).drop p₁.kptRounds)
-        hρ hL (fun r => hzL _) hEnv (fun r => hzB _)
-        (fun x hx r => by
-          simpa [List.getD_eq_getElem?_getD, List.getElem?_drop] using
-            hzE x hx ⟨p₁.kptRounds + r.val, Nat.add_lt_add_left r.isLt _⟩)
-      obtain ⟨c1, c2, c3, c4, c5, c6⟩ := hφ n B D S hB hS ρ senv σFn hρ hL hEnv
-      refine ⟨fun r Y t Z u ψ h => ?_, fun j Y t ψ h => ?_⟩
-      · dsimp only [SecondOrderKPTProof.kptSlot] at h
-        dsimp only [compileKPT_TC0, kptEval]
-        split_ifs with hlt
-        · simp only [hlt, ↓reduceDIte] at h
-          obtain ⟨G, hG, hq⟩ := p₁.kptSlot_isQuery ⟨r.val, hlt⟩
-          have hne : p₁.kptSlot ⟨r.val, hlt⟩ ≠ 0 := by
-            intro h0; rw [h0] at hG; simp at hG; subst hG; cases hq
-          obtain ⟨k, hk⟩ : ∃ k, p₁.kptSlot ⟨r.val, hlt⟩ = k + 1 :=
-            ⟨p₁.kptSlot ⟨r.val, hlt⟩ - 1, by omega⟩
-          rw [hk] at h
-          obtain ⟨a1, a2, a3, a4⟩ := hc1 ⟨r.val, hlt⟩ Y t Z u ψ (by rw [hk]; exact h)
-          exact ⟨a1, le_trans a2 (pow_le_pow_of_le_exp hB (le_max_left _ _)),
-            fun C hC => ⟨(a3 C hC).1, (a3 C hC).2.1, by have := (a3 C hC).2.2.1; omega,
-              le_trans (a3 C hC).2.2.2.1
-                (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (by omega))),
-              (a3 C hC).2.2.2.2⟩, a4⟩
-        · simp only [hlt, ↓reduceDIte] at h
-          obtain ⟨a1, a2, a3, a4⟩ := hc2 _ Y t Z u ψ h
-          exact ⟨a1, le_trans a2 (pow_le_pow_of_le_exp hB (le_max_right _ _)),
-            fun C hC => ⟨(a3 C hC).1, (a3 C hC).2.1, by have := (a3 C hC).2.2.1; omega,
-              le_trans (a3 C hC).2.2.2.1
-                (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (by omega))),
-              (a3 C hC).2.2.2.2⟩, a4⟩
-      · obtain ⟨u1, u2, u3, u4⟩ := hf2 j Y t ψ h
-        obtain ⟨v1, v2, v3, v4⟩ := hf1 (j + 1) Y t ψ h
-        have hlenEq := u1.trans v1.symm
-        dsimp only [compileKPT_TC0, kptEval]
-        refine ⟨by rw [list_zipWith_length_eq _ hlenEq]; exact u1,
-          by rw [list_zipWith_length_eq _ hlenEq]
-             exact le_trans u2 (pow_le_pow_of_le_exp hB (le_max_right _ _)),
-          fun C hC => ?_, fun x hx => ?_⟩
-        · obtain ⟨a, ha, b, hb, rfl⟩ := list_mem_zipWith hC
-          exact tc0_mux_bound (D := D) (S := S) (d1 := dφ) (d2 := max d1 d2)
-            (k1 := kφ) (k2 := max k1 k2) hB hS ⟨c1, c2, c3, c4, c5⟩
-            ⟨(u3 a ha).1, (u3 a ha).2.1, by have := (u3 a ha).2.2.1; omega,
-              le_trans (u3 a ha).2.2.2.1
-                (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (le_max_right _ _))),
-              (u3 a ha).2.2.2.2⟩
-            ⟨(v3 b hb).1, (v3 b hb).2.1, by have := (v3 b hb).2.2.1; omega,
-              le_trans (v3 b hb).2.2.2.1
-                (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (le_max_left _ _))),
-              (v3 b hb).2.2.2.2⟩
-        · let xs := (compileKPT_TC0 n p₂ ρ senv
-            (fun r => zEnv ⟨p₁.kptRounds + r.val, Nat.add_lt_add_left r.isLt _⟩)).finals j
-          let ys := (compileKPT_TC0 n p₁ ρ senv
-            (fun r => zEnv ⟨r.val, Nat.lt_of_lt_of_le r.isLt (Nat.le_add_right _ _)⟩)).finals (j + 1)
-          have hlenXY : xs.length = ys.length := hlenEq
-          have hzip : (List.zipWith (tc0Mux n (multiTC0CompileForm n ρ senv φ)) xs ys).map (·.eval x) =
-              if satSigmaB0 ρ (σFn x) φ then xs.map (·.eval x) else ys.map (·.eval x) := by
-            apply List.ext_getElem (by
-              rw [List.length_map, list_zipWith_length_eq _ hlenXY]; split_ifs <;> simp [hlenXY])
-            intro i hi1 hi2
-            have hi0 : i < xs.length := by
-              rw [List.length_map, list_zipWith_length_eq _ hlenXY] at hi1; exact hi1
-            have hi1' : i < ys.length := by omega
-            rw [List.getElem_map, List.getElem_zipWith]
-            have hm := tc0Mux_spec n (multiTC0CompileForm n ρ senv φ) xs[i] ys[i]
-              (D + max dφ (max d1 d2)) 1 (B ^ max kφ (max k1 k2) * S)
-              c1 (u3 _ (List.getElem_mem hi0)).1 (v3 _ (List.getElem_mem hi1')).1
-              c2 (u3 _ (List.getElem_mem hi0)).2.1 (v3 _ (List.getElem_mem hi1')).2.1
-              ⟨by omega, by have := (u3 _ (List.getElem_mem hi0)).2.2.1; omega,
-                by have := (v3 _ (List.getElem_mem hi1')).2.2.1; omega⟩
-              ⟨le_trans c4 (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (le_max_left _ _))),
-                le_trans (u3 _ (List.getElem_mem hi0)).2.2.2.1
-                  (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (by omega))),
-                le_trans (v3 _ (List.getElem_mem hi1')).2.2.2.1
-                  (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (by omega)))⟩
-              ⟨c5, (u3 _ (List.getElem_mem hi0)).2.2.2.2, (v3 _ (List.getElem_mem hi1')).2.2.2.2⟩
-            rw [hm.2.2.2.2.2 x, c6 x hx]
-            split_ifs <;> simp
-          rw [hzip, u4 x hx, v4 x hx]
-  | @cutSigmaB1 _ _ Δc Yc Zc tc φc _ _ _ hZ_Δ _ p₁ p₂ ih₁ ih₂ =>
-      obtain ⟨d1, l1, k1, h1⟩ := ih₁
-      obtain ⟨d2, l2, k2, h2⟩ := ih₂
-      obtain ⟨dφ, kφ, hφ⟩ := multiTC0CompileForm_spec φc
-      refine ⟨d1 + max dφ d2 + 2, max l1 (max 1 l1 * l2), max 1 l1 * max kφ k2 + k1 + 3,
-        fun n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE => ?_⟩
-      obtain ⟨hc1, hf1⟩ := h1 n B D S hB hS ρ senv σFn
-        (fun r => zEnv ⟨r.val, Nat.lt_of_lt_of_le r.isLt (Nat.le_add_right _ _)⟩) zFn
-        hρ hL (fun r => hzL _) hEnv (fun r => hzB _) (fun x hx r => hzE x hx _)
-      obtain ⟨w1, w2, w3, w4⟩ := hf1 0 Yc tc φc rfl
-      let w := (compileKPT_TC0 n p₁ ρ senv
-        (fun r => zEnv ⟨r.val, Nat.lt_of_lt_of_le r.isLt (Nat.le_add_right _ _)⟩)).finals 0
-      let B' := B ^ max 1 l1
-      have hB' : 2 ≤ B' := le_trans hB (pow_le_pow_max_one hB)
-      have hS' : 1 ≤ B ^ k1 * S := Nat.mul_pos (Nat.pow_pos (by omega)) (by omega)
-      have hEnvY : TC0MultiEnvOk n (D + d1) (B ^ k1 * S) (updateEnv senv Yc w)
-          (fun x => updateEnv (σFn x) Yc ((kptEval p₁ ρ (σFn x) (zFn x)).finals 0)) :=
-        tc0MultiEnvOk_update (tc0MultiEnvOk_mono hEnv (Nat.le_add_right _ _)
-          (Nat.le_mul_of_pos_left S (Nat.pow_pos (by omega)))) _ _ _ w3 w4
-      have hEnvZ : TC0MultiEnvOk n (D + d1) (B ^ k1 * S) (updateEnv senv Zc w)
-          (fun x => updateEnv (σFn x) Zc ((kptEval p₁ ρ (σFn x) (zFn x)).finals 0)) :=
-        tc0MultiEnvOk_update (tc0MultiEnvOk_mono hEnv (Nat.le_add_right _ _)
-          (Nat.le_mul_of_pos_left S (Nat.pow_pos (by omega)))) _ _ _ w3 w4
-      have hLY : ∀ U, (updateEnv senv Yc w U).length ≤ B' := fun U => by
-        by_cases hU : U = Yc
-        · subst hU; rw [updateEnv_same]
-          exact le_trans w2 (pow_le_pow_of_le_exp hB (le_max_right 1 l1))
-        · rw [updateEnv_ne _ _ hU]; exact le_trans (hL U) (pow_le_pow_max_one hB)
-      have hLZ : ∀ U, (updateEnv senv Zc w U).length ≤ B' := fun U => by
-        by_cases hU : U = Zc
-        · subst hU; rw [updateEnv_same]
-          exact le_trans w2 (pow_le_pow_of_le_exp hB (le_max_right 1 l1))
-        · rw [updateEnv_ne _ _ hU]; exact le_trans (hL U) (pow_le_pow_max_one hB)
-      obtain ⟨c1, c2, c3, c4, c5, c6⟩ := hφ n B' (D + d1) (B ^ k1 * S) hB' hS' ρ
-        (updateEnv senv Yc w) _ (fun y => le_trans (hρ y) (pow_le_pow_max_one hB)) hLY hEnvY
-      obtain ⟨hc2, hf2⟩ := h2 n B' (D + d1) (B ^ k1 * S) hB' hS' ρ (updateEnv senv Zc w)
-        (fun x => updateEnv (σFn x) Zc ((kptEval p₁ ρ (σFn x) (zFn x)).finals 0))
-        (fun r => zEnv ⟨p₁.kptRounds + r.val, Nat.add_lt_add_left r.isLt _⟩)
-        (fun x => (zFn x).drop p₁.kptRounds)
-        (fun y => le_trans (hρ y) (pow_le_pow_max_one hB)) hLZ
-        (fun r => le_trans (hzL _) (pow_le_pow_max_one hB)) hEnvZ
-        (fun r C hC => ⟨(hzB _ C hC).1, (hzB _ C hC).2.1,
-          le_trans (hzB _ C hC).2.2.1 (Nat.le_add_right _ _),
-          le_trans (hzB _ C hC).2.2.2.1 (Nat.le_mul_of_pos_left S (Nat.pow_pos (by omega))),
-          (hzB _ C hC).2.2.2.2⟩)
-        (fun x hx r => by
-          simpa [List.getD_eq_getElem?_getD, List.getElem?_drop] using
-            hzE x hx ⟨p₁.kptRounds + r.val, Nat.add_lt_add_left r.isLt _⟩)
-      have hB'mul : ∀ e, B' ^ e * (B ^ k1 * S) = B ^ (max 1 l1 * e + k1) * S := fun e => by
-        dsimp only [B']; rw [← Nat.pow_mul, ← Nat.mul_assoc, ← Nat.pow_add]
-      refine ⟨fun r Y t Z u ψ h => ?_, fun j Y t ψ h => ?_⟩
-      · dsimp only [SecondOrderKPTProof.kptSlot] at h
-        dsimp only [compileKPT_TC0, kptEval]
-        split_ifs with hlt
-        · simp only [hlt, ↓reduceDIte] at h
-          obtain ⟨G, hG, hq⟩ := p₁.kptSlot_isQuery ⟨r.val, hlt⟩
-          have hne : p₁.kptSlot ⟨r.val, hlt⟩ ≠ 0 := by
-            intro h0; rw [h0] at hG; simp at hG; subst hG; cases hq
-          obtain ⟨k, hk⟩ : ∃ k, p₁.kptSlot ⟨r.val, hlt⟩ = k + 1 :=
-            ⟨p₁.kptSlot ⟨r.val, hlt⟩ - 1, by omega⟩
-          rw [hk] at h
-          obtain ⟨a1, a2, a3, a4⟩ := hc1 ⟨r.val, hlt⟩ Y t Z u ψ (by rw [hk]; exact h)
-          exact ⟨a1, le_trans a2 (pow_le_pow_of_le_exp hB (le_max_left _ _)),
-            fun C hC => ⟨(a3 C hC).1, (a3 C hC).2.1, by have := (a3 C hC).2.2.1; omega,
-              le_trans (a3 C hC).2.2.2.1
-                (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (by omega))),
-              (a3 C hC).2.2.2.2⟩, a4⟩
-        · simp only [hlt, ↓reduceDIte] at h
-          have hmem : SOKPTForm.s2 Y t Z u ψ ∈ Δc := List.mem_of_getElem? h
-          have htZ : t.hasStrVar Zc = false := by
-            have hz := hZ_Δ _ hmem
-            simp only [SOKPTForm.hasStrVar, Bool.or_eq_false_iff] at hz; exact hz.1.1.1.2
-          obtain ⟨a1, a2, a3, a4⟩ := hc2 _ Y t Z u ψ h
-          have hfun : (fun U => (updateEnv senv Zc w U).length) =
-              updateEnv (fun U => (senv U).length) Zc w.length := by
-            funext U; by_cases hU : U = Zc <;> simp [updateEnv, hU]
-          rw [hfun, evalLen_updateStr_unused Zc w.length ρ _ t htZ] at a1
-          refine ⟨a1, le_trans a2 (by
-              dsimp only [B']; rw [← Nat.pow_mul]; exact pow_le_pow_of_le_exp hB (le_max_right _ _)),
-            fun C hC => ⟨(a3 C hC).1, (a3 C hC).2.1, by have := (a3 C hC).2.2.1; omega,
-              le_trans (a3 C hC).2.2.2.1 (by rw [hB'mul]; exact Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (by
-                have : max 1 l1 * k2 ≤ max 1 l1 * max kφ k2 := Nat.mul_le_mul_left _ (le_max_right _ _)
-                omega))),
-              (a3 C hC).2.2.2.2⟩, a4⟩
-      · have hmem : SOKPTForm.s1 (.bExStr Y t ψ) ∈ Δc := List.mem_of_getElem? h
-        have htZ : t.hasStrVar Zc = false := by
-          have hz := hZ_Δ _ hmem
-          simp only [SOKPTForm.hasStrVar, SigmaB1Form.hasStrVar, Bool.or_eq_false_iff] at hz; exact hz.1.2
-        obtain ⟨u1, u2, u3, u4⟩ := hf2 j Y t ψ h
-        have hfun : (fun U => (updateEnv senv Zc w U).length) =
-            updateEnv (fun U => (senv U).length) Zc w.length := by
-          funext U; by_cases hU : U = Zc <;> simp [updateEnv, hU]
-        rw [hfun, evalLen_updateStr_unused Zc w.length ρ _ t htZ] at u1
-        obtain ⟨v1, v2, v3, v4⟩ := hf1 (j + 1) Y t ψ h
-        have hlenEq := u1.trans v1.symm
-        dsimp only [compileKPT_TC0, kptEval]
-        refine ⟨by rw [list_zipWith_length_eq _ hlenEq]; exact u1,
-          by rw [list_zipWith_length_eq _ hlenEq]
-             exact le_trans u2 (by
-               dsimp only [B']; rw [← Nat.pow_mul]; exact pow_le_pow_of_le_exp hB (le_max_right _ _)),
-          fun C hC => ?_, fun x hx => ?_⟩
-        · obtain ⟨a, ha, b, hb, rfl⟩ := list_mem_zipWith hC
-          have hmb := tc0_mux_bound (D := D) (S := S) (d1 := d1 + dφ) (d2 := d1 + d2)
-            (k1 := max 1 l1 * kφ + k1) (k2 := max 1 l1 * k2 + k1) hB hS
-            ⟨c1, c2, by have := c3; omega, by rw [← hB'mul]; exact c4, c5⟩
-            ⟨(u3 a ha).1, (u3 a ha).2.1, by have := (u3 a ha).2.2.1; omega,
-              by rw [← hB'mul]; exact (u3 a ha).2.2.2.1, (u3 a ha).2.2.2.2⟩
-            ⟨(v3 b hb).1, (v3 b hb).2.1, by have := (v3 b hb).2.2.1; omega,
-              le_trans (v3 b hb).2.2.2.1
-                (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (Nat.le_add_left _ _))),
-              (v3 b hb).2.2.2.2⟩
-          dsimp only [w] at hmb
-          refine ⟨hmb.1, hmb.2.1, by have := hmb.2.2.1; omega, le_trans hmb.2.2.2.1 ?_, hmb.2.2.2.2⟩
-          exact Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (by
-            have h1' : max 1 l1 * kφ ≤ max 1 l1 * max kφ k2 := Nat.mul_le_mul_left _ (le_max_left _ _)
-            have h2' : max 1 l1 * k2 ≤ max 1 l1 * max kφ k2 := Nat.mul_le_mul_left _ (le_max_right _ _)
-            omega))
-        · let xs := (compileKPT_TC0 n p₂ ρ (updateEnv senv Zc w)
-            (fun r => zEnv ⟨p₁.kptRounds + r.val, Nat.add_lt_add_left r.isLt _⟩)).finals j
-          let ys := (compileKPT_TC0 n p₁ ρ senv
-            (fun r => zEnv ⟨r.val, Nat.lt_of_lt_of_le r.isLt (Nat.le_add_right _ _)⟩)).finals (j + 1)
-          have hlenXY : xs.length = ys.length := hlenEq
-          have hzip :
-              (List.zipWith (tc0Mux n (multiTC0CompileForm n ρ (updateEnv senv Yc w) φc)) xs ys).map
-                (·.eval x) =
-              if satSigmaB0 ρ (updateEnv (σFn x) Yc ((kptEval p₁ ρ (σFn x) (zFn x)).finals 0)) φc
-              then xs.map (·.eval x) else ys.map (·.eval x) := by
-            apply List.ext_getElem (by
-              rw [List.length_map, list_zipWith_length_eq _ hlenXY]; split_ifs <;> simp [hlenXY])
-            intro i hi1 hi2
-            have hi0 : i < xs.length := by
-              rw [List.length_map, list_zipWith_length_eq _ hlenXY] at hi1; exact hi1
-            have hi1' : i < ys.length := by omega
-            rw [List.getElem_map, List.getElem_zipWith]
-            have hm := tc0Mux_spec n (multiTC0CompileForm n ρ (updateEnv senv Yc w) φc) xs[i] ys[i]
-              (D + d1 + max dφ d2) 1 (B ^ (max 1 l1 * max kφ k2 + k1) * S)
-              c1 (u3 _ (List.getElem_mem hi0)).1 (v3 _ (List.getElem_mem hi1')).1
-              c2 (u3 _ (List.getElem_mem hi0)).2.1 (v3 _ (List.getElem_mem hi1')).2.1
-              ⟨by omega, by have := (u3 _ (List.getElem_mem hi0)).2.2.1; omega,
-                by have := (v3 _ (List.getElem_mem hi1')).2.2.1; omega⟩
-              ⟨le_trans (by rw [← hB'mul]; exact c4) (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (by
-                  have := Nat.mul_le_mul_left (max 1 l1) (le_max_left kφ k2); omega))),
-                le_trans (by rw [← hB'mul]; exact (u3 _ (List.getElem_mem hi0)).2.2.2.1)
-                  (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (by
-                    have := Nat.mul_le_mul_left (max 1 l1) (le_max_right kφ k2); omega))),
-                le_trans (v3 _ (List.getElem_mem hi1')).2.2.2.1
-                  (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (Nat.le_add_left _ _)))⟩
-              ⟨c5, (u3 _ (List.getElem_mem hi0)).2.2.2.2, (v3 _ (List.getElem_mem hi1')).2.2.2.2⟩
-            rw [hm.2.2.2.2.2 x, c6 x hx]
-            split_ifs <;> simp
-          rw [hzip, u4 x hx, v4 x hx]
-  | @allStrR _ _ Δc Za ua φa _ _ _ hZ_Δ p₁ ih =>
-      obtain ⟨d1, l1, k1, h1⟩ := ih
-      refine ⟨d1, l1, k1, fun n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE => ?_⟩
-      let z0 := zEnv ⟨0, by simp [SecondOrderKPTProof.kptRounds]⟩
-      have hEnv' : TC0MultiEnvOk n D S (updateEnv senv Za z0)
-          (fun x => updateEnv (σFn x) Za ((zFn x).getD 0 [])) :=
-        tc0MultiEnvOk_update hEnv Za z0 (fun x => (zFn x).getD 0 []) (hzB _) (fun x hx => hzE x hx _)
-      have hL' : ∀ U, (updateEnv senv Za z0 U).length ≤ B := fun U => by
-        by_cases hU : U = Za
-        · subst hU; rw [updateEnv_same]; exact hzL _
-        · rw [updateEnv_ne _ _ hU]; exact hL U
-      obtain ⟨hc1, hf1⟩ := h1 n B D S hB hS ρ (updateEnv senv Za z0)
-        (fun x => updateEnv (σFn x) Za ((zFn x).getD 0 []))
-        (fun r => zEnv ⟨r.val + 1, by simp [SecondOrderKPTProof.kptRounds]; omega⟩)
-        (fun x => (zFn x).drop 1)
-        hρ hL' (fun r => hzL _) hEnv' (fun r => hzB _)
-        (fun x hx r => by
-          have h := hzE x hx ⟨r.val + 1, by simp [SecondOrderKPTProof.kptRounds]; omega⟩
-          simpa [List.getD_eq_getElem?_getD, List.getElem?_drop, Nat.add_comm] using h)
-      have hfun : (fun U => (updateEnv senv Za z0 U).length) =
-          updateEnv (fun U => (senv U).length) Za z0.length := by
-        funext U; by_cases hU : U = Za <;> simp [updateEnv, hU]
-      refine ⟨fun r Y t Z u ψ h => ?_, fun j Y t ψ h => ?_⟩
-      · dsimp only [SecondOrderKPTProof.kptSlot] at h
-        dsimp only [compileKPT_TC0, kptEval]
-        split_ifs with h0
-        · simp only [h0, ↓reduceDIte] at h; simp at h
-        · simp only [h0, ↓reduceDIte] at h
-          let r₁ : Fin p₁.kptRounds :=
-            ⟨r.val - 1, by have := r.isLt; simp [SecondOrderKPTProof.kptRounds] at this; omega⟩
-          obtain ⟨G, hG, hq⟩ := p₁.kptSlot_isQuery r₁
-          have hne : p₁.kptSlot r₁ ≠ 0 := by
-            intro hz; rw [hz] at hG; simp at hG; subst hG; cases hq
-          obtain ⟨k, hk⟩ : ∃ k, p₁.kptSlot r₁ = k + 1 := ⟨p₁.kptSlot r₁ - 1, by omega⟩
-          have h' : GetElem?.getElem? (.bAllStr Za ua φa :: Δc) (p₁.kptSlot r₁) =
-              some (.s2 Y t Z u ψ) := h
-          rw [hk] at h'
-          have hmem : SOKPTForm.s2 Y t Z u ψ ∈ Δc := List.mem_of_getElem? h'
-          have htZ : t.hasStrVar Za = false := by
-            have hz := hZ_Δ _ hmem
-            simp only [SOKPTForm.hasStrVar, Bool.or_eq_false_iff] at hz; exact hz.1.1.1.2
-          obtain ⟨a1, a2, a3, a4⟩ := hc1 r₁ Y t Z u ψ (by rw [hk]; exact h')
-          rw [hfun, evalLen_updateStr_unused Za z0.length ρ _ t htZ] at a1
-          exact ⟨a1, a2, a3, a4⟩
-      · cases j with
-        | zero => simp at h
-        | succ j' =>
-            dsimp only [compileKPT_TC0, kptEval]
-            simp only [Nat.add_eq_zero_iff, one_ne_zero, and_false, ↓reduceIte]
-            have hmem : SOKPTForm.s1 (.bExStr Y t ψ) ∈ Δc := List.mem_of_getElem? h
-            have htZ : t.hasStrVar Za = false := by
-              have hz := hZ_Δ _ hmem
-              simp only [SOKPTForm.hasStrVar, SigmaB1Form.hasStrVar, Bool.or_eq_false_iff] at hz; exact hz.1.2
-            obtain ⟨a1, a2, a3, a4⟩ := hf1 (j' + 1) Y t ψ h
-            rw [hfun, evalLen_updateStr_unused Za z0.length ρ _ t htZ] at a1
-            exact ⟨a1, a2, a3, a4⟩
-  | exAllStrR Ye Ze te ue φe F hlen _ _ _ p₁ ih =>
-      obtain ⟨d1, l1, k1, h1⟩ := ih
-      obtain ⟨dF, lF, kF, hF⟩ := multiTC0CompileSOWit_spec (.strDef F)
-      refine ⟨max d1 dF, max l1 lF, max k1 kF,
-        fun n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE => ?_⟩
-      obtain ⟨hc1, hf1⟩ := h1 n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE
-      obtain ⟨f1, f2, f3, f4⟩ := hF n B D S hB hS ρ senv σFn hρ hL hEnv
-      refine ⟨fun r Y t Z u ψ h => ?_, fun j Y t ψ h => ?_⟩
-      · dsimp only [compileKPT_TC0, kptEval]
-        split_ifs with h0
-        · dsimp only [SecondOrderKPTProof.kptSlot] at h
-          rw [h0] at h
-          simp only [List.getElem?_cons_zero, Option.some.injEq, SOKPTForm.s2.injEq] at h
-          rcases h with ⟨rfl, rfl, rfl, rfl, rfl⟩
-          dsimp only [SOWit.lenTerm] at f1; rw [hlen] at f1
-          exact ⟨f1, le_trans f2 (pow_le_pow_of_le_exp hB (le_max_right _ _)),
-            fun C hC => ⟨(f3 C hC).1, (f3 C hC).2.1, by have := (f3 C hC).2.2.1; omega,
-              le_trans (f3 C hC).2.2.2.1
-                (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (le_max_right _ _))),
-              (f3 C hC).2.2.2.2⟩, f4⟩
-        · dsimp only [SecondOrderKPTProof.kptSlot] at h
-          obtain ⟨k, hk⟩ : ∃ k, p₁.kptSlot r = k + 1 := ⟨p₁.kptSlot r - 1, by omega⟩
-          rw [hk] at h
-          obtain ⟨a1, a2, a3, a4⟩ := hc1 r Y t Z u ψ (by rw [hk]; exact h)
-          exact ⟨a1, le_trans a2 (pow_le_pow_of_le_exp hB (le_max_left _ _)),
-            fun C hC => ⟨(a3 C hC).1, (a3 C hC).2.1, by have := (a3 C hC).2.2.1; omega,
-              le_trans (a3 C hC).2.2.2.1
-                (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (le_max_left _ _))),
-              (a3 C hC).2.2.2.2⟩, a4⟩
-      · cases j with
-        | zero => simp at h
-        | succ j' =>
-            obtain ⟨a1, a2, a3, a4⟩ := hf1 (j' + 1) Y t ψ h
-            exact ⟨a1, le_trans a2 (pow_le_pow_of_le_exp hB (le_max_left _ _)),
-              fun C hC => ⟨(a3 C hC).1, (a3 C hC).2.1, by have := (a3 C hC).2.2.1; omega,
-                le_trans (a3 C hC).2.2.2.1
-                  (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (le_max_left _ _))),
-                (a3 C hC).2.2.2.2⟩, a4⟩
-  | exAllStrRename Ye We Ze te ue φe _ _ _ _ p₁ ih =>
-      obtain ⟨d1, l1, k1, h1⟩ := ih
-      obtain ⟨dF, lF, kF, hF⟩ := multiTC0CompileSOWit_spec (.strVarClamp We te)
-      refine ⟨max d1 dF, max l1 lF, max k1 kF,
-        fun n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE => ?_⟩
-      obtain ⟨hc1, hf1⟩ := h1 n B D S hB hS ρ senv σFn zEnv zFn hρ hL hzL hEnv hzB hzE
-      obtain ⟨f1, f2, f3, f4⟩ := hF n B D S hB hS ρ senv σFn hρ hL hEnv
-      refine ⟨fun r Y t Z u ψ h => ?_, fun j Y t ψ h => ?_⟩
-      · dsimp only [compileKPT_TC0, kptEval]
-        split_ifs with h0
-        · dsimp only [SecondOrderKPTProof.kptSlot] at h
-          rw [h0] at h
-          simp only [List.getElem?_cons_zero, Option.some.injEq, SOKPTForm.s2.injEq] at h
-          rcases h with ⟨rfl, rfl, rfl, rfl, rfl⟩
-          exact ⟨f1, le_trans f2 (pow_le_pow_of_le_exp hB (le_max_right _ _)),
-            fun C hC => ⟨(f3 C hC).1, (f3 C hC).2.1, by have := (f3 C hC).2.2.1; omega,
-              le_trans (f3 C hC).2.2.2.1
-                (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (le_max_right _ _))),
-              (f3 C hC).2.2.2.2⟩, f4⟩
-        · dsimp only [SecondOrderKPTProof.kptSlot] at h
-          obtain ⟨k, hk⟩ : ∃ k, p₁.kptSlot r = k + 1 := ⟨p₁.kptSlot r - 1, by omega⟩
-          rw [hk] at h
-          obtain ⟨a1, a2, a3, a4⟩ := hc1 r Y t Z u ψ (by rw [hk]; exact h)
-          exact ⟨a1, le_trans a2 (pow_le_pow_of_le_exp hB (le_max_left _ _)),
-            fun C hC => ⟨(a3 C hC).1, (a3 C hC).2.1, by have := (a3 C hC).2.2.1; omega,
-              le_trans (a3 C hC).2.2.2.1
-                (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (le_max_left _ _))),
-              (a3 C hC).2.2.2.2⟩, a4⟩
-      · cases j with
-        | zero => simp at h
-        | succ j' =>
-            obtain ⟨a1, a2, a3, a4⟩ := hf1 (j' + 1) Y t ψ h
-            exact ⟨a1, le_trans a2 (pow_le_pow_of_le_exp hB (le_max_left _ _)),
-              fun C hC => ⟨(a3 C hC).1, (a3 C hC).2.1, by have := (a3 C hC).2.2.1; omega,
-                le_trans (a3 C hC).2.2.2.1
-                  (Nat.mul_le_mul_right S (pow_le_pow_of_le_exp hB (le_max_left _ _))),
-                (a3 C hC).2.2.2.2⟩, a4⟩
+      · rw [← getElem?_exch Δ₁ Δ₂ F₁ F₂ j] at h; exact hf (kptSwapSlot Δ₁.length j) Y t ψ h
+  | cutSigmaB0 φ _ _ ih₁ ih₂ => exact tc0_cut0 φ ih₁ ih₂
+  | cutSigmaB1 Yc Zc tc φc _ _ _ _ _ _ _ ih₁ ih₂ => exact tc0_cut1 Yc Zc tc φc ih₁ ih₂
+  | allStrR Za ua φa _ _ _ _ _ ih => exact tc0_allStrR Za ua φa ih
+  | exAllStrR Ye Ze te ue φe F hlen _ _ _ _ ih =>
+      exact tc0_exAll_aux (Ye := Ye) (Ze := Ze) (te := te) (ue := ue) (φe := φe) (.strDef F) hlen ih
+  | exAllStrRename Ye We Ze te ue φe _ _ _ _ _ ih =>
+      exact tc0_exAll_aux (Ye := Ye) (Ze := Ze) (te := te) (ue := ue) (φe := φe)
+        (.strVarClamp We te) rfl ih
 
 end PNP.VTC0AndVNC1KPTWitnessing
