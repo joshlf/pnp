@@ -173,7 +173,7 @@ The 22 `noncomputable` declarations across all 38 modules are unchanged (all 6 P
 | Corollary 13 single-equation `SemCP` vs. `CP` separation | `fhl16_single_equation_cp_exp_lb` | `FHL16SeparationAndKSemCP` | L2297 | Yes | `[propext, Classical.choice, Quot.sound]` |
 | `k`-ary `SemCP` hierarchy & FHL16 Open Problems 14–16 | `KSemCPProof`, `kSemCP_sound`, `kSemCP_p_simulates_semCP`, `kSemCP_mono`, `FHL16OpenProblem14`–`16` | `FHL16SeparationAndKSemCP` | L2415, L2475, L2536, L2574, L2592–L2611 | Yes | `[propext, Classical.choice, Quot.sound]` |
 
-### Part 7: Disjoint `NP` Pairs, Canonical Pairs, GSSZ, & Finite Consistency (`7,337` LoC)
+### Part 7: Disjoint `NP` Pairs, Canonical Pairs, GSZ/GSSZ, & Finite Consistency (`7,337` LoC)
 
 | Paper Claim / Concept | Lean Declaration | Module (`PNP/*.lean`) | Line | Comp. | Verified Axioms |
 | :--- | :--- | :--- | ---: | :--- | :--- |
@@ -181,7 +181,7 @@ The 22 `noncomputable` declarations across all 38 modules are unchanged (all 6 P
 | `(DisjNP, ≤_m^pp)` preorder, `join` LUB, & `P/poly` pullback | `DisjNPPair`, `DisjNPReduces`, `inPPoly_comp_corePolyTimeFn`, `disjNP_join_le_iff` | `DisjointNPPairsCore` | L1255, L1270, L915, L1545 | Yes | `[propext, Classical.choice, Quot.sound]` |
 | Downward closure of separability & `P=NP` / `NP=coNP` collapses | `isSeparableInP_of_reduces`, `isSeparableInPPoly_of_reduces`, `p_eq_np_implies_all_disjNP_separable`, `np_eq_conp_implies_all_disjNP_np_conp_separable` | `DisjointNPPairsCore` | L1342, L1349, L1396, L1417 | Yes | `[propext, Classical.choice, Quot.sound]` / `[propext]` |
 | Razborov canonical pair & simulation functoriality | `canonicalPair`, `optimalSimulates_implies_canonicalPair_reduces`, `pSimulates_implies_canonicalPair_reduces` | `CanonicalPairsAndOptimalSystems` | L247, L267, L285 | Yes | `[propext, Classical.choice, Quot.sound]` |
-| Invertible SAT padding & GSSZ universal representation | `padFormulaWord`, `unpadX`, `gssz_canonicalPair_exists`, `gssz_every_disjNP_equiv_canonicalPair` | `CanonicalPairsAndOptimalSystems` | L580, L659, L1303, L1310 | Yes | `[propext, Classical.choice, Quot.sound]` |
+| Invertible SAT padding & GSZ (*TCS* 2007) universal representation | `padFormulaWord`, `unpadX`, `gssz_canonicalPair_exists`, `gssz_every_disjNP_equiv_canonicalPair` | `CanonicalPairsAndOptimalSystems` | L580, L659, L1303, L1310 | Yes | `[propext, Classical.choice, Quot.sound]` |
 | Full `DisjNP`-completeness & weak-autom. collapse for optimal systems | `optimal_proofSystem_implies_complete_for_all_disjNP`, `optimal_weaklyAutomatizable_implies_all_disjNP_separable`, `optimal_ppolySeparator_implies_all_disjNP_ppoly_separable` | `CanonicalPairsAndOptimalSystems` | L1319, L1327, L1334 | Yes | `[propext, Classical.choice, Quot.sound]` |
 | Exact `InPPoly ↔ InterpCircuit` & `FI ↔ CanonicalPair` equivalence | `inPPoly_iff_exists_interpCircuit_family`, `feasible_interpolation_iff_canonicalPair_separable`, `dagRes_canonicalPair_polySeparable`, `cuttingPlanes_monotone_separable` | `CanonicalPairsInterpolationBridge` | L759, L987, L1042, L1050 | Yes | `[propext, Classical.choice, Quot.sound]` |
 | Split-restriction lifting & BPR canonical-pair / optimal barrier | `SimulatesSplitRestriction`, `hasPPolyCanonicalSeparator_implies_admitsPolyFeasibleInterpolation`, `PolyRefutesDHSplit`, `bonet_pitassi_raz_canonicalPair_barrier` | `CanonicalPairsInterpolationBridge` | L1472, L1483, L1508, L1595 | Yes | `[propext, Classical.choice, Quot.sound]` |

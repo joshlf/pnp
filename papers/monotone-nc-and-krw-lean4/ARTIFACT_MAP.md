@@ -1,8 +1,8 @@
 # Artifact Correspondence Map
 
-Every definition, theorem, and table entry in `main.tex` maps one-to-one to verified Lean 4 declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (`leanprover/lean4:v4.34.0`, snapshot `44f47d7`), audited with zero `sorry`s and zero custom axioms (`Lean.collectAxioms`, `bad = 0`).
+Every definition, theorem, and table entry in `main.tex` maps one-to-one to verified Lean 4 declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (`leanprover/lean4:v4.34.0`, snapshot `b1859d1`), audited with zero `sorry`s and zero custom axioms (`Lean.collectAxioms`, `bad = 0`).
 
-## 1. Audited Module Inventory (14 Modules, 25,116 LoC)
+## 1. Audited Module Inventory (18 Modules, 31,899 LoC)
 
 | Module (`PNP/`) | LoC | Total Decls | Exported | `#[]` | Choice-Free | Uses Choice | Computable | Noncomputable |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -15,23 +15,29 @@ Every definition, theorem, and table entry in `main.tex` maps one-to-one to veri
 | `MonotoneNCHierarchySeparations.lean` | 811 | 180 | 101 | 12 | 130 | 50 | 180 | 0 |
 | *Subtotal (Raz--McKenzie `mNC`)* | *4,699* | *1,004* | *533* | *218* | *705* | *299* | *1,004* | *0* |
 | `KRWBlockCompositionCore.lean` | 2,113 | 703 | 529 | 467 | 664 | 39 | 703 | 0 |
-| `UniversalRelationKRWLowerBound.lean` | 2,802 | 424 | 251 | 218 | 339 | 85 | 424 | 0 |
+| `UniversalRelationKRWLowerBound.lean` | 2,801 | 424 | 251 | 218 | 339 | 85 | 424 | 0 |
 | `MultiplexorAndKRWToPNotInNC1.lean` | 1,941 | 327 | 296 | 51 | 267 | 60 | 327 | 0 |
 | `KRWMonotoneVsNonMonotoneBarrier.lean` | 768 | 140 | 122 | 70 | 108 | 32 | 140 | 0 |
-| *Subtotal (KRW Composition Core)* | *7,624* | *1,594* | *1,198* | *806* | *1,378* | *216* | *1,594* | *0* |
+| *Subtotal (KRW Composition Core)* | *7,623* | *1,594* | *1,198* | *806* | *1,378* | *216* | *1,594* | *0* |
 | `PredictabilityAndDeficiencyCore.lean` | 1,410 | 149 | 129 | 3 | 65 | 84 | 149 | 0 |
 | `SemiMonotoneKRWComposition.lean` | 3,331 | 554 | 444 | 199 | 360 | 194 | 546 | 8 |
-| `DinurMeirTopDownFormulaDepth.lean` | 2,044 | 262 | 188 | 35 | 104 | 158 | 248 | 14 |
+| `DinurMeirTopDownFormulaDepth.lean` | 2,043 | 262 | 188 | 35 | 104 | 158 | 248 | 14 |
 | `KRWFormulaDepthHorizonAtlas.lean` | 561 | 76 | 76 | 5 | 13 | 63 | 76 | 0 |
-| *Subtotal (Deficiency, Semi-Monotone, Dinur--Meir, & Atlas)* | *7,346* | *1,041* | *837* | *242* | *542* | *499* | *1,019* | *22* |
-| **Total (All 14 Modules)** | **25,116** | **4,921** | **3,486** | **1,718** | **3,688** | **1,233** | **4,899** | **22** |
+| *Subtotal (Deficiency, Semi-Monotone, Dinur--Meir, & Atlas)* | *7,345* | *1,041* | *837* | *242* | *542* | *499* | *1,019* | *22* |
+| `RectangleDAGCore.lean` | 3,110 | 747 | 471 | 358 | 627 | 120 | 746 | 1 |
+| `GGKSResolutionLifting.lean` | 2,256 | 465 | 213 | 129 | 392 | 73 | 465 | 0 |
+| `MonotoneCircuitFromResolutionLB.lean` | 1,056 | 133 | 104 | 16 | 102 | 31 | 133 | 0 |
+| `CommunicationLiftingGrandAtlas.lean` | 363 | 66 | 66 | 0 | 19 | 47 | 66 | 0 |
+| *Subtotal (DAG-Like GGKS Lifting & Atlas)* | *6,785* | *1,411* | *854* | *503* | *1,140* | *271* | *1,410* | *1* |
+| **Total (All 18 Modules)** | **31,899** | **6,332** | **4,340** | **2,221** | **4,828** | **1,504** | **6,309** | **23** |
 
-## 2. Exact Inventory of `noncomputable` Declarations (`22` Total)
+## 2. Exact Inventory of `noncomputable` Declarations (`23` Total)
 
-All `4,899 / 4,921` (`99.55%`) declarations are computable. The `22` (`0.45%`) `noncomputable` declarations are confined strictly to two modules and arise from classical `Nat.find` infima, classical finite-set decidability in simulation gadgets, and rational-valued bipartite edge potentials:
+All `6,309 / 6,332` (`99.64%`) declarations are computable. The `23` (`0.36%`) `noncomputable` declarations are confined strictly to three modules:
 
 - **`SemiMonotoneKRWComposition.lean` (8 exported):** `minMonoDepth` (L244), `minMonoLeafSize` (L250), `restrictPartial` (L848), `packSupportVec` (L1869), `leafVecA` (L1891), `leafGadgetProto` (L1917), `simProtoRec` (L1932), `leafBudget` (L1964).
 - **`DinurMeirTopDownFormulaDepth.lean` (11 exported, 3 private):** `rectEdgeSum` (L258), `weightedKhrapchenkoPotential` (L264), `weightedKhrapchenkoTopDown` (L353), `hammingOnePairs` (L506), `khrapchenkoPotential` (L556), `khrapchenkoTopDownPotential` (L604), `liftCompSet` (L709), `liftVertexMass` (L753), `liftEdgeWeight` (L759), `liftCompEdges` (L796), `maskParitySet` (L1792), plus private helpers `compFiber` (L931), `liftedEdgeSlice` (L1030), `maskedBlockFiber` (L1798).
+- **`RectangleDAGCore.lean` (1 exported):** `PropRectDAG.toRectDAG` (L259, classical `Prop`-to-`Bool` rectangle adapter). All GGKS lifting and lower-bound modules (`GGKSResolutionLifting`, `MonotoneCircuitFromResolutionLB`, `CommunicationLiftingGrandAtlas`) are 100.0% computable.
 
 ## 3. Claim-to-Theorem Correspondence
 
@@ -60,3 +66,8 @@ All `4,899 / 4,921` (`99.55%`) declarations are computable. The `22` (`0.45%`) `
 | Dinur--Meir abstract `TopDownPotential` & weighted Khrapchenko | `DinurMeirTopDownFormulaDepth.lean` | `TopDownPotential`, `topDown_sum_leafRects_le`, `dinur_meir_top_down_leafSize_lb`, `dinur_meir_top_down_depth_lb`, `dinur_meir_depth_shrinkage_lb`, `weightedKhrapchenkoTopDown` (NC), `khrapchenkoTopDownPotential` (NC), `topDown_khrapchenko_formula_depth_lb` | L69, L106, L141, L162, L174, L353, L604, L664 | `[propext, Classical.choice, Quot.sound]` |
 | Arbitrary-`(f, g)` compositional Khrapchenko, variable restriction, & noise-resilient parity | `DinurMeirTopDownFormulaDepth.lean` | `khrapchenkoPotential_blockComp_ge`, `khrapchenko_blockComp_leafSize_lb`, `khrapchenko_blockComp_depth_lb`, `exists_var_restrict_shrink`, `blockComp_parity_noise_resilient_lb` | L1368, L1475, L1492, L1761, L1888 | `[propext, Classical.choice, Quot.sound]` |
 | Grand 5-pillar formula-depth horizon atlas & dichotomy corollary | `KRWFormulaDepthHorizonAtlas.lean` | `MonotoneVsNonMonotoneKWHorizon`, `GMWWSemiMonotoneCompositionPackage`, `TopDownKRWFormulaComplexityPackage`, `KRWGMWWHorizonAtlas`, `krw_gmww_monotone_depth_horizon_atlas`, `monotone_vs_nonmonotone_composition_dichotomy` | L99, L205, L369, L476, L506, L523 | `[propext, Classical.choice, Quot.sound]` |
+| `RectDAG` <-> `MonotoneCircuit` & `TriDAG` <-> `MonotoneRealCircuit` | `RectangleDAGCore.lean` | `RectDAG`, `PropRectDAG.toRectDAG`, `rectDAG_iff_monotoneCircuit`, `TriangleDAG`, `triangleDAG_iff_monotoneRealCircuit` | L124, L259, L1273, L1657, L2150 | `[propext, Classical.choice, Quot.sound]` |
+| `CPProof`, `IsRealUnsatCertificate`, & degree-`≤ 1` `MultiSimplexDAG` extraction | `RectangleDAGCore.lean` | `kwProtocol_to_rectDAG_size`, `cpProof_to_triangleDAG`, `multiSimplexDAG_to_triangleDAG`, `triangleDAG_to_rectDAG_or_monotone` | L1585, L2506, L3019, L3079 | `[propext, Classical.choice, Quot.sound]` |
+| GGKS width simulation & master `RectDAG` size LB | `GGKSResolutionLifting.lean` | `indexGadget`, `liftedSearchCNF`, `ggks_rectDAG_width_simulation`, `ggks_rectDAG_size_lb_from_res_width`, `ggks_rectDAG_size_lb_from_res_width_ge` | L62, L73, L2055, L2233, L2248 | `[propext, Classical.choice, Quot.sound]` |
+| Exponential monotone circuit & `CP` LBs (`Tseitin`, `PHP_n`, `ABSRW`) | `MonotoneCircuitFromResolutionLB.lean` | `liftedMonotoneFn`, `monotoneCircuit_exp_lb_from_res_width`, `liftedTseitin_monotoneCircuit_exp_lb`, `phpCNF_dag_width_lower_bound`, `liftedPHP_rectDAG_and_monotoneCircuit_exp_lb`, `liftedABSRWExpander_monotoneCircuit_exp_lb`, `ggks_cp_size_lb_from_res_width`, `liftedTseitin_cp_exp_lb`, `liftedPHP_cp_exp_lb` | L321, L439, L473, L531, L628, L759, L948, L1008, L1041 | `[propext]` (`liftedMonotoneFn`), Choice (theorems) |
+| Unified Tree-Like, DAG-Like, `CP`, & KRW Lifting Grand Atlas | `CommunicationLiftingGrandAtlas.lean` | `TreeLikeCommunicationLiftingPackage`, `DAGLikeGGKSLiftingPackage`, `CuttingPlanesLiftingPackage`, `KRWCompositionHorizonPackage`, `CommunicationLiftingGrandAtlasPackage`, `communication_lifting_grand_atlas` | L112, L150, L223, L272, L302, L357 | `[propext, Classical.choice, Quot.sound]` |
