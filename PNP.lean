@@ -6,6 +6,9 @@ import PNP.ABSRWGeneratorLowerBounds
 import PNP.AC02FregeResXorSim
 import PNP.AC02FregeWRPBarrier
 import PNP.AC02FregeWRPBarrierCore
+import PNP.AC0FregeDepthHierarchyAtlas
+import PNP.AC0FregeDepthHierarchyLB
+import PNP.AC0FregeMultiSwitchingCore
 import PNP.AC0FregePHPKEval
 import PNP.AC0FregePHPLowerBound
 import PNP.AC0FregePHPSwitchingCore
@@ -661,6 +664,8 @@ import PNP.SheraliAdamsPHPLowerBound
 import PNP.Sigma2bNormalForm
 import PNP.SimplexDAGLiftingCore
 import PNP.SingletonAutomata
+import PNP.SipserDepthPHPUpperBound
+import PNP.SipserDepthTautologiesCore
 import PNP.SlowProgram
 import PNP.SoSAndSheraliAdamsAtlas
 import PNP.SoSWordVerifier

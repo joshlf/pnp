@@ -6,6 +6,9 @@ PNP.ABSRWGeneratorLowerBounds
 PNP.AC02FregeResXorSim
 PNP.AC02FregeWRPBarrier
 PNP.AC02FregeWRPBarrierCore
+PNP.AC0FregeDepthHierarchyAtlas
+PNP.AC0FregeDepthHierarchyLB
+PNP.AC0FregeMultiSwitchingCore
 PNP.AC0FregePHPKEval
 PNP.AC0FregePHPLowerBound
 PNP.AC0FregePHPSwitchingCore
@@ -662,6 +665,8 @@ PNP.SheraliAdamsPHPLowerBound
 PNP.Sigma2bNormalForm
 PNP.SimplexDAGLiftingCore
 PNP.SingletonAutomata
+PNP.SipserDepthPHPUpperBound
+PNP.SipserDepthTautologiesCore
 PNP.SlowProgram
 PNP.SoSAndSheraliAdamsAtlas
 PNP.SoSWordVerifier

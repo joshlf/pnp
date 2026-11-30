@@ -1,5 +1,6 @@
-✔ [3728/3731] Built PNP.QBFLatticeCompleteSeparations (4.4s)
-✔ [3729/3731] Built PNP (4.5s)
-ℹ [3730/3731] Built PNP.AxiomAudit (168s)
-info: PNP/AxiomAudit.lean:766:0: AXIOM_AUDIT_OK declarations=294659 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (3731 jobs).
+ℹ [3713/3736] Replayed PNP.UniformOUHCanonicalOptP
+info: PNP/UniformOUHCanonicalOptP.lean:2746:8: Try this:
+  [apply] rwa [sbUpd_val_ne _ _ (by decide)]
+ℹ [3735/3736] Replayed PNP.AxiomAudit
+info: PNP/AxiomAudit.lean:771:0: AXIOM_AUDIT_OK declarations=295734 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (3736 jobs).
