@@ -1,52 +1,58 @@
 # Artifact Correspondence Map
 
-Every definition, theorem, and table entry in `main.tex` maps one-to-one to verified Lean 4 declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (`leanprover/lean4:v4.34.0`, snapshot `80673b3`), audited with zero `sorry`s and zero custom axioms (`Lean.collectAxioms`, `bad = 0`).
+Every definition, theorem, and table entry in `main.tex` maps one-to-one to verified Lean 4 declarations in [`https://github.com/joshlf/pnp-public`](https://github.com/joshlf/pnp-public) (`leanprover/lean4:v4.34.0`, snapshot `78b4e4d`), audited with zero `sorry`s and zero custom axioms (`Lean.collectAxioms`, `bad = 0`).
 
-## 1. Audited Module Inventory (28 Modules, 74,286 LoC)
+## 1. Audited Module Inventory (32 Modules, 80,835 LoC)
 
 | Pillar / Module (`PNP/`) | LoC | Total Decls | Exported | `#[]` | Choice-Free | Uses Choice | Computable | Noncomp |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | **Sherali--Adams & Lovász--Schrijver (2 mods)** | **6,110** | **1,422** | **1,032** | **563** | **1,274** | **148** | **1,422** | **0** |
 | `SheraliAdamsCore.lean` | 3,494 | 987 | 782 | 397 | 880 | 107 | 987 | 0 |
 | `SheraliAdamsPHPLowerBound.lean` | 2,616 | 435 | 250 | 166 | 394 | 41 | 435 | 0 |
-| **Chvátal--Gomory Closure & Rank (2 mods)** | **4,941** | **634** | **448** | **133** | **468** | **166** | **634** | **0** |
-| `ChvatalGomoryRankCore.lean` | 1,826 | 319 | 234 | 92 | 262 | 57 | 319 | 0 |
+| **Chvátal--Gomory Closure & Rank (2 mods)** | **4,941** | **633** | **447** | **132** | **467** | **166** | **633** | **0** |
+| `ChvatalGomoryRankCore.lean` | 1,826 | 318 | 233 | 91 | 261 | 57 | 318 | 0 |
 | `ChvatalGomoryRankBounds.lean` | 3,115 | 315 | 214 | 41 | 206 | 109 | 315 | 0 |
-| **Stabbing Planes (3 mods)** | **9,984** | **2,095** | **1,127** | **484** | **1,564** | **531** | **2,095** | **0** |
-| `StabbingPlanesCore.lean` | 3,223 | 989 | 564 | 331 | 934 | 55 | 989 | 0 |
+| **Stabbing Planes (3 mods)** | **9,984** | **2,094** | **1,126** | **483** | **1,563** | **531** | **2,094** | **0** |
+| `StabbingPlanesCore.lean` | 3,223 | 988 | 563 | 330 | 933 | 55 | 988 | 0 |
 | `StabbingPlanesTseitinAndPHP.lean` | 3,488 | 664 | 263 | 43 | 310 | 354 | 664 | 0 |
 | `StabbingPlanesLowerBounds.lean` | 3,273 | 442 | 300 | 110 | 320 | 122 | 442 | 0 |
-| **Bit-PHP CP & Semantic vs. Syntactic CP (7 mods)** | **18,944** | **4,011** | **1,108** | **571** | **2,761** | **1,250** | **3,993** | **18** |
-| `MonotoneUnsatCertificateCore.lean` | 1,575 | 205 | 94 | 36 | 193 | 12 | 204 | 1 |
+| **Bit-PHP CP & Semantic vs. Syntactic CP (7 mods)** | **18,944** | **4,006** | **1,103** | **566** | **2,756** | **1,250** | **3,988** | **18** |
+| `MonotoneUnsatCertificateCore.lean` | 1,575 | 202 | 91 | 33 | 190 | 12 | 201 | 1 |
 | `BitPigeonholeCPLowerBound.lean` | 2,942 | 336 | 191 | 19 | 179 | 157 | 326 | 10 |
 | `PKFregeToFregeCompiler.lean` | 2,796 | 892 | 8 | 92 | 471 | 421 | 892 | 0 |
 | `UnaryVsBinaryPigeonholeDichotomy.lean` | 2,190 | 511 | 63 | 20 | 268 | 243 | 510 | 1 |
-| `SemanticVsSyntacticCuttingPlanes.lean` | 3,332 | 744 | 438 | 224 | 546 | 198 | 744 | 0 |
-| `SemanticVsSyntacticCPSeparation.lean` | 3,496 | 662 | 165 | 95 | 528 | 134 | 658 | 4 |
+| `SemanticVsSyntacticCuttingPlanes.lean` | 3,332 | 743 | 437 | 223 | 545 | 198 | 743 | 0 |
+| `SemanticVsSyntacticCPSeparation.lean` | 3,496 | 661 | 164 | 94 | 527 | 134 | 657 | 4 |
 | `FHL16SeparationAndKSemCP.lean` | 2,613 | 661 | 149 | 85 | 576 | 85 | 659 | 2 |
-| **Blackboard Proof Space (6 mods)** | **16,893** | **3,560** | **1,475** | **564** | **1,812** | **1,748** | **3,511** | **49** |
+| **Blackboard Proof Space (6 mods)** | **16,893** | **3,532** | **1,447** | **563** | **1,793** | **1,739** | **3,483** | **49** |
 | `BlackboardProofSpaceCore.lean` | 2,421 | 1,011 | 581 | 353 | 678 | 333 | 995 | 16 |
-| `BlackboardSpaceSimulations.lean` | 2,776 | 638 | 106 | 55 | 223 | 415 | 627 | 11 |
-| `GalesiPudlakThapenCPSpace.lean` | 3,282 | 614 | 154 | 51 | 488 | 126 | 614 | 0 |
-| `GalesiKolodziejczykThapenPCRSpace.lean` | 2,810 | 345 | 240 | 33 | 111 | 234 | 341 | 4 |
-| `PCRShadowLocalityAndMatching.lean` | 2,992 | 392 | 309 | 3 | 114 | 278 | 390 | 2 |
+| `BlackboardSpaceSimulations.lean` | 2,776 | 637 | 105 | 54 | 222 | 415 | 626 | 11 |
+| `GalesiPudlakThapenCPSpace.lean` | 3,282 | 607 | 147 | 51 | 481 | 126 | 607 | 0 |
+| `GalesiKolodziejczykThapenPCRSpace.lean` | 2,810 | 326 | 221 | 33 | 100 | 226 | 322 | 4 |
+| `PCRShadowLocalityAndMatching.lean` | 2,992 | 391 | 308 | 3 | 114 | 277 | 389 | 2 |
 | `AlgebraicVsSemiAlgebraicSpaceAtlas.lean` | 2,612 | 560 | 85 | 69 | 198 | 362 | 544 | 16 |
-| **SoS Size--Degree, O'Donnell, & `TreeRef` (8 mods)** | **17,414** | **1,834** | **984** | **161** | **835** | **999** | **1,812** | **22** |
+| **SoS Size--Degree, O'Donnell, & `TreeRef` (8 mods)** | **16,391** | **1,773** | **981** | **156** | **811** | **962** | **1,751** | **22** |
 | `SumOfSquaresCoreAndDuality.lean` | 2,089 | 366 | 351 | 38 | 154 | 212 | 366 | 0 |
 | `AtseriasHakoniemiSizeDegree.lean` | 2,911 | 284 | 97 | 28 | 104 | 180 | 284 | 0 |
 | `ExpanderSoSLowerBounds.lean` | 1,473 | 195 | 61 | 28 | 116 | 79 | 190 | 5 |
-| `BinaryRatPolyWordCore.lean` | 1,565 | 171 | 123 | 19 | 74 | 97 | 171 | 0 |
-| `SAAndSoSWordVerifiers.lean` | 3,340 | 247 | 27 | 16 | 107 | 140 | 245 | 2 |
+| `BinaryRatPolyWordCore.lean` | 1,565 | 169 | 121 | 19 | 72 | 97 | 169 | 0 |
+| `SAAndSoSWordVerifiers.lean` | 2,317 | 189 | 27 | 12 | 86 | 103 | 187 | 2 |
 | `SoSWordVerifier.lean` | 1,444 | 91 | 45 | 3 | 32 | 59 | 89 | 2 |
-| `ODonnellSoSBitComplexity.lean` | 3,157 | 354 | 216 | 22 | 175 | 179 | 341 | 13 |
+| `ODonnellSoSBitComplexity.lean` | 3,157 | 353 | 215 | 21 | 174 | 179 | 340 | 13 |
 | `SoSAndSheraliAdamsAtlas.lean` | 1,435 | 126 | 64 | 7 | 73 | 53 | 126 | 0 |
-| **Grand Total (28 Modules)** | **74,286** | **13,556** | **6,174** | **2,476** | **8,714** | **4,842** | **13,467** | **89** |
+| **Semidefinite Lovász--Schrijver (`LS₊`, 4 mods)** | **7,572** | **1,245** | **940** | **360** | **547** | **698** | **1,243** | **2** |
+| `LovaszSchrijverPSDCore.lean` | 2,645 | 690 | 537 | 217 | 303 | 387 | 689 | 1 |
+| `CliqueCardinalityLSPlusSeparation.lean` | 2,412 | 377 | 276 | 142 | 209 | 168 | 376 | 1 |
+| `LSPlusProtectionAndPHPLowerBound.lean` | 2,069 | 166 | 118 | 1 | 33 | 133 | 166 | 0 |
+| `LiftAndProjectGrandAtlas.lean` | 446 | 12 | 9 | 0 | 2 | 10 | 12 | 0 |
+| **Grand Total (32 Modules)** | **80,835** | **14,705** | **7,076** | **2,823** | **9,211** | **5,494** | **14,614** | **91** |
 
-- **Choice-free rate:** `8,714 / 13,556` (`64.3%`).
-- **Computability rate:** `13,467 / 13,556` (`99.34%`). Pillars 1, 2, and 3 (`7` modules), `PKFregeToFregeCompiler`, `SemanticVsSyntacticCuttingPlanes`, `GalesiPudlakThapenCPSpace`, `SumOfSquaresCoreAndDuality`, `AtseriasHakoniemiSizeDegree`, `BinaryRatPolyWordCore`, and `SoSAndSheraliAdamsAtlas` are `100.0%` computable (`0` `noncomputable`). The `89` (`0.66%`) `noncomputable` declarations arise from:
+- **Choice-free rate:** `9,211 / 14,705` (`62.6%`).
+- **Computability rate:** `14,614 / 14,705` (`99.38%`). Pillars 1, 2, and 3 (`7` modules), `PKFregeToFregeCompiler`, `SemanticVsSyntacticCuttingPlanes`, `GalesiPudlakThapenCPSpace`, `SumOfSquaresCoreAndDuality`, `AtseriasHakoniemiSizeDegree`, `BinaryRatPolyWordCore`, `SoSAndSheraliAdamsAtlas`, `LSPlusProtectionAndPHPLowerBound`, and `LiftAndProjectGrandAtlas` are `100.0%` computable (`0` `noncomputable`). The `91` (`0.62%`) `noncomputable` declarations arise from:
   - `Bit-PHP` & `SemCP` (`18`): graph-approximation/real-circuit helpers (`BitPigeonholeCPLowerBound` [10], `MonotoneUnsatCertificateCore` [1], `UnaryVsBinaryPigeonholeDichotomy` [1]) and FHL16 translation helpers (`SemanticVsSyntacticCPSeparation` [4], `FHL16SeparationAndKSemCP` [2]).
   - `Blackboard Proof Space` (`49`): generic `[Field F]` `PCR` polynomial/support measures over Mathlib `Finset` / `MvPolynomial` (`BlackboardProofSpaceCore` [16], `BlackboardSpaceSimulations` [11], `GalesiKolodziejczykThapenPCRSpace` [4], `PCRShadowLocalityAndMatching` [2], `AlgebraicVsSemiAlgebraicSpaceAtlas` [16]).
   - `SoS Size--Degree` & `O'Donnell` (`22`): expander Fourier pseudo-expectations (`ExpanderSoSLowerBounds` [5]), `CookReckhowVerifier` wrappers (`SAAndSoSWordVerifiers` [2]: `saVerifier`, `saSystem`; `SoSWordVerifier` [2]: `sosVerifier`, `sosSystem`), and Mathlib `MvPolynomial (Fin (n+1)) ℚ` polynomial definitions (`ODonnellSoSBitComplexity` [13]).
+  - `Semidefinite Lovász--Schrijver (LS₊)` (`2`): `lsPlusToSoS` (`LovaszSchrijverPSDCore` [1], L2181) and `cliquePolytope_lsPlus_cliqueIneq_deriv` (`CliqueCardinalityLSPlusSeparation` [1], L466).
 
 ## 2. Claim-to-Theorem Correspondence
 
@@ -64,6 +70,10 @@ Every definition, theorem, and table entry in `main.tex` maps one-to-one to veri
 | GKT `PCR_F` space--width, Bonacina quadratic total space, `O(1)` `CP` vs `Omega(n)` `PCR_F` | `GalesiKolodziejczykThapenPCRSpace.lean`, `AlgebraicVsSemiAlgebraicSpaceAtlas.lean` | `pcr_monomial_space_bounds_res_width`, `res_total_space_quadratic_in_width`, `cp_const_space_strictly_separates_from_pcr_and_res_space`, `blackboard_proof_space_grand_atlas` | L2048, L2252; L2465, L2541 | `[propext, Classical.choice, Quot.sound]` |
 | `SoS` soundness, pseudo-expectation duality, `SA -> SoS` | `SumOfSquaresCoreAndDuality.lean` | `sos_cnf_sound`, `sa_embeds_into_sos`, `sos_sound_via_pseudoExpectation` | L1261, L1488, L1605 | `[propext, Classical.choice, Quot.sound]` |
 | Atserias--Hakoniemi size--degree & Grigoriev/Schoenebeck `2^{Omega(n)}` expander LBs | `AtseriasHakoniemiSizeDegree.lean`, `ExpanderSoSLowerBounds.lean` | `sos_degree_to_monomial_size_lb_quad`, `sa_degree_to_saSize_lb`, `expander_sos_exp_monomial_size_lb`, `expander_sa_exp_size_lb` | L1572, L2874; L1363, L1412 | `[propext, Classical.choice, Quot.sound]` |
-| Clocked `BinaryMachine` verifiers `saVerifier` & `sosVerifier` | `SAAndSoSWordVerifiers.lean`, `SoSWordVerifier.lean` | `saVerifier` (NC), `saVerifier_accepts_cnf_sound`, `sosVerifier` (NC), `sosVerifier_accepts_cnf_sound`, `sosVerifier_complete_of_saProof` | L2227, L2243; L1140, L1156, L1433 | `[propext, Classical.choice, Quot.sound]` |
+| Clocked `BinaryMachine` verifiers `saVerifier` & `sosVerifier` | `SAAndSoSWordVerifiers.lean`, `SoSWordVerifier.lean` | `saVerifier` (NC), `saVerifier_accepts_cnf_sound`, `sosVerifier` (NC), `sosVerifier_accepts_cnf_sound`, `sosVerifier_complete_of_saProof` | L2181, L2197; L1140, L1156, L1433 | `[propext, Classical.choice, Quot.sound]` |
 | O'Donnell degree-2 `2^{2^{Omega(n)}}` coeff / `2^{Omega(n)}` bit LB & `TreeRef` collapse | `ODonnellSoSBitComplexity.lean` | `odonnell_has_deg2_sos_proof`, `odonnell_sos_doubly_exp_coeff_lb`, `odonnell_sos_exponential_bit_complexity`, `treeRef_low_degree_sa_obstruction` | L648, L923, L1138, L3094 | `[propext, Classical.choice, Quot.sound]` |
 | Linear-`PHP` degree-2 `SoS`, `TreeSA <_p SA`, `DAGRes <=_p SA <=_p SoS`, & Grand Atlas | `SoSAndSheraliAdamsAtlas.lean` | `linearPhp_deg2_sos_refutation`, `treesa_strictly_weaker_than_sa`, `dagRes_le_p_sa_le_p_sos`, `sos_sherali_adams_tradeoff_and_bit_complexity_atlas` | L513, L1188, L1204, L1344 | `[propext, Classical.choice, Quot.sound]` |
+| Dynamic rational `LS₊` core, `LS <=_p LS₊`, `1`-round `LS₊ <-> Deg2SoS`, `LS₊ -> SoS`, `n`-round completeness | `LovaszSchrijverPSDCore.lean` | `lsPlusProof_sound`, `ls_simulates_in_lsPlus`, `lsPlus_round1_iff_deg2_sos`, `lsPlusToSoS` (NC), `lsPlus_embeds_in_sos`, `lsPlus_cnf_complete_in_n_rounds` | L828, L1084, L1745, L2181, L2209, L2590 | `[propext, Quot.sound]` (`lsPlusRefutation_sound` `#[]`); Choice (others) |
+| Round-1 `O(n^2)` Clique / `O(n^3)` `PHP_n` `LS₊` UBs vs. `n - 2` `LS` LB & `TreeSA <_p LS₊` | `CliqueCardinalityLSPlusSeparation.lean` | `cliquePolytope_lsPlus_cliqueIneq_deriv` (NC), `cliquePolytope_lsPlus_cliqueIneq_round1`, `clique_linear_ls_round_lb`, `php_lsPlus_round1_poly_refutation`, `treeSA_strictly_p_dominated_by_lsPlus` | L466, L476, L2097, L2243, L2401 | `[propext, Classical.choice, Quot.sound]` |
+| Constructive `ℚ` `L D Lᵀ` PSD duality, `M_+(PHP_n) = empty`, & `Omega(n)` Cube/Parity/Tseitin `LS₊` LBs | `LSPlusProtectionAndPHPLowerBound.lean` | `isRatSOSPSD_iff_exists_ldlt`, `allCubeCNF_lsPlus_linear_round_lb`, `unsatParityCNF_lsPlus_linear_round_lb`, `lsPlus_expander_tseitin_linear_round_lb`, `php_has_no_psd_protection_witness`, `php_lsPlus_vs_ls_and_cg` | L538, L1301, L1320, L1749, L1919, L2054 | `[propext, Classical.choice, Quot.sound]` (`IsRatSOSPSD`, `LDLTFactorization` `#[]`) |
+| 5-system `LS₊` synthesis & separation matrix | `LiftAndProjectGrandAtlas.lean` | `lsPlus_rat_sos_psd_and_ldlt_duality`, `lsPlus_simulation_and_completeness_chain`, `clique_lsPlus_vs_ls_and_cg_separation`, `php_five_system_separation_atlas`, `lift_and_project_semidefinite_grand_atlas`, `lsPlus_grand_separation_matrix` | L83, L158, L213, L241, L344, L407 | `[propext, Classical.choice, Quot.sound]` |
