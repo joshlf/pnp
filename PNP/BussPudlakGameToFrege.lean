@@ -940,72 +940,125 @@ private theorem list_getElem_idx_eq {α : Type} (l : List α) {i j : Nat}
     (h : i = j) (hi : i < l.length) (hj : j < l.length) : l[i]'hi = l[j]'hj := by
   subst h; rfl
 
+private theorem take_len_half (φ ψ : Form) (rest : List Form) :
+    ((φ :: ψ :: rest).take ((φ :: ψ :: rest).length / 2)).length ≤ (rest.length + 3) / 2 := by
+  simp only [List.length_take, List.length_cons]; omega
+
+private theorem drop_len_half (φ ψ : Form) (rest : List Form) :
+    ((φ :: ψ :: rest).drop ((φ :: ψ :: rest).length / 2)).length = (rest.length + 3) / 2 := by
+  simp only [List.length_drop, List.length_cons]; omega
+
+private theorem take_lt_len (φ ψ : Form) (rest : List Form) :
+    ((φ :: ψ :: rest).take ((φ :: ψ :: rest).length / 2)).length < (φ :: ψ :: rest).length := by
+  simp only [List.length_take, List.length_cons]; omega
+
+private theorem drop_lt_len (φ ψ : Form) (rest : List Form) :
+    ((φ :: ψ :: rest).drop ((φ :: ψ :: rest).length / 2)).length < (φ :: ψ :: rest).length := by
+  simp only [List.length_drop, List.length_cons]; omega
+
+private theorem take_idx_lt {all : List Form} {mid j : Nat}
+    (hj : j < (all.take mid).length) : j < all.length := by
+  simp only [List.length_take] at hj; omega
+
+private theorem drop_idx_lt {all : List Form} {mid j : Nat}
+    (hj : j < (all.drop mid).length) : mid + j < all.length := by
+  rw [List.length_drop] at hj; omega
+
+private theorem ceilLog2_half_add (φ ψ : Form) (rest : List Form) (r : Nat) :
+    ceilLog2 ((rest.length + 3) / 2) + r + 1 ≤ ceilLog2 (φ :: ψ :: rest).length + r := by
+  change ceilLog2 ((rest.length + 3) / 2) + r + 1 ≤ ceilLog2 (rest.length + 2) + r
+  rw [ceilLog2]; omega
+
+private theorem ceilLog2_two_half_add (φ ψ : Form) (rest : List Form) (r : Nat) :
+    2 * ceilLog2 ((rest.length + 3) / 2) + 1 + r + 1 = 2 * ceilLog2 (φ :: ψ :: rest).length + r := by
+  change _ = 2 * ceilLog2 (rest.length + 2) + r
+  rw [ceilLog2]; omega
+
+private abbrev halfL (xs : List Form) : List Form := xs.take (xs.length / 2)
+private abbrev halfR (xs : List Form) : List Form := xs.drop (xs.length / 2)
+
+private def WinSubtree.widenR {d S r₁ r₂ : Nat} {τ : LiarState}
+    (h : r₁ ≤ r₂) (t : WinSubtree d S r₁ τ) : WinSubtree d S r₂ τ :=
+  t.widen (Nat.le_refl d) (Nat.le_refl S) h
+
+private def askBool {d S r : Nat} {τ : LiarState} (b : Bool) (q : Form)
+    (hq : DepthBoundedQuery d S q) (wMatch : WinSubtree d S r ((q, b) :: τ))
+    (wOther : WinSubtree d S r ((q, !b) :: τ)) : WinSubtree d S (r + 1) τ :=
+  match b with
+  | true => .ask q hq wOther wMatch
+  | false => .ask q hq wMatch wOther
+
+private abbrev ExtRec (d S r : Nat) (b : Bool) (op : List Form → Form) (sub : List Form)
+    (j : Nat) (τ : LiarState) :=
+  j < sub.length → ∀ τ' : LiarState, (op sub, b) ∈ τ' → (∀ p ∈ τ, p ∈ τ') →
+    WinSubtree d S (ceilLog2 sub.length + r) τ'
+
+private def extractBoolStep {d S r : Nat} (b : Bool) (op : List Form → Form)
+    (φ ψ : Form) (rest : List Form) (i : Nat) (hi : i < (φ :: ψ :: rest).length) (τ : LiarState)
+    (hdbL : DepthBoundedQuery d S (op (halfL (φ :: ψ :: rest))))
+    (hdbR : DepthBoundedQuery d S (op (halfR (φ :: ψ :: rest))))
+    (doneL : WinSubtree d S (ceilLog2 (halfL (φ :: ψ :: rest)).length + r)
+      ((op (halfL (φ :: ψ :: rest)), !b) :: τ))
+    (doneR : WinSubtree d S (ceilLog2 (halfR (φ :: ψ :: rest)).length + r)
+      ((op (halfR (φ :: ψ :: rest)), !b) :: τ))
+    (recL : ExtRec d S r b op (halfL (φ :: ψ :: rest)) i τ)
+    (recR : (φ :: ψ :: rest).length / 2 ≤ i →
+      ExtRec d S r b op (halfR (φ :: ψ :: rest)) (i - (φ :: ψ :: rest).length / 2) τ) :
+    WinSubtree d S (ceilLog2 (φ :: ψ :: rest).length + r) τ := by
+  let all := φ :: ψ :: rest; let mid := all.length / 2
+  cases Nat.decLt i mid with
+  | isTrue hlt =>
+      have hiL : i < (all.take mid).length := by
+        simp only [all, mid, List.length_take, List.length_cons] at hlt hi ⊢; omega
+      have hlog : ceilLog2 (all.take mid).length + r + 1 ≤ ceilLog2 all.length + r :=
+        Nat.le_trans
+          (Nat.add_le_add_right (Nat.add_le_add_right (ceilLog2_mono _ _ (take_len_half φ ψ rest)) r) 1)
+          (ceilLog2_half_add φ ψ rest r)
+      exact (askBool b (op (all.take mid)) hdbL
+        (recL hiL _ List.mem_cons_self (fun _ hp => List.mem_cons_of_mem _ hp)) doneL).widenR hlog
+  | isFalse hge =>
+      have hiR : i - mid < (all.drop mid).length := by
+        simp only [all, mid, List.length_drop, List.length_cons] at hge hi ⊢; omega
+      have hlog : ceilLog2 (all.drop mid).length + r + 1 ≤ ceilLog2 all.length + r := by
+        rw [drop_len_half φ ψ rest]; exact ceilLog2_half_add φ ψ rest r
+      exact (askBool b (op (all.drop mid)) hdbR
+        (recR (Nat.le_of_not_lt hge) hiR _ List.mem_cons_self
+          (fun _ hp => List.mem_cons_of_mem _ hp)) doneR).widenR hlog
+
 /-- **Gadget A1 (`andTrueExtract`):** given `(balancedAnd xs, true) ∈ τ` and `i < xs.length`,
 extracts `(xs[i], true)` in at most `ceilLog2 xs.length` queries. -/
 def andTrueExtract {d S r : Nat} (xs : List Form) (i : Nat) (hi : i < xs.length)
     (τ : LiarState) (ht : (balancedAnd xs, true) ∈ τ)
     (hdb : DepthBoundedQuery d S (balancedAnd xs))
     (cont : (τ' : LiarState) → (∀ p ∈ τ, p ∈ τ') → (xs[i], true) ∈ τ' → WinSubtree d S r τ') :
-    WinSubtree d S (ceilLog2 xs.length + r) τ :=
-  match xs, hi, ht, hdb, cont with
-  | [φ], hi, ht, _, cont => by
-      have hi0 : i = 0 := by simp only [List.length_cons, List.length_nil] at hi; omega
-      subst hi0
-      rw [balancedAnd] at ht
-      simpa [ceilLog2] using cont τ (fun _ hp => hp) ht
-  | φ :: ψ :: rest, hi, ht, hdb, cont => by
-      let all := φ :: ψ :: rest
-      let mid := all.length / 2
-      have hsub := balancedAnd_sub_bounds hdb.1 hdb.2 φ ψ rest rfl
-      have hbt : (Form.and (balancedAnd (all.take mid)) (balancedAnd (all.drop mid)), true) ∈ τ := by
-        rwa [balancedAnd] at ht
-      match Nat.decLt i mid with
-      | isTrue hlt =>
-        have hiL : i < (all.take mid).length := by
-          simp only [all, mid, List.length_take, List.length_cons] at hlt hi ⊢; omega
-        let leftHalf := all.take mid
-        have heq_elem : leftHalf[i] = all[i] := List.getElem_take
-        have hrec : ∀ τ_t : LiarState,
-            (balancedAnd leftHalf, true) ∈ τ_t →
-            (∀ p ∈ τ, p ∈ τ_t) →
-            WinSubtree d S (ceilLog2 leftHalf.length + r) τ_t := fun τ_t htL hinc =>
-          andTrueExtract leftHalf i hiL τ_t htL hsub.1 fun τ' hinc' hm =>
-            cont τ' (fun p hp => hinc' p (hinc p hp)) (heq_elem ▸ hm)
-        have hlog : ceilLog2 leftHalf.length + r + 1 ≤ ceilLog2 all.length + r := by
-          have hlenL : leftHalf.length ≤ (rest.length + 3) / 2 := by
-            simp only [leftHalf, all, mid, List.length_take, List.length_cons]; omega
-          have hm := ceilLog2_mono _ _ hlenL
-          change ceilLog2 leftHalf.length + r + 1 ≤ ceilLog2 (rest.length + 2) + r
-          rw [ceilLog2]; omega
-        exact (WinSubtree.ask (balancedAnd leftHalf) hsub.1
+    WinSubtree d S (ceilLog2 xs.length + r) τ := by
+  cases xs with
+  | nil => exact False.elim (Nat.not_lt_zero _ hi)
+  | cons φ xs' =>
+    cases xs' with
+    | nil =>
+        have hi0 : i = 0 := by simp only [List.length_cons, List.length_nil] at hi; omega
+        subst hi0; rw [balancedAnd] at ht; simpa [ceilLog2] using cont τ (fun _ hp => hp) ht
+    | cons ψ rest =>
+        let all := φ :: ψ :: rest; let mid := all.length / 2
+        have hsub := balancedAnd_sub_bounds hdb.1 hdb.2 φ ψ rest rfl
+        have hbt : (Form.and (balancedAnd (all.take mid)) (balancedAnd (all.drop mid)), true) ∈ τ := by
+          rwa [balancedAnd] at ht
+        exact extractBoolStep true balancedAnd φ ψ rest i hi τ hsub.1 hsub.2
           (WinSubtree.done (.andTrueLeft _ _ (List.mem_cons_of_mem _ hbt) List.mem_cons_self))
-          (hrec _ List.mem_cons_self (fun p hp => List.mem_cons_of_mem _ hp))).widen
-          (Nat.le_refl d) (Nat.le_refl S) hlog
-      | isFalse hge =>
-        have hiR : i - mid < (all.drop mid).length := by
-          simp only [all, mid, List.length_drop, List.length_cons] at hge hi ⊢; omega
-        let rightHalf := all.drop mid
-        have heq_elem : rightHalf[i - mid] = all[i] := by
-          dsimp only [rightHalf]; rw [List.getElem_drop]; exact list_getElem_idx_eq all (by omega) _ _
-        have hrec : ∀ τ_t : LiarState,
-            (balancedAnd rightHalf, true) ∈ τ_t →
-            (∀ p ∈ τ, p ∈ τ_t) →
-            WinSubtree d S (ceilLog2 rightHalf.length + r) τ_t := fun τ_t htR hinc =>
-          andTrueExtract rightHalf (i - mid) hiR τ_t htR hsub.2 fun τ' hinc' hm =>
-            cont τ' (fun p hp => hinc' p (hinc p hp)) (heq_elem ▸ hm)
-        have hlog : ceilLog2 rightHalf.length + r + 1 ≤ ceilLog2 all.length + r := by
-          have hlenR : rightHalf.length = (rest.length + 3) / 2 := by
-            simp only [rightHalf, all, mid, List.length_drop, List.length_cons]; omega
-          change ceilLog2 rightHalf.length + r + 1 ≤ ceilLog2 (rest.length + 2) + r
-          rw [ceilLog2, hlenR]; omega
-        exact (WinSubtree.ask (balancedAnd rightHalf) hsub.2
           (WinSubtree.done (.andTrueRight _ _ (List.mem_cons_of_mem _ hbt) List.mem_cons_self))
-          (hrec _ List.mem_cons_self (fun p hp => List.mem_cons_of_mem _ hp))).widen
-          (Nat.le_refl d) (Nat.le_refl S) hlog
+          (fun hiL τ_t htL hinc =>
+            andTrueExtract (all.take mid) i hiL τ_t htL hsub.1 fun τ' hinc' hm =>
+              cont τ' (fun p hp => hinc' p (hinc p hp)) (List.getElem_take ▸ hm))
+          (fun hge hiR τ_t htR hinc =>
+            andTrueExtract (all.drop mid) (i - mid) hiR τ_t htR hsub.2 fun τ' hinc' hm =>
+              let rhs := all.drop mid
+              have heq : rhs[i - mid] = all[i] := by
+                dsimp only [rhs]; rw [List.getElem_drop]
+                exact list_getElem_idx_eq all (by dsimp only [all, mid]; omega) _ _
+              cont τ' (fun p hp => hinc' p (hinc p hp)) (heq ▸ hm))
 termination_by xs.length
-decreasing_by
-  · simp only [leftHalf, all, mid, List.length_take, List.length_cons]; omega
-  · simp only [rightHalf, all, mid, List.length_drop, List.length_cons]; omega
+decreasing_by all_goals (simp_wf; subst_vars; simp only [List.length_cons]; omega)
 
 /-- **Gadget O1 (`orFalseExtract`):** given `(balancedOr xs, false) ∈ τ` and `i < xs.length`,
 extracts `(xs[i], false)` in at most `ceilLog2 xs.length` queries. -/
@@ -1013,66 +1066,98 @@ def orFalseExtract {d S r : Nat} (xs : List Form) (i : Nat) (hi : i < xs.length)
     (τ : LiarState) (hf : (balancedOr xs, false) ∈ τ)
     (hdb : DepthBoundedQuery d S (balancedOr xs))
     (cont : (τ' : LiarState) → (∀ p ∈ τ, p ∈ τ') → (xs[i], false) ∈ τ' → WinSubtree d S r τ') :
-    WinSubtree d S (ceilLog2 xs.length + r) τ :=
-  match xs, hi, hf, hdb, cont with
-  | [φ], hi, hf, _, cont => by
-      have hi0 : i = 0 := by simp only [List.length_cons, List.length_nil] at hi; omega
-      subst hi0
-      rw [balancedOr] at hf
-      simpa [ceilLog2] using cont τ (fun _ hp => hp) hf
-  | φ :: ψ :: rest, hi, hf, hdb, cont => by
-      let all := φ :: ψ :: rest
-      let mid := all.length / 2
-      have hsub := balancedOr_sub_bounds hdb.1 hdb.2 φ ψ rest rfl
-      have hbf : (Form.or (balancedOr (all.take mid)) (balancedOr (all.drop mid)), false) ∈ τ := by
-        rwa [balancedOr] at hf
-      match Nat.decLt i mid with
-      | isTrue hlt =>
-        have hiL : i < (all.take mid).length := by
-          simp only [all, mid, List.length_take, List.length_cons] at hlt hi ⊢; omega
-        let leftHalf := all.take mid
-        have heq_elem : leftHalf[i] = all[i] := List.getElem_take
-        have hrec : ∀ τ_f : LiarState,
-            (balancedOr leftHalf, false) ∈ τ_f →
-            (∀ p ∈ τ, p ∈ τ_f) →
-            WinSubtree d S (ceilLog2 leftHalf.length + r) τ_f := fun τ_f hfL hinc =>
-          orFalseExtract leftHalf i hiL τ_f hfL hsub.1 fun τ' hinc' hm =>
-            cont τ' (fun p hp => hinc' p (hinc p hp)) (heq_elem ▸ hm)
-        have hlog : ceilLog2 leftHalf.length + r + 1 ≤ ceilLog2 all.length + r := by
-          have hlenL : leftHalf.length ≤ (rest.length + 3) / 2 := by
-            simp only [leftHalf, all, mid, List.length_take, List.length_cons]; omega
-          have hm := ceilLog2_mono _ _ hlenL
-          change ceilLog2 leftHalf.length + r + 1 ≤ ceilLog2 (rest.length + 2) + r
-          rw [ceilLog2]; omega
-        exact (WinSubtree.ask (balancedOr leftHalf) hsub.1
-          (hrec _ List.mem_cons_self (fun p hp => List.mem_cons_of_mem _ hp))
-          (WinSubtree.done (.orFalseLeft _ _ (List.mem_cons_of_mem _ hbf) List.mem_cons_self))).widen
-          (Nat.le_refl d) (Nat.le_refl S) hlog
-      | isFalse hge =>
-        have hiR : i - mid < (all.drop mid).length := by
-          simp only [all, mid, List.length_drop, List.length_cons] at hge hi ⊢; omega
-        let rightHalf := all.drop mid
-        have heq_elem : rightHalf[i - mid] = all[i] := by
-          dsimp only [rightHalf]; rw [List.getElem_drop]; exact list_getElem_idx_eq all (by omega) _ _
-        have hrec : ∀ τ_f : LiarState,
-            (balancedOr rightHalf, false) ∈ τ_f →
-            (∀ p ∈ τ, p ∈ τ_f) →
-            WinSubtree d S (ceilLog2 rightHalf.length + r) τ_f := fun τ_f hfR hinc =>
-          orFalseExtract rightHalf (i - mid) hiR τ_f hfR hsub.2 fun τ' hinc' hm =>
-            cont τ' (fun p hp => hinc' p (hinc p hp)) (heq_elem ▸ hm)
-        have hlog : ceilLog2 rightHalf.length + r + 1 ≤ ceilLog2 all.length + r := by
-          have hlenR : rightHalf.length = (rest.length + 3) / 2 := by
-            simp only [rightHalf, all, mid, List.length_drop, List.length_cons]; omega
-          change ceilLog2 rightHalf.length + r + 1 ≤ ceilLog2 (rest.length + 2) + r
-          rw [ceilLog2, hlenR]; omega
-        exact (WinSubtree.ask (balancedOr rightHalf) hsub.2
-          (hrec _ List.mem_cons_self (fun p hp => List.mem_cons_of_mem _ hp))
-          (WinSubtree.done (.orFalseRight _ _ (List.mem_cons_of_mem _ hbf) List.mem_cons_self))).widen
-          (Nat.le_refl d) (Nat.le_refl S) hlog
+    WinSubtree d S (ceilLog2 xs.length + r) τ := by
+  cases xs with
+  | nil => exact False.elim (Nat.not_lt_zero _ hi)
+  | cons φ xs' =>
+    cases xs' with
+    | nil =>
+        have hi0 : i = 0 := by simp only [List.length_cons, List.length_nil] at hi; omega
+        subst hi0; rw [balancedOr] at hf; simpa [ceilLog2] using cont τ (fun _ hp => hp) hf
+    | cons ψ rest =>
+        let all := φ :: ψ :: rest; let mid := all.length / 2
+        have hsub := balancedOr_sub_bounds hdb.1 hdb.2 φ ψ rest rfl
+        have hbf : (Form.or (balancedOr (all.take mid)) (balancedOr (all.drop mid)), false) ∈ τ := by
+          rwa [balancedOr] at hf
+        exact extractBoolStep false balancedOr φ ψ rest i hi τ hsub.1 hsub.2
+          (WinSubtree.done (.orFalseLeft _ _ (List.mem_cons_of_mem _ hbf) List.mem_cons_self))
+          (WinSubtree.done (.orFalseRight _ _ (List.mem_cons_of_mem _ hbf) List.mem_cons_self))
+          (fun hiL τ_f hfL hinc =>
+            orFalseExtract (all.take mid) i hiL τ_f hfL hsub.1 fun τ' hinc' hm =>
+              cont τ' (fun p hp => hinc' p (hinc p hp)) (List.getElem_take ▸ hm))
+          (fun hge hiR τ_f hfR hinc =>
+            orFalseExtract (all.drop mid) (i - mid) hiR τ_f hfR hsub.2 fun τ' hinc' hm =>
+              let rhs := all.drop mid
+              have heq : rhs[i - mid] = all[i] := by
+                dsimp only [rhs]; rw [List.getElem_drop]
+                exact list_getElem_idx_eq all (by dsimp only [all, mid]; omega) _ _
+              cont τ' (fun p hp => hinc' p (hinc p hp)) (heq ▸ hm))
 termination_by xs.length
-decreasing_by
-  · simp only [leftHalf, all, mid, List.length_take, List.length_cons]; omega
-  · simp only [rightHalf, all, mid, List.length_drop, List.length_cons]; omega
+decreasing_by all_goals (simp_wf; subst_vars; simp only [List.length_cons]; omega)
+
+private abbrev AndFindCont (d S r : Nat) (xs : List Form) (τ : LiarState) :=
+  (j : Nat) → (hj : j < xs.length) → (τ' : LiarState) →
+  (∀ p ∈ τ, p ∈ τ') → (xs[j], false) ∈ τ' →
+  (∀ {r₀ : Nat} (i : Nat) (hi : i < j) (τ'' : LiarState),
+    (∀ p ∈ τ', p ∈ τ'') →
+    ((τ₃ : LiarState) → (∀ p ∈ τ'', p ∈ τ₃) → (xs[i]'(Nat.lt_trans hi hj), true) ∈ τ₃ →
+      WinSubtree d S r₀ τ₃) →
+    WinSubtree d S (ceilLog2 xs.length + r₀) τ'') →
+  WinSubtree d S r τ'
+
+private def andFalseFindStep {d S r : Nat} (φ ψ : Form) (rest : List Form)
+    (τ : LiarState) (hf : (balancedAnd (φ :: ψ :: rest), false) ∈ τ)
+    (hdb : DepthBoundedQuery d S (balancedAnd (φ :: ψ :: rest)))
+    (cont : AndFindCont d S r (φ :: ψ :: rest) τ)
+    (recL : ∀ τ₀ : LiarState, (balancedAnd (halfL (φ :: ψ :: rest)), false) ∈ τ₀ →
+      AndFindCont d S r (halfL (φ :: ψ :: rest)) τ₀ →
+      WinSubtree d S (2 * ceilLog2 (halfL (φ :: ψ :: rest)).length + 1 + r) τ₀)
+    (recR : ∀ τ₁ : LiarState, (balancedAnd (halfR (φ :: ψ :: rest)), false) ∈ τ₁ →
+      AndFindCont d S r (halfR (φ :: ψ :: rest)) τ₁ →
+      WinSubtree d S (2 * ceilLog2 (halfR (φ :: ψ :: rest)).length + 1 + r) τ₁) :
+    WinSubtree d S (2 * ceilLog2 (φ :: ψ :: rest).length + 1 + r) τ := by
+  let all := φ :: ψ :: rest; let mid := all.length / 2
+  let leftHalf := all.take mid; let rightHalf := all.drop mid
+  have hsub := balancedAnd_sub_bounds hdb.1 hdb.2 φ ψ rest rfl
+  have hbf : (Form.and (balancedAnd leftHalf) (balancedAnd rightHalf), false) ∈ τ := by
+    dsimp only [leftHalf, rightHalf]; rwa [balancedAnd] at hf
+  have hlenL := take_len_half φ ψ rest; have hlenR := drop_len_half φ ψ rest
+  have hleAllL : ceilLog2 leftHalf.length ≤ ceilLog2 all.length :=
+    ceilLog2_mono _ _ (Nat.le_trans (List.length_take_le mid all) (Nat.div_le_self all.length 2))
+  have hleAllR : ceilLog2 rightHalf.length ≤ ceilLog2 all.length :=
+    ceilLog2_mono _ _ (by simp only [rightHalf, all, List.length_drop, List.length_cons]; omega)
+  have hlogL : 2 * ceilLog2 leftHalf.length + 1 + r ≤ 2 * ceilLog2 ((rest.length + 3) / 2) + 2 + r := by
+    dsimp only [leftHalf, all, mid]; have hm := ceilLog2_mono _ _ hlenL; omega
+  have htot : 2 * ceilLog2 ((rest.length + 3) / 2) + 2 + r + 1 = 2 * ceilLog2 all.length + 1 + r := by
+    change _ = 2 * ceilLog2 (rest.length + 2) + 1 + r; rw [ceilLog2]; omega
+  exact (WinSubtree.ask (balancedAnd leftHalf) hsub.1
+    ((recL _ List.mem_cons_self fun j hj τ' hinc' hm epL =>
+      cont j (take_idx_lt hj) τ' (fun p hp => hinc' p (List.mem_cons_of_mem _ hp)) (List.getElem_take ▸ hm)
+        fun {r₀} i hi τ'' hinc'' k =>
+          (epL i hi τ'' hinc'' fun τ₃ hinc₃ hm₃ =>
+            k τ₃ hinc₃ (List.getElem_take ▸ hm₃)).widenR (Nat.add_le_add_right hleAllL r₀)).widenR hlogL)
+    ((WinSubtree.ask (balancedAnd rightHalf) hsub.2
+      ((recR _ List.mem_cons_self fun j hj τ' hinc' hm epR =>
+        have hjAll := drop_idx_lt hj
+        cont (mid + j) hjAll τ' (fun p hp => hinc' p (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hp)))
+          (List.getElem_drop ▸ hm) fun {r₀} i hi τ'' hinc'' k =>
+            match Nat.decLt i mid with
+            | isTrue hlt =>
+                have hiL : i < leftHalf.length := by
+                  simp only [leftHalf, all, mid, List.length_take, List.length_cons] at hlt ⊢; omega
+                have htL'' := hinc'' _ (hinc' _ (List.mem_cons_of_mem _ List.mem_cons_self))
+                (andTrueExtract leftHalf i hiL τ'' htL'' hsub.1 fun τ₃ hinc₃ hm₃ =>
+                  k τ₃ hinc₃ (List.getElem_take ▸ hm₃)).widenR (Nat.add_le_add_right hleAllL r₀)
+            | isFalse hge =>
+                have hiR : i - mid < j := by omega
+                have hiEq : rightHalf[i - mid]'(Nat.lt_trans hiR hj) = all[i]'(Nat.lt_trans hi hjAll) := by
+                  dsimp only [rightHalf]; rw [List.getElem_drop]; exact list_getElem_idx_eq all (by omega) _ _
+                (epR (i - mid) hiR τ'' hinc'' fun τ₃ hinc₃ hm₃ =>
+                  k τ₃ hinc₃ (hiEq ▸ hm₃)).widenR (Nat.add_le_add_right hleAllR r₀)).widenR (by rw [hlenR]))
+      (WinSubtree.done (.andFalse _ _
+        (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hbf))
+        (List.mem_cons_of_mem _ List.mem_cons_self) List.mem_cons_self))).widenR (by omega))).widenR
+    (Nat.le_of_eq htot)
 
 /-- **Gadget A2 (`andFalseFind`):** given `(balancedAnd xs, false) ∈ τ` (`1 ≤ S`), locates the
 first index `j < xs.length` with `(xs[j], false)` in at most `2 * ceilLog2 xs.length + 1` queries,
@@ -1089,99 +1174,64 @@ def andFalseFind {d S r : Nat} (xs : List Form) (hS1 : 1 ≤ S)
           WinSubtree d S r₀ τ₃) →
         WinSubtree d S (ceilLog2 xs.length + r₀) τ'') →
       WinSubtree d S r τ') :
-    WinSubtree d S (2 * ceilLog2 xs.length + 1 + r) τ :=
-  match xs, hf, hdb, cont with
-  | [], hf, _, _ => by
+    WinSubtree d S (2 * ceilLog2 xs.length + 1 + r) τ := by
+  cases xs with
+  | nil =>
       rw [balancedAnd] at hf
-      have hbot : DepthBoundedQuery d S .bot := ⟨Nat.zero_le d, hS1⟩
-      refine (WinSubtree.ask (r := 0) .bot hbot
+      exact (WinSubtree.ask (r := 0) .bot ⟨Nat.zero_le d, hS1⟩
         (WinSubtree.done (.negSame .bot false (List.mem_cons_of_mem _ hf) List.mem_cons_self))
-        (WinSubtree.done (.botTrue List.mem_cons_self))).widen
-        (Nat.le_refl d) (Nat.le_refl S) (by rw [List.length_nil, ceilLog2]; omega)
-  | [φ], hf, _, cont => by
-      rw [balancedAnd] at hf
-      exact (cont 0 Nat.zero_lt_one τ (fun _ hp => hp) hf
-        (fun _ hi => False.elim (Nat.not_lt_zero _ hi))).widen
-        (Nat.le_refl d) (Nat.le_refl S) (by rw [List.length_singleton, ceilLog2]; omega)
-  | φ :: ψ :: rest, hf, hdb, cont => by
-      let all := φ :: ψ :: rest
-      let mid := all.length / 2
-      let leftHalf := all.take mid
-      let rightHalf := all.drop mid
-      have hsub := balancedAnd_sub_bounds hdb.1 hdb.2 φ ψ rest rfl
-      have hbf : (Form.and (balancedAnd leftHalf) (balancedAnd rightHalf), false) ∈ τ := by
-        dsimp only [leftHalf, rightHalf]; rwa [balancedAnd] at hf
-      have hlenL : leftHalf.length ≤ (rest.length + 3) / 2 := by
-        simp only [leftHalf, all, mid, List.length_take, List.length_cons]; omega
-      have hlenR : rightHalf.length = (rest.length + 3) / 2 := by
-        simp only [rightHalf, all, mid, List.length_drop, List.length_cons]; omega
-      have hleAllL : ceilLog2 leftHalf.length ≤ ceilLog2 (φ :: ψ :: rest).length :=
-        ceilLog2_mono _ _
-          (Nat.le_trans (List.length_take_le mid all) (Nat.div_le_self (φ :: ψ :: rest).length 2))
-      have hleAllR : ceilLog2 rightHalf.length ≤ ceilLog2 (φ :: ψ :: rest).length :=
-        ceilLog2_mono _ _ (by simp only [rightHalf, all, List.length_drop, List.length_cons]; omega)
-      have hlogL : 2 * ceilLog2 leftHalf.length + 1 + r ≤
-          2 * ceilLog2 ((rest.length + 3) / 2) + 1 + r := by
-        have hm := ceilLog2_mono _ _ hlenL; omega
-      have hleft : ∀ τ₀ : LiarState, (balancedAnd leftHalf, false) ∈ τ₀ →
-          (∀ p ∈ τ, p ∈ τ₀) →
-          WinSubtree d S (2 * ceilLog2 ((rest.length + 3) / 2) + 2 + r) τ₀ := fun τ₀ hfL hinc =>
-        (andFalseFind leftHalf hS1 τ₀ hfL hsub.1 fun j hj τ' hinc' hm epL =>
-          have hjAll : j < all.length := by
-            simp only [leftHalf, all, mid, List.length_take, List.length_cons] at hj ⊢; omega
-          have heq : leftHalf[j] = all[j] := List.getElem_take
-          cont j hjAll τ' (fun p hp => hinc' p (hinc p hp)) (heq ▸ hm)
-            fun {r₀} i hi τ'' hinc'' k =>
-              have hiEq : leftHalf[i]'(Nat.lt_trans hi hj) = all[i]'(Nat.lt_trans hi hjAll) :=
-                List.getElem_take
-              (epL i hi τ'' hinc'' fun τ₃ hinc₃ hm₃ => k τ₃ hinc₃ (hiEq ▸ hm₃)).widen
-                (Nat.le_refl d) (Nat.le_refl S) (by omega)).widen
-          (Nat.le_refl d) (Nat.le_refl S) (by omega)
-      have hright : ∀ τ₁ : LiarState, (balancedAnd leftHalf, true) ∈ τ₁ →
-          (∀ p ∈ τ, p ∈ τ₁) →
-          WinSubtree d S (2 * ceilLog2 ((rest.length + 3) / 2) + 2 + r) τ₁ := fun τ₁ htL hinc =>
-        (WinSubtree.ask (balancedAnd rightHalf) hsub.2
-          ((andFalseFind rightHalf hS1 _ List.mem_cons_self hsub.2 fun j hj τ' hinc' hm epR =>
-            have hjAll : mid + j < all.length := by
-              simp only [rightHalf, all, mid, List.length_drop, List.length_cons] at hj ⊢; omega
-            have heq : rightHalf[j] = all[mid + j] := List.getElem_drop
-            cont (mid + j) hjAll τ' (fun p hp => hinc' p (List.mem_cons_of_mem _ (hinc p hp)))
-              (heq ▸ hm) fun {r₀} i hi τ'' hinc'' k =>
-                match Nat.decLt i mid with
-                | isTrue hlt =>
-                  have hiL : i < leftHalf.length := by
-                    simp only [leftHalf, all, mid, List.length_take, List.length_cons] at hlt ⊢
-                    omega
-                  have hiEq : leftHalf[i] = all[i]'(Nat.lt_trans hi hjAll) := List.getElem_take
-                  have htL'' : (balancedAnd leftHalf, true) ∈ τ'' :=
-                    hinc'' _ (hinc' _ (List.mem_cons_of_mem _ htL))
-                  (andTrueExtract leftHalf i hiL τ'' htL'' hsub.1 fun τ₃ hinc₃ hm₃ =>
-                    k τ₃ hinc₃ (hiEq ▸ hm₃)).widen
-                    (Nat.le_refl d) (Nat.le_refl S) (by omega)
-                | isFalse hge =>
-                  have hiR : i - mid < j := by omega
-                  have hiEq : rightHalf[i - mid]'(Nat.lt_trans hiR hj) =
-                      all[i]'(Nat.lt_trans hi hjAll) := by
-                    dsimp only [rightHalf]; rw [List.getElem_drop]; exact list_getElem_idx_eq all (by omega) _ _
-                  (epR (i - mid) hiR τ'' hinc'' fun τ₃ hinc₃ hm₃ =>
-                    k τ₃ hinc₃ (hiEq ▸ hm₃)).widen
-                    (Nat.le_refl d) (Nat.le_refl S) (by omega)).widen
-            (Nat.le_refl d) (Nat.le_refl S) (by rw [hlenR]))
-          (WinSubtree.done (.andFalse _ _
-            (List.mem_cons_of_mem _ (hinc _ hbf)) (List.mem_cons_of_mem _ htL) List.mem_cons_self))).widen
-          (Nat.le_refl d) (Nat.le_refl S) (by omega)
-      have htot : 2 * ceilLog2 ((rest.length + 3) / 2) + 2 + r + 1 =
-          2 * ceilLog2 all.length + 1 + r := by
-        change _ = 2 * ceilLog2 (rest.length + 2) + 1 + r
-        rw [ceilLog2]; omega
-      exact (WinSubtree.ask (balancedAnd leftHalf) hsub.1
-        (hleft _ List.mem_cons_self (fun p hp => List.mem_cons_of_mem _ hp))
-        (hright _ List.mem_cons_self (fun p hp => List.mem_cons_of_mem _ hp))).widen
-        (Nat.le_refl d) (Nat.le_refl S) (Nat.le_of_eq htot)
+        (WinSubtree.done (.botTrue List.mem_cons_self))).widenR (by rw [List.length_nil, ceilLog2]; omega)
+  | cons φ xs' =>
+    cases xs' with
+    | nil =>
+        rw [balancedAnd] at hf
+        exact (cont 0 Nat.zero_lt_one τ (fun _ hp => hp) hf
+          (fun _ hi => False.elim (Nat.not_lt_zero _ hi))).widenR
+          (by rw [List.length_singleton, ceilLog2]; omega)
+    | cons ψ rest =>
+        let all := φ :: ψ :: rest; let mid := all.length / 2
+        have hsub := balancedAnd_sub_bounds hdb.1 hdb.2 φ ψ rest rfl
+        exact andFalseFindStep φ ψ rest τ hf hdb cont
+          (fun τ₀ hfL contL => andFalseFind (all.take mid) hS1 τ₀ hfL hsub.1 contL)
+          (fun τ₁ hfR contR => andFalseFind (all.drop mid) hS1 τ₁ hfR hsub.2 contR)
 termination_by xs.length
-decreasing_by
-  · simp only [leftHalf, all, mid, List.length_take, List.length_cons]; omega
-  · simp only [rightHalf, all, mid, List.length_drop, List.length_cons]; omega
+decreasing_by all_goals (simp_wf; subst_vars; simp only [List.length_cons]; omega)
+
+private abbrev OrFindCont (d S r : Nat) (xs : List Form) (τ : LiarState) :=
+  (j : Nat) → (hj : j < xs.length) → (τ' : LiarState) →
+  (∀ p ∈ τ, p ∈ τ') → (xs[j], true) ∈ τ' → WinSubtree d S r τ'
+
+private def orTrueFindStep {d S r : Nat} (φ ψ : Form) (rest : List Form)
+    (τ : LiarState) (ht : (balancedOr (φ :: ψ :: rest), true) ∈ τ)
+    (hdb : DepthBoundedQuery d S (balancedOr (φ :: ψ :: rest)))
+    (cont : OrFindCont d S r (φ :: ψ :: rest) τ)
+    (recL : ∀ τ₁ : LiarState, (balancedOr (halfL (φ :: ψ :: rest)), true) ∈ τ₁ →
+      OrFindCont d S r (halfL (φ :: ψ :: rest)) τ₁ →
+      WinSubtree d S (2 * ceilLog2 (halfL (φ :: ψ :: rest)).length + r) τ₁)
+    (recR : ∀ τ₀ : LiarState, (balancedOr (halfR (φ :: ψ :: rest)), true) ∈ τ₀ →
+      OrFindCont d S r (halfR (φ :: ψ :: rest)) τ₀ →
+      WinSubtree d S (2 * ceilLog2 (halfR (φ :: ψ :: rest)).length + r) τ₀) :
+    WinSubtree d S (2 * ceilLog2 (φ :: ψ :: rest).length + r) τ := by
+  let all := φ :: ψ :: rest; let mid := all.length / 2
+  let leftHalf := all.take mid; let rightHalf := all.drop mid
+  have hsub := balancedOr_sub_bounds hdb.1 hdb.2 φ ψ rest rfl
+  have hbt : (Form.or (balancedOr leftHalf) (balancedOr rightHalf), true) ∈ τ := by
+    dsimp only [leftHalf, rightHalf]; rwa [balancedOr] at ht
+  have hlenL := take_len_half φ ψ rest; have hlenR := drop_len_half φ ψ rest
+  have hlogL : 2 * ceilLog2 leftHalf.length + r ≤ 2 * ceilLog2 ((rest.length + 3) / 2) + 1 + r := by
+    dsimp only [leftHalf, all, mid]; have hm := ceilLog2_mono _ _ hlenL; omega
+  exact (WinSubtree.ask (balancedOr leftHalf) hsub.1
+    ((WinSubtree.ask (balancedOr rightHalf) hsub.2
+      (WinSubtree.done (.orTrue _ _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hbt))
+        (List.mem_cons_of_mem _ List.mem_cons_self) List.mem_cons_self))
+      ((recR _ List.mem_cons_self fun j hj τ' hinc' hm =>
+        cont (mid + j) (drop_idx_lt hj) τ'
+          (fun p hp => hinc' p (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hp)))
+          (List.getElem_drop ▸ hm)).widenR (by rw [hlenR]))).widenR (by omega))
+    ((recL _ List.mem_cons_self fun j hj τ' hinc' hm =>
+      cont j (take_idx_lt hj) τ' (fun p hp => hinc' p (List.mem_cons_of_mem _ hp))
+        (List.getElem_take ▸ hm)).widenR hlogL)).widenR
+    (Nat.le_of_eq (ceilLog2_two_half_add φ ψ rest r))
 
 /-- **Gadget O2 (`orTrueFind`):** given `(balancedOr xs, true) ∈ τ`, locates some `j < xs.length`
 with `(xs[j], true)` in at most `2 * ceilLog2 xs.length` queries (`0` rounds if `xs = []`). -/
@@ -1190,63 +1240,21 @@ def orTrueFind {d S r : Nat} (xs : List Form)
     (hdb : DepthBoundedQuery d S (balancedOr xs))
     (cont : (j : Nat) → (hj : j < xs.length) → (τ' : LiarState) →
       (∀ p ∈ τ, p ∈ τ') → (xs[j], true) ∈ τ' → WinSubtree d S r τ') :
-    WinSubtree d S (2 * ceilLog2 xs.length + r) τ :=
-  match xs, ht, hdb, cont with
-  | [], ht, _, _ => by
-      rw [balancedOr] at ht
-      exact WinSubtree.done (.botTrue ht)
-  | [φ], ht, _, cont => by
-      rw [balancedOr] at ht
-      simpa [ceilLog2] using cont 0 Nat.zero_lt_one τ (fun _ hp => hp) ht
-  | φ :: ψ :: rest, ht, hdb, cont => by
-      let all := φ :: ψ :: rest
-      let mid := all.length / 2
-      let leftHalf := all.take mid
-      let rightHalf := all.drop mid
-      have hsub := balancedOr_sub_bounds hdb.1 hdb.2 φ ψ rest rfl
-      have hbt : (Form.or (balancedOr leftHalf) (balancedOr rightHalf), true) ∈ τ := by
-        dsimp only [leftHalf, rightHalf]; rwa [balancedOr] at ht
-      have hlenL : leftHalf.length ≤ (rest.length + 3) / 2 := by
-        simp only [leftHalf, all, mid, List.length_take, List.length_cons]; omega
-      have hlenR : rightHalf.length = (rest.length + 3) / 2 := by
-        simp only [rightHalf, all, mid, List.length_drop, List.length_cons]; omega
-      have hlogL : 2 * ceilLog2 leftHalf.length + r ≤
-          2 * ceilLog2 ((rest.length + 3) / 2) + r := by
-        have hm := ceilLog2_mono _ _ hlenL; omega
-      have htrueL : ∀ τ₁ : LiarState, (balancedOr leftHalf, true) ∈ τ₁ →
-          (∀ p ∈ τ, p ∈ τ₁) →
-          WinSubtree d S (2 * ceilLog2 ((rest.length + 3) / 2) + 1 + r) τ₁ := fun τ₁ htL hinc =>
-        (orTrueFind leftHalf τ₁ htL hsub.1 fun j hj τ' hinc' hm =>
-          have hjAll : j < all.length := by
-            simp only [leftHalf, all, mid, List.length_take, List.length_cons] at hj ⊢; omega
-          have heq : leftHalf[j] = all[j] := List.getElem_take
-          cont j hjAll τ' (fun p hp => hinc' p (hinc p hp)) (heq ▸ hm)).widen
-          (Nat.le_refl d) (Nat.le_refl S) (by omega)
-      have hfalseL : ∀ τ₀ : LiarState, (balancedOr leftHalf, false) ∈ τ₀ →
-          (∀ p ∈ τ, p ∈ τ₀) →
-          WinSubtree d S (2 * ceilLog2 ((rest.length + 3) / 2) + 1 + r) τ₀ := fun τ₀ hfL hinc =>
-        (WinSubtree.ask (balancedOr rightHalf) hsub.2
-          (WinSubtree.done (.orTrue _ _
-            (List.mem_cons_of_mem _ (hinc _ hbt)) (List.mem_cons_of_mem _ hfL) List.mem_cons_self))
-          ((orTrueFind rightHalf _ List.mem_cons_self hsub.2 fun j hj τ' hinc' hm =>
-            have hjAll : mid + j < all.length := by
-              simp only [rightHalf, all, mid, List.length_drop, List.length_cons] at hj ⊢; omega
-            have heq : rightHalf[j] = all[mid + j] := List.getElem_drop
-            cont (mid + j) hjAll τ' (fun p hp => hinc' p (List.mem_cons_of_mem _ (hinc p hp)))
-              (heq ▸ hm)).widen (Nat.le_refl d) (Nat.le_refl S) (by rw [hlenR]))).widen
-          (Nat.le_refl d) (Nat.le_refl S) (by omega)
-      have htot : 2 * ceilLog2 ((rest.length + 3) / 2) + 1 + r + 1 =
-          2 * ceilLog2 all.length + r := by
-        change _ = 2 * ceilLog2 (rest.length + 2) + r
-        rw [ceilLog2]; omega
-      exact (WinSubtree.ask (balancedOr leftHalf) hsub.1
-        (hfalseL _ List.mem_cons_self (fun p hp => List.mem_cons_of_mem _ hp))
-        (htrueL _ List.mem_cons_self (fun p hp => List.mem_cons_of_mem _ hp))).widen
-        (Nat.le_refl d) (Nat.le_refl S) (Nat.le_of_eq htot)
+    WinSubtree d S (2 * ceilLog2 xs.length + r) τ := by
+  cases xs with
+  | nil => rw [balancedOr] at ht; exact WinSubtree.done (.botTrue ht)
+  | cons φ xs' =>
+    cases xs' with
+    | nil =>
+        rw [balancedOr] at ht; simpa [ceilLog2] using cont 0 Nat.zero_lt_one τ (fun _ hp => hp) ht
+    | cons ψ rest =>
+        let all := φ :: ψ :: rest; let mid := all.length / 2
+        have hsub := balancedOr_sub_bounds hdb.1 hdb.2 φ ψ rest rfl
+        exact orTrueFindStep φ ψ rest τ ht hdb cont
+          (fun τ₁ htL contL => orTrueFind (all.take mid) τ₁ htL hsub.1 contL)
+          (fun τ₀ htR contR => orTrueFind (all.drop mid) τ₀ htR hsub.2 contR)
 termination_by xs.length
-decreasing_by
-  · simp only [leftHalf, all, mid, List.length_take, List.length_cons]; omega
-  · simp only [rightHalf, all, mid, List.length_drop, List.length_cons]; omega
+decreasing_by all_goals (simp_wf; subst_vars; simp only [List.length_cons]; omega)
 
 /-! ## Section 2: Theorem 2A — Game → Proof Compiler (`TreeLK0`, `FDeriv`, & `AC0FregeRefutation`) -/
 
@@ -1332,10 +1340,7 @@ theorem treeLK0_sound {Γ Δ : List Form} (π : TreeLK0 Γ Δ) (σ : Nat → Boo
   | cut θ _ _ ih₀ ih₁ =>
       obtain ⟨ψ, hψ, hev⟩ := ih₀ hΓ
       rcases List.mem_cons.mp hψ with rfl | hrest
-      · exact ih₁ fun χ hχ => by
-          rcases List.mem_cons.mp hχ with rfl | htl
-          · exact hev
-          · exact hΓ χ htl
+      · exact ih₁ fun χ hχ => (List.mem_cons.mp hχ).elim (fun e => e ▸ hev) (fun t => hΓ χ t)
       · exact ⟨ψ, hrest, hev⟩
   | negL α _ ih =>
       have hn := hΓ (.neg α) List.mem_cons_self
@@ -1347,27 +1352,19 @@ theorem treeLK0_sound {Γ Δ : List Form} (π : TreeLK0 Γ Δ) (σ : Nat → Boo
       cases hα : α.eval σ with
       | false => exact ⟨.neg α, List.mem_cons_self, by simp [Form.eval, hα]⟩
       | true =>
-          obtain ⟨ψ, hψ, hev⟩ := ih fun χ hχ => by
-            rcases List.mem_cons.mp hχ with rfl | htl
-            · exact hα
-            · exact hΓ χ htl
+          obtain ⟨ψ, hψ, hev⟩ := ih fun χ hχ =>
+            (List.mem_cons.mp hχ).elim (fun e => e ▸ hα) (fun t => hΓ χ t)
           exact ⟨ψ, List.mem_cons_of_mem _ hψ, hev⟩
   | andL1 α β _ ih =>
-      have hand := hΓ (.and α β) List.mem_cons_self
-      dsimp only [Form.eval] at hand
+      have hand := hΓ (.and α β) List.mem_cons_self; dsimp only [Form.eval] at hand
       obtain ⟨hα, _⟩ := Bool.and_eq_true_iff.mp hand
-      exact ih fun χ hχ => by
-        rcases List.mem_cons.mp hχ with rfl | htl
-        · exact hα
-        · exact hΓ χ (List.mem_cons_of_mem _ htl)
+      exact ih fun χ hχ =>
+        (List.mem_cons.mp hχ).elim (fun e => e ▸ hα) (fun t => hΓ χ (List.mem_cons_of_mem _ t))
   | andL2 α β _ ih =>
-      have hand := hΓ (.and α β) List.mem_cons_self
-      dsimp only [Form.eval] at hand
+      have hand := hΓ (.and α β) List.mem_cons_self; dsimp only [Form.eval] at hand
       obtain ⟨_, hβ⟩ := Bool.and_eq_true_iff.mp hand
-      exact ih fun χ hχ => by
-        rcases List.mem_cons.mp hχ with rfl | htl
-        · exact hβ
-        · exact hΓ χ (List.mem_cons_of_mem _ htl)
+      exact ih fun χ hχ =>
+        (List.mem_cons.mp hχ).elim (fun e => e ▸ hβ) (fun t => hΓ χ (List.mem_cons_of_mem _ t))
   | andR α β _ _ ih₁ ih₂ =>
       cases hα : α.eval σ with
       | false =>
@@ -1384,17 +1381,12 @@ theorem treeLK0_sound {Γ Δ : List Form} (π : TreeLK0 Γ Δ) (σ : Nat → Boo
               · exact ⟨ψ, List.mem_cons_of_mem _ htl, hev⟩
           | true => exact ⟨.and α β, List.mem_cons_self, by simp [Form.eval, hα, hβ]⟩
   | orL α β _ _ ih₁ ih₂ =>
-      have hor := hΓ (.or α β) List.mem_cons_self
-      dsimp only [Form.eval] at hor
+      have hor := hΓ (.or α β) List.mem_cons_self; dsimp only [Form.eval] at hor
       rcases Bool.or_eq_true_iff.mp hor with hα | hβ
-      · exact ih₁ fun χ hχ => by
-          rcases List.mem_cons.mp hχ with rfl | htl
-          · exact hα
-          · exact hΓ χ (List.mem_cons_of_mem _ htl)
-      · exact ih₂ fun χ hχ => by
-          rcases List.mem_cons.mp hχ with rfl | htl
-          · exact hβ
-          · exact hΓ χ (List.mem_cons_of_mem _ htl)
+      · exact ih₁ fun χ hχ =>
+          (List.mem_cons.mp hχ).elim (fun e => e ▸ hα) (fun t => hΓ χ (List.mem_cons_of_mem _ t))
+      · exact ih₂ fun χ hχ =>
+          (List.mem_cons.mp hχ).elim (fun e => e ▸ hβ) (fun t => hΓ χ (List.mem_cons_of_mem _ t))
   | orR1 α β _ ih =>
       obtain ⟨ψ, hψ, hev⟩ := ih hΓ
       rcases List.mem_cons.mp hψ with heq | htl
@@ -1406,8 +1398,7 @@ theorem treeLK0_sound {Γ Δ : List Form} (π : TreeLK0 Γ Δ) (σ : Nat → Boo
       · rw [heq] at hev; exact ⟨.or α β, List.mem_cons_self, by simp [Form.eval, hev]⟩
       · exact ⟨ψ, List.mem_cons_of_mem _ htl, hev⟩
   | impL α β _ _ ih₁ ih₂ =>
-      have himp := hΓ (.imp α β) List.mem_cons_self
-      dsimp only [Form.eval] at himp
+      have himp := hΓ (.imp α β) List.mem_cons_self; dsimp only [Form.eval] at himp
       cases hα : α.eval σ with
       | false =>
           obtain ⟨ψ, hψ, hev⟩ := ih₁ fun χ hχ => hΓ χ (List.mem_cons_of_mem _ hχ)
@@ -1416,18 +1407,14 @@ theorem treeLK0_sound {Γ Δ : List Form} (π : TreeLK0 Γ Δ) (σ : Nat → Boo
           · exact ⟨ψ, htl, hev⟩
       | true =>
           simp only [hα, Bool.not_true, Bool.false_or] at himp
-          exact ih₂ fun χ hχ => by
-            rcases List.mem_cons.mp hχ with heq | htl
-            · rw [heq]; exact himp
-            · exact hΓ χ (List.mem_cons_of_mem _ htl)
+          exact ih₂ fun χ hχ =>
+            (List.mem_cons.mp hχ).elim (fun e => e ▸ himp) (fun t => hΓ χ (List.mem_cons_of_mem _ t))
   | impR α β _ ih =>
       cases hα : α.eval σ with
       | false => exact ⟨.imp α β, List.mem_cons_self, by simp [Form.eval, hα]⟩
       | true =>
-          obtain ⟨ψ, hψ, hev⟩ := ih fun χ hχ => by
-            rcases List.mem_cons.mp hχ with heq | htl
-            · rw [heq]; exact hα
-            · exact hΓ χ htl
+          obtain ⟨ψ, hψ, hev⟩ := ih fun χ hχ =>
+            (List.mem_cons.mp hχ).elim (fun e => e ▸ hα) (fun t => hΓ χ t)
           rcases List.mem_cons.mp hψ with heq | htl
           · rw [heq] at hev; exact ⟨.imp α β, List.mem_cons_self, by simp [Form.eval, hev]⟩
           · exact ⟨ψ, List.mem_cons_of_mem _ htl, hev⟩
@@ -1496,102 +1483,50 @@ private theorem size_le_stateMaxSize {ψ : Form} {b : Bool} {τ : LiarState}
       · exact Nat.le_max_left _ _
       · exact Nat.le_trans (ih hm) (Nat.le_max_right _ _)
 
+private theorem sub1 {α : Type} {a : α} {xs : List α} (h : a ∈ xs) : ∀ x ∈ [a], x ∈ xs :=
+  fun _ m => List.mem_singleton.mp m ▸ h
+
+private theorem sub2 {α : Type} {a b : α} {xs : List α} (ha : a ∈ xs) (hb : b ∈ xs) :
+    ∀ x ∈ [a, b], x ∈ xs :=
+  fun _ m => (List.mem_cons.mp m).elim (fun e => e ▸ ha) (fun n => List.mem_singleton.mp n ▸ hb)
+
 /-- Compile any computable `LieWitness τ` into an `O(1)`-step `TreeLK0 (trueForms τ) (falseForms τ)`. -/
 def lieWitness_to_treeLK0 (τ : LiarState) :
     LieWitness τ → TreeLK0 (trueForms τ) (falseForms τ)
-  | .clash ψ ht hf =>
-      .struct _ _ (fun _ hx => by rw [List.mem_singleton.mp hx]; exact mem_trueForms ht)
-        (fun _ hx => by rw [List.mem_singleton.mp hx]; exact mem_falseForms hf) (.ax ψ)
-  | .botTrue hb =>
-      .struct _ _ (fun _ hx => by rw [List.mem_singleton.mp hx]; exact mem_trueForms hb)
-        (fun _ hx => by cases hx) .botL
+  | .clash ψ ht hf => .struct _ _ (sub1 (mem_trueForms ht)) (sub1 (mem_falseForms hf)) (.ax ψ)
+  | .botTrue hb => .struct _ _ (sub1 (mem_trueForms hb)) (fun _ hx => by cases hx) .botL
   | .negSame α true hn ha =>
-      .struct _ _
-        (fun x hx => by
-          rcases List.mem_cons.mp hx with rfl | h1
-          · exact mem_trueForms hn
-          · rw [List.mem_singleton.mp h1]; exact mem_trueForms ha)
-        (fun _ hx => by cases hx)
-        (.negL α (.ax α))
+      .struct _ _ (sub2 (mem_trueForms hn) (mem_trueForms ha)) (fun _ hx => by cases hx) (.negL α (.ax α))
   | .negSame α false hn ha =>
-      .struct _ _ (fun _ hx => by cases hx)
-        (fun x hx => by
-          rcases List.mem_cons.mp hx with rfl | h1
-          · exact mem_falseForms hn
-          · rw [List.mem_singleton.mp h1]; exact mem_falseForms ha)
-        (.negR α (.ax α))
+      .struct _ _ (fun _ hx => by cases hx) (sub2 (mem_falseForms hn) (mem_falseForms ha)) (.negR α (.ax α))
   | .andTrueLeft α β hab ha =>
-      .struct _ _ (fun _ hx => by rw [List.mem_singleton.mp hx]; exact mem_trueForms hab)
-        (fun _ hx => by rw [List.mem_singleton.mp hx]; exact mem_falseForms ha)
-        (.andL1 α β (.ax α))
+      .struct _ _ (sub1 (mem_trueForms hab)) (sub1 (mem_falseForms ha)) (.andL1 α β (.ax α))
   | .andTrueRight α β hab hb =>
-      .struct _ _ (fun _ hx => by rw [List.mem_singleton.mp hx]; exact mem_trueForms hab)
-        (fun _ hx => by rw [List.mem_singleton.mp hx]; exact mem_falseForms hb)
-        (.andL2 α β (.ax β))
+      .struct _ _ (sub1 (mem_trueForms hab)) (sub1 (mem_falseForms hb)) (.andL2 α β (.ax β))
   | .andFalse α β hab ha hb =>
-      .struct _ _
-        (fun x hx => by
-          rcases List.mem_cons.mp hx with rfl | h1
-          · exact mem_trueForms ha
-          · rw [List.mem_singleton.mp h1]; exact mem_trueForms hb)
-        (fun _ hx => by rw [List.mem_singleton.mp hx]; exact mem_falseForms hab)
-        (.andR α β
-          (.struct [α, β] [α] (fun _ h => List.mem_cons_self_of_eq (List.mem_singleton.mp h))
-            (fun _ h => h) (.ax α))
-          (.struct [α, β] [β]
-            (fun _ h => List.mem_cons_of_mem _ (by rw [List.mem_singleton.mp h]; exact List.mem_cons_self))
-            (fun _ h => h) (.ax β)))
+      .struct _ _ (sub2 (mem_trueForms ha) (mem_trueForms hb)) (sub1 (mem_falseForms hab))
+        (.andR α β (.struct [α, β] [α] (sub1 List.mem_cons_self) (fun _ h => h) (.ax α))
+          (.struct [α, β] [β] (sub1 (List.mem_cons_of_mem _ List.mem_cons_self)) (fun _ h => h) (.ax β)))
   | .orTrue α β hab ha hb =>
-      .struct _ _ (fun _ hx => by rw [List.mem_singleton.mp hx]; exact mem_trueForms hab)
-        (fun x hx => by
-          rcases List.mem_cons.mp hx with rfl | h1
-          · exact mem_falseForms ha
-          · rw [List.mem_singleton.mp h1]; exact mem_falseForms hb)
-        (.orL α β
-          (.struct [α] [α, β] (fun _ h => h)
-            (fun _ h => by rw [List.mem_singleton.mp h]; exact List.mem_cons_self) (.ax α))
-          (.struct [β] [α, β] (fun _ h => h)
-            (fun _ h => List.mem_cons_of_mem _ (by rw [List.mem_singleton.mp h]; exact List.mem_cons_self))
-            (.ax β)))
+      .struct _ _ (sub1 (mem_trueForms hab)) (sub2 (mem_falseForms ha) (mem_falseForms hb))
+        (.orL α β (.struct [α] [α, β] (fun _ h => h) (sub1 List.mem_cons_self) (.ax α))
+          (.struct [β] [α, β] (fun _ h => h) (sub1 (List.mem_cons_of_mem _ List.mem_cons_self)) (.ax β)))
   | .orFalseLeft α β hab ha =>
-      .struct _ _ (fun _ hx => by rw [List.mem_singleton.mp hx]; exact mem_trueForms ha)
-        (fun _ hx => by rw [List.mem_singleton.mp hx]; exact mem_falseForms hab)
-        (.orR1 α β (.ax α))
+      .struct _ _ (sub1 (mem_trueForms ha)) (sub1 (mem_falseForms hab)) (.orR1 α β (.ax α))
   | .orFalseRight α β hab hb =>
-      .struct _ _ (fun _ hx => by rw [List.mem_singleton.mp hx]; exact mem_trueForms hb)
-        (fun _ hx => by rw [List.mem_singleton.mp hx]; exact mem_falseForms hab)
-        (.orR2 α β (.ax β))
+      .struct _ _ (sub1 (mem_trueForms hb)) (sub1 (mem_falseForms hab)) (.orR2 α β (.ax β))
   | .impTrue α β hab ha hb =>
-      .struct _ _
-        (fun x hx => by
-          rcases List.mem_cons.mp hx with rfl | h1
-          · exact mem_trueForms hab
-          · rw [List.mem_singleton.mp h1]; exact mem_trueForms ha)
-        (fun _ hx => by rw [List.mem_singleton.mp hx]; exact mem_falseForms hb)
-        (.impL α β
-          (.struct [α] [α, β] (fun _ h => h)
-            (fun _ h => List.mem_cons_self_of_eq (List.mem_singleton.mp h)) (.ax α))
-          (.struct [β, α] [β]
-            (fun _ h => List.mem_cons_self_of_eq (List.mem_singleton.mp h))
-            (fun _ h => h) (.ax β)))
+      .struct _ _ (sub2 (mem_trueForms hab) (mem_trueForms ha)) (sub1 (mem_falseForms hb))
+        (.impL α β (.struct [α] [α, β] (fun _ h => h) (sub1 List.mem_cons_self) (.ax α))
+          (.struct [β, α] [β] (sub1 List.mem_cons_self) (fun _ h => h) (.ax β)))
   | .impFalseLeft α β hab ha =>
-      .struct _ _ (fun _ hx => by cases hx)
-        (fun x hx => by
-          rcases List.mem_cons.mp hx with rfl | h1
-          · exact mem_falseForms hab
-          · rw [List.mem_singleton.mp h1]; exact mem_falseForms ha)
+      .struct _ _ (fun _ hx => by cases hx) (sub2 (mem_falseForms hab) (mem_falseForms ha))
         (.impR α β (.struct [α] [β, α] (fun _ h => h)
-          (fun _ h => List.mem_cons_of_mem _ (by rw [List.mem_singleton.mp h]; exact List.mem_cons_self))
-          (.ax α)))
+          (sub1 (List.mem_cons_of_mem _ List.mem_cons_self)) (.ax α)))
   | .impFalseRight α β hab hb =>
-      .struct _ _ (fun _ hx => by rw [List.mem_singleton.mp hx]; exact mem_trueForms hb)
-        (fun _ hx => by rw [List.mem_singleton.mp hx]; exact mem_falseForms hab)
+      .struct _ _ (sub1 (mem_trueForms hb)) (sub1 (mem_falseForms hab))
         (.impR α β (.struct [α, β] [β]
-          (fun _ h => List.mem_cons_of_mem _ (by rw [List.mem_singleton.mp h]; exact List.mem_cons_self))
-          (fun _ h => h) (.ax β)))
-where
-  List.mem_cons_self_of_eq {α₀ : Type} {a b : α₀} {l : List α₀} (h : a = b) : a ∈ b :: l :=
-    h ▸ List.mem_cons_self
+          (sub1 (List.mem_cons_of_mem _ List.mem_cons_self)) (fun _ h => h) (.ax β)))
 
 private theorem lieWitness_to_treeLK0_bounds (τ : LiarState) (w : LieWitness τ) :
     (lieWitness_to_treeLK0 τ w).nodes ≤ 6 ∧
@@ -1651,19 +1586,24 @@ private theorem proverTree_to_treeLK0_bounds_aux :
   | .leaf, τ, hw => by
       obtain ⟨hn, hl, hs⟩ := lieWitness_to_treeLK0_bounds τ (extractLieWitness τ hw)
       dsimp only [proverTree_to_treeLK0, ProverTree.leaves, ProverTree.maxFormSize]
-      have hm : stateMaxSize τ + 1 ≤ max (stateMaxSize τ) 0 + 1 := by omega
-      have hmul := Nat.mul_le_mul_left 6 hm
-      exact ⟨by omega, by omega, by omega⟩
+      exact ⟨hn, hl, Nat.le_trans hs (Nat.mul_le_mul_left _ (Nat.succ_le_succ (Nat.le_max_left _ _)))⟩
   | .query θ t₀ t₁, τ, hw => by
       obtain ⟨hn₀, hl₀, hs₀⟩ := proverTree_to_treeLK0_bounds_aux t₀ ((θ, false) :: τ) hw.1
       obtain ⟨hn₁, hl₁, hs₁⟩ := proverTree_to_treeLK0_bounds_aux t₁ ((θ, true) :: τ) hw.2
-      let M := max (stateMaxSize τ) (ProverTree.query θ t₀ t₁).maxFormSize + 1
-      have hM₀ : max (stateMaxSize ((θ, false) :: τ)) t₀.maxFormSize + 1 ≤ M := by
-        dsimp only [M, stateMaxSize, ProverTree.maxFormSize]; omega
-      have hM₁ : max (stateMaxSize ((θ, true) :: τ)) t₁.maxFormSize + 1 ≤ M := by
-        dsimp only [M, stateMaxSize, ProverTree.maxFormSize]; omega
-      have hθM : θ.size ≤ M := by
-        dsimp only [M, ProverTree.maxFormSize]; omega
+      let M0 := max (stateMaxSize τ) (ProverTree.query θ t₀ t₁).maxFormSize
+      let M := M0 + 1
+      have hτ : stateMaxSize τ ≤ M0 := Nat.le_max_left _ _
+      have hθ : θ.size ≤ M0 :=
+        Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _)
+      have ht₀ : t₀.maxFormSize ≤ M0 :=
+        Nat.le_trans (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _)) (Nat.le_max_right _ _)
+      have ht₁ : t₁.maxFormSize ≤ M0 :=
+        Nat.le_trans (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)) (Nat.le_max_right _ _)
+      have hM₀ : max (stateMaxSize ((θ, false) :: τ)) t₀.maxFormSize + 1 ≤ M :=
+        Nat.succ_le_succ (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨hθ, hτ⟩, ht₀⟩)
+      have hM₁ : max (stateMaxSize ((θ, true) :: τ)) t₁.maxFormSize + 1 ≤ M :=
+        Nat.succ_le_succ (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨hθ, hτ⟩, ht₁⟩)
+      have hθM : θ.size ≤ M := Nat.le_trans hθ (Nat.le_succ _)
       have hb₀ : (proverTree_to_treeLK0 t₀ ((θ, false) :: τ) hw.1).activeFormSize ≤
           (7 * t₀.leaves - 1) * M :=
         Nat.le_trans hs₀ (Nat.mul_le_mul_left (7 * t₀.leaves - 1) hM₀)
@@ -1688,7 +1628,8 @@ private theorem proverTree_to_treeLK0_bounds_aux :
           7 * (t₀.leaves + t₁.leaves) - 1 := by omega
       calc θ.size + (proverTree_to_treeLK0 t₀ ((θ, false) :: τ) hw.1).activeFormSize +
             (proverTree_to_treeLK0 t₁ ((θ, true) :: τ) hw.2).activeFormSize
-          ≤ 1 * M + (7 * t₀.leaves - 1) * M + (7 * t₁.leaves - 1) * M := by omega
+          ≤ 1 * M + (7 * t₀.leaves - 1) * M + (7 * t₁.leaves - 1) * M := by
+              rw [Nat.one_mul]; exact Nat.add_le_add (Nat.add_le_add hθM hb₀) hb₁
         _ = (1 + (7 * t₀.leaves - 1) + (7 * t₁.leaves - 1)) * M := by
             rw [Nat.add_mul, Nat.add_mul]
         _ = (7 * (t₀.leaves + t₁.leaves) - 1) * M := by rw [hsum]
@@ -1973,25 +1914,25 @@ private def instLieSchema3Sub (Γ₀ Δ : List PForm) {Q₁ Q₂ Q₃ : PForm}
     have hlift' : d0.treeSize ≤ dsch.treeSize * (U * U) + 6 * ((dsch.treeSize + 1) * (U * U)) :=
       Nat.le_trans hlift (Nat.add_le_add (Nat.le_trans hdU hdUU) (Nat.mul_le_mul_left 6 ht2))
     rw [Nat.pow_two]; exact Nat.le_trans hlift' hfin
-  have he1 := Nat.le_trans (deriveEntryWrap_treeSize_le Γ₀ Δ hp₁)
-    (Nat.mul_le_mul_left 80 (sq_mono _ (by dsimp only [U]; omega)))
-  have he2 := Nat.le_trans (deriveEntryWrap_treeSize_le Γ₀ Δ hp₂)
-    (Nat.mul_le_mul_left 80 (sq_mono _ (by dsimp only [U]; omega)))
-  have he3 := Nat.le_trans (deriveEntryWrap_treeSize_le Γ₀ Δ hp₃)
-    (Nat.mul_le_mul_left 80 (sq_mono _ (by dsimp only [U]; omega)))
-  have hs4 := Nat.mul_le_mul_left 80 (sq_mono _ (by dsimp only [U, PForm.formSize]; omega :
-    PForm.listFormSize Δ + Δ.length + (Q₁.subst σ).formSize +
-      ((Q₂.subst σ).imp ((Q₃.subst σ).imp .bot)).formSize + 2 ≤ U))
-  have hs5 := Nat.mul_le_mul_left 80 (sq_mono _ (by dsimp only [U, PForm.formSize]; omega :
-    PForm.listFormSize Δ + Δ.length + (Q₂.subst σ).formSize +
-      ((Q₃.subst σ).imp .bot).formSize + 2 ≤ U))
-  have hs6 := Nat.mul_le_mul_left 80 (sq_mono _ (by dsimp only [U, PForm.formSize]; omega :
-    PForm.listFormSize Δ + Δ.length + (Q₃.subst σ).formSize + PForm.bot.formSize + 2 ≤ U))
-  have hm1 := applyWrapMP_treeSize_le Γ₀ Δ d0 (deriveEntryWrap Γ₀ Δ hp₁)
-  have hm2 := applyWrapMP_treeSize_le Γ₀ Δ d1 (deriveEntryWrap Γ₀ Δ hp₂)
-  have hm3 := applyWrapMP_treeSize_le Γ₀ Δ d2 (deriveEntryWrap Γ₀ Δ hp₃)
-  dsimp only [d1, d2, d3, lieHilbertSchemaConst] at hm2 hm3 ⊢
-  omega
+  have mk80 : ∀ {x : Nat}, x ≤ U → 80 * x ^ 2 ≤ 80 * U ^ 2 := fun hx =>
+    Nat.mul_le_mul_left 80 (sq_mono _ hx)
+  have he := fun {q : PForm} (hq : q ∈ Δ ∨ q ∈ Γ₀) (hqs : q.formSize ≤ 45 * M + 9) =>
+    Nat.le_trans (deriveEntryWrap_treeSize_le Γ₀ Δ hq) (mk80 (by dsimp only [U]; omega))
+  have hd3_le : d3.treeSize ≤ 7000000000 * U ^ 2 + 6 * (80 * U ^ 2) := by
+    have h1 := Nat.le_trans (applyWrapMP_treeSize_le Γ₀ Δ d0 (deriveEntryWrap Γ₀ Δ hp₁))
+      (Nat.add_le_add (Nat.add_le_add hd0 (he hp₁ hP₁)) (mk80 (by dsimp only [U, PForm.formSize]; omega)))
+    have h2 := Nat.le_trans (applyWrapMP_treeSize_le Γ₀ Δ d1 (deriveEntryWrap Γ₀ Δ hp₂))
+      (Nat.add_le_add (Nat.add_le_add h1 (he hp₂ hP₂)) (mk80 (by dsimp only [U, PForm.formSize]; omega)))
+    have h3 := Nat.le_trans (applyWrapMP_treeSize_le Γ₀ Δ d2 (deriveEntryWrap Γ₀ Δ hp₃))
+      (Nat.add_le_add (Nat.add_le_add h2 (he hp₃ hP₃)) (mk80 (by dsimp only [U, PForm.formSize]; omega)))
+    set k := 80 * U ^ 2
+    exact Nat.le_trans h3 (Nat.le_of_eq (by
+      have : 7000000000 * U ^ 2 + k + k + k + k + k + k = 7000000000 * U ^ 2 + 6 * k := by omega
+      exact this))
+  exact Nat.le_trans hd3_le (by
+    change 7000000000 * U ^ 2 + 6 * (80 * U ^ 2) ≤ 8000000000 * U ^ 2
+    rw [← Nat.mul_assoc, ← Nat.add_mul]
+    exact Nat.mul_le_mul_right _ (by decide))
 
 private def lieWitness_to_hilbertWrapSub (Γ₀ Δ : List PForm) (τ : LiarState)
     (M : Nat) (hτM : stateMaxSize τ ≤ M)
@@ -2004,20 +1945,30 @@ private def lieWitness_to_hilbertWrapSub (Γ₀ Δ : List PForm) (τ : LiarState
     have hsz := Nat.le_trans (size_le_stateMaxSize hm) hτM
     exact ⟨Nat.le_trans (formSize_formToPForm_le α) (Nat.mul_le_mul_left 5 (by omega)),
       Nat.le_trans (formSize_formToPForm_le β) (Nat.mul_le_mul_left 5 (by omega))⟩
+  let go2 := fun {Q₁ Q₂ Q₃ : PForm}
+      (sch : { d : FDeriv [] (Q₁.imp (Q₂.imp (Q₃.imp .bot))) // d.treeSize ≤ 900000000 })
+      (hQ : Q₁.formSize ≤ 9 ∧ Q₂.formSize ≤ 9 ∧ Q₃.formSize ≤ 9) {φ α β : Form} {b : Bool}
+      (hm : (φ, b) ∈ τ) (heq : 1 + α.size + β.size = φ.size)
+      (h1 : Q₁.subst (twoVarSubst (formToPForm α) (formToPForm β)) ∈ Δ ∨
+        Q₁.subst (twoVarSubst (formToPForm α) (formToPForm β)) ∈ Γ₀)
+      (h2 : Q₂.subst (twoVarSubst (formToPForm α) (formToPForm β)) ∈ Δ ∨
+        Q₂.subst (twoVarSubst (formToPForm α) (formToPForm β)) ∈ Γ₀)
+      (h3 : Q₃.subst (twoVarSubst (formToPForm α) (formToPForm β)) ∈ Δ ∨
+        Q₃.subst (twoVarSubst (formToPForm α) (formToPForm β)) ∈ Γ₀) =>
+    let ⟨hA, hB⟩ := binSz hm heq
+    instLieSchema3Sub Γ₀ Δ sch hQ (formToPForm α) (formToPForm β) hA hB h1 h2 h3
   cases w with
   | clash ψ ht hf =>
       have hA := Nat.le_trans (formSize_formToPForm_le ψ)
         (Nat.mul_le_mul_left 5 (Nat.le_trans (size_le_stateMaxSize ht) hτM))
       exact instLieSchema3Sub Γ₀ Δ lieSchClash3
-        (by decide) (formToPForm ψ) (formToPForm ψ) hA hA
-        (hcov (ψ, true) ht) (hcov (ψ, false) hf) (hcov (ψ, false) hf)
+        (by decide) (formToPForm ψ) (formToPForm ψ) hA hA (hcov _ ht) (hcov _ hf) (hcov _ hf)
   | botTrue hb =>
       refine ⟨deriveEntryWrap Γ₀ Δ (hcov (.bot, true) hb), ?_⟩
       have he := deriveEntryWrap_treeSize_le Γ₀ Δ (hcov (.bot, true) hb)
-      have hbf : (entryPForm (.bot, true)).formSize = 1 := rfl
       have hs : (PForm.listFormSize Δ + Δ.length + (entryPForm (.bot, true)).formSize + 2) ^ 2 ≤
           (PForm.listFormSize Δ + Δ.length + 150 * (M + 1)) ^ 2 :=
-        Nat.pow_le_pow_left (by rw [hbf]; omega) 2
+        Nat.pow_le_pow_left (by rw [show (entryPForm (.bot, true)).formSize = 1 from rfl]; omega) 2
       have hC : 80 ≤ lieHilbertSchemaConst := by dsimp only [lieHilbertSchemaConst]; omega
       exact Nat.le_trans he (Nat.le_trans (Nat.mul_le_mul_left 80 hs) (Nat.mul_le_mul_right _ hC))
   | negSame α b hn ha =>
@@ -2027,57 +1978,19 @@ private def lieWitness_to_hilbertWrapSub (Γ₀ Δ : List PForm) (τ : LiarState
       cases b with
       | true =>
           exact instLieSchema3Sub Γ₀ Δ lieSchNegT3
-            (by decide) (formToPForm α) (formToPForm α) hA hA
-            (hcov (.neg α, true) hn) (hcov (α, true) ha) (hcov (α, true) ha)
+            (by decide) (formToPForm α) (formToPForm α) hA hA (hcov _ hn) (hcov _ ha) (hcov _ ha)
       | false =>
           exact instLieSchema3Sub Γ₀ Δ lieSchNegF3
-            (by decide) (formToPForm α) (formToPForm α) hA hA
-            (hcov (.neg α, false) hn) (hcov (α, false) ha) (hcov (α, false) ha)
-  | andTrueLeft α β hab ha =>
-      obtain ⟨hA, hB⟩ := binSz hab rfl
-      exact instLieSchema3Sub Γ₀ Δ lieSchAndTL3
-        (by decide) (formToPForm α) (formToPForm β) hA hB
-        (hcov (.and α β, true) hab) (hcov (α, false) ha) (hcov (α, false) ha)
-  | andTrueRight α β hab hb =>
-      obtain ⟨hA, hB⟩ := binSz hab rfl
-      exact instLieSchema3Sub Γ₀ Δ lieSchAndTR3
-        (by decide) (formToPForm α) (formToPForm β) hA hB
-        (hcov (.and α β, true) hab) (hcov (β, false) hb) (hcov (β, false) hb)
-  | andFalse α β hab ha hb =>
-      obtain ⟨hA, hB⟩ := binSz hab rfl
-      exact instLieSchema3Sub Γ₀ Δ lieSchAndF3
-        (by decide) (formToPForm α) (formToPForm β) hA hB
-        (hcov (.and α β, false) hab) (hcov (α, true) ha) (hcov (β, true) hb)
-  | orTrue α β hab ha hb =>
-      obtain ⟨hA, hB⟩ := binSz hab rfl
-      exact instLieSchema3Sub Γ₀ Δ lieSchOrT3
-        (by decide) (formToPForm α) (formToPForm β) hA hB
-        (hcov (.or α β, true) hab) (hcov (α, false) ha) (hcov (β, false) hb)
-  | orFalseLeft α β hab ha =>
-      obtain ⟨hA, hB⟩ := binSz hab rfl
-      exact instLieSchema3Sub Γ₀ Δ lieSchOrFL3
-        (by decide) (formToPForm α) (formToPForm β) hA hB
-        (hcov (.or α β, false) hab) (hcov (α, true) ha) (hcov (α, true) ha)
-  | orFalseRight α β hab hb =>
-      obtain ⟨hA, hB⟩ := binSz hab rfl
-      exact instLieSchema3Sub Γ₀ Δ lieSchOrFR3
-        (by decide) (formToPForm α) (formToPForm β) hA hB
-        (hcov (.or α β, false) hab) (hcov (β, true) hb) (hcov (β, true) hb)
-  | impTrue α β hab ha hb =>
-      obtain ⟨hA, hB⟩ := binSz hab rfl
-      exact instLieSchema3Sub Γ₀ Δ lieSchImpT3
-        (by decide) (formToPForm α) (formToPForm β) hA hB
-        (hcov (.imp α β, true) hab) (hcov (α, true) ha) (hcov (β, false) hb)
-  | impFalseLeft α β hab ha =>
-      obtain ⟨hA, hB⟩ := binSz hab rfl
-      exact instLieSchema3Sub Γ₀ Δ lieSchImpFL3
-        (by decide) (formToPForm α) (formToPForm β) hA hB
-        (hcov (.imp α β, false) hab) (hcov (α, false) ha) (hcov (α, false) ha)
-  | impFalseRight α β hab hb =>
-      obtain ⟨hA, hB⟩ := binSz hab rfl
-      exact instLieSchema3Sub Γ₀ Δ lieSchImpFR3
-        (by decide) (formToPForm α) (formToPForm β) hA hB
-        (hcov (.imp α β, false) hab) (hcov (β, true) hb) (hcov (β, true) hb)
+            (by decide) (formToPForm α) (formToPForm α) hA hA (hcov _ hn) (hcov _ ha) (hcov _ ha)
+  | andTrueLeft α β hab ha => exact go2 lieSchAndTL3 (by decide) hab rfl (hcov _ hab) (hcov _ ha) (hcov _ ha)
+  | andTrueRight α β hab hb => exact go2 lieSchAndTR3 (by decide) hab rfl (hcov _ hab) (hcov _ hb) (hcov _ hb)
+  | andFalse α β hab ha hb => exact go2 lieSchAndF3 (by decide) hab rfl (hcov _ hab) (hcov _ ha) (hcov _ hb)
+  | orTrue α β hab ha hb => exact go2 lieSchOrT3 (by decide) hab rfl (hcov _ hab) (hcov _ ha) (hcov _ hb)
+  | orFalseLeft α β hab ha => exact go2 lieSchOrFL3 (by decide) hab rfl (hcov _ hab) (hcov _ ha) (hcov _ ha)
+  | orFalseRight α β hab hb => exact go2 lieSchOrFR3 (by decide) hab rfl (hcov _ hab) (hcov _ hb) (hcov _ hb)
+  | impTrue α β hab ha hb => exact go2 lieSchImpT3 (by decide) hab rfl (hcov _ hab) (hcov _ ha) (hcov _ hb)
+  | impFalseLeft α β hab ha => exact go2 lieSchImpFL3 (by decide) hab rfl (hcov _ hab) (hcov _ ha) (hcov _ ha)
+  | impFalseRight α β hab hb => exact go2 lieSchImpFR3 (by decide) hab rfl (hcov _ hab) (hcov _ hb) (hcov _ hb)
 
 private theorem listFormSize_linear_bound (Δ : List PForm) (R M : Nat)
     (hΔR : Δ.length ≤ R) (hszΔ : PForm.listFormSize Δ ≤ Δ.length * (5 * M + 2)) :
@@ -2130,38 +2043,27 @@ private def compileTreeHilbertSub (Γ₀ : List PForm) (R M : Nat) :
         Nat.le_trans (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)) hTM
       have hA : (formToPForm θ).formSize ≤ 5 * M :=
         Nat.le_trans (formSize_formToPForm_le θ) (Nat.mul_le_mul_left 5 hθM)
+      have hsnoc : ∀ x : PForm, x.formSize ≤ 5 * M + 2 →
+          PForm.listFormSize (Δ ++ [x]) ≤ (Δ ++ [x]).length * (5 * M + 2) := fun x hx => by
+        rw [PForm.listFormSize_append, List.length_append, List.length_singleton, Nat.add_mul,
+          Nat.one_mul, show PForm.listFormSize [x] = x.formSize from by simp [PForm.listFormSize]]
+        omega
       have hlen₀ : (Δ ++ [(formToPForm θ).neg]).length + t₀.rounds ≤ R := by
-        simp only [List.length_append, List.length_singleton]
-        dsimp only [ProverTree.rounds] at hlen; omega
+        simp only [List.length_append, List.length_singleton]; dsimp only [ProverTree.rounds] at hlen; omega
       have hlen₁ : (Δ ++ [formToPForm θ]).length + t₁.rounds ≤ R := by
-        simp only [List.length_append, List.length_singleton]
-        dsimp only [ProverTree.rounds] at hlen; omega
-      have hszΔ₀ : PForm.listFormSize (Δ ++ [(formToPForm θ).neg]) ≤
-          (Δ ++ [(formToPForm θ).neg]).length * (5 * M + 2) := by
-        rw [PForm.listFormSize_append, List.length_append, List.length_singleton, Nat.add_mul,
-          Nat.one_mul]
-        have hs1 : PForm.listFormSize [(formToPForm θ).neg] = (formToPForm θ).formSize + 2 := by
-          simp [PForm.listFormSize, PForm.formSize_neg]
-        rw [hs1]; omega
-      have hszΔ₁ : PForm.listFormSize (Δ ++ [formToPForm θ]) ≤
-          (Δ ++ [formToPForm θ]).length * (5 * M + 2) := by
-        rw [PForm.listFormSize_append, List.length_append, List.length_singleton, Nat.add_mul,
-          Nat.one_mul]
-        have hs1 : PForm.listFormSize [formToPForm θ] = (formToPForm θ).formSize := by
-          simp [PForm.listFormSize]
-        rw [hs1]; omega
+        simp only [List.length_append, List.length_singleton]; dsimp only [ProverTree.rounds] at hlen; omega
+      have hcovS : ∀ {ψ b x}, entryPForm (ψ, b) = x → ∀ p ∈ (ψ, b) :: τ,
+          entryPForm p ∈ Δ ++ [x] ∨ entryPForm p ∈ Γ₀ := fun hx p hp =>
+        (List.mem_cons.mp hp).elim
+          (fun e => Or.inl (List.mem_append_right _ (by rw [e, hx]; exact List.mem_cons_self)))
+          (fun m => (hcov p m).elim (fun h1 => Or.inl (List.mem_append_left _ h1)) Or.inr)
+      have hst : stateMaxSize ((θ, false) :: τ) ≤ M ∧ stateMaxSize ((θ, true) :: τ) ≤ M :=
+        ⟨Nat.max_le.mpr ⟨hθM, hτM⟩, Nat.max_le.mpr ⟨hθM, hτM⟩⟩
       let ⟨d₀, ih₀⟩ := compileTreeHilbertSub Γ₀ R M t₀ (Δ ++ [(formToPForm θ).neg])
-        ((θ, false) :: τ) (fun p hp => by
-          rcases List.mem_cons.mp hp with rfl | hm
-          · exact Or.inl (List.mem_append_right _ List.mem_cons_self)
-          · exact (hcov p hm).elim (fun h1 => Or.inl (List.mem_append_left _ h1)) Or.inr)
-        hw.1 hlen₀ hszΔ₀ (by dsimp only [stateMaxSize]; exact Nat.max_le.mpr ⟨hθM, hτM⟩) ht₀M
+        ((θ, false) :: τ) (hcovS rfl) hw.1 hlen₀
+        (hsnoc _ (by rw [PForm.formSize_neg]; omega)) hst.1 ht₀M
       let ⟨d₁, ih₁⟩ := compileTreeHilbertSub Γ₀ R M t₁ (Δ ++ [formToPForm θ])
-        ((θ, true) :: τ) (fun p hp => by
-          rcases List.mem_cons.mp hp with rfl | hm
-          · exact Or.inl (List.mem_append_right _ List.mem_cons_self)
-          · exact (hcov p hm).elim (fun h1 => Or.inl (List.mem_append_left _ h1)) Or.inr)
-        hw.2 hlen₁ hszΔ₁ (by dsimp only [stateMaxSize]; exact Nat.max_le.mpr ⟨hθM, hτM⟩) ht₁M
+        ((θ, true) :: τ) (hcovS rfl) hw.2 hlen₁ (hsnoc _ (by omega)) hst.2 ht₁M
       let e₀ := wrapImp_snoc Δ (formToPForm θ).neg .bot
       let e₁ : PForm.wrapImp (Δ ++ [formToPForm θ]) .bot = PForm.wrapImp Δ (formToPForm θ).neg :=
         wrapImp_snoc Δ (formToPForm θ) .bot
@@ -2174,32 +2076,22 @@ private def compileTreeHilbertSub (Γ₀ : List PForm) (R M : Nat) :
       have hK : PForm.listFormSize Δ + Δ.length + (formToPForm θ).neg.formSize +
           PForm.bot.formSize + 2 ≤ 160 * (R + 1) * (M + 1) := by
         simp only [PForm.formSize_neg, PForm.formSize]; omega
+      have hC : 80 ≤ lieHilbertSchemaConst := by dsimp only [lieHilbertSchemaConst]; omega
       have hsq : 80 * (PForm.listFormSize Δ + Δ.length + (formToPForm θ).neg.formSize +
           PForm.bot.formSize + 2) ^ 2 ≤
           25600 * lieHilbertSchemaConst * (R + 1) ^ 2 * (M + 1) ^ 2 := by
         have hp := Nat.pow_le_pow_left hK 2
-        have h160 : (160 * (R + 1) * (M + 1)) ^ 2 = 25600 * ((R + 1) ^ 2 * (M + 1) ^ 2) := by
-          rw [Nat.mul_pow, Nat.mul_pow, show 160 ^ 2 = 25600 from rfl, Nat.mul_assoc]
-        rw [h160] at hp
-        have hC : 80 ≤ lieHilbertSchemaConst := by dsimp only [lieHilbertSchemaConst]; omega
-        calc 80 * _
-            ≤ 80 * (25600 * ((R + 1) ^ 2 * (M + 1) ^ 2)) := Nat.mul_le_mul_left 80 hp
-          _ ≤ lieHilbertSchemaConst * (25600 * ((R + 1) ^ 2 * (M + 1) ^ 2)) :=
-              Nat.mul_le_mul_right _ hC
-          _ = 25600 * lieHilbertSchemaConst * (R + 1) ^ 2 * (M + 1) ^ 2 := by
-              simp only [Nat.mul_left_comm, Nat.mul_assoc]
+        rw [Nat.mul_pow, Nat.mul_pow, show 160 ^ 2 = 25600 from rfl, Nat.mul_assoc] at hp
+        have h1 := Nat.le_trans (Nat.mul_le_mul_left 80 hp) (Nat.mul_le_mul_right _ hC)
+        simpa only [Nat.mul_left_comm, Nat.mul_assoc] using h1
       set B := 25600 * lieHilbertSchemaConst * (R + 1) ^ 2 * (M + 1) ^ 2
       have hpos₀ := t₀.leaves_pos; have hpos₁ := t₁.leaves_pos
-      have hsum : (2 * t₀.leaves - 1) + (2 * t₁.leaves - 1) + 1 =
-          2 * (t₀.leaves + t₁.leaves) - 1 := by omega
-      dsimp only [ProverTree.leaves]
       have hdc : dc.treeSize ≤ (2 * t₀.leaves - 1) * B + (2 * t₁.leaves - 1) * B + 1 * B := by
-        dsimp only [dc, B] at hmp ih₀ ih₁ hsq ⊢; omega
-      calc dc.treeSize
-          ≤ (2 * t₀.leaves - 1) * B + (2 * t₁.leaves - 1) * B + 1 * B := hdc
-        _ = ((2 * t₀.leaves - 1) + (2 * t₁.leaves - 1) + 1) * B := by
-            rw [Nat.add_mul, Nat.add_mul]
-        _ = (2 * (t₀.leaves + t₁.leaves) - 1) * B := by rw [hsum]
+        rw [Nat.one_mul]; exact Nat.le_trans hmp (Nat.add_le_add (Nat.add_le_add ih₀ ih₁) hsq)
+      dsimp only [ProverTree.leaves]
+      rw [← Nat.add_mul, ← Nat.add_mul, show (2 * t₀.leaves - 1) + (2 * t₁.leaves - 1) + 1 =
+        2 * (t₀.leaves + t₁.leaves) - 1 from by omega] at hdc
+      exact hdc
 
 /-- **Theorem 2A.2 (`proverTree_to_hilbert_fDeriv`, `100%` `[propext, Quot.sound]`):**
 Compiles any winning `ProverTree` `T` starting from `initState hyps` into a tree-like Hilbert
@@ -2212,8 +2104,7 @@ def proverTree_to_hilbert_fDeriv (hyps : List Form) (T : ProverTree)
       d.treeSize ≤ 51200 * lieHilbertSchemaConst * T.leaves * (T.rounds + 1) ^ 2 *
         (max (listMaxFormSize hyps) T.maxFormSize + 1) ^ 2 } := by
   have hcov : ∀ p ∈ initState hyps, entryPForm p ∈ ([] : List PForm) ∨
-      entryPForm p ∈ hyps.map formToPForm := by
-    intro p hp
+      entryPForm p ∈ hyps.map formToPForm := fun _ hp => by
     simp only [initState, List.mem_map] at hp
     obtain ⟨φ, hφ, rfl⟩ := hp
     exact Or.inr (List.mem_map_of_mem hφ)
@@ -2226,12 +2117,7 @@ def proverTree_to_hilbert_fDeriv (hyps : List Form) (T : ProverTree)
   set R1 := (T.rounds + 1) ^ 2
   have h51 : (2 * T.leaves) * (25600 * lieHilbertSchemaConst * R1 * M1) =
       51200 * lieHilbertSchemaConst * T.leaves * R1 * M1 := by
-    have h2 : 2 * 25600 = 51200 := rfl
-    calc (2 * T.leaves) * (25600 * lieHilbertSchemaConst * R1 * M1)
-        = (2 * 25600) * (lieHilbertSchemaConst * T.leaves * R1 * M1) := by
-            simp only [Nat.mul_assoc, Nat.mul_left_comm, Nat.mul_comm]
-      _ = 51200 * lieHilbertSchemaConst * T.leaves * R1 * M1 := by
-            rw [h2]; simp only [Nat.mul_assoc]
+    rw [show 51200 = 2 * 25600 from rfl]; simp only [Nat.mul_assoc, Nat.mul_left_comm, Nat.mul_comm]
   exact h51 ▸ Nat.mul_le_mul_right _ (by omega)
 
 /-! ### Theorem 2A.3: Game → Bounded-Depth `AC0FregeRefutation` -/
@@ -2692,11 +2578,10 @@ private theorem ac0_and_elim {n : Nat} {cnf : CNF n} {d w : Nat} {avail : List (
       rw [← h2]; exact Nat.le_trans (formToAC02_depth_le n target) htdp
     rw [h2]
     refine (ac0_andR_list [formToAC02 n (.and α β)] [] ((collectAndForms target).map (formToAC02 n))
-      (List.all_eq_true.mpr fun x hx => List.mem_singleton.mp hx ▸ formToAC02_hasNoXor n (.and α β))
-      rfl hmem ?_ ?_).steps_le ?_
-    · dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth]; omega
-    · dsimp only [AC0Sequent.size, AC02Formula.size.sumSize]; omega
-    · simp only [List.length_map]; omega
+      (by simp only [List.all_cons, List.all_nil, Bool.and_true]; exact formToAC02_hasNoXor n _) rfl hmem
+      (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨hdp_ab, Nat.zero_le d⟩, Nat.max_le.mpr ⟨hdp_t, Nat.zero_le d⟩⟩)
+      (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize]; omega)).steps_le
+      (by simp only [List.length_map]; omega)
 
 private theorem ac0_or_intro {n : Nat} {cnf : CNF n} {d w : Nat} {avail : List (AC0Sequent n)}
     (α β src : Form)
@@ -2724,23 +2609,35 @@ private theorem ac0_or_intro {n : Nat} {cnf : CNF n} {d w : Nat} {avail : List (
       rw [← h2]; exact Nat.le_trans (formToAC02_depth_le n src) hsdp
     rw [h2]
     refine (ac0_orL_list [] [formToAC02 n (.or α β)] ((collectOrForms src).map (formToAC02 n))
-      rfl (List.all_eq_true.mpr fun x hx => List.mem_singleton.mp hx ▸ formToAC02_hasNoXor n (.or α β))
-      hmem ?_ ?_).steps_le ?_
-    · dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth]; omega
-    · dsimp only [AC0Sequent.size, AC02Formula.size.sumSize]; omega
-    · simp only [List.length_map]; omega
+      rfl (by simp only [List.all_cons, List.all_nil, Bool.and_true]; exact formToAC02_hasNoXor n _) hmem
+      (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨hdp_s, Nat.zero_le d⟩, Nat.max_le.mpr ⟨hdp_ab, Nat.zero_le d⟩⟩)
+      (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize]; omega)).steps_le
+      (by simp only [List.length_map]; omega)
+
+private theorem maxD_le1 {n : Nat} {a : AC02Formula n} {d : Nat} (ha : a.depth ≤ d) :
+    AC02Formula.depth.maxDepth [a] ≤ d := by
+  dsimp only [AC02Formula.depth.maxDepth]; exact Nat.max_le.mpr ⟨ha, Nat.zero_le d⟩
+
+private theorem maxD_le2 {n : Nat} {a b : AC02Formula n} {d : Nat}
+    (ha : a.depth ≤ d) (hb : b.depth ≤ d) :
+    AC02Formula.depth.maxDepth [a, b] ≤ d := by
+  dsimp only [AC02Formula.depth.maxDepth]
+  exact Nat.max_le.mpr ⟨ha, Nat.max_le.mpr ⟨hb, Nat.zero_le d⟩⟩
+
+private theorem ac0Seq_d {n : Nat} {xs ys : List (AC02Formula n)} {d : Nat}
+    (hx : AC02Formula.depth.maxDepth xs ≤ d) (hy : AC02Formula.depth.maxDepth ys ≤ d) :
+    AC0Sequent.depth ⟨xs, ys⟩ ≤ d := Nat.max_le.mpr ⟨hx, hy⟩
 
 private theorem ac0_and_intro {n : Nat} {cnf : CNF n} {d w : Nat} {avail : List (AC0Sequent n)}
     (α β : Form) (hd : (Form.and α β).altDepth ≤ d) (hw : 6 * (Form.and α β).size + 4 ≤ w) :
     DerivesDepth cnf d avail w ⟨[formToAC02 n α, formToAC02 n β], [formToAC02 n (.and α β)]⟩
       (3 * (Form.and α β).size) := by
-  set A := formToAC02 n α
-  set B := formToAC02 n β
+  set A := formToAC02 n α; set B := formToAC02 n β
   set fs := (collectAndForms α ++ collectAndForms β).map (formToAC02 n)
-  have hα_dp : α.altDepth ≤ d := Nat.le_trans (Form.altDepth_left_le_and α β) hd
-  have hβ_dp : β.altDepth ≤ d := Nat.le_trans (Form.altDepth_right_le_and α β) hd
-  have hA_dp : A.depth ≤ d := Nat.le_trans (formToAC02_depth_le n α) hα_dp
-  have hB_dp : B.depth ≤ d := Nat.le_trans (formToAC02_depth_le n β) hβ_dp
+  have hα_dp := Nat.le_trans (Form.altDepth_left_le_and α β) hd
+  have hβ_dp := Nat.le_trans (Form.altDepth_right_le_and α β) hd
+  have hA_dp := Nat.le_trans (formToAC02_depth_le n α) hα_dp
+  have hB_dp := Nat.le_trans (formToAC02_depth_le n β) hβ_dp
   have hA_sz : A.size ≤ 2 * α.size := formToAC02_size_le n α
   have hB_sz : B.size ≤ 2 * β.size := formToAC02_size_le n β
   have hxAB : ([A, B] : List (AC02Formula n)).all AC02Formula.hasNoXor = true := by
@@ -2752,45 +2649,39 @@ private theorem ac0_and_intro {n : Nat} {cnf : CNF n} {d w : Nat} {avail : List 
     obtain ⟨γ, hγ, rfl⟩ := List.mem_map.mp hg
     have hγs : (formToAC02 n γ).size ≤ 2 * χ.size :=
       Nat.le_trans (formToAC02_size_le n γ) (Nat.mul_le_mul_left 2 (size_mem_collectAndForms hγ))
-    have hγd : (formToAC02 n γ).depth ≤ d :=
-      Nat.le_trans (formToAC02_depth_le n γ)
-        (Nat.le_trans ((collectAndForms_altDepth_aux χ).2 γ hγ) hχd)
-    have h0 : DerivesDepth cnf d avail w ⟨[formToAC02 n χ], [formToAC02 n γ]⟩ 2 :=
-      ac0_and_member χ (formToAC02 n γ) hg hχd (by dsimp only [Form.size] at hw; omega)
-    exact DerivesDepth.structRaw (S := ⟨[formToAC02 n χ], [formToAC02 n γ]⟩) h0
-      (fun x hx => by rw [List.mem_singleton.mp hx]; exact hχm) (fun _ hx => hx)
-      hxAB (by simp [formToAC02_hasNoXor])
-      (by dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth]; omega)
-      (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize]
-          dsimp only [Form.size] at hw; omega)
+    have hγd := Nat.le_trans (formToAC02_depth_le n γ)
+      (Nat.le_trans ((collectAndForms_altDepth_aux χ).2 γ hγ) hχd)
+    exact DerivesDepth.structRaw (S := ⟨[formToAC02 n χ], [formToAC02 n γ]⟩)
+      (ac0_and_member χ _ hg hχd (by dsimp only [Form.size] at hw; omega))
+      (sub1 hχm) (fun _ hx => hx) hxAB (by simp [formToAC02_hasNoXor])
+      (ac0Seq_d (maxD_le2 hA_dp hB_dp) (maxD_le1 hγd))
+      (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize]; dsimp only [Form.size] at hw; omega)
   have hall : ∀ g ∈ fs, DerivesDepth cnf d avail w ⟨[A, B], [g]⟩ 3 := fun g hg => by
     dsimp only [fs] at hg; rw [List.map_append] at hg
-    rcases List.mem_append.mp hg with h1 | h2
-    · exact side α hα_dp (by omega) List.mem_cons_self g h1
-    · exact side β hβ_dp (by omega) (List.mem_cons_of_mem _ List.mem_cons_self) g h2
+    exact (List.mem_append.mp hg).elim
+      (side α hα_dp (by omega) List.mem_cons_self g)
+      (side β hβ_dp (by omega) (List.mem_cons_of_mem _ List.mem_cons_self) g)
   have hlα := length_collectAndForms_le α; have hlβ := length_collectAndForms_le β
   have hab_dp : (AC02Formula.andList fs).depth ≤ d := by
     rw [← formToAC02_and n α β]; exact Nat.le_trans (formToAC02_depth_le n (.and α β)) hd
   have hab_sz : (AC02Formula.andList fs).size ≤ 2 * (Form.and α β).size := by
     rw [← formToAC02_and n α β]; exact formToAC02_size_le n (.and α β)
   rw [formToAC02_and n α β]
-  refine (ac0_andR_list [A, B] [] fs hxAB rfl hall ?_ ?_).steps_le ?_
-  · dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth]; omega
-  · dsimp only [AC0Sequent.size, AC02Formula.size.sumSize]
-    dsimp only [Form.size] at hw hab_sz; omega
+  refine (ac0_andR_list [A, B] [] fs hxAB rfl hall
+    (ac0Seq_d (maxD_le2 hA_dp hB_dp) (maxD_le1 hab_dp)) ?_).steps_le ?_
+  · dsimp only [AC0Sequent.size, AC02Formula.size.sumSize]; dsimp only [Form.size] at hw hab_sz; omega
   · simp only [fs, List.length_map, List.length_append, Form.size]; omega
 
 private theorem ac0_or_elim {n : Nat} {cnf : CNF n} {d w : Nat} {avail : List (AC0Sequent n)}
     (α β : Form) (hd : (Form.or α β).altDepth ≤ d) (hw : 6 * (Form.or α β).size + 4 ≤ w) :
     DerivesDepth cnf d avail w ⟨[formToAC02 n (.or α β)], [formToAC02 n α, formToAC02 n β]⟩
       (3 * (Form.or α β).size) := by
-  set A := formToAC02 n α
-  set B := formToAC02 n β
+  set A := formToAC02 n α; set B := formToAC02 n β
   set fs := (collectOrForms α ++ collectOrForms β).map (formToAC02 n)
-  have hα_dp : α.altDepth ≤ d := Nat.le_trans (Form.altDepth_left_le_or α β) hd
-  have hβ_dp : β.altDepth ≤ d := Nat.le_trans (Form.altDepth_right_le_or α β) hd
-  have hA_dp : A.depth ≤ d := Nat.le_trans (formToAC02_depth_le n α) hα_dp
-  have hB_dp : B.depth ≤ d := Nat.le_trans (formToAC02_depth_le n β) hβ_dp
+  have hα_dp := Nat.le_trans (Form.altDepth_left_le_or α β) hd
+  have hβ_dp := Nat.le_trans (Form.altDepth_right_le_or α β) hd
+  have hA_dp := Nat.le_trans (formToAC02_depth_le n α) hα_dp
+  have hB_dp := Nat.le_trans (formToAC02_depth_le n β) hβ_dp
   have hA_sz : A.size ≤ 2 * α.size := formToAC02_size_le n α
   have hB_sz : B.size ≤ 2 * β.size := formToAC02_size_le n β
   have hxAB : ([A, B] : List (AC02Formula n)).all AC02Formula.hasNoXor = true := by
@@ -2802,32 +2693,27 @@ private theorem ac0_or_elim {n : Nat} {cnf : CNF n} {d w : Nat} {avail : List (A
     obtain ⟨γ, hγ, rfl⟩ := List.mem_map.mp hg
     have hγs : (formToAC02 n γ).size ≤ 2 * χ.size :=
       Nat.le_trans (formToAC02_size_le n γ) (Nat.mul_le_mul_left 2 (size_mem_collectOrForms hγ))
-    have hγd : (formToAC02 n γ).depth ≤ d :=
-      Nat.le_trans (formToAC02_depth_le n γ)
-        (Nat.le_trans ((collectOrForms_altDepth_aux χ).2 γ hγ) hχd)
-    have h0 : DerivesDepth cnf d avail w ⟨[formToAC02 n γ], [formToAC02 n χ]⟩ 2 :=
-      ac0_or_member χ (formToAC02 n γ) hg hχd (by dsimp only [Form.size] at hw; omega)
-    exact DerivesDepth.structRaw (S := ⟨[formToAC02 n γ], [formToAC02 n χ]⟩) h0
-      (fun _ hx => hx) (fun x hx => by rw [List.mem_singleton.mp hx]; exact hχm)
-      (by simp [formToAC02_hasNoXor]) hxAB
-      (by dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth]; omega)
-      (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize]
-          dsimp only [Form.size] at hw; omega)
+    have hγd := Nat.le_trans (formToAC02_depth_le n γ)
+      (Nat.le_trans ((collectOrForms_altDepth_aux χ).2 γ hγ) hχd)
+    exact DerivesDepth.structRaw (S := ⟨[formToAC02 n γ], [formToAC02 n χ]⟩)
+      (ac0_or_member χ _ hg hχd (by dsimp only [Form.size] at hw; omega))
+      (fun _ hx => hx) (sub1 hχm) (by simp [formToAC02_hasNoXor]) hxAB
+      (ac0Seq_d (maxD_le1 hγd) (maxD_le2 hA_dp hB_dp))
+      (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize]; dsimp only [Form.size] at hw; omega)
   have hall : ∀ g ∈ fs, DerivesDepth cnf d avail w ⟨[g], [A, B]⟩ 3 := fun g hg => by
     dsimp only [fs] at hg; rw [List.map_append] at hg
-    rcases List.mem_append.mp hg with h1 | h2
-    · exact side α hα_dp (by omega) List.mem_cons_self g h1
-    · exact side β hβ_dp (by omega) (List.mem_cons_of_mem _ List.mem_cons_self) g h2
+    exact (List.mem_append.mp hg).elim
+      (side α hα_dp (by omega) List.mem_cons_self g)
+      (side β hβ_dp (by omega) (List.mem_cons_of_mem _ List.mem_cons_self) g)
   have hlα := length_collectOrForms_le α; have hlβ := length_collectOrForms_le β
   have hab_dp : (AC02Formula.orList fs).depth ≤ d := by
     rw [← formToAC02_or n α β]; exact Nat.le_trans (formToAC02_depth_le n (.or α β)) hd
   have hab_sz : (AC02Formula.orList fs).size ≤ 2 * (Form.or α β).size := by
     rw [← formToAC02_or n α β]; exact formToAC02_size_le n (.or α β)
   rw [formToAC02_or n α β]
-  refine (ac0_orL_list [] [A, B] fs rfl hxAB hall ?_ ?_).steps_le ?_
-  · dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth]; omega
-  · dsimp only [AC0Sequent.size, AC02Formula.size.sumSize]
-    dsimp only [Form.size] at hw hab_sz; omega
+  refine (ac0_orL_list [] [A, B] fs rfl hxAB hall
+    (ac0Seq_d (maxD_le1 hab_dp) (maxD_le2 hA_dp hB_dp)) ?_).steps_le ?_
+  · dsimp only [AC0Sequent.size, AC02Formula.size.sumSize]; dsimp only [Form.size] at hw hab_sz; omega
   · simp only [fs, List.length_map, List.length_append, Form.size]; omega
 
 private theorem ac0_imp_core {n : Nat} {cnf : CNF n} {d w : Nat} {avail : List (AC0Sequent n)}
@@ -2837,13 +2723,12 @@ private theorem ac0_imp_core {n : Nat} {cnf : CNF n} {d w : Nat} {avail : List (
     DerivesDepth cnf d avail w ⟨[formToAC02 n β], [formToAC02 n (.imp α β)]⟩ 2 := by
   set A := formToAC02 n α
   set B := formToAC02 n β
+  have ⟨hα_dp, hβ_dp⟩ : α.altDepth ≤ d ∧ β.altDepth ≤ d := by
+    simp only [Form.altDepth_imp] at hd; omega
   have h1d : 1 ≤ d := by simp only [Form.altDepth_imp] at hd; omega
-  have hA_dp : A.depth ≤ d := by
-    have : A.depth ≤ α.altDepth := formToAC02_depth_le n α
-    simp only [Form.altDepth_imp] at hd; omega
-  have hB_dp : B.depth ≤ d := by
-    have : B.depth ≤ β.altDepth := formToAC02_depth_le n β
-    simp only [Form.altDepth_imp] at hd; omega
+  have hA_dp : A.depth ≤ d := Nat.le_trans (formToAC02_depth_le n α) hα_dp
+  have hB_dp : B.depth ≤ d := Nat.le_trans (formToAC02_depth_le n β) hβ_dp
+  have hAn_dp : A.neg.depth ≤ d := by simpa [AC02Formula.depth] using hA_dp
   have hA_sz : A.size ≤ 2 * α.size := formToAC02_size_le n α
   have hB_sz : B.size ≤ 2 * β.size := formToAC02_size_le n β
   have hI_eq : formToAC02 n (.imp α β) = .orList [.neg A, B] := by rw [formToAC02]
@@ -2862,43 +2747,40 @@ private theorem ac0_imp_core {n : Nat} {cnf : CNF n} {d w : Nat} {avail : List (
   · have hw1 : DerivesDepth cnf d avail w ⟨[A], [A, B]⟩ 2 :=
       DerivesDepth.structRaw (S := ⟨[A], [A]⟩) haxA (fun _ h => h)
         (fun x hx => by rw [List.mem_singleton.mp hx]; exact List.mem_cons_self)
-        (by simp [hxA]) (by simp [hxA, hxB])
-        (by dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth]; omega)
+        (by simp [hxA]) (by simp [hxA, hxB]) (ac0Seq_d (maxD_le1 hA_dp) (maxD_le2 hA_dp hB_dp))
         (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize]; dsimp only [Form.size] at hw; omega)
     have hnL : DerivesDepth cnf d avail w ⟨[.neg A, A], [B]⟩ 3 := by
-      refine DerivesDepthL.step _ hw1 (fun tr htr => ?_) ?_ ?_
+      refine DerivesDepthL.step _ hw1 (fun tr htr => ?_)
+        (ac0Seq_d (maxD_le2 hAn_dp hA_dp) (maxD_le1 hB_dp)) ?_
       · obtain ⟨i, hi⟩ := List.getElem?_of_mem (htr _ List.mem_cons_self)
         exact ⟨.negL i A [A] [B], by simp [AC0FregeStep.isValid, hi], rfl⟩
-      · dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]; omega
       · dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]
         dsimp only [Form.size] at hw; omega
     have hw2 : DerivesDepth cnf d avail w ⟨[B, A], [B]⟩ 3 :=
       (DerivesDepth.structRaw (S := ⟨[B], [B]⟩) haxB
         (fun x hx => by rw [List.mem_singleton.mp hx]; exact List.mem_cons_self) (fun _ h => h)
-        (by simp [hxA, hxB]) (by simp [hxB])
-        (by dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth]; omega)
+        (by simp [hxA, hxB]) (by simp [hxB]) (ac0Seq_d (maxD_le2 hB_dp hA_dp) (maxD_le1 hB_dp))
         (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize]
             dsimp only [Form.size] at hw; omega)).steps_le (by omega)
     refine (ac0_orL_list (k₀ := 3) [A] [B] [.neg A, B] (by simp [hxA]) (by simp [hxB])
-      (fun g hg => ?_) ?_ ?_).steps_le (by simp)
+      (fun g hg => ?_) (ac0Seq_d (maxD_le2 hI_dp hA_dp) (maxD_le1 hB_dp)) ?_).steps_le (by simp)
     · rcases List.mem_cons.mp hg with rfl | h1
       · exact hnL
       · rw [List.mem_singleton.mp h1]; exact hw2
-    · dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth]; omega
     · dsimp only [AC0Sequent.size, AC02Formula.size.sumSize]
       dsimp only [Form.size] at hI_sz hw; omega
   · have hnR : DerivesDepth cnf d avail w ⟨[], [.neg A, A]⟩ 2 := by
-      refine DerivesDepthL.step _ haxA (fun tr htr => ?_) ?_ ?_
+      refine DerivesDepthL.step _ haxA (fun tr htr => ?_)
+        (ac0Seq_d (Nat.zero_le d) (maxD_le2 hAn_dp hA_dp)) ?_
       · obtain ⟨i, hi⟩ := List.getElem?_of_mem (htr _ List.mem_cons_self)
         exact ⟨.negR i A [] [A], by simp [AC0FregeStep.isValid, hi], rfl⟩
-      · dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]; omega
       · dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]
         dsimp only [Form.size] at hw; omega
-    refine DerivesDepthL.step _ hnR (fun tr htr => ?_) ?_ ?_
+    refine DerivesDepthL.step _ hnR (fun tr htr => ?_)
+      (ac0Seq_d (Nat.zero_le d) (maxD_le2 hI_dp hA_dp)) ?_
     · obtain ⟨i, hi⟩ := List.getElem?_of_mem (htr _ List.mem_cons_self)
       exact ⟨.orR i 0 [.neg A, B] [] [A],
         by simp [AC0FregeStep.isValid, AC02Formula.hasNoXor, hxA, hxB, hi], rfl⟩
-    · dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth]; omega
     · dsimp only [AC0Sequent.size, AC02Formula.size.sumSize]
       dsimp only [Form.size] at hI_sz hw; omega
   · exact ac0_orR_mem (List.mem_cons_of_mem _ List.mem_cons_self)
@@ -2956,19 +2838,19 @@ private theorem dischargeLieCore {n : Nat} {cnf : CNF n} {d' M R k₀ : Nat}
       ⟨ps.map (formToAC02 n), qs.map (formToAC02 n)⟩ k₀) :
     DerivesDepth cnf d' [] (8 * (R + 4) * (M + 2)) ⟨Γ, Δ⟩ (k₀ + 1 + 7 * ps.length) := by
   set w := 8 * (R + 4) * (M + 2)
-  have hp_f : ∀ p ∈ ps, (formToAC02 n p).hasNoXor = true ∧
-      (formToAC02 n p).depth ≤ d' ∧ (formToAC02 n p).size ≤ 2 * M := fun p hp =>
-    ⟨formToAC02_hasNoXor n p, Nat.le_trans (formToAC02_depth_le n p) (hps p hp).1,
-      Nat.le_trans (formToAC02_size_le n p) (Nat.mul_le_mul_left 2 (hps p hp).2.1)⟩
+  have mkInv : ∀ {q : Form}, q.altDepth ≤ d' → q.size ≤ M →
+      (formToAC02 n q).hasNoXor = true ∧ (formToAC02 n q).depth ≤ d' ∧
+      (formToAC02 n q).size ≤ 2 * M := fun {q} hqd hqs =>
+    ⟨formToAC02_hasNoXor n q, Nat.le_trans (formToAC02_depth_le n q) hqd,
+      Nat.le_trans (formToAC02_size_le n q) (Nat.mul_le_mul_left 2 hqs)⟩
   have hwk0 : DerivesDepth cnf d' [] w ⟨ps.map (formToAC02 n) ++ Γ, Δ⟩ (k₀ + 1) := by
     have hb := sequent_bounds_of_forall d' M R (ps.map (formToAC02 n) ++ Γ) Δ
       (by simp only [List.length_append, List.length_map]; omega)
-      (fun g hg => by
-        rcases List.mem_append.mp hg with h1 | h2
-        · obtain ⟨p, hp, rfl⟩ := List.mem_map.mp h1; exact hp_f p hp
-        · exact hΓ g h2) hΔ
-    exact DerivesDepth.structRaw hcore (fun g hg => List.mem_append_left _ hg)
-      (fun g hg => by obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hg; exact hqs q hq)
+      (fun g hg => (List.mem_append.mp hg).elim
+        (fun h1 => by obtain ⟨p, hp, rfl⟩ := List.mem_map.mp h1; exact mkInv (hps p hp).1 (hps p hp).2.1)
+        (hΓ g)) hΔ
+    exact DerivesDepth.structRaw hcore (fun _ hg => List.mem_append_left _ hg)
+      (fun _ hg => by obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hg; exact hqs q hq)
       hb.1 hb.2.1 hb.2.2.1 hb.2.2.2
   have elimLoop : ∀ (xs : List Form) (k : Nat), xs.length ≤ 2 →
       (∀ p ∈ xs, p.altDepth ≤ d' ∧ p.size ≤ M ∧
@@ -2980,25 +2862,18 @@ private theorem dischargeLieCore {n : Nat} {cnf : CNF n} {d' M R k₀ : Nat}
     | cons p xs' ih =>
         intro k hxl hxs hd
         have hp_i := hxs p List.mem_cons_self
-        have hfp : (formToAC02 n p).hasNoXor = true ∧
-            (formToAC02 n p).depth ≤ d' ∧ (formToAC02 n p).size ≤ 2 * M :=
-          ⟨formToAC02_hasNoXor n p, Nat.le_trans (formToAC02_depth_le n p) hp_i.1,
-            Nat.le_trans (formToAC02_size_le n p) (Nat.mul_le_mul_left 2 hp_i.2.1)⟩
+        have hfp := mkInv hp_i.1 hp_i.2.1
         let Γ' := xs'.map (formToAC02 n) ++ Γ
-        have hΓ'_inv : ∀ g ∈ Γ', g.hasNoXor = true ∧ g.depth ≤ d' ∧ g.size ≤ 2 * M := fun g hg => by
-          rcases List.mem_append.mp hg with h1 | h2
-          · obtain ⟨q, hq, rfl⟩ := List.mem_map.mp h1
-            have hqi := hxs q (List.mem_cons_of_mem _ hq)
-            exact ⟨formToAC02_hasNoXor n q, Nat.le_trans (formToAC02_depth_le n q) hqi.1,
-              Nat.le_trans (formToAC02_size_le n q) (Nat.mul_le_mul_left 2 hqi.2.1)⟩
-          · exact hΓ g h2
+        have hΓ'_inv : ∀ g ∈ Γ', g.hasNoXor = true ∧ g.depth ≤ d' ∧ g.size ≤ 2 * M := fun g hg =>
+          (List.mem_append.mp hg).elim
+            (fun h1 => by
+              obtain ⟨q, hq, rfl⟩ := List.mem_map.mp h1
+              have hqi := hxs q (List.mem_cons_of_mem _ hq); exact mkInv hqi.1 hqi.2.1)
+            (hΓ g)
         have hbR := sequent_bounds_of_forall d' M R Γ' (formToAC02 n p :: Δ)
           (by simp only [Γ', List.length_append, List.length_map, List.length_cons]
               simp only [List.length_cons] at hxl; omega)
-          hΓ'_inv (fun g hg => by
-            rcases List.mem_cons.mp hg with rfl | hm
-            · exact hfp
-            · exact hΔ g hm)
+          hΓ'_inv (fun g hg => (List.mem_cons.mp hg).elim (fun e => e ▸ hfp) (hΔ g))
         have htrueP : DerivesDepth cnf d' [] w ⟨Γ', formToAC02 n p :: Δ⟩ 6 := by
           have hwb6 := (width_budget_ge R M).1
           rcases hp_i.2.2 with hinΓ | ⟨c, hc, rfl⟩
@@ -3006,25 +2881,22 @@ private theorem dischargeLieCore {n : Nat} {cnf : CNF n} {d' M R k₀ : Nat}
               DerivesDepth.axRaw (w := w) (formToAC02 n p)
                 hfp.1 hfp.2.1 (by have := hfp.2.2; dsimp only [w]; omega)
             exact (DerivesDepth.structRaw (S := ⟨[formToAC02 n p], [formToAC02 n p]⟩) hax
-              (fun g hg => by rw [List.mem_singleton.mp hg]; exact List.mem_append_right _ hinΓ)
-              (fun g hg => by rw [List.mem_singleton.mp hg]; exact List.mem_cons_self)
+              (sub1 (List.mem_append_right _ hinΓ)) (sub1 List.mem_cons_self)
               hbR.1 hbR.2.1 hbR.2.2.1 hbR.2.2.2).steps_le (by omega)
           · have hcl_len := length_le_maxClauseLen hc
-            have hcf := DerivesDepth.clauseForm (w := w) (avail := []) hc h1d
-              (by dsimp only [w]; omega)
-            exact DerivesDepth.structRaw hcf (fun _ h => by cases h)
-              (fun g hg => by rw [List.mem_singleton.mp hg]; exact List.mem_cons_self)
+            exact DerivesDepth.structRaw
+              (DerivesDepth.clauseForm (w := w) (avail := []) hc h1d (by dsimp only [w]; omega))
+              (fun _ h => by cases h) (sub1 List.mem_cons_self)
               hbR.1 hbR.2.1 hbR.2.2.1 hbR.2.2.2
         have hbC := sequent_bounds_of_forall d' M R Γ' Δ
           (by simp only [Γ', List.length_append, List.length_map]
               simp only [List.length_cons] at hxl; omega)
           hΓ'_inv hΔ
-        have hcut : DerivesDepth cnf d' [] w ⟨Γ', Δ⟩ (k + 7) := by
-          have hc0 := DerivesDepth.cutRaw (formToAC02 n p) htrueP hd hbC.2.2.1 hbC.2.2.2
-          exact hc0.steps_le (by omega)
-        have hnext := ih (k + 7) (by simp only [List.length_cons] at hxl; omega)
-          (fun q hq => hxs q (List.mem_cons_of_mem _ hq)) hcut
-        exact hnext.steps_le (by simp only [List.length_cons]; omega)
+        have hcut : DerivesDepth cnf d' [] w ⟨Γ', Δ⟩ (k + 7) :=
+          (DerivesDepth.cutRaw (formToAC02 n p) htrueP hd hbC.2.2.1 hbC.2.2.2).steps_le (by omega)
+        exact (ih (k + 7) (by simp only [List.length_cons] at hxl; omega)
+          (fun q hq => hxs q (List.mem_cons_of_mem _ hq)) hcut).steps_le
+          (by simp only [List.length_cons]; omega)
   exact elimLoop ps (k₀ + 1) hps_len hps hwk0
 
 private theorem lieWitness_to_derivesDepth {n : Nat} {cnf : CNF n} {d' M R : Nat}
@@ -3049,18 +2921,20 @@ private theorem lieWitness_to_derivesDepth {n : Nat} {cnf : CNF n} {d' M R : Nat
       DerivesDepth cnf d' [] w ⟨Γ, Δ⟩ (3 * M + 24) := fun ps qs k₀ hpl hk hp hq hc =>
     (dischargeLieCore h1d hMc Γ Δ hlen hΓ hΔ ps qs hpl (fun p m => htI (hp p m))
       (fun q m => hfI (hq q m)) hc).steps_le (by omega)
-  have mem1 : ∀ {x : Form} {b : Bool}, (x, b) ∈ τ → ∀ y ∈ [x], (y, b) ∈ τ :=
-    fun hx _ hy => (List.mem_singleton.mp hy) ▸ hx
-  have mem2 : ∀ {x z : Form} {b : Bool}, (x, b) ∈ τ → (z, b) ∈ τ → ∀ y ∈ [x, z], (y, b) ∈ τ :=
-    fun hx hz _ hy => (List.mem_cons.mp hy).elim (fun e => e ▸ hx)
-      (fun m => (List.mem_singleton.mp m) ▸ hz)
+  have m1 : ∀ {x : Form} {b : Bool}, (x, b) ∈ τ → ∀ y ∈ [x], (y, b) ∈ τ :=
+    fun hx _ hy => List.mem_singleton.mp hy ▸ hx
+  have m2 : ∀ {x z : Form} {b : Bool}, (x, b) ∈ τ → (z, b) ∈ τ → ∀ y ∈ [x, z], (y, b) ∈ τ :=
+    fun hx hz _ hy => (List.mem_cons.mp hy).elim (fun e => e ▸ hx) (fun m => List.mem_singleton.mp m ▸ hz)
+  have dis11 : ∀ p q k₀, k₀ ≤ 3 * M + 8 → (p, true) ∈ τ → (q, false) ∈ τ →
+      DerivesDepth cnf d' [] w ⟨[formToAC02 n p], [formToAC02 n q]⟩ k₀ →
+      DerivesDepth cnf d' [] w ⟨Γ, Δ⟩ (3 * M + 24) := fun p q k₀ hk hp hq hc =>
+    dis [p] [q] k₀ (by simp) hk (m1 hp) (m1 hq) hc
   cases w_lie with
   | clash ψ ht hf =>
       have hψ := htI ht
-      exact dis [ψ] [ψ] 1 (by simp) (by omega) (mem1 ht) (mem1 hf)
-        (DerivesDepth.axRaw (w := w) (formToAC02 n ψ) (formToAC02_hasNoXor n ψ)
-          (Nat.le_trans (formToAC02_depth_le n ψ) hψ.1)
-          (by have := formToAC02_size_le n ψ; have := hwM ψ hψ.2.1; omega))
+      exact dis11 ψ ψ 1 (by omega) ht hf (DerivesDepth.axRaw (w := w) (formToAC02 n ψ)
+        (formToAC02_hasNoXor n ψ) (Nat.le_trans (formToAC02_depth_le n ψ) hψ.1)
+        (by have := formToAC02_size_le n ψ; have := hwM ψ hψ.2.1; omega))
   | botTrue hb =>
       have hc0 : DerivesDepth cnf d' [] w ⟨[formToAC02 n .bot], []⟩ 1 := by
         rw [formToAC02]
@@ -3068,83 +2942,78 @@ private theorem lieWitness_to_derivesDepth {n : Nat} {cnf : CNF n} {d' M R : Nat
           (Nat.zero_le d') ?_
         have hwb := (width_budget_ge R M).1
         dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size, w]; omega
-      exact dis [.bot] [] 1 (by simp) (by omega) (mem1 hb) (fun _ m => nomatch m) hc0
+      exact dis [.bot] [] 1 (by simp) (by omega) (m1 hb) (fun _ m => nomatch m) hc0
   | negSame α b hn ha =>
       have hα_dp : α.altDepth ≤ d' := (hτ (.neg α) b hn).1
       have hα_sz : α.size ≤ M := by have := (hτ (.neg α) b hn).2.1; dsimp only [Form.size] at this; omega
       have hax : DerivesDepth cnf d' [] w ⟨[formToAC02 n α], [formToAC02 n α]⟩ 1 :=
-        DerivesDepth.axRaw (w := w) (formToAC02 n α)
-          (formToAC02_hasNoXor n α) (Nat.le_trans (formToAC02_depth_le n α) hα_dp)
+        DerivesDepth.axRaw (w := w) (formToAC02 n α) (formToAC02_hasNoXor n α)
+          (Nat.le_trans (formToAC02_depth_le n α) hα_dp)
           (by have := formToAC02_size_le n α; have := hwM α hα_sz; omega)
+      have hnd : (⟨[(formToAC02 n α).neg, formToAC02 n α], []⟩ : AC0Sequent n).depth ≤ d' ∧
+          (⟨[], [(formToAC02 n α).neg, formToAC02 n α]⟩ : AC0Sequent n).depth ≤ d' := by
+        have := formToAC02_depth_le n α
+        simp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]
+        constructor <;> omega
+      have hns : (⟨[(formToAC02 n α).neg, formToAC02 n α], []⟩ : AC0Sequent n).size ≤ w ∧
+          (⟨[], [(formToAC02 n α).neg, formToAC02 n α]⟩ : AC0Sequent n).size ≤ w := by
+        have := formToAC02_size_le n α; have := hwM α hα_sz
+        simp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]
+        constructor <;> omega
       cases b with
       | true =>
           have hnL : DerivesDepth cnf d' [] w ⟨[formToAC02 n (.neg α), formToAC02 n α], []⟩ 2 := by
-            rw [formToAC02]
-            refine DerivesDepthL.step _ hax (fun tr htr => ?_) ?_ ?_
-            · obtain ⟨i, hi⟩ := List.getElem?_of_mem (htr _ List.mem_cons_self)
-              exact ⟨.negL i (formToAC02 n α) [formToAC02 n α] [], by simp [AC0FregeStep.isValid, hi], rfl⟩
-            · have := formToAC02_depth_le n α
-              dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]; omega
-            · have := formToAC02_size_le n α; have := hwM α hα_sz
-              dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]; omega
-          exact dis [.neg α, α] [] 2 (by simp) (by omega) (mem2 hn ha) (fun _ m => nomatch m) hnL
+            rw [formToAC02]; refine DerivesDepthL.step _ hax (fun tr htr => ?_) hnd.1 hns.1
+            obtain ⟨i, hi⟩ := List.getElem?_of_mem (htr _ List.mem_cons_self)
+            exact ⟨.negL i (formToAC02 n α) [formToAC02 n α] [], by simp [AC0FregeStep.isValid, hi], rfl⟩
+          exact dis [.neg α, α] [] 2 (by simp) (by omega) (m2 hn ha) (fun _ m => nomatch m) hnL
       | false =>
           have hnR : DerivesDepth cnf d' [] w ⟨[], [formToAC02 n (.neg α), formToAC02 n α]⟩ 2 := by
-            rw [formToAC02]
-            refine DerivesDepthL.step _ hax (fun tr htr => ?_) ?_ ?_
-            · obtain ⟨i, hi⟩ := List.getElem?_of_mem (htr _ List.mem_cons_self)
-              exact ⟨.negR i (formToAC02 n α) [] [formToAC02 n α], by simp [AC0FregeStep.isValid, hi], rfl⟩
-            · have := formToAC02_depth_le n α
-              dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]; omega
-            · have := formToAC02_size_le n α; have := hwM α hα_sz
-              dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]; omega
-          exact dis [] [.neg α, α] 2 (by simp) (by omega) (fun _ m => nomatch m) (mem2 hn ha) hnR
+            rw [formToAC02]; refine DerivesDepthL.step _ hax (fun tr htr => ?_) hnd.2 hns.2
+            obtain ⟨i, hi⟩ := List.getElem?_of_mem (htr _ List.mem_cons_self)
+            exact ⟨.negR i (formToAC02 n α) [] [formToAC02 n α], by simp [AC0FregeStep.isValid, hi], rfl⟩
+          exact dis [] [.neg α, α] 2 (by simp) (by omega) (fun _ m => nomatch m) (m2 hn ha) hnR
   | andTrueLeft α β hab ha =>
       have hi := htI hab; have hαs : α.size ≤ M := by have := hi.2.1; dsimp only [Form.size] at this; omega
-      exact dis [.and α β] [α] (2 * α.size + 1) (by simp) (by omega) (mem1 hab) (mem1 ha)
-        (ac0_and_elim (w := w) α β α (fun _ m => List.mem_append_left _ m)
-          (by dsimp only [Form.size]; omega) (Nat.le_trans (Form.altDepth_left_le_and α β) hi.1)
-          hi.1 (hwM _ hi.2.1))
+      exact dis11 (.and α β) α (2 * α.size + 1) (by omega) hab ha
+        (ac0_and_elim (w := w) α β α (fun _ m => List.mem_append_left _ m) (by dsimp only [Form.size]; omega)
+          (Nat.le_trans (Form.altDepth_left_le_and α β) hi.1) hi.1 (hwM _ hi.2.1))
   | andTrueRight α β hab hb =>
       have hi := htI hab; have hβs : β.size ≤ M := by have := hi.2.1; dsimp only [Form.size] at this; omega
-      exact dis [.and α β] [β] (2 * β.size + 1) (by simp) (by omega) (mem1 hab) (mem1 hb)
-        (ac0_and_elim (w := w) α β β (fun _ m => List.mem_append_right _ m)
-          (by dsimp only [Form.size]; omega) (Nat.le_trans (Form.altDepth_right_le_and α β) hi.1)
-          hi.1 (hwM _ hi.2.1))
+      exact dis11 (.and α β) β (2 * β.size + 1) (by omega) hab hb
+        (ac0_and_elim (w := w) α β β (fun _ m => List.mem_append_right _ m) (by dsimp only [Form.size]; omega)
+          (Nat.le_trans (Form.altDepth_right_le_and α β) hi.1) hi.1 (hwM _ hi.2.1))
   | andFalse α β hab ha hb =>
       have hi := hτ (.and α β) false hab
       exact dis [α, β] [.and α β] (3 * (Form.and α β).size) (by simp) (by have := hi.2.1; omega)
-        (mem2 ha hb) (mem1 hab) (ac0_and_intro (w := w) α β hi.1 (hwM _ hi.2.1))
+        (m2 ha hb) (m1 hab) (ac0_and_intro (w := w) α β hi.1 (hwM _ hi.2.1))
   | orTrue α β hab ha hb =>
       have hi := htI hab
       exact dis [.or α β] [α, β] (3 * (Form.or α β).size) (by simp) (by have := hi.2.1; omega)
-        (mem1 hab) (mem2 ha hb) (ac0_or_elim (w := w) α β hi.1 (hwM _ hi.2.1))
+        (m1 hab) (m2 ha hb) (ac0_or_elim (w := w) α β hi.1 (hwM _ hi.2.1))
   | orFalseLeft α β hab ha =>
       have hi := hτ (.or α β) false hab
       have hαs : α.size ≤ M := by have := hi.2.1; dsimp only [Form.size] at this; omega
-      exact dis [α] [.or α β] (2 * α.size + 1) (by simp) (by omega) (mem1 ha) (mem1 hab)
-        (ac0_or_intro (w := w) α β α (fun _ m => List.mem_append_left _ m)
-          (by dsimp only [Form.size]; omega) (Nat.le_trans (Form.altDepth_left_le_or α β) hi.1)
-          hi.1 (hwM _ hi.2.1))
+      exact dis11 α (.or α β) (2 * α.size + 1) (by omega) ha hab
+        (ac0_or_intro (w := w) α β α (fun _ m => List.mem_append_left _ m) (by dsimp only [Form.size]; omega)
+          (Nat.le_trans (Form.altDepth_left_le_or α β) hi.1) hi.1 (hwM _ hi.2.1))
   | orFalseRight α β hab hb =>
       have hi := hτ (.or α β) false hab
       have hβs : β.size ≤ M := by have := hi.2.1; dsimp only [Form.size] at this; omega
-      exact dis [β] [.or α β] (2 * β.size + 1) (by simp) (by omega) (mem1 hb) (mem1 hab)
-        (ac0_or_intro (w := w) α β β (fun _ m => List.mem_append_right _ m)
-          (by dsimp only [Form.size]; omega) (Nat.le_trans (Form.altDepth_right_le_or α β) hi.1)
-          hi.1 (hwM _ hi.2.1))
+      exact dis11 β (.or α β) (2 * β.size + 1) (by omega) hb hab
+        (ac0_or_intro (w := w) α β β (fun _ m => List.mem_append_right _ m) (by dsimp only [Form.size]; omega)
+          (Nat.le_trans (Form.altDepth_right_le_or α β) hi.1) hi.1 (hwM _ hi.2.1))
   | impTrue α β hab ha hb =>
       have hi := htI hab
-      exact dis [.imp α β, α] [β] 7 (by simp) (by omega) (mem2 hab ha) (mem1 hb)
+      exact dis [.imp α β, α] [β] 7 (by simp) (by omega) (m2 hab ha) (m1 hb)
         (ac0_imp_core (w := w) α β hi.1 (hwM _ hi.2.1)).1
   | impFalseLeft α β hab ha =>
       have hi := hτ (.imp α β) false hab
-      exact dis [] [.imp α β, α] 3 (by simp) (by omega) (fun _ m => nomatch m) (mem2 hab ha)
+      exact dis [] [.imp α β, α] 3 (by simp) (by omega) (fun _ m => nomatch m) (m2 hab ha)
         (ac0_imp_core (w := w) α β hi.1 (hwM _ hi.2.1)).2.1
   | impFalseRight α β hab hb =>
       have hi := hτ (.imp α β) false hab
-      exact dis [β] [.imp α β] 2 (by simp) (by omega) (mem1 hb) (mem1 hab)
-        (ac0_imp_core (w := w) α β hi.1 (hwM _ hi.2.1)).2.2
+      exact dis11 β (.imp α β) 2 (by omega) hb hab (ac0_imp_core (w := w) α β hi.1 (hwM _ hi.2.1)).2.2
 
 private theorem compileTreeAC0Aux {n : Nat} {cnf : CNF n} {d' M : Nat} (R : Nat)
     (h1d : 1 ≤ d') (hMc : 3 * maxClauseLen cnf + 2 ≤ M) :
@@ -3156,17 +3025,21 @@ private theorem compileTreeAC0Aux {n : Nat} {cnf : CNF n} {d' M : Nat} (R : Nat)
       (∀ g ∈ Δ, g.hasNoXor = true ∧ g.depth ≤ d' ∧ g.size ≤ 2 * M) →
       (∀ ψ b, (ψ, b) ∈ τ → ψ.altDepth ≤ d' ∧ ψ.size ≤ M ∧
         (if b then formToAC02 n ψ ∈ Γ ∨ ∃ c ∈ cnf, ψ = clauseToForm c else formToAC02 n ψ ∈ Δ)) →
-      DerivesDepth cnf d' [] (8 * (R + 4) * (M + 2)) ⟨Γ, Δ⟩ ((2 * T.leaves - 1) * (3 * M + 24))
-  | .leaf, Γ, Δ, τ, hw, _, hlen, hΓ, hΔ, hτ => by
+      DerivesDepth cnf d' [] (8 * (R + 4) * (M + 2)) ⟨Γ, Δ⟩ ((2 * T.leaves - 1) * (3 * M + 24)) := by
+  intro T
+  induction T with
+  | leaf =>
+      intro Γ Δ τ hw _ hlen hΓ hΔ hτ
       dsimp only [ProverTree.leaves, ProverTree.rounds] at hlen ⊢
       simpa using lieWitness_to_derivesDepth h1d hMc Γ Δ τ (by omega) hΓ hΔ hτ
         (extractLieWitness τ hw)
-  | .query θ t₀ t₁, Γ, Δ, τ, ⟨hw₀, hw₁⟩, ⟨⟨hθd, hθs⟩, hq₀, hq₁⟩, hlen, hΓ, hΔ, hτ => by
+  | query θ t₀ t₁ ih₀_fn ih₁_fn =>
+      intro Γ Δ τ ⟨hw₀, hw₁⟩ ⟨⟨hθd, hθs⟩, hq₀, hq₁⟩ hlen hΓ hΔ hτ
       have hfθ : (formToAC02 n θ).hasNoXor = true ∧
           (formToAC02 n θ).depth ≤ d' ∧ (formToAC02 n θ).size ≤ 2 * M :=
         ⟨formToAC02_hasNoXor n θ, Nat.le_trans (formToAC02_depth_le n θ) hθd,
           Nat.le_trans (formToAC02_size_le n θ) (Nat.mul_le_mul_left 2 hθs)⟩
-      have ih₀ := compileTreeAC0Aux R h1d hMc t₀ Γ (formToAC02 n θ :: Δ) ((θ, false) :: τ) hw₀ hq₀
+      have ih₀ := ih₀_fn Γ (formToAC02 n θ :: Δ) ((θ, false) :: τ) hw₀ hq₀
         (by simp only [List.length_cons]; dsimp only [ProverTree.rounds] at hlen; omega) hΓ
         (fun g hg => by rcases List.mem_cons.mp hg with rfl | hm; exact hfθ; exact hΔ g hm)
         (fun ψ b hp => by
@@ -3177,7 +3050,7 @@ private theorem compileTreeAC0Aux {n : Nat} {cnf : CNF n} {d' M : Nat} (R : Nat)
             cases b
             · exact List.mem_cons_of_mem _ hc'
             · exact hc')
-      have ih₁ := compileTreeAC0Aux R h1d hMc t₁ (formToAC02 n θ :: Γ) Δ ((θ, true) :: τ) hw₁ hq₁
+      have ih₁ := ih₁_fn (formToAC02 n θ :: Γ) Δ ((θ, true) :: τ) hw₁ hq₁
         (by simp only [List.length_cons]; dsimp only [ProverTree.rounds] at hlen; omega)
         (fun g hg => by rcases List.mem_cons.mp hg with rfl | hm; exact hfθ; exact hΓ g hm) hΔ
         (fun ψ b hp => by
@@ -3194,14 +3067,12 @@ private theorem compileTreeAC0Aux {n : Nat} {cnf : CNF n} {d' M : Nat} (R : Nat)
       have hpos₀ := t₀.leaves_pos; have hpos₁ := t₁.leaves_pos
       have hstep : (2 * t₀.leaves - 1) * (3 * M + 24) + (2 * t₁.leaves - 1) * (3 * M + 24) + 1 ≤
           (2 * (t₀.leaves + t₁.leaves) - 1) * (3 * M + 24) := by
-        have h1 : (2 * t₀.leaves - 1) + (2 * t₁.leaves - 1) + 1 =
-            2 * (t₀.leaves + t₁.leaves) - 1 := by omega
-        calc (2 * t₀.leaves - 1) * (3 * M + 24) + (2 * t₁.leaves - 1) * (3 * M + 24) + 1
-            ≤ (2 * t₀.leaves - 1) * (3 * M + 24) + (2 * t₁.leaves - 1) * (3 * M + 24) +
-                1 * (3 * M + 24) := by omega
-          _ = ((2 * t₀.leaves - 1) + (2 * t₁.leaves - 1) + 1) * (3 * M + 24) := by
-                rw [Nat.add_mul, Nat.add_mul]
-          _ = (2 * (t₀.leaves + t₁.leaves) - 1) * (3 * M + 24) := by rw [h1]
+        have h1 : (2 * t₀.leaves - 1) * (3 * M + 24) + (2 * t₁.leaves - 1) * (3 * M + 24) + 1 ≤
+            ((2 * t₀.leaves - 1) + (2 * t₁.leaves - 1) + 1) * (3 * M + 24) := by
+          rw [Nat.add_mul, Nat.add_mul, Nat.one_mul]; omega
+        rw [show (2 * t₀.leaves - 1) + (2 * t₁.leaves - 1) + 1 =
+          2 * (t₀.leaves + t₁.leaves) - 1 from by omega] at h1
+        exact h1
       exact hcut.steps_le hstep
 
 /-- **Theorem 2A.3 (`proverTree_to_ac0Frege_refutation`):**
@@ -3241,31 +3112,22 @@ theorem proverTree_to_ac0Frege_refutation {n : Nat} (cnf : CNF n) (d S : Nat)
   refine ⟨π, Nat.le_trans hπ ?_⟩
   have hpos := T.leaves_pos
   have hk_le : (2 * T.leaves - 1) * (3 * M + 24) ≤ 6 * T.leaves * (M + 8) := by
-    calc (2 * T.leaves - 1) * (3 * M + 24)
-        ≤ (2 * T.leaves) * (3 * (M + 8)) := Nat.mul_le_mul (by omega) (by omega)
-      _ = 6 * T.leaves * (M + 8) := by
-          have h23 : 2 * 3 = 6 := rfl
-          calc (2 * T.leaves) * (3 * (M + 8))
-              = (2 * 3) * (T.leaves * (M + 8)) := by simp only [Nat.mul_assoc, Nat.mul_left_comm]
-            _ = 6 * T.leaves * (M + 8) := by rw [h23, Nat.mul_assoc]
+    rw [show 6 * T.leaves * (M + 8) = (2 * T.leaves) * (3 * (M + 8)) from by
+      rw [show 6 = 2 * 3 from rfl]; simp only [Nat.mul_assoc, Nat.mul_left_comm]]
+    exact Nat.mul_le_mul (by omega) (by omega)
   have hw_le : 8 * (T.rounds + 4) * (M + 2) ≤ 8 * (T.rounds + 4) * (M + 8) :=
     Nat.mul_le_mul_left _ (by omega)
-  have hprod : (6 * T.leaves * (M + 8)) * (8 * (T.rounds + 4) * (M + 8)) + 2 ≤
-      64 * T.leaves * (T.rounds + 4) * (M + 8) ^ 2 := by
-    have heq : (6 * T.leaves * (M + 8)) * (8 * (T.rounds + 4) * (M + 8)) =
-        48 * (T.leaves * (T.rounds + 4) * (M + 8) ^ 2) := by
-      have h68 : 6 * 8 = 48 := rfl
-      calc (6 * T.leaves * (M + 8)) * (8 * (T.rounds + 4) * (M + 8))
-          = (6 * 8) * (T.leaves * (T.rounds + 4) * ((M + 8) * (M + 8))) := by
-              simp only [Nat.mul_assoc, Nat.mul_left_comm, Nat.mul_comm]
-        _ = 48 * (T.leaves * (T.rounds + 4) * (M + 8) ^ 2) := by rw [h68, Nat.pow_two]
-    have hge1 : 1 ≤ T.leaves * (T.rounds + 4) * (M + 8) ^ 2 :=
-      Nat.mul_pos (Nat.mul_pos hpos (by omega)) (Nat.pow_pos (by omega))
-    rw [heq]
-    calc 48 * (T.leaves * (T.rounds + 4) * (M + 8) ^ 2) + 2
-        ≤ 64 * (T.leaves * (T.rounds + 4) * (M + 8) ^ 2) := by omega
-      _ = 64 * T.leaves * (T.rounds + 4) * (M + 8) ^ 2 := by simp only [Nat.mul_assoc]
-  exact Nat.le_trans (Nat.add_le_add_right (Nat.mul_le_mul hk_le hw_le) 2) hprod
+  have heq : (6 * T.leaves * (M + 8)) * (8 * (T.rounds + 4) * (M + 8)) =
+      48 * (T.leaves * (T.rounds + 4) * (M + 8) ^ 2) := by
+    rw [show 48 = 6 * 8 from rfl, Nat.pow_two]
+    simp only [Nat.mul_assoc, Nat.mul_left_comm, Nat.mul_comm]
+  have hge1 : 1 ≤ T.leaves * (T.rounds + 4) * (M + 8) ^ 2 :=
+    Nat.mul_pos (Nat.mul_pos hpos (by omega)) (Nat.pow_pos (by omega))
+  refine Nat.le_trans (Nat.add_le_add_right (Nat.mul_le_mul hk_le hw_le) 2) ?_
+  rw [heq]
+  simpa only [Nat.mul_assoc] using
+    (by omega : 48 * (T.leaves * (T.rounds + 4) * (M + 8) ^ 2) + 2 ≤
+      64 * (T.leaves * (T.rounds + 4) * (M + 8) ^ 2))
 
 /-- Corollary (`proverTree_to_cnf_fregeRefutation`): every winning
 `ProverTree` `T` starting from `cnfInitState cnf` compiles into an unrestricted Gentzen `PK`

@@ -326,53 +326,48 @@ end
 
 /-! ### Preservation of `boxDepth` and `termSize` Bounds under Substitution -/
 
+private theorem sb_bin {a1 b1 a2 b2 c1 d1 c2 d2 : Nat}
+    (h1 : a1 = b1 ∧ a2 = b2) (h2 : c1 = d1 ∧ c2 = d2) :
+    1 + a1 + c1 = 1 + b1 + d1 ∧ max a2 c2 = max b2 d2 := by
+  rw [h1.1, h1.2, h2.1, h2.2]; exact ⟨rfl, rfl⟩
+
+private theorem sb_un {a1 b1 a2 b2 : Nat} (h : a1 = b1 ∧ a2 = b2) :
+    1 + a1 = 1 + b1 ∧ a2 = b2 := by
+  rw [h.1, h.2]; exact ⟨rfl, rfl⟩
+
 mutual
   /-- Term-variable renaming preserves `termSize` and `boxDepth`. -/
   theorem termSize_boxDepth_rename (ρ : Nat → Nat) : ∀ t : LLLTerm,
       termSize (rename ρ t) = termSize t ∧ boxDepth (rename ρ t) = boxDepth t
     | .var _ => ⟨rfl, rfl⟩
     | .unitVal => ⟨rfl, rfl⟩
-    | .letUnit s b => by
-        have h1 := termSize_boxDepth_rename ρ s; have h2 := termSize_boxDepth_rename ρ b
-        simp [rename, termSize, boxDepth, h1, h2]
-    | .lam _ b => by
-        have h := termSize_boxDepth_rename (liftRen 1 ρ) b
-        simp [rename, termSize, boxDepth, h]
-    | .app f a => by
-        have h1 := termSize_boxDepth_rename ρ f; have h2 := termSize_boxDepth_rename ρ a
-        simp [rename, termSize, boxDepth, h1, h2]
-    | .pair a b => by
-        have h1 := termSize_boxDepth_rename ρ a; have h2 := termSize_boxDepth_rename ρ b
-        simp [rename, termSize, boxDepth, h1, h2]
-    | .letPair s b => by
-        have h1 := termSize_boxDepth_rename ρ s
-        have h2 := termSize_boxDepth_rename (liftRen 2 ρ) b
-        simp [rename, termSize, boxDepth, h1, h2]
-    | .inl _ v => by
-        have h := termSize_boxDepth_rename ρ v; simp [rename, termSize, boxDepth, h]
-    | .inr _ v => by
-        have h := termSize_boxDepth_rename ρ v; simp [rename, termSize, boxDepth, h]
-    | .caseSum env s _ _ => by
+    | .letUnit s b => sb_bin (termSize_boxDepth_rename ρ s) (termSize_boxDepth_rename ρ b)
+    | .lam _ b => sb_un (termSize_boxDepth_rename (liftRen 1 ρ) b)
+    | .app f a => sb_bin (termSize_boxDepth_rename ρ f) (termSize_boxDepth_rename ρ a)
+    | .pair a b => sb_bin (termSize_boxDepth_rename ρ a) (termSize_boxDepth_rename ρ b)
+    | .letPair s b =>
+        sb_bin (termSize_boxDepth_rename ρ s) (termSize_boxDepth_rename (liftRen 2 ρ) b)
+    | .inl _ v => sb_un (termSize_boxDepth_rename ρ v)
+    | .inr _ v => sb_un (termSize_boxDepth_rename ρ v)
+    | .caseSum env s u₁ u₂ => by
         have h1 := termSizeList_boxDepthList_renameList ρ env
         have h2 := termSize_boxDepth_rename ρ s
-        simp [rename, termSize, boxDepth, h1, h2]
-    | .tLam b => by
-        have h := termSize_boxDepth_rename ρ b; simp [rename, termSize, boxDepth, h]
-    | .tApp f _ => by
-        have h := termSize_boxDepth_rename ρ f; simp [rename, termSize, boxDepth, h]
-    | .lightProm arg? _ => by
+        simp only [rename, termSize, boxDepth, h1.1, h1.2, h2.1, h2.2, and_self]
+    | .tLam b => sb_un (termSize_boxDepth_rename ρ b)
+    | .tApp f _ => sb_un (termSize_boxDepth_rename ρ f)
+    | .lightProm arg? b => by
         have h := termSizeOpt_boxDepthOpt_renameOpt ρ arg?
-        simp [rename, termSize, boxDepth, h]
-    | .paraProm args _ => by
+        simp only [rename, termSize, boxDepth, h.1, h.2, and_self]
+    | .paraProm args b => by
         have h := termSizeList_boxDepthList_renameList ρ args
-        simp [rename, termSize, boxDepth, h]
+        simp only [rename, termSize, boxDepth, h.1, h.2, and_self]
     | .weakenBang s b => by
         have h1 := termSize_boxDepth_rename ρ s; have h2 := termSize_boxDepth_rename ρ b
-        simp [rename, termSize, boxDepth, h1, h2]
+        simp only [rename, termSize, boxDepth, h1.1, h1.2, h2.1, h2.2, and_self]
     | .contractBang s b => by
         have h1 := termSize_boxDepth_rename ρ s
         have h2 := termSize_boxDepth_rename (liftRen 2 ρ) b
-        simp [rename, termSize, boxDepth, h1, h2]
+        simp only [rename, termSize, boxDepth, h1.1, h1.2, h2.1, h2.2, and_self]
 
   /-- Optional subterm version of `termSize_boxDepth_rename`. -/
   theorem termSizeOpt_boxDepthOpt_renameOpt (ρ : Nat → Nat) : ∀ o : Option LLLTerm,
@@ -388,7 +383,7 @@ mutual
     | t :: ts => by
         have h1 := termSize_boxDepth_rename ρ t
         have h2 := termSizeList_boxDepthList_renameList ρ ts
-        simp [renameList, termSizeList, boxDepthList, h1, h2]
+        simp only [renameList, termSizeList, boxDepthList, h1.1, h1.2, h2.1, h2.2, and_self]
 end
 
 /-- Convenience projection: `termSize (rename ρ t) = termSize t`. -/
@@ -410,49 +405,36 @@ mutual
       termSize (tySubstTerm σ t) = termSize t ∧ boxDepth (tySubstTerm σ t) = boxDepth t
     | .var _ => ⟨rfl, rfl⟩
     | .unitVal => ⟨rfl, rfl⟩
-    | .letUnit s b => by
-        have h1 := termSize_boxDepth_tySubstTerm σ s; have h2 := termSize_boxDepth_tySubstTerm σ b
-        simp [tySubstTerm, termSize, boxDepth, h1, h2]
-    | .lam _ b => by
-        have h := termSize_boxDepth_tySubstTerm σ b; simp [tySubstTerm, termSize, boxDepth, h]
-    | .app f a => by
-        have h1 := termSize_boxDepth_tySubstTerm σ f; have h2 := termSize_boxDepth_tySubstTerm σ a
-        simp [tySubstTerm, termSize, boxDepth, h1, h2]
-    | .pair a b => by
-        have h1 := termSize_boxDepth_tySubstTerm σ a; have h2 := termSize_boxDepth_tySubstTerm σ b
-        simp [tySubstTerm, termSize, boxDepth, h1, h2]
-    | .letPair s b => by
-        have h1 := termSize_boxDepth_tySubstTerm σ s; have h2 := termSize_boxDepth_tySubstTerm σ b
-        simp [tySubstTerm, termSize, boxDepth, h1, h2]
-    | .inl _ v => by
-        have h := termSize_boxDepth_tySubstTerm σ v; simp [tySubstTerm, termSize, boxDepth, h]
-    | .inr _ v => by
-        have h := termSize_boxDepth_tySubstTerm σ v; simp [tySubstTerm, termSize, boxDepth, h]
+    | .letUnit s b => sb_bin (termSize_boxDepth_tySubstTerm σ s) (termSize_boxDepth_tySubstTerm σ b)
+    | .lam _ b => sb_un (termSize_boxDepth_tySubstTerm σ b)
+    | .app f a => sb_bin (termSize_boxDepth_tySubstTerm σ f) (termSize_boxDepth_tySubstTerm σ a)
+    | .pair a b => sb_bin (termSize_boxDepth_tySubstTerm σ a) (termSize_boxDepth_tySubstTerm σ b)
+    | .letPair s b => sb_bin (termSize_boxDepth_tySubstTerm σ s) (termSize_boxDepth_tySubstTerm σ b)
+    | .inl _ v => sb_un (termSize_boxDepth_tySubstTerm σ v)
+    | .inr _ v => sb_un (termSize_boxDepth_tySubstTerm σ v)
     | .caseSum env s u₁ u₂ => by
         have he := termSizeList_boxDepthList_tySubstTermList σ env
         have hs := termSize_boxDepth_tySubstTerm σ s
         have h1 := termSize_boxDepth_tySubstTerm σ u₁
         have h2 := termSize_boxDepth_tySubstTerm σ u₂
-        simp [tySubstTerm, termSize, boxDepth, he, hs, h1, h2]
-    | .tLam b => by
-        have h := termSize_boxDepth_tySubstTerm (liftTySubst σ) b
-        simp [tySubstTerm, termSize, boxDepth, h]
-    | .tApp f _ => by
-        have h := termSize_boxDepth_tySubstTerm σ f; simp [tySubstTerm, termSize, boxDepth, h]
+        simp only [tySubstTerm, termSize, boxDepth, he.1, he.2, hs.1, hs.2, h1.1, h1.2, h2.1, h2.2,
+          and_self]
+    | .tLam b => sb_un (termSize_boxDepth_tySubstTerm (liftTySubst σ) b)
+    | .tApp f _ => sb_un (termSize_boxDepth_tySubstTerm σ f)
     | .lightProm arg? b => by
         have ho := termSizeOpt_boxDepthOpt_tySubstTermOpt σ arg?
         have hb := termSize_boxDepth_tySubstTerm σ b
-        simp [tySubstTerm, termSize, boxDepth, ho, hb]
+        simp only [tySubstTerm, termSize, boxDepth, ho.1, ho.2, hb.1, hb.2, and_self]
     | .paraProm args b => by
         have ha := termSizeList_boxDepthList_tySubstTermList σ args
         have hb := termSize_boxDepth_tySubstTerm σ b
-        simp [tySubstTerm, termSize, boxDepth, ha, hb]
+        simp only [tySubstTerm, termSize, boxDepth, ha.1, ha.2, hb.1, hb.2, and_self]
     | .weakenBang s b => by
         have h1 := termSize_boxDepth_tySubstTerm σ s; have h2 := termSize_boxDepth_tySubstTerm σ b
-        simp [tySubstTerm, termSize, boxDepth, h1, h2]
+        simp only [tySubstTerm, termSize, boxDepth, h1.1, h1.2, h2.1, h2.2, and_self]
     | .contractBang s b => by
         have h1 := termSize_boxDepth_tySubstTerm σ s; have h2 := termSize_boxDepth_tySubstTerm σ b
-        simp [tySubstTerm, termSize, boxDepth, h1, h2]
+        simp only [tySubstTerm, termSize, boxDepth, h1.1, h1.2, h2.1, h2.2, and_self]
 
   /-- Optional subterm version of `termSize_boxDepth_tySubstTerm`. -/
   theorem termSizeOpt_boxDepthOpt_tySubstTermOpt (σ : Nat → LLLTy) : ∀ o : Option LLLTerm,
@@ -469,7 +451,7 @@ mutual
     | t :: ts => by
         have h1 := termSize_boxDepth_tySubstTerm σ t
         have h2 := termSizeList_boxDepthList_tySubstTermList σ ts
-        simp [tySubstTermList, termSizeList, boxDepthList, h1, h2]
+        simp only [tySubstTermList, termSizeList, boxDepthList, h1.1, h1.2, h2.1, h2.2, and_self]
 end
 
 /-- Shift a non-negative per-variable bound function across one binder (`0` maps to `0`). -/
@@ -600,6 +582,28 @@ mutual
     | t :: ts => substFullDelta f t + substFullDeltaList f ts
 end
 
+private theorem shift0_zero1 {n : Nat} {f : Nat → Nat} (hf : ∀ x, n ≤ x → f x = 0) :
+    ∀ x, n + 1 ≤ x → shift0 f x = 0
+  | 0, hx => absurd hx (Nat.not_le_of_gt (Nat.succ_pos n))
+  | x' + 1, hx => hf x' (Nat.le_of_succ_le_succ hx)
+
+private theorem shift0_zero2 {n : Nat} {f : Nat → Nat} (hf : ∀ x, n ≤ x → f x = 0) :
+    ∀ x, n + 2 ≤ x → shift0 (shift0 f) x = 0
+  | 0, hx => absurd hx (Nat.not_le_of_gt (Nat.succ_pos _))
+  | 1, hx => absurd hx (Nat.not_le_of_gt (Nat.succ_le_succ (Nat.succ_pos _)))
+  | x'' + 2, hx => hf x'' (Nat.le_of_succ_le_succ (Nat.le_of_succ_le_succ hx))
+
+private theorem sumFin_add_mul_le {n a b c d : Nat} {g1 g2 f : Nat → Nat}
+    (h1 : a ≤ sumFin n (fun i => g1 i * f i))
+    (h2 : b ≤ sumFin n (fun i => g2 i * f i))
+    (hcd : c = a + b)
+    (hd : sumFin n (fun i => (g1 i + g2 i) * f i) = d) : c ≤ d := by
+  rw [hcd, ← hd]
+  have heq : sumFin n (fun i => (g1 i + g2 i) * f i) =
+      sumFin n (fun i => g1 i * f i) + sumFin n (fun i => g2 i * f i) := by
+    simp only [Nat.add_mul, sumFin_add]
+  rw [heq]; exact Nat.add_le_add h1 h2
+
 mutual
   /-- `substFullDelta` bounded by `sumFin n (fun i => occCount i t * f i)` when `f x = 0` for `x ≥ n`. -/
   theorem substFullDelta_le_sumFin (n : Nat) (f : Nat → Nat)
@@ -621,76 +625,36 @@ mutual
                   simpa [substFullDelta, occCount] using hsub
         · simp [substFullDelta, hf x (Nat.le_of_not_lt hx)]
     | .unitVal => by simp [substFullDelta]
-    | .letUnit s b => by
-        have h1 := substFullDelta_le_sumFin n f hf s
-        have h2 := substFullDelta_le_sumFin n f hf b
-        have heq : sumFin n (fun i => occCount i (.letUnit s b) * f i) =
-            sumFin n (fun i => occCount i s * f i) + sumFin n (fun i => occCount i b * f i) := by
-          simp only [occCount, Nat.add_mul, sumFin_add]
-        simp only [substFullDelta]; omega
+    | .letUnit s b =>
+        sumFin_add_mul_le (substFullDelta_le_sumFin n f hf s) (substFullDelta_le_sumFin n f hf b) rfl rfl
     | .lam _ b => by
-        have hshift : ∀ x, n + 1 ≤ x → shift0 f x = 0 := by
-          intro x hx; cases x with | zero => omega | succ x' => exact hf x' (by omega)
-        have hb := substFullDelta_le_sumFin (n + 1) (shift0 f) hshift b
+        have hb := substFullDelta_le_sumFin (n + 1) (shift0 f) (shift0_zero1 hf) b
         have heq : sumFin (n + 1) (fun i => occCount i b * shift0 f i) =
             sumFin n (fun i => occCount (i + 1) b * f i) := by simp [sumFin, shift0]
         simpa [substFullDelta, occCount, heq] using hb
-    | .app fn a => by
-        have h1 := substFullDelta_le_sumFin n f hf fn
-        have h2 := substFullDelta_le_sumFin n f hf a
-        have heq : sumFin n (fun i => occCount i (.app fn a) * f i) =
-            sumFin n (fun i => occCount i fn * f i) + sumFin n (fun i => occCount i a * f i) := by
-          simp only [occCount, Nat.add_mul, sumFin_add]
-        simp only [substFullDelta]; omega
-    | .pair a b => by
-        have h1 := substFullDelta_le_sumFin n f hf a
-        have h2 := substFullDelta_le_sumFin n f hf b
-        have heq : sumFin n (fun i => occCount i (.pair a b) * f i) =
-            sumFin n (fun i => occCount i a * f i) + sumFin n (fun i => occCount i b * f i) := by
-          simp only [occCount, Nat.add_mul, sumFin_add]
-        simp only [substFullDelta]; omega
-    | .letPair s b => by
-        have hshift : ∀ x, n + 2 ≤ x → shift0 (shift0 f) x = 0 := by
-          intro x hx; rcases x with _ | _ | x'' <;> first | omega | rfl | exact hf x'' (by omega)
-        have h1 := substFullDelta_le_sumFin n f hf s
-        have h2 := substFullDelta_le_sumFin (n + 2) (shift0 (shift0 f)) hshift b
-        have heq2 : sumFin (n + 2) (fun i => occCount i b * shift0 (shift0 f) i) =
-            sumFin n (fun i => occCount (i + 2) b * f i) := by simp [sumFin, shift0]
-        have heq : sumFin n (fun i => occCount i (.letPair s b) * f i) =
-            sumFin n (fun i => occCount i s * f i) + sumFin n (fun i => occCount (i + 2) b * f i) := by
-          simp only [occCount, Nat.add_mul, sumFin_add]
-        simp only [substFullDelta]; omega
+    | .app fn a =>
+        sumFin_add_mul_le (substFullDelta_le_sumFin n f hf fn) (substFullDelta_le_sumFin n f hf a) rfl rfl
+    | .pair a b =>
+        sumFin_add_mul_le (substFullDelta_le_sumFin n f hf a) (substFullDelta_le_sumFin n f hf b) rfl rfl
+    | .letPair s b =>
+        sumFin_add_mul_le (substFullDelta_le_sumFin n f hf s)
+          (by simpa [sumFin, shift0] using
+            substFullDelta_le_sumFin (n + 2) (shift0 (shift0 f)) (shift0_zero2 hf) b) rfl rfl
     | .inl _ v => substFullDelta_le_sumFin n f hf v
     | .inr _ v => substFullDelta_le_sumFin n f hf v
-    | .caseSum env s u₁ u₂ => by
-        have h1 := substFullDeltaList_le_sumFin n f hf env
-        have h2 := substFullDelta_le_sumFin n f hf s
-        have heq : sumFin n (fun i => occCount i (.caseSum env s u₁ u₂) * f i) =
-            sumFin n (fun i => occCountList i env * f i) + sumFin n (fun i => occCount i s * f i) := by
-          simp only [occCount, Nat.add_mul, sumFin_add]
-        simp only [substFullDelta]; omega
+    | .caseSum env s _ _ =>
+        sumFin_add_mul_le (substFullDeltaList_le_sumFin n f hf env)
+          (substFullDelta_le_sumFin n f hf s) rfl rfl
     | .tLam b => substFullDelta_le_sumFin n f hf b
     | .tApp fn _ => substFullDelta_le_sumFin n f hf fn
     | .lightProm arg? _ => substFullDeltaOpt_le_sumFin n f hf arg?
     | .paraProm args _ => substFullDeltaList_le_sumFin n f hf args
-    | .weakenBang s b => by
-        have h1 := substFullDelta_le_sumFin n f hf s
-        have h2 := substFullDelta_le_sumFin n f hf b
-        have heq : sumFin n (fun i => occCount i (.weakenBang s b) * f i) =
-            sumFin n (fun i => occCount i s * f i) + sumFin n (fun i => occCount i b * f i) := by
-          simp only [occCount, Nat.add_mul, sumFin_add]
-        simp only [substFullDelta]; omega
-    | .contractBang s b => by
-        have hshift : ∀ x, n + 2 ≤ x → shift0 (shift0 f) x = 0 := by
-          intro x hx; rcases x with _ | _ | x'' <;> first | omega | rfl | exact hf x'' (by omega)
-        have h1 := substFullDelta_le_sumFin n f hf s
-        have h2 := substFullDelta_le_sumFin (n + 2) (shift0 (shift0 f)) hshift b
-        have heq2 : sumFin (n + 2) (fun i => occCount i b * shift0 (shift0 f) i) =
-            sumFin n (fun i => occCount (i + 2) b * f i) := by simp [sumFin, shift0]
-        have heq : sumFin n (fun i => occCount i (.contractBang s b) * f i) =
-            sumFin n (fun i => occCount i s * f i) + sumFin n (fun i => occCount (i + 2) b * f i) := by
-          simp only [occCount, Nat.add_mul, sumFin_add]
-        simp only [substFullDelta]; omega
+    | .weakenBang s b =>
+        sumFin_add_mul_le (substFullDelta_le_sumFin n f hf s) (substFullDelta_le_sumFin n f hf b) rfl rfl
+    | .contractBang s b =>
+        sumFin_add_mul_le (substFullDelta_le_sumFin n f hf s)
+          (by simpa [sumFin, shift0] using
+            substFullDelta_le_sumFin (n + 2) (shift0 (shift0 f)) (shift0_zero2 hf) b) rfl rfl
 
   /-- Optional subterm version of `substFullDelta_le_sumFin`. -/
   theorem substFullDeltaOpt_le_sumFin (n : Nat) (f : Nat → Nat)
@@ -704,13 +668,9 @@ mutual
       (hf : ∀ x, n ≤ x → f x = 0) :
       ∀ ts : List LLLTerm, substFullDeltaList f ts ≤ sumFin n (fun i => occCountList i ts * f i)
     | [] => by simp [substFullDeltaList, occCountList]
-    | t :: ts => by
-        have h1 := substFullDelta_le_sumFin n f hf t
-        have h2 := substFullDeltaList_le_sumFin n f hf ts
-        have heq : sumFin n (fun i => occCountList i (t :: ts) * f i) =
-            sumFin n (fun i => occCount i t * f i) + sumFin n (fun i => occCountList i ts * f i) := by
-          simp only [occCountList, Nat.add_mul, sumFin_add]
-        simp only [substFullDeltaList]; omega
+    | t :: ts =>
+        sumFin_add_mul_le (substFullDelta_le_sumFin n f hf t)
+          (substFullDeltaList_le_sumFin n f hf ts) rfl rfl
 end
 
 /-- `liftSubst 1 σ` size change matches `shift0`. -/
@@ -799,114 +759,23 @@ mutual
           termSizeList_substList_eq σ ts]; omega
 end
 
-mutual
-  /-- Pointwise upper bound on `boxDepth (subst σ t)`. -/
-  theorem boxDepth_subst_le :
-      ∀ (σ : Nat → LLLTerm) (t : LLLTerm) (D : Nat),
-      (∀ x, occCount x t > 0 → boxDepth (σ x) ≤ D) → boxDepth t ≤ D → boxDepth (subst σ t) ≤ D
-    | σ, .var x, D, hσ, _ => hσ x (by simp [occCount])
-    | _, .unitVal, _, _, _ => Nat.zero_le _
-    | σ, .letUnit s b, D, hσ, hD => by
-        simp only [boxDepth] at hD ⊢
-        exact Nat.max_le.mpr
-          ⟨boxDepth_subst_le σ s D (fun x hx => hσ x (by simp [occCount]; omega)) (by omega),
-           boxDepth_subst_le σ b D (fun x hx => hσ x (by simp [occCount]; omega)) (by omega)⟩
-    | σ, .lam _ b, D, hσ, hD => by
-        apply boxDepth_subst_le (liftSubst 1 σ) b D _ hD
-        intro x hx; cases x with
-        | zero => simp [liftSubst, boxDepth]
-        | succ y =>
-            simp only [liftSubst, show ¬(y + 1 < 1) by omega, ↓reduceIte, Nat.add_sub_cancel,
-              boxDepth_rename]
-            exact hσ y (by simpa [occCount] using hx)
-    | σ, .app fn a, D, hσ, hD => by
-        simp only [boxDepth] at hD ⊢
-        exact Nat.max_le.mpr
-          ⟨boxDepth_subst_le σ fn D (fun x hx => hσ x (by simp [occCount]; omega)) (by omega),
-           boxDepth_subst_le σ a D (fun x hx => hσ x (by simp [occCount]; omega)) (by omega)⟩
-    | σ, .pair a b, D, hσ, hD => by
-        simp only [boxDepth] at hD ⊢
-        exact Nat.max_le.mpr
-          ⟨boxDepth_subst_le σ a D (fun x hx => hσ x (by simp [occCount]; omega)) (by omega),
-           boxDepth_subst_le σ b D (fun x hx => hσ x (by simp [occCount]; omega)) (by omega)⟩
-    | σ, .letPair s b, D, hσ, hD => by
-        simp only [boxDepth] at hD ⊢
-        refine Nat.max_le.mpr ⟨boxDepth_subst_le σ s D
-            (fun x hx => hσ x (by simp [occCount]; omega)) (by omega), ?_⟩
-        apply boxDepth_subst_le (liftSubst 2 σ) b D _ (by omega)
-        intro x hx; cases x with
-        | zero => simp [liftSubst, boxDepth]
-        | succ x' =>
-            cases x' with
-            | zero => simp [liftSubst, boxDepth]
-            | succ y =>
-                have hlt : ¬(y + 1 + 1 < 2) := by omega
-                have hsub : y + 1 + 1 - 2 = y := by omega
-                have hocc : occCount (y + 1 + 1) b = occCount (y + 2) b := rfl
-                simp only [liftSubst, hlt, ↓reduceIte, hsub, boxDepth_rename]
-                exact hσ y (by simp only [occCount]; rw [← hocc]; omega)
-    | σ, .inl _ v, D, hσ, hD => boxDepth_subst_le σ v D hσ hD
-    | σ, .inr _ v, D, hσ, hD => boxDepth_subst_le σ v D hσ hD
-    | σ, .caseSum env s _ _, D, hσ, hD => by
-        simp only [boxDepth] at hD ⊢
-        exact Nat.max_le.mpr ⟨Nat.max_le.mpr
-          ⟨boxDepthList_substList_le σ env D (fun x hx => hσ x (by simp [occCount]; omega)) (by omega),
-           boxDepth_subst_le σ s D (fun x hx => hσ x (by simp [occCount]; omega)) (by omega)⟩,
-          Nat.max_le.mpr ⟨by omega, by omega⟩⟩
-    | σ, .tLam b, D, hσ, hD => by
-        apply boxDepth_subst_le (fun x => tyShiftTerm (σ x)) b D _ hD
-        intro x hx
-        have h := hσ x (by simpa [occCount] using hx)
-        simpa [tyShiftTerm, (termSize_boxDepth_tySubstTerm _ (σ x)).2] using h
-    | σ, .tApp fn _, D, hσ, hD => boxDepth_subst_le σ fn D hσ hD
-    | σ, .lightProm arg? _, D, hσ, hD => by
-        simp only [boxDepth] at hD ⊢
-        exact Nat.max_le.mpr ⟨boxDepthOpt_substOpt_le σ arg? D hσ (by omega), by omega⟩
-    | σ, .paraProm args _, D, hσ, hD => by
-        simp only [boxDepth] at hD ⊢
-        exact Nat.max_le.mpr ⟨boxDepthList_substList_le σ args D hσ (by omega), by omega⟩
-    | σ, .weakenBang s b, D, hσ, hD => by
-        simp only [boxDepth] at hD ⊢
-        exact Nat.max_le.mpr
-          ⟨boxDepth_subst_le σ s D (fun x hx => hσ x (by simp [occCount]; omega)) (by omega),
-           boxDepth_subst_le σ b D (fun x hx => hσ x (by simp [occCount]; omega)) (by omega)⟩
-    | σ, .contractBang s b, D, hσ, hD => by
-        simp only [boxDepth] at hD ⊢
-        refine Nat.max_le.mpr ⟨boxDepth_subst_le σ s D
-            (fun x hx => hσ x (by simp [occCount]; omega)) (by omega), ?_⟩
-        apply boxDepth_subst_le (liftSubst 2 σ) b D _ (by omega)
-        intro x hx; cases x with
-        | zero => simp [liftSubst, boxDepth]
-        | succ x' =>
-            cases x' with
-            | zero => simp [liftSubst, boxDepth]
-            | succ y =>
-                have hlt : ¬(y + 1 + 1 < 2) := by omega
-                have hsub : y + 1 + 1 - 2 = y := by omega
-                have hocc : occCount (y + 1 + 1) b = occCount (y + 2) b := rfl
-                simp only [liftSubst, hlt, ↓reduceIte, hsub, boxDepth_rename]
-                exact hσ y (by simp only [occCount]; rw [← hocc]; omega)
+/-- Pointwise upper bound on `boxDepth (subst σ t)`. -/
+theorem boxDepth_subst_le (σ : Nat → LLLTerm) (t : LLLTerm) (D : Nat)
+    (hσ : ∀ x, occCount x t > 0 → boxDepth (σ x) ≤ D) (hD : boxDepth t ≤ D) :
+    boxDepth (subst σ t) ≤ D :=
+  Nat.le_trans (boxDepth_subst_le_all.1 t σ D hσ) (Nat.max_le.mpr ⟨hD, Nat.le_refl D⟩)
 
-  /-- Optional subterm version of `boxDepth_subst_le`. -/
-  theorem boxDepthOpt_substOpt_le :
-      ∀ (σ : Nat → LLLTerm) (o : Option LLLTerm) (D : Nat),
-      (∀ x, occCountOpt x o > 0 → boxDepth (σ x) ≤ D) →
-      boxDepthOpt o ≤ D → boxDepthOpt (substOpt σ o) ≤ D
-    | _, none, _, _, _ => Nat.zero_le _
-    | σ, some t, D, hσ, hD => boxDepth_subst_le σ t D hσ hD
+/-- Optional subterm version of `boxDepth_subst_le`. -/
+theorem boxDepthOpt_substOpt_le (σ : Nat → LLLTerm) (o : Option LLLTerm) (D : Nat)
+    (hσ : ∀ x, occCountOpt x o > 0 → boxDepth (σ x) ≤ D) (hD : boxDepthOpt o ≤ D) :
+    boxDepthOpt (substOpt σ o) ≤ D :=
+  Nat.le_trans (boxDepth_subst_le_all.2.1 o σ D hσ) (Nat.max_le.mpr ⟨hD, Nat.le_refl D⟩)
 
-  /-- List version of `boxDepth_subst_le`. -/
-  theorem boxDepthList_substList_le :
-      ∀ (σ : Nat → LLLTerm) (ts : List LLLTerm) (D : Nat),
-      (∀ x, occCountList x ts > 0 → boxDepth (σ x) ≤ D) →
-      boxDepthList ts ≤ D → boxDepthList (substList σ ts) ≤ D
-    | _, [], _, _, _ => Nat.zero_le _
-    | σ, t :: ts, D, hσ, hD => by
-        simp only [boxDepthList] at hD ⊢
-        exact Nat.max_le.mpr
-          ⟨boxDepth_subst_le σ t D (fun x hx => hσ x (by simp [occCountList]; omega)) (by omega),
-           boxDepthList_substList_le σ ts D (fun x hx => hσ x (by simp [occCountList]; omega)) (by omega)⟩
-end
+/-- List version of `boxDepth_subst_le`. -/
+theorem boxDepthList_substList_le (σ : Nat → LLLTerm) (ts : List LLLTerm) (D : Nat)
+    (hσ : ∀ x, occCountList x ts > 0 → boxDepth (σ x) ≤ D) (hD : boxDepthList ts ≤ D) :
+    boxDepthList (substList σ ts) ≤ D :=
+  Nat.le_trans (boxDepth_subst_le_all.2.2 ts σ D hσ) (Nat.max_le.mpr ⟨hD, Nat.le_refl D⟩)
 
 /-- Term substitution function for `substTop`. -/
 def substTopSigma (v : LLLTerm) : Nat → LLLTerm
@@ -1059,181 +928,26 @@ theorem termSize_substSplice_le (i m : Nat) (v b : LLLTerm) (hi : occCount i b �
   omega
 
 /-- Element bound for `boxDepthList`. -/
-theorem boxDepthList_getElem_le (env : List LLLTerm) (j : Nat) (hj : j < env.length) :
-    boxDepth env[j] ≤ boxDepthList env := by
-  induction env generalizing j with
-  | nil => contradiction
-  | cons e es ih =>
-      cases j with
-      | zero => simp only [List.getElem_cons_zero, boxDepthList]; exact Nat.le_max_left _ _
-      | succ j' =>
-          simp only [List.getElem_cons_succ, boxDepthList]
-          exact Nat.le_trans (ih j' (Nat.lt_of_succ_lt_succ hj)) (Nat.le_max_right _ _)
+theorem boxDepthList_getElem_le : ∀ (env : List LLLTerm) (j : Nat) (hj : j < env.length),
+    boxDepth env[j] ≤ boxDepthList env
+  | [], j, hj => absurd hj (Nat.not_lt_zero j)
+  | _ :: _, 0, _ => Nat.le_max_left _ _
+  | _ :: es, j' + 1, hj =>
+      Nat.le_trans (boxDepthList_getElem_le es j' (Nat.lt_of_succ_lt_succ hj)) (Nat.le_max_right _ _)
 
-mutual
-  /-- Every `LLLStep` preserves or decreases `boxDepth`. -/
-  theorem lllStep_preserves_boxDepth : ∀ {t t' : LLLTerm}, LLLStep t t' → boxDepth t' ≤ boxDepth t
-    | _, _, .betaUnit _ => by simp [boxDepth]
-    | _, _, .betaLolli _ b a _ => by
-        simp only [boxDepth]
-        apply boxDepth_subst_le
-        · intro x _; cases x <;> simp [boxDepth, Nat.le_max_right]
-        · exact Nat.le_max_left _ _
-    | _, _, .betaTensor a b u _ _ => by
-        simp only [boxDepth]
-        apply boxDepth_subst_le
-        · intro x _; rcases x with _ | _ | y
-          · simp; omega
-          · simp; omega
-          · simp [boxDepth]
-        · exact Nat.le_max_right _ _
-    | _, _, .betaOplusL env ty v u₁ u₂ _ _ _ => by
-        simp only [boxDepth]
-        apply boxDepth_subst_le
-        · intro x _
-          by_cases hx : x < (v :: env).length
-          · simp only [hx, ↓reduceDIte]
-            cases x with
-            | zero => simp; omega
-            | succ j =>
-                have hj : j < env.length := Nat.lt_of_succ_lt_succ hx
-                have hel := boxDepthList_getElem_le env j hj
-                have : boxDepth (v :: env)[j + 1] ≤ boxDepthList env := hel
-                omega
-          · have hnot : ¬(x < env.length + 1) := by simpa using hx
-            simp [hnot, boxDepth]
-        · omega
-    | _, _, .betaOplusR env ty v u₁ u₂ _ _ _ => by
-        simp only [boxDepth]
-        apply boxDepth_subst_le
-        · intro x _
-          by_cases hx : x < (v :: env).length
-          · simp only [hx, ↓reduceDIte]
-            cases x with
-            | zero => simp; omega
-            | succ j =>
-                have hj : j < env.length := Nat.lt_of_succ_lt_succ hx
-                have hel := boxDepthList_getElem_le env j hj
-                have : boxDepth (v :: env)[j + 1] ≤ boxDepthList env := hel
-                omega
-          · have hnot : ¬(x < env.length + 1) := by simpa using hx
-            simp [hnot, boxDepth]
-        · omega
-    | _, _, .betaForall b ty => by
-        simp [boxDepth, tySubstTermTop, (termSize_boxDepth_tySubstTerm _ b).2]
-    | _, _, .betaWeaken0 _ _ => by simp [boxDepth, boxDepthOpt]; omega
-    | _, _, .betaWeaken1 _ _ _ => by simp [boxDepth, boxDepthOpt]; omega
-    | _, _, .betaContract0 _ _ _ _ _ => by
-        simp only [boxDepth, boxDepthOpt]
-        apply boxDepth_subst_le
-        · intro x _; rcases x with _ | _ | y <;> simp [boxDepth, boxDepthOpt] <;> omega
-        · exact Nat.le_max_right _ _
-    | _, _, .betaContract1 _ _ _ _ _ _ _ => by
-        simp only [boxDepth, boxDepthOpt]
-        refine Nat.max_le.mpr ⟨by omega, ?_⟩
-        apply boxDepth_subst_le
-        · intro x _; rcases x with _ | _ | y <;> simp [boxDepth, boxDepthOpt] <;> omega
-        · omega
-    | _, _, .betaLightLight0 b₀ b _ _ _ => by
-        simp only [boxDepth, boxDepthOpt]
-        have hsub : boxDepth (substTop b₀ b) ≤ max (boxDepth b₀) (boxDepth b) :=
-          boxDepth_subst_le _ b _ (fun x _ => by cases x <;> simp [boxDepth, Nat.le_max_left])
-            (Nat.le_max_right _ _)
-        omega
-    | _, _, .betaLightLight1 _ b₀ b _ _ _ _ => by
-        simp only [boxDepth, boxDepthOpt]
-        have hsub : boxDepth (substTop b₀ b) ≤ max (boxDepth b₀) (boxDepth b) :=
-          boxDepth_subst_le _ b _ (fun x _ => by cases x <;> simp [boxDepth, Nat.le_max_left])
-            (Nat.le_max_right _ _)
-        omega
-    | _, _, .betaParaLight0 vs₁ vs₂ b₀ b _ _ => by
-        simp only [boxDepth, boxDepthList_append, boxDepthList, boxDepthOpt]
-        have hsub : boxDepth (substSplice vs₁.length 0 b₀ b) ≤ max (boxDepth b₀) (boxDepth b) :=
-          boxDepth_subst_le _ b _ (fun x _ => by
-            by_cases hx : x < vs₁.length
-            · simp [hx, boxDepth]
-            · by_cases heq : x = vs₁.length
-              · subst heq; simp [hx, boxDepth_rename]; omega
-              · simp [hx, beq_false_of_ne heq, boxDepth]) (Nat.le_max_right _ _)
-        omega
-    | _, _, .betaParaLight1 vs₁ vs₂ _ b₀ b _ _ _ => by
-        simp only [boxDepth, boxDepthList_append, boxDepthList, boxDepthOpt]
-        have hsub : boxDepth (substSplice vs₁.length 1 b₀ b) ≤ max (boxDepth b₀) (boxDepth b) :=
-          boxDepth_subst_le _ b _ (fun x _ => by
-            by_cases hx : x < vs₁.length
-            · simp [hx, boxDepth]
-            · by_cases heq : x = vs₁.length
-              · subst heq; simp [hx, boxDepth_rename]; omega
-              · simp [hx, beq_false_of_ne heq, boxDepth]) (Nat.le_max_right _ _)
-        omega
-    | _, _, .betaParaPara vs₁ vs₂ iargs b₀ b _ _ _ => by
-        simp only [boxDepth, boxDepthList_append, boxDepthList]
-        have hsub : boxDepth (substSplice vs₁.length iargs.length b₀ b) ≤
-            max (boxDepth b₀) (boxDepth b) :=
-          boxDepth_subst_le _ b _ (fun x _ => by
-            by_cases hx : x < vs₁.length
-            · simp [hx, boxDepth]
-            · by_cases heq : x = vs₁.length
-              · subst heq; simp [hx, boxDepth_rename]; omega
-              · simp [hx, beq_false_of_ne heq, boxDepth]) (Nat.le_max_right _ _)
-        omega
-    | _, _, .commLetUnitWeak _ _ _ => by simp [boxDepth, Nat.max_assoc]
-    | _, _, .commLetUnitCont _ _ _ => by simp [boxDepth, boxDepth_rename, Nat.max_assoc]
-    | _, _, .commAppWeak _ _ _ => by simp [boxDepth, Nat.max_assoc]
-    | _, _, .commAppCont _ _ _ => by simp [boxDepth, boxDepth_rename, Nat.max_assoc]
-    | _, _, .commLetPairWeak _ _ _ => by simp [boxDepth, Nat.max_assoc]
-    | _, _, .commLetPairCont _ _ _ => by simp [boxDepth, boxDepth_rename, Nat.max_assoc]
-    | _, _, .commCaseSumWeak _ _ _ _ _ => by simp [boxDepth]; omega
-    | _, _, .commCaseSumCont _ _ _ _ _ => by simp [boxDepth, boxDepthList_renameList]; omega
-    | _, _, .commTAppWeak _ _ _ => by simp [boxDepth]
-    | _, _, .commTAppCont _ _ _ => by simp [boxDepth]
-    | _, _, .commWeakWeak _ _ _ => by simp [boxDepth, Nat.max_assoc]
-    | _, _, .commWeakCont _ _ _ => by simp [boxDepth, boxDepth_rename, Nat.max_assoc]
-    | _, _, .commContWeak _ _ _ => by simp [boxDepth, Nat.max_assoc]
-    | _, _, .commContCont _ _ _ => by simp [boxDepth, boxDepth_rename, Nat.max_assoc]
-    | _, _, .stepLetUnitL h => by have := lllStep_preserves_boxDepth h; simp [boxDepth]; omega
-    | _, _, .stepLetUnitR h => by have := lllStep_preserves_boxDepth h; simp [boxDepth]; omega
-    | _, _, .stepLam h => by simpa [boxDepth] using lllStep_preserves_boxDepth h
-    | _, _, .stepAppL h => by have := lllStep_preserves_boxDepth h; simp [boxDepth]; omega
-    | _, _, .stepAppR h => by have := lllStep_preserves_boxDepth h; simp [boxDepth]; omega
-    | _, _, .stepPairL h => by have := lllStep_preserves_boxDepth h; simp [boxDepth]; omega
-    | _, _, .stepPairR h => by have := lllStep_preserves_boxDepth h; simp [boxDepth]; omega
-    | _, _, .stepLetPairL h => by have := lllStep_preserves_boxDepth h; simp [boxDepth]; omega
-    | _, _, .stepLetPairR h => by have := lllStep_preserves_boxDepth h; simp [boxDepth]; omega
-    | _, _, .stepInl h => by simpa [boxDepth] using lllStep_preserves_boxDepth h
-    | _, _, .stepInr h => by simpa [boxDepth] using lllStep_preserves_boxDepth h
-    | _, _, .stepCaseEnv h => by have := lllStepList_preserves_boxDepth h; simp [boxDepth]; omega
-    | _, _, .stepCaseScrut h => by have := lllStep_preserves_boxDepth h; simp [boxDepth]; omega
-    | _, _, .stepCaseL h => by have := lllStep_preserves_boxDepth h; simp [boxDepth]; omega
-    | _, _, .stepCaseR h => by have := lllStep_preserves_boxDepth h; simp [boxDepth]; omega
-    | _, _, .stepTLam h => by simpa [boxDepth] using lllStep_preserves_boxDepth h
-    | _, _, .stepTApp h => by simpa [boxDepth] using lllStep_preserves_boxDepth h
-    | _, _, .stepLightPromArg h => by
-        have := lllStep_preserves_boxDepth h; simp [boxDepth, boxDepthOpt]; omega
-    | _, _, .stepLightPromBody h => by
-        have := lllStep_preserves_boxDepth h; simp [boxDepth]; omega
-    | _, _, .stepParaPromArgs h => by
-        have := lllStepList_preserves_boxDepth h; simp [boxDepth]; omega
-    | _, _, .stepParaPromBody h => by
-        have := lllStep_preserves_boxDepth h; simp [boxDepth]; omega
-    | _, _, .stepWeakenScrut h => by have := lllStep_preserves_boxDepth h; simp [boxDepth]; omega
-    | _, _, .stepWeakenBody h => by have := lllStep_preserves_boxDepth h; simp [boxDepth]; omega
-    | _, _, .stepContractScrut h => by have := lllStep_preserves_boxDepth h; simp [boxDepth]; omega
-    | _, _, .stepContractBody h => by have := lllStep_preserves_boxDepth h; simp [boxDepth]; omega
+/-- Every `LLLStep` preserves or decreases `boxDepth`. -/
+theorem lllStep_preserves_boxDepth : ∀ {t t' : LLLTerm}, LLLStep t t' → boxDepth t' ≤ boxDepth t :=
+  lllStep_preserves_depth.1
 
-  /-- List version of `lllStep_preserves_boxDepth`. -/
-  theorem lllStepList_preserves_boxDepth :
-      ∀ {ts ts' : List LLLTerm}, LLLStepList ts ts' → boxDepthList ts' ≤ boxDepthList ts
-    | _, _, .head h => by have := lllStep_preserves_boxDepth h; simp [boxDepthList]; omega
-    | _, _, .tail h => by have := lllStepList_preserves_boxDepth h; simp [boxDepthList]; omega
-end
+/-- List version of `lllStep_preserves_boxDepth`. -/
+theorem lllStepList_preserves_boxDepth :
+    ∀ {ts ts' : List LLLTerm}, LLLStepList ts ts' → boxDepthList ts' ≤ boxDepthList ts :=
+  lllStep_preserves_depth.2
 
 /-- Multi-step `LLLSteps` preserves or decreases `boxDepth`. -/
 theorem lllSteps_preserves_boxDepth {t nf : LLLTerm} {n : Nat} (h : LLLSteps t n nf) :
-    boxDepth nf ≤ boxDepth t := by
-  induction h with
-  | refl => exact Nat.le_refl _
-  | step hs _ ih => exact Nat.le_trans ih (lllStep_preserves_boxDepth hs)
+    boxDepth nf ≤ boxDepth t :=
+  lllSteps_preserves_depth h
 
 /-! ### Phase `0a` Measure (`size0`, `wc0`, `sbs0`, `commSlack0`) -/
 
@@ -1367,105 +1081,85 @@ theorem nat_mul_wc_le {b1 b2 w1 w2 s1 s2 s : Nat}
   have h2 : b2 ≤ w2 * s := Nat.le_trans hb2 (Nat.mul_le_mul_left w2 hs2)
   rw [Nat.add_mul, Nat.add_mul, Nat.one_mul]; omega
 
+private theorem size0_bounds_u {s ts w b : Nat}
+    (h : 1 ≤ s ∧ s ≤ ts ∧ 2 * w + 1 ≤ s ∧ b ≤ w * s) :
+    1 ≤ 1 + s ∧ 1 + s ≤ 1 + ts ∧ 2 * w + 1 ≤ 1 + s ∧ b ≤ w * (1 + s) :=
+  ⟨by omega, by omega, by omega, Nat.le_trans h.2.2.2 (Nat.mul_le_mul_left w (by omega))⟩
+
+private theorem size0_bounds_b {s1 ts1 w1 b1 s2 ts2 w2 b2 : Nat}
+    (h1 : 1 ≤ s1 ∧ s1 ≤ ts1 ∧ 2 * w1 + 1 ≤ s1 ∧ b1 ≤ w1 * s1)
+    (h2 : 1 ≤ s2 ∧ s2 ≤ ts2 ∧ 2 * w2 + 1 ≤ s2 ∧ b2 ≤ w2 * s2) :
+    1 ≤ 1 + s1 + s2 ∧ 1 + s1 + s2 ≤ 1 + ts1 + ts2 ∧
+    2 * (w1 + w2) + 1 ≤ 1 + s1 + s2 ∧ b1 + b2 ≤ (w1 + w2) * (1 + s1 + s2) :=
+  ⟨by omega, by omega, by omega, nat_mul_pair_le h1.2.2.2 h2.2.2.2 (by omega) (by omega)⟩
+
+private theorem size0_bounds_w {s1 ts1 w1 b1 s2 ts2 w2 b2 : Nat}
+    (h1 : 1 ≤ s1 ∧ s1 ≤ ts1 ∧ 2 * w1 + 1 ≤ s1 ∧ b1 ≤ w1 * s1)
+    (h2 : 1 ≤ s2 ∧ s2 ≤ ts2 ∧ 2 * w2 + 1 ≤ s2 ∧ b2 ≤ w2 * s2) :
+    1 ≤ 1 + s1 + s2 ∧ 1 + s1 + s2 ≤ 1 + ts1 + ts2 ∧
+    2 * (1 + w1 + w2) + 1 ≤ 1 + s1 + s2 ∧ b1 + b2 + s2 ≤ (1 + w1 + w2) * (1 + s1 + s2) :=
+  ⟨by omega, by omega, by omega, nat_mul_wc_le h1.2.2.2 h2.2.2.2 (by omega) (by omega)⟩
+
+private theorem size0_bounds_box {s ts w b tb : Nat}
+    (ho : s ≤ ts ∧ 2 * w ≤ s ∧ b ≤ w * s) (hb : 1 ≤ tb) :
+    1 ≤ 1 + s ∧ 1 + s ≤ 1 + ts + tb ∧ 2 * w + 1 ≤ 1 + s ∧ b ≤ w * (1 + s) :=
+  ⟨by omega, by omega, by omega, Nat.le_trans ho.2.2 (Nat.mul_le_mul_left w (by omega))⟩
+
+private theorem size0_bounds_case {se te we be s ts w b s1 t1 w1 b1 s2 t2 w2 b2 : Nat}
+    (he : se ≤ te ∧ 2 * we ≤ se ∧ be ≤ we * se)
+    (hs : 1 ≤ s ∧ s ≤ ts ∧ 2 * w + 1 ≤ s ∧ b ≤ w * s)
+    (h1 : 1 ≤ s1 ∧ s1 ≤ t1 ∧ 2 * w1 + 1 ≤ s1 ∧ b1 ≤ w1 * s1)
+    (h2 : 1 ≤ s2 ∧ s2 ≤ t2 ∧ 2 * w2 + 1 ≤ s2 ∧ b2 ≤ w2 * s2) :
+    1 ≤ 1 + se + s + s1 + s2 ∧ 1 + se + s + s1 + s2 ≤ 1 + te + ts + t1 + t2 ∧
+    2 * (we + w + w1 + w2) + 1 ≤ 1 + se + s + s1 + s2 ∧
+    be + b + b1 + b2 ≤ (we + w + w1 + w2) * (1 + se + s + s1 + s2) := by
+  refine ⟨by omega, by omega, by omega, ?_⟩
+  have hb1 := nat_mul_pair_le he.2.2 hs.2.2.2 (s := 1 + se + s + s1 + s2) (by omega) (by omega)
+  have hb2 := nat_mul_pair_le h1.2.2.2 h2.2.2.2 (s := 1 + se + s + s1 + s2) (by omega) (by omega)
+  have hm := nat_mul_pair_le hb1 hb2 (s := 1 + se + s + s1 + s2) (Nat.le_refl _) (Nat.le_refl _)
+  rw [show (we + w) + (w1 + w2) = we + w + w1 + w2 by omega] at hm
+  exact Nat.le_trans (by omega) hm
+
 mutual
   /-- Structural bounds relating `size0`, `wc0`, `sbs0`, and `termSize`. -/
   theorem size0_bounds : ∀ t : LLLTerm,
       1 ≤ size0 t ∧ size0 t ≤ termSize t ∧ 2 * wc0 t + 1 ≤ size0 t ∧ sbs0 t ≤ wc0 t * size0 t
-    | .var _ => by simp [size0, termSize, wc0, sbs0]
-    | .unitVal => by simp [size0, termSize, wc0, sbs0]
-    | .letUnit s b => by
-        have h1 := size0_bounds s; have h2 := size0_bounds b
-        simp only [size0, termSize, wc0, sbs0]
-        exact ⟨by omega, by omega, by omega,
-          nat_mul_pair_le h1.2.2.2 h2.2.2.2 (by omega) (by omega)⟩
-    | .lam _ b => by
-        have h := size0_bounds b; simp only [size0, termSize, wc0, sbs0]
-        exact ⟨by omega, by omega, by omega,
-          Nat.le_trans h.2.2.2 (Nat.mul_le_mul_left _ (by omega))⟩
-    | .app f a => by
-        have h1 := size0_bounds f; have h2 := size0_bounds a
-        simp only [size0, termSize, wc0, sbs0]
-        exact ⟨by omega, by omega, by omega,
-          nat_mul_pair_le h1.2.2.2 h2.2.2.2 (by omega) (by omega)⟩
-    | .pair a b => by
-        have h1 := size0_bounds a; have h2 := size0_bounds b
-        simp only [size0, termSize, wc0, sbs0]
-        exact ⟨by omega, by omega, by omega,
-          nat_mul_pair_le h1.2.2.2 h2.2.2.2 (by omega) (by omega)⟩
-    | .letPair s b => by
-        have h1 := size0_bounds s; have h2 := size0_bounds b
-        simp only [size0, termSize, wc0, sbs0]
-        exact ⟨by omega, by omega, by omega,
-          nat_mul_pair_le h1.2.2.2 h2.2.2.2 (by omega) (by omega)⟩
-    | .inl _ v => by
-        have h := size0_bounds v; simp only [size0, termSize, wc0, sbs0]
-        exact ⟨by omega, by omega, by omega,
-          Nat.le_trans h.2.2.2 (Nat.mul_le_mul_left _ (by omega))⟩
-    | .inr _ v => by
-        have h := size0_bounds v; simp only [size0, termSize, wc0, sbs0]
-        exact ⟨by omega, by omega, by omega,
-          Nat.le_trans h.2.2.2 (Nat.mul_le_mul_left _ (by omega))⟩
-    | .caseSum env s u₁ u₂ => by
-        have he := size0List_bounds env; have hs := size0_bounds s
-        have h1 := size0_bounds u₁; have h2 := size0_bounds u₂
-        simp only [size0, termSize, wc0, sbs0]
-        refine ⟨by omega, by omega, by omega, ?_⟩
-        have hb1 := nat_mul_pair_le he.2.2 hs.2.2.2 (s := 1 + size0List env + size0 s + size0 u₁ + size0 u₂)
-          (by omega) (by omega)
-        have hb2 := nat_mul_pair_le h1.2.2.2 h2.2.2.2 (s := 1 + size0List env + size0 s + size0 u₁ + size0 u₂)
-          (by omega) (by omega)
-        have hm := nat_mul_pair_le hb1 hb2 (s := 1 + size0List env + size0 s + size0 u₁ + size0 u₂)
-          (Nat.le_refl _) (Nat.le_refl _)
-        have hw : (wc0List env + wc0 s) + (wc0 u₁ + wc0 u₂) = wc0List env + wc0 s + wc0 u₁ + wc0 u₂ := by
-          omega
-        rw [← hw]; exact Nat.le_trans (by omega) hm
-    | .tLam b => by
-        have h := size0_bounds b; simp only [size0, termSize, wc0, sbs0]
-        exact ⟨by omega, by omega, by omega,
-          Nat.le_trans h.2.2.2 (Nat.mul_le_mul_left _ (by omega))⟩
-    | .tApp f _ => by
-        have h := size0_bounds f; simp only [size0, termSize, wc0, sbs0]
-        exact ⟨by omega, by omega, by omega,
-          Nat.le_trans h.2.2.2 (Nat.mul_le_mul_left _ (by omega))⟩
-    | .lightProm arg? b => by
-        have ho := size0Opt_bounds arg?; have hb := termSize_pos b
-        simp only [size0, termSize, wc0, sbs0]
-        exact ⟨by omega, by omega, by omega,
-          Nat.le_trans ho.2.2 (Nat.mul_le_mul_left _ (by omega))⟩
-    | .paraProm args b => by
-        have ha := size0List_bounds args; have hb := termSize_pos b
-        simp only [size0, termSize, wc0, sbs0]
-        exact ⟨by omega, by omega, by omega,
-          Nat.le_trans ha.2.2 (Nat.mul_le_mul_left _ (by omega))⟩
-    | .weakenBang s b => by
-        have h1 := size0_bounds s; have h2 := size0_bounds b
-        simp only [size0, termSize, wc0, sbs0]
-        exact ⟨by omega, by omega, by omega,
-          nat_mul_wc_le h1.2.2.2 h2.2.2.2 (by omega) (by omega)⟩
-    | .contractBang s b => by
-        have h1 := size0_bounds s; have h2 := size0_bounds b
-        simp only [size0, termSize, wc0, sbs0]
-        exact ⟨by omega, by omega, by omega,
-          nat_mul_wc_le h1.2.2.2 h2.2.2.2 (by omega) (by omega)⟩
+    | .var _ => ⟨Nat.le_refl 1, Nat.le_refl 1, Nat.le_refl 1, Nat.zero_le 0⟩
+    | .unitVal => ⟨Nat.le_refl 1, Nat.le_refl 1, Nat.le_refl 1, Nat.zero_le 0⟩
+    | .letUnit s b => size0_bounds_b (size0_bounds s) (size0_bounds b)
+    | .lam _ b => size0_bounds_u (size0_bounds b)
+    | .app f a => size0_bounds_b (size0_bounds f) (size0_bounds a)
+    | .pair a b => size0_bounds_b (size0_bounds a) (size0_bounds b)
+    | .letPair s b => size0_bounds_b (size0_bounds s) (size0_bounds b)
+    | .inl _ v => size0_bounds_u (size0_bounds v)
+    | .inr _ v => size0_bounds_u (size0_bounds v)
+    | .caseSum env s u₁ u₂ =>
+        size0_bounds_case (size0List_bounds env) (size0_bounds s) (size0_bounds u₁) (size0_bounds u₂)
+    | .tLam b => size0_bounds_u (size0_bounds b)
+    | .tApp f _ => size0_bounds_u (size0_bounds f)
+    | .lightProm arg? b => size0_bounds_box (size0Opt_bounds arg?) (termSize_pos b)
+    | .paraProm args b => size0_bounds_box (size0List_bounds args) (termSize_pos b)
+    | .weakenBang s b => size0_bounds_w (size0_bounds s) (size0_bounds b)
+    | .contractBang s b => size0_bounds_w (size0_bounds s) (size0_bounds b)
 
   /-- Optional subterm version of `size0_bounds`. -/
   theorem size0Opt_bounds : ∀ o : Option LLLTerm,
       size0Opt o ≤ termSizeOpt o ∧ 2 * wc0Opt o ≤ size0Opt o ∧ sbs0Opt o ≤ wc0Opt o * size0Opt o
-    | none => by simp [size0Opt, termSizeOpt, wc0Opt, sbs0Opt]
-    | some t => by
-        have h := size0_bounds t; simp only [size0Opt, termSizeOpt, wc0Opt, sbs0Opt]
-        exact ⟨h.2.1, by omega, h.2.2.2⟩
+    | none => ⟨Nat.le_refl 0, Nat.le_refl 0, Nat.le_refl 0⟩
+    | some t =>
+        have h := size0_bounds t
+        ⟨h.2.1, Nat.le_trans (Nat.le_succ _) h.2.2.1, h.2.2.2⟩
 
   /-- List version of `size0_bounds`. -/
   theorem size0List_bounds : ∀ ts : List LLLTerm,
       size0List ts ≤ termSizeList ts ∧ 2 * wc0List ts ≤ size0List ts ∧
       sbs0List ts ≤ wc0List ts * size0List ts
-    | [] => by simp [size0List, termSizeList, wc0List, sbs0List]
+    | [] => ⟨Nat.le_refl 0, Nat.le_refl 0, Nat.le_refl 0⟩
     | t :: ts => by
         have h1 := size0_bounds t; have h2 := size0List_bounds ts
         simp only [size0List, termSizeList, wc0List, sbs0List]
-        exact ⟨by omega, by omega,
-          nat_mul_pair_le h1.2.2.2 h2.2.2 (by omega) (by omega)⟩
+        exact ⟨Nat.add_le_add h1.2.1 h2.1, by omega,
+          nat_mul_pair_le h1.2.2.2 h2.2.2 (Nat.le_add_right _ _) (Nat.le_add_left _ _)⟩
 end
 
 /-- `meas0a t` is bounded quadratically in `termSize t`. -/
@@ -1754,6 +1448,43 @@ theorem size0_wc0_sbs0_liftSubst_two (σ : Nat → LLLTerm) (x : Nat) :
           have hsub : y + 1 + 1 - 2 = y := by omega
           simp [liftSubst, shift0, hlt, hsub, h]
 
+private theorem sbs_pair_add {s1' s1 d1 s2' s2 d2 w1' w1 dw1 w2' w2 dw2 b1 b1' db1 b2 b2' db2 : Nat}
+    (h1 : s1' = s1 + d1 ∧ w1' = w1 + dw1 ∧ b1 + db1 ≤ b1')
+    (h2 : s2' = s2 + d2 ∧ w2' = w2 + dw2 ∧ b2 + db2 ≤ b2') :
+    1 + s1' + s2' = 1 + s1 + s2 + (d1 + d2) ∧
+    w1' + w2' = w1 + w2 + (dw1 + dw2) ∧
+    b1 + b2 + (db1 + db2) ≤ b1' + b2' :=
+  ⟨by omega, by omega, by omega⟩
+
+private theorem sbs_un_add {s' s d w' w dw b b' db k : Nat}
+    (h : s' = s + d ∧ w' = w + dw ∧ b + db ≤ b') :
+    k + s' = k + s + d ∧ w' = w + dw ∧ b + db ≤ b' :=
+  ⟨by omega, h.2.1, h.2.2⟩
+
+private theorem sbs_wc_add {s1' s1 d1 s2' s2 d2 w1' w1 dw1 w2' w2 dw2 b1 b1' db1 b2 b2' db2 : Nat}
+    (h1 : s1' = s1 + d1 ∧ w1' = w1 + dw1 ∧ b1 + db1 ≤ b1')
+    (h2 : s2' = s2 + d2 ∧ w2' = w2 + dw2 ∧ b2 + db2 ≤ b2') :
+    1 + s1' + s2' = 1 + s1 + s2 + (d1 + d2) ∧
+    1 + w1' + w2' = 1 + w1 + w2 + (dw1 + dw2) ∧
+    b1 + b2 + s2 + (db1 + db2) ≤ b1' + b2' + s2' :=
+  ⟨by omega, by omega, by omega⟩
+
+private theorem sbs_lift1_d (σ : Nat → LLLTerm) :
+    (fun x => size0 (liftSubst 1 σ x) - 1) = shift0 (fun y => size0 (σ y) - 1) ∧
+    (fun x => wc0 (liftSubst 1 σ x)) = shift0 (fun y => wc0 (σ y)) ∧
+    (fun x => sbs0 (liftSubst 1 σ x)) = shift0 (fun y => sbs0 (σ y)) :=
+  ⟨funext fun x => (size0_wc0_sbs0_liftSubst_one σ x).1,
+   funext fun x => (size0_wc0_sbs0_liftSubst_one σ x).2.1,
+   funext fun x => (size0_wc0_sbs0_liftSubst_one σ x).2.2⟩
+
+private theorem sbs_lift2_d (σ : Nat → LLLTerm) :
+    (fun x => size0 (liftSubst 2 σ x) - 1) = shift0 (shift0 (fun y => size0 (σ y) - 1)) ∧
+    (fun x => wc0 (liftSubst 2 σ x)) = shift0 (shift0 (fun y => wc0 (σ y))) ∧
+    (fun x => sbs0 (liftSubst 2 σ x)) = shift0 (shift0 (fun y => sbs0 (σ y))) :=
+  ⟨funext fun x => (size0_wc0_sbs0_liftSubst_two σ x).1,
+   funext fun x => (size0_wc0_sbs0_liftSubst_two σ x).2.1,
+   funext fun x => (size0_wc0_sbs0_liftSubst_two σ x).2.2⟩
+
 mutual
   /-- Exact `size0`, `wc0`, and lower bound on `sbs0` for `subst σ t`. -/
   theorem size0_wc0_sbs0_subst :
@@ -1764,78 +1495,47 @@ mutual
     | σ, .var x => by
         have hb := size0_bounds (σ x); simp [subst, size0, wc0, sbs0, substFullDelta]; omega
     | _, .unitVal => ⟨rfl, rfl, Nat.le_refl 0⟩
-    | σ, .letUnit s b => by
-        have h1 := size0_wc0_sbs0_subst σ s; have h2 := size0_wc0_sbs0_subst σ b
-        simp only [subst, size0, wc0, sbs0, substFullDelta]; refine ⟨by omega, by omega, by omega⟩
+    | σ, .letUnit s b =>
+        sbs_pair_add (size0_wc0_sbs0_subst σ s) (size0_wc0_sbs0_subst σ b)
     | σ, .lam _ b => by
         have hb := size0_wc0_sbs0_subst (liftSubst 1 σ) b
-        have e1 : (fun x => size0 (liftSubst 1 σ x) - 1) = shift0 (fun y => size0 (σ y) - 1) :=
-          funext fun x => (size0_wc0_sbs0_liftSubst_one σ x).1
-        have e2 : (fun x => wc0 (liftSubst 1 σ x)) = shift0 (fun y => wc0 (σ y)) :=
-          funext fun x => (size0_wc0_sbs0_liftSubst_one σ x).2.1
-        have e3 : (fun x => sbs0 (liftSubst 1 σ x)) = shift0 (fun y => sbs0 (σ y)) :=
-          funext fun x => (size0_wc0_sbs0_liftSubst_one σ x).2.2
-        simp only [subst, size0, wc0, sbs0, substFullDelta]
-        rw [e1, e2, e3] at hb; refine ⟨by omega, by omega, by omega⟩
-    | σ, .app fn a => by
-        have h1 := size0_wc0_sbs0_subst σ fn; have h2 := size0_wc0_sbs0_subst σ a
-        simp only [subst, size0, wc0, sbs0, substFullDelta]; refine ⟨by omega, by omega, by omega⟩
-    | σ, .pair a b => by
-        have h1 := size0_wc0_sbs0_subst σ a; have h2 := size0_wc0_sbs0_subst σ b
-        simp only [subst, size0, wc0, sbs0, substFullDelta]; refine ⟨by omega, by omega, by omega⟩
+        have e := sbs_lift1_d σ
+        rw [e.1, e.2.1, e.2.2] at hb
+        exact sbs_un_add hb
+    | σ, .app fn a =>
+        sbs_pair_add (size0_wc0_sbs0_subst σ fn) (size0_wc0_sbs0_subst σ a)
+    | σ, .pair a b =>
+        sbs_pair_add (size0_wc0_sbs0_subst σ a) (size0_wc0_sbs0_subst σ b)
     | σ, .letPair s b => by
-        have hs := size0_wc0_sbs0_subst σ s; have hb := size0_wc0_sbs0_subst (liftSubst 2 σ) b
-        have e1 : (fun x => size0 (liftSubst 2 σ x) - 1) =
-            shift0 (shift0 (fun y => size0 (σ y) - 1)) :=
-          funext fun x => (size0_wc0_sbs0_liftSubst_two σ x).1
-        have e2 : (fun x => wc0 (liftSubst 2 σ x)) = shift0 (shift0 (fun y => wc0 (σ y))) :=
-          funext fun x => (size0_wc0_sbs0_liftSubst_two σ x).2.1
-        have e3 : (fun x => sbs0 (liftSubst 2 σ x)) = shift0 (shift0 (fun y => sbs0 (σ y))) :=
-          funext fun x => (size0_wc0_sbs0_liftSubst_two σ x).2.2
-        simp only [subst, size0, wc0, sbs0, substFullDelta]
-        rw [e1, e2, e3] at hb; refine ⟨by omega, by omega, by omega⟩
-    | σ, .inl _ v => by
-        have h := size0_wc0_sbs0_subst σ v
-        simp only [subst, size0, wc0, sbs0, substFullDelta]; refine ⟨by omega, by omega, by omega⟩
-    | σ, .inr _ v => by
-        have h := size0_wc0_sbs0_subst σ v
-        simp only [subst, size0, wc0, sbs0, substFullDelta]; refine ⟨by omega, by omega, by omega⟩
+        have hb := size0_wc0_sbs0_subst (liftSubst 2 σ) b
+        have e := sbs_lift2_d σ
+        rw [e.1, e.2.1, e.2.2] at hb
+        exact sbs_pair_add (size0_wc0_sbs0_subst σ s) hb
+    | σ, .inl _ v => sbs_un_add (size0_wc0_sbs0_subst σ v)
+    | σ, .inr _ v => sbs_un_add (size0_wc0_sbs0_subst σ v)
     | σ, .caseSum env s _ _ => by
         have he := size0_wc0_sbs0_substList σ env; have hs := size0_wc0_sbs0_subst σ s
         simp only [subst, size0, wc0, sbs0, substFullDelta]; refine ⟨by omega, by omega, by omega⟩
     | σ, .tLam b => by
         have hb := size0_wc0_sbs0_subst (fun x => tyShiftTerm (σ x)) b
-        have e1 : (fun x => size0 (tyShiftTerm (σ x)) - 1) = fun x => size0 (σ x) - 1 := by
-          funext x; simp [tyShiftTerm, (size0_wc0_sbs0_tySubstTerm _ (σ x)).1]
-        have e2 : (fun x => wc0 (tyShiftTerm (σ x))) = fun x => wc0 (σ x) := by
-          funext x; simp [tyShiftTerm, (size0_wc0_sbs0_tySubstTerm _ (σ x)).2.1]
-        have e3 : (fun x => sbs0 (tyShiftTerm (σ x))) = fun x => sbs0 (σ x) := by
-          funext x; simp [tyShiftTerm, (size0_wc0_sbs0_tySubstTerm _ (σ x)).2.2]
-        simp only [subst, size0, wc0, sbs0, substFullDelta]
-        rw [e1, e2, e3] at hb; refine ⟨by omega, by omega, by omega⟩
-    | σ, .tApp fn _ => by
-        have h := size0_wc0_sbs0_subst σ fn
-        simp only [subst, size0, wc0, sbs0, substFullDelta]; refine ⟨by omega, by omega, by omega⟩
-    | σ, .lightProm arg? _ => by
-        have ho := size0_wc0_sbs0_substOpt σ arg?
-        simp only [subst, size0, wc0, sbs0, substFullDelta]; refine ⟨by omega, by omega, by omega⟩
-    | σ, .paraProm args _ => by
-        have ha := size0_wc0_sbs0_substList σ args
-        simp only [subst, size0, wc0, sbs0, substFullDelta]; refine ⟨by omega, by omega, by omega⟩
-    | σ, .weakenBang s b => by
-        have h1 := size0_wc0_sbs0_subst σ s; have h2 := size0_wc0_sbs0_subst σ b
-        simp only [subst, size0, wc0, sbs0, substFullDelta]; refine ⟨by omega, by omega, by omega⟩
+        have e1 : (fun x => size0 (tyShiftTerm (σ x)) - 1) = fun x => size0 (σ x) - 1 :=
+          funext fun x => by simp [tyShiftTerm, (size0_wc0_sbs0_tySubstTerm _ (σ x)).1]
+        have e2 : (fun x => wc0 (tyShiftTerm (σ x))) = fun x => wc0 (σ x) :=
+          funext fun x => by simp [tyShiftTerm, (size0_wc0_sbs0_tySubstTerm _ (σ x)).2.1]
+        have e3 : (fun x => sbs0 (tyShiftTerm (σ x))) = fun x => sbs0 (σ x) :=
+          funext fun x => by simp [tyShiftTerm, (size0_wc0_sbs0_tySubstTerm _ (σ x)).2.2]
+        rw [e1, e2, e3] at hb
+        exact sbs_un_add hb
+    | σ, .tApp fn _ => sbs_un_add (size0_wc0_sbs0_subst σ fn)
+    | σ, .lightProm arg? _ => sbs_un_add (size0_wc0_sbs0_substOpt σ arg?)
+    | σ, .paraProm args _ => sbs_un_add (size0_wc0_sbs0_substList σ args)
+    | σ, .weakenBang s b =>
+        sbs_wc_add (size0_wc0_sbs0_subst σ s) (size0_wc0_sbs0_subst σ b)
     | σ, .contractBang s b => by
-        have hs := size0_wc0_sbs0_subst σ s; have hb := size0_wc0_sbs0_subst (liftSubst 2 σ) b
-        have e1 : (fun x => size0 (liftSubst 2 σ x) - 1) =
-            shift0 (shift0 (fun y => size0 (σ y) - 1)) :=
-          funext fun x => (size0_wc0_sbs0_liftSubst_two σ x).1
-        have e2 : (fun x => wc0 (liftSubst 2 σ x)) = shift0 (shift0 (fun y => wc0 (σ y))) :=
-          funext fun x => (size0_wc0_sbs0_liftSubst_two σ x).2.1
-        have e3 : (fun x => sbs0 (liftSubst 2 σ x)) = shift0 (shift0 (fun y => sbs0 (σ y))) :=
-          funext fun x => (size0_wc0_sbs0_liftSubst_two σ x).2.2
-        simp only [subst, size0, wc0, sbs0, substFullDelta]
-        rw [e1, e2, e3] at hb; refine ⟨by omega, by omega, by omega⟩
+        have hb := size0_wc0_sbs0_subst (liftSubst 2 σ) b
+        have e := sbs_lift2_d σ
+        rw [e.1, e.2.1, e.2.2] at hb
+        exact sbs_wc_add (size0_wc0_sbs0_subst σ s) hb
 
   /-- Optional subterm version of `size0_wc0_sbs0_subst`. -/
   theorem size0_wc0_sbs0_substOpt :
@@ -1856,7 +1556,7 @@ mutual
     | σ, t :: ts => by
         have h1 := size0_wc0_sbs0_subst σ t; have h2 := size0_wc0_sbs0_substList σ ts
         simp only [substList, size0List, wc0List, sbs0List, substFullDeltaList]
-        refine ⟨by omega, by omega, by omega⟩
+        exact ⟨by omega, by omega, by omega⟩
 end
 
 /-- Lookup in `vs` falling back to shifted variables, used by `substPrefix`. -/
@@ -2047,94 +1747,104 @@ theorem slack_drop_unused {Sr Ss Slhs Wr Ws Wu Br Bs Bu : Nat}
   rw [hmul]
   exact ⟨by omega, by omega, by omega⟩
 
+private theorem ts_cong_1 {a' a : Nat} (h : a' ≤ a) : 1 + a' ≤ 1 + a :=
+  Nat.add_le_add_left h 1
+
+private theorem ts_cong_l {a' a b : Nat} (h : a' ≤ a) : 1 + a' + b ≤ 1 + a + b :=
+  Nat.add_le_add_right (Nat.add_le_add_left h 1) b
+
+private theorem ts_cong_r {a b' b : Nat} (h : b' ≤ b) : 1 + a + b' ≤ 1 + a + b :=
+  Nat.add_le_add_left h (1 + a)
+
+private theorem ts_beta_oplus {env : List LLLTerm} {v u₁ u₂ : LLLTerm}
+    (h0 : occCount 0 u₁ ≤ 1) (hi : ∀ i, i < env.length → occCount (i + 1) u₁ ≤ 1) :
+    termSize (substPrefix (v :: env) u₁) ≤
+      1 + termSizeList env + (1 + termSize v) + termSize u₁ + termSize u₂ := by
+  have h := termSize_substPrefix_le (v :: env) u₁ (fun i hlt => by
+    cases i with | zero => exact h0 | succ j => exact hi j (Nat.lt_of_succ_lt_succ hlt))
+  simp only [termSizeList] at h; omega
+
 mutual
   /-- Every `Step0a` step preserves or reduces `termSize`. -/
   theorem step0a_preserves_termSize : ∀ {t t' : LLLTerm}, Step0a t t' → termSize t' ≤ termSize t
-    | _, _, .betaUnit _ _ => by simp [termSize]
+    | _, _, .betaUnit _ _ => by simp only [termSize]; exact Nat.le_add_left _ _
     | _, _, .betaLolli _ b a _ h0 => by
-        have h := termSize_substTop_le a b h0; simp [termSize]; omega
+        have h := termSize_substTop_le a b h0; simp only [termSize]; omega
     | _, _, .betaTensor a b u _ h0 h1 => by
-        have h := termSize_substPair_le a b u h0 h1; simp [termSize]; omega
-    | _, _, .betaOplusL env _ v u₁ _ _ _ hi _ => by
-        have h := termSize_substPrefix_le (v :: env) u₁ (fun i hlt => by
-          cases i with
-          | zero => assumption
-          | succ j => exact hi j (Nat.lt_of_succ_lt_succ hlt))
-        simp [termSize, termSizeList] at h ⊢; omega
-    | _, _, .betaOplusR env _ v _ u₂ _ _ hi _ => by
-        have h := termSize_substPrefix_le (v :: env) u₂ (fun i hlt => by
-          cases i with
-          | zero => assumption
-          | succ j => exact hi j (Nat.lt_of_succ_lt_succ hlt))
-        simp [termSize, termSizeList] at h ⊢; omega
-    | _, _, .betaForall b ty _ => by
-        simp [termSize, tySubstTermTop, (termSize_boxDepth_tySubstTerm _ b).1]; omega
-    | _, _, .betaWeaken0 _ _ => by simp [termSize]
-    | _, _, .betaWeaken1 _ _ _ => by simp [termSize, termSizeOpt]; omega
+        have h := termSize_substPair_le a b u h0 h1; simp only [termSize]; omega
+    | _, _, .betaOplusL _ _ _ _ _ _ h0 hi _ => ts_beta_oplus h0 hi
+    | _, _, .betaOplusR env _ v u₁ u₂ _ h0 hi _ => by
+        have h := ts_beta_oplus (v := v) (u₂ := u₁) (env := env) h0 hi
+        simp only [termSize]; omega
+    | _, _, .betaForall b _ _ => by
+        simp only [termSize, tySubstTermTop, (termSize_boxDepth_tySubstTerm _ b).1]
+        exact Nat.le_trans (Nat.le_add_left _ 1) (Nat.le_add_left _ 1)
+    | _, _, .betaWeaken0 _ _ => by simp only [termSize]; exact Nat.le_add_left _ _
+    | _, _, .betaWeaken1 _ _ _ => by simp only [termSize, termSizeOpt]; omega
     | _, _, .betaLightLight0 b₀ b h0 _ _ => by
         have h := termSize_substTop_le b₀ b h0; have := termSize_pos b₀
-        simp [termSize, termSizeOpt]; omega
+        simp only [termSize, termSizeOpt]; omega
     | _, _, .betaLightLight1 _ b₀ b h0 _ _ _ => by
         have h := termSize_substTop_le b₀ b h0; have := termSize_pos b₀
-        simp [termSize, termSizeOpt]; omega
+        simp only [termSize, termSizeOpt]; omega
     | _, _, .betaParaLight0 vs₁ vs₂ b₀ b h0 _ => by
-        have h := termSize_substSplice_le vs₁.length 0 b₀ b h0
-        have := termSize_pos b₀
-        simp [termSize, termSizeList_append, termSizeList, termSizeOpt]; omega
+        have h := termSize_substSplice_le vs₁.length 0 b₀ b h0; have := termSize_pos b₀
+        simp only [termSize, termSizeList_append, termSizeList, termSizeOpt]; omega
     | _, _, .betaParaLight1 vs₁ vs₂ s b₀ b h0 _ _ => by
-        have h := termSize_substSplice_le vs₁.length 1 b₀ b h0
-        have := termSize_pos b₀
-        simp [termSize, termSizeList_append, termSizeList, termSizeOpt]; omega
+        have h := termSize_substSplice_le vs₁.length 1 b₀ b h0; have := termSize_pos b₀
+        simp only [termSize, termSizeList_append, termSizeList, termSizeOpt]; omega
     | _, _, .betaParaPara vs₁ vs₂ iargs b₀ b h0 _ _ => by
-        have h := termSize_substSplice_le vs₁.length iargs.length b₀ b h0
-        have := termSize_pos b₀
-        simp [termSize, termSizeList_append, termSizeList]; omega
-    | _, _, .commLetUnitWeak _ _ _ _ => by simp [termSize]; omega
-    | _, _, .commLetUnitCont _ _ b _ => by simp [termSize, termSize_rename]; omega
-    | _, _, .commAppWeak _ _ _ _ => by simp [termSize]; omega
-    | _, _, .commAppCont _ _ a _ => by simp [termSize, termSize_rename]; omega
-    | _, _, .commLetPairWeak _ _ _ _ => by simp [termSize]; omega
-    | _, _, .commLetPairCont _ _ b _ => by simp [termSize, termSize_rename]; omega
-    | _, _, .commCaseSumWeak _ _ _ _ _ _ => by simp [termSize]; omega
+        have h := termSize_substSplice_le vs₁.length iargs.length b₀ b h0; have := termSize_pos b₀
+        simp only [termSize, termSizeList_append, termSizeList]; omega
+    | _, _, .commLetUnitWeak _ _ _ _ => by simp only [termSize]; omega
+    | _, _, .commLetUnitCont _ _ b _ => by simp only [termSize, termSize_rename]; omega
+    | _, _, .commAppWeak _ _ _ _ => by simp only [termSize]; omega
+    | _, _, .commAppCont _ _ a _ => by simp only [termSize, termSize_rename]; omega
+    | _, _, .commLetPairWeak _ _ _ _ => by simp only [termSize]; omega
+    | _, _, .commLetPairCont _ _ b _ => by simp only [termSize, termSize_rename]; omega
+    | _, _, .commCaseSumWeak _ _ _ _ _ _ => by simp only [termSize]; omega
     | _, _, .commCaseSumCont env _ _ _ _ _ => by
-        simp [termSize, (termSizeList_boxDepthList_renameList (fun x => x + 2) env).1]; omega
-    | _, _, .commTAppWeak _ _ _ _ => by simp [termSize]; omega
-    | _, _, .commTAppCont _ _ _ _ => by simp [termSize]; omega
-    | _, _, .commWeakWeak _ _ _ => by simp [termSize]; omega
-    | _, _, .commWeakCont _ _ u => by simp [termSize, termSize_rename]; omega
-    | _, _, .commContWeak _ _ _ => by simp [termSize]; omega
-    | _, _, .commContCont _ _ u => by simp [termSize, termSize_rename]; omega
-    | _, _, .stepLetUnitL h => by have := step0a_preserves_termSize h; simp [termSize]; omega
-    | _, _, .stepLetUnitR h => by have := step0a_preserves_termSize h; simp [termSize]; omega
-    | _, _, .stepLam h => by have := step0a_preserves_termSize h; simp [termSize]; omega
-    | _, _, .stepAppL h => by have := step0a_preserves_termSize h; simp [termSize]; omega
-    | _, _, .stepAppR h => by have := step0a_preserves_termSize h; simp [termSize]; omega
-    | _, _, .stepPairL h => by have := step0a_preserves_termSize h; simp [termSize]; omega
-    | _, _, .stepPairR h => by have := step0a_preserves_termSize h; simp [termSize]; omega
-    | _, _, .stepLetPairL h => by have := step0a_preserves_termSize h; simp [termSize]; omega
-    | _, _, .stepLetPairR h => by have := step0a_preserves_termSize h; simp [termSize]; omega
-    | _, _, .stepInl h => by have := step0a_preserves_termSize h; simp [termSize]; omega
-    | _, _, .stepInr h => by have := step0a_preserves_termSize h; simp [termSize]; omega
-    | _, _, .stepCaseEnv h => by have := step0aList_preserves_termSize h; simp [termSize]; omega
-    | _, _, .stepCaseScrut h => by have := step0a_preserves_termSize h; simp [termSize]; omega
-    | _, _, .stepCaseL h => by have := step0a_preserves_termSize h; simp [termSize]; omega
-    | _, _, .stepCaseR h => by have := step0a_preserves_termSize h; simp [termSize]; omega
-    | _, _, .stepTLam h => by have := step0a_preserves_termSize h; simp [termSize]; omega
-    | _, _, .stepTApp h => by have := step0a_preserves_termSize h; simp [termSize]; omega
-    | _, _, .stepLightPromArg h => by
-        have := step0a_preserves_termSize h; simp [termSize, termSizeOpt]; omega
-    | _, _, .stepParaPromArgs h => by
-        have := step0aList_preserves_termSize h; simp [termSize]; omega
-    | _, _, .stepWeakenScrut h => by have := step0a_preserves_termSize h; simp [termSize]; omega
-    | _, _, .stepWeakenBody h => by have := step0a_preserves_termSize h; simp [termSize]; omega
-    | _, _, .stepContractScrut h => by have := step0a_preserves_termSize h; simp [termSize]; omega
-    | _, _, .stepContractBody h => by have := step0a_preserves_termSize h; simp [termSize]; omega
+        simp only [termSize, (termSizeList_boxDepthList_renameList (fun x => x + 2) env).1]; omega
+    | _, _, .commTAppWeak _ _ _ _ => by simp only [termSize]; omega
+    | _, _, .commTAppCont _ _ _ _ => by simp only [termSize]; omega
+    | _, _, .commWeakWeak _ _ _ => by simp only [termSize]; omega
+    | _, _, .commWeakCont _ _ u => by simp only [termSize, termSize_rename]; omega
+    | _, _, .commContWeak _ _ _ => by simp only [termSize]; omega
+    | _, _, .commContCont _ _ u => by simp only [termSize, termSize_rename]; omega
+    | _, _, .stepLetUnitL h => ts_cong_l (step0a_preserves_termSize h)
+    | _, _, .stepLetUnitR h => ts_cong_r (step0a_preserves_termSize h)
+    | _, _, .stepLam h => ts_cong_1 (step0a_preserves_termSize h)
+    | _, _, .stepAppL h => ts_cong_l (step0a_preserves_termSize h)
+    | _, _, .stepAppR h => ts_cong_r (step0a_preserves_termSize h)
+    | _, _, .stepPairL h => ts_cong_l (step0a_preserves_termSize h)
+    | _, _, .stepPairR h => ts_cong_r (step0a_preserves_termSize h)
+    | _, _, .stepLetPairL h => ts_cong_l (step0a_preserves_termSize h)
+    | _, _, .stepLetPairR h => ts_cong_r (step0a_preserves_termSize h)
+    | _, _, .stepInl h => ts_cong_1 (step0a_preserves_termSize h)
+    | _, _, .stepInr h => ts_cong_1 (step0a_preserves_termSize h)
+    | _, _, .stepCaseEnv h =>
+        Nat.add_le_add_right (Nat.add_le_add_right (Nat.add_le_add_right
+          (ts_cong_1 (step0aList_preserves_termSize h)) _) _) _
+    | _, _, .stepCaseScrut h =>
+        Nat.add_le_add_right (Nat.add_le_add_right (Nat.add_le_add_left
+          (step0a_preserves_termSize h) _) _) _
+    | _, _, .stepCaseL h =>
+        Nat.add_le_add_right (Nat.add_le_add_left (step0a_preserves_termSize h) _) _
+    | _, _, .stepCaseR h => Nat.add_le_add_left (step0a_preserves_termSize h) _
+    | _, _, .stepTLam h => ts_cong_1 (step0a_preserves_termSize h)
+    | _, _, .stepTApp h => ts_cong_1 (step0a_preserves_termSize h)
+    | _, _, .stepLightPromArg h => ts_cong_l (step0a_preserves_termSize h)
+    | _, _, .stepParaPromArgs h => ts_cong_l (step0aList_preserves_termSize h)
+    | _, _, .stepWeakenScrut h => ts_cong_l (step0a_preserves_termSize h)
+    | _, _, .stepWeakenBody h => ts_cong_r (step0a_preserves_termSize h)
+    | _, _, .stepContractScrut h => ts_cong_l (step0a_preserves_termSize h)
+    | _, _, .stepContractBody h => ts_cong_r (step0a_preserves_termSize h)
 
   /-- List version of `step0a_preserves_termSize`. -/
   theorem step0aList_preserves_termSize :
       ∀ {ts ts' : List LLLTerm}, Step0aList ts ts' → termSizeList ts' ≤ termSizeList ts
-    | _, _, .head h => by have := step0a_preserves_termSize h; simp [termSizeList]; omega
-    | _, _, .tail h => by have := step0aList_preserves_termSize h; simp [termSizeList]; omega
+    | _, _, .head h => Nat.add_le_add_right (step0a_preserves_termSize h) _
+    | _, _, .tail h => Nat.add_le_add_left (step0aList_preserves_termSize h) _
 end
 
 /-- Combined Phase `0a` descent predicate on depth-`0` metrics. -/
@@ -2167,6 +1877,143 @@ theorem phase0aDrop_of_comm {t t' : LLLTerm}
   rw [← hS, ← hW]
   exact ⟨Nat.le_refl _, Nat.le_refl _, by omega, by omega⟩
 
+private theorem phase0aDrop_cong_l {a a' b : LLLTerm} (ih : Phase0aDrop a a') :
+    1 + size0 a' + size0 b ≤ 1 + size0 a + size0 b ∧
+    wc0 a' + wc0 b ≤ wc0 a + wc0 b ∧
+    (wc0 a' + wc0 b) * (1 + size0 a' + size0 b) - (sbs0 a' + sbs0 b) ≤
+      (wc0 a + wc0 b) * (1 + size0 a + size0 b) - (sbs0 a + sbs0 b) ∧
+    (1 + size0 a' + size0 b) +
+      ((wc0 a' + wc0 b) * (1 + size0 a' + size0 b) - (sbs0 a' + sbs0 b)) <
+      (1 + size0 a + size0 b) +
+      ((wc0 a + wc0 b) * (1 + size0 a + size0 b) - (sbs0 a + sbs0 b)) := by
+  have ha := size0_bounds a; have ha' := size0_bounds a'; have hb := size0_bounds b
+  have hc := slack_cong_add ih.1 ih.2.1 ha'.2.2.2 ha.2.2.2
+    (Nat.le_trans hb.2.2.2 (Nat.mul_le_mul_left (wc0 b) (by omega : size0 b ≤ 1 + size0 b)))
+    ih.2.2.1 ih.2.2.2
+  rw [show 1 + size0 a' + size0 b = size0 a' + (1 + size0 b) by omega,
+      show 1 + size0 a + size0 b = size0 a + (1 + size0 b) by omega]
+  exact hc
+
+private theorem phase0aDrop_cong_r {a b b' : LLLTerm} (ih : Phase0aDrop b b') :
+    1 + size0 a + size0 b' ≤ 1 + size0 a + size0 b ∧
+    wc0 a + wc0 b' ≤ wc0 a + wc0 b ∧
+    (wc0 a + wc0 b') * (1 + size0 a + size0 b') - (sbs0 a + sbs0 b') ≤
+      (wc0 a + wc0 b) * (1 + size0 a + size0 b) - (sbs0 a + sbs0 b) ∧
+    (1 + size0 a + size0 b') +
+      ((wc0 a + wc0 b') * (1 + size0 a + size0 b') - (sbs0 a + sbs0 b')) <
+      (1 + size0 a + size0 b) +
+      ((wc0 a + wc0 b) * (1 + size0 a + size0 b) - (sbs0 a + sbs0 b)) := by
+  have hb := size0_bounds b; have hb' := size0_bounds b'; have ha := size0_bounds a
+  have hc := slack_cong_add ih.1 ih.2.1 hb'.2.2.2 hb.2.2.2
+    (Nat.le_trans ha.2.2.2 (Nat.mul_le_mul_left (wc0 a) (by omega : size0 a ≤ 1 + size0 a)))
+    ih.2.2.1 ih.2.2.2
+  rw [show 1 + size0 a + size0 b' = size0 b' + (1 + size0 a) by omega,
+      show 1 + size0 a + size0 b = size0 b + (1 + size0 a) by omega,
+      Nat.add_comm (wc0 a) (wc0 b'), Nat.add_comm (wc0 a) (wc0 b),
+      Nat.add_comm (sbs0 a) (sbs0 b'), Nat.add_comm (sbs0 a) (sbs0 b)]
+  exact hc
+
+private theorem phase0aDrop_cong_1 {a a' : LLLTerm} (ih : Phase0aDrop a a') :
+    1 + size0 a' ≤ 1 + size0 a ∧ wc0 a' ≤ wc0 a ∧
+    wc0 a' * (1 + size0 a') - sbs0 a' ≤ wc0 a * (1 + size0 a) - sbs0 a ∧
+    1 + size0 a' + (wc0 a' * (1 + size0 a') - sbs0 a') <
+      1 + size0 a + (wc0 a * (1 + size0 a) - sbs0 a) := by
+  have ha := size0_bounds a; have ha' := size0_bounds a'
+  have hc := slack_cong_add ih.1 ih.2.1 ha'.2.2.2 ha.2.2.2
+    (S2 := 1) (W2 := 0) (B2 := 0) (Nat.le_refl 0) ih.2.2.1 ih.2.2.2
+  simp only [Nat.add_zero] at hc
+  rw [Nat.add_comm 1 (size0 a'), Nat.add_comm 1 (size0 a)]
+  exact hc
+
+private theorem phase0aDrop_wc_scrut {s s' b : LLLTerm} (ih : Phase0aDrop s s') :
+    1 + size0 s' + size0 b ≤ 1 + size0 s + size0 b ∧
+    1 + wc0 s' + wc0 b ≤ 1 + wc0 s + wc0 b ∧
+    (1 + wc0 s' + wc0 b) * (1 + size0 s' + size0 b) - (sbs0 s' + sbs0 b + size0 b) ≤
+      (1 + wc0 s + wc0 b) * (1 + size0 s + size0 b) - (sbs0 s + sbs0 b + size0 b) ∧
+    (1 + size0 s' + size0 b) +
+      ((1 + wc0 s' + wc0 b) * (1 + size0 s' + size0 b) - (sbs0 s' + sbs0 b + size0 b)) <
+      (1 + size0 s + size0 b) +
+      ((1 + wc0 s + wc0 b) * (1 + size0 s + size0 b) - (sbs0 s + sbs0 b + size0 b)) := by
+  have hs := size0_bounds s; have hs' := size0_bounds s'; have hb := size0_bounds b
+  have hBsib : sbs0 b + size0 b ≤ (1 + wc0 b) * (1 + size0 b) := by
+    have h2 : wc0 b * size0 b ≤ wc0 b * (1 + size0 b) := Nat.mul_le_mul_left _ (by omega)
+    rw [Nat.add_mul, Nat.one_mul]; omega
+  have hc := slack_cong_add ih.1 ih.2.1 hs'.2.2.2 hs.2.2.2 hBsib ih.2.2.1 ih.2.2.2
+  rw [show 1 + size0 s' + size0 b = size0 s' + (1 + size0 b) by omega,
+      show 1 + size0 s + size0 b = size0 s + (1 + size0 b) by omega,
+      show 1 + wc0 s' + wc0 b = wc0 s' + (1 + wc0 b) by omega,
+      show 1 + wc0 s + wc0 b = wc0 s + (1 + wc0 b) by omega,
+      show sbs0 s' + sbs0 b + size0 b = sbs0 s' + (sbs0 b + size0 b) by omega,
+      show sbs0 s + sbs0 b + size0 b = sbs0 s + (sbs0 b + size0 b) by omega]
+  exact hc
+
+private theorem phase0aDrop_wc_body {s b b' : LLLTerm} (ih : Phase0aDrop b b') :
+    1 + size0 s + size0 b' ≤ 1 + size0 s + size0 b ∧
+    1 + wc0 s + wc0 b' ≤ 1 + wc0 s + wc0 b ∧
+    (1 + wc0 s + wc0 b') * (1 + size0 s + size0 b') - (sbs0 s + sbs0 b' + size0 b') ≤
+      (1 + wc0 s + wc0 b) * (1 + size0 s + size0 b) - (sbs0 s + sbs0 b + size0 b) ∧
+    (1 + size0 s + size0 b') +
+      ((1 + wc0 s + wc0 b') * (1 + size0 s + size0 b') - (sbs0 s + sbs0 b' + size0 b')) <
+      (1 + size0 s + size0 b) +
+      ((1 + wc0 s + wc0 b) * (1 + size0 s + size0 b) - (sbs0 s + sbs0 b + size0 b)) :=
+  slack_cong_wc_body ih.1 ih.2.1 (size0_bounds s).2.2.2 (size0_bounds b').2.2.2
+    (size0_bounds b).2.2.2 ih.2.2.1 ih.2.2.2
+
+private theorem case_sib3_bound {s1 w1 b1 s2 w2 b2 s3 w3 b3 : Nat}
+    (h1 : b1 ≤ w1 * s1) (h2 : b2 ≤ w2 * s2) (h3 : b3 ≤ w3 * s3) :
+    b1 + b2 + b3 ≤ (w1 + w2 + w3) * (1 + s1 + s2 + s3) := by
+  have x1 := nat_mul_pair_le h1 h2 (s := 1 + s1 + s2 + s3) (by omega) (by omega)
+  have x2 := nat_mul_pair_le x1 h3 (s := 1 + s1 + s2 + s3) (Nat.le_refl _) (by omega)
+  simpa [Nat.add_assoc] using x2
+
+private theorem phase0aDrop_betaOplus {env : List LLLTerm} {v u_take u_drop : LLLTerm}
+    (h0 : occCount 0 u_take ≤ 1)
+    (hi : ∀ i, i < env.length → occCount (i + 1) u_take ≤ 1) :
+    size0 (substPrefix (v :: env) u_take) ≤
+      1 + size0List env + (1 + size0 v) + size0 u_take + size0 u_drop ∧
+    wc0 (substPrefix (v :: env) u_take) ≤
+      wc0List env + wc0 v + wc0 u_take + wc0 u_drop ∧
+    commSlack0 (substPrefix (v :: env) u_take) ≤
+      (wc0List env + wc0 v + wc0 u_take + wc0 u_drop) *
+        (1 + size0List env + (1 + size0 v) + size0 u_take + size0 u_drop) -
+        (sbs0List env + sbs0 v + sbs0 u_take + sbs0 u_drop) ∧
+    meas0a (substPrefix (v :: env) u_take) <
+      (1 + size0List env + (1 + size0 v) + size0 u_take + size0 u_drop) +
+      ((wc0List env + wc0 v + wc0 u_take + wc0 u_drop) *
+        (1 + size0List env + (1 + size0 v) + size0 u_take + size0 u_drop) -
+        (sbs0List env + sbs0 v + sbs0 u_take + sbs0 u_drop)) := by
+  have hszL : size0List (v :: env) = size0 v + size0List env := by simp [size0List]
+  have hwcL : wc0List (v :: env) = wc0 v + wc0List env := by simp [wc0List]
+  have hsbsL : sbs0List (v :: env) = sbs0 v + sbs0List env := by simp [sbs0List]
+  have hp := step0a_subst_prefix_bounds (v :: env) u_take (getWithDefault (v :: env))
+    (fun _ => rfl)
+    (fun i hlt => by
+      cases i with | zero => exact h0 | succ j => exact hi j (Nat.lt_of_succ_lt_succ hlt))
+    (size0 u_take + size0List (v :: env) + 1) (wc0 u_take + wc0List (v :: env))
+    (sbs0 u_take + sbs0List (v :: env))
+    (Nat.le_refl _) rfl rfl (size0_bounds u_take).2.2.2
+  have hud := size0_bounds u_drop
+  have hdrop := slack_drop_unused
+    (Slhs := 1 + size0List env + (1 + size0 v) + size0 u_take + size0 u_drop)
+    (Wu := wc0 u_drop) (Bu := sbs0 u_drop)
+    hp.1 (by omega) hp.2.1
+    (size0_bounds (subst (getWithDefault (v :: env)) u_take)).2.2.2
+    (nat_mul_pair_le (size0_bounds u_take).2.2.2 (size0List_bounds (v :: env)).2.2
+      (by omega) (by omega))
+    (Nat.le_trans hud.2.2.2 (Nat.mul_le_mul_left _ (by omega))) hp.2.2
+  have hsub : substPrefix (v :: env) u_take = subst (getWithDefault (v :: env)) u_take := rfl
+  rw [hsub]
+  simp only [meas0a, commSlack0]
+  rw [hwcL, hsbsL] at hdrop
+  have hmuleq :
+      (wc0 u_take + (wc0 v + wc0List env) + wc0 u_drop) *
+        (1 + size0List env + (1 + size0 v) + size0 u_take + size0 u_drop) =
+      (wc0List env + wc0 v + wc0 u_take + wc0 u_drop) *
+        (1 + size0List env + (1 + size0 v) + size0 u_take + size0 u_drop) := by
+    congr 1; omega
+  rw [hmuleq] at hdrop
+  exact ⟨Nat.le_of_lt hdrop.1, by omega, by omega, by omega⟩
+
 mutual
   /-- Every `Step0a` step strictly decreases `meas0a` while preserving `size0`, `wc0`, and
   `commSlack0` monotonically. -/
@@ -2175,8 +2022,7 @@ mutual
         have hb := size0_bounds b
         have hmul : wc0 b * size0 b ≤ wc0 b * (1 + 1 + size0 b) :=
           Nat.mul_le_mul_left _ (by omega)
-        simp only [Phase0aDrop, meas0a, commSlack0, size0, wc0, sbs0, Nat.zero_add]
-        omega
+        simp only [Phase0aDrop, meas0a, commSlack0, size0, wc0, sbs0, Nat.zero_add]; omega
     | _, _, .betaLolli ty b a _ h0 => by
         rw [substTop_eq_subst]
         have hszL : size0List [a] = size0 a := by simp [size0List]
@@ -2222,376 +2068,187 @@ mutual
           (size0_bounds u).2.2.2
         simp only [Phase0aDrop, meas0a, commSlack0] at hp ⊢
         exact ⟨Nat.le_of_lt hp.1, hp.2.1, hp.2.2, by omega⟩
-    | _, _, .betaOplusL env ty v u₁ u₂ _ h0 hi _ => by
-        have hszL : size0List (v :: env) = size0 v + size0List env := by simp [size0List]
-        have hwcL : wc0List (v :: env) = wc0 v + wc0List env := by simp [wc0List]
-        have hsbsL : sbs0List (v :: env) = sbs0 v + sbs0List env := by simp [sbs0List]
-        have hp := step0a_subst_prefix_bounds (v :: env) u₁ (getWithDefault (v :: env))
-          (fun _ => rfl)
-          (fun i hlt => by
-            cases i with | zero => exact h0 | succ j => exact hi j (Nat.lt_of_succ_lt_succ hlt))
-          (size0 u₁ + size0List (v :: env) + 1) (wc0 u₁ + wc0List (v :: env))
-          (sbs0 u₁ + sbs0List (v :: env))
-          (Nat.le_refl _) rfl rfl (size0_bounds u₁).2.2.2
-        have hu2 := size0_bounds u₂
-        have hdrop := slack_drop_unused
-          (Slhs := size0 (.caseSum env (.inl ty v) u₁ u₂)) (Wu := wc0 u₂) (Bu := sbs0 u₂)
-          hp.1 (by simp only [size0, hszL]; omega) hp.2.1
-          (size0_bounds (subst (getWithDefault (v :: env)) u₁)).2.2.2
-          (by
-            have h1 := (size0_bounds u₁).2.2.2; have h2 := (size0List_bounds (v :: env)).2.2
-            exact nat_mul_pair_le h1 h2 (by omega) (by omega))
-          (Nat.le_trans hu2.2.2.2 (Nat.mul_le_mul_left _ (by simp only [size0]; omega))) hp.2.2
-        have hsub : substPrefix (v :: env) u₁ = subst (getWithDefault (v :: env)) u₁ := rfl
-        rw [hsub]
-        simp only [Phase0aDrop, meas0a, commSlack0, size0, wc0, sbs0, hwcL, hsbsL] at hdrop ⊢
-        have hmuleq :
-            (wc0 u₁ + (wc0 v + wc0List env) + wc0 u₂) *
-              (1 + size0List env + (1 + size0 v) + size0 u₁ + size0 u₂) =
-            (wc0List env + wc0 v + wc0 u₁ + wc0 u₂) *
-              (1 + size0List env + (1 + size0 v) + size0 u₁ + size0 u₂) := by
-          congr 1 <;> omega
-        rw [hmuleq] at hdrop
-        exact ⟨Nat.le_of_lt hdrop.1, by omega, by omega, by omega⟩
+    | _, _, .betaOplusL _ _ _ _ _ _ h0 hi _ => phase0aDrop_betaOplus h0 hi
     | _, _, .betaOplusR env ty v u₁ u₂ _ h0 hi _ => by
-        have hszL : size0List (v :: env) = size0 v + size0List env := by simp [size0List]
-        have hwcL : wc0List (v :: env) = wc0 v + wc0List env := by simp [wc0List]
-        have hsbsL : sbs0List (v :: env) = sbs0 v + sbs0List env := by simp [sbs0List]
-        have hp := step0a_subst_prefix_bounds (v :: env) u₂ (getWithDefault (v :: env))
-          (fun _ => rfl)
-          (fun i hlt => by
-            cases i with | zero => exact h0 | succ j => exact hi j (Nat.lt_of_succ_lt_succ hlt))
-          (size0 u₂ + size0List (v :: env) + 1) (wc0 u₂ + wc0List (v :: env))
-          (sbs0 u₂ + sbs0List (v :: env))
-          (Nat.le_refl _) rfl rfl (size0_bounds u₂).2.2.2
-        have hu1 := size0_bounds u₁
-        have hdrop := slack_drop_unused
-          (Slhs := size0 (.caseSum env (.inr ty v) u₁ u₂)) (Wu := wc0 u₁) (Bu := sbs0 u₁)
-          hp.1 (by simp only [size0, hszL]; omega) hp.2.1
-          (size0_bounds (subst (getWithDefault (v :: env)) u₂)).2.2.2
-          (by
-            have h1 := (size0_bounds u₂).2.2.2; have h2 := (size0List_bounds (v :: env)).2.2
-            exact nat_mul_pair_le h1 h2 (by omega) (by omega))
-          (Nat.le_trans hu1.2.2.2 (Nat.mul_le_mul_left _ (by simp only [size0]; omega))) hp.2.2
-        have hsub : substPrefix (v :: env) u₂ = subst (getWithDefault (v :: env)) u₂ := rfl
-        rw [hsub]
-        simp only [Phase0aDrop, meas0a, commSlack0, size0, wc0, sbs0, hwcL, hsbsL] at hdrop ⊢
-        have hmuleq :
-            (wc0 u₂ + (wc0 v + wc0List env) + wc0 u₁) *
-              (1 + size0List env + (1 + size0 v) + size0 u₁ + size0 u₂) =
-            (wc0List env + wc0 v + wc0 u₁ + wc0 u₂) *
-              (1 + size0List env + (1 + size0 v) + size0 u₁ + size0 u₂) := by
-          congr 1 <;> omega
-        rw [hmuleq] at hdrop
-        exact ⟨Nat.le_of_lt hdrop.1, by omega, by omega, by omega⟩
+        have hd := phase0aDrop_betaOplus (env := env) (v := v) (u_drop := u₁) h0 hi
+        simp only [Phase0aDrop, meas0a, commSlack0, size0, wc0, sbs0] at hd ⊢
+        rw [show 1 + size0List env + (1 + size0 v) + size0 u₁ + size0 u₂ =
+              1 + size0List env + (1 + size0 v) + size0 u₂ + size0 u₁ by omega,
+            show wc0List env + wc0 v + wc0 u₁ + wc0 u₂ =
+              wc0List env + wc0 v + wc0 u₂ + wc0 u₁ by omega,
+            show sbs0List env + sbs0 v + sbs0 u₁ + sbs0 u₂ =
+              sbs0List env + sbs0 v + sbs0 u₂ + sbs0 u₁ by omega]
+        exact hd
     | _, _, .betaForall b ty _ => by
         have hm : size0 (tySubstTermTop b ty) = size0 b ∧
             wc0 (tySubstTermTop b ty) = wc0 b ∧ sbs0 (tySubstTermTop b ty) = sbs0 b :=
           size0_wc0_sbs0_tySubstTerm _ b
-        have hmul : wc0 b * size0 b ≤ wc0 b * (1 + (1 + size0 b)) :=
-          Nat.mul_le_mul_left _ (by omega)
-        simp only [Phase0aDrop, meas0a, commSlack0, size0, wc0, sbs0, hm]
-        omega
+        have hmul : wc0 b * size0 b ≤ wc0 b * (1 + (1 + size0 b)) := Nat.mul_le_mul_left _ (by omega)
+        simp only [Phase0aDrop, meas0a, commSlack0, size0, wc0, sbs0, hm]; omega
     | _, _, .betaWeaken0 _ u => by
         have hu := size0_bounds u
         have hmul : (1 + wc0 u) * (2 + size0 u) = 2 + 2 * wc0 u + size0 u + wc0 u * size0 u := by
           rw [Nat.add_mul, Nat.mul_add, Nat.one_mul, Nat.one_mul, Nat.mul_add]; omega
         simp only [Phase0aDrop, meas0a, commSlack0, size0, wc0, sbs0, size0Opt, wc0Opt, sbs0Opt]
         rw [show 1 + (1 + 0) + size0 u = 2 + size0 u by omega,
-          show 1 + 0 + wc0 u = 1 + wc0 u by omega, hmul]
-        omega
+          show 1 + 0 + wc0 u = 1 + wc0 u by omega, hmul]; omega
     | _, _, .betaWeaken1 s _ u => by
         have hmul : (1 + wc0 s + wc0 u) * (1 + size0 s + size0 u) ≤
             (1 + wc0 s + wc0 u) * (1 + (1 + size0 s) + size0 u) :=
           Nat.mul_le_mul_left _ (by omega)
-        simp only [Phase0aDrop, meas0a, commSlack0, size0, wc0, sbs0, size0Opt, wc0Opt, sbs0Opt]
-        omega
+        simp only [Phase0aDrop, meas0a, commSlack0, size0, wc0, sbs0, size0Opt, wc0Opt, sbs0Opt]; omega
     | _, _, .betaLightLight0 _ _ _ _ _ => by
-        simp only [Phase0aDrop, meas0a, commSlack0, size0, wc0, sbs0, size0Opt, wc0Opt, sbs0Opt]
-        omega
-    | _, _, .betaLightLight1 _ _ _ _ _ _ _ => by
-        exact phase0aDrop_of_sbs_le
-          (by simp [size0, size0Opt])
-          (by simp [wc0, wc0Opt])
-          (by simp [sbs0, sbs0Opt])
-    | _, _, .betaParaLight0 _ _ _ _ _ _ => by
-        exact phase0aDrop_of_sbs_le
-          (by simp [size0, size0List_append, size0List, size0Opt])
+        simp only [Phase0aDrop, meas0a, commSlack0, size0, wc0, sbs0, size0Opt, wc0Opt, sbs0Opt]; omega
+    | _, _, .betaLightLight1 _ _ _ _ _ _ _ =>
+        phase0aDrop_of_sbs_le (by simp [size0, size0Opt]) (by simp [wc0, wc0Opt]) (by simp [sbs0, sbs0Opt])
+    | _, _, .betaParaLight0 _ _ _ _ _ _ =>
+        phase0aDrop_of_sbs_le (by simp [size0, size0List_append, size0List, size0Opt])
           (by simp [wc0, wc0List_append, wc0List, wc0Opt])
           (by simp [sbs0, sbs0List_append, sbs0List, sbs0Opt])
-    | _, _, .betaParaLight1 _ _ _ _ _ _ _ _ => by
-        exact phase0aDrop_of_sbs_le
-          (by simp [size0, size0List_append, size0List, size0Opt])
+    | _, _, .betaParaLight1 _ _ _ _ _ _ _ _ =>
+        phase0aDrop_of_sbs_le (by simp [size0, size0List_append, size0List, size0Opt])
           (by simp [wc0, wc0List_append, wc0List, wc0Opt])
           (by simp [sbs0, sbs0List_append, sbs0List, sbs0Opt])
-    | _, _, .betaParaPara _ _ _ _ _ _ _ _ => by
-        exact phase0aDrop_of_sbs_le
-          (by simp [size0, size0List_append, size0List])
-          (by simp [wc0, wc0List_append, wc0List])
-          (by simp [sbs0, sbs0List_append, sbs0List])
-    | _, _, .commLetUnitWeak _ _ _ _ => by
-        exact phase0aDrop_of_comm
-          (by simp [size0]; omega) (by simp [wc0]; omega) (by simp [sbs0, size0]; omega)
+    | _, _, .betaParaPara _ _ _ _ _ _ _ _ =>
+        phase0aDrop_of_sbs_le (by simp [size0, size0List_append, size0List])
+          (by simp [wc0, wc0List_append, wc0List]) (by simp [sbs0, sbs0List_append, sbs0List])
+    | _, _, .commLetUnitWeak _ _ _ _ =>
+        phase0aDrop_of_comm (by simp [size0]; omega) (by simp [wc0]; omega) (by simp [sbs0, size0]; omega)
     | _, _, .commLetUnitCont _ _ b _ => by
         have hm := size0_wc0_sbs0_rename (fun x => x + 2) b
-        exact phase0aDrop_of_comm
-          (by simp [size0, hm]; omega) (by simp [wc0, hm]; omega) (by simp [sbs0, size0, hm]; omega)
-    | _, _, .commAppWeak _ _ _ _ => by
-        exact phase0aDrop_of_comm
-          (by simp [size0]; omega) (by simp [wc0]; omega) (by simp [sbs0, size0]; omega)
+        exact phase0aDrop_of_comm (by simp [size0, hm]; omega) (by simp [wc0, hm]; omega)
+          (by simp [sbs0, size0, hm]; omega)
+    | _, _, .commAppWeak _ _ _ _ =>
+        phase0aDrop_of_comm (by simp [size0]; omega) (by simp [wc0]; omega) (by simp [sbs0, size0]; omega)
     | _, _, .commAppCont _ _ a _ => by
         have hm := size0_wc0_sbs0_rename (fun x => x + 2) a
-        exact phase0aDrop_of_comm
-          (by simp [size0, hm]; omega) (by simp [wc0, hm]; omega) (by simp [sbs0, size0, hm]; omega)
-    | _, _, .commLetPairWeak _ _ _ _ => by
-        exact phase0aDrop_of_comm
-          (by simp [size0]; omega) (by simp [wc0]; omega) (by simp [sbs0, size0]; omega)
+        exact phase0aDrop_of_comm (by simp [size0, hm]; omega) (by simp [wc0, hm]; omega)
+          (by simp [sbs0, size0, hm]; omega)
+    | _, _, .commLetPairWeak _ _ _ _ =>
+        phase0aDrop_of_comm (by simp [size0]; omega) (by simp [wc0]; omega) (by simp [sbs0, size0]; omega)
     | _, _, .commLetPairCont _ _ b _ => by
         have hm := size0_wc0_sbs0_rename (liftRen 2 (fun x => x + 2)) b
-        exact phase0aDrop_of_comm
-          (by simp [size0, hm]; omega) (by simp [wc0, hm]; omega) (by simp [sbs0, size0, hm]; omega)
-    | _, _, .commCaseSumWeak _ _ _ _ _ _ => by
-        exact phase0aDrop_of_comm
-          (by simp [size0]; omega) (by simp [wc0]; omega)
-          (by simp [sbs0, size0]; omega)
+        exact phase0aDrop_of_comm (by simp [size0, hm]; omega) (by simp [wc0, hm]; omega)
+          (by simp [sbs0, size0, hm]; omega)
+    | _, _, .commCaseSumWeak _ _ _ _ _ _ =>
+        phase0aDrop_of_comm (by simp [size0]; omega) (by simp [wc0]; omega) (by simp [sbs0, size0]; omega)
     | _, _, .commCaseSumCont env _ _ _ _ _ => by
         have hm := size0_wc0_sbs0_renameList (fun x => x + 2) env
-        exact phase0aDrop_of_comm
-          (by simp [size0, hm]; omega) (by simp [wc0, hm]; omega)
+        exact phase0aDrop_of_comm (by simp [size0, hm]; omega) (by simp [wc0, hm]; omega)
           (by simp [sbs0, size0, hm]; omega)
-    | _, _, .commTAppWeak _ _ _ _ => by
-        exact phase0aDrop_of_comm
-          (by simp [size0]; omega) (by simp [wc0]) (by simp [sbs0, size0])
-    | _, _, .commTAppCont _ _ _ _ => by
-        exact phase0aDrop_of_comm
-          (by simp [size0]; omega) (by simp [wc0]) (by simp [sbs0, size0])
-    | _, _, .commWeakWeak _ s₁ _ => by
-        have _h1 := size0_bounds s₁
-        exact phase0aDrop_of_comm
-          (by simp [size0]; omega) (by simp [wc0]; omega) (by simp [sbs0, size0]; omega)
-    | _, _, .commWeakCont _ s₁ u => by
+    | _, _, .commTAppWeak _ _ _ _ =>
+        phase0aDrop_of_comm (by simp [size0]; omega) (by simp [wc0]) (by simp [sbs0, size0])
+    | _, _, .commTAppCont _ _ _ _ =>
+        phase0aDrop_of_comm (by simp [size0]; omega) (by simp [wc0]) (by simp [sbs0, size0])
+    | _, _, .commWeakWeak _ _ _ =>
+        phase0aDrop_of_comm (by simp [size0]; omega) (by simp [wc0]; omega) (by simp [sbs0, size0]; omega)
+    | _, _, .commWeakCont _ _ u => by
         have hm := size0_wc0_sbs0_rename (fun x => x + 2) u
-        have _h1 := size0_bounds s₁
-        exact phase0aDrop_of_comm
-          (by simp [size0, hm]; omega) (by simp [wc0, hm]; omega) (by simp [sbs0, size0, hm]; omega)
-    | _, _, .commContWeak _ s₁ _ => by
-        have _h1 := size0_bounds s₁
-        exact phase0aDrop_of_comm
-          (by simp [size0]; omega) (by simp [wc0]; omega) (by simp [sbs0, size0]; omega)
-    | _, _, .commContCont _ s₁ u => by
+        exact phase0aDrop_of_comm (by simp [size0, hm]; omega) (by simp [wc0, hm]; omega)
+          (by simp [sbs0, size0, hm]; omega)
+    | _, _, .commContWeak _ _ _ =>
+        phase0aDrop_of_comm (by simp [size0]; omega) (by simp [wc0]; omega) (by simp [sbs0, size0]; omega)
+    | _, _, .commContCont _ _ u => by
         have hm := size0_wc0_sbs0_rename (liftRen 2 (fun x => x + 2)) u
-        have _h1 := size0_bounds s₁
-        exact phase0aDrop_of_comm
-          (by simp [size0, hm]; omega) (by simp [wc0, hm]; omega) (by simp [sbs0, size0, hm]; omega)
-    | _, _, .stepLetUnitL (s := s) (s' := s') (b := b) h => by
-        have ih := step0a_decreases_meas0a h
-        have hs := size0_bounds s; have hs' := size0_bounds s'; have hb := size0_bounds b
-        have hc := slack_cong_add ih.1 ih.2.1 hs'.2.2.2 hs.2.2.2
-          (Nat.le_trans hb.2.2.2 (Nat.mul_le_mul_left (wc0 b) (by omega : size0 b ≤ 1 + size0 b)))
-          ih.2.2.1 ih.2.2.2
-        simp only [Phase0aDrop, meas0a, commSlack0, size0, wc0, sbs0] at hc ⊢
-        refine ⟨by omega, by omega, by simpa [Nat.add_comm, Nat.add_left_comm, Nat.add_assoc] using hc.2.2.1,
-          by simpa [Nat.add_comm, Nat.add_left_comm, Nat.add_assoc] using hc.2.2.2⟩
-    | _, _, .stepLetUnitR (s := s) (b := b) (b' := b') h => by
-        have ih := step0a_decreases_meas0a h
-        have hb := size0_bounds b; have hb' := size0_bounds b'; have hs := size0_bounds s
-        have hc := slack_cong_add ih.1 ih.2.1 hb'.2.2.2 hb.2.2.2
-          (Nat.le_trans hs.2.2.2 (Nat.mul_le_mul_left (wc0 s) (by omega : size0 s ≤ 1 + size0 s)))
-          ih.2.2.1 ih.2.2.2
-        simp only [Phase0aDrop, meas0a, commSlack0, size0, wc0, sbs0] at hc ⊢
-        refine ⟨by omega, by omega, by simpa [Nat.add_comm, Nat.add_left_comm, Nat.add_assoc] using hc.2.2.1,
-          by simpa [Nat.add_comm, Nat.add_left_comm, Nat.add_assoc] using hc.2.2.2⟩
-    | _, _, .stepLam (b := b) (b' := b') h => by
-        have ih := step0a_decreases_meas0a h
-        have hb := size0_bounds b; have hb' := size0_bounds b'
-        have hc := slack_cong_add ih.1 ih.2.1 hb'.2.2.2 hb.2.2.2
-          (S2 := 1) (W2 := 0) (B2 := 0) (Nat.le_refl 0) ih.2.2.1 ih.2.2.2
-        simp only [Phase0aDrop, meas0a, commSlack0, size0, wc0, sbs0] at hc ⊢
-        exact ⟨by omega, by omega, by simpa [Nat.add_comm] using hc.2.2.1, by simpa [Nat.add_comm] using hc.2.2.2⟩
-    | _, _, .stepAppL (f := f) (f' := f') (a := a) h => by
-        have ih := step0a_decreases_meas0a h
-        have hf := size0_bounds f; have hf' := size0_bounds f'; have ha := size0_bounds a
-        have hc := slack_cong_add ih.1 ih.2.1 hf'.2.2.2 hf.2.2.2
-          (Nat.le_trans ha.2.2.2 (Nat.mul_le_mul_left (wc0 a) (by omega : size0 a ≤ 1 + size0 a)))
-          ih.2.2.1 ih.2.2.2
-        simp only [Phase0aDrop, meas0a, commSlack0, size0, wc0, sbs0] at hc ⊢
-        refine ⟨by omega, by omega, by simpa [Nat.add_comm, Nat.add_left_comm, Nat.add_assoc] using hc.2.2.1,
-          by simpa [Nat.add_comm, Nat.add_left_comm, Nat.add_assoc] using hc.2.2.2⟩
-    | _, _, .stepAppR (f := f) (a := a) (a' := a') h => by
-        have ih := step0a_decreases_meas0a h
-        have ha := size0_bounds a; have ha' := size0_bounds a'; have hf := size0_bounds f
-        have hc := slack_cong_add ih.1 ih.2.1 ha'.2.2.2 ha.2.2.2
-          (Nat.le_trans hf.2.2.2 (Nat.mul_le_mul_left (wc0 f) (by omega : size0 f ≤ 1 + size0 f)))
-          ih.2.2.1 ih.2.2.2
-        simp only [Phase0aDrop, meas0a, commSlack0, size0, wc0, sbs0] at hc ⊢
-        refine ⟨by omega, by omega, by simpa [Nat.add_comm, Nat.add_left_comm, Nat.add_assoc] using hc.2.2.1,
-          by simpa [Nat.add_comm, Nat.add_left_comm, Nat.add_assoc] using hc.2.2.2⟩
-    | _, _, .stepPairL (a := a) (a' := a') (b := b) h => by
-        have ih := step0a_decreases_meas0a h
-        have ha := size0_bounds a; have ha' := size0_bounds a'; have hb := size0_bounds b
-        have hc := slack_cong_add ih.1 ih.2.1 ha'.2.2.2 ha.2.2.2
-          (Nat.le_trans hb.2.2.2 (Nat.mul_le_mul_left (wc0 b) (by omega : size0 b ≤ 1 + size0 b)))
-          ih.2.2.1 ih.2.2.2
-        simp only [Phase0aDrop, meas0a, commSlack0, size0, wc0, sbs0] at hc ⊢
-        refine ⟨by omega, by omega, by simpa [Nat.add_comm, Nat.add_left_comm, Nat.add_assoc] using hc.2.2.1,
-          by simpa [Nat.add_comm, Nat.add_left_comm, Nat.add_assoc] using hc.2.2.2⟩
-    | _, _, .stepPairR (a := a) (b := b) (b' := b') h => by
-        have ih := step0a_decreases_meas0a h
-        have hb := size0_bounds b; have hb' := size0_bounds b'; have ha := size0_bounds a
-        have hc := slack_cong_add ih.1 ih.2.1 hb'.2.2.2 hb.2.2.2
-          (Nat.le_trans ha.2.2.2 (Nat.mul_le_mul_left (wc0 a) (by omega : size0 a ≤ 1 + size0 a)))
-          ih.2.2.1 ih.2.2.2
-        simp only [Phase0aDrop, meas0a, commSlack0, size0, wc0, sbs0] at hc ⊢
-        refine ⟨by omega, by omega, by simpa [Nat.add_comm, Nat.add_left_comm, Nat.add_assoc] using hc.2.2.1,
-          by simpa [Nat.add_comm, Nat.add_left_comm, Nat.add_assoc] using hc.2.2.2⟩
-    | _, _, .stepLetPairL (s := s) (s' := s') (b := b) h => by
-        have ih := step0a_decreases_meas0a h
-        have hs := size0_bounds s; have hs' := size0_bounds s'; have hb := size0_bounds b
-        have hc := slack_cong_add ih.1 ih.2.1 hs'.2.2.2 hs.2.2.2
-          (Nat.le_trans hb.2.2.2 (Nat.mul_le_mul_left (wc0 b) (by omega : size0 b ≤ 1 + size0 b)))
-          ih.2.2.1 ih.2.2.2
-        simp only [Phase0aDrop, meas0a, commSlack0, size0, wc0, sbs0] at hc ⊢
-        refine ⟨by omega, by omega, by simpa [Nat.add_comm, Nat.add_left_comm, Nat.add_assoc] using hc.2.2.1,
-          by simpa [Nat.add_comm, Nat.add_left_comm, Nat.add_assoc] using hc.2.2.2⟩
-    | _, _, .stepLetPairR (s := s) (b := b) (b' := b') h => by
-        have ih := step0a_decreases_meas0a h
-        have hb := size0_bounds b; have hb' := size0_bounds b'; have hs := size0_bounds s
-        have hc := slack_cong_add ih.1 ih.2.1 hb'.2.2.2 hb.2.2.2
-          (Nat.le_trans hs.2.2.2 (Nat.mul_le_mul_left (wc0 s) (by omega : size0 s ≤ 1 + size0 s)))
-          ih.2.2.1 ih.2.2.2
-        simp only [Phase0aDrop, meas0a, commSlack0, size0, wc0, sbs0] at hc ⊢
-        refine ⟨by omega, by omega, by simpa [Nat.add_comm, Nat.add_left_comm, Nat.add_assoc] using hc.2.2.1,
-          by simpa [Nat.add_comm, Nat.add_left_comm, Nat.add_assoc] using hc.2.2.2⟩
-    | _, _, .stepInl (v := v) (v' := v') h => by
-        have ih := step0a_decreases_meas0a h
-        have hv := size0_bounds v; have hv' := size0_bounds v'
-        have hc := slack_cong_add ih.1 ih.2.1 hv'.2.2.2 hv.2.2.2
-          (S2 := 1) (W2 := 0) (B2 := 0) (Nat.le_refl 0) ih.2.2.1 ih.2.2.2
-        simp only [Phase0aDrop, meas0a, commSlack0, size0, wc0, sbs0] at hc ⊢
-        exact ⟨by omega, by omega, by simpa [Nat.add_comm] using hc.2.2.1, by simpa [Nat.add_comm] using hc.2.2.2⟩
-    | _, _, .stepInr (v := v) (v' := v') h => by
-        have ih := step0a_decreases_meas0a h
-        have hv := size0_bounds v; have hv' := size0_bounds v'
-        have hc := slack_cong_add ih.1 ih.2.1 hv'.2.2.2 hv.2.2.2
-          (S2 := 1) (W2 := 0) (B2 := 0) (Nat.le_refl 0) ih.2.2.1 ih.2.2.2
-        simp only [Phase0aDrop, meas0a, commSlack0, size0, wc0, sbs0] at hc ⊢
-        exact ⟨by omega, by omega, by simpa [Nat.add_comm] using hc.2.2.1, by simpa [Nat.add_comm] using hc.2.2.2⟩
+        exact phase0aDrop_of_comm (by simp [size0, hm]; omega) (by simp [wc0, hm]; omega)
+          (by simp [sbs0, size0, hm]; omega)
+    | _, _, .stepLetUnitL h => phase0aDrop_cong_l (step0a_decreases_meas0a h)
+    | _, _, .stepLetUnitR h => phase0aDrop_cong_r (step0a_decreases_meas0a h)
+    | _, _, .stepLam h => phase0aDrop_cong_1 (step0a_decreases_meas0a h)
+    | _, _, .stepAppL h => phase0aDrop_cong_l (step0a_decreases_meas0a h)
+    | _, _, .stepAppR h => phase0aDrop_cong_r (step0a_decreases_meas0a h)
+    | _, _, .stepPairL h => phase0aDrop_cong_l (step0a_decreases_meas0a h)
+    | _, _, .stepPairR h => phase0aDrop_cong_r (step0a_decreases_meas0a h)
+    | _, _, .stepLetPairL h => phase0aDrop_cong_l (step0a_decreases_meas0a h)
+    | _, _, .stepLetPairR h => phase0aDrop_cong_r (step0a_decreases_meas0a h)
+    | _, _, .stepInl h => phase0aDrop_cong_1 (step0a_decreases_meas0a h)
+    | _, _, .stepInr h => phase0aDrop_cong_1 (step0a_decreases_meas0a h)
     | _, _, .stepCaseEnv (env := env) (env' := env') (s := s) (u₁ := u₁) (u₂ := u₂) h => by
         have ih := step0aList_decreases_meas0a h
-        have he := size0List_bounds env; have he' := size0List_bounds env'
-        have hs := size0_bounds s; have h1 := size0_bounds u₁; have h2 := size0_bounds u₂
-        have hBsib : sbs0 s + sbs0 u₁ + sbs0 u₂ ≤
-            (wc0 s + wc0 u₁ + wc0 u₂) * (1 + size0 s + size0 u₁ + size0 u₂) := by
-          have x1 := nat_mul_pair_le hs.2.2.2 h1.2.2.2 (s := 1 + size0 s + size0 u₁ + size0 u₂) (by omega) (by omega)
-          have x2 := nat_mul_pair_le x1 h2.2.2.2 (s := 1 + size0 s + size0 u₁ + size0 u₂) (Nat.le_refl _) (by omega)
-          simpa [Nat.add_assoc] using x2
-        have hc := slack_cong_add ih.1 ih.2.1 he'.2.2 he.2.2 hBsib ih.2.2.1 ih.2.2.2
-        simp only [Phase0aDrop, meas0a, commSlack0, size0, wc0, sbs0] at hc ⊢
-        refine ⟨by omega, by omega, by simpa [Nat.add_comm, Nat.add_left_comm, Nat.add_assoc] using hc.2.2.1,
-          by simpa [Nat.add_comm, Nat.add_left_comm, Nat.add_assoc] using hc.2.2.2⟩
+        have hc := slack_cong_add ih.1 ih.2.1 (size0List_bounds env').2.2 (size0List_bounds env).2.2
+          (case_sib3_bound (size0_bounds s).2.2.2 (size0_bounds u₁).2.2.2 (size0_bounds u₂).2.2.2)
+          ih.2.2.1 ih.2.2.2
+        simp only [Phase0aDrop, meas0a, commSlack0, size0, wc0, sbs0]
+        rw [show 1 + size0List env' + size0 s + size0 u₁ + size0 u₂ =
+              size0List env' + (1 + size0 s + size0 u₁ + size0 u₂) by omega,
+            show 1 + size0List env + size0 s + size0 u₁ + size0 u₂ =
+              size0List env + (1 + size0 s + size0 u₁ + size0 u₂) by omega,
+            show wc0List env' + wc0 s + wc0 u₁ + wc0 u₂ =
+              wc0List env' + (wc0 s + wc0 u₁ + wc0 u₂) by omega,
+            show wc0List env + wc0 s + wc0 u₁ + wc0 u₂ =
+              wc0List env + (wc0 s + wc0 u₁ + wc0 u₂) by omega,
+            show sbs0List env' + sbs0 s + sbs0 u₁ + sbs0 u₂ =
+              sbs0List env' + (sbs0 s + sbs0 u₁ + sbs0 u₂) by omega,
+            show sbs0List env + sbs0 s + sbs0 u₁ + sbs0 u₂ =
+              sbs0List env + (sbs0 s + sbs0 u₁ + sbs0 u₂) by omega]
+        exact hc
     | _, _, .stepCaseScrut (env := env) (s := s) (s' := s') (u₁ := u₁) (u₂ := u₂) h => by
         have ih := step0a_decreases_meas0a h
-        have hs := size0_bounds s; have hs' := size0_bounds s'
-        have he := size0List_bounds env; have h1 := size0_bounds u₁; have h2 := size0_bounds u₂
-        have hBsib : sbs0List env + sbs0 u₁ + sbs0 u₂ ≤
-            (wc0List env + wc0 u₁ + wc0 u₂) * (1 + size0List env + size0 u₁ + size0 u₂) := by
-          have x1 := nat_mul_pair_le he.2.2 h1.2.2.2
-            (s := 1 + size0List env + size0 u₁ + size0 u₂) (by omega) (by omega)
-          have x2 := nat_mul_pair_le x1 h2.2.2.2
-            (s := 1 + size0List env + size0 u₁ + size0 u₂) (Nat.le_refl _) (by omega)
-          simpa [Nat.add_assoc] using x2
-        have hc := slack_cong_add ih.1 ih.2.1 hs'.2.2.2 hs.2.2.2 hBsib ih.2.2.1 ih.2.2.2
-        simp only [Phase0aDrop, meas0a, commSlack0, size0, wc0, sbs0] at hc ⊢
-        refine ⟨by omega, by omega, by simpa [Nat.add_comm, Nat.add_left_comm, Nat.add_assoc] using hc.2.2.1,
-          by simpa [Nat.add_comm, Nat.add_left_comm, Nat.add_assoc] using hc.2.2.2⟩
+        have hc := slack_cong_add ih.1 ih.2.1 (size0_bounds s').2.2.2 (size0_bounds s).2.2.2
+          (case_sib3_bound (size0List_bounds env).2.2 (size0_bounds u₁).2.2.2 (size0_bounds u₂).2.2.2)
+          ih.2.2.1 ih.2.2.2
+        simp only [Phase0aDrop, meas0a, commSlack0, size0, wc0, sbs0]
+        rw [show 1 + size0List env + size0 s' + size0 u₁ + size0 u₂ =
+              size0 s' + (1 + size0List env + size0 u₁ + size0 u₂) by omega,
+            show 1 + size0List env + size0 s + size0 u₁ + size0 u₂ =
+              size0 s + (1 + size0List env + size0 u₁ + size0 u₂) by omega,
+            show wc0List env + wc0 s' + wc0 u₁ + wc0 u₂ =
+              wc0 s' + (wc0List env + wc0 u₁ + wc0 u₂) by omega,
+            show wc0List env + wc0 s + wc0 u₁ + wc0 u₂ =
+              wc0 s + (wc0List env + wc0 u₁ + wc0 u₂) by omega,
+            show sbs0List env + sbs0 s' + sbs0 u₁ + sbs0 u₂ =
+              sbs0 s' + (sbs0List env + sbs0 u₁ + sbs0 u₂) by omega,
+            show sbs0List env + sbs0 s + sbs0 u₁ + sbs0 u₂ =
+              sbs0 s + (sbs0List env + sbs0 u₁ + sbs0 u₂) by omega]
+        exact hc
     | _, _, .stepCaseL (env := env) (s := s) (u₁ := u₁) (u₁' := u₁') (u₂ := u₂) h => by
         have ih := step0a_decreases_meas0a h
-        have h1 := size0_bounds u₁; have h1' := size0_bounds u₁'
-        have he := size0List_bounds env; have hs := size0_bounds s; have h2 := size0_bounds u₂
-        have hBsib : sbs0List env + sbs0 s + sbs0 u₂ ≤
-            (wc0List env + wc0 s + wc0 u₂) * (1 + size0List env + size0 s + size0 u₂) := by
-          have x1 := nat_mul_pair_le he.2.2 hs.2.2.2
-            (s := 1 + size0List env + size0 s + size0 u₂) (by omega) (by omega)
-          have x2 := nat_mul_pair_le x1 h2.2.2.2
-            (s := 1 + size0List env + size0 s + size0 u₂) (Nat.le_refl _) (by omega)
-          simpa [Nat.add_assoc] using x2
-        have hc := slack_cong_add ih.1 ih.2.1 h1'.2.2.2 h1.2.2.2 hBsib ih.2.2.1 ih.2.2.2
-        simp only [Phase0aDrop, meas0a, commSlack0, size0, wc0, sbs0] at hc ⊢
-        refine ⟨by omega, by omega, by simpa [Nat.add_comm, Nat.add_left_comm, Nat.add_assoc] using hc.2.2.1,
-          by simpa [Nat.add_comm, Nat.add_left_comm, Nat.add_assoc] using hc.2.2.2⟩
+        have hc := slack_cong_add ih.1 ih.2.1 (size0_bounds u₁').2.2.2 (size0_bounds u₁).2.2.2
+          (case_sib3_bound (size0List_bounds env).2.2 (size0_bounds s).2.2.2 (size0_bounds u₂).2.2.2)
+          ih.2.2.1 ih.2.2.2
+        simp only [Phase0aDrop, meas0a, commSlack0, size0, wc0, sbs0]
+        rw [show 1 + size0List env + size0 s + size0 u₁' + size0 u₂ =
+              size0 u₁' + (1 + size0List env + size0 s + size0 u₂) by omega,
+            show 1 + size0List env + size0 s + size0 u₁ + size0 u₂ =
+              size0 u₁ + (1 + size0List env + size0 s + size0 u₂) by omega,
+            show wc0List env + wc0 s + wc0 u₁' + wc0 u₂ =
+              wc0 u₁' + (wc0List env + wc0 s + wc0 u₂) by omega,
+            show wc0List env + wc0 s + wc0 u₁ + wc0 u₂ =
+              wc0 u₁ + (wc0List env + wc0 s + wc0 u₂) by omega,
+            show sbs0List env + sbs0 s + sbs0 u₁' + sbs0 u₂ =
+              sbs0 u₁' + (sbs0List env + sbs0 s + sbs0 u₂) by omega,
+            show sbs0List env + sbs0 s + sbs0 u₁ + sbs0 u₂ =
+              sbs0 u₁ + (sbs0List env + sbs0 s + sbs0 u₂) by omega]
+        exact hc
     | _, _, .stepCaseR (env := env) (s := s) (u₁ := u₁) (u₂ := u₂) (u₂' := u₂') h => by
         have ih := step0a_decreases_meas0a h
-        have h2 := size0_bounds u₂; have h2' := size0_bounds u₂'
-        have he := size0List_bounds env; have hs := size0_bounds s; have h1 := size0_bounds u₁
-        have hBsib : sbs0List env + sbs0 s + sbs0 u₁ ≤
-            (wc0List env + wc0 s + wc0 u₁) * (1 + size0List env + size0 s + size0 u₁) := by
-          have x1 := nat_mul_pair_le he.2.2 hs.2.2.2
-            (s := 1 + size0List env + size0 s + size0 u₁) (by omega) (by omega)
-          have x2 := nat_mul_pair_le x1 h1.2.2.2
-            (s := 1 + size0List env + size0 s + size0 u₁) (Nat.le_refl _) (by omega)
-          simpa [Nat.add_assoc] using x2
-        have hc := slack_cong_add ih.1 ih.2.1 h2'.2.2.2 h2.2.2.2 hBsib ih.2.2.1 ih.2.2.2
-        simp only [Phase0aDrop, meas0a, commSlack0, size0, wc0, sbs0] at hc ⊢
-        refine ⟨by omega, by omega, by simpa [Nat.add_comm, Nat.add_left_comm, Nat.add_assoc] using hc.2.2.1,
-          by simpa [Nat.add_comm, Nat.add_left_comm, Nat.add_assoc] using hc.2.2.2⟩
-    | _, _, .stepTLam (b := b) (b' := b') h => by
-        have ih := step0a_decreases_meas0a h
-        have hb := size0_bounds b; have hb' := size0_bounds b'
-        have hc := slack_cong_add ih.1 ih.2.1 hb'.2.2.2 hb.2.2.2
-          (S2 := 1) (W2 := 0) (B2 := 0) (Nat.le_refl 0) ih.2.2.1 ih.2.2.2
-        simp only [Phase0aDrop, meas0a, commSlack0, size0, wc0, sbs0] at hc ⊢
-        exact ⟨by omega, by omega, by simpa [Nat.add_comm] using hc.2.2.1, by simpa [Nat.add_comm] using hc.2.2.2⟩
-    | _, _, .stepTApp (f := f) (f' := f') h => by
-        have ih := step0a_decreases_meas0a h
-        have hf := size0_bounds f; have hf' := size0_bounds f'
-        have hc := slack_cong_add ih.1 ih.2.1 hf'.2.2.2 hf.2.2.2
-          (S2 := 1) (W2 := 0) (B2 := 0) (Nat.le_refl 0) ih.2.2.1 ih.2.2.2
-        simp only [Phase0aDrop, meas0a, commSlack0, size0, wc0, sbs0] at hc ⊢
-        exact ⟨by omega, by omega, by simpa [Nat.add_comm] using hc.2.2.1, by simpa [Nat.add_comm] using hc.2.2.2⟩
-    | _, _, .stepLightPromArg (s := s) (s' := s') h => by
-        have ih := step0a_decreases_meas0a h
-        have hs := size0_bounds s; have hs' := size0_bounds s'
-        have hc := slack_cong_add ih.1 ih.2.1 hs'.2.2.2 hs.2.2.2
-          (S2 := 1) (W2 := 0) (B2 := 0) (Nat.le_refl 0) ih.2.2.1 ih.2.2.2
-        simp only [Phase0aDrop, meas0a, commSlack0, size0, wc0, sbs0, size0Opt, wc0Opt, sbs0Opt] at hc ⊢
-        exact ⟨by omega, by omega, by simpa [Nat.add_comm] using hc.2.2.1, by simpa [Nat.add_comm] using hc.2.2.2⟩
+        have hc := slack_cong_add ih.1 ih.2.1 (size0_bounds u₂').2.2.2 (size0_bounds u₂).2.2.2
+          (case_sib3_bound (size0List_bounds env).2.2 (size0_bounds s).2.2.2 (size0_bounds u₁).2.2.2)
+          ih.2.2.1 ih.2.2.2
+        simp only [Phase0aDrop, meas0a, commSlack0, size0, wc0, sbs0]
+        rw [show 1 + size0List env + size0 s + size0 u₁ + size0 u₂' =
+              size0 u₂' + (1 + size0List env + size0 s + size0 u₁) by omega,
+            show 1 + size0List env + size0 s + size0 u₁ + size0 u₂ =
+              size0 u₂ + (1 + size0List env + size0 s + size0 u₁) by omega,
+            Nat.add_comm (wc0List env + wc0 s + wc0 u₁) (wc0 u₂'),
+            Nat.add_comm (wc0List env + wc0 s + wc0 u₁) (wc0 u₂),
+            Nat.add_comm (sbs0List env + sbs0 s + sbs0 u₁) (sbs0 u₂'),
+            Nat.add_comm (sbs0List env + sbs0 s + sbs0 u₁) (sbs0 u₂)]
+        exact hc
+    | _, _, .stepTLam h => phase0aDrop_cong_1 (step0a_decreases_meas0a h)
+    | _, _, .stepTApp h => phase0aDrop_cong_1 (step0a_decreases_meas0a h)
+    | _, _, .stepLightPromArg h => phase0aDrop_cong_1 (step0a_decreases_meas0a h)
     | _, _, .stepParaPromArgs (args := args) (args' := args') h => by
         have ih := step0aList_decreases_meas0a h
-        have ha := size0List_bounds args; have ha' := size0List_bounds args'
-        have hc := slack_cong_add ih.1 ih.2.1 ha'.2.2 ha.2.2
+        have hc := slack_cong_add ih.1 ih.2.1 (size0List_bounds args').2.2 (size0List_bounds args).2.2
           (S2 := 1) (W2 := 0) (B2 := 0) (Nat.le_refl 0) ih.2.2.1 ih.2.2.2
-        simp only [Phase0aDrop, meas0a, commSlack0, size0, wc0, sbs0] at hc ⊢
-        exact ⟨by omega, by omega, by simpa [Nat.add_comm] using hc.2.2.1, by simpa [Nat.add_comm] using hc.2.2.2⟩
-    | _, _, .stepWeakenScrut (s := s) (s' := s') (b := b) h => by
-        have ih := step0a_decreases_meas0a h
-        have hs := size0_bounds s; have hs' := size0_bounds s'; have hb := size0_bounds b
-        have hBsib : sbs0 b + size0 b ≤ (1 + wc0 b) * (1 + size0 b) := by
-          have h2 : wc0 b * size0 b ≤ wc0 b * (1 + size0 b) := Nat.mul_le_mul_left _ (by omega)
-          rw [Nat.add_mul, Nat.one_mul]; omega
-        have hc := slack_cong_add ih.1 ih.2.1 hs'.2.2.2 hs.2.2.2 hBsib ih.2.2.1 ih.2.2.2
-        simp only [Phase0aDrop, meas0a, commSlack0, size0, wc0, sbs0] at hc ⊢
-        refine ⟨by omega, by omega, by simpa [Nat.add_comm, Nat.add_left_comm, Nat.add_assoc] using hc.2.2.1,
-          by simpa [Nat.add_comm, Nat.add_left_comm, Nat.add_assoc] using hc.2.2.2⟩
-    | _, _, .stepWeakenBody (s := s) (b := b) (b' := b') h => by
-        have ih := step0a_decreases_meas0a h
-        have hs := size0_bounds s; have hb := size0_bounds b; have hb' := size0_bounds b'
-        have hc := slack_cong_wc_body ih.1 ih.2.1 hs.2.2.2 hb'.2.2.2 hb.2.2.2 ih.2.2.1 ih.2.2.2
-        simpa [Phase0aDrop, meas0a, commSlack0, size0, wc0, sbs0] using hc
-    | _, _, .stepContractScrut (s := s) (s' := s') (b := b) h => by
-        have ih := step0a_decreases_meas0a h
-        have hs := size0_bounds s; have hs' := size0_bounds s'; have hb := size0_bounds b
-        have hBsib : sbs0 b + size0 b ≤ (1 + wc0 b) * (1 + size0 b) := by
-          have h2 : wc0 b * size0 b ≤ wc0 b * (1 + size0 b) := Nat.mul_le_mul_left _ (by omega)
-          rw [Nat.add_mul, Nat.one_mul]; omega
-        have hc := slack_cong_add ih.1 ih.2.1 hs'.2.2.2 hs.2.2.2 hBsib ih.2.2.1 ih.2.2.2
-        simp only [Phase0aDrop, meas0a, commSlack0, size0, wc0, sbs0] at hc ⊢
-        refine ⟨by omega, by omega, by simpa [Nat.add_comm, Nat.add_left_comm, Nat.add_assoc] using hc.2.2.1,
-          by simpa [Nat.add_comm, Nat.add_left_comm, Nat.add_assoc] using hc.2.2.2⟩
-    | _, _, .stepContractBody (s := s) (b := b) (b' := b') h => by
-        have ih := step0a_decreases_meas0a h
-        have hs := size0_bounds s; have hb := size0_bounds b; have hb' := size0_bounds b'
-        have hc := slack_cong_wc_body ih.1 ih.2.1 hs.2.2.2 hb'.2.2.2 hb.2.2.2 ih.2.2.1 ih.2.2.2
-        simpa [Phase0aDrop, meas0a, commSlack0, size0, wc0, sbs0] using hc
+        simp only [Phase0aDrop, meas0a, commSlack0, size0, wc0, sbs0, Nat.add_zero] at hc ⊢
+        rw [Nat.add_comm 1 (size0List args'), Nat.add_comm 1 (size0List args)]
+        exact hc
+    | _, _, .stepWeakenScrut h => phase0aDrop_wc_scrut (step0a_decreases_meas0a h)
+    | _, _, .stepWeakenBody h => phase0aDrop_wc_body (step0a_decreases_meas0a h)
+    | _, _, .stepContractScrut h => phase0aDrop_wc_scrut (step0a_decreases_meas0a h)
+    | _, _, .stepContractBody h => phase0aDrop_wc_body (step0a_decreases_meas0a h)
 
   /-- List version of `step0a_decreases_meas0a`. -/
   theorem step0aList_decreases_meas0a :
@@ -2599,16 +2256,17 @@ mutual
     | _, _, .head (t := t) (t' := t') (ts := ts) h => by
         have ih := step0a_decreases_meas0a h
         have ht := size0_bounds t; have ht' := size0_bounds t'; have hts := size0List_bounds ts
-        have hc := slack_cong_add ih.1 ih.2.1 ht'.2.2.2 ht.2.2.2 hts.2.2 ih.2.2.1 ih.2.2.2
-        simpa [Phase0aDropList, size0List, wc0List, sbs0List] using hc
+        simp only [Phase0aDropList, size0List, wc0List, sbs0List]
+        exact slack_cong_add ih.1 ih.2.1 ht'.2.2.2 ht.2.2.2 hts.2.2 ih.2.2.1 ih.2.2.2
     | _, _, .tail (t := t) (ts := ts) (ts' := ts') h => by
         have ih := step0aList_decreases_meas0a h
         have hts := size0List_bounds ts; have hts' := size0List_bounds ts'; have ht := size0_bounds t
         have hc := slack_cong_add ih.1 ih.2.1 hts'.2.2 hts.2.2 ht.2.2.2 ih.2.2.1 ih.2.2.2
-        simp only [Phase0aDropList, size0List, wc0List, sbs0List] at hc ⊢
-        exact ⟨by omega, by omega,
-          by simpa [Nat.add_comm, Nat.add_left_comm, Nat.add_assoc] using hc.2.2.1,
-          by simpa [Nat.add_comm, Nat.add_left_comm, Nat.add_assoc] using hc.2.2.2⟩
+        simp only [Phase0aDropList, size0List, wc0List, sbs0List]
+        rw [Nat.add_comm (size0 t) (size0List ts'), Nat.add_comm (size0 t) (size0List ts),
+            Nat.add_comm (wc0 t) (wc0List ts'), Nat.add_comm (wc0 t) (wc0List ts),
+            Nat.add_comm (sbs0 t) (sbs0List ts'), Nat.add_comm (sbs0 t) (sbs0List ts)]
+        exact hc
 end
 
 /-! ### Decidable Redex Finder `findStep0?` and Constructive `Phase 0a` Normalization -/
@@ -2937,18 +2595,20 @@ mutual
   /-- Soundness of `findStep0?`: whenever it returns `some t'`, `Step0 hasA hasB t t'` holds. -/
   theorem findStep0?_some {hasA hasB : Bool} :
       ∀ (t : LLLTerm) {t' : LLLTerm}, findStep0? hasA hasB t = some t' → Step0 hasA hasB t t'
-    | .var _, _, h => by simp [findStep0?] at h
-    | .unitVal, _, h => by simp [findStep0?] at h
+    | .var _, _, h => by cases h
+    | .unitVal, _, h => by cases h
     | .letUnit s b, t', h => by
         simp only [findStep0?] at h
         split at h
         · rename_i r heq
-          cases h; cases hasA <;> simp at heq
-          cases s with
-          | unitVal => cases heq; exact .betaUnit b rfl
-          | weakenBang sc a => cases heq; exact .commLetUnitWeak sc a b rfl
-          | contractBang sc a => cases heq; exact .commLetUnitCont sc a b rfl
-          | _ => simp at heq
+          cases h; cases hasA
+          · cases heq
+          · simp only [ite_true] at heq
+            cases s with
+            | unitVal => cases heq; exact .betaUnit b rfl
+            | weakenBang sc a => cases heq; exact .commLetUnitWeak sc a b rfl
+            | contractBang sc a => cases heq; exact .commLetUnitCont sc a b rfl
+            | _ => cases heq
         · split at h
           · rename_i s' hs'; cases h; exact .stepLetUnitL (findStep0?_some s hs')
           · split at h
@@ -2961,15 +2621,18 @@ mutual
     | .app f a, t', h => by
         simp only [findStep0?] at h
         split at h
-        · rename_i r heq; cases h; cases hasA <;> simp at heq
-          cases f with
-          | lam ty b =>
-              dsimp only at heq; split at heq
-              · cases heq; exact .betaLolli ty b a rfl (by assumption)
-              · cases heq
-          | weakenBang sc fn => cases heq; exact .commAppWeak sc fn a rfl
-          | contractBang sc fn => cases heq; exact .commAppCont sc fn a rfl
-          | _ => simp at heq
+        · rename_i r heq
+          cases h; cases hasA
+          · cases heq
+          · simp only [ite_true] at heq
+            cases f with
+            | lam ty b =>
+                dsimp only at heq; split at heq
+                · rename_i hc; cases heq; exact .betaLolli ty b a rfl hc
+                · cases heq
+            | weakenBang sc fn => cases heq; exact .commAppWeak sc fn a rfl
+            | contractBang sc fn => cases heq; exact .commAppCont sc fn a rfl
+            | _ => cases heq
         · split at h
           · rename_i f' hf'; cases h; exact .stepAppL (findStep0?_some f hf')
           · split at h
@@ -2983,16 +2646,19 @@ mutual
           · cases h
     | .letPair s b, t', h => by
         simp only [findStep0?] at h; split at h
-        · rename_i r heq; cases h; cases hasA <;> simp at heq
-          cases s with
-          | pair x y =>
-              dsimp only at heq; split at heq
-              · rename_i hc
-                cases heq; exact .betaTensor x y b rfl hc.1 hc.2
-              · cases heq
-          | weakenBang sc p => cases heq; exact .commLetPairWeak sc p b rfl
-          | contractBang sc p => cases heq; exact .commLetPairCont sc p b rfl
-          | _ => simp at heq
+        · rename_i r heq
+          cases h; cases hasA
+          · cases heq
+          · simp only [ite_true] at heq
+            cases s with
+            | pair x y =>
+                dsimp only at heq; split at heq
+                · rename_i hc; simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
+                  cases heq; exact .betaTensor x y b rfl hc.1 hc.2
+                · cases heq
+            | weakenBang sc p => cases heq; exact .commLetPairWeak sc p b rfl
+            | contractBang sc p => cases heq; exact .commLetPairCont sc p b rfl
+            | _ => cases heq
         · split at h
           · rename_i s' hs'; cases h; exact .stepLetPairL (findStep0?_some s hs')
           · split at h
@@ -3008,23 +2674,26 @@ mutual
         · cases h
     | .caseSum env s u₁ u₂, t', h => by
         simp only [findStep0?] at h; split at h
-        · rename_i r heq; cases h; cases hasA <;> simp at heq
-          cases s with
-          | inl ty v =>
-              dsimp only at heq; split at heq
-              · rename_i hc
-                cases heq
-                exact .betaOplusL env ty v u₁ u₂ rfl hc.1.1 hc.1.2 hc.2
-              · cases heq
-          | inr ty v =>
-              dsimp only at heq; split at heq
-              · rename_i hc
-                cases heq
-                exact .betaOplusR env ty v u₁ u₂ rfl hc.1.1 hc.1.2 hc.2
-              · cases heq
-          | weakenBang sc scr => cases heq; exact .commCaseSumWeak env sc scr u₁ u₂ rfl
-          | contractBang sc scr => cases heq; exact .commCaseSumCont env sc scr u₁ u₂ rfl
-          | _ => simp at heq
+        · rename_i r heq
+          cases h; cases hasA
+          · cases heq
+          · simp only [ite_true] at heq
+            cases s with
+            | inl ty v =>
+                dsimp only at heq; split at heq
+                · rename_i hc
+                  simp only [Bool.and_eq_true, decide_eq_true_eq, checkCaseRange_iff] at hc
+                  cases heq; exact .betaOplusL env ty v u₁ u₂ rfl hc.1.1 hc.1.2 hc.2
+                · cases heq
+            | inr ty v =>
+                dsimp only at heq; split at heq
+                · rename_i hc
+                  simp only [Bool.and_eq_true, decide_eq_true_eq, checkCaseRange_iff] at hc
+                  cases heq; exact .betaOplusR env ty v u₁ u₂ rfl hc.1.1 hc.1.2 hc.2
+                · cases heq
+            | weakenBang sc scr => cases heq; exact .commCaseSumWeak env sc scr u₁ u₂ rfl
+            | contractBang sc scr => cases heq; exact .commCaseSumCont env sc scr u₁ u₂ rfl
+            | _ => cases heq
         · split at h
           · rename_i env' henv'; cases h; exact .stepCaseEnv (findStep0List?_some env henv')
           · split at h
@@ -3040,16 +2709,19 @@ mutual
         · cases h
     | .tApp f ty, t', h => by
         simp only [findStep0?] at h; split at h
-        · rename_i r heq; cases h; cases hasA <;> simp at heq
-          cases f with
-          | tLam b => cases heq; exact .betaForall b ty rfl
-          | weakenBang sc fn => cases heq; exact .commTAppWeak sc fn ty rfl
-          | contractBang sc fn => cases heq; exact .commTAppCont sc fn ty rfl
-          | _ => simp at heq
+        · rename_i r heq
+          cases h; cases hasA
+          · cases heq
+          · simp only [ite_true] at heq
+            cases f with
+            | tLam b => cases heq; exact .betaForall b ty rfl
+            | weakenBang sc fn => cases heq; exact .commTAppWeak sc fn ty rfl
+            | contractBang sc fn => cases heq; exact .commTAppCont sc fn ty rfl
+            | _ => cases heq
         · split at h
           · rename_i f' hf'; cases h; exact .stepTApp (findStep0?_some f hf')
           · cases h
-    | .lightProm none _, _, h => by simp [findStep0?] at h
+    | .lightProm none _, _, h => by cases h
     | .lightProm (some s) b, t', h => by
         simp only [findStep0?] at h; split at h
         · rename_i r heq; cases h
@@ -3066,7 +2738,7 @@ mutual
                   · rename_i hc; simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
                     cases heq; exact .betaLightLight1 s₀ b₀ b hc.1.1.1 hc.1.1.2 hc.1.2 hc.2
                   · cases heq
-          | _ => simp at heq
+          | _ => cases heq
         · split at h
           · rename_i s' hs'; cases h; exact .stepLightPromArg (findStep0?_some s hs')
           · cases h
@@ -3086,7 +2758,7 @@ mutual
               | some s₀ => cases heq; exact .betaWeaken1 s₀ b₀ b
           | weakenBang sc s₁ => cases heq; exact .commWeakWeak sc s₁ b
           | contractBang sc s₁ => cases heq; exact .commWeakCont sc s₁ b
-          | _ => simp at heq
+          | _ => cases heq
         · split at h
           · rename_i s' hs'; cases h; exact .stepWeakenScrut (findStep0?_some s hs')
           · split at h
@@ -3110,7 +2782,7 @@ mutual
                   · cases heq
           | weakenBang sc s₁ => cases heq; exact .commContWeak sc s₁ b
           | contractBang sc s₁ => cases heq; exact .commContCont sc s₁ b
-          | _ => simp at heq
+          | _ => cases heq
         · split at h
           · rename_i s' hs'; cases h; exact .stepContractScrut (findStep0?_some s hs')
           · split at h
@@ -3121,7 +2793,7 @@ mutual
   theorem findStep0List?_some {hasA hasB : Bool} :
       ∀ (ts : List LLLTerm) {ts' : List LLLTerm},
       findStep0List? hasA hasB ts = some ts' → Step0List hasA hasB ts ts'
-    | [], _, h => by simp [findStep0List?] at h
+    | [], _, h => by cases h
     | t :: ts, ts', h => by
         simp only [findStep0List?] at h; split at h
         · rename_i t' ht'; cases h; exact .head (findStep0?_some t ht')
@@ -3134,20 +2806,29 @@ mutual
   /-- Completeness helper: if `Step0 hasA hasB t t'` holds, `findStep0? hasA hasB t` cannot be `none`. -/
   theorem step0_absurd_findStep0_none {hasA hasB : Bool} :
       ∀ {t t' : LLLTerm}, Step0 hasA hasB t t' → findStep0? hasA hasB t = none → False
-    | _, _, .betaUnit _ hA, h => by simp [findStep0?, hA] at h
-    | _, _, .betaLolli _ _ _ hA h0, h => by simp [findStep0?, hA, h0] at h
-    | _, _, .betaTensor _ _ _ hA h0 h1, h => by simp [findStep0?, hA, h0, h1] at h
+    | _, _, .betaUnit _ hA, h => by simp only [findStep0?, hA, ↓reduceIte] at h; cases h
+    | _, _, .betaLolli _ _ _ hA h0, h => by
+        simp only [findStep0?, hA, ↓reduceIte, h0] at h; cases h
+    | _, _, .betaTensor _ _ _ hA h0 h1, h => by
+        simp only [findStep0?, hA, ↓reduceIte, h0, h1, decide_true, Bool.and_self] at h; cases h
     | _, _, .betaOplusL _ _ _ _ _ hA h0 hi hc, h => by
-        simp [findStep0?, hA, h0, (checkCaseRange_iff _ _).mpr hi, hc] at h
+        simp only [findStep0?, hA, ↓reduceIte, h0, (checkCaseRange_iff _ _).mpr hi, hc, decide_true,
+          Bool.and_self] at h; cases h
     | _, _, .betaOplusR _ _ _ _ _ hA h0 hi hc, h => by
-        simp [findStep0?, hA, h0, (checkCaseRange_iff _ _).mpr hi, hc] at h
-    | _, _, .betaForall _ _ hA, h => by simp [findStep0?, hA] at h
-    | _, _, .betaWeaken0 _ _, h => by simp [findStep0?] at h
-    | _, _, .betaWeaken1 _ _ _, h => by simp [findStep0?] at h
-    | _, _, .betaContract0 _ _ hB h0 h1 hc, h => by simp [findStep0?, hB, h0, h1, hc] at h
-    | _, _, .betaContract1 _ _ _ hB h0 h1 hb hc, h => by simp [findStep0?, hB, h0, h1, hb, hc] at h
-    | _, _, .betaLightLight0 _ _ h0 h1 h2, h => by simp [findStep0?, h0, h1, h2] at h
-    | _, _, .betaLightLight1 _ _ _ h0 h1 h2 h3, h => by simp [findStep0?, h0, h1, h2, h3] at h
+        simp only [findStep0?, hA, ↓reduceIte, h0, (checkCaseRange_iff _ _).mpr hi, hc, decide_true,
+          Bool.and_self] at h; cases h
+    | _, _, .betaForall _ _ hA, h => by simp only [findStep0?, hA, ↓reduceIte] at h; cases h
+    | _, _, .betaWeaken0 _ _, h => by cases h
+    | _, _, .betaWeaken1 _ _ _, h => by cases h
+    | _, _, .betaContract0 _ _ hB h0 h1 hc, h => by
+        simp only [findStep0?, hB, h0, h1, hc, decide_true, Bool.and_self, ↓reduceIte] at h; cases h
+    | _, _, .betaContract1 _ _ _ hB h0 h1 hb hc, h => by
+        simp only [findStep0?, hB, h0, h1, hb, hc, decide_true, Bool.and_self, ↓reduceIte] at h
+        cases h
+    | _, _, .betaLightLight0 _ _ h0 h1 h2, h => by
+        simp only [findStep0?, h0, h1, h2, decide_true, Bool.and_self, ↓reduceIte] at h; cases h
+    | _, _, .betaLightLight1 _ _ _ h0 h1 h2 h3, h => by
+        simp only [findStep0?, h0, h1, h2, h3, decide_true, Bool.and_self, ↓reduceIte] at h; cases h
     | _, _, .betaParaLight0 vs₁ vs₂ b₀ b h0 hc, h => by
         simp only [findStep0?] at h; split at h
         · cases h
@@ -3166,20 +2847,20 @@ mutual
         · rename_i hnone
           exact findParaBox?_none b [] (vs₁ ++ [.paraProm iargs b₀] ++ vs₂) hnone vs₁ _ vs₂ rfl
             (Nat.zero_le _) ⟨h0, Or.inr (Or.inr ⟨iargs, b₀, rfl, hi, hc⟩)⟩
-    | _, _, .commLetUnitWeak _ _ _ hA, h => by simp [findStep0?, hA] at h
-    | _, _, .commLetUnitCont _ _ _ hA, h => by simp [findStep0?, hA] at h
-    | _, _, .commAppWeak _ _ _ hA, h => by simp [findStep0?, hA] at h
-    | _, _, .commAppCont _ _ _ hA, h => by simp [findStep0?, hA] at h
-    | _, _, .commLetPairWeak _ _ _ hA, h => by simp [findStep0?, hA] at h
-    | _, _, .commLetPairCont _ _ _ hA, h => by simp [findStep0?, hA] at h
-    | _, _, .commCaseSumWeak _ _ _ _ _ hA, h => by simp [findStep0?, hA] at h
-    | _, _, .commCaseSumCont _ _ _ _ _ hA, h => by simp [findStep0?, hA] at h
-    | _, _, .commTAppWeak _ _ _ hA, h => by simp [findStep0?, hA] at h
-    | _, _, .commTAppCont _ _ _ hA, h => by simp [findStep0?, hA] at h
-    | _, _, .commWeakWeak _ _ _, h => by simp [findStep0?] at h
-    | _, _, .commWeakCont _ _ _, h => by simp [findStep0?] at h
-    | _, _, .commContWeak _ _ _, h => by simp [findStep0?] at h
-    | _, _, .commContCont _ _ _, h => by simp [findStep0?] at h
+    | _, _, .commLetUnitWeak _ _ _ hA, h => by simp only [findStep0?, hA, ↓reduceIte] at h; cases h
+    | _, _, .commLetUnitCont _ _ _ hA, h => by simp only [findStep0?, hA, ↓reduceIte] at h; cases h
+    | _, _, .commAppWeak _ _ _ hA, h => by simp only [findStep0?, hA, ↓reduceIte] at h; cases h
+    | _, _, .commAppCont _ _ _ hA, h => by simp only [findStep0?, hA, ↓reduceIte] at h; cases h
+    | _, _, .commLetPairWeak _ _ _ hA, h => by simp only [findStep0?, hA, ↓reduceIte] at h; cases h
+    | _, _, .commLetPairCont _ _ _ hA, h => by simp only [findStep0?, hA, ↓reduceIte] at h; cases h
+    | _, _, .commCaseSumWeak _ _ _ _ _ hA, h => by simp only [findStep0?, hA, ↓reduceIte] at h; cases h
+    | _, _, .commCaseSumCont _ _ _ _ _ hA, h => by simp only [findStep0?, hA, ↓reduceIte] at h; cases h
+    | _, _, .commTAppWeak _ _ _ hA, h => by simp only [findStep0?, hA, ↓reduceIte] at h; cases h
+    | _, _, .commTAppCont _ _ _ hA, h => by simp only [findStep0?, hA, ↓reduceIte] at h; cases h
+    | _, _, .commWeakWeak _ _ _, h => by cases h
+    | _, _, .commWeakCont _ _ _, h => by cases h
+    | _, _, .commContWeak _ _ _, h => by cases h
+    | _, _, .commContCont _ _ _, h => by cases h
     | _, _, .stepLetUnitL hs, h => by
         simp only [findStep0?] at h; split at h
         · cases h

@@ -125,46 +125,25 @@ theorem liftTyRen_congr {ρ₁ ρ₂ : Nat → Nat} (h : ∀ x, ρ₁ x = ρ₂ 
 /-- Congruence lemma for `tyRename`. -/
 theorem tyRename_congr {ρ₁ ρ₂ : Nat → Nat} (A : LLLTy) (h : ∀ x, ρ₁ x = ρ₂ x) :
     tyRename ρ₁ A = tyRename ρ₂ A := by
-  induction A generalizing ρ₁ ρ₂ with
-  | tvar x => simp [tyRename, h x]
-  | one => rfl
-  | lolli A B ihA ihB => simp [tyRename, ihA h, ihB h]
-  | tensor A B ihA ihB => simp [tyRename, ihA h, ihB h]
-  | oplus A B ihA ihB => simp [tyRename, ihA h, ihB h]
-  | bang A ih => simp [tyRename, ih h]
-  | para A ih => simp [tyRename, ih h]
-  | forallTy A ih => simp [tyRename, ih (liftTyRen_congr h)]
+  induction A generalizing ρ₁ ρ₂ <;> simp only [tyRename] <;> first
+    | rfl | exact congrArg _ (h _)
+    | (rename_i ih; first | exact congrArg _ (ih h) | exact congrArg _ (ih (liftTyRen_congr h)))
+    | (rename_i ih1 ih2; rw [ih1 h, ih2 h])
 
 /-- Identity law for `tyRename`. -/
 theorem tyRename_id (A : LLLTy) : tyRename id A = A := by
-  induction A with
-  | tvar _ => rfl
-  | one => rfl
-  | lolli A B ihA ihB => simp [tyRename, ihA, ihB]
-  | tensor A B ihA ihB => simp [tyRename, ihA, ihB]
-  | oplus A B ihA ihB => simp [tyRename, ihA, ihB]
-  | bang A ih => simp [tyRename, ih]
-  | para A ih => simp [tyRename, ih]
-  | forallTy A ih =>
-      simp only [tyRename]
-      have h : tyRename (liftTyRen id) A = tyRename id A :=
-        tyRename_congr A fun | 0 => rfl | _ + 1 => rfl
-      rw [h, ih]
+  induction A <;> simp only [tyRename] <;> try rfl
+  all_goals try simp_all only []
+  · rename_i b ih
+    exact congrArg LLLTy.forallTy
+      ((tyRename_congr (ρ₁ := liftTyRen id) (ρ₂ := id) b fun | 0 => rfl | _ + 1 => rfl).trans ih)
 
 /-- Composition law for `tyRename`. -/
 theorem tyRename_comp (ρ₁ ρ₂ : Nat → Nat) (A : LLLTy) :
     tyRename ρ₁ (tyRename ρ₂ A) = tyRename (ρ₁ ∘ ρ₂) A := by
-  induction A generalizing ρ₁ ρ₂ with
-  | tvar _ => rfl
-  | one => rfl
-  | lolli A B ihA ihB => simp [tyRename, ihA, ihB]
-  | tensor A B ihA ihB => simp [tyRename, ihA, ihB]
-  | oplus A B ihA ihB => simp [tyRename, ihA, ihB]
-  | bang A ih => simp [tyRename, ih]
-  | para A ih => simp [tyRename, ih]
-  | forallTy A ih =>
-      simp only [tyRename, ih]
-      exact congrArg LLLTy.forallTy (tyRename_congr A fun | 0 => rfl | _ + 1 => rfl)
+  induction A generalizing ρ₁ ρ₂ <;> simp only [tyRename] <;> try rfl
+  all_goals try simp_all only []
+  · exact congrArg LLLTy.forallTy (tyRename_congr _ fun | 0 => rfl | _ + 1 => rfl)
 
 /-- Congruence lemma for `liftTySubst`. -/
 theorem liftTySubst_congr {σ₁ σ₂ : Nat → LLLTy} (h : ∀ x, σ₁ x = σ₂ x) :
@@ -175,30 +154,16 @@ theorem liftTySubst_congr {σ₁ σ₂ : Nat → LLLTy} (h : ∀ x, σ₁ x = σ
 /-- Congruence lemma for `tySubst`. -/
 theorem tySubst_congr {σ₁ σ₂ : Nat → LLLTy} (A : LLLTy) (h : ∀ x, σ₁ x = σ₂ x) :
     tySubst σ₁ A = tySubst σ₂ A := by
-  induction A generalizing σ₁ σ₂ with
-  | tvar x => exact h x
-  | one => rfl
-  | lolli A B ihA ihB => simp [tySubst, ihA h, ihB h]
-  | tensor A B ihA ihB => simp [tySubst, ihA h, ihB h]
-  | oplus A B ihA ihB => simp [tySubst, ihA h, ihB h]
-  | bang A ih => simp [tySubst, ih h]
-  | para A ih => simp [tySubst, ih h]
-  | forallTy A ih => simp [tySubst, ih (liftTySubst_congr h)]
+  induction A generalizing σ₁ σ₂ <;> simp only [tySubst] <;> first
+    | rfl | exact h _
+    | (rename_i ih; first | exact congrArg _ (ih h) | exact congrArg _ (ih (liftTySubst_congr h)))
+    | (rename_i ih1 ih2; rw [ih1 h, ih2 h])
 
 /-- Renaming expressed as a variable-valued type substitution. -/
 theorem tyRename_eq_tySubst (ρ : Nat → Nat) (A : LLLTy) :
     tyRename ρ A = tySubst (fun x => .tvar (ρ x)) A := by
-  induction A generalizing ρ with
-  | tvar _ => rfl
-  | one => rfl
-  | lolli A B ihA ihB => simp [tyRename, tySubst, ihA, ihB]
-  | tensor A B ihA ihB => simp [tyRename, tySubst, ihA, ihB]
-  | oplus A B ihA ihB => simp [tyRename, tySubst, ihA, ihB]
-  | bang A ih => simp [tyRename, tySubst, ih]
-  | para A ih => simp [tyRename, tySubst, ih]
-  | forallTy A ih =>
-      simp only [tyRename, tySubst, ih]
-      exact congrArg LLLTy.forallTy (tySubst_congr A fun | 0 => rfl | _ + 1 => rfl)
+  induction A generalizing ρ <;> simp only [tyRename, tySubst] <;> try simp_all only []
+  · exact congrArg LLLTy.forallTy (tySubst_congr _ fun | 0 => rfl | _ + 1 => rfl)
 
 /-- Identity law for `tySubst`. -/
 theorem tySubst_id (A : LLLTy) : tySubst LLLTy.tvar A = A := by
@@ -385,24 +350,24 @@ theorem lllTerm_inductWithList {P : LLLTerm → Prop}
 
 mutual
   private def beqTerm : LLLTerm → LLLTerm → Bool
-    | .var x, .var y => x == y
-    | .unitVal, .unitVal => true
-    | .letUnit s₁ b₁, .letUnit s₂ b₂ => beqTerm s₁ s₂ && beqTerm b₁ b₂
-    | .lam A₁ b₁, .lam A₂ b₂ => (A₁ == A₂) && beqTerm b₁ b₂
-    | .app f₁ a₁, .app f₂ a₂ => beqTerm f₁ f₂ && beqTerm a₁ a₂
-    | .pair a₁ b₁, .pair a₂ b₂ => beqTerm a₁ a₂ && beqTerm b₁ b₂
-    | .letPair s₁ b₁, .letPair s₂ b₂ => beqTerm s₁ s₂ && beqTerm b₁ b₂
-    | .inl A₁ v₁, .inl A₂ v₂ => (A₁ == A₂) && beqTerm v₁ v₂
-    | .inr A₁ v₁, .inr A₂ v₂ => (A₁ == A₂) && beqTerm v₁ v₂
-    | .caseSum e₁ s₁ u₁ v₁, .caseSum e₂ s₂ u₂ v₂ =>
-        beqTermList e₁ e₂ && beqTerm s₁ s₂ && beqTerm u₁ u₂ && beqTerm v₁ v₂
-    | .tLam b₁, .tLam b₂ => beqTerm b₁ b₂
-    | .tApp f₁ A₁, .tApp f₂ A₂ => beqTerm f₁ f₂ && (A₁ == A₂)
-    | .lightProm o₁ b₁, .lightProm o₂ b₂ => beqTermOpt o₁ o₂ && beqTerm b₁ b₂
-    | .paraProm a₁ b₁, .paraProm a₂ b₂ => beqTermList a₁ a₂ && beqTerm b₁ b₂
-    | .weakenBang s₁ b₁, .weakenBang s₂ b₂ => beqTerm s₁ s₂ && beqTerm b₁ b₂
-    | .contractBang s₁ b₁, .contractBang s₂ b₂ => beqTerm s₁ s₂ && beqTerm b₁ b₂
-    | _, _ => false
+    | .var x => fun | .var y => x == y | _ => false
+    | .unitVal => fun | .unitVal => true | _ => false
+    | .letUnit s₁ b₁ => fun | .letUnit s₂ b₂ => beqTerm s₁ s₂ && beqTerm b₁ b₂ | _ => false
+    | .lam A₁ b₁ => fun | .lam A₂ b₂ => (A₁ == A₂) && beqTerm b₁ b₂ | _ => false
+    | .app f₁ a₁ => fun | .app f₂ a₂ => beqTerm f₁ f₂ && beqTerm a₁ a₂ | _ => false
+    | .pair a₁ b₁ => fun | .pair a₂ b₂ => beqTerm a₁ a₂ && beqTerm b₁ b₂ | _ => false
+    | .letPair s₁ b₁ => fun | .letPair s₂ b₂ => beqTerm s₁ s₂ && beqTerm b₁ b₂ | _ => false
+    | .inl A₁ v₁ => fun | .inl A₂ v₂ => (A₁ == A₂) && beqTerm v₁ v₂ | _ => false
+    | .inr A₁ v₁ => fun | .inr A₂ v₂ => (A₁ == A₂) && beqTerm v₁ v₂ | _ => false
+    | .caseSum e₁ s₁ u₁ v₁ => fun
+      | .caseSum e₂ s₂ u₂ v₂ => beqTermList e₁ e₂ && beqTerm s₁ s₂ && beqTerm u₁ u₂ && beqTerm v₁ v₂
+      | _ => false
+    | .tLam b₁ => fun | .tLam b₂ => beqTerm b₁ b₂ | _ => false
+    | .tApp f₁ A₁ => fun | .tApp f₂ A₂ => beqTerm f₁ f₂ && (A₁ == A₂) | _ => false
+    | .lightProm o₁ b₁ => fun | .lightProm o₂ b₂ => beqTermOpt o₁ o₂ && beqTerm b₁ b₂ | _ => false
+    | .paraProm a₁ b₁ => fun | .paraProm a₂ b₂ => beqTermList a₁ a₂ && beqTerm b₁ b₂ | _ => false
+    | .weakenBang s₁ b₁ => fun | .weakenBang s₂ b₂ => beqTerm s₁ s₂ && beqTerm b₁ b₂ | _ => false
+    | .contractBang s₁ b₁ => fun | .contractBang s₂ b₂ => beqTerm s₁ s₂ && beqTerm b₁ b₂ | _ => false
 
   private def beqTermOpt : Option LLLTerm → Option LLLTerm → Bool
     | none, none => true
@@ -415,32 +380,57 @@ mutual
     | _, _ => false
 end
 
+private theorem beq_no {P : Prop} (h : ¬ P) : false = true ↔ P :=
+  ⟨fun hc => False.elim (Bool.false_ne_true hc), fun hp => False.elim (h hp)⟩
+
+private theorem beq_and {p q : Bool} {P Q : Prop}
+    (hp : p = true ↔ P) (hq : q = true ↔ Q) : (p && q) = true ↔ P ∧ Q :=
+  ⟨fun h => by have h' := (Bool.and_eq_true p q).mp h; exact ⟨hp.mp h'.1, hq.mp h'.2⟩,
+   fun ⟨h1, h2⟩ => (Bool.and_eq_true p q).mpr ⟨hp.mpr h1, hq.mpr h2⟩⟩
+
+private theorem beq_2 {α β γ : Type} {f : α → β → γ} {p q : Bool} {a₁ a₂ : α} {b₁ b₂ : β}
+    (hp : p = true ↔ a₁ = a₂) (hq : q = true ↔ b₁ = b₂)
+    (inj : f a₁ b₁ = f a₂ b₂ → a₁ = a₂ ∧ b₁ = b₂) :
+    (p && q) = true ↔ f a₁ b₁ = f a₂ b₂ :=
+  (beq_and hp hq).trans ⟨by rintro ⟨rfl, rfl⟩; rfl, inj⟩
+
 private theorem beqTerm_iff_all :
     (∀ a b, beqTerm a b = true ↔ a = b) ∧
     (∀ o₁ o₂, beqTermOpt o₁ o₂ = true ↔ o₁ = o₂) ∧
     (∀ xs ys, beqTermList xs ys = true ↔ xs = ys) := by
   refine lllTerm_inductWithList ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
-  · intro x b; cases b <;> simp [beqTerm]
-  · intro b; cases b <;> simp [beqTerm]
-  · intro s b ihs ihb b₂; cases b₂ <;> simp [beqTerm, ihs, ihb]
-  · intro A b ihb b₂; cases b₂ <;> simp [beqTerm, ihb]
-  · intro f a ihf iha b₂; cases b₂ <;> simp [beqTerm, ihf, iha]
-  · intro a b iha ihb b₂; cases b₂ <;> simp [beqTerm, iha, ihb]
-  · intro s b ihs ihb b₂; cases b₂ <;> simp [beqTerm, ihs, ihb]
-  · intro A v ihv b₂; cases b₂ <;> simp [beqTerm, ihv]
-  · intro A v ihv b₂; cases b₂ <;> simp [beqTerm, ihv]
-  · intro env s u₁ u₂ ihe ihs ih1 ih2 b₂
-    cases b₂ <;> simp [beqTerm, ihe, ihs, ih1, ih2, and_assoc]
-  · intro b ihb b₂; cases b₂ <;> simp [beqTerm, ihb]
-  · intro f A ihf b₂; cases b₂ <;> simp [beqTerm, ihf]
-  · intro o b iho ihb b₂; cases b₂ <;> simp [beqTerm, iho, ihb]
-  · intro args b iha ihb b₂; cases b₂ <;> simp [beqTerm, iha, ihb]
-  · intro s b ihs ihb b₂; cases b₂ <;> simp [beqTerm, ihs, ihb]
-  · intro s b ihs ihb b₂; cases b₂ <;> simp [beqTerm, ihs, ihb]
-  · intro o₂; cases o₂ <;> simp [beqTermOpt]
-  · intro t iht o₂; cases o₂ <;> simp [beqTermOpt, iht]
-  · intro ys; cases ys <;> simp [beqTermList]
-  · intro t ts iht ihts ys; cases ys <;> simp [beqTermList, iht, ihts]
+  · intro x b
+    cases b <;> first
+      | (exact beq_no nofun)
+      | (exact (@beq_iff_eq Nat _ _ x _).trans ⟨by rintro rfl; rfl, fun | rfl => rfl⟩)
+  · intro b; cases b <;> first | exact beq_no nofun | exact ⟨fun _ => rfl, fun _ => rfl⟩
+  · intro _ _ i1 i2 b; cases b <;> first | exact beq_no nofun | exact beq_2 (i1 _) (i2 _) fun | rfl => ⟨rfl, rfl⟩
+  · intro A _ ih b
+    cases b <;> first | exact beq_no nofun | exact beq_2 (@beq_iff_eq LLLTy _ _ A _) (ih _) fun | rfl => ⟨rfl, rfl⟩
+  · intro _ _ i1 i2 b; cases b <;> first | exact beq_no nofun | exact beq_2 (i1 _) (i2 _) fun | rfl => ⟨rfl, rfl⟩
+  · intro _ _ i1 i2 b; cases b <;> first | exact beq_no nofun | exact beq_2 (i1 _) (i2 _) fun | rfl => ⟨rfl, rfl⟩
+  · intro _ _ i1 i2 b; cases b <;> first | exact beq_no nofun | exact beq_2 (i1 _) (i2 _) fun | rfl => ⟨rfl, rfl⟩
+  · intro A _ ih b
+    cases b <;> first | exact beq_no nofun | exact beq_2 (@beq_iff_eq LLLTy _ _ A _) (ih _) fun | rfl => ⟨rfl, rfl⟩
+  · intro A _ ih b
+    cases b <;> first | exact beq_no nofun | exact beq_2 (@beq_iff_eq LLLTy _ _ A _) (ih _) fun | rfl => ⟨rfl, rfl⟩
+  · intro _ _ _ _ ie is i1 i2 b
+    cases b <;> first
+      | (exact beq_no nofun)
+      | (exact (beq_and (beq_and (beq_and (ie _) (is _)) (i1 _)) (i2 _)).trans
+          ⟨by rintro ⟨⟨⟨rfl, rfl⟩, rfl⟩, rfl⟩; rfl, fun | rfl => ⟨⟨⟨rfl, rfl⟩, rfl⟩, rfl⟩⟩)
+  · intro _ ih b; cases b <;> first | exact beq_no nofun | exact (ih _).trans ⟨by rintro rfl; rfl, fun | rfl => rfl⟩
+  · intro _ A ih b
+    cases b <;> first | exact beq_no nofun | exact beq_2 (ih _) (@beq_iff_eq LLLTy _ _ A _) fun | rfl => ⟨rfl, rfl⟩
+  · intro _ _ i1 i2 b; cases b <;> first | exact beq_no nofun | exact beq_2 (i1 _) (i2 _) fun | rfl => ⟨rfl, rfl⟩
+  · intro _ _ i1 i2 b; cases b <;> first | exact beq_no nofun | exact beq_2 (i1 _) (i2 _) fun | rfl => ⟨rfl, rfl⟩
+  · intro _ _ i1 i2 b; cases b <;> first | exact beq_no nofun | exact beq_2 (i1 _) (i2 _) fun | rfl => ⟨rfl, rfl⟩
+  · intro _ _ i1 i2 b; cases b <;> first | exact beq_no nofun | exact beq_2 (i1 _) (i2 _) fun | rfl => ⟨rfl, rfl⟩
+  · intro o; cases o <;> first | exact beq_no nofun | exact ⟨fun _ => rfl, fun _ => rfl⟩
+  · intro _ ih o; cases o <;> first | exact beq_no nofun | exact (ih _).trans ⟨by rintro rfl; rfl, fun | rfl => rfl⟩
+  · intro ys; cases ys <;> first | exact beq_no nofun | exact ⟨fun _ => rfl, fun _ => rfl⟩
+  · intro _ _ i1 i2 ys
+    cases ys <;> first | exact beq_no nofun | exact beq_2 (i1 _) (i2 _) fun | rfl => ⟨rfl, rfl⟩
 
 instance : DecidableEq LLLTerm := fun a b =>
   if h : beqTerm a b = true then isTrue ((beqTerm_iff_all.1 a b).mp h)
@@ -479,7 +469,8 @@ end
 
 /-- `termSize` is strictly positive for every term. -/
 theorem termSize_pos (t : LLLTerm) : 1 ≤ termSize t := by
-  cases t <;> simp [termSize] <;> omega
+  cases t <;> simp only [termSize, Nat.add_assoc] <;>
+    first | exact Nat.le_refl 1 | exact Nat.le_add_right 1 _
 
 /-- `termSizeList` decomposes over list append. -/
 theorem termSizeList_append (xs ys : List LLLTerm) :
@@ -806,51 +797,20 @@ theorem rename_congr_all :
     (∀ o {ρ₁ ρ₂}, (∀ x, ρ₁ x = ρ₂ x) → renameOpt ρ₁ o = renameOpt ρ₂ o) ∧
     (∀ ts {ρ₁ ρ₂}, (∀ x, ρ₁ x = ρ₂ x) → renameList ρ₁ ts = renameList ρ₂ ts) := by
   refine lllTerm_inductWithList ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
-  · intro x ρ₁ ρ₂ h; simp [rename, h x]
-  · intro ρ₁ ρ₂ _; rfl
-  · intro s b ihs ihb ρ₁ ρ₂ h; simp [rename, ihs h, ihb h]
-  · intro ty b ihb ρ₁ ρ₂ h; simp [rename, ihb (liftRen_congr 1 h)]
-  · intro f a ihf iha ρ₁ ρ₂ h; simp [rename, ihf h, iha h]
-  · intro a b iha ihb ρ₁ ρ₂ h; simp [rename, iha h, ihb h]
-  · intro s b ihs ihb ρ₁ ρ₂ h; simp [rename, ihs h, ihb (liftRen_congr 2 h)]
-  · intro ty v ihv ρ₁ ρ₂ h; simp [rename, ihv h]
-  · intro ty v ihv ρ₁ ρ₂ h; simp [rename, ihv h]
-  · intro env s u₁ u₂ ihe ihs _ _ ρ₁ ρ₂ h; simp [rename, ihe h, ihs h]
-  · intro b ihb ρ₁ ρ₂ h; simp [rename, ihb h]
-  · intro f ty ihf ρ₁ ρ₂ h; simp [rename, ihf h]
-  · intro arg? b iho _ ρ₁ ρ₂ h; simp [rename, iho h]
-  · intro args b iha _ ρ₁ ρ₂ h; simp [rename, iha h]
-  · intro s b ihs ihb ρ₁ ρ₂ h; simp [rename, ihs h, ihb h]
-  · intro s b ihs ihb ρ₁ ρ₂ h; simp [rename, ihs h, ihb (liftRen_congr 2 h)]
-  · intro ρ₁ ρ₂ _; rfl
-  · intro t iht ρ₁ ρ₂ h; simp [renameOpt, iht h]
-  · intro ρ₁ ρ₂ _; rfl
-  · intro t ts iht ihts ρ₁ ρ₂ h; simp [renameList, iht h, ihts h]
+  all_goals intros; simp only [rename, renameOpt, renameList]
+  all_goals try (congr 1; all_goals first | rfl | (apply_assumption; try assumption))
+  all_goals exact liftRen_congr _ ‹_›
 
 /-- Identity law for `rename`, `renameOpt`, and `renameList`. -/
 theorem rename_id_all :
     (∀ t, rename id t = t) ∧ (∀ o, renameOpt id o = o) ∧ (∀ ts, renameList id ts = ts) := by
   refine lllTerm_inductWithList ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
-  · intro x; rfl
-  · rfl
-  · intro s b ihs ihb; simp [rename, ihs, ihb]
-  · intro ty b ihb; simp only [rename, rename_congr_all.1 b (liftRen_id 1), ihb]
-  · intro f a ihf iha; simp only [rename, ihf, iha]
-  · intro a b iha ihb; simp only [rename, iha, ihb]
-  · intro s b ihs ihb; simp only [rename, ihs, rename_congr_all.1 b (liftRen_id 2), ihb]
-  · intro ty v ihv; simp only [rename, ihv]
-  · intro ty v ihv; simp only [rename, ihv]
-  · intro env s _ _ ihe ihs _ _; simp only [rename, ihe, ihs]
-  · intro b ihb; simp only [rename, ihb]
-  · intro f ty ihf; simp only [rename, ihf]
-  · intro arg? b iho _; simp only [rename, iho]
-  · intro args b iha _; simp only [rename, iha]
-  · intro s b ihs ihb; simp only [rename, ihs, ihb]
-  · intro s b ihs ihb; simp only [rename, ihs, rename_congr_all.1 b (liftRen_id 2), ihb]
-  · rfl
-  · intro t iht; simp [renameOpt, iht]
-  · rfl
-  · intro t ts iht ihts; simp [renameList, iht, ihts]
+  all_goals intros; simp only [rename, renameOpt, renameList]
+  all_goals try rfl
+  all_goals try simp_all only []
+  · exact congrArg _ (by rw [rename_congr_all.1 _ (liftRen_id 1)]; assumption)
+  · exact congrArg _ (by rw [rename_congr_all.1 _ (liftRen_id 2)]; assumption)
+  · exact congrArg _ (by rw [rename_congr_all.1 _ (liftRen_id 2)]; assumption)
 
 /-- Composition law for `rename`, `renameOpt`, and `renameList`. -/
 theorem rename_comp_all :
@@ -858,34 +818,12 @@ theorem rename_comp_all :
     (∀ o ρ₁ ρ₂, renameOpt ρ₁ (renameOpt ρ₂ o) = renameOpt (ρ₁ ∘ ρ₂) o) ∧
     (∀ ts ρ₁ ρ₂, renameList ρ₁ (renameList ρ₂ ts) = renameList (ρ₁ ∘ ρ₂) ts) := by
   refine lllTerm_inductWithList ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
-  · intro x ρ₁ ρ₂; rfl
-  · intro ρ₁ ρ₂; rfl
-  · intro s b ihs ihb ρ₁ ρ₂; simp [rename, ihs, ihb]
-  · intro ty b ihb ρ₁ ρ₂
-    simp only [rename, ihb]
-    exact congrArg (LLLTerm.lam ty) (rename_congr_all.1 b (liftRen_comp 1 ρ₁ ρ₂))
-  · intro f a ihf iha ρ₁ ρ₂; simp [rename, ihf, iha]
-  · intro a b iha ihb ρ₁ ρ₂; simp [rename, iha, ihb]
-  · intro s b ihs ihb ρ₁ ρ₂
-    simp only [rename, ihs, ihb]
-    exact congrArg (LLLTerm.letPair (rename (ρ₁ ∘ ρ₂) s))
-      (rename_congr_all.1 b (liftRen_comp 2 ρ₁ ρ₂))
-  · intro ty v ihv ρ₁ ρ₂; simp [rename, ihv]
-  · intro ty v ihv ρ₁ ρ₂; simp [rename, ihv]
-  · intro env s _ _ ihe ihs _ _ ρ₁ ρ₂; simp [rename, ihe, ihs]
-  · intro b ihb ρ₁ ρ₂; simp [rename, ihb]
-  · intro f ty ihf ρ₁ ρ₂; simp [rename, ihf]
-  · intro arg? b iho _ ρ₁ ρ₂; simp [rename, iho]
-  · intro args b iha _ ρ₁ ρ₂; simp [rename, iha]
-  · intro s b ihs ihb ρ₁ ρ₂; simp [rename, ihs, ihb]
-  · intro s b ihs ihb ρ₁ ρ₂
-    simp only [rename, ihs, ihb]
-    exact congrArg (LLLTerm.contractBang (rename (ρ₁ ∘ ρ₂) s))
-      (rename_congr_all.1 b (liftRen_comp 2 ρ₁ ρ₂))
-  · intro ρ₁ ρ₂; rfl
-  · intro t iht ρ₁ ρ₂; simp [renameOpt, iht]
-  · intro ρ₁ ρ₂; rfl
-  · intro t ts iht ihts ρ₁ ρ₂; simp [renameList, iht, ihts]
+  all_goals intros; simp only [rename, renameOpt, renameList]
+  all_goals try rfl
+  all_goals try simp_all only []
+  · exact congrArg _ (rename_congr_all.1 _ (liftRen_comp 1 _ _))
+  · exact congrArg _ (rename_congr_all.1 _ (liftRen_comp 2 _ _))
+  · exact congrArg _ (rename_congr_all.1 _ (liftRen_comp 2 _ _))
 
 private theorem liftSubst_congr (k : Nat) {σ₁ σ₂ : Nat → LLLTerm} (h : ∀ x, σ₁ x = σ₂ x) :
     ∀ x, liftSubst k σ₁ x = liftSubst k σ₂ x := by
@@ -901,26 +839,16 @@ theorem subst_congr_all :
     (∀ o {σ₁ σ₂}, (∀ x, σ₁ x = σ₂ x) → substOpt σ₁ o = substOpt σ₂ o) ∧
     (∀ ts {σ₁ σ₂}, (∀ x, σ₁ x = σ₂ x) → substList σ₁ ts = substList σ₂ ts) := by
   refine lllTerm_inductWithList ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
-  · intro x σ₁ σ₂ h; exact h x
-  · intro σ₁ σ₂ _; rfl
-  · intro s b ihs ihb σ₁ σ₂ h; simp [subst, ihs h, ihb h]
-  · intro ty b ihb σ₁ σ₂ h; simp [subst, ihb (liftSubst_congr 1 h)]
-  · intro f a ihf iha σ₁ σ₂ h; simp [subst, ihf h, iha h]
-  · intro a b iha ihb σ₁ σ₂ h; simp [subst, iha h, ihb h]
-  · intro s b ihs ihb σ₁ σ₂ h; simp [subst, ihs h, ihb (liftSubst_congr 2 h)]
-  · intro ty v ihv σ₁ σ₂ h; simp [subst, ihv h]
-  · intro ty v ihv σ₁ σ₂ h; simp [subst, ihv h]
-  · intro env s _ _ ihe ihs _ _ σ₁ σ₂ h; simp [subst, ihe h, ihs h]
-  · intro b ihb σ₁ σ₂ h; simp [subst, ihb fun x => congrArg tyShiftTerm (h x)]
-  · intro f ty ihf σ₁ σ₂ h; simp [subst, ihf h]
-  · intro arg? b iho _ σ₁ σ₂ h; simp [subst, iho h]
-  · intro args b iha _ σ₁ σ₂ h; simp [subst, iha h]
-  · intro s b ihs ihb σ₁ σ₂ h; simp [subst, ihs h, ihb h]
-  · intro s b ihs ihb σ₁ σ₂ h; simp [subst, ihs h, ihb (liftSubst_congr 2 h)]
-  · intro σ₁ σ₂ _; rfl
-  · intro t iht σ₁ σ₂ h; simp [substOpt, iht h]
-  · intro σ₁ σ₂ _; rfl
-  · intro t ts iht ihts σ₁ σ₂ h; simp [substList, iht h, ihts h]
+  · intro x _ _ h; exact h x
+  all_goals intros; simp only [subst, substOpt, substList]
+  all_goals try (congr 1; all_goals first | rfl | (apply_assumption; try assumption))
+  all_goals first
+    | exact liftSubst_congr _ ‹_›
+    | exact fun x => congrArg tyShiftTerm (by rename_i h; exact h x)
+
+private theorem liftRen_liftSubst_var (k : Nat) (ρ : Nat → Nat) (x : Nat) :
+    .var (liftRen k ρ x) = liftSubst k (fun y => .var (ρ y)) x := by
+  simp only [liftRen, liftSubst]; by_cases hx : x < k <;> simp [hx, rename]
 
 /-- Express `rename ρ` as variable substitution `subst (fun x => .var (ρ x))`. -/
 theorem rename_eq_subst_all :
@@ -928,42 +856,13 @@ theorem rename_eq_subst_all :
     (∀ o ρ, renameOpt ρ o = substOpt (fun x => .var (ρ x)) o) ∧
     (∀ ts ρ, renameList ρ ts = substList (fun x => .var (ρ x)) ts) := by
   refine lllTerm_inductWithList ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
-  · intro x ρ; rfl
-  · intro ρ; rfl
-  · intro s b ihs ihb ρ; simp [rename, subst, ihs, ihb]
-  · intro ty b ihb ρ
-    simp only [rename, subst, ihb]
-    refine congrArg (LLLTerm.lam ty) (subst_congr_all.1 b fun x => ?_)
-    simp only [liftRen, liftSubst]
-    by_cases hx : x < 1 <;> simp [hx, rename]
-  · intro f a ihf iha ρ; simp [rename, subst, ihf, iha]
-  · intro a b iha ihb ρ; simp [rename, subst, iha, ihb]
-  · intro s b ihs ihb ρ
-    simp only [rename, subst, ihs, ihb]
-    refine congrArg (LLLTerm.letPair (subst (fun x => .var (ρ x)) s))
-      (subst_congr_all.1 b fun x => ?_)
-    simp only [liftRen, liftSubst]
-    by_cases hx : x < 2 <;> simp [hx, rename]
-  · intro ty v ihv ρ; simp [rename, subst, ihv]
-  · intro ty v ihv ρ; simp [rename, subst, ihv]
-  · intro env s _ _ ihe ihs _ _ ρ; simp [rename, subst, ihe, ihs]
-  · intro b ihb ρ
-    simp only [rename, subst, ihb]
-    exact congrArg LLLTerm.tLam (subst_congr_all.1 b fun _ => rfl)
-  · intro f ty ihf ρ; simp [rename, subst, ihf]
-  · intro arg? b iho _ ρ; simp [rename, subst, iho]
-  · intro args b iha _ ρ; simp [rename, subst, iha]
-  · intro s b ihs ihb ρ; simp [rename, subst, ihs, ihb]
-  · intro s b ihs ihb ρ
-    simp only [rename, subst, ihs, ihb]
-    refine congrArg (LLLTerm.contractBang (subst (fun x => .var (ρ x)) s))
-      (subst_congr_all.1 b fun x => ?_)
-    simp only [liftRen, liftSubst]
-    by_cases hx : x < 2 <;> simp [hx, rename]
-  · intro ρ; rfl
-  · intro t iht ρ; simp [renameOpt, substOpt, iht]
-  · intro ρ; rfl
-  · intro t ts iht ihts ρ; simp [renameList, substList, iht, ihts]
+  all_goals intros; simp only [rename, renameOpt, renameList, subst, substOpt, substList]
+  all_goals try rfl
+  all_goals try simp_all only []
+  · exact congrArg _ (subst_congr_all.1 _ (liftRen_liftSubst_var 1 _))
+  · exact congrArg _ (subst_congr_all.1 _ (liftRen_liftSubst_var 2 _))
+  · exact congrArg _ (subst_congr_all.1 _ fun _ => rfl)
+  · exact congrArg _ (subst_congr_all.1 _ (liftRen_liftSubst_var 2 _))
 
 /-- Identity law for `subst`. -/
 theorem subst_id_all :
@@ -978,55 +877,25 @@ theorem subst_id_all :
   · have h : substList LLLTerm.var ts = renameList id ts := (rename_eq_subst_all.2.2 ts id).symm
     rw [h]; exact rename_id_all.2.2 ts
 
+private theorem subst_lift_ren (k : Nat) (σ : Nat → LLLTerm) (ρ : Nat → Nat) (x : Nat) :
+    liftSubst k σ (liftRen k ρ x) = liftSubst k (fun y => σ (ρ y)) x := by
+  simp only [liftRen, liftSubst]
+  by_cases hx : x < k
+  · simp [hx]
+  · simp [hx, show ¬ ρ (x - k) + k < k by omega]
+
 /-- Commuting `subst` over `rename` (`subst σ (rename ρ t) = subst (σ ∘ ρ) t`). -/
 theorem subst_rename_all :
     (∀ t σ ρ, subst σ (rename ρ t) = subst (fun x => σ (ρ x)) t) ∧
     (∀ o σ ρ, substOpt σ (renameOpt ρ o) = substOpt (fun x => σ (ρ x)) o) ∧
     (∀ ts σ ρ, substList σ (renameList ρ ts) = substList (fun x => σ (ρ x)) ts) := by
   refine lllTerm_inductWithList ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
-  · intro x σ ρ; rfl
-  · intro σ ρ; rfl
-  · intro s b ihs ihb σ ρ; simp [rename, subst, ihs, ihb]
-  · intro ty b ihb σ ρ
-    simp only [rename, subst, ihb]
-    refine congrArg (LLLTerm.lam ty) (subst_congr_all.1 b fun x => ?_)
-    simp only [liftRen, liftSubst]
-    by_cases hx : x < 1
-    · simp [hx]
-    · have hge : ¬ ρ (x - 1) + 1 < 1 := by omega
-      simp [hx, hge]
-  · intro f a ihf iha σ ρ; simp [rename, subst, ihf, iha]
-  · intro a b iha ihb σ ρ; simp [rename, subst, iha, ihb]
-  · intro s b ihs ihb σ ρ
-    simp only [rename, subst, ihs, ihb]
-    refine congrArg (LLLTerm.letPair (subst (fun x => σ (ρ x)) s))
-      (subst_congr_all.1 b fun x => ?_)
-    simp only [liftRen, liftSubst]
-    by_cases hx : x < 2
-    · simp [hx]
-    · have hge : ¬ ρ (x - 2) + 2 < 2 := by omega
-      simp [hx, hge]
-  · intro ty v ihv σ ρ; simp [rename, subst, ihv]
-  · intro ty v ihv σ ρ; simp [rename, subst, ihv]
-  · intro env s _ _ ihe ihs _ _ σ ρ; simp [rename, subst, ihe, ihs]
-  · intro b ihb σ ρ; simp [rename, subst, ihb]
-  · intro f ty ihf σ ρ; simp [rename, subst, ihf]
-  · intro arg? b iho _ σ ρ; simp [rename, subst, iho]
-  · intro args b iha _ σ ρ; simp [rename, subst, iha]
-  · intro s b ihs ihb σ ρ; simp [rename, subst, ihs, ihb]
-  · intro s b ihs ihb σ ρ
-    simp only [rename, subst, ihs, ihb]
-    refine congrArg (LLLTerm.contractBang (subst (fun x => σ (ρ x)) s))
-      (subst_congr_all.1 b fun x => ?_)
-    simp only [liftRen, liftSubst]
-    by_cases hx : x < 2
-    · simp [hx]
-    · have hge : ¬ ρ (x - 2) + 2 < 2 := by omega
-      simp [hx, hge]
-  · intro σ ρ; rfl
-  · intro t iht σ ρ; simp [renameOpt, substOpt, iht]
-  · intro σ ρ; rfl
-  · intro t ts iht ihts σ ρ; simp [renameList, substList, iht, ihts]
+  all_goals intros; simp only [rename, renameOpt, renameList, subst, substOpt, substList]
+  all_goals try rfl
+  all_goals try simp_all only []
+  · exact congrArg _ (subst_congr_all.1 _ (subst_lift_ren 1 _ _))
+  · exact congrArg _ (subst_congr_all.1 _ (subst_lift_ren 2 _ _))
+  · exact congrArg _ (subst_congr_all.1 _ (subst_lift_ren 2 _ _))
 
 /-- Commuting `tySubstTerm` and term `rename`. -/
 theorem tySubstTerm_rename_all :
@@ -1049,64 +918,30 @@ theorem tyRenameTerm_rename_all :
    fun o ρ_ty ρ_tm => tySubstTerm_rename_all.2.1 o (fun x => .tvar (ρ_ty x)) ρ_tm,
    fun ts ρ_ty ρ_tm => tySubstTerm_rename_all.2.2 ts (fun x => .tvar (ρ_ty x)) ρ_tm⟩
 
+private theorem ren_lift_subst (k : Nat) (ρ : Nat → Nat) (σ : Nat → LLLTerm) (x : Nat) :
+    rename (liftRen k ρ) (liftSubst k σ x) = liftSubst k (fun y => rename ρ (σ y)) x := by
+  simp only [liftSubst]
+  by_cases hx : x < k
+  · simp [hx, liftRen, rename]
+  · simp only [hx, ↓reduceIte, rename_comp_all.1]
+    exact rename_congr_all.1 (σ (x - k)) fun y => by
+      have hy : ¬ y + k < k := by omega
+      simp [Function.comp_apply, liftRen, hy]
+
 /-- Commuting `rename` over `subst` (`rename ρ (subst σ t) = subst (rename ρ ∘ σ) t`). -/
 theorem rename_subst_all :
     (∀ t ρ σ, rename ρ (subst σ t) = subst (fun x => rename ρ (σ x)) t) ∧
     (∀ o ρ σ, renameOpt ρ (substOpt σ o) = substOpt (fun x => rename ρ (σ x)) o) ∧
     (∀ ts ρ σ, renameList ρ (substList σ ts) = substList (fun x => rename ρ (σ x)) ts) := by
   refine lllTerm_inductWithList ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
-  · intro x ρ σ; rfl
-  · intro ρ σ; rfl
-  · intro s b ihs ihb ρ σ; simp [rename, subst, ihs, ihb]
-  · intro ty b ihb ρ σ
-    simp only [rename, subst, ihb]
-    refine congrArg (LLLTerm.lam ty) (subst_congr_all.1 b fun x => ?_)
-    simp only [liftSubst]
-    by_cases hx : x < 1
-    · simp [hx, liftRen, rename]
-    · simp only [hx, ↓reduceIte, rename_comp_all.1]
-      exact rename_congr_all.1 (σ (x - 1)) fun y => by simp [liftRen]
-  · intro f a ihf iha ρ σ; simp [rename, subst, ihf, iha]
-  · intro a b iha ihb ρ σ; simp [rename, subst, iha, ihb]
-  · intro s b ihs ihb ρ σ
-    simp only [rename, subst, ihs, ihb]
-    refine congrArg (LLLTerm.letPair (subst (fun x => rename ρ (σ x)) s))
-      (subst_congr_all.1 b fun x => ?_)
-    simp only [liftSubst]
-    by_cases hx : x < 2
-    · simp [hx, liftRen, rename]
-    · simp only [hx, ↓reduceIte, rename_comp_all.1]
-      exact rename_congr_all.1 (σ (x - 2)) fun y => by
-        simp only [Function.comp_apply, liftRen]
-        have h : ¬ y + 2 < 2 := by omega
-        simp [h]
-  · intro ty v ihv ρ σ; simp [rename, subst, ihv]
-  · intro ty v ihv ρ σ; simp [rename, subst, ihv]
-  · intro env s _ _ ihe ihs _ _ ρ σ; simp [rename, subst, ihe, ihs]
-  · intro b ihb ρ σ
-    simp only [rename, subst, ihb]
-    refine congrArg LLLTerm.tLam (subst_congr_all.1 b fun x => ?_)
-    exact (tySubstTerm_rename_all.1 (σ x) (fun y => .tvar (y + 1)) ρ).symm
-  · intro f ty ihf ρ σ; simp [rename, subst, ihf]
-  · intro arg? b iho _ ρ σ; simp [rename, subst, iho]
-  · intro args b iha _ ρ σ; simp [rename, subst, iha]
-  · intro s b ihs ihb ρ σ; simp [rename, subst, ihs, ihb]
-  · intro s b ihs ihb ρ σ
-    simp only [rename, subst, ihs, ihb]
-    refine congrArg (LLLTerm.contractBang (subst (fun x => rename ρ (σ x)) s))
-      (subst_congr_all.1 b fun x => ?_)
-    simp only [liftSubst]
-    by_cases hx : x < 2
-    · simp [hx, liftRen, rename]
-    · simp only [hx, ↓reduceIte, rename_comp_all.1]
-      exact rename_congr_all.1 (σ (x - 2)) fun y => by
-        simp only [Function.comp_apply, liftRen]
-        have h : ¬ y + 2 < 2 := by omega
-        simp [h]
-  · intro ρ σ; rfl
-  · intro t iht ρ σ; simp [renameOpt, substOpt, iht]
-  · intro ρ σ; rfl
-  · intro t ts iht ihts ρ σ; simp [renameList, substList, iht, ihts]
+  all_goals intros; simp only [rename, renameOpt, renameList, subst, substOpt, substList]
+  all_goals try rfl
+  all_goals try simp_all only []
+  · exact congrArg _ (subst_congr_all.1 _ (ren_lift_subst 1 _ _))
+  · exact congrArg _ (subst_congr_all.1 _ (ren_lift_subst 2 _ _))
+  · exact congrArg LLLTerm.tLam (subst_congr_all.1 _ fun x =>
+      (tySubstTerm_rename_all.1 _ (fun y => .tvar (y + 1)) _).symm)
+  · exact congrArg _ (subst_congr_all.1 _ (ren_lift_subst 2 _ _))
 
 /-- Renaming a term preserves `termSize`, `termSizeOpt`, and `termSizeList`. -/
 theorem termSize_rename_all :
@@ -1114,7 +949,7 @@ theorem termSize_rename_all :
     (∀ o ρ, termSizeOpt (renameOpt ρ o) = termSizeOpt o) ∧
     (∀ ts ρ, termSizeList (renameList ρ ts) = termSizeList ts) := by
   refine lllTerm_inductWithList ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
-  all_goals intro <;> simp_all [rename, renameOpt, renameList, termSize, termSizeOpt, termSizeList]
+  all_goals intros; simp_all only [rename, renameOpt, renameList, termSize, termSizeOpt, termSizeList]
 
 /-- Renaming a term preserves `boxDepth`, `boxDepthOpt`, and `boxDepthList`. -/
 theorem boxDepth_rename_all :
@@ -1122,7 +957,7 @@ theorem boxDepth_rename_all :
     (∀ o ρ, boxDepthOpt (renameOpt ρ o) = boxDepthOpt o) ∧
     (∀ ts ρ, boxDepthList (renameList ρ ts) = boxDepthList ts) := by
   refine lllTerm_inductWithList ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
-  all_goals intro <;> simp_all [rename, renameOpt, renameList, boxDepth, boxDepthOpt, boxDepthList]
+  all_goals intros; simp_all only [rename, renameOpt, renameList, boxDepth, boxDepthOpt, boxDepthList]
 
 /-- Type substitution on terms preserves `termSize`, `termSizeOpt`, and `termSizeList`. -/
 theorem termSize_tySubstTerm_all :
@@ -1130,7 +965,7 @@ theorem termSize_tySubstTerm_all :
     (∀ o σ, termSizeOpt (tySubstTermOpt σ o) = termSizeOpt o) ∧
     (∀ ts σ, termSizeList (tySubstTermList σ ts) = termSizeList ts) := by
   refine lllTerm_inductWithList ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
-  all_goals intro <;> simp_all [tySubstTerm, tySubstTermOpt, tySubstTermList,
+  all_goals intros; simp_all only [tySubstTerm, tySubstTermOpt, tySubstTermList,
     termSize, termSizeOpt, termSizeList]
 
 /-- Type substitution on terms preserves `boxDepth`, `boxDepthOpt`, and `boxDepthList`. -/
@@ -1139,7 +974,7 @@ theorem boxDepth_tySubstTerm_all :
     (∀ o σ, boxDepthOpt (tySubstTermOpt σ o) = boxDepthOpt o) ∧
     (∀ ts σ, boxDepthList (tySubstTermList σ ts) = boxDepthList ts) := by
   refine lllTerm_inductWithList ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
-  all_goals intro <;> simp_all [tySubstTerm, tySubstTermOpt, tySubstTermList,
+  all_goals intros; simp_all only [tySubstTerm, tySubstTermOpt, tySubstTermList,
     boxDepth, boxDepthOpt, boxDepthList]
 
 /-- Type substitution on terms preserves `occCount`. -/
@@ -1148,7 +983,7 @@ theorem occCount_tySubstTerm_all :
     (∀ o x σ, occCountOpt x (tySubstTermOpt σ o) = occCountOpt x o) ∧
     (∀ ts x σ, occCountList x (tySubstTermList σ ts) = occCountList x ts) := by
   refine lllTerm_inductWithList ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
-  all_goals intro <;> simp_all [tySubstTerm, tySubstTermOpt, tySubstTermList,
+  all_goals intros; simp_all only [tySubstTerm, tySubstTermOpt, tySubstTermList,
     occCount, occCountOpt, occCountList]
 
 /-- Type substitution on terms preserves `closedAt`. -/
@@ -1157,7 +992,7 @@ theorem closedAt_tySubstTerm_all :
     (∀ o k σ, closedAtOpt k (tySubstTermOpt σ o) = closedAtOpt k o) ∧
     (∀ ts k σ, closedAtList k (tySubstTermList σ ts) = closedAtList k ts) := by
   refine lllTerm_inductWithList ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
-  all_goals intro <;> simp_all [tySubstTerm, tySubstTermOpt, tySubstTermList,
+  all_goals intros; simp_all only [tySubstTerm, tySubstTermOpt, tySubstTermList,
     closedAt, closedAtOpt, closedAtList]
 
 /-- Congruence lemma for `tySubstTerm`. -/
@@ -1166,26 +1001,9 @@ theorem tySubstTerm_congr_all :
     (∀ o {σ₁ σ₂}, (∀ x, σ₁ x = σ₂ x) → tySubstTermOpt σ₁ o = tySubstTermOpt σ₂ o) ∧
     (∀ ts {σ₁ σ₂}, (∀ x, σ₁ x = σ₂ x) → tySubstTermList σ₁ ts = tySubstTermList σ₂ ts) := by
   refine lllTerm_inductWithList ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
-  · intro _ _ _ _; rfl
-  · intro _ _ _; rfl
-  · intro s b ih1 ih2 σ₁ σ₂ h; simp [tySubstTerm, ih1 h, ih2 h]
-  · intro ty b ih σ₁ σ₂ h; simp [tySubstTerm, tySubst_congr ty h, ih h]
-  · intro f a ih1 ih2 σ₁ σ₂ h; simp [tySubstTerm, ih1 h, ih2 h]
-  · intro a b ih1 ih2 σ₁ σ₂ h; simp [tySubstTerm, ih1 h, ih2 h]
-  · intro s b ih1 ih2 σ₁ σ₂ h; simp [tySubstTerm, ih1 h, ih2 h]
-  · intro ty v ih σ₁ σ₂ h; simp [tySubstTerm, tySubst_congr ty h, ih h]
-  · intro ty v ih σ₁ σ₂ h; simp [tySubstTerm, tySubst_congr ty h, ih h]
-  · intro env s u₁ u₂ ihe ihs ih1 ih2 σ₁ σ₂ h; simp [tySubstTerm, ihe h, ihs h, ih1 h, ih2 h]
-  · intro b ih σ₁ σ₂ h; simp [tySubstTerm, ih (liftTySubst_congr h)]
-  · intro f ty ih σ₁ σ₂ h; simp [tySubstTerm, tySubst_congr ty h, ih h]
-  · intro arg? b iho ihb σ₁ σ₂ h; simp [tySubstTerm, iho h, ihb h]
-  · intro args b iha ihb σ₁ σ₂ h; simp [tySubstTerm, iha h, ihb h]
-  · intro s b ih1 ih2 σ₁ σ₂ h; simp [tySubstTerm, ih1 h, ih2 h]
-  · intro s b ih1 ih2 σ₁ σ₂ h; simp [tySubstTerm, ih1 h, ih2 h]
-  · intro _ _ _; rfl
-  · intro t ih σ₁ σ₂ h; simp [tySubstTermOpt, ih h]
-  · intro _ _ _; rfl
-  · intro t ts iht ihts σ₁ σ₂ h; simp [tySubstTermList, iht h, ihts h]
+  all_goals intros; simp only [tySubstTerm, tySubstTermOpt, tySubstTermList]
+  all_goals try (congr 1; all_goals first | rfl | exact tySubst_congr _ ‹_› | (apply_assumption; try assumption))
+  exact liftTySubst_congr ‹_›
 
 /-- Congruence lemma for `tyRenameTerm`. -/
 theorem tyRenameTerm_congr_all :
@@ -1202,30 +1020,13 @@ theorem tySubstTerm_id_all :
     (∀ o, tySubstTermOpt LLLTy.tvar o = o) ∧
     (∀ ts, tySubstTermList LLLTy.tvar ts = ts) := by
   refine lllTerm_inductWithList ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
-  · intro x; rfl
-  · rfl
-  · intro s b ih1 ih2; simp [tySubstTerm, ih1, ih2]
-  · intro ty b ih; simp [tySubstTerm, tySubst_id, ih]
-  · intro f a ih1 ih2; simp [tySubstTerm, ih1, ih2]
-  · intro a b ih1 ih2; simp [tySubstTerm, ih1, ih2]
-  · intro s b ih1 ih2; simp [tySubstTerm, ih1, ih2]
-  · intro ty v ih; simp [tySubstTerm, tySubst_id, ih]
-  · intro ty v ih; simp [tySubstTerm, tySubst_id, ih]
-  · intro env s u₁ u₂ ihe ihs ih1 ih2; simp [tySubstTerm, ihe, ihs, ih1, ih2]
-  · intro b ih
-    simp only [tySubstTerm]
-    have h : tySubstTerm (liftTySubst LLLTy.tvar) b = tySubstTerm LLLTy.tvar b :=
-      tySubstTerm_congr_all.1 b fun | 0 => rfl | _ + 1 => rfl
-    rw [h, ih]
-  · intro f ty ih; simp [tySubstTerm, tySubst_id, ih]
-  · intro arg? b iho ihb; simp [tySubstTerm, iho, ihb]
-  · intro args b iha ihb; simp [tySubstTerm, iha, ihb]
-  · intro s b ih1 ih2; simp [tySubstTerm, ih1, ih2]
-  · intro s b ih1 ih2; simp [tySubstTerm, ih1, ih2]
-  · rfl
-  · intro t ih; simp [tySubstTermOpt, ih]
-  · rfl
-  · intro t ts iht ihts; simp [tySubstTermList, iht, ihts]
+  all_goals intros; simp only [tySubstTerm, tySubstTermOpt, tySubstTermList]
+  all_goals try rfl
+  all_goals try simp_all only [tySubst_id]
+  · rename_i b ih
+    exact congrArg LLLTerm.tLam
+      ((tySubstTerm_congr_all.1 b (σ₁ := liftTySubst LLLTy.tvar) (σ₂ := LLLTy.tvar)
+        fun | 0 => rfl | _ + 1 => rfl).trans ih)
 
 /-- Composition law for `tySubstTerm`. -/
 theorem tySubstTerm_comp_all :
@@ -1237,29 +1038,11 @@ theorem tySubstTerm_comp_all :
       tySubstTermList σ₁ (tySubstTermList σ₂ ts) =
         tySubstTermList (fun x => tySubst σ₁ (σ₂ x)) ts) := by
   refine lllTerm_inductWithList ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
-  · intro x σ₁ σ₂; rfl
-  · intro σ₁ σ₂; rfl
-  · intro s b ih1 ih2 σ₁ σ₂; simp [tySubstTerm, ih1, ih2]
-  · intro ty b ih σ₁ σ₂; simp [tySubstTerm, tySubst_comp, ih]
-  · intro f a ih1 ih2 σ₁ σ₂; simp [tySubstTerm, ih1, ih2]
-  · intro a b ih1 ih2 σ₁ σ₂; simp [tySubstTerm, ih1, ih2]
-  · intro s b ih1 ih2 σ₁ σ₂; simp [tySubstTerm, ih1, ih2]
-  · intro ty v ih σ₁ σ₂; simp [tySubstTerm, tySubst_comp, ih]
-  · intro ty v ih σ₁ σ₂; simp [tySubstTerm, tySubst_comp, ih]
-  · intro env s u₁ u₂ ihe ihs ih1 ih2 σ₁ σ₂; simp [tySubstTerm, ihe, ihs, ih1, ih2]
-  · intro b ih σ₁ σ₂
-    simp only [tySubstTerm, ih]
-    refine congrArg LLLTerm.tLam (tySubstTerm_congr_all.1 b fun | 0 => rfl | n + 1 => ?_)
+  all_goals intros; simp only [tySubstTerm, tySubstTermOpt, tySubstTermList]
+  all_goals try rfl
+  all_goals try simp_all only [tySubst_comp]
+  · refine congrArg LLLTerm.tLam (tySubstTerm_congr_all.1 _ fun | 0 => rfl | n + 1 => ?_)
     simp only [liftTySubst, tyShift, tySubst_tyRename, tyRename_tySubst]
-  · intro f ty ih σ₁ σ₂; simp [tySubstTerm, tySubst_comp, ih]
-  · intro arg? b iho ihb σ₁ σ₂; simp [tySubstTerm, iho, ihb]
-  · intro args b iha ihb σ₁ σ₂; simp [tySubstTerm, iha, ihb]
-  · intro s b ih1 ih2 σ₁ σ₂; simp [tySubstTerm, ih1, ih2]
-  · intro s b ih1 ih2 σ₁ σ₂; simp [tySubstTerm, ih1, ih2]
-  · intro σ₁ σ₂; rfl
-  · intro t ih σ₁ σ₂; simp [tySubstTermOpt, ih]
-  · intro σ₁ σ₂; rfl
-  · intro t ts iht ihts σ₁ σ₂; simp [tySubstTermList, iht, ihts]
 
 /-- Composition law for `tyRenameTerm`. -/
 theorem tyRenameTerm_comp_all :
@@ -1293,6 +1076,15 @@ theorem tyRenameTerm_tySubstTerm_all :
    fun ts ρ σ => (tySubstTerm_comp_all.2.2 ts _ σ).trans
       (tySubstTerm_congr_all.2.2 ts fun x => (tyRename_eq_tySubst ρ (σ x)).symm)⟩
 
+private theorem tySubst_lift_subst (k : Nat) (σ_ty : Nat → LLLTy) (σ_tm : Nat → LLLTerm)
+    (x : Nat) :
+    tySubstTerm σ_ty (liftSubst k σ_tm x) =
+      liftSubst k (fun y => tySubstTerm σ_ty (σ_tm y)) x := by
+  simp only [liftSubst]
+  by_cases hx : x < k
+  · simp [hx, tySubstTerm]
+  · simp [hx, tySubstTerm_rename_all.1]
+
 /-- Commuting `tySubstTerm` and term `subst`. -/
 theorem tySubstTerm_subst_all :
     (∀ t σ_ty σ_tm,
@@ -1305,54 +1097,17 @@ theorem tySubstTerm_subst_all :
       tySubstTermList σ_ty (substList σ_tm ts) =
         substList (fun x => tySubstTerm σ_ty (σ_tm x)) (tySubstTermList σ_ty ts)) := by
   refine lllTerm_inductWithList ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
-  · intro x σ_ty σ_tm; rfl
-  · intro σ_ty σ_tm; rfl
-  · intro s b ihs ihb σ_ty σ_tm; simp [tySubstTerm, subst, ihs, ihb]
-  · intro ty b ihb σ_ty σ_tm
-    simp only [tySubstTerm, subst, ihb]
-    refine congrArg (LLLTerm.lam (tySubst σ_ty ty))
-      (subst_congr_all.1 (tySubstTerm σ_ty b) fun x => ?_)
-    simp only [liftSubst]
-    by_cases hx : x < 1
-    · simp [hx, tySubstTerm]
-    · simp [hx, tySubstTerm_rename_all.1]
-  · intro f a ihf iha σ_ty σ_tm; simp [tySubstTerm, subst, ihf, iha]
-  · intro a b iha ihb σ_ty σ_tm; simp [tySubstTerm, subst, iha, ihb]
-  · intro s b ihs ihb σ_ty σ_tm
-    simp only [tySubstTerm, subst, ihs, ihb]
-    refine congrArg
-      (LLLTerm.letPair (subst (fun x => tySubstTerm σ_ty (σ_tm x)) (tySubstTerm σ_ty s)))
-      (subst_congr_all.1 (tySubstTerm σ_ty b) fun x => ?_)
-    simp only [liftSubst]
-    by_cases hx : x < 2
-    · simp [hx, tySubstTerm]
-    · simp [hx, tySubstTerm_rename_all.1]
-  · intro ty v ihv σ_ty σ_tm; simp [tySubstTerm, subst, ihv]
-  · intro ty v ihv σ_ty σ_tm; simp [tySubstTerm, subst, ihv]
-  · intro env s _ _ ihe ihs _ _ σ_ty σ_tm; simp [tySubstTerm, subst, ihe, ihs]
-  · intro b ihb σ_ty σ_tm
-    simp only [tySubstTerm, subst, ihb]
-    refine congrArg LLLTerm.tLam (subst_congr_all.1 (tySubstTerm (liftTySubst σ_ty) b) fun x => ?_)
+  all_goals intros; simp only [tySubstTerm, tySubstTermOpt, tySubstTermList, subst, substOpt, substList]
+  all_goals try rfl
+  all_goals try simp_all only []
+  · exact congrArg _ (subst_congr_all.1 _ (tySubst_lift_subst 1 _ _))
+  · exact congrArg _ (subst_congr_all.1 _ (tySubst_lift_subst 2 _ _))
+  · rename_i _ _ σ_tm
+    refine congrArg LLLTerm.tLam (subst_congr_all.1 _ fun x => ?_)
     simp only [tyShiftTerm, tySubstTerm_comp_all.1]
-    refine tySubstTerm_congr_all.1 (σ_tm x) fun y => ?_
-    simp only [tySubst, liftTySubst, tyShift, tyRename_eq_tySubst]
-  · intro f ty ihf σ_ty σ_tm; simp [tySubstTerm, subst, ihf]
-  · intro arg? b iho _ σ_ty σ_tm; simp [tySubstTerm, subst, iho]
-  · intro args b iha _ σ_ty σ_tm; simp [tySubstTerm, subst, iha]
-  · intro s b ihs ihb σ_ty σ_tm; simp [tySubstTerm, subst, ihs, ihb]
-  · intro s b ihs ihb σ_ty σ_tm
-    simp only [tySubstTerm, subst, ihs, ihb]
-    refine congrArg
-      (LLLTerm.contractBang (subst (fun x => tySubstTerm σ_ty (σ_tm x)) (tySubstTerm σ_ty s)))
-      (subst_congr_all.1 (tySubstTerm σ_ty b) fun x => ?_)
-    simp only [liftSubst]
-    by_cases hx : x < 2
-    · simp [hx, tySubstTerm]
-    · simp [hx, tySubstTerm_rename_all.1]
-  · intro σ_ty σ_tm; rfl
-  · intro t iht σ_ty σ_tm; simp [tySubstTermOpt, substOpt, iht]
-  · intro σ_ty σ_tm; rfl
-  · intro t ts iht ihts σ_ty σ_tm; simp [tySubstTermList, substList, iht, ihts]
+    exact tySubstTerm_congr_all.1 (σ_tm x) fun y => by
+      simp only [tySubst, liftTySubst, tyShift, tyRename_eq_tySubst]
+  · exact congrArg _ (subst_congr_all.1 _ (tySubst_lift_subst 2 _ _))
 
 /-- Commuting `tyRenameTerm` and term `subst`. -/
 theorem tyRenameTerm_subst_all :
@@ -1384,37 +1139,25 @@ theorem subst_comp_all :
     (∀ o σ₁ σ₂, substOpt σ₁ (substOpt σ₂ o) = substOpt (fun x => subst σ₁ (σ₂ x)) o) ∧
     (∀ ts σ₁ σ₂, substList σ₁ (substList σ₂ ts) = substList (fun x => subst σ₁ (σ₂ x)) ts) := by
   refine lllTerm_inductWithList ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
-  · intro x σ₁ σ₂; rfl
-  · intro σ₁ σ₂; rfl
-  · intro s b ihs ihb σ₁ σ₂; simp [subst, ihs, ihb]
-  · intro ty b ihb σ₁ σ₂
-    simp only [subst, ihb]
-    exact congrArg (LLLTerm.lam ty) (subst_congr_all.1 b (subst_liftSubst_helper 1 σ₁ σ₂))
-  · intro f a ihf iha σ₁ σ₂; simp [subst, ihf, iha]
-  · intro a b iha ihb σ₁ σ₂; simp [subst, iha, ihb]
-  · intro s b ihs ihb σ₁ σ₂
-    simp only [subst, ihs, ihb]
-    exact congrArg (LLLTerm.letPair (subst (fun x => subst σ₁ (σ₂ x)) s))
-      (subst_congr_all.1 b (subst_liftSubst_helper 2 σ₁ σ₂))
-  · intro ty v ihv σ₁ σ₂; simp [subst, ihv]
-  · intro ty v ihv σ₁ σ₂; simp [subst, ihv]
-  · intro env s _ _ ihe ihs _ _ σ₁ σ₂; simp [subst, ihe, ihs]
-  · intro b ihb σ₁ σ₂
-    simp only [subst, ihb]
-    refine congrArg LLLTerm.tLam (subst_congr_all.1 b fun x => ?_)
-    exact (tySubstTerm_subst_all.1 (σ₂ x) (fun y => .tvar (y + 1)) σ₁).symm
-  · intro f ty ihf σ₁ σ₂; simp [subst, ihf]
-  · intro arg? b iho _ σ₁ σ₂; simp [subst, iho]
-  · intro args b iha _ σ₁ σ₂; simp [subst, iha]
-  · intro s b ihs ihb σ₁ σ₂; simp [subst, ihs, ihb]
-  · intro s b ihs ihb σ₁ σ₂
-    simp only [subst, ihs, ihb]
-    exact congrArg (LLLTerm.contractBang (subst (fun x => subst σ₁ (σ₂ x)) s))
-      (subst_congr_all.1 b (subst_liftSubst_helper 2 σ₁ σ₂))
-  · intro σ₁ σ₂; rfl
-  · intro t iht σ₁ σ₂; simp [substOpt, iht]
-  · intro σ₁ σ₂; rfl
-  · intro t ts iht ihts σ₁ σ₂; simp [substList, iht, ihts]
+  all_goals intros; simp only [subst, substOpt, substList]
+  all_goals try rfl
+  all_goals try simp_all only []
+  · exact congrArg _ (subst_congr_all.1 _ (subst_liftSubst_helper 1 _ _))
+  · exact congrArg _ (subst_congr_all.1 _ (subst_liftSubst_helper 2 _ _))
+  · exact congrArg LLLTerm.tLam (subst_congr_all.1 _ fun x =>
+      (tySubstTerm_subst_all.1 _ (fun y => .tvar (y + 1)) _).symm)
+  · exact congrArg _ (subst_congr_all.1 _ (subst_liftSubst_helper 2 _ _))
+
+private theorem subst_closedAt_lift (s : Nat) {k : Nat} {σ : Nat → LLLTerm} {b : LLLTerm}
+    (ih : subst (fun x => if x < k + s then .var x else rename (· + s) (σ (x - (k + s)))) b = b) :
+    subst (liftSubst s (fun x => if x < k then .var x else σ (x - k))) b = b := by
+  refine (subst_congr_all.1 b fun x => ?_).trans ih
+  simp only [liftSubst]
+  by_cases hxs : x < s
+  · simp [hxs, show x < k + s by omega]
+  · by_cases hxk : x - s < k
+    · simp [hxs, hxk, show x < k + s by omega, rename, show x - s + s = x by omega]
+    · simp [hxs, hxk, show ¬ x < k + s by omega, show x - s - k = x - (k + s) by omega]
 
 private theorem subst_closedAt_zero_all :
     (∀ t (k : Nat) (σ : Nat → LLLTerm), closedAt k t = true →
@@ -1424,97 +1167,18 @@ private theorem subst_closedAt_zero_all :
     (∀ ts (k : Nat) (σ : Nat → LLLTerm), closedAtList k ts = true →
       substList (fun x => if x < k then .var x else σ (x - k)) ts = ts) := by
   refine lllTerm_inductWithList ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
-  · intro x k σ hk
-    simp only [closedAt, decide_eq_true_eq] at hk
-    simp [subst, hk]
-  · intro k σ _; rfl
-  · intro s b ihs ihb k σ hk
-    simp only [closedAt, Bool.and_eq_true] at hk
-    simp [subst, ihs k σ hk.1, ihb k σ hk.2]
-  · intro ty b ihb k σ hk
-    simp only [closedAt] at hk
-    simp only [subst]
-    refine congrArg (LLLTerm.lam ty) ?_
-    have h1 := ihb (k + 1) (fun y => rename (· + 1) (σ y)) hk
-    refine (subst_congr_all.1 b fun x => ?_).trans h1
-    simp only [liftSubst]
-    by_cases hx1 : x < 1
-    · have hxk : x < k + 1 := by omega
-      simp [hx1, hxk]
-    · by_cases hxk : x - 1 < k
-      · have hxk1 : x < k + 1 := by omega
-        have hval : x - 1 + 1 = x := by omega
-        simp [hx1, hxk, hxk1, rename, hval]
-      · have hxk1 : ¬ x < k + 1 := by omega
-        have hsub : x - 1 - k = x - (k + 1) := by omega
-        simp only [hx1, hxk, hxk1, ↓reduceIte]
-        rw [hsub]
-  · intro f a ihf iha k σ hk
-    simp only [closedAt, Bool.and_eq_true] at hk
-    simp [subst, ihf k σ hk.1, iha k σ hk.2]
-  · intro a b iha ihb k σ hk
-    simp only [closedAt, Bool.and_eq_true] at hk
-    simp [subst, iha k σ hk.1, ihb k σ hk.2]
-  · intro s b ihs ihb k σ hk
-    simp only [closedAt, Bool.and_eq_true] at hk
-    simp only [subst, ihs k σ hk.1]
-    refine congrArg (LLLTerm.letPair s) ?_
-    have h1 := ihb (k + 2) (fun y => rename (· + 2) (σ y)) hk.2
-    refine (subst_congr_all.1 b fun x => ?_).trans h1
-    simp only [liftSubst]
-    by_cases hx2 : x < 2
-    · have hxk : x < k + 2 := by omega
-      simp [hx2, hxk]
-    · by_cases hxk : x - 2 < k
-      · have hxk2 : x < k + 2 := by omega
-        have hval : x - 2 + 2 = x := by omega
-        simp [hx2, hxk, hxk2, rename, hval]
-      · have hxk2 : ¬ x < k + 2 := by omega
-        have hsub : x - 2 - k = x - (k + 2) := by omega
-        simp only [hx2, hxk, hxk2, ↓reduceIte]
-        rw [hsub]
-  · intro ty v ihv k σ hk; simp [subst, ihv k σ hk]
-  · intro ty v ihv k σ hk; simp [subst, ihv k σ hk]
-  · intro env s _ _ ihe ihs _ _ k σ hk
-    simp only [closedAt, Bool.and_eq_true] at hk
-    simp only [subst, ihe k σ hk.1, ihs k σ hk.2]
-  · intro b ihb k σ hk
-    simp only [closedAt] at hk
-    simp only [subst]
-    refine congrArg LLLTerm.tLam ?_
-    have h1 := ihb k (fun y => tyShiftTerm (σ y)) hk
-    refine (subst_congr_all.1 b fun x => ?_).trans h1
+  all_goals intros; simp only [subst, substOpt, substList]
+  all_goals try simp only [closedAt, closedAtOpt, closedAtList, Bool.and_eq_true,
+    decide_eq_true_eq] at *
+  all_goals try (congr 1; all_goals first | rfl | simp [*] | (apply_assumption; simp_all))
+  · rename_i ih _ σ hk; exact congrArg (LLLTerm.lam _) (subst_closedAt_lift 1 (ih _ (fun x => rename (· + 1) (σ x)) hk))
+  · rename_i ihs ihb _ σ hk
+    rw [ihs _ _ hk.1, subst_closedAt_lift 2 (ihb _ (fun x => rename (· + 2) (σ x)) hk.2)]
+  · rename_i ih k σ hk
+    refine congrArg LLLTerm.tLam ((subst_congr_all.1 _ fun x => ?_).trans (ih _ (fun x => tyShiftTerm (σ x)) hk))
     by_cases hx : x < k <;> simp [hx, tyShiftTerm, tySubstTerm]
-  · intro f ty ihf k σ hk; simp [subst, ihf k σ hk]
-  · intro arg? b iho _ k σ hk; simp [subst, iho k σ hk]
-  · intro args b iha _ k σ hk; simp [subst, iha k σ hk]
-  · intro s b ihs ihb k σ hk
-    simp only [closedAt, Bool.and_eq_true] at hk
-    simp [subst, ihs k σ hk.1, ihb k σ hk.2]
-  · intro s b ihs ihb k σ hk
-    simp only [closedAt, Bool.and_eq_true] at hk
-    simp only [subst, ihs k σ hk.1]
-    refine congrArg (LLLTerm.contractBang s) ?_
-    have h1 := ihb (k + 2) (fun y => rename (· + 2) (σ y)) hk.2
-    refine (subst_congr_all.1 b fun x => ?_).trans h1
-    simp only [liftSubst]
-    by_cases hx2 : x < 2
-    · have hxk : x < k + 2 := by omega
-      simp [hx2, hxk]
-    · by_cases hxk : x - 2 < k
-      · have hxk2 : x < k + 2 := by omega
-        have hval : x - 2 + 2 = x := by omega
-        simp [hx2, hxk, hxk2, rename, hval]
-      · have hxk2 : ¬ x < k + 2 := by omega
-        have hsub : x - 2 - k = x - (k + 2) := by omega
-        simp only [hx2, hxk, hxk2, ↓reduceIte]
-        rw [hsub]
-  · intro k σ _; rfl
-  · intro t iht k σ hk; simp [substOpt, iht k σ hk]
-  · intro k σ _; rfl
-  · intro t ts iht ihts k σ hk
-    simp only [closedAtList, Bool.and_eq_true] at hk
-    simp [substList, iht k σ hk.1, ihts k σ hk.2]
+  · rename_i ihs ihb _ σ hk
+    rw [ihs _ _ hk.1, subst_closedAt_lift 2 (ihb _ (fun x => rename (· + 2) (σ x)) hk.2)]
 
 /-- A closed term (`closedAt 0 t = true`) is invariant under any `subst σ`. -/
 theorem subst_closed0 {t : LLLTerm} (h : closedAt 0 t = true) (σ : Nat → LLLTerm) :
@@ -1528,6 +1192,36 @@ theorem rename_closed0 {t : LLLTerm} (h : closedAt 0 t = true) (ρ : Nat → Nat
     rename ρ t = t := by
   rw [rename_eq_subst_all.1]; exact subst_closed0 h _
 
+private theorem max_le_max {a b c d : Nat} (hac : a ≤ c) (hbd : b ≤ d) : max a b ≤ max c d :=
+  Nat.max_le.mpr ⟨Nat.le_trans hac (Nat.le_max_left _ _), Nat.le_trans hbd (Nat.le_max_right _ _)⟩
+
+private theorem max_le_l {a b c : Nat} (h : a ≤ b) : max a c ≤ max b c :=
+  max_le_max h (Nat.le_refl _)
+
+private theorem max_le_r {a b c : Nat} (h : a ≤ b) : max c a ≤ max c b :=
+  max_le_max (Nat.le_refl _) h
+
+private theorem max_distrib_le {a b x y d : Nat} (ha : a ≤ max x d) (hb : b ≤ max y d) :
+    max a b ≤ max (max x y) d :=
+  Nat.max_le.mpr ⟨Nat.le_trans ha (max_le_max (Nat.le_max_left _ _) (Nat.le_refl _)),
+    Nat.le_trans hb (max_le_max (Nat.le_max_right _ _) (Nat.le_refl _))⟩
+
+private theorem max_assoc_box {a b c d : Nat} (h : a ≤ max b d) :
+    max a c ≤ max (max b c) d :=
+  Nat.max_le.mpr ⟨Nat.le_trans h (max_le_max (Nat.le_max_left _ _) (Nat.le_refl _)),
+    Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _)⟩
+
+private theorem boxDepth_liftSubst2 {σ : Nat → LLLTerm} {d : Nat} {b : LLLTerm}
+    (h : ∀ x, 0 < occCount (x + 2) b → boxDepth (σ x) ≤ d) :
+    ∀ x, 0 < occCount x b → boxDepth (liftSubst 2 σ x) ≤ d := by
+  intro x hx
+  simp only [liftSubst]
+  by_cases hx2 : x < 2
+  · simp only [hx2, ↓reduceIte, boxDepth]; exact Nat.zero_le _
+  · simp only [hx2, ↓reduceIte, boxDepth_rename_all.1]
+    have hsub : x - 2 + 2 = x := by omega
+    exact h (x - 2) (hsub ▸ hx)
+
 /-- Bound `boxDepth (subst σ t)` by `max (boxDepth t) d` when active substitutes satisfy
 `boxDepth (σ x) ≤ d`. -/
 theorem boxDepth_subst_le_all :
@@ -1538,83 +1232,53 @@ theorem boxDepth_subst_le_all :
     (∀ ts σ d, (∀ x, 0 < occCountList x ts → boxDepth (σ x) ≤ d) →
       boxDepthList (substList σ ts) ≤ max (boxDepthList ts) d) := by
   refine lllTerm_inductWithList ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
-  · intro x σ d h
-    have hx := h x (by simp [occCount])
-    simp only [subst, boxDepth]; omega
-  · intro σ d _; simp [subst, boxDepth]
+  · intro x σ d h; exact Nat.le_trans (h x (by simp [occCount])) (Nat.le_max_right _ _)
+  · intro σ d _; exact Nat.zero_le _
   · intro s b ihs ihb σ d h
-    have hs := ihs σ d fun x hx => h x (by simp [occCount]; omega)
-    have hb := ihb σ d fun x hx => h x (by simp [occCount]; omega)
-    simp only [subst, boxDepth]; omega
+    exact max_distrib_le (ihs σ d fun x hx => h x (by simp [occCount]; omega))
+      (ihb σ d fun x hx => h x (by simp [occCount]; omega))
   · intro ty b ihb σ d h
-    have hb := ihb (liftSubst 1 σ) d fun x hx => by
-      simp only [liftSubst]
-      by_cases hx1 : x < 1
-      · simp [hx1, boxDepth]
-      · simp only [hx1, ↓reduceIte, boxDepth_rename_all.1]
-        exact h (x - 1) (by
-          have hsub : x - 1 + 1 = x := by omega
-          simpa [occCount, hsub] using hx)
-    simpa [subst, boxDepth] using hb
+    refine ihb (liftSubst 1 σ) d fun x hx => ?_
+    simp only [liftSubst]
+    by_cases hx1 : x < 1
+    · simp only [hx1, ↓reduceIte, boxDepth]; exact Nat.zero_le _
+    · simp only [hx1, ↓reduceIte, boxDepth_rename_all.1]
+      exact h (x - 1) (by simp only [occCount]; rwa [show x - 1 + 1 = x by omega])
   · intro f a ihf iha σ d h
-    have hf := ihf σ d fun x hx => h x (by simp [occCount]; omega)
-    have ha := iha σ d fun x hx => h x (by simp [occCount]; omega)
-    simp only [subst, boxDepth]; omega
+    exact max_distrib_le (ihf σ d fun x hx => h x (by simp [occCount]; omega))
+      (iha σ d fun x hx => h x (by simp [occCount]; omega))
   · intro a b iha ihb σ d h
-    have ha := iha σ d fun x hx => h x (by simp [occCount]; omega)
-    have hb := ihb σ d fun x hx => h x (by simp [occCount]; omega)
-    simp only [subst, boxDepth]; omega
+    exact max_distrib_le (iha σ d fun x hx => h x (by simp [occCount]; omega))
+      (ihb σ d fun x hx => h x (by simp [occCount]; omega))
   · intro s b ihs ihb σ d h
-    have hs := ihs σ d fun x hx => h x (by simp [occCount]; omega)
-    have hb := ihb (liftSubst 2 σ) d fun x hx => by
-      simp only [liftSubst]
-      by_cases hx2 : x < 2
-      · simp [hx2, boxDepth]
-      · simp only [hx2, ↓reduceIte, boxDepth_rename_all.1]
-        exact h (x - 2) (by
-          have hsub : x - 2 + 2 = x := by omega
-          simp [occCount, hsub]; omega)
-    simp only [subst, boxDepth]; omega
-  · intro ty v ihv σ d h; simpa [subst, boxDepth] using ihv σ d h
-  · intro ty v ihv σ d h; simpa [subst, boxDepth] using ihv σ d h
+    exact max_distrib_le (ihs σ d fun x hx => h x (by simp [occCount]; omega))
+      (ihb _ d (boxDepth_liftSubst2 fun x hx => h x (by simp [occCount]; omega)))
+  · intro ty v ihv σ d h; exact ihv σ d h
+  · intro ty v ihv σ d h; exact ihv σ d h
   · intro env s u₁ u₂ ihe ihs _ _ σ d h
     have he := ihe σ d fun x hx => h x (by simp [occCount]; omega)
     have hs := ihs σ d fun x hx => h x (by simp [occCount]; omega)
-    simp only [subst, boxDepth]; omega
+    exact Nat.max_le.mpr
+      ⟨Nat.le_trans (max_distrib_le he hs) (max_le_max (Nat.le_max_left _ _) (Nat.le_refl _)),
+       Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _)⟩
   · intro b ihb σ d h
-    have hb := ihb (fun x => tyShiftTerm (σ x)) d fun x hx => by
-      simp only [tyShiftTerm, boxDepth_tySubstTerm_all.1]
-      exact h x hx
-    simpa [subst, boxDepth] using hb
-  · intro f ty ihf σ d h; simpa [subst, boxDepth] using ihf σ d h
-  · intro arg? b iho _ σ d h
-    have ho := iho σ d h
-    simp only [subst, boxDepth]; omega
-  · intro args b iha _ σ d h
-    have ha := iha σ d h
-    simp only [subst, boxDepth]; omega
+    exact ihb (fun x => tyShiftTerm (σ x)) d fun x hx => by
+      simp only [tyShiftTerm, boxDepth_tySubstTerm_all.1]; exact h x hx
+  · intro f ty ihf σ d h; exact ihf σ d h
+  · intro arg? b iho _ σ d h; exact max_assoc_box (iho σ d h)
+  · intro args b iha _ σ d h; exact max_assoc_box (iha σ d h)
   · intro s b ihs ihb σ d h
-    have hs := ihs σ d fun x hx => h x (by simp [occCount]; omega)
-    have hb := ihb σ d fun x hx => h x (by simp [occCount]; omega)
-    simp only [subst, boxDepth]; omega
+    exact max_distrib_le (ihs σ d fun x hx => h x (by simp [occCount]; omega))
+      (ihb σ d fun x hx => h x (by simp [occCount]; omega))
   · intro s b ihs ihb σ d h
-    have hs := ihs σ d fun x hx => h x (by simp [occCount]; omega)
-    have hb := ihb (liftSubst 2 σ) d fun x hx => by
-      simp only [liftSubst]
-      by_cases hx2 : x < 2
-      · simp [hx2, boxDepth]
-      · simp only [hx2, ↓reduceIte, boxDepth_rename_all.1]
-        exact h (x - 2) (by
-          have hsub : x - 2 + 2 = x := by omega
-          simp [occCount, hsub]; omega)
-    simp only [subst, boxDepth]; omega
-  · intro σ d _; simp [substOpt, boxDepthOpt]
+    exact max_distrib_le (ihs σ d fun x hx => h x (by simp [occCount]; omega))
+      (ihb _ d (boxDepth_liftSubst2 fun x hx => h x (by simp [occCount]; omega)))
+  · intro σ d _; exact Nat.zero_le _
   · intro t iht σ d h; exact iht σ d h
-  · intro σ d _; simp [substList, boxDepthList]
+  · intro σ d _; exact Nat.zero_le _
   · intro t ts iht ihts σ d h
-    have ht := iht σ d fun x hx => h x (by simp [occCountList]; omega)
-    have hts := ihts σ d fun x hx => h x (by simp [occCountList]; omega)
-    simp only [substList, boxDepthList]; omega
+    exact max_distrib_le (iht σ d fun x hx => h x (by simp [occCountList]; omega))
+      (ihts σ d fun x hx => h x (by simp [occCountList]; omega))
 
 private theorem liftRen_preimage (shift : Nat) (ρ : Nat → Nat) (y : Nat) (k? : Option Nat)
     (hk : ∀ x, ρ x = y → k? = some x) :
@@ -1643,51 +1307,32 @@ theorem occCount_rename_le_opt :
     by_cases hxy : y = ρ x
     · rw [hk x hxy.symm]; simp [hxy]
     · simp [beq_false_of_ne hxy]
-  · intro ρ y k? _; cases k? <;> simp [rename, occCount]
-  · intro s b ihs ihb ρ y k? hk
-    have hs := ihs ρ y k? hk; have hb := ihb ρ y k? hk
-    cases k? <;> simp only [rename, occCount] at * <;> omega
-  · intro ty b ihb ρ y k? hk
+  · intro _ _ k? _; cases k? <;> exact Nat.zero_le _
+  · intro _ _ ihs ihb ρ y k? hk; cases k? <;> exact Nat.add_le_add (ihs ρ y _ hk) (ihb ρ y _ hk)
+  · intro _ _ ihb ρ y k? hk
     have hb := ihb (liftRen 1 ρ) (y + 1) (Option.map (· + 1) k?) (liftRen_preimage 1 ρ y k? hk)
-    cases k? <;> simpa [rename, occCount] using hb
-  · intro f a ihf iha ρ y k? hk
-    have hf := ihf ρ y k? hk; have ha := iha ρ y k? hk
-    cases k? <;> simp only [rename, occCount] at * <;> omega
-  · intro a b iha ihb ρ y k? hk
-    have ha := iha ρ y k? hk; have hb := ihb ρ y k? hk
-    cases k? <;> simp only [rename, occCount] at * <;> omega
-  · intro s b ihs ihb ρ y k? hk
-    have hs := ihs ρ y k? hk
-    have hb := ihb (liftRen 2 ρ) (y + 2) (Option.map (· + 2) k?) (liftRen_preimage 2 ρ y k? hk)
-    cases k? <;> simpa [rename, occCount, Option.map_none, Option.map_some] using Nat.add_le_add hs hb
-  · intro ty v ihv ρ y k? hk
-    cases k? <;> simpa [rename, occCount] using ihv ρ y _ hk
-  · intro ty v ihv ρ y k? hk
-    cases k? <;> simpa [rename, occCount] using ihv ρ y _ hk
-  · intro env s _ _ ihe ihs _ _ ρ y k? hk
-    have he := ihe ρ y k? hk; have hs := ihs ρ y k? hk
-    cases k? <;> simp only [rename, occCount] at * <;> omega
-  · intro b ihb ρ y k? hk
-    cases k? <;> simpa [rename, occCount] using ihb ρ y _ hk
-  · intro f ty ihf ρ y k? hk
-    cases k? <;> simpa [rename, occCount] using ihf ρ y _ hk
-  · intro arg? b iho _ ρ y k? hk
-    cases k? <;> simpa [rename, occCount] using iho ρ y _ hk
-  · intro args b iha _ ρ y k? hk
-    cases k? <;> simpa [rename, occCount] using iha ρ y _ hk
-  · intro s b ihs ihb ρ y k? hk
-    have hs := ihs ρ y k? hk; have hb := ihb ρ y k? hk
-    cases k? <;> simp only [rename, occCount] at * <;> omega
-  · intro s b ihs ihb ρ y k? hk
-    have hs := ihs ρ y k? hk
-    have hb := ihb (liftRen 2 ρ) (y + 2) (Option.map (· + 2) k?) (liftRen_preimage 2 ρ y k? hk)
-    cases k? <;> simpa [rename, occCount, Option.map_none, Option.map_some] using Nat.add_le_add hs hb
-  · intro ρ y k? _; cases k? <;> simp [renameOpt, occCountOpt]
-  · intro t iht ρ y k? hk; exact iht ρ y k? hk
-  · intro ρ y k? _; cases k? <;> simp [renameList, occCountList]
-  · intro t ts iht ihts ρ y k? hk
-    have ht := iht ρ y k? hk; have hts := ihts ρ y k? hk
-    cases k? <;> simp only [renameList, occCountList] at * <;> omega
+    cases k? <;> exact hb
+  · intro _ _ ihf iha ρ y k? hk; cases k? <;> exact Nat.add_le_add (ihf ρ y _ hk) (iha ρ y _ hk)
+  · intro _ _ iha ihb ρ y k? hk; cases k? <;> exact Nat.add_le_add (iha ρ y _ hk) (ihb ρ y _ hk)
+  · intro _ _ ihs ihb ρ y k? hk
+    cases k? <;> exact Nat.add_le_add (ihs ρ y _ hk)
+      (ihb (liftRen 2 ρ) (y + 2) _ (liftRen_preimage 2 ρ y _ hk))
+  · intro _ _ ihv ρ y k? hk; exact ihv ρ y k? hk
+  · intro _ _ ihv ρ y k? hk; exact ihv ρ y k? hk
+  · intro _ _ _ _ ihe ihs _ _ ρ y k? hk
+    cases k? <;> exact Nat.add_le_add (ihe ρ y _ hk) (ihs ρ y _ hk)
+  · intro _ ihb ρ y k? hk; exact ihb ρ y k? hk
+  · intro _ _ ihf ρ y k? hk; exact ihf ρ y k? hk
+  · intro _ _ iho _ ρ y k? hk; exact iho ρ y k? hk
+  · intro _ _ iha _ ρ y k? hk; exact iha ρ y k? hk
+  · intro _ _ ihs ihb ρ y k? hk; cases k? <;> exact Nat.add_le_add (ihs ρ y _ hk) (ihb ρ y _ hk)
+  · intro _ _ ihs ihb ρ y k? hk
+    cases k? <;> exact Nat.add_le_add (ihs ρ y _ hk)
+      (ihb (liftRen 2 ρ) (y + 2) _ (liftRen_preimage 2 ρ y _ hk))
+  · intro _ _ k? _; cases k? <;> exact Nat.zero_le _
+  · intro _ iht ρ y k? hk; exact iht ρ y k? hk
+  · intro _ _ k? _; cases k? <;> exact Nat.zero_le _
+  · intro _ _ iht ihts ρ y k? hk; cases k? <;> exact Nat.add_le_add (iht ρ y _ hk) (ihts ρ y _ hk)
 
 /-! ## Section 3: Contexts, Disjoint Splitting, Affine-Weakened Light Linear Typing -/
 
@@ -1857,23 +1502,27 @@ theorem mkSingletonCtx_isSingleton : ∀ {n i : Nat} (A : LLLTy), i < n →
   | _ + 1, _ + 1, A, hi => .tail (mkSingletonCtx_isSingleton A (Nat.lt_of_succ_lt_succ hi))
 
 /-- Extract a singleton slice for a variable lookup `Γ[i]? = some (some A)`. -/
-theorem ctxSplit_extract_singleton : ∀ {Γ : LinCtx} {i : Nat} {A : LLLTy},
-    Γ[i]? = some (some A) →
-    ∃ Γ₁ Γ₂, CtxSplit Γ₁ Γ₂ Γ ∧ IsSingletonCtx Γ₁ i A
-  | [], _, _, h => by simp at h
-  | o :: Γ, 0, A, h => by
-      simp only [List.getElem?_cons_zero, Option.some.injEq] at h
-      subst h
-      exact ⟨some A :: List.replicate Γ.length none, none :: Γ,
-        .cons (.left A) (ctxSplit_none_left Γ), .head (allNone_replicate Γ.length)⟩
-  | o :: Γ, i + 1, A, h => by
-      simp only [List.getElem?_cons_succ] at h
-      obtain ⟨Γ₁, Γ₂, hsp, hs⟩ := ctxSplit_extract_singleton h
-      cases o with
-      | none =>
-          exact ⟨none :: Γ₁, none :: Γ₂, .cons .none hsp, .tail hs⟩
-      | some B =>
-          exact ⟨none :: Γ₁, some B :: Γ₂, .cons (.right B) hsp, .tail hs⟩
+theorem ctxSplit_extract_singleton {Γ : LinCtx} {i : Nat} {A : LLLTy}
+    (h : Γ[i]? = some (some A)) :
+    ∃ Γ₁ Γ₂, CtxSplit Γ₁ Γ₂ Γ ∧ IsSingletonCtx Γ₁ i A := by
+  induction i generalizing Γ with
+  | zero =>
+      cases Γ with
+      | nil => simp at h
+      | cons o Γ =>
+          simp only [List.getElem?_cons_zero, Option.some.injEq] at h
+          subst h
+          exact ⟨some A :: List.replicate Γ.length none, none :: Γ,
+            .cons (.left A) (ctxSplit_none_left Γ), .head (allNone_replicate Γ.length)⟩
+  | succ i ih =>
+      cases Γ with
+      | nil => simp at h
+      | cons o Γ =>
+          simp only [List.getElem?_cons_succ] at h
+          obtain ⟨Γ₁, Γ₂, hsp, hs⟩ := ih h
+          cases o with
+          | none => exact ⟨none :: Γ₁, none :: Γ₂, .cons .none hsp, .tail hs⟩
+          | some B => exact ⟨none :: Γ₁, some B :: Γ₂, .cons (.right B) hsp, .tail hs⟩
 
 /-- Outer type of a `paraProm` premise tagged by `(isBang, innerTy)`: `(true, A) ↦ !A`,
 `(false, B) ↦ §B`. -/
@@ -2039,11 +1688,24 @@ theorem HasLLLType.inductWithList
       htensorI htensorE hoplusIL hoplusIR hoplusE hforallI hforallE hlight0 hlight1 hpara hweak
       hcont hnil hcons⟩
 
+private theorem hasLLLTypeList_recOn
+    {P : ∀ {Γ ts As}, HasLLLTypeList Γ ts As → Prop}
+    (hnil : ∀ {Γ}, P (Γ := Γ) .nil)
+    (hcons : ∀ {Γ₁ Γ₂ Γ t ts A As} (hsp : CtxSplit Γ₁ Γ₂ Γ)
+      (ht : HasLLLType Γ₁ t A) (hts : HasLLLTypeList Γ₂ ts As),
+      P hts → P (.cons hsp ht hts))
+    {Γ : LinCtx} {ts : List LLLTerm} {As : List LLLTy}
+    (h : HasLLLTypeList Γ ts As) : P h := by
+  refine HasLLLTypeList.rec (motive_1 := fun _ _ _ _ => True) (motive_2 := fun _ _ _ h => P h)
+    ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hnil
+    (fun hsp ht hts _ ih => hcons hsp ht hts ih) h
+  all_goals intros; trivial
+
 /-- `HasLLLTypeList` implies matching lengths of terms and types. -/
-theorem HasLLLTypeList.length_eq : ∀ {Γ : LinCtx} {ts : List LLLTerm} {As : List LLLTy},
-    HasLLLTypeList Γ ts As → ts.length = As.length
-  | _, _, _, .nil => rfl
-  | _, _ :: _, _ :: _, .cons _ _ hts => by simp [HasLLLTypeList.length_eq hts]
+theorem HasLLLTypeList.length_eq {Γ : LinCtx} {ts : List LLLTerm} {As : List LLLTy}
+    (h : HasLLLTypeList Γ ts As) : ts.length = As.length :=
+  hasLLLTypeList_recOn (P := fun { _ ts As _} => ts.length = As.length)
+    rfl (fun _ _ _ ih => congrArg Nat.succ ih) h
 
 /-- Splitting a list typing derivation over `xs ++ ys` (for `HasLLLTypeList`). -/
 theorem HasLLLTypeList.append_inv {Γ : LinCtx} {xs ys : List LLLTerm} {Zs : List LLLTy}
@@ -2106,13 +1768,17 @@ theorem HasLLLType.weakenSplit_all :
     exact .cons hsp_top ht (ihts hsp_ts)
 
 /-- Concatenation of `HasLLLTypeList` derivations along `CtxSplit`. -/
-theorem HasLLLTypeList.append : ∀ {Γ₁ Γ₂ Γ : LinCtx} {xs ys : List LLLTerm} {Xs Ys : List LLLTy},
-    CtxSplit Γ₁ Γ₂ Γ → HasLLLTypeList Γ₁ xs Xs → HasLLLTypeList Γ₂ ys Ys →
-    HasLLLTypeList Γ (xs ++ ys) (Xs ++ Ys)
-  | _, _, _, _, _, _, _, hsp, .nil, hys => HasLLLType.weakenSplit_all.2 hys hsp.symm
-  | _, _, _, _ :: _, _, _ :: _, _, hsp, .cons hsp₁ hx hrest, hys => by
+theorem HasLLLTypeList.append {Γ₁ Γ₂ Γ : LinCtx} {xs ys : List LLLTerm} {Xs Ys : List LLLTy}
+    (hsp : CtxSplit Γ₁ Γ₂ Γ) (h₁ : HasLLLTypeList Γ₁ xs Xs) (h₂ : HasLLLTypeList Γ₂ ys Ys) :
+    HasLLLTypeList Γ (xs ++ ys) (Xs ++ Ys) :=
+  hasLLLTypeList_recOn
+    (P := fun {Γ₁ xs Xs _} => ∀ (Γ₂ Γ : LinCtx), CtxSplit Γ₁ Γ₂ Γ → HasLLLTypeList Γ₂ ys Ys →
+      HasLLLTypeList Γ (xs ++ ys) (Xs ++ Ys))
+    (fun _ _ hsp h₂ => HasLLLType.weakenSplit_all.2 h₂ hsp.symm)
+    (fun hsp₁ hx _ ih Γ₂ Γ hsp h₂ => by
       obtain ⟨Γ_rest, hsp_rest, hsp_top⟩ := hsp₁.assoc_right hsp
-      exact .cons hsp_top hx (HasLLLTypeList.append hsp_rest hrest hys)
+      exact .cons hsp_top hx (ih Γ₂ Γ_rest hsp_rest h₂))
+    h₁ Γ₂ Γ hsp h₂
 
 private def slotWt : Option (Option LLLTy) → Nat
   | some (some _) => 1
@@ -2132,6 +1798,21 @@ private theorem getElem?_some_lt {α : Type _} :
   | _ :: _, 0, _, _ => Nat.zero_lt_succ _
   | _ :: xs, _ + 1, _, h => Nat.succ_lt_succ (getElem?_some_lt (xs := xs) h)
 
+private theorem occ_closed_split {Γ₁ Γ₂ Γ : LinCtx} (hsp : CtxSplit Γ₁ Γ₂ Γ)
+    {n₁ n₂ : Nat → Nat} {c₁ c₂ : Nat → Bool}
+    (h1 : (∀ x, n₁ x ≤ slotWt (Γ₁[x]?)) ∧ c₁ Γ₁.length = true)
+    (h2 : (∀ x, n₂ x ≤ slotWt (Γ₂[x]?)) ∧ c₂ Γ₂.length = true) :
+    (∀ x, n₁ x + n₂ x ≤ slotWt (Γ[x]?)) ∧ (c₁ Γ.length && c₂ Γ.length) = true :=
+  ⟨fun x => Nat.le_trans (Nat.add_le_add (h1.1 x) (h2.1 x)) (Nat.le_of_eq (slotWt_split hsp x)),
+   (Bool.and_eq_true _ _).mpr ⟨hsp.length_eq.1 ▸ h1.2, hsp.length_eq.2 ▸ h2.2⟩⟩
+
+private theorem occ_closed_tm {Γ₁ Γ₂ Γ : LinCtx} (hsp : CtxSplit Γ₁ Γ₂ Γ) {s b : LLLTerm}
+    (h1 : (∀ x, occCount x s ≤ slotWt (Γ₁[x]?)) ∧ closedAt Γ₁.length s = true)
+    (h2 : (∀ x, occCount x b ≤ slotWt (Γ₂[x]?)) ∧ closedAt Γ₂.length b = true) :
+    (∀ x, occCount x s + occCount x b ≤ slotWt (Γ[x]?)) ∧
+      (closedAt Γ.length s && closedAt Γ.length b) = true :=
+  occ_closed_split (c₁ := fun k => closedAt k s) (c₂ := fun k => closedAt k b) hsp h1 h2
+
 /-- `hasLLLType_occCount_and_closed`: Every well-typed term uses each variable at most once
 (`occCount x t ≤ 1`, `0` at `none` slots) and has all free variables strictly below `Γ.length`. -/
 theorem hasLLLType_occCount_and_closed :
@@ -2143,73 +1824,41 @@ theorem hasLLLType_occCount_and_closed :
         closedAtList Γ.length ts = true) := by
   refine HasLLLType.inductWithList ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
   · intro Γ i A hi
-    have hlt : i < Γ.length := getElem?_some_lt hi
-    refine ⟨fun x => ?_, ?_⟩
-    · by_cases hx : x = i
-      · subst hx; simp [occCount, hi, slotWt]
-      · simp [occCount, beq_false_of_ne hx]
-    · simp [closedAt, hlt]
-  · intro Γ; refine ⟨fun _ => by simp [occCount], rfl⟩
-  · intro Γ₁ Γ₂ Γ s b C hsp _ _ ⟨ihs₁, ihs₂⟩ ⟨ihb₁, ihb₂⟩
-    have hl := hsp.length_eq
-    refine ⟨fun x => ?_, ?_⟩
-    · have := ihs₁ x; have := ihb₁ x; have := slotWt_split hsp x; simp [occCount]; omega
-    · simp only [closedAt, Bool.and_eq_true]; exact ⟨hl.1 ▸ ihs₂, hl.2 ▸ ihb₂⟩
-  · intro Γ A B b _ ⟨ihb₁, ihb₂⟩
-    refine ⟨fun x => ?_, by simpa [closedAt] using ihb₂⟩
-    simpa [occCount, slotWt] using ihb₁ (x + 1)
-  · intro Γ₁ Γ₂ Γ A B f a hsp _ _ ⟨ihf₁, ihf₂⟩ ⟨iha₁, iha₂⟩
-    have hl := hsp.length_eq
-    refine ⟨fun x => ?_, ?_⟩
-    · have := ihf₁ x; have := iha₁ x; have := slotWt_split hsp x; simp [occCount]; omega
-    · simp only [closedAt, Bool.and_eq_true]; exact ⟨hl.1 ▸ ihf₂, hl.2 ▸ iha₂⟩
-  · intro Γ₁ Γ₂ Γ A B a b hsp _ _ ⟨iha₁, iha₂⟩ ⟨ihb₁, ihb₂⟩
-    have hl := hsp.length_eq
-    refine ⟨fun x => ?_, ?_⟩
-    · have := iha₁ x; have := ihb₁ x; have := slotWt_split hsp x; simp [occCount]; omega
-    · simp only [closedAt, Bool.and_eq_true]; exact ⟨hl.1 ▸ iha₂, hl.2 ▸ ihb₂⟩
-  · intro Γ₁ Γ₂ Γ A B C s b hsp _ _ ⟨ihs₁, ihs₂⟩ ⟨ihb₁, ihb₂⟩
-    have hl := hsp.length_eq
-    refine ⟨fun x => ?_, ?_⟩
-    · have := ihs₁ x; have hb := ihb₁ (x + 2); simp only [List.getElem?_cons_succ] at hb
-      have := slotWt_split hsp x; simp [occCount]; omega
-    · simp only [closedAt, Bool.and_eq_true]; exact ⟨hl.1 ▸ ihs₂, by simpa [hl.2] using ihb₂⟩
-  · intro Γ A B v _ ⟨ihv₁, ihv₂⟩; exact ⟨ihv₁, ihv₂⟩
-  · intro Γ A B v _ ⟨ihv₁, ihv₂⟩; exact ⟨ihv₁, ihv₂⟩
-  · intro Γ₁ Γ₂ Γ Bs A B C env s u₁ u₂ hsp _ _ _ _ ⟨ihe₁, ihe₂⟩ ⟨ihs₁, ihs₂⟩ _ _
-    have hl := hsp.length_eq
-    refine ⟨fun x => ?_, ?_⟩
-    · have := ihe₁ x; have := ihs₁ x; have := slotWt_split hsp x; simp [occCount]; omega
-    · simp only [closedAt, Bool.and_eq_true]; exact ⟨hl.2 ▸ ihe₂, hl.1 ▸ ihs₂⟩
-  · intro Γ A b _ ⟨ihb₁, ihb₂⟩
-    refine ⟨fun x => ?_, ?_⟩
-    · have h := ihb₁ x
-      simp only [ctxTyRename, List.getElem?_map, slotWt] at h ⊢
-      cases hΓ : Γ[x]? with
-      | none => simpa [occCount, hΓ] using h
-      | some o => cases o <;> simpa [occCount, hΓ] using h
-    · simpa [closedAt, ctxTyRename] using ihb₂
-  · intro Γ A B f _ ⟨ihf₁, ihf₂⟩; exact ⟨ihf₁, ihf₂⟩
-  · intro Γ A b _ _; refine ⟨fun _ => by simp [occCount, occCountOpt], rfl⟩
-  · intro Γ A B s b _ _ ⟨ihs₁, ihs₂⟩ _; exact ⟨ihs₁, ihs₂⟩
-  · intro Γ Bs C args b _ _ ⟨iha₁, iha₂⟩ _; exact ⟨iha₁, iha₂⟩
-  · intro Γ₁ Γ₂ Γ A C s b hsp _ _ ⟨ihs₁, ihs₂⟩ ⟨ihb₁, ihb₂⟩
-    have hl := hsp.length_eq
-    refine ⟨fun x => ?_, ?_⟩
-    · have := ihs₁ x; have := ihb₁ x; have := slotWt_split hsp x; simp [occCount]; omega
-    · simp only [closedAt, Bool.and_eq_true]; exact ⟨hl.1 ▸ ihs₂, hl.2 ▸ ihb₂⟩
-  · intro Γ₁ Γ₂ Γ A C s b hsp _ _ ⟨ihs₁, ihs₂⟩ ⟨ihb₁, ihb₂⟩
-    have hl := hsp.length_eq
-    refine ⟨fun x => ?_, ?_⟩
-    · have := ihs₁ x; have hb := ihb₁ (x + 2); simp only [List.getElem?_cons_succ] at hb
-      have := slotWt_split hsp x; simp [occCount]; omega
-    · simp only [closedAt, Bool.and_eq_true]; exact ⟨hl.1 ▸ ihs₂, by simpa [hl.2] using ihb₂⟩
-  · intro Γ; refine ⟨fun _ => by simp [occCountList], rfl⟩
-  · intro Γ₁ Γ₂ Γ t ts A As hsp _ _ ⟨iht₁, iht₂⟩ ⟨ihts₁, ihts₂⟩
-    have hl := hsp.length_eq
-    refine ⟨fun x => ?_, ?_⟩
-    · have := iht₁ x; have := ihts₁ x; have := slotWt_split hsp x; simp [occCountList]; omega
-    · simp only [closedAtList, Bool.and_eq_true]; exact ⟨hl.1 ▸ iht₂, hl.2 ▸ ihts₂⟩
+    refine ⟨fun x => ?_, by simp [closedAt, getElem?_some_lt hi]⟩
+    by_cases hx : x = i
+    · subst hx; simp [occCount, hi, slotWt]
+    · simp [occCount, beq_false_of_ne hx]
+  · intro _; exact ⟨fun _ => Nat.zero_le _, rfl⟩
+  · intro _ _ _ _ _ _ hsp _ _ hs hb; exact occ_closed_tm hsp hs hb
+  · intro _ _ _ _ _ ih; exact ⟨fun x => ih.1 (x + 1), ih.2⟩
+  · intro _ _ _ _ _ _ _ hsp _ _ hf ha; exact occ_closed_tm hsp hf ha
+  · intro _ _ _ _ _ _ _ hsp _ _ ha hb; exact occ_closed_tm hsp ha hb
+  · intro _ _ _ _ _ _ _ _ hsp _ _ hs hb
+    exact occ_closed_split (c₁ := fun k => closedAt k _) (c₂ := fun k => closedAt (k + 2) _)
+      hsp hs ⟨fun x => hb.1 (x + 2), hb.2⟩
+  · intro _ _ _ _ _ ih; exact ih
+  · intro _ _ _ _ _ ih; exact ih
+  · intro _ _ _ _ _ _ _ _ _ _ _ hsp _ _ _ _ he hs _ _
+    exact occ_closed_split (c₁ := fun k => closedAtList k _) (c₂ := fun k => closedAt k _)
+      hsp.symm he hs
+  · intro Γ _ _ _ ⟨ihb₁, ihb₂⟩
+    refine ⟨fun x => ?_, by simpa [closedAt, ctxTyRename] using ihb₂⟩
+    have h := ihb₁ x
+    simp only [ctxTyRename, List.getElem?_map, slotWt] at h ⊢
+    cases hΓ : Γ[x]? with
+    | none => simpa [occCount, hΓ] using h
+    | some o => cases o <;> simpa [occCount, hΓ] using h
+  · intro _ _ _ _ _ ih; exact ih
+  · intro _ _ _ _ _; exact ⟨fun _ => Nat.zero_le _, rfl⟩
+  · intro _ _ _ _ _ _ _ hs _; exact hs
+  · intro _ _ _ _ _ _ _ ha _; exact ha
+  · intro _ _ _ _ _ _ _ hsp _ _ hs hb; exact occ_closed_tm hsp hs hb
+  · intro _ _ _ _ _ _ _ hsp _ _ hs hb
+    exact occ_closed_split (c₁ := fun k => closedAt k _) (c₂ := fun k => closedAt (k + 2) _)
+      hsp hs ⟨fun x => hb.1 (x + 2), hb.2⟩
+  · intro _; exact ⟨fun _ => Nat.zero_le _, rfl⟩
+  · intro _ _ _ _ _ _ _ hsp _ _ ht hts
+    exact occ_closed_split (c₁ := fun k => closedAt k _) (c₂ := fun k => closedAtList k _) hsp ht hts
 
 /-- `ctxTyRename` expressed as `ctxTySubst`. -/
 theorem ctxTyRename_eq_ctxTySubst (ρ : Nat → Nat) (Γ : LinCtx) :
@@ -2382,19 +2031,19 @@ private theorem RenameCtx.liftTwo (A B : LLLTy) {Γ Δ : LinCtx} {ρ : Nat → N
       have hsub : x - 1 - 1 = x - 2 := by omega
       simp only [hx0, hx1, hx2, ↓reduceIte, hsub]
 
-private theorem IsSingletonCtx.tyRename (f : Nat → Nat) {Γ : LinCtx} {i : Nat} {A : LLLTy}
-    (h : IsSingletonCtx Γ i A) : IsSingletonCtx (ctxTyRename f Γ) i (LightLinearLogic.tyRename f A) := by
+private theorem IsSingletonCtx.tyRenameCtx (f : Nat → Nat) {Γ : LinCtx} {i : Nat} {A : LLLTy}
+    (h : IsSingletonCtx Γ i A) : IsSingletonCtx (ctxTyRename f Γ) i (tyRename f A) := by
   induction h with
-  | head hn => exact .head (allNone_mapCtx (LightLinearLogic.tyRename f) hn)
+  | head hn => exact .head (allNone_mapCtx (tyRename f) hn)
   | tail _ ih => exact .tail ih
 
-private theorem RenameCtx.tyRename (f : Nat → Nat) {Γ Δ : LinCtx} {ρ : Nat → Nat}
+private theorem RenameCtx.tyRenameCtx (f : Nat → Nat) {Γ Δ : LinCtx} {ρ : Nat → Nat}
     (h : RenameCtx Γ Δ ρ) : RenameCtx (ctxTyRename f Γ) (ctxTyRename f Δ) ρ := by
   induction h with
   | nil => exact .nil
   | consNone _ ih => exact .consNone ih
   | consSome hsp hs _ ih =>
-      exact .consSome (ctxSplit_mapCtx (LightLinearLogic.tyRename f) hsp) (hs.tyRename f) ih
+      exact .consSome (ctxSplit_mapCtx (tyRename f) hsp) (hs.tyRenameCtx f) ih
 
 /-- Master Variable Renaming Theorem for `HasLLLType` and `HasLLLTypeList`. -/
 theorem HasLLLType.rename_all :
@@ -2422,7 +2071,7 @@ theorem HasLLLType.rename_all :
   · intro Γ₁ Γ₂ Γ Bs A B C env s u₁ u₂ hsp _ _ hu₁ hu₂ ihe ihs _ _ Δ ρ hr
     obtain ⟨Δ₁, Δ₂, hdsp, hr₁, hr₂⟩ := hr.split hsp
     exact .oplusE hdsp (ihe hr₂) (ihs hr₁) hu₁ hu₂
-  · intro Γ A b _ ihb Δ ρ hr; exact .forallI (ihb (hr.tyRename Nat.succ))
+  · intro Γ A b _ ihb Δ ρ hr; exact .forallI (ihb (hr.tyRenameCtx Nat.succ))
   · intro Γ A B f _ ihf Δ ρ hr; exact .forallE (ihf hr)
   · intro Γ A b hb _ Δ ρ _; exact .lightProm0 hb
   · intro Γ A B s b _ hb ihs _ Δ ρ hr; exact .lightProm1 (ihs hr) hb
@@ -2689,24 +2338,28 @@ private theorem SubstCtx.weakenSplit {Γ Δ₁ Δ₂ Δ : LinCtx} {σ : Nat → 
       obtain ⟨Δ_mid, hsp_mid, hsp_top⟩ := hd.assoc_right hsp
       exact .consSome hsp_top hs (ih hsp_mid)
 
-private theorem substCtx_prefix : ∀ {As : List LLLTy} {vs : List LLLTerm} {Γ_vs Γ_u Γ : LinCtx},
-    CtxSplit Γ_vs Γ_u Γ →
-    HasLLLTypeList Γ_vs vs As →
+private theorem substCtx_prefix {As : List LLLTy} {vs : List LLLTerm} {Γ_vs Γ_u Γ : LinCtx}
+    (hsp : CtxSplit Γ_vs Γ_u Γ) (hvs : HasLLLTypeList Γ_vs vs As) :
     SubstCtx (As.map some ++ Γ_u) Γ
-      (fun x => if h : x < vs.length then vs[x]'h else .var (x - vs.length))
-  | [], [], _, _, _, hsp, .nil => by
+      (fun x => if h : x < vs.length then vs[x]'h else .var (x - vs.length)) :=
+  hasLLLTypeList_recOn
+    (P := fun {Γ_vs vs As _} => ∀ (Γ_u Γ : LinCtx), CtxSplit Γ_vs Γ_u Γ →
+      SubstCtx (As.map some ++ Γ_u) Γ
+        (fun x => if _ : x < vs.length then vs[x] else .var (x - vs.length)))
+    (fun _ _ hsp => by
       refine ((SubstCtx.id _).weakenSplit hsp.symm).congr fun x => ?_
-      simp [Nat.not_lt_zero]
-  | _ :: _, _ :: xs, _, Γ_u, Γ, hsp, .cons hsp_x hx hxs => by
+      simp [Nat.not_lt_zero])
+    (fun hsp_x hx hxs ih Γ_u Γ hsp => by
       obtain ⟨Γ_mid, hsp_rest, hsp_top⟩ := hsp_x.assoc_right hsp
       have hlen := hxs.length_eq
-      refine .consSome hsp_top (by simp [hx]) ((substCtx_prefix hsp_rest hxs).congr fun y => ?_)
+      refine .consSome hsp_top (by simp [hx]) ((ih Γ_u Γ_mid hsp_rest).congr fun y => ?_)
       simp only [List.length_cons]
-      by_cases hy : y < xs.length
-      · have hy1 : y + 1 < xs.length + 1 := by omega
-        simp [hy, hy1]
-      · have hy1 : ¬ y + 1 < xs.length + 1 := by omega
-        simp [hy, hy1]
+      split <;> rename_i hy
+      · have hy1 : y + 1 < _ + 1 := Nat.succ_lt_succ hy
+        simp [hy1]
+      · have hy1 : ¬ y + 1 < _ + 1 := fun h => hy (Nat.lt_of_succ_lt_succ h)
+        simp [hy1])
+    hvs Γ_u Γ hsp
 
 private theorem renameCtx_appendNone (Post : LinCtx) :
     ∀ Γ : LinCtx, RenameCtx Γ (Γ ++ List.replicate Post.length none) id
@@ -2748,6 +2401,25 @@ private theorem SubstCtx.padRep : ∀ (n : Nat) {Γ Δ : LinCtx} {σ : Nat → L
       simp only [rename_comp_all.1]
       exact rename_congr_all.1 (σ x) fun y => by simp; omega
 
+private theorem substSplice_pad {Γ Δ : LinCtx} {n m : Nat} {v : LLLTerm}
+    (h : SubstCtx Γ Δ (fun x => rename (· + 1)
+      (if x < n then .var x else if x == n then rename (· + n) v else .var (x - 1 + m)))) :
+    SubstCtx Γ Δ (fun x => if x + 1 < n + 1 then .var (x + 1)
+      else if x + 1 == n + 1 then rename (· + (n + 1)) v else .var (x + 1 - 1 + m)) := by
+  refine h.congr fun x => ?_
+  by_cases hx1 : x < n
+  · have hx2 : x + 1 < n + 1 := by omega
+    simp [hx1, hx2, rename]
+  · by_cases hxeq : x = n
+    · rcases hxeq with rfl
+      simp only [Nat.lt_irrefl, ↓reduceIte, beq_self_eq_true, rename_comp_all.1]
+      exact rename_congr_all.1 v fun y => by simp; omega
+    · have hx2 : ¬ x + 1 < n + 1 := by omega
+      have hne1 : (x == n) = false := beq_false_of_ne hxeq
+      have hne2 : (x + 1 == n + 1) = false := beq_false_of_ne (by omega)
+      simp only [hx1, hne1, hx2, hne2, Bool.false_eq_true, ↓reduceIte, rename]
+      congr 1; omega
+
 /-- Splice substitution `substSplice As₁.length Mid.length v body` preserves `HasLLLType`. -/
 theorem HasLLLType.substSplice {As₁ As₂ Mid : LinCtx} {A C : LLLTy} {v body : LLLTerm}
     (hbody : HasLLLType (As₁ ++ [some A] ++ As₂) body C)
@@ -2775,47 +2447,14 @@ theorem HasLLLType.substSplice {As₁ As₂ Mid : LinCtx} {A C : LLLTy} {v body 
       refine .consSome hsp hv_ext (hrest.congr fun x => ?_)
       simp
   | cons o As₁ ih =>
-      have hsub_pad := ih.padOne
+      have hsub_pad := substSplice_pad ih.padOne
       cases o with
-      | none =>
-          refine .consNone (hsub_pad.congr fun x => ?_)
-          simp only [List.length_cons]
-          by_cases hx1 : x < As₁.length
-          · have hx2 : x + 1 < As₁.length + 1 := by omega
-            simp [hx1, hx2, rename]
-          · by_cases hxeq : x = As₁.length
-            · subst hxeq
-              have hx2 : ¬ As₁.length + 1 < As₁.length + 1 := by omega
-              simp only [Nat.lt_irrefl, ↓reduceIte, beq_self_eq_true, hx2, rename_comp_all.1]
-              exact rename_congr_all.1 v fun y => by simp; omega
-            · have hx2 : ¬ x + 1 < As₁.length + 1 := by omega
-              have hne1 : (x == As₁.length) = false := beq_false_of_ne hxeq
-              have hne2 : (x + 1 == As₁.length + 1) = false := beq_false_of_ne (by omega)
-              simp only [hx1, hne1, hx2, hne2, Bool.false_eq_true, ↓reduceIte, rename]
-              congr 1; omega
+      | none => exact .consNone hsub_pad
       | some B =>
           have hsp : CtxSplit (some B :: List.replicate (As₁ ++ Mid ++ As₂).length none)
               (none :: (As₁ ++ Mid ++ As₂)) (some B :: (As₁ ++ Mid ++ As₂)) :=
             .cons (.left B) (ctxSplit_none_left _)
-          have hrest : SubstCtx (As₁ ++ [some A] ++ As₂) (none :: (As₁ ++ Mid ++ As₂))
-              (fun x => if x + 1 < As₁.length + 1 then .var (x + 1)
-                else if x + 1 == As₁.length + 1 then rename (· + (As₁.length + 1)) v
-                else .var (x + 1 - 1 + Mid.length)) := by
-            refine hsub_pad.congr fun x => ?_
-            by_cases hx1 : x < As₁.length
-            · have hx2 : x + 1 < As₁.length + 1 := by omega
-              simp [hx1, hx2, rename]
-            · by_cases hxeq : x = As₁.length
-              · subst hxeq
-                have hx2 : ¬ As₁.length + 1 < As₁.length + 1 := by omega
-                simp only [Nat.lt_irrefl, ↓reduceIte, beq_self_eq_true, hx2, rename_comp_all.1]
-                exact rename_congr_all.1 v fun y => by simp; omega
-              · have hx2 : ¬ x + 1 < As₁.length + 1 := by omega
-                have hne1 : (x == As₁.length) = false := beq_false_of_ne hxeq
-                have hne2 : (x + 1 == As₁.length + 1) = false := beq_false_of_ne (by omega)
-                simp only [hx1, hne1, hx2, hne2, Bool.false_eq_true, ↓reduceIte, rename]
-                congr 1; omega
-          exact SubstCtx.consSome (A := B) hsp (.var (by simp)) hrest
+          exact SubstCtx.consSome (A := B) hsp (.var (by simp)) hsub_pad
 
 /-! ## Section 4: `LLLStep` Reduction, Subject Reduction, Depth, Renaming, and Substitution -/
 
@@ -3120,6 +2759,40 @@ private theorem boxDepth_substSplice_le (i m : Nat) (b₀ b : LLLTerm) :
       · simp [hx, hxeq, boxDepth_rename_all.1]
       · simp [hx, hxeq, boxDepth]
 
+private theorem max3_swap {a b c : Nat} : max a (max b c) ≤ max (max a b) c :=
+  Nat.max_le.mpr ⟨Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _),
+    max_le_max (Nat.le_max_right _ _) (Nat.le_refl _)⟩
+
+private theorem max_case_comm {s env scrut u₁ u₂ : Nat} :
+    max s (max (max env scrut) (max u₁ u₂)) ≤ max (max env (max s scrut)) (max u₁ u₂) :=
+  Nat.max_le.mpr
+    ⟨Nat.le_trans (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _)),
+     Nat.max_le.mpr
+      ⟨Nat.le_trans (max_le_max (Nat.le_refl _) (Nat.le_max_right _ _)) (Nat.le_max_left _ _),
+       Nat.le_max_right _ _⟩⟩
+
+private theorem max_add_box {a b c d : Nat} (ha : a ≤ b) (hc : c ≤ d) :
+    max a (c + 1) ≤ max b (d + 1) :=
+  max_le_max ha (Nat.add_le_add_right hc 1)
+
+private theorem max_succ_le {a b m : Nat} (ha : a + 1 ≤ m) (hb : b + 1 ≤ m) : max a b + 1 ≤ m := by
+  by_cases h : a ≤ b
+  · rwa [Nat.max_eq_right h]
+  · rwa [Nat.max_eq_left (Nat.le_of_not_ge h)]
+
+private theorem boxDepth_mem_le_para (vs₁ vs₂ : List LLLTerm) (v b : LLLTerm) :
+    boxDepth v ≤ max (boxDepthList (vs₁ ++ [v] ++ vs₂)) (boxDepth b + 1) := by
+  simp only [boxDepthList_append, boxDepthList]
+  exact Nat.le_trans (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_right _ _)
+    (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _)))
+
+private theorem boxDepthList_splice_le (vs₁ mid vs₂ : List LLLTerm) (v b : LLLTerm)
+    (h : boxDepthList mid ≤ boxDepth v) :
+    boxDepthList (vs₁ ++ mid ++ vs₂) ≤ max (boxDepthList (vs₁ ++ [v] ++ vs₂)) (boxDepth b + 1) := by
+  simp only [boxDepthList_append, boxDepthList]
+  exact Nat.le_trans (max_le_max (max_le_max (Nat.le_refl _) (Nat.le_trans h (Nat.le_max_left _ _)))
+    (Nat.le_refl _)) (Nat.le_max_left _ _)
+
 /-- Stratified Depth Preservation (`lllStep_preserves_depth`): no `LLLStep` increases `boxDepth`. -/
 theorem lllStep_preserves_depth :
     (∀ {t t'}, LLLStep t t' → boxDepth t' ≤ boxDepth t) ∧
@@ -3127,79 +2800,108 @@ theorem lllStep_preserves_depth :
   refine LLLStep.inductWithList ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
       ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
       ?_ ?_ ?_ ?_ ?_ ?_
-  · intro b; simp [boxDepth]
-  · intro ty b a _; have h := boxDepth_substTop_le a b; simp only [boxDepth] at h ⊢; omega
-  · intro a b u _ _; have h := boxDepth_substPair_le a b u; simp only [boxDepth] at h ⊢; omega
+  · intro b; exact Nat.le_max_right _ _
+  · intro ty b a _; exact boxDepth_substTop_le a b
+  · intro a b u _ _; exact Nat.le_trans (boxDepth_substPair_le a b u) (Nat.le_of_eq (Nat.max_comm _ _))
   · intro env ty v u₁ u₂ _ _ _
-    have h := boxDepth_substPrefix_le (v :: env) u₁; simp only [boxDepth, boxDepthList] at h ⊢; omega
+    refine Nat.le_trans (boxDepth_substPrefix_le (v :: env) u₁) (Nat.max_le.mpr ⟨?_, Nat.max_le.mpr ⟨?_, ?_⟩⟩)
+    · exact Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _)
+    · exact Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _)
+    · exact Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _)
   · intro env ty v u₁ u₂ _ _ _
-    have h := boxDepth_substPrefix_le (v :: env) u₂; simp only [boxDepth, boxDepthList] at h ⊢; omega
-  · intro b ty; simp only [tySubstTermTop, boxDepth, boxDepth_tySubstTerm_all.1]; omega
-  · intro b₀ u; simp only [boxDepth, boxDepthOpt]; omega
-  · intro s b₀ u; simp only [boxDepth, boxDepthOpt]; omega
+    refine Nat.le_trans (boxDepth_substPrefix_le (v :: env) u₂) (Nat.max_le.mpr ⟨?_, Nat.max_le.mpr ⟨?_, ?_⟩⟩)
+    · exact Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)
+    · exact Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _)
+    · exact Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _)
+  · intro b ty; simp only [tySubstTermTop, boxDepth, boxDepth_tySubstTerm_all.1]; exact Nat.le_refl _
+  · intro b₀ u; exact Nat.le_max_right _ _
+  · intro s b₀ u; exact max_le_max (Nat.le_max_left _ _) (Nat.le_refl _)
   · intro b₀ u _ _ _
-    have h := boxDepth_substPair_le (.lightProm none b₀) (.lightProm none b₀) u
-    simp only [boxDepth, boxDepthOpt] at h ⊢; omega
+    refine Nat.le_trans (boxDepth_substPair_le (.lightProm none b₀) (.lightProm none b₀) u) ?_
+    exact Nat.max_le.mpr ⟨Nat.le_max_right _ _, Nat.max_le.mpr ⟨Nat.le_max_left _ _, Nat.le_max_left _ _⟩⟩
   · intro s b₀ u _ _ _ _
     have h := boxDepth_subst_le_all.1 u
       (fun | 0 => .lightProm (some (.var 0)) b₀ | 1 => .lightProm (some (.var 1)) b₀ | x + 2 => .var (x + 2))
       (boxDepth b₀ + 1) fun
-      | 0, _ => by simp [boxDepth, boxDepthOpt]
-      | 1, _ => by simp [boxDepth, boxDepthOpt]
-      | _ + 2, _ => by simp [boxDepth]
-    simp only [substContract1, boxDepth, boxDepthOpt] at h ⊢; omega
-  · intro b₀ b _ _ _; have h := boxDepth_substTop_le b₀ b; simp only [boxDepth, boxDepthOpt] at h ⊢; omega
-  · intro s b₀ b _ _ _ _; have h := boxDepth_substTop_le b₀ b; simp only [boxDepth, boxDepthOpt] at h ⊢; omega
+      | 0, _ => Nat.max_le.mpr ⟨Nat.zero_le _, Nat.le_refl _⟩
+      | 1, _ => Nat.max_le.mpr ⟨Nat.zero_le _, Nat.le_refl _⟩
+      | _ + 2, _ => Nat.zero_le _
+    exact Nat.max_le.mpr ⟨Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _),
+      Nat.le_trans h (Nat.max_le.mpr ⟨Nat.le_max_right _ _,
+        Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _)⟩)⟩
+  · intro b₀ b _ _ _
+    exact Nat.max_le.mpr ⟨Nat.zero_le _,
+      Nat.le_trans (Nat.add_le_add_right (boxDepth_substTop_le b₀ b) 1)
+        (max_succ_le (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _)))⟩
+  · intro s b₀ b _ _ _ _
+    exact Nat.max_le.mpr ⟨Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _),
+      Nat.le_trans (Nat.add_le_add_right (boxDepth_substTop_le b₀ b) 1)
+        (max_succ_le (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _)))⟩
   · intro vs₁ vs₂ b₀ b _ _
-    have h := boxDepth_substSplice_le vs₁.length 0 b₀ b
-    simp only [boxDepth, boxDepthList_append, boxDepthList, boxDepthOpt] at h ⊢; omega
+    exact Nat.max_le.mpr
+      ⟨by have h0 := boxDepthList_splice_le vs₁ [] vs₂ (.lightProm none b₀) b (Nat.zero_le _)
+          rw [List.append_nil] at h0; exact h0,
+       Nat.le_trans (Nat.add_le_add_right (boxDepth_substSplice_le vs₁.length 0 b₀ b) 1)
+        (max_succ_le (Nat.le_max_right _ _)
+          (Nat.le_trans (Nat.le_max_right _ _) (boxDepth_mem_le_para vs₁ vs₂ (.lightProm none b₀) b)))⟩
   · intro vs₁ vs₂ s b₀ b _ _ _
-    have h := boxDepth_substSplice_le vs₁.length 1 b₀ b
-    simp only [boxDepth, boxDepthList_append, boxDepthList, boxDepthOpt] at h ⊢; omega
+    exact Nat.max_le.mpr
+      ⟨boxDepthList_splice_le vs₁ [s] vs₂ (.lightProm (some s) b₀) b
+          (Nat.max_le.mpr ⟨Nat.le_max_left _ _, Nat.zero_le _⟩),
+       Nat.le_trans (Nat.add_le_add_right (boxDepth_substSplice_le vs₁.length 1 b₀ b) 1)
+        (max_succ_le (Nat.le_max_right _ _)
+          (Nat.le_trans (Nat.le_max_right _ _)
+            (boxDepth_mem_le_para vs₁ vs₂ (.lightProm (some s) b₀) b)))⟩
   · intro vs₁ vs₂ args b₀ b _ _ _
-    have h := boxDepth_substSplice_le vs₁.length args.length b₀ b
-    simp only [boxDepth, boxDepthList_append, boxDepthList] at h ⊢; omega
-  · intro s a b; simp only [boxDepth]; omega
-  · intro s a b; simp only [boxDepth, boxDepth_rename_all.1]; omega
-  · intro s f a; simp only [boxDepth]; omega
-  · intro s f a; simp only [boxDepth, boxDepth_rename_all.1]; omega
-  · intro s p b; simp only [boxDepth]; omega
-  · intro s p b; simp only [boxDepth, boxDepth_rename_all.1]; omega
-  · intro env s scrut u₁ u₂; simp only [boxDepth]; omega
-  · intro env s scrut u₁ u₂; simp only [boxDepth, boxDepth_rename_all.2.2]; omega
-  · intro s f ty; simp only [boxDepth]; omega
-  · intro s f ty; simp only [boxDepth]; omega
-  · intro s s₁ u; simp only [boxDepth]; omega
-  · intro s s₁ u; simp only [boxDepth, boxDepth_rename_all.1]; omega
-  · intro s s₁ u; simp only [boxDepth]; omega
-  · intro s s₁ u; simp only [boxDepth, boxDepth_rename_all.1]; omega
-  · intro _ _ _ _ ih; simp only [boxDepth]; omega
-  · intro _ _ _ _ ih; simp only [boxDepth]; omega
-  · intro _ _ _ _ ih; simp only [boxDepth]; omega
-  · intro _ _ _ _ ih; simp only [boxDepth]; omega
-  · intro _ _ _ _ ih; simp only [boxDepth]; omega
-  · intro _ _ _ _ ih; simp only [boxDepth]; omega
-  · intro _ _ _ _ ih; simp only [boxDepth]; omega
-  · intro _ _ _ _ ih; simp only [boxDepth]; omega
-  · intro _ _ _ _ ih; simp only [boxDepth]; omega
-  · intro _ _ _ _ ih; simp only [boxDepth]; omega
-  · intro _ _ _ _ ih; simp only [boxDepth]; omega
-  · intro _ _ _ _ _ _ ih; simp only [boxDepth]; omega
-  · intro _ _ _ _ _ _ ih; simp only [boxDepth]; omega
-  · intro _ _ _ _ _ _ ih; simp only [boxDepth]; omega
-  · intro _ _ _ _ _ _ ih; simp only [boxDepth]; omega
-  · intro _ _ _ ih; simp only [boxDepth]; omega
-  · intro _ _ _ _ ih; simp only [boxDepth]; omega
-  · intro _ _ _ _ ih; simp only [boxDepth, boxDepthOpt]; omega
-  · intro _ _ _ _ ih; simp only [boxDepth]; omega
-  · intro _ _ _ _ ih; simp only [boxDepth]; omega
-  · intro _ _ _ _ ih; simp only [boxDepth]; omega
-  · intro _ _ _ _ ih; simp only [boxDepth]; omega
-  · intro _ _ _ _ ih; simp only [boxDepth]; omega
-  · intro _ _ _ _ ih; simp only [boxDepth]; omega
-  · intro _ _ _ _ ih; simp only [boxDepth]; omega
-  · intro _ _ _ _ ih; simp only [boxDepthList]; omega
-  · intro _ _ _ _ ih; simp only [boxDepthList]; omega
+    exact Nat.max_le.mpr
+      ⟨boxDepthList_splice_le vs₁ args vs₂ (.paraProm args b₀) b (Nat.le_max_left _ _),
+       Nat.le_trans (Nat.add_le_add_right (boxDepth_substSplice_le vs₁.length args.length b₀ b) 1)
+        (max_succ_le (Nat.le_max_right _ _)
+          (Nat.le_trans (Nat.le_max_right _ _)
+            (boxDepth_mem_le_para vs₁ vs₂ (.paraProm args b₀) b)))⟩
+  all_goals intros
+  all_goals try simp only [boxDepth, boxDepth_rename_all.1, boxDepth_rename_all.2.2]
+  · exact max3_swap
+  · exact max3_swap
+  · exact max3_swap
+  · exact max3_swap
+  · exact max3_swap
+  · exact max3_swap
+  · exact max_case_comm
+  · exact max_case_comm
+  · exact Nat.le_refl _
+  · exact Nat.le_refl _
+  · exact max3_swap
+  · exact max3_swap
+  · exact max3_swap
+  · exact max3_swap
+  · rename_i ih; exact max_le_l ih
+  · rename_i ih; exact max_le_r ih
+  · rename_i ih; exact ih
+  · rename_i ih; exact max_le_l ih
+  · rename_i ih; exact max_le_r ih
+  · rename_i ih; exact max_le_l ih
+  · rename_i ih; exact max_le_r ih
+  · rename_i ih; exact max_le_l ih
+  · rename_i ih; exact max_le_r ih
+  · rename_i ih; exact ih
+  · rename_i ih; exact ih
+  · rename_i ih; exact max_le_l (max_le_l ih)
+  · rename_i ih; exact max_le_l (max_le_r ih)
+  · rename_i ih; exact max_le_r (max_le_l ih)
+  · rename_i ih; exact max_le_r (max_le_r ih)
+  · rename_i ih; exact ih
+  · rename_i ih; exact ih
+  · rename_i ih; exact max_le_l ih
+  · rename_i ih; exact max_add_box (Nat.le_refl _) ih
+  · rename_i ih; exact max_le_l ih
+  · rename_i ih; exact max_add_box (Nat.le_refl _) ih
+  · rename_i ih; exact max_le_l ih
+  · rename_i ih; exact max_le_r ih
+  · rename_i ih; exact max_le_l ih
+  · rename_i ih; exact max_le_r ih
+  · rename_i ih; exact max_le_l ih
+  · rename_i ih; exact max_le_r ih
 
 private theorem ctxTySubst_top_shift (ty : LLLTy) :
     ∀ Γ : LinCtx, ctxTySubst (fun | 0 => ty | n + 1 => .tvar n) (ctxTyRename Nat.succ Γ) = Γ
@@ -3212,19 +2914,50 @@ private theorem ctxTySubst_top_shift (ty : LLLTy) :
           ctxTySubst (fun | 0 => ty | n + 1 => .tvar n) (ctxTyRename Nat.succ Γ) = some T :: Γ
       rw [hT, ctxTySubst_top_shift]
 
-private theorem list_map_eq_append_cons {α β : Type _} (f : α → β) :
-    ∀ {xs : List α} {ys₁ ys₂ : List β} {y : β},
-    xs.map f = ys₁ ++ y :: ys₂ →
-    ∃ xs₁ x xs₂, xs = xs₁ ++ x :: xs₂ ∧ xs₁.map f = ys₁ ∧ f x = y ∧ xs₂.map f = ys₂
-  | [], [], _, _, h => by simp at h
-  | [], _ :: _, _, _, h => by simp at h
-  | x :: xs, [], _, _, h => by
-      simp only [List.map_cons, List.nil_append, List.cons.injEq] at h
-      exact ⟨[], x, xs, rfl, rfl, h.1, h.2⟩
-  | x :: xs, _ :: _, _, _, h => by
-      simp only [List.map_cons, List.cons_append, List.cons.injEq] at h
-      obtain ⟨xs₁, x', xs₂, rfl, h1, hfx, h2⟩ := list_map_eq_append_cons f h.2
-      exact ⟨x :: xs₁, x', xs₂, rfl, by simp [h.1, h1], hfx, h2⟩
+private theorem list_map_eq_append_cons {α β : Type _} (f : α → β)
+    {xs : List α} {ys₁ ys₂ : List β} {y : β}
+    (h : xs.map f = ys₁ ++ y :: ys₂) :
+    ∃ xs₁ x xs₂, xs = xs₁ ++ x :: xs₂ ∧ xs₁.map f = ys₁ ∧ f x = y ∧ xs₂.map f = ys₂ := by
+  induction ys₁ generalizing xs with
+  | nil =>
+      cases xs with
+      | nil => simp at h
+      | cons x xs =>
+          simp only [List.map_cons, List.nil_append, List.cons.injEq] at h
+          exact ⟨[], x, xs, rfl, rfl, h.1, h.2⟩
+  | cons y₁ ys₁ ih =>
+      cases xs with
+      | nil => simp at h
+      | cons x xs =>
+          simp only [List.map_cons, List.cons_append, List.cons.injEq] at h
+          obtain ⟨xs₁, x', xs₂, rfl, h1, hfx, h2⟩ := ih h.2
+          exact ⟨x :: xs₁, x', xs₂, rfl, by simp [h.1, h1], hfx, h2⟩
+
+private theorem ctxSplit_pad2 {A B : LLLTy} {Γ₁ Γ₂ Γ : LinCtx} (hsp : CtxSplit Γ₁ Γ₂ Γ) :
+    CtxSplit (some A :: some B :: Γ₁) (none :: none :: Γ₂) (some A :: some B :: Γ) :=
+  .cons (.left _) (.cons (.left _) hsp)
+
+private theorem paraProm_split {Γ : LinCtx} {A : LLLTy}
+    {vs₁ vs₂ : List LLLTerm} {v b : LLLTerm}
+    (ht : HasLLLType Γ (.paraProm (vs₁ ++ [v] ++ vs₂) b) A) :
+    ∃ (C_out : LLLTy) (Γ₁ Γ₁_rest Γ₂ Γ₃ : LinCtx) (Bs₁ : List (Bool × LLLTy))
+      (p : Bool × LLLTy) (Bs₂ : List (Bool × LLLTy)),
+      A = .para C_out ∧ CtxSplit Γ₁ Γ₁_rest Γ ∧ CtxSplit Γ₂ Γ₃ Γ₁_rest ∧
+      HasLLLTypeList Γ₁ vs₁ (Bs₁.map paraOuterTy) ∧
+      HasLLLType Γ₂ v (paraOuterTy p) ∧
+      HasLLLTypeList Γ₃ vs₂ (Bs₂.map paraOuterTy) ∧
+      Bs₁.length = vs₁.length ∧
+      HasLLLType (Bs₁.map (fun q => some q.2) ++ [some p.2] ++ Bs₂.map (fun q => some q.2)) b C_out := by
+  cases ht with | @paraProm _ Bs C_out _ _ hargs hb =>
+  obtain ⟨Γ₁, Γ₂₃, Xs₁, Zs, hEq₁, hsp₁, hvs₁, ha_vs₂⟩ :=
+    HasLLLTypeList.append_inv (xs := vs₁) (ys := v :: vs₂)
+      (by simpa only [List.append_assoc, List.singleton_append] using hargs)
+  cases ha_vs₂ with | cons hsp₂ ha hvs₂ =>
+  obtain ⟨Bs₁, p, Bs₂, hBs, hXs₁, hp, hXs₂⟩ := list_map_eq_append_cons paraOuterTy hEq₁
+  subst hBs; subst hXs₁; subst hXs₂; subst hp
+  have hlen1 : Bs₁.length = vs₁.length := by simpa using (HasLLLTypeList.length_eq hvs₁).symm
+  exact ⟨C_out, Γ₁, Γ₂₃, _, _, Bs₁, p, Bs₂, rfl, hsp₁, hsp₂, hvs₁, ha, hvs₂, hlen1, by
+    simpa only [List.map_append, List.map_cons, List.singleton_append, List.append_assoc] using hb⟩
 
 /-- Subject Reduction (`lllStep_preserves_typing`): every `LLLStep` preserves linear typing
 `HasLLLType` and list typing `HasLLLTypeList`. -/
@@ -3271,130 +3004,78 @@ theorem lllStep_preserves_typing :
       | lightProm1 hs₀ hb₀ =>
           exact .lightProm1 hs₀ (HasLLLType.substTop (ctxSplit_none_right [_]) hb₀ (hb.appendNone [none]))
   · intro vs₁ vs₂ b₀ b _ _ Γ _ ht
-    cases ht with | @paraProm _ Bs C_out _ _ hargs hb =>
-      obtain ⟨Γ₁, Γ₂₃, Xs₁, Zs, hEq₁, hsp₁, hvs₁, ha_vs₂⟩ :=
-        HasLLLTypeList.append_inv (xs := vs₁) (ys := .lightProm none b₀ :: vs₂)
-          (by simpa only [List.append_assoc, List.singleton_append] using hargs)
-      cases ha_vs₂ with | cons hsp₂ ha hvs₂ =>
-      obtain ⟨Bs₁, p, Bs₂, hBs, hXs₁, hp, hXs₂⟩ := list_map_eq_append_cons paraOuterTy hEq₁
-      subst hBs; subst hXs₁; subst hXs₂
-      cases ha with | lightProm0 hb₀ =>
-      rcases p with ⟨_ | _, T⟩ <;> simp [paraOuterTy] at hp
-      subst hp
+    obtain ⟨_, Γ₁, Γ₂₃, Γ₂, Γ₃, Bs₁, p, Bs₂, rfl, hsp₁, hsp₂, hvs₁, ha, hvs₂, hlen1, hbs'⟩ :=
+      paraProm_split ht
+    rcases p with ⟨_ | _, T⟩ <;> simp only [paraOuterTy] at ha
+    · cases ha
+    · cases ha with | lightProm0 hb₀ =>
       obtain ⟨Γ₁₂, hsp₁₂, hsp_top⟩ := hsp₂.assoc_right hsp₁.symm
-      have hlen1 : Bs₁.length = vs₁.length := by
-        simpa using (HasLLLTypeList.length_eq hvs₁).symm
       refine .paraProm (Bs := Bs₁ ++ Bs₂) ?_ ?_
       · simpa only [List.map_append] using HasLLLType.weakenSplit_all.2 (hvs₁.append hsp₁₂.symm hvs₂) hsp_top.symm
-      · have hbs' : HasLLLType
-            (Bs₁.map (fun q => some q.2) ++ [some T] ++ Bs₂.map (fun q => some q.2)) b C_out := by
-          simpa only [List.map_append, List.map_cons, List.singleton_append, List.append_assoc] using hb
-        have hres := HasLLLType.substSplice (Mid := []) hbs' hb₀
+      · have hres := HasLLLType.substSplice (Mid := []) hbs' hb₀
         simpa only [List.map_append, List.length_map, hlen1, List.length_nil, List.append_nil] using hres
   · intro vs₁ vs₂ s b₀ b _ _ _ Γ _ ht
-    cases ht with | @paraProm _ Bs C_out _ _ hargs hb =>
-      obtain ⟨Γ₁, Γ₂₃, Xs₁, Zs, hEq₁, hsp₁, hvs₁, ha_vs₂⟩ :=
-        HasLLLTypeList.append_inv (xs := vs₁) (ys := .lightProm (some s) b₀ :: vs₂)
-          (by simpa only [List.append_assoc, List.singleton_append] using hargs)
-      cases ha_vs₂ with | cons hsp₂ ha hvs₂ =>
-      obtain ⟨Bs₁, p, Bs₂, hBs, hXs₁, hp, hXs₂⟩ := list_map_eq_append_cons paraOuterTy hEq₁
-      subst hBs; subst hXs₁; subst hXs₂
-      cases ha with | @lightProm1 _ B D _ _ hs hb₀ =>
-      rcases p with ⟨_ | _, T⟩ <;> simp [paraOuterTy] at hp
-      subst hp
-      have hlen1 : Bs₁.length = vs₁.length := by
-        simpa using (HasLLLTypeList.length_eq hvs₁).symm
+    obtain ⟨_, Γ₁, Γ₂₃, Γ₂, Γ₃, Bs₁, p, Bs₂, rfl, hsp₁, hsp₂, hvs₁, ha, hvs₂, hlen1, hbs'⟩ :=
+      paraProm_split ht
+    rcases p with ⟨_ | _, T⟩ <;> simp only [paraOuterTy] at ha
+    · cases ha
+    · cases ha with | @lightProm1 _ B D _ _ hs hb₀ =>
       refine .paraProm (Bs := Bs₁ ++ [(true, D)] ++ Bs₂) ?_ ?_
       · simpa only [List.map_append, List.map_cons, List.map_nil, List.nil_append,
             List.singleton_append, paraOuterTy, List.append_assoc] using
           HasLLLTypeList.append hsp₁ hvs₁ (.cons hsp₂ hs hvs₂)
-      · have hbs' : HasLLLType
-            (Bs₁.map (fun q => some q.2) ++ [some T] ++ Bs₂.map (fun q => some q.2)) b C_out := by
-          simpa only [List.map_append, List.map_cons, List.singleton_append, List.append_assoc] using hb
-        have hres := HasLLLType.substSplice (Mid := [some D]) hbs' hb₀
+      · have hres := HasLLLType.substSplice (Mid := [some D]) hbs' hb₀
         simpa only [List.map_append, List.map_cons, List.map_nil, List.nil_append,
           List.singleton_append, List.length_map, hlen1, List.length_cons, List.length_nil,
           Nat.zero_add, List.append_assoc] using hres
   · intro vs₁ vs₂ innerArgs b₀ b _ _ _ Γ _ ht
-    cases ht with | @paraProm _ Bs C_out _ _ hargs hb =>
-      obtain ⟨Γ₁, Γ₂₃, Xs₁, Zs, hEq₁, hsp₁, hvs₁, ha_vs₂⟩ :=
-        HasLLLTypeList.append_inv (xs := vs₁) (ys := .paraProm innerArgs b₀ :: vs₂)
-          (by simpa only [List.append_assoc, List.singleton_append] using hargs)
-      cases ha_vs₂ with | cons hsp₂ ha hvs₂ =>
-      obtain ⟨Bs₁, p, Bs₂, hBs, hXs₁, hp, hXs₂⟩ := list_map_eq_append_cons paraOuterTy hEq₁
-      subst hBs; subst hXs₁; subst hXs₂
-      cases ha with | @paraProm _ Bs₀ B _ _ hinner hb₀ =>
-      rcases p with ⟨_ | _, T⟩ <;> simp [paraOuterTy] at hp
-      subst hp
-      have hlen1 : Bs₁.length = vs₁.length := by
-        simpa using (HasLLLTypeList.length_eq hvs₁).symm
-      have hlen0 : Bs₀.length = innerArgs.length := by
-        simpa using (HasLLLTypeList.length_eq hinner).symm
+    obtain ⟨_, Γ₁, Γ₂₃, Γ₂, Γ₃, Bs₁, p, Bs₂, rfl, hsp₁, hsp₂, hvs₁, ha, hvs₂, hlen1, hbs'⟩ :=
+      paraProm_split ht
+    rcases p with ⟨_ | _, T⟩ <;> simp only [paraOuterTy] at ha
+    · cases ha with | @paraProm _ Bs₀ B _ _ hinner hb₀ =>
+      have hlen0 : Bs₀.length = innerArgs.length := by simpa using (HasLLLTypeList.length_eq hinner).symm
       refine .paraProm (Bs := Bs₁ ++ Bs₀ ++ Bs₂) ?_ ?_
       · simpa only [List.map_append, List.append_assoc] using
           HasLLLTypeList.append hsp₁ hvs₁ (HasLLLTypeList.append hsp₂ hinner hvs₂)
-      · have hbs' : HasLLLType
-            (Bs₁.map (fun q => some q.2) ++ [some T] ++ Bs₂.map (fun q => some q.2)) b C_out := by
-          simpa only [List.map_append, List.map_cons, List.singleton_append, List.append_assoc] using hb
-        have hres := HasLLLType.substSplice (Mid := Bs₀.map (fun q => some q.2)) hbs' hb₀
+      · have hres := HasLLLType.substSplice (Mid := Bs₀.map (fun q => some q.2)) hbs' hb₀
         simpa only [List.map_append, List.length_map, hlen1, hlen0, List.append_assoc] using hres
-  · intro s a b Γ C ht
-    cases ht with | unitE hsp hs hb => cases hs with | weaken hsp_s hs₀ ha =>
-      obtain ⟨Γ_mid, hsp₁, hsp₂⟩ := hsp_s.assoc_right hsp
-      exact .weaken hsp₂ hs₀ (.unitE hsp₁ ha hb)
-  · intro s a b Γ C ht
-    cases ht with | unitE hsp hs hb => cases hs with | contract hsp_s hs₀ ha =>
-      obtain ⟨Γ_mid, hsp₁, hsp₂⟩ := hsp_s.assoc_right hsp
-      exact .contract hsp₂ hs₀ (.unitE (.cons (.left _) (.cons (.left _) hsp₁)) ha (hb.padPrefix [_, _]))
-  · intro s f a Γ C ht
-    cases ht with | lolliE hsp hf ha => cases hf with | weaken hsp_s hs₀ hf₀ =>
-      obtain ⟨Γ_mid, hsp₁, hsp₂⟩ := hsp_s.assoc_right hsp
-      exact .weaken hsp₂ hs₀ (.lolliE hsp₁ hf₀ ha)
-  · intro s f a Γ C ht
-    cases ht with | lolliE hsp hf ha => cases hf with | contract hsp_s hs₀ hf₀ =>
-      obtain ⟨Γ_mid, hsp₁, hsp₂⟩ := hsp_s.assoc_right hsp
-      exact .contract hsp₂ hs₀ (.lolliE (.cons (.left _) (.cons (.left _) hsp₁)) hf₀ (ha.padPrefix [_, _]))
-  · intro s p b Γ C ht
-    cases ht with | tensorE hsp hp hb => cases hp with | weaken hsp_s hs₀ hp₀ =>
-      obtain ⟨Γ_mid, hsp₁, hsp₂⟩ := hsp_s.assoc_right hsp
-      exact .weaken hsp₂ hs₀ (.tensorE hsp₁ hp₀ hb)
-  · intro s p b Γ C ht
-    cases ht with | tensorE hsp hp hb => cases hp with | contract hsp_s hs₀ hp₀ =>
-      obtain ⟨Γ_mid, hsp₁, hsp₂⟩ := hsp_s.assoc_right hsp
-      exact .contract hsp₂ hs₀
-        (.tensorE (.cons (.left _) (.cons (.left _) hsp₁)) hp₀ hb.insertTwoAfterTwo)
-  · intro env s scrut u₁ u₂ Γ C ht
-    cases ht with | oplusE hsp henv hs hu₁ hu₂ => cases hs with | weaken hsp_s hs₀ hsc =>
-      obtain ⟨Γ_mid, hsp₁, hsp₂⟩ := hsp_s.assoc_right hsp
-      exact .weaken hsp₂ hs₀ (.oplusE hsp₁ henv hsc hu₁ hu₂)
-  · intro env s scrut u₁ u₂ Γ C ht
-    cases ht with | oplusE hsp henv hs hu₁ hu₂ => cases hs with | contract hsp_s hs₀ hsc =>
-      obtain ⟨Γ_mid, hsp₁, hsp₂⟩ := hsp_s.assoc_right hsp
-      exact .contract hsp₂ hs₀
-        (.oplusE (.cons (.left _) (.cons (.left _) hsp₁)) (henv.padPrefix [_, _]) hsc hu₁ hu₂)
-  · intro s f ty Γ C ht
-    cases ht with | forallE hf => cases hf with | weaken hsp_s hs₀ hf₀ =>
+    · cases ha
+  · intro s a b Γ C ht; cases ht with | unitE hsp hs hb => cases hs with | weaken hsp_s hs₀ ha =>
+      obtain ⟨_, hsp₁, hsp₂⟩ := hsp_s.assoc_right hsp; exact .weaken hsp₂ hs₀ (.unitE hsp₁ ha hb)
+  · intro s a b Γ C ht; cases ht with | unitE hsp hs hb => cases hs with | contract hsp_s hs₀ ha =>
+      obtain ⟨_, hsp₁, hsp₂⟩ := hsp_s.assoc_right hsp
+      exact .contract hsp₂ hs₀ (.unitE (ctxSplit_pad2 hsp₁) ha (hb.padPrefix [_, _]))
+  · intro s f a Γ C ht; cases ht with | lolliE hsp hf ha => cases hf with | weaken hsp_s hs₀ hf₀ =>
+      obtain ⟨_, hsp₁, hsp₂⟩ := hsp_s.assoc_right hsp; exact .weaken hsp₂ hs₀ (.lolliE hsp₁ hf₀ ha)
+  · intro s f a Γ C ht; cases ht with | lolliE hsp hf ha => cases hf with | contract hsp_s hs₀ hf₀ =>
+      obtain ⟨_, hsp₁, hsp₂⟩ := hsp_s.assoc_right hsp
+      exact .contract hsp₂ hs₀ (.lolliE (ctxSplit_pad2 hsp₁) hf₀ (ha.padPrefix [_, _]))
+  · intro s p b Γ C ht; cases ht with | tensorE hsp hp hb => cases hp with | weaken hsp_s hs₀ hp₀ =>
+      obtain ⟨_, hsp₁, hsp₂⟩ := hsp_s.assoc_right hsp; exact .weaken hsp₂ hs₀ (.tensorE hsp₁ hp₀ hb)
+  · intro s p b Γ C ht; cases ht with | tensorE hsp hp hb => cases hp with | contract hsp_s hs₀ hp₀ =>
+      obtain ⟨_, hsp₁, hsp₂⟩ := hsp_s.assoc_right hsp
+      exact .contract hsp₂ hs₀ (.tensorE (ctxSplit_pad2 hsp₁) hp₀ hb.insertTwoAfterTwo)
+  · intro env s scrut u₁ u₂ Γ C ht; cases ht with | oplusE hsp henv hs hu₁ hu₂ =>
+      cases hs with | weaken hsp_s hs₀ hsc =>
+        obtain ⟨_, hsp₁, hsp₂⟩ := hsp_s.assoc_right hsp; exact .weaken hsp₂ hs₀ (.oplusE hsp₁ henv hsc hu₁ hu₂)
+  · intro env s scrut u₁ u₂ Γ C ht; cases ht with | oplusE hsp henv hs hu₁ hu₂ =>
+      cases hs with | contract hsp_s hs₀ hsc =>
+        obtain ⟨_, hsp₁, hsp₂⟩ := hsp_s.assoc_right hsp
+        exact .contract hsp₂ hs₀ (.oplusE (ctxSplit_pad2 hsp₁) (henv.padPrefix [_, _]) hsc hu₁ hu₂)
+  · intro s f ty Γ C ht; cases ht with | forallE hf => cases hf with | weaken hsp_s hs₀ hf₀ =>
       exact .weaken hsp_s hs₀ (.forallE hf₀)
-  · intro s f ty Γ C ht
-    cases ht with | forallE hf => cases hf with | contract hsp_s hs₀ hf₀ =>
+  · intro s f ty Γ C ht; cases ht with | forallE hf => cases hf with | contract hsp_s hs₀ hf₀ =>
       exact .contract hsp_s hs₀ (.forallE hf₀)
-  · intro s s₁ u Γ C ht
-    cases ht with | weaken hsp hs hu => cases hs with | weaken hsp_s hs₀ hs₁ =>
-      obtain ⟨Γ_mid, hsp₁, hsp₂⟩ := hsp_s.assoc_right hsp
-      exact .weaken hsp₂ hs₀ (.weaken hsp₁ hs₁ hu)
-  · intro s s₁ u Γ C ht
-    cases ht with | weaken hsp hs hu => cases hs with | contract hsp_s hs₀ hs₁ =>
-      obtain ⟨Γ_mid, hsp₁, hsp₂⟩ := hsp_s.assoc_right hsp
-      exact .contract hsp₂ hs₀ (.weaken (.cons (.left _) (.cons (.left _) hsp₁)) hs₁ (hu.padPrefix [_, _]))
-  · intro s s₁ u Γ C ht
-    cases ht with | contract hsp hs hu => cases hs with | weaken hsp_s hs₀ hs₁ =>
-      obtain ⟨Γ_mid, hsp₁, hsp₂⟩ := hsp_s.assoc_right hsp
-      exact .weaken hsp₂ hs₀ (.contract hsp₁ hs₁ hu)
-  · intro s s₁ u Γ C ht
-    cases ht with | contract hsp hs hu => cases hs with | contract hsp_s hs₀ hs₁ =>
-      obtain ⟨Γ_mid, hsp₁, hsp₂⟩ := hsp_s.assoc_right hsp
-      exact .contract hsp₂ hs₀
-        (.contract (.cons (.left _) (.cons (.left _) hsp₁)) hs₁ hu.insertTwoAfterTwo)
+  · intro s s₁ u Γ C ht; cases ht with | weaken hsp hs hu => cases hs with | weaken hsp_s hs₀ hs₁ =>
+      obtain ⟨_, hsp₁, hsp₂⟩ := hsp_s.assoc_right hsp; exact .weaken hsp₂ hs₀ (.weaken hsp₁ hs₁ hu)
+  · intro s s₁ u Γ C ht; cases ht with | weaken hsp hs hu => cases hs with | contract hsp_s hs₀ hs₁ =>
+      obtain ⟨_, hsp₁, hsp₂⟩ := hsp_s.assoc_right hsp
+      exact .contract hsp₂ hs₀ (.weaken (ctxSplit_pad2 hsp₁) hs₁ (hu.padPrefix [_, _]))
+  · intro s s₁ u Γ C ht; cases ht with | contract hsp hs hu => cases hs with | weaken hsp_s hs₀ hs₁ =>
+      obtain ⟨_, hsp₁, hsp₂⟩ := hsp_s.assoc_right hsp; exact .weaken hsp₂ hs₀ (.contract hsp₁ hs₁ hu)
+  · intro s s₁ u Γ C ht; cases ht with | contract hsp hs hu => cases hs with | contract hsp_s hs₀ hs₁ =>
+      obtain ⟨_, hsp₁, hsp₂⟩ := hsp_s.assoc_right hsp
+      exact .contract hsp₂ hs₀ (.contract (ctxSplit_pad2 hsp₁) hs₁ hu.insertTwoAfterTwo)
   · intro _ _ _ _ ih Γ C ht; cases ht with | unitE hsp h1 h2 => exact .unitE hsp (ih h1) h2
   · intro _ _ _ _ ih Γ C ht; cases ht with | unitE hsp h1 h2 => exact .unitE hsp h1 (ih h2)
   · intro _ _ _ _ ih Γ C ht; cases ht with | lolliI h1 => exact .lolliI (ih h1)
@@ -3406,14 +3087,10 @@ theorem lllStep_preserves_typing :
   · intro _ _ _ _ ih Γ C ht; cases ht with | tensorE hsp h1 h2 => exact .tensorE hsp h1 (ih h2)
   · intro _ _ _ _ ih Γ C ht; cases ht with | oplusIL h1 => exact .oplusIL (ih h1)
   · intro _ _ _ _ ih Γ C ht; cases ht with | oplusIR h1 => exact .oplusIR (ih h1)
-  · intro _ _ _ _ _ _ ih Γ C ht
-    cases ht with | oplusE hsp h1 h2 h3 h4 => exact .oplusE hsp (ih h1) h2 h3 h4
-  · intro _ _ _ _ _ _ ih Γ C ht
-    cases ht with | oplusE hsp h1 h2 h3 h4 => exact .oplusE hsp h1 (ih h2) h3 h4
-  · intro _ _ _ _ _ _ ih Γ C ht
-    cases ht with | oplusE hsp h1 h2 h3 h4 => exact .oplusE hsp h1 h2 (ih h3) h4
-  · intro _ _ _ _ _ _ ih Γ C ht
-    cases ht with | oplusE hsp h1 h2 h3 h4 => exact .oplusE hsp h1 h2 h3 (ih h4)
+  · intro _ _ _ _ _ _ ih Γ C ht; cases ht with | oplusE hsp h1 h2 h3 h4 => exact .oplusE hsp (ih h1) h2 h3 h4
+  · intro _ _ _ _ _ _ ih Γ C ht; cases ht with | oplusE hsp h1 h2 h3 h4 => exact .oplusE hsp h1 (ih h2) h3 h4
+  · intro _ _ _ _ _ _ ih Γ C ht; cases ht with | oplusE hsp h1 h2 h3 h4 => exact .oplusE hsp h1 h2 (ih h3) h4
+  · intro _ _ _ _ _ _ ih Γ C ht; cases ht with | oplusE hsp h1 h2 h3 h4 => exact .oplusE hsp h1 h2 h3 (ih h4)
   · intro _ _ _ ih Γ C ht; cases ht with | forallI h1 => exact .forallI (ih h1)
   · intro _ _ _ _ ih Γ C ht; cases ht with | forallE h1 => exact .forallE (ih h1)
   · intro _ _ _ _ ih Γ C ht; cases ht with | lightProm1 h1 h2 => exact .lightProm1 (ih h1) h2
