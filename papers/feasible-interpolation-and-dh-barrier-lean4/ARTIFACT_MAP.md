@@ -1,8 +1,8 @@
 # Artifact Map: `feasible-interpolation-and-dh-barrier-lean4`
 
-This index maps every claim, theorem, and definition in `main.tex` to its exact verified Lean 4 declaration in `https://github.com/joshlf/pnp` (Lean `v4.34.0`, commit `f1216d9`). All declarations compile with `autoImplicit = false`, `warningAsError = true`, `0` `sorry`, and `0` custom axioms as verified by `Lean.collectAxioms` and `!Lean.isNoncomputable`. Modules marked `(Companion: P7)` or `(Companion: P8)` are credited to `papers/resolution-automatability-np-hard/` and `papers/tree-vs-dag-proof-complexity/`, respectively, and integrated here for cross-system comparison and `CuttingPlanes*` / `OBDD*` synthesis.
+This index maps every claim, theorem, and definition in `main.tex` to its exact verified Lean 4 declaration in `https://github.com/joshlf/pnp` (Lean `v4.34.0`, commit `e308d35`). All declarations compile with `autoImplicit = false`, `warningAsError = true`, `0` `sorry`, and `0` custom axioms as verified by `Lean.collectAxioms` and `!Lean.isNoncomputable`. Modules marked `(Companion: P7)` or `(Companion: P8)` are credited to `papers/resolution-automatability-np-hard/` and `papers/tree-vs-dag-proof-complexity/`, respectively, and integrated here for cross-system comparison and `CuttingPlanes*` / `OBDD*` synthesis.
 
-## 1. Module Inventory Summary (25 Modules, `81,045` LoC, `15,063` Declarations)
+## 1. Module Inventory Summary (32 Modules, `99,989` LoC, `19,074` Declarations)
 
 | Module (`PNP/*.lean`) | Lines | Decls | Exported | `#[]` | Choice-Free | Uses Choice | Comp. | Noncomp. | Role |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
@@ -36,9 +36,17 @@ This index maps every claim, theorem, and definition in `main.tex` to its exact 
 | `BonetPitassiRazRepSqProof` | 3,500 | 337 | 177 | 35 | 337 | 0 | 337 | 0 | Part 5 (New) |
 | `BonetPitassiRazFregeBarrier` | 3,500 | 657 | 159 | 117 | 584 | 73 | 656 | 1 | Part 5 (New) |
 | **Part 5 Subtotal (12 modules)** | **40,060** | **7,332** | **4,898** | **1,104** | **7,259** | **73** | **7,331** | **1** | **NC¹/Tree/DAG Frege DH Barrier** |
-| **Grand Total (25 modules)** | **81,045** | **15,063** | **8,833** | **3,172** | **13,210** | **1,853** | **15,059** | **4** | **18 New (`57,998`L) + 7 Companion (`23,047`L)** |
+| `MonotoneUnsatCertificateCore` | 1,575 | 205 | 94 | 36 | 193 | 12 | 204 | 1 | Part 6 (New) |
+| `BitPigeonholeCPLowerBound` | 2,942 | 336 | 191 | 19 | 179 | 157 | 326 | 10 | Part 6 (New) |
+| `PKFregeToFregeCompiler` | 2,796 | 892 | 8 | 92 | 471 | 421 | 892 | 0 | Part 6 (New) |
+| `UnaryVsBinaryPigeonholeDichotomy` | 2,190 | 511 | 63 | 20 | 268 | 243 | 510 | 1 | Part 6 (New) |
+| `SemanticVsSyntacticCuttingPlanes` | 3,332 | 744 | 438 | 224 | 546 | 198 | 744 | 0 | Part 6 (New) |
+| `SemanticVsSyntacticCPSeparation` | 3,496 | 662 | 165 | 95 | 528 | 134 | 658 | 4 | Part 6 (New) |
+| `FHL16SeparationAndKSemCP` | 2,613 | 661 | 149 | 85 | 576 | 85 | 659 | 2 | Part 6 (New) |
+| **Part 6 Subtotal (7 modules)** | **18,944** | **4,011** | **1,108** | **571** | **2,761** | **1,250** | **3,993** | **18** | **Non-Split BPHP & SemCP** |
+| **Grand Total (32 modules)** | **99,989** | **19,074** | **9,941** | **3,743** | **15,971** | **3,103** | **19,052** | **22** | **25 New (`76,942`L) + 7 Companion (`23,047`L)** |
 
-The four `noncomputable` declarations across all 25 modules are `cpSystem` (`CuttingPlanesVerifierCore.lean:2298`), `cpVerifier` (`CuttingPlanesVerifierCore.lean:2333`), `private noncomputable def pullbackOrderFromEmb` (`OBDDReorderingSeparations.lean:834`), and `private noncomputable def dhWitnessFin` (`BonetPitassiRazFregeBarrier.lean:672`).
+The 22 `noncomputable` declarations across all 32 modules are: 4 in Parts 2–3/5 (`cpSystem` at `CuttingPlanesVerifierCore.lean:2298`, `cpVerifier` at `CuttingPlanesVerifierCore.lean:2333`, private `pullbackOrderFromEmb` at `OBDDReorderingSeparations.lean:834`, and private `dhWitnessFin` at `BonetPitassiRazFregeBarrier.lean:672`) plus 18 in Part 6 (`projWireMapHP9` at `MonotoneUnsatCertificateCore.lean:465`; `graphComp`, `graphComps`, `graphRank`, `graphClosure`, `GraphApprox.evalMono`, `GraphApprox.evalComp`, `combineGraphApprox`, `truncateRank`, and private `approxPotential`, `pluckOneStep` in `BitPigeonholeCPLowerBound.lean`; private `bphpInjectivityDeriv` at `UnaryVsBinaryPigeonholeDichotomy.lean:1225`; private `collectLookup` plus `fhl16_lemma10_F_to_S`, `fhl16_lemma10_F_to_S_sem`, and `fhl16_lemma10_S_to_F` in `SemanticVsSyntacticCPSeparation.lean`; and private `fhl16SplitEquivS`, `splitFHL16T` in `FHL16SeparationAndKSemCP.lean`).
 
 ---
 
@@ -127,12 +135,38 @@ The four `noncomputable` declarations across all 25 modules are `cpSystem` (`Cut
 | DH split CNF & exact/unsat characterization | `dhSplitCNF`, `dh_split_characterization`, `dh_split_unsat` | `BonetPitassiRazFregeBarrier` | L1546, L1677, L1698 | Yes | `[propext, Classical.choice, Quot.sound]`* |
 | Poly-size `dhSplitCNF` refutations (`DAGFrege`, `TreeFrege`, `NC¹`-Frege) | `frege_proves_dh_split_poly_size`, `treeFrege_proves_dh_split_poly_size`, `nc1_frege_proves_dh_split_poly_size` | `BonetPitassiRazFregeBarrier` | L3105, L3239, L3275 | Yes | `[propext, Classical.choice, Quot.sound]` |
 | Worst-case DH bit hardness & generic FI break | `DiffieHellmanBitComputableInPPoly`, `DiffieHellmanBitHardness`, `dh_poly_refutation_and_interpolation_breaks_dh` | `BonetPitassiRazFregeBarrier` | L3351, L3357, L3382 | Yes | `[propext, Classical.choice, Quot.sound]` |
-| Theorems 2a/2b/2c (`DAGFrege`, `TreeFrege`, `NC¹`-Frege barriers) | `bonet_pitassi_raz_frege_non_interpolation_barrier`, `_treeFrege_`, `_nc1_frege_` | `BonetPitassiRazFregeBarrier` | L3419, L3431, L3444 | Yes | `[propext, Classical.choice, Quot.sound]` |
+| Theorems 2a, 2b, 2c (`DAGFrege`, `TreeFrege`, `NC¹`-Frege barriers) | `bonet_pitassi_raz_frege_non_interpolation_barrier`, `_treeFrege_`, `_nc1_frege_` | `BonetPitassiRazFregeBarrier` | L3419, L3431, L3444 | Yes | `[propext, Classical.choice, Quot.sound]` |
 | 5-conjunct Feasible Interpolation Horizon Synthesis | `feasible_interpolation_horizon_grand_synthesis` | `BonetPitassiRazFregeBarrier` | L3467 | Yes | `[propext, Classical.choice, Quot.sound]` |
 
 *\*Note: `dhSplitCNF` itself uses `[propext, Quot.sound]`; `dh_split_characterization` and `dh_split_unsat` enter `[propext, Classical.choice, Quot.sound]`.*
 
-### Cross-Referenced Support Modules (Imported by Part 5 / Synthesis)
+### Part 6: Non-Split `BPHP` Dichotomy & Semantic vs. Syntactic Cutting Planes (`18,944` LoC)
+
+| Paper Claim / Concept | Lean Declaration | Module (`PNP/*.lean`) | Line | Comp. | Verified Axioms |
+| :--- | :--- | :--- | ---: | :--- | :--- |
+| `(Γ₀, Γ₁)` & unconditional `X₀, X₁` certificates | `IsRealGammaCertificate`, `IsRealUnsatCertificate`, `isRealGammaCertificate_iff_vecs` | `MonotoneUnsatCertificateCore` | L229, L239, L273 | Yes | `[propext, Classical.choice, Quot.sound]` |
+| HP17 Lemma 9 projection to sub-CNF | `unsatCertificate_projection_to_gammaCertificate` | `MonotoneUnsatCertificateCore` | L480 | Yes | `[propext, Classical.choice, Quot.sound]` |
+| Bridge-split `CP` lifting & certificate extraction | `cp_nonSplit_to_bridge_split`, `cp_extracts_monotone_real_unsat_certificate` | `MonotoneUnsatCertificateCore` | L1429, L1487 | Yes | `[propext, Classical.choice, Quot.sound]` |
+| Binary-gate monotone real circuit normalization | `AllBinaryMRC`, `normalizeToBinaryMRC_spec` | `MonotoneUnsatCertificateCore` | L1513, L1555 | Yes | `[propext, Quot.sound]` |
+| Weak Bit Pigeonhole formula & unsatisfiability | `bphpCNF`, `bphpCNF_width_le`, `bphp_unsat` | `BitPigeonholeCPLowerBound` | L231, L261, L521 | Yes | `[propext, Classical.choice, Quot.sound]` |
+| Graph-chromatic certificate projection | `bphp_unsatCertificate_to_graph_chromatic` | `BitPigeonholeCPLowerBound` | L677 | Yes | `[propext, Classical.choice, Quot.sound]` |
+| Spanning-forest rank, closure, & chromatic `2^r` LB | `graphRank`, `graphClosure`, `graph_chromatic_mrc_lower_bound` | `BitPigeonholeCPLowerBound` | L818, L822, L2674 | No / Yes | `[propext, Classical.choice, Quot.sound]` |
+| Weak `BPHP` doubly-exponential `MRC` & `CP` LBs | `bphp_monotone_real_certificate_exp_lb`, `bphp_cp_exponential_lower_bound`, `bphp_cp_exponential_lower_bound_with_cnf_upper` | `BitPigeonholeCPLowerBound` | L2824, L2851, L2917 | Yes | `[propext, Classical.choice, Quot.sound]` |
+| Gentzen `PK`-Frege to Hilbert `Frege` / `EF` / `ER` compilers | `pkFregeToFrege`, `frege_p_simulates_pkFrege`, `ef_p_simulates_pkFrege`, `er_p_simulates_pkFrege` | `PKFregeToFregeCompiler` | L2620, L2643, L2711, L2793 | Yes | `[propext, Classical.choice, Quot.sound]` |
+| Unary vs. binary `PHP` dichotomy in Cutting Planes | `cp_unary_poly_vs_binary_exp_php_dichotomy` | `UnaryVsBinaryPigeonholeDichotomy` | L86 | Yes | `[propext, Classical.choice, Quot.sound]` |
+| Polynomial `PK`/`Frege`/`EF`/`ER` refutations of `bphpCNF` | `bphp_pkFrege_poly_refutation`, `bphp_frege_poly_refutation`, `bphp_ef_poly_refutation`, `bphp_er_poly_refutation` | `UnaryVsBinaryPigeonholeDichotomy` | L1712, L1932, L1941, L1950 | Yes | `[propext, Classical.choice, Quot.sound]` |
+| $O(\log N)$-width `CP* ⊊_p {PK, Frege, EF, ER}` & non-sim. | `cp_cannot_p_simulate_pkFrege`, `unaryCP_strictly_p_dominated_by_frege`, `bphp_log_width_cp_vs_frege_ef_separation` | `UnaryVsBinaryPigeonholeDichotomy` | L2025, L2125, L2152 | Yes | `[propext, Classical.choice, Quot.sound]` |
+| `SemCP` soundness & syntactic `CP` simulation | `semanticCPSystem`, `semCP_sound`, `semCP_p_simulates_cp` | `SemanticVsSyntacticCuttingPlanes` | L374, L360, L552 | Yes | `[propext, Quot.sound]` |
+| General 2-premise `SemCP` real interp. & `Clique–Coloring` LB | `semCP_extracts_monotone_real_interpolant`, `semCP_clique_coloring_exp_lb`, `semCP_clique_coloring_superpoly_lb` | `SemanticVsSyntacticCuttingPlanes` | L2162, L2191, L2214 | Yes | `[propext, Classical.choice, Quot.sound]` |
+| Prop. 7 linear-equation aggregation & `O(m)` `SemCP` proof | `aggLinEq`, `aggLinEq_coeff_and_rhs_bound`, `unsat_linEqs_semCP_linear` | `SemanticVsSyntacticCuttingPlanes` | L2833, L3024, L3265 | Yes | `[propext, Classical.choice, Quot.sound]` |
+| Prop. 8 batch/single slack elimination | `prop8_batch_slack_elim`, `prop8_single_slack_elim` | `SemanticVsSyntacticCPSeparation` | L1053, L1150 | Yes | `[propext, Classical.choice, Quot.sound]` |
+| Claim 11 interval DP & Lemma 10 `F(A) ↔ S(A)` translations | `fhl16_claim11_sum_le_one`, `fhl16_claim11_pairs_of_sum`, `fhl16_lemma10_F_to_S`, `fhl16_lemma10_F_to_S_sem`, `fhl16_lemma10_S_to_F` | `SemanticVsSyntacticCPSeparation` | L2087, L2277, L3088, L3136, L3477 | Yes / No | `[propext, Classical.choice, Quot.sound]` |
+| Lemma 9 (`S(A)` `SemCP` UB & `T(A)` exp. LB) | `fhl16_lemma9_S_unsat`, `fhl16_lemma9_S_semCP`, `fhl16_lemma9_S_to_T`, `fhl16_lemma9_T_cliqueColoring_lb` | `FHL16SeparationAndKSemCP` | L403, L479, L693, L1783 | Yes | `[propext, Classical.choice, Quot.sound]` |
+| Theorem 12 & strict separation `CP ⊊_p SemCP` | `fhl16_theorem12_separation`, `cp_strictly_p_dominated_by_semCP` | `FHL16SeparationAndKSemCP` | L2078, L2156 | Yes | `[propext, Classical.choice, Quot.sound]` |
+| Corollary 13 single-equation `SemCP` vs. `CP` separation | `fhl16_single_equation_cp_exp_lb` | `FHL16SeparationAndKSemCP` | L2297 | Yes | `[propext, Classical.choice, Quot.sound]` |
+| `k`-ary `SemCP` hierarchy & FHL16 Open Problems 14–16 | `KSemCPProof`, `kSemCP_sound`, `kSemCP_p_simulates_semCP`, `kSemCP_mono`, `FHL16OpenProblem14`–`16` | `FHL16SeparationAndKSemCP` | L2415, L2475, L2536, L2574, L2592–L2611 | Yes | `[propext, Classical.choice, Quot.sound]` |
+
+### Cross-Referenced Support Modules (Imported by Parts 5–6 / Synthesis)
 
 | Paper Claim / Concept | Lean Declaration | Module (`PNP/*.lean`) | Line | Comp. | Verified Axioms |
 | :--- | :--- | :--- | ---: | :--- | :--- |

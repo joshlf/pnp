@@ -16,6 +16,7 @@
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,calc}
 \usepackage[numbers,sort&compress]{natbib}
+\setlength{\bibsep}{3pt plus 1pt}
 \usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=blue!55!black,urlcolor=blue!55!black]{hyperref}
 \usepackage[nameinlink,capitalise]{cleveref}
 
@@ -76,14 +77,18 @@
 \newcommand{\DAGRes}{\mathsf{DAGRes}}
 \newcommand{\TreeRes}{\mathsf{TreeRes}}
 \newcommand{\CP}{\mathsf{CP}}
+\newcommand{\SemCP}{\mathsf{SemCP}}
+\newcommand{\BPHP}{\mathrm{BPHP}}
 \newcommand{\SP}{\mathsf{SP}}
 \newcommand{\UnarySP}{\mathsf{Unary\text{-}SP}}
 \newcommand{\TreeRCP}{\mathsf{Tree\text{-}R}(\mathsf{CP})}
 \newcommand{\OBDD}{\mathsf{OBDD}}
 \newcommand{\Frege}{\mathsf{Frege}}
+\newcommand{\PK}{\mathsf{PK}}
 \newcommand{\TreeFrege}{\mathsf{TreeFrege}}
 \newcommand{\DAGFrege}{\mathsf{DAGFrege}}
 \newcommand{\EF}{\mathsf{EF}}
+\newcommand{\ER}{\mathsf{ER}}
 \newcommand{\CLIQUE}{\mathrm{CLIQUE}}
 \newcommand{\PHP}{\mathrm{PHP}}
 \newcommand{\id}[1]{\ifmmode\text{\small\nolinkurl{#1}}\else{\small\nolinkurl{#1}}\fi}
@@ -98,13 +103,13 @@
   Josh Liebow-Feeser\thanks{Code and machine-checked proofs are publicly available at \url{https://github.com/joshlf/pnp}. Formalization and manuscript drafting were performed with AI-agent assistance acting on Josh Liebow-Feeser's behalf under human architectural direction and automated Lean~4 kernel verification.}\\
   \texttt{hello@joshlf.com}
 }
-\date{November 2026}
+\date{November 30, 2026}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-Feasible interpolation splits propositional proof systems into two sharp regimes. Weak systems admit efficient circuit or monotone real interpolants from refutations of split contradictions $A(x,z) \land B(y,z)$, converting circuit lower bounds on disjoint $\NP$ pairs into exponential proof lower bounds. Strong systems encode cryptographic primitives compactly enough that feasible interpolation fails under hardness assumptions. We present a kernel-verified Lean~4.34.0 formalization mapping this entire horizon across 25 modules totaling 81,045 lines of code and 15,063 declarations (13,210 choice-free, 15,059 computable, zero \texttt{sorry}, zero custom axioms), uniting 18 newly covered modules (57,998 lines) with 7 credited companion modules (23,047 lines) on Cutting Planes automatability and OBDD separations. On the positive side, we mechanize choice-free linear Boolean and monotone feasible interpolation for general DAG Resolution ($\le 3\pi + 1$ and $\le 2\pi + 1$), $O(n^3)$ Cutting Planes pigeonhole refutations, Pudlák's monotone real circuit interpolation and $2^{\Omega(n^{1/8})}$ $\mathrm{Clique\text{--}Coloring}$ lower bound for Cutting Planes, $(10,4)$ fixed-order $\OBDD(\land,\exists)$ interpolation, and $\mathsf{NP}$-hardness of automating Cutting Planes alongside its positive interpolation property. At the geometric boundary, we mechanize arbitrary-weight and unary Stabbing Planes ($\SP$), prove $\mathsf{DAG\text{-}CP} \le_p \SP \equiv_p \TreeRCP$ and $\UnarySP \le_p \TCzero\text{-}\Frege$, construct $O(\log n)$-depth $\PHP_n$ and quasipolynomial Tseitin refutations strictly dominating $\DAGRes$, extract real communication protocols from general $\SP$ trees, prove $2^{\Omega(n^{1/8})}$ $\mathrm{Clique\text{--}Coloring}$ lower bounds under split-separated queries, prove tight $n-1$ depth and $2^{n-1}$ leaf bounds on $\id{allCubeCNF}$, and establish an $\Omega(n^2)$ versus $O(n)$ separation between Chvátal--Gomory rank and $\SP$ depth. On the negative side, we construct a 12-module, 40,060-line formalization (11 modules 100\% choice-free) of binary Chinese Remainder Theorem modular exponentiation inside polynomial-size propositional Frege and prove that polynomial feasible interpolation for $\NC^1$-Frege, $\TreeFrege$, or $\DAGFrege$ computes Diffie--Hellman shared-secret bits in worst-case $\Ppoly$.
+Feasible interpolation splits propositional proof systems into two sharp regimes. Weak systems admit efficient circuit or monotone real interpolants from refutations of split contradictions $A(x,z) \land B(y,z)$, converting circuit lower bounds on disjoint $\NP$ pairs into exponential proof lower bounds. Strong systems encode cryptographic primitives compactly enough that feasible interpolation fails under hardness assumptions. We present a kernel-verified Lean~4.34.0 formalization mapping this entire horizon across 32 modules totaling 99,989 lines of code and 19,074 declarations (15,971 choice-free, 19,052 computable, zero \texttt{sorry}, zero custom axioms), uniting 25 newly covered modules (76,942 lines) with 7 credited companion modules (23,047 lines) on Cutting Planes automatability and OBDD separations. On the positive side, we mechanize choice-free linear Boolean and monotone feasible interpolation for general DAG Resolution ($\le 3\pi + 1$ and $\le 2\pi + 1$), $O(n^3)$ Cutting Planes pigeonhole refutations, Pudlák's monotone real circuit interpolation and $2^{\Omega(n^{1/8})}$ $\mathrm{Clique\text{--}Coloring}$ lower bound for Cutting Planes, $(10,4)$ fixed-order $\OBDD(\land,\exists)$ interpolation, and $\NP$-hardness of automating Cutting Planes alongside its positive interpolation property. Extending positive interpolation beyond split CNFs and syntactic rules, we formalize Hrubeš--Pudlák generalized monotone real $X_0, X_1$-unsatisfiability certificates, $2^{2^{\lfloor n/7 \rfloor}-1}$ Cutting Planes lower bounds on $O(\log N)$-width weak bit pigeonhole formulas ($\BPHP_n^M$) against polynomial Gentzen $\mathsf{PK}$-Frege, $\Frege$, $\EF$, and $\ER$ refutations (yielding $\CP^* \subsetneq_p \{\Frege,\EF,\ER\}$), and Filmus--Hrubeš--Lauria's monotone real interpolation for Semantic Cutting Planes ($\SemCP$), strict separation $\CP \subsetneq_p \SemCP$, single-equation hardness, and $k$-ary $\SemCP$ hierarchy. At the geometric boundary, we mechanize arbitrary-weight and unary Stabbing Planes ($\SP$), prove $\mathsf{DAG\text{-}CP} \le_p \SP \equiv_p \TreeRCP$ and $\UnarySP \le_p \TCzero\text{-}\Frege$, construct $O(\log n)$-depth $\PHP_n$ and quasipolynomial Tseitin refutations strictly dominating $\DAGRes$, extract real communication protocols from general $\SP$ trees, prove $2^{\Omega(n^{1/8})}$ $\mathrm{Clique\text{--}Coloring}$ lower bounds under split-separated queries, prove tight bounds on $\id{allCubeCNF}$, and establish an $\Omega(n^2)$ versus $O(n)$ rank-depth gap. On the negative side, we construct a 12-module, 40,060-line formalization (11 modules 100\% choice-free) of binary Chinese Remainder Theorem modular exponentiation inside polynomial-size propositional Frege and prove that polynomial feasible interpolation for $\NC^1$-Frege, $\TreeFrege$, or $\DAGFrege$ computes Diffie--Hellman shared-secret bits in worst-case $\Ppoly$.
 \end{abstract}
 
 \section{Introduction}
@@ -112,25 +117,27 @@ Feasible interpolation splits propositional proof systems into two sharp regimes
 
 Krajíček~\cite{krajicek1997interpolation} and Pudlák~\cite{pudlak1997lower} introduced feasible interpolation as a unified lens for separating propositional proof systems. Given an unsatisfiable split formula $A(x,z) \land B(y,z)$ with private witness vectors $x, y$ and shared parameters $z$, a proof system $S$ admits polynomial feasible interpolation if any $S$-refutation $\pi$ yields a Boolean or monotone real circuit $I(z)$ of size $\mathrm{poly}(|\pi|)$ separating $A$-satisfiable values of $z$ from $B$-satisfiable values. When $S$ has this property, Razborov--Alon--Boppana monotone circuit lower bounds~\cite{razborov1985lower,alon1987monotone} transfer directly into superpolynomial proof-size lower bounds on $\mathrm{Clique\text{--}Coloring}$. When $S$ can verify polynomial-time algebraic identities such as Diffie--Hellman key agreement, Bonet, Pitassi, and Raz~\cite{bonet2000interpolation} and Krajíček and Pudlák~\cite{krajicek1998some} proved the converse: polynomial feasible interpolation would break cryptographic hardness assumptions in $\Ppoly$.
 
-In practice, the boundary between these regimes depends subtly on representation rules, query geometry, and proof search. Cutting Planes ($\CP$) admits monotone real interpolation~\cite{pudlak1997lower} while automating $\CP$ is $\NP$-hard~\cite{goos2020automating}. Ordered binary decision diagrams with existential projection ($\OBDD(\land,\exists)$) admit feasible interpolation under variable orders separating $x$ from $y$~\cite{atserias2004constraint,krajicek2008exponential}, yet adding variable reordering ($\OBDD(\land,\exists,\text{reorder})$) yields an exponential speedup that breaks fixed-order lower bounds~\cite{buss2018reordering}. Stabbing Planes ($\SP$) generalizes $\CP$ from sequences of linear inequalities to binary decision trees branching on integer slabs $a^\top x \ge b$ versus $a^\top x \le b - 1$~\cite{beame2018stabbing}, gaining quasipolynomial Tseitin refutations and $O(\log n)$ depth while preserving real-communication extraction and monotone real interpolation under split-separated queries. Beyond constant-depth threshold systems, $O(\log n)$-depth $\NC^1$-Frege, $\TreeFrege$, and $\DAGFrege$ already suffice to formalize prime-modulus Chinese Remainder Theorem arithmetic, discrete logarithms modulo small primes, and repeated-squaring exponentiation in polynomial proof size~\cite{bonet2000interpolation}.
+In practice, the boundary between these regimes depends subtly on representation rules, variable partitions, query geometry, and proof search. Cutting Planes ($\CP$) admits monotone real interpolation~\cite{pudlak1997lower} while automating $\CP$ is $\NP$-hard~\cite{goos2020automating}. Even for arbitrary non-split formulas, Hrubeš and Pudlák~\cite{hrubes2017random,hrubes2018note} extract monotone real $X_0, X_1$-unsatisfiability certificates from Cutting Planes refutations, separating unary from binary pigeonhole principles and yielding $O(\log N)$-width separations $\CP^* \subsetneq_p \Frege$ and $\CP \not\ge_p \Frege$; Filmus, Hrubeš, and Lauria~\cite{filmus2016semantic} show that monotone real interpolation survives even arbitrary 2-premise semantic Cutting Planes rules ($\SemCP$), yet linear-equation aggregation still separates $\CP \subsetneq_p \SemCP$ unconditionally. Ordered binary decision diagrams with existential projection ($\OBDD(\land,\exists)$) admit feasible interpolation under variable orders separating $x$ from $y$~\cite{atserias2004constraint,krajicek2008exponential}, yet adding variable reordering ($\OBDD(\land,\exists,\text{reorder})$) yields an exponential speedup that breaks fixed-order lower bounds~\cite{buss2018reordering}. Stabbing Planes ($\SP$) generalizes $\CP$ from sequences of linear inequalities to binary decision trees branching on integer slabs $a^\top x \ge b$ versus $a^\top x \le b - 1$~\cite{beame2018stabbing}, gaining quasipolynomial Tseitin refutations and $O(\log n)$ depth while preserving real-communication extraction and monotone real interpolation under split-separated queries. Beyond constant-depth threshold systems, $O(\log n)$-depth $\NC^1$-Frege, $\TreeFrege$, and $\DAGFrege$ already suffice to formalize prime-modulus Chinese Remainder Theorem arithmetic, discrete logarithms modulo small primes, and repeated-squaring exponentiation in polynomial proof size~\cite{bonet2000interpolation}.
 
 \paragraph{Contributions.}
-We organize a 25-module Lean~4.34.0~\cite{moura2021lean4,mathlib2020lean} formalization totaling 81,045 lines of code and 15,063 declarations across five interlocking components (\cref{fig:architecture}), integrating 18 newly papered modules (57,998 lines) with 7 companion modules (23,047 lines) previously covered in companion studies of automatability and tree-versus-DAG separations~\cite{atserias2020automating,goos2020automating,buss2018reordering}:
+We organize a 32-module Lean~4.34.0~\cite{moura2021lean4,mathlib2020lean} formalization totaling 99,989 lines of code and 19,074 declarations across six interlocking components (\cref{fig:architecture}), integrating 25 newly covered modules (76,942 lines) with 7 companion modules (23,047 lines) previously covered in companion studies of automatability and tree-versus-DAG separations~\cite{atserias2020automating,goos2020automating,buss2018reordering}:
 \begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
 \item \emph{Positive Interpolation and Cutting Planes Core (Section~\ref{sec:positive-cp}):} Constructive Boolean ($3|\pi|+1$) and monotone ($2|\pi|+1$) interpolation for $\DAGRes$ inside \texttt{[propext, Quot.sound]}, $O(n^3)$ Cutting Planes pigeonhole refutations, Pudlák's rational monotone real circuit extractor for $\CP$ ($\le \max(1,\max_{C \in A}|C|_z)|\pi|+1$), an explicit $2^{\Omega(n^{1/8})}$ $\mathrm{Clique\text{--}Coloring}$ lower bound via real plucking chains, and the abstract \id{CryptoCommitmentPair} barrier for \id{fregeSystem}.
 \item \emph{Cutting Planes Automatability and OBDD Boundaries (Section~\ref{sec:cp-obdd}):} Synthesis with companion Cutting Planes automatability (\id{automating_cp_is_np_hard}) and $\OBDD$ interpolation/reordering modules, contrasting positive $\CP$ and fixed-order $\OBDD(\land,\exists)$ interpolation ($10(|P|+1)^4$) with $\NP$-hardness of $\CP$ automatization and the Buss--Itsykson--Knop--Sokolov reordering separation.
-\item \emph{Stabbing Planes Geometric Horizon (Section~\ref{sec:sp}):} First mechanization of Stabbing Planes and tree-like $\TreeRCP$, proving choice-free soundness, $\mathsf{DAG\text{-}CP} \le_p \SP \equiv_p \TreeRCP$, $\UnarySP \le_p \TCzero\text{-}\Frege$, balanced $O(\log n)$-depth $\PHP_n$, quasipolynomial and cutwidth-polynomial Tseitin refutations, strict separations above $\TreeRes$ and $\DAGRes$, Beame et al.\ real communication protocol extraction, $2^{\Omega(n^{1/8})}$ $\mathrm{Clique\text{--}Coloring}$ bounds for split-separated trees, tight $n-1$ depth on \id{allCubeCNF}, and an $\Omega(n^2)$ versus $O(n)$ Chvátal--Gomory rank versus $\SP$ depth gap.
+\item \emph{Stabbing Planes Geometric Horizon (Section~\ref{sec:sp}):} Mechanization of Stabbing Planes and tree-like $\TreeRCP$, proving choice-free soundness, $\mathsf{DAG\text{-}CP} \le_p \SP \equiv_p \TreeRCP$, $\UnarySP \le_p \TCzero\text{-}\Frege$, balanced $O(\log n)$-depth $\PHP_n$, quasipolynomial and cutwidth-polynomial Tseitin refutations, strict separations above $\TreeRes$ and $\DAGRes$, Beame et al.\ real communication protocol extraction, $2^{\Omega(n^{1/8})}$ $\mathrm{Clique\text{--}Coloring}$ bounds for split-separated trees, tight $n-1$ depth on \id{allCubeCNF}, and an $\Omega(n^2)$ versus $O(n)$ Chvátal--Gomory rank versus $\SP$ depth gap.
 \item \emph{Modular Exponentiation in Frege and the Diffie--Hellman Barrier (Section~\ref{sec:bpr}):} Eleven 100\% choice-free modules building carry-save forests, $\mathbb{Z}/2^W\mathbb{Z}$ ring arithmetic, branchless constant division, small-prime discrete logarithms, Lagrange CRT reconstruction, and repeated-squaring power-of-power commutativity in polynomial-size DAG Frege, culminating in \id{dhSplitCNF} refutations and non-interpolation barriers for $\NC^1$-Frege, $\TreeFrege$, and $\DAGFrege$ alongside the Extended Frege $\mathsf{TFNP}$ canonical pair theorem.
-\item \emph{Kernel Verification and Explicit Boundaries (Section~\ref{sec:audit}):} Zero-\texttt{sorry}, zero-custom-axiom audit results (87.7\% choice-free, 15,059/15,063 computable), scope restrictions distinguishing $\NC^1$-Frege from $\TCzero$-Frege~\cite{bonet2004non}, worst-case bit hardness from average-case cryptographic assumptions, and split-separated $\SP$ from general branch-and-bound quasi-interpolation~\cite{glaeser2024sub}.
+\item \emph{Non-Split $\BPHP$ Dichotomy and Semantic Cutting Planes (Section~\ref{sec:bphp-semcp}):} Seven newly published modules formalizing Hrubeš--Pudlák non-split $X_0, X_1$-unsatisfiability certificates, $2^{2^{\lfloor n/7 \rfloor}-1}$ Cutting Planes lower bounds on width-$O(\log N)$ weak $\BPHP_n^M$, a polynomial Gentzen-to-Hilbert compiler ($\PK\text{-}\Frege \le_p \Frege \le_p \EF \le_p \ER$) yielding the unary-vs-binary pigeonhole dichotomy, and Filmus--Hrubeš--Lauria's 2-premise $\SemCP$ interpolation, linear-equation aggregation, $\CP \subsetneq_p \SemCP$ separation, single-equation hardness, and $k$-ary $\SemCP$ hierarchy.
+\item \emph{Kernel Verification and Explicit Boundaries (Section~\ref{sec:audit}):} Zero-\texttt{sorry}, zero-custom-axiom audit results (83.7\% choice-free, 19,052/19,074 computable), scope restrictions distinguishing $\NC^1$-Frege from $\TCzero$-Frege~\cite{bonet2004non}, worst-case bit hardness from average-case cryptographic assumptions, split-separated $\SP$ from general branch-and-bound quasi-interpolation~\cite{glaeser2024sub}, and open Filmus--Hrubeš--Lauria problems.
 \end{enumerate}
 
 \begin{figure}[t]
 \centering
 \begin{tikzpicture}[
   font=\scriptsize,
-  posbox/.style={draw=black!75, rounded corners=2pt, fill=blue!6, text width=3.9cm, align=center, minimum height=1.15cm, inner sep=4pt},
-  midbox/.style={draw=black!75, rounded corners=2pt, fill=orange!7, text width=3.9cm, align=center, minimum height=1.15cm, inner sep=4pt},
-  negbox/.style={draw=black!75, rounded corners=2pt, fill=red!6, text width=4.6cm, align=center, minimum height=1.2cm, inner sep=4pt},
+  posbox/.style={draw=black!75, rounded corners=2pt, fill=blue!6, text width=3.9cm, align=center, minimum height=1.1cm, inner sep=4pt},
+  midbox/.style={draw=black!75, rounded corners=2pt, fill=orange!7, text width=3.9cm, align=center, minimum height=1.1cm, inner sep=4pt},
+  extbox/.style={draw=black!75, rounded corners=2pt, fill=green!6, text width=4.6cm, align=center, minimum height=1.15cm, inner sep=4pt},
+  negbox/.style={draw=black!75, rounded corners=2pt, fill=red!6, text width=4.6cm, align=center, minimum height=1.15cm, inner sep=4pt},
   arr/.style={-{Stealth[length=4.5pt]}, semithick, draw=black!75}
 ]
 % Row 1 (y = 0): Positive interpolation & weak systems
@@ -138,30 +145,40 @@ We organize a 25-module Lean~4.34.0~\cite{moura2021lean4,mathlib2020lean} formal
 \node[posbox] (cp) at (0, 0) {\textbf{Cutting Planes} (\S\ref{sec:positive-cp})\\Monotone Real FI (\texttt{MRC})\\$2^t \le |\pi|+1$ on $\mathrm{Clique\text{--}Coloring}$};
 \node[posbox] (obdd) at (4.9, 0) {\textbf{$\OBDD(\land,\exists)$} (\S\ref{sec:cp-obdd})\\Fixed-order FI $\le 10(|P|+1)^4$\\above $\DAGRes$ on $\mathrm{gridTseitin}$};
 
-% Row 2 (y = -2.3): Horizon transitions & geometric cuts
-\node[midbox] (cpauto) at (-4.9, -2.35) {\textbf{CP Automatability} (\S\ref{sec:cp-obdd})\\\tid{cpVerifier} ($\mathsf{NP}$-hard to automate)\\GKMP $\mathrm{TriangleDAG}$ / $\mathrm{SimplexDAG}$};
-\node[midbox] (sp) at (0, -2.35) {\textbf{Stabbing Planes} (\S\ref{sec:sp})\\$\mathsf{DAG\text{-}CP} \le_p \SP \equiv_p \TreeRCP$\\RealComm \& Split-Sep $\texttt{MRC}$};
-\node[midbox] (obddre) at (4.9, -2.35) {\textbf{$\OBDD(\land,\exists,\text{reorder})$} (\S\ref{sec:cp-obdd})\\Exits fixed-order FI\\BIKS $2^{t/4-1}$ vs poly gap};
+% Row 2 (y = -2.15): Horizon transitions & geometric cuts
+\node[midbox] (cpauto) at (-4.9, -2.15) {\textbf{CP Automatability} (\S\ref{sec:cp-obdd})\\\tid{cpVerifier} ($\mathsf{NP}$-hard to automate)\\GKMP $\mathrm{TriangleDAG}$ / $\mathrm{SimplexDAG}$};
+\node[midbox] (sp) at (0, -2.15) {\textbf{Stabbing Planes} (\S\ref{sec:sp})\\$\mathsf{DAG\text{-}CP} \le_p \SP \equiv_p \TreeRCP$\\RealComm \& Split-Sep $\texttt{MRC}$};
+\node[midbox] (obddre) at (4.9, -2.15) {\textbf{$\OBDD(\land,\exists,\text{reorder})$} (\S\ref{sec:cp-obdd})\\Exits fixed-order FI\\BIKS $2^{t/4-1}$ vs poly gap};
 
-% Row 3 (y = -4.65): Algebraic core & Frege barrier
-\node[negbox] (crt) at (-3.4, -4.65) {\textbf{CRT Mod-Exp Algebra} (\S\ref{sec:bpr})\\11 modules, 100\% choice-free\\$(g^a)^b \equiv (g^b)^a \pmod m$ in $\DAGFrege$};
-\node[negbox] (dh) at (3.4, -4.65) {\textbf{$\NC^1$ / $\TreeFrege$ / $\DAGFrege$ Barrier} (\S\ref{sec:bpr})\\Poly \tid{dhSplitCNF} refutations\\$\mathrm{DHBitHardness} \implies \neg\mathrm{FI}$ (+ $\EF$/$\mathsf{TFNP}$)};
+% Row 3 (y = -4.3): Non-split & semantic CP extensions
+\node[extbox] (bphp) at (-3.4, -4.3) {\textbf{Non-Split $\BPHP$ Dichotomy} (\S\ref{subsec:hp17-bphp})\\$X_0, X_1$ \texttt{MRC} ($\le \pi+3m+2$)\\$\BPHP$: $2^{2^{\Omega(n)}}$ $\CP$ vs.\ $\mathrm{poly}$ $\Frege$/$\EF$};
+\node[extbox] (semcp) at (3.4, -4.3) {\textbf{Semantic $\CP$ Hierarchy} (\S\ref{subsec:fhl16-semcp})\\2-prem.\ \texttt{MRC} FI \& $\CP \subsetneq_p \SemCP$\\$3$-line eq.\ vs.\ $2^{\Omega(n^{1/8})}$ $\CP$};
 
-% Non-crossing orthogonal routes in open corridors y = -1.18, y = -3.52, x = +/-2.45
+% Row 4 (y = -6.90): Algebraic core & Frege barrier
+\node[negbox] (crt) at (-3.4, -6.90) {\textbf{CRT Mod-Exp Algebra} (\S\ref{sec:bpr})\\11 modules, 100\% choice-free\\$(g^a)^b \equiv (g^b)^a \pmod m$ in $\DAGFrege$};
+\node[negbox] (dh) at (3.4, -6.90) {\textbf{$\NC^1$ / $\TreeFrege$ / $\DAGFrege$ Barrier} (\S\ref{sec:bpr})\\Poly \tid{dhSplitCNF} refutations\\$\mathrm{DHBitHardness} \implies \neg\mathrm{FI}$ (+ $\EF$/$\mathsf{TFNP}$)};
+
+% Row 1 & 2 corridors
 \draw[arr] (dagres.east) -- (cp.west) node[midway,above,font=\tiny]{$p$-sim};
 \draw[arr] (dagres.south) -- (cpauto.north);
 \draw[arr] (cp.south) -- (sp.north) node[midway,right,font=\tiny]{$\le 5 Z$};
 \draw[arr] (obdd.south) -- (obddre.north) node[midway,right,font=\tiny]{+ reorder};
 
-% Orthogonal corridor bypass above Row 1 (y = 1.03) with centered label
-\draw[arr] (dagres.north) -- ++(0,0.45) coordinate (topL)
+% Orthogonal corridor bypass above Row 1 (y = 0.95)
+\draw[arr] (dagres.north) -- ++(0,0.42) coordinate (topL)
   -- node[above,font=\tiny]{$p$-sim ($\le 8|\pi|(n+1)^2+1$)} (obdd.north |- topL)
   -- (obdd.north);
 
-% Corridor below Row 2 (y = -3.48) connecting sp -> unary -> TC0/NC1 Frege and crt -> dh
-\draw[arr] (sp.south) -- ++(0,-0.48) coordinate (botL)
-  -- node[above,font=\tiny,xshift=8pt]{$\UnarySP \le_p \TCzero\text{-}\Frege \le_p \Frege$} (dh.north |- botL)
-  -- (dh.north);
+% CP side branches down open gaps x = +/-2.45 to Non-Split BPHP & SemCP
+\draw[arr] ([xshift=-0.85cm]cp.south) -- ++(0,-0.46) -| ([xshift=0.95cm]bphp.north)
+  node[pos=0.92,left,font=\tiny]{bridge lift};
+\draw[arr] ([xshift=0.85cm]cp.south) -- ++(0,-0.46) -| ([xshift=-0.95cm]semcp.north)
+  node[pos=0.92,right,font=\tiny]{$p$-sim ($\SemCP$)};
+
+% Center spine x=0 from SP down between Row 3 boxes to Frege Barrier
+\draw[arr] (sp.south) -- (0,-5.45)
+  -- node[midway,above,font=\tiny]{$\UnarySP \le_p \TCzero\text{-}\Frege \le_p \Frege$} (4.0,-5.45)
+  -- ([xshift=0.6cm]dh.north);
 \draw[arr] (crt.east) -- (dh.west) node[midway,above,font=\tiny]{Tseitin};
 \end{tikzpicture}
 \caption{Module architecture and proof-complexity reductions across the formalized feasible interpolation horizon. Arrows trace machine-checked polynomial simulations, structural extractions, and horizon transitions.}
@@ -335,15 +352,81 @@ theorem feasible_interpolation_horizon_grand_synthesis :
         PolySeparableDisjointPair (concreteEFTFNPCanonPair wrpCircuitTFNP)))
 \end{lstlisting}
 
+\section{Non-Split Interpolation, Binary Pigeonhole Dichotomy, and Semantic Cutting Planes}
+\label{sec:bphp-semcp}
+
+Parts~1 through~4 established monotone real feasible interpolation only for \emph{syntactic} proofs over \emph{split} formulas $A(x,z) \land B(y,z)$ (or split-separated $\SP$ trees). Seven newly published modules totaling 18,944 lines and 4,011 declarations push positive feasible interpolation past both restrictions while proving sharp separations along the boundary: Hrubeš--Pudlák's generalized monotone real certificates for arbitrary non-split CNFs separating $\CP$ from $\Frege$ on $O(\log N)$-width binary pigeonhole formulas (\cref{subsec:hp17-bphp}), and Filmus--Hrubeš--Lauria's monotone real interpolation for arbitrary 2-premise semantic Cutting Planes separating syntactic $\CP$ from $\SemCP$ (\cref{subsec:fhl16-semcp}).
+
+\subsection{Non-Split Unsatisfiability Certificates and Binary Pigeonhole Separations}
+\label{subsec:hp17-bphp}
+
+In \id{MonotoneUnsatCertificateCore.lean} (1,575 lines), variables of an arbitrary CNF \id{cnf}~$: \id{CNF}\;(n_0 + n_1)$ are partitioned into blocks $X_0$ ($n_0$ variables) and $X_1$ ($n_1$ variables) without forbidding mixed clauses. Each clause $C_i$ splits via \id{clausePart0} and \id{clausePart1} into $C_i^0(X_0) \lor C_i^1(X_1)$, preserving evaluation under \id{joinAssign} (\id{clause_eval_joinAssign}).
+
+\begin{definition}[Monotone Real $X_0, X_1$-Unsatisfiability Certificates~\cite{hrubes2017random}]
+\label{def:hp17-cert}
+For \id{cnf}~$: \id{CNF}\;(n_0 + n_1)$ of length $m$ and promise sets $\Gamma_0 \subseteq \{0,1\}^{n_0}$, $\Gamma_1 \subseteq \{0,1\}^{n_1}$, a well-formed \id{MonotoneRealCircuit}~$m$ satisfies \id{IsRealGammaCertificate}\;\id{cnf}\;$\Gamma_0$\;$\Gamma_1$\;$C$ if for every indicator vector $A \in \{0,1\}^m$:
+\begin{enumerate}[leftmargin=1.5em,itemsep=1pt]
+\item whenever $\{C_i^0 : i \in A\}$ is satisfied by some $\alpha_0 \in \Gamma_0$, $C.\id{eval}\;A \le 0$; and
+\item whenever $\{C_i^1 : i \notin A\}$ is satisfied by some $\alpha_1 \in \Gamma_1$, $1 \le C.\id{eval}\;A$.
+\end{enumerate}
+Setting $\Gamma_0 = \Gamma_1 = \top$ defines an unconditional $X_0, X_1$-unsatisfiability certificate, written \id{IsRealUnsatCertificate}.
+\end{definition}
+
+Introducing $m$ fresh bridge variables $z_0, \dots, z_{m-1}$ transforms \id{cnf} into a monotone split formula \id{bridgeSplitCNF}\;\id{cnf}~$: \id{SplitCNF}\;n_0\;n_1\;m$ with $C_i^0(X_0) \lor z_i$ on the $A$-side and $C_i^1(X_1) \lor \neg z_i$ on the $B$-side. Lifting any syntactic Cutting Planes refutation of \id{cnf} to \id{bridgeSplitCNF}\;\id{cnf} and applying Pudlák extraction yields an explicit certificate whose size stays linear in proof size plus clause count.
+
+\begin{theorem}[Hrubeš--Pudlák Certificates, Weak $\BPHP$ Bounds, and $\CP^* \subsetneq_p \Frege$~\cite{hrubes2017random,hrubes2018note,buss1987polynomial,jukna2012boolean}]
+\label{thm:hp17-bphp}
+Across \id{MonotoneUnsatCertificateCore}, \id{BitPigeonholeCPLowerBound}, \id{PKFregeToFregeCompiler}, and \id{UnaryVsBinaryPigeonholeDichotomy}:
+\begin{enumerate}[leftmargin=1.5em,itemsep=1pt]
+\item \emph{Bridge extraction, projection, and binary normalization:} Every $\pi : \id{CPProof}\;\id{cnf}$ yields an explicit \id{MonotoneRealCircuit}~$m$ satisfying \id{IsRealUnsatCertificate}\;\id{cnf}\;$C$ of size $\le \pi.\id{size} + 3m + 2$ (\id{cp_extracts_monotone_real_unsat_certificate}). Dropping clauses satisfied across $\Gamma_0 \times \Gamma_1$ projects to a $(\Gamma_0,\Gamma_1)$-certificate of size $\le C.\id{size}$ (\id{unsatCertificate_projection_to_gammaCertificate}), and \id{normalizeToBinaryMRC_spec} converts gates to fan-in-$2$ form (\id{AllBinaryMRC}) within \texttt{[propext, Quot.sound]} while preserving exact size and rational evaluation.
+\item \emph{Graph-chromatic reduction and doubly-exponential $\BPHP$ $\CP$ lower bound:} Over $M(n_0+n_1)$ variables, \id{bphpCNF}\;$n_0$\;$n_1$\;$M$ encodes $M$ pigeons in $(n_0+n_1)$ bits with clause width $\le 2(n_0+n_1)$, length $\le M^2 2^{n_0+n_1}$, and unsatisfiability for $2^{n_0+n_1} < M$ (\id{bphp_unsat}). Any $X_0, X_1$-certificate projects to an $M$-vertex graph monotone real circuit separating $\chi(G) \le 2^{n_0}$ from $\chi(\bar{G}) \le 2^{n_1}$ (\id{bphp_unsatCertificate_to_graph_chromatic}). Bounding proper colorings containing an edge set $S$ by $q^{M - \id{graphRank}(S)}$ gives a $2^r$ circuit lower bound whenever $r \ge 2$, $r \le M$, and $128\,r^6 \le \min(q_0, q_1)$ (\id{graph_chromatic_mrc_lower_bound}). For $n \ge 70$ and $M = 2^{2n}+1$ ($N = 2^n$, clause width $\le 4n = O(\log N)$), every $\CP$ refutation $\pi$ of $\id{bphpCNF}\;n\;n\;M$ has size $\ge 2^{2^{\lfloor n/7 \rfloor}-1}$ (\id{bphp_cp_exponential_lower_bound}).
+\item \emph{Gentzen $\mathsf{PK}$-Frege to Hilbert $\Frege$ / $\EF$ / $\ER$ compiler:} \id{pkFregeToFrege} compiles any XOR-free Gentzen $\mathsf{PK}$-Frege refutation $\pi$ into a Hilbert-style \id{FregeProof} with $O(|\pi|_{\mathrm{sym}}^3)$ steps and $O(|\pi|_{\mathrm{sym}})$ maximum formula size (\id{pkFregeToFrege_bounds}), proving \id{frege_p_simulates_pkFrege}, \id{ef_p_simulates_pkFrege}, and \id{er_p_simulates_pkFrege}.
+\item \emph{Unary-vs-binary pigeonhole dichotomy and $O(\log N)$-width separations:} While $\CP$ refutes unary $\PHP_N$ in size $\le 3(N+1)^3$ (\id{cp_unary_poly_vs_binary_exp_php_dichotomy}), substituting $O(n)$-size binary conjunction indicators into Buss's polynomial $\PHP_{2^{2n}}$ Frege proof produces $\mathrm{poly}(2^n)$-size refutations of $\id{bphpCNF}\;n\;n\;(2^{2n}+1)$ in $\mathsf{PK}$-Frege (\id{bphp_pkFrege_poly_refutation}, symbol size $\le 2^{65}(n+2)^2(2^{2n}+2)^{21}$), $\Frege$ (\id{bphp_frege_poly_refutation}), $\EF$ (\id{bphp_ef_poly_refutation}), and $\ER$ (\id{bphp_er_poly_refutation}). Consequently $\CP \not\ge_p S$ and $\CP^* \subsetneq_p S$ unconditionally for $S \in \{\mathsf{PK}\text{-}\Frege, \Frege, \EF, \ER\}$ (\id{bphp_log_width_cp_vs_frege_ef_separation}, \cref{lst:bphp-semcp}).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Semantic versus Syntactic Cutting Planes (\texorpdfstring{$\CP \subsetneq_p \SemCP$}{CP < SemCP}) and \texorpdfstring{$k$}{k}-ary \texorpdfstring{$\SemCP$}{SemCP}}
+\label{subsec:fhl16-semcp}
+
+Three modules totaling 9,441 lines---\id{SemanticVsSyntacticCuttingPlanes}, its separation companion \id{SemanticVsSyntacticCPSeparation}, and \id{FHL16SeparationAndKSemCP}---formalize Semantic Cutting Planes ($\SemCP$) and prove Filmus, Hrubeš, and Lauria's unconditional exponential separation $\CP \subsetneq_p \SemCP$~\cite{filmus2016semantic}. A \id{SemCPStep} derives any integer linear inequality implied over $\{0,1\}^n$ by at most two prior inequalities (\id{semanticCPSystem}), giving choice-free soundness (\id{semCP_sound}) and zero-overhead simulation of syntactic $\CP$ (\id{semCP_p_simulates_cp}).
+
+\begin{theorem}[Semantic $\CP$ Interpolation, Strict $\CP \subsetneq_p \SemCP$, and $k$-ary Hierarchy~\cite{filmus2016semantic}]
+\label{thm:fhl16-semcp}
+Across \id{SemanticVsSyntacticCuttingPlanes} and its separation modules (\id{SemanticVsSyntacticCPSeparation}, \id{FHL16SeparationAndKSemCP}):
+\begin{enumerate}[leftmargin=1.5em,itemsep=1pt]
+\item \emph{General 2-premise interpolation and $\mathrm{Clique\text{--}Coloring}$ hardness:} Every 2-premise \id{SemCPProof} of a monotone split CNF yields a \id{MonotoneRealCircuit}~$n_Z$ of size $\le \max(1,\id{maxZLiterals}\;S.\id{clausesA})\cdot\pi.\id{size} + 1$ (\id{semCP_extracts_monotone_real_interpolant}), forcing $2^t \le \pi.\id{size} + 1$ on \id{cliqueColoringSplitCNF}~$n$~$(t^2+1)$ for $t \ge 2$ and $n \ge 2048\,t^8$ (\id{semCP_clique_coloring_exp_lb}, \id{semCP_clique_coloring_superpoly_lb}).
+\item \emph{Linear-equation aggregation, slack elimination, and formula translations:} Every unsatisfiable system of $m$ integer linear equations aggregates via exponential weighting $M = \id{linEqAggBase}\;\id{eqs}$ into a single unsatisfiable equation $E = \id{aggLinEq}\;\id{eqs}\;M$ with coefficients $< M^m$ (\id{aggLinEq_coeff_and_rhs_bound}), refutable in $6m+3$ $\SemCP$ lines (\id{unsat_linEqs_semCP_linear}) and in $3$ lines from $[E, \id{cpNegate}\;E]$ (\id{aggLinEq_semCP_single_eq}). Eliminating slack equalities via Proposition~8 (\id{prop8_batch_slack_elim}), deriving $\sum x_i \le 1$ from negative pairs in $\le 4m^2+m$ syntactic steps (\id{fhl16_claim11_sum_le_one}), and translating CNF $F(A)$ with equation system $S(A)$ (\id{fhl16_lemma10_F_to_S}, \id{fhl16_lemma10_S_to_F}, \id{fhl16_lemma10_F_to_S_sem}) bridges the syntactic and semantic reductions.
+\item \emph{Exponential separation $\CP \subsetneq_p \SemCP$ and single-equation hardness:} Instantiating $F = \id{fhl16F}\;A$ on $A = \id{cliqueColoringSplitCNF}\;n\;(t^2+1)$ pairs polynomial-size $\SemCP$ refutations with syntactic $\CP$ lower bounds $2^{\Omega(n^{1/8})}$ (\id{fhl16_theorem12_separation}) and proves strict $p$-domination $\CP \subsetneq_p \SemCP$ (\id{cp_strictly_p_dominated_by_semCP}, \cref{lst:bphp-semcp}). Corollary~13 (\id{fhl16_single_equation_cp_exp_lb}) yields a single polynomial-bit-length integer equation refutable in $3$ lines of $\SemCP$ yet requiring $2^t - O(n^8)$ syntactic $\CP$ lines.
+\item \emph{$k$-ary Semantic Cutting Planes and open problems:} Generalizing to $k$-premise semantic rules (\id{KSemCPProof}, \id{kSemCPSystem}~$k$) gives soundness (\id{kSemCP_sound}), simulation of binary $\SemCP$ for $k \ge 2$ (\id{kSemCP_p_simulates_semCP}), hierarchy monotonicity for $k_1 \le k_2$ (\id{kSemCP_mono}), and the formal problem statements \id{FHL16OpenProblem14}--\id{FHL16OpenProblem16}.
+\end{enumerate}
+\end{theorem}
+
+\begin{lstlisting}[language=Lean4,float=t,caption={Top-level $\BPHP$ dichotomy and $\CP \subsetneq_p \SemCP$ separations verified across \id{UnaryVsBinaryPigeonholeDichotomy} and \id{FHL16SeparationAndKSemCP}.},label={lst:bphp-semcp}]
+theorem bphp_log_width_cp_vs_frege_ef_separation :
+    (∀ N, (∃ π : CPProof (phpCNF N), π.size ≤ 3 * (N + 1) ^ 3) ∧ ...) ∧
+    (∀ n, 70 ≤ n → ∀ π : CPProof (bphpCNF n n (2 ^ (2 * n) + 1)),
+      2 ^ (2 ^ (n / 7) - 1) ≤ π.size ∧ (bphpCNF n n _).length ≤ 2 ^ (6 * n + 2) ∧ ...) ∧
+    ((∃ c k, ∀ n, ∃ π : FregeProof (bphpCNF n n _), π.size ≤ c * (2 ^ n) ^ k) ∧
+     (∃ c k, ∀ n, ∃ π : EFProof (bphpCNF n n _), π.symbolSize ≤ c * (2 ^ n) ^ k)) ∧
+    (PSimulates fregeSystem unaryCuttingPlanesSystem ∧
+      ¬ PSimulates cuttingPlanesSystem fregeSystem ∧
+      ¬ PSimulates cuttingPlanesSystem efSymbolSystem)
+
+theorem cp_strictly_p_dominated_by_semCP :
+    PSimulates semanticCPSystem cuttingPlanesSystem ∧
+    ¬ PSimulates cuttingPlanesSystem semanticCPSystem
+\end{lstlisting}
+
 \section{Kernel Audit, Formalization Boundaries, and Related Work}
 \label{sec:audit}
 
 \paragraph{Kernel Audit Methodology.}
-We audited all 25 modules under Lean~4.34.0 (\id{autoImplicit = false}, \id{warningAsError = true}) using \texttt{Lean.collectAxioms} and \texttt{!Lean.isNoncomputable}. Every module compiles with zero \texttt{sorry} and zero custom axioms (\cref{tab:modules}). Across all 15,063 declarations, 13,210 (87.7\%) are strictly choice-free (\texttt{\#[]} or \texttt{[propext, Quot.sound]}), including 100\% of \id{BoundedDepthFregeAndInterpolation} and 100\% of the 11-module arithmetic stack in Part~5. Exactly four declarations across all 25 modules are \id{noncomputable}: \id{cpSystem} and \id{cpVerifier} in \id{CuttingPlanesVerifierCore}, private helper \id{pullbackOrderFromEmb} in \id{OBDDReorderingSeparations}, and private witness \id{dhWitnessFin} in \id{BonetPitassiRazFregeBarrier}. \cref{tab:axioms} records the exact verified axiom sets of representative theorems; companion \texttt{ARTIFACT\_MAP.md} indexes exact line numbers.
+We audited all 32 modules under Lean~4.34.0 (\id{autoImplicit = false}, \id{warningAsError = true}) using \texttt{Lean.collectAxioms} and \texttt{!Lean.isNoncomputable}. Every module compiles with zero \texttt{sorry} and zero custom axioms (\cref{tab:modules}). Across all 19,074 declarations, 15,971 (83.7\%) are strictly choice-free (\texttt{\#[]} or \texttt{[propext, Quot.sound]}), including 100\% of \id{BoundedDepthFregeAndInterpolation} and 100\% of the 11-module arithmetic stack in Part~5. Exactly 22 declarations across all 32 modules are \id{noncomputable}: 4 in Parts~2--3/5 (\id{cpSystem}, \id{cpVerifier}, private \id{pullbackOrderFromEmb}, and private \id{dhWitnessFin}) plus 18 in Part~6 (10 in \id{BitPigeonholeCPLowerBound} around \id{graphRank}/\id{graphClosure}/\id{GraphApprox}, \id{projWireMapHP9}, private \id{bphpInjectivityDeriv}, 4 in \id{SemanticVsSyntacticCPSeparation} including \id{fhl16_lemma10_*}, and 2 private equivalences in \id{FHL16SeparationAndKSemCP}). \cref{tab:axioms} records exact verified axiom sets of representative theorems; companion \texttt{ARTIFACT\_MAP.md} indexes exact line numbers.
 
 \begin{table}[t]
 \centering
 \scriptsize
+\renewcommand{\arraystretch}{0.95}
 \setlength{\tabcolsep}{4pt}
 \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X r r r r r r@{}}
 \toprule
@@ -384,11 +467,20 @@ Module (\tid{PNP/*.lean}) & Lines & Decls & Exported & \tid{\#[]} & Choice-Free 
 \tid{BonetPitassiRazFregeBarrier} (P5, New) & 3,500 & 657 & 159 & 117 & 584 & 656 \\
 \emph{Part 5 Subtotal ($\NC^1$/Tree/DAG DH Barrier)} & \emph{40,060} & \emph{7,332} & \emph{4,898} & \emph{1,104} & \emph{7,259 (99.0\%)} & \emph{7,331 (100.0\%)} \\
 \midrule
-\textbf{New Modules Total (Parts 1, 4, 5: 18 mods)} & \textbf{57,998} & \textbf{11,194} & \textbf{7,317} & \textbf{2,329} & \textbf{10,466 (93.5\%)} & \textbf{11,193 (100.0\%)} \\
-\textbf{Grand Total (All 25 Modules)} & \textbf{81,045} & \textbf{15,063} & \textbf{8,833} & \textbf{3,172} & \textbf{13,210 (87.7\%)} & \textbf{15,059 (100.0\%)} \\
+\tid{MonotoneUnsatCertificateCore} (P6, New) & 1,575 & 205 & 94 & 36 & 193 & 204 \\
+\tid{BitPigeonholeCPLowerBound} (P6, New) & 2,942 & 336 & 191 & 19 & 179 & 326 \\
+\tid{PKFregeToFregeCompiler} (P6, New) & 2,796 & 892 & 8 & 92 & 471 & 892 \\
+\tid{UnaryVsBinaryPigeonholeDichotomy} (P6, New) & 2,190 & 511 & 63 & 20 & 268 & 510 \\
+\tid{SemanticVsSyntacticCuttingPlanes} (P6, New) & 3,332 & 744 & 438 & 224 & 546 & 744 \\
+\tid{SemanticVsSyntacticCPSeparation} (P6, New) & 3,496 & 662 & 165 & 95 & 528 & 658 \\
+\tid{FHL16SeparationAndKSemCP} (P6, New) & 2,613 & 661 & 149 & 85 & 576 & 659 \\
+\emph{Part 6 Subtotal (Non-Split $\BPHP$ \& $\SemCP$)} & \emph{18,944} & \emph{4,011} & \emph{1,108} & \emph{571} & \emph{2,761 (68.8\%)} & \emph{3,993 (99.6\%)} \\
+\midrule
+\textbf{New Modules Total (Parts 1, 4--6: 25 mods)} & \textbf{76,942} & \textbf{15,205} & \textbf{8,425} & \textbf{2,900} & \textbf{13,227 (87.0\%)} & \textbf{15,186 (99.9\%)} \\
+\textbf{Grand Total (All 32 Modules)} & \textbf{99,989} & \textbf{19,074} & \textbf{9,941} & \textbf{3,743} & \textbf{15,971 (83.7\%)} & \textbf{19,052 (99.9\%)} \\
 \bottomrule
 \end{tabularx}
-\caption{Audited module inventory across all 25 modules (0 \texttt{sorry}, 0 custom axioms, 4 \texttt{noncomputable} declarations total: 2 in Part~2, 1 in Part~3, 1 in Part~5). Percentages round to one decimal place (exact computability is $15{,}059 / 15{,}063 = 99.97\%$). Entries marked Comp.~P7/P8 are integrated from companion automatability and tree-vs-DAG studies.}
+\caption{Audited module inventory across all 32 modules (0 \texttt{sorry}, 0 custom axioms, 22 \texttt{noncomputable} declarations total: 2 in Part~2, 1 in Part~3, 1 in Part~5, 18 in Part~6). Percentages round to one decimal place (exact computability is $19{,}052 / 19{,}074 = 99.88\%$). Entries marked Comp.~P7/P8 are integrated from companion automatability and tree-vs-DAG studies.}
 \label{tab:modules}
 \end{table}
 
@@ -396,7 +488,7 @@ Module (\tid{PNP/*.lean}) & Lines & Decls & Exported & \tid{\#[]} & Choice-Free 
 \centering
 \scriptsize
 \setlength{\tabcolsep}{3.5pt}
-\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{5.25cm} c >{\raggedright\arraybackslash}p{3.25cm}@{}}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{5.4cm} c >{\raggedright\arraybackslash}p{3.35cm}@{}}
 \toprule
 Theorem / Definition & Module & Comp. & Verified Lean Axioms \\
 \midrule
@@ -410,28 +502,32 @@ Theorem / Definition & Module & Comp. & Verified Lean Axioms \\
 \tid{sp_equiv_treeRCP}, \tid{tc0Frege_p_simulates_unarySP}, \tid{sp_refutes_php_poly}, \tid{sp_refutes_tseitin_quasipoly} & \tid{StabbingPlanesCore}, \tid{StabbingPlanesTseitinAndPHP} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\[1pt]
 \tid{sp_extracts_clause_search_realProtocol}, \tid{sp_split_clique_coloring_lb}, \tid{sp_vs_cg_rank_separation}, \tid{stabbing_planes_grand_atlas} & \tid{StabbingPlanesLowerBounds} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\[1pt]
 \tid{frege_divConst_spec}, \tid{frege_proves_modPow_comm}, \tid{frege_proves_dh_formula_unsat}, \tid{dhSplitCNF} & \tid{BonetPitassiRazModExpCRT}, \tid{RepSqProof}, \tid{FregeBarrier} & Yes & \texttt{[propext, Quot.sound]} \\[1pt]
-\tid{bonet_pitassi_raz_nc1_frege_non_interpolation_barrier}, \tid{feasible_interpolation_horizon_grand_synthesis} & \tid{BonetPitassiRazFregeBarrier} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\
+\tid{bonet_pitassi_raz_nc1_frege_non_interpolation_barrier}, \tid{feasible_interpolation_horizon_grand_synthesis} & \tid{BonetPitassiRazFregeBarrier} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\[1pt]
+\tid{normalizeToBinaryMRC_spec}, \tid{semCP_sound}, \tid{semCP_p_simulates_cp} & \tid{MonotoneUnsatCertificateCore}, \tid{SemanticVsSyntacticCuttingPlanes} & Yes & \texttt{[propext, Quot.sound]} \\[1pt]
+\tid{cp_extracts_monotone_real_unsat_certificate}, \tid{bphp_cp_exponential_lower_bound}, \tid{bphp_log_width_cp_vs_frege_ef_separation} & \tid{MonotoneUnsatCertificateCore}, \tid{BitPigeonholeCPLowerBound}, \tid{UnaryVsBinaryPigeonholeDichotomy} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\[1pt]
+\tid{semCP_clique_coloring_exp_lb}, \tid{fhl16_lemma10_F_to_S}, \tid{cp_strictly_p_dominated_by_semCP}, \tid{fhl16_single_equation_cp_exp_lb} & \tid{SemanticVsSyntacticCuttingPlanes}, \tid{SemanticVsSyntacticCPSeparation}, \tid{FHL16SeparationAndKSemCP} & Yes/No & \texttt{[propext, Classical.choice, Quot.sound]} \\
 \bottomrule
 \end{tabularx}
-\caption{Representative kernel axiom audit across key claims in all five components.}
+\caption{Representative kernel axiom audit across key claims in all six components (\tid{fhl16_lemma10_*} are \texttt{noncomputable}; all listed separation theorems are computable).}
 \label{tab:axioms}
 \end{table}
 
 \paragraph{Explicit Formalization Boundaries.}
-To ensure exact fidelity to the mechanized statements, we record six explicit boundaries:
+To ensure exact fidelity to the mechanized statements, we record seven explicit boundaries:
 \begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
 \item \emph{$\NC^1$-Frege Scope (Does Not Reach $\TCzero$-Frege):} Theorems \id{bonet_pitassi_raz_nc1_frege_non_interpolation_barrier}, \id{bonet_pitassi_raz_treeFrege_non_interpolation_barrier}, and \id{bonet_pitassi_raz_frege_non_interpolation_barrier} establish Diffie--Hellman non-interpolation for $O(\log n)$-depth $\NC^1$-Frege (\id{logDepthFregeCNFSystem}~$C_1\;C_2$), $\TreeFrege$, and $\DAGFrege$~\cite{bonet2000interpolation}. They do \emph{not} prove the strengthened barrier for constant-depth $\TCzero$-Frege obtained later by Bonet, Domingo, Gavaldà, Maciel, and Pitassi~\cite{bonet2004non}.
 \item \emph{Worst-Case Diffie--Hellman Bit Hardness:} Definition~\ref{def:dh-hardness} (\id{DiffieHellmanBitHardness}) states worst-case non-computability in $\Ppoly$ across all parameters $1 \le k$, $2 \le m \le 2^k$, $g < m$, and bit index $\id{idx} < k$, leaving average-case CDH/DDH hardness over prime-order subgroups and factoring/RSA assumptions outside its hypotheses. Proving this worst-case hardness assumption unconditionally remains open.
 \item \emph{Split-Separated Queries in Stabbing Planes:} Theorems \id{sp_split_extracts_monotone_real_circuit} and \id{sp_split_clique_coloring_lb} require \id{IsSplitSeparatedTree} (each node queries pure-$A$, pure-$B$, or unit-$z_k$). Unrestricted branch-and-bound trees mixing $(x,y,z)$ fall outside this theorem, matching Gläser and Pfetsch~\cite{glaeser2024sub}, who proved quasi-feasible monotone real interpolation for general disjunctions.
-\item \emph{Cutting Planes vs.\ OBDD Parameter Regimes and Reordering:} $\mathrm{Clique\text{--}Coloring}$ uses $n \ge 2048\,t^8$ for $\CP$ and split-separated $\SP$, compared with $n \ge 256\,t^8$ for $\OBDD(\land,\exists)$ under \id{XBeforeY} (and \id{XBeforeYZ} or negative $z$-occurrences in $B$ for monotone extraction); dynamic variable reordering leaves fixed-order $\OBDD$ interpolation behind via \id{obddReorder_exponentially_separates_from_fixedOrder}.
+\item \emph{Cutting Planes vs.\ OBDD Parameter Regimes and Reordering:} $\mathrm{Clique\text{--}Coloring}$ uses $n \ge 2048\,t^8$ for syntactic $\CP$, $\SemCP$, and split-separated $\SP$, compared with $n \ge 256\,t^8$ for $\OBDD(\land,\exists)$ under \id{XBeforeY} (and \id{XBeforeYZ} or negative $z$-occurrences in $B$ for monotone extraction); dynamic variable reordering leaves fixed-order $\OBDD$ interpolation behind via \id{obddReorder_exponentially_separates_from_fixedOrder}.
+\item \emph{Unary vs.\ Binary $\CP$ Simulation, $\BPHP$ Bounds, and Semantic Open Problems:} The positive simulation inside $\mathsf{PK}$-Frege, $\Frege$, $\EF$, and $\ER$ (\id{unaryCP_strictly_p_dominated_by_frege}, via \id{frege_p_simulates_unaryCP}) is proved for unary-weight Cutting Planes ($\CP^*$, \id{unaryCuttingPlanesSystem}), whereas the non-simulation lower bounds (\id{cp_cannot_p_simulate_pkFrege} and its corollaries) hold for full binary-weight Cutting Planes ($\CP$, \id{cuttingPlanesSystem}, and hence $\CP^*$); the doubly-exponential $\BPHP$ bound \id{bphp_cp_exponential_lower_bound} proves $\ge 2^{2^{\lfloor n/7 \rfloor}-1}$ explicitly for $n \ge 70$ and $M = 2^{2n}+1$. In Part~6, \id{FHL16OpenProblem14}--\id{FHL16OpenProblem16} record the formal statements of Filmus--Hrubeš--Lauria's open problems (strict $k$-ary vs.\ $(k+1)$-ary $\SemCP$ hierarchy separations, explicit non-$\mathrm{Clique\text{--}Coloring}$ exponential $\SemCP$ lower bounds, and general proof-system simulation of $\SemCP(k)$) without claiming solutions.
 \item \emph{Canonical CNF Encoding in \tid{cpVerifier}:} The clocked Cutting Planes verifier enforces canonical \texttt{[false]}-tagged CNF encodings so automatability reductions~\cite{goos2020automating} cannot bypass clause syntax via Tseitin extensions, and automatability models deterministic polynomial-time proof search.
-\item \emph{Choice Usage and Open Complexity Problems:} All declarations in the interpolation module \id{BoundedDepthFregeAndInterpolation} and all eleven arithmetic modules in Part~5 are 100\% choice-free; minor \id{Classical.choice} usage (1,853 of 15,063 declarations) appears in finite-set combinatorics, Bertrand prime existence, and decidability wrappers. Nothing in this development claims unconditional superpolynomial lower bounds for $\Frege$, $\TCzero$-Frege, or unrestricted Stabbing Planes, or resolves $\ClassP \ne \NP$ or $\NP \ne \coNP$.
+\item \emph{Choice Usage and Open Complexity Problems:} In \id{BoundedDepthFregeAndInterpolation} and all eleven arithmetic modules in Part~5, every declaration is 100\% choice-free; minor \id{Classical.choice} usage (3,103 of 19,074 declarations) appears in finite-set combinatorics, graph component/rank sets, Bertrand prime existence, and decidability wrappers. Nothing in this development claims unconditional superpolynomial lower bounds for $\Frege$, $\TCzero$-Frege, or unrestricted Stabbing Planes, or resolves $\ClassP \ne \NP$ or $\NP \ne \coNP$.
 \end{enumerate}
 
 \paragraph{Related Mechanized Work.}
-Within our broader formalization repository, companion manuscripts develop Cutting Planes automatability hardness~\cite{goos2020automating} and $\OBDD$ / $\mathsf{Tree\text{-}CP}$ separations~\cite{atserias2004constraint,buss2018reordering} in detail, alongside the Extended Frege canonical pair theorem (\id{wrp_ef_tfnp_concrete_canon_pair_theorem}) cited in \cref{lst:horizon-synthesis}. Here we synthesize those seven modules with the 18 newly covered modules on DAG Resolution interpolation, Pudlák monotone real interpolation, Stabbing Planes, and Bonet--Pitassi--Raz Diffie--Hellman non-interpolation.
+Within our broader formalization repository, companion manuscripts develop Cutting Planes automatability hardness~\cite{goos2020automating} and $\OBDD$ / $\mathsf{Tree\text{-}CP}$ separations~\cite{atserias2004constraint,buss2018reordering} in detail, alongside the Extended Frege canonical pair theorem (\id{wrp_ef_tfnp_concrete_canon_pair_theorem}) cited in \cref{lst:horizon-synthesis}. Here we synthesize those seven modules with the 25 newly covered modules on DAG Resolution interpolation, Pudlák monotone real interpolation, Stabbing Planes, Bonet--Pitassi--Raz Diffie--Hellman non-interpolation, Hrubeš--Pudlák non-split $\BPHP$ separations, and Filmus--Hrubeš--Lauria Semantic Cutting Planes.
 
-Across the broader formal-methods literature, \texttt{cslib-frontier}~\cite{barrett2026cslib} mechanizes standalone Cook--Reckhow optimality, resolution width/space bounds, sunflower tools, semantic Cutting Planes completeness, and resolution $\mathrm{Clique\text{--}Coloring}$ bounds. Mantinband and contributors (\texttt{open-goat/pequalnp-proofs}~\cite{mantinband2026pequalnp}) formalize Cook--Reckhow systems, resolution lower bounds, and pigeonhole Cutting Planes bounds. For linear-arithmetic and pseudo-Boolean proof checking, Borges's \texttt{lean-cutting-planes}~\cite{borges2024cutting} formalizes Cutting Planes inference in Lean~4, while \texttt{LeanVIPR}~\cite{song2026leanvipr}, \texttt{PBLean}~\cite{szeider2026pblean}, HOL4/CakeML's \texttt{CakePB}~\cite{koops2025cakepb}, Coq's \texttt{ZMicromega}~\cite{besson2007fast}, and Isabelle/HOL's \texttt{Simplex}~\cite{maric2018simplex} and \texttt{Ordered\_Resolution\_Prover}~\cite{schlichtkrull2018ordered} verify solver traces or automated reasoning procedures without monotone real interpolation, Stabbing Planes, or cryptographic Frege barriers. Similarly, BDD libraries such as \texttt{lean4-bdd}~\cite{yaron2025lean4bdd}, Isabelle/HOL's \texttt{ROBDD}~\cite{michaelis2016robdd}, and Coq's \texttt{bdds}~\cite{verma2000reflecting} formalize data structures and symbolic operations without OBDD proof-system separations. To the best of our knowledge, no prior formalization in any proof assistant mechanizes Pudlák's monotone real circuit extraction and $2^{\Omega(n^{1/8})}$ Cutting Planes $\mathrm{Clique\text{--}Coloring}$ lower bound, the Stabbing Planes calculus with $\TreeRCP$ equivalence, $\TCzero$-Frege simulation, real communication extraction, and $\Omega(n^2)$ rank separation, or polynomial-size CRT modular exponentiation in Frege and the Bonet--Pitassi--Raz $\NC^1$-Frege Diffie--Hellman non-interpolation barrier.
+Across the broader formal-methods literature, \texttt{cslib-frontier}~\cite{barrett2026cslib} mechanizes standalone Cook--Reckhow optimality, resolution width/space bounds, sunflower tools, semantic Cutting Planes completeness, bounded-coefficient Boolean-circuit Cutting Planes interpolation, unary $\PHP$ Cutting Planes upper bounds and resolution separations, and resolution $\mathrm{Clique\text{--}Coloring}$ bounds. Mantinband and contributors (\texttt{open-goat/pequalnp-proofs}~\cite{mantinband2026pequalnp}) formalize Cook--Reckhow systems, resolution lower bounds, pigeonhole Cutting Planes bounds, and Beame--Whitmeyer's~\cite{beame2025cutting} multiparty-communication Cutting Planes lower bound for $\BPHP$ (\id{L107}). For linear-arithmetic and pseudo-Boolean proof checking, Borges's \texttt{lean-cutting-planes}~\cite{borges2024cutting} formalizes Cutting Planes inference in Lean~4, while \texttt{LeanVIPR}~\cite{song2026leanvipr}, \texttt{PBLean}~\cite{szeider2026pblean}, HOL4/CakeML's \texttt{CakePB}~\cite{koops2025cakepb}, Coq's \texttt{ZMicromega}~\cite{besson2007fast}, and Isabelle/HOL's \texttt{Simplex}~\cite{maric2018simplex} and \texttt{Ordered\_Resolution\_Prover}~\cite{schlichtkrull2018ordered} verify solver traces or automated reasoning procedures without monotone real interpolation, Stabbing Planes, or cryptographic Frege barriers. Similarly, BDD libraries such as \texttt{lean4-bdd}~\cite{yaron2025lean4bdd}, Isabelle/HOL's \texttt{ROBDD}~\cite{michaelis2016robdd}, and Coq's \texttt{bdds}~\cite{verma2000reflecting} formalize data structures and symbolic operations without OBDD proof-system separations. To the best of our knowledge, no prior formalization in any proof assistant mechanizes Pudlák's unbounded-coefficient monotone real circuit extraction and $2^{\Omega(n^{1/8})}$ Cutting Planes $\mathrm{Clique\text{--}Coloring}$ lower bound, Hrubeš--Pudlák non-split $X_0, X_1$-unsatisfiability certificates together with the unary-vs-binary $O(\log N)$-width dichotomy $\CP^* \subsetneq_p \{\mathsf{PK}\text{-}\Frege, \Frege, \EF, \ER\}$, Filmus--Hrubeš--Lauria's Semantic Cutting Planes interpolation and $\CP \subsetneq_p \SemCP$ separation, the Stabbing Planes calculus with $\TreeRCP$ equivalence, $\TCzero$-Frege simulation, real communication extraction, and $\Omega(n^2)$ rank separation, or polynomial-size CRT modular exponentiation in Frege and the Bonet--Pitassi--Raz $\NC^1$-Frege Diffie--Hellman non-interpolation barrier.
 
 \FloatBarrier
 \bibliographystyle{plainnat}
