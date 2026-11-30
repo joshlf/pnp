@@ -63,7 +63,8 @@
     {→}{{$\to$}}2 {↔}{{$\leftrightarrow$}}2 {∀}{{$\forall$}}1 {∃}{{$\exists$}}1
     {≤}{{$\le$}}1 {≥}{{$\ge$}}1 {≠}{{$\ne$}}1 {∧}{{$\land$}}1 {∨}{{$\lor$}}1
     {¬}{{$\neg$}}1 {∈}{{$\in$}}1 {∉}{{$\notin$}}1 {⟨}{{$\langle$}}1 {⟩}{{$\rangle$}}1
-    {⊆}{{$\subseteq$}}1 {·}{{$\cdot$}}1 {ρ}{{$\rho$}}1 {α}{{$\alpha$}}1 {π}{{$\pi$}}1 {ℓ}{{$\ell$}}1 {φ}{{$\varphi$}}1 {ψ}{{$\psi$}}1 {σ}{{$\sigma$}}1 {Φ}{{$\Phi$}}1 {⋄}{{$\diamond$}}1
+    {⊆}{{$\subseteq$}}1 {·}{{$\cdot$}}1 {×}{{$\times$}}1 {ℚ}{{$\mathbb{Q}$}}1
+    {ρ}{{$\rho$}}1 {α}{{$\alpha$}}1 {π}{{$\pi$}}1 {ℓ}{{$\ell$}}1 {φ}{{$\varphi$}}1 {ψ}{{$\psi$}}1 {σ}{{$\sigma$}}1 {Φ}{{$\Phi$}}1 {⋄}{{$\diamond$}}1
 }
 
 % Notation macros
@@ -98,25 +99,25 @@
 \maketitle
 
 \begin{abstract}
-We present a Lean~4 formalization uniting monotone circuit lower bounds, Spira formula balancing, the Raz--McKenzie monotone $\NC$ hierarchy separations, and the Karchmer--Raz--Wigderson (KRW) direct-sum composition program for non-monotone formula depth. Audited across 10 modules totaling 17,770 lines and 3,880 kernel-checked declarations (3,146 choice-free [81.1\%], all 3,880 computable [100.0\%], zero \texttt{sorry}s, and zero custom axioms), the work spans four integrated parts. First, \id{MonotoneKWAndRazborovBarrier} proves the Erd\H{o}s--Rado sunflower lemma, Razborov--Alon--Boppana's $2^{\Omega(n^{1/8})}$ monotone $\CLIQUE$ lower bound, choice-free monotone Karchmer--Wigderson depth equivalence (\id{kw_monotone_depth_iff}), exponential DAG Resolution Clique--Coloring lower bounds, and an explicit negation-closure barrier showing why Razborov's lattice approximator breaks on parity. Second, \id{SpiraFormulaBalancing} provides verified logarithmic-depth balancing ($\le 6\lfloor\log_2(|\varphi|+2)\rfloor+4$) with quartic size blowup and Frege equivalence proofs. Third, four Raz--McKenzie modules build non-uniform monotone $\mNC^i$, $\mNC$, $\mNL$, and $\mP$ classes, prove monotone Savitch ($\mNL \subseteq \mNC^2$), design a deterministic \id{DARTState} central-moment density lifting simulation for lifted pyramid generation $\PyrGen(h, M^5)$ ($M \ge 256\,\tri(h)$), and prove $\mNC^i \subsetneq \mNC^{i+1}$ for all $i \ge 1$, $\mNC \subsetneq \mP$, and $\mNL \subsetneq \mP$. Fourth, four KRW modules prove non-monotone KW depth and leaf-size dualities, connect Spira balancing to \id{InNC1}, prove Khrapchenko's additive bound for $\PARITY \diamond \PARITY$, mechanize the GMWW18 $\mathbb{F}_{2^n}$-algebraic lower bounds for $R_g \diamond U_n$ and $U_m \diamond U_n$ (Gavinsky--Meir--Weinstein--Wigderson), prove universal multiplexor completeness ($\MUX \in \NC^1$) and conditional $\mathrm{KRWConjecture} \to \ClassP \not\subseteq \NC^1$ for a clocked \id{BinaryMachine} predicate \id{krwIteratedTarget}, and show that $0$-bit composition holds monotonically yet fails non-monotonically under conflicting-block witnesses ($\mathrm{OR}_2 \diamond \mathrm{XOR}_2$) and negation cancellation.
+We present a Lean~4 formalization uniting monotone circuit lower bounds, Spira formula balancing, the Raz--McKenzie monotone $\NC$ hierarchy separations, the Karchmer--Raz--Wigderson (KRW) direct-sum composition program, finite-domain deficiency calculus for semi-monotone composition, and Dinur--Meir top-down formula-depth lower bounds. Audited across 14 modules totaling 25,116 lines and 4,921 kernel-checked declarations (3,688 choice-free [74.9\%], 4,899 computable [99.55\%], 22 \texttt{noncomputable} [0.45\%], zero \texttt{sorry}s, and zero custom axioms), the development spans five integrated parts. First, \id{MonotoneKWAndRazborovBarrier} proves the Erd\H{o}s--Rado sunflower lemma, Razborov--Alon--Boppana's $2^{\Omega(n^{1/8})}$ monotone $\CLIQUE$ lower bound, choice-free monotone Karchmer--Wigderson depth equivalence (\id{kw_monotone_depth_iff}), exponential DAG Resolution Clique--Coloring lower bounds, and a negation-closure barrier showing why Razborov's lattice approximator breaks on parity. Second, \id{SpiraFormulaBalancing} provides verified logarithmic-depth balancing ($\le 6\lfloor\log_2(|\varphi|+2)\rfloor+4$) with quartic size blowup and Frege equivalence proofs. Third, four Raz--McKenzie modules build non-uniform monotone $\mNC^i$, $\mNC$, $\mNL$, and $\mP$ classes, prove monotone Savitch ($\mNL \subseteq \mNC^2$), design a deterministic \id{DARTState} density-lifting simulation for lifted pyramid generation $\PyrGen(h, M^5)$ ($M \ge 256\,\tri(h)$), and prove $\mNC^i \subsetneq \mNC^{i+1}$ for all $i \ge 1$, $\mNC \subsetneq \mP$, and $\mNL \subsetneq \mP$. Fourth, four KRW core modules prove non-monotone KW depth and leaf-size dualities, connect Spira balancing to \id{InNC1}, prove Khrapchenko's additive bound for $\PARITY \diamond \PARITY$, mechanize GMWW $\mathbb{F}_{2^n}$-algebraic lower bounds for $R_g \diamond U_n$ and $U_m \diamond U_n$ (Gavinsky--Meir--Weinstein--Wigderson), prove universal multiplexor completeness ($\MUX \in \NC^1$) and conditional $\mathrm{KRWConjecture} \to \ClassP \not\subseteq \NC^1$ for a clocked \id{BinaryMachine} predicate \id{krwIteratedTarget}, and show that $0$-bit composition holds monotonically yet fails non-monotonically on $\mathrm{OR}_2 \diamond \mathrm{XOR}_2$. Fifth, four composition-horizon modules formalize rectangular min-entropy deficiency and predictable-block conditioning, prove unconditional GMWW lower bounds for semi-monotone $\KWm(f) \diamond U_k$ (instantiated on $\CLIQUE$ and $\PyrGen(h, M^5)$) alongside deficiency-based non-monotone $\KW(f) \diamond U_k$ and sharp $\mathrm{OR}_2 \diamond \mathrm{XOR}_2$ bounds ($L \ge 8$, $D \ge 3$), formalize Dinur--Meir abstract \id{TopDownPotential} bounds with arbitrary-$(f, g)$ compositional Khrapchenko ($K(A_f, B_f)\cdot K(G_1, G_0) \le L(f \diamond g)$) and noise-resilient $f \diamond \PARITY_k$ lower bounds under $s < k$ fixed coordinates per block, and assemble all five pillars into \id{KRWGMWWHorizonAtlas}.
 \end{abstract}
 
 \section{Introduction}
 \label{sec:intro}
 
-Understanding why unconditional super-logarithmic depth lower bounds remain out of reach for general Boolean circuits, even while matching bounds hold in restricted models, requires tracing the boundary where monotone structure ends and cancellation begins. In the monotone setting, Razborov's sunflower approximation~\cite{razborov1985lower} and Alon--Boppana's refinement~\cite{alon1987monotone} establish $2^{\Omega(n^{1/8})}$ size lower bounds for $\CLIQUE$, while Karchmer and Wigderson~\cite{karchmer1990monotone} equate formula depth for a Boolean function $f$ with deterministic two-party communication complexity on $\KW(f)$ (and monotone formula depth on $\KWm(f)$). Through query-to-communication lifting on pyramid pebbling~\cite{cook1974observation}, Raz and McKenzie~\cite{raz1999separation} separated every adjacent pair $\mNC^i \subsetneq \mNC^{i+1}$ and showed $\mNL \subsetneq \mP$ and $\mNC \subsetneq \mP$. Yet in the general non-monotone setting, $\NC^1 \subseteq \NC^2 \subseteq \NC \subseteq \ClassP$ remains open. To attack $\ClassP \not\subseteq \NC^1$, Karchmer, Raz, and Wigderson~\cite{karchmer1995super} proposed a direct-sum conjecture for block composition $D(f \diamond g) \ge D(f) + D(g) - O(1)$, replacing the hard question of arbitrary circuits with the incremental addition of formula depth under composition~\cite{spira1971time,edmonds2001communication,gavinsky2017toward}.
+Understanding why unconditional super-logarithmic depth lower bounds remain out of reach for general Boolean circuits, even while matching bounds hold in restricted models, requires tracing the boundary where monotone structure ends and cancellation begins. In the monotone setting, Razborov's sunflower approximation~\cite{razborov1985lower} and Alon--Boppana's refinement~\cite{alon1987monotone} establish $2^{\Omega(n^{1/8})}$ size lower bounds for $\CLIQUE$, while Karchmer and Wigderson~\cite{karchmer1990monotone} equate formula depth for a Boolean function $f$ with deterministic two-party communication complexity on $\KW(f)$ (and monotone formula depth on $\KWm(f)$). Through query-to-communication lifting on pyramid pebbling~\cite{cook1974observation}, Raz and McKenzie~\cite{raz1999separation} separated every adjacent pair $\mNC^i \subsetneq \mNC^{i+1}$ and showed $\mNL \subsetneq \mP$ and $\mNC \subsetneq \mP$. Yet in the general non-monotone setting, $\NC^1 \subseteq \NC^2 \subseteq \NC \subseteq \ClassP$ remains open. To attack $\ClassP \not\subseteq \NC^1$, Karchmer, Raz, and Wigderson~\cite{karchmer1995super} proposed a direct-sum conjecture for block composition $D(f \diamond g) \ge D(f) + D(g) - O(1)$, replacing the hard question of arbitrary circuits with the incremental addition of formula depth under composition~\cite{spira1971time,edmonds2001communication,gavinsky2017toward,dinur2018toward}.
 
-Putting all four pieces into a single Lean~4 codebase clarifies how these theorems share infrastructure and where proof techniques diverge. Spira's $O(\log L)$ centroid balancing~\cite{spira1971time}, formalized once in \id{SpiraFormulaBalancing} alongside our earlier Frege collapse work~\cite{bonet1994size}, simultaneously serves monotone hierarchy reasoning, general De Morgan formula equivalence ($\NC^1 = \mathrm{Formula}$), and the logarithmic-to-linear formula bounds inside GMWW18 and the KRW target reduction. Similarly, the pure-integer $M$-density lifting framework already used for tree-like Cutting Planes refutations of lifted pyramid pebbling extends cleanly to deterministic \id{DARTState} rectangle simulation on $\PyrGen(h, M^5)$. At the same time, placing monotone and non-monotone KW games side by side makes formal barriers concrete: \id{strong_kw_comp_reduction_blocked} constructs an explicit four-bit protocol solving $\KW(\mathrm{OR}_2 \diamond \mathrm{XOR}_2)$ that terminates inside an inactive block where the two inner evaluations agree, violating strong composed relations and illustrating why monotone $0$-bit padding arguments break as soon as inner functions compute non-monotone cancellation.
+Putting all five parts into a single Lean~4 codebase clarifies how these theorems share infrastructure and where proof techniques diverge. Spira's $O(\log L)$ centroid balancing~\cite{spira1971time}, formalized once in \id{SpiraFormulaBalancing} alongside our earlier Frege collapse work~\cite{bonet1994size}, simultaneously serves monotone hierarchy reasoning, general De Morgan formula equivalence ($\NC^1 = \mathrm{Formula}$), and the logarithmic-to-linear formula bounds inside GMWW~\cite{gavinsky2017toward} and the KRW target reduction; a matching monotone Spira bound ($D_{\mathrm{m}}(f) \le 4\lfloor\log_2 L_{\mathrm{m}}(f)\rfloor + 5$) closes the semi-monotone $\KWm(f) \diamond U_k$ depth gap. Similarly, the pure-integer $M$-density lifting framework already used for tree-like Cutting Planes refutations of lifted pyramid pebbling extends cleanly to deterministic \id{DARTState} rectangle simulation on $\PyrGen(h, M^5)$, while finite-domain rectangular min-entropy deficiency drives both semi-monotone GMWW lifting and Dinur--Meir~\cite{dinur2018toward} top-down subadditive potential bounds. At the same time, placing monotone and non-monotone KW games side by side makes formal barriers concrete: \id{strong_kw_comp_reduction_blocked} constructs an explicit four-bit protocol solving $\KW(\mathrm{OR}_2 \diamond \mathrm{XOR}_2)$ that terminates inside an inactive block where the two inner evaluations agree, violating strong composed relations even though \id{or2_xor2_khrapchenko_sharp_lb} unconditionally proves $L(\mathrm{OR}_2 \diamond \mathrm{XOR}_2) \ge 8$ and $D(\mathrm{OR}_2 \diamond \mathrm{XOR}_2) \ge 3$.
 
-We formalize this entire pipeline in Lean~4.34.0~\cite{moura2021lean4,mathlib2020lean} across 10 modules totaling 17,770 lines and 3,880 kernel-checked declarations. All 3,880 declarations are \emph{computable} (zero \texttt{noncomputable} definitions), 3,146 declarations (81.1\%) avoid \texttt{Classical.choice}, and every module passes environment-wide kernel axiom auditing (\texttt{Lean.collectAxioms}) with zero \texttt{sorry}s and zero custom axioms. To the best of our knowledge, this development provides the first machine-checked formalization in any proof assistant of both the Raz--McKenzie monotone $\NC$ hierarchy separations ($\mNC^i \subsetneq \mNC^{i+1}$, $\mNC \subsetneq \mP$, $\mNL \subsetneq \mP$) and the KRW composition pipeline (Khrapchenko's additive bound, GMWW18 $\mathbb{F}_{2^n}$ bounds on $R_g \diamond U_n$ and $U_m \diamond U_n$, universal multiplexor reduction, conditional $\mathrm{KRWConjecture} \to \ClassP \not\subseteq \NC^1$, and non-monotone cancellation barriers).
+We formalize this entire pipeline in Lean~4.34.0~\cite{moura2021lean4,mathlib2020lean} across 14 modules totaling 25,116 lines and 4,921 kernel-checked declarations. Of those declarations, 4,899 (99.55\%) are computable, 22 (0.45\%) are \texttt{noncomputable} (confined to classical infima, simulation gadgets, and rational potential sets in \id{SemiMonotoneKRWComposition} and \id{DinurMeirTopDownFormulaDepth}), 3,688 (74.9\%) avoid \texttt{Classical.choice}, and every module passes environment-wide kernel axiom auditing (\texttt{Lean.collectAxioms}) with zero \texttt{sorry}s and zero custom axioms. To the best of our knowledge, this development provides the first machine-checked formalization in any proof assistant of the Raz--McKenzie monotone $\NC$ hierarchy separations ($\mNC^i \subsetneq \mNC^{i+1}$, $\mNC \subsetneq \mP$, $\mNL \subsetneq \mP$), the KRW composition pipeline (GMWW $\mathbb{F}_{2^n}$ bounds on $R_g \diamond U_n$ and $U_m \diamond U_n$, universal multiplexor reduction, conditional $\mathrm{KRWConjecture} \to \ClassP \not\subseteq \NC^1$, and non-monotone cancellation barriers), the finite-domain deficiency calculus and semi-monotone $\KWm(f) \diamond U_k$ composition bounds, and Dinur--Meir's top-down potential and arbitrary-$(f, g)$ compositional Khrapchenko framework.
 
 \paragraph{Contributions and Paper Roadmap.}
-\Cref{sec:arch} summarizes the 10-module architecture and kernel audit metrics. \Cref{sec:mkw-spira} covers \id{MonotoneKWAndRazborovBarrier} and \id{SpiraFormulaBalancing}: the sunflower lemma, Razborov--Alon--Boppana bounds, choice-free monotone KW equivalence, DAG Resolution interpolation, parity-vs-monotone approximation barriers, and Spira centroid balancing. \Cref{sec:raz-mckenzie} develops the four Raz--McKenzie modules: monotone circuit/BP complexity classes, $\mNL \subseteq \mNC^2$, lifted pyramid circuits, pure-integer \id{DARTState} lifting over $\PyrGen(h, M^5)$, and strict separations $\mNC^i \subsetneq \mNC^{i+1}$, $\mNC \subsetneq \mP$, and $\mNL \subsetneq \mP$. \Cref{sec:krw} presents the four KRW modules: non-monotone KW dualities, Khrapchenko bounds, GMWW18 $t$-agreeing matrix bounds via \texttt{GaloisField 2 n}, multiplexor completeness, conditional $\ClassP \not\subseteq \NC^1$ from \id{KRWConjecture}, and monotone vs.\ non-monotone composition barriers. \Cref{sec:boundaries} documents exact kernel audits, formalization scope boundaries, and related mechanized work.
+\Cref{sec:arch} summarizes the 14-module architecture and kernel audit metrics. \Cref{sec:mkw-spira} covers \id{MonotoneKWAndRazborovBarrier} and \id{SpiraFormulaBalancing}: the sunflower lemma, Razborov--Alon--Boppana bounds, choice-free monotone KW equivalence, DAG Resolution interpolation, parity-vs-monotone approximation barriers, and Spira centroid balancing. \Cref{sec:raz-mckenzie} develops the four Raz--McKenzie modules: monotone circuit/BP complexity classes, $\mNL \subseteq \mNC^2$, lifted pyramid circuits, pure-integer \id{DARTState} lifting over $\PyrGen(h, M^5)$, and strict separations $\mNC^i \subsetneq \mNC^{i+1}$, $\mNC \subsetneq \mP$, and $\mNL \subsetneq \mP$. \Cref{sec:krw} presents the four KRW core modules: non-monotone KW dualities, Khrapchenko bounds, GMWW $t$-agreeing matrix bounds via \texttt{GaloisField 2 n}, multiplexor completeness, conditional $\ClassP \not\subseteq \NC^1$ from \id{KRWConjecture}, and monotone vs.\ non-monotone composition barriers. \Cref{sec:deficiency-dm} covers the four new composition-horizon modules: finite-domain rectangular deficiency and predictability calculus, semi-monotone $\KWm(f) \diamond U_k$ and deficiency-based GMWW lower bounds, Dinur--Meir top-down potentials with arbitrary-$(f, g)$ compositional Khrapchenko and noise-resilient $f \diamond \PARITY_k$ lifting, and the 5-pillar \id{KRWGMWWHorizonAtlas} synthesis. \Cref{sec:boundaries} documents exact kernel audits, the complete \texttt{noncomputable} inventory, formalization scope boundaries, and related mechanized work.
 
 \section{Architecture and Kernel Audit Inventory}
 \label{sec:arch}
 
-\Cref{fig:arch} depicts the dependency structure connecting all 10 modules and our shared infrastructure layers: integer $M$-density invariants (\id{TreeCPDensityCore}), monotone feasible interpolation in $\DAGRes$ (\id{BoundedDepthFregeAndInterpolation}), and \id{InNC1} / clocked \id{InBM_P} predicates (\id{SecondOrderBoundedArithWitnessing}, \id{ClockedAlternationCore}). Every line of every module is audited at snapshot commit \texttt{3e8a304} (\texttt{pnp-public}) / \texttt{f44d3db} (\texttt{pnp}).
+\Cref{fig:arch} depicts the dependency structure connecting all 14 modules and our shared infrastructure layers: integer $M$-density invariants (\id{TreeCPDensityCore}), monotone feasible interpolation in $\DAGRes$ (\id{BoundedDepthFregeAndInterpolation}), and \id{InNC1} / clocked \id{InBM_P} predicates (\id{SecondOrderBoundedArithWitnessing}, \id{ClockedAlternationCore}). Every line of every module is audited at public repository snapshot \texttt{44f47d7} of \texttt{joshlf/pnp}.
 
 \begin{figure}[t]
 \centering
@@ -126,7 +127,8 @@ We formalize this entire pipeline in Lean~4.34.0~\cite{moura2021lean4,mathlib202
   node distance=10mm and 11mm,
   mod/.style={draw=black!55, rounded corners=2pt, fill=black!3, align=center, font=\scriptsize, inner sep=4pt, minimum width=3.55cm},
   infra/.style={draw=black!45, dashed, rounded corners=2pt, fill=blue!4, align=center, font=\scriptsize, inner sep=4pt, minimum width=3.55cm},
-  sep/.style={draw=black!65, rounded corners=2pt, fill=green!5, align=center, font=\scriptsize, inner sep=4pt, minimum width=3.55cm}
+  sep/.style={draw=black!65, rounded corners=2pt, fill=green!5, align=center, font=\scriptsize, inner sep=4pt, minimum width=3.55cm},
+  hor/.style={draw=black!65, rounded corners=2pt, fill=orange!6, align=center, font=\scriptsize, inner sep=4pt, minimum width=3.55cm}
 ]
 % Row 0: shared infra & standalone foundations
 \node[infra] (frege) {\tid{BoundedDepthFrege} \&\\\tid{TreeCPDensityCore} (prior)};
@@ -140,18 +142,25 @@ We formalize this entire pipeline in Lean~4.34.0~\cite{moura2021lean4,mathlib202
 \node[mod, below=11mm of spira] (krwcore) {\tid{KRWBlockCompositionCore}\\(2,113\,L)};
 \node[mod, below=11mm of nc1] (univ) {\tid{UniversalRelationKRW}\\\tid{LowerBound} (2,802\,L)};
 
-% Row 2: top results
+% Row 2: Raz-McKenzie separations & KRW core results
 \node[sep, below=11mm of dart] (razm) {\tid{RazMcKenzieLifting}\\\tid{Theorem} (210\,L)};
 \node[sep, below=11mm of mnccore] (mncsep) {\tid{MonotoneNCHierarchy}\\\tid{Separations} (811\,L)};
 \node[sep, below=11mm of krwcore] (mux) {\tid{MultiplexorAndKRW}\\\tid{ToPNotInNC1} (1,941\,L)};
 \node[sep, below=11mm of univ] (bar) {\tid{KRWMonotoneVsNon}\\\tid{MonotoneBarrier} (768\,L)};
 
+% Row 3: Deficiency calculus, semi-monotone GMWW, Dinur-Meir top-down, & 5-pillar atlas
+\node[hor, below=13mm of razm] (defic) {\tid{PredictabilityAnd}\\\tid{DeficiencyCore} (1,410\,L)};
+\node[hor, below=13mm of mncsep] (semi) {\tid{SemiMonotoneKRW}\\\tid{Composition} (3,331\,L)};
+\node[hor, below=13mm of mux] (dm) {\tid{DinurMeirTopDown}\\\tid{FormulaDepth} (2,044\,L)};
+\node[hor, below=13mm of bar] (atlas) {\tid{KRWFormulaDepth}\\\tid{HorizonAtlas} (561\,L)};
+
 % Channels between columns and rows so zero arrows cross boxes
-\coordinate (ch23) at ($ (mkw.east)!0.5!(spira.west) $);
 \coordinate (ch12) at ($ (frege.east)!0.5!(mkw.west) $);
+\coordinate (ch23) at ($ (mkw.east)!0.5!(spira.west) $);
 \coordinate (ch34) at ($ (spira.east)!0.5!(nc1.west) $);
 \coordinate (chR01) at ($ (mkw.south)!0.5!(mnccore.north) $);
 \coordinate (chR12) at ($ (mnccore.south)!0.5!(mncsep.north) $);
+\coordinate (chR23) at ($ (mncsep.south)!0.5!(semi.north) $);
 
 % Row 0 -> Row 0 / Row 1
 \draw[->] (frege) -- (mkw);
@@ -172,17 +181,31 @@ We formalize this entire pipeline in Lean~4.34.0~\cite{moura2021lean4,mathlib202
 \draw[->] (univ) -- (bar);
 \draw[->] (mux) -- (bar);
 
-% Clean channel-routed long edges (never overlap boxes)
+% Clean channel-routed long edges (Rows 0-2)
 \draw[->] (spira.south west) -- ([yshift=1.5mm]ch23 |- chR01) -- ([yshift=1.5mm]ch23 |- chR12) -- (mncsep.north east);
 \draw[->] ([xshift=4mm]mkw.south east) |- ([yshift=-1.5mm]ch23 |- chR01) -- ([yshift=-1.5mm]ch23 |- chR12) -- ([xshift=2mm]bar.north west);
 \draw[->] ([xshift=-4mm]mkw.south west) -- ([yshift=1.5mm]ch12 |- chR01) -- ([yshift=1.5mm]ch12 |- chR12) -- (mncsep.north west);
+
+% Row 1/2 -> Row 3 (separated vertical bands in chR23; zero boxes crossed)
+\draw[->] ([yshift=-2.5mm]krwcore.west) -- ([xshift=2mm,yshift=-2.5mm]ch23 |- krwcore.west) -- ([xshift=2mm,yshift=3.2mm]ch23 |- chR23) -| (defic.north);
+\draw[->] (razm.south) -- ([yshift=0.5mm]razm.south |- chR23) -| ([xshift=-6mm]semi.north);
+\draw[->] ([xshift=-6mm]bar.south) -- ([xshift=-6mm,yshift=0.5mm]bar.south |- chR23) -| ([xshift=6mm]semi.north);
+\draw[->] (mncsep.south) -- ([yshift=-2.8mm]mncsep.south |- chR23) -| ([xshift=-6mm]atlas.north);
+\draw[-] (mux.south) -- ([yshift=-2.8mm]mux.south |- chR23);
+\draw[->] (bar.south) -- (atlas.north);
+
+% Row 3 internal progression + under-row bus
+\draw[->] (defic) -- (semi);
+\draw[->] (semi) -- (dm);
+\draw[->] (dm) -- (atlas);
+\draw[->] (defic.south) -- ++(0,-4.5mm) -| (dm.south);
 \end{tikzpicture}%
 }
-\caption{Dependency architecture of the 10 formalized modules across monotone KW/barriers, Spira balancing, Raz--McKenzie lifting, and the KRW composition pipeline.}
+\caption{Primary dependency architecture of the 14 formalized modules across monotone KW/barriers, Spira balancing, Raz--McKenzie lifting, the KRW core pipeline, and the deficiency/semi-monotone/Dinur--Meir horizon layer (transitive imports into \tid{KRWFormulaDepthHorizonAtlas} and intermediate layers omitted for readability).}
 \label{fig:arch}
 \end{figure}
 
-\Cref{tab:modules} gives the module-by-module kernel statistics extracted via \texttt{Lean.collectAxioms} and \texttt{!Lean.isNoncomputable}. Across all 3,880 declarations, zero declarations use \texttt{sorry}, zero use custom axioms outside Lean's permitted trio (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}), and 100.0\% are computable.
+\Cref{tab:modules} gives the module-by-module kernel statistics extracted via \texttt{Lean.collectAxioms} and \texttt{!Lean.isNoncomputable}. Across all 4,921 declarations, zero declarations use \texttt{sorry}, zero use custom axioms outside Lean's permitted trio (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}), 3,688 (74.9\%) are choice-free, and 4,899 (99.55\%) are computable, with 22 \texttt{noncomputable} declarations isolated to \id{SemiMonotoneKRWComposition} (8) and \id{DinurMeirTopDownFormulaDepth} (14).
 
 \begin{table}[t]
 \centering
@@ -201,16 +224,22 @@ Module (\id{PNP/}) & LoC & Decls & Exp. & \texttt{\#[]} & C-Free & Choice & Comp
 \quad \id{RazMcKenzieLiftingTheorem} & 210 & 28 & 28 & 0 & 18 & 10 & 28 & 0 \\
 \quad \id{MonotoneNCHierarchySeparations} & 811 & 180 & 101 & 12 & 130 & 50 & 180 & 0 \\
 \midrule
-\textbf{KRW Composition (4 modules)} & \textbf{7,624} & \textbf{1,594} & \textbf{1,198} & \textbf{806} & \textbf{1,378} & \textbf{216} & \textbf{1,594} & \textbf{0} \\
+\textbf{KRW Composition Core (4 modules)} & \textbf{7,624} & \textbf{1,594} & \textbf{1,198} & \textbf{806} & \textbf{1,378} & \textbf{216} & \textbf{1,594} & \textbf{0} \\
 \quad \id{KRWBlockCompositionCore} & 2,113 & 703 & 529 & 467 & 664 & 39 & 703 & 0 \\
 \quad \id{UniversalRelationKRWLowerBound} & 2,802 & 424 & 251 & 218 & 339 & 85 & 424 & 0 \\
 \quad \id{MultiplexorAndKRWToPNotInNC1} & 1,941 & 327 & 296 & 51 & 267 & 60 & 327 & 0 \\
 \quad \id{KRWMonotoneVsNonMonotoneBarrier} & 768 & 140 & 122 & 70 & 108 & 32 & 140 & 0 \\
 \midrule
-\textbf{Total (10 modules)} & \textbf{17,770} & \textbf{3,880} & \textbf{2,649} & \textbf{1,476} & \textbf{3,146} & \textbf{734} & \textbf{3,880} & \textbf{0} \\
+\textbf{Deficiency, Semi-Monotone, \& Top-Down (4)} & \textbf{7,346} & \textbf{1,041} & \textbf{837} & \textbf{242} & \textbf{542} & \textbf{499} & \textbf{1,019} & \textbf{22} \\
+\quad \id{PredictabilityAndDeficiencyCore} & 1,410 & 149 & 129 & 3 & 65 & 84 & 149 & 0 \\
+\quad \id{SemiMonotoneKRWComposition} & 3,331 & 554 & 444 & 199 & 360 & 194 & 546 & 8 \\
+\quad \id{DinurMeirTopDownFormulaDepth} & 2,044 & 262 & 188 & 35 & 104 & 158 & 248 & 14 \\
+\quad \id{KRWFormulaDepthHorizonAtlas} & 561 & 76 & 76 & 5 & 13 & 63 & 76 & 0 \\
+\midrule
+\textbf{Total (14 modules)} & \textbf{25,116} & \textbf{4,921} & \textbf{3,486} & \textbf{1,718} & \textbf{3,688} & \textbf{1,233} & \textbf{4,899} & \textbf{22} \\
 \bottomrule
 \end{tabular}
-\caption{Kernel-verified metrics for all 10 modules at \texttt{pnp-public@3e8a304}. \emph{Decls}: constants owned by module; \emph{Exp.}: non-private declarations; \texttt{\#[]}: zero-axiom declarations; \emph{C-Free}: free of \texttt{Classical.choice}; \emph{Comp.}: computable declarations; \emph{NC}: \texttt{noncomputable} count (zero throughout).}
+\caption{Kernel-verified metrics for all 14 modules at \texttt{joshlf/pnp@44f47d7}. \emph{Decls}: constants owned by module; \emph{Exp.}: non-private declarations; \texttt{\#[]}: zero-axiom declarations; \emph{C-Free}: free of \texttt{Classical.choice}; \emph{Comp.}: computable declarations; \emph{NC}: \texttt{noncomputable} count (22 total, itemized in \Cref{sec:boundaries}).}
 \label{tab:modules}
 \end{table}
 
@@ -323,7 +352,7 @@ While Raz--McKenzie lifting separates $\mNC^i$ from $\mNC^{i+1}$ and $\mNC$ from
 \end{itemize}
 Invoking \id{SpiraFormulaBalancing} via translations \id{deMorganToBForm} and \id{bFormToDeMorgan}, \id{spira_deMorgan_balance} proves that every De Morgan formula of leaf size $L$ balances to depth $\le 6\lfloor\log_2(3L+2)\rfloor+4$ and leaf size $\le 6(3L+1)^4$. Connecting to \id{SecondOrderBoundedArithWitnessing.InNC1} (\id{NC1Formula} families of depth $O(\log n)$ and polynomial size), \id{inNC1_implies_deMorgan_log_depth} and \id{polyLeafSize_implies_inNC1} establish $\NC^1 = \mathrm{PolyLeafDeMorgan}$. Finally, the module defines block composition \id{blockComp}~$f$~$g$ on $\mathrm{Fin}(m \cdot k)$ coordinates, iterated $k$-level composition \id{iterTreeComp}~$f$~$k$ on $\mathrm{treePow}\;s\;k = s^k$ leaves, and generalized relation composition \id{relComp}~$R_1$~$R_2$ ($R_1\;a\;b\;i \land R_2\;(X\;i)\;(Y\;i)\;z$), proving depth subadditivity (\id{deMorganDepth_blockComp_le_add}) and zero-overhead reduction \id{kw_blockComp_reduces_to_relComp}.
 
-\subsection{Khrapchenko Bounds and Unconditional GMWW18 Lower Bounds}
+\subsection{Khrapchenko Bounds and Unconditional GMWW Lower Bounds}
 \label{subsec:gmww}
 
 \id{PNP/UniversalRelationKRWLowerBound.lean} (2,802 lines, 424 declarations) mechanizes the two main unconditional lower-bound milestones supporting the KRW conjecture:
@@ -332,7 +361,7 @@ Invoking \id{SpiraFormulaBalancing} via translations \id{deMorganToBForm} and \i
 \[
   2(k_1 + k_2) \le \id{minDeMorganDepth}\big(\id{blockComp}\;(\id{parityFn}\;2^{k_1})\;(\id{parityFn}\;2^{k_2})\big).
 \]
-\item \emph{Universal Relation and GMWW18 via $\mathbb{F}_{2^n}$ (\cite{edmonds2001communication,gavinsky2017toward}):} Defining the total universal relation \id{UnivRel}~$n$ (output \id{some}~$i$ with $x_i \ne y_i$ or \id{none} iff $x=y$) and composed relation $R_g \diamond U_n$ (\id{compUnivRel}~$g$~$n$), \id{univRel_depth_lb} proves the $2^n$-leaf / $n$-bit bound on $U_n$. For $R_g \diamond U_n$, our formalization encodes $t$-agreeing $m$-tuples over $\{0,1\}^n$ as evaluations at $m$ distinct points of a degree-$< t$ polynomial over \texttt{GaloisField 2 n}, bounding agreeing matrices and yielding \id{gmww_leafCount_lower_bound} and \id{kw_comp_univRel_lower_bound} for any $m, n \ge 1$ and non-constant $g$:
+\item \emph{Universal Relation and GMWW via $\mathbb{F}_{2^n}$ (\cite{edmonds2001communication,gavinsky2017toward}):} Defining the total universal relation \id{UnivRel}~$n$ (output \id{some}~$i$ with $x_i \ne y_i$ or \id{none} iff $x=y$) and composed relation $R_g \diamond U_n$ (\id{compUnivRel}~$g$~$n$), \id{univRel_depth_lb} proves the $2^n$-leaf / $n$-bit bound on $U_n$. For $R_g \diamond U_n$, our formalization encodes $t$-agreeing $m$-tuples over $\{0,1\}^n$ as evaluations at $m$ distinct points of a degree-$< t$ polynomial over \texttt{GaloisField 2 n}, bounding agreeing matrices and giving \id{gmww_leafCount_lower_bound} and \id{kw_comp_univRel_lower_bound} for any $m, n \ge 1$ and non-constant $g$:
 \begin{align*}
   \lfloor\log_2 L(g)\rfloor + n &\le p.\mathrm{depth} + \Big(3\lfloor m/n\rfloor + 3\Big)\big(\lceil\log_2 m\rceil + 6\big) + 1, \\
   D(g) + 6n &\le 6\,p.\mathrm{depth} + 6\Big(3\lfloor m/n\rfloor + 3\Big)\big(\lceil\log_2 m\rceil + 6\big) + 28,
@@ -382,51 +411,167 @@ structure KRWFrontierAtlas : Prop where
   nonmonotone_cancellation_barrier : ∃ π, SolvesKW π (blockComp or2Fn xor2Fn) ∧ ...
 \end{lstlisting}
 
+\section{Deficiency Calculus, Semi-Monotone Composition, and Dinur--Meir Top-Down Bounds}
+\label{sec:deficiency-dm}
+
+To bridge the gap between the algebraic GMWW universal-relation proof in \Cref{subsec:gmww} and broader formula-depth methods for composed functions $f \diamond g$, four additional modules (7,346 lines, 1,041 declarations) develop a finite-domain min-entropy deficiency calculus, prove unconditional semi-monotone and deficiency-based GMWW lower bounds, mechanize Dinur and Meir's~\cite{dinur2018toward} top-down subadditive potential framework with arbitrary-$(f, g)$ compositional Khrapchenko and noise-resilient parity bounds, and unite all 14 modules inside a five-pillar horizon atlas.
+
+\subsection{Finite-Domain Rectangular Deficiency and Predictability Calculus}
+\label{subsec:deficiency}
+
+\id{PNP/PredictabilityAndDeficiencyCore.lean} (1,410 lines, 149 declarations, 100.0\% computable) formulates min-entropy deficiency directly over finite sets via exact integer inequalities, avoiding floating-point or measure-theoretic overhead while proving exact equivalence with rational density:
+\begin{align*}
+  \text{\id{HasDeficiencyAtMost}}\;U\;A\;d &:\equiv |U| \le 2^d |A|, \\
+  \text{\id{HasRectDeficiencyAtMost}}\;U_X\;U_Y\;A\;B\;d &:\equiv |U_X|\,|U_Y| \le 2^d (|A|\,|B|).
+\end{align*}
+For any non-empty ambient universe $U$, \id{hasDeficiencyAtMost_iff_rat_density} proves that \id{HasDeficiencyAtMost}~$U$~$A$~$d$ holds if and only if $2^{-d} \le |A|/|U|$ over $\mathbb{Q}$. Six core lemmas then support both communication-protocol lifting and block-conditioning arguments:
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+\item \emph{Leaf-Rectangle Area Conservation (\id{exists_leafRect_depth_deficiency}):} For any deterministic protocol $p$ and non-empty rectangle $A \times B$, there exists a non-empty leaf rectangle $(o, A', B') \in \id{leafRects}\;p\;A\;B$ with $|A|\,|B| \le 2^{p.\mathrm{depth}} |A'|\,|B'|$; if $A \times B$ has initial rectangular deficiency $\le d$, then $A' \times B'$ has deficiency $\le d + p.\mathrm{depth}$.
+\item \emph{Rectangle-Density Depth Lower Bound (\id{commProtocol_depth_ge_of_rectangle_density}):} Whenever $A \times B$ has initial deficiency $\le d$ and every non-empty leaf rectangle satisfies $2^K |A'|\,|B'| \le |U_X|\,|U_Y|$, the protocol depth satisfies $K \le d + p.\mathrm{depth}$.
+\item \emph{Unpredictability and Coordinate Fixing (\id{balanced_bit_unpredictable_of_deficiency}, \id{coord_subset_determined_deficiency_lb}):} A subset $A \subseteq U$ on which a balanced Boolean predicate is constant has $2|A| \le |U|$; any subset $A \subseteq \{0,1\}^n$ fixing a coordinate set $J$ satisfies $2^{|J|} |A| \le 2^n$.
+\item \emph{Predictable-Block Conditioning and Subadditivity (\id{conditioning_reduces_deficiency_of_predictable_block}, \id{product_domain_deficiency_subadditive}):} Over $m \times k$ block matrices $S \subseteq (\mathrm{Fin}\;m \to \{0,1\}^k)$ of deficiency $\le d$, if block $i$ takes value $u$ on a heavy fiber with $|S| \le 2^{k-c} |\id{rowFiber}\;S\;i\;u|$ ($c \le k$), conditioning on block $i = u$ and projecting away block $i$ drops the deficiency by $c$: $2^c \cdot 2^{(m-1)k} \le 2^d |\id{rowFiber}\;S\;i\;u|$. Conversely, block projection deficiency $d_1$ plus per-fiber deficiency $d_2$ gives $2^{d_1+d_2} |S| \le 2^{mk}$.
+\end{enumerate}
+
+\subsection{Semi-Monotone \texorpdfstring{$\KWm(f) \diamond U_k$}{KWm(f) comp Uk}, Deficiency GMWW Bounds, and Sharp \texorpdfstring{$\mathrm{OR}_2 \diamond \mathrm{XOR}_2$}{OR2 comp XOR2}}
+\label{subsec:semi-mono}
+
+The module \id{PNP/SemiMonotoneKRWComposition.lean} (3,331 lines, 554 declarations, 546 computable, 8 \texttt{noncomputable}) closes the monotone leaf-size side of Karchmer--Wigderson duality and combines it with deficiency-driven block peeling~\cite{gavinsky2017toward}. First, \id{kw_monotone_leafCount_iff} and \id{kw_min_leafCount_eq_monoLeafSize} equate minimum $\KWm(f)$ leaf count with \id{minMonoLeafSize}~$f$ ($L_{\mathrm{m}}(f)$). Direct balancing over \id{MonoFormula}~$n$ (\id{mono_spira_balance}, \id{monoDepth_le_spira_log_leafSize}) then proves monotone Spira balancing:
+\[
+  D_{\mathrm{m}}(f) := \id{minMonoDepth}\;f \le 4\lfloor\log_2 L_{\mathrm{m}}(f)\rfloor + 5.
+\]
+Second, iterative block peeling (\id{exists_unpredictable_block_fixing}) extracts from any subset $S \subseteq (\mathrm{Fin}\;m \to \{0,1\}^k)$ with $2^{mk} \le 2^d |S|$ and $r \le k$ a non-empty partial restriction $S' = \id{restrictPartial}\;S\;p' \subseteq S$ fixing at most $|\mathrm{supp}(p')|(k-r) \le d$ blocks such that every unfixed block $j \notin \mathrm{supp}(p')$ has $2^r |\{X \in S' : X_j = v\}| < |S'|$ for every $v \in \{0,1\}^k$.
+
+Using this peeling engine, we define the semi-monotone composed relation \id{semiMonoUnivRel}~$f$~$k$ ($\KWm(f) \diamond U_k$, predicate \id{SolvesSemiMonoUniv}), where Alice receives $(X, a)$ with $f(a)=1$, Bob receives $(Y, b)$ with $f(b)=0$, and the protocol outputs either $\mathrm{some}\;(j, i)$ with $a_j = 1$, $b_j = 0$, and $X_{j,i} \ne Y_{j,i}$ or $\mathrm{none}$ when $X_j = Y_j$ on some monotone witness $a_j = 1 > 0 = b_j$. Sequential composition (\id{semiMonoUniv_upper_bound}) achieves depth $\le \pi_f.\mathrm{depth} + 2k$ and leaf count $\le \pi_f.\mathrm{leafCount}\cdot 2^{k+2}$. Matching unconditional lower bounds follow for both monotone and general outer functions:
+
+\begin{theorem}[Semi-Monotone and Deficiency-Based GMWW Composition Lower Bounds]
+\label{thm:semi-mono}
+In \id{PNP/SemiMonotoneKRWComposition.lean}, let $m, k > 0$ and define the peeling overhead $\Delta(m,k) := (8\lfloor m/k\rfloor + 8)(\lceil\log_2 m\rceil + 3)$.
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+\item \emph{Semi-Monotone $\KWm(f) \diamond U_k$ (\id{semiMono_gmww_leafCount_lower_bound}, \id{semiMono_gmww_depth_lower_bound}):} For every monotone non-constant $f : \{0,1\}^m \to \{0,1\}$ and protocol $p$ solving $\KWm(f) \diamond U_k$,
+\begin{align*}
+  L_{\mathrm{m}}(f)\cdot 2^k &\le p.\mathrm{leafCount}\cdot 2^{\Delta(m,k)}, \\
+  D_{\mathrm{m}}(f) + 4k &\le 4\,p.\mathrm{depth} + 4\,\Delta(m,k) + 5.
+\end{align*}
+\item \emph{Concrete Monotone Instantiations (\id{semiMono_clique_univRel_depth_lb}, \id{semiMono_pyrGen_univRel_depth_lb}):} Plugging in Razborov--Alon--Boppana ($t \ge 2$, $n \ge 256\,t^8$) gives $t + 4k \le 4\,p.\mathrm{depth} + 4\,\Delta(n^2, k) + 5$ for $\KWm(\CLIQUE) \diamond U_k$. Plugging in Raz--McKenzie lifting ($h \ge 4$, $M \ge 256\,\tri(h)$, $N = \id{pyrGenVars}\;h\;(M^5)$) gives $(h-1)\lfloor\log_2 M\rfloor + 8k \le 8\,p.\mathrm{depth} + 8\,\Delta(N, k) + 10$ for $\KWm(\PyrGen(h, M^5)) \diamond U_k$.
+\item \emph{Deficiency-Based Non-Monotone $\KW(f) \diamond U_k$ (\id{gmww_deficiency_leafCount_lb}, \id{gmww_deficiency_depth_lb}):} For arbitrary non-constant $f$ and any $p$ solving $\KW(f) \diamond U_k$ (\id{SolvesCompUnivRel}), the same peeling argument yields $L(f)\cdot 2^k \le p.\mathrm{leafCount}\cdot 2^{\Delta(m,k)}$ and $D(f) + 6k \le 6\,p.\mathrm{depth} + 6\,\Delta(m,k) + 28$, giving an independent deficiency-theoretic proof alongside \Cref{subsec:gmww}'s $\mathbb{F}_{2^n}$ bound.
+\item \emph{Arbitrary Outer $f$ with $\PARITY_k$ and Sharp $\mathrm{OR}_2 \diamond \mathrm{XOR}_2$ (\id{khrapchenko_blockComp_parity_leafSize_lb}, \id{khrapchenko_blockComp_parity_depth_lb}, \id{or2_xor2_khrapchenko_sharp_lb}):} For any $A_0 \subseteq f^{-1}(1)$ and $B_0 \subseteq f^{-1}(0)$, $|\id{khrapchenkoEdges}\;A_0\;B_0|^2 \cdot k^2 \le L(f \diamond \PARITY_k)\cdot |A_0|\,|B_0|$, and whenever $K |A_0|\,|B_0| \le |E(A_0,B_0)|^2$, $\lceil\log_2(K k^2)\rceil \le D(f \diamond \PARITY_k)$. Instantiating $f = \mathrm{OR}_2$ and $k = 2$ yields the sharp bounds $8 \le L(\mathrm{OR}_2 \diamond \mathrm{XOR}_2)$ and $3 \le D(\mathrm{OR}_2 \diamond \mathrm{XOR}_2)$.
+\end{enumerate}
+\end{theorem}
+
+\subsection{Dinur--Meir Top-Down Potentials, Compositional Khrapchenko, and Noise-Resilient Lifting}
+\label{subsec:dinur-meir}
+
+The module \id{PNP/DinurMeirTopDownFormulaDepth.lean} (2,044 lines, 262 declarations, 248 computable, 14 \texttt{noncomputable}) formalizes the top-down potential method of Dinur and Meir~\cite{dinur2018toward}. Each \id{TopDownPotential} on $X \times Y$ assigns to every rectangle $A \times B$ a nonnegative rational value $\Phi(A, B) \in \mathbb{Q}$ that vanishes whenever $A = \emptyset$ or $B = \emptyset$ and is subadditive under disjoint splits on either Alice's or Bob's coordinates:
+\[
+  \Phi(A_0 \cup A_1, B) \le \Phi(A_0, B) + \Phi(A_1, B),
+  \qquad
+  \Phi(A, B_0 \cup B_1) \le \Phi(A, B_0) + \Phi(A, B_1).
+\]
+Induction over any protocol tree $p$ proves \id{topDown_sum_leafRects_le}, bounding $\Phi(A,B)$ by the sum of $\Phi(A',B')$ over all leaf rectangles $(o, A', B')$ in \id{leafRects}~$p$~$A$~$B$. When every leaf rectangle satisfies $\Phi(A',B') \le C$, \id{dinur_meir_top_down_leafSize_lb} gives $\Phi(A,B) \le p.\mathrm{leafCount}\cdot C$, and \id{dinur_meir_top_down_depth_lb} gives $\lceil\log_2 K\rceil \le p.\mathrm{depth}$ whenever $K\cdot C \le \Phi(A,B)$. Under a tighter multiplicative split factor $\alpha \ge 1$ ($\Phi(A_0 \cup A_1, B) \le \alpha \max\{\Phi(A_0,B), \Phi(A_1,B)\}$ and symmetrically for Bob), \id{dinur_meir_depth_shrinkage_lb} yields $\Phi(A,B) \le \alpha^{p.\mathrm{depth}} C$.
+
+Instantiating this abstraction via Cauchy--Schwarz (\id{weightedKhrapchenkoTopDown}) turns any bipartite edge set $E \subseteq X \times Y$ with nonnegative vertex weights $\mu_A, \mu_B$ and edge weights $w$ satisfying $w(e)^2 \le C\,\mu_A(e_1)\,\mu_B(e_2)$ into a valid \id{TopDownPotential}. Setting $E$ to Hamming-distance-$1$ edges with unit weights recovers the unweighted rational Khrapchenko potential \id{khrapchenkoPotential}~$A$~$B := |E(A,B)|^2 / (|A|\,|B|)$ (\id{khrapchenkoTopDownPotential}), whose leaf cap $C = 1$ yields \id{topDown_khrapchenko_formula_depth_lb}. Lifting weighted bipartite edges across arbitrary block compositions $f \diamond g$ and pairing this with single-variable restriction shrinkage then yields three main theorems:
+
+\begin{theorem}[Arbitrary-$(f, g)$ Compositional Khrapchenko, Variable Shrinkage, and Noise-Resilient Parity]
+\label{thm:dinur-meir}
+In \id{PNP/DinurMeirTopDownFormulaDepth.lean}:
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+\item \emph{Multiplicative Compositional Khrapchenko (\id{khrapchenko_blockComp_leafSize_lb}, \id{khrapchenko_blockComp_depth_lb}):} For arbitrary $m, k > 0$, any Boolean functions $f : \{0,1\}^m \to \{0,1\}$ and $g : \{0,1\}^k \to \{0,1\}$, and any subsets $A_f \subseteq f^{-1}(1)$, $B_f \subseteq f^{-1}(0)$, $G_1 \subseteq g^{-1}(1)$, $G_0 \subseteq g^{-1}(0)$,
+\[
+  K(A_f, B_f)\cdot K(G_1, G_0) \le L(f \diamond g),
+\]
+where $K(A,B) := \id{khrapchenkoPotential}\;A\;B$. Every natural number $K_0 \le K(A_f, B_f)\cdot K(G_1, G_0)$ therefore satisfies $\lceil\log_2 K_0\rceil \le D(f \diamond g)$.
+\item \emph{Single-Step Variable-Restriction Shrinkage (\id{exists_var_restrict_shrink}):} For every $n > 0$, De Morgan formula $\varphi : \id{DeMorganFormula}\;n$, and constant $b \in \{0,1\}$, there exists a coordinate $v : \mathrm{Fin}\;n$ whose constant-propagating restriction \id{formulaRestrictVar}~$v$~$b$~$\varphi$ satisfies $n \cdot \id{formulaActiveLeaves}(\varphi|_{x_v := b}) \le (n-1)\cdot \id{formulaActiveLeaves}(\varphi)$.
+\item \emph{Noise-Resilient $f \diamond \PARITY_k$ Lifting (\id{blockComp_parity_noise_resilient_lb}):} For any $s < k$, any per-block $s$-coordinate subset family $S : \mathrm{Fin}\;m \to \mathrm{Finset}(\mathrm{Fin}\;k)$ with $|S_j| = s$, and any fixing values $\rho_j : \mathrm{Fin}\;k \to \{0,1\}$, every De Morgan formula $\varphi$ matching $f \diamond \PARITY_k$ on the restricted subcube $\{z : \forall j,\, \forall i \in S_j,\, z_{j,i} = \rho_j(i)\}$ still satisfies
+\[
+  |\id{khrapchenkoEdges}\;A_0\;B_0|^2 \cdot (k - s)^2 \le \varphi.\mathrm{leafSize}\cdot |A_0|\,|B_0|.
+\]
+\end{enumerate}
+\end{theorem}
+
+\subsection{Grand Five-Pillar Formula-Depth Horizon Atlas}
+\label{subsec:horizon-atlas}
+
+\id{PNP/KRWFormulaDepthHorizonAtlas.lean} (561 lines, 76 declarations, 100.0\% computable) links all 13 preceding modules into the top-level synthesis structure \id{KRWGMWWHorizonAtlas} (Listing~\ref{lst:horizon-atlas}), proved unconditionally by \id{krw_gmww_monotone_depth_horizon_atlas}. Its companion corollary \id{monotone_vs_nonmonotone_composition_dichotomy} directly contrasts what is proved unconditionally (the strict monotone hierarchy $\mNC^i \subsetneq \mNC^{i+1}$ and $\mNC \subsetneq \mP$, additive semi-monotone $\KWm(f) \diamond U_k$ depth bounds, arbitrary-$(f, g)$ compositional Khrapchenko, and sharp $\mathrm{OR}_2 \diamond \mathrm{XOR}_2$ bounds $L \ge 8$, $D \ge 3$) against the exact non-monotone conflicting-block witness on $\mathrm{OR}_2 \diamond \mathrm{XOR}_2$ and the conditional separation $\mathrm{KRWConjecture} \to \ClassP \not\subseteq \NC^1$.
+
+\begin{lstlisting}[language=Lean4,caption={Five-pillar formula-depth synthesis and dichotomy in \id{PNP/KRWFormulaDepthHorizonAtlas.lean} (abridged).},label={lst:horizon-atlas}]
+structure KRWGMWWHorizonAtlas : Prop where
+  monotone_horizon : MonotoneVsNonMonotoneKWHorizon
+  gmww_semi_monotone : GMWWSemiMonotoneCompositionPackage
+  top_down_formula : TopDownKRWFormulaComplexityPackage
+  krw_frontier : KRWFrontierAtlas
+  nonmono_zeroBit_padding_barrier : ∀ {k : Nat}, 0 < k → ∀ g, NonConstant g → ...
+  negation_cancellation_barrier : ∀ {m : Nat} (g : Assignment m → Bool), ...
+
+theorem krw_gmww_monotone_depth_horizon_atlas : KRWGMWWHorizonAtlas
+theorem monotone_vs_nonmonotone_composition_dichotomy :
+  (∀ i ≥ 1, ∃ F, IsMonotoneFamily F ∧ InMonotoneNCLevel (i + 1) F ∧ ¬ InMonotoneNCLevel i F) ∧
+  (∃ F, IsMonotoneFamily F ∧ InMonotoneP F ∧ ¬ InMonotoneNC F) ∧
+  (∀ {m k} f, IsMonotone f → NonConstant f → SolvesSemiMonoUniv f k p → minMonoDepth f + 4*k ≤ ...) ∧
+  (∀ {m k} f g A_f B_f G₁ G₀, ... →
+    khrapchenkoPotential A_f B_f * khrapchenkoPotential G₁ G₀
+      ≤ (minDeMorganLeafSize (blockComp f g) : ℚ)) ∧
+  (8 ≤ minDeMorganLeafSize (blockComp or2Fn xor2Fn) ∧ 3 ≤ minDeMorganDepth (blockComp or2Fn xor2Fn)) ∧
+  (∃ π, SolvesKW π (blockComp or2Fn xor2Fn) ∧ ¬ strongKWCompRel xor2Fn witnessX witnessY ans) ∧
+  (KRWConjecture → ∃ L : Word → Bool, InBM_P L ∧ ¬ InNC1 L)
+\end{lstlisting}
+
 \section{Scope Boundaries, Verification Audit, and Related Work}
 \label{sec:boundaries}
 
-\paragraph{Kernel Audit Methodology.}
-We verified every declaration across all 10 modules in Lean~4.34.0 / Mathlib~\cite{moura2021lean4,mathlib2020lean} via \texttt{Lean.collectAxioms} and \texttt{!Lean.isNoncomputable}. \Cref{tab:claims} records the exact Lean axioms and computability of key exported types and theorems; the companion \texttt{ARTIFACT\_MAP.md} gives exact source line numbers for all items.
+\paragraph{Kernel Audit Methodology and \texttt{noncomputable} Disclosure.}
+We verified every declaration across all 14 modules in Lean~4.34.0 / Mathlib~\cite{moura2021lean4,mathlib2020lean} via \texttt{Lean.collectAxioms} and \texttt{!Lean.isNoncomputable}. Across all 4,921 declarations, zero use \texttt{sorry}, zero use custom axioms outside \texttt{[propext, Classical.choice, Quot.sound]}, 3,688 (74.9\%) are choice-free, and 4,899 (99.55\%) are computable. The 22 \texttt{noncomputable} declarations (0.45\%) occur strictly in two modules: 8 exported definitions in \id{SemiMonotoneKRWComposition} (\id{minMonoDepth}, \id{minMonoLeafSize}, \id{restrictPartial}, \id{packSupportVec}, \id{leafVecA}, \id{leafGadgetProto}, \id{simProtoRec}, \id{leafBudget}) stemming from classical \texttt{Nat.find} infima and simulation gadgets, and 14 definitions in \id{DinurMeirTopDownFormulaDepth} (11 exported, including \id{weightedKhrapchenkoPotential}, \id{weightedKhrapchenkoTopDown}, \id{khrapchenkoPotential}, \id{khrapchenkoTopDownPotential}, \id{liftCompSet}, \id{liftCompEdges}, and \id{maskParitySet}, plus 3 private fiber helpers) stemming from classical finite-set decidability over rational edge potentials. \Cref{tab:claims} records the exact Lean axioms and computability of key exported declarations; \texttt{ARTIFACT\_MAP.md} gives exact source line numbers for all items and every \texttt{noncomputable} declaration.
 
-\begin{table}[t]
+\begin{table}[!tbp]
 \centering
 \scriptsize
-\setlength{\tabcolsep}{4pt}
-\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{4.8cm} c l@{}}
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{0.95}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{4.75cm} c l@{}}
 \toprule
 Claim / Theorem & Module & Comp. & Verified Lean Axioms \\
 \midrule
-\tid{InMonotoneNCLevel}, \tid{InMonotoneNL}, \tid{relComp_protocol_compose} & \tid{MonotoneNCHierarchyCore},\newline \tid{KRWBlockCompositionCore} & Yes & \texttt{[propext]} \\[3pt]
-\tid{kw_monotone_depth_iff}, \tid{approximator_cannot_close_under_negation} & \tid{MonotoneKWAndRazborovBarrier} & Yes & \texttt{[propext, Quot.sound]} \\[3pt]
-\tid{spiraBalance}, \tid{bDepth_spiraBalance_le}, \tid{frege_proves_spiraBalance_iff} & \tid{SpiraFormulaBalancing} & Yes & \texttt{[propext, Quot.sound]} \\[3pt]
-\tid{monotoneCircuit_to_kwProtocol}, \tid{KRWConjecture} & \tid{MonotoneNCHierarchyCore},\newline \tid{MultiplexorAndKRWToPNotInNC1} & Yes & \texttt{[propext, Quot.sound]} \\[3pt]
-\tid{kw_nonmonotone_depth_iff}, \tid{kw_nonmonotone_leafCount_iff} & \tid{KRWBlockCompositionCore} & Yes & \texttt{[propext, Quot.sound]} \\[3pt]
-\tid{razborov_alon_boppana_exp_bound}, \tid{dagRes_cliqueColoring_exp_lower_bound} & \tid{MonotoneKWAndRazborovBarrier} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\[3pt]
-\tid{inMonotoneNL_subset_mNC2}, \tid{razMcKenzie_lifted_kw_lifting} & \tid{MonotoneNCHierarchyCore},\newline \tid{RazMcKenzieLiftingTheorem} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\[3pt]
-\tid{monotone_nc_strict_hierarchy}, \tid{monotone_p_not_subseteq_monotone_nc}, \tid{monotone_nl_strict_subset_monotone_p} & \tid{MonotoneNCHierarchySeparations} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\[3pt]
-\tid{gmww_leafCount_lower_bound}, \tid{kw_comp_univRel_lower_bound}, \tid{univCompRel_depth_lb} & \tid{UniversalRelationKRWLowerBound} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\[3pt]
-\tid{krwIteratedTarget_in_BM_P}, \tid{krw_conjecture_implies_P_not_subseteq_NC1} & \tid{MultiplexorAndKRWToPNotInNC1} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\[3pt]
-\tid{strong_kw_comp_reduction_blocked}, \tid{krw_direct_sum_and_nc1_frontier_atlas} & \tid{KRWMonotoneVsNonMonotoneBarrier} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\
+\tid{InMonotoneNCLevel}, \tid{InMonotoneNL}, \tid{relComp_protocol_compose} & \tid{MonotoneNCHierarchyCore},\newline \tid{KRWBlockCompositionCore} & Yes & \texttt{[propext]} \\[1.5pt]
+\tid{kw_monotone_depth_iff}, \tid{approximator_cannot_close_under_negation} & \tid{MonotoneKWAndRazborovBarrier} & Yes & \texttt{[propext, Quot.sound]} \\[1.5pt]
+\tid{spiraBalance}, \tid{bDepth_spiraBalance_le}, \tid{frege_proves_spiraBalance_iff} & \tid{SpiraFormulaBalancing} & Yes & \texttt{[propext, Quot.sound]} \\[1.5pt]
+\tid{monotoneCircuit_to_kwProtocol}, \tid{KRWConjecture} & \tid{MonotoneNCHierarchyCore},\newline \tid{MultiplexorAndKRWToPNotInNC1} & Yes & \texttt{[propext, Quot.sound]} \\[1.5pt]
+\tid{kw_nonmonotone_depth_iff}, \tid{kw_nonmonotone_leafCount_iff} & \tid{KRWBlockCompositionCore} & Yes & \texttt{[propext, Quot.sound]} \\[1.5pt]
+\tid{HasDeficiencyAtMost}, \tid{HasRectDeficiencyAtMost} & \tid{PredictabilityAndDeficiencyCore} & Yes & \texttt{[propext, Quot.sound]} \\[1.5pt]
+\tid{razborov_alon_boppana_exp_bound}, \tid{dagRes_cliqueColoring_exp_lower_bound} & \tid{MonotoneKWAndRazborovBarrier} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\[1.5pt]
+\tid{inMonotoneNL_subset_mNC2}, \tid{razMcKenzie_lifted_kw_lifting} & \tid{MonotoneNCHierarchyCore},\newline \tid{RazMcKenzieLiftingTheorem} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\[1.5pt]
+\tid{monotone_nc_strict_hierarchy}, \tid{monotone_p_not_subseteq_monotone_nc}, \tid{monotone_nl_strict_subset_monotone_p} & \tid{MonotoneNCHierarchySeparations} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\[1.5pt]
+\tid{gmww_leafCount_lower_bound}, \tid{kw_comp_univRel_lower_bound}, \tid{univCompRel_depth_lb} & \tid{UniversalRelationKRWLowerBound} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\[1.5pt]
+\tid{krwIteratedTarget_in_BM_P}, \tid{krw_conjecture_implies_P_not_subseteq_NC1} & \tid{MultiplexorAndKRWToPNotInNC1} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\[1.5pt]
+\tid{strong_kw_comp_reduction_blocked}, \tid{krw_direct_sum_and_nc1_frontier_atlas} & \tid{KRWMonotoneVsNonMonotoneBarrier} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\[1.5pt]
+\tid{exists_leafRect_depth_deficiency}, \tid{conditioning_reduces_deficiency_of_predictable_block} & \tid{PredictabilityAndDeficiencyCore} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\[1.5pt]
+\tid{semiMono_gmww_depth_lower_bound}, \tid{semiMono_clique_univRel_depth_lb}, \tid{semiMono_pyrGen_univRel_depth_lb}, \tid{gmww_deficiency_depth_lb}, \tid{or2_xor2_khrapchenko_sharp_lb} & \tid{SemiMonotoneKRWComposition} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\[1.5pt]
+\tid{weightedKhrapchenkoTopDown}, \tid{khrapchenkoTopDownPotential} & \tid{DinurMeirTopDownFormulaDepth} & No & \texttt{[propext, Classical.choice, Quot.sound]} \\[1.5pt]
+\tid{dinur_meir_top_down_depth_lb}, \tid{khrapchenko_blockComp_leafSize_lb}, \tid{exists_var_restrict_shrink}, \tid{blockComp_parity_noise_resilient_lb} & \tid{DinurMeirTopDownFormulaDepth} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\[1.5pt]
+\tid{krw_gmww_monotone_depth_horizon_atlas}, \tid{monotone_vs_nonmonotone_composition_dichotomy} & \tid{KRWFormulaDepthHorizonAtlas} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\
 \bottomrule
 \end{tabularx}
-\caption{Representative kernel axiom audit for key definitions and theorems across all 10 modules.}
+\caption{Representative kernel axiom audit for key definitions and theorems across all 14 modules (\emph{Comp.}: computable via \texttt{!Lean.isNoncomputable}).}
 \label{tab:claims}
 \end{table}
 
 \paragraph{Explicit Formalization Boundaries.}
-To ensure mathematical statements remain faithful to the mechanized theorems, we record five explicit boundaries:
+To ensure mathematical statements remain faithful to the mechanized theorems, we record seven explicit boundaries:
 \begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
 \item \emph{Non-Uniformity of Circuit and Branching-Program Classes:} \id{InMonotoneNCLevel}, \id{InMonotoneNC}, \id{InMonotoneP}, \id{InMonotoneNL}, and \id{InNC1} quantify over arbitrary non-uniform circuit, branching-program, or formula families (with constructive witnessing families built explicitly for $\PyrGen$, Savitch, and $\MUX$), whereas \id{krwIteratedTarget_in_BM_P} is a uniform clocked one-tape \id{BinaryMachine} theorem.
-\item \emph{Lifting Parameters ($m = M^5$):} Our \id{DARTState} lifting enforces $M \ge 256\,\tri(h)$ with polynomial gadget size $m = M^5$ over $\mathrm{pebIndCNF}(h, M^5)$, as opposed to Raz--McKenzie's layered-graph thickness parameter~\cite{raz1999separation} or Mertz--Pitassi $O(n^{1+\varepsilon})$ gadgets~\cite{mertz2020lifting}.
+\item \emph{Lifting Parameters ($m = M^5$):} Our \id{DARTState} lifting enforces $M \ge 256\,\tri(h)$ with polynomial gadget size $m = M^5$ over $\mathrm{pebIndCNF}(h, M^5)$, in contrast to Raz--McKenzie's layered-graph thickness parameter~\cite{raz1999separation} or Mertz--Pitassi $O(n^{1+\varepsilon})$ gadgets~\cite{mertz2020lifting}.
 \item \emph{Conditionality on \id{KRWConjecture}:} Theorem~\ref{thm:krw-cond} assumes the strong additive conjecture $D(f) + D(g) \le D(f \diamond g) + C$ (\id{KRWConjecture} with a uniform constant $C$); it does not prove $\ClassP \not\subseteq \NC^1$, $\NC^1 \subsetneq \NC^2$, or $\NC \subsetneq \ClassP$ unconditionally.
 \item \emph{Classical Monotone vs.\ Non-Monotone Gaps:} Our \id{parity_linear_interp_vs_monotone_inapprox} proves an exponential gap on parity, and Razborov--Alon--Boppana bounds $\CLIQUE$; Tardos's~\cite{tardos1988gap} $\ClassP$-vs-monotone separation and recent $2^{n^{\Omega(1)}}$ matching lower bounds~\cite{cavalar2025matching} provide stronger classical context that is not yet mechanized here.
-\item \emph{Concrete Additive Constants:} Our GMWW18 inequality (\id{kw_comp_univRel_lower_bound}) carries explicit overhead $(3\lfloor m/n\rfloor+3)(\lceil\log_2 m\rceil+6)$ and factor $6$ from Spira depth balancing (\id{deMorganDepth_le_spira_log_leafSize}).
+\item \emph{Concrete Additive Constants and Spira Depth Factor:} Our algebraic GMWW inequality (\id{kw_comp_univRel_lower_bound}) carries explicit overhead $(3\lfloor m/n\rfloor+3)(\lceil\log_2 m\rceil+6)$ and Spira factor $6$. Likewise, the deficiency-peeling bounds in Theorem~\ref{thm:semi-mono} prove factor-$1$ leaf-count lower bounds up to overhead $2^{\Delta(m,k)}$ ($\Delta(m,k) = (8\lfloor m/k\rfloor+8)(\lceil\log_2 m\rceil+3)$, nontrivial for $k \gg \sqrt{m\log m}$), and their depth inequalities inherit Spira's $4\times$ (monotone) and $6\times$ (non-monotone) factor on $p.\mathrm{depth}$ in contrast to GMWW's Shannon-information leading-coefficient-$1$ bound $D(\KW(f)) + k - O(\sqrt{k\log m})$~\cite{gavinsky2017toward}.
+\item \emph{Localized \texttt{noncomputable} Definitions (22 of 4,921):} The first ten modules (\Cref{sec:mkw-spira}--\Cref{sec:krw}), \id{PredictabilityAndDeficiencyCore}, and \id{KRWFormulaDepthHorizonAtlas} are 100\% computable. The 22 \texttt{noncomputable} definitions in \id{SemiMonotoneKRWComposition} (8) and \id{DinurMeirTopDownFormulaDepth} (14) arise solely from classical infima (\texttt{Nat.find}) and classical finite-set decidability in rational edge-potential definitions.
+\item \emph{Top-Down Framework vs.\ Full $n^{3-o(1)}$ Cubic Shrinkage:} \id{DinurMeirTopDownFormulaDepth} mechanizes Dinur and Meir's~\cite{dinur2018toward} top-down subadditive potential abstraction, weighted and unweighted Khrapchenko potentials, arbitrary-$(f, g)$ compositional Khrapchenko, single-step variable-restriction shrinkage ($(n-1)/n$), and noise-resilient $f \diamond \PARITY_k$ lower bounds. It does not yet mechanize H{\aa}stad's~\cite{hastad1998shrinkage} $\Gamma = 2$ random-restriction shrinkage exponent, Dinur--Meir's Shannon-entropy potential $\Phi_{\mathrm{DM}}$, or the full $n^{3-o(1)}$ cubic formula lower bound for Andreev's function via iterated random restrictions.
 \end{enumerate}
 
 \paragraph{Related Mechanized Work.}
-Within Lean~4, \texttt{cslib-frontier}~\cite{barrett2026cslib} mechanizes standalone components in adjacent territories: the Erd\H{o}s--Rado sunflower lemma, monotone and Boolean Karchmer--Wigderson depth equivalence, standalone Khrapchenko parity bounds (\texttt{Khrapchenko.lean}, \texttt{KhrapchenkoDepth.lean}), Andreev/Subbotovskaya formula bounds, Razborov--Alon--Boppana monotone $\CLIQUE$ lower bounds, Resolution Clique--Coloring bounds~\cite{krajicek1997interpolation}, Spira balancing, Cook's pyramid black pebbling~\cite{cook1974observation}, standalone deterministic and discrepancy lifting over index gadgets, Savitch reachability, and $\NC^1$/monotone-circuit-value definitions. Similarly, \texttt{open-goat/pequalnp-proofs}~\cite{mantinband2026pequalnp} includes Spira balancing and abstract gate-graph pebbling definitions, and Thiemann formalized monotone $\CLIQUE$ lower bounds in Isabelle/HOL~\cite{thiemann2022clique}. As noted in Section~\ref{subsec:spira}, \id{SpiraFormulaBalancing} first appeared in our companion proof-complexity formalization~\cite{bonet1994size,pudlak1995lie} and is reused here without duplication. To the best of our knowledge, none of these prior developments mechanizes $\PyrGen$ \id{DARTState} lifting, the Raz--McKenzie separations ($\mNC^i \subsetneq \mNC^{i+1}$, $\mNC \subsetneq \mP$, $\mNL \subsetneq \mP$), composed additive $\PARITY \diamond \PARITY$ bounds, GMWW18's $\mathbb{F}_{2^n}$ bounds on $R_g \diamond U_n$ and $U_m \diamond U_n$, multiplexor $\NC^1$ completeness, conditional $\mathrm{KRWConjecture} \to \ClassP \not\subseteq \NC^1$, or the conflicting-block and negation-cancellation barriers.
+Within Lean~4, \texttt{cslib-frontier}~\cite{barrett2026cslib} mechanizes standalone components in adjacent territories: the Erd\H{o}s--Rado sunflower lemma, monotone and Boolean Karchmer--Wigderson depth equivalence (\texttt{KarchmerWigderson.lean}), standalone Khrapchenko parity bounds (\texttt{Khrapchenko.lean}, \texttt{KhrapchenkoDepth.lean}, without arbitrary-$(f, g)$ block-composition Khrapchenko), Andreev/Subbotovskaya formula bounds (\texttt{Andreev.lean}), Spira balancing (\texttt{Spira.lean}), Arora--Barak formal complexity measures (\texttt{FormalComplexityMeasure.lean}, adjacent to our protocol-level \id{TopDownPotential}), Shannon \texttt{PMF}-based communication information costs (\texttt{Communication/Information.lean}, adjacent to our finite-domain $\mathbb{N}$/$\mathbb{Q}$ min-entropy deficiency calculus), Korten's 2026 top-down $\mathsf{AC}^0$ \texttt{DensityRectangle} and mirror-set lower bounds for parity and majority (\texttt{Communication/TopDown/\{Rectangle,Adversary,Parity,Majority\}.lean}, distinct from Dinur--Meir's formula-size \id{TopDownPotential} and KRW composition), Razborov--Alon--Boppana monotone $\CLIQUE$ lower bounds, Resolution Clique--Coloring bounds~\cite{krajicek1997interpolation}, Cook's pyramid black pebbling~\cite{cook1974observation}, standalone deterministic and discrepancy lifting over index gadgets, Savitch reachability, and $\NC^1$/monotone-circuit-value definitions. Similarly, \texttt{open-goat/pequalnp-proofs}~\cite{mantinband2026pequalnp} includes Spira balancing and abstract gate-graph pebbling definitions, and Thiemann formalized monotone $\CLIQUE$ lower bounds in Isabelle/HOL~\cite{thiemann2022clique}. As noted in Section~\ref{subsec:spira}, \id{SpiraFormulaBalancing} first appeared in our companion proof-complexity formalization~\cite{bonet1994size,pudlak1995lie} and is reused here without duplication. To the best of our knowledge, none of these prior developments mechanizes $\PyrGen$ \id{DARTState} lifting, the Raz--McKenzie separations ($\mNC^i \subsetneq \mNC^{i+1}$, $\mNC \subsetneq \mP$, $\mNL \subsetneq \mP$), GMWW's $\mathbb{F}_{2^n}$ bounds on $R_g \diamond U_n$ and $U_m \diamond U_n$, multiplexor $\NC^1$ completeness, conditional $\mathrm{KRWConjecture} \to \ClassP \not\subseteq \NC^1$, the finite-domain rectangular deficiency and predictable-block conditioning calculus, semi-monotone $\KWm(f) \diamond U_k$ composition bounds (including $\CLIQUE$ and $\PyrGen(h, M^5)$), Dinur--Meir's abstract \id{TopDownPotential} with arbitrary-$(f, g)$ compositional Khrapchenko and noise-resilient $f \diamond \PARITY_k$ lifting, or the unified five-pillar \id{KRWGMWWHorizonAtlas}.
 
+\FloatBarrier
+{\small
 \bibliographystyle{plainnat}
 \bibliography{references}
+}
 
 \end{document}

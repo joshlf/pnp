@@ -1,5 +1,5 @@
 {
-  "verified_at_utc": "2026-11-30T05:03:01.786321+00:00",
+  "verified_at_utc": "2026-11-30T05:25:10.409806+00:00",
   "command": "./scripts/check.sh",
   "proof_inputs_sha256": {
     "PNP.lean": "ab0e32d8313458602b5f7b8273cb109edbec242f759f817b7d39cd0a5b8aa7f6",
@@ -286,7 +286,7 @@
     "PNP/EFTFNPCanonicalPair.lean": "5187ded7a5e460b20d7bd332c0c41304c4ad00ed09fe0e98ca475d9a67def566",
     "PNP/EFTFNPCanonicalPairCore.lean": "67e285972659b4d385af2e9d06aad7029de4a89f21cacb4958101aaf3be09fe6",
     "PNP/EFTFNPCanonicalPairReflection.lean": "cec9318cecd53e1ff4179053a2a6a33fcf3a62229599df6cec6444982ee2a492",
-    "PNP/EFTFNPCanonicalPairSplit.lean": "78235fc9eb4e5aa402480eaff63b80d7249d60d6827616cfbf663be2b0726da6",
+    "PNP/EFTFNPCanonicalPairSplit.lean": "4632f2b62e72df210386945f64c54de0511ba480d7b80237a3342feab3377e8c",
     "PNP/EasyWitnessWilliamsBridge.lean": "eabe55a5b42a6e27651f3584357549ddb43bac8565a102a90ba091d5aa5a53f9",
     "PNP/EffectiveWitnessSearch.lean": "6393707fa8f852cb6a4c5892933e11024b5ed3770d553e835eab472ce3827e83",
     "PNP/ElementaryLinearLogicCombinators.lean": "8c2aab34e063d3c9c03721417d3fc0ef64dba848cb753266b7daa24d75e2b07a",

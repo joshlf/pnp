@@ -1,8 +1,7 @@
-✔ [3675/3681] Built PNP.HofmannLFPLCore (8.7s)
-✔ [3676/3681] Built PNP.HofmannLFPLHeapSemantics (18s)
-✔ [3677/3681] Built PNP.HofmannLFPLCostAndMachine (15s)
-✔ [3678/3681] Built PNP.HofmannLFPLCharacterization (20s)
-✔ [3679/3681] Built PNP (3.9s)
-ℹ [3680/3681] Built PNP.AxiomAudit (173s)
-info: PNP/AxiomAudit.lean:717:0: AXIOM_AUDIT_OK declarations=280504 allowed=[propext, Quot.sound, Classical.choice]
+✔ [3649/3681] Built PNP.EFTFNPCanonicalPairSplit (14s)
+✔ [3677/3681] Built PNP.AlgebraicAutomatabilityHardness (12s)
+✔ [3678/3681] Built PNP.ResKAutomatabilityHardness (78s)
+✔ [3679/3681] Built PNP (4.1s)
+ℹ [3680/3681] Built PNP.AxiomAudit (167s)
+info: PNP/AxiomAudit.lean:717:0: AXIOM_AUDIT_OK declarations=280231 allowed=[propext, Quot.sound, Classical.choice]
 Build completed successfully (3681 jobs).
