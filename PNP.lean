@@ -75,6 +75,7 @@ import PNP.ArithmeticSquareRows
 import PNP.ArithmeticTapeValidity
 import PNP.ArithmeticTapeWords
 import PNP.ArithmeticTranslation
+import PNP.AsymmetricProverDelayerCore
 import PNP.AtseriasDalmauWidthDuality
 import PNP.AtseriasHakoniemiSizeDegree
 import PNP.AvoidAndIntuitionisticBounds
@@ -343,6 +344,7 @@ import PNP.FiniteOracleStages
 import PNP.FiniteSearch
 import PNP.FiniteTableMachine
 import PNP.FiniteTesting
+import PNP.FirstOrderTreeVsDAGResolutionAtlas
 import PNP.FramedCallCandidate
 import PNP.FramedCallLayout
 import PNP.FramedCallTableFacts
@@ -411,6 +413,7 @@ import PNP.KrajicekRandomForcingModels
 import PNP.KreiselNCI
 import PNP.LJPropositional
 import PNP.LanguageTransport
+import PNP.LeastNumberPrincipleSeparations
 import PNP.LightLinearLogicBound
 import PNP.LightLinearLogicComplete
 import PNP.LightLinearLogicConfluence
@@ -662,6 +665,7 @@ import PNP.ResXorLinearAlgebraCore
 import PNP.ResolutionAutomatabilityHardness
 import PNP.ResolutionWidthGameAndSAAtlas
 import PNP.RestrictedVsGeneralIPSSeparations
+import PNP.RiisCombinatorialGapTheorem
 import PNP.S12FreeCutElimination
 import PNP.S12FreeCutEliminationCore
 import PNP.SAAndSoSWordVerifiers

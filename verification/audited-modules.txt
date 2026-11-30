@@ -75,6 +75,7 @@ PNP.ArithmeticSquareRows
 PNP.ArithmeticTapeValidity
 PNP.ArithmeticTapeWords
 PNP.ArithmeticTranslation
+PNP.AsymmetricProverDelayerCore
 PNP.AtseriasDalmauWidthDuality
 PNP.AtseriasHakoniemiSizeDegree
 PNP.AuditSupport
@@ -344,6 +345,7 @@ PNP.FiniteOracleStages
 PNP.FiniteSearch
 PNP.FiniteTableMachine
 PNP.FiniteTesting
+PNP.FirstOrderTreeVsDAGResolutionAtlas
 PNP.FramedCallCandidate
 PNP.FramedCallLayout
 PNP.FramedCallTableFacts
@@ -412,6 +414,7 @@ PNP.KrajicekRandomForcingModels
 PNP.KreiselNCI
 PNP.LJPropositional
 PNP.LanguageTransport
+PNP.LeastNumberPrincipleSeparations
 PNP.LightLinearLogicBound
 PNP.LightLinearLogicComplete
 PNP.LightLinearLogicConfluence
@@ -663,6 +666,7 @@ PNP.ResXorLinearAlgebraCore
 PNP.ResolutionAutomatabilityHardness
 PNP.ResolutionWidthGameAndSAAtlas
 PNP.RestrictedVsGeneralIPSSeparations
+PNP.RiisCombinatorialGapTheorem
 PNP.S12FreeCutElimination
 PNP.S12FreeCutEliminationCore
 PNP.SAAndSoSWordVerifiers
