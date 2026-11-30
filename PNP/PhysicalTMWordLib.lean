@@ -269,7 +269,70 @@ def wPushUnaryNat {R : Nat} (r : Fin R) : Nat → WProg R
   | n + 1 => .seq (.push r true) (wPushUnaryNat r n)
 
 section Section2BLibProofs
+open scoped PNP.TFNPUniversalQ4.FastORing PNP.TFNPUniversalQ4.FastORingSimp
 variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* Peano]
+
+private theorem lh_zero_v : lh (0 : V) = 0 := by simp
+
+private theorem totLen_slotSet_zero {R : Nat} {regs : Fin R → V} {r : Fin R} :
+    totLen (slotSet regs r 0) ≤ totLen regs :=
+  totLen_slotSet_le_of_le (by simp [Arithmetic.zero_le])
+private theorem v_0_lt_2 : (0 : V) < 2 := by norm_num
+private theorem v_1_lt_2 : (1 : V) < 2 := by norm_num
+private theorem v_bool_lt_2 (b : Bool) : (if b then (1 : V) else 0) < 2 := by cases b <;> norm_num
+private theorem v_1_le_4 : (1 : V) ≤ 4 := by norm_num
+private theorem v_1_le_8 : (1 : V) ≤ 8 := by norm_num
+private theorem v_2_le_6 : (2 : V) ≤ 6 := by norm_num
+private theorem v_2_le_10 : (2 : V) ≤ 10 := by norm_num
+private theorem v_4_le_8 : (4 : V) ≤ 8 := by norm_num
+private theorem v_5_le_6 : (5 : V) ≤ 6 := by norm_num
+private theorem v_5_le_8 : (5 : V) ≤ 8 := by norm_num
+private theorem v_6_add_1 : (6 : V) + 1 = 7 := by norm_num
+private theorem v_2_eq_11 : (2 : V) = 1 + 1 := by norm_num
+private theorem v_2_eq_011 : (2 : V) = 0 + 1 + 1 := by norm_num
+private theorem v_3_eq_12 : (3 : V) = 1 + 2 := by norm_num
+private theorem v_3_eq_21 : (3 : V) = 2 + 1 := by norm_num
+private theorem v_3_eq_111 : (3 : V) = 1 + 1 + 1 := by norm_num
+private theorem v_4_eq_22 : (4 : V) = 2 + 2 := by norm_num
+private theorem v_4_eq_13 : (4 : V) = 1 + 3 := by norm_num
+private theorem v_4_eq_112 : (4 : V) = 1 + 1 + 2 := by norm_num
+private theorem v_4_eq_121 : (4 : V) = 1 + 2 + 1 := by norm_num
+private theorem v_4_eq_1p4 : (4 : V) = 1 + (1 + (1 + 1)) := by norm_num
+private theorem v_5_eq_14 : (5 : V) = 1 + 4 := by norm_num
+private theorem v_5_eq_1211 : (5 : V) = 1 + 2 + 1 + 1 := by norm_num
+private theorem v_5_eq_11111 : (5 : V) = 1 + 1 + 1 + 1 + 1 := by norm_num
+private theorem v_5_eq_1p5 : (5 : V) = 1 + (1 + (1 + (1 + 1))) := by norm_num
+private theorem v_6_eq_15 : (6 : V) = 1 + 5 := by norm_num
+private theorem v_7_eq_61 : (7 : V) = 6 + 1 := by norm_num
+private theorem v_8_eq_17 : (8 : V) = 1 + 7 := by norm_num
+private theorem v_10_eq_19 : (10 : V) = 1 + 9 := by norm_num
+private theorem v_23_eq_5 : (2 : V) + 3 = 5 := by norm_num
+private theorem v_32_eq_5 : (3 : V) + 2 = 5 := by norm_num
+private theorem v_54_eq_9 : (5 : V) + 4 = 9 := by norm_num
+private theorem v_63_eq_9 : (6 : V) + 3 = 9 := by norm_num
+private theorem v_2m2_eq_4 : (2 : V) * 2 = 4 := by norm_num
+
+private theorem wUnaryUnpair_tail_le {R : Nat} {rAfter : Fin R → V} {M0 M1 n a b : V}
+    (hTA : totLen rAfter ≤ M0) (hM : M0 ≤ M1) (ha : a ≤ n) (hb : b ≤ n) :
+    (10 * totLen rAfter + 10 * (R : V) + 6) +
+        ((a + 1) * (2 * wUnit R M1) + (b + 1) * (2 * wUnit R M1)) ≤
+      (3 * n + 8) * (10 * wUnit R M1) := by
+  have hL : (10 * totLen rAfter + 10 * (R : V) + 6) +
+      ((a + 1) * (2 * wUnit R M1) + (b + 1) * (2 * wUnit R M1)) ≤
+      wUnit R M1 + (2 * n + 2) * (2 * wUnit R M1) :=
+    add_le_add (wStep_le_wUnit (hTA.trans hM)) (by
+      rw [← add_mul]
+      refine Arithmetic.mul_le_mul_right ?_
+      rw [two_mul, v_2_eq_11, show a + 1 + (b + 1) = (a + b) + (1 + 1) by ac_rfl]
+      exact add_le_add_left (add_le_add ha hb) _)
+  have h1 : wUnit R M1 + (2 * n + 2) * (2 * wUnit R M1) = (4 * n + 5) * wUnit R M1 := by
+    rw [add_mul, mul_right_comm 2 n (2 * wUnit R M1), ← mul_assoc 2 2, v_2m2_eq_4,
+      mul_right_comm 4 (wUnit R M1) n, v_5_eq_14, add_mul, add_mul, one_mul]; ac_rfl
+  refine hL.trans ?_
+  rw [h1, ← mul_assoc]
+  refine Arithmetic.mul_le_mul_right ?_
+  rw [add_mul, mul_right_comm 3 n 10]
+  exact add_le_add (Arithmetic.mul_le_mul_right (by norm_num)) (by norm_num)
 
 /-- Exact `WRunV` specification of `wClear r`: clears register `r` to `0` in
 `≤ (lh (regs r) + 1) * (10 * totLen regs + 10 * R + 7)` transitions. -/
@@ -301,8 +364,7 @@ theorem wClear_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisentence 3}
       have h1 : (n - k) + k = n := sub_add_self_of_le (le_of_lt hk)
       have h2 : (n - (k + 1)) + (k + 1) = n := sub_add_self_of_le (lt_iff_succ_le.mp hk)
       have h3 : ((n - (k + 1)) + 1) + k = n := by
-        calc ((n - (k + 1)) + 1) + k = (n - (k + 1)) + (k + 1) := by ac_rfl
-          _ = n := h2
+        rw [show ((n - (k + 1)) + 1) + k = (n - (k + 1)) + (k + 1) by ac_rfl]; exact h2
       exact (add_left_inj k).mp (h1.trans h3.symm)
     have hnk1_le : 0 + (n - (k + 1)) ≤ n := by
       rw [zero_add]; exact le_trans le_self_add (by rw [sub_add_self_of_le (lt_iff_succ_le.mp hk)])
@@ -323,7 +385,7 @@ theorem wClear_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisentence 3}
         · exact Or.inr (by simpa using hj)
         · exfalso; rw [hj] at hbLt
           exact not_le_of_gt hbLt (by
-            rw [show (2 : V) = 0 + 1 + 1 by norm_num]
+            rw [v_2_eq_011]
             exact add_le_add_left (add_le_add_left (Arithmetic.zero_le j') 1) 1)
     have hSnoc : regsK k r = sliceWord (regs r) 0 (n - (k + 1)) ⁀' znth (regs r) (n - (k + 1)) := by
       simp only [regsK, slotSet, ↓reduceIte]
@@ -338,9 +400,7 @@ theorem wClear_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisentence 3}
       apply add_le_add_right
       dsimp only [C]
       have h10 : 10 * totLen (regsK k) ≤ 10 * totLen regs := Arithmetic.mul_le_mul_left hTotLe
-      calc (10 * totLen (regsK k) + 10 * (R : V) + 6) + 1
-          = 10 * totLen (regsK k) + 10 * (R : V) + 7 := by simp only [add_assoc]; norm_num
-        _ ≤ 10 * totLen regs + 10 * (R : V) + 7 := add_le_add_left (add_le_add_left h10 _) 7
+      rw [add_assoc _ 6 1, v_6_add_1]; exact add_le_add_left (add_le_add_left h10 _) 7
     · rw [hSlotEq]; split_ifs <;> exact WRunV.nop hO param (regsK (k + 1))
   have hRegs0 : regsK 0 = regs := by
     funext j; by_cases hj : j = r
@@ -356,12 +416,10 @@ theorem wClear_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisentence 3}
     have hEmpty := WRunV.whilePop_empty hO r .nop .nop param (slotSet regs r 0) hWn (by simp [slotSet])
     refine hEmpty.weaken ?_
     have hTotN : totLen (slotSet regs r 0) ≤ totLen regs :=
-      totLen_slotSet_le_of_le (by simp [Arithmetic.zero_le])
+      totLen_slotSet_zero
     dsimp only [C]
-    calc 10 * totLen (slotSet regs r 0) + 10 * (R : V) + 6
-        ≤ 10 * totLen regs + 10 * (R : V) + 6 :=
-          add_le_add_left (add_le_add_left (Arithmetic.mul_le_mul_left hTotN) _) 6
-      _ ≤ 10 * totLen regs + 10 * (R : V) + 7 := add_le_add_right (by norm_num) _
+    exact (add_le_add_left (add_le_add_left (Arithmetic.mul_le_mul_left hTotN) _) 6).trans
+      (add_le_add_right (by norm_num) _)
   have hMain := WRunV.whilePop_ind StepDef ⟪packRegs R regs, C⟫ regsK BK hStepDef hStep hEnd
   rw [hRegs0] at hMain
   simpa only [wClear, BK, add_mul, one_mul, C, n] using hMain
@@ -413,14 +471,12 @@ theorem wRevMove_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisentence 
         lh_revWordIter (hW src) (le_of_lt hk)] at h1
       have hsum : (n - k) + k = n := sub_add_self_of_le (le_of_lt hk)
       have h3 : totLen (regsK k) + (lh (regs dst) + n) = totLen regs + (lh (regs dst) + n) := by
-        calc totLen (regsK k) + (lh (regs dst) + n)
-            = (totLen (regsK k) + lh (regs dst)) + n := by ac_rfl
-          _ = (totLen (slotSet regs src (sliceWord (regs src) 0 (n - k))) + (lh (regs dst) + k)) + n := by
-              rw [h1]
-          _ = (totLen (slotSet regs src (sliceWord (regs src) 0 (n - k))) + n) + (lh (regs dst) + k) := by ac_rfl
-          _ = (totLen regs + lh (sliceWord (regs src) 0 (n - k))) + (lh (regs dst) + k) := by rw [h2]
-          _ = totLen regs + lh (regs dst) + ((n - k) + k) := by rw [hLhK]; ac_rfl
-          _ = totLen regs + (lh (regs dst) + n) := by rw [hsum]; ac_rfl
+        rw [show totLen (regsK k) + (lh (regs dst) + n) =
+          (totLen (regsK k) + lh (regs dst)) + n by ac_rfl, h1,
+          show (totLen (slotSet regs src (sliceWord (regs src) 0 (n - k))) + (lh (regs dst) + k)) + n =
+            (totLen (slotSet regs src (sliceWord (regs src) 0 (n - k))) + n) + (lh (regs dst) + k) by ac_rfl,
+          h2, hLhK, show (totLen regs + (n - k)) + (lh (regs dst) + k) =
+            totLen regs + lh (regs dst) + ((n - k) + k) by ac_rfl, hsum]; ac_rfl
       exact (add_left_inj _).mp h3
     have hTot' : totLen (slotSet (regsK k) src (sliceWord (regs src) 0 (n - (k + 1)))) ≤ totLen regs := by
       rw [← hTotEq]
@@ -444,8 +500,8 @@ theorem wRevMove_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisentence 
             concatWord (regs dst) (revWordIter (regs src) k) := by simp [regsK, slotSet, hne.symm]
         have hbLt : b < 2 := by
           rcases hb01 with h0 | h1
-          · rw [show b = 0 from h0]; norm_num
-          · rw [show b = 1 from h1]; norm_num
+          · rw [show b = 0 from h0]; exact v_0_lt_2
+          · rw [show b = 1 from h1]; exact v_1_lt_2
         have hRevSucc : revWordIter (regs src) k ⁀' b = revWordIter (regs src) (k + 1) := by
           rw [revWordIter_succ]
         rw [hdst0, hbb, ← concatWord_seqCons (hW dst) hRevK hbLt, hRevSucc]
@@ -491,10 +547,10 @@ theorem wRevMove_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisentence 
         lh_revWord (hW src)] at h1
       have h3 : totLen (slotSet (slotSet regs src 0) dst (concatWord (regs dst) (revWord (regs src)))) +
           (lh (regs dst) + lh (regs src)) = totLen regs + (lh (regs dst) + lh (regs src)) := by
-        calc _ = (totLen (slotSet (slotSet regs src 0) dst (concatWord (regs dst) (revWord (regs src)))) +
-                lh (regs dst)) + lh (regs src) := by ac_rfl
-          _ = (totLen (slotSet regs src 0) + lh (regs src)) + (lh (regs dst) + lh (regs src)) := by rw [h1]; ac_rfl
-          _ = totLen regs + (lh (regs dst) + lh (regs src)) := by rw [h2]; simp [add_comm]
+        rw [← add_assoc, h1,
+          show totLen (slotSet regs src 0) + (lh (regs dst) + lh (regs src)) + lh (regs src) =
+            (totLen (slotSet regs src 0) + lh (regs src)) + (lh (regs dst) + lh (regs src)) by ac_rfl,
+          h2, lh_zero_v, add_zero]
       exact le_of_eq ((add_left_inj _).mp h3)
     exact (WRunV.whilePop_empty hO src (.push dst false) (.push dst true) param (regsK n) hWn
       (by rw [hRegsN]; simp [slotSet, hne])).weaken
@@ -554,18 +610,18 @@ theorem wDupRev_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisentence 3
     have hsum : (n - k) + k = n := sub_add_self_of_le hk
     have hBig : totLen (regsK k) + (lh (regs b) + lh (regs a) + n) =
         (totLen regs + k) + (lh (regs b) + lh (regs a) + n) := by
-      calc totLen (regsK k) + (lh (regs b) + lh (regs a) + n)
-          = (totLen (regsK k) + lh (regs b)) + lh (regs a) + n := by ac_rfl
-        _ = ((totLen (slotSet (slotSet regs src (sliceWord (regs src) 0 (n - k))) a
-              (concatWord (regs a) (revWordIter (regs src) k))) + lh (regs a)) + n) +
-              (lh (regs b) + k) := by rw [hSb]; ac_rfl
-        _ = ((totLen (slotSet regs src (sliceWord (regs src) 0 (n - k))) + (lh (regs a) + k)) + n) +
-              (lh (regs b) + k) := by rw [hSa]
-        _ = (totLen (slotSet regs src (sliceWord (regs src) 0 (n - k))) + n) +
-              (lh (regs a) + k) + (lh (regs b) + k) := by ac_rfl
-        _ = (totLen regs + (n - k)) + (lh (regs a) + k) + (lh (regs b) + k) := by rw [hS0, hLhSw]
-        _ = (totLen regs + k) + (lh (regs b) + lh (regs a) + ((n - k) + k)) := by ac_rfl
-        _ = (totLen regs + k) + (lh (regs b) + lh (regs a) + n) := by rw [hsum]
+      rw [show totLen (regsK k) + (lh (regs b) + lh (regs a) + n) =
+          (totLen (regsK k) + lh (regs b)) + lh (regs a) + n by ac_rfl,
+        hSb, show (totLen (slotSet (slotSet regs src (sliceWord (regs src) 0 (n - k))) a
+          (concatWord (regs a) (revWordIter (regs src) k))) + (lh (regs b) + k)) + lh (regs a) + n =
+          ((totLen (slotSet (slotSet regs src (sliceWord (regs src) 0 (n - k))) a
+          (concatWord (regs a) (revWordIter (regs src) k))) + lh (regs a)) + n) +
+          (lh (regs b) + k) by ac_rfl, hSa,
+        show ((totLen (slotSet regs src (sliceWord (regs src) 0 (n - k))) + (lh (regs a) + k)) + n) +
+          (lh (regs b) + k) = (totLen (slotSet regs src (sliceWord (regs src) 0 (n - k))) + n) +
+          (lh (regs a) + k) + (lh (regs b) + k) by ac_rfl, hS0, hLhSw,
+        show (totLen regs + (n - k)) + (lh (regs a) + k) + (lh (regs b) + k) =
+          (totLen regs + k) + (lh (regs b) + lh (regs a) + ((n - k) + k)) by ac_rfl, hsum]
     exact (add_left_inj _).mp hBig
   have hStep : ∀ k : V, k < n →
       ∃ w' bit dB : V, AllWords (regsK k) ∧ Word w' ∧ (bit = 0 ∨ bit = 1) ∧ regsK k src = w' ⁀' bit ∧
@@ -591,7 +647,7 @@ theorem wDupRev_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisentence 3
     let bit := znth (regs src) (n - (k + 1))
     refine ⟨sliceWord (regs src) 0 (n - (k + 1)), bit, 2 * wUnit R M, hWk, hw', hb01, hSrcEq, ?_, ?_⟩
     · simp only [BK, add_mul, one_mul, C, show (3 : V) * wUnit R M = wUnit R M + 2 * wUnit R M by
-        rw [show (3 : V) = 1 + 2 by norm_num, add_mul, one_mul]]
+        rw [v_3_eq_12, add_mul, one_mul]]
       exact add_le_add_right (add_le_add_left (wStep_le_wUnit hTotK) _) _
     · have hDo : ∀ (bb : Bool), (if bb then (1 : V) else 0) = bit →
           WRunV hO (.seq (.push a bb) (.push b bb)) param
@@ -599,7 +655,7 @@ theorem wDupRev_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisentence 3
         intro bb hbb
         let r1 := slotSet (regsK k) src (sliceWord (regs src) 0 (n - (k + 1)))
         let r2 := slotSet r1 a (r1 a ⁀' (if bb then 1 else 0))
-        have hW2 : AllWords r2 := allWords_slotSet hWk1 ((hWk1 a).append (by cases bb <;> norm_num))
+        have hW2 : AllWords r2 := allWords_slotSet hWk1 ((hWk1 a).append (v_bool_lt_2 bb))
         have hTot2 : totLen r2 ≤ M := by
           have hadd := totLen_slotSet_add r1 a (r1 a ⁀' (if bb then 1 else 0))
           rw [(hWk1 a).1.lh_seqCons] at hadd
@@ -618,8 +674,8 @@ theorem wDupRev_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisentence 3
             simp [r2, r1, regsK, slotSet, hsb.symm, hab.symm]
           have hbitLt : bit < 2 := by
             rcases hb01 with h0 | h1
-            · rw [show bit = 0 from h0]; norm_num
-            · rw [show bit = 1 from h1]; norm_num
+            · rw [show bit = 0 from h0]; exact v_0_lt_2
+            · rw [show bit = 1 from h1]; exact v_1_lt_2
           have hRevSucc : revWordIter (regs src) k ⁀' bit = revWordIter (regs src) (k + 1) := by
             rw [revWordIter_succ]
           funext j
@@ -666,7 +722,7 @@ theorem wDupRev_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisentence 3
     exact (WRunV.whilePop_empty hO src _ _ param (regsK n) hWn
       (by rw [hRegsN]; simp [slotSet, hsa, hsb])).weaken
       ((wStep_le_wUnit hTotN).trans (by
-        dsimp only [C]; rw [show (3 : V) = 1 + 2 by norm_num, add_mul, one_mul]; exact le_self_add))
+        dsimp only [C]; rw [v_3_eq_12, add_mul, one_mul]; exact le_self_add))
   have hMain := WRunV.whilePop_ind StepDef ⟪packRegs R regs, C⟫ regsK BK hStepDef hStep hEnd
   rw [hRegs0, hRegsN] at hMain
   simpa only [wDupRev, BK, add_mul, one_mul, C, M, n] using hMain
@@ -695,10 +751,8 @@ theorem wAppendCopy_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisenten
     rw [htmp, lh_revWord (hW src)] at ha
     have hsum : totLen (slotSet (slotSet regs src 0) tmp (revWord (regs src))) + lh (regs src) =
         totLen regs + lh (regs src) := by
-      calc _ = (totLen (slotSet regs src 0) + lh (regs src)) + lh (regs src) := by
-              rw [show totLen (slotSet (slotSet regs src 0) tmp (revWord (regs src))) =
-                  totLen (slotSet regs src 0) + lh (regs src) by simpa using ha]
-        _ = totLen regs + lh (regs src) := by rw [hb]; simp
+      rw [show totLen (slotSet (slotSet regs src 0) tmp (revWord (regs src))) =
+          totLen (slotSet regs src 0) + lh (regs src) by simpa using ha, hb]; simp
     exact (add_left_inj _).mp hsum
   have h2 := wDupRev_runV hO hst.symm hdt.symm hsd param r1 hW1
   have hr2Eq : slotSet (slotSet (slotSet r1 tmp 0) src (concatWord (r1 src) (revWord (r1 tmp))))
@@ -721,13 +775,9 @@ theorem wAppendCopy_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisenten
   refine hComp.weaken ?_
   have hU : wUnit R (totLen regs) ≤ wUnit R (2 * totLen regs) :=
     wUnit_mono (by rw [two_mul]; exact le_self_add)
-  calc (lh (regs src) + 1) * (2 * wUnit R (totLen regs)) +
-        (lh (regs src) + 1) * (3 * wUnit R (2 * totLen regs))
-      ≤ (lh (regs src) + 1) * (2 * wUnit R (2 * totLen regs)) +
-        (lh (regs src) + 1) * (3 * wUnit R (2 * totLen regs)) :=
-          add_le_add_left (Arithmetic.mul_le_mul_left (Arithmetic.mul_le_mul_left hU)) _
-    _ = (lh (regs src) + 1) * (5 * wUnit R (2 * totLen regs)) := by
-          rw [← mul_add, ← add_mul, show (2 : V) + 3 = 5 by norm_num]
+  refine (add_le_add_left
+    (Arithmetic.mul_le_mul_left (Arithmetic.mul_le_mul_left hU)) _).trans_eq ?_
+  rw [← mul_add, ← add_mul, v_23_eq_5]
 
 /-- Exact `WRunV` specification of `wCopy src dst tmp` (pairwise distinct, `regs tmp = 0`):
 sets `regs dst := regs src`, preserving `src` and `tmp = 0`. -/
@@ -741,7 +791,7 @@ theorem wCopy_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisentence 3}
   have h1 := wClear_runV hO dst param regs hW
   let r1 := slotSet regs dst 0
   have hW1 : AllWords r1 := allWords_slotSet hW word_zero
-  have hTot1 : totLen r1 ≤ totLen regs := totLen_slotSet_le_of_le (by simp [Arithmetic.zero_le])
+  have hTot1 : totLen r1 ≤ totLen regs := totLen_slotSet_zero
   have h2 := wAppendCopy_runV hO hsd hst hdt param r1 hW1 (by simp [r1, slotSet, hdt.symm, ht0])
   have hr2Eq : slotSet r1 dst (concatWord (r1 dst) (r1 src)) = slotSet regs dst (regs src) := by
     have hr1d : r1 dst = 0 := by simp [r1, slotSet]
@@ -756,18 +806,15 @@ theorem wCopy_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisentence 3}
   have hU1 : 10 * totLen regs + 10 * (R : V) + 7 ≤ 5 * wUnit R (2 * totLen regs) := by
     have h0 : 10 * totLen regs + 10 * (R : V) + 7 ≤ wUnit R (2 * totLen regs) := by
       dsimp only [wUnit]
-      exact (add_le_add_left (add_le_add_left (Arithmetic.mul_le_mul_left (by rw [two_mul]; exact le_self_add)) _) 7).trans
+      exact (add_le_add_left (add_le_add_left (Arithmetic.mul_le_mul_left
+        (by rw [two_mul]; exact le_self_add)) _) 7).trans
         (add_le_add_right (by norm_num) _)
-    exact h0.trans (by rw [show (5 : V) = 1 + 4 by norm_num, add_mul, one_mul]; exact le_self_add)
+    exact h0.trans (by rw [v_5_eq_14, add_mul, one_mul]; exact le_self_add)
   have hU2 : 5 * wUnit R (2 * totLen r1) ≤ 5 * wUnit R (2 * totLen regs) :=
     Arithmetic.mul_le_mul_left (wUnit_mono (Arithmetic.mul_le_mul_left hTot1))
-  calc (lh (regs dst) + 1) * (10 * totLen regs + 10 * (R : V) + 7) +
-        (lh (regs src) + 1) * (5 * wUnit R (2 * totLen r1))
-      ≤ (lh (regs dst) + 1) * (5 * wUnit R (2 * totLen regs)) +
-        (lh (regs src) + 1) * (5 * wUnit R (2 * totLen regs)) :=
-          add_le_add (Arithmetic.mul_le_mul_left hU1) (Arithmetic.mul_le_mul_left hU2)
-    _ = (lh (regs dst) + lh (regs src) + 2) * (5 * wUnit R (2 * totLen regs)) := by
-          rw [← add_mul]; congr 1; rw [show (2 : V) = 1 + 1 by norm_num]; ac_rfl
+  refine (add_le_add (Arithmetic.mul_le_mul_left hU1) (Arithmetic.mul_le_mul_left hU2)).trans_eq ?_
+  rw [← add_mul, v_2_eq_11, show lh (regs dst) + 1 + (lh (regs src) + 1) =
+    lh (regs dst) + lh (regs src) + (1 + 1) by ac_rfl]
 
 /-- `unaryWord 1 = 0 ⁀' 1` in every `Peano` model. -/
 @[simp] theorem unaryWord_one : unaryWord (1 : V) = 0 ⁀' 1 := by
@@ -810,9 +857,8 @@ theorem mul_le_mul_v {a b c d : V} (h1 : a ≤ b) (h2 : c ≤ d) : a * c ≤ b *
     rw [revWord, znth_revWordIter (unaryWord_word n) (le_refl _) (by rwa [lh_unaryWord]),
       lh_unaryWord, znth_unaryWord n i hi, znth_unaryWord n (n - (i + 1))]
     have h1 : (n - (i + 1)) + (i + 1) = n := sub_add_self_of_le (lt_iff_succ_le.mp hi)
-    calc n - (i + 1) < (n - (i + 1)) + (i + 1) :=
-          lt_add_of_pos_right _ (add_pos_of_nonneg_of_pos (Arithmetic.zero_le i) Arithmetic.zero_lt_one)
-      _ = n := h1
+    exact (lt_add_of_pos_right _
+      (add_pos_of_nonneg_of_pos (Arithmetic.zero_le i) Arithmetic.zero_lt_one)).trans_eq h1
 
 /-- `concatWord (unaryWord a) (unaryWord b) = unaryWord (a + b)` in every `Peano` model. -/
 theorem concatWord_unaryWord (a b : V) :
@@ -842,41 +888,46 @@ theorem wPushUnaryNat_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisent
     ∀ (n : Nat) (param : V) (regs : Fin R → V) (_hW : AllWords regs),
       WRunV hO (wPushUnaryNat r n) param regs
         (slotSet regs r (concatWord (regs r) (unaryWord (n : V)))) 0
-        (((n : V) + 1) * wUnit R (totLen regs + (n : V)))
-  | 0, param, regs, hW => by
-    ul_fast_pa V
+        (((n : V) + 1) * wUnit R (totLen regs + (n : V))) := by
+  ul_fast_pa V
+  intro n
+  induction n with
+  | zero =>
+    intro param regs hW
     have hEq : slotSet regs r (concatWord (regs r) (unaryWord ((0 : Nat) : V))) = regs := by
       funext j; by_cases hj : j = r
       · rw [hj]; simp [slotSet, concatWord_zero_right (hW r)]
       · simp [slotSet, hj]
     rw [hEq, Nat.cast_zero, zero_add, one_mul]
     exact (WRunV.nop hO param regs).weaken (one_le_wUnit R _)
-  | n + 1, param, regs, hW => by
-    ul_fast_pa V
+  | succ n ih =>
+    intro param regs hW
     have hp1 := (WRunV.push hO r true param regs hW).weaken
       (wStep_le_wUnit (le_self_add (a := totLen regs) (b := ((n + 1 : Nat) : V))))
     let r1 := slotSet regs r (regs r ⁀' 1)
-    have hW1 : AllWords r1 := allWords_slotSet hW ((hW r).append (by norm_num))
+    have hW1 : AllWords r1 := allWords_slotSet hW ((hW r).append v_1_lt_2)
     have hTot1 : totLen r1 + (n : V) ≤ totLen regs + ((n + 1 : Nat) : V) := by
       have ha := totLen_slotSet_add regs r (regs r ⁀' 1)
       rw [(hW r).1.lh_seqCons] at ha
       have h1 : totLen r1 = totLen regs + 1 := (add_left_inj (lh (regs r))).mp (by rw [ha]; ac_rfl)
       rw [h1, Nat.cast_add_one]; exact le_of_eq (by ac_rfl)
-    have h2 := wPushUnaryNat_runV hO r n param r1 hW1
+    have h2 := ih param r1 hW1
     have hEq : slotSet r1 r (concatWord (r1 r) (unaryWord (n : V))) =
         slotSet regs r (concatWord (regs r) (unaryWord ((n + 1 : Nat) : V))) := by
       have hconcat : concatWord (regs r ⁀' 1) (unaryWord (n : V)) =
           concatWord (regs r) (unaryWord ((n + 1 : Nat) : V)) := by
         apply word_ext (concatWord_word _ _) (concatWord_word _ _)
-        · rw [concatWord_lh, concatWord_lh, length_of_word ((hW r).append (by norm_num)),
+        · rw [concatWord_lh, concatWord_lh, length_of_word ((hW r).append v_1_lt_2),
             length_of_word (hW r), length_of_word (unaryWord_word _), length_of_word (unaryWord_word _),
             (hW r).1.lh_seqCons, lh_unaryWord, lh_unaryWord, Nat.cast_add_one]; ac_rfl
         · intro i hi
-          rw [concatWord_lh, length_of_word ((hW r).append (by norm_num)), (hW r).1.lh_seqCons,
+          rw [concatWord_lh, length_of_word ((hW r).append v_1_lt_2), (hW r).1.lh_seqCons,
             length_of_word (unaryWord_word _), lh_unaryWord] at hi
           by_cases hlt : i < lh (regs r)
-          · rw [concatWord_znth_left _ _ (by rw [length_of_word ((hW r).append (by norm_num)), (hW r).1.lh_seqCons]; exact lt_of_lt_of_le hlt le_self_add),
-              norm_of_word ((hW r).append (by norm_num)), znth_append_old (hW r).1 hlt,
+          · rw [concatWord_znth_left _ _ (by
+                rw [length_of_word ((hW r).append v_1_lt_2), (hW r).1.lh_seqCons]
+                exact lt_of_lt_of_le hlt le_self_add),
+              norm_of_word ((hW r).append v_1_lt_2), znth_append_old (hW r).1 hlt,
               concatWord_znth_left _ _ (by rwa [length_of_word (hW r)]), norm_of_word (hW r)]
           · obtain ⟨j, hj⟩ := le_iff_exists_add.mp (le_of_not_gt hlt)
             have hjLt : j < (n : V) + 1 := by
@@ -884,14 +935,17 @@ theorem wPushUnaryNat_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisent
               exact (add_lt_add_iff_left (lh (regs r))).mp (by calc lh (regs r) + j < lh (regs r) + 1 + (n : V) := hi
                 _ = lh (regs r) + ((n : V) + 1) := by ac_rfl)
             rw [hj, ← length_of_word (hW r),
-              concatWord_znth_right _ _ (by rw [length_of_word (unaryWord_word _), lh_unaryWord, Nat.cast_add_one]; exact hjLt),
+              concatWord_znth_right _ _ (by
+                rw [length_of_word (unaryWord_word _), lh_unaryWord, Nat.cast_add_one]; exact hjLt),
               norm_of_word (unaryWord_word _), znth_unaryWord _ j (by rwa [Nat.cast_add_one])]
             rcases zero_or_succ j with rfl | ⟨j', rfl⟩
-            · rw [add_zero, concatWord_znth_left _ _ (by rw [length_of_word ((hW r).append (by norm_num)), (hW r).1.lh_seqCons, length_of_word (hW r)]; exact lt_add_one _),
-                norm_of_word ((hW r).append (by norm_num)), length_of_word (hW r), znth_append_last (hW r).1]
+            · rw [add_zero, concatWord_znth_left _ _ (by
+                  rw [length_of_word ((hW r).append v_1_lt_2), (hW r).1.lh_seqCons,
+                    length_of_word (hW r)]; exact lt_add_one _),
+                norm_of_word ((hW r).append v_1_lt_2), length_of_word (hW r), znth_append_last (hW r).1]
             · have hj'Lt : j' < (n : V) := (add_lt_add_iff_right 1).mp hjLt
               rw [show wlen (regs r) + (j' + 1) = wlen (regs r ⁀' 1) + j' by
-                rw [length_of_word (hW r), length_of_word ((hW r).append (by norm_num)), (hW r).1.lh_seqCons]; ac_rfl,
+                rw [length_of_word (hW r), length_of_word ((hW r).append v_1_lt_2), (hW r).1.lh_seqCons]; ac_rfl,
                 concatWord_znth_right _ _ (by rw [length_of_word (unaryWord_word _), lh_unaryWord]; exact hj'Lt),
                 norm_of_word (unaryWord_word _), znth_unaryWord _ j' hj'Lt]
       funext j; by_cases hj : j = r
@@ -900,12 +954,9 @@ theorem wPushUnaryNat_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisent
     rw [hEq] at h2
     refine (WRunV.seq_cont hp1 h2).weaken ?_
     have hU := wUnit_mono (R := R) hTot1
-    calc wUnit R (totLen regs + ((n + 1 : Nat) : V)) + ((n : V) + 1) * wUnit R (totLen r1 + (n : V))
-        ≤ 1 * wUnit R (totLen regs + ((n + 1 : Nat) : V)) +
-          ((n : V) + 1) * wUnit R (totLen regs + ((n + 1 : Nat) : V)) := by
-            rw [one_mul]; exact add_le_add_right (Arithmetic.mul_le_mul_left hU) _
-      _ = (((n + 1 : Nat) : V) + 1) * wUnit R (totLen regs + ((n + 1 : Nat) : V)) := by
-            rw [← add_mul, Nat.cast_add_one]; congr 1; ac_rfl
+    refine (add_le_add_right (Arithmetic.mul_le_mul_left hU) _).trans_eq ?_
+    conv_lhs => arg 1; rw [← one_mul (wUnit R (totLen regs + ((n + 1 : Nat) : V)))]
+    rw [← add_mul, Nat.cast_add_one]; congr 1; ac_rfl
 
 /-- Exact `WRunV` specification of `wAppendUnaryLen src dst tmp` (pairwise distinct, `regs tmp = 0`):
 appends `unaryWord (lh (regs src))` onto `dst`, preserving `src` and `tmp = 0`. -/
@@ -931,10 +982,8 @@ theorem wAppendUnaryLen_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semise
     rw [htmp, lh_revWord (hW src)] at ha
     have hsum : totLen (slotSet (slotSet regs src 0) tmp (revWord (regs src))) + lh (regs src) =
         totLen regs + lh (regs src) := by
-      calc _ = (totLen (slotSet regs src 0) + lh (regs src)) + lh (regs src) := by
-              rw [show totLen (slotSet (slotSet regs src 0) tmp (revWord (regs src))) =
-                  totLen (slotSet regs src 0) + lh (regs src) by simpa using ha]
-        _ = totLen regs + lh (regs src) := by rw [hb]; simp
+      rw [show totLen (slotSet (slotSet regs src 0) tmp (revWord (regs src))) =
+          totLen (slotSet regs src 0) + lh (regs src) by simpa using ha, hb]; simp
     exact (add_left_inj _).mp hsum
   let n := lh (regs src)
   let M : V := 2 * totLen regs
@@ -967,19 +1016,22 @@ theorem wAppendUnaryLen_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semise
     have h3' := totLen_slotSet_add (slotSet (slotSet r1 tmp (sliceWord wRev 0 (n - k))) src (revWordIter wRev k))
       dst (concatWord (regs dst) (unaryWord k))
     rw [hdst_eq, concatWord_lh, length_of_word (hW dst), length_of_word (unaryWord_word k), lh_unaryWord] at h3'
-    have h3eq : totLen (regsK k) = totLen (slotSet (slotSet r1 tmp (sliceWord wRev 0 (n - k))) src (revWordIter wRev k)) + k :=
+    have h3eq : totLen (regsK k) =
+        totLen (slotSet (slotSet r1 tmp (sliceWord wRev 0 (n - k))) src (revWordIter wRev k)) + k :=
       (add_left_inj (lh (regs dst))).mp (by rw [h3']; ac_rfl)
-    have h2le : totLen (slotSet (slotSet r1 tmp (sliceWord wRev 0 (n - k))) src (revWordIter wRev k)) ≤ totLen regs := by
+    have h2le : totLen (slotSet (slotSet r1 tmp (sliceWord wRev 0 (n - k))) src
+        (revWordIter wRev k)) ≤ totLen regs := by
       have ha := totLen_slotSet_add (slotSet r1 tmp (sliceWord wRev 0 (n - k))) src (revWordIter wRev k)
       have hsr : slotSet r1 tmp (sliceWord wRev 0 (n - k)) src = 0 := by simp [slotSet, hst, hr1s]
-      rw [hsr, show lh (0 : V) = 0 by simp, add_zero, lh_revWordIter hwRev (by rwa [hLhRev])] at ha
+      rw [hsr, lh_zero_v, add_zero, lh_revWordIter hwRev (by rwa [hLhRev])] at ha
       have hb := totLen_slotSet_add r1 tmp (sliceWord wRev 0 (n - k))
       rw [hr1t, hLhRev, hTot1, sliceWord_lh] at hb
       have hsum : (n - k) + k = n := sub_add_self_of_le hk
-      have heq : totLen (slotSet (slotSet r1 tmp (sliceWord wRev 0 (n - k))) src (revWordIter wRev k)) + n = totLen regs + n := by
-        calc _ = (totLen (slotSet r1 tmp (sliceWord wRev 0 (n - k))) + n) + k := by rw [ha]; ac_rfl
-          _ = (totLen regs + (n - k)) + k := by rw [hb]
-          _ = totLen regs + n := by rw [add_assoc, hsum]
+      have heq : totLen (slotSet (slotSet r1 tmp (sliceWord wRev 0 (n - k))) src
+          (revWordIter wRev k)) + n = totLen regs + n := by
+        rw [show totLen (slotSet (slotSet r1 tmp (sliceWord wRev 0 (n - k))) src
+            (revWordIter wRev k)) + n = (totLen (slotSet r1 tmp (sliceWord wRev 0 (n - k))) + n) + k by
+            rw [ha]; ac_rfl, hb, add_assoc, hsum]
       exact le_of_eq ((add_left_inj n).mp heq)
     rw [h3eq]; dsimp only [M]; rw [two_mul]
     exact add_le_add h2le (hk.trans hSrcLeTot)
@@ -1006,7 +1058,7 @@ theorem wAppendUnaryLen_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semise
     let bit := znth wRev (n - (k + 1))
     refine ⟨sliceWord wRev 0 (n - (k + 1)), bit, 2 * wUnit R M, hWk, hw', hb01, hTmpEq, ?_, ?_⟩
     · simp only [BK, add_mul, one_mul, C, show (3 : V) * wUnit R M = wUnit R M + 2 * wUnit R M by
-        rw [show (3 : V) = 1 + 2 by norm_num, add_mul, one_mul]]
+        rw [v_3_eq_12, add_mul, one_mul]]
       exact add_le_add_right (add_le_add_left (wStep_le_wUnit hTotKk) _) _
     · have hDo : ∀ (bb : Bool), (if bb then (1 : V) else 0) = bit →
           WRunV hO (.seq (.push src bb) (.push dst true)) param
@@ -1014,7 +1066,7 @@ theorem wAppendUnaryLen_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semise
         intro bb hbb
         let s1 := slotSet (regsK k) tmp (sliceWord wRev 0 (n - (k + 1)))
         let s2 := slotSet s1 src (s1 src ⁀' (if bb then 1 else 0))
-        have hW2 : AllWords s2 := allWords_slotSet hWk1 ((hWk1 src).append (by cases bb <;> norm_num))
+        have hW2 : AllWords s2 := allWords_slotSet hWk1 ((hWk1 src).append (v_bool_lt_2 bb))
         have hTot2 : totLen s2 ≤ M := by
           have ha := totLen_slotSet_add s1 src (s1 src ⁀' (if bb then 1 else 0))
           rw [(hWk1 src).1.lh_seqCons] at ha
@@ -1033,7 +1085,7 @@ theorem wAppendUnaryLen_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semise
           have hRevSucc : revWordIter wRev k ⁀' bit = revWordIter wRev (k + 1) := by
             rw [revWordIter_succ, hLhRev]
           have hU1 : concatWord (regs dst) (unaryWord k) ⁀' 1 = concatWord (regs dst) (unaryWord (k + 1)) := by
-            rw [← concatWord_seqCons (hW dst) (unaryWord_word k) (by norm_num), unaryWord_succ]
+            rw [← concatWord_seqCons (hW dst) (unaryWord_word k) v_1_lt_2, unaryWord_succ]
           funext j
           by_cases hjd : j = dst
           · rw [hjd]; simp only [slotSet, ↓reduceIte, hd0, hU1, regsK]
@@ -1073,20 +1125,17 @@ theorem wAppendUnaryLen_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semise
     exact (WRunV.whilePop_empty hO tmp _ _ param (regsK n) hWn
       (by rw [hRegsN]; simp [slotSet, hdt.symm, ht0])).weaken
       ((wStep_le_wUnit (hTotK n (le_refl _))).trans (by
-        dsimp only [C]; rw [show (3 : V) = 1 + 2 by norm_num, add_mul, one_mul]; exact le_self_add))
+        dsimp only [C]; rw [v_3_eq_12, add_mul, one_mul]; exact le_self_add))
   have hLoop := WRunV.whilePop_ind StepDef ⟪packRegs R r1, C⟫ regsK BK hStepDef hStep hEnd
   rw [hRegs0, hRegsN] at hLoop
   have hComp := WRunV.seq_cont h1 hLoop
   refine hComp.weaken ?_
   have hU : wUnit R (totLen regs) ≤ wUnit R (2 * totLen regs) :=
     wUnit_mono (by rw [two_mul]; exact le_self_add)
-  calc (n + 1) * (2 * wUnit R (totLen regs)) + (n * C + C)
-      = (n + 1) * (2 * wUnit R (totLen regs)) + (n + 1) * (3 * wUnit R (2 * totLen regs)) := by
-          dsimp only [C, M]; congr 1; rw [add_mul, one_mul]
-    _ ≤ (n + 1) * (2 * wUnit R (2 * totLen regs)) + (n + 1) * (3 * wUnit R (2 * totLen regs)) :=
-          add_le_add_left (Arithmetic.mul_le_mul_left (Arithmetic.mul_le_mul_left hU)) _
-    _ = (n + 1) * (5 * wUnit R (2 * totLen regs)) := by
-          rw [← mul_add, ← add_mul, show (2 : V) + 3 = 5 by norm_num]
+  dsimp only [C, M]; rw [show n * (3 * wUnit R (2 * totLen regs)) + 3 * wUnit R (2 * totLen regs) =
+    (n + 1) * (3 * wUnit R (2 * totLen regs)) by rw [add_mul, one_mul]]
+  refine (add_le_add_left (Arithmetic.mul_le_mul_left (Arithmetic.mul_le_mul_left hU)) _).trans_eq ?_
+  rw [← mul_add, ← add_mul, v_23_eq_5]
 
 /-- Exact `WRunV` specification of `wMakePairWord xReg yReg xyReg tmp` (pairwise distinct,
 `regs tmp = 0`): writes `pairWordHFS (regs xReg) (regs yReg)` into `xyReg`, preserving `xReg`,
@@ -1104,7 +1153,7 @@ theorem wMakePairWord_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisent
   let M : V := 6 * totLen regs + 2
   let r1 := slotSet regs xyReg 0
   have hW1 : AllWords r1 := allWords_slotSet hW word_zero
-  have hT1 : totLen r1 ≤ totLen regs := totLen_slotSet_le_of_le (by simp [Arithmetic.zero_le])
+  have hT1 : totLen r1 ≤ totLen regs := totLen_slotSet_zero
   have h1 := wClear_runV hO xyReg param regs hW
   have h2 := wAppendUnaryLen_runV hO hxxy hxt hxyt param r1 hW1 (by simp [r1, slotSet, hxyt.symm, ht0])
   let r2 := slotSet r1 xyReg (concatWord (r1 xyReg) (unaryWord (lh (r1 xReg))))
@@ -1112,16 +1161,16 @@ theorem wMakePairWord_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisent
     simp [r2, r1, slotSet, hxxy, concatWord_zero_left (unaryWord_word _)]
   have hW2 : AllWords r2 := allWords_slotSet hW1 (concatWord_word _ _)
   have hT2 : totLen r2 ≤ 2 * totLen regs := by
-    calc totLen r2 ≤ totLen r1 + lh (unaryWord (lh (regs xReg))) := by
-            have := totLen_slotSet_le_add r1 xyReg (unaryWord (lh (regs xReg)))
-            rwa [show slotSet r1 xyReg (unaryWord (lh (regs xReg))) = r2 by
-              funext j; by_cases hj : j = xyReg <;> simp [r2, r1, slotSet, hj, hxxy, concatWord_zero_left (unaryWord_word _)]] at this
-      _ = totLen r1 + lh (regs xReg) := by rw [lh_unaryWord]
-      _ ≤ totLen regs + totLen regs := add_le_add hT1 (lh_slot_le_totLen regs xReg)
-      _ = 2 * totLen regs := (two_mul _).symm
+    have hL : totLen r2 ≤ totLen r1 + lh (unaryWord (lh (regs xReg))) := by
+      have := totLen_slotSet_le_add r1 xyReg (unaryWord (lh (regs xReg)))
+      rwa [show slotSet r1 xyReg (unaryWord (lh (regs xReg))) = r2 by
+        funext j; by_cases hj : j = xyReg <;>
+          simp [r2, r1, slotSet, hj, hxxy, concatWord_zero_left (unaryWord_word _)]] at this
+    rw [lh_unaryWord] at hL
+    exact hL.trans ((add_le_add hT1 (lh_slot_le_totLen regs xReg)).trans_eq (two_mul _).symm)
   have h3 := WRunV.push hO xyReg false param r2 hW2
   let r3 := slotSet r2 xyReg (r2 xyReg ⁀' 0)
-  have hW3 : AllWords r3 := allWords_slotSet hW2 ((hW2 xyReg).append (by norm_num))
+  have hW3 : AllWords r3 := allWords_slotSet hW2 ((hW2 xyReg).append v_0_lt_2)
   have hr3xy : r3 xyReg = testWord (wlen (regs xReg)) 0 := by
     simp only [r3, slotSet, ↓reduceIte, hr2xy, testWord, unaryWord, length_of_word (hW xReg),
       repeat_succ, repeat_zero]
@@ -1142,9 +1191,8 @@ theorem wMakePairWord_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisent
     have heq : totLen r4 = totLen r3 + lh (regs xReg) :=
       (add_left_inj (lh (r3 xyReg))).mp (by rw [ha, hr4x]; ac_rfl)
     rw [heq]
-    calc totLen r3 + lh (regs xReg) ≤ (2 * totLen regs + 1) + totLen regs := add_le_add hT3 (lh_slot_le_totLen regs xReg)
-      _ = 3 * totLen regs + 1 := by
-          rw [show (3 : V) = 2 + 1 by norm_num, add_mul, one_mul]; ac_rfl
+    refine (add_le_add hT3 (lh_slot_le_totLen regs xReg)).trans_eq ?_
+    rw [v_3_eq_21, add_mul, one_mul]; ac_rfl
   have h5 := wAppendCopy_runV hO hyxy hyt hxyt param r4 hW4 (by simp [r4, r3, r2, r1, slotSet, hxyt.symm, ht0])
   have hr5Eq : slotSet r4 xyReg (concatWord (r4 xyReg) (r4 yReg)) =
       slotSet regs xyReg (pairWordHFS (regs xReg) (regs yReg)) := by
@@ -1158,27 +1206,23 @@ theorem wMakePairWord_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisent
   have hM1 : 10 * totLen regs + 10 * (R : V) + 7 ≤ 5 * wUnit R M := by
     have h0 : 10 * totLen regs + 10 * (R : V) + 7 ≤ wUnit R M := by
       dsimp only [wUnit, M]
-      refine (add_le_add_left (add_le_add_left (Arithmetic.mul_le_mul_left ?_) _) 7).trans (add_le_add_right (by norm_num) _)
-      rw [show (6 : V) = 1 + 5 by norm_num, add_mul, one_mul]; exact le_self_add.trans le_self_add
-    exact h0.trans (by rw [show (5 : V) = 1 + 4 by norm_num, add_mul, one_mul]; exact le_self_add)
-  have hM2 : 2 * totLen r1 ≤ M := by
-    dsimp only [M]
-    calc 2 * totLen r1 ≤ 2 * totLen regs := Arithmetic.mul_le_mul_left hT1
-      _ ≤ 6 * totLen regs + 2 := (Arithmetic.mul_le_mul_right (by norm_num)).trans le_self_add
-  have hM3 : totLen r2 ≤ M := by
-    dsimp only [M]
-    exact hT2.trans ((Arithmetic.mul_le_mul_right (by norm_num)).trans le_self_add)
+      refine (add_le_add_left (add_le_add_left (Arithmetic.mul_le_mul_left ?_) _) 7).trans
+        (add_le_add_right (by norm_num) _)
+      rw [v_6_eq_15, add_mul, one_mul]; exact le_self_add.trans le_self_add
+    exact h0.trans (by rw [v_5_eq_14, add_mul, one_mul]; exact le_self_add)
+  have hM2 : 2 * totLen r1 ≤ M :=
+    (Arithmetic.mul_le_mul_left hT1).trans ((Arithmetic.mul_le_mul_right v_2_le_6).trans le_self_add)
+  have hM3 : totLen r2 ≤ M :=
+    hT2.trans ((Arithmetic.mul_le_mul_right v_2_le_6).trans le_self_add)
   have hM4 : 2 * totLen r3 ≤ M := by
-    dsimp only [M]
-    calc 2 * totLen r3 ≤ 2 * (2 * totLen regs + 1) := Arithmetic.mul_le_mul_left hT3
-      _ = 4 * totLen regs + 2 := by rw [mul_add, ← mul_assoc]; norm_num
-      _ ≤ 6 * totLen regs + 2 := add_le_add_left (Arithmetic.mul_le_mul_right (by norm_num)) 2
+    refine (Arithmetic.mul_le_mul_left hT3).trans ?_
+    rw [mul_add, ← mul_assoc, v_2m2_eq_4, mul_one]
+    exact add_le_add_left (Arithmetic.mul_le_mul_right (by norm_num)) 2
   have hM5 : 2 * totLen r4 ≤ M := by
-    dsimp only [M]
-    calc 2 * totLen r4 ≤ 2 * (3 * totLen regs + 1) := Arithmetic.mul_le_mul_left hT4
-      _ = 6 * totLen regs + 2 := by rw [mul_add, ← mul_assoc]; norm_num
+    refine (Arithmetic.mul_le_mul_left hT4).trans_eq ?_
+    rw [mul_add, ← mul_assoc, mul_one]; congr 2; norm_num
   have hS3 : 10 * totLen r2 + 10 * (R : V) + 6 ≤ 1 * (5 * wUnit R M) := by
-    rw [one_mul]; exact (wStep_le_wUnit hM3).trans (by rw [show (5 : V) = 1 + 4 by norm_num, add_mul, one_mul]; exact le_self_add)
+    rw [one_mul]; exact (wStep_le_wUnit hM3).trans (by rw [v_5_eq_14, add_mul, one_mul]; exact le_self_add)
   have hr1x : r1 xReg = regs xReg := by simp [r1, slotSet, hxxy]
   have hr4y : r4 yReg = regs yReg := by simp [r4, r3, r2, r1, slotSet, hyxy]
   rw [hr1x, hr4x, hr4y]
@@ -1190,14 +1234,8 @@ theorem wMakePairWord_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisent
     Arithmetic.mul_le_mul_left (Arithmetic.mul_le_mul_left (wUnit_mono hM4))
   have hB5 : (lh (regs yReg) + 1) * (5 * wUnit R (2 * totLen r4)) ≤ (lh (regs yReg) + 1) * (5 * wUnit R M) :=
     Arithmetic.mul_le_mul_left (Arithmetic.mul_le_mul_left (wUnit_mono hM5))
-  calc _ ≤ (lh (regs xyReg) + 1) * (5 * wUnit R M) +
-        ((lh (regs xReg) + 1) * (5 * wUnit R M) +
-          (1 * (5 * wUnit R M) +
-            ((lh (regs xReg) + 1) * (5 * wUnit R M) + (lh (regs yReg) + 1) * (5 * wUnit R M)))) :=
-        add_le_add hB1 (add_le_add hB2 (add_le_add hS3 (add_le_add hB4 hB5)))
-    _ = (lh (regs xyReg) + 2 * lh (regs xReg) + lh (regs yReg) + 5) * (5 * wUnit R M) := by
-        simp only [← add_mul]; congr 1
-        rw [two_mul, show (5 : V) = 1 + 1 + 1 + 1 + 1 by norm_num]; ac_rfl
+  refine (add_le_add hB1 (add_le_add hB2 (add_le_add hS3 (add_le_add hB4 hB5)))).trans_eq ?_
+  simp only [← add_mul]; congr 1; rw [two_mul, v_5_eq_11111]; ac_rfl
 
 /-- Uniform `totLen` upper bound `(R : V) * B` when every register has length `≤ B`. -/
 theorem totLen_le_mul {R : Nat} (regs : Fin R → V) (B : V)
@@ -1311,15 +1349,15 @@ theorem wDiv2Push_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisentence
     have hTotKk : totLen (regsK k) ≤ M := totLen_le_mul _ B (hBoundK k (le_of_lt hk))
     let s0 := slotSet (regsK k) flagReg 0
     have hW0 : AllWords s0 := allWords_slotSet hWk word_zero
-    have hT0 : totLen s0 ≤ M := (totLen_slotSet_le_of_le (by simp [Arithmetic.zero_le])).trans hTotKk
-    have h2k2 : 2 * (k + 1) ≤ c := (Arithmetic.mul_le_mul_left (lt_iff_succ_le.mp hk)).trans (by rw [← hdiv]; exact le_self_add)
+    have hT0 : totLen s0 ≤ M := totLen_slotSet_zero.trans hTotKk
+    have h2k2 : 2 * (k + 1) ≤ c :=
+      (Arithmetic.mul_le_mul_left (lt_iff_succ_le.mp hk)).trans (by rw [← hdiv]; exact le_self_add)
     have hSub2 : c - 2 * k = (c - 2 * (k + 1)) + 2 := by
       have h1 : (c - 2 * k) + 2 * k = c := sub_add_self_of_le (le_trans (Arithmetic.mul_le_mul_left le_self_add) h2k2)
       have h2 : (c - 2 * (k + 1)) + 2 * (k + 1) = c := sub_add_self_of_le h2k2
       have h3 : ((c - 2 * (k + 1)) + 2) + 2 * k = c := by
-        calc _ = (c - 2 * (k + 1)) + (2 * k + 2) := by ac_rfl
-          _ = (c - 2 * (k + 1)) + 2 * (k + 1) := by rw [mul_add, mul_one]
-          _ = c := h2
+        rw [show (c - 2 * (k + 1)) + 2 + 2 * k = (c - 2 * (k + 1)) + 2 * (k + 1) by
+          rw [mul_add, mul_one]; ac_rfl]; exact h2
       exact (add_left_inj (2 * k)).mp (h1.trans h3.symm)
     let m := c - 2 * (k + 1)
     have hs0r : s0 rReg = unaryWord (m + 1) ⁀' 1 := by
@@ -1327,13 +1365,15 @@ theorem wDiv2Push_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisentence
         unaryWord_succ]
     let s1 := slotSet s0 rReg (unaryWord (m + 1))
     have hW1 : AllWords s1 := allWords_slotSet hW0 (unaryWord_word _)
-    have hT1 : totLen s1 ≤ M := (totLen_slotSet_le_of_le (by rw [hs0r, (unaryWord_word _).1.lh_seqCons]; exact le_self_add)).trans hT0
+    have hT1 : totLen s1 ≤ M :=
+      (totLen_slotSet_le_of_le (by rw [hs0r, (unaryWord_word _).1.lh_seqCons]; exact le_self_add)).trans hT0
     have hs1r : s1 rReg = unaryWord m ⁀' 1 := by simp [s1, slotSet, unaryWord_succ]
     let s2 := slotSet s1 rReg (unaryWord m)
     have hW2 : AllWords s2 := allWords_slotSet hW1 (unaryWord_word _)
-    have hT2 : totLen s2 ≤ M := (totLen_slotSet_le_of_le (by rw [hs1r, (unaryWord_word _).1.lh_seqCons]; exact le_self_add)).trans hT1
+    have hT2 : totLen s2 ≤ M :=
+      (totLen_slotSet_le_of_le (by rw [hs1r, (unaryWord_word _).1.lh_seqCons]; exact le_self_add)).trans hT1
     let s3 := slotSet s2 tmp (s2 tmp ⁀' 1)
-    have hW3 : AllWords s3 := allWords_slotSet hW2 ((hW2 tmp).append (by norm_num))
+    have hW3 : AllWords s3 := allWords_slotSet hW2 ((hW2 tmp).append v_1_lt_2)
     have hs2t : s2 tmp = unaryWord k := by simp [s2, s1, s0, regsK, slotSet, hrt.symm, htf]
     have hT3 : totLen s3 ≤ M := totLen_le_mul s3 B fun j => by
       by_cases hj : j = tmp
@@ -1362,19 +1402,17 @@ theorem wDiv2Push_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisentence
     refine ⟨0, 1, 4 * wUnit R M, hWk, word_zero, Or.inr rfl, hFlagEq, ?_, ?_⟩
     · simp only [BK, add_mul, one_mul, C]
       apply add_le_add_right
-      calc (10 * totLen (regsK k) + 10 * (R : V) + 6) + 4 * wUnit R M
-          ≤ 1 * wUnit R M + 4 * wUnit R M := add_le_add_left (by rw [one_mul]; exact wStep_le_wUnit hTotKk) _
-        _ ≤ 6 * wUnit R M := by rw [← add_mul]; exact Arithmetic.mul_le_mul_right (by norm_num)
+      refine (add_le_add_left (wStep_le_wUnit hTotKk) _).trans ?_
+      rw [show wUnit R M + 4 * wUnit R M = 5 * wUnit R M by rw [v_5_eq_14, add_mul, one_mul]]
+      exact Arithmetic.mul_le_mul_right v_5_le_6
     · simp only [Arithmetic.one_ne_zero, ↓reduceIte]
       refine (WRunV.popBranch_bit (r := rReg) hW0 (unaryWord_word (m + 1)) (Or.inr rfl) hs0r
         (by
           simp only [Arithmetic.one_ne_zero, ↓reduceIte]
           exact WRunV.popBranch_bit (r := rReg) hW1 (unaryWord_word m) (Or.inr rfl) hs1r
             (by simpa [Arithmetic.one_ne_zero, s1, s2, unaryWord_succ] using WRunV.seq_cont hpTmp hpFlag))).weaken ?_
-      calc (10 * totLen s0 + 10 * (R : V) + 6) + ((10 * totLen s1 + 10 * (R : V) + 6) + (wUnit R M + wUnit R M))
-          ≤ wUnit R M + (wUnit R M + (wUnit R M + wUnit R M)) :=
-            add_le_add (wStep_le_wUnit hT0) (add_le_add (wStep_le_wUnit hT1) (le_refl _))
-        _ = 4 * wUnit R M := by rw [show (4 : V) = 1 + (1 + (1 + 1)) by norm_num, add_mul, add_mul, add_mul, one_mul]
+      refine (add_le_add (wStep_le_wUnit hT0) (add_le_add (wStep_le_wUnit hT1) (le_refl _))).trans_eq ?_
+      rw [v_4_eq_1p4, add_mul, add_mul, add_mul, one_mul]
   have hRegs0 : regsK 0 = rInit := by
     funext j; by_cases h1 : j = flagReg
     · rw [h1]; simp [regsK, rInit, slotSet]
@@ -1398,13 +1436,14 @@ theorem wDiv2Push_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisentence
     have hTotQ : totLen (regsK q) ≤ M := totLen_le_mul _ B (hBoundK q (le_refl _))
     let s0 := slotSet (regsK q) flagReg 0
     have hW0 : AllWords s0 := allWords_slotSet hWq word_zero
-    have hT0 : totLen s0 ≤ M := (totLen_slotSet_le_of_le (by simp [Arithmetic.zero_le])).trans hTotQ
+    have hT0 : totLen s0 ≤ M := totLen_slotSet_zero.trans hTotQ
     have hWFinal : AllWords rFinal :=
       allWords_slotSet (allWords_slotSet hW (unaryWord_word q)) ((hW yReg).append hremLt)
     have hTFinal : totLen rFinal ≤ M := totLen_le_mul rFinal B fun j => by
       by_cases h1 : j = yReg
       · rw [h1]; simp only [rFinal, slotSet, ↓reduceIte, (hW yReg).1.lh_seqCons]
-        exact (add_le_add_left (lh_slot_le_totLen regs yReg) 1).trans (le_trans (add_le_add_left le_self_add 1) (add_le_add_right (by norm_num) _))
+        exact (add_le_add_left (lh_slot_le_totLen regs yReg) 1).trans
+          (le_trans (add_le_add_left le_self_add 1) (add_le_add_right (by norm_num) _))
       · by_cases h2 : j = rReg
         · rw [h2]; simp only [rFinal, slotSet, hry, ↓reduceIte, lh_unaryWord]; exact hqLe.trans hcB
         · simp [rFinal, slotSet, h1, h2, hRegB j]
@@ -1425,11 +1464,12 @@ theorem wDiv2Push_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisentence
         intro sBase bb hWb hTb hsr hst hsf hsy hsRest hbb
         have hpY := (WRunV.push hO yReg bb param sBase hWb).weaken (wStep_le_wUnit hTb)
         let sY := slotSet sBase yReg (sBase yReg ⁀' (if bb then 1 else 0))
-        have hWY : AllWords sY := allWords_slotSet hWb ((hWb yReg).append (by cases bb <;> norm_num))
+        have hWY : AllWords sY := allWords_slotSet hWb ((hWb yReg).append (v_bool_lt_2 bb))
         have hTY : totLen sY ≤ M := totLen_le_mul sY B fun j => by
           by_cases h1 : j = yReg
           · rw [h1]; simp only [sY, slotSet, ↓reduceIte, hsy, (hW yReg).1.lh_seqCons]
-            exact (add_le_add_left (lh_slot_le_totLen regs yReg) 1).trans (le_trans (add_le_add_left le_self_add 1) (add_le_add_right (by norm_num) _))
+            exact (add_le_add_left (lh_slot_le_totLen regs yReg) 1).trans
+              (le_trans (add_le_add_left le_self_add 1) (add_le_add_right (by norm_num) _))
           · by_cases h2 : j = tmp
             · rw [h2]; simp only [sY, slotSet, hyt.symm, ↓reduceIte, hst, lh_unaryWord]; exact hqLe.trans hcB
             · by_cases h3 : j = rReg
@@ -1451,32 +1491,32 @@ theorem wDiv2Push_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisentence
                 · rw [h4]; simp [rFinal, slotSet, hyf.symm, hrf.symm, htf.symm, sY, hsf, hf0]
                 · simp [rFinal, slotSet, h1, h2, h3, h4, sY, hsRest j h2 h1 h3 h4]
         rw [hEndEq, hsYt, lh_unaryWord] at hMove
-        exact WRunV.seq_cont hpY (hMove.weaken (Arithmetic.mul_le_mul_left (Arithmetic.mul_le_mul_left (wUnit_mono hTY))))
+        exact WRunV.seq_cont hpY
+          (hMove.weaken (Arithmetic.mul_le_mul_left (Arithmetic.mul_le_mul_left (wUnit_mono hTY))))
       rcases zero_or_succ rem with hrem0 | ⟨j, hj⟩
       · have hs0r : s0 rReg = 0 := by simp [s0, regsK, slotSet, hrf, hrt, hSubQ, hrem0, unaryWord_zero]
         have hSeq := hDoExit s0 false hW0 hT0 hs0r (by simp [s0, regsK, slotSet, htf])
           (by simp [s0, slotSet]) (by simp [s0, regsK, slotSet, hyf, hyt, hry.symm])
           (fun j h1 _ h3 h4 => by simp [s0, regsK, slotSet, h1, h3, h4]) hrem0.symm
         refine (WRunV.popBranch_empty (r := rReg) hW0 hs0r hSeq).weaken ?_
-        calc (10 * totLen s0 + 10 * (R : V) + 6) + (wUnit R M + (q + 1) * (2 * wUnit R M))
-            ≤ 2 * wUnit R M + (q + 1) * (2 * wUnit R M) := by
-              rw [two_mul, ← add_assoc]
-              exact add_le_add_left (add_le_add_left (wStep_le_wUnit hT0) _) _
-          _ ≤ (q + 1) * (3 * wUnit R M) + (q + 1) * (2 * wUnit R M) := add_le_add_left (by
-              calc 2 * wUnit R M ≤ 1 * (3 * wUnit R M) := by rw [one_mul]; exact Arithmetic.mul_le_mul_right (by norm_num)
-                _ ≤ (q + 1) * (3 * wUnit R M) := Arithmetic.mul_le_mul_right le_add_self) _
-          _ = (q + 1) * (5 * wUnit R M) := by rw [← mul_add, ← add_mul, show (3 : V) + 2 = 5 by norm_num]
+        have hA : (10 * totLen s0 + 10 * (R : V) + 6) + (wUnit R M + (q + 1) * (2 * wUnit R M)) ≤
+            2 * wUnit R M + (q + 1) * (2 * wUnit R M) := by
+          rw [two_mul, ← add_assoc]; exact add_le_add_left (add_le_add_left (wStep_le_wUnit hT0) _) _
+        refine (hA.trans (add_le_add_left ((Arithmetic.mul_le_mul_right (by norm_num)).trans
+          (le_of_eq_of_le (one_mul _).symm (Arithmetic.mul_le_mul_right (a := 3 * wUnit R M)
+            (le_add_self : (1 : V) ≤ q + 1)))) _)).trans_eq ?_
+        rw [← mul_add, ← add_mul, v_32_eq_5]
       · have hrem1 : rem = 1 := by
           rcases zero_or_succ j with rfl | ⟨j', rfl⟩
           · simpa using hj
           · exfalso; rw [hj] at hremLt
             exact not_le_of_gt hremLt (by
-              rw [show (2 : V) = 0 + 1 + 1 by norm_num]
+              rw [v_2_eq_011]
               exact add_le_add_left (add_le_add_left (Arithmetic.zero_le j') 1) 1)
         have hs0r : s0 rReg = 0 ⁀' 1 := by simp [s0, regsK, slotSet, hrf, hrt, hSubQ, hrem1, unaryWord_one]
         let s1 := slotSet s0 rReg 0
         have hW1 : AllWords s1 := allWords_slotSet hW0 word_zero
-        have hT1 : totLen s1 ≤ M := (totLen_slotSet_le_of_le (by simp [Arithmetic.zero_le])).trans hT0
+        have hT1 : totLen s1 ≤ M := totLen_slotSet_zero.trans hT0
         have hSeq := hDoExit s1 true hW1 hT1 (by simp [s1, slotSet]) (by simp [s1, s0, regsK, slotSet, hrt.symm, htf])
           (by simp [s1, s0, slotSet, hrf.symm]) (by simp [s1, s0, regsK, slotSet, hry.symm, hyf, hyt])
           (fun j h1 _ h3 h4 => by simp [s1, s0, regsK, slotSet, h1, h3, h4]) hrem1.symm
@@ -1484,42 +1524,39 @@ theorem wDiv2Push_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisentence
           (by
             simp only [Arithmetic.one_ne_zero, ↓reduceIte]
             exact WRunV.popBranch_empty (r := rReg) hW1 (by simp [s1, slotSet]) hSeq)).weaken ?_
-        calc (10 * totLen s0 + 10 * (R : V) + 6) +
-              ((10 * totLen s1 + 10 * (R : V) + 6) + (wUnit R M + (q + 1) * (2 * wUnit R M)))
-            ≤ 3 * wUnit R M + (q + 1) * (2 * wUnit R M) := by
-              rw [show (3 : V) * wUnit R M = wUnit R M + wUnit R M + wUnit R M by
-                rw [show (3 : V) = 1 + 1 + 1 by norm_num, add_mul, add_mul, one_mul]]
-              calc _ = ((10 * totLen s0 + 10 * (R : V) + 6) + (10 * totLen s1 + 10 * (R : V) + 6) + wUnit R M) +
-                    (q + 1) * (2 * wUnit R M) := by ac_rfl
-                _ ≤ (wUnit R M + wUnit R M + wUnit R M) + (q + 1) * (2 * wUnit R M) :=
-                    add_le_add_left (add_le_add_left (add_le_add (wStep_le_wUnit hT0) (wStep_le_wUnit hT1)) _) _
-          _ ≤ (q + 1) * (3 * wUnit R M) + (q + 1) * (2 * wUnit R M) := add_le_add_left (by
-              simpa [one_mul] using Arithmetic.mul_le_mul_right (a := 3 * wUnit R M) (le_add_self : (1 : V) ≤ q + 1)) _
-          _ = (q + 1) * (5 * wUnit R M) := by rw [← mul_add, ← add_mul, show (3 : V) + 2 = 5 by norm_num]
+        refine (add_le_add (wStep_le_wUnit hT0) (add_le_add (wStep_le_wUnit hT1) (le_refl _))).trans ?_
+        rw [show wUnit R M + (wUnit R M + (wUnit R M + (q + 1) * (2 * wUnit R M))) =
+          3 * wUnit R M + (q + 1) * (2 * wUnit R M) by
+          rw [v_3_eq_111]
+          conv_rhs => arg 1; rw [add_mul, add_mul, one_mul]
+          ac_rfl]
+        refine (add_le_add_left (le_of_eq_of_le (one_mul _).symm
+          (Arithmetic.mul_le_mul_right (a := 3 * wUnit R M)
+            (le_add_self : (1 : V) ≤ q + 1))) _).trans_eq ?_
+        rw [← mul_add, ← add_mul, v_32_eq_5]
     refine (WRunV.whilePop_step_cont hWq word_zero (Or.inr rfl)
       (by simp [regsK, slotSet, unaryWord_one]) (by simpa [Arithmetic.one_ne_zero] using hBodyFin)
       ((WRunV.whilePop_empty hO flagReg _ _ param rFinal hWFinal
         (by simp [rFinal, slotSet, hyf.symm, hrf.symm, hf0])).weaken (wStep_le_wUnit hTFinal))).weaken ?_
     dsimp only [C]
-    calc (10 * totLen (regsK q) + 10 * (R : V) + 6) + (q + 1) * (5 * wUnit R M) + wUnit R M
-        ≤ (q + 1) * (5 * wUnit R M) + 2 * wUnit R M := by
-          rw [two_mul]; calc _ = (q + 1) * (5 * wUnit R M) + ((10 * totLen (regsK q) + 10 * (R : V) + 6) + wUnit R M) := by ac_rfl
-            _ ≤ _ := add_le_add_right (add_le_add_left (wStep_le_wUnit hTotQ) _) _
-      _ ≤ (q + 1) * (6 * wUnit R M) + 1 * (6 * wUnit R M) := add_le_add
-          (Arithmetic.mul_le_mul_left (Arithmetic.mul_le_mul_right (by norm_num)))
-          (by rw [one_mul]; exact Arithmetic.mul_le_mul_right (by norm_num))
-      _ = (q + 2) * (6 * wUnit R M) := by
-          rw [← add_mul, add_assoc, one_add_one_eq_two]
+    have hA : (10 * totLen (regsK q) + 10 * (R : V) + 6) + (q + 1) * (5 * wUnit R M) + wUnit R M ≤
+        (q + 1) * (5 * wUnit R M) + 2 * wUnit R M := by
+      rw [two_mul, show (10 * totLen (regsK q) + 10 * (R : V) + 6) + (q + 1) * (5 * wUnit R M) + wUnit R M =
+        (q + 1) * (5 * wUnit R M) + ((10 * totLen (regsK q) + 10 * (R : V) + 6) + wUnit R M) by ac_rfl]
+      exact add_le_add_right (add_le_add_left (wStep_le_wUnit hTotQ) _) _
+    refine (hA.trans (add_le_add (Arithmetic.mul_le_mul_left (Arithmetic.mul_le_mul_right v_5_le_6))
+      ((Arithmetic.mul_le_mul_right (a := wUnit R M) v_2_le_6).trans_eq (one_mul _).symm))).trans_eq ?_
+    rw [← add_mul, add_assoc, one_add_one_eq_two]
   have hLoop := WRunV.whilePop_ind StepDef ⟪packRegs R regs, ⟪c, C⟫⟫ regsK BK hStepDef hStep hEnd
   rw [hRegs0] at hLoop
   refine (WRunV.seq_cont hPushFlag hLoop).weaken ?_
   have h2q : 2 * q ≤ c := by rw [← hdiv]; exact le_self_add
   calc wUnit R M + (q * C + (q + 2) * C)
       ≤ 1 * C + (q * C + (q + 2) * C) := add_le_add_left (by
-          dsimp only [C]; rw [one_mul, show (6 : V) = 1 + 5 by norm_num, add_mul, one_mul]; exact le_self_add) _
+          dsimp only [C]; rw [one_mul, v_6_eq_15, add_mul, one_mul]; exact le_self_add) _
     _ = (2 * q + 3) * C := by
         rw [← add_mul, ← add_mul, two_mul]; congr 1
-        rw [show (3 : V) = 1 + 2 by norm_num]; ac_rfl
+        rw [v_3_eq_12]; ac_rfl
     _ ≤ (c + 3) * C := Arithmetic.mul_le_mul_right (add_le_add_left h2q 3)
 
 /-- Exact `WRunV` specification of `wWordUnrank rReg yReg tmp flagReg` (pairwise distinct,
@@ -1677,16 +1714,15 @@ theorem wWordUnrank_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisenten
       have h1R : (1 : V) ≤ (R : V) := by
         have hpos : 0 < R := Nat.pos_of_ne_zero (fun h0 => Fin.elim0 (h0 ▸ rReg))
         exact_mod_cast hpos
-      calc M0 = 1 * M0 := (one_mul M0).symm
-        _ ≤ (R : V) * M0 := Arithmetic.mul_le_mul_right h1R
-        _ ≤ (R : V) * (M0 + r + 3) := Arithmetic.mul_le_mul_left (le_self_add.trans le_self_add)
+      exact ((one_mul M0).symm.le.trans (Arithmetic.mul_le_mul_right h1R)).trans
+        (Arithmetic.mul_le_mul_left (le_self_add.trans le_self_add))
     dsimp only [C]
     calc (10 * totLen (regsK k) + 10 * (R : V) + 6) + (r + 3) * (6 * wUnit R ((R : V) * (M0 + r + 3)))
         ≤ 1 * (6 * wUnit R ((R : V) * (M0 + r + 3))) + (r + 3) * (6 * wUnit R ((R : V) * (M0 + r + 3))) :=
           add_le_add_left ((wStep_le_wUnit (hTotKk.trans hM0Le)).trans (by
-            rw [one_mul, show (6 : V) = 1 + 5 by norm_num, add_mul, one_mul]; exact le_self_add)) _
+            rw [one_mul, v_6_eq_15, add_mul, one_mul]; exact le_self_add)) _
       _ = (r + 4) * (6 * wUnit R ((R : V) * (M0 + r + 3))) := by
-          rw [← add_mul]; congr 1; rw [show (4 : V) = 1 + 3 by norm_num]; ac_rfl
+          rw [← add_mul]; congr 1; rw [v_4_eq_13]; ac_rfl
   have hRegs0 : regsK 0 = regs := by
     funext j; by_cases h1 : j = yReg
     · rw [h1]; simp [regsK, slotSet, wordUnrankIter, wordUnrankConstruction, hy0]
@@ -1706,17 +1742,15 @@ theorem wWordUnrank_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisenten
       have h1R : (1 : V) ≤ (R : V) := by
         have hpos : 0 < R := Nat.pos_of_ne_zero (fun h0 => Fin.elim0 (h0 ▸ rReg))
         exact_mod_cast hpos
-      calc M0 = 1 * M0 := (one_mul M0).symm
-        _ ≤ (R : V) * M0 := Arithmetic.mul_le_mul_right h1R
-        _ ≤ (R : V) * (M0 + r + 3) := Arithmetic.mul_le_mul_left (le_self_add.trans le_self_add)
+      exact ((one_mul M0).symm.le.trans (Arithmetic.mul_le_mul_right h1R)).trans
+        (Arithmetic.mul_le_mul_left (le_self_add.trans le_self_add))
     refine (WRunV.whilePop_empty hO rReg _ _ param (regsK kStar) hWn
       (by simp [regsK, slotSet, hry, hkStar0, unaryWord_zero])).weaken ?_
     refine (wStep_le_wUnit ((hTotK kStar hkStarLe).trans hM0Le)).trans ?_
     dsimp only [C]
     let U := wUnit R ((R : V) * (M0 + r + 3))
-    calc U ≤ 6 * U := by rw [show (6 : V) = 1 + 5 by norm_num, add_mul, one_mul]; exact le_self_add
-      _ = 1 * (6 * U) := (one_mul _).symm
-      _ ≤ (r + 4) * (6 * U) := Arithmetic.mul_le_mul_right (le_trans (by norm_num) le_add_self)
+    have hU6 : U ≤ 6 * U := by rw [v_6_eq_15, add_mul, one_mul]; exact le_self_add
+    exact hU6.trans ((one_mul _).symm.le.trans (Arithmetic.mul_le_mul_right (v_1_le_4.trans le_add_self)))
   have hMain := WRunV.whilePop_ind StepDef ⟪packRegs R regs, ⟪r, C⟫⟫ regsK BK hStepDef hStep hEnd
   rw [hRegs0, hRegsEnd] at hMain
   refine hMain.weaken ?_
@@ -1764,9 +1798,9 @@ theorem wUnarySubFlag_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisent
         dsimp only [wUnit]
         exact (add_le_add_left (add_le_add_left (Arithmetic.mul_le_mul_left hTotLeM) _) 7).trans
           (add_le_add_right (by norm_num) _)
-      exact h0.trans (by dsimp only [C]; rw [show (10 : V) = 1 + 9 by norm_num, add_mul, one_mul]; exact le_self_add)))
+      exact h0.trans (by dsimp only [C]; rw [v_10_eq_19, add_mul, one_mul]; exact le_self_add)))
   let r1 := slotSet r0 flagReg (unaryWord 1)
-  have hT0 : totLen r0 ≤ M := (totLen_slotSet_le_of_le (by simp [Arithmetic.zero_le])).trans hTotLeM
+  have hT0 : totLen r0 ≤ M := totLen_slotSet_zero.trans hTotLeM
   have hPushF : WRunV hO (.push flagReg true) param r0 r1 0 (wUnit R M) := by
     have hp := (WRunV.push hO flagReg true param r0 hW0).weaken (wStep_le_wUnit hT0)
     simp only [↓reduceIte] at hp
@@ -1807,7 +1841,8 @@ theorem wUnarySubFlag_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisent
             · rw [h5]; simp only [regsK, slotSet, haf, hatb, hata, hab, ↓reduceIte, lh_unaryWord]
               exact (le_trans le_self_add (by rw [sub_add_self_of_le (hk.trans hma)])).trans haB
             · by_cases h6 : j = resFlag
-              · rw [h6]; simp [regsK, r0, slotSet, hfr.symm, htbr.symm, htar.symm, hbr.symm, har.symm, Arithmetic.zero_le]
+              · rw [h6]; simp [regsK, r0, slotSet,
+                  hfr.symm, htbr.symm, htar.symm, hbr.symm, har.symm, Arithmetic.zero_le]
               · simp [regsK, r0, slotSet, h1, h2, h3, h4, h5, h6, hRegB j]
   have hSub1 : ∀ {x k : V}, k < x → x - k = (x - (k + 1)) + 1 := fun {x k} hk => by
     have h1 := sub_add_self_of_le (le_of_lt hk)
@@ -1833,14 +1868,15 @@ theorem wUnarySubFlag_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisent
     have hTk : totLen (regsK k) ≤ M := totLen_le_mul _ B (hBoundK k (le_of_lt hk))
     let s0 := slotSet (regsK k) flagReg 0
     have hW0k : AllWords s0 := allWords_slotSet hWk word_zero
-    have hT0k : totLen s0 ≤ M := (totLen_slotSet_le_of_le (by simp [Arithmetic.zero_le])).trans hTk
+    have hT0k : totLen s0 ≤ M := totLen_slotSet_zero.trans hTk
     have hbk : b - k = (b - (k + 1)) + 1 := hSub1 (lt_of_lt_of_le hk hmb)
     have hak : a - k = (a - (k + 1)) + 1 := hSub1 (lt_of_lt_of_le hk hma)
     have hs0b : s0 bReg = unaryWord (b - (k + 1)) ⁀' 1 := by
       simp [s0, regsK, slotSet, hbf, hbtb, hbta, hbk, unaryWord_succ]
     let s1 := slotSet s0 bReg (unaryWord (b - (k + 1)))
     have hW1k : AllWords s1 := allWords_slotSet hW0k (unaryWord_word _)
-    have hT1k : totLen s1 ≤ M := (totLen_slotSet_le_of_le (by rw [hs0b, (unaryWord_word _).1.lh_seqCons]; exact le_self_add)).trans hT0k
+    have hT1k : totLen s1 ≤ M :=
+      (totLen_slotSet_le_of_le (by rw [hs0b, (unaryWord_word _).1.lh_seqCons]; exact le_self_add)).trans hT0k
     let s2 := slotSet s1 tmpB (unaryWord (k + 1))
     have hW2k : AllWords s2 := allWords_slotSet hW1k (unaryWord_word _)
     have hT2k : totLen s2 ≤ M := totLen_le_mul s2 B fun j => by
@@ -1864,7 +1900,8 @@ theorem wUnarySubFlag_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisent
       simp [s2, s1, s0, regsK, slotSet, hatb, hab, haf, hata, hak, unaryWord_succ]
     let s3 := slotSet s2 aReg (unaryWord (a - (k + 1)))
     have hW3k : AllWords s3 := allWords_slotSet hW2k (unaryWord_word _)
-    have hT3k : totLen s3 ≤ M := (totLen_slotSet_le_of_le (by rw [hs2a, (unaryWord_word _).1.lh_seqCons]; exact le_self_add)).trans hT2k
+    have hT3k : totLen s3 ≤ M :=
+      (totLen_slotSet_le_of_le (by rw [hs2a, (unaryWord_word _).1.lh_seqCons]; exact le_self_add)).trans hT2k
     let s4 := slotSet s3 tmpA (unaryWord (k + 1))
     have hW4k : AllWords s4 := allWords_slotSet hW3k (unaryWord_word _)
     have hT4k : totLen s4 ≤ M := totLen_le_mul s4 B fun j => by
@@ -1880,7 +1917,8 @@ theorem wUnarySubFlag_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisent
             · rw [h4]; simp only [s4, s3, s2, s1, slotSet, hbta, hab.symm, hbtb, ↓reduceIte, lh_unaryWord]
               exact (le_trans le_self_add (by rw [sub_add_self_of_le ((lt_iff_succ_le.mp hk).trans hmb)])).trans hbB
             · by_cases h5 : j = flagReg
-              · rw [h5]; simp [s4, s3, s2, s1, s0, slotSet, htaf.symm, haf.symm, htbf.symm, hbf.symm, Arithmetic.zero_le]
+              · rw [h5]; simp [s4, s3, s2, s1, s0, slotSet,
+                  htaf.symm, haf.symm, htbf.symm, hbf.symm, Arithmetic.zero_le]
               · simpa [s4, s3, s2, s1, s0, slotSet, h1, h2, h3, h4, h5] using hBoundK k (le_of_lt hk) j
     have hpTA : WRunV hO (.push tmpA true) param s3 s4 0 (wUnit R M) := by
       have hp := (WRunV.push hO tmpA true param s3 hW3k).weaken (wStep_le_wUnit hT3k)
@@ -1908,19 +1946,18 @@ theorem wUnarySubFlag_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisent
       rwa [hEq] at hp
     refine ⟨0, 1, 5 * wUnit R M, hWk, word_zero, Or.inr rfl, by simp [regsK, slotSet, unaryWord_one], ?_, ?_⟩
     · dsimp only [BK, C]; rw [add_mul, one_mul]; apply add_le_add_right
-      calc (10 * totLen (regsK k) + 10 * (R : V) + 6) + 5 * wUnit R M
-          ≤ 1 * wUnit R M + 5 * wUnit R M := add_le_add_left (by rw [one_mul]; exact wStep_le_wUnit hTk) _
-        _ ≤ 10 * wUnit R M := by rw [← add_mul]; exact Arithmetic.mul_le_mul_right (by norm_num)
+      refine (add_le_add_left (wStep_le_wUnit hTk) _).trans ?_
+      rw [show wUnit R M + 5 * wUnit R M = 6 * wUnit R M by rw [v_6_eq_15, add_mul, one_mul]]
+      exact Arithmetic.mul_le_mul_right (by norm_num)
     · simp only [Arithmetic.one_ne_zero, ↓reduceIte]
       refine (WRunV.popBranch_bit (r := bReg) hW0k (unaryWord_word (b - (k + 1))) (Or.inr rfl) hs0b
         (by
           simp only [Arithmetic.one_ne_zero, ↓reduceIte]
           exact WRunV.seq_cont hpTB (WRunV.popBranch_bit (r := aReg) hW2k (unaryWord_word (a - (k + 1)))
             (Or.inr rfl) hs2a (by simpa [Arithmetic.one_ne_zero] using WRunV.seq_cont hpTA hpF2)))).weaken ?_
-      calc (10 * totLen s0 + 10 * (R : V) + 6) + (wUnit R M + ((10 * totLen s2 + 10 * (R : V) + 6) + (wUnit R M + wUnit R M)))
-          ≤ wUnit R M + (wUnit R M + (wUnit R M + (wUnit R M + wUnit R M))) :=
-            add_le_add (wStep_le_wUnit hT0k) (add_le_add (le_refl _) (add_le_add (wStep_le_wUnit hT2k) (le_refl _)))
-        _ = 5 * wUnit R M := by rw [show (5 : V) = 1 + (1 + (1 + (1 + 1))) by norm_num, add_mul, add_mul, add_mul, add_mul, one_mul]
+      refine (add_le_add (wStep_le_wUnit hT0k)
+        (add_le_add (le_refl _) (add_le_add (wStep_le_wUnit hT2k) (le_refl _)))).trans_eq ?_
+      rw [v_5_eq_1p5, add_mul, add_mul, add_mul, add_mul, one_mul]
   have hRegs0 : regsK 0 = r1 := by
     funext j; by_cases h1 : j = flagReg
     · rw [h1]; simp [regsK, r1, slotSet]
@@ -1941,7 +1978,7 @@ theorem wUnarySubFlag_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisent
     by_cases h1 : j = resFlag
     · rw [h1]; simp only [rFinal, slotSet, ↓reduceIte]; split_ifs
       · rw [lh_unaryWord]; exact h1B
-      · simp [Arithmetic.zero_le]
+      · simp only [lh_zero_v, Arithmetic.zero_le]
     · by_cases h2 : j = aReg
       · rw [h2]; simp only [rFinal, slotSet, har, ↓reduceIte, lh_unaryWord]; split_ifs with hle
         · exact (le_trans le_self_add (by rw [sub_add_self_of_le hle])).trans haB
@@ -1960,7 +1997,7 @@ theorem wUnarySubFlag_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisent
     have hTm : totLen (regsK m) ≤ M := totLen_le_mul _ B (hBoundK m (le_refl _))
     let s0 := slotSet (regsK m) flagReg 0
     have hW0m : AllWords s0 := allWords_slotSet hWm word_zero
-    have hT0m : totLen s0 ≤ M := (totLen_slotSet_le_of_le (by simp [Arithmetic.zero_le])).trans hTm
+    have hT0m : totLen s0 ≤ M := totLen_slotSet_zero.trans hTm
     have hBodyFin : WRunV hO
         (.popBranch bReg (.seq (wRevMove tmpB bReg) (.seq (wClear tmpA) (.push resFlag true)))
           (.seq (.push tmpB true) (.popBranch aReg (.seq (wRevMove tmpB bReg) (wRevMove tmpA aReg))
@@ -1993,7 +2030,7 @@ theorem wUnarySubFlag_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisent
               (add_le_add_right (by norm_num) _)))
         let s2 := slotSet s1 tmpA 0
         have hW2m : AllWords s2 := allWords_slotSet hW1m word_zero
-        have hT2m : totLen s2 ≤ M := (totLen_slotSet_le_of_le (by simp [Arithmetic.zero_le])).trans hT1m
+        have hT2m : totLen s2 ≤ M := totLen_slotSet_zero.trans hT1m
         have hpRes : WRunV hO (.push resFlag true) param s2 rFinal 0 (wUnit R M) := by
           have hp := (WRunV.push hO resFlag true param s2 hW2m).weaken (wStep_le_wUnit hT2m)
           simp only [↓reduceIte] at hp
@@ -2018,19 +2055,19 @@ theorem wUnarySubFlag_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisent
           hM1.weaken (by rw [hs0tb, lh_unaryWord, ← hmEq])
         have hClr' : WRunV hO (wClear tmpA) param s1 s2 0 ((m + 1) * wUnit R M) :=
           hClr.weaken (by rw [hs1ta, lh_unaryWord, ← hmEq])
-        refine (WRunV.popBranch_empty (r := bReg) hW0m hs0b (WRunV.seq_cont hM1' (WRunV.seq_cont hClr' hpRes))).weaken ?_
-        calc (10 * totLen s0 + 10 * (R : V) + 6) + ((m + 1) * (2 * wUnit R M) + ((m + 1) * wUnit R M + wUnit R M))
-            = ((10 * totLen s0 + 10 * (R : V) + 6) + wUnit R M) + (m + 1) * (2 * wUnit R M + wUnit R M) := by
-              rw [mul_add]; ac_rfl
-          _ ≤ (wUnit R M + wUnit R M) + (m + 1) * (3 * wUnit R M) := by
-              rw [show (3 : V) * wUnit R M = 2 * wUnit R M + wUnit R M by
-                rw [show (3 : V) = 2 + 1 by norm_num, add_mul, one_mul]]
-              exact add_le_add_left (add_le_add_left (wStep_le_wUnit hT0m) _) _
-          _ = 2 * wUnit R M + (m + 1) * (3 * wUnit R M) := by rw [← two_mul]
-          _ ≤ (m + 1) * (6 * wUnit R M) + (m + 1) * (3 * wUnit R M) := add_le_add_left (by
-              calc 2 * wUnit R M ≤ 1 * (6 * wUnit R M) := by rw [one_mul]; exact Arithmetic.mul_le_mul_right (by norm_num)
-                _ ≤ (m + 1) * (6 * wUnit R M) := Arithmetic.mul_le_mul_right le_add_self) _
-          _ = (m + 1) * (9 * wUnit R M) := by rw [← mul_add, ← add_mul, show (6 : V) + 3 = 9 by norm_num]
+        refine (WRunV.popBranch_empty (r := bReg) hW0m hs0b
+          (WRunV.seq_cont hM1' (WRunV.seq_cont hClr' hpRes))).weaken ?_
+        rw [show (10 * totLen s0 + 10 * (R : V) + 6) +
+            ((m + 1) * (2 * wUnit R M) + ((m + 1) * wUnit R M + wUnit R M)) =
+            ((10 * totLen s0 + 10 * (R : V) + 6) + wUnit R M) + (m + 1) * (3 * wUnit R M) by
+            rw [show (3 : V) * wUnit R M = 2 * wUnit R M + wUnit R M by
+              rw [v_3_eq_21, add_mul, one_mul], mul_add (m + 1)]; ac_rfl]
+        refine (add_le_add_left (add_le_add_left (wStep_le_wUnit hT0m) _) _).trans ?_
+        rw [← two_mul]
+        refine (add_le_add_left ((Arithmetic.mul_le_mul_right v_2_le_6).trans
+          (le_of_eq_of_le (one_mul _).symm (Arithmetic.mul_le_mul_right (a := 6 * wUnit R M)
+            (le_add_self : (1 : V) ≤ m + 1)))) _).trans_eq ?_
+        rw [← mul_add, ← add_mul, v_63_eq_9]
       · have hmEq : m = a := by simp only [m, hba, ↓reduceIte]
         have habLt : a < b := lt_of_not_ge hba
         have hbk : b - a = (b - (a + 1)) + 1 := hSub1 habLt
@@ -2038,7 +2075,8 @@ theorem wUnarySubFlag_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisent
           simp [s0, regsK, slotSet, hbf, hbtb, hbta, hmEq, hbk, unaryWord_succ]
         let s1 := slotSet s0 bReg (unaryWord (b - (a + 1)))
         have hW1m : AllWords s1 := allWords_slotSet hW0m (unaryWord_word _)
-        have hT1m : totLen s1 ≤ M := (totLen_slotSet_le_of_le (by rw [hs0b, (unaryWord_word _).1.lh_seqCons]; exact le_self_add)).trans hT0m
+        have hT1m : totLen s1 ≤ M :=
+          (totLen_slotSet_le_of_le (by rw [hs0b, (unaryWord_word _).1.lh_seqCons]; exact le_self_add)).trans hT0m
         let s2 := slotSet s1 tmpB (unaryWord (a + 1))
         have hW2m : AllWords s2 := allWords_slotSet hW1m (unaryWord_word _)
         have hT2m : totLen s2 ≤ M := totLen_le_mul s2 B fun j => by
@@ -2085,7 +2123,8 @@ theorem wUnarySubFlag_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisent
           funext j; by_cases h1 : j = aReg
           · rw [h1]; simp [rFinal, slotSet, hba, har, hs3a, hs3ta, concatWord_zero_left (unaryWord_word a)]
           · by_cases h2 : j = resFlag
-            · rw [h2]; simp [rFinal, s3, s2, s1, s0, regsK, r0, slotSet, hba, htar.symm, hbr.symm, htbr.symm, hfr.symm, har.symm]
+            · rw [h2]; simp [rFinal, s3, s2, s1, s0, regsK, r0, slotSet,
+                hba, htar.symm, hbr.symm, htbr.symm, hfr.symm, har.symm]
             · by_cases h3 : j = bReg
               · rw [h3]; simp [rFinal, slotSet, hab.symm, hbr, hbta, hs3b, hb]
               · by_cases h4 : j = tmpA
@@ -2093,7 +2132,8 @@ theorem wUnarySubFlag_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisent
                 · by_cases h5 : j = tmpB
                   · rw [h5]; simp [rFinal, s3, slotSet, hatb.symm, htbr, hbtb.symm, htab.symm, htb0]
                   · by_cases h6 : j = flagReg
-                    · rw [h6]; simp [rFinal, s3, s2, s1, s0, slotSet, haf.symm, hfr, hbf.symm, htaf.symm, htbf.symm, hf0]
+                    · rw [h6]; simp [rFinal, s3, s2, s1, s0, slotSet,
+                        haf.symm, hfr, hbf.symm, htaf.symm, htbf.symm, hf0]
                     · simp [rFinal, s3, s2, s1, s0, regsK, r0, slotSet, h1, h2, h3, h4, h5, h6]
         have hM1' : WRunV hO (wRevMove tmpB bReg) param s2 s3 0 ((m + 1 + 1) * (2 * wUnit R M)) :=
           hM1.weaken (by rw [hs2tb, lh_unaryWord, ← hmEq])
@@ -2105,56 +2145,51 @@ theorem wUnarySubFlag_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisent
             simp only [Arithmetic.one_ne_zero, ↓reduceIte]
             exact WRunV.seq_cont hpTB (WRunV.popBranch_empty (r := aReg) hW2m hs2a
               (WRunV.seq_cont hM1' hM2')))).weaken ?_
-        calc (10 * totLen s0 + 10 * (R : V) + 6) + (wUnit R M + ((10 * totLen s2 + 10 * (R : V) + 6) +
-              ((m + 1 + 1) * (2 * wUnit R M) + (m + 1) * (2 * wUnit R M))))
-            ≤ 3 * wUnit R M + ((m + 1) * (2 * wUnit R M) + 2 * wUnit R M + (m + 1) * (2 * wUnit R M)) := by
-              rw [show (3 : V) * wUnit R M = wUnit R M + wUnit R M + wUnit R M by
-                rw [show (3 : V) = 1 + 1 + 1 by norm_num, add_mul, add_mul, one_mul],
-                add_mul (m + 1) 1 (2 * wUnit R M), one_mul]
-              calc _ = ((10 * totLen s0 + 10 * (R : V) + 6) + (10 * totLen s2 + 10 * (R : V) + 6) + wUnit R M) +
-                    ((m + 1) * (2 * wUnit R M) + 2 * wUnit R M + (m + 1) * (2 * wUnit R M)) := by ac_rfl
-                _ ≤ _ := add_le_add_left (add_le_add_left (add_le_add (wStep_le_wUnit hT0m) (wStep_le_wUnit hT2m)) _) _
-          _ = 5 * wUnit R M + (m + 1) * (4 * wUnit R M) := by
-              rw [show (4 : V) * wUnit R M = 2 * wUnit R M + 2 * wUnit R M by
-                rw [show (4 : V) = 2 + 2 by norm_num, add_mul],
-                show (5 : V) * wUnit R M = 3 * wUnit R M + 2 * wUnit R M by
-                  rw [show (5 : V) = 3 + 2 by norm_num, add_mul], mul_add]; ac_rfl
-          _ ≤ (m + 1) * (5 * wUnit R M) + (m + 1) * (4 * wUnit R M) := add_le_add_left (by
-              calc 5 * wUnit R M = 1 * (5 * wUnit R M) := (one_mul _).symm
-                _ ≤ (m + 1) * (5 * wUnit R M) := Arithmetic.mul_le_mul_right le_add_self) _
-          _ = (m + 1) * (9 * wUnit R M) := by rw [← mul_add, ← add_mul, show (5 : V) + 4 = 9 by norm_num]
+        rw [show (10 * totLen s0 + 10 * (R : V) + 6) + (wUnit R M + ((10 * totLen s2 + 10 * (R : V) + 6) +
+            ((m + 1 + 1) * (2 * wUnit R M) + (m + 1) * (2 * wUnit R M)))) =
+            ((10 * totLen s0 + 10 * (R : V) + 6) + (10 * totLen s2 + 10 * (R : V) + 6) + wUnit R M) +
+              ((m + 1) * (2 * wUnit R M) + 2 * wUnit R M + (m + 1) * (2 * wUnit R M)) by
+            rw [add_mul (m + 1) 1 (2 * wUnit R M), one_mul]; ac_rfl]
+        refine (add_le_add_left (add_le_add_left
+          (add_le_add (wStep_le_wUnit hT0m) (wStep_le_wUnit hT2m)) _) _).trans ?_
+        rw [show wUnit R M + wUnit R M + wUnit R M + ((m + 1) * (2 * wUnit R M) + 2 * wUnit R M +
+            (m + 1) * (2 * wUnit R M)) = 5 * wUnit R M + (m + 1) * (4 * wUnit R M) by
+            rw [show (5 : V) * wUnit R M = wUnit R M + wUnit R M + wUnit R M + 2 * wUnit R M by
+                rw [v_5_eq_11111, add_mul, add_mul, add_mul, add_mul, one_mul, two_mul]; ac_rfl,
+              show (4 : V) * wUnit R M = 2 * wUnit R M + 2 * wUnit R M by rw [v_4_eq_22, add_mul],
+              mul_add (m + 1)]; ac_rfl]
+        refine (add_le_add_left ((one_mul (5 * wUnit R M)).symm.le.trans
+          (Arithmetic.mul_le_mul_right (le_add_self : (1 : V) ≤ m + 1))) _).trans_eq ?_
+        rw [← mul_add, ← add_mul, v_54_eq_9]
     refine (WRunV.whilePop_step_cont hWm word_zero (Or.inr rfl)
       (by simp [regsK, slotSet, unaryWord_one]) (by simpa [Arithmetic.one_ne_zero] using hBodyFin)
       ((WRunV.whilePop_empty hO flagReg _ _ param rFinal hWFinal
         (by simp [rFinal, slotSet, hfr, haf.symm, hf0])).weaken (wStep_le_wUnit hTFinal))).weaken ?_
     dsimp only [C]
-    calc (10 * totLen (regsK m) + 10 * (R : V) + 6) + (m + 1) * (9 * wUnit R M) + wUnit R M
-        ≤ 2 * wUnit R M + (m + 1) * (9 * wUnit R M) := by
-          rw [two_mul]
-          calc _ = ((10 * totLen (regsK m) + 10 * (R : V) + 6) + wUnit R M) + (m + 1) * (9 * wUnit R M) := by ac_rfl
-            _ ≤ _ := add_le_add_left (add_le_add_left (wStep_le_wUnit hTm) _) _
-      _ ≤ 1 * (10 * wUnit R M) + (m + 1) * (10 * wUnit R M) := add_le_add
-          (by rw [one_mul]; exact Arithmetic.mul_le_mul_right (by norm_num))
-          (Arithmetic.mul_le_mul_left (Arithmetic.mul_le_mul_right (by norm_num)))
-      _ = (m + 2) * (10 * wUnit R M) := by
-          rw [← add_mul]; congr 1; rw [show (2 : V) = 1 + 1 by norm_num]; ac_rfl
+    have hA : (10 * totLen (regsK m) + 10 * (R : V) + 6) + (m + 1) * (9 * wUnit R M) + wUnit R M ≤
+        2 * wUnit R M + (m + 1) * (9 * wUnit R M) := by
+      rw [two_mul, show (10 * totLen (regsK m) + 10 * (R : V) + 6) + (m + 1) * (9 * wUnit R M) +
+        wUnit R M = ((10 * totLen (regsK m) + 10 * (R : V) + 6) + wUnit R M) +
+        (m + 1) * (9 * wUnit R M) by ac_rfl]
+      exact add_le_add_left (add_le_add_left (wStep_le_wUnit hTm) _) _
+    refine (hA.trans (add_le_add
+      ((Arithmetic.mul_le_mul_right (a := wUnit R M) v_2_le_10).trans_eq (one_mul _).symm)
+      (Arithmetic.mul_le_mul_left (Arithmetic.mul_le_mul_right (by norm_num : (9 : V) ≤ 10))))).trans_eq ?_
+    rw [← add_mul, v_2_eq_11]; congr 1; ac_rfl
   have hLoop := WRunV.whilePop_ind StepDef ⟪packRegs R r0, ⟪a, ⟪b, C⟫⟫⟫ regsK BK hStepDef hStep hEnd
   rw [hRegs0] at hLoop
   refine (WRunV.seq_cont hClearRes (WRunV.seq_cont hPushF hLoop)).weaken ?_
   dsimp only [BK]
   have hmLe : 2 * m ≤ a + b := by rw [two_mul]; exact add_le_add hma hmb
-  calc (lh (regs resFlag) + 1) * C + (wUnit R M + (m * C + (m + 2) * C))
-      ≤ (lh (regs resFlag) + 1) * C + (1 * C + (m * C + (m + 2) * C)) :=
-        add_le_add_right (add_le_add_left (by
-          dsimp only [C]; rw [one_mul, show (10 : V) = 1 + 9 by norm_num, add_mul, one_mul]; exact le_self_add) _) _
-    _ = (lh (regs resFlag) + 2 * m + 4) * C := by
-        simp only [← add_mul]; congr 1
-        rw [two_mul, show (4 : V) = 1 + 1 + 2 by norm_num]; ac_rfl
-    _ ≤ (lh (regs resFlag) + a + b + 4) * C :=
-        Arithmetic.mul_le_mul_right (by
-          calc lh (regs resFlag) + 2 * m + 4 ≤ lh (regs resFlag) + (a + b) + 4 :=
-                add_le_add_left (add_le_add_right hmLe _) 4
-            _ = lh (regs resFlag) + a + b + 4 := by ac_rfl)
+  have hW1C : wUnit R M ≤ 1 * C := by
+    dsimp only [C]; rw [one_mul, v_10_eq_19, add_mul, one_mul]; exact le_self_add
+  refine (add_le_add_right (add_le_add_left hW1C _) _).trans ?_
+  rw [show (lh (regs resFlag) + 1) * C + (1 * C + (m * C + (m + 2) * C)) =
+    (lh (regs resFlag) + 2 * m + 4) * C by
+    simp only [← add_mul]; congr 1; rw [two_mul, v_4_eq_112]; ac_rfl]
+  refine Arithmetic.mul_le_mul_right ?_
+  rw [show lh (regs resFlag) + a + b + 4 = lh (regs resFlag) + (a + b) + 4 by ac_rfl]
+  exact add_le_add_left (add_le_add_right hmLe _) 4
 
 /-- Exact `WRunV` specification of `wUnaryUnpair`: given `nReg = unaryWord n` and blank scratch
 registers `aReg, bReg, mReg, oddReg, tmpA, tmpB, flagReg, resFlag` (all pairwise distinct), sets
@@ -2212,15 +2247,14 @@ theorem wUnaryUnpair_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisente
     exact_mod_cast hpos
   have hM0M1 : M0 ≤ M1 := by
     dsimp only [M1]
-    calc M0 = 1 * M0 := (one_mul M0).symm
-      _ ≤ (R : V) * M0 := Arithmetic.mul_le_mul_right hR1
-      _ ≤ (R : V) * (M0 + 4 * n + 8) := Arithmetic.mul_le_mul_left (le_self_add.trans le_self_add)
+    exact ((one_mul M0).symm.le.trans (Arithmetic.mul_le_mul_right hR1)).trans
+      (Arithmetic.mul_le_mul_left (le_self_add.trans le_self_add))
   have hRegB0 : ∀ j : Fin R, lh (regs j) ≤ B0 := totLen_slotSet_mul (le_self_add.trans le_self_add)
   have h1B0 : (1 : V) ≤ B0 := le_trans (by norm_num) le_add_self
   have h2n1B0 : 2 * n + 1 ≤ B0 := by
     dsimp only [B0]
     have h24 : 2 * n ≤ 4 * n := Arithmetic.mul_le_mul_right (by norm_num)
-    exact (add_le_add h24 (by norm_num : (1 : V) ≤ 8)).trans (by rw [add_assoc]; exact le_add_self)
+    exact (add_le_add h24 v_1_le_8).trans (by rw [add_assoc]; exact le_add_self)
   have hnB0 : n ≤ B0 := (le_trans (by rw [two_mul]; exact le_self_add) le_self_add).trans h2n1B0
   have hTot0 : totLen regs ≤ M0 := totLen_le_mul regs B0 hRegB0
   -- Push oddReg := [1], flagReg := [1]
@@ -2291,7 +2325,7 @@ theorem wUnaryUnpair_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisente
     have hTk : totLen (regsK k) ≤ M0 := totLen_le_mul _ B0 (hBoundK k (le_of_lt hk))
     let s0 := slotSet (regsK k) flagReg 0
     have hW0k : AllWords s0 := allWords_slotSet hWk word_zero
-    have hT0k : totLen s0 ≤ M0 := (totLen_slotSet_le_of_le (by simp [Arithmetic.zero_le])).trans hTk
+    have hT0k : totLen s0 ≤ M0 := totLen_slotSet_zero.trans hTk
     have hk1 : k + 1 ≤ m := lt_iff_succ_le.mp hk
     have hk1Sq : (k + 1) * (k + 1) ≤ n := (mul_le_mul_v hk1 hk1).trans hmSqLe
     have hkSq : k * k ≤ n := (mul_le_mul_v (le_of_lt hk) (le_of_lt hk)).trans hmSqLe
@@ -2327,7 +2361,7 @@ theorem wUnaryUnpair_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisente
     have hT1k : totLen s1 ≤ M0 := totLen_le_mul s1 B0 hBoundS1
     let s2 := slotSet s1 aReg 0
     have hW2k : AllWords s2 := allWords_slotSet hW1k word_zero
-    have hT2k : totLen s2 ≤ M0 := (totLen_slotSet_le_of_le (by simp [Arithmetic.zero_le])).trans hT1k
+    have hT2k : totLen s2 ≤ M0 := totLen_slotSet_zero.trans hT1k
     let s3 := slotSet s2 mReg (unaryWord (k + 1))
     let s4 := slotSet s3 oddReg (unaryWord (2 * k + 2))
     let s5 := slotSet s4 oddReg (unaryWord (2 * (k + 1) + 1))
@@ -2407,54 +2441,45 @@ theorem wUnaryUnpair_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisente
       rwa [he] at hp
     have hs0a : s0 aReg = 0 := by simp [s0, regsK, slotSet, haf, hao, ham, hna.symm, ha0]
     have hSubArgLe : (lh (s0 aReg) + (n - k * k) + (2 * k + 1) + 4) ≤ 3 * n + 6 := by
-      rw [hs0a, show lh (0 : V) = 0 by simp, zero_add]
+      rw [hs0a, lh_zero_v, zero_add]
       have hnk : n - k * k ≤ n := le_trans le_self_add (by rw [sub_add_self_of_le hkSq])
       have h2k : 2 * k + 1 ≤ 2 * n + 1 := add_le_add_left (Arithmetic.mul_le_mul_left ((le_of_lt hk).trans hmLe)) 1
-      calc (n - k * k) + (2 * k + 1) + 4 ≤ n + (2 * n + 1) + 4 := add_le_add_left (add_le_add hnk h2k) 4
-        _ = 3 * n + 5 := by
-            rw [show (3 : V) = 1 + 2 by norm_num, add_mul, one_mul, show (5 : V) = 1 + 4 by norm_num]; ac_rfl
-        _ ≤ 3 * n + 6 := add_le_add_right (by norm_num) _
+      refine (add_le_add_left (add_le_add hnk h2k) 4).trans ?_
+      rw [show n + (2 * n + 1) + 4 = 3 * n + 5 by rw [v_3_eq_12, add_mul, one_mul, v_5_eq_14]; ac_rfl]
+      exact add_le_add_right v_5_le_6 _
     have hSubMLe : (R : V) * (totLen s0 + (n - k * k) + (2 * k + 1) + 4) ≤ M1 := by
       apply Arithmetic.mul_le_mul_left
       have hnk : n - k * k ≤ n := le_trans le_self_add (by rw [sub_add_self_of_le hkSq])
       have h2k : 2 * k + 1 ≤ 2 * n + 1 := add_le_add_left (Arithmetic.mul_le_mul_left ((le_of_lt hk).trans hmLe)) 1
-      calc totLen s0 + (n - k * k) + (2 * k + 1) + 4 ≤ M0 + n + (2 * n + 1) + 4 :=
-            add_le_add_left (add_le_add (add_le_add hT0k hnk) h2k) 4
-        _ ≤ M0 + 4 * n + 8 := by
-            have : n + (2 * n + 1) + 4 ≤ 4 * n + 8 := by
-              rw [show (4 : V) * n = n + 2 * n + n by
-                rw [show (4 : V) = 1 + 2 + 1 by norm_num, add_mul, add_mul, one_mul]]
-              calc n + (2 * n + 1) + 4 = (n + 2 * n) + 5 := by rw [show (5 : V) = 1 + 4 by norm_num]; ac_rfl
-                _ ≤ (n + 2 * n + n) + 8 := add_le_add le_self_add (by norm_num)
-            calc M0 + n + (2 * n + 1) + 4 = M0 + (n + (2 * n + 1) + 4) := by ac_rfl
-              _ ≤ M0 + (4 * n + 8) := add_le_add_right this M0
-              _ = M0 + 4 * n + 8 := (add_assoc _ _ _).symm
+      refine (add_le_add_left (add_le_add (add_le_add hT0k hnk) h2k) 4).trans ?_
+      rw [show M0 + n + (2 * n + 1) + 4 = M0 + (n + (2 * n + 1) + 4) by ac_rfl, add_assoc M0 (4 * n) 8]
+      refine add_le_add_right ?_ M0
+      rw [show 4 * n = n + 2 * n + n by rw [v_4_eq_121, add_mul, add_mul, one_mul],
+        show n + (2 * n + 1) + 4 = (n + 2 * n) + 5 by rw [v_5_eq_14]; ac_rfl]
+      exact add_le_add le_self_add v_5_le_8
     refine ⟨0, 1, (3 * n + 7) * (10 * wUnit R M1), hWk, word_zero, Or.inr rfl,
       by simp [regsK, slotSet, unaryWord_one], ?_, ?_⟩
     · dsimp only [BK]; rw [add_mul k 1 C, one_mul]; apply add_le_add_right; dsimp only [C]
-      calc (10 * totLen (regsK k) + 10 * (R : V) + 6) + (3 * n + 7) * (10 * wUnit R M1)
-          ≤ 1 * (10 * wUnit R M1) + (3 * n + 7) * (10 * wUnit R M1) :=
-            add_le_add_left ((wStep_le_wUnit (hTk.trans hM0M1)).trans (by
-              rw [one_mul, show (10 : V) = 1 + 9 by norm_num, add_mul, one_mul]; exact le_self_add)) _
-        _ = (3 * n + 8) * (10 * wUnit R M1) := by
-            rw [← add_mul]; congr 1; rw [show (8 : V) = 1 + 7 by norm_num]; ac_rfl
+      have hW10 : wUnit R M1 ≤ 10 * wUnit R M1 := by
+        rw [v_10_eq_19, add_mul, one_mul]; exact le_self_add
+      refine (add_le_add_left ((wStep_le_wUnit (hTk.trans hM0M1)).trans hW10) _).trans_eq ?_
+      conv_lhs => arg 1; rw [← one_mul (10 * wUnit R M1)]
+      rw [← add_mul]; congr 1; rw [v_8_eq_17]; ac_rfl
     · simp only [Arithmetic.one_ne_zero, ↓reduceIte]
       refine (WRunV.seq_cont hSubRun (WRunV.popBranch_bit (r := aReg) hW1k word_zero (Or.inr rfl)
         (by simp [s1, slotSet, unaryWord_one])
         (by simpa [Arithmetic.one_ne_zero, s2, s1, unaryWord_one] using
           WRunV.seq_cont hpM (WRunV.seq_cont hpO1 (WRunV.seq_cont hpO2 hpF))))).weaken ?_
-      calc (lh (s0 aReg) + (n - k * k) + (2 * k + 1) + 4) *
-              (10 * wUnit R ((R : V) * (totLen s0 + (n - k * k) + (2 * k + 1) + 4))) +
-            ((10 * totLen s1 + 10 * (R : V) + 6) + (wUnit R M1 + (wUnit R M1 + (wUnit R M1 + wUnit R M1))))
-          ≤ (3 * n + 6) * (10 * wUnit R M1) + 5 * wUnit R M1 := add_le_add
-              (mul_le_mul_v hSubArgLe (Arithmetic.mul_le_mul_left (wUnit_mono hSubMLe)))
-              (by
-                rw [show (5 : V) = 1 + (1 + (1 + (1 + 1))) by norm_num, add_mul, add_mul, add_mul, add_mul, one_mul]
-                exact add_le_add (wStep_le_wUnit (hT1k.trans hM0M1)) (le_refl _))
-        _ ≤ (3 * n + 6) * (10 * wUnit R M1) + 1 * (10 * wUnit R M1) := add_le_add_right (by
-              rw [one_mul]; exact Arithmetic.mul_le_mul_right (by norm_num)) _
-        _ = (3 * n + 7) * (10 * wUnit R M1) := by
-              rw [← add_mul]; congr 1; rw [show (7 : V) = 6 + 1 by norm_num]; ac_rfl
+      have h5R : (10 * totLen s1 + 10 * (R : V) + 6) +
+          (wUnit R M1 + (wUnit R M1 + (wUnit R M1 + wUnit R M1))) ≤ 5 * wUnit R M1 := by
+        rw [v_5_eq_1p5, add_mul, add_mul, add_mul, add_mul, one_mul]
+        exact add_le_add (wStep_le_wUnit (hT1k.trans hM0M1)) (le_refl _)
+      refine (add_le_add (mul_le_mul_v hSubArgLe (Arithmetic.mul_le_mul_left (wUnit_mono hSubMLe)))
+        h5R).trans ?_
+      refine (add_le_add_right
+        ((Arithmetic.mul_le_mul_right (a := wUnit R M1) (by norm_num : (5 : V) ≤ 10)).trans_eq (one_mul _).symm)
+        _).trans_eq ?_
+      rw [← add_mul, v_7_eq_61]; congr 1; ac_rfl
   have hRegs0 : regsK 0 = rInit := by
     funext j; by_cases h1 : j = flagReg
     · rw [h1]; simp [regsK, rInit, slotSet]
@@ -2485,7 +2510,7 @@ theorem wUnaryUnpair_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisente
     have hTm : totLen (regsK m) ≤ M0 := totLen_le_mul _ B0 (hBoundK m (le_refl _))
     let s0 := slotSet (regsK m) flagReg 0
     have hW0m : AllWords s0 := allWords_slotSet hWm word_zero
-    have hT0m : totLen s0 ≤ M0 := (totLen_slotSet_le_of_le (by simp [Arithmetic.zero_le])).trans hTm
+    have hT0m : totLen s0 ≤ M0 := totLen_slotSet_zero.trans hTm
     have hSubRun := wUnarySubFlag_runV hO hno hnta hntb hnr hna hota hotb hor hao.symm
       htab htar hata.symm htbr hatb.symm har.symm param s0 (n - m * m) (2 * m + 1) hW0m
       (by simp [s0, regsK, slotSet, hnf, hno, hnm]) (by simp [s0, regsK, slotSet, hof])
@@ -2527,23 +2552,17 @@ theorem wUnaryUnpair_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisente
     have hnmLe : n - m * m ≤ n := le_trans le_self_add (by rw [sub_add_self_of_le hmSqLe])
     have h2mLe : 2 * m + 1 ≤ 2 * n + 1 := add_le_add_left (Arithmetic.mul_le_mul_left hmLe) 1
     have hSubArg : lh (s0 aReg) + (n - m * m) + (2 * m + 1) + 4 ≤ 3 * n + 5 := by
-      rw [hs0a, show lh (0 : V) = 0 by simp, zero_add]
-      calc (n - m * m) + (2 * m + 1) + 4 ≤ n + (2 * n + 1) + 4 := add_le_add_left (add_le_add hnmLe h2mLe) 4
-        _ = 3 * n + 5 := by
-            rw [show (3 : V) = 1 + 2 by norm_num, add_mul, one_mul, show (5 : V) = 1 + 4 by norm_num]; ac_rfl
+      rw [hs0a, lh_zero_v, zero_add]
+      refine (add_le_add_left (add_le_add hnmLe h2mLe) 4).trans_eq ?_
+      rw [v_3_eq_12, add_mul, one_mul, v_5_eq_14]; ac_rfl
     have hSubM : (R : V) * (totLen s0 + (n - m * m) + (2 * m + 1) + 4) ≤ M1 := by
       apply Arithmetic.mul_le_mul_left
-      calc totLen s0 + (n - m * m) + (2 * m + 1) + 4 ≤ M0 + n + (2 * n + 1) + 4 :=
-            add_le_add_left (add_le_add (add_le_add hT0m hnmLe) h2mLe) 4
-        _ ≤ M0 + 4 * n + 8 := by
-            have : n + (2 * n + 1) + 4 ≤ 4 * n + 8 := by
-              rw [show (4 : V) * n = n + 2 * n + n by
-                rw [show (4 : V) = 1 + 2 + 1 by norm_num, add_mul, add_mul, one_mul]]
-              calc n + (2 * n + 1) + 4 = (n + 2 * n) + 5 := by rw [show (5 : V) = 1 + 4 by norm_num]; ac_rfl
-                _ ≤ (n + 2 * n + n) + 8 := add_le_add le_self_add (by norm_num)
-            calc M0 + n + (2 * n + 1) + 4 = M0 + (n + (2 * n + 1) + 4) := by ac_rfl
-              _ ≤ M0 + (4 * n + 8) := add_le_add_right this M0
-              _ = M0 + 4 * n + 8 := (add_assoc _ _ _).symm
+      refine (add_le_add_left (add_le_add (add_le_add hT0m hnmLe) h2mLe) 4).trans ?_
+      rw [show M0 + n + (2 * n + 1) + 4 = M0 + (n + (2 * n + 1) + 4) by ac_rfl, add_assoc M0 (4 * n) 8]
+      refine add_le_add_right ?_ M0
+      rw [show 4 * n = n + 2 * n + n by rw [v_4_eq_121, add_mul, add_mul, one_mul],
+        show n + (2 * n + 1) + 4 = (n + 2 * n) + 5 by rw [v_5_eq_14]; ac_rfl]
+      exact add_le_add le_self_add v_5_le_8
     have h7 : 10 * totLen s0 + 10 * (R : V) + 7 ≤ wUnit R M1 := by
       dsimp only [wUnit]
       exact (add_le_add_left (add_le_add_left (Arithmetic.mul_le_mul_left (hT0m.trans hM0M1)) _) 7).trans
@@ -2557,17 +2576,15 @@ theorem wUnaryUnpair_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisente
       have hU : (10 * totLen (regsK m) + 10 * (R : V) + 6) +
           ((10 * totLen s0 + 10 * (R : V) + 6) + (2 * m + 1 + 1) * (10 * totLen s0 + 10 * (R : V) + 7)) +
           wUnit R M1 ≤ (2 * n + 5) * wUnit R M1 := by
-        calc _ ≤ wUnit R M1 + (wUnit R M1 + (2 * n + 1 + 1) * wUnit R M1) + wUnit R M1 :=
-              add_le_add_left (add_le_add (wStep_le_wUnit (hTm.trans hM0M1))
-                (add_le_add (wStep_le_wUnit (hT0m.trans hM0M1)) (mul_le_mul_v (add_le_add_left h2mLe 1) h7))) _
-          _ = (2 * n + 5) * wUnit R M1 := by
-              rw [show (5 : V) = 1 + 1 + 1 + 1 + 1 by norm_num]
-              simp only [add_mul, one_mul]; ac_rfl
+        refine (add_le_add_left (add_le_add (wStep_le_wUnit (hTm.trans hM0M1))
+          (add_le_add (wStep_le_wUnit (hT0m.trans hM0M1))
+            (mul_le_mul_v (add_le_add_left h2mLe 1) h7))) _).trans_eq ?_
+        rw [v_5_eq_11111]; simp only [add_mul, one_mul]; ac_rfl
       have h2n5 : 2 * n + 5 ≤ 3 * n + 8 := by
-        rw [show (3 : V) = 2 + 1 by norm_num, add_mul, one_mul]
+        rw [v_3_eq_21, add_mul, one_mul]
         exact add_le_add le_self_add (by norm_num)
       exact hU.trans ((Arithmetic.mul_le_mul_right h2n5).trans (Arithmetic.mul_le_mul_left (by
-        rw [show (10 : V) = 1 + 9 by norm_num, add_mul, one_mul]; exact le_self_add)))
+        rw [v_10_eq_19, add_mul, one_mul]; exact le_self_add)))
     rw [two_mul C]
     calc _ = (lh (s0 aReg) + (n - m * m) + (2 * m + 1) + 4) *
             (10 * wUnit R ((R : V) * (totLen s0 + (n - m * m) + (2 * m + 1) + 4))) +
@@ -2593,7 +2610,7 @@ theorem wUnaryUnpair_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisente
     by_cases h1 : j = resFlag
     · rw [h1]; simp only [rAfter, slotSet, ↓reduceIte]; split_ifs
       · rw [lh_unaryWord]; exact h1B0
-      · simp [Arithmetic.zero_le]
+      · simp only [lh_zero_v, Arithmetic.zero_le]
     · by_cases h2 : j = nReg
       · rw [h2]; simp only [rAfter, slotSet, hnr, ↓reduceIte, lh_unaryWord]; split_ifs with hle
         · exact (le_trans le_self_add (by rw [sub_add_self_of_le hle])).trans (hnmLe.trans hnB0)
@@ -2654,24 +2671,7 @@ theorem wUnaryUnpair_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisente
       have hM2' : WRunV hO (wRevMove mReg bReg) param s1 rFinal 0 ((b + 1) * (2 * wUnit R M1)) :=
         hM2.weaken (by rw [hs1m, lh_unaryWord])
       refine (WRunV.popBranch_empty (r := resFlag) hWAfter hrA_res (WRunV.seq_cont hM1' hM2')).weaken ?_
-      dsimp only [C]
-      have haLe : a ≤ n := pi₁_le_self n
-      have hbLe : b ≤ n := pi₂_le_self n
-      calc (10 * totLen rAfter + 10 * (R : V) + 6) + ((a + 1) * (2 * wUnit R M1) + (b + 1) * (2 * wUnit R M1))
-          ≤ wUnit R M1 + (2 * n + 2) * (2 * wUnit R M1) := add_le_add (wStep_le_wUnit (hTAfter.trans hM0M1)) (by
-            rw [← add_mul]; refine Arithmetic.mul_le_mul_right ?_
-            rw [two_mul, show (2 : V) = 1 + 1 by norm_num]
-            calc a + 1 + (b + 1) = (a + b) + (1 + 1) := by ac_rfl
-              _ ≤ (n + n) + (1 + 1) := add_le_add_left (add_le_add haLe hbLe) _)
-        _ ≤ (3 * n + 8) * (10 * wUnit R M1) := by
-            have h1 : wUnit R M1 + (2 * n + 2) * (2 * wUnit R M1) = (4 * n + 5) * wUnit R M1 := by
-              rw [add_mul, mul_right_comm 2 n (2 * wUnit R M1), ← mul_assoc 2 2,
-                show (2 : V) * 2 = 4 by norm_num, mul_right_comm 4 (wUnit R M1) n,
-                show (5 : V) = 1 + 4 by norm_num, add_mul, add_mul, one_mul]; ac_rfl
-            rw [h1, ← mul_assoc]
-            refine Arithmetic.mul_le_mul_right ?_
-            rw [add_mul, mul_right_comm 3 n 10]
-            exact add_le_add (Arithmetic.mul_le_mul_right (by norm_num)) (by norm_num)
+      exact wUnaryUnpair_tail_le hTAfter hM0M1 (pi₁_le_self n) (pi₂_le_self n)
     · have hmEq : m = a := by simp only [m, not_lt_of_ge hbaLe, ↓reduceIte]
       have hSubEq : n - m * m = m + b := (add_left_inj (m * m)).mp (by
         rw [sub_add_self_of_le hmSqLe, hmEq, hEq]; ac_rfl)
@@ -2681,7 +2681,7 @@ theorem wUnaryUnpair_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisente
       have hrA_res : rAfter resFlag = 0 ⁀' 1 := by simp [rAfter, slotSet, hMLe, unaryWord_one]
       let s0 := slotSet rAfter resFlag 0
       have hW0a : AllWords s0 := allWords_slotSet hWAfter word_zero
-      have hT0a : totLen s0 ≤ M0 := (totLen_slotSet_le_of_le (by simp [Arithmetic.zero_le])).trans hTAfter
+      have hT0a : totLen s0 ≤ M0 := totLen_slotSet_zero.trans hTAfter
       have hs0m : s0 mReg = unaryWord a := by simp [s0, rAfter, rMid, slotSet, hmr, hnm.symm, hmEq]
       have hs0n : s0 nReg = unaryWord b := by simp [s0, rAfter, slotSet, hnr, hMLe, hSub2Eq]
       have hM1 := (wRevMove_runV hO ham.symm param s0 hW0a).weaken
@@ -2724,60 +2724,35 @@ theorem wUnaryUnpair_runV {OVal : V → V → V} {OValDef : 𝚺ᴬ₁.Semisente
         hM2.weaken (by rw [hs1n, lh_unaryWord])
       refine (WRunV.popBranch_bit (r := resFlag) hWAfter word_zero (Or.inr rfl) hrA_res
         (by simpa [Arithmetic.one_ne_zero] using WRunV.seq_cont hM1' hM2')).weaken ?_
-      dsimp only [C]
-      have haLe : a ≤ n := pi₁_le_self n
-      have hbLe : b ≤ n := pi₂_le_self n
-      calc (10 * totLen rAfter + 10 * (R : V) + 6) + ((a + 1) * (2 * wUnit R M1) + (b + 1) * (2 * wUnit R M1))
-          ≤ wUnit R M1 + (2 * n + 2) * (2 * wUnit R M1) := add_le_add (wStep_le_wUnit (hTAfter.trans hM0M1)) (by
-            rw [← add_mul]; refine Arithmetic.mul_le_mul_right ?_
-            rw [two_mul, show (2 : V) = 1 + 1 by norm_num]
-            calc a + 1 + (b + 1) = (a + b) + (1 + 1) := by ac_rfl
-              _ ≤ (n + n) + (1 + 1) := add_le_add_left (add_le_add haLe hbLe) _)
-        _ ≤ (3 * n + 8) * (10 * wUnit R M1) := by
-            have h1 : wUnit R M1 + (2 * n + 2) * (2 * wUnit R M1) = (4 * n + 5) * wUnit R M1 := by
-              rw [add_mul, mul_right_comm 2 n (2 * wUnit R M1), ← mul_assoc 2 2,
-                show (2 : V) * 2 = 4 by norm_num, mul_right_comm 4 (wUnit R M1) n,
-                show (5 : V) = 1 + 4 by norm_num, add_mul, add_mul, one_mul]; ac_rfl
-            rw [h1, ← mul_assoc]
-            refine Arithmetic.mul_le_mul_right ?_
-            rw [add_mul, mul_right_comm 3 n 10]
-            exact add_le_add (Arithmetic.mul_le_mul_right (by norm_num)) (by norm_num)
+      exact wUnaryUnpair_tail_le hTAfter hM0M1 (pi₁_le_self n) (pi₂_le_self n)
   have hSub2W : WRunV hO (wUnarySubFlag nReg mReg tmpA tmpB flagReg resFlag) param rMid rAfter 0 C := by
     refine hSub2.weaken ?_
     have hrMidRes : rMid resFlag = 0 := by simp [rMid, slotSet, hmr.symm, hnr.symm, hr0]
     have hArg : lh (rMid resFlag) + (n - m * m) + m + 4 ≤ 3 * n + 8 := by
-      rw [hrMidRes, show lh (0 : V) = 0 by simp, zero_add]
-      calc (n - m * m) + m + 4 ≤ n + n + 4 := add_le_add_left (add_le_add hnmLe hmLe) 4
-        _ ≤ 3 * n + 8 := by
-            rw [show (3 : V) = 1 + 1 + 1 by norm_num, add_mul, add_mul, one_mul]
-            exact add_le_add le_self_add (by norm_num)
+      rw [hrMidRes, lh_zero_v, zero_add]
+      refine (add_le_add_left (add_le_add hnmLe hmLe) 4).trans ?_
+      rw [v_3_eq_111, add_mul, add_mul, one_mul]; exact add_le_add le_self_add v_4_le_8
     have hM : (R : V) * (totLen rMid + (n - m * m) + m + 4) ≤ M1 := by
       apply Arithmetic.mul_le_mul_left
-      calc totLen rMid + (n - m * m) + m + 4 ≤ M0 + n + n + 4 :=
-            add_le_add_left (add_le_add (add_le_add hTMid hnmLe) hmLe) 4
-        _ ≤ M0 + 4 * n + 8 := by
-            have : n + n + 4 ≤ 4 * n + 8 := by
-              rw [show (4 : V) = 1 + 1 + 2 by norm_num, add_mul, add_mul, one_mul]
-              exact add_le_add le_self_add (by norm_num)
-            calc M0 + n + n + 4 = M0 + (n + n + 4) := by ac_rfl
-              _ ≤ M0 + (4 * n + 8) := add_le_add_right this M0
-              _ = M0 + 4 * n + 8 := (add_assoc _ _ _).symm
+      refine (add_le_add_left (add_le_add (add_le_add hTMid hnmLe) hmLe) 4).trans ?_
+      rw [show M0 + n + n + 4 = M0 + (n + n + 4) by ac_rfl, add_assoc M0 (4 * n) 8]
+      refine add_le_add_right ?_ M0
+      conv_rhs => rw [v_4_eq_112, add_mul, add_mul, one_mul]
+      exact add_le_add le_self_add v_4_le_8
     exact mul_le_mul_v hArg (Arithmetic.mul_le_mul_left (wUnit_mono hM))
   have hAll := WRunV.seq_cont hpOdd (WRunV.seq_cont hpFlag (WRunV.seq_cont hLoop (WRunV.seq_cont hSub2W hTailBranch)))
   refine hAll.weaken ?_
   dsimp only [BK]
   have hInitC : wUnit R M1 + wUnit R M1 ≤ 1 * C := by
     rw [one_mul, ← two_mul]; dsimp only [C]
-    calc 2 * wUnit R M1 ≤ 10 * wUnit R M1 := Arithmetic.mul_le_mul_right (by norm_num)
-      _ = 1 * (10 * wUnit R M1) := (one_mul _).symm
-      _ ≤ (3 * n + 8) * (10 * wUnit R M1) := Arithmetic.mul_le_mul_right (le_trans (by norm_num) le_add_self)
-  calc wUnit R M1 + (wUnit R M1 + ((m * C + 2 * C) + (C + C)))
-      = (wUnit R M1 + wUnit R M1) + ((m * C + 2 * C) + (C + C)) := by ac_rfl
-    _ ≤ 1 * C + ((m * C + 2 * C) + (C + C)) := add_le_add_left hInitC _
-    _ = (m + 5) * C := by
-        rw [show (5 : V) = 1 + 2 + 1 + 1 by norm_num]
-        simp only [add_mul, one_mul]; ac_rfl
-    _ ≤ (n + 5) * C := Arithmetic.mul_le_mul_right (add_le_add_left hmLe 5)
+    exact (Arithmetic.mul_le_mul_right v_2_le_10).trans ((one_mul _).symm.le.trans
+      (Arithmetic.mul_le_mul_right (v_1_le_8.trans le_add_self)))
+  rw [show wUnit R M1 + (wUnit R M1 + ((m * C + 2 * C) + (C + C))) =
+    (wUnit R M1 + wUnit R M1) + ((m * C + 2 * C) + (C + C)) by ac_rfl]
+  refine (add_le_add_left hInitC _).trans ?_
+  rw [show 1 * C + ((m * C + 2 * C) + (C + C)) = (m + 5) * C by
+    rw [v_5_eq_1211]; simp only [add_mul, one_mul]; ac_rfl]
+  exact Arithmetic.mul_le_mul_right (add_le_add_left hmLe 5)
 
 end Section2BLibProofs
 

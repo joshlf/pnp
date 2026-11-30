@@ -1,15 +1,17 @@
-ℹ [4001/4032] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [3998/4030] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2746:8: Try this:
   [apply] rwa [sbUpd_val_ne _ _ (by decide)]
-✔ [4022/4032] Built PNP.APC1WitnessingAndPPLS (12s)
-✔ [4023/4032] Built PNP.APC2HigherApproxCounting (7.5s)
-✔ [4024/4032] Built PNP.RamseyBoundedArithAndTFNP (5.7s)
-✔ [4025/4032] Built PNP.RelativizedAPC2Core (9.2s)
-✔ [4026/4032] Built PNP.RelativizedAPC1VsAPC2 (17s)
-✔ [4027/4032] Built PNP.RelativizedAPC1VsAPC2Separation (16s)
-✔ [4028/4032] Built PNP.StockmeyerApproxSharpNPAndAtlas (12s)
-✔ [4029/4032] Built PNP.RamseyProofComplexityAtlas (3.9s)
+✔ [4020/4032] Built PNP.SAAndSoSWordVerifiers (11s)
+✔ [4021/4032] Built PNP.PhysicalTMWordLib (23s)
+✔ [4022/4032] Built PNP.SoSWordVerifier (30s)
+✔ [4023/4032] Built PNP.PhysicalTMTwoBitTape (21s)
+✔ [4024/4032] Built PNP.ODonnellSoSBitComplexity (21s)
+✔ [4025/4032] Built PNP.PhysicalTMUniversalSim (24s)
+✔ [4026/4032] Built PNP.SoSAndSheraliAdamsAtlas (7.2s)
+✔ [4027/4032] Built PNP.PhysicalTMPPPVerifier (29s)
+✔ [4028/4032] Built PNP.PhysicalTMUniversalLevin (19s)
+✔ [4029/4032] Built PNP.PhysicalTMArithmetizedTFNP (31s)
 ✔ [4030/4032] Built PNP (4.0s)
-ℹ [4031/4032] Built PNP.AxiomAudit (183s)
-info: PNP/AxiomAudit.lean:794:0: AXIOM_AUDIT_OK declarations=301153 allowed=[propext, Quot.sound, Classical.choice]
+ℹ [4031/4032] Built PNP.AxiomAudit (184s)
+info: PNP/AxiomAudit.lean:794:0: AXIOM_AUDIT_OK declarations=301139 allowed=[propext, Quot.sound, Classical.choice]
 Build completed successfully (4032 jobs).
