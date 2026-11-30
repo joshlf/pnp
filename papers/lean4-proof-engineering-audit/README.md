@@ -2,7 +2,7 @@
 
 - **Target Venues:** CPP / ITP (Systems & Proof-Engineering Pearl)
 - **Author:** Josh Liebow-Feeser (`hello@joshlf.com`)
-- **Primary Artifacts:** Zero-trust axiom-auditing pipeline (`PNP/AuditSupport.lean`, `PNP/AxiomAudit.lean`, `scripts/generate_audit.py`, `scripts/test_audit.py`, `scripts/record_check.py`, `scripts/check.sh`, `docs/verification.json`) and empirical Lean `v4.34.0` optimization studies across `OPT-01`..`OPT-73`, `OPT-BB-P2-01`..`33`, `OPT-T01`..`T21`, `OPT-OT-01`..`07`, `REJ-01`..`REJ-07`, and `REJ-T01`, verified against `joshlf/pnp` (`2d48fbf`: `578` audited modules across `579` `PNP/*.lean` files, `218,567` declarations, `3,396` build jobs, `8/8` negative audit regressions).
+- **Primary Artifacts:** Zero-trust axiom-auditing pipeline (`PNP/AuditSupport.lean`, `PNP/AxiomAudit.lean`, `scripts/generate_audit.py`, `scripts/test_audit.py`, `scripts/record_check.py`, `scripts/check.sh`, `docs/verification.json`) and empirical Lean `v4.34.0` optimization studies across `OPT-01`..`OPT-80` (`67` distinct modules, `6,939` exports), `OPT-OT-01`..`16`, tree/LLL/TFNP passes (`OPT-T01`..`T21`, `OPT-LLL-{CORE,PHASE-A}-P1`, `OPT-PHYS-TM-TFNP-P1`), `REJ-01`..`REJ-07`, and `REJ-T01`, verified against `joshlf/pnp` (`6705762`: `768` audited modules across `769` `PNP/*.lean` files totaling `1,428,897` LoC, `295,734` declarations, `3,736` strict `-DwarningAsError=true` build jobs, `8/8` negative audit regressions).
 
 ## Building the Paper
 

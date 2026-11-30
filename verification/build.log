@@ -1,6 +1,7 @@
-ℹ [3713/3736] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [3992/4014] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2746:8: Try this:
   [apply] rwa [sbUpd_val_ne _ _ (by decide)]
-ℹ [3735/3736] Replayed PNP.AxiomAudit
-info: PNP/AxiomAudit.lean:771:0: AXIOM_AUDIT_OK declarations=295734 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (3736 jobs).
+✔ [4014/4016] Built PNP (4.1s)
+ℹ [4015/4016] Built PNP.AxiomAudit (178s)
+info: PNP/AxiomAudit.lean:778:0: AXIOM_AUDIT_OK declarations=297853 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (4016 jobs).

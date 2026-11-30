@@ -24,8 +24,10 @@ PNP.AbstractBehavioralSwitch
 PNP.AffineOracleMachines
 PNP.AffineRelativizationBarrier
 PNP.AffineRelativizationCore
+PNP.AgrawalVinayTavenasDepth4Chasm
 PNP.AlgebraicAutomatabilityHardness
 PNP.AlgebraicBlockLifting
+PNP.AlgebraicChasmAndVPBarrierAtlas
 PNP.AlgebraicF2PolyWordCore
 PNP.AlgebraicNaturalProofsBarrier
 PNP.AlgebraicNaturalProofsCore
@@ -342,6 +344,7 @@ PNP.FregeTreeAndLogDepthEquiv
 PNP.FreshBlock
 PNP.FunctionalLowerBoundMethodIPS
 PNP.GGKSResolutionLifting
+PNP.GKKSFischerDepth3Chasm
 PNP.GKMPDagLiftingAndRRefLB
 PNP.GalesiKolodziejczykThapenPCRSpace
 PNP.GalesiPudlakThapenCPSpace
@@ -744,6 +747,10 @@ PNP.UniformOUPCore
 PNP.UniformSATRefuter
 PNP.UniversalMachineNKt
 PNP.UniversalRelationKRWLowerBound
+PNP.VSBRBalancedCompilation
+PNP.VSBRDepthReductionCore
+PNP.VSBRFrontierDecomp
+PNP.VSBRMainTheorem
 PNP.VTC0AndVNC1KPTStudents
 PNP.VTC0AndVNC1KPTWitnessing
 PNP.VTC0AndVNC1KPTWitnessingCore

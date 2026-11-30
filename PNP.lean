@@ -24,8 +24,10 @@ import PNP.AbstractBehavioralSwitch
 import PNP.AffineOracleMachines
 import PNP.AffineRelativizationBarrier
 import PNP.AffineRelativizationCore
+import PNP.AgrawalVinayTavenasDepth4Chasm
 import PNP.AlgebraicAutomatabilityHardness
 import PNP.AlgebraicBlockLifting
+import PNP.AlgebraicChasmAndVPBarrierAtlas
 import PNP.AlgebraicF2PolyWordCore
 import PNP.AlgebraicNaturalProofsBarrier
 import PNP.AlgebraicNaturalProofsCore
@@ -341,6 +343,7 @@ import PNP.FregeTreeAndLogDepthEquiv
 import PNP.FreshBlock
 import PNP.FunctionalLowerBoundMethodIPS
 import PNP.GGKSResolutionLifting
+import PNP.GKKSFischerDepth3Chasm
 import PNP.GKMPDagLiftingAndRRefLB
 import PNP.GalesiKolodziejczykThapenPCRSpace
 import PNP.GalesiPudlakThapenCPSpace
@@ -743,6 +746,10 @@ import PNP.UniformOUPCore
 import PNP.UniformSATRefuter
 import PNP.UniversalMachineNKt
 import PNP.UniversalRelationKRWLowerBound
+import PNP.VSBRBalancedCompilation
+import PNP.VSBRDepthReductionCore
+import PNP.VSBRFrontierDecomp
+import PNP.VSBRMainTheorem
 import PNP.VTC0AndVNC1KPTStudents
 import PNP.VTC0AndVNC1KPTWitnessing
 import PNP.VTC0AndVNC1KPTWitnessingCore

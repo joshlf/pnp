@@ -212,6 +212,29 @@ private theorem cbState_addGate_spec (st : CBState) (g : Gate)
     simpa only [← hlen] using lookup_append_right_self (evalGates A x st.gates [])
       (g.eval A x (evalGates A x st.gates []))
 
+private structure CBExt (s₁ s₂ : CBState) : Prop where
+  vc : s₂.varCount = s₁.varCount
+  le : s₁.gates.length ≤ s₂.gates.length
+  valid : s₂.Valid
+  pres : ∀ A x w, w < s₁.gates.length → s₂.evalAt A x w = s₁.evalAt A x w
+
+private theorem CBExt.refl (a : CBState) (hv : a.Valid) : CBExt a a :=
+  ⟨rfl, Nat.le_refl _, hv, fun _ _ _ _ => rfl⟩
+
+private theorem CBExt.trans {a b c : CBState} (h1 : CBExt a b) (h2 : CBExt b c) : CBExt a c :=
+  ⟨h2.vc.trans h1.vc, Nat.le_trans h1.le h2.le, h2.valid,
+    fun A x w hw => (h2.pres A x w (Nat.lt_of_lt_of_le hw h1.le)).trans (h1.pres A x w hw)⟩
+
+private theorem CBExt.lt {a b : CBState} (e : CBExt a b) {w : Nat} (h : w < a.gates.length) :
+    w < b.gates.length :=
+  Nat.lt_of_lt_of_le h e.le
+
+local infixr:65 " ▸c " => CBExt.trans
+local macro "cbext" sp:ident : term =>
+  `((⟨$sp.1, $sp.2.1, $sp.2.2.2.1, $sp.2.2.2.2.2.1⟩ : CBExt _ _))
+local macro "cbext_m" sp:ident : term =>
+  `((⟨$sp.1, $sp.2.1, $sp.2.2.2.1, $sp.2.2.2.2.2.2.1⟩ : CBExt _ _))
+
 /-- Constant gate specification for `CBState.mkConst`. -/
 theorem cbState_mkConst_spec (st : CBState) (b : Bool) (hv : st.Valid) :
     let (s', r) := st.mkConst b
@@ -271,22 +294,22 @@ private theorem cbState_mkOr_spec (st : CBState) (a b : Nat) (hv : st.Valid)
   dsimp only [CBState.mkOr]
   rcases h1 : st.mkNot a with ⟨s1, r1⟩
   have sp1 := cbState_mkNot_spec st a hv ha; rw [h1] at sp1; dsimp only at sp1
+  have e1 := cbext sp1
   rcases h2 : s1.mkNot b with ⟨s2, r2⟩
-  have sp2 := cbState_mkNot_spec s1 b sp1.2.2.2.1 (by omega); rw [h2] at sp2; dsimp only at sp2
+  have sp2 := cbState_mkNot_spec s1 b e1.valid (e1.lt hb); rw [h2] at sp2; dsimp only at sp2
+  have e2 := cbext sp2
   rcases h3 : s2.mkAnd r1 r2 with ⟨s3, r3⟩
-  have sp3 := cbState_mkAnd_spec s2 r1 r2 sp2.2.2.2.1 (by omega) sp2.2.2.2.2.1
+  have sp3 := cbState_mkAnd_spec s2 r1 r2 e2.valid (e2.lt sp1.2.2.2.2.1) sp2.2.2.2.2.1
   rw [h3] at sp3; dsimp only at sp3
+  have e3 := cbext sp3
   rcases h4 : s3.mkNot r3 with ⟨s4, r4⟩
-  have sp4 := cbState_mkNot_spec s3 r3 sp3.2.2.2.1 sp3.2.2.2.2.1
-  rw [h4] at sp4; dsimp only at sp4
+  have sp4 := cbState_mkNot_spec s3 r3 e3.valid sp3.2.2.2.2.1; rw [h4] at sp4; dsimp only at sp4
+  have e04 := e1 ▸c e2 ▸c e3 ▸c cbext sp4
   dsimp only
-  refine ⟨sp4.1.trans (sp3.1.trans (sp2.1.trans sp1.1)), by omega, by omega, sp4.2.2.2.1,
-    sp4.2.2.2.2.1, fun A x w hw => ?_, fun A x => ?_⟩
-  · rw [sp4.2.2.2.2.2.1 A x w (by omega), sp3.2.2.2.2.2.1 A x w (by omega),
-      sp2.2.2.2.2.2.1 A x w (by omega), sp1.2.2.2.2.2.1 A x w hw]
-  · rw [sp4.2.2.2.2.2.2 A x, sp3.2.2.2.2.2.2 A x, sp2.2.2.2.2.2.1 A x r1 sp1.2.2.2.2.1,
-      sp1.2.2.2.2.2.2 A x, sp2.2.2.2.2.2.2 A x, sp1.2.2.2.2.2.1 A x b hb]
-    cases st.evalAt A x a <;> cases st.evalAt A x b <;> rfl
+  refine ⟨e04.vc, e04.le, by omega, e04.valid, sp4.2.2.2.2.1, e04.pres, fun A x => ?_⟩
+  rw [sp4.2.2.2.2.2.2 A x, sp3.2.2.2.2.2.2 A x, e2.pres A x r1 sp1.2.2.2.2.1,
+    sp1.2.2.2.2.2.2 A x, sp2.2.2.2.2.2.2 A x, e1.pres A x b hb]
+  cases st.evalAt A x a <;> cases st.evalAt A x b <;> rfl
 
 private theorem cbState_mkIte_spec (st : CBState) (c t f : Nat) (hv : st.Valid)
     (hc : c < st.gates.length) (ht : t < st.gates.length) (hf : f < st.gates.length) :
@@ -301,24 +324,23 @@ private theorem cbState_mkIte_spec (st : CBState) (c t f : Nat) (hv : st.Valid)
   dsimp only [CBState.mkIte]
   rcases h1 : st.mkAnd c t with ⟨s1, r1⟩
   have sp1 := cbState_mkAnd_spec st c t hv hc ht; rw [h1] at sp1; dsimp only at sp1
+  have e1 := cbext sp1
   rcases h2 : s1.mkNot c with ⟨s2, r2⟩
-  have sp2 := cbState_mkNot_spec s1 c sp1.2.2.2.1 (by omega); rw [h2] at sp2; dsimp only at sp2
+  have sp2 := cbState_mkNot_spec s1 c e1.valid (e1.lt hc); rw [h2] at sp2; dsimp only at sp2
+  have e2 := cbext sp2
   rcases h3 : s2.mkAnd r2 f with ⟨s3, r3⟩
-  have sp3 := cbState_mkAnd_spec s2 r2 f sp2.2.2.2.1 sp2.2.2.2.2.1 (by omega)
+  have sp3 := cbState_mkAnd_spec s2 r2 f e2.valid sp2.2.2.2.2.1 (e2.lt (e1.lt hf))
   rw [h3] at sp3; dsimp only at sp3
+  have e3 := cbext sp3; have e13 := e2 ▸c e3
   rcases h4 : s3.mkOr r1 r3 with ⟨s4, r4⟩
-  have sp4 := cbState_mkOr_spec s3 r1 r3 sp3.2.2.2.1 (by omega) sp3.2.2.2.2.1
+  have sp4 := cbState_mkOr_spec s3 r1 r3 e3.valid (e13.lt sp1.2.2.2.2.1) sp3.2.2.2.2.1
   rw [h4] at sp4; dsimp only at sp4
+  have e04 := e1 ▸c e13 ▸c cbext sp4
   dsimp only
-  refine ⟨sp4.1.trans (sp3.1.trans (sp2.1.trans sp1.1)), by omega, by omega, sp4.2.2.2.1,
-    sp4.2.2.2.2.1, fun A x w hw => ?_, fun A x => ?_⟩
-  · rw [sp4.2.2.2.2.2.1 A x w (by omega), sp3.2.2.2.2.2.1 A x w (by omega),
-      sp2.2.2.2.2.2.1 A x w (by omega), sp1.2.2.2.2.2.1 A x w hw]
-  · rw [sp4.2.2.2.2.2.2 A x, sp3.2.2.2.2.2.1 A x r1 (by omega),
-      sp2.2.2.2.2.2.1 A x r1 sp1.2.2.2.2.1, sp1.2.2.2.2.2.2 A x,
-      sp3.2.2.2.2.2.2 A x, sp2.2.2.2.2.2.2 A x, sp1.2.2.2.2.2.1 A x c hc,
-      sp2.2.2.2.2.2.1 A x f (by omega), sp1.2.2.2.2.2.1 A x f hf]
-    cases st.evalAt A x c <;> cases st.evalAt A x t <;> cases st.evalAt A x f <;> rfl
+  refine ⟨e04.vc, e04.le, by omega, e04.valid, sp4.2.2.2.2.1, e04.pres, fun A x => ?_⟩
+  rw [sp4.2.2.2.2.2.2 A x, e13.pres A x r1 sp1.2.2.2.2.1, sp1.2.2.2.2.2.2 A x,
+    sp3.2.2.2.2.2.2 A x, sp2.2.2.2.2.2.2 A x, e1.pres A x c hc, (e1 ▸c e2).pres A x f hf]
+  cases st.evalAt A x c <;> cases st.evalAt A x t <;> cases st.evalAt A x f <;> rfl
 
 private theorem cbState_mkAll_spec (st : CBState) (ws : List Nat) (hv : st.Valid)
     (hws : ∀ w ∈ ws, w < st.gates.length) :
@@ -971,6 +993,19 @@ private theorem ldWireStep_lookupWires_bounds {ws : LDWireStep} {len wFalse : Na
   | none => exact ⟨hfb, hfb, hfb⟩
   | some wl => exact hb.2.2.2 wl (List.mem_of_find?_eq_some hf)
 
+private theorem lits_find_mem {lits : List LDWireLit} {wF v : Nat} (hv : v ∈ lits.map LDWireLit.var) :
+    ∃ w ∈ lits, w.var = v ∧
+      let p := (LDWireStep.mk wF wF wF lits).lookupWires wF v
+      w.wPos = p.1 ∧ w.wNeg = p.2.1 ∧ w.wStar = p.2.2 := by
+  dsimp only [LDWireStep.lookupWires]
+  cases hf : lits.find? (fun u => u.var == v) with
+  | some u =>
+      exact ⟨u, List.mem_of_find?_eq_some hf, eq_of_beq (List.find?_eq_some_iff_append.mp hf).1,
+        rfl, rfl, rfl⟩
+  | none =>
+      exfalso; rcases List.mem_map.mp hv with ⟨u, hu, huv⟩
+      have := List.find?_eq_none.mp hf u hu; simp [huv] at this
+
 private theorem buildMergeWireLit_bounds {cb : CBState} (wFalse piv : Nat)
     {wsL wsR : LDWireStep} (hv : cb.Valid) (hfb : wFalse < cb.gates.length)
     (hbL : wsL.InBounds cb.gates.length) (hbR : wsR.InBounds cb.gates.length) (v : Nat) :
@@ -1487,186 +1522,136 @@ private theorem ldWireResolvePrepare_spec {cb : CBState} (wFalse piv wV₀ : Nat
          cb'.evalAt A x wl.wNeg = decide (⟨wl.var, .neg⟩ ∈ ldMergeClauses dL dR piv) ∧
          cb'.evalAt A x wl.wStar = decide (⟨wl.var, .star⟩ ∈ ldMergeClauses dL dR piv))) := by
   dsimp only [ldWireResolvePrepare]
-  have hL_act : wsL.wActive < cb.gates.length := hbL.1
-  have hR_act : wsR.wActive < cb.gates.length := hbR.1
-  have hP_dir : prev.wLockDir < cb.gates.length := hbPrev.2.2.1
   rcases h1 : cb.mkIte prev.wLockDir wsR.wActive wsL.wActive with ⟨c1, lockAct⟩
-  have sp1 := cbState_mkIte_spec cb prev.wLockDir wsR.wActive wsL.wActive hv hP_dir hR_act hL_act
-  rw [h1] at sp1; dsimp only at sp1
+  have sp1 := cbState_mkIte_spec cb prev.wLockDir wsR.wActive wsL.wActive hv hbPrev.2.2.1 hbR.1 hbL.1
+  rw [h1] at sp1; dsimp only at sp1; have e1 := cbext sp1
   rcases h2 : muxWireLitList c1 wFalse prev.wLockDir wsR wsL vars with ⟨c2, litsLock⟩
-  have sp2 := muxWireLitList_spec wFalse prev.wLockDir sp1.2.2.2.1 (by omega) (by omega)
-    (ldWireStep_inBounds_mono sp1.2.1 hbR) (ldWireStep_inBounds_mono sp1.2.1 hbL) vars
-  rw [h2] at sp2; dsimp only at sp2
+  have sp2 := muxWireLitList_spec wFalse prev.wLockDir e1.valid (e1.lt hfb) (e1.lt hbPrev.2.2.1)
+    (ldWireStep_inBounds_mono e1.le hbR) (ldWireStep_inBounds_mono e1.le hbL) vars
+  rw [h2] at sp2; dsimp only at sp2; have e2 := cbext_m sp2; have e02 := e1 ▸c e2
   rcases h3 : c2.mkIte wV₀ wsR.wActive wsL.wActive with ⟨c3, pivAct⟩
-  have sp3 := cbState_mkIte_spec c2 wV₀ wsR.wActive wsL.wActive sp2.2.2.2.1
-    (by omega) (by omega) (by omega)
-  rw [h3] at sp3; dsimp only at sp3
+  have sp3 := cbState_mkIte_spec c2 wV₀ wsR.wActive wsL.wActive e2.valid
+    (e02.lt hwv) (e02.lt hbR.1) (e02.lt hbL.1)
+  rw [h3] at sp3; dsimp only at sp3; have e3 := cbext sp3; have e03 := e02 ▸c e3
   rcases h4 : muxWireLitList c3 wFalse wV₀ wsR wsL vars with ⟨c4, litsPiv⟩
-  have sp4 := muxWireLitList_spec wFalse wV₀ sp3.2.2.2.1 (by omega) (by omega)
-    (ldWireStep_inBounds_mono (by omega) hbR) (ldWireStep_inBounds_mono (by omega) hbL) vars
-  rw [h4] at sp4; dsimp only at sp4
-  have hc4_ge : cb.gates.length ≤ c4.gates.length := by omega
+  have sp4 := muxWireLitList_spec wFalse wV₀ e3.valid (e03.lt hfb) (e03.lt hwv)
+    (ldWireStep_inBounds_mono e03.le hbR) (ldWireStep_inBounds_mono e03.le hbL) vars
+  rw [h4] at sp4; dsimp only at sp4; have e4 := cbext_m sp4; have e04 := e03 ▸c e4
   have hbPL := ldWireStep_lookupWires_bounds hbL hfb piv
   have hbNR := ldWireStep_lookupWires_bounds hbR hfb piv
   rcases hpL : wsL.lookupWires wFalse piv with ⟨pivPosL, pivNegL_u, pivStarL_u⟩
   rcases hpR : wsR.lookupWires wFalse piv with ⟨pivPosR_u, pivNegR, pivStarR_u⟩
   rw [hpL] at hbPL; rw [hpR] at hbNR; dsimp only at hbPL hbNR
-  have hpPL_lt : pivPosL < cb.gates.length := hbPL.1
-  have hpNR_lt : pivNegR < cb.gates.length := hbNR.2.1
   rcases h5 : c4.mkNot pivPosL with ⟨c5, notPivL⟩
-  have sp5 := cbState_mkNot_spec c4 pivPosL sp4.2.2.2.1 (by omega); rw [h5] at sp5; dsimp only at sp5
+  have sp5 := cbState_mkNot_spec c4 pivPosL e4.valid (e04.lt hbPL.1); rw [h5] at sp5; dsimp only at sp5
+  have e5 := cbext sp5; have e05 := e04 ▸c e5
   rcases h6 : c5.mkNot pivNegR with ⟨c6, notPivR⟩
-  have sp6 := cbState_mkNot_spec c5 pivNegR sp5.2.2.2.1 (by omega); rw [h6] at sp6; dsimp only at sp6
+  have sp6 := cbState_mkNot_spec c5 pivNegR e5.valid (e05.lt hbNR.2.1); rw [h6] at sp6; dsimp only at sp6
+  have e6 := cbext sp6; have e06 := e05 ▸c e6
   rcases h7 : c6.mkAnd wsL.wActive wsR.wActive with ⟨c7, bothAct⟩
-  have sp7 := cbState_mkAnd_spec c6 wsL.wActive wsR.wActive sp6.2.2.2.1 (by omega) (by omega)
-  rw [h7] at sp7; dsimp only at sp7
+  have sp7 := cbState_mkAnd_spec c6 wsL.wActive wsR.wActive e6.valid (e06.lt hbL.1) (e06.lt hbR.1)
+  rw [h7] at sp7; dsimp only at sp7; have e7 := cbext sp7; have e47 := e5 ▸c e6 ▸c e7
   rcases h8 : c7.mkAnd wsL.wActive notPivL with ⟨c8, useLeft⟩
-  have sp8 := cbState_mkAnd_spec c7 wsL.wActive notPivL sp7.2.2.2.1 (by omega) (by omega)
-  rw [h8] at sp8; dsimp only at sp8
-  have hc8_ge : c4.gates.length ≤ c8.gates.length := by omega
+  have sp8 := cbState_mkAnd_spec c7 wsL.wActive notPivL e7.valid
+    ((e06 ▸c e7).lt hbL.1) ((e6 ▸c e7).lt sp5.2.2.2.2.1)
+  rw [h8] at sp8; dsimp only at sp8; have e8 := cbext sp8; have e48 := e47 ▸c e8; have e08 := e04 ▸c e48
   rcases h9 : c8.mkNot useLeft with ⟨c9, notUseLeft⟩
-  have sp9 := cbState_mkNot_spec c8 useLeft sp8.2.2.2.1 sp8.2.2.2.2.1; rw [h9] at sp9; dsimp only at sp9
+  have sp9 := cbState_mkNot_spec c8 useLeft e8.valid sp8.2.2.2.2.1; rw [h9] at sp9; dsimp only at sp9
+  have e9 := cbext sp9
   rcases h10 : c9.mkAnd notUseLeft notPivR with ⟨c10, missR⟩
-  have sp10 := cbState_mkAnd_spec c9 notUseLeft notPivR sp9.2.2.2.1 sp9.2.2.2.2.1 (by omega)
-  rw [h10] at sp10; dsimp only at sp10
+  have sp10 := cbState_mkAnd_spec c9 notUseLeft notPivR e9.valid sp9.2.2.2.2.1
+    (((e7 ▸c e8) ▸c e9).lt sp6.2.2.2.2.1)
+  rw [h10] at sp10; dsimp only at sp10; have e10 := cbext sp10; have e8_10 := e9 ▸c e10
   rcases h11 : c10.mkAnd wsR.wActive missR with ⟨c11, useRight⟩
-  have sp11 := cbState_mkAnd_spec c10 wsR.wActive missR sp10.2.2.2.1 (by omega) sp10.2.2.2.2.1
-  rw [h11] at sp11; dsimp only at sp11
+  have sp11 := cbState_mkAnd_spec c10 wsR.wActive missR e10.valid ((e08 ▸c e8_10).lt hbR.1) sp10.2.2.2.2.1
+  rw [h11] at sp11; dsimp only at sp11; have e11 := cbext sp11; have e8_11 := e8_10 ▸c e11
   rcases h12 : c11.mkAnd bothAct pivPosL with ⟨c12, doMerge0⟩
-  have sp12 := cbState_mkAnd_spec c11 bothAct pivPosL sp11.2.2.2.1 (by omega) (by omega)
-  rw [h12] at sp12; dsimp only at sp12
+  have sp12 := cbState_mkAnd_spec c11 bothAct pivPosL e11.valid
+    ((e8 ▸c e8_11).lt sp7.2.2.2.2.1) ((e08 ▸c e8_11).lt hbPL.1)
+  rw [h12] at sp12; dsimp only at sp12; have e12 := cbext sp12; have e8_12 := e8_11 ▸c e12
   rcases h13 : c12.mkAnd doMerge0 pivNegR with ⟨c13, doMerge⟩
-  have sp13 := cbState_mkAnd_spec c12 doMerge0 pivNegR sp12.2.2.2.1 sp12.2.2.2.2.1 (by omega)
-  rw [h13] at sp13; dsimp only at sp13
-  have hc13_ge : c8.gates.length ≤ c13.gates.length := by omega
+  have sp13 := cbState_mkAnd_spec c12 doMerge0 pivNegR e12.valid sp12.2.2.2.2.1
+    ((e08 ▸c e8_12).lt hbNR.2.1)
+  rw [h13] at sp13; dsimp only at sp13; have e13 := cbext sp13; have e8_13 := e8_12 ▸c e13
+  have e4_13 := e48 ▸c e8_13; have e0_13 := e04 ▸c e4_13
   rcases h14 : buildMergeWireList c13 wFalse piv wsL wsR vars with ⟨c14, litsMerge⟩
-  have sp14 := buildMergeWireList_bounds wFalse piv sp13.2.2.2.1 (by omega)
-    (ldWireStep_inBounds_mono (by omega) hbL) (ldWireStep_inBounds_mono (by omega) hbR) vars
+  have sp14 := buildMergeWireList_bounds wFalse piv e13.valid (e0_13.lt hfb)
+    (ldWireStep_inBounds_mono e0_13.le hbL) (ldWireStep_inBounds_mono e0_13.le hbR) vars
   rw [h14] at sp14; dsimp only at sp14
+  have e14 : CBExt c13 c14 := ⟨sp14.1, sp14.2.1, sp14.2.2.2.1, sp14.2.2.2.2.2.2⟩
+  have e8_14 := e8_13 ▸c e14; have e4_14 := e48 ▸c e8_14; have e3_14 := e4 ▸c e4_14
+  have e2_14 := e3 ▸c e3_14; have e1_14 := e2 ▸c e2_14; have e0_14 := e1 ▸c e1_14
   dsimp only
-  have hvc : c14.varCount = cb.varCount :=
-    sp14.1.trans (sp13.1.trans (sp12.1.trans (sp11.1.trans (sp10.1.trans (sp9.1.trans
-      (sp8.1.trans (sp7.1.trans (sp6.1.trans (sp5.1.trans (sp4.1.trans (sp3.1.trans
-        (sp2.1.trans sp1.1))))))))))))
-  have hm4 : ∀ A' x' w, w < cb.gates.length → c4.evalAt A' x' w = cb.evalAt A' x' w := fun A' x' w hw => by
-    rw [sp4.2.2.2.2.2.2.1 A' x' w (by omega), sp3.2.2.2.2.2.1 A' x' w (by omega),
-      sp2.2.2.2.2.2.2.1 A' x' w (by omega), sp1.2.2.2.2.2.1 A' x' w hw]
-  have hm8 : ∀ A' x' w, w < c4.gates.length → c8.evalAt A' x' w = c4.evalAt A' x' w := fun A' x' w hw => by
-    rw [sp8.2.2.2.2.2.1 A' x' w (by omega), sp7.2.2.2.2.2.1 A' x' w (by omega),
-      sp6.2.2.2.2.2.1 A' x' w (by omega), sp5.2.2.2.2.2.1 A' x' w hw]
-  have hm13 : ∀ A' x' w, w < c8.gates.length → c13.evalAt A' x' w = c8.evalAt A' x' w := fun A' x' w hw => by
-    rw [sp13.2.2.2.2.2.1 A' x' w (by omega), sp12.2.2.2.2.2.1 A' x' w (by omega),
-      sp11.2.2.2.2.2.1 A' x' w (by omega), sp10.2.2.2.2.2.1 A' x' w (by omega),
-      sp9.2.2.2.2.2.1 A' x' w hw]
-  have hm13_0 : ∀ A' x' w, w < cb.gates.length → c13.evalAt A' x' w = cb.evalAt A' x' w := fun A' x' w hw =>
-    (hm13 A' x' w (by omega)).trans ((hm8 A' x' w (by omega)).trans (hm4 A' x' w hw))
-  have hm14_13 : ∀ A' x' w, w < c13.gates.length → c14.evalAt A' x' w = c13.evalAt A' x' w :=
-    sp14.2.2.2.2.2.2
-  have hm14 : ∀ A' x' w, w < cb.gates.length → c14.evalAt A' x' w = cb.evalAt A' x' w := fun A' x' w hw =>
-    (hm14_13 A' x' w (by omega)).trans (hm13_0 A' x' w hw)
-  have hc14_ge : cb.gates.length ≤ c14.gates.length := by omega
   have hpr_ib : LDResolveWirePrep.InBounds c14.gates.length
       ⟨lockAct, litsLock, pivAct, litsPiv, useLeft, useRight, doMerge, litsMerge⟩ := by
-    dsimp only [LDResolveWirePrep.InBounds]
-    refine ⟨Nat.lt_of_lt_of_le sp1.2.2.2.2.1 (by omega), Nat.lt_of_lt_of_le sp3.2.2.2.2.1 (by omega),
-      Nat.lt_of_lt_of_le sp8.2.2.2.2.1 (by omega), Nat.lt_of_lt_of_le sp11.2.2.2.2.1 (by omega),
-      Nat.lt_of_lt_of_le sp13.2.2.2.2.1 sp14.2.1, ?_, ?_, sp14.2.2.2.2.2.1⟩
-    · intro wl hwl; have h := sp2.2.2.2.2.2.1 wl hwl; exact ⟨by omega, by omega, by omega⟩
-    · intro wl hwl; have h := sp4.2.2.2.2.2.1 wl hwl; exact ⟨by omega, by omega, by omega⟩
-  refine ⟨hvc, hc14_ge, by omega, sp14.2.2.2.1, hpr_ib, sp2.2.2.2.2.1, sp4.2.2.2.2.1,
-    sp14.2.2.2.2.1, hm14, ?_⟩
+    refine ⟨e1_14.lt sp1.2.2.2.2.1, e3_14.lt sp3.2.2.2.2.1, e8_14.lt sp8.2.2.2.2.1,
+      (e12 ▸c e13 ▸c e14).lt sp11.2.2.2.2.1, e14.lt sp13.2.2.2.2.1, ?_, ?_, sp14.2.2.2.2.2.1⟩
+    · intro wl hwl; have h := sp2.2.2.2.2.2.1 wl hwl; exact ⟨e2_14.lt h.1, e2_14.lt h.2.1, e2_14.lt h.2.2⟩
+    · intro wl hwl; have h := sp4.2.2.2.2.2.1 wl hwl; exact ⟨e4_14.lt h.1, e4_14.lt h.2.1, e4_14.lt h.2.2⟩
+  refine ⟨e0_14.vc, e0_14.le, by omega, e0_14.valid, hpr_ib, sp2.2.2.2.2.1, sp4.2.2.2.2.1,
+    sp14.2.2.2.2.1, e0_14.pres, ?_⟩
   have hLockAct : c14.evalAt A x lockAct =
       if cb.evalAt A x prev.wLockDir then cb.evalAt A x wsR.wActive else cb.evalAt A x wsL.wActive := by
-    rw [hm14_13 A x lockAct (by omega), hm13 A x lockAct (by omega), hm8 A x lockAct (by omega),
-      sp4.2.2.2.2.2.2.1 A x lockAct (by omega), sp3.2.2.2.2.2.1 A x lockAct (by omega),
-      sp2.2.2.2.2.2.2.1 A x lockAct sp1.2.2.2.2.1, sp1.2.2.2.2.2.2 A x]
+    rw [e1_14.pres A x lockAct sp1.2.2.2.2.1, sp1.2.2.2.2.2.2 A x]
   have hPivAct : c14.evalAt A x pivAct =
       if cb.evalAt A x wV₀ then cb.evalAt A x wsR.wActive else cb.evalAt A x wsL.wActive := by
-    rw [hm14_13 A x pivAct (by omega), hm13 A x pivAct (by omega), hm8 A x pivAct (by omega),
-      sp4.2.2.2.2.2.2.1 A x pivAct sp3.2.2.2.2.1, sp3.2.2.2.2.2.2 A x,
-      sp2.2.2.2.2.2.2.1 A x wV₀ (by omega), sp1.2.2.2.2.2.1 A x wV₀ hwv,
-      sp2.2.2.2.2.2.2.1 A x wsR.wActive (by omega), sp1.2.2.2.2.2.1 A x wsR.wActive hbR.1,
-      sp2.2.2.2.2.2.2.1 A x wsL.wActive (by omega), sp1.2.2.2.2.2.1 A x wsL.wActive hbL.1]
+    rw [e3_14.pres A x pivAct sp3.2.2.2.2.1, sp3.2.2.2.2.2.2 A x,
+      e02.pres A x wV₀ hwv, e02.pres A x wsR.wActive hbR.1, e02.pres A x wsL.wActive hbL.1]
   have hUseLeft : c14.evalAt A x useLeft = (cb.evalAt A x wsL.wActive && !cb.evalAt A x pivPosL) := by
-    rw [hm14_13 A x useLeft (by omega), hm13 A x useLeft sp8.2.2.2.2.1, sp8.2.2.2.2.2.2 A x,
-      sp7.2.2.2.2.2.1 A x wsL.wActive (by omega), sp6.2.2.2.2.2.1 A x wsL.wActive (by omega),
-      sp5.2.2.2.2.2.1 A x wsL.wActive (by omega), hm4 A x wsL.wActive hbL.1,
-      sp7.2.2.2.2.2.1 A x notPivL (by omega), sp6.2.2.2.2.2.1 A x notPivL sp5.2.2.2.2.1,
-      sp5.2.2.2.2.2.2 A x, hm4 A x pivPosL hbPL.1]
+    rw [e8_14.pres A x useLeft sp8.2.2.2.2.1, sp8.2.2.2.2.2.2 A x,
+      (e5 ▸c e6 ▸c e7).pres A x wsL.wActive (e04.lt hbL.1), e04.pres A x wsL.wActive hbL.1,
+      (e6 ▸c e7).pres A x notPivL sp5.2.2.2.2.1, sp5.2.2.2.2.2.2 A x, e04.pres A x pivPosL hbPL.1]
   have hUseRight : c14.evalAt A x useRight =
       (cb.evalAt A x wsR.wActive && !(cb.evalAt A x wsL.wActive && !cb.evalAt A x pivPosL) &&
         !cb.evalAt A x pivNegR) := by
     have huL8 : c8.evalAt A x useLeft = (cb.evalAt A x wsL.wActive && !cb.evalAt A x pivPosL) := by
-      rw [← hUseLeft, hm14_13 A x useLeft (by omega), hm13 A x useLeft sp8.2.2.2.2.1]
-    rw [hm14_13 A x useRight (by omega), sp13.2.2.2.2.2.1 A x useRight (by omega),
-      sp12.2.2.2.2.2.1 A x useRight sp11.2.2.2.2.1, sp11.2.2.2.2.2.2 A x,
-      sp10.2.2.2.2.2.1 A x wsR.wActive (by omega), sp9.2.2.2.2.2.1 A x wsR.wActive (by omega),
-      hm8 A x wsR.wActive (by omega), hm4 A x wsR.wActive hbR.1,
+      rw [← hUseLeft, e8_14.pres A x useLeft sp8.2.2.2.2.1]
+    rw [(e12 ▸c e13 ▸c e14).pres A x useRight sp11.2.2.2.2.1, sp11.2.2.2.2.2.2 A x,
+      e8_10.pres A x wsR.wActive (e08.lt hbR.1), e08.pres A x wsR.wActive hbR.1,
       sp10.2.2.2.2.2.2 A x, sp9.2.2.2.2.2.2 A x, huL8,
-      sp9.2.2.2.2.2.1 A x notPivR (by omega), sp8.2.2.2.2.2.1 A x notPivR (by omega),
-      sp7.2.2.2.2.2.1 A x notPivR sp6.2.2.2.2.1, sp6.2.2.2.2.2.2 A x,
-      sp5.2.2.2.2.2.1 A x pivNegR (by omega), hm4 A x pivNegR hbNR.2.1]
+      (e7 ▸c e8 ▸c e9).pres A x notPivR sp6.2.2.2.2.1, sp6.2.2.2.2.2.2 A x,
+      e05.pres A x pivNegR hbNR.2.1]
     cases cb.evalAt A x wsR.wActive <;> cases (cb.evalAt A x wsL.wActive && !cb.evalAt A x pivPosL) <;>
       cases cb.evalAt A x pivNegR <;> rfl
   have hDoMerge : c14.evalAt A x doMerge =
       (cb.evalAt A x wsL.wActive && cb.evalAt A x wsR.wActive &&
         cb.evalAt A x pivPosL && cb.evalAt A x pivNegR) := by
     have hboth : c11.evalAt A x bothAct = (cb.evalAt A x wsL.wActive && cb.evalAt A x wsR.wActive) := by
-      rw [sp11.2.2.2.2.2.1 A x bothAct (by omega), sp10.2.2.2.2.2.1 A x bothAct (by omega),
-        sp9.2.2.2.2.2.1 A x bothAct (by omega), sp8.2.2.2.2.2.1 A x bothAct sp7.2.2.2.2.1,
-        sp7.2.2.2.2.2.2 A x, sp6.2.2.2.2.2.1 A x wsL.wActive (by omega),
-        sp5.2.2.2.2.2.1 A x wsL.wActive (by omega), hm4 A x wsL.wActive hbL.1,
-        sp6.2.2.2.2.2.1 A x wsR.wActive (by omega), sp5.2.2.2.2.2.1 A x wsR.wActive (by omega),
-        hm4 A x wsR.wActive hbR.1]
-    rw [hm14_13 A x doMerge sp13.2.2.2.2.1, sp13.2.2.2.2.2.2 A x, sp12.2.2.2.2.2.2 A x, hboth,
-      sp11.2.2.2.2.2.1 A x pivPosL (by omega), sp10.2.2.2.2.2.1 A x pivPosL (by omega),
-      sp9.2.2.2.2.2.1 A x pivPosL (by omega), hm8 A x pivPosL (by omega), hm4 A x pivPosL hbPL.1,
-      sp12.2.2.2.2.2.1 A x pivNegR (by omega), sp11.2.2.2.2.2.1 A x pivNegR (by omega),
-      sp10.2.2.2.2.2.1 A x pivNegR (by omega), sp9.2.2.2.2.2.1 A x pivNegR (by omega),
-      hm8 A x pivNegR (by omega), hm4 A x pivNegR hbNR.2.1]
+      rw [(e8 ▸c e8_11).pres A x bothAct sp7.2.2.2.2.1, sp7.2.2.2.2.2.2 A x,
+        e06.pres A x wsL.wActive hbL.1, e06.pres A x wsR.wActive hbR.1]
+    rw [e14.pres A x doMerge sp13.2.2.2.2.1, sp13.2.2.2.2.2.2 A x, sp12.2.2.2.2.2.2 A x, hboth,
+      (e08 ▸c e8_11).pres A x pivPosL hbPL.1, (e08 ▸c e8_12).pres A x pivNegR hbNR.2.1]
   refine ⟨hLockAct, hPivAct, hUseLeft, hUseRight, hDoMerge, ?_, ?_, ?_⟩
   · intro wl hwl
-    have hwb := sp2.2.2.2.2.2.1 wl hwl
-    have h2e := sp2.2.2.2.2.2.2.2 A x wl hwl
+    have hwb := sp2.2.2.2.2.2.1 wl hwl; have h2e := sp2.2.2.2.2.2.2.2 A x wl hwl
     have hR := ldWireStep_lookupWires_bounds hbR hfb wl.var
     have hL := ldWireStep_lookupWires_bounds hbL hfb wl.var
     rcases hpR' : wsR.lookupWires wFalse wl.var with ⟨rP, rN, rS⟩
     rcases hpL' : wsL.lookupWires wFalse wl.var with ⟨lP, lN, lS⟩
     rw [hpR'] at hR h2e; rw [hpL'] at hL h2e; dsimp only at hR hL h2e ⊢
-    rw [hm14_13 A x wl.wPos (by omega), hm13 A x wl.wPos (by omega), hm8 A x wl.wPos (by omega),
-      sp4.2.2.2.2.2.2.1 A x wl.wPos (by omega), sp3.2.2.2.2.2.1 A x wl.wPos (by omega), h2e.1,
-      hm14_13 A x wl.wNeg (by omega), hm13 A x wl.wNeg (by omega), hm8 A x wl.wNeg (by omega),
-      sp4.2.2.2.2.2.2.1 A x wl.wNeg (by omega), sp3.2.2.2.2.2.1 A x wl.wNeg (by omega), h2e.2.1,
-      hm14_13 A x wl.wStar (by omega), hm13 A x wl.wStar (by omega), hm8 A x wl.wStar (by omega),
-      sp4.2.2.2.2.2.2.1 A x wl.wStar (by omega), sp3.2.2.2.2.2.1 A x wl.wStar (by omega), h2e.2.2,
-      sp1.2.2.2.2.2.1 A x prev.wLockDir hbPrev.2.2.1,
-      sp1.2.2.2.2.2.1 A x rP hR.1, sp1.2.2.2.2.2.1 A x lP hL.1,
-      sp1.2.2.2.2.2.1 A x rN hR.2.1, sp1.2.2.2.2.2.1 A x lN hL.2.1,
-      sp1.2.2.2.2.2.1 A x rS hR.2.2, sp1.2.2.2.2.2.1 A x lS hL.2.2]
+    rw [e2_14.pres A x wl.wPos hwb.1, h2e.1, e2_14.pres A x wl.wNeg hwb.2.1, h2e.2.1,
+      e2_14.pres A x wl.wStar hwb.2.2, h2e.2.2,
+      e1.pres A x prev.wLockDir hbPrev.2.2.1, e1.pres A x rP hR.1, e1.pres A x lP hL.1,
+      e1.pres A x rN hR.2.1, e1.pres A x lN hL.2.1, e1.pres A x rS hR.2.2, e1.pres A x lS hL.2.2]
     exact ⟨rfl, rfl, rfl⟩
   · intro wl hwl
-    have hwb := sp4.2.2.2.2.2.1 wl hwl
-    have h4e := sp4.2.2.2.2.2.2.2 A x wl hwl
+    have hwb := sp4.2.2.2.2.2.1 wl hwl; have h4e := sp4.2.2.2.2.2.2.2 A x wl hwl
     have hR := ldWireStep_lookupWires_bounds hbR hfb wl.var
     have hL := ldWireStep_lookupWires_bounds hbL hfb wl.var
     rcases hpR' : wsR.lookupWires wFalse wl.var with ⟨rP, rN, rS⟩
     rcases hpL' : wsL.lookupWires wFalse wl.var with ⟨lP, lN, lS⟩
     rw [hpR'] at hR h4e; rw [hpL'] at hL h4e; dsimp only at hR hL h4e ⊢
-    have hm3 : ∀ w, w < cb.gates.length → c3.evalAt A x w = cb.evalAt A x w := fun w hw => by
-      rw [sp3.2.2.2.2.2.1 A x w (by omega), sp2.2.2.2.2.2.2.1 A x w (by omega),
-        sp1.2.2.2.2.2.1 A x w hw]
-    rw [hm14_13 A x wl.wPos (by omega), hm13 A x wl.wPos (by omega), hm8 A x wl.wPos hwb.1, h4e.1,
-      hm14_13 A x wl.wNeg (by omega), hm13 A x wl.wNeg (by omega), hm8 A x wl.wNeg hwb.2.1, h4e.2.1,
-      hm14_13 A x wl.wStar (by omega), hm13 A x wl.wStar (by omega), hm8 A x wl.wStar hwb.2.2, h4e.2.2,
-      hm3 wV₀ hwv, hm3 rP hR.1, hm3 lP hL.1, hm3 rN hR.2.1, hm3 lN hL.2.1,
-      hm3 rS hR.2.2, hm3 lS hL.2.2]
+    rw [e4_14.pres A x wl.wPos hwb.1, h4e.1, e4_14.pres A x wl.wNeg hwb.2.1, h4e.2.1,
+      e4_14.pres A x wl.wStar hwb.2.2, h4e.2.2,
+      e03.pres A x wV₀ hwv, e03.pres A x rP hR.1, e03.pres A x lP hL.1,
+      e03.pres A x rN hR.2.1, e03.pres A x lN hL.2.1, e03.pres A x rS hR.2.2, e03.pres A x lS hL.2.2]
     exact ⟨rfl, rfl, rfl⟩
   · intro dL dR hcL hcR hndL hndR hsubL hsubR
-    have sp14s := buildMergeWireList_spec (wFalse := wFalse) (piv := piv) sp13.2.2.2.1 (by omega)
-      (ldWireStep_inBounds_mono (by omega) hbL) (ldWireStep_inBounds_mono (by omega) hbR)
-      hndL hndR hsubL hsubR ((hm13_0 A x wFalse hfb).trans hf_ev)
-      (ldWireStep_represents_mono hbL (hm13_0 A x) hrepL)
-      (ldWireStep_represents_mono hbR (hm13_0 A x) hrepR) hcL hcR vars
+    have sp14s := buildMergeWireList_spec (wFalse := wFalse) (piv := piv) e13.valid (e0_13.lt hfb)
+      (ldWireStep_inBounds_mono e0_13.le hbL) (ldWireStep_inBounds_mono e0_13.le hbR)
+      hndL hndR hsubL hsubR ((e0_13.pres A x wFalse hfb).trans hf_ev)
+      (ldWireStep_represents_mono hbL (e0_13.pres A x) hrepL)
+      (ldWireStep_represents_mono hbR (e0_13.pres A x) hrepR) hcL hcR vars
     rw [h14] at sp14s; exact sp14s.2.2.2.2.2.2.2
 
 private theorem ldWireResolveFinish_spec {cb : CBState} (wFalse v₀ wV₀ piv : Nat)
@@ -1712,344 +1697,270 @@ private theorem ldWireResolveFinish_spec {cb : CBState} (wFalse v₀ wV₀ piv :
         cb'.evalAt A' x' wl.wNeg = cb.evalAt A' x' wSrc.2.1 ∧
         cb'.evalAt A' x' wl.wStar = cb.evalAt A' x' wSrc.2.2) := by
   dsimp only [ldWireResolveFinish]
-  have hP_act : prev.wActive < cb.gates.length := hbPrev.1
-  have hP_loc : prev.wLocked < cb.gates.length := hbPrev.2.1
-  have hP_dir : prev.wLockDir < cb.gates.length := hbPrev.2.2.1
-  have hPr_lk : pr.lockAct < cb.gates.length := hprB.1
-  have hPr_pv : pr.pivAct < cb.gates.length := hprB.2.1
-  have hPr_ul : pr.useLeft < cb.gates.length := hprB.2.2.1
-  have hPr_ur : pr.useRight < cb.gates.length := hprB.2.2.2.1
-  have hPr_dm : pr.doMerge < cb.gates.length := hprB.2.2.2.2.1
   rcases h15 : (if piv = v₀ then (cb, pr.pivAct) else
       let (ca, a1) := cb.mkOr pr.useRight pr.doMerge
       ca.mkOr pr.useLeft a1) with ⟨c15, unAct⟩
-  have sp15 : c15.varCount = cb.varCount ∧ cb.gates.length ≤ c15.gates.length ∧
-      c15.gates.length ≤ cb.gates.length + 8 ∧ c15.Valid ∧ unAct < c15.gates.length ∧
-      (∀ A' x' w, w < cb.gates.length → c15.evalAt A' x' w = cb.evalAt A' x' w) ∧
+  have h15_spec : CBExt cb c15 ∧ c15.gates.length ≤ cb.gates.length + 8 ∧ unAct < c15.gates.length ∧
       (∀ A' x', c15.evalAt A' x' unAct =
         if piv = v₀ then cb.evalAt A' x' pr.pivAct
         else cb.evalAt A' x' pr.useLeft || (cb.evalAt A' x' pr.useRight || cb.evalAt A' x' pr.doMerge)) := by
     by_cases hpv : piv = v₀
     · simp only [hpv, ↓reduceIte] at h15; cases h15
-      refine ⟨rfl, Nat.le_refl _, by omega, hv, hprB.2.1, fun _ _ _ _ => rfl, fun A' x' => ?_⟩
-      simp [hpv]
+      exact ⟨CBExt.refl cb hv, by omega, hprB.2.1, fun A' x' => by simp [hpv]⟩
     · simp only [hpv, ↓reduceIte] at h15
       rcases ha : cb.mkOr pr.useRight pr.doMerge with ⟨ca, a1⟩
       have spa := cbState_mkOr_spec cb pr.useRight pr.doMerge hv hprB.2.2.2.1 hprB.2.2.2.2.1
-      rw [ha] at spa h15; dsimp only at spa h15
-      have spb := cbState_mkOr_spec ca pr.useLeft a1 spa.2.2.2.1
-        (Nat.lt_of_lt_of_le hprB.2.2.1 spa.2.1) spa.2.2.2.2.1
-      rw [h15] at spb; dsimp only at spb
-      refine ⟨spb.1.trans spa.1, by omega, by omega, spb.2.2.2.1, spb.2.2.2.2.1,
-        fun A' x' w hw => ?_, fun A' x' => ?_⟩
-      · rw [spb.2.2.2.2.2.1 A' x' w (by omega), spa.2.2.2.2.2.1 A' x' w hw]
-      · simp only [hpv, ↓reduceIte]
-        rw [spb.2.2.2.2.2.2 A' x', spa.2.2.2.2.2.1 A' x' pr.useLeft hprB.2.2.1, spa.2.2.2.2.2.2 A' x']
+      rw [ha] at spa h15; dsimp only at spa h15; have ea := cbext spa
+      have spb := cbState_mkOr_spec ca pr.useLeft a1 ea.valid (ea.lt hprB.2.2.1) spa.2.2.2.2.1
+      rw [h15] at spb; dsimp only at spb; have eb := cbext spb
+      refine ⟨ea ▸c eb, by omega, spb.2.2.2.2.1, fun A' x' => ?_⟩
+      simp only [hpv, ↓reduceIte]
+      rw [spb.2.2.2.2.2.2 A' x', ea.pres A' x' pr.useLeft hprB.2.2.1, spa.2.2.2.2.2.2 A' x']
+  rcases h15_spec with ⟨e15, hle15, hunAct_lt, he15⟩
   rcases h16 : (if piv = v₀ then (c15, pr.pivAct) else c15.mkOr pr.useLeft pr.useRight) with ⟨c16, unLocked⟩
-  have sp16 : c16.varCount = c15.varCount ∧ c15.gates.length ≤ c16.gates.length ∧
-      c16.gates.length ≤ c15.gates.length + 4 ∧ c16.Valid ∧ unLocked < c16.gates.length ∧
-      (∀ A' x' w, w < c15.gates.length → c16.evalAt A' x' w = c15.evalAt A' x' w) ∧
+  have h16_spec : CBExt c15 c16 ∧ c16.gates.length ≤ c15.gates.length + 4 ∧ unLocked < c16.gates.length ∧
       (∀ A' x', c16.evalAt A' x' unLocked =
         if piv = v₀ then cb.evalAt A' x' pr.pivAct
         else cb.evalAt A' x' pr.useLeft || cb.evalAt A' x' pr.useRight) := by
     by_cases hpv : piv = v₀
     · simp only [hpv, ↓reduceIte] at h16; cases h16
-      refine ⟨rfl, Nat.le_refl _, by omega, sp15.2.2.2.1, by omega,
-        fun _ _ _ _ => rfl, fun A' x' => ?_⟩
-      simp [hpv, sp15.2.2.2.2.2.1 A' x' pr.pivAct hprB.2.1]
+      exact ⟨CBExt.refl c15 e15.valid, by omega, e15.lt hprB.2.1,
+        fun A' x' => by simp [hpv, e15.pres A' x' pr.pivAct hprB.2.1]⟩
     · simp only [hpv, ↓reduceIte] at h16
-      have spb := cbState_mkOr_spec c15 pr.useLeft pr.useRight sp15.2.2.2.1
-        (by omega) (by omega)
+      have spb := cbState_mkOr_spec c15 pr.useLeft pr.useRight e15.valid (e15.lt hprB.2.2.1) (e15.lt hprB.2.2.2.1)
       rw [h16] at spb; dsimp only at spb
-      refine ⟨spb.1, by omega, by omega, spb.2.2.2.1, spb.2.2.2.2.1, spb.2.2.2.2.2.1, fun A' x' => ?_⟩
+      refine ⟨cbext spb, by omega, spb.2.2.2.2.1, fun A' x' => ?_⟩
       simp only [hpv, ↓reduceIte]
-      rw [spb.2.2.2.2.2.2 A' x', sp15.2.2.2.2.2.1 A' x' pr.useLeft hprB.2.2.1,
-        sp15.2.2.2.2.2.1 A' x' pr.useRight hprB.2.2.2.1]
+      rw [spb.2.2.2.2.2.2 A' x', e15.pres A' x' pr.useLeft hprB.2.2.1, e15.pres A' x' pr.useRight hprB.2.2.2.1]
+  rcases h16_spec with ⟨e16, hle16, hunLoc_lt, he16⟩
   rcases h17 : (if piv = v₀ then c16.mkAnd pr.pivAct wV₀ else (c16, pr.useRight)) with ⟨c17, unDir⟩
-  have sp17 : c17.varCount = c16.varCount ∧ c16.gates.length ≤ c17.gates.length ∧
-      c17.gates.length ≤ c16.gates.length + 1 ∧ c17.Valid ∧ unDir < c17.gates.length ∧
-      (∀ A' x' w, w < c16.gates.length → c17.evalAt A' x' w = c16.evalAt A' x' w) ∧
+  have h17_spec : CBExt c16 c17 ∧ c17.gates.length ≤ c16.gates.length + 1 ∧ unDir < c17.gates.length ∧
       (∀ A' x', c17.evalAt A' x' unDir =
         if piv = v₀ then (cb.evalAt A' x' pr.pivAct && cb.evalAt A' x' wV₀)
         else cb.evalAt A' x' pr.useRight) := by
+    have e0_16 := e15 ▸c e16
     by_cases hpv : piv = v₀
     · simp only [hpv, ↓reduceIte] at h17
-      have spb := cbState_mkAnd_spec c16 pr.pivAct wV₀ sp16.2.2.2.1 (by omega) (by omega)
+      have spb := cbState_mkAnd_spec c16 pr.pivAct wV₀ e16.valid (e0_16.lt hprB.2.1) (e0_16.lt hwv)
       rw [h17] at spb; dsimp only at spb
-      refine ⟨spb.1, by omega, by omega, spb.2.2.2.1, spb.2.2.2.2.1, spb.2.2.2.2.2.1, fun A' x' => ?_⟩
+      refine ⟨cbext spb, by omega, spb.2.2.2.2.1, fun A' x' => ?_⟩
       simp only [hpv, ↓reduceIte]
-      rw [spb.2.2.2.2.2.2 A' x',
-        sp16.2.2.2.2.2.1 A' x' pr.pivAct (by omega), sp15.2.2.2.2.2.1 A' x' pr.pivAct hprB.2.1,
-        sp16.2.2.2.2.2.1 A' x' wV₀ (by omega), sp15.2.2.2.2.2.1 A' x' wV₀ hwv]
+      rw [spb.2.2.2.2.2.2 A' x', e0_16.pres A' x' pr.pivAct hprB.2.1, e0_16.pres A' x' wV₀ hwv]
     · simp only [hpv, ↓reduceIte] at h17; cases h17
-      refine ⟨rfl, Nat.le_refl _, by omega, sp16.2.2.2.1, by omega,
-        fun _ _ _ _ => rfl, fun A' x' => ?_⟩
-      simp only [hpv, ↓reduceIte]
-      rw [sp16.2.2.2.2.2.1 A' x' pr.useRight (by omega), sp15.2.2.2.2.2.1 A' x' pr.useRight hprB.2.2.2.1]
-  have hc17_ge : cb.gates.length ≤ c17.gates.length := by omega
-  have hm17 : ∀ A' x' w, w < cb.gates.length → c17.evalAt A' x' w = cb.evalAt A' x' w := fun A' x' w hw => by
-    rw [sp17.2.2.2.2.2.1 A' x' w (by omega), sp16.2.2.2.2.2.1 A' x' w (by omega),
-      sp15.2.2.2.2.2.1 A' x' w hw]
-  have hbM17 : (LDWireStep.mk wFalse wFalse wFalse pr.litsMerge).InBounds c17.gates.length := by
-    dsimp only [LDWireStep.InBounds]
-    refine ⟨Nat.lt_of_lt_of_le hfb hc17_ge, Nat.lt_of_lt_of_le hfb hc17_ge,
-      Nat.lt_of_lt_of_le hfb hc17_ge, fun wl hw => ?_⟩
-    have h := hprB.2.2.2.2.2.2.2 wl hw
-    exact ⟨Nat.lt_of_lt_of_le h.1 hc17_ge, Nat.lt_of_lt_of_le h.2.1 hc17_ge,
-      Nat.lt_of_lt_of_le h.2.2 hc17_ge⟩
+      exact ⟨CBExt.refl c16 e16.valid, by omega, e0_16.lt hprB.2.2.2.1,
+        fun A' x' => by simp [hpv, e0_16.pres A' x' pr.useRight hprB.2.2.2.1]⟩
+  rcases h17_spec with ⟨e17, hle17, hunDir_lt, he17⟩
+  have e0_17 := e15 ▸c e16 ▸c e17
+  have hbM17 : (LDWireStep.mk wFalse wFalse wFalse pr.litsMerge).InBounds c17.gates.length :=
+    ldWireStep_inBounds_mono e0_17.le ⟨hfb, hfb, hfb, hprB.2.2.2.2.2.2.2⟩
   rcases h18 : muxWireLitList c17 wFalse pr.useLeft wsL ⟨wFalse, wFalse, wFalse, pr.litsMerge⟩ vars with
     ⟨c18, litsNoPivA⟩
-  have sp18 := muxWireLitList_spec wFalse pr.useLeft sp17.2.2.2.1 (by omega) (by omega)
-    (ldWireStep_inBounds_mono hc17_ge hbL) hbM17 vars
-  rw [h18] at sp18; dsimp only at sp18
-  have hm18 : ∀ A' x' w, w < cb.gates.length → c18.evalAt A' x' w = cb.evalAt A' x' w := fun A' x' w hw =>
-    (sp18.2.2.2.2.2.2.1 A' x' w (by omega)).trans (hm17 A' x' w hw)
-  have hc18_cb : cb.gates.length ≤ c18.gates.length := by omega
-  have hbNPA18 : (LDWireStep.mk wFalse wFalse wFalse litsNoPivA).InBounds c18.gates.length := by
-    dsimp only [LDWireStep.InBounds]
-    exact ⟨Nat.lt_of_lt_of_le hfb hc18_cb, Nat.lt_of_lt_of_le hfb hc18_cb,
-      Nat.lt_of_lt_of_le hfb hc18_cb, sp18.2.2.2.2.2.1⟩
+  have sp18 := muxWireLitList_spec wFalse pr.useLeft e17.valid (e0_17.lt hfb) (e0_17.lt hprB.2.2.1)
+    (ldWireStep_inBounds_mono e0_17.le hbL) hbM17 vars
+  rw [h18] at sp18; dsimp only at sp18; have e18 := cbext_m sp18; have e0_18 := e0_17 ▸c e18
+  have hbNPA18 : (LDWireStep.mk wFalse wFalse wFalse litsNoPivA).InBounds c18.gates.length :=
+    ⟨e0_18.lt hfb, e0_18.lt hfb, e0_18.lt hfb, sp18.2.2.2.2.2.1⟩
   rcases h19 : muxWireLitList c18 wFalse pr.useRight wsR ⟨wFalse, wFalse, wFalse, litsNoPivA⟩ vars with
     ⟨c19, litsNoPiv⟩
-  have sp19 := muxWireLitList_spec wFalse pr.useRight sp18.2.2.2.1 (by omega) (by omega)
-    (ldWireStep_inBounds_mono (by omega) hbR) hbNPA18 vars
-  rw [h19] at sp19; dsimp only at sp19
-  have hc19_ge : cb.gates.length ≤ c19.gates.length := by omega
-  have hm19_17 : ∀ A' x' w, w < c17.gates.length → c19.evalAt A' x' w = c17.evalAt A' x' w := fun A' x' w hw => by
-    rw [sp19.2.2.2.2.2.2.1 A' x' w (by omega), sp18.2.2.2.2.2.2.1 A' x' w hw]
-  have hm19 : ∀ A' x' w, w < cb.gates.length → c19.evalAt A' x' w = cb.evalAt A' x' w := fun A' x' w hw =>
-    (hm19_17 A' x' w (by omega)).trans (hm17 A' x' w hw)
+  have sp19 := muxWireLitList_spec wFalse pr.useRight e18.valid (e0_18.lt hfb) (e0_18.lt hprB.2.2.2.1)
+    (ldWireStep_inBounds_mono e0_18.le hbR) hbNPA18 vars
+  rw [h19] at sp19; dsimp only at sp19; have e19 := cbext_m sp19
+  have e17_19 := e18 ▸c e19; have e0_19 := e0_17 ▸c e17_19
   rcases h20 : c19.mkIte prev.wLocked pr.lockAct unAct with ⟨c20, rawAct⟩
-  have sp20 := cbState_mkIte_spec c19 prev.wLocked pr.lockAct unAct sp19.2.2.2.1
-    (by omega) (by omega) (by omega)
-  rw [h20] at sp20; dsimp only at sp20
+  have sp20 := cbState_mkIte_spec c19 prev.wLocked pr.lockAct unAct e19.valid
+    (e0_19.lt hbPrev.2.1) (e0_19.lt hprB.1) ((e16 ▸c e17 ▸c e17_19).lt hunAct_lt)
+  rw [h20] at sp20; dsimp only at sp20; have e20 := cbext sp20; have e0_20 := e0_19 ▸c e20
   rcases h21 : c20.mkAnd prev.wActive rawAct with ⟨c21, wAct⟩
-  have sp21 := cbState_mkAnd_spec c20 prev.wActive rawAct sp20.2.2.2.1 (by omega) sp20.2.2.2.2.1
-  rw [h21] at sp21; dsimp only at sp21
+  have sp21 := cbState_mkAnd_spec c20 prev.wActive rawAct e20.valid (e0_20.lt hbPrev.1) sp20.2.2.2.2.1
+  rw [h21] at sp21; dsimp only at sp21; have e21 := cbext sp21; have e0_21 := e0_20 ▸c e21
   rcases h22 : c21.mkIte prev.wLocked prev.wLocked unLocked with ⟨c22, rawLocked⟩
-  have sp22 := cbState_mkIte_spec c21 prev.wLocked prev.wLocked unLocked sp21.2.2.2.1
-    (by omega) (by omega) (by omega)
-  rw [h22] at sp22; dsimp only at sp22
+  have sp22 := cbState_mkIte_spec c21 prev.wLocked prev.wLocked unLocked e21.valid
+    (e0_21.lt hbPrev.2.1) (e0_21.lt hbPrev.2.1) (((e17 ▸c e17_19) ▸c e20 ▸c e21).lt hunLoc_lt)
+  rw [h22] at sp22; dsimp only at sp22; have e22 := cbext sp22; have e0_22 := e0_21 ▸c e22
   rcases h23 : c22.mkAnd wAct rawLocked with ⟨c23, wLocked⟩
-  have sp23 := cbState_mkAnd_spec c22 wAct rawLocked sp22.2.2.2.1 (by omega) sp22.2.2.2.2.1
-  rw [h23] at sp23; dsimp only at sp23
+  have sp23 := cbState_mkAnd_spec c22 wAct rawLocked e22.valid (e22.lt sp21.2.2.2.2.1) sp22.2.2.2.2.1
+  rw [h23] at sp23; dsimp only at sp23; have e23 := cbext sp23; have e0_23 := e0_22 ▸c e23
   rcases h24 : c23.mkIte prev.wLocked prev.wLockDir unDir with ⟨c24, rawDir⟩
-  have sp24 := cbState_mkIte_spec c23 prev.wLocked prev.wLockDir unDir sp23.2.2.2.1
-    (by omega) (by omega) (by omega)
-  rw [h24] at sp24; dsimp only at sp24
+  have sp24 := cbState_mkIte_spec c23 prev.wLocked prev.wLockDir unDir e23.valid
+    (e0_23.lt hbPrev.2.1) (e0_23.lt hbPrev.2.2.1) ((e17_19 ▸c e20 ▸c e21 ▸c e22 ▸c e23).lt hunDir_lt)
+  rw [h24] at sp24; dsimp only at sp24; have e24 := cbext sp24; have e0_24 := e0_23 ▸c e24
   rcases h25 : c24.mkAnd wLocked rawDir with ⟨c25, wDir⟩
-  have sp25 := cbState_mkAnd_spec c24 wLocked rawDir sp24.2.2.2.1 (by omega) sp24.2.2.2.2.1
-  rw [h25] at sp25; dsimp only at sp25
-  have hc25_ge : c19.gates.length ≤ c25.gates.length := by omega
-  have hw25_lt : wAct < c25.gates.length ∧ wLocked < c25.gates.length ∧ wDir < c25.gates.length :=
-    ⟨by omega, by omega, sp25.2.2.2.2.1⟩
-  have hc25_cb : cb.gates.length ≤ c25.gates.length := by omega
-  have hbL25 : (LDWireStep.mk wFalse wFalse wFalse pr.litsLock).InBounds c25.gates.length := by
-    dsimp only [LDWireStep.InBounds]
-    refine ⟨Nat.lt_of_lt_of_le hfb hc25_cb, Nat.lt_of_lt_of_le hfb hc25_cb,
-      Nat.lt_of_lt_of_le hfb hc25_cb, fun wl hw => ?_⟩
-    have h := hprB.2.2.2.2.2.1 wl hw
-    exact ⟨Nat.lt_of_lt_of_le h.1 hc25_cb, Nat.lt_of_lt_of_le h.2.1 hc25_cb,
-      Nat.lt_of_lt_of_le h.2.2 hc25_cb⟩
+  have sp25 := cbState_mkAnd_spec c24 wLocked rawDir e24.valid (e24.lt sp23.2.2.2.2.1) sp24.2.2.2.2.1
+  rw [h25] at sp25; dsimp only at sp25; have e25 := cbext sp25
+  have e19_25 := e20 ▸c e21 ▸c e22 ▸c e23 ▸c e24 ▸c e25
+  have e17_25 := e17_19 ▸c e19_25; have e0_25 := e0_19 ▸c e19_25
+  have hbL25 : (LDWireStep.mk wFalse wFalse wFalse pr.litsLock).InBounds c25.gates.length :=
+    ldWireStep_inBounds_mono e0_25.le ⟨hfb, hfb, hfb, hprB.2.2.2.2.2.1⟩
   have hbU25 : (LDWireStep.mk wFalse wFalse wFalse (if piv = v₀ then pr.litsPiv else litsNoPiv)).InBounds
       c25.gates.length := by
-    dsimp only [LDWireStep.InBounds]
-    refine ⟨Nat.lt_of_lt_of_le hfb hc25_cb, Nat.lt_of_lt_of_le hfb hc25_cb,
-      Nat.lt_of_lt_of_le hfb hc25_cb, fun wl hw => ?_⟩
     by_cases hpv : piv = v₀
-    · simp only [hpv, ↓reduceIte] at hw
-      have h := hprB.2.2.2.2.2.2.1 wl hw
-      exact ⟨Nat.lt_of_lt_of_le h.1 hc25_cb, Nat.lt_of_lt_of_le h.2.1 hc25_cb,
-        Nat.lt_of_lt_of_le h.2.2 hc25_cb⟩
-    · simp only [hpv, ↓reduceIte] at hw
-      have h := sp19.2.2.2.2.2.1 wl hw
-      exact ⟨Nat.lt_of_lt_of_le h.1 hc25_ge, Nat.lt_of_lt_of_le h.2.1 hc25_ge,
-        Nat.lt_of_lt_of_le h.2.2 hc25_ge⟩
+    · simp only [hpv, ↓reduceIte]
+      exact ldWireStep_inBounds_mono e0_25.le ⟨hfb, hfb, hfb, hprB.2.2.2.2.2.2.1⟩
+    · simp only [hpv, ↓reduceIte]
+      exact ldWireStep_inBounds_mono e19_25.le ⟨e0_19.lt hfb, e0_19.lt hfb, e0_19.lt hfb, sp19.2.2.2.2.2.1⟩
   rcases h26 : muxWireLitList c25 wFalse prev.wLocked ⟨wFalse, wFalse, wFalse, pr.litsLock⟩
       ⟨wFalse, wFalse, wFalse, if piv = v₀ then pr.litsPiv else litsNoPiv⟩ vars with ⟨c26, litsFin⟩
-  have sp26 := muxWireLitList_spec wFalse prev.wLocked sp25.2.2.2.1 (by omega) (by omega) hbL25 hbU25 vars
-  rw [h26] at sp26; dsimp only at sp26
-  have hvc : c26.varCount = cb.varCount :=
-    sp26.1.trans (sp25.1.trans (sp24.1.trans (sp23.1.trans (sp22.1.trans (sp21.1.trans
-      (sp20.1.trans (sp19.1.trans (sp18.1.trans (sp17.1.trans (sp16.1.trans sp15.1))))))))))
-  have hm25_19 : ∀ A' x' w, w < c19.gates.length → c25.evalAt A' x' w = c19.evalAt A' x' w := fun A' x' w hw => by
-    rw [sp25.2.2.2.2.2.1 A' x' w (by omega), sp24.2.2.2.2.2.1 A' x' w (by omega),
-      sp23.2.2.2.2.2.1 A' x' w (by omega), sp22.2.2.2.2.2.1 A' x' w (by omega),
-      sp21.2.2.2.2.2.1 A' x' w (by omega), sp20.2.2.2.2.2.1 A' x' w hw]
-  have hm26_25 : ∀ A' x' w, w < c25.gates.length → c26.evalAt A' x' w = c25.evalAt A' x' w :=
-    sp26.2.2.2.2.2.2.1
-  have hm26 : ∀ A' x' w, w < cb.gates.length → c26.evalAt A' x' w = cb.evalAt A' x' w := fun A' x' w hw =>
-    (hm26_25 A' x' w (by omega)).trans ((hm25_19 A' x' w (by omega)).trans (hm19 A' x' w hw))
+  have sp26 := muxWireLitList_spec wFalse prev.wLocked e25.valid (e0_25.lt hfb) (e0_25.lt hbPrev.2.1) hbL25 hbU25 vars
+  rw [h26] at sp26; dsimp only at sp26; have e26 := cbext_m sp26; have e0_26 := e0_25 ▸c e26
   have hb26 : LDWireStep.InBounds c26.gates.length ⟨wAct, wLocked, wDir, litsFin⟩ :=
-    ⟨Nat.lt_of_lt_of_le hw25_lt.1 sp26.2.1, Nat.lt_of_lt_of_le hw25_lt.2.1 sp26.2.1,
-      Nat.lt_of_lt_of_le hw25_lt.2.2 sp26.2.1, sp26.2.2.2.2.2.1⟩
+    ⟨(e22 ▸c e23 ▸c e24 ▸c e25 ▸c e26).lt sp21.2.2.2.2.1, (e24 ▸c e25 ▸c e26).lt sp23.2.2.2.2.1,
+      e26.lt sp25.2.2.2.2.1, sp26.2.2.2.2.2.1⟩
   dsimp only
-  refine ⟨hvc, Nat.le_trans hc25_cb sp26.2.1, by omega, sp26.2.2.2.1, hb26, sp26.2.2.2.2.1, hm26, ?_⟩
+  refine ⟨e0_26.vc, e0_26.le, by omega, e0_26.valid, hb26, sp26.2.2.2.2.1, e0_26.pres, ?_⟩
   intro A' x'
-  have hUnAct19 : c19.evalAt A' x' unAct =
-      if piv = v₀ then cb.evalAt A' x' pr.pivAct
-      else cb.evalAt A' x' pr.useLeft || (cb.evalAt A' x' pr.useRight || cb.evalAt A' x' pr.doMerge) := by
-    rw [hm19_17 A' x' unAct (by omega), sp17.2.2.2.2.2.1 A' x' unAct (by omega),
-      sp16.2.2.2.2.2.1 A' x' unAct sp15.2.2.2.2.1, sp15.2.2.2.2.2.2 A' x']
-  have hUnLoc19 : c19.evalAt A' x' unLocked =
-      if piv = v₀ then cb.evalAt A' x' pr.pivAct
-      else cb.evalAt A' x' pr.useLeft || cb.evalAt A' x' pr.useRight := by
-    rw [hm19_17 A' x' unLocked (by omega), sp17.2.2.2.2.2.1 A' x' unLocked sp16.2.2.2.2.1,
-      sp16.2.2.2.2.2.2 A' x']
-  have hUnDir19 : c19.evalAt A' x' unDir =
-      if piv = v₀ then (cb.evalAt A' x' pr.pivAct && cb.evalAt A' x' wV₀)
-      else cb.evalAt A' x' pr.useRight := by
-    rw [hm19_17 A' x' unDir sp17.2.2.2.2.1, sp17.2.2.2.2.2.2 A' x']
   have hwAct21 : c21.evalAt A' x' wAct =
       (cb.evalAt A' x' prev.wActive &&
         if cb.evalAt A' x' prev.wLocked then cb.evalAt A' x' pr.lockAct
         else if piv = v₀ then cb.evalAt A' x' pr.pivAct
         else cb.evalAt A' x' pr.useLeft || (cb.evalAt A' x' pr.useRight || cb.evalAt A' x' pr.doMerge)) := by
-    rw [sp21.2.2.2.2.2.2 A' x', sp20.2.2.2.2.2.1 A' x' prev.wActive (by omega),
-      hm19 A' x' prev.wActive hbPrev.1, sp20.2.2.2.2.2.2 A' x',
-      hm19 A' x' prev.wLocked hbPrev.2.1, hm19 A' x' pr.lockAct hprB.1, hUnAct19]
+    rw [sp21.2.2.2.2.2.2 A' x', e20.pres A' x' prev.wActive (e0_19.lt hbPrev.1),
+      e0_19.pres A' x' prev.wActive hbPrev.1, sp20.2.2.2.2.2.2 A' x',
+      e0_19.pres A' x' prev.wLocked hbPrev.2.1, e0_19.pres A' x' pr.lockAct hprB.1,
+      (e16 ▸c e17 ▸c e17_19).pres A' x' unAct hunAct_lt, he15 A' x']
   have hwLoc23 : c23.evalAt A' x' wLocked =
       (c21.evalAt A' x' wAct &&
         if cb.evalAt A' x' prev.wLocked then cb.evalAt A' x' prev.wLocked
         else if piv = v₀ then cb.evalAt A' x' pr.pivAct
         else cb.evalAt A' x' pr.useLeft || cb.evalAt A' x' pr.useRight) := by
-    rw [sp23.2.2.2.2.2.2 A' x', sp22.2.2.2.2.2.1 A' x' wAct sp21.2.2.2.2.1,
-      sp22.2.2.2.2.2.2 A' x', sp21.2.2.2.2.2.1 A' x' prev.wLocked (by omega),
-      sp20.2.2.2.2.2.1 A' x' prev.wLocked (by omega), hm19 A' x' prev.wLocked hbPrev.2.1,
-      sp21.2.2.2.2.2.1 A' x' unLocked (by omega), sp20.2.2.2.2.2.1 A' x' unLocked (by omega), hUnLoc19]
+    rw [sp23.2.2.2.2.2.2 A' x', e22.pres A' x' wAct sp21.2.2.2.2.1, sp22.2.2.2.2.2.2 A' x',
+      (e20 ▸c e21).pres A' x' prev.wLocked (e0_19.lt hbPrev.2.1), e0_19.pres A' x' prev.wLocked hbPrev.2.1,
+      ((e17 ▸c e17_19) ▸c e20 ▸c e21).pres A' x' unLocked hunLoc_lt, he16 A' x']
   have hwDir25 : c25.evalAt A' x' wDir =
       (c23.evalAt A' x' wLocked &&
         if cb.evalAt A' x' prev.wLocked then cb.evalAt A' x' prev.wLockDir
         else if piv = v₀ then (cb.evalAt A' x' pr.pivAct && cb.evalAt A' x' wV₀)
         else cb.evalAt A' x' pr.useRight) := by
-    rw [sp25.2.2.2.2.2.2 A' x', sp24.2.2.2.2.2.1 A' x' wLocked sp23.2.2.2.2.1,
-      sp24.2.2.2.2.2.2 A' x',
-      sp23.2.2.2.2.2.1 A' x' prev.wLocked (by omega), sp22.2.2.2.2.2.1 A' x' prev.wLocked (by omega),
-      sp21.2.2.2.2.2.1 A' x' prev.wLocked (by omega), sp20.2.2.2.2.2.1 A' x' prev.wLocked (by omega),
-      hm19 A' x' prev.wLocked hbPrev.2.1,
-      sp23.2.2.2.2.2.1 A' x' prev.wLockDir (by omega), sp22.2.2.2.2.2.1 A' x' prev.wLockDir (by omega),
-      sp21.2.2.2.2.2.1 A' x' prev.wLockDir (by omega), sp20.2.2.2.2.2.1 A' x' prev.wLockDir (by omega),
-      hm19 A' x' prev.wLockDir hbPrev.2.2.1,
-      sp23.2.2.2.2.2.1 A' x' unDir (by omega), sp22.2.2.2.2.2.1 A' x' unDir (by omega),
-      sp21.2.2.2.2.2.1 A' x' unDir (by omega), sp20.2.2.2.2.2.1 A' x' unDir (by omega), hUnDir19]
+    rw [sp25.2.2.2.2.2.2 A' x', e24.pres A' x' wLocked sp23.2.2.2.2.1, sp24.2.2.2.2.2.2 A' x',
+      (e20 ▸c e21 ▸c e22 ▸c e23).pres A' x' prev.wLocked (e0_19.lt hbPrev.2.1),
+      e0_19.pres A' x' prev.wLocked hbPrev.2.1,
+      (e20 ▸c e21 ▸c e22 ▸c e23).pres A' x' prev.wLockDir (e0_19.lt hbPrev.2.2.1),
+      e0_19.pres A' x' prev.wLockDir hbPrev.2.2.1,
+      (e17_19 ▸c e20 ▸c e21 ▸c e22 ▸c e23).pres A' x' unDir hunDir_lt, he17 A' x']
   refine ⟨?_, ?_, ?_, fun wl hwl => ?_⟩
-  · rw [hm26_25 A' x' wAct (by omega), sp25.2.2.2.2.2.1 A' x' wAct (by omega),
-      sp24.2.2.2.2.2.1 A' x' wAct (by omega), sp23.2.2.2.2.2.1 A' x' wAct (by omega),
-      sp22.2.2.2.2.2.1 A' x' wAct sp21.2.2.2.2.1, hwAct21]
-  · rw [hm26_25 A' x' wLocked (by omega), sp25.2.2.2.2.2.1 A' x' wLocked (by omega),
-      sp24.2.2.2.2.2.1 A' x' wLocked sp23.2.2.2.2.1, hwLoc23, hwAct21]
-  · rw [hm26_25 A' x' wDir sp25.2.2.2.2.1, hwDir25, hwLoc23, hwAct21]
+  · rw [(e22 ▸c e23 ▸c e24 ▸c e25 ▸c e26).pres A' x' wAct sp21.2.2.2.2.1, hwAct21]
+  · rw [(e24 ▸c e25 ▸c e26).pres A' x' wLocked sp23.2.2.2.2.1, hwLoc23, hwAct21]
+  · rw [e26.pres A' x' wDir sp25.2.2.2.2.1, hwDir25, hwLoc23, hwAct21]
   · have hs26 := sp26.2.2.2.2.2.2.2 A' x' wl hwl
-    have hvar_in : wl.var ∈ vars := by
-      rw [← sp26.2.2.2.2.1]; exact List.mem_map.mpr ⟨wl, hwl, rfl⟩
-    have hm25_cb : ∀ w, w < cb.gates.length → c25.evalAt A' x' w = cb.evalAt A' x' w := fun w hw =>
-      (hm25_19 A' x' w (by omega)).trans (hm19 A' x' w hw)
-    rcases hpLk : (LDWireStep.mk wFalse wFalse wFalse pr.litsLock).lookupWires wFalse wl.var with
-      ⟨lkP, lkN, lkS⟩
+    have hvar_in : wl.var ∈ vars := by rw [← sp26.2.2.2.2.1]; exact List.mem_map.mpr ⟨wl, hwl, rfl⟩
+    rcases hpLk : (LDWireStep.mk wFalse wFalse wFalse pr.litsLock).lookupWires wFalse wl.var with ⟨lkP, lkN, lkS⟩
     rcases hpUn : (LDWireStep.mk wFalse wFalse wFalse
-        (if piv = v₀ then pr.litsPiv else litsNoPiv)).lookupWires wFalse wl.var with
-      ⟨unP, unN, unS⟩
-    rw [hpLk, hpUn] at hs26
-    dsimp only at hs26 ⊢
-    rw [hm25_cb prev.wLocked hbPrev.2.1] at hs26
-    have hlLk : c25.evalAt A' x' lkP = cb.evalAt A' x' lkP ∧
-        c25.evalAt A' x' lkN = cb.evalAt A' x' lkN ∧
+        (if piv = v₀ then pr.litsPiv else litsNoPiv)).lookupWires wFalse wl.var with ⟨unP, unN, unS⟩
+    rw [hpLk, hpUn] at hs26; dsimp only at hs26 ⊢
+    rw [e0_25.pres A' x' prev.wLocked hbPrev.2.1] at hs26
+    have hlLk : c25.evalAt A' x' lkP = cb.evalAt A' x' lkP ∧ c25.evalAt A' x' lkN = cb.evalAt A' x' lkN ∧
         c25.evalAt A' x' lkS = cb.evalAt A' x' lkS := by
       have h0 := ldWireStep_lookupWires_bounds
-        (⟨hfb, hfb, hfb, fun u hu => hprB.2.2.2.2.2.1 u hu⟩ :
+        (⟨hfb, hfb, hfb, hprB.2.2.2.2.2.1⟩ :
           (LDWireStep.mk wFalse wFalse wFalse pr.litsLock).InBounds cb.gates.length) hfb wl.var
-      rw [hpLk] at h0; dsimp only at h0
-      exact ⟨hm25_cb lkP h0.1, hm25_cb lkN h0.2.1, hm25_cb lkS h0.2.2⟩
+      rw [hpLk] at h0; exact ⟨e0_25.pres A' x' lkP h0.1, e0_25.pres A' x' lkN h0.2.1, e0_25.pres A' x' lkS h0.2.2⟩
     by_cases hloc : cb.evalAt A' x' prev.wLocked = true
     · simp only [hloc, ↓reduceIte] at hs26 ⊢
-      rw [hs26.1, hs26.2.1, hs26.2.2, hlLk.1, hlLk.2.1, hlLk.2.2]
-      exact ⟨rfl, rfl, rfl⟩
+      rw [hs26.1, hs26.2.1, hs26.2.2, hlLk.1, hlLk.2.1, hlLk.2.2]; exact ⟨rfl, rfl, rfl⟩
     · have hloc_f : cb.evalAt A' x' prev.wLocked = false := Bool.eq_false_iff.mpr hloc
       simp only [hloc_f, Bool.false_eq_true, ↓reduceIte] at hs26 ⊢
       rw [hs26.1, hs26.2.1, hs26.2.2]
       by_cases hpv : piv = v₀
       · simp only [hpv, ↓reduceIte] at hpUn ⊢
         have h0 := ldWireStep_lookupWires_bounds
-          (⟨hfb, hfb, hfb, fun u hu => hprB.2.2.2.2.2.2.1 u hu⟩ :
+          (⟨hfb, hfb, hfb, hprB.2.2.2.2.2.2.1⟩ :
             (LDWireStep.mk wFalse wFalse wFalse pr.litsPiv).InBounds cb.gates.length) hfb wl.var
-        rw [hpUn] at h0 ⊢; dsimp only at h0 ⊢
-        rw [hm25_cb unP h0.1, hm25_cb unN h0.2.1, hm25_cb unS h0.2.2]
-        exact ⟨rfl, rfl, rfl⟩
+        rw [hpUn] at h0 ⊢; exact ⟨e0_25.pres A' x' unP h0.1, e0_25.pres A' x' unN h0.2.1, e0_25.pres A' x' unS h0.2.2⟩
       · simp only [hpv, ↓reduceIte] at hpUn ⊢
-        have h_noPiv_in : (LDWireStep.mk wFalse wFalse wFalse litsNoPiv).lookupWires wFalse wl.var =
-            (unP, unN, unS) := hpUn
-        -- `unP, unN, unS` belong to `litsNoPiv` (`wl.var ∈ vars = litsNoPiv.map var`).
-        have hmem_np : ∃ wnp ∈ litsNoPiv, wnp.var = wl.var ∧
-            wnp.wPos = unP ∧ wnp.wNeg = unN ∧ wnp.wStar = unS := by
-          dsimp only [LDWireStep.lookupWires] at h_noPiv_in
-          cases hf : litsNoPiv.find? (fun u => u.var == wl.var) with
-          | some u =>
-              rw [hf] at h_noPiv_in; cases h_noPiv_in
-              exact ⟨u, List.mem_of_find?_eq_some hf, eq_of_beq (List.find?_eq_some_iff_append.mp hf).1,
-                rfl, rfl, rfl⟩
-          | none =>
-              exfalso
-              have hmv : wl.var ∈ litsNoPiv.map LDWireLit.var := by
-                rw [sp19.2.2.2.2.1]; exact hvar_in
-              rcases List.mem_map.mp hmv with ⟨u, hu, huv⟩
-              have := List.find?_eq_none.mp hf u hu
-              simp [huv] at this
+        have hmem_np := lits_find_mem (lits := litsNoPiv) (wF := wFalse) (sp19.2.2.2.2.1.symm ▸ hvar_in)
+        rw [hpUn] at hmem_np; dsimp only at hmem_np
         rcases hmem_np with ⟨wnp, hwnp, hwnp_v, hwnp_p, hwnp_n, hwnp_s⟩
         have hb_wnp := sp19.2.2.2.2.2.1 wnp hwnp
+        rw [hwnp_p, hwnp_n, hwnp_s] at hb_wnp
         have he19 := sp19.2.2.2.2.2.2.2 A' x' wnp hwnp
-        rw [hm25_19 A' x' unP (by omega), hm25_19 A' x' unN (by omega), hm25_19 A' x' unS (by omega),
-          ← hwnp_p, ← hwnp_n, ← hwnp_s]
+        rw [e19_25.pres A' x' unP hb_wnp.1, e19_25.pres A' x' unN hb_wnp.2.1,
+          e19_25.pres A' x' unS hb_wnp.2.2, ← hwnp_p, ← hwnp_n, ← hwnp_s]
         rw [hwnp_v] at he19
         have hR := ldWireStep_lookupWires_bounds hbR hfb wl.var
-        have hbNPA17 : (LDWireStep.mk wFalse wFalse wFalse litsNoPivA).InBounds c18.gates.length := hbNPA18
         rcases hpR' : wsR.lookupWires wFalse wl.var with ⟨rP, rN, rS⟩
-        rcases hpA' : (LDWireStep.mk wFalse wFalse wFalse litsNoPivA).lookupWires wFalse wl.var with
-          ⟨aP, aN, aS⟩
+        rcases hpA' : (LDWireStep.mk wFalse wFalse wFalse litsNoPivA).lookupWires wFalse wl.var with ⟨aP, aN, aS⟩
         rw [hpR'] at he19 hR; rw [hpA'] at he19; dsimp only at he19 hR
-        rw [show c18.evalAt A' x' pr.useRight = cb.evalAt A' x' pr.useRight from by
-          rw [sp18.2.2.2.2.2.2.1 A' x' pr.useRight (by omega), hm17 A' x' pr.useRight hprB.2.2.2.1]] at he19
-        rw [sp18.2.2.2.2.2.2.1 A' x' rP (by omega), hm17 A' x' rP hR.1,
-          sp18.2.2.2.2.2.2.1 A' x' rN (by omega), hm17 A' x' rN hR.2.1,
-          sp18.2.2.2.2.2.2.1 A' x' rS (by omega), hm17 A' x' rS hR.2.2] at he19
+        rw [e0_18.pres A' x' pr.useRight hprB.2.2.2.1, e0_18.pres A' x' rP hR.1,
+          e0_18.pres A' x' rN hR.2.1, e0_18.pres A' x' rS hR.2.2] at he19
         by_cases hur : cb.evalAt A' x' pr.useRight = true
-        · simp only [hur, ↓reduceIte] at he19 ⊢
-          rw [he19.1, he19.2.1, he19.2.2]; exact ⟨rfl, rfl, rfl⟩
+        · simp only [hur, ↓reduceIte] at he19 ⊢; rw [he19.1, he19.2.1, he19.2.2]; exact ⟨rfl, rfl, rfl⟩
         · have hur_f : cb.evalAt A' x' pr.useRight = false := Bool.eq_false_iff.mpr hur
           simp only [hur_f, Bool.false_eq_true, ↓reduceIte] at he19 ⊢
-          have hmem_npa : ∃ wnpa ∈ litsNoPivA, wnpa.var = wl.var ∧
-              wnpa.wPos = aP ∧ wnpa.wNeg = aN ∧ wnpa.wStar = aS := by
-            dsimp only [LDWireStep.lookupWires] at hpA'
-            cases hf : litsNoPivA.find? (fun u => u.var == wl.var) with
-            | some u =>
-                rw [hf] at hpA'; cases hpA'
-                exact ⟨u, List.mem_of_find?_eq_some hf, eq_of_beq (List.find?_eq_some_iff_append.mp hf).1,
-                  rfl, rfl, rfl⟩
-            | none =>
-                exfalso
-                have hmv : wl.var ∈ litsNoPivA.map LDWireLit.var := by
-                  rw [sp18.2.2.2.2.1]; exact hvar_in
-                rcases List.mem_map.mp hmv with ⟨u, hu, huv⟩
-                have := List.find?_eq_none.mp hf u hu
-                simp [huv] at this
+          have hmem_npa := lits_find_mem (lits := litsNoPivA) (wF := wFalse) (sp18.2.2.2.2.1.symm ▸ hvar_in)
+          rw [hpA'] at hmem_npa; dsimp only at hmem_npa
           rcases hmem_npa with ⟨wnpa, hwnpa, hwnpa_v, hwnpa_p, hwnpa_n, hwnpa_s⟩
-          have hb_wnpa := sp18.2.2.2.2.2.1 wnpa hwnpa
           have he18 := sp18.2.2.2.2.2.2.2 A' x' wnpa hwnpa
           rw [he19.1, he19.2.1, he19.2.2, ← hwnpa_p, ← hwnpa_n, ← hwnpa_s]
           rw [hwnpa_v] at he18
           have hL := ldWireStep_lookupWires_bounds hbL hfb wl.var
           rcases hpL' : wsL.lookupWires wFalse wl.var with ⟨lP, lN, lS⟩
-          rcases hpM' : (LDWireStep.mk wFalse wFalse wFalse pr.litsMerge).lookupWires wFalse wl.var with
-            ⟨mP, mN, mS⟩
+          rcases hpM' : (LDWireStep.mk wFalse wFalse wFalse pr.litsMerge).lookupWires wFalse wl.var with ⟨mP, mN, mS⟩
           rw [hpL'] at he18 hL; rw [hpM'] at he18; dsimp only at he18 hL
           have h0M := ldWireStep_lookupWires_bounds
-            (⟨hfb, hfb, hfb, fun u hu => hprB.2.2.2.2.2.2.2 u hu⟩ :
+            (⟨hfb, hfb, hfb, hprB.2.2.2.2.2.2.2⟩ :
               (LDWireStep.mk wFalse wFalse wFalse pr.litsMerge).InBounds cb.gates.length) hfb wl.var
           rw [hpM'] at h0M; dsimp only at h0M
-          rw [hm17 A' x' pr.useLeft hprB.2.2.1, hm17 A' x' lP hL.1, hm17 A' x' mP h0M.1,
-            hm17 A' x' lN hL.2.1, hm17 A' x' mN h0M.2.1,
-            hm17 A' x' lS hL.2.2, hm17 A' x' mS h0M.2.2] at he18
-          rw [he18.1, he18.2.1, he18.2.2]
-          cases cb.evalAt A' x' pr.useLeft <;> simp
+          rw [e0_17.pres A' x' pr.useLeft hprB.2.2.1, e0_17.pres A' x' lP hL.1, e0_17.pres A' x' mP h0M.1,
+            e0_17.pres A' x' lN hL.2.1, e0_17.pres A' x' mN h0M.2.1,
+            e0_17.pres A' x' lS hL.2.2, e0_17.pres A' x' mS h0M.2.2] at he18
+          rw [he18.1, he18.2.1, he18.2.2]; cases cb.evalAt A' x' pr.useLeft <;> simp
+
+private theorem ldResolve_side_direct {cb c14 c26 : CBState} {wFalse : Nat}
+    {wsS wsFin : LDWireStep} {stS : LDStepState} {lockOut : Option Bool} {A : Word → Bool} {x : Word}
+    (hbS : wsS.InBounds cb.gates.length) (hfb : wFalse < cb.gates.length)
+    (hf_ev : cb.evalAt A x wFalse = false) (hrepS : wsS.Represents cb A x stS)
+    (hsubS : ∀ d, stS.core = some d → ∀ l ∈ d, l.var ∈ wsS.lits.map LDWireLit.var)
+    (hmP : ∀ w, w < cb.gates.length → c14.evalAt A x w = cb.evalAt A x w)
+    (hAct : c26.evalAt A x wsFin.wActive = stS.core.isSome)
+    (hLoc : c26.evalAt A x wsFin.wLocked = lockOut.isSome)
+    (hDir : c26.evalAt A x wsFin.wLockDir = (lockOut == some true))
+    (hLits : ∀ wl ∈ wsFin.lits,
+      let w := wsS.lookupWires wFalse wl.var
+      c26.evalAt A x wl.wPos = c14.evalAt A x w.1 ∧
+      c26.evalAt A x wl.wNeg = c14.evalAt A x w.2.1 ∧
+      c26.evalAt A x wl.wStar = c14.evalAt A x w.2.2) :
+    wsFin.Represents c26 A x { core := stS.core, lock := lockOut } := by
+  refine ⟨hAct, hLoc, hDir, fun wl hwl d hd => ?_⟩
+  have hwl_spec := hLits wl hwl
+  have hlu_w := ldWireStep_lookupWires_spec hbS hfb hf_ev hrepS hsubS wl.var
+  have hSb := ldWireStep_lookupWires_bounds hbS hfb wl.var
+  rcases hpS : wsS.lookupWires wFalse wl.var with ⟨sP, sN, sS⟩
+  rw [hpS] at hlu_w hSb hwl_spec; dsimp only at hlu_w hSb hwl_spec
+  rw [hwl_spec.1, hwl_spec.2.1, hwl_spec.2.2, hmP sP hSb.1, hmP sN hSb.2.1, hmP sS hSb.2.2]
+  exact hlu_w.2.2.2 d hd
+
+private theorem ldResolve_side_pr {cb c14 c26 : CBState} {wFalse : Nat} {vars : List Nat}
+    {wsS wsFin : LDWireStep} {prLits : List LDWireLit} {stS : LDStepState} {lockOut : Option Bool}
+    {A : Word → Bool} {x : Word}
+    (hbS : wsS.InBounds cb.gates.length) (hfb : wFalse < cb.gates.length)
+    (hf_ev : cb.evalAt A x wFalse = false) (hrepS : wsS.Represents cb A x stS)
+    (hsubS : ∀ d, stS.core = some d → ∀ l ∈ d, l.var ∈ wsS.lits.map LDWireLit.var)
+    (hmapFin : wsFin.lits.map LDWireLit.var = vars) (hmapPr : prLits.map LDWireLit.var = vars)
+    (hprS : ∀ wpr ∈ prLits,
+      let w := wsS.lookupWires wFalse wpr.var
+      c14.evalAt A x wpr.wPos = cb.evalAt A x w.1 ∧
+      c14.evalAt A x wpr.wNeg = cb.evalAt A x w.2.1 ∧
+      c14.evalAt A x wpr.wStar = cb.evalAt A x w.2.2)
+    (hAct : c26.evalAt A x wsFin.wActive = stS.core.isSome)
+    (hLoc : c26.evalAt A x wsFin.wLocked = lockOut.isSome)
+    (hDir : c26.evalAt A x wsFin.wLockDir = (lockOut == some true))
+    (hLits : ∀ wl ∈ wsFin.lits,
+      let w := (LDWireStep.mk wFalse wFalse wFalse prLits).lookupWires wFalse wl.var
+      c26.evalAt A x wl.wPos = c14.evalAt A x w.1 ∧
+      c26.evalAt A x wl.wNeg = c14.evalAt A x w.2.1 ∧
+      c26.evalAt A x wl.wStar = c14.evalAt A x w.2.2) :
+    wsFin.Represents c26 A x { core := stS.core, lock := lockOut } := by
+  refine ⟨hAct, hLoc, hDir, fun wl hwl d hd => ?_⟩
+  have hmem := lits_find_mem (lits := prLits) (wF := wFalse)
+    (hmapPr.symm ▸ hmapFin.symm ▸ List.mem_map.mpr ⟨wl, hwl, rfl⟩)
+  rcases hmem with ⟨wpr, hwpr, hwpr_v, hpr_p, hpr_n, hpr_s⟩
+  have hpr_eq := hprS wpr hwpr; rw [hwpr_v] at hpr_eq
+  have hwl_spec := hLits wl hwl
+  have hlu_w := ldWireStep_lookupWires_spec hbS hfb hf_ev hrepS hsubS wl.var
+  rcases hpS : wsS.lookupWires wFalse wl.var with ⟨sP, sN, sS⟩
+  rw [hpS] at hlu_w hpr_eq; dsimp only at hpr_eq hlu_w hwl_spec
+  rw [← hpr_p, ← hpr_n, ← hpr_s] at hwl_spec
+  rw [hwl_spec.1, hwl_spec.2.1, hwl_spec.2.2, hpr_eq.1, hpr_eq.2.1, hpr_eq.2.2]
+  exact hlu_w.2.2.2 d hd
 
 private theorem stepRestrictLDWire_ldResolve_spec {P : Prefix} {cb : CBState}
     {wFalse v₀ wV₀ piv : Nat} {iL iR : Nat} {qc : LDClause}
@@ -2137,198 +2048,83 @@ private theorem stepRestrictLDWire_ldResolve_spec {P : Prefix} {cb : CBState}
       cases hlPrev : prevSt.lock with
       | some dir =>
           rw [hlPrev] at heF_Ax
-          dsimp only
-          have hrep_tgt : ∀ (bdir : Bool),
-              let tgt := if bdir then iR else iL
-              (stAcc[tgt]?).bind LDStepState.core =
-                (if bdir then stR.core else stL.core) := by
-            intro bdir; cases bdir <;> simp [stL, stR, hiL_st, hiR_st]
-          have htg := hrep_tgt dir
-          dsimp only at htg ⊢
-          rw [htg]
+          have htg : (stAcc[if dir then iR else iL]?).bind LDStepState.core =
+              (if dir then stR.core else stL.core) := by cases dir <;> simp [stL, stR, hiL_st, hiR_st]
+          dsimp only at htg ⊢; rw [htg]
+          have hpr_lk_side : ∀ (bdir : Bool), dir = bdir → ∀ wlk ∈ pr.litsLock,
+              let w := (if bdir then wsR else wsL).lookupWires wFalse wlk.var
+              c14.evalAt A x wlk.wPos = cb.evalAt A x w.1 ∧ c14.evalAt A x wlk.wNeg = cb.evalAt A x w.2.1 ∧
+              c14.evalAt A x wlk.wStar = cb.evalAt A x w.2.2 := by
+            intro bdir hdir_eq wlk hwlk
+            have hpr := heP.2.2.2.2.2.1 wlk hwlk; rw [hrepPrev.2.2.1, hlPrev, hdir_eq] at hpr
+            cases bdir <;> simpa [Bool.false_eq_true] using hpr
           cases hdir : dir
-          · -- `dir = false` (`stL`)
-            rw [hdir] at heF_Ax
+          · simp only [hdir, Bool.false_eq_true, ↓reduceIte] at heF_Ax ⊢
             cases hcL : stL.core with
             | none =>
-                rw [hcL] at heF_Ax
-                exact ⟨heF_Ax.1, heF_Ax.2.1, heF_Ax.2.2.1, fun _ _ d hd => by cases hd⟩
+                exact ⟨by simpa [hcL, stL] using heF_Ax.1, by simpa [hcL, stL] using heF_Ax.2.1,
+                  by simpa [hcL, stL] using heF_Ax.2.2.1, fun _ _ d hd => by cases hd⟩
             | some dL =>
-                rw [hcL] at heF_Ax
-                refine ⟨heF_Ax.1, heF_Ax.2.1, heF_Ax.2.2.1, fun wl hwl d hd => ?_⟩
-                injection hd with hd_eq; subst hd_eq
-                have hwl_spec := heF_Ax.2.2.2 wl hwl
-                simp only [Option.isSome_some, ↓reduceIte] at hwl_spec ⊢
-                dsimp only [LDWireStep.lookupWires] at hwl_spec
-                have hlk_mem : ∃ wlk ∈ pr.litsLock, wlk.var = wl.var ∧
-                    let (lP, lN, lS) := (LDWireStep.mk wFalse wFalse wFalse pr.litsLock).lookupWires wFalse wl.var
-                    wlk.wPos = lP ∧ wlk.wNeg = lN ∧ wlk.wStar = lS := by
-                  dsimp only [LDWireStep.lookupWires]
-                  have hmv : wl.var ∈ pr.litsLock.map LDWireLit.var := by
-                    rw [hmapLk, ← hmapFin]; exact List.mem_map.mpr ⟨wl, hwl, rfl⟩
-                  cases hf : pr.litsLock.find? (fun u => u.var == wl.var) with
-                  | some u =>
-                      exact ⟨u, List.mem_of_find?_eq_some hf,
-                        eq_of_beq (List.find?_eq_some_iff_append.mp hf).1, rfl, rfl, rfl⟩
-                  | none =>
-                      exfalso
-                      rcases List.mem_map.mp hmv with ⟨u, hu, huv⟩
-                      have := List.find?_eq_none.mp hf u hu; simp [huv] at this
-                rcases hlk_mem with ⟨wlk, hwlk, hwlk_v, hlk_p, hlk_n, hlk_s⟩
-                have hprL := heP.2.2.2.2.2.1 wlk hwlk
-                rw [hwlk_v] at hprL
-                have hlu_w := ldWireStep_lookupWires_spec (hbAcc iL hiL) hfb hf_ev (hrepAcc iL hiL)
-                  (hsubAcc iL hiL) wl.var
-                rcases hpLw : wsL.lookupWires wFalse wl.var with ⟨lP, lN, lS⟩
-                rcases hpRw : wsR.lookupWires wFalse wl.var with ⟨rP, rN, rS⟩
-                rw [hpLw] at hlu_w hprL
-                rw [hpRw] at hprL
-                dsimp only at hprL hlu_w
-                rw [hrepPrev.2.2.1, hlPrev, hdir] at hprL
-                simp only [beq_iff_eq, Option.some.injEq, Bool.false_eq_true, ↓reduceIte] at hprL
-                rw [← hlk_p, ← hlk_n, ← hlk_s] at hwl_spec
-                rw [hwl_spec.1, hwl_spec.2.1, hwl_spec.2.2, hprL.1, hprL.2.1, hprL.2.2]
-                exact hlu_w.2.2.2 dL hcL
-          · -- `dir = true` (`stR`)
-            rw [hdir] at heF_Ax
+                dsimp only; rw [← hcL]
+                exact ldResolve_side_pr (hbAcc iL hiL) hfb hf_ev (hrepAcc iL hiL) (hsubAcc iL hiL)
+                  hmapFin hmapLk (by simpa [hdir] using hpr_lk_side false hdir)
+                  (by simpa [Option.isSome_some, stL] using heF_Ax.1)
+                  (by simpa [Option.isSome_some, hcL, stL] using heF_Ax.2.1)
+                  (by simpa [Option.isSome_some, hcL, stL] using heF_Ax.2.2.1)
+                  (fun wl hwl => by simpa [Option.isSome_some] using heF_Ax.2.2.2 wl hwl)
+          · simp only [hdir, ↓reduceIte] at heF_Ax ⊢
             cases hcR : stR.core with
             | none =>
-                rw [hcR] at heF_Ax
-                exact ⟨heF_Ax.1, heF_Ax.2.1, heF_Ax.2.2.1, fun _ _ d hd => by cases hd⟩
+                exact ⟨by simpa [hcR, stR] using heF_Ax.1, by simpa [hcR, stR] using heF_Ax.2.1,
+                  by simpa [hcR, stR] using heF_Ax.2.2.1, fun _ _ d hd => by cases hd⟩
             | some dR =>
-                rw [hcR] at heF_Ax
-                refine ⟨heF_Ax.1, heF_Ax.2.1, heF_Ax.2.2.1, fun wl hwl d hd => ?_⟩
-                injection hd with hd_eq; subst hd_eq
-                have hwl_spec := heF_Ax.2.2.2 wl hwl
-                simp only [Option.isSome_some, ↓reduceIte] at hwl_spec ⊢
-                dsimp only [LDWireStep.lookupWires] at hwl_spec
-                have hlk_mem : ∃ wlk ∈ pr.litsLock, wlk.var = wl.var ∧
-                    let (lP, lN, lS) := (LDWireStep.mk wFalse wFalse wFalse pr.litsLock).lookupWires wFalse wl.var
-                    wlk.wPos = lP ∧ wlk.wNeg = lN ∧ wlk.wStar = lS := by
-                  dsimp only [LDWireStep.lookupWires]
-                  have hmv : wl.var ∈ pr.litsLock.map LDWireLit.var := by
-                    rw [hmapLk, ← hmapFin]; exact List.mem_map.mpr ⟨wl, hwl, rfl⟩
-                  cases hf : pr.litsLock.find? (fun u => u.var == wl.var) with
-                  | some u =>
-                      exact ⟨u, List.mem_of_find?_eq_some hf,
-                        eq_of_beq (List.find?_eq_some_iff_append.mp hf).1, rfl, rfl, rfl⟩
-                  | none =>
-                      exfalso
-                      rcases List.mem_map.mp hmv with ⟨u, hu, huv⟩
-                      have := List.find?_eq_none.mp hf u hu; simp [huv] at this
-                rcases hlk_mem with ⟨wlk, hwlk, hwlk_v, hlk_p, hlk_n, hlk_s⟩
-                have hprR := heP.2.2.2.2.2.1 wlk hwlk
-                rw [hwlk_v] at hprR
-                have hlu_w := ldWireStep_lookupWires_spec (hbAcc iR hiR) hfb hf_ev (hrepAcc iR hiR)
-                  (hsubAcc iR hiR) wl.var
-                rcases hpLw : wsL.lookupWires wFalse wl.var with ⟨lP, lN, lS⟩
-                rcases hpRw : wsR.lookupWires wFalse wl.var with ⟨rP, rN, rS⟩
-                rw [hpRw] at hlu_w hprR
-                rw [hpLw] at hprR
-                dsimp only at hprR hlu_w
-                rw [hrepPrev.2.2.1, hlPrev, hdir] at hprR
-                simp only [beq_iff_eq, ↓reduceIte] at hprR
-                rw [← hlk_p, ← hlk_n, ← hlk_s] at hwl_spec
-                rw [hwl_spec.1, hwl_spec.2.1, hwl_spec.2.2, hprR.1, hprR.2.1, hprR.2.2]
-                exact hlu_w.2.2.2 dR hcR
+                dsimp only; rw [← hcR]
+                exact ldResolve_side_pr (hbAcc iR hiR) hfb hf_ev (hrepAcc iR hiR) (hsubAcc iR hiR)
+                  hmapFin hmapLk (by simpa [hdir] using hpr_lk_side true hdir)
+                  (by simpa [Option.isSome_some, stR] using heF_Ax.1)
+                  (by simpa [Option.isSome_some, hcR, stR] using heF_Ax.2.1)
+                  (by simpa [Option.isSome_some, hcR, stR] using heF_Ax.2.2.1)
+                  (fun wl hwl => by simpa [Option.isSome_some] using heF_Ax.2.2.2 wl hwl)
       | none =>
           rw [hlPrev] at heF_Ax
-          dsimp only
           by_cases hpv : piv = v₀
           · simp only [hpv, ↓reduceIte] at heF_Ax ⊢
             have htg : (stAcc[if b then iR else iL]?).bind LDStepState.core =
-                (if b then stR.core else stL.core) := by
-              cases b <;> simp [stL, stR, hiL_st, hiR_st]
+                (if b then stR.core else stL.core) := by cases b <;> simp [stL, stR, hiL_st, hiR_st]
             rw [htg]
+            have hpr_pv_side : ∀ (bdir : Bool), b = bdir → ∀ wpk ∈ pr.litsPiv,
+                let w := (if bdir then wsR else wsL).lookupWires wFalse wpk.var
+                c14.evalAt A x wpk.wPos = cb.evalAt A x w.1 ∧
+                c14.evalAt A x wpk.wNeg = cb.evalAt A x w.2.1 ∧
+                c14.evalAt A x wpk.wStar = cb.evalAt A x w.2.2 := by
+              intro bdir hb_eq wpk hwpk
+              have hpr := heP.2.2.2.2.2.2.1 wpk hwpk; rw [hv₀_ev, hb_eq] at hpr
+              cases bdir <;> simpa [Bool.false_eq_true] using hpr
             cases hb_val : b
-            · rw [hb_val] at heF_Ax
-              simp only [Option.isSome_some, Bool.true_and] at heF_Ax
+            · simp only [hb_val, Option.isSome_none, Bool.false_eq_true, ↓reduceIte] at heF_Ax ⊢
               cases hcL : stL.core with
               | none =>
-                  rw [hcL] at heF_Ax
-                  exact ⟨by simpa using heF_Ax.1, by simpa using heF_Ax.2.1,
-                    by simpa using heF_Ax.2.2.1, fun _ _ d hd => by cases hd⟩
+                  exact ⟨by simpa [hcL, stL] using heF_Ax.1, by simpa [hcL, stL] using heF_Ax.2.1,
+                    by simpa [hcL, stL] using heF_Ax.2.2.1, fun _ _ d hd => by cases hd⟩
               | some dL =>
-                  rw [hcL] at heF_Ax
-                  refine ⟨by simpa using heF_Ax.1, by simpa using heF_Ax.2.1,
-                    by simpa using heF_Ax.2.2.1, fun wl hwl d hd => ?_⟩
-                  injection hd with hd_eq; subst hd_eq
-                  have hwl_spec := heF_Ax.2.2.2 wl hwl
-                  simp only [Option.isSome_none, Bool.false_eq_true, ↓reduceIte] at hwl_spec
-                  dsimp only [LDWireStep.lookupWires] at hwl_spec
-                  have hpk_mem : ∃ wpk ∈ pr.litsPiv, wpk.var = wl.var ∧
-                      let (pP, pN, pS) := (LDWireStep.mk wFalse wFalse wFalse pr.litsPiv).lookupWires wFalse wl.var
-                      wpk.wPos = pP ∧ wpk.wNeg = pN ∧ wpk.wStar = pS := by
-                    dsimp only [LDWireStep.lookupWires]
-                    have hmv : wl.var ∈ pr.litsPiv.map LDWireLit.var := by
-                      rw [hmapPv, ← hmapFin]; exact List.mem_map.mpr ⟨wl, hwl, rfl⟩
-                    cases hf : pr.litsPiv.find? (fun u => u.var == wl.var) with
-                    | some u =>
-                        exact ⟨u, List.mem_of_find?_eq_some hf,
-                          eq_of_beq (List.find?_eq_some_iff_append.mp hf).1, rfl, rfl, rfl⟩
-                    | none =>
-                        exfalso
-                        rcases List.mem_map.mp hmv with ⟨u, hu, huv⟩
-                        have := List.find?_eq_none.mp hf u hu; simp [huv] at this
-                  rcases hpk_mem with ⟨wpk, hwpk, hwpk_v, hpk_p, hpk_n, hpk_s⟩
-                  have hprL := heP.2.2.2.2.2.2.1 wpk hwpk
-                  rw [hwpk_v] at hprL
-                  have hlu_w := ldWireStep_lookupWires_spec (hbAcc iL hiL) hfb hf_ev (hrepAcc iL hiL)
-                    (hsubAcc iL hiL) wl.var
-                  rcases hpLw : wsL.lookupWires wFalse wl.var with ⟨lP, lN, lS⟩
-                  rcases hpRw : wsR.lookupWires wFalse wl.var with ⟨rP, rN, rS⟩
-                  rw [hpLw] at hlu_w hprL
-                  rw [hpRw] at hprL
-                  dsimp only at hprL hlu_w
-                  rw [hv₀_ev, hb_val] at hprL
-                  simp only [Bool.false_eq_true, ↓reduceIte] at hprL
-                  rw [← hpk_p, ← hpk_n, ← hpk_s] at hwl_spec
-                  rw [hwl_spec.1, hwl_spec.2.1, hwl_spec.2.2, hprL.1, hprL.2.1, hprL.2.2]
-                  exact hlu_w.2.2.2 dL hcL
-            · rw [hb_val] at heF_Ax
-              simp only [Option.isSome_some, Bool.true_and] at heF_Ax
+                  dsimp only; rw [← hcL]
+                  exact ldResolve_side_pr (hbAcc iL hiL) hfb hf_ev (hrepAcc iL hiL) (hsubAcc iL hiL)
+                    hmapFin hmapPv (by simpa [hb_val] using hpr_pv_side false hb_val)
+                    (by simpa [stL] using heF_Ax.1) (by simpa [hcL, stL] using heF_Ax.2.1)
+                    (by simpa [hcL, stL] using heF_Ax.2.2.1)
+                    (fun wl hwl => by simpa [Option.isSome_none, Bool.false_eq_true] using heF_Ax.2.2.2 wl hwl)
+            · simp only [hb_val, Option.isSome_none, Bool.false_eq_true, ↓reduceIte] at heF_Ax ⊢
               cases hcR : stR.core with
               | none =>
-                  rw [hcR] at heF_Ax
-                  exact ⟨by simpa using heF_Ax.1, by simpa using heF_Ax.2.1,
-                    by simpa using heF_Ax.2.2.1, fun _ _ d hd => by cases hd⟩
+                  exact ⟨by simpa [hcR, stR] using heF_Ax.1, by simpa [hcR, stR] using heF_Ax.2.1,
+                    by simpa [hcR, stR] using heF_Ax.2.2.1, fun _ _ d hd => by cases hd⟩
               | some dR =>
-                  rw [hcR] at heF_Ax
-                  refine ⟨by simpa using heF_Ax.1, by simpa using heF_Ax.2.1,
-                    by simpa using heF_Ax.2.2.1, fun wl hwl d hd => ?_⟩
-                  injection hd with hd_eq; subst hd_eq
-                  have hwl_spec := heF_Ax.2.2.2 wl hwl
-                  simp only [Option.isSome_none, Bool.false_eq_true, ↓reduceIte] at hwl_spec
-                  dsimp only [LDWireStep.lookupWires] at hwl_spec
-                  have hpk_mem : ∃ wpk ∈ pr.litsPiv, wpk.var = wl.var ∧
-                      let (pP, pN, pS) := (LDWireStep.mk wFalse wFalse wFalse pr.litsPiv).lookupWires wFalse wl.var
-                      wpk.wPos = pP ∧ wpk.wNeg = pN ∧ wpk.wStar = pS := by
-                    dsimp only [LDWireStep.lookupWires]
-                    have hmv : wl.var ∈ pr.litsPiv.map LDWireLit.var := by
-                      rw [hmapPv, ← hmapFin]; exact List.mem_map.mpr ⟨wl, hwl, rfl⟩
-                    cases hf : pr.litsPiv.find? (fun u => u.var == wl.var) with
-                    | some u =>
-                        exact ⟨u, List.mem_of_find?_eq_some hf,
-                          eq_of_beq (List.find?_eq_some_iff_append.mp hf).1, rfl, rfl, rfl⟩
-                    | none =>
-                        exfalso
-                        rcases List.mem_map.mp hmv with ⟨u, hu, huv⟩
-                        have := List.find?_eq_none.mp hf u hu; simp [huv] at this
-                  rcases hpk_mem with ⟨wpk, hwpk, hwpk_v, hpk_p, hpk_n, hpk_s⟩
-                  have hprR := heP.2.2.2.2.2.2.1 wpk hwpk
-                  rw [hwpk_v] at hprR
-                  have hlu_w := ldWireStep_lookupWires_spec (hbAcc iR hiR) hfb hf_ev (hrepAcc iR hiR)
-                    (hsubAcc iR hiR) wl.var
-                  rcases hpLw : wsL.lookupWires wFalse wl.var with ⟨lP, lN, lS⟩
-                  rcases hpRw : wsR.lookupWires wFalse wl.var with ⟨rP, rN, rS⟩
-                  rw [hpRw] at hlu_w hprR
-                  rw [hpLw] at hprR
-                  dsimp only at hprR hlu_w
-                  rw [hv₀_ev, hb_val] at hprR
-                  simp only [↓reduceIte] at hprR
-                  rw [← hpk_p, ← hpk_n, ← hpk_s] at hwl_spec
-                  rw [hwl_spec.1, hwl_spec.2.1, hwl_spec.2.2, hprR.1, hprR.2.1, hprR.2.2]
-                  exact hlu_w.2.2.2 dR hcR
+                  dsimp only; rw [← hcR]
+                  exact ldResolve_side_pr (hbAcc iR hiR) hfb hf_ev (hrepAcc iR hiR) (hsubAcc iR hiR)
+                    hmapFin hmapPv (by simpa [hb_val] using hpr_pv_side true hb_val)
+                    (by simpa [stR] using heF_Ax.1) (by simpa [hcR, stR] using heF_Ax.2.1)
+                    (by simpa [hcR, stR] using heF_Ax.2.2.1)
+                    (fun wl hwl => by simpa [Option.isSome_none, Bool.false_eq_true] using heF_Ax.2.2.2 wl hwl)
           · simp only [hpv, ↓reduceIte]
             have hstL_eq : (stAcc[iL]?).bind LDStepState.core = stL.core := by simp [stL, hiL_st]
             have hstR_eq : (stAcc[iR]?).bind LDStepState.core = stR.core := by simp [stR, hiR_st]
@@ -2341,8 +2137,7 @@ private theorem stepRestrictLDWire_ldResolve_spec {P : Prefix} {cb : CBState}
                     exact ⟨by simpa [hpv] using heF_Ax.1, by simpa [hpv] using heF_Ax.2.1,
                       by simpa [hpv] using heF_Ax.2.2.1, fun _ _ d hd => by cases hd⟩
                 | some dR =>
-                    have hRe := hluR.2.2.2 dR hcR
-                    rw [hcL, hcR] at heF_Ax
+                    have hRe := hluR.2.2.2 dR hcR; rw [hcL, hcR] at heF_Ax
                     simp only [Option.isSome_none, Option.isSome_some, hRe.2.1] at heF_Ax
                     by_cases hneg : ⟨piv, .neg⟩ ∈ dR
                     · simp only [hneg, decide_true, Bool.not_true, Bool.and_false, Bool.false_and,
@@ -2350,19 +2145,10 @@ private theorem stepRestrictLDWire_ldResolve_spec {P : Prefix} {cb : CBState}
                       exact ⟨heF_Ax.1, heF_Ax.2.1, heF_Ax.2.2.1, fun _ _ d hd => by cases hd⟩
                     · simp only [hneg, decide_false, Bool.not_false, Bool.false_and, Bool.and_true,
                         Bool.true_and, hpv, ↓reduceIte] at heF_Ax ⊢
-                      refine ⟨heF_Ax.1, heF_Ax.2.1, heF_Ax.2.2.1, fun wl hwl d hd => ?_⟩
-                      injection hd with hd_eq; subst hd_eq
-                      have hwl_spec := heF_Ax.2.2.2 wl hwl
-                      have hlu_w := ldWireStep_lookupWires_spec (hbAcc iR hiR) hfb hf_ev (hrepAcc iR hiR)
-                        (hsubAcc iR hiR) wl.var
-                      have hRb := ldWireStep_lookupWires_bounds (hbAcc iR hiR) hfb wl.var
-                      rcases hpRw : wsR.lookupWires wFalse wl.var with ⟨rP, rN, rS⟩
-                      rw [hpRw] at hlu_w hRb hwl_spec
-                      dsimp only at hlu_w hwl_spec hRb
-                      simp only [Bool.false_eq_true, ↓reduceIte] at hwl_spec
-                      rw [hwl_spec.1, hwl_spec.2.1, hwl_spec.2.2,
-                        hmP A x rP hRb.1, hmP A x rN hRb.2.1, hmP A x rS hRb.2.2]
-                      exact hlu_w.2.2.2 dR hcR
+                      rw [← hcR]
+                      exact ldResolve_side_direct (hbAcc iR hiR) hfb hf_ev (hrepAcc iR hiR) (hsubAcc iR hiR)
+                        (hmP A x) (by simpa [hcR] using heF_Ax.1) heF_Ax.2.1 heF_Ax.2.2.1
+                        (fun wl hwl => by simpa [Option.isSome_none, Bool.false_eq_true] using heF_Ax.2.2.2 wl hwl)
             | some dL =>
                 have hLe := hluL.2.2.2 dL hcL
                 cases hcR : stR.core with
@@ -2375,22 +2161,12 @@ private theorem stepRestrictLDWire_ldResolve_spec {P : Prefix} {cb : CBState}
                       exact ⟨heF_Ax.1, heF_Ax.2.1, heF_Ax.2.2.1, fun _ _ d hd => by cases hd⟩
                     · simp only [hpos, decide_false, Bool.not_false, Bool.true_and, Bool.false_and,
                         Bool.or_false, hpv, ↓reduceIte] at heF_Ax ⊢
-                      refine ⟨heF_Ax.1, heF_Ax.2.1, heF_Ax.2.2.1, fun wl hwl d hd => ?_⟩
-                      injection hd with hd_eq; subst hd_eq
-                      have hwl_spec := heF_Ax.2.2.2 wl hwl
-                      have hlu_w := ldWireStep_lookupWires_spec (hbAcc iL hiL) hfb hf_ev (hrepAcc iL hiL)
-                        (hsubAcc iL hiL) wl.var
-                      have hLb := ldWireStep_lookupWires_bounds (hbAcc iL hiL) hfb wl.var
-                      rcases hpLw : wsL.lookupWires wFalse wl.var with ⟨lP, lN, lS⟩
-                      rw [hpLw] at hlu_w hLb hwl_spec
-                      dsimp only at hlu_w hwl_spec hLb
-                      simp only [Bool.false_eq_true, ↓reduceIte] at hwl_spec
-                      rw [hwl_spec.1, hwl_spec.2.1, hwl_spec.2.2,
-                        hmP A x lP hLb.1, hmP A x lN hLb.2.1, hmP A x lS hLb.2.2]
-                      exact hlu_w.2.2.2 dL hcL
+                      rw [← hcL]
+                      exact ldResolve_side_direct (hbAcc iL hiL) hfb hf_ev (hrepAcc iL hiL) (hsubAcc iL hiL)
+                        (hmP A x) (by simpa [hcL] using heF_Ax.1) heF_Ax.2.1 heF_Ax.2.2.1
+                        (fun wl hwl => by simpa [Option.isSome_none, Bool.false_eq_true] using heF_Ax.2.2.2 wl hwl)
                 | some dR =>
-                    have hRe := hluR.2.2.2 dR hcR
-                    rw [hcL, hcR] at heF_Ax
+                    have hRe := hluR.2.2.2 dR hcR; rw [hcL, hcR] at heF_Ax
                     simp only [Option.isSome_some, hLe.1, hRe.2.1] at heF_Ax
                     by_cases hpos : ⟨piv, .pos⟩ ∈ dL
                     · by_cases hneg : ⟨piv, .neg⟩ ∈ dR
@@ -2401,22 +2177,8 @@ private theorem stepRestrictLDWire_ldResolve_spec {P : Prefix} {cb : CBState}
                         injection hd with hd_eq; subst hd_eq
                         have hwl_spec := heF_Ax.2.2.2 wl hwl
                         simp only [Option.isSome_none, Bool.false_eq_true, ↓reduceIte] at hwl_spec
-                        dsimp only [LDWireStep.lookupWires] at hwl_spec
-                        have hmg_mem : ∃ wmg ∈ pr.litsMerge, wmg.var = wl.var ∧
-                            let (mP, mN, mS) :=
-                              (LDWireStep.mk wFalse wFalse wFalse pr.litsMerge).lookupWires wFalse wl.var
-                            wmg.wPos = mP ∧ wmg.wNeg = mN ∧ wmg.wStar = mS := by
-                          dsimp only [LDWireStep.lookupWires]
-                          have hmv : wl.var ∈ pr.litsMerge.map LDWireLit.var := by
-                            rw [hmapMg, ← hmapFin]; exact List.mem_map.mpr ⟨wl, hwl, rfl⟩
-                          cases hf : pr.litsMerge.find? (fun u => u.var == wl.var) with
-                          | some u =>
-                              exact ⟨u, List.mem_of_find?_eq_some hf,
-                                eq_of_beq (List.find?_eq_some_iff_append.mp hf).1, rfl, rfl, rfl⟩
-                          | none =>
-                              exfalso
-                              rcases List.mem_map.mp hmv with ⟨u, hu, huv⟩
-                              have := List.find?_eq_none.mp hf u hu; simp [huv] at this
+                        have hmg_mem := lits_find_mem (lits := pr.litsMerge) (wF := wFalse)
+                          (hmapMg.symm ▸ hmapFin.symm ▸ List.mem_map.mpr ⟨wl, hwl, rfl⟩)
                         rcases hmg_mem with ⟨wmg, hwmg, hwmg_v, hmg_p, hmg_n, hmg_s⟩
                         have hmg_spec := heP.2.2.2.2.2.2.2 dL dR hcL hcR
                           (hndAcc iL hiL_st dL hcL) (hndAcc iR hiR_st dR hcR)
@@ -2427,36 +2189,18 @@ private theorem stepRestrictLDWire_ldResolve_spec {P : Prefix} {cb : CBState}
                       · simp only [hpos, hneg, decide_true, decide_false, Bool.not_true,
                           Bool.not_false, Bool.and_false, Bool.and_true, Bool.true_and,
                           hpv, ↓reduceIte] at heF_Ax ⊢
-                        refine ⟨by simpa using heF_Ax.1, by simpa using heF_Ax.2.1,
-                          by simpa using heF_Ax.2.2.1, fun wl hwl d hd => ?_⟩
-                        injection hd with hd_eq; subst hd_eq
-                        have hwl_spec := heF_Ax.2.2.2 wl hwl
-                        have hlu_w := ldWireStep_lookupWires_spec (hbAcc iR hiR) hfb hf_ev
-                          (hrepAcc iR hiR) (hsubAcc iR hiR) wl.var
-                        have hRb := ldWireStep_lookupWires_bounds (hbAcc iR hiR) hfb wl.var
-                        rcases hpRw : wsR.lookupWires wFalse wl.var with ⟨rP, rN, rS⟩
-                        rw [hpRw] at hlu_w hRb hwl_spec
-                        dsimp only at hlu_w hwl_spec hRb
-                        simp only [Option.isSome_none, Bool.false_eq_true, ↓reduceIte] at hwl_spec
-                        rw [hwl_spec.1, hwl_spec.2.1, hwl_spec.2.2,
-                          hmP A x rP hRb.1, hmP A x rN hRb.2.1, hmP A x rS hRb.2.2]
-                        exact hlu_w.2.2.2 dR hcR
+                        rw [← hcR]
+                        exact ldResolve_side_direct (hbAcc iR hiR) hfb hf_ev (hrepAcc iR hiR) (hsubAcc iR hiR)
+                          (hmP A x) (by simpa [hcR] using heF_Ax.1) (by simpa using heF_Ax.2.1)
+                          (by simpa using heF_Ax.2.2.1)
+                          (fun wl hwl => by simpa [Option.isSome_none, Bool.false_eq_true] using heF_Ax.2.2.2 wl hwl)
                     · simp only [hpos, decide_false, Bool.not_false, Bool.true_and, Bool.and_true,
                         Bool.not_true, Bool.false_and, Bool.or_false, hpv, ↓reduceIte] at heF_Ax ⊢
-                      refine ⟨by simpa using heF_Ax.1, by simpa using heF_Ax.2.1,
-                        by simpa using heF_Ax.2.2.1, fun wl hwl d hd => ?_⟩
-                      injection hd with hd_eq; subst hd_eq
-                      have hwl_spec := heF_Ax.2.2.2 wl hwl
-                      have hlu_w := ldWireStep_lookupWires_spec (hbAcc iL hiL) hfb hf_ev
-                        (hrepAcc iL hiL) (hsubAcc iL hiL) wl.var
-                      have hLb := ldWireStep_lookupWires_bounds (hbAcc iL hiL) hfb wl.var
-                      rcases hpLw : wsL.lookupWires wFalse wl.var with ⟨lP, lN, lS⟩
-                      rw [hpLw] at hlu_w hLb hwl_spec
-                      dsimp only at hlu_w hwl_spec hLb
-                      simp only [Option.isSome_none, Bool.false_eq_true, ↓reduceIte] at hwl_spec
-                      rw [hwl_spec.1, hwl_spec.2.1, hwl_spec.2.2,
-                        hmP A x lP hLb.1, hmP A x lN hLb.2.1, hmP A x lS hLb.2.2]
-                      exact hlu_w.2.2.2 dL hcL
+                      rw [← hcL]
+                      exact ldResolve_side_direct (hbAcc iL hiL) hfb hf_ev (hrepAcc iL hiL) (hsubAcc iL hiL)
+                        (hmP A x) (by simpa [hcL] using heF_Ax.1) (by simpa using heF_Ax.2.1)
+                        (by simpa using heF_Ax.2.2.1)
+                        (fun wl hwl => by simpa [Option.isSome_none, Bool.false_eq_true] using heF_Ax.2.2.2 wl hwl)
 
 /-- Maximum literal count among all clauses derived in `steps`. -/
 def ldMaxClauseLen (steps : List LDStep) : Nat :=
@@ -2588,6 +2332,70 @@ private theorem restrictLDRoundAux_take_acc (P : Prefix) (v₀ : Nat) (b : Bool)
       have h2 := congrArg (List.take acc.length) h1
       rw [List.take_take, hmin, List.take_append_of_le_length (Nat.le_refl _)] at h2
       simpa using h2
+
+private theorem roundStep_append_ok {cb cbk cb1 : CBState} {k M : Nat}
+    {steps : List LDStep} {wsk : List LDWireStep} {stk : List LDStepState}
+    {ws1 : LDWireStep} {st1 : LDStepState} {A : Word → Bool} {x : Word} {stepCost : Nat}
+    (hk_lt : k < steps.length) (hlen_w : wsk.length = k) (hlen_s : stk.length = k)
+    (hvc : cbk.varCount = cb.varCount) (hge : cb.gates.length ≤ cbk.gates.length)
+    (hle : cbk.gates.length ≤ cb.gates.length + k * (130 * M + 60))
+    (hm : ∀ A' x' w, w < cb.gates.length → cbk.evalAt A' x' w = cb.evalAt A' x' w)
+    (hb_k : ∀ j (hj : j < wsk.length), (wsk[j]'hj).InBounds cbk.gates.length)
+    (hlen_lits : ∀ j (hj : j < wsk.length), (wsk[j]'hj).lits.length ≤ M)
+    (hcov_k : ∀ j (hj : j < wsk.length) (hj' : j < steps.length), ∀ l ∈ (steps[j]'hj').clause,
+      l.var ∈ (wsk[j]'hj).lits.map LDWireLit.var)
+    (hrep_k : ∀ j (hj : j < wsk.length) (hj' : j < stk.length),
+      (wsk[j]'hj).Represents cbk A x (stk[j]'hj'))
+    (hvc1 : cb1.varCount = cbk.varCount) (hge1 : cbk.gates.length ≤ cb1.gates.length)
+    (hle1 : cb1.gates.length ≤ cbk.gates.length + stepCost) (hcost : stepCost ≤ 130 * M + 60)
+    (hval1 : cb1.Valid) (hib1 : ws1.InBounds cb1.gates.length)
+    (hm1 : ∀ A' x' w, w < cbk.gates.length → cb1.evalAt A' x' w = cbk.evalAt A' x' w)
+    (hrep1 : ws1.Represents cb1 A x st1) (hlen1 : ws1.lits.length ≤ M)
+    (hcov1 : ∀ l ∈ (steps[k]'hk_lt).clause, l.var ∈ ws1.lits.map LDWireLit.var) :
+    let ws' := wsk ++ [ws1]
+    let st' := stk ++ [st1]
+    cb1.varCount = cb.varCount ∧
+    cb.gates.length ≤ cb1.gates.length ∧
+    cb1.gates.length ≤ cb.gates.length + (k + 1) * (130 * M + 60) ∧
+    cb1.Valid ∧
+    ws'.length = k + 1 ∧
+    st'.length = k + 1 ∧
+    (∀ A' x' w, w < cb.gates.length → cb1.evalAt A' x' w = cb.evalAt A' x' w) ∧
+    (∀ j (hj : j < ws'.length), (ws'[j]'hj).InBounds cb1.gates.length) ∧
+    (∀ j (hj : j < ws'.length), (ws'[j]'hj).lits.length ≤ M) ∧
+    (∀ j (hj : j < ws'.length) (hj' : j < steps.length), ∀ l ∈ (steps[j]'hj').clause,
+      l.var ∈ (ws'[j]'hj).lits.map LDWireLit.var) ∧
+    (∀ j (hj : j < ws'.length) (hj' : j < st'.length),
+      (ws'[j]'hj).Represents cb1 A x (st'[j]'hj')) := by
+  have hw1 : (wsk ++ [ws1]).length = k + 1 := by simp [hlen_w]
+  have hs1 : (stk ++ [st1]).length = k + 1 := by simp [hlen_s]
+  refine ⟨hvc1.trans hvc, Nat.le_trans hge hge1, ?_, hval1, hw1, hs1,
+    fun A' x' w hw => (hm1 A' x' w (Nat.lt_of_lt_of_le hw hge)).trans (hm A' x' w hw), ?_, ?_, ?_, ?_⟩
+  · rw [Nat.succ_mul]; exact Nat.le_trans hle1 (by omega)
+  · intro j hj
+    by_cases hjk : j < k
+    · rw [List.getElem_append_left (hlen_w ▸ hjk)]; exact ldWireStep_inBounds_mono hge1 (hb_k j (hlen_w ▸ hjk))
+    · have : j = k := by rw [hw1] at hj; omega
+      subst j; rw [List.getElem_append_right (by simp [hlen_w])]; simpa [hlen_w] using hib1
+  · intro j hj
+    by_cases hjk : j < k
+    · rw [List.getElem_append_left (hlen_w ▸ hjk)]; exact hlen_lits j (hlen_w ▸ hjk)
+    · have : j = k := by rw [hw1] at hj; omega
+      subst j; rw [List.getElem_append_right (by simp [hlen_w])]; simpa [hlen_w] using hlen1
+  · intro j hj hj' l hl
+    by_cases hjk : j < k
+    · rw [List.getElem_append_left (hlen_w ▸ hjk)]; exact hcov_k j (hlen_w ▸ hjk) hj' l hl
+    · have : j = k := by rw [hw1] at hj; omega
+      subst j; rw [List.getElem_append_right (by simp [hlen_w])]; simpa [hlen_w] using hcov1 l hl
+  · intro j hj hj'
+    by_cases hjk : j < k
+    · have hjw : j < wsk.length := hlen_w ▸ hjk
+      have hjs : j < stk.length := hlen_s ▸ hjk
+      rw [List.getElem_append_left hjw, List.getElem_append_left hjs]
+      exact ldWireStep_represents_mono (hb_k j hjw) (hm1 A x) (hrep_k j hjw hjs)
+    · have : j = k := by rw [hw1] at hj; omega
+      subst j; rw [List.getElem_append_right hlen_w.le, List.getElem_append_right hlen_s.le]
+      simpa [hlen_w, hlen_s] using hrep1
 
 /-- Round-transition invariant for `stepRestrictLDRoundWire` preserving `LDWireRoundInv` with
 linear gate overhead per step. -/
@@ -2765,74 +2573,20 @@ theorem stepRestrictLDRoundWire_spec {Φ : PCNF} {steps : List LDStep}
               (wsPrev[k]'(hwinv.1 ▸ hk_lt)) with ⟨cb1, ws1⟩
           rw [hstep_wire] at hsp; dsimp only at hsp
           rcases hsp with ⟨hvc1, hge1, hle1, hval1, hib1, hmap1, hm1, hrep1⟩
-          have hlen_w1 : (wsk ++ [ws1]).length = k + 1 := by
-            simp only [List.length_append, List.length_cons, List.length_nil, hlen_w]
-          have hlen_s1 : (stk ++ [stepRestrictLDState Φ.qprefix v₀ b stk (.axiomClause c)
-              (st[k]'(hlen_st ▸ hk_lt))]).length = k + 1 := by
-            simp only [List.length_append, List.length_cons, List.length_nil]
-            exact congrArg (· + 1) hlen_s
-          refine ⟨hvc1.trans hvc, Nat.le_trans hge hge1, ?_, hval1, hlen_w1,
-            hlen_s1, fun A' x' w hw => (hm1 A' x' w (Nat.lt_of_lt_of_le hw hge)).trans (hm A' x' w hw),
-            ?_, ?_, ?_, ?_⟩
-          · rw [Nat.succ_mul]
-            exact Nat.le_trans hle1 (Nat.le_trans (Nat.add_le_add_right hle 13) (by omega))
-          · intro j hj
-            rw [hlen_w1] at hj
-            by_cases hjk : j < k
-            · rw [List.getElem_append_left (hlen_w ▸ hjk)]
-              exact ldWireStep_inBounds_mono hge1 (hb_k j (hlen_w ▸ hjk))
-            · have hj_eq : j = k := by omega
-              subst j
-              rw [List.getElem_append_right (by simp [hlen_w])]
-              simpa [hlen_w] using hib1
-          · intro j hj
-            rw [hlen_w1] at hj
-            by_cases hjk : j < k
-            · rw [List.getElem_append_left (hlen_w ▸ hjk)]
-              exact hlen_lits j (hlen_w ▸ hjk)
-            · have hj_eq : j = k := by omega
-              subst j
-              rw [List.getElem_append_right (by simp [hlen_w])]
-              have hlen_map : ws1.lits.length = (wsPrev[k]'(hwinv.1 ▸ hk_lt)).lits.length := by
-                have := congrArg List.length hmap1
-                simpa only [List.length_map] using this
-              simp only [hlen_w, Nat.sub_self, List.getElem_cons_zero]
-              rw [hlen_map]
-              exact hwinv.2.2.2.1 k (hwinv.1 ▸ hk_lt)
-          · intro j hj hj' l hl
-            rw [hlen_w1] at hj
-            by_cases hjk : j < k
-            · rw [List.getElem_append_left (hlen_w ▸ hjk)]
-              exact hcov_k j (hlen_w ▸ hjk) hj' l hl
-            · have hj_eq : j = k := by omega
-              subst j
-              rw [List.getElem_append_right (by simp [hlen_w])]
-              simp only [hlen_w, Nat.sub_self, List.getElem_cons_zero, hmap1]
-              exact hwinv.2.2.2.2.1 k (hwinv.1 ▸ hk_lt) hk_lt l hl
-          · intro j hj hj'
-            rw [hlen_w1] at hj; rw [hlen_s1] at hj'
-            by_cases hjk : j < k
-            · have hj_w : j < wsk.length := hlen_w ▸ hjk
-              have hj_s : j < stk.length := hlen_s ▸ hjk
-              rw [List.getElem_append_left hj_w, List.getElem_append_left hj_s]
-              exact ldWireStep_represents_mono (hb_k j hj_w) (hm1 A x) (hrep_k j hj_w hj_s)
-            · have hj_eq : j = k := by omega
-              subst j
-              rw [List.getElem_append_right hlen_w.le,
-                List.getElem_append_right hlen_s.le]
-              dsimp only [stepRestrictLDState] at hrep1 ⊢
-              simpa [hlen_w, hlen_s] using hrep1
+          have hlen1 : ws1.lits.length ≤ ldMaxClauseLen steps := by
+            have := congrArg List.length hmap1; simp only [List.length_map] at this
+            rw [this]; exact hwinv.2.2.2.1 k (hwinv.1 ▸ hk_lt)
+          exact roundStep_append_ok hk_lt hlen_w hlen_s hvc hge hle hm hb_k hlen_lits hcov_k hrep_k
+            hvc1 hge1 hle1 (by omega) hval1 hib1 hm1 hrep1 hlen1
+            (fun l hl => by rw [hmap1]; exact hwinv.2.2.2.2.1 k (hwinv.1 ▸ hk_lt) hk_lt l hl)
       | univRed u₀ idx qc =>
           obtain ⟨hidx, _, _, _⟩ := (hst_inv.2.2 k hk_lt).2.1 u₀ idx qc hstep_eq
           have hidx_w : idx < wsk.length := hlen_w ▸ hidx
-          rw [hstep_eq] at hstep_val
-          dsimp only [LDStep.isValid] at hstep_val
+          rw [hstep_eq] at hstep_val; dsimp only [LDStep.isValid] at hstep_val
           set tcs := (steps.take k).map LDStep.clause
-          have htake_idx : tcs[idx]? =
-              some (steps[idx]'(Nat.lt_trans hidx hk_lt)).clause := by
+          have htake_idx : tcs[idx]? = some (steps[idx]'(Nat.lt_trans hidx hk_lt)).clause := by
             simp [tcs, List.getElem?_take_of_lt hidx, List.getElem?_eq_getElem (Nat.lt_trans hidx hk_lt)]
-          rw [htake_idx] at hstep_val
-          simp only [Bool.and_eq_true, decide_eq_true_eq] at hstep_val
+          rw [htake_idx] at hstep_val; simp only [Bool.and_eq_true, decide_eq_true_eq] at hstep_val
           have hqc_eq : qc = ((steps[idx]'(Nat.lt_trans hidx hk_lt)).clause).filter (fun l => l.var != u₀) :=
             hstep_val.2
           have hsp := stepRestrictLDWire_univRed_spec (P := Φ.qprefix) (v₀ := v₀) (wV₀ := wV₀) (b := b)
@@ -2844,74 +2598,20 @@ theorem stepRestrictLDRoundWire_spec {Φ : PCNF} {steps : List LDStep}
           rw [hstep_wire] at hsp; dsimp only at hsp
           rcases hsp with ⟨hvc1, hge1, hle1, hval1, hib1, hm1, hrep1, hmap_fn⟩
           have hmap1 := hmap_fn hidx_w
-          have hlen_w1 : (wsk ++ [ws1]).length = k + 1 := by
-            simp only [List.length_append, List.length_cons, List.length_nil, hlen_w]
-          have hlen_s1 : (stk ++ [stepRestrictLDState Φ.qprefix v₀ b stk (.univRed u₀ idx qc)
-              (st[k]'(hlen_st ▸ hk_lt))]).length = k + 1 := by
-            simp only [List.length_append, List.length_cons, List.length_nil]
-            exact congrArg (· + 1) hlen_s
-          refine ⟨hvc1.trans hvc, Nat.le_trans hge hge1, ?_, hval1, hlen_w1,
-            hlen_s1, fun A' x' w hw => (hm1 A' x' w (Nat.lt_of_lt_of_le hw hge)).trans (hm A' x' w hw),
-            ?_, ?_, ?_, ?_⟩
-          · rw [Nat.succ_mul]
-            exact Nat.le_trans hle1 (Nat.le_trans (Nat.add_le_add_right hle 1) (by omega))
-          · intro j hj
-            rw [hlen_w1] at hj
-            by_cases hjk : j < k
-            · rw [List.getElem_append_left (hlen_w ▸ hjk)]
-              exact ldWireStep_inBounds_mono hge1 (hb_k j (hlen_w ▸ hjk))
-            · have hj_eq : j = k := by omega
-              subst j
-              rw [List.getElem_append_right (by simp [hlen_w])]
-              simpa [hlen_w] using hib1
-          · intro j hj
-            rw [hlen_w1] at hj
-            by_cases hjk : j < k
-            · rw [List.getElem_append_left (hlen_w ▸ hjk)]
-              exact hlen_lits j (hlen_w ▸ hjk)
-            · have hj_eq : j = k := by omega
-              subst j
-              rw [List.getElem_append_right (by simp [hlen_w])]
-              have hlen_map : ws1.lits.length = (wsk[idx]'hidx_w).lits.length := by
-                have := congrArg List.length hmap1
-                simpa only [List.length_map] using this
-              simp only [hlen_w, Nat.sub_self, List.getElem_cons_zero]
-              rw [hlen_map]
-              exact hlen_lits idx hidx_w
-          · intro j hj hj' l hl
-            rw [hlen_w1] at hj
-            by_cases hjk : j < k
-            · rw [List.getElem_append_left (hlen_w ▸ hjk)]
-              exact hcov_k j (hlen_w ▸ hjk) hj' l hl
-            · have hj_eq : j = k := by omega
-              subst j
-              rw [List.getElem_append_right (by simp [hlen_w])]
-              simp only [hlen_w, Nat.sub_self, List.getElem_cons_zero, hmap1]
-              rw [hstep_eq] at hl
-              dsimp only [LDStep.clause] at hl
-              rw [hqc_eq] at hl
-              exact hcov_k idx hidx_w (Nat.lt_trans hidx hk_lt) l (List.mem_of_mem_filter hl)
-          · intro j hj hj'
-            rw [hlen_w1] at hj; rw [hlen_s1] at hj'
-            by_cases hjk : j < k
-            · have hj_w : j < wsk.length := hlen_w ▸ hjk
-              have hj_s : j < stk.length := hlen_s ▸ hjk
-              rw [List.getElem_append_left hj_w, List.getElem_append_left hj_s]
-              exact ldWireStep_represents_mono (hb_k j hj_w) (hm1 A x) (hrep_k j hj_w hj_s)
-            · have hj_eq : j = k := by omega
-              subst j
-              rw [List.getElem_append_right hlen_w.le,
-                List.getElem_append_right hlen_s.le]
-              simpa [hlen_w, hlen_s] using hrep1
-
+          have hlen1 : ws1.lits.length ≤ ldMaxClauseLen steps := by
+            have := congrArg List.length hmap1; simp only [List.length_map] at this
+            rw [this]; exact hlen_lits idx hidx_w
+          exact roundStep_append_ok hk_lt hlen_w hlen_s hvc hge hle hm hb_k hlen_lits hcov_k hrep_k
+            hvc1 hge1 hle1 (by omega) hval1 hib1 hm1 hrep1 hlen1
+            (fun l hl => by
+              rw [hmap1]; rw [hstep_eq] at hl; dsimp only [LDStep.clause] at hl; rw [hqc_eq] at hl
+              exact hcov_k idx hidx_w (Nat.lt_trans hidx hk_lt) l (List.mem_of_mem_filter hl))
       | ldResolve piv iL iR qc =>
           obtain ⟨hiL, hiR, _, _⟩ := (hst_inv.2.2 k hk_lt).2.2.1 piv iL iR qc hstep_eq
-          have hiL_w : iL < wsk.length := hlen_w ▸ hiL
-          have hiR_w : iR < wsk.length := hlen_w ▸ hiR
+          have hiL_w : iL < wsk.length := hlen_w ▸ hiL; have hiR_w : iR < wsk.length := hlen_w ▸ hiR
           have hqc_len : qc.length ≤ ldMaxClauseLen steps := by
             have hcl : qc = (steps[k]'hk_lt).clause := by rw [hstep_eq]; rfl
-            rw [hcl]
-            exact clause_length_le_ldMaxClauseLen (List.getElem_mem hk_lt)
+            rw [hcl]; exact clause_length_le_ldMaxClauseLen (List.getElem_mem hk_lt)
           have hsp := stepRestrictLDWire_ldResolve_spec (P := Φ.qprefix) (v₀ := v₀) (piv := piv) (qc := qc)
             hval hfb_k hwv_k hlen_ws hiL_w hiR_w hprev_ib hb_k
             hf_k hv_k hprev_rep (fun j hj => hrep_k j hj (hlen_ws ▸ hj)) hnd_stk hsub_stk
@@ -2919,64 +2619,12 @@ theorem stepRestrictLDRoundWire_spec {Φ : PCNF} {steps : List LDStep}
               (wsPrev[k]'(hwinv.1 ▸ hk_lt)) with ⟨cb1, ws1⟩
           rw [hstep_wire] at hsp; dsimp only at hsp
           rcases hsp with ⟨hvc1, hge1, hle1, hval1, hib1, hmap1, hm1, hrep1⟩
-          have hlen_w1 : (wsk ++ [ws1]).length = k + 1 := by
-            simp only [List.length_append, List.length_cons, List.length_nil, hlen_w]
-          have hlen_s1 : (stk ++ [stepRestrictLDState Φ.qprefix v₀ b stk (.ldResolve piv iL iR qc)
-              (st[k]'(hlen_st ▸ hk_lt))]).length = k + 1 := by
-            simp only [List.length_append, List.length_cons, List.length_nil]
-            exact congrArg (· + 1) hlen_s
-          refine ⟨hvc1.trans hvc, Nat.le_trans hge hge1, ?_, hval1, hlen_w1,
-            hlen_s1, fun A' x' w hw => (hm1 A' x' w (Nat.lt_of_lt_of_le hw hge)).trans (hm A' x' w hw),
-            ?_, ?_, ?_, ?_⟩
-          · have hmul_step : 130 * qc.length + 60 ≤ 130 * ldMaxClauseLen steps + 60 := by omega
-            rw [Nat.succ_mul]
-            exact Nat.le_trans hle1 (Nat.le_trans (Nat.add_le_add_right hle _) (by omega))
-          · intro j hj
-            rw [hlen_w1] at hj
-            by_cases hjk : j < k
-            · rw [List.getElem_append_left (hlen_w ▸ hjk)]
-              exact ldWireStep_inBounds_mono hge1 (hb_k j (hlen_w ▸ hjk))
-            · have hj_eq : j = k := by omega
-              subst j
-              rw [List.getElem_append_right (by simp [hlen_w])]
-              simpa [hlen_w] using hib1
-          · intro j hj
-            rw [hlen_w1] at hj
-            by_cases hjk : j < k
-            · rw [List.getElem_append_left (hlen_w ▸ hjk)]
-              exact hlen_lits j (hlen_w ▸ hjk)
-            · have hj_eq : j = k := by omega
-              subst j
-              rw [List.getElem_append_right (by simp [hlen_w])]
-              have hlen_map : ws1.lits.length = qc.length := by
-                have := congrArg List.length hmap1
-                simpa only [List.length_map] using this
-              simp only [hlen_w, Nat.sub_self, List.getElem_cons_zero]
-              rw [hlen_map]
-              exact hqc_len
-          · intro j hj hj' l hl
-            rw [hlen_w1] at hj
-            by_cases hjk : j < k
-            · rw [List.getElem_append_left (hlen_w ▸ hjk)]
-              exact hcov_k j (hlen_w ▸ hjk) hj' l hl
-            · have hj_eq : j = k := by omega
-              subst j
-              rw [List.getElem_append_right (by simp [hlen_w])]
-              simp only [hlen_w, Nat.sub_self, List.getElem_cons_zero, hmap1]
-              rw [hstep_eq] at hl
-              exact List.mem_map.mpr ⟨l, hl, rfl⟩
-          · intro j hj hj'
-            rw [hlen_w1] at hj; rw [hlen_s1] at hj'
-            by_cases hjk : j < k
-            · have hj_w : j < wsk.length := hlen_w ▸ hjk
-              have hj_s : j < stk.length := hlen_s ▸ hjk
-              rw [List.getElem_append_left hj_w, List.getElem_append_left hj_s]
-              exact ldWireStep_represents_mono (hb_k j hj_w) (hm1 A x) (hrep_k j hj_w hj_s)
-            · have hj_eq : j = k := by omega
-              subst j
-              rw [List.getElem_append_right hlen_w.le,
-                List.getElem_append_right hlen_s.le]
-              simpa [hlen_w, hlen_s] using hrep1
+          have hlen1 : ws1.lits.length ≤ ldMaxClauseLen steps := by
+            have := congrArg List.length hmap1; simp only [List.length_map] at this
+            rw [this]; exact hqc_len
+          exact roundStep_append_ok hk_lt hlen_w hlen_s hvc hge hle hm hb_k hlen_lits hcov_k hrep_k
+            hvc1 hge1 hle1 (by omega) hval1 hib1 hm1 hrep1 hlen1
+            (fun l hl => by rw [hmap1]; rw [hstep_eq] at hl; exact List.mem_map.mpr ⟨l, hl, rfl⟩)
 
 /-- Test whether step `ws`'s active core represents the empty clause `some []`. -/
 def isCoreEmptyWire (cb : CBState) (ws : LDWireStep) : CBState × Nat :=
