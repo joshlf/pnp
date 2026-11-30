@@ -1,8 +1,8 @@
 # Artifact Map for `bounded-arithmetic-lean4`
 
-This document maps every numbered Definition, Lemma, Theorem, Proposition, and Corollary in `main.tex` one-to-one to the verified Lean 4 source declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (public mirror commit `6bff8b1`, Lean `v4.34.0`).
+This document maps every numbered Definition, Lemma, Theorem, Proposition, and Corollary in `main.tex` one-to-one to the verified Lean 4 source declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (public mirror commit `a370260`, Lean `v4.34.0`).
 
-All 36 primary modules were audited directly via `Lean.collectAxioms` with zero `sorry`s and zero custom axioms (`allowed = [propext, Quot.sound, Classical.choice]`).
+All 51 primary modules were audited directly against the Lean~4.34.0 kernel environment via `Lean.collectAxioms` and `Lean.isNoncomputable` with zero `sorry`s and zero custom axioms (`allowed = [propext, Quot.sound, Classical.choice]`).
 
 ---
 
@@ -10,22 +10,23 @@ All 36 primary modules were audited directly via `Lean.collectAxioms` with zero 
 
 | Cluster (Modules in `PNP/`) | Files | LoC | Total Decls | Exported | `#[]` Zero-Ax | Choice-Free | Choice | Comp. |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `PV1BoundedArithmetic` | 1 | 3,913 | 791 | 771 | 327 | 791 | 0 | 791 |
-| `BussS12Witnessing{Core,}` | 2 | 5,463 | 502 | 490 | 143 | 467 | 35 | 502 |
-| `S12FreeCutElimination{Core,}` | 2 | 5,596 | 351 | 343 | 161 | 335 | 16 | 351 |
-| `KPTStudentTeacherCore`, `T12PLSCore`, `KPTStudentTeacherAndT12PLS` | 3 | 7,327 | 765 | 749 | 180 | 714 | 51 | 765 |
-| `BoundedArithmeticCollapse{Core,Witnessing,KPT,Theorem}` | 4 | 11,252 | 709 | 687 | 262 | 645 | 64 | 709 |
-| `RelativizedBoundedArithmetic{Core,Witnessing,KPT,Separations}` | 4 | 12,049 | 1,355 | 1,304 | 396 | 1,301 | 54 | 1,355 |
-| `APC1ApproxCountingCore`, `APC1RandomizedComplexity` | 2 | 3,189 | 239 | 236 | 45 | 143 | 96 | 239 |
-| `TFNPSubclassesCore`, `TFNPBoundedArithLattice` | 2 | 6,501 | 951 | 923 | 264 | 859 | 92 | 951 |
-| `ExtendedFregeTFNPWitnessing` | 1 | 21,317 | 914 | 888 | 290 | 712 | 202 | 914 |
-| `EFTFNPCanonicalPair{Core,Split,Reflection,}` | 4 | 13,258 | 766 | 730 | 226 | 614 | 152 | 766 |
-| `EFReflectionPrinciple{Core,}` | 2 | 5,762 | 620 | 609 | 307 | 611 | 9 | 620 |
-| `BoundedDepthFregeAndInterpolation`, `Pudlak{RealMonotoneCore,CuttingPlanesLowerBound}` | 3 | 7,954 | 798 | 762 | 411 | 738 | 60 | 798 |
-| `ProofComplexityGenerators{Core,}` | 2 | 3,053 | 395 | 383 | 133 | 349 | 46 | 395 |
-| `RazborovUnprovability{Core,Barrier}` | 2 | 1,971 | 247 | 245 | 14 | 209 | 38 | 247 |
-| `KrajicekRandomForcing{Core,Models}` | 2 | 5,111 | 528 | 511 | 165 | 474 | 54 | 524 |
-| **Total** | **36** | **113,716** | **9,931** | **9,631** | **3,324** | **8,962** | **969** | **9,927** |
+| `PV1BoundedArithmetic` | 1 | 3,913 | 1,492 | 1,248 | 630 | 1,492 | 0 | 1,492 |
+| `BussS12Witnessing{Core,}` | 2 | 5,237 | 962 | 748 | 333 | 904 | 58 | 962 |
+| `S12FreeCutElimination{Core,}` | 2 | 5,596 | 980 | 731 | 425 | 969 | 11 | 980 |
+| `RSUV*` (15 RSUV Isomorphism & Transfer files) | 15 | 41,834 | 6,498 | 3,929 | 1,679 | 6,469 | 29 | 6,498 |
+| `KPTStudentTeacherCore`, `T12PLSCore`, `KPTStudentTeacherAndT12PLS` | 3 | 7,183 | 1,345 | 1,120 | 341 | 1,274 | 71 | 1,345 |
+| `BoundedArithmeticCollapse{Core,Witnessing,KPT,Theorem}` | 4 | 11,252 | 1,935 | 1,135 | 621 | 1,765 | 170 | 1,935 |
+| `RelativizedBoundedArithmetic{Core,Witnessing,KPT,Separations}` | 4 | 12,049 | 3,697 | 2,360 | 956 | 3,525 | 172 | 3,697 |
+| `APC1ApproxCountingCore`, `APC1RandomizedComplexity` | 2 | 3,189 | 415 | 406 | 72 | 282 | 133 | 415 |
+| `TFNPSubclassesCore`, `TFNPBoundedArithLattice` | 2 | 6,501 | 1,623 | 1,345 | 511 | 1,467 | 156 | 1,623 |
+| `ExtendedFregeTFNPWitnessing` | 1 | 21,317 | 4,489 | 1,591 | 904 | 3,271 | 1,218 | 4,489 |
+| `EFTFNPCanonicalPair{Core,Split,Reflection,}` | 4 | 12,967 | 3,062 | 1,763 | 485 | 2,661 | 401 | 3,062 |
+| `EFReflectionPrinciple{Core,}` | 2 | 5,762 | 1,219 | 1,203 | 413 | 1,216 | 3 | 1,219 |
+| `BoundedDepthFregeAndInterpolation`, `Pudlak{RealMonotoneCore,CuttingPlanesLowerBound}` | 3 | 7,954 | 1,767 | 1,292 | 742 | 1,643 | 124 | 1,767 |
+| `ProofComplexityGenerators{Core,}` | 2 | 3,053 | 598 | 561 | 213 | 546 | 52 | 598 |
+| `RazborovUnprovability{Core,Barrier}` | 2 | 1,971 | 330 | 323 | 21 | 292 | 38 | 330 |
+| `KrajicekRandomForcing{Core,Models}` | 2 | 5,111 | 998 | 835 | 285 | 927 | 71 | 993 |
+| **Total** | **51** | **154,889** | **31,410** | **20,590** | **8,631** | **28,703** | **2,707** | **31,405** |
 
 Note that `PV1BoundedArithmetic.lean` imports Sections 1–2 and Section 4 (`RWPHPDecisionTree`) of `PNP/ProbabilisticBoundedArithmeticAPX1.lean` (`3,967` LoC, `591` decls, `0` `sorry`s, `0` custom axioms); Section 3 (`RelTerm`) of `ProbabilisticBoundedArithmeticAPX1.lean` and the legacy `EfficientAdversary` helper in `ExtendedFregeTFNPWitnessing.lean` are excluded from the claims below.
 
@@ -43,6 +44,10 @@ Note that `PV1BoundedArithmetic.lean` imports Sections 1–2 and Section 4 (`RWP
 | Thm. 3.4 (Buss $\Sigma^b_1$ witnessing & `BinaryMachine` extraction) | `PNP/BussS12Witnessing.lean` | `s12_sigma1b_witnessing_pv1`, `s12_witnessing_extracts_bm_fp`, `is12_circuit_lower_bound_extracts_bm_refuter` | L283, L2235, L2311 | `[propext, Classical.choice, Quot.sound]` |
 | Thm. 3.5 (Free-cut elimination for $S^1_2$, $IS^1_2$, $FOS^1_2$) | `PNP/S12FreeCutEliminationCore.lean`, `PNP/S12FreeCutElimination.lean` | `FOS12Proof`, `foS12_free_cut_elimination_to_s12`, `fullS12_free_cut_elimination`, `FullIS12Proof`, `fullIS12_free_cut_elimination` | L1450, L3100, L3115 / L84, L1196 | `[propext, Quot.sound]` (module `fullS12`) |
 | Thm. 3.6 (Parikh's bounding theorem) | `PNP/S12FreeCutElimination.lean` | `parikh_bounding_theorem_basic`, `s12_free_cut_elimination_synthesis` | L2211, L2451 | `[propext, Classical.choice, Quot.sound]` |
+| Def. 3.7 (RSUV codec, $\Soneone$, & translations) | `PNP/RSUVIsomorphismCore.lean`, `PNP/RSUVS11AndS12Calculi.lean` | `encodeStrNat`, `decodeNatStr`, `rsuvToSingle`, `rsuvToTwoSorted`, `S11SharpProof`, `S11Proof`, `S12RsuvAx` | L168, L229, L1170, L3256 / L1051, L1122, L1935 | `[propext]` / `[propext, Quot.sound]` |
+| Thm. 3.8(1) (Level-0 & Level-1 RSUV isomorphisms) | `PNP/RSUVS11AndS12Calculi.lean`, `PNP/RSUVBoundedArithEquiv.lean`, `PNP/RSUVCrossSortTransfers.lean` | `v0_rsuv_iff_s11`, `v1Proof_to_s12_rsuv`, `cookNguyenV1_to_s12_rsuv`, `s12_roundTrip_iff`, `v1_rsuv_biinterpretable_s12` | L1574 / L926, L933, L3461 / L157 | `[propext, Quot.sound]` (`v0`, forward, `roundTrip`), `[propext, Classical.choice, Quot.sound]` (`biinterpretable`) |
+| Thm. 3.8(2) ($S^1_1 \subsetneq S^1_2$ separation) | `PNP/RSUVCrossSortTransfers.lean` | `s11_unprovable_bit_php`, `s11_unprovable_bit_parity`, `s11_embeds_into_s12Rsuv`, `s11_strictly_below_s12` | L214, L225, L731, L1031 | `[propext, Quot.sound]` (`parity`, `embeds`), `[propext, Classical.choice, Quot.sound]` (`php`, `strictly_below`) |
+| Thm. 3.8(3) ($V^1$ string witnessing in $\BMFP$) | `PNP/RSUVCrossSortTransfers.lean` | `s12Rsuv_witnessing_extracts_bm_fp`, `v1SO_string_witnessing_bm_fp`, `v1_string_witnessing_bm_fp`, `cookNguyenV1_string_witnessing_bm_fp` | L2358, L2438, L2452, L2464 | `[propext, Classical.choice, Quot.sound]` |
 
 ### Section 4 --- KPT Witnessing, `T12` and `PLS`, `S22`, and Collapse Criteria
 
