@@ -1,5 +1,6 @@
-✔ [3555/3558] Built PNP.PV1ToExtendedFregeTranslation (17s)
-✔ [3556/3558] Built PNP (4.1s)
-ℹ [3557/3558] Built PNP.AxiomAudit (143s)
-info: PNP/AxiomAudit.lean:632:0: AXIOM_AUDIT_OK declarations=237542 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (3558 jobs).
+✔ [3596/3600] Built PNP.MultiplexorAndKRWToPNotInNC1 (8.0s)
+✔ [3597/3600] Built PNP.KRWMonotoneVsNonMonotoneBarrier (4.6s)
+✔ [3598/3600] Built PNP (4.7s)
+ℹ [3599/3600] Built PNP.AxiomAudit (147s)
+info: PNP/AxiomAudit.lean:636:0: AXIOM_AUDIT_OK declarations=239205 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (3600 jobs).

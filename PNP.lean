@@ -343,6 +343,8 @@ import PNP.IndexedBoolReaderRestoreConfinement
 import PNP.JerrumSnirMonotoneSeparations
 import PNP.KPTStudentTeacherAndT12PLS
 import PNP.KPTStudentTeacherCore
+import PNP.KRWBlockCompositionCore
+import PNP.KRWMonotoneVsNonMonotoneBarrier
 import PNP.KannanTheorem
 import PNP.KrajicekRandomForcingCore
 import PNP.KrajicekRandomForcingModels
@@ -387,6 +389,7 @@ import PNP.MovingPacketTerminal
 import PNP.MovingPacketWrites
 import PNP.MullerPichBoundedArithPhaseTransition
 import PNP.MullerPichProvableLBCore
+import PNP.MultiplexorAndKRWToPNotInNC1
 import PNP.NaturalProofsBarrier
 import PNP.NearMaxCircuitAndLinearBounds
 import PNP.NegativeCertificates
@@ -609,6 +612,7 @@ import PNP.UniformOMCollapseCore
 import PNP.UniformOMLattice
 import PNP.UniformSATRefuter
 import PNP.UniversalMachineNKt
+import PNP.UniversalRelationKRWLowerBound
 import PNP.WhiteBoxTableauDiagonal
 import PNP.WilkieParisExpIndependence
 import PNP.WilliamsACC0Bridge

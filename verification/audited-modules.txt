@@ -344,6 +344,8 @@ PNP.IndexedBoolReaderRestoreConfinement
 PNP.JerrumSnirMonotoneSeparations
 PNP.KPTStudentTeacherAndT12PLS
 PNP.KPTStudentTeacherCore
+PNP.KRWBlockCompositionCore
+PNP.KRWMonotoneVsNonMonotoneBarrier
 PNP.KannanTheorem
 PNP.KrajicekRandomForcingCore
 PNP.KrajicekRandomForcingModels
@@ -388,6 +390,7 @@ PNP.MovingPacketTerminal
 PNP.MovingPacketWrites
 PNP.MullerPichBoundedArithPhaseTransition
 PNP.MullerPichProvableLBCore
+PNP.MultiplexorAndKRWToPNotInNC1
 PNP.NaturalProofsBarrier
 PNP.NearMaxCircuitAndLinearBounds
 PNP.NegativeCertificates
@@ -610,6 +613,7 @@ PNP.UniformOMCollapseCore
 PNP.UniformOMLattice
 PNP.UniformSATRefuter
 PNP.UniversalMachineNKt
+PNP.UniversalRelationKRWLowerBound
 PNP.WhiteBoxTableauDiagonal
 PNP.WilkieParisExpIndependence
 PNP.WilliamsACC0Bridge
