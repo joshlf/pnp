@@ -70,6 +70,7 @@ import PNP.ArithmeticSquareRows
 import PNP.ArithmeticTapeValidity
 import PNP.ArithmeticTapeWords
 import PNP.ArithmeticTranslation
+import PNP.AtseriasHakoniemiSizeDegree
 import PNP.AuditSupport
 import PNP.AvoidAndIntuitionisticBounds
 import PNP.BellantoniCookFPCharacterization
@@ -135,6 +136,7 @@ import PNP.BinaryObservation
 import PNP.BinaryOpcodeClassifier
 import PNP.BinaryOptionalSelector
 import PNP.BinaryPreparedPredecessor
+import PNP.BinaryRatPolyWordCore
 import PNP.BinarySATCodecBridge
 import PNP.BinarySATCodecCore
 import PNP.BinarySATCodecForward
@@ -294,6 +296,7 @@ import PNP.ElementaryLinearLogicSoundness
 import PNP.ElementaryLinearLogicSoundnessCore
 import PNP.EqualityTransport
 import PNP.ExistentialClockErasure
+import PNP.ExpanderSoSLowerBounds
 import PNP.ExplicitDisperserLinearBounds
 import PNP.ExponentialDomination
 import PNP.ExtendedAndSubstitutionFregeBasis
@@ -462,6 +465,7 @@ import PNP.OBDDFeasibleInterpolation
 import PNP.OBDDProofSystemCore
 import PNP.OBDDReorderingSeparations
 import PNP.OBDDUnaryCCRefutation
+import PNP.ODonnellSoSBitComplexity
 import PNP.ObjectLogic
 import PNP.ObliviousSymmetricKannan
 import PNP.OneQueryCandidate
@@ -594,6 +598,7 @@ import PNP.ResolutionAutomatabilityHardness
 import PNP.RestrictedVsGeneralIPSSeparations
 import PNP.S12FreeCutElimination
 import PNP.S12FreeCutEliminationCore
+import PNP.SAAndSoSWordVerifiers
 import PNP.SATCandidateCombiner
 import PNP.SATCertificate
 import PNP.SATPerturbation
@@ -628,6 +633,8 @@ import PNP.Sigma2bNormalForm
 import PNP.SimplexDAGLiftingCore
 import PNP.SingletonAutomata
 import PNP.SlowProgram
+import PNP.SoSAndSheraliAdamsAtlas
+import PNP.SoSWordVerifier
 import PNP.SoftLinearLogicComplete
 import PNP.SoftLinearLogicCore
 import PNP.SoftLinearLogicFPEquiv
@@ -645,6 +652,7 @@ import PNP.StandardRoot
 import PNP.StatmanOrevkovNonelementarySpeedup
 import PNP.StockmeyerApproxSharpNPAndAtlas
 import PNP.SubsetSumROABPIPSLowerBound
+import PNP.SumOfSquaresCoreAndDuality
 import PNP.SymmetricAlternationKannan
 import PNP.T12PLSCore
 import PNP.T22WitnessingCPLS

@@ -1,8 +1,9 @@
-✔ [3681/3687] Built PNP.CDCLAssertingLearningCore (6.6s)
-✔ [3682/3687] Built PNP.PoolResLemmaExtract (11s)
-✔ [3683/3687] Built PNP.PoolResBeatsRegularRes (28s)
-✔ [3684/3687] Built PNP.CDCLRestartsEquivDAGRes (7.6s)
-✔ [3685/3687] Built PNP (3.9s)
-ℹ [3686/3687] Built PNP.AxiomAudit (152s)
-info: PNP/AxiomAudit.lean:723:0: AXIOM_AUDIT_OK declarations=282421 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (3687 jobs).
+✔ [3689/3696] Built PNP.BinaryRatPolyWordCore (5.6s)
+✔ [3690/3696] Built PNP.SAAndSoSWordVerifiers (44s)
+✔ [3691/3696] Built PNP.SoSWordVerifier (29s)
+✔ [3692/3696] Built PNP.ODonnellSoSBitComplexity (16s)
+✔ [3693/3696] Built PNP.SoSAndSheraliAdamsAtlas (6.9s)
+✔ [3694/3696] Built PNP (3.9s)
+ℹ [3695/3696] Built PNP.AxiomAudit (164s)
+info: PNP/AxiomAudit.lean:731:0: AXIOM_AUDIT_OK declarations=284251 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (3696 jobs).

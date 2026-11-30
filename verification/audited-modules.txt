@@ -69,6 +69,7 @@ PNP.ArithmeticSquareRows
 PNP.ArithmeticTapeValidity
 PNP.ArithmeticTapeWords
 PNP.ArithmeticTranslation
+PNP.AtseriasHakoniemiSizeDegree
 PNP.AuditSupport
 PNP.AvoidAndIntuitionisticBounds
 PNP.BellantoniCookFPCharacterization
@@ -134,6 +135,7 @@ PNP.BinaryObservation
 PNP.BinaryOpcodeClassifier
 PNP.BinaryOptionalSelector
 PNP.BinaryPreparedPredecessor
+PNP.BinaryRatPolyWordCore
 PNP.BinarySATCodecBridge
 PNP.BinarySATCodecCore
 PNP.BinarySATCodecForward
@@ -293,6 +295,7 @@ PNP.ElementaryLinearLogicSoundness
 PNP.ElementaryLinearLogicSoundnessCore
 PNP.EqualityTransport
 PNP.ExistentialClockErasure
+PNP.ExpanderSoSLowerBounds
 PNP.ExplicitDisperserLinearBounds
 PNP.ExponentialDomination
 PNP.ExtendedAndSubstitutionFregeBasis
@@ -461,6 +464,7 @@ PNP.OBDDFeasibleInterpolation
 PNP.OBDDProofSystemCore
 PNP.OBDDReorderingSeparations
 PNP.OBDDUnaryCCRefutation
+PNP.ODonnellSoSBitComplexity
 PNP.ObjectLogic
 PNP.ObliviousSymmetricKannan
 PNP.OneQueryCandidate
@@ -593,6 +597,7 @@ PNP.ResolutionAutomatabilityHardness
 PNP.RestrictedVsGeneralIPSSeparations
 PNP.S12FreeCutElimination
 PNP.S12FreeCutEliminationCore
+PNP.SAAndSoSWordVerifiers
 PNP.SATCandidateCombiner
 PNP.SATCertificate
 PNP.SATPerturbation
@@ -627,6 +632,8 @@ PNP.Sigma2bNormalForm
 PNP.SimplexDAGLiftingCore
 PNP.SingletonAutomata
 PNP.SlowProgram
+PNP.SoSAndSheraliAdamsAtlas
+PNP.SoSWordVerifier
 PNP.SoftLinearLogicComplete
 PNP.SoftLinearLogicCore
 PNP.SoftLinearLogicFPEquiv
@@ -644,6 +651,7 @@ PNP.StandardRoot
 PNP.StatmanOrevkovNonelementarySpeedup
 PNP.StockmeyerApproxSharpNPAndAtlas
 PNP.SubsetSumROABPIPSLowerBound
+PNP.SumOfSquaresCoreAndDuality
 PNP.SymmetricAlternationKannan
 PNP.T12PLSCore
 PNP.T22WitnessingCPLS
