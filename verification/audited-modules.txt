@@ -211,6 +211,8 @@ PNP.BussPudlakGameToFrege
 PNP.BussPudlakLiarGameCore
 PNP.BussS12Witnessing
 PNP.BussS12WitnessingCore
+PNP.CDCLAssertingLearningCore
+PNP.CDCLRestartsEquivDAGRes
 PNP.Certificates
 PNP.Challenge
 PNP.ChokepointFrontierSynthesis
@@ -522,6 +524,10 @@ PNP.PichSanthanamUnprovCore
 PNP.PigeonDanceReduction
 PNP.PigeonholeTreeResolution
 PNP.PolynomialCalculusPHPCore
+PNP.PoolResBeatsRegularRes
+PNP.PoolResLemmaExtract
+PNP.PoolResStageElim
+PNP.PoolResolutionCore
 PNP.PredictabilityAndDeficiencyCore
 PNP.PrimitiveDiagonal
 PNP.PrimitiveProofPredicate

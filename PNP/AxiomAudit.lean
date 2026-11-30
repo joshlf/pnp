@@ -212,6 +212,8 @@ import PNP.BussPudlakGameToFrege
 import PNP.BussPudlakLiarGameCore
 import PNP.BussS12Witnessing
 import PNP.BussS12WitnessingCore
+import PNP.CDCLAssertingLearningCore
+import PNP.CDCLRestartsEquivDAGRes
 import PNP.Certificates
 import PNP.Challenge
 import PNP.ChokepointFrontierSynthesis
@@ -523,6 +525,10 @@ import PNP.PichSanthanamUnprovCore
 import PNP.PigeonDanceReduction
 import PNP.PigeonholeTreeResolution
 import PNP.PolynomialCalculusPHPCore
+import PNP.PoolResBeatsRegularRes
+import PNP.PoolResLemmaExtract
+import PNP.PoolResStageElim
+import PNP.PoolResolutionCore
 import PNP.PredictabilityAndDeficiencyCore
 import PNP.PrimitiveDiagonal
 import PNP.PrimitiveProofPredicate

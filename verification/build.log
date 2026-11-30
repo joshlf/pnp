@@ -1,7 +1,8 @@
-✔ [3649/3681] Built PNP.EFTFNPCanonicalPairSplit (14s)
-✔ [3677/3681] Built PNP.AlgebraicAutomatabilityHardness (12s)
-✔ [3678/3681] Built PNP.ResKAutomatabilityHardness (78s)
-✔ [3679/3681] Built PNP (4.1s)
-ℹ [3680/3681] Built PNP.AxiomAudit (167s)
-info: PNP/AxiomAudit.lean:717:0: AXIOM_AUDIT_OK declarations=280231 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (3681 jobs).
+✔ [3681/3687] Built PNP.CDCLAssertingLearningCore (6.6s)
+✔ [3682/3687] Built PNP.PoolResLemmaExtract (11s)
+✔ [3683/3687] Built PNP.PoolResBeatsRegularRes (28s)
+✔ [3684/3687] Built PNP.CDCLRestartsEquivDAGRes (7.6s)
+✔ [3685/3687] Built PNP (3.9s)
+ℹ [3686/3687] Built PNP.AxiomAudit (152s)
+info: PNP/AxiomAudit.lean:723:0: AXIOM_AUDIT_OK declarations=282421 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (3687 jobs).
