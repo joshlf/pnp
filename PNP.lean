@@ -34,6 +34,7 @@ import PNP.AlgebraicAutomatabilityHardness
 import PNP.AlgebraicBlockLifting
 import PNP.AlgebraicChasmAndVPBarrierAtlas
 import PNP.AlgebraicF2PolyWordCore
+import PNP.AlgebraicFactorClosureAtlas
 import PNP.AlgebraicGradientAndSuperlinearAtlas
 import PNP.AlgebraicNaturalProofsBarrier
 import PNP.AlgebraicNaturalProofsCore
@@ -502,6 +503,7 @@ import PNP.KabanetsImpagliazzoPitVerifierCore
 import PNP.KabanetsImpagliazzoShamirNEXP
 import PNP.KabanetsImpagliazzoShamirQBF
 import PNP.KabanetsImpagliazzoWitnessIsolation
+import PNP.KaltofenVPFactorClosureTheorem
 import PNP.KannanTheorem
 import PNP.KnapsackCPVsSoSIncomparability
 import PNP.KnapsackSymmetricPseudoExpCore
@@ -575,6 +577,7 @@ import PNP.ModularFregeRefutations
 import PNP.ModularFregeSeparations
 import PNP.ModularFregeTranslation
 import PNP.ModularFregeXorFlatCore
+import PNP.MonicShiftAndMultiplicityElimCore
 import PNP.MonotoneAlgebraicCore
 import PNP.MonotoneCircuitFromResolutionLB
 import PNP.MonotoneDepthConnectivityAtlas
@@ -605,6 +608,7 @@ import PNP.MullerPichProvableLBCore
 import PNP.MultilinearCircuitVsFormulaAtlas
 import PNP.MultilinearFormulaAndLogProdCore
 import PNP.MultiplexorAndKRWToPNotInNC1
+import PNP.MultivariateHenselFactorLifting
 import PNP.NaturalProofsBarrier
 import PNP.NearMaxCircuitAndLinearBounds
 import PNP.NegativeCertificates

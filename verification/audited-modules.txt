@@ -34,6 +34,7 @@ PNP.AlgebraicAutomatabilityHardness
 PNP.AlgebraicBlockLifting
 PNP.AlgebraicChasmAndVPBarrierAtlas
 PNP.AlgebraicF2PolyWordCore
+PNP.AlgebraicFactorClosureAtlas
 PNP.AlgebraicGradientAndSuperlinearAtlas
 PNP.AlgebraicNaturalProofsBarrier
 PNP.AlgebraicNaturalProofsCore
@@ -503,6 +504,7 @@ PNP.KabanetsImpagliazzoPitVerifierCore
 PNP.KabanetsImpagliazzoShamirNEXP
 PNP.KabanetsImpagliazzoShamirQBF
 PNP.KabanetsImpagliazzoWitnessIsolation
+PNP.KaltofenVPFactorClosureTheorem
 PNP.KannanTheorem
 PNP.KnapsackCPVsSoSIncomparability
 PNP.KnapsackSymmetricPseudoExpCore
@@ -576,6 +578,7 @@ PNP.ModularFregeRefutations
 PNP.ModularFregeSeparations
 PNP.ModularFregeTranslation
 PNP.ModularFregeXorFlatCore
+PNP.MonicShiftAndMultiplicityElimCore
 PNP.MonotoneAlgebraicCore
 PNP.MonotoneCircuitFromResolutionLB
 PNP.MonotoneDepthConnectivityAtlas
@@ -606,6 +609,7 @@ PNP.MullerPichProvableLBCore
 PNP.MultilinearCircuitVsFormulaAtlas
 PNP.MultilinearFormulaAndLogProdCore
 PNP.MultiplexorAndKRWToPNotInNC1
+PNP.MultivariateHenselFactorLifting
 PNP.NaturalProofsBarrier
 PNP.NearMaxCircuitAndLinearBounds
 PNP.NegativeCertificates
