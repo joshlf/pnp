@@ -1,14 +1,24 @@
-ℹ [4222/4293] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [4228/4299] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
   [apply] rwa [upd_ne _ _ rfl]
-✔ [4284/4293] Built PNP.CSPProofComplexityCore (12s)
-✔ [4285/4293] Built PNP.BoundedWidthCSPResolutionAndSA (6.1s)
-✔ [4286/4293] Built PNP.MaltsevLinearCSPSeparationsCore (41s)
-✔ [4287/4293] Built PNP.MaltsevLinearCSPLowerBounds (29s)
-✔ [4288/4293] Built PNP.OneInThreeSATAllFieldLowerBounds (77s)
-✔ [4289/4293] Built PNP.MaltsevLinearCSPSeparations (152s)
-✔ [4290/4293] Built PNP.CSPProofComplexityDichotomyAtlas (8.4s)
-✔ [4291/4293] Built PNP (4.7s)
-ℹ [4292/4293] Built PNP.AxiomAudit (220s)
-info: PNP/AxiomAudit.lean:1054:0: AXIOM_AUDIT_OK declarations=443541 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (4293 jobs).
+✔ [4282/4301] Built PNP.ModularCountingPrinciplesCore (21s)
+✔ [4283/4301] Built PNP.BIKPPNullstellensatzDesignCore (11s)
+✔ [4284/4301] Built PNP.VTC0PKTReflectionProof (39s)
+✔ [4285/4301] Built PNP.BIKPPNullstellensatzDesignLB (22s)
+✔ [4286/4301] Built PNP.BIKPPAllPrimeAlgebraicIncomparability (32s)
+✔ [4287/4301] Built PNP.VTC0PKTStepSoundness (49s)
+✔ [4288/4301] Built PNP.VTC0PKTReflectionFinal (46s)
+✔ [4289/4301] Built PNP.VNC1FregeReflectionCore (9.1s)
+✔ [4290/4301] Built PNP.VNC1FregeReflection (15s)
+✔ [4291/4301] Built PNP.VTC0PKTReflectionTheorem (62s)
+✔ [4292/4301] Built PNP.VNC1FregeReflectionProof (60s)
+✔ [4293/4301] Built PNP.VNC1FregeReflectionTheorem (49s)
+✔ [4294/4301] Built PNP.AC0ModPFregeCountingCore (221s)
+✔ [4295/4301] Built PNP.VTC0AndVNC1FregeReflection (10s)
+✔ [4296/4301] Built PNP.AC0ModPFregeCountingSeparations (24s)
+✔ [4297/4301] Built PNP.CountMV0Independence (216s)
+✔ [4298/4301] Built PNP.ModularCountingProofComplexityAtlas (4.5s)
+✔ [4299/4301] Built PNP (4.3s)
+ℹ [4300/4301] Built PNP.AxiomAudit (230s)
+info: PNP/AxiomAudit.lean:1062:0: AXIOM_AUDIT_OK declarations=446078 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (4301 jobs).

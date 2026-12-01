@@ -14,6 +14,8 @@ import PNP.AC0FregePHPLowerBound
 import PNP.AC0FregePHPSwitchingCore
 import PNP.AC0FregeTseitinCore
 import PNP.AC0FregeTseitinSeparations
+import PNP.AC0ModPFregeCountingCore
+import PNP.AC0ModPFregeCountingSeparations
 import PNP.AC0ParityLowerBound
 import PNP.APC1ApproxCountingCore
 import PNP.APC1RandomizedComplexity
@@ -90,6 +92,9 @@ import PNP.AvoidAndIntuitionisticBounds
 import PNP.BBCPFregeForallRedDichotomy
 import PNP.BBR94Mod6DegreeUpperBound
 import PNP.BFVPNC1Completeness
+import PNP.BIKPPAllPrimeAlgebraicIncomparability
+import PNP.BIKPPNullstellensatzDesignCore
+import PNP.BIKPPNullstellensatzDesignLB
 import PNP.BSWWidthBoundedResAutomator
 import PNP.BSWWidthSizeAndExpanderRes
 import PNP.BellantoniCookFPCharacterization
@@ -305,6 +310,7 @@ import PNP.ConstructivePrenex
 import PNP.CookNguyenSevenTierLatticeAtlas
 import PNP.CookUrquhartIPVOmegaRealizability
 import PNP.CookUrquhartPVOmegaCore
+import PNP.CountMV0Independence
 import PNP.CounterexampleSearch
 import PNP.CuttingPlanesAutomatabilityHardness
 import PNP.CuttingPlanesRealInterpolationAtlas
@@ -525,6 +531,8 @@ import PNP.MatrixProofComplexityAtlas
 import PNP.MinskyPartrec
 import PNP.ModularBoundedArithCore
 import PNP.ModularBoundedArithSeparations
+import PNP.ModularCountingPrinciplesCore
+import PNP.ModularCountingProofComplexityAtlas
 import PNP.ModularFregeCore
 import PNP.ModularFregeGridAssembly
 import PNP.ModularFregeGridRefutation

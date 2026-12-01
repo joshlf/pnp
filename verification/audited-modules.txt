@@ -14,6 +14,8 @@ PNP.AC0FregePHPLowerBound
 PNP.AC0FregePHPSwitchingCore
 PNP.AC0FregeTseitinCore
 PNP.AC0FregeTseitinSeparations
+PNP.AC0ModPFregeCountingCore
+PNP.AC0ModPFregeCountingSeparations
 PNP.AC0ParityLowerBound
 PNP.APC1ApproxCountingCore
 PNP.APC1RandomizedComplexity
@@ -91,6 +93,9 @@ PNP.AvoidAndIntuitionisticBounds
 PNP.BBCPFregeForallRedDichotomy
 PNP.BBR94Mod6DegreeUpperBound
 PNP.BFVPNC1Completeness
+PNP.BIKPPAllPrimeAlgebraicIncomparability
+PNP.BIKPPNullstellensatzDesignCore
+PNP.BIKPPNullstellensatzDesignLB
 PNP.BSWWidthBoundedResAutomator
 PNP.BSWWidthSizeAndExpanderRes
 PNP.BellantoniCookFPCharacterization
@@ -306,6 +311,7 @@ PNP.ConstructivePrenex
 PNP.CookNguyenSevenTierLatticeAtlas
 PNP.CookUrquhartIPVOmegaRealizability
 PNP.CookUrquhartPVOmegaCore
+PNP.CountMV0Independence
 PNP.CounterexampleSearch
 PNP.CuttingPlanesAutomatabilityHardness
 PNP.CuttingPlanesRealInterpolationAtlas
@@ -526,6 +532,8 @@ PNP.MatrixProofComplexityAtlas
 PNP.MinskyPartrec
 PNP.ModularBoundedArithCore
 PNP.ModularBoundedArithSeparations
+PNP.ModularCountingPrinciplesCore
+PNP.ModularCountingProofComplexityAtlas
 PNP.ModularFregeCore
 PNP.ModularFregeGridAssembly
 PNP.ModularFregeGridRefutation

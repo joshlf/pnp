@@ -35,6 +35,28 @@ open PNP.BoundedDepthFregeAndInterpolation (CNFProofSystem)
 open PNP.BussFregePHP (PSimulates cnfSize)
 open PNP.VTC0ToTC0FregeTranslation
 
+private theorem vtLe {a b : Nat} (h : Nat.ble a b = true) : a ≤ b := Nat.le_of_ble_eq_true h
+private theorem vtLt {a b : Nat} (h : Nat.ble (a + 1) b = true) : a < b := Nat.le_of_ble_eq_true h
+private theorem vtNe {a b : Nat} (h : Nat.beq a b = false) : a ≠ b :=
+  fun heq => by subst heq; simp at h
+private theorem vtUpdNe (s : Nat → NumTerm) {x y : Nat} (t : NumTerm)
+    (h : Nat.beq y x = false) : updateEnv s x t y = s y := updateEnv_ne s t (vtNe h)
+private theorem vtEnvF (x : Nat) (t : NumTerm) (h : Nat.beq vF x = false) :
+    ∀ ρ L, (updateEnv NumTerm.var x t vF).evalLen ρ L = ρ vF := fun _ _ => by
+  rw [vtUpdNe _ _ h]; rfl
+private theorem vtEnvSm1 (x : Nat) (t : NumTerm) (h : Nat.beq vSm1 x = false) :
+    ∀ ρ L, (updateEnv NumTerm.var x t vSm1).evalLen ρ L + 1 = ρ vSm1 + 1 := fun _ _ => by
+  rw [vtUpdNe _ _ h]; rfl
+private theorem vtFlatLt {a b c s : Nat} (h1 : a < b) (h2 : c < s) : a * s + c < b * s :=
+  calc a * s + c < a * s + s := Nat.add_lt_add_left h2 _
+    _ = (a + 1) * s := by rw [Nat.add_mul, Nat.one_mul]
+    _ ≤ b * s := Nat.mul_le_mul_right s h1
+private theorem vtFlatEqNe {a b c d s : Nat} (h1 : a * s + c = b * s + d) (hc : c < s) (h3 : a < b) :
+    False := by
+  have hle : a * s + s ≤ b * s := by rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right s h3
+  have hlt : a * s + c < a * s + s := Nat.add_lt_add_left hc _
+  omega
+
 /-! ### Section 3A: Foundational `V0ExtProof` & `VTC0Proof` Combinators -/
 
 /-- Local list-membership automation matching `VTC0PKTBitVecCore`. -/
@@ -351,7 +373,7 @@ theorem sigmaB0MaxStrVar_orList (M : Nat) :
         (sigmaB0MaxStrVar_orList M (g :: fs) fun x hx => hf x (List.mem_cons_of_mem _ hx))
 
 /-- `pktSatCNF` uses string variables at most `19`. -/
-theorem pktSatCNF_maxStrVar : sigmaB0MaxStrVar pktSatCNF ≤ 19 := by decide
+theorem pktSatCNF_maxStrVar : sigmaB0MaxStrVar pktSatCNF ≤ 19 := vtLe rfl
 
 /-- `pktLenCtx d` uses string variables at most `19`. -/
 theorem pktLenCtx_maxStrVar (d : Nat) : lenCtxMaxStrVar (pktLenCtx d) ≤ 19 := by
@@ -366,22 +388,7 @@ theorem pktValidCode_maxStrVar (d : Nat) : sigmaB0MaxStrVar (pktValidCode d) ≤
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
   rcases hf with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
       rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · decide
-  · decide
-  · decide
-  · decide
-  · decide
-  · decide
-  · decide
-  · decide
-  · decide
-  · decide
-  · decide
-  · decide
-  · decide
-  · decide
-  · decide
-  · decide
+  iterate 16 exact vtLe rfl
   · dsimp only [SigmaB0Form.iff, SigmaB0Form.imp, orListForm, andListForm,
       mem2D, mem3D, pktStride, sDepthLe, sKindVar, sKindC0, sKindC1, sBase,
       sigmaB0MaxStrVar, numTermMaxStrVar]
@@ -395,27 +402,11 @@ theorem pktValidCode_maxStrVar (d : Nat) : sigmaB0MaxStrVar (pktValidCode d) ≤
       mem2D, mem3D, pktStride, sDepthLe, sKindVar, sKindC0, sKindC1, sBase,
       sigmaB0MaxStrVar, numTermMaxStrVar]
     simp [numTermMaxStrVar_numConst]
-  · refine max_le (by decide) (sigmaB0MaxStrVar_orList 19 _ fun g hg => ?_)
+  · refine max_le (vtLe rfl) (sigmaB0MaxStrVar_orList 19 _ fun g hg => ?_)
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
     rcases hg with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-        rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · decide
-    · decide
-    · decide
-    · decide
-    · decide
-    · decide
-    · decide
-    · decide
-    · decide
-    · decide
-    · decide
-    · decide
-    · decide
-    · decide
-    · decide
-    · decide
-  · decide
+        rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact vtLe rfl
+  · exact vtLe rfl
 
 /-- Clean `cutSigmaB1` wrapper introducing string `Y` with bound proofs on `(L, t, Γ)` when `Δ = []`. -/
 def vtc0CutStrNil {Y : Nat} {L : List (Nat × NumTerm)} {Γ : List SigmaB0Form}
@@ -612,12 +603,17 @@ private theorem sigmaB0MaxStrVar_binSumBV (A B : BitVecForm) (M : Nat)
     (le_max_right _ _)
   exact max_le (max_le (hA t) (hB t)) hc
 
+local macro "vtMax" : tactic => `(tactic| (
+  simp only [sigmaB0MaxStrVar, numTermMaxStrVar, numTermMaxStrVar_numConst,
+    Nat.max_le, Nat.zero_le, true_and, and_true]
+  repeat' apply And.intro
+  all_goals first | with_reducible exact Nat.zero_le _ | with_reducible assumption | omega))
+
 /-- String-variable upper bound for `nodeVal`. -/
 theorem nodeVal_maxStrVar (V : Nat) (u : NumTerm) (hu : numTermMaxStrVar u ≤ 19) (hV : 20 ≤ V) :
     sigmaB0MaxStrVar (nodeVal V u) ≤ V := by
-  dsimp only [nodeVal, mem2D, SigmaB0Form.iff, SigmaB0Form.imp]
-  simp only [sigmaB0MaxStrVar, numTermMaxStrVar, sBase, sPar]
-  omega
+  dsimp only [nodeVal, mem2D, SigmaB0Form.iff, SigmaB0Form.imp, sBase, sPar]
+  vtMax
 
 /-- String-variable upper bound for `thGe`. -/
 theorem thGe_maxStrVar (Cnt : Nat) (u : NumTerm) (hu : numTermMaxStrVar u ≤ 19) (hC : 22 ≤ Cnt) :
@@ -642,25 +638,23 @@ theorem ceEntryForm_maxStrVar (V : Nat) (p : NumTerm) (hp : numTermMaxStrVar p �
     sigmaB0MaxStrVar (ceEntryForm V p) ≤ V := by
   dsimp only [ceEntryForm, mem2D, mem3D, pktStride, sChAct, sChId]
   have hn := nodeVal_maxStrVar V (.var 57) (Nat.zero_le _) hV
-  simp only [sigmaB0MaxStrVar, numTermMaxStrVar]
-  omega
+  vtMax
 
 /-- String-variable upper bound for `ceGridAx`. -/
 theorem ceGridAx_maxStrVar (V CE : Nat) (hV : 20 ≤ V) (hCE : V < CE) :
     sigmaB0MaxStrVar (ceGridAx V CE) ≤ CE := by
   dsimp only [ceGridAx, SigmaB0Form.iff, SigmaB0Form.imp, mem2D, mem3D, pktStride, sChAct, sChId]
   have hn := nodeVal_maxStrVar V (.var 43) (Nat.zero_le _) hV
-  simp only [sigmaB0MaxStrVar, numTermMaxStrVar]
-  omega
+  have hV_CE := Nat.le_of_lt hCE
+  vtMax
 
 /-- String-variable upper bound for `gateEval`. -/
 theorem gateEval_maxStrVar (CE Cnt : Nat) (u : NumTerm) (hu : numTermMaxStrVar u ≤ 19)
     (hCE : 20 ≤ CE) (hC : 22 ≤ Cnt) (hCE_C : CE ≤ Cnt) :
     sigmaB0MaxStrVar (gateEval CE Cnt u) ≤ Cnt := by
   dsimp only [gateEval, SigmaB0Form.imp, mem2D, pktStride, sKindAnd, sChAct, sKindOr, sKindTh]
-  have ht := thGe_maxStrVar Cnt u hu hC
-  simp only [sigmaB0MaxStrVar, numTermMaxStrVar]
-  omega
+  let _ := hCE; have ht := thGe_maxStrVar Cnt u hu hC
+  vtMax
 
 /-- String-variable upper bound for `valDef0`. -/
 theorem valDef0_maxStrVar (u : NumTerm) (hu : numTermMaxStrVar u ≤ 19) :
@@ -674,9 +668,8 @@ theorem valDefSucc_maxStrVar (d ℓ Vprev CEprev Cntprev : Nat) (u : NumTerm)
     (hC : 22 ≤ Cntprev) (hV_C : Vprev ≤ Cntprev) (hCE_C : CEprev ≤ Cntprev) :
     sigmaB0MaxStrVar (valDefSucc d ℓ Vprev CEprev Cntprev u) ≤ Cntprev := by
   dsimp only [valDefSucc, mem2D, sDepthLe]
-  have hg := gateEval_maxStrVar CEprev Cntprev u hu hCE hC hCE_C
-  simp only [sigmaB0MaxStrVar, numTermMaxStrVar, numTermMaxStrVar_numConst]
-  omega
+  let _ := hV; have hg := gateEval_maxStrVar CEprev Cntprev u hu hCE hC hCE_C
+  vtMax
 
 private theorem sigmaB0MaxStrVar_semVarBody (V : Nat) :
     sigmaB0MaxStrVar (semVarBody V (.var 40)) ≤ max 19 V := by
@@ -692,22 +685,22 @@ private theorem sigmaB0MaxStrVar_semNodeBody (V CE Cnt : Nat) (hV : 20 ≤ V) (h
     (hC : 22 ≤ Cnt) (hVC : V ≤ Cnt) (hCEC : CE ≤ Cnt) :
     sigmaB0MaxStrVar (semNodeBody V CE Cnt (.var 40)) ≤ Cnt := by
   have hn := nodeVal_maxStrVar V (.var 40) (Nat.zero_le _) hV
-  have ht := thGe_maxStrVar Cnt (.var 40) (Nat.zero_le _) hC
+  let _ := hCE; have ht := thGe_maxStrVar Cnt (.var 40) (Nat.zero_le _) hC
   refine sigmaB0MaxStrVar_andList Cnt _ fun f hf => ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
   rcases hf with rfl | rfl | rfl | rfl | rfl | rfl
   · dsimp only [semVarBody, SigmaB0Form.iff, SigmaB0Form.imp, mem2D, sKindVar, sVarLit, sAlpha]
-    dsimp only [sigmaB0MaxStrVar, numTermMaxStrVar]; omega
+    vtMax
   · dsimp only [semC0Body, SigmaB0Form.imp, sKindNeg, sKindC0]
-    dsimp only [sigmaB0MaxStrVar, numTermMaxStrVar]; omega
+    vtMax
   · dsimp only [semC1Body, SigmaB0Form.imp, sKindNeg, sKindC1]
-    dsimp only [sigmaB0MaxStrVar, numTermMaxStrVar]; omega
+    vtMax
   · dsimp only [semAndBody, SigmaB0Form.iff, SigmaB0Form.imp, mem2D, pktStride, sKindNeg, sKindAnd, sChAct]
-    dsimp only [sigmaB0MaxStrVar, numTermMaxStrVar]; omega
+    vtMax
   · dsimp only [semOrBody, SigmaB0Form.iff, SigmaB0Form.imp, mem2D, pktStride, sKindNeg, sKindOr, sChAct]
-    dsimp only [sigmaB0MaxStrVar, numTermMaxStrVar]; omega
+    vtMax
   · dsimp only [semThBody, SigmaB0Form.iff, SigmaB0Form.imp, sKindNeg, sKindTh]
-    dsimp only [sigmaB0MaxStrVar, numTermMaxStrVar]; omega
+    vtMax
 
 /-- String-variable upper bound for `semAtLevel`. -/
 theorem semAtLevel_maxStrVar (d ℓ V CE Cnt : Nat) (hV : 20 ≤ V) (hCE : 20 ≤ CE)
@@ -715,8 +708,7 @@ theorem semAtLevel_maxStrVar (d ℓ V CE Cnt : Nat) (hV : 20 ≤ V) (hCE : 20 �
     sigmaB0MaxStrVar (semAtLevel d ℓ V CE Cnt) ≤ Cnt := by
   dsimp only [semAtLevel, SigmaB0Form.imp, mem2D, sDepthLe]
   have hb := sigmaB0MaxStrVar_semNodeBody V CE Cnt hV hCE hC hVC hCEC
-  simp only [sigmaB0MaxStrVar, numTermMaxStrVar, numTermMaxStrVar_numConst]
-  omega
+  vtMax
 
 /-- Freshness helper for `evalSub` when binder variable does not appear in a term `u`. -/
 private theorem evalSub_upd_fresh_maxVar (x : Nat) (t s : NumTerm) (hx : t.maxVar < x)
@@ -1023,6 +1015,12 @@ private def v0CutBAllUse {Γ Δ : List SigmaB0Form} (x : Nat) (b s : NumTerm) (�
   v0Cut1 (.bAll x b φ) hall
     (v0BAllUse x b s φ φs hshape (v0W hlt (by v0r) (by v0r)) hcont)
 
+private theorem vtCln {t : NumTerm} (h : cleanTerm t) (y : Nat)
+    (h1 : Nat.ble 10 y = true) (h2 : Nat.ble (y + 1) 30 = true) : numTermHasVar y t = false :=
+  h y (vtLe h1) (vtLt h2)
+private theorem vtHasVar {x y : Nat} (h : y ≠ x) : numTermHasVar x (.var y) = false :=
+  decide_eq_false h
+
 /-- `V⁰` proves any two distinct `PKT` node-kind bits `(k₁, k₂) ∈ pktKindPairs` are disjoint. -/
 def v0_pkt_kind_pair_disj (d : Nat) (u : NumTerm) (hu : cleanTerm u) (idx : Nat)
     (hidx : idx < pktKindPairs.length) :
@@ -1037,15 +1035,14 @@ def v0_pkt_kind_pair_disj (d : Nat) (u : NumTerm) (hu : cleanTerm u) (idx : Nat)
     (pktKindPairs.map fun q => .neg (.and (.mem (.var 14) q.1) (.mem (.var 14) q.2)))
   let raw : SigmaB0Form := .and kinds pairs
   let p := pktKindPairs.getD idx (sKindVar, sKindC0)
-  have hno : bindersAvoid (fun y => decide (y = 14)) raw = true := by decide
-  have hB : bindersIn10_30 raw = true := by decide
+
   have h2₀ : V0ExtProof [pktValidCode d] [.bAll 14 (.var vF) raw] := by
     dsimp only [pktValidCode]; exact v0AndListAt _ 2
   have h2 : V0ExtProof [pktValidCode d, .lt u (.var vF), .mem u p.1, .mem u p.2]
       [.bAll 14 (.var vF) raw] :=
     v0W h2₀ (by v0r) (by v0r)
   refine v0CutBAllUse 14 (.var vF) u raw (raw.substNumRaw 14 u)
-    (sameShapeRaw_clean hno hB hu) h2 (v0W (.ax (.lt u (.var vF))) (by v0r) (by v0r)) ?_
+    (sameShapeRaw_clean rfl rfl hu) h2 (v0W (.ax (.lt u (.var vF))) (by v0r) (by v0r)) ?_
   let pairsU : List SigmaB0Form := pktKindPairs.map fun q => .neg (.and (.mem u q.1) (.mem u q.2))
   let kindsU : SigmaB0Form := orListForm
     [.mem u sKindVar, .mem u sKindC0, .mem u sKindC1,
@@ -1082,7 +1079,7 @@ def v0_pkt_neg_ch (d : Nat) (u : NumTerm) (hu : cleanTerm u) :
       [.bAll 15 (.var vF) raw] :=
     v0W h5₀ (by v0r) (by v0r)
   refine v0CutBAllUse 15 (.var vF) u raw (raw.substNumRaw 15 u)
-    (sameShapeRaw_clean (by decide) (by decide) hu) h5
+    (sameShapeRaw_clean rfl rfl hu) h5
     (v0W (.ax (.lt u (.var vF))) (by v0r) (by v0r)) ?_
   have heq : raw.substNumRaw 15 u =
       SigmaB0Form.imp (.mem u sKindNeg) (.bEx 18 (.var vF) (mem2D sNegCh (.var vF) u (.var 18))) := by
@@ -1104,7 +1101,7 @@ def v0_pkt_base_ex (d : Nat) (u : NumTerm) (hu : cleanTerm u) :
   have h6 : V0ExtProof [pktValidCode d, .lt u (.var vF)] [.bAll 14 (.var vF) raw] :=
     v0W h6₀ (by v0r) (by v0r)
   refine v0CutBAllUse 14 (.var vF) u raw (raw.substNumRaw 14 u)
-    (sameShapeRaw_clean (by decide) (by decide) hu) h6
+    (sameShapeRaw_clean rfl rfl hu) h6
     (v0W (.ax (.lt u (.var vF))) (by v0r) (by v0r)) ?_
   have heq : raw.substNumRaw 14 u = .bEx 15 (.var vF)
       (.and (mem2D sBase (.var vF) u (.var 15)) (.neg (.mem (.var 15) sKindNeg))) := by
@@ -1150,7 +1147,7 @@ def v0_pkt_base_uniq (d : Nat) (u b₁ b₂ : NumTerm)
       mem2D sBase (.var vF) u b₁, mem2D sBase (.var vF) u b₂] [.bAll 14 (.var vF) f2] :=
     v0W h7₀ (by v0r) (by v0r)
   refine v0CutBAllUse 14 (.var vF) u f2 (f2.substNumRaw 14 u)
-    (sameShapeRaw_clean (by decide) (by decide) hu) h7
+    (sameShapeRaw_clean rfl rfl hu) h7
     (v0W (.ax (.lt u (.var vF))) (by v0r) (by v0r)) ?_
   have heq1 : f2.substNumRaw 14 u = .bAll 24 (.var vF) g2 := by
     simp [f2, g2, b2f, SigmaB0Form.substNumRaw, SigmaB0Form.imp, mem2D, NumTerm.substNum, vF]
@@ -1163,7 +1160,7 @@ def v0_pkt_base_uniq (d : Nat) (u b₁ b₂ : NumTerm)
     (sameShapeRaw_clean hno24 hB24 hb1)
     (v0W (.ax (.bAll 24 (.var vF) g2)) (by v0r) (by v0r))
     (v0W (.ax (.lt b₁ (.var vF))) (by v0r) (by v0r)) ?_
-  have hu24 : u.substNum 24 b₁ = u := numTerm_substNum_unused 24 b₁ u (hu 24 (by decide) (by decide))
+  have hu24 : u.substNum 24 b₁ = u := numTerm_substNum_unused 24 b₁ u (vtCln hu 24 rfl rfl)
   have heq2 : g2.substNumRaw 24 b₁ = .bAll 25 (.var vF) h2 := by
     simp [g2, h2, SigmaB0Form.substNumRaw, SigmaB0Form.imp, mem2D, NumTerm.substNum, hu24, vF]
   rw [heq2]
@@ -1175,9 +1172,9 @@ def v0_pkt_base_uniq (d : Nat) (u b₁ b₂ : NumTerm)
     (sameShapeRaw_clean hno25 hB25 hb2)
     (v0W (.ax (.bAll 25 (.var vF) h2)) (by v0r) (by v0r))
     (v0W (.ax (.lt b₂ (.var vF))) (by v0r) (by v0r)) ?_
-  have hu25 : u.substNum 25 b₂ = u := numTerm_substNum_unused 25 b₂ u (hu 25 (by decide) (by decide))
+  have hu25 : u.substNum 25 b₂ = u := numTerm_substNum_unused 25 b₂ u (vtCln hu 25 rfl rfl)
   have hb125 : b₁.substNum 25 b₂ = b₁ :=
-    numTerm_substNum_unused 25 b₂ b₁ (hb1 25 (by decide) (by decide))
+    numTerm_substNum_unused 25 b₂ b₁ (vtCln hb1 25 rfl rfl)
   let hyp : SigmaB0Form := .and (mem2D sBase (.var vF) u b₁) (mem2D sBase (.var vF) u b₂)
   have heq3 : h2.substNumRaw 25 b₂ = .imp hyp (.eq b₁ b₂) := by
     simp [h2, hyp, SigmaB0Form.substNumRaw, SigmaB0Form.imp, mem2D, NumTerm.substNum, hu25, hb125, vF]
@@ -1224,11 +1221,11 @@ theorem cleanTerm_mul {a b : NumTerm} (ha : cleanTerm a) (hb : cleanTerm b) : cl
 
 /-- `cleanTerm` holds for `pktStride`. -/
 theorem cleanTerm_pktStride : cleanTerm pktStride :=
-  cleanTerm_add (cleanTerm_var (Or.inl (by decide))) cleanTerm_one
+  cleanTerm_add (cleanTerm_var (Or.inl (vtLt rfl))) cleanTerm_one
 
 /-- `cleanTerm` holds for `pktCELen`. -/
 theorem cleanTerm_pktCELen : cleanTerm pktCELen :=
-  cleanTerm_mul (cleanTerm_var (Or.inl (by decide))) cleanTerm_pktStride
+  cleanTerm_mul (cleanTerm_var (Or.inl (vtLt rfl))) cleanTerm_pktStride
 
 /-- `cleanTerm` holds for `pktWTerm`. -/
 theorem cleanTerm_pktWTerm : cleanTerm pktWTerm :=
@@ -1268,7 +1265,7 @@ private theorem le_maxVar_orList_at5 (c0 c1 c2 c3 c4 c5 c6 c7 c8 c9 c10 c11 c12 
 theorem pktValidCode_maxVar_ge_29 (d : Nat) : 29 ≤ (pktValidCode d).maxVar := by
   have hcut : 29 ≤ (pktStepValidAt (.var 10)).maxVar := by
     dsimp only [pktStepValidAt]
-    exact le_trans (by decide) (le_maxVar_orList_at5 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _)
+    exact le_trans (vtLe rfl) (le_maxVar_orList_at5 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _)
   have hle : (SigmaB0Form.bAll 10 (.var vM) (pktStepValidAt (.var 10))).maxVar ≤ (pktValidCode d).maxVar := by
     dsimp only [pktValidCode]
     exact le_maxVar_andList_at19 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
@@ -1351,17 +1348,17 @@ def v0_pkt_nonNeg_of_posKind (d K : Nat) (u : NumTerm) (hu : cleanTerm u)
     V0ExtProof [pktValidCode d, .lt u (.var vF), .mem u K] [.neg (.mem u sKindNeg)] :=
   .negR (.mem u sKindNeg)
     (if h0 : K = sKindVar then by
-      subst h0; exact v0W (v0_pkt_two_kinds_bot d sKindVar sKindNeg u hu 2 (by decide) false rfl) (by v0r) (by v0r)
+      subst h0; exact v0W (v0_pkt_two_kinds_bot d sKindVar sKindNeg u hu 2 (vtLt rfl) false rfl) (by v0r) (by v0r)
     else if h1 : K = sKindC0 then by
-      subst h1; exact v0W (v0_pkt_two_kinds_bot d sKindC0 sKindNeg u hu 7 (by decide) false rfl) (by v0r) (by v0r)
+      subst h1; exact v0W (v0_pkt_two_kinds_bot d sKindC0 sKindNeg u hu 7 (vtLt rfl) false rfl) (by v0r) (by v0r)
     else if h2 : K = sKindC1 then by
-      subst h2; exact v0W (v0_pkt_two_kinds_bot d sKindC1 sKindNeg u hu 11 (by decide) false rfl) (by v0r) (by v0r)
+      subst h2; exact v0W (v0_pkt_two_kinds_bot d sKindC1 sKindNeg u hu 11 (vtLt rfl) false rfl) (by v0r) (by v0r)
     else if h3 : K = sKindAnd then by
-      subst h3; exact v0W (v0_pkt_two_kinds_bot d sKindAnd sKindNeg u hu 15 (by decide) true rfl) (by v0r) (by v0r)
+      subst h3; exact v0W (v0_pkt_two_kinds_bot d sKindAnd sKindNeg u hu 15 (vtLt rfl) true rfl) (by v0r) (by v0r)
     else if h4 : K = sKindOr then by
-      subst h4; exact v0W (v0_pkt_two_kinds_bot d sKindOr sKindNeg u hu 16 (by decide) true rfl) (by v0r) (by v0r)
+      subst h4; exact v0W (v0_pkt_two_kinds_bot d sKindOr sKindNeg u hu 16 (vtLt rfl) true rfl) (by v0r) (by v0r)
     else if h5 : K = sKindTh then by
-      subst h5; exact v0W (v0_pkt_two_kinds_bot d sKindTh sKindNeg u hu 17 (by decide) true rfl) (by v0r) (by v0r)
+      subst h5; exact v0W (v0_pkt_two_kinds_bot d sKindTh sKindNeg u hu 17 (vtLt rfl) true rfl) (by v0r) (by v0r)
     else False.elim (by rcases hK with rfl | rfl | rfl | rfl | rfl | rfl <;> contradiction))
 
 /-- Variable-literal existence (`u ∈ sKindVar → ∃ v < vN, sVarLit(u, v)`). -/
@@ -1376,7 +1373,7 @@ def v0_pkt_varLit (d : Nat) (u : NumTerm) (hu : cleanTerm u) :
       [.bAll 15 (.var vF) raw] :=
     v0W h3₀ (by v0r) (by v0r)
   refine v0CutBAllUse 15 (.var vF) u raw (raw.substNumRaw 15 u)
-    (sameShapeRaw_clean (by decide) (by decide) hu) h3
+    (sameShapeRaw_clean rfl rfl hu) h3
     (v0W (.ax (.lt u (.var vF))) (by v0r) (by v0r)) ?_
   have heq : raw.substNumRaw 15 u =
       SigmaB0Form.imp (.mem u sKindVar) (.bEx 19 (.var vN) (mem2D sVarLit (.var vN) u (.var 19))) := by
@@ -1407,7 +1404,7 @@ def v0_pkt_varLit_uniq (d : Nat) (u v₁ v₂ : NumTerm)
       mem2D sVarLit (.var vN) u v₁, mem2D sVarLit (.var vN) u v₂] [.bAll 15 (.var vF) f2] :=
     v0W h4₀ (by v0r) (by v0r)
   refine v0CutBAllUse 15 (.var vF) u f2 (f2.substNumRaw 15 u)
-    (sameShapeRaw_clean (by decide) (by decide) hu) h4
+    (sameShapeRaw_clean rfl rfl hu) h4
     (v0W (.ax (.lt u (.var vF))) (by v0r) (by v0r)) ?_
   have heq1 : f2.substNumRaw 15 u = .bAll 24 (.var vN) g2 := by
     simp [f2, g2, b2f, SigmaB0Form.substNumRaw, SigmaB0Form.imp, mem2D, NumTerm.substNum, vN]
@@ -1420,7 +1417,7 @@ def v0_pkt_varLit_uniq (d : Nat) (u v₁ v₂ : NumTerm)
     (sameShapeRaw_clean hno24 hB24 hv1)
     (v0W (.ax (.bAll 24 (.var vN) g2)) (by v0r) (by v0r))
     (v0W (.ax (.lt v₁ (.var vN))) (by v0r) (by v0r)) ?_
-  have hu24 : u.substNum 24 v₁ = u := numTerm_substNum_unused 24 v₁ u (hu 24 (by decide) (by decide))
+  have hu24 : u.substNum 24 v₁ = u := numTerm_substNum_unused 24 v₁ u (vtCln hu 24 rfl rfl)
   have heq2 : g2.substNumRaw 24 v₁ = .bAll 25 (.var vN) h2 := by
     simp [g2, h2, SigmaB0Form.substNumRaw, SigmaB0Form.imp, mem2D, NumTerm.substNum, hu24, vN]
   rw [heq2]
@@ -1432,9 +1429,9 @@ def v0_pkt_varLit_uniq (d : Nat) (u v₁ v₂ : NumTerm)
     (sameShapeRaw_clean hno25 hB25 hv2)
     (v0W (.ax (.bAll 25 (.var vN) h2)) (by v0r) (by v0r))
     (v0W (.ax (.lt v₂ (.var vN))) (by v0r) (by v0r)) ?_
-  have hu25 : u.substNum 25 v₂ = u := numTerm_substNum_unused 25 v₂ u (hu 25 (by decide) (by decide))
+  have hu25 : u.substNum 25 v₂ = u := numTerm_substNum_unused 25 v₂ u (vtCln hu 25 rfl rfl)
   have hv125 : v₁.substNum 25 v₂ = v₁ :=
-    numTerm_substNum_unused 25 v₂ v₁ (hv1 25 (by decide) (by decide))
+    numTerm_substNum_unused 25 v₂ v₁ (vtCln hv1 25 rfl rfl)
   let hyp : SigmaB0Form := .and (mem2D sVarLit (.var vN) u v₁) (mem2D sVarLit (.var vN) u v₂)
   have heq3 : h2.substNumRaw 25 v₂ = .imp hyp (.eq v₁ v₂) := by
     simp [h2, hyp, SigmaB0Form.substNumRaw, SigmaB0Form.imp, mem2D, NumTerm.substNum, hu25, hv125, vN]
@@ -1463,7 +1460,7 @@ def v0_pkt_neg_base_par (d : Nat) (u c : NumTerm) (hu : cleanTerm u) (hc : clean
   have h8 : V0ExtProof [pktValidCode d, .lt u (.var vF), .lt c (.var vF), .mem u sKindNeg,
       mem2D sNegCh (.var vF) u c] [.bAll 14 (.var vF) raw] := v0W h8₀ (by v0r) (by v0r)
   refine v0CutBAllUse 14 (.var vF) u raw (raw.substNumRaw 14 u)
-    (sameShapeRaw_clean (by decide) (by decide) hu) h8
+    (sameShapeRaw_clean rfl rfl hu) h8
     (v0W (.ax (.lt u (.var vF))) (by v0r) (by v0r)) ?_
   have heq1 : raw.substNumRaw 14 u = .imp (.mem u sKindNeg) (mid u) := by
     simp [raw, mid, in18, SigmaB0Form.substNumRaw, SigmaB0Form.imp, SigmaB0Form.iff,
@@ -1484,7 +1481,7 @@ def v0_pkt_neg_base_par (d : Nat) (u c : NumTerm) (hu : cleanTerm u) (hc : clean
     ((SigmaB0Form.imp (mem2D sNegCh (.var vF) u (.var 18)) (in18 u (.var 18))).substNumRaw 18 c)
     (sameShapeRaw_clean hno18 hB18 hc)
     (v0W (.ax (mid u)) (by v0r) (by v0r)) (v0W (.ax (.lt c (.var vF))) (by v0r) (by v0r)) ?_
-  have hu18 : u.substNum 18 c = u := numTerm_substNum_unused 18 c u (hu 18 (by decide) (by decide))
+  have hu18 : u.substNum 18 c = u := numTerm_substNum_unused 18 c u (vtCln hu 18 rfl rfl)
   have heq2 : (SigmaB0Form.imp (mem2D sNegCh (.var vF) u (.var 18)) (in18 u (.var 18))).substNumRaw 18 c =
       .imp (mem2D sNegCh (.var vF) u c) (in18 u c) := by
     simp [in18, SigmaB0Form.substNumRaw, SigmaB0Form.imp, SigmaB0Form.iff,
@@ -1506,7 +1503,7 @@ def v0_pkt_nonNeg_base_par (d : Nat) (u : NumTerm) (hu : cleanTerm u) :
       [.bAll 14 (.var vF) raw] :=
     v0W h9₀ (by v0r) (by v0r)
   refine v0CutBAllUse 14 (.var vF) u raw (raw.substNumRaw 14 u)
-    (sameShapeRaw_clean (by decide) (by decide) hu) h9
+    (sameShapeRaw_clean rfl rfl hu) h9
     (v0W (.ax (.lt u (.var vF))) (by v0r) (by v0r)) ?_
   have heq : raw.substNumRaw 14 u =
       SigmaB0Form.imp (.neg (.mem u sKindNeg)) (.and (mem2D sBase (.var vF) u u) (.neg (.mem u sPar))) := by
@@ -1592,7 +1589,7 @@ def v0_pkt_neg_nodeVal_iff (d V : Nat) (u c : NumTerm) (hu : cleanTerm u) (hc : 
     (by simp [bindersAvoid, mem2D]) ?_ ?_
   · v0r
   intro b hbc _
-  have hu15b : u.substNum 15 (.var b) = u := numTerm_substNum_unused 15 (.var b) u (hu 15 (by decide) (by decide))
+  have hu15b : u.substNum 15 (.var b) = u := numTerm_substNum_unused 15 (.var b) u (vtCln hu 15 rfl rfl)
   have hsub : (SigmaB0Form.and (mem2D sBase (.var vF) u (.var 15))
       (.neg (.mem (.var 15) sKindNeg))).substNumRaw 15 (.var b) =
       .and (mem2D sBase (.var vF) u (.var b)) (.neg (.mem (.var b) sKindNeg)) := by
@@ -1619,8 +1616,8 @@ def v0_pkt_neg_nodeVal_iff (d V : Nat) (u c : NumTerm) (hu : cleanTerm u) (hc : 
         (by simp [raw, bindersIn10_30, bindersAvoid, SigmaB0Form.iff, SigmaB0Form.imp, mem2D]) hbc)
       (v0W (.ax (.bAll 15 (.var vF) raw)) (by v0r) (by v0r))
       (v0W (.ax (.lt (.var b) (.var vF))) (by v0r) (by v0r)) ?_
-    have hu15 := numTerm_substNum_unused 15 (.var b) u (hu 15 (by decide) (by decide))
-    have hc15 := numTerm_substNum_unused 15 (.var b) c (hc 15 (by decide) (by decide))
+    have hu15 := numTerm_substNum_unused 15 (.var b) u (vtCln hu 15 rfl rfl)
+    have hc15 := numTerm_substNum_unused 15 (.var b) c (vtCln hc 15 rfl rfl)
     have heq : raw.substNumRaw 15 (.var b) =
         .iff (mem2D sBase (.var vF) u (.var b)) (mem2D sBase (.var vF) c (.var b)) := by
       simp [raw, SigmaB0Form.substNumRaw, SigmaB0Form.iff, SigmaB0Form.imp,
@@ -1651,7 +1648,7 @@ def v0_pkt_chAct_id (d : Nat) (u k : NumTerm) (hu : cleanTerm u) (hk : cleanTerm
   have h10 : V0ExtProof [pktValidCode d, .lt u (.var vF), .lt k pktStride, mem2D sChAct pktStride u k]
       [.bAll 15 (.var vF) (mid (.var 15))] := v0W h10₀ (by v0r) (by v0r)
   refine v0CutBAllUse 15 (.var vF) u (mid (.var 15)) ((mid (.var 15)).substNumRaw 15 u)
-    (sameShapeRaw_clean (by decide) (by decide) hu) h10 (v0W (.ax (.lt u (.var vF))) (by v0r) (by v0r)) ?_
+    (sameShapeRaw_clean rfl rfl hu) h10 (v0W (.ax (.lt u (.var vF))) (by v0r) (by v0r)) ?_
   have heq1 : (mid (.var 15)).substNumRaw 15 u = mid u := by
     simp [mid, in12, SigmaB0Form.substNumRaw, SigmaB0Form.imp, mem2D, mem3D,
       pktStride, NumTerm.substNum, vF, vSm1]
@@ -1660,7 +1657,7 @@ def v0_pkt_chAct_id (d : Nat) (u k : NumTerm) (hu : cleanTerm u) (hk : cleanTerm
     (sameShapeRaw_clean (by simp [in12, bindersAvoid, mem2D, mem3D, SigmaB0Form.imp])
       (by simp [in12, bindersIn10_30, bindersAvoid, mem2D, mem3D, SigmaB0Form.imp]) hk)
     (v0W (.ax (mid u)) (by v0r) (by v0r)) (v0W (.ax (.lt k pktStride)) (by v0r) (by v0r)) ?_
-  have hu12 := numTerm_substNum_unused 12 k u (hu 12 (by decide) (by decide))
+  have hu12 := numTerm_substNum_unused 12 k u (vtCln hu 12 rfl rfl)
   have heq2 : (in12 u (.var 12)).substNumRaw 12 k = in12 u k := by
     simp [in12, SigmaB0Form.substNumRaw, SigmaB0Form.imp, mem2D, mem3D,
       pktStride, NumTerm.substNum, hu12, vF, vSm1]
@@ -1689,7 +1686,7 @@ def v0_pkt_chId_uniq (d : Nat) (u k c₁ c₂ : NumTerm)
       mem3D sChId pktStride (.var vF) u k c₁, mem3D sChId pktStride (.var vF) u k c₂]
       [.bAll 15 (.var vF) f2] := v0W h11₀ (by v0r) (by v0r)
   refine v0CutBAllUse 15 (.var vF) u f2 (f2.substNumRaw 15 u)
-    (sameShapeRaw_clean (by decide) (by decide) hu) h11 (v0W (.ax (.lt u (.var vF))) (by v0r) (by v0r)) ?_
+    (sameShapeRaw_clean rfl rfl hu) h11 (v0W (.ax (.lt u (.var vF))) (by v0r) (by v0r)) ?_
   have heq1 : f2.substNumRaw 15 u = .bAll 12 pktStride g2 := by
     simp [f2, g2, b2f, SigmaB0Form.substNumRaw, SigmaB0Form.imp, mem3D, pktStride, NumTerm.substNum, vF, vSm1]
   rw [heq1]
@@ -1697,7 +1694,7 @@ def v0_pkt_chId_uniq (d : Nat) (u k c₁ c₂ : NumTerm)
     (sameShapeRaw_clean (by simp [g2, b2f, bindersAvoid, SigmaB0Form.imp, mem3D])
       (by simp [g2, b2f, bindersIn10_30, bindersAvoid, SigmaB0Form.imp, mem3D]) hk)
     (v0W (.ax (.bAll 12 pktStride g2)) (by v0r) (by v0r)) (v0W (.ax (.lt k pktStride)) (by v0r) (by v0r)) ?_
-  have hu12 := numTerm_substNum_unused 12 k u (hu 12 (by decide) (by decide))
+  have hu12 := numTerm_substNum_unused 12 k u (vtCln hu 12 rfl rfl)
   have heq2 : g2.substNumRaw 12 k = .bAll 24 (.var vF) h2 := by
     simp [g2, h2, b2f, SigmaB0Form.substNumRaw, SigmaB0Form.imp, mem3D, pktStride,
       NumTerm.substNum, hu12, vF, vSm1]
@@ -1706,8 +1703,8 @@ def v0_pkt_chId_uniq (d : Nat) (u k c₁ c₂ : NumTerm)
     (sameShapeRaw_clean (by simp [h2, b2f, bindersAvoid, SigmaB0Form.imp, mem3D])
       (by simp [h2, b2f, bindersIn10_30, bindersAvoid, SigmaB0Form.imp, mem3D]) hc1)
     (v0W (.ax (.bAll 24 (.var vF) h2)) (by v0r) (by v0r)) (v0W (.ax (.lt c₁ (.var vF))) (by v0r) (by v0r)) ?_
-  have hu24 := numTerm_substNum_unused 24 c₁ u (hu 24 (by decide) (by decide))
-  have hk24 := numTerm_substNum_unused 24 c₁ k (hk 24 (by decide) (by decide))
+  have hu24 := numTerm_substNum_unused 24 c₁ u (vtCln hu 24 rfl rfl)
+  have hk24 := numTerm_substNum_unused 24 c₁ k (vtCln hk 24 rfl rfl)
   have heq3 : h2.substNumRaw 24 c₁ = .bAll 25 (.var vF) (b2f u k c₁ (.var 25)) := by
     simp [h2, b2f, SigmaB0Form.substNumRaw, SigmaB0Form.imp, mem3D, pktStride,
       NumTerm.substNum, hu24, hk24, vF, vSm1]
@@ -1717,9 +1714,9 @@ def v0_pkt_chId_uniq (d : Nat) (u k c₁ c₂ : NumTerm)
       (by simp [b2f, bindersIn10_30, bindersAvoid, SigmaB0Form.imp, mem3D]) hc2)
     (v0W (.ax (.bAll 25 (.var vF) (b2f u k c₁ (.var 25)))) (by v0r) (by v0r))
     (v0W (.ax (.lt c₂ (.var vF))) (by v0r) (by v0r)) ?_
-  have hu25 := numTerm_substNum_unused 25 c₂ u (hu 25 (by decide) (by decide))
-  have hk25 := numTerm_substNum_unused 25 c₂ k (hk 25 (by decide) (by decide))
-  have hc125 := numTerm_substNum_unused 25 c₂ c₁ (hc1 25 (by decide) (by decide))
+  have hu25 := numTerm_substNum_unused 25 c₂ u (vtCln hu 25 rfl rfl)
+  have hk25 := numTerm_substNum_unused 25 c₂ k (vtCln hk 25 rfl rfl)
+  have hc125 := numTerm_substNum_unused 25 c₂ c₁ (vtCln hc1 25 rfl rfl)
   have heq4 : (b2f u k c₁ (.var 25)).substNumRaw 25 c₂ = b2f u k c₁ c₂ := by
     simp [b2f, SigmaB0Form.substNumRaw, SigmaB0Form.imp, mem3D, pktStride,
       NumTerm.substNum, hu25, hk25, hc125, vF, vSm1]
@@ -1739,7 +1736,7 @@ def v0_pkt_chAct_last_false (d : Nat) (u : NumTerm) (hu : cleanTerm u) :
   have h12₀ : V0ExtProof [pktValidCode d] [.bAll 15 (.var vF) raw] := by
     dsimp only [pktValidCode]; exact v0AndListAt _ 12
   refine v0CutBAllUse 15 (.var vF) u raw (raw.substNumRaw 15 u)
-    (sameShapeRaw_clean (by decide) (by decide) hu)
+    (sameShapeRaw_clean rfl rfl hu)
     (v0W h12₀ (by v0r) (by v0r)) (v0W (.ax (.lt u (.var vF))) (by v0r) (by v0r)) ?_
   have heq : raw.substNumRaw 15 u = .neg (mem2D sChAct pktStride u (.var vSm1)) := by
     simp [raw, SigmaB0Form.substNumRaw, mem2D, pktStride, NumTerm.substNum, vSm1]
@@ -1752,7 +1749,7 @@ def v0_pkt_thK_last_false (d : Nat) (u : NumTerm) (hu : cleanTerm u) :
   have h13₀ : V0ExtProof [pktValidCode d] [.bAll 15 (.var vF) raw] := by
     dsimp only [pktValidCode]; exact v0AndListAt _ 13
   refine v0CutBAllUse 15 (.var vF) u raw (raw.substNumRaw 15 u)
-    (sameShapeRaw_clean (by decide) (by decide) hu)
+    (sameShapeRaw_clean rfl rfl hu)
     (v0W h13₀ (by v0r) (by v0r)) (v0W (.ax (.lt u (.var vF))) (by v0r) (by v0r)) ?_
   have heq : raw.substNumRaw 15 u = .neg (mem2D sThK pktStride u (.var vSm1)) := by
     simp [raw, SigmaB0Form.substNumRaw, mem2D, pktStride, NumTerm.substNum, vSm1]
@@ -1768,7 +1765,7 @@ def v0_pkt_chAct_down (d : Nat) (u k : NumTerm) (hu : cleanTerm u) (hk : cleanTe
   have h14₀ : V0ExtProof [pktValidCode d] [.bAll 15 (.var vF) (mid (.var 15))] := by
     dsimp only [pktValidCode]; exact v0AndListAt _ 14
   refine v0CutBAllUse 15 (.var vF) u (mid (.var 15)) ((mid (.var 15)).substNumRaw 15 u)
-    (sameShapeRaw_clean (by decide) (by decide) hu)
+    (sameShapeRaw_clean rfl rfl hu)
     (v0W h14₀ (by v0r) (by v0r)) (v0W (.ax (.lt u (.var vF))) (by v0r) (by v0r)) ?_
   have heq1 : (mid (.var 15)).substNumRaw 15 u = mid u := by
     simp [mid, in12, SigmaB0Form.substNumRaw, SigmaB0Form.imp, mem2D, pktStride, NumTerm.substNum, vSm1]
@@ -1777,7 +1774,7 @@ def v0_pkt_chAct_down (d : Nat) (u k : NumTerm) (hu : cleanTerm u) (hk : cleanTe
     (sameShapeRaw_clean (by simp [in12, bindersAvoid, SigmaB0Form.imp, mem2D])
       (by simp [in12, bindersIn10_30, bindersAvoid, SigmaB0Form.imp, mem2D]) hk)
     (v0W (.ax (mid u)) (by v0r) (by v0r)) (v0W (.ax (.lt k (.var vSm1))) (by v0r) (by v0r)) ?_
-  have hu12 := numTerm_substNum_unused 12 k u (hu 12 (by decide) (by decide))
+  have hu12 := numTerm_substNum_unused 12 k u (vtCln hu 12 rfl rfl)
   have heq2 : (in12 u (.var 12)).substNumRaw 12 k = in12 u k := by
     simp [in12, SigmaB0Form.substNumRaw, SigmaB0Form.imp, mem2D, pktStride, NumTerm.substNum, hu12, vSm1]
   rw [heq2]
@@ -1795,7 +1792,7 @@ def v0_pkt_thK_down (d : Nat) (u k : NumTerm) (hu : cleanTerm u) (hk : cleanTerm
   have h15₀ : V0ExtProof [pktValidCode d] [.bAll 15 (.var vF) (mid (.var 15))] := by
     dsimp only [pktValidCode]; exact v0AndListAt _ 15
   refine v0CutBAllUse 15 (.var vF) u (mid (.var 15)) ((mid (.var 15)).substNumRaw 15 u)
-    (sameShapeRaw_clean (by decide) (by decide) hu)
+    (sameShapeRaw_clean rfl rfl hu)
     (v0W h15₀ (by v0r) (by v0r)) (v0W (.ax (.lt u (.var vF))) (by v0r) (by v0r)) ?_
   have heq1 : (mid (.var 15)).substNumRaw 15 u = mid u := by
     simp [mid, in12, SigmaB0Form.substNumRaw, SigmaB0Form.imp, mem2D, pktStride, NumTerm.substNum, vSm1]
@@ -1804,7 +1801,7 @@ def v0_pkt_thK_down (d : Nat) (u k : NumTerm) (hu : cleanTerm u) (hk : cleanTerm
     (sameShapeRaw_clean (by simp [in12, bindersAvoid, SigmaB0Form.imp, mem2D])
       (by simp [in12, bindersIn10_30, bindersAvoid, SigmaB0Form.imp, mem2D]) hk)
     (v0W (.ax (mid u)) (by v0r) (by v0r)) (v0W (.ax (.lt k (.var vSm1))) (by v0r) (by v0r)) ?_
-  have hu12 := numTerm_substNum_unused 12 k u (hu 12 (by decide) (by decide))
+  have hu12 := numTerm_substNum_unused 12 k u (vtCln hu 12 rfl rfl)
   have heq2 : (in12 u (.var 12)).substNumRaw 12 k = in12 u k := by
     simp [in12, SigmaB0Form.substNumRaw, SigmaB0Form.imp, mem2D, pktStride, NumTerm.substNum, hu12, vSm1]
   rw [heq2]
@@ -1933,7 +1930,7 @@ def v0_pkt_final_empty (d : Nat) (t u : NumTerm) (ht : cleanTerm t) (hu : cleanT
   have h20₀ : V0ExtProof [pktValidCode d] [.bAll 10 (.var vM) raw] := by
     dsimp only [pktValidCode]; exact v0AndListAt _ 20
   refine v0CutBAllUse 10 (.var vM) t raw (raw.substNumRaw 10 t)
-    (sameShapeRaw_clean (by decide) (by decide) ht)
+    (sameShapeRaw_clean rfl rfl ht)
     (v0W h20₀ (by v0r) (by v0r)) (v0W (.ax (.lt t (.var vM))) (by v0r) (by v0r)) ?_
   have heq1 : raw.substNumRaw 10 t =
       .imp (.eq (.add t .one) (.var vM)) (.bAll 14 (.var vF) (in14 t (.var 14))) := by
@@ -1949,7 +1946,7 @@ def v0_pkt_final_empty (d : Nat) (t u : NumTerm) (ht : cleanTerm t) (hu : cleanT
       (by simp [in14, bindersIn10_30, bindersAvoid, mem2D]) hu)
     (v0W (.ax (.bAll 14 (.var vF) (in14 t (.var 14)))) (by v0r) (by v0r))
     (v0W (.ax (.lt u (.var vF))) (by v0r) (by v0r)) ?_
-  have ht14 := numTerm_substNum_unused 14 u t (ht 14 (by decide) (by decide))
+  have ht14 := numTerm_substNum_unused 14 u t (vtCln ht 14 rfl rfl)
   have heq2 : (in14 t (.var 14)).substNumRaw 14 u = in14 t u := by
     simp [in14, SigmaB0Form.substNumRaw, mem2D, NumTerm.substNum, ht14, vF]
   rw [heq2]; exact v0W (.ax (in14 t u)) (by v0r) (by v0r)
@@ -2010,29 +2007,29 @@ def v0_pkt_nonbase_not_depth0 (d K : Nat) (u : NumTerm) (hu : cleanTerm u)
     (if h0 : idx = 0 then by
       subst h0
       exact if ha : K = sKindAnd then by
-        subst ha; exact v0W (v0_pkt_two_kinds_bot d sKindVar sKindAnd u hu 3 (by decide) false rfl) (by v0r) (by v0r)
+        subst ha; exact v0W (v0_pkt_two_kinds_bot d sKindVar sKindAnd u hu 3 (vtLt rfl) false rfl) (by v0r) (by v0r)
       else if ho : K = sKindOr then by
-        subst ho; exact v0W (v0_pkt_two_kinds_bot d sKindVar sKindOr u hu 4 (by decide) false rfl) (by v0r) (by v0r)
+        subst ho; exact v0W (v0_pkt_two_kinds_bot d sKindVar sKindOr u hu 4 (vtLt rfl) false rfl) (by v0r) (by v0r)
       else if ht : K = sKindTh then by
-        subst ht; exact v0W (v0_pkt_two_kinds_bot d sKindVar sKindTh u hu 5 (by decide) false rfl) (by v0r) (by v0r)
+        subst ht; exact v0W (v0_pkt_two_kinds_bot d sKindVar sKindTh u hu 5 (vtLt rfl) false rfl) (by v0r) (by v0r)
       else False.elim (by rcases hK with rfl | rfl | rfl <;> contradiction)
     else if h1 : idx = 1 then by
       subst h1
       exact if ha : K = sKindAnd then by
-        subst ha; exact v0W (v0_pkt_two_kinds_bot d sKindC0 sKindAnd u hu 8 (by decide) false rfl) (by v0r) (by v0r)
+        subst ha; exact v0W (v0_pkt_two_kinds_bot d sKindC0 sKindAnd u hu 8 (vtLt rfl) false rfl) (by v0r) (by v0r)
       else if ho : K = sKindOr then by
-        subst ho; exact v0W (v0_pkt_two_kinds_bot d sKindC0 sKindOr u hu 9 (by decide) false rfl) (by v0r) (by v0r)
+        subst ho; exact v0W (v0_pkt_two_kinds_bot d sKindC0 sKindOr u hu 9 (vtLt rfl) false rfl) (by v0r) (by v0r)
       else if ht : K = sKindTh then by
-        subst ht; exact v0W (v0_pkt_two_kinds_bot d sKindC0 sKindTh u hu 10 (by decide) false rfl) (by v0r) (by v0r)
+        subst ht; exact v0W (v0_pkt_two_kinds_bot d sKindC0 sKindTh u hu 10 (vtLt rfl) false rfl) (by v0r) (by v0r)
       else False.elim (by rcases hK with rfl | rfl | rfl <;> contradiction)
     else if h2 : idx = 2 then by
       subst h2
       exact if ha : K = sKindAnd then by
-        subst ha; exact v0W (v0_pkt_two_kinds_bot d sKindC1 sKindAnd u hu 12 (by decide) false rfl) (by v0r) (by v0r)
+        subst ha; exact v0W (v0_pkt_two_kinds_bot d sKindC1 sKindAnd u hu 12 (vtLt rfl) false rfl) (by v0r) (by v0r)
       else if ho : K = sKindOr then by
-        subst ho; exact v0W (v0_pkt_two_kinds_bot d sKindC1 sKindOr u hu 13 (by decide) false rfl) (by v0r) (by v0r)
+        subst ho; exact v0W (v0_pkt_two_kinds_bot d sKindC1 sKindOr u hu 13 (vtLt rfl) false rfl) (by v0r) (by v0r)
       else if ht : K = sKindTh then by
-        subst ht; exact v0W (v0_pkt_two_kinds_bot d sKindC1 sKindTh u hu 14 (by decide) false rfl) (by v0r) (by v0r)
+        subst ht; exact v0W (v0_pkt_two_kinds_bot d sKindC1 sKindTh u hu 14 (vtLt rfl) false rfl) (by v0r) (by v0r)
       else False.elim (by rcases hK with rfl | rfl | rfl <;> contradiction)
     else False.elim (by omega))
 
@@ -2081,7 +2078,7 @@ def v0_pkt_nonbase_child_depth (d ℓ K : Nat) (hℓ : ℓ < d)
         (by simp [raw12, bindersAvoid, SigmaB0Form.imp, andListForm, mem2D, mem3D])
         (by simp [raw12, bindersIn10_30, bindersAvoid, SigmaB0Form.imp, andListForm, mem2D, mem3D]) hk)
       (v0W (.ax allCh) (by v0r) (by v0r)) (v0W (.ax (.lt k pktStride)) (by v0r) (by v0r)) ?_
-    have hu12 := numTerm_substNum_unused 12 k u (hu 12 (by decide) (by decide))
+    have hu12 := numTerm_substNum_unused 12 k u (vtCln hu 12 rfl rfl)
     let ex16 : SigmaB0Form := .bEx 16 (.var vF) (.bEx 17 (.var vF)
       (andListForm
         [ mem3D sChId pktStride (.var vF) u k (.var 16)
@@ -2103,8 +2100,8 @@ def v0_pkt_nonbase_child_depth (d ℓ K : Nat) (hℓ : ℓ < d)
       (by simp [body16, bindersAvoid, andListForm, mem2D, mem3D]) ?_ ?_
     · v0r
     intro c' hc'c _
-    have hu16 := numTerm_substNum_unused 16 (.var c') u (hu 16 (by decide) (by decide))
-    have hk16 := numTerm_substNum_unused 16 (.var c') k (hk 16 (by decide) (by decide))
+    have hu16 := numTerm_substNum_unused 16 (.var c') u (vtCln hu 16 rfl rfl)
+    have hk16 := numTerm_substNum_unused 16 (.var c') k (vtCln hk 16 rfl rfl)
     let body17 := andListForm
       [ mem3D sChId pktStride (.var vF) u k (.var c')
       , mem2D sBase (.var vF) (.var c') (.var 17)
@@ -2117,9 +2114,9 @@ def v0_pkt_nonbase_child_depth (d ℓ K : Nat) (hℓ : ℓ < d)
       (by simp [body17, bindersAvoid, andListForm, mem2D, mem3D]) ?_ ?_
     · v0r
     intro b' hb'c _
-    have hu17 := numTerm_substNum_unused 17 (.var b') u (hu 17 (by decide) (by decide))
-    have hk17 := numTerm_substNum_unused 17 (.var b') k (hk 17 (by decide) (by decide))
-    have hc'ne : c' ≠ 17 := decide_eq_false_iff_not.mp (hc'c 17 (by decide) (by decide))
+    have hu17 := numTerm_substNum_unused 17 (.var b') u (vtCln hu 17 rfl rfl)
+    have hk17 := numTerm_substNum_unused 17 (.var b') k (vtCln hk 17 rfl rfl)
+    have hc'ne : c' ≠ 17 := decide_eq_false_iff_not.mp (vtCln hc'c 17 rfl rfl)
     have heq17 : body17.substNumRaw 17 (.var b') = andListForm
         [ mem3D sChId pktStride (.var vF) u k (.var c')
         , mem2D sBase (.var vF) (.var c') (.var b')
@@ -2499,12 +2496,12 @@ private theorem sameShape_ceGridBody {C : List SigmaB0Form} {s₁ s₂ : Nat →
   have hF' : ∀ sc ρ L, satArithList C ρ L →
       evalSub (updateEnv s₁ 43 sc) ρ L (.var vF) = evalSub (updateEnv s₂ 43 sc) ρ L (.var vF) :=
     fun sc ρ L hC => by
-      rw [evalSub_upd_unused 43 (.var vF) sc (by decide), evalSub_upd_unused 43 (.var vF) sc (by decide)]
+      rw [evalSub_upd_unused 43 (.var vF) sc rfl, evalSub_upd_unused 43 (.var vF) sc rfl]
       exact hF ρ L hC
   have hs' : ∀ sc ρ L, satArithList C ρ L →
       evalSub (updateEnv s₁ 43 sc) ρ L pktStride = evalSub (updateEnv s₂ 43 sc) ρ L pktStride :=
     fun sc ρ L hC => by
-      rw [evalSub_upd_unused 43 pktStride sc (by decide), evalSub_upd_unused 43 pktStride sc (by decide)]
+      rw [evalSub_upd_unused 43 pktStride sc rfl, evalSub_upd_unused 43 pktStride sc rfl]
       exact hs ρ L hC
   have hu' : ∀ sc ρ L, satArithList C ρ L →
       evalSub (updateEnv s₁ 43 sc) ρ L u₁ = evalSub (updateEnv s₂ 43 sc) ρ L u₂ :=
@@ -2538,19 +2535,19 @@ private theorem sameShape_ceEntryForm {C : List SigmaB0Form} {s₁ s₂ : Nat �
     SameArithShapeEnv C s₁ s₂ (ceEntryForm V p₁) (ceEntryForm V p₂) := by
   refine ⟨hF, fun su => ⟨?_, fun sk => ?_⟩⟩
   · intro ρ L hC
-    rw [evalSub_upd_unused 55 pktStride su (by decide), evalSub_upd_unused 55 pktStride su (by decide)]
+    rw [evalSub_upd_unused 55 pktStride su rfl, evalSub_upd_unused 55 pktStride su rfl]
     exact hs ρ L hC
   · have hF2 : ∀ ρ L, satArithList C ρ L →
         evalSub (updateEnv (updateEnv s₁ 55 su) 56 sk) ρ L (.var vF) =
         evalSub (updateEnv (updateEnv s₂ 55 su) 56 sk) ρ L (.var vF) := fun ρ L hC => by
-      rw [evalSub_upd_unused 56 (.var vF) sk (by decide), evalSub_upd_unused 55 (.var vF) su (by decide),
-          evalSub_upd_unused 56 (.var vF) sk (by decide), evalSub_upd_unused 55 (.var vF) su (by decide)]
+      rw [evalSub_upd_unused 56 (.var vF) sk rfl, evalSub_upd_unused 55 (.var vF) su rfl,
+          evalSub_upd_unused 56 (.var vF) sk rfl, evalSub_upd_unused 55 (.var vF) su rfl]
       exact hF ρ L hC
     have hs2 : ∀ ρ L, satArithList C ρ L →
         evalSub (updateEnv (updateEnv s₁ 55 su) 56 sk) ρ L pktStride =
         evalSub (updateEnv (updateEnv s₂ 55 su) 56 sk) ρ L pktStride := fun ρ L hC => by
-      rw [evalSub_upd_unused 56 pktStride sk (by decide), evalSub_upd_unused 55 pktStride su (by decide),
-          evalSub_upd_unused 56 pktStride sk (by decide), evalSub_upd_unused 55 pktStride su (by decide)]
+      rw [evalSub_upd_unused 56 pktStride sk rfl, evalSub_upd_unused 55 pktStride su rfl,
+          evalSub_upd_unused 56 pktStride sk rfl, evalSub_upd_unused 55 pktStride su rfl]
       exact hs ρ L hC
     have hp2' : ∀ ρ L, satArithList C ρ L →
         evalSub (updateEnv (updateEnv s₁ 55 su) 56 sk) ρ L p₁ =
@@ -2561,7 +2558,7 @@ private theorem sameShape_ceEntryForm {C : List SigmaB0Form} {s₁ s₂ : Nat �
     have hu2 : ∀ ρ L, satArithList C ρ L →
         evalSub (updateEnv (updateEnv s₁ 55 su) 56 sk) ρ L (.var 55) =
         evalSub (updateEnv (updateEnv s₂ 55 su) 56 sk) ρ L (.var 55) := fun _ _ _ => by
-      rw [evalSub_upd_unused 56 (.var 55) sk (by decide), evalSub_upd_unused 56 (.var 55) sk (by decide)]
+      rw [evalSub_upd_unused 56 (.var 55) sk rfl, evalSub_upd_unused 56 (.var 55) sk rfl]
       dsimp only [evalSub, NumTerm.evalLen]; rw [updateEnv_same, updateEnv_same]
     have hk2 : ∀ ρ L, satArithList C ρ L →
         evalSub (updateEnv (updateEnv s₁ 55 su) 56 sk) ρ L (.var 56) =
@@ -2578,22 +2575,22 @@ private theorem sameShape_ceEntryForm {C : List SigmaB0Form} {s₁ s₂ : Nat �
     have hF3 : ∀ ρ L, satArithList C ρ L →
         evalSub (updateEnv (updateEnv (updateEnv s₁ 55 su) 56 sk) 57 sc) ρ L (.var vF) =
         evalSub (updateEnv (updateEnv (updateEnv s₂ 55 su) 56 sk) 57 sc) ρ L (.var vF) := fun ρ L hC => by
-      rw [evalSub_upd_unused 57 (.var vF) sc (by decide), evalSub_upd_unused 57 (.var vF) sc (by decide)]
+      rw [evalSub_upd_unused 57 (.var vF) sc rfl, evalSub_upd_unused 57 (.var vF) sc rfl]
       exact hF2 ρ L hC
     have hs3 : ∀ ρ L, satArithList C ρ L →
         evalSub (updateEnv (updateEnv (updateEnv s₁ 55 su) 56 sk) 57 sc) ρ L pktStride =
         evalSub (updateEnv (updateEnv (updateEnv s₂ 55 su) 56 sk) 57 sc) ρ L pktStride := fun ρ L hC => by
-      rw [evalSub_upd_unused 57 pktStride sc (by decide), evalSub_upd_unused 57 pktStride sc (by decide)]
+      rw [evalSub_upd_unused 57 pktStride sc rfl, evalSub_upd_unused 57 pktStride sc rfl]
       exact hs2 ρ L hC
     have hu3 : ∀ ρ L, satArithList C ρ L →
         evalSub (updateEnv (updateEnv (updateEnv s₁ 55 su) 56 sk) 57 sc) ρ L (.var 55) =
         evalSub (updateEnv (updateEnv (updateEnv s₂ 55 su) 56 sk) 57 sc) ρ L (.var 55) := fun ρ L hC => by
-      rw [evalSub_upd_unused 57 (.var 55) sc (by decide), evalSub_upd_unused 57 (.var 55) sc (by decide)]
+      rw [evalSub_upd_unused 57 (.var 55) sc rfl, evalSub_upd_unused 57 (.var 55) sc rfl]
       exact hu2 ρ L hC
     have hk3 : ∀ ρ L, satArithList C ρ L →
         evalSub (updateEnv (updateEnv (updateEnv s₁ 55 su) 56 sk) 57 sc) ρ L (.var 56) =
         evalSub (updateEnv (updateEnv (updateEnv s₂ 55 su) 56 sk) 57 sc) ρ L (.var 56) := fun ρ L hC => by
-      rw [evalSub_upd_unused 57 (.var 56) sc (by decide), evalSub_upd_unused 57 (.var 56) sc (by decide)]
+      rw [evalSub_upd_unused 57 (.var 56) sc rfl, evalSub_upd_unused 57 (.var 56) sc rfl]
       exact hk2 ρ L hC
     exact ⟨mem3D_shape' sChId hs3 hF3 hu3 hk3 hc3, sameArithShapeEnv_nodeVal V hc3 hF3⟩
 
@@ -2682,12 +2679,12 @@ private theorem sameShape_ce56Body_env (V : Nat) {s₁ s₂ : Nat → NumTerm}
     ⟨mem2D_shape sChAct (fun ρ L _ => hs ρ L) (fun ρ L _ => hu ρ L) (fun ρ L _ => hk ρ L),
       ⟨fun ρ L _ => hF ρ L, fun sc => sameShape_ceCh_env V
         (fun ρ L => by
-          rw [evalSub_upd_unused 57 (.var vF) sc (by decide),
-              evalSub_upd_unused 57 (.var vF) sc (by decide)]
+          rw [evalSub_upd_unused 57 (.var vF) sc rfl,
+              evalSub_upd_unused 57 (.var vF) sc rfl]
           exact hF ρ L)
         (fun ρ L => by
-          rw [evalSub_upd_unused 57 pktStride sc (by decide),
-              evalSub_upd_unused 57 pktStride sc (by decide)]
+          rw [evalSub_upd_unused 57 pktStride sc rfl,
+              evalSub_upd_unused 57 pktStride sc rfl]
           exact hs ρ L)
         (fun ρ L => by
           rw [evalSub_upd_unused 57 u₁ sc hu57₁, evalSub_upd_unused 57 u₂ sc hu57₂]
@@ -2716,13 +2713,13 @@ private theorem sameShape_ce56_env (V : Nat) {s₁ s₂ : Nat → NumTerm} {p₁
           (.bEx 57 (.var vF)
             (.and (mem3D sChId pktStride (.var vF) u₂ (.var 56) (.var 57)) (nodeVal V (.var 57))))))) := by
   refine ⟨fun ρ L _ => hs ρ L, fun sk => ?_⟩
-  refine sameShape_ce56Body_env V hu57₁ hu57₂ (by decide) (by decide)
+  refine sameShape_ce56Body_env V hu57₁ hu57₂ rfl rfl
     (fun ρ L => by
-      rw [evalSub_upd_unused 56 (.var vF) sk (by decide),
-          evalSub_upd_unused 56 (.var vF) sk (by decide)]; exact hF ρ L)
+      rw [evalSub_upd_unused 56 (.var vF) sk rfl,
+          evalSub_upd_unused 56 (.var vF) sk rfl]; exact hF ρ L)
     (fun ρ L => by
-      rw [evalSub_upd_unused 56 pktStride sk (by decide),
-          evalSub_upd_unused 56 pktStride sk (by decide)]; exact hs ρ L)
+      rw [evalSub_upd_unused 56 pktStride sk rfl,
+          evalSub_upd_unused 56 pktStride sk rfl]; exact hs ρ L)
     (fun ρ L => by
       rw [evalSub_upd_unused 56 p₁ sk hp56₁, evalSub_upd_unused 56 p₂ sk hp56₂]; exact hp ρ L)
     (fun ρ L => by
@@ -2730,17 +2727,33 @@ private theorem sameShape_ce56_env (V : Nat) {s₁ s₂ : Nat → NumTerm} {p₁
     (fun _ _ => by dsimp only [evalSub, NumTerm.evalLen]; rw [updateEnv_same, updateEnv_same])
 
 /-- Lower bound `58 ≤ (ceEntryForm V (.var 45)).maxVar`. -/
-private theorem ceEntryForm_maxVar_ge_58 (V : Nat) : 58 ≤ (ceEntryForm V (.var 45)).maxVar := by
-  dsimp only [ceEntryForm, nodeVal, SigmaB0Form.maxVar, NumTerm.maxVar,
-    mem2D, mem3D, SigmaB0Form.iff, SigmaB0Form.imp, vF, pktStride, vSm1]
-  omega
+private theorem nodeVal57_ge58 (V : Nat) : 58 ≤ (nodeVal V (.var 57)).maxVar := by
+  dsimp only [nodeVal, SigmaB0Form.maxVar, NumTerm.maxVar, vF]
+  exact le_max_of_le_left (Nat.le_of_ble_eq_true rfl)
+
+private theorem ce57_ge58 (b : NumTerm) (a : SigmaB0Form) (V : Nat) :
+    58 ≤ (SigmaB0Form.bEx 57 b (.and a (nodeVal V (.var 57)))).maxVar :=
+  le_max_of_le_right (le_max_of_le_right (le_max_of_le_right (nodeVal57_ge58 V)))
+
+private theorem ce56Body_ge58 (b1 b2 : SigmaB0Form) (b : NumTerm) (a : SigmaB0Form) (V : Nat) :
+    58 ≤ (SigmaB0Form.bEx 56 pktStride (.and b1 (.and b2 (.bEx 57 b (.and a (nodeVal V (.var 57))))))).maxVar :=
+  le_max_of_le_right (le_max_of_le_right (le_max_of_le_right (le_max_of_le_right (ce57_ge58 b a V))))
+
+private theorem ceEntryForm_maxVar_ge_58 (V : Nat) : 58 ≤ (ceEntryForm V (.var 45)).maxVar :=
+  le_max_of_le_right (le_max_of_le_right (ce56Body_ge58 _ _ _ _ V))
 
 /-- Lower bound `58 ≤ compAx.maxVar` for `ceGridAx` comprehension axiom. -/
 private theorem ceCompAx_maxVar_ge_58 (V CE : Nat) :
     58 ≤ (SigmaB0Form.bAll 45 pktCELen (.iff (.mem (.var 45) CE) (ceEntryForm V (.var 45)))).maxVar := by
   have h := ceEntryForm_maxVar_ge_58 V
   dsimp only [SigmaB0Form.maxVar, SigmaB0Form.iff, SigmaB0Form.imp]
-  omega
+  exact le_max_of_le_right (le_max_of_le_right (le_max_of_le_left (le_max_of_le_right h)))
+
+private theorem vt58Mem {a b d z : Nat} {Γ : List SigmaB0Form} {V CE : Nat}
+    (hm : SigmaB0Form.bAll 45 pktCELen (.iff (.mem (.var 45) CE) (ceEntryForm V (.var 45))) ∈ Γ)
+    (hz : max a (max b (max (listMaxVar Γ) d)) < z) : 58 < z :=
+  lt_of_le_of_lt (le_max_of_le_right (le_max_of_le_right (le_max_of_le_left
+    (le_trans (ceCompAx_maxVar_ge_58 V CE) (listMaxVar_mem Γ _ hm))))) hz
 
 /-- Derives clean 2D `ceGridAx V CE` from the 1D comprehension formula defining `CE`. -/
 def v0_ceGridAx_of_comp (V CE : Nat) :
@@ -2754,76 +2767,52 @@ def v0_ceGridAx_of_comp (V CE : Nat) :
   refine v0BAllIntro 41 (.var vF) (.bAll 42 pktStride (body1 (.var 41) (.var 42)))
     (fun z => .bAll 42 pktStride (body1 (.var z) (.var 42))) ?_ ?_
   · intro z hz
-    have hz58 : 58 < z := by
-      have hce := ceCompAx_maxVar_ge_58 V CE
-      have hle := listMaxVar_mem
-        [.bAll 45 pktCELen (.iff (.mem (.var 45) CE) (ceEntryForm V (.var 45)))]
-        (.bAll 45 pktCELen (.iff (.mem (.var 45) CE) (ceEntryForm V (.var 45)))) (by simp)
-      omega
+    have hz58 := vt58Mem (V := V) (CE := CE) List.mem_cons_self hz
     refine ⟨fun ρ L _ => by
         change (updateEnv NumTerm.var 41 (.var z) vSm1).evalLen ρ L + 1 = ρ vSm1 + 1
-        rw [updateEnv_ne _ _ (by decide)]; rfl, fun sk => ?_⟩
-    exact sameShape_ceGridBody V CE (by decide)
-      (by dsimp only [numTermHasVar]; exact decide_eq_false (by omega))
-      (by decide) (by decide)
+        rw [vtUpdNe _ _ rfl]; rfl, fun sk => ?_⟩
+    exact sameShape_ceGridBody V CE rfl
+      (vtHasVar (by omega))
+      rfl rfl
       (fun ρ L _ => by
         change (updateEnv (updateEnv NumTerm.var 41 (.var z)) 42 sk vF).evalLen ρ L =
           (updateEnv NumTerm.var 42 sk vF).evalLen ρ L
-        rw [updateEnv_ne _ _ (by decide), updateEnv_ne _ _ (by decide), updateEnv_ne _ _ (by decide)])
+        rw [vtUpdNe _ _ rfl, vtUpdNe _ _ rfl, vtUpdNe _ _ rfl])
       (fun ρ L _ => by
         change (updateEnv (updateEnv NumTerm.var 41 (.var z)) 42 sk vSm1).evalLen ρ L + 1 =
           (updateEnv NumTerm.var 42 sk vSm1).evalLen ρ L + 1
-        rw [updateEnv_ne _ _ (by decide), updateEnv_ne _ _ (by decide), updateEnv_ne _ _ (by decide)])
+        rw [vtUpdNe _ _ rfl, vtUpdNe _ _ rfl, vtUpdNe _ _ rfl])
       (fun ρ L _ => by
-        rw [evalSub_upd_unused 42 (.var 41) sk (by decide), evalSub_upd_unused 42 (.var z) sk
-          (by dsimp only [numTermHasVar]; exact decide_eq_false (by omega))]
+        rw [evalSub_upd_unused 42 (.var 41) sk rfl, evalSub_upd_unused 42 (.var z) sk
+          (vtHasVar (by omega))]
         dsimp only [evalSub, NumTerm.evalLen]; rw [updateEnv_same]; rfl)
       (fun _ _ _ => by dsimp only [evalSub, NumTerm.evalLen]; rw [updateEnv_same, updateEnv_same])
   · intro u hu
-    have hu58 : 58 < u := by
-      have hce := ceCompAx_maxVar_ge_58 V CE
-      have hle := listMaxVar_mem
-        [.bAll 45 pktCELen (.iff (.mem (.var 45) CE) (ceEntryForm V (.var 45)))]
-        (.bAll 45 pktCELen (.iff (.mem (.var 45) CE) (ceEntryForm V (.var 45)))) (by simp)
-      omega
+    have hu58 := vt58Mem (V := V) (CE := CE) List.mem_cons_self hu
     refine v0BAllIntro 42 pktStride (body1 (.var u) (.var 42)) (fun k => body1 (.var u) (.var k)) ?_ ?_
     · intro k hk
-      have hk58 : 58 < k := by
-        have hce := ceCompAx_maxVar_ge_58 V CE
-        have hle := listMaxVar_mem
-          [.lt (.var u) (.var vF), .bAll 45 pktCELen (.iff (.mem (.var 45) CE) (ceEntryForm V (.var 45)))]
-          (.bAll 45 pktCELen (.iff (.mem (.var 45) CE) (ceEntryForm V (.var 45)))) (by simp)
-        omega
-      exact sameShape_ceGridBody V CE (by dsimp only [numTermHasVar]; exact decide_eq_false (by omega))
-        (by dsimp only [numTermHasVar]; exact decide_eq_false (by omega))
-        (by decide) (by dsimp only [numTermHasVar]; exact decide_eq_false (by omega))
-        (fun ρ L _ => by
-          change (updateEnv NumTerm.var 42 (.var k) vF).evalLen ρ L = ρ vF
-          rw [updateEnv_ne _ _ (by decide)]; rfl)
-        (fun ρ L _ => by
-          change (updateEnv NumTerm.var 42 (.var k) vSm1).evalLen ρ L + 1 = ρ vSm1 + 1
-          rw [updateEnv_ne _ _ (by decide)]; rfl)
+      have hk58 := vt58Mem (V := V) (CE := CE) (List.mem_cons_of_mem _ List.mem_cons_self) hk
+      exact sameShape_ceGridBody V CE (vtHasVar (by omega))
+        (vtHasVar (by omega))
+        rfl (vtHasVar (by omega))
+        (fun ρ L _ => vtEnvF _ _ rfl ρ L)
+        (fun ρ L _ => vtEnvSm1 _ _ rfl ρ L)
         (fun ρ L _ => by
           change (updateEnv NumTerm.var 42 (.var k) u).evalLen ρ L = ρ u
           rw [updateEnv_ne _ _ (by omega)]; rfl)
         (fun _ _ _ => by dsimp only [evalSub, NumTerm.evalLen]; rw [updateEnv_same]; rfl)
     · intro k hk
-      have hk58 : 58 < k := by
-        have hce := ceCompAx_maxVar_ge_58 V CE
-        have hle := listMaxVar_mem
-          [.lt (.var u) (.var vF), .bAll 45 pktCELen (.iff (.mem (.var 45) CE) (ceEntryForm V (.var 45)))]
-          (.bAll 45 pktCELen (.iff (.mem (.var 45) CE) (ceEntryForm V (.var 45)))) (by simp)
-        omega
+      have hk58 := vt58Mem (V := V) (CE := CE) (List.mem_cons_of_mem _ List.mem_cons_self) hk
       let flatP : NumTerm := .add (.mul (.var u) pktStride) (.var k)
       have hp55 : numTermHasVar 55 flatP = false :=
-        numTermHasVar_flatP u k 55 (by omega) (by omega) (by decide)
+        numTermHasVar_flatP u k 55 (by omega) (by omega) (vtNe rfl)
       have hp56 : numTermHasVar 56 flatP = false :=
-        numTermHasVar_flatP u k 56 (by omega) (by omega) (by decide)
+        numTermHasVar_flatP u k 56 (by omega) (by omega) (vtNe rfl)
       have hflatLt : V0ExtProof [.lt (.var u) (.var vF), .lt (.var k) pktStride] [.lt flatP pktCELen] :=
         v0A2' (.lt (.var u) (.var vF)) (.lt (.var k) pktStride) (.lt flatP pktCELen) rfl rfl rfl
           (fun ρ L h1 h2 => by
             dsimp only [satArithAtomP, flatP, pktCELen, pktStride, NumTerm.evalLen] at h1 h2 ⊢
-            nlinarith) (by v0r) (by v0r) (by v0r)
+            exact vtFlatLt h1 h2) (by v0r) (by v0r) (by v0r)
       have hCompSh : SameArithShapeEnv [] (updateEnv NumTerm.var 45 flatP) NumTerm.var
           (.iff (.mem (.var 45) CE) (ceEntryForm V (.var 45)))
           (.iff (.mem flatP CE) (ceEntryForm V flatP)) := by
@@ -2832,13 +2821,9 @@ def v0_ceGridAx_of_comp (V CE : Nat) :
           ⟨rfl, fun _ _ _ => by dsimp only [evalSub, NumTerm.evalLen]; rw [updateEnv_same]⟩
         have hceSh : SameArithShapeEnv [] (updateEnv NumTerm.var 45 flatP) NumTerm.var
             (ceEntryForm V (.var 45)) (ceEntryForm V flatP) :=
-          sameShape_ceEntryForm V ⟨by decide, by decide⟩ ⟨hp55, hp56⟩
-            (fun ρ L _ => by
-              change (updateEnv NumTerm.var 45 flatP vF).evalLen ρ L = ρ vF
-              rw [updateEnv_ne _ _ (by decide)]; rfl)
-            (fun ρ L _ => by
-              change (updateEnv NumTerm.var 45 flatP vSm1).evalLen ρ L + 1 = ρ vSm1 + 1
-              rw [updateEnv_ne _ _ (by decide)]; rfl)
+          sameShape_ceEntryForm V ⟨rfl, rfl⟩ ⟨hp55, hp56⟩
+            (fun ρ L _ => vtEnvF _ _ rfl ρ L)
+            (fun ρ L _ => vtEnvSm1 _ _ rfl ρ L)
             (fun _ _ _ => by dsimp only [evalSub, NumTerm.evalLen]; rw [updateEnv_same])
         exact ⟨⟨hmemSh, hceSh⟩, ⟨hceSh, hmemSh⟩⟩
       refine v0Cut1 (.lt flatP pktCELen) (v0W hflatLt (by v0r) (by v0r)) ?_
@@ -2859,54 +2844,42 @@ def v0_ceGridAx_of_comp (V CE : Nat) :
                 (.bEx 57 (.var vF) (.and (mem3D sChId pktStride (.var vF) (.var u') (.var 56) (.var 57))
                   (nodeVal V (.var 57))))))) ?_ ?_
         · intro u' hu'
-          have hu'58 : 58 < u' := by
-            dsimp only [SigmaB0Form.maxVar, NumTerm.maxVar, flatP] at hu'
-            omega
-          exact sameShape_ce56_env V hp56 hp56 (by decide)
-            (by dsimp only [numTermHasVar]; exact decide_eq_false (by omega))
-            (by decide)
-            (by dsimp only [numTermHasVar]; exact decide_eq_false (by omega))
-            (fun ρ L => by
-              change (updateEnv NumTerm.var 55 (.var u') vF).evalLen ρ L = ρ vF
-              rw [updateEnv_ne _ _ (by decide)]; rfl)
-            (fun ρ L => by
-              change (updateEnv NumTerm.var 55 (.var u') vSm1).evalLen ρ L + 1 = ρ vSm1 + 1
-              rw [updateEnv_ne _ _ (by decide)]; rfl)
+          have hu'58 :=
+            lt_of_le_of_lt (le_max_of_le_right (le_max_of_le_left (ce56Body_ge58 _ _ _ _ V))) hu'
+          exact sameShape_ce56_env V hp56 hp56 rfl
+            (vtHasVar (by omega))
+            rfl
+            (vtHasVar (by omega))
+            (vtEnvF _ _ rfl)
+            (vtEnvSm1 _ _ rfl)
             (fun ρ L => by rw [evalSub_upd_unused 55 flatP (.var u') hp55])
             (fun _ _ => by dsimp only [evalSub, NumTerm.evalLen]; rw [updateEnv_same]; rfl)
         · intro u' hu'
-          have hu'58 : 58 < u' := by
-            dsimp only [SigmaB0Form.maxVar, NumTerm.maxVar, flatP] at hu'
-            omega
+          have hu'58 :=
+            lt_of_le_of_lt (le_max_of_le_right (le_max_of_le_left (ce56Body_ge58 _ _ _ _ V))) hu'
           refine v0BExElimMem 56 pktStride _ (by v0r) (fun k' => .and
               (.eq flatP (.add (.mul (.var u') pktStride) (.var k')))
               (.and (mem2D sChAct pktStride (.var u') (.var k'))
                 (.bEx 57 (.var vF) (.and (mem3D sChId pktStride (.var vF) (.var u') (.var k') (.var 57))
                   (nodeVal V (.var 57)))))) ?_ ?_
           · intro k' hk'
-            have hk'58 : 58 < k' := by
-              dsimp only [SigmaB0Form.maxVar, NumTerm.maxVar, mem3D] at hk'
-              omega
+            have hk'58 := lt_of_le_of_lt
+              (le_max_of_le_right (le_max_of_le_left (le_max_of_le_right (le_max_of_le_right (ce57_ge58 _ _ V))))) hk'
             exact sameShape_ce56Body_env V
-              (by dsimp only [numTermHasVar]; exact decide_eq_false (by omega))
-              (by dsimp only [numTermHasVar]; exact decide_eq_false (by omega))
-              (by decide)
-              (by dsimp only [numTermHasVar]; exact decide_eq_false (by omega))
-              (fun ρ L => by
-                change (updateEnv NumTerm.var 56 (.var k') vF).evalLen ρ L = ρ vF
-                rw [updateEnv_ne _ _ (by decide)]; rfl)
-              (fun ρ L => by
-                change (updateEnv NumTerm.var 56 (.var k') vSm1).evalLen ρ L + 1 = ρ vSm1 + 1
-                rw [updateEnv_ne _ _ (by decide)]; rfl)
+              (vtHasVar (by omega))
+              (vtHasVar (by omega))
+              rfl
+              (vtHasVar (by omega))
+              (vtEnvF _ _ rfl)
+              (vtEnvSm1 _ _ rfl)
               (fun ρ L => by rw [evalSub_upd_unused 56 flatP (.var k') hp56])
               (fun ρ L => by
                 change (updateEnv NumTerm.var 56 (.var k') u').evalLen ρ L = ρ u'
                 rw [updateEnv_ne _ _ (by omega)]; rfl)
               (fun _ _ => by dsimp only [evalSub, NumTerm.evalLen]; rw [updateEnv_same]; rfl)
           · intro k' hk'
-            have hk'58 : 58 < k' := by
-              dsimp only [SigmaB0Form.maxVar, NumTerm.maxVar, mem3D] at hk'
-              omega
+            have hk'58 := lt_of_le_of_lt
+              (le_max_of_le_right (le_max_of_le_left (le_max_of_le_right (le_max_of_le_right (ce57_ge58 _ _ V))))) hk'
             refine v0AndLMem (.eq flatP (.add (.mul (.var u') pktStride) (.var k')))
               (.and (mem2D sChAct pktStride (.var u') (.var k'))
                 (.bEx 57 (.var vF) (.and (mem3D sChId pktStride (.var vF) (.var u') (.var k') (.var 57))
@@ -2920,9 +2893,10 @@ def v0_ceGridAx_of_comp (V CE : Nat) :
                 (fun ρ L h1 h2 h3 => by
                   dsimp only [satArithAtomP, flatP, pktStride, NumTerm.evalLen] at h1 h2 h3 ⊢
                   rcases Nat.lt_trichotomy (ρ u') (ρ u) with hlt | heq | hgt
-                  · nlinarith
+                  · exact (vtFlatEqNe h1.symm h3 hlt).elim
                   · exact heq
-                  · nlinarith) (by v0r) (by v0r) (by v0r) (by v0r)) ?_
+                  · exact (vtFlatEqNe h1 h2 hgt).elim)
+                (by v0r) (by v0r) (by v0r) (by v0r)) ?_
             refine v0Cut1 (.eq (.var k') (.var k))
               (v0A3' (.eq flatP (.add (.mul (.var u') pktStride) (.var k')))
                   (.eq (.var u') (.var u)) (.lt (.var k) pktStride) (.eq (.var k') (.var k)) rfl rfl rfl rfl
@@ -2947,12 +2921,8 @@ def v0_ceGridAx_of_comp (V CE : Nat) :
                 (mem3D sChId pktStride (.var vF) (.var u') (.var k') (.var c)) (nodeVal V (.var c))) ?_ ?_
             · intro c _
               exact sameShape_ceCh_env V
-                (fun ρ L => by
-                  change (updateEnv NumTerm.var 57 (.var c) vF).evalLen ρ L = ρ vF
-                  rw [updateEnv_ne _ _ (by decide)]; rfl)
-                (fun ρ L => by
-                  change (updateEnv NumTerm.var 57 (.var c) vSm1).evalLen ρ L + 1 = ρ vSm1 + 1
-                  rw [updateEnv_ne _ _ (by decide)]; rfl)
+                (vtEnvF _ _ rfl)
+                (vtEnvSm1 _ _ rfl)
                 (fun ρ L => by
                   change (updateEnv NumTerm.var 57 (.var c) u').evalLen ρ L = ρ u'
                   rw [updateEnv_ne _ _ (by omega)]; rfl)
@@ -2983,12 +2953,8 @@ def v0_ceGridAx_of_comp (V CE : Nat) :
                 (.andR (mem3D sChId pktStride (.var vF) (.var u) (.var k) (.var c)) (nodeVal V (.var c))
                   (v0W hidEq (by v0r) (by v0r)) (v0W (.ax (nodeVal V (.var c))) (by v0r) (by v0r)))
               exact sameShape_ceCh_env V
-                (fun ρ L => by
-                  change (updateEnv NumTerm.var 43 (.var c) vF).evalLen ρ L = ρ vF
-                  rw [updateEnv_ne _ _ (by decide)]; rfl)
-                (fun ρ L => by
-                  change (updateEnv NumTerm.var 43 (.var c) vSm1).evalLen ρ L + 1 = ρ vSm1 + 1
-                  rw [updateEnv_ne _ _ (by decide)]; rfl)
+                (vtEnvF _ _ rfl)
+                (vtEnvSm1 _ _ rfl)
                 (fun ρ L => by
                   change (updateEnv NumTerm.var 43 (.var c) u).evalLen ρ L = ρ u
                   rw [updateEnv_ne _ _ (by omega)]; rfl)
@@ -3008,12 +2974,8 @@ def v0_ceGridAx_of_comp (V CE : Nat) :
             (mem3D sChId pktStride (.var vF) (.var u) (.var k) (.var c)) (nodeVal V (.var c))) ?_ ?_
         · intro c _
           exact sameShape_ceCh_env V
-            (fun ρ L => by
-              change (updateEnv NumTerm.var 43 (.var c) vF).evalLen ρ L = ρ vF
-              rw [updateEnv_ne _ _ (by decide)]; rfl)
-            (fun ρ L => by
-              change (updateEnv NumTerm.var 43 (.var c) vSm1).evalLen ρ L + 1 = ρ vSm1 + 1
-              rw [updateEnv_ne _ _ (by decide)]; rfl)
+            (vtEnvF _ _ rfl)
+            (vtEnvSm1 _ _ rfl)
             (fun ρ L => by
               change (updateEnv NumTerm.var 43 (.var c) u).evalLen ρ L = ρ u
               rw [updateEnv_ne _ _ (by omega)]; rfl)
@@ -3041,16 +3003,12 @@ def v0_ceGridAx_of_comp (V CE : Nat) :
                       (nodeVal V (.var 57)))))))
                 ?_ (v0W (.ax (.lt (.var u) (.var vF))) (by v0r) (by v0r)) ?_
             · exact sameShape_ce56_env V hp56 hp56
-                (by decide)
-                (by dsimp only [numTermHasVar]; exact decide_eq_false (by omega))
-                (by decide)
-                (by dsimp only [numTermHasVar]; exact decide_eq_false (by omega))
-                (fun ρ L => by
-                  change (updateEnv NumTerm.var 55 (.var u) vF).evalLen ρ L = ρ vF
-                  rw [updateEnv_ne _ _ (by decide)]; rfl)
-                (fun ρ L => by
-                  change (updateEnv NumTerm.var 55 (.var u) vSm1).evalLen ρ L + 1 = ρ vSm1 + 1
-                  rw [updateEnv_ne _ _ (by decide)]; rfl)
+                rfl
+                (vtHasVar (by omega))
+                rfl
+                (vtHasVar (by omega))
+                (vtEnvF _ _ rfl)
+                (vtEnvSm1 _ _ rfl)
                 (fun ρ L => by rw [evalSub_upd_unused 55 flatP (.var u) hp55])
                 (fun _ _ => by dsimp only [evalSub, NumTerm.evalLen]; rw [updateEnv_same]; rfl)
             · refine v0BExWit 56 pktStride (.var k)
@@ -3064,16 +3022,12 @@ def v0_ceGridAx_of_comp (V CE : Nat) :
                         (nodeVal V (.var 57))))))
                   ?_ (v0W (.ax (.lt (.var k) pktStride)) (by v0r) (by v0r)) ?_
               · exact sameShape_ce56Body_env V
-                  (by dsimp only [numTermHasVar]; exact decide_eq_false (by omega))
-                  (by dsimp only [numTermHasVar]; exact decide_eq_false (by omega))
-                  (by decide)
-                  (by dsimp only [numTermHasVar]; exact decide_eq_false (by omega))
-                  (fun ρ L => by
-                    change (updateEnv NumTerm.var 56 (.var k) vF).evalLen ρ L = ρ vF
-                    rw [updateEnv_ne _ _ (by decide)]; rfl)
-                  (fun ρ L => by
-                    change (updateEnv NumTerm.var 56 (.var k) vSm1).evalLen ρ L + 1 = ρ vSm1 + 1
-                    rw [updateEnv_ne _ _ (by decide)]; rfl)
+                  (vtHasVar (by omega))
+                  (vtHasVar (by omega))
+                  rfl
+                  (vtHasVar (by omega))
+                  (vtEnvF _ _ rfl)
+                  (vtEnvSm1 _ _ rfl)
                   (fun ρ L => by rw [evalSub_upd_unused 56 flatP (.var k) hp56])
                   (fun ρ L => by
                     change (updateEnv NumTerm.var 56 (.var k) u).evalLen ρ L = ρ u
@@ -3096,12 +3050,8 @@ def v0_ceGridAx_of_comp (V CE : Nat) :
                     (v0W (.ax (mem3D sChId pktStride (.var vF) (.var u) (.var k) (.var c))) (by v0r) (by v0r))
                     (v0W (.ax (nodeVal V (.var c))) (by v0r) (by v0r)))
                 exact sameShape_ceCh_env V
-                  (fun ρ L => by
-                    change (updateEnv NumTerm.var 57 (.var c) vF).evalLen ρ L = ρ vF
-                    rw [updateEnv_ne _ _ (by decide)]; rfl)
-                  (fun ρ L => by
-                    change (updateEnv NumTerm.var 57 (.var c) vSm1).evalLen ρ L + 1 = ρ vSm1 + 1
-                    rw [updateEnv_ne _ _ (by decide)]; rfl)
+                  (vtEnvF _ _ rfl)
+                  (vtEnvSm1 _ _ rfl)
                   (fun ρ L => by
                     change (updateEnv NumTerm.var 57 (.var c) u).evalLen ρ L = ρ u
                     rw [updateEnv_ne _ _ (by omega)]; rfl)
@@ -3137,29 +3087,25 @@ def v0_ceGridAx_inst (V CE : Nat) (u k : NumTerm)
       (.bAll 42 pktStride (body1 u (.var 42))) := by
     refine ⟨fun ρ L _ => by
         change (updateEnv NumTerm.var 41 u vSm1).evalLen ρ L + 1 = ρ vSm1 + 1
-        rw [updateEnv_ne _ _ (by decide)]; rfl, fun sk => ?_⟩
-    exact sameShape_ceGridBody V CE (by decide) hu43 (by decide) (by decide)
+        rw [vtUpdNe _ _ rfl]; rfl, fun sk => ?_⟩
+    exact sameShape_ceGridBody V CE rfl hu43 rfl rfl
       (fun ρ L _ => by
-        rw [evalSub_upd_unused 42 (.var vF) sk (by decide), evalSub_upd_unused 42 (.var vF) sk (by decide)]
+        rw [evalSub_upd_unused 42 (.var vF) sk rfl, evalSub_upd_unused 42 (.var vF) sk rfl]
         change (updateEnv NumTerm.var 41 u vF).evalLen ρ L = ρ vF
-        rw [updateEnv_ne _ _ (by decide)]; rfl)
+        rw [vtUpdNe _ _ rfl]; rfl)
       (fun ρ L _ => by
-        rw [evalSub_upd_unused 42 pktStride sk (by decide), evalSub_upd_unused 42 pktStride sk (by decide)]
+        rw [evalSub_upd_unused 42 pktStride sk rfl, evalSub_upd_unused 42 pktStride sk rfl]
         change (updateEnv NumTerm.var 41 u vSm1).evalLen ρ L + 1 = ρ vSm1 + 1
-        rw [updateEnv_ne _ _ (by decide)]; rfl)
+        rw [vtUpdNe _ _ rfl]; rfl)
       (fun ρ L _ => by
-        rw [evalSub_upd_unused 42 (.var 41) sk (by decide), evalSub_upd_unused 42 u sk hu42]
+        rw [evalSub_upd_unused 42 (.var 41) sk rfl, evalSub_upd_unused 42 u sk hu42]
         dsimp only [evalSub, NumTerm.evalLen]; rw [updateEnv_same])
       (fun _ _ _ => by dsimp only [evalSub, NumTerm.evalLen]; rw [updateEnv_same, updateEnv_same])
   have hsh42 : SameArithShapeEnv [] (updateEnv NumTerm.var 42 k) NumTerm.var
       (body1 u (.var 42)) (body1 u k) :=
-    sameShape_ceGridBody V CE hu43 hu43 (by decide) hk43
-      (fun ρ L _ => by
-        change (updateEnv NumTerm.var 42 k vF).evalLen ρ L = ρ vF
-        rw [updateEnv_ne _ _ (by decide)]; rfl)
-      (fun ρ L _ => by
-        change (updateEnv NumTerm.var 42 k vSm1).evalLen ρ L + 1 = ρ vSm1 + 1
-        rw [updateEnv_ne _ _ (by decide)]; rfl)
+    sameShape_ceGridBody V CE hu43 hu43 rfl hk43
+      (fun ρ L _ => vtEnvF _ _ rfl ρ L)
+      (fun ρ L _ => vtEnvSm1 _ _ rfl ρ L)
       (fun ρ L _ => evalSub_upd_unused 42 u k hu42 _ ρ L)
       (fun _ _ _ => by dsimp only [evalSub, NumTerm.evalLen]; rw [updateEnv_same])
   refine v0CutBAllUse 41 (.var vF) u (.bAll 42 pktStride (body1 (.var 41) (.var 42)))
