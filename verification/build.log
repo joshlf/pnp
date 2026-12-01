@@ -1,37 +1,11 @@
-ℹ [4185/4276] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [4212/4265] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
   [apply] rwa [upd_ne _ _ rfl]
-✔ [4244/4276] Built PNP.QuantifiedRATProofSystemCore (6.5s)
-✔ [4245/4276] Built PNP.QRATSimulatesQEFAndSeparations (11s)
-✔ [4246/4276] Built PNP.ClockedAlternationSelfReduce (19s)
-✔ [4247/4276] Built PNP.HrubesPudlakRandomCNFCPLB (24s)
-✔ [4248/4276] Built PNP.HenkinDQBFAndDependencyCalc (26s)
-✔ [4249/4276] Built PNP.CuttingPlanesRealInterpolationAtlas (4.1s)
-✔ [4250/4276] Built PNP.QRATAndDQBFGrandAtlas (3.3s)
-✔ [4251/4276] Built PNP.PolyTimeTransducerBridge (12s)
-✔ [4252/4276] Built PNP.ImpagliazzoFiveWorldsCore (18s)
-✔ [4253/4276] Built PNP.DisjointNPPairsCore (9.0s)
-✔ [4254/4276] Built PNP.ClockedAlternationSigma3 (30s)
-✔ [4255/4276] Built PNP.CanonicalPairsAndOptimalSystems (13s)
-✔ [4256/4276] Built PNP.PudlakFiniteConsistencyBounds (3.1s)
-✔ [4257/4276] Built PNP.ImpagliazzoLevinFiveWorlds (21s)
-✔ [4258/4276] Built PNP.CanonicalPairsInterpolationBridge (8.9s)
-✔ [4259/4276] Built PNP.DisjNPAndFiniteConsistencyAtlas (2.9s)
-✔ [4260/4276] Built PNP.BogdanovTrevisanAMDerandCore (10s)
-✔ [4261/4276] Built PNP.BogdanovTrevisanReductionCore (11s)
-✔ [4262/4276] Built PNP.HiraharaBerlekampWelchCore (14s)
-✔ [4263/4276] Built PNP.YapThirdLevelCollapseCore (18s)
-✔ [4264/4276] Built PNP.ClockedAlternationKannan (43s)
-✔ [4265/4276] Built PNP.BogdanovTrevisanMatrixIP2 (14s)
-✔ [4266/4276] Built PNP.HiraharaRSHadamardCodec (14s)
-✔ [4267/4276] Built PNP.KabanetsImpagliazzoPitVerifier (8.4s)
-✔ [4268/4276] Built PNP.KabanetsImpagliazzoPITLowerBound (4.1s)
-✔ [4269/4276] Built PNP.PITDerandomizationBarrierAtlas (4.2s)
-✔ [4270/4276] Built PNP.HiraharaUnivInterpCore (21s)
-✔ [4271/4276] Built PNP.BogdanovTrevisanBlackBoxBarrier (31s)
-✔ [4272/4276] Built PNP.HiraharaNonBlackBoxGapKt (23s)
-✔ [4273/4276] Built PNP.WorstToAverageMetaComplexityAtlas (4.3s)
-✔ [4274/4276] Built PNP (4.3s)
-ℹ [4275/4276] Built PNP.AxiomAudit (223s)
-info: PNP/AxiomAudit.lean:1037:0: AXIOM_AUDIT_OK declarations=438682 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (4276 jobs).
+✔ [4274/4280] Built PNP.WeakAutomatabilityAndReflectionCore (6.7s)
+✔ [4275/4280] Built PNP.Res2ProvesResolutionReflection (21s)
+✔ [4276/4280] Built PNP.AtseriasBonetWeakAutomEquivalence (5.9s)
+✔ [4277/4280] Built PNP.WeakVsStrongAutomatabilityAtlas (3.2s)
+✔ [4278/4280] Built PNP (4.2s)
+ℹ [4279/4280] Built PNP.AxiomAudit (225s)
+info: PNP/AxiomAudit.lean:1041:0: AXIOM_AUDIT_OK declarations=439877 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (4280 jobs).

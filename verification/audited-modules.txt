@@ -80,6 +80,7 @@ PNP.ArithmeticTapeValidity
 PNP.ArithmeticTapeWords
 PNP.ArithmeticTranslation
 PNP.AsymmetricProverDelayerCore
+PNP.AtseriasBonetWeakAutomEquivalence
 PNP.AtseriasDalmauWidthDuality
 PNP.AtseriasHakoniemiSizeDegree
 PNP.AuditSupport
@@ -760,6 +761,7 @@ PNP.RelativizedSipserCollapseCore
 PNP.RelativizedSipserCollapseDriver
 PNP.RelativizedT12PLSWitnessing
 PNP.RelativizedT12VsT22Separation
+PNP.Res2ProvesResolutionReflection
 PNP.ResKAutomatabilityHardness
 PNP.ResKCoreAndHierarchy
 PNP.ResKGarlikFormulaAndUB
@@ -1011,8 +1013,10 @@ PNP.ViSubstExtCong
 PNP.ViSubstExtCore
 PNP.ViToQuantifiedFregeGi
 PNP.ViWitnessingCore
+PNP.WeakAutomatabilityAndReflectionCore
 PNP.WeakPigeonholeCompositionCore
 PNP.WeakPigeonholeTFNPSubclasses
+PNP.WeakVsStrongAutomatabilityAtlas
 PNP.WhiteBoxTableauDiagonal
 PNP.WilkieParisExpIndependence
 PNP.WilliamsACC0Bridge

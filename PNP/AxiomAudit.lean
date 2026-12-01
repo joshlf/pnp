@@ -81,6 +81,7 @@ import PNP.ArithmeticTapeValidity
 import PNP.ArithmeticTapeWords
 import PNP.ArithmeticTranslation
 import PNP.AsymmetricProverDelayerCore
+import PNP.AtseriasBonetWeakAutomEquivalence
 import PNP.AtseriasDalmauWidthDuality
 import PNP.AtseriasHakoniemiSizeDegree
 import PNP.AuditSupport
@@ -761,6 +762,7 @@ import PNP.RelativizedSipserCollapseCore
 import PNP.RelativizedSipserCollapseDriver
 import PNP.RelativizedT12PLSWitnessing
 import PNP.RelativizedT12VsT22Separation
+import PNP.Res2ProvesResolutionReflection
 import PNP.ResKAutomatabilityHardness
 import PNP.ResKCoreAndHierarchy
 import PNP.ResKGarlikFormulaAndUB
@@ -1012,8 +1014,10 @@ import PNP.ViSubstExtCong
 import PNP.ViSubstExtCore
 import PNP.ViToQuantifiedFregeGi
 import PNP.ViWitnessingCore
+import PNP.WeakAutomatabilityAndReflectionCore
 import PNP.WeakPigeonholeCompositionCore
 import PNP.WeakPigeonholeTFNPSubclasses
+import PNP.WeakVsStrongAutomatabilityAtlas
 import PNP.WhiteBoxTableauDiagonal
 import PNP.WilkieParisExpIndependence
 import PNP.WilliamsACC0Bridge
