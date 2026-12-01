@@ -2,55 +2,72 @@
 
 > *Authored by an AI agent acting on joshlf's behalf.*
 
-This document maps every numbered Definition, Lemma, Theorem, Proposition, and Corollary in `main.tex` one-to-one to verified Lean 4 source declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (public mirror commit `3c9c0bc`, Lean `v4.34.0`).
+This document maps every numbered Definition, Lemma, Theorem, Proposition, and Corollary in `main.tex` one-to-one to verified Lean 4 source declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (public mirror commit `b408a1a`, Lean `v4.34.0`).
 
-All declarations were audited via `Lean.collectAxioms` and `Lean.isNoncomputable` with zero `sorry`s, zero custom axioms (`allowed = [propext, Quot.sound, Classical.choice]`), and `19,769/19,769` (`100.0%`) computable definitions.
+All declarations were audited via `Lean.collectAxioms` and `Lean.isNoncomputable` with zero `sorry`s, zero custom axioms (`allowed = [propext, Quot.sound, Classical.choice]`), `20,151/23,388` (`86.16%`) choice-free declarations, and `23,360/23,388` (`99.88%`) computable definitions (including `100.0%` of all `36` baseline modules and `100.0%` of all `7` Buss–Thapen modules). The `28` `noncomputable` declarations occur exclusively inside Mathlib `MvPolynomial`-backed algebraic proof constructors in the four onto/bijective pigeonhole modules:
+- `PNP/OntoAndBijectivePHPCore.lean` (`18`: `6` public algebraic lifters/constructors `nsProof_lift_subset`, `pcProof_lift_subset`, `algPCRProof_lift_subset`, `nsProof_graphBijectivePHP`, `pcProof_graphBijectivePHP`, `ontoFPHPAxioms_ns_linear`, plus `12` private `GraphPCTrace`/`pcTraceEmit*` helpers);
+- `PNP/GraphBijectivePHPExpanderResLB.lean` (`3`: private `monoOfFinset`, `mlExp`, `mlMapDomain`);
+- `PNP/BIKPPWBijectivePHPAC0FregeLB.lean` (`1`: public `bijPrefixExt_nsProof`);
+- `PNP/PigeonholeVariantsAndTFNPAtlas.lean` (`6`: private `pcrMulChainPat`, `pcrDeriveProdMulXSubXPat`, `pcrDerivePrefixSumAuxPat`, `pcrDeriveSumSubOnePat`, `pcrAccumRowsPat`, `pcrAccumColsPat`).
 
 ---
 
-## Module Summary (Audited Metrics at `3c9c0bc`)
+## Module Summary (Audited Metrics at `b408a1a`)
 
-| Lean Module | LoC | Total Decls | Exported | `#[]` Zero-Axiom | Choice-Free | Uses `Classical.choice` | Computable |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| `PNP/ParisWilkieAC0FregeCore.lean` | 2,830 | 1,213 | 953 | 863 | 1,213 | 0 | 1,213 |
-| `PNP/ParisWilkieAC0FregeIndependence.lean` | 3,098 | 1,284 | 538 | 202 | 1,284 | 0 | 1,284 |
-| `PNP/AC0FregePHPSwitchingCore.lean` | 3,498 | 598 | 405 | 233 | 540 | 58 | 598 |
-| `PNP/AC0FregePHPKEval.lean` | 2,282 | 371 | 214 | 94 | 313 | 58 | 371 |
-| `PNP/AC0FregePHPLowerBound.lean` | 963 | 264 | 76 | 24 | 187 | 77 | 264 |
-| `PNP/BussFregePHPCountingCore.lean` | 2,499 | 776 | 726 | 272 | 776 | 0 | 776 |
-| `PNP/BussFregePHPPolyProof.lean` | 1,368 | 342 | 329 | 36 | 338 | 4 | 342 |
-| `PNP/AC0FregeTseitinCore.lean` | 3,138 | 619 | 446 | 112 | 583 | 36 | 619 |
-| `PNP/AC0FregeTseitinSeparations.lean` | 3,372 | 1,375 | 171 | 102 | 1,209 | 166 | 1,375 |
-| `PNP/ModularFregeCore.lean` | 3,189 | 1,199 | 839 | 412 | 1,139 | 60 | 1,199 |
-| `PNP/ModularFregeTranslation.lean` | 3,123 | 732 | 419 | 53 | 637 | 95 | 732 |
-| `PNP/ModularFregeParisWilkie.lean` | 2,906 | 718 | 406 | 197 | 611 | 107 | 718 |
-| `PNP/ModularFregeRefutations.lean` | 3,180 | 511 | 207 | 98 | 393 | 118 | 511 |
-| `PNP/ModularFregeSeparations.lean` | 2,684 | 983 | 612 | 74 | 875 | 108 | 983 |
-| `PNP/ModularFregeXorFlatCore.lean` | 3,011 | 1,111 | 739 | 151 | 963 | 148 | 1,111 |
-| `PNP/ModularFregeGridRefutation.lean` | 2,704 | 1,163 | 131 | 144 | 1,096 | 67 | 1,163 |
-| `PNP/ModularFregeGridAssembly.lean` | 2,091 | 678 | 32 | 30 | 654 | 24 | 678 |
-| `PNP/ModularFregeHierarchy.lean` | 1,556 | 358 | 80 | 50 | 253 | 105 | 358 |
-| `PNP/SipserDepthTautologiesCore.lean` | 3,045 | 498 | 389 | 55 | 458 | 40 | 498 |
-| `PNP/SipserDepthPHPUpperBound.lean` | 1,838 | 315 | 195 | 42 | 290 | 25 | 315 |
-| `PNP/AC0FregeMultiSwitchingCore.lean` | 450 | 104 | 63 | 10 | 87 | 17 | 104 |
-| `PNP/AC0FregeDepthHierarchyLB.lean` | 573 | 122 | 57 | 4 | 112 | 10 | 122 |
-| `PNP/AC0FregeDepthHierarchyAtlas.lean` | 366 | 29 | 22 | 2 | 26 | 3 | 29 |
-| `PNP/CompositeModulusPolynomialCore.lean` | 1,238 | 146 | 108 | 9 | 58 | 88 | 146 |
-| `PNP/BBR94Mod6DegreeUpperBound.lean` | 1,137 | 148 | 95 | 14 | 80 | 68 | 148 |
-| `PNP/CompositeModularFregeAndV0m.lean` | 3,466 | 770 | 191 | 67 | 732 | 38 | 770 |
-| `PNP/PrimeVsCompositeACC0BarrierAtlas.lean` | 354 | 4 | 4 | 0 | 0 | 4 | 4 |
-| **Subtotal (Core 27 Modules)** | **59,959** | **16,431** | **8,447** | **3,350** | **14,907** | **1,524** | **16,431** |
-| `PNP/WeakPigeonholeCompositionCore.lean` | 3,241 | 607 | 417 | 154 | 563 | 44 | 607 |
-| `PNP/ParisWilkieWoodsHalvingCore.lean` | 2,982 | 484 | 443 | 49 | 370 | 114 | 484 |
-| `PNP/ParisWilkieWoodsHalvingCompiler.lean` | 2,783 | 598 | 444 | 76 | 449 | 149 | 598 |
-| `PNP/QuasiPolyAC0FregeAndResPolylogWPHPCore.lean` | 2,923 | 654 | 165 | 59 | 415 | 239 | 654 |
-| `PNP/KrajicekResKWPHPExpanderCore.lean` | 1,854 | 300 | 222 | 94 | 270 | 30 | 300 |
-| `PNP/KrajicekResKWPHPLowerBoundCore.lean` | 2,152 | 166 | 81 | 28 | 132 | 34 | 166 |
-| `PNP/KrajicekResKWPHPSwitchCore.lean` | 3,488 | 403 | 41 | 154 | 329 | 74 | 403 |
-| `PNP/QuasiPolyAC0FregeAndResPolylogWPHP.lean` | 649 | 118 | 69 | 16 | 105 | 13 | 118 |
-| `PNP/PigeonholeSurplusPhaseTransitionAtlas.lean` | 368 | 8 | 8 | 0 | 3 | 5 | 8 |
-| **Subtotal (Weak-PHP Phase Transition: 9 Modules)** | **20,440** | **3,338** | **1,890** | **630** | **2,636** | **702** | **3,338** |
-| **Grand Total (36 Modules)** | **80,399** | **19,769** | **10,337** | **3,980** | **17,543** | **2,226** | **19,769** |
+| Lean Module | LoC | Total Decls | Exported | `#[]` Zero-Axiom | Choice-Free | Uses `Classical.choice` | Computable | NC |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `PNP/ParisWilkieAC0FregeCore.lean` | 2,830 | 1,213 | 953 | 863 | 1,213 | 0 | 1,213 | 0 |
+| `PNP/ParisWilkieAC0FregeIndependence.lean` | 3,098 | 1,284 | 538 | 202 | 1,284 | 0 | 1,284 | 0 |
+| `PNP/AC0FregePHPSwitchingCore.lean` | 3,498 | 598 | 405 | 233 | 540 | 58 | 598 | 0 |
+| `PNP/AC0FregePHPKEval.lean` | 2,282 | 371 | 214 | 94 | 313 | 58 | 371 | 0 |
+| `PNP/AC0FregePHPLowerBound.lean` | 963 | 264 | 76 | 24 | 187 | 77 | 264 | 0 |
+| `PNP/BussFregePHPCountingCore.lean` | 2,499 | 789 | 739 | 273 | 789 | 0 | 789 | 0 |
+| `PNP/BussFregePHPPolyProof.lean` | 1,368 | 342 | 329 | 36 | 338 | 4 | 342 | 0 |
+| `PNP/AC0FregeTseitinCore.lean` | 3,138 | 619 | 446 | 112 | 583 | 36 | 619 | 0 |
+| `PNP/AC0FregeTseitinSeparations.lean` | 3,372 | 1,375 | 171 | 102 | 1,209 | 166 | 1,375 | 0 |
+| `PNP/ModularFregeCore.lean` | 3,189 | 1,199 | 839 | 412 | 1,139 | 60 | 1,199 | 0 |
+| `PNP/ModularFregeTranslation.lean` | 3,123 | 732 | 419 | 53 | 637 | 95 | 732 | 0 |
+| `PNP/ModularFregeParisWilkie.lean` | 2,906 | 718 | 406 | 197 | 611 | 107 | 718 | 0 |
+| `PNP/ModularFregeRefutations.lean` | 3,180 | 511 | 207 | 98 | 393 | 118 | 511 | 0 |
+| `PNP/ModularFregeSeparations.lean` | 2,684 | 983 | 612 | 74 | 875 | 108 | 983 | 0 |
+| `PNP/ModularFregeXorFlatCore.lean` | 3,011 | 1,111 | 739 | 151 | 963 | 148 | 1,111 | 0 |
+| `PNP/ModularFregeGridRefutation.lean` | 2,704 | 1,163 | 131 | 144 | 1,096 | 67 | 1,163 | 0 |
+| `PNP/ModularFregeGridAssembly.lean` | 2,091 | 678 | 32 | 30 | 654 | 24 | 678 | 0 |
+| `PNP/ModularFregeHierarchy.lean` | 1,556 | 358 | 80 | 50 | 253 | 105 | 358 | 0 |
+| `PNP/SipserDepthTautologiesCore.lean` | 3,045 | 498 | 389 | 55 | 458 | 40 | 498 | 0 |
+| `PNP/SipserDepthPHPUpperBound.lean` | 1,838 | 315 | 195 | 42 | 290 | 25 | 315 | 0 |
+| `PNP/AC0FregeMultiSwitchingCore.lean` | 450 | 105 | 64 | 11 | 88 | 17 | 105 | 0 |
+| `PNP/AC0FregeDepthHierarchyLB.lean` | 573 | 122 | 57 | 4 | 112 | 10 | 122 | 0 |
+| `PNP/AC0FregeDepthHierarchyAtlas.lean` | 366 | 29 | 22 | 2 | 26 | 3 | 29 | 0 |
+| `PNP/CompositeModulusPolynomialCore.lean` | 1,238 | 146 | 108 | 9 | 58 | 88 | 146 | 0 |
+| `PNP/BBR94Mod6DegreeUpperBound.lean` | 1,137 | 148 | 95 | 14 | 80 | 68 | 148 | 0 |
+| `PNP/CompositeModularFregeAndV0m.lean` | 3,429 | 781 | 192 | 69 | 745 | 36 | 781 | 0 |
+| `PNP/PrimeVsCompositeACC0BarrierAtlas.lean` | 354 | 4 | 4 | 0 | 0 | 4 | 4 | 0 |
+| **Subtotal (Core 27 Modules)** | **59,922** | **16,456** | **8,462** | **3,354** | **14,934** | **1,522** | **16,456** | **0** |
+| `PNP/WeakPigeonholeCompositionCore.lean` | 3,241 | 607 | 417 | 154 | 563 | 44 | 607 | 0 |
+| `PNP/ParisWilkieWoodsHalvingCore.lean` | 2,982 | 484 | 443 | 49 | 370 | 114 | 484 | 0 |
+| `PNP/ParisWilkieWoodsHalvingCompiler.lean` | 2,783 | 598 | 444 | 76 | 449 | 149 | 598 | 0 |
+| `PNP/QuasiPolyAC0FregeAndResPolylogWPHPCore.lean` | 2,923 | 654 | 165 | 59 | 415 | 239 | 654 | 0 |
+| `PNP/KrajicekResKWPHPExpanderCore.lean` | 1,854 | 300 | 222 | 94 | 270 | 30 | 300 | 0 |
+| `PNP/KrajicekResKWPHPLowerBoundCore.lean` | 2,152 | 167 | 82 | 29 | 133 | 34 | 167 | 0 |
+| `PNP/KrajicekResKWPHPSwitchCore.lean` | 3,488 | 404 | 42 | 154 | 329 | 75 | 404 | 0 |
+| `PNP/QuasiPolyAC0FregeAndResPolylogWPHP.lean` | 649 | 118 | 69 | 16 | 105 | 13 | 118 | 0 |
+| `PNP/PigeonholeSurplusPhaseTransitionAtlas.lean` | 368 | 8 | 8 | 0 | 3 | 5 | 8 | 0 |
+| **Subtotal (Weak-PHP Phase Transition: 9 Modules)** | **20,440** | **3,340** | **1,892** | **631** | **2,637** | **703** | **3,340** | **0** |
+| `PNP/OntoAndBijectivePHPCore.lean` | 3,499 | 704 | 201 | 129 | 331 | 373 | 686 | 18 |
+| `PNP/GraphBijectivePHPExpanderResLB.lean` | 2,631 | 266 | 165 | 41 | 189 | 77 | 263 | 3 |
+| `PNP/BIKPPWBijectivePHPAC0FregeLB.lean` | 3,099 | 882 | 162 | 106 | 758 | 124 | 881 | 1 |
+| `PNP/PigeonholeVariantsAndTFNPAtlas.lean` | 1,519 | 291 | 53 | 21 | 44 | 247 | 285 | 6 |
+| **Subtotal (Onto/Bijective/Graph PHP: 4 Modules)** | **10,748** | **2,143** | **581** | **297** | **1,322** | **821** | **2,115** | **28** |
+| `PNP/DeletionAndSubstitutionRedundancyCore.lean` | 1,514 | 425 | 395 | 254 | 411 | 14 | 425 | 0 |
+| `PNP/BussThapenBitPHPSPRProofs.lean` | 1,565 | 220 | 213 | 66 | 209 | 11 | 220 | 0 |
+| `PNP/BussThapenPRToSPRDiscrepancy.lean` | 1,076 | 221 | 192 | 107 | 220 | 1 | 221 | 0 |
+| `PNP/BussThapenDPRToDRATCore.lean` | 1,928 | 343 | 319 | 116 | 327 | 16 | 343 | 0 |
+| `PNP/BussThapenDeletionCollapseAndPolyProofs.lean` | 163 | 23 | 23 | 0 | 13 | 10 | 23 | 0 |
+| `PNP/BussThapenRATNoDeletionLowerBound.lean` | 1,538 | 192 | 183 | 4 | 75 | 117 | 192 | 0 |
+| `PNP/InterferenceDeletionAndSRAtlas.lean` | 207 | 25 | 25 | 0 | 3 | 22 | 25 | 0 |
+| **Subtotal (Buss–Thapen BitPHP Deletion/SR: 7 Modules)** | **7,991** | **1,449** | **1,350** | **547** | **1,258** | **191** | **1,449** | **0** |
+| **Grand Total (47 Modules)** | **99,101** | **23,388** | **12,285** | **4,829** | **20,151** | **3,237** | **23,360** | **28** |
 
 ---
 
@@ -129,3 +146,22 @@ All declarations were audited via `Lean.collectAxioms` and `Lean.isNoncomputable
 | Thm. 9.4 (Krajíček $2^{\lfloor\sqrt{n}\rfloor}$ fixed-$k$ $\mathrm{Res}(k)$ LB on $\mathrm{WPHP}_{2n, n}$) | `PNP/KrajicekResKWPHPSwitchCore.lean`, `PNP/QuasiPolyAC0FregeAndResPolylogWPHP.lean` | `HoleInjective`, `wphp_injDt_height_to_dagRes_width`, `krajicek_resK_wphp_lower_bound_core`, `krajicek_resK_wphp_lower_bound`, `krajicek_resK_wphp_beats_exp_polylog`, `krajicek_resK_wphp_super_quasipoly` | L64, L3063, L3275 (`SwitchCore`) / L189, L196, L276 (`WPHP`) | `#[]` (`HoleInjective`) / `[propext, Classical.choice, Quot.sound]` |
 | Thm. 9.5 (Strict $\mathrm{Res}(k) \subsetneq_p \mathrm{Res}(\mathrm{polylog}\,n)$ & semantic barriers) | `PNP/QuasiPolyAC0FregeAndResPolylogWPHP.lean`, `PNP/ParallelKtAndWeakProofBarrier.lean` | `resK_p_simulated_by_resPolylog`, `resK_not_p_simulates_resPolylog`, `resK_const_strictly_p_dominated_by_resPolylog`, `weakPhp_semantic_size_lower_bound`, `weakPhp_semantic_clause_width_lower_bound` | L466, L539, L645 (`WPHP`) / L2215, L2577 (`ParallelKt...`) | `[propext, Quot.sound]` (`p_sim`, `weakPhp_semantic_*`) / `[propext, Classical.choice, Quot.sound]` (`not_p_sim`, `strict`) |
 | Thm. 9.6 & Fig. 6 (Pigeonhole surplus phase-transition grand atlas) | `PNP/PigeonholeSurplusPhaseTransitionAtlas.lean` | `strict_php_matches_surplus_one`, `strict_php_regime_atlas`, `weak_wphp_quasipoly_collapse_and_resK_separation`, `bounded_arith_tfnp_wphp_bridge`, `pigeonhole_surplus_phase_transition_atlas` | L89, L99, L149, L193, L301 | `[propext, Quot.sound]` (`strict_php_matches_surplus_one`) / `[propext, Classical.choice, Quot.sound]` |
+
+### Section 10 --- Onto, Bijective, and Expander Graph Pigeonhole Taxonomy & All-Field Incomparability
+
+| Paper Item (`main.tex`) | Lean Module | Lean Declaration | Line | Audited Axioms |
+|---|---|---|---:|---|
+| Def. 10.1 (4-tier PHP hierarchy & `BipartitePHPGraph`) | `PNP/OntoAndBijectivePHPCore.lean` | `fphpCNF`, `ontoPHPCNF`, `bijectivePHPCNF`, `cnf_unsat_of_subset`, `BipartitePHPGraph`, `graphBijectivePHPCNF`, `graphBijectivePHPCNF_unsat` | L63, L68, L73, L108, L743, L978, L1001 | `#[]` (`BipartitePHPGraph`, `graphBijectivePHPCNF`) / `[propext, Quot.sound]` |
+| Thm. 10.2 (All-ring algebraic collapse & dense `CP`/`LinearIPS`/`PCR` bounds) | `PNP/OntoAndBijectivePHPCore.lean`, `PNP/PigeonholeVariantsAndTFNPAtlas.lean` | `nsProof_graphBijectivePHP`, `pcProof_graphBijectivePHP`, `ontoFPHPAxioms_ns_linear`, `graphBijectivePHPCNF_ns_and_pc_collapse`, `cp_refutes_bijectivePHPCNF_cubic`, `linearIPS_refutes_bijectivePHPCNF_quartic`, `pcr_refutes_bijectivePHPCNF_poly` | L1561, L2926, L3013, L3122, L3149, L3300 (`Core`) / L959 (`Atlas`) | `[propext, Quot.sound]` (`cp_refutes_*`) / `[propext, Classical.choice, Quot.sound]` |
+| Thm. 10.3 (Explicit `Δ ≤ 10` expander, BSW `2^{Ω(n)}` `DAGRes` LB, & `DAGRes ⋈_p {NS_F, AlgNS_F, PC_F}`) | `PNP/GraphBijectivePHPExpanderResLB.lean` | `HasStaircaseSpine`, `staircaseMatchAssign`, `explicitExpanderBipartiteGraph`, `explicitExpanderGraphPHP_dagRes_exp_lb`, `explicitExpanderGraphPHP_ns_pc_collapse`, `wideDisjCNF`, `wideDisjCNF_dagRes_linear`, `dagRes_cannot_p_simulate_algebraic_all_fields`, `dagRes_vs_ns_incomparable_all_fields`, `dagRes_vs_algNS_incomparable_all_fields`, `dagRes_vs_pc_incomparable_all_fields`, `graphBijectivePHP_expander_res_lb_synthesis` | L83, L90, L1357, L1526, L1618, L1687, L1795, L2512, L2544, L2570, L2588, L2609 | `#[]` (`HasStaircaseSpine`, `wideDisjCNF`) / `[propext]` (`explicitExpanderBipartiteGraph`) / `[propext, Quot.sound]` (`wideDisjCNF_dagRes_linear`) / `[propext, Classical.choice, Quot.sound]` |
+| Thm. 10.4 (BIKPPW `AC⁰_d`-Frege LB, `bijPrefixExtCNF`, & `AC⁰_d-Frege ⋈_p {NS_F, AlgNS_F, PC_F}`) | `PNP/BIKPPWBijectivePHPAC0FregeLB.lean`, `PNP/PigeonholeVariantsAndTFNPAtlas.lean` | `bijectivePHP_ac0Frege_exp_lb`, `bijPrefixExtCNF`, `bijPrefixExt_nsProof`, `bijPrefixExt_algebraic_poly_all_rings`, `bijPrefixExtCNF_ac0Frege_exp_lb`, `ac0PKFrege_cannot_p_simulate_pcr_all_fields`, `ac0PKFrege_vs_ns_incomparable_all_fields`, `ac0PKFrege_vs_algNS_incomparable_all_fields`, `ac0PKFrege_vs_pc_incomparable_all_fields`, `bikppw_bijective_php_ac0_frege_lb_synthesis`, `fphpCNF_ac0Frege_exp_lb`, `ontoPHPCNF_ac0Frege_exp_lb`, `phpCNF_ac0Frege_exp_lb` | L282, L434, L827, L1118, L2796, L3009, L3039, L3047, L3056, L3067 (`BIKPPW`) / L1048, L1057, L1065 (`Atlas`) | `[propext, Quot.sound]` (`bijPrefixExtCNF`) / `[propext, Classical.choice, Quot.sound]` |
+| Thm. 10.5 & Fig. 7 (`QueryTFNP` placement `BijectivePigeon ∈ PPA ∩ PPP` & grand atlas) | `PNP/PigeonholeVariantsAndTFNPAtlas.lean` | `fourTierPigeonholeLattice`, `bijectivePigeonProblem`, `bijectivePigeon_in_ppa`, `bijectivePigeon_in_ppp`, `pigeon_vs_bijectivePigeon_separation`, `pigeonhole_ns_degree_tfnp_dichotomy`, `pigeonhole_variants_proof_and_tfnp_grand_atlas` | L1076, L1223, L1244, L1359, L1399, L1415, L1459 | `[propext, Classical.choice, Quot.sound]` |
+
+### Section 11 --- Clause-Deletion & Substitution-Redundancy Proof Systems Without New Variables on `BitPHP`
+
+| Paper Item (`main.tex`) | Lean Module | Lean Declaration | Line | Audited Axioms |
+|---|---|---|---:|---|
+| Def. 11.1 (`LitSubst`, `SRStep`, `DelProof`, 8 no-new-var systems, & `bitPHPCNF`) | `PNP/DeletionAndSubstitutionRedundancyCore.lean`, `PNP/BussThapenBitPHPSPRProofs.lean` | `LitSubst`, `eval_reduceCNFSubst_eq_composeAssign`, `SRStep`, `srStep_preserves_sat`, `DelProof`, `delProof_sound`, `deletion_substitution_embedding_chains`, `bitPHPCNF`, `bitPHPCNF_unsat`, `occursInCNF_bitPHPCNF`, `bitPHP_genuine_srStep` | L95, L210, L260, L291, L607, L647, L1168, L1350, L1420, L1494 (`Core`) / L1557 (`SPRProofs`) | `#[]` (`LitSubst`, `SRStep`, `DelProof`) / `[propext, Quot.sound]` (`eval_*`, `srStep_preserves_sat`, `delProof_sound`, `bitPHPCNF`, `occursInCNF_bitPHPCNF`, `bitPHP_genuine_srStep`) / `[propext, Classical.choice, Quot.sound]` |
+| Thm. 11.2 (Deletion collapse `DRAT⁻ ≡_p DSPR⁻ ≡_p DPR⁻` & bounded-discrepancy `PR⁻ → SPR⁻`) | `PNP/BussThapenDPRToDRATCore.lean`, `PNP/BussThapenPRToSPRDiscrepancy.lean`, `PNP/BussThapenDeletionCollapseAndPolyProofs.lean` | `dprToDrat`, `dprToDrat_size`, `drat_p_simulates_dpr`, `drat_dspr_dpr_p_equivalent`, `prLineDiscrepancy`, `prProofToSPRProof`, `prProof_to_sprProof_discrepancy`, `pr_to_spr_bounded_discrepancy` | L1894, L1914 (`DPRToDRAT`) / L403, L994, L1032 (`Discrepancy`) / L68, L73, L88 (`Collapse`) | `#[]` (`prLineDiscrepancy`) / `[propext, Quot.sound]` (`prProofToSPRProof`) / `[propext, Classical.choice, Quot.sound]` |
+| Thm. 11.3 (`bitPHPCNF m` poly `SPR⁻`/`SR⁻`/`DRAT⁻` UBs vs. `2^{2^m / 96}` `RAT⁻`/`DRAT⁻`-no-axiom-del/`DAGRes` LBs) | `PNP/BussThapenBitPHPSPRProofs.lean`, `PNP/BussThapenDeletionCollapseAndPolyProofs.lean`, `PNP/BussThapenRATNoDeletionLowerBound.lean`, `PNP/InterferenceDeletionAndSRAtlas.lean` | `bitPHPSPRProof`, `bitPHPCNF_poly_sprNoDel`, `bitPHPCNF_poly_srNoDel`, `bitPHPCNF_poly_dratNoNewVars`, `MatchGood`, `ratProof_bitPHP_pigeonWidth_lb`, `bitPHPCNF_ratNoDel_exp_lb`, `bitPHPCNF_dratNoAxiomDel_exp_lb`, `bitPHPCNF_dagRes_exp_lb` | L1172, L1305, L1328 (`SPRProofs`) / L158 (`Collapse`) / L164, L840, L1221, L1437 (`RATLB`) / L67 (`Atlas`) | `[propext, Classical.choice, Quot.sound]` |
+| Thm. 11.4 & Fig. 8 (Strict separations `RAT⁻ ⊊_p {SPR⁻, PR⁻, SR⁻, DRAT⁻}`, `DAGRes ⊊_p {SPR⁻, PR⁻}`, & grand atlas) | `PNP/BussThapenRATNoDeletionLowerBound.lean`, `PNP/InterferenceDeletionAndSRAtlas.lean` | `ratNoDel_strictly_p_dominated_by_sprNoDel`, `ratNoDel_strictly_p_dominated_by_dratNoNewVars`, `ratNoDel_strictly_p_dominated_by_prNoDel`, `ratNoDel_strictly_p_dominated_by_srNoDel`, `ratNoDel_strictly_p_dominated_by_deletion_systems`, `dagRes_strictly_p_dominated_by_sprNoDel`, `dagRes_strictly_p_dominated_by_prNoDel`, `with_new_variables_collapse`, `buss_thapen_interference_deletion_sr_grand_atlas` | L1493, L1499, L1505, L1512, L1519 (`RATLB`) / L78, L84, L101, L186 (`Atlas`) | `[propext, Classical.choice, Quot.sound]` |

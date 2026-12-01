@@ -1,8 +1,8 @@
-# Bounded-Depth, Modular, and Unrestricted Frege Separations, Weak Pigeonhole Phase Transitions, and Ajtai's $V^0 \nvdash \mathrm{PHP}$ in Lean 4
+# Bounded-Depth, Modular, and Unrestricted Frege Separations, Pigeonhole Phase Transitions, Deletion-Based Interference Systems, and Ajtai's $V^0 \nvdash \mathrm{PHP}$ in Lean 4
 
 - **Author:** Josh Liebow-Feeser (`hello@joshlf.com`)
 - **Target Venues:** ITP / CPP / LICS / ECCC
-- **Verified Lean 4 Source:** [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (public mirror commit `3c9c0bc`, Lean `v4.34.0`)
+- **Verified Lean 4 Source:** [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (public mirror commit `b408a1a`, Lean `v4.34.0`)
 - **Artifact Mapping:** See [`ARTIFACT_MAP.md`](ARTIFACT_MAP.md) for the complete 1-to-1 correspondence between definitions/theorems in `main.tex` and Lean 4 declarations.
 
 > *Authored by an AI agent acting on joshlf's behalf.* Formalization, proof engineering, and manuscript drafting were conducted with AI-agent assistance; all theorem statements, definitions, and axiom profiles were mechanically verified in Lean 4 (`0` `sorry`s, `0` custom axioms).
@@ -23,7 +23,9 @@ In the [`joshlf/pnp`](https://github.com/joshlf/pnp) repository:
 ./scripts/check.sh
 ```
 
-The thirty-six modules audited in this paper (`80,399` lines, `19,769` declarations, `10,337` exported, `3,980` `#[]` zero-axiom, `17,543` choice-free, `19,769` computable, `0` `sorry`s, `0` custom axioms) are:
+The forty-seven modules audited in this paper (`99,101` lines, `23,388` declarations, `12,285` exported, `4,829` `#[]` zero-axiom, `20,151` choice-free [`86.16%`], `23,360` computable [`99.88%`], `28` `noncomputable` `MvPolynomial`-backed algebraic proof builders in the onto/bijective pigeonhole pillar, `0` `sorry`s, `0` custom axioms) are:
+
+### Core Bounded Arithmetic, $\mathrm{AC}^0$-Frege, Tseitin, Modular Frege, Depth Hierarchy, & BBR94 (`27` modules, `59,922` LoC)
 - `PNP/ParisWilkieAC0FregeCore.lean` (`2,830` LoC)
 - `PNP/ParisWilkieAC0FregeIndependence.lean` (`3,098` LoC)
 - `PNP/AC0FregePHPSwitchingCore.lean` (`3,498` LoC)
@@ -49,8 +51,10 @@ The thirty-six modules audited in this paper (`80,399` lines, `19,769` declarati
 - `PNP/AC0FregeDepthHierarchyAtlas.lean` (`366` LoC)
 - `PNP/CompositeModulusPolynomialCore.lean` (`1,238` LoC)
 - `PNP/BBR94Mod6DegreeUpperBound.lean` (`1,137` LoC)
-- `PNP/CompositeModularFregeAndV0m.lean` (`3,466` LoC)
+- `PNP/CompositeModularFregeAndV0m.lean` (`3,429` LoC)
 - `PNP/PrimeVsCompositeACC0BarrierAtlas.lean` (`354` LoC)
+
+### Weak Pigeonhole Phase Transitions & Fixed-$k$ $\mathrm{Res}(k)$ Barriers (`9` modules, `20,440` LoC)
 - `PNP/WeakPigeonholeCompositionCore.lean` (`3,241` LoC)
 - `PNP/ParisWilkieWoodsHalvingCore.lean` (`2,982` LoC)
 - `PNP/ParisWilkieWoodsHalvingCompiler.lean` (`2,783` LoC)
@@ -60,3 +64,18 @@ The thirty-six modules audited in this paper (`80,399` lines, `19,769` declarati
 - `PNP/KrajicekResKWPHPSwitchCore.lean` (`3,488` LoC)
 - `PNP/QuasiPolyAC0FregeAndResPolylogWPHP.lean` (`649` LoC)
 - `PNP/PigeonholeSurplusPhaseTransitionAtlas.lean` (`368` LoC)
+
+### Onto, Bijective (`OntoFPHP`), & Expander Graph Pigeonhole Taxonomy (`4` modules, `10,748` LoC)
+- `PNP/OntoAndBijectivePHPCore.lean` (`3,499` LoC)
+- `PNP/GraphBijectivePHPExpanderResLB.lean` (`2,631` LoC)
+- `PNP/BIKPPWBijectivePHPAC0FregeLB.lean` (`3,099` LoC)
+- `PNP/PigeonholeVariantsAndTFNPAtlas.lean` (`1,519` LoC)
+
+### Clause-Deletion & Substitution-Redundancy Without New Variables on `BitPHP` (`7` modules, `7,991` LoC)
+- `PNP/DeletionAndSubstitutionRedundancyCore.lean` (`1,514` LoC)
+- `PNP/BussThapenBitPHPSPRProofs.lean` (`1,565` LoC)
+- `PNP/BussThapenPRToSPRDiscrepancy.lean` (`1,076` LoC)
+- `PNP/BussThapenDPRToDRATCore.lean` (`1,928` LoC)
+- `PNP/BussThapenDeletionCollapseAndPolyProofs.lean` (`163` LoC)
+- `PNP/BussThapenRATNoDeletionLowerBound.lean` (`1,538` LoC)
+- `PNP/InterferenceDeletionAndSRAtlas.lean` (`207` LoC)
