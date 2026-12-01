@@ -1,8 +1,8 @@
-# Algebraic Proof Complexity, Expander PCR, Matrix Identities, Multilinear Bounds, Depth Chasms, and PIT Lower Bounds in Lean 4
+# Algebraic Proof Complexity, Expander PCR, Matrix Identities, Multilinear Bounds, Depth Chasms, Non-Commutative IPS, and PIT Lower Bounds in Lean 4
 
 - **Target Venues:** ITP / CPP / LICS / CCC / ECCC
 - **Author:** Josh Liebow-Feeser (`hello@joshlf.com`)
-- **Primary Lean 4 Modules (Published in `joshlf/pnp` at `3bd8d1b`, Lean `v4.34.0`):**
+- **Primary Lean 4 Modules (Published in `joshlf/pnp` at `1730e95`, Lean `v4.34.0`):**
   - `PNP/IdealProofSystemCore.lean` (`3,299` LoC)
   - `PNP/IdealProofSystemSimulations.lean` (`3,312` LoC)
   - `PNP/IdealProofSystemAndValiant.lean` (`2,820` LoC)
@@ -58,6 +58,17 @@
   - `PNP/KabanetsImpagliazzoShamirNEXP.lean` (`2,778` LoC)
   - `PNP/KabanetsImpagliazzoPITLowerBound.lean` (`409` LoC)
   - `PNP/PITDerandomizationBarrierAtlas.lean` (`505` LoC)
+  - `PNP/NonCommutativeFormulaAndABPCore.lean` (`2,729` LoC)
+  - `PNP/RazShpilkaDeterministicNCPIT.lean` (`1,891` LoC)
+  - `PNP/NonCommutativeFormulaIPSAndEFSim.lean` (`2,512` LoC)
+  - `PNP/LiTzameretWangEquivalenceAtlasCore.lean` (`2,803` LoC)
+  - `PNP/LiTzameretWangWireGrid.lean` (`1,254` LoC)
+  - `PNP/LiTzameretWangEABP.lean` (`1,067` LoC)
+  - `PNP/LiTzameretWangVerify.lean` (`3,181` LoC)
+  - `PNP/LiTzameretWangCertVerify.lean` (`2,411` LoC)
+  - `PNP/LiTzameretWangEABPBridge.lean` (`3,419` LoC)
+  - `PNP/LiTzameretWangFormulaVerify.lean` (`2,913` LoC)
+  - `PNP/LiTzameretWangEquivalenceAtlas.lean` (`2,342` LoC)
 
 *Authored by an AI agent acting on joshlf's behalf.*
 
@@ -77,7 +88,7 @@ From the root of the Lean repository (`https://github.com/joshlf/pnp`):
 ./scripts/check.sh
 ```
 
-See [`ARTIFACT_MAP.md`](ARTIFACT_MAP.md) for the exact 1-to-1 correspondence between definitions, theorems, and Lean declarations across all fifty-five modules (`120,408` LoC, `22,665` audited declarations [`11,885` exported], `15,485` choice-free [`68.3%`], `22,461` computable [`99.10%`], `204` noncomputable, `0` `sorry`s, `0` custom axioms).
+See [`ARTIFACT_MAP.md`](ARTIFACT_MAP.md) for the exact 1-to-1 correspondence between definitions, theorems, and Lean declarations across all sixty-six modules (`146,930` LoC, `32,779` audited declarations [`16,347` exported], `20,166` choice-free [`61.5%`], `32,273` computable [`98.46%`], `506` noncomputable, `0` `sorry`s, `0` custom axioms).
 
 ## Disclosure of AI Assistance
 

@@ -1,6 +1,6 @@
-# Artifact Map — Paper 6 (`algebraic-ips-complexity`, v5)
+# Artifact Map — Paper 6 (`algebraic-ips-complexity`, v6)
 
-Every definition, theorem, and claim in `main.tex` maps 1-to-1 to verified Lean 4 (`v4.34.0`) declarations in `https://github.com/joshlf/pnp` (audited at public commit `3bd8d1b`, zero `sorry`s, zero custom axioms; all 55 modules total `120,408` LoC, `22,665` audited `.olean` declarations [`11,885` exported], `5,501` `#[]`, `15,485` choice-free [`68.3%`], `7,180` using `Classical.choice`, `22,461` computable [`99.10%`], `204` `noncomputable`).
+Every definition, theorem, and claim in `main.tex` maps 1-to-1 to verified Lean 4 (`v4.34.0`) declarations in `https://github.com/joshlf/pnp` (audited at public commit `1730e95`, zero `sorry`s, zero custom axioms; all 66 modules total `146,930` LoC, `32,779` audited `.olean` declarations [`16,347` exported], `6,877` `#[]`, `20,166` choice-free [`61.5%`], `12,613` using `Classical.choice`, `32,273` computable [`98.46%`], `506` `noncomputable`).
 
 | Paper Element | Lean 4 Module (`PNP/`) | Verified Lean Declaration(s) | Axioms / Computability |
 |---|---|---|---|
@@ -43,8 +43,12 @@ Every definition, theorem, and claim in `main.tex` maps 1-to-1 to verified Lean 
 | Thm. 12.3 (Valiant $\#\text{3SAT}$/Cook–Levin $\to \mathrm{Perm}$ & $\mathrm{PIT}$-verified self-reduction) | `ValiantPermanentSelfReduce.lean`, `ValiantPermanentAssembly.lean` | `permanentFamily_succ_laplace`, `permMat_eq_permSum`, `permBaseDiff`, `permStepDiff`, `pit_verifies_permanent_circuit`, `xorP4`, `perm_spliceXorGadget`, `permMat_splicePrefix`, `valiantMatrix_natAbs_le_three`, `valiant_threeCNF_perm_eq`, `valiant_threeCNF_permanentFamily_eq`, `valiant_formula_unsat_iff`, `valiant_tableauDAG_perm_eq`, `valiant_circuit_mod2Pow_exact`, `explicitHSG_verifies_permanent_circuit`, `explicitHSG_verifies_valiant_mod2Pow` | `100%` computable (`nc=0` in both files!) |
 | Thm. 12.4 ($\mathrm{PIT} \in \mathsf{P} \land \mathrm{Perm} \in \VP$ uniform collapses) | `KabanetsImpagliazzo{BmEvalCore,WitnessIsolation,PitUnSatCore,PitVerifierCore,PitStepCore,PitVerifier}.lean`, `KabanetsImpagliazzoPITLowerBound.lean` | `valUnpairDelim`, `valPolyComp_with_witness_to_bm_nexp`, `decodeAlgCircuitsWord`, `valEvalCircuitModNat`, `valPermBaseDiff`, `valPermStepDiff`, `pit_and_unitConstPerm_collapses_all`, `pit_and_bitBoundedPerm_collapses_all`, `unSatWord_inBM_NP_collapses_coNP_to_NP`, `inBM_sigma2_subset_inBM_np`, `inBM_pi2_subset_inBM_np`, `inBM_sigma2Exp_subset_inBM_nexp` | `100%` computable (`nc=0` across all 6 files!) |
 | Thm. 12.5 & Fig. 7 (`tvQBF` $\in \mathsf{NEXP}$, IKW collapse, Kabanets–Impagliazzo dichotomy, & Atlas) | `KabanetsImpagliazzoShamirQBF.lean`, `KabanetsImpagliazzoShamirNEXP.lean`, `KabanetsImpagliazzoPITLowerBound.lean`, `PITDerandomizationBarrierAtlas.lean` | `qbfWitnessTree`, `valQBFVerify`, `shamirWitnessTree`, `valShamirPairVerify`, `tvQBF_inBM_NEXP`, `NEXPSubsetPPoly`, `ikw_nexp_subset_ppoly_collapse`, `unsat_inBM_NP_and_nexp_subset_ppoly_false`, `nexp_subset_ppoly_implies_coNP_ne_NP`, `kabanets_impagliazzo_contradiction_bitBoundedVP`, `kabanets_impagliazzo_pit_in_p_dichotomy`, `kabanets_impagliazzo_pit_or`, `permanent_in_vp_and_nexp_in_ppoly_implies_pit_not_in_p`, `pit_and_nexp_in_ppoly_separates_permanent_from_vp`, `pit_derandomization_barrier_atlas` | `ShamirQBF`/`ShamirNEXP`/`LowerBound` `100%` comp.; `Atlas` `2` `nc` |
+| Sec. 13.1 (Free `NCPoly`, commutator kernel, `NCFormula`, `EABP`, & homogeneous `NCABP` compilation) | `NonCommutativeFormulaAndABPCore.lean` | `NCMonomial`, `NCPoly`, `abelianize`, `abelianize_eq_zero_iff_exists_commSum`, `ker_abelianize_eq_commutatorIdeal`, `NCFormula`, `EABP`, `HomogNCABP`, `ncFormulaToHomogSlice`, `ncFormulaToHomogNCABP`, `evalFormal_ncFormulaToHomogNCABP_eq_zero_iff`, `evalPoint_ncFormulaToHomogNCABP`, `ncFormulaToHomogNCABP_width_le` | `538/742` choice-free (`248` `#[]`); `20` `noncomputable` (`MonoidAlgebra` / `Finsupp`) |
+| Thm. 13.1 (Raz–Shpilka deterministic $O(d n W^3)$ white-box `NC`-PIT & certificates) | `RazShpilkaDeterministicNCPIT.lean` | `PivotBasis`, `ValidBasis`, `razShpilkaBasisStep`, `razShpilkaLayerBases`, `razShpilkaZeroTest`, `raz_shpilka_basis_invariant`, `raz_shpilka_ncabp_zero_iff`, `OpCounted`, `razShpilkaZeroTestCounted`, `raz_shpilka_opCount_bound`, `raz_shpilka_opCount_cubic_le`, `RazShpilkaZeroCert`, `razShpilkaBuildCert_valid`, `raz_shpilka_zero_iff_exists_cert`, `ncFormulaZeroTest_iff_evalFormal_eq_zero`, `ncFormulaZeroTest_opCount_bound` | `330/331` computable (`nc=1`: `layerStateVec`); `209/331` choice-free (`123` `#[]`) |
+| Def. 13.2 & Thm. 13.2 ($\mathsf{NCFormula}\text{-}\IPS_F$ Cook–Reckhow verifier & forward $p$-simulations) | `NonCommutativeFormulaIPSAndEFSim.lean` | `NCFormulaIPSProof`, `NCFormulaExtIPSProof`, `ncFormulaIPS_sound`, `ncFormulaIPS_check_opCount_bound`, `ncFormulaIPS_is_cook_reckhow_system`, `ncFormulaExtIPS_sound`, `ncFormulaExtIPS_p_simulates_ef`, `ncFormulaExtIPS_p_simulates_idealEF`, `ncFormulaExtIPS_p_simulates_er`, `ncFormulaIPS_p_simulates_fregeSymbol`, `ncFormulaIPS_p_simulates_pkFrege`, `ncFormulaIPS_p_simulates_dagRes`, `ncFormulaIPS_p_simulates_treeRes` | `100%` computable (`nc=0`, `593/593` comp.); `270/593` choice-free |
+| Thm. 13.3 & Fig. 8 (Reverse $\mathbb{F}_2$ compiler, $\mathsf{NCFormula}\text{-}\mathsf{ExtIPS}_{\mathbb{F}_2} \equiv_p \EF \equiv_p \ER \equiv_p \mathrm{SF} \equiv_p \mathrm{CF}$, & 5-Tier Atlas) | `LiTzameretWang{EquivalenceAtlasCore,WireGrid,EABP,Verify,CertVerify,EABPBridge,FormulaVerify,EquivalenceAtlas}.lean` | `ltwEABP`, `CircLayerState`, `efVerifyHomogNCABPZero`, `efAllVertexDPLoop`, `efVerifyNCFormulaZero`, `ncFormulaExtIPS_f2_to_ef`, `ncFormulaExtIPS_f2_to_ef_size_bound`, `ncFormulaExtIPS_f2_to_ef_symbolSize_bound`, `ef_p_simulates_ncFormulaExtIPS_f2`, `ncFormulaIPS_f2_p_simulates_in_ef`, `li_tzameret_wang_ncFormulaExtIPS_equiv_ef`, `li_tzameret_wang_ncFormulaIPS_equiv_ef`, `ncFormulaExtIPS_polyBounded_iff_ef_polyBounded`, `ncFormulaExtIPS_hardFor_iff_ef_hardFor`, `algebraic_ips_and_ef_grand_atlas` | `[propext, Classical.choice, Quot.sound]`; `281` `noncomputable` across 8 reverse-sim modules |
 
-## Audited Module Totals (`pnp-public@3bd8d1b`)
+## Audited Module Totals (`https://github.com/joshlf/pnp@1730e95`)
 
 | Module (`PNP/`) | LoC | Decls | `#[]` | C-Free | Choice | Comp. | Noncomp. |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -67,12 +71,12 @@ Every definition, theorem, and claim in `main.tex` maps 1-to-1 to verified Lean 
 | `PartialDerivMatrixRankBounds` | 920 | 89 | 0 | 11 | 78 | 85 | 4 |
 | `RazPermanentDeterminantMultilinearLB` | 1,872 | 323 | 11 | 175 | 148 | 322 | 1 |
 | `MultilinearCircuitVsFormulaAtlas` | 2,103 | 410 | 56 | 208 | 202 | 407 | 3 |
-| `VSBRDepthReductionCore` | 2,414 | 548 | 214 | 445 | 103 | 543 | 5 |
+| `VSBRDepthReductionCore` | 2,414 | 541 | 209 | 439 | 102 | 536 | 5 |
 | `VSBRFrontierDecomp` | 2,114 | 254 | 28 | 96 | 158 | 247 | 7 |
 | `VSBRBalancedCompilation` | 2,403 | 448 | 128 | 312 | 136 | 440 | 8 |
 | `VSBRMainTheorem` | 1,493 | 241 | 24 | 188 | 53 | 241 | 0 |
 | `AgrawalVinayTavenasDepth4Chasm` | 2,293 | 427 | 174 | 373 | 54 | 423 | 4 |
-| `GKKSFischerDepth3Chasm` | 3,407 | 389 | 36 | 138 | 251 | 360 | 29 |
+| `GKKSFischerDepth3Chasm` | 3,407 | 387 | 35 | 137 | 250 | 358 | 29 |
 | `AlgebraicChasmAndVPBarrierAtlas` | 382 | 4 | 0 | 0 | 4 | 4 | 0 |
 | `BoundaryExpanderKCNFCore` | 1,631 | 207 | 18 | 137 | 70 | 207 | 0 |
 | `BSWWidthSizeAndExpanderRes` | 1,320 | 166 | 51 | 128 | 38 | 163 | 3 |
@@ -89,7 +93,7 @@ Every definition, theorem, and claim in `main.tex` maps 1-to-1 to verified Lean 
 | `HardMatrixIdentitiesER` | 1,958 | 991 | 19 | 630 | 361 | 991 | 0 |
 | `HardMatrixIdentitiesIPSAndLA` | 3,014 | 1,266 | 39 | 714 | 552 | 1,266 | 0 |
 | `MatrixProofComplexityAtlas` | 491 | 26 | 0 | 4 | 22 | 26 | 0 |
-| `SchwartzZippelAndPITCore` | 1,414 | 311 | 66 | 222 | 89 | 310 | 1 |
+| `SchwartzZippelAndPITCore` | 1,414 | 302 | 58 | 214 | 88 | 301 | 1 |
 | `AlgebraicNisanWigdersonHSG` | 3,134 | 379 | 78 | 149 | 230 | 363 | 16 |
 | `ValiantPermanentSelfReduce` | 3,089 | 412 | 141 | 316 | 96 | 412 | 0 |
 | `ValiantPermanentAssembly` | 1,947 | 360 | 21 | 290 | 70 | 360 | 0 |
@@ -97,10 +101,21 @@ Every definition, theorem, and claim in `main.tex` maps 1-to-1 to verified Lean 
 | `KabanetsImpagliazzoWitnessIsolation` | 2,754 | 395 | 26 | 363 | 32 | 395 | 0 |
 | `KabanetsImpagliazzoPitUnSatCore` | 2,875 | 380 | 71 | 307 | 73 | 380 | 0 |
 | `KabanetsImpagliazzoPitVerifierCore` | 3,096 | 407 | 89 | 333 | 74 | 407 | 0 |
-| `KabanetsImpagliazzoPitStepCore` | 1,851 | 242 | 52 | 203 | 39 | 242 | 0 |
+| `KabanetsImpagliazzoPitStepCore` | 1,851 | 241 | 51 | 202 | 39 | 241 | 0 |
 | `KabanetsImpagliazzoPitVerifier` | 1,602 | 128 | 36 | 102 | 26 | 128 | 0 |
 | `KabanetsImpagliazzoShamirQBF` | 2,049 | 280 | 67 | 225 | 55 | 280 | 0 |
 | `KabanetsImpagliazzoShamirNEXP` | 2,778 | 173 | 31 | 146 | 27 | 173 | 0 |
 | `KabanetsImpagliazzoPITLowerBound` | 409 | 22 | 2 | 2 | 20 | 22 | 0 |
 | `PITDerandomizationBarrierAtlas` | 505 | 25 | 1 | 4 | 21 | 23 | 2 |
-| **Total (55 modules)** | **120,408** | **22,665** | **5,501** | **15,485** | **7,180** | **22,461** | **204** |
+| `NonCommutativeFormulaAndABPCore` | 2,729 | 742 | 248 | 538 | 204 | 722 | 20 |
+| `RazShpilkaDeterministicNCPIT` | 1,891 | 331 | 123 | 209 | 122 | 330 | 1 |
+| `NonCommutativeFormulaIPSAndEFSim` | 2,512 | 593 | 121 | 270 | 323 | 593 | 0 |
+| `LiTzameretWangEquivalenceAtlasCore` | 2,803 | 1,097 | 326 | 656 | 441 | 1,041 | 56 |
+| `LiTzameretWangWireGrid` | 1,254 | 632 | 136 | 314 | 318 | 599 | 33 |
+| `LiTzameretWangEABP` | 1,067 | 367 | 71 | 315 | 52 | 365 | 2 |
+| `LiTzameretWangVerify` | 3,181 | 1,449 | 103 | 731 | 718 | 1,403 | 46 |
+| `LiTzameretWangCertVerify` | 2,411 | 1,220 | 102 | 627 | 593 | 1,190 | 30 |
+| `LiTzameretWangEABPBridge` | 3,419 | 1,840 | 88 | 582 | 1,258 | 1,801 | 39 |
+| `LiTzameretWangFormulaVerify` | 2,913 | 1,135 | 26 | 248 | 887 | 1,085 | 50 |
+| `LiTzameretWangEquivalenceAtlas` | 2,342 | 727 | 47 | 207 | 520 | 702 | 25 |
+| **Total (66 modules)** | **146,930** | **32,779** | **6,877** | **20,166** | **12,613** | **32,273** | **506** |
