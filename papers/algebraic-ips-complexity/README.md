@@ -1,8 +1,8 @@
-# Algebraic Proof Complexity, Expander PCR, Matrix Identities, Multilinear Bounds, and Depth Chasms in Lean 4
+# Algebraic Proof Complexity, Expander PCR, Matrix Identities, Multilinear Bounds, Depth Chasms, and PIT Lower Bounds in Lean 4
 
 - **Target Venues:** ITP / CPP / LICS / CCC / ECCC
 - **Author:** Josh Liebow-Feeser (`hello@joshlf.com`)
-- **Primary Lean 4 Modules (Published in `joshlf/pnp` at `02e8d90`, Lean `v4.34.0`):**
+- **Primary Lean 4 Modules (Published in `joshlf/pnp` at `3bd8d1b`, Lean `v4.34.0`):**
   - `PNP/IdealProofSystemCore.lean` (`3,299` LoC)
   - `PNP/IdealProofSystemSimulations.lean` (`3,312` LoC)
   - `PNP/IdealProofSystemAndValiant.lean` (`2,820` LoC)
@@ -36,7 +36,7 @@
   - `PNP/ExpanderCosetROperatorCore.lean` (`1,639` LoC)
   - `PNP/AlekhnovichRazborovExpanderPC.lean` (`2,405` LoC)
   - `PNP/ExpanderCNFProofComplexityAtlas.lean` (`738` LoC)
-  - `PNP/LinearAlgebraProofSystemCore.lean` (`3,412` LoC)
+  - `PNP/LinearAlgebraProofSystemCore.lean` (`3,371` LoC)
   - `PNP/BerkowitzNC2DeterminantCore.lean` (`2,981` LoC)
   - `PNP/HardMatrixIdentitiesIPS.lean` (`2,912` LoC)
   - `PNP/HardMatrixIdentitiesF2IPS.lean` (`1,570` LoC)
@@ -44,6 +44,20 @@
   - `PNP/HardMatrixIdentitiesER.lean` (`1,958` LoC)
   - `PNP/HardMatrixIdentitiesIPSAndLA.lean` (`3,014` LoC)
   - `PNP/MatrixProofComplexityAtlas.lean` (`491` LoC)
+  - `PNP/SchwartzZippelAndPITCore.lean` (`1,414` LoC)
+  - `PNP/AlgebraicNisanWigdersonHSG.lean` (`3,134` LoC)
+  - `PNP/ValiantPermanentSelfReduce.lean` (`3,089` LoC)
+  - `PNP/ValiantPermanentAssembly.lean` (`1,947` LoC)
+  - `PNP/KabanetsImpagliazzoBmEvalCore.lean` (`849` LoC)
+  - `PNP/KabanetsImpagliazzoWitnessIsolation.lean` (`2,754` LoC)
+  - `PNP/KabanetsImpagliazzoPitUnSatCore.lean` (`2,875` LoC)
+  - `PNP/KabanetsImpagliazzoPitVerifierCore.lean` (`3,096` LoC)
+  - `PNP/KabanetsImpagliazzoPitStepCore.lean` (`1,851` LoC)
+  - `PNP/KabanetsImpagliazzoPitVerifier.lean` (`1,602` LoC)
+  - `PNP/KabanetsImpagliazzoShamirQBF.lean` (`2,049` LoC)
+  - `PNP/KabanetsImpagliazzoShamirNEXP.lean` (`2,778` LoC)
+  - `PNP/KabanetsImpagliazzoPITLowerBound.lean` (`409` LoC)
+  - `PNP/PITDerandomizationBarrierAtlas.lean` (`505` LoC)
 
 *Authored by an AI agent acting on joshlf's behalf.*
 
@@ -63,7 +77,7 @@ From the root of the Lean repository (`https://github.com/joshlf/pnp`):
 ./scripts/check.sh
 ```
 
-See [`ARTIFACT_MAP.md`](ARTIFACT_MAP.md) for the exact 1-to-1 correspondence between definitions, theorems, and Lean declarations across all forty-one modules (`92,097` LoC, `19,301` audited declarations [`10,551` exported], `12,995` choice-free [`67.3%`], `19,116` computable [`99.04%`], `185` noncomputable, `0` `sorry`s, `0` custom axioms).
+See [`ARTIFACT_MAP.md`](ARTIFACT_MAP.md) for the exact 1-to-1 correspondence between definitions, theorems, and Lean declarations across all fifty-five modules (`120,408` LoC, `22,665` audited declarations [`11,885` exported], `15,485` choice-free [`68.3%`], `22,461` computable [`99.10%`], `204` noncomputable, `0` `sorry`s, `0` custom axioms).
 
 ## Disclosure of AI Assistance
 
