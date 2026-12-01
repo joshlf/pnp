@@ -219,6 +219,7 @@ import PNP.BogdanovTrevisanBlackBoxBarrier
 import PNP.BogdanovTrevisanMatrixIP2
 import PNP.BogdanovTrevisanReductionCore
 import PNP.BonacinaTotalSpaceLowerBounds
+import PNP.BonetGalesiWidthOptimalityLB
 import PNP.BonetPitassiRazCRTModExp
 import PNP.BonetPitassiRazCRTPow
 import PNP.BonetPitassiRazCRTRecon
@@ -424,9 +425,11 @@ import PNP.GGKSResolutionLifting
 import PNP.GKKSFischerDepth3Chasm
 import PNP.GKMPDagLiftingAndRRefLB
 import PNP.GalesiKolodziejczykThapenPCRSpace
+import PNP.GalesiLauriaPCDegreeOptimalityLB
 import PNP.GalesiPudlakThapenCPSpace
 import PNP.GameInductionAndKTurnSearchCore
 import PNP.GrandBarrierSynthesis
+import PNP.GraphOrderingPrincipleCore
 import PNP.GrigorievKnapsackSoSLowerBound
 import PNP.HAClassicalEmbedding
 import PNP.HANegativeTranslation
@@ -1098,6 +1101,7 @@ import PNP.WeakPigeonholeCompositionCore
 import PNP.WeakPigeonholeTFNPSubclasses
 import PNP.WeakVsStrongAutomatabilityAtlas
 import PNP.WhiteBoxTableauDiagonal
+import PNP.WidthAndDegreeOptimalityAtlas
 import PNP.WilkieParisExpIndependence
 import PNP.WilliamsACC0Bridge
 import PNP.WilliamsBinaryInstantiation

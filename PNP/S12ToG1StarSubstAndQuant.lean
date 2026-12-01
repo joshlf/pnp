@@ -46,6 +46,53 @@ private def GStarBounded.ofZeroAdd {r : Nat} {Γ Δ : List QForm} {B : Nat}
 private def GStarBounded.castHeadR {r : Nat} {Γ Δ : List QForm} {R₁ R₂ : QForm} {B : Nat}
     (d : GStarBounded r Γ (R₁ :: Δ) B) (h : R₁ = R₂) : GStarBounded r Γ (R₂ :: Δ) B :=
   h ▸ d
+private theorem sqLe {a b : Nat} (h : Nat.ble a b = true) : a ≤ b := Nat.le_of_ble_eq_true h
+private theorem sqQF1 {a : QForm} (h0 : IsQFree a = true) : ∀ r : Fin 1, IsQFree (![a] r) = true
+  | ⟨0, _⟩ => h0
+private theorem sqQF2 {a b : QForm} (h0 : IsQFree a = true) (h1 : IsQFree b = true) :
+    ∀ r : Fin 2, IsQFree (![a, b] r) = true
+  | ⟨0, _⟩ => h0
+  | ⟨1, _⟩ => h1
+private theorem sqQF3 {a b c : QForm} (h0 : IsQFree a = true) (h1 : IsQFree b = true)
+    (h2 : IsQFree c = true) : ∀ r : Fin 3, IsQFree (![a, b, c] r) = true
+  | ⟨0, _⟩ => h0
+  | ⟨1, _⟩ => h1
+  | ⟨2, _⟩ => h2
+private theorem sqSz1 {a : QForm} (h0 : qSize a ≤ 1) : ∀ r : Fin 1, qSize (![a] r) ≤ 1
+  | ⟨0, _⟩ => h0
+private theorem sqSz2 {a b : QForm} (h0 : qSize a ≤ 1) (h1 : qSize b ≤ 1) :
+    ∀ r : Fin 2, qSize (![a, b] r) ≤ 1
+  | ⟨0, _⟩ => h0
+  | ⟨1, _⟩ => h1
+private theorem sqSz3 {a b c : QForm} (h0 : qSize a ≤ 1) (h1 : qSize b ≤ 1) (h2 : qSize c ≤ 1) :
+    ∀ r : Fin 3, qSize (![a, b, c] r) ≤ 1
+  | ⟨0, _⟩ => h0
+  | ⟨1, _⟩ => h1
+  | ⟨2, _⟩ => h2
+private theorem sqMem1 {α : Type} {P : α → Prop} {a : α} (ha : P a) : ∀ g ∈ [a], P g :=
+  fun _ hg => by rw [List.mem_singleton.mp hg]; exact ha
+private theorem sqMem2 {α : Type} {P : α → Prop} {a b : α} (ha : P a) (hb : P b) :
+    ∀ g ∈ [a, b], P g := fun _ hg => by
+  rcases List.mem_cons.mp hg with rfl | h'; exact ha; rw [List.mem_singleton.mp h']; exact hb
+private theorem sqMem3 {α : Type} {P : α → Prop} {a b c : α} (ha : P a) (hb : P b) (hc : P c) :
+    ∀ g ∈ [a, b, c], P g := fun _ hg => by
+  rcases List.mem_cons.mp hg with rfl | h'; exact ha
+  rcases List.mem_cons.mp h' with rfl | h''; exact hb; rw [List.mem_singleton.mp h'']; exact hc
+private theorem sq_S_props {S : Nat} (hS : 4 ≤ S) :
+    16 ≤ S * S ∧ 16 * (S * S) ≤ S * S * S * S ∧ 4 * S ≤ S * S := by
+  have h16 : 16 ≤ S * S := Nat.mul_le_mul hS hS
+  have hSS : 16 * (S * S) ≤ S * S * S * S := by
+    have hm := Nat.mul_le_mul h16 (Nat.le_refl (S * S))
+    rw [← Nat.mul_assoc (S * S)] at hm; exact hm
+  exact ⟨h16, hSS, Nat.mul_le_mul hS (Nat.le_refl S)⟩
+private theorem sq_mul_S_le {a b c S : Nat} (ha : a ≤ S) (hb : b ≤ c * S) : a * b ≤ c * (S * S) := by
+  have hm := Nat.mul_le_mul ha hb; rw [Nat.mul_left_comm S c S] at hm; exact hm
+private theorem sq_step45k_le {W S : Nat} (hW : W + 1 ≤ S) (h4W : 4 + W ≤ S) :
+    (W + 1) * (45000 * ((4 + W) * (4 + W) * (4 + W))) ≤ 45000 * (S * S * S * S) := by
+  have h4 : (4 + W) * (4 + W) * (4 + W) ≤ S * S * S :=
+    Nat.mul_le_mul (Nat.mul_le_mul h4W h4W) h4W
+  have hm := Nat.mul_le_mul hW (Nat.mul_le_mul_left 45000 h4)
+  rw [Nat.mul_left_comm S 45000, Nat.mul_comm S (S * S * S)] at hm; exact hm
 
 /-- Modus ponens for unit-size atoms: from `A ∈ Γ` and `Γ ⊢ A → B, B :: Δ`, derive `Γ ⊢ B :: Δ`. -/
 private def g0StarB_mp_atom {Γ Δ : List QForm} {P : Nat} (A B : QForm)
@@ -56,20 +103,12 @@ private def g0StarB_mp_atom {Γ Δ : List QForm} {P : Nat} (A B : QForm)
   have hImpQF : IsQFree (.imp A B) = true := by
     simp only [IsQFree, noQuant, lcQ, Bool.and_eq_true] at hAQF hBQF ⊢
     exact ⟨⟨hAQF.1, hBQF.1⟩, ⟨hAQF.2, hBQF.2⟩⟩
-  have hImpSz : qSize (.imp A B) ≤ 3 := by simp only [qSize, hASz, hBSz]; decide
-  let dR := g0StarBRuleR (k := 2) ![A, B]
-    (fun r => by fin_cases r; exact hAQF; exact hBQF)
-    [.var 0, .imp (.var 0) (.var 1)] (.var 1) (.imp A B :: Γ) Δ (by decide)
-    (fun g hg => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
-      rcases hg with rfl | rfl
-      · exact List.mem_cons_of_mem _ hA
-      · exact List.mem_cons_self)
-    1 (Nat.le_refl 1) (fun r => by fin_cases r; exact Nat.le_of_eq hASz; exact Nat.le_of_eq hBSz)
-    (by decide) (by decide)
-    ⟨(fun g hg => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
-      rcases hg with rfl | rfl <;> decide), by decide⟩
+  have hImpSz : qSize (.imp A B) ≤ 3 := by simp only [qSize, hASz, hBSz]; omega
+  have dR := g0StarBRuleR (k := 2) ![A, B] (sqQF2 hAQF hBQF)
+    [.var 0, .imp (.var 0) (.var 1)] (.var 1) (.imp A B :: Γ) Δ rfl
+    (sqMem2 (List.mem_cons_of_mem _ hA) List.mem_cons_self)
+    1 (Nat.le_refl 1) (sqSz2 (Nat.le_of_eq hASz) (Nat.le_of_eq hBSz))
+    (sqLe rfl) (sqLe rfl) ⟨sqMem2 (sqLe rfl) (sqLe rfl), sqLe rfl⟩
   ((g0StarBCutPolyGen 3 hImpQF hImpSz dImp (dR.castHeadR rfl)).dropRPoly
     (Nat.le_of_eq hBSz)).mono (polyCost_mono (by omega) Γ Δ)
 
@@ -499,7 +538,7 @@ private def g0StarB_bitLen_d2_zero_case {W₁ W₂ Wout₁ Ws0₁ Ws1₁ Wbd₁ 
     (polyCost_mono_consR _ _ Δ (chOut.wire N))).toZeroAdd
   have hPLen : (accumList pHi (W₁ - W₂)).length ≤ W₁ - W₂ := by rw [accumList_length]
   have hPSz : ∀ j < W₁ - W₂, qSize (pHi j) ≤ 7 := fun j _ => by
-    dsimp only [pHi, qIff, u₁]; simp only [qSize, qSize_bitAt hu₁ (W₂ + j)]; decide
+    dsimp only [pHi, qIff, u₁]; simp only [qSize, qSize_bitAt hu₁ (W₂ + j)]; omega
   have hPSzL : qListSize (accumList pHi (W₁ - W₂)) ≤ 7 * (W₁ - W₂) := by
     have hq := qListSize_accumList_le pHi 7 (W₁ - W₂) hPSz; rw [Nat.mul_comm]; exact hq
   have hPQF : ∀ j, IsQFree (pHi j) = true := fun j => isQFree_qIff (isQFree_bitAt hu₁ (W₂ + j)) rfl
@@ -519,7 +558,7 @@ private def g0StarB_bitLen_d2_zero_case {W₁ W₂ Wout₁ Ws0₁ Ws1₁ Wbd₁ 
           (subJ _ (sub0 _ hInTop)) W₂ hVZero (W₂ + j) (Nat.le_add_right W₂ j) hkN) dB)
     dZero).ofZeroAdd
   let dBot := g0StarB_bot_iff_bot1400 (Γ := Γ) (Δ := chOut.wire N :: Δ)
-  let dOut := (g0StarBCutPolyGen 7 rfl (by dsimp only [qIff]; simp only [qSize]; decide)
+  let dOut := (g0StarBCutPolyGen 7 rfl (sqLe rfl)
     dBot dAccum).dropRPoly (Rsz := 1) (Nat.le_of_eq (chOut.wire_atom N (Nat.le_refl N)).2)
   refine dOut.mono (polyCost_mono ?_ Γ Δ)
   set S := 4 + W₁ + W₂ + N with hSDef
@@ -627,11 +666,11 @@ private def g0StarB_bitLen_t1_branch {W₁ W₂ Wout₁ Ws0₁ Ws1₁ Wbd₁ Wou
     (polyCost_mono_consR _ _ Δ (chOut.wire N))).toZeroAdd
   have hPLen : (accumList pHi d₁).length ≤ d₁ := by rw [accumList_length]
   have hPSz : ∀ j < d₁, qSize (pHi j) ≤ 7 := fun j _ => by
-    dsimp only [pHi, qIff, u₁]; simp only [qSize, qSize_bitAt hu₁ (s₁ + j)]; decide
+    dsimp only [pHi, qIff, u₁]; simp only [qSize, qSize_bitAt hu₁ (s₁ + j)]; omega
   have hPSzL : qListSize (accumList pHi d₁) ≤ 7 * d₁ := by
     have hq := qListSize_accumList_le pHi 7 d₁ hPSz; rw [Nat.mul_comm]; exact hq
   have hPQF : ∀ j, IsQFree (pHi j) = true := fun j => isQFree_qIff (isQFree_bitAt hu₁ (s₁ + j)) rfl
-  let dAll := (g0StarB_seq_ctx hPLen hPSzL
+  have dAll := (g0StarB_seq_ctx hPLen hPSzL
     (fun B dB => g0StarBAccumCuts pHi hPQF (W₁ * 1500 + 1500) 7 B d₁ hPSz
       (fun j hj => by
         let Γj := accumList pHi j ++ Γ
@@ -684,21 +723,14 @@ private def g0StarB_bitLen_f1t2_contra {W₁ W₂ N : Nat} {c₁ c₂ cTot₁ cT
     rw [← hEq]; exact List.mem_append_left _ (mem_accumList_of_lt pZ1 j.isLt)
   let dIntro := g0StarB_addIsZero_intro curW₁ hcur₁ eZ₁ (b := b₁) (Γ := Γ2) (Δ := Δ)
     (fun φ hφ => sub2 _ (sub1 _ (sub0 _ (hDef₁ φ hφ)))) hCur1Zero
-  let dBotContra := g0StarBRuleBot (k := 1) ![z1F] (fun r => by fin_cases r; rfl)
-    [.var 0, .neg (.var 0)] (z1F :: Γ2) Δ (by decide)
-    (fun g hg => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
-      rcases hg with rfl | rfl
-      · exact List.mem_cons_self
-      · exact List.mem_cons_of_mem _ (sub2 _ (sub1 _ (sub0 _ hNegZ1))))
-    1 (Nat.le_refl 1) (fun r => by fin_cases r; rfl) (by decide) (by decide)
-    (fun g hg => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
-      rcases hg with rfl | rfl <;> decide)
+  have dBotContra := g0StarBRuleBot (k := 1) ![z1F] (sqQF1 rfl)
+    [.var 0, .neg (.var 0)] (z1F :: Γ2) Δ rfl
+    (sqMem2 List.mem_cons_self (List.mem_cons_of_mem _ (sub2 _ (sub1 _ (sub0 _ hNegZ1)))))
+    1 (Nat.le_refl 1) (sqSz1 (Nat.le_refl 1)) (sqLe rfl) (sqLe rfl) (sqMem2 (sqLe rfl) (sqLe rfl))
   let dLeaf := (g0StarBCutPolyGen (Q := z1F) 1 rfl (Nat.le_refl 1) dIntro dBotContra).toZeroAdd
   have h1QF : ∀ j, IsQFree (pZ1 j) = true := fun j => isQFree_qIff (isQFree_bitAt hu₁ j) rfl
   have h1Sz : ∀ j < W₁, qSize (pZ1 j) ≤ 7 := fun j _ => by
-    dsimp only [pZ1, qIff, u₁]; simp only [qSize, qSize_bitAt hu₁ j]; decide
+    dsimp only [pZ1, qIff, u₁]; simp only [qSize, qSize_bitAt hu₁ j]; omega
   have h1Len : (accumList pZ1 W₁).length ≤ W₁ := by rw [accumList_length]
   have h1SzL : qListSize (accumList pZ1 W₁) ≤ 7 * W₁ := by
     have hq := qListSize_accumList_le pZ1 7 W₁ h1Sz; rw [Nat.mul_comm]; exact hq
@@ -718,7 +750,7 @@ private def g0StarB_bitLen_f1t2_contra {W₁ W₂ N : Nat} {c₁ c₂ cTot₁ cT
     dLeaf
   have h2QF : ∀ j, IsQFree (pZ2 j) = true := fun j => isQFree_qIff (isQFree_bitAt hu₂ j) rfl
   have h2Sz : ∀ j < W₂, qSize (pZ2 j) ≤ 7 := fun j _ => by
-    dsimp only [pZ2, qIff, u₂]; simp only [qSize, qSize_bitAt hu₂ j]; decide
+    dsimp only [pZ2, qIff, u₂]; simp only [qSize, qSize_bitAt hu₂ j]; omega
   have h2Len : (accumList pZ2 W₂).length ≤ W₂ := by rw [accumList_length]
   have h2SzL : qListSize (accumList pZ2 W₂) ≤ 7 * W₂ := by
     have hq := qListSize_accumList_le pZ2 7 W₂ h2Sz; rw [Nat.mul_comm]; exact hq
@@ -733,7 +765,7 @@ private def g0StarB_bitLen_f1t2_contra {W₁ W₂ N : Nat} {c₁ c₂ cTot₁ cT
           (fun φ hφ => subJ _ (sub0 _ (hDef₂ φ hφ))) (subJ _ (sub0 _ hPosZ2)) ⟨j, hj⟩).castHeadR hEq) dB)
     dStep1).ofZeroAdd
   let dBot := g0StarB_bot_iff_bot1400 (Γ := Γ) (Δ := Δ)
-  let dOut := g0StarBCutPolyGen 7 rfl (by dsimp only [qIff]; simp only [qSize]; decide) dBot dStep2
+  let dOut := g0StarBCutPolyGen 7 rfl (sqLe rfl) dBot dStep2
   refine dOut.mono (polyCost_mono ?_ Γ Δ)
   set S := 4 + W₁ + W₂ + N with hSDef
   set Q := S * S with hQDef
@@ -908,33 +940,33 @@ private def g0StarB_bitLen_f1f2_body
     rw [hWs0₂, hWs1₂, hWbd₂]; simp only [Nat.max_self]
     have h2 : W₂ ≤ Nat.max W₁ W₂ := Nat.le_max_right W₁ W₂
     exact Nat.max_le.mpr ⟨by omega, by omega⟩
-  let dMin := ((g0StarB_addBvMin_mono hWbdLe₁ hWbdLe₂ hNa hNb eMin₁ eMin₂
+  have dMin := ((g0StarB_addBvMin_mono hWbdLe₁ hWbdLe₂ hNa hNb eMin₁ eMin₂
     (fun φ hφ => s09 _ (hDef₁ φ hφ)) (fun φ hφ => s09 _ (hDef₂ φ hφ))
     (chRaw.weaken s09) chBd chMin
     (s89 _ (s78 _ List.mem_cons_self)) (s09 _ hCurTop) (Δ := Δ)).mono
     (polyCost_mono_consR _ _ Δ (chOut.wire N))).toZeroAdd
-  let dIte2 := g0StarB_seq_bvEq (bitVecAtom_circuitBitVec b₂ rMin₂.wires) (bitVecAtom_circuitBitVec b₂ rNext₂.wires)
+  have dIte2 := g0StarB_seq_bvEq (bitVecAtom_circuitBitVec b₂ rMin₂.wires) (bitVecAtom_circuitBitVec b₂ rNext₂.wires)
     (fun B dB => g0StarB_addBvIte_false_bvEq (Nat.le_refl Wout₂) eNext₂ B
       (fun φ hφ => s78 _ (s67 _ (s06 _ (hDef₂ φ hφ)))) (s78 _ (s67 _ (s06 _ hNegZ₂))) dB) dMin
-  let dIte1 := (g0StarB_seq_bvEq (bitVecAtom_circuitBitVec b₁ rMin₁.wires) (bitVecAtom_circuitBitVec b₁ rNext₁.wires)
+  have dIte1 := (g0StarB_seq_bvEq (bitVecAtom_circuitBitVec b₁ rMin₁.wires) (bitVecAtom_circuitBitVec b₁ rNext₁.wires)
     (fun B dB => g0StarB_addBvIte_false_bvEq (Nat.le_refl Wout₁) eNext₁ B
       (fun φ hφ => s67 _ (s06 _ (hDef₁ φ hφ))) (s67 _ (s06 _ hNegZ₁)) dB) dIte2).ofZeroAdd
   have hW₂LtN : Wout₂ < N := by
     have h2 : W₂ ≤ Nat.max W₁ W₂ := Nat.le_max_right W₁ W₂; omega
-  let dSuccImp := g0StarB_succ_mono
+  have dSuccImp := g0StarB_succ_mono
     (bitVecAtom_circuitBitVec b₁ prevW₁) (bitVecAtom_circuitBitVec b₂ prevW₂)
     (bitVecAtom_circuitBitVec b₁ rRaw₁.wires) (bitVecAtom_circuitBitVec b₂ rRaw₂.wires)
     (chPrev.weaken s06) (chRaw.weaken s06) hW₂LtN
     (fun k hk => s56 _ (s45 _ (s34 _ (List.mem_append_left _ (mem_accumList_of_lt _ hk)))))
     (fun k hk => List.mem_append_left _ (mem_accumList_of_lt _ hk))
     (Δ := chRaw.wire N :: chOut.wire N :: Δ)
-  let dRawOk := g0StarB_mp_atom (chPrev.wire N) (chRaw.wire N)
+  have dRawOk := g0StarB_mp_atom (chPrev.wire N) (chRaw.wire N)
     (chPrev.wire_atom N (Nat.le_refl N)).1 (chPrev.wire_atom N (Nat.le_refl N)).2
     (chRaw.wire_atom N (Nat.le_refl N)).1 (chRaw.wire_atom N (Nat.le_refl N)).2
     (s06 _ hPrevTop) dSuccImp
-  let dCutRaw0 := g0StarBCutPolyGen 1 (chRaw.wire_atom N (Nat.le_refl N)).1
+  have dCutRaw0 := g0StarBCutPolyGen 1 (chRaw.wire_atom N (Nat.le_refl N)).1
     (Nat.le_of_eq (chRaw.wire_atom N (Nat.le_refl N)).2) dRawOk dIte1
-  let dCutRaw : GStarBounded 0 Γ6 (chOut.wire N :: Δ) (0 + polyCost (15000000 * S2) Γ6 (chOut.wire N :: Δ)) :=
+  have dCutRaw : GStarBounded 0 Γ6 (chOut.wire N :: Δ) (0 + polyCost (15000000 * S2) Γ6 (chOut.wire N :: Δ)) :=
     (dCutRaw0.mono (polyCost_mono (by
       rw [hWout₁, hWout₂, hWs0₁, hWs1₁, hWbd₁, hWs0₂, hWs1₂, hWbd₂]
       simp only [Nat.max_self]
@@ -956,13 +988,13 @@ private def g0StarB_bitLen_f1f2_body
       have hMinB : (W₁ + (W₁ + 1) + W₁ + W₂ + (W₂ + 1) + W₂ + N + 4) *
           (W₁ + (W₁ + 1) + W₁ + W₂ + (W₂ + 1) + W₂ + N + 4) *
           (4 * 14000 + 4 * 14000 + 4 * (14000 + 5000) + 1200000) ≤ 13000000 * S2 := by
-        have hC : 4 * 14000 + 4 * 14000 + 4 * (14000 + 5000) + 1200000 = 1388000 := by decide
+        have hC : 4 * 14000 + 4 * 14000 + 4 * (14000 + 5000) + 1200000 = 1388000 := rfl
         rw [hC]
         have hm := Nat.mul_le_mul_right 1388000 hMinSq
         have hRe : 9 * S2 * 1388000 = 12492000 * S2 := by
           rw [Nat.mul_comm (9 * S2) 1388000, ← Nat.mul_assoc 1388000 9]
         rw [hRe] at hm
-        exact Nat.le_trans hm (Nat.mul_le_mul_right S2 (by decide))
+        exact Nat.le_trans hm (Nat.mul_le_mul_right S2 (sqLe rfl))
       have hIte1 : (W₁ + 1) * 10500 = 10500 * (W₁ + 1) := Nat.mul_comm (W₁ + 1) 10500
       have hIte2 : (W₂ + 1) * 10500 = 10500 * (W₂ + 1) := Nat.mul_comm (W₂ + 1) 10500
       rw [hIte1, hIte2]
@@ -980,66 +1012,39 @@ private def g0StarB_bitLen_f1f2_body
   have pER₁ := hLenSz _ _ (bitVecAtom_circuitBitVec b₁ prevW₁) (bitVecAtom_circuitBitVec b₁ rRaw₁.wires) N
   have pE1₁ := hLenSz _ _ (bitVecAtom_circuitBitVec b₁ prevW₁) (bitVecAtom_circuitBitVec b₁ s1₁) (Wout₁ + 2)
   have pE0₁ := hLenSz _ _ (bitVecAtom_circuitBitVec b₁ prevW₁) (bitVecAtom_circuitBitVec b₁ s0₁) (Wout₁ + 2)
-  let dRaw₂ := g0StarB_seq_ctx pER₂.1 pER₂.2
+  have dRaw₂ := g0StarB_seq_ctx pER₂.1 pER₂.2
     (fun B dB => g0StarB_bitLenStep_bvSuccBit (by omega) (by omega) eRaw₂ B
       (fun φ hφ => s45 _ (s34 _ (s23 _ (s12 _ (s01 _ (hDef₂ φ hφ))))))
       (fun k hk => List.mem_append_left _ (mem_accumList_of_lt _ hk))
       (fun k hk => s45 _ (List.mem_append_left _ (mem_accumList_of_lt _ hk))) dB) dCutRaw
-  let dS1₂ := g0StarB_seq_ctx pE1₂.1 pE1₂.2
+  have dS1₂ := g0StarB_seq_ctx pE1₂.1 pE1₂.2
     (fun B dB => hStep1₂ B (fun φ hφ => s34 _ (s23 _ (s12 _ (s01 _ (hDef₂ φ hφ))))) dB) dRaw₂
-  let dS0₂ := g0StarB_seq_ctx pE0₂.1 pE0₂.2
+  have dS0₂ := g0StarB_seq_ctx pE0₂.1 pE0₂.2
     (fun B dB => hStep0₂ B (fun φ hφ => s23 _ (s12 _ (s01 _ (hDef₂ φ hφ)))) dB) dS1₂
-  let dRaw₁ := g0StarB_seq_ctx pER₁.1 pER₁.2
+  have dRaw₁ := g0StarB_seq_ctx pER₁.1 pER₁.2
     (fun B dB => g0StarB_bitLenStep_bvSuccBit (by omega) (by omega) eRaw₁ B
       (fun φ hφ => s12 _ (s01 _ (hDef₁ φ hφ)))
       (fun k hk => List.mem_append_left _ (mem_accumList_of_lt _ hk))
       (fun k hk => s12 _ (List.mem_append_left _ (mem_accumList_of_lt _ hk))) dB) dS0₂
-  let dS1₁ := g0StarB_seq_ctx pE1₁.1 pE1₁.2
+  have dS1₁ := g0StarB_seq_ctx pE1₁.1 pE1₁.2
     (fun B dB => hStep1₁ B (fun φ hφ => s01 _ (hDef₁ φ hφ)) dB) dRaw₁
-  let dAll := (g0StarB_seq_ctx pE0₁.1 pE0₁.2
+  have dAll := (g0StarB_seq_ctx pE0₁.1 pE0₁.2
     (fun B dB => hStep0₁ B hDef₁ dB) dS1₁).ofZeroAdd.dropRPoly
     (Rsz := 1) (Nat.le_of_eq (chOut.wire_atom N (Nat.le_refl N)).2)
   refine dAll.mono (polyCost_mono ?_ Γ Δ)
   rw [hWout₁, hWout₂]
-  have hS4 : 4 ≤ S := by dsimp only [S]; omega
-  have hS2_16 : 16 ≤ S2 := Nat.mul_le_mul hS4 hS4
-  have hS2S4 : 16 * S2 ≤ S4 := by
-    have hm := Nat.mul_le_mul hS2_16 (Nat.le_refl S2)
-    have hRe : S2 * S2 = S4 := by dsimp only [S4, S2]; rw [← Nat.mul_assoc]
-    rw [hRe] at hm; exact hm
-  have h4S : 4 * S ≤ S2 := Nat.mul_le_mul hS4 (Nat.le_refl S)
-  have h4W1 : (4 + W₁) * (4 + W₁) * (4 + W₁) ≤ S * S * S :=
-    Nat.mul_le_mul (Nat.mul_le_mul (by dsimp only [S]; omega) (by dsimp only [S]; omega)) (by dsimp only [S]; omega)
-  have h4W2 : (4 + W₂) * (4 + W₂) * (4 + W₂) ≤ S * S * S :=
-    Nat.mul_le_mul (Nat.mul_le_mul (by dsimp only [S]; omega) (by dsimp only [S]; omega)) (by dsimp only [S]; omega)
-  have hSt1 : (W₁ + 1) * (45000 * ((4 + W₁) * (4 + W₁) * (4 + W₁))) ≤ 45000 * S4 := by
-    have hm := Nat.mul_le_mul (by dsimp only [S]; omega : W₁ + 1 ≤ S) (Nat.mul_le_mul_left 45000 h4W1)
-    have hRe : S * (45000 * (S * S * S)) = 45000 * S4 := by
-      dsimp only [S4]; rw [Nat.mul_left_comm S 45000, Nat.mul_comm S (S * S * S)]
-    rw [hRe] at hm; exact hm
-  have hSt2 : (W₂ + 1) * (45000 * ((4 + W₂) * (4 + W₂) * (4 + W₂))) ≤ 45000 * S4 := by
-    have hm := Nat.mul_le_mul (by dsimp only [S]; omega : W₂ + 1 ≤ S) (Nat.mul_le_mul_left 45000 h4W2)
-    have hRe : S * (45000 * (S * S * S)) = 45000 * S4 := by
-      dsimp only [S4]; rw [Nat.mul_left_comm S 45000, Nat.mul_comm S (S * S * S)]
-    rw [hRe] at hm; exact hm
+  have ⟨hS2_16, hS2S4, h4S⟩ := sq_S_props (by dsimp only [S]; omega : 4 ≤ S)
+  have hSt1 := sq_step45k_le (by dsimp only [S]; omega : W₁ + 1 ≤ S) (by dsimp only [S]; omega)
+  have hSt2 := sq_step45k_le (by dsimp only [S]; omega : W₂ + 1 ≤ S) (by dsimp only [S]; omega)
   have hR1 : 25000 * ((4 + W₁ + N) * (4 + W₁ + N)) ≤ 25000 * S2 :=
     Nat.mul_le_mul_left 25000 (Nat.mul_le_mul (by dsimp only [S]; omega) (by dsimp only [S]; omega))
   have hR2 : 25000 * ((4 + W₂ + N) * (4 + W₂ + N)) ≤ 25000 * S2 :=
     Nat.mul_le_mul_left 25000 (Nat.mul_le_mul (by dsimp only [S]; omega) (by dsimp only [S]; omega))
-  have hCtxN : N * (8 * N + 25) ≤ 40 * S2 := by
-    have hm := Nat.mul_le_mul (by dsimp only [S]; omega : N ≤ S) (by dsimp only [S]; omega : 8 * N + 25 ≤ 40 * S)
-    have hRe : S * (40 * S) = 40 * S2 := by rw [Nat.mul_left_comm S 40 S]
-    rw [hRe] at hm; exact hm
-  have hCtx1 : (W₁ + 2) * (8 * (W₁ + 2) + 25) ≤ 40 * S2 := by
-    have hm := Nat.mul_le_mul (by dsimp only [S]; omega : W₁ + 2 ≤ S)
-      (by dsimp only [S]; omega : 8 * (W₁ + 2) + 25 ≤ 40 * S)
-    have hRe : S * (40 * S) = 40 * S2 := by rw [Nat.mul_left_comm S 40 S]
-    rw [hRe] at hm; exact hm
-  have hCtx2 : (W₂ + 2) * (8 * (W₂ + 2) + 25) ≤ 40 * S2 := by
-    have hm := Nat.mul_le_mul (by dsimp only [S]; omega : W₂ + 2 ≤ S)
-      (by dsimp only [S]; omega : 8 * (W₂ + 2) + 25 ≤ 40 * S)
-    have hRe : S * (40 * S) = 40 * S2 := by rw [Nat.mul_left_comm S 40 S]
-    rw [hRe] at hm; exact hm
+  have hCtxN := sq_mul_S_le (by dsimp only [S]; omega : N ≤ S) (by dsimp only [S]; omega : 8 * N + 25 ≤ 40 * S)
+  have hCtx1 := sq_mul_S_le (by dsimp only [S]; omega : W₁ + 2 ≤ S)
+    (by dsimp only [S]; omega : 8 * (W₁ + 2) + 25 ≤ 40 * S)
+  have hCtx2 := sq_mul_S_le (by dsimp only [S]; omega : W₂ + 2 ≤ S)
+    (by dsimp only [S]; omega : 8 * (W₂ + 2) + 25 ≤ 40 * S)
   dsimp only [S, S2, S4] at hS2_16 hS2S4 h4S hSt1 hSt2 hR1 hR2 hCtxN hCtx1 hCtx2 ⊢
   omega
 
@@ -1279,11 +1284,11 @@ private def g1StarB_bitLenLoop_sync_mono
         have h1 : W₁ ≤ Nat.max W₁ W₂ := Nat.le_max_left W₁ W₂
         have h2 : W₂ ≤ Nat.max W₁ W₂ := Nat.le_max_right W₁ W₂
         exact Nat.max_le.mpr ⟨by omega, by omega⟩
-      let dTop := g1StarB_withLeChain (bitVecAtom_circuitBitVec b₁ rPrev₁.wires)
+      have dTop := g1StarB_withLeChain (bitVecAtom_circuitBitVec b₁ rPrev₁.wires)
         (bitVecAtom_circuitBitVec b₂ rPrev₂.wires) N
         ((d₁' + 1) * StepC + 23000000 * S4) hNPrev (Γ := Γ) (Δ := chOut.wire N :: Δ)
         (fun {Γ1} s01 chPrev => by
-          let dIH := (g1StarB_bitLenLoop_sync_mono hWout₁ hWbdEq₁ hWs0₁ hWs1₁ hWout₂ hWbdEq₂ hWs0₂ hWs1₂
+          have dIH := (g1StarB_bitLenLoop_sync_mono hWout₁ hWbdEq₁ hWs0₁ hWs1₁ hWout₂ hWbdEq₂ hWs0₂ hWs1₂
             hBasePad₁ hBdEq₁ hBdEq₂ hStep0₁ hStep1₁ hStep0₂ hStep1₂ hN d₁' d₂'
             (Nat.le_of_succ_le hd₁) (Nat.le_of_succ_le hd₂) (by omega) ePrev₁ ePrev₂
             (fun φ hφ => s01 _ (hDef₁ φ hφ)) (fun φ hφ => s01 _ (hDef₂ φ hφ))
@@ -1292,7 +1297,7 @@ private def g1StarB_bitLenLoop_sync_mono
           let Γ2 := chPrev.wire N :: Γ1
           have s12 : ∀ a ∈ Γ1, a ∈ Γ2 := fun _ h => List.mem_cons_of_mem _ h
           -- Step 2: Allocate `chCur` for `(curW₁, curW₂)` and cut `chCur.wire N` via shift-right mono
-          let dWithCur := g1StarB_withLeChain (bitVecAtom_circuitBitVec b₁ curW₁)
+          have dWithCur := g1StarB_withLeChain (bitVecAtom_circuitBitVec b₁ curW₁)
             (bitVecAtom_circuitBitVec b₂ curW₂) N (22000000 * S4) hNCur
             (Γ := Γ2) (Δ := chOut.wire N :: Δ)
             (fun {Γ3} s23 chCur => by
@@ -1301,7 +1306,7 @@ private def g1StarB_bitLenLoop_sync_mono
                   bitAt (circuitBitVec b₂ (shiftRightWires (W₁ - (d₁' + 1)) x₂ z₂)) k := fun k => by
                 dsimp only [curW₂]; rw [hSync]
               let chCurShift := chCur.castBitAt (fun _ => rfl) hCur2Bit
-              let dShift := (g0StarB_le_shiftRight_chain b₁ b₂ (W₁ - (d₁' + 1)) hNCur
+              have dShift := (g0StarB_le_shiftRight_chain b₁ b₂ (W₁ - (d₁' + 1)) hNCur
                 (s03 _ mZ₁) (s03 _ mZ₂) (chIn.weaken s03) (s03 _ hInTop) chCurShift
                 (Δ := chOut.wire N :: Δ)).monoRank (Nat.zero_le 1)
               let Γ4 := chCur.wire N :: Γ3
@@ -1310,13 +1315,13 @@ private def g1StarB_bitLenLoop_sync_mono
               -- Step 3: Case split on `z1F := isZero(curW₁)`
               let z1F := QForm.fvar (b₁ + rZero₁.wire)
               let z2F := QForm.fvar (b₂ + rZero₂.wire)
-              let dT1 := ((g0StarB_bitLen_t1_branch (W₂ := W₂) hWout₁ hBasePad₁ (d₁' + 1) hd₁ eZ₁ hExt₁
+              have dT1 := ((g0StarB_bitLen_t1_branch (W₂ := W₂) hWout₁ hBasePad₁ (d₁' + 1) hd₁ eZ₁ hExt₁
                 (bitVecAtom_circuitBitVec b₂ _)
                 (fun φ hφ => List.mem_cons_of_mem _ (s04 _ (hDef₁ φ hφ)))
                 (List.mem_cons_of_mem _ (s04 _ mZ₁)) List.mem_cons_self
                 (chOut.weaken (fun _ h => List.mem_cons_of_mem _ (s04 _ h)))
                 (Δ := Δ)).mono (polyCost_mono_consR _ _ Δ (chOut.wire N))).monoRank (Nat.zero_le 1)
-              let dF1T2 := (g0StarB_bitLen_f1t2_contra hN eZ₁ eZ₂
+              have dF1T2 := (g0StarB_bitLen_f1t2_contra hN eZ₁ eZ₂
                 (fun φ hφ => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (s04 _ (hDef₁ φ hφ))))
                 (fun φ hφ => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (s04 _ (hDef₂ φ hφ))))
                 (List.mem_cons_of_mem _ List.mem_cons_self) List.mem_cons_self
@@ -1325,7 +1330,7 @@ private def g1StarB_bitLenLoop_sync_mono
                 (Δ := chOut.wire N :: Δ)).monoRank (Nat.zero_le 1)
               let ΓF1F2 := .neg z2F :: .neg z1F :: Γ4
               have s4F : ∀ a ∈ Γ4, a ∈ ΓF1F2 := fun _ h => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h)
-              let dF1F2 := g1StarB_withLeChain
+              have dF1F2 := g1StarB_withLeChain
                 (bitVecAtom_circuitBitVec b₁ rRaw₁.wires) (bitVecAtom_circuitBitVec b₂ rRaw₂.wires)
                 N (20000000 * S4) hNRaw (Γ := ΓF1F2) (Δ := chOut.wire N :: Δ)
                 (fun {ΓA} sFA chRaw => by
@@ -1345,41 +1350,23 @@ private def g1StarB_bitLenLoop_sync_mono
                     (fun B hD dB => hStep0₂ _ _ _ _ _ _ eS0₂ B hD dB)
                     (fun B hD dB => hStep1₂ _ _ _ _ _ _ eS1₂ B hD dB) (Δ := Δ)).mono
                     (polyCost_mono_consR _ _ Δ (chOut.wire N))).monoRank (Nat.zero_le 1))
-              let dF1 := gStarB_caseSplit z2F 1 rfl (Nat.le_refl 1) dF1T2 dF1F2
-              let dSplit := gStarB_caseSplit z1F 1 rfl (Nat.le_refl 1) dT1 dF1
-              let dCutCur := gStarBCutQFreePoly 1 (chCur.wire_atom N (Nat.le_refl N)).1
+              have dF1 := gStarB_caseSplit z2F 1 rfl (Nat.le_refl 1) dF1T2 dF1F2
+              have dSplit := gStarB_caseSplit z1F 1 rfl (Nat.le_refl 1) dT1 dF1
+              have dCutCur := gStarBCutQFreePoly 1 (chCur.wire_atom N (Nat.le_refl N)).1
                 (Nat.le_of_eq (chCur.wire_atom N (Nat.le_refl N)).2) dShift dSplit
               refine dCutCur.mono (polyCost_mono ?_ Γ3 (chOut.wire N :: Δ))
-              have hS4 : 4 ≤ S := by dsimp only [S]; omega
-              have hS2_16 : 16 ≤ S2 := Nat.mul_le_mul hS4 hS4
-              have hSS : 16 * S2 ≤ S4 := by
-                have hm := Nat.mul_le_mul hS2_16 (Nat.le_refl S2)
-                have hRe : S2 * S2 = S4 := by dsimp only [S4, S2]; rw [← Nat.mul_assoc]
-                rw [hRe] at hm; exact hm
-              have h4S : 4 * S ≤ S2 := Nat.mul_le_mul hS4 (Nat.le_refl S)
+              have ⟨hS2_16, hSS, h4S⟩ := sq_S_props (by dsimp only [S]; omega : 4 ≤ S)
               dsimp only [S, S2, S4] at hS2_16 hSS h4S ⊢
               omega)
-          let dCutPrev := gStarBCutQFreePoly 1 (chPrev.wire_atom N (Nat.le_refl N)).1
+          have dCutPrev := gStarBCutQFreePoly 1 (chPrev.wire_atom N (Nat.le_refl N)).1
             (Nat.le_of_eq (chPrev.wire_atom N (Nat.le_refl N)).2) dIH dWithCur
           refine dCutPrev.mono (polyCost_mono ?_ Γ1 (chOut.wire N :: Δ))
-          have hS4 : 4 ≤ S := by dsimp only [S]; omega
-          have hS2_16 : 16 ≤ S2 := Nat.mul_le_mul hS4 hS4
-          have hSS : 16 * S2 ≤ S4 := by
-            have hm := Nat.mul_le_mul hS2_16 (Nat.le_refl S2)
-            have hRe : S2 * S2 = S4 := by dsimp only [S4, S2]; rw [← Nat.mul_assoc]
-            rw [hRe] at hm; exact hm
-          have h4S : 4 * S ≤ S2 := Nat.mul_le_mul hS4 (Nat.le_refl S)
+          have ⟨hS2_16, hSS, h4S⟩ := sq_S_props (by dsimp only [S]; omega : 4 ≤ S)
           dsimp only [StepC, S, S2, S4] at hS2_16 hSS h4S ⊢
           omega)
       refine (dTop.dropRPoly (Rsz := 1) (Nat.le_of_eq (chOut.wire_atom N (Nat.le_refl N)).2)).mono
         (polyCost_mono ?_ Γ Δ)
-      have hS4 : 4 ≤ S := by dsimp only [S]; omega
-      have hS2_16 : 16 ≤ S2 := Nat.mul_le_mul hS4 hS4
-      have hSS : 16 * S2 ≤ S4 := by
-        have hm := Nat.mul_le_mul hS2_16 (Nat.le_refl S2)
-        have hRe : S2 * S2 = S4 := by dsimp only [S4, S2]; rw [← Nat.mul_assoc]
-        rw [hRe] at hm; exact hm
-      have h4S : 4 * S ≤ S2 := Nat.mul_le_mul hS4 (Nat.le_refl S)
+      have ⟨hS2_16, hSS, h4S⟩ := sq_S_props (by dsimp only [S]; omega : 4 ≤ S)
       have hStepAdd : (d₁' + 1 + 1) * StepC = (d₁' + 1) * StepC + StepC := by
         rw [Nat.add_mul, Nat.one_mul]
       rw [hStepAdd]
@@ -1472,7 +1459,7 @@ private theorem buss_bitLenMono_arith (C1 C2 W1 W2 N wP cP : Nat)
     have hm := Nat.mul_le_mul hW1 (Nat.mul_le_mul_left 25000000 hS4)
     have hRe : wP * (25000000 * (16 * ((wP * wP) * (wP * wP)))) = 400000000 * W5 := by
       dsimp only [W5]
-      have hC25 : 25000000 * 16 = 400000000 := by decide
+      have hC25 : 25000000 * 16 = 400000000 := rfl
       rw [← Nat.mul_assoc 25000000 16, hC25, Nat.mul_left_comm wP 400000000]
       congr 1
       rw [Nat.mul_comm wP ((wP * wP) * (wP * wP)), Nat.mul_assoc (wP * wP)]
@@ -1548,22 +1535,22 @@ def g1StarB_buss_bitLenMono {ctx : Nat} {m : Fin ctx → Nat}
         leChain_compileLe_wire_top m env t₁ t₂ N hNLeL bL Γ2 (fun φ hφ => s02 _ (hDefL φ hφ))
       let chOutRaw := leChain_compileLe m env (bitLenTerm t₁) (bitLenTerm t₂) N hNLeR bR Γ2
         (fun φ hφ => s02 _ (hDefR φ hφ))
-      let chOut := chOutRaw.monoP (by decide : 9000 ≤ 14000)
+      let chOut := chOutRaw.monoP (sqLe rfl : 9000 ≤ 14000)
       have hOutWire : chOut.wire N = .fvar (bR + (compileLeCircuit m env (bitLenTerm t₁) (bitLenTerm t₂)).2) :=
         leChain_compileLe_wire_top m env (bitLenTerm t₁) (bitLenTerm t₂) N hNLeR bR Γ2
           (fun φ hφ => s02 _ (hDefR φ hφ))
-      let dLeaf := ((g1StarB_compileBitLen_mono rT1.wires rT1.lt rT2.wires rT2.lt eBL1 eBL2
+      have dLeaf := ((g1StarB_compileBitLen_mono rT1.wires rT1.lt rT2.wires rT2.lt eBL1 eBL2
         (b₁ := bR) (b₂ := bR) (Γ := Γ2) (Δ := Δ')
         (fun φ hφ => s02 _ (hDefR φ hφ)) (fun φ hφ => s02 _ (hDefR φ hφ))
         (Nat.le_refl N) chIn (by rw [hInWire]; exact s02 _ hInTop) chOut).castHeadR hOutWire).mono
         (polyCost_mono_consR _ Γ2 Δ'
           (.fvar (bR + (compileLeCircuit m env (bitLenTerm t₁) (bitLenTerm t₂)).2)))
-      let d2 := g1StarB_lift_bvEq (bitVecAtom_circuitBitVec bR rT2.wires)
+      have d2 := g1StarB_lift_bvEq (bitVecAtom_circuitBitVec bR rT2.wires)
         (bitVecAtom_circuitBitVec bL rL2.wires)
         (fun {Δ''} B dB => g0StarB_compileTerm_sameEnv_congr t₂ env hA M hM eT2 eL2 B
           (fun φ hφ => s01 _ (hDefR φ hφ)) (fun φ hφ => s01 _ (hDefL φ hφ)) dB)
         dLeaf
-      let dAll := (g1StarB_lift_bvEq (bitVecAtom_circuitBitVec bR rT1.wires)
+      have dAll := (g1StarB_lift_bvEq (bitVecAtom_circuitBitVec bR rT1.wires)
         (bitVecAtom_circuitBitVec bL rL1.wires)
         (fun {Δ''} B dB => g0StarB_compileTerm_sameEnv_congr t₁ env hA M hM eT1 eL1 B
           hDefR hDefL dB)
@@ -1888,9 +1875,9 @@ private theorem atom_pol_equiv_arith (cs ml A : Nat) (hcs : cs ≤ A) (hml : ml 
       rw [Nat.mul_left_comm 100 (A + 2) 22, Nat.mul_comm (A + 2)]
     rw [hRe] at hm; exact hm
   have hR1 : 1014000 * (A + 2) ≤ (1200000 + 1) * (A + (1 + 1)) :=
-    Nat.mul_le_mul_right (A + 2) (by decide)
+    Nat.mul_le_mul_right (A + 2) (sqLe rfl)
   have hR2 : 2200 * (A + 2) ≤ (1200000 + 1) * (A + (1 + 1)) :=
-    Nat.mul_le_mul_right (A + 2) (by decide)
+    Nat.mul_le_mul_right (A + 2) (sqLe rfl)
   omega
 
 /-- Bidirectional polarity equivalence in `G_1^*` for atomic `.le` (`translateLePol`). -/
@@ -1927,6 +1914,53 @@ private def g1StarB_translateLePol_equiv {ctx : Nat} {m : Fin ctx → Nat}
     (g1StarB_circuitPi_to_Sigma_poly (compileLeCircuit m env t₁ t₂).1
       (compileLeCircuit m env t₁ t₂).2 Γ Δ hspec.1 hspec.2.2.1).mono
       (polyCost_mono (Nat.le_trans hEnv.2 hB) _ _)⟩
+
+private theorem sq_sharp_pol_bound {ctx : Nat} (t : PV1Term false ctx) (ψ : BussForm (ctx + 1))
+    (m : Fin ctx → Nat) (M : Nat) (hM : maxBitBound m ≤ M) (c : Nat) (hc : c ≤ 10) :
+    let W := termWidth m t
+    let Wy := bitLen W
+    let pW := termBitPoly t
+    let pEnv := pW.max PolyBound.id
+    let M' := pEnv.eval M
+    let pG := ((PolyBound.const 1200000).mul
+      ((atomCircuitPoly (.var 0) (bitLenTerm (t.rename Fin.succ))).add (PolyBound.const 1))).add
+      (PolyBound.const 10000)
+    let Pstep := pG.eval M' + (polEquivPoly ψ).eval M' + c
+    maxBitBound (consBounds Wy m) ≤ M' ∧
+    (W + 1) * (Pstep + 8) + 2 ≤
+      (((pW.add (PolyBound.const 1)).mul (((pG.comp pEnv).add ((polEquivPoly ψ).comp pEnv)).add
+        (PolyBound.const 30))).add (PolyBound.const 10)).eval M := by
+  intro W Wy pW pEnv M' pG Pstep
+  have hW : W ≤ pW.eval M := Nat.le_trans (termWidth_le_poly m t) (PolyBound.eval_mono _ hM)
+  have hMEnv : maxBitBound (consBounds Wy m) ≤ M' := by
+    have h1 : Wy ≤ pW.eval M := Nat.le_trans (bitLen_le_self W) hW
+    have h2 : pW.eval M ≤ M' := PolyBound.le_eval_max_left pW PolyBound.id M
+    have h3 : M ≤ M' := by
+      have h := PolyBound.le_eval_max_right pW PolyBound.id M
+      rw [PolyBound.eval_id] at h; exact Nat.le_trans (Nat.le_succ M) h
+    exact Nat.max_le.mpr ⟨Nat.le_trans h1 h2, Nat.le_trans hM h3⟩
+  have hW1 : W + 1 ≤ (pW.add (PolyBound.const 1)).eval M := by
+    have h := PolyBound.le_eval_add pW (PolyBound.const 1) M
+    rw [PolyBound.eval_const] at h; omega
+  have hB1 : pG.eval M' + (polEquivPoly ψ).eval M' ≤
+      ((pG.comp pEnv).add ((polEquivPoly ψ).comp pEnv)).eval M :=
+    Nat.le_trans (Nat.add_le_add (PolyBound.le_eval_comp pG pEnv M)
+      (PolyBound.le_eval_comp (polEquivPoly ψ) pEnv M))
+      (PolyBound.le_eval_add (pG.comp pEnv) ((polEquivPoly ψ).comp pEnv) M)
+  have hB2 : Pstep + 8 ≤
+      (((pG.comp pEnv).add ((polEquivPoly ψ).comp pEnv)).add (PolyBound.const 30)).eval M := by
+    have h := PolyBound.le_eval_add
+      ((pG.comp pEnv).add ((polEquivPoly ψ).comp pEnv)) (PolyBound.const 30) M
+    rw [PolyBound.eval_const] at h; dsimp only [Pstep]; omega
+  have hMul : (W + 1) * (Pstep + 8) ≤
+      ((pW.add (PolyBound.const 1)).mul (((pG.comp pEnv).add ((polEquivPoly ψ).comp pEnv)).add
+        (PolyBound.const 30))).eval M := by
+    rw [PolyBound.eval_mul]; exact Nat.mul_le_mul hW1 hB2
+  have hOut := PolyBound.le_eval_add
+    ((pW.add (PolyBound.const 1)).mul (((pG.comp pEnv).add ((polEquivPoly ψ).comp pEnv)).add
+      (PolyBound.const 30))) (PolyBound.const 10) M
+  rw [PolyBound.eval_const] at hOut
+  exact ⟨hMEnv, Nat.le_trans (by omega) hOut⟩
 
 /-- **Bidirectional Polarity Equivalence for `Σ^b_0` Formulas (`g1StarB_sigma0b_pol_equiv`):**
 For every sharply bounded formula `φ` (`IsSigma0b φ = true`), `translateBussFormPol true m env φ`
@@ -2047,46 +2081,12 @@ def g1StarB_sigma0b_pol_equiv {ctx : Nat} (φ : BussForm ctx) :
   | .exSharp t ψ => fun h0 {m} env hA {M} hM {Γ Δ} => by
       let W := termWidth m t
       let Wy := bitLen W
-      let pW := termBitPoly t
-      let pEnv := pW.max PolyBound.id
-      let M' := pEnv.eval M
-      have hW : W ≤ pW.eval M := Nat.le_trans (termWidth_le_poly m t) (PolyBound.eval_mono _ hM)
-      have hMEnv : maxBitBound (consBounds Wy m) ≤ M' := by
-        have h1 : Wy ≤ pW.eval M := Nat.le_trans (bitLen_le_self W) hW
-        have h2 : pW.eval M ≤ M' := PolyBound.le_eval_max_left pW PolyBound.id M
-        have h3 : M ≤ M' := by
-          have h := PolyBound.le_eval_max_right pW PolyBound.id M
-          rw [PolyBound.eval_id] at h; exact Nat.le_trans (Nat.le_succ M) h
-        exact Nat.max_le.mpr ⟨Nat.le_trans h1 h2, Nat.le_trans hM h3⟩
+      let M' := ((termBitPoly t).max PolyBound.id).eval M
       let pG := ((PolyBound.const 1200000).mul
         ((atomCircuitPoly (.var 0) (bitLenTerm (t.rename Fin.succ))).add (PolyBound.const 1))).add
         (PolyBound.const 10000)
       let Pstep := pG.eval M' + (polEquivPoly ψ).eval M' + 8
-      have hBound : (W + 1) * (Pstep + 8) + 2 ≤ (polEquivPoly (.exSharp t ψ)).eval M := by
-        have hW1 : W + 1 ≤ (pW.add (PolyBound.const 1)).eval M := by
-          have h := PolyBound.le_eval_add pW (PolyBound.const 1) M
-          rw [PolyBound.eval_const] at h; omega
-        have hB1 : pG.eval M' + (polEquivPoly ψ).eval M' ≤
-            ((pG.comp pEnv).add ((polEquivPoly ψ).comp pEnv)).eval M :=
-          Nat.le_trans (Nat.add_le_add (PolyBound.le_eval_comp pG pEnv M)
-            (PolyBound.le_eval_comp (polEquivPoly ψ) pEnv M))
-            (PolyBound.le_eval_add (pG.comp pEnv) ((polEquivPoly ψ).comp pEnv) M)
-        have hB2 : Pstep + 8 ≤
-            (((pG.comp pEnv).add ((polEquivPoly ψ).comp pEnv)).add (PolyBound.const 30)).eval M := by
-          have h := PolyBound.le_eval_add
-            ((pG.comp pEnv).add ((polEquivPoly ψ).comp pEnv)) (PolyBound.const 30) M
-          rw [PolyBound.eval_const] at h; dsimp only [Pstep]; omega
-        have hMul : (W + 1) * (Pstep + 8) ≤
-            ((pW.add (PolyBound.const 1)).mul (((pG.comp pEnv).add ((polEquivPoly ψ).comp pEnv)).add
-              (PolyBound.const 30))).eval M := by
-          rw [PolyBound.eval_mul]; exact Nat.mul_le_mul hW1 hB2
-        have hOut := PolyBound.le_eval_add
-          ((pW.add (PolyBound.const 1)).mul (((pG.comp pEnv).add ((polEquivPoly ψ).comp pEnv)).add
-            (PolyBound.const 30))) (PolyBound.const 10) M
-        rw [PolyBound.eval_const] at hOut
-        exact Nat.le_trans (by omega : (W + 1) * (Pstep + 8) + 2 ≤
-          ((pW.add (PolyBound.const 1)).mul (((pG.comp pEnv).add ((polEquivPoly ψ).comp pEnv)).add
-            (PolyBound.const 30))).eval M + (10 + 1)) hOut
+      have ⟨hMEnv, hBound⟩ := sq_sharp_pol_bound t ψ m M hM 8 (sqLe rfl)
       let mkY : Bool → Nat → QForm := fun pol y =>
         let mY := consBounds Wy m
         let envY := consBitVec (bvConst Wy y) env
@@ -2113,7 +2113,7 @@ def g1StarB_sigma0b_pol_equiv {ctx : Nat} (φ : BussForm ctx) :
           (translateLePol true (consBounds Wy m) envY (.var 0) (bitLenTerm (t.rename Fin.succ)))
           (g1StarB_sigma0b_pol_equiv ψ h0 envY hAY hMEnv (Γ := Γ') (Δ := Δ')).1
         exact (gStarB_andL_poly2 _ _ (gStarB_andR_poly _ _ dG dB)).mono
-          (polyCost_mono (by dsimp only [Pstep, pG]; omega) _ _)
+          (polyCost_mono (by dsimp only [Pstep, pG, M']; omega) _ _)
       have hStepFT : ∀ k (hk : k < fsF.length) {Γ' Δ' : List QForm},
           GStarBounded 1 (fsF[k] :: Γ') (fsT[k]'(by omega) :: Δ')
             (polyCost Pstep (fsF[k] :: Γ') (fsT[k]'(by omega) :: Δ')) := fun k hk {Γ' Δ'} => by
@@ -2131,7 +2131,7 @@ def g1StarB_sigma0b_pol_equiv {ctx : Nat} (φ : BussForm ctx) :
           (translateLePol false (consBounds Wy m) envY (.var 0) (bitLenTerm (t.rename Fin.succ)))
           (g1StarB_sigma0b_pol_equiv ψ h0 envY hAY hMEnv (Γ := Γ') (Δ := Δ')).2
         exact (gStarB_andL_poly2 _ _ (gStarB_andR_poly _ _ dG dB)).mono
-          (polyCost_mono (by dsimp only [Pstep, pG]; omega) _ _)
+          (polyCost_mono (by dsimp only [Pstep, pG, M']; omega) _ _)
       exact ⟨(gStarB_qDisj_map fsT fsF (by omega) hStepTF (Γ := Γ) (Δ := Δ)).mono
           (polyCost_mono (by rw [hLenT]; exact hBound) _ _),
         (gStarB_qDisj_map fsF fsT (by omega) hStepFT (Γ := Γ) (Δ := Δ)).mono
@@ -2139,46 +2139,12 @@ def g1StarB_sigma0b_pol_equiv {ctx : Nat} (φ : BussForm ctx) :
   | .allSharp t ψ => fun h0 {m} env hA {M} hM {Γ Δ} => by
       let W := termWidth m t
       let Wy := bitLen W
-      let pW := termBitPoly t
-      let pEnv := pW.max PolyBound.id
-      let M' := pEnv.eval M
-      have hW : W ≤ pW.eval M := Nat.le_trans (termWidth_le_poly m t) (PolyBound.eval_mono _ hM)
-      have hMEnv : maxBitBound (consBounds Wy m) ≤ M' := by
-        have h1 : Wy ≤ pW.eval M := Nat.le_trans (bitLen_le_self W) hW
-        have h2 : pW.eval M ≤ M' := PolyBound.le_eval_max_left pW PolyBound.id M
-        have h3 : M ≤ M' := by
-          have h := PolyBound.le_eval_max_right pW PolyBound.id M
-          rw [PolyBound.eval_id] at h; exact Nat.le_trans (Nat.le_succ M) h
-        exact Nat.max_le.mpr ⟨Nat.le_trans h1 h2, Nat.le_trans hM h3⟩
+      let M' := ((termBitPoly t).max PolyBound.id).eval M
       let pG := ((PolyBound.const 1200000).mul
         ((atomCircuitPoly (.var 0) (bitLenTerm (t.rename Fin.succ))).add (PolyBound.const 1))).add
         (PolyBound.const 10000)
       let Pstep := pG.eval M' + (polEquivPoly ψ).eval M' + 10
-      have hBound : (W + 1) * (Pstep + 8) + 2 ≤ (polEquivPoly (.allSharp t ψ)).eval M := by
-        have hW1 : W + 1 ≤ (pW.add (PolyBound.const 1)).eval M := by
-          have h := PolyBound.le_eval_add pW (PolyBound.const 1) M
-          rw [PolyBound.eval_const] at h; omega
-        have hB1 : pG.eval M' + (polEquivPoly ψ).eval M' ≤
-            ((pG.comp pEnv).add ((polEquivPoly ψ).comp pEnv)).eval M :=
-          Nat.le_trans (Nat.add_le_add (PolyBound.le_eval_comp pG pEnv M)
-            (PolyBound.le_eval_comp (polEquivPoly ψ) pEnv M))
-            (PolyBound.le_eval_add (pG.comp pEnv) ((polEquivPoly ψ).comp pEnv) M)
-        have hB2 : Pstep + 8 ≤
-            (((pG.comp pEnv).add ((polEquivPoly ψ).comp pEnv)).add (PolyBound.const 30)).eval M := by
-          have h := PolyBound.le_eval_add
-            ((pG.comp pEnv).add ((polEquivPoly ψ).comp pEnv)) (PolyBound.const 30) M
-          rw [PolyBound.eval_const] at h; dsimp only [Pstep]; omega
-        have hMul : (W + 1) * (Pstep + 8) ≤
-            ((pW.add (PolyBound.const 1)).mul (((pG.comp pEnv).add ((polEquivPoly ψ).comp pEnv)).add
-              (PolyBound.const 30))).eval M := by
-          rw [PolyBound.eval_mul]; exact Nat.mul_le_mul hW1 hB2
-        have hOut := PolyBound.le_eval_add
-          ((pW.add (PolyBound.const 1)).mul (((pG.comp pEnv).add ((polEquivPoly ψ).comp pEnv)).add
-            (PolyBound.const 30))) (PolyBound.const 10) M
-        rw [PolyBound.eval_const] at hOut
-        exact Nat.le_trans (by omega : (W + 1) * (Pstep + 8) + 2 ≤
-          ((pW.add (PolyBound.const 1)).mul (((pG.comp pEnv).add ((polEquivPoly ψ).comp pEnv)).add
-            (PolyBound.const 30))).eval M + (10 + 1)) hOut
+      have ⟨hMEnv, hBound⟩ := sq_sharp_pol_bound t ψ m M hM 10 (Nat.le_refl 10)
       let mkY : Bool → Nat → QForm := fun pol y =>
         let mY := consBounds Wy m
         let envY := consBitVec (bvConst Wy y) env
@@ -2205,7 +2171,7 @@ def g1StarB_sigma0b_pol_equiv {ctx : Nat} (φ : BussForm ctx) :
           (Γ := translateLePol true (consBounds Wy m) envY (.var 0) (bitLenTerm (t.rename Fin.succ)) :: Γ')
           (Δ := Δ')).1
         exact (gStarB_impR_poly2 _ _ (gStarB_exchangeL0 _ _ (gStarB_impL_poly _ _ dG dB))).mono
-          (polyCost_mono (by dsimp only [Pstep, pG]; omega) _ _)
+          (polyCost_mono (by dsimp only [Pstep, pG, M']; omega) _ _)
       have hStepFT : ∀ k (hk : k < fsF.length) {Γ' Δ' : List QForm},
           GStarBounded 1 (fsF[k] :: Γ') (fsT[k]'(by omega) :: Δ')
             (polyCost Pstep (fsF[k] :: Γ') (fsT[k]'(by omega) :: Δ')) := fun k hk {Γ' Δ'} => by
@@ -2223,7 +2189,7 @@ def g1StarB_sigma0b_pol_equiv {ctx : Nat} (φ : BussForm ctx) :
           (Γ := translateLePol false (consBounds Wy m) envY (.var 0) (bitLenTerm (t.rename Fin.succ)) :: Γ')
           (Δ := Δ')).2
         exact (gStarB_impR_poly2 _ _ (gStarB_exchangeL0 _ _ (gStarB_impL_poly _ _ dG dB))).mono
-          (polyCost_mono (by dsimp only [Pstep, pG]; omega) _ _)
+          (polyCost_mono (by dsimp only [Pstep, pG, M']; omega) _ _)
       exact ⟨(gStarB_qConj_map fsT fsF (by omega) hStepTF (Γ := Γ) (Δ := Δ)).mono
           (polyCost_mono (by rw [hLenT]; exact hBound) _ _),
         (gStarB_qConj_map fsF fsT (by omega) hStepFT (Γ := Γ) (Δ := Δ)).mono
@@ -2494,6 +2460,84 @@ private theorem mod_two_pow_succ (x j : Nat) :
 
 /-- Inductive `G_0^*` decision of `ch.wire j` on two constant bit-vectors `bvConst W₁ y` and
 `bvConst W₂ K` according to `y % 2 ^ j ≤ K % 2 ^ j`. -/
+private theorem sq_bitAt_bvConst {W y : Nat} (hy : y < 2 ^ W) (j : Nat) :
+    bitAt (bvConst W y) j = if y.testBit j then .top else .bot := by
+  have heq := qEval_bitAt_bvConst (fun _ => false) hy j
+  dsimp only [bitAt, bvConst] at heq ⊢
+  by_cases h1 : j < W
+  · simp only [h1, ↓reduceDIte]
+  · simp only [h1, ↓reduceDIte, qEval, evalQ] at heq ⊢; rw [← heq]; rfl
+
+private def sq_bvLe_step_in {W₁ W₂ N PStep y K j : Nat} {Γ Δ : List QForm}
+    (ch : LeChain Γ (bvConst W₁ y) (bvConst W₂ K) N PStep)
+    (hjN : j < N) (hjLe : j ≤ N) (hj : j + 1 ≤ N)
+    (b : Bool) (hbitY : bitAt (bvConst W₁ y) j = if b then .top else .bot)
+    (hbitK : bitAt (bvConst W₂ K) j = if b then .top else .bot)
+    (h2QF : ∀ r : Fin 2, IsQFree ((![ch.wire (j + 1), ch.wire j]) r) = true)
+    (h2Sz : ∀ r : Fin 2, qSize ((![ch.wire (j + 1), ch.wire j]) r) ≤ 1)
+    (hQFS : IsQFree (qIff (ch.wire (j + 1)) (bvLeStepForm (bitAt (bvConst W₁ y) j)
+      (bitAt (bvConst W₂ K) j) (ch.wire j))) = true)
+    (hSzS : qSize (qIff (ch.wire (j + 1)) (bvLeStepForm (bitAt (bvConst W₁ y) j)
+      (bitAt (bvConst W₂ K) j) (ch.wire j))) ≤ 30)
+    (dIH : GStarBounded 0 Γ (ch.wire j :: ch.wire (j + 1) :: Δ)
+      (polyCost ((j + 1) * (PStep + 1500)) Γ (ch.wire (j + 1) :: Δ))) :
+    GStarBounded 0 Γ (ch.wire (j + 1) :: Δ) (polyCost ((j + 1 + 1) * (PStep + 1500)) Γ Δ) := by
+  let qS := qIff (ch.wire (j + 1)) (bvLeStepForm (bitAt (bvConst W₁ y) j) (bitAt (bvConst W₂ K) j) (ch.wire j))
+  let bf : BoolForm 2 := if b then .top else .bot
+  have dS := ch.step j hjN (ch.wire j :: Γ) (ch.wire (j + 1) :: Δ) (fun _ h => List.mem_cons_of_mem _ h)
+  have hVal : boolSeqValidAll [.var 1, BoolForm.iff (.var 0) (bvLeStepBF bf bf (.var 1))] [.var 0] = true := by
+    cases b <;> rfl
+  have hSzM : (∀ g ∈ [.var 1, BoolForm.iff (.var 0) (bvLeStepBF bf bf (.var 1))], g.size ≤ 50) ∧
+      (BoolForm.var 0 : BoolForm 2).size ≤ 50 :=
+    ⟨sqMem2 (by cases b <;> exact sqLe rfl) (by cases b <;> exact sqLe rfl), sqLe rfl⟩
+  have dR := g0StarBRuleR (k := 2) ![ch.wire (j + 1), ch.wire j] h2QF
+    [.var 1, BoolForm.iff (.var 0) (bvLeStepBF bf bf (.var 1))] (.var 0) (qS :: ch.wire j :: Γ) Δ hVal
+    (sqMem2 (List.mem_cons_of_mem _ List.mem_cons_self) (by
+      have hqEq : BoolForm.inst ![ch.wire (j + 1), ch.wire j]
+          (BoolForm.iff (.var 0) (bvLeStepBF bf bf (.var 1))) = qS := by
+        cases b <;> (dsimp only [qS, bf]; rw [hbitY, hbitK]; rfl)
+      rw [hqEq]; exact List.mem_cons_self))
+    1 (Nat.le_refl 1) h2Sz (sqLe rfl) (sqLe rfl) hSzM
+  have dCut := g0StarBCutPolyGen 30 hQFS hSzS dS (dR.castHeadR rfl)
+  exact ((g0StarBCutPolyGen 1 (ch.wire_atom j hjLe).1 (Nat.le_of_eq (ch.wire_atom j hjLe).2)
+    dIH dCut).dropRPoly (Rsz := 1) (Nat.le_of_eq (ch.wire_atom (j + 1) hj).2)).mono
+    (polyCost_mono (by simp only [Nat.add_mul, Nat.one_mul]; omega) Γ Δ)
+
+private def sq_bvLe_step_out {W₁ W₂ N PStep y K j : Nat} {Γ Δ : List QForm}
+    (ch : LeChain Γ (bvConst W₁ y) (bvConst W₂ K) N PStep)
+    (hjN : j < N) (hjLe : j ≤ N)
+    (b : Bool) (hbitY : bitAt (bvConst W₁ y) j = if b then .top else .bot)
+    (hbitK : bitAt (bvConst W₂ K) j = if b then .top else .bot)
+    (h2QF : ∀ r : Fin 2, IsQFree ((![ch.wire (j + 1), ch.wire j]) r) = true)
+    (h2Sz : ∀ r : Fin 2, qSize ((![ch.wire (j + 1), ch.wire j]) r) ≤ 1)
+    (hQFS : IsQFree (qIff (ch.wire (j + 1)) (bvLeStepForm (bitAt (bvConst W₁ y) j)
+      (bitAt (bvConst W₂ K) j) (ch.wire j))) = true)
+    (hSzS : qSize (qIff (ch.wire (j + 1)) (bvLeStepForm (bitAt (bvConst W₁ y) j)
+      (bitAt (bvConst W₂ K) j) (ch.wire j))) ≤ 30)
+    (dIH0 : GStarBounded 0 (ch.wire j :: Γ) Δ (polyCost ((j + 1) * (PStep + 1500)) (ch.wire j :: Γ) Δ)) :
+    GStarBounded 0 (ch.wire (j + 1) :: Γ) Δ (polyCost ((j + 1 + 1) * (PStep + 1500)) (ch.wire (j + 1) :: Γ) Δ) := by
+  let qS := qIff (ch.wire (j + 1)) (bvLeStepForm (bitAt (bvConst W₁ y) j) (bitAt (bvConst W₂ K) j) (ch.wire j))
+  let bf : BoolForm 2 := if b then .top else .bot
+  have dS := ch.step j hjN (ch.wire (j + 1) :: Γ) (ch.wire j :: Δ) (fun _ h => List.mem_cons_of_mem _ h)
+  have hVal : boolSeqValidAll [.var 0, BoolForm.iff (.var 0) (bvLeStepBF bf bf (.var 1))] [.var 1] = true := by
+    cases b <;> rfl
+  have hSzM : (∀ g ∈ [.var 0, BoolForm.iff (.var 0) (bvLeStepBF bf bf (.var 1))], g.size ≤ 50) ∧
+      (BoolForm.var 1 : BoolForm 2).size ≤ 50 :=
+    ⟨sqMem2 (by cases b <;> exact sqLe rfl) (by cases b <;> exact sqLe rfl), sqLe rfl⟩
+  have dR := g0StarBRuleR (k := 2) ![ch.wire (j + 1), ch.wire j] h2QF
+    [.var 0, BoolForm.iff (.var 0) (bvLeStepBF bf bf (.var 1))] (.var 1) (qS :: ch.wire (j + 1) :: Γ) Δ hVal
+    (sqMem2 (List.mem_cons_of_mem _ List.mem_cons_self) (by
+      have hqEq : BoolForm.inst ![ch.wire (j + 1), ch.wire j]
+          (BoolForm.iff (.var 0) (bvLeStepBF bf bf (.var 1))) = qS := by
+        cases b <;> (dsimp only [qS, bf]; rw [hbitY, hbitK]; rfl)
+      rw [hqEq]; exact List.mem_cons_self))
+    1 (Nat.le_refl 1) h2Sz (sqLe rfl) (sqLe rfl) hSzM
+  have dDerJ := (g0StarBCutPolyGen 30 hQFS hSzS dS (dR.castHeadR rfl)).dropRPoly
+    (Rsz := 1) (Nat.le_of_eq (ch.wire_atom j hjLe).2)
+  have dIH := gStarB_exchangeL0 _ _ (gStarB_weakenL_poly (ch.wire (j + 1)) dIH0)
+  exact (g0StarBCutPolyGen 1 (ch.wire_atom j hjLe).1 (Nat.le_of_eq (ch.wire_atom j hjLe).2)
+    dDerJ dIH).mono (polyCost_mono (by simp only [Nat.add_mul, Nat.one_mul]; omega) _ Δ)
+
 private def g0StarB_le_bvConst_decide {W₁ W₂ N PStep y K : Nat}
     (hy : y < 2 ^ W₁) (hK : K < 2 ^ W₂) {Γ : List QForm}
     (ch : LeChain Γ (bvConst W₁ y) (bvConst W₂ K) N PStep) :
@@ -2507,15 +2551,13 @@ private def g0StarB_le_bvConst_decide {W₁ W₂ N PStep y K : Nat}
         let qB := qIff (ch.wire 0) .top
         have hQFB : IsQFree qB = true := isQFree_qIff (ch.wire_atom 0 (Nat.zero_le N)).1 rfl
         have hSzB : qSize qB ≤ 7 := by
-          dsimp only [qB, qIff]; simp only [qSize, (ch.wire_atom 0 (Nat.zero_le N)).2]; decide
-        let dB := ch.base Γ (ch.wire 0 :: Δ) (fun _ h => h)
-        let dR := g0StarBRuleR (k := 1) ![ch.wire 0]
-          (fun r => by fin_cases r; exact (ch.wire_atom 0 (Nat.zero_le N)).1)
-          [BoolForm.iff (.var 0) .top] (.var 0) (qB :: Γ) Δ (by decide)
-          (fun g hg => by rcases List.mem_singleton.mp hg with rfl; exact List.mem_cons_self)
-          1 (Nat.le_refl 1) (fun r => by fin_cases r; exact Nat.le_of_eq (ch.wire_atom 0 (Nat.zero_le N)).2)
-          (by decide) (by decide)
-          ⟨(fun g hg => by rcases List.mem_singleton.mp hg with rfl; decide), by decide⟩
+          dsimp only [qB, qIff]; simp only [qSize, (ch.wire_atom 0 (Nat.zero_le N)).2]; omega
+        have dB := ch.base Γ (ch.wire 0 :: Δ) (fun _ h => h)
+        have dR := g0StarBRuleR (k := 1) ![ch.wire 0]
+          (sqQF1 (ch.wire_atom 0 (Nat.zero_le N)).1)
+          [BoolForm.iff (.var 0) .top] (.var 0) (qB :: Γ) Δ rfl (sqMem1 List.mem_cons_self)
+          1 (Nat.le_refl 1) (sqSz1 (Nat.le_of_eq (ch.wire_atom 0 (Nat.zero_le N)).2))
+          (sqLe rfl) (sqLe rfl) ⟨sqMem1 (sqLe rfl), sqLe rfl⟩
         exact ((g0StarBCutPolyGen 7 hQFB hSzB dB (dR.castHeadR rfl)).dropRPoly
           (Rsz := 1) (Nat.le_of_eq (ch.wire_atom 0 (Nat.zero_le N)).2)).mono
           (polyCost_mono (by omega) Γ Δ),
@@ -2523,20 +2565,8 @@ private def g0StarB_le_bvConst_decide {W₁ W₂ N PStep y K : Nat}
   | j + 1, hj, Δ => by
       have hjN : j < N := Nat.lt_of_succ_le hj
       have hjLe : j ≤ N := Nat.le_of_lt hjN
-      have hbitY : bitAt (bvConst W₁ y) j = if y.testBit j then .top else .bot := by
-        have heq := qEval_bitAt_bvConst (fun _ => false) hy j
-        dsimp only [bitAt, bvConst] at heq ⊢
-        by_cases h1 : j < W₁
-        · simp only [h1, ↓reduceDIte]
-        · simp only [h1, ↓reduceDIte, qEval, evalQ] at heq ⊢
-          rw [← heq]; rfl
-      have hbitK : bitAt (bvConst W₂ K) j = if K.testBit j then .top else .bot := by
-        have heq := qEval_bitAt_bvConst (fun _ => false) hK j
-        dsimp only [bitAt, bvConst] at heq ⊢
-        by_cases h1 : j < W₂
-        · simp only [h1, ↓reduceDIte]
-        · simp only [h1, ↓reduceDIte, qEval, evalQ] at heq ⊢
-          rw [← heq]; rfl
+      have hbitY := sq_bitAt_bvConst hy j
+      have hbitK := sq_bitAt_bvConst hK j
       have hModY := mod_two_pow_succ y j
       have hModK := mod_two_pow_succ K j
       have hMyLt : y % 2 ^ j < 2 ^ j := Nat.mod_lt y (Nat.two_pow_pos j)
@@ -2550,143 +2580,50 @@ private def g0StarB_le_bvConst_decide {W₁ W₂ N PStep y K : Nat}
         dsimp only [qS, qIff]
         simp only [qSize, (ch.wire_atom (j + 1) hj).2,
           qSize_bvLeStepForm (qSize_bitAt (bitVecAtom_bvConst W₁ y) j)
-            (qSize_bitAt (bitVecAtom_bvConst W₂ K) j) (ch.wire_atom j hjLe).2]; decide
-      have h2QF : ∀ r : Fin 2, IsQFree ((![ch.wire (j + 1), ch.wire j]) r) = true := fun r => by
-        fin_cases r
-        · exact (ch.wire_atom (j + 1) hj).1
-        · exact (ch.wire_atom j hjLe).1
-      have h2Sz : ∀ r : Fin 2, qSize ((![ch.wire (j + 1), ch.wire j]) r) ≤ 1 := fun r => by
-        fin_cases r
-        · exact Nat.le_of_eq (ch.wire_atom (j + 1) hj).2
-        · exact Nat.le_of_eq (ch.wire_atom j hjLe).2
+            (qSize_bitAt (bitVecAtom_bvConst W₂ K) j) (ch.wire_atom j hjLe).2]; omega
+      have h2QF := sqQF2 (ch.wire_atom (j + 1) hj).1 (ch.wire_atom j hjLe).1
+      have h2Sz := sqSz2 (Nat.le_of_eq (ch.wire_atom (j + 1) hj).2) (Nat.le_of_eq (ch.wire_atom j hjLe).2)
       refine ⟨fun hle => ?_, fun hlt => ?_⟩
       · cases hty : y.testBit j <;> cases htk : K.testBit j
         · have hle' : y % 2 ^ j ≤ K % 2 ^ j := by simp [hModY, hModK, hty, htk] at hle; omega
-          let dIH := (g0StarB_le_bvConst_decide hy hK ch j hjLe (Δ := ch.wire (j + 1) :: Δ)).1 hle'
-          let dS := ch.step j hjN (ch.wire j :: Γ) (ch.wire (j + 1) :: Δ) (fun _ h => List.mem_cons_of_mem _ h)
-          let dR := g0StarBRuleR (k := 2) ![ch.wire (j + 1), ch.wire j] h2QF
-            [.var 1, BoolForm.iff (.var 0) (bvLeStepBF .bot .bot (.var 1))] (.var 0)
-            (qS :: ch.wire j :: Γ) Δ (by decide)
-            (fun g hg => by
-              simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
-              rcases hg with rfl | rfl
-              · exact List.mem_cons_of_mem _ List.mem_cons_self
-              · change qIff (ch.wire (j + 1)) (bvLeStepForm .bot .bot (ch.wire j)) ∈ _
-                have hqEq : qIff (ch.wire (j + 1)) (bvLeStepForm .bot .bot (ch.wire j)) = qS := by
-                  dsimp only [qS]; rw [hbitY, hbitK, hty, htk]; rfl
-                rw [hqEq]; exact List.mem_cons_self)
-            1 (Nat.le_refl 1) h2Sz (by decide) (by decide)
-            ⟨(fun g hg => by
-              simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
-              rcases hg with rfl | rfl <;> decide), by decide⟩
-          let dCut := g0StarBCutPolyGen 30 hQFS hSzS dS (dR.castHeadR rfl)
-          exact ((g0StarBCutPolyGen 1 (ch.wire_atom j hjLe).1 (Nat.le_of_eq (ch.wire_atom j hjLe).2)
-            dIH dCut).dropRPoly (Rsz := 1) (Nat.le_of_eq (ch.wire_atom (j + 1) hj).2)).mono
-            (polyCost_mono (by simp only [Nat.add_mul, Nat.one_mul]; omega) Γ Δ)
-        · let dS := ch.step j hjN Γ (ch.wire (j + 1) :: Δ) (fun _ h => h)
-          let dR := g0StarBRuleR (k := 2) ![ch.wire (j + 1), ch.wire j] h2QF
-            [BoolForm.iff (.var 0) (bvLeStepBF .bot .top (.var 1))] (.var 0)
-            (qS :: Γ) Δ (by decide)
-            (fun g hg => by
-              rcases List.mem_singleton.mp hg with rfl
+          exact sq_bvLe_step_in ch hjN hjLe hj false (by rw [hbitY, hty]) (by rw [hbitK, htk])
+            h2QF h2Sz hQFS hSzS ((g0StarB_le_bvConst_decide hy hK ch j hjLe (Δ := ch.wire (j + 1) :: Δ)).1 hle')
+        · have dS := ch.step j hjN Γ (ch.wire (j + 1) :: Δ) (fun _ h => h)
+          have dR := g0StarBRuleR (k := 2) ![ch.wire (j + 1), ch.wire j] h2QF
+            [BoolForm.iff (.var 0) (bvLeStepBF .bot .top (.var 1))] (.var 0) (qS :: Γ) Δ rfl
+            (sqMem1 (by
               change qIff (ch.wire (j + 1)) (bvLeStepForm .bot .top (ch.wire j)) ∈ _
               have hqEq : qIff (ch.wire (j + 1)) (bvLeStepForm .bot .top (ch.wire j)) = qS := by
                 dsimp only [qS]; rw [hbitY, hbitK, hty, htk]; rfl
-              rw [hqEq]; exact List.mem_cons_self)
-            1 (Nat.le_refl 1) h2Sz (by decide) (by decide)
-            ⟨(fun g hg => by rcases List.mem_singleton.mp hg with rfl; decide), by decide⟩
+              rw [hqEq]; exact List.mem_cons_self))
+            1 (Nat.le_refl 1) h2Sz (sqLe rfl) (sqLe rfl) ⟨sqMem1 (sqLe rfl), sqLe rfl⟩
           exact ((g0StarBCutPolyGen 30 hQFS hSzS dS (dR.castHeadR rfl)).dropRPoly
             (Rsz := 1) (Nat.le_of_eq (ch.wire_atom (j + 1) hj).2)).mono
             (polyCost_mono (by simp only [Nat.add_mul, Nat.one_mul]; omega) Γ Δ)
         · simp [hModY, hModK, hty, htk] at hle; omega
         · have hle' : y % 2 ^ j ≤ K % 2 ^ j := by simp [hModY, hModK, hty, htk] at hle; omega
-          let dIH := (g0StarB_le_bvConst_decide hy hK ch j hjLe (Δ := ch.wire (j + 1) :: Δ)).1 hle'
-          let dS := ch.step j hjN (ch.wire j :: Γ) (ch.wire (j + 1) :: Δ) (fun _ h => List.mem_cons_of_mem _ h)
-          let dR := g0StarBRuleR (k := 2) ![ch.wire (j + 1), ch.wire j] h2QF
-            [.var 1, BoolForm.iff (.var 0) (bvLeStepBF .top .top (.var 1))] (.var 0)
-            (qS :: ch.wire j :: Γ) Δ (by decide)
-            (fun g hg => by
-              simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
-              rcases hg with rfl | rfl
-              · exact List.mem_cons_of_mem _ List.mem_cons_self
-              · change qIff (ch.wire (j + 1)) (bvLeStepForm .top .top (ch.wire j)) ∈ _
-                have hqEq : qIff (ch.wire (j + 1)) (bvLeStepForm .top .top (ch.wire j)) = qS := by
-                  dsimp only [qS]; rw [hbitY, hbitK, hty, htk]; rfl
-                rw [hqEq]; exact List.mem_cons_self)
-            1 (Nat.le_refl 1) h2Sz (by decide) (by decide)
-            ⟨(fun g hg => by
-              simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
-              rcases hg with rfl | rfl <;> decide), by decide⟩
-          let dCut := g0StarBCutPolyGen 30 hQFS hSzS dS (dR.castHeadR rfl)
-          exact ((g0StarBCutPolyGen 1 (ch.wire_atom j hjLe).1 (Nat.le_of_eq (ch.wire_atom j hjLe).2)
-            dIH dCut).dropRPoly (Rsz := 1) (Nat.le_of_eq (ch.wire_atom (j + 1) hj).2)).mono
-            (polyCost_mono (by simp only [Nat.add_mul, Nat.one_mul]; omega) Γ Δ)
+          exact sq_bvLe_step_in ch hjN hjLe hj true (by rw [hbitY, hty]) (by rw [hbitK, htk])
+            h2QF h2Sz hQFS hSzS ((g0StarB_le_bvConst_decide hy hK ch j hjLe (Δ := ch.wire (j + 1) :: Δ)).1 hle')
       · cases hty : y.testBit j <;> cases htk : K.testBit j
         · have hlt' : K % 2 ^ j < y % 2 ^ j := by simp [hModY, hModK, hty, htk] at hlt; omega
-          let dS := ch.step j hjN (ch.wire (j + 1) :: Γ) (ch.wire j :: Δ) (fun _ h => List.mem_cons_of_mem _ h)
-          let dR := g0StarBRuleR (k := 2) ![ch.wire (j + 1), ch.wire j] h2QF
-            [.var 0, BoolForm.iff (.var 0) (bvLeStepBF .bot .bot (.var 1))] (.var 1)
-            (qS :: ch.wire (j + 1) :: Γ) Δ (by decide)
-            (fun g hg => by
-              simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
-              rcases hg with rfl | rfl
-              · exact List.mem_cons_of_mem _ List.mem_cons_self
-              · change qIff (ch.wire (j + 1)) (bvLeStepForm .bot .bot (ch.wire j)) ∈ _
-                have hqEq : qIff (ch.wire (j + 1)) (bvLeStepForm .bot .bot (ch.wire j)) = qS := by
-                  dsimp only [qS]; rw [hbitY, hbitK, hty, htk]; rfl
-                rw [hqEq]; exact List.mem_cons_self)
-            1 (Nat.le_refl 1) h2Sz (by decide) (by decide)
-            ⟨(fun g hg => by
-              simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
-              rcases hg with rfl | rfl <;> decide), by decide⟩
-          let dDerJ := (g0StarBCutPolyGen 30 hQFS hSzS dS (dR.castHeadR rfl)).dropRPoly
-            (Rsz := 1) (Nat.le_of_eq (ch.wire_atom j hjLe).2)
-          let dIH := gStarB_exchangeL0 _ _ (gStarB_weakenL_poly (ch.wire (j + 1))
-            ((g0StarB_le_bvConst_decide hy hK ch j hjLe (Δ := Δ)).2 hlt'))
-          exact (g0StarBCutPolyGen 1 (ch.wire_atom j hjLe).1 (Nat.le_of_eq (ch.wire_atom j hjLe).2)
-            dDerJ dIH).mono (polyCost_mono (by simp only [Nat.add_mul, Nat.one_mul]; omega) _ Δ)
+          exact sq_bvLe_step_out ch hjN hjLe false (by rw [hbitY, hty]) (by rw [hbitK, htk])
+            h2QF h2Sz hQFS hSzS ((g0StarB_le_bvConst_decide hy hK ch j hjLe (Δ := Δ)).2 hlt')
         · simp [hModY, hModK, hty, htk] at hlt; omega
-        · let dS := ch.step j hjN (ch.wire (j + 1) :: Γ) Δ (fun _ h => List.mem_cons_of_mem _ h)
-          let dR := g0StarBRuleBot (k := 2) ![ch.wire (j + 1), ch.wire j] h2QF
+        · have dS := ch.step j hjN (ch.wire (j + 1) :: Γ) Δ (fun _ h => List.mem_cons_of_mem _ h)
+          have dR := g0StarBRuleBot (k := 2) ![ch.wire (j + 1), ch.wire j] h2QF
             [.var 0, BoolForm.iff (.var 0) (bvLeStepBF .top .bot (.var 1))]
-            (qS :: ch.wire (j + 1) :: Γ) Δ (by decide)
-            (fun g hg => by
-              simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
-              rcases hg with rfl | rfl
-              · exact List.mem_cons_of_mem _ List.mem_cons_self
-              · change qIff (ch.wire (j + 1)) (bvLeStepForm .top .bot (ch.wire j)) ∈ _
-                have hqEq : qIff (ch.wire (j + 1)) (bvLeStepForm .top .bot (ch.wire j)) = qS := by
-                  dsimp only [qS]; rw [hbitY, hbitK, hty, htk]; rfl
-                rw [hqEq]; exact List.mem_cons_self)
-            1 (Nat.le_refl 1) h2Sz (by decide) (by decide)
-            (fun g hg => by
-              simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
-              rcases hg with rfl | rfl <;> decide)
+            (qS :: ch.wire (j + 1) :: Γ) Δ rfl
+            (sqMem2 (List.mem_cons_of_mem _ List.mem_cons_self) (by
+              change qIff (ch.wire (j + 1)) (bvLeStepForm .top .bot (ch.wire j)) ∈ _
+              have hqEq : qIff (ch.wire (j + 1)) (bvLeStepForm .top .bot (ch.wire j)) = qS := by
+                dsimp only [qS]; rw [hbitY, hbitK, hty, htk]; rfl
+              rw [hqEq]; exact List.mem_cons_self))
+            1 (Nat.le_refl 1) h2Sz (sqLe rfl) (sqLe rfl) (sqMem2 (sqLe rfl) (sqLe rfl))
           exact (g0StarBCutPolyGen 30 hQFS hSzS dS dR).mono
             (polyCost_mono (by simp only [Nat.add_mul, Nat.one_mul]; omega) _ Δ)
         · have hlt' : K % 2 ^ j < y % 2 ^ j := by simp [hModY, hModK, hty, htk] at hlt; omega
-          let dS := ch.step j hjN (ch.wire (j + 1) :: Γ) (ch.wire j :: Δ) (fun _ h => List.mem_cons_of_mem _ h)
-          let dR := g0StarBRuleR (k := 2) ![ch.wire (j + 1), ch.wire j] h2QF
-            [.var 0, BoolForm.iff (.var 0) (bvLeStepBF .top .top (.var 1))] (.var 1)
-            (qS :: ch.wire (j + 1) :: Γ) Δ (by decide)
-            (fun g hg => by
-              simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
-              rcases hg with rfl | rfl
-              · exact List.mem_cons_of_mem _ List.mem_cons_self
-              · change qIff (ch.wire (j + 1)) (bvLeStepForm .top .top (ch.wire j)) ∈ _
-                have hqEq : qIff (ch.wire (j + 1)) (bvLeStepForm .top .top (ch.wire j)) = qS := by
-                  dsimp only [qS]; rw [hbitY, hbitK, hty, htk]; rfl
-                rw [hqEq]; exact List.mem_cons_self)
-            1 (Nat.le_refl 1) h2Sz (by decide) (by decide)
-            ⟨(fun g hg => by
-              simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
-              rcases hg with rfl | rfl <;> decide), by decide⟩
-          let dDerJ := (g0StarBCutPolyGen 30 hQFS hSzS dS (dR.castHeadR rfl)).dropRPoly
-            (Rsz := 1) (Nat.le_of_eq (ch.wire_atom j hjLe).2)
-          let dIH := gStarB_exchangeL0 _ _ (gStarB_weakenL_poly (ch.wire (j + 1))
-            ((g0StarB_le_bvConst_decide hy hK ch j hjLe (Δ := Δ)).2 hlt'))
-          exact (g0StarBCutPolyGen 1 (ch.wire_atom j hjLe).1 (Nat.le_of_eq (ch.wire_atom j hjLe).2)
-            dDerJ dIH).mono (polyCost_mono (by simp only [Nat.add_mul, Nat.one_mul]; omega) _ Δ)
+          exact sq_bvLe_step_out ch hjN hjLe true (by rw [hbitY, hty]) (by rw [hbitK, htk])
+            h2QF h2Sz hQFS hSzS ((g0StarB_le_bvConst_decide hy hK ch j hjLe (Δ := Δ)).2 hlt')
 
 /-- `G_0^*` refutation of `bvConst W₁ y ≤ bvConst W₂ K` whenever `K < y`, `y < 2 ^ W₁`,
 `K < 2 ^ W₂`, and `max W₁ W₂ ≤ N`. -/
@@ -2735,23 +2672,13 @@ private def g0StarB_mp_and_atoms {Γ Δ : List QForm} {P : Nat} (A B C : QForm)
   have hImpQF : IsQFree (.imp (.and A B) C) = true := by
     simp only [IsQFree, noQuant, lcQ, Bool.and_eq_true] at hAQF hBQF hCQF ⊢
     exact ⟨⟨⟨hAQF.1, hBQF.1⟩, hCQF.1⟩, ⟨⟨hAQF.2, hBQF.2⟩, hCQF.2⟩⟩
-  have hImpSz : qSize (.imp (.and A B) C) ≤ 5 := by simp only [qSize, hASz, hBSz, hCSz]; decide
-  let dR := g0StarBRuleR (k := 3) ![A, B, C]
-    (fun r => by fin_cases r; exact hAQF; exact hBQF; exact hCQF)
+  have hImpSz : qSize (.imp (.and A B) C) ≤ 5 := by simp only [qSize, hASz, hBSz, hCSz]; omega
+  have dR := g0StarBRuleR (k := 3) ![A, B, C] (sqQF3 hAQF hBQF hCQF)
     [.var 0, .var 1, .imp (.and (.var 0) (.var 1)) (.var 2)] (.var 2)
-    (.imp (.and A B) C :: Γ) Δ (by decide)
-    (fun g hg => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
-      rcases hg with rfl | rfl | rfl
-      · exact List.mem_cons_of_mem _ hA
-      · exact List.mem_cons_of_mem _ hB
-      · exact List.mem_cons_self)
-    1 (Nat.le_refl 1)
-    (fun r => by fin_cases r; exact Nat.le_of_eq hASz; exact Nat.le_of_eq hBSz; exact Nat.le_of_eq hCSz)
-    (by decide) (by decide)
-    ⟨(fun g hg => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
-      rcases hg with rfl | rfl | rfl <;> decide), by decide⟩
+    (.imp (.and A B) C :: Γ) Δ rfl
+    (sqMem3 (List.mem_cons_of_mem _ hA) (List.mem_cons_of_mem _ hB) List.mem_cons_self)
+    1 (Nat.le_refl 1) (sqSz3 (Nat.le_of_eq hASz) (Nat.le_of_eq hBSz) (Nat.le_of_eq hCSz))
+    (sqLe rfl) (sqLe rfl) ⟨sqMem3 (sqLe rfl) (sqLe rfl) (sqLe rfl), sqLe rfl⟩
   ((g0StarBCutPolyGen 5 hImpQF hImpSz dImp (dR.castHeadR rfl)).dropRPoly
     (Nat.le_of_eq hCSz)).mono (polyCost_mono (by omega) Γ Δ)
 
@@ -2888,17 +2815,17 @@ private def g1StarB_bitLenLoop_le_const {W Wout Ws0 Ws1 Wbd Wy N : Nat}
         exact Nat.max_le.mpr ⟨by omega, by omega⟩
       have hdLt : d' + 1 < 2 ^ Wy := Nat.lt_of_le_of_lt hd hWy
       have hWyLtN : Wy < N := by have h2' : Wy ≤ Nat.max W Wy := Nat.le_max_right W Wy; omega
-      let dTop := g1StarB_withLeChain (bitVecAtom_circuitBitVec b rPrev.wires) (bitVecAtom_bvConst Wy d')
+      have dTop := g1StarB_withLeChain (bitVecAtom_circuitBitVec b rPrev.wires) (bitVecAtom_bvConst Wy d')
         N ((d' + 1) * StepC + 13000000 * S4) hNPrev (Γ := Γ) (Δ := chOut.wire N :: Δ)
         (fun {Γ1} s01 chPrev => by
-          let dIH := g1StarB_bitLenLoop_le_const hWout hWbdEq hWs0 hWs1 hBasePad hWy hN hStep0 hStep1
+          have dIH := g1StarB_bitLenLoop_le_const hWout hWbdEq hWs0 hWs1 hBasePad hWy hN hStep0 hStep1
             d' (Nat.le_of_succ_le hd) ePrev (fun φ hφ => s01 _ (hDef φ hφ)) (s01 _ mZ) chPrev
             (Δ := chOut.wire N :: Δ)
           let Γ2 := chPrev.wire N :: Γ1
           have s12 : ∀ a ∈ Γ1, a ∈ Γ2 := fun _ h => List.mem_cons_of_mem _ h
           have s02 : ∀ a ∈ Γ, a ∈ Γ2 := fun _ h => s12 _ (s01 _ h)
           let zF := QForm.fvar (b + rZero.wire)
-          let dT := ((g0StarB_bitLen_t1_branch (W₂ := Wy) hWout hBasePad (d' + 1) hd eZ hExt
+          have dT := ((g0StarB_bitLen_t1_branch (W₂ := Wy) hWout hBasePad (d' + 1) hd eZ hExt
             (bitVecAtom_bvConst Wy (d' + 1))
             (fun φ hφ => List.mem_cons_of_mem _ (s02 _ (hDef φ hφ)))
             (List.mem_cons_of_mem _ (s02 _ mZ)) List.mem_cons_self
@@ -2906,7 +2833,7 @@ private def g1StarB_bitLenLoop_le_const {W Wout Ws0 Ws1 Wbd Wy N : Nat}
             (Δ := Δ)).mono (polyCost_mono_consR _ _ Δ (chOut.wire N))).monoRank (Nat.zero_le 1)
           let ΓF := .neg zF :: Γ2
           have s2F : ∀ a ∈ Γ2, a ∈ ΓF := fun _ h => List.mem_cons_of_mem _ h
-          let dF := g1StarB_withLeChain (bitVecAtom_circuitBitVec b rRaw.wires)
+          have dF := g1StarB_withLeChain (bitVecAtom_circuitBitVec b rRaw.wires)
             (bitVecAtom_bvConst Wy (d' + 1)) N (11000000 * S4) hNRaw (Γ := ΓF) (Δ := chOut.wire N :: Δ)
             (fun {ΓA} sFA chRaw => (g1StarB_withLeChain (bitVecAtom_circuitBitVec b rMin.wires)
               (bitVecAtom_circuitBitVec b rRaw.wires) N (10000000 * S4) hNMinRaw
@@ -2935,27 +2862,27 @@ private def g1StarB_bitLenLoop_le_const {W Wout Ws0 Ws1 Wbd Wy N : Nat}
                   (bitVecAtom_circuitBitVec b rNext.wires) (bitVecAtom_bvConst Wy (d' + 1))
                   (bitVecAtom_circuitBitVec b rMin.wires)
                   (fun k hk => List.mem_append_left _ (mem_accumList_of_lt _ hk))
-                let dTransImp := g0StarB_leTrans (bitVecAtom_circuitBitVec b rMin.wires)
+                have dTransImp := g0StarB_leTrans (bitVecAtom_circuitBitVec b rMin.wires)
                   (bitVecAtom_circuitBitVec b rRaw.wires) (bitVecAtom_bvConst Wy (d' + 1))
                   (chMinRaw.weaken r07) (chRaw.weaken (fun _ h => r07 _ (sAB _ h))) chMinOut
                   (Δ := chOut.wire N :: Δ)
-                let dLeaf0 := ((g0StarB_mp_and_atoms (chMinRaw.wire N) (chRaw.wire N) (chOut.wire N)
+                have dLeaf0 := ((g0StarB_mp_and_atoms (chMinRaw.wire N) (chRaw.wire N) (chOut.wire N)
                   (chMinRaw.wire_atom N (Nat.le_refl N)).1 (chMinRaw.wire_atom N (Nat.le_refl N)).2
                   (chRaw.wire_atom N (Nat.le_refl N)).1 (chRaw.wire_atom N (Nat.le_refl N)).2
                   (chOut.wire_atom N (Nat.le_refl N)).1 (chOut.wire_atom N (Nat.le_refl N)).2
                   (r67 _ List.mem_cons_self) (r67 _ (r56 _ List.mem_cons_self)) dTransImp).mono
                   (polyCost_mono_consR _ _ Δ (chOut.wire N))).toZeroAdd
-                let dIte := (g0StarB_seq_bvEq (bitVecAtom_circuitBitVec b rMin.wires)
+                have dIte := (g0StarB_seq_bvEq (bitVecAtom_circuitBitVec b rMin.wires)
                   (bitVecAtom_circuitBitVec b rNext.wires)
                   (fun B dB => g0StarB_addBvIte_false_bvEq (Nat.le_refl Wout) eNext B
                     (fun φ hφ => r56 _ (r45 _ (r04 _ (s0B _ (hDef φ hφ)))))
                     (r56 _ (r45 _ (r04 _ (sAB _ (sFA _ List.mem_cons_self))))) dB) dLeaf0).ofZeroAdd
-                let dMinLe := (g0StarB_addBvMin_le_left hWbd hNMinIn eMin
+                have dMinLe := (g0StarB_addBvMin_le_left hWbd hNMinIn eMin
                   (fun φ hφ => r45 _ (r04 _ (s0B _ (hDef φ hφ))))
                   (chMinRaw.weaken (fun _ h => r45 _ (r04 _ h))) (Δ := chOut.wire N :: Δ))
-                let dCutMin := g0StarBCutPolyGen 1 (chMinRaw.wire_atom N (Nat.le_refl N)).1
+                have dCutMin := g0StarBCutPolyGen 1 (chMinRaw.wire_atom N (Nat.le_refl N)).1
                   (Nat.le_of_eq (chMinRaw.wire_atom N (Nat.le_refl N)).2) dMinLe dIte
-                let dSuccImp := g0StarB_succ_mono (bitVecAtom_circuitBitVec b rPrev.wires)
+                have dSuccImp := g0StarB_succ_mono (bitVecAtom_circuitBitVec b rPrev.wires)
                   (bitVecAtom_bvConst Wy d') (bitVecAtom_circuitBitVec b rRaw.wires)
                   (bitVecAtom_bvConst Wy (d' + 1))
                   (chPrev.weaken (fun _ h => r04 _ (s2B _ (s12 _ h))))
@@ -2963,13 +2890,13 @@ private def g1StarB_bitLenLoop_le_const {W Wout Ws0 Ws1 Wbd Wy N : Nat}
                   (fun k hk => r34 _ (List.mem_append_left _ (mem_accumList_of_lt _ hk)))
                   (fun k hk => List.mem_append_left _ (mem_accumList_of_lt _ hk))
                   (Δ := chRaw.wire N :: chOut.wire N :: Δ)
-                let dRawOk := g0StarB_mp_atom (chPrev.wire N) (chRaw.wire N)
+                have dRawOk := g0StarB_mp_atom (chPrev.wire N) (chRaw.wire N)
                   (chPrev.wire_atom N (Nat.le_refl N)).1 (chPrev.wire_atom N (Nat.le_refl N)).2
                   (chRaw.wire_atom N (Nat.le_refl N)).1 (chRaw.wire_atom N (Nat.le_refl N)).2
                   (r04 _ (s2B _ List.mem_cons_self)) dSuccImp
-                let dCutRaw0 := g0StarBCutPolyGen 1 (chRaw.wire_atom N (Nat.le_refl N)).1
+                have dCutRaw0 := g0StarBCutPolyGen 1 (chRaw.wire_atom N (Nat.le_refl N)).1
                   (Nat.le_of_eq (chRaw.wire_atom N (Nat.le_refl N)).2) dRawOk dCutMin
-                let dCutRaw : GStarBounded 0 ΓB4 (chOut.wire N :: Δ)
+                have dCutRaw : GStarBounded 0 ΓB4 (chOut.wire N :: Δ)
                     (0 + polyCost (5000000 * S2) ΓB4 (chOut.wire N :: Δ)) :=
                   (dCutRaw0.mono (polyCost_mono (by
                     rw [hWout, hWs0, hWs1, hWbdEq]; simp only [Nat.max_self]
@@ -2992,7 +2919,7 @@ private def g1StarB_bitLenLoop_le_const {W Wout Ws0 Ws1 Wbd Wy N : Nat}
                       have hm := Nat.mul_le_mul_right (14000 + 300000) hMinSq
                       have hRe : 9 * S2 * (14000 + 300000) = 2826000 * S2 := by
                         rw [Nat.mul_comm (9 * S2), ← Nat.mul_assoc]
-                      rw [hRe] at hm; exact Nat.le_trans hm (Nat.mul_le_mul_right S2 (by decide))
+                      rw [hRe] at hm; exact Nat.le_trans hm (Nat.mul_le_mul_right S2 (sqLe rfl))
                     have hTr : (N + 1) * (14000 + 14000 + (14000 + 3500) + 7100) = 52600 * (N + 1) :=
                       Nat.mul_comm (N + 1) 52600
                     have hIteR : (W + 1) * 10500 = 10500 * (W + 1) := Nat.mul_comm (W + 1) 10500
@@ -3011,7 +2938,7 @@ private def g1StarB_bitLenLoop_le_const {W Wout Ws0 Ws1 Wbd Wy N : Nat}
                   (bitVecAtom_circuitBitVec b rPrev.wires) (bitVecAtom_circuitBitVec b rS1.wires) (Wout + 2)
                 have pE0 := hLenSz _ _
                   (bitVecAtom_circuitBitVec b rPrev.wires) (bitVecAtom_circuitBitVec b rS0.wires) (Wout + 2)
-                let dC := g0StarB_seq_ctx pEC.1 pEC.2
+                have dC := g0StarB_seq_ctx pEC.1 pEC.2
                   (fun B dB => g0StarBAccumCuts pSC
                     (fun k => isQFree_bvSuccBit (bitVecAtom_bvConst Wy d') (bitVecAtom_bvConst Wy (d' + 1)) k)
                     (44 * N + 150) (8 * N + 25) B N
@@ -3021,81 +2948,41 @@ private def g1StarB_bitLenLoop_le_const {W Wout Ws0 Ws1 Wbd Wy N : Nat}
                       (Rsz := 8 * N + 25) (Nat.le_trans (qSize_bvSuccBit_le (bitVecAtom_bvConst Wy d')
                         (bitVecAtom_bvConst Wy (d' + 1)) k) (by omega))).mono
                       (polyCost_mono (by omega) _ _)) dB) dCutRaw
-                let dR := g0StarB_seq_ctx pER.1 pER.2
+                have dR := g0StarB_seq_ctx pER.1 pER.2
                   (fun B dB => g0StarB_bitLenStep_bvSuccBit (by omega) (by omega) eRaw B
                     (fun φ hφ => r12 _ (r01 _ (s0B _ (hDef φ hφ))))
                     (fun k hk => List.mem_append_left _ (mem_accumList_of_lt _ hk))
                     (fun k hk => r12 _ (List.mem_append_left _ (mem_accumList_of_lt _ hk))) dB) dC
-                let dS1 := g0StarB_seq_ctx pE1.1 pE1.2
+                have dS1 := g0StarB_seq_ctx pE1.1 pE1.2
                   (fun B dB => hStep1 _ _ _ _ _ _ eS1 B (fun φ hφ => r01 _ (s0B _ (hDef φ hφ))) dB) dR
-                let dAll := ((g0StarB_seq_ctx pE0.1 pE0.2
+                have dAll := ((g0StarB_seq_ctx pE0.1 pE0.2
                   (fun B dB => hStep0 _ _ _ _ _ _ eS0 B (fun φ hφ => s0B _ (hDef φ hφ)) dB)
                   dS1).ofZeroAdd).monoRank (Nat.zero_le 1)
                 refine dAll.mono (polyCost_mono ?_ ΓB (chOut.wire N :: Δ))
                 rw [hWout]
-                have hS4 : 4 ≤ S := by dsimp only [S]; omega
-                have hS2_16 : 16 ≤ S2 := Nat.mul_le_mul hS4 hS4
-                have hSS : 16 * S2 ≤ S4 := by
-                  have hm := Nat.mul_le_mul hS2_16 (Nat.le_refl S2)
-                  have hRe : S2 * S2 = S4 := by dsimp only [S4, S2]; rw [← Nat.mul_assoc]
-                  rw [hRe] at hm; exact hm
-                have h4S : 4 * S ≤ S2 := Nat.mul_le_mul hS4 (Nat.le_refl S)
-                have h4W : (4 + W) * (4 + W) * (4 + W) ≤ S * S * S :=
-                  Nat.mul_le_mul (Nat.mul_le_mul (by dsimp only [S]; omega) (by dsimp only [S]; omega))
-                    (by dsimp only [S]; omega)
-                have hSt : (W + 1) * (45000 * ((4 + W) * (4 + W) * (4 + W))) ≤ 45000 * S4 := by
-                  have hm := Nat.mul_le_mul (by dsimp only [S]; omega : W + 1 ≤ S) (Nat.mul_le_mul_left 45000 h4W)
-                  have hRe : S * (45000 * (S * S * S)) = 45000 * S4 := by
-                    dsimp only [S4]; rw [Nat.mul_left_comm S 45000, Nat.mul_comm S (S * S * S)]
-                  rw [hRe] at hm; exact hm
+                have ⟨hS2_16, hSS, h4S⟩ := sq_S_props (by dsimp only [S]; omega : 4 ≤ S)
+                have hSt := sq_step45k_le (by dsimp only [S]; omega : W + 1 ≤ S) (by dsimp only [S]; omega)
                 have hR1 : 25000 * ((4 + W + N) * (4 + W + N)) ≤ 25000 * S2 :=
                   Nat.mul_le_mul_left 25000 (Nat.mul_le_mul (by dsimp only [S]; omega) (by dsimp only [S]; omega))
-                have hCS : N * (44 * N + 150 + (8 * N + 25) + 2) ≤ 200 * S2 := by
-                  have hm := Nat.mul_le_mul (by dsimp only [S]; omega : N ≤ S)
-                    (by dsimp only [S]; omega : 44 * N + 150 + (8 * N + 25) + 2 ≤ 200 * S)
-                  have hRe : S * (200 * S) = 200 * S2 := by rw [Nat.mul_left_comm S 200 S]
-                  rw [hRe] at hm; exact hm
-                have hCtxN : N * (8 * N + 25) ≤ 40 * S2 := by
-                  have hm := Nat.mul_le_mul (by dsimp only [S]; omega : N ≤ S)
-                    (by dsimp only [S]; omega : 8 * N + 25 ≤ 40 * S)
-                  have hRe : S * (40 * S) = 40 * S2 := by rw [Nat.mul_left_comm S 40 S]
-                  rw [hRe] at hm; exact hm
-                have hCtxW : (W + 2) * (8 * (W + 2) + 25) ≤ 40 * S2 := by
-                  have hm := Nat.mul_le_mul (by dsimp only [S]; omega : W + 2 ≤ S)
-                    (by dsimp only [S]; omega : 8 * (W + 2) + 25 ≤ 40 * S)
-                  have hRe : S * (40 * S) = 40 * S2 := by rw [Nat.mul_left_comm S 40 S]
-                  rw [hRe] at hm; exact hm
+                have hCS := sq_mul_S_le (by dsimp only [S]; omega : N ≤ S)
+                  (by dsimp only [S]; omega : 44 * N + 150 + (8 * N + 25) + 2 ≤ 200 * S)
+                have hCtxN := sq_mul_S_le (by dsimp only [S]; omega : N ≤ S)
+                  (by dsimp only [S]; omega : 8 * N + 25 ≤ 40 * S)
+                have hCtxW := sq_mul_S_le (by dsimp only [S]; omega : W + 2 ≤ S)
+                  (by dsimp only [S]; omega : 8 * (W + 2) + 25 ≤ 40 * S)
                 dsimp only [S, S2, S4] at hS2_16 hSS h4S hSt hR1 hCS hCtxN hCtxW ⊢; omega)).mono
               (polyCost_mono (by
-                have hS4 : 4 ≤ S := by dsimp only [S]; omega
-                have hS2_16 : 16 ≤ S2 := Nat.mul_le_mul hS4 hS4
-                have hSS : 16 * S2 ≤ S4 := by
-                  have hm := Nat.mul_le_mul hS2_16 (Nat.le_refl S2)
-                  have hRe : S2 * S2 = S4 := by dsimp only [S4, S2]; rw [← Nat.mul_assoc]
-                  rw [hRe] at hm; exact hm
-                have h4S : 4 * S ≤ S2 := Nat.mul_le_mul hS4 (Nat.le_refl S)
+                have ⟨hS2_16, hSS, h4S⟩ := sq_S_props (by dsimp only [S]; omega : 4 ≤ S)
                 dsimp only [S, S2, S4] at hS2_16 hSS h4S ⊢; omega) _ _))
-          let dSplit := gStarB_caseSplit zF 1 rfl (Nat.le_refl 1) dT dF
-          let dCut := gStarBCutQFreePoly 1 (chPrev.wire_atom N (Nat.le_refl N)).1
+          have dSplit := gStarB_caseSplit zF 1 rfl (Nat.le_refl 1) dT dF
+          have dCut := gStarBCutQFreePoly 1 (chPrev.wire_atom N (Nat.le_refl N)).1
             (Nat.le_of_eq (chPrev.wire_atom N (Nat.le_refl N)).2) dIH dSplit
           refine dCut.mono (polyCost_mono ?_ Γ1 (chOut.wire N :: Δ))
-          have hS4 : 4 ≤ S := by dsimp only [S]; omega
-          have hS2_16 : 16 ≤ S2 := Nat.mul_le_mul hS4 hS4
-          have hSS : 16 * S2 ≤ S4 := by
-            have hm := Nat.mul_le_mul hS2_16 (Nat.le_refl S2)
-            have hRe : S2 * S2 = S4 := by dsimp only [S4, S2]; rw [← Nat.mul_assoc]
-            rw [hRe] at hm; exact hm
-          have h4S : 4 * S ≤ S2 := Nat.mul_le_mul hS4 (Nat.le_refl S)
+          have ⟨hS2_16, hSS, h4S⟩ := sq_S_props (by dsimp only [S]; omega : 4 ≤ S)
           dsimp only [StepC, S, S2, S4] at hS2_16 hSS h4S ⊢; omega)
       refine (dTop.dropRPoly (Rsz := 1) (Nat.le_of_eq (chOut.wire_atom N (Nat.le_refl N)).2)).mono
         (polyCost_mono ?_ Γ Δ)
-      have hS4 : 4 ≤ S := by dsimp only [S]; omega
-      have hS2_16 : 16 ≤ S2 := Nat.mul_le_mul hS4 hS4
-      have hSS : 16 * S2 ≤ S4 := by
-        have hm := Nat.mul_le_mul hS2_16 (Nat.le_refl S2)
-        have hRe : S2 * S2 = S4 := by dsimp only [S4, S2]; rw [← Nat.mul_assoc]
-        rw [hRe] at hm; exact hm
-      have h4S : 4 * S ≤ S2 := Nat.mul_le_mul hS4 (Nat.le_refl S)
+      have ⟨hS2_16, hSS, h4S⟩ := sq_S_props (by dsimp only [S]; omega : 4 ≤ S)
       have hStepAdd : (d' + 1 + 1) * StepC = (d' + 1) * StepC + StepC := by
         rw [Nat.add_mul, Nat.one_mul]
       rw [hStepAdd]
@@ -3161,7 +3048,7 @@ def g1StarB_le_const_cases {Wu Wy N Pcase : Nat} {u : BitVecQ Wu} (hu : BitVecAt
           · rfl
         rw [hb]; exact List.mem_cons_self
       let Pstep := (N + 1) * 16000 + 35000
-      let dStep : ∀ {Δ' : List QForm} (B : Nat),
+      have dStep : ∀ {Δ' : List QForm} (B : Nat),
           GStarBounded 0 (bvEqList (bvConst Wy 0) u ++ Γ0) Δ' B →
           GStarBounded 0 Γ0 Δ' (B + polyCost (Nat.max Wy Wu * (Pstep + 7 + 2) + Pstep + 1) Γ0 Δ') :=
         fun {Δ'} B dB =>
@@ -3179,23 +3066,21 @@ def g1StarB_le_const_cases {Wu Wy N Pcase : Nat} {u : BitVecQ Wu} (hu : BitVecAt
               have sK : ∀ a ∈ Γ0, a ∈ Γk := fun _ h => List.mem_append_right _ h
               have hb0 : bitAt (bvConst Wy 0) k = .bot := by
                 dsimp only [bitAt, bvConst]; split <;> simp
-              let dZ := g0StarB_le_tail_zero hu (bitVecAtom_bvConst Wy 0)
+              have dZ := g0StarB_le_tail_zero hu (bitVecAtom_bvConst Wy 0)
                 (ch.weaken (fun _ h => sK _ (s0 _ h))) (sK _ (s0 _ hTop)) 0
                 (fun j h0 hj => sK _ (hBotV j h0 hj)) k (Nat.zero_le k) hkN (Δ := bvBitEq (bvConst Wy 0) u k :: Δ')
-              let dFlip := g0StarBRuleR (k := 1) ![bitAt u k] (fun r => by fin_cases r; exact isQFree_bitAt hu k)
+              have dFlip := g0StarBRuleR (k := 1) ![bitAt u k] (sqQF1 (isQFree_bitAt hu k))
                 [BoolForm.iff (.var 0) .bot] (BoolForm.iff .bot (.var 0))
-                (qIff (bitAt u k) .bot :: Γk) Δ' (by decide)
-                (fun g hg => by rcases List.mem_singleton.mp hg with rfl; exact List.mem_cons_self)
-                1 (Nat.le_refl 1) (fun r => by fin_cases r; exact Nat.le_of_eq (qSize_bitAt hu k))
-                (by decide) (by decide)
-                ⟨(fun g hg => by rcases List.mem_singleton.mp hg with rfl; decide), by decide⟩
+                (qIff (bitAt u k) .bot :: Γk) Δ' rfl (sqMem1 List.mem_cons_self)
+                1 (Nat.le_refl 1) (sqSz1 (Nat.le_of_eq (qSize_bitAt hu k)))
+                (sqLe rfl) (sqLe rfl) ⟨sqMem1 (sqLe rfl), sqLe rfl⟩
               have hEqB : BoolForm.inst ![bitAt u k] (BoolForm.iff .bot (.var 0)) = bvBitEq (bvConst Wy 0) u k := by
                 change qIff .bot (bitAt u k) = bvBitEq (bvConst Wy 0) u k
                 dsimp only [bvBitEq]; rw [hb0]
               have hQFZ : IsQFree (qIff (bitAt u k) .bot) = true := isQFree_qIff (isQFree_bitAt hu k) rfl
               have hSzZ : qSize (qIff (bitAt u k) .bot) ≤ 7 := by
-                dsimp only [qIff]; simp only [qSize, qSize_bitAt hu k]; decide
-              let dFlipC : GStarBounded 0 (qIff (bitAt u k) .bot :: Γk) (bvBitEq (bvConst Wy 0) u k :: Δ')
+                dsimp only [qIff]; simp only [qSize, qSize_bitAt hu k]; omega
+              have dFlipC : GStarBounded 0 (qIff (bitAt u k) .bot :: Γk) (bvBitEq (bvConst Wy 0) u k :: Δ')
                   (polyCost (400 * 1 + 1000) (qIff (bitAt u k) .bot :: Γk) (bvBitEq (bvConst Wy 0) u k :: Δ')) :=
                 (dFlip.castHeadR hEqB).mono (by rw [hEqB])
               exact ((g0StarBCutPolyGen 7 hQFZ hSzZ dZ dFlipC).dropRPoly
@@ -3203,10 +3088,10 @@ def g1StarB_le_const_cases {Wu Wy N Pcase : Nat} {u : BitVecQ Wu} (hu : BitVecAt
                 (polyCost_mono (by
                   have hR : (N + 1) * (14000 + 2000) = (N + 1) * 16000 := rfl
                   dsimp only [Pstep]; omega) Γk Δ')) dB
-      let dLifted := g1StarB_lift_bvEq (bitVecAtom_bvConst Wy 0) hu dStep
+      have dLifted := g1StarB_lift_bvEq (bitVecAtom_bvConst Wy 0) hu dStep
         (hCase 0 (Nat.le_refl 0) s0)
-      let dBot := (g0StarB_bot_iff_bot1400 (Γ := Γ) (Δ := Δ)).monoRank (Nat.zero_le 1)
-      let dOut := gStarBCutQFreePoly 7 rfl (by dsimp only [qIff]; simp only [qSize]; decide) dBot dLifted
+      have dBot := (g0StarB_bot_iff_bot1400 (Γ := Γ) (Δ := Δ)).monoRank (Nat.zero_le 1)
+      have dOut := gStarBCutQFreePoly 7 rfl (sqLe rfl) dBot dLifted
       refine dOut.mono (polyCost_mono ?_ Γ Δ)
       have hS4 : 4 ≤ S := by dsimp only [S]; omega
       have hS2_16 : 16 ≤ S2 := Nat.mul_le_mul hS4 hS4
@@ -3230,27 +3115,27 @@ def g1StarB_le_const_cases {Wu Wy N Pcase : Nat} {u : BitVecQ Wu} (hu : BitVecAt
         Nat.max_le.mpr ⟨Nat.le_trans (Nat.le_max_right Wu Wy) hNMax,
           Nat.le_trans (Nat.le_max_left Wu Wy) hNMax⟩
       have hWyLtN : Wy < N := by have h2 : Wy ≤ Nat.max Wu Wy := Nat.le_max_right Wu Wy; omega
-      let dTop := g1StarB_withLeChain hu (bitVecAtom_bvConst Wy K') N
+      have dTop := g1StarB_withLeChain hu (bitVecAtom_bvConst Wy K') N
         ((K' + 1) * StepC + Pcase + 350000 * S2) hNMax
         (Γ := Γ) (Δ := Δ)
         (fun {Γ1} s01 chPrev => by
-          let dT := g1StarB_le_const_cases hu hN K' (Nat.lt_of_succ_lt hK)
+          have dT := g1StarB_le_const_cases hu hN K' (Nat.lt_of_succ_lt hK)
             (chPrev.weaken (fun _ h => List.mem_cons_of_mem _ h)) List.mem_cons_self
             (fun y hy {_} s' => hCase y (Nat.le_succ_of_le hy)
               (fun _ h => s' _ (List.mem_cons_of_mem _ (s01 _ h)))) (Δ := Δ)
           let ΓF := .neg (chPrev.wire N) :: Γ1
           have s1F : ∀ a ∈ Γ1, a ∈ ΓF := fun _ h => List.mem_cons_of_mem _ h
-          let dF := g1StarB_withLeChain (bitVecAtom_bvConst Wy (K' + 1)) hu N
+          have dF := g1StarB_withLeChain (bitVecAtom_bvConst Wy (K' + 1)) hu N
             (Pcase + 300000 * S2) hNMaxRev (Γ := ΓF) (Δ := Δ)
             (fun {Γ2} sF2 chRev => by
               have s02 : ∀ a ∈ Γ, a ∈ Γ2 := fun _ h => sF2 _ (s1F _ (s01 _ h))
               let pSC : Nat → QForm := bvSuccBit (bvConst Wy K') (bvConst Wy (K' + 1))
-              let dStepEq : ∀ {Δ' : List QForm} (B : Nat),
+              have dStepEq : ∀ {Δ' : List QForm} (B : Nat),
                   GStarBounded 0 (bvEqList (bvConst Wy (K' + 1)) u ++ Γ2) Δ' B →
                   GStarBounded 0 Γ2 Δ' (B + polyCost (250000 * S2) Γ2 Δ') := fun {Δ'} B dB => by
                 let Γ2S := accumList pSC N ++ Γ2
                 have sS : ∀ a ∈ Γ2, a ∈ Γ2S := fun _ h => List.mem_append_right _ h
-                let dAnti := g0StarB_leAntisym (bitVecAtom_bvConst Wy (K' + 1)) hu
+                have dAnti := g0StarB_leAntisym (bitVecAtom_bvConst Wy (K' + 1)) hu
                   (B + polyCost (32 + 0 + 0)
                     (bvEqListN (bvConst Wy (K' + 1)) u N ++ (chRev.wire N :: Γ2S)) Δ')
                   (chRev.weaken (fun _ h => List.mem_cons_of_mem _ (sS _ h)))
@@ -3280,7 +3165,7 @@ def g1StarB_le_const_cases {Wu Wy N Pcase : Nat} {u : BitVecQ Wu} (hu : BitVecAt
                             | step _ ih => simp only [accumList, qListSize]; omega
                           exact hMono _ _ hNMaxRev
                         simp only [seqSize, qListSize_append, qListSize, Γ2S]; omega))
-                let dIff := g0StarB_succ_le_iff_not_le hu (bitVecAtom_bvConst Wy K')
+                have dIff := g0StarB_succ_le_iff_not_le hu (bitVecAtom_bvConst Wy K')
                   (bitVecAtom_bvConst Wy (K' + 1))
                   (chPrev.weaken (fun _ h => sS _ (sF2 _ (s1F _ h)))) (chRev.weaken sS) hWyLtN
                   (fun k hk => List.mem_append_left _ (mem_accumList_of_lt _ hk))
@@ -3291,31 +3176,18 @@ def g1StarB_le_const_cases {Wu Wy N Pcase : Nat} {u : BitVecQ Wu} (hu : BitVecAt
                       simp only [IsQFree, noQuant, lcQ, Bool.and_eq_true] at h ⊢; exact h)
                 have hSzI : qSize qI ≤ 9 := by
                   dsimp only [qI, qIff]; simp only [qSize, (chRev.wire_atom N (Nat.le_refl N)).2,
-                    (chPrev.wire_atom N (Nat.le_refl N)).2]; decide
-                let dMpRev := g0StarBRuleR (k := 2) ![chRev.wire N, chPrev.wire N]
-                  (fun r => by
-                    fin_cases r
-                    · exact (chRev.wire_atom N (Nat.le_refl N)).1
-                    · exact (chPrev.wire_atom N (Nat.le_refl N)).1)
-                  [BoolForm.iff (.var 0) (.neg (.var 1)), .neg (.var 1)] (.var 0)
-                  (qI :: Γ2S) Δ' (by decide)
-                  (fun g hg => by
-                    simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
-                    rcases hg with rfl | rfl
-                    · exact List.mem_cons_self
-                    · exact List.mem_cons_of_mem _ (sS _ (sF2 _ List.mem_cons_self)))
+                    (chPrev.wire_atom N (Nat.le_refl N)).2]; omega
+                have dMpRev := g0StarBRuleR (k := 2) ![chRev.wire N, chPrev.wire N]
+                  (sqQF2 (chRev.wire_atom N (Nat.le_refl N)).1 (chPrev.wire_atom N (Nat.le_refl N)).1)
+                  [BoolForm.iff (.var 0) (.neg (.var 1)), .neg (.var 1)] (.var 0) (qI :: Γ2S) Δ' rfl
+                  (sqMem2 List.mem_cons_self (List.mem_cons_of_mem _ (sS _ (sF2 _ List.mem_cons_self))))
                   1 (Nat.le_refl 1)
-                  (fun r => by
-                    fin_cases r
-                    · exact Nat.le_of_eq (chRev.wire_atom N (Nat.le_refl N)).2
-                    · exact Nat.le_of_eq (chPrev.wire_atom N (Nat.le_refl N)).2)
-                  (by decide) (by decide)
-                  ⟨(fun g hg => by
-                    simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
-                    rcases hg with rfl | rfl <;> decide), by decide⟩
-                let dRev := (g0StarBCutPolyGen 9 hQFI hSzI dIff (dMpRev.castHeadR rfl)).dropRPoly
+                  (sqSz2 (Nat.le_of_eq (chRev.wire_atom N (Nat.le_refl N)).2)
+                    (Nat.le_of_eq (chPrev.wire_atom N (Nat.le_refl N)).2))
+                  (sqLe rfl) (sqLe rfl) ⟨sqMem2 (sqLe rfl) (sqLe rfl), sqLe rfl⟩
+                have dRev := (g0StarBCutPolyGen 9 hQFI hSzI dIff (dMpRev.castHeadR rfl)).dropRPoly
                   (Rsz := 1) (Nat.le_of_eq (chRev.wire_atom N (Nat.le_refl N)).2)
-                let dCutRev : GStarBounded 0 Γ2S Δ' (B + polyCost (200000 * S2) Γ2S Δ') :=
+                have dCutRev : GStarBounded 0 Γ2S Δ' (B + polyCost (200000 * S2) Γ2S Δ') :=
                   ⟨.cut (chRev.wire N) (isSigmaQ_of_isQFree 0 (chRev.wire_atom N (Nat.le_refl N)).1)
                       dRev.proof dAnti.proof, by
                     have h32 : polyCost (32 + 0 + 0)

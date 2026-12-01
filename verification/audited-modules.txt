@@ -220,6 +220,7 @@ PNP.BogdanovTrevisanBlackBoxBarrier
 PNP.BogdanovTrevisanMatrixIP2
 PNP.BogdanovTrevisanReductionCore
 PNP.BonacinaTotalSpaceLowerBounds
+PNP.BonetGalesiWidthOptimalityLB
 PNP.BonetPitassiRazCRTModExp
 PNP.BonetPitassiRazCRTPow
 PNP.BonetPitassiRazCRTRecon
@@ -425,9 +426,11 @@ PNP.GGKSResolutionLifting
 PNP.GKKSFischerDepth3Chasm
 PNP.GKMPDagLiftingAndRRefLB
 PNP.GalesiKolodziejczykThapenPCRSpace
+PNP.GalesiLauriaPCDegreeOptimalityLB
 PNP.GalesiPudlakThapenCPSpace
 PNP.GameInductionAndKTurnSearchCore
 PNP.GrandBarrierSynthesis
+PNP.GraphOrderingPrincipleCore
 PNP.GrigorievKnapsackSoSLowerBound
 PNP.HAClassicalEmbedding
 PNP.HANegativeTranslation
@@ -1099,6 +1102,7 @@ PNP.WeakPigeonholeCompositionCore
 PNP.WeakPigeonholeTFNPSubclasses
 PNP.WeakVsStrongAutomatabilityAtlas
 PNP.WhiteBoxTableauDiagonal
+PNP.WidthAndDegreeOptimalityAtlas
 PNP.WilkieParisExpIndependence
 PNP.WilliamsACC0Bridge
 PNP.WilliamsBinaryInstantiation

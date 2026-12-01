@@ -68,27 +68,25 @@ def bformOfPropSchema (env : Nat → BForm) : PropSchema → BForm
 theorem bformTranslate_propSchema (ρ : Nat → Nat) (E : Nat → List BForm)
     (env : Nat → SigmaB0Form) : ∀ p : PropSchema,
       bformTranslate ρ E (p.toSigmaB0 env) =
-        bformOfPropSchema (fun k => bformTranslate ρ E (env k)) p
-  | .atom _ => rfl
-  | .const _ => rfl
-  | .neg p => congrArg BForm.neg (bformTranslate_propSchema ρ E env p)
-  | .and p q =>
-      congrArg₂ BForm.and (bformTranslate_propSchema ρ E env p) (bformTranslate_propSchema ρ E env q)
-  | .or p q =>
-      congrArg₂ BForm.or (bformTranslate_propSchema ρ E env p) (bformTranslate_propSchema ρ E env q)
-  | .imp p q => by
+        bformOfPropSchema (fun k => bformTranslate ρ E (env k)) p := by
+  intro p
+  induction p with
+  | atom _ | const _ => rfl
+  | neg _ ih => exact congrArg BForm.neg ih
+  | and _ _ ihp ihq => exact congrArg₂ BForm.and ihp ihq
+  | or _ _ ihp ihq => exact congrArg₂ BForm.or ihp ihq
+  | imp _ _ ihp ihq =>
       dsimp only [PropSchema.toSigmaB0, SigmaB0Form.imp, bformTranslate, bformOfPropSchema]
-      rw [bformTranslate_propSchema ρ E env p, bformTranslate_propSchema ρ E env q]
-  | .iff p q => by
+      rw [ihp, ihq]
+  | iff _ _ ihp ihq =>
       dsimp only [PropSchema.toSigmaB0, SigmaB0Form.iff, SigmaB0Form.imp, bformTranslate, bformOfPropSchema]
-      rw [bformTranslate_propSchema ρ E env p, bformTranslate_propSchema ρ E env q]
-  | .xorS p q => by
+      rw [ihp, ihq]
+  | xorS _ _ ihp ihq =>
       dsimp only [PropSchema.toSigmaB0, SigmaB0Form.xorForm, bformTranslate, bformOfPropSchema]
-      rw [bformTranslate_propSchema ρ E env p, bformTranslate_propSchema ρ E env q]
-  | .majS a b c => by
+      rw [ihp, ihq]
+  | majS _ _ _ iha ihb ihc =>
       dsimp only [PropSchema.toSigmaB0, majForm, SigmaB0Form.xorForm, bformTranslate, bformOfPropSchema]
-      rw [bformTranslate_propSchema ρ E env a, bformTranslate_propSchema ρ E env b,
-        bformTranslate_propSchema ρ E env c]
+      rw [iha, ihb, ihc]
 
 /-- Additive depth overhead of `bformOfPropSchema` on `p : PropSchema`. -/
 def _root_.PNP.SecondOrderBoundedArith.PropSchema.bDepthPad : PropSchema → Nat
@@ -114,58 +112,61 @@ theorem _root_.PNP.SecondOrderBoundedArith.PropSchema.bSizeMul_pos : ∀ p : Pro
   | .neg _ | .and _ _ | .or _ _ | .imp _ _ | .iff _ _ | .xorS _ _ | .majS _ _ _ => by
       dsimp only [PropSchema.bSizeMul]; omega
 
+private theorem bDepth_maj_bound {D pa pb pc : Nat} {a b c : BForm}
+    (ha : a.bDepth ≤ D + pa) (hb : b.bDepth ≤ D + pb) (hc : c.bDepth ≤ D + pc) :
+    (((a.and b).or (((a.and b.neg).or (a.neg.and b)).and c)).bDepth) ≤
+      D + (max (max pa pb) pc + 5) := by
+  have hpa : D + pa ≤ D + max (max pa pb) pc :=
+    Nat.add_le_add_left (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _)) D
+  have hpb : D + pb ≤ D + max (max pa pb) pc :=
+    Nat.add_le_add_left (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _)) D
+  have hpc : D + pc ≤ D + max (max pa pb) pc := Nat.add_le_add_left (Nat.le_max_right _ _) D
+  have ha' := Nat.le_trans ha hpa
+  have hb' := Nat.le_trans hb hpb
+  have hc' := Nat.le_trans hc hpc
+  rw [← Nat.add_assoc]
+  generalize D + max (max pa pb) pc = M at ha' hb' hc' ⊢
+  simp only [BForm.bDepth]
+  generalize a.bDepth = da at ha' ⊢
+  generalize b.bDepth = db at hb' ⊢
+  generalize c.bDepth = dc at hc' ⊢
+  exact Nat.add_le_add_right (Nat.max_le.mpr ⟨Nat.add_le_add_right (Nat.max_le.mpr ⟨by omega, by omega⟩) 1,
+    Nat.add_le_add_right (Nat.max_le.mpr ⟨Nat.add_le_add_right (Nat.max_le.mpr ⟨
+      Nat.add_le_add_right (Nat.max_le.mpr ⟨by omega, by omega⟩) 1,
+      Nat.add_le_add_right (Nat.max_le.mpr ⟨by omega, by omega⟩) 1⟩) 1, by omega⟩) 1⟩) 1
+
 /-- Depth bound for `bformOfPropSchema`. -/
 theorem bDepth_bformOfPropSchema_le (env : Nat → BForm) (D : Nat)
     (hD : ∀ i, (env i).bDepth ≤ D) : ∀ p : PropSchema,
-      (bformOfPropSchema env p).bDepth ≤ D + p.bDepthPad
-  | .atom i => hD i
-  | .const b => by cases b <;> simp [bformOfPropSchema, BForm.bDepth]
-  | .neg p => by
-      have := bDepth_bformOfPropSchema_le env D hD p
+      (bformOfPropSchema env p).bDepth ≤ D + p.bDepthPad := by
+  intro p
+  induction p with
+  | atom i => exact hD i
+  | const b => cases b <;> simp [bformOfPropSchema, BForm.bDepth]
+  | neg _ _ => simp only [bformOfPropSchema, BForm.bDepth, PropSchema.bDepthPad]; omega
+  | and _ _ _ _ | or _ _ _ _ | imp _ _ _ _ | iff _ _ _ _ | xorS _ _ _ _ =>
       simp only [bformOfPropSchema, BForm.bDepth, PropSchema.bDepthPad]; omega
-  | .and p q | .or p q => by
-      have := bDepth_bformOfPropSchema_le env D hD p
-      have := bDepth_bformOfPropSchema_le env D hD q
-      simp only [bformOfPropSchema, BForm.bDepth, PropSchema.bDepthPad]; omega
-  | .imp p q => by
-      have := bDepth_bformOfPropSchema_le env D hD p
-      have := bDepth_bformOfPropSchema_le env D hD q
-      simp only [bformOfPropSchema, BForm.bDepth, PropSchema.bDepthPad]; omega
-  | .iff p q | .xorS p q => by
-      have := bDepth_bformOfPropSchema_le env D hD p
-      have := bDepth_bformOfPropSchema_le env D hD q
-      simp only [bformOfPropSchema, BForm.bDepth, PropSchema.bDepthPad]; omega
-  | .majS a b c => by
-      have := bDepth_bformOfPropSchema_le env D hD a
-      have := bDepth_bformOfPropSchema_le env D hD b
-      have := bDepth_bformOfPropSchema_le env D hD c
-      simp only [bformOfPropSchema, BForm.bDepth, PropSchema.bDepthPad]; omega
+  | majS _ _ _ iha ihb ihc =>
+      dsimp only [bformOfPropSchema, PropSchema.bDepthPad]
+      exact bDepth_maj_bound iha ihb ihc
 
 /-- Size bound for `bformOfPropSchema`. -/
 theorem bSize_bformOfPropSchema_le (env : Nat → BForm) (S : Nat) (hS : 1 ≤ S)
     (hSz : ∀ i, (env i).bSize ≤ S) : ∀ p : PropSchema,
-      (bformOfPropSchema env p).bSize ≤ p.bSizeMul * S
-  | .atom i => by simpa [bformOfPropSchema, PropSchema.bSizeMul] using hSz i
-  | .const b => by cases b <;> simp [bformOfPropSchema, BForm.bSize, PropSchema.bSizeMul, hS]
-  | .neg p => by
-      have ih := bSize_bformOfPropSchema_le env S hS hSz p
+      (bformOfPropSchema env p).bSize ≤ p.bSizeMul * S := by
+  intro p
+  induction p with
+  | atom i => simpa [bformOfPropSchema, PropSchema.bSizeMul] using hSz i
+  | const b => cases b <;> simp [bformOfPropSchema, BForm.bSize, PropSchema.bSizeMul, hS]
+  | neg _ _ =>
       simp only [bformOfPropSchema, BForm.bSize, PropSchema.bSizeMul, Nat.add_mul, Nat.one_mul]; omega
-  | .and p q | .or p q => by
-      have ih1 := bSize_bformOfPropSchema_le env S hS hSz p
-      have ih2 := bSize_bformOfPropSchema_le env S hS hSz q
+  | and _ _ _ _ | or _ _ _ _ =>
       simp only [bformOfPropSchema, BForm.bSize, PropSchema.bSizeMul, Nat.add_mul, Nat.one_mul]; omega
-  | .imp p q => by
-      have ih1 := bSize_bformOfPropSchema_le env S hS hSz p
-      have ih2 := bSize_bformOfPropSchema_le env S hS hSz q
+  | imp _ _ _ _ =>
       simp only [bformOfPropSchema, BForm.bSize, PropSchema.bSizeMul, Nat.add_mul]; omega
-  | .iff p q | .xorS p q => by
-      have ih1 := bSize_bformOfPropSchema_le env S hS hSz p
-      have ih2 := bSize_bformOfPropSchema_le env S hS hSz q
+  | iff _ _ _ _ | xorS _ _ _ _ =>
       simp only [bformOfPropSchema, BForm.bSize, PropSchema.bSizeMul, Nat.add_mul, Nat.mul_assoc]; omega
-  | .majS a b c => by
-      have ih1 := bSize_bformOfPropSchema_le env S hS hSz a
-      have ih2 := bSize_bformOfPropSchema_le env S hS hSz b
-      have ih3 := bSize_bformOfPropSchema_le env S hS hSz c
+  | majS _ _ _ _ _ _ =>
       simp only [bformOfPropSchema, BForm.bSize, PropSchema.bSizeMul, Nat.add_mul, Nat.mul_assoc]; omega
 
 private theorem propSchema_neg_sz {M R S s₀ a b : Nat} (_hS : 1 ≤ S)
@@ -332,7 +333,10 @@ private theorem propSchema_maj_sz {M₁ M₂ M₃ R S s₀ x₁ x₂ y₁ y₂ :
     rw [← Nat.add_mul]; exact Nat.mul_le_mul_right s₀ (by omega)
   dsimp only [K] at h2 hK; omega
 
-private theorem dag_cong_xor_bform {d s₀ R S Mp Mq D : Nat} (hS : 1 ≤ S)
+private def bool2BForm (isXor : Bool) (a b : BForm) : BForm :=
+  if isXor then ((a.and b.neg).or (a.neg.and b)) else ((a.neg.or b).and (b.neg.or a))
+
+private theorem dag_cong_bool2_bform (isXor : Bool) {d s₀ R S Mp Mq D : Nat} (hS : 1 ≤ S)
     {p₁ p₂ q₁ q₂ : BForm}
     (hp₁_D : p₁.bDepth ≤ D) (hp₂_D : p₂.bDepth ≤ D)
     (hq₁_D : q₁.bDepth ≤ D) (hq₂_D : q₂.bDepth ≤ D)
@@ -344,29 +348,60 @@ private theorem dag_cong_xor_bform {d s₀ R S Mp Mq D : Nat} (hS : 1 ≤ S)
     (hd : D + 63 ≤ d) :
     DAGDerives d ((2 * Mp + 2 * Mq + 5) * s₀ + (2 * Mp + 2 * Mq + 5) * (2 * Mp + 2 * Mq + 5) *
         (20 * (R + 20) * S + 400))
-      (((p₁.and q₁.neg).or (p₁.neg.and q₁)).iff ((p₂.and q₂.neg).or (p₂.neg.and q₂))) := by
+      ((bool2BForm isXor p₁ q₁).iff (bool2BForm isXor p₂ q₂)) := by
   subst hR_eq
-  have hnp := dag_cong_neg hderP (by omega)
-  have hnq := dag_cong_neg hderQ (by omega)
-  have hL := dag_cong_and hderP hnq (by simp only [BForm.bDepth]; omega)
-  have hR := dag_cong_and hnp hderQ (by simp only [BForm.bDepth]; omega)
-  refine (dag_cong_or hL hR (by simp only [BForm.bDepth]; omega)).mono (Nat.le_refl d) ?_
+  have hmax : ∀ {A₁ A₂ B₁ B₂ : Nat}, A₁ ≤ D + 2 → A₂ ≤ D + 2 → B₁ ≤ D + 2 → B₂ ≤ D + 2 →
+      max (max A₁ A₂) (max B₁ B₂) + 60 ≤ d := fun ha1 ha2 hb1 hb2 =>
+    Nat.le_trans (Nat.add_le_add_right (Nat.max_le.mpr
+      ⟨Nat.max_le.mpr ⟨ha1, ha2⟩, Nat.max_le.mpr ⟨hb1, hb2⟩⟩) 60) (by omega)
+  have hnp := dag_cong_neg hderP (Nat.le_trans (Nat.add_le_add_right (Nat.max_le.mpr ⟨hp₁_D, hp₂_D⟩) 60) (by omega))
+  have hnq := dag_cong_neg hderQ (Nat.le_trans (Nat.add_le_add_right (Nat.max_le.mpr ⟨hq₁_D, hq₂_D⟩) 60) (by omega))
   have hbd := propSchema_iff_sz (R := cDAGRule) (s₀ := s₀) hS hp₁_S hp₂_S hq₁_S hq₂_S
-  have hsum : (cDAGRule + 20) * (q₁.bSize + q₂.bSize) +
-      (cDAGRule + 20) * (p₁.bSize + p₂.bSize + (q₁.bSize + 1) + (q₂.bSize + 1)) +
-      (cDAGRule + 20) * (p₁.bSize + p₂.bSize) +
-      (cDAGRule + 20) * (p₁.bSize + 1 + (p₂.bSize + 1) + q₁.bSize + q₂.bSize) +
-      (cDAGRule + 20) * ((p₁.bSize + (q₁.bSize + 1) + 1) + (p₂.bSize + (q₂.bSize + 1) + 1) +
-        (p₁.bSize + 1 + q₁.bSize + 1) + (p₂.bSize + 1 + q₂.bSize + 1)) =
-      (cDAGRule + 20) * (5 * p₁.bSize + 5 * p₂.bSize + 5 * q₁.bSize + 5 * q₂.bSize + 12) := by
-    simp only [← Nat.mul_add]; congr 1; omega
-  clear hp₁_D hp₂_D hq₁_D hq₂_D hp₁_S hp₂_S hq₁_S hq₂_S hd hS hL hR hnp hnq hderP hderQ
-  simp only [BForm.bSize] at *
-  generalize hp₁_sz : p₁.bSize = a1 at hsum hbd ⊢
-  generalize hp₂_sz : p₂.bSize = b1 at hsum hbd ⊢
-  generalize hq₁_sz : q₁.bSize = a2 at hsum hbd ⊢
-  generalize hq₂_sz : q₂.bSize = b2 at hsum hbd ⊢
-  omega
+  cases isXor
+  · have hL := dag_cong_or hnp hderQ (hmax (by simp [BForm.bDepth]; omega) (by simp [BForm.bDepth]; omega)
+      (Nat.le_trans hq₁_D (by omega)) (Nat.le_trans hq₂_D (by omega)))
+    have hR := dag_cong_or hnq hderP (hmax (by simp [BForm.bDepth]; omega) (by simp [BForm.bDepth]; omega)
+      (Nat.le_trans hp₁_D (by omega)) (Nat.le_trans hp₂_D (by omega)))
+    refine (dag_cong_and hL hR (hmax
+      (Nat.add_le_add_right (Nat.max_le.mpr ⟨by simp [BForm.bDepth]; omega, Nat.le_trans hq₁_D (by omega)⟩) 1)
+      (Nat.add_le_add_right (Nat.max_le.mpr ⟨by simp [BForm.bDepth]; omega, Nat.le_trans hq₂_D (by omega)⟩) 1)
+      (Nat.add_le_add_right (Nat.max_le.mpr ⟨by simp [BForm.bDepth]; omega, Nat.le_trans hp₁_D (by omega)⟩) 1)
+      (Nat.add_le_add_right (Nat.max_le.mpr ⟨by simp [BForm.bDepth]; omega, Nat.le_trans hp₂_D (by omega)⟩) 1))).mono
+        (Nat.le_refl d) ?_
+    have hsum : (cDAGRule + 20) * (p₁.bSize + p₂.bSize) +
+        (cDAGRule + 20) * (p₁.bSize + 1 + (p₂.bSize + 1) + q₁.bSize + q₂.bSize) +
+        (cDAGRule + 20) * (q₁.bSize + q₂.bSize) +
+        (cDAGRule + 20) * (q₁.bSize + 1 + (q₂.bSize + 1) + p₁.bSize + p₂.bSize) +
+        (cDAGRule + 20) * ((p₁.bSize + 1 + q₁.bSize + 1) + (p₂.bSize + 1 + q₂.bSize + 1) +
+          (q₁.bSize + 1 + p₁.bSize + 1) + (q₂.bSize + 1 + p₂.bSize + 1)) =
+        (cDAGRule + 20) * (5 * p₁.bSize + 5 * p₂.bSize + 5 * q₁.bSize + 5 * q₂.bSize + 12) := by
+      simp only [← Nat.mul_add]; congr 1; omega
+    clear hp₁_D hp₂_D hq₁_D hq₂_D hp₁_S hp₂_S hq₁_S hq₂_S hd hS hL hR hnp hnq hderP hderQ
+    simp only [BForm.bSize] at *
+    generalize p₁.bSize = a1 at hsum hbd ⊢; generalize p₂.bSize = b1 at hsum hbd ⊢
+    generalize q₁.bSize = a2 at hsum hbd ⊢; generalize q₂.bSize = b2 at hsum hbd ⊢; omega
+  · have hL := dag_cong_and hderP hnq (hmax (Nat.le_trans hp₁_D (by omega)) (Nat.le_trans hp₂_D (by omega))
+      (by simp [BForm.bDepth]; omega) (by simp [BForm.bDepth]; omega))
+    have hR := dag_cong_and hnp hderQ (hmax (by simp [BForm.bDepth]; omega) (by simp [BForm.bDepth]; omega)
+      (Nat.le_trans hq₁_D (by omega)) (Nat.le_trans hq₂_D (by omega)))
+    refine (dag_cong_or hL hR (hmax
+      (Nat.add_le_add_right (Nat.max_le.mpr ⟨Nat.le_trans hp₁_D (by omega), by simp [BForm.bDepth]; omega⟩) 1)
+      (Nat.add_le_add_right (Nat.max_le.mpr ⟨Nat.le_trans hp₂_D (by omega), by simp [BForm.bDepth]; omega⟩) 1)
+      (Nat.add_le_add_right (Nat.max_le.mpr ⟨by simp [BForm.bDepth]; omega, Nat.le_trans hq₁_D (by omega)⟩) 1)
+      (Nat.add_le_add_right (Nat.max_le.mpr ⟨by simp [BForm.bDepth]; omega, Nat.le_trans hq₂_D (by omega)⟩) 1))).mono
+        (Nat.le_refl d) ?_
+    have hsum : (cDAGRule + 20) * (q₁.bSize + q₂.bSize) +
+        (cDAGRule + 20) * (p₁.bSize + p₂.bSize + (q₁.bSize + 1) + (q₂.bSize + 1)) +
+        (cDAGRule + 20) * (p₁.bSize + p₂.bSize) +
+        (cDAGRule + 20) * (p₁.bSize + 1 + (p₂.bSize + 1) + q₁.bSize + q₂.bSize) +
+        (cDAGRule + 20) * ((p₁.bSize + (q₁.bSize + 1) + 1) + (p₂.bSize + (q₂.bSize + 1) + 1) +
+          (p₁.bSize + 1 + q₁.bSize + 1) + (p₂.bSize + 1 + q₂.bSize + 1)) =
+        (cDAGRule + 20) * (5 * p₁.bSize + 5 * p₂.bSize + 5 * q₁.bSize + 5 * q₂.bSize + 12) := by
+      simp only [← Nat.mul_add]; congr 1; omega
+    clear hp₁_D hp₂_D hq₁_D hq₂_D hp₁_S hp₂_S hq₁_S hq₂_S hd hS hL hR hnp hnq hderP hderQ
+    simp only [BForm.bSize] at *
+    generalize p₁.bSize = a1 at hsum hbd ⊢; generalize p₂.bSize = b1 at hsum hbd ⊢
+    generalize q₁.bSize = a2 at hsum hbd ⊢; generalize q₂.bSize = b2 at hsum hbd ⊢; omega
 
 /-- Structural congruence lifting through `bformOfPropSchema`: given pointwise equivalences
 `env₁ i ↔ env₂ i` in size `s₀`, derives `bformOfPropSchema env₁ p ↔ bformOfPropSchema env₂ p`
@@ -379,188 +414,182 @@ theorem dag_cong_propSchema {d s₀ D S : Nat} {env₁ env₂ : Nat → BForm}
     ∀ p : PropSchema, D + p.bDepthPad + 66 ≤ d →
       DAGDerives d (p.bSizeMul * s₀ +
           p.bSizeMul * p.bSizeMul * (20 * (cDAGRule + 20) * S + 400))
-        ((bformOfPropSchema env₁ p).iff (bformOfPropSchema env₂ p))
-  | .atom i, _ => by
+        ((bformOfPropSchema env₁ p).iff (bformOfPropSchema env₂ p)) := by
+  intro p hd
+  let d1 := bDepth_bformOfPropSchema_le env₁ D hD₁
+  let d2 := bDepth_bformOfPropSchema_le env₂ D hD₂
+  let s1 := bSize_bformOfPropSchema_le env₁ S hS hS₁
+  let s2 := bSize_bformOfPropSchema_le env₂ S hS hS₂
+  have hD2 : ∀ a b : PropSchema,
+      max (max (bformOfPropSchema env₁ a).bDepth (bformOfPropSchema env₂ a).bDepth)
+          (max (bformOfPropSchema env₁ b).bDepth (bformOfPropSchema env₂ b).bDepth) ≤
+        D + max a.bDepthPad b.bDepthPad := fun a b =>
+    Nat.max_le.mpr
+      ⟨Nat.max_le.mpr ⟨Nat.le_trans (d1 a) (Nat.add_le_add_left (Nat.le_max_left _ _) D),
+         Nat.le_trans (d2 a) (Nat.add_le_add_left (Nat.le_max_left _ _) D)⟩,
+       Nat.max_le.mpr ⟨Nat.le_trans (d1 b) (Nat.add_le_add_left (Nat.le_max_right _ _) D),
+         Nat.le_trans (d2 b) (Nat.add_le_add_left (Nat.le_max_right _ _) D)⟩⟩
+  induction p with
+  | atom i =>
       refine (hpt i).mono (Nat.le_refl d) ?_
       simp only [PropSchema.bSizeMul, Nat.one_mul]; omega
-  | .const b, hd => by
+  | const b =>
       have hR := cDAGRule_ge_2000
       cases b <;> dsimp only [bformOfPropSchema] <;>
         exact (dag_iff_refl (d := d) _ (by simp [BForm.bDepth]; omega)).mono (Nat.le_refl d)
           (by simp [PropSchema.bSizeMul, BForm.bSize]; generalize cDAGRule = R at hR ⊢; omega)
-  | .neg p, hd => by
-      have ih := dag_cong_propSchema hS hD₁ hD₂ hS₁ hS₂ hpt p (by dsimp only [PropSchema.bDepthPad] at hd; omega)
-      have hDp1 := bDepth_bformOfPropSchema_le env₁ D hD₁ p
-      have hDp2 := bDepth_bformOfPropSchema_le env₂ D hD₂ p
-      have hSp1 := bSize_bformOfPropSchema_le env₁ S hS hS₁ p
-      have hSp2 := bSize_bformOfPropSchema_le env₂ S hS hS₂ p
-      refine (dag_cong_neg ih (by dsimp only [PropSchema.bDepthPad] at hd; omega)).mono (Nat.le_refl d) ?_
+  | neg p ihp =>
+      have ih := ihp (by dsimp only [PropSchema.bDepthPad] at hd; omega)
+      refine (dag_cong_neg ih (Nat.le_trans (Nat.add_le_add_right (Nat.max_le.mpr ⟨d1 p, d2 p⟩) 60)
+        (by dsimp only [PropSchema.bDepthPad] at hd; omega))).mono (Nat.le_refl d) ?_
       dsimp only [PropSchema.bSizeMul]
-      exact propSchema_neg_sz hS hSp1 hSp2
-  | .and p q, hd | .or p q, hd => by
-      have ihp := dag_cong_propSchema hS hD₁ hD₂ hS₁ hS₂ hpt p (by dsimp only [PropSchema.bDepthPad] at hd; omega)
-      have ihq := dag_cong_propSchema hS hD₁ hD₂ hS₁ hS₂ hpt q (by dsimp only [PropSchema.bDepthPad] at hd; omega)
-      have hDp1 := bDepth_bformOfPropSchema_le env₁ D hD₁ p
-      have hDp2 := bDepth_bformOfPropSchema_le env₂ D hD₂ p
-      have hDq1 := bDepth_bformOfPropSchema_le env₁ D hD₁ q
-      have hDq2 := bDepth_bformOfPropSchema_le env₂ D hD₂ q
-      have hSp1 := bSize_bformOfPropSchema_le env₁ S hS hS₁ p
-      have hSp2 := bSize_bformOfPropSchema_le env₂ S hS hS₂ p
-      have hSq1 := bSize_bformOfPropSchema_le env₁ S hS hS₁ q
-      have hSq2 := bSize_bformOfPropSchema_le env₂ S hS hS₂ q
-      have hbd := propSchema_bin_sz (R := cDAGRule) (s₀ := s₀) hSp1 hSp2 hSq1 hSq2
+      exact propSchema_neg_sz hS (s1 p) (s2 p)
+  | and p q ihp ihq =>
+      have hp := ihp (by dsimp only [PropSchema.bDepthPad] at hd; omega)
+      have hq := ihq (by dsimp only [PropSchema.bDepthPad] at hd; omega)
       dsimp only [bformOfPropSchema, PropSchema.bSizeMul]
-      first
-        | exact (dag_cong_and ihp ihq (by dsimp only [PropSchema.bDepthPad] at hd; omega)).mono (Nat.le_refl d) hbd
-        | exact (dag_cong_or ihp ihq (by dsimp only [PropSchema.bDepthPad] at hd; omega)).mono (Nat.le_refl d) hbd
-  | .imp p q, hd => by
-      have ihp := dag_cong_propSchema hS hD₁ hD₂ hS₁ hS₂ hpt p (by dsimp only [PropSchema.bDepthPad] at hd; omega)
-      have ihq := dag_cong_propSchema hS hD₁ hD₂ hS₁ hS₂ hpt q (by dsimp only [PropSchema.bDepthPad] at hd; omega)
-      have hDp1 := bDepth_bformOfPropSchema_le env₁ D hD₁ p
-      have hDp2 := bDepth_bformOfPropSchema_le env₂ D hD₂ p
-      have hDq1 := bDepth_bformOfPropSchema_le env₁ D hD₁ q
-      have hDq2 := bDepth_bformOfPropSchema_le env₂ D hD₂ q
-      have hSp1 := bSize_bformOfPropSchema_le env₁ S hS hS₁ p
-      have hSp2 := bSize_bformOfPropSchema_le env₂ S hS hS₂ p
-      have hSq1 := bSize_bformOfPropSchema_le env₁ S hS hS₁ q
-      have hSq2 := bSize_bformOfPropSchema_le env₂ S hS hS₂ q
-      have hnp := dag_cong_neg ihp (by dsimp only [PropSchema.bDepthPad] at hd; omega)
-      refine (dag_cong_or hnp ihq (by simp only [BForm.bDepth]; dsimp only [PropSchema.bDepthPad] at hd; omega)).mono
+      exact (dag_cong_and hp hq (Nat.le_trans (Nat.add_le_add_right (hD2 p q) 60)
+        (by dsimp only [PropSchema.bDepthPad] at hd; omega))).mono (Nat.le_refl d)
+        (propSchema_bin_sz (R := cDAGRule) (s₀ := s₀) (s1 p) (s2 p) (s1 q) (s2 q))
+  | or p q ihp ihq =>
+      have hp := ihp (by dsimp only [PropSchema.bDepthPad] at hd; omega)
+      have hq := ihq (by dsimp only [PropSchema.bDepthPad] at hd; omega)
+      dsimp only [bformOfPropSchema, PropSchema.bSizeMul]
+      exact (dag_cong_or hp hq (Nat.le_trans (Nat.add_le_add_right (hD2 p q) 60)
+        (by dsimp only [PropSchema.bDepthPad] at hd; omega))).mono (Nat.le_refl d)
+        (propSchema_bin_sz (R := cDAGRule) (s₀ := s₀) (s1 p) (s2 p) (s1 q) (s2 q))
+  | imp p q ihp ihq =>
+      have hp := ihp (by dsimp only [PropSchema.bDepthPad] at hd; omega)
+      have hq := ihq (by dsimp only [PropSchema.bDepthPad] at hd; omega)
+      have hnp := dag_cong_neg hp (Nat.le_trans (Nat.add_le_add_right (Nat.max_le.mpr ⟨d1 p, d2 p⟩) 60)
+        (by dsimp only [PropSchema.bDepthPad] at hd; omega))
+      have hd1 := d1 p; have hd2 := d2 p; have hd3 := d1 q; have hd4 := d2 q
+      refine (dag_cong_or hnp hq (by simp only [BForm.bDepth]; dsimp only [PropSchema.bDepthPad] at hd; omega)).mono
         (Nat.le_refl d) ?_
       dsimp only [BForm.bSize, PropSchema.bSizeMul]
-      have hbd := propSchema_imp_sz (R := cDAGRule) (s₀ := s₀) hS hSp1 hSp2 hSq1 hSq2
-      clear hnp ihp ihq; omega
-  | .iff p q, hd | .xorS p q, hd => by
-      have ihp := dag_cong_propSchema hS hD₁ hD₂ hS₁ hS₂ hpt p (by dsimp only [PropSchema.bDepthPad] at hd; omega)
-      have ihq := dag_cong_propSchema hS hD₁ hD₂ hS₁ hS₂ hpt q (by dsimp only [PropSchema.bDepthPad] at hd; omega)
-      have hDp1 := bDepth_bformOfPropSchema_le env₁ D hD₁ p
-      have hDp2 := bDepth_bformOfPropSchema_le env₂ D hD₂ p
-      have hDq1 := bDepth_bformOfPropSchema_le env₁ D hD₁ q
-      have hDq2 := bDepth_bformOfPropSchema_le env₂ D hD₂ q
-      have hSp1 := bSize_bformOfPropSchema_le env₁ S hS hS₁ p
-      have hSp2 := bSize_bformOfPropSchema_le env₂ S hS hS₂ p
-      have hSq1 := bSize_bformOfPropSchema_le env₁ S hS hS₁ q
-      have hSq2 := bSize_bformOfPropSchema_le env₂ S hS hS₂ q
-      have hnp := dag_cong_neg ihp (by dsimp only [PropSchema.bDepthPad] at hd; omega)
-      have hnq := dag_cong_neg ihq (by dsimp only [PropSchema.bDepthPad] at hd; omega)
-      have hbd := propSchema_iff_sz (R := cDAGRule) (s₀ := s₀) hS hSp1 hSp2 hSq1 hSq2
+      have hbd := propSchema_imp_sz (R := cDAGRule) (s₀ := s₀) hS (s1 p) (s2 p) (s1 q) (s2 q)
+      clear hnp hp hq; omega
+  | iff p q ihp ihq =>
+      have hp := ihp (by dsimp only [PropSchema.bDepthPad] at hd; omega)
+      have hq := ihq (by dsimp only [PropSchema.bDepthPad] at hd; omega)
       dsimp only [bformOfPropSchema, PropSchema.bSizeMul]
-      first
-        | (have hL := dag_cong_or hnp ihq (by simp only [BForm.bDepth]; dsimp only [PropSchema.bDepthPad] at hd; omega)
-           have hR := dag_cong_or hnq ihp (by simp only [BForm.bDepth]; dsimp only [PropSchema.bDepthPad] at hd; omega)
-           refine (dag_cong_and hL hR
-             (by simp only [BForm.bDepth]; dsimp only [PropSchema.bDepthPad] at hd; omega)).mono (Nat.le_refl d) ?_
-           have hsum : (cDAGRule + 20) * ((bformOfPropSchema env₁ p).bSize + (bformOfPropSchema env₂ p).bSize) +
-               (cDAGRule + 20) * ((bformOfPropSchema env₁ p).bSize + 1 + ((bformOfPropSchema env₂ p).bSize + 1) +
-                 (bformOfPropSchema env₁ q).bSize + (bformOfPropSchema env₂ q).bSize) +
-               (cDAGRule + 20) * ((bformOfPropSchema env₁ q).bSize + (bformOfPropSchema env₂ q).bSize) +
-               (cDAGRule + 20) * ((bformOfPropSchema env₁ q).bSize + 1 + ((bformOfPropSchema env₂ q).bSize + 1) +
-                 (bformOfPropSchema env₁ p).bSize + (bformOfPropSchema env₂ p).bSize) +
-               (cDAGRule + 20) * (((bformOfPropSchema env₁ p).bSize + 1 + (bformOfPropSchema env₁ q).bSize + 1) +
-                 ((bformOfPropSchema env₂ p).bSize + 1 + (bformOfPropSchema env₂ q).bSize + 1) +
-                 ((bformOfPropSchema env₁ q).bSize + 1 + (bformOfPropSchema env₁ p).bSize + 1) +
-                 ((bformOfPropSchema env₂ q).bSize + 1 + (bformOfPropSchema env₂ p).bSize + 1)) =
-               (cDAGRule + 20) * (5 * (bformOfPropSchema env₁ p).bSize + 5 * (bformOfPropSchema env₂ p).bSize +
-                 5 * (bformOfPropSchema env₁ q).bSize + 5 * (bformOfPropSchema env₂ q).bSize + 12) := by
-             simp only [← Nat.mul_add]; congr 1; omega
-           simp only [BForm.bSize] at *; clear hL hR hnp hnq ihp ihq; omega)
-        | (have hL := dag_cong_and ihp hnq (by simp only [BForm.bDepth]; dsimp only [PropSchema.bDepthPad] at hd; omega)
-           have hR := dag_cong_and hnp ihq (by simp only [BForm.bDepth]; dsimp only [PropSchema.bDepthPad] at hd; omega)
-           refine (dag_cong_or hL hR
-             (by simp only [BForm.bDepth]; dsimp only [PropSchema.bDepthPad] at hd; omega)).mono (Nat.le_refl d) ?_
-           have hsum : (cDAGRule + 20) * ((bformOfPropSchema env₁ q).bSize + (bformOfPropSchema env₂ q).bSize) +
-               (cDAGRule + 20) * ((bformOfPropSchema env₁ p).bSize + (bformOfPropSchema env₂ p).bSize +
-                 ((bformOfPropSchema env₁ q).bSize + 1) + ((bformOfPropSchema env₂ q).bSize + 1)) +
-               (cDAGRule + 20) * ((bformOfPropSchema env₁ p).bSize + (bformOfPropSchema env₂ p).bSize) +
-               (cDAGRule + 20) * ((bformOfPropSchema env₁ p).bSize + 1 + ((bformOfPropSchema env₂ p).bSize + 1) +
-                 (bformOfPropSchema env₁ q).bSize + (bformOfPropSchema env₂ q).bSize) +
-               (cDAGRule + 20) * (((bformOfPropSchema env₁ p).bSize + ((bformOfPropSchema env₁ q).bSize + 1) + 1) +
-                 ((bformOfPropSchema env₂ p).bSize + ((bformOfPropSchema env₂ q).bSize + 1) + 1) +
-                 ((bformOfPropSchema env₁ p).bSize + 1 + (bformOfPropSchema env₁ q).bSize + 1) +
-                 ((bformOfPropSchema env₂ p).bSize + 1 + (bformOfPropSchema env₂ q).bSize + 1)) =
-               (cDAGRule + 20) * (5 * (bformOfPropSchema env₁ p).bSize + 5 * (bformOfPropSchema env₂ p).bSize +
-                 5 * (bformOfPropSchema env₁ q).bSize + 5 * (bformOfPropSchema env₂ q).bSize + 12) := by
-             simp only [← Nat.mul_add]; congr 1; omega
-           simp only [BForm.bSize] at *; clear hL hR hnp hnq ihp ihq; omega)
-  | .majS a b c, hd => by
-      have hpad := fun (x : PropSchema) => Nat.zero_le x.bDepthPad
-      have iha := dag_cong_propSchema hS hD₁ hD₂ hS₁ hS₂ hpt a
-        (by dsimp only [PropSchema.bDepthPad] at hd ⊢; omega)
-      have ihb := dag_cong_propSchema hS hD₁ hD₂ hS₁ hS₂ hpt b
-        (by dsimp only [PropSchema.bDepthPad] at hd ⊢; omega)
-      have ihc := dag_cong_propSchema hS hD₁ hD₂ hS₁ hS₂ hpt c
-        (by dsimp only [PropSchema.bDepthPad] at hd ⊢; omega)
-      have hDa1 := bDepth_bformOfPropSchema_le env₁ D hD₁ a
-      have hDa2 := bDepth_bformOfPropSchema_le env₂ D hD₂ a
-      have hDb1 := bDepth_bformOfPropSchema_le env₁ D hD₁ b
-      have hDb2 := bDepth_bformOfPropSchema_le env₂ D hD₂ b
-      have hDc1 := bDepth_bformOfPropSchema_le env₁ D hD₁ c
-      have hDc2 := bDepth_bformOfPropSchema_le env₂ D hD₂ c
-      have hSa1 := bSize_bformOfPropSchema_le env₁ S hS hS₁ a
-      have hSa2 := bSize_bformOfPropSchema_le env₂ S hS hS₂ a
-      have hSb1 := bSize_bformOfPropSchema_le env₁ S hS hS₁ b
-      have hSb2 := bSize_bformOfPropSchema_le env₂ S hS hS₂ b
-      have hSc1 := bSize_bformOfPropSchema_le env₁ S hS hS₁ c
-      have hSc2 := bSize_bformOfPropSchema_le env₂ S hS hS₂ c
+      exact dag_cong_bool2_bform false hS (D := D + max p.bDepthPad q.bDepthPad)
+        (Nat.le_trans (d1 p) (Nat.add_le_add_left (Nat.le_max_left _ _) D))
+        (Nat.le_trans (d2 p) (Nat.add_le_add_left (Nat.le_max_left _ _) D))
+        (Nat.le_trans (d1 q) (Nat.add_le_add_left (Nat.le_max_right _ _) D))
+        (Nat.le_trans (d2 q) (Nat.add_le_add_left (Nat.le_max_right _ _) D))
+        (s1 p) (s2 p) (s1 q) (s2 q) rfl hp hq (by dsimp only [PropSchema.bDepthPad] at hd; omega)
+  | xorS p q ihp ihq =>
+      have hp := ihp (by dsimp only [PropSchema.bDepthPad] at hd; omega)
+      have hq := ihq (by dsimp only [PropSchema.bDepthPad] at hd; omega)
+      dsimp only [bformOfPropSchema, PropSchema.bSizeMul]
+      exact dag_cong_bool2_bform true hS (D := D + max p.bDepthPad q.bDepthPad)
+        (Nat.le_trans (d1 p) (Nat.add_le_add_left (Nat.le_max_left _ _) D))
+        (Nat.le_trans (d2 p) (Nat.add_le_add_left (Nat.le_max_left _ _) D))
+        (Nat.le_trans (d1 q) (Nat.add_le_add_left (Nat.le_max_right _ _) D))
+        (Nat.le_trans (d2 q) (Nat.add_le_add_left (Nat.le_max_right _ _) D))
+        (s1 p) (s2 p) (s1 q) (s2 q) rfl hp hq (by dsimp only [PropSchema.bDepthPad] at hd; omega)
+  | majS a b c iha ihb ihc =>
+      have ha := iha (by dsimp only [PropSchema.bDepthPad] at hd ⊢; omega)
+      have hb := ihb (by dsimp only [PropSchema.bDepthPad] at hd ⊢; omega)
+      have hc := ihc (by dsimp only [PropSchema.bDepthPad] at hd ⊢; omega)
       let Dab := D + max a.bDepthPad b.bDepthPad
-      have h1 := dag_cong_and iha ihb (by dsimp only [PropSchema.bDepthPad] at hd ⊢; omega)
+      have hDa1' : (bformOfPropSchema env₁ a).bDepth ≤ Dab :=
+        Nat.le_trans (d1 a) (Nat.add_le_add_left (Nat.le_max_left _ _) D)
+      have hDa2' : (bformOfPropSchema env₂ a).bDepth ≤ Dab :=
+        Nat.le_trans (d2 a) (Nat.add_le_add_left (Nat.le_max_left _ _) D)
+      have hDb1' : (bformOfPropSchema env₁ b).bDepth ≤ Dab :=
+        Nat.le_trans (d1 b) (Nat.add_le_add_left (Nat.le_max_right _ _) D)
+      have hDb2' : (bformOfPropSchema env₂ b).bDepth ≤ Dab :=
+        Nat.le_trans (d2 b) (Nat.add_le_add_left (Nat.le_max_right _ _) D)
+      have hDab_le : Dab ≤ D + max (max a.bDepthPad b.bDepthPad) c.bDepthPad :=
+        Nat.add_le_add_left (Nat.le_max_left _ _) D
+      have hDc_le : D + c.bDepthPad ≤ D + max (max a.bDepthPad b.bDepthPad) c.bDepthPad :=
+        Nat.add_le_add_left (Nat.le_max_right _ _) D
+      have h1 := dag_cong_and ha hb (Nat.le_trans (Nat.add_le_add_right (Nat.max_le.mpr
+        ⟨Nat.le_trans hDa1' hDab_le, Nat.le_trans hDa2' hDab_le⟩ |> fun h12 =>
+        Nat.max_le.mpr ⟨h12, Nat.max_le.mpr ⟨Nat.le_trans hDb1' hDab_le, Nat.le_trans hDb2' hDab_le⟩⟩) 60)
+        (by dsimp only [PropSchema.bDepthPad] at hd; omega))
       have h1_sz : (bformOfPropSchema env₁ (.and a b)).bSize ≤ (a.bSizeMul + b.bSizeMul + 1) * S := by
+        have := s1 a; have := s1 b
         dsimp only [bformOfPropSchema, BForm.bSize]; rw [Nat.add_mul, Nat.add_mul, Nat.one_mul]; omega
       have h1_sz2 : (bformOfPropSchema env₂ (.and a b)).bSize ≤ (a.bSizeMul + b.bSizeMul + 1) * S := by
+        have := s2 a; have := s2 b
         dsimp only [bformOfPropSchema, BForm.bSize]; rw [Nat.add_mul, Nat.add_mul, Nat.one_mul]; omega
-      have h1_m := h1.mono (Nat.le_refl d) (propSchema_bin_sz (R := cDAGRule) (s₀ := s₀) hSa1 hSa2 hSb1 hSb2)
-      have hxor := dag_cong_xor_bform hS (D := Dab) (by omega) (by omega) (by omega) (by omega)
-        hSa1 hSa2 hSb1 hSb2 rfl iha ihb
-        (by dsimp only [Dab, PropSchema.bDepthPad] at hd ⊢; omega)
-      have hxor_D1 : (((bformOfPropSchema env₁ a).and (bformOfPropSchema env₁ b).neg).or
-          ((bformOfPropSchema env₁ a).neg.and (bformOfPropSchema env₁ b))).bDepth ≤ Dab + 3 := by
-        simp only [BForm.bDepth, Dab]; omega
-      have hxor_D2 : (((bformOfPropSchema env₂ a).and (bformOfPropSchema env₂ b).neg).or
-          ((bformOfPropSchema env₂ a).neg.and (bformOfPropSchema env₂ b))).bDepth ≤ Dab + 3 := by
-        simp only [BForm.bDepth, Dab]; omega
+      have h1_m := h1.mono (Nat.le_refl d) (propSchema_bin_sz (R := cDAGRule) (s₀ := s₀) (s1 a) (s2 a) (s1 b) (s2 b))
+      have hxor := dag_cong_bool2_bform true hS hDa1' hDa2' hDb1' hDb2' (s1 a) (s2 a) (s1 b) (s2 b) rfl ha hb
+        (Nat.le_trans (Nat.add_le_add_right hDab_le 63) (by dsimp only [PropSchema.bDepthPad] at hd; omega))
+      have hxD : ∀ {p q : BForm}, p.bDepth ≤ Dab → q.bDepth ≤ Dab →
+          ((p.and q.neg).or (p.neg.and q)).bDepth ≤ Dab + 3 := fun {p q} hp hq => by
+        simp only [BForm.bDepth]
+        exact Nat.add_le_add_right (Nat.max_le.mpr
+          ⟨Nat.add_le_add_right (Nat.max_le.mpr ⟨by omega, by omega⟩) 1,
+           Nat.add_le_add_right (Nat.max_le.mpr ⟨by omega, by omega⟩) 1⟩) 1
+      have hxor_D1 := hxD hDa1' hDb1'
+      have hxor_D2 := hxD hDa2' hDb2'
       have hxor_S1 : (bformOfPropSchema env₁ (.xorS a b)).bSize ≤
           (2 * a.bSizeMul + 2 * b.bSizeMul + 5) * S := by
+        have := s1 a; have := s1 b
         simp only [bformOfPropSchema, BForm.bSize, Nat.add_mul, Nat.mul_assoc]; omega
       have hxor_S2 : (bformOfPropSchema env₂ (.xorS a b)).bSize ≤
           (2 * a.bSizeMul + 2 * b.bSizeMul + 5) * S := by
+        have := s2 a; have := s2 b
         simp only [bformOfPropSchema, BForm.bSize, Nat.add_mul, Nat.mul_assoc]; omega
-      have h2 := dag_cong_and hxor ihc (by
-        dsimp only [Dab, PropSchema.bDepthPad] at hd hxor_D1 hxor_D2 ⊢; omega)
-      have h1_D1 : ((bformOfPropSchema env₁ a).and (bformOfPropSchema env₁ b)).bDepth ≤ Dab + 1 := by
-        simp only [BForm.bDepth, Dab]; omega
-      have h1_D2 : ((bformOfPropSchema env₂ a).and (bformOfPropSchema env₂ b)).bDepth ≤ Dab + 1 := by
-        simp only [BForm.bDepth, Dab]; omega
+      have h2 := dag_cong_and hxor hc (Nat.le_trans (Nat.add_le_add_right (Nat.max_le.mpr
+        ⟨Nat.max_le.mpr ⟨Nat.le_trans hxor_D1 (Nat.add_le_add_right hDab_le 3),
+          Nat.le_trans hxor_D2 (Nat.add_le_add_right hDab_le 3)⟩,
+         Nat.max_le.mpr ⟨Nat.le_trans (d1 c) (Nat.le_trans hDc_le (Nat.le_add_right _ 3)),
+          Nat.le_trans (d2 c) (Nat.le_trans hDc_le (Nat.le_add_right _ 3))⟩⟩) 60)
+        (by dsimp only [PropSchema.bDepthPad] at hd; omega))
+      have h1_D1 : ((bformOfPropSchema env₁ a).and (bformOfPropSchema env₁ b)).bDepth ≤
+          D + max (max a.bDepthPad b.bDepthPad) c.bDepthPad + 1 :=
+        Nat.add_le_add_right (Nat.max_le.mpr ⟨Nat.le_trans hDa1' hDab_le, Nat.le_trans hDb1' hDab_le⟩) 1
+      have h1_D2 : ((bformOfPropSchema env₂ a).and (bformOfPropSchema env₂ b)).bDepth ≤
+          D + max (max a.bDepthPad b.bDepthPad) c.bDepthPad + 1 :=
+        Nat.add_le_add_right (Nat.max_le.mpr ⟨Nat.le_trans hDa2' hDab_le, Nat.le_trans hDb2' hDab_le⟩) 1
       have h2_D1 : (((bformOfPropSchema env₁ a).and (bformOfPropSchema env₁ b).neg).or
           ((bformOfPropSchema env₁ a).neg.and (bformOfPropSchema env₁ b)) |>.and
-          (bformOfPropSchema env₁ c)).bDepth ≤ max (Dab + 3) (D + c.bDepthPad) + 1 := by
-        simp only [BForm.bDepth]; omega
+          (bformOfPropSchema env₁ c)).bDepth ≤
+          D + max (max a.bDepthPad b.bDepthPad) c.bDepthPad + 4 :=
+        Nat.add_le_add_right (Nat.max_le.mpr ⟨Nat.le_trans hxor_D1 (Nat.add_le_add_right hDab_le 3),
+          Nat.le_trans (d1 c) (Nat.le_trans hDc_le (Nat.le_add_right _ 3))⟩) 1
       have h2_D2 : (((bformOfPropSchema env₂ a).and (bformOfPropSchema env₂ b).neg).or
           ((bformOfPropSchema env₂ a).neg.and (bformOfPropSchema env₂ b)) |>.and
-          (bformOfPropSchema env₂ c)).bDepth ≤ max (Dab + 3) (D + c.bDepthPad) + 1 := by
-        simp only [BForm.bDepth]; omega
+          (bformOfPropSchema env₂ c)).bDepth ≤
+          D + max (max a.bDepthPad b.bDepthPad) c.bDepthPad + 4 :=
+        Nat.add_le_add_right (Nat.max_le.mpr ⟨Nat.le_trans hxor_D2 (Nat.add_le_add_right hDab_le 3),
+          Nat.le_trans (d2 c) (Nat.le_trans hDc_le (Nat.le_add_right _ 3))⟩) 1
       have h2_m := h2.mono (Nat.le_refl d)
-        (propSchema_bin_sz (R := cDAGRule) (s₀ := s₀) hxor_S1 hxor_S2 hSc1 hSc2)
+        (propSchema_bin_sz (R := cDAGRule) (s₀ := s₀) hxor_S1 hxor_S2 (s1 c) (s2 c))
       have h2_S1 : (bformOfPropSchema env₁ (.and (.xorS a b) c)).bSize ≤
           (2 * a.bSizeMul + 2 * b.bSizeMul + 5 + c.bSizeMul + 1) * S := by
-        simp only [bformOfPropSchema, BForm.bSize, Nat.add_mul, Nat.one_mul, Nat.mul_assoc] at hxor_S1 ⊢
-        omega
+        have := s1 c
+        simp only [bformOfPropSchema, BForm.bSize, Nat.add_mul, Nat.one_mul, Nat.mul_assoc] at hxor_S1 ⊢; omega
       have h2_S2 : (bformOfPropSchema env₂ (.and (.xorS a b) c)).bSize ≤
           (2 * a.bSizeMul + 2 * b.bSizeMul + 5 + c.bSizeMul + 1) * S := by
-        simp only [bformOfPropSchema, BForm.bSize, Nat.add_mul, Nat.one_mul, Nat.mul_assoc] at hxor_S2 ⊢
-        omega
+        have := s2 c
+        simp only [bformOfPropSchema, BForm.bSize, Nat.add_mul, Nat.one_mul, Nat.mul_assoc] at hxor_S2 ⊢; omega
       dsimp only [bformOfPropSchema, PropSchema.bSizeMul] at h1_sz h1_sz2 h2_S1 h2_S2 ⊢
-      refine (dag_cong_or h1_m h2_m ?_).mono (Nat.le_refl d) ?_
-      · clear iha ihb ihc h1 hxor h2 h1_m h2_m hxor_S1 hxor_S2 h2_S1 h2_S2 h1_sz h1_sz2
-          hSa1 hSa2 hSb1 hSb2 hSc1 hSc2 hDa1 hDa2 hDb1 hDb2 hDc1 hDc2 hxor_D1 hxor_D2
-        dsimp only [PropSchema.bDepthPad, Dab] at hd h1_D1 h1_D2 h2_D1 h2_D2 ⊢
-        omega
-      · have hap := a.bSizeMul_pos; have hbp := b.bSizeMul_pos; have hcp := c.bSizeMul_pos
-        exact propSchema_maj_sz (by omega) (by omega) (by omega) h1_sz h1_sz2 h2_S1 h2_S2
+      refine (dag_cong_or h1_m h2_m (Nat.le_trans (Nat.add_le_add_right (Nat.max_le.mpr
+        ⟨Nat.max_le.mpr ⟨Nat.le_trans h1_D1 (by omega), Nat.le_trans h1_D2 (by omega)⟩,
+         Nat.max_le.mpr ⟨h2_D1, h2_D2⟩⟩) 60)
+        (by dsimp only [PropSchema.bDepthPad] at hd; omega))).mono (Nat.le_refl d) ?_
+      have hap := a.bSizeMul_pos; have hbp := b.bSizeMul_pos; have hcp := c.bSizeMul_pos
+      exact propSchema_maj_sz (by omega) (by omega) (by omega) h1_sz h1_sz2 h2_S1 h2_S2
 
 /-- Instantiates the fixed 3-bit boolean / 4-to-2 CSA gate schema `bfvGateSchema` directly as a
 `BForm` matching `bformTranslate ρ E (bfvGateForm ...)`. -/
 def bformBfvGate (g0 g1 g2 c0 c1 c2 c3 c4 c5 c6 : BForm) : BForm :=
   bformOfPropSchema (bformEnvOf [g0, g1, g2, c0, c1, c2, c3, c4, c5, c6]) bfvGateSchema
+
+private theorem bformEnvOf_tap_bound (P : BForm → Nat) (M : Nat)
+    {g0 g1 g2 : BForm} {t : Fin 7 → BForm}
+    (h0 : P g0 ≤ M) (h1 : P g1 ≤ M) (h2 : P g2 ≤ M)
+    (ht : ∀ r : Fin 7, P (t r) ≤ M) (hbot : P .bot ≤ M) :
+    ∀ i, P (bformEnvOf [g0, g1, g2, t 0, t 1, t 2, t 3, t 4, t 5, t 6] i) ≤ M := by
+  intro i
+  rcases i with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _
+  exacts [h0, h1, h2, ht 0, ht 1, ht 2, ht 3, ht 4, ht 5, ht 6, hbot]
 
 /-- Exact syntactic agreement between `bformTranslate` of `bfvGateForm` and `bformBfvGate`. -/
 theorem bformTranslate_bfvGateForm (ρ : Nat → Nat) (E : Nat → List BForm)
@@ -689,46 +718,50 @@ formula block is completely independent of `rem`. -/
 theorem bformBFVNode_eq_of_ge (spec : BFVSpec) (ρ : Nat → Nat) (E : Nat → List BForm) (a W : Nat) :
     ∀ (rem₁ rem₂ m : Nat),
       (m = 0 ∨ a ≤ 2 ^ rem₁ * m) → (m = 0 ∨ a ≤ 2 ^ rem₂ * m) →
-      bformBFVNode spec ρ E a W rem₁ m = bformBFVNode spec ρ E a W rem₂ m
-  | 0, 0, _, _, _ => rfl
-  | 0, rem₂ + 1, m, h1, _ => by
-      dsimp only [bformBFVNode]
-      by_cases ham : a ≤ m
-      · simp [ham]
-      · have hm0 : m = 0 := by
-          rcases h1 with rfl | h
-          · rfl
-          · simp only [Nat.pow_zero, Nat.one_mul] at h; omega
-        subst hm0; simp [ham]
-  | rem₁ + 1, 0, m, _, h2 => by
-      dsimp only [bformBFVNode]
-      by_cases ham : a ≤ m
-      · simp [ham]
-      · have hm0 : m = 0 := by
-          rcases h2 with rfl | h
-          · rfl
-          · simp only [Nat.pow_zero, Nat.one_mul] at h; omega
-        subst hm0; simp [ham]
-  | rem₁ + 1, rem₂ + 1, m, h1, h2 => by
-      dsimp only [bformBFVNode]
-      by_cases ham : a ≤ m
-      · simp [ham]
-      · by_cases hm0 : 0 < m
-        · simp only [ham, ↓reduceIte, hm0]
-          have h1' : a ≤ 2 ^ rem₁ * (2 * m) := by
-            rcases h1 with rfl | h; · omega
-            rw [Nat.pow_succ] at h; calc a ≤ 2 ^ rem₁ * 2 * m := h
-              _ = 2 ^ rem₁ * (2 * m) := Nat.mul_assoc _ _ _
-          have h2' : a ≤ 2 ^ rem₂ * (2 * m) := by
-            rcases h2 with rfl | h; · omega
-            rw [Nat.pow_succ] at h; calc a ≤ 2 ^ rem₂ * 2 * m := h
-              _ = 2 ^ rem₂ * (2 * m) := Nat.mul_assoc _ _ _
-          have hL := bformBFVNode_eq_of_ge spec ρ E a W rem₁ rem₂ (2 * m) (Or.inr h1') (Or.inr h2')
-          have hR := bformBFVNode_eq_of_ge spec ρ E a W rem₁ rem₂ (2 * m + 1)
-            (Or.inr (Nat.le_trans h1' (Nat.mul_le_mul_left _ (by omega))))
-            (Or.inr (Nat.le_trans h2' (Nat.mul_le_mul_left _ (by omega))))
-          rw [hL, hR]
-        · simp [ham, hm0]
+      bformBFVNode spec ρ E a W rem₁ m = bformBFVNode spec ρ E a W rem₂ m := by
+  have hm0_of : ∀ {k m : Nat}, m = 0 ∨ a ≤ 2 ^ k * m → ¬ a ≤ m → k = 0 → m = 0 := by
+    intro k m h hnam hk
+    rcases h with rfl | h
+    · rfl
+    · subst hk; simp only [Nat.pow_zero, Nat.one_mul] at h; omega
+  intro rem₁
+  induction rem₁ with
+  | zero =>
+      intro rem₂ m h1 h2
+      cases rem₂ with
+      | zero => rfl
+      | succ rem₂ =>
+          dsimp only [bformBFVNode]
+          by_cases ham : a ≤ m
+          · simp [ham]
+          · simp [hm0_of h1 ham rfl]
+  | succ rem₁ ih =>
+      intro rem₂ m h1 h2
+      cases rem₂ with
+      | zero =>
+          dsimp only [bformBFVNode]
+          by_cases ham : a ≤ m
+          · simp [ham]
+          · simp [hm0_of h2 ham rfl]
+      | succ rem₂ =>
+          dsimp only [bformBFVNode]
+          by_cases ham : a ≤ m
+          · simp [ham]
+          · by_cases hm0 : 0 < m
+            · simp only [ham, ↓reduceIte, hm0]
+              have hge : ∀ {k : Nat}, m = 0 ∨ a ≤ 2 ^ (k + 1) * m → a ≤ 2 ^ k * (2 * m) := by
+                intro k hk
+                rcases hk with rfl | h
+                · omega
+                · rw [Nat.pow_succ, Nat.mul_assoc] at h; exact h
+              have h1' := hge h1
+              have h2' := hge h2
+              have hL := ih rem₂ (2 * m) (Or.inr h1') (Or.inr h2')
+              have hR := ih rem₂ (2 * m + 1)
+                (Or.inr (Nat.le_trans h1' (Nat.mul_le_mul_left _ (by omega))))
+                (Or.inr (Nat.le_trans h2' (Nat.mul_le_mul_left _ (by omega))))
+              rw [hL, hR]
+            · simp [ham, hm0]
 
 /-- Logarithmic depth and polynomial size bounds for `bformCompileBFV`. -/
 theorem bformCompileBFV_bounds (spec : BFVSpec) :
@@ -885,34 +918,16 @@ theorem bformCompileBFV_bounds (spec : BFVSpec) :
               , bformTranslate (updateEnv (updateEnv ρ spec.mVar m) spec.jVar j) E spec.g1
               , bformTranslate (updateEnv (updateEnv ρ spec.mVar m) spec.jVar j) E spec.g2
               , tapVal 0, tapVal 1, tapVal 2, tapVal 3, tapVal 4, tapVal 5, tapVal 6 ]
-            have henvD : ∀ i, (env10 i).bDepth ≤ Dsub := by
-              intro i
-              match i with
-              | 0 => exact Nat.le_trans hg0.1 (by dsimp only [Dsub]; omega)
-              | 1 => exact Nat.le_trans hg1.1 (by dsimp only [Dsub]; omega)
-              | 2 => exact Nat.le_trans hg2.1 (by dsimp only [Dsub]; omega)
-              | 3 => exact (htap 0).1
-              | 4 => exact (htap 1).1
-              | 5 => exact (htap 2).1
-              | 6 => exact (htap 3).1
-              | 7 => exact (htap 4).1
-              | 8 => exact (htap 5).1
-              | 9 => exact (htap 6).1
-              | _ + 10 => exact Nat.zero_le _
-            have henvS : ∀ i, (env10 i).bSize ≤ Ssub := by
-              intro i
-              match i with
-              | 0 => exact Nat.le_trans hg0.2 hSg_le
-              | 1 => exact Nat.le_trans hg1.2 hSg_le
-              | 2 => exact Nat.le_trans hg2.2 hSg_le
-              | 3 => exact (htap 0).2
-              | 4 => exact (htap 1).2
-              | 5 => exact (htap 2).2
-              | 6 => exact (htap 3).2
-              | 7 => exact (htap 4).2
-              | 8 => exact (htap 5).2
-              | 9 => exact (htap 6).2
-              | _ + 10 => exact hSsub_pos
+            have henvD : ∀ i, (env10 i).bDepth ≤ Dsub :=
+              bformEnvOf_tap_bound BForm.bDepth Dsub
+                (Nat.le_trans hg0.1 (by dsimp only [Dsub]; omega))
+                (Nat.le_trans hg1.1 (by dsimp only [Dsub]; omega))
+                (Nat.le_trans hg2.1 (by dsimp only [Dsub]; omega))
+                (fun r => (htap r).1) (Nat.zero_le _)
+            have henvS : ∀ i, (env10 i).bSize ≤ Ssub :=
+              bformEnvOf_tap_bound BForm.bSize Ssub
+                (Nat.le_trans hg0.2 hSg_le) (Nat.le_trans hg1.2 hSg_le) (Nat.le_trans hg2.2 hSg_le)
+                (fun r => (htap r).2) hSsub_pos
             have hDgate := bDepth_bformOfPropSchema_le env10 Dsub henvD bfvGateSchema
             have hSgate := bSize_bformOfPropSchema_le env10 Ssub hSsub_pos henvS bfvGateSchema
             refine ⟨?_, ?_⟩
@@ -1046,48 +1061,40 @@ private theorem dag_s0_imp_and_false {d : Nat} (b₁ b₂ : Bool) (hfalse : (b�
   · simp at hfalse
 
 private theorem isArithOnly_freshen (ren : Nat → Nat) :
-    ∀ (φ : SigmaB0Form) (next : Nat), isArithOnly φ = true → isArithOnly (φ.freshen ren next).1 = true
-  | .eq _ _, _, _ | .le _ _, _, _ | .lt _ _, _, _ | .const _, _, _ => rfl
-  | .mem _ _, _, h => by simp [isArithOnly] at h
-  | .neg φ, next, h => isArithOnly_freshen ren φ next h
-  | .and φ ψ, next, h => by
+    ∀ (φ : SigmaB0Form) (next : Nat), isArithOnly φ = true → isArithOnly (φ.freshen ren next).1 = true := by
+  intro φ
+  induction φ generalizing ren with
+  | eq _ _ | le _ _ | lt _ _ | const _ => intro _ _; rfl
+  | mem _ _ => intro _ h; simp [isArithOnly] at h
+  | neg _ ih => intro next h; exact ih ren next h
+  | and _ _ ih1 ih2 | or _ _ ih1 ih2 =>
+      intro next h
       dsimp only [SigmaB0Form.freshen, isArithOnly] at h ⊢
       simp only [Bool.and_eq_true] at h ⊢
-      exact ⟨isArithOnly_freshen ren φ next h.1, isArithOnly_freshen ren ψ _ h.2⟩
-  | .or φ ψ, next, h => by
+      exact ⟨ih1 ren next h.1, ih2 ren _ h.2⟩
+  | bAll x _ _ ih | bEx x _ _ ih =>
+      intro next h
       dsimp only [SigmaB0Form.freshen, isArithOnly] at h ⊢
-      simp only [Bool.and_eq_true] at h ⊢
-      exact ⟨isArithOnly_freshen ren φ next h.1, isArithOnly_freshen ren ψ _ h.2⟩
-  | .bAll x _ φ, next, h => by
-      dsimp only [SigmaB0Form.freshen, isArithOnly] at h ⊢
-      exact isArithOnly_freshen (updateEnv ren x next) φ (next + 1) h
-  | .bEx x _ φ, next, h => by
-      dsimp only [SigmaB0Form.freshen, isArithOnly] at h ⊢
-      exact isArithOnly_freshen (updateEnv ren x next) φ (next + 1) h
+      exact ih (updateEnv ren x next) (next + 1) h
 
 private theorem isArithOnly_substNumRaw (x : Nat) (t : NumTerm) :
-    ∀ φ : SigmaB0Form, isArithOnly φ = true → isArithOnly (φ.substNumRaw x t) = true
-  | .eq _ _, _ | .le _ _, _ | .lt _ _, _ | .const _, _ => rfl
-  | .mem _ _, h => by simp [isArithOnly] at h
-  | .neg φ, h => isArithOnly_substNumRaw x t φ h
-  | .and φ ψ, h => by
+    ∀ φ : SigmaB0Form, isArithOnly φ = true → isArithOnly (φ.substNumRaw x t) = true := by
+  intro φ
+  induction φ with
+  | eq _ _ | le _ _ | lt _ _ | const _ => intro _; rfl
+  | mem _ _ => intro h; simp [isArithOnly] at h
+  | neg _ ih => exact ih
+  | and _ _ ih1 ih2 | or _ _ ih1 ih2 =>
+      intro h
       dsimp only [SigmaB0Form.substNumRaw, isArithOnly] at h ⊢
       simp only [Bool.and_eq_true] at h ⊢
-      exact ⟨isArithOnly_substNumRaw x t φ h.1, isArithOnly_substNumRaw x t ψ h.2⟩
-  | .or φ ψ, h => by
-      dsimp only [SigmaB0Form.substNumRaw, isArithOnly] at h ⊢
-      simp only [Bool.and_eq_true] at h ⊢
-      exact ⟨isArithOnly_substNumRaw x t φ h.1, isArithOnly_substNumRaw x t ψ h.2⟩
-  | .bAll y _ φ, h => by
+      exact ⟨ih1 h.1, ih2 h.2⟩
+  | bAll y _ _ ih | bEx y _ _ ih =>
+      intro h
       dsimp only [SigmaB0Form.substNumRaw]
       by_cases hyx : y = x <;> simp only [hyx, ↓reduceIte, isArithOnly] at h ⊢
       · exact h
-      · exact isArithOnly_substNumRaw x t φ h
-  | .bEx y _ φ, h => by
-      dsimp only [SigmaB0Form.substNumRaw]
-      by_cases hyx : y = x <;> simp only [hyx, ↓reduceIte, isArithOnly] at h ⊢
-      · exact h
-      · exact isArithOnly_substNumRaw x t φ h
+      · exact ih h
 
 private theorem isArithOnly_substNum (x : Nat) (t : NumTerm)
     (φ : SigmaB0Form) (h : isArithOnly φ = true) : isArithOnly (φ.substNum x t) = true :=
@@ -1810,26 +1817,10 @@ private theorem bfv_b2_true_branch {B S d D_all eAll eTap : Nat}
       (yCell.iff nodeForm) := by
     rw [hY_gate, hNode_gate]; dsimp only [bformBfvGate]
     exact @dag_cong_propSchema d (B ^ eTap * S) D_all S_all env₁ env₂ hSall_pos
-      (fun i => match i with
-        | 0 => hg0_D | 1 => hg1_D | 2 => hg2_D
-        | 3 => (htapF_bd 0).1 | 4 => (htapF_bd 1).1 | 5 => (htapF_bd 2).1
-        | 6 => (htapF_bd 3).1 | 7 => (htapF_bd 4).1 | 8 => (htapF_bd 5).1
-        | 9 => (htapF_bd 6).1 | _ + 10 => Nat.zero_le _)
-      (fun i => match i with
-        | 0 => hg0_D | 1 => hg1_D | 2 => hg2_D
-        | 3 => (htapT_bd 0).1 | 4 => (htapT_bd 1).1 | 5 => (htapT_bd 2).1
-        | 6 => (htapT_bd 3).1 | 7 => (htapT_bd 4).1 | 8 => (htapT_bd 5).1
-        | 9 => (htapT_bd 6).1 | _ + 10 => Nat.zero_le _)
-      (fun i => match i with
-        | 0 => hg0_S | 1 => hg1_S | 2 => hg2_S
-        | 3 => (htapF_bd 0).2 | 4 => (htapF_bd 1).2 | 5 => (htapF_bd 2).2
-        | 6 => (htapF_bd 3).2 | 7 => (htapF_bd 4).2 | 8 => (htapF_bd 5).2
-        | 9 => (htapF_bd 6).2 | _ + 10 => hbot_S)
-      (fun i => match i with
-        | 0 => hg0_S | 1 => hg1_S | 2 => hg2_S
-        | 3 => (htapT_bd 0).2 | 4 => (htapT_bd 1).2 | 5 => (htapT_bd 2).2
-        | 6 => (htapT_bd 3).2 | 7 => (htapT_bd 4).2 | 8 => (htapT_bd 5).2
-        | 9 => (htapT_bd 6).2 | _ + 10 => hbot_S)
+      (bformEnvOf_tap_bound BForm.bDepth D_all hg0_D hg1_D hg2_D (fun r => (htapF_bd r).1) (Nat.zero_le _))
+      (bformEnvOf_tap_bound BForm.bDepth D_all hg0_D hg1_D hg2_D (fun r => (htapT_bd r).1) (Nat.zero_le _))
+      (bformEnvOf_tap_bound BForm.bSize S_all hg0_S hg1_S hg2_S (fun r => (htapF_bd r).2) hbot_S)
+      (bformEnvOf_tap_bound BForm.bSize S_all hg0_S hg1_S hg2_S (fun r => (htapT_bd r).2) hbot_S)
       hpt_env bfvGateSchema hD_all_gate
   have hs0 := dag_s0_iff_of_bform_iff hgate_iff (by
     have hmx := Nat.max_le.mpr ⟨hY_D, hNode_D⟩
@@ -1903,7 +1894,140 @@ private theorem bfv_b2_true_branch {B S d D_all eAll eTap : Nat}
   simp only [BForm.bSize] at hfinB ⊢
   simpa only [Nat.add_assoc] using hfinB
 
-set_option maxHeartbeats 400000 in
+private theorem bfv_b1_branch {B S d D_all eAll a m : Nat}
+    (hB : 2 ≤ B) (hS : 1 ≤ S) {yCell leafForm : BForm}
+    (hY_D : yCell.bDepth ≤ D_all) (hY_S : yCell.bSize ≤ B ^ eAll * S)
+    (hl_D : leafForm.bDepth ≤ D_all) (hl_S : leafForm.bSize ≤ B ^ eAll * S)
+    (hD60 : D_all + 60 ≤ d) (hDs0 : D_all + bfvGateSchema.bDepthPad + 80 ≤ d)
+    (hEq : a ≤ m → yCell = leafForm) :
+    DAGDerives d (B ^ (eAll + cDAGRulePow) * S)
+      (BForm.or (BForm.neg (if decide (a ≤ m) = true then .top else .bot))
+        (BForm.and (BForm.or (BForm.neg yCell) leafForm) (BForm.or (BForm.neg leafForm) yCell))) := by
+  let S_all := B ^ eAll * S
+  have hSall_pos : 1 ≤ S_all := Nat.mul_pos (Nat.pow_pos (by omega)) hS
+  have hfin : 60000 * (cDAGRule + 2000) * S_all ≤ B ^ (eAll + cDAGRulePow) * S := by
+    dsimp only [S_all]
+    rw [← Nat.mul_assoc]
+    exact Nat.mul_le_mul_right S (cDAGRule_pow_mul_le hB (Nat.le_refl (eAll + cDAGRulePow)))
+  by_cases ham : a ≤ m
+  · rw [decide_eq_true ham]
+    simp only [↓reduceIte, hEq ham]
+    have hr := dag_iff_refl (d := d) leafForm (by omega)
+    have hs0 := dag_s0_iff_of_bform_iff hr (by omega)
+    have himp := dag_s0_imp_true hs0 (by simp only [BForm.bDepth]; omega)
+    refine himp.mono (Nat.le_refl d) ?_
+    have hstep : 70 * leafForm.bSize + 60 +
+        (cDAGRule + 20) * (leafForm.bSize + leafForm.bSize) + 20 +
+        (cDAGRule + 20) * ((leafForm.bSize + 1 + leafForm.bSize + 1) +
+          (leafForm.bSize + 1 + leafForm.bSize + 1) + 1) + 20 ≤
+        60000 * (cDAGRule + 2000) * S_all := by
+      have ha : (cDAGRule + 20) * (6 * leafForm.bSize + 5) ≤ 12 * (cDAGRule + 20) * S_all :=
+        Nat.le_trans (Nat.mul_le_mul_left _ (by omega : 6 * leafForm.bSize + 5 ≤ 12 * S_all))
+          (le_of_eq (by ac_rfl))
+      have hb : (cDAGRule + 20) * (leafForm.bSize + leafForm.bSize) +
+          (cDAGRule + 20) * ((leafForm.bSize + 1 + leafForm.bSize + 1) +
+            (leafForm.bSize + 1 + leafForm.bSize + 1) + 1) =
+          (cDAGRule + 20) * (6 * leafForm.bSize + 5) := by rw [← Nat.mul_add]; congr 1; omega
+      have hc := Nat.mul_le_mul_right S_all (bfv_arith_12_le cDAGRule)
+      simp only [Nat.add_mul] at hc
+      have h100 : 100 ≤ 100 * S_all := Nat.le_mul_of_pos_right 100 hSall_pos
+      omega
+    simp only [BForm.bSize, Nat.add_assoc] at hstep ⊢
+    exact Nat.le_trans hstep hfin
+  · rw [decide_eq_false ham]
+    simp only [Bool.false_eq_true, ↓reduceIte]
+    refine (dag_s0_imp_false _ (by simp only [BForm.bDepth]; omega)).mono (Nat.le_refl d) ?_
+    have hBsz : ((yCell.neg.or leafForm).and (leafForm.neg.or yCell)).bSize ≤ 10 * S_all := by
+      simp only [BForm.bSize]; omega
+    have h10 : 10 * cDAGRule ≤ 60000 * (cDAGRule + 2000) := by
+      clear * -; generalize cDAGRule = R; omega
+    calc _ ≤ cDAGRule * (10 * S_all) := Nat.mul_le_mul_left _ hBsz
+      _ = 10 * cDAGRule * S_all := by ac_rfl
+      _ ≤ 60000 * (cDAGRule + 2000) * S_all := Nat.mul_le_mul_right S_all h10
+      _ ≤ B ^ (eAll + cDAGRulePow) * S := hfin
+
+private theorem bfv_cell_combine {B S d D_all eAll eTap eCell : Nat}
+    (hB : 2 ≤ B) (hS : 1 ≤ S)
+    (hCell_exp : eCell = eTap + cDAGRulePow + 2 * cBFVGatePow + 16)
+    (heAll_tap : eAll ≤ eTap) (hD_s0 : D_all + bfvGateSchema.bDepthPad + 80 ≤ d)
+    {c1 c21 c22 : Bool} {yCell leafForm nodeForm : BForm}
+    (hY_D : yCell.bDepth ≤ D_all) (hY_S : yCell.bSize ≤ B ^ eAll * S)
+    (hl_D : leafForm.bDepth ≤ D_all) (hl_S : leafForm.bSize ≤ B ^ eAll * S)
+    (hNode_D : nodeForm.bDepth ≤ D_all + bfvGateSchema.bDepthPad)
+    (hNode_S : nodeForm.bSize ≤ B ^ (eAll + cBFVGatePow) * S)
+    (hB1 : DAGDerives d (B ^ (eAll + cDAGRulePow) * S)
+      (BForm.or (BForm.neg (if c1 = true then .top else .bot))
+        (BForm.and (BForm.or (BForm.neg yCell) leafForm) (BForm.or (BForm.neg leafForm) yCell))))
+    (hB2 : DAGDerives d (B ^ (eTap + cDAGRulePow + 2 * cBFVGatePow + 4) * S)
+      (BForm.or (BForm.neg (BForm.and (if c21 = true then .top else .bot)
+        (if c22 = true then .top else .bot)))
+        (BForm.and (BForm.or (BForm.neg yCell) nodeForm) (BForm.or (BForm.neg nodeForm) yCell)))) :
+    let b1Form := BForm.or (BForm.neg (if c1 = true then .top else .bot))
+      (BForm.and (BForm.or (BForm.neg yCell) leafForm) (BForm.or (BForm.neg leafForm) yCell))
+    let b2Form := BForm.or (BForm.neg (BForm.and (if c21 = true then .top else .bot)
+      (if c22 = true then .top else .bot)))
+      (BForm.and (BForm.or (BForm.neg yCell) nodeForm) (BForm.or (BForm.neg nodeForm) yCell))
+    DAGDerives d (B ^ eCell * S) (BForm.and b1Form b2Form) ∧
+    (BForm.and b1Form b2Form).bDepth ≤ D_all + bfvGateSchema.bDepthPad + 10 ∧
+    (BForm.and b1Form b2Form).bSize ≤ B ^ (eAll + cBFVGatePow + 5) * S := by
+  let S_all := B ^ eAll * S
+  have hSall_pos : 1 ≤ S_all := Nat.mul_pos (Nat.pow_pos (by omega)) hS
+  have hiteD : ∀ b : Bool, (if b = true then BForm.top else BForm.bot).bDepth = 0 := fun b => by cases b <;> rfl
+  have hiteS : ∀ b : Bool, (if b = true then BForm.top else BForm.bot).bSize = 1 := fun b => by cases b <;> rfl
+  let b1Form := BForm.or (BForm.neg (if c1 = true then .top else .bot))
+    (BForm.and (BForm.or (BForm.neg yCell) leafForm) (BForm.or (BForm.neg leafForm) yCell))
+  let b2Form := BForm.or (BForm.neg (BForm.and (if c21 = true then .top else .bot)
+    (if c22 = true then .top else .bot)))
+    (BForm.and (BForm.or (BForm.neg yCell) nodeForm) (BForm.or (BForm.neg nodeForm) yCell))
+  have hb1_D : b1Form.bDepth ≤ D_all + 8 := by
+    dsimp only [b1Form]; simp only [BForm.bDepth, hiteD]; omega
+  have hb2_D : b2Form.bDepth ≤ D_all + bfvGateSchema.bDepthPad + 9 := by
+    dsimp only [b2Form]; simp only [BForm.bDepth, hiteD]; omega
+  have hb1_S : b1Form.bSize ≤ 14 * S_all := by
+    dsimp only [b1Form]; simp only [BForm.bSize, hiteS]; omega
+  have hpos' : 1 ≤ B ^ (eAll + cBFVGatePow) * S := Nat.mul_pos (Nat.pow_pos (by omega)) hS
+  have hY_le : yCell.bSize ≤ B ^ (eAll + cBFVGatePow) * S :=
+    Nat.le_trans hY_S (Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (Nat.le_add_right eAll cBFVGatePow)))
+  have hb2_S : b2Form.bSize ≤ 14 * (B ^ (eAll + cBFVGatePow) * S) := by
+    dsimp only [b2Form]; simp only [BForm.bSize, hiteS]; omega
+  have hb_d : max b1Form.bDepth b2Form.bDepth + 3 ≤ D_all + bfvGateSchema.bDepthPad + 80 := by
+    refine Nat.le_trans (Nat.add_le_add_right (Nat.max_le.mpr
+      ⟨Nat.le_trans hb1_D (Nat.le_succ_of_le (Nat.add_le_add_right (Nat.le_add_right D_all _) 8)),
+       hb2_D⟩) 3) ?_
+    rw [Nat.add_assoc]; exact Nat.add_le_add_left (by decide : 9 + 3 ≤ 80) _
+  refine ⟨?_, ?_, ?_⟩
+  · refine (dag_andI hB1 hB2 (Nat.le_trans hb_d hD_s0)).mono (Nat.le_refl d) ?_
+    let P := B ^ (eTap + cDAGRulePow + 2 * cBFVGatePow + 4) * S
+    have hB1_le : B ^ (eAll + cDAGRulePow) * S ≤ P :=
+      Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by omega))
+    have hS_le : 14 * S_all ≤ 14 * P :=
+      Nat.mul_le_mul_left 14 (Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by omega)))
+    have hS2_le : 14 * (B ^ (eAll + cBFVGatePow) * S) ≤ 14 * P :=
+      Nat.mul_le_mul_left 14 (Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by omega)))
+    have h16P : 4096 * P ≤ B ^ eCell * S := by
+      have h4 := pow4_ge_16 hB
+      have h8 : 256 ≤ B ^ 8 := by have := Nat.mul_le_mul h4 h4; rw [← Nat.pow_add] at this; exact this
+      have h12 : 4096 ≤ B ^ 12 := by have := Nat.mul_le_mul h8 h4; rw [← Nat.pow_add] at this; exact this
+      dsimp only [P]
+      rw [show eCell = (eTap + cDAGRulePow + 2 * cBFVGatePow + 4) + 12 by omega, ← Nat.mul_assoc]
+      exact Nat.mul_le_mul_right S (pow_mul_factor_le hB (Nat.le_refl _) h12)
+    have hPpos : 1 ≤ P := Nat.mul_pos (Nat.pow_pos (by omega)) hS
+    dsimp only [b1Form, b2Form] at hb1_S hb2_S ⊢
+    omega
+  · rw [show (BForm.and b1Form b2Form).bDepth = max b1Form.bDepth b2Form.bDepth + 1 from rfl]
+    omega
+  · have hS1_le : S_all ≤ B ^ (eAll + cBFVGatePow) * S :=
+      Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (Nat.le_add_right _ _))
+    have h32 : 32 ≤ B ^ 5 := by
+      have h4 := pow4_ge_16 hB
+      have := Nat.mul_le_mul h4 hB
+      rwa [← Nat.pow_succ] at this
+    have h32m : 32 * (B ^ (eAll + cBFVGatePow) * S) ≤ B ^ (eAll + cBFVGatePow + 5) * S := by
+      rw [← Nat.mul_assoc]
+      exact Nat.mul_le_mul_right S (pow_mul_factor_le hB (Nat.le_refl _) h32)
+    rw [show (BForm.and b1Form b2Form).bSize = b1Form.bSize + b2Form.bSize + 1 from rfl]
+    omega
+
 /-- **`BFV` Derivation in `O(log B)`-Depth `DAGFrege` (`dag_derives_bfvForm`):**
 for any `BFVSpec` with `spec.hasStrVar Y = false`, `bformCompileBFV spec ρ E` witnesses
 `bfvForm spec Y` inside `DAGDerives` in logarithmic depth `D + cD * (Nat.log2 B + 1) + dC` and
@@ -1931,26 +2055,17 @@ theorem dag_derives_bfvForm (spec : BFVSpec) (Y : Nat) (hfresh : spec.hasStrVar 
   let guardF := bfvTapGuardF spec
   have hArithGuard : ∀ r : Fin 7, isArithOnly (guardF r) = true := fun r =>
     isArithOnly_substNum spec.dVar _ (spec.sel r) (spec.sel_arith r)
-  have hArith_all : ∃ (cA dA eA : Nat), ∀ (r : Fin 7) (B' d : Nat), 2 ≤ B' →
-      ∀ (ρ' : Nat → Nat) (E' : Nat → List BForm),
-        (∀ x, ρ' x ≤ B') → (∀ U, (E' U).length ≤ B') →
-        cA * (Nat.log2 B' + 1) + dA ≤ d →
-        DAGDerives d (B' ^ eA)
-          ((bformTranslate ρ' E' (spec.sel r)).iff
-            (if satArithOnly ρ' (fun U => (E' U).length) (spec.sel r) then .top else .bot)) ∧
-        DAGDerives d (B' ^ eA)
-          ((bformTranslate ρ' E' (guardF r)).iff
-            (if satArithOnly ρ' (fun U => (E' U).length) (guardF r) then .top else .bot)) := by
-    have h1 : ∀ r : Fin 7, ∃ (cA dA eA : Nat), ∀ (B' d : Nat), 2 ≤ B' →
-        ∀ (ρ' : Nat → Nat) (E' : Nat → List BForm),
-          (∀ x, ρ' x ≤ B') → (∀ U, (E' U).length ≤ B') →
-          cA * (Nat.log2 B' + 1) + dA ≤ d →
-          DAGDerives d (B' ^ eA)
-            ((bformTranslate ρ' E' (spec.sel r)).iff
-              (if satArithOnly ρ' (fun U => (E' U).length) (spec.sel r) then .top else .bot)) ∧
-          DAGDerives d (B' ^ eA)
-            ((bformTranslate ρ' E' (guardF r)).iff
-              (if satArithOnly ρ' (fun U => (E' U).length) (guardF r) then .top else .bot)) := by
+  let ArithOK (r : Fin 7) (cA dA eA : Nat) : Prop :=
+    ∀ (B' d : Nat), 2 ≤ B' → ∀ (ρ' : Nat → Nat) (E' : Nat → List BForm),
+      (∀ x, ρ' x ≤ B') → (∀ U, (E' U).length ≤ B') → cA * (Nat.log2 B' + 1) + dA ≤ d →
+      DAGDerives d (B' ^ eA)
+        ((bformTranslate ρ' E' (spec.sel r)).iff
+          (if satArithOnly ρ' (fun U => (E' U).length) (spec.sel r) then .top else .bot)) ∧
+      DAGDerives d (B' ^ eA)
+        ((bformTranslate ρ' E' (guardF r)).iff
+          (if satArithOnly ρ' (fun U => (E' U).length) (guardF r) then .top else .bot))
+  have hArith_all : ∃ (cA dA eA : Nat), ∀ r : Fin 7, ArithOK r cA dA eA := by
+    have h1 : ∀ r : Fin 7, ∃ cA dA eA, ArithOK r cA dA eA := by
       intro r
       obtain ⟨c1, d1, e1, hs1⟩ := dag_bformTranslate_arithOnly (spec.sel r) (spec.sel_arith r)
       obtain ⟨c2, d2, e2, hs2⟩ := dag_bformTranslate_arithOnly (guardF r) (hArithGuard r)
@@ -1976,14 +2091,21 @@ theorem dag_derives_bfvForm (spec : BFVSpec) (Y : Nat) (hfresh : spec.hasStrVar 
       have ⟨a, b⟩ := hf (by omega)
       exact ⟨a.mono (Nat.le_refl d) (Nat.pow_le_pow_right (by omega) he),
              b.mono (Nat.le_refl d) (Nat.pow_le_pow_right (by omega) he)⟩
+    have s : ∀ {u a b : Nat}, u ≤ b → u ≤ max a b := fun h => Nat.le_trans h (Nat.le_max_right _ _)
     fin_cases r
-    · exact hlift (by omega) (by omega) (by omega) (hf0 B' d hB' ρ' E' hρ' hL')
-    · exact hlift (by omega) (by omega) (by omega) (hf1 B' d hB' ρ' E' hρ' hL')
-    · exact hlift (by omega) (by omega) (by omega) (hf2 B' d hB' ρ' E' hρ' hL')
-    · exact hlift (by omega) (by omega) (by omega) (hf3 B' d hB' ρ' E' hρ' hL')
-    · exact hlift (by omega) (by omega) (by omega) (hf4 B' d hB' ρ' E' hρ' hL')
-    · exact hlift (by omega) (by omega) (by omega) (hf5 B' d hB' ρ' E' hρ' hL')
-    · exact hlift (by omega) (by omega) (by omega) (hf6 B' d hB' ρ' E' hρ' hL')
+    · exact hlift (Nat.le_max_left _ _) (Nat.le_max_left _ _) (Nat.le_max_left _ _) (hf0 B' d hB' ρ' E' hρ' hL')
+    · exact hlift (s (Nat.le_max_left _ _)) (s (Nat.le_max_left _ _)) (s (Nat.le_max_left _ _))
+        (hf1 B' d hB' ρ' E' hρ' hL')
+    · exact hlift (s (s (Nat.le_max_left _ _))) (s (s (Nat.le_max_left _ _))) (s (s (Nat.le_max_left _ _)))
+        (hf2 B' d hB' ρ' E' hρ' hL')
+    · exact hlift (s (s (s (Nat.le_max_left _ _)))) (s (s (s (Nat.le_max_left _ _))))
+        (s (s (s (Nat.le_max_left _ _)))) (hf3 B' d hB' ρ' E' hρ' hL')
+    · exact hlift (s (s (s (s (Nat.le_max_left _ _))))) (s (s (s (s (Nat.le_max_left _ _)))))
+        (s (s (s (s (Nat.le_max_left _ _))))) (hf4 B' d hB' ρ' E' hρ' hL')
+    · exact hlift (s (s (s (s (s (Nat.le_max_left _ _)))))) (s (s (s (s (s (Nat.le_max_left _ _))))))
+        (s (s (s (s (s (Nat.le_max_left _ _)))))) (hf5 B' d hB' ρ' E' hρ' hL')
+    · exact hlift (s (s (s (s (s (s (Nat.le_refl _))))))) (s (s (s (s (s (s (Nat.le_refl _)))))))
+        (s (s (s (s (s (s (Nat.le_refl _))))))) (hf6 B' d hB' ρ' E' hρ' hL')
   obtain ⟨cA, dA, eA_ar, hArith⟩ := hArith_all
   let eA := spec.aTerm.polyExp
   let eW := spec.wTerm.polyExp
@@ -2098,17 +2220,14 @@ theorem dag_derives_bfvForm (spec : BFVSpec) (Y : Nat) (hfresh : spec.hasStrVar 
         2 * cFml * (Nat.log2 B + 1) + 2 * eM * (Nat.log2 B + 1) + 4 * (Nat.log2 B + 1) := by
       dsimp only [cOut]; simp only [Nat.add_mul]
     dsimp only [D_all, dOut] at *; omega
-  have hD_all60 : D_all + 60 ≤ d :=
-    Nat.le_trans (by omega : D_all + 60 ≤ D_all + 2 * eM * (Nat.log2 B + 1) + bfvGateSchema.bDepthPad + 200) hD_out
-  have hD_all_gate : D_all + bfvGateSchema.bDepthPad + 66 ≤ d :=
-    Nat.le_trans (by omega :
-        D_all + bfvGateSchema.bDepthPad + 66 ≤ D_all + 2 * eM * (Nat.log2 B + 1) + bfvGateSchema.bDepthPad + 200)
-      hD_out
   have hD_all_s0 : D_all + bfvGateSchema.bDepthPad + 80 ≤ d :=
     Nat.le_trans (by omega :
         D_all + bfvGateSchema.bDepthPad + 80 ≤ D_all + 2 * eM * (Nat.log2 B + 1) + bfvGateSchema.bDepthPad + 200)
       hD_out
+  have hD_all_gate : D_all + bfvGateSchema.bDepthPad + 66 ≤ d :=
+    Nat.le_trans (Nat.add_le_add_left (by decide : 66 ≤ 80) _) hD_all_s0
   have hD_all80 : D_all + 80 ≤ d := Nat.le_trans (by omega) hD_all_s0
+  have hD_all60 : D_all + 60 ≤ d := Nat.le_trans (Nat.add_le_add_left (by decide : 60 ≤ 80) _) hD_all80
   have hD_all_tap : D_all + eM * (Nat.log2 B + 1) + 45 ≤ d := by
     have : 2 * eM * (Nat.log2 B + 1) = eM * (Nat.log2 B + 1) + eM * (Nat.log2 B + 1) := by
       rw [Nat.two_mul, Nat.add_mul]
@@ -2236,18 +2355,12 @@ theorem dag_derives_bfvForm (spec : BFVSpec) (Y : Nat) (hfresh : spec.hasStrVar 
       dsimp only [bfvNodeForm]
       rw [bformTranslate_bfvGateForm]
       dsimp only [bformBfvGate]
-      refine ⟨bDepth_bformOfPropSchema_le _ D_all (fun i => by
-        match i with
-        | 0 => exact hg0_bd.2.1 | 1 => exact hg1_bd.2.1 | 2 => exact hg2_bd.2.1
-        | 3 => exact (hTap_bd 0).1 | 4 => exact (hTap_bd 1).1 | 5 => exact (hTap_bd 2).1
-        | 6 => exact (hTap_bd 3).1 | 7 => exact (hTap_bd 4).1 | 8 => exact (hTap_bd 5).1
-        | 9 => exact (hTap_bd 6).1 | _ + 10 => exact Nat.zero_le _) bfvGateSchema,
-        bSize_bformOfPropSchema_le _ S_all hSall_pos (fun i => by
-        match i with
-        | 0 => exact hg0_bd.2.2 | 1 => exact hg1_bd.2.2 | 2 => exact hg2_bd.2.2
-        | 3 => exact (hTap_bd 0).2 | 4 => exact (hTap_bd 1).2 | 5 => exact (hTap_bd 2).2
-        | 6 => exact (hTap_bd 3).2 | 7 => exact (hTap_bd 4).2 | 8 => exact (hTap_bd 5).2
-        | 9 => exact (hTap_bd 6).2 | _ + 10 => exact hSall_pos) bfvGateSchema⟩
+      refine ⟨bDepth_bformOfPropSchema_le _ D_all
+          (bformEnvOf_tap_bound BForm.bDepth D_all hg0_bd.2.1 hg1_bd.2.1 hg2_bd.2.1
+            (fun r => (hTap_bd r).1) (Nat.zero_le _)) bfvGateSchema,
+        bSize_bformOfPropSchema_le _ S_all hSall_pos
+          (bformEnvOf_tap_bound BForm.bSize S_all hg0_bd.2.2 hg1_bd.2.2 hg2_bd.2.2
+            (fun r => (hTap_bd r).2) hSall_pos) bfvGateSchema⟩
     have hGatePow : bfvGateSchema.bSizeMul ≤ B ^ cBFVGatePow :=
       Nat.le_trans bfvGateSchema_bSizeMul_le_pow (Nat.pow_le_pow_left hB _)
     have hNode_sz_pow : (bformTranslate ρ' E' (bfvNodeForm spec Y)).bSize ≤ B ^ (eAll + cBFVGatePow) * S := by
@@ -2260,60 +2373,13 @@ theorem dag_derives_bfvForm (spec : BFVSpec) (Y : Nat) (hfresh : spec.hasStrVar 
     have hB1 : DAGDerives d (B ^ (eAll + cDAGRulePow) * S) b1Form := by
       dsimp only [b1Form, SigmaB0Form.imp, SigmaB0Form.iff, bformTranslate, NumTerm.evalLen]
       simp only [ha_ρ', hm_ρ', hidx_eval]
-      by_cases ham : a ≤ m
-      · rw [decide_eq_true ham]; simp only [↓reduceIte]
-        have hEq : (E' Y).getD (m * W + j) .bot = bformTranslate ρ' E' spec.leaf := by
-          rw [hY_get, hleaf_bd.1]; dsimp only [bformBFVNode]; simp only [ham, ↓reduceIte]
-          rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hj,
-            Option.map_some, Option.getD_some]
-        rw [hEq]
-        have hr := dag_iff_refl (d := d) (bformTranslate ρ' E' spec.leaf) (by omega)
-        have hs0 := dag_s0_iff_of_bform_iff hr (by omega)
-        have himp := dag_s0_imp_true hs0 (by simp only [BForm.bDepth]; omega)
-        refine himp.mono (Nat.le_refl d) ?_
-        have hstep : 70 * (bformTranslate ρ' E' spec.leaf).bSize + 60 +
-            (cDAGRule + 20) * ((bformTranslate ρ' E' spec.leaf).bSize + (bformTranslate ρ' E' spec.leaf).bSize) + 20 +
-            (cDAGRule + 20) * (((bformTranslate ρ' E' spec.leaf).bSize + 1 +
-              (bformTranslate ρ' E' spec.leaf).bSize + 1) +
-              ((bformTranslate ρ' E' spec.leaf).bSize + 1 +
-              (bformTranslate ρ' E' spec.leaf).bSize + 1) + 1) + 20 ≤
-            60000 * (cDAGRule + 2000) * S_all := by
-          have hlS := hleaf_bd.2.2
-          have ha : (cDAGRule + 20) * (6 * (bformTranslate ρ' E' spec.leaf).bSize + 5) ≤
-              12 * (cDAGRule + 20) * S_all := by
-            calc _ ≤ (cDAGRule + 20) * (12 * S_all) := Nat.mul_le_mul_left _ (by omega)
-              _ = 12 * (cDAGRule + 20) * S_all := by ac_rfl
-          have hb : (cDAGRule + 20) * ((bformTranslate ρ' E' spec.leaf).bSize +
-              (bformTranslate ρ' E' spec.leaf).bSize) +
-              (cDAGRule + 20) * (((bformTranslate ρ' E' spec.leaf).bSize + 1 +
-                (bformTranslate ρ' E' spec.leaf).bSize + 1) +
-                ((bformTranslate ρ' E' spec.leaf).bSize + 1 +
-                (bformTranslate ρ' E' spec.leaf).bSize + 1) + 1) =
-              (cDAGRule + 20) * (6 * (bformTranslate ρ' E' spec.leaf).bSize + 5) := by
-            rw [← Nat.mul_add]; congr 1; omega
-          have hc : 70 * S_all + 12 * (cDAGRule + 20) * S_all + 100 * S_all ≤
-              60000 * (cDAGRule + 2000) * S_all := by
-            have := Nat.mul_le_mul_right S_all (bfv_arith_12_le cDAGRule)
-            simp only [Nat.add_mul] at this; exact this
-          have h100 : 100 ≤ 100 * S_all := Nat.le_mul_of_pos_right 100 hSall_pos
-          omega
-        have hfin : 60000 * (cDAGRule + 2000) * S_all ≤ B ^ (eAll + cDAGRulePow) * S := by
-          dsimp only [S_all]; rw [← Nat.mul_assoc]
-          exact Nat.mul_le_mul_right S (cDAGRule_pow_mul_le hB (Nat.le_refl (eAll + cDAGRulePow)))
-        simp only [BForm.bSize, Nat.add_assoc] at hstep ⊢
-        exact Nat.le_trans hstep hfin
-      · rw [decide_eq_false ham]; simp only [Bool.false_eq_true, ↓reduceIte]
-        refine (dag_s0_imp_false _ (by simp only [BForm.bDepth]; omega)).mono (Nat.le_refl d) ?_
-        have hBsz : ((BForm.and (.or (.neg ((E' Y).getD (m * W + j) .bot)) (bformTranslate ρ' E' spec.leaf))
-            (.or (.neg (bformTranslate ρ' E' spec.leaf)) ((E' Y).getD (m * W + j) .bot)))).bSize ≤ 10 * S_all := by
-          simp only [BForm.bSize]; have := hY_bd.2; have := hleaf_bd.2.2; omega
-        calc _ ≤ cDAGRule * (10 * S_all) := Nat.mul_le_mul_left _ hBsz
-          _ = 10 * cDAGRule * S_all := by ac_rfl
-          _ ≤ 60000 * (cDAGRule + 2000) * S_all :=
-              Nat.mul_le_mul_right S_all (by generalize cDAGRule = R; omega)
-          _ ≤ B ^ (eAll + cDAGRulePow) * S := by
-              dsimp only [S_all]; rw [← Nat.mul_assoc]
-              exact Nat.mul_le_mul_right S (cDAGRule_pow_mul_le hB (Nat.le_refl (eAll + cDAGRulePow)))
+      exact bfv_b1_branch (a := a) (m := m) hB hS hY_bd.1 hY_bd.2 hleaf_bd.2.1 hleaf_bd.2.2
+        hD_all60 hD_all_s0 fun ham => by
+        rw [hY_get, hleaf_bd.1]
+        dsimp only [bformBFVNode]
+        simp only [ham, ↓reduceIte]
+        rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hj,
+          Option.map_some, Option.getD_some]
     -- Branch 2: `(0 < m ∧ m < a) → (Y[m*W+j] ↔ bfvNodeForm spec Y)`.
     let b2Form := bformTranslate ρ' E'
       (.imp (.and (.lt .zero (.var spec.mVar)) (.lt (.var spec.mVar) spec.aTerm))
@@ -2466,15 +2532,25 @@ theorem dag_derives_bfvForm (spec : BFVSpec) (Y : Nat) (hfresh : spec.hasStrVar 
                 refine satArithOnly_congr_env (spec.sel r) (spec.sel_arith r) _ _ _ fun z hz => ?_
                 by_cases hzd : z = spec.dVar
                 · subst hzd; simp [updateEnv]
-                · simp [updateEnv, hzd]; intro _; omega
+                · rw [updateEnv_ne _ _ hzd, updateEnv_ne _ _ hzd, updateEnv_ne _ _ (Nat.ne_of_lt
+                    (lt_of_le_of_lt hz (Nat.lt_succ_of_le
+                      (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))))), updateEnv_ne _ _ hzd]
               rw [hcongr, hLenE', satArithOnly_updateStr_unused Y out.length (spec.sel r)
                 (spec.sel_arith r) (hfresh_parts.2.2.2.2.2.2 r) _ _]
             have hDcA : cA * (Nat.log2 Bm + 1) ≤ cFml * (Nat.log2 B + 1) := by
               calc _ ≤ cA * ((eM + 1) * (Nat.log2 B + 1)) := Nat.mul_le_mul_left _ hlog_Bm
                 _ = (eM + 1) * cA * (Nat.log2 B + 1) := by rw [← Nat.mul_assoc, Nat.mul_comm cA]
                 _ ≤ cFml * (Nat.log2 B + 1) := Nat.mul_le_mul_right _ hcFml_cA
+            have hD_arith : cA * (Nat.log2 Bm + 1) + dA ≤ d := by
+              have hc1 := hDcA
+              have hd1 := hdBase_dA
+              have hdo := hD_out
+              generalize cFml = CF at hc1 hdo
+              generalize dBase = DB at hd1 hdo
+              dsimp only [D_all] at hdo
+              omega
             have ⟨ha1, ha2⟩ := hArith r Bm d hBm2 (updateEnv ρ' spec.dVar d0) E' (hρd_le d0 hd0) hE'_bd.1
-              (by dsimp only [D_all] at hD_out; omega)
+              hD_arith
             rw [hSel_eval] at ha1; rw [hGuard_eval] at ha2
             have hpow : Bm ^ eA_ar ≤ S_all := by
               rw [show Bm ^ eA_ar = B ^ (eM * eA_ar) by dsimp only [Bm]; rw [← Nat.pow_mul]]
@@ -2501,16 +2577,12 @@ theorem dag_derives_bfvForm (spec : BFVSpec) (Y : Nat) (hfresh : spec.hasStrVar 
           dsimp only [eTap, eTerm]
           have := pow_mul_factor_le hB (Nat.le_refl eAll) h2
           rwa [← Nat.add_assoc, ← Nat.add_assoc] at this
-        have hNode_gate : bformTranslate ρ' E' (bfvNodeForm spec Y) =
-            bformBfvGate (bformTranslate ρ' E' spec.g0) (bformTranslate ρ' E' spec.g1)
-              (bformTranslate ρ' E' spec.g2)
-              (bformTranslate ρ' E' (bfvTapForm spec Y 0))
-              (bformTranslate ρ' E' (bfvTapForm spec Y 1))
-              (bformTranslate ρ' E' (bfvTapForm spec Y 2))
-              (bformTranslate ρ' E' (bfvTapForm spec Y 3))
-              (bformTranslate ρ' E' (bfvTapForm spec Y 4))
-              (bformTranslate ρ' E' (bfvTapForm spec Y 5))
-              (bformTranslate ρ' E' (bfvTapForm spec Y 6)) := by
+        have hNode_gate : bformTranslate ρ' E' (bfvNodeForm spec Y) = bformBfvGate (bformTranslate ρ' E' spec.g0)
+            (bformTranslate ρ' E' spec.g1) (bformTranslate ρ' E' spec.g2)
+            (bformTranslate ρ' E' (bfvTapForm spec Y 0)) (bformTranslate ρ' E' (bfvTapForm spec Y 1))
+            (bformTranslate ρ' E' (bfvTapForm spec Y 2)) (bformTranslate ρ' E' (bfvTapForm spec Y 3))
+            (bformTranslate ρ' E' (bfvTapForm spec Y 4)) (bformTranslate ρ' E' (bfvTapForm spec Y 5))
+            (bformTranslate ρ' E' (bfvTapForm spec Y 6)) := by
           dsimp only [bfvNodeForm]; rw [bformTranslate_bfvGateForm]
         exact bfv_b2_true_branch hB hS hY_gate hNode_gate
           hg0_bd.2.1 hg0_bd.2.2 hg1_bd.2.1 hg1_bd.2.2 hg2_bd.2.1 hg2_bd.2.2
@@ -2523,22 +2595,23 @@ theorem dag_derives_bfvForm (spec : BFVSpec) (Y : Nat) (hfresh : spec.hasStrVar 
           cases h1 : decide (0 < m) <;> cases h2 : decide (m < a) <;>
             (first | rfl | exact absurd ⟨of_decide_eq_true h1, of_decide_eq_true h2⟩ hint)
         refine (dag_s0_imp_and_false (decide (0 < m)) (decide (m < a)) hbf _ (by
-          have hY_d : ((E' Y).getD (m * W + j) .bot).bDepth ≤ D_all + bfvGateSchema.bDepthPad :=
-            Nat.le_trans hY_bd.1 (Nat.le_add_right _ _)
-          have hN_d : (bformTranslate ρ' E' (bfvNodeForm spec Y)).bDepth ≤ D_all + bfvGateSchema.bDepthPad :=
-            hNode_bd.1
+          have hY_d := Nat.le_trans hY_bd.1 (Nat.le_add_right _ bfvGateSchema.bDepthPad)
+          have hN_d := hNode_bd.1
           simp only [BForm.bDepth]
-          generalize ((E' Y).getD (m * W + j) .bot).bDepth = dy at hY_d
-          generalize (bformTranslate ρ' E' (bfvNodeForm spec Y)).bDepth = dn at hN_d
+          generalize ((E' Y).getD (m * W + j) .bot).bDepth = dy at hY_d ⊢
+          generalize (bformTranslate ρ' E' (bfvNodeForm spec Y)).bDepth = dn at hN_d ⊢
           have hlt : max (max (dy + 1) dn + 1) (max (dn + 1) dy + 1) + 1 + 60 ≤
-              D_all + bfvGateSchema.bDepthPad + 80 := by omega
+              D_all + bfvGateSchema.bDepthPad + 80 := by
+            generalize D_all = DA at hY_d hN_d ⊢
+            generalize bfvGateSchema.bDepthPad = BP at hY_d hN_d ⊢
+            omega
           exact Nat.le_trans hlt hD_all_s0)).mono (Nat.le_refl d) ?_
         let X := B ^ (eAll + cBFVGatePow) * S
         have hpos' : 1 ≤ X := Nat.mul_pos (Nat.pow_pos (by omega)) hS
         have hY_le : ((E' Y).getD (m * W + j) .bot).bSize ≤ X :=
           Nat.le_trans hY_bd.2 (Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega)
             (Nat.le_add_right eAll cBFVGatePow)))
-        have hN_le : (bformTranslate ρ' E' (bfvNodeForm spec Y)).bSize ≤ X := hNode_sz_pow
+        have hN_le := hNode_sz_pow
         have hBsz : (BForm.and (.or (.neg ((E' Y).getD (m * W + j) .bot)) (bformTranslate ρ' E' (bfvNodeForm spec Y)))
             (.or (.neg (bformTranslate ρ' E' (bfvNodeForm spec Y))) ((E' Y).getD (m * W + j) .bot))).bSize ≤
             10 * X := by
@@ -2555,88 +2628,11 @@ theorem dag_derives_bfvForm (spec : BFVSpec) (Y : Nat) (hfresh : spec.hasStrVar 
               dsimp only [X]; rw [← Nat.mul_assoc, ← Nat.pow_add, Nat.add_comm cDAGRulePow]
           _ ≤ B ^ (eTap + cDAGRulePow + 2 * cBFVGatePow + 4) * S :=
               Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) he_sub)
-    -- Combine Branch 1 & Branch 2 with `dag_andI`:
-    have hb1_D : b1Form.bDepth ≤ D_all + 8 := by
-      dsimp only [b1Form, SigmaB0Form.imp, SigmaB0Form.iff, bformTranslate]
-      rw [hidx_eval]
-      have hiteD : ∀ b : Bool, (if b = true then BForm.top else BForm.bot).bDepth = 0 := fun b => by
-        cases b <;> rfl
-      simp only [BForm.bDepth, hiteD]
-      have hD1 := hY_bd.1; have hD2 := hleaf_bd.2.1
-      generalize ((E' Y).getD (m * W + j) BForm.bot).bDepth = dy at hD1
-      generalize (bformTranslate ρ' E' spec.leaf).bDepth = dl at hD2
-      omega
-    have hb2_D : b2Form.bDepth ≤ D_all + bfvGateSchema.bDepthPad + 9 := by
-      dsimp only [b2Form, SigmaB0Form.imp, SigmaB0Form.iff, bformTranslate]
-      rw [hidx_eval]
-      have hiteD : ∀ b : Bool, (if b = true then BForm.top else BForm.bot).bDepth = 0 := fun b => by
-        cases b <;> rfl
-      simp only [BForm.bDepth, hiteD]
-      have hD1 := hY_bd.1; have hD2 := hNode_bd.1
-      generalize ((E' Y).getD (m * W + j) BForm.bot).bDepth = dy at hD1
-      generalize (bformTranslate ρ' E' (bfvNodeForm spec Y)).bDepth = dn at hD2
-      omega
-    have hb1_S : b1Form.bSize ≤ 14 * S_all := by
-      dsimp only [b1Form, SigmaB0Form.imp, SigmaB0Form.iff, bformTranslate]
-      rw [hidx_eval]
-      have hiteS : ∀ b : Bool, (if b = true then BForm.top else BForm.bot).bSize = 1 := fun b => by
-        cases b <;> rfl
-      simp only [BForm.bSize, hiteS]
-      have hS1 := hY_bd.2; have hS2 := hleaf_bd.2.2; have hSp := hSall_pos
-      generalize ((E' Y).getD (m * W + j) BForm.bot).bSize = sy at hS1
-      generalize (bformTranslate ρ' E' spec.leaf).bSize = sl at hS2
-      omega
-    have hb2_S : b2Form.bSize ≤ 14 * (B ^ (eAll + cBFVGatePow) * S) := by
-      dsimp only [b2Form, SigmaB0Form.imp, SigmaB0Form.iff, bformTranslate]
-      rw [hidx_eval]
-      have hiteS : ∀ b : Bool, (if b = true then BForm.top else BForm.bot).bSize = 1 := fun b => by
-        cases b <;> rfl
-      have hY_le : ((E' Y).getD (m * W + j) .bot).bSize ≤ B ^ (eAll + cBFVGatePow) * S :=
-        Nat.le_trans hY_bd.2 (Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega)
-          (Nat.le_add_right eAll cBFVGatePow)))
-      have hpos' : 1 ≤ B ^ (eAll + cBFVGatePow) * S := Nat.mul_pos (Nat.pow_pos (by omega)) hS
-      simp only [BForm.bSize, hiteS]
-      have hN_le := hNode_sz_pow
-      generalize ((E' Y).getD (m * W + j) BForm.bot).bSize = sy at hY_le
-      generalize (bformTranslate ρ' E' (bfvNodeForm spec Y)).bSize = sn at hN_le
-      generalize B ^ (eAll + cBFVGatePow) * S = SX at hY_le hN_le hpos' ⊢
-      omega
-    have hbody_eq : bformTranslate ρ' E' bodyForm = BForm.and b1Form b2Form := rfl
-    dsimp only
-    rw [hbody_eq]
-    refine ⟨?_, by simp only [BForm.bDepth]; omega, ?_⟩
-    · refine (dag_andI hB1 hB2 (by omega)).mono (Nat.le_refl d) ?_
-      let P := B ^ (eTap + cDAGRulePow + 2 * cBFVGatePow + 4) * S
-      have hB1_le : B ^ (eAll + cDAGRulePow) * S ≤ P :=
-        Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eTap, eTerm]; omega))
-      have hS_le : 14 * S_all ≤ 14 * P :=
-        Nat.mul_le_mul_left 14 (Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega)
-          (by dsimp only [eTap, eTerm]; omega)))
-      have hS2_le : 14 * (B ^ (eAll + cBFVGatePow) * S) ≤ 14 * P :=
-        Nat.mul_le_mul_left 14 (Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega)
-          (by dsimp only [eTap, eTerm]; omega)))
-      have h16P : 4096 * P ≤ B ^ eCell * S := by
-        have h4 := pow4_ge_16 hB
-        have h8 : 256 ≤ B ^ 8 := by have := Nat.mul_le_mul h4 h4; rw [← Nat.pow_add] at this; exact this
-        have h12 : 4096 ≤ B ^ 12 := by have := Nat.mul_le_mul h8 h4; rw [← Nat.pow_add] at this; exact this
-        dsimp only [P]
-        rw [show eCell = (eTap + cDAGRulePow + 2 * cBFVGatePow + 4) + 12 by
-          simp only [eCell, Nat.add_assoc]]
-        rw [← Nat.mul_assoc]
-        exact Nat.mul_le_mul_right S (pow_mul_factor_le hB (Nat.le_refl _) h12)
-      have hPpos : 1 ≤ P := Nat.mul_pos (Nat.pow_pos (by omega)) hS
-      have h30 : 30 * (b1Form.bSize + b2Form.bSize) + 20 ≤ 1000 * P := by omega
-      omega
-    · have hS1_le : S_all ≤ B ^ (eAll + cBFVGatePow) * S :=
-        Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by omega))
-      have hpos' : 1 ≤ B ^ (eAll + cBFVGatePow) * S := Nat.mul_pos (Nat.pow_pos (by omega)) hS
-      have h32 : 32 ≤ B ^ 5 := by
-        have h4 := pow4_ge_16 hB
-        have := Nat.mul_le_mul h4 hB
-        rwa [← Nat.pow_succ] at this
-      have h32m : 32 * (B ^ (eAll + cBFVGatePow) * S) ≤ B ^ (eAll + cBFVGatePow + 5) * S := by
-        rw [← Nat.mul_assoc]; exact Nat.mul_le_mul_right S (pow_mul_factor_le hB (Nat.le_refl _) h32)
-      simp only [BForm.bSize]; omega
+    dsimp only [bodyForm, b1Form, b2Form, SigmaB0Form.and, SigmaB0Form.imp,
+      SigmaB0Form.iff, bformTranslate, NumTerm.evalLen] at hB1 hB2 ⊢
+    simp only [show updateEnv (updateEnv ρ spec.mVar m) spec.jVar j = ρ' from rfl, ha_ρ', hm_ρ', hidx_eval] at hB1 hB2 ⊢
+    exact bfv_cell_combine (eTap := eTap) (eCell := eCell) hB hS rfl (by dsimp only [eTap, eTerm]; omega)
+      hD_all_s0 hY_bd.1 hY_bd.2 hleaf_bd.2.1 hleaf_bd.2.2 hNode_bd.1 hNode_sz_pow hB1 hB2
   -- Outer assembly: two nested `dag_bBigAnd_top_intro` applications over `j < W` and `m < 2 * a`.
   dsimp only [bfvForm, bformTranslate]
   have h2a_eq : (NumTerm.add spec.aTerm spec.aTerm).evalLen ρ (fun U => (E' U).length) = 2 * a := by
@@ -2652,6 +2648,11 @@ theorem dag_derives_bfvForm (spec : BFVSpec) (Y : Nat) (hfresh : spec.hasStrVar 
     refine evalLen_congr_maxVar _ _ _ spec.wTerm fun z hz => ?_
     have hz' : z < spec.mVar := lt_of_le_of_lt hz (lt_of_lt_of_le spec.wTerm_fresh (Nat.min_le_left _ _))
     simp [updateEnv, Nat.ne_of_lt hz']
+  have hrows_get : ∀ m < 2 * a, rows.getD m .top = bBigAnd ((List.range W).map fun j =>
+      bformTranslate (updateEnv (updateEnv ρ spec.mVar m) spec.jVar j) E' bodyForm) := by
+    intro m hm; dsimp only [rows]
+    rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hm,
+      Option.map_some, Option.getD_some, hW_m m]
   have hRow : ∀ m < 2 * a,
       DAGDerives d (B ^ eRow * S) (rows.getD m .top) ∧
       (rows.getD m .top).bDepth ≤ D_all + bfvGateSchema.bDepthPad + 10 + Nat.log2 W + 1 ∧
@@ -2660,11 +2661,7 @@ theorem dag_derives_bfvForm (spec : BFVSpec) (Y : Nat) (hfresh : spec.hasStrVar 
     let row := (List.range W).map fun j =>
       bformTranslate (updateEnv (updateEnv ρ spec.mVar m) spec.jVar j) E' bodyForm
     have hrow_len : row.length = W := by simp [row]
-    have hget : rows.getD m .top = bBigAnd row := by
-      dsimp only [rows]
-      rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hm,
-        Option.map_some, Option.getD_some, hW_m m]
-    rw [hget]
+    rw [hrows_get m hm]
     have hrow_D : bMaxDepth row ≤ D_all + bfvGateSchema.bDepthPad + 10 := by
       rw [bMaxDepth_le_iff]; intro g hg
       obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hg
@@ -2708,24 +2705,12 @@ theorem dag_derives_bfvForm (spec : BFVSpec) (Y : Nat) (hfresh : spec.hasStrVar 
     rw [bMaxDepth_le_iff]; intro g hg
     obtain ⟨m, hm, rfl⟩ := List.mem_map.mp hg
     have hmlt : m < 2 * a := List.mem_range.mp hm
-    have hget : rows.getD m .top = bBigAnd ((List.range (spec.wTerm.evalLen (updateEnv ρ spec.mVar m)
-        (fun U => (E' U).length))).map fun j =>
-        bformTranslate (updateEnv (updateEnv ρ spec.mVar m) spec.jVar j) E' bodyForm) := by
-      dsimp only [rows]
-      rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hmlt,
-        Option.map_some, Option.getD_some]
-    rw [← hget]; exact (hRow m hmlt).2.1
+    dsimp only; rw [hW_m m, ← hrows_get m hmlt]; exact (hRow m hmlt).2.1
   have hrows_S : bSumSize rows ≤ Bm * (B ^ (eAll + cBFVGatePow + eM + 8) * S) := by
     have h := bSumSize_le_length_mul (B ^ (eAll + cBFVGatePow + eM + 8) * S) rows (fun g hg => by
       obtain ⟨m, hm, rfl⟩ := List.mem_map.mp hg
       have hmlt : m < 2 * a := List.mem_range.mp hm
-      have hget : rows.getD m .top = bBigAnd ((List.range (spec.wTerm.evalLen (updateEnv ρ spec.mVar m)
-          (fun U => (E' U).length))).map fun j =>
-          bformTranslate (updateEnv (updateEnv ρ spec.mVar m) spec.jVar j) E' bodyForm) := by
-        dsimp only [rows]
-        rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hmlt,
-          Option.map_some, Option.getD_some]
-      rw [← hget]; exact (hRow m hmlt).2.2)
+      dsimp only; rw [hW_m m, ← hrows_get m hmlt]; exact (hRow m hmlt).2.2)
     rw [hrows_len] at h; exact Nat.le_trans h (Nat.mul_le_mul_right _ h2a_le)
   have hD_rows : bMaxDepth rows + Nat.log2 rows.length + 45 ≤ d := by
     rw [hrows_len]
@@ -2734,9 +2719,8 @@ theorem dag_derives_bfvForm (spec : BFVSpec) (Y : Nat) (hfresh : spec.hasStrVar 
       Nat.add_le_add_right (Nat.add_le_add_right hrows_D _) 45
     have h2 : D_all + bfvGateSchema.bDepthPad + 10 + Nat.log2 W + 1 + Nat.log2 (2 * a) + 45 ≤
         D_all + 2 * eM * (Nat.log2 B + 1) + bfvGateSchema.bDepthPad + 200 := by
-      have := hlog_W; have := hlog_2a; have := h2eM
-      clear hrows_D hrows_S hRow
-      omega
+      have hw := hlog_W; have ha := hlog_2a; have hm := h2eM
+      generalize D_all = DA at *; generalize bfvGateSchema.bDepthPad = BP at *; omega
     exact Nat.le_trans h1 (Nat.le_trans h2 hD_out)
   have heRow_le : eAll + cBFVGatePow + eM + 8 ≤ eRow := by
     dsimp only [eRow, eCell, eTap, eTerm]; omega

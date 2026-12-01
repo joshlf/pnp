@@ -28,7 +28,6 @@ Constructively builds on published modules `PNP.AC0ModPFregeCountingCore`,
 `PNP.ModularCountingPrinciplesCore`.
 -/
 
-set_option maxHeartbeats 1200000
 set_option linter.unusedSimpArgs false
 set_option linter.unusedSectionVars false
 
@@ -513,10 +512,7 @@ theorem countSigmaB0Form_true_standard (m : Nat) (hm : 2 ≤ m) (w : Word) :
         let ρls := assignList ρv ((uVars m).zip ls)
         have hlen_uz : (uVars m).length = ls.length := hls_len.symm
         have hmap_u : ((uVars m).map NumTerm.var).map (NumTerm.eval ρls (singleStr w)) = ls := by
-          rw [List.map_map]
-          have h1 : (NumTerm.eval ρls (singleStr w) ∘ NumTerm.var) = fun x => ρls x := rfl
-          rw [h1]
-          exact assignList_map_var ρv (uVars_nodup m) hlen_uz
+          rw [List.map_map]; exact assignList_map_var ρv (uVars_nodup m) hlen_uz
         have h0_ls : ρls 0 = k := by
           dsimp only [ρls]
           rw [assignList_eval_var_left (uVars_nodup m) hlen_uz 0 (fun h0 => by have := (mem_uVars_lt m 0 h0).1; omega)]
@@ -545,9 +541,8 @@ theorem countSigmaB0Form_true_standard (m : Nat) (hm : 2 ≤ m) (w : Word) :
           rw [tupleCodeTerm_evalLen]
           have hB_ev : (countBoundTerm m).evalLen ρls (fun X => (singleStr w X).length) = B := hBv_ls
           rw [hB_ev, List.map_map]
-          have h1 : (NumTerm.evalLen ρls (fun X => (singleStr w X).length) ∘ NumTerm.var) =
-              fun x => ρls x := rfl
-          rw [h1, assignList_map_var ρv (uVars_nodup m) hlen_uz, ← he_eq]
+          dsimp only [Function.comp_def, NumTerm.evalLen, ρls]
+          rw [assignList_map_var ρv (uVars_nodup m) hlen_uz, ← he_eq]
         dsimp only [α]
         rw [← hcode]
         simpa [NumTerm.eval, singleStr] using hsat.2.2
@@ -580,16 +575,13 @@ theorem countSigmaB0Form_true_standard (m : Nat) (hm : 2 ≤ m) (w : Word) :
         let ρ₂ := assignList ρ₁ ((wVars m).zip ls₂)
         have hmap_u : ((uVars m).map NumTerm.var).map (NumTerm.eval ρ₂ (singleStr w)) = ls₁ := by
           rw [List.map_map]
-          have hfu : (uVars m).map (fun x => ρ₂ x) = (uVars m).map (fun x => ρ₁ x) := by
-            refine List.map_congr_left fun x hx => ?_
-            exact assignList_eval_var_left (wVars_nodup m) hls2_len.symm x (fun hw => by
-              have hu := (mem_uVars_lt m x hx).2; have hww := (mem_wVars_gt m x hw).1; omega)
-          change (uVars m).map (fun x => ρ₂ x) = ls₁
-          rw [hfu]
+          have hfu : (uVars m).map (fun x => ρ₂ x) = (uVars m).map (fun x => ρ₁ x) :=
+            List.map_congr_left fun x hx => assignList_eval_var_left (wVars_nodup m) hls2_len.symm x
+              (fun hw => by have hu := (mem_uVars_lt m x hx).2; have hww := (mem_wVars_gt m x hw).1; omega)
+          change (uVars m).map (fun x => ρ₂ x) = ls₁; rw [hfu]
           exact assignList_map_var ρ₀ (uVars_nodup m) hls1_len.symm
         have hmap_w : ((wVars m).map NumTerm.var).map (NumTerm.eval ρ₂ (singleStr w)) = ls₂ := by
-          rw [List.map_map]; change (wVars m).map (fun x => ρ₂ x) = ls₂
-          exact assignList_map_var ρ₁ (wVars_nodup m) hls2_len.symm
+          rw [List.map_map]; exact assignList_map_var ρ₁ (wVars_nodup m) hls2_len.symm
         have h0_2 : ρ₂ 0 = k := by
           dsimp only [ρ₂]
           rw [assignList_eval_var_left (wVars_nodup m) hls2_len.symm 0
@@ -638,12 +630,10 @@ theorem countSigmaB0Form_true_standard (m : Nat) (hm : 2 ≤ m) (w : Word) :
               (!(satSigmaB0 ρ₂ (singleStr w) (tuplesNeqForm _ _)) ||
                 (!(satSigmaB0 ρ₂ (singleStr w) (.mem _ 0)) ||
                   !(satSigmaB0 ρ₂ (singleStr w) (.mem _ 0))))))) = true at h2
-        rw [satSigmaB0_isSortedForm, decide_eq_true hs1,
-            satSigmaB0_isSortedForm, decide_eq_true hs2,
+        rw [satSigmaB0_isSortedForm, decide_eq_true hs1, satSigmaB0_isSortedForm, decide_eq_true hs2,
             satSigmaB0_tuplesShareForm, decide_eq_true hsh,
-            satSigmaB0_tuplesNeqForm _ _ _ _ (by simp [uVars_len, wVars_len]), decide_eq_true hneq_ls,
-            hm1, hm2] at h2
-        simp at h2
+            satSigmaB0_tuplesNeqForm _ _ _ _ (by simp [uVars_len, wVars_len]), decide_eq_true hneq_ls] at h2
+        simp [hm1, hm2] at h2
       have hsat_cnf : (countCompleteCNF m B).eval α = true := by
         dsimp only [countCompleteCNF, countCNF, modPPartitionCNF, UniformCountSpec.toModPPartitionSpec,
           completeCountSpec, CNF.eval]
@@ -783,6 +773,127 @@ private structure ConstListRes {n d maxSz : Nat} {cnf : CNF n}
     ac0FregeGet (ac0FregeRun [] builder.steps) (idxs.getD j 0) =
       some (if fs[j].eval (fun _ => false) then ⟨[], [fs[j]]⟩ else ⟨[fs[j]], []⟩)
 
+private theorem evalAnd_eq_all {n : Nat} (a : Fin n → Bool) :
+    ∀ l : List (AC02Formula n), AC02Formula.eval.evalAnd a l = l.all (fun f => f.eval a)
+  | [] => rfl
+  | _ :: rest => by simp [AC02Formula.eval.evalAnd, evalAnd_eq_all a rest]
+
+private theorem evalOr_eq_any {n : Nat} (a : Fin n → Bool) :
+    ∀ l : List (AC02Formula n), AC02Formula.eval.evalOr a l = l.any (fun f => f.eval a)
+  | [] => rfl
+  | _ :: rest => by simp [AC02Formula.eval.evalOr, evalOr_eq_any a rest]
+
+private theorem constList_zip_valid {n d maxSz : Nat} {cnf : CNF n} {b : AC0FregeBuilder cnf d maxSz}
+    {fs : List (AC02Formula n)} (rL : ConstListRes b fs) (flag : Bool)
+    (hflag : ∀ f ∈ fs, f.eval (fun _ => false) = flag) :
+    let L := ac0FregeRun [] rL.builder.steps
+    (rL.idxs.zip fs).all (fun p =>
+      decide (L[p.1]? = some (if flag then ⟨[], [p.2]⟩ else ⟨[p.2], []⟩))) = true := by
+  rw [List.all_eq_true]; intro q hq
+  obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hq
+  rw [List.length_zip, rL.len_eq, min_self] at hj
+  simp only [List.getElem_zip]
+  have hg := rL.get_all j hj
+  simp only [hflag fs[j] (List.getElem_mem hj)] at hg
+  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [rL.len_eq]; exact hj), Option.getD_some] at hg
+  exact decide_eq_true hg
+
+private def mkConstPushSt {n d maxSz : Nat} {cnf : CNF n}
+    {b : AC0FregeBuilder cnf d maxSz} {fs : List (AC02Formula n)}
+    (rL : ConstListRes b fs) (φ : AC02Formula n) (s : AC0FregeStep n) (b_eval : Bool)
+    (hv : s.isValid cnf (ac0FregeRun [] rL.builder.steps) = true)
+    (hseq : s.sequent = if b_eval then ⟨[], [φ]⟩ else ⟨[φ], []⟩)
+    (hd : φ.depth ≤ d) (hs : φ.size + 4 ≤ maxSz)
+    (hsize : φ.size = 1 + AC02Formula.size.sumSize fs)
+    (hev : φ.eval (fun _ => false) = b_eval) : ConstRes b φ :=
+  have hd_s : s.sequent.depth ≤ d := by
+    rw [hseq]; cases b_eval <;>
+      dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, ite_true, ite_false]
+    · exact Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨hd, Nat.zero_le _⟩, Nat.zero_le _⟩
+    · exact Nat.max_le.mpr ⟨Nat.zero_le _, Nat.max_le.mpr ⟨hd, Nat.zero_le _⟩⟩
+  have hs_s : s.sequent.size ≤ maxSz := by
+    rw [hseq]; cases b_eval <;>
+      simp only [AC0Sequent.size, AC02Formula.size.sumSize, Bool.false_eq_true, ↓reduceIte] <;> omega
+  let r := pushSt rL.builder s hv hd_s hs_s
+  { builder := r.builder, idx := r.idx, mono := fun k S hk => r.mono k S (rL.mono k S hk)
+    len_le := by rw [r.len_eq]; have := rL.steps_le; omega
+    get_eq := by rw [hev]; exact hseq ▸ r.get_eq }
+
+private def emitConstAndR {n d maxSz : Nat} {cnf : CNF n}
+    {b : AC0FregeBuilder cnf d maxSz} {fs : List (AC02Formula n)}
+    (rL : ConstListRes b fs) (hd : (AC02Formula.andList fs).depth ≤ d)
+    (hs : (AC02Formula.andList fs).size + 4 ≤ maxSz)
+    (hall : fs.all (fun f => f.eval (fun _ => false)) = true) :
+    ConstRes b (.andList fs) :=
+  have hv : (AC0FregeStep.andR rL.idxs fs [] []).isValid cnf (ac0FregeRun [] rL.builder.steps) = true := by
+    dsimp only [AC0FregeStep.isValid]; rw [decide_eq_true rL.len_eq]; simp only [List.all_nil, Bool.true_and]
+    simpa only [Bool.true_and, ↓reduceIte] using constList_zip_valid rL true (List.all_eq_true.mp hall)
+  mkConstPushSt rL (.andList fs) (.andR rL.idxs fs [] []) true hv rfl hd hs rfl
+    (by dsimp only [AC02Formula.eval]; rw [evalAnd_eq_all]; exact hall)
+
+private def emitConstOrL {n d maxSz : Nat} {cnf : CNF n}
+    {b : AC0FregeBuilder cnf d maxSz} {fs : List (AC02Formula n)}
+    (rL : ConstListRes b fs) (hd : (AC02Formula.orList fs).depth ≤ d)
+    (hs : (AC02Formula.orList fs).size + 4 ≤ maxSz)
+    (hany : fs.any (fun f => f.eval (fun _ => false)) = false) :
+    ConstRes b (.orList fs) :=
+  have hnone : ∀ f ∈ fs, f.eval (fun _ => false) = false := fun f hf =>
+    Bool.eq_false_iff.mpr fun h => by have := List.any_eq_true.mpr ⟨f, hf, h⟩; rw [this] at hany; cases hany
+  have hv : (AC0FregeStep.orL rL.idxs fs [] []).isValid cnf (ac0FregeRun [] rL.builder.steps) = true := by
+    dsimp only [AC0FregeStep.isValid]; rw [decide_eq_true rL.len_eq]; simp only [List.all_nil, Bool.true_and]
+    simpa only [Bool.false_eq_true, ↓reduceIte] using constList_zip_valid rL false hnone
+  mkConstPushSt rL (.orList fs) (.orL rL.idxs fs [] []) false hv rfl hd hs rfl
+    (by dsimp only [AC02Formula.eval]; rw [evalOr_eq_any]; exact hany)
+
+private noncomputable def constWitness {n : Nat} (fs : List (AC02Formula n)) (flag : Bool)
+    (hex : ∃ f ∈ fs, f.eval (fun _ => false) = flag) :
+    { k : Nat // ∃ hk : k < fs.length, fs[k].eval (fun _ => false) = flag } :=
+  let hex_idx : ∃ j : Nat, ∃ hj : j < fs.length, fs[j] = hex.choose := List.mem_iff_getElem.mp hex.choose_spec.1
+  ⟨hex_idx.choose, hex_idx.choose_spec.1, by rw [hex_idx.choose_spec.2]; exact hex.choose_spec.2⟩
+
+private noncomputable def emitConstAndL {n d maxSz : Nat} {cnf : CNF n}
+    {b : AC0FregeBuilder cnf d maxSz} {fs : List (AC02Formula n)}
+    (rL : ConstListRes b fs) (hfs_nx : fs.all AC02Formula.hasNoXor = true)
+    (hd : (AC02Formula.andList fs).depth ≤ d) (hs : (AC02Formula.andList fs).size + 4 ≤ maxSz)
+    (hall : fs.all (fun f => f.eval (fun _ => false)) = false) :
+    ConstRes b (.andList fs) :=
+  have hex : ∃ f ∈ fs, f.eval (fun _ => false) = false := by
+    by_contra hno; push Not at hno
+    rw [List.all_eq_true.mpr fun f hf => Bool.eq_true_of_not_eq_false (hno f hf)] at hall; cases hall
+  let w := constWitness fs false hex
+  have hk_lt : w.1 < fs.length := w.2.choose
+  have hget_k : ac0FregeGet (ac0FregeRun [] rL.builder.steps) (rL.idxs.getD w.1 0) =
+      some ⟨[fs.getD w.1 (.const false)], []⟩ := by
+    have hg := rL.get_all w.1 hk_lt
+    simp only [w.2.choose_spec, Bool.false_eq_true, ↓reduceIte] at hg
+    rw [List.getD_eq_getElem?_getD (l := fs), List.getElem?_eq_getElem hk_lt, Option.getD_some]; exact hg
+  have hv : (AC0FregeStep.andL (rL.idxs.getD w.1 0) w.1 fs [] []).isValid cnf
+      (ac0FregeRun [] rL.builder.steps) = true := by
+    dsimp only [AC0FregeStep.isValid]; rw [decide_eq_true hk_lt, hfs_nx]
+    dsimp only [ac0FregeGet] at hget_k; rw [hget_k]; simp
+  mkConstPushSt rL (.andList fs) (.andL (rL.idxs.getD w.1 0) w.1 fs [] []) false hv rfl hd hs rfl
+    (by dsimp only [AC02Formula.eval]; rw [evalAnd_eq_all]; exact hall)
+
+private noncomputable def emitConstOrR {n d maxSz : Nat} {cnf : CNF n}
+    {b : AC0FregeBuilder cnf d maxSz} {fs : List (AC02Formula n)}
+    (rL : ConstListRes b fs) (hfs_nx : fs.all AC02Formula.hasNoXor = true)
+    (hd : (AC02Formula.orList fs).depth ≤ d) (hs : (AC02Formula.orList fs).size + 4 ≤ maxSz)
+    (hany : fs.any (fun f => f.eval (fun _ => false)) = true) :
+    ConstRes b (.orList fs) :=
+  let w := constWitness fs true (List.any_eq_true.mp hany)
+  have hk_lt : w.1 < fs.length := w.2.choose
+  have hget_k : ac0FregeGet (ac0FregeRun [] rL.builder.steps) (rL.idxs.getD w.1 0) =
+      some ⟨[], [fs.getD w.1 (.const false)]⟩ := by
+    have hg := rL.get_all w.1 hk_lt
+    simp only [w.2.choose_spec, ↓reduceIte] at hg
+    rw [List.getD_eq_getElem?_getD (l := fs), List.getElem?_eq_getElem hk_lt, Option.getD_some]; exact hg
+  have hv : (AC0FregeStep.orR (rL.idxs.getD w.1 0) w.1 fs [] []).isValid cnf
+      (ac0FregeRun [] rL.builder.steps) = true := by
+    dsimp only [AC0FregeStep.isValid]; rw [decide_eq_true hk_lt, hfs_nx]
+    dsimp only [ac0FregeGet] at hget_k; rw [hget_k]; simp
+  mkConstPushSt rL (.orList fs) (.orR (rL.idxs.getD w.1 0) w.1 fs [] []) true hv rfl hd hs rfl
+    (by dsimp only [AC02Formula.eval]; rw [evalOr_eq_any]; exact hany)
+
 mutual
   private noncomputable def emitConstAC02 {n d maxSz : Nat} {cnf : CNF n}
       (b : AC0FregeBuilder cnf d maxSz) (φ : AC02Formula n)
@@ -841,154 +952,25 @@ mutual
     | .andList fs =>
         have hc_all : ∀ f ∈ fs, isConstAC02 f = true :=
           List.all_eq_true.mp ((isConstAC02List_eq_all fs).symm.trans hc)
-        have hfs_nx : fs.all AC02Formula.hasNoXor = true := by
-          rw [List.all_eq_true]; intro f hf; exact isConstAC02_hasNoXor f (hc_all f hf)
+        have hfs_nx : fs.all AC02Formula.hasNoXor = true :=
+          List.all_eq_true.mpr fun f hf => isConstAC02_hasNoXor f (hc_all f hf)
         let rL : ConstListRes b fs := emitConstList b fs hc_all
           (fun f hf => le_trans (depth_le_maxDepth_mem hf) (by dsimp only [AC02Formula.depth] at hd; omega))
           (fun f hf => have := size_le_sumSize_mem hf; by dsimp only [AC02Formula.size] at hs; omega)
-        let φ_and := AC02Formula.andList fs
-        have hev_eq : φ_and.eval (fun _ => false) = fs.all (fun f => f.eval (fun _ => false)) := by
-          have hall_fn : ∀ l : List (AC02Formula n),
-              AC02Formula.eval.evalAnd (fun _ => false) l = l.all (fun f => f.eval (fun _ => false)) := by
-            intro l; induction l with
-            | nil => rfl
-            | cons f rest ih => simp [AC02Formula.eval.evalAnd, ih]
-          exact hall_fn fs
         match hall : fs.all (fun f => f.eval (fun _ => false)) with
-        | true =>
-            have hall' := List.all_eq_true.mp hall
-            have hv : (AC0FregeStep.andR rL.idxs fs [] []).isValid cnf (ac0FregeRun [] rL.builder.steps) = true := by
-              dsimp only [AC0FregeStep.isValid]
-              rw [decide_eq_true rL.len_eq]; simp only [List.all_nil, Bool.true_and, List.all_eq_true]
-              intro q hq
-              obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hq
-              rw [List.length_zip, rL.len_eq, min_self] at hj
-              simp only [List.getElem_zip]
-              have hg := rL.get_all j hj
-              simp only [hall' fs[j] (List.getElem_mem hj), ↓reduceIte] at hg
-              rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [rL.len_eq]; exact hj),
-                Option.getD_some] at hg
-              dsimp only [ac0FregeGet] at hg; rw [hg]; exact decide_eq_true rfl
-            let r := pushSt rL.builder (.andR rL.idxs fs [] []) hv
-              (by dsimp only [AC0FregeStep.sequent, AC0Sequent.depth, AC02Formula.depth.maxDepth]
-                  exact Nat.max_le.mpr ⟨Nat.zero_le _, Nat.max_le.mpr ⟨hd, Nat.zero_le _⟩⟩)
-              (by dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize]
-                  omega)
-            { builder := r.builder, idx := r.idx
-              mono := fun k S hk => r.mono k S (rL.mono k S hk)
-              len_le := by rw [r.len_eq]; have := rL.steps_le; dsimp only [AC02Formula.size]; omega
-              get_eq := by change ac0FregeGet _ _ = some (if φ_and.eval _ then _ else _)
-                           simp only [hev_eq, hall, ↓reduceIte]; exact r.get_eq }
-        | false =>
-            have hex : ∃ f ∈ fs, f.eval (fun _ => false) = false := by
-              by_contra hno
-              push Not at hno
-              have ht : fs.all (fun f => f.eval (fun _ => false)) = true :=
-                List.all_eq_true.mpr fun f hf => Bool.eq_true_of_not_eq_false (hno f hf)
-              rw [ht] at hall; cases hall
-            let f₀ := hex.choose
-            have hf₀_mem : f₀ ∈ fs := hex.choose_spec.1
-            have hf₀_ev : f₀.eval (fun _ => false) = false := hex.choose_spec.2
-            have hex_idx : ∃ j : Nat, ∃ hj : j < fs.length, fs[j] = f₀ := List.mem_iff_getElem.mp hf₀_mem
-            let k : Nat := hex_idx.choose
-            have hk_lt : k < fs.length := hex_idx.choose_spec.1
-            have hk_eval : fs[k].eval (fun _ => false) = false :=
-              hex_idx.choose_spec.2 ▸ hf₀_ev
-            have hget_k : ac0FregeGet (ac0FregeRun [] rL.builder.steps) (rL.idxs.getD k 0) =
-                some ⟨[fs.getD k (.const false)], []⟩ := by
-              have hg := rL.get_all k hk_lt
-              simp only [hk_eval, Bool.false_eq_true, ↓reduceIte] at hg
-              rw [List.getD_eq_getElem?_getD (l := fs), List.getElem?_eq_getElem hk_lt, Option.getD_some]
-              exact hg
-            have hv : (AC0FregeStep.andL (rL.idxs.getD k 0) k fs [] []).isValid cnf
-                (ac0FregeRun [] rL.builder.steps) = true := by
-              dsimp only [AC0FregeStep.isValid]
-              rw [decide_eq_true hk_lt, hfs_nx]
-              dsimp only [ac0FregeGet] at hget_k; rw [hget_k]; simp
-            let r := pushSt rL.builder (.andL (rL.idxs.getD k 0) k fs [] []) hv
-              (by dsimp only [AC0FregeStep.sequent, AC0Sequent.depth, AC02Formula.depth.maxDepth]
-                  exact Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨hd, Nat.zero_le _⟩, Nat.zero_le _⟩)
-              (by dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize]
-                  omega)
-            { builder := r.builder, idx := r.idx
-              mono := fun j S hj => r.mono j S (rL.mono j S hj)
-              len_le := by rw [r.len_eq]; have := rL.steps_le; dsimp only [AC02Formula.size]; omega
-              get_eq := by change ac0FregeGet _ _ = some (if φ_and.eval _ then _ else _)
-                           simp only [hev_eq, hall, Bool.false_eq_true, ↓reduceIte]; exact r.get_eq }
+        | true => emitConstAndR rL hd hs hall
+        | false => emitConstAndL rL hfs_nx hd hs hall
     | .orList fs =>
         have hc_all : ∀ f ∈ fs, isConstAC02 f = true :=
           List.all_eq_true.mp ((isConstAC02List_eq_all fs).symm.trans hc)
-        have hfs_nx : fs.all AC02Formula.hasNoXor = true := by
-          rw [List.all_eq_true]; intro f hf; exact isConstAC02_hasNoXor f (hc_all f hf)
+        have hfs_nx : fs.all AC02Formula.hasNoXor = true :=
+          List.all_eq_true.mpr fun f hf => isConstAC02_hasNoXor f (hc_all f hf)
         let rL : ConstListRes b fs := emitConstList b fs hc_all
           (fun f hf => le_trans (depth_le_maxDepth_mem hf) (by dsimp only [AC02Formula.depth] at hd; omega))
           (fun f hf => have := size_le_sumSize_mem hf; by dsimp only [AC02Formula.size] at hs; omega)
-        let φ_or := AC02Formula.orList fs
-        have hev_eq : φ_or.eval (fun _ => false) = fs.any (fun f => f.eval (fun _ => false)) := by
-          have hany_fn : ∀ l : List (AC02Formula n),
-              AC02Formula.eval.evalOr (fun _ => false) l = l.any (fun f => f.eval (fun _ => false)) := by
-            intro l; induction l with
-            | nil => rfl
-            | cons f rest ih => simp [AC02Formula.eval.evalOr, ih]
-          exact hany_fn fs
         match hany : fs.any (fun f => f.eval (fun _ => false)) with
-        | false =>
-            have hnone : ∀ f ∈ fs, f.eval (fun _ => false) = false := fun f hf =>
-              Bool.eq_false_iff.mpr fun h => by
-                have := List.any_eq_true.mpr ⟨f, hf, h⟩; rw [this] at hany; cases hany
-            have hv : (AC0FregeStep.orL rL.idxs fs [] []).isValid cnf (ac0FregeRun [] rL.builder.steps) = true := by
-              dsimp only [AC0FregeStep.isValid]
-              rw [decide_eq_true rL.len_eq]; simp only [List.all_nil, Bool.true_and, List.all_eq_true]
-              intro q hq
-              obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hq
-              rw [List.length_zip, rL.len_eq, min_self] at hj
-              simp only [List.getElem_zip]
-              have hg := rL.get_all j hj
-              simp only [hnone fs[j] (List.getElem_mem hj), Bool.false_eq_true, ↓reduceIte] at hg
-              rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [rL.len_eq]; exact hj),
-                Option.getD_some] at hg
-              dsimp only [ac0FregeGet] at hg; rw [hg]; exact decide_eq_true rfl
-            let r := pushSt rL.builder (.orL rL.idxs fs [] []) hv
-              (by dsimp only [AC0FregeStep.sequent, AC0Sequent.depth, AC02Formula.depth.maxDepth]
-                  exact Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨hd, Nat.zero_le _⟩, Nat.zero_le _⟩)
-              (by dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize]
-                  omega)
-            { builder := r.builder, idx := r.idx
-              mono := fun k S hk => r.mono k S (rL.mono k S hk)
-              len_le := by rw [r.len_eq]; have := rL.steps_le; dsimp only [AC02Formula.size]; omega
-              get_eq := by change ac0FregeGet _ _ = some (if φ_or.eval _ then _ else _)
-                           simp only [hev_eq, hany, Bool.false_eq_true, ↓reduceIte]; exact r.get_eq }
-        | true =>
-            have hex : ∃ f ∈ fs, f.eval (fun _ => false) = true := List.any_eq_true.mp hany
-            let f₀ := hex.choose
-            have hf₀_mem : f₀ ∈ fs := hex.choose_spec.1
-            have hf₀_ev : f₀.eval (fun _ => false) = true := hex.choose_spec.2
-            have hex_idx : ∃ j : Nat, ∃ hj : j < fs.length, fs[j] = f₀ := List.mem_iff_getElem.mp hf₀_mem
-            let k : Nat := hex_idx.choose
-            have hk_lt : k < fs.length := hex_idx.choose_spec.1
-            have hk_eval : fs[k].eval (fun _ => false) = true :=
-              hex_idx.choose_spec.2 ▸ hf₀_ev
-            have hget_k : ac0FregeGet (ac0FregeRun [] rL.builder.steps) (rL.idxs.getD k 0) =
-                some ⟨[], [fs.getD k (.const false)]⟩ := by
-              have hg := rL.get_all k hk_lt
-              simp only [hk_eval, ↓reduceIte] at hg
-              rw [List.getD_eq_getElem?_getD (l := fs), List.getElem?_eq_getElem hk_lt, Option.getD_some]
-              exact hg
-            have hv : (AC0FregeStep.orR (rL.idxs.getD k 0) k fs [] []).isValid cnf
-                (ac0FregeRun [] rL.builder.steps) = true := by
-              dsimp only [AC0FregeStep.isValid]
-              rw [decide_eq_true hk_lt, hfs_nx]
-              dsimp only [ac0FregeGet] at hget_k; rw [hget_k]; simp
-            let r := pushSt rL.builder (.orR (rL.idxs.getD k 0) k fs [] []) hv
-              (by dsimp only [AC0FregeStep.sequent, AC0Sequent.depth, AC02Formula.depth.maxDepth]
-                  exact Nat.max_le.mpr ⟨Nat.zero_le _, Nat.max_le.mpr ⟨hd, Nat.zero_le _⟩⟩)
-              (by dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize]
-                  omega)
-            { builder := r.builder, idx := r.idx
-              mono := fun j S hj => r.mono j S (rL.mono j S hj)
-              len_le := by rw [r.len_eq]; have := rL.steps_le; dsimp only [AC02Formula.size]; omega
-              get_eq := by change ac0FregeGet _ _ = some (if φ_or.eval _ then _ else _)
-                           simp only [hev_eq, hany, ↓reduceIte]; exact r.get_eq }
+        | false => emitConstOrL rL hd hs hany
+        | true => emitConstOrR rL hfs_nx hd hs hany
     | .var _ | .xorList _ => False.elim (Bool.false_ne_true hc)
   termination_by sizeOf φ
   decreasing_by all_goals decreasing_tactic
@@ -1931,6 +1913,1159 @@ private theorem eval_pw_tuplesNeq {N : Nat} (ρ : Nat → Nat) (us ws : List Num
   rw [numTerm_eval_singleStr_eq w hw ρ] at hs
   exact hs
 
+private theorem assignList_le (K : Nat) :
+    ∀ (ps : List (Nat × Nat)) (ρ₀ : Nat → Nat),
+      (∀ p ∈ ps, p.2 ≤ K) → (∀ z, ρ₀ z ≤ K) → ∀ z, assignList ρ₀ ps z ≤ K
+  | [], _, _, h0, z => h0 z
+  | p :: rest, ρ₀, hp, h0, z => by
+      refine assignList_le K rest _ (fun q hq => hp q (List.mem_cons_of_mem _ hq)) (fun w => ?_) z
+      dsimp only [updateEnv]; split_ifs
+      · exact hp p List.mem_cons_self
+      · exact h0 w
+
+private theorem bAllVars_qdepth_le (b : NumTerm) (φ : SigmaB0Form) :
+    ∀ xs, φ.qdepth ≤ (bAllVars xs b φ).qdepth
+  | [] => Nat.le_refl _
+  | _ :: xs' => by
+      have ih := bAllVars_qdepth_le b φ xs'
+      dsimp only [bAllVars, List.foldr_cons, SigmaB0Form.qdepth] at ih ⊢; omega
+
+private theorem bAllVars_sizeExp_le (b : NumTerm) (φ : SigmaB0Form) :
+    ∀ xs, φ.sizeExp ≤ (bAllVars xs b φ).sizeExp
+  | [] => Nat.le_refl _
+  | _ :: xs' => by
+      have ih := bAllVars_sizeExp_le b φ xs'
+      dsimp only [bAllVars, List.foldr_cons, SigmaB0Form.sizeExp] at ih ⊢
+      have h1 : (List.foldr (fun x acc => SigmaB0Form.bAll x b acc) φ xs').sizeExp + 1 ≤
+          b.polyExp * ((List.foldr (fun x acc => SigmaB0Form.bAll x b acc) φ xs').sizeExp + 1) :=
+        Nat.le_mul_of_pos_left _ b.polyExp_pos
+      omega
+
+private theorem bExVars_qdepth_le (b : NumTerm) (φ : SigmaB0Form) :
+    ∀ xs, φ.qdepth ≤ (bExVars xs b φ).qdepth
+  | [] => Nat.le_refl _
+  | _ :: xs' => by
+      have ih := bExVars_qdepth_le b φ xs'
+      dsimp only [bExVars, List.foldr_cons, SigmaB0Form.qdepth] at ih ⊢; omega
+
+private theorem bExVars_sizeExp_le (b : NumTerm) (φ : SigmaB0Form) :
+    ∀ xs, φ.sizeExp ≤ (bExVars xs b φ).sizeExp
+  | [] => Nat.le_refl _
+  | _ :: xs' => by
+      have ih := bExVars_sizeExp_le b φ xs'
+      dsimp only [bExVars, List.foldr_cons, SigmaB0Form.sizeExp] at ih ⊢
+      have h1 : (List.foldr (fun x acc => SigmaB0Form.bEx x b acc) φ xs').sizeExp + 1 ≤
+          b.polyExp * ((List.foldr (fun x acc => SigmaB0Form.bEx x b acc) φ xs').sizeExp + 1) :=
+        Nat.le_mul_of_pos_left _ b.polyExp_pos
+      omega
+
+private theorem completeInc_length_le (m B : Nat) (v : Fin B) :
+    (completeInc m B v).length ≤ (combLists m B).length := by
+  dsimp only [completeInc]
+  calc ((List.finRange (combLists m B).length).filter _).length
+      ≤ (List.finRange (combLists m B).length).length := List.length_filter_le _ _
+    _ = (combLists m B).length := List.length_finRange
+
+private theorem maxDepth_varList {E : Nat} :
+    ∀ es : List (Fin E),
+      AC02Formula.depth.maxDepth (es.map fun e => (AC02Formula.var e : AC02Formula E)) ≤ 0
+  | [] => Nat.zero_le _
+  | _ :: rest => by simp [AC02Formula.depth.maxDepth, AC02Formula.depth, maxDepth_varList rest]
+
+private theorem sumSize_varList {E : Nat} :
+    ∀ es : List (Fin E),
+      AC02Formula.size.sumSize (es.map fun e => (AC02Formula.var e : AC02Formula E)) = es.length
+  | [] => rfl
+  | _ :: rest => by simp [AC02Formula.size.sumSize, AC02Formula.size, sumSize_varList rest]; omega
+
+private theorem allNoXor_of_all_hasNoXor {E : Nat} :
+    ∀ l : List (AC02Formula E),
+      l.all AC02Formula.hasNoXor = true → AC02Formula.hasNoXor.allNoXor l = true
+  | [], _ => rfl
+  | x :: xs, hl => by
+      simp only [List.all_cons, Bool.and_eq_true] at hl
+      dsimp only [AC02Formula.hasNoXor.allNoXor]
+      rw [hl.1, allNoXor_of_all_hasNoXor xs hl.2]; rfl
+
+private theorem countSigmaB0Form_exp_le {a m : Nat}
+    (ha : a ≤ max (countCovForm m).sizeExp (countDisjForm m).sizeExp + 2) :
+    a ≤ (countSigmaB0Form m).sizeExp := by
+  dsimp only [countSigmaB0Form, SigmaB0Form.sizeExp]
+  have hm1 : 1 * ((max (countCovForm m).sizeExp (countDisjForm m).sizeExp + 2 + 1) + 1) ≤
+      (.len 0 : NumTerm).polyExp *
+        ((max (countCovForm m).sizeExp (countDisjForm m).sizeExp + 2 + 1) + 1) :=
+    Nat.mul_le_mul_right _ (NumTerm.polyExp_pos (.len 0))
+  rw [Nat.one_mul] at hm1; omega
+
+private noncomputable def VarRes.widen {E d maxSz : Nat} {cnf : CNF E}
+    {b : AC0FregeBuilder cnf d maxSz} {S : AC0Sequent E} {k₁ k₂ : Nat}
+    (h : k₁ ≤ k₂) (r : VarRes b S k₁) : VarRes b S k₂ :=
+  { builder := r.builder, idx := r.idx, mono := r.mono, get_eq := r.get_eq
+    len_le := le_trans r.len_le (Nat.add_le_add_left h _) }
+
+private theorem seq_d_single {E d : Nat} {f : AC02Formula E} (h : f.depth ≤ d) :
+    (⟨[], [f]⟩ : AC0Sequent E).depth ≤ d := by
+  dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth]; rw [Nat.max_zero, Nat.zero_max]; exact h
+
+private theorem seq_s_single {E maxSz : Nat} {f : AC02Formula E} (h : f.size + 1 ≤ maxSz) :
+    (⟨[], [f]⟩ : AC0Sequent E).size ≤ maxSz := by
+  dsimp only [AC0Sequent.size, AC02Formula.size.sumSize]; omega
+
+private def wrapOrR {E d maxSz : Nat} {cnf : CNF E}
+    (ψ₁ ψ₂ : AC02Formula E) (b_in : AC0FregeBuilder cnf d maxSz) (idx : Nat)
+    (h1nx : ψ₁.hasNoXor = true) (h2nx : ψ₂.hasNoXor = true)
+    (hd : (⟨[], [.orList [ψ₁, ψ₂]]⟩ : AC0Sequent E).depth ≤ d)
+    (hs : (⟨[], [.orList [ψ₁, ψ₂]]⟩ : AC0Sequent E).size ≤ maxSz)
+    (hget : ac0FregeGet (ac0FregeRun [] b_in.steps) idx = some ⟨[], [ψ₂]⟩) :
+    StRes b_in ⟨[], [.orList [ψ₁, ψ₂]]⟩ 1 :=
+  pushOrR b_in idx 1 [ψ₁, ψ₂] [] [] (by simp)
+    (by simp [AC02Formula.hasNoXor, AC02Formula.hasNoXor.allNoXor, h1nx, h2nx]) hget hd hs
+
+private theorem bExVars_covMatrix_sizeExp_le {m : Nat}
+    (hcov_s : (countCovForm m).sizeExp ≤ (countSigmaB0Form m).sizeExp) :
+    (bExVars (uVars m) (countBoundTerm m) (countCovMatrix m)).sizeExp ≤ (countSigmaB0Form m).sizeExp := by
+  refine le_trans ?_ hcov_s
+  dsimp only [countCovForm, SigmaB0Form.sizeExp]
+  have hmul : 1 * ((bExVars (uVars m) (countBoundTerm m) (countCovMatrix m)).sizeExp + 1) ≤
+      (countBoundTerm m).polyExp * ((bExVars (uVars m) (countBoundTerm m) (countCovMatrix m)).sizeExp + 1) :=
+    Nat.mul_le_mul_right _ (countBoundTerm m).polyExp_pos
+  rw [Nat.one_mul] at hmul; omega
+
+private noncomputable def emitAndR2 {E d maxSz : Nat} {cnf : CNF E}
+    (b : AC0FregeBuilder cnf d maxSz) (Γ : List (AC02Formula E)) (f₁ f₂ : AC02Formula E)
+    (i₁ i₂ : Nat) (hΓnx : Γ.all AC02Formula.hasNoXor = true)
+    (hg₁ : ac0FregeGet (ac0FregeRun [] b.steps) i₁ = some ⟨Γ, [f₁]⟩)
+    (hg₂ : ac0FregeGet (ac0FregeRun [] b.steps) i₂ = some ⟨Γ, [f₂]⟩)
+    (hd : (⟨Γ, [.andList [f₁, f₂]]⟩ : AC0Sequent E).depth ≤ d)
+    (hs : (⟨Γ, [.andList [f₁, f₂]]⟩ : AC0Sequent E).size ≤ maxSz) :
+    StRes b ⟨Γ, [.andList [f₁, f₂]]⟩ 1 :=
+  have hv : (AC0FregeStep.andR [i₁, i₂] [f₁, f₂] Γ []).isValid cnf (ac0FregeRun [] b.steps) = true := by
+    dsimp only [AC0FregeStep.isValid, ac0FregeGet] at hg₁ hg₂ ⊢
+    simp only [List.length_cons, List.length_nil, List.all_cons, List.all_nil,
+      Bool.and_true, List.zip_cons_cons, List.zip_nil_right, decide_true, Bool.true_and,
+      hΓnx, hg₁, hg₂]
+  pushSt b (.andR [i₁, i₂] [f₁, f₂] Γ []) hv hd hs
+
+private noncomputable def deriveNegFalseConst {E d maxSz : Nat} {cnf : CNF E}
+    (b : AC0FregeBuilder cnf d maxSz) (f : AC02Formula E)
+    (hc : isConstAC02 f = true) (hev : f.eval (fun _ => false) = false)
+    (hd : f.depth ≤ d) (hs : f.size + 4 ≤ maxSz) :
+    VarRes b ⟨[], [.neg f]⟩ (f.size + 1) :=
+  let rC := emitConstAC02 b f hc hd hs
+  let rN := pushNegR rC.builder rC.idx f [] [] (rC.get_false hev)
+    (seq_d_single (by dsimp only [AC02Formula.depth]; exact hd))
+    (seq_s_single (by dsimp only [AC02Formula.size]; omega))
+  { builder := rN.builder, idx := rN.idx
+    mono := fun i S hi => rN.mono i S (rC.mono i S hi)
+    get_eq := rN.get_eq
+    len_le := by have a0 := rC.len_le; have a1 := rN.len_eq; omega }
+
+private noncomputable def emitTrueConstWeak {E d maxSz : Nat} {cnf : CNF E}
+    (b : AC0FregeBuilder cnf d maxSz) (f : AC02Formula E) (e : Fin E)
+    (hc : isConstAC02 f = true) (hev : f.eval (fun _ => false) = true)
+    (hd : f.depth ≤ d) (hs : f.size + 4 ≤ maxSz) :
+    VarRes b ⟨[.var e], [f]⟩ (f.size + 1) :=
+  let r0 := emitConstAC02 b f hc hd hs
+  let rW := pushStruct r0.builder r0.idx [] [f] [.var e] [f] (r0.get_true hev)
+    (fun _ h => by cases h) (fun x hx => hx) (by simp [AC02Formula.hasNoXor])
+    (by simp [isConstAC02_hasNoXor f hc])
+    (by dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]
+        rw [Nat.max_zero, Nat.max_zero]; exact hd)
+    (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]; omega)
+  { builder := rW.builder, idx := rW.idx
+    mono := fun i S hi => rW.mono i S (r0.mono i S hi)
+    get_eq := rW.get_eq
+    len_le := by have h0 := r0.len_le; have h1 := rW.len_eq; omega }
+
+private noncomputable def deriveCountCovEdgeStep
+    {m n B d' maxSz : Nat} (hB : B = m * n + 1)
+    (v : Fin B) (ρv : Nat → Nat)
+    (hρv0 : ρv 0 = n) (hρvv : ρv (2 * m + 1) = v.val) (hρv_le : ∀ y, ρv y ≤ B ^ m + 2)
+    (hBN : B ≤ B ^ m + 2) (hBv_ev : (countBoundTerm m).evalLen ρv (singleLen (B ^ m)) = B)
+    (hq_cov : (countCovForm m).qdepth ≤ d')
+    (hs_cov : (countCovForm m).sizeExp ≤ (countSigmaB0Form m).sizeExp)
+    (hmaxSz_ex : (B ^ m + 2) ^ (countSigmaB0Form m).sizeExp + 6 ≤ maxSz)
+    (b_in : AC0FregeBuilder (countCompleteCNF m B) d' maxSz)
+    (e : Fin (combLists m B).length) (he_inc : e ∈ completeInc m B v) :
+    VarRes b_in ⟨[.var e], [substAC02 (countCodeSubst m B)
+      (pwTranslate (B ^ m) ρv (bExVars (uVars m) (countBoundTerm m) (countCovMatrix m)))]⟩ (8 * m + 25) := by
+  let N := B ^ m
+  let E := (combLists m B).length
+  let cnf := countCompleteCNF m B
+  let σ := countCodeSubst m B
+  have hmaxSz_N : (N + 2) ^ (countSigmaB0Form m).sizeExp + 6 ≤ maxSz := hmaxSz_ex
+  let ls := ((combLists m B).get e).map Fin.val
+  have hls_len : ls.length = m := by
+    dsimp only [ls]; rw [List.length_map, combLists_elem_length (List.get_mem _ e)]
+  have hls_u : ls.length = (uVars m).length := by rw [hls_len, uVars_len]
+  have hls_lt : ∀ u ∈ ls, u < B := fun u hu => by
+    obtain ⟨x, _, rfl⟩ := List.mem_map.mp hu; exact x.isLt
+  have hls_sort : ls.Pairwise (· < ·) :=
+    List.pairwise_map.mpr ((combLists_elem_sorted (List.get_mem _ e)).imp fun h => h)
+  have hv_mem : v.val ∈ ls :=
+    (mem_edge_list_iff_mem_combEdgeSet e v).mpr ((mem_completeInc_iff m B v e).mp he_inc)
+  let ρ_e := assignList ρv ((uVars m).zip ls)
+  have hρ_e_le : ∀ y, ρ_e y ≤ N + 2 :=
+    assignList_le (N + 2) ((uVars m).zip ls) ρv
+      (fun p hp => le_trans (le_of_lt (hls_lt _ (List.of_mem_zip hp).2)) hBN) hρv_le
+  have hmap_u : ((uVars m).map NumTerm.var).map (NumTerm.evalLen ρ_e (singleLen N)) = ls := by
+    rw [List.map_map]; exact assignList_map_var ρv (uVars_nodup m) hls_u.symm
+  have h0_e : ρ_e 0 = n := by
+    dsimp only [ρ_e]
+    rw [assignList_eval_var_left (uVars_nodup m) hls_u.symm 0
+      (fun h0 => by have := (mem_uVars_lt m 0 h0).1; omega)]
+    exact hρv0
+  have hv_e : ρ_e (2 * m + 1) = v.val := by
+    dsimp only [ρ_e]
+    rw [assignList_eval_var_left (uVars_nodup m) hls_u.symm (2 * m + 1)
+      (fun h => by have := (mem_uVars_lt m (2 * m + 1) h).2; omega)]
+    exact hρvv
+  have hBe_ev : (countBoundTerm m).evalLen ρ_e (singleLen N) = B := by
+    dsimp only [countBoundTerm, NumTerm.evalLen]; rw [h0_e, numConst_evalLen, hB]; ring
+  let us := (uVars m).map NumTerm.var
+  let fSort0 := pwTranslate N ρ_e (isSortedForm us)
+  let fCont0 := pwTranslate N ρ_e (tupleContainsForm (.var (2 * m + 1)) us)
+  let fSort : AC02Formula E := castConstAC02 fSort0
+  let fCont : AC02Formula E := castConstAC02 fCont0
+  have hfSort0_c : isConstAC02 fSort0 = true := pwTranslate_isSorted_isConst us ρ_e
+  have hfCont0_c : isConstAC02 fCont0 = true := pwTranslate_tupleContains_isConst (.var (2 * m + 1)) us ρ_e
+  have hfSort_c : isConstAC02 fSort = true := castConstAC02_isConst fSort0 hfSort0_c
+  have hfCont_c : isConstAC02 fCont = true := castConstAC02_isConst fCont0 hfCont0_c
+  have hfSort_sub : substAC02 σ fSort0 = fSort := substAC02_const_preserved σ fSort0 hfSort0_c
+  have hfCont_sub : substAC02 σ fCont0 = fCont := substAC02_const_preserved σ fCont0 hfCont0_c
+  have hfSort_ev : fSort.eval (fun _ => false) = true := by
+    dsimp only [fSort]; rw [castConstAC02_eval (fun _ => false) (fun _ => false) fSort0 hfSort0_c]
+    dsimp only [fSort0]; rw [eval_pw_isSorted, hmap_u, decide_eq_true_iff]; exact hls_sort
+  have hfCont_ev : fCont.eval (fun _ => false) = true := by
+    dsimp only [fCont]; rw [castConstAC02_eval (fun _ => false) (fun _ => false) fCont0 hfCont0_c]
+    dsimp only [fCont0]; rw [eval_pw_tupleContains, hmap_u]
+    simp only [NumTerm.evalLen, hv_e, decide_eq_true_iff]; exact hv_mem
+  have hsubExp_cov : (countCovMatrix m).sizeExp ≤ (countSigmaB0Form m).sizeExp :=
+    le_trans (bExVars_sizeExp_le (countBoundTerm m) (countCovMatrix m) (uVars m))
+      (bExVars_covMatrix_sizeExp_le hs_cov)
+  have hmat_q : (countCovMatrix m).qdepth ≤ d' := by
+    refine le_trans (bExVars_qdepth_le (countBoundTerm m) (countCovMatrix m) (uVars m)) (le_trans ?_ hq_cov)
+    dsimp only [countCovForm, SigmaB0Form.qdepth]; omega
+  have hfSort_d : fSort.depth ≤ d' := by
+    refine le_trans (castConstAC02_depth _)
+      (le_trans (pwTranslate_depth_le N (isSortedForm us) ρ_e) (le_trans ?_ hmat_q))
+    dsimp only [countCovMatrix, SigmaB0Form.qdepth, us]
+    exact le_trans (Nat.le_max_left _ _) (Nat.le_add_left _ 1)
+  have hfCont_d1 : fCont.depth + 1 ≤ d' := by
+    have h1 := castConstAC02_depth (n₂ := E) fCont0
+    have h2 := pwTranslate_depth_le N (tupleContainsForm (.var (2 * m + 1)) us) ρ_e
+    have hq1 : (tupleContainsForm (.var (2 * m + 1)) us).qdepth + 2 ≤ (countCovMatrix m).qdepth := by
+      dsimp only [countCovMatrix, SigmaB0Form.qdepth, us]
+      have hm1 := Nat.le_max_left
+        (tupleContainsForm (NumTerm.var (2 * m + 1)) (List.map NumTerm.var (uVars m))).qdepth 0
+      have hm2 := Nat.le_max_right (isSortedForm (List.map NumTerm.var (uVars m))).qdepth
+        (1 + max (tupleContainsForm (NumTerm.var (2 * m + 1)) (List.map NumTerm.var (uVars m))).qdepth 0)
+      omega
+    dsimp only [fCont, fCont0] at h1 ⊢; omega
+  have hfCont_d : fCont.depth ≤ d' := by omega
+  have hconst_s : ∀ (ψ : SigmaB0Form), isConstAC02 (pwTranslate N ρ_e ψ) = true →
+      ψ.sizeExp ≤ (countSigmaB0Form m).sizeExp → (castConstAC02 (n₂ := E) (pwTranslate N ρ_e ψ)).size + 4 ≤ maxSz :=
+    fun ψ hc hs => by
+      have h0 := castConstAC02_size (n₂ := E) (pwTranslate N ρ_e ψ)
+      have h1 := pwTranslate_size_le_pow N ψ (N + 2) (le_refl _) ρ_e hρ_e_le
+      have h2 := Nat.pow_le_pow_right (by omega : 1 ≤ N + 2) hs
+      omega
+  have hfSort_s : fSort.size + 4 ≤ maxSz := hconst_s _ hfSort0_c
+    (le_trans (by dsimp only [countCovMatrix, SigmaB0Form.sizeExp, us]; omega) hsubExp_cov)
+  have hfCont_s : fCont.size + 4 ≤ maxSz := hconst_s _ hfCont0_c
+    (le_trans (by dsimp only [countCovMatrix, SigmaB0Form.sizeExp, us]; omega) hsubExp_cov)
+  have hfMem_eq : substAC02 σ (pwTranslate N ρ_e (.mem (tupleCodeTerm (countBoundTerm m) us) 0)) = .var e := by
+    have hcode : (tupleCodeTerm (countBoundTerm m) us).evalLen ρ_e (singleLen N) = (edgeCode m B e).val := by
+      rw [tupleCodeTerm_evalLen, hBe_ev]; dsimp only [us]; rw [hmap_u]; rfl
+    have hlt := (edgeCode m B e).isLt
+    dsimp only [pwTranslate]; rw [hcode]; split_ifs
+    · dsimp only [substAC02, σ, countCodeSubst]; rw [Fin.eta, edgeOfCode_edgeCode]
+    all_goals omega
+  let rSort := emitTrueConstWeak b_in fSort e hfSort_c hfSort_ev hfSort_d hfSort_s
+  let rCont := emitTrueConstWeak rSort.builder fCont e hfCont_c hfCont_ev hfCont_d hfCont_s
+  let rAx := pushSt rCont.builder (.ax (.var e)) rfl
+    (by dsimp only [AC0FregeStep.sequent, AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]; omega)
+    (by dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]; omega)
+  let fAnd1 : AC02Formula E := .andList [fCont, .var e]
+  let rAnd1 := emitAndR2 rAx.builder [.var e] fCont (.var e) rCont.idx rAx.idx
+    rfl (rAx.mono _ _ rCont.get_eq) rAx.get_eq
+    (by dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]
+        rw [Nat.max_zero, Nat.max_zero, Nat.max_zero]; omega)
+    (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]; omega)
+  let fMat : AC02Formula E := .andList [fSort, fAnd1]
+  have hfMat_eq : substAC02 σ (pwTranslate N ρ_e (countCovMatrix m)) = fMat := by
+    have hfMem_eq' := hfMem_eq
+    dsimp only [pwTranslate] at hfMem_eq'
+    dsimp only [countCovMatrix, pwTranslate]
+    rw [substAC02_andList_eq, List.map_cons, List.map_cons, List.map_nil,
+      substAC02_andList_eq, List.map_cons, List.map_cons, List.map_nil, hfSort_sub, hfCont_sub, hfMem_eq']
+  have hmat_d : (⟨[.var e], [fMat]⟩ : AC0Sequent E).depth ≤ d' := by
+    dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]
+    simp only [Nat.max_zero, Nat.zero_max]; rw [← hfMat_eq]
+    have h1 := substAC02_depth_le σ 0 (countCodeSubst_depth m B) (pwTranslate N ρ_e (countCovMatrix m))
+    have h2 := pwTranslate_depth_le N (countCovMatrix m) ρ_e; omega
+  have hmat_s : (⟨[.var e], [fMat]⟩ : AC0Sequent E).size ≤ maxSz := by
+    rw [← hfMat_eq]
+    have h1 := substAC02_size_le σ 1 (Nat.le_refl 1) (countCodeSubst_size m B)
+      (pwTranslate N ρ_e (countCovMatrix m))
+    have h2 := pwTranslate_size_le_pow N (countCovMatrix m) (N + 2) (le_refl _) ρ_e hρ_e_le
+    have h3 := Nat.pow_le_pow_right (by omega : 1 ≤ N + 2) hsubExp_cov
+    dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size] at *; omega
+  let rMat := emitAndR2 rAnd1.builder [.var e] fSort fAnd1 rSort.idx rAnd1.idx rfl
+    (rAnd1.mono _ _ (rAx.mono _ _ (rCont.mono _ _ rSort.get_eq))) rAnd1.get_eq hmat_d hmat_s
+  have hmax_ex_cov : AC02Formula.size.sumSize [.var e] + (N + 2) ^ (countSigmaB0Form m).sizeExp + 4 ≤ maxSz := by
+    dsimp only [AC02Formula.size.sumSize, AC02Formula.size]; omega
+  let rEx := (emitBExVarsOne σ (countCodeSubst_noXor m B) (countCodeSubst_depth m B)
+    (countCodeSubst_size m B) B (countSigmaB0Form m).sizeExp (countBoundTerm m)
+    (countCovMatrix m) [.var e]
+    (by dsimp only [AC02Formula.depth.maxDepth, AC02Formula.depth]; omega)
+    hmax_ex_cov hBN rMat.builder (uVars m) ls ρv rMat.idx hls_u hls_lt
+    (fun y hy => uVars_gt0 m y hy) hBv_ev
+    (by refine le_trans ?_ hq_cov; dsimp only [countCovForm, SigmaB0Form.qdepth]; omega)
+    (bExVars_covMatrix_sizeExp_le hs_cov)
+    hρv_le (by rw [hfMat_eq]; exact rMat.get_eq)).1
+  refine
+    { builder := rEx.builder, idx := rEx.idx
+      mono := fun i S hi => rEx.mono _ _ (rMat.mono _ _ (rAnd1.mono _ _ (rAx.mono _ _
+        (rCont.mono _ _ (rSort.mono _ _ hi)))))
+      get_eq := rEx.get_eq
+      len_le := ?_ }
+  have hls_sz1 : fSort.size ≤ 2 * m + 1 :=
+    le_trans (castConstAC02_size fSort0)
+      (by simpa [us, uVars_len] using pwTranslate_isSorted_size (n := N) us ρ_e)
+  have hls_sz2 : fCont.size ≤ 2 * m + 1 :=
+    le_trans (castConstAC02_size fCont0)
+      (by simpa [us, uVars_len] using pwTranslate_tupleContains_size (n := N) (.var (2 * m + 1)) us ρ_e)
+  have h1 := rSort.len_le; have h3 := rCont.len_le
+  have h5 := rAx.len_eq; have h6 := rAnd1.len_eq; have h7 := rMat.len_eq
+  have h8 : rEx.builder.steps.length ≤ rMat.builder.steps.length + m := le_trans rEx.len_le (by rw [uVars_len])
+  omega
+
+private noncomputable def deriveCountCovLeaf
+    {m n B d' maxSz : Nat} (hB : B = m * n + 1) (ρn : Nat → Nat)
+    (hρn0 : ρn 0 = n) (hρn_le : ∀ y, ρn y ≤ B ^ m + 2)
+    (hBN : B ≤ B ^ m + 2) (hBn_ev : (countBoundTerm m).evalLen ρn (singleLen (B ^ m)) = B)
+    (hcov_q : (countCovForm m).qdepth ≤ d')
+    (hcov_s : (countCovForm m).sizeExp ≤ (countSigmaB0Form m).sizeExp)
+    (hmaxSz_ext : (B ^ m + 2) ^ (countSigmaB0Form m).sizeExp + (combLists m B).length + 10 ≤ maxSz)
+    (b₁ : AC0FregeBuilder (countCompleteCNF m B) d' maxSz)
+    (vs : List Nat) (hlen : vs.length = [2 * m + 1].length) (hvs : ∀ u ∈ vs, u < B) :
+    { _r : VarRes b₁ ⟨[], [substAC02 (countCodeSubst m B) (pwTranslate (B ^ m)
+      (assignList ρn ([2 * m + 1].zip vs))
+      (bExVars (uVars m) (countBoundTerm m) (countCovMatrix m)))]⟩
+      ((combLists m B).length * (8 * m + 25) + 4) // True } := by
+  let N := B ^ m
+  let E := (combLists m B).length
+  let cnf := countCompleteCNF m B
+  let σ := countCodeSubst m B
+  have hmaxSz_N : (N + 2) ^ (countSigmaB0Form m).sizeExp + E + 10 ≤ maxSz := hmaxSz_ext
+  cases vs with
+  | nil => simp at hlen
+  | cons v_nat rest =>
+      cases rest with
+      | cons _ _ => simp at hlen
+      | nil =>
+          have hv_lt : v_nat < B := hvs v_nat List.mem_cons_self
+          let v : Fin B := ⟨v_nat, hv_lt⟩
+          let ρv := updateEnv ρn (2 * m + 1) v_nat
+          have hρv0 : ρv 0 = n := by dsimp only [ρv]; rw [updateEnv_ne _ _ (by omega)]; exact hρn0
+          have hρvv : ρv (2 * m + 1) = v.val := by dsimp only [ρv, v, updateEnv]; simp
+          have hρv_le : ∀ y, ρv y ≤ N + 2 := fun y => by
+            dsimp only [ρv, updateEnv]; split_ifs
+            exact le_trans (le_of_lt hv_lt) hBN; exact hρn_le y
+          have hBv_ev : (countBoundTerm m).evalLen ρv (singleLen N) = B := by
+            rw [evalLen_update_above _ _ _ _ _ (by simp [countBoundTerm, NumTerm.maxVar, numConst_maxVar])]
+            exact hBn_ev
+          let es := completeInc m B v
+          let φ_ex := substAC02 σ (pwTranslate N ρv (bExVars (uVars m) (countBoundTerm m) (countCovMatrix m)))
+          have hφ_ex_d : φ_ex.depth ≤ d' := by
+            have h1 := substAC02_depth_le σ 0 (countCodeSubst_depth m B)
+              (pwTranslate N ρv (bExVars (uVars m) (countBoundTerm m) (countCovMatrix m)))
+            have h2 := pwTranslate_depth_le N (bExVars (uVars m) (countBoundTerm m) (countCovMatrix m)) ρv
+            have h3 : (bExVars (uVars m) (countBoundTerm m) (countCovMatrix m)).qdepth ≤
+                (countCovForm m).qdepth := by dsimp only [countCovForm, SigmaB0Form.qdepth]; omega
+            change φ_ex.depth ≤ _ at h1; omega
+          have hφ_ex_s : φ_ex.size ≤ (N + 2) ^ (countSigmaB0Form m).sizeExp := by
+            have h1 := substAC02_size_le σ 1 (Nat.le_refl 1) (countCodeSubst_size m B)
+              (pwTranslate N ρv (bExVars (uVars m) (countBoundTerm m) (countCovMatrix m)))
+            have h2 := pwTranslate_size_le_pow N
+              (bExVars (uVars m) (countBoundTerm m) (countCovMatrix m)) (N + 2) (le_refl _) ρv hρv_le
+            exact le_trans (by simpa [φ_ex] using h1)
+              (le_trans h2 (Nat.pow_le_pow_right (by omega) (bExVars_covMatrix_sizeExp_le hcov_s)))
+          let coverC : Clause E := es.map fun e => ⟨e, true⟩
+          have hcover_mem : coverC ∈ cnf := by
+            dsimp only [cnf, countCompleteCNF, countCNF, modPPartitionCNF,
+              UniformCountSpec.toModPPartitionSpec, completeCountSpec]
+            exact List.mem_flatMap.mpr ⟨v, List.mem_finRange v, List.mem_cons_self⟩
+          have hcl_eq : clauseToAC02 coverC = .orList (es.map fun e => .var e) := by
+            dsimp only [clauseToAC02, coverC]; rw [List.map_map]; rfl
+          have hes_len : es.length ≤ E := completeInc_length_le m B v
+          have hsum_var : AC02Formula.size.sumSize (es.map fun e : Fin E => (AC02Formula.var e : AC02Formula E)) =
+              es.length := sumSize_varList es
+          have hd_var : AC02Formula.depth.maxDepth (es.map fun e : Fin E => (AC02Formula.var e : AC02Formula E)) ≤ 0 :=
+            maxDepth_varList es
+          have hcl_sz : (⟨[], [clauseToAC02 coverC]⟩ : AC0Sequent E).size ≤ maxSz := by
+            rw [hcl_eq]; dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size] at *; omega
+          have h1_d' : 1 ≤ d' := by
+            dsimp only [countCovForm, SigmaB0Form.qdepth] at hcov_q; omega
+          let rHyp := pushSt b₁ (.hyp coverC) (decide_eq_true hcover_mem)
+            (by dsimp only [AC0FregeStep.sequent, AC0Sequent.depth, AC02Formula.depth.maxDepth]
+                rw [clauseToAC02_depth]; omega) hcl_sz
+          have hloop_e : ∀ (k : Nat) (hk : k ≤ es.length),
+              { q : AC0FregeBuilder cnf d' maxSz × List Nat //
+                (∀ i S, ac0FregeGet (ac0FregeRun [] rHyp.builder.steps) i = some S →
+                  ac0FregeGet (ac0FregeRun [] q.1.steps) i = some S) ∧
+                q.2.length = k ∧
+                (∀ j : Nat, (hj : j < k) →
+                  ac0FregeGet (ac0FregeRun [] q.1.steps) (q.2.getD j 0) =
+                    some ⟨[.var (es[j]'(Nat.lt_of_lt_of_le hj hk))], [φ_ex]⟩) ∧
+                q.1.steps.length ≤ rHyp.builder.steps.length + k * (8 * m + 25) } := by
+            intro k; induction k with
+            | zero =>
+                intro _
+                exact ⟨(rHyp.builder, []), fun _ _ h => h, rfl, (fun _ hj => by cases hj), Nat.le_add_right _ _⟩
+            | succ k ih =>
+                intro hk
+                let q1 := ih (Nat.le_of_succ_le hk)
+                let step := deriveCountCovEdgeStep hB v ρv hρv0 hρvv hρv_le hBN hBv_ev
+                  hcov_q hcov_s (by omega) q1.1.1 (es[k]'hk) (List.getElem_mem hk)
+                refine ⟨(step.builder, q1.1.2 ++ [step.idx]),
+                  (fun i S hi => step.mono i S (q1.2.1 i S hi)), (by simp [q1.2.2.1]), ?_, ?_⟩
+                · intro j hj; by_cases hjk : j < k
+                  · have hg : (q1.1.2 ++ [step.idx]).getD j 0 = q1.1.2.getD j 0 := by
+                      rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD,
+                        List.getElem?_append_left (by rw [q1.2.2.1]; exact hjk)]
+                    rw [hg]; exact step.mono _ _ (q1.2.2.2.1 j hjk)
+                  · have hjeq : j = k := by omega
+                    subst hjeq
+                    have hg : (q1.1.2 ++ [step.idx]).getD j 0 = step.idx := by
+                      rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by rw [q1.2.2.1]),
+                        q1.2.2.1, Nat.sub_self, List.getElem?_cons_zero, Option.getD_some]
+                    rw [hg]; exact step.get_eq
+                · dsimp only; have h1 := step.len_le; have h2 := q1.2.2.2.2
+                  rw [Nat.add_mul, Nat.one_mul]; omega
+          let qAll := hloop_e es.length (Nat.le_refl _)
+          let varFs := es.map fun e => (AC02Formula.var e : AC02Formula E)
+          have hsum_varFs : AC02Formula.size.sumSize varFs = es.length := hsum_var
+          have hd_varFs : AC02Formula.depth.maxDepth varFs ≤ 0 := hd_var
+          have hvar_nx : varFs.all AC02Formula.hasNoXor = true := by
+            rw [List.all_eq_true]; intro f hf; obtain ⟨e, _, rfl⟩ := List.mem_map.mp hf; rfl
+          have hφ_ex_nx : φ_ex.hasNoXor = true :=
+            substAC02_hasNoXor σ (countCodeSubst_noXor m B) _ (pwTranslate_hasNoXor N _ _)
+          let rOrL := pushOrL qAll.1.1 qAll.1.2 varFs [] [φ_ex] (by simp [varFs, qAll.2.2.1])
+            rfl (by simp [AC02Formula.hasNoXor, hφ_ex_nx])
+            (fun q hq => by
+              obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hq
+              rw [List.length_zip, qAll.2.2.1, List.length_map, min_self] at hj
+              simp only [List.getElem_zip, varFs, List.getElem_map]
+              have hget := qAll.2.2.2.1 j hj
+              rwa [List.getD_eq_getElem?_getD,
+                List.getElem?_eq_getElem (by rw [qAll.2.2.1]; exact hj), Option.getD_some] at hget)
+            (by dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]
+                rw [Nat.max_zero, Nat.max_zero]; exact Nat.max_le.mpr ⟨by omega, hφ_ex_d⟩)
+            (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size] at *; omega)
+          have hrHyp_at_OrL : ac0FregeGet (ac0FregeRun [] rOrL.builder.steps) rHyp.idx =
+              some ⟨[], [.orList varFs]⟩ := by
+            refine (rOrL.mono _ _ (qAll.2.1 _ _ rHyp.get_eq)).trans ?_
+            dsimp only [AC0FregeStep.sequent]; rw [hcl_eq]
+          let rHypW := pushStruct rOrL.builder rHyp.idx [] [.orList varFs] [] [.orList varFs, φ_ex]
+            hrHyp_at_OrL (fun _ h => by cases h)
+            (fun x hx => by rw [List.mem_singleton.mp hx]; exact List.mem_cons_self)
+            rfl (by simp [AC02Formula.hasNoXor, allNoXor_of_all_hasNoXor varFs hvar_nx, hφ_ex_nx])
+            (by dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]
+                simp only [Nat.max_zero, Nat.zero_max]; exact Nat.max_le.mpr ⟨by omega, hφ_ex_d⟩)
+            (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size] at *; omega)
+          let rCut := pushCut rHypW.builder rHypW.idx rOrL.idx (.orList varFs) [] [φ_ex]
+            rHypW.get_eq (rHypW.mono _ _ rOrL.get_eq)
+            (by dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth]
+                rw [Nat.max_zero]; exact Nat.max_le.mpr ⟨Nat.zero_le _, hφ_ex_d⟩)
+            (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize]; omega)
+          have hlen_cov_leaf : rCut.builder.steps.length ≤ b₁.steps.length + (E * (8 * m + 25) + 4) := by
+            have hmul_le : es.length * (8 * m + 25) ≤ E * (8 * m + 25) :=
+              Nat.mul_le_mul_right (8 * m + 25) hes_len
+            have h1 := rHyp.len_eq; have h2 := qAll.2.2.2.2
+            have h3 := rOrL.len_eq; have hw := rHypW.len_eq; have h4 := rCut.len_eq
+            omega
+          exact ⟨{
+            builder := rCut.builder, idx := rCut.idx
+            mono := fun i S hi => rCut.mono i S (rHypW.mono i S (rOrL.mono i S (qAll.2.1 i S (rHyp.mono i S hi))))
+            get_eq := by
+              have hτ : substAC02 σ (pwTranslate N (assignList ρn ([2 * m + 1].zip [v_nat]))
+                  (bExVars (uVars m) (countBoundTerm m) (countCovMatrix m))) = φ_ex := rfl
+              rw [hτ]; exact rCut.get_eq
+            len_le := hlen_cov_leaf
+          }, trivial⟩
+
+private theorem deriveDisjF5 {m B d' maxSz : Nat}
+    (v : Fin B) (e₁ e₂ : Fin (combLists m B).length) (hne_e : e₁ ≠ e₂)
+    (he1_inc : e₁ ∈ completeInc m B v) (he2_inc : e₂ ∈ completeInc m B v)
+    (hdF5 : (⟨[], [.orList [.neg (.var e₁), .neg (.var e₂)]]⟩ : AC0Sequent (combLists m B).length).depth ≤ d')
+    (hsF5 : (⟨[], [.orList [.neg (.var e₁), .neg (.var e₂)]]⟩ : AC0Sequent (combLists m B).length).size ≤ maxSz)
+    (hmaxSz12 : 12 ≤ maxSz)
+    (b₁ : AC0FregeBuilder (countCompleteCNF m B) d' maxSz) :
+    Nonempty (VarRes b₁ ⟨[], [.orList [.neg (.var e₁), .neg (.var e₂)]]⟩ 8) := by
+  let E := (combLists m B).length
+  let F5 : AC02Formula E := .orList [.neg (.var e₁), .neg (.var e₂)]
+  let incV := completeInc m B v
+  let ex_i1 := mem_completeInc_exists he1_inc
+  let i₁ := ex_i1.choose
+  have hi1_eq := ex_i1.choose_spec
+  let ex_i2 := mem_completeInc_exists he2_inc
+  let i₂ := ex_i2.choose
+  have hi2_eq := ex_i2.choose_spec
+  have hi_ne : i₁.val ≠ i₂.val := fun heq => by
+    have hfin : i₁ = i₂ := Fin.ext heq
+    dsimp only [i₁, i₂] at hfin; exact hne_e (by rw [← hi1_eq, ← hi2_eq, hfin])
+  have hi1_get : incV[i₁.val]'i₁.isLt = e₁ := by simpa [incV, i₁, List.get_eq_getElem] using hi1_eq
+  have hi2_get : incV[i₂.val]'i₂.isLt = e₂ := by simpa [incV, i₂, List.get_eq_getElem] using hi2_eq
+  if hlt : i₁.val < i₂.val then
+    let c_ov : Clause E := [⟨e₁, false⟩, ⟨e₂, false⟩]
+    have hc_mem : c_ov ∈ countCompleteCNF m B := by
+      dsimp only [countCompleteCNF, countCNF, modPPartitionCNF,
+        UniformCountSpec.toModPPartitionSpec, completeCountSpec]
+      exact List.mem_flatMap.mpr ⟨v, List.mem_finRange v, List.mem_cons_of_mem _
+        (List.mem_flatMap.mpr ⟨i₁, List.mem_finRange i₁, List.mem_filterMap.mpr
+          ⟨i₂, List.mem_finRange i₂, by
+            change (if i₁.val < i₂.val then some [⟨incV[i₁.val]'i₁.isLt, false⟩,
+              ⟨incV[i₂.val]'i₂.isLt, false⟩] else none) = some c_ov
+            simp [hlt, hi1_get, hi2_get, c_ov]⟩⟩)⟩
+    have hcl_eq : clauseToAC02 c_ov = F5 := rfl
+    let rH := pushSt b₁ (.hyp c_ov) (decide_eq_true hc_mem)
+      (by rw [AC0FregeStep.sequent, hcl_eq]; exact hdF5)
+      (by rw [AC0FregeStep.sequent, hcl_eq]; exact hsF5)
+    exact
+      ⟨{ builder := rH.builder, idx := rH.idx, mono := rH.mono
+         get_eq := Eq.trans rH.get_eq (by dsimp only [AC0FregeStep.sequent]; rw [hcl_eq])
+         len_le := by rw [rH.len_eq]; omega }⟩
+  else
+    have hlt2 : i₂.val < i₁.val := Nat.lt_of_le_of_ne (Nat.le_of_not_lt hlt) hi_ne.symm
+    let c_ov : Clause E := [⟨e₂, false⟩, ⟨e₁, false⟩]
+    have hc_mem : c_ov ∈ countCompleteCNF m B := by
+      dsimp only [countCompleteCNF, countCNF, modPPartitionCNF,
+        UniformCountSpec.toModPPartitionSpec, completeCountSpec]
+      exact List.mem_flatMap.mpr ⟨v, List.mem_finRange v, List.mem_cons_of_mem _
+        (List.mem_flatMap.mpr ⟨i₂, List.mem_finRange i₂, List.mem_filterMap.mpr
+          ⟨i₁, List.mem_finRange i₁, by
+            change (if i₂.val < i₁.val then some [⟨incV[i₂.val]'i₂.isLt, false⟩,
+              ⟨incV[i₁.val]'i₁.isLt, false⟩] else none) = some c_ov
+            simp [hlt2, hi1_get, hi2_get, c_ov]⟩⟩)⟩
+    let p1 := AC02Formula.neg (.var e₁)
+    let p2 := AC02Formula.neg (.var e₂)
+    let F5' : AC02Formula E := .orList [p2, p1]
+    have hcl_eq : clauseToAC02 c_ov = F5' := rfl
+    have h1_d' : 1 ≤ d' := by
+      dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth] at hdF5; omega
+    let rH := pushSt b₁ (.hyp c_ov) (decide_eq_true hc_mem)
+      (by rw [AC0FregeStep.sequent, hcl_eq]
+          dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth, F5', p1, p2]; omega)
+      (by rw [AC0FregeStep.sequent, hcl_eq]
+          dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size, F5', p1, p2]; omega)
+    let mkAxOr := fun (b_in : AC0FregeBuilder (countCompleteCNF m B) d' maxSz) (k : Nat) (p : AC02Formula E)
+        (hk : k < [p1, p2].length) (hp : [p1, p2].getD k (.const false) = p) (hpx : p.hasNoXor = true)
+        (hpd : (⟨[p], [p]⟩ : AC0Sequent E).depth ≤ d') (hps : (⟨[p], [p]⟩ : AC0Sequent E).size ≤ maxSz)
+        (hdo : (⟨[p], [F5]⟩ : AC0Sequent E).depth ≤ d') (hso : (⟨[p], [F5]⟩ : AC0Sequent E).size ≤ maxSz) =>
+      let rA := pushSt b_in (.ax p) hpx hpd hps
+      let rO := pushOrR rA.builder rA.idx k [p1, p2] [p] [] hk
+        (by simp [AC02Formula.hasNoXor, AC02Formula.hasNoXor.allNoXor, p1, p2])
+        (by rw [hp]; exact rA.get_eq) hdo hso
+      ({ builder := rO.builder, idx := rO.idx, mono := fun i S hi => rO.mono i S (rA.mono i S hi),
+         get_eq := rO.get_eq, len_le := by have a1 := rA.len_eq; have a2 := rO.len_eq; omega } :
+         VarRes b_in ⟨[p], [F5]⟩ 2)
+    let rO2 := mkAxOr rH.builder 1 p2 (by simp) rfl rfl
+      (by dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth, p2]; omega)
+      (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size, p2]; omega)
+      (by dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth, F5, p1, p2] at hdF5 ⊢; omega)
+      (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size, p2, F5, p1] at hsF5 ⊢; omega)
+    let rO1 := mkAxOr rO2.builder 0 p1 (by simp) rfl rfl
+      (by dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth, p1]; omega)
+      (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size, p1]; omega)
+      (by dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth, F5, p1, p2] at hdF5 ⊢; omega)
+      (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size, p1, F5, p2] at hsF5 ⊢; omega)
+    let rOL := pushOrL rO1.builder [rO2.idx, rO1.idx] [p2, p1] [] [F5] rfl (by simp)
+      (by simp [F5, AC02Formula.hasNoXor, AC02Formula.hasNoXor.allNoXor])
+      (fun q hq => by
+        simp only [List.zip_cons_cons, List.zip_nil_right, List.mem_cons, List.not_mem_nil, or_false] at hq
+        rcases hq with rfl | rfl
+        · exact rO1.mono _ _ rO2.get_eq
+        · exact rO1.get_eq)
+      (by dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth, F5, p1, p2] at hdF5 ⊢; omega)
+      (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size, F5, p1, p2] at hsF5 ⊢; omega)
+    let rHW := pushStruct rOL.builder rH.idx [] [F5'] [] [F5', F5]
+      (by refine (rOL.mono _ _ (rO1.mono _ _ (rO2.mono _ _ rH.get_eq))).trans ?_
+          dsimp only [AC0FregeStep.sequent]; rw [hcl_eq])
+      (fun _ h => by cases h) (fun x hx => by rw [List.mem_singleton.mp hx]; exact List.mem_cons_self)
+      rfl (by simp [F5, F5', p1, p2, AC02Formula.hasNoXor, AC02Formula.hasNoXor.allNoXor])
+      (by dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth, F5, F5', p1, p2]; omega)
+      (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size, F5, F5', p1, p2]; omega)
+    let rC := pushCut rHW.builder rHW.idx rOL.idx F5' [] [F5] rHW.get_eq (rHW.mono _ _ rOL.get_eq) hdF5 hsF5
+    exact
+      ⟨{ builder := rC.builder, idx := rC.idx
+         mono := fun i S hi => rC.mono i S (rHW.mono i S (rOL.mono i S (rO1.mono i S (rO2.mono i S (rH.mono i S hi)))))
+         get_eq := rC.get_eq
+         len_le := by
+           have h1 := rH.len_eq; have h2 := rO2.len_le; have h3 := rO1.len_le
+           have h4 := rOL.len_eq; have hw := rHW.len_eq; have h5 := rC.len_eq; omega }⟩
+
+private theorem seq_orR_sub_d {E d : Nat} {a b : AC02Formula E}
+    (h : (⟨[], [.orList [a, b]]⟩ : AC0Sequent E).depth ≤ d) :
+    (⟨[], [b]⟩ : AC0Sequent E).depth ≤ d := by
+  dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth] at h ⊢
+  rw [Nat.max_zero] at h ⊢; exact Nat.max_le.mpr ⟨Nat.zero_le _, by omega⟩
+
+private theorem seq_orR_sub_s {E maxSz : Nat} {a b : AC02Formula E}
+    (h : (⟨[], [.orList [a, b]]⟩ : AC0Sequent E).size ≤ maxSz) :
+    (⟨[], [b]⟩ : AC0Sequent E).size ≤ maxSz := by
+  dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size] at h ⊢; omega
+
+private def wrapDisjStep {E d maxSz : Nat} {cnf : CNF E}
+    (b : AC0FregeBuilder cnf d maxSz) {ψ₁ ψ₂ : AC02Formula E}
+    (hd : (⟨[], [.orList [ψ₁, ψ₂]]⟩ : AC0Sequent E).depth ≤ d)
+    (hs : (⟨[], [.orList [ψ₁, ψ₂]]⟩ : AC0Sequent E).size ≤ maxSz)
+    (hnx1 : ψ₁.hasNoXor = true) (hnx2 : ψ₂.hasNoXor = true)
+    (k bound : Nat) (hb : k + 1 ≤ bound)
+    (r : VarRes b ⟨[], [ψ₂]⟩ k) : VarRes b ⟨[], [.orList [ψ₁, ψ₂]]⟩ bound :=
+  let r1 := wrapOrR ψ₁ ψ₂ r.builder r.idx hnx1 hnx2 hd hs r.get_eq
+  { builder := r1.builder, idx := r1.idx, mono := fun i S hi => r1.mono i S (r.mono i S hi)
+    get_eq := r1.get_eq, len_le := by have a1 := r.len_le; have a2 := r1.len_eq; omega }
+
+private noncomputable def deriveNegOrLeft {E d maxSz : Nat} {cnf : CNF E}
+    (b : AC0FregeBuilder cnf d maxSz) (f ψ : AC02Formula E) (bound : Nat)
+    (hc : isConstAC02 f = true) (hev : f.eval (fun _ => false) = false)
+    (hd_f : f.depth ≤ d) (hs_f : f.size + 4 ≤ maxSz)
+    (hnx : (AC02Formula.orList [.neg f, ψ]).hasNoXor = true)
+    (hd_or : (⟨[], [.orList [.neg f, ψ]]⟩ : AC0Sequent E).depth ≤ d)
+    (hs_or : (⟨[], [.orList [.neg f, ψ]]⟩ : AC0Sequent E).size ≤ maxSz)
+    (hb : f.size + 2 ≤ bound) :
+    VarRes b ⟨[], [.orList [.neg f, ψ]]⟩ bound :=
+  let rN := deriveNegFalseConst b f hc hev hd_f hs_f
+  let rO := pushOrR rN.builder rN.idx 0 [.neg f, ψ] [] [] (by simp) hnx rN.get_eq hd_or hs_or
+  { builder := rO.builder, idx := rO.idx
+    mono := fun i S hi => rO.mono i S (rN.mono i S hi)
+    get_eq := rO.get_eq
+    len_le := by have a0 := rN.len_le; have a1 := rO.len_eq; omega }
+
+private theorem deriveCountDisjLeaf
+    {m n B d' maxSz : Nat} (hB : B = m * n + 1) (ρn : Nat → Nat)
+    (hρn0 : ρn 0 = n) (hρn_le : ∀ y, ρn y ≤ B ^ m + 2)
+    (hBN : B ≤ B ^ m + 2)
+    (hdisj_q : (bAllVars (uVars m ++ wVars m) (countBoundTerm m) (countDisjMatrix m)).qdepth ≤ d')
+    (hdisj_s : (bAllVars (uVars m ++ wVars m) (countBoundTerm m) (countDisjMatrix m)).sizeExp ≤
+      (countSigmaB0Form m).sizeExp)
+    (hmaxSz : (B ^ m + 2) ^ (countSigmaB0Form m).sizeExp + 4 ≤ maxSz)
+    (b₁ : AC0FregeBuilder (countCompleteCNF m B) d' maxSz)
+    (vs : List Nat) (hlen : vs.length = (uVars m ++ wVars m).length) (hvs : ∀ u ∈ vs, u < B) :
+    Nonempty (VarRes b₁ ⟨[], [substAC02 (countCodeSubst m B) (pwTranslate (B ^ m)
+      (assignList ρn ((uVars m ++ wVars m).zip vs)) (countDisjMatrix m))]⟩
+      (2 * m * m + 6 * m + 30)) := by
+  let N := B ^ m
+  let E := (combLists m B).length
+  let σ := countCodeSubst m B
+  have hmaxSz_N : (N + 2) ^ (countSigmaB0Form m).sizeExp + 4 ≤ maxSz := hmaxSz
+  have hlen2 : vs.length = m + m := by
+    simpa only [List.length_append, uVars_len, wVars_len, ← Nat.two_mul] using hlen
+  let ls₁ := vs.take m
+  let ls₂ := vs.drop m
+  have hls1_len : ls₁.length = m := by dsimp only [ls₁]; rw [List.length_take]; omega
+  have hls2_len : ls₂.length = m := by dsimp only [ls₂]; rw [List.length_drop]; omega
+  have hvs_eq : vs = ls₁ ++ ls₂ := (List.take_append_drop m vs).symm
+  have hls1_u : ls₁.length = (uVars m).length := by rw [hls1_len, uVars_len]
+  have hls2_w : ls₂.length = (wVars m).length := by rw [hls2_len, wVars_len]
+  have hzip_eq : (uVars m ++ wVars m).zip vs = (uVars m).zip ls₁ ++ (wVars m).zip ls₂ := by
+    rw [hvs_eq]; exact List.zip_append hls1_u.symm
+  let ρ1 := assignList ρn ((uVars m).zip ls₁)
+  let ρ_uw := assignList ρ1 ((wVars m).zip ls₂)
+  have hρ_uw_eq : assignList ρn ((uVars m ++ wVars m).zip vs) = ρ_uw := by rw [hzip_eq, assignList_append]
+  have hρ_uw_le : ∀ y, ρ_uw y ≤ N + 2 :=
+    assignList_le (N + 2) ((wVars m).zip ls₂) ρ1
+      (fun p hp => le_trans (le_of_lt (hvs _ (hvs_eq ▸ List.mem_append_right _ (List.of_mem_zip hp).2))) hBN)
+      (assignList_le (N + 2) ((uVars m).zip ls₁) ρn
+        (fun p hp => le_trans (le_of_lt (hvs _ (hvs_eq ▸ List.mem_append_left _ (List.of_mem_zip hp).2))) hBN)
+        hρn_le)
+  have hmap_u : ((uVars m).map NumTerm.var).map (NumTerm.evalLen ρ_uw (singleLen N)) = ls₁ := by
+    rw [List.map_map]
+    have hu1 : (uVars m).map ρ_uw = (uVars m).map ρ1 := List.map_congr_left fun y hy =>
+      assignList_eval_var_left (wVars_nodup m) hls2_w.symm y
+        (fun hw => by have h1 := (mem_uVars_lt m y hy).2; have h2 := (mem_wVars_gt m y hw).1; omega)
+    change (uVars m).map ρ_uw = ls₁; rw [hu1]; exact assignList_map_var ρn (uVars_nodup m) hls1_u.symm
+  have hmap_w : ((wVars m).map NumTerm.var).map (NumTerm.evalLen ρ_uw (singleLen N)) = ls₂ := by
+    rw [List.map_map]; change (wVars m).map ρ_uw = ls₂; exact assignList_map_var ρ1 (wVars_nodup m) hls2_w.symm
+  have h0_uw : ρ_uw 0 = n := by
+    dsimp only [ρ_uw]
+    rw [assignList_eval_var_left (wVars_nodup m) hls2_w.symm 0
+      (fun hw => by have := (mem_wVars_gt m 0 hw).1; omega)]
+    dsimp only [ρ1]
+    rw [assignList_eval_var_left (uVars_nodup m) hls1_u.symm 0
+      (fun hu => by have := (mem_uVars_lt m 0 hu).1; omega)]
+    exact hρn0
+  have hB_uw : (countBoundTerm m).evalLen ρ_uw (singleLen N) = B := by
+    dsimp only [countBoundTerm, NumTerm.evalLen]; rw [h0_uw, numConst_evalLen, hB]; ring
+  let us := (uVars m).map NumTerm.var
+  let ws := (wVars m).map NumTerm.var
+  let fSU0 := pwTranslate N ρ_uw (isSortedForm us)
+  let fSW0 := pwTranslate N ρ_uw (isSortedForm ws)
+  let fSh0 := pwTranslate N ρ_uw (tuplesShareForm us ws)
+  let fNq0 := pwTranslate N ρ_uw (tuplesNeqForm us ws)
+  let fSU : AC02Formula E := castConstAC02 fSU0
+  let fSW : AC02Formula E := castConstAC02 fSW0
+  let fSh : AC02Formula E := castConstAC02 fSh0
+  let fNq : AC02Formula E := castConstAC02 fNq0
+  let fMU := substAC02 σ (pwTranslate N ρ_uw (.mem (tupleCodeTerm (countBoundTerm m) us) 0))
+  let fMW := substAC02 σ (pwTranslate N ρ_uw (.mem (tupleCodeTerm (countBoundTerm m) ws) 0))
+  have hcSU0 : isConstAC02 fSU0 = true := pwTranslate_isSorted_isConst us ρ_uw
+  have hcSW0 : isConstAC02 fSW0 = true := pwTranslate_isSorted_isConst ws ρ_uw
+  have hcSh0 : isConstAC02 fSh0 = true := pwTranslate_tuplesShare_isConst us ws ρ_uw
+  have hcNq0 : isConstAC02 fNq0 = true := pwTranslate_tuplesNeq_isConst us ws ρ_uw
+  have hcSU : isConstAC02 fSU = true := castConstAC02_isConst fSU0 hcSU0
+  have hcSW : isConstAC02 fSW = true := castConstAC02_isConst fSW0 hcSW0
+  have hcSh : isConstAC02 fSh = true := castConstAC02_isConst fSh0 hcSh0
+  have hcNq : isConstAC02 fNq = true := castConstAC02_isConst fNq0 hcNq0
+  have hsubExp_disj : (countDisjMatrix m).sizeExp ≤ (countSigmaB0Form m).sizeExp :=
+    le_trans (bAllVars_sizeExp_le (countBoundTerm m) (countDisjMatrix m) (uVars m ++ wVars m)) hdisj_s
+  have hq_disj_mat : (countDisjMatrix m).qdepth ≤ d' :=
+    le_trans (bAllVars_qdepth_le (countBoundTerm m) (countDisjMatrix m) (uVars m ++ wVars m)) hdisj_q
+  have hsub_disj_mat : substAC02 σ (pwTranslate N ρ_uw (countDisjMatrix m)) =
+      .orList [.neg fSU, .orList [.neg fSW, .orList [.neg fSh, .orList [.neg fNq,
+        .orList [.neg fMU, .neg fMW]]]]] := by
+    dsimp only [countDisjMatrix, pwTranslate]
+    simp only [substAC02_orList_eq, List.map_cons, List.map_nil]
+    dsimp only [substAC02]
+    rw [substAC02_const_preserved σ _ hcSU0, substAC02_const_preserved σ _ hcSW0,
+      substAC02_const_preserved σ _ hcSh0, substAC02_const_preserved σ _ hcNq0]
+    dsimp only [fMU, fMW, pwTranslate]
+    repeat (first | rfl | apply congrArg AC02Formula.orList | apply congrArg₂ List.cons)
+  have hsub_d : ∀ (ψ : SigmaB0Form), ψ.qdepth ≤ (countDisjMatrix m).qdepth →
+      (substAC02 σ (pwTranslate N ρ_uw ψ)).depth ≤ d' := fun ψ hq => by
+    have h1 := substAC02_depth_le σ 0 (countCodeSubst_depth m B) (pwTranslate N ρ_uw ψ)
+    have h2 := pwTranslate_depth_le N ψ ρ_uw; omega
+  have hsub_s : ∀ (ψ : SigmaB0Form), ψ.sizeExp ≤ (countSigmaB0Form m).sizeExp →
+      (substAC02 σ (pwTranslate N ρ_uw ψ)).size + 4 ≤ maxSz := fun ψ hs => by
+    have h1 := substAC02_size_le σ 1 (Nat.le_refl 1) (countCodeSubst_size m B) (pwTranslate N ρ_uw ψ)
+    have h2 := pwTranslate_size_le_pow N ψ (N + 2) (le_refl _) ρ_uw hρ_uw_le
+    have h3 := Nat.pow_le_pow_right (by omega : 1 ≤ N + 2) hs; omega
+  let F5 : AC02Formula E := .orList [.neg fMU, .neg fMW]
+  let F4 : AC02Formula E := .orList [.neg fNq, F5]
+  let F3 : AC02Formula E := .orList [.neg fSh, F4]
+  let F2 : AC02Formula E := .orList [.neg fSW, F3]
+  let F1 : AC02Formula E := .orList [.neg fSU, F2]
+  have hnxSU : fSU.hasNoXor = true := isConstAC02_hasNoXor _ hcSU
+  have hnxSW : fSW.hasNoXor = true := isConstAC02_hasNoXor _ hcSW
+  have hnxSh : fSh.hasNoXor = true := isConstAC02_hasNoXor _ hcSh
+  have hnxNq : fNq.hasNoXor = true := isConstAC02_hasNoXor _ hcNq
+  have hnxMU : fMU.hasNoXor = true := substAC02_hasNoXor σ (countCodeSubst_noXor m B) _ (pwTranslate_hasNoXor N _ _)
+  have hnxMW : fMW.hasNoXor = true := substAC02_hasNoXor σ (countCodeSubst_noXor m B) _ (pwTranslate_hasNoXor N _ _)
+  have hnxF5 : F5.hasNoXor = true := by simp [F5, AC02Formula.hasNoXor, AC02Formula.hasNoXor.allNoXor, hnxMU, hnxMW]
+  have hnxF4 : F4.hasNoXor = true := by simp [F4, AC02Formula.hasNoXor, AC02Formula.hasNoXor.allNoXor, hnxNq, hnxF5]
+  have hnxF3 : F3.hasNoXor = true := by simp [F3, AC02Formula.hasNoXor, AC02Formula.hasNoXor.allNoXor, hnxSh, hnxF4]
+  have hnxF2 : F2.hasNoXor = true := by simp [F2, AC02Formula.hasNoXor, AC02Formula.hasNoXor.allNoXor, hnxSW, hnxF3]
+  have hdF1 : (⟨[], [F1]⟩ : AC0Sequent E).depth ≤ d' := by
+    have h := hsub_d (countDisjMatrix m) (le_refl _)
+    rw [hsub_disj_mat] at h; dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth]
+    rw [Nat.max_zero]; exact Nat.max_le.mpr ⟨Nat.zero_le _, by simpa [F1, F2, F3, F4, F5] using h⟩
+  have hdF2 : (⟨[], [F2]⟩ : AC0Sequent E).depth ≤ d' := seq_orR_sub_d hdF1
+  have hdF3 : (⟨[], [F3]⟩ : AC0Sequent E).depth ≤ d' := seq_orR_sub_d hdF2
+  have hdF4 : (⟨[], [F4]⟩ : AC0Sequent E).depth ≤ d' := seq_orR_sub_d hdF3
+  have hsF1 : (⟨[], [F1]⟩ : AC0Sequent E).size ≤ maxSz := by
+    have h := hsub_s (countDisjMatrix m) hsubExp_disj
+    rw [hsub_disj_mat] at h; dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, F1, F2, F3, F4, F5] at *; omega
+  have hsF2 : (⟨[], [F2]⟩ : AC0Sequent E).size ≤ maxSz := seq_orR_sub_s hsF1
+  have hsF3 : (⟨[], [F3]⟩ : AC0Sequent E).size ≤ maxSz := seq_orR_sub_s hsF2
+  have hsF4 : (⟨[], [F4]⟩ : AC0Sequent E).size ≤ maxSz := seq_orR_sub_s hsF3
+  have hf1_eq : substAC02 σ (pwTranslate N (assignList ρn ((uVars m ++ wVars m).zip vs))
+      (countDisjMatrix m)) = F1 := by rw [hρ_uw_eq]; exact hsub_disj_mat
+  rw [hf1_eq]
+  let K := 2 * m * m + 6 * m
+  let wrap2 := wrapDisjStep b₁ hdF1 hsF1 hnxSU hnxF2 (K + 29) (K + 30) (by omega)
+  let wrap3 := fun r => wrap2 (wrapDisjStep b₁ hdF2 hsF2 hnxSW hnxF3 (K + 28) (K + 29) (by omega) r)
+  let wrap4 := fun r => wrap3 (wrapDisjStep b₁ hdF3 hsF3 hnxSh hnxF4 (K + 27) (K + 28) (by omega) r)
+  let hcd : ∀ ψ : SigmaB0Form, ψ.qdepth ≤ (countDisjMatrix m).qdepth →
+      (castConstAC02 (n₂ := E) (pwTranslate N ρ_uw ψ)).depth ≤ d' := fun ψ hq =>
+    le_trans (castConstAC02_depth _) (le_trans (pwTranslate_depth_le N ψ ρ_uw) (le_trans hq hq_disj_mat))
+  let hcs_le : ∀ ψ : SigmaB0Form, isConstAC02 (pwTranslate N ρ_uw ψ) = true →
+      ψ.sizeExp ≤ (countSigmaB0Form m).sizeExp → (castConstAC02 (n₂ := E) (pwTranslate N ρ_uw ψ)).size + 4 ≤ maxSz :=
+    fun ψ hc hs => by
+      have h1 := hsub_s ψ hs
+      change (substAC02 σ (pwTranslate N ρ_uw ψ)).size + 4 ≤ maxSz at h1
+      rwa [substAC02_const_preserved σ _ hc] at h1
+  by_cases hs1 : ls₁.Pairwise (· < ·)
+  · by_cases hs2 : ls₂.Pairwise (· < ·)
+    · by_cases hsh : ∃ x ∈ ls₁, x ∈ ls₂
+      · by_cases hneq : ls₁ ≠ ls₂
+        · have hls1_lt : ∀ u ∈ ls₁, u < B := fun u hu => hvs u (hvs_eq ▸ List.mem_append_left _ hu)
+          have hls2_lt : ∀ u ∈ ls₂, u < B := fun u hu => hvs u (hvs_eq ▸ List.mem_append_right _ hu)
+          let ex_e1 := exists_edge_of_sorted_tuple ls₁ hls1_len hs1 hls1_lt
+          let e₁ := ex_e1.choose
+          let ex_e2 := exists_edge_of_sorted_tuple ls₂ hls2_len hs2 hls2_lt
+          let e₂ := ex_e2.choose
+          have he1_eq : ((combLists m B).get e₁).map Fin.val = ls₁ := ex_e1.choose_spec
+          have he2_eq : ((combLists m B).get e₂).map Fin.val = ls₂ := ex_e2.choose_spec
+          have hne_e : e₁ ≠ e₂ := fun heq => hneq (by rw [← he1_eq, ← he2_eq, heq])
+          let v : Fin B := ⟨hsh.choose, hls1_lt _ hsh.choose_spec.1⟩
+          have he1_inc : e₁ ∈ completeInc m B v :=
+            (mem_completeInc_iff m B v e₁).mpr ((mem_edge_list_iff_mem_combEdgeSet e₁ v).mp
+              (he1_eq ▸ hsh.choose_spec.1))
+          have he2_inc : e₂ ∈ completeInc m B v :=
+            (mem_completeInc_iff m B v e₂).mpr ((mem_edge_list_iff_mem_combEdgeSet e₂ v).mp
+              (he2_eq ▸ hsh.choose_spec.2))
+          let mkMemEq := fun (ts : List NumTerm) (ls : List Nat) (e : Fin E)
+              (hmap : ts.map (NumTerm.evalLen ρ_uw (singleLen N)) = ls)
+              (he_eq : ((combLists m B).get e).map Fin.val = ls) => by
+            have hcode : (tupleCodeTerm (countBoundTerm m) ts).evalLen ρ_uw (singleLen N) =
+                (edgeCode m B e).val := by
+              rw [tupleCodeTerm_evalLen, hB_uw, hmap, ← he_eq]; rfl
+            have hlt := (edgeCode m B e).isLt
+            show substAC02 σ (pwTranslate N ρ_uw (.mem (tupleCodeTerm (countBoundTerm m) ts) 0)) = .var e
+            dsimp only [pwTranslate]; rw [hcode]; split_ifs
+            · dsimp only [substAC02, σ, countCodeSubst]; rw [Fin.eta, edgeOfCode_edgeCode]
+            all_goals omega
+          have hMU_eq : fMU = .var e₁ := mkMemEq us ls₁ e₁ hmap_u he1_eq
+          have hMW_eq : fMW = .var e₂ := mkMemEq ws ls₂ e₂ hmap_w he2_eq
+          have hF5_eq : F5 = .orList [.neg (.var e₁), .neg (.var e₂)] := by dsimp only [F5]; rw [hMU_eq, hMW_eq]
+          obtain ⟨r5⟩ := deriveDisjF5 v e₁ e₂ hne_e he1_inc he2_inc
+            (by rw [← hF5_eq]; exact seq_orR_sub_d hdF4) (by rw [← hF5_eq]; exact seq_orR_sub_s hsF4)
+            (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, F1, F2, F3, F4, F5,
+                  AC02Formula.size] at hsF1; omega) b₁
+          exact ⟨wrap4 (wrapDisjStep b₁ hdF4 hsF4 hnxNq hnxF5 8 (K + 27) (by omega)
+            (by rw [hF5_eq]; exact r5))⟩
+        · have hfNq_ev : fNq.eval (fun _ => false) = false :=
+            (castConstAC02_eval (fun _ => false) (fun _ => false) fNq0 hcNq0).trans
+              (by dsimp only [fNq0]; rw [eval_pw_tuplesNeq _ _ _ (by simp [us, ws, uVars_len, wVars_len]),
+                    hmap_u, hmap_w, decide_eq_false_iff_not]; exact hneq)
+          have hcs : fNq.size ≤ 3 * m + 1 := le_trans (castConstAC02_size (n₂ := E) fNq0)
+            (by simpa [us, uVars_len] using pwTranslate_tuplesNeq_size (n := N) us ws ρ_uw)
+          exact ⟨wrap4 (deriveNegOrLeft b₁ fNq F5 (K + 27) hcNq hfNq_ev
+            (hcd _ (by dsimp only [countDisjMatrix, SigmaB0Form.qdepth, us, ws]; omega))
+            (hcs_le _ hcNq0 (le_trans (by dsimp only [countDisjMatrix, SigmaB0Form.sizeExp, us, ws]; omega)
+              hsubExp_disj)) hnxF4 hdF4 hsF4 (by dsimp only [K]; omega))⟩
+      · have hfSh_ev : fSh.eval (fun _ => false) = false :=
+          (castConstAC02_eval (fun _ => false) (fun _ => false) fSh0 hcSh0).trans
+            (by dsimp only [fSh0]; rw [eval_pw_tuplesShare, hmap_u, hmap_w, decide_eq_false_iff_not]; exact hsh)
+        have hcs : fSh.size ≤ m * (2 * m + 3) + 1 := le_trans (castConstAC02_size (n₂ := E) fSh0)
+          (by simpa [us, ws, uVars_len, wVars_len] using pwTranslate_tuplesShare_size (n := N) us ws ρ_uw)
+        have hm1 : m * (2 * m + 3) = 2 * m * m + 3 * m := by ring
+        exact ⟨wrap3 (deriveNegOrLeft b₁ fSh F4 (K + 28) hcSh hfSh_ev
+          (hcd _ (by dsimp only [countDisjMatrix, SigmaB0Form.qdepth, us, ws]; omega))
+          (hcs_le _ hcSh0 (le_trans (by dsimp only [countDisjMatrix, SigmaB0Form.sizeExp, us, ws]; omega)
+            hsubExp_disj)) hnxF3 hdF3 hsF3 (by dsimp only [K]; omega))⟩
+    · have hfSW_ev : fSW.eval (fun _ => false) = false :=
+        (castConstAC02_eval (fun _ => false) (fun _ => false) fSW0 hcSW0).trans
+          (by dsimp only [fSW0]; rw [eval_pw_isSorted, hmap_w, decide_eq_false_iff_not]; exact hs2)
+      have hcs : fSW.size ≤ 2 * m + 1 := le_trans (castConstAC02_size (n₂ := E) fSW0)
+        (by simpa [ws, wVars_len] using pwTranslate_isSorted_size (n := N) ws ρ_uw)
+      exact ⟨wrap2 (deriveNegOrLeft b₁ fSW F3 (K + 29) hcSW hfSW_ev
+        (hcd _ (by dsimp only [countDisjMatrix, SigmaB0Form.qdepth, ws]; omega))
+        (hcs_le _ hcSW0 (le_trans (by dsimp only [countDisjMatrix, SigmaB0Form.sizeExp, ws]; omega)
+          hsubExp_disj)) hnxF2 hdF2 hsF2 (by dsimp only [K]; omega))⟩
+  · have hfSU_ev : fSU.eval (fun _ => false) = false :=
+      (castConstAC02_eval (fun _ => false) (fun _ => false) fSU0 hcSU0).trans
+        (by dsimp only [fSU0]; rw [eval_pw_isSorted, hmap_u, decide_eq_false_iff_not]; exact hs1)
+    have hcs : fSU.size ≤ 2 * m + 1 := le_trans (castConstAC02_size (n₂ := E) fSU0)
+      (by simpa [us, uVars_len] using pwTranslate_isSorted_size (n := N) us ρ_uw)
+    exact ⟨deriveNegOrLeft b₁ fSU F2 (K + 30) hcSU hfSU_ev
+      (hcd _ (by dsimp only [countDisjMatrix, SigmaB0Form.qdepth, us]; omega))
+      (hcs_le _ hcSU0 (le_trans (by dsimp only [countDisjMatrix, SigmaB0Form.sizeExp, us]; omega)
+        hsubExp_disj))
+      (by simp [AC02Formula.hasNoXor, AC02Formula.hasNoXor.allNoXor, hnxSU, hnxF2]) hdF1 hsF1
+      (by dsimp only [K]; omega)⟩
+
+private theorem depth_foldl_mem {E : Nat} :
+    ∀ (xs : List (AC0Sequent E)) (acc d : Nat) (S : AC0Sequent E),
+      xs.foldl (fun a X => max a X.depth) acc ≤ d → S ∈ xs → S.depth ≤ d
+  | [], _, _, _, _, h => by cases h
+  | T :: ts, acc, d, S, hle, hmem => by
+      dsimp only [List.foldl_cons] at hle
+      have hm : ∀ (ys : List (AC0Sequent E)) (k : Nat), k ≤ ys.foldl (fun a X => max a X.depth) k := by
+        intro ys; induction ys with
+        | nil => intro k; exact Nat.le_refl k
+        | cons y ys ihy =>
+            intro k; dsimp only [List.foldl_cons]; exact Nat.le_trans (Nat.le_max_left _ _) (ihy _)
+      rcases List.mem_cons.mp hmem with rfl | hrest
+      · have := hm ts (max acc S.depth); omega
+      · exact depth_foldl_mem ts (max acc T.depth) d S hle hrest
+
+private noncomputable def buildCountRefutation
+    {m n B d d' k_pw maxSz : Nat} (hB : B = m * n + 1)
+    (hd : d ≤ d') (hq_d' : (countSigmaB0Form m).qdepth + 6 ≤ d')
+    (hn_lt_N : n < B ^ m) (hBN : B ≤ B ^ m + 2)
+    (hS_maxSz : (B ^ m + 2) ^ (countSigmaB0Form m).sizeExp + 2 * (combLists m B).length + 20 ≤ maxSz)
+    (hmaxSz_k : (B ^ m + 2) ^ k_pw ≤ maxSz)
+    (D : AC0FregeDerivation ([] : CNF (B ^ m)) d ⟨[], [pwTranslate (B ^ m) (fun _ => 0) (countSigmaB0Form m)]⟩)
+    (hD_sz : D.symbolSize ≤ (B ^ m + 2) ^ k_pw) :
+    { p : AC0FregeRefutation (countCompleteCNF m B) d' × Nat × Nat //
+      p.2.1 ≤ (B ^ m + 2) ^ k_pw ∧
+      p.2.2 ≤ p.2.1 + (B + 1) * ((combLists m B).length * (8 * m + 25) + 4) +
+        (B + 1) ^ (2 * m) * (2 * m * m + 6 * m + 30) + 4 ∧
+      p.1.symbolSize ≤ p.2.2 * maxSz + 1 } := by
+  let N := B ^ m
+  let E := (combLists m B).length
+  let cnf := countCompleteCNF m B
+  let σ := countCodeSubst m B
+  have hS_N : (N + 2) ^ (countSigmaB0Form m).sizeExp + 2 * E + 20 ≤ maxSz := hS_maxSz
+  have hD_sub := substEmptyDeriv σ (countCodeSubst_noXor m B) (countCodeSubst_depth m B)
+    (countCodeSubst_size m B) cnf D
+  let D' := hD_sub.1
+  have hD'_sz_le : D'.symbolSize ≤ (N + 2) ^ k_pw := le_trans hD_sub.2.2 hD_sz
+  have hD'_len_le : D'.steps.length ≤ (N + 2) ^ k_pw := by
+    have hlen := foldl_sum_seqSize_lb (ac0FregeRun [] D'.steps) 0
+    rw [ac0FregeRun_length, List.length_nil, Nat.zero_add, Nat.zero_add] at hlen
+    dsimp only [AC0FregeDerivation.symbolSize] at hD'_sz_le; omega
+  let b0 : AC0FregeBuilder cnf d' maxSz :=
+    { steps := D'.steps, valid := D'.valid
+      depth_le := fun S hS => le_trans (depth_foldl_mem _ 0 d S D'.depth_le hS) hd
+      size_le := fun S hS => by
+        have h1 : S.size ≤ (ac0FregeRun [] D'.steps).foldl (fun a X => a + X.size) 0 :=
+          foldl_sum_seqSize_mem _ 0 hS
+        have h2 : S.size ≤ D'.symbolSize := by dsimp only [AC0FregeDerivation.symbolSize]; omega
+        exact le_trans (le_trans h2 hD'_sz_le) hmaxSz_k }
+  have hD'_idx : D'.steps.length - 1 < (ac0FregeRun [] b0.steps).length := by
+    dsimp only [b0]; rw [ac0FregeRun_length, List.length_nil, Nat.zero_add]
+    exact Nat.sub_lt (List.length_pos_of_ne_nil D'.nonempty) Nat.one_pos
+  have hD'_last : ac0FregeGet (ac0FregeRun [] b0.steps) (D'.steps.length - 1) =
+      some (substSeqCount σ ⟨[], [pwTranslate N (fun _ => 0) (countSigmaB0Form m)]⟩) := by
+    dsimp only [b0, ac0FregeGet]; rw [List.getElem?_eq_getElem hD'_idx]
+    have hl := D'.last_eq
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hD'_idx, Option.getD_some] at hl
+    exact congrArg some hl
+  let ρn := updateEnv (fun _ => 0) 0 n
+  have hρn0 : ρn 0 = n := by simp [ρn, updateEnv]
+  have hρn_le : ∀ y, ρn y ≤ N + 2 := fun y => by
+    dsimp only [ρn, updateEnv]; split_ifs; exact le_of_lt (lt_of_lt_of_le hn_lt_N (Nat.le_add_right _ 2)); omega
+  have hBn_ev : (countBoundTerm m).evalLen ρn (singleLen N) = B := by
+    dsimp only [countBoundTerm, NumTerm.evalLen]; rw [hρn0, numConst_evalLen, hB]; ring
+  have hmaxSz_cov : (N + 2) ^ (countSigmaB0Form m).sizeExp + 4 ≤ maxSz := by omega
+  have hcov_q : (countCovForm m).qdepth ≤ d' := by
+    dsimp only [countSigmaB0Form, SigmaB0Form.qdepth] at hq_d'; omega
+  have hcov_s : (countCovForm m).sizeExp ≤ (countSigmaB0Form m).sizeExp :=
+    countSigmaB0Form_exp_le (le_trans (Nat.le_max_left _ _) (Nat.le_add_right _ 2))
+  have hdisj_q : (countDisjForm m).qdepth ≤ d' := by
+    dsimp only [countSigmaB0Form, SigmaB0Form.qdepth] at hq_d'; omega
+  have hdisj_s : (countDisjForm m).sizeExp ≤ (countSigmaB0Form m).sizeExp :=
+    countSigmaB0Form_exp_le (le_trans (Nat.le_max_right _ _) (Nat.le_add_right _ 2))
+  let covLeafStepBound := E * (8 * m + 25) + 4
+  have hcov_leaf_pos : 1 ≤ covLeafStepBound := by dsimp only [covLeafStepBound]; omega
+  let covTarget := substAC02 σ (pwTranslate N ρn (countCovForm m))
+  let rCov := emitBAllVars σ (countCodeSubst_noXor m B) (countCodeSubst_depth m B)
+    (countCodeSubst_size m B) B (countSigmaB0Form m).sizeExp (countBoundTerm m)
+    (bExVars (uVars m) (countBoundTerm m) (countCovMatrix m)) covLeafStepBound hcov_leaf_pos
+    hBN hmaxSz_cov b0 [2 * m + 1] ρn
+    (fun x hx => by
+      simp only [List.mem_singleton] at hx; subst hx
+      dsimp only [countBoundTerm, NumTerm.maxVar]; rw [numConst_maxVar]; omega)
+    hBn_ev (by simpa [countCovForm, bAllVars] using hcov_q)
+    (by simpa [countCovForm, bAllVars] using hcov_s) hρn_le
+    (fun vs hlen hvs b₁ =>
+      deriveCountCovLeaf hB ρn hρn0 hρn_le hBN hBn_ev hcov_q hcov_s (by omega) b₁ vs hlen hvs)
+  let disjLeafBound := 2 * m * m + 6 * m + 30
+  have hdisj_leaf_pos : 1 ≤ disjLeafBound := by dsimp only [disjLeafBound]; omega
+  have hdisj_form_eq : countDisjForm m = bAllVars (uVars m ++ wVars m) (countBoundTerm m) (countDisjMatrix m) := by
+    dsimp only [countDisjForm, bAllVars]; rw [List.foldr_append]
+  let rDisj := emitBAllVars σ (countCodeSubst_noXor m B) (countCodeSubst_depth m B)
+    (countCodeSubst_size m B) B (countSigmaB0Form m).sizeExp (countBoundTerm m)
+    (countDisjMatrix m) disjLeafBound hdisj_leaf_pos hBN hmaxSz_cov rCov.1.1
+    (uVars m ++ wVars m) ρn
+    (fun x hx => by
+      rcases List.mem_append.mp hx with hu | hw
+      · exact uVars_gt0 m x hu
+      · exact wVars_gt0 m x hw)
+    hBn_ev (hdisj_form_eq ▸ hdisj_q) (hdisj_form_eq ▸ hdisj_s) hρn_le
+    (fun vs hlen hvs b₁ =>
+      ⟨Classical.choice (deriveCountDisjLeaf hB ρn hρn0 hρn_le hBN (hdisj_form_eq ▸ hdisj_q)
+        (hdisj_form_eq ▸ hdisj_s) hmaxSz_cov b₁ vs hlen hvs), trivial⟩)
+  let disjTarget := substAC02 σ (pwTranslate N ρn (countDisjForm m))
+  let φ_pair : AC02Formula E := .andList [covTarget, disjTarget]
+  have heq_pair : substAC02 σ (pwTranslate N ρn (.and (countCovForm m) (countDisjForm m))) = φ_pair := by
+    dsimp only [pwTranslate]; rw [substAC02_andList_eq]; rfl
+  have hd_pair : (⟨[], [φ_pair]⟩ : AC0Sequent E).depth ≤ d' := by
+    refine le_trans ?_ hq_d'
+    have h1 := substAC02_depth_le σ 0 (countCodeSubst_depth m B)
+      (pwTranslate N ρn (.and (countCovForm m) (countDisjForm m)))
+    have h2 := pwTranslate_depth_le N (.and (countCovForm m) (countDisjForm m)) ρn
+    have hq_and : (SigmaB0Form.and (countCovForm m) (countDisjForm m)).qdepth ≤ (countSigmaB0Form m).qdepth := by
+      dsimp only [countSigmaB0Form, SigmaB0Form.qdepth]; omega
+    rw [heq_pair] at h1; dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth]
+    simp only [Nat.max_zero, Nat.zero_max]; omega
+  have hs_pair4 : (⟨[], [φ_pair]⟩ : AC0Sequent E).size + 4 ≤ maxSz := by
+    have h1 := substAC02_size_le σ 1 (Nat.le_refl 1) (countCodeSubst_size m B)
+      (pwTranslate N ρn (.and (countCovForm m) (countDisjForm m)))
+    have h2 := pwTranslate_size_le_pow N (.and (countCovForm m) (countDisjForm m)) (N + 2) (le_refl _) ρn hρn_le
+    rw [heq_pair] at h1
+    have hexp : (SigmaB0Form.and (countCovForm m) (countDisjForm m)).sizeExp ≤ (countSigmaB0Form m).sizeExp :=
+      countSigmaB0Form_exp_le (by dsimp only [SigmaB0Form.sizeExp]; omega)
+    have h3 := Nat.pow_le_pow_right (by omega : 1 ≤ N + 2) hexp
+    dsimp only [AC0Sequent.size, AC02Formula.size.sumSize] at *; omega
+  let rPair := emitAndR2 rDisj.1.1 [] covTarget disjTarget rCov.1.2 rDisj.1.2 rfl
+    (rDisj.2.1 _ _ rCov.2.2.1)
+    (by refine rDisj.2.2.1.trans ?_; dsimp only [disjTarget]; rw [hdisj_form_eq])
+    hd_pair (le_trans (Nat.le_add_right _ 4) hs_pair4)
+  let rNeg := pushNegL rPair.builder rPair.idx φ_pair [] [] rPair.get_eq
+    (by simpa [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth] using hd_pair)
+    (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size] at hs_pair4 ⊢; omega)
+  let allFs := (List.range N).map fun k =>
+    substAC02 σ (pwTranslate N (updateEnv (fun _ => 0) 0 k) (.neg (.and (countCovForm m) (countDisjForm m))))
+  have hall_eq : substAC02 σ (pwTranslate N (fun _ => 0) (countSigmaB0Form m)) = .andList allFs := by
+    dsimp only [countSigmaB0Form, pwTranslate, NumTerm.evalLen, singleLen]
+    split_ifs
+    · rw [substAC02_andList_eq, List.map_map]; rfl
+    · omega
+  have hall_nx : allFs.all AC02Formula.hasNoXor = true := by
+    rw [List.all_eq_true]; intro f hf; obtain ⟨k, _, rfl⟩ := List.mem_map.mp hf
+    exact substAC02_hasNoXor σ (countCodeSubst_noXor m B) _ (pwTranslate_hasNoXor N _ _)
+  have hall_len : n < allFs.length := by simp [allFs]; exact hn_lt_N
+  have hall_n : allFs.getD n (.const false) = .neg φ_pair := by
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hall_len, Option.getD_some]
+    dsimp only [allFs]; simp only [List.getElem_map, List.getElem_range]
+    change AC02Formula.neg (substAC02 σ (.andList
+      [pwTranslate N ρn (countCovForm m), pwTranslate N ρn (countDisjForm m)])) = .neg φ_pair
+    rw [substAC02_andList_eq]; rfl
+  have hvAll : (AC0FregeStep.andL rNeg.idx n allFs [] []).isValid cnf (ac0FregeRun [] rNeg.builder.steps) =
+      true := by
+    dsimp only [AC0FregeStep.isValid]; rw [decide_eq_true hall_len, hall_nx, hall_n]
+    have hg := rNeg.get_eq; dsimp only [ac0FregeGet] at hg; rw [hg]; simp
+  have hd_all : (⟨[.andList allFs], []⟩ : AC0Sequent E).depth ≤ d' := by
+    rw [← hall_eq]
+    have h1 := substAC02_depth_le σ 0 (countCodeSubst_depth m B) (pwTranslate N (fun _ => 0) (countSigmaB0Form m))
+    have h2 := pwTranslate_depth_le N (countSigmaB0Form m) (fun _ => 0)
+    dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth] at *; rw [Nat.max_zero]; omega
+  have hs_all : (⟨[.andList allFs], []⟩ : AC0Sequent E).size ≤ maxSz := by
+    rw [← hall_eq]
+    have h1 := substAC02_size_le σ 1 (Nat.le_refl 1) (countCodeSubst_size m B)
+      (pwTranslate N (fun _ => 0) (countSigmaB0Form m))
+    have h2 := pwTranslate_size_le_pow N (countSigmaB0Form m) (N + 2) (le_refl _) (fun _ => 0)
+      (fun _ => Nat.zero_le _)
+    dsimp only [AC0Sequent.size, AC02Formula.size.sumSize] at *; omega
+  let rAll := pushSt rNeg.builder (.andL rNeg.idx n allFs [] []) hvAll hd_all hs_all
+  have hD'_at_All : ac0FregeGet (ac0FregeRun [] rAll.builder.steps) (D'.steps.length - 1) =
+      some ⟨[], [.andList allFs]⟩ := by
+    have hg := rAll.mono _ _ (rNeg.mono _ _ (rPair.mono _ _ (rDisj.2.1 _ _ (rCov.2.1 _ _ hD'_last))))
+    simpa [substSeqCount, hall_eq] using hg
+  let rCut := pushCut rAll.builder (D'.steps.length - 1) rAll.idx (.andList allFs) [] []
+    hD'_at_All rAll.get_eq (Nat.zero_le _) (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize]; omega)
+  have hne_R : rCut.builder.steps ≠ [] := List.ne_nil_of_length_pos (by have hl := rCut.len_eq; omega)
+  have hlast_R : ac0FregeGet (ac0FregeRun [] rCut.builder.steps) (rCut.builder.steps.length - 1) =
+      some ⟨[], []⟩ := by
+    have heq : rCut.builder.steps.length - 1 = rCut.idx := by rw [rCut.idx_eq, rCut.len_eq]
+    rw [heq]; exact rCut.get_eq
+  refine ⟨(rCut.builder.toDerivation hne_R hlast_R, b0.steps.length, rCut.builder.steps.length),
+    hD'_len_le, ?_, rCut.builder.toDerivation_symbolSize_le hne_R hlast_R⟩
+  have hlen_cov : rCov.1.1.steps.length ≤ b0.steps.length + (B + 1) * covLeafStepBound := by
+    have h1 := rCov.2.2.2; simp only [List.length_singleton, Nat.pow_one] at h1; exact h1
+  have h_len2 : (uVars m ++ wVars m).length = 2 * m := by
+    rw [List.length_append, uVars_len, wVars_len, ← Nat.two_mul]
+  have hlen_disj : rDisj.1.1.steps.length ≤ rCov.1.1.steps.length + (B + 1) ^ (2 * m) * disjLeafBound := by
+    simpa [h_len2] using rDisj.2.2.2
+  have s1 := rPair.len_eq; have s2 := rNeg.len_eq; have s3 := rAll.len_eq; have s4 := rCut.len_eq
+  dsimp only [covLeafStepBound, disjLeafBound, E] at hlen_cov hlen_disj ⊢
+  omega
+
+private theorem countRefutation_symbolSize_le
+    {m n B k_pw S_exp E_max D_tot C_tot maxSz b0Len cutLen symSz : Nat}
+    (hm : 2 ≤ m) (hB3 : 3 ≤ B) (hS_exp : 8 ≤ S_exp)
+    (hkE : k_pw ≤ E_max) (hsE : S_exp ≤ E_max)
+    (hD_tot : D_tot = 2 * m * E_max + 2 * m + 4)
+    (hC_tot : C_tot = (2 ^ E_max + 2 ^ (2 * m) * (8 * m * m + 16 * m + 150)) * 8 * 2 ^ E_max + 10)
+    (hmaxSz : maxSz = (B ^ m + 2) ^ k_pw + 4 * (B ^ m + 2) ^ S_exp + 100)
+    (hb0 : b0Len ≤ (B ^ m + 2) ^ k_pw)
+    (hcut : cutLen ≤ b0Len + (B + 1) * ((combLists m B).length * (8 * m + 25) + 4) +
+      (B + 1) ^ (2 * m) * (2 * m * m + 6 * m + 30) + 4)
+    (hsym : symSz ≤ cutLen * maxSz + 1) :
+    let U := (combLists m B).length + cnfSize (countCompleteCNF m B) + m * n + 10
+    B ≤ U → (combLists m B).length ≤ U → symSz ≤ C_tot * U ^ D_tot := by
+  intro U hBU hEU
+  let E := (combLists m B).length
+  let N := B ^ m
+  have hm_ne : m ≠ 0 := by omega
+  have hB_le_N : B ≤ N := Nat.le_self_pow hm_ne B
+  have hU10 : 10 ≤ U := by dsimp only [U]; omega
+  have hU_ge1 : 1 ≤ U := by omega
+  have h2Um : 1 ≤ U ^ m := Nat.pow_pos hU_ge1
+  have hN2_le : N + 2 ≤ 2 * U ^ m := by
+    have hN_le : N ≤ U ^ m := Nat.pow_le_pow_left hBU m
+    have hU2 : 2 ≤ U ^ m := le_trans (by omega : 2 ≤ U) (Nat.le_self_pow hm_ne U)
+    omega
+  have hpow_E : ∀ a : Nat, a ≤ E_max → (N + 2) ^ a ≤ (N + 2) ^ E_max := fun a ha =>
+    Nat.pow_le_pow_right (by omega) ha
+  have hNE_le : (N + 2) ^ E_max ≤ 2 ^ E_max * U ^ (m * E_max) := by
+    calc (N + 2) ^ E_max
+        ≤ (2 * U ^ m) ^ E_max := Nat.pow_le_pow_left hN2_le E_max
+      _ = 2 ^ E_max * (U ^ m) ^ E_max := Nat.mul_pow 2 (U ^ m) E_max
+      _ = 2 ^ E_max * U ^ (m * E_max) := by rw [← Nat.pow_mul]
+  have hmax_le : maxSz ≤ 6 * 2 ^ E_max * U ^ (m * E_max) := by
+    have hk := hpow_E k_pw hkE
+    have hs := hpow_E S_exp hsE
+    have h100 : 100 ≤ (N + 2) ^ E_max :=
+      le_trans (le_trans (by decide : 100 ≤ 2 ^ 8) (Nat.pow_le_pow_left (by omega : 2 ≤ N + 2) 8))
+        (hpow_E 8 (by omega))
+    have h6 : maxSz ≤ 6 * (N + 2) ^ E_max := by rw [hmaxSz]; dsimp only [N] at hk hs h100 ⊢; omega
+    have h6' := Nat.mul_le_mul_left 6 hNE_le
+    rw [← Nat.mul_assoc] at h6'
+    exact le_trans h6 h6'
+  have hU2_le : U ^ 2 ≤ U ^ (2 * m) := Nat.pow_le_pow_right hU_ge1 (by omega)
+  have hUb_le : U ^ (m * E_max) ≤ U ^ (m * E_max + 2 * m) :=
+    Nat.pow_le_pow_right hU_ge1 (by omega)
+  have hU2m_le : U ^ (2 * m) ≤ U ^ (m * E_max + 2 * m) :=
+    Nat.pow_le_pow_right hU_ge1 (by omega)
+  have hb0_le : b0Len ≤ 2 ^ E_max * U ^ (m * E_max + 2 * m) :=
+    le_trans (le_trans hb0 (le_trans (hpow_E k_pw hkE) hNE_le)) (Nat.mul_le_mul_left _ hUb_le)
+  let Q := 2 ^ (2 * m)
+  let P := U ^ (m * E_max + 2 * m)
+  let K := 8 * m * m + 16 * m + 150
+  have hQ : 1 ≤ Q := Nat.pow_pos (by omega)
+  have hP : 1 ≤ P := Nat.pow_pos hU_ge1
+  have hcov_part : (B + 1) * (E * (8 * m + 25) + 4) ≤ U ^ 2 * (16 * m + 60) := by
+    have hcl : E * (8 * m + 25) + 4 ≤ U * (8 * m + 30) :=
+      calc E * (8 * m + 25) + 4 ≤ U * (8 * m + 25) + U * 5 :=
+            Nat.add_le_add (Nat.mul_le_mul_right _ hEU) (by omega)
+        _ = U * (8 * m + 30) := by ring
+    calc (B + 1) * (E * (8 * m + 25) + 4) ≤ (2 * U) * (U * (8 * m + 30)) :=
+          Nat.mul_le_mul (by omega) hcl
+      _ = U ^ 2 * (16 * m + 60) := by ring
+  have hdisj_part : (B + 1) ^ (2 * m) * (2 * m * m + 6 * m + 30) ≤
+      Q * (2 * m * m + 6 * m + 30) * U ^ (2 * m) := by
+    have hpow : (B + 1) ^ (2 * m) ≤ Q * U ^ (2 * m) := by
+      dsimp only [Q]; rw [← Nat.mul_pow]; exact Nat.pow_le_pow_left (by omega) (2 * m)
+    calc (B + 1) ^ (2 * m) * (2 * m * m + 6 * m + 30)
+        ≤ Q * U ^ (2 * m) * (2 * m * m + 6 * m + 30) := Nat.mul_le_mul_right _ hpow
+      _ = Q * (2 * m * m + 6 * m + 30) * U ^ (2 * m) := by ring
+  have hsteps_tot : cutLen ≤ (2 ^ E_max + Q * K) * P := by
+    have hcov_u : U ^ 2 * (16 * m + 60) ≤ (Q * (16 * m + 60)) * P :=
+      calc U ^ 2 * (16 * m + 60) ≤ P * (16 * m + 60) := Nat.mul_le_mul_right _ (le_trans hU2_le hU2m_le)
+        _ = (16 * m + 60) * P := by ring
+        _ ≤ (Q * (16 * m + 60)) * P := Nat.mul_le_mul_right P (Nat.le_mul_of_pos_left _ hQ)
+    have hdisj_u : Q * (2 * m * m + 6 * m + 30) * U ^ (2 * m) ≤ Q * (2 * m * m + 6 * m + 30) * P :=
+      Nat.mul_le_mul_left _ hU2m_le
+    have h4_le : 4 ≤ Q * 4 * P :=
+      calc 4 = 4 * 1 := by ring
+        _ ≤ 4 * (Q * P) := Nat.mul_le_mul_left 4 (Nat.mul_pos hQ hP)
+        _ = Q * 4 * P := by ring
+    have h6m : 6 * m ≤ 6 * m * m := by
+      rw [Nat.mul_assoc]; exact Nat.mul_le_mul_left 6 (Nat.le_mul_of_pos_right m (by omega))
+    have hcoef_K : Q * (2 * m * m + 22 * m + 94) ≤ Q * K := by
+      refine Nat.mul_le_mul_left Q ?_
+      calc 2 * m * m + 22 * m + 94 ≤ 2 * m * m + 16 * m + 6 * m + 150 := by omega
+        _ ≤ 2 * m * m + 16 * m + 6 * m * m + 150 := Nat.add_le_add_right (Nat.add_le_add_left h6m _) 150
+        _ = K := by dsimp only [K]; ring
+    calc cutLen
+        ≤ b0Len + (B + 1) * (E * (8 * m + 25) + 4) +
+            (B + 1) ^ (2 * m) * (2 * m * m + 6 * m + 30) + 4 := hcut
+      _ ≤ 2 ^ E_max * P + (Q * (16 * m + 60)) * P + Q * (2 * m * m + 6 * m + 30) * P + Q * 4 * P :=
+          Nat.add_le_add (Nat.add_le_add (Nat.add_le_add hb0_le (le_trans hcov_part hcov_u))
+            (le_trans hdisj_part hdisj_u)) h4_le
+      _ = 2 ^ E_max * P + Q * (2 * m * m + 22 * m + 94) * P := by ring
+      _ ≤ 2 ^ E_max * P + Q * K * P := Nat.add_le_add_left (Nat.mul_le_mul_right P hcoef_K) _
+      _ = (2 ^ E_max + Q * K) * P := by ring
+  have hmul := Nat.mul_le_mul hsteps_tot hmax_le
+  have hpow_exp : P * U ^ (m * E_max) = U ^ (2 * m * E_max + 2 * m) := by
+    dsimp only [P]; rw [← Nat.pow_add]; congr 1; ring
+  have hpow_tot : U ^ (2 * m * E_max + 2 * m) ≤ U ^ D_tot := Nat.pow_le_pow_right hU_ge1 (by omega)
+  have h1_le : 1 ≤ U ^ D_tot := Nat.pow_pos hU_ge1
+  calc symSz
+      ≤ cutLen * maxSz + 1 := hsym
+    _ ≤ ((2 ^ E_max + Q * K) * P) * (6 * 2 ^ E_max * U ^ (m * E_max)) + 1 := Nat.add_le_add_right hmul 1
+    _ = ((2 ^ E_max + Q * K) * 6 * 2 ^ E_max) * U ^ (2 * m * E_max + 2 * m) + 1 := by rw [← hpow_exp]; ring
+    _ ≤ ((2 ^ E_max + Q * K) * 8 * 2 ^ E_max) * U ^ D_tot + 10 * U ^ D_tot := by
+        refine Nat.add_le_add ?_ (by omega)
+        exact Nat.mul_le_mul (Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ (by decide : 6 ≤ 8))) hpow_tot
+    _ = C_tot * U ^ D_tot := by rw [hC_tot]; dsimp only [Q, K]; ring
+
 /-- **Unconditional Independence `V⁰ ⊬ Count_m` (`∀ m ≥ 2`):**
 the closed `Σ^B_0` counting sentence `countSigmaB0Form m` holds in every standard finite model
 (`countSigmaB0Form_true_standard`), yet is unconditionally unprovable in `V⁰`
@@ -1948,16 +3083,13 @@ theorem v0_cannot_prove_count_m (m : Nat) (hm : 2 ≤ m) :
   let B := m * n + 1
   let N := B ^ m
   let E := (combLists m B).length
-  let cnf := countCompleteCNF m B
-  let σ := countCodeSubst m B
   have hB3 : 3 ≤ B := by dsimp only [B]; nlinarith
   have hm_ne : m ≠ 0 := by omega
   have hn_lt_B : n < B := by dsimp only [B]; nlinarith
   have hB_le_N : B ≤ N := Nat.le_self_pow hm_ne B
   have hn_lt_N : n < N := lt_of_lt_of_le hn_lt_B hB_le_N
   have hBN : B ≤ N + 2 := le_trans hB_le_N (Nat.le_add_right _ 2)
-  have hEN : E ≤ N := by
-    dsimp only [E, N]; rw [combLists_length]; exact choose_le_pow_self B m
+  have hEN : E ≤ N := by dsimp only [E, N]; rw [combLists_length]; exact choose_le_pow_self B m
   let maxSz := (N + 2) ^ k_pw + 4 * (N + 2) ^ S_exp + 100
   have hS_maxSz : (N + 2) ^ (countSigmaB0Form m).sizeExp + 2 * E + 20 ≤ maxSz := by
     have hpow1 : (N + 2) ^ (countSigmaB0Form m).sizeExp ≤ (N + 2) ^ S_exp :=
@@ -1970,1435 +3102,14 @@ theorem v0_cannot_prove_count_m (m : Nat) (hm : 2 ≤ m) :
       le_trans hEN (le_trans (Nat.le_self_pow (by omega : S_exp ≠ 0) (N + 2) |>.trans' (by omega)) (le_refl _))
     dsimp only [maxSz]; omega
   obtain ⟨D, hD_sz⟩ := hD N
-  have hD_sub := substEmptyDeriv σ (countCodeSubst_noXor m B) (countCodeSubst_depth m B)
-    (countCodeSubst_size m B) cnf D
-  let D' := hD_sub.1
-  have hD'_sz_le : D'.symbolSize ≤ (N + 2) ^ k_pw := le_trans hD_sub.2.2 hD_sz
-  have hD'_len_le : D'.steps.length ≤ (N + 2) ^ k_pw := by
-    have hlen := foldl_sum_seqSize_lb (ac0FregeRun [] D'.steps) 0
-    rw [ac0FregeRun_length, List.length_nil, Nat.zero_add, Nat.zero_add] at hlen
-    dsimp only [AC0FregeDerivation.symbolSize] at hD'_sz_le
-    omega
-  let b0 : AC0FregeBuilder cnf d' maxSz :=
-    { steps := D'.steps
-      valid := D'.valid
-      depth_le := fun S hS => by
-        have hfold_elem : ∀ (xs : List (AC0Sequent E)) (acc : Nat),
-            xs.foldl (fun a X => max a X.depth) acc ≤ d → S ∈ xs → S.depth ≤ d := by
-          intro xs
-          induction xs with
-          | nil => intro _ _ h; cases h
-          | cons T ts ih =>
-              intro acc hle hmem
-              dsimp only [List.foldl_cons] at hle
-              have hm : ∀ (ys : List (AC0Sequent E)) (k : Nat),
-                  k ≤ ys.foldl (fun a X => max a X.depth) k := by
-                intro ys
-                induction ys with
-                | nil => intro k; exact Nat.le_refl k
-                | cons y ys ihy =>
-                    intro k; dsimp only [List.foldl_cons]
-                    exact Nat.le_trans (Nat.le_max_left k y.depth) (ihy _)
-              rcases List.mem_cons.mp hmem with rfl | hrest
-              · have := hm ts (max acc S.depth); omega
-              · exact ih (max acc T.depth) hle hrest
-        exact le_trans (hfold_elem _ 0 D'.depth_le hS) (Nat.le_max_left _ _)
-      size_le := fun S hS => by
-        have h1 : S.size ≤ (ac0FregeRun [] D'.steps).foldl (fun a X => a + X.size) 0 :=
-          foldl_sum_seqSize_mem _ 0 hS
-        have h2 : S.size ≤ D'.symbolSize := by
-          dsimp only [AC0FregeDerivation.symbolSize]; omega
-        exact le_trans (le_trans h2 hD'_sz_le) (by dsimp only [maxSz]; omega) }
-  have hD'_idx : D'.steps.length - 1 < (ac0FregeRun [] b0.steps).length := by
-    dsimp only [b0]; rw [ac0FregeRun_length, List.length_nil, Nat.zero_add]
-    exact Nat.sub_lt (List.length_pos_of_ne_nil D'.nonempty) Nat.one_pos
-  have hD'_last : ac0FregeGet (ac0FregeRun [] b0.steps) (D'.steps.length - 1) =
-      some (substSeqCount σ ⟨[], [pwTranslate N (fun _ => 0) (countSigmaB0Form m)]⟩) := by
-    dsimp only [b0, ac0FregeGet]
-    rw [List.getElem?_eq_getElem hD'_idx]
-    have hl := D'.last_eq
-    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hD'_idx, Option.getD_some] at hl
-    exact congrArg some hl
-  let ρn := updateEnv (fun _ => 0) 0 n
-  have hρn_le : ∀ y, ρn y ≤ N + 2 := fun y => by
-    dsimp only [ρn, updateEnv]; split_ifs; exact le_of_lt (lt_of_lt_of_le hn_lt_N (Nat.le_add_right _ 2)); omega
-  have hBn_ev : (countBoundTerm m).evalLen ρn (singleLen N) = B := by
-    simpa [ρn, B, Nat.mul_comm] using countBoundTerm_evalLen m n (singleLen N)
-  have hmaxSz_cov : (N + 2) ^ (countSigmaB0Form m).sizeExp + 4 ≤ maxSz := by omega
-  have hcov_q : (countCovForm m).qdepth ≤ d' := by
-    refine le_trans ?_ (Nat.le_max_right d ((countSigmaB0Form m).qdepth + 6))
-    have hqm : (countCovForm m).qdepth ≤
-        max (countCovForm m).qdepth (countDisjForm m).qdepth := Nat.le_max_left _ _
-    dsimp only [countSigmaB0Form, SigmaB0Form.qdepth]
-    omega
-  have hcov_s : (countCovForm m).sizeExp ≤ (countSigmaB0Form m).sizeExp := by
-    dsimp only [countSigmaB0Form, SigmaB0Form.sizeExp]
-    have hmax : (countCovForm m).sizeExp ≤
-        max (countCovForm m).sizeExp (countDisjForm m).sizeExp := Nat.le_max_left _ _
-    have hp := NumTerm.polyExp_pos (.len 0)
-    have hm1 : 1 * ((max (countCovForm m).sizeExp (countDisjForm m).sizeExp + 2 + 1) + 1) ≤
-        (.len 0 : NumTerm).polyExp *
-          ((max (countCovForm m).sizeExp (countDisjForm m).sizeExp + 2 + 1) + 1) :=
-      Nat.mul_le_mul_right _ hp
-    rw [Nat.one_mul] at hm1
-    omega
-  have hdisj_q : (countDisjForm m).qdepth ≤ d' := by
-    refine le_trans ?_ (Nat.le_max_right d ((countSigmaB0Form m).qdepth + 6))
-    have hqm : (countDisjForm m).qdepth ≤
-        max (countCovForm m).qdepth (countDisjForm m).qdepth := Nat.le_max_right _ _
-    dsimp only [countSigmaB0Form, SigmaB0Form.qdepth]
-    omega
-  have hdisj_s : (countDisjForm m).sizeExp ≤ (countSigmaB0Form m).sizeExp := by
-    dsimp only [countSigmaB0Form, SigmaB0Form.sizeExp]
-    have hmax : (countDisjForm m).sizeExp ≤
-        max (countCovForm m).sizeExp (countDisjForm m).sizeExp := Nat.le_max_right _ _
-    have hp := NumTerm.polyExp_pos (.len 0)
-    have hm1 : 1 * ((max (countCovForm m).sizeExp (countDisjForm m).sizeExp + 2 + 1) + 1) ≤
-        (.len 0 : NumTerm).polyExp *
-          ((max (countCovForm m).sizeExp (countDisjForm m).sizeExp + 2 + 1) + 1) :=
-      Nat.mul_le_mul_right _ hp
-    rw [Nat.one_mul] at hm1
-    omega
-  -- Derive `A_cov := substAC02 σ (pwTranslate N ρn (countCovForm m))` via `emitBAllVars` on `[2*m+1]`:
-  let covLeafStepBound := E * (8 * m + 25) + 4
-  have hcov_leaf_pos : 1 ≤ covLeafStepBound := by dsimp only [covLeafStepBound]; omega
-  let covTarget := substAC02 σ (pwTranslate N ρn (countCovForm m))
-  let rCov := emitBAllVars σ (countCodeSubst_noXor m B) (countCodeSubst_depth m B)
-    (countCodeSubst_size m B) B (countSigmaB0Form m).sizeExp (countBoundTerm m)
-    (bExVars (uVars m) (countBoundTerm m) (countCovMatrix m)) covLeafStepBound hcov_leaf_pos
-    hBN hmaxSz_cov b0 [2 * m + 1] ρn
-    (fun x hx => by
-      simp only [List.mem_singleton] at hx; subst hx
-      dsimp only [countBoundTerm, NumTerm.maxVar]; rw [numConst_maxVar]; omega)
-    hBn_ev (by simpa [countCovForm, bAllVars] using hcov_q)
-    (by simpa [countCovForm, bAllVars] using hcov_s) hρn_le
-    (fun vs hlen hvs b₁ => by
-      cases vs with
-      | nil => simp at hlen
-      | cons v_nat rest =>
-          cases rest with
-          | cons _ _ => simp at hlen
-          | nil =>
-              have hv_lt : v_nat < B := hvs v_nat List.mem_cons_self
-              let v : Fin B := ⟨v_nat, hv_lt⟩
-              let ρv := updateEnv ρn (2 * m + 1) v_nat
-              have hρv_le : ∀ y, ρv y ≤ N + 2 := fun y => by
-                dsimp only [ρv, updateEnv]; split_ifs
-                exact le_trans (le_of_lt hv_lt) hBN; exact hρn_le y
-              have hBv_ev : (countBoundTerm m).evalLen ρv (singleLen N) = B := by
-                rw [evalLen_update_above _ _ _ _ _ (by simp [countBoundTerm, NumTerm.maxVar, numConst_maxVar])]
-                exact hBn_ev
-              let es := completeInc m B v
-              let φ_ex := substAC02 σ (pwTranslate N ρv (bExVars (uVars m) (countBoundTerm m) (countCovMatrix m)))
-              have hφ_ex_d : φ_ex.depth ≤ d' := by
-                have h1 := substAC02_depth_le σ 0 (countCodeSubst_depth m B)
-                  (pwTranslate N ρv (bExVars (uVars m) (countBoundTerm m) (countCovMatrix m)))
-                have h2 := pwTranslate_depth_le N (bExVars (uVars m) (countBoundTerm m) (countCovMatrix m)) ρv
-                have h3 : (bExVars (uVars m) (countBoundTerm m) (countCovMatrix m)).qdepth ≤
-                    (countCovForm m).qdepth := by
-                  dsimp only [countCovForm, SigmaB0Form.qdepth]; omega
-                change φ_ex.depth ≤ _ at h1
-                exact le_trans (by omega : φ_ex.depth ≤
-                  (bExVars (uVars m) (countBoundTerm m) (countCovMatrix m)).qdepth) (le_trans h3 hcov_q)
-              have hφ_ex_s : φ_ex.size ≤ (N + 2) ^ (countSigmaB0Form m).sizeExp := by
-                have h1 := substAC02_size_le σ 1 (Nat.le_refl 1) (countCodeSubst_size m B)
-                  (pwTranslate N ρv (bExVars (uVars m) (countBoundTerm m) (countCovMatrix m)))
-                have h2 := pwTranslate_size_le_pow N
-                  (bExVars (uVars m) (countBoundTerm m) (countCovMatrix m)) (N + 2) (le_refl _) ρv hρv_le
-                have h3 : (bExVars (uVars m) (countBoundTerm m) (countCovMatrix m)).sizeExp ≤
-                    (countSigmaB0Form m).sizeExp := by
-                  refine le_trans ?_ hcov_s
-                  dsimp only [countCovForm, SigmaB0Form.sizeExp]
-                  have hp := (countBoundTerm m).polyExp_pos
-                  have hmul : 1 * ((bExVars (uVars m) (countBoundTerm m) (countCovMatrix m)).sizeExp + 1) ≤
-                      (countBoundTerm m).polyExp *
-                        ((bExVars (uVars m) (countBoundTerm m) (countCovMatrix m)).sizeExp + 1) :=
-                    Nat.mul_le_mul_right _ hp
-                  rw [Nat.one_mul] at hmul
-                  omega
-                exact le_trans (by simpa [φ_ex] using h1)
-                  (le_trans h2 (Nat.pow_le_pow_right (by omega) h3))
-              let coverC : Clause E := es.map fun e => ⟨e, true⟩
-              have hcover_mem : coverC ∈ cnf := by
-                dsimp only [cnf, countCompleteCNF, countCNF, modPPartitionCNF,
-                  UniformCountSpec.toModPPartitionSpec, completeCountSpec]
-                exact List.mem_flatMap.mpr ⟨v, List.mem_finRange v, List.mem_cons_self⟩
-              have hhyp_v : (AC0FregeStep.hyp coverC).isValid cnf (ac0FregeRun [] b₁.steps) = true :=
-                decide_eq_true hcover_mem
-              have hcl_eq : clauseToAC02 coverC = .orList (es.map fun e => .var e) := by
-                dsimp only [clauseToAC02, coverC]; rw [List.map_map]; rfl
-              have hcl_sz : (⟨[], [clauseToAC02 coverC]⟩ : AC0Sequent E).size ≤ maxSz := by
-                rw [hcl_eq]
-                have hes_len : es.length ≤ E := by
-                  dsimp only [es, completeInc, E]
-                  calc ((List.finRange (combLists m B).length).filter _).length
-                      ≤ (List.finRange (combLists m B).length).length := List.length_filter_le _ _
-                    _ = (combLists m B).length := List.length_finRange
-                have hsum : AC02Formula.size.sumSize (es.map fun e : Fin E => (AC02Formula.var e : AC02Formula E)) =
-                    es.length := by
-                  clear * -
-                  induction es with
-                  | nil => rfl
-                  | cons e rest ih => simp [AC02Formula.size.sumSize, AC02Formula.size, ih]; omega
-                dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]
-                omega
-              let rHyp := pushSt b₁ (.hyp coverC) hhyp_v
-                (by dsimp only [AC0FregeStep.sequent, AC0Sequent.depth, AC02Formula.depth.maxDepth]
-                    rw [clauseToAC02_depth]
-                    omega)
-                hcl_sz
-              -- Loop over `k < es.length` building `⟨[.var es[k]], [φ_ex]⟩`:
-              let perEdgeBound := 8 * m + 25
-              have hloop_e : ∀ (k : Nat) (hk : k ≤ es.length),
-                  { q : AC0FregeBuilder cnf d' maxSz × List Nat //
-                    (∀ i S, ac0FregeGet (ac0FregeRun [] rHyp.builder.steps) i = some S →
-                      ac0FregeGet (ac0FregeRun [] q.1.steps) i = some S) ∧
-                    q.2.length = k ∧
-                    (∀ j : Nat, (hj : j < k) →
-                      ac0FregeGet (ac0FregeRun [] q.1.steps) (q.2.getD j 0) =
-                        some ⟨[.var (es[j]'(Nat.lt_of_lt_of_le hj hk))], [φ_ex]⟩) ∧
-                    q.1.steps.length ≤ rHyp.builder.steps.length + k * perEdgeBound } := by
-                intro k; induction k with
-                | zero =>
-                    intro _
-                    exact ⟨(rHyp.builder, []), fun _ _ h => h, rfl, (fun _ hj => by cases hj),
-                      Nat.le_add_right _ (0 * perEdgeBound)⟩
-                | succ k ih =>
-                    intro hk
-                    let q1 := ih (Nat.le_of_succ_le hk)
-                    let e := es[k]'hk
-                    let ls := ((combLists m B).get e).map Fin.val
-                    have hls_len : ls.length = m := by
-                      dsimp only [ls]; rw [List.length_map, combLists_elem_length (List.get_mem _ e)]
-                    have hls_u : ls.length = (uVars m).length := by rw [hls_len, uVars_len]
-                    have hls_lt : ∀ u ∈ ls, u < B := fun u hu => by
-                      obtain ⟨x, _, rfl⟩ := List.mem_map.mp hu; exact x.isLt
-                    have hls_sort : ls.Pairwise (· < ·) :=
-                      List.pairwise_map.mpr ((combLists_elem_sorted (List.get_mem _ e)).imp fun h => h)
-                    have he_inc : e ∈ completeInc m B v := List.getElem_mem hk
-                    have hv_mem : v.val ∈ ls :=
-                      (mem_edge_list_iff_mem_combEdgeSet e v).mpr ((mem_completeInc_iff m B v e).mp he_inc)
-                    let ρ_e := assignList ρv ((uVars m).zip ls)
-                    have hρ_e_le : ∀ y, ρ_e y ≤ N + 2 := by
-                      have hass : ∀ (ps : List (Nat × Nat)) (ρ0 : Nat → Nat),
-                          (∀ p ∈ ps, p.2 ≤ N + 2) → (∀ z, ρ0 z ≤ N + 2) →
-                          ∀ z, assignList ρ0 ps z ≤ N + 2 := by
-                        intro ps; induction ps with
-                        | nil => intro ρ0 _ h0 z; exact h0 z
-                        | cons p rest ihp =>
-                            intro ρ0 hp h0 z
-                            refine ihp _ (fun q hq => hp q (List.mem_cons_of_mem _ hq)) (fun w => ?_) z
-                            dsimp only [updateEnv]; split_ifs
-                            · exact hp p List.mem_cons_self
-                            · exact h0 w
-                      exact hass ((uVars m).zip ls) ρv (fun p hp => by
-                        have hu := (List.of_mem_zip hp).2; exact le_trans (le_of_lt (hls_lt _ hu)) hBN) hρv_le
-                    have hmap_u : ((uVars m).map NumTerm.var).map (NumTerm.evalLen ρ_e (singleLen N)) = ls := by
-                      rw [List.map_map]
-                      have hfn : (NumTerm.evalLen ρ_e (singleLen N) ∘ NumTerm.var) = fun y => ρ_e y := rfl
-                      rw [hfn]
-                      exact assignList_map_var ρv (uVars_nodup m) hls_u.symm
-                    have h0_e : ρ_e 0 = n := by
-                      dsimp only [ρ_e]
-                      rw [assignList_eval_var_left (uVars_nodup m) hls_u.symm 0
-                        (fun h0 => by have := (mem_uVars_lt m 0 h0).1; omega)]
-                      dsimp only [ρv]
-                      rw [updateEnv_ne _ _ (by omega)]; simp [ρn]
-                    have hv_e : ρ_e (2 * m + 1) = v_nat := by
-                      dsimp only [ρ_e]
-                      rw [assignList_eval_var_left (uVars_nodup m) hls_u.symm (2 * m + 1)
-                        (fun h => by have := (mem_uVars_lt m (2 * m + 1) h).2; omega)]
-                      simp [ρv]
-                    have hBe_ev : (countBoundTerm m).evalLen ρ_e (singleLen N) = B := by
-                      dsimp only [countBoundTerm, NumTerm.evalLen, B]
-                      rw [h0_e, numConst_evalLen]; ring
-                    let us := (uVars m).map NumTerm.var
-                    let fSort0 := pwTranslate N ρ_e (isSortedForm us)
-                    let fCont0 := pwTranslate N ρ_e (tupleContainsForm (.var (2 * m + 1)) us)
-                    let fSort : AC02Formula E := castConstAC02 fSort0
-                    let fCont : AC02Formula E := castConstAC02 fCont0
-                    have hfSort0_const : isConstAC02 fSort0 = true := pwTranslate_isSorted_isConst us ρ_e
-                    have hfCont0_const : isConstAC02 fCont0 = true :=
-                      pwTranslate_tupleContains_isConst (.var (2 * m + 1)) us ρ_e
-                    have hfSort_const : isConstAC02 fSort = true :=
-                      castConstAC02_isConst fSort0 hfSort0_const
-                    have hfCont_const : isConstAC02 fCont = true :=
-                      castConstAC02_isConst fCont0 hfCont0_const
-                    have hfSort_sub : substAC02 σ fSort0 = fSort :=
-                      substAC02_const_preserved σ fSort0 hfSort0_const
-                    have hfCont_sub : substAC02 σ fCont0 = fCont :=
-                      substAC02_const_preserved σ fCont0 hfCont0_const
-                    have hfSort_ev : fSort.eval (fun _ => false) = true := by
-                      dsimp only [fSort]
-                      rw [castConstAC02_eval (fun _ => false) (fun _ => false) fSort0 hfSort0_const]
-                      dsimp only [fSort0]; rw [eval_pw_isSorted, hmap_u, decide_eq_true_iff]; exact hls_sort
-                    have hfCont_ev : fCont.eval (fun _ => false) = true := by
-                      dsimp only [fCont]
-                      rw [castConstAC02_eval (fun _ => false) (fun _ => false) fCont0 hfCont0_const]
-                      dsimp only [fCont0]; rw [eval_pw_tupleContains, hmap_u]
-                      simp only [NumTerm.evalLen, hv_e, decide_eq_true_iff]; exact hv_mem
-                    have hsubExp_cov : (countCovMatrix m).sizeExp ≤ (countSigmaB0Form m).sizeExp := by
-                      have hm1 : (countCovMatrix m).sizeExp ≤
-                          (bExVars (uVars m) (countBoundTerm m) (countCovMatrix m)).sizeExp := by
-                        have hgen : ∀ (xs : List Nat) (ψ : SigmaB0Form),
-                            ψ.sizeExp ≤ (bExVars xs (countBoundTerm m) ψ).sizeExp := by
-                          intro xs ψ; induction xs with
-                          | nil => exact Nat.le_refl _
-                          | cons x xs' ihx =>
-                              dsimp only [bExVars, List.foldr_cons, SigmaB0Form.sizeExp] at ihx ⊢
-                              have hp := (countBoundTerm m).polyExp_pos
-                              have h1 : (List.foldr (fun x acc =>
-                                    SigmaB0Form.bEx x (countBoundTerm m) acc) ψ xs').sizeExp + 1 ≤
-                                  (countBoundTerm m).polyExp * ((List.foldr (fun x acc =>
-                                    SigmaB0Form.bEx x (countBoundTerm m) acc) ψ xs').sizeExp + 1) :=
-                                Nat.le_mul_of_pos_left _ hp
-                              omega
-                        exact hgen (uVars m) (countCovMatrix m)
-                      refine le_trans hm1 (le_trans ?_ hcov_s)
-                      dsimp only [countCovForm, SigmaB0Form.sizeExp]
-                      have hp := (countBoundTerm m).polyExp_pos
-                      have h1 : (bExVars (uVars m) (countBoundTerm m) (countCovMatrix m)).sizeExp + 1 ≤
-                          (countBoundTerm m).polyExp *
-                            ((bExVars (uVars m) (countBoundTerm m) (countCovMatrix m)).sizeExp + 1) :=
-                        Nat.le_mul_of_pos_left _ hp
-                      omega
-                    have hmat_q : (countCovMatrix m).qdepth ≤ d' := by
-                      have h1 : (countCovMatrix m).qdepth ≤
-                          (bExVars (uVars m) (countBoundTerm m) (countCovMatrix m)).qdepth := by
-                        have hgen : ∀ (xs : List Nat) (ψ : SigmaB0Form),
-                            ψ.qdepth ≤ (bExVars xs (countBoundTerm m) ψ).qdepth := by
-                          intro xs ψ; induction xs with
-                          | nil => exact Nat.le_refl _
-                          | cons _ xs' ihx =>
-                              dsimp only [bExVars, List.foldr_cons, SigmaB0Form.qdepth] at ihx ⊢; omega
-                        exact hgen (uVars m) (countCovMatrix m)
-                      refine le_trans h1 (le_trans ?_ hcov_q)
-                      dsimp only [countCovForm, SigmaB0Form.qdepth]; omega
-                    have hfSort_d : fSort.depth ≤ d' := by
-                      refine le_trans (castConstAC02_depth _)
-                        (le_trans (pwTranslate_depth_le N (isSortedForm us) ρ_e) (le_trans ?_ hmat_q))
-                      dsimp only [countCovMatrix, SigmaB0Form.qdepth, us]
-                      exact le_trans (Nat.le_max_left _ _) (Nat.le_add_left _ 1)
-                    have hfCont_d1 : fCont.depth + 1 ≤ d' := by
-                      have h1 := castConstAC02_depth (n₂ := E) fCont0
-                      have h2 := pwTranslate_depth_le N (tupleContainsForm (.var (2 * m + 1)) us) ρ_e
-                      have hq1 : (tupleContainsForm (.var (2 * m + 1)) us).qdepth + 2 ≤
-                          (countCovMatrix m).qdepth := by
-                        dsimp only [countCovMatrix, SigmaB0Form.qdepth, us]
-                        have hm1 := Nat.le_max_left
-                          (tupleContainsForm (NumTerm.var (2 * m + 1)) (List.map NumTerm.var (uVars m))).qdepth 0
-                        have hm2 := Nat.le_max_right (isSortedForm (List.map NumTerm.var (uVars m))).qdepth
-                          (1 + max (tupleContainsForm (NumTerm.var (2 * m + 1))
-                            (List.map NumTerm.var (uVars m))).qdepth 0)
-                        omega
-                      dsimp only [fCont]
-                      dsimp only [fCont0] at h1 ⊢
-                      omega
-                    have hfCont_d : fCont.depth ≤ d' := by omega
-                    have hfSort_s : fSort.size + 4 ≤ maxSz := by
-                      have h0 := castConstAC02_size (n₂ := E) fSort0
-                      have h1 := pwTranslate_size_le_pow N (isSortedForm us) (N + 2) (le_refl _) ρ_e hρ_e_le
-                      have hexp : (isSortedForm us).sizeExp ≤ (countSigmaB0Form m).sizeExp := by
-                        refine le_trans ?_ hsubExp_cov
-                        dsimp only [countCovMatrix, SigmaB0Form.sizeExp, us]; omega
-                      have h2 := Nat.pow_le_pow_right (by omega : 1 ≤ N + 2) hexp
-                      dsimp only [fSort, fSort0] at h0 ⊢
-                      omega
-                    have hfCont_s : fCont.size + 4 ≤ maxSz := by
-                      have h0 := castConstAC02_size (n₂ := E) fCont0
-                      have h1 := pwTranslate_size_le_pow N (tupleContainsForm (.var (2 * m + 1)) us)
-                        (N + 2) (le_refl _) ρ_e hρ_e_le
-                      have hexp : (tupleContainsForm (.var (2 * m + 1)) us).sizeExp ≤
-                          (countSigmaB0Form m).sizeExp := by
-                        refine le_trans ?_ hsubExp_cov
-                        dsimp only [countCovMatrix, SigmaB0Form.sizeExp, us]; omega
-                      have h2 := Nat.pow_le_pow_right (by omega : 1 ≤ N + 2) hexp
-                      dsimp only [fCont, fCont0] at h0 ⊢
-                      omega
-                    have hfMem_eq : substAC02 σ (pwTranslate N ρ_e
-                        (.mem (tupleCodeTerm (countBoundTerm m) us) 0)) = .var e := by
-                      have hcode : (tupleCodeTerm (countBoundTerm m) us).evalLen ρ_e (singleLen N) =
-                          (edgeCode m B e).val := by
-                        rw [tupleCodeTerm_evalLen, hBe_ev]
-                        dsimp only [us]
-                        rw [hmap_u]; rfl
-                      have hlt := (edgeCode m B e).isLt
-                      dsimp only [pwTranslate]
-                      rw [hcode]
-                      split_ifs
-                      · dsimp only [substAC02, σ, countCodeSubst]
-                        rw [Fin.eta, edgeOfCode_edgeCode]
-                      all_goals omega
-                    let rSort0 := emitConstAC02 q1.1.1 fSort hfSort_const hfSort_d hfSort_s
-                    have hrSort0_get : ac0FregeGet (ac0FregeRun [] rSort0.builder.steps) rSort0.idx =
-                        some ⟨[], [fSort]⟩ :=
-                      rSort0.get_true hfSort_ev
-                    let rSort := pushStruct rSort0.builder rSort0.idx [] [fSort] [.var e] [fSort]
-                      hrSort0_get (fun _ h => by cases h) (fun x hx => hx)
-                      (by simp [AC02Formula.hasNoXor])
-                      (by simp [isConstAC02_hasNoXor fSort hfSort_const])
-                      (by dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]
-                          rw [Nat.max_zero, Nat.max_zero]; exact hfSort_d)
-                      (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]; omega)
-                    let rCont0 := emitConstAC02 rSort.builder fCont hfCont_const hfCont_d hfCont_s
-                    have hrCont0_get : ac0FregeGet (ac0FregeRun [] rCont0.builder.steps) rCont0.idx =
-                        some ⟨[], [fCont]⟩ :=
-                      rCont0.get_true hfCont_ev
-                    let rCont := pushStruct rCont0.builder rCont0.idx [] [fCont] [.var e] [fCont]
-                      hrCont0_get (fun _ h => by cases h) (fun x hx => hx)
-                      (by simp [AC02Formula.hasNoXor])
-                      (by simp [isConstAC02_hasNoXor fCont hfCont_const])
-                      (by dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]
-                          rw [Nat.max_zero, Nat.max_zero]; exact hfCont_d)
-                      (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]; omega)
-                    let rAx := pushSt rCont.builder (.ax (.var e)) rfl
-                      (by dsimp only [AC0FregeStep.sequent, AC0Sequent.depth, AC02Formula.depth.maxDepth,
-                            AC02Formula.depth]; omega)
-                      (by dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize,
-                            AC02Formula.size]; omega)
-                    let fAnd1 : AC02Formula E := .andList [fCont, .var e]
-                    have hrCont_at_ax : ac0FregeGet (ac0FregeRun [] rAx.builder.steps) rCont.idx =
-                        some ⟨[.var e], [fCont]⟩ := rAx.mono _ _ rCont.get_eq
-                    have hvAnd1 : (AC0FregeStep.andR [rCont.idx, rAx.idx] [fCont, .var e] [.var e] []).isValid
-                        cnf (ac0FregeRun [] rAx.builder.steps) = true := by
-                      dsimp only [AC0FregeStep.isValid, ac0FregeGet] at hrCont_at_ax ⊢
-                      have hax_get := rAx.get_eq
-                      dsimp only [ac0FregeGet, AC0FregeStep.sequent] at hax_get
-                      simp only [List.length_cons, List.length_nil, List.all_cons, List.all_nil,
-                        AC02Formula.hasNoXor, Bool.and_true, List.zip_cons_cons, List.zip_nil_right,
-                        decide_true, Bool.true_and, hrCont_at_ax, hax_get]
-                    let rAnd1 := pushSt rAx.builder (.andR [rCont.idx, rAx.idx] [fCont, .var e] [.var e] [])
-                      hvAnd1
-                      (by dsimp only [AC0FregeStep.sequent, AC0Sequent.depth, AC02Formula.depth.maxDepth,
-                            AC02Formula.depth]
-                          rw [Nat.max_zero, Nat.max_zero, Nat.max_zero]; omega)
-                      (by dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize,
-                            AC02Formula.size]; omega)
-                    let fMat : AC02Formula E := .andList [fSort, fAnd1]
-                    have hfMat_eq : substAC02 σ (pwTranslate N ρ_e (countCovMatrix m)) = fMat := by
-                      have hfMem_eq' := hfMem_eq
-                      dsimp only [pwTranslate] at hfMem_eq'
-                      dsimp only [countCovMatrix, pwTranslate]
-                      rw [substAC02_andList_eq, List.map_cons, List.map_cons, List.map_nil,
-                        substAC02_andList_eq, List.map_cons, List.map_cons, List.map_nil,
-                        hfSort_sub, hfCont_sub, hfMem_eq']
-                    have hrSort_at_and1 : ac0FregeGet (ac0FregeRun [] rAnd1.builder.steps) rSort.idx =
-                        some ⟨[.var e], [fSort]⟩ :=
-                      rAnd1.mono _ _ (rAx.mono _ _ (rCont.mono _ _ (rCont0.mono _ _ rSort.get_eq)))
-                    have hvMat : (AC0FregeStep.andR [rSort.idx, rAnd1.idx] [fSort, fAnd1] [.var e] []).isValid
-                        cnf (ac0FregeRun [] rAnd1.builder.steps) = true := by
-                      dsimp only [AC0FregeStep.isValid, ac0FregeGet] at hrSort_at_and1 ⊢
-                      have hand1_get := rAnd1.get_eq
-                      dsimp only [ac0FregeGet, AC0FregeStep.sequent] at hand1_get
-                      simp only [List.length_cons, List.length_nil, List.all_cons, List.all_nil,
-                        AC02Formula.hasNoXor, Bool.and_true, List.zip_cons_cons, List.zip_nil_right,
-                        decide_true, Bool.true_and, fAnd1, hrSort_at_and1, hand1_get]
-                    have hmat_d : (⟨[.var e], [fMat]⟩ : AC0Sequent E).depth ≤ d' := by
-                      dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]
-                      simp only [Nat.max_zero, Nat.zero_max]
-                      rw [← hfMat_eq]
-                      have h1 := substAC02_depth_le σ 0 (countCodeSubst_depth m B)
-                        (pwTranslate N ρ_e (countCovMatrix m))
-                      have h2 := pwTranslate_depth_le N (countCovMatrix m) ρ_e
-                      omega
-                    have hmat_s : (⟨[.var e], [fMat]⟩ : AC0Sequent E).size ≤ maxSz := by
-                      rw [← hfMat_eq]
-                      have h1 := substAC02_size_le σ 1 (Nat.le_refl 1) (countCodeSubst_size m B)
-                        (pwTranslate N ρ_e (countCovMatrix m))
-                      have h2 := pwTranslate_size_le_pow N (countCovMatrix m) (N + 2) (le_refl _) ρ_e hρ_e_le
-                      have h3 := Nat.pow_le_pow_right (by omega : 1 ≤ N + 2) hsubExp_cov
-                      dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size] at *
-                      omega
-                    let rMat := pushSt rAnd1.builder (.andR [rSort.idx, rAnd1.idx] [fSort, fAnd1] [.var e] [])
-                      hvMat hmat_d hmat_s
-                    have hmax_ex_cov : AC02Formula.size.sumSize [.var e] +
-                        (N + 2) ^ (countSigmaB0Form m).sizeExp + 4 ≤ maxSz := by
-                      dsimp only [AC02Formula.size.sumSize, AC02Formula.size]; omega
-                    let rEx := (emitBExVarsOne σ (countCodeSubst_noXor m B) (countCodeSubst_depth m B)
-                      (countCodeSubst_size m B) B (countSigmaB0Form m).sizeExp (countBoundTerm m)
-                      (countCovMatrix m) [.var e]
-                      (by dsimp only [AC02Formula.depth.maxDepth, AC02Formula.depth]; omega)
-                      hmax_ex_cov hBN
-                      rMat.builder (uVars m) ls ρv rMat.idx hls_u hls_lt
-                      (fun y hy => uVars_gt0 m y hy) hBv_ev
-                      (by refine le_trans ?_ hcov_q; dsimp only [countCovForm, SigmaB0Form.qdepth]; omega)
-                      (by refine le_trans ?_ hcov_s
-                          dsimp only [countCovForm, SigmaB0Form.sizeExp]
-                          have hp := (countBoundTerm m).polyExp_pos
-                          have hmul : 1 * ((bExVars (uVars m) (countBoundTerm m) (countCovMatrix m)).sizeExp + 1) ≤
-                              (countBoundTerm m).polyExp *
-                                ((bExVars (uVars m) (countBoundTerm m) (countCovMatrix m)).sizeExp + 1) :=
-                            Nat.mul_le_mul_right _ hp
-                          rw [Nat.one_mul] at hmul
-                          omega)
-                      hρv_le (by rw [hfMat_eq]; exact rMat.get_eq)).1
-                    have hmono_all : ∀ i S, ac0FregeGet (ac0FregeRun [] rHyp.builder.steps) i = some S →
-                        ac0FregeGet (ac0FregeRun [] rEx.builder.steps) i = some S :=
-                      fun i S hi => rEx.mono _ _ (rMat.mono _ _ (rAnd1.mono _ _ (rAx.mono _ _
-                        (rCont.mono _ _ (rCont0.mono _ _ (rSort.mono _ _ (rSort0.mono _ _
-                          (q1.2.1 i S hi))))))))
-                    have hstep_b : rEx.builder.steps.length ≤
-                        rHyp.builder.steps.length + (k + 1) * perEdgeBound := by
-                      have hls_sz1 : fSort.size ≤ 2 * m + 1 :=
-                        le_trans (castConstAC02_size fSort0)
-                          (by simpa [us, uVars_len] using pwTranslate_isSorted_size (n := N) us ρ_e)
-                      have hls_sz2 : fCont.size ≤ 2 * m + 1 :=
-                        le_trans (castConstAC02_size fCont0)
-                          (by simpa [us, uVars_len] using
-                            pwTranslate_tupleContains_size (n := N) (.var (2 * m + 1)) us ρ_e)
-                      have h1 := rSort0.len_le; have h2 := rSort.len_eq
-                      have h3 := rCont0.len_le; have h4 := rCont.len_eq
-                      have h5 := rAx.len_eq; have h6 := rAnd1.len_eq
-                      have h7 := rMat.len_eq
-                      have h8 : rEx.builder.steps.length ≤ rMat.builder.steps.length + m :=
-                        le_trans rEx.len_le (by rw [uVars_len])
-                      have hq1 := q1.2.2.2.2
-                      dsimp only [perEdgeBound] at hq1 ⊢; rw [Nat.add_mul, Nat.one_mul]; omega
-                    refine ⟨(rEx.builder, q1.1.2 ++ [rEx.idx]), hmono_all,
-                      by simp [q1.2.2.1], ?_, hstep_b⟩
-                    intro j hj
-                    by_cases hjk : j < k
-                    · have hg : (q1.1.2 ++ [rEx.idx]).getD j 0 = q1.1.2.getD j 0 := by
-                        rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD,
-                          List.getElem?_append_left (by rw [q1.2.2.1]; exact hjk)]
-                      rw [hg]
-                      exact rEx.mono _ _ (rMat.mono _ _ (rAnd1.mono _ _ (rAx.mono _ _
-                        (rCont.mono _ _ (rCont0.mono _ _ (rSort.mono _ _ (rSort0.mono _ _
-                          (q1.2.2.2.1 j hjk))))))))
-                    · have hjeq : j = k := by omega
-                      subst hjeq
-                      have hg : (q1.1.2 ++ [rEx.idx]).getD j 0 = rEx.idx := by
-                        rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by rw [q1.2.2.1]),
-                          q1.2.2.1, Nat.sub_self, List.getElem?_cons_zero, Option.getD_some]
-                      rw [hg]; exact rEx.get_eq
-              let qAll := hloop_e es.length (Nat.le_refl _)
-              let varFs := es.map fun e => (AC02Formula.var e : AC02Formula E)
-              have hvar_nx : varFs.all AC02Formula.hasNoXor = true := by
-                rw [List.all_eq_true]; intro f hf
-                obtain ⟨e, _, rfl⟩ := List.mem_map.mp hf; rfl
-              have hOrL_d : (⟨.orList varFs :: [], [φ_ex]⟩ : AC0Sequent E).depth ≤ d' := by
-                have hvd : AC02Formula.depth.maxDepth varFs ≤ 0 := by
-                  clear * -; dsimp only [varFs]; induction es with
-                  | nil => exact Nat.zero_le _
-                  | cons _ _ ih => simp [AC02Formula.depth.maxDepth, AC02Formula.depth, ih]
-                dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]
-                rw [Nat.max_zero, Nat.max_zero]; exact Nat.max_le.mpr ⟨by omega, hφ_ex_d⟩
-              have hOrL_s : (⟨.orList varFs :: [], [φ_ex]⟩ : AC0Sequent E).size ≤ maxSz := by
-                have hsum : AC02Formula.size.sumSize varFs = es.length := by
-                  clear * -; dsimp only [varFs]; induction es with
-                  | nil => rfl
-                  | cons _ _ ih => simp [AC02Formula.size.sumSize, AC02Formula.size, ih]; omega
-                have hes_len : es.length ≤ E := by
-                  dsimp only [es, completeInc, E]
-                  calc ((List.finRange (combLists m B).length).filter _).length
-                      ≤ (List.finRange (combLists m B).length).length := List.length_filter_le _ _
-                    _ = (combLists m B).length := List.length_finRange
-                dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]
-                omega
-              have hφ_ex_nx : φ_ex.hasNoXor = true :=
-                substAC02_hasNoXor σ (countCodeSubst_noXor m B) _ (pwTranslate_hasNoXor N _ _)
-              have hor_var_nx : (AC02Formula.orList varFs).hasNoXor = true := by
-                dsimp only [AC02Formula.hasNoXor]
-                have hconv : ∀ l : List (AC02Formula E),
-                    l.all AC02Formula.hasNoXor = true → AC02Formula.hasNoXor.allNoXor l = true := by
-                  intro l hl; induction l with
-                  | nil => rfl
-                  | cons x xs ih =>
-                      simp only [List.all_cons, Bool.and_eq_true] at hl
-                      dsimp only [AC02Formula.hasNoXor.allNoXor]; rw [hl.1, ih hl.2]; rfl
-                exact hconv varFs hvar_nx
-              let rOrL := pushOrL qAll.1.1 qAll.1.2 varFs [] [φ_ex] (by simp [varFs, qAll.2.2.1])
-                rfl (by simp [AC02Formula.hasNoXor, hφ_ex_nx])
-                (fun q hq => by
-                  obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hq
-                  rw [List.length_zip, qAll.2.2.1, List.length_map, min_self] at hj
-                  simp only [List.getElem_zip, varFs, List.getElem_map]
-                  have hget := qAll.2.2.2.1 j hj
-                  rwa [List.getD_eq_getElem?_getD,
-                    List.getElem?_eq_getElem (by rw [qAll.2.2.1]; exact hj), Option.getD_some] at hget)
-                hOrL_d hOrL_s
-              have hrHyp_at_OrL : ac0FregeGet (ac0FregeRun [] rOrL.builder.steps) rHyp.idx =
-                  some ⟨[], [.orList varFs]⟩ := by
-                refine (rOrL.mono _ _ (qAll.2.1 _ _ rHyp.get_eq)).trans ?_
-                dsimp only [AC0FregeStep.sequent]; rw [hcl_eq]
-              let rHypW := pushStruct rOrL.builder rHyp.idx [] [.orList varFs] [] [.orList varFs, φ_ex]
-                hrHyp_at_OrL (fun _ h => by cases h)
-                (fun x hx => by rw [List.mem_singleton.mp hx]; exact List.mem_cons_self)
-                rfl (by simp [hor_var_nx, hφ_ex_nx])
-                (by dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]
-                    have hvd : AC02Formula.depth.maxDepth varFs ≤ 0 := by
-                      clear * -; dsimp only [varFs]; induction es with
-                      | nil => exact Nat.zero_le _
-                      | cons _ _ ih => simp [AC02Formula.depth.maxDepth, AC02Formula.depth, ih]
-                    simp only [Nat.max_zero, Nat.zero_max]; exact Nat.max_le.mpr ⟨by omega, hφ_ex_d⟩)
-                (by have hsum : AC02Formula.size.sumSize varFs = es.length := by
-                      clear * -; dsimp only [varFs]; induction es with
-                      | nil => rfl
-                      | cons _ _ ih => simp [AC02Formula.size.sumSize, AC02Formula.size, ih]; omega
-                    have hes_len : es.length ≤ E := by
-                      dsimp only [es, completeInc, E]
-                      calc ((List.finRange (combLists m B).length).filter _).length
-                          ≤ (List.finRange (combLists m B).length).length := List.length_filter_le _ _
-                        _ = (combLists m B).length := List.length_finRange
-                    dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]; omega)
-              let rCut := pushCut rHypW.builder rHypW.idx rOrL.idx (.orList varFs) [] [φ_ex]
-                rHypW.get_eq (rHypW.mono _ _ rOrL.get_eq)
-                (by dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth]
-                    rw [Nat.max_zero]
-                    exact Nat.max_le.mpr ⟨Nat.zero_le _, hφ_ex_d⟩)
-                (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize]; omega)
-              have hlen_cov_leaf : rCut.builder.steps.length ≤ b₁.steps.length + covLeafStepBound := by
-                have hes_len : es.length ≤ E := by
-                  dsimp only [es, completeInc, E]
-                  calc ((List.finRange (combLists m B).length).filter _).length
-                      ≤ (List.finRange (combLists m B).length).length := List.length_filter_le _ _
-                    _ = (combLists m B).length := List.length_finRange
-                have hmul_le : es.length * perEdgeBound ≤ E * perEdgeBound :=
-                  Nat.mul_le_mul_right perEdgeBound hes_len
-                have h1 := rHyp.len_eq; have h2 := qAll.2.2.2.2
-                have h3 := rOrL.len_eq; have hw := rHypW.len_eq; have h4 := rCut.len_eq
-                dsimp only [covLeafStepBound, perEdgeBound] at *
-                omega
-              exact ⟨{
-                builder := rCut.builder
-                idx := rCut.idx
-                mono := fun i S hi =>
-                  rCut.mono i S (rHypW.mono i S (rOrL.mono i S (qAll.2.1 i S (rHyp.mono i S hi))))
-                get_eq := by
-                  have hτ : substAC02 σ (pwTranslate N (assignList ρn ([2 * m + 1].zip [v_nat]))
-                      (bExVars (uVars m) (countBoundTerm m) (countCovMatrix m))) = φ_ex := rfl
-                  rw [hτ]; exact rCut.get_eq
-                len_le := hlen_cov_leaf
-              }, trivial⟩)
-  -- Derive `A_disj := substAC02 σ (pwTranslate N ρn (countDisjForm m))` via `emitBAllVars` on `uVars m ++ wVars m`:
-  let disjLeafBound := 2 * m * m + 6 * m + 30
-  have hdisj_leaf_pos : 1 ≤ disjLeafBound := by dsimp only [disjLeafBound]; omega
-  have hdisj_form_eq : countDisjForm m =
-      bAllVars (uVars m ++ wVars m) (countBoundTerm m) (countDisjMatrix m) := by
-    dsimp only [countDisjForm, bAllVars]; rw [List.foldr_append]
-  let rDisj := emitBAllVars σ (countCodeSubst_noXor m B) (countCodeSubst_depth m B)
-    (countCodeSubst_size m B) B (countSigmaB0Form m).sizeExp (countBoundTerm m)
-    (countDisjMatrix m) disjLeafBound hdisj_leaf_pos hBN hmaxSz_cov rCov.1.1
-    (uVars m ++ wVars m) ρn
-    (fun x hx => by
-      rcases List.mem_append.mp hx with hu | hw
-      · exact uVars_gt0 m x hu
-      · exact wVars_gt0 m x hw)
-    hBn_ev (hdisj_form_eq ▸ hdisj_q) (hdisj_form_eq ▸ hdisj_s) hρn_le
-    (fun vs hlen hvs b₁ => by
-      have hlen2 : vs.length = m + m := by
-        simpa only [List.length_append, uVars_len, wVars_len, ← Nat.two_mul] using hlen
-      let ls₁ := vs.take m
-      let ls₂ := vs.drop m
-      have hls1_len : ls₁.length = m := by dsimp only [ls₁]; rw [List.length_take]; omega
-      have hls2_len : ls₂.length = m := by dsimp only [ls₂]; rw [List.length_drop]; omega
-      have hvs_eq : vs = ls₁ ++ ls₂ := (List.take_append_drop m vs).symm
-      have hls1_u : ls₁.length = (uVars m).length := by rw [hls1_len, uVars_len]
-      have hls2_w : ls₂.length = (wVars m).length := by rw [hls2_len, wVars_len]
-      have hzip_eq : (uVars m ++ wVars m).zip vs = (uVars m).zip ls₁ ++ (wVars m).zip ls₂ := by
-        rw [hvs_eq]; exact List.zip_append hls1_u.symm
-      let ρ1 := assignList ρn ((uVars m).zip ls₁)
-      let ρ_uw := assignList ρ1 ((wVars m).zip ls₂)
-      have hρ_uw_eq : assignList ρn ((uVars m ++ wVars m).zip vs) = ρ_uw := by
-        rw [hzip_eq, assignList_append]
-      have hρ_uw_le : ∀ y, ρ_uw y ≤ N + 2 := by
-        have hass : ∀ (ps : List (Nat × Nat)) (ρ0 : Nat → Nat),
-            (∀ p ∈ ps, p.2 ≤ N + 2) → (∀ z, ρ0 z ≤ N + 2) →
-            ∀ z, assignList ρ0 ps z ≤ N + 2 := by
-          intro ps; induction ps with
-          | nil => intro ρ0 _ h0 z; exact h0 z
-          | cons p rest ihp =>
-              intro ρ0 hp h0 z
-              refine ihp _ (fun q hq => hp q (List.mem_cons_of_mem _ hq)) (fun w => ?_) z
-              dsimp only [updateEnv]; split_ifs
-              · exact hp p List.mem_cons_self
-              · exact h0 w
-        have hls1_le : ∀ p ∈ (uVars m).zip ls₁, p.2 ≤ N + 2 := fun p hp =>
-          le_trans (le_of_lt (hvs _ (hvs_eq ▸ List.mem_append_left _ (List.of_mem_zip hp).2))) hBN
-        have hls2_le : ∀ p ∈ (wVars m).zip ls₂, p.2 ≤ N + 2 := fun p hp =>
-          le_trans (le_of_lt (hvs _ (hvs_eq ▸ List.mem_append_right _ (List.of_mem_zip hp).2))) hBN
-        exact hass _ _ hls2_le (hass _ _ hls1_le hρn_le)
-      have hmap_u : ((uVars m).map NumTerm.var).map (NumTerm.evalLen ρ_uw (singleLen N)) = ls₁ := by
-        rw [List.map_map]
-        have hfn : (NumTerm.evalLen ρ_uw (singleLen N) ∘ NumTerm.var) = fun y => ρ_uw y := rfl
-        rw [hfn]
-        have hu1 : (uVars m).map ρ_uw = (uVars m).map ρ1 := by
-          refine List.map_congr_left fun y hy => ?_
-          exact assignList_eval_var_left (wVars_nodup m) hls2_w.symm y
-            (fun hw => by have h1 := (mem_uVars_lt m y hy).2; have h2 := (mem_wVars_gt m y hw).1; omega)
-        rw [hu1]
-        exact assignList_map_var ρn (uVars_nodup m) hls1_u.symm
-      have hmap_w : ((wVars m).map NumTerm.var).map (NumTerm.evalLen ρ_uw (singleLen N)) = ls₂ := by
-        rw [List.map_map]
-        have hfn : (NumTerm.evalLen ρ_uw (singleLen N) ∘ NumTerm.var) = fun y => ρ_uw y := rfl
-        rw [hfn]
-        exact assignList_map_var ρ1 (wVars_nodup m) hls2_w.symm
-      have h0_uw : ρ_uw 0 = n := by
-        dsimp only [ρ_uw]
-        rw [assignList_eval_var_left (wVars_nodup m) hls2_w.symm 0
-          (fun hw => by have := (mem_wVars_gt m 0 hw).1; omega)]
-        dsimp only [ρ1]
-        rw [assignList_eval_var_left (uVars_nodup m) hls1_u.symm 0
-          (fun hu => by have := (mem_uVars_lt m 0 hu).1; omega)]
-        simp [ρn]
-      have hB_uw : (countBoundTerm m).evalLen ρ_uw (singleLen N) = B := by
-        dsimp only [countBoundTerm, NumTerm.evalLen, B]
-        rw [h0_uw, numConst_evalLen]; ring
-      let us := (uVars m).map NumTerm.var
-      let ws := (wVars m).map NumTerm.var
-      let fSU0 := pwTranslate N ρ_uw (isSortedForm us)
-      let fSW0 := pwTranslate N ρ_uw (isSortedForm ws)
-      let fSh0 := pwTranslate N ρ_uw (tuplesShareForm us ws)
-      let fNq0 := pwTranslate N ρ_uw (tuplesNeqForm us ws)
-      let fSU : AC02Formula E := castConstAC02 fSU0
-      let fSW : AC02Formula E := castConstAC02 fSW0
-      let fSh : AC02Formula E := castConstAC02 fSh0
-      let fNq : AC02Formula E := castConstAC02 fNq0
-      let fMU := substAC02 σ (pwTranslate N ρ_uw (.mem (tupleCodeTerm (countBoundTerm m) us) 0))
-      let fMW := substAC02 σ (pwTranslate N ρ_uw (.mem (tupleCodeTerm (countBoundTerm m) ws) 0))
-      have hcSU0 : isConstAC02 fSU0 = true := pwTranslate_isSorted_isConst us ρ_uw
-      have hcSW0 : isConstAC02 fSW0 = true := pwTranslate_isSorted_isConst ws ρ_uw
-      have hcSh0 : isConstAC02 fSh0 = true := pwTranslate_tuplesShare_isConst us ws ρ_uw
-      have hcNq0 : isConstAC02 fNq0 = true := pwTranslate_tuplesNeq_isConst us ws ρ_uw
-      have hcSU : isConstAC02 fSU = true := castConstAC02_isConst fSU0 hcSU0
-      have hcSW : isConstAC02 fSW = true := castConstAC02_isConst fSW0 hcSW0
-      have hcSh : isConstAC02 fSh = true := castConstAC02_isConst fSh0 hcSh0
-      have hcNq : isConstAC02 fNq = true := castConstAC02_isConst fNq0 hcNq0
-      have hsubExp_disj : (countDisjMatrix m).sizeExp ≤ (countSigmaB0Form m).sizeExp := by
-        have hgen : ∀ (xs : List Nat) (ψ : SigmaB0Form),
-            ψ.sizeExp ≤ (bAllVars xs (countBoundTerm m) ψ).sizeExp := by
-          intro xs ψ; induction xs with
-          | nil => exact Nat.le_refl _
-          | cons _ xs' ihx =>
-              dsimp only [bAllVars, List.foldr_cons, SigmaB0Form.sizeExp] at ihx ⊢
-              have hp := (countBoundTerm m).polyExp_pos
-              have h1 : (List.foldr (fun x acc =>
-                    SigmaB0Form.bAll x (countBoundTerm m) acc) ψ xs').sizeExp + 1 ≤
-                  (countBoundTerm m).polyExp * ((List.foldr (fun x acc =>
-                    SigmaB0Form.bAll x (countBoundTerm m) acc) ψ xs').sizeExp + 1) :=
-                Nat.le_mul_of_pos_left _ hp
-              omega
-        exact le_trans (hgen (uVars m ++ wVars m) (countDisjMatrix m)) (hdisj_form_eq ▸ hdisj_s)
-      have hq_disj_mat : (countDisjMatrix m).qdepth ≤ d' := by
-        have hgen : ∀ (xs : List Nat) (ψ : SigmaB0Form),
-            ψ.qdepth ≤ (bAllVars xs (countBoundTerm m) ψ).qdepth := by
-          intro xs ψ; induction xs with
-          | nil => exact Nat.le_refl _
-          | cons _ xs' ihx => dsimp only [bAllVars, List.foldr_cons, SigmaB0Form.qdepth] at ihx ⊢; omega
-        exact le_trans (hgen (uVars m ++ wVars m) (countDisjMatrix m)) (hdisj_form_eq ▸ hdisj_q)
-      have hsub_disj_mat : substAC02 σ (pwTranslate N ρ_uw (countDisjMatrix m)) =
-          .orList [.neg fSU, .orList [.neg fSW, .orList [.neg fSh, .orList [.neg fNq,
-            .orList [.neg fMU, .neg fMW]]]]] := by
-        dsimp only [countDisjMatrix, pwTranslate]
-        simp only [substAC02_orList_eq, List.map_cons, List.map_nil]
-        dsimp only [substAC02]
-        rw [substAC02_const_preserved σ _ hcSU0, substAC02_const_preserved σ _ hcSW0,
-          substAC02_const_preserved σ _ hcSh0, substAC02_const_preserved σ _ hcNq0]
-        dsimp only [fMU, fMW, pwTranslate]
-        repeat (first | rfl | apply congrArg AC02Formula.orList | apply congrArg₂ List.cons)
-      have hsub_d : ∀ (ψ : SigmaB0Form), ψ.qdepth ≤ (countDisjMatrix m).qdepth →
-          (substAC02 σ (pwTranslate N ρ_uw ψ)).depth ≤ d' := fun ψ hq => by
-        have h1 := substAC02_depth_le σ 0 (countCodeSubst_depth m B) (pwTranslate N ρ_uw ψ)
-        have h2 := pwTranslate_depth_le N ψ ρ_uw
-        omega
-      have hsub_s : ∀ (ψ : SigmaB0Form), ψ.sizeExp ≤ (countSigmaB0Form m).sizeExp →
-          (substAC02 σ (pwTranslate N ρ_uw ψ)).size + 4 ≤ maxSz := fun ψ hs => by
-        have h1 := substAC02_size_le σ 1 (Nat.le_refl 1) (countCodeSubst_size m B) (pwTranslate N ρ_uw ψ)
-        have h2 := pwTranslate_size_le_pow N ψ (N + 2) (le_refl _) ρ_uw hρ_uw_le
-        have h3 := Nat.pow_le_pow_right (by omega : 1 ≤ N + 2) hs
-        omega
-      have hwrap_orR : ∀ (ψ₁ ψ₂ : AC02Formula E) (b_in : AC0FregeBuilder cnf d' maxSz)
-          (idx : Nat) (h1nx : ψ₁.hasNoXor = true) (h2nx : ψ₂.hasNoXor = true)
-          (hd : (⟨[], [.orList [ψ₁, ψ₂]]⟩ : AC0Sequent E).depth ≤ d')
-          (hs : (⟨[], [.orList [ψ₁, ψ₂]]⟩ : AC0Sequent E).size ≤ maxSz),
-          ac0FregeGet (ac0FregeRun [] b_in.steps) idx = some ⟨[], [ψ₂]⟩ →
-          StRes b_in ⟨[], [.orList [ψ₁, ψ₂]]⟩ 1 := fun ψ₁ ψ₂ b_in idx h1nx h2nx hd hs hget =>
-        pushOrR b_in idx 1 [ψ₁, ψ₂] [] [] (by simp)
-          (by simp [AC02Formula.hasNoXor, AC02Formula.hasNoXor.allNoXor, h1nx, h2nx]) hget hd hs
-      let F5 : AC02Formula E := .orList [.neg fMU, .neg fMW]
-      let F4 : AC02Formula E := .orList [.neg fNq, F5]
-      let F3 : AC02Formula E := .orList [.neg fSh, F4]
-      let F2 : AC02Formula E := .orList [.neg fSW, F3]
-      let F1 : AC02Formula E := .orList [.neg fSU, F2]
-      have hnxSU : fSU.hasNoXor = true := isConstAC02_hasNoXor _ hcSU
-      have hnxSW : fSW.hasNoXor = true := isConstAC02_hasNoXor _ hcSW
-      have hnxSh : fSh.hasNoXor = true := isConstAC02_hasNoXor _ hcSh
-      have hnxNq : fNq.hasNoXor = true := isConstAC02_hasNoXor _ hcNq
-      have hnxMU : fMU.hasNoXor = true :=
-        substAC02_hasNoXor σ (countCodeSubst_noXor m B) _ (pwTranslate_hasNoXor N _ _)
-      have hnxMW : fMW.hasNoXor = true :=
-        substAC02_hasNoXor σ (countCodeSubst_noXor m B) _ (pwTranslate_hasNoXor N _ _)
-      have hdF1 : (⟨[], [F1]⟩ : AC0Sequent E).depth ≤ d' := by
-        have h := hsub_d (countDisjMatrix m) (le_refl _)
-        rw [hsub_disj_mat] at h; dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth]
-        rw [Nat.max_zero]; exact Nat.max_le.mpr ⟨Nat.zero_le _, by simpa [F1, F2, F3, F4, F5] using h⟩
-      have hdF2 : (⟨[], [F2]⟩ : AC0Sequent E).depth ≤ d' := by
-        dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, F1, AC02Formula.depth] at hdF1 ⊢
-        rw [Nat.max_zero] at hdF1 ⊢; exact Nat.max_le.mpr ⟨Nat.zero_le _, by omega⟩
-      have hdF3 : (⟨[], [F3]⟩ : AC0Sequent E).depth ≤ d' := by
-        dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, F2, AC02Formula.depth] at hdF2 ⊢
-        rw [Nat.max_zero] at hdF2 ⊢; exact Nat.max_le.mpr ⟨Nat.zero_le _, by omega⟩
-      have hdF4 : (⟨[], [F4]⟩ : AC0Sequent E).depth ≤ d' := by
-        dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, F3, AC02Formula.depth] at hdF3 ⊢
-        rw [Nat.max_zero] at hdF3 ⊢; exact Nat.max_le.mpr ⟨Nat.zero_le _, by omega⟩
-      have hsF1 : (⟨[], [F1]⟩ : AC0Sequent E).size ≤ maxSz := by
-        have h := hsub_s (countDisjMatrix m) hsubExp_disj
-        rw [hsub_disj_mat] at h
-        dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, F1, F2, F3, F4, F5] at *
-        omega
-      have hsF2 : (⟨[], [F2]⟩ : AC0Sequent E).size ≤ maxSz := by
-        dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, F1, AC02Formula.size] at hsF1 ⊢; omega
-      have hsF3 : (⟨[], [F3]⟩ : AC0Sequent E).size ≤ maxSz := by
-        dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, F2, AC02Formula.size] at hsF2 ⊢; omega
-      have hsF4 : (⟨[], [F4]⟩ : AC0Sequent E).size ≤ maxSz := by
-        dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, F3, AC02Formula.size] at hsF3 ⊢; omega
-      have hf1_eq : substAC02 σ (pwTranslate N (assignList ρn ((uVars m ++ wVars m).zip vs))
-          (countDisjMatrix m)) = F1 := by rw [hρ_uw_eq]; exact hsub_disj_mat
-      rw [hf1_eq]
-      by_cases hs1 : ls₁.Pairwise (· < ·)
-      · by_cases hs2 : ls₂.Pairwise (· < ·)
-        · by_cases hsh : ∃ x ∈ ls₁, x ∈ ls₂
-          · by_cases hneq : ls₁ ≠ ls₂
-            · have hls1_lt : ∀ u ∈ ls₁, u < B := fun u hu =>
-                hvs u (hvs_eq ▸ List.mem_append_left _ hu)
-              have hls2_lt : ∀ u ∈ ls₂, u < B := fun u hu =>
-                hvs u (hvs_eq ▸ List.mem_append_right _ hu)
-              let ex_e1 := exists_edge_of_sorted_tuple ls₁ hls1_len hs1 hls1_lt
-              let e₁ := ex_e1.choose
-              have he1_eq := ex_e1.choose_spec
-              let ex_e2 := exists_edge_of_sorted_tuple ls₂ hls2_len hs2 hls2_lt
-              let e₂ := ex_e2.choose
-              have he2_eq := ex_e2.choose_spec
-              have hne_e : e₁ ≠ e₂ := fun heq => by
-                dsimp only [e₁, e₂] at heq
-                exact hneq (by rw [← he1_eq, ← he2_eq, heq])
-              let v_nat := hsh.choose
-              have hv_in1 := hsh.choose_spec.1
-              have hv_in2 := hsh.choose_spec.2
-              have hv_lt : v_nat < B := hls1_lt v_nat hv_in1
-              let v : Fin B := ⟨v_nat, hv_lt⟩
-              have he1_inc : e₁ ∈ completeInc m B v :=
-                (mem_completeInc_iff m B v e₁).mpr ((mem_edge_list_iff_mem_combEdgeSet e₁ v).mp (he1_eq ▸ hv_in1))
-              have he2_inc : e₂ ∈ completeInc m B v :=
-                (mem_completeInc_iff m B v e₂).mpr ((mem_edge_list_iff_mem_combEdgeSet e₂ v).mp (he2_eq ▸ hv_in2))
-              let ex_i1 := mem_completeInc_exists he1_inc
-              let i₁ := ex_i1.choose
-              have hi1_eq := ex_i1.choose_spec
-              let ex_i2 := mem_completeInc_exists he2_inc
-              let i₂ := ex_i2.choose
-              have hi2_eq := ex_i2.choose_spec
-              have hi_ne : i₁.val ≠ i₂.val := fun heq => by
-                have hfin : i₁ = i₂ := Fin.ext heq
-                dsimp only [i₁, i₂] at hfin
-                exact hne_e (by rw [← hi1_eq, ← hi2_eq, hfin])
-              have hMU_eq : fMU = .var e₁ := by
-                have hcode : (tupleCodeTerm (countBoundTerm m) us).evalLen ρ_uw (singleLen N) =
-                    (edgeCode m B e₁).val := by
-                  rw [tupleCodeTerm_evalLen, hB_uw]; dsimp only [us]; rw [hmap_u, ← he1_eq]; rfl
-                have hlt := (edgeCode m B e₁).isLt
-                dsimp only [fMU, pwTranslate]
-                rw [hcode]
-                split_ifs
-                · dsimp only [substAC02, σ, countCodeSubst]; rw [Fin.eta, edgeOfCode_edgeCode]
-                all_goals omega
-              have hMW_eq : fMW = .var e₂ := by
-                have hcode : (tupleCodeTerm (countBoundTerm m) ws).evalLen ρ_uw (singleLen N) =
-                    (edgeCode m B e₂).val := by
-                  rw [tupleCodeTerm_evalLen, hB_uw]; dsimp only [ws]; rw [hmap_w, ← he2_eq]; rfl
-                have hlt := (edgeCode m B e₂).isLt
-                dsimp only [fMW, pwTranslate]
-                rw [hcode]
-                split_ifs
-                · dsimp only [substAC02, σ, countCodeSubst]; rw [Fin.eta, edgeOfCode_edgeCode]
-                all_goals omega
-              have hF5_eq : F5 = .orList [.neg (.var e₁), .neg (.var e₂)] := by
-                dsimp only [F5]; rw [hMU_eq, hMW_eq]
-              have hdF5 : (⟨[], [F5]⟩ : AC0Sequent E).depth ≤ d' := by
-                rw [hF5_eq]; dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]
-                omega
-              have hsF5 : (⟨[], [F5]⟩ : AC0Sequent E).size ≤ maxSz := by
-                rw [hF5_eq]; dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]
-                omega
-              have hF5_res : { r : VarRes b₁ ⟨[], [F5]⟩ 8 // True } := by
-                let incV := completeInc m B v
-                have hi1_get : incV[i₁.val]'i₁.isLt = e₁ := by
-                  simpa [incV, i₁, List.get_eq_getElem] using hi1_eq
-                have hi2_get : incV[i₂.val]'i₂.isLt = e₂ := by
-                  simpa [incV, i₂, List.get_eq_getElem] using hi2_eq
-                if hlt : i₁.val < i₂.val then
-                  let c_ov : Clause E := [⟨e₁, false⟩, ⟨e₂, false⟩]
-                  have hc_mem : c_ov ∈ cnf := by
-                    dsimp only [cnf, countCompleteCNF, countCNF, modPPartitionCNF,
-                      UniformCountSpec.toModPPartitionSpec, completeCountSpec]
-                    exact List.mem_flatMap.mpr ⟨v, List.mem_finRange v, List.mem_cons_of_mem _
-                      (List.mem_flatMap.mpr ⟨i₁, List.mem_finRange i₁, List.mem_filterMap.mpr
-                        ⟨i₂, List.mem_finRange i₂, by
-                          change (if i₁.val < i₂.val then some [⟨incV[i₁.val]'i₁.isLt, false⟩,
-                            ⟨incV[i₂.val]'i₂.isLt, false⟩] else none) = some c_ov
-                          simp [hlt, hi1_get, hi2_get, c_ov]⟩⟩)⟩
-                  have hcl_eq : clauseToAC02 c_ov = F5 := by
-                    rw [hF5_eq]; rfl
-                  let rH := pushSt b₁ (.hyp c_ov) (decide_eq_true hc_mem)
-                    (by rw [AC0FregeStep.sequent, hcl_eq]; exact hdF5)
-                    (by rw [AC0FregeStep.sequent, hcl_eq]; exact hsF5)
-                  exact ⟨{
-                    builder := rH.builder, idx := rH.idx, mono := rH.mono,
-                    get_eq := by rw [← hcl_eq]; exact rH.get_eq,
-                    len_le := by rw [rH.len_eq]; omega
-                  }, trivial⟩
-                else
-                  have hlt : i₂.val < i₁.val :=
-                    Nat.lt_of_le_of_ne (Nat.le_of_not_lt hlt) hi_ne.symm
-                  let c_ov : Clause E := [⟨e₂, false⟩, ⟨e₁, false⟩]
-                  have hc_mem : c_ov ∈ cnf := by
-                    dsimp only [cnf, countCompleteCNF, countCNF, modPPartitionCNF,
-                      UniformCountSpec.toModPPartitionSpec, completeCountSpec]
-                    exact List.mem_flatMap.mpr ⟨v, List.mem_finRange v, List.mem_cons_of_mem _
-                      (List.mem_flatMap.mpr ⟨i₂, List.mem_finRange i₂, List.mem_filterMap.mpr
-                        ⟨i₁, List.mem_finRange i₁, by
-                          change (if i₂.val < i₁.val then some [⟨incV[i₂.val]'i₂.isLt, false⟩,
-                            ⟨incV[i₁.val]'i₁.isLt, false⟩] else none) = some c_ov
-                          simp [hlt, hi1_get, hi2_get, c_ov]⟩⟩)⟩
-                  let F5' : AC02Formula E := .orList [.neg (.var e₂), .neg (.var e₁)]
-                  have hcl_eq : clauseToAC02 c_ov = F5' := rfl
-                  let rH := pushSt b₁ (.hyp c_ov) (decide_eq_true hc_mem)
-                    (by rw [AC0FregeStep.sequent, hcl_eq]
-                        dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth, F5']; omega)
-                    (by rw [AC0FregeStep.sequent, hcl_eq]
-                        dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size, F5']; omega)
-                  let rA2 := pushSt rH.builder (.ax (.neg (.var e₂))) rfl
-                    (by dsimp only [AC0FregeStep.sequent, AC0Sequent.depth, AC02Formula.depth.maxDepth,
-                          AC02Formula.depth]; omega)
-                    (by dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize,
-                          AC02Formula.size]; omega)
-                  let rO2 := pushOrR rA2.builder rA2.idx 1 [.neg (.var e₁), .neg (.var e₂)] [.neg (.var e₂)] []
-                    (by simp) (by simp [AC02Formula.hasNoXor, AC02Formula.hasNoXor.allNoXor]) rA2.get_eq
-                    (by dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]; omega)
-                    (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]; omega)
-                  let rA1 := pushSt rO2.builder (.ax (.neg (.var e₁))) rfl
-                    (by dsimp only [AC0FregeStep.sequent, AC0Sequent.depth, AC02Formula.depth.maxDepth,
-                          AC02Formula.depth]; omega)
-                    (by dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize,
-                          AC02Formula.size]; omega)
-                  let rO1 := pushOrR rA1.builder rA1.idx 0 [.neg (.var e₁), .neg (.var e₂)] [.neg (.var e₁)] []
-                    (by simp) (by simp [AC02Formula.hasNoXor, AC02Formula.hasNoXor.allNoXor]) rA1.get_eq
-                    (by dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]; omega)
-                    (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]; omega)
-                  let rOL := pushOrL rO1.builder [rO2.idx, rO1.idx] [.neg (.var e₂), .neg (.var e₁)] []
-                    [.orList [.neg (.var e₁), .neg (.var e₂)]] rfl (by simp)
-                    (by simp [AC02Formula.hasNoXor, AC02Formula.hasNoXor.allNoXor])
-                    (fun q hq => by
-                      simp only [List.zip_cons_cons, List.zip_nil_right, List.mem_cons,
-                        List.not_mem_nil, or_false] at hq
-                      rcases hq with rfl | rfl
-                      · exact rO1.mono _ _ (rA1.mono _ _ rO2.get_eq)
-                      · exact rO1.get_eq)
-                    (by dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]; omega)
-                    (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]; omega)
-                  let rHW := pushStruct rOL.builder rH.idx [] [F5'] []
-                    [F5', .orList [.neg (.var e₁), .neg (.var e₂)]]
-                    (by refine (rOL.mono _ _ (rO1.mono _ _ (rA1.mono _ _
-                          (rO2.mono _ _ (rA2.mono _ _ rH.get_eq))))).trans ?_
-                        dsimp only [AC0FregeStep.sequent]; rw [hcl_eq])
-                    (fun _ h => by cases h)
-                    (fun x hx => by rw [List.mem_singleton.mp hx]; exact List.mem_cons_self)
-                    rfl (by simp [F5', AC02Formula.hasNoXor, AC02Formula.hasNoXor.allNoXor])
-                    (by dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth, F5']
-                        omega)
-                    (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size, F5']
-                        omega)
-                  let rC := pushCut rHW.builder rHW.idx rOL.idx F5' [] [.orList [.neg (.var e₁), .neg (.var e₂)]]
-                    rHW.get_eq (rHW.mono _ _ rOL.get_eq)
-                    (by rw [← hF5_eq]; exact hdF5) (by rw [← hF5_eq]; exact hsF5)
-                  exact ⟨{
-                    builder := rC.builder, idx := rC.idx,
-                    mono := fun i S hi => rC.mono i S (rHW.mono i S (rOL.mono i S (rO1.mono i S
-                      (rA1.mono i S (rO2.mono i S (rA2.mono i S (rH.mono i S hi))))))),
-                    get_eq := by rw [hF5_eq]; exact rC.get_eq,
-                    len_le := by
-                      have h1 := rH.len_eq; have h2 := rA2.len_eq; have h3 := rO2.len_eq
-                      have h4 := rA1.len_eq; have h5 := rO1.len_eq; have h6 := rOL.len_eq
-                      have hw := rHW.len_eq; have h7 := rC.len_eq; omega
-                  }, trivial⟩
-              let r5 := hF5_res.1
-              let r4 := hwrap_orR (.neg fNq) F5 r5.builder r5.idx hnxNq
-                (by simp [F5, AC02Formula.hasNoXor, AC02Formula.hasNoXor.allNoXor, hnxMU, hnxMW]) hdF4 hsF4 r5.get_eq
-              let r3 := hwrap_orR (.neg fSh) F4 r4.builder r4.idx hnxSh
-                (by simp [F4, F5, AC02Formula.hasNoXor, AC02Formula.hasNoXor.allNoXor, hnxNq, hnxMU, hnxMW])
-                hdF3 hsF3 r4.get_eq
-              let r2 := hwrap_orR (.neg fSW) F3 r3.builder r3.idx hnxSW
-                (by simp [F3, F4, F5, AC02Formula.hasNoXor, AC02Formula.hasNoXor.allNoXor, hnxSh, hnxNq, hnxMU, hnxMW])
-                hdF2 hsF2 r3.get_eq
-              let r1 := hwrap_orR (.neg fSU) F2 r2.builder r2.idx hnxSU
-                (by simp [F2, F3, F4, F5, AC02Formula.hasNoXor, AC02Formula.hasNoXor.allNoXor,
-                  hnxSW, hnxSh, hnxNq, hnxMU, hnxMW]) hdF1 hsF1 r2.get_eq
-              exact ⟨{
-                builder := r1.builder, idx := r1.idx,
-                mono := fun i S hi => r1.mono i S (r2.mono i S (r3.mono i S (r4.mono i S (r5.mono i S hi)))),
-                get_eq := r1.get_eq,
-                len_le := by
-                  have a1 := r5.len_le; have a2 := r4.len_eq; have a3 := r3.len_eq
-                  have a4 := r2.len_eq; have a5 := r1.len_eq; dsimp only [disjLeafBound]; omega
-              }, trivial⟩
-            · -- `ls₁ = ls₂`: emit `fNq = false`, negate to `.neg fNq`, wrap 4 `orR`s!
-              have hfNq_ev : fNq.eval (fun _ => false) = false := by
-                dsimp only [fNq]
-                rw [castConstAC02_eval (fun _ => false) (fun _ => false) fNq0 hcNq0]
-                dsimp only [fNq0]; rw [eval_pw_tuplesNeq _ _ _ (by simp [us, ws, uVars_len, wVars_len]),
-                  hmap_u, hmap_w, decide_eq_false_iff_not]; exact hneq
-              have hfNq_d : fNq.depth ≤ d' := by
-                refine le_trans (castConstAC02_depth _)
-                  (le_trans (pwTranslate_depth_le N (tuplesNeqForm us ws) ρ_uw) (le_trans ?_ hq_disj_mat))
-                dsimp only [countDisjMatrix, SigmaB0Form.qdepth, us, ws]
-                refine le_trans ?_ (Nat.le_add_left _ 1)
-                refine le_trans ?_ (Nat.le_max_right _ _)
-                refine le_trans ?_ (Nat.le_add_left _ 1)
-                refine le_trans ?_ (Nat.le_max_right _ _)
-                refine le_trans ?_ (Nat.le_add_left _ 1)
-                refine le_trans ?_ (Nat.le_max_right _ _)
-                refine le_trans ?_ (Nat.le_add_left _ 1)
-                exact Nat.le_max_left _ _
-              have hfNq_s : fNq.size + 4 ≤ maxSz := by
-                have h1 := hsub_s (tuplesNeqForm us ws) (le_trans (by
-                  dsimp only [countDisjMatrix, SigmaB0Form.sizeExp, us, ws]
-                  refine le_trans ?_ (Nat.le_add_right _ 2)
-                  refine le_trans ?_ (Nat.le_max_right _ _)
-                  refine le_trans ?_ (Nat.le_add_right _ 2)
-                  refine le_trans ?_ (Nat.le_max_right _ _)
-                  refine le_trans ?_ (Nat.le_add_right _ 2)
-                  refine le_trans ?_ (Nat.le_max_right _ _)
-                  refine le_trans ?_ (Nat.le_add_right _ 2)
-                  refine le_trans ?_ (Nat.le_max_left _ _)
-                  exact Nat.le_add_right _ 1) hsubExp_disj)
-                change (substAC02 σ fNq0).size + 4 ≤ maxSz at h1
-                rwa [substAC02_const_preserved σ _ hcNq0] at h1
-              let rC := emitConstAC02 b₁ fNq hcNq hfNq_d hfNq_s
-              let rN := pushNegR rC.builder rC.idx fNq [] []
-                (rC.get_false hfNq_ev)
-                (by dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]
-                    rw [Nat.max_zero]; exact hfNq_d)
-                (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]; omega)
-              let r4 := pushOrR rN.builder rN.idx 0 [.neg fNq, F5] [] [] (by simp)
-                (by simp [F5, AC02Formula.hasNoXor, AC02Formula.hasNoXor.allNoXor, hnxNq, hnxMU, hnxMW])
-                rN.get_eq hdF4 hsF4
-              let r3 := hwrap_orR (.neg fSh) F4 r4.builder r4.idx hnxSh
-                (by simp [F4, F5, AC02Formula.hasNoXor, AC02Formula.hasNoXor.allNoXor, hnxNq, hnxMU, hnxMW])
-                hdF3 hsF3 r4.get_eq
-              let r2 := hwrap_orR (.neg fSW) F3 r3.builder r3.idx hnxSW
-                (by simp [F3, F4, F5, AC02Formula.hasNoXor, AC02Formula.hasNoXor.allNoXor,
-                  hnxSh, hnxNq, hnxMU, hnxMW]) hdF2 hsF2 r3.get_eq
-              let r1 := hwrap_orR (.neg fSU) F2 r2.builder r2.idx hnxSU
-                (by simp [F2, F3, F4, F5, AC02Formula.hasNoXor, AC02Formula.hasNoXor.allNoXor,
-                  hnxSW, hnxSh, hnxNq, hnxMU, hnxMW]) hdF1 hsF1 r2.get_eq
-              exact ⟨{
-                builder := r1.builder, idx := r1.idx,
-                mono := fun i S hi =>
-                  r1.mono i S (r2.mono i S (r3.mono i S (r4.mono i S (rN.mono i S (rC.mono i S hi))))),
-                get_eq := r1.get_eq,
-                len_le := by
-                  have hcs : fNq.size ≤ 3 * m + 1 :=
-                    le_trans (castConstAC02_size (n₂ := E) fNq0)
-                      (by simpa [us, uVars_len] using pwTranslate_tuplesNeq_size (n := N) us ws ρ_uw)
-                  have a0 := rC.len_le; have a1 := rN.len_eq; have a2 := r4.len_eq
-                  have a3 := r3.len_eq; have a4 := r2.len_eq; have a5 := r1.len_eq
-                  dsimp only [disjLeafBound]; omega
-              }, trivial⟩
-          · -- `¬ ∃ x ∈ ls₁, x ∈ ls₂`: emit `fSh = false`, wrap!
-            have hfSh_ev : fSh.eval (fun _ => false) = false := by
-              dsimp only [fSh]
-              rw [castConstAC02_eval (fun _ => false) (fun _ => false) fSh0 hcSh0]
-              dsimp only [fSh0]; rw [eval_pw_tuplesShare, hmap_u, hmap_w, decide_eq_false_iff_not]; exact hsh
-            have hfSh_d : fSh.depth ≤ d' := by
-              refine le_trans (castConstAC02_depth _)
-                (le_trans (pwTranslate_depth_le N (tuplesShareForm us ws) ρ_uw) (le_trans ?_ hq_disj_mat))
-              dsimp only [countDisjMatrix, SigmaB0Form.qdepth, us, ws]
-              refine le_trans ?_ (Nat.le_add_left _ 1)
-              refine le_trans ?_ (Nat.le_max_right _ _)
-              refine le_trans ?_ (Nat.le_add_left _ 1)
-              refine le_trans ?_ (Nat.le_max_right _ _)
-              refine le_trans ?_ (Nat.le_add_left _ 1)
-              exact Nat.le_max_left _ _
-            have hfSh_s : fSh.size + 4 ≤ maxSz := by
-              have h1 := hsub_s (tuplesShareForm us ws) (le_trans (by
-                dsimp only [countDisjMatrix, SigmaB0Form.sizeExp, us, ws]
-                refine le_trans ?_ (Nat.le_add_right _ 2)
-                refine le_trans ?_ (Nat.le_max_right _ _)
-                refine le_trans ?_ (Nat.le_add_right _ 2)
-                refine le_trans ?_ (Nat.le_max_right _ _)
-                refine le_trans ?_ (Nat.le_add_right _ 2)
-                refine le_trans ?_ (Nat.le_max_left _ _)
-                exact Nat.le_add_right _ 1) hsubExp_disj)
-              change (substAC02 σ fSh0).size + 4 ≤ maxSz at h1
-              rwa [substAC02_const_preserved σ _ hcSh0] at h1
-            let rC := emitConstAC02 b₁ fSh hcSh hfSh_d hfSh_s
-            let rN := pushNegR rC.builder rC.idx fSh [] []
-              (rC.get_false hfSh_ev)
-              (by dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]
-                  rw [Nat.max_zero]; exact hfSh_d)
-              (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]; omega)
-            let r3 := pushOrR rN.builder rN.idx 0 [.neg fSh, F4] [] [] (by simp)
-              (by simp [F4, F5, AC02Formula.hasNoXor, AC02Formula.hasNoXor.allNoXor, hnxSh, hnxNq, hnxMU, hnxMW])
-              rN.get_eq hdF3 hsF3
-            let r2 := hwrap_orR (.neg fSW) F3 r3.builder r3.idx hnxSW
-              (by simp [F3, F4, F5, AC02Formula.hasNoXor, AC02Formula.hasNoXor.allNoXor,
-                hnxSh, hnxNq, hnxMU, hnxMW]) hdF2 hsF2 r3.get_eq
-            let r1 := hwrap_orR (.neg fSU) F2 r2.builder r2.idx hnxSU
-              (by simp [F2, F3, F4, F5, AC02Formula.hasNoXor, AC02Formula.hasNoXor.allNoXor,
-                hnxSW, hnxSh, hnxNq, hnxMU, hnxMW]) hdF1 hsF1 r2.get_eq
-            exact ⟨{
-              builder := r1.builder, idx := r1.idx,
-              mono := fun i S hi => r1.mono i S (r2.mono i S (r3.mono i S (rN.mono i S (rC.mono i S hi)))),
-              get_eq := r1.get_eq,
-              len_le := by
-                have hcs : fSh.size ≤ m * (2 * m + 3) + 1 :=
-                  le_trans (castConstAC02_size (n₂ := E) fSh0)
-                    (by simpa [us, ws, uVars_len, wVars_len] using
-                      pwTranslate_tuplesShare_size (n := N) us ws ρ_uw)
-                have a0 := rC.len_le; have a1 := rN.len_eq; have a2 := r3.len_eq
-                have a3 := r2.len_eq; have a4 := r1.len_eq
-                have hm1 : m * (2 * m + 3) = 2 * m * m + 3 * m := by ring
-                dsimp only [disjLeafBound]; omega
-            }, trivial⟩
-        · -- `¬ ls₂.Pairwise`: emit `fSW = false`, wrap!
-          have hfSW_ev : fSW.eval (fun _ => false) = false := by
-            dsimp only [fSW]
-            rw [castConstAC02_eval (fun _ => false) (fun _ => false) fSW0 hcSW0]
-            dsimp only [fSW0]; rw [eval_pw_isSorted, hmap_w, decide_eq_false_iff_not]; exact hs2
-          have hfSW_d : fSW.depth ≤ d' := by
-            refine le_trans (castConstAC02_depth _)
-              (le_trans (pwTranslate_depth_le N (isSortedForm ws) ρ_uw) (le_trans ?_ hq_disj_mat))
-            dsimp only [countDisjMatrix, SigmaB0Form.qdepth, ws]
-            refine le_trans ?_ (Nat.le_add_left _ 1)
-            refine le_trans ?_ (Nat.le_max_right _ _)
-            refine le_trans ?_ (Nat.le_add_left _ 1)
-            exact Nat.le_max_left _ _
-          have hfSW_s : fSW.size + 4 ≤ maxSz := by
-            have h1 := hsub_s (isSortedForm ws) (le_trans (by
-              dsimp only [countDisjMatrix, SigmaB0Form.sizeExp, ws]
-              refine le_trans ?_ (Nat.le_add_right _ 2)
-              refine le_trans ?_ (Nat.le_max_right _ _)
-              refine le_trans ?_ (Nat.le_add_right _ 2)
-              refine le_trans ?_ (Nat.le_max_left _ _)
-              exact Nat.le_add_right _ 1) hsubExp_disj)
-            change (substAC02 σ fSW0).size + 4 ≤ maxSz at h1
-            rwa [substAC02_const_preserved σ _ hcSW0] at h1
-          let rC := emitConstAC02 b₁ fSW hcSW hfSW_d hfSW_s
-          let rN := pushNegR rC.builder rC.idx fSW [] []
-            (rC.get_false hfSW_ev)
-            (by dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]
-                rw [Nat.max_zero]; exact hfSW_d)
-            (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]; omega)
-          let r2 := pushOrR rN.builder rN.idx 0 [.neg fSW, F3] [] [] (by simp)
-            (by simp [F3, F4, F5, AC02Formula.hasNoXor, AC02Formula.hasNoXor.allNoXor,
-              hnxSW, hnxSh, hnxNq, hnxMU, hnxMW])
-            rN.get_eq hdF2 hsF2
-          let r1 := hwrap_orR (.neg fSU) F2 r2.builder r2.idx hnxSU
-            (by simp [F2, F3, F4, F5, AC02Formula.hasNoXor, AC02Formula.hasNoXor.allNoXor,
-              hnxSW, hnxSh, hnxNq, hnxMU, hnxMW]) hdF1 hsF1 r2.get_eq
-          exact ⟨{
-            builder := r1.builder, idx := r1.idx,
-            mono := fun i S hi => r1.mono i S (r2.mono i S (rN.mono i S (rC.mono i S hi))),
-            get_eq := r1.get_eq,
-            len_le := by
-              have hcs : fSW.size ≤ 2 * m + 1 :=
-                le_trans (castConstAC02_size (n₂ := E) fSW0)
-                  (by simpa [ws, wVars_len] using pwTranslate_isSorted_size (n := N) ws ρ_uw)
-              have a0 := rC.len_le; have a1 := rN.len_eq; have a2 := r2.len_eq; have a3 := r1.len_eq
-              dsimp only [disjLeafBound]; omega
-          }, trivial⟩
-      · -- `¬ ls₁.Pairwise`: emit `fSU = false`, wrap!
-        have hfSU_ev : fSU.eval (fun _ => false) = false := by
-          dsimp only [fSU]
-          rw [castConstAC02_eval (fun _ => false) (fun _ => false) fSU0 hcSU0]
-          dsimp only [fSU0]; rw [eval_pw_isSorted, hmap_u, decide_eq_false_iff_not]; exact hs1
-        have hfSU_d : fSU.depth ≤ d' := by
-          refine le_trans (castConstAC02_depth _)
-            (le_trans (pwTranslate_depth_le N (isSortedForm us) ρ_uw) (le_trans ?_ hq_disj_mat))
-          dsimp only [countDisjMatrix, SigmaB0Form.qdepth, us]
-          refine le_trans ?_ (Nat.le_add_left _ 1)
-          exact Nat.le_max_left _ _
-        have hfSU_s : fSU.size + 4 ≤ maxSz := by
-          have h1 := hsub_s (isSortedForm us) (le_trans (by
-            dsimp only [countDisjMatrix, SigmaB0Form.sizeExp, us]
-            refine le_trans ?_ (Nat.le_add_right _ 2)
-            refine le_trans ?_ (Nat.le_max_left _ _)
-            exact Nat.le_add_right _ 1) hsubExp_disj)
-          change (substAC02 σ fSU0).size + 4 ≤ maxSz at h1
-          rwa [substAC02_const_preserved σ _ hcSU0] at h1
-        let rC := emitConstAC02 b₁ fSU hcSU hfSU_d hfSU_s
-        let rN := pushNegR rC.builder rC.idx fSU [] []
-          (rC.get_false hfSU_ev)
-          (by dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]
-              rw [Nat.max_zero]; exact hfSU_d)
-          (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]; omega)
-        let r1 := pushOrR rN.builder rN.idx 0 [.neg fSU, F2] [] [] (by simp)
-          (by simp [F2, F3, F4, F5, AC02Formula.hasNoXor, AC02Formula.hasNoXor.allNoXor,
-            hnxSU, hnxSW, hnxSh, hnxNq, hnxMU, hnxMW]) rN.get_eq hdF1 hsF1
-        exact ⟨{
-          builder := r1.builder, idx := r1.idx,
-          mono := fun i S hi => r1.mono i S (rN.mono i S (rC.mono i S hi)),
-          get_eq := r1.get_eq,
-          len_le := by
-            have hcs : fSU.size ≤ 2 * m + 1 :=
-              le_trans (castConstAC02_size (n₂ := E) fSU0)
-                (by simpa [us, uVars_len] using pwTranslate_isSorted_size (n := N) us ρ_uw)
-            have a0 := rC.len_le; have a1 := rN.len_eq; have a2 := r1.len_eq
-            dsimp only [disjLeafBound]; omega
-        }, trivial⟩)
-  -- Assemble `[A_cov, A_disj]`, negate, extract `n`-th conjunct of `allFs`, cut with `D'`, and bound size:
-  let disjTarget := substAC02 σ (pwTranslate N ρn (countDisjForm m))
-  let φ_pair : AC02Formula E := .andList [covTarget, disjTarget]
-  have hcov_at_disj : ac0FregeGet (ac0FregeRun [] rDisj.1.1.steps) rCov.1.2 = some ⟨[], [covTarget]⟩ :=
-    rDisj.2.1 _ _ rCov.2.2.1
-  have hdisj_at_disj : ac0FregeGet (ac0FregeRun [] rDisj.1.1.steps) rDisj.1.2 = some ⟨[], [disjTarget]⟩ := by
-    refine rDisj.2.2.1.trans ?_
-    dsimp only [disjTarget]; rw [hdisj_form_eq]
-  have hvPair : (AC0FregeStep.andR [rCov.1.2, rDisj.1.2] [covTarget, disjTarget] [] []).isValid
-      cnf (ac0FregeRun [] rDisj.1.1.steps) = true := by
-    dsimp only [AC0FregeStep.isValid, ac0FregeGet] at hcov_at_disj hdisj_at_disj ⊢
-    simp only [List.length_cons, List.length_nil, List.all_nil, Bool.true_and, List.zip_cons_cons,
-      List.zip_nil_right, List.all_cons, decide_true, hcov_at_disj, hdisj_at_disj]
-  have hd_pair : (⟨[], [φ_pair]⟩ : AC0Sequent E).depth ≤ d' := by
-    refine le_trans ?_ (Nat.le_max_right d ((countSigmaB0Form m).qdepth + 6))
-    have h1 := substAC02_depth_le σ 0 (countCodeSubst_depth m B)
-      (pwTranslate N ρn (.and (countCovForm m) (countDisjForm m)))
-    have h2 := pwTranslate_depth_le N (.and (countCovForm m) (countDisjForm m)) ρn
-    have heq : substAC02 σ (pwTranslate N ρn (.and (countCovForm m) (countDisjForm m))) = φ_pair := by
-      dsimp only [pwTranslate]; rw [substAC02_andList_eq]; rfl
-    have hq_and : (SigmaB0Form.and (countCovForm m) (countDisjForm m)).qdepth ≤
-        (countSigmaB0Form m).qdepth := by
-      dsimp only [countSigmaB0Form]; dsimp only [SigmaB0Form.qdepth]; omega
-    rw [heq] at h1
-    dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth]
-    simp only [Nat.max_zero, Nat.zero_max]
-    omega
-  have hs_pair4 : (⟨[], [φ_pair]⟩ : AC0Sequent E).size + 4 ≤ maxSz := by
-    have h1 := substAC02_size_le σ 1 (Nat.le_refl 1) (countCodeSubst_size m B)
-      (pwTranslate N ρn (.and (countCovForm m) (countDisjForm m)))
-    have h2 := pwTranslate_size_le_pow N (.and (countCovForm m) (countDisjForm m)) (N + 2) (le_refl _) ρn hρn_le
-    have heq : substAC02 σ (pwTranslate N ρn (.and (countCovForm m) (countDisjForm m))) = φ_pair := by
-      dsimp only [pwTranslate]; rw [substAC02_andList_eq]; rfl
-    rw [heq] at h1
-    have hexp : (SigmaB0Form.and (countCovForm m) (countDisjForm m)).sizeExp ≤
-        (countSigmaB0Form m).sizeExp := by
-      dsimp only [countSigmaB0Form, SigmaB0Form.sizeExp]
-      have hp := NumTerm.polyExp_pos (.len 0)
-      have hmul : 1 * ((max (countCovForm m).sizeExp (countDisjForm m).sizeExp + 2 + 1) + 1) ≤
-          (.len 0 : NumTerm).polyExp *
-            ((max (countCovForm m).sizeExp (countDisjForm m).sizeExp + 2 + 1) + 1) :=
-        Nat.mul_le_mul_right _ hp
-      rw [Nat.one_mul] at hmul
-      omega
-    have h3 := Nat.pow_le_pow_right (by omega : 1 ≤ N + 2) hexp
-    dsimp only [AC0Sequent.size, AC02Formula.size.sumSize] at *; omega
-  have hs_pair : (⟨[], [φ_pair]⟩ : AC0Sequent E).size ≤ maxSz := by omega
-  let rPair := pushSt rDisj.1.1 (.andR [rCov.1.2, rDisj.1.2] [covTarget, disjTarget] [] [])
-    hvPair hd_pair hs_pair
-  have hd_neg : (⟨[.neg φ_pair], []⟩ : AC0Sequent E).depth ≤ d' := by
-    simpa [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth] using hd_pair
-  have hs_neg : (⟨[.neg φ_pair], []⟩ : AC0Sequent E).size ≤ maxSz := by
-    dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size] at hs_pair4 ⊢; omega
-  let rNeg := pushNegL rPair.builder rPair.idx φ_pair [] [] rPair.get_eq hd_neg hs_neg
-  let allFs := (List.range N).map fun k =>
-    substAC02 σ (pwTranslate N (updateEnv (fun _ => 0) 0 k)
-      (.neg (.and (countCovForm m) (countDisjForm m))))
-  have hall_eq : substAC02 σ (pwTranslate N (fun _ => 0) (countSigmaB0Form m)) = .andList allFs := by
-    dsimp only [countSigmaB0Form, pwTranslate, NumTerm.evalLen, singleLen]
-    split_ifs
-    · rw [substAC02_andList_eq, List.map_map]; rfl
-    · omega
-  have hall_nx : allFs.all AC02Formula.hasNoXor = true := by
-    rw [List.all_eq_true]; intro f hf; obtain ⟨k, _, rfl⟩ := List.mem_map.mp hf
-    exact substAC02_hasNoXor σ (countCodeSubst_noXor m B) _ (pwTranslate_hasNoXor N _ _)
-  have hall_len : n < allFs.length := by simp [allFs, hn_lt_N]
-  have hall_n : allFs.getD n (.const false) = .neg φ_pair := by
-    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hall_len, Option.getD_some]
-    dsimp only [allFs]; simp only [List.getElem_map, List.getElem_range]
-    change AC02Formula.neg (substAC02 σ (.andList
-      [pwTranslate N ρn (countCovForm m), pwTranslate N ρn (countDisjForm m)])) = .neg φ_pair
-    rw [substAC02_andList_eq]; rfl
-  have hvAll : (AC0FregeStep.andL rNeg.idx n allFs [] []).isValid cnf (ac0FregeRun [] rNeg.builder.steps) =
-      true := by
-    dsimp only [AC0FregeStep.isValid]
-    rw [decide_eq_true hall_len, hall_nx, hall_n]
-    have hg := rNeg.get_eq; dsimp only [ac0FregeGet] at hg; rw [hg]; simp
-  have hd_all : (⟨[.andList allFs], []⟩ : AC0Sequent E).depth ≤ d' := by
-    rw [← hall_eq]
-    have h1 := substAC02_depth_le σ 0 (countCodeSubst_depth m B)
-      (pwTranslate N (fun _ => 0) (countSigmaB0Form m))
-    have h2 := pwTranslate_depth_le N (countSigmaB0Form m) (fun _ => 0)
-    dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth] at *; rw [Nat.max_zero]; omega
-  have hs_all : (⟨[.andList allFs], []⟩ : AC0Sequent E).size ≤ maxSz := by
-    rw [← hall_eq]
-    have h1 := substAC02_size_le σ 1 (Nat.le_refl 1) (countCodeSubst_size m B)
-      (pwTranslate N (fun _ => 0) (countSigmaB0Form m))
-    have h2 := pwTranslate_size_le_pow N (countSigmaB0Form m) (N + 2) (le_refl _) (fun _ => 0) (fun _ => Nat.zero_le _)
-    dsimp only [AC0Sequent.size, AC02Formula.size.sumSize] at *; omega
-  let rAll := pushSt rNeg.builder (.andL rNeg.idx n allFs [] []) hvAll hd_all hs_all
-  have hD'_at_All : ac0FregeGet (ac0FregeRun [] rAll.builder.steps) (D'.steps.length - 1) =
-      some ⟨[], [.andList allFs]⟩ := by
-    have hg := rAll.mono _ _ (rNeg.mono _ _ (rPair.mono _ _ (rDisj.2.1 _ _ (rCov.2.1 _ _ hD'_last))))
-    simpa [substSeqCount, hall_eq] using hg
-  let rCut := pushCut rAll.builder (D'.steps.length - 1) rAll.idx (.andList allFs) [] []
-    hD'_at_All rAll.get_eq (Nat.zero_le _) (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, maxSz]; omega)
-  have hne_R : rCut.builder.steps ≠ [] := by
-    have hl := rCut.len_eq; exact List.ne_nil_of_length_pos (by omega)
-  have hlast_R : ac0FregeGet (ac0FregeRun [] rCut.builder.steps) (rCut.builder.steps.length - 1) =
-      some ⟨[], []⟩ := by
-    have heq : rCut.builder.steps.length - 1 = rCut.idx := by rw [rCut.idx_eq, rCut.len_eq]
-    rw [heq]; exact rCut.get_eq
-  let R : AC0FregeRefutation cnf d' := rCut.builder.toDerivation hne_R hlast_R
-  have hR_sz := rCut.builder.toDerivation_symbolSize_le hne_R hlast_R
-  -- Polynomial upper bound on `R.symbolSize` against `U := E + cnfSize cnf + m * n + 10`:
-  let U := E + cnfSize cnf + m * n + 10
-  have hU10 : 10 ≤ U := by dsimp only [U]; omega
-  have hBU : B ≤ U := by dsimp only [B, U]; omega
-  have hEU : E ≤ U := by dsimp only [U]; omega
-  have hN_le : N ≤ U ^ m := Nat.pow_le_pow_left hBU m
-  have h2Um : 1 ≤ U ^ m := Nat.pow_pos (by omega)
-  have hN2_le : N + 2 ≤ 2 * U ^ m := by
-    have hU2 : 2 ≤ U ^ m := le_trans (by omega : 2 ≤ U) (Nat.le_self_pow hm_ne U)
-    omega
-  have hpow_E : ∀ a : Nat, a ≤ E_max → (N + 2) ^ a ≤ (N + 2) ^ E_max := fun a ha =>
-    Nat.pow_le_pow_right (by omega) ha
-  have hNE_le : (N + 2) ^ E_max ≤ 2 ^ E_max * U ^ (m * E_max) := by
-    calc (N + 2) ^ E_max
-        ≤ (2 * U ^ m) ^ E_max := Nat.pow_le_pow_left hN2_le E_max
-      _ = 2 ^ E_max * (U ^ m) ^ E_max := Nat.mul_pow 2 (U ^ m) E_max
-      _ = 2 ^ E_max * U ^ (m * E_max) := by rw [← Nat.pow_mul]
-  have hmax_le : maxSz ≤ 6 * 2 ^ E_max * U ^ (m * E_max) := by
-    have hk := hpow_E k_pw (by dsimp only [E_max]; omega)
-    have hs := hpow_E S_exp (by dsimp only [E_max]; omega)
-    have h100 : 100 ≤ (N + 2) ^ E_max :=
-      le_trans (le_trans (by decide : 100 ≤ 2 ^ 8) (Nat.pow_le_pow_left (by omega : 2 ≤ N + 2) 8))
-        (hpow_E 8 (by dsimp only [E_max, S_exp]; omega))
-    have h6 : maxSz ≤ 6 * (N + 2) ^ E_max := by dsimp only [maxSz]; omega
-    have h6' := Nat.mul_le_mul_left 6 hNE_le
-    rw [← Nat.mul_assoc] at h6'
-    exact le_trans h6 h6'
-  have hlen_cov : rCov.1.1.steps.length ≤ b0.steps.length + U ^ 2 * (16 * m + 60) := by
-    have h1 := rCov.2.2.2
-    simp only [List.length_singleton, Nat.pow_one] at h1
-    have hB1 : B + 1 ≤ 2 * U := by omega
-    have hcl : covLeafStepBound ≤ U * (8 * m + 30) := by
-      dsimp only [covLeafStepBound]
-      have hmul_eu := Nat.mul_le_mul_right (8 * m + 25) hEU
-      have h5 : 4 ≤ U * 5 := by omega
-      calc E * (8 * m + 25) + 4
-          ≤ U * (8 * m + 25) + U * 5 := Nat.add_le_add hmul_eu h5
-        _ = U * (8 * m + 30) := by ring
-    have hmul : (B + 1) * covLeafStepBound ≤ (2 * U) * (U * (8 * m + 30)) :=
-      Nat.mul_le_mul hB1 hcl
-    have hre : 2 * U * (U * (8 * m + 30)) = U ^ 2 * (16 * m + 60) := by ring
-    omega
-  have hlen_disj : rDisj.1.1.steps.length ≤
-      rCov.1.1.steps.length + 2 ^ (2 * m) * (2 * m * m + 6 * m + 30) * U ^ (2 * m) := by
-    have h_len2 : (uVars m ++ wVars m).length = 2 * m := by
-      rw [List.length_append, uVars_len, wVars_len, ← Nat.two_mul]
-    have h1 : rDisj.1.1.steps.length ≤ rCov.1.1.steps.length + (B + 1) ^ (2 * m) * disjLeafBound := by
-      simpa [h_len2] using rDisj.2.2.2
-    have hB1 : B + 1 ≤ 2 * U := by omega
-    have hpow : (B + 1) ^ (2 * m) ≤ 2 ^ (2 * m) * U ^ (2 * m) := by
-      rw [← Nat.mul_pow]; exact Nat.pow_le_pow_left hB1 (2 * m)
-    have hmul := Nat.mul_le_mul_right disjLeafBound hpow
-    have hre : 2 ^ (2 * m) * U ^ (2 * m) * disjLeafBound =
-        2 ^ (2 * m) * (2 * m * m + 6 * m + 30) * U ^ (2 * m) := by
-      dsimp only [disjLeafBound]; ring
-    omega
-  have hU_ge1 : 1 ≤ U := by omega
-  have hUm_ge1 : 1 ≤ U ^ (m * E_max) := Nat.pow_pos (by omega)
-  have hU2m_ge1 : 1 ≤ U ^ (2 * m) := Nat.pow_pos (by omega)
-  have hU2_le : U ^ 2 ≤ U ^ (2 * m) := Nat.pow_le_pow_right hU_ge1 (by omega)
-  have hUb_le : U ^ (m * E_max) ≤ U ^ (m * E_max + 2 * m) :=
-    Nat.pow_le_pow_right hU_ge1 (by omega)
-  have hU2m_le : U ^ (2 * m) ≤ U ^ (m * E_max + 2 * m) :=
-    Nat.pow_le_pow_right hU_ge1 (by omega)
-  have hb0_le : b0.steps.length ≤ 2 ^ E_max * U ^ (m * E_max + 2 * m) := by
-    have h1 : b0.steps.length ≤ (N + 2) ^ E_max :=
-      le_trans hD'_len_le (hpow_E k_pw (by dsimp only [E_max]; omega))
-    exact le_trans (le_trans h1 hNE_le) (Nat.mul_le_mul_left _ hUb_le)
-  have hsteps_tot : rCut.builder.steps.length ≤
-      (2 ^ E_max + 2 ^ (2 * m) * (8 * m * m + 16 * m + 150)) * U ^ (m * E_max + 2 * m) := by
-    have ha : rCut.builder.steps.length = rDisj.1.1.steps.length + 4 := by
-      have s1 := rPair.len_eq; have s2 := rNeg.len_eq; have s3 := rAll.len_eq; have s4 := rCut.len_eq
-      omega
-    have hcov_u : U ^ 2 * (16 * m + 60) ≤ U ^ (m * E_max + 2 * m) * (16 * m + 60) :=
-      Nat.mul_le_mul_right _ (le_trans hU2_le hU2m_le)
-    have hdisj_u : 2 ^ (2 * m) * (2 * m * m + 6 * m + 30) * U ^ (2 * m) ≤
-        2 ^ (2 * m) * (2 * m * m + 6 * m + 30) * U ^ (m * E_max + 2 * m) :=
-      Nat.mul_le_mul_left _ hU2m_le
-    have h2m_ge : 1 ≤ 2 ^ (2 * m) := Nat.pow_pos (by omega)
-    have h4_le : 4 ≤ 2 ^ (2 * m) * 4 * U ^ (m * E_max + 2 * m) := by
-      have hpos : 1 ≤ 2 ^ (2 * m) * U ^ (m * E_max + 2 * m) :=
-        Nat.mul_pos h2m_ge (Nat.pow_pos (by omega))
-      calc 4 = 4 * 1 := by ring
-        _ ≤ 4 * (2 ^ (2 * m) * U ^ (m * E_max + 2 * m)) := Nat.mul_le_mul_left 4 hpos
-        _ = 2 ^ (2 * m) * 4 * U ^ (m * E_max + 2 * m) := by ring
-    have hcov_2m : (16 * m + 60) ≤ 2 ^ (2 * m) * (16 * m + 60) :=
-      Nat.le_mul_of_pos_left _ h2m_ge
-    have hcomb : rCut.builder.steps.length ≤
-        2 ^ E_max * U ^ (m * E_max + 2 * m) +
-        (2 ^ (2 * m) * (2 * m * m + 22 * m + 94)) * U ^ (m * E_max + 2 * m) := by
-      have hcov_2 : U ^ 2 * (16 * m + 60) ≤ (2 ^ (2 * m) * (16 * m + 60)) * U ^ (m * E_max + 2 * m) := by
-        calc U ^ 2 * (16 * m + 60) ≤ U ^ (m * E_max + 2 * m) * (16 * m + 60) := hcov_u
-          _ = (16 * m + 60) * U ^ (m * E_max + 2 * m) := by ring
-          _ ≤ (2 ^ (2 * m) * (16 * m + 60)) * U ^ (m * E_max + 2 * m) :=
-              Nat.mul_le_mul_right _ hcov_2m
-      calc rCut.builder.steps.length
-          = rDisj.1.1.steps.length + 4 := ha
-        _ ≤ rCov.1.1.steps.length + 2 ^ (2 * m) * (2 * m * m + 6 * m + 30) * U ^ (2 * m) + 4 :=
-            Nat.add_le_add_right hlen_disj 4
-        _ ≤ b0.steps.length + U ^ 2 * (16 * m + 60) +
-              2 ^ (2 * m) * (2 * m * m + 6 * m + 30) * U ^ (2 * m) + 4 :=
-            Nat.add_le_add_right (Nat.add_le_add_right hlen_cov _) 4
-        _ ≤ 2 ^ E_max * U ^ (m * E_max + 2 * m) +
-              (2 ^ (2 * m) * (16 * m + 60)) * U ^ (m * E_max + 2 * m) +
-              2 ^ (2 * m) * (2 * m * m + 6 * m + 30) * U ^ (m * E_max + 2 * m) +
-              2 ^ (2 * m) * 4 * U ^ (m * E_max + 2 * m) :=
-            Nat.add_le_add (Nat.add_le_add (Nat.add_le_add hb0_le hcov_2) hdisj_u) h4_le
-        _ = 2 ^ E_max * U ^ (m * E_max + 2 * m) +
-              (2 ^ (2 * m) * (2 * m * m + 22 * m + 94)) * U ^ (m * E_max + 2 * m) := by ring
-    have hcoef : 2 ^ (2 * m) * (2 * m * m + 22 * m + 94) ≤
-        2 ^ (2 * m) * (8 * m * m + 16 * m + 150) := by
-      refine Nat.mul_le_mul_left _ ?_
-      have h6m : 6 * m ≤ 6 * m * m := by
-        rw [Nat.mul_assoc]; exact Nat.mul_le_mul_left 6 (Nat.le_mul_of_pos_right m (by omega))
-      calc 2 * m * m + 22 * m + 94
-          ≤ 2 * m * m + 16 * m + 6 * m + 150 := by omega
-        _ ≤ 2 * m * m + 16 * m + 6 * m * m + 150 :=
-            Nat.add_le_add_right (Nat.add_le_add_left h6m _) 150
-        _ = 8 * m * m + 16 * m + 150 := by ring
-    have hcoef2 := Nat.mul_le_mul_right (U ^ (m * E_max + 2 * m)) hcoef
-    calc rCut.builder.steps.length
-        ≤ 2 ^ E_max * U ^ (m * E_max + 2 * m) +
-            (2 ^ (2 * m) * (2 * m * m + 22 * m + 94)) * U ^ (m * E_max + 2 * m) := hcomb
-      _ ≤ 2 ^ E_max * U ^ (m * E_max + 2 * m) +
-            (2 ^ (2 * m) * (8 * m * m + 16 * m + 150)) * U ^ (m * E_max + 2 * m) :=
-          Nat.add_le_add_left hcoef2 _
-      _ = (2 ^ E_max + 2 ^ (2 * m) * (8 * m * m + 16 * m + 150)) * U ^ (m * E_max + 2 * m) := by ring
-  have hprod : R.symbolSize ≤ C_tot * U ^ D_tot := by
-    have hmul := Nat.mul_le_mul hsteps_tot hmax_le
-    have hpow_exp : U ^ (m * E_max + 2 * m) * U ^ (m * E_max) = U ^ (2 * m * E_max + 2 * m) := by
-      rw [← Nat.pow_add]; congr 1; ring
-    have hpow_tot : U ^ (2 * m * E_max + 2 * m) ≤ U ^ D_tot :=
-      Nat.pow_le_pow_right hU_ge1 (by dsimp only [D_tot]; omega)
-    have h1_le : 1 ≤ U ^ D_tot := Nat.pow_pos (by omega)
-    calc R.symbolSize
-        ≤ rCut.builder.steps.length * maxSz + 1 := hR_sz
-      _ ≤ ((2 ^ E_max + 2 ^ (2 * m) * (8 * m * m + 16 * m + 150)) * U ^ (m * E_max + 2 * m)) *
-            (6 * 2 ^ E_max * U ^ (m * E_max)) + 1 := Nat.add_le_add_right hmul 1
-      _ = ((2 ^ E_max + 2 ^ (2 * m) * (8 * m * m + 16 * m + 150)) * 6 * 2 ^ E_max) *
-            U ^ (2 * m * E_max + 2 * m) + 1 := by
-            rw [← hpow_exp]; ring
-      _ ≤ ((2 ^ E_max + 2 ^ (2 * m) * (8 * m * m + 16 * m + 150)) * 8 * 2 ^ E_max) *
-            U ^ D_tot + 10 * U ^ D_tot := by
-            refine Nat.add_le_add ?_ (by omega)
-            refine Nat.mul_le_mul ?_ hpow_tot
-            have h68 : 6 ≤ 8 := by decide
-            exact Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ h68)
-      _ = C_tot * U ^ D_tot := by dsimp only [C_tot]; ring
-  exact Nat.not_lt_of_ge hprod (hlb R)
-
-
+  let res := buildCountRefutation (n := n) (d := d) (d' := d') (k_pw := k_pw) (maxSz := maxSz)
+    rfl (Nat.le_max_left _ _) (Nat.le_max_right _ _) hn_lt_N hBN hS_maxSz
+    (by dsimp only [B, N, maxSz]; omega) D hD_sz
+  have hprod := countRefutation_symbolSize_le (m := m) (n := n) (B := B) (k_pw := k_pw) (S_exp := S_exp)
+    (E_max := E_max) (D_tot := D_tot) (C_tot := C_tot) (maxSz := maxSz)
+    (b0Len := res.1.2.1) (cutLen := res.1.2.2) (symSz := res.1.1.symbolSize)
+    hm hB3 (Nat.le_add_left _ _) (by omega) (by omega) rfl rfl rfl
+    res.2.1 res.2.2.1 res.2.2.2 (by dsimp only [B]; omega) (by omega)
+  exact Nat.not_lt_of_ge hprod (hlb res.1.1)
 
 end PNP.CountMV0Independence
