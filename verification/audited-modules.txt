@@ -388,6 +388,7 @@ PNP.GKMPDagLiftingAndRRefLB
 PNP.GalesiKolodziejczykThapenPCRSpace
 PNP.GalesiPudlakThapenCPSpace
 PNP.GrandBarrierSynthesis
+PNP.GrigorievKnapsackSoSLowerBound
 PNP.HAClassicalEmbedding
 PNP.HANegativeTranslation
 PNP.HFSWordTable
@@ -459,6 +460,8 @@ PNP.KabanetsImpagliazzoShamirNEXP
 PNP.KabanetsImpagliazzoShamirQBF
 PNP.KabanetsImpagliazzoWitnessIsolation
 PNP.KannanTheorem
+PNP.KnapsackCPVsSoSIncomparability
+PNP.KnapsackSymmetricPseudoExpCore
 PNP.KrajicekRandomForcingCore
 PNP.KrajicekRandomForcingModels
 PNP.KreiselNCI
@@ -792,6 +795,7 @@ PNP.SelectorCost
 PNP.SelfReduciblePSPACE
 PNP.SemanticVsSyntacticCPSeparation
 PNP.SemanticVsSyntacticCuttingPlanes
+PNP.SemiAlgebraicIncomparabilityAtlas
 PNP.SemiMonotoneKRWComposition
 PNP.SeqCPLSCombinators
 PNP.SeqCPLSPi1AndInd

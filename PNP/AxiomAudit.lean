@@ -389,6 +389,7 @@ import PNP.GKMPDagLiftingAndRRefLB
 import PNP.GalesiKolodziejczykThapenPCRSpace
 import PNP.GalesiPudlakThapenCPSpace
 import PNP.GrandBarrierSynthesis
+import PNP.GrigorievKnapsackSoSLowerBound
 import PNP.HAClassicalEmbedding
 import PNP.HANegativeTranslation
 import PNP.HFSWordTable
@@ -460,6 +461,8 @@ import PNP.KabanetsImpagliazzoShamirNEXP
 import PNP.KabanetsImpagliazzoShamirQBF
 import PNP.KabanetsImpagliazzoWitnessIsolation
 import PNP.KannanTheorem
+import PNP.KnapsackCPVsSoSIncomparability
+import PNP.KnapsackSymmetricPseudoExpCore
 import PNP.KrajicekRandomForcingCore
 import PNP.KrajicekRandomForcingModels
 import PNP.KreiselNCI
@@ -793,6 +796,7 @@ import PNP.SelectorCost
 import PNP.SelfReduciblePSPACE
 import PNP.SemanticVsSyntacticCPSeparation
 import PNP.SemanticVsSyntacticCuttingPlanes
+import PNP.SemiAlgebraicIncomparabilityAtlas
 import PNP.SemiMonotoneKRWComposition
 import PNP.SeqCPLSCombinators
 import PNP.SeqCPLSPi1AndInd

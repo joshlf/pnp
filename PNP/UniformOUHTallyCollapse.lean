@@ -43,6 +43,44 @@ open PNP.UniformOUHMainTheorems
 
 section TallyAndHierarchyCollapse
 
+private theorem tNatNe {a b : Nat} (h : Nat.beq a b = false) : a ≠ b :=
+  fun heq => by subst heq; simp at h
+private theorem tFinNe {k : Nat} {a b : Fin k} (h : Nat.beq a.val b.val = false) : a ≠ b :=
+  fun heq => tNatNe h (congrArg Fin.val heq)
+private theorem tLe {a b : Nat} (h : Nat.ble a b = true) : a ≤ b := Nat.le_of_ble_eq_true h
+private theorem tUpdNe {k : Nat} {st : SBState k} {a b : Fin k} {w : Word}
+    (h : Nat.beq b.val a.val = false) : sbUpd st a w b = st b := sbUpd_ne st (tFinNe h) w
+private theorem tBanyCons {a x : Nat} {xs : List Nat} (h : (x :: xs).any (Nat.beq a) = false) :
+    Nat.beq a x = false ∧ xs.any (Nat.beq a) = false := by
+  simpa [List.any_cons, Bool.or_eq_false_iff] using h
+private theorem tClean3 {k : Nat} {P : Fin k → Prop} {a1 a2 a3 : Nat}
+    (h : ∀ r : Fin k, r.val ≠ a1 → r.val ≠ a2 → r.val ≠ a3 → P r) (r : Fin k)
+    (hb : [a1, a2, a3].any (Nat.beq r.val) = false) : P r := by
+  obtain ⟨h1, hb⟩ := tBanyCons hb; obtain ⟨h2, hb⟩ := tBanyCons hb; obtain ⟨h3, _⟩ := tBanyCons hb
+  exact h r (tNatNe h1) (tNatNe h2) (tNatNe h3)
+private theorem tClean5 {k : Nat} {P : Fin k → Prop} {a1 a2 a3 a4 a5 : Nat}
+    (h : ∀ r : Fin k, r.val ≠ a1 → r.val ≠ a2 → r.val ≠ a3 → r.val ≠ a4 → r.val ≠ a5 → P r)
+    (r : Fin k) (hb : [a1, a2, a3, a4, a5].any (Nat.beq r.val) = false) : P r := by
+  obtain ⟨h1, hb⟩ := tBanyCons hb; obtain ⟨h2, hb⟩ := tBanyCons hb; obtain ⟨h3, hb⟩ := tBanyCons hb
+  obtain ⟨h4, hb⟩ := tBanyCons hb; obtain ⟨h5, _⟩ := tBanyCons hb
+  exact h r (tNatNe h1) (tNatNe h2) (tNatNe h3) (tNatNe h4) (tNatNe h5)
+private theorem tClean6 {k : Nat} {P : Fin k → Prop} {a1 a2 a3 a4 a5 a6 : Nat}
+    (h : ∀ r : Fin k, r.val ≠ a1 → r.val ≠ a2 → r.val ≠ a3 → r.val ≠ a4 → r.val ≠ a5 → r.val ≠ a6 → P r)
+    (r : Fin k) (hb : [a1, a2, a3, a4, a5, a6].any (Nat.beq r.val) = false) : P r := by
+  obtain ⟨h1, hb⟩ := tBanyCons hb; obtain ⟨h2, hb⟩ := tBanyCons hb; obtain ⟨h3, hb⟩ := tBanyCons hb
+  obtain ⟨h4, hb⟩ := tBanyCons hb; obtain ⟨h5, hb⟩ := tBanyCons hb; obtain ⟨h6, _⟩ := tBanyCons hb
+  exact h r (tNatNe h1) (tNatNe h2) (tNatNe h3) (tNatNe h4) (tNatNe h5) (tNatNe h6)
+private def tListNoDupB : List Nat → Bool
+  | [] => true | x :: xs => !(xs.any (Nat.beq x)) && tListNoDupB xs
+private theorem tNodup {xs : List Nat} (h : tListNoDupB xs = true) : xs.Nodup := by
+  induction xs with
+  | nil => exact List.nodup_nil
+  | cons x xs ih =>
+      simp only [tListNoDupB, Bool.and_eq_true, Bool.not_eq_true'] at h
+      refine List.nodup_cons.mpr ⟨fun hmem => ?_, ih h.2⟩
+      have ha : xs.any (Nat.beq x) = true := List.any_eq_true.mpr ⟨x, hmem, Nat.beq_refl x⟩
+      rw [h.1] at ha; cases ha
+
 /-- Prefix indicator filterMap over `List.range L` produces `List.replicate m true` when `m ≤ L`. -/
 theorem filterMap_lt_eq_replicate (L m : Nat) (hm : m ≤ L) :
     (List.range L).filterMap (fun j => if j < m then some true else none) = List.replicate m true := by
@@ -316,15 +354,15 @@ theorem sb_tallyLookup (k : Nat) (sa : SBState (k + 25))
   let rScr : Fin (k + 25) := ⟨15, by omega⟩
   let rTbl : Fin (k + 25) := ⟨24, by omega⟩
   have ec1 := sb_copyWord (src := rQ) (dst := rQcp) (scr := rScr)
-    (mkFin_ne' (by decide)) (mkFin_ne' (by decide)) (mkFin_ne' (by decide))
+    (tFinNe rfl) (tFinNe rfl) (tFinNe rfl)
     sa (hm rScr (by simp [rScr]) (by simp [rScr]))
   let s1 := sbUpd sa rQcp q
   have hs1_eq : sbUpd sa rQcp (sa rQ ++ sa rQcp) = s1 := by
     have h0' : sa rQcp = [] := h0 rQcp (by simp [rQcp])
     simp [s1, h0', q, rQ]
   rw [hs1_eq] at ec1
-  have ea := sb_allTrueDestr (rIn := rQcp) (rFlag := rFlag) (mkFin_ne' (by decide)) s1
-    (by dsimp [s1]; rw [sbUpd_ne _ (mkFin_ne' (by decide))]; exact h0 rFlag (by simp [rFlag]))
+  have ea := sb_allTrueDestr (rIn := rQcp) (rFlag := rFlag) (tFinNe rfl) s1
+    (by dsimp [s1]; rw [tUpdNe rfl]; exact h0 rFlag (by simp [rFlag]))
   let s2 := sbUpd s1 rQcp []
   have hs2_eq : s2 = sa := by
     funext r
@@ -337,27 +375,27 @@ theorem sb_tallyLookup (k : Nat) (sa : SBState (k + 25))
   · have hdec : decide (q = List.replicate q.length true) = true := decide_eq_true hrep
     rw [hdec] at ea
     have ec2 := sb_copyWord (src := rQ) (dst := rQcp) (scr := rScr)
-      (mkFin_ne' (by decide)) (mkFin_ne' (by decide)) (mkFin_ne' (by decide))
+      (tFinNe rfl) (tFinNe rfl) (tFinNe rfl)
       sa (hm rScr (by simp [rScr]) (by simp [rScr]))
     rw [hs1_eq] at ec2
     have ec3 := sb_copyWord (src := rTbl) (dst := rTcp) (scr := rScr)
-      (mkFin_ne' (by decide)) (mkFin_ne' (by decide)) (mkFin_ne' (by decide))
-      s1 (by dsimp [s1]; rw [sbUpd_ne _ (mkFin_ne' (by decide))]; exact hm rScr (by simp [rScr]) (by simp [rScr]))
+      (tFinNe rfl) (tFinNe rfl) (tFinNe rfl)
+      s1 (by dsimp [s1]; rw [tUpdNe rfl]; exact hm rScr (by simp [rScr]) (by simp [rScr]))
     let s3 := sbUpd s1 rTcp tbl
     have hs3_eq : sbUpd s1 rTcp (s1 rTbl ++ s1 rTcp) = s3 := by
       have h1' : s1 rTcp = [] := by
-        dsimp [s1]; rw [sbUpd_ne _ (mkFin_ne' (by decide))]; exact h0 rTcp (by simp [rTcp])
-      have ht' : s1 rTbl = tbl := by dsimp [s1, tbl]; rw [sbUpd_ne _ (mkFin_ne' (by decide))]
+        dsimp [s1]; rw [tUpdNe rfl]; exact h0 rTcp (by simp [rTcp])
+      have ht' : s1 rTbl = tbl := by dsimp [s1, tbl]; rw [tUpdNe rfl]
       rw [ht', h1', List.append_nil]
     rw [hs3_eq] at ec3
     have ei := sb_indexBoolList (rIdx := rQcp) (rLst := rTcp) (rFlag := rFlag)
-      (mkFin_ne' (by decide)) (mkFin_ne' (by decide)) (mkFin_ne' (by decide))
+      (tFinNe rfl) (tFinNe rfl) (tFinNe rfl)
       s3 (by
         dsimp [s3, s1]
-        rw [sbUpd_ne _ (mkFin_ne' (by decide)), sbUpd_ne _ (mkFin_ne' (by decide))]
+        rw [tUpdNe rfl, tUpdNe rfl]
         exact h0 rFlag (by simp [rFlag]))
     have hs3_idx : s3 rQcp = q := by
-      dsimp [s3, s1]; rw [sbUpd_ne _ (mkFin_ne' (by decide)), sbUpd_self]
+      dsimp [s3, s1]; rw [tUpdNe rfl, sbUpd_self]
     have hs3_lst : s3 rTcp = tbl := by simp [s3]
     have hs3_cl : sbUpd (sbUpd s3 rQcp []) rTcp [] = sa := by
       funext r
@@ -369,7 +407,7 @@ theorem sb_tallyLookup (k : Nat) (sa : SBState (k + 25))
     rw [hres]
     have hq_len1 : (sa rQ).length = q.length := rfl
     have ht_len1 : (s1 rTbl).length = tbl.length := by
-      dsimp [s1, tbl]; rw [sbUpd_ne _ (mkFin_ne' (by decide))]
+      dsimp [s1, tbl]; rw [tUpdNe rfl]
     have htot := sb_seq1 ec1 (sb_seq2_0 (B₁ := sbRet 1) ea (sb_seq1 ec2 (sb_seq1 ec3 ei)))
     rw [hq_len1, ht_len1] at htot
     exact sb_weaken htot (by omega)
@@ -431,7 +469,7 @@ private theorem mkTallyQueryPreds (usePairLen : Bool) :
     let st0 : SBState 21 := fun i => if i.val = 12 then w else []
     obtain ⟨s1_raw, eu1, hs1_some, _⟩ := sb_unpackPairTotal (k := 21) (pkt := rIn)
       (rU := rPkt) (rV := rTmp) (rScr := rScr)
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+      (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) (tFinNe rfl)
       st0 rfl rfl rfl
     cases h1 : unpackPairProof w with
     | none =>
@@ -449,10 +487,10 @@ private theorem mkTallyQueryPreds (usePairLen : Bool) :
         rw [hs1_some pkt rest h1] at eu1
         obtain ⟨s2_raw, eu2, hs2_some, _⟩ := sb_unpackPairTotal (k := 21) (pkt := rTmp)
           (rU := rAns) (rV := rJ) (rScr := rScr)
-          (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) s1
-          (by dsimp [s1]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide)]; rfl)
-          (by dsimp [s1]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide)]; rfl)
-          (by dsimp [s1]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide)]; rfl)
+          (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) s1
+          rfl
+          rfl
+          rfl
         cases h2 : unpackPairProof rest with
         | none =>
             have hs1_t : s1 rTmp = rest := by simp [s1]
@@ -476,13 +514,11 @@ private theorem mkTallyQueryPreds (usePairLen : Bool) :
                 have hs3_eq : sbUpd s2 rJ (true :: s2 rJ) = s3 := by simp [s3, s2]
                 rw [hs3_eq] at ep
                 have el := sb_unaryLeClean (k := 21) (rA := rJ) (rB := rAns) (rScr := rScr)
-                  (by decide) (by decide) (by decide) s3
-                  (by dsimp [s3, s2, s1, st0]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-                    sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-                    sbUpd_ne _ (by decide), sbUpd_ne _ (by decide)]; rfl)
+                  (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) s3
+                  rfl
                 have hs3_j : (s3 rJ).length = j.length + 1 := by simp [s3]
                 have hs3_a : (s3 rAns).length = ans.length := by
-                  dsimp [s3, s2]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_self]
+                  dsimp [s3, s2]; rw [tUpdNe rfl, tUpdNe rfl, sbUpd_self]
                 rw [hs3_j, hs3_a] at el
                 have hbd : 20 * (st0 rIn).length + 30 + (20 * (s1 rTmp).length + 30 +
                     (1 + (6 * (j.length + 1) + 4 * ans.length + 14 + 1))) ≤ 70 * (w.length + 2) ^ 1 := by
@@ -504,19 +540,12 @@ private theorem mkTallyQueryPreds (usePairLen : Bool) :
                 simp only [↓reduceIte] at *
                 obtain ⟨s3_raw, eu3, hs3_some, _⟩ := sb_unpackPairTotal (k := 21) (pkt := rPkt)
                   (rU := rX) (rV := rLen) (rScr := rScr)
-                  (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) s2
-                  (by dsimp [s2, s1, st0]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-                    sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-                    sbUpd_ne _ (by decide)]; rfl)
-                  (by dsimp [s2, s1, st0]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-                    sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-                    sbUpd_ne _ (by decide)]; rfl)
-                  (by dsimp [s2, s1, st0]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-                    sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-                    sbUpd_ne _ (by decide)]; rfl)
+                  (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) s2
+                  rfl
+                  rfl
+                  rfl
                 have hs2_p : s2 rPkt = pkt := by
-                  dsimp [s2, s1]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-                    sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_self]
+                  dsimp [s2, s1]; rw [tUpdNe rfl, tUpdNe rfl, tUpdNe rfl, tUpdNe rfl, sbUpd_self]
                 rw [hs2_p] at eu3
                 cases h3 : unpackPairProof pkt with
                 | none =>
@@ -534,19 +563,15 @@ private theorem mkTallyQueryPreds (usePairLen : Bool) :
                     let s4 := sbUpd s3 rJ (true :: j)
                     have hs4_eq : sbUpd s3 rJ (true :: s3 rJ) = s4 := by
                       have : s3 rJ = j := by
-                        dsimp [s3, s2]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-                          sbUpd_ne _ (by decide), sbUpd_self]
+                        dsimp [s3, s2]; rw [tUpdNe rfl, tUpdNe rfl, tUpdNe rfl, sbUpd_self]
                       rw [this]
                     rw [hs4_eq] at ep
                     have el := sb_unaryLeClean (k := 21) (rA := rJ) (rB := rLen) (rScr := rScr)
-                      (by decide) (by decide) (by decide) s4
-                      (by dsimp [s4, s3, s2, s1, st0]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-                        sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-                        sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-                        sbUpd_ne _ (by decide), sbUpd_ne _ (by decide)]; rfl)
+                      (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) s4
+                      rfl
                     have hs4_j : (s4 rJ).length = j.length + 1 := by simp [s4]
                     have hs4_l : (s4 rLen).length = lenW.length := by
-                      dsimp [s4, s3]; rw [sbUpd_ne _ (by decide), sbUpd_self]
+                      dsimp [s4, s3]; rw [tUpdNe rfl, sbUpd_self]
                     rw [hs4_j, hs4_l] at el
                     have hbd : 20 * (st0 rIn).length + 30 + (20 * (s1 rTmp).length + 30 +
                         (20 * pkt.length + 30 + (1 + (6 * (j.length + 1) + 4 * lenW.length + 14 + 1)))) ≤
@@ -554,13 +579,11 @@ private theorem mkTallyQueryPreds (usePairLen : Bool) :
                       rw [hw12, hs1_t]; simp only [Nat.pow_one]; omega
                     simp only [fn, h1, h2, h3]
                     by_cases hle : j.length + 1 ≤ lenW.length
-                    · have hd := decide_eq_true hle
-                      rw [hd]
+                    · rw [decide_eq_true hle]
                       simp only [hle, ↓reduceIte] at el
                       exact ⟨_, sb_weaken (sb_seq2_0 eu1 (sb_seq2_0 eu2 (sb_seq2_0 eu3 (sb_seq1 ep
                         (sb_seq2_0 el (sb_ret (1 : Fin 2) _)))))) hbd⟩
-                    · have hd := decide_eq_false hle
-                      rw [hd]
+                    · rw [decide_eq_false hle]
                       simp only [hle, ↓reduceIte] at el
                       exact ⟨_, sb_weaken (sb_seq2_0 eu1 (sb_seq2_0 eu2 (sb_seq2_0 eu3 (sb_seq1 ep
                         (sb_seq2_1 el (sb_ret (0 : Fin 2) _)))))) hbd⟩)
@@ -770,10 +793,9 @@ theorem sb_runFuelBM_poly (p : BinaryMachine.Program) (ct kt k : Nat)
   set fuel := ct * mf ^ kt
   have hm1 : 1 ≤ m := by dsimp [m]; omega
   have hmf : mf ≤ m := by dsimp [mf, m]; omega
-  have hmD : m ≤ m ^ D := by
-    simpa using Nat.pow_le_pow_right hm1 (show 1 ≤ D by dsimp [D]; omega)
+  have hmD : m ≤ m ^ D := by simpa using Nat.pow_le_pow_right hm1 (show 1 ≤ D by dsimp [D]; omega)
   have ecopy := sb_copyWord (mkFin_ne' (by omega) : rArg ≠ r0)
-    (mkFin_ne' (by omega) : rArg ≠ r1) (mkFin_ne' (by decide) : r0 ≠ r1) st (hclean r1 (by simp [r1]))
+    (mkFin_ne' (by omega) : rArg ≠ r1) (tFinNe rfl : r0 ≠ r1) st (hclean r1 (by simp [r1]))
   let s1 := sbUpd st r0 (st rArg ++ st r0)
   have hs1r0 : s1 r0 = st rArg := by simp [s1, hclean r0 (by simp [r0])]
   have hs1rf : s1 rFuelArg = st rFuelArg := by
@@ -782,19 +804,18 @@ theorem sb_runFuelBM_poly (p : BinaryMachine.Program) (ct kt k : Nat)
     (rX := rFuelArg) (rOut := r1) (rBase := r7) (rPow := r8) (rScr1 := r9) (rScr2 := r10)
     (mkFin_ne' (by omega)) (mkFin_ne' (by omega)) (mkFin_ne' (by omega))
     (mkFin_ne' (by omega)) (mkFin_ne' (by omega))
-    (mkFin_ne' (by decide)) (mkFin_ne' (by decide)) (mkFin_ne' (by decide)) (mkFin_ne' (by decide))
-    (mkFin_ne' (by decide)) (mkFin_ne' (by decide)) (mkFin_ne' (by decide))
-    (mkFin_ne' (by decide)) (mkFin_ne' (by decide)) (mkFin_ne' (by decide))
+    (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) (tFinNe rfl)
+    (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) (tFinNe rfl)
     s1
-    (by dsimp [s1]; rw [sbUpd_ne _ (mkFin_ne' (by decide) : r1 ≠ r0)]; exact hclean r1 (by simp [r1]))
-    (by dsimp [s1]; rw [sbUpd_ne _ (mkFin_ne' (by decide) : r7 ≠ r0)]; exact hclean r7 (by simp [r7]))
-    (by dsimp [s1]; rw [sbUpd_ne _ (mkFin_ne' (by decide) : r8 ≠ r0)]; exact hclean r8 (by simp [r8]))
-    (by dsimp [s1]; rw [sbUpd_ne _ (mkFin_ne' (by decide) : r9 ≠ r0)]; exact hclean r9 (by simp [r9]))
-    (by dsimp [s1]; rw [sbUpd_ne _ (mkFin_ne' (by decide) : r10 ≠ r0)]; exact hclean r10 (by simp [r10]))
+    (by dsimp [s1]; rw [tUpdNe rfl]; exact hclean r1 (by simp [r1]))
+    (by dsimp [s1]; rw [tUpdNe rfl]; exact hclean r7 (by simp [r7]))
+    (by dsimp [s1]; rw [tUpdNe rfl]; exact hclean r8 (by simp [r8]))
+    (by dsimp [s1]; rw [tUpdNe rfl]; exact hclean r9 (by simp [r9]))
+    (by dsimp [s1]; rw [tUpdNe rfl]; exact hclean r10 (by simp [r10]))
   rw [hs1rf] at ep
   let s2 := sbUpd s1 r1 (List.replicate fuel true)
   have hs2_0 : s2 r0 = st rArg := by
-    dsimp [s2]; rw [sbUpd_ne _ (mkFin_ne' (by decide) : r0 ≠ r1)]; exact hs1r0
+    dsimp [s2]; rw [sbUpd_ne _ (tFinNe rfl : r0 ≠ r1)]; exact hs1r0
   have hs2_1 : s2 r1 = List.replicate fuel true := by simp [s2, fuel, mf]
   have hs2_z : ∀ i : Nat, (hi : 2 ≤ i ∧ i < 7) → s2 ⟨i, by omega⟩ = [] := by
     intro i ⟨hi2, hi7⟩
@@ -856,7 +877,7 @@ theorem sb_runFuelBM_poly (p : BinaryMachine.Program) (ct kt k : Nat)
     have ha : mf ^ kt * (7 * mf + 14) = 7 * (mf ^ kt * mf) + 14 * mf ^ kt := by ring
     have hmf_m : mf ^ kt * mf ≤ m ^ D := le_trans (Nat.mul_le_mul_left _ hmf) hmf_m1
     have h1 : mf ^ kt * (7 * mf + 14) + 5 ≤ 21 * m ^ D + 5 * m ^ D := by
-      rw [ha]; nlinarith only [hmf_m, hmf_bd, hm_1]
+      rw [ha]; linarith only [hmf_m, hmf_bd, hm_1]
     nlinarith only [h1, hmf_bd, hmf, hmD, hm_1]
   have hsim_bd : 7 * (st rArg).length + 5 +
       (((kt + 1) * (mf ^ kt * (7 * mf + 14) + 5) + ct * (7 * mf ^ kt + 7) + 9 * mf + 2 * mf ^ kt + 20) +
@@ -868,7 +889,7 @@ theorem sb_runFuelBM_poly (p : BinaryMachine.Program) (ct kt k : Nat)
     have h3p : 3 * ((fuel + 1) * (2 * p.length + 18)) ≤ 3 * (ct + 1) * (2 * p.length + 18) * m ^ D := by
       have hfl : fuel + 1 ≤ (ct + 1) * m ^ D := by
         have : 1 ≤ m ^ D := Nat.one_le_pow _ _ hm1
-        nlinarith only [hfuel_bd, this]
+        linarith only [hfuel_bd, this]
       have hmul := Nat.mul_le_mul_left 3 (Nat.mul_le_mul_right (2 * p.length + 18) hfl)
       linarith only [hmul]
     have hm1' : 1 ≤ m ^ D := Nat.one_le_pow _ _ hm1
@@ -921,8 +942,8 @@ theorem inBM_Tally_NP_implies_inBM_ONP {T : Word → Bool} (hT : InBM_Tally_NP T
       (sbRet 0)
   obtain ⟨CL, DL, hLen⟩ := sb_checkPolyLen false 22 cw kw
     (rX := rX) (rW := rW) (rOut1 := rO1) (rOut2 := rO2)
-    (rBase := rBa) (rPow := rPw) (rScr1 := rS1) (rScr2 := rS2) (by decide)
-  obtain ⟨CF, DF, hFuel⟩ := sb_runFuelBM_poly p ct kt 10 rArg rX (by decide) (by decide)
+    (rBase := rBa) (rPow := rPw) (rScr1 := rS1) (rScr2 := rS2) (tNodup rfl)
+  obtain ⟨CF, DF, hFuel⟩ := sb_runFuelBM_poly p ct kt 10 rArg rX (tLe rfl) (tLe rfl)
   let fn : Word → Word → Bool := fun x w =>
     decide (w.length = cw * (x.length + 1) ^ kw) &&
     decide (BinaryMachine.evaluate p (x ++ w) (ct * (x.length + 1) ^ kt) = some true)
@@ -946,15 +967,15 @@ theorem inBM_Tally_NP_implies_inBM_ONP {T : Word → Bool} (hT : InBM_Tally_NP T
     · have hdec_wl : decide (w.length = cw * (x.length + 1) ^ kw) = true := decide_eq_true hwl
       rw [hdec_wl] at eL
       have ec1 := sb_copyWord (src := rW) (dst := rArg) (scr := rS1)
-        (by decide) (by decide) (by decide) st0 rfl
+        (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) st0 rfl
       let s1 := sbUpd st0 rArg w
       have hs1_eq : sbUpd st0 rArg (st0 rW ++ st0 rArg) = s1 := by simp [s1, st0, rW, rArg]
       rw [hs1_eq] at ec1
       have ec2 := sb_copyWord (src := rX) (dst := rArg) (scr := rS1)
-        (by decide) (by decide) (by decide) s1 (by dsimp [s1]; rw [sbUpd_ne _ (by decide)]; rfl)
+        (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) s1 (by dsimp [s1]; rw [tUpdNe rfl]; rfl)
       let s2 := sbUpd s1 rArg (x ++ w)
       have hs2_eq : sbUpd s1 rArg (s1 rX ++ s1 rArg) = s2 := by
-        have h1' : s1 rX = x := by dsimp [s1]; rw [sbUpd_ne _ (by decide)]; rfl
+        have h1' : s1 rX = x := by dsimp [s1]; rw [tUpdNe rfl]; rfl
         have h2' : s1 rArg = w := by simp [s1]
         rw [h1', h2']
       rw [hs2_eq] at ec2
@@ -964,7 +985,7 @@ theorem inBM_Tally_NP_implies_inBM_ONP {T : Word → Bool} (hT : InBM_Tally_NP T
           sbUpd_ne _ (fin_ne_of_val' (by dsimp [rArg]; omega))]
         simp [show r.val ≠ 12 by omega, show r.val ≠ 13 by omega])
       have hs2a : s2 rArg = x ++ w := by simp [s2]
-      have hs2x : s2 rX = x := by dsimp [s2, s1]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide)]; rfl
+      have hs2x : s2 rX = x := by dsimp [s2, s1]; rw [tUpdNe rfl, tUpdNe rfl]; rfl
       rw [hs2a, hs2x] at ef
       have hbdF : CF * ((x ++ w).length + x.length + 2) ^ DF ≤ CF * 2 ^ DF * m ^ D_tot := by
         have hl : (x ++ w).length + x.length + 2 ≤ 2 * m := by simp [m]; omega
@@ -976,7 +997,7 @@ theorem inBM_Tally_NP_implies_inBM_ONP {T : Word → Bool} (hT : InBM_Tally_NP T
         have hlin : 7 * w.length + 5 + (7 * x.length + 5 + 1) ≤ 40 * m := by dsimp [m]; omega
         exact le_trans hlin (Nat.mul_le_mul_left 40 hmD)
       have h1_w : (st0 rW).length = w.length := rfl
-      have h2_x : (s1 rX).length = x.length := by dsimp [s1]; rw [sbUpd_ne _ (by decide)]; rfl
+      have h2_x : (s1 rX).length = x.length := by dsimp [s1]; rw [tUpdNe rfl]; rfl
       have hfin : CL * (x.length + w.length + 2) ^ DL + (7 * (st0 rW).length + 5 +
           (7 * (s1 rX).length + 5 + (CF * ((x ++ w).length + x.length + 2) ^ DF + 1))) ≤
           C_tot * (x.length + w.length + 2) ^ D_tot := by
@@ -1173,67 +1194,53 @@ theorem sb_composeOracleTally (M_B M_A : ClockedOracleMachine) (k : Nat) (hk : 5
      by rw [hat rSC (by dsimp [rSC]; omega)]; exact hsave rSC (by dsimp [rSC]; omega) (by dsimp [rSC]; omega),
      by rw [hat rSQ (by dsimp [rSQ]; omega)]; exact hsave rSQ (by dsimp [rSQ]; omega) (by dsimp [rSQ]; omega)⟩
   have hscr : sa rScr = [] := ham rScr (by dsimp [rScr]; omega) (by dsimp [rScr]; omega)
-  have e1 := sb_moveWord (mkFin_ne' (by decide) : rX ≠ rSX)
-    (mkFin_ne' (by decide) : rX ≠ rScr) (mkFin_ne' (by decide) : rSX ≠ rScr) sa hsav.1 hscr
+  have e1 := sb_moveWord (tFinNe rfl : rX ≠ rSX)
+    (tFinNe rfl : rX ≠ rScr) (tFinNe rfl : rSX ≠ rScr) sa hsav.1 hscr
   let s1 := sbUpd (sbUpd sa rX []) rSX xB
   have hs1_eq : sbUpd (sbUpd sa rX []) rSX (sa rX) = s1 := rfl
   rw [hs1_eq] at e1
-  have e2 := sb_moveWord (mkFin_ne' (by decide) : rAns ≠ rSA)
-    (mkFin_ne' (by decide) : rAns ≠ rScr) (mkFin_ne' (by decide) : rSA ≠ rScr) s1
-    (by dsimp [s1]; rw [sbUpd_ne _ (mkFin_ne' (by decide)), sbUpd_ne _ (mkFin_ne' (by decide))]; exact hsav.2.1)
-    (by dsimp [s1]; rw [sbUpd_ne _ (mkFin_ne' (by decide)), sbUpd_ne _ (mkFin_ne' (by decide))]; exact hscr)
+  have e2 := sb_moveWord (tFinNe rfl : rAns ≠ rSA)
+    (tFinNe rfl : rAns ≠ rScr) (tFinNe rfl : rSA ≠ rScr) s1
+    (by dsimp [s1]; rw [tUpdNe rfl, tUpdNe rfl]; exact hsav.2.1)
+    (by dsimp [s1]; rw [tUpdNe rfl, tUpdNe rfl]; exact hscr)
   let s2 := sbUpd (sbUpd s1 rAns []) rSA ansB
   have hs2_eq : sbUpd (sbUpd s1 rAns []) rSA (s1 rAns) = s2 := by
-    dsimp [s2, s1, ansB]; rw [sbUpd_ne _ (mkFin_ne' (by decide)), sbUpd_ne _ (mkFin_ne' (by decide))]
+    dsimp [s2, s1, ansB]; rw [tUpdNe rfl, tUpdNe rfl]
   rw [hs2_eq] at e2
-  have e3 := sb_moveWord (mkFin_ne' (by decide) : rCtr ≠ rSC)
-    (mkFin_ne' (by decide) : rCtr ≠ rScr) (mkFin_ne' (by decide) : rSC ≠ rScr) s2
-    (by dsimp [s2, s1]; rw [sbUpd_ne _ (mkFin_ne' (by decide)), sbUpd_ne _ (mkFin_ne' (by decide)),
-      sbUpd_ne _ (mkFin_ne' (by decide)), sbUpd_ne _ (mkFin_ne' (by decide))]; exact hsav.2.2.1)
-    (by dsimp [s2, s1]; rw [sbUpd_ne _ (mkFin_ne' (by decide)), sbUpd_ne _ (mkFin_ne' (by decide)),
-      sbUpd_ne _ (mkFin_ne' (by decide)), sbUpd_ne _ (mkFin_ne' (by decide))]; exact hscr)
+  have e3 := sb_moveWord (tFinNe rfl : rCtr ≠ rSC)
+    (tFinNe rfl : rCtr ≠ rScr) (tFinNe rfl : rSC ≠ rScr) s2
+    (by dsimp [s2, s1]; rw [tUpdNe rfl, tUpdNe rfl, tUpdNe rfl, tUpdNe rfl]; exact hsav.2.2.1)
+    (by dsimp [s2, s1]; rw [tUpdNe rfl, tUpdNe rfl, tUpdNe rfl, tUpdNe rfl]; exact hscr)
   let s3 := sbUpd (sbUpd s2 rCtr []) rSC ctrB
   have hs3_eq : sbUpd (sbUpd s2 rCtr []) rSC (s2 rCtr) = s3 := by
     dsimp [s3, s2, s1, ctrB]
-    rw [sbUpd_ne _ (mkFin_ne' (by decide)), sbUpd_ne _ (mkFin_ne' (by decide)),
-      sbUpd_ne _ (mkFin_ne' (by decide)), sbUpd_ne _ (mkFin_ne' (by decide))]
+    rw [tUpdNe rfl, tUpdNe rfl, tUpdNe rfl, tUpdNe rfl]
   rw [hs3_eq] at e3
-  have e4 := sb_copyWord (mkFin_ne' (by decide) : rQuery ≠ rSQ)
-    (mkFin_ne' (by decide) : rQuery ≠ rScr) (mkFin_ne' (by decide) : rSQ ≠ rScr) s3
-    (by dsimp [s3, s2, s1]; rw [sbUpd_ne _ (mkFin_ne' (by decide)), sbUpd_ne _ (mkFin_ne' (by decide)),
-      sbUpd_ne _ (mkFin_ne' (by decide)), sbUpd_ne _ (mkFin_ne' (by decide)),
-      sbUpd_ne _ (mkFin_ne' (by decide)), sbUpd_ne _ (mkFin_ne' (by decide))]; exact hscr)
+  have e4 := sb_copyWord (tFinNe rfl : rQuery ≠ rSQ)
+    (tFinNe rfl : rQuery ≠ rScr) (tFinNe rfl : rSQ ≠ rScr) s3
+    (by dsimp [s3, s2, s1]; rw [tUpdNe rfl, tUpdNe rfl, tUpdNe rfl, tUpdNe rfl,
+      tUpdNe rfl, tUpdNe rfl]; exact hscr)
   let s4 := sbUpd s3 rSQ qB
   have hs4_eq : sbUpd s3 rSQ (s3 rQuery ++ s3 rSQ) = s4 := by
     have hq3 : s3 rQuery = qB := by
       dsimp [s3, s2, s1, qB]
-      rw [sbUpd_ne _ (mkFin_ne' (by decide)), sbUpd_ne _ (mkFin_ne' (by decide)),
-        sbUpd_ne _ (mkFin_ne' (by decide)), sbUpd_ne _ (mkFin_ne' (by decide)),
-        sbUpd_ne _ (mkFin_ne' (by decide)), sbUpd_ne _ (mkFin_ne' (by decide))]
+      rw [tUpdNe rfl, tUpdNe rfl, tUpdNe rfl, tUpdNe rfl, tUpdNe rfl, tUpdNe rfl]
     have hsq3 : s3 rSQ = [] := by
       dsimp [s3, s2, s1]
-      rw [sbUpd_ne _ (mkFin_ne' (by decide)), sbUpd_ne _ (mkFin_ne' (by decide)),
-        sbUpd_ne _ (mkFin_ne' (by decide)), sbUpd_ne _ (mkFin_ne' (by decide)),
-        sbUpd_ne _ (mkFin_ne' (by decide)), sbUpd_ne _ (mkFin_ne' (by decide))]; exact hsav.2.2.2
+      rw [tUpdNe rfl, tUpdNe rfl, tUpdNe rfl, tUpdNe rfl, tUpdNe rfl, tUpdNe rfl]; exact hsav.2.2.2
     rw [hq3, hsq3, List.append_nil]
   rw [hs4_eq] at e4
-  have e5 := sb_moveWord (mkFin_ne' (by decide) : rQuery ≠ rX)
-    (mkFin_ne' (by decide) : rQuery ≠ rScr) (mkFin_ne' (by decide) : rX ≠ rScr) s4
-    (by dsimp [s4, s3, s2, s1]; rw [sbUpd_ne _ (mkFin_ne' (by decide)), sbUpd_ne _ (mkFin_ne' (by decide)),
-      sbUpd_ne _ (mkFin_ne' (by decide)), sbUpd_ne _ (mkFin_ne' (by decide)),
-      sbUpd_ne _ (mkFin_ne' (by decide)), sbUpd_ne _ (mkFin_ne' (by decide)), sbUpd_self])
-    (by dsimp [s4, s3, s2, s1]; rw [sbUpd_ne _ (mkFin_ne' (by decide)), sbUpd_ne _ (mkFin_ne' (by decide)),
-      sbUpd_ne _ (mkFin_ne' (by decide)), sbUpd_ne _ (mkFin_ne' (by decide)),
-      sbUpd_ne _ (mkFin_ne' (by decide)), sbUpd_ne _ (mkFin_ne' (by decide)),
-      sbUpd_ne _ (mkFin_ne' (by decide))]; exact hscr)
+  have e5 := sb_moveWord (tFinNe rfl : rQuery ≠ rX)
+    (tFinNe rfl : rQuery ≠ rScr) (tFinNe rfl : rX ≠ rScr) s4
+    (by dsimp [s4, s3, s2, s1]; rw [tUpdNe rfl, tUpdNe rfl, tUpdNe rfl,
+      tUpdNe rfl, tUpdNe rfl, tUpdNe rfl, sbUpd_self])
+    (by dsimp [s4, s3, s2, s1]; rw [tUpdNe rfl, tUpdNe rfl, tUpdNe rfl, tUpdNe rfl,
+      tUpdNe rfl, tUpdNe rfl, tUpdNe rfl]; exact hscr)
   let s5 := sbUpd (sbUpd s4 rQuery []) rX qB
   have hs5_eq : sbUpd (sbUpd s4 rQuery []) rX (s4 rQuery) = s5 := by
     have hq4 : s4 rQuery = qB := by
       dsimp [s4, s3, s2, s1, qB]
-      rw [sbUpd_ne _ (mkFin_ne' (by decide)), sbUpd_ne _ (mkFin_ne' (by decide)),
-        sbUpd_ne _ (mkFin_ne' (by decide)), sbUpd_ne _ (mkFin_ne' (by decide)),
-        sbUpd_ne _ (mkFin_ne' (by decide)), sbUpd_ne _ (mkFin_ne' (by decide)),
-        sbUpd_ne _ (mkFin_ne' (by decide))]
+      rw [tUpdNe rfl, tUpdNe rfl, tUpdNe rfl, tUpdNe rfl, tUpdNe rfl, tUpdNe rfl, tUpdNe rfl]
     rw [hq4]
   rw [hs5_eq] at e5
   let s5_26 : SBState 26 := fun r => s5 ⟨r.val, by omega⟩
@@ -1291,8 +1298,8 @@ theorem sb_composeOracleTally (M_B M_A : ClockedOracleMachine) (k : Nat) (hk : 5
   have h_u1_rScr : u1 rScr = [] := by
     dsimp only [u1, s5, s4, s3, s2, s1, rX, rQuery, rSQ, rSC, rCtr, rSA, rAns, rSX, rScr]
     simp; exact hscr
-  have rQ' := sb_moveWord (mkFin_ne' (by decide) : rSQ ≠ rQuery)
-    (mkFin_ne' (by decide) : rSQ ≠ rScr) (mkFin_ne' (by decide) : rQuery ≠ rScr) u1
+  have rQ' := sb_moveWord (tFinNe rfl : rSQ ≠ rQuery)
+    (tFinNe rfl : rSQ ≠ rScr) (tFinNe rfl : rQuery ≠ rScr) u1
     (by dsimp only [u1, s5, rX, rQuery, rScr]; simp) h_u1_rScr
   let u2 := sbUpd (sbUpd u1 rSQ []) rQuery qB
   have hu2_eq : sbUpd (sbUpd u1 rSQ []) rQuery (u1 rSQ) = u2 := by rw [h_u1_rSQ]
@@ -1303,8 +1310,8 @@ theorem sb_composeOracleTally (M_B M_A : ClockedOracleMachine) (k : Nat) (hk : 5
   have h_u2_rScr : u2 rScr = [] := by
     dsimp only [u2, u1, s5, s4, s3, s2, s1, rX, rQuery, rSQ, rSC, rCtr, rSA, rAns, rSX, rScr]
     simp; exact hscr
-  have rC' := sb_moveWord (mkFin_ne' (by decide) : rSC ≠ rCtr)
-    (mkFin_ne' (by decide) : rSC ≠ rScr) (mkFin_ne' (by decide) : rCtr ≠ rScr) u2
+  have rC' := sb_moveWord (tFinNe rfl : rSC ≠ rCtr)
+    (tFinNe rfl : rSC ≠ rScr) (tFinNe rfl : rCtr ≠ rScr) u2
     (by dsimp only [u2, u1, s5, s4, s3, rX, rQuery, rSQ, rSC, rCtr]; simp) h_u2_rScr
   let u3 := sbUpd (sbUpd u2 rSC []) rCtr ctrB
   have hu3_eq : sbUpd (sbUpd u2 rSC []) rCtr (u2 rSC) = u3 := by rw [h_u2_rSC]
@@ -1315,8 +1322,8 @@ theorem sb_composeOracleTally (M_B M_A : ClockedOracleMachine) (k : Nat) (hk : 5
   have h_u3_rScr : u3 rScr = [] := by
     dsimp only [u3, u2, u1, s5, s4, s3, s2, s1, rX, rQuery, rSQ, rSC, rCtr, rSA, rAns, rSX, rScr]
     simp; exact hscr
-  have rA' := sb_moveWord (mkFin_ne' (by decide) : rSA ≠ rAns)
-    (mkFin_ne' (by decide) : rSA ≠ rScr) (mkFin_ne' (by decide) : rAns ≠ rScr) u3
+  have rA' := sb_moveWord (tFinNe rfl : rSA ≠ rAns)
+    (tFinNe rfl : rSA ≠ rScr) (tFinNe rfl : rAns ≠ rScr) u3
     (by dsimp only [u3, u2, u1, s5, s4, s3, s2, rX, rQuery, rSQ, rSC, rCtr, rSA, rAns]; simp)
     h_u3_rScr
   let u4 := sbUpd (sbUpd u3 rSA []) rAns ansB
@@ -1328,8 +1335,8 @@ theorem sb_composeOracleTally (M_B M_A : ClockedOracleMachine) (k : Nat) (hk : 5
   have h_u4_rScr : u4 rScr = [] := by
     dsimp only [u4, u3, u2, u1, s5, s4, s3, s2, s1, rX, rQuery, rSQ, rSC, rCtr, rSA, rAns, rSX, rScr]
     simp; exact hscr
-  have rX' := sb_moveWord (mkFin_ne' (by decide) : rSX ≠ rX)
-    (mkFin_ne' (by decide) : rSX ≠ rScr) (mkFin_ne' (by decide) : rX ≠ rScr) u4
+  have rX' := sb_moveWord (tFinNe rfl : rSX ≠ rX)
+    (tFinNe rfl : rSX ≠ rScr) (tFinNe rfl : rX ≠ rScr) u4
     (by dsimp only [u4, u3, u2, u1, s5, rX, rQuery, rSQ, rSC, rCtr, rSA, rAns, rSX]; simp)
     h_u4_rScr
   have hu5_eq : sbUpd (sbUpd u4 rSX []) rX (u4 rSX) = sa := by
@@ -1457,8 +1464,8 @@ theorem inBM_P_Lang_trans_tally {T A B : Word → Bool}
     decide (M_B.eval innerO x = some true)
   obtain ⟨p_dec, cd, kd, hp_dec⟩ := sbCompilePairDecider 15 decB fn (CE + 12) (max DE 1) (fun x tbl => by
     let st0 : SBState 30 := fun i => if i.val = 12 then x else if i.val = 13 then tbl else []
-    have emv := sb_moveWord (mkFin_ne' (by decide) : rTbl ≠ rTbl24)
-      (mkFin_ne' (by decide) : rTbl ≠ rScr) (mkFin_ne' (by decide) : rTbl24 ≠ rScr) st0 rfl rfl
+    have emv := sb_moveWord (tFinNe rfl : rTbl ≠ rTbl24)
+      (tFinNe rfl : rTbl ≠ rScr) (tFinNe rfl : rTbl24 ≠ rScr) st0 rfl rfl
     let s1 := sbUpd (sbUpd st0 rTbl []) rTbl24 tbl
     have hs1_eq : sbUpd (sbUpd st0 rTbl []) rTbl24 (st0 rTbl) = s1 := rfl
     rw [hs1_eq] at emv
@@ -1623,7 +1630,7 @@ theorem inBM_P_Parallel_Oracle_implies_inBM_P_Oracle {O_yes O_no L : Word → Bo
       let st0 : SBState 21 := fun i => if i.val = 12 then w else []
       obtain ⟨s1_raw, eu1, hs1_some, _⟩ := sb_unpackPairTotal (k := 21) (pkt := rIn)
         (rU := rPkt) (rV := rTmp) (rScr := rScr)
-        (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) st0 rfl rfl rfl
+        (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) st0 rfl rfl rfl
       cases h1 : unpackPairProof w with
       | none =>
           have hw12 : st0 rIn = w := rfl
@@ -1645,10 +1652,10 @@ theorem inBM_P_Parallel_Oracle_implies_inBM_P_Oracle {O_yes O_no L : Word → Bo
           rw [hs1_some pkt rest h1] at eu1
           obtain ⟨s2_raw, eu2, hs2_some, _⟩ := sb_unpackPairTotal (k := 21) (pkt := rTmp)
             (rU := rAns) (rV := rJ) (rScr := rScr)
-            (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) s1
-            (by dsimp [s1]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide)]; rfl)
-            (by dsimp [s1]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide)]; rfl)
-            (by dsimp [s1]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide)]; rfl)
+            (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) s1
+            rfl
+            rfl
+            rfl
           have hs1_t : s1 rTmp = rest := by simp [s1]
           rw [hs1_t] at eu2
           cases h2 : unpackPairProof rest with
@@ -1671,70 +1678,53 @@ theorem inBM_P_Parallel_Oracle_implies_inBM_P_Oracle {O_yes O_no L : Word → Bo
               let s2 := sbUpd (sbUpd (sbUpd s1 rTmp []) rAns ans) rJ j
               rw [hs2_some ans j h2] at eu2
               have ep1 := sb_pushLenOnes (k := 21) (src := rAns) (dst := rLen) (scr := rScr)
-                (by decide) (by decide) (by decide) s2
-                (by dsimp only [s2, s1, rIn, rPkt, rTmp, rAns, rJ, rScr]; simp [st0])
+                (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) s2
+                rfl
               let s3 := sbUpd s2 rLen (List.replicate ans.length true)
               have hs3_eq : sbUpd s2 rLen (List.replicate (s2 rAns).length true ++ s2 rLen) = s3 := by
-                have ha2 : s2 rAns = ans := by dsimp [s2]; rw [sbUpd_ne _ (by decide), sbUpd_self]
-                have hl2 : s2 rLen = [] := by
-                  dsimp only [s2, s1, rIn, rPkt, rTmp, rAns, rJ, rLen]; simp [st0]
+                have ha2 : s2 rAns = ans := by dsimp [s2]; rw [tUpdNe rfl, sbUpd_self]
+                have hl2 : s2 rLen = [] := rfl
                 rw [ha2, hl2, List.append_nil]
               rw [hs3_eq] at ep1
               have ecl := sb_clear (k := 21) rAns s3
               let s4 := sbUpd s3 rAns []
               have epk1 := sb_packPair (k := 21) (u := rAns) (r_v := rJ) (out := rTmp) (scr := rScr)
-                (by decide) (by decide) (by decide) (by decide) (by decide) s4
-                (by dsimp only [s4, s3, s2, s1, rIn, rPkt, rTmp, rAns, rJ, rLen, rScr]; simp [st0])
+                (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) s4
+                rfl
               let s5 := sbUpd s4 rTmp (pairPacket [] j)
               have hs5_eq : sbUpd s4 rTmp (pairProof (s4 rAns) (s4 rJ) ++ s4 rTmp) = s5 := by
-                have h4a : s4 rAns = [] := rfl
-                have h4j : s4 rJ = j := by
-                  dsimp only [s4, s3, s2, rAns, rJ, rLen]; simp
-                have h4t : s4 rTmp = [] := by
-                  dsimp only [s4, s3, s2, rTmp, rAns, rJ, rLen]; simp
-                rw [h4a, h4j, h4t, List.append_nil]
+                have h4j : s4 rJ = j := by dsimp only [s4, s3, s2, rAns, rJ, rLen]; simp
+                have h4t : s4 rTmp = [] := by dsimp only [s4, s3, s2, rTmp, rAns, rJ, rLen]; simp
+                rw [show s4 rAns = [] from rfl, h4j, h4t, List.append_nil]
               rw [hs5_eq] at epk1
               have epk2 := sb_packPair (k := 21) (u := rPkt) (r_v := rLen) (out := rPkt2) (scr := rScr)
-                (by decide) (by decide) (by decide) (by decide) (by decide) s5
-                (by dsimp only [s5, s4, s3, s2, s1, rIn, rPkt, rTmp, rAns, rJ, rLen, rPkt2, rScr]
-                    simp [st0])
+                (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) s5
+                rfl
               let s6 := sbUpd s5 rPkt2 (pairPacket pkt (List.replicate ans.length true))
               have hs6_eq : sbUpd s5 rPkt2 (pairProof (s5 rPkt) (s5 rLen) ++ s5 rPkt2) = s6 := by
-                have h5p : s5 rPkt = pkt := by
-                  dsimp only [s5, s4, s3, s2, s1, rPkt, rTmp, rAns, rJ, rLen]; simp
+                have h5p : s5 rPkt = pkt := by dsimp only [s5, s4, s3, s2, s1, rPkt, rTmp, rAns, rJ, rLen]; simp
                 have h5l : s5 rLen = List.replicate ans.length true := by
                   dsimp only [s5, s4, s3, rTmp, rAns, rLen]; simp
-                have h5p2 : s5 rPkt2 = [] := by
-                  dsimp only [s5, s4, s3, s2, s1, rIn, rPkt, rTmp, rAns, rJ, rLen, rPkt2]
-                  simp [st0]
+                have h5p2 : s5 rPkt2 = [] := rfl
                 rw [h5p, h5l, h5p2, List.append_nil]
               rw [hs6_eq] at epk2
               have epk3 := sb_packPair (k := 21) (u := rPkt2) (r_v := rTmp) (out := rIn) (scr := rScr)
-                (by decide) (by decide) (by decide) (by decide) (by decide) s6
-                (by dsimp only [s6, s5, s4, s3, s2, s1, rIn, rPkt, rTmp, rAns, rJ, rLen, rPkt2, rScr]
-                    simp [st0])
+                (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) s6
+                rfl
               let s7 := sbUpd s6 rIn
                 (triplePacket (pairPacket pkt (List.replicate ans.length true)) [] j)
               have hs7_eq : sbUpd s6 rIn (pairProof (s6 rPkt2) (s6 rTmp) ++ s6 rIn) = s7 := by
-                have h6p2 : s6 rPkt2 = pairPacket pkt (List.replicate ans.length true) := rfl
-                have h6t : s6 rTmp = pairPacket [] j := by
-                  dsimp only [s6, s5, rTmp, rPkt2]; simp
-                have h6i : s6 rIn = [] := by
-                  dsimp only [s6, s5, s4, s3, s2, s1, rIn, rPkt, rTmp, rAns, rJ, rLen, rPkt2]
-                  simp
-                rw [h6p2, h6t, h6i, List.append_nil]; rfl
+                have h6t : s6 rTmp = pairPacket [] j := by dsimp only [s6, s5, rTmp, rPkt2]; simp
+                have h6i : s6 rIn = [] := rfl
+                rw [show s6 rPkt2 = pairPacket pkt (List.replicate ans.length true) from rfl,
+                  h6t, h6i, List.append_nil]; rfl
               rw [hs7_eq] at epk3
               have ebm := hBM s7 (fun r hr => by
                 dsimp only [s7, s6, s5, s4, s3, s2, s1, rIn, rPkt, rTmp, rAns, rJ, rLen, rPkt2]
                 simp only [sbUpd_eq_ite]
-                have hr12 : r.val ≠ 12 := by omega
-                have hr13 : r.val ≠ 13 := by omega
-                have hr14 : r.val ≠ 14 := by omega
-                have hr15 : r.val ≠ 15 := by omega
-                have hr16 : r.val ≠ 16 := by omega
-                have hr17 : r.val ≠ 17 := by omega
-                have hr18 : r.val ≠ 18 := by omega
-                simp [hr12, hr13, hr14, hr15, hr16, hr17, hr18, st0])
+                simp [show r.val ≠ 12 by omega, show r.val ≠ 13 by omega, show r.val ≠ 14 by omega,
+                  show r.val ≠ 15 by omega, show r.val ≠ 16 by omega, show r.val ≠ 17 by omega,
+                  show r.val ≠ 18 by omega, st0])
               have hs7_12 : s7 rIn =
                   triplePacket (pairPacket pkt (List.replicate ans.length true)) [] j := rfl
               rw [hs7_12] at ebm
@@ -1760,24 +1750,20 @@ theorem inBM_P_Parallel_Oracle_implies_inBM_P_Oracle {O_yes O_no L : Word → Bo
                       (14 * (s5 rPkt).length + 7 * (s5 rLen).length + 20 +
                         (14 * (s6 rPkt2).length + 7 * (s6 rTmp).length + 20 + 1)))))) ≤
                   120 * m ^ D_tot := by
-                have l2a : (s2 rAns).length = ans.length := by dsimp [s2]; rw [sbUpd_ne _ (by decide), sbUpd_self]
-                have l3a : (s3 rAns).length = ans.length := by
-                  dsimp [s3, s2]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_self]
+                have l2a : (s2 rAns).length = ans.length := by dsimp [s2]; rw [tUpdNe rfl, sbUpd_self]
+                have l3a : (s3 rAns).length = ans.length := by dsimp [s3, s2]; rw [tUpdNe rfl, tUpdNe rfl, sbUpd_self]
                 have l4a : (s4 rAns).length = 0 := rfl
-                have l4j : (s4 rJ).length = j.length := by
-                  dsimp [s4, s3, s2]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_self]
+                have l4j : (s4 rJ).length = j.length := by dsimp [s4, s3, s2]; rw [tUpdNe rfl, tUpdNe rfl, sbUpd_self]
                 have l5p : (s5 rPkt).length = pkt.length := by
-                  dsimp [s5, s4, s3, s2, s1]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-                    sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-                    sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_self]
+                  dsimp [s5, s4, s3, s2, s1]; rw [tUpdNe rfl, tUpdNe rfl, tUpdNe rfl, tUpdNe rfl, tUpdNe rfl,
+                    tUpdNe rfl, tUpdNe rfl, sbUpd_self]
                 have l5l : (s5 rLen).length = ans.length := by
-                  dsimp [s5, s4, s3]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_self,
-                    List.length_replicate]
+                  dsimp [s5, s4, s3]; rw [tUpdNe rfl, tUpdNe rfl, sbUpd_self, List.length_replicate]
                 have l6p2 : (s6 rPkt2).length = 2 * pkt.length + ans.length + 1 := by
                   change (pairPacket pkt (List.replicate ans.length true)).length = _
                   rw [pairPacket_length, List.length_replicate]
                 have l6t : (s6 rTmp).length = j.length + 1 := by
-                  dsimp [s6, s5]; rw [sbUpd_ne _ (by decide), sbUpd_self, pairPacket_length, List.length_nil]
+                  dsimp [s6, s5]; rw [tUpdNe rfl, sbUpd_self, pairPacket_length, List.length_nil]
                   omega
                 rw [hw12, l2a, l3a, l4a, l4j, l5p, l5l, l6p2, l6t]
                 exact le_trans (by dsimp [m]; omega) (Nat.mul_le_mul_left 120 hmD)
@@ -1879,8 +1865,8 @@ theorem prop_2_6_tally_NP_parallel {T : Word → Bool} (hT : InBM_Tally_NP T) :
     obtain ⟨p_dec, cd, kd, hp_dec⟩ := sbCompilePairDecider 11 decB fn (CE + 12) (max DE 1)
       (fun x tbl => by
         let st0 : SBState 26 := fun i => if i.val = 12 then x else if i.val = 13 then tbl else []
-        have emv := sb_moveWord (mkFin_ne' (by decide) : rTbl ≠ rTbl24)
-          (mkFin_ne' (by decide) : rTbl ≠ rScr) (mkFin_ne' (by decide) : rTbl24 ≠ rScr) st0 rfl rfl
+        have emv := sb_moveWord (tFinNe rfl : rTbl ≠ rTbl24)
+          (tFinNe rfl : rTbl ≠ rScr) (tFinNe rfl : rTbl24 ≠ rScr) st0 rfl rfl
         let s1 := sbUpd (sbUpd st0 rTbl []) rTbl24 tbl
         have hs1_eq : sbUpd (sbUpd st0 rTbl []) rTbl24 (st0 rTbl) = s1 := rfl
         rw [hs1_eq] at emv
@@ -1996,12 +1982,12 @@ theorem join_tally_NP {T₀ T₁ : Word → Bool}
         (checkBranch p₁ cw₁ kw₁ ct₁ kt₁)
     obtain ⟨CL0, DL0, hL0⟩ := sb_checkPolyLen false 24 cw₀ kw₀
       (rX := rHalf) (rW := rW) (rOut1 := rO1) (rOut2 := rO2)
-      (rBase := rBa) (rPow := rPw) (rScr1 := rS1) (rScr2 := rS2) (by decide)
+      (rBase := rBa) (rPow := rPw) (rScr1 := rS1) (rScr2 := rS2) (tNodup rfl)
     obtain ⟨CL1, DL1, hL1⟩ := sb_checkPolyLen false 24 cw₁ kw₁
       (rX := rHalf) (rW := rW) (rOut1 := rO1) (rOut2 := rO2)
-      (rBase := rBa) (rPow := rPw) (rScr1 := rS1) (rScr2 := rS2) (by decide)
-    obtain ⟨CF0, DF0, hF0⟩ := sb_runFuelBM_poly p₀ ct₀ kt₀ 12 rArg rHalf (by decide) (by decide)
-    obtain ⟨CF1, DF1, hF1⟩ := sb_runFuelBM_poly p₁ ct₁ kt₁ 12 rArg rHalf (by decide) (by decide)
+      (rBase := rBa) (rPow := rPw) (rScr1 := rS1) (rScr2 := rS2) (tNodup rfl)
+    obtain ⟨CF0, DF0, hF0⟩ := sb_runFuelBM_poly p₀ ct₀ kt₀ 12 rArg rHalf (tLe rfl) (tLe rfl)
+    obtain ⟨CF1, DF1, hF1⟩ := sb_runFuelBM_poly p₁ ct₁ kt₁ 12 rArg rHalf (tLe rfl) (tLe rfl)
     let fn : Word → Word → Bool := fun z w =>
       let h := List.replicate (z.length / 2) true
       if z.length % 2 == 0 then
@@ -2021,7 +2007,7 @@ theorem join_tally_NP {T₀ T₁ : Word → Bool}
       have hCeq : C_tot * m ^ D_tot = CL0 * m ^ D_tot + CF0 * 2 ^ DF0 * m ^ D_tot +
           CL1 * m ^ D_tot + CF1 * 2 ^ DF1 * m ^ D_tot + 80 * m ^ D_tot := by dsimp [C_tot]; ring
       have ehp := sb_halveParity (k := 24) (rIn := rZ) (rHalf := rHalf) (rFlag := rFlag)
-        (by decide) (by decide) (by decide) st0 rfl
+        (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) st0 rfl
       have hst0_z : st0 rZ = z := rfl
       rw [hst0_z] at ehp
       let h := List.replicate (z.length / 2) true
@@ -2062,7 +2048,7 @@ theorem join_tally_NP {T₀ T₁ : Word → Bool}
         · have hdec_wl : decide (w.length = cwB * (h.length + 1) ^ kwB) = true := decide_eq_true hwl
           rw [hdec_wl] at eL
           have ec1 := sb_copyWord (k := 24) (src := rW) (dst := rArg) (scr := rS1)
-            (by decide) (by decide) (by decide) s1
+            (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) s1
             (by dsimp only [s1, rZ, rHalf, rS1]; simp [st0])
           let s2 := sbUpd s1 rArg w
           have hs2_eq : sbUpd s1 rArg (s1 rW ++ s1 rArg) = s2 := by
@@ -2070,11 +2056,11 @@ theorem join_tally_NP {T₀ T₁ : Word → Bool}
             rw [hs1_w, h1', List.append_nil]
           rw [hs2_eq] at ec1
           have ec2 := sb_copyWord (k := 24) (src := rHalf) (dst := rArg) (scr := rS1)
-            (by decide) (by decide) (by decide) s2
+            (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) s2
             (by dsimp only [s2, s1, rZ, rHalf, rArg, rS1]; simp [st0])
           let s3 := sbUpd s2 rArg (h ++ w)
           have hs3_eq : sbUpd s2 rArg (s2 rHalf ++ s2 rArg) = s3 := by
-            have h1' : s2 rHalf = h := by dsimp only [s2, rHalf, rArg]; rw [sbUpd_ne _ (by decide), hs1_h]
+            have h1' : s2 rHalf = h := by dsimp only [s2, rHalf, rArg]; rw [tUpdNe rfl, hs1_h]
             have h2' : s2 rArg = w := by simp [s2]
             rw [h1', h2']
           rw [hs3_eq] at ec2
@@ -2088,7 +2074,7 @@ theorem join_tally_NP {T₀ T₁ : Word → Bool}
             simp [hr12, hr13, hr14, hr16, st0])
           have hs3_a : s3 rArg = h ++ w := by simp [s3]
           have hs3_h : s3 rHalf = h := by
-            dsimp only [s3, s2, rHalf, rArg]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hs1_h]
+            dsimp only [s3, s2, rHalf, rArg]; rw [tUpdNe rfl, tUpdNe rfl, hs1_h]
           rw [hs3_a, hs3_h] at eF
           have hbdF : CF * ((h ++ w).length + h.length + 2) ^ DF ≤ CF * 2 ^ DF * m ^ D_tot := by
             have hl : (h ++ w).length + h.length + 2 ≤ 2 * m := by simp [h, m]; omega
@@ -2099,7 +2085,7 @@ theorem join_tally_NP {T₀ T₁ : Word → Bool}
           have h30 : 7 * (s1 rW).length + 5 + (7 * (s2 rHalf).length + 5 + 1) ≤ 30 * m ^ D_tot := by
             have hw' : (s1 rW).length = w.length := congrArg List.length hs1_w
             have hh' : (s2 rHalf).length = h.length := by
-              dsimp only [s2, rHalf, rArg]; rw [sbUpd_ne _ (by decide), hs1_h]
+              dsimp only [s2, rHalf, rArg]; rw [tUpdNe rfl, hs1_h]
             rw [hw', hh']
             exact le_trans (by simp [h, m]; omega) (Nat.mul_le_mul_left 30 hmD)
           cases hev : BinaryMachine.evaluate pB (h ++ w) (ctB * (h.length + 1) ^ ktB) with
@@ -2217,11 +2203,11 @@ theorem join_tally_NP {T₀ T₁ : Word → Bool}
     obtain ⟨p_dec, cd, kd, hp_dec⟩ := sbCompilePairDecider 3 decB fn 60 1 (fun x tbl => by
       let st0 : SBState 18 := fun i => if i.val = 12 then x else if i.val = 13 then tbl else []
       have ec := sb_copyWord (k := 18) (src := rX) (dst := rCopy) (scr := rScr)
-        (by decide) (by decide) (by decide) st0 rfl
+        (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) st0 rfl
       let s1 := sbUpd st0 rCopy x
       have hs1_eq : sbUpd st0 rCopy (st0 rX ++ st0 rCopy) = s1 := by simp [s1, st0, rX, rCopy]
       rw [hs1_eq] at ec
-      have eat := sb_allTrueDestr (k := 18) (rIn := rCopy) (rFlag := rFlag) (by decide) s1 rfl
+      have eat := sb_allTrueDestr (k := 18) (rIn := rCopy) (rFlag := rFlag) (tFinNe rfl) s1 rfl
       have hs1_c : s1 rCopy = x := rfl
       rw [hs1_c] at eat
       let s2 := sbUpd s1 rCopy []
@@ -2231,13 +2217,13 @@ theorem join_tally_NP {T₀ T₁ : Word → Bool}
             (sbUpd s2 rIdx (List.replicate (2 * x.length + if odd then 1 else 0) true))
             (14 * x.length + 12) := by
           have ec1 := sb_copyWord (k := 18) (src := rX) (dst := rIdx) (scr := rScr)
-            (by decide) (by decide) (by decide) s2 rfl
+            (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) s2 rfl
           let s3 := sbUpd s2 rIdx x
           have hs3_eq : sbUpd s2 rIdx (s2 rX ++ s2 rIdx) = s3 := by
             dsimp only [s3, s2, s1, rX, rCopy, rIdx]; simp [st0]
           rw [hs3_eq] at ec1
           have ec2 := sb_copyWord (k := 18) (src := rX) (dst := rIdx) (scr := rScr)
-            (by decide) (by decide) (by decide) s3 rfl
+            (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) s3 rfl
           let s4 := sbUpd s3 rIdx (x ++ x)
           have hs4_eq : sbUpd s3 rIdx (s3 rX ++ s3 rIdx) = s4 := by
             dsimp only [s4, s3, s2, s1, rX, rCopy, rIdx]; simp [st0]
@@ -2271,7 +2257,7 @@ theorem join_tally_NP {T₀ T₁ : Word → Bool}
             exact sb_weaken (sb_seq1 ec1 (sb_seq1 ec2 ep)) (by omega)
         let s5 := sbUpd s2 rIdx (List.replicate (2 * x.length + if odd then 1 else 0) true)
         have eidx := sb_indexBoolList (k := 18) (rIdx := rIdx) (rLst := rTbl) (rFlag := rFlag)
-          (by decide) (by decide) (by decide) s5 rfl
+          (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) s5 rfl
         have hs5_idx : s5 rIdx = List.replicate (2 * x.length + if odd then 1 else 0) true := rfl
         have hs5_tbl : s5 rTbl = tbl := rfl
         rw [hs5_idx, hs5_tbl, List.length_replicate] at eidx
@@ -2346,9 +2332,9 @@ theorem natSqrt_pack2 (m c : Nat) :
     dsimp [pack2]
     omega
   have hlt : Nat.sqrt (pack2 m c) < m + c + 1 := by
-    rw [Nat.sqrt_lt']
-    dsimp [pack2]
-    nlinarith
+    rw [Nat.sqrt_lt']; dsimp [pack2]
+    calc (m + c) * (m + c) + c < (m + c) * (m + c) + (2 * (m + c) + 1) := by omega
+      _ = (m + c + 1) ^ 2 := by ring
   have hsq : Nat.sqrt (pack2 m c) = m + c := by omega
   refine ⟨hsq, ?_⟩
   rw [hsq]
@@ -2577,8 +2563,8 @@ private theorem verifyTallyLoop_spec (p₁ : BinaryMachine.Program) (cw₁ kw₁
             st' vtCnt = List.replicate (cnt + tbl_rem.count true) true ∧ st' vtScr = []) := by
   obtain ⟨Cchk, Dchk, hChk⟩ := sb_checkPolyLen false 37 cw₁ kw₁
     (rX := vtI) (rW := vtWi) (rOut1 := vtOut1) (rOut2 := vtOut2)
-    (rBase := vtBase) (rPow := vtPow) (rScr1 := vtScr1) (rScr2 := vtScr2) (by decide)
-  obtain ⟨Cbm, Dbm, hBM⟩ := sb_runFuelBM_poly p₁ ct₁ kt₁ 25 vtConcat vtI (by decide) (by decide)
+    (rBase := vtBase) (rPow := vtPow) (rScr1 := vtScr1) (rScr2 := vtScr2) (tNodup rfl)
+  obtain ⟨Cbm, Dbm, hBM⟩ := sb_runFuelBM_poly p₁ ct₁ kt₁ 25 vtConcat vtI (tLe rfl) (tLe rfl)
   let D_step := 2 * max Dchk Dbm + 2
   let C_step := Cchk + Cbm + 200
   refine ⟨C_step, D_step, by dsimp [D_step]; omega, ?_⟩
@@ -2597,8 +2583,8 @@ private theorem verifyTallyLoop_spec (p₁ : BinaryMachine.Program) (cw₁ kw₁
     induction tbl_rem with
     | nil =>
         intro ws_rem cW i cnt st hTbl hWs hI hCnt hC hclean _ _
-        have hFail0 : st vtFail = [] := hclean vtFail (by decide) (by decide) (by decide) (by decide) (by decide)
-        have hScr0 : st vtScr = [] := hclean vtScr (by decide) (by decide) (by decide) (by decide) (by decide)
+        have hFail0 : st vtFail = [] := tClean5 hclean vtFail rfl
+        have hScr0 : st vtScr = [] := tClean5 hclean vtScr rfl
         refine ⟨st, sb_weaken (sb_loop_exit (sb_ifPop_empty hTbl (sb_ret 0 st))) ?_, ?_, hC, ?_⟩
         · simp only [List.length_nil, Nat.zero_add, Nat.one_mul]; omega
         · simp [checkTallyCert, hFail0]
@@ -2639,18 +2625,14 @@ private theorem verifyTallyLoop_spec (p₁ : BinaryMachine.Program) (cw₁ kw₁
         | true =>
             let s1 := sbUpd st vtTbl rest
             have hs1_Ws : s1 vtWs = ws_rem := by simp [s1, hWs]
-            have hs1_Wi : s1 vtWi = [] := by
-              simp [s1, hclean vtWi (by decide) (by decide) (by decide) (by decide) (by decide)]
-            have hs1_WN : s1 vtWsNext = [] := by
-              simp [s1, hclean vtWsNext (by decide) (by decide) (by decide) (by decide) (by decide)]
-            have hs1_Scr : s1 vtScr = [] := by
-              simp [s1, hclean vtScr (by decide) (by decide) (by decide) (by decide) (by decide)]
-            have hs1_Fail : s1 vtFail = [] := by
-              simp [s1, hclean vtFail (by decide) (by decide) (by decide) (by decide) (by decide)]
+            have hs1_Wi : s1 vtWi = [] := by simp [s1, tClean5 hclean vtWi rfl]
+            have hs1_WN : s1 vtWsNext = [] := by simp [s1, tClean5 hclean vtWsNext rfl]
+            have hs1_Scr : s1 vtScr = [] := by simp [s1, tClean5 hclean vtScr rfl]
+            have hs1_Fail : s1 vtFail = [] := by simp [s1, tClean5 hclean vtFail rfl]
             have hs1_C : s1 vtC = cW := by simp [s1, hC]
             obtain ⟨s2, eu, hu_some, hu_none⟩ := sb_unpackPairTotal (k := 37)
               (pkt := vtWs) (rU := vtWi) (rV := vtWsNext) (rScr := vtScr)
-              (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+              (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) (tFinNe rfl)
               s1 hs1_Wi hs1_WN hs1_Scr
             cases hup : unpackPairProof ws_rem with
             | none =>
@@ -2666,8 +2648,11 @@ private theorem verifyTallyLoop_spec (p₁ : BinaryMachine.Program) (cw₁ kw₁
                     ((true :: rest).length + 1) * (C_step * P ^ D_step + 4) := by
                   have hpow1 : P ≤ P ^ D_step := Nat.le_self_pow (by dsimp [D_step]; omega) P
                   have hlin : 20 * ws_rem.length + 33 ≤ C_step * P ^ D_step := by
-                    have : 20 * ws_rem.length + 33 ≤ 20 * P + 33 := by omega
-                    dsimp [C_step]; nlinarith
+                    have h200 : 20 * ws_rem.length + 33 ≤ 200 * P ^ D_step :=
+                      le_trans (by omega) (Nat.mul_le_mul_left 200 hpow1)
+                    have hc : 200 * P ^ D_step ≤ C_step * P ^ D_step :=
+                      Nat.mul_le_mul_right _ (by dsimp [C_step]; omega)
+                    exact le_trans h200 hc
                   have hmul : C_step * P ^ D_step + 4 ≤
                       ((true :: rest).length + 1) * (C_step * P ^ D_step + 4) :=
                     Nat.le_mul_of_pos_left _ (by simp)
@@ -2686,7 +2671,7 @@ private theorem verifyTallyLoop_spec (p₁ : BinaryMachine.Program) (cw₁ kw₁
                 have hs2_WN : s2 vtWsNext = ws1 := by simp [hs2_eq]
                 have hs2_Scr : s2 vtScr = [] := by simp [hs2_eq, hs1_Scr]
                 have emv := sb_moveWord (k := 37) (src := vtWsNext) (dst := vtWs) (scr := vtScr)
-                  (by decide) (by decide) (by decide) s2 hs2_Ws hs2_Scr
+                  (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) s2 hs2_Ws hs2_Scr
                 let s3 := sbUpd (sbUpd s2 vtWsNext []) vtWs (s2 vtWsNext)
                 have hs3_I : s3 vtI = List.replicate i true := by
                   simp [s3, hs2_eq, s1, hI]
@@ -2699,16 +2684,16 @@ private theorem verifyTallyLoop_spec (p₁ : BinaryMachine.Program) (cw₁ kw₁
                   simp only [s3, hs2_eq, s1, sbUpd_val]
                   split_ifs <;> first | rfl | exact False.elim (by omega) | exact hclean r h1 h2 h3 h4 h5
                 have ech := hChk s3
-                  (hs3_other vtOut1 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
-                  (hs3_other vtOut2 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
-                  (hs3_other vtBase (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
-                  (hs3_other vtPow (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
-                  (hs3_other vtScr1 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
-                  (hs3_other vtScr2 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
+                  (tClean6 hs3_other vtOut1 rfl)
+                  (tClean6 hs3_other vtOut2 rfl)
+                  (tClean6 hs3_other vtBase rfl)
+                  (tClean6 hs3_other vtPow rfl)
+                  (tClean6 hs3_other vtScr1 rfl)
+                  (tClean6 hs3_other vtScr2 rfl)
                 simp only [Bool.false_eq_true, ↓reduceIte, hs3_I, hs3_Wi, List.length_replicate] at ech
                 have hiP : i ≤ P := by simp only [List.length_cons] at hiLen; omega
                 have hpow4 : (4 * P) ^ Dchk ≤ P ^ D_step ∧ (4 * P) ^ Dbm ≤ P ^ D_step := by
-                  have h4P : 4 * P ≤ P * P := by nlinarith
+                  have h4P : 4 * P ≤ P * P := Nat.mul_le_mul_right P hP
                   have hP_le : ∀ d, d ≤ max Dchk Dbm → (4 * P) ^ d ≤ P ^ D_step := by
                     intro d hd
                     have h1 : (4 * P) ^ d ≤ (P * P) ^ d := Nat.pow_le_pow_left h4P _
@@ -2724,18 +2709,18 @@ private theorem verifyTallyLoop_spec (p₁ : BinaryMachine.Program) (cw₁ kw₁
                 by_cases hwl : w0.length = cw₁ * (i + 1) ^ kw₁
                 · simp only [hwl, decide_true, ↓reduceIte] at ech
                   have hs3_Scr : s3 vtScr = [] :=
-                    hs3_other vtScr (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+                    tClean6 hs3_other vtScr rfl
                   have ecp1 := sb_copyWord (k := 37) (src := vtWi) (dst := vtConcat) (scr := vtScr)
-                    (by decide) (by decide) (by decide) s3 hs3_Scr
+                    (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) s3 hs3_Scr
                   let s4 := sbUpd s3 vtConcat (s3 vtWi ++ s3 vtConcat)
                   have hs4_Scr : s4 vtScr = [] := by simp [s4, hs3_Scr]
                   have ecp2 := sb_copyWord (k := 37) (src := vtI) (dst := vtConcat) (scr := vtScr)
-                    (by decide) (by decide) (by decide) s4 hs4_Scr
+                    (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) s4 hs4_Scr
                   let s5 := sbUpd s4 vtConcat (s4 vtI ++ s4 vtConcat)
                   have hs5_I : s5 vtI = List.replicate i true := by simp [s5, s4, hs3_I]
                   have hs5_Concat : s5 vtConcat = List.replicate i true ++ w0 := by
                     have h3c : s3 vtConcat = [] :=
-                      hs3_other vtConcat (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+                      tClean6 hs3_other vtConcat rfl
                     simp [s5, s4, hs3_I, hs3_Wi, h3c]
                   have ebm := hBM s5 (fun r hr => by
                     simp only [s5, s4, sbUpd_val]
@@ -2754,13 +2739,12 @@ private theorem verifyTallyLoop_spec (p₁ : BinaryMachine.Program) (cw₁ kw₁
                             ((2 * (i + w0.length) + 2) + ((2 * w0.length + 2) + 4)))))))) ≤
                         C_step * P ^ D_step := by
                     have hlin : 20 * ws_rem.length + 6 * ws1.length + 11 * w0.length + 9 * i + 53 ≤
-                        200 * P ^ D_step := by
-                      have : 20 * ws_rem.length + 6 * ws1.length + 11 * w0.length + 9 * i + 53 ≤
-                          200 * P := by omega
-                      nlinarith
-                    dsimp [C_step]
+                        200 * P ^ D_step := le_trans (by omega) (Nat.mul_le_mul_left 200 hP_pow)
+                    have hCeq : C_step * P ^ D_step =
+                        Cchk * P ^ D_step + Cbm * P ^ D_step + 200 * P ^ D_step := by
+                      dsimp [C_step]; ring
                     simp only [List.length_append, List.length_replicate] at hbm_step ⊢
-                    nlinarith
+                    linarith only [hlin, hchk_step, hbm_step, hCeq]
                   by_cases hev : BinaryMachine.evaluate p₁ (List.replicate i true ++ w0)
                       (ct₁ * (i + 1) ^ kt₁) = some true
                   · have hev_m : (match BinaryMachine.evaluate p₁ (List.replicate i true ++ w0)
@@ -2786,16 +2770,13 @@ private theorem verifyTallyLoop_spec (p₁ : BinaryMachine.Program) (cw₁ kw₁
                       sb_ifPop_true hTbl (sb_seq2_0 eu
                         (sb_seq1 emv (sb_seq2_0 ech (sb_seq1 ecp1 (sb_seq1 ecp2 (sb_seq3_0 ebm
                           (sb_seq1 ecl1 (sb_seq1 ecl2 (sb_seq1 ep1 (sb_seq1 ep2 (sb_ret 1 s9)))))))))))
-                    have hs9_Tbl : s9 vtTbl = rest := by
-                      simp [s9, s8, s7, s6, s5, s4, s3, hs2_eq, s1]
-                    have hs9_Ws : s9 vtWs = ws1 := by
-                      simp [s9, s8, s7, s6, s5, s4, s3, hs2_eq]
+                    have hs9_Tbl : s9 vtTbl = rest := by simp [s9, s8, s7, s6, s5, s4, s3, hs2_eq, s1]
+                    have hs9_Ws : s9 vtWs = ws1 := by simp [s9, s8, s7, s6, s5, s4, s3, hs2_eq]
                     have hs9_I : s9 vtI = List.replicate (i + 1) true := by
                       simp [s9, s8, s7, s6, s5, s4, hs3_I, List.replicate_succ]
                     have hs9_Cnt : s9 vtCnt = List.replicate (cnt + 1) true := by
                       simp [s9, s8, s7, s6, s5, s4, s3, hs2_eq, s1, hCnt, List.replicate_succ]
-                    have hs9_C : s9 vtC = cW := by
-                      simp [s9, s8, s7, s6, s5, s4, hs3_C]
+                    have hs9_C : s9 vtC = cW := by simp [s9, s8, s7, s6, s5, s4, hs3_C]
                     have hs9_clean : ∀ r : Fin 37,
                         r.val ≠ 16 → r.val ≠ 17 → r.val ≠ 18 → r.val ≠ 19 → r.val ≠ 15 → s9 r = [] := by
                       intro r h1 h2 h3 h4 h5
@@ -2884,13 +2865,16 @@ private theorem verifyTallyLoop_spec (p₁ : BinaryMachine.Program) (cw₁ kw₁
                       (Cchk * (i + w0.length + 2) ^ Dchk + (1 + 1)))) ≤
                       ((true :: rest).length + 1) * (C_step * P ^ D_step + 4) := by
                     rw [hs2_WN]
-                    have hlin : 20 * ws_rem.length + 6 * ws1.length + 37 ≤ 200 * P ^ D_step := by
-                      have : 20 * ws_rem.length + 6 * ws1.length + 37 ≤ 200 * P := by omega
-                      nlinarith
+                    have hlin : 20 * ws_rem.length + 6 * ws1.length + 37 ≤ 200 * P ^ D_step :=
+                      le_trans (by omega) (Nat.mul_le_mul_left 200 hP_pow)
+                    have hCeq : C_step * P ^ D_step =
+                        Cchk * P ^ D_step + Cbm * P ^ D_step + 200 * P ^ D_step := by
+                      dsimp [C_step]; ring
                     have hmul : C_step * P ^ D_step + 4 ≤
                         ((true :: rest).length + 1) * (C_step * P ^ D_step + 4) :=
                       Nat.le_mul_of_pos_left _ (by simp)
-                    dsimp [C_step] at hmul ⊢; nlinarith
+                    have hcbm : 0 ≤ Cbm * P ^ D_step := Nat.zero_le _
+                    linarith only [hlin, hchk_step, hCeq, hmul, hcbm]
                   refine ⟨s4, sb_weaken (sb_loop_exit e_body) hbd, ?_, hs4_C, ?_⟩
                   · simp [checkTallyCert, hup, hwl, hs4_Fail]
                   · simp [checkTallyCert, hup, hwl]
@@ -2913,8 +2897,10 @@ theorem buildVerifyTallyProg (p₁ : BinaryMachine.Program) (cw₁ kw₁ ct₁ k
     have hP_le : P ≤ 2 * (mc.length + tw.length + 2) := by dsimp [P]; omega
     have hpow := Nat.pow_le_pow_left hP_le (D_step + 1)
     rw [Nat.mul_pow] at hpow
-    dsimp [C_top, D_top]
-    nlinarith
+    calc (C_step + 100) * P ^ (D_step + 1)
+        ≤ (C_step + 100) * (2 ^ (D_step + 1) * (mc.length + tw.length + 2) ^ (D_step + 1)) :=
+          Nat.mul_le_mul_left _ hpow
+      _ = C_top * (mc.length + tw.length + 2) ^ D_top := by dsimp [C_top, D_top]; ring
   have hP_le_pow : P ≤ P ^ (D_step + 1) := Nat.le_self_pow (by omega) P
   let st0 : SBState 37 := fun i : Fin 37 => if i.val = 12 then mc else if i.val = 13 then tw else []
   have hst0_Scr : st0 vtScr = [] := by simp [st0]
@@ -2922,9 +2908,8 @@ theorem buildVerifyTallyProg (p₁ : BinaryMachine.Program) (cw₁ kw₁ ct₁ k
   have hst0_C : st0 vtC = [] := by simp [st0]
   have hst0_MC : st0 vtMC = mc := by simp [st0]
   have hst0_TW : st0 vtTW = tw := by simp [st0]
-  obtain ⟨s1, eu1, hu1_some, hu1_none⟩ := sb_unpackPairTotal (k := 37)
-    (pkt := vtMC) (rU := vtM) (rV := vtC) (rScr := vtScr)
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+  obtain ⟨s1, eu1, hu1_some, hu1_none⟩ := sb_unpackPairTotal (k := 37) (pkt := vtMC) (rU := vtM)
+    (rV := vtC) (rScr := vtScr) (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) (tFinNe rfl)
     st0 hst0_M hst0_C hst0_Scr
   cases hup1 : unpackPairProof mc with
   | none =>
@@ -2932,7 +2917,8 @@ theorem buildVerifyTallyProg (p₁ : BinaryMachine.Program) (cw₁ kw₁ ct₁ k
       have hpred : tallyCertPred p₁ cw₁ kw₁ ct₁ kt₁ mc tw = false := by simp [tallyCertPred, hup1]
       rw [hpred]
       refine ⟨s1, sb_weaken (sb_seq2_1 eu1 (sb_ret 0 s1)) ?_⟩
-      have h1 : 100 * P ≤ (C_step + 100) * P ^ (D_step + 1) := by nlinarith
+      have h1 : 100 * P ≤ (C_step + 100) * P ^ (D_step + 1) :=
+        le_trans (Nat.mul_le_mul_left 100 hP_le_pow) (Nat.mul_le_mul_right _ (by omega))
       have h2 : 20 * mc.length + 30 + 1 ≤ 100 * P := by dsimp [P]; omega
       exact le_trans (le_trans h2 h1) hCP
   | some mc_pr =>
@@ -2944,17 +2930,17 @@ theorem buildVerifyTallyProg (p₁ : BinaryMachine.Program) (cw₁ kw₁ ct₁ k
       have hs1_Tbl : s1 vtTbl = [] := by simp [hs1_eq, st0]
       have hs1_Ws : s1 vtWs = [] := by simp [hs1_eq, st0]
       have hs1_Scr : s1 vtScr = [] := by simp [hs1_eq, hst0_Scr]
-      obtain ⟨s2, eu2, hu2_some, hu2_none⟩ := sb_unpackPairTotal (k := 37)
-        (pkt := vtTW) (rU := vtTbl) (rV := vtWs) (rScr := vtScr)
-        (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-        s1 hs1_Tbl hs1_Ws hs1_Scr
+      obtain ⟨s2, eu2, hu2_some, hu2_none⟩ := sb_unpackPairTotal (k := 37) (pkt := vtTW) (rU := vtTbl)
+        (rV := vtWs) (rScr := vtScr) (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) (tFinNe rfl)
+        (tFinNe rfl) s1 hs1_Tbl hs1_Ws hs1_Scr
       cases hup2 : unpackPairProof tw with
       | none =>
           rw [hs1_TW, hup2] at eu2 hu2_none
           have hpred : tallyCertPred p₁ cw₁ kw₁ ct₁ kt₁ mc tw = false := by simp [tallyCertPred, hup1, hup2]
           rw [hpred]
           refine ⟨s2, sb_weaken (sb_seq2_0 eu1 (sb_seq2_1 eu2 (sb_ret 0 s2))) ?_⟩
-          have h1 : 100 * P ≤ (C_step + 100) * P ^ (D_step + 1) := by nlinarith
+          have h1 : 100 * P ≤ (C_step + 100) * P ^ (D_step + 1) :=
+        le_trans (Nat.mul_le_mul_left 100 hP_le_pow) (Nat.mul_le_mul_right _ (by omega))
           have h2 : 20 * mc.length + 30 + (20 * tw.length + 30 + 1) ≤ 100 * P := by dsimp [P]; omega
           exact le_trans (le_trans h2 h1) hCP
       | some tw_pr =>
@@ -2970,17 +2956,15 @@ theorem buildVerifyTallyProg (p₁ : BinaryMachine.Program) (cw₁ kw₁ ct₁ k
           have hs2_Out2 : s2 vtOut2 = [] := by simp [hs2_eq, hs1_eq, st0]
           have hs2_Scr : s2 vtScr = [] := by simp [hs2_eq, hs1_Scr]
           have e_o1 := sb_pushLenOnes (src := vtTbl) (dst := vtOut1) (scr := vtScr)
-            (by decide) (by decide) (by decide) s2 hs2_Scr
+            (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) s2 hs2_Scr
           let s3 := sbUpd s2 vtOut1 (List.replicate (s2 vtTbl).length true ++ s2 vtOut1)
-          have hs3_Scr : s3 vtScr = [] := by simp [s3, hs2_Scr]
           have e_o2 := sb_pushLenOnes (src := vtM) (dst := vtOut2) (scr := vtScr)
-            (by decide) (by decide) (by decide) s3 hs3_Scr
+            (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) s3 (by simp [s3, hs2_Scr])
           let s4 := sbUpd s3 vtOut2 (List.replicate (s3 vtM).length true ++ s3 vtOut2)
           have e_cm := sb_clear vtM s4
           let s5 := sbUpd s4 vtM []
-          have hs5_Scr : s5 vtScr = [] := by simp [s5, s4, hs3_Scr]
           have e_eq := sb_unaryEqClean (rA := vtOut1) (rB := vtOut2) (rScr := vtScr)
-            (by decide) (by decide) (by decide) s5 hs5_Scr
+            (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) s5 (by simp [s5, s4, s3, hs2_Scr])
           have hs5_o1 : (s5 vtOut1).length = tbl.length := by simp [s5, s4, s3, hs2_Tbl, hs2_Out1]
           have hs5_o2 : (s5 vtOut2).length = mW.length := by simp [s5, s4, s3, hs2_M, hs2_Out2]
           rw [hs5_o1, hs5_o2] at e_eq
@@ -3009,8 +2993,10 @@ theorem buildVerifyTallyProg (p₁ : BinaryMachine.Program) (cw₁ kw₁ ct₁ k
                     · rw [sbUpd_val_ne _ _ h12]; simp [st0, h12, h13]
           have hs6_clean : ∀ r : Fin 37, r.val ≠ 16 → r.val ≠ 17 → r.val ≠ 18 →
               r.val ≠ 19 → r.val ≠ 15 → s6 r = [] := fun r h1 h2 _ _ h5 => hs6_all r h1 h2 h5
-          have hs6_I : s6 vtI = List.replicate 0 true := hs6_all vtI (by decide) (by decide) (by decide)
-          have hs6_Cnt : s6 vtCnt = List.replicate 0 true := hs6_all vtCnt (by decide) (by decide) (by decide)
+          have hs6_I : s6 vtI = List.replicate 0 true := tClean3 hs6_all vtI rfl
+          have hs6_Cnt : s6 vtCnt = List.replicate 0 true := tClean3 hs6_all vtCnt rfl
+          have h3M : s3 vtM = mW := by simp [s3, hs2_M]
+          have h4M : s4 vtM = mW := by simp [s4, h3M]
           by_cases hlen_eq : tbl.length = mW.length
           · simp only [beq_iff_eq, hlen_eq, ↓reduceIte] at e_eq
             obtain ⟨st', e_lp, hF', hC', hCnt'⟩ := hloop P hP4 tbl ws cW 0 0 s6
@@ -3020,12 +3006,17 @@ theorem buildVerifyTallyProg (p₁ : BinaryMachine.Program) (cw₁ kw₁ ct₁ k
                 P * (C_step * P ^ D_step + 4) := Nat.mul_le_mul_right _ (by omega)
             have hstep2 : P * (C_step * P ^ D_step + 4) ≤ (C_step + 4) * P ^ (D_step + 1) := by
               have hps : P ^ (D_step + 1) = P * P ^ D_step := Nat.pow_succ'
-              rw [hps]; nlinarith
+              have hP4 : 4 * P ≤ 4 * (P * P ^ D_step) :=
+                Nat.mul_le_mul_left 4 (Nat.le_mul_of_pos_right P (Nat.one_le_pow _ _ (by omega)))
+              rw [hps]; calc P * (C_step * P ^ D_step + 4)
+                  = C_step * (P * P ^ D_step) + 4 * P := by ring
+                _ ≤ C_step * (P * P ^ D_step) + 4 * (P * P ^ D_step) := Nat.add_le_add_left hP4 _
+                _ = (C_step + 4) * (P * P ^ D_step) := by ring
             by_cases hck : checkTallyCert p₁ cw₁ kw₁ ct₁ kt₁ 0 tbl ws = true
             · simp only [hck, ↓reduceIte] at hF'
               have hcnt_scr := hCnt' hck
               have ele := sb_unaryLeClean (k := 37) (rA := vtC) (rB := vtCnt) (rScr := vtScr)
-                (by decide) (by decide) (by decide) st' hcnt_scr.2
+                (tFinNe rfl) (tFinNe rfl) (tFinNe rfl) st' hcnt_scr.2
               rw [hC', hcnt_scr.1, List.length_replicate, Nat.zero_add] at ele
               let st_fin := sbUpd (sbUpd st' vtC []) vtCnt []
               have hbd : (20 * mc.length + 30) + ((20 * tw.length + 30) + ((7 * (s2 vtTbl).length + 7) +
@@ -3033,16 +3024,14 @@ theorem buildVerifyTallyProg (p₁ : BinaryMachine.Program) (cw₁ kw₁ ct₁ k
                     ((6 * mW.length + 4 * mW.length + 14) + ((tbl.length + 1) * (C_step * P ^ D_step + 4) +
                       (1 + ((6 * cW.length + 4 * (tbl.count true) + 14) + 1)))))))) ≤
                   C_top * (mc.length + tw.length + 2) ^ D_top := by
-                have h3M : s3 vtM = mW := by simp [s3, hs2_M]
-                have h4M : s4 vtM = mW := by simp [s4, h3M]
                 rw [hs2_Tbl, h3M, h4M]
                 have hcnt_le : tbl.count true ≤ tbl.length := List.count_le_length
                 have hpre : 20 * mc.length + 30 + (20 * tw.length + 30 + (7 * tbl.length + 7 +
                     (7 * mW.length + 7 + (2 * mW.length + 2 + (6 * mW.length + 4 * mW.length + 14))))) +
                     (1 + (6 * cW.length + 4 * tbl.count true + 14 + 1)) ≤ 96 * P := by omega
-                have h96 : 96 * P ≤ 96 * P ^ (D_step + 1) := by nlinarith
-                have htmp : (tbl.length + 1) * (C_step * P ^ D_step + 4) ≤
-                    (C_step + 4) * P ^ (D_step + 1) := le_trans hstep1 hstep2
+                have h96 : 96 * P ≤ 96 * P ^ (D_step + 1) := Nat.mul_le_mul_left 96 hP_le_pow
+                have htmp : (tbl.length + 1) * (C_step * P ^ D_step + 4) ≤ (C_step + 4) * P ^ (D_step + 1) :=
+                  le_trans hstep1 hstep2
                 have hadd : (C_step + 4) * P ^ (D_step + 1) + 96 * P ^ (D_step + 1) =
                     (C_step + 100) * P ^ (D_step + 1) := by ring
                 exact le_trans (by linarith) hCP
@@ -3065,15 +3054,13 @@ theorem buildVerifyTallyProg (p₁ : BinaryMachine.Program) (cw₁ kw₁ ct₁ k
                     ((6 * mW.length + 4 * mW.length + 14) +
                       ((tbl.length + 1) * (C_step * P ^ D_step + 4) + (1 + 1))))))) ≤
                   C_top * (mc.length + tw.length + 2) ^ D_top := by
-                have h3M : s3 vtM = mW := by simp [s3, hs2_M]
-                have h4M : s4 vtM = mW := by simp [s4, h3M]
                 rw [hs2_Tbl, h3M, h4M]
                 have hpre : 20 * mc.length + 30 + (20 * tw.length + 30 + (7 * tbl.length + 7 +
                     (7 * mW.length + 7 + (2 * mW.length + 2 + (6 * mW.length + 4 * mW.length + 14))))) +
                     (1 + 1) ≤ 96 * P := by omega
-                have h96 : 96 * P ≤ 96 * P ^ (D_step + 1) := by nlinarith
-                have htmp : (tbl.length + 1) * (C_step * P ^ D_step + 4) ≤
-                    (C_step + 4) * P ^ (D_step + 1) := le_trans hstep1 hstep2
+                have h96 : 96 * P ≤ 96 * P ^ (D_step + 1) := Nat.mul_le_mul_left 96 hP_le_pow
+                have htmp : (tbl.length + 1) * (C_step * P ^ D_step + 4) ≤ (C_step + 4) * P ^ (D_step + 1) :=
+                  le_trans hstep1 hstep2
                 have hadd : (C_step + 4) * P ^ (D_step + 1) + 96 * P ^ (D_step + 1) =
                     (C_step + 100) * P ^ (D_step + 1) := by ring
                 exact le_trans (by linarith) hCP
@@ -3088,10 +3075,9 @@ theorem buildVerifyTallyProg (p₁ : BinaryMachine.Program) (cw₁ kw₁ ct₁ k
                 ((7 * (s3 vtM).length + 7) + ((2 * (s4 vtM).length + 2) +
                   ((6 * tbl.length + 4 * mW.length + 14) + 1))))) ≤
                 C_top * (mc.length + tw.length + 2) ^ D_top := by
-              have h3M : s3 vtM = mW := by simp [s3, hs2_M]
-              have h4M : s4 vtM = mW := by simp [s4, h3M]
               rw [hs2_Tbl, h3M, h4M]
-              have h1 : 100 * P ≤ (C_step + 100) * P ^ (D_step + 1) := by nlinarith
+              have h1 : 100 * P ≤ (C_step + 100) * P ^ (D_step + 1) :=
+        le_trans (Nat.mul_le_mul_left 100 hP_le_pow) (Nat.mul_le_mul_right _ (by omega))
               have h2 : (20 * mc.length + 30) + ((20 * tw.length + 30) + ((7 * tbl.length + 7) +
                   ((7 * mW.length + 7) + ((2 * mW.length + 2) +
                     ((6 * tbl.length + 4 * mW.length + 14) + 1))))) ≤ 100 * P := by omega
@@ -3161,21 +3147,25 @@ theorem sb_checkPack2Eq {k : Nat} {rM rC rN rOut rTmp1 rTmp2 rScr : Fin k}
         · subst hrO; simp [sbUpd_val, hrT1', hrN', ho]
         · have hrO' : r.val ≠ rOut.val := Fin.val_ne_of_ne hrO
           simp [s3, s2, sbUpd_val, hrT1', hrO', hrN', hs1_oth r hrO]
-  have hpk_le : pack2 (st rM).length (st rC).length ≤
-      ((st rM).length + (st rC).length + (st rN).length + 2) ^ 2 := by
-    dsimp [pack2]; nlinarith
+  set S := (st rM).length + (st rC).length + (st rN).length + 2
+  have hpk_le : pack2 (st rM).length (st rC).length ≤ S ^ 2 := by
+    dsimp [pack2]
+    have hsq : ((st rM).length + (st rC).length) ^ 2 + (st rC).length ≤
+        ((st rM).length + (st rC).length + 1) ^ 2 := by
+      have : (st rC).length ≤ 2 * ((st rM).length + (st rC).length) + 1 := by omega
+      linarith only [this, show ((st rM).length + (st rC).length + 1) ^ 2 =
+        ((st rM).length + (st rC).length) ^ 2 + (2 * ((st rM).length + (st rC).length) + 1) by ring]
+    rw [← Nat.pow_two]; exact le_trans hsq (Nat.pow_le_pow_left (by omega) 2)
   have hbd : 20 * ((st rM).length + (st rC).length + 2) ^ 2 + ((7 * (s1 rN).length + 7) +
       ((2 * (s2 rN).length + 2) + (6 * (pack2 (st rM).length (st rC).length) + 4 * (st rN).length + 14))) ≤
-      45 * ((st rM).length + (st rC).length + (st rN).length + 2) ^ 2 := by
+      45 * S ^ 2 := by
     have h2N : s2 rN = st rN := by simp [s2, sbUpd_val, hNT1, hs1_N]
     rw [hs1_N, h2N]
-    have hpow1 : (st rM).length + (st rC).length + 2 ≤
-        (st rM).length + (st rC).length + (st rN).length + 2 := by omega
-    have hpow2 : ((st rM).length + (st rC).length + 2) ^ 2 ≤
-        ((st rM).length + (st rC).length + (st rN).length + 2) ^ 2 := Nat.pow_le_pow_left hpow1 2
-    have hlin : (st rN).length ≤ ((st rM).length + (st rC).length + (st rN).length + 2) ^ 2 := by nlinarith
-    have h1 : 1 ≤ ((st rM).length + (st rC).length + (st rN).length + 2) ^ 2 := by nlinarith
-    nlinarith
+    have hpow2 : ((st rM).length + (st rC).length + 2) ^ 2 ≤ S ^ 2 := Nat.pow_le_pow_left (by omega) 2
+    have hS : 2 ≤ S := by omega
+    have hS2 : 2 * S ≤ S ^ 2 := by rw [Nat.pow_two]; exact Nat.mul_le_mul_right S hS
+    have hN : (st rN).length ≤ S := by omega
+    linarith only [hpow2, hpk_le, hS2, hN, hS]
   rw [hfin_eq] at e_eq
   have he_bool : (if (pack2 (st rM).length (st rC).length == (st rN).length) = true then (0 : Fin 2) else 1) =
       if decide (pack2 (st rM).length (st rC).length = (st rN).length) then 0 else 1 := by

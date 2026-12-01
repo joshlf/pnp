@@ -41,6 +41,32 @@ open PNP.ParisWilkieAC0FregeIndependence
 open PNP.SecondOrderBoundedArith
 open PNP.TC0Frege
 
+private theorem p2_pos {B : Nat} (hB : 2 ≤ B) : 0 < B :=
+  Nat.lt_of_lt_of_le (Nat.zero_lt_succ 1) hB
+private theorem p2_one_le {B : Nat} (hB : 2 ≤ B) : 1 ≤ B := p2_pos hB
+private theorem p2_pow_pos {B k : Nat} (hB : 2 ≤ B) : 0 < B ^ k := Nat.pow_pos (p2_pos hB)
+private theorem p2_pow_le {B a b : Nat} (hB : 2 ≤ B) (h : a ≤ b) : B ^ a ≤ B ^ b :=
+  Nat.pow_le_pow_right (p2_pos hB) h
+private theorem p2_mul_pow_le {B S a b : Nat} (hB : 2 ≤ B) (h : a ≤ b) : B ^ a * S ≤ B ^ b * S :=
+  Nat.mul_le_mul_right S (p2_pow_le hB h)
+private theorem p2_le_mul_pow {B S k : Nat} (hB : 2 ≤ B) (hS : 1 ≤ S) : 1 ≤ B ^ k * S :=
+  Nat.mul_pos (p2_pow_pos hB) hS
+private theorem p2_pow2_ge4 {B : Nat} (hB : 2 ≤ B) : 4 ≤ B ^ 2 := by
+  rw [Nat.pow_two]; exact Nat.mul_le_mul hB hB
+private theorem p2_two_le_mul_pow {B s : Nat} (hB : 2 ≤ B) (hs : 1 ≤ s) : 2 ≤ B ^ 2 * s :=
+  Nat.le_trans (Nat.le_add_right 2 2) (Nat.le_trans (p2_pow2_ge4 hB) (Nat.le_mul_of_pos_right _ hs))
+private theorem getD_mem_of_lt {α : Type*} {xs : List α} {k : Nat} {d : α} (hk : k < xs.length) :
+    xs.getD k d ∈ xs := by
+  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk, Option.getD_some]
+  exact List.getElem_mem hk
+private theorem getD_eq_none_of_ge {α : Type*} {xs : List α} {k : Nat} {d : α} (hk : xs.length ≤ k) :
+    xs.getD k d = d := by
+  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none hk, Option.getD_none]
+private theorem fun_len_update {N : Nat} (E : Nat → List (PKTFormula N)) (Y : Nat)
+    (w : List (PKTFormula N)) :
+    (fun U => (updateEnv E Y w U).length) = updateEnv (fun U => (E U).length) Y w.length := by
+  funext U; by_cases hU : U = Y <;> simp [updateEnv, hU]
+
 /-! ## Section 1: Multi-String `PKT` Environments & Propositional Translation -/
 
 /-- Canonical single-input `PKT` string environment of length `n`: string variable `0` maps to
@@ -522,12 +548,8 @@ theorem depth_pktTranslate_le {N B D S : Nat} {E : Nat → List (PKTFormula N)}
       dsimp only [pktTranslate, SigmaB0Form.qdepth]
       let k := t.evalLen ρ (fun U => (E U).length)
       by_cases hk : k < (E X).length
-      · have hmem : (E X).getD k (.const false) ∈ E X := by
-          rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk, Option.getD_some]
-          exact List.getElem_mem hk
-        have := (hE.2 X _ hmem).1; omega
-      · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega), Option.getD_none]
-        exact Nat.zero_le _
+      · have := (hE.2 X _ (getD_mem_of_lt (d := .const false) hk)).1; omega
+      · rw [getD_eq_none_of_ge (Nat.not_lt.mp hk)]; exact Nat.zero_le _
   | .neg φ, ρ => depth_pktTranslate_le hE φ ρ
   | .and φ ψ, ρ | .or φ ψ, ρ => by
       have h1 := depth_pktTranslate_le hE φ ρ
@@ -566,12 +588,8 @@ theorem size_pktTranslate_le {N : Nat} :
       simp only [pktTranslate, pktSizeExp, Nat.pow_zero, Nat.one_mul]
       let k := t.evalLen ρ (fun U => (E U).length)
       by_cases hk : k < (E X).length
-      · have hmem : (E X).getD k (.const false) ∈ E X := by
-          rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk, Option.getD_some]
-          exact List.getElem_mem hk
-        exact (hE.2 X _ hmem).2
-      · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega), Option.getD_none]
-        exact hS
+      · exact (hE.2 X _ (getD_mem_of_lt hk)).2
+      · rw [getD_eq_none_of_ge (Nat.not_lt.mp hk)]; exact hS
   | .neg φ, B, D, S, hB, hS, ρ, E, hρ, hE => by
       have ih := size_pktTranslate_le φ B D S hB hS ρ E hρ hE
       have hpos : 1 ≤ B ^ pktSizeExp φ * S := Nat.mul_pos (Nat.pow_pos (by omega)) hS
@@ -1031,48 +1049,32 @@ private theorem pow_mul_factor_le {B e₁ e₂ eOut c k : Nat} (hB : 2 ≤ B) (h
     _ = B ^ (e₂ + k) := by rw [Nat.pow_add, Nat.mul_comm]
     _ ≤ B ^ eOut := Nat.pow_le_pow_right (by omega) h2
 
-private theorem pkt_env_congr_quant (x : Nat) (b : NumTerm) (φ : SigmaB0Form) (d₁ e₁ : Nat)
-    (h₁ : ∀ (N B D S sBit d w : Nat), 2 ≤ B → 1 ≤ S → 1 ≤ sBit →
-      ∀ (ρ : Nat → Nat) (E₁ E₂ : Nat → List (PKTFormula N)) (Γ_ctx : List (PKTFormula N)),
-        (∀ y, ρ y ≤ B) → PKTEnvBounded B D S E₁ → PKTEnvBounded B D S E₂ →
-        (∀ X, (E₁ X).length = (E₂ X).length) →
-        (∀ X k, k < (E₁ X).length →
-          PKTDerives ([] : CNF N) [] d w
-            ⟨(E₁ X).getD k (.const false) :: Γ_ctx, [(E₂ X).getD k (.const false)]⟩ sBit ∧
-          PKTDerives ([] : CNF N) [] d w
-            ⟨(E₂ X).getD k (.const false) :: Γ_ctx, [(E₁ X).getD k (.const false)]⟩ sBit) →
-        max (PKTFormula.depth.maxDepth Γ_ctx) (D + d₁) ≤ d →
-        PKTFormula.size.sumSize Γ_ctx + B ^ e₁ * S + 16 ≤ w →
+private abbrev PKTEnvCongrStmt (φ : SigmaB0Form) (dC eC : Nat) : Prop :=
+  ∀ (N B D S sBit d w : Nat), 2 ≤ B → 1 ≤ S → 1 ≤ sBit →
+    ∀ (ρ : Nat → Nat) (E₁ E₂ : Nat → List (PKTFormula N)) (Γ_ctx : List (PKTFormula N)),
+      (∀ x, ρ x ≤ B) → PKTEnvBounded B D S E₁ → PKTEnvBounded B D S E₂ →
+      (∀ X, (E₁ X).length = (E₂ X).length) →
+      (∀ X k, k < (E₁ X).length →
         PKTDerives ([] : CNF N) [] d w
-          ⟨pktTranslate ρ E₁ φ :: Γ_ctx, [pktTranslate ρ E₂ φ]⟩ (B ^ e₁ * sBit) ∧
+          ⟨(E₁ X).getD k (.const false) :: Γ_ctx, [(E₂ X).getD k (.const false)]⟩ sBit ∧
         PKTDerives ([] : CNF N) [] d w
-          ⟨pktTranslate ρ E₂ φ :: Γ_ctx, [pktTranslate ρ E₁ φ]⟩ (B ^ e₁ * sBit))
-    (N B D S sBit d w : Nat) (hB : 2 ≤ B) (hS : 1 ≤ S) (hsBit : 1 ≤ sBit)
-    (ρ : Nat → Nat) (E₁ E₂ : Nat → List (PKTFormula N)) (Γ_ctx : List (PKTFormula N))
-    (hρ : ∀ y, ρ y ≤ B) (hE₁ : PKTEnvBounded B D S E₁) (hE₂ : PKTEnvBounded B D S E₂)
-    (hlen : ∀ X, (E₁ X).length = (E₂ X).length)
-    (hbits : ∀ X k, k < (E₁ X).length →
+          ⟨(E₂ X).getD k (.const false) :: Γ_ctx, [(E₁ X).getD k (.const false)]⟩ sBit) →
+      max (PKTFormula.depth.maxDepth Γ_ctx) (D + dC) ≤ d →
+      PKTFormula.size.sumSize Γ_ctx + B ^ eC * S + 16 ≤ w →
       PKTDerives ([] : CNF N) [] d w
-        ⟨(E₁ X).getD k (.const false) :: Γ_ctx, [(E₂ X).getD k (.const false)]⟩ sBit ∧
+        ⟨pktTranslate ρ E₁ φ :: Γ_ctx, [pktTranslate ρ E₂ φ]⟩ (B ^ eC * sBit) ∧
       PKTDerives ([] : CNF N) [] d w
-        ⟨(E₂ X).getD k (.const false) :: Γ_ctx, [(E₁ X).getD k (.const false)]⟩ sBit)
-    (hd : max (PKTFormula.depth.maxDepth Γ_ctx) (D + (max d₁ φ.qdepth + 1)) ≤ d)
-    (hw : PKTFormula.size.sumSize Γ_ctx + B ^ (b.polyExp * (max e₁ (pktSizeExp φ) + 1) + 4) * S + 16 ≤ w) :
-    (PKTDerives ([] : CNF N) [] d w
-      ⟨pktTranslate ρ E₁ (.bAll x b φ) :: Γ_ctx, [pktTranslate ρ E₂ (.bAll x b φ)]⟩
-      (B ^ (b.polyExp * (max e₁ (pktSizeExp φ) + 1) + 4) * sBit) ∧
-     PKTDerives ([] : CNF N) [] d w
-      ⟨pktTranslate ρ E₂ (.bAll x b φ) :: Γ_ctx, [pktTranslate ρ E₁ (.bAll x b φ)]⟩
-      (B ^ (b.polyExp * (max e₁ (pktSizeExp φ) + 1) + 4) * sBit)) ∧
-    (PKTDerives ([] : CNF N) [] d w
-      ⟨pktTranslate ρ E₁ (.bEx x b φ) :: Γ_ctx, [pktTranslate ρ E₂ (.bEx x b φ)]⟩
-      (B ^ (b.polyExp * (max e₁ (pktSizeExp φ) + 1) + 4) * sBit) ∧
-     PKTDerives ([] : CNF N) [] d w
-      ⟨pktTranslate ρ E₂ (.bEx x b φ) :: Γ_ctx, [pktTranslate ρ E₁ (.bEx x b φ)]⟩
-      (B ^ (b.polyExp * (max e₁ (pktSizeExp φ) + 1) + 4) * sBit)) := by
+        ⟨pktTranslate ρ E₂ φ :: Γ_ctx, [pktTranslate ρ E₁ φ]⟩ (B ^ eC * sBit)
+
+private theorem pkt_env_congr_quant (isAll : Bool) (x : Nat) (b : NumTerm) (φ : SigmaB0Form) (d₁ e₁ : Nat)
+    (h₁ : PKTEnvCongrStmt φ d₁ e₁) :
+    PKTEnvCongrStmt (cond isAll (.bAll x b φ) (.bEx x b φ))
+      (max d₁ φ.qdepth + 1) (b.polyExp * (max e₁ (pktSizeExp φ) + 1) + 4) := by
+  intro N B D S sBit d w hB hS hsBit ρ E₁ E₂ Γ_ctx hρ hE₁ hE₂ hlen hbits hd hw
   let eb := b.polyExp
   let eM := max e₁ (pktSizeExp φ)
   let eOut := eb * (eM + 1) + 4
+  change max (PKTFormula.depth.maxDepth Γ_ctx) (D + (max d₁ φ.qdepth + 1)) ≤ d at hd
   change PKTFormula.size.sumSize Γ_ctx + B ^ eOut * S + 16 ≤ w at hw
   have hL : (fun U => (E₁ U).length) = (fun U => (E₂ U).length) := funext hlen
   let m := b.evalLen ρ (fun U => (E₁ U).length)
@@ -1159,20 +1161,115 @@ private theorem pkt_env_congr_quant (x : Nat) (b : NumTerm) (φ : SigmaB0Form) (
       · rw [updateEnv_ne _ _ hy]; exact Nat.le_trans (hρ y) hBB'
     exact h₁ N B' D S sBit d w hB'2 hS hsBit (updateEnv ρ x k) E₁ E₂ Γ_ctx
       hρ' hE₁' hE₂' hlen hbits (by omega) hw_sub
-  dsimp only [pktTranslate]; rw [← hL]
-  refine ⟨⟨?_, ?_⟩, ⟨?_, ?_⟩⟩
-  · exact (pkt_congr_andList (s := B' ^ e₁ * sBit) hlen_fs
-      (fun k hk => by simpa [fs₁, fs₂] using (hpt k (by omega)).1)
-      (by omega) (by omega)).steps_le (by rw [hlen_m]; exact hstep)
-  · exact (pkt_congr_andList (s := B' ^ e₁ * sBit) hlen_fs.symm
-      (fun k hk => by simpa [fs₁, fs₂] using (hpt k (by omega)).2)
-      (by omega) (by omega)).steps_le (by rw [← hlen_fs, hlen_m]; exact hstep)
-  · exact (pkt_congr_orList (s := B' ^ e₁ * sBit) hlen_fs
-      (fun k hk => by simpa [fs₁, fs₂] using (hpt k (by omega)).1)
-      (by omega) (by omega)).steps_le (by rw [hlen_m]; exact hstep)
-  · exact (pkt_congr_orList (s := B' ^ e₁ * sBit) hlen_fs.symm
-      (fun k hk => by simpa [fs₁, fs₂] using (hpt k (by omega)).2)
-      (by omega) (by omega)).steps_le (by rw [← hlen_fs, hlen_m]; exact hstep)
+  have hf12 : ∀ k (hk : k < fs₁.length),
+      PKTDerives ([] : CNF N) [] d w ⟨fs₁[k]'hk :: Γ_ctx, [fs₂[k]'(by omega)]⟩ (B' ^ e₁ * sBit) :=
+    fun k hk => by
+      have hkf : k < m := by dsimp only [fs₁] at hk; rwa [List.length_map, List.length_range] at hk
+      simp only [fs₁, fs₂, List.getElem_map, List.getElem_range]
+      exact (hpt k hkf).1
+  have hf21 : ∀ k (hk : k < fs₂.length),
+      PKTDerives ([] : CNF N) [] d w ⟨fs₂[k]'hk :: Γ_ctx, [fs₁[k]'(by omega)]⟩ (B' ^ e₁ * sBit) :=
+    fun k hk => by
+      have hkf : k < m := by dsimp only [fs₂] at hk; rwa [List.length_map, List.length_range] at hk
+      simp only [fs₁, fs₂, List.getElem_map, List.getElem_range]
+      exact (hpt k hkf).2
+  cases isAll with
+  | true =>
+      dsimp only [cond, pktTranslate]; rw [← hL]
+      exact ⟨(pkt_congr_andList (s := B' ^ e₁ * sBit) hlen_fs hf12 (by omega) (by omega)).steps_le
+               (by rw [hlen_m]; exact hstep),
+             (pkt_congr_andList (s := B' ^ e₁ * sBit) hlen_fs.symm hf21 (by omega) (by omega)).steps_le
+               (by rw [← hlen_fs, hlen_m]; exact hstep)⟩
+  | false =>
+      dsimp only [cond, pktTranslate]; rw [← hL]
+      exact ⟨(pkt_congr_orList (s := B' ^ e₁ * sBit) hlen_fs hf12 (by omega) (by omega)).steps_le
+               (by rw [hlen_m]; exact hstep),
+             (pkt_congr_orList (s := B' ^ e₁ * sBit) hlen_fs.symm hf21 (by omega) (by omega)).steps_le
+               (by rw [← hlen_fs, hlen_m]; exact hstep)⟩
+
+private theorem pkt_env_congr_atom {N : Nat} {B D S sBit d w : Nat} (hB : 2 ≤ B) (hsBit : 1 ≤ sBit)
+    {Γ_ctx : List (PKTFormula N)} {f₁ f₂ : PKTFormula N} (heq : f₁ = f₂)
+    (hdp : f₂.depth = 0) (hsz : f₂.size = 1)
+    (hd : max (PKTFormula.depth.maxDepth Γ_ctx) (D + 0) ≤ d)
+    (hw : PKTFormula.size.sumSize Γ_ctx + B ^ 2 * S + 16 ≤ w) (hS : 1 ≤ S) :
+    PKTDerives ([] : CNF N) [] d w ⟨f₁ :: Γ_ctx, [f₂]⟩ (B ^ 2 * sBit) ∧
+    PKTDerives ([] : CNF N) [] d w ⟨f₂ :: Γ_ctx, [f₁]⟩ (B ^ 2 * sBit) := by
+  subst heq
+  have h2le := p2_two_le_mul_pow hB hsBit
+  have hS1 : 1 ≤ B ^ 2 * S := p2_le_mul_pow hB hS
+  have hd0 : (⟨f₁ :: Γ_ctx, [f₁]⟩ : PKTSequent N).depth ≤ d := by
+    simp only [PKTSequent.depth, PKTFormula.depth.maxDepth, hdp]; omega
+  have hw0 : (⟨f₁ :: Γ_ctx, [f₁]⟩ : PKTSequent N).size ≤ w := by
+    simp only [PKTSequent.size, PKTFormula.size.sumSize, hsz]; omega
+  have hax := PKTDerives.ax f₁ (cnf := ([] : CNF N)) (avail := []) (d := d) (w := w)
+    List.mem_cons_self List.mem_cons_self hd0 hw0
+  exact ⟨hax.steps_le h2le, hax.steps_le h2le⟩
+
+private theorem pkt_congr_bin_dp {dG d1 d2 d3 d4 D d d1' d2' q1 q2 : Nat}
+    (hd : max dG (D + (max (max d1' d2') (max q1 q2) + 1)) ≤ d)
+    (h1 : d1 ≤ D + q1) (h2 : d2 ≤ D + q2) (h3 : d3 ≤ D + q1) (h4 : d4 ≤ D + q2) :
+    max dG (max (max d1 d2) (max d3 d4) + 1) ≤ d := by omega
+
+private theorem pkt_congr_bin_sz {sG s1 s2 s3 s4 sM w : Nat}
+    (hw : sG + 16 * sM + 16 ≤ w) (h1 : s1 ≤ sM) (h2 : s2 ≤ sM)
+    (h3 : s3 ≤ sM) (h4 : s4 ≤ sM) :
+    sG + s1 + s2 + s3 + s4 + 4 ≤ w := by omega
+
+private theorem pkt_env_congr_bin (isAnd : Bool) (φ ψ : SigmaB0Form) (d₁ e₁ d₂ e₂ : Nat)
+    (h₁ : PKTEnvCongrStmt φ d₁ e₁) (h₂ : PKTEnvCongrStmt ψ d₂ e₂) :
+    PKTEnvCongrStmt (cond isAnd (.and φ ψ) (.or φ ψ))
+      (max (max d₁ d₂) (max φ.qdepth ψ.qdepth) + 1)
+      (max (max e₁ e₂) (max (pktSizeExp φ) (pktSizeExp ψ)) + 4) := by
+  intro N B D S sBit d w hB hS hsBit ρ E₁ E₂ Γ_ctx hρ hE₁ hE₂ hlen hbits hd hw
+  let m := max (max e₁ e₂) (max (pktSizeExp φ) (pktSizeExp ψ))
+  change max (PKTFormula.depth.maxDepth Γ_ctx) (D + (max (max d₁ d₂) (max φ.qdepth ψ.qdepth) + 1)) ≤ d at hd
+  change PKTFormula.size.sumSize Γ_ctx + B ^ (m + 4) * S + 16 ≤ w at hw
+  have h16 := pow4_ge_16 hB
+  have h16m : 16 * B ^ m ≤ B ^ (m + 4) := pow_mul_factor_le hB (Nat.le_refl m) (Nat.le_refl _) h16
+  have hpow : ∀ k, k ≤ m → B ^ k ≤ B ^ m := fun _ hk => p2_pow_le hB hk
+  have hm1 : e₁ ≤ m := Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _)
+  have hm2 : e₂ ≤ m := Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _)
+  have hmφ : pktSizeExp φ ≤ m := Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _)
+  have hmψ : pktSizeExp ψ ≤ m := Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)
+  have hw1 : PKTFormula.size.sumSize Γ_ctx + B ^ e₁ * S + 16 ≤ w := by
+    have := Nat.mul_le_mul_right S (Nat.le_trans (hpow e₁ hm1) (p2_pow_le hB (Nat.le_add_right m 4)))
+    omega
+  have hw2 : PKTFormula.size.sumSize Γ_ctx + B ^ e₂ * S + 16 ≤ w := by
+    have := Nat.mul_le_mul_right S (Nat.le_trans (hpow e₂ hm2) (p2_pow_le hB (Nat.le_add_right m 4)))
+    omega
+  obtain ⟨hφ12, hφ21⟩ := h₁ N B D S sBit d w hB hS hsBit ρ E₁ E₂ Γ_ctx hρ hE₁ hE₂ hlen hbits (by omega) hw1
+  obtain ⟨hψ12, hψ21⟩ := h₂ N B D S sBit d w hB hS hsBit ρ E₁ E₂ Γ_ctx hρ hE₁ hE₂ hlen hbits (by omega) hw2
+  have hszφ1 := Nat.le_trans (size_pktTranslate_le φ B D S hB hS ρ E₁ hρ hE₁) (p2_mul_pow_le hB hmφ)
+  have hszφ2 := Nat.le_trans (size_pktTranslate_le φ B D S hB hS ρ E₂ hρ hE₂) (p2_mul_pow_le hB hmφ)
+  have hszψ1 := Nat.le_trans (size_pktTranslate_le ψ B D S hB hS ρ E₁ hρ hE₁) (p2_mul_pow_le hB hmψ)
+  have hszψ2 := Nat.le_trans (size_pktTranslate_le ψ B D S hB hS ρ E₂ hρ hE₂) (p2_mul_pow_le hB hmψ)
+  have hdφ1 := depth_pktTranslate_le hE₁ φ ρ
+  have hdφ2 := depth_pktTranslate_le hE₂ φ ρ
+  have hdψ1 := depth_pktTranslate_le hE₁ ψ ρ
+  have hdψ2 := depth_pktTranslate_le hE₂ ψ ρ
+  have hstep : B ^ m * sBit + B ^ m * sBit + 3 ≤ B ^ (m + 4) * sBit := by
+    have hpos : 1 ≤ B ^ m * sBit := p2_le_mul_pow hB hsBit
+    have := Nat.mul_le_mul_right sBit h16m; rw [Nat.mul_assoc] at this; omega
+  have hφ12' := hφ12.steps_le (Nat.mul_le_mul_right sBit (hpow e₁ hm1))
+  have hφ21' := hφ21.steps_le (Nat.mul_le_mul_right sBit (hpow e₁ hm1))
+  have hψ12' := hψ12.steps_le (Nat.mul_le_mul_right sBit (hpow e₂ hm2))
+  have hψ21' := hψ21.steps_le (Nat.mul_le_mul_right sBit (hpow e₂ hm2))
+  have h16mS : 16 * (B ^ m * S) ≤ B ^ (m + 4) * S := by
+    rw [← Nat.mul_assoc]; exact Nat.mul_le_mul_right S h16m
+  have hw_bnd : PKTFormula.size.sumSize Γ_ctx + 16 * (B ^ m * S) + 16 ≤ w := by omega
+  have hdA := pkt_congr_bin_dp hd hdφ1 hdψ1 hdφ2 hdψ2
+  have hdB := pkt_congr_bin_dp hd hdφ2 hdψ2 hdφ1 hdψ1
+  have hwA := pkt_congr_bin_sz hw_bnd hszφ1 hszψ1 hszφ2 hszψ2
+  have hwB := pkt_congr_bin_sz hw_bnd hszφ2 hszψ2 hszφ1 hszψ1
+  cases isAnd with
+  | true =>
+      dsimp only [cond, pktTranslate]
+      exact ⟨(pkt_congr_and2 hφ12' hψ12' hdA hwA).steps_le hstep,
+             (pkt_congr_and2 hφ21' hψ21' hdB hwB).steps_le hstep⟩
+  | false =>
+      dsimp only [cond, pktTranslate]
+      exact ⟨(pkt_congr_or2 hφ12' hψ12' hdA hwA).steps_le hstep,
+             (pkt_congr_or2 hφ21' hψ21' hdB hwB).steps_le hstep⟩
 
 /-- Structural congruence for `pktTranslate` across two same-length `PKT` environments `E₁`, `E₂`
 under shared context `Γ_ctx`: derives both `⟦φ⟧_{E₁} :: Γ_ctx ⇒ [⟦φ⟧_{E₂}]` and
@@ -1197,97 +1294,51 @@ theorem pkt_env_congr (φ : SigmaB0Form) :
         PKTDerives ([] : CNF N) [] d w
           ⟨pktTranslate ρ E₂ φ :: Γ_ctx, [pktTranslate ρ E₁ φ]⟩ (B ^ eC * sBit) := by
   induction φ with
-  | eq t₁ t₂ =>
-      refine ⟨0, 2, fun N B D S sBit d w hB _ hsBit ρ E₁ E₂ Γ_ctx _ _ _ hlen _ hd hw => ?_⟩
+  | eq t₁ t₂ | le t₁ t₂ | lt t₁ t₂ =>
+      refine ⟨0, 2, fun N B D S sBit d w hB hS hsBit ρ E₁ E₂ Γ_ctx _ _ _ hlen _ hd hw => ?_⟩
       have hL : (fun U => (E₁ U).length) = (fun U => (E₂ U).length) := funext hlen
-      have heq : pktTranslate ρ E₁ (.eq t₁ t₂) = pktTranslate ρ E₂ (.eq t₁ t₂) := by
-        simp only [pktTranslate, hL]
-      rw [heq]
-      have h4 : 4 ≤ B ^ 2 := by rw [Nat.pow_two]; exact Nat.mul_le_mul hB hB
-      have h2le : 2 ≤ B ^ 2 * sBit := by have := Nat.mul_le_mul h4 hsBit; omega
-      have hax : PKTDerives ([] : CNF N) [] d w
-          ⟨pktTranslate ρ E₂ (.eq t₁ t₂) :: Γ_ctx, [pktTranslate ρ E₂ (.eq t₁ t₂)]⟩ 2 :=
-        PKTDerives.ax _ List.mem_cons_self List.mem_cons_self
-          (by dsimp only [pktTranslate]; vpkt_depth) (by dsimp only [pktTranslate]; vpkt_size)
-      exact ⟨hax.steps_le h2le, hax.steps_le h2le⟩
-  | le t₁ t₂ =>
-      refine ⟨0, 2, fun N B D S sBit d w hB _ hsBit ρ E₁ E₂ Γ_ctx _ _ _ hlen _ hd hw => ?_⟩
-      have hL : (fun U => (E₁ U).length) = (fun U => (E₂ U).length) := funext hlen
-      have heq : pktTranslate ρ E₁ (.le t₁ t₂) = pktTranslate ρ E₂ (.le t₁ t₂) := by
-        simp only [pktTranslate, hL]
-      rw [heq]
-      have h4 : 4 ≤ B ^ 2 := by rw [Nat.pow_two]; exact Nat.mul_le_mul hB hB
-      have h2le : 2 ≤ B ^ 2 * sBit := by have := Nat.mul_le_mul h4 hsBit; omega
-      have hax : PKTDerives ([] : CNF N) [] d w
-          ⟨pktTranslate ρ E₂ (.le t₁ t₂) :: Γ_ctx, [pktTranslate ρ E₂ (.le t₁ t₂)]⟩ 2 :=
-        PKTDerives.ax _ List.mem_cons_self List.mem_cons_self
-          (by dsimp only [pktTranslate]; vpkt_depth) (by dsimp only [pktTranslate]; vpkt_size)
-      exact ⟨hax.steps_le h2le, hax.steps_le h2le⟩
-  | lt t₁ t₂ =>
-      refine ⟨0, 2, fun N B D S sBit d w hB _ hsBit ρ E₁ E₂ Γ_ctx _ _ _ hlen _ hd hw => ?_⟩
-      have hL : (fun U => (E₁ U).length) = (fun U => (E₂ U).length) := funext hlen
-      have heq : pktTranslate ρ E₁ (.lt t₁ t₂) = pktTranslate ρ E₂ (.lt t₁ t₂) := by
-        simp only [pktTranslate, hL]
-      rw [heq]
-      have h4 : 4 ≤ B ^ 2 := by rw [Nat.pow_two]; exact Nat.mul_le_mul hB hB
-      have h2le : 2 ≤ B ^ 2 * sBit := by have := Nat.mul_le_mul h4 hsBit; omega
-      have hax : PKTDerives ([] : CNF N) [] d w
-          ⟨pktTranslate ρ E₂ (.lt t₁ t₂) :: Γ_ctx, [pktTranslate ρ E₂ (.lt t₁ t₂)]⟩ 2 :=
-        PKTDerives.ax _ List.mem_cons_self List.mem_cons_self
-          (by dsimp only [pktTranslate]; vpkt_depth) (by dsimp only [pktTranslate]; vpkt_size)
-      exact ⟨hax.steps_le h2le, hax.steps_le h2le⟩
+      exact pkt_env_congr_atom hB hsBit (by simp only [pktTranslate, hL]) rfl rfl hd hw hS
   | const b =>
-      refine ⟨0, 2, fun N B D S sBit d w hB _ hsBit ρ E₁ E₂ Γ_ctx _ _ _ _ _ hd hw => ?_⟩
-      have h4 : 4 ≤ B ^ 2 := by rw [Nat.pow_two]; exact Nat.mul_le_mul hB hB
-      have h2le : 2 ≤ B ^ 2 * sBit := by have := Nat.mul_le_mul h4 hsBit; omega
-      have hax : PKTDerives ([] : CNF N) [] d w ⟨.const b :: Γ_ctx, [.const b]⟩ 2 :=
-        PKTDerives.ax _ List.mem_cons_self List.mem_cons_self (by vpkt_depth) (by vpkt_size)
-      exact ⟨hax.steps_le h2le, hax.steps_le h2le⟩
+      refine ⟨0, 2, fun N B D S sBit d w hB hS hsBit ρ E₁ E₂ Γ_ctx _ _ _ _ _ hd hw => ?_⟩
+      exact pkt_env_congr_atom hB hsBit rfl rfl rfl hd hw hS
   | mem t X =>
       refine ⟨0, 2, fun N B D S sBit d w hB hS hsBit ρ E₁ E₂ Γ_ctx _ _ _ hlen hbits hd hw => ?_⟩
       have hL : (fun U => (E₁ U).length) = (fun U => (E₂ U).length) := funext hlen
       dsimp only [pktTranslate]; rw [← hL]
       let k := t.evalLen ρ (fun U => (E₁ U).length)
-      have h4 : 4 ≤ B ^ 2 := by rw [Nat.pow_two]; exact Nat.mul_le_mul hB hB
-      have hsle : sBit ≤ B ^ 2 * sBit := Nat.le_mul_of_pos_left sBit (by omega)
+      have hsle : sBit ≤ B ^ 2 * sBit := Nat.le_mul_of_pos_left sBit (p2_pow_pos hB)
       by_cases hk : k < (E₁ X).length
       · obtain ⟨h12, h21⟩ := hbits X k hk
         exact ⟨h12.steps_le hsle, h21.steps_le hsle⟩
-      · have hg1 : (E₁ X).getD k (.const false) = .const false := by
-          rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega), Option.getD_none]
-        have hg2 : (E₂ X).getD k (.const false) = .const false := by
-          rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by rw [← hlen X]; omega), Option.getD_none]
+      · have hg1 : (E₁ X).getD k (.const false) = .const false :=
+          getD_eq_none_of_ge (Nat.not_lt.mp hk)
+        have hg2 : (E₂ X).getD k (.const false) = .const false :=
+          getD_eq_none_of_ge (by rw [← hlen X]; exact Nat.not_lt.mp hk)
         rw [hg1, hg2]
-        have hax : PKTDerives ([] : CNF N) [] d w ⟨.const false :: Γ_ctx, [.const false]⟩ 2 :=
-          PKTDerives.ax (.const false) List.mem_cons_self List.mem_cons_self
-            (by vpkt_depth) (by vpkt_size)
-        have h2le : 2 ≤ B ^ 2 * sBit := by have := Nat.mul_le_mul h4 hsBit; omega
-        exact ⟨hax.steps_le h2le, hax.steps_le h2le⟩
+        exact pkt_env_congr_atom hB hsBit rfl rfl rfl hd hw hS
   | neg φ ih =>
       obtain ⟨d₁, e₁, h₁⟩ := ih
       let m := max e₁ (pktSizeExp φ)
       refine ⟨max d₁ φ.qdepth, m + 3,
         fun N B D S sBit d w hB hS hsBit ρ E₁ E₂ Γ_ctx hρ hE₁ hE₂ hlen hbits hd hw => ?_⟩
-      have h8 : 8 ≤ B ^ 3 := pow3_ge_8 hB
+      have h8 := pow3_ge_8 hB
       have h8m : 8 * B ^ m ≤ B ^ (m + 3) := pow_mul_factor_le hB (Nat.le_refl m) (Nat.le_refl _) h8
-      have he1m : B ^ e₁ ≤ B ^ m := Nat.pow_le_pow_right (by omega) (Nat.le_max_left _ _)
+      have he1m : B ^ e₁ ≤ B ^ m := p2_pow_le hB (Nat.le_max_left _ _)
       have hw1 : PKTFormula.size.sumSize Γ_ctx + B ^ e₁ * S + 16 ≤ w := by
-        have := Nat.mul_le_mul_right S (Nat.le_trans he1m (Nat.pow_le_pow_right (by omega) (by omega : m ≤ m + 3)))
+        have := Nat.mul_le_mul_right S (Nat.le_trans he1m (p2_pow_le hB (Nat.le_add_right m 3)))
         omega
       obtain ⟨h12, h21⟩ := h₁ N B D S sBit d w hB hS hsBit ρ E₁ E₂ Γ_ctx hρ hE₁ hE₂ hlen hbits
         (by omega) hw1
       have hsz1 : (pktTranslate ρ E₁ φ).size ≤ B ^ m * S :=
-        Nat.le_trans (size_pktTranslate_le φ B D S hB hS ρ E₁ hρ hE₁)
-          (Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (Nat.le_max_right _ _)))
+        Nat.le_trans (size_pktTranslate_le φ B D S hB hS ρ E₁ hρ hE₁) (p2_mul_pow_le hB (Nat.le_max_right _ _))
       have hsz2 : (pktTranslate ρ E₂ φ).size ≤ B ^ m * S :=
-        Nat.le_trans (size_pktTranslate_le φ B D S hB hS ρ E₂ hρ hE₂)
-          (Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (Nat.le_max_right _ _)))
+        Nat.le_trans (size_pktTranslate_le φ B D S hB hS ρ E₂ hρ hE₂) (p2_mul_pow_le hB (Nat.le_max_right _ _))
       have hd1 := depth_pktTranslate_le hE₁ φ ρ
       have hd2 := depth_pktTranslate_le hE₂ φ ρ
       have h8mS : 8 * (B ^ m * S) ≤ B ^ (m + 3) * S := by
         rw [← Nat.mul_assoc]; exact Nat.mul_le_mul_right S h8m
       have hstep : B ^ e₁ * sBit + 3 ≤ B ^ (m + 3) * sBit := by
-        have hpos : 1 ≤ B ^ m * sBit := Nat.mul_pos (Nat.pow_pos (by omega)) hsBit
+        have hpos : 1 ≤ B ^ m * sBit := p2_le_mul_pow hB hsBit
         have := Nat.mul_le_mul_right sBit he1m
         have := Nat.mul_le_mul_right sBit h8m
         rw [Nat.mul_assoc] at this; omega
@@ -1296,113 +1347,21 @@ theorem pkt_env_congr (φ : SigmaB0Form) :
   | and φ ψ ih1 ih2 =>
       obtain ⟨d₁, e₁, h₁⟩ := ih1
       obtain ⟨d₂, e₂, h₂⟩ := ih2
-      let m := max (max e₁ e₂) (max (pktSizeExp φ) (pktSizeExp ψ))
-      refine ⟨max (max d₁ d₂) (max φ.qdepth ψ.qdepth) + 1, m + 4,
-        fun N B D S sBit d w hB hS hsBit ρ E₁ E₂ Γ_ctx hρ hE₁ hE₂ hlen hbits hd hw => ?_⟩
-      have h16 : 16 ≤ B ^ 4 := pow4_ge_16 hB
-      have h16m : 16 * B ^ m ≤ B ^ (m + 4) := pow_mul_factor_le hB (Nat.le_refl m) (Nat.le_refl _) h16
-      have hpow : ∀ k, k ≤ m → B ^ k ≤ B ^ m := fun k hk => Nat.pow_le_pow_right (by omega) hk
-      have h16mS : 16 * (B ^ m * S) ≤ B ^ (m + 4) * S := by
-        rw [← Nat.mul_assoc]; exact Nat.mul_le_mul_right S h16m
-      have hw1 : PKTFormula.size.sumSize Γ_ctx + B ^ e₁ * S + 16 ≤ w := by
-        have := Nat.mul_le_mul_right S (hpow e₁ (by dsimp only [m]; omega)); omega
-      have hw2 : PKTFormula.size.sumSize Γ_ctx + B ^ e₂ * S + 16 ≤ w := by
-        have := Nat.mul_le_mul_right S (hpow e₂ (by dsimp only [m]; omega)); omega
-      obtain ⟨hφ12, hφ21⟩ := h₁ N B D S sBit d w hB hS hsBit ρ E₁ E₂ Γ_ctx hρ hE₁ hE₂ hlen hbits
-        (by omega) hw1
-      obtain ⟨hψ12, hψ21⟩ := h₂ N B D S sBit d w hB hS hsBit ρ E₁ E₂ Γ_ctx hρ hE₁ hE₂ hlen hbits
-        (by omega) hw2
-      have hszφ1 : (pktTranslate ρ E₁ φ).size ≤ B ^ m * S :=
-        Nat.le_trans (size_pktTranslate_le φ B D S hB hS ρ E₁ hρ hE₁)
-          (Nat.mul_le_mul_right S (hpow _ (by dsimp only [m]; omega)))
-      have hszφ2 : (pktTranslate ρ E₂ φ).size ≤ B ^ m * S :=
-        Nat.le_trans (size_pktTranslate_le φ B D S hB hS ρ E₂ hρ hE₂)
-          (Nat.mul_le_mul_right S (hpow _ (by dsimp only [m]; omega)))
-      have hszψ1 : (pktTranslate ρ E₁ ψ).size ≤ B ^ m * S :=
-        Nat.le_trans (size_pktTranslate_le ψ B D S hB hS ρ E₁ hρ hE₁)
-          (Nat.mul_le_mul_right S (hpow _ (by dsimp only [m]; omega)))
-      have hszψ2 : (pktTranslate ρ E₂ ψ).size ≤ B ^ m * S :=
-        Nat.le_trans (size_pktTranslate_le ψ B D S hB hS ρ E₂ hρ hE₂)
-          (Nat.mul_le_mul_right S (hpow _ (by dsimp only [m]; omega)))
-      have hdφ1 := depth_pktTranslate_le hE₁ φ ρ
-      have hdφ2 := depth_pktTranslate_le hE₂ φ ρ
-      have hdψ1 := depth_pktTranslate_le hE₁ ψ ρ
-      have hdψ2 := depth_pktTranslate_le hE₂ ψ ρ
-      have hstep : B ^ m * sBit + B ^ m * sBit + 3 ≤ B ^ (m + 4) * sBit := by
-        have hpos : 1 ≤ B ^ m * sBit := Nat.mul_pos (Nat.pow_pos (by omega)) hsBit
-        have := Nat.mul_le_mul_right sBit h16m; rw [Nat.mul_assoc] at this; omega
-      have hφ12' := hφ12.steps_le (Nat.mul_le_mul_right sBit (hpow e₁ (by dsimp only [m]; omega)))
-      have hφ21' := hφ21.steps_le (Nat.mul_le_mul_right sBit (hpow e₁ (by dsimp only [m]; omega)))
-      have hψ12' := hψ12.steps_le (Nat.mul_le_mul_right sBit (hpow e₂ (by dsimp only [m]; omega)))
-      have hψ21' := hψ21.steps_le (Nat.mul_le_mul_right sBit (hpow e₂ (by dsimp only [m]; omega)))
-      have hdA : max (PKTFormula.depth.maxDepth Γ_ctx)
-          (max (max (pktTranslate ρ E₁ φ).depth (pktTranslate ρ E₁ ψ).depth)
-            (max (pktTranslate ρ E₂ φ).depth (pktTranslate ρ E₂ ψ).depth) + 1) ≤ d := by omega
-      have hwA : PKTFormula.size.sumSize Γ_ctx + (pktTranslate ρ E₁ φ).size +
-          (pktTranslate ρ E₁ ψ).size + (pktTranslate ρ E₂ φ).size +
-          (pktTranslate ρ E₂ ψ).size + 4 ≤ w := by omega
-      dsimp only [pktTranslate]
-      constructor
-      · exact (pkt_congr_and2 hφ12' hψ12' hdA hwA).steps_le hstep
-      · exact (pkt_congr_and2 hφ21' hψ21' (by omega) (by omega)).steps_le hstep
+      exact ⟨max (max d₁ d₂) (max φ.qdepth ψ.qdepth) + 1,
+        max (max e₁ e₂) (max (pktSizeExp φ) (pktSizeExp ψ)) + 4,
+        pkt_env_congr_bin true φ ψ d₁ e₁ d₂ e₂ h₁ h₂⟩
   | or φ ψ ih1 ih2 =>
       obtain ⟨d₁, e₁, h₁⟩ := ih1
       obtain ⟨d₂, e₂, h₂⟩ := ih2
-      let m := max (max e₁ e₂) (max (pktSizeExp φ) (pktSizeExp ψ))
-      refine ⟨max (max d₁ d₂) (max φ.qdepth ψ.qdepth) + 1, m + 4,
-        fun N B D S sBit d w hB hS hsBit ρ E₁ E₂ Γ_ctx hρ hE₁ hE₂ hlen hbits hd hw => ?_⟩
-      have h16 : 16 ≤ B ^ 4 := pow4_ge_16 hB
-      have h16m : 16 * B ^ m ≤ B ^ (m + 4) := pow_mul_factor_le hB (Nat.le_refl m) (Nat.le_refl _) h16
-      have hpow : ∀ k, k ≤ m → B ^ k ≤ B ^ m := fun k hk => Nat.pow_le_pow_right (by omega) hk
-      have h16mS : 16 * (B ^ m * S) ≤ B ^ (m + 4) * S := by
-        rw [← Nat.mul_assoc]; exact Nat.mul_le_mul_right S h16m
-      have hw1 : PKTFormula.size.sumSize Γ_ctx + B ^ e₁ * S + 16 ≤ w := by
-        have := Nat.mul_le_mul_right S (hpow e₁ (by dsimp only [m]; omega)); omega
-      have hw2 : PKTFormula.size.sumSize Γ_ctx + B ^ e₂ * S + 16 ≤ w := by
-        have := Nat.mul_le_mul_right S (hpow e₂ (by dsimp only [m]; omega)); omega
-      obtain ⟨hφ12, hφ21⟩ := h₁ N B D S sBit d w hB hS hsBit ρ E₁ E₂ Γ_ctx hρ hE₁ hE₂ hlen hbits
-        (by omega) hw1
-      obtain ⟨hψ12, hψ21⟩ := h₂ N B D S sBit d w hB hS hsBit ρ E₁ E₂ Γ_ctx hρ hE₁ hE₂ hlen hbits
-        (by omega) hw2
-      have hszφ1 : (pktTranslate ρ E₁ φ).size ≤ B ^ m * S :=
-        Nat.le_trans (size_pktTranslate_le φ B D S hB hS ρ E₁ hρ hE₁)
-          (Nat.mul_le_mul_right S (hpow _ (by dsimp only [m]; omega)))
-      have hszφ2 : (pktTranslate ρ E₂ φ).size ≤ B ^ m * S :=
-        Nat.le_trans (size_pktTranslate_le φ B D S hB hS ρ E₂ hρ hE₂)
-          (Nat.mul_le_mul_right S (hpow _ (by dsimp only [m]; omega)))
-      have hszψ1 : (pktTranslate ρ E₁ ψ).size ≤ B ^ m * S :=
-        Nat.le_trans (size_pktTranslate_le ψ B D S hB hS ρ E₁ hρ hE₁)
-          (Nat.mul_le_mul_right S (hpow _ (by dsimp only [m]; omega)))
-      have hszψ2 : (pktTranslate ρ E₂ ψ).size ≤ B ^ m * S :=
-        Nat.le_trans (size_pktTranslate_le ψ B D S hB hS ρ E₂ hρ hE₂)
-          (Nat.mul_le_mul_right S (hpow _ (by dsimp only [m]; omega)))
-      have hdφ1 := depth_pktTranslate_le hE₁ φ ρ
-      have hdφ2 := depth_pktTranslate_le hE₂ φ ρ
-      have hdψ1 := depth_pktTranslate_le hE₁ ψ ρ
-      have hdψ2 := depth_pktTranslate_le hE₂ ψ ρ
-      have hstep : B ^ m * sBit + B ^ m * sBit + 3 ≤ B ^ (m + 4) * sBit := by
-        have hpos : 1 ≤ B ^ m * sBit := Nat.mul_pos (Nat.pow_pos (by omega)) hsBit
-        have := Nat.mul_le_mul_right sBit h16m; rw [Nat.mul_assoc] at this; omega
-      have hφ12' := hφ12.steps_le (Nat.mul_le_mul_right sBit (hpow e₁ (by dsimp only [m]; omega)))
-      have hφ21' := hφ21.steps_le (Nat.mul_le_mul_right sBit (hpow e₁ (by dsimp only [m]; omega)))
-      have hψ12' := hψ12.steps_le (Nat.mul_le_mul_right sBit (hpow e₂ (by dsimp only [m]; omega)))
-      have hψ21' := hψ21.steps_le (Nat.mul_le_mul_right sBit (hpow e₂ (by dsimp only [m]; omega)))
-      dsimp only [pktTranslate]
-      constructor
-      · exact (pkt_congr_or2 hφ12' hψ12' (by omega) (by omega)).steps_le hstep
-      · exact (pkt_congr_or2 hφ21' hψ21' (by omega) (by omega)).steps_le hstep
+      exact ⟨max (max d₁ d₂) (max φ.qdepth ψ.qdepth) + 1,
+        max (max e₁ e₂) (max (pktSizeExp φ) (pktSizeExp ψ)) + 4,
+        pkt_env_congr_bin false φ ψ d₁ e₁ d₂ e₂ h₁ h₂⟩
   | bAll x b φ ih =>
       obtain ⟨d₁, e₁, h₁⟩ := ih
-      exact ⟨max d₁ φ.qdepth + 1, b.polyExp * (max e₁ (pktSizeExp φ) + 1) + 4,
-        fun N B D S sBit d w hB hS hsBit ρ E₁ E₂ Γ_ctx hρ hE₁ hE₂ hlen hbits hd hw =>
-          (pkt_env_congr_quant x b φ d₁ e₁ h₁ N B D S sBit d w hB hS hsBit ρ E₁ E₂ Γ_ctx
-            hρ hE₁ hE₂ hlen hbits hd hw).1⟩
+      exact ⟨_, _, pkt_env_congr_quant true x b φ d₁ e₁ h₁⟩
   | bEx x b φ ih =>
       obtain ⟨d₁, e₁, h₁⟩ := ih
-      exact ⟨max d₁ φ.qdepth + 1, b.polyExp * (max e₁ (pktSizeExp φ) + 1) + 4,
-        fun N B D S sBit d w hB hS hsBit ρ E₁ E₂ Γ_ctx hρ hE₁ hE₂ hlen hbits hd hw =>
-          (pkt_env_congr_quant x b φ d₁ e₁ h₁ N B D S sBit d w hB hS hsBit ρ E₁ E₂ Γ_ctx
-            hρ hE₁ hE₂ hlen hbits hd hw).2⟩
+      exact ⟨_, _, pkt_env_congr_quant false x b φ d₁ e₁ h₁⟩
 
 /-- Compile a `Σ^B_0`-definable string function `F : SigmaB0StrDef` into a list of `PKTFormula N`
 bits under `(ρ, E)`. -/
@@ -1474,6 +1433,251 @@ private theorem pktEnvBounded_update_strDef {N B D S : Nat} (hB : 2 ≤ B) (hS :
     (hE.mono hBB' (Nat.le_add_right D _) (Nat.le_mul_of_pos_left S (Nat.pow_pos (by omega))))
     Y _ hGL hGB
 
+private theorem pkt_substStrRaw_atom {N : Nat} {B S d w : Nat} (hB : 2 ≤ B) (hS : 1 ≤ S)
+    {f₁ f₂ : PKTFormula N} (heq : f₁ = f₂) (hdp : f₂.depth = 0) (hsz : f₂.size = 1)
+    (hw : B ^ 2 * S + 16 ≤ w) :
+    PKTDerives ([] : CNF N) [] d w ⟨[f₁], [f₂]⟩ (B ^ 2) ∧
+    PKTDerives ([] : CNF N) [] d w ⟨[f₂], [f₁]⟩ (B ^ 2) := by
+  subst heq
+  have hS1 : 1 ≤ B ^ 2 * S := p2_le_mul_pow hB hS
+  have hd0 : f₁.depth ≤ d := by rw [hdp]; exact Nat.zero_le _
+  have hw0 : 2 * f₁.size + 1 ≤ w := by rw [hsz]; omega
+  have hax := PKTDerives.axRaw f₁ (cnf := ([] : CNF N)) (avail := []) (d := d) (w := w) hd0 hw0
+  have h1le : 1 ≤ B ^ 2 := p2_pow_pos hB
+  exact ⟨hax.steps_le h1le, hax.steps_le h1le⟩
+
+private theorem pkt_substStrRaw_sz2 {N : Nat} {B D S eF m : Nat} (hB : 2 ≤ B) (hS : 1 ≤ S)
+    {ρ : Nat → Nat} {E : Nat → List (PKTFormula N)} {Y : Nat} {F : SigmaB0StrDef} (ψ : SigmaB0Form)
+    (hρ : ∀ x, ρ x ≤ B) (hE' : PKTEnvBounded (B ^ F.lenTerm.polyExp) (D + F.bitForm.qdepth) (B ^ eF * S)
+      (updateEnv E Y (pktStrOfDef ρ E F)))
+    (hle : F.lenTerm.polyExp * pktSizeExp ψ + eF ≤ m) :
+    (pktTranslate ρ (updateEnv E Y (pktStrOfDef ρ E F)) ψ).size ≤ B ^ m * S := by
+  have hBB' : B ≤ B ^ F.lenTerm.polyExp := Nat.le_self_pow (Nat.ne_of_gt F.lenTerm.polyExp_pos) B
+  have h := size_pktTranslate_le ψ (B ^ F.lenTerm.polyExp) (D + F.bitForm.qdepth) (B ^ eF * S)
+    (Nat.le_trans hB hBB') (p2_le_mul_pow hB hS) ρ _ (fun y => Nat.le_trans (hρ y) hBB') hE'
+  rw [← Nat.mul_assoc, ← Nat.pow_mul, ← Nat.pow_add] at h
+  exact Nat.le_trans h (p2_mul_pow_le hB hle)
+
+private abbrev PKTSubstStrRawStmt (Y : Nat) (F : SigmaB0StrDef) (φ : SigmaB0Form)
+    (dC eC : Nat) : Prop :=
+  ∀ (N B D S d w : Nat), 2 ≤ B → 1 ≤ S →
+    ∀ (ρ : Nat → Nat) (E : Nat → List (PKTFormula N)),
+      (∀ x, ρ x ≤ B) → PKTEnvBounded B D S E → φ.boundVarsGe (F.maxVar + 1) →
+      D + dC ≤ d → B ^ eC * S + 16 ≤ w →
+      PKTDerives ([] : CNF N) [] d w
+        ⟨[pktTranslate ρ E (φ.substStrRaw Y F)],
+         [pktTranslate ρ (updateEnv E Y (pktStrOfDef ρ E F)) φ]⟩ (B ^ eC) ∧
+      PKTDerives ([] : CNF N) [] d w
+        ⟨[pktTranslate ρ (updateEnv E Y (pktStrOfDef ρ E F)) φ],
+         [pktTranslate ρ E (φ.substStrRaw Y F)]⟩ (B ^ eC)
+
+private theorem pkt_subst_bin_dp {d₁ d₂ q1s q2s qf q1 q2 a1 a2 b1 b2 D d : Nat}
+    (hd : D + (max (max d₁ d₂) (max (max q1s q2s) (qf + max q1 q2)) + 1) ≤ d)
+    (ha1 : a1 ≤ D + q1s) (ha2 : a2 ≤ D + q2s) (hb1 : b1 ≤ D + qf + q1) (hb2 : b2 ≤ D + qf + q2) :
+    max 0 (max (max a1 a2) (max b1 b2) + 1) ≤ d ∧
+    max 0 (max (max b1 b2) (max a1 a2) + 1) ≤ d := ⟨by omega, by omega⟩
+
+private theorem pkt_substStrRaw_bin (isAnd : Bool) (Y : Nat) (F : SigmaB0StrDef) (φ ψ : SigmaB0Form)
+    (d₁ e₁ d₂ e₂ : Nat)
+    (h₁ : PKTSubstStrRawStmt Y F φ d₁ e₁) (h₂ : PKTSubstStrRawStmt Y F ψ d₂ e₂) :
+    PKTSubstStrRawStmt Y F (cond isAnd (.and φ ψ) (.or φ ψ))
+      (max (max d₁ d₂) (max (max (φ.substStrRaw Y F).qdepth (ψ.substStrRaw Y F).qdepth)
+        (F.bitForm.qdepth + max φ.qdepth ψ.qdepth)) + 1)
+      (max (max e₁ e₂) (max (max (pktSizeExp (φ.substStrRaw Y F)) (pktSizeExp (ψ.substStrRaw Y F)))
+        (F.lenTerm.polyExp * max (pktSizeExp φ) (pktSizeExp ψ) +
+          F.lenTerm.polyExp * pktSizeExp F.bitForm)) + 4) := by
+  intro N B D S d w hB hS ρ E hρ hE hbv hd hw
+  have hbv1 : φ.boundVarsGe (F.maxVar + 1) := by cases isAnd <;> exact hbv.1
+  have hbv2 : ψ.boundVarsGe (F.maxVar + 1) := by cases isAnd <;> exact hbv.2
+  let eF := F.lenTerm.polyExp * pktSizeExp F.bitForm
+  let m := max (max e₁ e₂) (max (max (pktSizeExp (φ.substStrRaw Y F)) (pktSizeExp (ψ.substStrRaw Y F)))
+    (F.lenTerm.polyExp * max (pktSizeExp φ) (pktSizeExp ψ) + eF))
+  change D + (max (max d₁ d₂) (max (max (φ.substStrRaw Y F).qdepth (ψ.substStrRaw Y F).qdepth)
+    (F.bitForm.qdepth + max φ.qdepth ψ.qdepth)) + 1) ≤ d at hd
+  change B ^ (m + 4) * S + 16 ≤ w at hw
+  have h16 := pow4_ge_16 hB
+  have h16m : 16 * B ^ m ≤ B ^ (m + 4) := pow_mul_factor_le hB (Nat.le_refl m) (Nat.le_refl _) h16
+  have hw1 : B ^ e₁ * S + 16 ≤ w := by
+    have := p2_mul_pow_le (S := S) hB (Nat.le_trans (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _))
+      (Nat.le_add_right m 4))
+    omega
+  have hw2 : B ^ e₂ * S + 16 ≤ w := by
+    have := p2_mul_pow_le (S := S) hB (Nat.le_trans (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _))
+      (Nat.le_add_right m 4))
+    omega
+  obtain ⟨hφ12, hφ21⟩ := h₁ N B D S d w hB hS ρ E hρ hE hbv1 (by omega) hw1
+  obtain ⟨hψ12, hψ21⟩ := h₂ N B D S d w hB hS ρ E hρ hE hbv2 (by omega) hw2
+  have hE' := pktEnvBounded_update_strDef hB hS ρ E Y F hρ hE
+  have hmφ2 : F.lenTerm.polyExp * pktSizeExp φ + eF ≤ m :=
+    Nat.le_trans (Nat.add_le_add_right (Nat.mul_le_mul_left _ (Nat.le_max_left _ _)) _)
+      (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
+  have hmψ2 : F.lenTerm.polyExp * pktSizeExp ψ + eF ≤ m :=
+    Nat.le_trans (Nat.add_le_add_right (Nat.mul_le_mul_left _ (Nat.le_max_right _ _)) _)
+      (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
+  have hszφ1 := Nat.le_trans (size_pktTranslate_le _ B D S hB hS ρ E hρ hE)
+    (p2_mul_pow_le (b := m) hB (Nat.le_trans (Nat.le_max_left _ _)
+      (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))))
+  have hszψ1 := Nat.le_trans (size_pktTranslate_le _ B D S hB hS ρ E hρ hE)
+    (p2_mul_pow_le (b := m) hB (Nat.le_trans (Nat.le_max_right _ _)
+      (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))))
+  have hszφ2 := pkt_substStrRaw_sz2 hB hS φ hρ hE' hmφ2
+  have hszψ2 := pkt_substStrRaw_sz2 hB hS ψ hρ hE' hmψ2
+  have hdφ1 := depth_pktTranslate_le hE (φ.substStrRaw Y F) ρ
+  have hdψ1 := depth_pktTranslate_le hE (ψ.substStrRaw Y F) ρ
+  have hdφ2 := depth_pktTranslate_le hE' φ ρ
+  have hdψ2 := depth_pktTranslate_le hE' ψ ρ
+  have hstep : B ^ m + B ^ m + 3 ≤ B ^ (m + 4) := by
+    have hpos : 1 ≤ B ^ m := p2_pow_pos hB; omega
+  have hφ12' := hφ12.steps_le (p2_pow_le (b := m) hB (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _)))
+  have hφ21' := hφ21.steps_le (p2_pow_le (b := m) hB (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _)))
+  have hψ12' := hψ12.steps_le (p2_pow_le (b := m) hB (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _)))
+  have hψ21' := hψ21.steps_le (p2_pow_le (b := m) hB (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _)))
+  have h16mS : 16 * (B ^ m * S) ≤ B ^ (m + 4) * S := by
+    rw [← Nat.mul_assoc]; exact Nat.mul_le_mul_right S h16m
+  have hw_bnd : PKTFormula.size.sumSize ([] : List (PKTFormula N)) + 16 * (B ^ m * S) + 16 ≤ w := by
+    dsimp only [PKTFormula.size.sumSize]; omega
+  have hwA := pkt_congr_bin_sz hw_bnd hszφ1 hszψ1 hszφ2 hszψ2
+  have hwB := pkt_congr_bin_sz hw_bnd hszφ2 hszψ2 hszφ1 hszψ1
+  have hdAB := pkt_subst_bin_dp hd hdφ1 hdψ1 hdφ2 hdψ2
+  cases isAnd with
+  | true =>
+      dsimp only [cond, SigmaB0Form.substStrRaw, pktTranslate]
+      exact ⟨(pkt_congr_and2 hφ12' hψ12' hdAB.1 hwA).steps_le hstep,
+             (pkt_congr_and2 hφ21' hψ21' hdAB.2 hwB).steps_le hstep⟩
+  | false =>
+      dsimp only [cond, SigmaB0Form.substStrRaw, pktTranslate]
+      exact ⟨(pkt_congr_or2 hφ12' hψ12' hdAB.1 hwA).steps_le hstep,
+             (pkt_congr_or2 hφ21' hψ21' hdAB.2 hwB).steps_le hstep⟩
+
+private theorem pkt_substStrRaw_quant (isAll : Bool) (Y : Nat) (F : SigmaB0StrDef) (x : Nat) (b : NumTerm)
+    (φ : SigmaB0Form) (d₁ e₁ : Nat) (h₁ : PKTSubstStrRawStmt Y F φ d₁ e₁)
+    (hupd : ∀ {N : Nat} (ρ' : Nat → Nat) (E' : Nat → List (PKTFormula N)) (x' k' : Nat),
+      F.maxVar < x' → pktStrOfDef (updateEnv ρ' x' k') E' F = pktStrOfDef ρ' E' F) :
+    PKTSubstStrRawStmt Y F (cond isAll (.bAll x b φ) (.bEx x b φ))
+      (max d₁ (max (φ.substStrRaw Y F).qdepth (F.bitForm.qdepth + φ.qdepth)) + 1)
+      ((b.substStrLen Y F.lenTerm).polyExp *
+        (max e₁ (max (pktSizeExp (φ.substStrRaw Y F))
+          (F.lenTerm.polyExp * pktSizeExp φ + F.lenTerm.polyExp * pktSizeExp F.bitForm)) + 1) + 4) := by
+  intro N B D S d w hB hS ρ E hρ hE hbv hd hw
+  have hbx : F.maxVar + 1 ≤ x := by cases isAll <;> exact hbv.1
+  have hbvφ : φ.boundVarsGe (F.maxVar + 1) := by cases isAll <;> exact hbv.2
+  let eF := F.lenTerm.polyExp * pktSizeExp F.bitForm
+  let eb := (b.substStrLen Y F.lenTerm).polyExp
+  let eS := max e₁ (max (pktSizeExp (φ.substStrRaw Y F)) (F.lenTerm.polyExp * pktSizeExp φ + eF))
+  let eOut := eb * (eS + 1) + 4
+  change D + (max d₁ (max (φ.substStrRaw Y F).qdepth (F.bitForm.qdepth + φ.qdepth)) + 1) ≤ d at hd
+  change B ^ eOut * S + 16 ≤ w at hw
+  have hL := fun_len_update E Y (pktStrOfDef ρ E F)
+  rw [pktStrOfDef_length] at hL
+  have hb_eq : (b.substStrLen Y F.lenTerm).evalLen ρ (fun U => (E U).length) =
+      b.evalLen ρ (fun U => (updateEnv E Y (pktStrOfDef ρ E F) U).length) := by
+    rw [hL, NumTerm.evalLen_substStrLen]
+  let m := (b.substStrLen Y F.lenTerm).evalLen ρ (fun U => (E U).length)
+  let B' := B ^ eb
+  have hBB' : B ≤ B' := Nat.le_self_pow (Nat.ne_of_gt (b.substStrLen Y F.lenTerm).polyExp_pos) B
+  have hB'2 : 2 ≤ B' := Nat.le_trans hB hBB'
+  have hm : m ≤ B' := NumTerm.evalLen_le_pow B hB ρ _ hρ hE.1 _
+  have hE1' := hE.mono hBB' (Nat.le_refl D) (Nat.le_refl S)
+  have hE2' := pktEnvBounded_update_strDef hB'2 hS ρ E Y F (fun y => Nat.le_trans (hρ y) hBB') hE1'
+  have h16 := pow4_ge_16 hB
+  have hpow_B' : B' ^ eS * B' * B ^ 4 = B ^ eOut := by
+    dsimp only [B', eOut]; rw [← Nat.pow_mul, ← Nat.pow_add, ← Nat.pow_add, Nat.mul_add, Nat.mul_one]
+  have hposBM : 1 ≤ B' ^ eS * B' := Nat.mul_pos (p2_pow_pos hB'2) (by omega)
+  have hw_sub : B' ^ e₁ * S + 16 ≤ w := by
+    have h1' : B' ^ e₁ ≤ B' ^ eS * B' :=
+      Nat.le_trans (p2_pow_le hB'2 (Nat.le_max_left _ _)) (Nat.le_mul_of_pos_right _ (by omega))
+    have h2' : B' ^ eS * B' ≤ B ^ eOut := by rw [← hpow_B']; exact Nat.le_mul_of_pos_right _ (by omega)
+    have := Nat.mul_le_mul_right S (Nat.le_trans h1' h2'); omega
+  let fs₁ := (List.range m).map fun k => pktTranslate (updateEnv ρ x k) E (φ.substStrRaw Y F)
+  let fs₂ := (List.range m).map fun k =>
+    pktTranslate (updateEnv ρ x k) (updateEnv E Y (pktStrOfDef ρ E F)) φ
+  have hρ_upd : ∀ k < m, ∀ y, updateEnv ρ x k y ≤ B' := fun k hk y => by
+    by_cases hy : y = x
+    · subst hy; rw [updateEnv_same]; omega
+    · rw [updateEnv_ne _ _ hy]; exact Nat.le_trans (hρ y) hBB'
+  have hsum_bnd : ∀ (fs : List (PKTFormula N)), fs.length = m →
+      (∀ g ∈ fs, g.size ≤ B' ^ eS * S) → PKTFormula.size.sumSize fs ≤ B' ^ eS * B' * S := by
+    intro fs hlen hsz
+    calc PKTFormula.size.sumSize fs ≤ fs.length * (B' ^ eS * S) := PKTFormula.sumSize_le_length_mul _ fs hsz
+      _ ≤ B' * (B' ^ eS * S) := by rw [hlen]; exact Nat.mul_le_mul_right _ hm
+      _ = B' ^ eS * B' * S := by rw [← Nat.mul_assoc, Nat.mul_comm B']
+  have hsum1 : PKTFormula.size.sumSize fs₁ ≤ B' ^ eS * B' * S :=
+    hsum_bnd fs₁ (by simp [fs₁]) (fun g hg => by
+      obtain ⟨k, hk, rfl⟩ := List.mem_map.mp hg
+      exact Nat.le_trans (size_pktTranslate_le _ B' D S hB'2 hS _ E
+        (hρ_upd k (List.mem_range.mp hk)) hE1') (p2_mul_pow_le hB'2 (by dsimp only [eS]; omega)))
+  have hsum2 : PKTFormula.size.sumSize fs₂ ≤ B' ^ eS * B' * S :=
+    hsum_bnd fs₂ (by simp [fs₂]) (fun g hg => by
+      obtain ⟨k, hk, rfl⟩ := List.mem_map.mp hg
+      have hstr := hupd ρ E x k (by omega)
+      rw [← hstr]
+      exact pkt_substStrRaw_sz2 (m := eS) hB'2 hS φ (hρ_upd k (List.mem_range.mp hk))
+        (by rwa [hstr]) (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)))
+  have hsum_tot : PKTFormula.size.sumSize fs₁ + PKTFormula.size.sumSize fs₂ + 4 ≤ B ^ eOut * S := by
+    rw [← hpow_B']
+    have hpos : 1 ≤ B' ^ eS * B' * S := Nat.mul_pos hposBM hS
+    calc PKTFormula.size.sumSize fs₁ + PKTFormula.size.sumSize fs₂ + 4
+          ≤ 16 * (B' ^ eS * B' * S) := by omega
+      _ ≤ B ^ 4 * (B' ^ eS * B' * S) := Nat.mul_le_mul_right _ h16
+      _ = B' ^ eS * B' * B ^ 4 * S := by rw [← Nat.mul_assoc, Nat.mul_comm (B ^ 4) (B' ^ eS * B')]
+  have hd_fs1 : PKTFormula.depth.maxDepth fs₁ ≤ D + (φ.substStrRaw Y F).qdepth := by
+    rw [PKTFormula.maxDepth_le_iff]; intro g hg
+    obtain ⟨k, _, rfl⟩ := List.mem_map.mp hg; exact depth_pktTranslate_le hE _ _
+  have hd_fs2 : PKTFormula.depth.maxDepth fs₂ ≤ D + F.bitForm.qdepth + φ.qdepth := by
+    rw [PKTFormula.maxDepth_le_iff]; intro g hg
+    obtain ⟨k, _, rfl⟩ := List.mem_map.mp hg; exact depth_pktTranslate_le hE2' _ _
+  have hstep : (B' ^ e₁ + 1) * m + 1 ≤ B ^ eOut := by
+    have h1' : B' ^ e₁ ≤ B' ^ eS := p2_pow_le hB'2 (Nat.le_max_left _ _)
+    have hposS := p2_pow_pos (k := eS) hB'2
+    have h2' : (B' ^ e₁ + 1) * m ≤ 2 * B' ^ eS * B' := Nat.mul_le_mul (by omega) hm
+    rw [← hpow_B']
+    calc (B' ^ e₁ + 1) * m + 1
+          ≤ 16 * (B' ^ eS * B') := by rw [Nat.mul_assoc] at h2'; omega
+      _ ≤ B ^ 4 * (B' ^ eS * B') := Nat.mul_le_mul_right _ h16
+      _ = B' ^ eS * B' * B ^ 4 := by rw [Nat.mul_comm]
+  have hlen_fs : fs₁.length = fs₂.length := by simp [fs₁, fs₂]
+  have hlen_m : fs₁.length = m := by simp [fs₁]
+  have hpt : ∀ k < m,
+      PKTDerives ([] : CNF N) [] d w
+        ⟨[pktTranslate (updateEnv ρ x k) E (φ.substStrRaw Y F)],
+         [pktTranslate (updateEnv ρ x k) (updateEnv E Y (pktStrOfDef ρ E F)) φ]⟩ (B' ^ e₁) ∧
+      PKTDerives ([] : CNF N) [] d w
+        ⟨[pktTranslate (updateEnv ρ x k) (updateEnv E Y (pktStrOfDef ρ E F)) φ],
+         [pktTranslate (updateEnv ρ x k) E (φ.substStrRaw Y F)]⟩ (B' ^ e₁) := fun k hk => by
+    have hr := h₁ N B' D S d w hB'2 hS (updateEnv ρ x k) E (hρ_upd k hk) hE1' hbvφ (by omega) hw_sub
+    rwa [hupd ρ E x k (by omega)] at hr
+  have hd_q1 : max (PKTFormula.depth.maxDepth ([] : List (PKTFormula N)))
+      (max (PKTFormula.depth.maxDepth fs₁) (PKTFormula.depth.maxDepth fs₂) + 1) ≤ d := by
+    dsimp only [PKTFormula.depth.maxDepth]; exact Nat.max_le.mpr ⟨Nat.zero_le d, by omega⟩
+  have hd_q2 : max (PKTFormula.depth.maxDepth ([] : List (PKTFormula N)))
+      (max (PKTFormula.depth.maxDepth fs₂) (PKTFormula.depth.maxDepth fs₁) + 1) ≤ d :=
+    Nat.max_comm (PKTFormula.depth.maxDepth fs₁) (PKTFormula.depth.maxDepth fs₂) ▸ hd_q1
+  have hw_q1 : PKTFormula.size.sumSize ([] : List (PKTFormula N)) +
+      PKTFormula.size.sumSize fs₁ + PKTFormula.size.sumSize fs₂ + 4 ≤ w := by
+    dsimp only [PKTFormula.size.sumSize]; omega
+  have hw_q2 : PKTFormula.size.sumSize ([] : List (PKTFormula N)) +
+      PKTFormula.size.sumSize fs₂ + PKTFormula.size.sumSize fs₁ + 4 ≤ w := by
+    dsimp only [PKTFormula.size.sumSize] at hw_q1 ⊢; omega
+  have hf12 : ∀ k (hk : k < fs₁.length),
+      PKTDerives ([] : CNF N) [] d w ⟨[fs₁[k]'hk], [fs₂[k]'(by omega)]⟩ (B' ^ e₁) := fun k hk => by
+    have hkf : k < m := by dsimp only [fs₁] at hk; rwa [List.length_map, List.length_range] at hk
+    simp only [fs₁, fs₂, List.getElem_map, List.getElem_range]
+    exact (hpt k hkf).1
+  have hf21 : ∀ k (hk : k < fs₂.length),
+      PKTDerives ([] : CNF N) [] d w ⟨[fs₂[k]'hk], [fs₁[k]'(by omega)]⟩ (B' ^ e₁) := fun k hk => by
+    have hkf : k < m := by dsimp only [fs₂] at hk; rwa [List.length_map, List.length_range] at hk
+    simp only [fs₁, fs₂, List.getElem_map, List.getElem_range]
+    exact (hpt k hkf).2
+  cases isAll with
+  | true =>
+      dsimp only [cond, SigmaB0Form.substStrRaw, pktTranslate]; rw [← hb_eq]
+      exact ⟨(pkt_congr_andList hlen_fs hf12 hd_q1 hw_q1).steps_le (by rw [hlen_m]; exact hstep),
+             (pkt_congr_andList hlen_fs.symm hf21 hd_q2 hw_q2).steps_le (by rw [← hlen_fs, hlen_m]; exact hstep)⟩
+  | false =>
+      dsimp only [cond, SigmaB0Form.substStrRaw, pktTranslate]; rw [← hb_eq]
+      exact ⟨(pkt_congr_orList hlen_fs hf12 hd_q1 hw_q1).steps_le (by rw [hlen_m]; exact hstep),
+             (pkt_congr_orList hlen_fs.symm hf21 hd_q2 hw_q2).steps_le (by rw [← hlen_fs, hlen_m]; exact hstep)⟩
+
 private theorem pkt_substStrRaw_equiv (Y : Nat) (F : SigmaB0StrDef) (φ : SigmaB0Form) :
     ∃ (dC eC : Nat), ∀ (N B D S d w : Nat),
       2 ≤ B → 1 ≤ S →
@@ -1491,67 +1695,22 @@ private theorem pkt_substStrRaw_equiv (Y : Nat) (F : SigmaB0StrDef) (φ : SigmaB
            [pktTranslate ρ E (φ.substStrRaw Y F)]⟩ (B ^ eC) := by
   let eF := F.lenTerm.polyExp * pktSizeExp F.bitForm
   induction φ with
-  | eq t₁ t₂ =>
-      refine ⟨0, 2, fun N B D S d w hB _ ρ E _ _ _ _ hw => ?_⟩
-      have hL : (fun U => (updateEnv E Y (pktStrOfDef ρ E F) U).length) =
-          updateEnv (fun U => (E U).length) Y (F.lenTerm.evalLen ρ (fun U => (E U).length)) := by
-        funext U; by_cases hU : U = Y <;> simp [updateEnv, hU]
-      have heq : pktTranslate ρ E ((SigmaB0Form.eq t₁ t₂).substStrRaw Y F) =
-          pktTranslate ρ (updateEnv E Y (pktStrOfDef ρ E F)) (.eq t₁ t₂) := by
-        simp only [SigmaB0Form.substStrRaw, pktTranslate, hL, NumTerm.evalLen_substStrLen]
-      rw [heq]
-      have hax : PKTDerives ([] : CNF N) [] d w
-          ⟨[pktTranslate ρ (updateEnv E Y (pktStrOfDef ρ E F)) (.eq t₁ t₂)],
-           [pktTranslate ρ (updateEnv E Y (pktStrOfDef ρ E F)) (.eq t₁ t₂)]⟩ 1 :=
-        PKTDerives.axRaw _ (by dsimp only [pktTranslate]; vpkt_depth)
-          (by dsimp only [pktTranslate]; vpkt_size)
-      have h1le : 1 ≤ B ^ 2 := Nat.pow_pos (by omega)
-      exact ⟨hax.steps_le h1le, hax.steps_le h1le⟩
-  | le t₁ t₂ =>
-      refine ⟨0, 2, fun N B D S d w hB _ ρ E _ _ _ _ hw => ?_⟩
-      have hL : (fun U => (updateEnv E Y (pktStrOfDef ρ E F) U).length) =
-          updateEnv (fun U => (E U).length) Y (F.lenTerm.evalLen ρ (fun U => (E U).length)) := by
-        funext U; by_cases hU : U = Y <;> simp [updateEnv, hU]
-      have heq : pktTranslate ρ E ((SigmaB0Form.le t₁ t₂).substStrRaw Y F) =
-          pktTranslate ρ (updateEnv E Y (pktStrOfDef ρ E F)) (.le t₁ t₂) := by
-        simp only [SigmaB0Form.substStrRaw, pktTranslate, hL, NumTerm.evalLen_substStrLen]
-      rw [heq]
-      have hax : PKTDerives ([] : CNF N) [] d w
-          ⟨[pktTranslate ρ (updateEnv E Y (pktStrOfDef ρ E F)) (.le t₁ t₂)],
-           [pktTranslate ρ (updateEnv E Y (pktStrOfDef ρ E F)) (.le t₁ t₂)]⟩ 1 :=
-        PKTDerives.axRaw _ (by dsimp only [pktTranslate]; vpkt_depth)
-          (by dsimp only [pktTranslate]; vpkt_size)
-      have h1le : 1 ≤ B ^ 2 := Nat.pow_pos (by omega)
-      exact ⟨hax.steps_le h1le, hax.steps_le h1le⟩
-  | lt t₁ t₂ =>
-      refine ⟨0, 2, fun N B D S d w hB _ ρ E _ _ _ _ hw => ?_⟩
-      have hL : (fun U => (updateEnv E Y (pktStrOfDef ρ E F) U).length) =
-          updateEnv (fun U => (E U).length) Y (F.lenTerm.evalLen ρ (fun U => (E U).length)) := by
-        funext U; by_cases hU : U = Y <;> simp [updateEnv, hU]
-      have heq : pktTranslate ρ E ((SigmaB0Form.lt t₁ t₂).substStrRaw Y F) =
-          pktTranslate ρ (updateEnv E Y (pktStrOfDef ρ E F)) (.lt t₁ t₂) := by
-        simp only [SigmaB0Form.substStrRaw, pktTranslate, hL, NumTerm.evalLen_substStrLen]
-      rw [heq]
-      have hax : PKTDerives ([] : CNF N) [] d w
-          ⟨[pktTranslate ρ (updateEnv E Y (pktStrOfDef ρ E F)) (.lt t₁ t₂)],
-           [pktTranslate ρ (updateEnv E Y (pktStrOfDef ρ E F)) (.lt t₁ t₂)]⟩ 1 :=
-        PKTDerives.axRaw _ (by dsimp only [pktTranslate]; vpkt_depth)
-          (by dsimp only [pktTranslate]; vpkt_size)
-      have h1le : 1 ≤ B ^ 2 := Nat.pow_pos (by omega)
-      exact ⟨hax.steps_le h1le, hax.steps_le h1le⟩
+  | eq t₁ t₂ | le t₁ t₂ | lt t₁ t₂ =>
+      refine ⟨0, 2, fun N B D S d w hB hS ρ E _ _ _ _ hw => ?_⟩
+      have hL := fun_len_update E Y (pktStrOfDef ρ E F)
+      rw [pktStrOfDef_length] at hL
+      exact pkt_substStrRaw_atom hB hS
+        (by simp only [SigmaB0Form.substStrRaw, pktTranslate, hL, NumTerm.evalLen_substStrLen])
+        rfl rfl hw
   | const b =>
-      refine ⟨0, 2, fun N B D S d w hB _ ρ E _ _ _ _ hw => ?_⟩
-      have hax : PKTDerives ([] : CNF N) [] d w ⟨[.const b], [.const b]⟩ 1 :=
-        PKTDerives.axRaw _ (by vpkt_depth) (by vpkt_size)
-      have h1le : 1 ≤ B ^ 2 := Nat.pow_pos (by omega)
-      exact ⟨hax.steps_le h1le, hax.steps_le h1le⟩
+      refine ⟨0, 2, fun N B D S d w hB hS _ _ _ _ _ _ hw => ?_⟩
+      exact pkt_substStrRaw_atom hB hS rfl rfl rfl hw
   | mem t Z =>
-      let eT := (t.substStrLen Y F.lenTerm).polyExp
-      let eBit := max eT F.lenTerm.polyExp * pktSizeExp F.bitForm + 3
+      let eM := max (t.substStrLen Y F.lenTerm).polyExp F.lenTerm.polyExp
+      let eBit := eM * pktSizeExp F.bitForm + 3
       refine ⟨F.bitForm.qdepth + 1, eBit, fun N B D S d w hB hS ρ E hρ hE _ hd hw => ?_⟩
-      have hL : (fun U => (updateEnv E Y (pktStrOfDef ρ E F) U).length) =
-          updateEnv (fun U => (E U).length) Y (F.lenTerm.evalLen ρ (fun U => (E U).length)) := by
-        funext U; by_cases hU : U = Y <;> simp [updateEnv, hU]
+      have hL := fun_len_update E Y (pktStrOfDef ρ E F)
+      rw [pktStrOfDef_length] at hL
       have ht : (t.substStrLen Y F.lenTerm).evalLen ρ (fun U => (E U).length) =
           t.evalLen ρ (fun U => (updateEnv E Y (pktStrOfDef ρ E F) U).length) := by
         rw [hL, NumTerm.evalLen_substStrLen]
@@ -1563,25 +1722,29 @@ private theorem pkt_substStrRaw_equiv (Y : Nat) (F : SigmaB0StrDef) (φ : SigmaB
         let idx := (t.substStrLen Z F.lenTerm).evalLen ρ (fun U => (E U).length)
         let m := F.lenTerm.evalLen ρ (fun U => (E U).length)
         let ψ := pktTranslate (updateEnv ρ F.bitVar idx) E F.bitForm
-        have hB' : B ≤ B ^ max eT F.lenTerm.polyExp :=
-          Nat.le_self_pow (by have := F.lenTerm.polyExp_pos; omega) B
-        have hidx_le : idx ≤ B ^ max eT F.lenTerm.polyExp :=
+        have hB' : B ≤ B ^ eM :=
+          Nat.le_self_pow (by have := F.lenTerm.polyExp_pos; dsimp only [eM]; omega) B
+        have hidx_le : idx ≤ B ^ eM :=
           Nat.le_trans (NumTerm.evalLen_le_pow B hB ρ _ hρ hE.1 _)
             (Nat.pow_le_pow_right (by omega) (Nat.le_max_left _ _))
-        have hρ' : ∀ y, updateEnv ρ F.bitVar idx y ≤ B ^ max eT F.lenTerm.polyExp := fun y => by
+        have hρ' : ∀ y, updateEnv ρ F.bitVar idx y ≤ B ^ eM := fun y => by
           by_cases hy : y = F.bitVar
           · subst hy; rw [updateEnv_same]; exact hidx_le
           · rw [updateEnv_ne _ _ hy]; exact Nat.le_trans (hρ y) hB'
-        have hszψ : ψ.size ≤ B ^ (max eT F.lenTerm.polyExp * pktSizeExp F.bitForm) * S := by
-          have h := size_pktTranslate_le F.bitForm (B ^ max eT F.lenTerm.polyExp) D S
+        have hszψ : ψ.size ≤ B ^ (eM * pktSizeExp F.bitForm) * S := by
+          have h := size_pktTranslate_le F.bitForm (B ^ eM) D S
             (Nat.le_trans hB hB') hS _ E hρ' (hE.mono hB' (Nat.le_refl D) (Nat.le_refl S))
           rwa [← Nat.pow_mul] at h
-        have h8S : 8 * (B ^ (max eT F.lenTerm.polyExp * pktSizeExp F.bitForm) * S) ≤ B ^ eBit * S := by
+        have h8S : 8 * (B ^ (eM * pktSizeExp F.bitForm) * S) ≤ B ^ eBit * S := by
           rw [← Nat.mul_assoc]
           exact Nat.mul_le_mul_right S (pow_mul_factor_le hB (Nat.le_refl _) (Nat.le_refl _) h8)
         have hdψ : ψ.depth ≤ D + F.bitForm.qdepth := depth_pktTranslate_le hE F.bitForm _
         have h8le : 8 ≤ B ^ eBit :=
           Nat.le_trans h8 (Nat.pow_le_pow_right (by omega) (by dsimp only [eBit]; omega))
+        change PKTDerives ([] : CNF N) [] d w
+          ⟨[.andList [.const (decide (idx < m)), ψ]], [(pktStrOfDef ρ E F).getD idx (.const false)]⟩ _ ∧
+          PKTDerives ([] : CNF N) [] d w
+          ⟨[(pktStrOfDef ρ E F).getD idx (.const false)], [.andList [.const (decide (idx < m)), ψ]]⟩ _
         by_cases hlt : idx < m
         · have hget : (pktStrOfDef ρ E F).getD idx (.const false) = ψ := by
             dsimp only [pktStrOfDef]
@@ -1590,10 +1753,6 @@ private theorem pkt_substStrRaw_equiv (Y : Nat) (F : SigmaB0StrDef) (φ : SigmaB
               simp only [List.length_map, List.length_range]; exact hlt
             rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt', Option.getD_some,
               List.getElem_map, List.getElem_range]
-          change PKTDerives ([] : CNF N) [] d w
-            ⟨[.andList [.const (decide (idx < m)), ψ]], [(pktStrOfDef ρ E F).getD idx (.const false)]⟩ _ ∧
-            PKTDerives ([] : CNF N) [] d w
-            ⟨[(pktStrOfDef ρ E F).getD idx (.const false)], [.andList [.const (decide (idx < m)), ψ]]⟩ _
           rw [decide_eq_true hlt, hget]
           have hax := PKTDerives.axRaw ψ (cnf := ([] : CNF N)) (avail := []) (d := d) (w := w)
             (by vpkt_depth) (by vpkt_size)
@@ -1602,13 +1761,8 @@ private theorem pkt_substStrRaw_equiv (Y : Nat) (F : SigmaB0StrDef) (φ : SigmaB
           exact ⟨(PKTDerives.andL 1 [.const true, ψ] (Nat.lt_succ_self 1) hax
               (by vpkt_depth) (by vpkt_size)).steps_le (by omega),
             (pkt_andR2 ht1 hax (by vpkt_depth) (by vpkt_size)).steps_le (by omega)⟩
-        · have hget : (pktStrOfDef ρ E F).getD idx (.const false) = .const false := by
-            dsimp only [pktStrOfDef]
-            rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by simp; omega), Option.getD_none]
-          change PKTDerives ([] : CNF N) [] d w
-            ⟨[.andList [.const (decide (idx < m)), ψ]], [(pktStrOfDef ρ E F).getD idx (.const false)]⟩ _ ∧
-            PKTDerives ([] : CNF N) [] d w
-            ⟨[(pktStrOfDef ρ E F).getD idx (.const false)], [.andList [.const (decide (idx < m)), ψ]]⟩ _
+        · have hget : (pktStrOfDef ρ E F).getD idx (.const false) = .const false :=
+            getD_eq_none_of_ge (by simp [pktStrOfDef]; omega)
           rw [decide_eq_false hlt, hget]
           have hf : PKTDerives ([] : CNF N) [] d w ⟨[.const false], [.const false]⟩ 2 :=
             PKTDerives.constFalseL List.mem_cons_self (by vpkt_depth) (by vpkt_size)
@@ -1616,16 +1770,13 @@ private theorem pkt_substStrRaw_equiv (Y : Nat) (F : SigmaB0StrDef) (φ : SigmaB
               (by vpkt_depth) (by vpkt_size)).steps_le (by omega),
             (PKTDerives.constFalseL List.mem_cons_self (by vpkt_depth) (by vpkt_size)).steps_le (by omega)⟩
       · simp only [hZY, ↓reduceIte, pktTranslate, updateEnv_ne _ _ hZY, ← ht]
-        let f := (E Z).getD ((t.substStrLen Y F.lenTerm).evalLen ρ (fun U => (E U).length)) (.const false)
+        let k := (t.substStrLen Y F.lenTerm).evalLen ρ (fun U => (E U).length)
+        let f := (E Z).getD k (.const false)
         have hf : f.depth ≤ D ∧ f.size ≤ S := by
           dsimp only [f]
-          let k := (t.substStrLen Y F.lenTerm).evalLen ρ (fun U => (E U).length)
           by_cases hk : k < (E Z).length
-          · exact hE.2 Z _ (by
-              rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk, Option.getD_some]
-              exact List.getElem_mem hk)
-          · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega), Option.getD_none]
-            exact ⟨Nat.zero_le _, hS⟩
+          · exact hE.2 Z _ (getD_mem_of_lt hk)
+          · rw [getD_eq_none_of_ge (Nat.not_lt.mp hk)]; exact ⟨Nat.zero_le _, hS⟩
         have h8S : 8 * S ≤ B ^ eBit * S :=
           Nat.mul_le_mul_right S (Nat.le_trans h8 (Nat.pow_le_pow_right (by omega) (by dsimp only [eBit]; omega)))
         have hax := PKTDerives.axRaw f (cnf := ([] : CNF N)) (avail := []) (d := d) (w := w)
@@ -1645,232 +1796,44 @@ private theorem pkt_substStrRaw_equiv (Y : Nat) (F : SigmaB0StrDef) (φ : SigmaB
         have := Nat.mul_le_mul_right S (hpow e₁ (by dsimp only [m]; omega)); omega
       obtain ⟨h12, h21⟩ := h₁ N B D S d w hB hS ρ E hρ hE hbv (by omega) hw1
       have hE' := pktEnvBounded_update_strDef hB hS ρ E Y F hρ hE
-      have hBB' : B ≤ B ^ F.lenTerm.polyExp := Nat.le_self_pow (Nat.ne_of_gt F.lenTerm.polyExp_pos) B
-      have hsz1 : (pktTranslate ρ E (φ.substStrRaw Y F)).size ≤ B ^ m * S :=
+      let f₁ := pktTranslate ρ E (φ.substStrRaw Y F)
+      let f₂ := pktTranslate ρ (updateEnv E Y (pktStrOfDef ρ E F)) φ
+      have hsz1 : f₁.size ≤ B ^ m * S :=
         Nat.le_trans (size_pktTranslate_le _ B D S hB hS ρ E hρ hE)
           (Nat.mul_le_mul_right S (hpow _ (by dsimp only [m]; omega)))
-      have hsz2 : (pktTranslate ρ (updateEnv E Y (pktStrOfDef ρ E F)) φ).size ≤ B ^ m * S := by
-        have h := size_pktTranslate_le φ (B ^ F.lenTerm.polyExp) (D + F.bitForm.qdepth) (B ^ eF * S)
-          (Nat.le_trans hB hBB') (Nat.mul_pos (Nat.pow_pos (by omega)) hS) ρ _
-          (fun y => Nat.le_trans (hρ y) hBB') hE'
-        rw [← Nat.mul_assoc, ← Nat.pow_mul, ← Nat.pow_add] at h
-        exact Nat.le_trans h (Nat.mul_le_mul_right S (hpow _ (by dsimp only [m]; omega)))
-      have hd1 := depth_pktTranslate_le hE (φ.substStrRaw Y F) ρ
-      have hd2 := depth_pktTranslate_le hE' φ ρ
+      have hsz2 : f₂.size ≤ B ^ m * S := pkt_substStrRaw_sz2 (m := m) hB hS φ hρ hE'
+        (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
+      have hd1 : f₁.depth ≤ D + (φ.substStrRaw Y F).qdepth := depth_pktTranslate_le hE (φ.substStrRaw Y F) ρ
+      have hd2 : f₂.depth ≤ D + F.bitForm.qdepth + φ.qdepth := depth_pktTranslate_le hE' φ ρ
       have hstep : B ^ e₁ + 3 ≤ B ^ (m + 3) := by
         have := hpow e₁ (by dsimp only [m]; omega)
-        have hpos : 1 ≤ B ^ m := Nat.pow_pos (by omega); omega
-      exact ⟨(pkt_congr_neg h21 (by vpkt_depth) (by vpkt_size)).steps_le hstep,
-             (pkt_congr_neg h12 (by vpkt_depth) (by vpkt_size)).steps_le hstep⟩
-  | and φ ψ ih1 ih2 | or φ ψ ih1 ih2 =>
+        have hpos := p2_pow_pos (k := m) hB; omega
+      have hdn' : max (PKTFormula.depth.maxDepth ([] : List (PKTFormula N))) (max f₁.depth f₂.depth) ≤ d := by
+        dsimp only [PKTFormula.depth.maxDepth]; exact Nat.max_le.mpr ⟨Nat.zero_le d, by omega⟩
+      have hdn : max (PKTFormula.depth.maxDepth ([] : List (PKTFormula N))) (max f₂.depth f₁.depth) ≤ d := by
+        rw [Nat.max_comm f₂.depth]; exact hdn'
+      have hws' : PKTFormula.size.sumSize ([] : List (PKTFormula N)) + f₁.size + f₂.size + 4 ≤ w := by
+        dsimp only [PKTFormula.size.sumSize]; omega
+      have hws : PKTFormula.size.sumSize ([] : List (PKTFormula N)) + f₂.size + f₁.size + 4 ≤ w := by
+        dsimp only [PKTFormula.size.sumSize] at hws' ⊢; omega
+      exact ⟨(pkt_congr_neg h21 hdn' hws').steps_le hstep,
+             (pkt_congr_neg h12 hdn hws).steps_le hstep⟩
+  | and φ ψ ih1 ih2 =>
       obtain ⟨d₁, e₁, h₁⟩ := ih1
       obtain ⟨d₂, e₂, h₂⟩ := ih2
-      let m := max (max e₁ e₂)
-        (max (max (pktSizeExp (φ.substStrRaw Y F)) (pktSizeExp (ψ.substStrRaw Y F)))
-          (F.lenTerm.polyExp * max (pktSizeExp φ) (pktSizeExp ψ) + eF))
-      refine ⟨max (max d₁ d₂) (max (max (φ.substStrRaw Y F).qdepth (ψ.substStrRaw Y F).qdepth)
-          (F.bitForm.qdepth + max φ.qdepth ψ.qdepth)) + 1, m + 4,
-        fun N B D S d w hB hS ρ E hρ hE hbv hd hw => ?_⟩
-      have h16 : 16 ≤ B ^ 4 := pow4_ge_16 hB
-      have h16m : 16 * B ^ m ≤ B ^ (m + 4) := pow_mul_factor_le hB (Nat.le_refl m) (Nat.le_refl _) h16
-      have hpow : ∀ k, k ≤ m → B ^ k ≤ B ^ m := fun k hk => Nat.pow_le_pow_right (by omega) hk
-      have h16mS : 16 * (B ^ m * S) ≤ B ^ (m + 4) * S := by
-        rw [← Nat.mul_assoc]; exact Nat.mul_le_mul_right S h16m
-      have hw1 : B ^ e₁ * S + 16 ≤ w := by
-        have := Nat.mul_le_mul_right S (hpow e₁ (by dsimp only [m]; omega)); omega
-      have hw2 : B ^ e₂ * S + 16 ≤ w := by
-        have := Nat.mul_le_mul_right S (hpow e₂ (by dsimp only [m]; omega)); omega
-      obtain ⟨hφ12, hφ21⟩ := h₁ N B D S d w hB hS ρ E hρ hE hbv.1 (by omega) hw1
-      obtain ⟨hψ12, hψ21⟩ := h₂ N B D S d w hB hS ρ E hρ hE hbv.2 (by omega) hw2
-      have hE' := pktEnvBounded_update_strDef hB hS ρ E Y F hρ hE
-      have hBB' : B ≤ B ^ F.lenTerm.polyExp := Nat.le_self_pow (Nat.ne_of_gt F.lenTerm.polyExp_pos) B
-      have hszφ1 : (pktTranslate ρ E (φ.substStrRaw Y F)).size ≤ B ^ m * S :=
-        Nat.le_trans (size_pktTranslate_le _ B D S hB hS ρ E hρ hE)
-          (Nat.mul_le_mul_right S (hpow _ (by dsimp only [m]; omega)))
-      have hszψ1 : (pktTranslate ρ E (ψ.substStrRaw Y F)).size ≤ B ^ m * S :=
-        Nat.le_trans (size_pktTranslate_le _ B D S hB hS ρ E hρ hE)
-          (Nat.mul_le_mul_right S (hpow _ (by dsimp only [m]; omega)))
-      have hszφ2 : (pktTranslate ρ (updateEnv E Y (pktStrOfDef ρ E F)) φ).size ≤ B ^ m * S := by
-        have h := size_pktTranslate_le φ (B ^ F.lenTerm.polyExp) (D + F.bitForm.qdepth) (B ^ eF * S)
-          (Nat.le_trans hB hBB') (Nat.mul_pos (Nat.pow_pos (by omega)) hS) ρ _
-          (fun y => Nat.le_trans (hρ y) hBB') hE'
-        rw [← Nat.mul_assoc, ← Nat.pow_mul, ← Nat.pow_add] at h
-        have hle : F.lenTerm.polyExp * pktSizeExp φ + eF ≤ m :=
-          Nat.le_trans (Nat.add_le_add_right (Nat.mul_le_mul_left _ (Nat.le_max_left _ _)) _)
-            (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
-        exact Nat.le_trans h (Nat.mul_le_mul_right S (hpow _ hle))
-      have hszψ2 : (pktTranslate ρ (updateEnv E Y (pktStrOfDef ρ E F)) ψ).size ≤ B ^ m * S := by
-        have h := size_pktTranslate_le ψ (B ^ F.lenTerm.polyExp) (D + F.bitForm.qdepth) (B ^ eF * S)
-          (Nat.le_trans hB hBB') (Nat.mul_pos (Nat.pow_pos (by omega)) hS) ρ _
-          (fun y => Nat.le_trans (hρ y) hBB') hE'
-        rw [← Nat.mul_assoc, ← Nat.pow_mul, ← Nat.pow_add] at h
-        have hle : F.lenTerm.polyExp * pktSizeExp ψ + eF ≤ m :=
-          Nat.le_trans (Nat.add_le_add_right (Nat.mul_le_mul_left _ (Nat.le_max_right _ _)) _)
-            (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
-        exact Nat.le_trans h (Nat.mul_le_mul_right S (hpow _ hle))
-      have hdφ1 : (pktTranslate ρ E (φ.substStrRaw Y F)).depth + 1 ≤ d := by
-        have := depth_pktTranslate_le hE (φ.substStrRaw Y F) ρ; omega
-      have hdψ1 : (pktTranslate ρ E (ψ.substStrRaw Y F)).depth + 1 ≤ d := by
-        have := depth_pktTranslate_le hE (ψ.substStrRaw Y F) ρ; omega
-      have hdφ2 : (pktTranslate ρ (updateEnv E Y (pktStrOfDef ρ E F)) φ).depth + 1 ≤ d := by
-        have := depth_pktTranslate_le hE' φ ρ; omega
-      have hdψ2 : (pktTranslate ρ (updateEnv E Y (pktStrOfDef ρ E F)) ψ).depth + 1 ≤ d := by
-        have := depth_pktTranslate_le hE' ψ ρ; omega
-      have hstep : B ^ m + B ^ m + 3 ≤ B ^ (m + 4) := by
-        have hpos : 1 ≤ B ^ m := Nat.pow_pos (by omega); omega
-      have hφ12' := hφ12.steps_le (hpow e₁ (by dsimp only [m]; omega))
-      have hφ21' := hφ21.steps_le (hpow e₁ (by dsimp only [m]; omega))
-      have hψ12' := hψ12.steps_le (hpow e₂ (by dsimp only [m]; omega))
-      have hψ21' := hψ21.steps_le (hpow e₂ (by dsimp only [m]; omega))
-      have hpair :
-          (PKTDerives ([] : CNF N) [] d w
-            ⟨[.andList [pktTranslate ρ E (φ.substStrRaw Y F), pktTranslate ρ E (ψ.substStrRaw Y F)]],
-             [.andList [pktTranslate ρ (updateEnv E Y (pktStrOfDef ρ E F)) φ,
-               pktTranslate ρ (updateEnv E Y (pktStrOfDef ρ E F)) ψ]]⟩ (B ^ (m + 4)) ∧
-           PKTDerives ([] : CNF N) [] d w
-            ⟨[.andList [pktTranslate ρ (updateEnv E Y (pktStrOfDef ρ E F)) φ,
-               pktTranslate ρ (updateEnv E Y (pktStrOfDef ρ E F)) ψ]],
-             [.andList [pktTranslate ρ E (φ.substStrRaw Y F), pktTranslate ρ E (ψ.substStrRaw Y F)]]⟩
-            (B ^ (m + 4))) ∧
-          (PKTDerives ([] : CNF N) [] d w
-            ⟨[.orList [pktTranslate ρ E (φ.substStrRaw Y F), pktTranslate ρ E (ψ.substStrRaw Y F)]],
-             [.orList [pktTranslate ρ (updateEnv E Y (pktStrOfDef ρ E F)) φ,
-               pktTranslate ρ (updateEnv E Y (pktStrOfDef ρ E F)) ψ]]⟩ (B ^ (m + 4)) ∧
-           PKTDerives ([] : CNF N) [] d w
-            ⟨[.orList [pktTranslate ρ (updateEnv E Y (pktStrOfDef ρ E F)) φ,
-               pktTranslate ρ (updateEnv E Y (pktStrOfDef ρ E F)) ψ]],
-             [.orList [pktTranslate ρ E (φ.substStrRaw Y F), pktTranslate ρ E (ψ.substStrRaw Y F)]]⟩
-            (B ^ (m + 4))) := by
-        refine ⟨⟨(pkt_congr_and2 hφ12' hψ12' (by vpkt_depth) (by vpkt_size)).steps_le hstep,
-                 (pkt_congr_and2 hφ21' hψ21' (by vpkt_depth) (by vpkt_size)).steps_le hstep⟩,
-                ⟨(pkt_congr_or2 hφ12' hψ12' (by vpkt_depth) (by vpkt_size)).steps_le hstep,
-                 (pkt_congr_or2 hφ21' hψ21' (by vpkt_depth) (by vpkt_size)).steps_le hstep⟩⟩
-      dsimp only [SigmaB0Form.substStrRaw, pktTranslate]
-      first | exact hpair.1 | exact hpair.2
-  | bAll x b φ ih | bEx x b φ ih =>
+      exact ⟨_, _, pkt_substStrRaw_bin true Y F φ ψ d₁ e₁ d₂ e₂ h₁ h₂⟩
+  | or φ ψ ih1 ih2 =>
+      obtain ⟨d₁, e₁, h₁⟩ := ih1
+      obtain ⟨d₂, e₂, h₂⟩ := ih2
+      exact ⟨_, _, pkt_substStrRaw_bin false Y F φ ψ d₁ e₁ d₂ e₂ h₁ h₂⟩
+  | bAll x b φ ih =>
       obtain ⟨d₁, e₁, h₁⟩ := ih
-      let eb := (b.substStrLen Y F.lenTerm).polyExp
-      let eS := max e₁ (max (pktSizeExp (φ.substStrRaw Y F)) (F.lenTerm.polyExp * pktSizeExp φ + eF))
-      let eOut := eb * (eS + 1) + 4
-      refine ⟨max d₁ (max (φ.substStrRaw Y F).qdepth (F.bitForm.qdepth + φ.qdepth)) + 1, eOut,
-        fun N B D S d w hB hS ρ E hρ hE hbv hd hw => ?_⟩
-      have hL : (fun U => (updateEnv E Y (pktStrOfDef ρ E F) U).length) =
-          updateEnv (fun U => (E U).length) Y (F.lenTerm.evalLen ρ (fun U => (E U).length)) := by
-        funext U; by_cases hU : U = Y <;> simp [updateEnv, hU]
-      have hb_eq : (b.substStrLen Y F.lenTerm).evalLen ρ (fun U => (E U).length) =
-          b.evalLen ρ (fun U => (updateEnv E Y (pktStrOfDef ρ E F) U).length) := by
-        rw [hL, NumTerm.evalLen_substStrLen]
-      let m := (b.substStrLen Y F.lenTerm).evalLen ρ (fun U => (E U).length)
-      let B' := B ^ eb
-      have hBB' : B ≤ B' := Nat.le_self_pow (Nat.ne_of_gt (b.substStrLen Y F.lenTerm).polyExp_pos) B
-      have hB'2 : 2 ≤ B' := Nat.le_trans hB hBB'
-      have hm : m ≤ B' := NumTerm.evalLen_le_pow B hB ρ _ hρ hE.1 _
-      have hE1' := hE.mono hBB' (Nat.le_refl D) (Nat.le_refl S)
-      have hE2' := pktEnvBounded_update_strDef hB'2 hS ρ E Y F (fun y => Nat.le_trans (hρ y) hBB') hE1'
-      have h16 : 16 ≤ B ^ 4 := pow4_ge_16 hB
-      have hpow_B' : B' ^ eS * B' * B ^ 4 = B ^ eOut := by
-        dsimp only [B', eOut]; rw [← Nat.pow_mul, ← Nat.pow_add, ← Nat.pow_add, Nat.mul_add, Nat.mul_one]
-      have hposBM : 1 ≤ B' ^ eS * B' := Nat.mul_pos (Nat.pow_pos (by omega)) (by omega)
-      have hw_sub : B' ^ e₁ * S + 16 ≤ w := by
-        have h1' : B' ^ e₁ ≤ B' ^ eS * B' :=
-          Nat.le_trans (Nat.pow_le_pow_right (by omega) (Nat.le_max_left _ _))
-            (Nat.le_mul_of_pos_right _ (by omega))
-        have h2' : B' ^ eS * B' ≤ B ^ eOut := by
-          rw [← hpow_B']; exact Nat.le_mul_of_pos_right _ (by omega)
-        have := Nat.mul_le_mul_right S (Nat.le_trans h1' h2'); omega
-      let fs₁ := (List.range m).map fun k => pktTranslate (updateEnv ρ x k) E (φ.substStrRaw Y F)
-      let fs₂ := (List.range m).map fun k =>
-        pktTranslate (updateEnv ρ x k) (updateEnv E Y (pktStrOfDef ρ E F)) φ
-      have hsum1 : PKTFormula.size.sumSize fs₁ ≤ B' ^ eS * B' * S := by
-        have h := PKTFormula.sumSize_le_length_mul (B' ^ eS * S) fs₁ (fun g hg => by
-          obtain ⟨k, hk, rfl⟩ := List.mem_map.mp hg
-          have hklt : k < m := List.mem_range.mp hk
-          have hρ' : ∀ y, updateEnv ρ x k y ≤ B' := fun y => by
-            by_cases hy : y = x
-            · subst hy; rw [updateEnv_same]; omega
-            · rw [updateEnv_ne _ _ hy]; exact Nat.le_trans (hρ y) hBB'
-          exact Nat.le_trans (size_pktTranslate_le _ B' D S hB'2 hS _ E hρ' hE1')
-            (Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eS]; omega))))
-        rw [show fs₁.length = m by simp [fs₁]] at h
-        calc PKTFormula.size.sumSize fs₁ ≤ m * (B' ^ eS * S) := h
-          _ ≤ B' * (B' ^ eS * S) := Nat.mul_le_mul_right _ hm
-          _ = B' ^ eS * B' * S := by rw [← Nat.mul_assoc, Nat.mul_comm B' (B' ^ eS)]
-      have hsum2 : PKTFormula.size.sumSize fs₂ ≤ B' ^ eS * B' * S := by
-        have hB'B2 : B' ≤ B' ^ F.lenTerm.polyExp := Nat.le_self_pow (Nat.ne_of_gt F.lenTerm.polyExp_pos) B'
-        have h := PKTFormula.sumSize_le_length_mul (B' ^ eS * S) fs₂ (fun g hg => by
-          obtain ⟨k, hk, rfl⟩ := List.mem_map.mp hg
-          have hklt : k < m := List.mem_range.mp hk
-          have hρ' : ∀ y, updateEnv ρ x k y ≤ B' ^ F.lenTerm.polyExp := fun y => by
-            by_cases hy : y = x
-            · subst hy; rw [updateEnv_same]; exact Nat.le_trans (by omega) hB'B2
-            · rw [updateEnv_ne _ _ hy]; exact Nat.le_trans (Nat.le_trans (hρ y) hBB') hB'B2
-          have h2 := size_pktTranslate_le φ (B' ^ F.lenTerm.polyExp) (D + F.bitForm.qdepth)
-            (B' ^ eF * S) (Nat.le_trans hB'2 hB'B2) (Nat.mul_pos (Nat.pow_pos (by omega)) hS) _ _ hρ' hE2'
-          rw [← Nat.mul_assoc, ← Nat.pow_mul, ← Nat.pow_add] at h2
-          exact Nat.le_trans h2 (Nat.mul_le_mul_right S
-            (Nat.pow_le_pow_right (by omega) (by dsimp only [eS]; omega))))
-        rw [show fs₂.length = m by simp [fs₂]] at h
-        calc PKTFormula.size.sumSize fs₂ ≤ m * (B' ^ eS * S) := h
-          _ ≤ B' * (B' ^ eS * S) := Nat.mul_le_mul_right _ hm
-          _ = B' ^ eS * B' * S := by rw [← Nat.mul_assoc, Nat.mul_comm B' (B' ^ eS)]
-      have hsum_tot : PKTFormula.size.sumSize fs₁ + PKTFormula.size.sumSize fs₂ + 4 ≤ B ^ eOut * S := by
-        rw [← hpow_B']
-        have hpos : 1 ≤ B' ^ eS * B' * S := Nat.mul_pos hposBM hS
-        calc PKTFormula.size.sumSize fs₁ + PKTFormula.size.sumSize fs₂ + 4
-              ≤ 16 * (B' ^ eS * B' * S) := by omega
-          _ ≤ B ^ 4 * (B' ^ eS * B' * S) := Nat.mul_le_mul_right _ h16
-          _ = B' ^ eS * B' * B ^ 4 * S := by
-              rw [← Nat.mul_assoc, Nat.mul_comm (B ^ 4) (B' ^ eS * B')]
-      have hd_fs1 : PKTFormula.depth.maxDepth fs₁ ≤ D + (φ.substStrRaw Y F).qdepth := by
-        rw [PKTFormula.maxDepth_le_iff]; intro g hg
-        obtain ⟨k, _, rfl⟩ := List.mem_map.mp hg; exact depth_pktTranslate_le hE _ _
-      have hd_fs2 : PKTFormula.depth.maxDepth fs₂ ≤ D + F.bitForm.qdepth + φ.qdepth := by
-        rw [PKTFormula.maxDepth_le_iff]; intro g hg
-        obtain ⟨k, _, rfl⟩ := List.mem_map.mp hg; exact depth_pktTranslate_le hE2' _ _
-      have hstep : (B' ^ e₁ + 1) * m + 1 ≤ B ^ eOut := by
-        have h1' : B' ^ e₁ ≤ B' ^ eS := Nat.pow_le_pow_right (by omega) (Nat.le_max_left _ _)
-        have hposS : 1 ≤ B' ^ eS := Nat.pow_pos (by omega)
-        have h2' : (B' ^ e₁ + 1) * m ≤ 2 * B' ^ eS * B' := Nat.mul_le_mul (by omega) hm
-        rw [← hpow_B']
-        calc (B' ^ e₁ + 1) * m + 1
-              ≤ 16 * (B' ^ eS * B') := by rw [Nat.mul_assoc] at h2'; omega
-          _ ≤ B ^ 4 * (B' ^ eS * B') := Nat.mul_le_mul_right _ h16
-          _ = B' ^ eS * B' * B ^ 4 := by rw [Nat.mul_comm]
-      have hlen_fs : fs₁.length = fs₂.length := by simp [fs₁, fs₂]
-      have hlen_m : fs₁.length = m := by simp [fs₁]
-      have hpt : ∀ k < m,
-          PKTDerives ([] : CNF N) [] d w
-            ⟨[pktTranslate (updateEnv ρ x k) E (φ.substStrRaw Y F)],
-             [pktTranslate (updateEnv ρ x k) (updateEnv E Y (pktStrOfDef ρ E F)) φ]⟩ (B' ^ e₁) ∧
-          PKTDerives ([] : CNF N) [] d w
-            ⟨[pktTranslate (updateEnv ρ x k) (updateEnv E Y (pktStrOfDef ρ E F)) φ],
-             [pktTranslate (updateEnv ρ x k) E (φ.substStrRaw Y F)]⟩ (B' ^ e₁) := fun k hk => by
-        have hρ' : ∀ y, updateEnv ρ x k y ≤ B' := fun y => by
-          by_cases hy : y = x
-          · subst hy; rw [updateEnv_same]; omega
-          · rw [updateEnv_ne _ _ hy]; exact Nat.le_trans (hρ y) hBB'
-        have hr := h₁ N B' D S d w hB'2 hS (updateEnv ρ x k) E hρ' hE1' hbv.2 (by omega) hw_sub
-        rwa [pktStrOfDef_update_above F ρ E x k (by have := hbv.1; omega)] at hr
-      have hpair :
-          (PKTDerives ([] : CNF N) [] d w ⟨[.andList fs₁], [.andList fs₂]⟩ (B ^ eOut) ∧
-           PKTDerives ([] : CNF N) [] d w ⟨[.andList fs₂], [.andList fs₁]⟩ (B ^ eOut)) ∧
-          (PKTDerives ([] : CNF N) [] d w ⟨[.orList fs₁], [.orList fs₂]⟩ (B ^ eOut) ∧
-           PKTDerives ([] : CNF N) [] d w ⟨[.orList fs₂], [.orList fs₁]⟩ (B ^ eOut)) := by
-        refine ⟨⟨?_, ?_⟩, ⟨?_, ?_⟩⟩
-        · exact (pkt_congr_andList hlen_fs
-            (fun k hk => by simpa [fs₁, fs₂] using (hpt k (by omega)).1)
-            (by vpkt_depth) (by vpkt_size)).steps_le (by rw [hlen_m]; exact hstep)
-        · exact (pkt_congr_andList hlen_fs.symm
-            (fun k hk => by simpa [fs₁, fs₂] using (hpt k (by omega)).2)
-            (by vpkt_depth) (by vpkt_size)).steps_le (by rw [← hlen_fs, hlen_m]; exact hstep)
-        · exact (pkt_congr_orList hlen_fs
-            (fun k hk => by simpa [fs₁, fs₂] using (hpt k (by omega)).1)
-            (by vpkt_depth) (by vpkt_size)).steps_le (by rw [hlen_m]; exact hstep)
-        · exact (pkt_congr_orList hlen_fs.symm
-            (fun k hk => by simpa [fs₁, fs₂] using (hpt k (by omega)).2)
-            (by vpkt_depth) (by vpkt_size)).steps_le (by rw [← hlen_fs, hlen_m]; exact hstep)
-      dsimp only [SigmaB0Form.substStrRaw, pktTranslate]; rw [← hb_eq]
-      first | exact hpair.1 | exact hpair.2
+      exact ⟨_, _, pkt_substStrRaw_quant true Y F x b φ d₁ e₁ h₁
+        (fun ρ' E' x' k' hx => pktStrOfDef_update_above F ρ' E' x' k' hx)⟩
+  | bEx x b φ ih =>
+      obtain ⟨d₁, e₁, h₁⟩ := ih
+      exact ⟨_, _, pkt_substStrRaw_quant false Y F x b φ d₁ e₁ h₁
+        (fun ρ' E' x' k' hx => pktStrOfDef_update_above F ρ' E' x' k' hx)⟩
 
 /-- `PKT` implication from capture-free string substitution `φ.substStr Y F` to semantic environment
 update `updateEnv E Y (pktStrOfDef ρ E F)`. -/
@@ -1925,11 +1888,8 @@ theorem xPrefix_bounds {N D S : Nat} (hS : 1 ≤ S) (xs : List (PKTFormula N))
       have ih := xPrefix_bounds hS xs hxs i
       have hget : (xs.getD i (.const false)).depth ≤ D ∧ (xs.getD i (.const false)).size ≤ S := by
         by_cases hi : i < xs.length
-        · exact hxs _ (by
-            rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, Option.getD_some]
-            exact List.getElem_mem hi)
-        · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega), Option.getD_none]
-          exact ⟨Nat.zero_le D, hS⟩
+        · exact hxs _ (getD_mem_of_lt hi)
+        · rw [getD_eq_none_of_ge (Nat.not_lt.mp hi)]; exact ⟨Nat.zero_le D, hS⟩
       simp only [xPrefix, PKTFormula.depth.maxDepth, PKTFormula.size.sumSize, Nat.add_mul, Nat.one_mul]
       exact ⟨by omega, by omega⟩
 
@@ -2308,31 +2268,29 @@ theorem pkt_decides_numOnesBit (xs : List (PKTFormula N)) (i b c : Nat) (hc : c 
           (fun j => ⟨exFormula j (xPrefix xs i) :: Γ, []⟩) sB (fun j hj => by
             obtain ⟨hjle, hjtb⟩ := mem_bitOneIndices.mp hj
             have hne : j ≠ c := by intro heq; rw [heq, htb] at hjtb; cases hjtb
-            rcases Nat.lt_or_gt_of_ne hne with hlt | hgt
-            · have hm := pkt_ex_mutex (cnf := cnf) (avail := avail) (d := d) (w := w)
-                (xPrefix xs i) hlt (by omega) (by omega)
-              rw [xPrefix_length] at hm
-              have h1 : 14 * (i + 1) * (c + 1) ≤ 14 * (i + 1) * (i + 1) :=
-                Nat.mul_le_mul_left _ (by omega)
-              have hst : PKTDerives cnf avail d w ⟨exFormula j (xPrefix xs i) :: Γ, []⟩ _ :=
-                PKTDerives.struct hm (fun a ha => by
-                  rcases List.mem_cons.mp ha with rfl | ha'
-                  · exact List.mem_cons_self
-                  · rw [List.mem_singleton.mp ha']; exact List.mem_cons_of_mem _ hmem)
-                  (fun _ ha => ha) (by vpkt_depth) (by vpkt_size)
-              exact hst.steps_le (by dsimp only [sB]; omega)
-            · have hm := pkt_ex_mutex (cnf := cnf) (avail := avail) (d := d) (w := w)
-                (xPrefix xs i) hgt (by omega) (by omega)
-              rw [xPrefix_length] at hm
-              have h1 : 14 * (i + 1) * (j + 1) ≤ 14 * (i + 1) * (i + 1) :=
-                Nat.mul_le_mul_left _ (by omega)
-              have hst : PKTDerives cnf avail d w ⟨exFormula j (xPrefix xs i) :: Γ, []⟩ _ :=
-                PKTDerives.struct hm (fun a ha => by
-                  rcases List.mem_cons.mp ha with rfl | ha'
-                  · exact List.mem_cons_of_mem _ hmem
-                  · rw [List.mem_singleton.mp ha']; exact List.mem_cons_self)
-                  (fun _ ha => ha) (by vpkt_depth) (by vpkt_size)
-              exact hst.steps_le (by dsimp only [sB]; omega))
+            have hst : PKTDerives cnf avail d w ⟨exFormula j (xPrefix xs i) :: Γ, []⟩ sB := by
+              have hsw : PKTDerives cnf avail d w
+                  ⟨[exFormula j (xPrefix xs i), exFormula c (xPrefix xs i)], []⟩
+                  (14 * (i + 1) * (i + 1) + 3 * i + 17) := by
+                rcases Nat.lt_or_gt_of_ne hne with hlt | hgt
+                · have hm := pkt_ex_mutex (cnf := cnf) (avail := avail) (d := d) (w := w)
+                    (xPrefix xs i) hlt (by omega) (by omega)
+                  rw [xPrefix_length] at hm
+                  have h1 : 14 * (i + 1) * (c + 1) ≤ 14 * (i + 1) * (i + 1) :=
+                    Nat.mul_le_mul_left _ (by omega)
+                  exact hm.steps_le (by omega)
+                · have hm := pkt_ex_mutex (cnf := cnf) (avail := avail) (d := d) (w := w)
+                    (xPrefix xs i) hgt (by omega) (by omega)
+                  rw [xPrefix_length] at hm
+                  have h1 : 14 * (i + 1) * (j + 1) ≤ 14 * (i + 1) * (i + 1) :=
+                    Nat.mul_le_mul_left _ (by omega)
+                  exact (hm.swapL (by vpkt_depth) (by vpkt_size)).steps_le (by omega)
+              exact (PKTDerives.struct hsw (fun a ha => by
+                rcases List.mem_cons.mp ha with rfl | ha'
+                · exact List.mem_cons_self
+                · rw [List.mem_singleton.mp ha']; exact List.mem_cons_of_mem _ hmem)
+                (fun _ ha => ha) (by vpkt_depth) (by vpkt_size)).steps_le (by dsimp only [sB]; omega)
+            exact hst)
       have hor := PKTDerives.orL ((bitOneIndices i b).map fun j => exFormula j (xPrefix xs i)) hbr
         (by change (⟨numOnesBitPKT xs i b :: Γ, []⟩ : PKTSequent N).depth ≤ d; vpkt_depth)
         (by change (⟨numOnesBitPKT xs i b :: Γ, []⟩ : PKTSequent N).size ≤ w; vpkt_size)
@@ -2496,15 +2454,233 @@ private theorem numOnes_sDec_le {B eN iv : Nat} (hB : 2 ≤ B) (hiv : iv < B ^ e
     _ ≤ B ^ 8 * B ^ (3 * eN) := Nat.mul_le_mul_right _ h256
     _ = B ^ (3 * eN + 8) := by rw [Nat.pow_add, Nat.mul_comm]
 
+private def numOnesEqItem {N : Nat} (xs : List (PKTFormula N)) (iv b : Nat) : PKTFormula N :=
+  (numOnesBitPKT xs (iv + 1) b).iff (numOnesBitPKT xs iv b)
+
+private def numOnesSuccItem {N : Nat} (xs : List (PKTFormula N)) (iv b : Nat) : PKTFormula N :=
+  (numOnesBitPKT xs (iv + 1) b).iff
+    (pktXor (numOnesBitPKT xs iv b) (.andList ((List.range b).map fun j => numOnesBitPKT xs iv j)))
+
 private def numOnesEqBody {N : Nat} (xs : List (PKTFormula N)) (wVal iv : Nat) : PKTFormula N :=
-  .andList ((List.range wVal).map fun b =>
-    (numOnesBitPKT xs (iv + 1) b).iff (numOnesBitPKT xs iv b))
+  .andList ((List.range wVal).map (numOnesEqItem xs iv))
 
 private def numOnesSuccBody {N : Nat} (xs : List (PKTFormula N)) (wVal iv : Nat) : PKTFormula N :=
-  .andList ((List.range wVal).map fun b =>
-    (numOnesBitPKT xs (iv + 1) b).iff
-      (pktXor (numOnesBitPKT xs iv b)
-        (.andList ((List.range b).map fun j => numOnesBitPKT xs iv j))))
+  .andList ((List.range wVal).map (numOnesSuccItem xs iv))
+
+private theorem depth_pktXor_le {N : Nat} (A B : PKTFormula N) :
+    (pktXor A B).depth ≤ max A.depth B.depth + 2 := by
+  simp only [pktXor, PKTFormula.depth, PKTFormula.depth.maxDepth]; omega
+
+private theorem size_pktXor_eq {N : Nat} (A B : PKTFormula N) :
+    (pktXor A B).size = 2 * A.size + 2 * B.size + 5 := by
+  simp only [pktXor, PKTFormula.size, PKTFormula.size.sumSize]; omega
+
+private theorem numOnes_sDec_mono (iv : Nat) :
+    (14 * (iv + 1) * (iv + 1) + 3 * iv + 18) * (iv + 1) + 5 ≤
+      (14 * (iv + 2) * (iv + 2) + 3 * (iv + 1) + 18) * (iv + 2) + 5 := by
+  have h1 : (iv + 1) * (iv + 1) ≤ (iv + 2) * (iv + 2) := Nat.mul_le_mul (by omega) (by omega)
+  have h2 : 14 * (iv + 1) * (iv + 1) + 3 * iv + 18 ≤
+      14 * (iv + 2) * (iv + 2) + 3 * (iv + 1) + 18 := by
+    rw [Nat.mul_assoc 14, Nat.mul_assoc 14]; have := Nat.mul_le_mul_left 14 h1; omega
+  have := Nat.mul_le_mul h2 (show iv + 1 ≤ iv + 2 by omega); omega
+
+private theorem pkt_numOnes_dec_sDec {N : Nat} {d w : Nat}
+    {xs : List (PKTFormula N)} {Γc : List (PKTFormula N)} {iv D U b c : Nat}
+    (i : Nat) (hi : i = iv ∨ i = iv + 1) (hc : c ≤ i) (hmem : exFormula c (xPrefix xs i) ∈ Γc)
+    (hΓc_dp : PKTFormula.depth.maxDepth Γc ≤ D + 2) (hxdp : PKTFormula.depth.maxDepth (xPrefix xs i) ≤ D)
+    (hd : D + 5 ≤ d)
+    (hΓc_sz : PKTFormula.size.sumSize Γc ≤ 6 * PKTFormula.size.sumSize (xPrefix xs (iv + 1)) + 12)
+    (hxs_sz : PKTFormula.size.sumSize (xPrefix xs i) ≤ PKTFormula.size.sumSize (xPrefix xs (iv + 1)))
+    (hBs : (numOnesBitPKT xs i b).size ≤ U)
+    (hw : 6 * PKTFormula.size.sumSize (xPrefix xs (iv + 1)) + 12 + U +
+        8 * PKTFormula.size.sumSize (xPrefix xs (iv + 1)) + 28 ≤ w) :
+    PKTDecides ([] : CNF N) [] d w Γc (numOnesBitPKT xs i b) (c.testBit b)
+      ((14 * (iv + 2) * (iv + 2) + 3 * (iv + 1) + 18) * (iv + 2) + 5) := by
+  have h0 := pkt_decides_numOnesBit (cnf := ([] : CNF N)) (avail := []) (d := d) (w := w)
+    xs i b c hc Γc hmem (by omega) (by omega)
+  rcases hi with rfl | rfl
+  · dsimp only [PKTDecides] at h0 ⊢; split_ifs at h0 ⊢ <;> exact h0.steps_le (numOnes_sDec_mono i)
+  · rw [show iv + 1 + 1 = iv + 2 from rfl] at h0; exact h0
+
+private theorem pkt_numOnes_partition_cut {N : Nat} {B D S eN eW0 nVal aC iv W sC : Nat}
+    (hB : 2 ≤ B) (hS : 1 ≤ S) (xs : List (PKTFormula N))
+    (hxs : ∀ f ∈ xs, f.depth ≤ D ∧ f.size ≤ S)
+    (hn_le : nVal ≤ B ^ eN) (hiv : iv < nVal)
+    (hsC : sC = B ^ aC) (haC1 : 3 * eN + 8 ≤ aC + eN) (haC2 : aC + eN + 3 ≤ 4 * eN + 2 * eW0 + 16)
+    (litF body : PKTFormula N) (hlit_dp : litF.depth ≤ D)
+    (hlit_sz : litF.size ≤ PKTFormula.size.sumSize (xPrefix xs (iv + 1)) + 1)
+    (hbody_dp : body.depth ≤ D + 9)
+    (hW : (exPartitionF (xPrefix xs iv)).size + body.size +
+      8 * PKTFormula.size.sumSize (xPrefix xs (iv + 1)) + 32 ≤ W)
+    (hforC : ∀ c ≤ iv,
+      PKTDerives ([] : CNF N) [] (D + 13) W ⟨[exFormula c (xPrefix xs iv), litF], [body]⟩ sC) :
+    PKTDerives ([] : CNF N) [] (D + 13) W ⟨[litF], [body]⟩ (B ^ (4 * eN + 2 * eW0 + 16)) := by
+  have hfs_len : (xPrefix xs iv).length = iv := xPrefix_length xs iv
+  have hfs_dp : PKTFormula.depth.maxDepth (xPrefix xs iv) ≤ D := (xPrefix_bounds hS xs hxs iv).1
+  have hfs_sz : PKTFormula.size.sumSize (xPrefix xs iv) ≤ PKTFormula.size.sumSize (xPrefix xs (iv + 1)) := by
+    simp only [xPrefix, PKTFormula.size.sumSize]; omega
+  have hpart := pkt_ex_partition (cnf := ([] : CNF N)) (avail := []) (d := D + 13) (w := W)
+    (xPrefix xs iv) (by omega) (by omega)
+  have hpart_dp := depth_exPartitionF_le (xPrefix xs iv)
+  have horL_br : PKTDerivesL ([] : CNF N) [] (D + 13) W
+      (((List.range (iv + 1)).map fun c => exFormula c (xPrefix xs iv)).map
+        fun g => ⟨[g, litF], [body]⟩) (sC * (iv + 1)) := by
+    rw [List.map_map]
+    have hm := PKTDerivesL.of_forall_mem (cnf := ([] : CNF N)) (avail := []) (d := D + 13) (w := W)
+      (List.range (iv + 1)) (fun c => ⟨[exFormula c (xPrefix xs iv), litF], [body]⟩) sC
+      (fun c hc => hforC c (Nat.le_of_lt_succ (List.mem_range.mp hc)))
+    rwa [List.length_range] at hm
+  have hpart_or : exPartitionF (xPrefix xs iv) =
+      .orList ((List.range (iv + 1)).map fun c => exFormula c (xPrefix xs iv)) := by
+    rw [exPartitionF, hfs_len]
+  have horL := PKTDerives.orL _ horL_br
+    (by rw [← hpart_or]; simp only [PKTSequent.depth, PKTFormula.depth.maxDepth]; omega)
+    (by rw [← hpart_or]; simp only [PKTSequent.size, PKTFormula.size.sumSize]; omega)
+  have horL' : PKTDerives ([] : CNF N) [] (D + 13) W
+      ⟨[exPartitionF (xPrefix xs iv), litF], [body]⟩ (sC * (iv + 1) + 1) := by
+    rwa [hpart_or]
+  have hcutP := PKTDerives.cutGen (exPartitionF (xPrefix xs iv)) hpart horL'
+    (fun _ ha => by cases ha) (fun _ ha => by cases ha) (fun _ ha => ha) (fun _ ha => ha)
+    (by omega)
+    (by simp only [PKTSequent.depth, PKTFormula.depth.maxDepth]; omega)
+    (by simp only [PKTSequent.size, PKTFormula.size.sumSize]; omega)
+  refine hcutP.steps_le ?_
+  have h1 : 20 * ((xPrefix xs iv).length + 1) * ((xPrefix xs iv).length + 1) * ((xPrefix xs iv).length + 2) +
+      12 * ((xPrefix xs iv).length + 1) + 10 ≤ B ^ (3 * eN + 8) := by
+    rw [hfs_len]; exact numOnes_partition_steps_le hB (Nat.lt_of_lt_of_le hiv hn_le)
+  have hBn : 1 ≤ B ^ eN := p2_pow_pos hB
+  have h2 : sC * (iv + 1) ≤ 2 * (sC * B ^ eN) := by
+    have := Nat.mul_le_mul_left sC (show iv + 1 ≤ 2 * B ^ eN by omega)
+    rw [Nat.mul_left_comm] at this; exact this
+  have h3 : sC * B ^ eN = B ^ (aC + eN) := by rw [hsC, ← Nat.pow_add]
+  have hpos4 : 1 ≤ B ^ (aC + eN) := p2_pow_pos hB
+  have h1le : B ^ (3 * eN + 8) ≤ B ^ (aC + eN) := p2_pow_le hB haC1
+  calc _ ≤ 8 * B ^ (aC + eN) := by omega
+    _ ≤ B ^ 3 * B ^ (aC + eN) := Nat.mul_le_mul_right _ (pow3_ge_8 hB)
+    _ = B ^ (aC + eN + 3) := by rw [← Nat.pow_add, Nat.add_comm 3]
+    _ ≤ B ^ (4 * eN + 2 * eW0 + 16) := p2_pow_le hB haC2
+
+private theorem numOnes_step_eq_fin {B eN eW0 wVal iv c sDec : Nat} (hB : 2 ≤ B)
+    (hsDec_eq : sDec = (14 * (iv + 2) * (iv + 2) + 3 * (iv + 1) + 18) * (iv + 2) + 5)
+    (hsDec : sDec ≤ B ^ (3 * eN + 8)) (hw_le : wVal ≤ B ^ eW0) (hc : c ≤ iv) :
+    14 * (iv + 1) * (c + 2) + 25 + ((2 * sDec + 13) * wVal + 1) + 3 ≤ B ^ (3 * eN + eW0 + 13) := by
+  have hBw : 1 ≤ B ^ eW0 := p2_pow_pos hB
+  have hpos : 1 ≤ B ^ (3 * eN + 8) * B ^ eW0 := Nat.mul_pos (p2_pow_pos hB) hBw
+  have ha : (iv + 1) * (c + 2) ≤ (iv + 2) * (iv + 2) := Nat.mul_le_mul (by omega) (by omega)
+  have hb : 14 * (iv + 1) * (c + 2) ≤ 14 * (iv + 2) * (iv + 2) := by
+    rw [Nat.mul_assoc 14, Nat.mul_assoc 14]; exact Nat.mul_le_mul_left 14 ha
+  have hc' : (14 * (iv + 2) * (iv + 2) + 3 * (iv + 1) + 18) * 1 ≤
+      (14 * (iv + 2) * (iv + 2) + 3 * (iv + 1) + 18) * (iv + 2) := Nat.mul_le_mul_left _ (by omega)
+  rw [Nat.mul_one] at hc'
+  have hs1 : 14 * (iv + 1) * (c + 2) + 25 ≤ sDec := by rw [hsDec_eq]; omega
+  have h2 : (2 * sDec + 13) * wVal ≤ 16 * (B ^ (3 * eN + 8) * B ^ eW0) := by
+    have := Nat.mul_le_mul (show 2 * sDec + 13 ≤ 16 * B ^ (3 * eN + 8) by omega) hw_le
+    rwa [Nat.mul_assoc] at this
+  have hle : B ^ (3 * eN + 8) ≤ B ^ (3 * eN + 8) * B ^ eW0 := Nat.le_mul_of_pos_right _ hBw
+  have h32 : 32 ≤ B ^ 5 := Nat.pow_le_pow_left hB 5
+  calc 14 * (iv + 1) * (c + 2) + 25 + ((2 * sDec + 13) * wVal + 1) + 3
+        ≤ 32 * (B ^ (3 * eN + 8) * B ^ eW0) := by omega
+    _ ≤ B ^ 5 * (B ^ (3 * eN + 8) * B ^ eW0) := Nat.mul_le_mul_right _ h32
+    _ = B ^ (3 * eN + eW0 + 13) := by rw [← Nat.pow_add, ← Nat.pow_add]; congr 1; omega
+
+private theorem numOnes_step_succ_xor_bounds {sGamma sB1 sB2 sCar sXor W U sDec b wVal : Nat}
+    (hB1 : sB1 ≤ U) (hB2 : sB2 ≤ U) (hCar : sCar ≤ U)
+    (hXor : sXor = 2 * sB2 + 2 * sCar + 5) (hW : sGamma + 32 * U + 52 ≤ W) (hb : b < wVal) :
+    (sGamma + sCar + 4 ≤ W) ∧ (sGamma + 5 * sB1 + 5 * sXor + 24 ≤ W) ∧
+    (sGamma + 4 * sB2 + 4 * sCar + 20 ≤ W) ∧
+    (sDec + (sDec + (sDec * b + 2) + 8) + 13 ≤ sDec * wVal + 2 * sDec + 25) := by
+  have h4 : sDec * b ≤ sDec * wVal := Nat.mul_le_mul_left sDec (Nat.le_of_lt hb)
+  exact ⟨by omega, by omega, by omega, by omega⟩
+
+private theorem numOnes_step_succ_fin {B eN eW0 wVal iv c sDec sBit2 : Nat} (hB : 2 ≤ B)
+    (hsDec_eq : sDec = (14 * (iv + 2) * (iv + 2) + 3 * (iv + 1) + 18) * (iv + 2) + 5)
+    (hsDec : sDec ≤ B ^ (3 * eN + 8)) (hw_le : wVal ≤ B ^ eW0) (hc : c ≤ iv)
+    (hsBit2 : sBit2 = sDec * wVal + 2 * sDec + 25) :
+    14 * (iv + 1) * (c + 3) + 3 * (c + 2) + 29 + (sBit2 * wVal + 1) + 3 ≤ B ^ (3 * eN + 2 * eW0 + 12) := by
+  let U := B ^ (3 * eN + 8) * B ^ eW0
+  let V := B ^ (3 * eN + 8) * B ^ (2 * eW0)
+  have hBw : 1 ≤ B ^ eW0 := p2_pow_pos hB
+  have hposU : 1 ≤ U := Nat.mul_pos (p2_pow_pos hB) hBw
+  have hposV : 1 ≤ V := Nat.mul_pos (p2_pow_pos hB) (p2_pow_pos hB)
+  have h25 : 25 ≤ U := by
+    have h256 : 256 ≤ B ^ (3 * eN + 8) :=
+      Nat.le_trans (Nat.pow_le_pow_left hB 8) (p2_pow_le hB (by omega))
+    have hle := Nat.le_mul_of_pos_right (B ^ (3 * eN + 8)) hBw
+    dsimp only [U]; omega
+  have hsB2 : sBit2 ≤ 4 * U := by
+    have hsw : sDec * wVal ≤ U := Nat.mul_le_mul hsDec hw_le
+    have hs1 : sDec ≤ U := Nat.le_trans hsDec (Nat.le_mul_of_pos_right _ hBw)
+    rw [hsBit2]; omega
+  have hmul : sBit2 * wVal ≤ 4 * V := by
+    have h := Nat.mul_le_mul hsB2 hw_le
+    have heq : 4 * U * B ^ eW0 = 4 * V := by
+      dsimp only [U, V]; rw [Nat.mul_assoc 4, Nat.mul_assoc (B ^ (3 * eN + 8)),
+        ← Nat.pow_add, show eW0 + eW0 = 2 * eW0 by omega]
+    omega
+  have ha := Nat.mul_le_mul (show iv + 1 ≤ iv + 2 by omega) (show c + 3 ≤ 2 * (iv + 2) by omega)
+  have hb : 14 * (iv + 1) * (c + 3) ≤ 2 * (14 * (iv + 2) * (iv + 2)) := by
+    calc 14 * (iv + 1) * (c + 3) = 14 * ((iv + 1) * (c + 3)) := Nat.mul_assoc 14 _ _
+      _ ≤ 14 * ((iv + 2) * (2 * (iv + 2))) := Nat.mul_le_mul_left 14 ha
+      _ = 2 * (14 * (iv + 2) * (iv + 2)) := by simp only [Nat.mul_assoc, Nat.mul_left_comm]
+  have hc' := Nat.mul_le_mul_left (14 * (iv + 2) * (iv + 2) + 3 * (iv + 1) + 18) (show 1 ≤ iv + 2 by omega)
+  have hsd2 : sDec ≤ V := Nat.le_trans hsDec (Nat.le_mul_of_pos_right _ (p2_pow_pos hB))
+  have h1 : 14 * (iv + 1) * (c + 3) + 3 * (c + 2) + 29 ≤ 2 * sDec := by
+    rw [Nat.mul_one] at hc'; rw [hsDec_eq]; omega
+  calc 14 * (iv + 1) * (c + 3) + 3 * (c + 2) + 29 + (sBit2 * wVal + 1) + 3
+        ≤ 16 * V := by omega
+    _ ≤ B ^ 4 * V := Nat.mul_le_mul_right _ (pow4_ge_16 hB)
+    _ = B ^ (3 * eN + 2 * eW0 + 12) := by
+        dsimp only [V]; rw [← Nat.mul_assoc, Nat.mul_comm (B ^ 4), ← Nat.pow_add, ← Nat.pow_add]; congr 1; omega
+
+private theorem pkt_cut_mem_swap {α : Type} {a b : α} {t : List α} {x : α} (hx : x ∈ [b, a]) :
+    x ∈ a :: b :: t := by
+  rcases List.mem_cons.mp hx with rfl | hx'
+  · exact List.mem_cons_of_mem _ List.mem_cons_self
+  · rw [List.mem_singleton.mp hx']; exact List.mem_cons_self
+
+private theorem pkt_cut_mem_pre {α : Type} {a b : α} {t : List α} {x : α} (hx : x ∈ [a, b]) :
+    x ∈ a :: b :: t := by
+  rcases List.mem_cons.mp hx with rfl | hx'
+  · exact List.mem_cons_self
+  · rw [List.mem_singleton.mp hx']; exact List.mem_cons_of_mem _ List.mem_cons_self
+
+private theorem pkt_numOnes_cut_body {N D W c' c iv sTr sBits sC : Nat}
+    (xs : List (PKTFormula N)) (litF body : PKTFormula N) (Γc items : List (PKTFormula N))
+    (hΓc : Γc = [exFormula c' (xPrefix xs (iv + 1)), exFormula c (xPrefix xs iv), litF])
+    (hbody_eq : PKTFormula.andList items = body)
+    (htr : PKTDerives ([] : CNF N) [] (D + 13) W
+      ⟨[litF, exFormula c (xPrefix xs iv)], [exFormula c' (xPrefix xs (iv + 1))]⟩ sTr)
+    (hbits : PKTDerivesL ([] : CNF N) [] (D + 13) W (items.map fun f => ⟨Γc, [f]⟩) sBits)
+    (hΓc_dp : PKTFormula.depth.maxDepth Γc ≤ D + 2)
+    (hfs_dp1 : PKTFormula.depth.maxDepth (xPrefix xs (iv + 1)) ≤ D)
+    (hbody_dp : body.depth ≤ D + 9)
+    (hW_and : PKTFormula.size.sumSize Γc + body.size + 4 ≤ W)
+    (hsteps : sTr + (sBits + 1) + 3 ≤ sC) :
+    PKTDerives ([] : CNF N) [] (D + 13) W ⟨[exFormula c (xPrefix xs iv), litF], [body]⟩ sC := by
+  have hand := PKTDerives.andR items hbits
+    (by
+      rw [hbody_eq]
+      dsimp only [PKTSequent.depth, PKTFormula.depth.maxDepth]
+      exact Nat.max_le.mpr ⟨Nat.le_trans hΓc_dp (by omega),
+        Nat.max_le.mpr ⟨Nat.le_trans hbody_dp (by omega), Nat.zero_le _⟩⟩)
+    (by
+      rw [hbody_eq]
+      dsimp only [PKTSequent.size, PKTFormula.size.sumSize]
+      clear hbits; omega)
+  have hΓc_sub_dp : PKTFormula.depth.maxDepth [exFormula c (xPrefix xs iv), litF] ≤ D + 2 := by
+    have := hΓc_dp; rw [hΓc] at this
+    dsimp only [PKTFormula.depth.maxDepth] at this ⊢; omega
+  have hΓc_sum : PKTFormula.size.sumSize [exFormula c (xPrefix xs iv), litF] +
+      (exFormula c' (xPrefix xs (iv + 1))).size = PKTFormula.size.sumSize Γc := by
+    rw [hΓc]; simp only [PKTFormula.size.sumSize]; omega
+  rw [hbody_eq, hΓc] at hand
+  exact (PKTDerives.cutGen (exFormula c' (xPrefix xs (iv + 1))) htr hand
+    (fun _ => pkt_cut_mem_swap) (fun _ ha => by cases ha)
+    (fun _ => pkt_cut_mem_pre) (fun _ ha => ha)
+    (by rw [depth_exFormula]; omega)
+    (by dsimp only [PKTSequent.depth]; exact Nat.max_le.mpr ⟨Nat.le_trans hΓc_sub_dp (by omega),
+        by dsimp only [PKTFormula.depth.maxDepth]; omega⟩)
+    (by dsimp only [PKTSequent.size, PKTFormula.size.sumSize] at hΓc_sum ⊢; clear hbits; omega)).steps_le hsteps
 
 private theorem pkt_numOnes_step_eq {N B D S eN eW0 nVal wVal W iv : Nat}
     (hB : 2 ≤ B) (hS : 1 ≤ S) (xs : List (PKTFormula N))
@@ -2521,177 +2697,74 @@ private theorem pkt_numOnes_step_eq {N B D S eN eW0 nVal wVal W iv : Nat}
       (B ^ (4 * eN + 2 * eW0 + 16)) := by
   have hfs_len : (xPrefix xs iv).length = iv := xPrefix_length xs iv
   have hfs_dp : PKTFormula.depth.maxDepth (xPrefix xs iv) ≤ D := (xPrefix_bounds hS xs hxs iv).1
-  have hfs_dp1 : PKTFormula.depth.maxDepth (xPrefix xs (iv + 1)) ≤ D :=
-    (xPrefix_bounds hS xs hxs (iv + 1)).1
+  have hfs_dp1 : PKTFormula.depth.maxDepth (xPrefix xs (iv + 1)) ≤ D := (xPrefix_bounds hS xs hxs (iv + 1)).1
   have hxdp : (xs.getD iv (.const false)).depth ≤ D := by
     have h1 := hfs_dp1; simp only [xPrefix, PKTFormula.depth.maxDepth] at h1; omega
   have hxsz : (xs.getD iv (.const false)).size ≤ PKTFormula.size.sumSize (xPrefix xs (iv + 1)) :=
     PKTFormula.size_le_sumSize_of_mem (fs := xPrefix xs (iv + 1)) List.mem_cons_self
-  have hfs_sz : PKTFormula.size.sumSize (xPrefix xs iv) ≤
-      PKTFormula.size.sumSize (xPrefix xs (iv + 1)) := by
+  have hfs_sz : PKTFormula.size.sumSize (xPrefix xs iv) ≤ PKTFormula.size.sumSize (xPrefix xs (iv + 1)) := by
     simp only [xPrefix, PKTFormula.size.sumSize]; omega
-  have hpart := pkt_ex_partition (cnf := ([] : CNF N)) (avail := []) (d := D + 13) (w := W)
-    (xPrefix xs iv) (by omega) (by omega)
-  have hpart_dp := depth_exPartitionF_le (xPrefix xs iv)
-  let sDec := (14 * (iv + 2) * (iv + 2) + 3 * (iv + 1) + 18) * (iv + 2) + 5
-  have hsDec_le : sDec ≤ B ^ (3 * eN + 8) := numOnes_sDec_le hB (by omega)
-  have hBn : 1 ≤ B ^ eN := Nat.pow_pos (by omega)
-  have hBw : 1 ≤ B ^ eW0 := Nat.pow_pos (by omega)
-  have h32 : 32 ≤ B ^ 5 := Nat.pow_le_pow_left hB 5
-  let sC := B ^ (3 * eN + eW0 + 13)
-  have hforC : ∀ c ≤ iv, PKTDerives ([] : CNF N) [] (D + 13) W
-      ⟨[exFormula c (xPrefix xs iv), .neg (xs.getD iv (.const false))],
-       [numOnesEqBody xs wVal iv]⟩ sC := fun c hc => by
+  obtain ⟨sDec, hsDec⟩ : ∃ s, s = (14 * (iv + 2) * (iv + 2) + 3 * (iv + 1) + 18) * (iv + 2) + 5 := ⟨_, rfl⟩
+  have hsDec_le : sDec ≤ B ^ (3 * eN + 8) := by
+    rw [hsDec]; exact numOnes_sDec_le hB (Nat.lt_of_lt_of_le hiv hn_le)
+  refine pkt_numOnes_partition_cut (aC := 3 * eN + eW0 + 13) hB hS xs hxs hn_le hiv rfl
+    (by omega) (by omega) (.neg (xs.getD iv (.const false))) (numOnesEqBody xs wVal iv)
+    (by simp only [PKTFormula.depth]; omega)
+    (by simp only [PKTFormula.size]; omega) (by omega) (by omega) fun c hc => by
     have htr := pkt_ex_cons_false (cnf := ([] : CNF N)) (avail := []) (d := D + 13) (w := W)
       c (xs.getD iv (.const false)) (xPrefix xs iv) (by omega) (by omega)
-    let Γc := [exFormula c (xPrefix xs (iv + 1)), exFormula c (xPrefix xs iv),
-      .neg (xs.getD iv (.const false))]
+    obtain ⟨Γc, hΓc⟩ : ∃ G : List (PKTFormula N),
+        G = [exFormula c (xPrefix xs (iv + 1)), exFormula c (xPrefix xs iv), .neg (xs.getD iv (.const false))] :=
+      ⟨_, rfl⟩
     have hΓc_dp : PKTFormula.depth.maxDepth Γc ≤ D + 2 := by
-      dsimp only [Γc, PKTFormula.depth.maxDepth, PKTFormula.depth]
-      rw [depth_exFormula, depth_exFormula]; omega
+      rw [hΓc]; simp only [PKTFormula.depth.maxDepth, PKTFormula.depth, depth_exFormula]; omega
     have hΓc_sz : PKTFormula.size.sumSize Γc ≤ 6 * PKTFormula.size.sumSize (xPrefix xs (iv + 1)) + 12 := by
-      dsimp only [Γc, PKTFormula.size.sumSize, PKTFormula.size]
-      rw [size_exFormula, size_exFormula]; omega
+      rw [hΓc]; simp only [PKTFormula.size.sumSize, PKTFormula.size, size_exFormula]; omega
     have hbits : PKTDerivesL ([] : CNF N) [] (D + 13) W
-        (((List.range wVal).map fun b =>
-          (numOnesBitPKT xs (iv + 1) b).iff (numOnesBitPKT xs iv b)).map
-          fun f => ⟨Γc, [f]⟩) ((2 * sDec + 13) * wVal) := by
+        (((List.range wVal).map (numOnesEqItem xs iv)).map fun f => ⟨Γc, [f]⟩) ((2 * sDec + 13) * wVal) := by
       rw [List.map_map]
       have hm := PKTDerivesL.of_forall_mem (cnf := ([] : CNF N)) (avail := []) (d := D + 13) (w := W)
-        (List.range wVal)
-        (fun b => ⟨Γc, [(numOnesBitPKT xs (iv + 1) b).iff (numOnesBitPKT xs iv b)]⟩)
-        (2 * sDec + 13) (fun b _ => by
-          have hA := pkt_decides_numOnesBit (cnf := ([] : CNF N)) (avail := []) (d := D + 13) (w := W)
-            xs (iv + 1) b c (by omega) Γc List.mem_cons_self (by omega)
-            (by have := hBitSz (iv + 1) b (by omega); omega)
-          have hB0 := pkt_decides_numOnesBit (cnf := ([] : CNF N)) (avail := []) (d := D + 13) (w := W)
-            xs iv b c hc Γc (List.mem_cons_of_mem _ List.mem_cons_self) (by omega)
-            (by have := hBitSz iv b (by omega); omega)
+        (List.range wVal) (fun b => ⟨Γc, [numOnesEqItem xs iv b]⟩) (2 * sDec + 13) (fun b _ => by
+          have h1s := hBitSz (iv + 1) b (by omega); have h2s := hBitSz iv b (by omega)
+          have h1d := hBitDp (iv + 1) b; have h2d := hBitDp iv b
           have hA' : PKTDecides ([] : CNF N) [] (D + 13) W Γc
               (numOnesBitPKT xs (iv + 1) b) (c.testBit b) sDec := by
-            dsimp only [PKTDecides] at hA ⊢; split_ifs at hA ⊢
-            · exact hA.steps_le (by dsimp only [sDec]; rw [show iv + 1 + 1 = iv + 2 by omega])
-            · exact hA.steps_le (by dsimp only [sDec]; rw [show iv + 1 + 1 = iv + 2 by omega])
-          have hB' : PKTDecides ([] : CNF N) [] (D + 13) W Γc
-              (numOnesBitPKT xs iv b) (c.testBit b) sDec := by
-            have hle : (14 * (iv + 1) * (iv + 1) + 3 * iv + 18) * (iv + 1) + 5 ≤ sDec := by
-              dsimp only [sDec]
-              have h1 : (iv + 1) * (iv + 1) ≤ (iv + 2) * (iv + 2) := Nat.mul_le_mul (by omega) (by omega)
-              have h2 : 14 * (iv + 1) * (iv + 1) + 3 * iv + 18 ≤
-                  14 * (iv + 2) * (iv + 2) + 3 * (iv + 1) + 18 := by
-                rw [Nat.mul_assoc 14, Nat.mul_assoc 14]
-                have := Nat.mul_le_mul_left 14 h1; omega
-              have := Nat.mul_le_mul h2 (show iv + 1 ≤ iv + 2 by omega); omega
-            dsimp only [PKTDecides] at hB0 ⊢; split_ifs at hB0 ⊢
-            · exact hB0.steps_le hle
-            · exact hB0.steps_le hle
-          have h1s := hBitSz (iv + 1) b (by omega)
-          have h2s := hBitSz iv b (by omega)
-          have h1d := hBitDp (iv + 1) b; have h2d := hBitDp iv b
-          exact (pkt_iff_of_decides hA' hB' (by omega) (by omega)).steps_le (by omega))
+            rw [hsDec]
+            exact pkt_numOnes_dec_sDec (d := D + 13) (w := W) (iv + 1) (.inr rfl) (Nat.le_succ_of_le hc)
+              (by rw [hΓc]; exact List.mem_cons_self) hΓc_dp hfs_dp1 (by omega)
+              hΓc_sz (Nat.le_refl _) h1s (by omega)
+          have hB' : PKTDecides ([] : CNF N) [] (D + 13) W Γc (numOnesBitPKT xs iv b) (c.testBit b) sDec := by
+            rw [hsDec]
+            exact pkt_numOnes_dec_sDec (d := D + 13) (w := W) iv (.inl rfl) hc
+              (by rw [hΓc]; exact List.mem_cons_of_mem _ List.mem_cons_self)
+              hΓc_dp hfs_dp (by omega) hΓc_sz hfs_sz h2s (by omega)
+          exact (pkt_iff_of_decides hA' hB' (Nat.max_le.mpr ⟨Nat.le_trans hΓc_dp (by omega), by omega⟩)
+            (by omega)).steps_le (by omega))
       rwa [List.length_range] at hm
-    have hand : PKTDerives ([] : CNF N) [] (D + 13) W ⟨Γc, [numOnesEqBody xs wVal iv]⟩
-        ((2 * sDec + 13) * wVal + 1) :=
-      PKTDerives.andR _ hbits
-        (by change (⟨Γc, [numOnesEqBody xs wVal iv]⟩ : PKTSequent N).depth ≤ D + 13; vpkt_depth)
-        (by change (⟨Γc, [numOnesEqBody xs wVal iv]⟩ : PKTSequent N).size ≤ W; vpkt_size)
-    have hcut : PKTDerives ([] : CNF N) [] (D + 13) W
-        ⟨[exFormula c (xPrefix xs iv), .neg (xs.getD iv (.const false))],
-         [numOnesEqBody xs wVal iv]⟩
-        (14 * ((xPrefix xs iv).length + 1) * (c + 2) + 25 + ((2 * sDec + 13) * wVal + 1) + 3) :=
-      PKTDerives.cutGen (exFormula c (xPrefix xs (iv + 1))) htr hand
-        (fun a ha => by
-          rcases List.mem_cons.mp ha with rfl | ha'
-          · exact List.mem_cons_of_mem _ List.mem_cons_self
-          · rw [List.mem_singleton.mp ha']; exact List.mem_cons_self)
-        (fun _ ha => by cases ha)
-        (fun a ha => by
-          rcases List.mem_cons.mp ha with rfl | ha'
-          · exact List.mem_cons_self
-          · rw [List.mem_singleton.mp ha']; exact List.mem_cons_of_mem _ List.mem_cons_self)
-        (fun _ ha => ha)
-        (by rw [depth_exFormula]; omega)
-        (by simp only [PKTSequent.depth, PKTFormula.depth.maxDepth, PKTFormula.depth]
-            rw [depth_exFormula]; omega)
-        (by simp only [PKTSequent.size, PKTFormula.size.sumSize, PKTFormula.size]
-            rw [size_exFormula, size_exFormula]; omega)
-    refine hcut.steps_le ?_
-    have h1 : 14 * ((xPrefix xs iv).length + 1) * (c + 2) + 25 ≤ sDec := by
-      rw [hfs_len]; dsimp only [sDec]
-      have ha : (iv + 1) * (c + 2) ≤ (iv + 2) * (iv + 2) := Nat.mul_le_mul (by omega) (by omega)
-      have hb : 14 * (iv + 1) * (c + 2) ≤ 14 * (iv + 2) * (iv + 2) := by
-        rw [Nat.mul_assoc 14, Nat.mul_assoc 14]; exact Nat.mul_le_mul_left 14 ha
-      have hc' : (14 * (iv + 2) * (iv + 2) + 3 * (iv + 1) + 18) * 1 ≤
-          (14 * (iv + 2) * (iv + 2) + 3 * (iv + 1) + 18) * (iv + 2) :=
-        Nat.mul_le_mul_left _ (by omega)
-      rw [Nat.mul_one] at hc'; omega
-    have hpos : 1 ≤ B ^ (3 * eN + 8) := Nat.pow_pos (by omega)
-    have hposW : 1 ≤ B ^ (3 * eN + 8) * B ^ eW0 := Nat.mul_pos hpos hBw
-    have hle : B ^ (3 * eN + 8) ≤ B ^ (3 * eN + 8) * B ^ eW0 := Nat.le_mul_of_pos_right _ hBw
-    have h2 : (2 * sDec + 13) * wVal ≤ 16 * (B ^ (3 * eN + 8) * B ^ eW0) := by
-      have := Nat.mul_le_mul (show 2 * sDec + 13 ≤ 16 * B ^ (3 * eN + 8) by omega) hw_le
-      rwa [Nat.mul_assoc] at this
-    calc 14 * ((xPrefix xs iv).length + 1) * (c + 2) + 25 + ((2 * sDec + 13) * wVal + 1) + 3
-          ≤ 32 * (B ^ (3 * eN + 8) * B ^ eW0) := by omega
-      _ ≤ B ^ 5 * (B ^ (3 * eN + 8) * B ^ eW0) := Nat.mul_le_mul_right _ h32
-      _ = sC := by dsimp only [sC]; rw [← Nat.pow_add, ← Nat.pow_add]; congr 1; omega
-  have horL_br : PKTDerivesL ([] : CNF N) [] (D + 13) W
-      (((List.range ((xPrefix xs iv).length + 1)).map fun c => exFormula c (xPrefix xs iv)).map
-        fun g => ⟨[g, .neg (xs.getD iv (.const false))], [numOnesEqBody xs wVal iv]⟩) (sC * (iv + 1)) := by
-    rw [List.map_map]
-    have hm := PKTDerivesL.of_forall_mem (cnf := ([] : CNF N)) (avail := []) (d := D + 13) (w := W)
-      (List.range ((xPrefix xs iv).length + 1))
-      (fun c => ⟨[exFormula c (xPrefix xs iv), .neg (xs.getD iv (.const false))],
-        [numOnesEqBody xs wVal iv]⟩) sC
-      (fun c hc => hforC c (by have := List.mem_range.mp hc; omega))
-    have hlen : (List.range ((xPrefix xs iv).length + 1)).length = iv + 1 := by
-      rw [List.length_range, hfs_len]
-    rwa [hlen] at hm
-  have horL : PKTDerives ([] : CNF N) [] (D + 13) W
-      ⟨[exPartitionF (xPrefix xs iv), .neg (xs.getD iv (.const false))],
-       [numOnesEqBody xs wVal iv]⟩ (sC * (iv + 1) + 1) :=
-    PKTDerives.orL _ horL_br
-      (by
-        change (⟨[exPartitionF (xPrefix xs iv), .neg (xs.getD iv (.const false))],
-          [numOnesEqBody xs wVal iv]⟩ : PKTSequent N).depth ≤ D + 13
-        simp only [PKTSequent.depth, PKTFormula.depth.maxDepth]
-        have hneg : (PKTFormula.neg (xs.getD iv (.const false))).depth =
-            (xs.getD iv (.const false)).depth := rfl
-        omega)
-      (by
-        change (⟨[exPartitionF (xPrefix xs iv), .neg (xs.getD iv (.const false))],
-          [numOnesEqBody xs wVal iv]⟩ : PKTSequent N).size ≤ W
-        simp only [PKTSequent.size, PKTFormula.size.sumSize]
-        have hneg : (PKTFormula.neg (xs.getD iv (.const false))).size =
-            1 + (xs.getD iv (.const false)).size := rfl
-        omega)
-  have hcutP : PKTDerives ([] : CNF N) [] (D + 13) W
-      ⟨[.neg (xs.getD iv (.const false))], [numOnesEqBody xs wVal iv]⟩
-      (20 * ((xPrefix xs iv).length + 1) * ((xPrefix xs iv).length + 1) * ((xPrefix xs iv).length + 2) +
-        12 * ((xPrefix xs iv).length + 1) + 10 + (sC * (iv + 1) + 1) + 3) :=
-    PKTDerives.cutGen (exPartitionF (xPrefix xs iv)) hpart horL
-      (fun _ ha => by cases ha) (fun _ ha => by cases ha)
-      (fun _ ha => ha) (fun _ ha => ha)
-      (by omega)
-      (by simp only [PKTSequent.depth, PKTFormula.depth.maxDepth, PKTFormula.depth]; omega)
-      (by simp only [PKTSequent.size, PKTFormula.size.sumSize, PKTFormula.size]; omega)
-  refine hcutP.steps_le ?_
-  have h1 : 20 * ((xPrefix xs iv).length + 1) * ((xPrefix xs iv).length + 1) * ((xPrefix xs iv).length + 2) +
-      12 * ((xPrefix xs iv).length + 1) + 10 ≤ B ^ (3 * eN + 8) := by
-    rw [hfs_len]; exact numOnes_partition_steps_le hB (by omega)
-  have h2 : sC * (iv + 1) ≤ 2 * (sC * B ^ eN) := by
-    have := Nat.mul_le_mul_left sC (show iv + 1 ≤ 2 * B ^ eN by omega)
-    rw [Nat.mul_left_comm] at this; exact this
-  have h3 : sC * B ^ eN = B ^ (4 * eN + eW0 + 13) := by
-    dsimp only [sC]; rw [← Nat.pow_add]; congr 1; omega
-  have hpos4 : 1 ≤ B ^ (4 * eN + eW0 + 13) := Nat.pow_pos (by omega)
-  have h1le : B ^ (3 * eN + 8) ≤ B ^ (4 * eN + eW0 + 13) :=
-    Nat.pow_le_pow_right (by omega) (by omega)
-  have h8 : 8 ≤ B ^ 3 := pow3_ge_8 hB
-  calc _ ≤ 8 * B ^ (4 * eN + eW0 + 13) := by omega
-    _ ≤ B ^ 3 * B ^ (4 * eN + eW0 + 13) := Nat.mul_le_mul_right _ h8
-    _ = B ^ (4 * eN + eW0 + 16) := by rw [← Nat.pow_add]; congr 1; omega
-    _ ≤ B ^ (4 * eN + 2 * eW0 + 16) := Nat.pow_le_pow_right (by omega) (by omega)
+    exact pkt_numOnes_cut_body xs (.neg (xs.getD iv (.const false))) (numOnesEqBody xs wVal iv) Γc _
+      hΓc rfl htr hbits hΓc_dp hfs_dp1 (by omega) (by omega)
+      (by rw [hfs_len]; exact numOnes_step_eq_fin hB hsDec hsDec_le hw_le hc)
+
+private theorem numOnes_car_sz_le {N B S eN eW0 nVal wVal iv b : Nat}
+    (hB : 2 ≤ B) (hS : 1 ≤ S) (hw_le : wVal ≤ B ^ eW0) (hb : b < wVal) (hiv : iv < nVal)
+    (xs : List (PKTFormula N))
+    (hBitSz : ∀ i b, i ≤ nVal → (numOnesBitPKT xs i b).size ≤ B ^ (2 * eN + 4) * S) :
+    (PKTFormula.andList ((List.range b).map fun j => numOnesBitPKT xs iv j)).size ≤
+      B ^ (2 * eN + eW0 + 4) * S := by
+  have h := PKTFormula.sumSize_le_length_mul (B ^ (2 * eN + 4) * S)
+    ((List.range b).map fun j => numOnesBitPKT xs iv j) (fun u hu => by
+      obtain ⟨j, _, rfl⟩ := List.mem_map.mp hu; exact hBitSz iv j (Nat.le_of_lt hiv))
+  rw [List.length_map, List.length_range] at h
+  have h1pos : 1 ≤ B ^ (2 * eN + 4) * S := p2_le_mul_pow hB hS
+  have hstep1 : (b + 1) * (B ^ (2 * eN + 4) * S) ≤ B ^ eW0 * (B ^ (2 * eN + 4) * S) :=
+    Nat.mul_le_mul_right _ (Nat.le_trans hb hw_le)
+  have heqpow : B ^ eW0 * (B ^ (2 * eN + 4) * S) = B ^ (2 * eN + eW0 + 4) * S := by
+    rw [← Nat.mul_assoc, ← Nat.pow_add]; congr 2; omega
+  calc (PKTFormula.andList ((List.range b).map fun j => numOnesBitPKT xs iv j)).size
+      = 1 + PKTFormula.size.sumSize ((List.range b).map fun j => numOnesBitPKT xs iv j) := rfl
+    _ ≤ B ^ (2 * eN + 4) * S + b * (B ^ (2 * eN + 4) * S) := Nat.add_le_add h1pos h
+    _ = (b + 1) * (B ^ (2 * eN + 4) * S) := by rw [Nat.add_comm (B ^ _ * S), ← Nat.succ_mul]
+    _ ≤ B ^ (2 * eN + eW0 + 4) * S := heqpow ▸ hstep1
 
 private theorem pkt_numOnes_step_succ {N B D S eN eW0 nVal wVal W iv : Nat}
     (hB : 2 ≤ B) (hS : 1 ≤ S) (xs : List (PKTFormula N))
@@ -2708,236 +2781,263 @@ private theorem pkt_numOnes_step_succ {N B D S eN eW0 nVal wVal W iv : Nat}
       (B ^ (4 * eN + 2 * eW0 + 16)) := by
   have hfs_len : (xPrefix xs iv).length = iv := xPrefix_length xs iv
   have hfs_dp : PKTFormula.depth.maxDepth (xPrefix xs iv) ≤ D := (xPrefix_bounds hS xs hxs iv).1
-  have hfs_dp1 : PKTFormula.depth.maxDepth (xPrefix xs (iv + 1)) ≤ D :=
-    (xPrefix_bounds hS xs hxs (iv + 1)).1
+  have hfs_dp1 : PKTFormula.depth.maxDepth (xPrefix xs (iv + 1)) ≤ D := (xPrefix_bounds hS xs hxs (iv + 1)).1
   have hxdp : (xs.getD iv (.const false)).depth ≤ D := by
     have h1 := hfs_dp1; simp only [xPrefix, PKTFormula.depth.maxDepth] at h1; omega
   have hxsz : (xs.getD iv (.const false)).size ≤ PKTFormula.size.sumSize (xPrefix xs (iv + 1)) :=
     PKTFormula.size_le_sumSize_of_mem (fs := xPrefix xs (iv + 1)) List.mem_cons_self
-  have hfs_sz : PKTFormula.size.sumSize (xPrefix xs iv) ≤
-      PKTFormula.size.sumSize (xPrefix xs (iv + 1)) := by
+  have hfs_sz : PKTFormula.size.sumSize (xPrefix xs iv) ≤ PKTFormula.size.sumSize (xPrefix xs (iv + 1)) := by
     simp only [xPrefix, PKTFormula.size.sumSize]; omega
-  have hpart := pkt_ex_partition (cnf := ([] : CNF N)) (avail := []) (d := D + 13) (w := W)
-    (xPrefix xs iv) (by omega) (by omega)
-  have hpart_dp := depth_exPartitionF_le (xPrefix xs iv)
-  let sDec := (14 * (iv + 2) * (iv + 2) + 3 * (iv + 1) + 18) * (iv + 2) + 5
-  have hsDec_le : sDec ≤ B ^ (3 * eN + 8) := numOnes_sDec_le hB (by omega)
-  have hBn : 1 ≤ B ^ eN := Nat.pow_pos (by omega)
-  have hBw : 1 ≤ B ^ eW0 := Nat.pow_pos (by omega)
-  have h16 : 16 ≤ B ^ 4 := pow4_ge_16 hB
-  have hBitLe : B ^ (2 * eN + 4) * S ≤ B ^ (2 * eN + eW0 + 4) * S :=
-    Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by omega))
-  let sC2 := B ^ (3 * eN + 2 * eW0 + 12)
-  have hforC2 : ∀ c ≤ iv, PKTDerives ([] : CNF N) [] (D + 13) W
-      ⟨[exFormula c (xPrefix xs iv), xs.getD iv (.const false)],
-       [numOnesSuccBody xs wVal iv]⟩ sC2 := fun c hc => by
+  obtain ⟨sDec, hsDec⟩ : ∃ s, s = (14 * (iv + 2) * (iv + 2) + 3 * (iv + 1) + 18) * (iv + 2) + 5 := ⟨_, rfl⟩
+  have hsDec_le : sDec ≤ B ^ (3 * eN + 8) := by
+    rw [hsDec]; exact numOnes_sDec_le hB (Nat.lt_of_lt_of_le hiv hn_le)
+  have hBitLe : B ^ (2 * eN + 4) * S ≤ B ^ (2 * eN + eW0 + 4) * S := p2_mul_pow_le hB (by omega)
+  refine pkt_numOnes_partition_cut (aC := 3 * eN + 2 * eW0 + 12) hB hS xs hxs hn_le hiv rfl
+    (by omega) (by omega) (xs.getD iv (.const false)) (numOnesSuccBody xs wVal iv)
+    hxdp (by omega) hsu_dp (by omega) fun c hc => by
     have htr := pkt_ex_cons_true (cnf := ([] : CNF N)) (avail := []) (d := D + 13) (w := W)
       c (xs.getD iv (.const false)) (xPrefix xs iv) (by omega) (by omega)
-    let Γc := [exFormula (c + 1) (xPrefix xs (iv + 1)), exFormula c (xPrefix xs iv),
-      xs.getD iv (.const false)]
+    obtain ⟨Γc, hΓc⟩ : ∃ G : List (PKTFormula N),
+        G = [exFormula (c + 1) (xPrefix xs (iv + 1)), exFormula c (xPrefix xs iv), xs.getD iv (.const false)] :=
+      ⟨_, rfl⟩
     have hΓc_dp : PKTFormula.depth.maxDepth Γc ≤ D + 2 := by
-      dsimp only [Γc, PKTFormula.depth.maxDepth]
-      rw [depth_exFormula, depth_exFormula]; omega
+      rw [hΓc]; simp only [PKTFormula.depth.maxDepth, depth_exFormula]; omega
     have hΓc_sz : PKTFormula.size.sumSize Γc ≤ 6 * PKTFormula.size.sumSize (xPrefix xs (iv + 1)) + 12 := by
-      dsimp only [Γc, PKTFormula.size.sumSize]
-      rw [size_exFormula, size_exFormula]; omega
+      rw [hΓc]; simp only [PKTFormula.size.sumSize, size_exFormula]; omega
     let sBit2 := sDec * wVal + 2 * sDec + 25
     have hbits : PKTDerivesL ([] : CNF N) [] (D + 13) W
-        (((List.range wVal).map fun b =>
-          (numOnesBitPKT xs (iv + 1) b).iff
-            (pktXor (numOnesBitPKT xs iv b)
-              (.andList ((List.range b).map fun j => numOnesBitPKT xs iv j)))).map
-          fun f => ⟨Γc, [f]⟩) (sBit2 * wVal) := by
+        (((List.range wVal).map (numOnesSuccItem xs iv)).map fun f => ⟨Γc, [f]⟩) (sBit2 * wVal) := by
       rw [List.map_map]
       have hm := PKTDerivesL.of_forall_mem (cnf := ([] : CNF N)) (avail := []) (d := D + 13) (w := W)
-        (List.range wVal)
-        (fun b => ⟨Γc, [(numOnesBitPKT xs (iv + 1) b).iff
-          (pktXor (numOnesBitPKT xs iv b)
-            (.andList ((List.range b).map fun j => numOnesBitPKT xs iv j)))]⟩)
-        sBit2 (fun b hb => by
+        (List.range wVal) (fun b => ⟨Γc, [numOnesSuccItem xs iv b]⟩) sBit2 (fun b hb => by
           have hblt : b < wVal := List.mem_range.mp hb
-          have hA := pkt_decides_numOnesBit (cnf := ([] : CNF N)) (avail := []) (d := D + 13) (w := W)
-            xs (iv + 1) b (c + 1) (by omega) Γc List.mem_cons_self (by omega)
-            (by have := hBitSz (iv + 1) b (by omega); omega)
+          have hW_u : 6 * PKTFormula.size.sumSize (xPrefix xs (iv + 1)) + 12 +
+              B ^ (2 * eN + eW0 + 4) * S + 8 * PKTFormula.size.sumSize (xPrefix xs (iv + 1)) + 28 ≤ W := by
+            omega
+          have hB1 := Nat.le_trans (hBitSz (iv + 1) b (by omega)) hBitLe
+          have hB2 := Nat.le_trans (hBitSz iv b (by omega)) hBitLe
           have hA' : PKTDecides ([] : CNF N) [] (D + 13) W Γc
               (numOnesBitPKT xs (iv + 1) b) ((c + 1).testBit b) sDec := by
-            dsimp only [PKTDecides] at hA ⊢; split_ifs at hA ⊢
-            · exact hA.steps_le (by dsimp only [sDec]; rw [show iv + 1 + 1 = iv + 2 by omega])
-            · exact hA.steps_le (by dsimp only [sDec]; rw [show iv + 1 + 1 = iv + 2 by omega])
+            rw [hsDec]
+            exact pkt_numOnes_dec_sDec (d := D + 13) (w := W) (iv + 1) (.inr rfl)
+              (Nat.succ_le_succ hc) (by rw [hΓc]; exact List.mem_cons_self)
+              hΓc_dp hfs_dp1 (by omega) hΓc_sz (Nat.le_refl _) hB1 hW_u
           have hDecRowI : ∀ j : Nat, PKTDecides ([] : CNF N) [] (D + 13) W Γc
               (numOnesBitPKT xs iv j) (c.testBit j) sDec := fun j => by
-            have h0 := pkt_decides_numOnesBit (cnf := ([] : CNF N)) (avail := []) (d := D + 13) (w := W)
-              xs iv j c hc Γc (List.mem_cons_of_mem _ List.mem_cons_self) (by omega)
-              (by have := hBitSz iv j (by omega); omega)
-            have hle : (14 * (iv + 1) * (iv + 1) + 3 * iv + 18) * (iv + 1) + 5 ≤ sDec := by
-              dsimp only [sDec]
-              have h1 : (iv + 1) * (iv + 1) ≤ (iv + 2) * (iv + 2) := Nat.mul_le_mul (by omega) (by omega)
-              have h2 : 14 * (iv + 1) * (iv + 1) + 3 * iv + 18 ≤
-                  14 * (iv + 2) * (iv + 2) + 3 * (iv + 1) + 18 := by
-                rw [Nat.mul_assoc 14, Nat.mul_assoc 14]
-                have := Nat.mul_le_mul_left 14 h1; omega
-              have := Nat.mul_le_mul h2 (show iv + 1 ≤ iv + 2 by omega); omega
-            dsimp only [PKTDecides] at h0 ⊢; split_ifs at h0 ⊢
-            · exact h0.steps_le hle
-            · exact h0.steps_le hle
+            rw [hsDec]
+            exact pkt_numOnes_dec_sDec (d := D + 13) (w := W) iv (.inl rfl)
+              hc (by rw [hΓc]; exact List.mem_cons_of_mem _ List.mem_cons_self)
+              hΓc_dp hfs_dp (by omega) hΓc_sz hfs_sz (Nat.le_trans (hBitSz iv j (by omega)) hBitLe) hW_u
           let carFs := (List.range b).map fun j => numOnesBitPKT xs iv j
-          have hcar_sz : PKTFormula.size.sumSize carFs ≤ B ^ eW0 * (B ^ (2 * eN + 4) * S) := by
-            have h := PKTFormula.sumSize_le_length_mul (B ^ (2 * eN + 4) * S) carFs (fun u hu => by
-              obtain ⟨j, _, rfl⟩ := List.mem_map.mp hu; exact hBitSz iv j (by omega))
-            rw [show carFs.length = b by simp [carFs]] at h
-            exact Nat.le_trans h (Nat.mul_le_mul_right _ (by omega))
+          have hcar_sz : (PKTFormula.andList carFs).size ≤ B ^ (2 * eN + eW0 + 4) * S :=
+            numOnes_car_sz_le hB hS hw_le hblt hiv xs hBitSz
           have hcar_dp : PKTFormula.depth.maxDepth carFs ≤ D + 3 := by
             rw [PKTFormula.maxDepth_le_iff]; intro u hu
             obtain ⟨j, _, rfl⟩ := List.mem_map.mp hu; exact hBitDp iv j
-          have hBigEq : B ^ eW0 * (B ^ (2 * eN + 4) * S) = B ^ (2 * eN + eW0 + 4) * S := by
-            rw [← Nat.mul_assoc, ← Nat.pow_add]; congr 2; omega
-          have hBitLe : B ^ (2 * eN + 4) * S ≤ B ^ (2 * eN + eW0 + 4) * S :=
-            Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by omega))
-          have hposBig : 1 ≤ B ^ (2 * eN + eW0 + 4) * S := Nat.mul_pos (Nat.pow_pos (by omega)) hS
-          have hCarW : PKTFormula.size.sumSize Γc + PKTFormula.size.sumSize carFs + 4 ≤ W := by
-            omega
+          have hW_g : PKTFormula.size.sumSize Γc + 32 * (B ^ (2 * eN + eW0 + 4) * S) + 52 ≤ W := by omega
+          have hBnds := numOnes_step_succ_xor_bounds (sDec := sDec) hB1 hB2 hcar_sz
+            (size_pktXor_eq (numOnesBitPKT xs iv b) (.andList carFs)) hW_g hblt
           have hCar0 := pkt_decides_andList (cnf := ([] : CNF N)) (avail := []) (d := D + 13) (w := W)
             (Γ := Γc) (fs := carFs) (fun j => c.testBit j) (s := sDec)
             (fun j hj => by
-              have hjb : j < b := by simpa [carFs] using hj
-              simpa [carFs] using hDecRowI j)
-            (by omega) hCarW
+              have hjb : j < b := by dsimp only [carFs] at hj; rwa [List.length_map, List.length_range] at hj
+              rw [show carFs[j] = numOnesBitPKT xs iv j by simp only [carFs, List.getElem_map, List.getElem_range]]
+              exact hDecRowI j)
+            (by omega) (by dsimp only [PKTFormula.size] at hBnds; omega)
           rw [show carFs.length = b by simp [carFs]] at hCar0
-          have hCar_bigW : PKTFormula.size.sumSize Γc + 5 * (numOnesBitPKT xs (iv + 1) b).size +
-              5 * (pktXor (numOnesBitPKT xs iv b) (.andList carFs)).size + 24 ≤ W := by
-            have h1 := hBitSz (iv + 1) b (by omega)
-            have h2 := hBitSz iv b (by omega)
-            simp only [pktXor, PKTFormula.size, PKTFormula.size.sumSize]; omega
-          have hXor := pkt_decides_xor (hDecRowI b) hCar0
-            (by have := hBitDp iv b; simp only [PKTFormula.depth]; omega)
-            (by have := hBitSz iv b (by omega)
-                simp only [pktXor, PKTFormula.size, PKTFormula.size.sumSize] at hCar_bigW ⊢; omega)
+          have h1d := hBitDp (iv + 1) b; have h2d := hBitDp iv b
+          have hxdp_c : (PKTFormula.andList carFs).depth ≤ D + 4 := by simp only [PKTFormula.depth]; omega
+          have hXor := pkt_decides_xor (hDecRowI b) hCar0 (by omega) hBnds.2.2.1
           rw [← testBit_succ_eq_xor c b] at hXor
-          have hiff := pkt_iff_of_decides hA' hXor
-            (by have := hBitDp (iv + 1) b; have := hBitDp iv b
-                simp only [pktXor, PKTFormula.depth, PKTFormula.depth.maxDepth]; omega)
-            hCar_bigW
-          have hbw : sDec * b ≤ sDec * wVal := Nat.mul_le_mul_left sDec (by omega)
-          exact hiff.steps_le (by dsimp only [sBit2]; omega))
+          have hxd_le : (pktXor (numOnesBitPKT xs iv b) (.andList carFs)).depth ≤ D + 6 :=
+            Nat.le_trans (depth_pktXor_le _ _) (by omega)
+          have hd_iff : max (PKTFormula.depth.maxDepth Γc)
+              (max (numOnesBitPKT xs (iv + 1) b).depth
+                (pktXor (numOnesBitPKT xs iv b) (.andList carFs)).depth + 2) ≤ D + 13 :=
+            Nat.max_le.mpr ⟨Nat.le_trans hΓc_dp (by omega), by omega⟩
+          exact (pkt_iff_of_decides hA' hXor hd_iff hBnds.2.1).steps_le hBnds.2.2.2)
       rwa [List.length_range] at hm
-    have hand : PKTDerives ([] : CNF N) [] (D + 13) W ⟨Γc, [numOnesSuccBody xs wVal iv]⟩
-        (sBit2 * wVal + 1) :=
-      PKTDerives.andR _ hbits
-        (by change (⟨Γc, [numOnesSuccBody xs wVal iv]⟩ : PKTSequent N).depth ≤ D + 13; vpkt_depth)
-        (by change (⟨Γc, [numOnesSuccBody xs wVal iv]⟩ : PKTSequent N).size ≤ W; vpkt_size)
-    have hcut : PKTDerives ([] : CNF N) [] (D + 13) W
-        ⟨[exFormula c (xPrefix xs iv), xs.getD iv (.const false)],
-         [numOnesSuccBody xs wVal iv]⟩
-        (14 * ((xPrefix xs iv).length + 1) * (c + 3) + 3 * (c + 2) + 29 + (sBit2 * wVal + 1) + 3) :=
-      PKTDerives.cutGen (exFormula (c + 1) (xPrefix xs (iv + 1))) htr hand
-        (fun a ha => by
-          rcases List.mem_cons.mp ha with rfl | ha'
-          · exact List.mem_cons_of_mem _ List.mem_cons_self
-          · rw [List.mem_singleton.mp ha']; exact List.mem_cons_self)
-        (fun _ ha => by cases ha)
-        (fun a ha => by
-          rcases List.mem_cons.mp ha with rfl | ha'
-          · exact List.mem_cons_self
-          · rw [List.mem_singleton.mp ha']; exact List.mem_cons_of_mem _ List.mem_cons_self)
-        (fun _ ha => ha)
-        (by rw [depth_exFormula]; omega)
-        (by simp only [PKTSequent.depth, PKTFormula.depth.maxDepth]; rw [depth_exFormula]; omega)
-        (by simp only [PKTSequent.size, PKTFormula.size.sumSize]
-            rw [size_exFormula, size_exFormula]; omega)
-    refine hcut.steps_le ?_
-    have h1 : 14 * ((xPrefix xs iv).length + 1) * (c + 3) + 3 * (c + 2) + 29 ≤ 2 * sDec := by
-      rw [hfs_len]; dsimp only [sDec]
-      have ha : (iv + 1) * (c + 3) ≤ 2 * ((iv + 2) * (iv + 2)) := by
-        have : c + 3 ≤ 2 * (iv + 2) := by omega
-        have := Nat.mul_le_mul (show iv + 1 ≤ iv + 2 by omega) this
-        rwa [Nat.mul_left_comm] at this
-      have hb : 14 * (iv + 1) * (c + 3) ≤ 2 * (14 * (iv + 2) * (iv + 2)) := by
-        calc 14 * (iv + 1) * (c + 3)
-              = 14 * ((iv + 1) * (c + 3)) := Nat.mul_assoc 14 _ _
-          _ ≤ 14 * (2 * ((iv + 2) * (iv + 2))) := Nat.mul_le_mul_left 14 ha
-          _ = 2 * (14 * (iv + 2) * (iv + 2)) := by
-              simp only [Nat.mul_assoc, Nat.mul_left_comm]
-      have hc' : (14 * (iv + 2) * (iv + 2) + 3 * (iv + 1) + 18) * 1 ≤
-          (14 * (iv + 2) * (iv + 2) + 3 * (iv + 1) + 18) * (iv + 2) :=
-        Nat.mul_le_mul_left _ (by omega)
-      rw [Nat.mul_one] at hc'; omega
-    have hpos : 1 ≤ B ^ (3 * eN + 8) := Nat.pow_pos (by omega)
-    have hposW : 1 ≤ B ^ (3 * eN + 8) * B ^ eW0 := Nat.mul_pos hpos hBw
-    have hposW2 : 1 ≤ B ^ (3 * eN + 8) * B ^ (2 * eW0) := Nat.mul_pos hpos (Nat.pow_pos (by omega))
-    have h25 : 25 ≤ B ^ (3 * eN + 8) * B ^ eW0 := by
-      have h256 : 256 ≤ B ^ (3 * eN + 8) :=
-        Nat.le_trans (Nat.pow_le_pow_left hB 8) (Nat.pow_le_pow_right (by omega) (by omega))
-      have hle := Nat.le_mul_of_pos_right (B ^ (3 * eN + 8)) hBw
-      omega
-    have hsBit2_le : sBit2 ≤ 4 * (B ^ (3 * eN + 8) * B ^ eW0) := by
-      have hsw : sDec * wVal ≤ B ^ (3 * eN + 8) * B ^ eW0 := Nat.mul_le_mul hsDec_le hw_le
-      have hs1 : sDec ≤ B ^ (3 * eN + 8) * B ^ eW0 :=
-        Nat.le_trans hsDec_le (Nat.le_mul_of_pos_right _ hBw)
-      dsimp only [sBit2]; omega
-    have hmul : sBit2 * wVal ≤ 4 * (B ^ (3 * eN + 8) * B ^ (2 * eW0)) := by
-      have h := Nat.mul_le_mul hsBit2_le hw_le
-      have heq : 4 * (B ^ (3 * eN + 8) * B ^ eW0) * B ^ eW0 =
-          4 * (B ^ (3 * eN + 8) * B ^ (2 * eW0)) := by
-        rw [Nat.mul_assoc 4, Nat.mul_assoc (B ^ (3 * eN + 8)), ← Nat.pow_add,
-          show eW0 + eW0 = 2 * eW0 by omega]
-      omega
-    have hsd2 : sDec ≤ B ^ (3 * eN + 8) * B ^ (2 * eW0) :=
-      Nat.le_trans hsDec_le (Nat.le_mul_of_pos_right _ (Nat.pow_pos (by omega)))
-    calc 14 * ((xPrefix xs iv).length + 1) * (c + 3) + 3 * (c + 2) + 29 + (sBit2 * wVal + 1) + 3
-          ≤ 16 * (B ^ (3 * eN + 8) * B ^ (2 * eW0)) := by omega
-      _ ≤ B ^ 4 * (B ^ (3 * eN + 8) * B ^ (2 * eW0)) := Nat.mul_le_mul_right _ h16
-      _ = sC2 := by dsimp only [sC2]; rw [← Nat.pow_add, ← Nat.pow_add]; congr 1; omega
-  have horL_br : PKTDerivesL ([] : CNF N) [] (D + 13) W
-      (((List.range ((xPrefix xs iv).length + 1)).map fun c => exFormula c (xPrefix xs iv)).map
-        fun g => ⟨[g, xs.getD iv (.const false)], [numOnesSuccBody xs wVal iv]⟩) (sC2 * (iv + 1)) := by
-    rw [List.map_map]
-    have hm := PKTDerivesL.of_forall_mem (cnf := ([] : CNF N)) (avail := []) (d := D + 13) (w := W)
-      (List.range ((xPrefix xs iv).length + 1))
-      (fun c => ⟨[exFormula c (xPrefix xs iv), xs.getD iv (.const false)],
-        [numOnesSuccBody xs wVal iv]⟩) sC2
-      (fun c hc => hforC2 c (by have := List.mem_range.mp hc; omega))
-    have hlen : (List.range ((xPrefix xs iv).length + 1)).length = iv + 1 := by
-      rw [List.length_range, hfs_len]
-    rwa [hlen] at hm
-  have horL : PKTDerives ([] : CNF N) [] (D + 13) W
-      ⟨[exPartitionF (xPrefix xs iv), xs.getD iv (.const false)],
-       [numOnesSuccBody xs wVal iv]⟩ (sC2 * (iv + 1) + 1) :=
-    PKTDerives.orL _ horL_br
-      (by
-        change (⟨[exPartitionF (xPrefix xs iv), xs.getD iv (.const false)],
-          [numOnesSuccBody xs wVal iv]⟩ : PKTSequent N).depth ≤ D + 13
-        simp only [PKTSequent.depth, PKTFormula.depth.maxDepth]; omega)
-      (by
-        change (⟨[exPartitionF (xPrefix xs iv), xs.getD iv (.const false)],
-          [numOnesSuccBody xs wVal iv]⟩ : PKTSequent N).size ≤ W
-        simp only [PKTSequent.size, PKTFormula.size.sumSize]; omega)
-  have hcutP : PKTDerives ([] : CNF N) [] (D + 13) W
-      ⟨[xs.getD iv (.const false)], [numOnesSuccBody xs wVal iv]⟩
-      (20 * ((xPrefix xs iv).length + 1) * ((xPrefix xs iv).length + 1) * ((xPrefix xs iv).length + 2) +
-        12 * ((xPrefix xs iv).length + 1) + 10 + (sC2 * (iv + 1) + 1) + 3) :=
-    PKTDerives.cutGen (exPartitionF (xPrefix xs iv)) hpart horL
-      (fun _ ha => by cases ha) (fun _ ha => by cases ha)
-      (fun _ ha => ha) (fun _ ha => ha)
-      (by omega)
-      (by simp only [PKTSequent.depth, PKTFormula.depth.maxDepth]; omega)
-      (by simp only [PKTSequent.size, PKTFormula.size.sumSize]; omega)
-  refine hcutP.steps_le ?_
-  have h1 : 20 * ((xPrefix xs iv).length + 1) * ((xPrefix xs iv).length + 1) * ((xPrefix xs iv).length + 2) +
-      12 * ((xPrefix xs iv).length + 1) + 10 ≤ B ^ (3 * eN + 8) := by
-    rw [hfs_len]; exact numOnes_partition_steps_le hB (by omega)
-  have h2 : sC2 * (iv + 1) ≤ 2 * (sC2 * B ^ eN) := by
-    have := Nat.mul_le_mul_left sC2 (show iv + 1 ≤ 2 * B ^ eN by omega)
-    rw [Nat.mul_left_comm] at this; exact this
-  have h3 : sC2 * B ^ eN = B ^ (4 * eN + 2 * eW0 + 12) := by
-    dsimp only [sC2]; rw [← Nat.pow_add]; congr 1; omega
-  have hpos4 : 1 ≤ B ^ (4 * eN + 2 * eW0 + 12) := Nat.pow_pos (by omega)
-  have h1le : B ^ (3 * eN + 8) ≤ B ^ (4 * eN + 2 * eW0 + 12) :=
-    Nat.pow_le_pow_right (by omega) (by omega)
-  have h8 : 8 ≤ B ^ 3 := pow3_ge_8 hB
-  calc _ ≤ 8 * B ^ (4 * eN + 2 * eW0 + 12) := by omega
-    _ ≤ B ^ 3 * B ^ (4 * eN + 2 * eW0 + 12) := Nat.mul_le_mul_right _ h8
-    _ = B ^ (4 * eN + 2 * eW0 + 15) := by rw [← Nat.pow_add]; congr 1; omega
-    _ ≤ B ^ (4 * eN + 2 * eW0 + 16) := Nat.pow_le_pow_right (by omega) (by omega)
+    exact pkt_numOnes_cut_body xs (xs.getD iv (.const false)) (numOnesSuccBody xs wVal iv) Γc _
+      hΓc rfl htr hbits hΓc_dp hfs_dp1 hsu_dp (by omega)
+      (by rw [hfs_len]; exact numOnes_step_succ_fin hB hsDec hsDec_le hw_le hc rfl)
+
+private theorem numOnes_bit_bound {B S eN nVal : Nat} (hB : 2 ≤ B) (hS : 1 ≤ S)
+    (hn_le : nVal ≤ B ^ eN) :
+    1 + (nVal + 1) * (4 + 2 * nVal * S) ≤ B ^ (2 * eN + 4) * S := by
+  have hBn := p2_pow_pos (k := eN) hB
+  have h1 : nVal + 1 ≤ 2 * B ^ eN := by omega
+  have h2 : 4 + 2 * nVal * S ≤ 6 * (B ^ eN * S) := by
+    have hmul := Nat.mul_le_mul_right S hn_le
+    have hpos1 := Nat.mul_pos hBn hS
+    rw [Nat.mul_assoc 2]; omega
+  have h3 := Nat.mul_le_mul h1 h2
+  have h4 : (2 * B ^ eN) * (6 * (B ^ eN * S)) = 12 * (B ^ (2 * eN) * S) := by
+    rw [show 2 * eN = eN + eN by omega, Nat.pow_add]
+    simp only [Nat.mul_assoc, Nat.mul_left_comm]
+    rw [← Nat.mul_assoc 2 6]
+  have hpos := p2_le_mul_pow (k := 2 * eN) hB hS
+  calc 1 + (nVal + 1) * (4 + 2 * nVal * S) ≤ 16 * (B ^ (2 * eN) * S) := by omega
+    _ ≤ B ^ 4 * (B ^ (2 * eN) * S) := Nat.mul_le_mul_right _ (pow4_ge_16 hB)
+    _ = B ^ (2 * eN + 4) * S := by rw [← Nat.mul_assoc, Nat.mul_comm (B ^ 4), ← Nat.pow_add]
+
+private theorem numOnes_w_step_le {B S eN eW0 nVal iv xp0 xp1 pSz eqSz suSz : Nat}
+    (hB : 2 ≤ B) (hS : 1 ≤ S) (hn : nVal ≤ B ^ eN) (hiv : iv < nVal)
+    (hxp0 : xp0 ≤ iv * S) (hxp1 : xp1 ≤ (iv + 1) * S)
+    (hpSz : pSz ≤ 1 + (iv + 1) * (4 + 2 * xp0))
+    (heq : eqSz ≤ B ^ (2 * eN + eW0 + 8) * S) (hsu : suSz ≤ B ^ (2 * eN + 2 * eW0 + 10) * S) :
+    pSz + 4 * eqSz + 4 * suSz + 16 * xp1 + 32 * (B ^ (2 * eN + eW0 + 4) * S) + 64 ≤
+      B ^ (4 * eN + 2 * eW0 + 19) * S := by
+  let U := B ^ (2 * eN + 2 * eW0 + 10) * S
+  let B2 := B ^ (2 * eN + 4) * S
+  have h10 : 2 ^ 10 ≤ B ^ (2 * eN + 2 * eW0 + 10) :=
+    Nat.le_trans (Nat.pow_le_pow_left hB 10) (p2_pow_le hB (by omega))
+  have hU64 : 64 ≤ U := Nat.le_trans (by decide : 64 ≤ 2 ^ 10)
+    (Nat.le_trans h10 (Nat.le_mul_of_pos_right _ hS))
+  have hxp1B : xp1 ≤ B2 := by
+    have h1 : iv + 1 ≤ 2 * B ^ eN := by have := p2_pow_pos (k := eN) hB; omega
+    have h2 : (iv + 1) * S ≤ 2 * (B ^ eN * S) := by
+      have := Nat.mul_le_mul_right S h1; rwa [Nat.mul_assoc] at this
+    have h3 : 2 * B ^ eN ≤ B ^ (2 * eN + 4) := by
+      calc 2 * B ^ eN ≤ B ^ 4 * B ^ eN := Nat.mul_le_mul_right _ (Nat.le_trans (by decide) (pow4_ge_16 hB))
+        _ = B ^ (eN + 4) := by rw [Nat.mul_comm, ← Nat.pow_add]
+        _ ≤ B ^ (2 * eN + 4) := p2_pow_le hB (by omega)
+    have h4 := Nat.mul_le_mul_right S h3; rw [Nat.mul_assoc] at h4; dsimp only [B2]; omega
+  have hpart : pSz ≤ B2 := by
+    have h1 : 4 + 2 * xp0 ≤ 4 + 2 * nVal * S := by
+      have := Nat.mul_le_mul_right S (show iv ≤ nVal by omega); rw [Nat.mul_assoc 2]; omega
+    exact Nat.le_trans hpSz (Nat.le_trans (by have := Nat.mul_le_mul (show iv + 1 ≤ nVal + 1 by omega) h1; omega)
+      (numOnes_bit_bound hB hS hn))
+  have hBU : B2 ≤ U := p2_mul_pow_le hB (by omega)
+  have hBWU : B ^ (2 * eN + eW0 + 4) * S ≤ U := p2_mul_pow_le hB (by omega)
+  have h1U : eqSz ≤ U := Nat.le_trans heq (p2_mul_pow_le hB (by omega))
+  have h64U : 64 * U ≤ B ^ (4 * eN + 2 * eW0 + 19) * S := by
+    calc 64 * U ≤ B ^ 6 * U := Nat.mul_le_mul_right _ (Nat.pow_le_pow_left hB 6)
+      _ = B ^ (2 * eN + 2 * eW0 + 16) * S := by
+          dsimp only [U]; rw [← Nat.mul_assoc, Nat.mul_comm (B ^ 6), ← Nat.pow_add]
+      _ ≤ B ^ (4 * eN + 2 * eW0 + 19) * S := p2_mul_pow_le hB (by omega)
+  omega
+
+private theorem pkt_numOnes_eqBody_bounds {N B D S eW0 eBit nVal wVal iv : Nat}
+    (hB : 2 ≤ B) (hS : 1 ≤ S) (hw_le : wVal ≤ B ^ eW0) (xs : List (PKTFormula N))
+    (hBitDp : ∀ i b, (numOnesBitPKT xs i b).depth ≤ D + 3)
+    (hBitSz : ∀ i b, i ≤ nVal → (numOnesBitPKT xs i b).size ≤ B ^ eBit * S) (hiv : iv < nVal) :
+    (numOnesEqBody xs wVal iv).depth ≤ D + 6 ∧
+    (numOnesEqBody xs wVal iv).size ≤ 16 * B ^ eW0 * (B ^ eBit * S) := by
+  have hBw : 1 ≤ B ^ eW0 := p2_pow_pos hB
+  refine ⟨?_, ?_⟩
+  · simp only [numOnesEqBody, PKTFormula.depth]
+    have hm : PKTFormula.depth.maxDepth ((List.range wVal).map (numOnesEqItem xs iv)) ≤ D + 5 := by
+      rw [PKTFormula.maxDepth_le_iff]; intro g hg
+      obtain ⟨b, _, rfl⟩ := List.mem_map.mp hg
+      have h1 := hBitDp (iv + 1) b; have h2 := hBitDp iv b
+      simp only [numOnesEqItem, PKTFormula.iff, PKTFormula.imp, PKTFormula.depth,
+        PKTFormula.depth.maxDepth]; omega
+    omega
+  · simp only [numOnesEqBody, PKTFormula.size]
+    have hs := PKTFormula.sumSize_le_length_mul (12 * (B ^ eBit * S))
+      ((List.range wVal).map (numOnesEqItem xs iv)) (fun g hg => by
+        obtain ⟨b, _, rfl⟩ := List.mem_map.mp hg
+        have h1 := hBitSz (iv + 1) b hiv; have h2 := hBitSz iv b (Nat.le_of_lt hiv)
+        have hpos := p2_le_mul_pow (k := eBit) hB hS
+        simp only [numOnesEqItem, PKTFormula.iff, PKTFormula.imp, PKTFormula.size,
+          PKTFormula.size.sumSize]; omega)
+    rw [List.length_map, List.length_range] at hs
+    have hpos : 1 ≤ B ^ eW0 * (B ^ eBit * S) := Nat.mul_pos hBw (p2_le_mul_pow hB hS)
+    have hm := Nat.mul_le_mul_right (12 * (B ^ eBit * S)) hw_le
+    rw [Nat.mul_left_comm (B ^ eW0) 12] at hm
+    rw [Nat.mul_assoc 16]; omega
+
+private theorem pkt_numOnes_succBody_bounds {N B D S eW0 eBit nVal wVal iv : Nat}
+    (hB : 2 ≤ B) (hS : 1 ≤ S) (hw_le : wVal ≤ B ^ eW0) (xs : List (PKTFormula N))
+    (hBitDp : ∀ i b, (numOnesBitPKT xs i b).depth ≤ D + 3)
+    (hBitSz : ∀ i b, i ≤ nVal → (numOnesBitPKT xs i b).size ≤ B ^ eBit * S) (hiv : iv < nVal) :
+    (numOnesSuccBody xs wVal iv).depth ≤ D + 9 ∧
+    (numOnesSuccBody xs wVal iv).size ≤ 64 * B ^ (2 * eW0) * (B ^ eBit * S) := by
+  have hBw : 1 ≤ B ^ eW0 := p2_pow_pos hB
+  refine ⟨?_, ?_⟩
+  · simp only [numOnesSuccBody, PKTFormula.depth]
+    have hm : PKTFormula.depth.maxDepth ((List.range wVal).map (numOnesSuccItem xs iv)) ≤ D + 8 := by
+      rw [PKTFormula.maxDepth_le_iff]; intro g hg
+      obtain ⟨b, _, rfl⟩ := List.mem_map.mp hg
+      have h1 := hBitDp (iv + 1) b; have h2 := hBitDp iv b
+      have hc : PKTFormula.depth.maxDepth ((List.range b).map fun j => numOnesBitPKT xs iv j) ≤ D + 3 := by
+        rw [PKTFormula.maxDepth_le_iff]; intro u hu
+        obtain ⟨j, _, rfl⟩ := List.mem_map.mp hu; exact hBitDp iv j
+      have hxd := depth_pktXor_le (numOnesBitPKT xs iv b)
+        (.andList ((List.range b).map fun j => numOnesBitPKT xs iv j))
+      simp only [numOnesSuccItem, PKTFormula.iff, PKTFormula.imp, PKTFormula.depth,
+        PKTFormula.depth.maxDepth] at hxd ⊢; omega
+    omega
+  · simp only [numOnesSuccBody, PKTFormula.size]
+    have hs := PKTFormula.sumSize_le_length_mul (48 * B ^ eW0 * (B ^ eBit * S))
+      ((List.range wVal).map (numOnesSuccItem xs iv)) (fun g hg => by
+        obtain ⟨b, hb, rfl⟩ := List.mem_map.mp hg
+        have hblt : b < wVal := List.mem_range.mp hb
+        have h1 := hBitSz (iv + 1) b hiv; have h2 := hBitSz iv b (Nat.le_of_lt hiv)
+        have hcar := PKTFormula.sumSize_le_length_mul (B ^ eBit * S)
+          ((List.range b).map fun j => numOnesBitPKT xs iv j) (fun u hu => by
+            obtain ⟨j, _, rfl⟩ := List.mem_map.mp hu; exact hBitSz iv j (Nat.le_of_lt hiv))
+        rw [List.length_map, List.length_range] at hcar
+        have hcar2 : b * (B ^ eBit * S) ≤ B ^ eW0 * (B ^ eBit * S) :=
+          Nat.mul_le_mul_right _ (Nat.le_trans (Nat.le_of_lt hblt) hw_le)
+        have hpos : 1 ≤ B ^ eW0 * (B ^ eBit * S) := Nat.mul_pos hBw (p2_le_mul_pow hB hS)
+        have hle1 : B ^ eBit * S ≤ B ^ eW0 * (B ^ eBit * S) := Nat.le_mul_of_pos_left _ hBw
+        have hxs := size_pktXor_eq (numOnesBitPKT xs iv b)
+          (.andList ((List.range b).map fun j => numOnesBitPKT xs iv j))
+        rw [Nat.mul_assoc 48]
+        simp only [numOnesSuccItem, PKTFormula.iff, PKTFormula.imp, PKTFormula.size,
+          PKTFormula.size.sumSize] at hxs ⊢; omega)
+    rw [List.length_map, List.length_range] at hs
+    have hmul := Nat.mul_le_mul_right (48 * B ^ eW0 * (B ^ eBit * S)) hw_le
+    have heq : B ^ eW0 * (48 * B ^ eW0 * (B ^ eBit * S)) = 48 * (B ^ (2 * eW0) * (B ^ eBit * S)) := by
+      rw [Nat.mul_assoc 48, Nat.mul_left_comm (B ^ eW0) 48, ← Nat.mul_assoc (B ^ eW0),
+        ← Nat.pow_add, show eW0 + eW0 = 2 * eW0 by omega]
+    have hpos : 1 ≤ B ^ (2 * eW0) * (B ^ eBit * S) := Nat.mul_pos (p2_pow_pos hB) (p2_le_mul_pow hB hS)
+    rw [Nat.mul_assoc 64]; omega
+
+private theorem numOnes_step_steps_le {B eN eW0 sStep : Nat} (hB : 2 ≤ B)
+    (hs : sStep = B ^ (4 * eN + 2 * eW0 + 18)) :
+    B ^ (4 * eN + 2 * eW0 + 16) + 5 + (B ^ (4 * eN + 2 * eW0 + 16) + 5) + 1 ≤ sStep := by
+  have h16 := Nat.le_trans (pow4_ge_16 hB) (p2_pow_le hB (show 4 ≤ 4 * eN + 2 * eW0 + 16 by omega))
+  calc _ ≤ 4 * B ^ (4 * eN + 2 * eW0 + 16) := by omega
+    _ ≤ B ^ 2 * B ^ (4 * eN + 2 * eW0 + 16) := Nat.mul_le_mul_right _ (p2_pow2_ge4 hB)
+    _ = sStep := by rw [hs, ← Nat.pow_add]; congr 1; omega
+
+private theorem numOnes_conj2_w_le {B S eN eW0 wVal rSz cSz W : Nat}
+    (hB : 2 ≤ B) (hS : 1 ≤ S) (hw_le : wVal ≤ B ^ eW0)
+    (hW : W = B ^ (4 * eN + 2 * eW0 + 19) * S)
+    (hc : cSz ≤ 1 + B ^ (3 * eN + 2 * eW0 + 13) * S) (hr : rSz ≤ 16 * (wVal + 1)) :
+    cSz + rSz + 4 ≤ W := by
+  have h64 : 64 ≤ B ^ 6 := Nat.pow_le_pow_left hB 6
+  have h1 : 64 * (B ^ (3 * eN + 2 * eW0 + 13) * S) ≤ W := by
+    calc 64 * (B ^ (3 * eN + 2 * eW0 + 13) * S)
+        ≤ B ^ 6 * (B ^ (3 * eN + 2 * eW0 + 13) * S) := Nat.mul_le_mul_right _ h64
+      _ = B ^ (3 * eN + 2 * eW0 + 19) * S := by rw [← Nat.mul_assoc, Nat.mul_comm (B ^ 6), ← Nat.pow_add]
+      _ ≤ W := by rw [hW]; exact p2_mul_pow_le hB (by omega)
+  have hpos := p2_le_mul_pow (k := 3 * eN + 2 * eW0 + 13) hB hS
+  have hle : wVal ≤ B ^ (3 * eN + 2 * eW0 + 13) * S :=
+    Nat.le_trans hw_le (Nat.le_trans (p2_pow_le hB (by omega)) (Nat.le_mul_of_pos_right _ hS))
+  omega
+
+private theorem numOnes_fin_steps_le {B eN eW0 nVal wVal sStep eK : Nat}
+    (hB : 2 ≤ B) (hn_le : nVal ≤ B ^ eN) (hw_le : wVal ≤ B ^ eW0)
+    (hs : sStep = B ^ (4 * eN + 2 * eW0 + 18)) (hk : eK = 5 * eN + 2 * eW0 + 22) :
+    16 * wVal + 1 + (sStep * nVal + 1) + 1 ≤ B ^ eK := by
+  have h1 : sStep * nVal ≤ B ^ (5 * eN + 2 * eW0 + 18) := by
+    have h1a := Nat.mul_le_mul_left sStep hn_le
+    have heq : sStep * B ^ eN = B ^ (5 * eN + 2 * eW0 + 18) := by
+      rw [hs, ← Nat.pow_add]; congr 1; omega
+    omega
+  have hpos := p2_pow_pos (k := 5 * eN + 2 * eW0 + 18) hB
+  have h16w : 16 * wVal ≤ 8 * B ^ (5 * eN + 2 * eW0 + 18) := by
+    have hw2a := Nat.mul_le_mul_right 2 hw_le
+    have hw2b : B ^ eW0 * 2 ≤ B ^ (eW0 + 1) := by rw [Nat.pow_succ]; exact Nat.mul_le_mul_left _ hB
+    have hw2c : wVal * 2 ≤ B ^ (5 * eN + 2 * eW0 + 18) :=
+      Nat.le_trans (Nat.le_trans hw2a hw2b) (p2_pow_le hB (by omega))
+    omega
+  calc 16 * wVal + 1 + (sStep * nVal + 1) + 1 ≤ 16 * B ^ (5 * eN + 2 * eW0 + 18) := by omega
+    _ ≤ B ^ 4 * B ^ (5 * eN + 2 * eW0 + 18) := Nat.mul_le_mul_right _ (pow4_ge_16 hB)
+    _ = B ^ eK := by rw [hk, ← Nat.pow_add]; congr 1; omega
 
 private theorem pkt_derives_numOnesForm_body (X Y : Nat) (nTerm wTerm : NumTerm)
     (hY_X : Y ≠ X) (hY_n : nTerm.hasStrVar Y = false) (hY_w : wTerm.hasStrVar Y = false)
@@ -2964,8 +3064,8 @@ private theorem pkt_derives_numOnesForm_body (X Y : Nat) (nTerm wTerm : NumTerm)
   let E' := updateEnv E Y wit
   have hn_le : nVal ≤ B ^ eN := NumTerm.evalLen_le_pow B hB ρ _ hρ hE.1 nTerm
   have hw_le : wVal ≤ B ^ eW0 := NumTerm.evalLen_le_pow B hB ρ _ hρ hE.1 wTerm
-  have hL_eq : (fun U => (E' U).length) = updateEnv (fun U => (E U).length) Y wit.length := by
-    funext U; by_cases hU : U = Y <;> simp [E', updateEnv, hU]
+  have hL_eq : (fun U => (E' U).length) = updateEnv (fun U => (E U).length) Y wit.length :=
+    fun_len_update E Y wit
   have hnE' : nTerm.evalLen ρ (fun U => (E' U).length) = nVal := by
     rw [hL_eq]; exact evalLen_updateStr_unused Y wit.length ρ _ nTerm hY_n
   have hwE' : wTerm.evalLen ρ (fun U => (E' U).length) = wVal := by
@@ -2973,33 +3073,14 @@ private theorem pkt_derives_numOnesForm_body (X Y : Nat) (nTerm wTerm : NumTerm)
   have hEX' : E' X = xs := updateEnv_ne E wit (Ne.symm hY_X)
   have hxs_b : ∀ f ∈ xs, f.depth ≤ D ∧ f.size ≤ S := hE.2 X
   have h16 : 16 ≤ B ^ 4 := pow4_ge_16 hB
-  have hBn : 1 ≤ B ^ eN := Nat.pow_pos (by omega)
-  have hBw : 1 ≤ B ^ eW0 := Nat.pow_pos (by omega)
-  have hbit_bound : 1 + (nVal + 1) * (4 + 2 * nVal * S) ≤ B ^ eBit * S := by
-    have h1 : nVal + 1 ≤ 2 * B ^ eN := by omega
-    have h2 : 4 + 2 * nVal * S ≤ 6 * (B ^ eN * S) := by
-      have hmul : nVal * S ≤ B ^ eN * S := Nat.mul_le_mul_right S hn_le
-      have hpos1 : 1 ≤ B ^ eN * S := Nat.mul_pos hBn hS
-      rw [Nat.mul_assoc 2]; omega
-    have h3 : (nVal + 1) * (4 + 2 * nVal * S) ≤ (2 * B ^ eN) * (6 * (B ^ eN * S)) :=
-      Nat.mul_le_mul h1 h2
-    have h4 : (2 * B ^ eN) * (6 * (B ^ eN * S)) = 12 * (B ^ (2 * eN) * S) := by
-      rw [show 2 * eN = eN + eN by omega, Nat.pow_add]
-      simp only [Nat.mul_assoc, Nat.mul_left_comm]
-      rw [← Nat.mul_assoc 2 6]
-    have hpos : 1 ≤ B ^ (2 * eN) * S := Nat.mul_pos (Nat.pow_pos (by omega)) hS
-    calc 1 + (nVal + 1) * (4 + 2 * nVal * S)
-          ≤ 16 * (B ^ (2 * eN) * S) := by omega
-      _ ≤ B ^ 4 * (B ^ (2 * eN) * S) := Nat.mul_le_mul_right _ h16
-      _ = B ^ eBit * S := by
-          dsimp only [eBit]; rw [← Nat.mul_assoc, Nat.mul_comm (B ^ 4), ← Nat.pow_add]
+  have hBn : 1 ≤ B ^ eN := p2_pow_pos hB
+  have hBw : 1 ≤ B ^ eW0 := p2_pow_pos hB
+  have hbit_bound : 1 + (nVal + 1) * (4 + 2 * nVal * S) ≤ B ^ eBit * S := numOnes_bit_bound hB hS hn_le
   refine ⟨by dsimp only [wit, nVal, wVal, NumTerm.evalLen]; rw [numOnesWitPKT_length], fun f hf => ?_, ?_⟩
   · have hb := numOnesWitPKT_bounds hS xs hxs_b nVal wVal f hf
     exact ⟨hb.1, Nat.le_trans hb.2 hbit_bound⟩
-  · -- Prove `PKTDerives [] [] (D + 12) (B ^ eP * S) ⟨[], [⟦numOnesForm⟧]⟩ (B ^ eK)`
-    let W := B ^ eP * S
+  · let W := B ^ eP * S
     let iVar := max nTerm.maxVar wTerm.maxVar + 1
-    -- Helper bounds on sizes of all subformulas appearing in `numOnesForm`
     have hBitSz : ∀ i b, i ≤ nVal → (numOnesBitPKT xs i b).size ≤ B ^ eBit * S := fun i b hi => by
       have h1 := size_numOnesBitPKT_le hS xs hxs_b i b
       have h2 := Nat.mul_le_mul (show i + 1 ≤ nVal + 1 by omega)
@@ -3008,19 +3089,15 @@ private theorem pkt_derives_numOnesForm_body (X Y : Nat) (nTerm wTerm : NumTerm)
       omega
     have hBitDp : ∀ i b, (numOnesBitPKT xs i b).depth ≤ D + 3 :=
       fun i b => depth_numOnesBitPKT_le hS xs hxs_b i b
-    have hPowW : ∀ (c : Nat) (a₁ a₂ : Nat), c ≤ B ^ 8 → a₁ ≤ 4 * eN → a₂ ≤ 2 * eW0 →
+    have hPowW : ∀ (c a₁ a₂ : Nat), c ≤ B ^ 8 → a₁ ≤ 4 * eN → a₂ ≤ 2 * eW0 →
         c * (B ^ a₁ * B ^ a₂ * S) ≤ W := fun c a₁ a₂ hc ha₁ ha₂ => by
-      have hle : a₁ + a₂ + 8 ≤ eP := by dsimp only [eP]; omega
       calc c * (B ^ a₁ * B ^ a₂ * S)
-            ≤ B ^ 8 * (B ^ (a₁ + a₂) * S) := by
-              rw [Nat.pow_add]; exact Nat.mul_le_mul hc (Nat.le_refl _)
-        _ = B ^ (a₁ + a₂ + 8) * S := by
-              rw [← Nat.mul_assoc, Nat.mul_comm (B ^ 8), ← Nat.pow_add]
-        _ ≤ B ^ eP * S := Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) hle)
+            ≤ B ^ 8 * (B ^ (a₁ + a₂) * S) := by rw [Nat.pow_add]; exact Nat.mul_le_mul hc (Nat.le_refl _)
+        _ = B ^ (a₁ + a₂ + 8) * S := by rw [← Nat.mul_assoc, Nat.mul_comm (B ^ 8), ← Nat.pow_add]
+        _ ≤ B ^ eP * S := p2_mul_pow_le hB (by dsimp only [eP]; omega)
     have h256 : 256 ≤ B ^ 8 := Nat.pow_le_pow_left hB 8
     have hPosBig : 1 ≤ B ^ (4 * eN) * B ^ (2 * eW0) * S :=
-      Nat.mul_pos (Nat.mul_pos (Nat.pow_pos (by omega)) (Nat.pow_pos (by omega))) hS
-    -- Abbreviations for translated conjuncts
+      Nat.mul_pos (Nat.mul_pos (p2_pow_pos hB) (p2_pow_pos hB)) hS
     let row0EqF := pktTranslate ρ E' (binEqForm (rowBV Y .zero wTerm) zeroBV wTerm)
     let stepF (iv : Nat) := pktTranslate (updateEnv ρ iVar iv) E'
       (.and
@@ -3028,26 +3105,20 @@ private theorem pkt_derives_numOnesForm_body (X Y : Nat) (nTerm wTerm : NumTerm)
           (binEqForm (rowBV Y (.add (.var iVar) .one) wTerm) (rowBV Y (.var iVar) wTerm) wTerm))
         (.imp (.mem (.var iVar) X)
           (binSuccForm (rowBV Y (.var iVar) wTerm) (rowBV Y (.add (.var iVar) .one) wTerm) wTerm)))
-    -- Exact evaluation of `pktTranslate` on `numOnesForm`
     have hnum_eq : pktTranslate ρ E' (numOnesForm X Y nTerm wTerm) =
         .andList [row0EqF, .andList ((List.range nVal).map stepF)] := by
-      dsimp only [numOnesForm, pktTranslate, row0EqF, stepF, iVar]
-      rw [hnE']
-    -- Depth & size of `row0EqF`
+      dsimp only [numOnesForm, pktTranslate, row0EqF, stepF, iVar]; rw [hnE']
     have hrow0_eq : row0EqF =
         .andList ((List.range wVal).map fun b => (numOnesBitPKT xs 0 b).iff (.const false)) := by
       dsimp only [row0EqF, binEqForm, rowBV, zeroBV, SigmaB0Form.iff, SigmaB0Form.imp, pktTranslate]
       rw [hwE']
       congr 1; apply List.map_congr_left; intro b hb
       have hblt : b < wVal := List.mem_range.mp hb
-      have hw_upd : wTerm.evalLen (updateEnv ρ (max (max (max 0 wTerm.maxVar) 0) wTerm.maxVar + 1) b)
-          (fun U => (E' U).length) = wVal := by
-        rw [evalLen_update_above wTerm ρ _ _ b (by omega), hwE']
       simp only [NumTerm.evalLen, updateEnv_same, Nat.zero_mul, Nat.zero_add,
         E', updateEnv_same, PKTFormula.iff, PKTFormula.imp]
       have h0b := numOnesWitPKT_getD xs nVal wVal 0 b (Nat.zero_le nVal) hblt
       simp only [Nat.zero_mul, Nat.zero_add] at h0b
-      exact congrArg (fun u => (u.iff (.const false))) h0b
+      exact congrArg (fun u => u.iff (.const false)) h0b
     have hrow0_dp : row0EqF.depth ≤ D + 6 := by
       rw [hrow0_eq]; simp only [PKTFormula.depth]
       have hm : PKTFormula.depth.maxDepth
@@ -3065,7 +3136,6 @@ private theorem pkt_derives_numOnesForm_body (X Y : Nat) (nTerm wTerm : NumTerm)
           simp only [numOnesBitPKT_zero, PKTFormula.iff, PKTFormula.imp, PKTFormula.size,
             PKTFormula.size.sumSize]; omega)
       rw [List.length_map, List.length_range] at hs; omega
-    -- Derive Conjunct 1: `⇒ row0EqF`
     have hrow0_der : PKTDerives ([] : CNF N) [] (D + 13) W ⟨[], [row0EqF]⟩ (16 * wVal + 1) := by
       rw [hrow0_eq]
       have hbr : PKTDerivesL ([] : CNF N) [] (D + 13) W
@@ -3085,7 +3155,7 @@ private theorem pkt_derives_numOnesForm_body (X Y : Nat) (nTerm wTerm : NumTerm)
             exact pkt_iff_of_decides hA hB' (by vpkt_depth) (by vpkt_size))
         rwa [List.length_range] at hm
       exact PKTDerives.andR _ hbr
-        (by rw [← hrow0_eq]; vpkt_depth)
+        (by rw [← hrow0_eq]; simp only [PKTSequent.depth, PKTFormula.depth.maxDepth]; omega)
         (by
           have hW : 16 * (wVal + 1) + 4 ≤ W := by
             have h1 : 16 * (wVal + 1) + 4 ≤ 64 * (B ^ 0 * B ^ eW0 * S) := by
@@ -3093,10 +3163,17 @@ private theorem pkt_derives_numOnesForm_body (X Y : Nat) (nTerm wTerm : NumTerm)
               have : wVal ≤ B ^ eW0 * S := Nat.le_trans hw_le (Nat.le_mul_of_pos_right _ hS)
               simp only [Nat.pow_zero, Nat.one_mul]; omega
             exact Nat.le_trans h1 (hPowW 64 0 eW0 (by omega) (Nat.zero_le _) (by omega))
-          rw [← hrow0_eq]; vpkt_size)
-    -- Analyze each step `iv < nVal`
+          rw [← hrow0_eq]; simp only [PKTSequent.size, PKTFormula.size.sumSize]; omega)
     let eqBody (iv : Nat) : PKTFormula N := numOnesEqBody xs wVal iv
     let succBody (iv : Nat) : PKTFormula N := numOnesSuccBody xs wVal iv
+    have hrow_bit : ∀ tRow ρ' kVar (iVal b : Nat), iVal ≤ nVal → b < wVal →
+        tRow.evalLen (updateEnv ρ' kVar b) (fun U => (E' U).length) = iVal →
+        wTerm.evalLen (updateEnv ρ' kVar b) (fun U => (E' U).length) = wVal →
+        pktTranslate (updateEnv ρ' kVar b) E' ((rowBV Y tRow wTerm).bitAt (.var kVar)) =
+          numOnesBitPKT xs iVal b := fun tRow ρ' kVar iVal b hi hb ht hw => by
+      simp only [rowBV, pktTranslate, NumTerm.evalLen, updateEnv_same, ht, hw]
+      dsimp only [E', wit]; rw [updateEnv_same]
+      exact numOnesWitPKT_getD xs nVal wVal iVal b hi hb
     have hstep_eq : ∀ iv < nVal,
         stepF iv = .andList [(PKTFormula.neg (xs.getD iv (.const false))).imp (eqBody iv),
           (xs.getD iv (.const false)).imp (succBody iv)] := fun iv hiv => by
@@ -3107,55 +3184,35 @@ private theorem pkt_derives_numOnesForm_body (X Y : Nat) (nTerm wTerm : NumTerm)
           eqBody iv := by
         let kVar := max (max (rowBV Y (.add (.var iVar) .one) wTerm).boundVar
           (rowBV Y (.var iVar) wTerm).boundVar) wTerm.maxVar + 1
-        have hk_gt : max iVar wTerm.maxVar < kVar := by
-          dsimp only [kVar, rowBV, NumTerm.maxVar]; omega
+        have hk_gt : max iVar wTerm.maxVar < kVar := by dsimp only [kVar, rowBV, NumTerm.maxVar]; omega
         unfold binEqForm
-        simp only [SigmaB0Form.iff, SigmaB0Form.imp, pktTranslate, hw1,
-          eqBody, numOnesEqBody, PKTFormula.iff, PKTFormula.imp]
+        simp only [SigmaB0Form.iff, SigmaB0Form.imp, pktTranslate, hw1, eqBody, numOnesEqBody]
         congr 1; apply List.map_congr_left; intro b hb
+        dsimp only [numOnesEqItem, PKTFormula.iff, PKTFormula.imp]
         have hblt : b < wVal := List.mem_range.mp hb
         have hw2 : wTerm.evalLen (updateEnv (updateEnv ρ iVar iv) kVar b) (fun U => (E' U).length) = wVal := by
           rw [evalLen_update_above wTerm _ _ kVar b (by omega), hw1]
         have hiv2 : updateEnv (updateEnv ρ iVar iv) kVar b iVar = iv := by
           rw [updateEnv_ne _ _ (by omega), updateEnv_same]
-        have hrow_succ : pktTranslate (updateEnv (updateEnv ρ iVar iv) kVar b) E'
-            ((rowBV Y (.add (.var iVar) .one) wTerm).bitAt (.var kVar)) =
-            numOnesBitPKT xs (iv + 1) b := by
-          simp only [rowBV, pktTranslate, NumTerm.evalLen, updateEnv_same, hiv2, hw2, E', wit]
-          exact numOnesWitPKT_getD xs nVal wVal (iv + 1) b (by omega) hblt
-        have hrow_i : pktTranslate (updateEnv (updateEnv ρ iVar iv) kVar b) E'
-            ((rowBV Y (.var iVar) wTerm).bitAt (.var kVar)) =
-            numOnesBitPKT xs iv b := by
-          simp only [rowBV, pktTranslate, NumTerm.evalLen, updateEnv_same, hiv2, hw2, E', wit]
-          exact numOnesWitPKT_getD xs nVal wVal iv b (by omega) hblt
-        rw [hrow_succ, hrow_i]
+        rw [hrow_bit (.add (.var iVar) .one) _ kVar (iv + 1) b hiv hblt (by simp only [NumTerm.evalLen, hiv2]) hw2,
+            hrow_bit (.var iVar) _ kVar iv b (Nat.le_of_lt hiv) hblt hiv2 hw2]
       have heq2 : pktTranslate (updateEnv ρ iVar iv) E'
           (binSuccForm (rowBV Y (.var iVar) wTerm) (rowBV Y (.add (.var iVar) .one) wTerm) wTerm) =
           succBody iv := by
         let kVar := max (max (rowBV Y (.var iVar) wTerm).boundVar
           (rowBV Y (.add (.var iVar) .one) wTerm).boundVar) wTerm.maxVar + 1
         let jVar := kVar + 1
-        have hk_gt : max iVar wTerm.maxVar < kVar := by
-          dsimp only [kVar, rowBV, NumTerm.maxVar]; omega
+        have hk_gt : max iVar wTerm.maxVar < kVar := by dsimp only [kVar, rowBV, NumTerm.maxVar]; omega
         unfold binSuccForm
         simp only [SigmaB0Form.iff, SigmaB0Form.imp, SigmaB0Form.xorForm, pktTranslate, hw1,
-          succBody, numOnesSuccBody, PKTFormula.iff, PKTFormula.imp, pktXor]
+          succBody, numOnesSuccBody]
         congr 1; apply List.map_congr_left; intro b hb
+        dsimp only [numOnesSuccItem, PKTFormula.iff, PKTFormula.imp, pktXor]
         have hblt : b < wVal := List.mem_range.mp hb
         have hw2 : wTerm.evalLen (updateEnv (updateEnv ρ iVar iv) kVar b) (fun U => (E' U).length) = wVal := by
           rw [evalLen_update_above wTerm _ _ kVar b (by omega), hw1]
         have hiv2 : updateEnv (updateEnv ρ iVar iv) kVar b iVar = iv := by
           rw [updateEnv_ne _ _ (by omega), updateEnv_same]
-        have hrow_succ : pktTranslate (updateEnv (updateEnv ρ iVar iv) kVar b) E'
-            ((rowBV Y (.add (.var iVar) .one) wTerm).bitAt (.var kVar)) =
-            numOnesBitPKT xs (iv + 1) b := by
-          simp only [rowBV, pktTranslate, NumTerm.evalLen, updateEnv_same, hiv2, hw2, E', wit]
-          exact numOnesWitPKT_getD xs nVal wVal (iv + 1) b (by omega) hblt
-        have hrow_i : pktTranslate (updateEnv (updateEnv ρ iVar iv) kVar b) E'
-            ((rowBV Y (.var iVar) wTerm).bitAt (.var kVar)) =
-            numOnesBitPKT xs iv b := by
-          simp only [rowBV, pktTranslate, NumTerm.evalLen, updateEnv_same, hiv2, hw2, E', wit]
-          exact numOnesWitPKT_getD xs nVal wVal iv b (by omega) hblt
         have hcarry : ((List.range ((NumTerm.var kVar).evalLen (updateEnv (updateEnv ρ iVar iv) kVar b)
             (fun U => (E' U).length))).map fun j =>
             pktTranslate (updateEnv (updateEnv (updateEnv ρ iVar iv) kVar b) jVar j) E'
@@ -3169,142 +3226,51 @@ private theorem pkt_derives_numOnesForm_body (X Y : Nat) (nTerm wTerm : NumTerm)
           have hw3 : wTerm.evalLen (updateEnv (updateEnv (updateEnv ρ iVar iv) kVar b) jVar j)
               (fun U => (E' U).length) = wVal := by
             rw [evalLen_update_above wTerm _ _ jVar j (by dsimp only [jVar]; omega), hw2]
-          simp only [rowBV, pktTranslate, NumTerm.evalLen, updateEnv_same, hi3, hw3, E', wit]
-          exact numOnesWitPKT_getD xs nVal wVal iv j (by omega) (by omega)
-        rw [hrow_succ, hrow_i, hcarry]
+          exact hrow_bit (.var iVar) _ jVar iv j (Nat.le_of_lt hiv) (Nat.lt_trans hjlt hblt) hi3 hw3
+        rw [hrow_bit (.add (.var iVar) .one) _ kVar (iv + 1) b hiv hblt (by simp only [NumTerm.evalLen, hiv2]) hw2,
+            hrow_bit (.var iVar) _ kVar iv b (Nat.le_of_lt hiv) hblt hiv2 hw2, hcarry]
       dsimp only [stepF, SigmaB0Form.imp, pktTranslate, PKTFormula.imp]
-      rw [heq1, heq2]
-      simp only [NumTerm.evalLen, updateEnv_same, hEX']
-    -- Depth & size bounds for `eqBody iv`, `succBody iv`, `stepF iv`
+      rw [heq1, heq2]; simp only [NumTerm.evalLen, updateEnv_same, hEX']
     have heqBody_bounds : ∀ iv < nVal,
-        (eqBody iv).depth ≤ D + 6 ∧ (eqBody iv).size ≤ 16 * B ^ eW0 * (B ^ eBit * S) := fun iv hiv => by
-      refine ⟨?_, ?_⟩
-      · simp only [eqBody, numOnesEqBody, PKTFormula.depth]
-        have hm : PKTFormula.depth.maxDepth
-            ((List.range wVal).map fun b =>
-              (numOnesBitPKT xs (iv + 1) b).iff (numOnesBitPKT xs iv b)) ≤ D + 5 := by
-          rw [PKTFormula.maxDepth_le_iff]; intro g hg
-          obtain ⟨b, _, rfl⟩ := List.mem_map.mp hg
-          have h1 := hBitDp (iv + 1) b; have h2 := hBitDp iv b
-          simp only [PKTFormula.iff, PKTFormula.imp, PKTFormula.depth, PKTFormula.depth.maxDepth]; omega
-        omega
-      · simp only [eqBody, numOnesEqBody, PKTFormula.size]
-        have hs := PKTFormula.sumSize_le_length_mul (12 * (B ^ eBit * S))
-          ((List.range wVal).map fun b =>
-            (numOnesBitPKT xs (iv + 1) b).iff (numOnesBitPKT xs iv b)) (fun g hg => by
-              obtain ⟨b, _, rfl⟩ := List.mem_map.mp hg
-              have h1 := hBitSz (iv + 1) b (by omega)
-              have h2 := hBitSz iv b (by omega)
-              have hpos : 1 ≤ B ^ eBit * S := Nat.mul_pos (Nat.pow_pos (by omega)) hS
-              simp only [PKTFormula.iff, PKTFormula.imp, PKTFormula.size, PKTFormula.size.sumSize]
-              omega)
-        rw [List.length_map, List.length_range] at hs
-        have hpos : 1 ≤ B ^ eW0 * (B ^ eBit * S) :=
-          Nat.mul_pos hBw (Nat.mul_pos (Nat.pow_pos (by omega)) hS)
-        have hm := Nat.mul_le_mul_right (12 * (B ^ eBit * S)) hw_le
-        rw [Nat.mul_left_comm (B ^ eW0) 12] at hm
-        rw [Nat.mul_assoc 16]; omega
+        (eqBody iv).depth ≤ D + 6 ∧ (eqBody iv).size ≤ 16 * B ^ eW0 * (B ^ eBit * S) :=
+      fun iv hiv => pkt_numOnes_eqBody_bounds hB hS hw_le xs hBitDp hBitSz hiv
     have hsuccBody_bounds : ∀ iv < nVal,
-        (succBody iv).depth ≤ D + 9 ∧
-        (succBody iv).size ≤ 64 * B ^ (2 * eW0) * (B ^ eBit * S) := fun iv hiv => by
-      refine ⟨?_, ?_⟩
-      · simp only [succBody, numOnesSuccBody, PKTFormula.depth]
-        have hm : PKTFormula.depth.maxDepth
-            ((List.range wVal).map fun b =>
-              (numOnesBitPKT xs (iv + 1) b).iff
-                (pktXor (numOnesBitPKT xs iv b)
-                  (.andList ((List.range b).map fun j => numOnesBitPKT xs iv j)))) ≤ D + 8 := by
-          rw [PKTFormula.maxDepth_le_iff]; intro g hg
-          obtain ⟨b, _, rfl⟩ := List.mem_map.mp hg
-          have h1 := hBitDp (iv + 1) b; have h2 := hBitDp iv b
-          have hc : PKTFormula.depth.maxDepth
-              ((List.range b).map fun j => numOnesBitPKT xs iv j) ≤ D + 3 := by
-            rw [PKTFormula.maxDepth_le_iff]; intro u hu
-            obtain ⟨j, _, rfl⟩ := List.mem_map.mp hu; exact hBitDp iv j
-          simp only [PKTFormula.iff, PKTFormula.imp, pktXor, PKTFormula.depth,
-            PKTFormula.depth.maxDepth]; omega
-        omega
-      · simp only [succBody, numOnesSuccBody, PKTFormula.size]
-        have hs := PKTFormula.sumSize_le_length_mul (48 * B ^ eW0 * (B ^ eBit * S))
-          ((List.range wVal).map fun b =>
-            (numOnesBitPKT xs (iv + 1) b).iff
-              (pktXor (numOnesBitPKT xs iv b)
-                (.andList ((List.range b).map fun j => numOnesBitPKT xs iv j)))) (fun g hg => by
-              obtain ⟨b, hb, rfl⟩ := List.mem_map.mp hg
-              have hblt : b < wVal := List.mem_range.mp hb
-              have h1 := hBitSz (iv + 1) b (by omega)
-              have h2 := hBitSz iv b (by omega)
-              have hcar := PKTFormula.sumSize_le_length_mul (B ^ eBit * S)
-                ((List.range b).map fun j => numOnesBitPKT xs iv j) (fun u hu => by
-                  obtain ⟨j, _, rfl⟩ := List.mem_map.mp hu; exact hBitSz iv j (by omega))
-              rw [List.length_map, List.length_range] at hcar
-              have hcar2 : b * (B ^ eBit * S) ≤ B ^ eW0 * (B ^ eBit * S) :=
-                Nat.mul_le_mul_right _ (by omega)
-              have hpos : 1 ≤ B ^ eW0 * (B ^ eBit * S) :=
-                Nat.mul_pos hBw (Nat.mul_pos (Nat.pow_pos (by omega)) hS)
-              have hle1 : B ^ eBit * S ≤ B ^ eW0 * (B ^ eBit * S) :=
-                Nat.le_mul_of_pos_left _ hBw
-              rw [Nat.mul_assoc 48]
-              simp only [PKTFormula.iff, PKTFormula.imp, pktXor, PKTFormula.size,
-                PKTFormula.size.sumSize]; omega)
-        rw [List.length_map, List.length_range] at hs
-        have hmul := Nat.mul_le_mul_right (48 * B ^ eW0 * (B ^ eBit * S)) hw_le
-        have heq : B ^ eW0 * (48 * B ^ eW0 * (B ^ eBit * S)) =
-            48 * (B ^ (2 * eW0) * (B ^ eBit * S)) := by
-          rw [Nat.mul_assoc 48, Nat.mul_left_comm (B ^ eW0) 48, ← Nat.mul_assoc (B ^ eW0),
-            ← Nat.pow_add, show eW0 + eW0 = 2 * eW0 by omega]
-        have hpos : 1 ≤ B ^ (2 * eW0) * (B ^ eBit * S) :=
-          Nat.mul_pos (Nat.pow_pos (by omega)) (Nat.mul_pos (Nat.pow_pos (by omega)) hS)
-        rw [Nat.mul_assoc 64]; omega
-    -- Uniform domination helpers into `W = B ^ eP * S`
-    have hPowW_ext : ∀ (c a : Nat), c ≤ B ^ 6 → a ≤ 4 * eN + 2 * eW0 + 13 →
-        c * (B ^ a * S) ≤ W := fun c a hc ha => by
-      have hle : a + 6 ≤ eP := by dsimp only [eP]; omega
-      calc c * (B ^ a * S) ≤ B ^ 6 * (B ^ a * S) := Nat.mul_le_mul_right _ hc
-        _ = B ^ (a + 6) * S := by rw [← Nat.mul_assoc, Nat.mul_comm (B ^ 6), ← Nat.pow_add]
-        _ ≤ B ^ eP * S := Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) hle)
+        (succBody iv).depth ≤ D + 9 ∧ (succBody iv).size ≤ 64 * B ^ (2 * eW0) * (B ^ eBit * S) :=
+      fun iv hiv => pkt_numOnes_succBody_bounds hB hS hw_le xs hBitDp hBitSz hiv
+    have hPowW_ext : ∀ (c a : Nat), c ≤ B ^ 6 → a ≤ 4 * eN + 2 * eW0 + 13 → c * (B ^ a * S) ≤ W :=
+      fun c a hc ha => by
+        calc c * (B ^ a * S) ≤ B ^ 6 * (B ^ a * S) := Nat.mul_le_mul_right _ hc
+          _ = B ^ (a + 6) * S := by rw [← Nat.mul_assoc, Nat.mul_comm (B ^ 6), ← Nat.pow_add]
+          _ ≤ B ^ eP * S := p2_mul_pow_le hB (by dsimp only [eP]; omega)
     have h64 : 64 ≤ B ^ 6 := Nat.pow_le_pow_left hB 6
     have hEqW_bound : ∀ iv < nVal, (eqBody iv).size ≤ B ^ (2 * eN + eW0 + 8) * S := fun iv hiv => by
-      have h1 := (heqBody_bounds iv hiv).2
-      calc (eqBody iv).size ≤ 16 * B ^ eW0 * (B ^ eBit * S) := h1
-        _ ≤ B ^ 4 * B ^ eW0 * (B ^ eBit * S) :=
-            Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ h16)
+      calc (eqBody iv).size ≤ 16 * B ^ eW0 * (B ^ eBit * S) := (heqBody_bounds iv hiv).2
+        _ ≤ B ^ 4 * B ^ eW0 * (B ^ eBit * S) := Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ h16)
         _ = B ^ (2 * eN + eW0 + 8) * S := by
-            dsimp only [eBit]
-            rw [Nat.mul_assoc, ← Nat.mul_assoc (B ^ 4), ← Nat.mul_assoc (B ^ 4 * B ^ eW0),
-              ← Nat.pow_add, ← Nat.pow_add]
-            congr 2; omega
-    have hSuccW_bound : ∀ iv < nVal, (succBody iv).size ≤ B ^ (2 * eN + 2 * eW0 + 10) * S :=
-      fun iv hiv => by
-      have h1 := (hsuccBody_bounds iv hiv).2
-      calc (succBody iv).size ≤ 64 * B ^ (2 * eW0) * (B ^ eBit * S) := h1
-        _ ≤ B ^ 6 * B ^ (2 * eW0) * (B ^ eBit * S) :=
-            Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ h64)
+            dsimp only [eBit]; rw [Nat.mul_assoc, ← Nat.mul_assoc (B ^ 4),
+              ← Nat.mul_assoc (B ^ 4 * B ^ eW0), ← Nat.pow_add, ← Nat.pow_add]; congr 2; omega
+    have hSuccW_bound : ∀ iv < nVal, (succBody iv).size ≤ B ^ (2 * eN + 2 * eW0 + 10) * S := fun iv hiv => by
+      calc (succBody iv).size ≤ 64 * B ^ (2 * eW0) * (B ^ eBit * S) := (hsuccBody_bounds iv hiv).2
+        _ ≤ B ^ 6 * B ^ (2 * eW0) * (B ^ eBit * S) := Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ h64)
         _ = B ^ (2 * eN + 2 * eW0 + 10) * S := by
-            dsimp only [eBit]
-            rw [Nat.mul_assoc, ← Nat.mul_assoc (B ^ 6), ← Nat.mul_assoc (B ^ 6 * B ^ (2 * eW0)),
-              ← Nat.pow_add, ← Nat.pow_add]
-            congr 2; omega
+            dsimp only [eBit]; rw [Nat.mul_assoc, ← Nat.mul_assoc (B ^ 6),
+              ← Nat.mul_assoc (B ^ 6 * B ^ (2 * eW0)), ← Nat.pow_add, ← Nat.pow_add]; congr 2; omega
     have hStepSz : ∀ iv < nVal, (stepF iv).size ≤ B ^ (2 * eN + 2 * eW0 + 13) * S := fun iv hiv => by
       rw [hstep_eq iv hiv]
       have hxsz : (xs.getD iv (.const false)).size ≤ S := by
         by_cases hlt : iv < xs.length
-        · exact (hxs_b _ (by
-            rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt, Option.getD_some]
-            exact List.getElem_mem hlt)).2
-        · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega), Option.getD_none]; exact hS
+        · exact (hxs_b _ (getD_mem_of_lt hlt)).2
+        · rw [getD_eq_none_of_ge (Nat.not_lt.mp hlt)]; exact hS
       have h1 := hEqW_bound iv hiv
       have h2 := hSuccW_bound iv hiv
       let U := B ^ (2 * eN + 2 * eW0 + 10) * S
       have hU6 : 6 ≤ U := by
-        have h10 : 2 ^ 10 ≤ B ^ (2 * eN + 2 * eW0 + 10) :=
-          Nat.le_trans (Nat.pow_le_pow_left hB 10) (Nat.pow_le_pow_right (by omega) (by omega))
-        have hle : B ^ (2 * eN + 2 * eW0 + 10) ≤ U := Nat.le_mul_of_pos_right _ hS
+        have h10 : 8 ≤ B ^ (2 * eN + 2 * eW0 + 10) := Nat.le_trans (pow3_ge_8 hB) (p2_pow_le hB (by omega))
+        have hle := Nat.le_mul_of_pos_right (B ^ (2 * eN + 2 * eW0 + 10)) hS
         omega
-      have h1U : (eqBody iv).size ≤ U :=
-        Nat.le_trans h1 (Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by omega)))
-      have hSU : S ≤ U := Nat.le_mul_of_pos_left S (Nat.pow_pos (by omega))
-      have h8 : 8 ≤ B ^ 3 := pow3_ge_8 hB
+      have h1U : (eqBody iv).size ≤ U := Nat.le_trans h1 (p2_mul_pow_le hB (by omega))
+      have hSU : S ≤ U := Nat.le_mul_of_pos_left S (p2_pow_pos hB)
+      have h8 := pow3_ge_8 hB
       simp only [PKTFormula.size, PKTFormula.size.sumSize, PKTFormula.imp]
       calc 1 + (1 + (1 + (1 + (xs.getD iv (.const false)).size) + ((eqBody iv).size + 0)) +
               (1 + (1 + (xs.getD iv (.const false)).size + ((succBody iv).size + 0)) + 0))
@@ -3316,54 +3282,18 @@ private theorem pkt_derives_numOnesForm_body (X Y : Nat) (nTerm wTerm : NumTerm)
       rw [hstep_eq iv hiv]
       have hxdp : (xs.getD iv (.const false)).depth ≤ D := by
         by_cases hlt : iv < xs.length
-        · exact (hxs_b _ (by
-            rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt, Option.getD_some]
-            exact List.getElem_mem hlt)).1
-        · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega), Option.getD_none]
-          exact Nat.zero_le D
-      have h1 := (heqBody_bounds iv hiv).1
-      have h2 := (hsuccBody_bounds iv hiv).1
+        · exact (hxs_b _ (getD_mem_of_lt hlt)).1
+        · rw [getD_eq_none_of_ge (Nat.not_lt.mp hlt)]; exact Nat.zero_le D
+      have h1 := (heqBody_bounds iv hiv).1; have h2 := (hsuccBody_bounds iv hiv).1
       simp only [PKTFormula.depth, PKTFormula.depth.maxDepth, PKTFormula.imp]; omega
     have hW_step : ∀ iv < nVal,
-        (exPartitionF (xPrefix xs iv)).size +
-        4 * (numOnesEqBody xs wVal iv).size + 4 * (numOnesSuccBody xs wVal iv).size +
-        16 * PKTFormula.size.sumSize (xPrefix xs (iv + 1)) +
+        (exPartitionF (xPrefix xs iv)).size + 4 * (numOnesEqBody xs wVal iv).size +
+        4 * (numOnesSuccBody xs wVal iv).size + 16 * PKTFormula.size.sumSize (xPrefix xs (iv + 1)) +
         32 * (B ^ (2 * eN + eW0 + 4) * S) + 64 ≤ W := fun iv hiv => by
-      let U := B ^ (2 * eN + 2 * eW0 + 10) * S
-      have hU64 : 64 ≤ U := by
-        have h1 : 2 ^ 10 ≤ B ^ (2 * eN + 2 * eW0 + 10) :=
-          Nat.le_trans (Nat.pow_le_pow_left hB 10) (Nat.pow_le_pow_right (by omega) (by omega))
-        have h2 : B ^ (2 * eN + 2 * eW0 + 10) ≤ U := Nat.le_mul_of_pos_right _ hS
-        omega
-      have hxp1 : PKTFormula.size.sumSize (xPrefix xs (iv + 1)) ≤ B ^ eBit * S := by
-        have h := (xPrefix_bounds hS xs hxs_b (iv + 1)).2
-        have h1 : iv + 1 ≤ 2 * B ^ eN := by omega
-        have h2 : (iv + 1) * S ≤ 2 * (B ^ eN * S) := by
-          have := Nat.mul_le_mul_right S h1; rwa [Nat.mul_assoc] at this
-        have h3 : 2 * B ^ eN ≤ B ^ eBit := by
-          calc 2 * B ^ eN ≤ B ^ 4 * B ^ eN := Nat.mul_le_mul_right _ (by omega)
-            _ = B ^ (eN + 4) := by rw [Nat.mul_comm, ← Nat.pow_add]
-            _ ≤ B ^ eBit := Nat.pow_le_pow_right (by omega) (by dsimp only [eBit]; omega)
-        have h4 := Nat.mul_le_mul_right S h3; rw [Nat.mul_assoc] at h4; omega
-      have hpart : (exPartitionF (xPrefix xs iv)).size ≤ B ^ eBit * S := by
-        have h := size_exPartitionF_le (xPrefix xs iv)
-        rw [xPrefix_length] at h
-        have hxp0 := (xPrefix_bounds hS xs hxs_b iv).2
-        have h1 : 4 + 2 * PKTFormula.size.sumSize (xPrefix xs iv) ≤ 4 + 2 * nVal * S := by
-          have hmul := Nat.mul_le_mul_right S (show iv ≤ nVal by omega)
-          rw [Nat.mul_assoc 2]; omega
-        have h2 := Nat.mul_le_mul (show iv + 1 ≤ nVal + 1 by omega) h1
-        omega
-      have hBU : B ^ eBit * S ≤ U :=
-        Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eBit]; omega))
-      have hBWU : B ^ (2 * eN + eW0 + 4) * S ≤ U :=
-        Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by omega))
-      have h1U : (numOnesEqBody xs wVal iv).size ≤ U :=
-        Nat.le_trans (hEqW_bound iv hiv) (Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by omega)))
-      have h2U : (numOnesSuccBody xs wVal iv).size ≤ U := hSuccW_bound iv hiv
-      have h64U : 64 * U ≤ W := hPowW_ext 64 (2 * eN + 2 * eW0 + 10) h64 (by omega)
-      omega
-    -- Derive `⇒ stepF iv` for every `iv < nVal`
+      have hpSz := size_exPartitionF_le (xPrefix xs iv)
+      rw [xPrefix_length] at hpSz
+      exact numOnes_w_step_le hB hS hn_le hiv (xPrefix_bounds hS xs hxs_b iv).2
+        (xPrefix_bounds hS xs hxs_b (iv + 1)).2 hpSz (hEqW_bound iv hiv) (hSuccW_bound iv hiv)
     let sStep := B ^ (4 * eN + 2 * eW0 + 18)
     have hstep_der : ∀ iv < nVal, PKTDerives ([] : CNF N) [] (D + 13) W ⟨[], [stepF iv]⟩ sStep := by
       intro iv hiv
@@ -3374,101 +3304,68 @@ private theorem pkt_derives_numOnesForm_body (X Y : Nat) (nTerm wTerm : NumTerm)
       have hxsz : (xs.getD iv (.const false)).size ≤ PKTFormula.size.sumSize (xPrefix xs (iv + 1)) :=
         PKTFormula.size_le_sumSize_of_mem (fs := xPrefix xs (iv + 1)) List.mem_cons_self
       have hWiv := hW_step iv hiv
-      have hBitLe : B ^ (2 * eN + 4) * S ≤ B ^ (2 * eN + eW0 + 4) * S :=
-        Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by omega))
-      have heq_dp : (numOnesEqBody xs wVal iv).depth ≤ D + 6 := (heqBody_bounds iv hiv).1
-      have hsu_dp : (numOnesSuccBody xs wVal iv).depth ≤ D + 9 := (hsuccBody_bounds iv hiv).1
-      have hbr1_s : PKTDerives ([] : CNF N) [] (D + 13) W
-          ⟨[.neg (xs.getD iv (.const false))], [numOnesEqBody xs wVal iv]⟩
-          (B ^ (4 * eN + 2 * eW0 + 16)) :=
-        pkt_numOnes_step_eq hB hS xs hxs_b hn_le hw_le hiv hBitSz hBitDp heq_dp (by omega)
-      have hbr2_s : PKTDerives ([] : CNF N) [] (D + 13) W
-          ⟨[xs.getD iv (.const false)], [numOnesSuccBody xs wVal iv]⟩
-          (B ^ (4 * eN + 2 * eW0 + 16)) :=
-        pkt_numOnes_step_succ hB hS xs hxs_b hn_le hw_le hiv hBitSz hBitDp hsu_dp (by omega)
+      have hbr1_s := pkt_numOnes_step_eq (W := W) hB hS xs hxs_b hn_le hw_le hiv hBitSz hBitDp
+        (heqBody_bounds iv hiv).1
+        (Nat.le_trans (by
+          have := Nat.mul_le_mul_left 16 (p2_mul_pow_le hB (show 2 * eN + 4 ≤ 2 * eN + eW0 + 4 by omega)
+            (S := S))
+          omega) hWiv)
+      have hbr2_s := pkt_numOnes_step_succ (W := W) hB hS xs hxs_b hn_le hw_le hiv hBitSz hBitDp
+        (hsuccBody_bounds iv hiv).1 (by dsimp only [W] at hWiv ⊢; omega)
       have himp1 := pkt_impR hbr1_s
-        (by simp only [PKTSequent.depth, PKTFormula.depth.maxDepth, PKTFormula.imp, PKTFormula.depth]; omega)
+        (by
+          simp only [PKTSequent.depth, PKTFormula.depth.maxDepth, PKTFormula.imp, PKTFormula.depth]
+          have h1 := (heqBody_bounds iv hiv).1; dsimp only [eqBody] at h1; omega)
         (by simp only [PKTSequent.size, PKTFormula.size.sumSize, PKTFormula.imp, PKTFormula.size]; omega)
       have himp2 := pkt_impR hbr2_s
-        (by simp only [PKTSequent.depth, PKTFormula.depth.maxDepth, PKTFormula.imp, PKTFormula.depth]; omega)
+        (by
+          simp only [PKTSequent.depth, PKTFormula.depth.maxDepth, PKTFormula.imp, PKTFormula.depth]
+          have h2 := (hsuccBody_bounds iv hiv).1; dsimp only [succBody] at h2; omega)
         (by simp only [PKTSequent.size, PKTFormula.size.sumSize, PKTFormula.imp, PKTFormula.size]; omega)
+      have h1dp := hStepDp iv hiv; have h1sz := hStepSz iv hiv
+      have h2w := hPowW_ext 64 (2 * eN + 2 * eW0 + 13) h64 (by omega)
+      have hpos := p2_le_mul_pow (k := 2 * eN + 2 * eW0 + 13) hB hS
       have hand := pkt_andR2 himp1 himp2
-        (by rw [← hstep_eq iv hiv]; have := hStepDp iv hiv; vpkt_depth)
-        (by rw [← hstep_eq iv hiv]
-            have h1 := hStepSz iv hiv
-            have h2 := hPowW_ext 64 (2 * eN + 2 * eW0 + 13) h64 (by omega)
-            have hpos : 1 ≤ B ^ (2 * eN + 2 * eW0 + 13) * S := Nat.mul_pos (Nat.pow_pos (by omega)) hS
-            vpkt_size)
-      exact hand.steps_le (by
-        have hpos : 1 ≤ B ^ (4 * eN + 2 * eW0 + 16) := Nat.pow_pos (by omega)
-        have h11 : 11 ≤ B ^ (4 * eN + 2 * eW0 + 16) := by
-          have : 2 ^ 4 ≤ B ^ (4 * eN + 2 * eW0 + 16) :=
-            Nat.le_trans (Nat.pow_le_pow_left hB 4) (Nat.pow_le_pow_right (by omega) (by omega))
-          omega
-        have h4 : 4 ≤ B ^ 2 := by rw [Nat.pow_two]; exact Nat.mul_le_mul hB hB
-        calc _ ≤ 4 * B ^ (4 * eN + 2 * eW0 + 16) := by omega
-          _ ≤ B ^ 2 * B ^ (4 * eN + 2 * eW0 + 16) := Nat.mul_le_mul_right _ h4
-          _ = sStep := by dsimp only [sStep]; rw [← Nat.pow_add]; congr 1; omega)
-    -- Combine Conjunct 1 (`row0EqF`) and Conjunct 2 (`andList ((List.range nVal).map stepF)`)
+        (by rw [← hstep_eq iv hiv]; simp only [PKTSequent.depth, PKTFormula.depth.maxDepth]; omega)
+        (by rw [← hstep_eq iv hiv]; simp only [PKTSequent.size, PKTFormula.size.sumSize]; omega)
+      exact hand.steps_le (numOnes_step_steps_le hB rfl)
     have hall_steps : PKTDerivesL ([] : CNF N) [] (D + 13) W
         (((List.range nVal).map stepF).map fun f => ⟨[], [f]⟩) (sStep * nVal) := by
       rw [List.map_map]
       have hm := PKTDerivesL.of_forall_mem (cnf := ([] : CNF N)) (avail := []) (d := D + 13) (w := W)
-        (List.range nVal) (fun iv => ⟨[], [stepF iv]⟩) sStep
-        (fun iv hiv => hstep_der iv (List.mem_range.mp hiv))
+        (List.range nVal) (fun iv => ⟨[], [stepF iv]⟩) sStep (fun iv hiv => hstep_der iv (List.mem_range.mp hiv))
       rwa [List.length_range] at hm
     have hconj2_dp : (PKTFormula.andList ((List.range nVal).map stepF)).depth ≤ D + 12 := by
       simp only [PKTFormula.depth]
       have hm : PKTFormula.depth.maxDepth ((List.range nVal).map stepF) ≤ D + 11 := by
         rw [PKTFormula.maxDepth_le_iff]; intro g hg
-        obtain ⟨iv, hiv, rfl⟩ := List.mem_map.mp hg
-        exact hStepDp iv (List.mem_range.mp hiv)
+        obtain ⟨iv, hiv, rfl⟩ := List.mem_map.mp hg; exact hStepDp iv (List.mem_range.mp hiv)
       omega
     have hconj2_sz : (PKTFormula.andList ((List.range nVal).map stepF)).size ≤
         1 + B ^ (3 * eN + 2 * eW0 + 13) * S := by
       simp only [PKTFormula.size]
       have hs := PKTFormula.sumSize_le_length_mul (B ^ (2 * eN + 2 * eW0 + 13) * S)
         ((List.range nVal).map stepF) (fun g hg => by
-          obtain ⟨iv, hiv, rfl⟩ := List.mem_map.mp hg
-          exact hStepSz iv (List.mem_range.mp hiv))
+          obtain ⟨iv, hiv, rfl⟩ := List.mem_map.mp hg; exact hStepSz iv (List.mem_range.mp hiv))
       rw [List.length_map, List.length_range] at hs
       have hm := Nat.mul_le_mul_right (B ^ (2 * eN + 2 * eW0 + 13) * S) hn_le
       have heq : B ^ eN * (B ^ (2 * eN + 2 * eW0 + 13) * S) = B ^ (3 * eN + 2 * eW0 + 13) * S := by
         rw [← Nat.mul_assoc, ← Nat.pow_add]; congr 2; omega
       omega
-    have hW_conj2 : (PKTFormula.andList ((List.range nVal).map stepF)).size + row0EqF.size + 4 ≤ W := by
-      have h1 := hPowW_ext 64 (3 * eN + 2 * eW0 + 13) h64 (by omega)
-      have hpos : 1 ≤ B ^ (3 * eN + 2 * eW0 + 13) * S := Nat.mul_pos (Nat.pow_pos (by omega)) hS
-      have hr : row0EqF.size ≤ 32 * (B ^ (3 * eN + 2 * eW0 + 13) * S) := by
-        have hle : wVal ≤ B ^ (3 * eN + 2 * eW0 + 13) * S :=
-          Nat.le_trans hw_le (Nat.le_trans (Nat.pow_le_pow_right (by omega) (by omega))
-            (Nat.le_mul_of_pos_right _ hS))
-        omega
-      omega
+    have hW_conj2 : (PKTFormula.andList ((List.range nVal).map stepF)).size + row0EqF.size + 4 ≤ W :=
+      numOnes_conj2_w_le hB hS hw_le rfl hconj2_sz hrow0_sz
     have hconj2 := PKTDerives.andR ((List.range nVal).map stepF) hall_steps
-      (by vpkt_depth) (by vpkt_size)
+      (by simp only [PKTSequent.depth, PKTFormula.depth.maxDepth, PKTFormula.depth] at hconj2_dp ⊢; omega)
+      (by simp only [PKTSequent.size, PKTFormula.size.sumSize]; omega)
     rw [hnum_eq]
     have hfin := pkt_andR2 hrow0_der hconj2
       (by simp only [PKTSequent.depth, PKTFormula.depth, PKTFormula.depth.maxDepth] at hconj2_dp ⊢; omega)
-      (by vpkt_size)
-    exact hfin.steps_le (by
-      have h1 : sStep * nVal ≤ B ^ (5 * eN + 2 * eW0 + 18) := by
-        have h1a := Nat.mul_le_mul_left sStep hn_le
-        have heq : sStep * B ^ eN = B ^ (5 * eN + 2 * eW0 + 18) := by
-          dsimp only [sStep]; rw [← Nat.pow_add]; congr 1; omega
-        omega
-      have hpos : 1 ≤ B ^ (5 * eN + 2 * eW0 + 18) := Nat.pow_pos (by omega)
-      have h16w : 16 * wVal ≤ 8 * B ^ (5 * eN + 2 * eW0 + 18) := by
-        have hw2a : wVal * 2 ≤ B ^ eW0 * 2 := Nat.mul_le_mul_right 2 hw_le
-        have hw2b : B ^ eW0 * 2 ≤ B ^ (eW0 + 1) := by
-          rw [Nat.pow_succ]; exact Nat.mul_le_mul_left _ hB
-        have hw2c : wVal * 2 ≤ B ^ (5 * eN + 2 * eW0 + 18) :=
-          Nat.le_trans (Nat.le_trans hw2a hw2b) (Nat.pow_le_pow_right (by omega) (by omega))
-        omega
-      calc 16 * wVal + 1 + (sStep * nVal + 1) + 1
-            ≤ 16 * B ^ (5 * eN + 2 * eW0 + 18) := by omega
-        _ ≤ B ^ 4 * B ^ (5 * eN + 2 * eW0 + 18) := Nat.mul_le_mul_right _ h16
-        _ = B ^ eK := by dsimp only [eK]; rw [← Nat.pow_add]; congr 1; omega)
+      (by
+        dsimp only [PKTSequent.size, PKTFormula.size.sumSize]
+        have : (PKTFormula.andList [row0EqF, .andList ((List.range nVal).map stepF)]).size =
+            1 + (row0EqF.size + ((PKTFormula.andList ((List.range nVal).map stepF)).size + 0)) := rfl
+        omega)
+    exact hfin.steps_le (numOnes_fin_steps_le hB hn_le hw_le rfl rfl)
 
 /-- **Constant-Depth Polynomial-Size `PKT` Derivation of `NUMONES` (`pkt_derives_numOnesForm`):**
 for any `X, Y, nTerm, wTerm` with `Y ≠ X` and `Y` unused in `nTerm, wTerm`, `PKT` proves
