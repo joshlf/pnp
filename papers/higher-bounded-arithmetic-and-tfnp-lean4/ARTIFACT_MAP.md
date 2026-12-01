@@ -1,7 +1,9 @@
 # Artifact Correspondence Map — Higher Bounded Arithmetic, Approximate Counting, Syntactic TFNP, and Black-Box TFNP Separations in Lean 4
 
-- **Audited Public Snapshot:** `https://github.com/joshlf/pnp` commit `59fc2b2` (Lean `v4.34.0`)
-- **Audit Summary (`Lean.collectAxioms`, `Lean.isNoncomputable`):** `38` modules, `84,775` LoC, `15,026` prebuilt `.olean` declarations (`5,451` in the `14` Query-`TFNP`/pentagram modules; `5,305` under `--sync-elab`), `7,930` exported, `3,274` (`21.8%`) `#[]` zero-axiom, `11,879` choice-free (`79.1%`), `14,960/15,026` computable (`99.56%`), `66` `noncomputable` (`PNP.APC2HigherApproxCounting.amAcceptCoins` plus `65` classical/real/choice helpers across the `14` Query-`TFNP`/pentagram modules), `0` `sorry`, `0` custom axioms, `233,060,768` B `.olean`, `23/38` modules setting `maxHeartbeats` (`14/24` in Pillars 1–6; `9/14` setting `1,600,000` in Pillar 7).
+> *Authored by an AI agent acting on joshlf's behalf.*
+
+- **Audited Public Snapshot:** `https://github.com/joshlf/pnp` commit `74f278c` (Lean `v4.34.0`)
+- **Audit Summary (`Lean.collectAxioms`, `Lean.isNoncomputable`):** `43` modules, `94,514` LoC, `18,022` prebuilt `.olean` declarations (`5,451` in the `14` Query-`TFNP`/pentagram modules; `5,305` under `--sync-elab`), `10,129` exported, `3,802` (`21.1%`) `#[]` zero-axiom, `14,443` choice-free (`80.1%`), `17,956/18,022` computable (`99.63%`), `66` `noncomputable` (`PNP.APC2HigherApproxCounting.amAcceptCoins` plus `65` classical/real/choice helpers across Pillar 7; `0` in Pillar 8), `0` `sorry`, `0` custom axioms, `290,837,728` B `.olean`, `23/43` modules setting `maxHeartbeats` (`14/24` in Pillars 1–6, `9/14` setting `1,600,000` in Pillar 7, `0/5` in Pillar 8).
 
 ## 1. Colored `PLS` (`CPLS`) and $T^2_2$ Witnessing (`6` Modules — `17,550` LoC, `2,095` Decls, `100.0%` Comp)
 
@@ -34,7 +36,7 @@
 | `APC₁` adaptive `dWPHP` witnessing | `DWPHPQueryTree`, `APC1WitnessProof`, `apc1_sigma1b_witnessed_by_dwphp` | [`APC1WitnessingCore.lean`](../../PNP/APC1WitnessingCore.lean#L255) (`#L255`, `#L583`, `#L1961`) | `#[propext, Classical.choice, Quot.sound]` |
 | $T^1_2 + \mathrm{WPHP} \equiv \mathrm{PPLS}$ & query LB | `t12_plus_wphp_iff_ppls`, `DetQueryTree`, `dwphp_deterministic_query_lower_bound`, `apc1_witnessing_and_ppls_synthesis` | [`APC1WitnessingAndPPLS.lean`](../../PNP/APC1WitnessingAndPPLS.lean#L2037) (`#L2037`, `#L2089`, `#L2146`, `#L2172`) | `#[propext, Classical.choice, Quot.sound]` |
 
-## 4. `APC₂`, Stockmeyer `#NP`, & `APC₁(α) ⊊ APC₂(α)` (`5` Modules — `8,379` LoC, `2,348` Decls, `1` NC Def)
+## 4. `APC₂`, Stockmeyer `#NP`, & `APC₁(α) ⊊ APC₂(α)` (`5` Modules — `8,378` LoC, `2,349` Decls, `1` NC Def)
 
 | Paper Claim | Lean 4 Declaration | Module & Line | Axioms / Comp |
 | :--- | :--- | :--- | :--- |
@@ -75,3 +77,19 @@
 | Split-activity `SoD` `(8/5)^n` unary-`SA` LB (`PLS ⊈ PPP, PPADS, PPAD`) | `sodProblem`, `sod_in_pls`, `sodSAQueryDomain`, `sodSAQueryDomain_noJunta`, `sod_glueable_to_sinkOfLine`, `poly_lagrange_or_bound`, `sodPreprocessSAProof`, `sod_saPoly_degree_lower_bound_one` | [`BCEIPBlackBoxSoDCore.lean`](../../PNP/BCEIPBlackBoxSoDCore.lean#L138) (`#L138`, `#L403`, `#L1661`, `#L1686`, `#L2700`), [`BCEIPBlackBoxSoDLagrangeCore.lean`](../../PNP/BCEIPBlackBoxSoDLagrangeCore.lean#L1196), [`BCEIPBlackBoxSoDLowerBound.lean`](../../PNP/BCEIPBlackBoxSoDLowerBound.lean#L776) (`#L776`, `#L3078`) | `sodSAQueryDomain`, `sod_glueable_to_sinkOfLine`, `sodPreprocessSAProof` are `noncomputable` |
 | Complete black-box dictionary & `TFNP` pentagram synthesis | `bceip_query_tfnp_dictionary`, `ppad_strict_subset_ppads`, `ppads_strict_subset_ppp`, `ppad_strict_subset_ppa`, `lonely_not_in_ppp`, `pigeon_not_in_ppap`, `ppap_incomparable_of_ne_prime`, `ppa_incomparable_ppap_odd_prime`, `sod_not_in_ppp`, `tfnp_blackbox_pentagram_separations` | [`BCEIPBlackBoxTFNPSeparations.lean`](../../PNP/BCEIPBlackBoxTFNPSeparations.lean#L175) (`#L175`, `#L257`–`#L775`) | `[propext, Classical.choice, Quot.sound]`, `100.0%` comp |
 | Unified white-box + black-box `TFNP` & BA grand atlas | `phpCNF_solvesDT_degree_lower_bound`, `tfnp_pentagram_degree_separation_summary`, `tfnp_whitebox_and_relativized_ba_landscape`, `tfnp_pentagram_and_proof_complexity_grand_atlas` | [`TFNPProofComplexityGrandAtlas.lean`](../../PNP/TFNPProofComplexityGrandAtlas.lean#L83) (`#L83`, `#L93`, `#L149`, `#L233`) | `[propext, Classical.choice, Quot.sound]`, `100.0%` comp |
+
+## 8. Second-Order `AC⁰`-Reducible `TFNP` & Forward `V¹` Local-Search Witnessing (`5` Modules — `9,740` LoC, `2,995` Decls, `100.0%` Comp, `0/5` `maxHeartbeats`)
+
+| Paper Claim | Lean 4 Declaration | Module & Line | Axioms / Comp |
+| :--- | :--- | :--- | :--- |
+| `AC⁰` string functions, search problems, many-one & DT reductions | `AC0StrFn`, `AC0SearchProblem`, `AC0ManyOneReduces`, `AC0OracleTree`, `AC0DecisionTreeReduces` | [`AC0ReducibleTFNPCore.lean`](../../PNP/AC0ReducibleTFNPCore.lean#L323) (`#L323`, `#L613`, `#L632`, `#L734`, `#L753`) | `#[]` / `[propext, Classical.choice, Quot.sound]`, `100.0%` comp |
+| Second-order `ITER`, `SoD`, `LOCAL-SEARCH`, `EoL` & `AC⁰` reductions | `BoundedIterInstance`, `SoDAC0Instance`, `LocalSearchAC0Instance`, `EoLAC0Instance`, `sod_reduces_to_localSearch`, `boundedIter_reduces_to_localSearch`, `iter_reduces_to_eol`, `boundedIter_reduces_to_eol` | [`AC0ReducibleTFNPCore.lean`](../../PNP/AC0ReducibleTFNPCore.lean#L1323) (`#L1323`, `#L1807`, `#L2313`, `#L2538`, `#L2872`, `#L3018`, `#L3405`, `#L3492`) | `[propext, Classical.choice, Quot.sound]`, `100.0%` comp |
+| `V⁰` `Σ^B_1`-witnessing in `AC⁰` / depth-0 DT / `ITER` & `V⁰ ⊢ BoundedIter` | `v0Calc_ac0StrFn_witnessing`, `v0Calc_depth0_dt_witnessing`, `v0Calc_reduces_to_iter`, `v0Calc_witnessing_summary`, `v0Calc_proves_boundedIter` | [`V0AndV1LocalSearchWitnessing.lean`](../../PNP/V0AndV1LocalSearchWitnessing.lean#L419) (`#L419`, `#L450`, `#L458`, `#L475`, `#L2808`) | `[propext, Classical.choice, Quot.sound]`, `100.0%` comp |
+| `SOPlusSearchProof` soundness, `V⁰ ⊢ SoD`, `V¹ ⊢ LOCAL-SEARCH`, `V⁰ + LOCAL-SEARCH ⊆ V¹` | `SOPlusSearchProof`, `soPlusSearchProof_sound`, `v0Calc_proves_sod`, `soPlus_sod_to_localSearch`, `v1_proves_localSearch_exact`, `soPlusLocalSearch_to_v1` | [`V0V1SearchPrincipleExtensions.lean`](../../PNP/V0V1SearchPrincipleExtensions.lean#L428) (`#L428`, `#L742`, `#L1217`, `#L1235`, `#L2990`, `#L3188`) | `[propext, Classical.choice, Quot.sound]`, `100.0%` comp |
+| `V⁰+LOCAL-SEARCH`/`V⁰+SoD` `FP` witnessing, `V⁰ ⊊ V¹` parity, & search tower | `v0LocalSearch_to_v1_closed`, `v0LocalSearch_sigmaB1_witnessing_in_bm_fp`, `v0Sod_sigmaB1_witnessing_in_bm_fp`, `localSearchAC0_solvable_in_bm_fp`, `localSearchAC0_exactLen_solvable_in_bm_fp`, `v0_strictly_below_v1_on_parity`, `knt_second_order_search_tower` | [`KNTConservationAndVTC0Search.lean`](../../PNP/KNTConservationAndVTC0Search.lean#L45) (`#L45`, `#L70`, `#L79`, `#L90`, `#L99`, `#L122`, `#L133`) | `[propext, Classical.choice, Quot.sound]`, `100.0%` comp |
+| Unified first- and second-order `TFNP` witnessing atlas | `second_order_tfnp_witnessing_atlas` | [`SecondOrderTFNPWitnessingAtlas.lean`](../../PNP/SecondOrderTFNPWitnessingAtlas.lean#L38) (`#L38`) | `[propext, Classical.choice, Quot.sound]`, `100.0%` comp |
+
+### Open Scope Boundaries for Pillar 8 (`KNT`)
+
+- **Open converse KNT witnessing and conservation:** The converse inclusion `∀Σ^B_1(V¹) ⊆ ∀Σ^B_1(V⁰ + LOCAL-SEARCH)` (witnessing arbitrary `V¹` proofs by `AC⁰` many-one reductions to `LOCAL-SEARCH` via the Binary-Machine tableau construction) and the resulting `V¹` `∀Σ^B_1`-conservation over `V⁰ + LOCAL-SEARCH` are **not** formalized.
+- **Open `VTC⁰`/`VNC¹` search characterizations & `EoL` vs. `LOCAL-SEARCH` separation:** Beyond re-exporting existing `TC⁰`/`NC¹` witnessing for `VTC⁰`/`VNC¹`, search-problem characterizations for `VTC⁰`/`VNC¹` and oracle separations between `V⁰ + EoL` and `V⁰ + LOCAL-SEARCH` are **not** formalized.
