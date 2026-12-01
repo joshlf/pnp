@@ -63,7 +63,7 @@
   literate=
     {₀}{{$_0$}}1 {₁}{{$_1$}}1 {₂}{{$_2$}}1 {₃}{{$_3$}}1
     {⁰}{{$^0$}}1 {¹}{{$^1$}}1 {²}{{$^2$}}1
-    {→}{{$\to$}}2 {↔}{{$\leftrightarrow$}}2 {∀}{{$\forall$}}1 {∃}{{$\exists$}}1
+    {→}{{$\to$}}2 {↔}{{$\leftrightarrow$}}2 {⇒}{{$\Rightarrow$}}2 {∀}{{$\forall$}}1 {∃}{{$\exists$}}1
     {≤}{{$\le$}}1 {≥}{{$\ge$}}1 {≠}{{$\ne$}}1 {∧}{{$\land$}}1 {∨}{{$\lor$}}1
     {¬}{{$\neg$}}1 {∈}{{$\in$}}1 {∉}{{$\notin$}}1 {⟨}{{$\langle$}}1 {⟩}{{$\rangle$}}1
     {⊆}{{$\subseteq$}}1 {⊊}{{$\subsetneq$}}1 {⊸}{{$\multimap$}}2 {⊗}{{$\otimes$}}1
@@ -73,6 +73,7 @@
 }
 
 \newcommand{\FP}{\mathsf{FP}}
+\newcommand{\PSPACE}{\mathsf{PSPACE}}
 \newcommand{\FELEM}{\mathsf{FELEMENTARY}}
 \newcommand{\FELEMENTARY}{\mathsf{FELEMENTARY}}
 \newcommand{\DTIME}{\mathsf{DTIME}}
@@ -81,10 +82,14 @@
 \newcommand{\PVone}{\mathsf{PV}_1}
 \newcommand{\SoneTwo}{S^1_2}
 \newcommand{\ISoneTwo}{\mathsf{IS}^1_2}
+\newcommand{\TieredWord}{\mathsf{TieredWord}}
+\newcommand{\TieredSubst}{\mathsf{TieredSubst}}
+\newcommand{\SupInterp}{\mathsf{SupInterp}}
 \newcommand{\SLLtwo}{\mathsf{SLL}_2}
 \newcommand{\BLLtwo}{\mathsf{BLL}_2}
 \newcommand{\LLLtwo}{\mathsf{LLL}_2}
 \newcommand{\ILALtwo}{\mathsf{ILAL}_2}
+\newcommand{\DLAL}{\mathsf{DLAL}}
 \newcommand{\ELLtwo}{\mathsf{ELL}_2}
 \newcommand{\LL}{\mathsf{LL}}
 \newcommand{\LFPL}{\mathsf{LFPL}}
@@ -94,7 +99,7 @@
 \newcommand{\id}[1]{\ifmmode\text{\small\nolinkurl{#1}}\else{\small\nolinkurl{#1}}\fi}
 \newcommand{\tid}[1]{{\scriptsize\nolinkurl{#1}}}
 \makeatletter
-\g@addto@macro{\UrlBreaks}{\UrlOrds\do\_\do\.}
+\g@addto@macro{\UrlBreaks}{\UrlOrds\do\_\do\.\do\-}
 \makeatother
 \emergencystretch=1.5em
 
@@ -105,51 +110,56 @@
   \texttt{hello@joshlf.com}
 }
 
-\date{November 30, 2026}
+\date{December 1, 2026}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-Implicit computational complexity (ICC) characterizes machine complexity classes purely through syntactic tiering, substructural exponential modalities, and affine heap-space credits, with zero explicit clocks or size bounds in programs. We present a unified Lean~4 mechanization spanning six classical ICC paradigms across 47 modules totaling 111,106 lines and 26,160 kernel-checked declarations (24,267 choice-free; all 26,160 computable; zero \texttt{sorry}s; zero custom axioms), grounded in a single physical 3-symbol Turing machine model (\id{BinaryMachine}). At the polynomial-time level ($\FP$), we prove exact equivalences connecting Bellantoni--Cook safe recursion ($\BC$), Leivant ramified recurrence ($\RR$), Cobham--Buss $\PVone$ and $\SoneTwo$/$\ISoneTwo$ $\Sigma^b_1$-witnessing, Lafont's second-order Soft Linear Logic ($\SLLtwo$), Girard--Scedrov--Scott second-order Bounded Linear Logic ($\BLLtwo$), Girard and Asperti--Roversi's second-order Light Linear / Light Affine Logic ($\LLLtwo$), and Hofmann's first-order Linear Functional Programming Language ($\LFPLone$, both with polynomial $\Diamond$-budgets and in exact non-size-increasing form on a concrete mutable cell-pool heap \id{EvalHeapLFPL}). Above $\FP$, we formalize Hofmann's higher-order stepping-up phenomenon ($\HOLFPL$ executes $\ge 2^{|w|}$ in-place steps with zero fresh heap allocations while remaining inside $\DTIME(2^{O(|w|)})$) and Girard and Danos--Joinet's second-order Elementary Linear Logic ($\ELLtwo = \FELEMENTARY$). Each characterization is paired with a formal escape theorem quantifying what breaks when its discipline is relaxed: impredicative safe substitution in $\BC$ yields $2^x$ in $\le 45$ AST nodes, unindexed digging in $\SLLtwo$ yields $2^n$ steps in box-depth~$1$, relaxing $\LLLtwo$'s $\le 1$-premise $!$-promotion to $2$-premise $!$-promotion in $\ELLtwo$ breaks polynomial normalization with $\ge 2^n$ steps at depth~$1$ and size $\le 13n+20$, $\Diamond$-contraction in $\LFPL$ is statically untypable while higher-order folds reach $2^{|w|}$, and unindexed dereliction plus digging in $\ELLtwo$ recovers $\mathrm{Tower}(n)$ normal-form growth.
+Implicit computational complexity (ICC) characterizes machine complexity classes purely through syntactic tiering, substructural exponential modalities, term-rewriting bounds, and affine heap-space credits, with zero explicit clocks or size bounds in programs. We present a unified Lean~4 mechanization spanning eight classical ICC paradigms across 73 audited modules totaling 173,875 lines and 39,190 kernel-checked declarations (35,155 [89.70\%] choice-free; 39,188/39,190 [99.99\%] computable, with two isolated private \texttt{noncomputable} helpers; zero \texttt{sorry}s; zero custom axioms; zero \texttt{maxHeartbeats} overrides), grounded in a single physical 3-symbol Turing machine model (\id{BinaryMachine}). At the polynomial-time level ($\FP$), we prove exact equivalences connecting Bellantoni--Cook safe recursion ($\BC$), Leivant word-native ramified recurrence ($\RR$), finite $k$-tier word recurrence ($\TieredWord$, $k \ge 1$), Cobham--Buss $\PVone$ and $\SoneTwo$/$\ISoneTwo$ $\Sigma^b_1$-witnessing, Bonfante--Marion--Moyen polynomial sup-interpretations paired with predicative path ordering ($\SupInterp$), Lafont Soft Linear Logic ($\SLLtwo$), Girard--Scedrov--Scott Bounded Linear Logic ($\BLLtwo$), Girard and Asperti--Roversi Light Linear / Light Affine Logic ($\LLLtwo$), Baillot--Terui Dual Light Affine Logic ($\DLAL$, with linear/intuitionistic arrow separation and zero commuting conversions), and Hofmann's first-order Linear Functional Programming Language ($\LFPLone$, both with polynomial $\Diamond$-budgets and in exact non-size-increasing form on a concrete mutable cell-pool heap \id{EvalHeapLFPL}). Above $\FP$, we mechanize Leivant--Marion parameter-substitution recurrence ($\TieredSubst = \PSPACE$), Hofmann's higher-order stepping-up ($\HOLFPL$ executes $\ge 2^{|w|}$ in-place steps inside $\DTIME(2^{O(|w|)})$), and Girard and Danos--Joinet Elementary Linear Logic ($\ELLtwo = \FELEMENTARY$), chained in a single verified ladder $\FP \subseteq \PSPACE \subseteq \FELEMENTARY$. Each characterization is paired with a formal escape theorem: impredicative safe substitution in $\BC$ yields $2^x$ in $\le 45$ AST nodes; unstratified word recurrence reaches $2^{|w|}$ and $\mathrm{Tower}(d, |w|)$; dropping sup-interpretations admits $2^{|w|}$ termination under unpredicative $\mathsf{LMPO}$ while dropping predicative ordering admits diverging programs; unindexed digging in $\SLLtwo$ or two-premise $!$-promotion in $\ELLtwo$ yields $\ge 2^n$ steps at box depth $\le 1$; $\DLAL$ forbids depth-$0$ dereliction while unstratified contractible arrows blow up to $\ge 2^n$ steps at AST size $\le 8n+5$; $\Diamond$-contraction in $\LFPL$ is untypable; and full $\LL$ recovers $\mathrm{Tower}(n)$ growth beyond every $\ELLtwo$ envelope.
 \end{abstract}
 
 \section{Introduction}
 \label{sec:intro}
 
-Starting with \citet{cobham1965intrinsic}, a foundational question in logic and programming languages has been how to characterize resource-bounded complexity classes without mentioning Turing machines, step counters, or polynomial clock bounds inside programs. Four distinct structural mechanisms emerged across recursion theory, linear logic \citep{girard1987linear}, and affine type theory:
+Starting with \citet{cobham1965intrinsic}, a foundational question in logic and programming languages has been how to characterize resource-bounded complexity classes without mentioning Turing machines, step counters, or polynomial clock bounds inside programs. Five structural mechanisms emerged across recursion theory, term rewriting, linear logic \citep{girard1987linear}, and affine type theory:
 \begin{enumerate}[leftmargin=1.5em]
-  \item \emph{Tiered recursion:} \citet{bellantoni1992new} and \citet{leivant1995ramified} separate \emph{normal} recursion control arguments from \emph{safe} (tier-$0$) accumulator arguments, preventing recursive outputs from feeding back into normal positions and capturing $\FP$ without Cobham's bounded-recursion growth guards or Buss's smash function $\#$ \citep{buss1986bounded}.
-  \item \emph{Resource-indexed, multiplexing, and two-modality exponentials:} \citet{girard1992bounded} index the linear-logic storage modality $!_{x < p} A$ by explicit resource polynomials ($\BLLtwo = \FP$), keeping dereliction, contraction, and product digging safe; \citet{lafont2004soft} instead drops digging and general contraction in favor of sealed-box promotion and rank-$r$ multiplexing ($\SLLtwo = \FP$); and \citet{girard1998light} together with \citet{asperti2002intuitionistic} restrict $!$-promotion to at most one premise while adding a non-contracting paragraph modality $\S A$ ($\LLLtwo = \FP$) to obtain contraction-rank-independent polynomial normalization $(2S)^{2^{d+1}}$.
-  \item \emph{Box-depth stratification:} \citet{girard1998light} and \citet{danos2003linear} forbid both dereliction ($!A \lolli A$) and digging ($!A \lolli {!}{!}A$) while allowing unrestricted contraction and multi-premise promotion on $!A$, stratifying cut elimination by box depth and characterizing Kalm\'ar elementary time ($\ELLtwo = \FELEMENTARY$) as opposed to Statman's $\mathrm{Tower}(n)$ blowup \citep{statman1979lower}.
-  \item \emph{Affine heap-space credits:} \citet{hofmann1999linear,hofmann2003linear} introduces a linear allocation-credit type $\Diamond$ (\texttt{diamond}) certifying in-place heap reuse: first-order folds capture non-size-increasing $\FP$ ($\LFPLone$), whereas higher-order folds step runtime up to $2^{\Theta(n)}$ without allocating a single extra heap cell \citep{hofmann2002strength}.
+  \item \emph{Tiered and predicative recursion:} \citet{bellantoni1992new} and \citet{leivant1993stratified,leivant1994foundational,leivant1995ramified} separate recursion control tiers from safe accumulator tiers ($\BC = \RR = \TieredWord = \FP$) without Cobham's explicit size guards or Buss's smash function $\#$ \citep{buss1986bounded}; adding simultaneous tier-$0$ parameter substitution climbs exactly to $\PSPACE$ \citep{leivant1995substitution}.
+  \item \emph{Polynomial sup-interpretations and path orderings:} \citet{marion2003analysing}, \citet{marion2006resource}, and \citet{bonfante2011quasi} combine additive polynomial size bounds (quasi- and sup-interpretations) with predicative lexicographic/multiset path orderings on first-order constructor programs, capturing $\FP$ without either certificate alone sufficing.
+  \item \emph{Resource-indexed, multiplexing, light, and dual-context exponentials:} \citet{girard1992bounded} index the exponential modality $!_{x < p} A$ by resource polynomials ($\BLLtwo = \FP$); \citet{lafont2004soft} replaces digging and general contraction with sealed-box promotion and rank-$r$ multiplexing ($\SLLtwo = \FP$); \citet{girard1998light} and \citet{asperti2002intuitionistic} restrict $!$-promotion to at most one premise alongside paragraph modality $\S A$ ($\LLLtwo = \FP$); and \citet{baillot2004light,baillot2009light} eliminate explicit exponential boxes altogether via a dual-context lambda calculus ($\DLAL = \FP$) separating linear arrows $A \lolli B$ from intuitionistic arrows $A \Rightarrow B$ with zero commuting conversions.
+  \item \emph{Box-depth stratification:} \citet{girard1998light} and \citet{danos2003linear} forbid dereliction ($!A \lolli A$) and digging ($!A \lolli {!}{!}A$) while allowing unrestricted contraction and multi-premise promotion, characterizing Kalm\'ar elementary time ($\ELLtwo = \FELEMENTARY$) below Statman's $\mathrm{Tower}(n)$ blowup \citep{statman1979lower}.
+  \item \emph{Affine heap-space credits:} \citet{hofmann1999linear,hofmann2003linear} introduces an allocation-credit diamond $\Diamond$ certifying in-place heap reuse: first-order folds capture non-size-increasing $\FP$ ($\LFPLone$), whereas higher-order folds step runtime up to $2^{\Theta(n)}$ without fresh heap allocations \citep{hofmann2002strength}.
 \end{enumerate}
 
-Prior proof-assistant work has mechanized individual pieces of this picture in separate foundations: \citet{heraud2011formalization} formalized $\BC$ and Cobham's algebra in Coq; \citet{beringer2005automatic} and \citet{aspinall2004program} verified bytecode heap safety in Isabelle/HOL; \citet{atkey2024polynomial} mechanized Quantitative Type Theory polynomial bounds in Agda; and \citet{glover2026lfpl} recently mechanized $\LFPL$/$\LFPL^+$ big-step cost soundness and suspended-stack Turing completeness in Istari. Meanwhile, general linear logic libraries in Rocq (\texttt{Yalla} \citep{laurent2026yalla}), Isabelle/HOL \citep{smola2024deep}, Coq undecidability \citep{forster2019certified}, and Lean~4 (\texttt{FormalizedFormalLogic/LinearLogic} \citep{ffl2026linearlogic}) formalize sequent proof theory without complexity bounds or Turing-machine equivalences. To the best of our knowledge, no prior mechanization in any proof assistant formalizes $\SLLtwo = \FP$, $\BLLtwo = \FP$, $\LLLtwo = \FP$, $\ELLtwo = \FELEMENTARY$, concrete cell-pool zero-allocation $\LFPLone$ alongside $\HOLFPL$ stepping-up, or unifies these paradigms against a single physical Turing machine model.
+Prior proof-assistant work has mechanized individual pieces of this picture in separate foundations: \citet{heraud2011formalization} formalized $\BC$ and Cobham's algebra in Coq; \citet{feree2018formal} mechanized polynomial-time quasi-interpretations in Coq; \citet{beringer2005automatic} and \citet{aspinall2004program} verified bytecode heap safety in Isabelle/HOL; \citet{atkey2024polynomial} mechanized Quantitative Type Theory polynomial bounds in Agda; and \citet{glover2026lfpl} mechanized $\LFPL$/$\LFPL^+$ big-step cost soundness and suspended-stack Turing completeness in Istari. General linear logic libraries in Rocq (\texttt{Yalla} \citep{laurent2026yalla}), Isabelle/HOL \citep{smola2024deep}, Coq undecidability \citep{forster2019certified}, and Lean~4 (\texttt{FormalizedFormalLogic/LinearLogic} \citep{ffl2026linearlogic}) formalize sequent proof theory without complexity bounds or Turing-machine equivalences. To the best of our knowledge, no prior mechanization in any proof assistant formalizes arbitrary finite $k$-tier word recurrence, Leivant--Marion parameter-substitution $\PSPACE$, Bonfante--Marion--Moyen sup-interpretations with predicative path ordering, $\SLLtwo = \FP$, $\BLLtwo = \FP$, $\LLLtwo = \FP$, $\DLAL = \FP$, $\ELLtwo = \FELEMENTARY$, concrete cell-pool zero-allocation $\LFPLone$ alongside $\HOLFPL$ stepping-up, or unifies eight $\FP$ characterizations alongside $\PSPACE$ and $\FELEMENTARY$ against a single physical Turing machine model.
 
-Mechanizing all six systems inside Lean~4 \citep{moura2021lean4} over a shared physical 3-symbol \id{BinaryMachine} model yields two concrete payoffs. Every equivalence composes transitively without trusted glue: for any word function $F : \mathrm{Word} \to \mathrm{Word}$,
+Mechanizing all eight systems inside Lean~4 \citep{moura2021lean4} over a shared physical 3-symbol \id{BinaryMachine} model yields transitive composition without trusted glue. For every word function $F : \mathrm{Word} \to \mathrm{Word}$,
 \[
 \begin{aligned}
   \mathrm{InBCFunc}(F) &\iff \mathrm{InRamifiedRec}(F) \iff \mathrm{InPV1Func}(F) \\
-  &\iff \mathrm{InSLLComputable}(F) \iff \mathrm{InBLLComputable}(F) \\
-  &\iff \mathrm{InLLLComputable}(F) \iff \mathrm{LFPL1WithPolyDiamonds}(F) \\
+  &\iff (\forall k \ge 1,\; \mathrm{InTieredWordComputable}\, k\, F) \\
+  &\iff \mathrm{InSupInterpFOPComputable}(F) \iff \mathrm{InSLLComputable}(F) \\
+  &\iff \mathrm{InBLLComputable}(F) \iff \mathrm{InLLLComputable}(F) \\
+  &\iff \mathrm{InDLALComputable}(F) \iff \mathrm{LFPL1WithPolyDiamonds}(F) \\
   &\iff \mathrm{BMPolyTimeFn}(F),
 \end{aligned}
 \]
-and every $\BLLtwo$-computable function embeds into $\ELLtwo$ ($\FP \subseteq \FELEMENTARY$). In addition, every operational reducer, compiler, and normalizer across all 47 modules is 100\% computable (\texttt{0} \id{noncomputable} declarations out of 26,160).
+and every decidable $\FP$ predicate sits inside the machine-grounded containment ladder $\FP \subseteq \PSPACE = \TieredSubst \subseteq \FELEMENTARY = \ELLtwo$. Across all 73 modules, 39,188 of 39,190 declarations (99.99\%) are executable/computable, with only 2 isolated private \texttt{noncomputable} specification helpers.
 
 \paragraph{Contributions.}
-Across 47 published Lean~4 modules\footnote{Public source at \url{https://github.com/joshlf/pnp} (commit \texttt{49d2f22}, Lean \texttt{v4.34.0}).} (111,106 LoC, 26,160 declarations; \cref{tab:claims}), we contribute:
+Across 73 published Lean~4 modules\footnote{Public source at \url{https://github.com/joshlf/pnp} (commit \texttt{c26dc50}, Lean \texttt{v4.34.0}).} (173,875 LoC, 39,190 declarations; \cref{tab:claims,tab:claims-ext}), we contribute:
 \begin{enumerate}[leftmargin=1.5em]
   \item \textbf{Tiered safe recursion, ramified recurrence, and $\SoneTwo$ witnessing (\cref{sec:bc}).} Choice-free poly-max bit-length bounding for $\BC$, bidirectional compilers $\BC \leftrightarrow \RR \leftrightarrow \PVone$, $\ISoneTwo$/$\SoneTwo$ $\Sigma^b_1$ witnessing, and a 45-node impredicative $2^x$ escape witness.
-  \item \textbf{Substructural polynomial time in $\SLLtwo$, $\BLLtwo$, and $\LLLtwo$ (\cref{sec:sll-bll}).} Zero-Mathlib co-de-Bruijn option-masked linear typing, polynomial strong normalization (including Girard's contraction-rank-independent $(2S)^{2^{d+1}}$ bound for $\LLLtwo$), Newman confluence, \id{CorePolyTimeFn} Polish-token step reducers, physical \id{BinaryMachine} compilation, $\LLLtwo = \BLLtwo = \SLLtwo = \FP$, the $2^n$ $\SLLtwo$ digging obstruction, and the $\LLLtwo$ vs.\ $\ELLtwo$ two-premise $!$-promotion separation.
-  \item \textbf{Zero-allocation $\LFPLone = \FP$ and $\HOLFPL$ stepping-up (\cref{sec:lfpl}).} Concrete mutable cell-pool heap semantics (\id{EvalHeapLFPL}) proving zero fresh allocations ($|H'| = |w|$), \id{propext}-only rejection of $\Diamond$-contraction, exact characterizations of $\FP$ and non-size-increasing $\FP$, and the $2^{|w|}$ vs.\ $\DTIME(2^{O(|w|)})$ higher-order separation.
-  \item \textbf{Stratified $\ELLtwo = \FELEMENTARY$ vs.\ $\mathrm{Tower}(n)$ (\cref{sec:ell}).} Semantic unprovability of dereliction and digging, round-by-round $\mathrm{iterExp}(d, (|t|+4)^3)$ normalization, bidirectional equivalence with elementary-time \id{BinaryMachine} transducers, and $\mathrm{Tower}(n)$ separation in full $\LL$ alongside Wilkie--Paris $\SoneTwo \subsetneq \SoneTwo + \mathrm{Exp}$ \citep{wilkie1987scheme}.
+  \item \textbf{Substructural polynomial time in $\SLLtwo$, $\BLLtwo$, and $\LLLtwo$ (\cref{sec:sll-bll}).} Option-masked linear typing, polynomial strong normalization (including Girard's $(2S)^{2^{d+1}}$ bound for $\LLLtwo$), Newman confluence, \id{CorePolyTimeFn} Polish-token step reducers, \id{BinaryMachine} compilation, $\LLLtwo = \BLLtwo = \SLLtwo = \FP$, and explicit $\SLLtwo$-digging and $\ELLtwo$ two-premise $!$ obstructions.
+  \item \textbf{Zero-allocation $\LFPLone = \FP$ and $\HOLFPL$ stepping-up (\cref{sec:lfpl}).} Mutable cell-pool heap semantics (\id{EvalHeapLFPL}) proving zero fresh allocations ($|H'| = |w|$), \id{propext}-only rejection of $\Diamond$-contraction, characterizations of $\FP$ and non-size-increasing $\FP$, and the $2^{|w|}$ vs.\ $\DTIME(2^{O(|w|)})$ higher-order separation.
+  \item \textbf{Stratified $\ELLtwo = \FELEMENTARY$ vs.\ $\mathrm{Tower}(n)$ (\cref{sec:ell}).} Semantic unprovability of dereliction and digging, $\mathrm{iterExp}(d, (|t|+4)^3)$ normalization, equivalence with elementary-time \id{BinaryMachine} transducers, and $\mathrm{Tower}(n)$ separation in full $\LL$ alongside Wilkie--Paris $\SoneTwo \subsetneq \SoneTwo + \mathrm{Exp}$ \citep{wilkie1987scheme}.
+  \item \textbf{Arbitrary-tier $\TieredWord$, Leivant--Marion $\PSPACE$, and sup-interpretations (\cref{sec:tiered-pspace}).} Predicative $k$-tier $\TieredWord = \FP$ with degree-$2^k$ cascades and unstratified tower escape, 12-register DFS + Savitch $\TieredSubst = \PSPACE$, Bonfante--Marion--Moyen $\id{PolySupInterp} + \id{PredicativePathOrder} = \FP$ with necessity witnesses, and the unified 7-way $\FP$ + 3-tier super-$\FP$ atlas.
+  \item \textbf{Baillot--Terui $\DLAL = \FP \subsetneq \ELLtwo$ and substructural synthesis (\cref{sec:dlal}).} Dual-context $\DLAL$ with $(|t|+2)^{2^{d+1}}$ normalization, Newman confluence, zero-axiom tokenized reducer \id{normAtDepthTokCapW}, three-stack \id{BinaryMachine} compilation, strict separation $\DLAL \subsetneq \ELLtwo$ via 15-state \id{doubleTapeProg}, and the 6-way substructural ICC grand atlas.
 \end{enumerate}
 
 \begin{table}[t]
 \centering
-\caption{Main mechanized ICC claims, Lean~4 declarations, and kernel-audited axiom closures (\texttt{p}: \texttt{propext}, \texttt{q}: \texttt{Quot.sound}, \texttt{c}: \texttt{Classical.choice}).}
+\caption{Representative kernel-audited claims for Pillars~1--6 (47 baseline modules; \texttt{p}: \texttt{propext}, \texttt{q}: \texttt{Quot.sound}, \texttt{c}: \texttt{Classical.choice}).}
 \label{tab:claims}
 \footnotesize
 \setlength{\tabcolsep}{3.5pt}
@@ -170,7 +180,7 @@ $\LLLtwo$ poly norm.\ \& conf. & Confluent; steps $\le (2S)^{2^{d+1}}$ independe
 $\LLLtwo$/$\ELLtwo$ $2$-prem.\ $!$ & $\nvdash_{\LLLtwo} \forall\alpha.\, !\alpha \lolli !\alpha \lolli !(\alpha\otimes\alpha)$; $\ELLtwo$ $\ge 2^n$ steps & {\scriptsize\texttt{lll\_cannot\_type\_\allowbreak{}twoPremiseBang}}, {\scriptsize\texttt{multiPremise\_bang\_yields\_\allowbreak{}exponential\_blowup}} & \texttt{p,c,q} \\
 Girard $\LLLtwo = \SLLtwo = \FP$ & $\mathrm{InLLLComputable}(F) \iff \SLLtwo \iff \FP$ & {\scriptsize\texttt{girard\_lll2\_fp\_synthesis}} & \texttt{p,c,q} \\
 $\LFPL$ $\Diamond$-safety & Recycling $\Diamond$-contraction \id{twiceBad} untypable & {\scriptsize\texttt{twiceBad\_not\_typable}} & \texttt{p} \\
-$\LFPL$ zero-alloc heap & \id{EvalHeapLFPL} runs in place: $|H'| = |w|$, $|out| \le |w|$ & {\scriptsize\texttt{lfpl\_closed\_word\_\allowbreak{}zero\_allocation}} & \texttt{p,q} \\
+$\LFPL$ zero-alloc heap & \id{EvalHeapLFPL} runs in place: $|H'| = |w|$, $|out| \le |w|$ & {\scriptsize\texttt{lfpl\_closed\_word\_\allowbreak{}zero\_allocation}} & \texttt{p,c,q} \\
 $\LFPLone = \FP$ \& NSI & $\LFPLone(+\text{poly }\Diamond) \leftrightarrow \FP$; pure $\LFPLone \leftrightarrow \FP_{\mathrm{NSI}}$ & {\scriptsize\texttt{hofmann\_lfpl\_grand\_\allowbreak{}synthesis}} & \texttt{p,c,q} \\
 $\HOLFPL$ stepping-up & In-place $\ge 2^{|w|}$ steps, upper bound $\DTIME(2^{O(|w|)})$ & {\scriptsize\texttt{higherOrder\_lfpl\_bounded\_\allowbreak{}by\_linear\_space\_exp\_time}} & \texttt{p,c,q} \\
 $\ELLtwo$ stratification & $\nvdash {!}A \lolli A$ and $\nvdash {!}A \lolli {!}{!}A$ in $\ELLtwo$ & {\scriptsize\texttt{dereliction\_unprovable}}, {\scriptsize\texttt{digging\_unprovable}} & \texttt{p,q} \\
@@ -179,12 +189,38 @@ $\ELLtwo = \FELEM$ & $\ELLtwo \leftrightarrow \mathrm{BMElementaryFn}$ vs.\ $\LL
 \end{tabularx}
 \end{table}
 
+\begin{table}[t]
+\centering
+\caption{Representative kernel-audited claims for Pillars~7 and~8 (26 new modules; \texttt{\#[]}: zero axioms; \texttt{p}: \texttt{propext}, \texttt{q}: \texttt{Quot.sound}, \texttt{c}: \texttt{Classical.choice}).}
+\label{tab:claims-ext}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.0cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{4.6cm} c@{}}
+\toprule
+\textbf{Regime / Claim} & \textbf{Formal Statement} & \textbf{Lean Theorem} & \textbf{Axioms} \\
+\midrule
+$k$-tier $\TieredWord = \FP$ & $\forall k \ge 1,\; \TieredWord_k \leftrightarrow \FP \leftrightarrow \BC$; degree-$2^k$ cascade & {\scriptsize\texttt{leivant\_tiered\_word\_rec\_\allowbreak{}iff\_fp}}, {\scriptsize\texttt{iterQuadTier\_spec}} & \texttt{p,c,q} \\
+Unstratified tower escape & Dropping tiers computes $2^{|w|}$ and $\mathrm{wordTower}\, d\, |w|$ & {\scriptsize\texttt{unstratified\_rec\_\allowbreak{}strictly\_exceeds\_fp}} & \texttt{p,c,q} \\
+$\TieredSubst = \PSPACE$ & $\mathrm{InBM\_PSPACE}(L) \iff \mathrm{InTieredSubstPSpace}(L)$ & {\scriptsize\texttt{inBM\_pspace\_iff\_\allowbreak{}tieredSubstRec}}, {\scriptsize\texttt{leivant\_marion\_\allowbreak{}pspace\_synthesis}} & \texttt{p,c,q} \\
+$\SupInterp = \FP$ & $\mathrm{InSupInterpFOPComputable}(F) \iff \mathrm{BMPolyTimeFn}(F)$ & {\scriptsize\texttt{supInterp\_predicative\_\allowbreak{}iff\_fp}}, {\scriptsize\texttt{polySupInterp\_main\_poly\_bound}} & \texttt{p,c,q} \\
+$\SupInterp$ necessity sep. & \id{expTreeCountProg} ($2^{|w|}$, $\mathsf{LMPO}$); \id{loopIdProg} (div., $\SupInterp$) & {\scriptsize\texttt{bonfante\_marion\_sup\_\allowbreak{}interp\_synthesis}} & \texttt{p,c,q} \\
+7-way $\FP$ \& ladder & 7-way $\FP$ + $\FP \subseteq \PSPACE \subseteq \FELEM$ & {\scriptsize\texttt{implicit\_complexity\_seven\_\allowbreak{}way\_fp\_and\_pspace\_atlas}} & \texttt{p,c,q} \\
+$\DLAL$ depth \& typing & Typing preserved; $\mathrm{boxDepth}(t') \le \mathrm{boxDepth}(t)$ & {\scriptsize\texttt{dlalStep\_preserves\_typing}}, {\scriptsize\texttt{dlalStep\_boxDepth\_le}} & \texttt{p,c,q} / \texttt{p,q} \\
+$\DLAL$ poly norm.\ \& conf. & Confluent; steps $\le (|t|+2)^{2^{d+1}}$, $nf_1 = nf_2$ & {\scriptsize\texttt{dlal\_poly\_normalization}}, {\scriptsize\texttt{dlal\_confluent}} & \texttt{p,c,q} \\
+$\DLAL$ derel.\ \& $2^n$ sep. & $\nvdash_{\DLAL} \forall\alpha.\, \S\alpha \lolli \alpha$; unstratified $\ge 2^n$ at $\le 8n+5$ & {\scriptsize\texttt{dlal\_dereliction\_uninhabited}}, {\scriptsize\texttt{dlal\_fixed\_depth\_\allowbreak{}vs\_unstratified}} & \texttt{p,c,q} \\
+$\DLAL$ reducer \& $= \FP$ & Zero-axiom \id{normAtDepthTokCapW}; $\DLAL \leftrightarrow \FP$ & {\scriptsize\texttt{normAtDepthTokCapW}}, {\scriptsize\texttt{dlal\_iff\_bm\_polytime}} & \texttt{\#[]} / \texttt{p,c,q} \\
+$\DLAL \subsetneq \ELLtwo$ \& 6-way & 15-state \id{doubleTapeProg} $\in \ELLtwo \setminus \DLAL$; 6-way $\FP$ & {\scriptsize\texttt{dlal\_strictly\_below\_ell2}}, {\scriptsize\texttt{substructural\_icc\_grand\_atlas}} & \texttt{p,c,q} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
 \section{Architecture, Physical Machine Grounding, and Kernel Audit}
 \label{sec:arch}
 
-All six ICC formalizations target the same physical 1-tape, 3-symbol (\texttt{none}, \texttt{some false}, \texttt{some true}) Turing machine model \id{BinaryMachine} grounded over \texttt{Turing.TM0} in our companion complexity core (\id{HeytingFPBinaryBridge}, \id{PV1BoundedArithmetic}, and \id{StatmanOrevkovNonelementarySpeedup}):
+All eight ICC formalizations target the same physical 1-tape, 3-symbol (\texttt{none}, \texttt{some false}, \texttt{some true}) Turing machine model \id{BinaryMachine} grounded over \texttt{Turing.TM0} in our companion complexity core (\id{HeytingFPBinaryBridge}, \id{PV1BoundedArithmetic}, \id{SATTimeSpaceTradeoff}, and \id{StatmanOrevkovNonelementarySpeedup}):
 \begin{itemize}[leftmargin=1.5em]
-  \item \emph{Polynomial time ($\FP$):} \id{BMPolyTimeFn}~$F$ witnesses a concrete \id{BinaryMachine.Program} $p$ and constants $c, d \in \mathbb{N}$ halting on every binary word $w \in \{0,1\}^*$ within $c(|w| + 2)^d$ transitions with output $F(w)$. An exact compiler (\id{corePolyTimeFn_iff_bmPolyTimeFn}) connects \id{BMPolyTimeFn} to the pure 15-constructor functional word algebra \id{CorePolyTimeFn}, allowing operational step evaluators for $\SLLtwo$, $\BLLtwo$, $\LLLtwo$, $\LFPL$, and $\ELLtwo$ to be certified in \id{CorePolyTimeFn} and compiled automatically to physical Turing transducers.
+  \item \emph{Polynomial time ($\FP$):} \id{BMPolyTimeFn}~$F$ witnesses a concrete \id{BinaryMachine.Program} $p$ and constants $c, d \in \mathbb{N}$ halting on every binary word $w \in \{0,1\}^*$ within $c(|w| + 2)^d$ transitions with output $F(w)$. An exact compiler (\id{corePolyTimeFn_iff_bmPolyTimeFn}) connects \id{BMPolyTimeFn} to the pure 15-constructor functional word algebra \id{CorePolyTimeFn}, allowing operational step evaluators for $\SLLtwo$, $\BLLtwo$, $\LLLtwo$, $\DLAL$, $\LFPL$, $\TieredWord$, $\SupInterp$, and $\ELLtwo$ to be certified in \id{CorePolyTimeFn} and compiled automatically to physical Turing transducers.
+  \item \emph{Polynomial space ($\PSPACE$):} \id{InBM_PSPACE}~$L$ (\id{BMPSpaceWitness}) witnesses a \id{BinaryMachine.Program} visiting only \id{SpaceBounded}~$S$ configurations along the full prefix from \id{BinaryMachine.initial}~$x$ to acceptance in $\le 2^{\mathrm{timeCoeff}\cdot S}$ transitions, where $S = c(|x|+1)^d + |x| + 1$.
   \item \emph{Single-exponential time ($\DTIME(2^{O(n)})$):} \id{BMExpTimeFn}~$F$ witnesses a \id{BinaryMachine.Program} halting in at most $c \cdot 2^{k(|w| + 1)}$ transitions.
   \item \emph{Kalm\'ar elementary time ($\FELEMENTARY$):} \id{BMElementaryFn}~$f$ witnesses a fixed tower height $d$ and constant $c$ bounding runtime by $\mathrm{iterExp}(d, |w| + c)$, where $\mathrm{iterExp}(0, m) = m$ and $\mathrm{iterExp}(d+1, m) = 2^{\mathrm{iterExp}(d, m)}$.
 \end{itemize}
@@ -193,66 +229,81 @@ All six ICC formalizations target the same physical 1-tape, 3-symbol (\texttt{no
 \centering
 \resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[
-  suite/.style={draw=black!65, rounded corners=3pt, fill=leanbg, align=center, font=\scriptsize, inner sep=4.5pt, minimum width=4.35cm},
-  cls/.style={draw=black!75, thick, rounded corners=3pt, fill=blue!5, align=center, font=\scriptsize, inner sep=5pt, minimum width=4.5cm},
-  esc/.style={draw=black!50, dashed, rounded corners=3pt, fill=black!3, align=center, font=\scriptsize, inner sep=4pt, minimum width=19.4cm},
+  suite/.style={draw=black!65, rounded corners=3pt, fill=leanbg, align=center, font=\scriptsize, inner sep=4pt, minimum width=4.6cm},
+  cls/.style={draw=black!75, thick, rounded corners=3pt, fill=blue!5, align=center, font=\scriptsize, inner sep=4.5pt, minimum width=4.7cm},
+  esc/.style={draw=black!50, dashed, rounded corners=3pt, fill=black!3, align=center, font=\scriptsize, inner sep=4pt, minimum width=28.6cm},
   eqarr/.style={{Stealth[length=4.5pt]}-{Stealth[length=4.5pt]}, semithick, draw=blue!60!black},
   inarr/.style={-{Stealth[length=5pt]}, semithick, draw=black!70},
   darr/.style={-{Stealth[length=4.5pt]}, dashed, draw=black!55}
 ]
-  \node[esc]   (escfp)at (7.6, 5.0) {\textbf{Escape Barriers above $\FP$:} \quad unsafe $\BC$ (\tid{exp2Unsafe}, $\le 45$ nodes) $\;\cdot\;$ $\SLLtwo+\mathrm{dig}$ ($2^n$ steps, depth $1$) $\;\cdot\;$ $\LLLtwo + 2\text{-premise }!$ ($\ELLtwo$, $2^n$ steps, depth $1$)};
+  \node[esc]   (escfp) at (10.7, 5.75) {\textbf{Escape Barriers above $\FP$:} \quad unsafe $\BC$ ($\le 45$ nodes) $\;\cdot\;$ unstrat.\ $\TieredWord$ ($2^{|w|}$, $\mathrm{Tower}$) $\;\cdot\;$ $\mathsf{LMPO}\setminus\SupInterp$ ($2^{|w|}$) $\;\cdot\;$ $\SLLtwo+\mathrm{dig}$ / $\ELLtwo$ $2$-prem.\ $!$ / unstrat.\ $\DLAL$ ($2^n$)};
 
-  \node[suite] (bc)   at (0, 3.3)   {\textbf{BellantoniCook* (2 mods)}\\$\BC \leftrightarrow \RR \leftrightarrow \PVone \leftrightarrow \SoneTwo$};
-  \node[suite] (bll)  at (7.6, 3.3) {\textbf{BoundedLinearLogic* (9 mods)}\\Resource-indexed $!_{x<p} A$ ($\BLLtwo$)};
-  \node[suite] (sll)  at (15.2, 3.3){\textbf{SoftLinearLogic* (6 mods)}\\Option-masked $\SLLtwo$, rank-$r$ mux};
+  \node[suite] (bc)    at (-1.0, 3.75) {\textbf{BellantoniCook* (2 mods)}\\$\BC \leftrightarrow \RR \leftrightarrow \PVone \leftrightarrow \SoneTwo$};
+  \node[suite] (tw)    at (6.8, 3.75)  {\textbf{LeivantTieredWord* (2 mods)}\\Predicative $k$-tier $\TieredWord$ ($k \ge 1$)};
+  \node[suite] (si)    at (14.6, 3.75) {\textbf{BonfanteMarionSup* (5 mods)}\\Additive \tid{PolySupInterp}\\+ \tid{PredicativePathOrder}};
+  \node[suite] (bll)   at (22.4, 3.75) {\textbf{BoundedLinearLogic* (9 mods)}\\Resource-indexed $!_{x<p} A$ ($\BLLtwo$)};
 
-  \node[suite] (lfpl) at (0, 1.3)   {\textbf{HofmannLFPL* (4 mods)}\\$\LFPLone(+\text{poly }\Diamond)$, \tid{EvalHeapLFPL}};
-  \node[cls]   (fp)   at (7.6, 1.3) {\textbf{Physical Polynomial Time ($\FP$)}\\\tid{BMPolyTimeFn} $\leftrightarrow$ \tid{CorePolyTimeFn}};
-  \node[suite] (lll)  at (15.2, 1.3){\textbf{LightLinearLogic* (17 mods)}\\$\le 1$-prem.\ $!$ + $\S$ ($\LLLtwo$), $(2S)^{2^{d+1}}$};
+  \node[suite] (lfpl)  at (-1.0, 1.35) {\textbf{HofmannLFPL* (4 mods)}\\$\LFPLone(+\text{poly }\Diamond)$, \tid{EvalHeapLFPL}};
+  \node[cls]   (fp)    at (6.8, 1.35)  {\textbf{Physical Polynomial Time ($\FP$)}\\\tid{BMPolyTimeFn} $\leftrightarrow$ \tid{CorePolyTimeFn}\\(unified in 7-way \& 6-way Grand Atlases)};
+  \node[suite] (sll)   at (14.6, 1.35) {\textbf{SoftLinearLogic* (6 mods)}\\Option-masked $\SLLtwo$, rank-$r$ mux};
+  \node[suite] (lll)   at (22.4, 1.35) {\textbf{LightLinearLogic* (17 mods)}\\$\le 1$-prem.\ $!$ + $\S$ ($\LLLtwo$), $(2S)^{2^{d+1}}$};
 
-  \node[cls]   (exp)  at (0, -0.8)  {\textbf{In-Place Exp.\ Time}\\$\HOLFPL \subseteq \DTIME(2^{O(|w|)})$ ($\ge 2^{|w|}$)};
-  \node[suite] (ell)  at (7.6, -0.8){\textbf{ElementaryLinearLogic* (9 mods)}\\Stratified $\ELLtwo$, $\mathrm{iterExp}(d, (|t|+4)^3)$};
-  \node[cls]   (felem)at (15.2, -0.8){\textbf{Elementary vs.\ Full $\LL$}\\$\ELLtwo \leftrightarrow \FELEMENTARY \subsetneq \mathrm{Tower}(n)$};
+  \node[cls]   (exp)   at (-1.0, -1.65){\textbf{In-Place Exp.\ Time}\\$\HOLFPL \subseteq \DTIME(2^{O(|w|)})$ ($\ge 2^{|w|}$)};
+  \node[suite] (lmps)  at (6.8, -1.65) {\textbf{LeivantMarionPSpace* (6 mods)}\\$\TieredSubst \leftrightarrow \mathrm{InBM\_PSPACE}$ ($\PSPACE$)};
+  \node[suite] (ell)   at (14.6, -1.65){\textbf{ElementaryLinearLogic* (9 mods)}\\Stratified $\ELLtwo$, $\mathrm{iterExp}(d, (|t|+4)^3)$\\$\leftrightarrow \FELEMENTARY \subsetneq \mathrm{Tower}(n)$};
+  \node[suite] (dlal)  at (22.4, -1.65){\textbf{DualLightAffine* + Atlas (12 mods)}\\Dual-context $\DLAL$, $(|t|+2)^{2^{d+1}}$};
 
-  \draw[darr]  (bc.north)  -- (0, 4.65);
-  \draw[darr]  (sll.north) -- (15.2, 4.65);
+  \draw[darr]  (bc.north) -- (-1.0, 5.38);
+  \draw[darr]  (tw.north) -- (6.8, 5.38);
+  \draw[darr]  (si.north) -- (14.6, 5.38);
+  \draw[darr]  (sll.north east) .. controls (18.5, 2.55) and (18.5, 4.4) .. (18.5, 5.38);
+
   \draw[eqarr] (bc.south east) -- (fp.north west);
-  \draw[eqarr] (bll) -- (fp);
-  \draw[inarr] (sll.west) -- node[above=1pt, font=\tiny]{\nolinkurl{sll_hasType_embeds}} (bll.east);
-  \draw[eqarr] (sll.south west) -- (fp.north east);
-  \draw[eqarr] (sll) -- node[right=1pt, font=\tiny]{\nolinkurl{lll2_iff_sll2}} (lll);
-  \draw[eqarr] (lll) -- (fp);
+  \draw[eqarr] (tw) -- (fp);
+  \draw[eqarr] (si.south west) -- (fp.north east);
   \draw[eqarr] (lfpl) -- (fp);
+  \draw[eqarr] (sll) -- (fp);
+  \draw[eqarr] (bll.south west) -- (sll.north east);
+  \draw[eqarr] (sll) -- node[above=1pt, font=\tiny]{\nolinkurl{lll2_iff_sll2}} (lll);
+  \draw[eqarr] (lll.north west) .. controls (18.5, 2.6) and (12.2, 2.5) .. ([yshift=7pt]fp.east);
+  \draw[eqarr] (dlal.north west) .. controls (18.2, -0.05) and (11.6, -0.05) .. (fp.south east);
+
   \draw[inarr] (lfpl) -- node[left, font=\tiny]{HO fold} (exp);
-  \draw[inarr] (fp) -- node[right, font=\tiny]{$\FP \subseteq \FELEMENTARY$} (ell);
-  \draw[darr]  (lll.south west) -- node[below right, pos=0.45, font=\tiny]{$2$-prem.\ $!$ ($2^n$)} (ell.north east);
-  \draw[eqarr] (ell) -- (felem);
+  \draw[inarr] (fp) -- node[right, font=\tiny]{$\FP \subseteq \PSPACE$} (lmps);
+  \draw[inarr] (lmps) -- node[above=2pt, font=\tiny]{$\PSPACE \subseteq \ELLtwo$} (ell);
+  \draw[inarr] (dlal) -- node[above=2pt, font=\tiny]{$\DLAL \subsetneq \ELLtwo$} (ell);
+  \draw[darr]  (lll.south west) -- node[above left=-1pt, pos=0.45, font=\tiny]{$2$-prem.\ $!$} (ell.north east);
 \end{tikzpicture}%
 }
-\caption{Architecture of the 47 Implicit Computational Complexity modules grounded on physical \texttt{BinaryMachine} transducers, showing exact characterizations ($\leftrightarrow$), inclusions ($\to$), and formal escape barriers (dashed).}
+\caption{Architecture of all 73 Implicit Computational Complexity modules grounded on physical \texttt{BinaryMachine} transducers, showing exact characterizations ($\leftrightarrow$), containments ($\to$), and formal escape barriers (dashed).}
 \label{fig:arch}
 \end{figure}
 
-\cref{fig:arch} summarizes the cross-regime equivalences and inclusions, and \cref{tab:modules} reports suite-level line and declaration counts audited in the Lean~4.34.0 kernel via \id{Lean.collectAxioms} and \id{Lean.isNoncomputable} (with complete per-module counts for all 47 files in \cref{app:modules}, \cref{tab:modules-a,tab:modules-b}). All 45 modules across the five linear/affine suites (\id{SoftLinearLogic*}, \id{BoundedLinearLogic*}, \id{LightLinearLogic*}, \id{HofmannLFPL*}, and \id{ElementaryLinearLogic*}) define their syntax, typing, reduction, normalization, and heap semantics directly over Lean~4 core without Mathlib algebra imports. Across all 47 modules, 26,160 of 26,160 declarations (100.0\%) are executable/computable, 12,008 (45.9\%) have empty axiom closure \texttt{\#[]}, and 24,267 (92.8\%) avoid \texttt{Classical.choice}.
+\cref{fig:arch} summarizes the cross-regime equivalences and containments, and \cref{tab:modules} reports suite-level line and declaration counts audited in the Lean~4.34.0 kernel via \id{Lean.collectAxioms} and \id{Lean.isNoncomputable} (with complete per-module counts for all 73 files in \cref{app:modules}, \cref{tab:modules-a,tab:modules-b,tab:modules-c}). Seventy-two of the 73 modules (all except \id{BellantoniCookSafeRecCore}) contain zero direct \texttt{Mathlib} imports, defining all linear/affine/substructural calculi directly over Lean~4 core. Across all 73 modules, 39,188 of 39,190 declarations (99.99\%) are computable, 17,567 (44.83\%) have empty axiom closure \texttt{\#[]}, 35,155 (89.70\%) avoid \texttt{Classical.choice}, and zero modules set \texttt{set\_option maxHeartbeats}.
 
 \begin{table}[htbp]
 \centering
-\caption{Kernel-audited suite summary across all 47 ICC modules at commit \texttt{49d2f22} (Lean~4.34.0; zero \texttt{sorry}s, zero custom axioms, zero \texttt{noncomputable} definitions; full 47-module breakdown in \cref{app:modules}).}
+\caption{Kernel-audited suite summary across all 73 ICC modules at commit \texttt{c26dc50} (Lean~4.34.0; zero \texttt{sorry}s, zero custom axioms, 2 isolated private \texttt{noncomputable} helpers; full 73-module breakdown in \cref{app:modules}).}
 \label{tab:modules}
 \scriptsize
-\setlength{\tabcolsep}{4.0pt}
-\begin{tabular}{@{}lrrrrrrrr@{}}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lrrrrrrrrr@{}}
 \toprule
-\textbf{Suite (\texttt{PNP/})} & \textbf{Mods} & \textbf{LoC} & \textbf{Decls} & \textbf{Export.} & \textbf{\texttt{\#[]} Zero} & \textbf{Choice-free} & \textbf{Choice} & \textbf{Comp.} \\
+\textbf{Suite (\texttt{PNP/})} & \textbf{Mods} & \textbf{LoC} & \textbf{Decls} & \textbf{Export.} & \textbf{\texttt{\#[]} Zero} & \textbf{Choice-free} & \textbf{Choice} & \textbf{Comp.} & \textbf{NC} \\
 \midrule
-\tid{BellantoniCook*}        &  2 &   4,812 &  1,358 &   437 &    424 &  1,298 &    60 &  1,358 \\
-\tid{SoftLinearLogic*}       &  6 &  17,844 &  4,533 & 1,169 &  2,239 &  4,257 &   276 &  4,533 \\
-\tid{BoundedLinearLogic*}    &  9 &   8,451 &  1,656 &   664 &    925 &  1,586 &    70 &  1,656 \\
-\tid{LightLinearLogic*}      & 17 &  44,542 &  9,960 & 2,072 &  4,486 &  9,029 &   931 &  9,960 \\
-\tid{HofmannLFPL*}           &  4 &  11,268 &  3,503 & 1,375 &  1,687 &  3,317 &   186 &  3,503 \\
-\tid{ElementaryLinearLogic*} &  9 &  24,189 &  5,150 & 1,264 &  2,247 &  4,780 &   370 &  5,150 \\
+\tid{BellantoniCook*}               &  2 &   4,812 &  1,358 &    437 &    424 &  1,298 &    60 &  1,358 & 0 \\
+\tid{SoftLinearLogic*}              &  6 &  17,844 &  4,533 &  1,169 &  2,239 &  4,257 &   276 &  4,533 & 0 \\
+\tid{BoundedLinearLogic*}           &  9 &   8,451 &  1,656 &    664 &    925 &  1,590 &    66 &  1,656 & 0 \\
+\tid{LightLinearLogic*}             & 17 &  43,900 & 10,029 &  2,064 &  4,744 &  9,096 &   933 & 10,029 & 0 \\
+\tid{HofmannLFPL*}                  &  4 &  11,143 &  3,344 &  1,372 &  1,626 &  3,166 &   178 &  3,344 & 0 \\
+\tid{ElementaryLinearLogic*}        &  9 &  24,189 &  5,150 &  1,264 &  2,247 &  4,780 &   370 &  5,150 & 0 \\
+\tid{LeivantTieredWordRec*}         &  2 &   4,099 &    851 &    194 &    197 &    678 &   173 &    851 & 0 \\
+\tid{LeivantMarionTieredPSpace*}    &  6 &  15,093 &  2,747 &    454 &    585 &  2,504 &   243 &  2,746 & 1 \\
+\tid{BonfanteMarionSupInterp*}      &  5 &  13,904 &  2,726 &    799 &  1,039 &  1,599 & 1,127 &  2,725 & 1 \\
+\tid{ImplicitComplexityGrandAtlas}  &  1 &     340 &     19 &      7 &      1 &     10 &     9 &     19 & 0 \\
+\tid{DualLightAffine*} + \tid{SubICCAtlas} & 12 & 30,100 & 6,777 & 1,751 & 3,540 & 6,177 & 600 & 6,777 & 0 \\
 \midrule
-\textbf{Total (47 modules)}  & \textbf{47} & \textbf{111,106} & \textbf{26,160} & \textbf{6,981} & \textbf{12,008} & \textbf{24,267} & \textbf{1,893} & \textbf{26,160} \\
+\textbf{Total (73 modules)}         & \textbf{73} & \textbf{173,875} & \textbf{39,190} & \textbf{10,175} & \textbf{17,567} & \textbf{35,155} & \textbf{4,035} & \textbf{39,188} & \textbf{2} \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -355,14 +406,14 @@ theorem substructural_exponential_disciplines_atlas :
     ((∀ f : Word → Word, ELLComputable f ↔ BMElementaryFn f) ∧
       (∀ f : SLLWord → SLLWord, InBLLComputable f → ELLComputable f) ∧ ...)
 \end{lstlisting}
-\caption{Signature excerpt of \texttt{substructural\_exponential\_disciplines\_atlas} in \texttt{PNP/BoundedLinearLogicFPEquiv.lean}.}
+\caption{Excerpt of \texttt{substructural\_\allowbreak{}exponential\_\allowbreak{}disciplines\_\allowbreak{}atlas} in \texttt{Bounded\allowbreak{}LinearLogic\allowbreak{}FPEquiv.lean}.}
 \label{fig:atlas}
 \end{figure}
 
 \subsection{Girard's Light Linear Logic (\texorpdfstring{$\LLLtwo = \SLLtwo = \FP$}{LLL2 = SLL2 = FP}) and the \texorpdfstring{$\ELLtwo$}{ELL2} Separation}
 \label{subsec:lll}
 
-While $\SLLtwo$ bounds duplication by multiplexing rank and $\BLLtwo$ indexes $!_p A$ by resource polynomials, \citet{girard1998light} and \citet{asperti2002intuitionistic} achieve a contraction-rank-independent polynomial normalization bound purely through a two-modality box discipline ($\LLLtwo$ / $\ILALtwo$). Across 17 zero-Mathlib modules ({\small\texttt{LightLinearLogicCore}} through {\small\texttt{LightLinearLogicFPEquiv}}, 44,542 LoC, 9,960 declarations, 100.0\% computable), we formalize second-order intuitionistic Light Linear / Light Affine Logic with option-masked linear contexts \texttt{LinCtx := List (Option\allowbreak{} LLLTy)} over $\mathrm{LLLTy}$ ($\alpha_i, \mathbf{1}, A \lolli B, A \otimes B, A \oplus B, {!}A, \S A, \forall\alpha.\, A$), disjoint \id{CtxSplit}, and single-use affine linearity (\texttt{occCount x t $\le$ 1}):
+While $\SLLtwo$ bounds duplication by multiplexing rank and $\BLLtwo$ indexes $!_p A$ by resource polynomials, \citet{girard1998light} and \citet{asperti2002intuitionistic} achieve a contraction-rank-independent polynomial normalization bound purely through a two-modality box discipline ($\LLLtwo$ / $\ILALtwo$). Across 17 modules ({\small\texttt{LightLinearLogicCore}} through {\small\texttt{LightLinearLogicFPEquiv}}, 43,900 LoC, 10,029 declarations, 100.0\% computable), we formalize second-order intuitionistic Light Linear / Light Affine Logic with option-masked linear contexts \texttt{LinCtx := List (Option\allowbreak{} LLLTy)} over $\mathrm{LLLTy}$ ($\alpha_i, \mathbf{1}, A \lolli B, A \otimes B, A \oplus B, {!}A, \S A, \forall\alpha.\, A$), disjoint \id{CtxSplit}, and single-use affine linearity (\texttt{occCount x t $\le$ 1}):
 \begin{itemize}[leftmargin=1.5em]
   \item \emph{Single-premise exponential promotion (\texttt{lightProm arg? body}):} Introduces $!A$ from \emph{at most one} open exponential premise (\texttt{arg? : Option LLLTerm}, via rules \id{lightProm0} and \id{lightProm1}), forbidding direct merging of two $!$-boxes inside a $!$-box. Weakening (\id{weakenBang}) and binary contraction (\id{contractBang}) act exclusively on $!A$.
   \item \emph{Multi-premise paragraph promotion (\texttt{paraProm args body}):} Introduces the neutral modality $\S C$ from an arbitrary list of mixed $!$ and $\S$ premises (\texttt{Bs : List (Bool $\times$ LLLTy)}), allowing functorial combination of modal outputs without admitting contraction on $\S$.
@@ -370,7 +421,7 @@ While $\SLLtwo$ bounds duplication by multiplexing rank and $\BLLtwo$ indexes $!
 
 The mechanization proceeds in four layers. First, {\small\texttt{LightLinearLogic\allowbreak{}Core}}, {\small\texttt{LightLinearLogic\allowbreak{}Norm}}, and {\small\texttt{LightLinearLogic\allowbreak{}Confluence}} prove subject reduction (\id{lllStep_preserves_typing}), depth-stratified strong normalization (\id{lllStep_strong_normalization}), local confluence (\id{lllStep_local_confluent}), and Church--Rosser unique normal forms via Newman's lemma (\id{lllSteps_confluent}, \id{lllSteps_unique_nf}). Second, {\small\texttt{LightLinearLogic\allowbreak{}PhaseA}}, {\small\texttt{LightLinearLogic\allowbreak{}PhaseB}}, and {\small\texttt{LightLinearLogic\allowbreak{}Bound}} prove box-depth preservation (\id{lllSteps_preserves_boxDepth}) and split depth-$0$ normalization into Phase~$0a$ (multiplicative/additive/quantifier $\beta$-steps and eliminator commutations) followed by Phase~$0b$ (quadratic contraction/box-merge discharge), yielding Girard's contraction-rank-independent bound $n \le (2S)^{2^{d+1}}$ by induction on box depth $d$. Third, {\small\texttt{LightLinearLogic\allowbreak{}Bound}} and {\small\texttt{LightLinearLogic\allowbreak{}ExpSep}} isolate the exact boundary separating $\LLLtwo$ from multi-premise $\ELLtwo$: normalizing any closed candidate under the context invariant \id{BangOrAlphaCtx} proves $\forall\alpha.\, {!}\alpha \lolli {!}\alpha \lolli {!}(\alpha \otimes \alpha)$ uninhabited in $\LLLtwo$, whereas $\ELLtwo$ (\id{HasELLType} with multi-premise \id{ellBang}) types \id{ellTwoPremiseBang} in \texttt{[propext]} and builds depth-$\le 1$, linear-size ($\le 13n+20$) terms \id{ellRunExp}~$n$ whose every normalizing trace requires $\ge 2^n$ transitions via strict cost-tracking semantics (\id{HasStrictELL}).
 
-Fourth, soundness and completeness ground $\LLLtwo$ directly on physical \id{BinaryMachine} transducers. On the soundness side ({\small\texttt{LightLinearLogic\allowbreak{}Strat}}, {\small\texttt{LightLinearLogic\allowbreak{}Tokens}}, {\small\texttt{LightLinearLogic\allowbreak{}Sound}}, {\small\texttt{LightLinearLogic\allowbreak{}SoundStep}}, and {\small\texttt{LightLinearLogic\allowbreak{}SoundBridge}}), an unchecked stratified depth-$0$ reducer compiles to a Polish-token normalizer \id{normAtDepthTokCapW} certified inside \id{CorePolyTimeFn} via \id{inLLLComputable_to_corePolyTimeFn}, which bridges directly to \id{BMPolyTimeFn} via \id{inLLLComputable_to_bmPolyTimeFn}. On the completeness side ({\small\texttt{LightLinearLogic\allowbreak{}Complete}}, {\small\texttt{LightLinearLogic\allowbreak{}PolyClock}}, {\small\texttt{LightLinear\allowbreak{}LogicFPEquivCore}}, {\small\texttt{LightLinearLogic\allowbreak{}Extract}}, and {\small\texttt{LightLinearLogic\allowbreak{}FPEquiv}}), we encode Church words at modal depth $d$ ($\mathrm{WordLLLAt}\, d := \forall\alpha.\, {!}^d(\alpha \lolli \alpha) \lolli {!}^d(\alpha \lolli \alpha) \lolli \S^d(\alpha \lolli \alpha)$, with $\mathrm{WordLLL} := \mathrm{WordLLLAt}\, 1$), construct Church storage operators (\id{storeWord}, \id{storeNat}) and degree-squaring clocks \id{polyClockLLL}~$c\ d : {!}\mathrm{WordLLL} \lolli \S^{2d+2}(\mathrm{NatLLL}\, 1)$ without $!$-dereliction, represent three-stack machine states via polymorphic paragraph configurations \id{ConfigLLL}~$Q$, fold inputs forward via \texttt{List.foldr} (\id{pushInput}), and extract clean normal-form output words via CPS splicing (\id{extractWordConfigLLL}, \id{wordParaToAtClean}), compiling any clocked \id{BinaryMachine.Program} $(p, c, d)$ to \id{bmProgramLLL}~$p\ c\ d : {!}\mathrm{WordLLL} \lolli \mathrm{WordLLLAt}\,(2d + 8)$ at input depth $d_{\mathrm{in}} = 1$:
+Fourth, soundness and completeness ground $\LLLtwo$ directly on physical \id{BinaryMachine} transducers. On the soundness side ({\small\texttt{LightLinearLogic\allowbreak{}Strat}}, {\small\texttt{LightLinearLogic\allowbreak{}Tokens}}, {\small\texttt{LightLinearLogic\allowbreak{}Sound}}, {\small\texttt{LightLinearLogic\allowbreak{}SoundStep}}, and {\small\texttt{LightLinearLogic\allowbreak{}Sound\allowbreak{}Bridge}}), an unchecked stratified depth-$0$ reducer compiles to a Polish-token normalizer \id{normAtDepthTokCapW} certified inside \id{CorePolyTimeFn} via \texttt{inLLLComputable\_\allowbreak{}to\_corePolyTimeFn}, which bridges directly to \id{BMPolyTimeFn} via \texttt{inLLLComputable\_\allowbreak{}to\_bmPolyTimeFn}. On the completeness side ({\small\texttt{LightLinearLogic\allowbreak{}\{Complete, PolyClock, FPEquivCore, Extract, FPEquiv\}}}), we encode Church words at modal depth $d$ ($\mathrm{WordLLLAt}\, d := \forall\alpha.\, {!}^d(\alpha \lolli \alpha) \lolli {!}^d(\alpha \lolli \alpha) \lolli \S^d(\alpha \lolli \alpha)$, with $\mathrm{WordLLL} := \mathrm{WordLLLAt}\, 1$), construct storage operators (\id{storeWord}, \id{storeNat}) and degree-squaring clocks \id{polyClockLLL}~$c\ d : {!}\mathrm{WordLLL} \lolli \S^{2d+2}(\mathrm{NatLLL}\, 1)$ without $!$-dereliction, represent three-stack machine states via polymorphic paragraph configurations \id{ConfigLLL}~$Q$, fold inputs forward via \texttt{List.foldr} (\id{pushInput}), and extract clean normal-form output words via CPS splicing (\id{extractWordConfigLLL}, \id{wordParaToAtClean}), compiling any clocked \id{BinaryMachine.Program} $(p, c, d)$ to \id{bmProgramLLL}~$p\ c\ d : {!}\mathrm{WordLLL} \lolli \mathrm{WordLLLAt}\,(2d + 8)$ at input depth $d_{\mathrm{in}} = 1$:
 
 \begin{theorem}[Girard--Asperti--Roversi $\LLLtwo = \SLLtwo = \FP$ and $\ELLtwo$ Separation]
 \label{thm:lll}\leavevmode
@@ -453,7 +504,7 @@ theorem hofmann_lfpl_grand_synthesis :
       (∀ {e F}, HasLFPLType .higherOrder [.affine .word] e .word →
         (∀ w, ∃ s, EvalLFPL [.word w] e (.word (F w)) s) → BMExpTimeFn F))
 \end{lstlisting}
-\caption{Excerpt of \texttt{hofmann\_lfpl\_grand\_synthesis} in \texttt{PNP/HofmannLFPL\allowbreak{}Characterization.lean}.}
+\caption{Excerpt of \texttt{hofmann\_lfpl\_grand\_\allowbreak{}synthesis} in \texttt{HofmannLFPL\allowbreak{}Characterization.lean}.}
 \label{fig:lfpl}
 \end{figure}
 
@@ -473,14 +524,162 @@ Across nine modules ({\small\texttt{ElementaryLinearLogic*}}), we formalize dual
 \end{enumerate}
 \end{theorem}
 
+\section{Multi-Tier Word Recurrence, \texorpdfstring{$\PSPACE$}{PSPACE}, and Sup-Interpretations}
+\label{sec:tiered-pspace}
+
+Section~\ref{sec:bc} established two-tier $\BC = \RR = \PVone = \FP$. Our seventh pillar (14 modules, 33,436 lines, 6,343 declarations, 4,791 [75.53\%] choice-free, 6,341 computable [99.97\%], zero \texttt{sorry}s, zero custom axioms) extends tiered recursion along three classical axes: arbitrary finite $k$-tier predicative word recurrence \citep{leivant1993stratified,leivant1994foundational}, simultaneous parameter-substitution $\PSPACE$ \citep{leivant1995substitution,savitch1970relationships}, and Bonfante--Marion--Moyen polynomial sup-interpretations with predicative path orderings \citep{marion2003analysing,marion2006resource,bonfante2011quasi}.
+
+\subsection{Predicative \texorpdfstring{$k$}{k}-Tier Word Recurrence (\texorpdfstring{$\TieredWord_k = \FP$}{TieredWord\_k = FP})}
+\label{subsec:tiered-word}
+
+In {\small\texttt{LeivantTieredWordRec\allowbreak{}Core.lean}} (1,892 lines, 382 declarations) and {\small\texttt{LeivantTieredWordRec\allowbreak{}FPEquiv.lean}} (2,207 lines, 469 declarations), programs \id{TieredWordProg} $\Gamma\ r$ operate over arbitrary finite tier hierarchies $W_0, \dots, W_r$ inhabited uniformly by binary words $\mathrm{Word} = \mathrm{List}\ \mathrm{Bool}$. Unlike $\BC$, there is no separate normal/safe syntax inside a single tier: variable rule \id{var} permits coercion from $\Gamma[i]$ to any $r \le \Gamma[i]$, \id{comp} substitutes tier-matched subprograms, and predicative word recurrence \id{wordRec}~$j\ r\ (hr : r \le j)\ drv\ base\ step_0\ step_1$ recurses on a tier-$(j+1)$ driver \id{drv} with output and step accumulators at tier $r \le j$.
+
+Structural induction derives an explicit additive tier-0 affine bound and arbitrary $k$-tier polynomial bounds on both output length and evaluation steps (\id{evalTieredWithSteps}), while nested squaring cascades \id{iterQuadTier}~$k$ attain exact degree $2^k$ using tiers $0, \dots, k$. Dropping the tier constraint yields \id{UnstratifiedWordProg}~n, into which every \id{TieredWordProg} embeds faithfully (\id{evalUnstrat_embedTiered}), yet unstratified self-doubling \id{exp2Unstrat} and tower iteration \id{iterTowerUnstrat}~$d$ realize lengths $2^{|w|}$ and $\mathrm{wordTower}\ d\ |w|$ outside $\FP$ (\cref{thm:tiered-word}):
+
+\begin{theorem}[Arbitrary-Tier Word Recurrence and Unstratified Tower Escape]
+\label{thm:tiered-word}\leavevmode
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Tier-$0$ affine law and $k$-tier polynomial bounds (\id{tier0_only_affine_length}, \id{tieredWordProg_poly_bound}, \id{iterQuadTier_spec}):} Every $p$ with $p.\mathrm{maxTier} = 0$ has output length $\le \max_i |\rho_i| + C$ and constant steps $\le S$. Every $e : \id{TieredWordProg}\ \Gamma\ r$ satisfies $|\mathrm{eval}(e,\rho)|, \mathrm{steps}(e,\rho) \le c(\sum_i |\rho_i| + 1)^d$, and \id{iterQuadTier}~$k$ satisfies $(\mathrm{iterQuadTier}\, k).\mathrm{maxTier} \le k$ and output length $|w|^{2^k}$.
+  \item \emph{All-tier $\FP$ equivalence and unstratified escape:} For every $k \ge 1$ and $F : \mathrm{Word} \to \mathrm{Word}$,
+  \[
+    \mathrm{InTieredWordComputable}(k, F) \iff \mathrm{BMPolyTimeFn}(F) \iff \mathrm{InBCFunc}(F)
+  \]
+  (\texttt{leivant\_tiered\_\allowbreak{}word\_rec\_iff\_fp}). Conversely, \id{exp2Unstrat} and \id{iterTowerUnstrat}~$d$ ($d \ge 1$) lie outside $\mathrm{BMPolyTimeFn}$ and $\mathrm{InTieredWordComputable}\ k$ for every $k \in \mathbb{N}$ (\texttt{unstratified\_\allowbreak{}rec\_strictly\_exceeds\_fp}).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Parameter-Substitution \texorpdfstring{$\PSPACE$}{PSPACE} (\texorpdfstring{$\TieredSubst = \PSPACE$}{TieredSubst = PSPACE})}
+\label{subsec:tiered-pspace}
+
+Following \citet{leivant1995substitution}, six modules ({\small\texttt{LeivantMarion\allowbreak{}TieredPSpace\{Core,\allowbreak{}Tier1,\allowbreak{}DFS,\allowbreak{}Sound,\allowbreak{}Bridge\}}} and {\small\texttt{LeivantMarion\allowbreak{}TieredPSpace.lean}}; 15,093 lines, 2,747 declarations) capture deterministic polynomial space via simultaneous tier-$0$ parameter substitution. In {\small\texttt{LeivantMarion\allowbreak{}TieredPSpaceSound.lean}}, programs \id{TieredSubstProg}~$m\ n$ read $m$ immutable tier-$1$ inputs alongside $n$ mutable tier-$0$ parameters \id{param}~$j$; the recursion operator \id{substRec} drives binary recursion along a tier-$1$ program \id{drv} while updating all $n$ tier-$0$ parameters along each recursive branch via four substitution vectors $sub_{0f}, sub_{0t}, sub_{1f}, sub_{1t}$ (\id{SubstArgVec}).
+
+For soundness (\id{TieredSubst} $\subseteq \PSPACE$), {\small\texttt{LeivantMarion\allowbreak{}TieredPSpaceCore.lean}} and {\small\texttt{Bridge.lean}} construct zero-growth $4$-symbol arena Turing machines \id{CellTM} compiled inside \id{BinaryMachine} (\id{bmPSpaceWitness_of_rprog}, \id{bmPSpaceWitness_of_sprog}), {\small\texttt{Tier1.lean}} compiles tier-$1$ word expressions into a 12-register machine \id{RProg}~$12$ (\id{compileTier1}), and {\small\texttt{DFS.lean}} implements a bounded depth-first binary frame stack \id{substDfsProg} proving a 1-Lipschitz polynomial space invariant $C(\sum_i |t_{1,i}|+1)^D + \max_j |t_{0,j}|$. For completeness ($\PSPACE \subseteq \TieredSubst$), {\small\texttt{LeivantMarionTieredPSpace.lean}} encodes polynomial-space configurations via \id{encPSpaceCfg} and implements Savitch's \citep{savitch1970relationships} binary reachability halving \id{savitchReachProg} inside \id{substRec} (\id{pspaceDeciderProg}):
+
+\begin{theorem}[Leivant--Marion $\TieredSubst = \PSPACE$ Characterization]
+\label{thm:tiered-pspace}
+For every $e : \id{TieredSubstProg}\ m\ n$, output lengths satisfy $|\mathrm{evalSubst}\, t_1\, e\, t_0| \le C(\sum_i |t_{1,i}|+1)^D + \max_j |t_{0,j}|$ (\texttt{tieredSubstRec\_\allowbreak{}poly\_output\_len}). Compiling via \id{substDfsProg} and \id{CellTM} (\texttt{tieredSubstRec\_\allowbreak{}in\_bm\_pspace}) together with Savitch reachability \id{savitchReachProg} (\texttt{bm\_\allowbreak{}pspace\_\allowbreak{}to\_\allowbreak{}tieredSubst\allowbreak{}Rec}) establishes, for every language $L : \mathrm{Word} \to \mathrm{Bool}$,
+\[
+  \mathrm{InBM\_PSPACE}(L) \iff \mathrm{InTieredSubstPSpace}(L)
+\]
+(\texttt{inBM\_pspace\_iff\_\allowbreak{}tieredSubstRec}, \texttt{leivant\_marion\_\allowbreak{}pspace\_synthesis}), and every $k$-tier word decider embeds into $\PSPACE$: $\mathrm{InTieredWordComputable}\ k\ (\lambda x.\,[L(x)]) \implies \mathrm{InBM\_PSPACE}(L)$ (\texttt{inTieredWordComputable\_\allowbreak{}implies\_inBM\_PSPACE}).
+\end{theorem}
+
+\subsection{Polynomial Sup-Interpretations, Predicative Path Ordering, and the 7-Way Atlas}
+\label{subsec:sup-interp}
+
+Across five modules ({\small\texttt{BonfanteMarion\allowbreak{}Sup\allowbreak{}Interpretations\allowbreak{}\{Core,\allowbreak{}DP,\allowbreak{}Linear,\allowbreak{}Comp\}}} and {\small\texttt{Implicit\allowbreak{}Complexity\allowbreak{}GrandAtlas.lean}}; 14,244 lines, 2,745 declarations), we formalize first-order constructor binary-word rewrite programs \id{FOPProgram} evaluated under call-by-value big-step semantics \id{EvalFOP} \citep{marion2003analysing,marion2006resource,bonfante2011quasi}. Programs are jointly certified by:
+\begin{itemize}[leftmargin=1.5em]
+  \item \emph{Additive polynomial sup-interpretation (\id{PolySupInterp}):} Maps each symbol $f$ to a monotone max-plus/polynomial \id{SupPoly} over constructor weight $1$ satisfying rule dominance $\id{evalSupTerm}\ rhs \le \id{evalSupPatLHS}\ lhs$ without assuming subterm properties or termination (\id{polySupInterp_norm_len_bound}, \id{polySupInterp_main_poly_bound}).
+  \item \emph{Predicative recursive path ordering (\id{PredicativePathOrder}):} Assigns precedence \id{rank}, partitions arguments into normal vs.\ safe via \id{isSafe}, forbids safe-to-normal leaks, and forces lexicographic subpattern decrease along \id{normIdxs} (allowing either linear single recursion or invariant safe parameters for DP memoization).
+\end{itemize}
+
+Ranking functions inductively in \id{BonfanteMarionSupInterpretationsDP.lean} compiles any doubly certified program via bottom-up DP memoization (\id{evalDPFn_spec}) into \id{CorePolyTimeFn}, while \id{Linear.lean}, \id{Comp.lean}, and \id{BonfanteMarionSupInterpretations.lean} compile any 1-input \id{TieredWordProg}~$[1]\ 0$ back into a doubly certified \id{FOPProgram}. Two explicit counterexamples establish that neither certificate is redundant: \id{expTreeCountProg} computes $2^{|w|}$ via unpredicative tree duplication and satisfies \id{LMPOTerminating} \citep{marion2003analysing} while lacking both \id{PolySupInterp} and \id{PredicativePathOrder}, whereas the diverging identity rule \id{loopIdProg} ($\mathrm{loop}(x) \to \mathrm{loop}(x)$) admits constant $\theta(0) = 0$ (\id{loopId_polySupInterp}) yet violates both path orderings:
+
+\begin{theorem}[Bonfante--Marion--Moyen $\SupInterp = \FP$ and Necessity Separations]
+\label{thm:sup-interp}
+For every $F : \mathrm{Word} \to \mathrm{Word}$, $\mathrm{InSupInterpFOPComputable}(F) \iff \mathrm{BMPolyTimeFn}(F)$ (\id{supInterp_predicative_iff_fp}, \id{bonfante_marion_sup_interp_synthesis}). Two concrete counterexamples separate these requirements: \id{expTreeCountProg} admits \id{LMPOTerminating} and computes $w \mapsto 0^{2^{|w|}} \notin \mathrm{BMPolyTimeFn}$ with neither \id{PolySupInterp} nor \id{PredicativePathOrder} (\id{expTreeCount_not_bmPolyTimeFn}), while \id{loopIdProg} admits \id{PolySupInterp} yet diverges on every input (\id{loopId_diverges}) with neither path ordering.
+\end{theorem}
+
+Composing all seven polynomial-time characterizations over physical \id{BinaryMachine}s and bridging \id{BMPSpaceWitness} into height-$3$ iterated exponential clocks (\id{inBM_pspace_implies_bmElementaryBoolFn}) yields the unified master synthesis in {\small\texttt{ImplicitComplexityGrandAtlas.lean}} (\cref{thm:icc-atlas} and \cref{fig:icc-atlas}):
+
+\begin{theorem}[Seven-Way $\FP$ Equivalence and Three-Tier Super-$\FP$ Ladder]
+\label{thm:icc-atlas}
+Every word function $F : \mathrm{Word} \to \mathrm{Word}$ satisfies seven equivalent implicit $\FP$ characterizations (\id{InBCFunc}, $\forall k \ge 1, \id{InTieredWordComputable}\ k$, \id{InSupInterpFOPComputable}, \id{InBLLComputable}, \id{InSLLComputable}, \id{InLLLComputable}, and \id{LFPL1WithPolyDiamonds}, paired with \id{LFPL1ScratchPreserving}) equivalent to \id{BMPolyTimeFn}~$F$ (\id{implicit_complexity_seven_way_fp_equiv}). Simultaneously, \id{implicit_complexity_super_fp_ladder} and \id{implicit_complexity_seven_way_fp_and_pspace_atlas} chain $\FP \subseteq \PSPACE = \TieredSubst \subseteq \FELEMENTARY = \ELLtwo$ with the strict escape witnesses of $\TieredWord$, $\SupInterp$, and $\ELLtwo$/$\LL$.
+\end{theorem}
+
+\begin{figure}[t]
+\begin{lstlisting}
+theorem implicit_complexity_seven_way_fp_and_pspace_atlas :
+    (∀ F : Word → Word,
+      (BMPolyTimeFn F ↔ BellantoniCookFPCharacterization.InBCFunc F) ∧
+      (BMPolyTimeFn F ↔ ∀ k : Nat, 1 ≤ k → InTieredWordComputable k F) ∧
+      (BMPolyTimeFn F ↔ InSupInterpFOPComputable F) ∧
+      (BMPolyTimeFn F ↔ BoundedLinearLogic.InBLLComputable F) ∧
+      (BMPolyTimeFn F ↔ SoftLinearLogic.InSLLComputable F) ∧
+      (BMPolyTimeFn F ↔ LightLinearLogic.InLLLComputable F) ∧
+      (BMPolyTimeFn F ↔ LFPL1WithPolyDiamonds F) ∧
+      (LFPL1ScratchPreserving F ↔ BMPolyTimeFn F ∧ NonSizeIncreasing F)) ∧
+    ((∀ (k : Nat) (L : Word → Bool),
+        InTieredWordComputable k (fun x => [L x]) → LeivantMarionTieredPSpace.InBM_PSPACE L) ∧
+      (∀ (L : Word → Bool),
+        LeivantMarionTieredPSpace.InBM_PSPACE L ↔ LeivantMarionTieredPSpace.InTieredSubstPSpace L) ∧
+      (∀ (L : Word → Bool),
+        LeivantMarionTieredPSpace.InBM_PSPACE L →
+          ELLComputable (fun x => [L x]) ∧ BMElementaryFn (fun x => [L x])) ∧ ...)
+\end{lstlisting}
+\caption{Signature excerpt of \texttt{implicit\_complexity\_seven\_way\_fp\_and\_pspace\_atlas} in \texttt{PNP/ImplicitComplexityGrandAtlas.lean}.}
+\label{fig:icc-atlas}
+\end{figure}
+
+\section{Dual Light Affine Logic (\texorpdfstring{$\DLAL = \FP \subsetneq \ELLtwo$}{DLAL = FP < ELL2}) and Substructural Atlas}
+\label{sec:dlal}
+
+Whereas $\LLLtwo$ (\cref{subsec:lll}) separates polynomial-time duplication from elementary-time duplication using explicit $!$-boxes, $\S$-boxes, and commuting conversions, \citet{baillot2004light,baillot2009light} formulate \textbf{Dual Light Affine Logic ($\DLAL$)} as a minimal dual-context lambda calculus with zero explicit $!$-boxes and zero commuting conversions. Across 12 zero-Mathlib-import modules ({\small\texttt{DualLightAffineLogicCore}} through {\small\texttt{DualLightAffineFPEquiv}} plus {\small\texttt{SubstructuralICCGrandAtlas.lean}}; 30,100 lines, 6,777 declarations, 6,177 [91.15\%] choice-free, 100.0\% computable, zero \texttt{sorry}s, zero custom axioms), we mechanize $\DLAL = \FP$ and its strict separation from $\ELLtwo$.
+
+\subsection{Dual-Context Calculus, Normalization, and Unstratified Blowup}
+\label{subsec:dlal-norm}
+
+In {\small\texttt{DualLightAffineLogicCore.lean}} (3,364 lines, 1,286 declarations), types \id{DLALType} comprise $\{\alpha_i, A \lolli B, A \Rightarrow B, \S A, \forall\alpha.\, A\}$, with $\mathbf{1}$, $A \otimes B$, $!A$, and finite types $\mathrm{FinDLAL}\ n$ encoded impredicatively. Terms \id{DLALTerm} carry two orthogonal de Bruijn namespaces: an intuitionistic context $\Gamma : \mathrm{ImpCtx}$ (\id{lamImp}, \id{appImp}, and captures \texttt{.inl k} inside \texttt{.para}) and an affine linear context $\Delta : \mathrm{LinCtx}$ (\id{var}, \id{lamLin}, \id{appLin}, and \texttt{.inr u} inside \texttt{.para}). Typing \id{HasDLALType} $\Gamma\ \Delta\ t\ A$ uses pointwise splitting \id{CtxSplit} in $\Delta$, unrestricted sharing in $\Gamma$, and promotion-style single-slot arguments (\id{HasDLALImpArg}, blocking depth-$0$ dereliction from $\Gamma$). Four root redexes (\id{betaForall}, \id{betaLin}, \id{betaImp}, \id{betaParaPara}) induce \id{DLALStep}, preserving typing (\id{dlalStep_preserves_typing}) and never increasing modal depth (\id{dlalStep_boxDepth_le} in \texttt{[propext, Quot.sound]}).
+
+In {\small\texttt{DualLightAffineNormalization\{Core,\}.lean}} (6,527 lines, 1,629 declarations), origin-tag tracking (\id{TagTerm}) bounds depth-$0$ reduction quadratically, and recursive normalization yields Baillot--Terui's bound $(|t|+2)^{2^{d+1}}$, strong normalization, and Church--Rosser confluence via Newman's lemma. In {\small\texttt{DualLightAffineUnstratSep.lean}} (1,105 lines, 477 declarations), normal-form shape analysis proves depth-$0$ dereliction uninhabited in $\DLAL$, whereas the simply-typed contractible witness \id{unstratExpTerm}~$n$ ($\le 8n+5$ AST nodes) forces $\ge 2^n$ reduction steps on every path (\cref{thm:dlal-norm}):
+
+\begin{theorem}[$\DLAL$ Polynomial Normalization, Confluence, and Escape Bounds]
+\label{thm:dlal-norm}
+Every typed term $t$ satisfies \id{dlalStep_preserves_typing} and $\mathrm{boxDepth}(t') \le \mathrm{boxDepth}(t)$ (\id{dlalStep_boxDepth_le}), normalizes to a unique typing-preserving normal form $nf$ (\id{dlal_confluent}, \id{dlal_unique_nf}) in $n \le (\mathrm{fullSize}(t)+2)^{2^{\mathrm{boxDepth}(t)+1}}$ steps (\id{dlal_poly_normalization}), and rejects depth-$0$ dereliction: $\neg\exists t,\ \id{HasDLALType}\ []\ []\ t\ (\forall\alpha.\, \S\alpha \lolli \alpha)$ (\id{dlal_dereliction_uninhabited}). Removing paragraph stratification lets linear-size terms \id{unstratExpTerm}~$n$ of size $\le 8n+5$ force $\ge 2^n$ steps (\id{unstrat_exp_blowup}, \id{dlal_fixed_depth_vs_unstratified}).
+\end{theorem}
+
+\subsection{Tokenized Soundness, Three-Stack Compilation, and \texorpdfstring{$\DLAL \subsetneq \ELLtwo$}{DLAL < ELL2}}
+\label{subsec:dlal-fp}
+
+On the soundness side ({\small\texttt{DualLightAffineSound\{Core,Mid,Imp,\}.lean}}; 9,926 lines, 2,389 declarations), preorder token serialization maps type-erased skeletons \id{DLALSkel} into binary words reduced by the pure computable normalizer \id{normAtDepthTokCapW} (certified in zero axioms \texttt{\#[]}), proving \id{CorePolyTimeFn} realizability within budget $C_{\mathrm{gas}} = (\mathrm{fullSize}(P)+10)^{4^{D+1}} + 1$ and buffer $C_{\mathrm{cap}} = 22(2 C_{\mathrm{gas}} + 1)^2$ (\id{inDLALComputable_to_corePolyTimeFn}, \id{dlal_computable_implies_bm_polytime}).
+
+On the completeness side ({\small\texttt{DualLightAffine\{Complete,Kernel,FPEquiv\}.lean}}; 8,154 lines, 906 declarations), binary words occupy $\mathrm{WordDLAL} := \forall\alpha.\, (\alpha \lolli \alpha) \Rightarrow (\alpha \lolli \alpha) \Rightarrow \S(\alpha \lolli \alpha)$ (\id{WordDLALAt}~$d := \S^d \mathrm{WordDLAL}$), degree-squaring clocks \id{polyClockDLAL} lift inputs without dereliction, and polymorphic three-stack machine states \id{ConfigDLAL}~$Q := \forall\alpha\beta.\, (\mathrm{SymDLAL} \lolli \alpha \lolli \alpha) \Rightarrow \S(\mathrm{ContDLAL}\ Q\ \alpha\ \beta) \lolli \S\beta$ compile any clocked \id{BinaryMachine} program $(p,c,d)$ into a closed term \id{bmProgramDLAL}~$p\ c\ d : \mathrm{WordDLAL} \Rightarrow \S^{2d+6}\mathrm{WordDLAL}$:
+
+\begin{theorem}[Baillot--Terui $\DLAL = \FP$ Characterization]
+\label{thm:dlal-fp}
+Every clocked transducer compiles to \id{bmProgramDLAL}~$p\ c\ d$ (\id{bmProgramDLAL_hasType}), and paired with tokenized normalizer \id{normAtDepthTokCapW} (\texttt{\#[]}) proves for all $F : \mathrm{Word} \to \mathrm{Word}$,
+\[
+  \mathrm{InDLALComputable}(F) \iff \mathrm{BMPolyTimeFn}(F)
+\]
+(\id{dlal_iff_bm_polytime}, \id{dlal_fp_synthesis}).
+\end{theorem}
+
+Finally, {\small\texttt{SubstructuralICCGrandAtlas.lean}} (1,024 lines, 90 declarations) constructs an explicit 15-state 3-symbol machine \id{doubleTapeProg} doubling tape runs $w \mapsto \mathrm{replicate}(2^{|w|}, \mathrm{true})$ in $\mathrm{iterExp}(2, |w|+5)$ steps (\id{bmElementaryFn_expReplicate}) while proving via single-step right-tape growth (\id{binaryMachine_executes_right_len_le}) that no polynomial clock computes it (\id{not_bmPolyTimeFn_expReplicate}). Combining this witness with all upstream syntheses yields \cref{thm:sub-atlas} and \cref{fig:sub-atlas}:
+
+\begin{theorem}[Five/Six-Way Linear-Logic $\FP$, Strict $\DLAL \subsetneq \ELLtwo$, and Grand Atlas]
+\label{thm:sub-atlas}
+Over physical \id{BinaryMachine}s, $\DLAL$, $\LLLtwo$, $\SLLtwo$, $\BLLtwo$, $\LFPLone$ (with polynomial $\Diamond$), $\BC$, and $\FP$ all coincide (\id{five_way_linear_logic_fp_equiv}, \id{six_way_icc_fp_equiv}), $\DLAL \subsetneq \ELLtwo$ holds unconditionally via \id{doubleTapeProg} (\id{dlal_strictly_below_ell2}), and \id{substructural_icc_grand_atlas} bundles all six $\FP$ characterizations alongside $\HOLFPL$ ($2^{|w|}$) and full $\LL$ ($\mathrm{Tower}(n)$) separations.
+\end{theorem}
+
+\begin{figure}[t]
+\begin{lstlisting}
+theorem substructural_icc_grand_atlas :
+    (∀ F : Word → Word,
+      (InDLALComputable F ↔ BMPolyTimeFn F) ∧
+      (PNP.LightLinearLogic.InLLLComputable F ↔ BMPolyTimeFn F) ∧
+      (PNP.SoftLinearLogic.InSLLComputable F ↔ BMPolyTimeFn F) ∧
+      (PNP.BoundedLinearLogic.InBLLComputable F ↔ BMPolyTimeFn F) ∧
+      (PNP.HofmannLFPLCharacterization.LFPL1WithPolyDiamonds F ↔ BMPolyTimeFn F) ∧
+      (PNP.BellantoniCookFPCharacterization.InBCFunc F ↔ BMPolyTimeFn F)) ∧
+    ((∀ F : Word → Word, InDLALComputable F → PNP.ElementaryLinearLogic.ELLComputable F) ∧
+      (∃ F : Word → Word, PNP.ElementaryLinearLogic.ELLComputable F ∧ ¬ InDLALComputable F)) ∧
+    (((∀ F : Word → Word, InDLALComputable F ↔ BMPolyTimeFn F) ∧ ...) ∧
+      (∀ {Γ Δ t A}, HasDLALType Γ Δ t A → ∃ nf n, DLALStepsN t n nf ∧ IsDLALNormal nf ∧
+        HasDLALType Γ Δ nf A ∧ n ≤ (fullSize t + 2) ^ (2 ^ (boxDepth t + 1))) ∧
+      (¬ ∃ t, HasDLALType [] [] t ((DLALType.tvar 0).para.lolli (DLALType.tvar 0)).forallTy) ∧ ...)
+\end{lstlisting}
+\caption{Signature excerpt of \texttt{substructural\_\allowbreak{}icc\_\allowbreak{}grand\_\allowbreak{}atlas} in \texttt{SubstructuralICC\allowbreak{}GrandAtlas.lean}.}
+\label{fig:sub-atlas}
+\end{figure}
+
 \section{Related Work}
 \label{sec:related}
 
 \paragraph{Mechanized implicit computational complexity and resource verification.}
-In Coq, \citet{heraud2011formalization} formalized $\BC$ and Cobham's characterization of $\FP$, and \citet{feree2018formal} formalized polynomial-time complexity certificates via sup-interpretations/quasi-interpretations. For Hofmann's $\LFPL$, \citet{beringer2005automatic} and \citet{aspinall2004program} verified Grail bytecode heap consumption in Isabelle/HOL (note that two source docstrings in \texttt{HofmannLFPL*} cite the LPAR~2004 paper as ``Pientka 2003''; the co-author is Olha Shkaravska \citep{beringer2005automatic}), while \citet{nipkow2019amortized} mechanized potential-based amortized complexity in the Isabelle AFP. Most closely related on $\LFPL$ are \citet{atkey2024polynomial}, who mechanized polynomial-time soundness and completeness for a Quantitative Type Theory variant with dependent types in Agda, and \citet{glover2026lfpl}, who mechanized $\LFPL$/$\LFPL^+$ big-step cost-semantics polynomial soundness and suspended-stack Turing completeness in roughly 7,000 lines of Istari. Our $\LFPL$ development complements \citet{glover2026lfpl} and \citet{atkey2024polynomial} by mechanizing (i) concrete pointer-level in-place heap execution (\id{EvalHeapLFPL}, $|H'| = |w|$), (ii) physical 3-symbol \id{BinaryMachine} CEK soundness and simulation, (iii) Hofmann's \citep{hofmann2002strength} higher-order $\HOLFPL$ $2^{|w|}$ stepping-up vs.\ $\DTIME(2^{O(|w|)})$ upper bound, and (iv) direct cross-compilation to $\BC$, $\RR$, $\SLLtwo$, $\BLLtwo$, and $\ELLtwo$.
+In Coq, \citet{heraud2011formalization} formalized $\BC$ and Cobham's characterization of $\FP$, and \citet{feree2018formal} formalized polynomial-time complexity certificates via first-order \emph{quasi-interpretations} under recursive path orders. Our Pillar~7 complements \citet{heraud2011formalization} and \citet{feree2018formal} by formalizing arbitrary finite $k$-tier word recurrence ($\TieredWord_k = \FP$ \citep{leivant1993stratified,leivant1994foundational}), Leivant--Marion parameter-substitution $\PSPACE$ ($\TieredSubst = \PSPACE$ \citep{leivant1995substitution}), and Bonfante--Marion--Moyen additive \emph{sup-interpretations} \citep{marion2006resource,bonfante2011quasi} (which drop the subterm requirement and couple with \id{PredicativePathOrder} and concrete necessity separations \id{expTreeCountProg}/\id{loopIdProg}). For Hofmann's $\LFPL$, \citet{beringer2005automatic} and \citet{aspinall2004program} verified Grail bytecode heap consumption in Isabelle/HOL, while \citet{nipkow2019amortized} mechanized potential-based amortized complexity in the Isabelle AFP. Most closely related on $\LFPL$ are \citet{atkey2024polynomial}, who mechanized polynomial-time soundness and completeness for a Quantitative Type Theory variant with dependent types in Agda, and \citet{glover2026lfpl}, who mechanized $\LFPL$/$\LFPL^+$ big-step cost-semantics polynomial soundness and suspended-stack Turing completeness in roughly 7,000 lines of Istari. Our $\LFPL$ development complements \citet{glover2026lfpl} and \citet{atkey2024polynomial} by mechanizing (i) concrete pointer-level in-place heap execution (\id{EvalHeapLFPL}, $|H'| = |w|$), (ii) physical 3-symbol \id{BinaryMachine} CEK soundness and simulation, (iii) Hofmann's \citep{hofmann2002strength} higher-order $\HOLFPL$ $2^{|w|}$ stepping-up vs.\ $\DTIME(2^{O(|w|)})$ upper bound, and (iv) direct cross-compilation to $\BC$, $\RR$, $\TieredWord$, $\SupInterp$, $\SLLtwo$, $\BLLtwo$, $\LLLtwo$, $\DLAL$, and $\ELLtwo$.
 
 \paragraph{Mechanized linear logic.}
-General linear logic proof theory has been formalized in Rocq by \citet{laurent2026yalla} (\texttt{Yalla}, covering $\mathsf{LL}$, $\mathsf{ILL}$, and $\mathsf{MELL}$ sequent calculi and proof nets), in Coq by \citet{forster2019certified} (proving Minsky-machine undecidability of propositional $\mathsf{eILL}$), in the Isabelle AFP by \citet{smola2024deep} (deep embedding of $\mathsf{ILL}$), and in Lean~4 by \texttt{FormalizedFormalLogic/LinearLogic} \citep{ffl2026linearlogic} (\texttt{ELL/Propositional.lean}, mechanizing classical one-sided propositional $\mathbf{ELL}^0$, $\mathsf{MELL}$, and $\mathsf{LL}$ sequent calculi using \texttt{Classical.choice} in \texttt{Proof.modusPonens}). None of these libraries formalizes second-order polymorphism ($\forall\alpha$), cut-elimination step/size bounds, Turing-machine soundness and completeness, or any of the complexity equivalences $\SLLtwo = \FP$, $\BLLtwo = \FP$, $\LLLtwo = \FP$ \citep{girard1998light,asperti2002intuitionistic}, and $\ELLtwo = \FELEMENTARY$.
+General linear logic proof theory has been formalized in Rocq by \citet{laurent2026yalla} (\texttt{Yalla}, covering $\mathsf{LL}$, $\mathsf{ILL}$, and $\mathsf{MELL}$ sequent calculi and proof nets), in Coq by \citet{forster2019certified} (proving Minsky-machine undecidability of propositional $\mathsf{eILL}$), in the Isabelle AFP by \citet{smola2024deep} (deep embedding of $\mathsf{ILL}$), and in Lean~4 by \texttt{FormalizedFormalLogic/LinearLogic} \citep{ffl2026linearlogic} (\texttt{ELL/Propositional.lean}, mechanizing classical one-sided propositional $\mathbf{ELL}^0$, $\mathsf{MELL}$, and $\mathsf{LL}$ sequent calculi using \texttt{Classical.choice} in \texttt{Proof.modusPonens}). None of these libraries formalizes second-order polymorphism ($\forall\alpha$), cut-elimination step/size bounds, Turing-machine soundness and completeness, or any of the complexity equivalences $\SLLtwo = \FP$, $\BLLtwo = \FP$, $\LLLtwo = \FP$ \citep{girard1998light,asperti2002intuitionistic}, $\DLAL = \FP$ \citep{baillot2004light,baillot2009light}, and $\ELLtwo = \FELEMENTARY$.
 
 \paragraph{Lean~4 complexity and logic ecosystem.}
 Within the broader Lean~4 ecosystem \citep{moura2021lean4,mathlib2020lean}, \texttt{CSLib} \citep{barrett2026cslib} and \citet{mantinband2026pequalnp} (\texttt{open-goat/pequalnp-proofs}) mechanize circuit, randomized, algebraic, and propositional proof complexity, while \texttt{Foundation} \citep{saitou2026mechanizing} mechanizes classical first-order arithmetic and G\"odel's incompleteness theorems. None of these repositories contains implicit computational complexity algebras or linear-logic complexity characterizations.
@@ -488,17 +687,20 @@ Within the broader Lean~4 ecosystem \citep{moura2021lean4,mathlib2020lean}, \tex
 \section{Limitations, Formalization Boundaries, and Conclusion}
 \label{sec:limitations}
 
-Six formalization boundaries should be kept in mind when interpreting our results:
+Nine formalization boundaries should be kept in mind when interpreting our results:
 \begin{enumerate}[leftmargin=1.5em]
   \item \emph{Non-dependent $!_p A$ fragment and $\SLLtwo \hookrightarrow \BLLtwo$ completeness in $\BLLtwo$.} In {\small\texttt{BoundedLinearLogic\allowbreak{}Core}}, \texttt{BLLTy.bang p A} models the non-dependent fragment $!_{x < p} A$ with $x \notin \mathrm{FV}(A)$ (so digging has the product form $!_{p \cdot q} A \lolli {!}_p {!}_q A$, boxes carry $1 \le p$, and free resource variables are implicitly universally quantified as in \citet{girard1992bounded}). Soundness $\BLLtwo \subseteq \FP$ is proved directly via the weighted potential bound and \id{bllStepTokW}, whereas completeness $\FP \subseteq \BLLtwo$ embeds $\SLLtwo \hookrightarrow \BLLtwo$ ({\small\texttt{inSLLComputable\_implies\_\allowbreak{}inBLLComputable}}) and composes with our 10-phase \id{bmProgramSLL} compiler.
   \item \emph{Intuitionistic affine $\LLLtwo$ connectives and modal input/output depths.} In {\small\texttt{LightLinearLogicCore}}, \id{LLLTy} covers $\{\alpha, \mathbf{1}, \lolli, \otimes, \oplus, {!}, \S, \forall\alpha\}$ with affine weakening (intuitionistic $\ILALtwo$ \citep{asperti2002intuitionistic}), omitting additive conjunction $\&$ and primitive $\exists\alpha$. The computability predicate \id{InLLLComputable}~$F$ quantifies existentially over constant input $!$-depth $d_{\mathrm{in}}$ and output $\S$-depth $d_{\mathrm{out}}$; our completeness compiler \id{bmProgramLLL}~$p\ c\ d$ uses $d_{\mathrm{in}} = 1$ and $d_{\mathrm{out}} = 2d + 8$, while the multi-premise $!$ separation compares $\LLLtwo$ directly against the matching $\ELLtwo$ term grammar \id{ELLTerm} in {\small\texttt{LightLinearLogicBound}} and {\small\texttt{LightLinearLogicExpSep}}.
   \item \emph{Affine dual-context $\ELLtwo$ and fixed output box depth.} In \texttt{ElementaryLinearLogicCore}, \id{ELLTy} covers $\{\alpha, \lolli, \otimes, \mathbf{1}, {!}, \forall\alpha\}$ with affine linear weakening, and \id{ELLComputable}~$f$ existentially fixes a constant output box depth $d$ such that $t : \mathrm{Word}_{\ELLtwo} \lolli {!}^d \mathrm{Word}_{\ELLtwo}$ normalizes $\mathrm{app}\ t\ \underline{x}$ to $\mathrm{box}^d(\underline{f(x)})$ for all $x$.
   \item \emph{$\LFPL$ type grammar, $\lfloor|\mathrm{pad}|/4\rfloor$ diamond supply, and $\HOLFPL$ upper bound.} \id{LFPLTy} covers $\{\mathbf{1}, \mathrm{Bool}, \Diamond, \mathrm{Word}, \otimes, \oplus, \lolli\}$ without general inductive trees (\texttt{trec}), \id{LFPL1WithPolyDiamonds} supplies polynomial $\Diamond$ credits via an auxiliary word argument simulating $\lfloor|\mathrm{pad}|/4\rfloor$ transitions, and \cref{thm:lfpl}(2) proves an exponential lower bound ($\ge 2^{|w|}$) and a $\DTIME(2^{O(|w|)})$ upper bound (\id{BMExpTimeFn}) for $\HOLFPL$ without formalizing full $\mathsf{ETIME}$ completeness \citep{hofmann2002strength}.
-  \item \emph{Intuitionistic $\SLLtwo$ connectives and dependent linear types.} \id{SLLTy} covers $\{\alpha, \mathbf{1}, \lolli, \otimes, \oplus, {!}, \forall\alpha\}$, omitting additive conjunction $\&$ and primitive $\exists\alpha$, and dependent linear types \citep{atkey2024polynomial} remain future work beyond the 47 modules presented here.
-  \item \emph{Computability and \texttt{Classical.choice} footprint.} All 26,160 declarations across the 47 modules are 100\% computable (\texttt{0} \id{noncomputable}), and 24,267 (92.8\%) avoid \texttt{Classical.choice} (including 100\% of {\small\texttt{BellantoniCook\allowbreak{}SafeRecCore}}, {\small\texttt{SoftLinearLogic\allowbreak{}\{Core,Norm\}}}, {\small\texttt{BoundedLinearLogic\allowbreak{}\{Core,SubjectReduction,Norm\}}}, and {\small\texttt{ElementaryLinearLogic\allowbreak{}Core}}). The remaining 1,893 declarations (7.2\%) inherit \texttt{Classical.choice} through shared \id{BinaryMachine} and $\PVone$ equivalence lemmas and classical decision steps inside proof-normalization bridges.
+  \item \emph{Intuitionistic $\SLLtwo$ connectives and dependent linear types.} \id{SLLTy} covers $\{\alpha, \mathbf{1}, \lolli, \otimes, \oplus, {!}, \forall\alpha\}$, omitting additive conjunction $\&$ and primitive $\exists\alpha$, and dependent linear types \citep{atkey2024polynomial} remain future work beyond the 73 modules presented here.
+  \item \emph{$\DLAL$ term grammar, existential paragraph depth, and zero commuting conversions.} \id{DLALType} covers $\{\alpha, \lolli, \Rightarrow, \S, \forall\alpha\}$ with impredicative encodings of $\mathbf{1}$, $\otimes$, $!$, and $\mathrm{Fin}_n$, omitting primitive additive connectives and box commuting conversions; \id{InDLALComputable}~$F$ existentially fixes output depth $d_{\mathrm{out}}$, realized at $2d + 6$ by \id{bmProgramDLAL}.
+  \item \emph{Boolean $\PSPACE$ deciders and constructor word rewrite scope.} \id{InBM_PSPACE} and \texttt{InTiered\allowbreak{}SubstPSpace} characterize Boolean decision problems $L : \mathrm{Word} \to \mathrm{Bool}$ over fixed-width zero-growth \id{CellTM} tapes (leaving word-valued $\mathsf{FPSPACE}$ transducers for future work), and \id{InSupInterpFOPComputable} targets first-order binary-word constructor rewrite systems \id{FOPProgram} (omitting general algebraic data types).
+  \item \emph{Computability, two private \texttt{noncomputable} helpers, and \texttt{Classical.choice} footprint.} Across all 73 modules (zero \texttt{maxHeartbeats} overrides), 39,188 of 39,190 declarations (99.99\%) are computable (including 100.0\% of all 47 baseline modules and all 12 $\DLAL$/atlas modules). The remaining two \texttt{noncomputable} definitions are strictly isolated private proof helpers in Pillar~7: \id{tier1OfCorePoly} ({\small\texttt{LeivantMarionTieredPSpace.lean:547}}) inside Savitch completeness and \id{dpRecOracle} ({\small\texttt{BonfanteMarionSupInterpretationsDP.lean:1798}}) bridging computable DP evaluation to \id{EvalFOP}. Choice-free declarations account for 35,155 of 39,190 (89.70\%), including choice-free \id{dlalStep_boxDepth_le} (\texttt{[propext, Quot.sound]}), \id{twiceBad_not_typable} (\texttt{[propext]}), and zero-axiom \id{normAtDepthTokCapW} (\texttt{\#[]}), while 4,035 declarations use \texttt{Classical.choice} via shared \id{BinaryMachine} and classical normalization lemmas.
+  \item \emph{Primary-source bibliographic and header clarifications.} CrossRef verification catches four minor header citation discrepancies in the Lean source docstrings that are normalized here: two docstrings in \texttt{HofmannLFPL*} cite Beringer et al.~\cite{beringer2005automatic} as ``Pientka 2003'' (the co-author is Olha Shkaravska); headers in \id{BonfanteMarionSupInterpretations*} and \id{ImplicitComplexityGrandAtlas} cite Bonfante--Marion--Moyen (\emph{TCS} 412(25)) as pages \texttt{2745--2777}, whereas the published article spans pages \texttt{2776--2796} \citep{bonfante2011quasi} (sup-interpretations were introduced by Marion--P\'echoux \citep{marion2006resource}); \id{LeivantMarionTieredPSpace.lean} cites ``Leivant--Marion (1997)'', corresponding to Leivant--Marion's \emph{CSL~'94} characterization \citep{leivant1995substitution}; and Baillot--Terui's $\DLAL$ papers appeared at \emph{LICS~2004} and in \emph{Information and Computation} 207(1):41--62 (2009) \citep{baillot2004light,baillot2009light}.
 \end{enumerate}
 
-By grounding tiered recursion ($\BC$, $\RR$, $\PVone$), substructural exponentials ($\SLLtwo$, $\BLLtwo$, $\LLLtwo$, $\ELLtwo$), and zero-allocation diamond types ($\LFPLone$, $\HOLFPL$) on a single physical Turing machine model in 111,106 lines of 100\%-computable Lean~4, this suite provides a unified foundation for machine-checked implicit computational complexity and verified resource-bounded compilation.
+By grounding tiered recursion ($\BC$, $\RR$, $\TieredWord_k$, $\TieredSubst = \PSPACE$), polynomial sup-interpretations ($\SupInterp$), substructural exponentials ($\SLLtwo$, $\BLLtwo$, $\LLLtwo$, $\DLAL$, $\ELLtwo$), and zero-allocation diamond types ($\LFPLone$, $\HOLFPL$) on a single physical Turing machine model across 173,875 lines of Lean~4, this suite provides a unified machine-checked foundation for implicit computational complexity and verified resource-bounded compilation.
 
 \paragraph{Acknowledgments and AI Authorship Disclosure.}
 This work was prepared by Josh Liebow-Feeser (\texttt{hello@joshlf.com}). Formalization, proof engineering, and manuscript drafting were conducted with AI-agent assistance acting on Josh Liebow-Feeser's behalf; all theorem statements, definitions, and axiom footprints were mechanically verified in Lean~4.34.0.
@@ -508,84 +710,127 @@ This work was prepared by Josh Liebow-Feeser (\texttt{hello@joshlf.com}). Formal
 \section{Complete Per-Module Kernel Audit}
 \label{app:modules}
 
-\cref{tab:modules-a,tab:modules-b} report the complete Lean~4.34.0 kernel audit across all 47 modules at commit \texttt{49d2f22}. Every module records zero \texttt{sorry}s, zero custom axioms, and zero \texttt{noncomputable} declarations.
+\cref{tab:modules-a,tab:modules-b,tab:modules-c} report the complete Lean~4.34.0 kernel audit across all 73 modules at commit \texttt{c26dc50}. Every module records zero \texttt{sorry}s, zero custom axioms, and zero \texttt{set\_option maxHeartbeats} overrides, with exactly two isolated private \texttt{noncomputable} helpers (\id{tier1OfCorePoly} and \id{dpRecOracle}).
 
 \begin{table}[htbp]
 \centering
-\caption{Per-module kernel audit for \texttt{BellantoniCook*}, \texttt{SoftLinearLogic*}, \texttt{BoundedLinearLogic*}, \texttt{HofmannLFPL*}, and \texttt{ElementaryLinearLogic*} (30 modules, Lean~4.34.0).}
+\caption{Per-module kernel audit for \texttt{BellantoniCook*}, \texttt{SoftLinearLogic*}, \texttt{BoundedLinearLogic*}, \texttt{HofmannLFPL*}, and \texttt{ElementaryLinearLogic*} (30 baseline modules, Lean~4.34.0).}
 \label{tab:modules-a}
 \scriptsize
-\setlength{\tabcolsep}{3.8pt}
-\begin{tabular}{@{}lrrrrrrr@{}}
+\setlength{\tabcolsep}{3.3pt}
+\begin{tabular}{@{}lrrrrrrrr@{}}
 \toprule
-\textbf{Module (\texttt{PNP/})} & \textbf{LoC} & \textbf{Decls} & \textbf{Export.} & \textbf{\texttt{\#[]} Zero} & \textbf{Choice-free} & \textbf{Choice} & \textbf{Comp.} \\
+\textbf{Module (\texttt{PNP/})} & \textbf{LoC} & \textbf{Decls} & \textbf{Export.} & \textbf{\texttt{\#[]} Zero} & \textbf{Choice-free} & \textbf{Choice} & \textbf{Comp.} & \textbf{NC} \\
 \midrule
-\tid{BellantoniCookSafeRecCore}          & 2,316 &   752 &   287 &   233 &   752 &   0 &   752 \\
-\tid{BellantoniCookFPCharacterization}   & 2,496 &   606 &   150 &   191 &   546 &  60 &   606 \\
-\tid{SoftLinearLogicCore}                & 3,326 & 1,104 &   502 &   707 & 1,104 &   0 & 1,104 \\
-\tid{SoftLinearLogicNorm}                & 3,496 & 1,053 &   241 &   651 & 1,053 &   0 & 1,053 \\
-\tid{SoftLinearLogicComplete}            & 3,495 &   790 &   184 &   260 &   735 &  55 &   790 \\
-\tid{SoftLinearLogicTokens}              & 1,716 &   513 &   123 &   240 &   500 &  13 &   513 \\
-\tid{SoftLinearLogicSound}               & 2,723 &   581 &    77 &   248 &   440 & 141 &   581 \\
-\tid{SoftLinearLogicFPEquiv}             & 3,088 &   492 &    42 &   133 &   425 &  67 &   492 \\
-\tid{BoundedLinearLogicCore}             & 1,595 &   691 &   381 &   533 &   691 &   0 &   691 \\
-\tid{BoundedLinearLogicSubjectReduction} & 1,789 &   333 &    81 &   137 &   333 &   0 &   333 \\
-\tid{BoundedLinearLogicNorm}             &   834 &   188 &    43 &    92 &   188 &   0 &   188 \\
-\tid{BoundedLinearLogicConfluence}       & 1,419 &   105 &    65 &    23 &    96 &   9 &   105 \\
-\tid{BoundedLinearLogicStrategy}         &   961 &   137 &    24 &    45 &   128 &   9 &   137 \\
-\tid{BoundedLinearLogicComplete}         &   236 &    12 &     6 &     4 &    11 &   1 &    12 \\
-\tid{BoundedLinearLogicTokens}           &   940 &   131 &    50 &    73 &   102 &  29 &   131 \\
-\tid{BoundedLinearLogicSound}            &   494 &    54 &     9 &    18 &    37 &  17 &    54 \\
-\tid{BoundedLinearLogicFPEquiv}          &   183 &     5 &     5 &     0 &     0 &   5 &     5 \\
-\tid{HofmannLFPLCore}                    & 3,380 & 1,252 &   584 &   765 & 1,225 &  27 & 1,252 \\
-\tid{HofmannLFPLHeapSemantics}           & 2,036 &   912 &   439 &   404 &   879 &  33 &   912 \\
-\tid{HofmannLFPLCostAndMachine}          & 3,048 &   761 &   236 &   400 &   714 &  47 &   761 \\
-\tid{HofmannLFPLCharacterization}        & 2,804 &   578 &   116 &   118 &   499 &  79 &   578 \\
-\tid{ElementaryLinearLogicCore}          & 3,089 & 1,214 &   529 &   839 & 1,214 &   0 & 1,214 \\
-\tid{ElementaryLinearLogicConfluence}    & 1,995 &   237 &    71 &    96 &   230 &   7 &   237 \\
-\tid{ElementaryLinearLogicNorm}          & 3,479 &   998 &   195 &   450 &   968 &  30 &   998 \\
-\tid{ElementaryLinearLogicCombinators}   & 3,387 &   746 &   245 &   385 &   700 &  46 &   746 \\
-\tid{ElementaryLinearLogicComplete}      & 3,447 &   508 &    54 &   130 &   399 & 109 &   508 \\
-\tid{ElementaryLinearLogicSoundnessCore} & 3,211 &   600 &    89 &   207 &   557 &  43 &   600 \\
-\tid{ElementaryLinearLogicSoundness}     & 2,354 &   430 &    41 &    38 &   383 &  47 &   430 \\
-\tid{ElementaryLinearLogicRoundStep}     & 1,484 &   225 &     3 &    56 &   191 &  34 &   225 \\
-\tid{ElementaryLinearLogicEquiv}         & 1,743 &   192 &    37 &    46 &   138 &  54 &   192 \\
+\tid{BellantoniCookSafeRecCore} & 2,316 & 752 & 287 & 233 & 752 & 0 & 752 & 0 \\
+\tid{BellantoniCookFPCharacterization} & 2,496 & 606 & 150 & 191 & 546 & 60 & 606 & 0 \\
+\tid{SoftLinearLogicCore} & 3,326 & 1,104 & 502 & 707 & 1,104 & 0 & 1,104 & 0 \\
+\tid{SoftLinearLogicNorm} & 3,496 & 1,053 & 241 & 651 & 1,053 & 0 & 1,053 & 0 \\
+\tid{SoftLinearLogicComplete} & 3,495 & 790 & 184 & 260 & 735 & 55 & 790 & 0 \\
+\tid{SoftLinearLogicTokens} & 1,716 & 513 & 123 & 240 & 500 & 13 & 513 & 0 \\
+\tid{SoftLinearLogicSound} & 2,723 & 581 & 77 & 248 & 440 & 141 & 581 & 0 \\
+\tid{SoftLinearLogicFPEquiv} & 3,088 & 492 & 42 & 133 & 425 & 67 & 492 & 0 \\
+\tid{BoundedLinearLogicCore} & 1,595 & 691 & 381 & 533 & 691 & 0 & 691 & 0 \\
+\tid{BoundedLinearLogicSubjectReduction} & 1,789 & 333 & 81 & 137 & 333 & 0 & 333 & 0 \\
+\tid{BoundedLinearLogicNorm} & 834 & 188 & 43 & 92 & 188 & 0 & 188 & 0 \\
+\tid{BoundedLinearLogicConfluence} & 1,419 & 105 & 65 & 23 & 96 & 9 & 105 & 0 \\
+\tid{BoundedLinearLogicStrategy} & 961 & 137 & 24 & 45 & 128 & 9 & 137 & 0 \\
+\tid{BoundedLinearLogicComplete} & 236 & 12 & 6 & 4 & 11 & 1 & 12 & 0 \\
+\tid{BoundedLinearLogicTokens} & 940 & 131 & 50 & 73 & 105 & 26 & 131 & 0 \\
+\tid{BoundedLinearLogicSound} & 494 & 54 & 9 & 18 & 38 & 16 & 54 & 0 \\
+\tid{BoundedLinearLogicFPEquiv} & 183 & 5 & 5 & 0 & 0 & 5 & 5 & 0 \\
+\tid{HofmannLFPLCore} & 3,292 & 1,095 & 581 & 704 & 1,073 & 22 & 1,095 & 0 \\
+\tid{HofmannLFPLHeapSemantics} & 1,999 & 910 & 439 & 404 & 880 & 30 & 910 & 0 \\
+\tid{HofmannLFPLCostAndMachine} & 3,048 & 761 & 236 & 400 & 714 & 47 & 761 & 0 \\
+\tid{HofmannLFPLCharacterization} & 2,804 & 578 & 116 & 118 & 499 & 79 & 578 & 0 \\
+\tid{ElementaryLinearLogicCore} & 3,089 & 1,214 & 529 & 839 & 1,214 & 0 & 1,214 & 0 \\
+\tid{ElementaryLinearLogicConfluence} & 1,995 & 237 & 71 & 96 & 230 & 7 & 237 & 0 \\
+\tid{ElementaryLinearLogicNorm} & 3,479 & 998 & 195 & 450 & 968 & 30 & 998 & 0 \\
+\tid{ElementaryLinearLogicCombinators} & 3,387 & 746 & 245 & 385 & 700 & 46 & 746 & 0 \\
+\tid{ElementaryLinearLogicComplete} & 3,447 & 508 & 54 & 130 & 399 & 109 & 508 & 0 \\
+\tid{ElementaryLinearLogicSoundnessCore} & 3,211 & 600 & 89 & 207 & 557 & 43 & 600 & 0 \\
+\tid{ElementaryLinearLogicSoundness} & 2,354 & 430 & 41 & 38 & 383 & 47 & 430 & 0 \\
+\tid{ElementaryLinearLogicRoundStep} & 1,484 & 225 & 3 & 56 & 191 & 34 & 225 & 0 \\
+\tid{ElementaryLinearLogicEquiv} & 1,743 & 192 & 37 & 46 & 138 & 54 & 192 & 0 \\
 \midrule
-\textbf{Subtotal (30 modules)}           & \textbf{66,564} & \textbf{16,200} & \textbf{4,909} & \textbf{7,522} & \textbf{15,238} & \textbf{962} & \textbf{16,200} \\
+\textbf{Subtotal (30 modules)} & \textbf{66,439} & \textbf{16,041} & \textbf{4,906} & \textbf{7,461} & \textbf{15,091} & \textbf{950} & \textbf{16,041} & \textbf{0} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \begin{table}[htbp]
 \centering
-\caption{Per-module kernel audit for \texttt{LightLinearLogic*} (17 modules) and grand total across all 47 ICC modules at commit \texttt{49d2f22} (Lean~4.34.0).}
+\caption{Per-module kernel audit for \texttt{LightLinearLogic*} (17 baseline modules) and Pillars~1--6 subtotal at commit \texttt{c26dc50} (Lean~4.34.0).}
 \label{tab:modules-b}
 \scriptsize
-\setlength{\tabcolsep}{3.8pt}
-\begin{tabular}{@{}lrrrrrrr@{}}
+\setlength{\tabcolsep}{3.3pt}
+\begin{tabular}{@{}lrrrrrrrr@{}}
 \toprule
-\textbf{Module (\texttt{PNP/})} & \textbf{LoC} & \textbf{Decls} & \textbf{Export.} & \textbf{\texttt{\#[]} Zero} & \textbf{Choice-free} & \textbf{Choice} & \textbf{Comp.} \\
+\textbf{Module (\texttt{PNP/})} & \textbf{LoC} & \textbf{Decls} & \textbf{Export.} & \textbf{\texttt{\#[]} Zero} & \textbf{Choice-free} & \textbf{Choice} & \textbf{Comp.} & \textbf{NC} \\
 \midrule
-\tid{LightLinearLogicCore}               & 3,448 & 1,333 &   609 &   908 & 1,321 &  12 & 1,333 \\
-\tid{LightLinearLogicNorm}               & 3,185 &   836 &    66 &   373 &   799 &  37 &   836 \\
-\tid{LightLinearLogicConfluence}         & 3,321 &   331 &     9 &   111 &   293 &  38 &   331 \\
-\tid{LightLinearLogicPhaseA}             & 3,394 & 1,007 &   274 &   427 &   971 &  36 & 1,007 \\
-\tid{LightLinearLogicPhaseB}             & 3,253 &   703 &   131 &   159 &   606 &  97 &   703 \\
-\tid{LightLinearLogicBound}              & 2,639 & 1,160 &   356 &   680 & 1,111 &  49 & 1,160 \\
-\tid{LightLinearLogicExpSep}             & 1,815 &   551 &     4 &   236 &   524 &  27 &   551 \\
-\tid{LightLinearLogicComplete}           & 3,397 &   553 &   102 &   257 &   455 &  98 &   553 \\
-\tid{LightLinearLogicStrat}              & 1,827 &   460 &    28 &   175 &   437 &  23 &   460 \\
-\tid{LightLinearLogicTokens}             & 2,537 &   696 &   119 &   351 &   680 &  16 &   696 \\
-\tid{LightLinearLogicSound}              & 3,131 &   544 &   120 &   244 &   409 & 135 &   544 \\
-\tid{LightLinearLogicSoundStep}          & 3,496 &   562 &    24 &   144 &   460 & 102 &   562 \\
-\tid{LightLinearLogicSoundBridge}        &   800 &   122 &     6 &    25 &    82 &  40 &   122 \\
-\tid{LightLinearLogicPolyClock}          & 1,684 &   170 &    65 &    82 &   117 &  53 &   170 \\
-\tid{LightLinearLogicFPEquivCore}        & 3,212 &   455 &    92 &   191 &   381 &  74 &   455 \\
-\tid{LightLinearLogicExtract}            & 1,854 &   266 &    45 &    70 &   231 &  35 &   266 \\
-\tid{LightLinearLogicFPEquiv}            & 1,549 &   211 &    22 &    53 &   152 &  59 &   211 \\
+\tid{LightLinearLogicCore} & 3,125 & 1,486 & 609 & 1,167 & 1,473 & 13 & 1,486 & 0 \\
+\tid{LightLinearLogicNorm} & 3,185 & 837 & 66 & 374 & 800 & 37 & 837 & 0 \\
+\tid{LightLinearLogicConfluence} & 3,321 & 331 & 9 & 111 & 293 & 38 & 331 & 0 \\
+\tid{LightLinearLogicPhaseA} & 3,075 & 939 & 274 & 430 & 902 & 37 & 939 & 0 \\
+\tid{LightLinearLogicPhaseB} & 3,253 & 703 & 131 & 159 & 606 & 97 & 703 & 0 \\
+\tid{LightLinearLogicBound} & 2,639 & 1,160 & 356 & 680 & 1,111 & 49 & 1,160 & 0 \\
+\tid{LightLinearLogicExpSep} & 1,815 & 551 & 4 & 236 & 524 & 27 & 551 & 0 \\
+\tid{LightLinearLogicComplete} & 3,397 & 553 & 102 & 257 & 455 & 98 & 553 & 0 \\
+\tid{LightLinearLogicStrat} & 1,827 & 460 & 28 & 177 & 437 & 23 & 460 & 0 \\
+\tid{LightLinearLogicTokens} & 2,537 & 696 & 119 & 351 & 680 & 16 & 696 & 0 \\
+\tid{LightLinearLogicSound} & 3,131 & 544 & 120 & 244 & 409 & 135 & 544 & 0 \\
+\tid{LightLinearLogicSoundStep} & 3,496 & 562 & 24 & 144 & 460 & 102 & 562 & 0 \\
+\tid{LightLinearLogicSoundBridge} & 800 & 122 & 6 & 25 & 82 & 40 & 122 & 0 \\
+\tid{LightLinearLogicPolyClock} & 1,684 & 170 & 65 & 82 & 117 & 53 & 170 & 0 \\
+\tid{LightLinearLogicFPEquivCore} & 3,212 & 448 & 85 & 184 & 374 & 74 & 448 & 0 \\
+\tid{LightLinearLogicExtract} & 1,854 & 256 & 44 & 70 & 221 & 35 & 256 & 0 \\
+\tid{LightLinearLogicFPEquiv} & 1,549 & 211 & 22 & 53 & 152 & 59 & 211 & 0 \\
 \midrule
-\textbf{Subtotal (\tid{LightLinearLogic*}, 17 mods)} & \textbf{44,542} & \textbf{9,960} & \textbf{2,072} & \textbf{4,486} & \textbf{9,029} & \textbf{931} & \textbf{9,960} \\
-\textbf{Grand Total (47 modules)}        & \textbf{111,106} & \textbf{26,160} & \textbf{6,981} & \textbf{12,008} & \textbf{24,267} & \textbf{1,893} & \textbf{26,160} \\
+\textbf{Subtotal (\tid{LightLinearLogic*}, 17 mods)} & \textbf{43,900} & \textbf{10,029} & \textbf{2,064} & \textbf{4,744} & \textbf{9,096} & \textbf{933} & \textbf{10,029} & \textbf{0} \\
+\textbf{Subtotal (Pillars~1--6, 47 modules)} & \textbf{110,339} & \textbf{26,070} & \textbf{6,970} & \textbf{12,205} & \textbf{24,187} & \textbf{1,883} & \textbf{26,070} & \textbf{0} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Per-module kernel audit for Pillars~7 and~8 (26 new modules) and grand total across all 73 ICC modules at commit \texttt{c26dc50} (Lean~4.34.0).}
+\label{tab:modules-c}
+\scriptsize
+\setlength{\tabcolsep}{3.3pt}
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+\textbf{Module (\texttt{PNP/})} & \textbf{LoC} & \textbf{Decls} & \textbf{Export.} & \textbf{\texttt{\#[]} Zero} & \textbf{Choice-free} & \textbf{Choice} & \textbf{Comp.} & \textbf{NC} \\
+\midrule
+\tid{LeivantTieredWordRecCore} & 1,892 & 382 & 114 & 50 & 326 & 56 & 382 & 0 \\
+\tid{LeivantTieredWordRecFPEquiv} & 2,207 & 469 & 80 & 147 & 352 & 117 & 469 & 0 \\
+\tid{LeivantMarionTieredPSpaceCore} & 2,696 & 607 & 212 & 249 & 547 & 60 & 607 & 0 \\
+\tid{LeivantMarionTieredPSpaceTier1} & 3,357 & 534 & 76 & 77 & 512 & 22 & 534 & 0 \\
+\tid{LeivantMarionTieredPSpaceDFS} & 3,487 & 546 & 33 & 106 & 519 & 27 & 546 & 0 \\
+\tid{LeivantMarionTieredPSpaceSound} & 1,583 & 423 & 113 & 26 & 400 & 23 & 423 & 0 \\
+\tid{LeivantMarionTieredPSpaceBridge} & 1,081 & 175 & 3 & 28 & 145 & 30 & 175 & 0 \\
+\tid{LeivantMarionTieredPSpace} & 2,889 & 462 & 17 & 99 & 381 & 81 & 461 & 1 \\
+\tid{BonfanteMarionSupInterpretationsCore} & 2,561 & 990 & 435 & 512 & 661 & 329 & 990 & 0 \\
+\tid{BonfanteMarionSupInterpretationsDP} & 3,225 & 412 & 63 & 101 & 223 & 189 & 411 & 1 \\
+\tid{BonfanteMarionSupInterpretationsLinear} & 2,800 & 387 & 123 & 108 & 152 & 235 & 387 & 0 \\
+\tid{BonfanteMarionSupInterpretationsComp} & 2,734 & 576 & 158 & 267 & 448 & 128 & 576 & 0 \\
+\tid{BonfanteMarionSupInterpretations} & 2,584 & 361 & 20 & 51 & 115 & 246 & 361 & 0 \\
+\tid{ImplicitComplexityGrandAtlas} & 340 & 19 & 7 & 1 & 10 & 9 & 19 & 0 \\
+\tid{DualLightAffineLogicCore} & 3,364 & 1,286 & 609 & 866 & 1,260 & 26 & 1,286 & 0 \\
+\tid{DualLightAffineNormalizationCore} & 3,268 & 1,008 & 273 & 622 & 968 & 40 & 1,008 & 0 \\
+\tid{DualLightAffineNormalization} & 3,259 & 621 & 63 & 216 & 605 & 16 & 621 & 0 \\
+\tid{DualLightAffineUnstratSep} & 1,105 & 477 & 119 & 313 & 465 & 12 & 477 & 0 \\
+\tid{DualLightAffineSoundCore} & 2,484 & 858 & 186 & 415 & 834 & 24 & 858 & 0 \\
+\tid{DualLightAffineSoundMid} & 2,430 & 669 & 171 & 368 & 586 & 83 & 669 & 0 \\
+\tid{DualLightAffineSoundImp} & 1,623 & 300 & 14 & 135 & 200 & 100 & 300 & 0 \\
+\tid{DualLightAffineSound} & 3,389 & 562 & 22 & 172 & 451 & 111 & 562 & 0 \\
+\tid{DualLightAffineComplete} & 3,473 & 438 & 155 & 242 & 368 & 70 & 438 & 0 \\
+\tid{DualLightAffineKernel} & 3,170 & 296 & 66 & 144 & 234 & 62 & 296 & 0 \\
+\tid{DualLightAffineFPEquiv} & 1,511 & 172 & 49 & 30 & 138 & 34 & 172 & 0 \\
+\tid{SubstructuralICCGrandAtlas} & 1,024 & 90 & 24 & 17 & 68 & 22 & 90 & 0 \\
+\midrule
+\textbf{Subtotal (Pillars~7--8, 26 mods)} & \textbf{63,536} & \textbf{13,120} & \textbf{3,205} & \textbf{5,362} & \textbf{10,968} & \textbf{2,152} & \textbf{13,118} & \textbf{2} \\
+\textbf{Grand Total (73 modules)} & \textbf{173,875} & \textbf{39,190} & \textbf{10,175} & \textbf{17,567} & \textbf{35,155} & \textbf{4,035} & \textbf{39,188} & \textbf{2} \\
 \bottomrule
 \end{tabular}
 \end{table}
