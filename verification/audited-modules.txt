@@ -26,6 +26,8 @@ PNP.AffineRelativizationBarrier
 PNP.AffineRelativizationCore
 PNP.AgrawalVinayTavenasDepth4Chasm
 PNP.AlekhnovichRazborovExpanderPC
+PNP.AlekhnovichRazborovReductionCore
+PNP.AlekhnovichRazborovWPHardness
 PNP.AlgebraicAutomatabilityHardness
 PNP.AlgebraicBlockLifting
 PNP.AlgebraicChasmAndVPBarrierAtlas
@@ -80,6 +82,7 @@ PNP.AtseriasDalmauWidthDuality
 PNP.AtseriasHakoniemiSizeDegree
 PNP.AuditSupport
 PNP.AvoidAndIntuitionisticBounds
+PNP.BSWWidthBoundedResAutomator
 PNP.BSWWidthSizeAndExpanderRes
 PNP.BellantoniCookFPCharacterization
 PNP.BellantoniCookSafeRecCore
@@ -604,6 +607,7 @@ PNP.PrimitiveDiagonal
 PNP.PrimitiveProofPredicate
 PNP.ProbabilisticBoundedArithmeticAPX1
 PNP.PromotionSelectorCandidate
+PNP.ProofAutomatabilityAlgorithmsAtlas
 PNP.ProofAutomatabilityCore
 PNP.ProofComplexityGenerators
 PNP.ProofComplexityGeneratorsCore
@@ -771,6 +775,7 @@ PNP.TreeCPVsDAGCP
 PNP.TreeEvalCatalyticSpace
 PNP.TreeRefAndBlockDegreeLB
 PNP.TreeRefFormulaAndSatUB
+PNP.TreeResBeamePitassiAutomator
 PNP.TreeResXorAndAtlas
 PNP.UltimateKarpLiptonOM
 PNP.UnaryVsBinaryPigeonholeDichotomy

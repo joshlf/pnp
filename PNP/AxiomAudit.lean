@@ -27,6 +27,8 @@ import PNP.AffineRelativizationBarrier
 import PNP.AffineRelativizationCore
 import PNP.AgrawalVinayTavenasDepth4Chasm
 import PNP.AlekhnovichRazborovExpanderPC
+import PNP.AlekhnovichRazborovReductionCore
+import PNP.AlekhnovichRazborovWPHardness
 import PNP.AlgebraicAutomatabilityHardness
 import PNP.AlgebraicBlockLifting
 import PNP.AlgebraicChasmAndVPBarrierAtlas
@@ -81,6 +83,7 @@ import PNP.AtseriasDalmauWidthDuality
 import PNP.AtseriasHakoniemiSizeDegree
 import PNP.AuditSupport
 import PNP.AvoidAndIntuitionisticBounds
+import PNP.BSWWidthBoundedResAutomator
 import PNP.BSWWidthSizeAndExpanderRes
 import PNP.BellantoniCookFPCharacterization
 import PNP.BellantoniCookSafeRecCore
@@ -605,6 +608,7 @@ import PNP.PrimitiveDiagonal
 import PNP.PrimitiveProofPredicate
 import PNP.ProbabilisticBoundedArithmeticAPX1
 import PNP.PromotionSelectorCandidate
+import PNP.ProofAutomatabilityAlgorithmsAtlas
 import PNP.ProofAutomatabilityCore
 import PNP.ProofComplexityGenerators
 import PNP.ProofComplexityGeneratorsCore
@@ -772,6 +776,7 @@ import PNP.TreeCPVsDAGCP
 import PNP.TreeEvalCatalyticSpace
 import PNP.TreeRefAndBlockDegreeLB
 import PNP.TreeRefFormulaAndSatUB
+import PNP.TreeResBeamePitassiAutomator
 import PNP.TreeResXorAndAtlas
 import PNP.UltimateKarpLiptonOM
 import PNP.UnaryVsBinaryPigeonholeDichotomy

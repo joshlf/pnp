@@ -1,20 +1,10 @@
-ℹ [4084/4128] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [4086/4133] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
   [apply] rwa [upd_ne _ _ rfl]
-✔ [4113/4128] Built PNP.VTC0ToTC0FregeTranslation (15s)
-✔ [4114/4128] Built PNP.VTC0PKTBitVecCore (31s)
-✔ [4115/4128] Built PNP.VTC0PKTReflection (19s)
-✔ [4116/4128] Built PNP.VTC0PKTReflectionAdequacy (9.0s)
-✔ [4117/4128] Built PNP.VTC0PKTReflectionProof (52s)
-✔ [4118/4128] Built PNP.VTC0PKTStepSoundness (49s)
-✔ [4119/4128] Built PNP.VTC0PKTReflectionFinal (50s)
-✔ [4120/4128] Built PNP.VNC1FregeReflectionCore (9.2s)
-✔ [4121/4128] Built PNP.VNC1FregeReflection (15s)
-✔ [4122/4128] Built PNP.VTC0PKTReflectionTheorem (66s)
-✔ [4123/4128] Built PNP.VNC1FregeReflectionProof (63s)
-✔ [4124/4128] Built PNP.VNC1FregeReflectionTheorem (49s)
-✔ [4125/4128] Built PNP.VTC0AndVNC1FregeReflection (11s)
-✔ [4126/4128] Built PNP (4.9s)
-ℹ [4127/4128] Built PNP.AxiomAudit (198s)
-info: PNP/AxiomAudit.lean:890:0: AXIOM_AUDIT_OK declarations=363809 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (4128 jobs).
+✔ [4128/4133] Built PNP.AlekhnovichRazborovReductionCore (3.9s)
+✔ [4129/4133] Built PNP.AlekhnovichRazborovWPHardness (3.8s)
+✔ [4130/4133] Built PNP.ProofAutomatabilityAlgorithmsAtlas (3.4s)
+✔ [4131/4133] Built PNP (4.3s)
+ℹ [4132/4133] Built PNP.AxiomAudit (211s)
+info: PNP/AxiomAudit.lean:895:0: AXIOM_AUDIT_OK declarations=364567 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (4133 jobs).
