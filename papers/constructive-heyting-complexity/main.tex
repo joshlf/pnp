@@ -25,7 +25,7 @@
 \definecolor{leancom}{HTML}{6E7781}
 
 \lstdefinelanguage{Lean4}{
-  morekeywords={theorem,lemma,def,structure,inductive,where,let,in,if,then,else,match,with,fun,by,exact,have,forall,exists,Prop,Type,Nat,Bool,List,Word,true,false,and,or,not},
+  morekeywords={theorem,lemma,def,abbrev,structure,inductive,where,let,in,if,then,else,match,with,fun,by,exact,have,forall,exists,Prop,Type,Nat,Bool,List,Word,Fin,true,false,and,or,not},
   sensitive=true,
   morecomment=[l]{--},
   morecomment=[s]{/-}{-/},
@@ -48,7 +48,7 @@
   columns=fullflexible,
   keepspaces=true,
   showstringspaces=false,
-  literate={∀}{{$\forall$}}1 {∃}{{$\exists$}}1 {→}{{$\to$}}1 {↔}{{$\leftrightarrow$}}1 {∧}{{$\wedge$}}1 {∨}{{$\vee$}}1 {¬}{{$\neg$}}1 {≤}{{$\le$}}1 {≥}{{$\ge$}}1 {≠}{{$\ne$}}1 {⊢}{{$\vdash$}}1 {⊬}{{$\nvdash$}}1 {⊥}{{$\bot$}}1 {⊤}{{$\top$}}1 {⊓}{{$\sqcap$}}1 {⇨}{{$\Rightarrow$}}1 {🡒}{{$\to$}}1 {∼}{{$\sim$}}1 {∈}{{$\in$}}1 {↑}{{$\uparrow$}}1 {φ}{{$\varphi$}}1 {ℕ}{{$\mathbb{N}$}}1 {₁}{{$_1$}}1 {₂}{{$_2$}}1 {⁰}{{$^0$}}1
+  literate={∀}{{$\forall$}}1 {∃}{{$\exists$}}1 {→}{{$\to$}}1 {↔}{{$\leftrightarrow$}}1 {∧}{{$\wedge$}}1 {∨}{{$\vee$}}1 {¬}{{$\neg$}}1 {≤}{{$\le$}}1 {≥}{{$\ge$}}1 {≠}{{$\ne$}}1 {⊢}{{$\vdash$}}1 {⊬}{{$\nvdash$}}1 {⊥}{{$\bot$}}1 {⊤}{{$\top$}}1 {⊓}{{$\sqcap$}}1 {⇨}{{$\Rightarrow$}}1 {⇒}{{$\Rightarrow$}}1 {🡒}{{$\to$}}1 {∼}{{$\sim$}}1 {∈}{{$\in$}}1 {↑}{{$\uparrow$}}1 {⊆}{{$\subseteq$}}1 {φ}{{$\varphi$}}1 {ψ}{{$\psi$}}1 {Γ}{{$\Gamma$}}1 {Δ}{{$\Delta$}}1 {ρ}{{$\rho$}}1 {π}{{$\pi$}}1 {ℕ}{{$\mathbb{N}$}}1 {₁}{{$_1$}}1 {₂}{{$_2$}}1 {⁰}{{$^0$}}1 {¹}{{$^1$}}1 {ᵇ}{{$^b$}}1 {ω}{{$\omega$}}1
 }
 
 \newtheorem{theorem}{Theorem}[section]
@@ -78,6 +78,11 @@
 \newcommand{\PA}{\ensuremath{\mathsf{PA}}}
 \newcommand{\HA}{\ensuremath{\mathsf{HA}}}
 \newcommand{\ISigmaOne}{\ensuremath{\mathsf{I\Sigma_1}}}
+\newcommand{\SOneTwo}{\ensuremath{\mathsf{S}^1_2}}
+\newcommand{\ISOneTwo}{\ensuremath{\mathsf{IS}^1_2}}
+\newcommand{\PVOne}{\ensuremath{\mathsf{PV}_1}}
+\newcommand{\SigmaOneB}{\ensuremath{\Sigma^b_1}}
+\newcommand{\PIND}{\ensuremath{\mathsf{PIND}}}
 \newcommand{\LJ}{\ensuremath{\mathbf{LJ}}}
 \newcommand{\LK}{\ensuremath{\mathbf{LK}}}
 \newcommand{\IPC}{\ensuremath{\mathsf{IPC}}}
@@ -86,7 +91,7 @@
 \newcommand{\NCI}{\ensuremath{\mathsf{NCI}}}
 \newcommand{\DAGRes}{\ensuremath{\mathsf{DAG\text{-}Res}}}
 
-\title{\textbf{Constructive Metamathematics of Search and Arithmetized Complexity in Lean~4}}
+\title{\textbf{Constructive Metamathematics of Search, Bounded Arithmetic, and Arithmetized Complexity in Lean~4}}
 
 \author{Josh Liebow-Feeser\thanks{Email: \texttt{hello@joshlf.com}. Portions of the Lean~4 formalization, refactoring, and manuscript drafting were assisted by AI tools under human architectural supervision, specification review, and automated Lean~4 kernel auditing.}}
 
@@ -96,53 +101,62 @@
 \maketitle
 
 \begin{abstract}
-Formalizing independence and witnessing phenomena in computational complexity requires coordinating intuitionistic metamathematics, computable proof predicates, and concrete Turing-machine models inside a single consistent framework. We present an 88,034-line Lean~4 development spanning 33 modules (16,388 declarations; 10,002 choice-free, 2,906 zero-axiom, 16,251 computable, zero \id{sorry}s, and zero custom axioms) that unifies three pillars. First, we extend the \texttt{Foundation} logic library with native textbook Heyting Arithmetic (\id{TextbookHA}) directly over Gentzen's intuitionistic calculus \id{LJ}, first-order Friedman $A$-translation, native Kleene/Aczel slash realizability yielding consistency, disjunction, and numerical existence properties, and a computable primitive-recursive \id{LK2} proof checker (\id{checkProofPeanoAST}) proved $\ISigmaOne$-equivalent to \texttt{Foundation}'s noncomputable \texttt{Proof Peano}. Second, we give the first proof-assistant formalization of Ben-David and Ebtehaj's Heyting algebra of verifiable search problems, proving exact bidirectional equivalence between pure functional \id{WordExpr} programs and clocked one-tape \id{BinaryMachine} transducers, and we establish intuitionistic propositional soundness, finite-window search-or-refute dichotomies, and unconditional failures of the Law of Excluded Middle and Peirce's law. Third, we formalize physical Turing-machine arithmetized complexity: Kraj\'i\v{c}ek--Pudl\'ak optimal proof systems and a G\"odel-II unprovably sound \id{UNSAT} verifier, bounded \KPT{} student--teacher extraction versus Kreisel's no-counterexample interpretation, a single computable oracle collapsing $\ClassNP^A = \ClassP^A$ on two-tape oracle Turing machines while defeating uniform clock extraction and extensional equivalence in $\PA$, and an \id{OracleRAM}-free two-tape bit-length $\TFNP^O$ and switched $\PPP^O$ separation. We document all encoding choices, consistency-switched oracle caveats, and excluded legacy modules explicitly. No open complexity conjecture is resolved.
+Formalizing independence and witnessing phenomena in computational complexity requires coordinating intuitionistic metamathematics, bounded-arithmetic realizability, computable proof predicates, and concrete Turing-machine models inside a single consistent framework. We present a 91,858-line Lean~4.34.0 development spanning 37 audited modules (18,044 declarations; 11,344 choice-free [62.87\%], 3,715 zero-axiom \texttt{\#[]}, 17,906 computable [99.24\%], zero \id{sorry}s, and zero custom axioms, verified at commit \texttt{6dbc75d}) that unifies four pillars. First, we extend the \texttt{Foundation} logic library with native textbook Heyting Arithmetic (\id{TextbookHA}) directly over Gentzen's intuitionistic calculus \id{LJ}, first-order Friedman $A$-translation, native Kleene/Aczel slash realizability for consistency, disjunction, and numerical existence, and a computable primitive-recursive \id{LK2} proof checker (\id{checkProofPeanoAST}) proved $\ISigmaOne$-equivalent to \texttt{Foundation}'s noncomputable \texttt{Proof Peano}. Second, we formalize Buss's intuitionistic bounded arithmetic $\ISOneTwo$ over single-succedent sequent calculi (\id{IS12Gen}), prove free-cut-free normal-form equivalence, extract explicit $\PVOne$ and clocked \id{BinaryMachine} witnesses across unrestricted cuts and $\SigmaOneB$-$\PIND$, stratify G\"odel--Gentzen and Friedman conservativity across induction-free $\ISOneTwo$, \id{IS12NN}, and \id{IS12NA}, and prove the constructive dichotomy that $\ISOneTwo \vdash \LEM(\SAT)$ places $\SAT \in \ClassP$. Third, we formalize Ben-David and Ebtehaj's Heyting algebra of verifiable search problems natively on clocked one-tape \id{BinaryMachine} transducers, prove exact bidirectional equivalence with the pure functional fragment \id{IsCoreWordExpr}, and establish \IPC{} soundness, finite-window search-or-refute dichotomies, and unconditional failures of \LEM{} and Peirce's law. Fourth, we formalize physical Turing-machine arithmetized complexity: Kraj\'i\v{c}ek--Pudl\'ak optimal proof systems and a G\"odel-II unprovably sound \id{UNSAT} verifier, bounded \KPT{} extraction versus Kreisel's \NCI{}, a computable oracle collapsing $\ClassNP^A = \ClassP^A$ on two-tape oracle Turing machines while defeating uniform clock extraction in $\PA$, and an \id{OracleRAM}-free two-tape bit-length $\TFNP^O$ and switched $\PPP^O$ separation. We document all encoding choices, induction-class boundaries, consistency-switched oracle caveats, and excluded legacy modules explicitly. No open complexity conjecture is resolved.
 \end{abstract}
 
 \section{Introduction}
 \label{sec:intro}
 
-Three strands of metamathematical research connect constructive proof theory with computational complexity:
+Four strands of metamathematical research connect constructive proof theory with computational complexity:
 \begin{enumerate}[leftmargin=1.5em]
   \item \emph{Constructive arithmetic and proof checking:} Establishing $\Pi^0_2$-conservativity of Peano Arithmetic ($\PA$) over Heyting Arithmetic ($\HA$) via Friedman's $A$-translation \citep{friedman1978classically}, proving disjunction and numerical existence properties via Kleene slash realizability \citep{kleene1945interpretation,aczel1968saturated}, and connecting formal derivability to executable primitive-recursive proof checkers.
+  \item \emph{Intuitionistic bounded arithmetic and feasible realizability:} Separating classical $\SOneTwo$ from Buss's intuitionistic $\ISOneTwo$ \citep{buss1986intuitionistic,cook1993functional}, where $\SigmaOneB$-theorems admit polynomial-time $\PVOne$ realizers and feasible disjunction properties while provability of excluded middle collapses predicates into $\ClassP$.
   \item \emph{Intuitionistic reducibility structures for search problems:} Showing that polynomial-time verifiable search problems under mapping reductions form an ideal completion (\id{SearchIdeal}) that is a nontrivial Heyting algebra \citep{bendavid2026metacomplexity}, turning intuitionistic propositional theorems into structural metacomplexity laws.
   \item \emph{Arithmetized proof complexity and clock-extraction independence:} Formalizing Cook--Reckhow and Kraj\'i\v{c}ek--Pudl\'ak optimal proof systems \citep{cook1979relative,krajicek1989propositional}, bounded \KPT{} student--teacher extraction \citep{krajicek1991bounded}, and Hartmanis--Hopcroft independence barriers \citep{hartmanis1976independence,baker1975relativizations} where a polynomial-time verifier or oracle program is sound or total in $\PA$ while no polynomial clock can be proved total.
 \end{enumerate}
 
-In prior Lean~4 developments, these topics were either absent or split across incompatible computational abstractions: arithmetic theories lacked textbook $\HA$ with native implication rules, search-problem reductions relied on high-level term interpreters with non-uniform escape hatches, and arithmetized $\TFNP^O$ separations measured runtime in numeric value instead of bit length on a unit-cost \id{OracleRAM}.
+In earlier Lean~4 developments, these topics were split across incompatible computational abstractions: arithmetic theories lacked textbook $\HA$ with native implication rules, bounded-arithmetic formalizations stopped at free-cut-free $\SigmaOneB$ normal forms without full-formula intuitionistic sequents or realizability, search-problem reductions relied on high-level term interpreters with non-uniform escape hatches, and arithmetized $\TFNP^O$ separations measured runtime in numeric value instead of bit length on a unit-cost \id{OracleRAM}.
 
 \subsection{Contributions}
 
-This paper presents a verified Lean~4 corpus (88,034 lines across 33 modules, audited at zero \id{sorry}s and zero custom axioms) resolving those gaps:
+This paper presents a verified Lean~4.34.0 corpus (91,858 lines across 37 modules, audited at commit \texttt{6dbc75d} with zero \id{sorry}s and zero custom axioms) unifying all four strands on shared clocked Turing-machine models:
 \begin{enumerate}[leftmargin=1.5em]
   \item \textbf{Textbook $\HA$, Friedman conservativity, Kleene slash, and computable \id{LK2} checking (\cref{sec:ha}).} Extending \texttt{Foundation} \citep{saitou2026mechanizing}, \id{TextbookHA} uses native intuitionistic implication (\texttt{Semiformula}$_i$) over \id{LJ} and is proved inter-derivable with both \id{OpenHeyting} and \id{StandardRoot.Heyting}. Native Friedman $A$-translation and \id{SlashTHA} establish $\Pi^0_2$-conservativity, Markov's rule for primitive-recursive predicates, consistency, disjunction, and numerical existence. A zero-axiom \id{PrimrecAST} backend powers \id{checkProofPeanoAST}, proved $\ISigmaOne$-equivalent to \texttt{Foundation}'s noncomputable proof predicate, alongside a certified $\PA$-to-$\HA$ proof translator (\id{i08Convert}).
-  \item \textbf{Physical-TM Heyting lattice of search problems (\cref{sec:search}).} We give the first proof-assistant mechanization of \citet{bendavid2026metacomplexity} grounded natively on clocked one-tape \id{BinaryMachine} transducers (\id{Turing.TM0}), proving exact bidirectional equivalence $\id{CorePolyTimeFn}\; f \leftrightarrow \id{BMPolyTimeFn}\; f$ for the 15-constructor pure functional fragment \id{IsCoreWordExpr}, Heyting adjunction on \id{BMSearchIdeal}, intuitionistic propositional (\IPC{}) soundness, computable finite-window search-or-refute dichotomies ($3(n+1)^2$), GST refuter embedding \citep{gutfreund2007if}, and unconditional failures of \LEM{} and Peirce's law.
+  \item \textbf{Intuitionistic bounded arithmetic $\ISOneTwo$, $\PVOne$ realizability, stratified conservativity, and $\LEM(\SAT)$ (\cref{sec:is12}).} Across four 100\%-computable modules (4,069 lines, 680 declarations, 93.97\% choice-free, zero \id{maxHeartbeats} overrides), we build the parameterized single-succedent calculus \id{IS12Gen} and classical \id{S12Full} over \id{BussForm}, prove choice-free soundness and free-cut-free normal-form equivalence, extract explicit $\PVOne$ and clocked \id{BinaryMachine} witnesses across unrestricted cuts and $\SigmaOneB$-$\PIND$ (\id{is12_feasible_realizability}, \id{is12_sigma1b_witnessing_in_fp}), separate induction-free Friedman conservativity from full-$\PIND$ conservativity into \id{IS12NN} and \id{IS12NA}, and prove \id{is12_proves_sat_lem_implies_sat_in_p} linking $\ISOneTwo$ directly to our physical \id{BinaryMachine} $\SAT$ predicate and Heyting search lattice.
+  \item \textbf{Physical-TM Heyting lattice of search problems (\cref{sec:search}).} We formalize \citet{bendavid2026metacomplexity} natively on clocked one-tape \id{BinaryMachine} transducers (\id{Turing.TM0}), prove exact bidirectional equivalence $\id{CorePolyTimeFn}\; f \leftrightarrow \id{BMPolyTimeFn}\; f$ for the 15-constructor pure functional fragment \id{IsCoreWordExpr}, verify the Heyting adjunction on \id{BMSearchIdeal}, and prove \IPC{} soundness, computable finite-window search-or-refute dichotomies ($3(n+1)^2$), GST refuter embedding \citep{gutfreund2007if}, and unconditional failures of \LEM{} and Peirce's law.
   \item \textbf{Arithmetized proof complexity, \KPT{}/\NCI{}, oracle independence, and physical-TM $\TFNP^O$ (\cref{sec:arith}).} On clocked \id{TM0} and custom two-tape \id{OracleTapeMachine}s, we formalize Kraj\'i\v{c}ek--Pudl\'ak optimality (\id{IsOptimalProofSystem}), a $\PA$-certified optimal enumerator, a G\"odel-II unprovably sound \id{UNSAT} verifier, superpolynomial lower bounds for $\DAGRes$ against grid Tseitin formulas, choice-free bounded \KPT{} extraction versus Kreisel \NCI{}, simultaneous $\ClassNP^A = \ClassP^A$ collapse with clock-extraction and extensional-equality failure (\id{o05}--\id{o09}), and an \id{OracleRAM}-free two-tape bit-length switched $\PPP^O$ separation (\id{tm_bitLength_ppp_switched_separation}) pairing $\PA$-unprovable polynomial runtime with $\HA \vdash \neg\neg\varphi$ and $\HA \nvdash \varphi$.
 \end{enumerate}
 
-\cref{tab:claims} maps each main claim to its verified Lean~4 declaration. \cref{sec:honesty} states all scope limits, consistency-switched oracle caveats, and excluded legacy modules explicitly.
+\cref{tab:claims} maps each main claim to its verified Lean~4 declaration. \cref{sec:honesty} states all scope limits, induction-class boundaries, consistency-switched oracle caveats, and excluded legacy modules explicitly.
 
 \begin{table}[htbp]
 \centering
-\caption{Main claims mapped to verified Lean~4 declarations (all checked with zero \id{sorry}s and zero custom axioms; C-Free denotes \texttt{[propext, Quot.sound]} without \texttt{Classical.choice}).}
+\caption{Main claims mapped to verified Lean~4 declarations at commit \texttt{6dbc75d} (zero \id{sorry}s, zero custom axioms; C-Free denotes at most \texttt{[propext, Quot.sound]} without \texttt{Classical.choice}).}
 \label{tab:claims}
-\small
-\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4.0cm} l >{\raggedright\arraybackslash}X c@{}}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.9cm} l >{\raggedright\arraybackslash}X c@{}}
 \toprule
 \textbf{Claim} & \textbf{Module (\texttt{PNP/})} & \textbf{Lean Declaration} & \textbf{C-Free?} \\
 \midrule
 $\id{TextbookHA} \equiv \id{Heyting}$ & \id{TextbookHAEquivalence} & \id{textbookHA_iff_heyting} & No \\
 Friedman $\Pi^0_2$ conservativity & \id{TextbookHAEquivalence} & \id{textbookHA_primrec_markov_and_conservativity} & No \\
-Kleene slash ED / DP on \id{TextbookHA} & \id{TextbookHAEquivalence} & \id{textbookHA_disjunction_property}, \id{textbookHA_numerical_existence} & No \\
-Computable \id{LK2} checker $\leftrightarrow$ \id{Proof} & \id{PrimitiveProofPredicate} & \id{checkProofBlueprint_eval_iff_proof}, \id{pa_checkProofSigma_iff_proof} & No \\
+Kleene slash ED / DP & \id{TextbookHAEquivalence} & \id{textbookHA_disjunction_property}, \id{textbookHA_numerical_existence} & No \\
+Computable \id{LK2} $\leftrightarrow$ \id{Proof} & \id{PrimitiveProofPredicate} & \id{checkProofBlueprint_eval_iff_proof}, \id{pa_checkProofSigma_iff_proof} & No \\
 $\PA \to \HA$ proof translator & \id{NumericHeytingTranslation} & \id{i08Convert_spec} & No \\
+\midrule
+$\ISOneTwo$ soundness \& normal form & \id{IntuitionisticS12Core} & \id{is12_sound}, \id{is12_embeds_in_s12}, \id{is12_free_cut_free_iff_normal_form} & Yes \\
+$\ISOneTwo$ $\PVOne$ realizability \& \ClassFP{} & \id{IS12PolyTimeWitnessing} & \id{is12_feasible_realizability}, \id{is12_sigma1b_witnessing_in_fp}, \id{is12_feasible_disjunction_property} & No \\
+G\"odel--Gentzen / Friedman $\SOneTwo$ & \id{FriedmanS12ConservationOverIS12} & \id{s12_to_is12_double_negation_conservative}, \id{friedman_basic_conservativity}, \id{friedman_pind_conservativity} & No \\
+$\LEM(\SAT) \to \SAT \in \ClassP$ \& atlas & \id{IntuitionisticBoundedArithAtlas} & \id{is12_feas_strictly_weaker_on_lem}, \id{is12_proves_sat_lem_implies_sat_in_p}, \id{intuitionistic_bounded_arithmetic_grand_atlas} & No \\
+\midrule
 Pure \id{WordExpr} $\leftrightarrow$ \id{BinaryMachine} & \id{HeytingFPBinaryBridge} & \id{corePolyTimeFn_iff_bmPolyTimeFn} & No \\
 \IPC{} soundness, \LEM{}/Peirce fail & \id{HeytingFPBinaryBridge} & \id{bm_ipc_sound_on_search_lattice}, \id{bm_lem_fails_on_search_lattice} & No \\
 Window dichotomy & \id{HeytingFPBinaryBridge} & \id{bm_constructive_search_or_refute_window_dichotomy} & No \\
 Certified optimal enumerator & \id{OptimalProofSystems} & \id{certified_enumerator_optimal_for_certified} & No \\
 Unprovably sound \id{UNSAT} verifier & \id{OptimalProofSystems} & \id{consistency_switched_verifier_unprovable_soundness} & No \\
 Bounded \KPT{} extraction & \id{CoNPQuestionsAndKPT} & \id{kpt_bounded_student_teacher_extraction} & Yes \\
-Same-oracle collapse + \id{Q1}--\id{Q4} fail & \id{OracleCounterexample} & \id{o07_class_collapse_counterexample}, \id{o08_extensional_equality_separation} & No \\
+Same-oracle collapse + \id{Q1}--\id{Q4} & \id{OracleCounterexample} & \id{o07_class_collapse_counterexample}, \id{o08_extensional_equality_separation} & No \\
 Unconditional \id{O09} non-uniformity & \id{OraclePhysicalTransducer} & \id{no_uniform_class_collapsing_solver_unconditional} & No \\
 Physical-TM $\PPP^O$ separation & \id{PhysicalTMArithmetizedTFNP} & \id{tm_bitLength_ppp_switched_separation} & No \\
 \bottomrule
@@ -152,24 +166,26 @@ Physical-TM $\PPP^O$ separation & \id{PhysicalTMArithmetizedTFNP} & \id{tm_bitLe
 \section{Architecture, Kernel Metrics, and Related Work}
 \label{sec:arch}
 
-\cref{fig:arch} shows the dependency flow across the six module groups, and \cref{tab:metrics} reports audited line counts, declaration counts, zero-axiom (\texttt{\#[]}) counts, choice-free counts, and computability metrics gathered via \id{Lean.collectAxioms} and \id{Lean.isNoncomputable}. Of 16,388 non-unsafe declarations across the 33 modules, 10,002 (61.0\%) avoid \id{Classical.choice}, 2,906 carry the empty axiom list \texttt{\#[]}, and 16,251 (99.2\%) are computable. No \id{sorryAx} or user-declared axiom appears anywhere.
+\cref{fig:arch} shows the dependency flow across the module clusters, and \cref{tab:metrics} reports audited line counts, declaration counts, zero-axiom (\texttt{\#[]}) counts, choice-free counts, and computability metrics gathered in Lean~4.34.0 via \id{Lean.collectAxioms} and \id{Lean.isNoncomputable} at commit \texttt{6dbc75d}. Of 18,044 declarations across the 37 modules, 10,596 are exported (non-private), 11,344 (62.87\%) avoid \id{Classical.choice}, 3,715 carry the empty axiom list \texttt{\#[]}, and 17,906 (99.24\%) are computable. No \id{sorryAx} or custom axiom appears anywhere. Exactly 11 of the 37 modules override Lean's default 200,000 heartbeat limit (\id{BoundedTranslation}, \id{PrimitiveProofPredicate}, \id{DAGResolutionWidthSize}, and the 8 \id{PhysicalTM*} files), while all 4 modules in the new $\ISOneTwo$ cluster compile at default heartbeats with 100.0\% computability and 93.97\% choice-freedom.
 
 \begin{figure}[htbp]
 \centering
 \resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[
-  box/.style={draw=black!65, rounded corners=3pt, fill=leanbg, align=center, font=\scriptsize, inner sep=6pt, minimum width=4.6cm},
+  box/.style={draw=black!65, rounded corners=3pt, fill=leanbg, align=center, font=\scriptsize, inner sep=5pt, minimum width=4.6cm},
+  newbox/.style={draw=blue!65!black, thick, rounded corners=3pt, fill=blue!5, align=center, font=\scriptsize, inner sep=5pt, minimum width=5.2cm},
   arr/.style={-{Stealth[length=5pt]}, semithick, draw=black!70}
 ]
   \node[box] (ha)   at (0, 2.8)   {\textbf{HA \& Kleene Slash (9)}\\ \id{TextbookHA}, Friedman, \id{SlashTHA}};
-  \node[box] (tm)   at (5.5, 2.8) {\textbf{Physical Machines (2)}\\ \id{BinaryMachine}, \id{SATCertificate}};
-  \node[box] (ast)  at (11.0, 2.8){\textbf{PrimrecAST \& LK2 (4)}\\ \id{checkProofPeanoAST}, \id{i08Convert}};
+  \node[box] (tm)   at (6.3, 2.8) {\textbf{Physical Machines (2)}\\ \id{BinaryMachine}, \id{SATCertificate}};
+  \node[box] (ast)  at (12.6, 2.8){\textbf{PrimrecAST \& LK2 (4)}\\ \id{checkProofPeanoAST}, \id{i08Convert}};
 
   \node[box] (lat)  at (0, 0.2)   {\textbf{Heyting Search Lattice (3)}\\ \id{BMSearchIdeal}, \IPC{}, \LEM{}/Peirce fail};
-  \node[box] (opt)  at (5.5, 0.2) {\textbf{Optimal Proofs \& KPT (4)}\\ Cook--Reckhow, \DAGRes{}, \KPT{}/\NCI{}};
-  \node[box] (ora)  at (11.0, 0.2){\textbf{Oracle \id{O05}--\id{O09} (3)}\\ \id{OracleTapeMachine}, \id{o08}, \id{O09}};
+  \node[box] (opt)  at (6.3, 0.2) {\textbf{Optimal Proofs \& KPT (4)}\\ Cook--Reckhow, \DAGRes{}, \KPT{}/\NCI{}};
+  \node[box] (ora)  at (12.6, 0.2){\textbf{Oracle \id{O05}--\id{O09} (3)}\\ \id{OracleTapeMachine}, \id{o08}, \id{O09}};
 
-  \node[box] (tfnp) at (5.5, -1.8){\textbf{Physical-TM $\TFNP^O$ (8)}\\ \id{WordVM}, \id{vCodeTMPPP}, switched $\PPP^O$};
+  \node[newbox] (is12) at (2.8, -2.3){\textbf{Intuitionistic $\ISOneTwo$ (4, new)}\\ \id{IS12Gen}, \id{Rz}, \id{IS12NN}/\id{IS12NA}, $\LEM(\SAT)\!\to\!\ClassP$};
+  \node[box]    (tfnp) at (9.8, -2.3){\textbf{Physical-TM $\TFNP^O$ (8)}\\ \id{WordVM}, \id{vCodeTMPPP}, switched $\PPP^O$};
 
   \draw[arr] (ha) -- (lat);
   \draw[arr] (ha.south east) -- (opt.north west);
@@ -178,38 +194,41 @@ Physical-TM $\PPP^O$ separation & \id{PhysicalTMArithmetizedTFNP} & \id{tm_bitLe
   \draw[arr] (tm.south east) -- (ora.north west);
   \draw[arr] (ast.south west) -- (opt.north east);
   \draw[arr] (ast) -- (ora);
-  \draw[arr] (opt) -- (tfnp);
+  \draw[arr] (lat.south east) -- (is12.north west);
+  \draw[arr] (opt.south west) -- (is12.north east);
+  \draw[arr] (opt.south east) -- (tfnp.north west);
   \draw[arr] (ora.south west) -- (tfnp.north east);
 \end{tikzpicture}%
 }
-\caption{Module architecture linking constructive arithmetic, Heyting search lattices, and physical-TM arithmetized complexity across 33 Lean~4 files.}
+\caption{Module architecture linking constructive arithmetic, intuitionistic bounded arithmetic $\ISOneTwo$, Heyting search lattices, and physical-TM arithmetized complexity across 37 Lean~4 files.}
 \label{fig:arch}
 \end{figure}
 
 \begin{table}[htbp]
 \centering
-\caption{Audited Lean~4 metrics across the 33 modules (zero \id{sorry}s, zero custom axioms). \emph{C-Free} counts declarations using at most \texttt{[propext, Quot.sound]}; \emph{Comp} counts computable definitions.}
+\caption{Audited Lean~4.34.0 metrics across all 37 modules at commit \texttt{6dbc75d} (zero \id{sorry}s, zero custom axioms). \emph{C-Free} counts declarations using at most \texttt{[propext, Quot.sound]}; \emph{Comp.} counts computable definitions.}
 \label{tab:metrics}
-\small
-\setlength{\tabcolsep}{4pt}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
 \begin{tabular}{@{}l r r r r r r r r@{}}
 \toprule
-\textbf{Module Cluster (Files)} & \textbf{LoC} & \textbf{Decls} & \textbf{Exp.} & \textbf{\texttt{\#[]}} & \textbf{C-Free} & \textbf{Choice} & \textbf{Comp.} & \textbf{Noncomp.} \\
+\textbf{Module Cluster (Files)} & \textbf{LoC} & \textbf{Decls} & \textbf{Exp.} & \textbf{\texttt{\#[]}} & \textbf{C-Free} & \textbf{Choice} & \textbf{Comp.} & \textbf{NC} \\
 \midrule
-HA \& Kleene Slash (9)         & 7,154  & 1,376  & 1,007 & 175   & 789    & 587   & 1,364  & 12 \\
-PrimrecAST \& LK2 Checker (4)  & 6,677  & 1,564  & 1,235 & 586   & 704    & 860   & 1,560  & 4 \\
-Heyting Search Lattice (3)     & 13,965 & 3,168  & 1,881 & 778   & 2,092  & 1,076 & 3,167  & 1 \\
-Optimal Proofs \& KPT/NCI (6)  & 22,248 & 3,730  & 2,472 & 650   & 2,516  & 1,214 & 3,692  & 38 \\
-Oracle \id{O05}--\id{O09} (3)  & 16,159 & 2,749  & 177   & 302   & 2,179  & 570   & 2,736  & 13 \\
-Physical-TM $\TFNP^O$ (8)      & 21,831 & 3,801  & 2,446 & 415   & 1,722  & 2,079 & 3,732  & 69 \\
+HA \& Kleene Slash (9)              &  7,154 &  1,469 &  1,099 &   205 &    865 &   604 &  1,457 &  12 \\
+PrimrecAST \& LK2 Checker (4)       &  6,677 &  1,667 &  1,337 &   662 &    791 &   876 &  1,663 &   4 \\
+Intuitionistic $\ISOneTwo$ (4, new) &  4,069 &    680 &    590 &   237 &    639 &    41 &    680 &   0 \\
+Heyting Search Lattice (3)          & 13,965 &  3,528 &  2,236 &   980 &  2,366 & 1,162 &  3,527 &   1 \\
+Optimal Proofs \& KPT/NCI (6)       & 22,248 &  3,994 &  2,725 &   817 &  2,761 & 1,233 &  3,956 &  38 \\
+Oracle \id{O05}--\id{O09} (3)       & 16,063 &  2,724 &    183 &   361 &  2,148 &   576 &  2,711 &  13 \\
+Physical-TM $\TFNP^O$ (8)           & 21,682 &  3,982 &  2,426 &   453 &  1,774 & 2,208 &  3,912 &  70 \\
 \midrule
-\textbf{Total (33 modules)}    & \textbf{88,034} & \textbf{16,388} & \textbf{9,218} & \textbf{2,906} & \textbf{10,002} & \textbf{6,386} & \textbf{16,251} & \textbf{137} \\
+\textbf{Total (37 modules)}         & \textbf{91,858} & \textbf{18,044} & \textbf{10,596} & \textbf{3,715} & \textbf{11,344} & \textbf{6,700} & \textbf{17,906} & \textbf{138} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \paragraph{Related Formalizations.}
-Our arithmetic pillar builds directly on the \id{FormalizedFormalLogic/Foundation} library \citep{saitou2026mechanizing}, which provides classical \id{PeanoMinus}, $\ISigmaOne$, \id{Peano}, G\"odel's incompleteness theorems, and the intuitionistic sequent calculus \id{FirstOrder.LJ}, while leaving textbook Heyting Arithmetic (tracked as \texttt{Foundation} issue~\#702) unformalized. \citet{forster2021completeness} analyze first-order completeness constructively in Coq/Rocq. On the lattice side, \citet{pawlowski2026medvedev} formalizes the classical Medvedev lattice of mass problems in Lean~4 (\id{Haptism89/medvedev-lean}) to prove $\Pi^0_1$-completeness of Medvedev logic, whereas we formalize Ben-David and Ebtehaj's polynomial-time search-problem Heyting algebra \citep{bendavid2026metacomplexity}. On the complexity side, \texttt{CSLib} \citep{barrett2026cslib} and \id{open-goat/pequalnp-proofs} \citep{mantinband2026pequalnp} (built on Lean~4 \citep{moura2021lean4} and \texttt{mathlib4} \citep{mathlib2020lean}) mechanize \DAGRes{}, \textsf{Cook--Levin}, and Baker--Gill--Solovay, while \citet{chen2025unprovability} establish unprovability of circuit lower bounds in intuitionistic $\mathsf{S}^1_2$. Notably, our \id{OptimalProofSystems} formalization of Cook--Reckhow and Kraj\'i\v{c}ek--Pudl\'ak optimality (\citeyear{krajicek1989propositional}) has since been upstreamed and merged into \id{cslib-frontier} (\texttt{\#9107}, \id{Optimal.lean}, commit \texttt{7479b114f069}, with the padding converse submitted in \texttt{\#9157}). To our knowledge, textbook \HA{} with Friedman/Kleene-slash metamathematics, computable \id{LK2} proof checking tied to \texttt{Foundation}'s \id{Proof}, Ben-David--Ebtehaj's search-problem lattice, and two-tape physical-TM $\TFNP^O$ independence have no prior mechanization in Lean~4 or other proof assistants.
+Our arithmetic pillar builds directly on the \id{FormalizedFormalLogic/Foundation} library \citep{saitou2026mechanizing}, which provides classical \id{PeanoMinus}, $\ISigmaOne$, \id{Peano}, G\"odel's incompleteness theorems, and the intuitionistic sequent calculus \id{FirstOrder.LJ}, while leaving textbook Heyting Arithmetic (tracked as \texttt{Foundation} issue~\#702) unformalized. \citet{forster2021completeness} analyze first-order completeness constructively in Coq/Rocq. On the bounded-arithmetic side, \citet{buss1986intuitionistic} introduced intuitionistic $\ISOneTwo$ and $\PVOne$ realizability, \citet{cook1993functional} developed higher-type $\mathrm{IPV}^\omega$, and \citet{chen2025unprovability} proved unprovability of circuit lower bounds in intuitionistic $\SOneTwo$; our four $\ISOneTwo$ modules connect first-order $\ISOneTwo$ directly to $\mathrm{IPV}^\omega$ and clocked physical \id{BinaryMachine} transducers. On the lattice side, \citet{pawlowski2026medvedev} formalizes the classical Medvedev lattice of mass problems in Lean~4 (\id{Haptism89/medvedev-lean}) to prove $\Pi^0_1$-completeness of Medvedev logic, whereas we formalize Ben-David and Ebtehaj's polynomial-time search-problem Heyting algebra \citep{bendavid2026metacomplexity}. On the complexity side, \texttt{CSLib} \citep{barrett2026cslib} and \id{open-goat/pequalnp-proofs} \citep{mantinband2026pequalnp} (built on Lean~4 \citep{moura2021lean4} and \texttt{mathlib4} \citep{mathlib2020lean}) mechanize \DAGRes{}, \textsf{Cook--Levin}, and Baker--Gill--Solovay. Notably, our \id{OptimalProofSystems} formalization of Cook--Reckhow and Kraj\'i\v{c}ek--Pudl\'ak optimality (\citeyear{krajicek1989propositional}) has been upstreamed and merged into \id{cslib-frontier} (\texttt{\#9107}, \id{Optimal.lean}, commit \texttt{7479b114f069}, alongside the padding converse in \texttt{\#9157}). Our 37 modules unify textbook \HA{} with Friedman/Kleene-slash metamathematics, computable \id{LK2} proof checking tied to \texttt{Foundation}'s \id{Proof}, first-order intuitionistic $\ISOneTwo$ realizability and conservativity, Ben-David--Ebtehaj's search-problem lattice, and two-tape physical-TM $\TFNP^O$ independence on shared machine models.
 
 \section{Constructive Metamathematics of \texorpdfstring{$\HA$}{HA} and Computable Proof Checking}
 \label{sec:ha}
@@ -265,7 +284,82 @@ From \id{textbookHA_glue} ($\id{TextbookHA} \vdash A \to \id{GlueTHA}\; A$), \id
 \end{theorem}
 
 \paragraph{Feasibly constructive higher-type bridge ($\mathrm{PV}^\omega$ and $\mathrm{IPV}^\omega$).}
-Companion published modules \id{CookUrquhartPVOmegaCore} (1,539 lines) and \id{CookUrquhartIPVOmegaRealizability} (3,246 lines) extend this constructive realizability program from unbounded $\HA$ to \citet{cook1993functional}'s higher-type feasible lambda calculus $\mathrm{PV}^\omega$ and intuitionistic bounded arithmetic $\mathrm{IPV}^\omega$. Using choice-free Kripke normalization-by-evaluation (\id{eval_symEval}), closed first-order $\mathrm{PV}^\omega$ terms compile into clocked \id{BinaryMachine} transducers (\id{pvOmega_first_order_compiles_to_bm_fp}), while modified realizability, $q$-realizability, and G\"odel Dialectica $D$-interpretation (\id{ipvOmega_q_realizability}, \id{ipvOmega_dialectica_interpretation}) yield polynomial-time witnesses, feasible disjunction and existence properties, and $\mathrm{PV}_1$ conservativity (\id{ipvOmega_conservative_over_pv1}) unified with \id{TextbookHAEquivalence} (\id{cook_urquhart_ipvOmega_and_ha_unification_synthesis}).
+Companion published modules \id{CookUrquhartPVOmegaCore} (1,539 lines) and \id{CookUrquhartIPVOmegaRealizability} (3,246 lines) extend this constructive realizability program from unbounded $\HA$ to \citet{cook1993functional}'s higher-type feasible lambda calculus $\mathrm{PV}^\omega$ and intuitionistic bounded arithmetic $\mathrm{IPV}^\omega$. Using choice-free Kripke normalization-by-evaluation (\id{eval_symEval}), closed first-order $\mathrm{PV}^\omega$ terms compile into clocked \id{BinaryMachine} transducers (\id{pvOmega_first_order_compiles_to_bm_fp}), while modified realizability, $q$-realizability, and G\"odel Dialectica $D$-interpretation (\id{ipvOmega_q_realizability}, \id{ipvOmega_dialectica_interpretation}) yield polynomial-time witnesses, feasible disjunction and existence properties, and $\PVOne$ conservativity (\id{ipvOmega_conservative_over_pv1}) unified with \id{TextbookHAEquivalence} (\id{cook_urquhart_ipvOmega_and_ha_unification_synthesis}).
+
+\section{Intuitionistic Bounded Arithmetic \texorpdfstring{$\ISOneTwo$}{IS\^{}1\_2}: Witnessing, Conservativity, and \texorpdfstring{$\LEM(\SAT)$}{LEM(SAT)}}
+\label{sec:is12}
+
+To bring the constructive metamathematics of \cref{sec:ha} into first-order polynomial-time bounded arithmetic alongside higher-type $\mathrm{IPV}^\omega$, four new 100\%-computable modules (\id{IntuitionisticS12Core}, 1,249 lines / 258 decls; \id{IS12PolyTimeWitnessing}, 1,126 lines / 149 decls; \id{FriedmanS12ConservationOverIS12}, 1,458 lines / 265 decls; and \id{IntuitionisticBoundedArithAtlas}, 236 lines / 8 decls; total 4,069 lines, 680 declarations, 639 [93.97\%] choice-free, zero \id{noncomputable}, and zero \id{maxHeartbeats} overrides) formalize Buss's intuitionistic bounded arithmetic $\ISOneTwo$ \citep{buss1986intuitionistic} over the \id{BussForm} language of Cobham $\PVOne$ terms with bounded and sharply bounded quantifiers.
+
+\subsection{Full Single-Succedent \texorpdfstring{$\ISOneTwo$}{IS\^{}1\_2}, Normal Forms, and Embeddings}
+
+Companion module \id{BussS12WitnessingCore} defines free-cut-free normal-form calculi \id{IS12Proof} and \id{S12Proof} restricted to $\SigmaOneB$ sequents. \id{IntuitionisticS12Core} generalizes this to arbitrary bounded formulas and unrestricted cuts through a single parameterized single-succedent calculus \id{IS12Gen} paired with classical multi-succedent \id{S12Full}:
+
+\begin{definition}[$\ISOneTwo$ Calculus Family and Normal-Form Equivalence]
+\label{def:is12-calc}
+In \id{IntuitionisticS12Core}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \id{IS12Gen}~\texttt{feas}~\texttt{cutSig}~\texttt{pm}~$\Gamma\; C$ is a single-succedent intuitionistic sequent calculus over all \id{BussForm} formulas with three switches: \texttt{feas} restricts $\to$-introduction to sharply bounded antecedents and $\forall y \le t$-elimination to content-free (\id{IsCF}) or sharply bounded bodies; \texttt{cutSig} restricts cut formulas to $\SigmaOneB$; and $\texttt{pm} : \id{PindMode}$ selects no induction (\texttt{.none}), $\SigmaOneB$-$\PIND$ (\texttt{.sigma}), or $\SigmaOneB$-$\PIND$ plus $\PIND$ for G\"odel--Gentzen images of $\SigmaOneB$ formulas (\texttt{.sigmaGG}). Standard abbreviations set $\id{IS12Full} := \id{IS12Gen}\;\texttt{false}\;\texttt{false}\;\texttt{.sigma}$, $\id{IS12Feas} := \id{IS12Gen}\;\texttt{true}\;\texttt{false}\;\texttt{.sigma}$, $\id{IS12FreeCutFree} := \id{IS12Gen}\;\texttt{false}\;\texttt{true}\;\texttt{.sigma}$, and $\id{IS12NN} := \id{IS12Gen}\;\texttt{false}\;\texttt{false}\;\texttt{.sigmaGG}$.
+  \item Classical \id{S12Full}~\texttt{ind}~$\Gamma\;\Delta$ is multi-succedent $\LK$ over all bounded formulas with unrestricted cuts and optional $\SigmaOneB$-$\PIND$ (\texttt{ind}).
+  \item Choice-free theorems (\texttt{[propext, Quot.sound]} or \texttt{[propext]}) prove standard-model soundness and consistency (\id{is12_sound}, \id{is12_consistent}), monotonicity and classical embedding $\id{IS12Proof} \subseteq \id{IS12Feas} \subseteq \id{IS12Full} \subseteq \id{S12Full}\;\texttt{true}$ (\id{is12_normal_form_embeds}, \id{is12_feas_to_full}, \id{is12_embeds_in_s12}), exact free-cut-free normal-form equivalence on $\SigmaOneB$ sequents ($\id{IS12FreeCutFree}\;\Gamma\;C \leftrightarrow \id{IS12Proof}\;\Gamma\;C$, \id{is12_free_cut_free_iff_normal_form}), classical excluded middle $\id{S12Full}\;\texttt{false}\;[]\;[\varphi \vee \neg\varphi]$ (\id{s12_full_proves_lem}), and intuitionistic double-negated excluded middle $\id{IS12Gen}\;\texttt{true}\;\texttt{false}\;\texttt{.none}\;[]\;(\neg\neg(\varphi \vee \neg\varphi))$ (\id{is12_proves_double_negated_lem}).
+\end{enumerate}
+\end{definition}
+
+\subsection{Polynomial-Time \texorpdfstring{$\PVOne$}{PV\_1} Realizability and Feasible Witnessing}
+
+Instead of relying on syntactic free-cut elimination, \id{IS12PolyTimeWitnessing} defines Buss-style numeric realizability $\id{Rz}\;\rho\;w\;\varphi$ directly on all bounded formulas: existentials and conjunctions are realized by pairs, sharply bounded universals by fixed-width sequences (\id{seqGetNat}), $\SigmaOneB \vee \SigmaOneB$ disjunctions by Buss's untagged witnesses (tagged pairs otherwise), content-free formulas (\id{IsCF}: atoms, negations, bounded universals) by truth alone (\id{rz_cf_iff}), and implications $\varphi \to \psi$ by realizers of $\psi$ valid whenever $\varphi$ holds. Structural induction over \id{IS12Gen}~\texttt{true}~\texttt{cutSig}~\texttt{pm} handles unrestricted cuts by $\PVOne$ composition and $\SigmaOneB$-$\PIND$ by Cobham limited recursion on notation with polynomial witness trimming (\id{trimWitnessFunc}):
+
+\begin{theorem}[Feasible $\PVOne$ Realizability, $\ClassFP$ Witnessing, and Disjunction Property]
+\label{thm:is12-witness}
+In \id{IS12PolyTimeWitnessing}, for arbitrary \texttt{cutSig} and $\texttt{pm} : \id{PindMode}$:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Unrestricted-cut realizability (\id{is12_feasible_realizability}):} Every derivation $\pi$ of \id{IS12Gen} \texttt{true} \texttt{cutSig} \texttt{pm} $\Gamma\;C$ yields a single Cobham $\PVOne$ function mapping realizers of $\Gamma$ to a realizer of $C$.
+  \item \emph{Feasible existence and $\SigmaOneB$-witnessing in $\ClassFP$:} Every derivation of $\exists y \le t(\vec{x}),\,\varphi(\vec{x},y)$ (for arbitrary bounded $\varphi$) yields an explicit $\PVOne$ witness function (\id{is12_feasible_existence_property}). For unary $\SigmaOneB$ formulas, \id{is12_sigma1b_witnessing_in_fp} compiles the $\PVOne$ witness to a clocked one-tape \id{BinaryMachine} transducer $g$ (\id{BMPolyTimeFn}) satisfying $\id{bitsToNat}(g(\id{natToBits}\;x)) \le t(x)$ and $\varphi(x, \id{bitsToNat}(g(\id{natToBits}\;x)))$ for all $x \in \mathbb{N}$. A non-vacuous $\PIND$ instance (\id{concrete_pind_realizer_computes_identity}) extracts the identity $\PVOne$ function from a concrete $\SigmaOneB$-$\PIND$ proof of $\exists y \le x,\, y = x$.
+  \item \emph{Feasible disjunction property (\id{is12_feasible_disjunction_property}):} Every derivation $\pi : \id{IS12Gen}\;\texttt{true}\;\texttt{cutSig}\;\texttt{pm}\;[]\;(\varphi \vee \psi)$ yields a $\PVOne$ decider $d$ such that $d(\rho) = 0 \implies \varphi(\rho)$ and $d(\rho) \ne 0 \implies \psi(\rho)$ for all assignments $\rho$.
+\end{enumerate}
+\end{theorem}
+
+\subsection{Stratified G\"odel--Gentzen and Friedman Conservativity}
+
+\id{FriedmanS12ConservationOverIS12} implements both the G\"odel--Gentzen negative translation $\varphi \mapsto \id{gg}\;\varphi$ (leaving decidable atoms fixed and translating $\vee$, $\exists y \le t$, and $\exists y \le |t|$ via De Morgan duals) and Friedman's $A$-translation $\id{atr}\;A\;\varphi$ ($\bot \mapsto A$, $P \mapsto P \vee A$, $\neg\varphi \mapsto \varphi^A \to A$) over \id{BussForm}. Because negative translation of $\SigmaOneB$-$\PIND$ produces induction for negated formulas (\texttt{.sigmaGG}, i.e., \id{IS12NN}) and Friedman's $A$-translation inserts $A$ into negative positions of those induction formulas, the formalization states the exact induction class of each target theory explicitly:
+
+\begin{theorem}[G\"odel--Gentzen and Friedman Conservativity Across Induction Classes]
+\label{thm:is12-cons}
+In \id{FriedmanS12ConservationOverIS12}, let \id{IsPosEx} denote the positive existential fragment of $\SigmaOneB$ built from quantifier-free formulas (\id{IsOpen}) via $\wedge$, $\vee$, $\exists y \le t$, and $\exists y \le |t|$, and set $\id{nnMode}\;\texttt{true} = \texttt{.sigmaGG}$ and $\id{nnMode}\;\texttt{false} = \texttt{.none}$:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Negative translation and open conservativity:} Every classical derivation $\id{S12Full}\;\texttt{ind}\;\Gamma\;\Delta$ translates to $\id{IS12Gen}\;\texttt{false}\;\texttt{false}\;(\id{nnMode}\;\texttt{ind})\;(\Gamma^{\mathrm{N}}, \neg\Delta^{\mathrm{N}})\;\bot$ (\id{s12_double_negation_to_is12}). Every quantifier-free classical theorem $\theta$ is directly provable in the same intuitionistic target (\id{s12_open_conservative}), and every positive existential classical theorem $B$ satisfies $\neg\neg B$ there (\id{s12_to_is12_double_negation_conservative}; for \id{S12Full}~\texttt{true}, the target is \id{IS12NN}).
+  \item \emph{Induction-free Friedman conservativity (\id{friedman_basic_conservativity}):} Every positive existential theorem $B$ of induction-free classical $\id{S12Full}\;\texttt{false}$ is directly provable in induction-free intuitionistic $\id{IS12Gen}\;\texttt{false}\;\texttt{false}\;\texttt{.none}$.
+  \item \emph{Full-$\PIND$ Friedman conservativity into \id{IS12NA} (\id{atr_sound_pind}, \id{friedman_pind_conservativity}):} Defining \id{IS12NA} as full intuitionistic $\ISOneTwo$ logic over $\mathsf{BASIC}$ augmented with $\PIND$ for $A$-translations of $\SigmaOneB$ formulas and of their G\"odel--Gentzen images, every positive existential theorem $B$ of classical $\id{S12Full}\;\texttt{true}$ (with $\SigmaOneB$-$\PIND$) is provable in \id{IS12NA}.
+\end{enumerate}
+\end{theorem}
+
+\subsection{Excluded-Middle Dichotomy, \texorpdfstring{$\LEM(\SAT) \implies \SAT \in \ClassP$}{LEM(SAT) implies SAT in P}, and Grand Atlas}
+
+Module \id{IntuitionisticBoundedArithAtlas} bridges the first-order $\ISOneTwo$ stack directly to the physical \id{BinaryMachine} $\SAT$ language of \cref{sec:search,sec:arith}, Cook--Urquhart's higher-type $\mathrm{IPV}^\omega$, and intuitionistic propositional Frege systems:
+
+\begin{figure}[t]
+\begin{lstlisting}
+theorem is12_proves_sat_lem_implies_sat_in_p {cutSig : Bool} {pm : PindMode} {φ : BussForm 1}
+    (hdef : ∀ u : Word, Sat (fun _ => encodeWordNZ u) φ ↔ PNP.SATCertificate.satWord u = true)
+    (π : IS12Gen true cutSig pm [] (.disj φ (.neg φ))) :
+    ∃ d : PV1Func false 1,
+      (∀ u : Word, PNP.SATCertificate.satWord u = true ↔
+        evalPV1Pure d (fun _ => encodeWordNZ u) = 0) ∧
+      BMPolyTimeFn (fun w : Word => decodeWordNZ (evalPV1Pure d (fun _ => encodeWordNZ w)))
+\end{lstlisting}
+\caption{Constructive dichotomy in \id{IntuitionisticBoundedArithAtlas}: any \id{IS12Feas} proof of excluded middle for a bounded formula defining \id{SATCertificate.satWord} extracts an explicit $\PVOne$ decider compiled to a clocked polynomial-time \id{BinaryMachine} transducer.}
+\label{fig:is12-sat}
+\end{figure}
+
+\begin{theorem}[Excluded-Middle Dichotomy, $\LEM(\SAT) \implies \SAT \in \ClassP$, and Grand Atlas]
+\label{thm:is12-atlas}
+In \id{IS12PolyTimeWitnessing} and \id{IntuitionisticBoundedArithAtlas}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Excluded-middle separation (\id{is12_lem_on_np_implies_in_p}, \id{is12_vs_s12_lem_dichotomy}, \id{is12_feas_strictly_weaker_on_lem}):} Classical $\id{S12Full}\;\texttt{false}$ proves $\varphi \vee \neg\varphi$ and \id{IS12Feas} proves $\neg\neg(\varphi \vee \neg\varphi)$ for every bounded formula $\varphi$. Conversely, whenever \id{IS12Feas} proves $\forall x\,(\varphi(x) \vee \neg\varphi(x))$, $\varphi$ is decided by an explicit $\PVOne$ function compiled to a polynomial-time \id{BinaryMachine} transducer (\id{PV1Decidable}). Thus \id{IS12Feas} is strictly weaker than $\id{S12Full}\;\texttt{false}$ on excluded middle for every unary predicate outside $\ClassP$.
+  \item \emph{Constructive $\LEM(\SAT)$ dichotomy (\id{is12_proves_sat_lem_implies_sat_in_p}, \cref{fig:is12-sat}):} If \id{IS12Feas} (with unrestricted cuts and any induction mode \texttt{pm}) proves $\varphi \vee \neg\varphi$ for any bounded formula defining \id{PNP.SATCertificate.satWord} under the injective word coding \id{encodeWordNZ}, then a $\PVOne$ function decides \id{satWord} and compiles to a clocked \id{BinaryMachine} transducer (\id{BMPolyTimeFn}).
+  \item \emph{Grand synthesis (\id{intuitionistic_bounded_arithmetic_grand_atlas}):} Conjoins the calculus containments, free-cut-free normal-form equivalence, soundness, the six-part $\forall\SigmaOneB$ spectrum (\id{s12_is12_forall_sigma1b_spectrum}), the excluded-middle dichotomy, side-by-side feasible disjunction properties for first-order $\ISOneTwo$ and higher-type $\mathrm{IPV}^\omega$, embedding of quantifier-free $\PVOne$ into \id{S12Full}, and line-preserving embedding of intuitionistic into classical propositional Frege.
+\end{enumerate}
+\end{theorem}
 
 \section{Intuitionistic Logic of Search Problems on Physical Machines}
 \label{sec:search}
@@ -276,7 +370,7 @@ In \id{HeytingFPBinaryBridgeCore} and \id{HeytingFPBinaryBridge}, we close this 
 
 \begin{theorem}[Pure \id{WordExpr} vs.\ Physical \id{BinaryMachine} Equivalence]
 \label{thm:core-bm}
-For every word function $f : \id{Word} \to \id{Word}$, \id{corePolyTimeFn_iff_bmPolyTimeFn} establishes
+For every word function $f : \id{Word} \to \id{Word}$, \id{corePolyTimeFn_iff_bmPolyTimeFn} proves
 \[
   \id{CorePolyTimeFn}\; f \iff \id{BMPolyTimeFn}\; f,
 \]
@@ -295,7 +389,7 @@ An element of \id{BMSearchIdeal} is a nonempty downward-closed, \id{searchJoin}-
 In \id{bm_heyting_search_lattice_synthesis} and \id{HeytingRefutationLattice}:
 \begin{enumerate}[leftmargin=1.5em]
   \item \emph{Heyting adjunction and \IPC{} soundness:} \id{BMSearchIdeal} forms a nontrivial \id{HeytingAlgebra} ($I \sqcap J \le K \iff I \le J \Rightarrow K$), and every theorem of intuitionistic propositional logic ($\id{Hilbert.Int} \vdash \varphi$) evaluates to $\top$ in \id{bmEvalIPCOnSearch} (\id{bm_ipc_sound_on_search_lattice}). Jointly over \id{WordExpr} and \id{Heyting}, \id{ipc_sound_on_lj_and_heyting} simultaneously establishes lattice $\top$-evaluation and $\id{Heyting} \vdash \varphi$.
-  \item \emph{Constructive finite-window search-or-refute dichotomy:} For any \id{BMVerifiableSearchProblem} $S$, clock exponent $d$, and length $n$, \id{bm_constructive_search_or_refute_window_dichotomy} proves either there exists advice $a$ with $|a| \le 3(n+1)^2$ enabling universal \id{BinaryMachine} combiner \texttt{bmUnivCombiner S d a} to solve $S$ on all $n$-bit inputs, or there exists $a'$ with $|a'| \le 3(n+1)^2$ enabling \texttt{bmUnivRefuter S d a'} to refute every $d$-bounded candidate solver in \texttt{bmSearchNegDeg d S}. Consequently $\id{InBMFPPolyIO}\; S \lor \id{InBMFPPolyAE}\; (\texttt{bmSearchNegDeg d S})$.
+  \item \emph{Constructive finite-window search-or-refute dichotomy:} For any \id{BMVerifiableSearchProblem} $S$, clock exponent $d$, and length $n$, \id{bm_constructive_search_or_refute_window_dichotomy} proves either there exists advice $a$ with $|a| \le 3(n+1)^2$ for which the universal \id{BinaryMachine} combiner \texttt{bmUnivCombiner S d a} solves $S$ on all $n$-bit inputs, or there exists $a'$ with $|a'| \le 3(n+1)^2$ for which \texttt{bmUnivRefuter S d a'} refutes every $d$-bounded candidate solver in \texttt{bmSearchNegDeg d S}. Consequently $\id{InBMFPPolyIO}\; S \lor \id{InBMFPPolyAE}\; (\texttt{bmSearchNegDeg d S})$.
   \item \emph{Diagonal separation and failure of \LEM{} and Peirce's law:} Using a super-exponential diagonal problem \id{diagSearch} escaping \id{InBMFP} and all bounded refutations \texttt{bmSearchNegDeg d diagSearch}, both excluded middle (\id{bm_lem_fails_on_search_lattice}: $\id{diagSearch} \lor \neg \id{diagSearch} \ne \top$) and Peirce's law (\id{bm_peirce_fails_on_search_lattice}) fail unconditionally.
   \item \emph{GST refuter embedding:} In \id{HeytingRefutationLattice}, \id{satRefute_embeds_gst_refuter} embeds Gutfreund--Shaltiel--Ta-Shma refutation of clocked $\SAT$ solvers into the search-negation degree of \id{satDecisionSearch}.
 \end{enumerate}
@@ -348,7 +442,7 @@ Assuming $\PA$ is consistent:
 
 \subsection{Zero-\texorpdfstring{\id{OracleRAM}}{OracleRAM} Physical Two-Tape Bit-Length \texorpdfstring{$\TFNP^O$}{TFNP\^O} and \texorpdfstring{$\PPP^O$}{PPP\^O}}
 
-Legacy module \id{TFNPUniversalQ4} measured oracle machine runtime in numeric magnitude $x$, corresponding to unary time $O(2^{|x|})$. The eight-module chain \id{PhysicalTMPrimitives} through \id{PhysicalTMArithmetizedTFNP} (21,831 lines) eliminates \id{OracleRAM} entirely. Programs are written in a 10-register \id{WordVM} (\texttt{WProg RPP}) compiled to two-tape \id{OracleTapeMachine} bytecode; universal Levin search \id{uTMTFNPCode} is verified in $\PA$; and a concrete linear-step tape-patching subroutine \id{patchTMWordCode} constructs collision witnesses without unit-cost \id{mkConst} tricks.
+Legacy module \id{TFNPUniversalQ4} measured oracle machine runtime in numeric magnitude $x$, corresponding to unary time $O(2^{|x|})$. The eight-module chain \id{PhysicalTMPrimitives} through \id{PhysicalTMArithmetizedTFNP} (21,682 lines) eliminates \id{OracleRAM} entirely. Programs are written in a 10-register \id{WordVM} (\texttt{WProg RPP}) compiled to two-tape \id{OracleTapeMachine} bytecode; universal Levin search \id{uTMTFNPCode} is verified in $\PA$; and a concrete linear-step tape-patching subroutine \id{patchTMWordCode} constructs collision witnesses without unit-cost \id{mkConst} tricks.
 
 \begin{figure}[t]
 \begin{lstlisting}
@@ -380,9 +474,10 @@ In \id{PhysicalTMArithmetizedTFNP}:
 
 To keep our claims strictly aligned with what the Lean~4 kernel verifies:
 \begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Feasible fragment and induction-class scope in $\ISOneTwo$.} \id{IS12Feas} restricts $\to$-introduction to sharply bounded antecedents and $\forall y \le t$-elimination to content-free or sharply bounded bodies while keeping arbitrary cuts and $\SigmaOneB$-$\PIND$ unrestricted; realizing implications with computational antecedents requires higher-type realizers as in \id{CookUrquhartIPVOmegaRealizability}. Syntactic free-cut elimination from \id{IS12Full} to \id{IS12FreeCutFree} is not mechanized (realizability handles arbitrary cuts directly). For conservativity, induction-free classical $\id{S12Full}\;\texttt{false}$ lands in induction-free $\id{IS12Gen}\;\texttt{false}\;\texttt{false}\;\texttt{.none}$ (\id{friedman_basic_conservativity}), whereas full $\SigmaOneB$-$\PIND$ lands in \id{IS12NN} under $\neg\neg$ (\id{s12_to_is12_double_negation_conservative}) and in \id{IS12NA} under Friedman's $A$-translation (\id{friedman_pind_conservativity}); internalizing Buss's witnessing reflection inside \id{IS12Full} to eliminate \id{IS12NA} is not mechanized. In \id{is12_proves_sat_lem_implies_sat_in_p}, the theorem concludes with a clocked \id{BinaryMachine} decider for \id{SATCertificate.satWord} (the Cook--Levin reduction to $\ClassP = \ClassNP$ is proved separately in \id{SATCertificate}). Module docstrings in the four $\ISOneTwo$ files cite a stale \emph{APAL}~30(1) reference; this paper normalizes that citation to Buss's verified 1986 \emph{Structure in Complexity Theory} LNCS~223 proceedings \citep{buss1986intuitionistic}.
   \item \emph{Metamathematical vs.\ natural oracles.} The definitions \id{switchedUnsatProof}, \id{counterexampleOracle}, and \id{switchedTMPPPOracleDef} are consistency-switched constructions referencing minimal $\PA$-proofs of $\bot$. They establish formal independence relative to consistent first-order theories, not barriers against unswitched cryptographic oracles, and standard-model conclusions (\id{Q1}--\id{Q3} failure, \id{switchedUnsatProof_sound}) assume \texttt{Entailment.Consistent Peano}.
   \item \emph{Excluded legacy artifacts.} Legacy \id{TFNPUniversalQ4.lean} (unit-cost numeric-magnitude \id{OracleRAM}), \id{switched_tfnp_heyting_bridge} in \id{HeytingRefutationLattice} (wrapping that unit-cost module), and Section~3 of \id{Pi2AdviceVsSigma2Uniform.lean} (\id{switchedAdvicePi}) are excluded from our claims in favor of \id{PhysicalTM*} and \id{TextbookHA}.
-  \item \emph{\id{WordExpr} escape hatches and unary witnesses.} The equivalence \id{corePolyTimeFn_iff_bmPolyTimeFn} applies strictly to the 15-constructor fragment \id{IsCoreWordExpr}; unrestricted \id{WordExpr} retains \id{.callBounded}, \id{.simBinary}, and \id{.simZeroRAM}, so \id{inBMFP_implies_inFP} is one-way outside the core fragment. Additionally, \id{bmEncodeImplCand} encodes clock coefficients $c$ in unary $1^c$, and \id{SATCertificate.satWord} uses unary variable indices (separately bridged to binary-indexed \SAT{} in \id{BinarySATCodecBridge}).
+  \item \emph{\id{WordExpr} escape hatches, unary witnesses, and heartbeats.} The equivalence \id{corePolyTimeFn_iff_bmPolyTimeFn} applies strictly to the 15-constructor fragment \id{IsCoreWordExpr}; unrestricted \id{WordExpr} retains \id{.callBounded}, \id{.simBinary}, and \id{.simZeroRAM}, so \id{inBMFP_implies_inFP} is one-way outside the core fragment. Additionally, \id{bmEncodeImplCand} encodes clock coefficients $c$ in unary $1^c$, and \id{SATCertificate.satWord} uses unary variable indices (separately bridged to binary-indexed \SAT{} in \id{BinarySATCodecBridge}). Across all 37 modules, 11 override Lean's default \id{maxHeartbeats} (800,000--2,400,000), while 26 (including all 4 $\ISOneTwo$ modules) compile at default heartbeats.
   \item \emph{Custom physical machines and upstream boundaries.} \id{OraclePhysicalTransducer} and \id{PhysicalTM*} use a custom two-tape \id{OracleTapeMachine} distinct from \texttt{mathlib4}'s \id{OracleTM2}. In \texttt{Foundation}, \id{TextbookHAEquivalence}, \id{Friedman}, and \id{HeytingKleeneSlash} address \texttt{Foundation} issue~\#702, whereas the executable \id{PrimrecAST} \id{LK2} checker targets standalone metamathematical artifacts.
   \item \emph{No open conjectures resolved.} No theorem in this development resolves $\ClassP \stackrel{?}{=} \ClassNP$, $\ClassNP \stackrel{?}{=} \CoNP$, or the optimality of propositional proof systems.
 \end{enumerate}
@@ -390,7 +485,7 @@ To keep our claims strictly aligned with what the Lean~4 kernel verifies:
 \section{Conclusion}
 \label{sec:conc}
 
-We presented an audited 88,034-line Lean~4 framework linking native textbook Heyting Arithmetic and computable \id{LK2} proof checking, a physical one-tape Turing-machine formalization of Ben-David and Ebtehaj's Heyting algebra of verifiable search problems, and physical two-tape arithmetized complexity covering Cook--Reckhow optimality, bounded \KPT{} extraction, same-oracle independence \id{o05}--\id{o09}, and \id{OracleRAM}-free bit-length $\PPP^O$ separation. Grounding constructive proof theory, search-problem reductions, and clock-extraction independence on shared clocked Turing machines eliminates prior unit-cost and unbounded-term artifacts while isolating exact assumptions for future upstream integration into \texttt{Foundation} and \texttt{CSLib}.
+We presented an audited 91,858-line Lean~4.34.0 framework across 37 modules linking native textbook Heyting Arithmetic and computable \id{LK2} proof checking, Buss's intuitionistic bounded arithmetic $\ISOneTwo$ with unrestricted-cut $\PVOne$ realizability, stratified \id{IS12NN}/\id{IS12NA} conservativity, and $\LEM(\SAT) \implies \SAT \in \ClassP$, a physical one-tape Turing-machine formalization of Ben-David and Ebtehaj's Heyting algebra of verifiable search problems, and physical two-tape arithmetized complexity covering Cook--Reckhow optimality, bounded \KPT{} extraction, same-oracle independence \id{o05}--\id{o09}, and \id{OracleRAM}-free bit-length $\PPP^O$ separation. Grounding constructive proof theory, bounded arithmetic, search-problem reductions, and clock-extraction independence on shared clocked Turing machines eliminates prior unit-cost and unbounded-term artifacts while isolating exact assumptions for future upstream integration into \texttt{Foundation} and \texttt{CSLib}.
 
 \FloatBarrier
 \bibliographystyle{plainnat}
