@@ -83,6 +83,7 @@ import PNP.AtseriasDalmauWidthDuality
 import PNP.AtseriasHakoniemiSizeDegree
 import PNP.AuditSupport
 import PNP.AvoidAndIntuitionisticBounds
+import PNP.BBR94Mod6DegreeUpperBound
 import PNP.BSWWidthBoundedResAutomator
 import PNP.BSWWidthSizeAndExpanderRes
 import PNP.BellantoniCookFPCharacterization
@@ -273,6 +274,8 @@ import PNP.CodedClockedFamily
 import PNP.CodedTableMachine
 import PNP.ColoredPLSAndT22Core
 import PNP.CommunicationLiftingGrandAtlas
+import PNP.CompositeModularFregeAndV0m
+import PNP.CompositeModulusPolynomialCore
 import PNP.ComprehensionReduction
 import PNP.ComputablePeanoProof
 import PNP.ComputableTableCompiler
@@ -607,6 +610,7 @@ import PNP.PoolResLemmaExtract
 import PNP.PoolResStageElim
 import PNP.PoolResolutionCore
 import PNP.PredictabilityAndDeficiencyCore
+import PNP.PrimeVsCompositeACC0BarrierAtlas
 import PNP.PrimitiveDiagonal
 import PNP.PrimitiveProofPredicate
 import PNP.ProbabilisticBoundedArithmeticAPX1

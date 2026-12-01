@@ -82,6 +82,7 @@ PNP.AtseriasDalmauWidthDuality
 PNP.AtseriasHakoniemiSizeDegree
 PNP.AuditSupport
 PNP.AvoidAndIntuitionisticBounds
+PNP.BBR94Mod6DegreeUpperBound
 PNP.BSWWidthBoundedResAutomator
 PNP.BSWWidthSizeAndExpanderRes
 PNP.BellantoniCookFPCharacterization
@@ -272,6 +273,8 @@ PNP.CodedClockedFamily
 PNP.CodedTableMachine
 PNP.ColoredPLSAndT22Core
 PNP.CommunicationLiftingGrandAtlas
+PNP.CompositeModularFregeAndV0m
+PNP.CompositeModulusPolynomialCore
 PNP.ComprehensionReduction
 PNP.ComputablePeanoProof
 PNP.ComputableTableCompiler
@@ -606,6 +609,7 @@ PNP.PoolResLemmaExtract
 PNP.PoolResStageElim
 PNP.PoolResolutionCore
 PNP.PredictabilityAndDeficiencyCore
+PNP.PrimeVsCompositeACC0BarrierAtlas
 PNP.PrimitiveDiagonal
 PNP.PrimitiveProofPredicate
 PNP.ProbabilisticBoundedArithmeticAPX1

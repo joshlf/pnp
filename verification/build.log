@@ -1,33 +1,15 @@
-ℹ [4085/4138] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [4098/4143] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
   [apply] rwa [upd_ne _ _ rfl]
-✔ [4110/4138] Built PNP.ResolutionSpaceTimeGrandAtlas (3.0s)
-✔ [4111/4138] Built PNP.UniformOUHLooseCertStep (18s)
-✔ [4112/4138] Built PNP.LinearAlgebraProofSystemCore (21s)
-✔ [4113/4138] Built PNP.UniformOUHLooseCertCompile (21s)
-✔ [4114/4138] Built PNP.VNC1ToFregeCore (47s)
-✔ [4115/4138] Built PNP.BerkowitzNC2DeterminantCore (31s)
-✔ [4116/4138] Built PNP.UniformOUHLooseMain (17s)
-✔ [4117/4138] Built PNP.VNC1ToFregeFormula (24s)
-✔ [4118/4138] Built PNP.HardMatrixIdentitiesIPS (43s)
-✔ [4119/4138] Built PNP.VNC1ToFregeBFV (33s)
-✔ [4120/4138] Built PNP.HardMatrixIdentitiesF2IPS (15s)
-✔ [4121/4138] Built PNP.UniformOUHLooseDecide (54s)
-✔ [4122/4138] Built PNP.HardMatrixIdentitiesERCore (21s)
-✔ [4123/4138] Built PNP.VNC1ToFregeV0 (38s)
-✔ [4124/4138] Built PNP.HardMatrixIdentitiesER (16s)
-✔ [4125/4138] Built PNP.UniformOUHSynth (37s)
-✔ [4126/4138] Built PNP.UniformOUHKarpLipton (6.4s)
-✔ [4127/4138] Built PNP.VNC1ToFregeV0Ext (18s)
-✔ [4128/4138] Built PNP.HardMatrixIdentitiesIPSAndLA (27s)
-✔ [4129/4138] Built PNP.MatrixProofComplexityAtlas (11s)
-✔ [4130/4138] Built PNP.VNC1ToFregeTranslation (45s)
-✔ [4131/4138] Built PNP.VNC1FregeReflectionCore (9.5s)
-✔ [4132/4138] Built PNP.VNC1FregeReflection (15s)
-✔ [4133/4138] Built PNP.VNC1FregeReflectionProof (62s)
-✔ [4134/4138] Built PNP.VNC1FregeReflectionTheorem (49s)
-✔ [4135/4138] Built PNP.VTC0AndVNC1FregeReflection (11s)
-✔ [4136/4138] Built PNP (4.2s)
-ℹ [4137/4138] Built PNP.AxiomAudit (212s)
-info: PNP/AxiomAudit.lean:900:0: AXIOM_AUDIT_OK declarations=366353 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (4138 jobs).
+✔ [4133/4143] Built PNP.PrimeVsCompositeACC0BarrierAtlas (4.2s)
+✔ [4134/4143] Built PNP.UniformOUHLooseEvalTrees (10s)
+✔ [4135/4143] Built PNP.UniformOUHLooseCertStep (16s)
+✔ [4136/4143] Built PNP.UniformOUHLooseCertCompile (20s)
+✔ [4137/4143] Built PNP.UniformOUHLooseMain (15s)
+✔ [4138/4143] Built PNP.UniformOUHLooseDecide (48s)
+✔ [4139/4143] Built PNP.UniformOUHSynth (35s)
+✔ [4140/4143] Built PNP.UniformOUHKarpLipton (6.3s)
+✔ [4141/4143] Built PNP (4.5s)
+ℹ [4142/4143] Built PNP.AxiomAudit (200s)
+info: PNP/AxiomAudit.lean:904:0: AXIOM_AUDIT_OK declarations=367407 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (4143 jobs).

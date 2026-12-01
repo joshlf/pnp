@@ -238,6 +238,30 @@ private abbrev evnU3 : Fin 38 := ⟨35, by omega⟩
 private abbrev evnU4 : Fin 38 := ⟨36, by omega⟩
 private abbrev evnFail : Fin 38 := ⟨37, by omega⟩
 
+private lemma et_nat_ne {a b : Nat} (h : Nat.beq a b = false) : a ≠ b :=
+  fun heq => by subst heq; simp at h
+
+private lemma et_ne {k : Nat} {a b : Fin k} (h : Nat.beq a.val b.val = false) : a ≠ b :=
+  fun heq => et_nat_ne h (congrArg Fin.val heq)
+
+private lemma et_if_neg {α : Type*} {c : Prop} [Decidable c] {a b : α} (h : ¬c) :
+    (if c then a else b) = b :=
+  ite_eq_right_iff.mpr fun hc => absurd hc h
+
+private lemma et_ite_self {α : Type*} {c : Prop} [Decidable c] (a : α) :
+    (if c then a else a) = a :=
+  ite_self a
+
+private lemma et_lt12 {k : Nat} {r x : Fin k} (hr : r.val < 12) (hx : Nat.ble 12 x.val = true) :
+    r ≠ x :=
+  fun heq => by subst heq; exact absurd (Nat.le_of_ble_eq_true hx) (Nat.not_le_of_gt hr)
+
+private lemma et_not_13_23 {k : Nat} {r x : Fin k} (hx : (x.val < 13 || 23 < x.val) = true)
+    (h1 : 13 ≤ r.val) (h2 : r.val < 24) : r ≠ x := by
+  intro heq; subst heq; simp only [Bool.or_eq_true, decide_eq_true_eq] at hx; omega
+
+
+
 private def evnSetFail : StackBlock 38 2 :=
   sbSeq1 (.push evnFail true) (sbRet (0 : Fin 2))
 
@@ -416,6 +440,13 @@ private lemma evn_clean {sa : SBState 38} {sRest q dEnc curS curPay curNeg : Wor
   · exact hlo r hlt
   · exact hhi r (by omega) hr1 hr2 hr3 hr4 hr5 hr6
 
+private lemma evn_clean6 {sa : SBState 38} {sRest q dEnc curS curPay curNeg : Word}
+    (h : EvnInv sa sRest q dEnc curS curPay curNeg) {r : Fin 38}
+    (hb : [14, 16, 15, 17, 18, 19].any (Nat.beq r.val) = false) : sa r = [] := by
+  simp only [List.any_cons, List.any_nil, Bool.or_false, Bool.or_eq_false_iff] at hb
+  exact evn_clean h (et_ne hb.1) (et_ne hb.2.1) (et_ne hb.2.2.1)
+    (et_ne hb.2.2.2.1) (et_ne hb.2.2.2.2.1) (et_ne hb.2.2.2.2.2)
+
 private lemma evnInv_of_fn {sa : SBState 38} {sRest q dEnc curS curPay curNeg : Word}
     (h : sa = fun r : Fin 38 =>
       if r = evnSRest then sRest else if r = evnQ then q else if r = evnD then dEnc
@@ -423,16 +454,15 @@ private lemma evnInv_of_fn {sa : SBState 38} {sRest q dEnc curS curPay curNeg : 
       else if r = evnNeg then curNeg else []) :
     EvnInv sa sRest q dEnc curS curPay curNeg := by
   refine ⟨fun r hr => ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun r _ hr1 hr2 hr3 hr4 hr5 hr6 => ?_⟩
-  · rw [h]; simp [evnSRest, evnQ, evnD, evnSCur, evnPay, evnNeg, Fin.ext_iff,
-      show r.val ≠ 14 by omega, show r.val ≠ 16 by omega, show r.val ≠ 15 by omega,
-      show r.val ≠ 17 by omega, show r.val ≠ 18 by omega, show r.val ≠ 19 by omega]
-  · rw [h]; simp
-  · rw [h]; simp [evnQ, evnSRest]
-  · rw [h]; simp [evnD, evnSRest, evnQ]
-  · rw [h]; simp [evnSCur, evnSRest, evnQ, evnD]
-  · rw [h]; simp [evnPay, evnSRest, evnQ, evnD, evnSCur]
-  · rw [h]; simp [evnNeg, evnSRest, evnQ, evnD, evnSCur, evnPay]
-  · rw [h]; simp [hr1, hr2, hr3, hr4, hr5, hr6]
+  · rw [h]; dsimp only; repeat (rw [et_if_neg (et_lt12 hr rfl)])
+  · rw [h]; rfl
+  · rw [h]; rfl
+  · rw [h]; rfl
+  · rw [h]; rfl
+  · rw [h]; rfl
+  · rw [h]; rfl
+  · rw [h]; dsimp only
+    simp only [et_if_neg hr1, et_if_neg hr2, et_if_neg hr3, et_if_neg hr4, et_if_neg hr5, et_if_neg hr6]
 
 private lemma evnAcceptStep_spec
     (subFn : Word → Option Word)
@@ -461,44 +491,25 @@ private lemma evnAcceptStep_spec
        | _, _ => qb = 0 ∧ sf1 evnFail = [true] ∧ bd ≤ 600 * (argL + 2)) ∧
       SB (evnAcceptSB pSub cSub kSub) (evnAcceptPreState sRest q dEnc s sTl curPay curNeg) qb sf1 bd := by
   let s1' := evnAcceptPreState sRest q dEnc s sTl curPay curNeg
-  have hs1' : ∀ r : Fin 38, r ≠ evnSRest → r ≠ evnQ → r ≠ evnD → r ≠ evnS → r ≠ evnSTl →
-      r ≠ evnPay → r ≠ evnNeg → s1' r = [] := fun r h1 h2 h3 h4 h5 h6 h7 => by
-    simp [s1', evnAcceptPreState, h1, h2, h3, h4, h5, h6, h7]
   have ep0 := sb_packPair (k := 38) (u := evnQ) (r_v := evnS) (out := evnU1) (scr := evnScr)
-    (by decide) (by decide) (by decide) (by decide) (by decide) s1'
-    (hs1' _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
-  rw [show s1' evnQ = q by simp [s1', evnAcceptPreState, evnQ, evnSRest],
-    show s1' evnS = s by simp [s1', evnAcceptPreState, evnS, evnSRest, evnQ, evnD],
-    hs1' _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
+    (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl) s1' rfl
+  rw [show s1' evnQ = q from rfl, show s1' evnS = s from rfl, show s1' evnU1 = [] from rfl,
     List.append_nil] at ep0
   let s1a := sbUpd s1' evnU1 (pairProof q s)
   have ecS := sb_clear evnS s1a
-  rw [show s1a evnS = s by simp [s1a, s1', evnAcceptPreState, evnS, evnSRest, evnQ, evnD, evnU1]] at ecS
+  rw [show s1a evnS = s from rfl] at ecS
   let s2 := sbUpd s1a evnS []
   obtain ⟨s3, e3, h3s, h3n⟩ := sb_unpackPairTotal (k := 38) (pkt := evnPay) (rU := evnNc)
-    (rV := evnPayTl) (rScr := evnScr) (by decide) (by decide) (by decide) (by decide)
-    (by decide) (by decide) s2
-    (by simp [s2, s1a, sbUpd,
-      hs1' evnNc (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)])
-    (by simp [s2, s1a, sbUpd,
-      hs1' evnPayTl (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)])
-    (by simp [s2, s1a, sbUpd,
-      hs1' evnScr (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)])
-  rw [show s2 evnPay = curPay by simp [s2, s1a, s1', sbUpd, evnAcceptPreState, evnPay, evnSRest, evnQ, evnD, evnS,
-    evnSTl, evnU1]] at e3 h3s h3n
+    (rV := evnPayTl) (rScr := evnScr) (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl)
+    (et_ne rfl) (et_ne rfl) s2 rfl rfl rfl
+  rw [show s2 evnPay = curPay from rfl] at e3 h3s h3n
   cases huP : unpackPairProof curPay with
   | none =>
       rw [huP] at e3; rw [h3n huP] at e3
       let s3' := sbUpd s2 evnPay []
       have ep := sb_push evnFail true s3'
-      rw [show s3' evnFail = [] by
-        simp [s3', s2, s1a, sbUpd,
-          hs1' evnFail (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]] at ep
-      refine ⟨0, sbUpd s3' evnFail [true], _,
-        by simp [s3', s2, s1a, sbUpd,
-          hs1' evnOut (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)],
-        by simp [s3', s2, s1a, sbUpd,
-          hs1' evnScr (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)],
+      rw [show s3' evnFail = [] from rfl] at ep
+      refine ⟨0, sbUpd s3' evnFail [true], _, rfl, rfl,
         ?_, sb_seq1 ep0 (sb_seq1 ecS (sb_seq2_1 e3 (sb_seq1 ep (sb_ret (0 : Fin 2) _))))⟩
       dsimp only; rw [sbUpd_self]
       cases unpackPairProof curNeg <;> exact ⟨rfl, rfl, by omega⟩
@@ -509,34 +520,16 @@ private lemma evnAcceptStep_spec
       rw [huP] at e3; rw [h3s nc payTl huP] at e3
       let s3' := sbUpd (sbUpd (sbUpd s2 evnPay []) evnNc nc) evnPayTl payTl
       obtain ⟨s4, e4, h4s, h4n⟩ := sb_unpackPairTotal (k := 38) (pkt := evnNeg) (rU := evnNt)
-        (rV := evnNegTl) (rScr := evnScr) (by decide) (by decide) (by decide) (by decide)
-        (by decide) (by decide) s3'
-        (by simp [s3', s2, s1a, sbUpd,
-          hs1' evnNt (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)])
-        (by simp [s3', s2, s1a, sbUpd,
-          hs1' evnNegTl (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)])
-        (by simp [s3', s2, s1a, sbUpd,
-          hs1' evnScr (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)])
-      rw [show s3' evnNeg = curNeg by
-        simp only [s3', s2, s1a, s1', sbUpd, evnAcceptPreState,
-          show evnNeg ≠ evnPayTl by decide, show evnNeg ≠ evnNc by decide,
-          show evnNeg ≠ evnPay by decide, show evnNeg ≠ evnS by decide,
-          show evnNeg ≠ evnU1 by decide, show evnNeg ≠ evnSTl by decide,
-          show evnNeg ≠ evnD by decide, show evnNeg ≠ evnQ by decide,
-          show evnNeg ≠ evnSRest by decide, ↓reduceIte]] at e4 h4s h4n
+        (rV := evnNegTl) (rScr := evnScr) (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl)
+        (et_ne rfl) (et_ne rfl) s3' rfl rfl rfl
+      rw [show s3' evnNeg = curNeg from rfl] at e4 h4s h4n
       cases huN : unpackPairProof curNeg with
       | none =>
           rw [huN] at e4; rw [h4n huN] at e4
           let s4' := sbUpd s3' evnNeg []
           have ep := sb_push evnFail true s4'
-          rw [show s4' evnFail = [] by
-            simp [s4', s3', s2, s1a, sbUpd,
-              hs1' evnFail (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]] at ep
-          refine ⟨0, sbUpd s4' evnFail [true], _,
-            by simp [s4', s3', s2, s1a, sbUpd,
-              hs1' evnOut (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)],
-            by simp [s4', s3', s2, s1a, sbUpd,
-              hs1' evnScr (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)],
+          rw [show s4' evnFail = [] from rfl] at ep
+          refine ⟨0, sbUpd s4' evnFail [true], _, rfl, rfl,
             ?_, sb_seq1 ep0 (sb_seq1 ecS (sb_seq2_0 e3 (sb_seq2_1 e4 (sb_seq1 ep (sb_ret (0 : Fin 2) _)))))⟩
           dsimp only; rw [sbUpd_self]; exact ⟨rfl, rfl, by omega⟩
       | some prN =>
@@ -546,200 +539,93 @@ private lemma evnAcceptStep_spec
           rw [huN] at e4; rw [h4s nt negTl huN] at e4
           let s4' := sbUpd (sbUpd (sbUpd s3' evnNeg []) evnNt nt) evnNegTl negTl
           have ep1 := sb_packPair (k := 38) (u := evnNc) (r_v := evnNt) (out := evnTmp) (scr := evnScr)
-            (by decide) (by decide) (by decide) (by decide) (by decide) s4'
-            (by simp [s4', s3', s2, s1a, sbUpd,
-              hs1' evnScr (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)])
-          rw [show s4' evnNc = nc by simp [s4', s3', sbUpd],
-            show s4' evnNt = nt by simp [s4', sbUpd],
-            show s4' evnTmp = [] by simp [s4', s3', s2, s1a, sbUpd,
-              hs1' evnTmp (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)],
+            (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl) s4' rfl
+          rw [show s4' evnNc = nc from rfl, show s4' evnNt = nt from rfl, show s4' evnTmp = [] from rfl,
             List.append_nil] at ep1
           let s5 := sbUpd s4' evnTmp (pairProof nc nt)
-          have ec1 := sb_clear evnNc s5; rw [show s5 evnNc = nc by simp [s5, s4', s3', sbUpd]] at ec1
+          have ec1 := sb_clear evnNc s5; rw [show s5 evnNc = nc from rfl] at ec1
           let s6 := sbUpd s5 evnNc []
-          have ec2 := sb_clear evnNt s6; rw [show s6 evnNt = nt by simp [s6, s5, s4', sbUpd]] at ec2
+          have ec2 := sb_clear evnNt s6; rw [show s6 evnNt = nt from rfl] at ec2
           let s7 := sbUpd s6 evnNt []
           have epu := sb_push evnU2 false s7
-          rw [show s7 evnU2 = [] by simp [s7, s6, s5, s4', s3', s2, s1a, sbUpd,
-            hs1' evnU2 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]] at epu
+          rw [show s7 evnU2 = [] from rfl] at epu
           let s8 := sbUpd s7 evnU2 [false]
           have ep2 := sb_packPair (k := 38) (u := evnU2) (r_v := evnTmp) (out := evnU3) (scr := evnScr)
-            (by decide) (by decide) (by decide) (by decide) (by decide) s8
-            (by simp [s8, s7, s6, s5, s4', s3', s2, s1a, sbUpd,
-              hs1' evnScr (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)])
-          rw [show s8 evnU2 = [false] by simp [s8],
-            show s8 evnTmp = pairProof nc nt by simp [s8, s7, s6, s5, sbUpd],
-            show s8 evnU3 = [] by simp [s8, s7, s6, s5, s4', s3', s2, s1a, sbUpd,
-              hs1' evnU3 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)],
-            List.append_nil] at ep2
+            (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl) s8 rfl
+          rw [show s8 evnU2 = [false] from rfl, show s8 evnTmp = pairProof nc nt from rfl,
+            show s8 evnU3 = [] from rfl, List.append_nil] at ep2
           let s9 := sbUpd s8 evnU3 (pairProof [false] (pairProof nc nt))
-          have ec3 := sb_clear evnU2 s9; rw [show s9 evnU2 = [false] by simp [s9, s8]] at ec3
+          have ec3 := sb_clear evnU2 s9; rw [show s9 evnU2 = [false] from rfl] at ec3
           let s10 := sbUpd s9 evnU2 []
           have ec4 := sb_clear evnTmp s10
-          rw [show s10 evnTmp = pairProof nc nt by simp [s10, s9, s8, s7, s6, s5, sbUpd]] at ec4
+          rw [show s10 evnTmp = pairProof nc nt from rfl] at ec4
           let s11 := sbUpd s10 evnTmp []
           have ep3 := sb_packPair (k := 38) (u := evnU1) (r_v := evnU3) (out := evnTmp) (scr := evnScr)
-            (by decide) (by decide) (by decide) (by decide) (by decide) s11
-            (by simp [s11, s10, s9, s8, s7, s6, s5, s4', s3', s2, s1a, sbUpd,
-              hs1' evnScr (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)])
-          rw [show s11 evnU1 = pairProof q s by simp [s11, s10, s9, s8, s7, s6, s5, s4', s3', s2, s1a, sbUpd],
-            show s11 evnU3 = pairProof [false] (pairProof nc nt) by simp [s11, s10, s9, sbUpd],
-            show s11 evnTmp = [] by simp [s11, s10], List.append_nil] at ep3
+            (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl) s11 rfl
+          rw [show s11 evnU1 = pairProof q s from rfl,
+            show s11 evnU3 = pairProof [false] (pairProof nc nt) from rfl,
+            show s11 evnTmp = [] from rfl, List.append_nil] at ep3
           let pktW := pairPacket (pairPacket q s) (pairPacket [false] (pairPacket nc nt))
           let s12 := sbUpd s11 evnTmp pktW
           have ec5 := sb_clear evnU1 s12
-          rw [show s12 evnU1 = pairProof q s by simp [s12, s11, s10, s9, s8, s7, s6, s5, s4', s3', s2, s1a,
-            sbUpd]] at ec5
+          rw [show s12 evnU1 = pairProof q s from rfl] at ec5
           let s13 := sbUpd s12 evnU1 []
           have ec6 := sb_clear evnU3 s13
-          rw [show s13 evnU3 = pairProof [false] (pairProof nc nt) by simp [s13, s12, s11, s10, s9, sbUpd]] at ec6
+          rw [show s13 evnU3 = pairProof [false] (pairProof nc nt) from rfl] at ec6
           let s14 := sbUpd s13 evnU3 []
           have ep4 := sb_packPair (k := 38) (u := evnSRest) (r_v := evnD) (out := evnU1) (scr := evnScr)
-            (by decide) (by decide) (by decide) (by decide) (by decide) s14
-            (by simp [s14, s13, s12, s11, s10, s9, s8, s7, s6, s5, s4', s3', s2, s1a, sbUpd,
-              hs1' evnScr (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)])
-          rw [show s14 evnSRest = sRest by
-              simp only [s14, s13, s12, s11, s10, s9, s8, s7, s6, s5, s4', s3', s2, s1a, s1', sbUpd, evnAcceptPreState,
-                show evnSRest ≠ evnU3 by decide, show evnSRest ≠ evnU1 by decide, show evnSRest ≠ evnTmp by decide,
-                show evnSRest ≠ evnU2 by decide, show evnSRest ≠ evnNt by decide, show evnSRest ≠ evnNc by decide,
-                show evnSRest ≠ evnNegTl by decide, show evnSRest ≠ evnNeg by decide,
-                show evnSRest ≠ evnPayTl by decide, show evnSRest ≠ evnPay by decide,
-                show evnSRest ≠ evnS by decide, ↓reduceIte],
-            show s14 evnD = dEnc by
-              simp only [s14, s13, s12, s11, s10, s9, s8, s7, s6, s5, s4', s3', s2, s1a, s1', sbUpd, evnAcceptPreState,
-                show evnD ≠ evnU3 by decide, show evnD ≠ evnU1 by decide, show evnD ≠ evnTmp by decide,
-                show evnD ≠ evnU2 by decide, show evnD ≠ evnNt by decide, show evnD ≠ evnNc by decide,
-                show evnD ≠ evnNegTl by decide, show evnD ≠ evnNeg by decide,
-                show evnD ≠ evnPayTl by decide, show evnD ≠ evnPay by decide,
-                show evnD ≠ evnS by decide, show evnD ≠ evnQ by decide, show evnD ≠ evnSRest by decide, ↓reduceIte],
-            show s14 evnU1 = [] by simp [s14, s13, sbUpd], List.append_nil] at ep4
+            (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl) s14 rfl
+          rw [show s14 evnSRest = sRest from rfl, show s14 evnD = dEnc from rfl,
+            show s14 evnU1 = [] from rfl, List.append_nil] at ep4
           let s15 := sbUpd s14 evnU1 (pairProof sRest dEnc)
           have ec7 := sb_clear evnD s15
-          rw [show s15 evnD = dEnc by
-            simp only [s15, s14, s13, s12, s11, s10, s9, s8, s7, s6, s5, s4', s3', s2, s1a, s1', sbUpd,
-              evnAcceptPreState,
-              show evnD ≠ evnU1 by decide, show evnD ≠ evnU3 by decide, show evnD ≠ evnTmp by decide,
-              show evnD ≠ evnU2 by decide, show evnD ≠ evnNt by decide, show evnD ≠ evnNc by decide,
-              show evnD ≠ evnNegTl by decide, show evnD ≠ evnNeg by decide,
-              show evnD ≠ evnPayTl by decide, show evnD ≠ evnPay by decide,
-              show evnD ≠ evnS by decide, show evnD ≠ evnQ by decide, show evnD ≠ evnSRest by decide,
-                ↓reduceIte]] at ec7
+          rw [show s15 evnD = dEnc from rfl] at ec7
           let s16 := sbUpd s15 evnD []
           have ep5 := sb_packPair (k := 38) (u := evnU1) (r_v := evnTmp) (out := evnSubArg) (scr := evnScr)
-            (by decide) (by decide) (by decide) (by decide) (by decide) s16
-            (by simp [s16, s15, s14, s13, s12, s11, s10, s9, s8, s7, s6, s5, s4', s3', s2, s1a, sbUpd,
-              hs1' evnScr (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)])
-          rw [show s16 evnU1 = pairProof sRest dEnc by simp [s16, s15, sbUpd],
-            show s16 evnTmp = pktW by simp [s16, s15, s14, s13, s12, sbUpd],
-            show s16 evnSubArg = [] by simp [s16, s15, s14, s13, s12, s11, s10, s9, s8, s7, s6, s5, s4', s3', s2, s1a,
-              sbUpd,
-              hs1' evnSubArg (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)],
-            List.append_nil] at ep5
+            (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl) s16 rfl
+          rw [show s16 evnU1 = pairProof sRest dEnc from rfl,
+            show s16 evnTmp = pktW from rfl,
+            show s16 evnSubArg = [] from rfl, List.append_nil] at ep5
           let subArg := pairPacket (pairPacket sRest dEnc) pktW
           let s17 := sbUpd s16 evnSubArg subArg
           have ec8 := sb_clear evnU1 s17
-          rw [show s17 evnU1 = pairProof sRest dEnc by simp [s17, s16, s15, sbUpd]] at ec8
+          rw [show s17 evnU1 = pairProof sRest dEnc from rfl] at ec8
           let s18 := sbUpd s17 evnU1 []
           have ec9 := sb_clear evnTmp s18
-          rw [show s18 evnTmp = pktW by simp [s18, s17, s16, s15, s14, s13, s12, sbUpd]] at ec9
+          rw [show s18 evnTmp = pktW from rfl] at ec9
           let s19 := sbUpd s18 evnTmp []
           have hs19_eq : s19 = fun r : Fin 38 =>
               if r = evnSubArg then subArg else if r = evnSRest then sRest
               else if r = evnQ then q else if r = evnSTl then sTl
               else if r = evnPayTl then payTl else if r = evnNegTl then negTl else [] := by
             funext r
-            by_cases r1 : r = evnTmp
-            · subst r1
-              simp [s19, show evnTmp ≠ evnSubArg by decide, show evnTmp ≠ evnSRest by decide,
-                show evnTmp ≠ evnQ by decide, show evnTmp ≠ evnSTl by decide, show evnTmp ≠ evnPayTl by decide,
-                show evnTmp ≠ evnNegTl by decide]
-            by_cases r2 : r = evnU1
-            · subst r2
-              simp [s19, s18, sbUpd, show evnU1 ≠ evnSubArg by decide, show evnU1 ≠ evnSRest by decide,
-                show evnU1 ≠ evnQ by decide, show evnU1 ≠ evnSTl by decide, show evnU1 ≠ evnPayTl by decide,
-                show evnU1 ≠ evnNegTl by decide]
-            by_cases r3 : r = evnSubArg; · subst r3; simp [s19, s18, s17, sbUpd, subArg, pktW, pairPacket]
-            by_cases r4 : r = evnD
-            · subst r4
-              simp [s19, s18, s17, s16, sbUpd, show evnD ≠ evnSubArg by decide, show evnD ≠ evnSRest by decide,
-                show evnD ≠ evnQ by decide, show evnD ≠ evnSTl by decide, show evnD ≠ evnPayTl by decide,
-                show evnD ≠ evnNegTl by decide]
-            by_cases r5 : r = evnU3
-            · subst r5
-              simp [s19, s18, s17, s16, s15, s14, sbUpd, show evnU3 ≠ evnSubArg by decide,
-                show evnU3 ≠ evnSRest by decide, show evnU3 ≠ evnQ by decide, show evnU3 ≠ evnSTl by decide,
-                show evnU3 ≠ evnPayTl by decide, show evnU3 ≠ evnNegTl by decide]
-            by_cases r6 : r = evnU2
-            · subst r6
-              simp [s19, s18, s17, s16, s15, s14, s13, s12, s11, s10, sbUpd, show evnU2 ≠ evnSubArg by decide,
-                show evnU2 ≠ evnSRest by decide, show evnU2 ≠ evnQ by decide, show evnU2 ≠ evnSTl by decide,
-                show evnU2 ≠ evnPayTl by decide, show evnU2 ≠ evnNegTl by decide]
-            by_cases r7 : r = evnNt
-            · subst r7
-              simp [s19, s18, s17, s16, s15, s14, s13, s12, s11, s10, s9, s8, s7, sbUpd,
-                show evnNt ≠ evnSubArg by decide, show evnNt ≠ evnSRest by decide, show evnNt ≠ evnQ by decide,
-                show evnNt ≠ evnSTl by decide, show evnNt ≠ evnPayTl by decide, show evnNt ≠ evnNegTl by decide]
-            by_cases r8 : r = evnNc
-            · subst r8
-              simp [s19, s18, s17, s16, s15, s14, s13, s12, s11, s10, s9, s8, s7, s6, sbUpd,
-                show evnNc ≠ evnSubArg by decide, show evnNc ≠ evnSRest by decide, show evnNc ≠ evnQ by decide,
-                show evnNc ≠ evnSTl by decide, show evnNc ≠ evnPayTl by decide, show evnNc ≠ evnNegTl by decide]
-            by_cases r9 : r = evnNegTl
-            · subst r9
-              simp [s19, s18, s17, s16, s15, s14, s13, s12, s11, s10, s9, s8, s7, s6, s5, s4', sbUpd,
-                show evnNegTl ≠ evnSubArg by decide, show evnNegTl ≠ evnSRest by decide, show evnNegTl ≠ evnQ by decide,
-                show evnNegTl ≠ evnSTl by decide, show evnNegTl ≠ evnPayTl by decide]
-            by_cases r10 : r = evnNeg
-            · subst r10
-              simp [s19, s18, s17, s16, s15, s14, s13, s12, s11, s10, s9, s8, s7, s6, s5, s4', sbUpd,
-                show evnNeg ≠ evnSubArg by decide, show evnNeg ≠ evnSRest by decide, show evnNeg ≠ evnQ by decide,
-                show evnNeg ≠ evnSTl by decide, show evnNeg ≠ evnPayTl by decide, show evnNeg ≠ evnNegTl by decide]
-            by_cases r11 : r = evnPayTl
-            · subst r11
-              simp [s19, s18, s17, s16, s15, s14, s13, s12, s11, s10, s9, s8, s7, s6, s5, s4', s3', sbUpd,
-                show evnPayTl ≠ evnSubArg by decide, show evnPayTl ≠ evnSRest by decide, show evnPayTl ≠ evnQ by decide,
-                show evnPayTl ≠ evnSTl by decide]
-            by_cases r12 : r = evnPay
-            · subst r12
-              simp [s19, s18, s17, s16, s15, s14, s13, s12, s11, s10, s9, s8, s7, s6, s5, s4', s3', sbUpd,
-                show evnPay ≠ evnSubArg by decide, show evnPay ≠ evnSRest by decide, show evnPay ≠ evnQ by decide,
-                show evnPay ≠ evnSTl by decide, show evnPay ≠ evnPayTl by decide, show evnPay ≠ evnNegTl by decide]
-            by_cases r13 : r = evnS
-            · subst r13
-              simp [s19, s18, s17, s16, s15, s14, s13, s12, s11, s10, s9, s8, s7, s6, s5, s4', s3', s2, sbUpd,
-                show evnS ≠ evnSubArg by decide, show evnS ≠ evnSRest by decide, show evnS ≠ evnQ by decide,
-                show evnS ≠ evnSTl by decide, show evnS ≠ evnPayTl by decide, show evnS ≠ evnNegTl by decide]
-            by_cases r14 : r = evnSTl
-            · subst r14
-              simp [s19, s18, s17, s16, s15, s14, s13, s12, s11, s10, s9, s8, s7, s6, s5, s4', s3', s2, s1a, s1', sbUpd,
-                evnAcceptPreState, show evnSTl ≠ evnSubArg by decide, show evnSTl ≠ evnSRest by decide,
-                show evnSTl ≠ evnQ by decide, show evnSTl ≠ evnD by decide, show evnSTl ≠ evnS by decide]
-            by_cases r15 : r = evnSCur
-            · subst r15
-              simp [s19, s18, s17, s16, s15, s14, s13, s12, s11, s10, s9, s8, s7, s6, s5, s4', s3', s2, s1a, s1', sbUpd,
-                evnAcceptPreState, show evnSCur ≠ evnSubArg by decide, show evnSCur ≠ evnSRest by decide,
-                show evnSCur ≠ evnQ by decide, show evnSCur ≠ evnD by decide, show evnSCur ≠ evnS by decide,
-                show evnSCur ≠ evnSTl by decide, show evnSCur ≠ evnPay by decide, show evnSCur ≠ evnNeg by decide,
-                show evnSCur ≠ evnPayTl by decide, show evnSCur ≠ evnNegTl by decide]
-            have hrest : s19 r = s1' r := by
-              simp [s19, s18, s17, s16, s15, s14, s13, s12, s11, s10, s9, s8, s7, s6, s5, s4', s3', s2, s1a,
-                sbUpd_ne _ r1, sbUpd_ne _ r2, sbUpd_ne _ r3, sbUpd_ne _ r4, sbUpd_ne _ r5,
-                sbUpd_ne _ r6, sbUpd_ne _ r7, sbUpd_ne _ r8, sbUpd_ne _ r9, sbUpd_ne _ r10,
-                sbUpd_ne _ r11, sbUpd_ne _ r12, sbUpd_ne _ r13]
-            rw [hrest]; simp only [r3, r9, r11, r14, ↓reduceIte]
-            by_cases hR : r = evnSRest; · subst hR; simp [s1', evnAcceptPreState, evnSRest]
-            by_cases hQ : r = evnQ; · subst hQ; simp [s1', evnAcceptPreState, show evnQ ≠ evnSRest by decide]
-            simp [s1', evnAcceptPreState, hR, hQ, r4, r14, r13, r12, r10]
+            by_cases r1 : r = evnTmp; · subst r1; rfl
+            by_cases r2 : r = evnU1; · subst r2; rfl
+            by_cases r3 : r = evnSubArg; · subst r3; rfl
+            by_cases r4 : r = evnD; · subst r4; rfl
+            by_cases r5 : r = evnU3; · subst r5; rfl
+            by_cases r6 : r = evnU2; · subst r6; rfl
+            by_cases r7 : r = evnNt; · subst r7; rfl
+            by_cases r8 : r = evnNc; · subst r8; rfl
+            by_cases r9 : r = evnNegTl; · subst r9; rfl
+            by_cases r10 : r = evnNeg; · subst r10; rfl
+            by_cases r11 : r = evnPayTl; · subst r11; rfl
+            by_cases r12 : r = evnPay; · subst r12; rfl
+            by_cases r13 : r = evnS; · subst r13; rfl
+            by_cases r14 : r = evnSTl; · subst r14; rfl
+            by_cases r15 : r = evnSCur; · subst r15; rfl
+            dsimp only [s19, s18, s17, s16, s15, s14, s13, s12, s11, s10, s9, s8, s7, s6, s5, s4', s3', s2, s1a, s1']
+            simp only [sbUpd_ne _ r1 _, sbUpd_ne _ r2 _, sbUpd_ne _ r3 _, sbUpd_ne _ r4 _, sbUpd_ne _ r5 _,
+              sbUpd_ne _ r6 _, sbUpd_ne _ r7 _, sbUpd_ne _ r8 _, sbUpd_ne _ r9 _, sbUpd_ne _ r10 _,
+              sbUpd_ne _ r11 _, sbUpd_ne _ r12 _, sbUpd_ne _ r13 _]
+            dsimp only [evnAcceptPreState]
+            simp only [et_if_neg r3, et_if_neg r4, et_if_neg r9, et_if_neg r10, et_if_neg r11,
+              et_if_neg r12, et_if_neg r13, et_if_neg r14]
           have ecall := hCall s19
-            (fun r hr => by rw [hs19_eq]; simp [evnSubArg, evnSRest, evnQ, evnSTl, evnPayTl, evnNegTl,
-              Fin.ext_iff, show r.val ≠ 26 by omega, show r.val ≠ 14 by omega, show r.val ≠ 16 by omega,
-              show r.val ≠ 21 by omega, show r.val ≠ 23 by omega, show r.val ≠ 25 by omega])
-            (by rw [hs19_eq]; simp [evnNext, evnSubArg, evnSRest, evnQ, evnSTl, evnPayTl, evnNegTl])
-            (by rw [hs19_eq]; simp [evnIdx, evnSubArg, evnSRest, evnQ, evnSTl, evnPayTl, evnNegTl])
-            (by rw [hs19_eq]; simp [evnTmp, evnSubArg, evnSRest, evnQ, evnSTl, evnPayTl, evnNegTl])
-            (by rw [hs19_eq]; simp [evnCall, evnSubArg, evnSRest, evnQ, evnSTl, evnPayTl, evnNegTl])
-            (by rw [hs19_eq]; simp [evnScr, evnSubArg, evnSRest, evnQ, evnSTl, evnPayTl, evnNegTl])
-          have hs19_arg : s19 evnSubArg = subArg := by rw [hs19_eq]; simp
+            (fun r hr => by rw [hs19_eq]; dsimp only; repeat (rw [et_if_neg (et_lt12 hr rfl)]))
+            (by rw [hs19_eq]; rfl) (by rw [hs19_eq]; rfl) (by rw [hs19_eq]; rfl)
+            (by rw [hs19_eq]; rfl) (by rw [hs19_eq]; rfl)
+          have hs19_arg : s19 evnSubArg = subArg := by rw [hs19_eq]; rfl
           rw [hs19_arg] at ecall
           have hsub_bd : subArg.length + 2 ≤ 16 * (argL + 2) := by
             dsimp only [subArg, pktW]; simp only [pairPacket_length, List.length_cons, List.length_nil]
@@ -768,11 +654,10 @@ private lemma evnAcceptStep_spec
           | none =>
               rw [hsub] at ecall
               have ep := sb_push evnFail true s19
-              rw [show s19 evnFail = [] by
-                rw [hs19_eq]; simp [evnFail, evnSubArg, evnSRest, evnQ, evnSTl, evnPayTl, evnNegTl]] at ep
+              rw [show s19 evnFail = [] by rw [hs19_eq]; rfl] at ep
               refine ⟨0, sbUpd s19 evnFail [true], _,
-                by rw [hs19_eq]; simp [sbUpd, evnOut, evnFail, evnSubArg, evnSRest, evnQ, evnSTl, evnPayTl, evnNegTl],
-                by rw [hs19_eq]; simp [sbUpd, evnScr, evnFail, evnSubArg, evnSRest, evnQ, evnSTl, evnPayTl, evnNegTl],
+                by rw [hs19_eq]; rfl,
+                by rw [hs19_eq]; rfl,
                 ?_, sb_seq1 ep0 (sb_seq1 ecS (sb_seq2_0 e3 (sb_seq2_0 e4 (sb_seq1 ep1 (sb_seq1 ec1
                   (sb_seq1 ec2 (sb_seq1 epu (sb_seq1 ep2 (sb_seq1 ec3 (sb_seq1 ec4 (sb_seq1 ep3
                     (sb_seq1 ec5 (sb_seq1 ec6 (sb_seq1 ep4 (sb_seq1 ec7 (sb_seq1 ep5 (sb_seq1 ec8
@@ -786,75 +671,51 @@ private lemma evnAcceptStep_spec
               rw [hsub] at ecall
               let s20 := sbUpd s19 evnNext nextDEnc
               have ec10 := sb_clear evnSubArg s20
-              rw [show s20 evnSubArg = subArg by simp [s20, hs19_arg]] at ec10
+              rw [show s20 evnSubArg = subArg by dsimp only [s20]; rw [sbUpd_ne _ (et_ne rfl) _, hs19_arg]] at ec10
               let s21 := sbUpd s20 evnSubArg []
               have em1 := sb_moveWord (k := 38) (src := evnNext) (dst := evnD) (scr := evnScr)
-                (by decide) (by decide) (by decide) s21
-                (by simp [s21, s20, sbUpd, hs19_eq]) (by simp [s21, s20, sbUpd, hs19_eq])
-              rw [show s21 evnNext = nextDEnc by simp [s21, s20, sbUpd]] at em1
+                (et_ne rfl) (et_ne rfl) (et_ne rfl) s21
+                (by dsimp only [s21, s20]; rw [hs19_eq]; rfl) (by dsimp only [s21, s20]; rw [hs19_eq]; rfl)
+              rw [show s21 evnNext = nextDEnc from rfl] at em1
               let s22 := sbUpd (sbUpd s21 evnNext []) evnD nextDEnc
               have em2 := sb_moveWord (k := 38) (src := evnSTl) (dst := evnSCur) (scr := evnScr)
-                (by decide) (by decide) (by decide) s22
-                (by simp [s22, s21, s20, sbUpd, hs19_eq]) (by simp [s22, s21, s20, sbUpd, hs19_eq])
-              rw [show s22 evnSTl = sTl by simp [s22, s21, s20, sbUpd, hs19_eq]] at em2
+                (et_ne rfl) (et_ne rfl) (et_ne rfl) s22
+                (by dsimp only [s22, s21, s20]; rw [hs19_eq]; rfl)
+                (by dsimp only [s22, s21, s20]; rw [hs19_eq]; rfl)
+              rw [show s22 evnSTl = sTl by dsimp only [s22, s21, s20]; rw [hs19_eq]; rfl] at em2
               let s23 := sbUpd (sbUpd s22 evnSTl []) evnSCur sTl
               have em3 := sb_moveWord (k := 38) (src := evnPayTl) (dst := evnPay) (scr := evnScr)
-                (by decide) (by decide) (by decide) s23
-                (by simp [s23, s22, s21, s20, sbUpd, hs19_eq]) (by simp [s23, s22, s21, s20, sbUpd, hs19_eq])
-              rw [show s23 evnPayTl = payTl by simp [s23, s22, s21, s20, sbUpd, hs19_eq]] at em3
+                (et_ne rfl) (et_ne rfl) (et_ne rfl) s23
+                (by dsimp only [s23, s22, s21, s20]; rw [hs19_eq]; rfl)
+                (by dsimp only [s23, s22, s21, s20]; rw [hs19_eq]; rfl)
+              rw [show s23 evnPayTl = payTl by dsimp only [s23, s22, s21, s20]; rw [hs19_eq]; rfl] at em3
               let s24 := sbUpd (sbUpd s23 evnPayTl []) evnPay payTl
               have em4 := sb_moveWord (k := 38) (src := evnNegTl) (dst := evnNeg) (scr := evnScr)
-                (by decide) (by decide) (by decide) s24
-                (by simp [s24, s23, s22, s21, s20, sbUpd, hs19_eq]) (by simp [s24, s23, s22, s21, s20, sbUpd, hs19_eq])
-              rw [show s24 evnNegTl = negTl by simp [s24, s23, s22, s21, s20, sbUpd, hs19_eq]] at em4
+                (et_ne rfl) (et_ne rfl) (et_ne rfl) s24
+                (by dsimp only [s24, s23, s22, s21, s20]; rw [hs19_eq]; rfl)
+                (by dsimp only [s24, s23, s22, s21, s20]; rw [hs19_eq]; rfl)
+              rw [show s24 evnNegTl = negTl by dsimp only [s24, s23, s22, s21, s20]; rw [hs19_eq]; rfl] at em4
               let s25 := sbUpd (sbUpd s24 evnNegTl []) evnNeg negTl
               have hs25_eq : s25 = fun r : Fin 38 =>
                   if r = evnSRest then sRest else if r = evnQ then q else if r = evnD then nextDEnc
                   else if r = evnSCur then sTl else if r = evnPay then payTl
                   else if r = evnNeg then negTl else [] := by
                 funext r
-                by_cases a1 : r = evnNeg
-                · subst a1
-                  simp [s25, show evnNeg ≠ evnSRest by decide, show evnNeg ≠ evnQ by decide,
-                    show evnNeg ≠ evnD by decide, show evnNeg ≠ evnSCur by decide, show evnNeg ≠ evnPay by decide]
-                by_cases a2 : r = evnNegTl
-                · subst a2
-                  simp [s25, s24, sbUpd, show evnNegTl ≠ evnSRest by decide, show evnNegTl ≠ evnQ by decide,
-                    show evnNegTl ≠ evnD by decide, show evnNegTl ≠ evnSCur by decide, show evnNegTl ≠ evnPay by decide,
-                    show evnNegTl ≠ evnNeg by decide]
-                by_cases a3 : r = evnPay
-                · subst a3
-                  simp [s25, s24, sbUpd, a1, a2, show evnPay ≠ evnSRest by decide, show evnPay ≠ evnQ by decide,
-                    show evnPay ≠ evnD by decide, show evnPay ≠ evnSCur by decide]
-                by_cases a4 : r = evnPayTl
-                · subst a4
-                  simp [s25, s24, s23, sbUpd, a1, a2, a3, show evnPayTl ≠ evnSRest by decide,
-                    show evnPayTl ≠ evnQ by decide, show evnPayTl ≠ evnD by decide, show evnPayTl ≠ evnSCur by decide]
-                by_cases a5 : r = evnSCur
-                · subst a5
-                  simp [s25, s24, s23, sbUpd, a1, a2, a3, a4, show evnSCur ≠ evnSRest by decide,
-                    show evnSCur ≠ evnQ by decide, show evnSCur ≠ evnD by decide]
-                by_cases a6 : r = evnSTl
-                · subst a6
-                  simp [s25, s24, s23, s22, sbUpd, a1, a2, a3, a4, a5, show evnSTl ≠ evnSRest by decide,
-                    show evnSTl ≠ evnQ by decide, show evnSTl ≠ evnD by decide]
-                by_cases a7 : r = evnD
-                · subst a7
-                  simp [s25, s24, s23, s22, sbUpd, a1, a2, a3, a4, a5, a6, show evnD ≠ evnSRest by decide,
-                    show evnD ≠ evnQ by decide]
-                by_cases a8 : r = evnNext
-                · subst a8
-                  simp [s25, s24, s23, s22, s21, sbUpd, a1, a2, a3, a4, a5, a6, a7, show evnNext ≠ evnSRest by decide,
-                    show evnNext ≠ evnQ by decide]
-                by_cases a9 : r = evnSubArg
-                · subst a9
-                  simp [s25, s24, s23, s22, s21, sbUpd, a1, a2, a3, a4, a5, a6, a7, a8,
-                    show evnSubArg ≠ evnSRest by decide, show evnSubArg ≠ evnQ by decide]
-                have hrest : s25 r = s19 r := by
-                  simp [s25, s24, s23, s22, s21, s20, sbUpd_ne _ a1, sbUpd_ne _ a2, sbUpd_ne _ a3,
-                    sbUpd_ne _ a4, sbUpd_ne _ a5, sbUpd_ne _ a6, sbUpd_ne _ a7, sbUpd_ne _ a8, sbUpd_ne _ a9]
-                rw [hrest, hs19_eq]
-                simp [a1, a3, a5, a7, a9, show r ≠ evnSTl from a6, show r ≠ evnPayTl from a4, show r ≠ evnNegTl from a2]
+                by_cases a1 : r = evnNeg; · subst a1; rfl
+                by_cases a2 : r = evnNegTl; · subst a2; rfl
+                by_cases a3 : r = evnPay; · subst a3; rfl
+                by_cases a4 : r = evnPayTl; · subst a4; rfl
+                by_cases a5 : r = evnSCur; · subst a5; rfl
+                by_cases a6 : r = evnSTl; · subst a6; rfl
+                by_cases a7 : r = evnD; · subst a7; rfl
+                by_cases a8 : r = evnNext; · subst a8; rfl
+                by_cases a9 : r = evnSubArg; · subst a9; rfl
+                dsimp only [s25, s24, s23, s22, s21, s20]
+                simp only [sbUpd_ne _ a1 _, sbUpd_ne _ a2 _, sbUpd_ne _ a3 _, sbUpd_ne _ a4 _,
+                  sbUpd_ne _ a5 _, sbUpd_ne _ a6 _, sbUpd_ne _ a7 _, sbUpd_ne _ a8 _,
+                  sbUpd_ne _ a9 _, hs19_eq]
+                simp only [et_if_neg a1, et_if_neg a2, et_if_neg a3, et_if_neg a4, et_if_neg a5,
+                  et_if_neg a6, et_if_neg a7, et_if_neg a9]
               have hinv25 := evnInv_of_fn hs25_eq
               have hnext_bd : nextDEnc.length ≤ dEnc.length + nt.length :=
                 hBd sRest dEnc (pairPacket q s) [false] nc nt nextDEnc hsub
@@ -871,10 +732,7 @@ private lemma evnAcceptStep_spec
                     (sb_seq1 ec5 (sb_seq1 ec6 (sb_seq1 ep4 (sb_seq1 ec7 (sb_seq1 ep5 (sb_seq1 ec8
                       (sb_seq1 ec9 (sb_seq2_0 ecall (sb_seq1 ec10 (sb_seq1 em1 (sb_seq1 em2
                         (sb_seq1 em3 (sb_seq1 em4 (sb_ret (1 : Fin 2) s25)))))))))))))))))))))))))
-              refine ⟨1, s25, _,
-                by rw [hs25_eq]; simp [evnOut, evnSRest, evnQ, evnD, evnSCur, evnPay, evnNeg],
-                by rw [hs25_eq]; simp [evnScr, evnSRest, evnQ, evnD, evnSCur, evnPay, evnNeg],
-                ?_, hsb25⟩
+              refine ⟨1, s25, _, by rw [hs25_eq]; rfl, by rw [hs25_eq]; rfl, ?_, hsb25⟩
               dsimp only; rw [hsub]
               exact ⟨rfl, hinv25, hnd_bd, hcost⟩
 
@@ -925,20 +783,16 @@ private lemma evalNeg_loop_spec
       · subst hP; simp only [beq_self_eq_true] at ei2 ⊢
         by_cases hN : curNeg = []
         · subst hN; simp only [beq_self_eq_true, Bool.and_self, ↓reduceIte] at ei3 ⊢
-          refine ⟨sa, evn_clean hInv (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
-            evn_clean hInv (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
-            ⟨hInv.2.2.2.1, evn_clean hInv (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)⟩, ?_⟩
+          refine ⟨sa, evn_clean6 hInv rfl, evn_clean6 hInv rfl, ⟨hInv.2.2.2.1, evn_clean6 hInv rfl⟩, ?_⟩
           exact sb_weaken (sb_loop_exit (sb_seq2_0 ei1 (sb_seq2_0 ei2 (sb_seq2_0 ei3 (sb_ret (0 : Fin 2) sa)))))
             (by simp only [List.length_nil, Nat.zero_add, Nat.one_mul]; omega)
         · have hNne : (curNeg == []) = false := by simp [hN]
           simp only [hNne, Bool.and_false, Bool.false_eq_true, ↓reduceIte] at ei3 ⊢
           have ep := sb_push evnFail true sa
-          rw [evn_clean hInv (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)] at ep
+          rw [evn_clean6 hInv rfl] at ep
           refine ⟨sbUpd sa evnFail [true],
-            by simp [sbUpd,
-              evn_clean hInv (r := evnOut) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)],
-            by simp [sbUpd,
-              evn_clean hInv (r := evnScr) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)],
+            by rw [sbUpd_ne _ (et_ne rfl) _]; exact evn_clean6 hInv rfl,
+            by rw [sbUpd_ne _ (et_ne rfl) _]; exact evn_clean6 hInv rfl,
             by simp [sbUpd], ?_⟩
           exact sb_weaken (sb_loop_exit (sb_seq2_0 ei1 (sb_seq2_0 ei2 (sb_seq2_1 ei3 (sb_seq1 ep
             (sb_ret (0 : Fin 2) _))))))
@@ -946,12 +800,10 @@ private lemma evalNeg_loop_spec
       · have hPne : (curPay == []) = false := by simp [hP]
         simp only [hPne, Bool.and_false, Bool.false_eq_true, ↓reduceIte] at ei2 ⊢
         have ep := sb_push evnFail true sa
-        rw [evn_clean hInv (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)] at ep
+        rw [evn_clean6 hInv rfl] at ep
         refine ⟨sbUpd sa evnFail [true],
-          by simp [sbUpd,
-            evn_clean hInv (r := evnOut) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)],
-          by simp [sbUpd,
-            evn_clean hInv (r := evnScr) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)],
+          by rw [sbUpd_ne _ (et_ne rfl) _]; exact evn_clean6 hInv rfl,
+          by rw [sbUpd_ne _ (et_ne rfl) _]; exact evn_clean6 hInv rfl,
           by simp [sbUpd], ?_⟩
         exact sb_weaken (sb_loop_exit (sb_seq2_0 ei1 (sb_seq2_1 ei2 (sb_seq1 ep (sb_ret (0 : Fin 2) _)))))
           (by simp only [List.length_nil, Nat.zero_add, Nat.one_mul]; omega)
@@ -978,68 +830,52 @@ private lemma evalNeg_loop_spec
           simp [this]
         have ei0 := sb_isNil evnSCur sa; rw [hInv.2.2.2.2.1, hSne] at ei0
         obtain ⟨s1, e1, h1s, _⟩ := sb_unpackPairTotal (k := 38) (pkt := evnSCur) (rU := evnS) (rV := evnSTl)
-          (rScr := evnScr) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) sa
-          (evn_clean hInv (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
-          (evn_clean hInv (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
-          (evn_clean hInv (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
+          (rScr := evnScr) (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl) sa
+          (evn_clean6 hInv rfl) (evn_clean6 hInv rfl) (evn_clean6 hInv rfl)
         rw [hInv.2.2.2.2.1, huS] at e1; rw [hInv.2.2.2.2.1] at h1s; rw [h1s s sTl huS] at e1
         let s1' := sbUpd (sbUpd (sbUpd sa evnSCur []) evnS s) evnSTl sTl
+        have hs1'_clean : ∀ {r : Fin 38}, (Nat.beq r.val evnSCur.val || Nat.beq r.val evnS.val ||
+            Nat.beq r.val evnSTl.val) = false → s1' r = sa r := fun {r} hb => by
+          dsimp only [s1']; simp only [Bool.or_eq_false_iff] at hb
+          rw [sbUpd_ne _ (et_ne hb.2) _, sbUpd_ne _ (et_ne hb.1.2) _, sbUpd_ne _ (et_ne hb.1.1) _]
         have echk := hChk s1'
-          (by simp [s1', sbUpd,
-            evn_clean hInv (r := evnU1) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)])
-          (by simp [s1', sbUpd,
-            evn_clean hInv (r := evnU2) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)])
-          (by simp [s1', sbUpd,
-            evn_clean hInv (r := evnU3) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)])
-          (by simp [s1', sbUpd,
-            evn_clean hInv (r := evnU4) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)])
-          (by simp [s1', sbUpd,
-            evn_clean hInv (r := evnScr) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)])
-          (by simp [s1', sbUpd,
-            evn_clean hInv (r := evnScr2) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)])
-        rw [show s1' evnS = s by simp [s1', sbUpd],
-          show s1' evnQ = q by simp [s1', sbUpd, hInv.2.2.1]] at echk
+          ((hs1'_clean rfl).trans (evn_clean6 hInv rfl))
+          ((hs1'_clean rfl).trans (evn_clean6 hInv rfl))
+          ((hs1'_clean rfl).trans (evn_clean6 hInv rfl))
+          ((hs1'_clean rfl).trans (evn_clean6 hInv rfl))
+          ((hs1'_clean rfl).trans (evn_clean6 hInv rfl))
+          ((hs1'_clean rfl).trans (evn_clean6 hInv rfl))
+        rw [show s1' evnS = s from rfl,
+          show s1' evnQ = q from (hs1'_clean rfl).trans hInv.2.2.1] at echk
         have hchk_bd : Cc * (q.length + s.length + 2) ^ Dc ≤ Cc * 4 ^ Dc * (argL + 2) ^ Dc := by
           have hb : q.length + s.length + 2 ≤ 4 * (argL + 2) := by omega
           have h1 := Nat.mul_le_mul_left Cc (Nat.pow_le_pow_left hb Dc)
           rw [Nat.mul_pow] at h1; simpa [Nat.mul_assoc] using h1
-        have ecS := sb_clear evnS s1'; rw [show s1' evnS = s by simp [s1', sbUpd]] at ecS
+        have ecS := sb_clear evnS s1'; rw [show s1' evnS = s from rfl] at ecS
         let s2 := sbUpd s1' evnS []
         by_cases hlenCond : s.length ≤ cw * (q.length + 1) ^ kw
         · simp only [hlenCond, decide_true, ↓reduceIte] at echk ⊢
           have hs1'_eq : s1' = evnAcceptPreState sRest q dEnc s sTl curPay curNeg := by
             funext r
-            by_cases r1 : r = evnSTl
-            · subst r1
-              simp [s1', evnAcceptPreState, show evnSTl ≠ evnSRest by decide, show evnSTl ≠ evnQ by decide,
-                show evnSTl ≠ evnD by decide]
-            by_cases r2 : r = evnS
-            · subst r2
-              simp [s1', sbUpd, evnAcceptPreState, show evnS ≠ evnSRest by decide, show evnS ≠ evnQ by decide,
-                show evnS ≠ evnD by decide]
-            by_cases r3 : r = evnSCur
-            · subst r3
-              simp [s1', sbUpd, evnAcceptPreState, show evnSCur ≠ evnSRest by decide, show evnSCur ≠ evnQ by decide,
-                show evnSCur ≠ evnD by decide, show evnSCur ≠ evnS by decide, show evnSCur ≠ evnSTl by decide,
-                show evnSCur ≠ evnPay by decide, show evnSCur ≠ evnNeg by decide]
-            have hrest : s1' r = sa r := by simp [s1', sbUpd_ne _ r1, sbUpd_ne _ r2, sbUpd_ne _ r3]
-            rw [hrest]
-            by_cases h1 : r = evnSRest; · subst h1; simp [evnAcceptPreState, hInv.2.1]
-            by_cases h2 : r = evnQ; · subst h2; simp [evnAcceptPreState, show evnQ ≠ evnSRest by decide, hInv.2.2.1]
-            by_cases h3 : r = evnD
-            · subst h3
-              simp [evnAcceptPreState, show evnD ≠ evnSRest by decide, show evnD ≠ evnQ by decide, hInv.2.2.2.1]
+            by_cases r1 : r = evnSTl; · subst r1; rfl
+            by_cases r2 : r = evnS; · subst r2; rfl
+            by_cases r3 : r = evnSCur; · subst r3; rfl
+            dsimp only [s1']; rw [sbUpd_ne _ r1 _, sbUpd_ne _ r2 _, sbUpd_ne _ r3 _]
+            dsimp only [evnAcceptPreState]
+            by_cases h1 : r = evnSRest; · subst h1; exact hInv.2.1
+            by_cases h2 : r = evnQ; · subst h2; simp only [et_if_neg h1, ↓reduceIte]; exact hInv.2.2.1
+            by_cases h3 : r = evnD; · subst h3; simp only [et_if_neg h1, et_if_neg h2, ↓reduceIte]; exact hInv.2.2.2.1
             by_cases h6 : r = evnPay
-            · subst h6
-              simp [evnAcceptPreState, show evnPay ≠ evnSRest by decide, show evnPay ≠ evnQ by decide,
-                show evnPay ≠ evnD by decide, show evnPay ≠ evnS by decide, show evnPay ≠ evnSTl by decide,
-                hInv.2.2.2.2.2.1]
+            · subst h6; simp only [et_if_neg h1, et_if_neg h2, et_if_neg h3, et_if_neg r2, et_if_neg r1, ↓reduceIte]
+              exact hInv.2.2.2.2.2.1
             by_cases h7 : r = evnNeg
             · subst h7
-              simp [evnAcceptPreState, show evnNeg ≠ evnSRest by decide, show evnNeg ≠ evnQ by decide,
-                show evnNeg ≠ evnD by decide, show evnNeg ≠ evnS by decide, show evnNeg ≠ evnSTl by decide,
-                show evnNeg ≠ evnPay by decide, hInv.2.2.2.2.2.2.1]
-            simp [evnAcceptPreState, h1, h2, h3, r2, r1, h6, h7, evn_clean hInv h1 h2 h3 r3 h6 h7]
+              simp only [et_if_neg h1, et_if_neg h2, et_if_neg h3, et_if_neg r2, et_if_neg r1, et_if_neg h6,
+                ↓reduceIte]
+              exact hInv.2.2.2.2.2.2.1
+            simp only [et_if_neg h1, et_if_neg h2, et_if_neg h3, et_if_neg r2, et_if_neg r1, et_if_neg h6,
+              et_if_neg h7]
+            exact evn_clean hInv h1 h2 h3 r3 h6 h7
           obtain ⟨qb, sf1, bda, hfOa, hfSca, hspa, ea⟩ := evnAcceptStep_spec subFn pSub cSub kSub C D hBd hCall
             argL sRest q dEnc s sTl curPay curNeg hsR hqL (by omega) hdnL hpayL
           rw [← hs1'_eq] at ea
@@ -1094,44 +930,35 @@ private lemma evalNeg_loop_spec
                           show curS.length - sTl.length + (sTl.length + 1) = curS.length + 1 by omega]
                       exact Nat.le_trans (Nat.add_le_add_right (by simpa [evnStepK] using hstep_m) _) (le_of_eq heq_m)
         · simp only [hlenCond, decide_false, ↓reduceIte] at echk ⊢
-          have ecS := sb_clear evnS s1'; rw [show s1' evnS = s by simp [s1', sbUpd]] at ecS
+          have ecS := sb_clear evnS s1'; rw [show s1' evnS = s from rfl] at ecS
           let s2 := sbUpd s1' evnS []
           have em1 := sb_moveWord (k := 38) (src := evnSTl) (dst := evnSCur) (scr := evnScr)
-            (by decide) (by decide) (by decide) s2
-            (by simp [s2, s1', sbUpd, show evnSCur ≠ evnS by decide, show evnSCur ≠ evnSTl by decide])
-            (by simp [s2, s1', sbUpd,
-              evn_clean hInv (r := evnScr) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)])
-          rw [show s2 evnSTl = sTl by simp [s2, s1', sbUpd]] at em1
+            (et_ne rfl) (et_ne rfl) (et_ne rfl) s2 rfl
+            (by dsimp only [s2]; rw [sbUpd_ne _ (et_ne rfl) _]; exact (hs1'_clean rfl).trans (evn_clean6 hInv rfl))
+          rw [show s2 evnSTl = sTl from rfl] at em1
           let s3 := sbUpd (sbUpd s2 evnSTl []) evnSCur sTl
           have hs3_eq : s3 = fun r : Fin 38 =>
               if r = evnSRest then sRest else if r = evnQ then q else if r = evnD then dEnc
               else if r = evnSCur then sTl else if r = evnPay then curPay
               else if r = evnNeg then curNeg else [] := by
             funext r
-            by_cases a1 : r = evnSCur; · subst a1; simp [s3, evnSCur, evnSRest, evnQ, evnD]
-            by_cases a2 : r = evnSTl
-            · subst a2
-              simp [s3, s2, sbUpd, evnSCur, evnSTl, evnSRest, evnQ, evnD, evnPay, evnNeg]
-            by_cases a3 : r = evnS
-            · subst a3
-              simp [s3, s2, sbUpd, evnSCur, evnSTl, evnS, evnSRest, evnQ, evnD, evnPay, evnNeg]
-            have hrest : s3 r = sa r := by
-              simp [s3, s2, s1', sbUpd_ne _ a1, sbUpd_ne _ a2, sbUpd_ne _ a3]
-            rw [hrest]
+            by_cases a1 : r = evnSCur; · subst a1; rfl
+            by_cases a2 : r = evnSTl; · subst a2; rfl
+            by_cases a3 : r = evnS; · subst a3; rfl
+            dsimp only [s3, s2, s1']
+            rw [sbUpd_ne _ a1 _, sbUpd_ne _ a2 _, sbUpd_ne _ a3 _, sbUpd_ne _ a2 _, sbUpd_ne _ a3 _, sbUpd_ne _ a1 _]
             by_cases h1 : r = evnSRest; · subst h1; exact hInv.2.1
-            by_cases h2 : r = evnQ; · subst h2; simp [show evnQ ≠ evnSRest by decide, hInv.2.2.1]
-            by_cases h3 : r = evnD
-            · subst h3
-              simp [show evnD ≠ evnSRest by decide, show evnD ≠ evnQ by decide, hInv.2.2.2.1]
+            by_cases h2 : r = evnQ; · subst h2; simp only [et_if_neg h1, ↓reduceIte]; exact hInv.2.2.1
+            by_cases h3 : r = evnD; · subst h3; simp only [et_if_neg h1, et_if_neg h2, ↓reduceIte]; exact hInv.2.2.2.1
             by_cases h5 : r = evnPay
-            · subst h5
-              simp [show evnPay ≠ evnSRest by decide, show evnPay ≠ evnQ by decide, show evnPay ≠ evnD by decide,
-                show evnPay ≠ evnSCur by decide, hInv.2.2.2.2.2.1]
+            · subst h5; simp only [et_if_neg h1, et_if_neg h2, et_if_neg h3, et_if_neg a1, ↓reduceIte]
+              exact hInv.2.2.2.2.2.1
             by_cases h6 : r = evnNeg
             · subst h6
-              simp [show evnNeg ≠ evnSRest by decide, show evnNeg ≠ evnQ by decide, show evnNeg ≠ evnD by decide,
-                show evnNeg ≠ evnSCur by decide, show evnNeg ≠ evnPay by decide, hInv.2.2.2.2.2.2.1]
-            simp [h1, h2, h3, a1, h5, h6, evn_clean hInv h1 h2 h3 a1 h5 h6]
+              simp only [et_if_neg h1, et_if_neg h2, et_if_neg h3, et_if_neg a1, et_if_neg h5, ↓reduceIte]
+              exact hInv.2.2.2.2.2.2.1
+            simp only [et_if_neg h1, et_if_neg h2, et_if_neg h3, et_if_neg a1, et_if_neg h5, et_if_neg h6]
+            exact evn_clean hInv h1 h2 h3 a1 h5 h6
           obtain ⟨sf, hfO, hfSc, hfRes, erec⟩ := ih dEnc sTl curPay curNeg s3 hltS
             (by omega) hdnL hpayL (evnInv_of_fn hs3_eq)
           refine ⟨sf, hfO, hfSc, hfRes, sb_weaken (sb_loop_step (sb_seq2_1 ei0 (sb_seq2_0 e1
@@ -1155,21 +982,16 @@ private lemma evalNeg_loop_spec
           · subst hP; simp only [beq_self_eq_true] at ei2 ⊢
             by_cases hN : curNeg = []
             · subst hN; simp only [beq_self_eq_true, Bool.and_self, ↓reduceIte] at ei3 ⊢
-              refine ⟨sa, evn_clean hInv (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
-                evn_clean hInv (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
-                ⟨hInv.2.2.2.1, evn_clean hInv (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)⟩,
-                  ?_⟩
+              refine ⟨sa, evn_clean6 hInv rfl, evn_clean6 hInv rfl, ⟨hInv.2.2.2.1, evn_clean6 hInv rfl⟩, ?_⟩
               exact sb_weaken (sb_loop_exit (sb_seq2_0 ei1 (sb_seq2_0 ei2 (sb_seq2_0 ei3 (sb_ret (0 : Fin 2) sa)))))
                 (by have := hge800; omega)
             · have hNne : (curNeg == []) = false := by simp [hN]
               simp only [hNne, Bool.and_false, Bool.false_eq_true, ↓reduceIte] at ei3 ⊢
               have ep := sb_push evnFail true sa
-              rw [evn_clean hInv (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)] at ep
+              rw [evn_clean6 hInv rfl] at ep
               refine ⟨sbUpd sa evnFail [true],
-                by simp [sbUpd,
-                  evn_clean hInv (r := evnOut) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)],
-                by simp [sbUpd,
-                  evn_clean hInv (r := evnScr) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)],
+                by rw [sbUpd_ne _ (et_ne rfl) _]; exact evn_clean6 hInv rfl,
+                by rw [sbUpd_ne _ (et_ne rfl) _]; exact evn_clean6 hInv rfl,
                 by simp [sbUpd], ?_⟩
               exact sb_weaken (sb_loop_exit (sb_seq2_0 ei1 (sb_seq2_0 ei2 (sb_seq2_1 ei3 (sb_seq1 ep
                 (sb_ret (0 : Fin 2) _))))))
@@ -1177,22 +999,18 @@ private lemma evalNeg_loop_spec
           · have hPne : (curPay == []) = false := by simp [hP]
             simp only [hPne, Bool.and_false, Bool.false_eq_true, ↓reduceIte] at ei2 ⊢
             have ep := sb_push evnFail true sa
-            rw [evn_clean hInv (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)] at ep
+            rw [evn_clean6 hInv rfl] at ep
             refine ⟨sbUpd sa evnFail [true],
-              by simp [sbUpd,
-                evn_clean hInv (r := evnOut) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)],
-              by simp [sbUpd,
-                evn_clean hInv (r := evnScr) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)],
+              by rw [sbUpd_ne _ (et_ne rfl) _]; exact evn_clean6 hInv rfl,
+              by rw [sbUpd_ne _ (et_ne rfl) _]; exact evn_clean6 hInv rfl,
               by simp [sbUpd], ?_⟩
             exact sb_weaken (sb_loop_exit (sb_seq2_0 ei1 (sb_seq2_1 ei2 (sb_seq1 ep (sb_ret (0 : Fin 2) _)))))
               (by have := hge800; omega)
         · have hSne : (curS == []) = false := by simp [hSnil]
           simp only [hSne, Bool.false_and, Bool.false_eq_true, ↓reduceIte] at ei1 ⊢
           obtain ⟨s1, e1, _, h1n⟩ := sb_unpackPairTotal (k := 38) (pkt := evnSCur) (rU := evnS) (rV := evnSTl)
-            (rScr := evnScr) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) sa
-            (evn_clean hInv (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
-            (evn_clean hInv (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
-            (evn_clean hInv (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
+            (rScr := evnScr) (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl) sa
+            (evn_clean6 hInv rfl) (evn_clean6 hInv rfl) (evn_clean6 hInv rfl)
           have hSnone : unpackPairProof curS = none := by
             cases hu : unpackPairProof curS with
             | none => rfl
@@ -1202,15 +1020,10 @@ private lemma evalNeg_loop_spec
           rw [h1n hSnone] at e1
           let s1' := sbUpd sa evnSCur []
           have ep := sb_push evnFail true s1'
-          rw [show s1' evnFail = [] by
-            simp [s1',
-              evn_clean hInv (r := evnFail) (by decide) (by decide) (by decide) (by decide) (by decide)
-              (by decide)]] at ep
+          rw [show s1' evnFail = [] by dsimp only [s1']; rw [sbUpd_ne _ (et_ne rfl) _]; exact evn_clean6 hInv rfl] at ep
           refine ⟨sbUpd s1' evnFail [true],
-            by simp [sbUpd, s1',
-              evn_clean hInv (r := evnOut) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)],
-            by simp [sbUpd, s1',
-              evn_clean hInv (r := evnScr) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)],
+            by dsimp only [s1']; rw [sbUpd_ne _ (et_ne rfl) _, sbUpd_ne _ (et_ne rfl) _]; exact evn_clean6 hInv rfl,
+            by dsimp only [s1']; rw [sbUpd_ne _ (et_ne rfl) _, sbUpd_ne _ (et_ne rfl) _]; exact evn_clean6 hInv rfl,
             by simp [sbUpd], ?_⟩
           exact sb_weaken (sb_loop_exit (sb_seq2_1 ei1 (sb_seq2_1 e1 (sb_seq1 ep (sb_ret (0 : Fin 2) _)))))
             (by have := h1_step; have := hge800; omega)
@@ -1248,7 +1061,7 @@ theorem compileEvalNegFn (cw kw : Nat) (subFn : Word → Option Word)
     have h1D : 1 ≤ M ^ Dtot := Nat.one_le_pow _ _ hM1
     let st0 : SBState 38 := fun i => if i.val = 12 then arg else []
     obtain ⟨s1, e1, h1s, _⟩ := sb_unpackPairTotal (k := 38) (pkt := evnArg) (rU := evnTmp) (rV := evnU1)
-      (rScr := evnScr) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) st0 rfl rfl rfl
+      (rScr := evnScr) (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl) st0 rfl rfl rfl
     change SB _ st0 _ s1 _ at e1
     cases hu1 : unpackPairProof arg with
     | none =>
@@ -1266,9 +1079,8 @@ theorem compileEvalNegFn (cw kw : Nat) (subFn : Word → Option Word)
         rw [show st0 evnArg = arg from rfl, hu1] at e1; rw [h1s sd qspn hu1] at e1
         let s1' := sbUpd (sbUpd (sbUpd st0 evnArg []) evnTmp sd) evnU1 qspn
         obtain ⟨s2, e2, h2s, _⟩ := sb_unpackPairTotal (k := 38) (pkt := evnTmp) (rU := evnSRest) (rV := evnD)
-          (rScr := evnScr) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) s1'
-          (by simp [s1', sbUpd, st0]) (by simp [s1', sbUpd, st0]) (by simp [s1', sbUpd, st0])
-        rw [show s1' evnTmp = sd by simp [s1', sbUpd]] at e2 h2s
+          (rScr := evnScr) (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl) s1' rfl rfl rfl
+        rw [show s1' evnTmp = sd from rfl] at e2 h2s
         cases hu2 : unpackPairProof sd with
         | none =>
             rw [hu2] at e2
@@ -1285,9 +1097,8 @@ theorem compileEvalNegFn (cw kw : Nat) (subFn : Word → Option Word)
             rw [hu2] at e2; rw [h2s sRest dEnc hu2] at e2
             let s2' := sbUpd (sbUpd (sbUpd s1' evnTmp []) evnSRest sRest) evnD dEnc
             obtain ⟨s3, e3, h3s, _⟩ := sb_unpackPairTotal (k := 38) (pkt := evnU1) (rU := evnU2) (rV := evnU3)
-              (rScr := evnScr) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) s2'
-              (by simp [s2', s1', sbUpd, st0]) (by simp [s2', s1', sbUpd, st0]) (by simp [s2', s1', sbUpd, st0])
-            rw [show s2' evnU1 = qspn by simp [s2', s1', sbUpd]] at e3 h3s
+              (rScr := evnScr) (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl) s2' rfl rfl rfl
+            rw [show s2' evnU1 = qspn from rfl] at e3 h3s
             cases hu3 : unpackPairProof qspn with
             | none =>
                 rw [hu3] at e3
@@ -1306,10 +1117,9 @@ theorem compileEvalNegFn (cw kw : Nat) (subFn : Word → Option Word)
                 rw [hu3] at e3; rw [h3s qs pn hu3] at e3
                 let s3' := sbUpd (sbUpd (sbUpd s2' evnU1 []) evnU2 qs) evnU3 pn
                 obtain ⟨s4, e4, h4s, _⟩ := sb_unpackPairTotal (k := 38) (pkt := evnU2) (rU := evnQ) (rV := evnSCur)
-                  (rScr := evnScr) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) s3'
-                  (by simp [s3', s2', s1', sbUpd, st0]) (by simp [s3', s2', s1', sbUpd, st0])
-                  (by simp [s3', s2', s1', sbUpd, st0])
-                rw [show s3' evnU2 = qs by simp [s3', sbUpd]] at e4 h4s
+                  (rScr := evnScr) (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl)
+                  s3' rfl rfl rfl
+                rw [show s3' evnU2 = qs from rfl] at e4 h4s
                 cases hu4 : unpackPairProof qs with
                 | none =>
                     rw [hu4] at e4
@@ -1328,10 +1138,9 @@ theorem compileEvalNegFn (cw kw : Nat) (subFn : Word → Option Word)
                     rw [hu4] at e4; rw [h4s q S_cur hu4] at e4
                     let s4' := sbUpd (sbUpd (sbUpd s3' evnU2 []) evnQ q) evnSCur S_cur
                     obtain ⟨s5, e5, h5s, _⟩ := sb_unpackPairTotal (k := 38) (pkt := evnU3) (rU := evnPay) (rV := evnNeg)
-                      (rScr := evnScr) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) s4'
-                      (by simp [s4', s3', s2', s1', sbUpd, st0]) (by simp [s4', s3', s2', s1', sbUpd, st0])
-                      (by simp [s4', s3', s2', s1', sbUpd, st0])
-                    rw [show s4' evnU3 = pn by simp [s4', s3', sbUpd]] at e5 h5s
+                      (rScr := evnScr) (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl)
+                      s4' rfl rfl rfl
+                    rw [show s4' evnU3 = pn from rfl] at e5 h5s
                     cases hu5 : unpackPairProof pn with
                     | none =>
                         rw [hu5] at e5
@@ -1354,46 +1163,23 @@ theorem compileEvalNegFn (cw kw : Nat) (subFn : Word → Option Word)
                             else if r = evnSCur then S_cur else if r = evnPay then payC
                             else if r = evnNeg then negT else [] := by
                           funext r
-                          by_cases a1 : r = evnNeg
-                          · subst a1
-                            simp [s5', evnNeg, evnSRest, evnQ, evnD, evnSCur, evnPay]
-                          by_cases a2 : r = evnPay
-                          · subst a2
-                            simp [s5', evnNeg, evnPay, evnSRest, evnQ, evnD, evnSCur]
-                          by_cases a3 : r = evnU3
-                          · subst a3
-                            simp [s5', evnNeg, evnPay, evnU3, evnSRest, evnQ, evnD, evnSCur]
-                          by_cases a4 : r = evnSCur
-                          · subst a4
-                            simp [s5', s4', sbUpd, evnNeg, evnPay, evnU3, evnSCur, evnSRest, evnQ, evnD]
-                          by_cases a5 : r = evnQ
-                          · subst a5
-                            simp [s5', s4', sbUpd, evnNeg, evnPay, evnU3, evnSCur, evnQ, evnSRest]
-                          by_cases a6 : r = evnU2
-                          · subst a6
-                            simp [s5', s4', sbUpd, evnNeg, evnPay, evnU3, evnSCur, evnQ, evnU2, evnSRest, evnD]
-                          by_cases a7 : r = evnD; · subst a7; simp [s5', s4', s3', s2', sbUpd, a1, a2, a3, a4, a5, a6]
-                          by_cases a8 : r = evnSRest
-                          · subst a8
-                            simp [s5', s4', s3', s2', sbUpd, a1, a2, a3, a4, a5, a6, a7]
-                          by_cases a9 : r = evnU1
-                          · subst a9
-                            simp [s5', s4', s3', s2', sbUpd, evnNeg, evnPay, evnU3, evnSCur, evnQ, evnU2, evnD,
-                              evnSRest, evnU1]
-                          by_cases a10 : r = evnTmp
-                          · subst a10
-                            simp [s5', s4', s3', s2', sbUpd, evnNeg, evnPay, evnU3, evnSCur, evnQ, evnU2, evnD,
-                              evnSRest, evnU1, evnTmp]
-                          by_cases a11 : r = evnArg
-                          · subst a11
-                            simp [s5', s4', s3', s2', s1', sbUpd, evnNeg, evnPay, evnU3, evnSCur, evnQ, evnU2, evnD,
-                              evnSRest, evnU1, evnTmp, evnArg]
-                          have hrest : s5' r = st0 r := by
-                            simp [s5', s4', s3', s2', s1', sbUpd_ne _ a1, sbUpd_ne _ a2, sbUpd_ne _ a3,
-                              sbUpd_ne _ a4, sbUpd_ne _ a5, sbUpd_ne _ a6, sbUpd_ne _ a7, sbUpd_ne _ a8,
-                              sbUpd_ne _ a9, sbUpd_ne _ a10, sbUpd_ne _ a11]
-                          rw [hrest]
-                          simp [st0, show r.val ≠ 12 from fun h12 => a11 (Fin.ext h12), a1, a2, a4, a5, a7, a8]
+                          by_cases a1 : r = evnNeg; · subst a1; rfl
+                          by_cases a2 : r = evnPay; · subst a2; rfl
+                          by_cases a3 : r = evnU3; · subst a3; rfl
+                          by_cases a4 : r = evnSCur; · subst a4; rfl
+                          by_cases a5 : r = evnQ; · subst a5; rfl
+                          by_cases a6 : r = evnU2; · subst a6; rfl
+                          by_cases a7 : r = evnD; · subst a7; rfl
+                          by_cases a8 : r = evnSRest; · subst a8; rfl
+                          by_cases a9 : r = evnU1; · subst a9; rfl
+                          by_cases a10 : r = evnTmp; · subst a10; rfl
+                          by_cases a11 : r = evnArg; · subst a11; rfl
+                          dsimp only [s5', s4', s3', s2', s1', st0]
+                          simp only [sbUpd_ne _ a1 _, sbUpd_ne _ a2 _, sbUpd_ne _ a3 _, sbUpd_ne _ a4 _,
+                            sbUpd_ne _ a5 _, sbUpd_ne _ a6 _, sbUpd_ne _ a7 _, sbUpd_ne _ a8 _,
+                            sbUpd_ne _ a9 _, sbUpd_ne _ a10 _, sbUpd_ne _ a11 _]
+                          simp only [et_if_neg (fun h12 => a11 (Fin.ext h12)), et_if_neg a1, et_if_neg a2,
+                            et_if_neg a4, et_if_neg a5, et_if_neg a7, et_if_neg a8]
                         have hinv5 := evnInv_of_fn hs5'_eq
                         obtain ⟨sf, hfO, hfSc, hfRes,
                           eloop⟩ := evalNeg_loop_spec cw kw subFn pSub cSub kSub C D Cc Dc hBd
@@ -1449,7 +1235,7 @@ theorem compileEvalNegFn (cw kw : Nat) (subFn : Word → Option Word)
                             rw [hres] at hfRes
                             obtain ⟨hfD, hfFl⟩ := hfRes
                             have emv := sb_moveWord (k := 38) (src := evnD) (dst := evnOut) (scr := evnScr)
-                              (by decide) (by decide) (by decide) sf hfO hfSc
+                              (et_ne rfl) (et_ne rfl) (et_ne rfl) sf hfO hfSc
                             rw [hfD] at emv
                             have hw_bd : w.length ≤ dEnc.length + negT.length :=
                               evalNegWordLoop_len_le hBd sRest q S_cur payC negT dEnc w hres
@@ -2173,22 +1959,13 @@ private lemma evalNil_afterUnpack_spec (p₀ : BinaryMachine.Program) (ct₀ kt�
         (Cev * (pkt.length + 2) ^ Dev + 6 * dEnc.length + 20) ∧
       (ok = true → st' nilOut = dEnc) := by
   intro O₀ ok
-  have hstC : st nilCert = cert := by
-    rw [hst]; simp [show nilCert ≠ nilArg by decide, show nilCert ≠ nilD by decide,
-      show nilCert ≠ nilExp by decide]
-  have hstT : st nilTree = tree := by
-    rw [hst]; simp [show nilTree ≠ nilArg by decide, show nilTree ≠ nilD by decide,
-      show nilTree ≠ nilExp by decide, show nilTree ≠ nilCert by decide]
-  have hstP : st nilArg = pkt := by rw [hst]; simp
-  have hstD : st nilD = dEnc := by rw [hst]; simp [show nilD ≠ nilArg by decide]
-  have hstE : st nilExp = expW := by
-    rw [hst]; simp [show nilExp ≠ nilArg by decide, show nilExp ≠ nilD by decide]
-  have hstOut : st nilOut = [] := by
-    rw [hst]; simp [show nilOut ≠ nilArg by decide, show nilOut ≠ nilD by decide,
-      show nilOut ≠ nilExp by decide, show nilOut ≠ nilCert by decide, show nilOut ≠ nilTree by decide]
-  have hstScr : st nilScr = [] := by
-    rw [hst]; simp [show nilScr ≠ nilArg by decide, show nilScr ≠ nilD by decide,
-      show nilScr ≠ nilExp by decide, show nilScr ≠ nilCert by decide, show nilScr ≠ nilTree by decide]
+  have hstC : st nilCert = cert := by rw [hst]; rfl
+  have hstT : st nilTree = tree := by rw [hst]; rfl
+  have hstP : st nilArg = pkt := by rw [hst]; rfl
+  have hstD : st nilD = dEnc := by rw [hst]; rfl
+  have hstE : st nilExp = expW := by rw [hst]; rfl
+  have hstOut : st nilOut = [] := by rw [hst]; rfl
+  have hstScr : st nilScr = [] := by rw [hst]; rfl
   have eiC := sb_isNil nilCert st; rw [hstC] at eiC
   by_cases hC : cert = []
   · subst hC; simp only [beq_self_eq_true] at eiC
@@ -2236,15 +2013,14 @@ private lemma evalNil_afterUnpack_spec (p₀ : BinaryMachine.Program) (ct₀ kt�
           Nat.pow_le_pow_left (by omega) D₀
         have h1p : 1 ≤ ((sa ⟨14, by omega⟩).length + (sa ⟨12, by omega⟩).length + 0 + 2) ^ D₀ :=
           Nat.one_le_pow _ _ (by omega)
-        exact sb_weaken hev_eq (by nlinarith)
+        exact sb_weaken hev_eq (Nat.le_trans
+          (Nat.add_le_add (Nat.mul_le_mul_left C₀ hpow) h1p)
+          (le_of_eq (Nat.succ_mul C₀ _).symm))
       have eev := hEv_raw O₀ st 0
-        (fun r hr => by
-          rw [hst]; simp [nilArg, nilD, nilExp, nilCert, nilTree, Fin.ext_iff,
-            show r.val ≠ 12 by omega, show r.val ≠ 24 by omega, show r.val ≠ 25 by omega,
-            show r.val ≠ 16 by omega, show r.val ≠ 17 by omega])
+        (fun r hr => by rw [hst]; dsimp only; repeat (rw [et_if_neg (et_lt12 hr rfl)]))
         (fun r hr1 hr2 => by
-          rw [hst]; simp [nilArg, nilD, nilExp, nilCert, nilTree, Fin.ext_iff,
-            show r.val ≠ 12 by omega, show r.val ≠ 24 by omega, show r.val ≠ 25 by omega])
+          rw [hst]; dsimp only
+          repeat (first | rw [et_if_neg (et_not_13_23 rfl hr1 hr2)] | rw [et_ite_self]))
         horac
       rw [show st ⟨12, by omega⟩ = pkt from hstP] at eev
       have eev' : SB (sbEvalOracle M 1 (evalNilOracleSB p₀ ct₀ kt₀)) st
@@ -2257,7 +2033,7 @@ private lemma evalNil_afterUnpack_spec (p₀ : BinaryMachine.Program) (ct₀ kt�
         by_cases hET : expW = [true]
         · subst hET; simp only [beq_self_eq_true, ↓reduceIte] at esE
           have emv := sb_moveWord (k := 26) (src := nilD) (dst := nilOut) (scr := nilScr)
-            (by decide) (by decide) (by decide) st hstOut hstScr
+            (et_ne rfl) (et_ne rfl) (et_ne rfl) st hstOut hstScr
           rw [hstD] at emv
           have hok : ok = true := by dsimp [ok]; simp [hM]
           rw [hok]
@@ -2277,7 +2053,7 @@ private lemma evalNil_afterUnpack_spec (p₀ : BinaryMachine.Program) (ct₀ kt�
         by_cases hEF : expW = [false]
         · subst hEF; simp only [beq_self_eq_true, ↓reduceIte] at esE
           have emv := sb_moveWord (k := 26) (src := nilD) (dst := nilOut) (scr := nilScr)
-            (by decide) (by decide) (by decide) st hstOut hstScr
+            (et_ne rfl) (et_ne rfl) (et_ne rfl) st hstOut hstScr
           rw [hstD] at emv
           have hok : ok = true := by dsimp [ok]; simp [hM]
           rw [hok]
@@ -2324,7 +2100,7 @@ theorem compileEvalCertTree_nil (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Na
       simpa using Nat.pow_le_pow_right hm1 (show 1 ≤ Dtot by dsimp [Dtot]; omega)
     let st0 : SBState 26 := fun i => if i.val = 12 then arg else []
     obtain ⟨s1, e1, h1s, _⟩ := sb_unpackPairTotal (k := 26) (pkt := nilArg) (rU := nilU1) (rV := nilU2)
-      (rScr := nilScr) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) st0
+      (rScr := nilScr) (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl) st0
       rfl rfl rfl
     change SB _ st0 _ s1 _ at e1
     cases hu1 : unpackPairProof arg with
@@ -2343,9 +2119,8 @@ theorem compileEvalCertTree_nil (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Na
         rw [show st0 nilArg = arg from rfl, hu1] at e1; rw [h1s sd qepct hu1] at e1
         let s1' := sbUpd (sbUpd (sbUpd st0 nilArg []) nilU1 sd) nilU2 qepct
         obtain ⟨s2, e2, h2s, _⟩ := sb_unpackPairTotal (k := 26) (pkt := nilU1) (rU := nilTmp) (rV := nilD)
-          (rScr := nilScr) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) s1'
-          (by simp [s1', sbUpd, st0]) (by simp [s1', sbUpd, st0]) (by simp [s1', sbUpd, st0])
-        rw [show s1' nilU1 = sd by simp [s1', sbUpd]] at e2 h2s
+          (rScr := nilScr) (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl) s1' rfl rfl rfl
+        rw [show s1' nilU1 = sd from rfl] at e2 h2s
         cases hu2 : unpackPairProof sd with
         | none =>
             rw [hu2] at e2
@@ -2363,13 +2138,12 @@ theorem compileEvalCertTree_nil (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Na
             rw [hu2] at e2; rw [h2s sEnc dEnc hu2] at e2
             let s2' := sbUpd (sbUpd (sbUpd s1' nilU1 []) nilTmp sEnc) nilD dEnc
             have ecT := sb_clear nilTmp s2'
-            rw [show s2' nilTmp = sEnc by simp [s2', sbUpd]] at ecT
+            rw [show s2' nilTmp = sEnc from rfl] at ecT
             let s3 := sbUpd s2' nilTmp []
             obtain ⟨s4, e4, h4s, _⟩ := sb_unpackPairTotal (k := 26) (pkt := nilU2) (rU := nilArg)
-              (rV := nilTmp) (rScr := nilScr) (by decide) (by decide) (by decide) (by decide)
-              (by decide) (by decide) s3 (by simp [s3, s2', s1', sbUpd, st0])
-              (by simp [s3, s2']) (by simp [s3, s2', s1', sbUpd, st0])
-            rw [show s3 nilU2 = qepct by simp [s3, s2', s1', sbUpd]] at e4 h4s
+              (rV := nilTmp) (rScr := nilScr) (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl)
+              (et_ne rfl) (et_ne rfl) s3 rfl rfl rfl
+            rw [show s3 nilU2 = qepct from rfl] at e4 h4s
             cases hu3 : unpackPairProof qepct with
             | none =>
                 rw [hu3] at e4
@@ -2388,10 +2162,9 @@ theorem compileEvalCertTree_nil (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Na
                 rw [hu3] at e4; rw [h4s pkt epct hu3] at e4
                 let s4' := sbUpd (sbUpd (sbUpd s3 nilU2 []) nilArg pkt) nilTmp epct
                 obtain ⟨s5, e5, h5s, _⟩ := sb_unpackPairTotal (k := 26) (pkt := nilTmp) (rU := nilExp)
-                  (rV := nilU1) (rScr := nilScr) (by decide) (by decide) (by decide) (by decide)
-                  (by decide) (by decide) s4' (by simp [s4', s3, s2', s1', sbUpd, st0])
-                  (by simp [s4', s3, s2', s1', sbUpd]) (by simp [s4', s3, s2', s1', sbUpd, st0])
-                rw [show s4' nilTmp = epct by simp [s4']] at e5 h5s
+                  (rV := nilU1) (rScr := nilScr) (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl)
+                  (et_ne rfl) (et_ne rfl) s4' rfl rfl rfl
+                rw [show s4' nilTmp = epct from rfl] at e5 h5s
                 cases hu4 : unpackPairProof epct with
                 | none =>
                     rw [hu4] at e5
@@ -2411,11 +2184,9 @@ theorem compileEvalCertTree_nil (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Na
                     rw [hu4] at e5; rw [h5s expW ct hu4] at e5
                     let s5' := sbUpd (sbUpd (sbUpd s4' nilTmp []) nilExp expW) nilU1 ct
                     obtain ⟨s6, e6, h6s, _⟩ := sb_unpackPairTotal (k := 26) (pkt := nilU1) (rU := nilCert)
-                      (rV := nilTree) (rScr := nilScr) (by decide) (by decide) (by decide) (by decide)
-                      (by decide) (by decide) s5' (by simp [s5', s4', s3, s2', s1', sbUpd, st0])
-                      (by simp [s5', s4', s3, s2', s1', sbUpd, st0])
-                      (by simp [s5', s4', s3, s2', s1', sbUpd, st0])
-                    rw [show s5' nilU1 = ct by simp [s5']] at e6 h6s
+                      (rV := nilTree) (rScr := nilScr) (et_ne rfl) (et_ne rfl) (et_ne rfl) (et_ne rfl)
+                      (et_ne rfl) (et_ne rfl) s5' rfl rfl rfl
+                    rw [show s5' nilU1 = ct from rfl] at e6 h6s
                     cases hu5 : unpackPairProof ct with
                     | none =>
                         rw [hu5] at e6
@@ -2440,36 +2211,19 @@ theorem compileEvalCertTree_nil (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Na
                             if r = nilArg then pkt else if r = nilD then dEnc else if r = nilExp then expW
                             else if r = nilCert then cert else if r = nilTree then tree else [] := by
                           funext r
-                          by_cases a1 : r = nilTree
-                          · subst a1; simp [s6', show nilTree ≠ nilArg by decide, show nilTree ≠ nilD by decide,
-                              show nilTree ≠ nilExp by decide, show nilTree ≠ nilCert by decide]
-                          by_cases a2 : r = nilCert
-                          · subst a2; simp [s6', sbUpd, show nilCert ≠ nilArg by decide,
-                              show nilCert ≠ nilD by decide, show nilCert ≠ nilExp by decide]
-                          by_cases a3 : r = nilU1
-                          · subst a3; simp [s6', sbUpd, show nilU1 ≠ nilArg by decide, show nilU1 ≠ nilD by decide,
-                              show nilU1 ≠ nilExp by decide, show nilU1 ≠ nilCert by decide,
-                              show nilU1 ≠ nilTree by decide]
-                          by_cases a4 : r = nilExp
-                          · subst a4; simp [s6', s5', sbUpd, show nilExp ≠ nilArg by decide,
-                              show nilExp ≠ nilD by decide]
-                          by_cases a5 : r = nilTmp
-                          · subst a5; simp [s6', s5', s4', s3, sbUpd, show nilTmp ≠ nilArg by decide,
-                              show nilTmp ≠ nilD by decide, show nilTmp ≠ nilExp by decide,
-                              show nilTmp ≠ nilCert by decide, show nilTmp ≠ nilTree by decide]
-                          by_cases a6 : r = nilArg
-                          · subst a6; simp [s6', s5', s4', sbUpd]
-                          by_cases a7 : r = nilU2
-                          · subst a7; simp [s6', s5', s4', s3, s2', s1', sbUpd, show nilU2 ≠ nilArg by decide,
-                              show nilU2 ≠ nilD by decide, show nilU2 ≠ nilExp by decide,
-                              show nilU2 ≠ nilCert by decide, show nilU2 ≠ nilTree by decide]
-                          by_cases a8 : r = nilD
-                          · subst a8; simp [s6', s5', s4', s3, s2', sbUpd, a6]
-                          have hrest : s6' r = st0 r := by
-                            simp [s6', s5', s4', s3, s2', s1', sbUpd_ne _ a1, sbUpd_ne _ a2, sbUpd_ne _ a3,
-                              sbUpd_ne _ a4, sbUpd_ne _ a5, sbUpd_ne _ a6, sbUpd_ne _ a7, sbUpd_ne _ a8]
-                          rw [hrest]
-                          simp [st0, show r.val ≠ 12 from fun h12 => a6 (Fin.ext h12), a1, a2, a4, a6, a8]
+                          by_cases a1 : r = nilTree; · subst a1; rfl
+                          by_cases a2 : r = nilCert; · subst a2; rfl
+                          by_cases a3 : r = nilU1; · subst a3; rfl
+                          by_cases a4 : r = nilExp; · subst a4; rfl
+                          by_cases a5 : r = nilTmp; · subst a5; rfl
+                          by_cases a6 : r = nilArg; · subst a6; rfl
+                          by_cases a7 : r = nilU2; · subst a7; rfl
+                          by_cases a8 : r = nilD; · subst a8; rfl
+                          dsimp only [s6', s5', s4', s3, s2', s1', st0]
+                          simp only [sbUpd_ne _ a1 _, sbUpd_ne _ a2 _, sbUpd_ne _ a3 _, sbUpd_ne _ a4 _,
+                            sbUpd_ne _ a5 _, sbUpd_ne _ a6 _, sbUpd_ne _ a7 _, sbUpd_ne _ a8 _]
+                          simp only [et_if_neg (fun h12 => a6 (Fin.ext h12)), et_if_neg a1, et_if_neg a2,
+                            et_if_neg a4, et_if_neg a6, et_if_neg a8]
                         obtain ⟨st', hsb, hOut⟩ := evalNil_afterUnpack_spec p₀ ct₀ kt₀ M C₀ D₀ Cev Dev
                           hBM₀ hEv_raw pkt dEnc expW cert tree s6' hs6'_eq
                         have hok_iff : ((cert == [] && tree == []) &&
