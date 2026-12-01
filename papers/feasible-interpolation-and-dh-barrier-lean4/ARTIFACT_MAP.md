@@ -1,8 +1,8 @@
-# Artifact Map: `feasible-interpolation-and-dh-barrier-lean4`
+# Artifact Map for `feasible-interpolation-and-dh-barrier-lean4`
 
-This index maps every claim, theorem, and definition in `main.tex` to its exact verified Lean 4 declaration in `https://github.com/joshlf/pnp` (Lean `v4.34.0`, commit `807e5ef`). All declarations compile with `autoImplicit = false`, `warningAsError = true`, `0` `sorry`, and `0` custom axioms as verified by `Lean.collectAxioms` and `!Lean.isNoncomputable`. Modules marked `(Companion: P7)` or `(Companion: P8)` are credited to `papers/resolution-automatability-np-hard/` and `papers/tree-vs-dag-proof-complexity/`, respectively, and integrated here for cross-system comparison and `CuttingPlanes*` / `OBDD*` synthesis.
+This index maps every claim, theorem, and definition in `main.tex` to its exact verified Lean 4 declaration in `https://github.com/joshlf/pnp` (Lean `v4.34.0`, commit `d2036fb`, public mirror `https://github.com/joshlf/pnp-public` commit `1b1da04` with zero diffs across all 42 modules). All declarations compile with `autoImplicit = false`, `warningAsError = true`, `0` `sorry`, and `0` custom axioms as verified by `Lean.collectAxioms` and `!Lean.isNoncomputable`. Modules marked `(Companion: P7)` or `(Companion: P8)` are credited to `papers/resolution-automatability-np-hard/` and `papers/tree-vs-dag-proof-complexity/`, respectively, and integrated here for cross-system comparison and `CuttingPlanes*` / `OBDD*` synthesis.
 
-## 1. Module Inventory Summary (38 Modules, `107,325` LoC, `20,216` Declarations)
+## 1. Module Inventory Summary (42 Modules, `116,602` LoC, `21,307` Declarations)
 
 | Module (`PNP/*.lean`) | Lines | Decls | Exported | `#[]` | Choice-Free | Uses Choice | Comp. | Noncomp. | Role |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
@@ -14,15 +14,15 @@ This index maps every claim, theorem, and definition in `main.tex` to its exact 
 | `CuttingPlanesVerifierCore` | 3,055 | 417 | 208 | 154 | 261 | 156 | 415 | 2 | Part 2 (Companion: P7) |
 | `CuttingPlanesAutomatabilityHardness` | 3,500 | 443 | 143 | 60 | 335 | 108 | 443 | 0 | Part 2 (Companion: P7) |
 | **Part 2 Subtotal (3 modules)** | **9,565** | **1,331** | **539** | **310** | **946** | **385** | **1,329** | **2** | **CP Automatability** |
-| `OBDDProofSystemCore` | 3,491 | 807 | 578 | 313 | 784 | 23 | 807 | 0 | Part 3 (Companion: P8) |
+| `OBDDProofSystemCore` | 3,491 | 803 | 574 | 310 | 780 | 23 | 803 | 0 | Part 3 (Companion: P8) |
 | `OBDDFeasibleInterpolation` | 3,268 | 371 | 80 | 117 | 352 | 19 | 371 | 0 | Part 3 (Companion: P8) |
-| `OBDDUnaryCCRefutation` | 3,275 | 734 | 229 | 51 | 438 | 296 | 734 | 0 | Part 3 (Companion: P8) |
+| `OBDDUnaryCCRefutation` | 3,275 | 732 | 227 | 51 | 436 | 296 | 732 | 0 | Part 3 (Companion: P8) |
 | `OBDDReorderingSeparations` | 3,448 | 632 | 96 | 55 | 230 | 402 | 631 | 1 | Part 3 (Companion: P8) |
-| **Part 3 Subtotal (4 modules)** | **13,482** | **2,544** | **983** | **536** | **1,804** | **740** | **2,543** | **1** | **OBDD Interp & Reordering** |
-| `StabbingPlanesCore` | 3,223 | 989 | 564 | 331 | 934 | 55 | 989 | 0 | Part 4 (New) |
-| `StabbingPlanesTseitinAndPHP` | 3,488 | 664 | 263 | 43 | 310 | 354 | 664 | 0 | Part 4 (New) |
+| **Part 3 Subtotal (4 modules)** | **13,482** | **2,538** | **977** | **533** | **1,798** | **740** | **2,537** | **1** | **OBDD Interp & Reordering** |
+| `StabbingPlanesCore` | 3,223 | 988 | 563 | 330 | 933 | 55 | 988 | 0 | Part 4 (New) |
+| `StabbingPlanesTseitinAndPHP` | 3,265 | 653 | 266 | 43 | 326 | 327 | 653 | 0 | Part 4 (New) |
 | `StabbingPlanesLowerBounds` | 3,273 | 442 | 300 | 110 | 320 | 122 | 442 | 0 | Part 4 (New) |
-| **Part 4 Subtotal (3 modules)** | **9,984** | **2,095** | **1,127** | **484** | **1,564** | **531** | **2,095** | **0** | **Stabbing Planes** |
+| **Part 4 Subtotal (3 modules)** | **9,761** | **2,083** | **1,129** | **483** | **1,579** | **504** | **2,083** | **0** | **Stabbing Planes** |
 | `BonetPitassiRazModExpCore` | 3,499 | 859 | 677 | 261 | 859 | 0 | 859 | 0 | Part 5 (New) |
 | `BonetPitassiRazCRTModExp` | 3,437 | 655 | 594 | 61 | 655 | 0 | 655 | 0 | Part 5 (New) |
 | `BonetPitassiRazModExpProof` | 3,496 | 635 | 548 | 45 | 635 | 0 | 635 | 0 | Part 5 (New) |
@@ -34,32 +34,37 @@ This index maps every claim, theorem, and definition in `main.tex` to its exact 
 | `BonetPitassiRazModExpLaws` | 3,235 | 639 | 518 | 112 | 639 | 0 | 639 | 0 | Part 5 (New) |
 | `BonetPitassiRazModExpAdd` | 3,498 | 261 | 182 | 48 | 261 | 0 | 261 | 0 | Part 5 (New) |
 | `BonetPitassiRazRepSqProof` | 3,500 | 337 | 177 | 35 | 337 | 0 | 337 | 0 | Part 5 (New) |
-| `BonetPitassiRazFregeBarrier` | 3,499 | 658 | 160 | 117 | 585 | 73 | 657 | 1 | Part 5 (New) |
-| **Part 5 Subtotal (12 modules)** | **40,059** | **7,333** | **4,899** | **1,104** | **7,260** | **73** | **7,332** | **1** | **NC¹/Tree/DAG Frege DH Barrier** |
-| `MonotoneUnsatCertificateCore` | 1,575 | 205 | 94 | 36 | 193 | 12 | 204 | 1 | Part 6 (New) |
+| `BonetPitassiRazFregeBarrier` | 3,500 | 657 | 159 | 117 | 584 | 73 | 656 | 1 | Part 5 (New) |
+| **Part 5 Subtotal (12 modules)** | **40,060** | **7,332** | **4,898** | **1,104** | **7,259** | **73** | **7,331** | **1** | **NC¹/Tree/DAG Frege DH Barrier** |
+| `MonotoneUnsatCertificateCore` | 1,575 | 201 | 90 | 33 | 189 | 12 | 200 | 1 | Part 6 (New) |
 | `BitPigeonholeCPLowerBound` | 2,942 | 336 | 191 | 19 | 179 | 157 | 326 | 10 | Part 6 (New) |
 | `PKFregeToFregeCompiler` | 2,796 | 892 | 8 | 92 | 471 | 421 | 892 | 0 | Part 6 (New) |
 | `UnaryVsBinaryPigeonholeDichotomy` | 2,190 | 511 | 63 | 20 | 268 | 243 | 510 | 1 | Part 6 (New) |
-| `SemanticVsSyntacticCuttingPlanes` | 3,332 | 744 | 438 | 224 | 546 | 198 | 744 | 0 | Part 6 (New) |
-| `SemanticVsSyntacticCPSeparation` | 3,496 | 662 | 165 | 95 | 528 | 134 | 658 | 4 | Part 6 (New) |
-| `FHL16SeparationAndKSemCP` | 2,613 | 661 | 149 | 85 | 576 | 85 | 659 | 2 | Part 6 (New) |
-| **Part 6 Subtotal (7 modules)** | **18,944** | **4,011** | **1,108** | **571** | **2,761** | **1,250** | **3,993** | **18** | **Non-Split BPHP & SemCP** |
-| `PolyTimeTransducerBridge` | 2,426 | 304 | 53 | 57 | 252 | 52 | 304 | 0 | Part 7 (New) |
+| `SemanticVsSyntacticCuttingPlanes` | 3,332 | 743 | 437 | 223 | 545 | 198 | 743 | 0 | Part 6 (New) |
+| `SemanticVsSyntacticCPSeparation` | 3,496 | 660 | 163 | 93 | 526 | 134 | 656 | 4 | Part 6 (New) |
+| `FHL16SeparationAndKSemCP` | 2,613 | 660 | 148 | 84 | 575 | 85 | 658 | 2 | Part 6 (New) |
+| **Part 6 Subtotal (7 modules)** | **18,944** | **4,003** | **1,100** | **564** | **2,753** | **1,250** | **3,985** | **18** | **Non-Split BPHP & SemCP** |
+| `PolyTimeTransducerBridge` | 2,426 | 303 | 52 | 56 | 251 | 52 | 303 | 0 | Part 7 (New) |
 | `DisjointNPPairsCore` | 1,577 | 278 | 92 | 57 | 186 | 92 | 278 | 0 | Part 7 (New) |
 | `CanonicalPairsAndOptimalSystems` | 1,339 | 217 | 84 | 82 | 137 | 80 | 217 | 0 | Part 7 (New) |
 | `CanonicalPairsInterpolationBridge` | 1,655 | 319 | 130 | 95 | 272 | 47 | 319 | 0 | Part 7 (New) |
 | `PudlakFiniteConsistencyBounds` | 132 | 13 | 12 | 1 | 8 | 5 | 13 | 0 | Part 7 (New) |
 | `DisjNPAndFiniteConsistencyAtlas` | 208 | 3 | 3 | 0 | 0 | 3 | 3 | 0 | Part 7 (New) |
-| **Part 7 Subtotal (6 modules)** | **7,337** | **1,134** | **374** | **292** | **855** | **279** | **1,134** | **0** | **DisjNP, Canonical Pairs & FinCon** |
-| **Grand Total (38 modules)** | **107,325** | **20,216** | **10,323** | **4,039** | **16,834** | **3,382** | **20,194** | **22** | **31 New (`84,278`L) + 7 Companion (`23,047`L)** |
+| **Part 7 Subtotal (6 modules)** | **7,337** | **1,133** | **373** | **291** | **854** | **279** | **1,133** | **0** | **DisjNP, Canonical Pairs & FinCon** |
+| `CuttingPlanesRealInterpolationCore` | 2,457 | 329 | 162 | 31 | 224 | 105 | 329 | 0 | Part 8 (New) |
+| `BrokenMosquitoScreenRealLB` | 3,244 | 305 | 117 | 5 | 136 | 169 | 298 | 7 | Part 8 (New) |
+| `HrubesPudlakRandomCNFCPLB` | 3,486 | 427 | 338 | 29 | 167 | 260 | 407 | 20 | Part 8 (New) |
+| `CuttingPlanesRealInterpolationAtlas` | 312 | 58 | 58 | 1 | 12 | 46 | 58 | 0 | Part 8 (New) |
+| **Part 8 Subtotal (4 modules)** | **9,499** | **1,119** | **675** | **66** | **539** | **580** | **1,092** | **27** | **Clause-Selector UnsatCert, BMS & Random SAT** |
+| **Grand Total (42 modules)** | **116,602** | **21,307** | **10,984** | **4,093** | **17,372** | **3,935** | **21,258** | **49** | **35 New (`93,555`L) + 7 Companion (`23,047`L)** |
 
-The 22 `noncomputable` declarations across all 38 modules are unchanged (all 6 Part 7 modules are 100% computable): 4 in Parts 2–3/5 (`cpSystem` at `CuttingPlanesVerifierCore.lean:2298`, `cpVerifier` at `CuttingPlanesVerifierCore.lean:2333`, private `pullbackOrderFromEmb` at `OBDDReorderingSeparations.lean:834`, and private `dhWitnessFin` at `BonetPitassiRazFregeBarrier.lean:672`) plus 18 in Part 6 (`projWireMapHP9` at `MonotoneUnsatCertificateCore.lean:465`; `graphComp`, `graphComps`, `graphRank`, `graphClosure`, `GraphApprox.evalMono`, `GraphApprox.evalComp`, `combineGraphApprox`, `truncateRank`, and private `approxPotential`, `pluckOneStep` in `BitPigeonholeCPLowerBound.lean`; private `bphpInjectivityDeriv` at `UnaryVsBinaryPigeonholeDichotomy.lean:1225`; private `collectLookup` plus `fhl16_lemma10_F_to_S`, `fhl16_lemma10_F_to_S_sem`, and `fhl16_lemma10_S_to_F` in `SemanticVsSyntacticCPSeparation.lean`; and private `fhl16SplitEquivS`, `splitFHL16T` in `FHL16SeparationAndKSemCP.lean`).
+The 49 `noncomputable` declarations across all 42 modules are: 4 in Parts 2–3/5 (`cpSystem` at `CuttingPlanesVerifierCore.lean:2298`, `cpVerifier` at `CuttingPlanesVerifierCore.lean:2333`, private `pullbackOrderFromEmb` at `OBDDReorderingSeparations.lean:834`, and private `dhWitnessFin` at `BonetPitassiRazFregeBarrier.lean:672`), 18 in Part 6 (`projWireMapHP9` at `MonotoneUnsatCertificateCore.lean:465`; `graphComp`, `graphComps`, `graphRank`, `graphClosure`, `GraphApprox.evalMono`, `GraphApprox.evalComp`, `combineGraphApprox`, `truncateRank`, and private `approxPotential`, `pluckOneStep` in `BitPigeonholeCPLowerBound.lean`; private `bphpInjectivityDeriv` at `UnaryVsBinaryPigeonholeDichotomy.lean:1225`; private `collectLookup` plus `fhl16_lemma10_F_to_S`, `fhl16_lemma10_F_to_S_sem`, and `fhl16_lemma10_S_to_F` in `SemanticVsSyntacticCPSeparation.lean`; and private `fhl16SplitEquivS`, `splitFHL16T` in `FHL16SeparationAndKSemCP.lean`), 0 in Part 7, and 27 in Part 8: 7 private helpers in `BrokenMosquitoScreenRealLB.lean` (`bmsGraphComp` L997, `bmsGraphComps` L1002, `bmsInjAssigns` L1104, `bmsMonoBlockAssigns` L1113, `bmsWireApprox` L1728, `bmsApproxPotential` L2246, `bmsPluckOneStep` L2249) and 20 classical `Fintype`/finite-set helpers in `HrubesPudlakRandomCNFCPLB.lean` (`instFintypeLit` L75, `satKCNFs` L239, `plantedKCNFs` L421, `kClauseVars0` L737, `kClauseVars1` L742, `isBalancedKClause` L759, `isBad0KClause` L764, `isBad1KClause` L769, `hpGoodIndices` L774, `hpGoodCNF` L778, `clauseVarsSet` L790, `hpCollidingClauses` L1118, `hpBadA` L1278, `hpBad0Assigns` L1741, `hpBad1Assigns` L1753, `hpBadB0` L1765, `hpBadB1` L1775, `hpBadC0` L2226, `hpBadC1` L2236, `hpAllBadKCNFs` L2720). Line counts use Python `splitlines()` (`BonetPitassiRazFregeBarrier.lean` has 3,500 lines, 3,499 `\n` characters).
 
 ---
 
 ## 2. Declaration Correspondence Table
 
-### Part 1: Positive Interpolation & Cutting Planes Core (`7,954` LoC)
+### Part 1 (Positive Interpolation & Cutting Planes Core, `7,954` LoC)
 
 | Paper Claim / Concept | Lean Declaration | Module (`PNP/*.lean`) | Line | Comp. | Verified Axioms |
 | :--- | :--- | :--- | ---: | :--- | :--- |
@@ -83,7 +88,7 @@ The 22 `noncomputable` declarations across all 38 modules are unchanged (all 6 P
 | Cutting Planes superpolynomial `Clique–Coloring` LB | `cutting_planes_clique_coloring_superpoly_lower_bound` | `PudlakCuttingPlanesLowerBound` | L1362 | Yes | `[propext, Classical.choice, Quot.sound]` |
 | Pudlák Cutting Planes unified synthesis | `pudlak_cutting_planes_synthesis` | `PudlakCuttingPlanesLowerBound` | L1418 | Yes | `[propext, Classical.choice, Quot.sound]` |
 
-### Part 2: Cutting Planes Automatability (`9,565` LoC — Companion: `P7`)
+### Part 2 (Cutting Planes Automatability, `9,565` LoC, Companion `P7`)
 
 | Paper Claim / Concept | Lean Declaration | Module (`PNP/*.lean`) | Line | Comp. | Verified Axioms |
 | :--- | :--- | :--- | ---: | :--- | :--- |
@@ -94,7 +99,7 @@ The 22 `noncomputable` declarations across all 38 modules are unchanged (all 6 P
 | GKMP word reduction & $\mathsf{NP}$-hardness of automating CP | `gkmpReductionW`, `automating_cp_implies_satWordBin_inP`, `automating_cp_is_np_hard` | `CuttingPlanesAutomatabilityHardness` | L2701, L3353, L3461 | Yes | `[propext, Classical.choice, Quot.sound]` |
 | Unified CP & Resolution automatability atlas | `cp_and_resolution_automatability_atlas` | `CuttingPlanesAutomatabilityHardness` | L3471 | Yes | `[propext, Classical.choice, Quot.sound]` |
 
-### Part 3: OBDD Feasible Interpolation & Reordering Barriers (`13,482` LoC — Companion: `P8`)
+### Part 3 (OBDD Feasible Interpolation & Reordering Barriers, `13,482` LoC, Companion `P8`)
 
 | Paper Claim / Concept | Lean Declaration | Module (`PNP/*.lean`) | Line | Comp. | Verified Axioms |
 | :--- | :--- | :--- | ---: | :--- | :--- |
@@ -106,7 +111,7 @@ The 22 `noncomputable` declarations across all 38 modules are unchanged (all 6 P
 | BIKS `OBDD(∧, ∃) ⊊_p OBDD(∧, ∃, reorder)` separation | `biksReorderSepCNF`, `obddProj_biksReorderSep_exp_lower_bound`, `obddReorder_exponentially_separates_from_fixedOrder` | `OBDDReorderingSeparations` | L460, L889, L3389 | Yes | `[propext, Classical.choice, Quot.sound]` |
 | OBDD proof-complexity grand synthesis | `obdd_proof_complexity_grand_synthesis` | `OBDDReorderingSeparations` | L3413 | Yes | `[propext, Classical.choice, Quot.sound]` |
 
-### Part 4: Stabbing Planes Geometric Horizon (`9,984` LoC)
+### Part 4 (Stabbing Planes Geometric Horizon, `9,761` LoC)
 
 | Paper Claim / Concept | Lean Declaration | Module (`PNP/*.lean`) | Line | Comp. | Verified Axioms |
 | :--- | :--- | :--- | ---: | :--- | :--- |
@@ -114,16 +119,16 @@ The 22 `noncomputable` declarations across all 38 modules are unchanged (all 6 P
 | SP proof systems & `DAG-CP` / `DAGRes` simulations | `spSystem`, `unarySPSystem`, `sp_p_simulates_dagCP`, `sp_p_simulates_dagRes` | `StabbingPlanesCore` | L502, L508, L709, L718 | Yes | `[propext, Quot.sound]` |
 | Linear equivalence `SP ≡_p Tree-R(CP)` | `treeRCPSystem`, `sp_equiv_treeRCP` | `StabbingPlanesCore` | L956, L1515 | Yes | `[propext, Classical.choice, Quot.sound]` |
 | Constant-depth `TC⁰`-Frege `p`-simulates `Unary-SP` | `tc0Frege_p_simulates_unarySP`, `frege_p_simulates_unarySP` | `StabbingPlanesCore` | L3213, L3220 | Yes | `[propext, Classical.choice, Quot.sound]` |
-| Balanced binary-search `PHP_n` ($O(n^3)$ size, $O(\log n)$ depth) | `FarkasDeriv`, `spBinarySearch`, `sp_refutes_php_poly` | `StabbingPlanesTseitinAndPHP` | L74, L699, L1584 | Yes | `[propext, Classical.choice, Quot.sound]` |
-| Quasipolynomial & cutwidth-polynomial `Tseitin` refutations | `sp_refutes_tseitin_quasipoly`, `sp_refutes_tseitin_cutwidth_poly` | `StabbingPlanesTseitinAndPHP` | L2247, L2929 | Yes | `[propext, Classical.choice, Quot.sound]` |
-| Strict separations `TreeRes, DAGRes ⊊_p SP` & `DAGRes ≰_p Unary-SP` | `dagRes_cannot_p_simulate_unarySP`, `dagRes_strictly_p_dominated_by_sp`, `treeRes_cannot_p_simulate_sp` | `StabbingPlanesTseitinAndPHP` | L3384, L3443, L3460 | Yes | `[propext, Classical.choice, Quot.sound]` |
+| Balanced binary-search `PHP_n` ($O(n^3)$ size, $O(\log n)$ depth) | `FarkasDeriv`, `spBinarySearch`, `sp_refutes_php_poly` | `StabbingPlanesTseitinAndPHP` | L73, L698, L1435 | Yes | `[propext, Classical.choice, Quot.sound]` |
+| Quasipolynomial & cutwidth-polynomial `Tseitin` refutations | `sp_refutes_tseitin_quasipoly`, `sp_refutes_tseitin_cutwidth_poly` | `StabbingPlanesTseitinAndPHP` | L2074, L2714 | Yes | `[propext, Classical.choice, Quot.sound]` |
+| Strict separations `TreeRes, DAGRes ⊊_p SP` & `DAGRes ≰_p Unary-SP` | `dagRes_cannot_p_simulate_unarySP`, `dagRes_strictly_p_dominated_by_sp`, `treeRes_cannot_p_simulate_sp` | `StabbingPlanesTseitinAndPHP` | L3161, L3220, L3237 | Yes | `[propext, Classical.choice, Quot.sound]` |
 | BFIKPPR Lemma 17 real-communication extraction | `sp_extracts_realProtocol`, `sp_extracts_clause_search_realProtocol` | `StabbingPlanesLowerBounds` | L353, L682 | Yes | `[propext, Classical.choice, Quot.sound]` |
 | Split-separated monotone real circuit extraction & `Clique–Coloring` | `IsSplitSeparatedTree`, `sp_split_extracts_monotone_real_circuit`, `sp_split_clique_coloring_lb` | `StabbingPlanesLowerBounds` | L835, L1561, L2416 | Yes | `[propext, Classical.choice, Quot.sound]` |
 | Half-integral midpoint cube bounds (`allCubeCNF`, `unsatParityCNF`) | `sp_allCube_exp_size_and_depth_lb`, `sp_unsatParity_exp_size_and_depth_lb` | `StabbingPlanesLowerBounds` | L2709, L2717 | Yes | `[propext, Classical.choice, Quot.sound]` |
 | Superlinear `CG`-rank ($\Omega(n^2)$) vs `SP`-depth ($O(n)$) gap | `sp_vs_cg_rank_separation` | `StabbingPlanesLowerBounds` | L3114 | Yes | `[propext, Classical.choice, Quot.sound]` |
 | 11-conjunct Stabbing Planes grand atlas | `stabbing_planes_grand_atlas` | `StabbingPlanesLowerBounds` | L3236 | Yes | `[propext, Classical.choice, Quot.sound]` |
 
-### Part 5: `NC¹`-Frege / `TreeFrege` / `DAGFrege` Diffie–Hellman Barrier (`40,060` LoC)
+### Part 5 (`NC¹`-Frege / `TreeFrege` / `DAGFrege` Diffie–Hellman Barrier, `40,060` LoC)
 
 | Paper Claim / Concept | Lean Declaration | Module (`PNP/*.lean`) | Line | Comp. | Verified Axioms |
 | :--- | :--- | :--- | ---: | :--- | :--- |
@@ -147,7 +152,7 @@ The 22 `noncomputable` declarations across all 38 modules are unchanged (all 6 P
 
 *\*Note: `dhSplitCNF` itself uses `[propext, Quot.sound]`; `dh_split_characterization` and `dh_split_unsat` enter `[propext, Classical.choice, Quot.sound]`.*
 
-### Part 6: Non-Split `BPHP` Dichotomy & Semantic vs. Syntactic Cutting Planes (`18,944` LoC)
+### Part 6 (Non-Split `BPHP` Dichotomy & Semantic vs. Syntactic Cutting Planes, `18,944` LoC)
 
 | Paper Claim / Concept | Lean Declaration | Module (`PNP/*.lean`) | Line | Comp. | Verified Axioms |
 | :--- | :--- | :--- | ---: | :--- | :--- |
@@ -173,7 +178,7 @@ The 22 `noncomputable` declarations across all 38 modules are unchanged (all 6 P
 | Corollary 13 single-equation `SemCP` vs. `CP` separation | `fhl16_single_equation_cp_exp_lb` | `FHL16SeparationAndKSemCP` | L2297 | Yes | `[propext, Classical.choice, Quot.sound]` |
 | `k`-ary `SemCP` hierarchy & FHL16 Open Problems 14–16 | `KSemCPProof`, `kSemCP_sound`, `kSemCP_p_simulates_semCP`, `kSemCP_mono`, `FHL16OpenProblem14`–`16` | `FHL16SeparationAndKSemCP` | L2415, L2475, L2536, L2574, L2592–L2611 | Yes | `[propext, Classical.choice, Quot.sound]` |
 
-### Part 7: Disjoint `NP` Pairs, Canonical Pairs, GSZ/GSSZ, & Finite Consistency (`7,337` LoC)
+### Part 7 (Disjoint `NP` Pairs, Canonical Pairs, GSZ/GSSZ, & Finite Consistency, `7,337` LoC)
 
 | Paper Claim / Concept | Lean Declaration | Module (`PNP/*.lean`) | Line | Comp. | Verified Axioms |
 | :--- | :--- | :--- | ---: | :--- | :--- |
@@ -189,7 +194,24 @@ The 22 `noncomputable` declarations across all 38 modules are unchanged (all 6 P
 | Cook–Reckhow poly-bounded collapse to `NP ∩ coNP`-separability | `polyBounded_proofSystem_implies_np_closed_under_complement`, `polyBounded_implies_all_disjNP_npconp_separable`, `polyBounded_implies_canonicalPair_npconp_separable` | `PudlakFiniteConsistencyBounds` | L105, L113, L120 | Yes | `[propext, Classical.choice, Quot.sound]` |
 | 29-conjunct 7-group master atlas & contrapositives | `cook_reckhow_disjnp_finite_consistency_atlas`, `p_eq_np_disjNP_summary`, `hard_disjNP_pair_consequences` | `DisjNPAndFiniteConsistencyAtlas` | L68, L191, L201 | Yes | `[propext, Classical.choice, Quot.sound]` |
 
-### Cross-Referenced Support Modules (Imported by Parts 5–7 / Synthesis)
+### Part 8 (Clause-Selector `UnsatCert`, Broken Mosquito Screen, & Random $\Theta(\log n)$-CNF `CP` Bounds, `9,499` LoC)
+
+| Paper Claim / Concept | Lean Declaration | Module (`PNP/*.lean`) | Line | Comp. | Verified Axioms |
+| :--- | :--- | :--- | ---: | :--- | :--- |
+| Complement-dual real circuits & quantile threshold cuts | `dualMRC`, `dualMRC_spec`, `mrc_gate_threshold_cut`, `mrc_threshold_monotone_bool` | `CuttingPlanesRealInterpolationCore` | L129, L204, L236, L288 | Yes | `[propext, Classical.choice, Quot.sound]` |
+| Symmetric `SplitCNF` polarity duality & unified real FI | `SplitCNF.zNegOnlyInB`, `flipDualSplitCNF`, `cp_flipDualSplit`, `cp_to_monotone_real_interpolant` | `CuttingPlanesRealInterpolationCore` | L299, L398, L943, L980 | Yes | `#[]` / `[propext, Quot.sound]` / `+choice` |
+| Global clause-selector `UnsatCert` predicates & `CP` extraction | `selectClauses`, `isUnsatSelector_monotone`, `isSatSelector_antitone`, `IsClauseSelectorUnsatCert`, `cp_to_clause_selector_unsatCert` | `CuttingPlanesRealInterpolationCore` | L1077, L1114, L1129, L1139, L1642 | Yes | `#[]` / `[propext, Quot.sound]` / `+choice` |
+| Partitioned `(X₀, X₁)` `UnsatCert` & promise projection (`AllBinaryMRC`) | `cp_to_monotone_real_unsatCert`, `hp_unsatCert_subcnf_projection` | `CuttingPlanesRealInterpolationCore` | L1722, L1741 | Yes | `[propext, Classical.choice, Quot.sound]` |
+| Generic `[DecidableEq ι]` weighted Erdős–Rado sunflower approximation | `GenRealApprox`, `ValidGenRealApprox`, `GenRealPluckChain`, `exists_genRealPluckChain`, `gen_mrc_approx_circuit` | `CuttingPlanesRealInterpolationCore` | L1764, L1776, L1862, L1979, L2236 | Yes | `[propext, Quot.sound]` / `+choice` |
+| Broken Mosquito Screen (`BMS_m`) graphs & disjointness (`m ≥ 3`) | `bmsVertices`, `bmsGoodGraph`, `bmsBadGraph`, `SeparatesBMS`, `bms_disjoint` | `BrokenMosquitoScreenRealLB` | L70, L219, L224, L229, L324 | Yes | `[propext]` / `[propext, Classical.choice, Quot.sound]` |
+| `BMS_m` split encoding, permutation counting, & $2^{\Omega(m^{1/6})}$ LBs | `bmsSplitCNF`, `card_bmsPerms_containing_le`, `monotone_real_circuit_bms_exp_lb`, `cp_bms_exp_lb` | `BrokenMosquitoScreenRealLB` | L461, L1566, L2898, L3014 | Yes | `[propext, Classical.choice, Quot.sound]` |
+| Tightened $2^{\Omega((n/\log^2 n)^{1/6})}$ `Clique–Coloring` `MRC` & `CP` LBs | `monotone_real_circuit_clique_coloring_tight_exp_lb`, `cp_clique_coloring_tight_exp_lb` | `BrokenMosquitoScreenRealLB` | L3088, L3223 | Yes | `[propext, Classical.choice, Quot.sound]` |
+| Finite uniform `KCNF` & high-probability unsatisfiability | `KClause`, `KCNF`, `satKCNFs`, `random_kcnf_whp_unsat` | `HrubesPudlakRandomCNFCPLB` | L63, L66, L239, L275 | Yes / No | `[propext, Classical.choice, Quot.sound]` |
+| Random-vs-planted `MRC` indistinguishability & quasipoly LB | `kcnfUniversalTable`, `plantedKCNFs`, `hp_random_vs_planted_monotone_real_lb`, `hp_random_vs_planted_quasipoly_size_lb` | `HrubesPudlakRandomCNFCPLB` | L405, L421, L614, L657 | Yes / No | `[propext]` / `+choice, Quot.sound` |
+| Random $\Theta(\log n)$-CNF typical events & $2^{\Omega(n^{1/8})}$ `CP` LB | `hpParamL`–`hpParamP`, `hpGoodCNF`, `HrubesPudlakGoodKCNF`, `card_not_hrubesPudlakGoodKCNF_le`, `hp_gamma_mrc_exp_lb`, `hp_unsatCert_of_goodKCNF`, `hrubes_pudlak_random_kcnf_cp_exp_lb` | `HrubesPudlakRandomCNFCPLB` | L695–L713, L778, L2715, L2826, L2923, L3343, L3432 | Yes / No | `[propext, Classical.choice, Quot.sound]` |
+| 4-package real-interpolation, `BMS`, & random-SAT grand atlas | `cp_real_interpolation_package`, `monotone_real_and_cp_explicit_lb_package`, `hrubes_pudlak_random_cnf_lb_package`, `cp_space_lifting_and_stabbing_planes_bridge_package`, `cutting_planes_real_interpolation_and_random_sat_atlas` | `CuttingPlanesRealInterpolationAtlas` | L257, L265, L273, L284, L305 | Yes | `[propext, Classical.choice, Quot.sound]` |
+
+### Cross-Referenced Support Modules (Imported by Parts 5–8 / Synthesis)
 
 | Paper Claim / Concept | Lean Declaration | Module (`PNP/*.lean`) | Line | Comp. | Verified Axioms |
 | :--- | :--- | :--- | ---: | :--- | :--- |
@@ -197,3 +219,5 @@ The 22 `noncomputable` declarations across all 38 modules are unchanged (all 6 P
 | Concrete `<EF, WRP>` canonical pair conjunct #5 | `wrp_ef_tfnp_concrete_canon_pair_theorem` | `EFTFNPCanonicalPair` | L2953 | Yes | `[propext, Classical.choice, Quot.sound]` |
 | Finitistic proof system & finite consistency base | `FinitisticProofSystem`, `pudlak_con_n_length_lower_bound` | `PudlakFinitisticConsistencyBounds` | imported | Yes | `[propext, Quot.sound]` |
 | Krajíček–Pudlák reflection criterion (`EFIsPOptimal ↔ EFProvesAllSoundRfn`) | `ef_p_optimal_iff_ef_proves_all_sound_rfn` | `EFReflectionPrinciple` | imported | Yes | `[propext, Classical.choice, Quot.sound]` |
+| Constant-line-space ($\le 4$) `phpCNF` `CP` vs $\Omega(n^2)$ `Res` total space | `cp_const_line_space_vs_res_quadratic_total_space` | `BonacinaTotalSpaceLowerBounds` | imported | Yes | `[propext, Classical.choice, Quot.sound]` |
+| `TriangleDAG ↔ MonotoneRealCircuit` & `GGKS` lifting grand atlas | `communication_lifting_grand_atlas` | `CommunicationLiftingGrandAtlas` | imported | Yes | `[propext, Classical.choice, Quot.sound]` |
