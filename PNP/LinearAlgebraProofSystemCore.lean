@@ -993,7 +993,11 @@ theorem LAEnv.updateIdx_comm {R : Type} [Zero R] (ρ : LAEnv R) {k₁ k₂ : Nat
     (hne : k₁ ≠ k₂) (v₁ v₂ : Nat) :
     (ρ.updateIdx k₁ v₁).updateIdx k₂ v₂ = (ρ.updateIdx k₂ v₂).updateIdx k₁ v₁ := by
   cases ρ; simp only [LAEnv.updateIdx]; congr 1; funext x
-  by_cases h1 : x = k₁ <;> by_cases h2 : x = k₂ <;> simp_all
+  by_cases h1 : x = k₁
+  · subst h1; simp only [ite_true, ite_neg hne]
+  · by_cases h2 : x = k₂
+    · subst h2; simp only [ite_true, ite_neg (Ne.symm hne)]
+    · rw [ite_neg h1, ite_neg h2, ite_neg h1]
 
 mutual
   /-- Evaluate an `IdxTerm` in `LAEnv R`. -/
@@ -1136,39 +1140,48 @@ mutual
             eval_congr_idx_m A ρ₁ ρ₂ hs hm (fun v hv => h v (List.mem_append_right _ hv))]
     | .msub A r₀ c₀ r c, ρ₁, ρ₂, hs, hm, h => by
         dsimp only [MatTerm.eval]
-        rw [eval_congr_idx_m A ρ₁ ρ₂ hs hm (fun v hv => h v (by simp [MatTerm.freeIdx, hv])),
-            eval_congr_idx_i r₀ ρ₁ ρ₂ hs hm (fun v hv => h v (by simp [MatTerm.freeIdx, hv])),
-            eval_congr_idx_i c₀ ρ₁ ρ₂ hs hm (fun v hv => h v (by simp [MatTerm.freeIdx, hv])),
-            eval_congr_idx_i r ρ₁ ρ₂ hs hm (fun v hv => h v (by simp [MatTerm.freeIdx, hv])),
-            eval_congr_idx_i c ρ₁ ρ₂ hs hm (fun v hv => h v (by simp [MatTerm.freeIdx, hv]))]
+        rw [eval_congr_idx_m A ρ₁ ρ₂ hs hm (fun v hv => h v (List.mem_append_left _
+              (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hv))))),
+            eval_congr_idx_i r₀ ρ₁ ρ₂ hs hm (fun v hv => h v (List.mem_append_left _
+              (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hv))))),
+            eval_congr_idx_i c₀ ρ₁ ρ₂ hs hm
+              (fun v hv => h v (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hv)))),
+            eval_congr_idx_i r ρ₁ ρ₂ hs hm
+              (fun v hv => h v (List.mem_append_left _ (List.mem_append_right _ hv))),
+            eval_congr_idx_i c ρ₁ ρ₂ hs hm (fun v hv => h v (List.mem_append_right _ hv))]
     | .mlambda r c iV jV body, ρ₁, ρ₂, hs, hm, h => by
         dsimp only [MatTerm.eval]
-        rw [eval_congr_idx_i r ρ₁ ρ₂ hs hm (fun v hv => h v (by simp [MatTerm.freeIdx, hv])),
-            eval_congr_idx_i c ρ₁ ρ₂ hs hm (fun v hv => h v (by simp [MatTerm.freeIdx, hv]))]
+        rw [eval_congr_idx_i r ρ₁ ρ₂ hs hm
+              (fun v hv => h v (List.mem_append_left _ (List.mem_append_left _ hv))),
+            eval_congr_idx_i c ρ₁ ρ₂ hs hm
+              (fun v hv => h v (List.mem_append_left _ (List.mem_append_right _ hv)))]
         congr 1; funext i j
         refine eval_congr_idx_s body _ _ hs hm fun v hv => ?_
         dsimp only [LAEnv.updateIdx]
         by_cases hj : v = jV
-        · simp [hj]
+        · rw [ite_pos hj, ite_pos hj]
         · by_cases hi : v = iV
-          · simp [hi]
+          · rw [ite_neg hj, ite_neg hj, ite_pos hi, ite_pos hi]
           · rw [ite_neg hj, ite_neg hj, ite_neg hi, ite_neg hi]
-            exact h v (by simp [MatTerm.freeIdx, hv, hi, hj])
+            exact h v (List.mem_append_right _ (List.mem_filter.mpr
+              ⟨hv, Bool.and_eq_true_iff.mpr ⟨bne_iff_ne.mpr hi, bne_iff_ne.mpr hj⟩⟩))
     | .mpow A k, ρ₁, ρ₂, hs, hm, h => by
         dsimp only [MatTerm.eval]
         rw [eval_congr_idx_m A ρ₁ ρ₂ hs hm (fun v hv => h v (List.mem_append_left _ hv)),
             eval_congr_idx_i k ρ₁ ρ₂ hs hm (fun v hv => h v (List.mem_append_right _ hv))]
     | .miterProd kVar b d body, ρ₁, ρ₂, hs, hm, h => by
         dsimp only [MatTerm.eval]
-        rw [eval_congr_idx_i b ρ₁ ρ₂ hs hm (fun v hv => h v (by simp [MatTerm.freeIdx, hv])),
-            eval_congr_idx_i d ρ₁ ρ₂ hs hm (fun v hv => h v (by simp [MatTerm.freeIdx, hv]))]
+        rw [eval_congr_idx_i b ρ₁ ρ₂ hs hm
+              (fun v hv => h v (List.mem_append_left _ (List.mem_append_left _ hv))),
+            eval_congr_idx_i d ρ₁ ρ₂ hs hm
+              (fun v hv => h v (List.mem_append_left _ (List.mem_append_right _ hv)))]
         congr 1; funext val
         refine eval_congr_idx_m body (ρ₁.updateIdx kVar val) (ρ₂.updateIdx kVar val) hs hm fun v hv => ?_
         dsimp only [LAEnv.updateIdx]
         by_cases hvk : v = kVar
-        · simp [hvk]
+        · rw [ite_pos hvk, ite_pos hvk]
         · rw [ite_neg hvk, ite_neg hvk]
-          exact h v (by simp [MatTerm.freeIdx, hv, hvk])
+          exact h v (List.mem_append_right _ (List.mem_filter.mpr ⟨hv, bne_iff_ne.mpr hvk⟩))
 end
 
 private theorem eval_congr_idx_aux {R : Type} [CommRing R] :
@@ -1326,17 +1339,21 @@ mutual
             eval_substIdx_m k t A ρ (captureFree_sub h (fun _ hv => List.mem_append_right _ hv))]
     | .msub A r₀ c₀ r c, ρ, h => by
         dsimp only [MatTerm.substIdx, MatTerm.eval]
-        rw [eval_substIdx_m k t A ρ (captureFree_sub h (fun _ hv => by simp [MatTerm.boundIdx, hv])),
-            eval_substIdx_i k t r₀ ρ (captureFree_sub h (fun _ hv => by simp [MatTerm.boundIdx, hv])),
-            eval_substIdx_i k t c₀ ρ (captureFree_sub h (fun _ hv => by simp [MatTerm.boundIdx, hv])),
-            eval_substIdx_i k t r ρ (captureFree_sub h (fun _ hv => by simp [MatTerm.boundIdx, hv])),
-            eval_substIdx_i k t c ρ (captureFree_sub h (fun _ hv => by simp [MatTerm.boundIdx, hv]))]
+        rw [eval_substIdx_m k t A ρ (captureFree_sub h (fun _ hv => List.mem_append_left _
+              (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hv))))),
+            eval_substIdx_i k t r₀ ρ (captureFree_sub h (fun _ hv => List.mem_append_left _
+              (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hv))))),
+            eval_substIdx_i k t c₀ ρ (captureFree_sub h
+              (fun _ hv => List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hv)))),
+            eval_substIdx_i k t r ρ
+              (captureFree_sub h (fun _ hv => List.mem_append_left _ (List.mem_append_right _ hv))),
+            eval_substIdx_i k t c ρ (captureFree_sub h (fun _ hv => List.mem_append_right _ hv))]
     | .mlambda r c iV jV body, ρ, h => by
         dsimp only [MatTerm.substIdx, MatTerm.eval]
-        have hr := eval_substIdx_i k t r ρ
-          (captureFree_sub h (fun _ hv => by simp [MatTerm.boundIdx, hv]))
-        have hc := eval_substIdx_i k t c ρ
-          (captureFree_sub h (fun _ hv => by simp [MatTerm.boundIdx, hv]))
+        have hr := eval_substIdx_i k t r ρ (captureFree_sub h (fun _ hv =>
+          List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _ hv)))))
+        have hc := eval_substIdx_i k t c ρ (captureFree_sub h (fun _ hv =>
+          List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_right _ hv)))))
         by_cases hij : (iV == k || jV == k) = true
         · rw [hij, ite_pos rfl, hr, hc]
           congr 1; funext i j
@@ -1354,10 +1371,10 @@ mutual
             · rw [LAEnv.updateIdx_comm ρ (Ne.symm hij'), LAEnv.updateIdx_self]
         · rw [ite_neg hij, hr, hc]
           congr 1; funext i j
-          have hiNe : iV ≠ k := fun hc' => hij (by simp [hc'])
-          have hjNe : jV ≠ k := fun hc' => hij (by simp [hc'])
-          have hbody := eval_substIdx_s k t body ((ρ.updateIdx iV i).updateIdx jV j)
-            (captureFree_sub h (fun _ hv => by simp [MatTerm.boundIdx, hv]))
+          have hiNe : iV ≠ k := fun hc' => hij (by rw [hc', beq_self_eq_true, Bool.true_or])
+          have hjNe : jV ≠ k := fun hc' => hij (by rw [hc', beq_self_eq_true, Bool.or_true])
+          have hbody := eval_substIdx_s k t body ((ρ.updateIdx iV i).updateIdx jV j) (captureFree_sub h
+            (fun _ hv => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_right _ hv))))
           have hiNot : iV ∉ t.freeIdx := not_mem_freeIdx_of_captureFree h List.mem_cons_self
           have hjNot : jV ∉ t.freeIdx :=
             not_mem_freeIdx_of_captureFree h (List.mem_cons_of_mem _ List.mem_cons_self)
@@ -1369,10 +1386,10 @@ mutual
             eval_substIdx_i k t e ρ (captureFree_sub h (fun _ hv => List.mem_append_right _ hv))]
     | .miterProd kVar b d body, ρ, h => by
         dsimp only [MatTerm.substIdx, MatTerm.eval]
-        have hb := eval_substIdx_i k t b ρ
-          (captureFree_sub h (fun _ hv => by simp [MatTerm.boundIdx, hv]))
-        have hd := eval_substIdx_i k t d ρ
-          (captureFree_sub h (fun _ hv => by simp [MatTerm.boundIdx, hv]))
+        have hb := eval_substIdx_i k t b ρ (captureFree_sub h
+          (fun _ hv => List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _ hv))))
+        have hd := eval_substIdx_i k t d ρ (captureFree_sub h
+          (fun _ hv => List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_right _ hv))))
         by_cases hkk : kVar = k
         · subst hkk
           rw [beq_self_eq_true, ite_pos rfl, hb, hd]
@@ -1380,8 +1397,8 @@ mutual
         · have hne : (kVar == k) = false := beq_false_of_ne hkk
           rw [hne, ite_neg Bool.false_ne_true, hb, hd]
           congr 1; funext val
-          have hbody := eval_substIdx_m k t body (ρ.updateIdx kVar val)
-            (captureFree_sub h (fun _ hv => by simp [MatTerm.boundIdx, hv]))
+          have hbody := eval_substIdx_m k t body (ρ.updateIdx kVar val) (captureFree_sub h
+            (fun _ hv => List.mem_cons_of_mem _ (List.mem_append_right _ hv)))
           have hknot : kVar ∉ t.freeIdx :=
             not_mem_freeIdx_of_captureFree h List.mem_cons_self
           rw [hbody, t.eval_updateIdx_of_not_mem ρ hknot val, LAEnv.updateIdx_comm ρ hkk]
@@ -1781,7 +1798,7 @@ def LAProof.proofSize {frag : LAFragment} : {S : LASequent} → LAProof frag S �
 /-- Every `LAProof` has strictly positive `proofSize` (`≥ 1`). -/
 theorem LAProof.proofSize_pos {frag : LAFragment} {S : LASequent} (π : LAProof frag S) :
     1 ≤ π.proofSize := by
-  cases π <;> simp only [LAProof.proofSize] <;> omega
+  cases π <;> exact Nat.le_add_left 1 _
 
 /-- Lift any pure `LA` proof (`LAOnlyProof S`) into `LAP` (`LAPProof S`) with identical size. -/
 def LAProof.toLAP : {S : LASequent} → LAOnlyProof S → LAPProof S
@@ -1905,12 +1922,12 @@ def LAProof.toLAP : {S : LASequent} → LAOnlyProof S → LAPProof S
 theorem LAProof.toLAP_proofSize {S : LASequent} (π : LAOnlyProof S) :
     π.toLAP.proofSize = π.proofSize := by
   induction π with
-  | struct _ _ _ ih => simp only [LAProof.toLAP, LAProof.proofSize, ih]
-  | cut _ _ _ ih₁ ih₂ => simp only [LAProof.toLAP, LAProof.proofSize, ih₁, ih₂]
-  | idxInd _ _ _ _ _ _ _ _ _ ih0 ihS => simp only [LAProof.toLAP, LAProof.proofSize, ih0, ihS]
-  | ssumCongr _ _ _ _ _ _ _ ih => simp only [LAProof.toLAP, LAProof.proofSize, ih]
+  | struct _ _ _ ih => exact congrArg (· + 1) ih
+  | cut _ _ _ ih₁ ih₂ => exact congrArg (· + 1) (congrArg₂ (· + ·) ih₁ ih₂)
+  | idxInd _ _ _ _ _ _ _ _ _ ih0 ihS => exact congrArg (· + 1) (congrArg₂ (· + ·) ih0 ihS)
+  | ssumCongr _ _ _ _ _ _ _ ih => exact congrArg (· + 1) ih
   | mext _ _ _ _ _ _ _ _ _ _ _ _ _ _ ihr ihc ihe =>
-      simp only [LAProof.toLAP, LAProof.proofSize, ihr, ihc, ihe]
+      exact congrArg (· + 1) (congrArg₂ (· + ·) (congrArg₂ (· + ·) ihr ihc) ihe)
   | mpowCongr h _ _ _ _ => nomatch h
   | mpowRows h _ _ => nomatch h
   | mpowCols h _ _ => nomatch h
@@ -1966,87 +1983,36 @@ theorem laProof_sound_general {frag : LAFragment} {R : Type} [CommRing R]
       intro ρ h
       exact ⟨_, List.mem_cons_self,
         (h _ List.mem_cons_self).trans (h _ (List.mem_cons_of_mem _ List.mem_cons_self))⟩
-  | ieqCongrRows A B =>
-      intro ρ h
-      have hAB : A.eval ρ = B.eval ρ := h _ List.mem_cons_self
-      exact ⟨_, List.mem_cons_self, congrArg DynMat.rows hAB⟩
-  | ieqCongrCols A B =>
-      intro ρ h
-      have hAB : A.eval ρ = B.eval ρ := h _ List.mem_cons_self
-      exact ⟨_, List.mem_cons_self, congrArg DynMat.cols hAB⟩
-  | ieqCongrAdd a₁ a₂ b₁ b₂ =>
-      intro ρ h
-      have h1 : a₁.eval ρ = a₂.eval ρ := h _ List.mem_cons_self
-      have h2 : b₁.eval ρ = b₂.eval ρ := h _ (List.mem_cons_of_mem _ List.mem_cons_self)
-      exact ⟨_, List.mem_cons_self, by simp only [LAAtom.holds, IdxTerm.eval, h1, h2]⟩
-  | ieqCongrSub a₁ a₂ b₁ b₂ =>
-      intro ρ h
-      have h1 : a₁.eval ρ = a₂.eval ρ := h _ List.mem_cons_self
-      have h2 : b₁.eval ρ = b₂.eval ρ := h _ (List.mem_cons_of_mem _ List.mem_cons_self)
-      exact ⟨_, List.mem_cons_self, by simp only [LAAtom.holds, IdxTerm.eval, h1, h2]⟩
-  | seqCongrAdd a₁ a₂ b₁ b₂ =>
-      intro ρ h
-      have h1 : a₁.eval ρ = a₂.eval ρ := h _ List.mem_cons_self
-      have h2 : b₁.eval ρ = b₂.eval ρ := h _ (List.mem_cons_of_mem _ List.mem_cons_self)
-      exact ⟨_, List.mem_cons_self, by simp only [LAAtom.holds, ScalarTerm.eval, h1, h2]⟩
-  | seqCongrNeg a b =>
-      intro ρ h
-      have h1 : a.eval ρ = b.eval ρ := h _ List.mem_cons_self
-      exact ⟨_, List.mem_cons_self, by simp only [LAAtom.holds, ScalarTerm.eval, h1]⟩
-  | seqCongrMul a₁ a₂ b₁ b₂ =>
-      intro ρ h
-      have h1 : a₁.eval ρ = a₂.eval ρ := h _ List.mem_cons_self
-      have h2 : b₁.eval ρ = b₂.eval ρ := h _ (List.mem_cons_of_mem _ List.mem_cons_self)
-      exact ⟨_, List.mem_cons_self, by simp only [LAAtom.holds, ScalarTerm.eval, h1, h2]⟩
-  | seqCongrEntry A B i₁ i₂ j₁ j₂ =>
-      intro ρ h
-      have h1 : A.eval ρ = B.eval ρ := h _ List.mem_cons_self
-      have h2 : i₁.eval ρ = i₂.eval ρ := h _ (List.mem_cons_of_mem _ List.mem_cons_self)
-      have h3 : j₁.eval ρ = j₂.eval ρ :=
-        h _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
-      exact ⟨_, List.mem_cons_self, by simp only [LAAtom.holds, ScalarTerm.eval, h1, h2, h3]⟩
-  | meqCongrAdd A₁ A₂ B₁ B₂ =>
-      intro ρ h
-      have h1 : A₁.eval ρ = A₂.eval ρ := h _ List.mem_cons_self
-      have h2 : B₁.eval ρ = B₂.eval ρ := h _ (List.mem_cons_of_mem _ List.mem_cons_self)
-      exact ⟨_, List.mem_cons_self, by simp only [LAAtom.holds, MatTerm.eval, h1, h2]⟩
-  | meqCongrNeg A B =>
-      intro ρ h
-      have h1 : A.eval ρ = B.eval ρ := h _ List.mem_cons_self
-      exact ⟨_, List.mem_cons_self, by simp only [LAAtom.holds, MatTerm.eval, h1]⟩
-  | meqCongrSmul s₁ s₂ A₁ A₂ =>
-      intro ρ h
-      have h1 : s₁.eval ρ = s₂.eval ρ := h _ List.mem_cons_self
-      have h2 : A₁.eval ρ = A₂.eval ρ := h _ (List.mem_cons_of_mem _ List.mem_cons_self)
-      exact ⟨_, List.mem_cons_self, by simp only [LAAtom.holds, MatTerm.eval, h1, h2]⟩
-  | meqCongrMul A₁ A₂ B₁ B₂ =>
-      intro ρ h
-      have h1 : A₁.eval ρ = A₂.eval ρ := h _ List.mem_cons_self
-      have h2 : B₁.eval ρ = B₂.eval ρ := h _ (List.mem_cons_of_mem _ List.mem_cons_self)
-      exact ⟨_, List.mem_cons_self, by simp only [LAAtom.holds, MatTerm.eval, h1, h2]⟩
-  | meqCongrTrans A B =>
-      intro ρ h
-      have h1 : A.eval ρ = B.eval ρ := h _ List.mem_cons_self
-      exact ⟨_, List.mem_cons_self, by simp only [LAAtom.holds, MatTerm.eval, h1]⟩
-  | meqCongrHcat A₁ A₂ B₁ B₂ =>
-      intro ρ h
-      have h1 : A₁.eval ρ = A₂.eval ρ := h _ List.mem_cons_self
-      have h2 : B₁.eval ρ = B₂.eval ρ := h _ (List.mem_cons_of_mem _ List.mem_cons_self)
-      exact ⟨_, List.mem_cons_self, by simp only [LAAtom.holds, MatTerm.eval, h1, h2]⟩
-  | meqCongrVcat A₁ A₂ B₁ B₂ =>
-      intro ρ h
-      have h1 : A₁.eval ρ = A₂.eval ρ := h _ List.mem_cons_self
-      have h2 : B₁.eval ρ = B₂.eval ρ := h _ (List.mem_cons_of_mem _ List.mem_cons_self)
-      exact ⟨_, List.mem_cons_self, by simp only [LAAtom.holds, MatTerm.eval, h1, h2]⟩
-  | meqCongrId m n =>
-      intro ρ h
-      have h1 : m.eval ρ = n.eval ρ := h _ List.mem_cons_self
-      exact ⟨_, List.mem_cons_self, by simp only [LAAtom.holds, MatTerm.eval, h1]⟩
-  | meqCongrZero r₁ r₂ c₁ c₂ =>
-      intro ρ h
-      have h1 : r₁.eval ρ = r₂.eval ρ := h _ List.mem_cons_self
-      have h2 : c₁.eval ρ = c₂.eval ρ := h _ (List.mem_cons_of_mem _ List.mem_cons_self)
-      exact ⟨_, List.mem_cons_self, by simp only [LAAtom.holds, MatTerm.eval, h1, h2]⟩
+  | ieqCongrRows _ _ => exact fun ρ h => ⟨_, List.mem_cons_self, congrArg DynMat.rows (h _ List.mem_cons_self)⟩
+  | ieqCongrCols _ _ => exact fun ρ h => ⟨_, List.mem_cons_self, congrArg DynMat.cols (h _ List.mem_cons_self)⟩
+  | ieqCongrAdd _ _ _ _ => exact fun ρ h => ⟨_, List.mem_cons_self,
+      congrArg₂ (· + ·) (h _ List.mem_cons_self) (h _ (List.mem_cons_of_mem _ List.mem_cons_self))⟩
+  | ieqCongrSub _ _ _ _ => exact fun ρ h => ⟨_, List.mem_cons_self,
+      congrArg₂ (· - ·) (h _ List.mem_cons_self) (h _ (List.mem_cons_of_mem _ List.mem_cons_self))⟩
+  | seqCongrAdd _ _ _ _ => exact fun ρ h => ⟨_, List.mem_cons_self,
+      congrArg₂ (· + ·) (h _ List.mem_cons_self) (h _ (List.mem_cons_of_mem _ List.mem_cons_self))⟩
+  | seqCongrNeg _ _ => exact fun ρ h => ⟨_, List.mem_cons_self, congrArg (- ·) (h _ List.mem_cons_self)⟩
+  | seqCongrMul _ _ _ _ => exact fun ρ h => ⟨_, List.mem_cons_self,
+      congrArg₂ (· * ·) (h _ List.mem_cons_self) (h _ (List.mem_cons_of_mem _ List.mem_cons_self))⟩
+  | seqCongrEntry _ _ _ _ _ _ => exact fun ρ h => ⟨_, List.mem_cons_self, by
+      dsimp only [LAAtom.holds, ScalarTerm.eval]
+      rw [h _ List.mem_cons_self, h _ (List.mem_cons_of_mem _ List.mem_cons_self),
+        h _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))]⟩
+  | meqCongrAdd _ _ _ _ => exact fun ρ h => ⟨_, List.mem_cons_self,
+      congrArg₂ DynMat.add (h _ List.mem_cons_self) (h _ (List.mem_cons_of_mem _ List.mem_cons_self))⟩
+  | meqCongrNeg _ _ => exact fun ρ h => ⟨_, List.mem_cons_self, congrArg DynMat.neg (h _ List.mem_cons_self)⟩
+  | meqCongrSmul _ _ _ _ => exact fun ρ h => ⟨_, List.mem_cons_self,
+      congrArg₂ DynMat.smul (h _ List.mem_cons_self) (h _ (List.mem_cons_of_mem _ List.mem_cons_self))⟩
+  | meqCongrMul _ _ _ _ => exact fun ρ h => ⟨_, List.mem_cons_self,
+      congrArg₂ DynMat.mul (h _ List.mem_cons_self) (h _ (List.mem_cons_of_mem _ List.mem_cons_self))⟩
+  | meqCongrTrans _ _ => exact fun ρ h => ⟨_, List.mem_cons_self, congrArg DynMat.trans (h _ List.mem_cons_self)⟩
+  | meqCongrHcat _ _ _ _ => exact fun ρ h => ⟨_, List.mem_cons_self,
+      congrArg₂ DynMat.hcat (h _ List.mem_cons_self) (h _ (List.mem_cons_of_mem _ List.mem_cons_self))⟩
+  | meqCongrVcat _ _ _ _ => exact fun ρ h => ⟨_, List.mem_cons_self,
+      congrArg₂ DynMat.vcat (h _ List.mem_cons_self) (h _ (List.mem_cons_of_mem _ List.mem_cons_self))⟩
+  | meqCongrId _ _ => exact fun ρ h => ⟨_, List.mem_cons_self, congrArg DynMat.id (h _ List.mem_cons_self)⟩
+  | meqCongrZero _ _ _ _ => exact fun ρ h => ⟨_, List.mem_cons_self,
+      congrArg₂ DynMat.zero (h _ List.mem_cons_self) (h _ (List.mem_cons_of_mem _ List.mem_cons_self))⟩
   | iconstAdd c₁ c₂ => intro ρ _; exact ⟨_, List.mem_cons_self, rfl⟩
   | iaddZero a => intro ρ _; exact ⟨_, List.mem_cons_self, Nat.add_zero _⟩
   | iaddComm a b => intro ρ _; exact ⟨_, List.mem_cons_self, Nat.add_comm _ _⟩
@@ -2082,26 +2048,23 @@ theorem laProof_sound_general {frag : LAFragment} {R : Type} [CommRing R]
       exact ⟨_, List.mem_cons_self, (φ.holds_substIdx k t ρ hcfT).mpr (hstep (t.eval ρ))⟩
   | saddComm a b => intro ρ _; exact ⟨_, List.mem_cons_self, add_comm _ _⟩
   | saddAssoc a b c => intro ρ _; exact ⟨_, List.mem_cons_self, add_assoc _ _ _⟩
-  | saddZero a =>
-      intro ρ _; exact ⟨_, List.mem_cons_self, by simp [LAAtom.holds, ScalarTerm.eval]⟩
-  | saddNeg a =>
-      intro ρ _; exact ⟨_, List.mem_cons_self, by simp [LAAtom.holds, ScalarTerm.eval]⟩
-  | smulComm a b => intro ρ _; exact ⟨_, List.mem_cons_self, mul_comm _ _⟩
-  | smulAssoc a b c => intro ρ _; exact ⟨_, List.mem_cons_self, mul_assoc _ _ _⟩
-  | smulOne a =>
-      intro ρ _; exact ⟨_, List.mem_cons_self, by simp [LAAtom.holds, ScalarTerm.eval]⟩
-  | sleftDistrib a b c =>
-      intro ρ _; exact ⟨_, List.mem_cons_self, left_distrib _ _ _⟩
-  | sconstAdd c₁ c₂ =>
-      intro ρ _; exact ⟨_, List.mem_cons_self, by simp [LAAtom.holds, ScalarTerm.eval]⟩
-  | sconstMul c₁ c₂ =>
-      intro ρ _; exact ⟨_, List.mem_cons_self, by simp [LAAtom.holds, ScalarTerm.eval]⟩
-  | sconstNeg c =>
-      intro ρ _; exact ⟨_, List.mem_cons_self, by simp [LAAtom.holds, ScalarTerm.eval]⟩
-  | snegNeg a =>
-      intro ρ _; exact ⟨_, List.mem_cons_self, neg_neg _⟩
-  | snegEqMul a =>
-      intro ρ _; exact ⟨_, List.mem_cons_self, by dsimp [LAAtom.holds, ScalarTerm.eval]; ring⟩
+  | saddZero _ => exact fun _ _ => ⟨_, List.mem_cons_self,
+      by simp only [LAAtom.holds, ScalarTerm.eval, Int.cast_zero, add_zero]⟩
+  | saddNeg _ => exact fun _ _ => ⟨_, List.mem_cons_self,
+      by simp only [LAAtom.holds, ScalarTerm.eval, Int.cast_zero, add_neg_cancel]⟩
+  | smulComm _ _ => exact fun _ _ => ⟨_, List.mem_cons_self, mul_comm _ _⟩
+  | smulAssoc _ _ _ => exact fun _ _ => ⟨_, List.mem_cons_self, mul_assoc _ _ _⟩
+  | smulOne _ => exact fun _ _ => ⟨_, List.mem_cons_self,
+      by simp only [LAAtom.holds, ScalarTerm.eval, Int.cast_one, mul_one]⟩
+  | sleftDistrib _ _ _ => exact fun _ _ => ⟨_, List.mem_cons_self, left_distrib _ _ _⟩
+  | sconstAdd _ _ => exact fun _ _ => ⟨_, List.mem_cons_self,
+      by simp only [LAAtom.holds, ScalarTerm.eval, Int.cast_add]⟩
+  | sconstMul _ _ => exact fun _ _ => ⟨_, List.mem_cons_self,
+      by simp only [LAAtom.holds, ScalarTerm.eval, Int.cast_mul]⟩
+  | sconstNeg _ => exact fun _ _ => ⟨_, List.mem_cons_self,
+      by simp only [LAAtom.holds, ScalarTerm.eval, Int.cast_neg]⟩
+  | snegNeg _ => exact fun _ _ => ⟨_, List.mem_cons_self, neg_neg _⟩
+  | snegEqMul _ => exact fun _ _ => ⟨_, List.mem_cons_self, by dsimp [LAAtom.holds, ScalarTerm.eval]; ring⟩
   | ssumZero kVar body =>
       intro ρ _
       exact ⟨_, List.mem_cons_self, by
@@ -2626,12 +2589,18 @@ def la_hm2_hm4_imp_hm1 (A B adjA : MatTerm) (dA dB : ScalarTerm) (n : IdxTerm) :
       [.meq (.mmul A B) (.mid n),
        .seq (.smul dA dB) (.sconst 1),
        .meq (.mmul adjA A) (.msmul dA (.mid n))]
-  let hAr : LAOnlyProof ⟨Γ, [.ieq (.irows A) n]⟩ := .hyp _ (by simp [Γ, sqHyps])
-  let hBr : LAOnlyProof ⟨Γ, [.ieq (.irows B) n]⟩ := .hyp _ (by simp [Γ, sqHyps])
-  let hadjC : LAOnlyProof ⟨Γ, [.ieq (.icols adjA) n]⟩ := .hyp _ (by simp [Γ, sqHyps])
-  let hAB : LAOnlyProof ⟨Γ, [.meq (.mmul A B) (.mid n)]⟩ := .hyp _ (by simp [Γ])
-  let hdAdB : LAOnlyProof ⟨Γ, [.seq (.smul dA dB) (.sconst 1)]⟩ := .hyp _ (by simp [Γ])
-  let hadjA : LAOnlyProof ⟨Γ, [.meq (.mmul adjA A) (.msmul dA (.mid n))]⟩ := .hyp _ (by simp [Γ])
+  let hAr : LAOnlyProof ⟨Γ, [.ieq (.irows A) n]⟩ :=
+    .hyp _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self)))
+  let hBr : LAOnlyProof ⟨Γ, [.ieq (.irows B) n]⟩ :=
+    .hyp _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self)))
+  let hadjC : LAOnlyProof ⟨Γ, [.ieq (.icols adjA) n]⟩ :=
+    .hyp _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self)))
+  let hAB : LAOnlyProof ⟨Γ, [.meq (.mmul A B) (.mid n)]⟩ :=
+    .hyp _ (List.mem_append_right _ List.mem_cons_self)
+  let hdAdB : LAOnlyProof ⟨Γ, [.seq (.smul dA dB) (.sconst 1)]⟩ :=
+    .hyp _ (List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self))
+  let hadjA : LAOnlyProof ⟨Γ, [.meq (.mmul adjA A) (.msmul dA (.mid n))]⟩ :=
+    .hyp _ (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
   let h_adjC_Ar : LAOnlyProof ⟨Γ, [.ieq (.icols adjA) (.irows A)]⟩ :=
     LAProof.iTrans hadjC (LAProof.iSymm hAr)
   let h_dBdA : LAOnlyProof ⟨Γ, [.seq (.smul dB dA) (.sconst 1)]⟩ :=
@@ -2856,9 +2825,8 @@ theorem lap_matPolyPrefix_dims_size {Γ : List LAAtom} (A : MatTerm) (n : IdxTer
     refine ⟨le_trans (le_of_eq (LAProof.iTrans_proofSize _ _)) ?_,
       le_trans (le_of_eq (LAProof.iTrans_proofSize _ _)) ?_⟩
     all_goals
-      repeat' first
-        | rw [LAProof.iTrans_proofSize] | rw [LAProof.weakAnts_proofSize]
-        | rw [lap_pow_dims_fst_proofSize] | rw [lap_pow_dims_snd_proofSize]
+      simp only [LAProof.iTrans_proofSize, LAProof.weakAnts_proofSize,
+        lap_pow_dims_fst_proofSize, lap_pow_dims_snd_proofSize]
       dsimp only [LAProof.proofSize]
       omega
   }
@@ -2980,53 +2948,35 @@ theorem lap_matPolyPrefix_mul_size {Γ : List LAAtom} (A : MatTerm) (n : IdxTerm
       have hc0 := lap_mul_pow_comm_nat_size A n hAr hAc hs 0
       constructor
       · refine le_trans (le_of_eq (LAProof.mCongrAdd_proofSize _ _)) ?_
-        repeat' first
-          | rw [LAProof.castSeq_proofSize] | rw [LAProof.mTrans_proofSize]
-          | rw [LAProof.mSymm_proofSize] | rw [LAProof.mCongrAdd_proofSize]
-          | rw [LAProof.mCongrSmul_proofSize] | rw [LAProof.iSymm_proofSize]
-          | rw [LAProof.mp2_proofSize] | rw [LAProof.weakAnts_proofSize]
-          | rw [LAProof.sRefl_proofSize] | rw [LAProof.mRefl_proofSize]
-          | rw [lap_mpow_succ_const_proofSize]
-        dsimp only [LAProof.proofSize]
-        omega
+        simp only [LAProof.castSeq_proofSize, LAProof.mTrans_proofSize, LAProof.mSymm_proofSize,
+          LAProof.mCongrSmul_proofSize, LAProof.weakAnts_proofSize, LAProof.sRefl_proofSize,
+          LAProof.mRefl_proofSize, lap_mpow_succ_const_proofSize]
+        dsimp only [LAProof.proofSize]; omega
       · refine le_trans (le_of_eq (LAProof.mCongrAdd_proofSize _ _)) ?_
-        repeat' first
-          | rw [LAProof.castSeq_proofSize] | rw [LAProof.mTrans_proofSize]
-          | rw [LAProof.mSymm_proofSize] | rw [LAProof.mCongrAdd_proofSize]
-          | rw [LAProof.mCongrSmul_proofSize] | rw [LAProof.iTrans_proofSize]
-          | rw [LAProof.iSymm_proofSize] | rw [LAProof.mp1_proofSize]
-          | rw [LAProof.mp2_proofSize] | rw [LAProof.weakAnts_proofSize]
-          | rw [LAProof.sRefl_proofSize] | rw [LAProof.mRefl_proofSize]
-          | rw [lap_mpow_succ_const_proofSize] | rw [lap_pow_dims_fst_proofSize]
-        dsimp only [LAProof.proofSize]
-        omega
+        simp only [LAProof.castSeq_proofSize, LAProof.mTrans_proofSize, LAProof.mSymm_proofSize,
+          LAProof.mCongrSmul_proofSize, LAProof.iTrans_proofSize, LAProof.iSymm_proofSize,
+          LAProof.mp1_proofSize, LAProof.sRefl_proofSize, LAProof.mRefl_proofSize,
+          lap_mpow_succ_const_proofSize, lap_pow_dims_fst_proofSize]
+        dsimp only [LAProof.proofSize]; omega
   | r + 1 => by
       obtain ⟨ihR, ihL⟩ := lap_matPolyPrefix_mul_size A n c d hAr hAc hs r
       have hcS := lap_mul_pow_comm_nat_size A n hAr hAc hs (r + 1)
       have hdim := lap_matPolyPrefix_dims_size A n c d hAr hAc hs r
       constructor
       · refine le_trans (le_of_eq (LAProof.mTrans_proofSize _ _)) ?_
-        repeat' first
-          | rw [LAProof.castSeq_proofSize] | rw [LAProof.mTrans_proofSize]
-          | rw [LAProof.mSymm_proofSize] | rw [LAProof.mCongrAdd_proofSize]
-          | rw [LAProof.mCongrSmul_proofSize] | rw [LAProof.iTrans_proofSize]
-          | rw [LAProof.iSymm_proofSize] | rw [LAProof.mp1_proofSize]
-          | rw [LAProof.mp2_proofSize] | rw [LAProof.weakAnts_proofSize]
-          | rw [LAProof.sRefl_proofSize] | rw [LAProof.mRefl_proofSize]
-          | rw [lap_mpow_succ_const_proofSize] | rw [lap_pow_dims_fst_proofSize]
-          | rw [lap_pow_dims_snd_proofSize]
-        dsimp only [LAProof.proofSize]
-        omega
+        simp only [LAProof.castSeq_proofSize, LAProof.mTrans_proofSize, LAProof.mSymm_proofSize,
+          LAProof.mCongrAdd_proofSize, LAProof.mCongrSmul_proofSize, LAProof.iTrans_proofSize,
+          LAProof.iSymm_proofSize, LAProof.mp2_proofSize, LAProof.weakAnts_proofSize,
+          LAProof.sRefl_proofSize, LAProof.mRefl_proofSize, lap_mpow_succ_const_proofSize,
+          lap_pow_dims_fst_proofSize, lap_pow_dims_snd_proofSize]
+        dsimp only [LAProof.proofSize]; omega
       · refine le_trans (le_of_eq (LAProof.mTrans_proofSize _ _)) ?_
-        repeat' first
-          | rw [LAProof.castSeq_proofSize] | rw [LAProof.mTrans_proofSize]
-          | rw [LAProof.mSymm_proofSize] | rw [LAProof.mCongrAdd_proofSize]
-          | rw [LAProof.mCongrSmul_proofSize] | rw [LAProof.iTrans_proofSize]
-          | rw [LAProof.iSymm_proofSize] | rw [LAProof.mp1_proofSize]
-          | rw [LAProof.mp2_proofSize] | rw [LAProof.mp3_proofSize]
-          | rw [LAProof.weakAnts_proofSize] | rw [LAProof.sRefl_proofSize]
-          | rw [LAProof.mRefl_proofSize] | rw [lap_mpow_succ_const_proofSize]
-          | rw [lap_pow_dims_fst_proofSize] | rw [lap_pow_dims_snd_proofSize]
+        simp only [LAProof.castSeq_proofSize, LAProof.mTrans_proofSize, LAProof.mSymm_proofSize,
+          LAProof.mCongrAdd_proofSize, LAProof.mCongrSmul_proofSize, LAProof.iTrans_proofSize,
+          LAProof.iSymm_proofSize, LAProof.mp1_proofSize, LAProof.mp2_proofSize,
+          LAProof.mp3_proofSize, LAProof.weakAnts_proofSize, LAProof.sRefl_proofSize,
+          LAProof.mRefl_proofSize, lap_mpow_succ_const_proofSize,
+          lap_pow_dims_fst_proofSize, lap_pow_dims_snd_proofSize]
         dsimp only [LAProof.proofSize]
         have hsq : (r + 1 + 2) ^ 2 = (r + 2) ^ 2 + 2 * r + 5 := by ring
         rw [hsq]; omega
@@ -3042,10 +2992,11 @@ def lap_hm3_imp_hm4 (A : MatTerm) (n : IdxTerm) (c : Nat → ScalarTerm) (d : Na
     LAPProof ⟨sqHyps A n ++ [.meq (charPolyEval A c (d + 1)) (.mzero n n)],
       [.meq (.mmul (adjFromCoeffs A c d) A) (.msmul (detFromCoeffs c (d + 1)) (.mid n))]⟩ :=
   let Γ := sqHyps A n ++ [.meq (charPolyEval A c (d + 1)) (.mzero n n)]
-  let hAr : LAPProof ⟨Γ, [.ieq (.irows A) n]⟩ := .hyp _ (by simp [Γ, sqHyps])
-  let hAc : LAPProof ⟨Γ, [.ieq (.icols A) n]⟩ := .hyp _ (by simp [Γ, sqHyps])
+  let hAr : LAPProof ⟨Γ, [.ieq (.irows A) n]⟩ := .hyp _ (List.mem_append_left _ List.mem_cons_self)
+  let hAc : LAPProof ⟨Γ, [.ieq (.icols A) n]⟩ :=
+    .hyp _ (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self))
   let hCH : LAPProof ⟨Γ, [.meq (charPolyEval A c (d + 1)) (.mzero n n)]⟩ :=
-    .hyp _ (by simp [Γ])
+    .hyp _ (List.mem_append_right _ List.mem_cons_self)
   let P := matPolyPrefix A c d d
   let C₀ := MatTerm.msmul (c (d + 1)) (.mid n)
   let (hPr, hPc) := lap_matPolyPrefix_dims A n c d hAr hAc d
@@ -3111,11 +3062,12 @@ def lap_hm4_imp_hm3 (A : MatTerm) (n : IdxTerm) (c : Nat → ScalarTerm) (d : Na
       [.meq (charPolyEval A c (d + 1)) (.mzero n n)]⟩ :=
   let Γ := sqHyps A n ++
     [.meq (.mmul A (adjFromCoeffs A c d)) (.msmul (detFromCoeffs c (d + 1)) (.mid n))]
-  let hAr : LAPProof ⟨Γ, [.ieq (.irows A) n]⟩ := .hyp _ (by simp [Γ, sqHyps])
-  let hAc : LAPProof ⟨Γ, [.ieq (.icols A) n]⟩ := .hyp _ (by simp [Γ, sqHyps])
+  let hAr : LAPProof ⟨Γ, [.ieq (.irows A) n]⟩ := .hyp _ (List.mem_append_left _ List.mem_cons_self)
+  let hAc : LAPProof ⟨Γ, [.ieq (.icols A) n]⟩ :=
+    .hyp _ (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self))
   let hAdj : LAPProof ⟨Γ,
       [.meq (.mmul A (adjFromCoeffs A c d)) (.msmul (detFromCoeffs c (d + 1)) (.mid n))]⟩ :=
-    .hyp _ (by simp [Γ])
+    .hyp _ (List.mem_append_right _ List.mem_cons_self)
   let P := matPolyPrefix A c d d
   let (hPr, _) := lap_matPolyPrefix_dims A n c d hAr hAc d
   let σ := ScalarTerm.sconst (signInt d)
@@ -3301,13 +3253,20 @@ def lap_hm3_imp_hm1 (A B : MatTerm) (n : IdxTerm) (c : Nat → ScalarTerm) (d : 
     [.seq (c 0) (.sconst 1),
      .meq (charPolyEval A c (d + 1)) (.mzero n n),
      .meq (.mmul A B) (.mid n)]
-  let hAr : LAPProof ⟨Γ, [.ieq (.irows A) n]⟩ := .hyp _ (by simp [Γ, sqHyps])
-  let hAc : LAPProof ⟨Γ, [.ieq (.icols A) n]⟩ := .hyp _ (by simp [Γ, sqHyps])
-  let hBr : LAPProof ⟨Γ, [.ieq (.irows B) n]⟩ := .hyp _ (by simp [Γ, sqHyps])
-  let hBc : LAPProof ⟨Γ, [.ieq (.icols B) n]⟩ := .hyp _ (by simp [Γ, sqHyps])
-  let hc0 : LAPProof ⟨Γ, [.seq (c 0) (.sconst 1)]⟩ := .hyp _ (by simp [Γ])
-  let hCH : LAPProof ⟨Γ, [.meq (charPolyEval A c (d + 1)) (.mzero n n)]⟩ := .hyp _ (by simp [Γ])
-  let hAB : LAPProof ⟨Γ, [.meq (.mmul A B) (.mid n)]⟩ := .hyp _ (by simp [Γ])
+  let hAr : LAPProof ⟨Γ, [.ieq (.irows A) n]⟩ :=
+    .hyp _ (List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self))
+  let hAc : LAPProof ⟨Γ, [.ieq (.icols A) n]⟩ :=
+    .hyp _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self)))
+  let hBr : LAPProof ⟨Γ, [.ieq (.irows B) n]⟩ :=
+    .hyp _ (List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self))
+  let hBc : LAPProof ⟨Γ, [.ieq (.icols B) n]⟩ :=
+    .hyp _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self)))
+  let hc0 : LAPProof ⟨Γ, [.seq (c 0) (.sconst 1)]⟩ :=
+    .hyp _ (List.mem_append_right _ List.mem_cons_self)
+  let hCH : LAPProof ⟨Γ, [.meq (charPolyEval A c (d + 1)) (.mzero n n)]⟩ :=
+    .hyp _ (List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self))
+  let hAB : LAPProof ⟨Γ, [.meq (.mmul A B) (.mid n)]⟩ :=
+    .hyp _ (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
   let Bd := MatTerm.mpow B (.iconst d)
   let P := matPolyPrefix A c (d + 1) d
   let Q := MatTerm.mmul P Bd

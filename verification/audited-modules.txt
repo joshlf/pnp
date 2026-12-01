@@ -190,6 +190,7 @@ PNP.BogdanovTrevisanAMDerandCore
 PNP.BogdanovTrevisanBlackBoxBarrier
 PNP.BogdanovTrevisanMatrixIP2
 PNP.BogdanovTrevisanReductionCore
+PNP.BonacinaTotalSpaceLowerBounds
 PNP.BonetPitassiRazCRTModExp
 PNP.BonetPitassiRazCRTPow
 PNP.BonetPitassiRazCRTRecon
@@ -580,6 +581,8 @@ PNP.ParisWilkieAC0FregeCore
 PNP.ParisWilkieAC0FregeIndependence
 PNP.PartialDerivMatrixRankBounds
 PNP.PatternLanguage
+PNP.PebblingDAGAndBWCore
+PNP.PebblingSubstitutionTimeSpace
 PNP.PhysicalTMArithmetizedTFNP
 PNP.PhysicalTMPPPVerifier
 PNP.PhysicalTMPrimitives
@@ -694,6 +697,8 @@ PNP.ResKSwitchingCore
 PNP.ResKVerifierCore
 PNP.ResXorLinearAlgebraCore
 PNP.ResolutionAutomatabilityHardness
+PNP.ResolutionBlackboardSpaceCore
+PNP.ResolutionSpaceTimeGrandAtlas
 PNP.ResolutionWidthGameAndSAAtlas
 PNP.RestrictedVsGeneralIPSSeparations
 PNP.RiisCombinatorialGapTheorem

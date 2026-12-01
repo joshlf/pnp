@@ -141,6 +141,86 @@ private def ecPosPreState (pkt sLvl sRest : Word) (expB : Bool)
   else if r = ecCertTl then tlCert else if r = ecTreeTl then tlTree
   else if r = ecU2 then posSlot else if r = ecDLvl then dLvl else if r = ecDRest then midDRest else []
 
+private lemma ec_nat_ne {a b : Nat} (h : Nat.beq a b = false) : a ≠ b :=
+  fun heq => by subst heq; simp at h
+
+private lemma ec_ne {a b : Fin 46} (h : Nat.beq a.val b.val = false) : a ≠ b :=
+  fun heq => ec_nat_ne h (congrArg Fin.val heq)
+
+private lemma ec_if_neg {α : Type*} {c : Prop} [Decidable c] {a b : α} (h : ¬c) :
+    (if c then a else b) = b :=
+  ite_eq_right_iff.mpr fun hc => absurd hc h
+
+private lemma ec_upd_ne (st : SBState 46) {a b : Fin 46} (w : Word)
+    (h : Nat.beq b.val a.val = false) : sbUpd st a w b = st b :=
+  sbUpd_ne st (ec_ne h) w
+
+private lemma ec_upd_ne2 (st : SBState 46) {a1 a2 b : Fin 46} (w1 w2 : Word)
+    (h : (Nat.beq b.val a1.val || Nat.beq b.val a2.val) = false) :
+    sbUpd (sbUpd st a1 w1) a2 w2 b = st b := by
+  simp only [Bool.or_eq_false_iff] at h
+  rw [ec_upd_ne _ _ h.2, ec_upd_ne _ _ h.1]
+
+private lemma ec_upd_ne3 (st : SBState 46) {a1 a2 a3 b : Fin 46} (w1 w2 w3 : Word)
+    (h : (Nat.beq b.val a1.val || Nat.beq b.val a2.val || Nat.beq b.val a3.val) = false) :
+    sbUpd (sbUpd (sbUpd st a1 w1) a2 w2) a3 w3 b = st b := by
+  simp only [Bool.or_eq_false_iff] at h
+  rw [ec_upd_ne _ _ h.2, ec_upd_ne _ _ h.1.2, ec_upd_ne _ _ h.1.1]
+
+private lemma ec_upd_ne4 (st : SBState 46) {a1 a2 a3 a4 b : Fin 46} (w1 w2 w3 w4 : Word)
+    (h : (Nat.beq b.val a1.val || Nat.beq b.val a2.val ||
+          Nat.beq b.val a3.val || Nat.beq b.val a4.val) = false) :
+    sbUpd (sbUpd (sbUpd (sbUpd st a1 w1) a2 w2) a3 w3) a4 w4 b = st b := by
+  simp only [Bool.or_eq_false_iff] at h
+  rw [ec_upd_ne _ _ h.2, ec_upd_ne _ _ h.1.2, ec_upd_ne _ _ h.1.1.2, ec_upd_ne _ _ h.1.1.1]
+
+private lemma ec_lt12 {r x : Fin 46} (hr : r.val < 12) (hx : Nat.ble 12 x.val = true) : r ≠ x :=
+  fun heq => by subst heq; exact absurd (Nat.le_of_ble_eq_true hx) (Nat.not_le_of_gt hr)
+
+private lemma ec_upd_lt12 (st : SBState 46) (a : Fin 46) (w : Word) {r : Fin 46}
+    (hr : r.val < 12) (ha : Nat.ble 12 a.val = true) : sbUpd st a w r = st r :=
+  sbUpd_ne st (ec_lt12 hr ha) w
+
+private lemma ec_bany_cons {a x : Nat} {xs : List Nat}
+    (h : (x :: xs).any (Nat.beq a) = false) :
+    Nat.beq a x = false ∧ xs.any (Nat.beq a) = false := by
+  simpa [List.any_cons, Bool.or_eq_false_iff] using h
+
+private lemma ec_bmem13 {P : Fin 46 → Prop} {x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 x11 x12 x13 : Fin 46}
+    (h : ∀ r, r ≠ x1 → r ≠ x2 → r ≠ x3 → r ≠ x4 → r ≠ x5 → r ≠ x6 → r ≠ x7 → r ≠ x8 →
+      r ≠ x9 → r ≠ x10 → r ≠ x11 → r ≠ x12 → r ≠ x13 → P r)
+    (r : Fin 46)
+    (hb : [x1.val, x2.val, x3.val, x4.val, x5.val, x6.val, x7.val,
+      x8.val, x9.val, x10.val, x11.val, x12.val, x13.val].any (Nat.beq r.val) = false) : P r := by
+  simp only [List.any_cons, List.any_nil, Bool.or_false, Bool.or_eq_false_iff] at hb
+  exact h r (ec_ne hb.1) (ec_ne hb.2.1) (ec_ne hb.2.2.1) (ec_ne hb.2.2.2.1)
+    (ec_ne hb.2.2.2.2.1) (ec_ne hb.2.2.2.2.2.1) (ec_ne hb.2.2.2.2.2.2.1)
+    (ec_ne hb.2.2.2.2.2.2.2.1) (ec_ne hb.2.2.2.2.2.2.2.2.1) (ec_ne hb.2.2.2.2.2.2.2.2.2.1)
+    (ec_ne hb.2.2.2.2.2.2.2.2.2.2.1) (ec_ne hb.2.2.2.2.2.2.2.2.2.2.2.1)
+    (ec_ne hb.2.2.2.2.2.2.2.2.2.2.2.2)
+
+private lemma ec_not_14_21 {r x : Fin 46} (hx : (x.val < 14 || 21 < x.val) = true)
+    (h1 : 14 ≤ r.val) (h2 : r.val ≤ 21) : r ≠ x := by
+  intro heq; subst heq; simp only [Bool.or_eq_true, decide_eq_true_eq] at hx; omega
+
+private lemma ecState_lt12 (pkt sLvl sRest : Word) (expB : Bool)
+    (ansRev seenQB : Word) (rem : Nat) (curCert curTree dLvl dRest : Word)
+    {r : Fin 46} (hr : r.val < 12) :
+    ecState pkt sLvl sRest expB ansRev seenQB rem curCert curTree dLvl dRest r = [] := by
+  dsimp only [ecState]; repeat (rw [ec_if_neg (ec_lt12 hr rfl)])
+
+private lemma ecBranchPreState_lt12 (pkt sLvl sRest : Word) (expB : Bool)
+    (ansRev seenQB : Word) (rem : Nat) (tlCert qTree tlTree payC dLvl dRest : Word)
+    {r : Fin 46} (hr : r.val < 12) :
+    ecBranchPreState pkt sLvl sRest expB ansRev seenQB rem tlCert qTree tlTree payC dLvl dRest r = [] := by
+  dsimp only [ecBranchPreState]; repeat (rw [ec_if_neg (ec_lt12 hr rfl)])
+
+private lemma ecBranchPreState_14_21 (pkt sLvl sRest : Word) (expB : Bool)
+    (ansRev seenQB : Word) (rem : Nat) (tlCert qTree tlTree payC dLvl dRest : Word)
+    {r : Fin 46} (h1 : 14 ≤ r.val) (h2 : r.val ≤ 21) :
+    ecBranchPreState pkt sLvl sRest expB ansRev seenQB rem tlCert qTree tlTree payC dLvl dRest r = [] := by
+  dsimp only [ecBranchPreState]; repeat (rw [ec_if_neg (ec_not_14_21 rfl h1 h2)])
+
 /-- Register-length capacity bound `ecMcap` for a call to `evalCertTreeStepSB`. -/
 def ecMcap (M : ClockedOracleMachine) (pkt : Word) (argL : Nat) : Nat :=
   M.queryCount pkt * (4 * M.maxQueryLen pkt + 6) + M.queryCount pkt + M.maxQueryLen pkt + argL + 2
@@ -260,64 +340,38 @@ private lemma ecBaseZero_spec (M : ClockedOracleMachine) (Cd Dd : Nat)
         sf ecFail = [] else sf ecFail = [true]) ∧
       SB (ecBaseZeroSB M) st0 0 sf (Cd * (4 * mcap + 2) ^ Dd + 200 * mcap) := by
   intro st0 ok
-  have hst0_low : ∀ r : Fin 46, r.val < 12 → st0 r = [] := fun r hr => by
-    simp [st0, ecState, Fin.ext_iff, show r.val ≠ 12 by omega, show r.val ≠ 13 by omega,
-      show r.val ≠ 22 by omega, show r.val ≠ 23 by omega, show r.val ≠ 24 by omega,
-      show r.val ≠ 25 by omega, show r.val ≠ 26 by omega, show r.val ≠ 27 by omega,
-      show r.val ≠ 28 by omega, show r.val ≠ 29 by omega, show r.val ≠ 30 by omega]
+  have hst0_low : ∀ r : Fin 46, r.val < 12 → st0 r = [] := fun r hr =>
+    ecState_lt12 pkt sLvl sRest expB ansRev seenQB 0 curCert curTree dLvl dRest hr
   have eiC := sb_isNil ecCert st0
-  have hC0 : st0 ecCert = curCert := by
-    simp [st0, ecState, show ecCert ≠ ecPkt by decide, show ecCert ≠ ecAnsRev by decide,
-      show ecCert ≠ ecRem by decide, show ecCert ≠ ecSLvl by decide, show ecCert ≠ ecSRest by decide,
-      show ecCert ≠ ecExp by decide, show ecCert ≠ ecSeen by decide]
+  have hC0 : st0 ecCert = curCert := rfl
   rw [hC0] at eiC
   by_cases hC : curCert = []
   · subst hC; simp only [beq_self_eq_true] at eiC
     have eiT := sb_isNil ecTree st0
-    have hT0 : st0 ecTree = curTree := by
-      simp [st0, ecState, show ecTree ≠ ecPkt by decide, show ecTree ≠ ecAnsRev by decide,
-        show ecTree ≠ ecRem by decide, show ecTree ≠ ecSLvl by decide, show ecTree ≠ ecSRest by decide,
-        show ecTree ≠ ecExp by decide, show ecTree ≠ ecSeen by decide, show ecTree ≠ ecCert by decide]
+    have hT0 : st0 ecTree = curTree := rfl
     rw [hT0] at eiT
     by_cases hT : curTree = []
     · subst hT; simp only [beq_self_eq_true] at eiT
-      have erev := sb_revInto (k := 46) (src := ecAnsRev) (dst := ecU1) (by decide) st0
-      have hA0 : st0 ecAnsRev = ansRev := by simp [st0, ecState, show ecAnsRev ≠ ecPkt by decide]
-      have hU0 : st0 ecU1 = [] := by
-        simp [st0, ecState, show ecU1 ≠ ecPkt by decide, show ecU1 ≠ ecAnsRev by decide,
-          show ecU1 ≠ ecRem by decide, show ecU1 ≠ ecSLvl by decide, show ecU1 ≠ ecSRest by decide,
-          show ecU1 ≠ ecExp by decide, show ecU1 ≠ ecSeen by decide, show ecU1 ≠ ecCert by decide,
-          show ecU1 ≠ ecTree by decide, show ecU1 ≠ ecDLvl by decide, show ecU1 ≠ ecDRest by decide]
+      have erev := sb_revInto (k := 46) (src := ecAnsRev) (dst := ecU1) (ec_ne rfl) st0
+      have hA0 : st0 ecAnsRev = ansRev := rfl
+      have hU0 : st0 ecU1 = [] := rfl
       rw [hA0, hU0, List.append_nil] at erev
       let s1 := sbUpd (sbUpd st0 ecAnsRev []) ecU1 ansRev.reverse
       have epk := sb_packPair (k := 46) (u := ecPkt) (r_v := ecU1) (out := ecSubArg) (scr := ecScr)
-        (by decide) (by decide) (by decide) (by decide) (by decide) s1 (by
-          simp [s1, st0, ecState, sbUpd, show ecScr ≠ ecU1 by decide, show ecScr ≠ ecAnsRev by decide,
-            show ecScr ≠ ecPkt by decide, show ecScr ≠ ecRem by decide, show ecScr ≠ ecSLvl by decide,
-            show ecScr ≠ ecSRest by decide, show ecScr ≠ ecExp by decide, show ecScr ≠ ecSeen by decide,
-            show ecScr ≠ ecCert by decide, show ecScr ≠ ecTree by decide, show ecScr ≠ ecDLvl by decide,
-            show ecScr ≠ ecDRest by decide])
-      rw [show s1 ecPkt = pkt by simp [s1, st0, ecState, sbUpd, show ecPkt ≠ ecU1 by decide,
-          show ecPkt ≠ ecAnsRev by decide],
-        show s1 ecU1 = ansRev.reverse by simp [s1],
-        show s1 ecSubArg = [] by
-          simp [s1, st0, ecState, sbUpd, show ecSubArg ≠ ecU1 by decide, show ecSubArg ≠ ecAnsRev by decide,
-            show ecSubArg ≠ ecPkt by decide, show ecSubArg ≠ ecRem by decide, show ecSubArg ≠ ecSLvl by decide,
-            show ecSubArg ≠ ecSRest by decide, show ecSubArg ≠ ecExp by decide, show ecSubArg ≠ ecSeen by decide,
-            show ecSubArg ≠ ecCert by decide, show ecSubArg ≠ ecTree by decide, show ecSubArg ≠ ecDLvl by decide,
-            show ecSubArg ≠ ecDRest by decide],
-        List.append_nil] at epk
+        (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) s1 rfl
+      rw [show s1 ecPkt = pkt from rfl, show s1 ecU1 = ansRev.reverse from rfl,
+        show s1 ecSubArg = [] from rfl, List.append_nil] at epk
       let decPkt := pairPacket pkt ansRev.reverse
       let s2 := sbUpd s1 ecSubArg decPkt
       have ecU := sb_clear ecU1 s2
-      rw [show s2 ecU1 = ansRev.reverse by simp [s2, s1, sbUpd, show ecU1 ≠ ecSubArg by decide]] at ecU
+      rw [show s2 ecU1 = ansRev.reverse from rfl] at ecU
       let s3 := sbUpd s2 ecU1 []
-      have hs3_arg : s3 ecSubArg = decPkt := by simp [s3, s2, sbUpd, show ecSubArg ≠ ecU1 by decide]
+      have hs3_arg : s3 ecSubArg = decPkt := rfl
       have hs3_low : ∀ r : Fin 46, r.val < 12 → s3 r = [] := fun r hr => by
-        simp [s3, s2, s1, sbUpd, show r ≠ ecU1 by intro h; rw [h] at hr; exact absurd hr (by decide),
-          show r ≠ ecSubArg by intro h; rw [h] at hr; exact absurd hr (by decide),
-          show r ≠ ecAnsRev by intro h; rw [h] at hr; exact absurd hr (by decide),
-          hst0_low r hr]
+        dsimp only [s3, s2, s1]
+        rw [ec_upd_lt12 _ _ _ hr rfl, ec_upd_lt12 _ _ _ hr rfl,
+          ec_upd_lt12 _ _ _ hr rfl, ec_upd_lt12 _ _ _ hr rfl]
+        exact hst0_low r hr
       have edec := hDec s3 hs3_low; rw [hs3_arg] at edec
       have hdec_bd : decPkt.length + 2 ≤ 4 * mcap + 2 := by
         dsimp only [decPkt]; rw [pairPacket_length, List.length_reverse]; omega
@@ -325,36 +379,12 @@ private lemma ecBaseZero_spec (M : ClockedOracleMachine) (Cd Dd : Nat)
         Nat.mul_le_mul_left Cd (Nat.pow_le_pow_left hdec_bd Dd)
       have ecA := sb_clear ecSubArg s3; rw [hs3_arg] at ecA
       let s4 := sbUpd s3 ecSubArg []
-      have hs4_out : s4 ecOut = [] := by
-        simp [s4, s3, s2, s1, sbUpd, show ecOut ≠ ecSubArg by decide, show ecOut ≠ ecU1 by decide]
-      have hs4_scr : s4 ecScr = [] := by
-        simp [s4, s3, s2, s1, sbUpd, st0, ecState, show ecScr ≠ ecSubArg by decide,
-          show ecScr ≠ ecU1 by decide, show ecScr ≠ ecAnsRev by decide, show ecScr ≠ ecPkt by decide,
-          show ecScr ≠ ecRem by decide, show ecScr ≠ ecSLvl by decide, show ecScr ≠ ecSRest by decide,
-          show ecScr ≠ ecExp by decide, show ecScr ≠ ecSeen by decide, show ecScr ≠ ecCert by decide,
-          show ecScr ≠ ecTree by decide, show ecScr ≠ ecDLvl by decide, show ecScr ≠ ecDRest by decide]
-      have hs4_dL : s4 ecDLvl = dLvl := by
-        simp [s4, s3, s2, s1, sbUpd, st0, ecState, show ecDLvl ≠ ecSubArg by decide,
-          show ecDLvl ≠ ecU1 by decide, show ecDLvl ≠ ecAnsRev by decide, show ecDLvl ≠ ecPkt by decide,
-          show ecDLvl ≠ ecRem by decide, show ecDLvl ≠ ecSLvl by decide, show ecDLvl ≠ ecSRest by decide,
-          show ecDLvl ≠ ecExp by decide, show ecDLvl ≠ ecSeen by decide, show ecDLvl ≠ ecCert by decide,
-          show ecDLvl ≠ ecTree by decide]
-      have hs4_dR : s4 ecDRest = dRest := by
-        simp [s4, s3, s2, s1, sbUpd, st0, ecState, show ecDRest ≠ ecSubArg by decide,
-          show ecDRest ≠ ecU1 by decide, show ecDRest ≠ ecAnsRev by decide, show ecDRest ≠ ecPkt by decide,
-          show ecDRest ≠ ecRem by decide, show ecDRest ≠ ecSLvl by decide, show ecDRest ≠ ecSRest by decide,
-          show ecDRest ≠ ecExp by decide, show ecDRest ≠ ecSeen by decide, show ecDRest ≠ ecCert by decide,
-          show ecDRest ≠ ecTree by decide, show ecDRest ≠ ecDLvl by decide]
-      have hs4_fail : s4 ecFail = [] := by
-        simp [s4, s3, s2, s1, sbUpd, st0, ecState, show ecFail ≠ ecSubArg by decide,
-          show ecFail ≠ ecU1 by decide, show ecFail ≠ ecAnsRev by decide, show ecFail ≠ ecPkt by decide,
-          show ecFail ≠ ecRem by decide, show ecFail ≠ ecSLvl by decide, show ecFail ≠ ecSRest by decide,
-          show ecFail ≠ ecExp by decide, show ecFail ≠ ecSeen by decide, show ecFail ≠ ecCert by decide,
-          show ecFail ≠ ecTree by decide, show ecFail ≠ ecDLvl by decide, show ecFail ≠ ecDRest by decide]
-      have hs4_exp : s4 ecExp = [expB] := by
-        simp [s4, s3, s2, s1, sbUpd, st0, ecState, show ecExp ≠ ecSubArg by decide,
-          show ecExp ≠ ecU1 by decide, show ecExp ≠ ecAnsRev by decide, show ecExp ≠ ecPkt by decide,
-          show ecExp ≠ ecRem by decide, show ecExp ≠ ecSLvl by decide, show ecExp ≠ ecSRest by decide]
+      have hs4_out : s4 ecOut = [] := rfl
+      have hs4_scr : s4 ecScr = [] := rfl
+      have hs4_dL : s4 ecDLvl = dLvl := rfl
+      have hs4_dR : s4 ecDRest = dRest := rfl
+      have hs4_fail : s4 ecFail = [] := rfl
+      have hs4_exp : s4 ecExp = [expB] := rfl
       have harg_sb : SB (sbSeq1 (sbRevInto 46 ecAnsRev ecU1)
           (sbSeq1 (sbPackPair 46 ecPkt ecU1 ecSubArg ecScr) (sbClear 46 ecU1))) st0 0 s3
           (3 * ansRev.length + 2 + (14 * pkt.length + 7 * ansRev.reverse.length + 20 +
@@ -449,22 +479,14 @@ private lemma ecBaseZero_spec (M : ClockedOracleMachine) (Cd Dd : Nat)
     · have hTf := beq_false_of_ne hT; simp only [hTf, Bool.false_eq_true, ↓reduceIte] at eiT
       have hok : ok = false := by dsimp [ok]; simp [hTf]
       have epf := sb_push ecFail true st0
-      rw [show st0 ecFail = [] by simp [st0, ecState, show ecFail ≠ ecPkt by decide,
-        show ecFail ≠ ecAnsRev by decide, show ecFail ≠ ecRem by decide, show ecFail ≠ ecSLvl by decide,
-        show ecFail ≠ ecSRest by decide, show ecFail ≠ ecExp by decide, show ecFail ≠ ecSeen by decide,
-        show ecFail ≠ ecCert by decide, show ecFail ≠ ecTree by decide, show ecFail ≠ ecDLvl by decide,
-        show ecFail ≠ ecDRest by decide]] at epf
+      rw [show st0 ecFail = [] from rfl] at epf
       rw [hok]
       refine ⟨sbUpd st0 ecFail [true], by simp [sbUpd],
         sb_weaken (sb_seq2_0 eiC (sb_seq2_1 eiT (sb_seq1 epf (sb_ret (0 : Fin 2) _)))) (by omega)⟩
   · have hCf := beq_false_of_ne hC; simp only [hCf, Bool.false_eq_true, ↓reduceIte] at eiC
     have hok : ok = false := by dsimp [ok]; simp [hCf]
     have epf := sb_push ecFail true st0
-    rw [show st0 ecFail = [] by simp [st0, ecState, show ecFail ≠ ecPkt by decide,
-      show ecFail ≠ ecAnsRev by decide, show ecFail ≠ ecRem by decide, show ecFail ≠ ecSLvl by decide,
-      show ecFail ≠ ecSRest by decide, show ecFail ≠ ecExp by decide, show ecFail ≠ ecSeen by decide,
-      show ecFail ≠ ecCert by decide, show ecFail ≠ ecTree by decide, show ecFail ≠ ecDLvl by decide,
-      show ecFail ≠ ecDRest by decide]] at epf
+    rw [show st0 ecFail = [] from rfl] at epf
     rw [hok]
     refine ⟨sbUpd st0 ecFail [true], by simp [sbUpd],
       sb_weaken (sb_seq2_1 eiC (sb_seq1 epf (sb_ret (0 : Fin 2) _))) (by omega)⟩
@@ -493,192 +515,65 @@ private lemma ecAdvanceState_spec (b : Bool) (mcap : Nat) (pkt sLvl sRest : Word
     ∃ bd, bd ≤ 300 * mcap ∧ SB (ecAdvanceStateSB b) st0 1 st1 bd := by
   intro st0 st1
   have epA := sb_push ecAnsRev b st0
-  rw [show st0 ecAnsRev = ansRev by simp [st0, ecAdvPreState, show ecAnsRev ≠ ecPkt by decide]] at epA
+  rw [show st0 ecAnsRev = ansRev from rfl] at epA
   let s1 := sbUpd st0 ecAnsRev (b :: ansRev)
   have epU := sb_push ecU1 b s1
-  rw [show s1 ecU1 = [] by
-    simp [s1, st0, ecAdvPreState, show ecU1 ≠ ecAnsRev by decide, show ecU1 ≠ ecPkt by decide,
-      show ecU1 ≠ ecQ by decide, show ecU1 ≠ ecRem by decide, show ecU1 ≠ ecSLvl by decide,
-      show ecU1 ≠ ecSRest by decide, show ecU1 ≠ ecExp by decide, show ecU1 ≠ ecSeen by decide,
-      show ecU1 ≠ ecCertTl by decide, show ecU1 ≠ ecTreeTl by decide, show ecU1 ≠ ecDLvl by decide,
-      show ecU1 ≠ ecDRest by decide]] at epU
+  rw [show s1 ecU1 = [] from rfl] at epU
   let s2 := sbUpd s1 ecU1 [b]
   have ep1 := sb_packPair (k := 46) (u := ecQ) (r_v := ecU1) (out := ecU2) (scr := ecScr)
-    (by decide) (by decide) (by decide) (by decide) (by decide) s2 (by
-      simp [s2, s1, st0, ecAdvPreState, sbUpd, show ecScr ≠ ecU1 by decide, show ecScr ≠ ecAnsRev by decide,
-        show ecScr ≠ ecPkt by decide, show ecScr ≠ ecQ by decide, show ecScr ≠ ecRem by decide,
-        show ecScr ≠ ecSLvl by decide, show ecScr ≠ ecSRest by decide, show ecScr ≠ ecExp by decide,
-        show ecScr ≠ ecSeen by decide, show ecScr ≠ ecCertTl by decide, show ecScr ≠ ecTreeTl by decide,
-        show ecScr ≠ ecDLvl by decide, show ecScr ≠ ecDRest by decide])
-  rw [show s2 ecQ = q by simp [s2, s1, st0, ecAdvPreState, sbUpd, show ecQ ≠ ecU1 by decide,
-        show ecQ ≠ ecAnsRev by decide, show ecQ ≠ ecPkt by decide],
-      show s2 ecU1 = [b] by simp [s2],
-      show s2 ecU2 = [] by
-        simp [s2, s1, st0, ecAdvPreState, sbUpd, show ecU2 ≠ ecU1 by decide, show ecU2 ≠ ecAnsRev by decide,
-          show ecU2 ≠ ecPkt by decide, show ecU2 ≠ ecQ by decide, show ecU2 ≠ ecRem by decide,
-          show ecU2 ≠ ecSLvl by decide, show ecU2 ≠ ecSRest by decide, show ecU2 ≠ ecExp by decide,
-          show ecU2 ≠ ecSeen by decide, show ecU2 ≠ ecCertTl by decide, show ecU2 ≠ ecTreeTl by decide,
-          show ecU2 ≠ ecDLvl by decide, show ecU2 ≠ ecDRest by decide],
-      List.append_nil] at ep1
+    (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) s2 rfl
+  rw [show s2 ecQ = q from rfl, show s2 ecU1 = [b] from rfl,
+    show s2 ecU2 = [] from rfl, List.append_nil] at ep1
   let s3 := sbUpd s2 ecU2 (pairProof q [b])
   have ec1 := sb_clear ecQ s3
-  rw [show s3 ecQ = q by simp [s3, s2, s1, st0, ecAdvPreState, sbUpd, show ecQ ≠ ecU2 by decide,
-    show ecQ ≠ ecU1 by decide, show ecQ ≠ ecAnsRev by decide, show ecQ ≠ ecPkt by decide]] at ec1
+  rw [show s3 ecQ = q from rfl] at ec1
   let s4 := sbUpd s3 ecQ []
   have ec2 := sb_clear ecU1 s4
-  rw [show s4 ecU1 = [b] by simp [s4, s3, s2, sbUpd, show ecU1 ≠ ecQ by decide,
-    show ecU1 ≠ ecU2 by decide]] at ec2
+  rw [show s4 ecU1 = [b] from rfl] at ec2
   let s5 := sbUpd s4 ecU1 []
   have ep2 := sb_packPair (k := 46) (u := ecU2) (r_v := ecSeen) (out := ecU3) (scr := ecScr)
-    (by decide) (by decide) (by decide) (by decide) (by decide) s5 (by
-      simp [s5, s4, s3, s2, s1, st0, ecAdvPreState, sbUpd, show ecScr ≠ ecU1 by decide,
-        show ecScr ≠ ecQ by decide, show ecScr ≠ ecU2 by decide, show ecScr ≠ ecAnsRev by decide,
-        show ecScr ≠ ecPkt by decide, show ecScr ≠ ecRem by decide, show ecScr ≠ ecSLvl by decide,
-        show ecScr ≠ ecSRest by decide, show ecScr ≠ ecExp by decide, show ecScr ≠ ecSeen by decide,
-        show ecScr ≠ ecCertTl by decide, show ecScr ≠ ecTreeTl by decide, show ecScr ≠ ecDLvl by decide,
-        show ecScr ≠ ecDRest by decide])
-  rw [show s5 ecU2 = pairProof q [b] by simp [s5, s4, s3, sbUpd, show ecU2 ≠ ecU1 by decide,
-        show ecU2 ≠ ecQ by decide],
-      show s5 ecSeen = seenQB by
-        simp [s5, s4, s3, s2, s1, st0, ecAdvPreState, sbUpd, show ecSeen ≠ ecU1 by decide,
-          show ecSeen ≠ ecQ by decide, show ecSeen ≠ ecU2 by decide, show ecSeen ≠ ecAnsRev by decide,
-          show ecSeen ≠ ecPkt by decide, show ecSeen ≠ ecRem by decide, show ecSeen ≠ ecSLvl by decide,
-          show ecSeen ≠ ecSRest by decide, show ecSeen ≠ ecExp by decide],
-      show s5 ecU3 = [] by
-        simp [s5, s4, s3, s2, s1, st0, ecAdvPreState, sbUpd, show ecU3 ≠ ecU1 by decide,
-          show ecU3 ≠ ecQ by decide, show ecU3 ≠ ecU2 by decide, show ecU3 ≠ ecAnsRev by decide,
-          show ecU3 ≠ ecPkt by decide, show ecU3 ≠ ecRem by decide, show ecU3 ≠ ecSLvl by decide,
-          show ecU3 ≠ ecSRest by decide, show ecU3 ≠ ecExp by decide, show ecU3 ≠ ecSeen by decide,
-          show ecU3 ≠ ecCertTl by decide, show ecU3 ≠ ecTreeTl by decide, show ecU3 ≠ ecDLvl by decide,
-          show ecU3 ≠ ecDRest by decide],
-      List.append_nil] at ep2
+    (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) s5 rfl
+  rw [show s5 ecU2 = pairProof q [b] from rfl, show s5 ecSeen = seenQB from rfl,
+    show s5 ecU3 = [] from rfl, List.append_nil] at ep2
   let newSeen := pairPacket (pairPacket q [b]) seenQB
   let s6 := sbUpd s5 ecU3 newSeen
   have ec3 := sb_clear ecU2 s6
-  rw [show s6 ecU2 = pairProof q [b] by simp [s6, s5, s4, s3, sbUpd, show ecU2 ≠ ecU3 by decide,
-    show ecU2 ≠ ecU1 by decide, show ecU2 ≠ ecQ by decide]] at ec3
+  rw [show s6 ecU2 = pairProof q [b] from rfl] at ec3
   let s7 := sbUpd s6 ecU2 []
   have ec4 := sb_clear ecSeen s7
-  rw [show s7 ecSeen = seenQB by
-    simp [s7, s6, s5, s4, s3, s2, s1, st0, ecAdvPreState, sbUpd, show ecSeen ≠ ecU2 by decide,
-      show ecSeen ≠ ecU3 by decide, show ecSeen ≠ ecU1 by decide, show ecSeen ≠ ecQ by decide,
-      show ecSeen ≠ ecAnsRev by decide, show ecSeen ≠ ecPkt by decide, show ecSeen ≠ ecRem by decide,
-      show ecSeen ≠ ecSLvl by decide, show ecSeen ≠ ecSRest by decide, show ecSeen ≠ ecExp by decide]] at ec4
+  rw [show s7 ecSeen = seenQB from rfl] at ec4
   let s8 := sbUpd s7 ecSeen []
   have em1 := sb_moveWord (k := 46) (src := ecU3) (dst := ecSeen) (scr := ecScr)
-    (by decide) (by decide) (by decide) s8 (by simp [s8]) (by
-      simp [s8, s7, s6, s5, s4, s3, s2, s1, st0, ecAdvPreState, sbUpd, show ecScr ≠ ecSeen by decide,
-        show ecScr ≠ ecU2 by decide, show ecScr ≠ ecU3 by decide, show ecScr ≠ ecU1 by decide,
-        show ecScr ≠ ecQ by decide, show ecScr ≠ ecAnsRev by decide, show ecScr ≠ ecPkt by decide,
-        show ecScr ≠ ecRem by decide, show ecScr ≠ ecSLvl by decide, show ecScr ≠ ecSRest by decide,
-        show ecScr ≠ ecExp by decide, show ecScr ≠ ecCertTl by decide, show ecScr ≠ ecTreeTl by decide,
-        show ecScr ≠ ecDLvl by decide, show ecScr ≠ ecDRest by decide])
-  rw [show s8 ecU3 = newSeen by simp [s8, s7, s6, show ecU3 ≠ ecSeen by decide,
-    show ecU3 ≠ ecU2 by decide]] at em1
+    (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) s8 rfl rfl
+  rw [show s8 ecU3 = newSeen from rfl] at em1
   let s9 := sbUpd (sbUpd s8 ecU3 []) ecSeen newSeen
   have em2 := sb_moveWord (k := 46) (src := ecCertTl) (dst := ecCert) (scr := ecScr)
-    (by decide) (by decide) (by decide) s9 (by
-      simp [s9, s8, s7, s6, s5, s4, s3, s2, s1, st0, ecAdvPreState, sbUpd, show ecCert ≠ ecSeen by decide,
-        show ecCert ≠ ecU3 by decide, show ecCert ≠ ecU2 by decide, show ecCert ≠ ecU1 by decide,
-        show ecCert ≠ ecQ by decide, show ecCert ≠ ecAnsRev by decide, show ecCert ≠ ecPkt by decide,
-        show ecCert ≠ ecRem by decide, show ecCert ≠ ecSLvl by decide, show ecCert ≠ ecSRest by decide,
-        show ecCert ≠ ecExp by decide, show ecCert ≠ ecCertTl by decide, show ecCert ≠ ecTreeTl by decide,
-        show ecCert ≠ ecDLvl by decide, show ecCert ≠ ecDRest by decide]) (by
-      simp [s9, s8, s7, s6, s5, s4, s3, s2, s1, st0, ecAdvPreState, sbUpd, show ecScr ≠ ecSeen by decide,
-        show ecScr ≠ ecU3 by decide, show ecScr ≠ ecU2 by decide, show ecScr ≠ ecU1 by decide,
-        show ecScr ≠ ecQ by decide, show ecScr ≠ ecAnsRev by decide, show ecScr ≠ ecPkt by decide,
-        show ecScr ≠ ecRem by decide, show ecScr ≠ ecSLvl by decide, show ecScr ≠ ecSRest by decide,
-        show ecScr ≠ ecExp by decide, show ecScr ≠ ecCertTl by decide, show ecScr ≠ ecTreeTl by decide,
-        show ecScr ≠ ecDLvl by decide, show ecScr ≠ ecDRest by decide])
-  rw [show s9 ecCertTl = tlCert by
-    simp [s9, s8, s7, s6, s5, s4, s3, s2, s1, st0, ecAdvPreState, sbUpd, show ecCertTl ≠ ecSeen by decide,
-      show ecCertTl ≠ ecU3 by decide, show ecCertTl ≠ ecU2 by decide, show ecCertTl ≠ ecU1 by decide,
-      show ecCertTl ≠ ecQ by decide, show ecCertTl ≠ ecAnsRev by decide, show ecCertTl ≠ ecPkt by decide,
-      show ecCertTl ≠ ecRem by decide, show ecCertTl ≠ ecSLvl by decide, show ecCertTl ≠ ecSRest by decide,
-      show ecCertTl ≠ ecExp by decide]] at em2
+    (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) s9 rfl rfl
+  rw [show s9 ecCertTl = tlCert from rfl] at em2
   let s10 := sbUpd (sbUpd s9 ecCertTl []) ecCert tlCert
   have em3 := sb_moveWord (k := 46) (src := ecTreeTl) (dst := ecTree) (scr := ecScr)
-    (by decide) (by decide) (by decide) s10 (by
-      simp [s10, s9, s8, s7, s6, s5, s4, s3, s2, s1, st0, ecAdvPreState, sbUpd,
-        show ecTree ≠ ecCert by decide, show ecTree ≠ ecCertTl by decide, show ecTree ≠ ecSeen by decide,
-        show ecTree ≠ ecU3 by decide, show ecTree ≠ ecU2 by decide, show ecTree ≠ ecU1 by decide,
-        show ecTree ≠ ecQ by decide, show ecTree ≠ ecAnsRev by decide, show ecTree ≠ ecPkt by decide,
-        show ecTree ≠ ecRem by decide, show ecTree ≠ ecSLvl by decide, show ecTree ≠ ecSRest by decide,
-        show ecTree ≠ ecExp by decide, show ecTree ≠ ecTreeTl by decide, show ecTree ≠ ecDLvl by decide,
-        show ecTree ≠ ecDRest by decide]) (by
-      simp [s10, s9, s8, s7, s6, s5, s4, s3, s2, s1, st0, ecAdvPreState, sbUpd,
-        show ecScr ≠ ecCert by decide, show ecScr ≠ ecCertTl by decide, show ecScr ≠ ecSeen by decide,
-        show ecScr ≠ ecU3 by decide, show ecScr ≠ ecU2 by decide, show ecScr ≠ ecU1 by decide,
-        show ecScr ≠ ecQ by decide, show ecScr ≠ ecAnsRev by decide, show ecScr ≠ ecPkt by decide,
-        show ecScr ≠ ecRem by decide, show ecScr ≠ ecSLvl by decide, show ecScr ≠ ecSRest by decide,
-        show ecScr ≠ ecExp by decide, show ecScr ≠ ecTreeTl by decide, show ecScr ≠ ecDLvl by decide,
-        show ecScr ≠ ecDRest by decide])
-  rw [show s10 ecTreeTl = tlTree by
-    simp [s10, s9, s8, s7, s6, s5, s4, s3, s2, s1, st0, ecAdvPreState, sbUpd,
-      show ecTreeTl ≠ ecCert by decide, show ecTreeTl ≠ ecCertTl by decide, show ecTreeTl ≠ ecSeen by decide,
-      show ecTreeTl ≠ ecU3 by decide, show ecTreeTl ≠ ecU2 by decide, show ecTreeTl ≠ ecU1 by decide,
-      show ecTreeTl ≠ ecQ by decide, show ecTreeTl ≠ ecAnsRev by decide, show ecTreeTl ≠ ecPkt by decide,
-      show ecTreeTl ≠ ecRem by decide, show ecTreeTl ≠ ecSLvl by decide, show ecTreeTl ≠ ecSRest by decide,
-      show ecTreeTl ≠ ecExp by decide]] at em3
+    (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) s10 rfl rfl
+  rw [show s10 ecTreeTl = tlTree from rfl] at em3
   let s11 := sbUpd (sbUpd s10 ecTreeTl []) ecTree tlTree
   have hs11 : s11 = st1 := by
     funext r
-    by_cases a1 : r = ecTree
-    · subst a1; simp [s11, st1, ecState, show ecTree ≠ ecPkt by decide, show ecTree ≠ ecAnsRev by decide,
-        show ecTree ≠ ecRem by decide, show ecTree ≠ ecSLvl by decide, show ecTree ≠ ecSRest by decide,
-        show ecTree ≠ ecExp by decide, show ecTree ≠ ecSeen by decide, show ecTree ≠ ecCert by decide]
-    by_cases a2 : r = ecTreeTl
-    · subst a2; simp [s11, sbUpd, st1, ecState, show ecTreeTl ≠ ecPkt by decide,
-        show ecTreeTl ≠ ecAnsRev by decide, show ecTreeTl ≠ ecRem by decide, show ecTreeTl ≠ ecSLvl by decide,
-        show ecTreeTl ≠ ecSRest by decide, show ecTreeTl ≠ ecExp by decide, show ecTreeTl ≠ ecSeen by decide,
-        show ecTreeTl ≠ ecCert by decide, show ecTreeTl ≠ ecTree by decide, show ecTreeTl ≠ ecDLvl by decide,
-        show ecTreeTl ≠ ecDRest by decide]
-    by_cases a3 : r = ecCert
-    · subst a3; simp [s11, s10, sbUpd, st1, ecState, show ecCert ≠ ecPkt by decide,
-        show ecCert ≠ ecAnsRev by decide, show ecCert ≠ ecRem by decide, show ecCert ≠ ecSLvl by decide,
-        show ecCert ≠ ecSRest by decide, show ecCert ≠ ecExp by decide, show ecCert ≠ ecSeen by decide]
-    by_cases a4 : r = ecCertTl
-    · subst a4; simp [s11, s10, sbUpd, st1, ecState, show ecCertTl ≠ ecPkt by decide,
-        show ecCertTl ≠ ecAnsRev by decide, show ecCertTl ≠ ecRem by decide, show ecCertTl ≠ ecSLvl by decide,
-        show ecCertTl ≠ ecSRest by decide, show ecCertTl ≠ ecExp by decide, show ecCertTl ≠ ecSeen by decide,
-        show ecCertTl ≠ ecCert by decide, show ecCertTl ≠ ecTree by decide, show ecCertTl ≠ ecDLvl by decide,
-        show ecCertTl ≠ ecDRest by decide]
-    by_cases a5 : r = ecSeen
-    · subst a5; simp [s11, s10, s9, sbUpd, st1, ecState, newSeen, show ecSeen ≠ ecPkt by decide,
-        show ecSeen ≠ ecAnsRev by decide, show ecSeen ≠ ecRem by decide, show ecSeen ≠ ecSLvl by decide,
-        show ecSeen ≠ ecSRest by decide, show ecSeen ≠ ecExp by decide]
-    by_cases a6 : r = ecU3
-    · subst a6; simp [s11, s10, s9, sbUpd, st1, ecState, show ecU3 ≠ ecPkt by decide,
-        show ecU3 ≠ ecAnsRev by decide, show ecU3 ≠ ecRem by decide, show ecU3 ≠ ecSLvl by decide,
-        show ecU3 ≠ ecSRest by decide, show ecU3 ≠ ecExp by decide, show ecU3 ≠ ecSeen by decide,
-        show ecU3 ≠ ecCert by decide, show ecU3 ≠ ecTree by decide, show ecU3 ≠ ecDLvl by decide,
-        show ecU3 ≠ ecDRest by decide]
-    by_cases a7 : r = ecU2
-    · subst a7; simp [s11, s10, s9, s8, s7, sbUpd, st1, ecState, show ecU2 ≠ ecPkt by decide,
-        show ecU2 ≠ ecAnsRev by decide, show ecU2 ≠ ecRem by decide, show ecU2 ≠ ecSLvl by decide,
-        show ecU2 ≠ ecSRest by decide, show ecU2 ≠ ecExp by decide, show ecU2 ≠ ecSeen by decide,
-        show ecU2 ≠ ecCert by decide, show ecU2 ≠ ecTree by decide, show ecU2 ≠ ecDLvl by decide,
-        show ecU2 ≠ ecDRest by decide]
-    by_cases a8 : r = ecU1
-    · subst a8; simp [s11, s10, s9, s8, s7, s6, s5, sbUpd, st1, ecState, show ecU1 ≠ ecPkt by decide,
-        show ecU1 ≠ ecAnsRev by decide, show ecU1 ≠ ecRem by decide, show ecU1 ≠ ecSLvl by decide,
-        show ecU1 ≠ ecSRest by decide, show ecU1 ≠ ecExp by decide, show ecU1 ≠ ecSeen by decide,
-        show ecU1 ≠ ecCert by decide, show ecU1 ≠ ecTree by decide, show ecU1 ≠ ecDLvl by decide,
-        show ecU1 ≠ ecDRest by decide]
-    by_cases a9 : r = ecQ
-    · subst a9; simp [s11, s10, s9, s8, s7, s6, s5, s4, sbUpd, st1, ecState, show ecQ ≠ ecPkt by decide,
-        show ecQ ≠ ecAnsRev by decide, show ecQ ≠ ecRem by decide, show ecQ ≠ ecSLvl by decide,
-        show ecQ ≠ ecSRest by decide, show ecQ ≠ ecExp by decide, show ecQ ≠ ecSeen by decide,
-        show ecQ ≠ ecCert by decide, show ecQ ≠ ecTree by decide, show ecQ ≠ ecDLvl by decide,
-        show ecQ ≠ ecDRest by decide]
-    by_cases a10 : r = ecAnsRev
-    · subst a10; simp [s11, s10, s9, s8, s7, s6, s5, s4, s3, s2, s1, sbUpd, st1, ecState,
-        show ecAnsRev ≠ ecPkt by decide]
-    have hrest : s11 r = st0 r := by
-      simp [s11, s10, s9, s8, s7, s6, s5, s4, s3, s2, s1, sbUpd_ne _ a1, sbUpd_ne _ a2,
-        sbUpd_ne _ a3, sbUpd_ne _ a4, sbUpd_ne _ a5, sbUpd_ne _ a6, sbUpd_ne _ a7,
-        sbUpd_ne _ a8, sbUpd_ne _ a9, sbUpd_ne _ a10]
-    rw [hrest]; simp [st0, st1, ecAdvPreState, ecState, a1, a2, a3, a4, a5, a9, a10]
+    by_cases a1 : r = ecTree; · subst a1; rfl
+    by_cases a2 : r = ecTreeTl; · subst a2; rfl
+    by_cases a3 : r = ecCert; · subst a3; rfl
+    by_cases a4 : r = ecCertTl; · subst a4; rfl
+    by_cases a5 : r = ecSeen; · subst a5; rfl
+    by_cases a6 : r = ecU3; · subst a6; rfl
+    by_cases a7 : r = ecU2; · subst a7; rfl
+    by_cases a8 : r = ecU1; · subst a8; rfl
+    by_cases a9 : r = ecQ; · subst a9; rfl
+    by_cases a10 : r = ecAnsRev; · subst a10; rfl
+    dsimp only [s11, s10, s9, s8, s7, s6, s5, s4, s3, s2, s1, st0]
+    simp only [sbUpd_ne _ a1 _, sbUpd_ne _ a2 _, sbUpd_ne _ a3 _, sbUpd_ne _ a4 _,
+      sbUpd_ne _ a5 _, sbUpd_ne _ a6 _, sbUpd_ne _ a7 _, sbUpd_ne _ a8 _,
+      sbUpd_ne _ a9 _, sbUpd_ne _ a10 _]
+    dsimp only [st1, ecAdvPreState, ecState]
+    simp only [ec_if_neg a1, ec_if_neg a2, ec_if_neg a3, ec_if_neg a4,
+      ec_if_neg a5, ec_if_neg a9, ec_if_neg a10]
   have hpp_q : (pairProof q [b]).length = 2 * q.length + 1 + 1 := by
     rw [pairProof_length, List.length_singleton]
   have hpp_n : newSeen.length = 2 * (2 * q.length + 1 + 1) + seenQB.length + 1 := by
@@ -738,66 +633,64 @@ private lemma ecBuildQCheckSeen_spec (M : ClockedOracleMachine) (pCs : BinaryMac
       SB (ecBuildQCheckSeenSB M pCs cCs kCs b) st qb sf bd := by
   intro q
   have ebq := hBQ st ansRev.reverse (by simpa [ecAnsRev, List.reverse_reverse] using hstA) hstL
-    (h14 ⟨14, by omega⟩ (by dsimp; omega) (by dsimp; omega))
-    (h14 ⟨15, by omega⟩ (by dsimp; omega) (by dsimp; omega))
-    (h14 ⟨17, by omega⟩ (by dsimp; omega) (by dsimp; omega))
-    (h14 ⟨18, by omega⟩ (by dsimp; omega) (by dsimp; omega))
-    (h14 ⟨19, by omega⟩ (by dsimp; omega) (by dsimp; omega))
-    (h14 ⟨20, by omega⟩ (by dsimp; omega) (by dsimp; omega))
-    (h14 ⟨21, by omega⟩ (by dsimp; omega) (by dsimp; omega))
+    (h14 ⟨14, by omega⟩ (Nat.le_of_ble_eq_true rfl) (Nat.le_of_ble_eq_true rfl))
+    (h14 ⟨15, by omega⟩ (Nat.le_of_ble_eq_true rfl) (Nat.le_of_ble_eq_true rfl))
+    (h14 ⟨17, by omega⟩ (Nat.le_of_ble_eq_true rfl) (Nat.le_of_ble_eq_true rfl))
+    (h14 ⟨18, by omega⟩ (Nat.le_of_ble_eq_true rfl) (Nat.le_of_ble_eq_true rfl))
+    (h14 ⟨19, by omega⟩ (Nat.le_of_ble_eq_true rfl) (Nat.le_of_ble_eq_true rfl))
+    (h14 ⟨20, by omega⟩ (Nat.le_of_ble_eq_true rfl) (Nat.le_of_ble_eq_true rfl))
+    (h14 ⟨21, by omega⟩ (Nat.le_of_ble_eq_true rfl) (Nat.le_of_ble_eq_true rfl))
   change SB (sbBuildQuery M 23) st 0 (sbUpd st ecQ _) _ at ebq
   have hst12 : st ⟨12, by omega⟩ = pkt := hstP
   rw [hst12, List.length_reverse] at ebq
   let s1 := sbUpd st ecQ q
-  have epU := sb_push ecU1 b s1; rw [show s1 ecU1 = [] by simp [s1, hstU1, show ecU1 ≠ ecQ by decide]] at epU
+  have epU := sb_push ecU1 b s1
+  rw [show s1 ecU1 = [] from (ec_upd_ne st q rfl).trans hstU1] at epU
   let s2 := sbUpd s1 ecU1 [b]
   have ep1 := sb_packPair (k := 46) (u := ecQ) (r_v := ecU1) (out := ecU2) (scr := ecScr)
-    (by decide) (by decide) (by decide) (by decide) (by decide) s2
-    (by simp [s2, s1, sbUpd, h14 ecScr (by decide) (by decide), show ecScr ≠ ecU1 by decide,
-      show ecScr ≠ ecQ by decide])
-  rw [show s2 ecQ = q by simp [s2, s1, sbUpd, show ecQ ≠ ecU1 by decide],
-      show s2 ecU1 = [b] by simp [s2],
-      show s2 ecU2 = [] by simp [s2, s1, sbUpd, hstU2, show ecU2 ≠ ecU1 by decide, show ecU2 ≠ ecQ by decide],
-      List.append_nil] at ep1
+    (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) s2
+    ((ec_upd_ne2 st q [b] rfl).trans (h14 ecScr (Nat.le_of_ble_eq_true rfl) (Nat.le_of_ble_eq_true rfl)))
+  rw [show s2 ecQ = q from (ec_upd_ne s1 [b] rfl).trans (sbUpd_self st ecQ q),
+      show s2 ecU1 = [b] from sbUpd_self s1 ecU1 [b],
+      show s2 ecU2 = [] from (ec_upd_ne2 st q [b] rfl).trans hstU2, List.append_nil] at ep1
   let s3 := sbUpd s2 ecU2 (pairProof q [b])
   have ec1 := sb_clear ecU1 s3
-  rw [show s3 ecU1 = [b] by simp [s3, s2, sbUpd, show ecU1 ≠ ecU2 by decide]] at ec1
+  rw [show s3 ecU1 = [b] from (ec_upd_ne s2 (pairProof q [b]) rfl).trans (sbUpd_self s1 ecU1 [b])] at ec1
   let s4 := sbUpd s3 ecU1 []
   have ep2 := sb_packPair (k := 46) (u := ecU2) (r_v := ecSeen) (out := ecSubArg) (scr := ecScr)
-    (by decide) (by decide) (by decide) (by decide) (by decide) s4
-    (by simp [s4, s3, s2, s1, sbUpd, h14 ecScr (by decide) (by decide), show ecScr ≠ ecU1 by decide,
-      show ecScr ≠ ecU2 by decide, show ecScr ≠ ecQ by decide])
-  rw [show s4 ecU2 = pairProof q [b] by simp [s4, s3, sbUpd, show ecU2 ≠ ecU1 by decide],
-      show s4 ecSeen = seenQB by simp [s4, s3, s2, s1, sbUpd, hstS, show ecSeen ≠ ecU1 by decide,
-        show ecSeen ≠ ecU2 by decide, show ecSeen ≠ ecQ by decide],
-      show s4 ecSubArg = [] by simp [s4, s3, s2, s1, sbUpd, h14 ecSubArg (by decide) (by decide),
-        show ecSubArg ≠ ecU1 by decide, show ecSubArg ≠ ecU2 by decide, show ecSubArg ≠ ecQ by decide],
+    (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) s4
+    ((ec_upd_ne4 st q [b] (pairProof q [b]) [] rfl).trans
+      (h14 ecScr (Nat.le_of_ble_eq_true rfl) (Nat.le_of_ble_eq_true rfl)))
+  rw [show s4 ecU2 = pairProof q [b] from (ec_upd_ne s3 [] rfl).trans (sbUpd_self s2 ecU2 _),
+      show s4 ecSeen = seenQB from (ec_upd_ne4 st q [b] (pairProof q [b]) [] rfl).trans hstS,
+      show s4 ecSubArg = [] from (ec_upd_ne4 st q [b] (pairProof q [b]) [] rfl).trans
+        (h14 ecSubArg (Nat.le_of_ble_eq_true rfl) (Nat.le_of_ble_eq_true rfl)),
       List.append_nil] at ep2
   let csArg := pairPacket (pairPacket q [b]) seenQB
   let s5 := sbUpd s4 ecSubArg csArg
   have ec2 := sb_clear ecU2 s5
-  rw [show s5 ecU2 = pairProof q [b] by simp [s5, s4, s3, show ecU2 ≠ ecSubArg by decide,
-    show ecU2 ≠ ecU1 by decide]] at ec2
+  rw [show s5 ecU2 = pairProof q [b] from (ec_upd_ne2 s3 [] csArg rfl).trans (sbUpd_self s2 ecU2 _)] at ec2
   let s6 := sbUpd s5 ecU2 []
+  have hs6_14 : ∀ r : Fin 46, 14 ≤ r.val → r.val ≤ 21 →
+      (Nat.beq r.val ecQ.val || Nat.beq r.val ecU1.val ||
+       Nat.beq r.val ecU2.val || Nat.beq r.val ecSubArg.val) = false → s6 r = [] := fun r h1 h2 hb => by
+    dsimp only [s6, s5, s4, s3, s2, s1]
+    simp only [Bool.or_eq_false_iff] at hb
+    rw [ec_upd_ne _ _ hb.1.2, ec_upd_ne _ _ hb.2, ec_upd_ne _ _ hb.1.1.2,
+      ec_upd_ne _ _ hb.1.2, ec_upd_ne _ _ hb.1.1.2, ec_upd_ne _ _ hb.1.1.1]
+    exact h14 r h1 h2
   have ecs := hCs s6
     (fun r hr => by
-      simp [s6, s5, s4, s3, s2, s1, sbUpd,
-        show r ≠ ecU2 by intro h; rw [h] at hr; exact absurd hr (by decide),
-        show r ≠ ecSubArg by intro h; rw [h] at hr; exact absurd hr (by decide),
-        show r ≠ ecU1 by intro h; rw [h] at hr; exact absurd hr (by decide),
-        show r ≠ ecQ by intro h; rw [h] at hr; exact absurd hr (by decide), hstL r hr])
-    (by simp [s6, s5, s4, s3, s2, s1, sbUpd, h14 ecSubOut (by decide) (by decide), show ecSubOut ≠ ecU2 by decide,
-      show ecSubOut ≠ ecSubArg by decide, show ecSubOut ≠ ecU1 by decide, show ecSubOut ≠ ecQ by decide])
-    (by simp [s6, s5, s4, s3, s2, s1, sbUpd, h14 ecSubIdx (by decide) (by decide), show ecSubIdx ≠ ecU2 by decide,
-      show ecSubIdx ≠ ecSubArg by decide, show ecSubIdx ≠ ecU1 by decide, show ecSubIdx ≠ ecQ by decide])
-    (by simp [s6, s5, s4, s3, s2, s1, sbUpd, h14 ecSubTmp (by decide) (by decide), show ecSubTmp ≠ ecU2 by decide,
-      show ecSubTmp ≠ ecSubArg by decide, show ecSubTmp ≠ ecU1 by decide, show ecSubTmp ≠ ecQ by decide])
-    (by simp [s6, s5, s4, s3, s2, s1, sbUpd, h14 ecSubCall (by decide) (by decide), show ecSubCall ≠ ecU2 by decide,
-      show ecSubCall ≠ ecSubArg by decide, show ecSubCall ≠ ecU1 by decide, show ecSubCall ≠ ecQ by decide])
-    (by simp [s6, s5, s4, s3, s2, s1, sbUpd, h14 ecScr (by decide) (by decide), show ecScr ≠ ecU2 by decide,
-      show ecScr ≠ ecSubArg by decide, show ecScr ≠ ecU1 by decide, show ecScr ≠ ecQ by decide])
-  have hs6_arg : s6 ecSubArg = csArg := by
-    simp [s6, s5, sbUpd, show ecSubArg ≠ ecU2 by decide]
+      dsimp only [s6, s5, s4, s3, s2, s1]
+      rw [ec_upd_lt12 _ _ _ hr rfl, ec_upd_lt12 _ _ _ hr rfl, ec_upd_lt12 _ _ _ hr rfl,
+        ec_upd_lt12 _ _ _ hr rfl, ec_upd_lt12 _ _ _ hr rfl, ec_upd_lt12 _ _ _ hr rfl]
+      exact hstL r hr)
+    (hs6_14 ecSubOut (Nat.le_of_ble_eq_true rfl) (Nat.le_of_ble_eq_true rfl) rfl)
+    (hs6_14 ecSubIdx (Nat.le_of_ble_eq_true rfl) (Nat.le_of_ble_eq_true rfl) rfl)
+    (hs6_14 ecSubTmp (Nat.le_of_ble_eq_true rfl) (Nat.le_of_ble_eq_true rfl) rfl)
+    (hs6_14 ecSubCall (Nat.le_of_ble_eq_true rfl) (Nat.le_of_ble_eq_true rfl) rfl)
+    (hs6_14 ecScr (Nat.le_of_ble_eq_true rfl) (Nat.le_of_ble_eq_true rfl) rfl)
+  have hs6_arg : s6 ecSubArg = csArg := (ec_upd_ne s5 [] rfl).trans (sbUpd_self s4 ecSubArg csArg)
   rw [hs6_arg] at ecs
   have hq_le : q.length ≤ mcap :=
     le_trans (PNP.UniformOUP.bmBuildQuery_length_le _ _ _ _ _ _ _) hmqL
@@ -822,20 +715,23 @@ private lemma ecBuildQCheckSeen_spec (M : ClockedOracleMachine) (pCs : BinaryMac
   have hs6_clr : sbUpd s6 ecSubArg [] = s1 := by
     funext r
     by_cases a1 : r = ecSubArg
-    · subst a1; simp [s6, s1, sbUpd, h14 ecSubArg (by decide) (by decide), show ecSubArg ≠ ecQ by decide]
+    · subst a1; rw [sbUpd_self]; exact (ec_upd_ne st q rfl).trans
+        (h14 ecSubArg (Nat.le_of_ble_eq_true rfl) (Nat.le_of_ble_eq_true rfl)) |>.symm
     by_cases a2 : r = ecU2
-    · subst a2; simp [s6, s1, sbUpd, hstU2, show ecU2 ≠ ecQ by decide]
+    · subst a2; rw [sbUpd_ne _ a1 _]; dsimp only [s6]; rw [sbUpd_self]
+      exact ((ec_upd_ne st q rfl).trans hstU2).symm
     by_cases a3 : r = ecU1
-    · subst a3; simp [s6, s5, s4, s1, sbUpd, hstU1, show ecU1 ≠ ecQ by decide]
-    simp [s6, s5, s4, s3, s2, sbUpd_ne _ a1, sbUpd_ne _ a2, sbUpd_ne _ a3]
+    · subst a3; dsimp only [s6, s5, s4]; rw [sbUpd_ne _ a1 _, sbUpd_ne _ a2 _, ec_upd_ne _ _ rfl, sbUpd_self]
+      exact ((ec_upd_ne st q rfl).trans hstU1).symm
+    dsimp only [s6, s5, s4, s3, s2]
+    rw [sbUpd_ne _ a1 _, sbUpd_ne _ a2 _, sbUpd_ne _ a1 _, sbUpd_ne _ a3 _, sbUpd_ne _ a2 _, sbUpd_ne _ a3 _]
   by_cases hseen : checkSeenQB q b seenQB = true
   · simp only [hseen, ↓reduceIte] at ecs ⊢
     have heq0 : sbUpd s6 ecSubOut [] = s6 := by
       funext r; by_cases h : r = ecSubOut
-      · subst h; simp [s6, s5, s4, s3, s2, s1, sbUpd, h14 ecSubOut (by decide) (by decide),
-          show ecSubOut ≠ ecU2 by decide, show ecSubOut ≠ ecSubArg by decide,
-          show ecSubOut ≠ ecU1 by decide, show ecSubOut ≠ ecQ by decide]
-      · simp [sbUpd_ne _ h]
+      · subst h; rw [sbUpd_self]
+        exact (hs6_14 ecSubOut (Nat.le_of_ble_eq_true rfl) (Nat.le_of_ble_eq_true rfl) rfl).symm
+      · exact sbUpd_ne _ h _
     rw [heq0] at ecs
     have ec3 := sb_clear ecSubArg s6; rw [hs6_arg, hpp_n, hs6_clr] at ec3
     have hcost := ecBuildQ_cost mcap (Cq * (pkt.length + ansRev.length + 2) ^ Dq)
@@ -849,7 +745,7 @@ private lemma ecBuildQCheckSeen_spec (M : ClockedOracleMachine) (pCs : BinaryMac
     simp only [hsf, Bool.false_eq_true, ↓reduceIte] at ecs ⊢
     have ec3 := sb_clear ecSubArg s6; rw [hs6_arg, hpp_n, hs6_clr] at ec3
     have epf := sb_push ecFail true s1
-    rw [show s1 ecFail = [] by simp [s1, hstF, show ecFail ≠ ecQ by decide]] at epf
+    rw [show s1 ecFail = [] from (ec_upd_ne st q rfl).trans hstF] at epf
     have hcost := ecBuildQ_cost mcap (Cq * (pkt.length + ansRev.length + 2) ^ Dq)
       (Ccs * (csArg.length + 2) ^ Dcs) (Cq * 2 ^ Dq * (mcap + 2) ^ Dq)
       (Ccs * 8 ^ Dcs * (mcap + 2) ^ Dcs) hbq_bd hcs_bd h1m
@@ -890,144 +786,118 @@ private lemma ecPackSubTrueArg_spec (mcap : Nat) (st : SBState 46)
     ∃ bd, bd ≤ 400 * mcap + 400 ∧ SB ecPackSubTrueArgSB st 0 st' bd := by
   intro subArg st'
   have ep1 := sb_packPair (k := 46) (u := ecQ) (r_v := ecW) (out := ecU1) (scr := ecScr)
-    (by decide) (by decide) (by decide) (by decide) (by decide) st hSc
+    (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) st hSc
   rw [hQ, hW, hU1, List.append_nil] at ep1
   let s1 := sbUpd st ecU1 (pairProof q w)
   have ep2 := sb_packPair (k := 46) (u := ecPosC) (r_v := ecPosT) (out := ecU2) (scr := ecScr)
-    (by decide) (by decide) (by decide) (by decide) (by decide) s1
-    (by simp [s1, hSc, show ecScr ≠ ecU1 by decide])
-  rw [show s1 ecPosC = subC by simp [s1, hC, show ecPosC ≠ ecU1 by decide],
-      show s1 ecPosT = subT by simp [s1, hT, show ecPosT ≠ ecU1 by decide],
-      show s1 ecU2 = [] by simp [s1, hU2, show ecU2 ≠ ecU1 by decide], List.append_nil] at ep2
+    (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) s1 ((ec_upd_ne st _ rfl).trans hSc)
+  rw [show s1 ecPosC = subC from (ec_upd_ne st _ rfl).trans hC,
+      show s1 ecPosT = subT from (ec_upd_ne st _ rfl).trans hT,
+      show s1 ecU2 = [] from (ec_upd_ne st _ rfl).trans hU2, List.append_nil] at ep2
   let s2 := sbUpd s1 ecU2 (pairProof subC subT)
   have ec1 := sb_clear ecPosC s2
-  rw [show s2 ecPosC = subC by simp [s2, s1, hC, show ecPosC ≠ ecU2 by decide,
-    show ecPosC ≠ ecU1 by decide]] at ec1
+  rw [show s2 ecPosC = subC from (ec_upd_ne2 st _ _ rfl).trans hC] at ec1
   let s3 := sbUpd s2 ecPosC []
   have ec2 := sb_clear ecPosT s3
-  rw [show s3 ecPosT = subT by simp [s3, s2, s1, hT, show ecPosT ≠ ecPosC by decide,
-    show ecPosT ≠ ecU2 by decide, show ecPosT ≠ ecU1 by decide]] at ec2
+  rw [show s3 ecPosT = subT from (ec_upd_ne3 st _ _ _ rfl).trans hT] at ec2
   let s4 := sbUpd s3 ecPosT []
   have epu := sb_push ecU3 true s4
-  rw [show s4 ecU3 = [] by simp [s4, s3, s2, s1, hU3, show ecU3 ≠ ecPosT by decide,
-    show ecU3 ≠ ecPosC by decide, show ecU3 ≠ ecU2 by decide, show ecU3 ≠ ecU1 by decide]] at epu
+  rw [show s4 ecU3 = [] from (ec_upd_ne4 st _ _ _ _ rfl).trans hU3] at epu
   let s5 := sbUpd s4 ecU3 [true]
   have ep3 := sb_packPair (k := 46) (u := ecU3) (r_v := ecU2) (out := ecU4) (scr := ecScr)
-    (by decide) (by decide) (by decide) (by decide) (by decide) s5
-    (by simp [s5, s4, s3, s2, s1, hSc, show ecScr ≠ ecU3 by decide, show ecScr ≠ ecPosT by decide,
-      show ecScr ≠ ecPosC by decide, show ecScr ≠ ecU2 by decide, show ecScr ≠ ecU1 by decide])
-  rw [show s5 ecU3 = [true] by simp [s5],
-      show s5 ecU2 = pairProof subC subT by simp [s5, s4, s3, s2, show ecU2 ≠ ecU3 by decide,
-        show ecU2 ≠ ecPosT by decide, show ecU2 ≠ ecPosC by decide],
-      show s5 ecU4 = [] by simp [s5, s4, s3, s2, s1, hU4, show ecU4 ≠ ecU3 by decide,
-        show ecU4 ≠ ecPosT by decide, show ecU4 ≠ ecPosC by decide, show ecU4 ≠ ecU2 by decide,
-        show ecU4 ≠ ecU1 by decide],
+    (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) s5
+    ((ec_upd_ne s4 _ rfl).trans ((ec_upd_ne4 st _ _ _ _ rfl).trans hSc))
+  rw [show s5 ecU3 = [true] from sbUpd_self s4 ecU3 [true],
+      show s5 ecU2 = pairProof subC subT from (ec_upd_ne3 s2 _ _ _ rfl).trans (sbUpd_self s1 ecU2 _),
+      show s5 ecU4 = [] from (ec_upd_ne s4 _ rfl).trans ((ec_upd_ne4 st _ _ _ _ rfl).trans hU4),
       List.append_nil] at ep3
   let s6 := sbUpd s5 ecU4 (pairProof [true] (pairProof subC subT))
   have ec3 := sb_clear ecU3 s6
-  rw [show s6 ecU3 = [true] by simp [s6, s5, show ecU3 ≠ ecU4 by decide]] at ec3
+  rw [show s6 ecU3 = [true] from (ec_upd_ne s5 _ rfl).trans (sbUpd_self s4 ecU3 [true])] at ec3
   let s7 := sbUpd s6 ecU3 []
   have ec4 := sb_clear ecU2 s7
-  rw [show s7 ecU2 = pairProof subC subT by simp [s7, s6, s5, s4, s3, s2,
-    show ecU2 ≠ ecU3 by decide, show ecU2 ≠ ecU4 by decide, show ecU2 ≠ ecPosT by decide,
-    show ecU2 ≠ ecPosC by decide]] at ec4
+  rw [show s7 ecU2 = pairProof subC subT from
+    (ec_upd_ne s6 _ rfl).trans ((ec_upd_ne4 s2 _ _ _ _ rfl).trans (sbUpd_self s1 ecU2 _))] at ec4
   let s8 := sbUpd s7 ecU2 []
   have ep4 := sb_packPair (k := 46) (u := ecU1) (r_v := ecU4) (out := ecU2) (scr := ecScr)
-    (by decide) (by decide) (by decide) (by decide) (by decide) s8
-    (by simp [s8, s7, s6, s5, s4, s3, s2, s1, hSc, show ecScr ≠ ecU2 by decide,
-      show ecScr ≠ ecU3 by decide, show ecScr ≠ ecU4 by decide, show ecScr ≠ ecPosT by decide,
-      show ecScr ≠ ecPosC by decide, show ecScr ≠ ecU1 by decide])
-  rw [show s8 ecU1 = pairProof q w by simp [s8, s7, s6, s5, s4, s3, s2, s1, show ecU1 ≠ ecU2 by decide,
-        show ecU1 ≠ ecU3 by decide, show ecU1 ≠ ecU4 by decide, show ecU1 ≠ ecPosT by decide,
-        show ecU1 ≠ ecPosC by decide],
-      show s8 ecU4 = pairProof [true] (pairProof subC subT) by simp [s8, s7, s6,
-        show ecU4 ≠ ecU2 by decide, show ecU4 ≠ ecU3 by decide],
-      show s8 ecU2 = [] by simp [s8], List.append_nil] at ep4
+    (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) s8
+    ((ec_upd_ne3 s5 _ _ _ rfl).trans ((ec_upd_ne s4 _ rfl).trans ((ec_upd_ne4 st _ _ _ _ rfl).trans hSc)))
+  rw [show s8 ecU1 = pairProof q w from
+        (ec_upd_ne3 s5 _ _ _ rfl).trans ((ec_upd_ne4 s1 _ _ _ _ rfl).trans (sbUpd_self st ecU1 _)),
+      show s8 ecU4 = pairProof [true] (pairProof subC subT) from
+        (ec_upd_ne2 s6 _ _ rfl).trans (sbUpd_self s5 ecU4 _),
+      show s8 ecU2 = [] from sbUpd_self s7 ecU2 [], List.append_nil] at ep4
   let pktR := pairPacket (pairPacket q w) (pairPacket [true] (pairPacket subC subT))
   let s9 := sbUpd s8 ecU2 pktR
   have ec5 := sb_clear ecU1 s9
-  rw [show s9 ecU1 = pairProof q w by simp [s9, s8, s7, s6, s5, s4, s3, s2, s1,
-    show ecU1 ≠ ecU2 by decide, show ecU1 ≠ ecU3 by decide, show ecU1 ≠ ecU4 by decide,
-    show ecU1 ≠ ecPosT by decide, show ecU1 ≠ ecPosC by decide]] at ec5
+  rw [show s9 ecU1 = pairProof q w from
+    (ec_upd_ne4 s5 _ _ _ _ rfl).trans ((ec_upd_ne4 s1 _ _ _ _ rfl).trans (sbUpd_self st ecU1 _))] at ec5
   let s10 := sbUpd s9 ecU1 []
   have ec6 := sb_clear ecU4 s10
-  rw [show s10 ecU4 = pairProof [true] (pairProof subC subT) by simp [s10, s9, s8, s7, s6,
-    show ecU4 ≠ ecU1 by decide, show ecU4 ≠ ecU2 by decide, show ecU4 ≠ ecU3 by decide]] at ec6
+  rw [show s10 ecU4 = pairProof [true] (pairProof subC subT) from
+    (ec_upd_ne4 s6 _ _ _ _ rfl).trans (sbUpd_self s5 ecU4 _)] at ec6
   let s11 := sbUpd s10 ecU4 []
   have ep5 := sb_packPair (k := 46) (u := ecSRest) (r_v := ecDRest) (out := ecU1) (scr := ecScr)
-    (by decide) (by decide) (by decide) (by decide) (by decide) s11
-    (by simp [s11, s10, s9, s8, s7, s6, s5, s4, s3, s2, s1, hSc, show ecScr ≠ ecU4 by decide,
-      show ecScr ≠ ecU1 by decide, show ecScr ≠ ecU2 by decide, show ecScr ≠ ecU3 by decide,
-      show ecScr ≠ ecPosT by decide, show ecScr ≠ ecPosC by decide])
-  rw [show s11 ecSRest = sRest by simp [s11, s10, s9, s8, s7, s6, s5, s4, s3, s2, s1, hR,
-        show ecSRest ≠ ecU4 by decide, show ecSRest ≠ ecU1 by decide, show ecSRest ≠ ecU2 by decide,
-        show ecSRest ≠ ecU3 by decide, show ecSRest ≠ ecPosT by decide, show ecSRest ≠ ecPosC by decide],
-      show s11 ecDRest = dRest by simp [s11, s10, s9, s8, s7, s6, s5, s4, s3, s2, s1, hD,
-        show ecDRest ≠ ecU4 by decide, show ecDRest ≠ ecU1 by decide, show ecDRest ≠ ecU2 by decide,
-        show ecDRest ≠ ecU3 by decide, show ecDRest ≠ ecPosT by decide, show ecDRest ≠ ecPosC by decide],
-      show s11 ecU1 = [] by simp [s11, s10, show ecU1 ≠ ecU4 by decide], List.append_nil] at ep5
+    (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) s11
+    ((ec_upd_ne3 s8 _ _ _ rfl).trans ((ec_upd_ne4 s4 _ _ _ _ rfl).trans
+      ((ec_upd_ne4 st _ _ _ _ rfl).trans hSc)))
+  rw [show s11 ecSRest = sRest from
+        (ec_upd_ne3 s8 _ _ _ rfl).trans ((ec_upd_ne4 s4 _ _ _ _ rfl).trans
+          ((ec_upd_ne4 st _ _ _ _ rfl).trans hR)),
+      show s11 ecDRest = dRest from
+        (ec_upd_ne3 s8 _ _ _ rfl).trans ((ec_upd_ne4 s4 _ _ _ _ rfl).trans
+          ((ec_upd_ne4 st _ _ _ _ rfl).trans hD)),
+      show s11 ecU1 = [] from (ec_upd_ne s10 _ rfl).trans (sbUpd_self s9 ecU1 []), List.append_nil] at ep5
   let s12 := sbUpd s11 ecU1 (pairProof sRest dRest)
   have ec7 := sb_clear ecDRest s12
-  rw [show s12 ecDRest = dRest by simp [s12, s11, s10, s9, s8, s7, s6, s5, s4, s3, s2, s1, hD,
-    show ecDRest ≠ ecU1 by decide, show ecDRest ≠ ecU4 by decide, show ecDRest ≠ ecU2 by decide,
-    show ecDRest ≠ ecU3 by decide, show ecDRest ≠ ecPosT by decide, show ecDRest ≠ ecPosC by decide]] at ec7
+  rw [show s12 ecDRest = dRest from
+    (ec_upd_ne4 s8 _ _ _ _ rfl).trans ((ec_upd_ne4 s4 _ _ _ _ rfl).trans
+      ((ec_upd_ne4 st _ _ _ _ rfl).trans hD))] at ec7
   let s13 := sbUpd s12 ecDRest []
   have ep6 := sb_packPair (k := 46) (u := ecU1) (r_v := ecU2) (out := ecSubArg) (scr := ecScr)
-    (by decide) (by decide) (by decide) (by decide) (by decide) s13
-    (by simp [s13, s12, s11, s10, s9, s8, s7, s6, s5, s4, s3, s2, s1, hSc,
-      show ecScr ≠ ecDRest by decide, show ecScr ≠ ecU1 by decide, show ecScr ≠ ecU4 by decide,
-      show ecScr ≠ ecU2 by decide, show ecScr ≠ ecU3 by decide, show ecScr ≠ ecPosT by decide,
-      show ecScr ≠ ecPosC by decide])
-  rw [show s13 ecU1 = pairProof sRest dRest by simp [s13, s12, show ecU1 ≠ ecDRest by decide],
-      show s13 ecU2 = pktR by simp [s13, s12, s11, s10, s9, show ecU2 ≠ ecDRest by decide,
-        show ecU2 ≠ ecU1 by decide, show ecU2 ≠ ecU4 by decide],
-      show s13 ecSubArg = [] by simp [s13, s12, s11, s10, s9, s8, s7, s6, s5, s4, s3, s2, s1, hSA,
-        show ecSubArg ≠ ecDRest by decide, show ecSubArg ≠ ecU1 by decide, show ecSubArg ≠ ecU4 by decide,
-        show ecSubArg ≠ ecU2 by decide, show ecSubArg ≠ ecU3 by decide, show ecSubArg ≠ ecPosT by decide,
-        show ecSubArg ≠ ecPosC by decide],
+    (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) s13
+    ((ec_upd_ne2 s11 _ _ rfl).trans ((ec_upd_ne3 s8 _ _ _ rfl).trans
+      ((ec_upd_ne4 s4 _ _ _ _ rfl).trans ((ec_upd_ne4 st _ _ _ _ rfl).trans hSc))))
+  rw [show s13 ecU1 = pairProof sRest dRest from (ec_upd_ne s12 _ rfl).trans (sbUpd_self s11 ecU1 _),
+      show s13 ecU2 = pktR from (ec_upd_ne4 s9 _ _ _ _ rfl).trans (sbUpd_self s8 ecU2 pktR),
+      show s13 ecSubArg = [] from
+        (ec_upd_ne2 s11 _ _ rfl).trans ((ec_upd_ne3 s8 _ _ _ rfl).trans
+          ((ec_upd_ne4 s4 _ _ _ _ rfl).trans ((ec_upd_ne4 st _ _ _ _ rfl).trans hSA))),
       List.append_nil] at ep6
   let s14 := sbUpd s13 ecSubArg subArg
   have ec8 := sb_clear ecU1 s14
-  rw [show s14 ecU1 = pairProof sRest dRest by simp [s14, s13, s12, show ecU1 ≠ ecSubArg by decide,
-    show ecU1 ≠ ecDRest by decide]] at ec8
+  rw [show s14 ecU1 = pairProof sRest dRest from (ec_upd_ne2 s12 _ _ rfl).trans (sbUpd_self s11 ecU1 _)] at ec8
   let s15 := sbUpd s14 ecU1 []
   have ec9 := sb_clear ecU2 s15
-  rw [show s15 ecU2 = pktR by simp [s15, s14, s13, s12, s11, s10, s9, show ecU2 ≠ ecU1 by decide,
-    show ecU2 ≠ ecSubArg by decide, show ecU2 ≠ ecDRest by decide, show ecU2 ≠ ecU4 by decide]] at ec9
+  rw [show s15 ecU2 = pktR from
+    (ec_upd_ne2 s13 _ _ rfl).trans ((ec_upd_ne4 s9 _ _ _ _ rfl).trans (sbUpd_self s8 ecU2 pktR))] at ec9
   let s16 := sbUpd s15 ecU2 []
   have hs16 : s16 = st' := by
     funext r
     by_cases a1 : r = ecSubArg
-    · subst a1; simp [s16, st', s15, s14, sbUpd, show ecSubArg ≠ ecU2 by decide,
-        show ecSubArg ≠ ecU1 by decide]
+    · subst a1; rfl
     by_cases a2 : r = ecDRest
-    · subst a2; simp [s16, st', s15, s14, s13, sbUpd, show ecDRest ≠ ecU2 by decide,
-        show ecDRest ≠ ecU1 by decide, show ecDRest ≠ ecSubArg by decide]
+    · subst a2; rfl
     by_cases a3 : r = ecPosT
-    · subst a3; simp [s16, st', s15, s14, s13, s12, s11, s10, s9, s8, s7, s6, s5, s4, sbUpd,
-        show ecPosT ≠ ecU2 by decide, show ecPosT ≠ ecU1 by decide, show ecPosT ≠ ecSubArg by decide,
-        show ecPosT ≠ ecDRest by decide]
+    · subst a3; rfl
     by_cases a4 : r = ecPosC
-    · subst a4; simp [s16, st', s15, s14, s13, s12, s11, s10, s9, s8, s7, s6, s5, s4, s3, sbUpd,
-        show ecPosC ≠ ecU2 by decide, show ecPosC ≠ ecU1 by decide, show ecPosC ≠ ecSubArg by decide,
-        show ecPosC ≠ ecDRest by decide, show ecPosC ≠ ecPosT by decide]
+    · subst a4; rfl
     by_cases a5 : r = ecU1
-    · subst a5; simp [s16, s15, st', hU1, sbUpd, a1, a2, a3, a4, show ecU1 ≠ ecU2 by decide]
+    · subst a5; dsimp only [s16, s15, st']
+      rw [ec_upd_ne _ _ rfl, sbUpd_self, ec_upd_ne4 st _ _ _ _ rfl, hU1]
     by_cases a6 : r = ecU2
-    · subst a6; simp [s16, st', hU2, sbUpd, a1, a2, a3, a4]
+    · subst a6; dsimp only [s16, st']
+      rw [sbUpd_self, ec_upd_ne4 st _ _ _ _ rfl, hU2]
     by_cases a7 : r = ecU3
-    · subst a7
-      dsimp only [s16, s15, s14, s13, s12, s11, s10, s9, s8, s7, st']
-      simp [sbUpd, hU3, a1, a2, a3, a4, show ecU3 ≠ ecU2 by decide,
-        show ecU3 ≠ ecU1 by decide, show ecU3 ≠ ecU4 by decide]
+    · subst a7; dsimp only [s16, s15, s14, s13, s12, s11, s10, s9, s8, s7, st']
+      rw [ec_upd_ne4 _ _ _ _ _ rfl, ec_upd_ne4 _ _ _ _ _ rfl, ec_upd_ne _ _ rfl,
+        sbUpd_self, ec_upd_ne4 st _ _ _ _ rfl, hU3]
     by_cases a8 : r = ecU4
-    · subst a8
-      dsimp only [s16, s15, s14, s13, s12, s11, st']
-      simp [sbUpd, hU4, a1, a2, a3, a4, show ecU4 ≠ ecU2 by decide,
-        show ecU4 ≠ ecU1 by decide]
-    simp [s16, s15, s14, s13, s12, s11, s10, s9, s8, s7, s6, s5, s4, s3, s2, s1, st',
-      sbUpd_ne _ a1, sbUpd_ne _ a2, sbUpd_ne _ a3, sbUpd_ne _ a4,
-      sbUpd_ne _ a5, sbUpd_ne _ a6, sbUpd_ne _ a7, sbUpd_ne _ a8]
+    · subst a8; dsimp only [s16, s15, s14, s13, s12, s11, st']
+      rw [ec_upd_ne4 _ _ _ _ _ rfl, ec_upd_ne _ _ rfl, sbUpd_self, ec_upd_ne4 st _ _ _ _ rfl, hU4]
+    dsimp only [s16, s15, s14, s13, s12, s11, s10, s9, s8, s7, s6, s5, s4, s3, s2, s1, st']
+    simp only [sbUpd_ne _ a1 _, sbUpd_ne _ a2 _, sbUpd_ne _ a3 _, sbUpd_ne _ a4 _,
+      sbUpd_ne _ a5 _, sbUpd_ne _ a6 _, sbUpd_ne _ a7 _, sbUpd_ne _ a8 _]
   rw [show (pairProof [true] (pairProof subC subT)).length =
     2 * 1 + (2 * subC.length + subT.length + 1) + 1 by
     rw [pairProof_length, List.length_singleton, pairProof_length]] at ep4 ec6
@@ -1150,36 +1020,20 @@ private lemma ecTrueBranch_spec (M : ClockedOracleMachine) (lvl : OUPTowerLevel)
       bd ≤ mBqCs + mChk + mSub + 1400 * mcap ∧
       SB (ecTrueBranchSB M lvl pCs pSub cCs kCs cSub kSub) st0 qb sf bd := by
   intro q st0 mBqCs mChk mSub
-  have hst0_clean : ∀ r : Fin 46,
-      r ≠ ecPkt → r ≠ ecAnsRev → r ≠ ecRem → r ≠ ecSLvl → r ≠ ecSRest →
-      r ≠ ecExp → r ≠ ecSeen → r ≠ ecCertTl → r ≠ ecQT → r ≠ ecTreeTl →
-      r ≠ ecPay → r ≠ ecDLvl → r ≠ ecDRest → st0 r = [] := fun r a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 => by
-    simp [st0, ecBranchPreState, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13]
   have hDRL : dRest.length ≤ mcap := by
     have : dRest.length ≤ (pairPacket dLvl dRest).length := by rw [pairPacket_length]; omega
     omega
-  have hpP : st0 ecPay = payC := by
-    simp [st0, ecBranchPreState, show ecPay ≠ ecPkt by decide, show ecPay ≠ ecAnsRev by decide,
-      show ecPay ≠ ecRem by decide, show ecPay ≠ ecSLvl by decide, show ecPay ≠ ecSRest by decide,
-      show ecPay ≠ ecExp by decide, show ecPay ≠ ecSeen by decide, show ecPay ≠ ecCertTl by decide,
-      show ecPay ≠ ecQT by decide, show ecPay ≠ ecTreeTl by decide]
+  have hpP : st0 ecPay = payC := rfl
   obtain ⟨s1, e1, h1s, h1n⟩ := sb_unpackPairTotal (k := 46) (pkt := ecPay) (rU := ecW)
-    (rV := ecPosC) (rScr := ecScr) (by decide) (by decide) (by decide) (by decide) (by decide)
-    (by decide) st0 (hst0_clean _ (by decide) (by decide) (by decide) (by decide) (by decide)
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
-    (hst0_clean _ (by decide) (by decide) (by decide) (by decide) (by decide)
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
-    (hst0_clean _ (by decide) (by decide) (by decide) (by decide) (by decide)
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
+    (rV := ecPosC) (rScr := ecScr) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl)
+    (ec_ne rfl) st0 rfl rfl rfl
   rw [hpP] at e1 h1s h1n
   cases huP : unpackPairProof payC with
   | none =>
       rw [huP] at e1; rw [h1n huP] at e1
       let s1' := sbUpd st0 ecPay []
       have epf := sb_push ecFail true s1'
-      rw [show s1' ecFail = [] by simp [s1', show ecFail ≠ ecPay by decide,
-        hst0_clean ecFail (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-          (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]] at epf
+      rw [show s1' ecFail = [] from rfl] at epf
       refine ⟨0, sbUpd s1' ecFail [true], _, ⟨rfl, by simp [sbUpd]⟩, ?_,
         sb_seq2_1 e1 (sb_seq1 epf (sb_ret (0 : Fin 2) _))⟩
       omega
@@ -1190,33 +1044,17 @@ private lemma ecTrueBranch_spec (M : ClockedOracleMachine) (lvl : OUPTowerLevel)
       have hscL : subC.length ≤ mcap := by rw [heqP, pairPacket_length] at hpayL; omega
       rw [huP] at e1; rw [h1s w subC huP] at e1
       let s1' := sbUpd (sbUpd (sbUpd st0 ecPay []) ecW w) ecPosC subC
-      have hs1'_QT : s1' ecQT = qTree := by
-        simp [s1', st0, ecBranchPreState, show ecQT ≠ ecPosC by decide, show ecQT ≠ ecW by decide,
-          show ecQT ≠ ecPay by decide, show ecQT ≠ ecCertTl by decide, show ecQT ≠ ecSeen by decide,
-          show ecQT ≠ ecExp by decide, show ecQT ≠ ecSRest by decide, show ecQT ≠ ecSLvl by decide,
-          show ecQT ≠ ecRem by decide, show ecQT ≠ ecAnsRev by decide, show ecQT ≠ ecPkt by decide]
+      have hs1'_QT : s1' ecQT = qTree := rfl
       obtain ⟨s2, e2, h2s, h2n⟩ := sb_unpackPairTotal (k := 46) (pkt := ecQT) (rU := ecPosT)
-        (rV := ecExtra) (rScr := ecScr) (by decide) (by decide) (by decide) (by decide) (by decide)
-        (by decide) s1'
-        (by simp [s1', sbUpd, show ecPosT ≠ ecPosC by decide, show ecPosT ≠ ecW by decide,
-          show ecPosT ≠ ecPay by decide, hst0_clean ecPosT (by decide) (by decide) (by decide) (by decide)
-          (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)])
-        (by simp [s1', sbUpd, show ecExtra ≠ ecPosC by decide, show ecExtra ≠ ecW by decide,
-          show ecExtra ≠ ecPay by decide, hst0_clean ecExtra (by decide) (by decide) (by decide) (by decide)
-          (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)])
-        (by simp [s1', sbUpd, show ecScr ≠ ecPosC by decide, show ecScr ≠ ecW by decide,
-          show ecScr ≠ ecPay by decide, hst0_clean ecScr (by decide) (by decide) (by decide) (by decide)
-          (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)])
+        (rV := ecExtra) (rScr := ecScr) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl)
+        (ec_ne rfl) s1' rfl rfl rfl
       rw [hs1'_QT] at e2 h2s h2n
       cases huQT : unpackPairProof qTree with
       | none =>
           rw [huQT] at e2; rw [h2n huQT] at e2
           let s2' := sbUpd s1' ecQT []
           have epf := sb_push ecFail true s2'
-          rw [show s2' ecFail = [] by simp [s2', s1', sbUpd, show ecFail ≠ ecQT by decide,
-            show ecFail ≠ ecPosC by decide, show ecFail ≠ ecW by decide, show ecFail ≠ ecPay by decide,
-            hst0_clean ecFail (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-              (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]] at epf
+          rw [show s2' ecFail = [] from rfl] at epf
           refine ⟨0, sbUpd s2' ecFail [true], _, ⟨rfl, by simp [sbUpd]⟩, ?_,
             sb_seq2_0 e1 (sb_seq2_1 e2 (sb_seq1 epf (sb_ret (0 : Fin 2) _)))⟩
           omega
@@ -1240,55 +1078,28 @@ private lemma ecTrueBranch_spec (M : ClockedOracleMachine) (lvl : OUPTowerLevel)
                 else if r = ecTreeTl then tlTree else if r = ecDLvl then dLvl
                 else if r = ecDRest then dRest else [] := by
               funext r
-              by_cases c1 : r = ecExtra; · subst c1; simp [s2', show ecExtra ≠ ecW by decide,
-                show ecExtra ≠ ecPosC by decide, show ecExtra ≠ ecPosT by decide, show ecExtra ≠ ecPkt by decide,
-                show ecExtra ≠ ecAnsRev by decide, show ecExtra ≠ ecRem by decide, show ecExtra ≠ ecSLvl by decide,
-                show ecExtra ≠ ecSRest by decide, show ecExtra ≠ ecExp by decide, show ecExtra ≠ ecSeen by decide,
-                show ecExtra ≠ ecCertTl by decide, show ecExtra ≠ ecTreeTl by decide, show ecExtra ≠ ecDLvl by decide,
-                show ecExtra ≠ ecDRest by decide]
-              by_cases c2 : r = ecPosT; · subst c2; simp [s2', sbUpd, show ecPosT ≠ ecW by decide,
-                show ecPosT ≠ ecPosC by decide]
-              by_cases c3 : r = ecQT; · subst c3; simp [s2', sbUpd, show ecQT ≠ ecW by decide,
-                show ecQT ≠ ecPosC by decide, show ecQT ≠ ecPosT by decide, show ecQT ≠ ecPkt by decide,
-                show ecQT ≠ ecAnsRev by decide, show ecQT ≠ ecRem by decide, show ecQT ≠ ecSLvl by decide,
-                show ecQT ≠ ecSRest by decide, show ecQT ≠ ecExp by decide, show ecQT ≠ ecSeen by decide,
-                show ecQT ≠ ecCertTl by decide, show ecQT ≠ ecTreeTl by decide, show ecQT ≠ ecDLvl by decide,
-                show ecQT ≠ ecDRest by decide]
-              by_cases c4 : r = ecPosC; · subst c4; simp [s2', s1', sbUpd, show ecPosC ≠ ecW by decide]
-              by_cases c5 : r = ecW; · subst c5; simp [s2', s1', sbUpd]
-              by_cases c6 : r = ecPay; · subst c6; simp [s2', s1', sbUpd, show ecPay ≠ ecW by decide,
-                show ecPay ≠ ecPosC by decide, show ecPay ≠ ecPosT by decide, show ecPay ≠ ecPkt by decide,
-                show ecPay ≠ ecAnsRev by decide, show ecPay ≠ ecRem by decide, show ecPay ≠ ecSLvl by decide,
-                show ecPay ≠ ecSRest by decide, show ecPay ≠ ecExp by decide, show ecPay ≠ ecSeen by decide,
-                show ecPay ≠ ecCertTl by decide, show ecPay ≠ ecTreeTl by decide, show ecPay ≠ ecDLvl by decide,
-                show ecPay ≠ ecDRest by decide]
-              rw [show s2' r = st0 r by
-                simp [s2', s1', sbUpd_ne _ c1, sbUpd_ne _ c2, sbUpd_ne _ c3,
-                  sbUpd_ne _ c4, sbUpd_ne _ c5, sbUpd_ne _ c6]]
-              simp [st0, ecBranchPreState, c2, c3, c4, c5, c6]
+              by_cases c1 : r = ecExtra; · subst c1; rfl
+              by_cases c2 : r = ecPosT; · subst c2; rfl
+              by_cases c3 : r = ecQT; · subst c3; rfl
+              by_cases c4 : r = ecPosC; · subst c4; rfl
+              by_cases c5 : r = ecW; · subst c5; rfl
+              by_cases c6 : r = ecPay; · subst c6; rfl
+              dsimp only [s2', s1', st0]
+              simp only [sbUpd_ne _ c1 _, sbUpd_ne _ c2 _, sbUpd_ne _ c3 _, sbUpd_ne _ c4 _,
+                sbUpd_ne _ c5 _, sbUpd_ne _ c6 _]
+              dsimp only [ecBranchPreState]
+              simp only [ec_if_neg c2, ec_if_neg c3, ec_if_neg c4, ec_if_neg c5, ec_if_neg c6]
             have hs2_low : ∀ r : Fin 46, r.val < 12 → s2' r = [] := fun r hr => by
-              rw [hs2_fn]; simp [Fin.ext_iff, show r.val ≠ 42 by omega, show r.val ≠ 43 by omega,
-                show r.val ≠ 44 by omega, show r.val ≠ 12 by omega, show r.val ≠ 13 by omega,
-                show r.val ≠ 22 by omega, show r.val ≠ 23 by omega, show r.val ≠ 24 by omega,
-                show r.val ≠ 25 by omega, show r.val ≠ 26 by omega, show r.val ≠ 33 by omega,
-                show r.val ≠ 35 by omega, show r.val ≠ 29 by omega, show r.val ≠ 30 by omega]
+              dsimp only [s2', s1']
+              rw [ec_upd_lt12 _ _ _ hr rfl, ec_upd_lt12 _ _ _ hr rfl, ec_upd_lt12 _ _ _ hr rfl,
+                ec_upd_lt12 _ _ _ hr rfl, ec_upd_lt12 _ _ _ hr rfl, ec_upd_lt12 _ _ _ hr rfl]
+              exact ecBranchPreState_lt12 _ _ _ _ _ _ _ _ _ _ _ _ _ hr
             have hs2_14 : ∀ r : Fin 46, 14 ≤ r.val → r.val ≤ 21 → s2' r = [] := fun r h1 h2 => by
-              rw [hs2_fn]; simp [Fin.ext_iff, show r.val ≠ 42 by omega, show r.val ≠ 43 by omega,
-                show r.val ≠ 44 by omega, show r.val ≠ 12 by omega, show r.val ≠ 13 by omega,
-                show r.val ≠ 22 by omega, show r.val ≠ 23 by omega, show r.val ≠ 24 by omega,
-                show r.val ≠ 25 by omega, show r.val ≠ 26 by omega, show r.val ≠ 33 by omega,
-                show r.val ≠ 35 by omega, show r.val ≠ 29 by omega, show r.val ≠ 30 by omega]
+              rw [hs2_fn]; dsimp only; repeat (rw [ec_if_neg (ec_not_14_21 rfl h1 h2)])
             obtain ⟨qbcs, s3, bdcs, hspcs, hbdcs, ecs⟩ := ecBuildQCheckSeen_spec M pCs cCs kCs
               Cq Dq Ccs Dcs true hBQ hCs mcap s2' pkt ansRev seenQB hs2_low hs2_14
-              (by rw [hs2_fn]; simp [ecPkt, ecW, ecPosC, ecPosT])
-              (by rw [hs2_fn]; simp [ecAnsRev, ecW, ecPosC, ecPosT, ecPkt])
-              (by rw [hs2_fn]; simp [ecSeen, ecW, ecPosC, ecPosT, ecPkt, ecAnsRev, ecRem, ecSLvl, ecSRest, ecExp])
-              (by rw [hs2_fn]; simp [ecFail, ecW, ecPosC, ecPosT, ecPkt, ecAnsRev, ecRem, ecSLvl, ecSRest, ecExp,
-                ecSeen, ecCertTl, ecTreeTl, ecDLvl, ecDRest])
-              (by rw [hs2_fn]; simp [ecU1, ecW, ecPosC, ecPosT, ecPkt, ecAnsRev, ecRem, ecSLvl, ecSRest, ecExp,
-                ecSeen, ecCertTl, ecTreeTl, ecDLvl, ecDRest])
-              (by rw [hs2_fn]; simp [ecU2, ecW, ecPosC, ecPosT, ecPkt, ecAnsRev, ecRem, ecSLvl, ecSRest, ecExp,
-                ecSeen, ecCertTl, ecTreeTl, ecDLvl, ecDRest])
+              (by rw [hs2_fn]; rfl) (by rw [hs2_fn]; rfl) (by rw [hs2_fn]; rfl)
+              (by rw [hs2_fn]; rfl) (by rw [hs2_fn]; rfl) (by rw [hs2_fn]; rfl)
               hpL haL hsL hmqL h1m
             change let q' := q; _ at hspcs
             dsimp only at hspcs
@@ -1299,26 +1110,11 @@ private lemma ecTrueBranch_spec (M : ClockedOracleMachine) (lvl : OUPTowerLevel)
               rcases hspcs' with ⟨rfl, rfl⟩
               let s3' := sbUpd s2' ecQ q
               have echk := hChk s3'
-                (by dsimp only [s3']; rw [sbUpd_ne _ (by decide), hs2_fn]; simp [ecU1, ecW, ecPosC, ecPosT, ecPkt,
-                  ecAnsRev, ecRem,
-                  ecSLvl, ecSRest, ecExp, ecSeen, ecCertTl, ecTreeTl, ecDLvl, ecDRest])
-                (by dsimp only [s3']; rw [sbUpd_ne _ (by decide), hs2_fn]; simp [ecU2, ecW, ecPosC, ecPosT, ecPkt,
-                  ecAnsRev, ecRem,
-                  ecSLvl, ecSRest, ecExp, ecSeen, ecCertTl, ecTreeTl, ecDLvl, ecDRest])
-                (by dsimp only [s3']; rw [sbUpd_ne _ (by decide), hs2_fn]; simp [ecU3, ecW, ecPosC, ecPosT, ecPkt,
-                  ecAnsRev, ecRem,
-                  ecSLvl, ecSRest, ecExp, ecSeen, ecCertTl, ecTreeTl, ecDLvl, ecDRest])
-                (by dsimp only [s3']; rw [sbUpd_ne _ (by decide), hs2_fn]; simp [ecU4, ecW, ecPosC, ecPosT, ecPkt,
-                  ecAnsRev, ecRem,
-                  ecSLvl, ecSRest, ecExp, ecSeen, ecCertTl, ecTreeTl, ecDLvl, ecDRest])
-                (by dsimp only [s3']; rw [sbUpd_ne _ (by decide), hs2_fn]; simp [ecScr, ecW, ecPosC, ecPosT, ecPkt,
-                  ecAnsRev, ecRem,
-                  ecSLvl, ecSRest, ecExp, ecSeen, ecCertTl, ecTreeTl, ecDLvl, ecDRest])
-                (by dsimp only [s3']; rw [sbUpd_ne _ (by decide), hs2_fn]; simp [ecScr2, ecW, ecPosC, ecPosT, ecPkt,
-                  ecAnsRev, ecRem,
-                  ecSLvl, ecSRest, ecExp, ecSeen, ecCertTl, ecTreeTl, ecDLvl, ecDRest])
-              have hs3_Q : s3' ecQ = q := by simp [s3']
-              have hs3_W : s3' ecW = w := by dsimp only [s3']; rw [sbUpd_ne _ (by decide), hs2_fn]; simp
+                (by dsimp only [s3']; rw [hs2_fn]; rfl) (by dsimp only [s3']; rw [hs2_fn]; rfl)
+                (by dsimp only [s3']; rw [hs2_fn]; rfl) (by dsimp only [s3']; rw [hs2_fn]; rfl)
+                (by dsimp only [s3']; rw [hs2_fn]; rfl) (by dsimp only [s3']; rw [hs2_fn]; rfl)
+              have hs3_Q : s3' ecQ = q := rfl
+              have hs3_W : s3' ecW = w := by dsimp only [s3']; rw [hs2_fn]; rfl
               rw [hs3_Q, hs3_W] at echk
               have hq_le : q.length ≤ mcap := le_trans (PNP.UniformOUP.bmBuildQuery_length_le _ _ _ _ _ _ _) hmqL
               have hchk_bd : Cc * (q.length + w.length + 2) ^ Dc ≤ mChk := by
@@ -1329,62 +1125,29 @@ private lemma ecTrueBranch_spec (M : ClockedOracleMachine) (lvl : OUPTowerLevel)
               · simp only [hwl, decide_true, ↓reduceIte] at echk ⊢
                 obtain ⟨bdp, hbdp, epk⟩ := ecPackSubTrueArg_spec mcap s3' q w subC subT sRest dRest
                   hs3_Q hs3_W
-                  (by dsimp only [s3']; rw [sbUpd_ne _ (by decide), hs2_fn]; simp [ecPosC, ecW])
-                  (by dsimp only [s3']; rw [sbUpd_ne _ (by decide), hs2_fn]; simp [ecPosT, ecW, ecPosC])
-                  (by dsimp only [s3']; rw [sbUpd_ne _ (by decide), hs2_fn]; simp [ecSRest, ecW, ecPosC, ecPosT, ecPkt,
-                    ecAnsRev,
-                    ecRem, ecSLvl])
-                  (by dsimp only [s3']; rw [sbUpd_ne _ (by decide), hs2_fn]; simp [ecDRest, ecW, ecPosC, ecPosT, ecPkt,
-                    ecAnsRev,
-                    ecRem, ecSLvl, ecSRest, ecExp, ecSeen, ecCertTl, ecTreeTl, ecDLvl])
-                  (by dsimp only [s3']; rw [sbUpd_ne _ (by decide), hs2_fn]; simp [ecU1, ecW, ecPosC, ecPosT, ecPkt,
-                    ecAnsRev,
-                    ecRem, ecSLvl, ecSRest, ecExp, ecSeen, ecCertTl, ecTreeTl, ecDLvl, ecDRest])
-                  (by dsimp only [s3']; rw [sbUpd_ne _ (by decide), hs2_fn]; simp [ecU2, ecW, ecPosC, ecPosT, ecPkt,
-                    ecAnsRev,
-                    ecRem, ecSLvl, ecSRest, ecExp, ecSeen, ecCertTl, ecTreeTl, ecDLvl, ecDRest])
-                  (by dsimp only [s3']; rw [sbUpd_ne _ (by decide), hs2_fn]; simp [ecU3, ecW, ecPosC, ecPosT, ecPkt,
-                    ecAnsRev,
-                    ecRem, ecSLvl, ecSRest, ecExp, ecSeen, ecCertTl, ecTreeTl, ecDLvl, ecDRest])
-                  (by dsimp only [s3']; rw [sbUpd_ne _ (by decide), hs2_fn]; simp [ecU4, ecW, ecPosC, ecPosT, ecPkt,
-                    ecAnsRev,
-                    ecRem, ecSLvl, ecSRest, ecExp, ecSeen, ecCertTl, ecTreeTl, ecDLvl, ecDRest])
-                  (by dsimp only [s3']; rw [sbUpd_ne _ (by decide), hs2_fn]; simp [ecSubArg, ecW, ecPosC, ecPosT, ecPkt,
-                    ecAnsRev,
-                    ecRem, ecSLvl, ecSRest, ecExp, ecSeen, ecCertTl, ecTreeTl, ecDLvl, ecDRest])
-                  (by dsimp only [s3']; rw [sbUpd_ne _ (by decide), hs2_fn]; simp [ecScr, ecW, ecPosC, ecPosT, ecPkt,
-                    ecAnsRev,
-                    ecRem, ecSLvl, ecSRest, ecExp, ecSeen, ecCertTl, ecTreeTl, ecDLvl, ecDRest])
+                  (by dsimp only [s3']; rw [hs2_fn]; rfl) (by dsimp only [s3']; rw [hs2_fn]; rfl)
+                  (by dsimp only [s3']; rw [hs2_fn]; rfl) (by dsimp only [s3']; rw [hs2_fn]; rfl)
+                  (by dsimp only [s3']; rw [hs2_fn]; rfl) (by dsimp only [s3']; rw [hs2_fn]; rfl)
+                  (by dsimp only [s3']; rw [hs2_fn]; rfl) (by dsimp only [s3']; rw [hs2_fn]; rfl)
+                  (by dsimp only [s3']; rw [hs2_fn]; rfl) (by dsimp only [s3']; rw [hs2_fn]; rfl)
                   hq_le hwL hscL hstL hsRL hDRL h1m
                 let subArg := pairPacket (pairPacket sRest dRest)
                   (pairPacket (pairPacket q w) (pairPacket [true] (pairPacket subC subT)))
                 let s4 := sbUpd (sbUpd (sbUpd (sbUpd s3' ecPosC []) ecPosT []) ecDRest []) ecSubArg subArg
                 change SB ecPackSubTrueArgSB s3' 0 s4 bdp at epk
                 have hs4_low : ∀ r : Fin 46, r.val < 12 → s4 r = [] := fun r hr => by
-                  simp [s4, s3', sbUpd, show r ≠ ecSubArg by intro h; rw [h] at hr; exact absurd hr (by decide),
-                    show r ≠ ecDRest by intro h; rw [h] at hr; exact absurd hr (by decide),
-                    show r ≠ ecPosT by intro h; rw [h] at hr; exact absurd hr (by decide),
-                    show r ≠ ecPosC by intro h; rw [h] at hr; exact absurd hr (by decide),
-                    show r ≠ ecQ by intro h; rw [h] at hr; exact absurd hr (by decide), hs2_low r hr]
+                  dsimp only [s4, s3']
+                  rw [ec_upd_lt12 _ _ _ hr rfl, ec_upd_lt12 _ _ _ hr rfl, ec_upd_lt12 _ _ _ hr rfl,
+                    ec_upd_lt12 _ _ _ hr rfl, ec_upd_lt12 _ _ _ hr rfl]
+                  exact hs2_low r hr
                 have hs4_eq : ∀ {r : Fin 46}, r ≠ ecSubArg → r ≠ ecDRest → r ≠ ecPosT → r ≠ ecPosC →
                     r ≠ ecQ → s4 r = s2' r := fun {r} b1 b2 b3 b4 b5 => by
-                  simp [s4, s3', sbUpd_ne _ b1, sbUpd_ne _ b2, sbUpd_ne _ b3, sbUpd_ne _ b4, sbUpd_ne _ b5]
+                  dsimp only [s4, s3']
+                  rw [sbUpd_ne _ b1 _, sbUpd_ne _ b2 _, sbUpd_ne _ b3 _, sbUpd_ne _ b4 _, sbUpd_ne _ b5 _]
                 have esub := hSub s4 hs4_low
-                  (by rw [hs4_eq (by decide) (by decide) (by decide) (by decide) (by decide), hs2_fn]; simp [ecSubOut,
-                    ecW, ecPosC, ecPosT, ecPkt, ecAnsRev, ecRem, ecSLvl, ecSRest, ecExp, ecSeen, ecCertTl, ecTreeTl,
-                    ecDLvl, ecDRest])
-                  (by rw [hs4_eq (by decide) (by decide) (by decide) (by decide) (by decide), hs2_fn]; simp [ecSubIdx,
-                    ecW, ecPosC, ecPosT, ecPkt, ecAnsRev, ecRem, ecSLvl, ecSRest, ecExp, ecSeen, ecCertTl, ecTreeTl,
-                    ecDLvl, ecDRest])
-                  (by rw [hs4_eq (by decide) (by decide) (by decide) (by decide) (by decide), hs2_fn]; simp [ecSubTmp,
-                    ecW, ecPosC, ecPosT, ecPkt, ecAnsRev, ecRem, ecSLvl, ecSRest, ecExp, ecSeen, ecCertTl, ecTreeTl,
-                    ecDLvl, ecDRest])
-                  (by rw [hs4_eq (by decide) (by decide) (by decide) (by decide) (by decide), hs2_fn]; simp [ecSubCall,
-                    ecW, ecPosC, ecPosT, ecPkt, ecAnsRev, ecRem, ecSLvl, ecSRest, ecExp, ecSeen, ecCertTl, ecTreeTl,
-                    ecDLvl, ecDRest])
-                  (by rw [hs4_eq (by decide) (by decide) (by decide) (by decide) (by decide), hs2_fn]; simp [ecScr,
-                    ecW, ecPosC, ecPosT, ecPkt, ecAnsRev, ecRem, ecSLvl, ecSRest, ecExp, ecSeen, ecCertTl, ecTreeTl,
-                    ecDLvl, ecDRest])
+                  (by dsimp only [s4, s3']; rw [hs2_fn]; rfl) (by dsimp only [s4, s3']; rw [hs2_fn]; rfl)
+                  (by dsimp only [s4, s3']; rw [hs2_fn]; rfl) (by dsimp only [s4, s3']; rw [hs2_fn]; rfl)
+                  (by dsimp only [s4, s3']; rw [hs2_fn]; rfl)
                 have hs4_arg : s4 ecSubArg = subArg := by simp [s4]
                 rw [hs4_arg] at esub
                 have hsub_len : subArg.length + 2 ≤ 16 * (mcap + 2) := by
@@ -1398,11 +1161,7 @@ private lemma ecTrueBranch_spec (M : ClockedOracleMachine) (lvl : OUPTowerLevel)
                     rw [hsf_eval] at esub
                     let s4' := sbUpd s4 ecSubArg []
                     have epf := sb_push ecFail true s4'
-                    rw [show s4' ecFail = [] by
-                      dsimp only [s4']
-                      rw [sbUpd_ne _ (by decide), hs4_eq (by decide) (by decide) (by decide) (by decide) (by decide),
-                        hs2_fn]; simp [ecFail, ecW, ecPosC, ecPosT, ecPkt, ecAnsRev, ecRem, ecSLvl, ecSRest, ecExp,
-                        ecSeen, ecCertTl, ecTreeTl, ecDLvl, ecDRest]] at epf
+                    rw [show s4' ecFail = [] by dsimp only [s4', s4, s3']; rw [hs2_fn]; rfl] at epf
                     refine ⟨0, sbUpd s4' ecFail [true], _, ?_, ?_,
                       sb_seq2_0 e1 (sb_seq2_0 e2 (sb_seq2_0 eiEx (sb_seq2_0 ecs
                         (sb_seq2_0 echk (sb_seq1 epk (sb_seq2_1 esub (sb_seq1 ecSA
@@ -1415,83 +1174,33 @@ private lemma ecTrueBranch_spec (M : ClockedOracleMachine) (lvl : OUPTowerLevel)
                     rw [hsf_eval] at esub
                     let s5 := sbUpd s4 ecSubOut nextDRest
                     have ecSA5 := sb_clear ecSubArg s5
-                    rw [show s5 ecSubArg = subArg by
-                      dsimp only [s5]; rw [sbUpd_ne _ (by decide), hs4_arg]] at ecSA5
+                    rw [show s5 ecSubArg = subArg from
+                      (ec_upd_ne s4 nextDRest rfl).trans hs4_arg] at ecSA5
                     let s6 := sbUpd s5 ecSubArg []
                     have ecW6 := sb_clear ecW s6
-                    rw [show s6 ecW = w by
-                      dsimp only [s6, s5]
-                      rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-                        hs4_eq (by decide) (by decide) (by decide) (by decide) (by decide), hs2_fn]
-                      simp] at ecW6
+                    rw [show s6 ecW = w by dsimp only [s6, s5, s4, s3']; rw [hs2_fn]; rfl] at ecW6
                     let s7 := sbUpd s6 ecW []
                     have emv := sb_moveWord (k := 46) (src := ecSubOut) (dst := ecDRest) (scr := ecScr)
-                      (by decide) (by decide) (by decide) s7
-                      (by simp [s7, s6, s5, s4, sbUpd, show ecDRest ≠ ecW by decide,
-                        show ecDRest ≠ ecSubArg by decide, show ecDRest ≠ ecSubOut by decide])
-                      (by dsimp only [s7, s6, s5]
-                          rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-                            hs4_eq (by decide) (by decide) (by decide) (by decide) (by decide), hs2_fn]
-                          simp [Fin.ext_iff])
-                    rw [show s7 ecSubOut = nextDRest by
-                      simp [s7, s6, s5, sbUpd, show ecSubOut ≠ ecW by decide,
-                        show ecSubOut ≠ ecSubArg by decide]] at emv
+                      (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) s7
+                      (by dsimp only [s7, s6, s5, s4, s3']; rw [hs2_fn]; rfl)
+                      (by dsimp only [s7, s6, s5, s4, s3']; rw [hs2_fn]; rfl)
+                    rw [show s7 ecSubOut = nextDRest by dsimp only [s7, s6, s5]; rfl] at emv
                     let s8 := sbUpd (sbUpd s7 ecSubOut []) ecDRest nextDRest
                     have hs8 : s8 = ecAdvPreState pkt sLvl sRest expB ansRev seenQB rem tlCert tlTree
                         dLvl nextDRest q := by
                       funext r
-                      by_cases a1 : r = ecDRest
-                      · subst a1; simp [s8, ecAdvPreState, show ecDRest ≠ ecPkt by decide,
-                          show ecDRest ≠ ecAnsRev by decide, show ecDRest ≠ ecQ by decide,
-                          show ecDRest ≠ ecRem by decide, show ecDRest ≠ ecSLvl by decide,
-                          show ecDRest ≠ ecSRest by decide, show ecDRest ≠ ecExp by decide,
-                          show ecDRest ≠ ecSeen by decide, show ecDRest ≠ ecCertTl by decide,
-                          show ecDRest ≠ ecTreeTl by decide, show ecDRest ≠ ecDLvl by decide]
-                      by_cases a2 : r = ecSubOut
-                      · subst a2; simp [s8, sbUpd, ecAdvPreState, show ecSubOut ≠ ecPkt by decide,
-                          show ecSubOut ≠ ecAnsRev by decide, show ecSubOut ≠ ecQ by decide,
-                          show ecSubOut ≠ ecRem by decide, show ecSubOut ≠ ecSLvl by decide,
-                          show ecSubOut ≠ ecSRest by decide, show ecSubOut ≠ ecExp by decide,
-                          show ecSubOut ≠ ecSeen by decide, show ecSubOut ≠ ecCertTl by decide,
-                          show ecSubOut ≠ ecTreeTl by decide, show ecSubOut ≠ ecDLvl by decide,
-                          show ecSubOut ≠ ecDRest by decide]
-                      by_cases a3 : r = ecW
-                      · subst a3; simp [s8, s7, sbUpd, ecAdvPreState, show ecW ≠ ecPkt by decide,
-                          show ecW ≠ ecAnsRev by decide, show ecW ≠ ecQ by decide,
-                          show ecW ≠ ecRem by decide, show ecW ≠ ecSLvl by decide,
-                          show ecW ≠ ecSRest by decide, show ecW ≠ ecExp by decide,
-                          show ecW ≠ ecSeen by decide, show ecW ≠ ecCertTl by decide,
-                          show ecW ≠ ecTreeTl by decide, show ecW ≠ ecDLvl by decide,
-                          show ecW ≠ ecDRest by decide]
-                      by_cases a4 : r = ecSubArg
-                      · subst a4; simp [s8, s7, s6, sbUpd, ecAdvPreState, show ecSubArg ≠ ecPkt by decide,
-                          show ecSubArg ≠ ecAnsRev by decide, show ecSubArg ≠ ecQ by decide,
-                          show ecSubArg ≠ ecRem by decide, show ecSubArg ≠ ecSLvl by decide,
-                          show ecSubArg ≠ ecSRest by decide, show ecSubArg ≠ ecExp by decide,
-                          show ecSubArg ≠ ecSeen by decide, show ecSubArg ≠ ecCertTl by decide,
-                          show ecSubArg ≠ ecTreeTl by decide, show ecSubArg ≠ ecDLvl by decide,
-                          show ecSubArg ≠ ecDRest by decide]
-                      by_cases a5 : r = ecPosT
-                      · subst a5; simp [s8, s7, s6, s5, s4, sbUpd, ecAdvPreState, show ecPosT ≠ ecPkt by decide,
-                          show ecPosT ≠ ecAnsRev by decide, show ecPosT ≠ ecQ by decide,
-                          show ecPosT ≠ ecRem by decide, show ecPosT ≠ ecSLvl by decide,
-                          show ecPosT ≠ ecSRest by decide, show ecPosT ≠ ecExp by decide,
-                          show ecPosT ≠ ecSeen by decide, show ecPosT ≠ ecCertTl by decide,
-                          show ecPosT ≠ ecTreeTl by decide, show ecPosT ≠ ecDLvl by decide,
-                          show ecPosT ≠ ecDRest by decide]
-                      by_cases a6 : r = ecPosC
-                      · subst a6; simp [s8, s7, s6, s5, s4, sbUpd, ecAdvPreState, show ecPosC ≠ ecPkt by decide,
-                          show ecPosC ≠ ecAnsRev by decide, show ecPosC ≠ ecQ by decide,
-                          show ecPosC ≠ ecRem by decide, show ecPosC ≠ ecSLvl by decide,
-                          show ecPosC ≠ ecSRest by decide, show ecPosC ≠ ecExp by decide,
-                          show ecPosC ≠ ecSeen by decide, show ecPosC ≠ ecCertTl by decide,
-                          show ecPosC ≠ ecTreeTl by decide, show ecPosC ≠ ecDLvl by decide,
-                          show ecPosC ≠ ecDRest by decide]
-                      by_cases a7 : r = ecQ
-                      · subst a7; simp [s8, s7, s6, s5, s4, s3', sbUpd, ecAdvPreState, show ecQ ≠ ecPkt by decide,
-                          show ecQ ≠ ecAnsRev by decide]
-                      simp [s8, s7, s6, s5, sbUpd, a1, a2, a3, a4,
-                        hs4_eq a4 a1 a5 a6 a7, hs2_fn, ecAdvPreState, a5, a6, a7]
+                      by_cases a1 : r = ecDRest; · subst a1; rfl
+                      by_cases a2 : r = ecSubOut; · subst a2; rfl
+                      by_cases a3 : r = ecW; · subst a3; rfl
+                      by_cases a4 : r = ecSubArg; · subst a4; rfl
+                      by_cases a5 : r = ecPosT; · subst a5; rfl
+                      by_cases a6 : r = ecPosC; · subst a6; rfl
+                      by_cases a7 : r = ecQ; · subst a7; rfl
+                      dsimp only [s8, s7, s6, s5]
+                      rw [sbUpd_ne _ a1 _, sbUpd_ne _ a2 _, sbUpd_ne _ a3 _, sbUpd_ne _ a4 _,
+                        sbUpd_ne _ a2 _, hs4_eq a4 a1 a5 a6 a7, hs2_fn]
+                      dsimp only [ecAdvPreState]
+                      simp only [ec_if_neg a1, ec_if_neg a3, ec_if_neg a5, ec_if_neg a6, ec_if_neg a7]
                     obtain ⟨bda, hbda, eadv⟩ := ecAdvanceState_spec true mcap pkt sLvl sRest expB
                       ansRev seenQB rem tlCert tlTree dLvl nextDRest q hq_le hsL htcL httL h1m
                     rw [← hs8] at eadv
@@ -1511,10 +1220,7 @@ private lemma ecTrueBranch_spec (M : ClockedOracleMachine) (lvl : OUPTowerLevel)
                       omega
               · simp only [hwl, decide_false, Bool.false_eq_true, ↓reduceIte] at echk ⊢
                 have epf := sb_push ecFail true s3'
-                rw [show s3' ecFail = [] by
-                  dsimp only [s3']
-                  rw [sbUpd_ne _ (by decide), hs2_fn]; simp [ecFail, ecW, ecPosC, ecPosT, ecPkt, ecAnsRev,
-                    ecRem, ecSLvl, ecSRest, ecExp, ecSeen, ecCertTl, ecTreeTl, ecDLvl, ecDRest]] at epf
+                rw [show s3' ecFail = [] by dsimp only [s3']; rw [hs2_fn]; rfl] at epf
                 refine ⟨0, sbUpd s3' ecFail [true], _, ⟨rfl, by simp [sbUpd]⟩, ?_,
                   sb_seq2_0 e1 (sb_seq2_0 e2 (sb_seq2_0 eiEx (sb_seq2_0 ecs
                     (sb_seq2_1 echk (sb_seq1 epf (sb_ret (0 : Fin 2) _))))))⟩
@@ -1530,11 +1236,7 @@ private lemma ecTrueBranch_spec (M : ClockedOracleMachine) (lvl : OUPTowerLevel)
           · have hPf := beq_false_of_ne hPad
             simp only [hPf, Bool.false_and, Bool.false_eq_true, ↓reduceIte] at eiEx ⊢
             have epf := sb_push ecFail true s2'
-            rw [show s2' ecFail = [] by simp [s2', s1', sbUpd, show ecFail ≠ ecExtra by decide,
-              show ecFail ≠ ecPosT by decide, show ecFail ≠ ecQT by decide, show ecFail ≠ ecPosC by decide,
-              show ecFail ≠ ecW by decide, show ecFail ≠ ecPay by decide,
-              hst0_clean ecFail (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-                (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]] at epf
+            rw [show s2' ecFail = [] from rfl] at epf
             refine ⟨0, sbUpd s2' ecFail [true], _, ⟨rfl, by simp [sbUpd]⟩, ?_,
               sb_seq2_0 e1 (sb_seq2_0 e2 (sb_seq2_1 eiEx (sb_seq1 epf (sb_ret (0 : Fin 2) _))))⟩
             omega
@@ -1637,7 +1339,7 @@ private lemma ecPosBranch_spec (lvl : OUPTowerLevel) (subFn : Word → Option Wo
   have hntL : negT.length ≤ mcap := by omega
   have hpsL : posSlot.length ≤ mcap := by omega
   have hmd_cap : midDRest.length ≤ mcap := by omega
-  have hU2 : st0 ecU2 = posSlot := by simp [st0, ecPosPreState, Fin.ext_iff]
+  have hU2 : st0 ecU2 = posSlot := rfl
   have esF := sb_eqSingleton (k := 46) ecU2 false st0; rw [hU2] at esF
   by_cases hF : posSlot = [false]
   · subst hF; simp only [beq_self_eq_true, ↓reduceIte] at esF ⊢
@@ -1645,9 +1347,8 @@ private lemma ecPosBranch_spec (lvl : OUPTowerLevel) (subFn : Word → Option Wo
     let s1 := sbUpd st0 ecU2 []
     have hs1 : s1 = ecAdvPreState pkt sLvl sRest expB ansRev seenQB rem tlCert tlTree dLvl midDRest q := by
       funext r
-      by_cases a1 : r = ecU2
-      · subst a1; simp [s1, ecAdvPreState, Fin.ext_iff]
-      · simp [s1, st0, ecPosPreState, ecAdvPreState, a1]
+      by_cases a1 : r = ecU2; · subst a1; rfl
+      dsimp only [s1, st0]; rw [sbUpd_ne _ a1 _]; dsimp only [ecPosPreState, ecAdvPreState]; rw [ec_if_neg a1]
     obtain ⟨bda, hbda, eadv⟩ := ecAdvanceState_spec false mcap pkt sLvl sRest expB
       ansRev seenQB rem tlCert tlTree dLvl midDRest q hqL hsL htcL httL h1m
     rw [← hs1] at eadv
@@ -1659,16 +1360,15 @@ private lemma ecPosBranch_spec (lvl : OUPTowerLevel) (subFn : Word → Option Wo
   · have hFf := beq_false_of_ne hF
     simp only [hFf, Bool.false_eq_true, ↓reduceIte] at esF ⊢
     obtain ⟨s1, e1, h1s, h1n⟩ := sb_unpackPairTotal (k := 46) (pkt := ecU2) (rU := ecU1)
-      (rV := ecExtra) (rScr := ecScr) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-      st0 (by simp [st0, ecPosPreState, Fin.ext_iff]) (by simp [st0, ecPosPreState, Fin.ext_iff])
-      (by simp [st0, ecPosPreState, Fin.ext_iff])
+      (rV := ecExtra) (rScr := ecScr) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl)
+      (ec_ne rfl) st0 rfl rfl rfl
     rw [hU2] at e1 h1s h1n
     cases hu1 : unpackPairProof posSlot with
     | none =>
         rw [hu1] at e1; rw [h1n hu1] at e1
         let s1' := sbUpd st0 ecU2 []
         have epf := sb_push ecFail true s1'
-        rw [show s1' ecFail = [] by simp [s1', st0, ecPosPreState, Fin.ext_iff]] at epf
+        rw [show s1' ecFail = [] from rfl] at epf
         refine ⟨0, sbUpd s1' ecFail [true], _, ?_, ?_,
           sb_seq2_1 esF (sb_seq2_1 e1 (sb_seq1 epf (sb_ret (0 : Fin 2) _)))⟩
         · exact ⟨rfl, by simp [sbUpd]⟩
@@ -1679,24 +1379,22 @@ private lemma ecPosBranch_spec (lvl : OUPTowerLevel) (subFn : Word → Option Wo
         have hppL : posPay.length ≤ mcap := by rw [heq1, pairPacket_length] at hpsL; omega
         rw [hu1] at e1; rw [h1s tag posPay hu1] at e1
         let s1' := sbUpd (sbUpd (sbUpd st0 ecU2 []) ecU1 tag) ecExtra posPay
-        have hs1'_U1 : s1' ecU1 = tag := by simp [s1', sbUpd, Fin.ext_iff]
+        have hs1'_U1 : s1' ecU1 = tag := rfl
         have esT := sb_eqSingleton (k := 46) ecU1 true s1'; rw [hs1'_U1] at esT
         by_cases hTag : tag = [true]
         · subst hTag; simp only [beq_self_eq_true, ↓reduceIte] at esT ⊢
           have ecU1c := sb_clear ecU1 s1'; rw [hs1'_U1] at ecU1c
           let s1c := sbUpd s1' ecU1 []
           obtain ⟨s2, e2, h2s, h2n⟩ := sb_unpackPairTotal (k := 46) (pkt := ecExtra) (rU := ecW)
-            (rV := ecU1) (rScr := ecScr) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-            s1c (by simp [s1c, s1', st0, ecPosPreState, Fin.ext_iff])
-            (by simp [s1c])
-            (by simp [s1c, s1', st0, ecPosPreState, Fin.ext_iff])
-          rw [show s1c ecExtra = posPay by simp [s1c, s1']] at e2 h2s h2n
+            (rV := ecU1) (rScr := ecScr) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl)
+            (ec_ne rfl) s1c rfl rfl rfl
+          rw [show s1c ecExtra = posPay from rfl] at e2 h2s h2n
           cases hu2 : unpackPairProof posPay with
           | none =>
               rw [hu2] at e2; rw [h2n hu2] at e2
               let s2' := sbUpd s1c ecExtra []
               have epf := sb_push ecFail true s2'
-              rw [show s2' ecFail = [] by simp [s2', s1c, s1', st0, ecPosPreState, Fin.ext_iff]] at epf
+              rw [show s2' ecFail = [] from rfl] at epf
               refine ⟨0, sbUpd s2' ecFail [true], _, ?_, ?_,
                 sb_seq2_1 esF (sb_seq2_0 e1 (sb_seq2_0 esT (sb_seq1 ecU1c
                   (sb_seq2_1 e2 (sb_seq1 epf (sb_ret (0 : Fin 2) _))))))⟩
@@ -1710,18 +1408,16 @@ private lemma ecPosBranch_spec (lvl : OUPTowerLevel) (subFn : Word → Option Wo
               rw [hu2] at e2; rw [h2s posW posCT hu2] at e2
               let s2' := sbUpd (sbUpd (sbUpd s1c ecExtra []) ecW posW) ecU1 posCT
               obtain ⟨s3, e3, h3s, h3n⟩ := sb_unpackPairTotal (k := 46) (pkt := ecU1) (rU := ecPosC)
-                (rV := ecPosT) (rScr := ecScr) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-                s2' (by simp [s2', s1c, s1', st0, ecPosPreState, Fin.ext_iff])
-                (by simp [s2', s1c, s1', st0, ecPosPreState, Fin.ext_iff])
-                (by simp [s2', s1c, s1', st0, ecPosPreState, Fin.ext_iff])
-              rw [show s2' ecU1 = posCT by simp [s2']] at e3 h3s h3n
+                (rV := ecPosT) (rScr := ecScr) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl)
+                (ec_ne rfl) s2' rfl rfl rfl
+              rw [show s2' ecU1 = posCT from rfl] at e3 h3s h3n
               cases hu3 : unpackPairProof posCT with
               | none =>
                   rw [hu3] at e3; rw [h3n hu3] at e3
                   simp only [hu3]
                   let s3' := sbUpd s2' ecU1 []
                   have epf := sb_push ecFail true s3'
-                  rw [show s3' ecFail = [] by simp [s3', s2', s1c, s1', st0, ecPosPreState, Fin.ext_iff]] at epf
+                  rw [show s3' ecFail = [] from rfl] at epf
                   refine ⟨0, sbUpd s3' ecFail [true], _, ?_, ?_,
                     sb_seq2_1 esF (sb_seq2_0 e1 (sb_seq2_0 esT (sb_seq1 ecU1c
                       (sb_seq2_0 e2 (sb_seq2_1 e3 (sb_seq1 epf (sb_ret (0 : Fin 2) _)))))))⟩
@@ -1744,22 +1440,21 @@ private lemma ecPosBranch_spec (lvl : OUPTowerLevel) (subFn : Word → Option Wo
                       else if r = ecTreeTl then tlTree else if r = ecDLvl then dLvl
                       else if r = ecDRest then midDRest else [] := by
                     funext r
-                    by_cases c1 : r = ecPosT; · subst c1; simp [s3', Fin.ext_iff]
-                    by_cases c2 : r = ecPosC; · subst c2; simp [s3', Fin.ext_iff]
-                    by_cases c3 : r = ecU1; · subst c3; simp [s3', Fin.ext_iff]
-                    by_cases c4 : r = ecW; · subst c4; simp [s3', s2', sbUpd, Fin.ext_iff]
-                    by_cases c5 : r = ecExtra; · subst c5; simp [s3', s2', s1c, sbUpd, Fin.ext_iff]
-                    by_cases c6 : r = ecU2; · subst c6; simp [s3', s2', s1c, s1', sbUpd, Fin.ext_iff]
-                    have hrest : s3' r = st0 r := by
-                      simp [s3', s2', s1c, s1', sbUpd_ne _ c1, sbUpd_ne _ c2, sbUpd_ne _ c3,
-                        sbUpd_ne _ c4, sbUpd_ne _ c5, sbUpd_ne _ c6]
-                    rw [hrest]; simp [st0, ecPosPreState, c1, c2, c4, c6]
-                  have echk := hChk s3'
-                    (by rw [hs3_eq]; simp [Fin.ext_iff]) (by rw [hs3_eq]; simp [Fin.ext_iff])
-                    (by rw [hs3_eq]; simp [Fin.ext_iff]) (by rw [hs3_eq]; simp [Fin.ext_iff])
-                    (by rw [hs3_eq]; simp [Fin.ext_iff]) (by rw [hs3_eq]; simp [Fin.ext_iff])
-                  have hs3_Q : s3' ecQ = q := by rw [hs3_eq]; simp [Fin.ext_iff]
-                  have hs3_W : s3' ecW = posW := by rw [hs3_eq]; simp
+                    by_cases c1 : r = ecPosT; · subst c1; rfl
+                    by_cases c2 : r = ecPosC; · subst c2; rfl
+                    by_cases c3 : r = ecU1; · subst c3; rfl
+                    by_cases c4 : r = ecW; · subst c4; rfl
+                    by_cases c5 : r = ecExtra; · subst c5; rfl
+                    by_cases c6 : r = ecU2; · subst c6; rfl
+                    dsimp only [s3', s2', s1c, s1', st0]
+                    simp only [sbUpd_ne _ c1 _, sbUpd_ne _ c2 _, sbUpd_ne _ c3 _, sbUpd_ne _ c4 _,
+                      sbUpd_ne _ c5 _, sbUpd_ne _ c6 _]
+                    dsimp only [ecPosPreState]
+                    simp only [ec_if_neg c1, ec_if_neg c2, ec_if_neg c4, ec_if_neg c6]
+                  have echk := hChk s3' (by rw [hs3_eq]; rfl) (by rw [hs3_eq]; rfl)
+                    (by rw [hs3_eq]; rfl) (by rw [hs3_eq]; rfl) (by rw [hs3_eq]; rfl) (by rw [hs3_eq]; rfl)
+                  have hs3_Q : s3' ecQ = q := by rw [hs3_eq]; rfl
+                  have hs3_W : s3' ecW = posW := by rw [hs3_eq]; rfl
                   rw [hs3_Q, hs3_W] at echk
                   have hchk_bd : Cc * (q.length + posW.length + 2) ^ Dc ≤ mChk := by
                     have hb : q.length + posW.length + 2 ≤ 4 * (mcap + 2) := by omega
@@ -1768,37 +1463,27 @@ private lemma ecPosBranch_spec (lvl : OUPTowerLevel) (subFn : Word → Option Wo
                   by_cases hwl : posW.length ≤ lvl.cw * (q.length + 1) ^ lvl.kw
                   · simp only [hwl, decide_true, ↓reduceIte] at echk ⊢
                     obtain ⟨bdp, hbdp, epk⟩ := ecPackSubTrueArg_spec mcap s3' q posW posC posT sRest midDRest
-                      hs3_Q hs3_W (by rw [hs3_eq]; simp [Fin.ext_iff])
-                      (by rw [hs3_eq]; simp [Fin.ext_iff]) (by rw [hs3_eq]; simp [Fin.ext_iff])
-                      (by rw [hs3_eq]; simp [Fin.ext_iff]) (by rw [hs3_eq]; simp [Fin.ext_iff])
-                      (by rw [hs3_eq]; simp [Fin.ext_iff]) (by rw [hs3_eq]; simp [Fin.ext_iff])
-                      (by rw [hs3_eq]; simp [Fin.ext_iff]) (by rw [hs3_eq]; simp [Fin.ext_iff])
-                      (by rw [hs3_eq]; simp [Fin.ext_iff]) hqL hpwL hpcL hptL hsRL hmd_cap h1m
+                      hs3_Q hs3_W (by rw [hs3_eq]; rfl) (by rw [hs3_eq]; rfl) (by rw [hs3_eq]; rfl)
+                      (by rw [hs3_eq]; rfl) (by rw [hs3_eq]; rfl) (by rw [hs3_eq]; rfl)
+                      (by rw [hs3_eq]; rfl) (by rw [hs3_eq]; rfl) (by rw [hs3_eq]; rfl)
+                      (by rw [hs3_eq]; rfl) hqL hpwL hpcL hptL hsRL hmd_cap h1m
                     let subArg := pairPacket (pairPacket sRest midDRest)
                       (pairPacket (pairPacket q posW) (pairPacket [true] (pairPacket posC posT)))
                     let s4 := sbUpd (sbUpd (sbUpd (sbUpd s3' ecPosC []) ecPosT []) ecDRest []) ecSubArg subArg
                     change SB ecPackSubTrueArgSB s3' 0 s4 bdp at epk
                     have hs4_low : ∀ r : Fin 46, r.val < 12 → s4 r = [] := fun r hr => by
                       dsimp only [s4]
-                      rw [sbUpd_ne _ (fun h => by subst h; revert hr; decide),
-                          sbUpd_ne _ (fun h => by subst h; revert hr; decide),
-                          sbUpd_ne _ (fun h => by subst h; revert hr; decide),
-                          sbUpd_ne _ (fun h => by subst h; revert hr; decide), hs3_eq]
-                      simp [Fin.ext_iff, show r.val ≠ 43 by omega, show r.val ≠ 44 by omega,
-                        show r.val ≠ 30 by omega, show r.val ≠ 42 by omega, show r.val ≠ 12 by omega,
-                        show r.val ≠ 13 by omega, show r.val ≠ 14 by omega, show r.val ≠ 22 by omega,
-                        show r.val ≠ 23 by omega, show r.val ≠ 24 by omega, show r.val ≠ 25 by omega,
-                        show r.val ≠ 26 by omega, show r.val ≠ 33 by omega, show r.val ≠ 35 by omega,
-                        show r.val ≠ 29 by omega]
+                      rw [ec_upd_lt12 _ _ _ hr rfl, ec_upd_lt12 _ _ _ hr rfl,
+                        ec_upd_lt12 _ _ _ hr rfl, ec_upd_lt12 _ _ _ hr rfl, hs3_eq]
+                      dsimp only; repeat (rw [ec_if_neg (ec_lt12 hr rfl)])
                     have hs4_clean : ∀ r : Fin 46, r ≠ ecSubArg → r ≠ ecPosC → r ≠ ecPosT → r ≠ ecDRest →
                         s4 r = s3' r := fun r a1 a2 a3 a4 => by
-                      simp [s4, sbUpd_ne _ a1, sbUpd_ne _ a2, sbUpd_ne _ a3, sbUpd_ne _ a4]
+                      dsimp only [s4]
+                      rw [sbUpd_ne _ a1 _, sbUpd_ne _ a4 _, sbUpd_ne _ a3 _, sbUpd_ne _ a2 _]
                     have esub := hSub s4 hs4_low
-                      (by rw [hs4_clean _ (by decide) (by decide) (by decide) (by decide), hs3_eq]; simp [Fin.ext_iff])
-                      (by rw [hs4_clean _ (by decide) (by decide) (by decide) (by decide), hs3_eq]; simp [Fin.ext_iff])
-                      (by rw [hs4_clean _ (by decide) (by decide) (by decide) (by decide), hs3_eq]; simp [Fin.ext_iff])
-                      (by rw [hs4_clean _ (by decide) (by decide) (by decide) (by decide), hs3_eq]; simp [Fin.ext_iff])
-                      (by rw [hs4_clean _ (by decide) (by decide) (by decide) (by decide), hs3_eq]; simp [Fin.ext_iff])
+                      (by dsimp only [s4]; rw [hs3_eq]; rfl) (by dsimp only [s4]; rw [hs3_eq]; rfl)
+                      (by dsimp only [s4]; rw [hs3_eq]; rfl) (by dsimp only [s4]; rw [hs3_eq]; rfl)
+                      (by dsimp only [s4]; rw [hs3_eq]; rfl)
                     have hs4_arg : s4 ecSubArg = subArg := by simp [s4]
                     rw [hs4_arg] at esub
                     have hsub_len : subArg.length + 2 ≤ 16 * (mcap + 2) := by
@@ -1812,10 +1497,7 @@ private lemma ecPosBranch_spec (lvl : OUPTowerLevel) (subFn : Word → Option Wo
                         rw [hsf_eval] at esub
                         let s4' := sbUpd s4 ecSubArg []
                         have epf := sb_push ecFail true s4'
-                        rw [show s4' ecFail = [] by
-                          dsimp only [s4']
-                          rw [sbUpd_ne _ (by decide), hs4_clean _ (by decide) (by decide) (by decide) (by decide),
-                            hs3_eq]; simp [Fin.ext_iff]] at epf
+                        rw [show s4' ecFail = [] by dsimp only [s4', s4]; rw [hs3_eq]; rfl] at epf
                         refine ⟨0, sbUpd s4' ecFail [true], _, ?_, ?_,
                           sb_seq2_1 esF (sb_seq2_0 e1 (sb_seq2_0 esT (sb_seq1 ecU1c (sb_seq2_0 e2
                             (sb_seq2_0 e3 (sb_seq2_0 echk (sb_seq1 epk (sb_seq2_1 esub
@@ -1836,56 +1518,58 @@ private lemma ecPosBranch_spec (lvl : OUPTowerLevel) (subFn : Word → Option Wo
                           omega
                         let s5 := sbUpd s4 ecSubOut finDRest
                         have ecSA5 := sb_clear ecSubArg s5
-                        rw [show s5 ecSubArg = subArg by dsimp only [s5]; rw [sbUpd_ne _ (by decide), hs4_arg]] at ecSA5
+                        rw [show s5 ecSubArg = subArg from
+                          (ec_upd_ne s4 finDRest rfl).trans hs4_arg] at ecSA5
                         let s6 := sbUpd s5 ecSubArg []
                         have em1 := sb_moveWord (k := 46) (src := ecSubOut) (dst := ecDRest) (scr := ecScr)
-                          (by decide) (by decide) (by decide) s6
-                          (by simp [s6, s5, s4, sbUpd, Fin.ext_iff])
-                          (by dsimp only [s6, s5]
-                              rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-                                hs4_clean _ (by decide) (by decide) (by decide) (by decide), hs3_eq]
-                              simp [Fin.ext_iff])
-                        rw [show s6 ecSubOut = finDRest by simp [s6, s5, sbUpd, Fin.ext_iff]] at em1
+                          (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) s6
+                          (by dsimp only [s6, s5, s4]; rw [hs3_eq]; rfl)
+                          (by dsimp only [s6, s5, s4]; rw [hs3_eq]; rfl)
+                        rw [show s6 ecSubOut = finDRest by dsimp only [s6, s5]; rfl] at em1
                         let s7 := sbUpd (sbUpd s6 ecSubOut []) ecDRest finDRest
                         have epDL := sb_packPair (k := 46) (u := ecW) (r_v := ecDLvl) (out := ecU1) (scr := ecScr)
-                          (by decide) (by decide) (by decide) (by decide) (by decide) s7
-                          (by simp [s7, s6, s5, s4, hs3_eq, Fin.ext_iff])
-                        rw [show s7 ecW = posW by simp [s7, s6, s5, s4, hs3_eq, Fin.ext_iff],
-                            show s7 ecDLvl = dLvl by simp [s7, s6, s5, s4, hs3_eq, Fin.ext_iff],
-                            show s7 ecU1 = [] by simp [s7, s6, s5, s4, hs3_eq, Fin.ext_iff], List.append_nil] at epDL
+                          (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) s7
+                          (by dsimp only [s7, s6, s5, s4]; rw [hs3_eq]; rfl)
+                        rw [show s7 ecW = posW by dsimp only [s7, s6, s5, s4]; rw [hs3_eq]; rfl,
+                            show s7 ecDLvl = dLvl by dsimp only [s7, s6, s5, s4]; rw [hs3_eq]; rfl,
+                            show s7 ecU1 = [] by dsimp only [s7, s6, s5, s4]; rw [hs3_eq]; rfl,
+                            List.append_nil] at epDL
                         let s8 := sbUpd s7 ecU1 (pairProof posW dLvl)
                         have ecW8 := sb_clear ecW s8
-                        rw [show s8 ecW = posW by simp [s8, s7, s6, s5, s4, hs3_eq, Fin.ext_iff]] at ecW8
+                        rw [show s8 ecW = posW by dsimp only [s8, s7, s6, s5, s4]; rw [hs3_eq]; rfl] at ecW8
                         let s9 := sbUpd s8 ecW []
                         have ecDL9 := sb_clear ecDLvl s9
-                        rw [show s9 ecDLvl = dLvl by simp [s9, s8, s7, s6, s5, s4, hs3_eq, Fin.ext_iff]] at ecDL9
+                        rw [show s9 ecDLvl = dLvl by dsimp only [s9, s8, s7, s6, s5, s4]; rw [hs3_eq]; rfl] at ecDL9
                         let s10 := sbUpd s9 ecDLvl []
                         have em2 := sb_moveWord (k := 46) (src := ecU1) (dst := ecDLvl) (scr := ecScr)
-                          (by decide) (by decide) (by decide) s10
-                          (by simp [s10])
-                          (by simp [s10, s9, s8, s7, s6, s5, s4, hs3_eq, Fin.ext_iff])
-                        rw [show s10 ecU1 = pairPacket posW dLvl by simp [s10, s9, s8, Fin.ext_iff]] at em2
+                          (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) s10
+                          (by dsimp only [s10, s9, s8]; rfl)
+                          (by dsimp only [s10, s9, s8, s7, s6, s5, s4]; rw [hs3_eq]; rfl)
+                        rw [show s10 ecU1 = pairPacket posW dLvl by dsimp only [s10, s9, s8]; rfl] at em2
                         let s11 := sbUpd (sbUpd s10 ecU1 []) ecDLvl (pairPacket posW dLvl)
                         have hs11 : s11 = ecAdvPreState pkt sLvl sRest expB ansRev seenQB
                             rem tlCert tlTree (pairPacket posW dLvl) finDRest q := by
                           funext r
-                          by_cases a1 : r = ecDLvl; · subst a1; simp [s11, ecAdvPreState, Fin.ext_iff]
-                          by_cases a2 : r = ecU1; · subst a2; simp [s11, ecAdvPreState, Fin.ext_iff]
-                          by_cases a3 : r = ecW; · subst a3; simp [s11, s10, s9, ecAdvPreState, Fin.ext_iff]
-                          by_cases a4 : r = ecDRest; · subst a4; simp [s11, s10, s9, s8, s7, ecAdvPreState, Fin.ext_iff]
+                          by_cases a1 : r = ecDLvl; · subst a1; rfl
+                          by_cases a2 : r = ecU1
+                          · subst a2; dsimp only [s11, s10, s9, s8, s7, s6, s5, s4]; rw [hs3_eq]; rfl
+                          by_cases a3 : r = ecW; · subst a3; rfl
+                          by_cases a4 : r = ecDRest; · subst a4; rfl
                           by_cases a5 : r = ecSubOut
-                          · subst a5
-                            simp [s11, s10, s9, s8, s7, ecAdvPreState, Fin.ext_iff]
+                          · subst a5; dsimp only [s11, s10, s9, s8, s7, s6, s5, s4]; rw [hs3_eq]; rfl
                           by_cases a6 : r = ecSubArg
-                          · subst a6; simp [s11, s10, s9, s8, s7, s6, ecAdvPreState, Fin.ext_iff]
+                          · subst a6; dsimp only [s11, s10, s9, s8, s7, s6, s5, s4]; rw [hs3_eq]; rfl
                           by_cases a7 : r = ecPosT
-                          · subst a7; simp [s11, s10, s9, s8, s7, s6, s5, s4, ecAdvPreState, Fin.ext_iff]
+                          · subst a7; dsimp only [s11, s10, s9, s8, s7, s6, s5, s4]; rw [hs3_eq]; rfl
                           by_cases a8 : r = ecPosC
-                          · subst a8; simp [s11, s10, s9, s8, s7, s6, s5, s4, ecAdvPreState, Fin.ext_iff]
-                          have hrest : s11 r = s3' r := by
-                            simp [s11, s10, s9, s8, s7, s6, s5, s4, sbUpd_ne _ a1, sbUpd_ne _ a2, sbUpd_ne _ a3,
-                              sbUpd_ne _ a4, sbUpd_ne _ a5, sbUpd_ne _ a6, sbUpd_ne _ a7, sbUpd_ne _ a8]
-                          rw [hrest, hs3_eq]; simp [ecAdvPreState, a1, a3, a4, a7, a8]
+                          · subst a8; dsimp only [s11, s10, s9, s8, s7, s6, s5, s4]; rw [hs3_eq]; rfl
+                          dsimp only [s11, s10, s9, s8, s7, s6, s5, s4]
+                          simp only [sbUpd_ne _ a1 _, sbUpd_ne _ a2 _, sbUpd_ne _ a3 _,
+                            sbUpd_ne _ a4 _, sbUpd_ne _ a5 _, sbUpd_ne _ a6 _,
+                            sbUpd_ne _ a7 _, sbUpd_ne _ a8 _, hs3_eq]
+                          dsimp only [ecAdvPreState]
+                          simp only [ec_if_neg a1, ec_if_neg a3, ec_if_neg a4,
+                            ec_if_neg a7, ec_if_neg a8]
                         have hnext_pk : (pairPacket (pairPacket posW dLvl) finDRest).length + tlTree.length ≤ argL := by
                           have hq_exp : 2 * negT.length + (2 * 1 + (2 * posW.length +
                               (2 * posC.length + posT.length + 1) + 1) + 1) + 1 = qTree.length := by
@@ -1908,7 +1592,7 @@ private lemma ecPosBranch_spec (lvl : OUPTowerLevel) (subFn : Word → Option Wo
                           rw [List.length_singleton]; linarith
                   · simp only [hwl, decide_false, Bool.false_eq_true, ↓reduceIte] at echk ⊢
                     have epf := sb_push ecFail true s3'
-                    rw [show s3' ecFail = [] by rw [hs3_eq]; simp [Fin.ext_iff]] at epf
+                    rw [show s3' ecFail = [] by rw [hs3_eq]; rfl] at epf
                     refine ⟨0, sbUpd s3' ecFail [true], _, ?_, ?_,
                       sb_seq2_1 esF (sb_seq2_0 e1 (sb_seq2_0 esT (sb_seq1 ecU1c (sb_seq2_0 e2
                         (sb_seq2_0 e3 (sb_seq2_1 echk (sb_seq1 epf (sb_ret (0 : Fin 2) _))))))))⟩
@@ -1917,7 +1601,7 @@ private lemma ecPosBranch_spec (lvl : OUPTowerLevel) (subFn : Word → Option Wo
         · have hTf := beq_false_of_ne hTag
           simp only [hTf, Bool.false_eq_true, ↓reduceIte] at esT ⊢
           have epf := sb_push ecFail true s1'
-          rw [show s1' ecFail = [] by simp [s1', st0, ecPosPreState, Fin.ext_iff]] at epf
+          rw [show s1' ecFail = [] from rfl] at epf
           refine ⟨0, sbUpd s1' ecFail [true], _, ?_, ?_,
             sb_seq2_1 esF (sb_seq2_0 e1 (sb_seq2_1 esT (sb_seq1 epf (sb_ret (0 : Fin 2) _))))⟩
           · exact ⟨rfl, by simp [sbUpd]⟩
@@ -1951,72 +1635,93 @@ private lemma ecPackEvnArg_spec (mcap : Nat) (st : SBState 46)
     ∃ bd, bd ≤ 400 * mcap + 400 ∧ SB ecPackEvnArgSB st 0 st' bd := by
   intro evnArg st'
   have ep1 := sb_packPair (k := 46) (u := ecSRest) (r_v := ecDRest) (out := ecU1) (scr := ecScr)
-    (by decide) (by decide) (by decide) (by decide) (by decide) st hSc
+    (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) st hSc
   rw [hR, hD, hU1, List.append_nil] at ep1
   let s1 := sbUpd st ecU1 (pairProof sRest dRest)
   have ep2 := sb_packPair (k := 46) (u := ecQ) (r_v := ecSLvl) (out := ecU3) (scr := ecScr)
-    (by decide) (by decide) (by decide) (by decide) (by decide) s1 (by simp [s1, hSc, Fin.ext_iff])
-  rw [show s1 ecQ = q by simp [s1, hQ, Fin.ext_iff],
-      show s1 ecSLvl = sLvl by simp [s1, hL, Fin.ext_iff],
-      show s1 ecU3 = [] by simp [s1, hU3, Fin.ext_iff], List.append_nil] at ep2
+    (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) s1 ((ec_upd_ne st _ rfl).trans hSc)
+  rw [show s1 ecQ = q from (ec_upd_ne st _ rfl).trans hQ,
+      show s1 ecSLvl = sLvl from (ec_upd_ne st _ rfl).trans hL,
+      show s1 ecU3 = [] from (ec_upd_ne st _ rfl).trans hU3, List.append_nil] at ep2
   let s2 := sbUpd s1 ecU3 (pairProof q sLvl)
   have ep3 := sb_packPair (k := 46) (u := ecPay) (r_v := ecPosT) (out := ecU4) (scr := ecScr)
-    (by decide) (by decide) (by decide) (by decide) (by decide) s2 (by simp [s2, s1, hSc, Fin.ext_iff])
-  rw [show s2 ecPay = payC by simp [s2, s1, hP, Fin.ext_iff],
-      show s2 ecPosT = negT by simp [s2, s1, hN, Fin.ext_iff],
-      show s2 ecU4 = [] by simp [s2, s1, hU4, Fin.ext_iff], List.append_nil] at ep3
+    (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) s2 ((ec_upd_ne2 st _ _ rfl).trans hSc)
+  rw [show s2 ecPay = payC from (ec_upd_ne2 st _ _ rfl).trans hP,
+      show s2 ecPosT = negT from (ec_upd_ne2 st _ _ rfl).trans hN,
+      show s2 ecU4 = [] from (ec_upd_ne2 st _ _ rfl).trans hU4, List.append_nil] at ep3
   let s3 := sbUpd s2 ecU4 (pairProof payC negT)
   have ec1 := sb_clear ecDRest s3
-  rw [show s3 ecDRest = dRest by simp [s3, s2, s1, hD, Fin.ext_iff]] at ec1
+  rw [show s3 ecDRest = dRest from (ec_upd_ne3 st _ _ _ rfl).trans hD] at ec1
   let s4 := sbUpd s3 ecDRest []
   have ec2 := sb_clear ecPay s4
-  rw [show s4 ecPay = payC by simp [s4, s3, s2, s1, hP, Fin.ext_iff]] at ec2
+  rw [show s4 ecPay = payC from (ec_upd_ne4 st _ _ _ _ rfl).trans hP] at ec2
   let s5 := sbUpd s4 ecPay []
   have ec3 := sb_clear ecPosT s5
-  rw [show s5 ecPosT = negT by simp [s5, s4, s3, s2, s1, hN, Fin.ext_iff]] at ec3
+  rw [show s5 ecPosT = negT from (ec_upd_ne s4 _ rfl).trans ((ec_upd_ne4 st _ _ _ _ rfl).trans hN)] at ec3
   let s6 := sbUpd s5 ecPosT []
   have ep4 := sb_packPair (k := 46) (u := ecU3) (r_v := ecU4) (out := ecW) (scr := ecScr)
-    (by decide) (by decide) (by decide) (by decide) (by decide) s6 (by simp [s6, s5, s4, s3, s2, s1, hSc, Fin.ext_iff])
-  rw [show s6 ecU3 = pairProof q sLvl by simp [s6, s5, s4, s3, s2, Fin.ext_iff],
-      show s6 ecU4 = pairProof payC negT by simp [s6, s5, s4, s3, Fin.ext_iff],
-      show s6 ecW = [] by simp [s6, s5, s4, s3, s2, s1, hW, Fin.ext_iff], List.append_nil] at ep4
+    (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) s6
+    ((ec_upd_ne2 s4 _ _ rfl).trans ((ec_upd_ne4 st _ _ _ _ rfl).trans hSc))
+  rw [show s6 ecU3 = pairProof q sLvl from (ec_upd_ne4 s2 _ _ _ _ rfl).trans (sbUpd_self s1 ecU3 _),
+      show s6 ecU4 = pairProof payC negT from (ec_upd_ne3 s3 _ _ _ rfl).trans (sbUpd_self s2 ecU4 _),
+      show s6 ecW = [] from (ec_upd_ne2 s4 _ _ rfl).trans ((ec_upd_ne4 st _ _ _ _ rfl).trans hW),
+      List.append_nil] at ep4
   let s7 := sbUpd s6 ecW (pairProof (pairProof q sLvl) (pairProof payC negT))
   have ec4 := sb_clear ecU3 s7
-  rw [show s7 ecU3 = pairProof q sLvl by simp [s7, s6, s5, s4, s3, s2, Fin.ext_iff]] at ec4
+  rw [show s7 ecU3 = pairProof q sLvl from
+    (ec_upd_ne s6 _ rfl).trans ((ec_upd_ne4 s2 _ _ _ _ rfl).trans (sbUpd_self s1 ecU3 _))] at ec4
   let s8 := sbUpd s7 ecU3 []
   have ec5 := sb_clear ecU4 s8
-  rw [show s8 ecU4 = pairProof payC negT by simp [s8, s7, s6, s5, s4, s3, Fin.ext_iff]] at ec5
+  rw [show s8 ecU4 = pairProof payC negT from
+    (ec_upd_ne2 s6 _ _ rfl).trans ((ec_upd_ne3 s3 _ _ _ rfl).trans (sbUpd_self s2 ecU4 _))] at ec5
   let s9 := sbUpd s8 ecU4 []
   have ep5 := sb_packPair (k := 46) (u := ecU1) (r_v := ecW) (out := ecSubArg) (scr := ecScr)
-    (by decide) (by decide) (by decide) (by decide) (by decide) s9
-    (by simp [s9, s8, s7, s6, s5, s4, s3, s2, s1, hSc, Fin.ext_iff])
-  rw [show s9 ecU1 = pairProof sRest dRest by simp [s9, s8, s7, s6, s5, s4, s3, s2, s1, Fin.ext_iff],
-      show s9 ecW = pairProof (pairProof q sLvl) (pairProof payC negT) by simp [s9, s8, s7, Fin.ext_iff],
-      show s9 ecSubArg = [] by simp [s9, s8, s7, s6, s5, s4, s3, s2, s1, hSA, Fin.ext_iff],
+    (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) s9
+    ((ec_upd_ne3 s6 _ _ _ rfl).trans ((ec_upd_ne2 s4 _ _ rfl).trans
+      ((ec_upd_ne4 st _ _ _ _ rfl).trans hSc)))
+  rw [show s9 ecU1 = pairProof sRest dRest from
+        (ec_upd_ne4 s5 _ _ _ _ rfl).trans ((ec_upd_ne4 s1 _ _ _ _ rfl).trans (sbUpd_self st ecU1 _)),
+      show s9 ecW = pairProof (pairProof q sLvl) (pairProof payC negT) from
+        (ec_upd_ne2 s7 _ _ rfl).trans (sbUpd_self s6 ecW _),
+      show s9 ecSubArg = [] from
+        (ec_upd_ne3 s6 _ _ _ rfl).trans ((ec_upd_ne2 s4 _ _ rfl).trans
+          ((ec_upd_ne4 st _ _ _ _ rfl).trans hSA)),
       List.append_nil] at ep5
   let s10 := sbUpd s9 ecSubArg evnArg
   have ec6 := sb_clear ecU1 s10
-  rw [show s10 ecU1 = pairProof sRest dRest by simp [s10, s9, s8, s7, s6, s5, s4, s3, s2, s1, Fin.ext_iff]] at ec6
+  rw [show s10 ecU1 = pairProof sRest dRest from
+    (ec_upd_ne s9 _ rfl).trans ((ec_upd_ne4 s5 _ _ _ _ rfl).trans
+      ((ec_upd_ne4 s1 _ _ _ _ rfl).trans (sbUpd_self st ecU1 _)))] at ec6
   let s11 := sbUpd s10 ecU1 []
   have ec7 := sb_clear ecW s11
-  rw [show s11 ecW = pairProof (pairProof q sLvl) (pairProof payC negT) by simp [s11, s10, s9, s8, s7,
-    Fin.ext_iff]] at ec7
+  rw [show s11 ecW = pairProof (pairProof q sLvl) (pairProof payC negT) from
+    (ec_upd_ne4 s7 _ _ _ _ rfl).trans (sbUpd_self s6 ecW _)] at ec7
   let s12 := sbUpd s11 ecW []
   have hs12 : s12 = st' := by
     funext r
-    by_cases a1 : r = ecW; · subst a1; simp [s12, s11, s10, s9, s8, s7, s6, s5, s4, s3, s2, s1, st', hW, Fin.ext_iff]
-    by_cases a2 : r = ecU1; · subst a2; simp [s12, s11, s10, s9, s8, s7, s6, s5, s4, s3, s2, s1, st', hU1, Fin.ext_iff]
-    by_cases a3 : r = ecSubArg; · subst a3; simp [s12, s11, s10, st', Fin.ext_iff]
+    by_cases a1 : r = ecW
+    · subst a1; dsimp only [s12, st']
+      rw [sbUpd_self, ec_upd_ne4 st _ _ _ _ rfl, hW]
+    by_cases a2 : r = ecU1
+    · subst a2; dsimp only [s12, s11, s10, s9, s8, s7, s6, s5, s4, s3, s2, st']
+      rw [ec_upd_ne _ _ rfl, sbUpd_self, ec_upd_ne4 st _ _ _ _ rfl, hU1]
+    by_cases a3 : r = ecSubArg
+    · subst a3; rfl
     by_cases a4 : r = ecU4
-    · subst a4; simp [s12, s11, s10, s9, s8, s7, s6, s5, s4, s3, s2, s1, st', hU4, Fin.ext_iff]
+    · subst a4; dsimp only [s12, s11, s10, s9, st']
+      rw [ec_upd_ne3 _ _ _ _ rfl, sbUpd_self, ec_upd_ne4 st _ _ _ _ rfl, hU4]
     by_cases a5 : r = ecU3
-    · subst a5; simp [s12, s11, s10, s9, s8, s7, s6, s5, s4, s3, s2, s1, st', hU3, Fin.ext_iff]
-    by_cases a6 : r = ecPosT; · subst a6; simp [s12, s11, s10, s9, s8, s7, s6, st', Fin.ext_iff]
-    by_cases a7 : r = ecPay; · subst a7; simp [s12, s11, s10, s9, s8, s7, s6, s5, st', Fin.ext_iff]
-    by_cases a8 : r = ecDRest; · subst a8; simp [s12, s11, s10, s9, s8, s7, s6, s5, s4, st', Fin.ext_iff]
-    simp [s12, s11, s10, s9, s8, s7, s6, s5, s4, s3, s2, s1, st',
-      sbUpd_ne _ a1, sbUpd_ne _ a2, sbUpd_ne _ a3, sbUpd_ne _ a4,
-      sbUpd_ne _ a5, sbUpd_ne _ a6, sbUpd_ne _ a7, sbUpd_ne _ a8]
+    · subst a5; dsimp only [s12, s11, s10, s9, s8, st']
+      rw [ec_upd_ne4 _ _ _ _ _ rfl, sbUpd_self, ec_upd_ne4 st _ _ _ _ rfl, hU3]
+    by_cases a6 : r = ecPosT
+    · subst a6; rfl
+    by_cases a7 : r = ecPay
+    · subst a7; rfl
+    by_cases a8 : r = ecDRest
+    · subst a8; rfl
+    dsimp only [s12, s11, s10, s9, s8, s7, s6, s5, s4, s3, s2, s1, st']
+    simp only [sbUpd_ne _ a1 _, sbUpd_ne _ a2 _, sbUpd_ne _ a3 _, sbUpd_ne _ a4 _,
+      sbUpd_ne _ a5 _, sbUpd_ne _ a6 _, sbUpd_ne _ a7 _, sbUpd_ne _ a8 _]
   rw [show (pairProof sRest dRest).length = 2 * sRest.length + dRest.length + 1 from
     pairProof_length _ _] at ep5 ec6
   rw [show (pairProof q sLvl).length = 2 * q.length + sLvl.length + 1 from pairProof_length _ _] at ep4 ec4
@@ -2147,27 +1852,13 @@ private lemma ecFalseBranch_spec (M : ClockedOracleMachine) (lvl : OUPTowerLevel
     rw [pairPacket_length] at hdl_len; exact hdl_len
   have hqtL : qTree.length ≤ mcap := by omega
   have hdRL : dRest.length ≤ mcap := by omega
-  have hst0_low : ∀ r : Fin 46, r.val < 12 → st0 r = [] := fun r hr => by
-    simp [st0, ecBranchPreState, Fin.ext_iff, show r.val ≠ 12 by omega, show r.val ≠ 13 by omega,
-      show r.val ≠ 22 by omega, show r.val ≠ 23 by omega, show r.val ≠ 24 by omega,
-      show r.val ≠ 25 by omega, show r.val ≠ 26 by omega, show r.val ≠ 33 by omega,
-      show r.val ≠ 34 by omega, show r.val ≠ 35 by omega, show r.val ≠ 37 by omega,
-      show r.val ≠ 29 by omega, show r.val ≠ 30 by omega]
-  have hst0_14 : ∀ r : Fin 46, 14 ≤ r.val → r.val ≤ 21 → st0 r = [] := fun r h1 h2 => by
-    simp [st0, ecBranchPreState, Fin.ext_iff, show r.val ≠ 12 by omega, show r.val ≠ 13 by omega,
-      show r.val ≠ 22 by omega, show r.val ≠ 23 by omega, show r.val ≠ 24 by omega,
-      show r.val ≠ 25 by omega, show r.val ≠ 26 by omega, show r.val ≠ 33 by omega,
-      show r.val ≠ 34 by omega, show r.val ≠ 35 by omega, show r.val ≠ 37 by omega,
-      show r.val ≠ 29 by omega, show r.val ≠ 30 by omega]
+  have hst0_low : ∀ r : Fin 46, r.val < 12 → st0 r = [] := fun r hr =>
+    ecBranchPreState_lt12 pkt sLvl sRest expB ansRev seenQB rem tlCert qTree tlTree payC dLvl dRest hr
+  have hst0_14 : ∀ r : Fin 46, 14 ≤ r.val → r.val ≤ 21 → st0 r = [] := fun r h1 h2 =>
+    ecBranchPreState_14_21 pkt sLvl sRest expB ansRev seenQB rem tlCert qTree tlTree payC dLvl dRest h1 h2
   obtain ⟨qbcs, s1, bdcs, hspcs, hbdcs, ecs⟩ := ecBuildQCheckSeen_spec M pCs cCs kCs
     Cq Dq Ccs Dcs false hBQ hCs mcap st0 pkt ansRev seenQB hst0_low hst0_14
-    (by simp [st0, ecBranchPreState])
-    (by simp [st0, ecBranchPreState, Fin.ext_iff])
-    (by simp [st0, ecBranchPreState, Fin.ext_iff])
-    (by simp [st0, ecBranchPreState, Fin.ext_iff])
-    (by simp [st0, ecBranchPreState, Fin.ext_iff])
-    (by simp [st0, ecBranchPreState])
-    hpL haL hsL hmqL h1m
+    rfl rfl rfl rfl rfl rfl hpL haL hsL hmqL h1m
   change let q' := q; _ at hspcs
   dsimp only at hspcs
   by_cases hseen : checkSeenQB q false seenQB = true
@@ -2177,17 +1868,15 @@ private lemma ecFalseBranch_spec (M : ClockedOracleMachine) (lvl : OUPTowerLevel
     rcases hspcs' with ⟨rfl, rfl⟩
     let s1' := sbUpd st0 ecQ q
     obtain ⟨s2, e2, h2s, h2n⟩ := sb_unpackPairTotal (k := 46) (pkt := ecQT) (rU := ecPosT)
-      (rV := ecU2) (rScr := ecScr) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-      s1' (by simp [s1', st0, ecBranchPreState, Fin.ext_iff])
-      (by simp [s1', st0, ecBranchPreState, Fin.ext_iff])
-      (by simp [s1', st0, ecBranchPreState, Fin.ext_iff])
-    rw [show s1' ecQT = qTree by simp [s1', st0, ecBranchPreState, Fin.ext_iff]] at e2 h2s h2n
+      (rV := ecU2) (rScr := ecScr) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl)
+      (ec_ne rfl) s1' rfl rfl rfl
+    rw [show s1' ecQT = qTree from rfl] at e2 h2s h2n
     cases huQT : unpackPairProof qTree with
     | none =>
         rw [huQT] at e2; rw [h2n huQT] at e2
         let s2' := sbUpd s1' ecQT []
         have epf := sb_push ecFail true s2'
-        rw [show s2' ecFail = [] by simp [s2', s1', st0, ecBranchPreState, Fin.ext_iff]] at epf
+        rw [show s2' ecFail = [] from rfl] at epf
         refine ⟨0, sbUpd s2' ecFail [true], _, ⟨rfl, by simp [sbUpd]⟩, ?_,
           sb_seq2_0 ecs (sb_seq2_1 e2 (sb_seq1 epf (sb_ret (0 : Fin 2) _)))⟩
         omega
@@ -2202,19 +1891,7 @@ private lemma ecFalseBranch_spec (M : ClockedOracleMachine) (lvl : OUPTowerLevel
         let s2' := sbUpd (sbUpd (sbUpd s1' ecQT []) ecPosT negT) ecU2 posSlot
         have hq_le : q.length ≤ mcap := le_trans (PNP.UniformOUP.bmBuildQuery_length_le _ _ _ _ _ _ _) hmqL
         obtain ⟨bdev, hbdev, epk⟩ := ecPackEvnArg_spec mcap s2' q sLvl sRest dRest payC negT
-          (by simp [s2', s1', Fin.ext_iff])
-          (by simp [s2', s1', st0, ecBranchPreState, Fin.ext_iff])
-          (by simp [s2', s1', st0, ecBranchPreState, Fin.ext_iff])
-          (by simp [s2', s1', st0, ecBranchPreState, Fin.ext_iff])
-          (by simp [s2', s1', st0, ecBranchPreState, Fin.ext_iff])
-          (by simp [s2', Fin.ext_iff])
-          (by simp [s2', s1', st0, ecBranchPreState, Fin.ext_iff])
-          (by simp [s2', s1', st0, ecBranchPreState, Fin.ext_iff])
-          (by simp [s2', s1', st0, ecBranchPreState, Fin.ext_iff])
-          (by simp [s2', s1', st0, ecBranchPreState, Fin.ext_iff])
-          (by simp [s2', s1', st0, ecBranchPreState, Fin.ext_iff])
-          (by simp [s2', s1', st0, ecBranchPreState, Fin.ext_iff])
-          hq_le hsLL hsRL hdRL hpayL hntL h1m
+          rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl hq_le hsLL hsRL hdRL hpayL hntL h1m
         let evnArg := pairPacket (pairPacket sRest dRest)
           (pairPacket (pairPacket q sLvl) (pairPacket payC negT))
         let s3 := sbUpd (sbUpd (sbUpd (sbUpd s2' ecDRest []) ecPay []) ecPosT []) ecSubArg evnArg
@@ -2227,26 +1904,25 @@ private lemma ecFalseBranch_spec (M : ClockedOracleMachine) (lvl : OUPTowerLevel
             else if r = ecSeen then seenQB else if r = ecCertTl then tlCert
             else if r = ecTreeTl then tlTree else if r = ecDLvl then dLvl else [] := by
           funext r
-          by_cases a1 : r = ecSubArg; · subst a1; simp [s3]
-          by_cases a2 : r = ecPosT; · subst a2; simp [s3, Fin.ext_iff]
-          by_cases a3 : r = ecPay; · subst a3; simp [s3, Fin.ext_iff]
-          by_cases a4 : r = ecDRest; · subst a4; simp [s3, Fin.ext_iff]
-          by_cases a5 : r = ecU2; · subst a5; simp [s3, s2', Fin.ext_iff]
-          by_cases a6 : r = ecQT; · subst a6; simp [s3, s2', Fin.ext_iff]
-          by_cases a7 : r = ecQ; · subst a7; simp [s3, s2', s1', Fin.ext_iff]
-          simp [s3, s2', s1', st0, ecBranchPreState, sbUpd, a1, a2, a3, a4, a5, a6, a7]
+          by_cases a1 : r = ecSubArg; · subst a1; rfl
+          by_cases a2 : r = ecPosT; · subst a2; rfl
+          by_cases a3 : r = ecPay; · subst a3; rfl
+          by_cases a4 : r = ecDRest; · subst a4; rfl
+          by_cases a5 : r = ecU2; · subst a5; rfl
+          by_cases a6 : r = ecQT; · subst a6; rfl
+          by_cases a7 : r = ecQ; · subst a7; rfl
+          dsimp only [s3, s2', s1', st0]
+          simp only [sbUpd_ne _ a1 _, sbUpd_ne _ a2 _, sbUpd_ne _ a3 _, sbUpd_ne _ a4 _,
+            sbUpd_ne _ a5 _, sbUpd_ne _ a6 _, sbUpd_ne _ a7 _]
+          dsimp only [ecBranchPreState]
+          simp only [ec_if_neg a1, ec_if_neg a3, ec_if_neg a4, ec_if_neg a5,
+            ec_if_neg a6, ec_if_neg a7]
         have hs3_low : ∀ r : Fin 46, r.val < 12 → s3 r = [] := fun r hr => by
-          rw [hs3_fn]
-          simp [Fin.ext_iff, show r.val ≠ 15 by omega, show r.val ≠ 39 by omega, show r.val ≠ 14 by omega,
-            show r.val ≠ 12 by omega, show r.val ≠ 13 by omega, show r.val ≠ 22 by omega,
-            show r.val ≠ 23 by omega, show r.val ≠ 24 by omega, show r.val ≠ 25 by omega,
-            show r.val ≠ 26 by omega, show r.val ≠ 33 by omega, show r.val ≠ 35 by omega,
-            show r.val ≠ 29 by omega]
+          rw [hs3_fn]; dsimp only; repeat (rw [ec_if_neg (ec_lt12 hr rfl)])
         have eevn := hEvn s3 hs3_low
-          (by rw [hs3_fn]; simp [Fin.ext_iff]) (by rw [hs3_fn]; simp [Fin.ext_iff])
-          (by rw [hs3_fn]; simp [Fin.ext_iff]) (by rw [hs3_fn]; simp [Fin.ext_iff])
-          (by rw [hs3_fn]; simp [Fin.ext_iff])
-        have hs3_arg : s3 ecSubArg = evnArg := by rw [hs3_fn]; simp
+          (by rw [hs3_fn]; rfl) (by rw [hs3_fn]; rfl) (by rw [hs3_fn]; rfl)
+          (by rw [hs3_fn]; rfl) (by rw [hs3_fn]; rfl)
+        have hs3_arg : s3 ecSubArg = evnArg := by rw [hs3_fn]; rfl
         rw [hs3_arg] at eevn
         have hevn_eval : evalNegFn lvl.cw lvl.kw subFn evnArg =
             evalNegWordLoop lvl.cw lvl.kw subFn sRest q dRest sLvl payC negT := by
@@ -2264,7 +1940,7 @@ private lemma ecFalseBranch_spec (M : ClockedOracleMachine) (lvl : OUPTowerLevel
             simp only [hneg]
             let s3' := sbUpd s3 ecSubArg []
             have epf := sb_push ecFail true s3'
-            rw [show s3' ecFail = [] by simp [s3', hs3_fn, Fin.ext_iff]] at epf
+            rw [show s3' ecFail = [] by dsimp only [s3']; rw [hs3_fn]; rfl] at epf
             refine ⟨0, sbUpd s3' ecFail [true], _, ⟨rfl, by simp [sbUpd]⟩, ?_,
               sb_seq2_0 ecs (sb_seq2_0 e2 (sb_seq1 epk (sb_seq2_1 eevn
                 (sb_seq1 ecSA (sb_seq1 epf (sb_ret (0 : Fin 2) _))))))⟩
@@ -2279,25 +1955,26 @@ private lemma ecFalseBranch_spec (M : ClockedOracleMachine) (lvl : OUPTowerLevel
             have hmd_cap : midDRest.length ≤ mcap := by omega
             let s4 := sbUpd s3 ecSubOut midDRest
             have ecSA4 := sb_clear ecSubArg s4
-            rw [show s4 ecSubArg = evnArg by simp [s4, hs3_arg, Fin.ext_iff]] at ecSA4
+            rw [show s4 ecSubArg = evnArg from (ec_upd_ne s3 midDRest rfl).trans hs3_arg] at ecSA4
             let s5 := sbUpd s4 ecSubArg []
             have emv := sb_moveWord (k := 46) (src := ecSubOut) (dst := ecDRest) (scr := ecScr)
-              (by decide) (by decide) (by decide) s5
-              (by simp [s5, s4, hs3_fn, Fin.ext_iff])
-              (by simp [s5, s4, hs3_fn, Fin.ext_iff])
-            rw [show s5 ecSubOut = midDRest by simp [s5, s4, sbUpd, Fin.ext_iff]] at emv
+              (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) s5
+              (by dsimp only [s5, s4]; rw [hs3_fn]; rfl)
+              (by dsimp only [s5, s4]; rw [hs3_fn]; rfl)
+            rw [show s5 ecSubOut = midDRest by dsimp only [s5, s4]; rfl] at emv
             let s6 := sbUpd (sbUpd s5 ecSubOut []) ecDRest midDRest
             have hs6 : s6 = ecPosPreState pkt sLvl sRest expB ansRev seenQB
                 rem tlCert tlTree posSlot dLvl midDRest q := by
               funext r
-              by_cases a1 : r = ecDRest; · subst a1; simp [s6, ecPosPreState, Fin.ext_iff]
-              by_cases a2 : r = ecSubOut; · subst a2; simp [s6, ecPosPreState, Fin.ext_iff]
-              by_cases a3 : r = ecSubArg; · subst a3; simp [s6, s5, ecPosPreState, Fin.ext_iff]
-              by_cases a4 : r = ecU2; · subst a4; simp [s6, s5, s4, hs3_fn, ecPosPreState, Fin.ext_iff]
-              by_cases a5 : r = ecQ; · subst a5; simp [s6, s5, s4, hs3_fn, ecPosPreState, Fin.ext_iff]
-              have hrest : s6 r = s3 r := by
-                simp [s6, s5, s4, sbUpd_ne _ a1, sbUpd_ne _ a2, sbUpd_ne _ a3]
-              rw [hrest, hs3_fn]; simp [ecPosPreState, a1, a3, a4, a5]
+              by_cases a1 : r = ecDRest; · subst a1; rfl
+              by_cases a2 : r = ecSubOut; · subst a2; dsimp only [s6, s5, s4]; rw [hs3_fn]; rfl
+              by_cases a3 : r = ecSubArg; · subst a3; dsimp only [s6, s5, s4]; rw [hs3_fn]; rfl
+              by_cases a4 : r = ecU2; · subst a4; dsimp only [s6, s5, s4]; rw [hs3_fn]; rfl
+              by_cases a5 : r = ecQ; · subst a5; dsimp only [s6, s5, s4]; rw [hs3_fn]; rfl
+              dsimp only [s6, s5, s4]
+              simp only [sbUpd_ne _ a1 _, sbUpd_ne _ a2 _, sbUpd_ne _ a3 _, hs3_fn]
+              dsimp only [ecPosPreState]
+              simp only [ec_if_neg a1, ec_if_neg a3, ec_if_neg a4, ec_if_neg a5]
             obtain ⟨qb, sf, bd, hpos_res, hpos_bd, epos⟩ := ecPosBranch_spec lvl subFn pSub cSub kSub
               Cc Dc Csub Dsub hSubBd hChk hSub mcap argL pkt sLvl sRest expB ansRev seenQB rem tlCert tlTree
               posSlot dLvl midDRest dRest negT qTree q hsL hq_le hsRL htcL httL hmDR hqtP hdL haM h1m
@@ -2322,6 +1999,12 @@ def ecStepK (mcap Cd Dd Cq Dq Ccs Dcs Cevn Devn Cc Dc Csub Dsub : Nat) : Nat :=
     (Cq * 2 ^ Dq * (mcap + 2) ^ Dq + Ccs * 8 ^ Dcs * (mcap + 2) ^ Dcs + 300 * mcap) +
     Cevn * 16 ^ Devn * (mcap + 2) ^ Devn + Cc * 4 ^ Dc * (mcap + 2) ^ Dc +
     Csub * 16 ^ Dsub * (mcap + 2) ^ Dsub + 5000 * mcap
+
+private lemma ecStepK_bd_zero (mcap Cd Dd Cq Dq Ccs Dcs Cevn Devn Cc Dc Csub Dsub : Nat)
+    (h1 : 1 ≤ mcap) :
+    3 + (Cd * (4 * mcap + 2) ^ Dd + 200 * mcap) ≤
+      (0 + 1) * ecStepK mcap Cd Dd Cq Dq Ccs Dcs Cevn Devn Cc Dc Csub Dsub + 2 := by
+  dsimp only [ecStepK]; omega
 
 private lemma ecStepK_bd_simple (mcap Cd Dd Cq Dq Ccs Dcs Cevn Devn Cc Dc Csub Dsub bd : Nat)
     (h : bd ≤ 5000 * mcap) :
@@ -2941,7 +2624,7 @@ theorem evalCertTreeStep_spec (M : ClockedOracleMachine) (lvl : OUPTowerLevel)
       have haL : ansRev.length ≤ mcap := by omega
       let st0 := ecState pkt sLvl sRest expB ansRev seenQB 0 curCert curTree dLvl dRest
       have ei0 := sb_isNil ecRem st0
-      have hR0 : st0 ecRem = [] := by simp [st0, ecState, Fin.ext_iff]
+      have hR0 : st0 ecRem = [] := rfl
       rw [hR0] at ei0; simp only [beq_self_eq_true, ↓reduceIte] at ei0
       obtain ⟨sf, hsf, eb⟩ := ecBaseZero_spec M Cd Dd hDec mcap pkt sLvl sRest expB
         ansRev seenQB curCert curTree dLvl dRest hpL haL h1m
@@ -2949,8 +2632,8 @@ theorem evalCertTreeStep_spec (M : ClockedOracleMachine) (lvl : OUPTowerLevel)
       have hstep : SB (evalCertTreeStepSB M lvl pCs pEvn pSub cCs kCs cEvn kEvn cSub kSub)
           st0 0 sf (3 + (Cd * (4 * mcap + 2) ^ Dd + 200 * mcap)) :=
         sb_seq2_0 ei0 eb
-      have hbd0 : 3 + (Cd * (4 * mcap + 2) ^ Dd + 200 * mcap) ≤ (0 + 1) * stepK + 2 := by
-        dsimp only [stepK, ecStepK]; omega
+      have hbd0 : 3 + (Cd * (4 * mcap + 2) ^ Dd + 200 * mcap) ≤ (0 + 1) * stepK + 2 :=
+        ecStepK_bd_zero mcap Cd Dd Cq Dq Ccs Dcs Cevn Devn Cc Dc Csub Dsub h1m
       by_cases hok : (curCert == [] && curTree == [] &&
           (decide (BinaryMachine.evaluate M.p_dec (pairPacket pkt ansRev.reverse)
             (bmClock M.cd M.kd (pairPacket pkt ansRev.reverse)) = some true) == expB)) = true
@@ -2978,28 +2661,25 @@ theorem evalCertTreeStep_spec (M : ClockedOracleMachine) (lvl : OUPTowerLevel)
       have hqctL : curTree.length ≤ mcap := by omega
       let st0 := ecState pkt sLvl sRest expB ansRev seenQB (rem + 1) curCert curTree dLvl dRest
       have ei0 := sb_isNil ecRem st0
-      have hR0 : st0 ecRem = true :: List.replicate rem true := by
-        simp [st0, ecState, List.replicate_succ, Fin.ext_iff]
+      have hR0 : st0 ecRem = true :: List.replicate rem true := rfl
       rw [hR0] at ei0
       simp only [List.cons_ne_nil, beq_iff_eq, ↓reduceIte] at ei0
       let s0p := sbUpd st0 ecRem (List.replicate rem true)
       have hs0p_fn : s0p = ecState pkt sLvl sRest expB ansRev seenQB rem curCert curTree dLvl dRest := by
         funext r
-        by_cases a1 : r = ecRem; · subst a1; simp [s0p, ecState, Fin.ext_iff]
-        · simp [s0p, st0, ecState, a1]
+        by_cases a1 : r = ecRem; · subst a1; rfl
+        · dsimp only [s0p, st0]; rw [sbUpd_ne _ a1 _]; dsimp only [ecState]; repeat (rw [ec_if_neg a1])
       obtain ⟨s1, e1, h1s, h1n⟩ := sb_unpackPairTotal (k := 46) (pkt := ecCert) (rU := ecQC)
-        (rV := ecCertTl) (rScr := ecScr) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-        s0p (by rw [hs0p_fn]; simp [ecState, Fin.ext_iff])
-        (by rw [hs0p_fn]; simp [ecState, Fin.ext_iff]) (by rw [hs0p_fn]; simp [ecState, Fin.ext_iff])
-      rw [show s0p ecCert = curCert by rw [hs0p_fn]; simp [ecState, Fin.ext_iff]] at e1 h1s h1n
+        (rV := ecCertTl) (rScr := ecScr) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl)
+        (ec_ne rfl) s0p (by rw [hs0p_fn]; rfl) (by rw [hs0p_fn]; rfl) (by rw [hs0p_fn]; rfl)
+      rw [show s0p ecCert = curCert by rw [hs0p_fn]; rfl] at e1 h1s h1n
       simp only [evalCertTreeQueriesWord]
       cases huC : unpackPairProof curCert with
       | none =>
           rw [huC] at e1; rw [h1n huC] at e1
           let s1' := sbUpd s0p ecCert []
           have epf := sb_push ecFail true s1'
-          rw [show s1' ecFail = [] by dsimp only [s1']; rw [sbUpd_ne _ (by decide), hs0p_fn]; simp [ecState,
-            Fin.ext_iff]] at epf
+          rw [show s1' ecFail = [] by dsimp only [s1']; rw [hs0p_fn]; rfl] at epf
           refine ⟨sbUpd s1' ecFail [true], _, ⟨by simp [sbUpd], ecStep_exit_bd rem stepK _ ?_⟩,
             sb_loop_exit (sb_seq2_1 ei0 (sb_ifPop_true hR0 (sb_seq2_1 e1 (sb_seq1 epf (sb_ret (0 : Fin 2) _)))))⟩
           exact ecStepK_bd_simple _ _ _ _ _ _ _ _ _ _ _ _ _ _ (by omega)
@@ -3011,17 +2691,18 @@ theorem evalCertTreeStep_spec (M : ClockedOracleMachine) (lvl : OUPTowerLevel)
           rw [huC] at e1; rw [h1s qCert tlCert huC] at e1
           let s1' := sbUpd (sbUpd (sbUpd s0p ecCert []) ecQC qCert) ecCertTl tlCert
           obtain ⟨s2, e2, h2s, h2n⟩ := sb_unpackPairTotal (k := 46) (pkt := ecTree) (rU := ecQT)
-            (rV := ecTreeTl) (rScr := ecScr) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-            s1' (by simp [s1', sbUpd, Fin.ext_iff, hs0p_fn, ecState])
-            (by simp [s1', sbUpd, Fin.ext_iff, hs0p_fn, ecState])
-            (by simp [s1', sbUpd, Fin.ext_iff, hs0p_fn, ecState])
-          rw [show s1' ecTree = curTree by simp [s1', sbUpd, Fin.ext_iff, hs0p_fn, ecState]] at e2 h2s h2n
+            (rV := ecTreeTl) (rScr := ecScr) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl)
+            (ec_ne rfl) s1'
+            (by dsimp only [s1']; rw [hs0p_fn]; rfl)
+            (by dsimp only [s1']; rw [hs0p_fn]; rfl)
+            (by dsimp only [s1']; rw [hs0p_fn]; rfl)
+          rw [show s1' ecTree = curTree by dsimp only [s1']; rw [hs0p_fn]; rfl] at e2 h2s h2n
           cases huT : unpackPairProof curTree with
           | none =>
               rw [huT] at e2; rw [h2n huT] at e2
               let s2' := sbUpd s1' ecTree []
               have epf := sb_push ecFail true s2'
-              rw [show s2' ecFail = [] by simp [s2', s1', sbUpd, Fin.ext_iff, hs0p_fn, ecState]] at epf
+              rw [show s2' ecFail = [] by dsimp only [s2', s1']; rw [hs0p_fn]; rfl] at epf
               refine ⟨sbUpd s2' ecFail [true], _, ⟨by simp [sbUpd], ecStep_exit_bd rem stepK _ ?_⟩,
                 sb_loop_exit (sb_seq2_1 ei0 (sb_ifPop_true hR0
                   (sb_seq2_0 e1 (sb_seq2_1 e2 (sb_seq1 epf (sb_ret (0 : Fin 2) _))))))⟩
@@ -3036,18 +2717,19 @@ theorem evalCertTreeStep_spec (M : ClockedOracleMachine) (lvl : OUPTowerLevel)
               rw [huT] at e2; rw [h2s qTree tlTree huT] at e2
               let s2' := sbUpd (sbUpd (sbUpd s1' ecTree []) ecQT qTree) ecTreeTl tlTree
               obtain ⟨s3, e3, h3s, h3n⟩ := sb_unpackPairTotal (k := 46) (pkt := ecQC) (rU := ecB)
-                (rV := ecPay) (rScr := ecScr) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-                s2' (by simp [s2', s1', sbUpd, Fin.ext_iff, hs0p_fn, ecState])
-                (by simp [s2', s1', sbUpd, Fin.ext_iff, hs0p_fn, ecState])
-                (by simp [s2', s1', sbUpd, Fin.ext_iff, hs0p_fn, ecState])
-              rw [show s2' ecQC = qCert by simp [s2', s1', sbUpd, Fin.ext_iff]] at e3 h3s h3n
+                (rV := ecPay) (rScr := ecScr) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl) (ec_ne rfl)
+                (ec_ne rfl) s2'
+                (by dsimp only [s2', s1']; rw [hs0p_fn]; rfl)
+                (by dsimp only [s2', s1']; rw [hs0p_fn]; rfl)
+                (by dsimp only [s2', s1']; rw [hs0p_fn]; rfl)
+              rw [show s2' ecQC = qCert by dsimp only [s2', s1']; rfl] at e3 h3s h3n
               cases huQ : unpackPairProof qCert with
               | none =>
                   rw [huQ] at e3; rw [h3n huQ] at e3
                   simp only [huQ]
                   let s3' := sbUpd s2' ecQC []
                   have epf := sb_push ecFail true s3'
-                  rw [show s3' ecFail = [] by simp [s3', s2', s1', sbUpd, Fin.ext_iff, hs0p_fn, ecState]] at epf
+                  rw [show s3' ecFail = [] by dsimp only [s3', s2', s1']; rw [hs0p_fn]; rfl] at epf
                   refine ⟨sbUpd s3' ecFail [true], _, ⟨by simp [sbUpd], ecStep_exit_bd rem stepK _ ?_⟩,
                     sb_loop_exit (sb_seq2_1 ei0 (sb_ifPop_true hR0
                       (sb_seq2_0 e1 (sb_seq2_0 e2 (sb_seq2_1 e3 (sb_seq1 epf (sb_ret (0 : Fin 2) _)))))))⟩
@@ -3059,23 +2741,24 @@ theorem evalCertTreeStep_spec (M : ClockedOracleMachine) (lvl : OUPTowerLevel)
                   have hpayL : payC.length ≤ mcap := by rw [heqQ, pairPacket_length] at hqcL; omega
                   rw [huQ] at e3; rw [h3s bW payC huQ] at e3
                   let s3' := sbUpd (sbUpd (sbUpd s2' ecQC []) ecB bW) ecPay payC
-                  have hs3'_B : s3' ecB = bW := by simp [s3', sbUpd, Fin.ext_iff]
+                  have hs3'_B : s3' ecB = bW := rfl
                   have hs3'_afterClear : sbUpd s3' ecB [] =
                       ecBranchPreState pkt sLvl sRest expB ansRev seenQB rem tlCert qTree tlTree payC dLvl dRest := by
                     funext r
-                    by_cases a1 : r = ecB; · subst a1; simp [ecBranchPreState, Fin.ext_iff]
-                    by_cases a2 : r = ecPay; · subst a2; simp [s3', ecBranchPreState, Fin.ext_iff]
-                    by_cases a3 : r = ecQC; · subst a3; simp [s3', s2', ecBranchPreState, Fin.ext_iff]
-                    by_cases a4 : r = ecTreeTl; · subst a4; simp [s3', s2', ecBranchPreState, Fin.ext_iff]
-                    by_cases a5 : r = ecQT; · subst a5; simp [s3', s2', ecBranchPreState, Fin.ext_iff]
-                    by_cases a6 : r = ecTree; · subst a6; simp [s3', s2', ecBranchPreState, Fin.ext_iff]
-                    by_cases a7 : r = ecCertTl; · subst a7; simp [s3', s2', s1', ecBranchPreState, Fin.ext_iff]
-                    by_cases a8 : r = ecCert; · subst a8; simp [s3', s2', s1', ecBranchPreState, Fin.ext_iff]
-                    have hrest : sbUpd s3' ecB [] r = s0p r := by
-                      simp [s3', s2', s1', sbUpd_ne _ a1, sbUpd_ne _ a2, sbUpd_ne _ a3, sbUpd_ne _ a4,
-                        sbUpd_ne _ a5, sbUpd_ne _ a6, sbUpd_ne _ a7, sbUpd_ne _ a8]
-                    rw [hrest, hs0p_fn]
-                    simp [ecState, ecBranchPreState, a2, a4, a5, a6, a7, a8]
+                    by_cases a1 : r = ecB; · subst a1; dsimp only [s3', s2', s1']; rw [hs0p_fn]; rfl
+                    by_cases a2 : r = ecPay; · subst a2; rfl
+                    by_cases a3 : r = ecQC; · subst a3; dsimp only [s3', s2', s1']; rw [hs0p_fn]; rfl
+                    by_cases a4 : r = ecTreeTl; · subst a4; rfl
+                    by_cases a5 : r = ecQT; · subst a5; rfl
+                    by_cases a6 : r = ecTree; · subst a6; dsimp only [s3', s2', s1']; rw [hs0p_fn]; rfl
+                    by_cases a7 : r = ecCertTl; · subst a7; rfl
+                    by_cases a8 : r = ecCert; · subst a8; dsimp only [s3', s2', s1']; rw [hs0p_fn]; rfl
+                    dsimp only [s3', s2', s1']
+                    simp only [sbUpd_ne _ a1 _, sbUpd_ne _ a2 _, sbUpd_ne _ a3 _, sbUpd_ne _ a4 _,
+                      sbUpd_ne _ a5 _, sbUpd_ne _ a6 _, sbUpd_ne _ a7 _, sbUpd_ne _ a8 _, hs0p_fn]
+                    dsimp only [ecState, ecBranchPreState]
+                    simp only [ec_if_neg a2, ec_if_neg a4, ec_if_neg a5, ec_if_neg a6,
+                      ec_if_neg a7, ec_if_neg a8]
                   have esT := sb_eqSingleton (k := 46) ecB true s3'; rw [hs3'_B] at esT
                   by_cases hBT : bW = [true]
                   · subst hBT; simp only [beq_self_eq_true, ↓reduceIte] at esT ⊢
@@ -3103,8 +2786,8 @@ theorem evalCertTreeStep_spec (M : ClockedOracleMachine) (lvl : OUPTowerLevel)
                       have epf := sb_push ecFail true s4
                       rw [show s4 ecFail = [] by
                         dsimp only [s4]
-                        rw [sbUpd_ne _ (by decide), show s3' ecFail = [] by
-                          simp [s3', s2', s1', sbUpd, Fin.ext_iff, hs0p_fn, ecState]]] at epf
+                        rw [ec_upd_ne s3' [] rfl]
+                        dsimp only [s3', s2', s1']; rw [hs0p_fn]; rfl] at epf
                       refine ⟨sbUpd s4 ecFail [true], _, ⟨by simp [sbUpd], ecStep_exit_bd rem stepK _ ?_⟩,
                         sb_loop_exit (sb_seq2_1 ei0 (sb_ifPop_true hR0 (sb_seq2_0 e1 (sb_seq2_0 e2
                           (sb_seq2_0 e3 (sb_seq2_1 esT (sb_seq2_1 esF (sb_seq1 ecBc

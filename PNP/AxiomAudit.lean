@@ -191,6 +191,7 @@ import PNP.BogdanovTrevisanAMDerandCore
 import PNP.BogdanovTrevisanBlackBoxBarrier
 import PNP.BogdanovTrevisanMatrixIP2
 import PNP.BogdanovTrevisanReductionCore
+import PNP.BonacinaTotalSpaceLowerBounds
 import PNP.BonetPitassiRazCRTModExp
 import PNP.BonetPitassiRazCRTPow
 import PNP.BonetPitassiRazCRTRecon
@@ -581,6 +582,8 @@ import PNP.ParisWilkieAC0FregeCore
 import PNP.ParisWilkieAC0FregeIndependence
 import PNP.PartialDerivMatrixRankBounds
 import PNP.PatternLanguage
+import PNP.PebblingDAGAndBWCore
+import PNP.PebblingSubstitutionTimeSpace
 import PNP.PhysicalTMArithmetizedTFNP
 import PNP.PhysicalTMPPPVerifier
 import PNP.PhysicalTMPrimitives
@@ -695,6 +698,8 @@ import PNP.ResKSwitchingCore
 import PNP.ResKVerifierCore
 import PNP.ResXorLinearAlgebraCore
 import PNP.ResolutionAutomatabilityHardness
+import PNP.ResolutionBlackboardSpaceCore
+import PNP.ResolutionSpaceTimeGrandAtlas
 import PNP.ResolutionWidthGameAndSAAtlas
 import PNP.RestrictedVsGeneralIPSSeparations
 import PNP.RiisCombinatorialGapTheorem

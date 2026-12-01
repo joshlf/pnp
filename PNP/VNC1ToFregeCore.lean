@@ -47,6 +47,76 @@ open PNP.FregeTreeAndLogDepth
 
 /-! ## Section 1: Additive-Size, Depth-Tracked `DAGFrege` Combinators -/
 
+private theorem le_maxL {x a b : Nat} (h : x ≤ a) : x ≤ max a b :=
+  Nat.le_trans h (Nat.le_max_left a b)
+
+private theorem le_maxR {x a b : Nat} (h : x ≤ b) : x ≤ max a b :=
+  Nat.le_trans h (Nat.le_max_right a b)
+
+private theorem add_le_maxL {a b c d : Nat} (h : max a b + c ≤ d) : a + c ≤ d :=
+  Nat.le_trans (Nat.add_le_add_right (Nat.le_max_left a b) c) h
+
+private theorem add_le_maxR {a b c d : Nat} (h : max a b + c ≤ d) : b + c ≤ d :=
+  Nat.le_trans (Nat.add_le_add_right (Nat.le_max_right a b) c) h
+
+private theorem le_add3_1 {a b c : Nat} : a ≤ a + b + c :=
+  Nat.le_trans (Nat.le_add_right a b) (Nat.le_add_right _ c)
+
+private theorem le_add3_2 {a b c : Nat} : b ≤ a + b + c :=
+  Nat.le_trans (Nat.le_add_left b a) (Nat.le_add_right _ c)
+
+private theorem le_add3_3 {a b c : Nat} : c ≤ a + b + c :=
+  Nat.le_add_left c (a + b)
+
+private theorem le_add4_1 {a b c d : Nat} : a ≤ a + b + c + d :=
+  Nat.le_trans le_add3_1 (Nat.le_add_right _ d)
+
+private theorem le_add4_2 {a b c d : Nat} : b ≤ a + b + c + d :=
+  Nat.le_trans le_add3_2 (Nat.le_add_right _ d)
+
+private theorem le_add4_3 {a b c d : Nat} : c ≤ a + b + c + d :=
+  Nat.le_trans le_add3_3 (Nat.le_add_right _ d)
+
+private theorem le_add4_4 {a b c d : Nat} : d ≤ a + b + c + d :=
+  Nat.le_add_left d (a + b + c)
+
+private theorem max3_le_iff {a b c d : Nat} (ha : a ≤ d) (hb : b ≤ d) (hc : c ≤ d) :
+    max a (max b c) ≤ d :=
+  Nat.max_le.mpr ⟨ha, Nat.max_le.mpr ⟨hb, hc⟩⟩
+
+private theorem add_max_le {a b c d : Nat} (h1 : a + c ≤ d) (h2 : b + c ≤ d) :
+    max a b + c ≤ d := by omega
+
+private theorem half_lt_self {n : Nat} (h : 2 ≤ n) : n / 2 < n :=
+  Nat.div_lt_self (Nat.lt_of_lt_of_le Nat.zero_lt_two h) (Nat.le_refl 2)
+
+private theorem one_le_half {n : Nat} (h : 2 ≤ n) : 1 ≤ n / 2 :=
+  Nat.div_pos h Nat.zero_lt_two
+
+private theorem one_le_sub_half {n : Nat} (h : 2 ≤ n) : 1 ≤ n - n / 2 :=
+  Nat.sub_pos_of_lt (half_lt_self h)
+
+private theorem half_le_pow {n k : Nat} (h : n ≤ 2 ^ (k + 1)) : n / 2 ≤ 2 ^ k := by
+  rw [Nat.pow_succ, Nat.mul_comm] at h; exact Nat.div_le_of_le_mul h
+
+private theorem sub_half_le_pow {n k : Nat} (h : n ≤ 2 ^ (k + 1)) : n - n / 2 ≤ 2 ^ k := by
+  rw [Nat.pow_succ] at h; omega
+
+private theorem len_le_pow_succ_log2 {l : List BForm} (hne : l.length ≠ 0) :
+    l.length ≤ 2 ^ (Nat.log2 l.length + 1) :=
+  Nat.le_of_lt ((Nat.log2_lt hne).mp (Nat.lt_succ_self _))
+
+private theorem list_half_ne_nil {α : Type} (a b : α) (rest : List α) :
+    (a :: b :: rest).take ((a :: b :: rest).length / 2) ≠ [] ∧
+    (a :: b :: rest).drop ((a :: b :: rest).length / 2) ≠ [] := by
+  let l := a :: b :: rest
+  have h2 : 2 ≤ l.length := Nat.le_add_left 2 rest.length
+  constructor <;> intro he <;> have hlen := congrArg List.length he
+  · rw [List.length_take, Nat.min_eq_left (Nat.div_le_self _ _)] at hlen
+    exact Nat.not_le_of_gt (Nat.lt_of_lt_of_le Nat.zero_lt_one (one_le_half h2)) (Nat.le_of_eq hlen)
+  · rw [List.length_drop] at hlen
+    exact Nat.not_le_of_gt (Nat.lt_of_lt_of_le Nat.zero_lt_one (one_le_sub_half h2)) (Nat.le_of_eq hlen)
+
 /-- Exact total AST node count across a list of `BForm` formulas. -/
 def bSumSize : List BForm → Nat
   | [] => 0
@@ -106,15 +176,15 @@ theorem bSumSize_le_length_mul (S : Nat) :
   | a :: l, h => by
       have ha := h a List.mem_cons_self
       have hl := bSumSize_le_length_mul S l (fun x hx => h x (List.mem_cons_of_mem _ hx))
-      simp only [bSumSize, List.length_cons, Nat.add_mul, Nat.one_mul]; omega
+      simp only [bSumSize, List.length_cons, Nat.add_mul, Nat.one_mul]
+      exact Nat.add_comm _ _ ▸ Nat.add_le_add hl ha
 
 /-- `bSumSize l` is at least `l.length` (since every `BForm` has `bSize ≥ 1`). -/
 theorem length_le_bSumSize : ∀ l : List BForm, l.length ≤ bSumSize l
   | [] => Nat.le_refl 0
   | a :: l => by
-      have h1 := a.bSize_pos
-      have h2 := length_le_bSumSize l
-      simp only [bSumSize, List.length_cons]; omega
+      simp only [bSumSize, List.length_cons]
+      exact Nat.add_comm a.bSize (bSumSize l) ▸ Nat.add_le_add (length_le_bSumSize l) a.bSize_pos
 
 /-- Split-in-half balanced conjunction over a list of binary formulas. -/
 def bBigAnd : List BForm → BForm
@@ -125,9 +195,11 @@ def bBigAnd : List BForm → BForm
       .and (bBigAnd (l.take (l.length / 2))) (bBigAnd (l.drop (l.length / 2)))
 termination_by l => l.length
 decreasing_by
-  all_goals
-    simp only [List.length_take, List.length_drop, List.length_cons]
-    omega
+  · rw [List.length_take, Nat.min_eq_left (Nat.div_le_self _ _)]
+    exact half_lt_self (Nat.le_add_left 2 rest.length)
+  · rw [List.length_drop]
+    exact Nat.sub_lt (Nat.lt_of_lt_of_le Nat.zero_lt_two (Nat.le_add_left 2 rest.length))
+      (one_le_half (Nat.le_add_left 2 rest.length))
 
 /-- Exact Boolean evaluation of `bBigAnd l`: `true` iff every element evaluates to `true`. -/
 theorem bEval_bBigAnd (ρ : Nat → Bool) : ∀ l : List BForm,
@@ -143,102 +215,104 @@ theorem bEval_bBigAnd (ρ : Nat → Bool) : ∀ l : List BForm,
       conv => rhs; rw [show (φ :: ψ :: rest) = l from rfl, hsplit, List.all_append]
 termination_by l => l.length
 decreasing_by
-  all_goals
-    simp only [List.length_take, List.length_drop, List.length_cons]
-    omega
+  · rw [List.length_take, Nat.min_eq_left (Nat.div_le_self _ _)]
+    exact half_lt_self (Nat.le_add_left 2 rest.length)
+  · rw [List.length_drop]
+    exact Nat.sub_lt (Nat.lt_of_lt_of_le Nat.zero_lt_two (Nat.le_add_left 2 rest.length))
+      (one_le_half (Nat.le_add_left 2 rest.length))
 
 /-- Exact size bound for nonempty `bBigAnd l`: `(bBigAnd l).bSize + 1 ≤ 2 * bSumSize l`. -/
 theorem bSize_bBigAnd_add_one_le : ∀ l : List BForm, l ≠ [] →
     (bBigAnd l).bSize + 1 ≤ 2 * bSumSize l
   | [], h => (h rfl).elim
   | [φ], _ => by
-      have hpos := φ.bSize_pos
-      simp only [bBigAnd, bSumSize, Nat.add_zero]; omega
+      simp only [bBigAnd, bSumSize, Nat.add_zero, Nat.two_mul]
+      exact Nat.add_le_add_left φ.bSize_pos _
   | φ :: ψ :: rest, _ => by
       let l := φ :: ψ :: rest
-      have hne1 : l.take (l.length / 2) ≠ [] := by
-        intro he; have := congrArg List.length he
-        rw [List.length_take] at this; dsimp only [l] at this; simp at this
-      have hne2 : l.drop (l.length / 2) ≠ [] := by
-        intro he; have := congrArg List.length he
-        rw [List.length_drop] at this; dsimp only [l] at this; simp at this; omega
+      have ⟨hne1, hne2⟩ := list_half_ne_nil φ ψ rest
       have h1 := bSize_bBigAnd_add_one_le (l.take (l.length / 2)) hne1
       have h2 := bSize_bBigAnd_add_one_le (l.drop (l.length / 2)) hne2
       have hsplit : bSumSize l = bSumSize (l.take (l.length / 2)) + bSumSize (l.drop (l.length / 2)) := by
         rw [← bSumSize_append, List.take_append_drop]
       rw [bBigAnd.eq_def]; dsimp only [BForm.bSize]
-      change (bBigAnd (l.take (l.length / 2))).bSize + (bBigAnd (l.drop (l.length / 2))).bSize + 1 + 1 ≤
-        2 * bSumSize l
-      omega
+      rw [hsplit, Nat.mul_add]
+      have hsum : (bBigAnd (l.take (l.length / 2))).bSize + (bBigAnd (l.drop (l.length / 2))).bSize + 1 + 1 =
+          ((bBigAnd (l.take (l.length / 2))).bSize + 1) + ((bBigAnd (l.drop (l.length / 2))).bSize + 1) := by
+        ac_rfl
+      rw [hsum]; exact Nat.add_le_add h1 h2
 termination_by l => l.length
 decreasing_by
-  all_goals
-    simp only [List.length_take, List.length_drop, List.length_cons]
-    omega
+  · rw [List.length_take, Nat.min_eq_left (Nat.div_le_self _ _)]
+    exact half_lt_self (Nat.le_add_left 2 rest.length)
+  · rw [List.length_drop]
+    exact Nat.sub_lt (Nat.lt_of_lt_of_le Nat.zero_lt_two (Nat.le_add_left 2 rest.length))
+      (one_le_half (Nat.le_add_left 2 rest.length))
 
 /-- Uniform size bound for `bBigAnd l`: `(bBigAnd l).bSize ≤ 2 * bSumSize l + 1`. -/
 theorem bSize_bBigAnd_le (l : List BForm) : (bBigAnd l).bSize ≤ 2 * bSumSize l + 1 := by
   cases l with
   | nil => simp [bBigAnd, BForm.bSize]
   | cons a l =>
-      have h := bSize_bBigAnd_add_one_le (a :: l) (List.cons_ne_nil _ _)
-      omega
+      exact Nat.le_trans (Nat.le_succ _)
+        (Nat.le_trans (bSize_bBigAnd_add_one_le (a :: l) (List.cons_ne_nil _ _)) (Nat.le_succ _))
 
 /-- Exact size bound for nonempty `balOr l`: `(balOr l).bSize + 1 ≤ 2 * bSumSize l`. -/
 theorem bSize_balOr_add_one_le : ∀ l : List BForm, l ≠ [] →
     (balOr l).bSize + 1 ≤ 2 * bSumSize l
   | [], h => (h rfl).elim
   | [φ], _ => by
-      have hpos := φ.bSize_pos
-      simp only [balOr, bSumSize, Nat.add_zero]; omega
+      simp only [balOr, bSumSize, Nat.add_zero, Nat.two_mul]
+      exact Nat.add_le_add_left φ.bSize_pos _
   | φ :: ψ :: rest, _ => by
       let l := φ :: ψ :: rest
-      have hne1 : l.take (l.length / 2) ≠ [] := by
-        intro he; have := congrArg List.length he
-        rw [List.length_take] at this; dsimp only [l] at this; simp at this
-      have hne2 : l.drop (l.length / 2) ≠ [] := by
-        intro he; have := congrArg List.length he
-        rw [List.length_drop] at this; dsimp only [l] at this; simp at this; omega
+      have ⟨hne1, hne2⟩ := list_half_ne_nil φ ψ rest
       have h1 := bSize_balOr_add_one_le (l.take (l.length / 2)) hne1
       have h2 := bSize_balOr_add_one_le (l.drop (l.length / 2)) hne2
       have hsplit : bSumSize l = bSumSize (l.take (l.length / 2)) + bSumSize (l.drop (l.length / 2)) := by
         rw [← bSumSize_append, List.take_append_drop]
       rw [balOr.eq_def]; dsimp only [BForm.bSize]
-      change (balOr (l.take (l.length / 2))).bSize + (balOr (l.drop (l.length / 2))).bSize + 1 + 1 ≤
-        2 * bSumSize l
-      omega
+      rw [hsplit, Nat.mul_add]
+      have hsum : (balOr (l.take (l.length / 2))).bSize + (balOr (l.drop (l.length / 2))).bSize + 1 + 1 =
+          ((balOr (l.take (l.length / 2))).bSize + 1) + ((balOr (l.drop (l.length / 2))).bSize + 1) := by
+        ac_rfl
+      rw [hsum]; exact Nat.add_le_add h1 h2
 termination_by l => l.length
 decreasing_by
-  all_goals
-    simp only [List.length_take, List.length_drop, List.length_cons]
-    omega
+  · rw [List.length_take, Nat.min_eq_left (Nat.div_le_self _ _)]
+    exact half_lt_self (Nat.le_add_left 2 rest.length)
+  · rw [List.length_drop]
+    exact Nat.sub_lt (Nat.lt_of_lt_of_le Nat.zero_lt_two (Nat.le_add_left 2 rest.length))
+      (one_le_half (Nat.le_add_left 2 rest.length))
 
 /-- Uniform size bound for `balOr l`: `(balOr l).bSize ≤ 2 * bSumSize l + 1`. -/
 theorem bSize_balOr_le (l : List BForm) : (balOr l).bSize ≤ 2 * bSumSize l + 1 := by
   cases l with
   | nil => simp [balOr, BForm.bSize]
   | cons a l =>
-      have h := bSize_balOr_add_one_le (a :: l) (List.cons_ne_nil _ _)
-      omega
+      exact Nat.le_trans (Nat.le_succ _)
+        (Nat.le_trans (bSize_balOr_add_one_le (a :: l) (List.cons_ne_nil _ _)) (Nat.le_succ _))
 
 private theorem bDepth_bBigAnd_pow : ∀ (k : Nat) (l : List BForm) (D : Nat),
     l.length ≤ 2 ^ k → (∀ φ ∈ l, φ.bDepth ≤ D) → (bBigAnd l).bDepth ≤ k + D
-  | 0, [], _, _, _ => by simp [bBigAnd, BForm.bDepth]
-  | 0, [φ], D, _, h => by have := h φ List.mem_cons_self; simp only [bBigAnd]; omega
+  | 0, [], _, _, _ | _ + 1, [], _, _, _ => by simp [bBigAnd, BForm.bDepth]
+  | 0, [φ], D, _, h => by simpa [bBigAnd] using h φ List.mem_cons_self
   | 0, _ :: _ :: _, _, hlen, _ => by simp at hlen
-  | k + 1, [], _, _, _ => by simp [bBigAnd, BForm.bDepth]
-  | k + 1, [φ], D, _, h => by have := h φ List.mem_cons_self; simp only [bBigAnd]; omega
+  | k + 1, [φ], D, _, h => by
+      simp only [bBigAnd]
+      exact Nat.le_trans (h φ List.mem_cons_self) (Nat.le_add_left D (k + 1))
   | k + 1, φ :: ψ :: rest, D, hlen, h => by
       let l := φ :: ψ :: rest
       have h1 : (l.take (l.length / 2)).length ≤ 2 ^ k := by
-        rw [List.length_take]; rw [Nat.pow_succ] at hlen; dsimp only [l] at hlen ⊢; omega
+        rw [List.length_take, Nat.min_eq_left (Nat.div_le_self _ _)]; exact half_le_pow hlen
       have h2 : (l.drop (l.length / 2)).length ≤ 2 ^ k := by
-        rw [List.length_drop]; rw [Nat.pow_succ] at hlen; dsimp only [l] at hlen ⊢; omega
+        rw [List.length_drop]; exact sub_half_le_pow hlen
       have ih1 := bDepth_bBigAnd_pow k (l.take (l.length / 2)) D h1
         (fun x hx => h x (List.mem_of_mem_take hx))
       have ih2 := bDepth_bBigAnd_pow k (l.drop (l.length / 2)) D h2
         (fun x hx => h x (List.mem_of_mem_drop hx))
-      rw [bBigAnd.eq_def]; dsimp only [BForm.bDepth]; dsimp only [l] at ih1 ih2; omega
+      rw [bBigAnd.eq_def]; dsimp only [BForm.bDepth]; dsimp only [l] at ih1 ih2
+      exact Nat.add_right_comm k D 1 ▸ Nat.add_le_add_right (Nat.max_le.mpr ⟨ih1, ih2⟩) 1
 
 /-- Logarithmic depth bound for `bBigAnd l`:
 `(bBigAnd l).bDepth ≤ Nat.log2 l.length + D + 1`. -/
@@ -248,9 +322,8 @@ theorem bDepth_bBigAnd_le (l : List BForm) (D : Nat) (h : ∀ φ ∈ l, φ.bDept
   · cases l with
     | nil => simp [bBigAnd, BForm.bDepth]
     | cons _ _ => simp at h0
-  · have hlt : l.length < 2 ^ (Nat.log2 l.length + 1) := (Nat.log2_lt h0).mp (Nat.lt_succ_self _)
-    have := bDepth_bBigAnd_pow (Nat.log2 l.length + 1) l D (by omega) h
-    omega
+  · exact Nat.add_right_comm (Nat.log2 l.length) 1 D ▸
+      bDepth_bBigAnd_pow (Nat.log2 l.length + 1) l D (len_le_pow_succ_log2 h0) h
 
 /-- Additive-size Modus Ponens on `DAGFregeProof`: combines `p₁ : ⊢ φ → ψ` and `p₂ : ⊢ φ` into
 `⊢ ψ` with `dagSize = p₁.dagSize + p₂.dagSize + ψ.bSize` and
@@ -346,10 +419,88 @@ theorem DAGDerives.mp {d s₁ s₂ : Nat} {φ ψ : BForm}
     have hlt : p₁.steps.length - 1 < p₁.steps.length := Nat.sub_lt hpos Nat.zero_lt_one
     have h1 := p₁.bDepth_le_dagMaxDepth hlt
     rw [← List.getLast_eq_getElem p₁.nonempty, p₁.concl_eq] at h1
-    dsimp only [BForm.bDepth] at h1; omega
+    dsimp only [BForm.bDepth] at h1
+    exact Nat.le_trans (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_succ _)) (Nat.le_trans h1 hd1)
   refine ⟨dagMP p₁ p₂, ?_, ?_⟩
-  · rw [dagMP_depth]; omega
-  · rw [dagMP_size]; omega
+  · rw [dagMP_depth]; exact Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨hd1, hd2⟩, hψd⟩
+  · rw [dagMP_size]; exact Nat.add_le_add_right (Nat.add_le_add hs1 hs2) _
+
+private theorem axTop_der (d : Nat) : DAGDerives d 1 .top :=
+  DAGDerives.ax .axTop (Nat.zero_le d) (Nat.le_refl 1)
+
+private theorem axBotE_der {d : Nat} (Q : BForm) (hd : Q.bDepth + 1 ≤ d) :
+    DAGDerives d (Q.bSize + 2) (.imp .bot Q) :=
+  DAGDerives.ax (.axBotE Q)
+    (by dsimp only [FregeAxiom.formula, BForm.bDepth]; omega)
+    (by dsimp only [FregeAxiom.formula, BForm.bSize]; omega)
+
+private theorem axK_der {d : Nat} (A B : BForm) (hd : max A.bDepth B.bDepth + 2 ≤ d) :
+    DAGDerives d (2 * A.bSize + B.bSize + 2) (.imp A (.imp B A)) :=
+  DAGDerives.ax (.axK A B)
+    (by dsimp only [FregeAxiom.formula, BForm.bDepth]; omega)
+    (by dsimp only [FregeAxiom.formula, BForm.bSize]; omega)
+
+private theorem axS_der {d : Nat} (A B C : BForm) (hd : max A.bDepth (max B.bDepth C.bDepth) + 3 ≤ d) :
+    DAGDerives d (3 * A.bSize + 2 * B.bSize + 2 * C.bSize + 6)
+      (.imp (.imp A (.imp B C)) (.imp (.imp A B) (.imp A C))) :=
+  DAGDerives.ax (.axS A B C)
+    (by dsimp only [FregeAxiom.formula, BForm.bDepth]; omega)
+    (by dsimp only [FregeAxiom.formula, BForm.bSize]; omega)
+
+private theorem axAndI_der {d : Nat} (A B : BForm) (hd : max A.bDepth B.bDepth + 3 ≤ d) :
+    DAGDerives d (2 * A.bSize + 2 * B.bSize + 3) (.imp A (.imp B (.and A B))) :=
+  DAGDerives.ax (.axAndI A B)
+    (by dsimp only [FregeAxiom.formula, BForm.bDepth]; omega)
+    (by dsimp only [FregeAxiom.formula, BForm.bSize]; omega)
+
+private theorem axAndEL_der {d : Nat} (A B : BForm) (hd : max A.bDepth B.bDepth + 2 ≤ d) :
+    DAGDerives d (2 * A.bSize + B.bSize + 2) (.imp (.and A B) A) :=
+  DAGDerives.ax (.axAndEL A B)
+    (by dsimp only [FregeAxiom.formula, BForm.bDepth]; omega)
+    (by dsimp only [FregeAxiom.formula, BForm.bSize]; omega)
+
+private theorem axAndER_der {d : Nat} (A B : BForm) (hd : max A.bDepth B.bDepth + 2 ≤ d) :
+    DAGDerives d (A.bSize + 2 * B.bSize + 2) (.imp (.and A B) B) :=
+  DAGDerives.ax (.axAndER A B)
+    (by dsimp only [FregeAxiom.formula, BForm.bDepth]; omega)
+    (by dsimp only [FregeAxiom.formula, BForm.bSize]; omega)
+
+private theorem axOrIL_der {d : Nat} (A B : BForm) (hd : max A.bDepth B.bDepth + 2 ≤ d) :
+    DAGDerives d (2 * A.bSize + B.bSize + 2) (.imp A (.or A B)) :=
+  DAGDerives.ax (.axOrIL A B)
+    (by dsimp only [FregeAxiom.formula, BForm.bDepth]; omega)
+    (by dsimp only [FregeAxiom.formula, BForm.bSize]; omega)
+
+private theorem axOrIR_der {d : Nat} (A B : BForm) (hd : max A.bDepth B.bDepth + 2 ≤ d) :
+    DAGDerives d (A.bSize + 2 * B.bSize + 2) (.imp B (.or A B)) :=
+  DAGDerives.ax (.axOrIR A B)
+    (by dsimp only [FregeAxiom.formula, BForm.bDepth]; omega)
+    (by dsimp only [FregeAxiom.formula, BForm.bSize]; omega)
+
+private theorem axOrE_der {d : Nat} (A B Q : BForm) (hd : max A.bDepth (max B.bDepth Q.bDepth) + 4 ≤ d) :
+    DAGDerives d (2 * A.bSize + 2 * B.bSize + 3 * Q.bSize + 6)
+      (.imp (.imp A Q) (.imp (.imp B Q) (.imp (.or A B) Q))) :=
+  DAGDerives.ax (.axOrE A B Q)
+    (by dsimp only [FregeAxiom.formula, BForm.bDepth]; omega)
+    (by dsimp only [FregeAxiom.formula, BForm.bSize]; omega)
+
+private theorem axNegE_der {d : Nat} (A : BForm) (hd : A.bDepth + 3 ≤ d) :
+    DAGDerives d (2 * A.bSize + 4) (.imp (.neg A) (.imp A .bot)) :=
+  DAGDerives.ax (.axNegE A)
+    (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
+    (by simp only [FregeAxiom.formula, BForm.bSize]; omega)
+
+private theorem axNegI_der {d : Nat} (A : BForm) (hd : A.bDepth + 2 ≤ d) :
+    DAGDerives d (2 * A.bSize + 4) (.imp (.imp A .bot) (.neg A)) :=
+  DAGDerives.ax (.axNegI A)
+    (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
+    (by simp only [FregeAxiom.formula, BForm.bSize]; omega)
+
+private theorem axDNE_der {d : Nat} (A : BForm) (hd : A.bDepth + 3 ≤ d) :
+    DAGDerives d (2 * A.bSize + 4) (.imp (.neg (.neg A)) A) :=
+  DAGDerives.ax (.axDNE A)
+    (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
+    (by simp only [FregeAxiom.formula, BForm.bSize]; omega)
 
 /-- Identity schema `⊢ φ → φ` in `DAGDerives`. -/
 theorem dag_id {d : Nat} (φ : BForm) (hd : φ.bDepth + 4 ≤ d) :
@@ -382,17 +533,25 @@ theorem dag_syl {d s₁ s₂ : Nat} {A B C : BForm}
     DAGDerives.ofTree (tfImpSyl A B C) (Nat.le_trans hdt hd) hst
   have hmid := (ht.mp h₂).mp h₁
   refine hmid.mono (Nat.le_refl d) ?_
-  simp only [BForm.bSize]; omega
+  dsimp only [BForm.bSize]
+  have hle : 80 * (A.bSize + B.bSize + C.bSize) + 120 + s₂ +
+      (A.bSize + B.bSize + 1 + (A.bSize + C.bSize + 1) + 1) +
+      s₁ + (A.bSize + C.bSize + 1) ≤ s₁ + s₂ + 90 * (A.bSize + B.bSize + C.bSize) + 130 := by
+    clear * -; omega
+  exact hle
 
 /-- Weakening under implication (`⊢ ψ` ⇒ `⊢ φ → ψ`) in `DAGDerives`. -/
 theorem dag_weaken {d s : Nat} (φ : BForm) {ψ : BForm} (h : DAGDerives d s ψ)
     (hd : max φ.bDepth ψ.bDepth + 2 ≤ d) :
     DAGDerives d (s + 4 * (φ.bSize + ψ.bSize) + 4) (.imp φ ψ) := by
-  have hax : DAGDerives d (2 * ψ.bSize + φ.bSize + 2) (.imp ψ (.imp φ ψ)) :=
-    DAGDerives.ax (.axK ψ φ) (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-      (by simp only [FregeAxiom.formula, BForm.bSize]; omega)
+  have hax := axK_der (d := d) ψ φ (Nat.max_comm φ.bDepth ψ.bDepth ▸ hd)
   refine (hax.mp h).mono (Nat.le_refl d) ?_
-  simp only [BForm.bSize]; omega
+  dsimp only [BForm.bSize]
+  have h1 : 2 * ψ.bSize + φ.bSize + 2 + s + (φ.bSize + ψ.bSize + 1) =
+      s + (2 * φ.bSize + 3 * ψ.bSize + 3) := by
+    simp only [Nat.succ_mul, Nat.zero_mul]; ac_rfl
+  have h2 : 2 * φ.bSize + 3 * ψ.bSize + 3 ≤ 4 * (φ.bSize + ψ.bSize) + 4 := by clear * -; omega
+  rw [h1, Nat.add_assoc s]; exact Nat.add_le_add_left h2 s
 
 /-- Closed 2-premise application under context `H`: given `⊢ P → Q → R`, `⊢ H → P`, and
 `⊢ H → Q`, derives `⊢ H → R` with strictly additive size `s₀ + s₁ + s₂ + O(size)`. -/
@@ -403,13 +562,10 @@ theorem dag_apply2_under {d s₀ s₁ s₂ : Nat} {H P Q R : BForm}
     (hd : max H.bDepth (max P.bDepth (max Q.bDepth R.bDepth)) + 10 ≤ d) :
     DAGDerives d (s₀ + s₁ + s₂ + 120 * (H.bSize + P.bSize + Q.bSize + R.bSize) + 280)
       (.imp H R) := by
-  have h1' := dag_syl h₁ h₀ (by simp only [BForm.bDepth]; omega)
-  have hS := DAGDerives.ax (.axS H Q R) (d := d)
-    (s := 4 * (H.bSize + Q.bSize + R.bSize) + 12)
-    (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-    (by simp only [FregeAxiom.formula, BForm.bSize]; omega)
+  have h1' := dag_syl h₁ h₀ (by dsimp only [BForm.bDepth]; omega)
+  have hS := axS_der (d := d) H Q R (by omega)
   refine ((hS.mp h1').mp h₂).mono (Nat.le_refl d) ?_
-  simp only [BForm.bSize]; omega
+  simp only [BForm.bSize]; clear * -; omega
 
 /-- Closed premise-swap schema `⊢ (A → B → C) → (B → A → C)`. -/
 private def tfImpFlip (A B C : BForm) :
@@ -440,7 +596,7 @@ private theorem tfImpFlip_bounds (A B C : BForm) :
   have hss := tfSyl_size (.ax (.axS A B C)) pm
   simp only [TreeFregeProof.treeMaxDepth, TreeFregeProof.treeSize, FregeAxiom.formula,
     BForm.bDepth, BForm.bSize] at hd0 hs0 hdf hsf hds hss
-  exact ⟨by omega, by omega⟩
+  exact ⟨by clear * - hd0 hdf hdm hds; omega, by clear * - hs0 hsf hsm hss; omega⟩
 
 /-- Premise flip (`⊢ A → B → C` ⇒ `⊢ B → A → C`) in `DAGDerives`. -/
 theorem dag_flip {d s : Nat} {A B C : BForm} (h : DAGDerives d s (.imp A (.imp B C)))
@@ -449,46 +605,36 @@ theorem dag_flip {d s : Nat} {A B C : BForm} (h : DAGDerives d s (.imp A (.imp B
   have ⟨hdt, hst⟩ := tfImpFlip_bounds A B C
   have ht := DAGDerives.ofTree (tfImpFlip A B C) (Nat.le_trans hdt hd) hst
   refine (ht.mp h).mono (Nat.le_refl d) ?_
-  simp only [BForm.bSize]; omega
+  simp only [BForm.bSize]; clear * -; omega
 
 /-- Additive conjunction introduction under context `H` (`H → A`, `H → B` ⇒ `H → A ∧ B`). -/
 theorem dag_andI_under {d s₁ s₂ : Nat} {H A B : BForm}
     (h₁ : DAGDerives d s₁ (.imp H A)) (h₂ : DAGDerives d s₂ (.imp H B))
     (hd : max H.bDepth (max A.bDepth B.bDepth) + 12 ≤ d) :
     DAGDerives d (s₁ + s₂ + 420 * (H.bSize + A.bSize + B.bSize) + 520) (.imp H (.and A B)) := by
-  have hax := DAGDerives.ax (.axAndI A B) (d := d) (s := 2 * A.bSize + 2 * B.bSize + 3)
-    (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-    (by simp only [FregeAxiom.formula, BForm.bSize]; omega)
-  have h1' := dag_syl h₁ hax (by simp only [BForm.bDepth]; omega)
-  have hS := DAGDerives.ax (.axS H B (.and A B)) (d := d)
-    (s := 4 * H.bSize + 4 * A.bSize + 6 * B.bSize + 16)
-    (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-    (by simp only [FregeAxiom.formula, BForm.bSize]; omega)
+  have hax := axAndI_der (d := d) A B (by omega)
+  have h1' := dag_syl h₁ hax (by dsimp only [BForm.bDepth]; omega)
+  have hS := axS_der (d := d) H B (.and A B) (by dsimp only [BForm.bDepth]; omega)
   refine ((hS.mp h1').mp h₂).mono (Nat.le_refl d) ?_
-  simp only [BForm.bSize]; omega
+  simp only [BForm.bSize]; clear * -; omega
 
 /-- Additive unconditional conjunction introduction (`A`, `B` ⇒ `A ∧ B`). -/
 theorem dag_andI {d s₁ s₂ : Nat} {A B : BForm}
     (h₁ : DAGDerives d s₁ A) (h₂ : DAGDerives d s₂ B)
     (hd : max A.bDepth B.bDepth + 3 ≤ d) :
     DAGDerives d (s₁ + s₂ + 10 * (A.bSize + B.bSize) + 10) (.and A B) := by
-  have hax := DAGDerives.ax (.axAndI A B) (d := d) (s := 2 * A.bSize + 2 * B.bSize + 3)
-    (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-    (by simp only [FregeAxiom.formula, BForm.bSize]; omega)
+  have hax := axAndI_der (d := d) A B hd
   refine ((hax.mp h₁).mp h₂).mono (Nat.le_refl d) ?_
-  simp only [BForm.bSize]; omega
+  simp only [BForm.bSize]; clear * -; omega
 
 /-- Additive disjunction elimination (`A → Q`, `B → Q` ⇒ `A ∨ B → Q`). -/
 theorem dag_orE {d s₁ s₂ : Nat} {A B Q : BForm}
     (h₁ : DAGDerives d s₁ (.imp A Q)) (h₂ : DAGDerives d s₂ (.imp B Q))
     (hd : max A.bDepth (max B.bDepth Q.bDepth) + 4 ≤ d) :
     DAGDerives d (s₁ + s₂ + 12 * (A.bSize + B.bSize + Q.bSize) + 16) (.imp (.or A B) Q) := by
-  have hax := DAGDerives.ax (.axOrE A B Q) (d := d)
-    (s := 2 * A.bSize + 2 * B.bSize + 3 * Q.bSize + 6)
-    (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-    (by simp only [FregeAxiom.formula, BForm.bSize]; omega)
+  have hax := axOrE_der (d := d) A B Q hd
   refine ((hax.mp h₁).mp h₂).mono (Nat.le_refl d) ?_
-  simp only [BForm.bSize]; omega
+  simp only [BForm.bSize]; clear * -; omega
 
 /-- Additive curried disjunction elimination under context `H`
 (`H → A → Q`, `H → B → Q` ⇒ `H → (A ∨ B) → Q`). -/
@@ -502,7 +648,7 @@ theorem dag_orE_under {d s₁ s₂ : Nat} {H A B Q : BForm}
   have hor := dag_orE hf1 hf2 (by simp only [BForm.bDepth]; omega)
   have hback := dag_flip hor (by simp only [BForm.bDepth]; omega)
   refine hback.mono (Nat.le_refl d) ?_
-  simp only [BForm.bSize]; omega
+  simp only [BForm.bSize]; clear * -; omega
 
 /-- Currying (`A ∧ B → C` ⇒ `A → B → C`) in `DAGDerives`. -/
 theorem dag_curry {d s : Nat} {A B C : BForm} (h : DAGDerives d s (.imp (.and A B) C))
@@ -511,70 +657,46 @@ theorem dag_curry {d s : Nat} {A B C : BForm} (h : DAGDerives d s (.imp (.and A 
   have ⟨hdt, hst⟩ := tfImpSyl_bounds B (.and A B) C
   have hsyl := (DAGDerives.ofTree (tfImpSyl B (.and A B) C)
     (by simp only [BForm.bDepth] at hdt; omega) hst).mp h
-  have hfin := dag_syl (DAGDerives.ax (.axAndI A B) (d := d) (s := 2 * A.bSize + 2 * B.bSize + 3)
-    (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-    (by simp only [FregeAxiom.formula, BForm.bSize]; omega)) hsyl
-    (by simp only [BForm.bDepth]; omega)
+  have hfin := dag_syl (axAndI_der (d := d) A B (by omega)) hsyl (by simp only [BForm.bDepth]; omega)
   refine hfin.mono (Nat.le_refl d) ?_
-  simp only [BForm.bSize]; omega
+  simp only [BForm.bSize]; clear * -; omega
 
 /-- Uncurrying (`A → B → C` ⇒ `A ∧ B → C`) in `DAGDerives`. -/
 theorem dag_uncurry {d s : Nat} {A B C : BForm} (h : DAGDerives d s (.imp A (.imp B C)))
     (hd : max A.bDepth (max B.bDepth C.bDepth) + 12 ≤ d) :
     DAGDerives d (s + 400 * (A.bSize + B.bSize + C.bSize) + 600) (.imp (.and A B) C) := by
-  have hEL := DAGDerives.ax (.axAndEL A B) (d := d) (s := 2 * A.bSize + B.bSize + 2)
-    (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-    (by simp only [FregeAxiom.formula, BForm.bSize]; omega)
-  have hER := DAGDerives.ax (.axAndER A B) (d := d) (s := A.bSize + 2 * B.bSize + 2)
-    (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-    (by simp only [FregeAxiom.formula, BForm.bSize]; omega)
+  have hEL := axAndEL_der (d := d) A B (by omega)
+  have hER := axAndER_der (d := d) A B (by omega)
   have h1 := dag_syl hEL h (by simp only [BForm.bDepth]; omega)
-  have hS := DAGDerives.ax (.axS (.and A B) B C) (d := d)
-    (s := 6 * (A.bSize + B.bSize + C.bSize) + 16)
-    (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-    (by simp only [FregeAxiom.formula, BForm.bSize]; omega)
+  have hS := axS_der (d := d) (.and A B) B C (by simp only [BForm.bDepth]; omega)
   refine ((hS.mp h1).mp hER).mono (Nat.le_refl d) ?_
-  simp only [BForm.bSize]; omega
+  simp only [BForm.bSize]; clear * -; omega
 
 /-- Contraposition (`A → B` ⇒ `¬B → ¬A`) in `DAGDerives`. -/
 theorem dag_contra {d s : Nat} {A B : BForm} (h : DAGDerives d s (.imp A B))
     (hd : max A.bDepth B.bDepth + 30 ≤ d) :
     DAGDerives d (s + 11000 * (A.bSize + B.bSize) + 18000) (.imp (.neg B) (.neg A)) := by
-  have hnegE := DAGDerives.ax (.axNegE B) (d := d) (s := 2 * B.bSize + 4)
-    (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-    (by simp only [FregeAxiom.formula, BForm.bSize]; omega)
-  have h1 := dag_syl h (dag_flip hnegE (by simp only [BForm.bDepth]; omega))
-    (by simp only [BForm.bDepth]; omega)
+  have hnegE := dag_flip (axNegE_der (d := d) B (by omega)) (by simp only [BForm.bDepth]; omega)
+  have h1 := dag_syl h hnegE (by simp only [BForm.bDepth]; omega)
   have h2 := dag_flip h1 (by simp only [BForm.bDepth]; omega)
-  have h3 := dag_syl h2 (DAGDerives.ax (.axNegI A) (d := d) (s := 2 * A.bSize + 4)
-    (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-    (by simp only [FregeAxiom.formula, BForm.bSize]; omega))
-    (by simp only [BForm.bDepth]; omega)
+  have h3 := dag_syl h2 (axNegI_der (d := d) A (by omega)) (by simp only [BForm.bDepth]; omega)
   refine h3.mono (Nat.le_refl d) ?_
-  simp only [BForm.bSize]; omega
+  simp only [BForm.bSize]; clear * -; omega
 
 /-- Classical case split (`φ → ψ`, `¬φ → ψ` ⇒ `ψ`) in `DAGDerives`. -/
 theorem dag_caseSplit {d s₁ s₂ : Nat} {φ ψ : BForm}
     (h₁ : DAGDerives d s₁ (.imp φ ψ)) (h₂ : DAGDerives d s₂ (.imp (.neg φ) ψ))
     (hd : max φ.bDepth ψ.bDepth + 30 ≤ d) :
     DAGDerives d (s₁ + s₂ + 13000 * (φ.bSize + ψ.bSize) + 22000) ψ := by
-  have hnegE_ψ := DAGDerives.ax (.axNegE ψ) (d := d) (s := 2 * ψ.bSize + 4)
-    (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-    (by simp only [FregeAxiom.formula, BForm.bSize]; omega)
+  have hnegE_ψ := axNegE_der (d := d) ψ (by omega)
   have h3 := dag_contra h₁ hd
   have h4 := dag_syl h3 h₂ (by simp only [BForm.bDepth]; omega)
-  have hS := DAGDerives.ax (.axS (.neg ψ) ψ .bot) (d := d) (s := 5 * ψ.bSize + 15)
-    (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-    (by simp only [FregeAxiom.formula, BForm.bSize]; omega)
+  have hS := axS_der (d := d) (.neg ψ) ψ .bot (by simp only [BForm.bDepth]; omega)
   have hbot := (hS.mp hnegE_ψ).mp h4
-  have hnn := (DAGDerives.ax (.axNegI (.neg ψ)) (d := d) (s := 2 * ψ.bSize + 6)
-    (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-    (by simp only [FregeAxiom.formula, BForm.bSize]; omega)).mp hbot
-  have hfin := (DAGDerives.ax (.axDNE ψ) (d := d) (s := 2 * ψ.bSize + 4)
-    (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-    (by simp only [FregeAxiom.formula, BForm.bSize]; omega)).mp hnn
+  have hnn := (axNegI_der (d := d) (.neg ψ) (by simp only [BForm.bDepth]; omega)).mp hbot
+  have hfin := (axDNE_der (d := d) ψ (by omega)).mp hnn
   refine hfin.mono (Nat.le_refl d) ?_
-  simp only [BForm.bSize]; omega
+  simp only [BForm.bSize]; clear * -; omega
 
 /-- Biconditional introduction (`A → B`, `B → A` ⇒ `A ↔ B`) in `DAGDerives`. -/
 theorem dag_iff_intro {d s₁ s₂ : Nat} {A B : BForm}
@@ -582,16 +704,13 @@ theorem dag_iff_intro {d s₁ s₂ : Nat} {A B : BForm}
     (hd : max A.bDepth B.bDepth + 4 ≤ d) :
     DAGDerives d (s₁ + s₂ + 20 * (A.bSize + B.bSize) + 40) (A.iff B) := by
   refine (dag_andI h₁ h₂ (by simp only [BForm.bDepth]; omega)).mono (Nat.le_refl d) ?_
-  simp only [BForm.bSize]; omega
+  simp only [BForm.bSize]; clear * -; omega
 
 /-- Left projection of biconditional (`A ↔ B` ⇒ `A → B`) in `DAGDerives`. -/
 theorem dag_iff_mp {d s : Nat} {A B : BForm} (h : DAGDerives d s (A.iff B))
     (hd : max A.bDepth B.bDepth + 4 ≤ d) :
     DAGDerives d (s + 4 * (A.bSize + B.bSize) + 8) (.imp A B) := by
-  have hax := DAGDerives.ax (.axAndEL (.imp A B) (.imp B A)) (d := d)
-    (s := 3 * A.bSize + 3 * B.bSize + 5)
-    (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-    (by simp only [FregeAxiom.formula, BForm.bSize]; omega)
+  have hax := axAndEL_der (d := d) (.imp A B) (.imp B A) (by simp only [BForm.bDepth]; omega)
   refine (hax.mp h).mono (Nat.le_refl d) ?_
   simp only [BForm.bSize]; omega
 
@@ -599,10 +718,7 @@ theorem dag_iff_mp {d s : Nat} {A B : BForm} (h : DAGDerives d s (A.iff B))
 theorem dag_iff_mpr {d s : Nat} {A B : BForm} (h : DAGDerives d s (A.iff B))
     (hd : max A.bDepth B.bDepth + 4 ≤ d) :
     DAGDerives d (s + 4 * (A.bSize + B.bSize) + 8) (.imp B A) := by
-  have hax := DAGDerives.ax (.axAndER (.imp A B) (.imp B A)) (d := d)
-    (s := 3 * A.bSize + 3 * B.bSize + 5)
-    (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-    (by simp only [FregeAxiom.formula, BForm.bSize]; omega)
+  have hax := axAndER_der (d := d) (.imp A B) (.imp B A) (by simp only [BForm.bDepth]; omega)
   refine (hax.mp h).mono (Nat.le_refl d) ?_
   simp only [BForm.bSize]; omega
 
@@ -702,34 +818,25 @@ theorem BSchema.bDepth_toBForm_le (env : Nat → BForm) (D : Nat)
       simp only [toBForm, sDepth, BForm.bDepth]; omega
 
 private theorem dag_neg_bot {d : Nat} (hd : 5 ≤ d) : DAGDerives d 60 (.neg .bot) := by
-  have h1 := dag_id (d := d) .bot (by simp only [BForm.bDepth]; omega)
-  have h2 := DAGDerives.ax (.axNegI .bot) (d := d) (s := 6)
-    (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-    (by simp only [FregeAxiom.formula, BForm.bSize]; omega)
-  refine (h2.mp h1).mono (Nat.le_refl d) ?_
-  simp only [BForm.bSize]; omega
+  have h1 := dag_id (d := d) .bot (Nat.le_trans (by decide) hd)
+  have h2 := axNegI_der (d := d) .bot (Nat.le_trans (by decide) hd)
+  exact (h2.mp h1).mono (Nat.le_refl d) (by decide)
 
 private theorem dag_dni {d : Nat} (A : BForm) (hd : A.bDepth + 32 ≤ d) :
     DAGDerives d (8000 * A.bSize + 12000) (.imp A (.neg (.neg A))) := by
-  have h1 := DAGDerives.ax (.axNegE A) (d := d) (s := 2 * A.bSize + 4)
-    (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-    (by simp only [FregeAxiom.formula, BForm.bSize]; omega)
+  have h1 := axNegE_der (d := d) A (by omega)
   have h2 := dag_flip h1 (by simp only [BForm.bDepth]; omega)
-  have h3 := dag_syl h2 (DAGDerives.ax (.axNegI (.neg A)) (d := d) (s := 2 * A.bSize + 6)
-    (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-    (by simp only [FregeAxiom.formula, BForm.bSize]; omega))
+  have h3 := dag_syl h2 (axNegI_der (d := d) (.neg A) (by simp only [BForm.bDepth]; omega))
     (by simp only [BForm.bDepth]; omega)
   refine h3.mono (Nat.le_refl d) ?_
-  simp only [BForm.bSize]; omega
+  simp only [BForm.bSize]; clear * -; omega
 
 private theorem dag_neg_imp_of_pos_neg {d s₁ s₂ : Nat} {H A B : BForm}
     (h₁ : DAGDerives d s₁ (.imp H A)) (h₂ : DAGDerives d s₂ (.imp H (.neg B)))
     (hd : max H.bDepth (max A.bDepth B.bDepth) + 36 ≤ d) :
     DAGDerives d (s₁ + s₂ + 24000 * (H.bSize + A.bSize + B.bSize) + 32000)
       (.imp H (.neg (.imp A B))) := by
-  have hnegE := DAGDerives.ax (.axNegE B) (d := d) (s := 2 * B.bSize + 4)
-    (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-    (by simp only [FregeAxiom.formula, BForm.bSize]; omega)
+  have hnegE := axNegE_der (d := d) B (by omega)
   have hnb := dag_syl h₂ hnegE (by simp only [BForm.bDepth]; omega)
   have ⟨hds, hss⟩ := tfImpSyl_bounds A B .bot
   have hsylB := DAGDerives.ofTree (d := d) (tfImpSyl A B .bot)
@@ -737,39 +844,29 @@ private theorem dag_neg_imp_of_pos_neg {d s₁ s₂ : Nat} {H A B : BForm}
     (by simp only [BForm.bSize] at hss; exact hss)
   have hH_ab_aBot := dag_syl hnb hsylB (by simp only [BForm.bDepth]; omega)
   have hflip1 := dag_flip hH_ab_aBot (by simp only [BForm.bDepth]; omega)
-  have hS := DAGDerives.ax (.axS H A .bot) (d := d) (s := 4 * (H.bSize + A.bSize) + 16)
-    (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-    (by simp only [FregeAxiom.formula, BForm.bSize]; omega)
+  have hS := axS_der (d := d) H A .bot (by simp only [BForm.bDepth]; omega)
   have h1 := dag_syl hflip1 hS (by simp only [BForm.bDepth]; omega)
   have h2 := (dag_flip h1 (by simp only [BForm.bDepth]; omega)).mp h₁
   have h3 := dag_flip h2 (by simp only [BForm.bDepth]; omega)
-  have h4 := dag_syl h3 (DAGDerives.ax (.axNegI (.imp A B)) (d := d)
-    (s := 2 * (A.bSize + B.bSize) + 6)
-    (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-    (by simp only [FregeAxiom.formula, BForm.bSize]; omega))
+  have h4 := dag_syl h3 (axNegI_der (d := d) (.imp A B) (by simp only [BForm.bDepth]; omega))
     (by simp only [BForm.bDepth]; omega)
   refine h4.mono (Nat.le_refl d) ?_
-  have := H.bSize_pos; have := A.bSize_pos; have := B.bSize_pos
-  simp only [BForm.bSize]; omega
+  have hH := H.bSize_pos; have hA := A.bSize_pos; have hB := B.bSize_pos
+  simp only [BForm.bSize]; clear * - hH hA hB; omega
 
 private theorem dag_neg_or_of_neg_neg {d s₁ s₂ : Nat} {H A B : BForm}
     (h₁ : DAGDerives d s₁ (.imp H (.neg A))) (h₂ : DAGDerives d s₂ (.imp H (.neg B)))
     (hd : max H.bDepth (max A.bDepth B.bDepth) + 36 ≤ d) :
     DAGDerives d (s₁ + s₂ + 18000 * (H.bSize + A.bSize + B.bSize) + 32000)
       (.imp H (.neg (.or A B))) := by
-  have ha := dag_syl h₁ (DAGDerives.ax (.axNegE A) (d := d) (s := 2 * A.bSize + 4)
-    (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-    (by simp only [FregeAxiom.formula, BForm.bSize]; omega)) (by simp only [BForm.bDepth]; omega)
-  have hb := dag_syl h₂ (DAGDerives.ax (.axNegE B) (d := d) (s := 2 * B.bSize + 4)
-    (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-    (by simp only [FregeAxiom.formula, BForm.bSize]; omega)) (by simp only [BForm.bDepth]; omega)
-  have hor := dag_orE_under ha hb (by simp only [BForm.bDepth]; omega)
-  have hfin := dag_syl hor (DAGDerives.ax (.axNegI (.or A B)) (d := d)
-    (s := 2 * (A.bSize + B.bSize) + 6)
-    (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-    (by simp only [FregeAxiom.formula, BForm.bSize]; omega)) (by simp only [BForm.bDepth]; omega)
+  have ha := dag_syl h₁ (axNegE_der (d := d) A (by omega)) (by simp only [BForm.bDepth]; omega)
+  have hb := dag_syl h₂ (axNegE_der (d := d) B (by omega)) (by simp only [BForm.bDepth]; omega)
+  have horE := axOrE_der (d := d) A B .bot (by simp only [BForm.bDepth]; omega)
+  have hor := dag_apply2_under horE ha hb (by simp only [BForm.bDepth]; omega)
+  have hfin := dag_syl hor (axNegI_der (d := d) (.or A B) (by simp only [BForm.bDepth]; omega))
+    (by simp only [BForm.bDepth]; omega)
   refine hfin.mono (Nat.le_refl d) ?_
-  simp only [BForm.bSize]; omega
+  simp only [BForm.bSize]; clear * -; omega
 
 /-- Check that all atom indices appearing in a `BSchema` are strictly below `k`. -/
 def BSchema.atomsLt (k : Nat) : BSchema → Bool
@@ -788,41 +885,42 @@ def bschemaSizeMul (k sSize : Nat) : Nat → Nat
   | m + 1 => 2 * bschemaSizeMul k sSize m + 80000 * (k + sSize + 6)
 
 private theorem bschema_budget_un_step (sa sA hS S s1 : Nat)
-    (h1 : s1 ≤ sa * (sA + 32000 * (hS + sa * S) + 40000)) (h1S : 1 ≤ S) :
+    (h1 : s1 ≤ sa * (sA + 32000 * (hS + sa * S) + 40000)) (_h1S : 1 ≤ S) :
     s1 + 26000 * (hS + sa * S) + 34000 ≤
       (sa + 1) * (sA + 32000 * (hS + (sa + 1) * S) + 40000) := by
   have hpa : sa * (sA + 32000 * (hS + sa * S) + 40000) ≤
       sa * (sA + 32000 * (hS + (sa + 1) * S) + 40000) :=
-    Nat.mul_le_mul_left sa (by
-      have := Nat.mul_le_mul_right S (show sa ≤ sa + 1 by omega); omega)
-  have htot : (sa + 1) * (sA + 32000 * (hS + (sa + 1) * S) + 40000) =
-      sa * (sA + 32000 * (hS + (sa + 1) * S) + 40000) +
-      (sA + 32000 * (hS + (sa + 1) * S) + 40000) := by
-    rw [Nat.add_mul, Nat.one_mul]
-  have hS_exp : (sa + 1) * S = sa * S + S := by rw [Nat.add_mul, Nat.one_mul]
-  omega
+    Nat.mul_le_mul_left sa (Nat.add_le_add_right (Nat.add_le_add_left
+      (Nat.mul_le_mul_left _ (Nat.add_le_add_left (Nat.mul_le_mul_right S (Nat.le_succ sa)) hS)) _) _)
+  have htail : 26000 * (hS + sa * S) + 34000 ≤ sA + 32000 * (hS + (sa + 1) * S) + 40000 := by
+    have hm : 26000 * (hS + sa * S) ≤ 32000 * (hS + (sa + 1) * S) :=
+      Nat.mul_le_mul (by decide) (Nat.add_le_add_left (Nat.mul_le_mul_right S (Nat.le_succ sa)) hS)
+    exact Nat.le_trans (Nat.add_le_add hm (by decide : 34000 ≤ 40000))
+      (Nat.add_le_add_right (Nat.le_add_left _ sA) 40000)
+  rw [Nat.add_mul, Nat.one_mul, Nat.add_assoc s1]
+  exact Nat.add_le_add (Nat.le_trans h1 hpa) htail
 
 private theorem bschema_budget_bin_step (sa sb sA hS S s1 s2 : Nat)
     (h1 : s1 ≤ sa * (sA + 32000 * (hS + sa * S) + 40000))
-    (h2 : s2 ≤ sb * (sA + 32000 * (hS + sb * S) + 40000)) (h1S : 1 ≤ S) :
+    (h2 : s2 ≤ sb * (sA + 32000 * (hS + sb * S) + 40000)) (_h1S : 1 ≤ S) :
     s1 + s2 + 26000 * (hS + sa * S + sb * S) + 34000 ≤
       (sa + sb + 1) * (sA + 32000 * (hS + (sa + sb + 1) * S) + 40000) := by
-  have hpa : sa * (sA + 32000 * (hS + sa * S) + 40000) ≤
-      sa * (sA + 32000 * (hS + (sa + sb + 1) * S) + 40000) :=
-    Nat.mul_le_mul_left sa (by
-      have := Nat.mul_le_mul_right S (show sa ≤ sa + sb + 1 by omega); omega)
-  have hpb : sb * (sA + 32000 * (hS + sb * S) + 40000) ≤
-      sb * (sA + 32000 * (hS + (sa + sb + 1) * S) + 40000) :=
-    Nat.mul_le_mul_left sb (by
-      have := Nat.mul_le_mul_right S (show sb ≤ sa + sb + 1 by omega); omega)
-  have htot : (sa + sb + 1) * (sA + 32000 * (hS + (sa + sb + 1) * S) + 40000) =
-      sa * (sA + 32000 * (hS + (sa + sb + 1) * S) + 40000) +
-      sb * (sA + 32000 * (hS + (sa + sb + 1) * S) + 40000) +
-      (sA + 32000 * (hS + (sa + sb + 1) * S) + 40000) := by
-    rw [Nat.add_mul, Nat.add_mul, Nat.one_mul]
-  have hS_exp : (sa + sb + 1) * S = sa * S + sb * S + S := by
-    rw [Nat.add_mul, Nat.add_mul, Nat.one_mul]
-  omega
+  have hpa : s1 ≤ sa * (sA + 32000 * (hS + (sa + sb + 1) * S) + 40000) :=
+    Nat.le_trans h1 (Nat.mul_le_mul_left sa (Nat.add_le_add_right (Nat.add_le_add_left
+      (Nat.mul_le_mul_left _ (Nat.add_le_add_left (Nat.mul_le_mul_right S le_add3_1) hS)) _) _))
+  have hpb : s2 ≤ sb * (sA + 32000 * (hS + (sa + sb + 1) * S) + 40000) :=
+    Nat.le_trans h2 (Nat.mul_le_mul_left sb (Nat.add_le_add_right (Nat.add_le_add_left
+      (Nat.mul_le_mul_left _ (Nat.add_le_add_left (Nat.mul_le_mul_right S le_add3_2) hS)) _) _))
+  have hS_exp : (sa + sb + 1) * S = sa * S + sb * S + S := by rw [Nat.add_mul, Nat.add_mul, Nat.one_mul]
+  have htail : 26000 * (hS + sa * S + sb * S) + 34000 ≤
+      sA + 32000 * (hS + (sa + sb + 1) * S) + 40000 := by
+    rw [hS_exp]
+    have hm : 26000 * (hS + sa * S + sb * S) ≤ 32000 * (hS + (sa * S + sb * S + S)) :=
+      Nat.mul_le_mul (by decide) (by rw [Nat.add_assoc hS]; exact Nat.add_le_add_left (Nat.le_add_right _ S) hS)
+    exact Nat.le_trans (Nat.add_le_add hm (by decide : 34000 ≤ 40000))
+      (Nat.add_le_add_right (Nat.le_add_left _ sA) 40000)
+  rw [Nat.add_mul, Nat.add_mul, Nat.one_mul, Nat.add_assoc (s1 + s2)]
+  exact Nat.add_le_add (Nat.add_le_add hpa hpb) htail
 
 /-- Single-valuation evaluation of any `BSchema` inside `DAGDerives`: if every atom `i < k` is
 decided under context `H` according to `v i`, then `s.toBForm env` is decided under `H` according
@@ -836,17 +934,16 @@ theorem dag_eval_bschema (k : Nat) (env : Nat → BForm) (v : Nat → Bool) (H :
         (.imp H (if s.eval v then s.toBForm env else .neg (s.toBForm env)))
   | .atom i, hlt, _ =>
       (hatom i (by simpa [BSchema.atomsLt] using hlt)).mono (Nat.le_refl d)
-        (by simp only [BSchema.sSize, Nat.one_mul]; omega)
+        (by simp only [BSchema.sSize, Nat.one_mul]
+            exact Nat.le_trans (Nat.le_add_right _ _) (Nat.le_add_right _ _))
   | .top, _, hd => by
       dsimp only [BSchema.sDepth] at hd
-      have h1 := dag_weaken H (DAGDerives.ax .axTop (d := d) (s := 1)
-        (Nat.zero_le d) (Nat.le_refl 1)) (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
+      have h1 := dag_weaken H (axTop_der d) (by simp only [BForm.bDepth]; omega)
       refine h1.mono (Nat.le_refl d) ?_
-      simp only [BSchema.sSize, FregeAxiom.formula, BForm.bSize, Nat.one_mul]; omega
+      simp only [BSchema.sSize, BForm.bSize, Nat.one_mul]; omega
   | .bot, _, hd => by
       dsimp only [BSchema.sDepth] at hd
-      have h1 := dag_weaken H (dag_neg_bot (d := d) (by omega))
-        (by simp only [BForm.bDepth]; omega)
+      have h1 := dag_weaken H (dag_neg_bot (d := d) (by omega)) (by simp only [BForm.bDepth]; omega)
       refine h1.mono (Nat.le_refl d) ?_
       simp only [BSchema.sSize, BForm.bSize, Nat.one_mul]; omega
   | .neg a, hlt, hd => by
@@ -859,8 +956,8 @@ theorem dag_eval_bschema (k : Nat) (env : Nat → BForm) (v : Nat → Bool) (H :
       dsimp only [BSchema.sSize]
       cases hv : a.eval v
       · simp only [BSchema.eval, hv, Bool.not_false, ↓reduceIte, BSchema.toBForm] at iha ⊢
-        refine iha.mono (Nat.le_refl d) (Nat.le_trans ?_ hbud)
-        clear * - hsa hS; omega
+        exact iha.mono (Nat.le_refl d)
+          (Nat.le_trans (Nat.le_trans (Nat.le_add_right _ _) (Nat.le_add_right _ _)) hbud)
       · simp only [BSchema.eval, hv, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
           BSchema.toBForm] at iha ⊢
         have hdni := dag_dni (d := d) (a.toBForm env) (by omega)
@@ -876,40 +973,28 @@ theorem dag_eval_bschema (k : Nat) (env : Nat → BForm) (v : Nat → Bool) (H :
       have iha := dag_eval_bschema k env v H D S d sAtom hS hD hSz hatom a hlt'.1 (by omega)
       have ihb := dag_eval_bschema k env v H D S d sAtom hS hD hSz hatom b hlt'.2 (by omega)
       dsimp only [BSchema.sSize]
-      cases hva : a.eval v <;> cases hvb : b.eval v <;>
-        simp only [BSchema.eval, hva, hvb, Bool.and_true, Bool.and_false,
-          Bool.false_eq_true, ↓reduceIte, BSchema.toBForm] at iha ihb ⊢
-      · have hEL := DAGDerives.ax (.axAndEL (a.toBForm env) (b.toBForm env)) (d := d)
-          (s := 2 * (a.toBForm env).bSize + (b.toBForm env).bSize + 2)
-          (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-          (by simp only [FregeAxiom.formula, BForm.bSize]; omega)
-        have hc := dag_contra hEL (by simp only [BForm.bDepth]; omega)
-        have h1 := dag_syl iha hc (by simp only [BForm.bDepth]; omega)
+      cases hva : a.eval v
+      · simp only [BSchema.eval, hva, Bool.false_and, Bool.false_eq_true, ↓reduceIte,
+          BSchema.toBForm] at iha ⊢
+        have hEL := axAndEL_der (d := d) (a.toBForm env) (b.toBForm env) (by omega)
+        have h1 := dag_syl iha (dag_contra hEL (by simp only [BForm.bDepth]; omega))
+          (by simp only [BForm.bDepth]; omega)
         refine h1.mono (Nat.le_refl d) (Nat.le_trans ?_ (bschema_budget_bin_step a.sSize b.sSize
           sAtom H.bSize S _ 0 (Nat.le_refl _) (Nat.zero_le _) hS))
         simp only [BForm.bSize]; clear * - hsa hsb hS; omega
-      · have hEL := DAGDerives.ax (.axAndEL (a.toBForm env) (b.toBForm env)) (d := d)
-          (s := 2 * (a.toBForm env).bSize + (b.toBForm env).bSize + 2)
-          (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-          (by simp only [FregeAxiom.formula, BForm.bSize]; omega)
-        have hc := dag_contra hEL (by simp only [BForm.bDepth]; omega)
-        have h1 := dag_syl iha hc (by simp only [BForm.bDepth]; omega)
-        refine h1.mono (Nat.le_refl d) (Nat.le_trans ?_ (bschema_budget_bin_step a.sSize b.sSize
-          sAtom H.bSize S _ 0 (Nat.le_refl _) (Nat.zero_le _) hS))
-        simp only [BForm.bSize]; clear * - hsa hsb hS; omega
-      · have hER := DAGDerives.ax (.axAndER (a.toBForm env) (b.toBForm env)) (d := d)
-          (s := (a.toBForm env).bSize + 2 * (b.toBForm env).bSize + 2)
-          (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-          (by simp only [FregeAxiom.formula, BForm.bSize]; omega)
-        have hc := dag_contra hER (by simp only [BForm.bDepth]; omega)
-        have h1 := dag_syl ihb hc (by simp only [BForm.bDepth]; omega)
-        refine h1.mono (Nat.le_refl d) (Nat.le_trans ?_ (bschema_budget_bin_step a.sSize b.sSize
-          sAtom H.bSize S 0 _ (Nat.zero_le _) (Nat.le_refl _) hS))
-        simp only [BForm.bSize]; clear * - hsa hsb hS; omega
-      · have h1 := dag_andI_under iha ihb (by omega)
-        refine h1.mono (Nat.le_refl d) (Nat.le_trans ?_ (bschema_budget_bin_step a.sSize b.sSize
-          sAtom H.bSize S _ _ (Nat.le_refl _) (Nat.le_refl _) hS))
-        clear * - hsa hsb hS; omega
+      · cases hvb : b.eval v <;>
+          simp only [BSchema.eval, hva, hvb, Bool.true_and, Bool.false_eq_true, ↓reduceIte,
+            BSchema.toBForm] at iha ihb ⊢
+        · have hER := axAndER_der (d := d) (a.toBForm env) (b.toBForm env) (by omega)
+          have h1 := dag_syl ihb (dag_contra hER (by simp only [BForm.bDepth]; omega))
+            (by simp only [BForm.bDepth]; omega)
+          refine h1.mono (Nat.le_refl d) (Nat.le_trans ?_ (bschema_budget_bin_step a.sSize b.sSize
+            sAtom H.bSize S 0 _ (Nat.zero_le _) (Nat.le_refl _) hS))
+          simp only [BForm.bSize]; clear * - hsa hsb hS; omega
+        · have h1 := dag_andI_under iha ihb (by omega)
+          refine h1.mono (Nat.le_refl d) (Nat.le_trans ?_ (bschema_budget_bin_step a.sSize b.sSize
+            sAtom H.bSize S _ _ (Nat.le_refl _) (Nat.le_refl _) hS))
+          clear * - hsa hsb hS; omega
   | .or a b, hlt, hd => by
       dsimp only [BSchema.sDepth] at hd
       have hlt' : a.atomsLt k = true ∧ b.atomsLt k = true := by
@@ -919,33 +1004,21 @@ theorem dag_eval_bschema (k : Nat) (env : Nat → BForm) (v : Nat → Bool) (H :
       have iha := dag_eval_bschema k env v H D S d sAtom hS hD hSz hatom a hlt'.1 (by omega)
       have ihb := dag_eval_bschema k env v H D S d sAtom hS hD hSz hatom b hlt'.2 (by omega)
       dsimp only [BSchema.sSize]
-      cases hva : a.eval v <;> cases hvb : b.eval v <;>
-        simp only [BSchema.eval, hva, hvb, Bool.or_true, Bool.or_false,
-          Bool.false_eq_true, ↓reduceIte, BSchema.toBForm] at iha ihb ⊢
-      · have h1 := dag_neg_or_of_neg_neg iha ihb (by omega)
-        refine h1.mono (Nat.le_refl d) (Nat.le_trans ?_ (bschema_budget_bin_step a.sSize b.sSize
-          sAtom H.bSize S _ _ (Nat.le_refl _) (Nat.le_refl _) hS))
-        clear * - hsa hsb hS; omega
-      · have hIR := DAGDerives.ax (.axOrIR (a.toBForm env) (b.toBForm env)) (d := d)
-          (s := (a.toBForm env).bSize + 2 * (b.toBForm env).bSize + 2)
-          (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-          (by simp only [FregeAxiom.formula, BForm.bSize]; omega)
-        have h1 := dag_syl ihb hIR (by simp only [BForm.bDepth]; omega)
-        refine h1.mono (Nat.le_refl d) (Nat.le_trans ?_ (bschema_budget_bin_step a.sSize b.sSize
-          sAtom H.bSize S 0 _ (Nat.zero_le _) (Nat.le_refl _) hS))
-        simp only [BForm.bSize]; clear * - hsa hsb hS; omega
-      · have hIL := DAGDerives.ax (.axOrIL (a.toBForm env) (b.toBForm env)) (d := d)
-          (s := 2 * (a.toBForm env).bSize + (b.toBForm env).bSize + 2)
-          (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-          (by simp only [FregeAxiom.formula, BForm.bSize]; omega)
-        have h1 := dag_syl iha hIL (by simp only [BForm.bDepth]; omega)
-        refine h1.mono (Nat.le_refl d) (Nat.le_trans ?_ (bschema_budget_bin_step a.sSize b.sSize
-          sAtom H.bSize S _ 0 (Nat.le_refl _) (Nat.zero_le _) hS))
-        simp only [BForm.bSize]; clear * - hsa hsb hS; omega
-      · have hIL := DAGDerives.ax (.axOrIL (a.toBForm env) (b.toBForm env)) (d := d)
-          (s := 2 * (a.toBForm env).bSize + (b.toBForm env).bSize + 2)
-          (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-          (by simp only [FregeAxiom.formula, BForm.bSize]; omega)
+      cases hva : a.eval v
+      · cases hvb : b.eval v <;>
+          simp only [BSchema.eval, hva, hvb, Bool.false_or, Bool.false_eq_true, ↓reduceIte,
+            BSchema.toBForm] at iha ihb ⊢
+        · have h1 := dag_neg_or_of_neg_neg iha ihb (by omega)
+          refine h1.mono (Nat.le_refl d) (Nat.le_trans ?_ (bschema_budget_bin_step a.sSize b.sSize
+            sAtom H.bSize S _ _ (Nat.le_refl _) (Nat.le_refl _) hS))
+          clear * - hsa hsb hS; omega
+        · have hIR := axOrIR_der (d := d) (a.toBForm env) (b.toBForm env) (by omega)
+          have h1 := dag_syl ihb hIR (by simp only [BForm.bDepth]; omega)
+          refine h1.mono (Nat.le_refl d) (Nat.le_trans ?_ (bschema_budget_bin_step a.sSize b.sSize
+            sAtom H.bSize S 0 _ (Nat.zero_le _) (Nat.le_refl _) hS))
+          simp only [BForm.bSize]; clear * - hsa hsb hS; omega
+      · simp only [BSchema.eval, hva, Bool.true_or, ↓reduceIte, BSchema.toBForm] at iha ⊢
+        have hIL := axOrIL_der (d := d) (a.toBForm env) (b.toBForm env) (by omega)
         have h1 := dag_syl iha hIL (by simp only [BForm.bDepth]; omega)
         refine h1.mono (Nat.le_refl d) (Nat.le_trans ?_ (bschema_budget_bin_step a.sSize b.sSize
           sAtom H.bSize S _ 0 (Nat.le_refl _) (Nat.zero_le _) hS))
@@ -959,35 +1032,99 @@ theorem dag_eval_bschema (k : Nat) (env : Nat → BForm) (v : Nat → Bool) (H :
       have iha := dag_eval_bschema k env v H D S d sAtom hS hD hSz hatom a hlt'.1 (by omega)
       have ihb := dag_eval_bschema k env v H D S d sAtom hS hD hSz hatom b hlt'.2 (by omega)
       dsimp only [BSchema.sSize]
-      cases hva : a.eval v <;> cases hvb : b.eval v <;>
-        simp only [BSchema.eval, hva, hvb, Bool.not_false, Bool.not_true, Bool.true_or,
-          Bool.false_or, Bool.false_eq_true, ↓reduceIte, BSchema.toBForm] at iha ihb ⊢
-      · have hnef := DAGDerives.ofTree (d := d) (tfNegExFalso (a.toBForm env) (b.toBForm env))
-          (Nat.le_trans (tfNegExFalso_depth _ _) (by omega)) (tfNegExFalso_size _ _)
-        have h1 := dag_syl iha hnef (by simp only [BForm.bDepth]; omega)
-        refine h1.mono (Nat.le_refl d) (Nat.le_trans ?_ (bschema_budget_bin_step a.sSize b.sSize
-          sAtom H.bSize S _ 0 (Nat.le_refl _) (Nat.zero_le _) hS))
-        simp only [BForm.bSize]; clear * - hsa hsb hS; omega
-      · have hK := DAGDerives.ax (.axK (b.toBForm env) (a.toBForm env)) (d := d)
-          (s := 2 * (b.toBForm env).bSize + (a.toBForm env).bSize + 2)
-          (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-          (by simp only [FregeAxiom.formula, BForm.bSize]; omega)
+      cases hvb : b.eval v
+      · cases hva : a.eval v <;>
+          simp only [BSchema.eval, hva, hvb, Bool.not_false, Bool.not_true, Bool.true_or,
+            Bool.false_or, Bool.false_eq_true, ↓reduceIte, BSchema.toBForm] at iha ihb ⊢
+        · have hnef := DAGDerives.ofTree (d := d) (tfNegExFalso (a.toBForm env) (b.toBForm env))
+            (Nat.le_trans (tfNegExFalso_depth _ _) (by omega)) (tfNegExFalso_size _ _)
+          have h1 := dag_syl iha hnef (by simp only [BForm.bDepth]; omega)
+          refine h1.mono (Nat.le_refl d) (Nat.le_trans ?_ (bschema_budget_bin_step a.sSize b.sSize
+            sAtom H.bSize S _ 0 (Nat.le_refl _) (Nat.zero_le _) hS))
+          simp only [BForm.bSize]; clear * - hsa hsb hS; omega
+        · have h1 := dag_neg_imp_of_pos_neg iha ihb (by omega)
+          refine h1.mono (Nat.le_refl d) (Nat.le_trans ?_ (bschema_budget_bin_step a.sSize b.sSize
+            sAtom H.bSize S _ _ (Nat.le_refl _) (Nat.le_refl _) hS))
+          clear * - hsa hsb hS; omega
+      · simp only [BSchema.eval, hvb, Bool.or_true, ↓reduceIte, BSchema.toBForm] at ihb ⊢
+        have hK := axK_der (d := d) (b.toBForm env) (a.toBForm env) (by omega)
         have h1 := dag_syl ihb hK (by simp only [BForm.bDepth]; omega)
         refine h1.mono (Nat.le_refl d) (Nat.le_trans ?_ (bschema_budget_bin_step a.sSize b.sSize
           sAtom H.bSize S 0 _ (Nat.zero_le _) (Nat.le_refl _) hS))
         simp only [BForm.bSize]; clear * - hsa hsb hS; omega
-      · have h1 := dag_neg_imp_of_pos_neg iha ihb (by omega)
-        refine h1.mono (Nat.le_refl d) (Nat.le_trans ?_ (bschema_budget_bin_step a.sSize b.sSize
-          sAtom H.bSize S _ _ (Nat.le_refl _) (Nat.le_refl _) hS))
-        clear * - hsa hsb hS; omega
-      · have hK := DAGDerives.ax (.axK (b.toBForm env) (a.toBForm env)) (d := d)
-          (s := 2 * (b.toBForm env).bSize + (a.toBForm env).bSize + 2)
-          (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-          (by simp only [FregeAxiom.formula, BForm.bSize]; omega)
-        have h1 := dag_syl ihb hK (by simp only [BForm.bDepth]; omega)
-        refine h1.mono (Nat.le_refl d) (Nat.le_trans ?_ (bschema_budget_bin_step a.sSize b.sSize
-          sAtom H.bSize S 0 _ (Nat.zero_le _) (Nat.le_refl _) hS))
-        simp only [BForm.bSize]; clear * - hsa hsb hS; omega
+
+private theorem bschema_hat_step {d sA k m D S : Nat} {H : BForm} {env : Nat → BForm}
+    {v : Nat → Bool} (_hS : 1 ≤ S) (hD : ∀ i, (env i).bDepth ≤ D) (hSz : ∀ i, (env i).bSize ≤ S)
+    (hHD : H.bDepth ≤ D + (k - (m + 1)) + 1)
+    (hHS : H.bSize ≤ 3 * ((k + 1) * S))
+    (hsA : sA + 900 * ((k + 1) * S) + 900 ≤ (k - m + 1) * (1000 * ((k + 1) * S) + 1000))
+    (hpad : D + k + 40 ≤ d)
+    (hat : ∀ i, m + 1 ≤ i → i < k → DAGDerives d sA (.imp H (if v i then env i else .neg (env i))))
+    (bVal : Bool) :
+    ∀ i, m ≤ i → i < k →
+      DAGDerives d ((k - m + 1) * (1000 * ((k + 1) * S) + 1000))
+        (.imp (.and H (if bVal then env m else .neg (env m)))
+          (if (if i = m then bVal else v i) then env i else .neg (env i))) := by
+  intro i hi hik
+  let litB := if bVal then env m else .neg (env m)
+  let v' : Nat → Bool := fun i => if i = m then bVal else v i
+  change DAGDerives d ((k - m + 1) * (1000 * ((k + 1) * S) + 1000))
+    (.imp (.and H litB) (if v' i then env i else .neg (env i)))
+  have h1S : S ≤ (k + 1) * S := Nat.le_mul_of_pos_left S (Nat.succ_pos k)
+  have hkpos : 1000 * ((k + 1) * S) + 1000 ≤ (k - m + 1) * (1000 * ((k + 1) * S) + 1000) :=
+    Nat.le_mul_of_pos_left _ (Nat.succ_pos _)
+  have hAD : (env m).bDepth ≤ D := hD m
+  have hAS : (env m).bSize ≤ S := hSz m
+  have hlitD : litB.bDepth ≤ D + 1 := by
+    cases bVal <;> simp only [litB, BForm.bDepth, Bool.false_eq_true, ↓reduceIte] <;> omega
+  have hlitS : litB.bSize ≤ S + 1 := by
+    cases bVal <;> simp only [litB, BForm.bSize, Bool.false_eq_true, ↓reduceIte] <;> omega
+  by_cases him : i = m
+  · subst him; simp only [v', ↓reduceIte]
+    have hER := axAndER_der (d := d) H litB (by omega)
+    refine hER.mono (Nat.le_refl d) ?_
+    cases bVal <;> simp only [litB, BForm.bSize, Bool.false_eq_true, ↓reduceIte] <;>
+      clear * - h1S hAS hHS hkpos <;> omega
+  · have hge : m + 1 ≤ i := Nat.lt_of_le_of_ne hi (Ne.symm him)
+    have hv : v' i = v i := by simp only [v', him, ↓reduceIte]
+    rw [hv]
+    have hEL := axAndEL_der (d := d) H litB (by omega)
+    have hiD : (env i).bDepth ≤ D := hD i
+    have hiS : (env i).bSize ≤ S := hSz i
+    have h1 := dag_syl hEL (hat i hge hik) (by
+      cases v i <;> simp only [↓reduceIte, Bool.false_eq_true, BForm.bDepth] <;> omega)
+    refine h1.mono (Nat.le_refl d) ?_
+    cases v i <;> simp only [↓reduceIte, Bool.false_eq_true, BForm.bSize] <;>
+      clear * - h1S hAS hlitS hiS hHS hsA <;> omega
+
+private theorem bschema_taut_base_arith (k sS S sA hS_sz : Nat) (h1S : 1 ≤ S)
+    (hHS : hS_sz ≤ (k + 1) * (S + 2))
+    (hsA : sA ≤ (k + 1) * (1000 * ((k + 1) * S) + 1000)) :
+    sA + 32000 * (hS_sz + sS * S) + 40000 ≤
+      ((k + 1) * (1000 * (k + 1) + 1000) + 32000 * (3 * (k + 1) + sS) + 40000) * S := by
+  have h1 : 1000 * ((k + 1) * S) + 1000 ≤ (1000 * (k + 1) + 1000) * S := by
+    rw [Nat.add_mul (1000 * (k + 1)) 1000 S, Nat.mul_assoc 1000 (k + 1) S]
+    exact Nat.add_le_add_left (Nat.le_mul_of_pos_right 1000 h1S) _
+  have h2 : sA ≤ (k + 1) * (1000 * (k + 1) + 1000) * S := by
+    have hm := Nat.mul_le_mul_left (k + 1) h1
+    rw [← Nat.mul_assoc (k + 1)] at hm; exact Nat.le_trans hsA hm
+  have h3 : hS_sz ≤ 3 * (k + 1) * S := by
+    have hm := Nat.mul_le_mul_left (k + 1) (by omega : S + 2 ≤ 3 * S)
+    rw [Nat.mul_left_comm (k + 1) 3 S, ← Nat.mul_assoc 3 (k + 1) S] at hm
+    exact Nat.le_trans hHS hm
+  have h32 : 32000 * (3 * (k + 1) + sS) * S =
+      32000 * (3 * (k + 1) * S) + 32000 * (sS * S) := by
+    rw [Nat.mul_add 32000, Nat.add_mul, Nat.mul_assoc 32000, Nat.mul_assoc 32000]
+  rw [Nat.add_mul, Nat.add_mul, Nat.mul_add 32000 hS_sz, h32]
+  clear * - h1S h2 h3; omega
+
+private theorem bschema_taut_step_arith (M k sS S sA sH sF : Nat)
+    (h1S : 1 ≤ S) (hA : sA ≤ S) (hH : sH ≤ 3 * (k * S) + 3 * S) (hF : sF ≤ sS * S) :
+    M + 700 * (sH + sA + sF) + 1000 + 2410 * (sH + sA + sF) + 3220 +
+      (M + 700 * (sH + (sA + 1) + sF) + 1000 + 2410 * (sH + (sA + 1) + sF) + 3220) +
+      13000 * (sA + (sH + sF + 1)) + 22000 ≤
+    2 * M + (80000 * (k * S) + 80000 * (sS * S) + 480000 * S) := by
+  omega
 
 /-- Recursive case-splitting helper for `dag_bschema_taut`: resolves the first `m ≤ k` atoms of
 `s` given context `H` deciding all atoms in `[m, k)`. -/
@@ -1007,31 +1144,9 @@ private theorem dag_bschema_taut_aux (k : Nat) (s : BSchema) (hlt : s.atomsLt k 
         (by dsimp only [bschemaDepthPad] at hd; omega)
       rw [htaut v] at h1; simp only [↓reduceIte] at h1
       refine h1.mono (Nat.le_refl d) ?_
-      have hHS' : H.bSize ≤ 3 * (k + 1) * S := by
-        have h0 : (k - 0 + 1) * (S + 2) ≤ (k + 1) * (3 * S) :=
-          Nat.mul_le_mul (by omega) (by omega)
-        have h2 : (k + 1) * (3 * S) = 3 * (k + 1) * S := by
-          rw [Nat.mul_left_comm, Nat.mul_assoc]
-        omega
-      have hsA' : sA ≤ (k + 1) * (1000 * (k + 1) + 1000) * S := by
-        have h1s : 1000 * ((k + 1) * S) + 1000 ≤ (1000 * (k + 1) + 1000) * S := by
-          calc 1000 * ((k + 1) * S) + 1000
-              = 1000 * (k + 1) * S + 1000 := by rw [Nat.mul_assoc]
-            _ ≤ 1000 * (k + 1) * S + 1000 * S := by omega
-            _ = (1000 * (k + 1) + 1000) * S := (Nat.add_mul _ _ _).symm
-        have h2s := Nat.mul_le_mul_left (k - 0 + 1) h1s
-        have h3s : (k - 0 + 1) * ((1000 * (k + 1) + 1000) * S) =
-            (k + 1) * (1000 * (k + 1) + 1000) * S := by
-          rw [Nat.sub_zero, Nat.mul_assoc]
-        omega
-      have hbody : sA + 32000 * (H.bSize + s.sSize * S) + 40000 ≤
-          ((k + 1) * (1000 * (k + 1) + 1000) + 32000 * (3 * (k + 1) + s.sSize) + 40000) * S := by
-        have h16 : 32000 * (3 * (k + 1) + s.sSize) * S =
-            32000 * (3 * (k + 1) * S) + 32000 * (s.sSize * S) := by
-          rw [Nat.mul_add, Nat.add_mul, Nat.mul_assoc 32000 (3 * (k + 1)) S,
-            Nat.mul_assoc 32000 s.sSize S]
-        rw [Nat.add_mul, Nat.add_mul, h16]; omega
-      have hfin := Nat.mul_le_mul_left s.sSize hbody
+      rw [Nat.sub_zero] at hHS hsA
+      have hfin := Nat.mul_le_mul_left s.sSize
+        (bschema_taut_base_arith k s.sSize S sA H.bSize hS hHS hsA)
       dsimp only [bschemaSizeMul]
       rwa [← Nat.mul_assoc] at hfin
   | m + 1, hm, env, D, S, d, H, v, sA, hS, hD, hSz, hHD, hHS, hsA, hat, hd => by
@@ -1059,65 +1174,15 @@ private theorem dag_bschema_taut_aux (k : Nat) (s : BSchema) (hlt : s.atomsLt k 
         have hexp : sA' = (k - (m + 1) + 1) * (1000 * ((k + 1) * S) + 1000) +
             (1000 * ((k + 1) * S) + 1000) := by
           dsimp only [sA']; rw [hkm, Nat.add_mul, Nat.one_mul]
-        omega
+        clear * - hsA hexp; omega
       have hpad : D + bschemaDepthPad k s ≤ d := hd
-      have hd_pad : D + max (k + 2) s.sDepth + 48 ≤ d := by
-        dsimp only [bschemaDepthPad] at hd; exact hd
-      let vT : Nat → Bool := fun i => if i = m then true else v i
-      let vF : Nat → Bool := fun i => if i = m then false else v i
-      have hatT : ∀ i, m ≤ i → i < k →
-          DAGDerives d sA' (.imp HT (if vT i then env i else .neg (env i))) := by
-        intro i hi hik
-        by_cases him : i = m
-        · subst him; simp only [vT, ↓reduceIte]
-          have hER := DAGDerives.ax (.axAndER H A) (d := d) (s := H.bSize + 2 * A.bSize + 2)
-            (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-            (by simp only [FregeAxiom.formula, BForm.bSize]; omega)
-          refine hER.mono (Nat.le_refl d) ?_
-          have : S ≤ (k + 1) * S := Nat.le_mul_of_pos_left S (Nat.succ_pos k)
-          omega
-        · have hge : m + 1 ≤ i := by omega
-          have hv : vT i = v i := by dsimp only [vT]; simp [him]
-          rw [hv]
-          have hEL := DAGDerives.ax (.axAndEL H A) (d := d) (s := 2 * H.bSize + A.bSize + 2)
-            (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-            (by simp only [FregeAxiom.formula, BForm.bSize]; omega)
-          have hiD : (env i).bDepth ≤ D := hD i
-          have hiS : (env i).bSize ≤ S := hSz i
-          have h1 := dag_syl hEL (hat i hge hik) (by
-            cases v i <;> simp only [↓reduceIte, Bool.false_eq_true, BForm.bDepth] <;> omega)
-          refine h1.mono (Nat.le_refl d) ?_
-          have h1S : S ≤ (k + 1) * S := Nat.le_mul_of_pos_left S (Nat.succ_pos k)
-          cases v i <;> simp only [↓reduceIte, Bool.false_eq_true, BForm.bSize] <;> omega
-      have hatF : ∀ i, m ≤ i → i < k →
-          DAGDerives d sA' (.imp HF (if vF i then env i else .neg (env i))) := by
-        intro i hi hik
-        by_cases him : i = m
-        · subst him; simp only [vF, ↓reduceIte, Bool.false_eq_true]
-          have hER := DAGDerives.ax (.axAndER H (.neg A)) (d := d)
-            (s := H.bSize + 2 * A.bSize + 4)
-            (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-            (by simp only [FregeAxiom.formula, BForm.bSize]; omega)
-          refine hER.mono (Nat.le_refl d) ?_
-          have : S ≤ (k + 1) * S := Nat.le_mul_of_pos_left S (Nat.succ_pos k)
-          omega
-        · have hge : m + 1 ≤ i := by omega
-          have hv : vF i = v i := by dsimp only [vF]; simp [him]
-          rw [hv]
-          have hEL := DAGDerives.ax (.axAndEL H (.neg A)) (d := d)
-            (s := 2 * H.bSize + A.bSize + 3)
-            (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-            (by simp only [FregeAxiom.formula, BForm.bSize]; omega)
-          have hiD : (env i).bDepth ≤ D := hD i
-          have hiS : (env i).bSize ≤ S := hSz i
-          have h1 := dag_syl hEL (hat i hge hik) (by
-            cases v i <;> simp only [↓reduceIte, Bool.false_eq_true, BForm.bDepth] <;> omega)
-          refine h1.mono (Nat.le_refl d) ?_
-          have h1S : S ≤ (k + 1) * S := Nat.le_mul_of_pos_left S (Nat.succ_pos k)
-          cases v i <;> simp only [↓reduceIte, Bool.false_eq_true, BForm.bSize] <;> omega
-      have hT := dag_bschema_taut_aux k s hlt htaut m (by omega) env D S d HT vT sA'
+      have hd_pad : D + max (k + 2) s.sDepth + 48 ≤ d := hd
+      have hd_k40 : D + k + 40 ≤ d := by omega
+      have hatT := bschema_hat_step hS hD hSz hHD hHS_lin hsA_step hd_k40 hat true
+      have hatF := bschema_hat_step hS hD hSz hHD hHS_lin hsA_step hd_k40 hat false
+      have hT := dag_bschema_taut_aux k s hlt htaut m (by omega) env D S d HT _ sA'
         hS hD hSz hHTD hHTS (Nat.le_refl sA') hatT hpad
-      have hF := dag_bschema_taut_aux k s hlt htaut m (by omega) env D S d HF vF sA'
+      have hF := dag_bschema_taut_aux k s hlt htaut m (by omega) env D S d HF _ sA'
         hS hD hSz hHFD hHFS (Nat.le_refl sA') hatF hpad
       have hTc := dag_flip (dag_curry hT (by omega)) (by omega)
       have hFc := dag_flip (dag_curry hF (by simp only [BForm.bDepth]; omega))
@@ -1128,11 +1193,14 @@ private theorem dag_bschema_taut_aux (k : Nat) (s : BSchema) (hlt : s.atomsLt k 
       have h2m : (2 * bschemaSizeMul k s.sSize m + 80000 * (k + s.sSize + 6)) * S =
           2 * (bschemaSizeMul k s.sSize m * S) +
             (80000 * (k * S) + 80000 * (s.sSize * S) + 480000 * S) := by
-        simp only [Nat.add_mul, Nat.mul_add, Nat.mul_assoc]; omega
+        rw [Nat.add_mul, Nat.mul_assoc 2, Nat.mul_add 80000, Nat.mul_add 80000,
+          Nat.add_mul, Nat.add_mul, Nat.mul_assoc 80000 k S, Nat.mul_assoc 80000 s.sSize S]
       have hH_exp : 3 * ((k + 1) * S) = 3 * (k * S) + 3 * S := by
-        simp only [Nat.add_mul, Nat.mul_add]; omega
+        rw [Nat.add_mul, Nat.one_mul, Nat.mul_add]
       rw [h2m]; rw [hH_exp] at hHS_lin
-      simp only [BForm.bSize]; omega
+      simp only [BForm.bSize]
+      exact bschema_taut_step_arith (bschemaSizeMul k s.sSize m * S) k s.sSize S A.bSize H.bSize
+        (s.toBForm env).bSize hS hAS hHS_lin hSS
 
 /-- Automated, choice-free propositional tautology compiler `dag_bschema_taut`: any `BSchema`
 tautology over atoms `< k` compiles constructively into `DAGDerives` with depth
@@ -1147,9 +1215,11 @@ theorem dag_bschema_taut (k : Nat) (s : BSchema) (hlt : s.atomsLt k = true)
     (fun _ => false) 0 hS hD hSz (by simp only [BForm.bDepth]; omega)
     (by simp only [BForm.bSize, Nat.sub_self]; omega) (Nat.zero_le _)
     (fun i hi hik => absurd hi (Nat.not_le.mpr hik)) hd
-  have hax := DAGDerives.ax .axTop (d := d) (s := 1) (Nat.zero_le d) (Nat.le_refl 1)
+  have hax := axTop_der d
   have hSS := s.bSize_toBForm_le env S hS hSz
-  exact (htop.mp hax).mono (Nat.le_refl d) (by omega)
+  exact (htop.mp hax).mono (Nat.le_refl d)
+    (by rw [Nat.add_assoc (bschemaSizeMul k s.sSize k * S) 1]
+        exact Nat.add_le_add_left (Nat.add_comm 1 _ ▸ Nat.add_le_add hSS (by decide : 1 ≤ 20)) _)
 
 /-! ### 1.2: Schematic Rules, Congruence, `ite`, and Balanced `bBigAnd`/`balOr` Calculus -/
 
@@ -1261,36 +1331,83 @@ theorem cDAGRule_ge_2000 : 2000 ≤ cDAGRule := by
 /-- Helper: `bSumSize [a, b]` equals `a.bSize + b.bSize`. -/
 private theorem env_list2_bounds (A B : BForm) :
     (∀ φ ∈ [A, B], φ.bDepth ≤ max A.bDepth B.bDepth) ∧
-    (∀ φ ∈ [A, B], φ.bSize ≤ A.bSize + B.bSize) := by
-  constructor
-  · intro φ hφ
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hφ
-    rcases hφ with rfl | rfl <;> omega
-  · intro φ hφ
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hφ
-    rcases hφ with rfl | rfl <;> omega
+    (∀ φ ∈ [A, B], φ.bSize ≤ A.bSize + B.bSize) :=
+  ⟨fun _ h => (List.mem_cons.mp h).elim (· ▸ Nat.le_max_left _ _) fun h1 =>
+      (List.mem_cons.mp h1).elim (· ▸ Nat.le_max_right _ _) fun h0 => (List.not_mem_nil h0).elim,
+   fun _ h => (List.mem_cons.mp h).elim (· ▸ Nat.le_add_right _ _) fun h1 =>
+      (List.mem_cons.mp h1).elim (· ▸ Nat.le_add_left _ _) fun h0 => (List.not_mem_nil h0).elim⟩
 
 private theorem env_list3_bounds (A B C : BForm) :
     (∀ φ ∈ [A, B, C], φ.bDepth ≤ max A.bDepth (max B.bDepth C.bDepth)) ∧
-    (∀ φ ∈ [A, B, C], φ.bSize ≤ A.bSize + B.bSize + C.bSize) := by
-  constructor
-  · intro φ hφ
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hφ
-    rcases hφ with rfl | rfl | rfl <;> omega
-  · intro φ hφ
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hφ
-    rcases hφ with rfl | rfl | rfl <;> omega
+    (∀ φ ∈ [A, B, C], φ.bSize ≤ A.bSize + B.bSize + C.bSize) :=
+  ⟨fun _ h => by
+      rcases List.mem_cons.mp h with rfl | h1
+      · exact Nat.le_max_left _ _
+      · rcases List.mem_cons.mp h1 with rfl | h2
+        · exact le_maxR (Nat.le_max_left _ _)
+        · rcases List.mem_cons.mp h2 with rfl | h0
+          · exact le_maxR (Nat.le_max_right _ _)
+          · exact False.elim (List.not_mem_nil h0),
+   fun _ h => by
+      rcases List.mem_cons.mp h with rfl | h1
+      · exact le_add3_1
+      · rcases List.mem_cons.mp h1 with rfl | h2
+        · exact le_add3_2
+        · rcases List.mem_cons.mp h2 with rfl | h0
+          · exact le_add3_3
+          · exact False.elim (List.not_mem_nil h0)⟩
 
 private theorem env_list4_bounds (A B C E : BForm) :
     (∀ φ ∈ [A, B, C, E], φ.bDepth ≤ max (max A.bDepth B.bDepth) (max C.bDepth E.bDepth)) ∧
-    (∀ φ ∈ [A, B, C, E], φ.bSize ≤ A.bSize + B.bSize + C.bSize + E.bSize) := by
-  constructor
-  · intro φ hφ
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hφ
-    rcases hφ with rfl | rfl | rfl | rfl <;> omega
-  · intro φ hφ
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hφ
-    rcases hφ with rfl | rfl | rfl | rfl <;> omega
+    (∀ φ ∈ [A, B, C, E], φ.bSize ≤ A.bSize + B.bSize + C.bSize + E.bSize) :=
+  ⟨fun _ h => by
+      rcases List.mem_cons.mp h with rfl | h1
+      · exact le_maxL (Nat.le_max_left _ _)
+      · rcases List.mem_cons.mp h1 with rfl | h2
+        · exact le_maxL (Nat.le_max_right _ _)
+        · rcases List.mem_cons.mp h2 with rfl | h3
+          · exact le_maxR (Nat.le_max_left _ _)
+          · rcases List.mem_cons.mp h3 with rfl | h0
+            · exact le_maxR (Nat.le_max_right _ _)
+            · exact False.elim (List.not_mem_nil h0),
+   fun _ h => by
+      rcases List.mem_cons.mp h with rfl | h1
+      · exact le_add4_1
+      · rcases List.mem_cons.mp h1 with rfl | h2
+        · exact le_add4_2
+        · rcases List.mem_cons.mp h2 with rfl | h3
+          · exact le_add4_3
+          · rcases List.mem_cons.mp h3 with rfl | h0
+            · exact le_add4_4
+            · exact False.elim (List.not_mem_nil h0)⟩
+
+private theorem dag_rule4_u {d s₁ S D : Nat} (s : BSchema) (hlt : s.atomsLt 4 = true)
+    (hsz : s.sSize ≤ 48) (hdep : s.sDepth ≤ 12) (htaut : s.isTaut4 = true)
+    (fs : List BForm) (hS : 1 ≤ S) (hbD : ∀ φ ∈ fs, φ.bDepth ≤ D) (hbS : ∀ φ ∈ fs, φ.bSize ≤ S)
+    {P R : BForm} (h₁ : DAGDerives d s₁ P) (ht : s.toBForm (bformEnvOf fs) = .imp P R)
+    (hR : R.bSize ≤ 20 * S + 20) (hd : D + 60 ≤ d) :
+    DAGDerives d (s₁ + (cDAGRule + 20) * S + 20) R := by
+  have hrule := dag_rule4 s hlt hsz hdep htaut fs D S d hS hbD hbS hd
+  rw [ht] at hrule
+  refine (hrule.mp h₁).mono (Nat.le_refl d) ?_
+  calc cDAGRule * S + s₁ + R.bSize = s₁ + cDAGRule * S + R.bSize := by ac_rfl
+    _ ≤ s₁ + cDAGRule * S + (20 * S + 20) := Nat.add_le_add_left hR _
+    _ = s₁ + (cDAGRule + 20) * S + 20 := by rw [Nat.add_mul]; ac_rfl
+
+private theorem dag_rule4_b {d s₁ s₂ S D : Nat} (s : BSchema) (hlt : s.atomsLt 4 = true)
+    (hsz : s.sSize ≤ 48) (hdep : s.sDepth ≤ 12) (htaut : s.isTaut4 = true)
+    (fs : List BForm) (hS : 1 ≤ S) (hbD : ∀ φ ∈ fs, φ.bDepth ≤ D) (hbS : ∀ φ ∈ fs, φ.bSize ≤ S)
+    {P Q R : BForm} (h₁ : DAGDerives d s₁ P) (h₂ : DAGDerives d s₂ Q)
+    (ht : s.toBForm (bformEnvOf fs) = .imp P (.imp Q R))
+    (hQR : (BForm.imp Q R).bSize + R.bSize ≤ 20 * S + 20) (hd : D + 60 ≤ d) :
+    DAGDerives d (s₁ + s₂ + (cDAGRule + 20) * S + 20) R := by
+  have hrule := dag_rule4 s hlt hsz hdep htaut fs D S d hS hbD hbS hd
+  rw [ht] at hrule
+  refine ((hrule.mp h₁).mp h₂).mono (Nat.le_refl d) ?_
+  calc cDAGRule * S + s₁ + (BForm.imp Q R).bSize + s₂ + R.bSize
+      = s₁ + s₂ + cDAGRule * S + ((BForm.imp Q R).bSize + R.bSize) := by ac_rfl
+    _ ≤ s₁ + s₂ + cDAGRule * S + (20 * S + 20) := Nat.add_le_add_left hQR _
+    _ = s₁ + s₂ + (cDAGRule + 20) * S + 20 := by rw [Nat.add_mul]; ac_rfl
 
 /-- Additive biconditional transitivity (`A ↔ B`, `B ↔ C` ⇒ `A ↔ C`) in `DAGDerives`. -/
 theorem dag_iff_trans {d s₁ s₂ : Nat} {A B C : BForm}
@@ -1299,13 +1416,9 @@ theorem dag_iff_trans {d s₁ s₂ : Nat} {A B C : BForm}
     DAGDerives d (s₁ + s₂ + (cDAGRule + 20) * (A.bSize + B.bSize + C.bSize) + 20) (A.iff C) := by
   let s : BSchema := .imp (.iff (.atom 0) (.atom 1)) (.imp (.iff (.atom 1) (.atom 2)) (.iff (.atom 0) (.atom 2)))
   have ⟨hbD, hbS⟩ := env_list3_bounds A B C
-  have hS : 1 ≤ A.bSize + B.bSize + C.bSize := by have := A.bSize_pos; omega
-  have ht := dag_rule4 s rfl (by decide) (by decide)
-    (by decide)
-    [A, B, C] (max A.bDepth (max B.bDepth C.bDepth)) (A.bSize + B.bSize + C.bSize) d hS hbD hbS hd
-  change DAGDerives d _ (.imp (A.iff B) (.imp (B.iff C) (A.iff C))) at ht
-  refine ((ht.mp h₁).mp h₂).mono (Nat.le_refl d) ?_
-  simp only [BForm.iff, BForm.bSize, Nat.add_mul]; omega
+  exact dag_rule4_b s rfl (by decide) (by decide) (by decide) [A, B, C]
+    (Nat.le_trans A.bSize_pos le_add3_1) hbD hbS h₁ h₂ rfl
+    (by simp only [BForm.iff, BForm.bSize]; omega) hd
 
 /-- Additive negation congruence (`A ↔ B` ⇒ `¬A ↔ ¬B`) in `DAGDerives`. -/
 theorem dag_cong_neg {d s₁ : Nat} {A B : BForm} (h₁ : DAGDerives d s₁ (A.iff B))
@@ -1314,13 +1427,9 @@ theorem dag_cong_neg {d s₁ : Nat} {A B : BForm} (h₁ : DAGDerives d s₁ (A.i
       (BForm.iff (.neg A) (.neg B)) := by
   let s : BSchema := .imp (.iff (.atom 0) (.atom 1)) (.iff (.neg (.atom 0)) (.neg (.atom 1)))
   have ⟨hbD, hbS⟩ := env_list2_bounds A B
-  have hS : 1 ≤ A.bSize + B.bSize := by have := A.bSize_pos; omega
-  have ht := dag_rule4 s rfl (by decide) (by decide)
-    (by decide)
-    [A, B] (max A.bDepth B.bDepth) (A.bSize + B.bSize) d hS hbD hbS hd
-  change DAGDerives d _ (.imp (A.iff B) (BForm.iff (.neg A) (.neg B))) at ht
-  refine (ht.mp h₁).mono (Nat.le_refl d) ?_
-  simp only [BForm.iff, BForm.bSize, Nat.add_mul]; omega
+  exact dag_rule4_u s rfl (by decide) (by decide) (by decide) [A, B]
+    (Nat.le_trans A.bSize_pos (Nat.le_add_right _ _)) hbD hbS h₁ rfl
+    (by simp only [BForm.iff, BForm.bSize]; omega) hd
 
 /-- Additive conjunction congruence (`A₁ ↔ A₂`, `B₁ ↔ B₂` ⇒ `A₁ ∧ B₁ ↔ A₂ ∧ B₂`) in `DAGDerives`. -/
 theorem dag_cong_and {d s₁ s₂ : Nat} {A₁ A₂ B₁ B₂ : BForm}
@@ -1331,14 +1440,9 @@ theorem dag_cong_and {d s₁ s₂ : Nat} {A₁ A₂ B₁ B₂ : BForm}
   let s : BSchema := .imp (.iff (.atom 0) (.atom 1))
     (.imp (.iff (.atom 2) (.atom 3)) (.iff (.and (.atom 0) (.atom 2)) (.and (.atom 1) (.atom 3))))
   have ⟨hbD, hbS⟩ := env_list4_bounds A₁ A₂ B₁ B₂
-  have hS : 1 ≤ A₁.bSize + A₂.bSize + B₁.bSize + B₂.bSize := by have := A₁.bSize_pos; omega
-  have ht := dag_rule4 s rfl (by decide) (by decide)
-    (by decide)
-    [A₁, A₂, B₁, B₂] _ _ d hS hbD hbS hd
-  change DAGDerives d _ (.imp (A₁.iff A₂) (.imp (B₁.iff B₂) (BForm.iff (.and A₁ B₁) (.and A₂ B₂)))) at ht
-  refine ((ht.mp h₁).mp h₂).mono (Nat.le_refl d) ?_
-  have := A₁.bSize_pos; have := A₂.bSize_pos; have := B₁.bSize_pos; have := B₂.bSize_pos
-  simp only [BForm.iff, BForm.bSize, Nat.add_mul]; omega
+  exact dag_rule4_b s rfl (by decide) (by decide) (by decide) [A₁, A₂, B₁, B₂]
+    (Nat.le_trans A₁.bSize_pos le_add4_1) hbD hbS h₁ h₂ rfl
+    (by simp only [BForm.iff, BForm.bSize]; omega) hd
 
 /-- Additive disjunction congruence (`A₁ ↔ A₂`, `B₁ ↔ B₂` ⇒ `A₁ ∨ B₁ ↔ A₂ ∨ B₂`) in `DAGDerives`. -/
 theorem dag_cong_or {d s₁ s₂ : Nat} {A₁ A₂ B₁ B₂ : BForm}
@@ -1349,14 +1453,9 @@ theorem dag_cong_or {d s₁ s₂ : Nat} {A₁ A₂ B₁ B₂ : BForm}
   let s : BSchema := .imp (.iff (.atom 0) (.atom 1))
     (.imp (.iff (.atom 2) (.atom 3)) (.iff (.or (.atom 0) (.atom 2)) (.or (.atom 1) (.atom 3))))
   have ⟨hbD, hbS⟩ := env_list4_bounds A₁ A₂ B₁ B₂
-  have hS : 1 ≤ A₁.bSize + A₂.bSize + B₁.bSize + B₂.bSize := by have := A₁.bSize_pos; omega
-  have ht := dag_rule4 s rfl (by decide) (by decide)
-    (by decide)
-    [A₁, A₂, B₁, B₂] _ _ d hS hbD hbS hd
-  change DAGDerives d _ (.imp (A₁.iff A₂) (.imp (B₁.iff B₂) (BForm.iff (.or A₁ B₁) (.or A₂ B₂)))) at ht
-  refine ((ht.mp h₁).mp h₂).mono (Nat.le_refl d) ?_
-  have := A₁.bSize_pos; have := A₂.bSize_pos; have := B₁.bSize_pos; have := B₂.bSize_pos
-  simp only [BForm.iff, BForm.bSize, Nat.add_mul]; omega
+  exact dag_rule4_b s rfl (by decide) (by decide) (by decide) [A₁, A₂, B₁, B₂]
+    (Nat.le_trans A₁.bSize_pos le_add4_1) hbD hbS h₁ h₂ rfl
+    (by simp only [BForm.iff, BForm.bSize]; omega) hd
 
 /-- Additive implication congruence (`A₁ ↔ A₂`, `B₁ ↔ B₂` ⇒ `(A₁ → B₁) ↔ (A₂ → B₂)`). -/
 theorem dag_cong_imp {d s₁ s₂ : Nat} {A₁ A₂ B₁ B₂ : BForm}
@@ -1367,14 +1466,9 @@ theorem dag_cong_imp {d s₁ s₂ : Nat} {A₁ A₂ B₁ B₂ : BForm}
   let s : BSchema := .imp (.iff (.atom 0) (.atom 1))
     (.imp (.iff (.atom 2) (.atom 3)) (.iff (.imp (.atom 0) (.atom 2)) (.imp (.atom 1) (.atom 3))))
   have ⟨hbD, hbS⟩ := env_list4_bounds A₁ A₂ B₁ B₂
-  have hS : 1 ≤ A₁.bSize + A₂.bSize + B₁.bSize + B₂.bSize := by have := A₁.bSize_pos; omega
-  have ht := dag_rule4 s rfl (by decide) (by decide)
-    (by decide)
-    [A₁, A₂, B₁, B₂] _ _ d hS hbD hbS hd
-  change DAGDerives d _ (.imp (A₁.iff A₂) (.imp (B₁.iff B₂) (BForm.iff (.imp A₁ B₁) (.imp A₂ B₂)))) at ht
-  refine ((ht.mp h₁).mp h₂).mono (Nat.le_refl d) ?_
-  have := A₁.bSize_pos; have := A₂.bSize_pos; have := B₁.bSize_pos; have := B₂.bSize_pos
-  simp only [BForm.iff, BForm.bSize, Nat.add_mul]; omega
+  exact dag_rule4_b s rfl (by decide) (by decide) (by decide) [A₁, A₂, B₁, B₂]
+    (Nat.le_trans A₁.bSize_pos le_add4_1) hbD hbS h₁ h₂ rfl
+    (by simp only [BForm.iff, BForm.bSize]; omega) hd
 
 /-- Additive biconditional congruence (`A₁ ↔ A₂`, `B₁ ↔ B₂` ⇒ `(A₁ ↔ B₁) ↔ (A₂ ↔ B₂)`). -/
 theorem dag_cong_iff {d s₁ s₂ : Nat} {A₁ A₂ B₁ B₂ : BForm}
@@ -1385,12 +1479,11 @@ theorem dag_cong_iff {d s₁ s₂ : Nat} {A₁ A₂ B₁ B₂ : BForm}
   let s : BSchema := .imp (.iff (.atom 0) (.atom 1))
     (.imp (.iff (.atom 2) (.atom 3)) (.iff (.iff (.atom 0) (.atom 2)) (.iff (.atom 1) (.atom 3))))
   have ⟨hbD, hbS⟩ := env_list4_bounds A₁ A₂ B₁ B₂
-  have hS : 1 ≤ A₁.bSize + A₂.bSize + B₁.bSize + B₂.bSize := by have := A₁.bSize_pos; omega
-  have ht := dag_rule4 s rfl (by decide) (by decide) (by decide) [A₁, A₂, B₁, B₂] _ _ d hS hbD hbS hd
-  change DAGDerives d _ (.imp (A₁.iff A₂) (.imp (B₁.iff B₂) ((A₁.iff B₁).iff (A₂.iff B₂)))) at ht
-  refine ((ht.mp h₁).mp h₂).mono (Nat.le_refl d) ?_
-  have := A₁.bSize_pos; have := A₂.bSize_pos; have := B₁.bSize_pos; have := B₂.bSize_pos
-  simp only [BForm.iff, BForm.bSize, Nat.add_mul]; omega
+  exact dag_rule4_b s rfl (by decide) (by decide) (by decide) [A₁, A₂, B₁, B₂]
+    (Nat.le_trans A₁.bSize_pos le_add4_1) hbD hbS h₁ h₂ rfl
+    (by have hA1 := A₁.bSize_pos; have hA2 := A₂.bSize_pos
+        have hB1 := B₁.bSize_pos; have hB2 := B₂.bSize_pos
+        simp only [BForm.iff, BForm.bSize]; clear * - hA1 hA2 hB1 hB2; omega) hd
 
 /-- Conditional selection true branch: `⊢ C → (iteForm C T F ↔ T)`. -/
 theorem dag_ite_true {d : Nat} (C T F : BForm)
@@ -1398,10 +1491,8 @@ theorem dag_ite_true {d : Nat} (C T F : BForm)
     DAGDerives d (cDAGRule * (C.bSize + T.bSize + F.bSize)) (.imp C ((iteForm C T F).iff T)) := by
   let s : BSchema := .imp (.atom 0) (.iff (.ite (.atom 0) (.atom 1) (.atom 2)) (.atom 1))
   have ⟨hbD, hbS⟩ := env_list3_bounds C T F
-  have hS : 1 ≤ C.bSize + T.bSize + F.bSize := by have := C.bSize_pos; omega
-  exact dag_rule4 s rfl (by decide) (by decide)
-    (by decide)
-    [C, T, F] _ _ d hS hbD hbS hd
+  exact dag_rule4 s rfl (by decide) (by decide) (by decide) [C, T, F] _ _ d
+    (Nat.le_trans C.bSize_pos le_add3_1) hbD hbS hd
 
 /-- Conditional selection false branch: `⊢ ¬C → (iteForm C T F ↔ F)`. -/
 theorem dag_ite_false {d : Nat} (C T F : BForm)
@@ -1410,10 +1501,8 @@ theorem dag_ite_false {d : Nat} (C T F : BForm)
       (.imp (.neg C) ((iteForm C T F).iff F)) := by
   let s : BSchema := .imp (.neg (.atom 0)) (.iff (.ite (.atom 0) (.atom 1) (.atom 2)) (.atom 2))
   have ⟨hbD, hbS⟩ := env_list3_bounds C T F
-  have hS : 1 ≤ C.bSize + T.bSize + F.bSize := by have := C.bSize_pos; omega
-  exact dag_rule4 s rfl (by decide) (by decide)
-    (by decide)
-    [C, T, F] _ _ d hS hbD hbS hd
+  exact dag_rule4 s rfl (by decide) (by decide) (by decide) [C, T, F] _ _ d
+    (Nat.le_trans C.bSize_pos le_add3_1) hbD hbS hd
 
 /-- Constant absorption `A ↔ ⊤` ⇒ `A ∧ B ↔ B`. -/
 theorem dag_and_top_left {d s₁ : Nat} {A B : BForm} (h₁ : DAGDerives d s₁ (A.iff .top))
@@ -1421,12 +1510,9 @@ theorem dag_and_top_left {d s₁ : Nat} {A B : BForm} (h₁ : DAGDerives d s₁ 
     DAGDerives d (s₁ + (cDAGRule + 20) * (A.bSize + B.bSize) + 20) ((BForm.and A B).iff B) := by
   let s : BSchema := .imp (.iff (.atom 0) .top) (.iff (.and (.atom 0) (.atom 1)) (.atom 1))
   have ⟨hbD, hbS⟩ := env_list2_bounds A B
-  have hS : 1 ≤ A.bSize + B.bSize := by have := A.bSize_pos; omega
-  have ht := dag_rule4 s rfl (by decide) (by decide)
-    (by decide) [A, B] _ _ d hS hbD hbS hd
-  change DAGDerives d _ (.imp (A.iff .top) ((BForm.and A B).iff B)) at ht
-  refine (ht.mp h₁).mono (Nat.le_refl d) ?_
-  simp only [BForm.iff, BForm.bSize, Nat.add_mul]; omega
+  exact dag_rule4_u s rfl (by decide) (by decide) (by decide) [A, B]
+    (Nat.le_trans A.bSize_pos (Nat.le_add_right _ _)) hbD hbS h₁ rfl
+    (by simp only [BForm.iff, BForm.bSize]; omega) hd
 
 /-- Constant absorption `A ↔ ⊥` ⇒ `A ∧ B ↔ ⊥`. -/
 theorem dag_and_bot_left {d s₁ : Nat} {A B : BForm} (h₁ : DAGDerives d s₁ (A.iff .bot))
@@ -1434,12 +1520,9 @@ theorem dag_and_bot_left {d s₁ : Nat} {A B : BForm} (h₁ : DAGDerives d s₁ 
     DAGDerives d (s₁ + (cDAGRule + 20) * (A.bSize + B.bSize) + 20) ((BForm.and A B).iff .bot) := by
   let s : BSchema := .imp (.iff (.atom 0) .bot) (.iff (.and (.atom 0) (.atom 1)) .bot)
   have ⟨hbD, hbS⟩ := env_list2_bounds A B
-  have hS : 1 ≤ A.bSize + B.bSize := by have := A.bSize_pos; omega
-  have ht := dag_rule4 s rfl (by decide) (by decide)
-    (by decide) [A, B] _ _ d hS hbD hbS hd
-  change DAGDerives d _ (.imp (A.iff .bot) ((BForm.and A B).iff .bot)) at ht
-  refine (ht.mp h₁).mono (Nat.le_refl d) ?_
-  simp only [BForm.iff, BForm.bSize, Nat.add_mul]; omega
+  exact dag_rule4_u s rfl (by decide) (by decide) (by decide) [A, B]
+    (Nat.le_trans A.bSize_pos (Nat.le_add_right _ _)) hbD hbS h₁ rfl
+    (by simp only [BForm.iff, BForm.bSize]; omega) hd
 
 /-- Constant absorption `B ↔ ⊥` ⇒ `A ∧ B ↔ ⊥`. -/
 theorem dag_and_bot_right {d s₁ : Nat} {A B : BForm} (h₁ : DAGDerives d s₁ (B.iff .bot))
@@ -1447,12 +1530,9 @@ theorem dag_and_bot_right {d s₁ : Nat} {A B : BForm} (h₁ : DAGDerives d s₁
     DAGDerives d (s₁ + (cDAGRule + 20) * (A.bSize + B.bSize) + 20) ((BForm.and A B).iff .bot) := by
   let s : BSchema := .imp (.iff (.atom 1) .bot) (.iff (.and (.atom 0) (.atom 1)) .bot)
   have ⟨hbD, hbS⟩ := env_list2_bounds A B
-  have hS : 1 ≤ A.bSize + B.bSize := by have := A.bSize_pos; omega
-  have ht := dag_rule4 s rfl (by decide) (by decide)
-    (by decide) [A, B] _ _ d hS hbD hbS hd
-  change DAGDerives d _ (.imp (B.iff .bot) ((BForm.and A B).iff .bot)) at ht
-  refine (ht.mp h₁).mono (Nat.le_refl d) ?_
-  simp only [BForm.iff, BForm.bSize, Nat.add_mul]; omega
+  exact dag_rule4_u s rfl (by decide) (by decide) (by decide) [A, B]
+    (Nat.le_trans A.bSize_pos (Nat.le_add_right _ _)) hbD hbS h₁ rfl
+    (by simp only [BForm.iff, BForm.bSize]; omega) hd
 
 /-- Constant absorption `A ↔ ⊥` ⇒ `A ∨ B ↔ B`. -/
 theorem dag_or_bot_left {d s₁ : Nat} {A B : BForm} (h₁ : DAGDerives d s₁ (A.iff .bot))
@@ -1460,12 +1540,9 @@ theorem dag_or_bot_left {d s₁ : Nat} {A B : BForm} (h₁ : DAGDerives d s₁ (
     DAGDerives d (s₁ + (cDAGRule + 20) * (A.bSize + B.bSize) + 20) ((BForm.or A B).iff B) := by
   let s : BSchema := .imp (.iff (.atom 0) .bot) (.iff (.or (.atom 0) (.atom 1)) (.atom 1))
   have ⟨hbD, hbS⟩ := env_list2_bounds A B
-  have hS : 1 ≤ A.bSize + B.bSize := by have := A.bSize_pos; omega
-  have ht := dag_rule4 s rfl (by decide) (by decide)
-    (by decide) [A, B] _ _ d hS hbD hbS hd
-  change DAGDerives d _ (.imp (A.iff .bot) ((BForm.or A B).iff B)) at ht
-  refine (ht.mp h₁).mono (Nat.le_refl d) ?_
-  simp only [BForm.iff, BForm.bSize, Nat.add_mul]; omega
+  exact dag_rule4_u s rfl (by decide) (by decide) (by decide) [A, B]
+    (Nat.le_trans A.bSize_pos (Nat.le_add_right _ _)) hbD hbS h₁ rfl
+    (by simp only [BForm.iff, BForm.bSize]; omega) hd
 
 /-- Constant absorption `B ↔ ⊥` ⇒ `A ∨ B ↔ A`. -/
 theorem dag_or_bot_right {d s₁ : Nat} {A B : BForm} (h₁ : DAGDerives d s₁ (B.iff .bot))
@@ -1473,30 +1550,25 @@ theorem dag_or_bot_right {d s₁ : Nat} {A B : BForm} (h₁ : DAGDerives d s₁ 
     DAGDerives d (s₁ + (cDAGRule + 20) * (A.bSize + B.bSize) + 20) ((BForm.or A B).iff A) := by
   let s : BSchema := .imp (.iff (.atom 1) .bot) (.iff (.or (.atom 0) (.atom 1)) (.atom 0))
   have ⟨hbD, hbS⟩ := env_list2_bounds A B
-  have hS : 1 ≤ A.bSize + B.bSize := by have := A.bSize_pos; omega
-  have ht := dag_rule4 s rfl (by decide) (by decide)
-    (by decide) [A, B] _ _ d hS hbD hbS hd
-  change DAGDerives d _ (.imp (B.iff .bot) ((BForm.or A B).iff A)) at ht
-  refine (ht.mp h₁).mono (Nat.le_refl d) ?_
-  simp only [BForm.iff, BForm.bSize, Nat.add_mul]; omega
+  exact dag_rule4_u s rfl (by decide) (by decide) (by decide) [A, B]
+    (Nat.le_trans A.bSize_pos (Nat.le_add_right _ _)) hbD hbS h₁ rfl
+    (by simp only [BForm.iff, BForm.bSize]; omega) hd
 
 /-- Constant `¬⊤ ↔ ⊥` and `¬⊥ ↔ ⊤` in `DAGDerives`. -/
 theorem dag_neg_top_iff_bot {d : Nat} (hd : 60 ≤ d) :
     DAGDerives d cDAGRule (BForm.iff (.neg .top) .bot) := by
   let s : BSchema := .iff (.neg .top) .bot
   have ht := dag_rule4 s rfl (by decide) (by decide) (by decide) [] 0 1 d (Nat.le_refl 1)
-    (fun _ h => by cases h) (fun _ h => by cases h) (by omega)
-  change DAGDerives d (cDAGRule * 1) (BForm.iff (.neg .top) .bot) at ht
-  simpa only [Nat.mul_one] using ht
+    (fun _ h => by cases h) (fun _ h => by cases h) hd
+  simpa only [s, BSchema.iff, BSchema.toBForm, BForm.iff, Nat.mul_one] using ht
 
 /-- Constant `¬⊥ ↔ ⊤` in `DAGDerives`. -/
 theorem dag_neg_bot_iff_top {d : Nat} (hd : 60 ≤ d) :
     DAGDerives d cDAGRule (BForm.iff (.neg .bot) .top) := by
   let s : BSchema := .iff (.neg .bot) .top
   have ht := dag_rule4 s rfl (by decide) (by decide) (by decide) [] 0 1 d (Nat.le_refl 1)
-    (fun _ h => by cases h) (fun _ h => by cases h) (by omega)
-  change DAGDerives d (cDAGRule * 1) (BForm.iff (.neg .bot) .top) at ht
-  simpa only [Nat.mul_one] using ht
+    (fun _ h => by cases h) (fun _ h => by cases h) hd
+  simpa only [s, BSchema.iff, BSchema.toBForm, BForm.iff, Nat.mul_one] using ht
 
 /-- Constant `⊤ ↔ ⊤`, `⊥ ↔ ⊥`, `⊤ → A ↔ A`, `⊥ → A ↔ ⊤` helper: lift `A ↔ B` onto the LHS of an
 implication (`A ↔ B`, `A → C` ⇒ `B → C`). -/
@@ -1506,12 +1578,9 @@ theorem dag_imp_of_iff_left {d s₁ s₂ : Nat} {A B C : BForm}
     DAGDerives d (s₁ + s₂ + (cDAGRule + 20) * (A.bSize + B.bSize + C.bSize) + 20) (.imp B C) := by
   let s : BSchema := .imp (.iff (.atom 0) (.atom 1)) (.imp (.imp (.atom 0) (.atom 2)) (.imp (.atom 1) (.atom 2)))
   have ⟨hbD, hbS⟩ := env_list3_bounds A B C
-  have hS : 1 ≤ A.bSize + B.bSize + C.bSize := by have := A.bSize_pos; omega
-  have ht := dag_rule4 s rfl (by decide) (by decide)
-    (by decide) [A, B, C] _ _ d hS hbD hbS hd
-  change DAGDerives d _ (.imp (A.iff B) (.imp (.imp A C) (.imp B C))) at ht
-  refine ((ht.mp h₁).mp h₂).mono (Nat.le_refl d) ?_
-  simp only [BForm.bSize, Nat.add_mul]; omega
+  exact dag_rule4_b s rfl (by decide) (by decide) (by decide) [A, B, C]
+    (Nat.le_trans A.bSize_pos le_add3_1) hbD hbS h₁ h₂ rfl
+    (by simp only [BForm.bSize]; omega) hd
 
 /-- Lift `A ↔ B` onto the RHS of an implication (`A ↔ B`, `C → A` ⇒ `C → B`). -/
 theorem dag_imp_of_iff_right {d s₁ s₂ : Nat} {A B C : BForm}
@@ -1520,12 +1589,9 @@ theorem dag_imp_of_iff_right {d s₁ s₂ : Nat} {A B C : BForm}
     DAGDerives d (s₁ + s₂ + (cDAGRule + 20) * (A.bSize + B.bSize + C.bSize) + 20) (.imp C B) := by
   let s : BSchema := .imp (.iff (.atom 0) (.atom 1)) (.imp (.imp (.atom 2) (.atom 0)) (.imp (.atom 2) (.atom 1)))
   have ⟨hbD, hbS⟩ := env_list3_bounds A B C
-  have hS : 1 ≤ A.bSize + B.bSize + C.bSize := by have := A.bSize_pos; omega
-  have ht := dag_rule4 s rfl (by decide) (by decide)
-    (by decide) [A, B, C] _ _ d hS hbD hbS hd
-  change DAGDerives d _ (.imp (A.iff B) (.imp (.imp C A) (.imp C B))) at ht
-  refine ((ht.mp h₁).mp h₂).mono (Nat.le_refl d) ?_
-  simp only [BForm.bSize, Nat.add_mul]; omega
+  exact dag_rule4_b s rfl (by decide) (by decide) (by decide) [A, B, C]
+    (Nat.le_trans A.bSize_pos le_add3_1) hbD hbS h₁ h₂ rfl
+    (by simp only [BForm.bSize]; omega) hd
 
 /-- Core Gentzen cut rule on binary sequent representations:
 `H → φ ∨ D`, `φ ∧ H → D` ⇒ `H → D`. -/
@@ -1536,12 +1602,9 @@ theorem dag_seq_cut_core {d s₁ s₂ : Nat} {H φ D : BForm}
   let s : BSchema := .imp (.imp (.atom 0) (.or (.atom 1) (.atom 2)))
     (.imp (.imp (.and (.atom 1) (.atom 0)) (.atom 2)) (.imp (.atom 0) (.atom 2)))
   have ⟨hbD, hbS⟩ := env_list3_bounds H φ D
-  have hS : 1 ≤ H.bSize + φ.bSize + D.bSize := by have := H.bSize_pos; omega
-  have ht := dag_rule4 s rfl (by decide) (by decide)
-    (by decide) [H, φ, D] _ _ d hS hbD hbS hd
-  change DAGDerives d _ (.imp (.imp H (.or φ D)) (.imp (.imp (.and φ H) D) (.imp H D))) at ht
-  refine ((ht.mp h₁).mp h₂).mono (Nat.le_refl d) ?_
-  simp only [BForm.bSize, Nat.add_mul]; omega
+  exact dag_rule4_b s rfl (by decide) (by decide) (by decide) [H, φ, D]
+    (Nat.le_trans H.bSize_pos le_add3_1) hbD hbS h₁ h₂ rfl
+    (by simp only [BForm.bSize]; omega) hd
 
 /-- Core Gentzen `negL` rule (`H → φ ∨ D` ⇒ `¬φ ∧ H → D`). -/
 theorem dag_seq_negL_core {d s₁ : Nat} {H φ D : BForm}
@@ -1552,12 +1615,9 @@ theorem dag_seq_negL_core {d s₁ : Nat} {H φ D : BForm}
   let s : BSchema := .imp (.imp (.atom 0) (.or (.atom 1) (.atom 2)))
     (.imp (.and (.neg (.atom 1)) (.atom 0)) (.atom 2))
   have ⟨hbD, hbS⟩ := env_list3_bounds H φ D
-  have hS : 1 ≤ H.bSize + φ.bSize + D.bSize := by have := H.bSize_pos; omega
-  have ht := dag_rule4 s rfl (by decide) (by decide)
-    (by decide) [H, φ, D] _ _ d hS hbD hbS hd
-  change DAGDerives d _ (.imp (.imp H (.or φ D)) (.imp (.and (.neg φ) H) D)) at ht
-  refine (ht.mp h₁).mono (Nat.le_refl d) ?_
-  simp only [BForm.bSize, Nat.add_mul]; omega
+  exact dag_rule4_u s rfl (by decide) (by decide) (by decide) [H, φ, D]
+    (Nat.le_trans H.bSize_pos le_add3_1) hbD hbS h₁ rfl
+    (by simp only [BForm.bSize]; omega) hd
 
 /-- Core Gentzen `negR` rule (`φ ∧ H → D` ⇒ `H → ¬φ ∨ D`). -/
 theorem dag_seq_negR_core {d s₁ : Nat} {H φ D : BForm}
@@ -1568,12 +1628,9 @@ theorem dag_seq_negR_core {d s₁ : Nat} {H φ D : BForm}
   let s : BSchema := .imp (.imp (.and (.atom 1) (.atom 0)) (.atom 2))
     (.imp (.atom 0) (.or (.neg (.atom 1)) (.atom 2)))
   have ⟨hbD, hbS⟩ := env_list3_bounds H φ D
-  have hS : 1 ≤ H.bSize + φ.bSize + D.bSize := by have := H.bSize_pos; omega
-  have ht := dag_rule4 s rfl (by decide) (by decide)
-    (by decide) [H, φ, D] _ _ d hS hbD hbS hd
-  change DAGDerives d _ (.imp (.imp (.and φ H) D) (.imp H (.or (.neg φ) D))) at ht
-  refine (ht.mp h₁).mono (Nat.le_refl d) ?_
-  simp only [BForm.bSize, Nat.add_mul]; omega
+  exact dag_rule4_u s rfl (by decide) (by decide) (by decide) [H, φ, D]
+    (Nat.le_trans H.bSize_pos le_add3_1) hbD hbS h₁ rfl
+    (by simp only [BForm.bSize]; omega) hd
 
 /-- Core Gentzen `andL1` rule (`A ∧ H → D` ⇒ `(A ∧ B) ∧ H → D`). -/
 theorem dag_seq_andL1_core {d s₁ : Nat} {H A B D : BForm}
@@ -1584,13 +1641,9 @@ theorem dag_seq_andL1_core {d s₁ : Nat} {H A B D : BForm}
   let s : BSchema := .imp (.imp (.and (.atom 1) (.atom 0)) (.atom 3))
     (.imp (.and (.and (.atom 1) (.atom 2)) (.atom 0)) (.atom 3))
   have ⟨hbD, hbS⟩ := env_list4_bounds H A B D
-  have hS : 1 ≤ H.bSize + A.bSize + B.bSize + D.bSize := by have := H.bSize_pos; omega
-  have ht := dag_rule4 s rfl (by decide) (by decide)
-    (by decide)
-    [H, A, B, D] _ _ d hS hbD hbS hd
-  change DAGDerives d _ (.imp (.imp (.and A H) D) (.imp (.and (.and A B) H) D)) at ht
-  refine (ht.mp h₁).mono (Nat.le_refl d) ?_
-  simp only [BForm.bSize, Nat.add_mul]; omega
+  exact dag_rule4_u s rfl (by decide) (by decide) (by decide) [H, A, B, D]
+    (Nat.le_trans H.bSize_pos le_add4_1) hbD hbS h₁ rfl
+    (by simp only [BForm.bSize]; omega) hd
 
 /-- Core Gentzen `andL2` rule (`B ∧ H → D` ⇒ `(A ∧ B) ∧ H → D`). -/
 theorem dag_seq_andL2_core {d s₁ : Nat} {H A B D : BForm}
@@ -1601,13 +1654,9 @@ theorem dag_seq_andL2_core {d s₁ : Nat} {H A B D : BForm}
   let s : BSchema := .imp (.imp (.and (.atom 2) (.atom 0)) (.atom 3))
     (.imp (.and (.and (.atom 1) (.atom 2)) (.atom 0)) (.atom 3))
   have ⟨hbD, hbS⟩ := env_list4_bounds H A B D
-  have hS : 1 ≤ H.bSize + A.bSize + B.bSize + D.bSize := by have := H.bSize_pos; omega
-  have ht := dag_rule4 s rfl (by decide) (by decide)
-    (by decide)
-    [H, A, B, D] _ _ d hS hbD hbS hd
-  change DAGDerives d _ (.imp (.imp (.and B H) D) (.imp (.and (.and A B) H) D)) at ht
-  refine (ht.mp h₁).mono (Nat.le_refl d) ?_
-  simp only [BForm.bSize, Nat.add_mul]; omega
+  exact dag_rule4_u s rfl (by decide) (by decide) (by decide) [H, A, B, D]
+    (Nat.le_trans H.bSize_pos le_add4_1) hbD hbS h₁ rfl
+    (by simp only [BForm.bSize]; omega) hd
 
 /-- Core Gentzen `andR` rule (`H → A ∨ D`, `H → B ∨ D` ⇒ `H → (A ∧ B) ∨ D`). -/
 theorem dag_seq_andR_core {d s₁ s₂ : Nat} {H A B D : BForm}
@@ -1619,14 +1668,9 @@ theorem dag_seq_andR_core {d s₁ s₂ : Nat} {H A B D : BForm}
     (.imp (.imp (.atom 0) (.or (.atom 2) (.atom 3)))
       (.imp (.atom 0) (.or (.and (.atom 1) (.atom 2)) (.atom 3))))
   have ⟨hbD, hbS⟩ := env_list4_bounds H A B D
-  have hS : 1 ≤ H.bSize + A.bSize + B.bSize + D.bSize := by have := H.bSize_pos; omega
-  have ht := dag_rule4 s rfl (by decide) (by decide)
-    (by decide)
-    [H, A, B, D] _ _ d hS hbD hbS hd
-  change DAGDerives d _ (.imp (.imp H (.or A D)) (.imp (.imp H (.or B D))
-    (.imp H (.or (.and A B) D)))) at ht
-  refine ((ht.mp h₁).mp h₂).mono (Nat.le_refl d) ?_
-  simp only [BForm.bSize, Nat.add_mul]; omega
+  exact dag_rule4_b s rfl (by decide) (by decide) (by decide) [H, A, B, D]
+    (Nat.le_trans H.bSize_pos le_add4_1) hbD hbS h₁ h₂ rfl
+    (by simp only [BForm.bSize]; omega) hd
 
 /-- Core Gentzen `orL` rule (`A ∧ H → D`, `B ∧ H → D` ⇒ `(A ∨ B) ∧ H → D`). -/
 theorem dag_seq_orL_core {d s₁ s₂ : Nat} {H A B D : BForm}
@@ -1638,14 +1682,9 @@ theorem dag_seq_orL_core {d s₁ s₂ : Nat} {H A B D : BForm}
     (.imp (.imp (.and (.atom 2) (.atom 0)) (.atom 3))
       (.imp (.and (.or (.atom 1) (.atom 2)) (.atom 0)) (.atom 3)))
   have ⟨hbD, hbS⟩ := env_list4_bounds H A B D
-  have hS : 1 ≤ H.bSize + A.bSize + B.bSize + D.bSize := by have := H.bSize_pos; omega
-  have ht := dag_rule4 s rfl (by decide) (by decide)
-    (by decide)
-    [H, A, B, D] _ _ d hS hbD hbS hd
-  change DAGDerives d _ (.imp (.imp (.and A H) D) (.imp (.imp (.and B H) D)
-    (.imp (.and (.or A B) H) D))) at ht
-  refine ((ht.mp h₁).mp h₂).mono (Nat.le_refl d) ?_
-  simp only [BForm.bSize, Nat.add_mul]; omega
+  exact dag_rule4_b s rfl (by decide) (by decide) (by decide) [H, A, B, D]
+    (Nat.le_trans H.bSize_pos le_add4_1) hbD hbS h₁ h₂ rfl
+    (by simp only [BForm.bSize]; omega) hd
 
 /-- Core Gentzen `orR1` rule (`H → A ∨ D` ⇒ `H → (A ∨ B) ∨ D`). -/
 theorem dag_seq_orR1_core {d s₁ : Nat} {H A B D : BForm}
@@ -1656,13 +1695,9 @@ theorem dag_seq_orR1_core {d s₁ : Nat} {H A B D : BForm}
   let s : BSchema := .imp (.imp (.atom 0) (.or (.atom 1) (.atom 3)))
     (.imp (.atom 0) (.or (.or (.atom 1) (.atom 2)) (.atom 3)))
   have ⟨hbD, hbS⟩ := env_list4_bounds H A B D
-  have hS : 1 ≤ H.bSize + A.bSize + B.bSize + D.bSize := by have := H.bSize_pos; omega
-  have ht := dag_rule4 s rfl (by decide) (by decide)
-    (by decide)
-    [H, A, B, D] _ _ d hS hbD hbS hd
-  change DAGDerives d _ (.imp (.imp H (.or A D)) (.imp H (.or (.or A B) D))) at ht
-  refine (ht.mp h₁).mono (Nat.le_refl d) ?_
-  simp only [BForm.bSize, Nat.add_mul]; omega
+  exact dag_rule4_u s rfl (by decide) (by decide) (by decide) [H, A, B, D]
+    (Nat.le_trans H.bSize_pos le_add4_1) hbD hbS h₁ rfl
+    (by simp only [BForm.bSize]; omega) hd
 
 /-- Core Gentzen `orR2` rule (`H → B ∨ D` ⇒ `H → (A ∨ B) ∨ D`). -/
 theorem dag_seq_orR2_core {d s₁ : Nat} {H A B D : BForm}
@@ -1673,102 +1708,188 @@ theorem dag_seq_orR2_core {d s₁ : Nat} {H A B D : BForm}
   let s : BSchema := .imp (.imp (.atom 0) (.or (.atom 2) (.atom 3)))
     (.imp (.atom 0) (.or (.or (.atom 1) (.atom 2)) (.atom 3)))
   have ⟨hbD, hbS⟩ := env_list4_bounds H A B D
-  have hS : 1 ≤ H.bSize + A.bSize + B.bSize + D.bSize := by have := H.bSize_pos; omega
-  have ht := dag_rule4 s rfl (by decide) (by decide)
-    (by decide)
-    [H, A, B, D] _ _ d hS hbD hbS hd
-  change DAGDerives d _ (.imp (.imp H (.or B D)) (.imp H (.or (.or A B) D))) at ht
-  refine (ht.mp h₁).mono (Nat.le_refl d) ?_
-  simp only [BForm.bSize, Nat.add_mul]; omega
+  exact dag_rule4_u s rfl (by decide) (by decide) (by decide) [H, A, B, D]
+    (Nat.le_trans H.bSize_pos le_add4_1) hbD hbS h₁ rfl
+    (by simp only [BForm.bSize]; omega) hd
 
-private theorem dag_bBigAnd_proj_pow : ∀ (k d : Nat) (l : List BForm) (φ : BForm),
+private def balOp (isAnd : Bool) (l : List BForm) : BForm :=
+  if isAnd then bBigAnd l else balOr l
+
+private theorem bDepth_balOr_pow_le : ∀ (k D : Nat) (l : List BForm),
+    l.length ≤ 2 ^ k → (∀ φ ∈ l, φ.bDepth ≤ D) → (balOr l).bDepth ≤ k + D
+  | 0, _, [], _, _ => by rw [balOr.eq_def]; exact Nat.zero_le _
+  | 0, _, [φ], _, hD => by
+      rw [balOr.eq_def]; exact Nat.le_trans (hD φ List.mem_cons_self) (Nat.le_add_left _ _)
+  | 0, _, _ :: _ :: _, hlen, _ => by simp at hlen
+  | k + 1, _, [], _, _ => by rw [balOr.eq_def]; exact Nat.zero_le _
+  | k + 1, _, [φ], _, hD => by
+      rw [balOr.eq_def]; exact Nat.le_trans (hD φ List.mem_cons_self) (Nat.le_add_left _ _)
+  | k + 1, D, a :: b :: rest, hlen, hD => by
+      let l := a :: b :: rest
+      have hl1 : (l.take (l.length / 2)).length ≤ 2 ^ k := by
+        rw [List.length_take]; exact Nat.le_trans (Nat.min_le_left _ _) (half_le_pow hlen)
+      have hl2 : (l.drop (l.length / 2)).length ≤ 2 ^ k := by
+        rw [List.length_drop]; exact sub_half_le_pow hlen
+      have ih1 := bDepth_balOr_pow_le k D (l.take (l.length / 2)) hl1
+        (fun φ hφ => hD φ (List.mem_of_mem_take hφ))
+      have ih2 := bDepth_balOr_pow_le k D (l.drop (l.length / 2)) hl2
+        (fun φ hφ => hD φ (List.mem_of_mem_drop hφ))
+      rw [balOr.eq_def]; dsimp only [BForm.bDepth]
+      rw [Nat.add_assoc, Nat.add_comm 1 D, ← Nat.add_assoc]
+      exact Nat.add_le_add_right (Nat.max_le.mpr ⟨ih1, ih2⟩) 1
+
+private theorem bDepth_balOp_pow_le (isAnd : Bool) (k D : Nat) (l : List BForm)
+    (hl : l.length ≤ 2 ^ k) (hD : ∀ φ ∈ l, φ.bDepth ≤ D) : (balOp isAnd l).bDepth ≤ k + D := by
+  cases isAnd
+  · exact bDepth_balOr_pow_le k D l hl hD
+  · exact bDepth_bBigAnd_pow k l D hl hD
+
+private theorem bSize_balOp_le (isAnd : Bool) (l : List BForm) :
+    (balOp isAnd l).bSize ≤ 2 * bSumSize l + 1 := by
+  cases isAnd
+  · exact bSize_balOr_le l
+  · exact bSize_bBigAnd_le l
+
+private def balMemGoal (isAnd : Bool) (l : List BForm) (φ : BForm) : BForm :=
+  if isAnd then .imp (bBigAnd l) φ else .imp φ (balOr l)
+
+private theorem balOp_mem_size_comb {ihs sa sb s1 s2 sA sB sφ sL k : Nat}
+    (hsum : s1 + s2 = sL) (hih : ihs ≤ 600 * (k + 1) * (s1 + 1))
+    (hax : sa ≤ 2 * sA + 2 * sB + 2) (hsb : sb ≤ sA + sB)
+    (hA : sA ≤ 2 * s1 + 1) (hB : sB ≤ 2 * s2 + 1) (hφ : sφ ≤ sL) :
+    sa + ihs + 90 * (sA + sB + 1 + sb + sφ) + 130 ≤ 600 * (k + 1 + 1) * (sL + 1) := by
+  have hm1 : ihs ≤ 600 * (k + 1) * (sL + 1) :=
+    Nat.le_trans hih (Nat.mul_le_mul_left _ (Nat.add_le_add_right (hsum ▸ Nat.le_add_right s1 s2) 1))
+  have hexp : 600 * (k + 1 + 1) * (sL + 1) =
+      600 * (k + 1) * (sL + 1) + 600 * (sL + 1) := by
+    rw [Nat.mul_add 600 (k + 1) 1, Nat.mul_one, Nat.add_mul]
+  rw [hexp]
+  have hrest : sa + 90 * (sA + sB + 1 + sb + sφ) + 130 ≤ 600 * (sL + 1) := by omega
+  have hre : sa + ihs + 90 * (sA + sB + 1 + sb + sφ) + 130 =
+      ihs + (sa + 90 * (sA + sB + 1 + sb + sφ) + 130) := by ac_rfl
+  rw [hre]; exact Nat.add_le_add hm1 hrest
+
+private theorem dag_balOp_mem_single {isAnd : Bool} {k d : Nat} {ψ φ : BForm}
+    (hEq : φ = ψ) (hd : bMaxDepth [ψ] + k + 12 ≤ d) :
+    DAGDerives d (600 * (k + 1) * (bSumSize [ψ] + 1)) (balMemGoal isAnd [ψ] φ) := by
+  subst hEq
+  have hd1 : φ.bDepth ≤ bMaxDepth [φ] := bDepth_le_bMaxDepth_of_mem List.mem_cons_self
+  have hid := dag_id (d := d) φ (by clear * - hd1 hd; omega)
+  have hmul : 600 * (bSumSize [φ] + 1) ≤ 600 * (k + 1) * (bSumSize [φ] + 1) := by
+    rw [Nat.mul_assoc]; exact Nat.mul_le_mul_left 600 (Nat.le_mul_of_pos_left _ (Nat.succ_pos _))
+  cases isAnd <;> simp only [balMemGoal, bBigAnd.eq_def, balOr.eq_def] <;>
+    exact hid.mono (Nat.le_refl d) (by simp only [bSumSize, Nat.add_zero] at hmul ⊢; omega)
+
+private theorem dag_balOp_mem_pow (isAnd : Bool) : ∀ (k d : Nat) (l : List BForm) (φ : BForm),
     l.length ≤ 2 ^ k → φ ∈ l → bMaxDepth l + k + 12 ≤ d →
-    DAGDerives d (600 * (k + 1) * (bSumSize l + 1)) (.imp (bBigAnd l) φ)
+    DAGDerives d (600 * (k + 1) * (bSumSize l + 1)) (balMemGoal isAnd l φ)
   | 0, _, [], _, _, hmem, _ => by cases hmem
-  | 0, d, [ψ], φ, _, hmem, hd => by
-      have hEq : φ = ψ := List.mem_singleton.mp hmem
-      subst hEq
-      have hd1 : φ.bDepth ≤ bMaxDepth [φ] := bDepth_le_bMaxDepth_of_mem List.mem_cons_self
-      rw [bBigAnd.eq_def]
-      refine (dag_id (d := d) φ (by omega)).mono (Nat.le_refl d) ?_
-      simp only [bSumSize, Nat.add_zero]; omega
+  | 0, _, [ψ], _, _, hmem, hd => dag_balOp_mem_single (List.mem_singleton.mp hmem) hd
   | 0, _, _ :: _ :: _, _, hlen, _, _ => by simp at hlen
   | k + 1, _, [], _, _, hmem, _ => by cases hmem
-  | k + 1, d, [ψ], φ, _, hmem, hd => by
-      have hEq : φ = ψ := List.mem_singleton.mp hmem
-      subst hEq
-      have hd1 : φ.bDepth ≤ bMaxDepth [φ] := bDepth_le_bMaxDepth_of_mem List.mem_cons_self
-      rw [bBigAnd.eq_def]
-      refine (dag_id (d := d) φ (by omega)).mono (Nat.le_refl d) ?_
-      have hmul : 600 * (bSumSize [φ] + 1) ≤ 600 * (k + 1 + 1) * (bSumSize [φ] + 1) := by
-        rw [Nat.mul_assoc]; exact Nat.mul_le_mul_left 600 (Nat.le_mul_of_pos_left _ (by omega))
-      simp only [bSumSize, Nat.add_zero] at hmul ⊢; omega
+  | k + 1, _, [ψ], _, _, hmem, hd => dag_balOp_mem_single (List.mem_singleton.mp hmem) hd
   | k + 1, d, a :: b :: rest, φ, hlen, hmem, hd => by
       let l := a :: b :: rest
+      change bMaxDepth l + (k + 1) + 12 ≤ d at hd
       let l₁ := l.take (l.length / 2)
       let l₂ := l.drop (l.length / 2)
-      have hd' : bMaxDepth l + (k + 1) + 12 ≤ d := hd
       have hlen1 : l₁.length ≤ 2 ^ k := by
-        dsimp only [l₁]; rw [List.length_take]; rw [Nat.pow_succ] at hlen; dsimp only [l] at hlen ⊢; omega
+        dsimp only [l₁]; rw [List.length_take]; exact Nat.le_trans (Nat.min_le_left _ _) (half_le_pow hlen)
       have hlen2 : l₂.length ≤ 2 ^ k := by
-        dsimp only [l₂]; rw [List.length_drop]; rw [Nat.pow_succ] at hlen; dsimp only [l] at hlen ⊢; omega
+        dsimp only [l₂]; rw [List.length_drop]; exact sub_half_le_pow hlen
       have hsum : bSumSize l = bSumSize l₁ + bSumSize l₂ := by
         rw [← bSumSize_append]; exact congrArg bSumSize (List.take_append_drop _ _).symm
       have hd1 : bMaxDepth l₁ ≤ bMaxDepth l :=
         bMaxDepth_le_iff.mpr fun x hx => bDepth_le_bMaxDepth_of_mem (List.mem_of_mem_take hx)
       have hd2 : bMaxDepth l₂ ≤ bMaxDepth l :=
         bMaxDepth_le_iff.mpr fun x hx => bDepth_le_bMaxDepth_of_mem (List.mem_of_mem_drop hx)
-      have hD1 : (bBigAnd l₁).bDepth ≤ k + bMaxDepth l :=
-        bDepth_bBigAnd_pow k l₁ (bMaxDepth l) hlen1 (fun x hx => Nat.le_trans (bDepth_le_bMaxDepth_of_mem hx) hd1)
-      have hD2 : (bBigAnd l₂).bDepth ≤ k + bMaxDepth l :=
-        bDepth_bBigAnd_pow k l₂ (bMaxDepth l) hlen2 (fun x hx => Nat.le_trans (bDepth_le_bMaxDepth_of_mem hx) hd2)
-      have hS1 : (bBigAnd l₁).bSize ≤ 2 * bSumSize l₁ + 1 := bSize_bBigAnd_le l₁
-      have hS2 : (bBigAnd l₂).bSize ≤ 2 * bSumSize l₂ + 1 := bSize_bBigAnd_le l₂
+      have hD1 : (balOp isAnd l₁).bDepth ≤ k + bMaxDepth l :=
+        bDepth_balOp_pow_le isAnd k (bMaxDepth l) l₁ hlen1
+          (fun x hx => Nat.le_trans (bDepth_le_bMaxDepth_of_mem hx) hd1)
+      have hD2 : (balOp isAnd l₂).bDepth ≤ k + bMaxDepth l :=
+        bDepth_balOp_pow_le isAnd k (bMaxDepth l) l₂ hlen2
+          (fun x hx => Nat.le_trans (bDepth_le_bMaxDepth_of_mem hx) hd2)
+      have hDmax : max (balOp isAnd l₁).bDepth (balOp isAnd l₂).bDepth ≤ k + bMaxDepth l :=
+        Nat.max_le.mpr ⟨hD1, hD2⟩
+      have hS1 : (balOp isAnd l₁).bSize ≤ 2 * bSumSize l₁ + 1 := bSize_balOp_le isAnd l₁
+      have hS2 : (balOp isAnd l₂).bSize ≤ 2 * bSumSize l₂ + 1 := bSize_balOp_le isAnd l₂
       have hφD : φ.bDepth ≤ bMaxDepth l := bDepth_le_bMaxDepth_of_mem hmem
       have hφS : φ.bSize ≤ bSumSize l := bSize_le_bSumSize_of_mem hmem
       have hsplit : φ ∈ l₁ ∨ φ ∈ l₂ :=
         List.mem_append.mp ((List.take_append_drop (l.length / 2) l).symm ▸ hmem)
-      have heq_and : bBigAnd l = .and (bBigAnd l₁) (bBigAnd l₂) := by
+      have hdk1 : bMaxDepth l₁ + k + 12 ≤ d :=
+        Nat.le_trans (Nat.add_le_add_right (Nat.add_le_add hd1 (Nat.le_succ k)) 12) hd
+      have hdk2 : bMaxDepth l₂ + k + 12 ≤ d :=
+        Nat.le_trans (Nat.add_le_add_right (Nat.add_le_add hd2 (Nat.le_succ k)) 12) hd
+      have hd_ax : max (balOp isAnd l₁).bDepth (balOp isAnd l₂).bDepth + 2 ≤ d := by
+        clear * - hDmax hd; omega
+      have hkb : ∀ {A B : Nat}, A ≤ k + bMaxDepth l → B ≤ k + bMaxDepth l + 1 →
+          max B (max A φ.bDepth) + 8 ≤ d := fun hA hB => by
+        clear * - hA hB hφD hd; omega
+      have hkb_r : ∀ {A B : Nat}, A ≤ k + bMaxDepth l → B ≤ k + bMaxDepth l + 1 →
+          max φ.bDepth (max A B) + 8 ≤ d := fun hA hB => by
+        clear * - hA hB hφD hd; omega
+      cases isAnd
+      · simp only [balOp, Bool.false_eq_true, ↓reduceIte] at hD1 hD2 hDmax hS1 hS2 hd_ax
+        simp only [balMemGoal] at *
+        rw [balOr.eq_def]
+        rcases hsplit with h1 | h2
+        · have hres := dag_syl (dag_balOp_mem_pow false k d l₁ φ hlen1 h1 hdk1)
+            (axOrIL_der (d := d) (balOr l₁) (balOr l₂) hd_ax) (hkb_r hD1 (Nat.add_le_add_right hDmax 1))
+          refine hres.mono (Nat.le_refl d) ?_
+          change _ ≤ 600 * (k + 1 + 1) * (bSumSize l + 1)
+          dsimp only [BForm.bSize]
+          rw [Nat.add_comm (600 * (k + 1) * (bSumSize l₁ + 1)),
+            show φ.bSize + (balOr l₁).bSize + ((balOr l₁).bSize + (balOr l₂).bSize + 1) =
+              (balOr l₁).bSize + (balOr l₂).bSize + 1 + (balOr l₁).bSize + φ.bSize by ac_rfl]
+          exact balOp_mem_size_comb hsum.symm (Nat.le_refl _)
+            (Nat.add_le_add_right (Nat.add_le_add (Nat.le_refl _) (Nat.le_mul_of_pos_left _ Nat.zero_lt_two)) 2)
+            (Nat.le_add_right _ _) hS1 hS2 hφS
+        · have hres := dag_syl (dag_balOp_mem_pow false k d l₂ φ hlen2 h2 hdk2)
+            (axOrIR_der (d := d) (balOr l₁) (balOr l₂) hd_ax) (hkb_r hD2 (Nat.add_le_add_right hDmax 1))
+          refine hres.mono (Nat.le_refl d) ?_
+          change _ ≤ 600 * (k + 1 + 1) * (bSumSize l + 1)
+          dsimp only [BForm.bSize]
+          rw [Nat.add_comm (600 * (k + 1) * (bSumSize l₂ + 1)),
+            show (balOr l₁).bSize + 2 * (balOr l₂).bSize + 2 =
+              2 * (balOr l₂).bSize + (balOr l₁).bSize + 2 by ac_rfl,
+            show φ.bSize + (balOr l₂).bSize + ((balOr l₁).bSize + (balOr l₂).bSize + 1) =
+              (balOr l₂).bSize + (balOr l₁).bSize + 1 + (balOr l₂).bSize + φ.bSize by ac_rfl]
+          exact balOp_mem_size_comb (Nat.add_comm _ _ ▸ hsum.symm) (Nat.le_refl _)
+            (Nat.add_le_add_right (Nat.add_le_add (Nat.le_refl _) (Nat.le_mul_of_pos_left _ Nat.zero_lt_two)) 2)
+            (Nat.le_add_right _ _) hS2 hS1 hφS
+      · simp only [balOp, ↓reduceIte] at hD1 hD2 hDmax hS1 hS2 hd_ax
+        simp only [balMemGoal] at *
         rw [bBigAnd.eq_def]
-      rw [heq_and]
-      rcases hsplit with h1 | h2
-      · have ih := dag_bBigAnd_proj_pow k d l₁ φ hlen1 h1 (by omega)
-        have hEL := DAGDerives.ax (.axAndEL (bBigAnd l₁) (bBigAnd l₂)) (d := d)
-          (s := 2 * (bBigAnd l₁).bSize + (bBigAnd l₂).bSize + 2)
-          (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-          (by simp only [FregeAxiom.formula, BForm.bSize]; omega)
-        have hres := dag_syl hEL ih (by simp only [BForm.bDepth]; omega)
-        refine hres.mono (Nat.le_refl d) ?_
-        have hm1 : 600 * (k + 1) * (bSumSize l₁ + 1) ≤ 600 * (k + 1) * (bSumSize l + 1) :=
-          Nat.mul_le_mul_left _ (by omega)
-        have hexp : 600 * (k + 1 + 1) * (bSumSize l + 1) =
-            600 * (k + 1) * (bSumSize l + 1) + 600 * (bSumSize l + 1) := by
-          rw [Nat.mul_add 600 (k + 1) 1, Nat.mul_one, Nat.add_mul]
-        change _ ≤ 600 * (k + 1 + 1) * (bSumSize l + 1)
-        simp only [BForm.bSize]; omega
-      · have ih := dag_bBigAnd_proj_pow k d l₂ φ hlen2 h2 (by omega)
-        have hER := DAGDerives.ax (.axAndER (bBigAnd l₁) (bBigAnd l₂)) (d := d)
-          (s := (bBigAnd l₁).bSize + 2 * (bBigAnd l₂).bSize + 2)
-          (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-          (by simp only [FregeAxiom.formula, BForm.bSize]; omega)
-        have hres := dag_syl hER ih (by simp only [BForm.bDepth]; omega)
-        refine hres.mono (Nat.le_refl d) ?_
-        have hm2 : 600 * (k + 1) * (bSumSize l₂ + 1) ≤ 600 * (k + 1) * (bSumSize l + 1) :=
-          Nat.mul_le_mul_left _ (by omega)
-        have hexp : 600 * (k + 1 + 1) * (bSumSize l + 1) =
-            600 * (k + 1) * (bSumSize l + 1) + 600 * (bSumSize l + 1) := by
-          rw [Nat.mul_add 600 (k + 1) 1, Nat.mul_one, Nat.add_mul]
-        change _ ≤ 600 * (k + 1 + 1) * (bSumSize l + 1)
-        simp only [BForm.bSize]; omega
+        rcases hsplit with h1 | h2
+        · have hres := dag_syl (axAndEL_der (d := d) (bBigAnd l₁) (bBigAnd l₂) hd_ax)
+            (dag_balOp_mem_pow true k d l₁ φ hlen1 h1 hdk1) (hkb hD1 (Nat.add_le_add_right hDmax 1))
+          refine hres.mono (Nat.le_refl d) ?_
+          change _ ≤ 600 * (k + 1 + 1) * (bSumSize l + 1)
+          dsimp only [BForm.bSize]
+          exact balOp_mem_size_comb hsum.symm (Nat.le_refl _)
+            (Nat.add_le_add_right (Nat.add_le_add (Nat.le_refl _) (Nat.le_mul_of_pos_left _ Nat.zero_lt_two)) 2)
+            (Nat.le_add_right _ _) hS1 hS2 hφS
+        · have hres := dag_syl (axAndER_der (d := d) (bBigAnd l₁) (bBigAnd l₂) hd_ax)
+            (dag_balOp_mem_pow true k d l₂ φ hlen2 h2 hdk2) (hkb hD2 (Nat.add_le_add_right hDmax 1))
+          refine hres.mono (Nat.le_refl d) ?_
+          change _ ≤ 600 * (k + 1 + 1) * (bSumSize l + 1)
+          dsimp only [BForm.bSize]
+          rw [show (bBigAnd l₁).bSize + 2 * (bBigAnd l₂).bSize + 2 =
+              2 * (bBigAnd l₂).bSize + (bBigAnd l₁).bSize + 2 by ac_rfl,
+            show (bBigAnd l₁).bSize + (bBigAnd l₂).bSize + 1 =
+              (bBigAnd l₂).bSize + (bBigAnd l₁).bSize + 1 by ac_rfl]
+          exact balOp_mem_size_comb (Nat.add_comm _ _ ▸ hsum.symm) (Nat.le_refl _)
+            (Nat.add_le_add_right (Nat.add_le_add (Nat.le_refl _) (Nat.le_mul_of_pos_left _ Nat.zero_lt_two)) 2)
+            (Nat.le_add_right _ _) hS2 hS1 hφS
 
 /-- Balanced conjunction projection: for any `φ ∈ l`, `DAGFrege` derives `bBigAnd l → φ` in
 logarithmic depth `bMaxDepth l + Nat.log2 l.length + 14` and `O(log |l| · sumSize l)` size. -/
 theorem dag_bBigAnd_proj {d : Nat} (l : List BForm) (φ : BForm) (hmem : φ ∈ l)
     (hd : bMaxDepth l + Nat.log2 l.length + 14 ≤ d) :
     DAGDerives d (600 * (Nat.log2 l.length + 2) * (bSumSize l + 1)) (.imp (bBigAnd l) φ) := by
-  have hne : l.length ≠ 0 := by cases l with | nil => cases hmem | cons _ _ => simp
-  have hlt : l.length < 2 ^ (Nat.log2 l.length + 1) := (Nat.log2_lt hne).mp (Nat.lt_succ_self _)
-  exact dag_bBigAnd_proj_pow (Nat.log2 l.length + 1) d l φ (by omega) hmem (by omega)
+  have hne : l.length ≠ 0 := by cases l with | nil => cases hmem | cons _ _ => exact Nat.succ_ne_zero _
+  exact dag_balOp_mem_pow true (Nat.log2 l.length + 1) d l φ (len_le_pow_succ_log2 hne) hmem (by omega)
 
 private theorem bin_tree_count_eq {n₁ n₂ : Nat} (h1 : 1 ≤ n₁) (h2 : 1 ≤ n₂) :
     (2 * n₁ - 1) + (2 * n₂ - 1) + 1 = 2 * (n₁ + n₂) - 1 := by omega
@@ -1778,33 +1899,41 @@ private theorem bin_tree_sum_le {n₁ n₂ S₁ S₂ C : Nat} (h1 : 1 ≤ n₁) 
   have hcross : C * (S₁ + S₂) ≤ C * n₁ * S₂ + C * n₂ * S₁ := by
     have ha := Nat.mul_le_mul_right S₂ (Nat.le_mul_of_pos_right C h1)
     have hb := Nat.mul_le_mul_right S₁ (Nat.le_mul_of_pos_right C h2)
-    rw [Nat.mul_add]; omega
+    rw [Nat.mul_add, Nat.add_comm (C * n₁ * S₂)]; exact Nat.add_le_add hb ha
   have hexp : C * (n₁ + n₂) * (S₁ + S₂) =
       C * n₁ * S₁ + C * n₁ * S₂ + (C * n₂ * S₁ + C * n₂ * S₂) := by
-    simp only [Nat.mul_add, Nat.add_mul]; omega
-  omega
+    simp only [Nat.mul_add, Nat.add_mul]; ac_rfl
+  rw [hexp]
+  have hre : C * n₁ * S₁ + C * n₂ * S₂ + C * (S₁ + S₂) ≤
+      C * n₁ * S₁ + C * n₂ * S₂ + (C * n₁ * S₂ + C * n₂ * S₁) := Nat.add_le_add_left hcross _
+  have hre2 : C * n₁ * S₁ + C * n₂ * S₂ + (C * n₁ * S₂ + C * n₂ * S₁) =
+      C * n₁ * S₁ + C * n₁ * S₂ + (C * n₂ * S₁ + C * n₂ * S₂) := by ac_rfl
+  exact hre2 ▸ hre
 
-private theorem bDepth_balOr_pow_le : ∀ (k D : Nat) (l : List BForm),
-    l.length ≤ 2 ^ k → (∀ φ ∈ l, φ.bDepth ≤ D) → (balOr l).bDepth ≤ k + D
-  | 0, D, [], _, _ => by simp [balOr, BForm.bDepth]
-  | 0, D, [φ], _, hD => by
-      rw [balOr.eq_def]; simpa using hD φ List.mem_cons_self
-  | 0, _, _ :: _ :: _, hlen, _ => by simp at hlen
-  | k + 1, D, [], _, _ => by simp [balOr, BForm.bDepth]
-  | k + 1, D, [φ], _, hD => by
-      rw [balOr.eq_def]; dsimp only; have := hD φ List.mem_cons_self; omega
-  | k + 1, D, a :: b :: rest, hlen, hD => by
-      let l := a :: b :: rest
-      have hl1 : (l.take (l.length / 2)).length ≤ 2 ^ k := by
-        rw [List.length_take]; rw [Nat.pow_succ] at hlen; dsimp only [l] at hlen ⊢; omega
-      have hl2 : (l.drop (l.length / 2)).length ≤ 2 ^ k := by
-        rw [List.length_drop]; rw [Nat.pow_succ] at hlen; dsimp only [l] at hlen ⊢; omega
-      have ih1 := bDepth_balOr_pow_le k D (l.take (l.length / 2)) hl1
-        (fun φ hφ => hD φ (List.mem_of_mem_take hφ))
-      have ih2 := bDepth_balOr_pow_le k D (l.drop (l.length / 2)) hl2
-        (fun φ hφ => hD φ (List.mem_of_mem_drop hφ))
-      dsimp only [l] at ih1 ih2
-      rw [balOr.eq_def]; dsimp only; simp only [BForm.bDepth]; omega
+private theorem bin_tree_comb {n₁ n₂ n s₀ K c1 c2 s1 s2 S cK : Nat}
+    (h1 : 1 ≤ n₁) (h2 : 1 ≤ n₂) (hn : n₁ + n₂ = n) (hs : S = s1 + s2)
+    (hc : c1 + c2 ≤ K + cK * (s1 + s2)) :
+    (n₁ * s₀ + (2 * n₁ - 1) * K + cK * n₁ * s1) +
+    (n₂ * s₀ + (2 * n₂ - 1) * K + cK * n₂ * s2) + c1 + c2 ≤
+    n * s₀ + (2 * n - 1) * K + cK * n * S := by
+  have hs0 : n₁ * s₀ + n₂ * s₀ = n * s₀ := by rw [← Nat.add_mul, hn]
+  have hK : (2 * n₁ - 1) * K + (2 * n₂ - 1) * K + K = (2 * n - 1) * K := by
+    rw [← Nat.add_mul, ← Nat.add_one_mul, bin_tree_count_eq h1 h2, hn]
+  have hS : cK * n₁ * s1 + cK * n₂ * s2 + cK * (s1 + s2) ≤ cK * n * S := by
+    rw [← hn, hs]; exact bin_tree_sum_le h1 h2
+  have hlhs : (n₁ * s₀ + (2 * n₁ - 1) * K + cK * n₁ * s1) +
+      (n₂ * s₀ + (2 * n₂ - 1) * K + cK * n₂ * s2) + c1 + c2 =
+      (n₁ * s₀ + n₂ * s₀) + ((2 * n₁ - 1) * K + (2 * n₂ - 1) * K) +
+      (cK * n₁ * s1 + cK * n₂ * s2) + (c1 + c2) := by ac_rfl
+  rw [hlhs, hs0]
+  have hstep := Nat.add_le_add_left hc
+    ((n * s₀) + ((2 * n₁ - 1) * K + (2 * n₂ - 1) * K) + (cK * n₁ * s1 + cK * n₂ * s2))
+  have hrhs1 : n * s₀ + ((2 * n₁ - 1) * K + (2 * n₂ - 1) * K) + (cK * n₁ * s1 + cK * n₂ * s2) +
+      (K + cK * (s1 + s2)) =
+      n * s₀ + ((2 * n₁ - 1) * K + (2 * n₂ - 1) * K + K) +
+      (cK * n₁ * s1 + cK * n₂ * s2 + cK * (s1 + s2)) := by ac_rfl
+  rw [hrhs1, hK] at hstep
+  exact Nat.le_trans hstep (Nat.add_le_add_left hS _)
 
 private theorem dag_bBigAnd_intro_pow : ∀ (k d s₀ : Nat) (H : BForm) (l : List BForm),
     1 ≤ l.length → l.length ≤ 2 ^ k →
@@ -1814,31 +1943,33 @@ private theorem dag_bBigAnd_intro_pow : ∀ (k d s₀ : Nat) (H : BForm) (l : Li
         1000 * l.length * bSumSize l) (.imp H (bBigAnd l))
   | 0, _, _, _, [], hpos, _, _, _ => by simp at hpos
   | 0, d, s₀, H, [φ], _, _, hall, _ => by
-      have h0 := hall 0 (by simp)
+      have h0 := hall 0 Nat.zero_lt_one
       simp only [List.getD_eq_getElem?_getD, List.getElem?_cons_zero, Option.getD_some] at h0
       rw [bBigAnd.eq_def]
-      exact h0.mono (Nat.le_refl d) (by simp only [List.length_singleton]; omega)
+      exact h0.mono (Nat.le_refl d)
+        (by rw [List.length_singleton, Nat.one_mul, Nat.add_assoc]; exact Nat.le_add_right _ _)
   | 0, _, _, _, _ :: _ :: _, _, hlen, _, _ => by simp at hlen
   | k + 1, _, _, _, [], hpos, _, _, _ => by simp at hpos
   | k + 1, d, s₀, H, [φ], _, _, hall, _ => by
-      have h0 := hall 0 (by simp)
+      have h0 := hall 0 Nat.zero_lt_one
       simp only [List.getD_eq_getElem?_getD, List.getElem?_cons_zero, Option.getD_some] at h0
       rw [bBigAnd.eq_def]
-      exact h0.mono (Nat.le_refl d) (by simp only [List.length_singleton]; omega)
+      exact h0.mono (Nat.le_refl d)
+        (by rw [List.length_singleton, Nat.one_mul, Nat.add_assoc]; exact Nat.le_add_right _ _)
   | k + 1, d, s₀, H, a :: b :: rest, _, hlen, hall, hd => by
       let l := a :: b :: rest
       let half := l.length / 2
       let l₁ := l.take half
       let l₂ := l.drop half
-      have hlen' : l.length ≤ 2 ^ (k + 1) := hlen
-      have hd' : max H.bDepth (bMaxDepth l + (k + 1)) + 16 ≤ d := hd
-      have hn1 : l₁.length = half := List.length_take_of_le (by dsimp only [half]; omega)
+      have h2 : 2 ≤ l.length := Nat.le_add_left 2 rest.length
+      have hn1 : l₁.length = half := List.length_take_of_le (Nat.div_le_self _ _)
       have hn2 : l₂.length = l.length - half := List.length_drop
-      have hpos1 : 1 ≤ l₁.length := by rw [hn1]; dsimp only [half, l]; simp; omega
-      have hpos2 : 1 ≤ l₂.length := by rw [hn2]; dsimp only [half, l]; simp; omega
-      have hn_sum : l₁.length + l₂.length = l.length := by omega
-      have hlen1 : l₁.length ≤ 2 ^ k := by rw [Nat.pow_succ] at hlen'; omega
-      have hlen2 : l₂.length ≤ 2 ^ k := by rw [Nat.pow_succ] at hlen'; omega
+      have hpos1 : 1 ≤ l₁.length := hn1 ▸ one_le_half h2
+      have hpos2 : 1 ≤ l₂.length := hn2 ▸ one_le_sub_half h2
+      have hn_sum : l₁.length + l₂.length = l.length := by
+        rw [hn1, hn2]; exact Nat.add_sub_of_le (Nat.div_le_self _ _)
+      have hlen1 : l₁.length ≤ 2 ^ k := hn1 ▸ half_le_pow hlen
+      have hlen2 : l₂.length ≤ 2 ^ k := hn2 ▸ sub_half_le_pow hlen
       have hsum : bSumSize l = bSumSize l₁ + bSumSize l₂ := by
         rw [← bSumSize_append]; exact congrArg bSumSize (List.take_append_drop _ _).symm
       have hd1 : bMaxDepth l₁ ≤ bMaxDepth l :=
@@ -1846,20 +1977,23 @@ private theorem dag_bBigAnd_intro_pow : ∀ (k d s₀ : Nat) (H : BForm) (l : Li
       have hd2 : bMaxDepth l₂ ≤ bMaxDepth l :=
         bMaxDepth_le_iff.mpr fun x hx => bDepth_le_bMaxDepth_of_mem (List.mem_of_mem_drop hx)
       have hall1 : ∀ i < l₁.length, DAGDerives d s₀ (.imp H (l₁.getD i .top)) := fun i hi => by
-        have hlt : i < l.length := by omega
+        have hi' : i < half := hn1 ▸ hi
+        have hlt : i < l.length := Nat.lt_of_lt_of_le hi' (Nat.div_le_self _ _)
         have heq : l₁.getD i .top = l.getD i .top := by
           dsimp only [l₁]
-          rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD,
-            List.getElem?_take_of_lt (by omega)]
+          rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_take_of_lt hi']
         rw [heq]; exact hall i hlt
       have hall2 : ∀ i < l₂.length, DAGDerives d s₀ (.imp H (l₂.getD i .top)) := fun i hi => by
-        have hlt : half + i < l.length := by omega
+        have hlt : half + i < l.length := by
+          rw [hn2] at hi; exact Nat.add_lt_of_lt_sub' hi
         have heq : l₂.getD i .top = l.getD (half + i) .top := by
           dsimp only [l₂]
           rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_drop]
         rw [heq]; exact hall (half + i) hlt
-      have ih1 := dag_bBigAnd_intro_pow k d s₀ H l₁ hpos1 hlen1 hall1 (by omega)
-      have ih2 := dag_bBigAnd_intro_pow k d s₀ H l₂ hpos2 hlen2 hall2 (by omega)
+      have ih1 := dag_bBigAnd_intro_pow k d s₀ H l₁ hpos1 hlen1 hall1 (Nat.le_trans (Nat.add_le_add_right
+        (Nat.max_le.mpr ⟨Nat.le_max_left _ _, le_maxR (Nat.add_le_add hd1 (Nat.le_succ _))⟩) 16) hd)
+      have ih2 := dag_bBigAnd_intro_pow k d s₀ H l₂ hpos2 hlen2 hall2 (Nat.le_trans (Nat.add_le_add_right
+        (Nat.max_le.mpr ⟨Nat.le_max_left _ _, le_maxR (Nat.add_le_add hd2 (Nat.le_succ _))⟩) 16) hd)
       have hD1 : (bBigAnd l₁).bDepth ≤ k + bMaxDepth l :=
         bDepth_bBigAnd_pow k l₁ (bMaxDepth l) hlen1
           (fun x hx => Nat.le_trans (bDepth_le_bMaxDepth_of_mem hx) hd1)
@@ -1868,21 +2002,19 @@ private theorem dag_bBigAnd_intro_pow : ∀ (k d s₀ : Nat) (H : BForm) (l : Li
           (fun x hx => Nat.le_trans (bDepth_le_bMaxDepth_of_mem hx) hd2)
       have hS1 : (bBigAnd l₁).bSize ≤ 2 * bSumSize l₁ + 1 := bSize_bBigAnd_le l₁
       have hS2 : (bBigAnd l₂).bSize ≤ 2 * bSumSize l₂ + 1 := bSize_bBigAnd_le l₂
-      have heq_and : bBigAnd l = .and (bBigAnd l₁) (bBigAnd l₂) := by rw [bBigAnd.eq_def]
-      rw [heq_and]
-      refine (dag_andI_under ih1 ih2 (by omega)).mono (Nat.le_refl d) ?_
-      have hmul_s0 : l₁.length * s₀ + l₂.length * s₀ = l.length * s₀ := by
-        rw [← Nat.add_mul, hn_sum]
-      have hmul_H : (2 * l₁.length - 1) * (1000 * H.bSize + 2000) +
-          (2 * l₂.length - 1) * (1000 * H.bSize + 2000) + (1000 * H.bSize + 2000) =
-          (2 * l.length - 1) * (1000 * H.bSize + 2000) := by
-        rw [← Nat.add_mul, ← Nat.add_one_mul, bin_tree_count_eq hpos1 hpos2, hn_sum]
-      have hmul_S : 1000 * l₁.length * bSumSize l₁ + 1000 * l₂.length * bSumSize l₂ +
-          1000 * (bSumSize l₁ + bSumSize l₂) ≤ 1000 * l.length * bSumSize l := by
-        rw [← hn_sum, hsum]; exact bin_tree_sum_le hpos1 hpos2
-      change _ ≤ l.length * s₀ + (2 * l.length - 1) * (1000 * H.bSize + 2000) +
-        1000 * l.length * bSumSize l
-      omega
+      have hd_and : max H.bDepth (max (bBigAnd l₁).bDepth (bBigAnd l₂).bDepth) + 12 ≤ d := by
+        have hdk1 : max (bBigAnd l₁).bDepth (bBigAnd l₂).bDepth ≤ bMaxDepth l + (k + 1) := by
+          rw [Nat.add_comm (bMaxDepth l) (k + 1)]
+          exact Nat.max_le.mpr ⟨Nat.le_trans hD1 (Nat.add_le_add_right (Nat.le_succ k) _),
+            Nat.le_trans hD2 (Nat.add_le_add_right (Nat.le_succ k) _)⟩
+        exact Nat.le_trans (Nat.add_le_add (Nat.max_le.mpr ⟨Nat.le_max_left _ _, le_maxR hdk1⟩)
+          (by decide : 12 ≤ 16)) hd
+      rw [bBigAnd.eq_def]
+      refine (dag_andI_under ih1 ih2 hd_and).mono (Nat.le_refl d) ?_
+      have hc : 420 * (H.bSize + (bBigAnd l₁).bSize + (bBigAnd l₂).bSize) + 520 ≤
+          (1000 * H.bSize + 2000) + 1000 * (bSumSize l₁ + bSumSize l₂) := by omega
+      exact bin_tree_comb hpos1 hpos2 hn_sum hsum
+        (c1 := 420 * (H.bSize + (bBigAnd l₁).bSize + (bBigAnd l₂).bSize)) (c2 := 520) (cK := 1000) hc
 
 /-- Balanced conjunction introduction under context `H`: given `H → l[i]` for every `i < l.length`,
 derives `H → bBigAnd l` in logarithmic depth `max H.bDepth (bMaxDepth l + Nat.log2 l.length + 1) + 16`
@@ -1895,112 +2027,29 @@ theorem dag_bBigAnd_intro {d s₀ : Nat} (H : BForm) (l : List BForm)
   cases l with
   | nil =>
       rw [bBigAnd.eq_def]
-      have hax := DAGDerives.ax .axTop (d := d) (s := 1) (Nat.zero_le d) (Nat.le_refl 1)
-      refine (dag_weaken H hax (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)).mono
+      have hax := axTop_der d
+      refine (dag_weaken H hax (by simp only [BForm.bDepth]; omega)).mono
         (Nat.le_refl d) ?_
-      simp only [FregeAxiom.formula, BForm.bSize, List.length_nil, bSumSize]; omega
+      simp only [BForm.bSize, List.length_nil, bSumSize]; omega
   | cons a rest =>
       let l := a :: rest
-      have hne : l.length ≠ 0 := by simp [l]
-      have hlt : l.length < 2 ^ (Nat.log2 l.length + 1) := (Nat.log2_lt hne).mp (Nat.lt_succ_self _)
-      have h1 := dag_bBigAnd_intro_pow (Nat.log2 l.length + 1) d s₀ H l (by simp [l]) (by omega)
-        hall (by omega)
+      have hne : l.length ≠ 0 := Nat.succ_ne_zero _
+      have h1 := dag_bBigAnd_intro_pow (Nat.log2 l.length + 1) d s₀ H l (Nat.succ_pos _)
+        (len_le_pow_succ_log2 hne) hall hd
       change DAGDerives d _ (.imp H (bBigAnd l))
       refine h1.mono (Nat.le_refl d) ?_
-      have hm := Nat.mul_le_mul_right (1000 * H.bSize + 2000) (show 2 * l.length - 1 ≤ 2 * l.length + 1 by omega)
-      change _ ≤ l.length * s₀ + (2 * l.length + 1) * (1000 * H.bSize + 2000) +
-        1000 * l.length * bSumSize l
-      omega
-
-private theorem dag_balOr_intro_pow : ∀ (k d : Nat) (l : List BForm) (φ : BForm),
-    l.length ≤ 2 ^ k → φ ∈ l → bMaxDepth l + k + 12 ≤ d →
-    DAGDerives d (600 * (k + 1) * (bSumSize l + 1)) (.imp φ (balOr l))
-  | 0, _, [], _, _, hmem, _ => by cases hmem
-  | 0, d, [ψ], φ, _, hmem, hd => by
-      have hEq : φ = ψ := List.mem_singleton.mp hmem
-      subst hEq
-      have hd1 : φ.bDepth ≤ bMaxDepth [φ] := bDepth_le_bMaxDepth_of_mem List.mem_cons_self
-      rw [balOr.eq_def]
-      refine (dag_id (d := d) φ (by omega)).mono (Nat.le_refl d) ?_
-      simp only [bSumSize, Nat.add_zero]; omega
-  | 0, _, _ :: _ :: _, _, hlen, _, _ => by simp at hlen
-  | k + 1, _, [], _, _, hmem, _ => by cases hmem
-  | k + 1, d, [ψ], φ, _, hmem, hd => by
-      have hEq : φ = ψ := List.mem_singleton.mp hmem
-      subst hEq
-      have hd1 : φ.bDepth ≤ bMaxDepth [φ] := bDepth_le_bMaxDepth_of_mem List.mem_cons_self
-      rw [balOr.eq_def]
-      refine (dag_id (d := d) φ (by omega)).mono (Nat.le_refl d) ?_
-      have hmul : 600 * (bSumSize [φ] + 1) ≤ 600 * (k + 1 + 1) * (bSumSize [φ] + 1) := by
-        rw [Nat.mul_assoc]; exact Nat.mul_le_mul_left 600 (Nat.le_mul_of_pos_left _ (by omega))
-      simp only [bSumSize, Nat.add_zero] at hmul ⊢; omega
-  | k + 1, d, a :: b :: rest, φ, hlen, hmem, hd => by
-      let l := a :: b :: rest
-      let l₁ := l.take (l.length / 2)
-      let l₂ := l.drop (l.length / 2)
-      have hd' : bMaxDepth l + (k + 1) + 12 ≤ d := hd
-      have hlen1 : l₁.length ≤ 2 ^ k := by
-        dsimp only [l₁]; rw [List.length_take]; rw [Nat.pow_succ] at hlen; dsimp only [l] at hlen ⊢; omega
-      have hlen2 : l₂.length ≤ 2 ^ k := by
-        dsimp only [l₂]; rw [List.length_drop]; rw [Nat.pow_succ] at hlen; dsimp only [l] at hlen ⊢; omega
-      have hsum : bSumSize l = bSumSize l₁ + bSumSize l₂ := by
-        rw [← bSumSize_append]; exact congrArg bSumSize (List.take_append_drop _ _).symm
-      have hd1 : bMaxDepth l₁ ≤ bMaxDepth l :=
-        bMaxDepth_le_iff.mpr fun x hx => bDepth_le_bMaxDepth_of_mem (List.mem_of_mem_take hx)
-      have hd2 : bMaxDepth l₂ ≤ bMaxDepth l :=
-        bMaxDepth_le_iff.mpr fun x hx => bDepth_le_bMaxDepth_of_mem (List.mem_of_mem_drop hx)
-      have hD1 : (balOr l₁).bDepth ≤ k + bMaxDepth l :=
-        bDepth_balOr_pow_le k (bMaxDepth l) l₁ hlen1
-          (fun x hx => Nat.le_trans (bDepth_le_bMaxDepth_of_mem hx) hd1)
-      have hD2 : (balOr l₂).bDepth ≤ k + bMaxDepth l :=
-        bDepth_balOr_pow_le k (bMaxDepth l) l₂ hlen2
-          (fun x hx => Nat.le_trans (bDepth_le_bMaxDepth_of_mem hx) hd2)
-      have hS1 : (balOr l₁).bSize ≤ 2 * bSumSize l₁ + 1 := bSize_balOr_le l₁
-      have hS2 : (balOr l₂).bSize ≤ 2 * bSumSize l₂ + 1 := bSize_balOr_le l₂
-      have hφD : φ.bDepth ≤ bMaxDepth l := bDepth_le_bMaxDepth_of_mem hmem
-      have hφS : φ.bSize ≤ bSumSize l := bSize_le_bSumSize_of_mem hmem
-      have hsplit : φ ∈ l₁ ∨ φ ∈ l₂ :=
-        List.mem_append.mp ((List.take_append_drop (l.length / 2) l).symm ▸ hmem)
-      have heq_or : balOr l = .or (balOr l₁) (balOr l₂) := by rw [balOr.eq_def]
-      rw [heq_or]
-      rcases hsplit with h1 | h2
-      · have ih := dag_balOr_intro_pow k d l₁ φ hlen1 h1 (by omega)
-        have hIL := DAGDerives.ax (.axOrIL (balOr l₁) (balOr l₂)) (d := d)
-          (s := 2 * (balOr l₁).bSize + (balOr l₂).bSize + 2)
-          (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-          (by simp only [FregeAxiom.formula, BForm.bSize]; omega)
-        have hres := dag_syl ih hIL (by simp only [BForm.bDepth]; omega)
-        refine hres.mono (Nat.le_refl d) ?_
-        have hm1 : 600 * (k + 1) * (bSumSize l₁ + 1) ≤ 600 * (k + 1) * (bSumSize l + 1) :=
-          Nat.mul_le_mul_left _ (by omega)
-        have hexp : 600 * (k + 1 + 1) * (bSumSize l + 1) =
-            600 * (k + 1) * (bSumSize l + 1) + 600 * (bSumSize l + 1) := by
-          rw [Nat.mul_add 600 (k + 1) 1, Nat.mul_one, Nat.add_mul]
-        change _ ≤ 600 * (k + 1 + 1) * (bSumSize l + 1)
-        simp only [BForm.bSize]; omega
-      · have ih := dag_balOr_intro_pow k d l₂ φ hlen2 h2 (by omega)
-        have hIR := DAGDerives.ax (.axOrIR (balOr l₁) (balOr l₂)) (d := d)
-          (s := (balOr l₁).bSize + 2 * (balOr l₂).bSize + 2)
-          (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-          (by simp only [FregeAxiom.formula, BForm.bSize]; omega)
-        have hres := dag_syl ih hIR (by simp only [BForm.bDepth]; omega)
-        refine hres.mono (Nat.le_refl d) ?_
-        have hm2 : 600 * (k + 1) * (bSumSize l₂ + 1) ≤ 600 * (k + 1) * (bSumSize l + 1) :=
-          Nat.mul_le_mul_left _ (by omega)
-        have hexp : 600 * (k + 1 + 1) * (bSumSize l + 1) =
-            600 * (k + 1) * (bSumSize l + 1) + 600 * (bSumSize l + 1) := by
-          rw [Nat.mul_add 600 (k + 1) 1, Nat.mul_one, Nat.add_mul]
-        change _ ≤ 600 * (k + 1 + 1) * (bSumSize l + 1)
-        simp only [BForm.bSize]; omega
+      have hm := Nat.mul_le_mul_right (1000 * H.bSize + 2000)
+        (Nat.le_trans (Nat.sub_le (2 * l.length) 1) (Nat.le_add_right (2 * l.length) 1))
+      exact Nat.add_le_add_right (Nat.add_le_add_left hm _) _
 
 /-- Balanced disjunction introduction: for any `φ ∈ l`, `DAGFrege` derives `φ → balOr l` in
 logarithmic depth `bMaxDepth l + Nat.log2 l.length + 14` and `O(log |l| · sumSize l)` size. -/
 theorem dag_balOr_intro {d : Nat} (l : List BForm) (φ : BForm) (hmem : φ ∈ l)
     (hd : bMaxDepth l + Nat.log2 l.length + 14 ≤ d) :
     DAGDerives d (600 * (Nat.log2 l.length + 2) * (bSumSize l + 1)) (.imp φ (balOr l)) := by
-  have hne : l.length ≠ 0 := by cases l with | nil => cases hmem | cons _ _ => simp
-  have hlt : l.length < 2 ^ (Nat.log2 l.length + 1) := (Nat.log2_lt hne).mp (Nat.lt_succ_self _)
-  exact dag_balOr_intro_pow (Nat.log2 l.length + 1) d l φ (by omega) hmem (by omega)
+  have hne : l.length ≠ 0 := by cases l with | nil => cases hmem | cons _ _ => exact Nat.succ_ne_zero _
+  exact dag_balOp_mem_pow false (Nat.log2 l.length + 1) d l φ (len_le_pow_succ_log2 hne) hmem
+    (by omega)
 
 private theorem dag_balOr_elim_pow : ∀ (k d s₀ : Nat) (l : List BForm) (Q : BForm),
     1 ≤ l.length → l.length ≤ 2 ^ k →
@@ -2010,31 +2059,33 @@ private theorem dag_balOr_elim_pow : ∀ (k d s₀ : Nat) (l : List BForm) (Q : 
         100 * l.length * bSumSize l) (.imp (balOr l) Q)
   | 0, _, _, [], _, hpos, _, _, _ => by simp at hpos
   | 0, d, s₀, [φ], Q, _, _, hall, _ => by
-      have h0 := hall 0 (by simp)
+      have h0 := hall 0 Nat.zero_lt_one
       simp only [List.getD_eq_getElem?_getD, List.getElem?_cons_zero, Option.getD_some] at h0
       rw [balOr.eq_def]
-      exact h0.mono (Nat.le_refl d) (by simp only [List.length_singleton]; omega)
+      exact h0.mono (Nat.le_refl d)
+        (by rw [List.length_singleton, Nat.one_mul, Nat.add_assoc]; exact Nat.le_add_right _ _)
   | 0, _, _, _ :: _ :: _, _, _, hlen, _, _ => by simp at hlen
   | k + 1, _, _, [], _, hpos, _, _, _ => by simp at hpos
   | k + 1, d, s₀, [φ], Q, _, _, hall, _ => by
-      have h0 := hall 0 (by simp)
+      have h0 := hall 0 Nat.zero_lt_one
       simp only [List.getD_eq_getElem?_getD, List.getElem?_cons_zero, Option.getD_some] at h0
       rw [balOr.eq_def]
-      exact h0.mono (Nat.le_refl d) (by simp only [List.length_singleton]; omega)
+      exact h0.mono (Nat.le_refl d)
+        (by rw [List.length_singleton, Nat.one_mul, Nat.add_assoc]; exact Nat.le_add_right _ _)
   | k + 1, d, s₀, a :: b :: rest, Q, _, hlen, hall, hd => by
       let l := a :: b :: rest
       let half := l.length / 2
       let l₁ := l.take half
       let l₂ := l.drop half
-      have hlen' : l.length ≤ 2 ^ (k + 1) := hlen
-      have hd' : max Q.bDepth (bMaxDepth l + (k + 1) + 1) + 8 ≤ d := hd
-      have hn1 : l₁.length = half := List.length_take_of_le (by dsimp only [half]; omega)
+      have h2 : 2 ≤ l.length := Nat.le_add_left 2 rest.length
+      have hn1 : l₁.length = half := List.length_take_of_le (Nat.div_le_self _ _)
       have hn2 : l₂.length = l.length - half := List.length_drop
-      have hpos1 : 1 ≤ l₁.length := by rw [hn1]; dsimp only [half, l]; simp; omega
-      have hpos2 : 1 ≤ l₂.length := by rw [hn2]; dsimp only [half, l]; simp; omega
-      have hn_sum : l₁.length + l₂.length = l.length := by omega
-      have hlen1 : l₁.length ≤ 2 ^ k := by rw [Nat.pow_succ] at hlen'; omega
-      have hlen2 : l₂.length ≤ 2 ^ k := by rw [Nat.pow_succ] at hlen'; omega
+      have hpos1 : 1 ≤ l₁.length := hn1 ▸ one_le_half h2
+      have hpos2 : 1 ≤ l₂.length := hn2 ▸ one_le_sub_half h2
+      have hn_sum : l₁.length + l₂.length = l.length := by
+        rw [hn1, hn2]; exact Nat.add_sub_of_le (Nat.div_le_self _ _)
+      have hlen1 : l₁.length ≤ 2 ^ k := hn1 ▸ half_le_pow hlen
+      have hlen2 : l₂.length ≤ 2 ^ k := hn2 ▸ sub_half_le_pow hlen
       have hsum : bSumSize l = bSumSize l₁ + bSumSize l₂ := by
         rw [← bSumSize_append]; exact congrArg bSumSize (List.take_append_drop _ _).symm
       have hd1 : bMaxDepth l₁ ≤ bMaxDepth l :=
@@ -2042,20 +2093,27 @@ private theorem dag_balOr_elim_pow : ∀ (k d s₀ : Nat) (l : List BForm) (Q : 
       have hd2 : bMaxDepth l₂ ≤ bMaxDepth l :=
         bMaxDepth_le_iff.mpr fun x hx => bDepth_le_bMaxDepth_of_mem (List.mem_of_mem_drop hx)
       have hall1 : ∀ i < l₁.length, DAGDerives d s₀ (.imp (l₁.getD i .bot) Q) := fun i hi => by
-        have hlt : i < l.length := by omega
+        have hi' : i < half := hn1 ▸ hi
+        have hlt : i < l.length := Nat.lt_of_lt_of_le hi' (Nat.div_le_self _ _)
         have heq : l₁.getD i .bot = l.getD i .bot := by
           dsimp only [l₁]
-          rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD,
-            List.getElem?_take_of_lt (by omega)]
+          rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_take_of_lt hi']
         rw [heq]; exact hall i hlt
       have hall2 : ∀ i < l₂.length, DAGDerives d s₀ (.imp (l₂.getD i .bot) Q) := fun i hi => by
-        have hlt : half + i < l.length := by omega
+        have hlt : half + i < l.length := by
+          rw [hn2] at hi; exact Nat.add_lt_of_lt_sub' hi
         have heq : l₂.getD i .bot = l.getD (half + i) .bot := by
           dsimp only [l₂]
           rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_drop]
         rw [heq]; exact hall (half + i) hlt
-      have ih1 := dag_balOr_elim_pow k d s₀ l₁ Q hpos1 hlen1 hall1 (by omega)
-      have ih2 := dag_balOr_elim_pow k d s₀ l₂ Q hpos2 hlen2 hall2 (by omega)
+      have hdk1 : max Q.bDepth (bMaxDepth l₁ + k + 1) + 8 ≤ d :=
+        Nat.le_trans (Nat.add_le_add_right (Nat.max_le.mpr ⟨Nat.le_max_left _ _,
+          le_maxR (Nat.add_le_add_right (Nat.add_le_add hd1 (Nat.le_succ k)) 1)⟩) 8) hd
+      have hdk2 : max Q.bDepth (bMaxDepth l₂ + k + 1) + 8 ≤ d :=
+        Nat.le_trans (Nat.add_le_add_right (Nat.max_le.mpr ⟨Nat.le_max_left _ _,
+          le_maxR (Nat.add_le_add_right (Nat.add_le_add hd2 (Nat.le_succ k)) 1)⟩) 8) hd
+      have ih1 := dag_balOr_elim_pow k d s₀ l₁ Q hpos1 hlen1 hall1 hdk1
+      have ih2 := dag_balOr_elim_pow k d s₀ l₂ Q hpos2 hlen2 hall2 hdk2
       have hD1 : (balOr l₁).bDepth ≤ k + bMaxDepth l :=
         bDepth_balOr_pow_le k (bMaxDepth l) l₁ hlen1
           (fun x hx => Nat.le_trans (bDepth_le_bMaxDepth_of_mem hx) hd1)
@@ -2064,21 +2122,20 @@ private theorem dag_balOr_elim_pow : ∀ (k d s₀ : Nat) (l : List BForm) (Q : 
           (fun x hx => Nat.le_trans (bDepth_le_bMaxDepth_of_mem hx) hd2)
       have hS1 : (balOr l₁).bSize ≤ 2 * bSumSize l₁ + 1 := bSize_balOr_le l₁
       have hS2 : (balOr l₂).bSize ≤ 2 * bSumSize l₂ + 1 := bSize_balOr_le l₂
-      have heq_or : balOr l = .or (balOr l₁) (balOr l₂) := by rw [balOr.eq_def]
-      rw [heq_or]
-      refine (dag_orE ih1 ih2 (by omega)).mono (Nat.le_refl d) ?_
-      have hmul_s0 : l₁.length * s₀ + l₂.length * s₀ = l.length * s₀ := by
-        rw [← Nat.add_mul, hn_sum]
-      have hmul_Q : (2 * l₁.length - 1) * (100 * Q.bSize + 100) +
-          (2 * l₂.length - 1) * (100 * Q.bSize + 100) + (100 * Q.bSize + 100) =
-          (2 * l.length - 1) * (100 * Q.bSize + 100) := by
-        rw [← Nat.add_mul, ← Nat.add_one_mul, bin_tree_count_eq hpos1 hpos2, hn_sum]
-      have hmul_S : 100 * l₁.length * bSumSize l₁ + 100 * l₂.length * bSumSize l₂ +
-          100 * (bSumSize l₁ + bSumSize l₂) ≤ 100 * l.length * bSumSize l := by
-        rw [← hn_sum, hsum]; exact bin_tree_sum_le hpos1 hpos2
-      change _ ≤ l.length * s₀ + (2 * l.length - 1) * (100 * Q.bSize + 100) +
-        100 * l.length * bSumSize l
-      omega
+      have hd_or : max (balOr l₁).bDepth (max (balOr l₂).bDepth Q.bDepth) + 4 ≤ d := by
+        have hm2 : max (balOr l₁).bDepth (max (balOr l₂).bDepth Q.bDepth) ≤
+            max Q.bDepth (bMaxDepth l + (k + 1) + 1) := by
+          have hk1 : k + bMaxDepth l ≤ bMaxDepth l + (k + 1) := by rw [Nat.add_comm k]; exact Nat.le_succ _
+          exact Nat.max_le.mpr ⟨le_maxR (Nat.le_trans (Nat.le_trans hD1 hk1) (Nat.le_succ _)),
+            Nat.max_le.mpr ⟨le_maxR (Nat.le_trans (Nat.le_trans hD2 hk1) (Nat.le_succ _)),
+              Nat.le_max_left _ _⟩⟩
+        exact Nat.le_trans (Nat.add_le_add hm2 (by decide : 4 ≤ 8)) hd
+      rw [balOr.eq_def]
+      refine (dag_orE ih1 ih2 hd_or).mono (Nat.le_refl d) ?_
+      have hc : 12 * ((balOr l₁).bSize + (balOr l₂).bSize + Q.bSize) + 16 ≤
+          (100 * Q.bSize + 100) + 100 * (bSumSize l₁ + bSumSize l₂) := by omega
+      exact bin_tree_comb hpos1 hpos2 hn_sum hsum
+        (c1 := 12 * ((balOr l₁).bSize + (balOr l₂).bSize + Q.bSize)) (c2 := 16) (cK := 100) hc
 
 /-- Balanced disjunction elimination: given `l[i] → Q` for every `i < l.length`, derives
 `balOr l → Q` in logarithmic depth and additive polynomial size. -/
@@ -2090,78 +2147,99 @@ theorem dag_balOr_elim {d s₀ : Nat} (l : List BForm) (Q : BForm)
   cases l with
   | nil =>
       rw [balOr.eq_def]
-      exact DAGDerives.ax (.axBotE Q) (d := d) (s := Q.bSize + 2)
-        (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
-        (by simp only [FregeAxiom.formula, BForm.bSize]; omega)
-        |>.mono (Nat.le_refl d) (by simp only [List.length_nil, bSumSize]; omega)
+      exact (axBotE_der Q (add_le_maxL (Nat.le_trans (Nat.add_le_add_left (by decide) _) hd))).mono
+        (Nat.le_refl d) (by simp only [List.length_nil, bSumSize]; omega)
   | cons a rest =>
       let l := a :: rest
-      have hne : l.length ≠ 0 := by simp [l]
-      have hlt : l.length < 2 ^ (Nat.log2 l.length + 1) := (Nat.log2_lt hne).mp (Nat.lt_succ_self _)
-      have h1 := dag_balOr_elim_pow (Nat.log2 l.length + 1) d s₀ l Q (by simp [l]) (by omega)
-        hall (by omega)
+      have hne : l.length ≠ 0 := Nat.succ_ne_zero _
+      have h1 := dag_balOr_elim_pow (Nat.log2 l.length + 1) d s₀ l Q (Nat.succ_pos _)
+        (len_le_pow_succ_log2 hne) hall
+        (by rwa [Nat.add_assoc (bMaxDepth l), Nat.add_assoc (Nat.log2 l.length) 1 1])
       change DAGDerives d _ (.imp (balOr l) Q)
       refine h1.mono (Nat.le_refl d) ?_
       have hm := Nat.mul_le_mul_right (100 * Q.bSize + 100)
-        (show 2 * l.length - 1 ≤ 2 * l.length + 1 by omega)
-      change _ ≤ l.length * s₀ + (2 * l.length + 1) * (100 * Q.bSize + 100) +
-        100 * l.length * bSumSize l
-      omega
+        (Nat.le_trans (Nat.sub_le (2 * l.length) 1) (Nat.le_add_right (2 * l.length) 1))
+      exact Nat.add_le_add_right (Nat.add_le_add_left hm _) _
 
-private theorem dag_cong_bBigAnd_pow : ∀ (k d s₀ : Nat) (l₁ l₂ : List BForm),
+private def balDef (isAnd : Bool) : BForm :=
+  if isAnd then .top else .bot
+
+private theorem bBigAnd_split {l : List BForm} (h : 2 ≤ l.length) :
+    bBigAnd l = .and (bBigAnd (l.take (l.length / 2))) (bBigAnd (l.drop (l.length / 2))) := by
+  match l, h with | _ :: _ :: _, _ => exact bBigAnd.eq_def _
+
+private theorem balOr_split {l : List BForm} (h : 2 ≤ l.length) :
+    balOr l = .or (balOr (l.take (l.length / 2))) (balOr (l.drop (l.length / 2))) := by
+  match l, h with | _ :: _ :: _, _ => exact balOr.eq_def _
+
+private theorem cong_balOp_hc {cR sa1 sb1 sa2 sb2 Sa1 Sb1 Sa2 Sb2 : Nat}
+    (ha1 : sa1 ≤ 2 * Sa1 + 1) (hb1 : sb1 ≤ 2 * Sb1 + 1)
+    (ha2 : sa2 ≤ 2 * Sa2 + 1) (hb2 : sb2 ≤ 2 * Sb2 + 1) :
+    (cR + 20) * (sa1 + sb1 + sa2 + sb2) + 20 ≤
+    (4 * (cR + 20) + 100) + 4 * (cR + 20) * ((Sa1 + Sb1) + (Sa2 + Sb2)) := by
+  have h1 : sa1 + sb1 + sa2 + sb2 ≤ 4 * ((Sa1 + Sb1) + (Sa2 + Sb2)) + 4 := by
+    have h2 : 2 * Sa1 + 1 + (2 * Sb1 + 1) + (2 * Sa2 + 1) + (2 * Sb2 + 1) ≤
+        4 * ((Sa1 + Sb1) + (Sa2 + Sb2)) + 4 := by omega
+    exact Nat.le_trans (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add ha1 hb1) ha2) hb2) h2
+  calc (cR + 20) * (sa1 + sb1 + sa2 + sb2) + 20
+      ≤ (cR + 20) * (4 * ((Sa1 + Sb1) + (Sa2 + Sb2)) + 4) + 20 :=
+        Nat.add_le_add_right (Nat.mul_le_mul_left _ h1) 20
+    _ = (4 * (cR + 20) + 20) + 4 * (cR + 20) * ((Sa1 + Sb1) + (Sa2 + Sb2)) := by
+        rw [Nat.mul_add, Nat.mul_comm (cR + 20) 4, Nat.mul_left_comm (cR + 20) 4]; ac_rfl
+    _ ≤ (4 * (cR + 20) + 100) + 4 * (cR + 20) * ((Sa1 + Sb1) + (Sa2 + Sb2)) :=
+        Nat.add_le_add_right (Nat.add_le_add_left (by decide) _) _
+
+private theorem dag_cong_balOp_pow (isAnd : Bool) : ∀ (k d s₀ : Nat) (l₁ l₂ : List BForm),
     1 ≤ l₁.length → l₁.length = l₂.length → l₁.length ≤ 2 ^ k →
-    (∀ i < l₁.length, DAGDerives d s₀ ((l₁.getD i .top).iff (l₂.getD i .top))) →
+    (∀ i < l₁.length, DAGDerives d s₀ ((l₁.getD i (balDef isAnd)).iff (l₂.getD i (balDef isAnd)))) →
     max (bMaxDepth l₁) (bMaxDepth l₂) + k + 64 ≤ d →
     DAGDerives d (l₁.length * s₀ +
         (2 * l₁.length - 1) * (4 * (cDAGRule + 20) + 100) +
         4 * (cDAGRule + 20) * l₁.length * (bSumSize l₁ + bSumSize l₂))
-      ((bBigAnd l₁).iff (bBigAnd l₂))
+      ((balOp isAnd l₁).iff (balOp isAnd l₂))
   | 0, _, _, [], _, hpos, _, _, _, _ => by simp at hpos
   | 0, d, s₀, [a], l₂, _, hlenEq, _, hall, _ => by
-      cases l₂ with
-      | nil => simp at hlenEq
-      | cons b rest =>
-          cases rest with
-          | cons _ _ => simp at hlenEq
-          | nil =>
-              have h0 := hall 0 (by simp)
-              simp only [List.getD_eq_getElem?_getD, List.getElem?_cons_zero, Option.getD_some] at h0
-              rw [bBigAnd.eq_def, bBigAnd.eq_def]
-              exact h0.mono (Nat.le_refl d) (by simp only [List.length_singleton]; omega)
+      rcases l₂ with _ | ⟨b, _ | _⟩ <;> try simp at hlenEq
+      have h0 := hall 0 Nat.zero_lt_one
+      simp only [List.getD_eq_getElem?_getD, List.getElem?_cons_zero, Option.getD_some] at h0
+      cases isAnd <;> simp only [balOp, bBigAnd.eq_def, balOr.eq_def] <;>
+        exact h0.mono (Nat.le_refl d)
+          (by rw [List.length_singleton, Nat.one_mul, Nat.add_assoc]; exact Nat.le_add_right _ _)
   | 0, _, _, _ :: _ :: _, _, _, _, hlen, _, _ => by simp at hlen
   | k + 1, _, _, [], _, hpos, _, _, _, _ => by simp at hpos
   | k + 1, d, s₀, [a], l₂, _, hlenEq, _, hall, _ => by
-      cases l₂ with
-      | nil => simp at hlenEq
-      | cons b rest =>
-          cases rest with
-          | cons _ _ => simp at hlenEq
-          | nil =>
-              have h0 := hall 0 (by simp)
-              simp only [List.getD_eq_getElem?_getD, List.getElem?_cons_zero, Option.getD_some] at h0
-              rw [bBigAnd.eq_def, bBigAnd.eq_def]
-              exact h0.mono (Nat.le_refl d) (by simp only [List.length_singleton]; omega)
+      rcases l₂ with _ | ⟨b, _ | _⟩ <;> try simp at hlenEq
+      have h0 := hall 0 Nat.zero_lt_one
+      simp only [List.getD_eq_getElem?_getD, List.getElem?_cons_zero, Option.getD_some] at h0
+      cases isAnd <;> simp only [balOp, bBigAnd.eq_def, balOr.eq_def] <;>
+        exact h0.mono (Nat.le_refl d)
+          (by rw [List.length_singleton, Nat.one_mul, Nat.add_assoc]; exact Nat.le_add_right _ _)
   | k + 1, d, s₀, a :: b :: rest, l₂, _, hlenEq, hlen, hall, hd => by
       let l₁ := a :: b :: rest
-      have hlen' : l₁.length ≤ 2 ^ (k + 1) := hlen
-      have hd' : max (bMaxDepth l₁) (bMaxDepth l₂) + (k + 1) + 64 ≤ d := hd
+      have h2 : 2 ≤ l₁.length := Nat.le_add_left 2 rest.length
       have hl₂_eq : l₂.length = l₁.length := hlenEq.symm
       let half := l₁.length / 2
       let a₁ := l₁.take half; let a₂ := l₁.drop half
       let b₁ := l₂.take half; let b₂ := l₂.drop half
-      have ha1_len : a₁.length = half := List.length_take_of_le (by dsimp only [half]; omega)
+      have ha1_len : a₁.length = half := List.length_take_of_le (Nat.div_le_self _ _)
       have ha2_len : a₂.length = l₁.length - half := List.length_drop
-      have hb1_len : b₁.length = half := List.length_take_of_le (by dsimp only [half]; omega)
+      have hb1_len : b₁.length = half := List.length_take_of_le (hl₂_eq ▸ Nat.div_le_self _ _)
       have hb2_len : b₂.length = l₁.length - half := by rw [List.length_drop, hl₂_eq]
-      have hpos1 : 1 ≤ a₁.length := by rw [ha1_len]; dsimp only [half, l₁]; simp; omega
-      have hpos2 : 1 ≤ a₂.length := by rw [ha2_len]; dsimp only [half, l₁]; simp; omega
-      have hn_sum : a₁.length + a₂.length = l₁.length := by omega
-      have hlen1 : a₁.length ≤ 2 ^ k := by rw [Nat.pow_succ] at hlen'; omega
-      have hlen2 : a₂.length ≤ 2 ^ k := by rw [Nat.pow_succ] at hlen'; omega
+      have hpos1 : 1 ≤ a₁.length := ha1_len ▸ one_le_half h2
+      have hpos2 : 1 ≤ a₂.length := ha2_len ▸ one_le_sub_half h2
+      have hn_sum : a₁.length + a₂.length = l₁.length := by
+        rw [ha1_len, ha2_len]; exact Nat.add_sub_of_le (Nat.div_le_self _ _)
+      have hlen1 : a₁.length ≤ 2 ^ k := ha1_len ▸ half_le_pow hlen
+      have hlen2 : a₂.length ≤ 2 ^ k := ha2_len ▸ sub_half_le_pow hlen
+      have heq1 : a₁.length = b₁.length := ha1_len.trans hb1_len.symm
+      have heq2 : a₂.length = b₂.length := ha2_len.trans hb2_len.symm
       have hsum1 : bSumSize l₁ = bSumSize a₁ + bSumSize a₂ := by
         rw [← bSumSize_append]; exact congrArg bSumSize (List.take_append_drop _ _).symm
       have hsum2 : bSumSize l₂ = bSumSize b₁ + bSumSize b₂ := by
         rw [← bSumSize_append]; exact congrArg bSumSize (List.take_append_drop _ _).symm
+      have hsum_pair : bSumSize l₁ + bSumSize l₂ =
+          (bSumSize a₁ + bSumSize b₁) + (bSumSize a₂ + bSumSize b₂) := by
+        rw [hsum1, hsum2]; ac_rfl
       have hd_a1 : bMaxDepth a₁ ≤ bMaxDepth l₁ :=
         bMaxDepth_le_iff.mpr fun x hx => bDepth_le_bMaxDepth_of_mem (List.mem_of_mem_take hx)
       have hd_a2 : bMaxDepth a₂ ≤ bMaxDepth l₁ :=
@@ -2170,91 +2248,83 @@ private theorem dag_cong_bBigAnd_pow : ∀ (k d s₀ : Nat) (l₁ l₂ : List BF
         bMaxDepth_le_iff.mpr fun x hx => bDepth_le_bMaxDepth_of_mem (List.mem_of_mem_take hx)
       have hd_b2 : bMaxDepth b₂ ≤ bMaxDepth l₂ :=
         bMaxDepth_le_iff.mpr fun x hx => bDepth_le_bMaxDepth_of_mem (List.mem_of_mem_drop hx)
-      have hall1 : ∀ i < a₁.length, DAGDerives d s₀ ((a₁.getD i .top).iff (b₁.getD i .top)) :=
-        fun i hi => by
-          have he1 : a₁.getD i .top = l₁.getD i .top := by
-            dsimp only [a₁]; rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD,
-              List.getElem?_take_of_lt (by omega)]
-          have he2 : b₁.getD i .top = l₂.getD i .top := by
-            dsimp only [b₁]; rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD,
-              List.getElem?_take_of_lt (by omega)]
-          rw [he1, he2]; exact hall i (by omega)
-      have hall2 : ∀ i < a₂.length, DAGDerives d s₀ ((a₂.getD i .top).iff (b₂.getD i .top)) :=
-        fun i hi => by
-          have he1 : a₂.getD i .top = l₁.getD (half + i) .top := by
-            dsimp only [a₂]; rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_drop]
-          have he2 : b₂.getD i .top = l₂.getD (half + i) .top := by
-            dsimp only [b₂]; rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_drop]
-          rw [he1, he2]; exact hall (half + i) (by omega)
-      have ih1 := dag_cong_bBigAnd_pow k d s₀ a₁ b₁ hpos1 (by omega) hlen1 hall1 (by omega)
-      have ih2 := dag_cong_bBigAnd_pow k d s₀ a₂ b₂ hpos2 (by omega) hlen2 hall2 (by omega)
-      have hDa1 : (bBigAnd a₁).bDepth ≤ k + bMaxDepth l₁ :=
-        bDepth_bBigAnd_pow k a₁ (bMaxDepth l₁) hlen1
+      have hall1 : ∀ i < a₁.length,
+          DAGDerives d s₀ ((a₁.getD i (balDef isAnd)).iff (b₁.getD i (balDef isAnd))) := fun i hi => by
+        have hi' : i < half := ha1_len ▸ hi
+        have hlt : i < l₁.length := Nat.lt_of_lt_of_le hi' (Nat.div_le_self _ _)
+        have he1 : a₁.getD i (balDef isAnd) = l₁.getD i (balDef isAnd) := by
+          dsimp only [a₁]; rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD,
+            List.getElem?_take_of_lt hi']
+        have he2 : b₁.getD i (balDef isAnd) = l₂.getD i (balDef isAnd) := by
+          dsimp only [b₁]; rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD,
+            List.getElem?_take_of_lt hi']
+        rw [he1, he2]; exact hall i hlt
+      have hall2 : ∀ i < a₂.length,
+          DAGDerives d s₀ ((a₂.getD i (balDef isAnd)).iff (b₂.getD i (balDef isAnd))) := fun i hi => by
+        have hlt : half + i < l₁.length := by rw [ha2_len] at hi; exact Nat.add_lt_of_lt_sub' hi
+        have he1 : a₂.getD i (balDef isAnd) = l₁.getD (half + i) (balDef isAnd) := by
+          dsimp only [a₂]; rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_drop]
+        have he2 : b₂.getD i (balDef isAnd) = l₂.getD (half + i) (balDef isAnd) := by
+          dsimp only [b₂]; rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_drop]
+        rw [he1, he2]; exact hall (half + i) hlt
+      have hd_sub1 : max (bMaxDepth a₁) (bMaxDepth b₁) + k + 64 ≤ d :=
+        Nat.le_trans (Nat.add_le_add_right (Nat.add_le_add
+          (Nat.max_le.mpr ⟨le_maxL hd_a1, le_maxR hd_b1⟩) (Nat.le_succ k)) 64) hd
+      have hd_sub2 : max (bMaxDepth a₂) (bMaxDepth b₂) + k + 64 ≤ d :=
+        Nat.le_trans (Nat.add_le_add_right (Nat.add_le_add
+          (Nat.max_le.mpr ⟨le_maxL hd_a2, le_maxR hd_b2⟩) (Nat.le_succ k)) 64) hd
+      have ih1 := dag_cong_balOp_pow isAnd k d s₀ a₁ b₁ hpos1 heq1 hlen1 hall1 hd_sub1
+      have ih2 := dag_cong_balOp_pow isAnd k d s₀ a₂ b₂ hpos2 heq2 hlen2 hall2 hd_sub2
+      have hDa1 : (balOp isAnd a₁).bDepth ≤ k + bMaxDepth l₁ :=
+        bDepth_balOp_pow_le isAnd k (bMaxDepth l₁) a₁ hlen1
           (fun x hx => Nat.le_trans (bDepth_le_bMaxDepth_of_mem hx) hd_a1)
-      have hDa2 : (bBigAnd a₂).bDepth ≤ k + bMaxDepth l₁ :=
-        bDepth_bBigAnd_pow k a₂ (bMaxDepth l₁) hlen2
+      have hDa2 : (balOp isAnd a₂).bDepth ≤ k + bMaxDepth l₁ :=
+        bDepth_balOp_pow_le isAnd k (bMaxDepth l₁) a₂ hlen2
           (fun x hx => Nat.le_trans (bDepth_le_bMaxDepth_of_mem hx) hd_a2)
-      have hDb1 : (bBigAnd b₁).bDepth ≤ k + bMaxDepth l₂ :=
-        bDepth_bBigAnd_pow k b₁ (bMaxDepth l₂) (by omega)
+      have hDb1 : (balOp isAnd b₁).bDepth ≤ k + bMaxDepth l₂ :=
+        bDepth_balOp_pow_le isAnd k (bMaxDepth l₂) b₁ (heq1 ▸ hlen1)
           (fun x hx => Nat.le_trans (bDepth_le_bMaxDepth_of_mem hx) hd_b1)
-      have hDb2 : (bBigAnd b₂).bDepth ≤ k + bMaxDepth l₂ :=
-        bDepth_bBigAnd_pow k b₂ (bMaxDepth l₂) (by omega)
+      have hDb2 : (balOp isAnd b₂).bDepth ≤ k + bMaxDepth l₂ :=
+        bDepth_balOp_pow_le isAnd k (bMaxDepth l₂) b₂ (heq2 ▸ hlen2)
           (fun x hx => Nat.le_trans (bDepth_le_bMaxDepth_of_mem hx) hd_b2)
-      have hSa1 : (bBigAnd a₁).bSize ≤ 2 * bSumSize a₁ + 1 := bSize_bBigAnd_le a₁
-      have hSa2 : (bBigAnd a₂).bSize ≤ 2 * bSumSize a₂ + 1 := bSize_bBigAnd_le a₂
-      have hSb1 : (bBigAnd b₁).bSize ≤ 2 * bSumSize b₁ + 1 := bSize_bBigAnd_le b₁
-      have hSb2 : (bBigAnd b₂).bSize ≤ 2 * bSumSize b₂ + 1 := bSize_bBigAnd_le b₂
-      have heq1 : bBigAnd l₁ = .and (bBigAnd a₁) (bBigAnd a₂) := by rw [bBigAnd.eq_def]
-      have heq2 : bBigAnd l₂ = .and (bBigAnd b₁) (bBigAnd b₂) := by
-        cases l₂ with
-        | nil => simp [l₁] at hl₂_eq
-        | cons x xs =>
-            cases xs with
-            | nil => simp [l₁] at hl₂_eq
-            | cons y ys =>
-                rw [bBigAnd.eq_def]
-                change BForm.and (bBigAnd ((x :: y :: ys).take ((x :: y :: ys).length / 2)))
-                  (bBigAnd ((x :: y :: ys).drop ((x :: y :: ys).length / 2))) = _
-                rw [hl₂_eq]
-      rw [heq1, heq2]
-      refine (dag_cong_and ih1 ih2 (by omega)).mono (Nat.le_refl d) ?_
-      have hmul_s0 : a₁.length * s₀ + a₂.length * s₀ = l₁.length * s₀ := by
-        rw [← Nat.add_mul, hn_sum]
-      have hmul_c : (2 * a₁.length - 1) * (4 * (cDAGRule + 20) + 100) +
-          (2 * a₂.length - 1) * (4 * (cDAGRule + 20) + 100) + (4 * (cDAGRule + 20) + 100) =
-          (2 * l₁.length - 1) * (4 * (cDAGRule + 20) + 100) := by
-        rw [← Nat.add_mul, ← Nat.add_one_mul, bin_tree_count_eq hpos1 hpos2, hn_sum]
-      have hsum_pair : bSumSize l₁ + bSumSize l₂ =
-          (bSumSize a₁ + bSumSize b₁) + (bSumSize a₂ + bSumSize b₂) := by omega
-      have hmul_S : 4 * (cDAGRule + 20) * a₁.length * (bSumSize a₁ + bSumSize b₁) +
-          4 * (cDAGRule + 20) * a₂.length * (bSumSize a₂ + bSumSize b₂) +
-          4 * (cDAGRule + 20) * ((bSumSize a₁ + bSumSize b₁) + (bSumSize a₂ + bSumSize b₂)) ≤
-          4 * (cDAGRule + 20) * l₁.length * (bSumSize l₁ + bSumSize l₂) := by
-        rw [← hn_sum, hsum_pair]; exact bin_tree_sum_le hpos1 hpos2
-      have hmid : (cDAGRule + 20) * ((bBigAnd a₁).bSize + (bBigAnd b₁).bSize +
-            (bBigAnd a₂).bSize + (bBigAnd b₂).bSize) + 20 ≤
-          4 * (cDAGRule + 20) * ((bSumSize a₁ + bSumSize b₁) + (bSumSize a₂ + bSumSize b₂)) +
-            (4 * (cDAGRule + 20) + 100) := by
-        have h1 : (bBigAnd a₁).bSize + (bBigAnd b₁).bSize +
-            (bBigAnd a₂).bSize + (bBigAnd b₂).bSize ≤
-            4 * ((bSumSize a₁ + bSumSize b₁) + (bSumSize a₂ + bSumSize b₂)) + 4 := by omega
-        have h2 : (cDAGRule + 20) * ((bBigAnd a₁).bSize + (bBigAnd b₁).bSize +
-              (bBigAnd a₂).bSize + (bBigAnd b₂).bSize) ≤
-            4 * (cDAGRule + 20) * ((bSumSize a₁ + bSumSize b₁) + (bSumSize a₂ + bSumSize b₂)) +
-              4 * (cDAGRule + 20) := by
-          calc (cDAGRule + 20) * ((bBigAnd a₁).bSize + (bBigAnd b₁).bSize +
-                  (bBigAnd a₂).bSize + (bBigAnd b₂).bSize)
-              ≤ (cDAGRule + 20) * (4 * ((bSumSize a₁ + bSumSize b₁) + (bSumSize a₂ + bSumSize b₂)) + 4) :=
-                Nat.mul_le_mul_left _ h1
-            _ = (cDAGRule + 20) * (4 * ((bSumSize a₁ + bSumSize b₁) + (bSumSize a₂ + bSumSize b₂))) +
-                  (cDAGRule + 20) * 4 := Nat.mul_add _ _ _
-            _ = 4 * (cDAGRule + 20) * ((bSumSize a₁ + bSumSize b₁) + (bSumSize a₂ + bSumSize b₂)) +
-                  4 * (cDAGRule + 20) := by
-                rw [← Nat.mul_assoc, Nat.mul_comm (cDAGRule + 20) 4]
-        omega
-      change _ ≤ l₁.length * s₀ + (2 * l₁.length - 1) * (4 * (cDAGRule + 20) + 100) +
-        4 * (cDAGRule + 20) * l₁.length * (bSumSize l₁ + bSumSize l₂)
-      omega
+      have hD_cong : max (max (balOp isAnd a₁).bDepth (balOp isAnd b₁).bDepth)
+          (max (balOp isAnd a₂).bDepth (balOp isAnd b₂).bDepth) + 60 ≤ d := by
+        have hk : k + max (bMaxDepth l₁) (bMaxDepth l₂) + 60 ≤
+            max (bMaxDepth l₁) (bMaxDepth l₂) + (k + 1) + 64 := by
+          rw [Nat.add_comm k (max (bMaxDepth l₁) (bMaxDepth l₂))]
+          exact Nat.add_le_add (Nat.add_le_add_left (Nat.le_succ k) _) (by decide)
+        have hM : max (max (balOp isAnd a₁).bDepth (balOp isAnd b₁).bDepth)
+            (max (balOp isAnd a₂).bDepth (balOp isAnd b₂).bDepth) ≤
+            k + max (bMaxDepth l₁) (bMaxDepth l₂) :=
+          Nat.max_le.mpr
+            ⟨Nat.max_le.mpr ⟨Nat.le_trans hDa1 (Nat.add_le_add_left (Nat.le_max_left _ _) k),
+               Nat.le_trans hDb1 (Nat.add_le_add_left (Nat.le_max_right _ _) k)⟩,
+             Nat.max_le.mpr ⟨Nat.le_trans hDa2 (Nat.add_le_add_left (Nat.le_max_left _ _) k),
+               Nat.le_trans hDb2 (Nat.add_le_add_left (Nat.le_max_right _ _) k)⟩⟩
+        exact Nat.le_trans (Nat.add_le_add_right hM 60) (Nat.le_trans hk hd)
+      have hSa1 : (balOp isAnd a₁).bSize ≤ 2 * bSumSize a₁ + 1 := bSize_balOp_le isAnd a₁
+      have hSa2 : (balOp isAnd a₂).bSize ≤ 2 * bSumSize a₂ + 1 := bSize_balOp_le isAnd a₂
+      have hSb1 : (balOp isAnd b₁).bSize ≤ 2 * bSumSize b₁ + 1 := bSize_balOp_le isAnd b₁
+      have hSb2 : (balOp isAnd b₂).bSize ≤ 2 * bSumSize b₂ + 1 := bSize_balOp_le isAnd b₂
+      have hc := cong_balOp_hc hSa1 hSb1 hSa2 hSb2 (cR := cDAGRule)
+      have hl₂_2 : 2 ≤ l₂.length := hl₂_eq ▸ h2
+      cases isAnd
+      · simp only [balOp, Bool.false_eq_true, ↓reduceIte] at ih1 ih2 hD_cong hc ⊢
+        rw [balOr_split h2, balOr_split hl₂_2]
+        have heq_b : l₂.length / 2 = half := by rw [hl₂_eq]
+        change DAGDerives d _ ((BForm.or (balOr a₁) (balOr a₂)).iff
+          (.or (balOr (l₂.take (l₂.length / 2))) (balOr (l₂.drop (l₂.length / 2)))))
+        rw [heq_b]
+        refine (dag_cong_or ih1 ih2 hD_cong).mono (Nat.le_refl d) ?_
+        exact bin_tree_comb hpos1 hpos2 hn_sum hsum_pair hc
+      · simp only [balOp, ↓reduceIte] at ih1 ih2 hD_cong hc ⊢
+        rw [bBigAnd_split h2, bBigAnd_split hl₂_2]
+        have heq_b : l₂.length / 2 = half := by rw [hl₂_eq]
+        change DAGDerives d _ ((BForm.and (bBigAnd a₁) (bBigAnd a₂)).iff
+          (.and (bBigAnd (l₂.take (l₂.length / 2))) (bBigAnd (l₂.drop (l₂.length / 2)))))
+        rw [heq_b]
+        refine (dag_cong_and ih1 ih2 hD_cong).mono (Nat.le_refl d) ?_
+        exact bin_tree_comb hpos1 hpos2 hn_sum hsum_pair hc
 
 /-- Balanced conjunction congruence: pointwise `l₁[i] ↔ l₂[i]` lifts to `bBigAnd l₁ ↔ bBigAnd l₂`
 in logarithmic depth and additive polynomial size. -/
@@ -2271,171 +2341,20 @@ theorem dag_cong_bBigAnd {d s₀ : Nat} {l₁ l₂ : List BForm}
       cases l₂ with
       | nil =>
           simp only [bBigAnd]
-          refine (dag_iff_refl (d := d) .top (by simp only [BForm.bDepth]; omega)).mono
-            (Nat.le_refl d) ?_
+          refine (dag_iff_refl (d := d) .top (Nat.le_trans (by decide) hd)).mono (Nat.le_refl d) ?_
           have hc := cDAGRule_ge_2000; simp only [BForm.bSize, List.length_nil, bSumSize]; omega
       | cons _ _ => simp at hlen
   | cons a rest =>
       let l₁ := a :: rest
-      have hne : l₁.length ≠ 0 := by simp [l₁]
-      have hlt : l₁.length < 2 ^ (Nat.log2 l₁.length + 1) := (Nat.log2_lt hne).mp (Nat.lt_succ_self _)
-      have h1 := dag_cong_bBigAnd_pow (Nat.log2 l₁.length + 1) d s₀ l₁ l₂ (by simp [l₁]) hlen
-        (by omega) hall (by omega)
+      change max (bMaxDepth l₁) (bMaxDepth l₂) + Nat.log2 l₁.length + 65 ≤ d at hd
+      have hne : l₁.length ≠ 0 := Nat.succ_ne_zero _
+      have h1 := dag_cong_balOp_pow true (Nat.log2 l₁.length + 1) d s₀ l₁ l₂ (Nat.succ_pos _) hlen
+        (len_le_pow_succ_log2 hne) hall (by omega)
       change DAGDerives d _ ((bBigAnd l₁).iff (bBigAnd l₂))
       refine h1.mono (Nat.le_refl d) ?_
       have hm := Nat.mul_le_mul_right (4 * (cDAGRule + 20) + 100)
-        (show 2 * l₁.length - 1 ≤ 2 * l₁.length + 1 by omega)
-      change _ ≤ l₁.length * s₀ + (2 * l₁.length + 1) * (4 * (cDAGRule + 20) + 100) +
-        4 * (cDAGRule + 20) * l₁.length * (bSumSize l₁ + bSumSize l₂)
-      omega
-
-private theorem dag_cong_balOr_pow : ∀ (k d s₀ : Nat) (l₁ l₂ : List BForm),
-    1 ≤ l₁.length → l₁.length = l₂.length → l₁.length ≤ 2 ^ k →
-    (∀ i < l₁.length, DAGDerives d s₀ ((l₁.getD i .bot).iff (l₂.getD i .bot))) →
-    max (bMaxDepth l₁) (bMaxDepth l₂) + k + 65 ≤ d →
-    DAGDerives d (l₁.length * s₀ +
-        (2 * l₁.length - 1) * (4 * (cDAGRule + 20) + 100) +
-        4 * (cDAGRule + 20) * l₁.length * (bSumSize l₁ + bSumSize l₂))
-      ((balOr l₁).iff (balOr l₂))
-  | 0, _, _, [], _, hpos, _, _, _, _ => by simp at hpos
-  | 0, d, s₀, [a], l₂, _, hlenEq, _, hall, _ => by
-      cases l₂ with
-      | nil => simp at hlenEq
-      | cons b rest =>
-          cases rest with
-          | cons _ _ => simp at hlenEq
-          | nil =>
-              have h0 := hall 0 (by simp)
-              simp only [List.getD_eq_getElem?_getD, List.getElem?_cons_zero, Option.getD_some] at h0
-              rw [balOr.eq_def, balOr.eq_def]
-              exact h0.mono (Nat.le_refl d) (by simp only [List.length_singleton]; omega)
-  | 0, _, _, _ :: _ :: _, _, _, _, hlen, _, _ => by simp at hlen
-  | k + 1, _, _, [], _, hpos, _, _, _, _ => by simp at hpos
-  | k + 1, d, s₀, [a], l₂, _, hlenEq, _, hall, _ => by
-      cases l₂ with
-      | nil => simp at hlenEq
-      | cons b rest =>
-          cases rest with
-          | cons _ _ => simp at hlenEq
-          | nil =>
-              have h0 := hall 0 (by simp)
-              simp only [List.getD_eq_getElem?_getD, List.getElem?_cons_zero, Option.getD_some] at h0
-              rw [balOr.eq_def, balOr.eq_def]
-              exact h0.mono (Nat.le_refl d) (by simp only [List.length_singleton]; omega)
-  | k + 1, d, s₀, a :: b :: rest, l₂, _, hlenEq, hlen, hall, hd => by
-      let l₁ := a :: b :: rest
-      have hlen' : l₁.length ≤ 2 ^ (k + 1) := hlen
-      have hd' : max (bMaxDepth l₁) (bMaxDepth l₂) + (k + 1) + 65 ≤ d := hd
-      have hl₂_eq : l₂.length = l₁.length := hlenEq.symm
-      let half := l₁.length / 2
-      let a₁ := l₁.take half; let a₂ := l₁.drop half
-      let b₁ := l₂.take half; let b₂ := l₂.drop half
-      have ha1_len : a₁.length = half := List.length_take_of_le (by dsimp only [half]; omega)
-      have ha2_len : a₂.length = l₁.length - half := List.length_drop
-      have hb1_len : b₁.length = half := List.length_take_of_le (by dsimp only [half]; omega)
-      have hb2_len : b₂.length = l₁.length - half := by rw [List.length_drop, hl₂_eq]
-      have hpos1 : 1 ≤ a₁.length := by rw [ha1_len]; dsimp only [half, l₁]; simp; omega
-      have hpos2 : 1 ≤ a₂.length := by rw [ha2_len]; dsimp only [half, l₁]; simp; omega
-      have hn_sum : a₁.length + a₂.length = l₁.length := by omega
-      have hlen1 : a₁.length ≤ 2 ^ k := by rw [Nat.pow_succ] at hlen'; omega
-      have hlen2 : a₂.length ≤ 2 ^ k := by rw [Nat.pow_succ] at hlen'; omega
-      have hsum1 : bSumSize l₁ = bSumSize a₁ + bSumSize a₂ := by
-        rw [← bSumSize_append]; exact congrArg bSumSize (List.take_append_drop _ _).symm
-      have hsum2 : bSumSize l₂ = bSumSize b₁ + bSumSize b₂ := by
-        rw [← bSumSize_append]; exact congrArg bSumSize (List.take_append_drop _ _).symm
-      have hd_a1 : bMaxDepth a₁ ≤ bMaxDepth l₁ :=
-        bMaxDepth_le_iff.mpr fun x hx => bDepth_le_bMaxDepth_of_mem (List.mem_of_mem_take hx)
-      have hd_a2 : bMaxDepth a₂ ≤ bMaxDepth l₁ :=
-        bMaxDepth_le_iff.mpr fun x hx => bDepth_le_bMaxDepth_of_mem (List.mem_of_mem_drop hx)
-      have hd_b1 : bMaxDepth b₁ ≤ bMaxDepth l₂ :=
-        bMaxDepth_le_iff.mpr fun x hx => bDepth_le_bMaxDepth_of_mem (List.mem_of_mem_take hx)
-      have hd_b2 : bMaxDepth b₂ ≤ bMaxDepth l₂ :=
-        bMaxDepth_le_iff.mpr fun x hx => bDepth_le_bMaxDepth_of_mem (List.mem_of_mem_drop hx)
-      have hall1 : ∀ i < a₁.length, DAGDerives d s₀ ((a₁.getD i .bot).iff (b₁.getD i .bot)) :=
-        fun i hi => by
-          have he1 : a₁.getD i .bot = l₁.getD i .bot := by
-            dsimp only [a₁]; rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD,
-              List.getElem?_take_of_lt (by omega)]
-          have he2 : b₁.getD i .bot = l₂.getD i .bot := by
-            dsimp only [b₁]; rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD,
-              List.getElem?_take_of_lt (by omega)]
-          rw [he1, he2]; exact hall i (by omega)
-      have hall2 : ∀ i < a₂.length, DAGDerives d s₀ ((a₂.getD i .bot).iff (b₂.getD i .bot)) :=
-        fun i hi => by
-          have he1 : a₂.getD i .bot = l₁.getD (half + i) .bot := by
-            dsimp only [a₂]; rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_drop]
-          have he2 : b₂.getD i .bot = l₂.getD (half + i) .bot := by
-            dsimp only [b₂]; rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_drop]
-          rw [he1, he2]; exact hall (half + i) (by omega)
-      have ih1 := dag_cong_balOr_pow k d s₀ a₁ b₁ hpos1 (by omega) hlen1 hall1 (by omega)
-      have ih2 := dag_cong_balOr_pow k d s₀ a₂ b₂ hpos2 (by omega) hlen2 hall2 (by omega)
-      have hDa1 : (balOr a₁).bDepth ≤ k + bMaxDepth l₁ :=
-        bDepth_balOr_pow_le k (bMaxDepth l₁) a₁ hlen1
-          (fun x hx => Nat.le_trans (bDepth_le_bMaxDepth_of_mem hx) hd_a1)
-      have hDa2 : (balOr a₂).bDepth ≤ k + bMaxDepth l₁ :=
-        bDepth_balOr_pow_le k (bMaxDepth l₁) a₂ hlen2
-          (fun x hx => Nat.le_trans (bDepth_le_bMaxDepth_of_mem hx) hd_a2)
-      have hDb1 : (balOr b₁).bDepth ≤ k + bMaxDepth l₂ :=
-        bDepth_balOr_pow_le k (bMaxDepth l₂) b₁ (by omega)
-          (fun x hx => Nat.le_trans (bDepth_le_bMaxDepth_of_mem hx) hd_b1)
-      have hDb2 : (balOr b₂).bDepth ≤ k + bMaxDepth l₂ :=
-        bDepth_balOr_pow_le k (bMaxDepth l₂) b₂ (by omega)
-          (fun x hx => Nat.le_trans (bDepth_le_bMaxDepth_of_mem hx) hd_b2)
-      have hSa1 : (balOr a₁).bSize ≤ 2 * bSumSize a₁ + 1 := bSize_balOr_le a₁
-      have hSa2 : (balOr a₂).bSize ≤ 2 * bSumSize a₂ + 1 := bSize_balOr_le a₂
-      have hSb1 : (balOr b₁).bSize ≤ 2 * bSumSize b₁ + 1 := bSize_balOr_le b₁
-      have hSb2 : (balOr b₂).bSize ≤ 2 * bSumSize b₂ + 1 := bSize_balOr_le b₂
-      have heq1 : balOr l₁ = .or (balOr a₁) (balOr a₂) := by rw [balOr.eq_def]
-      have heq2 : balOr l₂ = .or (balOr b₁) (balOr b₂) := by
-        cases l₂ with
-        | nil => simp [l₁] at hl₂_eq
-        | cons x xs =>
-            cases xs with
-            | nil => simp [l₁] at hl₂_eq
-            | cons y ys =>
-                rw [balOr.eq_def]
-                change BForm.or (balOr ((x :: y :: ys).take ((x :: y :: ys).length / 2)))
-                  (balOr ((x :: y :: ys).drop ((x :: y :: ys).length / 2))) = _
-                rw [hl₂_eq]
-      rw [heq1, heq2]
-      refine (dag_cong_or ih1 ih2 (by omega)).mono (Nat.le_refl d) ?_
-      have hmul_s0 : a₁.length * s₀ + a₂.length * s₀ = l₁.length * s₀ := by
-        rw [← Nat.add_mul, hn_sum]
-      have hmul_c : (2 * a₁.length - 1) * (4 * (cDAGRule + 20) + 100) +
-          (2 * a₂.length - 1) * (4 * (cDAGRule + 20) + 100) + (4 * (cDAGRule + 20) + 100) =
-          (2 * l₁.length - 1) * (4 * (cDAGRule + 20) + 100) := by
-        rw [← Nat.add_mul, ← Nat.add_one_mul, bin_tree_count_eq hpos1 hpos2, hn_sum]
-      have hsum_pair : bSumSize l₁ + bSumSize l₂ =
-          (bSumSize a₁ + bSumSize b₁) + (bSumSize a₂ + bSumSize b₂) := by omega
-      have hmul_S : 4 * (cDAGRule + 20) * a₁.length * (bSumSize a₁ + bSumSize b₁) +
-          4 * (cDAGRule + 20) * a₂.length * (bSumSize a₂ + bSumSize b₂) +
-          4 * (cDAGRule + 20) * ((bSumSize a₁ + bSumSize b₁) + (bSumSize a₂ + bSumSize b₂)) ≤
-          4 * (cDAGRule + 20) * l₁.length * (bSumSize l₁ + bSumSize l₂) := by
-        rw [← hn_sum, hsum_pair]; exact bin_tree_sum_le hpos1 hpos2
-      have hmid : (cDAGRule + 20) * ((balOr a₁).bSize + (balOr b₁).bSize +
-            (balOr a₂).bSize + (balOr b₂).bSize) + 20 ≤
-          4 * (cDAGRule + 20) * ((bSumSize a₁ + bSumSize b₁) + (bSumSize a₂ + bSumSize b₂)) +
-            (4 * (cDAGRule + 20) + 100) := by
-        have h1 : (balOr a₁).bSize + (balOr b₁).bSize +
-            (balOr a₂).bSize + (balOr b₂).bSize ≤
-            4 * ((bSumSize a₁ + bSumSize b₁) + (bSumSize a₂ + bSumSize b₂)) + 4 := by omega
-        have h2 : (cDAGRule + 20) * ((balOr a₁).bSize + (balOr b₁).bSize +
-              (balOr a₂).bSize + (balOr b₂).bSize) ≤
-            4 * (cDAGRule + 20) * ((bSumSize a₁ + bSumSize b₁) + (bSumSize a₂ + bSumSize b₂)) +
-              4 * (cDAGRule + 20) := by
-          calc (cDAGRule + 20) * ((balOr a₁).bSize + (balOr b₁).bSize +
-                  (balOr a₂).bSize + (balOr b₂).bSize)
-              ≤ (cDAGRule + 20) * (4 * ((bSumSize a₁ + bSumSize b₁) + (bSumSize a₂ + bSumSize b₂)) + 4) :=
-                Nat.mul_le_mul_left _ h1
-            _ = (cDAGRule + 20) * (4 * ((bSumSize a₁ + bSumSize b₁) + (bSumSize a₂ + bSumSize b₂))) +
-                  (cDAGRule + 20) * 4 := Nat.mul_add _ _ _
-            _ = 4 * (cDAGRule + 20) * ((bSumSize a₁ + bSumSize b₁) + (bSumSize a₂ + bSumSize b₂)) +
-                  4 * (cDAGRule + 20) := by
-                rw [← Nat.mul_assoc, Nat.mul_comm (cDAGRule + 20) 4]
-        omega
-      change _ ≤ l₁.length * s₀ + (2 * l₁.length - 1) * (4 * (cDAGRule + 20) + 100) +
-        4 * (cDAGRule + 20) * l₁.length * (bSumSize l₁ + bSumSize l₂)
-      omega
+        (Nat.le_trans (Nat.sub_le (2 * l₁.length) 1) (Nat.le_add_right (2 * l₁.length) 1))
+      exact Nat.add_le_add_right (Nat.add_le_add_left hm _) _
 
 /-- Balanced disjunction congruence: pointwise `l₁[i] ↔ l₂[i]` lifts to `balOr l₁ ↔ balOr l₂`
 in logarithmic depth and additive polynomial size. -/
@@ -2452,23 +2371,29 @@ theorem dag_cong_balOr {d s₀ : Nat} {l₁ l₂ : List BForm}
       cases l₂ with
       | nil =>
           simp only [balOr]
-          refine (dag_iff_refl (d := d) .bot (by simp only [BForm.bDepth]; omega)).mono
-            (Nat.le_refl d) ?_
+          refine (dag_iff_refl (d := d) .bot (Nat.le_trans (by decide) hd)).mono (Nat.le_refl d) ?_
           have hc := cDAGRule_ge_2000; simp only [BForm.bSize, List.length_nil, bSumSize]; omega
       | cons _ _ => simp at hlen
   | cons a rest =>
       let l₁ := a :: rest
-      have hne : l₁.length ≠ 0 := by simp [l₁]
-      have hlt : l₁.length < 2 ^ (Nat.log2 l₁.length + 1) := (Nat.log2_lt hne).mp (Nat.lt_succ_self _)
-      have h1 := dag_cong_balOr_pow (Nat.log2 l₁.length + 1) d s₀ l₁ l₂ (by simp [l₁]) hlen
-        (by omega) hall (by omega)
+      change max (bMaxDepth l₁) (bMaxDepth l₂) + Nat.log2 l₁.length + 66 ≤ d at hd
+      have hne : l₁.length ≠ 0 := Nat.succ_ne_zero _
+      have h1 := dag_cong_balOp_pow false (Nat.log2 l₁.length + 1) d s₀ l₁ l₂ (Nat.succ_pos _) hlen
+        (len_le_pow_succ_log2 hne) hall (by omega)
       change DAGDerives d _ ((balOr l₁).iff (balOr l₂))
       refine h1.mono (Nat.le_refl d) ?_
       have hm := Nat.mul_le_mul_right (4 * (cDAGRule + 20) + 100)
-        (show 2 * l₁.length - 1 ≤ 2 * l₁.length + 1 by omega)
-      change _ ≤ l₁.length * s₀ + (2 * l₁.length + 1) * (4 * (cDAGRule + 20) + 100) +
-        4 * (cDAGRule + 20) * l₁.length * (bSumSize l₁ + bSumSize l₂)
-      omega
+        (Nat.le_trans (Nat.sub_le (2 * l₁.length) 1) (Nat.le_add_right (2 * l₁.length) 1))
+      exact Nat.add_le_add_right (Nat.add_le_add_left hm _) _
+
+private theorem cons_arith_combine {a b c d e f g h K : Nat}
+    (hA : a ≤ 1200 * K) (hB : b ≤ 600 * K) (hC : c ≤ 6000 * K) (hD : d ≤ 6000 * K)
+    (hE : e ≤ 1000 * K) (hF : f ≤ 1000 * K) (hG : g ≤ 600 * K) (hH : h ≤ 2000 * K) :
+    a + (b + c + d) + (e + f + g) + h ≤ 20000 * K := by
+  have h1 := Nat.add_le_add (Nat.add_le_add (Nat.add_le_add hA (Nat.add_le_add (Nat.add_le_add hB hC) hD))
+    (Nat.add_le_add (Nat.add_le_add hE hF) hG)) hH
+  simp only [← Nat.add_mul] at h1
+  exact Nat.le_trans h1 (Nat.mul_le_mul_right K (by decide))
 
 private theorem bBigAnd_cons_arith (len lg lg1 sφ sΓ sB sBC : Nat)
     (hlg : lg ≤ len) (hlg1 : lg1 ≤ len + 1)
@@ -2481,7 +2406,7 @@ private theorem bBigAnd_cons_arith (len lg lg1 sφ sΓ sB sBC : Nat)
         (2 * (len + 1) + 1) * (1000 * (sφ + sB + 1) + 2000) + 1000 * (len + 1) * (sφ + sΓ)) +
       20 * (sBC + (sφ + sB + 1)) + 40 ≤
     20000 * (len + 3) * (len + 3) * (sφ + sΓ + 2) := by
-  have hn1 : 1 ≤ len + 3 := by omega
+  have hn1 : 1 ≤ len + 3 := Nat.le_add_left 1 _
   have hnn : len + 3 ≤ (len + 3) * (len + 3) := Nat.le_mul_self _
   have h1M : sφ + sΓ + 2 ≤ (len + 3) * (sφ + sΓ + 2) := Nat.le_mul_of_pos_left _ hn1
   have hnM : (len + 3) * (sφ + sΓ + 2) ≤ (len + 3) * (len + 3) * (sφ + sΓ + 2) :=
@@ -2490,36 +2415,29 @@ private theorem bBigAnd_cons_arith (len lg lg1 sφ sΓ sB sBC : Nat)
       1200 * ((len + 3) * (len + 3) * (sφ + sΓ + 2)) := by
     have h1 : 600 * (lg + 2) * (sΓ + 1) ≤ 600 * ((len + 3) * (sφ + sΓ + 2)) := by
       rw [Nat.mul_assoc]; exact Nat.mul_le_mul_left 600 (Nat.mul_le_mul (by omega) (by omega))
-    have h600 : 600 * (sφ + sΓ + 2) ≤ 600 * ((len + 3) * (sφ + sΓ + 2)) :=
-      Nat.mul_le_mul_left 600 h1M
     have h2 : 600 * (lg + 2) * (sΓ + 1) + 600 * (sφ + sΓ + 2) ≤
         1200 * ((len + 3) * (sφ + sΓ + 2)) := by
-      have := Nat.add_le_add h1 h600
+      have := Nat.add_le_add h1 (Nat.mul_le_mul_left 600 h1M)
       rw [← Nat.add_mul] at this; exact this
     calc (len + 1) * (600 * (lg + 2) * (sΓ + 1) + 600 * (sφ + sΓ + 2))
-        ≤ (len + 3) * (1200 * ((len + 3) * (sφ + sΓ + 2))) :=
-          Nat.mul_le_mul (by omega) h2
-      _ = 1200 * ((len + 3) * (len + 3) * (sφ + sΓ + 2)) := by
-          rw [Nat.mul_left_comm, Nat.mul_assoc]
+        ≤ (len + 3) * (1200 * ((len + 3) * (sφ + sΓ + 2))) := Nat.mul_le_mul (by omega) h2
+      _ = 1200 * ((len + 3) * (len + 3) * (sφ + sΓ + 2)) := by rw [Nat.mul_left_comm, Nat.mul_assoc]
   have hB : len * (600 * (lg1 + 2) * (sφ + sΓ + 1)) ≤
       600 * ((len + 3) * (len + 3) * (sφ + sΓ + 2)) := by
     have h1 : 600 * (lg1 + 2) * (sφ + sΓ + 1) ≤ 600 * ((len + 3) * (sφ + sΓ + 2)) := by
       rw [Nat.mul_assoc]; exact Nat.mul_le_mul_left 600 (Nat.mul_le_mul (by omega) (by omega))
     calc len * (600 * (lg1 + 2) * (sφ + sΓ + 1))
         ≤ (len + 3) * (600 * ((len + 3) * (sφ + sΓ + 2))) := Nat.mul_le_mul (by omega) h1
-      _ = 600 * ((len + 3) * (len + 3) * (sφ + sΓ + 2)) := by
-          rw [Nat.mul_left_comm, Nat.mul_assoc]
+      _ = 600 * ((len + 3) * (len + 3) * (sφ + sΓ + 2)) := by rw [Nat.mul_left_comm, Nat.mul_assoc]
   have hC : (2 * (len + 1) + 1) * (1000 * (sφ + sB + 1) + 2000) ≤
       6000 * ((len + 3) * (sφ + sΓ + 2)) := by
     calc (2 * (len + 1) + 1) * (1000 * (sφ + sB + 1) + 2000)
-        ≤ 2 * (len + 3) * (3000 * (sφ + sΓ + 2)) :=
-          Nat.mul_le_mul (by omega) (by omega)
+        ≤ 2 * (len + 3) * (3000 * (sφ + sΓ + 2)) := Nat.mul_le_mul (by omega) (by omega)
       _ = 6000 * ((len + 3) * (sφ + sΓ + 2)) := by
           rw [Nat.mul_assoc, Nat.mul_left_comm (len + 3) 3000, ← Nat.mul_assoc]
   have hD : (2 * len + 1) * (1000 * sBC + 2000) ≤ 6000 * ((len + 3) * (sφ + sΓ + 2)) := by
     calc (2 * len + 1) * (1000 * sBC + 2000)
-        ≤ 2 * (len + 3) * (3000 * (sφ + sΓ + 2)) :=
-          Nat.mul_le_mul (by omega) (by omega)
+        ≤ 2 * (len + 3) * (3000 * (sφ + sΓ + 2)) := Nat.mul_le_mul (by omega) (by omega)
       _ = 6000 * ((len + 3) * (sφ + sΓ + 2)) := by
           rw [Nat.mul_assoc, Nat.mul_left_comm (len + 3) 3000, ← Nat.mul_assoc]
   have hE : 1000 * (len + 1) * (sφ + sΓ) ≤ 1000 * ((len + 3) * (sφ + sΓ + 2)) := by
@@ -2533,8 +2451,19 @@ private theorem bBigAnd_cons_arith (len lg lg1 sφ sΓ sB sBC : Nat)
   have hfin : 20000 * (len + 3) * (len + 3) * (sφ + sΓ + 2) =
       20000 * ((len + 3) * (len + 3) * (sφ + sΓ + 2)) := by
     rw [Nat.mul_assoc 20000 (len + 3) (len + 3), Nat.mul_assoc 20000 _ (sφ + sΓ + 2)]
-  clear * - h1M hnM hA hB hC hD hE hF hG hH hfin
-  omega
+  rw [hfin]
+  have hcomb := cons_arith_combine hA hB
+    (Nat.le_trans hC (Nat.mul_le_mul_left _ hnM)) (Nat.le_trans hD (Nat.mul_le_mul_left _ hnM))
+    (Nat.le_trans hE (Nat.mul_le_mul_left _ hnM)) (Nat.le_trans hF (Nat.mul_le_mul_left _ hnM))
+    (Nat.le_trans hG (Nat.mul_le_mul_left _ hnM)) (Nat.le_trans hH (Nat.mul_le_mul_left _ (Nat.le_trans h1M hnM)))
+  calc _ = ((len + 1) * (600 * (lg + 2) * (sΓ + 1) + 600 * (sφ + sΓ + 2))) +
+            ((len * (600 * (lg1 + 2) * (sφ + sΓ + 1)) +
+              (2 * (len + 1) + 1) * (1000 * (sφ + sB + 1) + 2000)) +
+              (2 * len + 1) * (1000 * sBC + 2000)) +
+            ((1000 * (len + 1) * (sφ + sΓ) + 1000 * len * sΓ) +
+              600 * (lg1 + 2) * (sφ + sΓ + 1)) +
+            (420 * (sBC + sφ + sB) + 520 + 20 * (sBC + (sφ + sB + 1)) + 40) := by ac_rfl
+    _ ≤ _ := hcomb
 
 /-- Head decomposition of `bBigAnd`: `⊢ bBigAnd (φ :: Γ) ↔ φ ∧ bBigAnd Γ`. -/
 theorem dag_bBigAnd_cons_iff {d : Nat} (φ : BForm) (Γ : List BForm)
@@ -2595,10 +2524,11 @@ theorem dag_bBigAnd_cons_iff {d : Nat} (φ : BForm) (Γ : List BForm)
   simp only [List.length_cons, hs_cons, BForm.bSize]
   clear * - hle; omega
 
-private theorem balOr_cons_combine {a b c d e f g h K : Nat}
-    (hA : a ≤ 1200 * K) (hB : b ≤ 600 * K) (hC : c ≤ 600 * K) (hD : d ≤ 600 * K)
-    (hE : e ≤ 100 * K) (hF : f ≤ 100 * K) (hG : g ≤ 600 * K) (hH : h ≤ 400 * K) :
-    a + c + e + (g + (b + d + f)) + h ≤ 20000 * K := by omega
+private theorem balOr_cons_step (A B1 B2 C1 C2 D E F1 F2 G1 G2 H1 H2 I : Nat)
+    (hB : B1 ≤ B2) (hC : C1 ≤ C2) (hF : F1 ≤ F2) (hG : G1 ≤ G2) (hH : H1 ≤ H2) :
+    A + B1 + C1 + (D + (E + F1 + G1) + H1) + I ≤
+    D + (E + F2 + G2) + H2 + (A + B2 + C2) + I := by
+  omega
 
 private theorem balOr_cons_arith (len lg lg1 sφ sΔ sB sBC : Nat)
     (hlg : lg ≤ len) (hlg1 : lg1 ≤ len + 1)
@@ -2611,80 +2541,23 @@ private theorem balOr_cons_arith (len lg lg1 sφ sΔ sB sBC : Nat)
         60 * (sφ + sB + sBC) + 60) +
       20 * (sBC + (sφ + sB + 1)) + 40 ≤
     20000 * (len + 3) * (len + 3) * (sφ + sΔ + 2) := by
-  have hn1 : 1 ≤ len + 3 := by omega
-  have hnn : len + 3 ≤ (len + 3) * (len + 3) := Nat.le_mul_self _
-  have h1M : sφ + sΔ + 2 ≤ (len + 3) * (sφ + sΔ + 2) := Nat.le_mul_of_pos_left _ hn1
-  have hnM : (len + 3) * (sφ + sΔ + 2) ≤ (len + 3) * (len + 3) * (sφ + sΔ + 2) :=
-    Nat.mul_le_mul_right _ hnn
-  have hA : (len + 1) * (600 * (lg + 2) * (sΔ + 1) + 600 * (sφ + sΔ + 2)) ≤
-      1200 * ((len + 3) * (len + 3) * (sφ + sΔ + 2)) := by
-    have h1 : 600 * (lg + 2) * (sΔ + 1) ≤ 600 * ((len + 3) * (sφ + sΔ + 2)) := by
-      rw [Nat.mul_assoc]; exact Nat.mul_le_mul_left 600 (Nat.mul_le_mul (by omega) (by omega))
-    have h2 : 600 * (lg + 2) * (sΔ + 1) + 600 * (sφ + sΔ + 2) ≤
-        1200 * ((len + 3) * (sφ + sΔ + 2)) := by
-      have := Nat.add_le_add h1 (Nat.mul_le_mul_left 600 h1M)
-      rw [← Nat.add_mul] at this; exact this
-    calc (len + 1) * (600 * (lg + 2) * (sΔ + 1) + 600 * (sφ + sΔ + 2))
-        ≤ (len + 3) * (1200 * ((len + 3) * (sφ + sΔ + 2))) := Nat.mul_le_mul (by omega) h2
-      _ = 1200 * ((len + 3) * (len + 3) * (sφ + sΔ + 2)) := by rw [Nat.mul_left_comm, Nat.mul_assoc]
-  have hB : len * (600 * (lg1 + 2) * (sφ + sΔ + 1)) ≤
-      600 * ((len + 3) * (len + 3) * (sφ + sΔ + 2)) := by
-    have h1 : 600 * (lg1 + 2) * (sφ + sΔ + 1) ≤ 600 * ((len + 3) * (sφ + sΔ + 2)) := by
-      rw [Nat.mul_assoc]; exact Nat.mul_le_mul_left 600 (Nat.mul_le_mul (by omega) (by omega))
-    calc len * (600 * (lg1 + 2) * (sφ + sΔ + 1))
-        ≤ (len + 3) * (600 * ((len + 3) * (sφ + sΔ + 2))) := Nat.mul_le_mul (by omega) h1
-      _ = 600 * ((len + 3) * (len + 3) * (sφ + sΔ + 2)) := by rw [Nat.mul_left_comm, Nat.mul_assoc]
-  have hC : (2 * (len + 1) + 1) * (100 * (sφ + sB + 1) + 100) ≤
-      600 * ((len + 3) * (sφ + sΔ + 2)) := by
-    calc (2 * (len + 1) + 1) * (100 * (sφ + sB + 1) + 100)
-        ≤ 2 * (len + 3) * (300 * (sφ + sΔ + 2)) := Nat.mul_le_mul (by omega) (by omega)
-      _ = 600 * ((len + 3) * (sφ + sΔ + 2)) := by
-          rw [Nat.mul_assoc, Nat.mul_left_comm (len + 3) 300, ← Nat.mul_assoc]
-  have hD : (2 * len + 1) * (100 * sBC + 100) ≤ 600 * ((len + 3) * (sφ + sΔ + 2)) := by
-    calc (2 * len + 1) * (100 * sBC + 100)
-        ≤ 2 * (len + 3) * (300 * (sφ + sΔ + 2)) := Nat.mul_le_mul (by omega) (by omega)
-      _ = 600 * ((len + 3) * (sφ + sΔ + 2)) := by
-          rw [Nat.mul_assoc, Nat.mul_left_comm (len + 3) 300, ← Nat.mul_assoc]
-  have hE : 100 * (len + 1) * (sφ + sΔ) ≤ 100 * ((len + 3) * (sφ + sΔ + 2)) := by
-    rw [Nat.mul_assoc]; exact Nat.mul_le_mul_left 100 (Nat.mul_le_mul (by omega) (by omega))
-  have hF : 100 * len * sΔ ≤ 100 * ((len + 3) * (sφ + sΔ + 2)) := by
-    rw [Nat.mul_assoc]; exact Nat.mul_le_mul_left 100 (Nat.mul_le_mul (by omega) (by omega))
-  have hG : 600 * (lg1 + 2) * (sφ + sΔ + 1) ≤ 600 * ((len + 3) * (sφ + sΔ + 2)) := by
-    rw [Nat.mul_assoc]; exact Nat.mul_le_mul_left 600 (Nat.mul_le_mul (by omega) (by omega))
-  have hH : 60 * (sφ + sB + sBC) + 60 + 20 * (sBC + (sφ + sB + 1)) + 40 ≤
-      400 * (sφ + sΔ + 2) := by omega
-  have hfin : 20000 * (len + 3) * (len + 3) * (sφ + sΔ + 2) =
-      20000 * ((len + 3) * (len + 3) * (sφ + sΔ + 2)) := by
-    rw [Nat.mul_assoc 20000 (len + 3) (len + 3), Nat.mul_assoc 20000 _ (sφ + sΔ + 2)]
-  rw [hfin]
-  have h1 : 400 * (sφ + sΔ + 2) ≤ 400 * ((len + 3) * (len + 3) * (sφ + sΔ + 2)) :=
-    Nat.mul_le_mul_left 400 (Nat.le_trans h1M hnM)
-  have hC' : (2 * (len + 1) + 1) * (100 * (sφ + sB + 1) + 100) ≤
-      600 * ((len + 3) * (len + 3) * (sφ + sΔ + 2)) :=
-    Nat.le_trans hC (Nat.mul_le_mul_left 600 hnM)
-  have hD' : (2 * len + 1) * (100 * sBC + 100) ≤
-      600 * ((len + 3) * (len + 3) * (sφ + sΔ + 2)) :=
-    Nat.le_trans hD (Nat.mul_le_mul_left 600 hnM)
-  have hE' : 100 * (len + 1) * (sφ + sΔ) ≤
-      100 * ((len + 3) * (len + 3) * (sφ + sΔ + 2)) :=
-    Nat.le_trans hE (Nat.mul_le_mul_left 100 hnM)
-  have hF' : 100 * len * sΔ ≤ 100 * ((len + 3) * (len + 3) * (sφ + sΔ + 2)) :=
-    Nat.le_trans hF (Nat.mul_le_mul_left 100 hnM)
-  have hG' : 600 * (lg1 + 2) * (sφ + sΔ + 1) ≤
-      600 * ((len + 3) * (len + 3) * (sφ + sΔ + 2)) :=
-    Nat.le_trans hG (Nat.mul_le_mul_left 600 hnM)
-  have hH' : 60 * (sφ + sB + sBC) + 60 + 20 * (sBC + (sφ + sB + 1)) + 40 ≤
-      400 * ((len + 3) * (len + 3) * (sφ + sΔ + 2)) := Nat.le_trans hH h1
-  have hcomb := balOr_cons_combine hA hB hC' hD' hE' hF' hG' hH'
-  calc _ = ((len + 1) * (600 * (lg + 2) * (sΔ + 1) + 600 * (sφ + sΔ + 2)) +
-              (2 * (len + 1) + 1) * (100 * (sφ + sB + 1) + 100) +
-              100 * (len + 1) * (sφ + sΔ)) +
-            (600 * (lg1 + 2) * (sφ + sΔ + 1) +
-              (len * (600 * (lg1 + 2) * (sφ + sΔ + 1)) +
-                (2 * len + 1) * (100 * sBC + 100) + 100 * len * sΔ)) +
-            (60 * (sφ + sB + sBC) + 60 + 20 * (sBC + (sφ + sB + 1)) + 40) := by
-          ac_rfl
-    _ ≤ 20000 * ((len + 3) * (len + 3) * (sφ + sΔ + 2)) := hcomb
+  have h1 : (2 * (len + 1) + 1) * (100 * (sφ + sB + 1) + 100) ≤
+      (2 * (len + 1) + 1) * (1000 * (sφ + sB + 1) + 2000) :=
+    Nat.mul_le_mul_left _ (Nat.add_le_add (Nat.mul_le_mul_right _ (by decide)) (by decide))
+  have h2 : 100 * (len + 1) * (sφ + sΔ) ≤ 1000 * (len + 1) * (sφ + sΔ) :=
+    Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ (by decide))
+  have h3 : (2 * len + 1) * (100 * sBC + 100) ≤ (2 * len + 1) * (1000 * sBC + 2000) :=
+    Nat.mul_le_mul_left _ (Nat.add_le_add (Nat.mul_le_mul_right _ (by decide)) (by decide))
+  have h4 : 100 * len * sΔ ≤ 1000 * len * sΔ :=
+    Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ (by decide))
+  have h5 : 60 * (sφ + sB + sBC) + 60 ≤ 420 * (sBC + sφ + sB) + 520 := by
+    rw [show sφ + sB + sBC = sBC + sφ + sB by ac_rfl]
+    exact Nat.add_le_add (Nat.mul_le_mul_right _ (by decide)) (by decide)
+  have hbig := bBigAnd_cons_arith len lg lg1 sφ sΔ sB sBC hlg hlg1 hsB hsBC
+  rw [Nat.add_assoc _ (420 * (sBC + sφ + sB)) 520,
+    Nat.add_assoc _ (20 * (sBC + (sφ + sB + 1))) 40] at hbig
+  rw [Nat.add_assoc _ (20 * (sBC + (sφ + sB + 1))) 40]
+  exact Nat.le_trans (balOr_cons_step _ _ _ _ _ _ _ _ _ _ _ _ _ _ h1 h2 h3 h4 h5) hbig
 
 /-- Head decomposition of `balOr`: `⊢ balOr (φ :: Δ) ↔ φ ∨ balOr Δ`. -/
 theorem dag_balOr_cons_iff {d : Nat} (φ : BForm) (Δ : List BForm)
@@ -3019,11 +2892,110 @@ theorem dag_cong_neg_under {d s₁ : Nat} {H A B : BForm}
   let s : BSchema := .imp (.imp (.atom 0) (.iff (.atom 1) (.atom 2)))
     (.imp (.atom 0) (.iff (.neg (.atom 1)) (.neg (.atom 2))))
   have ⟨hbD, hbS⟩ := env_list3_bounds H A B
-  have hS : 1 ≤ H.bSize + A.bSize + B.bSize := by have := H.bSize_pos; omega
-  have ht := dag_rule4 s rfl (by decide) (by decide) (by decide) [H, A, B] _ _ d hS hbD hbS hd
-  change DAGDerives d _ (.imp (.imp H (A.iff B)) (.imp H (BForm.iff (.neg A) (.neg B)))) at ht
-  refine (ht.mp h₁).mono (Nat.le_refl d) ?_
-  simp only [BForm.iff, BForm.bSize, Nat.add_mul]; omega
+  exact dag_rule4_u s rfl (by decide) (by decide) (by decide) [H, A, B]
+    (Nat.le_trans H.bSize_pos le_add3_1) hbD hbS h₁ rfl
+    (by simp only [BForm.iff, BForm.bSize]; omega) hd
+
+private def congAndSchema : BSchema :=
+  .imp (.and (.iff (.atom 0) (.atom 1)) (.iff (.atom 2) (.atom 3)))
+    (.iff (.and (.atom 0) (.atom 2)) (.and (.atom 1) (.atom 3)))
+
+private def congOrSchema : BSchema :=
+  .imp (.and (.iff (.atom 0) (.atom 1)) (.iff (.atom 2) (.atom 3)))
+    (.iff (.or (.atom 0) (.atom 2)) (.or (.atom 1) (.atom 3)))
+
+private theorem congAndSchema_taut :
+    congAndSchema.atomsLt 4 = true ∧ congAndSchema.sSize ≤ 48 ∧
+    congAndSchema.sDepth ≤ 12 ∧ congAndSchema.isTaut4 = true :=
+  ⟨rfl, by decide, by decide, by decide⟩
+
+private theorem congOrSchema_taut :
+    congOrSchema.atomsLt 4 = true ∧ congOrSchema.sSize ≤ 48 ∧
+    congOrSchema.sDepth ≤ 12 ∧ congOrSchema.isTaut4 = true :=
+  ⟨rfl, by decide, by decide, by decide⟩
+
+private theorem dag_cong_bin_rule (isAnd : Bool) {d : Nat} (A₁ A₂ B₁ B₂ : BForm)
+    (hd : max (max A₁.bDepth A₂.bDepth) (max B₁.bDepth B₂.bDepth) + 60 ≤ d) :
+    DAGDerives d (cDAGRule * (A₁.bSize + A₂.bSize + B₁.bSize + B₂.bSize))
+      (.imp (.and (A₁.iff A₂) (B₁.iff B₂))
+        (if isAnd then BForm.iff (.and A₁ B₁) (.and A₂ B₂) else BForm.iff (.or A₁ B₁) (.or A₂ B₂))) := by
+  have ⟨hbD, hbS⟩ := env_list4_bounds A₁ A₂ B₁ B₂
+  have hS : 1 ≤ A₁.bSize + A₂.bSize + B₁.bSize + B₂.bSize := Nat.le_trans A₁.bSize_pos le_add4_1
+  cases isAnd
+  · have ⟨hlt, hsz, hdep, htaut⟩ := congOrSchema_taut
+    have hrule := dag_rule4 congOrSchema hlt hsz hdep htaut [A₁, A₂, B₁, B₂] _ _ d hS hbD hbS hd
+    have ht : congOrSchema.toBForm (bformEnvOf [A₁, A₂, B₁, B₂]) =
+        .imp (.and (A₁.iff A₂) (B₁.iff B₂)) (BForm.iff (.or A₁ B₁) (.or A₂ B₂)) := rfl
+    rw [ht] at hrule; exact hrule
+  · have ⟨hlt, hsz, hdep, htaut⟩ := congAndSchema_taut
+    have hrule := dag_rule4 congAndSchema hlt hsz hdep htaut [A₁, A₂, B₁, B₂] _ _ d hS hbD hbS hd
+    have ht : congAndSchema.toBForm (bformEnvOf [A₁, A₂, B₁, B₂]) =
+        .imp (.and (A₁.iff A₂) (B₁.iff B₂)) (BForm.iff (.and A₁ B₁) (.and A₂ B₂)) := rfl
+    rw [ht] at hrule; exact hrule
+
+private theorem bDepth_iff_eq (A B : BForm) : (A.iff B).bDepth = max A.bDepth B.bDepth + 2 := by
+  simp only [BForm.iff, BForm.bDepth]; omega
+
+private theorem dag_cong_bin_size_comb (s₁ s₂ cR h a1 a2 b1 b2 sa12 sb12 sab : Nat)
+    (hA : sa12 ≤ 2 * a1 + 2 * a2 + 3) (hB : sb12 ≤ 2 * b1 + 2 * b2 + 3)
+    (hR : sab ≤ 2 * (a1 + b1 + 1) + 2 * (a2 + b2 + 1) + 3) :
+    s₁ + s₂ + 420 * (h + sa12 + sb12) + 520 + cR * (a1 + a2 + b1 + b2) +
+      90 * (h + (sa12 + sb12 + 1) + sab) + 130 ≤
+    s₁ + s₂ + (cR + 2000) * (h + a1 + a2 + b1 + b2) + 5000 := by
+  have hc : cR * (a1 + a2 + b1 + b2) ≤ cR * (h + a1 + a2 + b1 + b2) :=
+    Nat.mul_le_mul_left cR (by omega)
+  have hle : 420 * (h + sa12 + sb12) + 520 + 90 * (h + (sa12 + sb12 + 1) + sab) + 130 ≤
+      2000 * (h + a1 + a2 + b1 + b2) + 5000 := by omega
+  rw [Nat.add_mul cR 2000]
+  have hsum : s₁ + s₂ + 420 * (h + sa12 + sb12) + 520 + cR * (a1 + a2 + b1 + b2) +
+        90 * (h + (sa12 + sb12 + 1) + sab) + 130 =
+      (s₁ + s₂) + cR * (a1 + a2 + b1 + b2) +
+        (420 * (h + sa12 + sb12) + 520 + 90 * (h + (sa12 + sb12 + 1) + sab) + 130) := by ac_rfl
+  have hrhs : (s₁ + s₂) + cR * (h + a1 + a2 + b1 + b2) +
+        (2000 * (h + a1 + a2 + b1 + b2) + 5000) =
+      s₁ + s₂ + (cR * (h + a1 + a2 + b1 + b2) + 2000 * (h + a1 + a2 + b1 + b2)) + 5000 := by ac_rfl
+  rw [hsum, ← hrhs]
+  exact Nat.add_le_add (Nat.add_le_add_left hc _) hle
+
+private theorem dag_cong_bin_under {d s₁ s₂ : Nat} {H A₁ A₂ B₁ B₂ : BForm} (isAnd : Bool)
+    (h₁ : DAGDerives d s₁ (.imp H (A₁.iff A₂)))
+    (h₂ : DAGDerives d s₂ (.imp H (B₁.iff B₂)))
+    (hd : max H.bDepth (max (max A₁.bDepth A₂.bDepth) (max B₁.bDepth B₂.bDepth)) + 64 ≤ d) :
+    DAGDerives d (s₁ + s₂ + (cDAGRule + 2000) * (H.bSize + A₁.bSize + A₂.bSize + B₁.bSize + B₂.bSize) + 5000)
+      (.imp H (if isAnd then BForm.iff (.and A₁ B₁) (.and A₂ B₂) else BForm.iff (.or A₁ B₁) (.or A₂ B₂))) := by
+  have hd_le : H.bDepth + 64 ≤ d ∧ A₁.bDepth + 64 ≤ d ∧ A₂.bDepth + 64 ≤ d ∧
+      B₁.bDepth + 64 ≤ d ∧ B₂.bDepth + 64 ≤ d := by
+    refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> exact Nat.le_trans (Nat.add_le_add_right (by omega) 64) hd
+  rcases hd_le with ⟨hHd, hA1d, hA2d, hB1d, hB2d⟩
+  have h12 := dag_andI_under h₁ h₂ (by
+    rw [bDepth_iff_eq, bDepth_iff_eq]; clear * - hHd hA1d hA2d hB1d hB2d; omega)
+  have ht := dag_cong_bin_rule (d := d) isAnd A₁ A₂ B₁ B₂ (by
+    clear * - hA1d hA2d hB1d hB2d; omega)
+  have hd_syl : ∀ (X : BForm), X.bDepth ≤ max (max A₁.bDepth A₂.bDepth) (max B₁.bDepth B₂.bDepth) + 4 →
+      max H.bDepth (max ((A₁.iff A₂).and (B₁.iff B₂)).bDepth X.bDepth) + 8 ≤ d := fun X hX => by
+    dsimp only [BForm.bDepth]; rw [bDepth_iff_eq, bDepth_iff_eq]
+    clear * - hHd hA1d hA2d hB1d hB2d hX; omega
+  have hA : (A₁.iff A₂).bSize ≤ 2 * A₁.bSize + 2 * A₂.bSize + 3 := by
+    simp only [BForm.iff, BForm.bSize]; clear * -; omega
+  have hB : (B₁.iff B₂).bSize ≤ 2 * B₁.bSize + 2 * B₂.bSize + 3 := by
+    simp only [BForm.iff, BForm.bSize]; clear * -; omega
+  cases isAnd
+  · simp only [Bool.false_eq_true, ↓reduceIte] at ht ⊢
+    refine (dag_syl h12 ht (hd_syl _ (by
+      rw [bDepth_iff_eq]; dsimp only [BForm.bDepth]; clear * -; omega))).mono
+      (Nat.le_refl d) (by
+        dsimp only [BForm.bSize]
+        exact dag_cong_bin_size_comb s₁ s₂ cDAGRule H.bSize A₁.bSize A₂.bSize B₁.bSize B₂.bSize
+          (A₁.iff A₂).bSize (B₁.iff B₂).bSize ((A₁.or B₁).iff (A₂.or B₂)).bSize hA hB
+          (by simp only [BForm.iff, BForm.bSize]; clear * -; omega))
+  · simp only [↓reduceIte] at ht ⊢
+    refine (dag_syl h12 ht (hd_syl _ (by
+      rw [bDepth_iff_eq]; dsimp only [BForm.bDepth]; clear * -; omega))).mono
+      (Nat.le_refl d) (by
+        dsimp only [BForm.bSize]
+        exact dag_cong_bin_size_comb s₁ s₂ cDAGRule H.bSize A₁.bSize A₂.bSize B₁.bSize B₂.bSize
+          (A₁.iff A₂).bSize (B₁.iff B₂).bSize ((A₁.and B₁).iff (A₂.and B₂)).bSize hA hB
+          (by simp only [BForm.iff, BForm.bSize]; clear * -; omega))
 
 /-- Contextual conjunction congruence under guard `H`:
 `H → (A₁ ↔ A₂)` and `H → (B₁ ↔ B₂)` ⇒ `H → (A₁ ∧ B₁ ↔ A₂ ∧ B₂)`. -/
@@ -3032,21 +3004,8 @@ theorem dag_cong_and_under {d s₁ s₂ : Nat} {H A₁ A₂ B₁ B₂ : BForm}
     (h₂ : DAGDerives d s₂ (.imp H (B₁.iff B₂)))
     (hd : max H.bDepth (max (max A₁.bDepth A₂.bDepth) (max B₁.bDepth B₂.bDepth)) + 64 ≤ d) :
     DAGDerives d (s₁ + s₂ + (cDAGRule + 2000) * (H.bSize + A₁.bSize + A₂.bSize + B₁.bSize + B₂.bSize) + 5000)
-      (.imp H (BForm.iff (.and A₁ B₁) (.and A₂ B₂))) := by
-  have h12 := dag_andI_under h₁ h₂ (by simp only [BForm.iff, BForm.bDepth]; omega)
-  let s : BSchema := .imp (.and (.iff (.atom 0) (.atom 1)) (.iff (.atom 2) (.atom 3)))
-    (.iff (.and (.atom 0) (.atom 2)) (.and (.atom 1) (.atom 3)))
-  have ⟨hbD, hbS⟩ := env_list4_bounds A₁ A₂ B₁ B₂
-  have hS : 1 ≤ A₁.bSize + A₂.bSize + B₁.bSize + B₂.bSize := by have := A₁.bSize_pos; omega
-  have ht := dag_rule4 s rfl (by decide) (by decide) (by decide) [A₁, A₂, B₁, B₂] _ _ d hS hbD hbS
-    (by omega)
-  change DAGDerives d _ (.imp (.and (A₁.iff A₂) (B₁.iff B₂)) (BForm.iff (.and A₁ B₁) (.and A₂ B₂))) at ht
-  refine (dag_syl h12 ht (by simp only [BForm.iff, BForm.bDepth]; omega)).mono (Nat.le_refl d) ?_
-  have hc := Nat.mul_le_mul_left cDAGRule
-    (show A₁.bSize + A₂.bSize + B₁.bSize + B₂.bSize ≤
-      H.bSize + A₁.bSize + A₂.bSize + B₁.bSize + B₂.bSize by omega)
-  simp only [BForm.iff, BForm.bSize, Nat.add_mul] at *
-  clear h12 ht; omega
+      (.imp H (BForm.iff (.and A₁ B₁) (.and A₂ B₂))) :=
+  dag_cong_bin_under true h₁ h₂ hd
 
 /-- Contextual disjunction congruence under guard `H`:
 `H → (A₁ ↔ A₂)` and `H → (B₁ ↔ B₂)` ⇒ `H → (A₁ ∨ B₁ ↔ A₂ ∨ B₂)`. -/
@@ -3055,25 +3014,37 @@ theorem dag_cong_or_under {d s₁ s₂ : Nat} {H A₁ A₂ B₁ B₂ : BForm}
     (h₂ : DAGDerives d s₂ (.imp H (B₁.iff B₂)))
     (hd : max H.bDepth (max (max A₁.bDepth A₂.bDepth) (max B₁.bDepth B₂.bDepth)) + 64 ≤ d) :
     DAGDerives d (s₁ + s₂ + (cDAGRule + 2000) * (H.bSize + A₁.bSize + A₂.bSize + B₁.bSize + B₂.bSize) + 5000)
-      (.imp H (BForm.iff (.or A₁ B₁) (.or A₂ B₂))) := by
-  have h12 := dag_andI_under h₁ h₂ (by simp only [BForm.iff, BForm.bDepth]; omega)
-  let s : BSchema := .imp (.and (.iff (.atom 0) (.atom 1)) (.iff (.atom 2) (.atom 3)))
-    (.iff (.or (.atom 0) (.atom 2)) (.or (.atom 1) (.atom 3)))
-  have ⟨hbD, hbS⟩ := env_list4_bounds A₁ A₂ B₁ B₂
-  have hS : 1 ≤ A₁.bSize + A₂.bSize + B₁.bSize + B₂.bSize := by have := A₁.bSize_pos; omega
-  have ht := dag_rule4 s rfl (by decide) (by decide) (by decide) [A₁, A₂, B₁, B₂] _ _ d hS hbD hbS
-    (by omega)
-  change DAGDerives d _ (.imp (.and (A₁.iff A₂) (B₁.iff B₂)) (BForm.iff (.or A₁ B₁) (.or A₂ B₂))) at ht
-  refine (dag_syl h12 ht (by simp only [BForm.iff, BForm.bDepth]; omega)).mono (Nat.le_refl d) ?_
-  have hc := Nat.mul_le_mul_left cDAGRule
-    (show A₁.bSize + A₂.bSize + B₁.bSize + B₂.bSize ≤
-      H.bSize + A₁.bSize + A₂.bSize + B₁.bSize + B₂.bSize by omega)
-  simp only [BForm.iff, BForm.bSize, Nat.add_mul] at *
-  clear h12 ht; omega
+      (.imp H (BForm.iff (.or A₁ B₁) (.or A₂ B₂))) :=
+  dag_cong_bin_under false h₁ h₂ hd
 
 private theorem cong_under_combine {X Y Z W C C' k₁ k₂ k₃ : Nat}
     (h1 : X = W) (h2 : Y ≤ Z + k₁) (h3 : C ≤ C') (hk : k₁ + k₂ ≤ k₃) :
     X + Y + C + k₂ ≤ W + Z + C' + k₃ := by omega
+
+private theorem cong_under_step_le {s₀ hin_b hin_t cR sH sa sb sP M sBit : Nat}
+    (h1 : hin_b ≤ hin_t) (h2 : sH + sa + sb + sP ≤ M) (hM : 1 ≤ M)
+    (hbit : sBit = s₀ + hin_t + (cR + 200) * M) :
+    s₀ + hin_b + (cR + 20) * (sH + sa + sb + sP) + 20 ≤ sBit := by
+  rw [hbit]
+  have hcr : (cR + 20) * (sH + sa + sb + sP) + 20 ≤ (cR + 200) * M := by
+    have hc := Nat.mul_le_mul_left (cR + 20) h2
+    have h20 : (cR + 20) * M + 20 ≤ (cR + 200) * M := by
+      have hm : 20 ≤ 180 * M := Nat.le_trans (by decide) (Nat.mul_le_mul_left 180 hM)
+      have h200 : cR + 200 = (cR + 20) + 180 := by omega
+      rw [h200, Nat.add_mul (cR + 20) 180 M]
+      exact Nat.add_le_add_left hm _
+    exact Nat.le_trans (Nat.add_le_add_right hc 20) h20
+  have hre : s₀ + hin_b + ((cR + 20) * (sH + sa + sb + sP) + 20) =
+      s₀ + hin_b + (cR + 20) * (sH + sa + sb + sP) + 20 := by ac_rfl
+  rw [← hre]; exact Nat.add_le_add (Nat.add_le_add_left h1 s₀) hcr
+
+private theorem cong_under_dir_le {n sBit K cK c1 C1 C2 C3 koff : Nat}
+    (h1 : K ≤ C1) (h2 : cK ≤ C2) (h3 : c1 ≤ 3 * C3) :
+    n * sBit + (2 * n + 1) * K + cK + koff * c1 + 1000 ≤
+    n * sBit + (2 * n + 1) * C1 + C2 + koff * (3 * C3) + 1000 := by
+  have h1' := Nat.mul_le_mul_left (2 * n + 1) h1
+  have h3' := Nat.mul_le_mul_left koff h3
+  exact Nat.add_le_add_right (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add_left h1' _) h2) h3') _
 
 /-- Contextual conjunction congruence under guard `H`: pointwise `H → (l₁[i] ↔ l₂[i])` lifts to
 `H → (bBigAnd l₁ ↔ bBigAnd l₂)` in logarithmic depth and additive polynomial size. -/
@@ -3090,6 +3061,7 @@ theorem dag_cong_bBigAnd_under {d s₀ : Nat} {H : BForm} {l₁ l₂ : List BFor
   have hD2 := bDepth_bBigAnd_le l₂ (bMaxDepth l₂) (fun _ hx => bDepth_le_bMaxDepth_of_mem hx)
   have hS1 := bSize_bBigAnd_le l₁; have hS2 := bSize_bBigAnd_le l₂
   let M := H.bSize + 3 * (bSumSize l₁ + bSumSize l₂) + 4
+  have hM1 : 1 ≤ M := by dsimp only [M]; omega
   let sBit := s₀ + 600 * (Nat.log2 l₁.length + 2) * (bSumSize l₁ + bSumSize l₂ + 2) +
     (cDAGRule + 200) * M
   have hdir : ∀ (a b : List BForm) (flip : Bool), a.length = b.length →
@@ -3125,45 +3097,41 @@ theorem dag_cong_bBigAnd_under {d s₀ : Nat} {H : BForm} {l₁ l₂ : List BFor
         have hpr := dag_bBigAnd_proj (d := d) a (a.getD i .top) hma (by rw [haL]; omega)
         have hiff := hpt i hia
         have ⟨hbD, hbS⟩ := env_list4_bounds H (a.getD i .top) (b.getD i .top) (bBigAnd a)
-        have hSp : 1 ≤ H.bSize + (a.getD i .top).bSize + (b.getD i .top).bSize + (bBigAnd a).bSize := by
-          have := H.bSize_pos; omega
+        have hSp : 1 ≤ H.bSize + (a.getD i .top).bSize + (b.getD i .top).bSize + (bBigAnd a).bSize :=
+          Nat.le_trans H.bSize_pos le_add4_1
         have hS_le : H.bSize + (a.getD i .top).bSize + (b.getD i .top).bSize + (bBigAnd a).bSize ≤ M := by
           dsimp only [M]; omega
-        have hc := Nat.mul_le_mul_left cDAGRule hS_le
         have hpr_le : 600 * (Nat.log2 a.length + 2) * (bSumSize a + 1) ≤
             600 * (Nat.log2 l₁.length + 2) * (bSumSize l₁ + bSumSize l₂ + 2) := by
           rw [haL]; exact Nat.mul_le_mul_left _ (by omega)
-        cases flip with
-        | false =>
-            simp only [Bool.false_eq_true, ↓reduceIte] at hiff
-            have hrl := dag_rule4 sFwd rfl (by decide) (by decide) (by decide)
-              [H, a.getD i .top, b.getD i .top, bBigAnd a] _ _ d hSp hbD hbS (by omega)
-            change DAGDerives d _ (.imp (.imp H ((a.getD i .top).iff (b.getD i .top)))
-              (.imp (.imp (bBigAnd a) (a.getD i .top)) (.imp (.and H (bBigAnd a)) (b.getD i .top)))) at hrl
-            refine ((hrl.mp hiff).mp hpr).mono (Nat.le_refl d) ?_
-            dsimp only [sBit, M] at *; simp only [BForm.bSize, Nat.add_mul] at *
-            clear hrl hiff hpr; omega
-        | true =>
-            simp only [↓reduceIte] at hiff
-            have hrl := dag_rule4 sBwd rfl (by decide) (by decide) (by decide)
-              [H, a.getD i .top, b.getD i .top, bBigAnd a] _ _ d hSp hbD hbS (by omega)
-            change DAGDerives d _ (.imp (.imp H ((b.getD i .top).iff (a.getD i .top)))
-              (.imp (.imp (bBigAnd a) (a.getD i .top)) (.imp (.and H (bBigAnd a)) (b.getD i .top)))) at hrl
-            refine ((hrl.mp hiff).mp hpr).mono (Nat.le_refl d) ?_
-            dsimp only [sBit, M] at *; simp only [BForm.bSize, Nat.add_mul] at *
-            clear hrl hiff hpr; omega)
+        have hd_rl : max (max H.bDepth (a.getD i .top).bDepth)
+            (max (b.getD i .top).bDepth (bBigAnd a).bDepth) + 60 ≤ d := by omega
+        have hstep := by
+          cases flip
+          · simp only [Bool.false_eq_true, ↓reduceIte] at hiff
+            exact dag_rule4_b sFwd rfl (by decide) (by decide) (by decide)
+              [H, a.getD i .top, b.getD i .top, bBigAnd a] hSp hbD hbS hiff hpr rfl
+              (by simp only [BSchema.toBForm, bformEnvOf, List.getD_eq_getElem?_getD,
+                    List.getElem?_cons_zero, List.getElem?_cons_succ, Option.getD_some,
+                    BForm.bSize]; clear * -; omega) hd_rl
+          · simp only [↓reduceIte] at hiff
+            exact dag_rule4_b sBwd rfl (by decide) (by decide) (by decide)
+              [H, a.getD i .top, b.getD i .top, bBigAnd a] hSp hbD hbS hiff hpr rfl
+              (by simp only [BSchema.toBForm, bformEnvOf, List.getD_eq_getElem?_getD,
+                    List.getElem?_cons_zero, List.getElem?_cons_succ, Option.getD_some,
+                    BForm.bSize]; clear * -; omega) hd_rl
+        exact hstep.mono (Nat.le_refl d) (cong_under_step_le hpr_le hS_le hM1 rfl))
       (by rw [← hab, haL]; simp only [BForm.bDepth]; omega)
     have hcur := dag_curry hbody (by omega)
+    have hbL : b.length = l₁.length := hab.symm.trans haL
     refine hcur.mono (Nat.le_refl d) ?_
-    have hbL : b.length = l₁.length := by omega
     rw [hbL]
-    have h1 : (2 * l₁.length + 1) * (1000 * (BForm.and H (bBigAnd a)).bSize + 2000) ≤
-        (2 * l₁.length + 1) * (1000 * M + 2000) :=
-      Nat.mul_le_mul_left _ (by dsimp only [M]; simp only [BForm.bSize]; omega)
+    have h1 : 1000 * (BForm.and H (bBigAnd a)).bSize + 2000 ≤ 1000 * M + 2000 := by
+      dsimp only [M]; simp only [BForm.bSize]; omega
     have h2 : 1000 * l₁.length * bSumSize b ≤ 1000 * l₁.length * (bSumSize l₁ + bSumSize l₂) :=
       Nat.mul_le_mul_left _ (by omega)
     have h3 : H.bSize + (bBigAnd a).bSize + (bBigAnd b).bSize ≤ 3 * M := by dsimp only [M]; omega
-    clear hbody hcur; omega
+    exact cong_under_dir_le h1 h2 h3
   have h12 := hdir l₁ l₂ false hlen (Nat.le_max_left _ _) (Nat.le_max_right _ _) rfl rfl hall
   have h21 := hdir l₂ l₁ true hlen.symm (Nat.le_max_right _ _) (Nat.le_max_left _ _)
     (Nat.add_comm _ _) hlen.symm (fun i hi => hall i (by omega))
@@ -3172,7 +3140,6 @@ theorem dag_cong_bBigAnd_under {d s₀ : Nat} {H : BForm} {l₁ l₂ : List BFor
   clear h12 h21 hdir
   have h2s : l₁.length * sBit + l₁.length * sBit = 2 * l₁.length * sBit := by
     rw [← Nat.two_mul, Nat.mul_assoc]
-  have hM1 : 1 ≤ M := by dsimp only [M]; omega
   have hc : M ≤ (2 * l₁.length + 1) * M := Nat.le_mul_of_pos_left M (by omega)
   have h1 : 1000 * M + 2000 ≤ 2000 * M := by dsimp only [M]; omega
   have ha : (2 * l₁.length + 1) * (1000 * M + 2000) ≤ 2000 * (2 * l₁.length + 1) * M := by
@@ -3233,6 +3200,7 @@ theorem dag_cong_balOr_under {d s₀ : Nat} {H : BForm} {l₁ l₂ : List BForm}
   have hD2 := bDepth_balOr_le l₂ (bMaxDepth l₂) (fun _ hx => bDepth_le_bMaxDepth_of_mem hx)
   have hS1 := bSize_balOr_le l₁; have hS2 := bSize_balOr_le l₂
   let M := H.bSize + 3 * (bSumSize l₁ + bSumSize l₂) + 4
+  have hM1 : 1 ≤ M := by dsimp only [M]; omega
   let sBit := s₀ + 600 * (Nat.log2 l₁.length + 2) * (bSumSize l₁ + bSumSize l₂ + 2) +
     (cDAGRule + 200) * M
   have hdir : ∀ (a b : List BForm) (flip : Bool), a.length = b.length →
@@ -3268,44 +3236,42 @@ theorem dag_cong_balOr_under {d s₀ : Nat} {H : BForm} {l₁ l₂ : List BForm}
         have hin := dag_balOr_intro (d := d) b (b.getD i .bot) hmb (by rw [← hab, haL]; omega)
         have hiff := hpt i hi
         have ⟨hbD, hbS⟩ := env_list4_bounds H (a.getD i .bot) (b.getD i .bot) (balOr b)
-        have hSp : 1 ≤ H.bSize + (a.getD i .bot).bSize + (b.getD i .bot).bSize + (balOr b).bSize := by
-          have := H.bSize_pos; omega
+        have hSp : 1 ≤ H.bSize + (a.getD i .bot).bSize + (b.getD i .bot).bSize + (balOr b).bSize :=
+          Nat.le_trans H.bSize_pos le_add4_1
         have hS_le : H.bSize + (a.getD i .bot).bSize + (b.getD i .bot).bSize + (balOr b).bSize ≤ M := by
           dsimp only [M]; omega
-        have hc := Nat.mul_le_mul_left cDAGRule hS_le
         have hin_le : 600 * (Nat.log2 b.length + 2) * (bSumSize b + 1) ≤
             600 * (Nat.log2 l₁.length + 2) * (bSumSize l₁ + bSumSize l₂ + 2) := by
           rw [← hab, haL]; exact Nat.mul_le_mul_left _ (by omega)
-        cases flip with
-        | false =>
-            simp only [Bool.false_eq_true, ↓reduceIte] at hiff
-            have hrl := dag_rule4 sFwd rfl (by decide) (by decide) (by decide)
-              [H, a.getD i .bot, b.getD i .bot, balOr b] _ _ d hSp hbD hbS (by omega)
-            change DAGDerives d _ (.imp (.imp H ((a.getD i .bot).iff (b.getD i .bot)))
-              (.imp (.imp (b.getD i .bot) (balOr b)) (.imp (a.getD i .bot) (.imp H (balOr b))))) at hrl
-            refine ((hrl.mp hiff).mp hin).mono (Nat.le_refl d) ?_
-            dsimp only [sBit, M] at *; simp only [BForm.bSize, Nat.add_mul] at *
-            clear hrl hiff hin; omega
-        | true =>
-            simp only [↓reduceIte] at hiff
-            have hrl := dag_rule4 sBwd rfl (by decide) (by decide) (by decide)
-              [H, a.getD i .bot, b.getD i .bot, balOr b] _ _ d hSp hbD hbS (by omega)
-            change DAGDerives d _ (.imp (.imp H ((b.getD i .bot).iff (a.getD i .bot)))
-              (.imp (.imp (b.getD i .bot) (balOr b)) (.imp (a.getD i .bot) (.imp H (balOr b))))) at hrl
-            refine ((hrl.mp hiff).mp hin).mono (Nat.le_refl d) ?_
-            dsimp only [sBit, M] at *; simp only [BForm.bSize, Nat.add_mul] at *
-            clear hrl hiff hin; omega)
+        have hd_rl : max (max H.bDepth (a.getD i .bot).bDepth)
+            (max (b.getD i .bot).bDepth (balOr b).bDepth) + 60 ≤ d := by omega
+        have hstep := by
+          cases flip
+          · simp only [Bool.false_eq_true, ↓reduceIte] at hiff
+            exact dag_rule4_b sFwd rfl (by decide) (by decide) (by decide)
+              [H, a.getD i .bot, b.getD i .bot, balOr b] hSp hbD hbS hiff hin rfl
+              (by simp only [BSchema.toBForm, bformEnvOf, List.getD_eq_getElem?_getD,
+                    List.getElem?_cons_zero, List.getElem?_cons_succ, Option.getD_some,
+                    BForm.bSize]; clear * -; omega) hd_rl
+          · simp only [↓reduceIte] at hiff
+            exact dag_rule4_b sBwd rfl (by decide) (by decide) (by decide)
+              [H, a.getD i .bot, b.getD i .bot, balOr b] hSp hbD hbS hiff hin rfl
+              (by simp only [BSchema.toBForm, bformEnvOf, List.getD_eq_getElem?_getD,
+                    List.getElem?_cons_zero, List.getElem?_cons_succ, Option.getD_some,
+                    BForm.bSize]; clear * -; omega) hd_rl
+        exact hstep.mono (Nat.le_refl d) (cong_under_step_le hin_le hS_le hM1 rfl))
       (by rw [haL]; simp only [BForm.bDepth]; omega)
     have hfl := dag_flip hbody (by omega)
     refine hfl.mono (Nat.le_refl d) ?_
     rw [haL]
-    have h1 : (2 * l₁.length + 1) * (100 * (BForm.imp H (balOr b)).bSize + 100) ≤
-        (2 * l₁.length + 1) * (100 * M + 100) :=
-      Nat.mul_le_mul_left _ (by dsimp only [M]; simp only [BForm.bSize]; omega)
+    have h1 : 100 * (BForm.imp H (balOr b)).bSize + 100 ≤ 100 * M + 100 := by
+      dsimp only [M]; simp only [BForm.bSize]; omega
     have h2 : 100 * l₁.length * bSumSize a ≤ 100 * l₁.length * (bSumSize l₁ + bSumSize l₂) :=
       Nat.mul_le_mul_left _ (by omega)
     have h3 : (balOr a).bSize + H.bSize + (balOr b).bSize ≤ 3 * M := by dsimp only [M]; omega
-    clear hbody hfl; omega
+    have h1' := Nat.mul_le_mul_left (2 * l₁.length + 1) h1
+    have h3' := Nat.mul_le_mul_left 2410 h3
+    exact Nat.add_le_add (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add_left h1' _) h2) h3') (by decide)
   have h12 := hdir l₁ l₂ false hlen (Nat.le_max_left _ _) (Nat.le_max_right _ _) rfl rfl hall
   have h21 := hdir l₂ l₁ true hlen.symm (Nat.le_max_right _ _) (Nat.le_max_left _ _)
     (Nat.add_comm _ _) hlen.symm (fun i hi => hall i (by omega))
@@ -3314,7 +3280,6 @@ theorem dag_cong_balOr_under {d s₀ : Nat} {H : BForm} {l₁ l₂ : List BForm}
   clear h12 h21 hdir
   have h2s : l₁.length * sBit + l₁.length * sBit = 2 * l₁.length * sBit := by
     rw [← Nat.two_mul, Nat.mul_assoc]
-  have hM1 : 1 ≤ M := by dsimp only [M]; omega
   have hc : M ≤ (2 * l₁.length + 1) * M := Nat.le_mul_of_pos_left M (by omega)
   have h1 : 100 * M + 100 ≤ 200 * M := by omega
   have ha : (2 * l₁.length + 1) * (100 * M + 100) ≤ 200 * (2 * l₁.length + 1) * M := by
