@@ -110,6 +110,7 @@ import PNP.BFVPNC1Completeness
 import PNP.BIKPPAllPrimeAlgebraicIncomparability
 import PNP.BIKPPNullstellensatzDesignCore
 import PNP.BIKPPNullstellensatzDesignLB
+import PNP.BIKPPWBijectivePHPAC0FregeLB
 import PNP.BSWWidthBoundedResAutomator
 import PNP.BSWWidthSizeAndExpanderRes
 import PNP.BaurStrassenReverseGradientCore
@@ -282,6 +283,11 @@ import PNP.BussPudlakGameToFrege
 import PNP.BussPudlakLiarGameCore
 import PNP.BussS12Witnessing
 import PNP.BussS12WitnessingCore
+import PNP.BussThapenBitPHPSPRProofs
+import PNP.BussThapenDPRToDRATCore
+import PNP.BussThapenDeletionCollapseAndPolyProofs
+import PNP.BussThapenPRToSPRDiscrepancy
+import PNP.BussThapenRATNoDeletionLowerBound
 import PNP.CDCLAssertingLearningCore
 import PNP.CDCLRestartsEquivDAGRes
 import PNP.CSPProofComplexityCore
@@ -347,6 +353,7 @@ import PNP.DAGResolutionWidthSize
 import PNP.DAGResolutionWordCore
 import PNP.DantchevMartinRhodesWeightedGameLB
 import PNP.DecoderResources
+import PNP.DeletionAndSubstitutionRedundancyCore
 import PNP.Depth3TC0AndPRFFrontier
 import PNP.DeterministicLiftingAndPartitionAtlas
 import PNP.DeterministicQueryLiftingCore
@@ -451,6 +458,7 @@ import PNP.GalesiLauriaPCDegreeOptimalityLB
 import PNP.GalesiPudlakThapenCPSpace
 import PNP.GameInductionAndKTurnSearchCore
 import PNP.GrandBarrierSynthesis
+import PNP.GraphBijectivePHPExpanderResLB
 import PNP.GraphOrderingPrincipleCore
 import PNP.GrigorievKnapsackSoSLowerBound
 import PNP.HAClassicalEmbedding
@@ -512,6 +520,7 @@ import PNP.IndexedBoolReaderPosition
 import PNP.IndexedBoolReaderRestore
 import PNP.IndexedBoolReaderRestoreConfinement
 import PNP.InteractiveAndProbabilisticProofAtlas
+import PNP.InterferenceDeletionAndSRAtlas
 import PNP.IntuitionisticBoundedArithAtlas
 import PNP.IntuitionisticFregeAndExtCore
 import PNP.IntuitionisticFregeLowerBounds
@@ -673,6 +682,7 @@ import PNP.OneInThreeSATAllFieldLowerBounds
 import PNP.OneQueryCandidate
 import PNP.OneQueryNames
 import PNP.OneQueryTableFacts
+import PNP.OntoAndBijectivePHPCore
 import PNP.OpenInduction
 import PNP.OptimalProofSystems
 import PNP.OracleCircuit
@@ -746,6 +756,7 @@ import PNP.PichVTC0AndVNC1Unprovability
 import PNP.PigeonDanceReduction
 import PNP.PigeonholeSurplusPhaseTransitionAtlas
 import PNP.PigeonholeTreeResolution
+import PNP.PigeonholeVariantsAndTFNPAtlas
 import PNP.PolyTimeTransducerBridge
 import PNP.PolynomialCalculusPHPCore
 import PNP.PoolResBeatsRegularRes

@@ -109,6 +109,7 @@ PNP.BFVPNC1Completeness
 PNP.BIKPPAllPrimeAlgebraicIncomparability
 PNP.BIKPPNullstellensatzDesignCore
 PNP.BIKPPNullstellensatzDesignLB
+PNP.BIKPPWBijectivePHPAC0FregeLB
 PNP.BSWWidthBoundedResAutomator
 PNP.BSWWidthSizeAndExpanderRes
 PNP.BaurStrassenReverseGradientCore
@@ -281,6 +282,11 @@ PNP.BussPudlakGameToFrege
 PNP.BussPudlakLiarGameCore
 PNP.BussS12Witnessing
 PNP.BussS12WitnessingCore
+PNP.BussThapenBitPHPSPRProofs
+PNP.BussThapenDPRToDRATCore
+PNP.BussThapenDeletionCollapseAndPolyProofs
+PNP.BussThapenPRToSPRDiscrepancy
+PNP.BussThapenRATNoDeletionLowerBound
 PNP.CDCLAssertingLearningCore
 PNP.CDCLRestartsEquivDAGRes
 PNP.CSPProofComplexityCore
@@ -346,6 +352,7 @@ PNP.DAGResolutionWidthSize
 PNP.DAGResolutionWordCore
 PNP.DantchevMartinRhodesWeightedGameLB
 PNP.DecoderResources
+PNP.DeletionAndSubstitutionRedundancyCore
 PNP.Depth3TC0AndPRFFrontier
 PNP.DeterministicLiftingAndPartitionAtlas
 PNP.DeterministicQueryLiftingCore
@@ -450,6 +457,7 @@ PNP.GalesiLauriaPCDegreeOptimalityLB
 PNP.GalesiPudlakThapenCPSpace
 PNP.GameInductionAndKTurnSearchCore
 PNP.GrandBarrierSynthesis
+PNP.GraphBijectivePHPExpanderResLB
 PNP.GraphOrderingPrincipleCore
 PNP.GrigorievKnapsackSoSLowerBound
 PNP.HAClassicalEmbedding
@@ -511,6 +519,7 @@ PNP.IndexedBoolReaderPosition
 PNP.IndexedBoolReaderRestore
 PNP.IndexedBoolReaderRestoreConfinement
 PNP.InteractiveAndProbabilisticProofAtlas
+PNP.InterferenceDeletionAndSRAtlas
 PNP.IntuitionisticBoundedArithAtlas
 PNP.IntuitionisticFregeAndExtCore
 PNP.IntuitionisticFregeLowerBounds
@@ -672,6 +681,7 @@ PNP.OneInThreeSATAllFieldLowerBounds
 PNP.OneQueryCandidate
 PNP.OneQueryNames
 PNP.OneQueryTableFacts
+PNP.OntoAndBijectivePHPCore
 PNP.OpenInduction
 PNP.OptimalProofSystems
 PNP.OracleCircuit
@@ -745,6 +755,7 @@ PNP.PichVTC0AndVNC1Unprovability
 PNP.PigeonDanceReduction
 PNP.PigeonholeSurplusPhaseTransitionAtlas
 PNP.PigeonholeTreeResolution
+PNP.PigeonholeVariantsAndTFNPAtlas
 PNP.PolyTimeTransducerBridge
 PNP.PolynomialCalculusPHPCore
 PNP.PoolResBeatsRegularRes
