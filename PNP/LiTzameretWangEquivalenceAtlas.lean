@@ -57,7 +57,7 @@ and synthesizes the full five-tier algebraic and propositional proof-complexity 
   complement the `ZMod 2` proof-complexity translation developed here.
 -/
 
-set_option maxHeartbeats 800000
+set_option maxHeartbeats 200000
 
 noncomputable section
 
@@ -445,9 +445,7 @@ private noncomputable def efLitZeroWire {n ext0 : Nat} {hyps : List (FregeFormul
         simp [litToFrege, hsign, liftFormula_varAt_lt]
       let r0 : EqvRes ctx (efIff (varAt w) (varAt (N := n + (ext0 + c.gates.length)) l.var.val).neg)
           cRuleStep cRuleSym :=
-        wpToEqv (efWireXorOneNot ctx gw1 hg')
-          (by dsimp only [efWireXorOneNot, WirePushed.weaken]; exact le_rfl)
-          (by dsimp only [efWireXorOneNot, WirePushed.weaken]; exact le_rfl)
+        wpToEqv (efWireXorOneNot ctx gw1 hg') le_rfl le_rfl
       exact r0.cast (by rw [hLit])
   | false =>
       have hl : (litZeroPoly (ZMod 2) l).mapVars (Fin.castAdd ext0) =
@@ -490,13 +488,11 @@ private noncomputable def efClauseListImpWire {n ext0 : Nat} {hyps : List (Frege
         ((liftFormula (ext0 + c.gates.length) (clauseToFrege ls)).imp (efIff (varAt w) .falsum))
         ((2 * ls.length + 1) * cRuleStep) ((2 * ls.length + 1) * cRuleSymM (M + 41))
   | [], w, _, hw =>
-      let hw1 : w = w1 := by
+      have hw1 : w = w1 := by
         simpa [NCFormula.listProd, NCFormula.mapVars, NCFormulaWireAt, z2Wire_one_eq] using hw
       let r0 : EqvRes ctx ((.falsum : FregeFormula (n + (ext0 + c.gates.length))).imp
           (efIff (varAt w1) .falsum)) cRuleStep cRuleSym :=
-        wpToEqv (efWireClauseNilImp ctx gw1)
-          (by dsimp only [efWireClauseNilImp, WirePushed.weaken]; exact le_rfl)
-          (by dsimp only [efWireClauseNilImp, WirePushed.weaken]; exact le_rfl)
+        wpToEqv (efWireClauseNilImp ctx gw1) le_rfl le_rfl
       (r0.cast (by rw [hw1]; rfl)).widen
         (by simp)
         (by simp only [List.length_nil, Nat.mul_zero, Nat.zero_add, Nat.one_mul]; exact cRuleSym_le_M hM)
@@ -513,9 +509,7 @@ private noncomputable def efClauseListImpWire {n ext0 : Nat} {hyps : List (Frege
         exact le_trans h1 hSz
       let rSin : EqvRes rLit.w.out ((lF.neg.imp .falsum).imp (efIff (varAt w) .falsum))
           cRuleStep (cRuleSymM M) :=
-        wpToEqv (efWireClauseSingletonImp rLit.w.out lF rLit.w.hasTarget M hM hlF)
-          (by dsimp only [efWireClauseSingletonImp, WirePushed.weaken]; exact le_rfl)
-          (by dsimp only [efWireClauseSingletonImp, WirePushed.weaken]; exact le_rfl)
+        wpToEqv (efWireClauseSingletonImp rLit.w.out lF rLit.w.hasTarget M hM hlF) le_rfl le_rfl
       let rBind := rLit.bind rSin
       (rBind.cast rfl).widen
         (by simp only [List.length_singleton]; omega)
@@ -553,8 +547,7 @@ private noncomputable def efClauseListImpWire {n ext0 : Nat} {hyps : List (Frege
         wpToEqv
           (efWireClauseConsImp rRest.w.out hg lF cF (rRest.w.preserve rLit.w.hasTarget)
             rRest.w.hasTarget M hM hlF hcF)
-          (by dsimp only [efWireClauseConsImp, WirePushed.weaken]; exact le_rfl)
-          (by dsimp only [efWireClauseConsImp, WirePushed.weaken]; exact le_rfl)
+          le_rfl le_rfl
       let rBind := rLit.bind (rRest.bind rCons)
       refine (rBind.cast rfl).widen ?_ ?_
       · simp only [List.length_cons]
@@ -676,9 +669,7 @@ private noncomputable def efFregeFalsityWire {n ext0 : Nat} {hyps : List (FregeF
       have hg' : IsGateAt c w (.xor w1 v.val) := by rwa [← hw1Eq, ← hwvEq]
       let r0 : EqvRes ctx (efIff (varAt w) (varAt (N := n + (ext0 + c.gates.length)) v.val).neg)
           cRuleStep cRuleSym :=
-        wpToEqv (efWireXorOneNot ctx gw1 hg')
-          (by dsimp only [efWireXorOneNot, WirePushed.weaken]; exact le_rfl)
-          (by dsimp only [efWireXorOneNot, WirePushed.weaken]; exact le_rfl)
+        wpToEqv (efWireXorOneNot ctx gw1 hg') le_rfl le_rfl
       exact (r0.cast (by rw [liftExtAdd_var_lt v])).widen
         (by simp [FregeFormula.formSize]; omega)
         (by
@@ -687,9 +678,7 @@ private noncomputable def efFregeFalsityWire {n ext0 : Nat} {hyps : List (FregeF
   | .falsum, w, _, hw => by
       have hw1Eq : w = w1 := by simpa [fregeFalsityPoly, NCFormulaWireAt, z2Wire_one_eq] using hw
       let r0 : EqvRes ctx (efIff (varAt w1) FregeFormula.falsum.neg) cRuleStep cRuleSym :=
-        wpToEqv (efWireTopIffNotBot ctx gw1)
-          (by dsimp only [efWireTopIffNotBot, WirePushed.weaken]; exact le_rfl)
-          (by dsimp only [efWireTopIffNotBot, WirePushed.weaken]; exact le_rfl)
+        wpToEqv (efWireTopIffNotBot ctx gw1) le_rfl le_rfl
       exact (r0.cast (by rw [hw1Eq, liftExtAdd_falsum])).widen
         (by simp [FregeFormula.formSize]; omega)
         (by
@@ -722,9 +711,7 @@ private noncomputable def efFregeFalsityWire {n ext0 : Nat} {hyps : List (FregeF
         (rB.w.preserve rA.w.hasTarget) rB.w.hasTarget M hM hαL hβL hImpL
       let rImp : EqvRes rB.w.out (efIff (varAt w) (αL.imp βL).neg)
           (2 * cRuleStep) (2 * cRuleSymM (M + 41)) :=
-        wpToEqv wpImp
-          (by dsimp only [wpImp, efWireImpFalsity, WirePushed.weaken]; exact le_rfl)
-          (by dsimp only [wpImp, efWireImpFalsity, WirePushed.weaken]; exact le_rfl)
+        wpToEqv wpImp le_rfl le_rfl
       let rAll := rA.bind (rB.bind rImp)
       refine (rAll.cast rfl).widen ?_ ?_
       · simp only [FregeFormula.formSize]
@@ -785,8 +772,7 @@ private noncomputable def efExtDefLeafWire {n ext0 : Nat} {hyps : List (FregeFor
     wpToEqv
       (efWireExtZeroCancel rExt.w.out gw0 gw1 hgNot' hgOut φL
         rExt.w.hasTarget (rExt.w.preserve rF.w.hasTarget) M hM hφL)
-      (by dsimp only [efWireExtZeroCancel, WirePushed.weaken]; exact le_rfl)
-      (by dsimp only [efWireExtZeroCancel, WirePushed.weaken]; exact le_rfl)
+      le_rfl le_rfl
   let rSym := eqvWireSymm rCan.w.out rCan.w.hasTarget
   let rAll := rF.bind (rExt.bind (rCan.bind rSym))
   refine rAll.widen ?_ ?_
@@ -831,9 +817,7 @@ private noncomputable def efBoolLeafWire {n ext0 : Nat} {hyps : List (FregeFormu
   have gaa' : IsGateAt c waa (.and (xWires i) (xWires i)) := by simpa [h1, h2] using gaa
   have gw' : IsGateAt c wR (.xor waa (xWires i)) := by simpa [h3] using gw
   let rZ : EqvRes ctx (efIff (varAt wR) (varAt w0)) cRuleStep cRuleSym :=
-    wpToEqv (efWireBoolZero ctx gw0 gaa' gw')
-      (by dsimp only [efWireBoolZero, WirePushed.weaken]; exact le_rfl)
-      (by dsimp only [efWireBoolZero, WirePushed.weaken]; exact le_rfl)
+    wpToEqv (efWireBoolZero ctx gw0 gaa' gw') le_rfl le_rfl
   let rSym := eqvWireSymm rZ.w.out rZ.w.hasTarget
   exact (rZ.bind rSym).widen (by omega) (by omega)
 
@@ -856,9 +840,7 @@ private noncomputable def efCommLeafWire {n ext0 : Nat} {hyps : List (FregeFormu
   have gab' : IsGateAt c wab (.and (xWires a) (xWires b)) := by simpa [ha1, hb1] using gab
   have gba' : IsGateAt c wba (.and (xWires b) (xWires a)) := by simpa [hb2, ha2] using gba
   let rZ : EqvRes ctx (efIff (varAt wR) (varAt w0)) cRuleStep cRuleSym :=
-    wpToEqv (efWireCommZero ctx gw0 gab' gba' gw)
-      (by dsimp only [efWireCommZero, WirePushed.weaken]; exact le_rfl)
-      (by dsimp only [efWireCommZero, WirePushed.weaken]; exact le_rfl)
+    wpToEqv (efWireCommZero ctx gw0 gab' gba' gw) le_rfl le_rfl
   let rSym := eqvWireSymm rZ.w.out rZ.w.hasTarget
   exact (rZ.bind rSym).widen (by omega) (by omega)
 
@@ -960,6 +942,37 @@ private noncomputable def efAxiomSubstVarLeaf {n : Nat} {cnf : CNF n}
           let r0 := efCommLeafWire ctx gw0 p.1 p.2 hwR'
           exact (r0.cast (by rw [hwL0])).widen hStepSmall hSymSmall
 
+private noncomputable def efSubstCongrBin {n : Nat} {cnf : CNF n}
+    (π : NCFormulaExtIPSProof (ZMod 2) cnf)
+    {c : CircBuilder (n + π.extCount)}
+    {ctx : WireCtx (cnf.map clauseToFrege) π.extDefs c}
+    {wL wR wfL wgL wfR wgR : Nat}
+    {g₁ g₂ : NCFormula (ZMod 2) ((n + π.extCount) + cnf.length + π.extCount +
+      (n + π.extCount) + π.commPairs.length)}
+    (rf : EqvRes ctx (efIff (varAt wfL) (varAt wfR))
+      (g₁.size * (10 * (π.size + cnfSize cnf + n + 2) * cRuleStep))
+      (g₁.size * (10 * (π.size + cnfSize cnf + n + 2) *
+        cRuleSymM (52 * (π.size + cnfSize cnf + n + 2)))))
+    (rg : EqvRes rf.w.out (efIff (varAt wgL) (varAt wgR))
+      (g₂.size * (10 * (π.size + cnfSize cnf + n + 2) * cRuleStep))
+      (g₂.size * (10 * (π.size + cnfSize cnf + n + 2) *
+        cRuleSymM (52 * (π.size + cnfSize cnf + n + 2)))))
+    (rc : EqvRes rg.w.out (efIff (varAt wL) (varAt wR)) cRuleStep cRuleSym) :
+    EqvRes ctx (efIff (varAt wL) (varAt wR))
+      ((g₁.size + g₂.size + 1) * (10 * (π.size + cnfSize cnf + n + 2) * cRuleStep))
+      ((g₁.size + g₂.size + 1) * (10 * (π.size + cnfSize cnf + n + 2) *
+        cRuleSymM (52 * (π.size + cnfSize cnf + n + 2)))) := by
+  have hS1 : cRuleStep ≤ 10 * (π.size + cnfSize cnf + n + 2) * cRuleStep :=
+    Nat.le_mul_of_pos_left _ (by omega)
+  have hY1 : cRuleSym ≤ 10 * (π.size + cnfSize cnf + n + 2) *
+      cRuleSymM (52 * (π.size + cnfSize cnf + n + 2)) := by
+    have h1 : cRuleSym ≤ cRuleSymM (52 * (π.size + cnfSize cnf + n + 2)) :=
+      le_trans (cRuleSym_le_M (M := 1) le_rfl) (cRuleSymM_mono (by omega))
+    exact le_trans h1 (Nat.le_mul_of_pos_left _ (by omega))
+  exact (rf.bind (rg.bind rc)).widen
+    (by simp only [Nat.add_mul, Nat.one_mul]; omega)
+    (by simp only [Nat.add_mul, Nat.one_mul]; omega)
+
 private noncomputable def efSubstCongr {n : Nat} {cnf : CNF n}
     (π : NCFormulaExtIPSProof (ZMod 2) cnf)
     {c : CircBuilder (n + π.extCount)}
@@ -1002,7 +1015,7 @@ private noncomputable def efSubstCongr {n : Nat} {cnf : CNF n}
       rf.widen
         (Nat.mul_le_mul_right _ (by simp [NCFormula.size]))
         (Nat.mul_le_mul_right _ (by simp [NCFormula.size]))
-  | .mul f g, wL, wR, hwL, hwR => by
+  | .mul f g, wL, wR, hwL, hwR =>
       let ⟨⟨wfL, wgL⟩, hwfL, hwgL, hgL⟩ := unpackWireAnd hwL
       let ⟨⟨wfR, wgR⟩, hwfR, hwgR, hgR⟩ := unpackWireAnd hwR
       let rf := efSubstCongr π ctx gw0 gw1 hxId f hwfL hwfR
@@ -1010,19 +1023,9 @@ private noncomputable def efSubstCongr {n : Nat} {cnf : CNF n}
       let rc : EqvRes rg.w.out (efIff (varAt wL) (varAt wR)) cRuleStep cRuleSym :=
         wpToEqv
           (efWireAndCongr rg.w.out hgL hgR (rg.w.preserve rf.w.hasTarget) rg.w.hasTarget)
-          (by dsimp only [efWireAndCongr, WirePushed.weaken]; exact le_rfl)
-          (by dsimp only [efWireAndCongr, WirePushed.weaken]; exact le_rfl)
-      have hS1 : cRuleStep ≤ 10 * (π.size + cnfSize cnf + n + 2) * cRuleStep :=
-        Nat.le_mul_of_pos_left _ (by omega)
-      have hY1 : cRuleSym ≤ 10 * (π.size + cnfSize cnf + n + 2) *
-          cRuleSymM (52 * (π.size + cnfSize cnf + n + 2)) := by
-        have h1 : cRuleSym ≤ cRuleSymM (52 * (π.size + cnfSize cnf + n + 2)) :=
-          le_trans (cRuleSym_le_M (M := 1) le_rfl) (cRuleSymM_mono (by omega))
-        exact le_trans h1 (Nat.le_mul_of_pos_left _ (by omega))
-      exact (rf.bind (rg.bind rc)).widen
-        (by simp only [NCFormula.size, Nat.add_mul, Nat.one_mul]; omega)
-        (by simp only [NCFormula.size, Nat.add_mul, Nat.one_mul]; omega)
-  | .add f g, wL, wR, hwL, hwR => by
+          le_rfl le_rfl
+      efSubstCongrBin π rf rg rc
+  | .add f g, wL, wR, hwL, hwR =>
       let ⟨⟨wfL, wgL⟩, hwfL, hwgL, hgL⟩ := unpackWireXor hwL
       let ⟨⟨wfR, wgR⟩, hwfR, hwgR, hgR⟩ := unpackWireXor hwR
       let rf := efSubstCongr π ctx gw0 gw1 hxId f hwfL hwfR
@@ -1030,18 +1033,8 @@ private noncomputable def efSubstCongr {n : Nat} {cnf : CNF n}
       let rc : EqvRes rg.w.out (efIff (varAt wL) (varAt wR)) cRuleStep cRuleSym :=
         wpToEqv
           (efWireXorCongr rg.w.out hgL hgR (rg.w.preserve rf.w.hasTarget) rg.w.hasTarget)
-          (by dsimp only [efWireXorCongr, WirePushed.weaken]; exact le_rfl)
-          (by dsimp only [efWireXorCongr, WirePushed.weaken]; exact le_rfl)
-      have hS1 : cRuleStep ≤ 10 * (π.size + cnfSize cnf + n + 2) * cRuleStep :=
-        Nat.le_mul_of_pos_left _ (by omega)
-      have hY1 : cRuleSym ≤ 10 * (π.size + cnfSize cnf + n + 2) *
-          cRuleSymM (52 * (π.size + cnfSize cnf + n + 2)) := by
-        have h1 : cRuleSym ≤ cRuleSymM (52 * (π.size + cnfSize cnf + n + 2)) :=
-          le_trans (cRuleSym_le_M (M := 1) le_rfl) (cRuleSymM_mono (by omega))
-        exact le_trans h1 (Nat.le_mul_of_pos_left _ (by omega))
-      exact (rf.bind (rg.bind rc)).widen
-        (by simp only [NCFormula.size, Nat.add_mul, Nat.one_mul]; omega)
-        (by simp only [NCFormula.size, Nat.add_mul, Nat.one_mul]; omega)
+          le_rfl le_rfl
+      efSubstCongrBin π rf rg rc
 
 end ReverseSimHelpers
 
@@ -1071,6 +1064,55 @@ private structure CircExtIPSPack {n : Nat} {cnf : CNF n}
   f1SubSizeLe : f1Sub.size ≤ 23 * (π.size + cnfSize cnf + n + 2) ^ 2
   gatesBound : cv1.cOut.gates.length ≤ 2 ^ 37 * (π.size + cnfSize cnf + n + 2) ^ 11
 
+private lemma nat_f1Sub_bound (f1Sz f1SubSz certSz Z : Nat) (hZ : 2 ≤ Z) (hCert : certSz ≤ Z)
+    (hf1 : f1Sz ≤ 11 * Z * certSz) (hSub : f1SubSz = f1Sz + 3) : f1SubSz ≤ 23 * Z ^ 2 := by
+  have hZ2 : 2 ≤ Z ^ 2 := by
+    have h1 : Z ≤ Z * Z := Nat.le_mul_of_pos_right Z (by omega)
+    rw [← Nat.pow_two] at h1
+    omega
+  have h1sq : f1Sz ≤ 11 * Z ^ 2 := by
+    have h1 : f1Sz ≤ 11 * Z * Z := le_trans hf1 (Nat.mul_le_mul_left _ hCert)
+    simpa [Nat.pow_two, Nat.mul_assoc] using h1
+  omega
+
+private lemma nat_pow2_5 (Z : Nat) : (2 * Z) ^ 5 = 32 * Z ^ 5 := by ring
+private lemma nat_pow24_5 (Z : Nat) : (24 * Z ^ 2) ^ 5 = 7962624 * Z ^ 10 := by ring
+
+private lemma nat_gatesBound_helper (gInit g₀ g₁ N f0Sz f1Sz Z : Nat)
+    (hZ : 2 ≤ Z) (hN1 : N + 1 ≤ 2 * Z) (hf0 : f0Sz ≤ Z) (hf1 : f1Sz ≤ 23 * Z ^ 2)
+    (hgInit : gInit = 2)
+    (hg0 : g₀ ≤ gInit + 4000 * (N + 1) * (f0Sz + 1) ^ 5)
+    (hg1 : g₁ ≤ g₀ + 4000 * (N + 1) * (f1Sz + 1) ^ 5) :
+    g₁ ≤ 2 ^ 37 * Z ^ 11 := by
+  have hZ1 : 1 ≤ Z := by omega
+  have hZ2 : 1 ≤ Z ^ 2 := Nat.one_le_pow 2 Z hZ1
+  have hZ11 : 1 ≤ Z ^ 11 := Nat.one_le_pow 11 Z hZ1
+  have hZ_sq : Z ≤ Z ^ 2 := by
+    calc Z = Z * 1 := (Nat.mul_one Z).symm
+      _ ≤ Z * Z := Nat.mul_le_mul_left Z hZ1
+      _ = Z ^ 2 := (Nat.pow_two Z).symm
+  have hf0p1 : f0Sz + 1 ≤ 24 * Z ^ 2 := by omega
+  have hf1p1 : f1Sz + 1 ≤ 24 * Z ^ 2 := by omega
+  have h5a : (f0Sz + 1) ^ 5 ≤ 7962624 * Z ^ 10 :=
+    (nat_pow24_5 Z) ▸ Nat.pow_le_pow_left hf0p1 5
+  have h5b : (f1Sz + 1) ^ 5 ≤ 7962624 * Z ^ 10 :=
+    (nat_pow24_5 Z) ▸ Nat.pow_le_pow_left hf1p1 5
+  have hMulA : 4000 * (N + 1) * (f0Sz + 1) ^ 5 ≤ 63700992000 * Z ^ 11 := by
+    have h1 := Nat.mul_le_mul (Nat.mul_le_mul_left 4000 hN1) h5a
+    have hr : 4000 * (2 * Z) * (7962624 * Z ^ 10) = 63700992000 * Z ^ 11 := by ring
+    exact hr ▸ h1
+  have hMulB : 4000 * (N + 1) * (f1Sz + 1) ^ 5 ≤ 63700992000 * Z ^ 11 := by
+    have h1 := Nat.mul_le_mul (Nat.mul_le_mul_left 4000 hN1) h5b
+    have hr : 4000 * (2 * Z) * (7962624 * Z ^ 10) = 63700992000 * Z ^ 11 := by ring
+    exact hr ▸ h1
+  have hC : 127401984002 ≤ 2 ^ 37 := by decide
+  calc g₁ ≤ 2 + 63700992000 * Z ^ 11 + 63700992000 * Z ^ 11 := by omega
+    _ ≤ 2 * Z ^ 11 + 63700992000 * Z ^ 11 + 63700992000 * Z ^ 11 := by
+        have h2 : 2 ≤ 2 * Z ^ 11 := Nat.le_mul_of_pos_right 2 hZ11
+        omega
+    _ = 127401984002 * Z ^ 11 := by ring
+    _ ≤ 2 ^ 37 * Z ^ 11 := Nat.mul_le_mul_right _ hC
+
 private def buildCircExtIPSPack {n : Nat} {cnf : CNF n}
     (π : NCFormulaExtIPSProof (ZMod 2) cnf) : CircExtIPSPack π :=
   let N := n + π.extCount
@@ -1079,7 +1121,7 @@ private def buildCircExtIPSPack {n : Nat} {cnf : CNF n}
   let p1 := circConst1 p0.1
   let w0 := p0.2
   let w1 := p1.2
-  let ext01 : CircExtends p0.1 p1.1 := CircBuilder.addGate_extends p0.1 _ _
+  have ext01 : CircExtends p0.1 p1.1 := CircBuilder.addGate_extends p0.1 _ _
   have gw0_p1 : IsGateAt p1.1 w0 .const0 := (addGate_isGateAt cInit _ _).mono ext01
   have gw1_p1 : IsGateAt p1.1 w1 .const1 := addGate_isGateAt p0.1 _ _
   let xWires : Fin N → Nat := fun i => i.val
@@ -1121,54 +1163,16 @@ private def buildCircExtIPSPack {n : Nat} {cnf : CNF n}
       omega
     have hs : f1.size ≤ 11 * Z * π.cert.size :=
       size_substFormula_le σ₁ (11 * Z) hB (by omega) π.cert
-    have h1 : f1.size ≤ 11 * Z * Z :=
-      le_trans hs (Nat.mul_le_mul_left _ hCertLe)
-    have h1sq : f1.size ≤ 11 * Z ^ 2 := by
-      simpa [Nat.pow_two, Nat.mul_assoc] using h1
     have h2 : f1Sub.size = f1.size + 3 := by
       simp [f1Sub, NCFormula.sub, NCFormula.one, NCFormula.size]
-    have h2Z : 2 ≤ Z ^ 2 := by
-      calc 2 ≤ Z := hZ
-        _ ≤ Z * Z := Nat.le_mul_of_pos_right Z (by omega)
-        _ = Z ^ 2 := by ring
-    calc f1Sub.size = f1.size + 3 := h2
-      _ ≤ 11 * Z ^ 2 + 3 := by omega
-      _ ≤ 11 * Z ^ 2 + 2 * Z ^ 2 := by nlinarith
-      _ ≤ 23 * Z ^ 2 := by omega
+    exact nat_f1Sub_bound f1.size f1Sub.size π.cert.size Z hZ hCertLe hs h2
   have hN1 : N + 1 ≤ 2 * Z := by dsimp only [N, Z]; omega
-  have hf0p1 : f0.size + 1 ≤ 24 * Z ^ 2 := by
-    have hZ2 : Z ≤ Z ^ 2 := by
-      calc Z = Z * 1 := (Nat.mul_one Z).symm
-        _ ≤ Z * Z := Nat.mul_le_mul_left Z (by omega)
-        _ = Z ^ 2 := by ring
-    dsimp only [Z] at *
-    omega
-  have hf1p1 : f1Sub.size + 1 ≤ 24 * Z ^ 2 := by
-    have hZ1 : 1 ≤ Z ^ 2 := Nat.one_le_pow 2 Z (by omega)
-    omega
-  have hgBound : cv1.cOut.gates.length ≤ 2 ^ 37 * Z ^ 11 := by
-    have h0 := cv0.gatesBound
-    have h1 := cv1.gatesBound
-    have hp1Len : p1.1.gates.length = 2 := by simp [p1, p0, cInit, circConst0, circConst1,
-      CircBuilder.addGate, CircBuilder.empty]
-    have h5a : (f0.size + 1) ^ 5 ≤ (24 * Z ^ 2) ^ 5 := Nat.pow_le_pow_left hf0p1 5
-    have h5b : (f1Sub.size + 1) ^ 5 ≤ (24 * Z ^ 2) ^ 5 := Nat.pow_le_pow_left hf1p1 5
-    have hpow : (24 * Z ^ 2) ^ 5 = 7962624 * Z ^ 10 := by ring
-    have hMulA : 4000 * (N + 1) * (f0.size + 1) ^ 5 ≤ 4000 * (2 * Z) * (7962624 * Z ^ 10) :=
-      Nat.mul_le_mul (Nat.mul_le_mul_left 4000 hN1) (hpow ▸ h5a)
-    have hMulB : 4000 * (N + 1) * (f1Sub.size + 1) ^ 5 ≤ 4000 * (2 * Z) * (7962624 * Z ^ 10) :=
-      Nat.mul_le_mul (Nat.mul_le_mul_left 4000 hN1) (hpow ▸ h5b)
-    have hZ11 : 1 ≤ Z ^ 11 := Nat.one_le_pow 11 Z (by omega)
-    have hC : 127401984002 ≤ 2 ^ 37 := by decide
-    calc cv1.cOut.gates.length
-        ≤ p1.1.gates.length + 4000 * (N + 1) * (f0.size + 1) ^ 5 +
-            4000 * (N + 1) * (f1Sub.size + 1) ^ 5 := by omega
-      _ ≤ 2 + 4000 * (2 * Z) * (7962624 * Z ^ 10) +
-            4000 * (2 * Z) * (7962624 * Z ^ 10) := by rw [hp1Len]; omega
-      _ = 127401984000 * Z ^ 11 + 2 := by ring
-      _ ≤ 127401984000 * Z ^ 11 + 2 * Z ^ 11 := Nat.add_le_add_left (by omega) _
-      _ = 127401984002 * Z ^ 11 := by ring
-      _ ≤ 2 ^ 37 * Z ^ 11 := Nat.mul_le_mul_right _ hC
+  have hp1Len : p1.1.gates.length = 2 := by
+    simp [p1, p0, cInit, circConst0, circConst1, CircBuilder.addGate, CircBuilder.empty]
+  have hgBound : cv1.cOut.gates.length ≤ 2 ^ 37 * Z ^ 11 :=
+    nat_gatesBound_helper p1.1.gates.length cv0.cOut.gates.length cv1.cOut.gates.length
+      N f0.size f1Sub.size Z hZ hN1 (le_trans hf0Le (by dsimp only [Z]; omega)) hf1Le
+      hp1Len cv0.gatesBound cv1.gatesBound
   { w0 := w0
     w1 := w1
     xWires := xWires
@@ -1253,26 +1257,14 @@ private noncomputable def efCloseContradictionChain {n : Nat} {cnf : CNF n}
   let rS1 := eqvWireSymm ctx3 hEq
   let rT1 := eqvWireTrans rS1.w.out rS1.w.hasTarget (rS1.w.preserve hZ0)
   let rX0 : EqvRes rT1.w.out (efIff (varAt wF1) (varAt pk.w1)) cRuleStep cRuleSym :=
-    wpToEqv
-      (efWireXorEqBot rT1.w.out pk.gw0 gwSub (rT1.w.preserve (rS1.w.preserve hZ1)))
-      (by dsimp only [efWireXorEqBot, WirePushed.weaken]; exact le_rfl)
-      (by dsimp only [efWireXorEqBot, WirePushed.weaken]; exact le_rfl)
+    wpToEqv (efWireXorEqBot rT1.w.out pk.gw0 gwSub (rT1.w.preserve (rS1.w.preserve hZ1))) le_rfl le_rfl
   let rS2 := eqvWireSymm rX0.w.out rX0.w.hasTarget
   let rT2 := eqvWireTrans rS2.w.out rS2.w.hasTarget (rS2.w.preserve (rX0.w.preserve rT1.w.hasTarget))
   let rBot : EqvRes rT2.w.out .falsum cRuleStep cRuleSym :=
-    wpToEqv
-      (efWireContradict rT2.w.out pk.gw0 pk.gw1 rT2.w.hasTarget)
-      (by dsimp only [efWireContradict, WirePushed.weaken]; exact le_rfl)
-      (by dsimp only [efWireContradict, WirePushed.weaken]; exact le_rfl)
+    wpToEqv (efWireContradict rT2.w.out pk.gw0 pk.gw1 rT2.w.hasTarget) le_rfl le_rfl
   (rS1.bind (rT1.bind (rX0.bind (rS2.bind (rT2.bind rBot))))).widen
-    (by
-      have hsum : cRuleStep + (cRuleStep + (cRuleStep + (cRuleStep + (cRuleStep + cRuleStep)))) =
-          6 * cRuleStep := by ring
-      exact le_of_eq hsum)
-    (by
-      have hsum : cRuleSym + (cRuleSym + (cRuleSym + (cRuleSym + (cRuleSym + cRuleSym)))) =
-          6 * cRuleSym := by ring
-      exact le_of_eq hsum)
+    (by omega)
+    (by omega)
 
 private noncomputable def ltwefBaseC : Nat :=
   cSchemaStep + cWireSym + cRuleStep + cRuleSym + cLtwBridgeStep + cLtwBridgeSym +
@@ -1284,6 +1276,134 @@ def ltwefSimConst : Nat :=
 
 private lemma ltwefBaseC_pos : 1 ≤ ltwefBaseC := by
   dsimp only [ltwefBaseC]; omega
+
+private lemma nat_sum5_factor (a b c d e C Z : Nat) :
+    a * C * Z + b * C * Z + (c * C * Z + d * C * Z) + e * C * Z = (a + b + c + d + e) * C * Z := by
+  ring
+
+private lemma nat_sum4_factor (a b c d C Z : Nat) :
+    a * C * Z + b * C * Z + (c * C * Z + d * C * Z) + 1 * C * Z = (a + b + (c + d) + 1) * C * Z := by
+  ring
+
+private lemma ncExtIPS_to_ef_sum_bound_aux (Z extSum certSz gLen n extCount f0Sz f1Sz
+    extDefSym stepsFin linesSymFin C : Nat)
+    (hZ : 2 ≤ Z) (hExtZ : extSum ≤ Z) (hExtLe : extCount ≤ extSum)
+    (hCert : certSz ≤ Z) (hg : gLen ≤ 2 ^ 37 * Z ^ 11) (hN1 : n + extCount + 1 ≤ 2 * Z)
+    (hf0 : f0Sz ≤ Z) (hf1 : f1Sz ≤ 23 * Z ^ 2)
+    (hC : 1 ≤ C) (hcSS : cSchemaStep ≤ C) (hcWS : cWireSym ≤ C)
+    (hcRS : cRuleStep ≤ C) (hcRY : cRuleSym ≤ C)
+    (hcBS : cLtwBridgeStep ≤ C) (hcBY : cLtwBridgeSym ≤ C)
+    (hcSF : cSchemaStep * cSchemaForm ≤ C)
+    (hExtDef : extDefSym ≤ extSum + 9 * gLen)
+    (hSteps : stepsFin ≤ gLen * (4 * cSchemaStep) +
+      cVerifyNCFormulaZero (n + extCount) f0Sz +
+      cVerifyNCFormulaZero (n + extCount) f1Sz +
+      certSz * (10 * Z * cRuleStep) + 6 * cRuleStep + 3)
+    (hLines : linesSymFin ≤ gLen * (4 * cWireSym) +
+      cVerifyNCFormulaZeroSym (n + extCount) f0Sz +
+      cVerifyNCFormulaZeroSym (n + extCount) f1Sz +
+      certSz * (10 * Z * cRuleSymM (52 * Z)) + 6 * cRuleSym + 9) :
+    (extCount + gLen) + stepsFin ≤ (2 ^ 45 * C) * Z ^ 11 ∧
+      extDefSym + linesSymFin + (extCount + gLen + stepsFin) + 1 ≤ (2 ^ 45 * C) * Z ^ 11 := by
+  have hZ1 : 1 ≤ Z := by omega
+  have hZ11 : 1 ≤ Z ^ 11 := Nat.one_le_pow 11 Z hZ1
+  have hZ2_11 : Z ^ 2 ≤ Z ^ 11 := Nat.pow_le_pow_right hZ1 (by decide)
+  have hZ3_11 : Z ^ 3 ≤ Z ^ 11 := Nat.pow_le_pow_right hZ1 (by decide)
+  have hZ6_11 : Z ^ 6 ≤ Z ^ 11 := Nat.pow_le_pow_right hZ1 (by decide)
+  have hZ11' : Z ≤ Z ^ 11 := Nat.le_self_pow (by decide) Z
+  have hv0Base : 80000 * (n + extCount + 1) * (f0Sz + 1) ^ 5 ≤ 5120000 * Z ^ 11 := by
+    have h5 : (f0Sz + 1) ^ 5 ≤ 32 * Z ^ 5 := (nat_pow2_5 Z) ▸ Nat.pow_le_pow_left (by omega) 5
+    have h1 := Nat.mul_le_mul (Nat.mul_le_mul_left 80000 hN1) h5
+    have hr : 80000 * (2 * Z) * (32 * Z ^ 5) = 5120000 * Z ^ 6 := by ring
+    exact le_trans (hr ▸ h1) (Nat.mul_le_mul_left _ hZ6_11)
+  have hv1Base : 80000 * (n + extCount + 1) * (f1Sz + 1) ^ 5 ≤ 1274019840000 * Z ^ 11 := by
+    have hZ2 : 1 ≤ Z ^ 2 := Nat.one_le_pow 2 Z hZ1
+    have h5 : (f1Sz + 1) ^ 5 ≤ 7962624 * Z ^ 10 :=
+      (nat_pow24_5 Z) ▸ Nat.pow_le_pow_left (by omega) 5
+    have h1 := Nat.mul_le_mul (Nat.mul_le_mul_left 80000 hN1) h5
+    have hr : 80000 * (2 * Z) * (7962624 * Z ^ 10) = 1274019840000 * Z ^ 11 := by ring
+    exact hr ▸ h1
+  have hS_init : gLen * (4 * cSchemaStep) ≤ 2 ^ 39 * C * Z ^ 11 := by
+    have hr : (2 ^ 37 * Z ^ 11) * (4 * C) = 2 ^ 39 * C * Z ^ 11 := by ring
+    exact hr ▸ Nat.mul_le_mul hg (Nat.mul_le_mul_left 4 hcSS)
+  have hY_init : gLen * (4 * cWireSym) ≤ 2 ^ 39 * C * Z ^ 11 := by
+    have hr : (2 ^ 37 * Z ^ 11) * (4 * C) = 2 ^ 39 * C * Z ^ 11 := by ring
+    exact hr ▸ Nat.mul_le_mul hg (Nat.mul_le_mul_left 4 hcWS)
+  have hS_v0 : cVerifyNCFormulaZero (n + extCount) f0Sz ≤ 5120000 * C * Z ^ 11 := by
+    have hr : (5120000 * Z ^ 11) * C = 5120000 * C * Z ^ 11 := by ring
+    exact hr ▸ Nat.mul_le_mul hv0Base hcBS
+  have hY_v0 : cVerifyNCFormulaZeroSym (n + extCount) f0Sz ≤ 5120000 * C * Z ^ 11 := by
+    have hr : (5120000 * Z ^ 11) * C = 5120000 * C * Z ^ 11 := by ring
+    exact hr ▸ Nat.mul_le_mul hv0Base hcBY
+  have hS_v1 : cVerifyNCFormulaZero (n + extCount) f1Sz ≤ 1274019840000 * C * Z ^ 11 := by
+    have hr : (1274019840000 * Z ^ 11) * C = 1274019840000 * C * Z ^ 11 := by ring
+    exact hr ▸ Nat.mul_le_mul hv1Base hcBS
+  have hY_v1 : cVerifyNCFormulaZeroSym (n + extCount) f1Sz ≤ 1274019840000 * C * Z ^ 11 := by
+    have hr : (1274019840000 * Z ^ 11) * C = 1274019840000 * C * Z ^ 11 := by ring
+    exact hr ▸ Nat.mul_le_mul hv1Base hcBY
+  have hS_c : certSz * (10 * Z * cRuleStep) ≤ 10 * C * Z ^ 11 := by
+    have hr : Z * (10 * Z * C) = 10 * C * Z ^ 2 := by ring
+    exact le_trans (hr ▸ Nat.mul_le_mul hCert (Nat.mul_le_mul_left _ hcRS))
+      (Nat.mul_le_mul_left _ hZ2_11)
+  have hY_c : certSz * (10 * Z * cRuleSymM (52 * Z)) ≤ 8320 * C * Z ^ 11 := by
+    have hr : Z * (10 * Z * (16 * (C * (52 * Z)))) = 8320 * C * Z ^ 3 := by ring
+    have hmul : certSz * (10 * Z * (16 * (cSchemaStep * cSchemaForm * (52 * Z)))) ≤
+        Z * (10 * Z * (16 * (C * (52 * Z)))) :=
+      Nat.mul_le_mul hCert
+        (Nat.mul_le_mul_left (10 * Z) (Nat.mul_le_mul_left 16 (Nat.mul_le_mul_right (52 * Z) hcSF)))
+    exact le_trans (hr ▸ hmul) (Nat.mul_le_mul_left _ hZ3_11)
+  have hStepsTot : stepsFin ≤
+      (2 ^ 39 + 5120000 + 1274019840000 + 10 + 9) * C * Z ^ 11 := by
+    have h1 : 6 * cRuleStep + 3 ≤ 9 * C * Z ^ 11 := by
+      have hle : 6 * cRuleStep + 3 ≤ 9 * C * 1 := by omega
+      exact le_trans hle (Nat.mul_le_mul_left _ hZ11)
+    have hsum := Nat.add_le_add
+      (Nat.add_le_add (Nat.add_le_add hS_init hS_v0) (Nat.add_le_add hS_v1 hS_c)) h1
+    rw [nat_sum5_factor] at hsum
+    omega
+  have hLinesTot : linesSymFin ≤
+      (2 ^ 39 + 5120000 + 1274019840000 + 8320 + 15) * C * Z ^ 11 := by
+    have h1 : 6 * cRuleSym + 9 ≤ 15 * C * Z ^ 11 := by
+      have hle : 6 * cRuleSym + 9 ≤ 15 * C * 1 := by omega
+      exact le_trans hle (Nat.mul_le_mul_left _ hZ11)
+    have hsum := Nat.add_le_add
+      (Nat.add_le_add (Nat.add_le_add hY_init hY_v0) (Nat.add_le_add hY_v1 hY_c)) h1
+    rw [nat_sum5_factor] at hsum
+    omega
+  have hExtCnt : extCount + gLen ≤ (1 + 2 ^ 37) * C * Z ^ 11 := by
+    have hr : Z ^ 11 + 2 ^ 37 * Z ^ 11 = (1 + 2 ^ 37) * 1 * Z ^ 11 := by ring
+    have hle := Nat.mul_le_mul_right (Z ^ 11) (Nat.mul_le_mul_left (1 + 2 ^ 37) hC)
+    omega
+  have hExtSym : extDefSym ≤ (1 + 9 * 2 ^ 37) * C * Z ^ 11 := by
+    have hr : Z ^ 11 + 9 * (2 ^ 37 * Z ^ 11) = (1 + 9 * 2 ^ 37) * 1 * Z ^ 11 := by ring
+    have hle := Nat.mul_le_mul_right (Z ^ 11) (Nat.mul_le_mul_left (1 + 9 * 2 ^ 37) hC)
+    omega
+  have hNum1 : (1 + 2 ^ 37) + (2 ^ 39 + 5120000 + 1274019840000 + 10 + 9) ≤ 2 ^ 45 := by
+    decide
+  have hNum2 : (1 + 9 * 2 ^ 37) + (2 ^ 39 + 5120000 + 1274019840000 + 8320 + 15) +
+      ((1 + 2 ^ 37) + (2 ^ 39 + 5120000 + 1274019840000 + 10 + 9)) + 1 ≤ 2 ^ 45 := by
+    decide
+  constructor
+  · have hadd : (extCount + gLen) + stepsFin ≤
+        ((1 + 2 ^ 37) + (2 ^ 39 + 5120000 + 1274019840000 + 10 + 9)) * C * Z ^ 11 := by
+      have hfac : (1 + 2 ^ 37) * C * Z ^ 11 +
+          (2 ^ 39 + 5120000 + 1274019840000 + 10 + 9) * C * Z ^ 11 =
+          ((1 + 2 ^ 37) + (2 ^ 39 + 5120000 + 1274019840000 + 10 + 9)) * C * Z ^ 11 := by ring
+      exact hfac ▸ Nat.add_le_add hExtCnt hStepsTot
+    exact le_trans hadd (Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ hNum1))
+  · have hOne : 1 ≤ 1 * C * Z ^ 11 := by rw [Nat.one_mul]; exact Nat.mul_pos hC hZ11
+    have hadd := Nat.add_le_add (Nat.add_le_add (Nat.add_le_add hExtSym hLinesTot)
+      (Nat.add_le_add hExtCnt hStepsTot)) hOne
+    rw [nat_sum4_factor] at hadd
+    exact le_trans hadd (Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ hNum2))
+
+private lemma ltwefBaseC_bounds :
+    1 ≤ ltwefBaseC ∧ cSchemaStep ≤ ltwefBaseC ∧ cWireSym ≤ ltwefBaseC ∧
+      cRuleStep ≤ ltwefBaseC ∧ cRuleSym ≤ ltwefBaseC ∧
+      cLtwBridgeStep ≤ ltwefBaseC ∧ cLtwBridgeSym ≤ ltwefBaseC ∧
+      cSchemaStep * cSchemaForm ≤ ltwefBaseC := by
+  dsimp only [ltwefBaseC]
+  refine ⟨by omega, by omega, by omega, by omega, by omega, by omega, by omega, by omega⟩
 
 private lemma ncExtIPS_to_ef_sum_bound (Z extSum certSz gLen n extCount : Nat)
     (hZ : 2 ≤ Z) (hExtLe : extCount ≤ extSum) (hExtZ : extSum ≤ Z)
@@ -1300,158 +1420,12 @@ private lemma ncExtIPS_to_ef_sum_bound (Z extSum certSz gLen n extCount : Nat)
       cVerifyNCFormulaZeroSym (n + extCount) f1Sz +
       certSz * (10 * Z * cRuleSymM (52 * Z)) + 6 * cRuleSym + 9) :
     (extCount + gLen) + stepsFin ≤ ltwefSimConst * Z ^ 11 ∧
-      extDefSym + linesSymFin + (extCount + gLen + stepsFin) + 1 ≤ ltwefSimConst * Z ^ 11 := by
-  have hZ1 : 1 ≤ Z := by omega
-  have hZ11 : 1 ≤ Z ^ 11 := Nat.one_le_pow 11 Z hZ1
-  have hZ2_11 : Z ^ 2 ≤ Z ^ 11 := Nat.pow_le_pow_right hZ1 (by decide)
-  have hZ3_11 : Z ^ 3 ≤ Z ^ 11 := Nat.pow_le_pow_right hZ1 (by decide)
-  have hZ6_11 : Z ^ 6 ≤ Z ^ 11 := Nat.pow_le_pow_right hZ1 (by decide)
-  have hC0 : 1 ≤ ltwefBaseC := ltwefBaseC_pos
-  have hcSS : cSchemaStep ≤ ltwefBaseC := by dsimp only [ltwefBaseC]; omega
-  have hcWS : cWireSym ≤ ltwefBaseC := by dsimp only [ltwefBaseC]; omega
-  have hcRS : cRuleStep ≤ ltwefBaseC := by dsimp only [ltwefBaseC]; omega
-  have hcRY : cRuleSym ≤ ltwefBaseC := by dsimp only [ltwefBaseC]; omega
-  have hcBS : cLtwBridgeStep ≤ ltwefBaseC := by dsimp only [ltwefBaseC]; omega
-  have hcBY : cLtwBridgeSym ≤ ltwefBaseC := by dsimp only [ltwefBaseC]; omega
-  have hcSF : cSchemaStep * cSchemaForm ≤ ltwefBaseC := by dsimp only [ltwefBaseC]; omega
-  have hf0p1 : f0Sz + 1 ≤ 2 * Z := by omega
-  have hf1p1 : f1Sz + 1 ≤ 24 * Z ^ 2 := by
-    have hZ2 : 1 ≤ Z ^ 2 := Nat.one_le_pow 2 Z hZ1
-    omega
-  have hv0Base : 80000 * (n + extCount + 1) * (f0Sz + 1) ^ 5 ≤ 5120000 * Z ^ 11 := by
-    have h5 : (f0Sz + 1) ^ 5 ≤ (2 * Z) ^ 5 := Nat.pow_le_pow_left hf0p1 5
-    have hpow : (2 * Z) ^ 5 = 32 * Z ^ 5 := by ring
-    calc 80000 * (n + extCount + 1) * (f0Sz + 1) ^ 5
-        ≤ 80000 * (2 * Z) * (32 * Z ^ 5) :=
-          Nat.mul_le_mul (Nat.mul_le_mul_left 80000 hN1) (hpow ▸ h5)
-      _ = 5120000 * Z ^ 6 := by ring
-      _ ≤ 5120000 * Z ^ 11 := Nat.mul_le_mul_left _ hZ6_11
-  have hv1Base : 80000 * (n + extCount + 1) * (f1Sz + 1) ^ 5 ≤ 1274019840000 * Z ^ 11 := by
-    have h5 : (f1Sz + 1) ^ 5 ≤ (24 * Z ^ 2) ^ 5 := Nat.pow_le_pow_left hf1p1 5
-    have hpow : (24 * Z ^ 2) ^ 5 = 7962624 * Z ^ 10 := by ring
-    calc 80000 * (n + extCount + 1) * (f1Sz + 1) ^ 5
-        ≤ 80000 * (2 * Z) * (7962624 * Z ^ 10) :=
-          Nat.mul_le_mul (Nat.mul_le_mul_left 80000 hN1) (hpow ▸ h5)
-      _ = 1274019840000 * Z ^ 11 := by ring
-  have hS_init : gLen * (4 * cSchemaStep) ≤ 2 ^ 39 * ltwefBaseC * Z ^ 11 := by
-    calc gLen * (4 * cSchemaStep)
-        ≤ (2 ^ 37 * Z ^ 11) * (4 * ltwefBaseC) :=
-          Nat.mul_le_mul hg (Nat.mul_le_mul_left 4 hcSS)
-      _ = 2 ^ 39 * ltwefBaseC * Z ^ 11 := by ring
-  have hY_init : gLen * (4 * cWireSym) ≤ 2 ^ 39 * ltwefBaseC * Z ^ 11 := by
-    calc gLen * (4 * cWireSym)
-        ≤ (2 ^ 37 * Z ^ 11) * (4 * ltwefBaseC) :=
-          Nat.mul_le_mul hg (Nat.mul_le_mul_left 4 hcWS)
-      _ = 2 ^ 39 * ltwefBaseC * Z ^ 11 := by ring
-  have hS_v0 : cVerifyNCFormulaZero (n + extCount) f0Sz ≤ 5120000 * ltwefBaseC * Z ^ 11 := by
-    dsimp only [cVerifyNCFormulaZero]
-    calc 80000 * (n + extCount + 1) * (f0Sz + 1) ^ 5 * cLtwBridgeStep
-        ≤ (5120000 * Z ^ 11) * ltwefBaseC := Nat.mul_le_mul hv0Base hcBS
-      _ = 5120000 * ltwefBaseC * Z ^ 11 := by ring
-  have hY_v0 : cVerifyNCFormulaZeroSym (n + extCount) f0Sz ≤ 5120000 * ltwefBaseC * Z ^ 11 := by
-    dsimp only [cVerifyNCFormulaZeroSym]
-    calc 80000 * (n + extCount + 1) * (f0Sz + 1) ^ 5 * cLtwBridgeSym
-        ≤ (5120000 * Z ^ 11) * ltwefBaseC := Nat.mul_le_mul hv0Base hcBY
-      _ = 5120000 * ltwefBaseC * Z ^ 11 := by ring
-  have hS_v1 : cVerifyNCFormulaZero (n + extCount) f1Sz ≤
-      1274019840000 * ltwefBaseC * Z ^ 11 := by
-    dsimp only [cVerifyNCFormulaZero]
-    calc 80000 * (n + extCount + 1) * (f1Sz + 1) ^ 5 * cLtwBridgeStep
-        ≤ (1274019840000 * Z ^ 11) * ltwefBaseC := Nat.mul_le_mul hv1Base hcBS
-      _ = 1274019840000 * ltwefBaseC * Z ^ 11 := by ring
-  have hY_v1 : cVerifyNCFormulaZeroSym (n + extCount) f1Sz ≤
-      1274019840000 * ltwefBaseC * Z ^ 11 := by
-    dsimp only [cVerifyNCFormulaZeroSym]
-    calc 80000 * (n + extCount + 1) * (f1Sz + 1) ^ 5 * cLtwBridgeSym
-        ≤ (1274019840000 * Z ^ 11) * ltwefBaseC := Nat.mul_le_mul hv1Base hcBY
-      _ = 1274019840000 * ltwefBaseC * Z ^ 11 := by ring
-  have hS_c : certSz * (10 * Z * cRuleStep) ≤ 10 * ltwefBaseC * Z ^ 11 := by
-    calc certSz * (10 * Z * cRuleStep)
-        ≤ Z * (10 * Z * ltwefBaseC) :=
-          Nat.mul_le_mul hCert (Nat.mul_le_mul_left _ hcRS)
-      _ = 10 * ltwefBaseC * Z ^ 2 := by ring
-      _ ≤ 10 * ltwefBaseC * Z ^ 11 := Nat.mul_le_mul_left _ hZ2_11
-  have hY_c : certSz * (10 * Z * cRuleSymM (52 * Z)) ≤ 8320 * ltwefBaseC * Z ^ 11 := by
-    calc certSz * (10 * Z * cRuleSymM (52 * Z))
-        = certSz * (10 * Z * (16 * (cSchemaStep * cSchemaForm * (52 * Z)))) := rfl
-      _ ≤ Z * (10 * Z * (16 * (ltwefBaseC * (52 * Z)))) :=
-          Nat.mul_le_mul hCert
-            (Nat.mul_le_mul_left _ (Nat.mul_le_mul_left 16 (Nat.mul_le_mul_right _ hcSF)))
-      _ = 8320 * ltwefBaseC * Z ^ 3 := by ring
-      _ ≤ 8320 * ltwefBaseC * Z ^ 11 := Nat.mul_le_mul_left _ hZ3_11
-  have hStepsTot : stepsFin ≤
-      (2 ^ 39 + 5120000 + 1274019840000 + 10 + 9) * ltwefBaseC * Z ^ 11 := by
-    have h1 : 6 * cRuleStep + 3 ≤ 9 * ltwefBaseC * Z ^ 11 := by
-      calc 6 * cRuleStep + 3 ≤ 6 * ltwefBaseC + 3 * ltwefBaseC := by omega
-        _ = 9 * ltwefBaseC * 1 := by ring
-        _ ≤ 9 * ltwefBaseC * Z ^ 11 := Nat.mul_le_mul_left _ hZ11
-    have hsum := Nat.add_le_add
-      (Nat.add_le_add (Nat.add_le_add hS_init hS_v0) (Nat.add_le_add hS_v1 hS_c)) h1
-    have hfin := le_trans hSteps (le_trans (by omega) hsum)
-    have hring : 2 ^ 39 * ltwefBaseC * Z ^ 11 + 5120000 * ltwefBaseC * Z ^ 11 +
-        (1274019840000 * ltwefBaseC * Z ^ 11 + 10 * ltwefBaseC * Z ^ 11) +
-        9 * ltwefBaseC * Z ^ 11 =
-        (2 ^ 39 + 5120000 + 1274019840000 + 10 + 9) * ltwefBaseC * Z ^ 11 := by ring
-    exact hring ▸ hfin
-  have hLinesTot : linesSymFin ≤
-      (2 ^ 39 + 5120000 + 1274019840000 + 8320 + 15) * ltwefBaseC * Z ^ 11 := by
-    have h1 : 6 * cRuleSym + 9 ≤ 15 * ltwefBaseC * Z ^ 11 := by
-      calc 6 * cRuleSym + 9 ≤ 6 * ltwefBaseC + 9 * ltwefBaseC := by omega
-        _ = 15 * ltwefBaseC * 1 := by ring
-        _ ≤ 15 * ltwefBaseC * Z ^ 11 := Nat.mul_le_mul_left _ hZ11
-    have hsum := Nat.add_le_add
-      (Nat.add_le_add (Nat.add_le_add hY_init hY_v0) (Nat.add_le_add hY_v1 hY_c)) h1
-    have hfin := le_trans hLines (le_trans (by omega) hsum)
-    have hring : 2 ^ 39 * ltwefBaseC * Z ^ 11 + 5120000 * ltwefBaseC * Z ^ 11 +
-        (1274019840000 * ltwefBaseC * Z ^ 11 + 8320 * ltwefBaseC * Z ^ 11) +
-        15 * ltwefBaseC * Z ^ 11 =
-        (2 ^ 39 + 5120000 + 1274019840000 + 8320 + 15) * ltwefBaseC * Z ^ 11 := by ring
-    exact hring ▸ hfin
-  have hExtCnt : extCount + gLen ≤ (1 + 2 ^ 37) * ltwefBaseC * Z ^ 11 := by
-    have hZ11' : Z ≤ Z ^ 11 := Nat.le_self_pow (by decide) Z
-    calc extCount + gLen ≤ Z + 2 ^ 37 * Z ^ 11 := by omega
-      _ ≤ Z ^ 11 + 2 ^ 37 * Z ^ 11 := by omega
-      _ = (1 + 2 ^ 37) * 1 * Z ^ 11 := by ring
-      _ ≤ (1 + 2 ^ 37) * ltwefBaseC * Z ^ 11 :=
-          Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ hC0)
-  have hExtSym : extDefSym ≤ (1 + 9 * 2 ^ 37) * ltwefBaseC * Z ^ 11 := by
-    have hZ11' : Z ≤ Z ^ 11 := Nat.le_self_pow (by decide) Z
-    calc extDefSym ≤ extSum + 9 * gLen := hExtDef
-      _ ≤ Z + 9 * (2 ^ 37 * Z ^ 11) := by omega
-      _ ≤ Z ^ 11 + 9 * 2 ^ 37 * Z ^ 11 := by omega
-      _ = (1 + 9 * 2 ^ 37) * 1 * Z ^ 11 := by ring
-      _ ≤ (1 + 9 * 2 ^ 37) * ltwefBaseC * Z ^ 11 :=
-          Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ hC0)
-  have hNum1 : (1 + 2 ^ 37) + (2 ^ 39 + 5120000 + 1274019840000 + 10 + 9) ≤ 2 ^ 45 := by
-    decide
-  have hNum2 : (1 + 9 * 2 ^ 37) + (2 ^ 39 + 5120000 + 1274019840000 + 8320 + 15) +
-      ((1 + 2 ^ 37) + (2 ^ 39 + 5120000 + 1274019840000 + 10 + 9)) + 1 ≤ 2 ^ 45 := by
-    decide
-  constructor
-  · calc (extCount + gLen) + stepsFin
-        ≤ (1 + 2 ^ 37) * ltwefBaseC * Z ^ 11 +
-            (2 ^ 39 + 5120000 + 1274019840000 + 10 + 9) * ltwefBaseC * Z ^ 11 :=
-          Nat.add_le_add hExtCnt hStepsTot
-      _ = ((1 + 2 ^ 37) + (2 ^ 39 + 5120000 + 1274019840000 + 10 + 9)) * ltwefBaseC * Z ^ 11 := by
-          ring
-      _ ≤ 2 ^ 45 * ltwefBaseC * Z ^ 11 :=
-          Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ hNum1)
-      _ = ltwefSimConst * Z ^ 11 := by dsimp only [ltwefSimConst]
-  · have hOne : 1 ≤ 1 * ltwefBaseC * Z ^ 11 := by nlinarith
-    calc extDefSym + linesSymFin + (extCount + gLen + stepsFin) + 1
-        ≤ (1 + 9 * 2 ^ 37) * ltwefBaseC * Z ^ 11 +
-            (2 ^ 39 + 5120000 + 1274019840000 + 8320 + 15) * ltwefBaseC * Z ^ 11 +
-            ((1 + 2 ^ 37) * ltwefBaseC * Z ^ 11 +
-              (2 ^ 39 + 5120000 + 1274019840000 + 10 + 9) * ltwefBaseC * Z ^ 11) +
-            1 * ltwefBaseC * Z ^ 11 := by
-          exact Nat.add_le_add (Nat.add_le_add (Nat.add_le_add hExtSym hLinesTot)
-            (Nat.add_le_add hExtCnt hStepsTot)) hOne
-      _ = ((1 + 9 * 2 ^ 37) + (2 ^ 39 + 5120000 + 1274019840000 + 8320 + 15) +
-            ((1 + 2 ^ 37) + (2 ^ 39 + 5120000 + 1274019840000 + 10 + 9)) + 1) *
-            ltwefBaseC * Z ^ 11 := by ring
-      _ ≤ 2 ^ 45 * ltwefBaseC * Z ^ 11 :=
-          Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ hNum2)
-      _ = ltwefSimConst * Z ^ 11 := by dsimp only [ltwefSimConst]
+      extDefSym + linesSymFin + (extCount + gLen + stepsFin) + 1 ≤ ltwefSimConst * Z ^ 11 :=
+  let hb := ltwefBaseC_bounds
+  ncExtIPS_to_ef_sum_bound_aux Z extSum certSz gLen n extCount f0Sz f1Sz
+    extDefSym stepsFin linesSymFin ltwefBaseC
+    hZ hExtZ hExtLe hCert hg hN1 hf0 hf1 hb.1 hb.2.1 hb.2.2.1 hb.2.2.2.1
+    hb.2.2.2.2.1 hb.2.2.2.2.2.1 hb.2.2.2.2.2.2.1 hb.2.2.2.2.2.2.2 hExtDef hSteps hLines
 
 private lemma fregeFormSize_eq_formSize_ltw {N : Nat} :
     ∀ φ : FregeFormula N, PNP.IdealProofSystem.fregeFormSize φ = φ.formSize
@@ -1928,9 +1902,9 @@ private noncomputable def buildNCExtIPSPhase2 {n : Nat} {cnf : CNF n}
   have gwSub' : IsGateAt pk.cv1.cOut pk.cv1.cf.outWire (.xor wF1 pk.w1) := by
     simpa [hw1Eq] using gwSub
   let rCongr := efSubstCongr π p1.ctxV pk.gw0 pk.gw1 pk.hxId π.cert hw0Root hwF1
-  let hZ0 : rCongr.w.out.b.HasLine p1.iV0 (efIff (varAt pk.cv0.cf.outWire) (varAt pk.w0)) :=
+  have hZ0 : rCongr.w.out.b.HasLine p1.iV0 (efIff (varAt pk.cv0.cf.outWire) (varAt pk.w0)) :=
     rCongr.w.preserve p1.hZ0Flat
-  let hZ1 : rCongr.w.out.b.HasLine p1.iV1 (efIff (varAt pk.cv1.cf.outWire) (varAt pk.w0)) :=
+  have hZ1 : rCongr.w.out.b.HasLine p1.iV1 (efIff (varAt pk.cv1.cf.outWire) (varAt pk.w0)) :=
     rCongr.w.preserve p1.hZ1Flat
   let rClose := efCloseContradictionChain π pk rCongr.w.out gwSub' hZ0 hZ1 rCongr.w.hasTarget
   let fin := efFinishFalsum rClose.w.out.b rClose.w.hasTarget
@@ -1942,16 +1916,25 @@ private noncomputable def buildNCExtIPSPhase2 {n : Nat} {cnf : CNF n}
   let π' : EFProof cnf := bFin.toDeriv hLenFin hValidFin fin.2.1 fin.2.2.1
   refine ⟨π', ?_⟩
   let Z := π.size + cnfSize cnf + n + 2
-  have hZ : 2 ≤ Z := by dsimp only [Z]; omega
+  have hZ : 2 ≤ Z := by
+    dsimp only [Z]
+    omega
   have hExtSumDef : (π.extDefs.map FregeFormula.formSize).sum ≤ Z := by
-    dsimp only [Z, NCFormulaExtIPSProof.size]; omega
+    dsimp only [Z, NCFormulaExtIPSProof.size]
+    omega
   have hExtLe : π.extCount ≤ (π.extDefs.map FregeFormula.formSize).sum := by
     have h1 := list_sum_formSize_pos_length π.extDefs
     have h2 := π.extLen
     omega
-  have hCert : π.cert.size ≤ Z := by dsimp only [Z, NCFormulaExtIPSProof.size]; omega
-  have hN1 : n + π.extCount + 1 ≤ 2 * Z := by dsimp only [Z]; omega
-  have hf0 : pk.f0.size ≤ Z := le_trans pk.f0SizeLe (by dsimp only [Z]; omega)
+  have hCert : π.cert.size ≤ Z := by
+    dsimp only [Z, NCFormulaExtIPSProof.size]
+    omega
+  have hN1 : n + π.extCount + 1 ≤ 2 * Z := by
+    dsimp only [Z]
+    omega
+  have hf0 : pk.f0.size ≤ Z := le_trans pk.f0SizeLe (by
+    dsimp only [Z]
+    omega)
   have hf1 : pk.f1Sub.size ≤ 23 * Z ^ 2 := pk.f1SubSizeLe
   have hExtDefSym : efLinesSymbolSum extDefsFin ≤
       (π.extDefs.map FregeFormula.formSize).sum + 9 * pk.cv1.cOut.gates.length := by

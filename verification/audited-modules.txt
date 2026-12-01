@@ -233,6 +233,7 @@ PNP.BoundedLinearLogicSubjectReduction
 PNP.BoundedLinearLogicTokens
 PNP.BoundedTranslation
 PNP.BoundedWitnessSearch
+PNP.BrokenMosquitoScreenRealLB
 PNP.BussArbitraryHierarchyGrandAtlas
 PNP.BussFormulaPebblingCore
 PNP.BussFregePHPCountingCore
@@ -300,6 +301,8 @@ PNP.CookUrquhartIPVOmegaRealizability
 PNP.CookUrquhartPVOmegaCore
 PNP.CounterexampleSearch
 PNP.CuttingPlanesAutomatabilityHardness
+PNP.CuttingPlanesRealInterpolationAtlas
+PNP.CuttingPlanesRealInterpolationCore
 PNP.CuttingPlanesVerifierCore
 PNP.CuttingPlanesWordArith
 PNP.DAGResolutionVerifier
@@ -414,6 +417,7 @@ PNP.HofmannLFPLCharacterization
 PNP.HofmannLFPLCore
 PNP.HofmannLFPLCostAndMachine
 PNP.HofmannLFPLHeapSemantics
+PNP.HrubesPudlakRandomCNFCPLB
 PNP.IRCalcCore
 PNP.IRMCalcCore
 PNP.IRMCircuitExtraction
