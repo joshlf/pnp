@@ -1,12 +1,11 @@
-ℹ [4601/4648] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [4606/4648] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
   [apply] rwa [upd_ne _ _ rfl]
-✔ [4641/4648] Built PNP.AC0ReducibleTFNPCore (64s)
-✔ [4642/4648] Built PNP.V0AndV1LocalSearchWitnessing (44s)
-✔ [4643/4648] Built PNP.V0V1SearchPrincipleExtensions (51s)
-✔ [4644/4648] Built PNP.KNTConservationAndVTC0Search (3.1s)
-✔ [4645/4648] Built PNP.SecondOrderTFNPWitnessingAtlas (2.9s)
-✔ [4646/4648] Built PNP (4.7s)
-ℹ [4647/4648] Built PNP.AxiomAudit (260s)
-info: PNP/AxiomAudit.lean:1186:0: AXIOM_AUDIT_OK declarations=497344 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (4648 jobs).
+✔ [4646/4652] Built PNP.SubResolutionHierarchyCore (25s)
+✔ [4647/4652] Built PNP.OrderedResVsTreeResIncomparability (35s)
+✔ [4648/4652] Built PNP.LinearAndInputResSeparations (41s)
+✔ [4649/4652] Built PNP.SubResolutionGrandAtlas (3.7s)
+✔ [4650/4652] Built PNP (5.2s)
+ℹ [4651/4652] Built PNP.AxiomAudit (260s)
+info: PNP/AxiomAudit.lean:1190:0: AXIOM_AUDIT_OK declarations=499519 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (4652 jobs).

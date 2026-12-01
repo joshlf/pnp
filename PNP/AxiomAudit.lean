@@ -607,6 +607,7 @@ import PNP.LightLinearLogicSoundStep
 import PNP.LightLinearLogicStrat
 import PNP.LightLinearLogicTokens
 import PNP.LinearAlgebraProofSystemCore
+import PNP.LinearAndInputResSeparations
 import PNP.LocalCorrectness
 import PNP.LongDistanceQResCore
 import PNP.LovaszSchrijverPSDCore
@@ -726,6 +727,7 @@ import PNP.OracleRawProgramLimit
 import PNP.OracleTapeMachine
 import PNP.OracleTapePrimitive
 import PNP.OracleTrigger
+import PNP.OrderedResVsTreeResIncomparability
 import PNP.OrderingPrincipleSeparation
 import PNP.PCRMultilinearizationCore
 import PNP.PCRShadowLocalityAndMatching
@@ -992,6 +994,8 @@ import PNP.StatmanOrevkovNonelementarySpeedup
 import PNP.StockmeyerApproxSharpNPAndAtlas
 import PNP.StrassenDegreeGeometrySuperlinearLB
 import PNP.SubPSPACEGameHierarchyAtlas
+import PNP.SubResolutionGrandAtlas
+import PNP.SubResolutionHierarchyCore
 import PNP.SubsetSumROABPIPSLowerBound
 import PNP.SubstructuralICCGrandAtlas
 import PNP.SumOfSquaresCoreAndDuality

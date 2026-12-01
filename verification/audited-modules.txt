@@ -606,6 +606,7 @@ PNP.LightLinearLogicSoundStep
 PNP.LightLinearLogicStrat
 PNP.LightLinearLogicTokens
 PNP.LinearAlgebraProofSystemCore
+PNP.LinearAndInputResSeparations
 PNP.LocalCorrectness
 PNP.LongDistanceQResCore
 PNP.LovaszSchrijverPSDCore
@@ -725,6 +726,7 @@ PNP.OracleRawProgramLimit
 PNP.OracleTapeMachine
 PNP.OracleTapePrimitive
 PNP.OracleTrigger
+PNP.OrderedResVsTreeResIncomparability
 PNP.OrderingPrincipleSeparation
 PNP.PCRMultilinearizationCore
 PNP.PCRShadowLocalityAndMatching
@@ -991,6 +993,8 @@ PNP.StatmanOrevkovNonelementarySpeedup
 PNP.StockmeyerApproxSharpNPAndAtlas
 PNP.StrassenDegreeGeometrySuperlinearLB
 PNP.SubPSPACEGameHierarchyAtlas
+PNP.SubResolutionGrandAtlas
+PNP.SubResolutionHierarchyCore
 PNP.SubsetSumROABPIPSLowerBound
 PNP.SubstructuralICCGrandAtlas
 PNP.SumOfSquaresCoreAndDuality
