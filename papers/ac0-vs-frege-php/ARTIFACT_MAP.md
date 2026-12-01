@@ -1,12 +1,14 @@
 # Artifact Map for `ac0-vs-frege-php`
 
-This document maps every numbered Definition, Lemma, Theorem, Proposition, and Corollary in `main.tex` one-to-one to verified Lean 4 source declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (public mirror commit `6705762`, Lean `v4.34.0`).
+> *Authored by an AI agent acting on joshlf's behalf.*
 
-All declarations were audited via `Lean.collectAxioms` and `Lean.isNoncomputable` with zero `sorry`s, zero custom axioms (`allowed = [propext, Quot.sound, Classical.choice]`), and `15,423/15,423` (`100.0%`) computable definitions.
+This document maps every numbered Definition, Lemma, Theorem, Proposition, and Corollary in `main.tex` one-to-one to verified Lean 4 source declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (public mirror commit `f197452`, Lean `v4.34.0`).
+
+All declarations were audited via `Lean.collectAxioms` and `Lean.isNoncomputable` with zero `sorry`s, zero custom axioms (`allowed = [propext, Quot.sound, Classical.choice]`), and `16,431/16,431` (`100.0%`) computable definitions.
 
 ---
 
-## Module Summary (Audited Metrics at `6705762`)
+## Module Summary (Audited Metrics at `f197452`)
 
 | Lean Module | LoC | Total Decls | Exported | `#[]` Zero-Axiom | Choice-Free | Uses `Classical.choice` | Computable |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -14,14 +16,14 @@ All declarations were audited via `Lean.collectAxioms` and `Lean.isNoncomputable
 | `PNP/ParisWilkieAC0FregeIndependence.lean` | 3,098 | 1,284 | 538 | 202 | 1,284 | 0 | 1,284 |
 | `PNP/AC0FregePHPSwitchingCore.lean` | 3,498 | 598 | 405 | 233 | 540 | 58 | 598 |
 | `PNP/AC0FregePHPKEval.lean` | 2,282 | 371 | 214 | 94 | 313 | 58 | 371 |
-| `PNP/AC0FregePHPLowerBound.lean` | 1,028 | 270 | 199 | 21 | 147 | 123 | 270 |
-| `PNP/BussFregePHPCountingCore.lean` | 2,499 | 776 | 739 | 272 | 776 | 0 | 776 |
+| `PNP/AC0FregePHPLowerBound.lean` | 963 | 264 | 76 | 24 | 187 | 77 | 264 |
+| `PNP/BussFregePHPCountingCore.lean` | 2,499 | 776 | 726 | 272 | 776 | 0 | 776 |
 | `PNP/BussFregePHPPolyProof.lean` | 1,368 | 342 | 329 | 36 | 338 | 4 | 342 |
 | `PNP/AC0FregeTseitinCore.lean` | 3,138 | 619 | 446 | 112 | 583 | 36 | 619 |
-| `PNP/AC0FregeTseitinSeparations.lean` | 3,490 | 1,367 | 165 | 102 | 1,171 | 196 | 1,367 |
+| `PNP/AC0FregeTseitinSeparations.lean` | 3,372 | 1,375 | 171 | 102 | 1,209 | 166 | 1,375 |
 | `PNP/ModularFregeCore.lean` | 3,189 | 1,199 | 839 | 412 | 1,139 | 60 | 1,199 |
 | `PNP/ModularFregeTranslation.lean` | 3,123 | 732 | 419 | 53 | 637 | 95 | 732 |
-| `PNP/ModularFregeParisWilkie.lean` | 3,322 | 780 | 631 | 208 | 668 | 112 | 780 |
+| `PNP/ModularFregeParisWilkie.lean` | 2,906 | 718 | 406 | 197 | 611 | 107 | 718 |
 | `PNP/ModularFregeRefutations.lean` | 3,180 | 511 | 207 | 98 | 393 | 118 | 511 |
 | `PNP/ModularFregeSeparations.lean` | 2,684 | 983 | 612 | 74 | 875 | 108 | 983 |
 | `PNP/ModularFregeXorFlatCore.lean` | 3,011 | 1,111 | 739 | 151 | 963 | 148 | 1,111 |
@@ -30,10 +32,14 @@ All declarations were audited via `Lean.collectAxioms` and `Lean.isNoncomputable
 | `PNP/ModularFregeHierarchy.lean` | 1,556 | 358 | 80 | 50 | 253 | 105 | 358 |
 | `PNP/SipserDepthTautologiesCore.lean` | 3,045 | 498 | 389 | 55 | 458 | 40 | 498 |
 | `PNP/SipserDepthPHPUpperBound.lean` | 1,838 | 315 | 195 | 42 | 290 | 25 | 315 |
-| `PNP/AC0FregeMultiSwitchingCore.lean` | 450 | 104 | 64 | 10 | 87 | 17 | 104 |
+| `PNP/AC0FregeMultiSwitchingCore.lean` | 450 | 104 | 63 | 10 | 87 | 17 | 104 |
 | `PNP/AC0FregeDepthHierarchyLB.lean` | 573 | 122 | 57 | 4 | 112 | 10 | 122 |
 | `PNP/AC0FregeDepthHierarchyAtlas.lean` | 366 | 29 | 22 | 2 | 26 | 3 | 29 |
-| **Total (23 Modules)** | **54,363** | **15,423** | **8,405** | **3,268** | **14,016** | **1,407** | **15,423** |
+| `PNP/CompositeModulusPolynomialCore.lean` | 1,238 | 146 | 108 | 9 | 58 | 88 | 146 |
+| `PNP/BBR94Mod6DegreeUpperBound.lean` | 1,137 | 148 | 95 | 14 | 80 | 68 | 148 |
+| `PNP/CompositeModularFregeAndV0m.lean` | 3,466 | 770 | 191 | 67 | 732 | 38 | 770 |
+| `PNP/PrimeVsCompositeACC0BarrierAtlas.lean` | 354 | 4 | 4 | 0 | 0 | 4 | 4 |
+| **Total (27 Modules)** | **59,959** | **16,431** | **8,447** | **3,350** | **14,907** | **1,524** | **16,431** |
 
 ---
 
@@ -62,9 +68,9 @@ All declarations were audited via `Lean.collectAxioms` and `Lean.isNoncomputable
 | Paper Item (`main.tex`) | Lean Module | Lean Declaration | Line | Audited Axioms |
 |---|---|---|---:|---|
 | Thm. 4.1 (PHP-Switching Lemma) | `PNP/AC0FregePHPSwitchingCore.lean` | `PMatch`, `allMatchings_card_step`, `PHPTree`, `canonPHPTree`, `StepCode`, `decodeBad`, `php_switching_lemma`, `exists_good_matching_for_family` | L65, L1180, L1239, L2010, L2378, L2541, L3323, L3438 | `[propext, Classical.choice, Quot.sound]` |
-| Thm. 4.2 ($k$-evaluation soundness) | `PNP/AC0FregePHPKEval.lean` | `exists_good_extension_for_family`, `towerUp_le_pow`, `iterated_php_switching_collapse`, `kevalTree`, `keval_sound_for_ac0Frege` | L871, L1141, L1214, L1500, L2202 | `[propext, Classical.choice, Quot.sound]` |
-| Thm. 4.3 (Exponential & superpoly $\mathrm{AC}^0$-Frege $\mathrm{PHP}_n$ LB) | `PNP/AC0FregePHPLowerBound.lean` | `natRoot`, `ac0_frege_php_exponential_lower_bound`, `ac0_frege_php_superpoly_lower_bound` | L89, L147, L185 | `[propext, Classical.choice, Quot.sound]` |
-| Thm. 4.4 (Ajtai $V^0 \nvdash \mathrm{PHP}$) | `PNP/AC0FregePHPLowerBound.lean` | `phpSigmaB0Form`, `phpSigmaB0Form_true_standard`, `v0_php_derivation_to_phpCNF_refutation`, `v0_cannot_prove_php` | L251, L256, L511, L938 | `[propext, Classical.choice, Quot.sound]` |
+| Thm. 4.2 ($k$-evaluation soundness) | `PNP/AC0FregePHPKEval.lean` | `exists_good_extension_for_family`, `kevalTree`, `towerUp_le_pow`, `iterated_php_switching_collapse`, `keval_sound_for_ac0Frege` | L871, L1214, L1345, L1500, L2202 | `[propext, Classical.choice, Quot.sound]` |
+| Thm. 4.3 (Exponential & superpoly $\mathrm{AC}^0$-Frege $\mathrm{PHP}_n$ LB) | `PNP/AC0FregePHPLowerBound.lean` | `natRoot`, `ac0_frege_php_exponential_lower_bound`, `ac0_frege_php_superpoly_lower_bound` | L89, L138, L176 | `[propext, Classical.choice, Quot.sound]` |
+| Thm. 4.4 (Ajtai $V^0 \nvdash \mathrm{PHP}$) | `PNP/AC0FregePHPLowerBound.lean` | `phpSigmaB0Form`, `phpSigmaB0Form_true_standard`, `v0_php_derivation_to_phpCNF_refutation`, `v0_cannot_prove_php` | L234, L239, L775, L880 | `[propext, Classical.choice, Quot.sound]` |
 
 ### Section 5 --- Buss's Polynomial-Size Frege Refutation and Separations
 
@@ -78,16 +84,25 @@ All declarations were audited via `Lean.collectAxioms` and `Lean.isNoncomputable
 
 | Paper Item (`main.tex`) | Lean Module | Lean Declaration | Line | Audited Axioms |
 |---|---|---|---:|---|
-| Thm. 6.1 (Ben-Sasson $\mathrm{AC}^0$-Frege Tseitin LB & $\mathrm{AC}^0\text{-Frege} \subsetneq_p \mathrm{AC}^0[2]\text{-Frege}$) | `PNP/AC0FregeTseitinCore.lean`, `PNP/AC0FregeTseitinSeparations.lean` | `benSassonGraph`, `benSassonGraph_degree_le_three`, `ac0Frege_tseitin_exponential_lower_bound`, `ac0Frege_tseitin_hilbert_lower_bound`, `ac02Frege_strictly_p_dominates_ac0Frege`, `ac02_vs_ac0_tseitin_separation` | L1960, L2600 / L1724, L3152, L3448, L3469 | `benSassonGraph`: `[propext, Quot.sound]`; separations: `[propext, Classical.choice, Quot.sound]` |
+| Thm. 6.1 (Ben-Sasson $\mathrm{AC}^0$-Frege Tseitin LB & $\mathrm{AC}^0\text{-Frege} \subsetneq_p \mathrm{AC}^0[2]\text{-Frege}$) | `PNP/AC0FregeTseitinCore.lean`, `PNP/AC0FregeTseitinSeparations.lean` | `benSassonGraph`, `benSassonGraph_degree_le_three`, `ac0Frege_tseitin_exponential_lower_bound`, `ac0Frege_tseitin_hilbert_lower_bound`, `ac02Frege_strictly_p_dominates_ac0Frege`, `ac02_vs_ac0_tseitin_separation` | L1960, L2600 / L1622, L3036, L3330, L3351 | `benSassonGraph`: `[propext, Quot.sound]`; separations: `[propext, Classical.choice, Quot.sound]` |
 | Def. 6.2 ($\mathrm{AC}^0[p]$-Frege & soundness) | `PNP/ModularFregeCore.lean` | `AC0ModPFregeDerivation`, `ac0ModPFrege_sound`, `ac0ModPFrege_refutation_sound`, `ac0ModPFregeSystem` | L787, L814, L831, L842 | `[propext, Classical.choice, Quot.sound]` |
-| Thm. 6.3 ($\mathrm{DAGRes} \subsetneq_p \mathrm{AC}^0\text{-Frege}$, $V^0[p] \to \mathrm{AC}^0[p]\text{-Frege}$, & $p \ne q$ reflection) | `PNP/ModularFregeXorFlatCore.lean`, `PNP/ModularFregeGridRefutation.lean`, `PNP/ModularFregeGridAssembly.lean`, `PNP/ModularFregeTranslation.lean`, `PNP/ModularFregeParisWilkie.lean`, `PNP/ModularFregeRefutations.lean`, `PNP/ModularFregeSeparations.lean`, `PNP/ModularFregeHierarchy.lean` | `v0ModP_translates_to_ac0ModPFrege`, `ac0ModP_lower_bound_implies_v0ModP_unprovable`, `v0ModP_modQ_reflection_and_incomparability`, `modP_modQ_pairwise_incomparability`, `dagRes_cannot_p_simulate_ac0PKFrege`, `ac0PKFrege_strictly_p_dominates_dagRes`, `master_constant_depth_propositional_hierarchy` | L2490, L2515, L2616, L2652 (`Separations`) / L1223, L1265, L1501 (`Hierarchy`) | `[propext, Classical.choice, Quot.sound]` |
+| Thm. 6.2 ($\mathrm{DAGRes} \subsetneq_p \mathrm{AC}^0\text{-Frege}$, $V^0[p] \to \mathrm{AC}^0[p]\text{-Frege}$, & $p \ne q$ reflection) | `PNP/ModularFregeXorFlatCore.lean`, `PNP/ModularFregeGridRefutation.lean`, `PNP/ModularFregeGridAssembly.lean`, `PNP/ModularFregeTranslation.lean`, `PNP/ModularFregeParisWilkie.lean`, `PNP/ModularFregeRefutations.lean`, `PNP/ModularFregeSeparations.lean`, `PNP/ModularFregeHierarchy.lean` | `modPGateExtTrace`, `modPGateExtDeriv`, `v0ModP_translates_to_ac0ModPFrege`, `ac0ModP_lower_bound_implies_v0ModP_unprovable`, `v0ModP_modQ_reflection_and_incomparability`, `modP_modQ_pairwise_incomparability`, `dagRes_cannot_p_simulate_ac0PKFrege`, `ac0PKFrege_strictly_p_dominates_dagRes`, `master_constant_depth_propositional_hierarchy` | L611, L647 (`ParisWilkie`) / L2490, L2515, L2616, L2652 (`Separations`) / L1223, L1265, L1501 (`Hierarchy`) | `[propext, Classical.choice, Quot.sound]` |
 
 ### Section 7 --- Strict Infinite Depth-by-Depth Hierarchy Inside $\mathrm{AC}^0$-Frege
 
 | Paper Item (`main.tex`) | Lean Module | Lean Declaration | Line | Audited Axioms |
 |---|---|---|---:|---|
-| Def. 7.1 (Sipser formulas, $B$-ary exact-counting trees, & budgeted derivability) | `PNP/SipserDepthTautologiesCore.lean` | `sipserFormula`, `baryCount`, `AC0DerivesL`, `baryCount_exclusivity`, `baryCount_inc_single_leaf`, `baryCount_all_false`, `baryCount_active_true` | L193, L382, L773, L2127, L2305, L2584, L2697 | `[propext, Classical.choice, Quot.sound]` |
+| Def. 7.1 & Fig. 3 (Sipser formulas, $B$-ary exact-counting trees, & budgeted derivability) | `PNP/SipserDepthTautologiesCore.lean` | `sipserFormula`, `baryCount`, `AC0DerivesL`, `baryCount_exclusivity`, `baryCount_inc_single_leaf`, `baryCount_all_false`, `baryCount_active_true` | L193, L382, L773, L2127, L2305, L2584, L2697 | `[propext, Classical.choice, Quot.sound]` |
 | Thm. 7.2 (Subexponential $B$-ary PHP upper bound & linear-size `depthSepCNF`) | `PNP/SipserDepthPHPUpperBound.lean` | `ac0Frege_php_depth_subexp_ub`, `sepTargetDepth`, `lt_sepTargetDepth`, `depthSepCNF`, `depthSepCNF_unsat`, `depthSepCNF_size_poly`, `ac0Frege_depthSepCNF_poly_ub`, `ac0Frege_depthSepCNF_pk_ub` | L1050, L1590, L1594, L1686, L1690, L1721, L1776, L1830 | `[propext, Classical.choice, Quot.sound]` |
-| Lem. 7.3 (Depth-$0$ emptiness & exact-depth padding pullback) | `PNP/AC0FregeMultiSwitchingCore.lean` | `ac0Frege_depth_zero_empty`, `ac0PKFregeSystem_p_simulates_of_le`, `strict_p_separation_of_depth_tradeoff`, `ac0Frege_pad_pullback`, `ac0Frege_php_keval_contradiction`, `ac0Frege_depthSepCNF_pullback_lb` | L106, L164, L178, L340, L433, L442 | `[propext, Classical.choice, Quot.sound]` |
-| Thm. 7.4 (Infinite strict $\mathrm{AC}^0_d$-Frege depth chain on `depthSepCNF` & `phpCNF`) | `PNP/AC0FregeDepthHierarchyLB.lean` | `ac0Frege_depthSepCNF_superpoly_lb`, `ac0Frege_not_p_simulates_higher_depth`, `ac0Frege_php_not_p_simulates_higher_depth`, `ac0Frege_strict_depth_separation`, `depthChain`, `ac0Frege_infinite_strict_depth_chain`, `ac0Frege_strictly_increasing_hierarchy`, `no_fixed_depth_simulates_ac0Frege` | L340, L363, L374, L515, L526, L543, L550, L563 | `[propext, Classical.choice, Quot.sound]` |
-| Thm. 7.5 & Fig. 5 (Prover--Liar depth calibration, $V^0$ bridge, & grand atlas) | `PNP/AC0FregeDepthHierarchyAtlas.lean` | `depthSepCNF_prover_liar_depth_separation`, `v0_paris_wilkie_depth_calibration`, `ac0Frege_depth_hierarchy_grand_atlas` | L122, L256, L294 | `[propext, Classical.choice, Quot.sound]` |
+| Thm. 7.3 (Depth-$0$ emptiness, exact-depth padding pullback, & infinite strict $\mathrm{AC}^0_d$-Frege depth chain) | `PNP/AC0FregeMultiSwitchingCore.lean`, `PNP/AC0FregeDepthHierarchyLB.lean` | `ac0Frege_depth_zero_empty`, `ac0PKFregeSystem_p_simulates_of_le`, `strict_p_separation_of_depth_tradeoff`, `ac0Frege_pad_pullback`, `ac0Frege_php_keval_contradiction`, `ac0Frege_depthSepCNF_pullback_lb`, `ac0Frege_depthSepCNF_superpoly_lb`, `ac0Frege_not_p_simulates_higher_depth`, `ac0Frege_php_not_p_simulates_higher_depth`, `ac0Frege_strict_depth_separation`, `depthChain`, `ac0Frege_infinite_strict_depth_chain`, `ac0Frege_strictly_increasing_hierarchy`, `no_fixed_depth_simulates_ac0Frege` | L106, L164, L178, L340, L433, L442 (`MultiSwitchingCore`) / L340, L363, L374, L515, L526, L543, L550, L563 (`DepthHierarchyLB`) | `[propext, Classical.choice, Quot.sound]` |
+| Thm. 7.4 & Fig. 4 (Prover--Liar depth calibration, $V^0$ bridge, & grand atlas) | `PNP/AC0FregeDepthHierarchyAtlas.lean` | `depthSepCNF_prover_liar_depth_separation`, `v0_paris_wilkie_depth_calibration`, `ac0Frege_depth_hierarchy_grand_atlas` | L122, L256, L294 | `[propext, Classical.choice, Quot.sound]` |
+
+### Section 8 --- Composite-Modulus Degree Collapse, BBR94, and $\mathrm{AC}^0[m]$-Frege Barriers
+
+| Paper Item (`main.tex`) | Lean Module | Lean Declaration | Line | Audited Axioms |
+|---|---|---|---:|---|
+| Def. 8.1 (`ZModMLPoly`, weak/strong reps, & `IsElemSymPoly`) | `PNP/CompositeModulusPolynomialCore.lean`, `PNP/BBR94Mod6DegreeUpperBound.lean` | `ZModMLPoly`, `ZModMLPoly.degree`, `WeakRepMod`, `StrongRepMod`, `IsElemSymPoly` | L66, L75, L179, L184 / L895 | `ZModMLPoly`: `[propext, Quot.sound]`; predicates: `[propext, Classical.choice, Quot.sound]` |
+| Thm. 8.2 (Universal strong-degree wall & prime/prime-power weak walls) | `PNP/CompositeModulusPolynomialCore.lean` | `multilinear_mobius_inversion`, `orStrongPoly`, `strongRep_or_deg_eq_n`, `weakRep_or_mod2_deg_eq_n`, `lucas_choose_add_primePow_sub_one`, `or_weakRep_prime_deg_ceil_lower_bound`, `or_weakRep_prime_deg_tight_upper_bound`, `or_weakRep_primePow_deg_linear`, `prime_and_primePow_or_degree_walls` | L298, L377, L488, L509, L655, L816, L878, L1140, L1222 | `[propext, Classical.choice, Quot.sound]` |
+| Thm. 8.3 (BBR94 $O(n^{1/r})$ collapse, symmetric $\Omega(n^{1/r})$ LB, & asymptotic gaps) | `PNP/BBR94Mod6DegreeUpperBound.lean` | `bbr94LucasProdPoly_eq_primePowDivPoly`, `natFloorRoot`, `bbr94GeneralPoly`, `bbr94_general_r_primes_weakRep`, `bbr94Mod6Poly`, `bbr94_weakRep_or_mod6_sqrt_deg`, `bbr94_weakRep_or_mod30_cubeRoot_deg`, `bbr94_symmetric_weakRep_lower_bound`, `primePow_vs_mod6_strict_degree_separation`, `mod6_vs_mod30_strict_degree_separation` | L265, L319, L554, L704, L753, L766, L880, L917, L1026, L1065 | `#[]` (defs) / `[propext, Classical.choice, Quot.sound]` (thms) |
+| Thm. 8.4 ($\mathbb{Z}/6\mathbb{Z}$ Smolensky breakdown & $\mathsf{SYM}^+$ bridge) | `PNP/BBR94Mod6DegreeUpperBound.lean`, `PNP/PrimeVsCompositeACC0BarrierAtlas.lean` | `zmod6_smolensky_obstruction_witnesses`, `or_degree_dichotomy_atlas`, `smolensky_breakdown_and_acc0_bridge_atlas` | L1116 / L88, L139 | `[propext, Classical.choice, Quot.sound]` |
+| Thm. 8.5 & Fig. 5 (Composite $\mathrm{AC}^0[m]$-Frege, $V^0[m]$, & grand atlas) | `PNP/CompositeModularFregeAndV0m.lean`, `PNP/PrimeVsCompositeACC0BarrierAtlas.lean` | `ac0ModM_sound`, `translateModKToModM`, `ac0ModM_circuit_simulates_divisor`, `ac0ModP_strictly_below_ac0ModPQ_circuits`, `ac0ModM_p_simulates_divisor`, `ac0Mod6_strictly_p_dominates_ac0PKFrege`, `ac0Mod6_poly_refutes_mod2_and_mod3`, `sigmaB0ModKToModM`, `v0ModM_witnesses_modK_prefix`, `v0ModP_strictly_below_v0ModPQ`, `v0Mod2_and_v0Mod3_strictly_below_v0Mod6`, `tc0_frege_p_simulates_ac0ModM`, `frege_p_simulates_ac0ModM`, `ac0ModP_interpolant_barrier_against_ac0ModPQ`, `complete_modular_frege_and_v0m_atlas`, `prime_vs_composite_acc0_barrier_atlas` | L74, L129, L359, L391, L1770, L1799, L1825, L1859, L2054, L2070, L2099, L3323, L3429, L3440 / L217, L306 | `#[]` (`sigmaB0ModKToModM`) / `[propext, Quot.sound]` (`translateModKToModM`, `ac0ModM_circuit_simulates_divisor`) / `[propext, Classical.choice, Quot.sound]` |
