@@ -1,0 +1,712 @@
+\documentclass[10pt,letterpaper]{article}
+
+\usepackage[margin=0.90in]{geometry}
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\renewcommand{\topfraction}{0.88}
+\renewcommand{\bottomfraction}{0.85}
+\renewcommand{\textfraction}{0.10}
+\renewcommand{\floatpagefraction}{0.75}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\setlist{itemsep=1.5pt,parsep=0pt,topsep=3pt}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{placeins}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit}
+
+\usepackage[numbers,sort&compress]{natbib}
+\setlength{\bibsep}{1.2pt plus 0.4pt}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=green!45!black,urlcolor=blue!55!black]{hyperref}
+\usepackage[nameinlink,capitalise,noabbrev]{cleveref}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\definecolor{leanblue}{rgb}{0.10,0.28,0.62}
+\definecolor{leangreen}{rgb}{0.13,0.45,0.20}
+\definecolor{leangray}{rgb}{0.45,0.45,0.45}
+\definecolor{leanbg}{rgb}{0.975,0.978,0.985}
+
+\lstdefinelanguage{Lean4}{
+  morekeywords={import,namespace,open,section,end,def,abbrev,theorem,lemma,structure,inductive,where,let,in,if,then,else,match,with,fun,forall,exists,by,exact,have,obtain,refine,by_cases,rfl,true,false,Prop,Type,Nat,Bool,List,Option,Fin,Finset,Field,noncomputable,deriving},
+  sensitive=true,
+  morecomment=[l]{--},
+  morecomment=[s]{/-}{-/},
+  morestring=[b]",
+}
+
+\lstset{
+  language=Lean4,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{leanblue}\bfseries,
+  commentstyle=\color{leangray}\itshape,
+  stringstyle=\color{leangreen},
+  backgroundcolor=\color{leanbg},
+  frame=single,
+  rulecolor=\color{black!15},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  xleftmargin=0.6em,
+  xrightmargin=0.6em,
+  aboveskip=0.65em,
+  belowskip=0.65em,
+  literate=
+    {₀}{{$_0$}}1 {₁}{{$_1$}}1 {₂}{{$_2$}}1 {₃}{{$_3$}}1
+    {⁰}{{$^0$}}1 {¹}{{$^1$}}1 {²}{{$^2$}}1 {³}{{$^3$}}1
+    {→}{{$\to$}}2 {↔}{{$\leftrightarrow$}}2 {∀}{{$\forall$}}1 {∃}{{$\exists$}}1
+    {≤}{{$\le$}}1 {≥}{{$\ge$}}1 {≠}{{$\ne$}}1 {∧}{{$\land$}}1 {∨}{{$\lor$}}1
+    {¬}{{$\neg$}}1 {∈}{{$\in$}}1 {∉}{{$\notin$}}1 {⟨}{{$\langle$}}1 {⟩}{{$\rangle$}}1
+    {·}{{$\cdot$}}1 {φ}{{$\varphi$}}1 {ψ}{{$\psi$}}1
+    {ρ}{{$\rho$}}1 {σ}{{$\sigma$}}1 {π}{{$\pi$}}1 {δ}{{$\delta$}}1
+    {Γ}{{$\Gamma$}}1 {Δ}{{$\Delta$}}1 {∅}{{$\emptyset$}}1 {⊆}{{$\subseteq$}}1
+    {Σ}{{$\Sigma$}}1 {Π}{{$\Pi$}}1 {×}{{$\times$}}1 {⇒}{{$\Rightarrow$}}2
+}
+
+\newcommand{\Res}{\mathrm{Res}}
+\newcommand{\TreeRes}{\mathrm{TreeRes}}
+\newcommand{\DAGRes}{\mathrm{DAGRes}}
+\newcommand{\CP}{\mathrm{CP}}
+\newcommand{\PCR}{\mathrm{PCR}}
+\newcommand{\Frege}{\mathrm{Frege}}
+\newcommand{\EF}{\mathrm{EF}}
+\newcommand{\ACzero}{\mathsf{AC}^0}
+\newcommand{\ACzerotwo}{\mathsf{AC}^0[2]}
+\newcommand{\PHP}{\mathrm{PHP}}
+\newcommand{\Ftwo}{\mathbb{F}_2}
+\DeclareRobustCommand{\id}[1]{\ifmmode\text{\small\upshape\nolinkurl{#1}}\else{\small\upshape\nolinkurl{#1}}\fi}
+\makeatletter
+\AtBeginDocument{\g@addto@macro{\UrlBreaks}{\UrlOrds\do\_\do\-\do\,\do\/}}
+\makeatother
+\emergencystretch=2em
+
+\title{\textbf{Propositional Proof Space in Lean~4: Pebbling Time--Space Trade-Offs, Quadratic Total Space, and Constant-Slot Frege Collapse}\thanks{Authorship disclosure: this manuscript and its accompanying Lean~4 formalization were authored by an AI agent acting on Josh Liebow-Feeser's behalf.}}
+
+\author{
+  Josh Liebow-Feeser\\
+  \texttt{hello@joshlf.com}
+}
+
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a machine-checked Lean~4 (\texttt{v4.34.0}) formalization of propositional proof-space complexity spanning Resolution, Cutting Planes ($\CP$), Polynomial Calculus Resolution ($\PCR$), Hilbert Frege, Extended Frege ($\EF$), and bounded-depth $\ACzero$-Frege. Across nine self-contained modules totaling $18{,}992$ lines of code and $5{,}425$ kernel constants (zero \id{sorryAx}, zero custom axioms, $5{,}424/5{,}425 = 99.98\%$ computable, and $3{,}741/5{,}425 = 69.0\%$ choice-free), we formalize five interconnected results. First, we establish weakening-free operational blackboard semantics for Resolution (\id{ResConfigProof}), prove exact space- and length-preserving equivalence with weakening-enabled blackboard Resolution (\id{ResSpaceProof}) and \id{DAGResProof}, and verify the Esteban--Tor\'an logarithmic tree-pebbling simulation and universal $n + 2$ clause-space completeness. Second, we formalize the black--white pebble game on fan-in-$\le 2$ DAGs, prove the binary-tree lower bound $\lfloor h/2\rfloor + 2 \le \id{bwPebCost}$, construct $2$-XOR-substituted pebbling $6$-CNFs with linear-length width-$\le 6$ refutations, establish via finite Hall locality a strict clause-space versus width separation ($\Omega(\log N)$ versus width $\le 6$), and prove an unconditional super-linear Resolution time--space trade-off on \id{csTradeoffDAG}. Third, we formalize the Bonacina--Galesi--Thapen matching calculus, Falsification Shrinking, and Width-Jump lemmas to prove the sharp quadratic total literal-space lower bound $\lfloor n^2/4\rfloor$ on $\PHP_n$ for all $n \in \mathbb{N}$, uniting it with constant-line $\CP$ and linear $\PCR_{\mathbb{F}}$ space in a four-system space dichotomy. Fourth, we formalize the exact Horton--Strahler characterization of consumptive tree-blackboard proof space together with universal $\le 5$-slot conjunction-packing completeness for $\Frege$, $\EF$, and depth-bumped $\ACzero_d \to \ACzero_{d+1}$-Frege. Fifth, we prove that minimally unsatisfiable CNFs force every clause onto the blackboard in $\Frege$, $\EF$, and $\ACzero$-Frege, yielding linear $\PHP_n$ total-symbol-space bounds alongside quadratic expander-Tseitin Resolution total-space lower bounds. We explicitly document all scope boundaries and credit existing Lean~4 prior art in \texttt{cslib-frontier}.
+\end{abstract}
+
+\section{Introduction}\label{sec:intro}
+
+Propositional proof complexity studies the minimum resources required to certify that a propositional CNF formula is unsatisfiable~\cite{cook1979relative,krajicek1995bounded,krajicek2019proof}. While proof length (size) and Resolution clause width~\cite{haken1985intractability,urquhart1987hard,bensasson2001short} have long served as the primary metrics, \emph{proof space} (introduced for Resolution by Esteban and Tor\'an~\cite{esteban2001space} and generalized across propositional calculi by Alekhnovich, Ben-Sasson, Razborov, and Wigderson~\cite{alekhnovich2002space}) captures the peak memory footprint of a blackboard proof verifier. Just as time and space diverge in Turing computation~\cite{hopcroft1977time}, proof length, width, formula count, and total symbol space exhibit sharp separations and trade-offs across the propositional proof hierarchy~\cite{nordstrom2009narrow,bensasson2008short,bensasson2009size,nordstrom2013pebble,filmus2015space,bonacina2016total,galesi2015space,galesi2025polynomial}.
+
+A striking feature of proof space is the contrast between \emph{line or formula space} (counting how many active clauses or formulas reside on the blackboard simultaneously) and \emph{total symbol space} (summing the symbol lengths of all active lines). In Resolution, every unsatisfiable $n$-variable CNF admits a refutation in clause space at most $n + 2$~\cite{esteban2001space}, yet clause space can grow arbitrarily large even when clause width remains at most $6$~\cite{nordstrom2009narrow}, and total literal space can reach $\Omega(n^2)$ on the pigeonhole principle $\PHP_n$~\cite{bonacina2016total} and $\Omega((w - k)^2)$ on wide-width $k$-CNFs~\cite{bonacina2016width}. In stronger systems such as Cutting Planes ($\CP$), every unsatisfiable CNF admits a refutation in at most $5$ active inequalities (and $\PHP_n$ in at most $4$ inequalities and $O(n^3)$ steps)~\cite{galesi2015space}. In Hilbert Frege and Extended Frege ($\EF$), conjunction packing collapses formula count to a universal constant ($\le 5$ active formulas), shifting the meaningful memory measure to total symbol space~\cite{alekhnovich2002space,filmus2015space}. Meanwhile, restricting derivations to tree-like structure ties blackboard formula space tightly to the Horton--Strahler number (register rank) of the derivation tree~\cite{strahler1952hypsometric,sethi1970generation,esteban2001space,esteban2003combinatorial}.
+
+\paragraph{Contributions.}
+We mechanize this complete propositional proof-space landscape in Lean~4 (\texttt{v4.34.0})~\cite{moura2021lean4} atop Mathlib~\cite{mathlib2020lean}, verified at public commit \texttt{joshlf/pnp@67a87a2}. The formalization comprises nine modules ($18{,}992$ LoC, $5{,}425$ kernel constants, zero \id{sorryAx}, zero custom axioms, $5{,}424/5{,}425$ computable, and $3{,}741/5{,}425$ choice-free), organized into two coupled stacks:
+\begin{enumerate}
+  \item \textbf{Weakening-free and operational blackboard cores (\Cref{sec:blackboard}).} We define weakening-free blackboard Resolution (\id{ResConfigProof}), prove exact bidirectional preservation with weakening-enabled \id{ResSpaceProof} and \id{DAGResProof}, and verify both Esteban--Tor\'an $\lceil \log_2(S+1)\rceil + 2$ tree-pebbling and universal $n+2$ clause-space completeness. In parallel, we define operational blackboards \id{FregeBlackboardDeriv}, \id{EFBlackboardDeriv}, and \id{AC0FregeBlackboardDeriv} with choice-free soundness for Resolution, $\Frege$, and $\EF$, plus exact simulation bridges to \id{DAGFregeDeriv}, \id{PEFDeriv}, and \id{AC0BoundedProof}.
+  \item \textbf{Black--white pebbling, clause-space vs.\ width separation, and time--space trade-offs (\Cref{sec:pebbling}).} We formalize single-sink fan-in-$\le 2$ DAGs (\id{PebDAG}), complete binary trees (\id{treePebDAG}), pyramids (\id{pyrPebDAG}), the black--white pebble game~\cite{cook1976storage,loui1979space,meyeraufderheide1981comparison} with the binary-tree lower bound $\lfloor h/2\rfloor + 2 \le \id{bwPebCost}$, and $2$-XOR-substituted pebbling formulas \id{pebXorCNF} of width $\le 6$. Combining explicit $O(|V|)$ width-$\le 6$ refutations with finite Hall locality and XOR refutation extraction, we prove both an unbounded Clause-Space versus Width separation on complete binary trees ($\Omega(\log N)$ versus width $\le 6$, separating clause space from every function of width~\cite{nordstrom2009narrow}) and an unconditional super-linear time--space trade-off on \id{csTradeoffDAG}.
+  \item \textbf{Sharp quadratic $\PHP_n$ total space and four-system dichotomy (\Cref{sec:bonacina}).} We formalize the partial and full matching calculus of Bonacina, Galesi, and Thapen~\cite{bonacina2016total}, including the Falsification Shrinking and Width-Jump lemmas, to prove the sharp lower bound $\lfloor n^2 / 4\rfloor \le \id{resTotalSpace}$ on $\id{phpCNF}\,n$ for every $n \in \mathbb{N}$. Integrating with earlier $\CP$ and $\PCR_{\mathbb{F}}$ space bounds~\cite{galesi2015space,galesi2025polynomial}, we establish \id{cross_system_php_space_dichotomy} and \id{resolution_space_time_width_grand_atlas}.
+  \item \textbf{Exact Horton--Strahler tree space and universal $\le 5$-slot collapse (\Cref{sec:frege-space}).} We formalize the exact equality between consumptive tree-blackboard formula space and Horton--Strahler rank (\id{treeLike_formula_space_eq_strahler}), prove tight $k+1$ bounds on complete binary trees, lift them with an explicit $+1$ non-consumptive slot slack to \id{TreeFregeProof} and \id{TreeResProof}, and construct left-nested rolling-conjunction compilers achieving $\le 5$ formula slots for $\Frege$, $\EF$, and depth-bumped $\ACzero_d \to \ACzero_{d+1}$-Frege.
+  \item \textbf{Minimal unsatisfiability barriers and unified proof-space atlas (\Cref{sec:total-space}).} We formalize \id{MinimallyUnsat}, prove that every minimally unsatisfiable CNF (including $\id{phpCNF}\,n$) forces every clause onto the blackboard in $\Frege$, $\EF$, and $\ACzero$-Frege (yielding linear $n \le \id{totalSymbolSpace}$ via initial-clause download), and synthesize all resolution, algebraic, semi-algebraic, and Frege space bounds in \id{propositional_proof_space_grand_atlas}.
+\end{enumerate}
+
+\begin{table}[t]
+\centering
+\caption{Headline mechanized theorems and verified Lean~4.34.0 kernel axiom profiles at \texttt{joshlf/pnp@67a87a2}. Axiom codes: \textsf{CF} = \texttt{[propext, Quot.sound]} (choice-free); \textsf{CL} = \texttt{[propext, Classical.choice, Quot.sound]}. Every declaration carries zero \id{sorryAx} and zero custom axioms.}
+\label{tab:headlines}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{@{}l >{\raggedright\arraybackslash}X c l@{}}
+\toprule
+\textbf{Ref.} & \textbf{Lean~4 Declaration \& Formal Statement Summary} & \textbf{Ax.} & \textbf{Module} \\
+\midrule
+Thm.~\ref{thm:res-sound} & \id{resConfig_sound}: weakening-free \id{ResConfigProof} soundness & \textsf{CF} & \id{ResolutionBlackboardSpaceCore} \\
+Thm.~\ref{thm:res-equiv} & \id{resSpace_to_resConfig_preserves}: weakening elimination ($\le$ len, clause, total) & \textsf{CL} & \id{ResolutionBlackboardSpaceCore} \\
+Thm.~\ref{thm:res-upper} & \id{treeRes_pebbling_space}, \id{every_unsat_cnf_refutable_in_linear_clause_space} & \textsf{CL} & \id{ResolutionBlackboardSpaceCore} \\
+Thm.~\ref{thm:frege-bb} & \id{fregeBlackboard_sound}, \id{efBlackboard_sound} (operational soundness) & \textsf{CF} & \id{BlackboardFregeSpaceCore} \\
+Thm.~\ref{thm:bw-tree} & \id{bwPeb_tree_lower_bound}: $\lfloor h/2\rfloor + 2 \le \id{bwPebCost}(\id{treePebDAG}\,h)$ & \textsf{CL} & \id{PebblingDAGAndBWCore} \\
+Thm.~\ref{thm:space-vs-width} & \id{clauseSpace_strictly_exceeds_width_with_witness}: width $\le 6$, space $> W$ & \textsf{CL} & \id{ResolutionSpaceTimeGrandAtlas} \\
+Thm.~\ref{thm:time-space} & \id{pebbling_resSpace_time_space_tradeoff}: $q((k-2s)L-1) < \text{len}$ & \textsf{CL} & \id{ResolutionSpaceTimeGrandAtlas} \\
+Thm.~\ref{thm:bonacina-php} & \id{php_resSpace_totalSpace_sharp_lb}: $\lfloor n^2/4\rfloor \le \id{resTotalSpace}$ ($\forall n$) & \textsf{CL} & \id{BonacinaTotalSpaceLowerBounds} \\
+Thm.~\ref{thm:php-dichotomy} & \id{cross_system_php_space_dichotomy}: $\CP\le 4$ vs.\ $\PCR$/$\Res$ vs.\ $\lfloor n^2/4\rfloor$ & \textsf{CL} & \id{ResolutionSpaceTimeGrandAtlas} \\
+Prop.~\ref{prop:strahler-leaves} & \id{two_pow_strahlerRank_sub_one_le_leaves}, \id{strahlerRank_le_log2_leaves} & \textsf{CF} & \id{EstebanToranStrahlerTreeSpace} \\
+Thm.~\ref{thm:strahler-eq} & \id{treeLike_formula_space_eq_strahler}: exact tree-blackboard rank & \textsf{CL} & \id{EstebanToranStrahlerTreeSpace} \\
+Thm.~\ref{thm:frege-const} & \id{frege_constant_formula_space_simulation}: $\le 5$ slots, $O(T^2)$ time & \textsf{CL} & \id{ConstantFormulaSpaceFregeAndAC0} \\
+Thm.~\ref{thm:ef-const} & \id{ef_constant_formula_space_simulation}: $\le 5$ slots, $O(T^3)$ time & \textsf{CL} & \id{ConstantFormulaSpaceFregeAndAC0} \\
+Thm.~\ref{thm:ac0-const} & \id{ac0Frege_depth_bump_constant_formula_space}: $d \to d+1$, $\le 5$ slots & \textsf{CL} & \id{ConstantFormulaSpaceFregeAndAC0} \\
+Thm.~\ref{thm:min-unsat} & \id{phpCNF_minimally_unsat}, \id{minimallyUnsat_must_download_all_clauses} & \textsf{CL} & \id{TotalSymbolSpaceLowerBoundsAndAtlas} \\
+Thm.~\ref{thm:lin-total} & \id{linear_totalSpace_of_high_clause_width_or_sensitivity} & \textsf{CL} & \id{TotalSymbolSpaceLowerBoundsAndAtlas} \\
+Thm.~\ref{thm:grand-atlas} & \id{propositional_proof_space_grand_atlas} (7-pillar unified atlas) & \textsf{CL} & \id{TotalSymbolSpaceLowerBoundsAndAtlas} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[tbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  node distance=0.40cm and 0.90cm,
+  resbox/.style={draw=blue!55!black, fill=blue!6, rounded corners=3pt, line width=0.8pt,
+                 align=center, text width=7.0cm, minimum height=0.98cm, font=\footnotesize},
+  fregbox/.style={draw=teal!60!black, fill=teal!6, rounded corners=3pt, line width=0.8pt,
+                  align=center, text width=7.0cm, minimum height=0.98cm, font=\footnotesize},
+  atlasbox/.style={draw=purple!60!black, fill=purple!7, rounded corners=3pt, line width=0.95pt,
+                   align=center, text width=7.0cm, minimum height=1.02cm, font=\footnotesize},
+  basebox/.style={draw=black!55, fill=black!4, dashed, rounded corners=3pt, line width=0.7pt,
+                  align=center, text width=14.9cm, minimum height=0.78cm, font=\footnotesize},
+  arr/.style={-{Latex[length=2.2mm,width=1.5mm]}, line width=0.8pt, draw=black!75},
+  darr/.style={-{Latex[length=2.0mm,width=1.4mm]}, line width=0.7pt, dashed, draw=black!55}
+]
+  % Left column: Resolution Space & Pebbling Stack (5 modules)
+  \node[resbox] (rcore) {\textbf{\texttt{ResolutionBlackboardSpaceCore}} (2,480L)\\
+    Weakening-free \texttt{ResConfigProof} $\leftrightarrow$ \texttt{ResSpaceProof} / \texttt{DAGRes}\\
+    Esteban--Tor\'an $\lceil\log_2(S+1)\rceil+2$ \& $n+2$ completeness};
+  \node[resbox, below=of rcore] (pbw) {\textbf{\texttt{PebblingDAGAndBWCore}} (1,719L)\\
+    \texttt{PebDAG}, \texttt{treePebDAG}, \texttt{pyrPebDAG}, \texttt{pebXorCNF} ($w \le 6$)\\
+    Black--white pebbling \& $\lfloor h/2\rfloor + 2 \le \texttt{bwPebCost}$};
+  \node[resbox, below=of pbw] (psub) {\textbf{\texttt{PebblingSubstitutionTimeSpace}} (2,883L)\\
+    $O(|V|)$ width-$\le 6$ refutation, Hall locality, XOR extraction\\
+    Space vs.\ Width ($\Omega(\log N)$ vs.\ $6$) \& \texttt{csTradeoffDAG} trade-off};
+  \node[resbox, below=of psub] (bona) {\textbf{\texttt{BonacinaTotalSpaceLowerBounds}} (1,016L)\\
+    Matching calculus, Falsification Shrinking, Width-Jump\\
+    Sharp $\lfloor n^2/4\rfloor \le \texttt{totalSpace}$ on $\PHP_n$ vs.\ $\CP \le 4$};
+  \node[atlasbox, below=of bona] (ratlas) {\textbf{\texttt{ResolutionSpaceTimeGrandAtlas}} (266L)\\
+    4-system $\PHP_n$ dichotomy ($\CP$, $\PCR$, $\Res$ clause \& total)\\
+    \texttt{resolution\_space\_time\_width\_grand\_atlas}};
+
+  % Right column: Frege / EF / AC0-Frege Space Stack (4 modules)
+  \node[fregbox, right=0.90cm of rcore] (fcore) {\textbf{\texttt{BlackboardFregeSpaceCore}} (3,474L)\\
+    Operational \texttt{Frege}, \texttt{EF}, and $\ACzero$-Frege blackboards\\
+    Choice-free soundness \& \texttt{DAGFrege} / \texttt{PEF} / $\ACzero$ bridges};
+  \node[fregbox, below=of fcore] (strah) {\textbf{\texttt{EstebanToranStrahlerTreeSpace}} (2,312L)\\
+    \texttt{BinDerivTree}, \texttt{strahlerRank}, consumptive \texttt{TreeBBDeriv}\\
+    Exact $\texttt{formulaSpace} = \texttt{strahlerRank}$ \& $+1$ tree slack};
+  \node[fregbox, below=of strah] (constf) {\textbf{\texttt{ConstantFormulaSpaceFregeAndAC0}} (3,494L)\\
+    Left-nested conjunction packing \texttt{packBlackboardConj}\\
+    Universal $\le 5$-slot $\Frege$, $\EF$, \& $\ACzero_d \to \ACzero_{d+1}$ collapse};
+  \node[atlasbox] (fatlas) at (constf |- ratlas) {\textbf{\texttt{TotalSymbolSpaceLowerBoundsAndAtlas}} (1,348L)\\
+    \texttt{MinimallyUnsat} $\PHP_n$ download ($n \le \texttt{totalSymbolSpace}$)\\
+    \texttt{propositional\_proof\_space\_grand\_atlas}};
+
+  % Shared upstream published foundation bar at bottom
+  \node[basebox, below=0.48cm of ratlas.south east, anchor=north, xshift=0.45cm] (upstream)
+    {\textbf{Shared Published Foundations:} \texttt{DAGResolutionWidthSize} $\cdot$ \texttt{BlackboardProofSpaceCore} $\cdot$ \texttt{AlgebraicVsSemiAlgebraicSpaceAtlas} ($\CP$/$\PCR$/$\Res$)\\
+     \texttt{FregeTreeAndLogDepthEquiv} $\cdot$ \texttt{ExtendedAndSubstitutionFregeCore} $\cdot$ \texttt{AC0FregeTseitinSeparations} $\cdot$ \texttt{AC0FregePHPLowerBound}};
+
+  % Vertical edges in left stack
+  \draw[arr] (rcore) -- (pbw);
+  \draw[arr] (pbw) -- (psub);
+  \draw[arr] (psub) -- (bona);
+  \draw[arr] (bona) -- (ratlas);
+
+  % Vertical edges in right stack
+  \draw[arr] (fcore) -- (strah);
+  \draw[arr] (strah) -- (constf);
+  \draw[arr] (constf) -- (fatlas);
+
+  % Gutter skip-edges (strictly disjoint outer/inner tracks)
+  \draw[arr] ([yshift=-4pt]rcore.west) -- ++(-0.34,0) |- (bona.west);
+  \draw[arr] ([yshift=4pt]rcore.west) -- ++(-0.58,0) |- (ratlas.west);
+  \draw[arr] (strah.east) -- ++(0.34,0) |- ([yshift=5pt]fatlas.east);
+  \draw[arr] (fcore.east) -- ++(0.58,0) |- ([yshift=-5pt]fatlas.east);
+
+  % Dashed foundation links (strictly bottom to atlases)
+  \draw[darr] (upstream.north -| ratlas.south) -- (ratlas.south);
+  \draw[darr] (upstream.north -| fatlas.south) -- (fatlas.south);
+\end{tikzpicture}%
+}
+\caption{Module dependency architecture across the nine Lean~4 proof-space modules ($18{,}992$ LoC). Left column: weakening-free Resolution space, black--white pebbling, XOR substitution time--space trade-offs, and Bonacina--Galesi--Thapen quadratic total space. Right column: operational Frege, $\EF$, and $\ACzero$-Frege blackboards, exact Horton--Strahler tree space, constant $\le 5$-slot collapse, and minimal-unsatisfiability symbol-space barriers.}
+\label{fig:arch}
+\end{figure}
+
+\Cref{tab:headlines} summarizes the headline theorems and their kernel-verified axiom profiles, and \Cref{fig:arch} maps the two-column module architecture. We treat scope honesty as a first-class engineering invariant (\Cref{sec:audit}): every asymptotic restriction (binary-tree $\Omega(\log N)$ versus expander $\Omega(N/\log N)$, super-linear versus super-polynomial trade-offs, initial-clause-width download for $\PHP_n$ Frege total space, depth bump $d \to d+1$, and $+1$ non-consumptive tree slack) and every external Lean~4 overlap in \texttt{cslib-frontier}~\cite{barrett2026cslib} is explicitly delineated.
+
+\section{Operational Blackboard Proof Models}\label{sec:blackboard}
+
+Proof-space lower bounds require operational semantics that record the active blackboard configuration $\mathbb{M}_t$ after every step $t \in \{0,\dots,T\}$, beginning from $\mathbb{M}_0 = \emptyset$. We formalize operational blackboards for weakening-free Resolution, Hilbert Frege, Extended Frege, and bounded-depth $\ACzero$-Frege, linking each model back to standard DAG and tree proof systems.
+
+\subsection{Weakening-Free Resolution Blackboards}
+
+In \id{PNP.ResolutionBlackboardSpaceCore}, a clause over $n$ variables is a list of signed literals $\id{Clause}\,n := \id{List}\,(\id{Lit}\,n)$ whose semantic set is $\id{clauseSet}\,c : \id{Finset}\,(\id{Lit}\,n)$. Given a blackboard configuration $\mathbb{M} : \id{List}\,(\id{Clause}\,n)$, we measure four distinct quantities:
+\begin{itemize}
+  \item \emph{Clause space} $\id{cfgResClauseSpace}(\mathbb{M})$: the number of distinct semantic clauses in $\mathbb{M}$;
+  \item \emph{Variable space} $\id{cfgResVarSpace}(\mathbb{M}) := |\id{cfgVarSet}(\mathbb{M})|$, the cardinality of all variables appearing in $\mathbb{M}$;
+  \item \emph{Total literal space} $\id{cfgResTotalSpace}(\mathbb{M})$: the sum of $|\id{clauseSet}(c)|$ over distinct clauses $c$ in $\mathbb{M}$;
+  \item \emph{Maximum width} $\id{cfgMaxWidth}(\mathbb{M}) := \max_{c \in \mathbb{M}} |\id{clauseSet}(c)|$.
+\end{itemize}
+Taking the maximum over the configuration trace $[\mathbb{M}_0, \dots, \mathbb{M}_T]$ defines the proof-level metrics \id{clauseSpace}, \id{varSpace}, \id{totalSpace}, and \id{maxWidth}, alongside step count \id{length}.
+
+\begin{definition}[Weakening-Free Blackboard Resolution]\label{def:res-config}
+A step $\id{ResConfigStep}\,n$ is one of three operations: $\id{.download}\,c$ (append an input clause $c \in \id{cnf}$), $\id{.resolve}\,v\,i_L\,i_R$ (given indices with $\langle v,\id{true}\rangle \in \mathbb{M}[i_L]$ and $\langle v,\id{false}\rangle \in \mathbb{M}[i_R]$, append the exact resolvent $\id{exactResolvent}\,c_L\,c_R\,v$ removing only the pivot literals), or $\id{.erase}\,\id{keep}$ (project $\mathbb{M}$ onto a duplicate-free list of valid indices \id{keep}). A $\id{ResConfigProof}\,\id{cnf}$ consists of a step list \id{steps}, a Boolean validity witness $\id{resConfigValid}\,\id{cnf}\,[]\,\id{steps} = \id{true}$, and a derivation of the empty clause $[] \in \id{resConfigRun}\,[]\,\id{steps}$.
+\end{definition}
+
+Unlike the weakening-enabled \id{ResSpaceProof} imported from our upstream blackboard core, \id{ResConfigProof} omits any weakening rule, matching the strict resolution calculus of Esteban and Tor\'an~\cite{esteban2001space}.
+
+\begin{theorem}[Choice-Free Soundness]\label{thm:res-sound}
+For every $\pi : \id{ResConfigProof}\,\id{cnf}$, $\id{cnf.Unsatisfiable}$ holds (\id{resConfig_sound}, axioms \texttt{[propext, Quot.sound]}), and the encoded CNF satisfies the canonical unsatisfiability predicate (\id{resConfig_sound_unSatWord}, choice-free).
+\end{theorem}
+
+\begin{theorem}[Weakening Elimination and DAG Equivalence]\label{thm:res-equiv}
+For every CNF \id{cnf}:
+\begin{enumerate}
+  \item Every $\pi : \id{ResConfigProof}\,\id{cnf}$ embeds into $\pi.\id{toResSpace} : \id{ResSpaceProof}\,\id{cnf}$ preserving step length, clause space, and total literal space identically (\id{resConfig_toResSpace_preserves}).
+  \item Conversely, every weakening-enabled $\pi : \id{ResSpaceProof}\,\id{cnf}$ compiles to a weakening-free derivation $\pi' := \id{resSpace_to_resConfig}\,\pi : \id{ResConfigProof}\,\id{cnf}$ satisfying simultaneous non-increase in length, clause space, and total space (\id{resSpace_to_resConfig_preserves}):
+  \[
+    \pi'.\id{length} \le \pi.\id{steps.length},\quad
+    \pi'.\id{clauseSpace} \le \id{resClauseSpace}\,\pi,\quad
+    \pi'.\id{totalSpace} \le \id{resTotalSpace}\,\pi.
+  \]
+  \item \id{ResConfigProof} and \id{DAGResProof} mutually simulate one another: \id{resConfig_to_dagRes_spec} preserves width and bounds DAG size by $\pi.\id{length} + 1$, while \id{dagRes_to_resConfig_spec} embeds any DAG refutation of size $S$ into length $\le S$ and clause space $\le S$.
+\end{enumerate}
+\end{theorem}
+
+Weakening elimination tracks a subclause invariant: for every clause $c$ on the weakening-enabled blackboard, the weakening-free configuration maintains a subclause $c' \subseteq c$ (with $|\id{clauseSet}\,c'| \le |\id{clauseSet}\,c|$). When a resolution step pivots on a literal absent from one subclause, that subclause already subsumes the resolvent and replaces the resolution step by an index retention, avoiding both length and total-space blowup.
+
+\begin{theorem}[Tree Pebbling and Universal Linear Clause Space]\label{thm:res-upper}
+In \id{PNP.ResolutionBlackboardSpaceCore}:
+\begin{enumerate}
+  \item Every tree-like Resolution refutation $p : \id{TreeResProof}\,\id{cnf}$ compiles to a weakening-free refutation $\pi : \id{ResConfigProof}\,\id{cnf}$ with $\pi.\id{length} \le 2 \cdot p.\id{tree.size}$ and $\pi.\id{clauseSpace} \le \lceil \log_2(p.\id{tree.leaves})\rceil + 2 \le \lceil \log_2(p.\id{tree.size} + 1)\rceil + 2$ (\id{treeRes_pebbling_space})~\cite{esteban2001space}.
+  \item Every unsatisfiable $n$-variable CNF admits a weakening-free $\pi : \id{ResConfigProof}\,\id{cnf}$ with $\pi.\id{clauseSpace} \le n + 2$ (\id{every_unsat_cnf_refutable_in_linear_clause_space})~\cite{esteban2001space}.
+\end{enumerate}
+\end{theorem}
+
+The universal $n + 2$ bound follows by constructing a semantic decision tree over the $n$ Boolean variables (of depth at most $n$, hence Horton--Strahler rank at most $n + 1$) and scheduling it with the non-consumptive $+1$ resolution buffer.
+
+\subsection{Operational Frege, Extended Frege, and \texorpdfstring{$\ACzero$}{AC0}-Frege Blackboards}
+
+In \id{PNP.BlackboardFregeSpaceCore}, we define operational blackboard models for classical Hilbert Frege (over Boolean formulas \id{BForm} with \id{bSize}), Extended Frege (over \id{PForm} with \id{formSize} and fresh extension definitions $p_j \leftrightarrow D_j$), and bounded-depth $\ACzero_d$-Frege (over XOR-free $\id{AC02Formula}\,n$ of alternation depth $\le d$).
+
+\begin{definition}[Frege, $\EF$, and $\ACzero_d$-Frege Blackboards]\label{def:frege-bb}
+Each blackboard structure pairs a step list \id{steps}, a decidable step-validity witness starting from the empty configuration $[]$, and membership of the target formula in the final configuration:
+\begin{itemize}
+  \item $\id{FregeBlackboardDeriv}\,\id{hyps}\,\id{goal}$: steps \id{FregeBBStep} are $\id{.hyp}\,\varphi$, $\id{.ax}\,a$, $\id{.mp}\,i\,j\,\id{concl}$, and $\id{.erase}\,\id{keep}$.
+  \item $\id{EFBlackboardDeriv}\,\id{hyps}\,\id{goal}$: carries a base variable index \id{base} strictly above all variables in \id{hyps} and \id{goal}; \id{EFBBStep} adds $\id{.ext}\,D$ (introducing $p_{\id{nextVar}} \leftrightarrow D$ provided $D.\id{maxVarSucc} \le \id{nextVar}$ and incrementing \id{nextVar}), Hilbert schemas (\id{axK}, \id{axS}, \id{axDN}, \id{axAndI}, \id{axAndEL}, \id{axAndER}), modus ponens, and erasure.
+  \item $\id{AC0FregeBlackboardDeriv}\,d\,\id{cnf}$: steps $\id{AC0BBStep}\,n$ include clause downloads $\id{.hyp}\,c$, depth-$\le d$ propositional axioms, \id{.mp}, unbounded-fan-in \id{.andIntro}, \id{.andElim}, \id{.andNil}, \id{.andMerge}, disjunction rules (\id{.orIntro}, \id{.orCases}, \id{.orMapHeadRotate}, \id{.orCollapse}), and $\id{.erase}\,\id{keep}$, deriving $\id{.orList}\,[]$.
+\end{itemize}
+For each derivation $\pi$, we define four exact trace maxima: deduplicated \id{formulaSpace} ($\max_t |\mathrm{dedup}(\mathbb{M}_t)|$), raw \id{slotFormulaSpace} ($\max_t |\mathbb{M}_t|$), deduplicated \id{totalSymbolSpace} ($\max_t \sum_{\varphi \in \mathrm{dedup}(\mathbb{M}_t)} \mathrm{size}(\varphi)$), and raw \id{rawTotalSymbolSpace}, together with $\id{stepTime} := |\pi.\id{steps}|$.
+\end{definition}
+
+\begin{lstlisting}[caption={Verbatim Lean~4 definitions of weakening-free \id{ResConfigStep} and \id{ResConfigProof} (\id{ResolutionBlackboardSpaceCore.lean}, L212--216, L396--399) and \id{FregeBlackboardDeriv} (\id{BlackboardFregeSpaceCore.lean}, L470--475, L546--549).},label={lst:blackboards}]
+inductive ResConfigStep (n : Nat) where
+  | download (c : Clause n)
+  | resolve (v : Fin n) (iL iR : Nat)
+  | erase (keep : List Nat)
+  deriving DecidableEq, Repr
+
+structure ResConfigProof {n : Nat} (cnf : CNF n) where
+  steps : List (ResConfigStep n)
+  valid : resConfigValid cnf [] steps = true
+  derives_nil : [] ∈ resConfigRun [] steps
+
+inductive FregeBBStep where
+  | hyp (φ : BForm)
+  | ax (a : FregeAxiom)
+  | mp (i j : Nat) (concl : BForm)
+  | erase (keep : List Nat)
+  deriving DecidableEq, Repr
+
+structure FregeBlackboardDeriv (hyps : List BForm) (goal : BForm) where
+  steps : List FregeBBStep
+  valid : fregeBBValid hyps [] steps = true
+  derives_goal : goal ∈ fregeBBRun [] steps
+\end{lstlisting}
+
+\begin{theorem}[Soundness and DAG or Bounded-Depth Equivalences]\label{thm:frege-bb}
+In \id{PNP.BlackboardFregeSpaceCore}:
+\begin{enumerate}
+  \item \id{fregeBlackboard_sound} and \id{efBlackboard_sound} prove operational semantic soundness purely choice-freely (\texttt{[propext, Quot.sound]}), and \id{ac0FregeBlackboard_sound} proves \id{cnf.Unsatisfiable} for every $\id{AC0FregeBlackboardDeriv}\,d\,\id{cnf}$.
+  \item \id{fregeBlackboard_equiv_dagFrege} gives a time-preserving equivalence between \id{FregeBlackboardDeriv} and \id{DAGFregeDeriv} over (\id{hyps}, \id{goal}): forward, $\id{stepTime} = \id{dagLines}$, $\id{formulaSpace} \le \id{dagLines}$, and $\id{totalSymbolSpace} \le \id{dagSize}$; backward, $\id{dagLines} \le \id{stepTime} + 3$.
+  \item \id{efBlackboard_equiv_pefDeriv} establishes bidirectional equivalence between \id{EFBlackboardDeriv} and standard \id{PEFDeriv} over (\id{hyps}, \id{goal}), while \id{ac0BoundedProofToAC0BB} embeds every depth-$d$ derivation in \id{AC0BoundedProof} into \id{AC0FregeBlackboardDeriv} preserving step count, formula space, and total symbol space.
+\end{enumerate}
+\end{theorem}
+
+The backward translation \id{efBlackboardToPEFDeriv} must handle $\id{EFBBStep.ext}\,D$ steps interleaved arbitrarily with inferences and erasures, whereas \id{PEFDeriv} requires a single prefix of acyclic extension definitions followed by a Hilbert derivation. Our compiler hoists all extension steps into one acyclic prefix while re-indexing blackboard slots to persistent line numbers, achieving linear line overhead $\id{efBBSchemaMax} \cdot \pi.\id{stepTime} + 3$.
+
+\section{Black--White Pebbling, Space vs.\ Width, and Time--Space Trade-Offs}\label{sec:pebbling}
+
+Resolution width never exceeds clause space plus initial width~\cite{atserias2008combinatorial}, raising the classic question whether narrow proofs are always space-efficient. Following Cook--Sethi~\cite{cook1976storage}, Loui~\cite{loui1979space}, Meyer auf der Heide~\cite{meyeraufderheide1981comparison}, Nordstr\"om~\cite{nordstrom2009narrow,nordstrom2013pebble}, and Ben-Sasson--Nordstr\"om~\cite{bensasson2008short,bensasson2011understanding}, we formalize the black--white pebble game, $2$-XOR-substituted pebbling formulas, a strict separation between clause space and width, and an unconditional Resolution time--space trade-off.
+
+\subsection{Pebbling DAGs, \texorpdfstring{$2$}{2}-XOR Contradictions, and Black--White Pebbling}
+
+\begin{definition}[Pebbling DAGs and $2$-XOR Pebbling Formulas]\label{def:peb-dag}
+In \id{PNP.PebblingDAGAndBWCore}, a \id{PebDAG} consists of $\id{numVerts} \ge 1$, a designated sink $\id{sink} : \id{Fin}\,\id{numVerts}$, and a predecessor map $\id{parents} : \id{Fin}\,\id{numVerts} \to \id{Option}\,(\id{Fin}\,\id{numVerts} \times \id{Fin}\,\id{numVerts})$ that is topologically acyclic ($u, w < v$ whenever $\id{parents}\,v = \id{some}\,(u, w)$) with distinct parents ($u \ne w$). Concrete families include the complete binary tree $\id{treePebDAG}\,h$ of height $h \ge 1$ ($2^h - 1$ vertices) and the Cook--Sethi pyramid $\id{pyrPebDAG}\,h$ ($\binom{h+1}{2}$ vertices).
+
+Given a \id{PebDAG} $G$, the $2$-XOR-substituted pebbling formula $\id{pebXorCNF}\,G : \id{CNF}\,(2 \cdot G.\id{numVerts})$ assigns two Boolean variables $(x_{v,0}, x_{v,1})$ to each vertex $v$, encoding $z_v := x_{v,0} \oplus x_{v,1}$:
+\begin{itemize}
+  \item For every source $v$ ($\id{parents}\,v = \id{none}$): clauses asserting $z_v = 1$ (two $2$-clauses).
+  \item For every internal vertex $v$ with parents $(u, w)$: the $8$ clauses of width $6$ asserting $(z_u \land z_w) \to z_v$.
+  \item For the sink $s$: two $2$-clauses asserting $z_s = 0$.
+\end{itemize}
+\end{definition}
+
+\begin{proposition}[Width and Unsatisfiability of \id{pebXorCNF}]\label{prop:pebxor-basic}
+For every \id{PebDAG} $G$, the formula \id{pebXorCNF}~$G$ has width at most $6$ (\id{cnfWidth_pebXorCNF_le_6}, choice-free), length at most $8 \cdot G.\id{numVerts} + 2$, and is unsatisfiable (\id{pebXorCNF_unsat}).
+\end{proposition}
+
+A black--white pebbling configuration $\id{BWPebConfig}\,G$ stores finite sets of black pebbles $B$ and white pebbles $W$ ($\id{card} := |B \cup W|$). Valid transitions $\id{BWPebStep}\,G$ allow placing a black pebble on $v$ when all parents of $v$ carry a pebble, removing any black pebble, placing a white pebble on any vertex, or removing a white pebble from $v$ when all parents of $v$ carry a pebble. A complete trace $\id{BWPebTrace}\,G$ starts and ends at $(\emptyset, \emptyset)$ and pebbles \id{G.sink} at some step. Its minimum peak pebble count is defined via
+\[
+  \id{bwPebCost}(G) := \inf\bigl\{ s \in \mathbb{N} \;\big|\; \exists\, \mathrm{tr} : \id{BWPebTrace}\,G,\; \mathrm{tr}.\id{peak} \le s \bigr\}.
+\]
+This \id{sInf} definition in \id{PebblingDAGAndBWCore.lean} (L540) is the \emph{sole} \id{noncomputable} declaration across all nine modules ($1/5{,}425$).
+
+\begin{theorem}[Black--White Pebbling Lower Bound on Complete Binary Trees]\label{thm:bw-tree}
+For every height $h \ge 2$,
+\[
+  \lfloor h / 2 \rfloor + 2 \;\le\; \id{bwPebCost}(\id{treePebDAG}\,h)
+\]
+(\id{bwPeb_tree_lower_bound}, formalizing Loui~\cite{loui1979space} and Meyer auf der Heide~\cite{meyeraufderheide1981comparison}).
+\end{theorem}
+
+The proof tracks, for each subtree $T_v$, the earliest step where a closed pebble cut separates the leaves of $T_v$ from its root, inductively exhibiting a step where one child subtree holds a pebble while the other child subtree simultaneously reaches its own recursive black--white pebbling peak.
+
+\subsection{Linear-Length Constant-Width Refutations and Hall Locality}
+
+In \id{PNP.PebblingSubstitutionTimeSpace}, we first build an explicit linear-length, width-$\le 6$ refutation of $\id{pebXorCNF}\,G$ for \emph{every} \id{PebDAG} $G$ by sweeping vertices in topological order and deriving the two $2$-clauses encoding $z_v = 1$ from $(z_u = 1, z_w = 1)$ using at most $26$ resolution steps per vertex.
+
+\begin{proposition}[Linear-Length Constant-Width Upper Bound]\label{prop:pebxor-upper}
+For every $G : \id{PebDAG}$, there exists $\pi : \id{ResConfigProof}\,(\id{pebXorCNF}\,G)$ with $\pi.\id{length} \le 26 \cdot G.\id{numVerts} + 5$ and $\pi.\id{maxWidth} \le 6$ (\id{pebXorCNF_linear_length_const_width}).
+\end{proposition}
+
+To prove clause-space lower bounds, we map each blackboard configuration $\mathbb{M}$ of $\id{pebXorCNF}\,G$ to the set $\id{SatXOR}(\mathbb{M})$ of vertex truth assignments $z : \id{Fin}\,G.\id{numVerts} \to \id{Bool}$ that lift to a satisfying assignment $(x_{v,0}, x_{v,1})$ of $\mathbb{M}$ with $x_{v,0} \oplus x_{v,1} = z_v$. Because each clause $c \in \mathbb{M}$ can be falsified by fixing at most one vertex's pair $(x_{v,0}, x_{v,1})$ per clause via a bipartite matching (a finite instance of Hall's marriage theorem), membership in $\id{SatXOR}(\mathbb{M})$ depends on at most $\id{cfgResClauseSpace}(\mathbb{M})$ vertices.
+
+\begin{lemma}[Finite Hall Locality and XOR Refutation Extraction]\label{lem:hall-xor}
+For every $G : \id{PebDAG}$:
+\begin{enumerate}
+  \item (\id{satXOR_hall_local}) For any clause list $\mathbb{M}$ over $2|V|$ variables, there exists a vertex support $S \subseteq V$ with $|S| \le \id{cfgResClauseSpace}(\mathbb{M})$ such that whenever $z, z' : V \to \id{Bool}$ agree on $S$ and $z \in \id{SatXOR}(\mathbb{M})$, then $z' \in \id{SatXOR}(\mathbb{M})$.
+  \item (\id{resConfig_to_xorRefutation}) Every $\pi : \id{ResConfigProof}\,(\id{pebXorCNF}\,G)$ induces a semantic $\id{ref} : \id{XORRefutation}\,G$ of identical step length ($\id{ref.len} = \pi.\id{length}$) and maximum support size ($\id{ref.maxSpace} = \pi.\id{clauseSpace}$).
+\end{enumerate}
+\end{lemma}
+
+\subsection{Clause Space Strictly Exceeds Width and Time--Space Trade-Offs}
+
+Applying \Cref{lem:hall-xor} to $\id{treePebDAG}\,h$ via a subtree-cut potential yields a direct lower bound $\lfloor h / 2\rfloor \le \pi.\id{clauseSpace}$ on every Resolution refutation of $\id{pebXorCNF}\,(\id{treePebDAG}\,h)$, lifting across \Cref{thm:res-equiv} to weakening-enabled \id{ResSpaceProof}.
+
+\begin{theorem}[Strict Separation of Clause Space from Resolution Width]\label{thm:space-vs-width}
+For every threshold $W \in \mathbb{N}$, setting $h := 2W + 2$ and $G := \id{treePebDAG}\,h$ (so $N = |V| = 2^h - 1$), the formula $\id{pebXorCNF}\,G$ satisfies (\id{clauseSpace_strictly_exceeds_width_with_witness}):
+\begin{enumerate}
+  \item $\id{cnfWidth}\,(\id{pebXorCNF}\,G) \le 6$ and $\id{CNF.Unsatisfiable}\,(\id{pebXorCNF}\,G)$;
+  \item there exist $p_1 : \id{ResConfigProof}\,(\id{pebXorCNF}\,G)$ with $p_1.\id{length} \le 26 N + 5$, $p_1.\id{maxWidth} \le 6$, and $p_{\mathrm{dag}} : \id{DAGResProof}\,(\id{pebXorCNF}\,G)$ with $p_{\mathrm{dag}}.\id{size} \le 26 N + 6$, $p_{\mathrm{dag}}.\id{width} \le 6$;
+  \item every weakening-free refutation $\pi$ of \id{pebXorCNF}~$G$ satisfies $W < \pi.\id{clauseSpace}$, and every weakening-enabled $\pi$ in \id{ResSpaceProof} satisfies $W < \id{resClauseSpace}\,\pi$.
+\end{enumerate}
+\end{theorem}
+
+Because $W$ is arbitrary while width stays bounded by $6$, \Cref{thm:space-vs-width} rules out any upper bound of the form $\mathrm{ClauseSpace} \le f(\mathrm{Width})$, mechanizing Nordstr\"om's separation~\cite{nordstrom2009narrow} on complete binary trees ($\mathrm{ClauseSpace} = \Omega(\log N)$ versus $\mathrm{Width} \le 6$; see \Cref{sec:audit} for the asymptotic distinction from Ben-Sasson--Nordstr\"om's $\Omega(N / \log N)$ expander separation~\cite{bensasson2008short}).
+
+To obtain an unconditional time--space trade-off, we construct $\id{csTradeoffDAG}\,k\,L\,m$ ($k \ge 2$, $L \ge 1$, $m \ge 1$) on $N = 1 + k(L+1) + mk$ vertices: a single base source, $k$ disjoint directed chains of length $L + 1$, and a spine of $m$ sequential blocks of $k$ vertices where the $i$-th vertex of every spine block queries the output of chain $i$ alongside the preceding spine vertex.
+
+\begin{theorem}[Unconditional Resolution Time--Space Trade-Off]\label{thm:time-space}
+For all $k \ge 2$, $L \ge 1$, and $m \ge 1$, let $G := \id{csTradeoffDAG}\,k\,L\,m$. Then $\id{pebXorCNF}\,G$ is an unsatisfiable $6$-CNF on $2N = 2(1 + k(L+1) + mk)$ variables such that (\id{pebbling_resolution_time_space_tradeoff}, \id{pebbling_resSpace_time_space_tradeoff}):
+\begin{enumerate}
+  \item there exists a linear-length, constant-width refutation $p_1 : \id{ResConfigProof}\,(\id{pebXorCNF}\,G)$ with $p_1.\id{length} \le 26 N + 5$ and $p_1.\id{maxWidth} \le 6$;
+  \item there exists a constant-space, constant-width refutation $p_2 : \id{ResConfigProof}\,(\id{pebXorCNF}\,G)$ with $p_2.\id{clauseSpace} \le 34$ and $p_2.\id{maxWidth} \le 6$ (\id{csTradeoff_const_space});
+  \item for every refutation $\pi$ (either \id{ResConfigProof} with $s = \pi.\id{clauseSpace}$ or \id{ResSpaceProof} with $s = \id{resClauseSpace}\,\pi$) and every $q \in \mathbb{N}$ satisfying $q \cdot (2s) < m$,
+  \[
+    q \cdot \bigl((k - 2s) \cdot L - 1\bigr) \;<\; \mathrm{length}(\pi).
+  \]
+\end{enumerate}
+\end{theorem}
+
+The constant-space witness \id{csTradeoff_const_space} marches step by step down the spine, recomputing each needed chain from its source in constant memory (at most $34$ clauses simultaneously) and immediately erasing intermediate chain clauses. Conversely, in any refutation of clause space $s < k/2$, Hall locality limits the number of chains simultaneously remembered across the boundary of each of the $q$ spine epochs to at most $2s$, forcing at least $k - 2s$ chains of length $L$ to be re-derived from scratch in every epoch. Choosing $k = 4s$ and $L = m = \Theta(N / k)$ with $q = \lfloor (m-1)/(2s)\rfloor$ gives a super-linear multiplicative trade-off $\mathrm{length}(\pi) = \Omega(mL) = \Omega(N^2 / (ks))$ whenever space drops below $k/2$.
+
+\section{Sharp Quadratic Total Space and Cross-System Dichotomy}\label{sec:bonacina}
+
+Clause space counts active clauses regardless of their width, so a configuration containing $n$ clauses of width $n$ has linear clause space $n$ yet quadratic total literal space $n^2$. In \id{PNP.BonacinaTotalSpaceLowerBounds}, we formalize the matching-calculus method of Bonacina, Galesi, and Thapen~\cite{bonacina2016total} to prove an unconditional sharp quadratic lower bound on the total literal space of every Resolution refutation of the pigeonhole principle $\id{phpCNF}\,n$ (which encodes $n+1$ pigeons mapped into $n$ holes over $(n+1)n$ variables).
+
+\subsection{Partial Matching Calculus, Falsification Shrinking, and Width-Jump}
+
+A partial matching $M \subseteq \id{Fin}\,(n+1) \times \id{Fin}\,n$ ($\id{IsPMatching}\,n\,M$) assigns distinct pigeons to distinct holes; a full matching $\sigma$ ($\id{IsFullMatching}\,n\,\sigma$) additionally has $|\sigma| = n$ and determines a total Boolean assignment $\id{matchAssign}\,n\,\sigma$. We say that $M$ \emph{falsifies} a clause $c$ ($\id{matchFalsifies}\,n\,M\,c$) if every full matching $\sigma \supseteq M$ falsifies $c$, and that $M$ \emph{satisfies a literal} of $c$ ($\id{matchSatLit}\,n\,M\,c$) if some literal in $c$ is forced true by $M$. Defining $\id{inMatchW}\,n\,k\,c$ to mean that every partial matching $M$ of size at most $k$ fails to falsify $c$, we formalize the two key combinatorial engines of Bonacina, Galesi, and Thapen~\cite{bonacina2016total}:
+
+\begin{lemma}[Falsification Shrinking and Width-Jump]\label{lem:bonacina-shrink}
+In \id{PNP.BonacinaTotalSpaceLowerBounds}:
+\begin{enumerate}
+  \item (\id{matchFalsifies_shrink}) If $\id{IsPMatching}\,n\,M$, $|M| \le n - 1$, and $\id{matchFalsifies}\,n\,M\,c$, then there exists a sub-matching $M' \subseteq M$ with $|M'| \le |\id{clauseSet}\,c|$ that still satisfies $\id{matchFalsifies}\,n\,M'\,c$.
+  \item (\id{inMatchW_width_jump}) If $k \le n - 1$, $|\id{clauseSet}\,c| \le k$, and $\id{inMatchW}\,n\,k\,c$, then $\id{inMatchW}\,n\,(n - 1)\,c$.
+\end{enumerate}
+\end{lemma}
+
+Intuitively, a narrow clause $c$ of width $\le k$ cannot suddenly become falsified by a matching of size between $k + 1$ and $n - 1$: any such falsifying matching can be shrunk to size at most $|\id{clauseSet}\,c| \le k$ by retaining at most one edge per negative literal (which forces that literal false) and observing that positive literals remain falsified on all full extensions once their pigeon or hole is blocked. Thus, along a blackboard refutation of $\id{phpCNF}\,n$, a family of partial matchings can be maintained to satisfy every clause on the blackboard while avoiding any wide-clause collapse until total literal space crosses $\lfloor n^2 / 4\rfloor$.
+
+\begin{theorem}[Sharp Quadratic Total-Space Lower Bound on $\PHP_n$]\label{thm:bonacina-php}
+For every $n \in \mathbb{N}$:
+\begin{enumerate}
+  \item Every weakening-enabled $\pi : \id{ResSpaceProof}\,(\id{phpCNF}\,n)$ satisfies $\lfloor n^2 / 4\rfloor \le \id{resTotalSpace}\,\pi$ (\id{php_resSpace_totalSpace_sharp_lb}), and hence $\lfloor n^2 / 64\rfloor \le \id{resTotalSpace}\,\pi$ (\id{php_resSpace_totalSpace_quadratic_lb}).
+  \item Every weakening-free $\pi : \id{ResConfigProof}\,(\id{phpCNF}\,n)$ satisfies $\lfloor n^2 / 4\rfloor \le \pi.\id{totalSpace}$ (\id{php_totalSpace_sharp_lb}), and for $n \ge 8$, $\lfloor n^2 / 64\rfloor \le \pi.\id{totalSpace}$ (\id{php_totalSpace_quadratic_lb}).
+\end{enumerate}
+\end{theorem}
+
+The sharp bound $\lfloor n^2 / 4\rfloor$ holds unconditionally for \emph{all} $n \in \mathbb{N}$ (for $n \le 1$, $\lfloor n^2/4\rfloor = 0$ is immediate; for $n \ge 2$, the matching-family invariant enforces a configuration whose clause widths sum to at least $\sum_{j=0}^{\lfloor n/2\rfloor - 1} (n - 2j) \ge \lfloor n^2/4\rfloor$).
+
+\subsection{Cross-System Space Dichotomy and Resolution Grand Atlas}
+
+Pairing \Cref{thm:bonacina-php} with our upstream formalizations of Cutting Planes space~\cite{galesi2015space}, Polynomial Calculus Resolution monomial space~\cite{filmus2015space,galesi2025polynomial}, and Bonacina's width-squared total-space bound~\cite{bonacina2016width} yields a complete four-system space hierarchy on a single formula family, $\id{phpCNF}\,n$.
+
+\begin{theorem}[$\CP$ Constant Line Space vs.\ Resolution Quadratic Total Space]\label{thm:cp-vs-res}
+For every $n \in \mathbb{N}$, there exists a Cutting Planes refutation $\pi_{\mathrm{cp}} : \id{CPSpaceProof}\,(\id{phpCNF}\,n)$ with $\id{steps.length} \le 12(n+1)^3 + 20$, line space $\id{cpLineSpace}\,\pi_{\mathrm{cp}} \le 4$, and maximum coefficient $\le n + 1$, whereas every Resolution refutation (\id{ResSpaceProof} or \id{ResConfigProof}) requires total literal space at least $\lfloor n^2/4\rfloor$ (\id{cp_const_line_space_vs_res_quadratic_total_space}).
+\end{theorem}
+
+\begin{theorem}[Cross-System $\PHP_n$ Dichotomy and Resolution Space--Time--Width Atlas]\label{thm:php-dichotomy}
+In \id{PNP.ResolutionSpaceTimeGrandAtlas}:
+\begin{enumerate}
+  \item (\id{cross_system_php_space_dichotomy}) For every $n \in \mathbb{N}$, $\id{phpCNF}\,n$ simultaneously exhibits: (i)~$\CP$ line space $\le 4$ in $\le 12(n+1)^3 + 20$ steps with coefficients $\le n+1$; (ii)~$\PCR_{\mathbb{F}}$ monomial space $> \lfloor n/4\rfloor$ over every field $\mathbb{F}$; (iii)~Resolution clause space $> \lfloor n/4\rfloor - 6$; and (iv)~Resolution total literal space $\ge \lfloor n^2/4\rfloor$ in both \id{ResSpaceProof} and \id{ResConfigProof}.
+  \item (\id{resolution_space_time_width_grand_atlas}) Synthesizes all five resolution space pillars in one kernel-checked theorem: universal $n+2$ clause space and tree pebbling (\Cref{thm:res-upper}), black--white pebbling and strict space-vs.-width separation (\Cref{thm:bw-tree,thm:space-vs-width}), unconditional \id{csTradeoffDAG} time--space trade-offs (\Cref{thm:time-space}), sharp $\lfloor n^2/4\rfloor$ $\PHP_n$ total space (\Cref{thm:bonacina-php}) plus Bonacina's general $(w-k)^2/8$ width-squared bridge, and the four-system $\PHP_n$ and $3$-CNF expander Tseitin~\cite{tseitin1983complexity,urquhart1987hard} separations.
+\end{enumerate}
+\end{theorem}
+
+\begin{lstlisting}[caption={Verbatim Lean~4 statement of the four-system $\PHP_n$ space dichotomy (\id{ResolutionSpaceTimeGrandAtlas.lean}, L140--150).},label={lst:dichotomy}]
+theorem cross_system_php_space_dichotomy (n : Nat) :
+    (∃ π_cp : CPSpaceProof (phpCNF n),
+      π_cp.steps.length ≤ 12 * (n + 1) ^ 3 + 20 ∧
+      cpLineSpace π_cp ≤ 4 ∧
+      cpTraceMaxCoeff [] π_cp.steps ≤ n + 1) ∧
+    (∀ (F : Type) [Field F] (π_pcr : PCRSpaceProof F (phpCNF n)),
+      n / 4 < pcrMonomialSpace π_pcr) ∧
+    (∀ π_res : ResSpaceProof (phpCNF n),
+      n / 4 < resClauseSpace π_res + 6 ∧ n ^ 2 / 4 ≤ resTotalSpace π_res) ∧
+    (∀ π_cfg : ResConfigProof (phpCNF n),
+      n / 4 < π_cfg.clauseSpace + 6 ∧ n ^ 2 / 4 ≤ π_cfg.totalSpace)
+\end{lstlisting}
+
+\section{Exact Horton--Strahler Tree Space and Constant-Slot Frege Collapse}\label{sec:frege-space}
+
+Turning from Resolution to stronger propositional calculi, we separate two distinct regimes: \emph{tree-like} blackboard derivations, where formula count is governed exactly by the Horton--Strahler number of the underlying derivation tree~\cite{strahler1952hypsometric,sethi1970generation,esteban2001space,esteban2003combinatorial}, and \emph{unrestricted DAG} blackboard derivations in Frege, Extended Frege, and depth-bumped $\ACzero$-Frege, where conjunction packing collapses formula count to a universal constant of at most $5$ slots~\cite{alekhnovich2002space,filmus2015space}.
+
+\subsection{Exact Horton--Strahler Characterization of Tree-Like Space}
+
+In \id{PNP.EstebanToranStrahlerTreeSpace}, we abstract binary derivation trees polymorphically as $\id{BinDerivTree}\,\alpha$ with constructors $\id{.leaf}\,v$ and $\id{.node}\,v\,l\,r$, parameterized by local validity predicates $\id{isLeaf} : \alpha \to \id{Bool}$ and $\id{isNode} : \alpha \to \alpha \to \alpha \to \id{Bool}$. The \emph{Horton--Strahler rank} is defined recursively by
+\begin{align*}
+  \id{strahlerRank}(\id{.leaf}\,v) &:= 1, \\
+  \id{strahlerRank}(\id{.node}\,v\,l\,r) &:=
+  \begin{cases}
+    \id{strahlerRank}(l) + 1 & \text{if } \id{strahlerRank}(l) = \id{strahlerRank}(r),\\
+    \max(\id{strahlerRank}(l), \id{strahlerRank}(r)) & \text{otherwise.}
+  \end{cases}
+\end{align*}
+
+\begin{proposition}[Exponential Leaf Bound for Strahler Rank]\label{prop:strahler-leaves}
+For every $t : \id{BinDerivTree}\,\alpha$, $2^{\id{strahlerRank}(t) - 1} \le t.\id{leaves}$ (\id{two_pow_strahlerRank_sub_one_le_leaves}) and $\id{strahlerRank}(t) \le \lfloor \log_2(t.\id{leaves})\rfloor + 1$ (\id{strahlerRank_le_log2_leaves}), both proved purely choice-freely (\texttt{[propext, Quot.sound]}).
+\end{proposition}
+
+To characterize tree-like blackboard space without any additive slack, we model a \emph{consumptive} tree blackboard $\id{TreeBBDeriv}\,\id{isLeaf}\,\id{isNode}\,\id{goal}$ whose steps $\id{TreeBBStep}\,\alpha$ are $\id{.download}\,\id{val}$, $\id{.infer}\,i\,j\,\id{concl}$ (which atomically deletes distinct slots $i \ne j$ and appends \id{concl} provided $\id{isNode}\,\id{cfg}[i]\,\id{cfg}[j]\,\id{concl} = \id{true}$), and $\id{.drop}\,i$.
+
+\begin{theorem}[Esteban--Tor\'an Exact Tree-Space Equivalence]\label{thm:strahler-eq}
+For every predicate pair $(\id{isLeaf}, \id{isNode})$ over any type $\alpha$ (\id{treeLike_formula_space_eq_strahler}):
+\begin{enumerate}
+  \item (\emph{Optimal bottom-up scheduling}, \id{treeProof_scheduled_in_strahler_space}) Every valid $t : \id{BinDerivTree}\,\alpha$ admits a consumptive derivation $\pi : \id{TreeBBDeriv}\,\id{isLeaf}\,\id{isNode}\,t.\id{root}$ achieving exact formula space $\pi.\id{formulaSpace} = \id{strahlerRank}(t)$ and step count $\pi.\id{stepTime} = t.\id{nodeCount}$.
+  \item (\emph{Creation-history lower bound}, \id{strahler_lower_bound_treeBlackboard}) Every consumptive derivation $\pi : \id{TreeBBDeriv}\,\id{isLeaf}\,\id{isNode}\,\id{goal}$ extracts a valid binary derivation tree $t : \id{BinDerivTree}\,\alpha$ with $t.\id{root} = \id{goal}$ and $\id{strahlerRank}(t) \le \pi.\id{formulaSpace}$.
+\end{enumerate}
+\end{theorem}
+
+The upper bound evaluates the higher-Strahler-rank child first (leaving its root in a single slot while evaluating the lighter sibling, matching the Sethi--Ullman register-allocation algorithm~\cite{sethi1970generation}). The lower bound tracks a creation-history invariant pairing every live blackboard slot with the valid derivation tree that produced it, proving by induction over the step trace that the peak slot count bounds the Strahler rank of every tree built along the trace.
+
+\begin{corollary}[Logarithmic Tree Simulation with $+1$ Non-Consumptive Slack and Tight Witness]\label{cor:strahler-cor}
+In \id{PNP.EstebanToranStrahlerTreeSpace}:
+\begin{enumerate}
+  \item Every $\pi : \id{TreeFregeProof}\,\varphi$ compiles to $b : \id{FregeBlackboardDeriv}\,[]\,\varphi$ satisfying $\id{formulaSpace} \le \id{slotFormulaSpace} \le \id{strahlerRank}(\id{treeFregeToBinTree}\,\pi) + 1 \le \lfloor \log_2(\pi.\id{treeSize})\rfloor + 2$ and $\id{stepTime} \le 2\cdot \pi.\id{treeSize}$ (\id{treeFrege_space_le_log_size}).
+  \item Every tree refutation $\pi : \id{TreeResProof}\,\id{cnf}$ compiles to $b : \id{ResSpaceProof}\,\id{cnf}$ (\id{treeRes_space_le_log_size}) with $\id{steps.length} \le 2\cdot \pi.\id{tree.size}$ and
+  \[
+    \id{resClauseSpace}\,b \;\le\; \id{strahlerRank}(\id{treeResToBinTree}\,\pi.\id{tree}) + 1 \;\le\; \lfloor \log_2(\pi.\id{tree.leaves})\rfloor + 2.
+  \]
+  \item For every $k \in \mathbb{N}$, the complete binary tree of height $k$ ($2^k$ leaves) has exact consumptive tree-blackboard space $k + 1 = \lfloor \log_2(2^k)\rfloor + 1$ (\id{completeBinaryTree_requires_log_treeSpace}), and the Hilbert proof family \id{completeFregeProof}~$k$ attains exact Strahler rank $k + 1$ on $2^{k+1} - 1$ leaves (\id{completeFregeProof_strahler_and_leaves}).
+\end{enumerate}
+\end{corollary}
+
+The explicit $+1$ slack in \id{treeFrege_space_le_log_size} and \id{treeRes_space_le_log_size} reflects the operational difference between consumptive \id{TreeBBStep.infer} (which reclaims both premise slots atomically) and standard non-consumptive \id{FregeBBStep.mp} or \id{ResSpaceStep.resolve} (which must write the conclusion into a fresh slot before a subsequent \id{.erase} step deletes the premises).
+
+\subsection{Universal \texorpdfstring{$\le 5$}{<= 5}-Slot Collapse for Frege, Extended Frege, and \texorpdfstring{$\ACzero$}{AC0}-Frege}
+
+Once DAG reuse and conjunction connectives are available, formula-count space collapses completely. In \id{PNP.ConstantFormulaSpaceFregeAndAC0}, we maintain all previously derived lines $[\varphi_0,\dots,\varphi_{t-1}]$ inside a single left-nested rolling conjunction slot
+\[
+  \id{packBlackboardConj}([\varphi_0,\dots,\varphi_{t-1}]) \;:=\; \bigl(\cdots((\top \land \varphi_0) \land \varphi_1)\cdots \land \varphi_{t-1}\bigr).
+\]
+Appending a newly derived formula $\varphi_t$ takes one conjunction-introduction macro using constant scratch space; fetching any prior line $\varphi_i$ walks down the left spine with \id{axAndEL} followed by one \id{axAndER}, keeping both deduplicated formula count and peak raw slot count bounded by $5$.
+
+\begin{theorem}[Universal $\le 5$-Slot Frege Collapse]\label{thm:frege-const}
+In \id{PNP.ConstantFormulaSpaceFregeAndAC0}:
+\begin{enumerate}
+  \item (\id{frege_constant_formula_space_simulation}) Every $\pi : \id{DAGFregeDeriv}\,\id{hyps}\,\id{goal}$ of $T = \pi.\id{dagLines}$ lines and total size $S = \pi.\id{dagSize}$ compiles to $b : \id{FregeBlackboardDeriv}\,\id{hyps}\,\id{goal}$ satisfying:
+  \begin{align*}
+    b.\id{formulaSpace} &\le b.\id{slotFormulaSpace} \le 5,\\
+    b.\id{stepTime} &\le 6 T^2 + 15 T + 4, \qquad
+    b.\id{totalSymbolSpace} \le 40 S + 35.
+  \end{align*}
+  \item Every \id{FregeBlackboardDeriv}, \id{DAGFregeProof}, and \id{TreeFregeProof} compiles to a \id{FregeBlackboardDeriv} with \id{formulaSpace} $\le$ \id{slotFormulaSpace} $\le 5$ (\id{frege_constant_formula_space_completeness}).
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Universal $\le 5$-Slot Extended Frege Collapse]\label{thm:ef-const}
+In \id{PNP.ConstantFormulaSpaceFregeAndAC0}:
+\begin{enumerate}
+  \item (\id{ef_constant_formula_space_simulation}) Every $\pi : \id{EFBlackboardDeriv}\,\id{hyps}\,\id{goal}$ of step count $T = \pi.\id{stepTime}$ and raw total symbol space $W = \pi.\id{rawTotalSymbolSpace}$ compiles directly (preserving all interleaved extension definitions $\id{.ext}\,D$ and erasures) to $b : \id{EFBlackboardDeriv}\,\id{hyps}\,\id{goal}$ satisfying:
+  \begin{align*}
+    b.\id{formulaSpace} &\le b.\id{slotFormulaSpace} \le 5,\\
+    b.\id{stepTime} &\le 3 T^3 + 6 T^2 + 11 T + 7, \qquad
+    b.\id{totalSymbolSpace} \le 70 W + 85.
+  \end{align*}
+  \item (\id{ef_constant_formula_space_completeness}) Every $\id{PEFDeriv}\,\id{hyps}\,\id{goal}$, and every semantically valid entailment $\id{hyps} \models \id{goal}$, admits an $\id{EFBlackboardDeriv}\,\id{hyps}\,\id{goal}$ with $\id{formulaSpace} \le \id{slotFormulaSpace} \le 5$.
+\end{enumerate}
+\end{theorem}
+
+In bounded-depth $\ACzero_d$-Frege, a left-nested binary conjunction tree would raise formula depth by $T$. Instead, we exploit unbounded-fan-in conjunctions $\id{.andList}\,\id{rawCfg}$: wrapping the entire active depth-$\le d$ blackboard inside a single outer \id{.andList} increases alternation depth by exactly $1$ ($d \to d + 1$), while incremental \id{andNil}, \id{andMerge}, \id{orMapHeadRotate}, and \id{orCollapse} simulate every depth-$d$ step in at most $5$ slots.
+
+\begin{theorem}[Depth-Bump $\ACzero_d \to \ACzero_{d+1}$ Constant-Slot Collapse]\label{thm:ac0-const}
+Every depth-$d$ derivation $\pi$ in \id{AC0FregeBlackboardDeriv} over \id{cnf} of step count $T = \pi.\id{stepTime}$ and raw total symbol space $W = \pi.\id{rawTotalSymbolSpace}$ compiles to a depth-$(d + 1)$ derivation $b$ in \id{AC0FregeBlackboardDeriv} satisfying (\id{ac0Frege_depth_bump_constant_formula_space}):
+\begin{align*}
+  b.\id{formulaSpace} &\le b.\id{slotFormulaSpace} \le 5,\\
+  b.\id{stepTime} &\le T(4W + 9) + 3, \qquad
+  b.\id{totalSymbolSpace} \le 5W^2 + 5W + 5.
+\end{align*}
+\end{theorem}
+
+\section{Minimal Unsatisfiability, Total Symbol-Space Barriers, and Grand Synthesis}\label{sec:total-space}
+
+Because \Cref{thm:frege-const,thm:ef-const,thm:ac0-const} collapse formula count to $5$ across Frege, $\EF$, and $\ACzero_{d+1}$-Frege, meaningful memory lower bounds in these systems must target \emph{total symbol space}. In \id{PNP.TotalSymbolSpaceLowerBoundsAndAtlas}, we isolate minimal unsatisfiability as a structural mechanism that enforces unconditional total-symbol-space and step-time lower bounds across all three blackboard systems simultaneously, and we synthesize these bounds with our quadratic Resolution and algebraic or semi-algebraic space separations.
+
+\subsection{Mandatory Clause Downloads on Minimally Unsatisfiable CNFs}
+
+A clause $c \in \id{cnf}$ is \emph{essential} ($\id{ClauseEssential}\,\id{cnf}\,c$) if deleting all occurrences of $c$ from \id{cnf} yields a satisfiable formula; \id{cnf} is \emph{minimally unsatisfiable} ($\id{MinimallyUnsat}\,\id{cnf}$) if it is unsatisfiable and every $c \in \id{cnf}$ is essential.
+
+\begin{theorem}[Mandatory Clause Download and Minimal Unsatisfiability of $\PHP_n$]\label{thm:min-unsat}
+The following hold in \id{PNP.TotalSymbolSpaceLowerBoundsAndAtlas}:
+\begin{enumerate}
+  \item If \id{cnf} satisfies \id{MinimallyUnsat}, then every refutation $\pi$ of \id{cnf} in \id{FregeBlackboardDeriv}, \id{EFBlackboardDeriv}, or depth-$d$ \id{AC0FregeBlackboardDeriv} must execute a \id{.hyp} download step for every clause $c \in \id{cnf}$ (\id{minimallyUnsat_must_download_all_clauses}). Because clause encodings \id{clauseToBalBForm}, \id{clauseToPForm}, and \id{clauseToAC02} are injective and have symbol size at least $c.\id{length}$, every refutation satisfies
+  \[
+    \forall c \in \id{cnf},\quad c.\id{length} \le \pi.\id{totalSymbolSpace},
+    \qquad\text{and}\qquad
+    |\id{dedupLits}(\id{cnf})| \le \pi.\id{stepTime}.
+  \]
+  \item (\id{phpCNF_minimally_unsat}) For every $n \in \mathbb{N}$, $\id{phpCNF}\,n$ is duplicate-free (\id{phpCNF_nodup}) and minimally unsatisfiable: deleting any totality clause leaves a bijection between the remaining $n$ pigeons and $n$ holes, while deleting any injectivity clause $(\neg x_{i_1,j_0} \lor \neg x_{i_2,j_0})$ lets pigeons $i_1, i_2$ share hole $j_0$ and bijects the remaining $n - 1$ pigeons into the remaining $n - 1$ holes.
+\end{enumerate}
+\end{theorem}
+
+\subsection{Linear Frege Download Bounds vs.\ Quadratic Resolution Total Space}
+
+Combining \Cref{thm:min-unsat} with the width-$n$ totality clauses of $\id{phpCNF}\,n$ and our earlier width-squared Resolution total-space theorem on explicit $3$-CNF expander Tseitin formulas~\cite{tseitin1983complexity,urquhart1987hard,bonacina2016width} gives the following composite barrier.
+
+\begin{theorem}[Linear Initial-Width Frege Barriers and Quadratic Expander-Tseitin Resolution Total Space]\label{thm:lin-total}
+In \id{PNP.TotalSymbolSpaceLowerBoundsAndAtlas} (\id{linear_totalSpace_of_high_clause_width_or_sensitivity}):
+\begin{enumerate}
+  \item For every minimally unsatisfiable \id{cnf} containing a clause of width $\ge W$, every $\Frege$, $\EF$, and $\ACzero_d$-Frege blackboard refutation satisfies $W \le \id{totalSymbolSpace}$ and $|\id{dedupLits}(\id{cnf})| \le \id{stepTime}$.
+  \item On $\id{phpCNF}\,n$ ($\forall n \in \mathbb{N}$), every $\Frege$, $\EF$, and $\ACzero_d$-Frege blackboard refutation satisfies $n \le \id{totalSymbolSpace}$ and $|\id{phpCNF}\,n| \le \id{stepTime}$, whereas $\CP$ refutes $\id{phpCNF}\,n$ in $\le 4$ lines and $\le 12(n+1)^3 + 20$ steps.
+  \item For every $k$-CNF whose \id{DAGResProof} width is at least $w \ge k$, every $\pi_{\mathrm{res}} : \id{ResSpaceProof}\,\id{cnf}$ satisfies $\lfloor (w - k)^2 / 8\rfloor \le \id{resTotalSpace}\,\pi_{\mathrm{res}}$ and $w - k \le \id{resClauseSpace}\,\pi_{\mathrm{res}}$~\cite{atserias2008combinatorial,bonacina2016width}. In particular, for every $m \ge 1208$, the explicit $3$-CNF \id{expanderTseitin3CNF} admits a $\le 5$-line $\CP$ refutation while every \id{ResSpaceProof} requires clause space $\ge \lfloor m/4832\rfloor - 3$ and quadratic total space $\ge \lfloor(\lfloor m/4832\rfloor - 3)^2 / 8\rfloor$.
+\end{enumerate}
+\end{theorem}
+
+\begin{remark}[Scope Precision on Total Symbol-Space Lower Bounds]\label{rem:frege-scope}
+We highlight two sharp distinctions in \Cref{thm:lin-total}. First, the linear $n \le \id{totalSymbolSpace}$ lower bound for $\Frege$, $\EF$, and $\ACzero$-Frege on $\id{phpCNF}\,n$ is an \emph{initial-clause-width download barrier}: $\id{phpCNF}\,n$ contains totality clauses of width $n$, and minimal unsatisfiability forces each such clause to appear on the blackboard at least once. This does \emph{not} constitute a superlinear total-space lower bound for bounded-width ($O(1)$-CNF) formulas in Frege or $\EF$, which remains a major open problem in proof complexity~\cite{krajicek2019proof}. Second, the quadratic $\lfloor (w - k)^2 / 8\rfloor$ lower bound on bounded-width \id{expanderTseitin3CNF} holds specifically for \id{ResSpaceProof}, not for Frege or $\EF$.
+\end{remark}
+
+\subsection{Conjunction-Packing Trade-Off and Unified Propositional Proof-Space Atlas}
+
+Finally, \id{frege_conjunction_packing_quadratic_total_space} contrasts the $\le 5$-slot collapse of \Cref{thm:frege-const,thm:ef-const,thm:ac0-const} against both the linear $\PHP_n$ download barrier and the quadratic symbol size $n(n+1)$ incurred when packing all $n + 1$ totality clauses of $\id{phpCNF}\,n$ into a single conjunction. In turn, \id{propositional_proof_space_grand_atlas} unites the entire propositional proof-space hierarchy, including our upstream $\ACzero$-Frege exponential Tseitin separation~\cite{bensasson2002hard} and superpolynomial $\ACzero$-Frege $\PHP_n$ lower bound~\cite{ajtai1988complexity,pitassi1993exponential,krajicek1995exponential}, into a single master theorem.
+
+\begin{theorem}[Conjunction-Packing Trade-Off and Grand Proof-Space Atlas]\label{thm:grand-atlas}
+The following hold in \id{PNP.TotalSymbolSpaceLowerBoundsAndAtlas}:
+\begin{enumerate}
+  \item Every $\Frege$, $\EF$, and depth-$d$ $\ACzero$-Frege refutation of \id{phpCNF}~$n$ compresses to $\le 5$ formula slots (at depth $d+1$ for $\ACzero$-Frege with total symbol space $\le 5W^2 + 5W + 5$) while still incurring $n \le \id{totalSymbolSpace}$ and $|\id{phpCNF}\,n| \le \id{stepTime}$ (\id{frege_conjunction_packing_quadratic_total_space}). Simultaneously conjoining all $n+1$ totality clauses has symbol size at least $n(n+1)$. On width-$3$ \id{expanderTseitin3CNF} ($m \ge 1208$), $\EF$ refutes in $\le 5$ formula slots and $\CP$ in $\le 5$ lines, while Resolution requires quadratic total space at least $\lfloor(\lfloor m/4832\rfloor - 3)^2 / 8\rfloor$.
+  \item (\id{propositional_proof_space_grand_atlas}) Conjoins all seven space-complexity pillars in one kernel-checked statement: (i)~linear blackboard simulations $\Res \to \CP$ ($+3$) and $\Res \to \PCR_{\mathbb{F}}$ ($+6$) plus worst-case upper bounds ($\Res \le n+2$, $\PCR_{\mathbb{F}} \le n+8$, $\CP \le 5$); (ii)~exponential $\CP$ step lower bounds ($2^t - 2$) on constant-line Clique--Coloring, the $\PCR$-space to Resolution-width transfer ($2s(s+1) + k$), $\PHP_n$ ($\CP \le 4$ vs.\ $\PCR_{\mathbb{F}} > n/4$), and $3$-CNF expander Tseitin ($\CP \le 5$ and $\PCR(\Ftwo)$ degree $\le 3$ vs.\ $\PCR_{\mathbb{F}}$ $\Omega(\sqrt{m})$ and $\Res$ $\Omega(m^2)$ total space); (iii)~exact Horton--Strahler tree-blackboard equivalence and tight $k+1$ witnesses; (iv)~$\ACzero$ vs.\ $\ACzerotwo$ exponential Tseitin and superpolynomial $\PHP_n$ size bounds; (v)~universal $\le 5$-slot collapse for $\Frege$, $\EF$, and $\ACzero_d \to \ACzero_{d+1}$-Frege; and (vi)~minimal-unsatisfiability download barriers for $\PHP_n$.
+\end{enumerate}
+\end{theorem}
+
+\section{Kernel Audit, Scope Boundaries, and Related Work}\label{sec:audit}
+
+\subsection{Live Lean~4.34.0 Kernel Audit}
+
+Every declaration across all nine modules was audited directly in Lean~4.34.0 by inspecting \id{env.constants.toList}, \id{Lean.collectAxioms}, and \id{Lean.isNoncomputable} against the compiled \texttt{.olean} artifacts at public commit \texttt{joshlf/pnp@67a87a2} (byte-identical between development and public trees). \Cref{tab:audit} reports exact per-module counts.
+
+\begin{table}[t]
+\centering
+\caption{Live Lean~4.34.0 kernel audit across all nine proof-space modules at \texttt{joshlf/pnp@67a87a2}. Columns report source lines (LoC), total kernel constants, exported (non-private) declarations, zero-axiom (\texttt{\#[]}) declarations, choice-free declarations (CF, no \id{Classical.choice}), computable declarations, \id{noncomputable} declarations (\id{nc}), and compiled \texttt{.olean} byte sizes. All nine modules carry $0$ \id{sorryAx} and $0$ custom axioms.}
+\label{tab:audit}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabularx}{\textwidth}{@{}X r r r r r r r r@{}}
+\toprule
+\textbf{Module (\texttt{PNP/*.lean})} & \textbf{LoC} & \textbf{Total} & \textbf{Exp.} & \textbf{\texttt{\#[]}} & \textbf{CF (\%)} & \textbf{Comp.} & \textbf{\id{nc}} & \textbf{\texttt{.olean} (B)} \\
+\midrule
+\id{ResolutionBlackboardSpaceCore} & 2,480 & 605 & 198 & 105 & 360 (59.5) & 605 & 0 & 7,800,848 \\
+\id{PebblingDAGAndBWCore} & 1,719 & 583 & 262 & 32 & 218 (37.4) & 582 & 1 & 6,851,672 \\
+\id{PebblingSubstitutionTimeSpace} & 2,883 & 1,031 & 145 & 22 & 465 (45.1) & 1,031 & 0 & 16,234,704 \\
+\id{BonacinaTotalSpaceLowerBounds} & 1,016 & 136 & 99 & 3 & 48 (35.3) & 136 & 0 & 2,208,040 \\
+\id{ResolutionSpaceTimeGrandAtlas} & 266 & 13 & 13 & 0 & 2 (15.4) & 13 & 0 & 369,712 \\
+\midrule
+\emph{Subtotal: Resolution \& Pebbling (5)} & \emph{8,364} & \emph{2,368} & \emph{717} & \emph{162} & \emph{1,093 (46.2)} & \emph{2,367} & \emph{1} & \emph{33,464,976} \\
+\midrule
+\id{BlackboardFregeSpaceCore} & 3,474 & 1,389 & 898 & 495 & 1,177 (84.7) & 1,389 & 0 & 10,843,752 \\
+\id{EstebanToranStrahlerTreeSpace} & 2,312 & 710 & 421 & 362 & 650 (91.5) & 710 & 0 & 6,213,512 \\
+\id{ConstantFormulaSpaceFregeAndAC0} & 3,494 & 808 & 242 & 195 & 697 (86.3) & 808 & 0 & 11,328,720 \\
+\id{TotalSymbolSpaceLowerBoundsAndAtlas} & 1,348 & 150 & 41 & 34 & 124 (82.7) & 150 & 0 & 2,678,720 \\
+\midrule
+\emph{Subtotal: Frege / $\EF$ / $\ACzero$ Space (4)} & \emph{10,628} & \emph{3,057} & \emph{1,602} & \emph{1,086} & \emph{2,648 (86.6)} & \emph{3,057} & \emph{0} & \emph{31,064,704} \\
+\midrule
+\textbf{Grand Total (9 modules)} & \textbf{18,992} & \textbf{5,425} & \textbf{2,319} & \textbf{1,248} & \textbf{3,741 (69.0)} & \textbf{5,424} & \textbf{1} & \textbf{64,529,680} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Across all $5{,}425$ kernel constants ($61.54\,\mathrm{MiB}$ compiled \texttt{.olean} footprint), every dependency lies strictly within Lean's three standard axioms $\{\id{propext}, \id{Classical.choice}, \id{Quot.sound}\}$, with zero \id{sorryAx} and zero custom axioms. Exactly one constant, \id{PNP.bwPebCost} in \id{PebblingDAGAndBWCore.lean} (L540), defined via \id{sInf} over all valid $\id{BWPebTrace}\,G$, is \id{noncomputable}; all remaining $5{,}424$ constants ($99.98\%$), including $3{,}057/3{,}057$ ($100.0\%$) in the four Frege, $\EF$, and $\ACzero$-Frege modules, are computable. Direct kernel auditing via \id{Lean.collectAxioms} also confirmed that while \id{resConfig_sound}, \id{fregeBlackboard_sound}, \id{efBlackboard_sound}, \id{cnfWidth_pebXorCNF_le_6}, and \id{two_pow_strahlerRank_sub_one_le_leaves} are strictly choice-free (\texttt{[propext, Quot.sound]}), several higher-level structural theorems (including \id{ac0FregeBlackboard_sound} and \id{strahler_lower_bound_treeBlackboard}) pull in \id{Classical.choice} through upstream Mathlib or \id{Finset} lemmas; \Cref{tab:headlines} reports the exact kernel-verified axiom sets.
+
+\subsection{Explicit Scope Boundaries}
+
+To ensure transparent interpretation of our mechanized theorems, we record five explicit scope boundaries:
+\begin{enumerate}
+  \item \textbf{Asymptotics of the Clause-Space vs.\ Width separation.} \Cref{thm:space-vs-width} uses complete binary trees $\id{treePebDAG}\,h$ ($N = 2^h - 1$), obtaining $\mathrm{ClauseSpace} \ge \lfloor h/2\rfloor = \Omega(\log N)$ against $\mathrm{Width} \le 6$ and linear length $O(N)$. This separates clause space from every function of width (Nordstr\"om~\cite{nordstrom2009narrow}), without constructing the asymptotically optimal $\Omega(N / \log N)$ separation via bounded-degree pebbling expanders of Ben-Sasson and Nordstr\"om~\cite{bensasson2008short}.
+  \item \textbf{Asymptotics of the Resolution time--space trade-off.} \Cref{thm:time-space} operates on $\id{csTradeoffDAG}\,k\,L\,m$ ($N = 1 + k(L+1) + mk$), yielding a super-linear multiplicative trade-off $\Omega(mL) = \Omega(N^2 / (ks))$ whenever space drops below $k/2$. It does not formalize the super-polynomial or exponential small-space trade-offs over Paul--Tarjan--Celoni superconcentrators or Tseitin-like substitutions~\cite{bensasson2011understanding,nordstrom2013towards}.
+  \item \textbf{Initial-clause-width mechanism in Frege, $\EF$, and $\ACzero$-Frege total space.} As detailed in \Cref{rem:frege-scope}, the linear $n \le \id{totalSymbolSpace}$ lower bound for $\id{phpCNF}\,n$ in \Cref{thm:lin-total} follows from downloading an essential width-$n$ totality clause via \id{.hyp}. The quadratic $\lfloor(w-k)^2/8\rfloor$ lower bound on bounded-width \id{expanderTseitin3CNF} holds strictly for \id{ResSpaceProof}.
+  \item \textbf{Depth bump and $+1$ tree slack.} Constant $\le 5$-slot collapse in bounded-depth $\ACzero$-Frege (\Cref{thm:ac0-const}) increases alternation depth from $d$ to $d + 1$ and incurs quadratic symbol-space overhead $5W^2 + 5W + 5$. Exact Horton--Strahler equality (\Cref{thm:strahler-eq}) holds in the consumptive machine \id{TreeBBDeriv}, whereas non-consumptive \id{FregeBlackboardDeriv} and \id{ResSpaceProof} carry an explicit $+1$ slot slack (\Cref{cor:strahler-cor}).
+  \item \textbf{Unconditional validity of $\lfloor n^2/4\rfloor$.} Although an informal comment in \id{BonacinaTotalSpaceLowerBounds.lean} mentions $n \ge 6$, both \id{php_resSpace_totalSpace_sharp_lb} and \id{php_totalSpace_sharp_lb} hold unconditionally for all $n \in \mathbb{N}$ (with the weakened bound $\lfloor n^2/64\rfloor$ also proved for $n \ge 8$).
+\end{enumerate}
+
+\subsection{Related Work}
+
+\paragraph{Classical proof-space theory.}
+Esteban and Tor\'an~\cite{esteban2001space,esteban2003combinatorial} initiated Resolution clause space, proving universal $n + 2$ completeness and the combinatorial tree-space characterization. Alekhnovich, Ben-Sasson, Razborov, and Wigderson~\cite{alekhnovich2002space} generalized proof space across Resolution, Polynomial Calculus, and Frege systems. Atserias and Dalmau~\cite{atserias2008combinatorial} proved that Resolution clause space always lower-bounds width minus initial width, while Nordstr\"om~\cite{nordstrom2009narrow}, Ben-Sasson~\cite{bensasson2009size}, Ben-Sasson and Nordstr\"om~\cite{bensasson2008short,bensasson2011understanding}, and Nordstr\"om and H\aa stad~\cite{nordstrom2013towards} established strict space--width separations and time--space trade-offs via pebbling substitutions (surveyed in~\cite{nordstrom2013pebble}). For total space, Bonacina, Galesi, and Thapen~\cite{bonacina2016total} proved the quadratic $\Omega(n^2)$ Resolution lower bound on $\PHP_n$, and Bonacina~\cite{bonacina2016width} proved the general width-squared lower bound. Beyond Resolution, Filmus, Lauria, Nordstr\"om, Ron-Zewi, and Thapen~\cite{filmus2015space} and Galesi, Ko\l odziejczyk, and Thapen~\cite{galesi2025polynomial} established $\PCR$ monomial-space bounds, while Galesi, Pudl\'ak, and Thapen~\cite{galesi2015space} proved universal constant-line $\CP$ completeness ($\le 5$ lines in general, $\le 4$ for $\PHP_n$).
+
+\paragraph{Mechanized proof complexity in Lean~4.}
+Propositional Resolution space and black or reversible pebbling have been independently formalized in Lean~4 inside \texttt{cslib-community/cslib-frontier}~\cite{barrett2026cslib} (at commit \texttt{5c62202e}):
+\begin{itemize}
+  \item under \id{Logics/Propositional/Resolution/}, the files \id{Space.lean}, \id{SpaceWidth.lean}, \id{TreeLikeSpace.lean}, \id{ExistentialPebble.lean}, \id{PigeonholeSpace.lean}, \id{WidePigeonholeSpace.lean}, and \id{TseitinSpace.lean}, covering Resolution clause and total space, the Atserias--Dalmau existential pebble game and width--space inequality, tree-like Resolution space, exact $n+2$ wide-$\PHP$ clause space, and Tseitin clause space;
+  \item under \id{Computability/Pebbling/}, the files \id{Basic.lean}, \id{BinaryTree.lean}, \id{Pyramid.lean}, \id{Blocking.lean}, \id{Descending.lean}, \id{Map.lean}, \id{Path.lean}, \id{Reversible.lean}, \id{ReversiblePath.lean}, \id{ReversiblePathReachable.lean}, and \id{Words.lean}, together with \id{Circuit/Pebbling.lean}, formalizing black pebbling and Bennett reversible pebbling on trees and pyramids.
+\end{itemize}
+Other Lean~4 complexity efforts such as \texttt{open-goat/pequalnp-proofs}~\cite{mantinband2026pequalnp} formalize circuit lower bounds, expanders, and algebraic proof systems without blackboard proof-space modules.
+
+\paragraph{Retained mechanized delta.}
+Relative to \texttt{cslib-frontier}~\cite{barrett2026cslib}, \texttt{open-goat/pequalnp-proofs}~\cite{mantinband2026pequalnp}, and existing formalizations in Coq/Rocq, Isabelle/HOL, and HOL4, the following six components of our formalization have zero prior mechanization in any proof assistant:
+\begin{enumerate}
+  \item the black--white pebble game and its binary-tree lower bound $\lfloor h/2\rfloor + 2 \le \id{bwPebCost}$ (\Cref{thm:bw-tree});
+  \item $2$-XOR-substituted pebbling contradictions \id{pebXorCNF}, finite Hall locality, and the strict Clause-Space vs.\ Width separation (\Cref{thm:space-vs-width});
+  \item unconditional Resolution time--space trade-offs via pebbling substitution on \id{csTradeoffDAG} (\Cref{thm:time-space});
+  \item the Bonacina--Galesi--Thapen matching calculus and sharp $\lfloor n^2/4\rfloor$ quadratic total literal-space lower bound on $\PHP_n$ (\Cref{thm:bonacina-php}), plus weakening-free \id{ResConfigProof} $\leftrightarrow$ \id{ResSpaceProof} equivalence and the four-system $\CP$/$\PCR$/$\Res$-clause/$\Res$-total space dichotomy (\Cref{thm:res-equiv,thm:php-dichotomy});
+  \item exact Horton--Strahler characterization of consumptive tree-blackboard proof space across generic binary trees, \id{TreeFregeProof}, and \id{TreeResProof} (\Cref{thm:strahler-eq,cor:strahler-cor});
+  \item operational $\Frege$, $\EF$, and $\ACzero$-Frege blackboard semantics with universal $\le 5$-slot conjunction-packing collapse (\Cref{thm:frege-const,thm:ef-const,thm:ac0-const}) and minimal-unsatisfiability total-symbol-space download barriers (\Cref{thm:min-unsat,thm:lin-total}).
+\end{enumerate}
+
+\section{Conclusion}\label{sec:conclusion}
+
+We have formalized the core theory of propositional proof-space complexity in Lean~4 across nine kernel-checked modules ($18{,}992$ LoC, $5{,}425$ constants, $99.98\%$ computable, zero \id{sorryAx}, zero custom axioms). By placing weakening-free Resolution, Cutting Planes, Polynomial Calculus Resolution, Frege, Extended Frege, and $\ACzero$-Frege inside a common operational blackboard architecture, the development exposes both the fine structure of Resolution space (black--white pebbling, space--width separation, multiplicative time--space trade-offs, and sharp $\lfloor n^2/4\rfloor$ quadratic $\PHP_n$ total space) and the sharp dichotomy in stronger systems between exact Horton--Strahler tree space, $\le 5$-slot DAG formula-space collapse, and total symbol-space barriers.
+
+Three natural extensions remain open for future mechanization: (i)~constructing explicit bounded-degree pebbling expanders to upgrade the $\Omega(\log N)$ Clause-Space vs.\ Width separation to the optimal $\Omega(N / \log N)$ bound~\cite{bensasson2008short}; (ii)~formalizing super-polynomial small-space Resolution trade-offs~\cite{bensasson2011understanding,nordstrom2013towards}; and (iii)~investigating bounded-width total symbol-space lower bounds for constant-depth $\ACzero$-Frege systems.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}
