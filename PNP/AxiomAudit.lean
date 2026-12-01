@@ -34,8 +34,11 @@ import PNP.AlekhnovichRazborovWPHardness
 import PNP.AlgebraicAutomatabilityHardness
 import PNP.AlgebraicBlockLifting
 import PNP.AlgebraicChasmAndVPBarrierAtlas
+import PNP.AlgebraicEquationalFregeCore
+import PNP.AlgebraicEquationalFregeDefs
 import PNP.AlgebraicF2PolyWordCore
 import PNP.AlgebraicFactorClosureAtlas
+import PNP.AlgebraicFormulaVsMonomialGrandAtlas
 import PNP.AlgebraicGradientAndSuperlinearAtlas
 import PNP.AlgebraicNaturalProofsBarrier
 import PNP.AlgebraicNaturalProofsCore
@@ -415,6 +418,10 @@ import PNP.ExtendedAndSubstitutionFregeCore
 import PNP.ExtendedAndSubstitutionFregeEquiv
 import PNP.ExtendedAndSubstitutionFregeSFToEF
 import PNP.ExtendedFregeTFNPWitnessing
+import PNP.ExtendedPolynomialCalculusBridge
+import PNP.ExtendedPolynomialCalculusCore
+import PNP.ExtendedPolynomialCalculusEquiv
+import PNP.ExtendedPolynomialCalculusZ3
 import PNP.ExtendedResAndPRCore
 import PNP.ExtendedResEquivEF
 import PNP.ExternalInitializerBlocks
@@ -460,6 +467,7 @@ import PNP.GameInductionAndKTurnSearchCore
 import PNP.GrandBarrierSynthesis
 import PNP.GraphBijectivePHPExpanderResLB
 import PNP.GraphOrderingPrincipleCore
+import PNP.GrigorievHirschPHPFormulaProof
 import PNP.GrigorievKnapsackSoSLowerBound
 import PNP.HAClassicalEmbedding
 import PNP.HANegativeTranslation

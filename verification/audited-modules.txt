@@ -33,8 +33,11 @@ PNP.AlekhnovichRazborovWPHardness
 PNP.AlgebraicAutomatabilityHardness
 PNP.AlgebraicBlockLifting
 PNP.AlgebraicChasmAndVPBarrierAtlas
+PNP.AlgebraicEquationalFregeCore
+PNP.AlgebraicEquationalFregeDefs
 PNP.AlgebraicF2PolyWordCore
 PNP.AlgebraicFactorClosureAtlas
+PNP.AlgebraicFormulaVsMonomialGrandAtlas
 PNP.AlgebraicGradientAndSuperlinearAtlas
 PNP.AlgebraicNaturalProofsBarrier
 PNP.AlgebraicNaturalProofsCore
@@ -414,6 +417,10 @@ PNP.ExtendedAndSubstitutionFregeCore
 PNP.ExtendedAndSubstitutionFregeEquiv
 PNP.ExtendedAndSubstitutionFregeSFToEF
 PNP.ExtendedFregeTFNPWitnessing
+PNP.ExtendedPolynomialCalculusBridge
+PNP.ExtendedPolynomialCalculusCore
+PNP.ExtendedPolynomialCalculusEquiv
+PNP.ExtendedPolynomialCalculusZ3
 PNP.ExtendedResAndPRCore
 PNP.ExtendedResEquivEF
 PNP.ExternalInitializerBlocks
@@ -459,6 +466,7 @@ PNP.GameInductionAndKTurnSearchCore
 PNP.GrandBarrierSynthesis
 PNP.GraphBijectivePHPExpanderResLB
 PNP.GraphOrderingPrincipleCore
+PNP.GrigorievHirschPHPFormulaProof
 PNP.GrigorievKnapsackSoSLowerBound
 PNP.HAClassicalEmbedding
 PNP.HANegativeTranslation

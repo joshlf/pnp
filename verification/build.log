@@ -1,18 +1,15 @@
-ℹ [4574/4627] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [4585/4635] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
   [apply] rwa [upd_ne _ _ rfl]
-✔ [4614/4627] Built PNP.DeletionAndSubstitutionRedundancyCore (4.9s)
-✔ [4615/4627] Built PNP.BussThapenDPRToDRATCore (6.3s)
-✔ [4616/4627] Built PNP.BussThapenPRToSPRDiscrepancy (6.4s)
-✔ [4617/4627] Built PNP.BussThapenBitPHPSPRProofs (6.6s)
-✔ [4618/4627] Built PNP.BussThapenDeletionCollapseAndPolyProofs (3.7s)
-✔ [4619/4627] Built PNP.OntoAndBijectivePHPCore (71s)
-✔ [4620/4627] Built PNP.GraphBijectivePHPExpanderResLB (8.9s)
-✔ [4621/4627] Built PNP.BussThapenRATNoDeletionLowerBound (68s)
-✔ [4622/4627] Built PNP.InterferenceDeletionAndSRAtlas (2.0s)
-✔ [4623/4627] Built PNP.BIKPPWBijectivePHPAC0FregeLB (24s)
-✔ [4624/4627] Built PNP.PigeonholeVariantsAndTFNPAtlas (17s)
-✔ [4625/4627] Built PNP (4.8s)
-ℹ [4626/4627] Built PNP.AxiomAudit (251s)
-info: PNP/AxiomAudit.lean:1165:0: AXIOM_AUDIT_OK declarations=485401 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (4627 jobs).
+✔ [4625/4635] Built PNP.ExtendedPolynomialCalculusCore (31s)
+✔ [4626/4635] Built PNP.AlgebraicEquationalFregeDefs (42s)
+✔ [4627/4635] Built PNP.AlgebraicEquationalFregeCore (46s)
+✔ [4628/4635] Built PNP.ExtendedPolynomialCalculusBridge (110s)
+✔ [4629/4635] Built PNP.ExtendedPolynomialCalculusZ3 (71s)
+✔ [4630/4635] Built PNP.ExtendedPolynomialCalculusEquiv (71s)
+✔ [4631/4635] Built PNP.GrigorievHirschPHPFormulaProof (250s)
+✔ [4632/4635] Built PNP.AlgebraicFormulaVsMonomialGrandAtlas (7.6s)
+✔ [4633/4635] Built PNP (4.5s)
+ℹ [4634/4635] Built PNP.AxiomAudit (252s)
+info: PNP/AxiomAudit.lean:1173:0: AXIOM_AUDIT_OK declarations=493219 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (4635 jobs).
