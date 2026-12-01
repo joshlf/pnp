@@ -33,6 +33,7 @@ PNP.AffineRelativizationCore
 PNP.AgrawalVinayTavenasDepth4Chasm
 PNP.AlekhnovichRazborovExpanderPC
 PNP.AlekhnovichRazborovReductionCore
+PNP.AlekhnovichRazborovTseitinWidthLB
 PNP.AlekhnovichRazborovWPHardness
 PNP.AlgebraicAutomatabilityHardness
 PNP.AlgebraicBlockLifting
@@ -119,6 +120,9 @@ PNP.BIKPPAllPrimeAlgebraicIncomparability
 PNP.BIKPPNullstellensatzDesignCore
 PNP.BIKPPNullstellensatzDesignLB
 PNP.BIKPPWBijectivePHPAC0FregeLB
+PNP.BKZFlatAC0ModPFregeCollapse
+PNP.BKZModularApproximateCountingCore
+PNP.BKZTodaCollapseBoundedArith
 PNP.BSWWidthBoundedResAutomator
 PNP.BSWWidthSizeAndExpanderRes
 PNP.BaurStrassenReverseGradientCore
@@ -260,6 +264,7 @@ PNP.BoundedArithmeticCollapseCore
 PNP.BoundedArithmeticCollapseKPT
 PNP.BoundedArithmeticCollapseTheorem
 PNP.BoundedArithmeticCollapseWitnessing
+PNP.BoundedBranchWidthFPTResolution
 PNP.BoundedDecidability
 PNP.BoundedDepthFregeAndInterpolation
 PNP.BoundedErasure
@@ -275,6 +280,7 @@ PNP.BoundedLinearLogicTokens
 PNP.BoundedTranslation
 PNP.BoundedWidthCSPResolutionAndSA
 PNP.BoundedWitnessSearch
+PNP.BranchWidthResolutionDichotomyAtlas
 PNP.BrokenMosquitoScreenRealLB
 PNP.BussArbitraryHierarchyGrandAtlas
 PNP.BussFormulaPebblingCore
@@ -300,6 +306,7 @@ PNP.CDCLAssertingLearningCore
 PNP.CDCLRestartsEquivDAGRes
 PNP.CSPProofComplexityCore
 PNP.CSPProofComplexityDichotomyAtlas
+PNP.CanonicalGraphWidthFamilies
 PNP.CanonicalPairsAndOptimalSystems
 PNP.CanonicalPairsInterpolationBridge
 PNP.Certificates
@@ -476,6 +483,7 @@ PNP.GalesiPudlakThapenCPSpace
 PNP.GameInductionAndKTurnSearchCore
 PNP.GrandBarrierSynthesis
 PNP.GraphBijectivePHPExpanderResLB
+PNP.GraphBranchWidthAndTreeWidthCore
 PNP.GraphOrderingPrincipleCore
 PNP.GrigorievHirschPHPFormulaProof
 PNP.GrigorievKnapsackSoSLowerBound
@@ -495,6 +503,7 @@ PNP.HeytingFPBinaryBridgeCore
 PNP.HeytingKleeneSlash
 PNP.HeytingRefutationLattice
 PNP.HigherQBFProofComplexityAtlas
+PNP.HigmanLinearizationAndMatrixInvUB
 PNP.HiraharaBerlekampWelchCore
 PNP.HiraharaNonBlackBoxGapKt
 PNP.HiraharaRSHadamardCodec
@@ -505,6 +514,7 @@ PNP.HofmannLFPLCostAndMachine
 PNP.HofmannLFPLHeapSemantics
 PNP.HrubesModalFregeLowerBounds
 PNP.HrubesPudlakRandomCNFCPLB
+PNP.HrubesWigdersonMatrixInvFormulaLB
 PNP.IPSSuperlinearTC0WireLowerBound
 PNP.IPSWireEliminationSwitching
 PNP.IRCalcCore
@@ -636,6 +646,7 @@ PNP.ModalFregeCalculiCore
 PNP.ModalMonotoneFeasibleInterpolation
 PNP.ModularBoundedArithCore
 PNP.ModularBoundedArithSeparations
+PNP.ModularCountingCollapseAtlas
 PNP.ModularCountingPrinciplesCore
 PNP.ModularCountingProofComplexityAtlas
 PNP.ModularFregeCore
@@ -675,8 +686,11 @@ PNP.MovingPacketTerminal
 PNP.MovingPacketWrites
 PNP.MullerPichBoundedArithPhaseTransition
 PNP.MullerPichProvableLBCore
+PNP.MultilinearAlgFregeSimulation
+PNP.MultilinearAlgebraicProofAtlas
 PNP.MultilinearCircuitVsFormulaAtlas
 PNP.MultilinearFormulaAndLogProdCore
+PNP.MultilinearTseitinAndSeparations
 PNP.MultiplexorAndKRWToPNotInNC1
 PNP.MultivariateHenselFactorLifting
 PNP.NaturalProofsBarrier
@@ -684,6 +698,8 @@ PNP.NearMaxCircuitAndLinearBounds
 PNP.NegativeCertificates
 PNP.NegativeTranslation
 PNP.NonClassicalFregeFrontierAtlas
+PNP.NonCommDivisionAndCircuitAtlas
+PNP.NonCommDivisionCircuitsCore
 PNP.NonCommutativeFormulaAndABPCore
 PNP.NonCommutativeFormulaIPSAndEFSim
 PNP.NullstellensatzInductionBoundsCore
@@ -881,6 +897,8 @@ PNP.RawProgramSwitchSyntax
 PNP.RazMcKenzieLiftingTheorem
 PNP.RazPermanentDeterminantMultilinearLB
 PNP.RazShpilkaDeterministicNCPIT
+PNP.RazTzameretMultilinearPHPCore
+PNP.RazTzameretMultilinearPHPProof
 PNP.RazborovKernelGeneratorAtlas
 PNP.RazborovPCPHPLowerBound
 PNP.RazborovUnprovabilityBarrier
@@ -1019,6 +1037,7 @@ PNP.SubsetSumROABPIPSLowerBound
 PNP.SubstructuralICCGrandAtlas
 PNP.SumOfSquaresCoreAndDuality
 PNP.SymmetricAlternationKannan
+PNP.SyntacticMultilinearCalculusCore
 PNP.T12PLSCore
 PNP.T12ToG1BitNot
 PNP.T12ToG1BitNotEval
