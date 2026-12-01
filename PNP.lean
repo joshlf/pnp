@@ -34,6 +34,7 @@ import PNP.AlgebraicAutomatabilityHardness
 import PNP.AlgebraicBlockLifting
 import PNP.AlgebraicChasmAndVPBarrierAtlas
 import PNP.AlgebraicF2PolyWordCore
+import PNP.AlgebraicGradientAndSuperlinearAtlas
 import PNP.AlgebraicNaturalProofsBarrier
 import PNP.AlgebraicNaturalProofsCore
 import PNP.AlgebraicNisanWigdersonHSG
@@ -105,6 +106,7 @@ import PNP.BIKPPNullstellensatzDesignCore
 import PNP.BIKPPNullstellensatzDesignLB
 import PNP.BSWWidthBoundedResAutomator
 import PNP.BSWWidthSizeAndExpanderRes
+import PNP.BaurStrassenReverseGradientCore
 import PNP.BellantoniCookFPCharacterization
 import PNP.BellantoniCookSafeRecCore
 import PNP.BerkholzResolutionWidthHardness
@@ -557,6 +559,7 @@ import PNP.MonotoneKWAndRazborovBarrier
 import PNP.MonotoneNCHierarchyCore
 import PNP.MonotoneNCHierarchySeparations
 import PNP.MonotoneUnsatCertificateCore
+import PNP.MorgensternBoundedCoeffLinearLB
 import PNP.MovingPacketActions
 import PNP.MovingPacketBlocks
 import PNP.MovingPacketCalls
@@ -889,6 +892,7 @@ import PNP.StabbingPlanesTseitinAndPHP
 import PNP.StandardRoot
 import PNP.StatmanOrevkovNonelementarySpeedup
 import PNP.StockmeyerApproxSharpNPAndAtlas
+import PNP.StrassenDegreeGeometrySuperlinearLB
 import PNP.SubsetSumROABPIPSLowerBound
 import PNP.SumOfSquaresCoreAndDuality
 import PNP.SymmetricAlternationKannan

@@ -34,6 +34,7 @@ PNP.AlgebraicAutomatabilityHardness
 PNP.AlgebraicBlockLifting
 PNP.AlgebraicChasmAndVPBarrierAtlas
 PNP.AlgebraicF2PolyWordCore
+PNP.AlgebraicGradientAndSuperlinearAtlas
 PNP.AlgebraicNaturalProofsBarrier
 PNP.AlgebraicNaturalProofsCore
 PNP.AlgebraicNisanWigdersonHSG
@@ -106,6 +107,7 @@ PNP.BIKPPNullstellensatzDesignCore
 PNP.BIKPPNullstellensatzDesignLB
 PNP.BSWWidthBoundedResAutomator
 PNP.BSWWidthSizeAndExpanderRes
+PNP.BaurStrassenReverseGradientCore
 PNP.BellantoniCookFPCharacterization
 PNP.BellantoniCookSafeRecCore
 PNP.BerkholzResolutionWidthHardness
@@ -558,6 +560,7 @@ PNP.MonotoneKWAndRazborovBarrier
 PNP.MonotoneNCHierarchyCore
 PNP.MonotoneNCHierarchySeparations
 PNP.MonotoneUnsatCertificateCore
+PNP.MorgensternBoundedCoeffLinearLB
 PNP.MovingPacketActions
 PNP.MovingPacketBlocks
 PNP.MovingPacketCalls
@@ -890,6 +893,7 @@ PNP.StabbingPlanesTseitinAndPHP
 PNP.StandardRoot
 PNP.StatmanOrevkovNonelementarySpeedup
 PNP.StockmeyerApproxSharpNPAndAtlas
+PNP.StrassenDegreeGeometrySuperlinearLB
 PNP.SubsetSumROABPIPSLowerBound
 PNP.SumOfSquaresCoreAndDuality
 PNP.SymmetricAlternationKannan
