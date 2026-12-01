@@ -624,6 +624,8 @@ PNP.PudlakFiniteConsistencyBounds
 PNP.PudlakFinitisticConsistencyBounds
 PNP.PudlakRealMonotoneCore
 PNP.PyramidPebblingAndDARTCore
+PNP.QBFCapacityQResLowerBounds
+PNP.QBFCostAndCapacityCore
 PNP.QBFExpansionAndLDQResBounds
 PNP.QBFFregeAC0Compile
 PNP.QBFFregeCircuitStrategy
@@ -638,6 +640,8 @@ PNP.QBFKBKFLqCore
 PNP.QBFKBKFLqLowerBound
 PNP.QBFLatticeCompleteSeparations
 PNP.QBFProofComplexityCore
+PNP.QBFSemanticHardFamilies
+PNP.QBFSemanticLowerBoundGrandAtlas
 PNP.QBFStrategyAndSeparations
 PNP.QBFStrategyLowerBounds
 PNP.QuantifiedFregeG0AndG1Star

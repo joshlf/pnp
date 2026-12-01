@@ -1,15 +1,7 @@
-ℹ [4098/4143] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [4103/4147] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
   [apply] rwa [upd_ne _ _ rfl]
-✔ [4133/4143] Built PNP.PrimeVsCompositeACC0BarrierAtlas (4.2s)
-✔ [4134/4143] Built PNP.UniformOUHLooseEvalTrees (10s)
-✔ [4135/4143] Built PNP.UniformOUHLooseCertStep (16s)
-✔ [4136/4143] Built PNP.UniformOUHLooseCertCompile (20s)
-✔ [4137/4143] Built PNP.UniformOUHLooseMain (15s)
-✔ [4138/4143] Built PNP.UniformOUHLooseDecide (48s)
-✔ [4139/4143] Built PNP.UniformOUHSynth (35s)
-✔ [4140/4143] Built PNP.UniformOUHKarpLipton (6.3s)
-✔ [4141/4143] Built PNP (4.5s)
-ℹ [4142/4143] Built PNP.AxiomAudit (200s)
-info: PNP/AxiomAudit.lean:904:0: AXIOM_AUDIT_OK declarations=367407 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (4143 jobs).
+✔ [4145/4147] Built PNP (4.3s)
+ℹ [4146/4147] Built PNP.AxiomAudit (213s)
+info: PNP/AxiomAudit.lean:908:0: AXIOM_AUDIT_OK declarations=368440 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (4147 jobs).
