@@ -97,6 +97,8 @@ import PNP.AtseriasBonetWeakAutomEquivalence
 import PNP.AtseriasDalmauWidthDuality
 import PNP.AtseriasHakoniemiSizeDegree
 import PNP.AuditSupport
+import PNP.AutarkyAndDeficiencyResolutionAtlas
+import PNP.AutarkyAndLeanKernelCore
 import PNP.AvoidAndIntuitionisticBounds
 import PNP.BBCPFregeForallRedDichotomy
 import PNP.BBR94Mod6DegreeUpperBound
@@ -356,6 +358,8 @@ import PNP.DAGResolutionWidthSize
 import PNP.DAGResolutionWordCore
 import PNP.DantchevMartinRhodesWeightedGameLB
 import PNP.DecoderResources
+import PNP.DeficiencyLowerBoundsAndAutarkyDuality
+import PNP.DeficiencyMUAndTreeResUB
 import PNP.DeletionAndSubstitutionRedundancyCore
 import PNP.Depth3TC0AndPRFFrontier
 import PNP.DeterministicLiftingAndPartitionAtlas

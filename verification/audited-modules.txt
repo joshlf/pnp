@@ -96,6 +96,8 @@ PNP.AtseriasBonetWeakAutomEquivalence
 PNP.AtseriasDalmauWidthDuality
 PNP.AtseriasHakoniemiSizeDegree
 PNP.AuditSupport
+PNP.AutarkyAndDeficiencyResolutionAtlas
+PNP.AutarkyAndLeanKernelCore
 PNP.AvoidAndIntuitionisticBounds
 PNP.BBCPFregeForallRedDichotomy
 PNP.BBR94Mod6DegreeUpperBound
@@ -355,6 +357,8 @@ PNP.DAGResolutionWidthSize
 PNP.DAGResolutionWordCore
 PNP.DantchevMartinRhodesWeightedGameLB
 PNP.DecoderResources
+PNP.DeficiencyLowerBoundsAndAutarkyDuality
+PNP.DeficiencyMUAndTreeResUB
 PNP.DeletionAndSubstitutionRedundancyCore
 PNP.Depth3TC0AndPRFFrontier
 PNP.DeterministicLiftingAndPartitionAtlas
