@@ -1,11 +1,16 @@
-ℹ [4611/4656] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [4615/4665] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
   [apply] rwa [upd_ne _ _ rfl]
-✔ [4650/4656] Built PNP.ModalFregeCalculiCore (6.8s)
-✔ [4651/4656] Built PNP.ModalMonotoneFeasibleInterpolation (5.5s)
-✔ [4652/4656] Built PNP.HrubesModalFregeLowerBounds (9.3s)
-✔ [4653/4656] Built PNP.NonClassicalFregeFrontierAtlas (4.0s)
-✔ [4654/4656] Built PNP (5.3s)
-ℹ [4655/4656] Built PNP.AxiomAudit (258s)
-info: PNP/AxiomAudit.lean:1194:0: AXIOM_AUDIT_OK declarations=500907 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (4656 jobs).
+✔ [4654/4665] Built PNP.ImplicitProofSystemsCore (10s)
+✔ [4655/4665] Built PNP.ImplicitResExponentialSpeedup (6.8s)
+✔ [4656/4665] Built PNP.ImplicitEFAndQuantifiedGBridge (3.6s)
+✔ [4657/4665] Built PNP.ImplicitProofComplexityAtlas (3.0s)
+✔ [4658/4665] Built PNP.ExpanderNWGeneratorTauCore (31s)
+✔ [4659/4665] Built PNP.ABRWDAGResGeneratorLowerBound (14s)
+✔ [4660/4665] Built PNP.ABRWAlgebraicGeneratorLowerBound (20s)
+✔ [4661/4665] Built PNP.ABRWAllFieldGeneratorLowerBound (19s)
+✔ [4662/4665] Built PNP.RazborovKernelGeneratorAtlas (4.8s)
+✔ [4663/4665] Built PNP (4.7s)
+ℹ [4664/4665] Built PNP.AxiomAudit (261s)
+info: PNP/AxiomAudit.lean:1203:0: AXIOM_AUDIT_OK declarations=503738 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (4665 jobs).

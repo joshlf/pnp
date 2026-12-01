@@ -1,3 +1,6 @@
+PNP.ABRWAlgebraicGeneratorLowerBound
+PNP.ABRWAllFieldGeneratorLowerBound
+PNP.ABRWDAGResGeneratorLowerBound
 PNP.ABSRWAC02UpperBounds
 PNP.ABSRWAC0PHPLowerBounds
 PNP.ABSRWBoundaryExpansion
@@ -415,6 +418,7 @@ PNP.ExistentialClockErasure
 PNP.ExistentialPebbleConsistencyCore
 PNP.ExpanderCNFProofComplexityAtlas
 PNP.ExpanderCosetROperatorCore
+PNP.ExpanderNWGeneratorTauCore
 PNP.ExpanderSoSLowerBounds
 PNP.ExplicitDisperserLinearBounds
 PNP.ExponentialDomination
@@ -517,6 +521,10 @@ PNP.ImpagliazzoHardcoreCore
 PNP.ImpagliazzoLevinFiveWorlds
 PNP.ImplicationalNaturalDeductionCore
 PNP.ImplicitComplexityGrandAtlas
+PNP.ImplicitEFAndQuantifiedGBridge
+PNP.ImplicitProofComplexityAtlas
+PNP.ImplicitProofSystemsCore
+PNP.ImplicitResExponentialSpeedup
 PNP.Incompleteness
 PNP.IndexedBoolReader
 PNP.IndexedBoolReaderBounds
@@ -867,6 +875,7 @@ PNP.RawProgramSwitchSyntax
 PNP.RazMcKenzieLiftingTheorem
 PNP.RazPermanentDeterminantMultilinearLB
 PNP.RazShpilkaDeterministicNCPIT
+PNP.RazborovKernelGeneratorAtlas
 PNP.RazborovPCPHPLowerBound
 PNP.RazborovUnprovabilityBarrier
 PNP.RazborovUnprovabilityCore
