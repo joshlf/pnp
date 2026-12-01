@@ -35,6 +35,7 @@ import PNP.AlgebraicChasmAndVPBarrierAtlas
 import PNP.AlgebraicF2PolyWordCore
 import PNP.AlgebraicNaturalProofsBarrier
 import PNP.AlgebraicNaturalProofsCore
+import PNP.AlgebraicNisanWigdersonHSG
 import PNP.AlgebraicPCRVerifier
 import PNP.AlgebraicProofCore
 import PNP.AlgebraicProofSimulations
@@ -441,6 +442,15 @@ import PNP.KPTStudentTeacherCore
 import PNP.KRWBlockCompositionCore
 import PNP.KRWFormulaDepthHorizonAtlas
 import PNP.KRWMonotoneVsNonMonotoneBarrier
+import PNP.KabanetsImpagliazzoBmEvalCore
+import PNP.KabanetsImpagliazzoPITLowerBound
+import PNP.KabanetsImpagliazzoPitStepCore
+import PNP.KabanetsImpagliazzoPitUnSatCore
+import PNP.KabanetsImpagliazzoPitVerifier
+import PNP.KabanetsImpagliazzoPitVerifierCore
+import PNP.KabanetsImpagliazzoShamirNEXP
+import PNP.KabanetsImpagliazzoShamirQBF
+import PNP.KabanetsImpagliazzoWitnessIsolation
 import PNP.KannanTheorem
 import PNP.KrajicekRandomForcingCore
 import PNP.KrajicekRandomForcingModels
@@ -574,6 +584,7 @@ import PNP.OrderingPrincipleSeparation
 import PNP.PCRMultilinearizationCore
 import PNP.PCRShadowLocalityAndMatching
 import PNP.PCRSizeDegreeTradeoff
+import PNP.PITDerandomizationBarrierAtlas
 import PNP.PKFregeToFregeCompiler
 import PNP.PRSimulatesInER
 import PNP.PRWithoutNewVarsEquiv
@@ -743,6 +754,7 @@ import PNP.SATQuestions
 import PNP.SATTimeSpaceTradeoff
 import PNP.SATUniversalSearch
 import PNP.SanthanamMA1LowerBound
+import PNP.SchwartzZippelAndPITCore
 import PNP.SecondOrderBoundedArithCalculi
 import PNP.SecondOrderBoundedArithCarrySave
 import PNP.SecondOrderBoundedArithCore
@@ -912,6 +924,8 @@ import PNP.VTC0PKTStepSoundness
 import PNP.VTC0ToTC0FregeCore
 import PNP.VTC0ToTC0FregeTranslation
 import PNP.VTC0ToVNLCounting
+import PNP.ValiantPermanentAssembly
+import PNP.ValiantPermanentSelfReduce
 import PNP.WeakPigeonholeTFNPSubclasses
 import PNP.WhiteBoxTableauDiagonal
 import PNP.WilkieParisExpIndependence

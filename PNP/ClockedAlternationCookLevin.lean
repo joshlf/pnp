@@ -1570,6 +1570,9 @@ private theorem encImpWord_eq {N : Nat} (a b : Formula N) :
     encImpWord (encodeBody a) (encodeBody b) = encodeBody (fImp a b) := by
   simp [encImpWord, encNegBody, encConjBody, fImp, encodeBody]
 
+private theorem encNegBody_eq {N : Nat} (a : Formula N) :
+    encNegBody (encodeBody a) = encodeBody (.neg a) := rfl
+
 private theorem encConjBody_eq {N : Nat} (a b : Formula N) :
     encConjBody (encodeBody a) (encodeBody b) = encodeBody (.conj a b) := by
   simp [encConjBody, encodeBody]
@@ -1591,6 +1594,22 @@ private theorem encOrListWord_eq {N : Nat} (fs : List (Formula N)) :
   | nil => rfl
   | cons f fs ih =>
       simp only [List.map_cons, encOrListWord, fOrList, ← encDisjWord_eq, ih]
+
+private theorem encAndList_range_congr {N : Nat} (n : Nat)
+    {f : Nat → Word} {g : Nat → Formula N} (h : ∀ i < n, f i = encodeBody (g i)) :
+    encAndListWord ((List.range n).map f) = encodeBody (fAndList ((List.range n).map g)) := by
+  rw [← encAndListWord_eq, List.map_map]
+  have hm : (List.range n).map (fun x => f x) = (List.range n).map (fun i => encodeBody (g i)) :=
+    List.map_congr_left fun i hi => h i (List.mem_range.mp hi)
+  rw [hm]; rfl
+
+private theorem encOrList_range_congr {N : Nat} (n : Nat)
+    {f : Nat → Word} {g : Nat → Formula N} (h : ∀ i < n, f i = encodeBody (g i)) :
+    encOrListWord ((List.range n).map f) = encodeBody (fOrList ((List.range n).map g)) := by
+  rw [← encOrListWord_eq, List.map_map]
+  have hm : (List.range n).map (fun x => f x) = (List.range n).map (fun i => encodeBody (g i)) :=
+    List.map_congr_left fun i hi => h i (List.mem_range.mp hi)
+  rw [hm]; rfl
 
 /-- Splitting identity decomposing `encAndListWord (xs ++ ys)` into prefix `xs` and suffix `ys`. -/
 theorem encAndListWord_append (xs ys : List Word) :
@@ -1812,47 +1831,29 @@ private theorem encInitBitWord_eq (p : Program) (x : Word) (m T i : Nat) :
 private theorem encInitSliceWord_eq (p : Program) (x : Word) (m T : Nat) :
     encInitSliceWord p x m T = encodeBody (initSliceFormula p x m T) := by
   dsimp only [encInitSliceWord, initSliceFormula]
-  have hq : encAndListWord ((List.range (bmTabQ p)).map fun q =>
-      encIffBody (encQVar p x.length m T 0 q) (encBoolLitWord (decide (q = 0)))) =
-      encodeBody (fAndList ((List.range (bmTabQ p)).map fun q =>
-        formulaIff (qVarOf p x m T 0 q) (boolLit _ (decide (q = 0))))) := by
-    rw [← encAndListWord_eq, List.map_map]; congr 1
-    refine List.map_congr_left fun q hqm => ?_
-    rw [List.mem_range] at hqm
-    dsimp only [Function.comp_apply]
-    rw [encQVar_eq (Nat.zero_le T) hqm, encBoolLitWord_eq (bmTableauVarCount p x m T),
-      encIffWord_eq]
-  have hh : encAndListWord ((List.range (bmTabW x.length m T)).map fun i =>
-      encIffBody (encHVar p x.length m T 0 i) (encBoolLitWord (decide (i = T)))) =
-      encodeBody (fAndList ((List.range (bmTabW x.length m T)).map fun i =>
-        formulaIff (hVarOf p x m T 0 i) (boolLit _ (decide (i = T))))) := by
-    rw [← encAndListWord_eq, List.map_map]; congr 1
-    refine List.map_congr_left fun i him => ?_
-    rw [List.mem_range] at him
-    dsimp only [Function.comp_apply]
-    rw [encHVar_eq (Nat.zero_le T) him, encBoolLitWord_eq (bmTableauVarCount p x m T),
-      encIffWord_eq]
-  have his : encAndListWord ((List.range (bmTabW x.length m T)).map fun i =>
-      encIffBody (encIsVar p x.length m T 0 i)
-        (encBoolLitWord (decide (T ≤ i ∧ i < T + x.length + m)))) =
-      encodeBody (fAndList ((List.range (bmTabW x.length m T)).map fun i =>
-        formulaIff (isVarOf p x m T 0 i) (boolLit _ (decide (T ≤ i ∧ i < T + x.length + m))))) := by
-    rw [← encAndListWord_eq, List.map_map]; congr 1
-    refine List.map_congr_left fun i him => ?_
-    rw [List.mem_range] at him
-    dsimp only [Function.comp_apply]
-    rw [encIsVar_eq (Nat.zero_le T) him, encBoolLitWord_eq (bmTableauVarCount p x m T),
-      encIffWord_eq]
-  have hb : encAndListWord ((List.range (bmTabW x.length m T)).map fun i =>
-      encIffBody (encBVar p x.length m T 0 i) (encInitBitWord x m T i)) =
-      encodeBody (fAndList ((List.range (bmTabW x.length m T)).map fun i =>
-        formulaIff (bVarOf p x m T 0 i) (initBitFormula p x m T i))) := by
-    rw [← encAndListWord_eq, List.map_map]; congr 1
-    refine List.map_congr_left fun i him => ?_
-    rw [List.mem_range] at him
-    dsimp only [Function.comp_apply]
-    rw [encBVar_eq (Nat.zero_le T) him, encInitBitWord_eq p x m T i, encIffWord_eq]
-  simp only [encConjBody, encodeBody, hq, hh, his, hb, List.append_assoc]
+  have hq := encAndList_range_congr (bmTabQ p)
+    (f := fun q => encIffBody (encQVar p x.length m T 0 q) (encBoolLitWord (decide (q = 0))))
+    (g := fun q => formulaIff (qVarOf p x m T 0 q) (boolLit _ (decide (q = 0))))
+    fun q hqm => by
+      rw [encQVar_eq (Nat.zero_le T) hqm, encBoolLitWord_eq (bmTableauVarCount p x m T), encIffWord_eq]
+  have hh := encAndList_range_congr (bmTabW x.length m T)
+    (f := fun i => encIffBody (encHVar p x.length m T 0 i) (encBoolLitWord (decide (i = T))))
+    (g := fun i => formulaIff (hVarOf p x m T 0 i) (boolLit _ (decide (i = T))))
+    fun i him => by
+      rw [encHVar_eq (Nat.zero_le T) him, encBoolLitWord_eq (bmTableauVarCount p x m T), encIffWord_eq]
+  have his := encAndList_range_congr (bmTabW x.length m T)
+    (f := fun i => encIffBody (encIsVar p x.length m T 0 i)
+      (encBoolLitWord (decide (T ≤ i ∧ i < T + x.length + m))))
+    (g := fun i => formulaIff (isVarOf p x m T 0 i)
+      (boolLit _ (decide (T ≤ i ∧ i < T + x.length + m))))
+    fun i him => by
+      rw [encIsVar_eq (Nat.zero_le T) him, encBoolLitWord_eq (bmTableauVarCount p x m T), encIffWord_eq]
+  have hb := encAndList_range_congr (bmTabW x.length m T)
+    (f := fun i => encIffBody (encBVar p x.length m T 0 i) (encInitBitWord x m T i))
+    (g := fun i => formulaIff (bVarOf p x m T 0 i) (initBitFormula p x m T i))
+    fun i him => by
+      rw [encBVar_eq (Nat.zero_le T) him, encInitBitWord_eq p x m T i, encIffWord_eq]
+  rw [hq, hh, his, hb, encConjBody_eq, encConjBody_eq, encConjBody_eq]
 
 private theorem encSymCondWord_eq {p : Program} {x : Word} {m T t i : Nat}
     (ht : t ≤ T) (hi : i < bmTabW x.length m T) (s : Nat) :
@@ -1867,18 +1868,12 @@ private theorem encSymCondWord_eq {p : Program} {x : Word} {m T t i : Nat}
 private theorem encHeadSymWord_eq {p : Program} {x : Word} {m T t : Nat} (ht : t ≤ T) :
     encHeadSymWord p x.length m T t = encodeBody (headSymFormula p x m T t) := by
   dsimp only [encHeadSymWord, headSymFormula]
-  rw [← encAndListWord_eq, List.map_map]; congr 1
-  refine List.map_congr_left fun s hsm => ?_
-  rw [List.mem_range] at hsm
-  have hor : encOrListWord ((List.range (bmTabW x.length m T)).map fun i =>
-      encConjBody (encHVar p x.length m T t i) (encSymCondWord p x.length m T t i s)) =
-      encodeBody (fOrList ((List.range (bmTabW x.length m T)).map fun i =>
-        .conj (hVarOf p x m T t i) (symCondFormula p x m T t i s))) := by
-    rw [← encOrListWord_eq, List.map_map]; congr 1
-    refine List.map_congr_left fun i him => ?_
-    rw [List.mem_range] at him
-    simp [encConjBody, encodeBody, encHVar_eq ht him, encSymCondWord_eq ht him s]
-  dsimp only [Function.comp_apply]
+  refine encAndList_range_congr 3 fun s hsm => ?_
+  have hor := encOrList_range_congr (bmTabW x.length m T)
+    (f := fun i => encConjBody (encHVar p x.length m T t i) (encSymCondWord p x.length m T t i s))
+    (g := fun i => .conj (hVarOf p x m T t i) (symCondFormula p x m T t i s))
+    fun i him => by
+      rw [encHVar_eq ht him, encSymCondWord_eq ht him s, encConjBody_eq]
   rw [encHsymVar_eq ht hsm, hor, encIffWord_eq]
 
 private theorem encStateAtMostOneWord_eq {p : Program} {x : Word} {m T t : Nat} (ht : t ≤ T) :
@@ -1886,57 +1881,39 @@ private theorem encStateAtMostOneWord_eq {p : Program} {x : Word} {m T t : Nat} 
   dsimp only [encStateAtMostOneWord, stateAtMostOneFormula]
   have hc0 : encIffBody (encPVar p x.length m T t 0) (encQVar p x.length m T t 0) =
       encodeBody (formulaIff (pVarOf p x m T t 0) (qVarOf p x m T t 0)) := by
-    rw [encPVar_eq ht (by dsimp [bmTabQ]; omega),
-      encQVar_eq ht (by dsimp [bmTabQ]; omega), encIffWord_eq]
-  have hstep : encAndListWord ((List.range p.length).map fun q =>
-      encConjBody
-        (encIffBody (encPVar p x.length m T t (q + 1))
-          (encDisjWord (encPVar p x.length m T t q) (encQVar p x.length m T t (q + 1))))
-        (encNegBody (encConjBody (encPVar p x.length m T t q) (encQVar p x.length m T t (q + 1))))) =
-      encodeBody (fAndList ((List.range p.length).map fun q =>
-        .conj
-          (formulaIff (pVarOf p x m T t (q + 1)) (fDisj (pVarOf p x m T t q) (qVarOf p x m T t (q + 1))))
-          (.neg (.conj (pVarOf p x m T t q) (qVarOf p x m T t (q + 1)))))) := by
-    rw [← encAndListWord_eq, List.map_map]; congr 1
-    refine List.map_congr_left fun q hqm => ?_
-    rw [List.mem_range] at hqm
-    have hq0 : q < bmTabQ p := by dsimp [bmTabQ]; omega
-    have hq1 : q + 1 < bmTabQ p := by dsimp [bmTabQ]; omega
-    dsimp only [Function.comp_apply]
-    rw [encPVar_eq ht hq0, encPVar_eq ht hq1, encQVar_eq ht hq1,
-      encDisjWord_eq, encIffWord_eq]
-    simp only [encConjBody, encNegBody, encodeBody, List.append_assoc]
+    rw [encPVar_eq ht (by dsimp [bmTabQ]; omega), encQVar_eq ht (by dsimp [bmTabQ]; omega), encIffWord_eq]
+  have hstep := encAndList_range_congr p.length
+    (f := fun q => encConjBody
+      (encIffBody (encPVar p x.length m T t (q + 1))
+        (encDisjWord (encPVar p x.length m T t q) (encQVar p x.length m T t (q + 1))))
+      (encNegBody (encConjBody (encPVar p x.length m T t q) (encQVar p x.length m T t (q + 1)))))
+    (g := fun q => .conj
+      (formulaIff (pVarOf p x m T t (q + 1)) (fDisj (pVarOf p x m T t q) (qVarOf p x m T t (q + 1))))
+      (.neg (.conj (pVarOf p x m T t q) (qVarOf p x m T t (q + 1)))))
+    fun q hqm => by
+      have hq0 : q < bmTabQ p := by dsimp [bmTabQ]; omega
+      have hq1 : q + 1 < bmTabQ p := by dsimp [bmTabQ]; omega
+      rw [encPVar_eq ht hq0, encPVar_eq ht hq1, encQVar_eq ht hq1,
+        encDisjWord_eq, encIffWord_eq, encConjBody_eq, encNegBody_eq, encConjBody_eq]
   rw [hc0, hstep, encConjBody_eq]
 
 private theorem encActAtMostOneWord_eq {p : Program} {x : Word} {m T t : Nat} (ht : t ≤ T) :
     encActAtMostOneWord p x.length m T t = encodeBody (actAtMostOneFormula p x m T t) := by
   dsimp only [encActAtMostOneWord, actAtMostOneFormula]
-  rw [← encAndListWord_eq, List.map_map]; congr 1
-  refine List.map_congr_left fun a ham => ?_
-  rw [List.mem_range] at ham
-  dsimp only [Function.comp_apply]
-  rw [← encAndListWord_eq, List.map_map]; congr 1
-  refine List.map_congr_left fun b hbm => ?_
-  rw [List.mem_range] at hbm
-  simp [encNegBody, encConjBody, encodeBody, encActVar_eq ht (by omega : b < 6),
-    encActVar_eq ht (by omega : a < 6)]
+  refine encAndList_range_congr 6 fun a ham => ?_
+  refine encAndList_range_congr a fun b hbm => ?_
+  rw [encActVar_eq ht (by omega : b < 6), encActVar_eq ht (by omega : a < 6),
+    encConjBody_eq, encNegBody_eq]
 
 private theorem encStepTransWord_eq {p : Program} {x : Word} {m T t : Nat} (ht : t < T) :
     encStepTransWord p x.length m T t = encodeBody (stepTransFormula p x m T t) := by
   dsimp only [encStepTransWord, stepTransFormula]
-  rw [← encAndListWord_eq, List.map_map]; congr 1
-  refine List.map_congr_left fun q hqm => ?_
-  rw [List.mem_range] at hqm
-  dsimp only [Function.comp_apply]
-  rw [← encAndListWord_eq, List.map_map]; congr 1
-  refine List.map_congr_left fun s hsm => ?_
-  rw [List.mem_range] at hsm
+  refine encAndList_range_congr (bmTabQ p) fun q hqm => ?_
+  refine encAndList_range_congr 3 fun s hsm => ?_
   have hbd := classifyTrans_bounds p q (bmSymOfIdx s) hqm
-  dsimp only [Function.comp_apply]
   rw [encQVar_eq (by omega : t ≤ T) hqm, encHsymVar_eq (by omega : t ≤ T) hsm,
-    encQVar_eq (by omega : t + 1 ≤ T) hbd.1, encActVar_eq (by omega : t ≤ T) hbd.2]
-  simp only [encConjBody]
-  rw [← encodeBody.eq_3, ← encodeBody.eq_3, encImpWord_eq]
+    encQVar_eq (by omega : t + 1 ≤ T) hbd.1, encActVar_eq (by omega : t ≤ T) hbd.2,
+    encConjBody_eq, encConjBody_eq, encImpWord_eq]
 
 private theorem encStepTapeWord_eq {p : Program} {x : Word} {m T t : Nat} (ht : t < T) :
     encStepTapeWord p x.length m T t = encodeBody (stepTapeFormula p x m T t) := by
@@ -1951,7 +1928,7 @@ private theorem encStepTapeWord_eq {p : Program} {x : Word} {m T t : Nat} (ht : 
       encActVar p x.length m T t 4, encActVar p x.length m T t 5] =
       encodeBody (fOrList [actVarOf p x m T t 0, actVarOf p x m T t 3,
         actVarOf p x m T t 4, actVarOf p x m T t 5]) := by
-    rw [← encOrListWord_eq]; simp [ha0, ha3, ha4, ha5]
+    rw [ha0, ha3, ha4, ha5, ← encOrListWord_eq]; rfl
   have hWS : encDisjWord (encActVar p x.length m T t 4) (encActVar p x.length m T t 5) =
       encodeBody (fDisj (actVarOf p x m T t 4) (actVarOf p x m T t 5)) := by
     rw [ha4, ha5, encDisjWord_eq]
@@ -1959,155 +1936,125 @@ private theorem encStepTapeWord_eq {p : Program} {x : Word} {m T t : Nat} (ht : 
       encActVar p x.length m T t 2] =
       encodeBody (fOrList [actVarOf p x m T t 0, actVarOf p x m T t 1,
         actVarOf p x m T t 2]) := by
-    rw [← encOrListWord_eq]; simp [ha0, ha1, ha2]
-  have hhNext : encAndListWord ((List.range (bmTabW x.length m T)).map fun i =>
-      encIffBody (encHVar p x.length m T (t + 1) i)
-        (encOrListWord ([encConjBody (encHVar p x.length m T t i)
-            (encOrListWord [encActVar p x.length m T t 0, encActVar p x.length m T t 3,
-              encActVar p x.length m T t 4, encActVar p x.length m T t 5])] ++
-          (if i + 1 < bmTabW x.length m T then
-            [encConjBody (encHVar p x.length m T t (i + 1)) (encActVar p x.length m T t 1)] else []) ++
-          (if 0 < i then
-            [encConjBody (encHVar p x.length m T t (i - 1)) (encActVar p x.length m T t 2)] else [])))) =
-      encodeBody (fAndList ((List.range (bmTabW x.length m T)).map fun i =>
-        formulaIff (hVarOf p x m T (t + 1) i)
-          (fOrList ([.conj (hVarOf p x m T t i) (fOrList [actVarOf p x m T t 0, actVarOf p x m T t 3,
-              actVarOf p x m T t 4, actVarOf p x m T t 5])] ++
-            (if i + 1 < bmTabW x.length m T then
-              [.conj (hVarOf p x m T t (i + 1)) (actVarOf p x m T t 1)] else []) ++
-            (if 0 < i then
-              [.conj (hVarOf p x m T t (i - 1)) (actVarOf p x m T t 2)] else []))))) := by
-    rw [← encAndListWord_eq, List.map_map]; congr 1
-    refine List.map_congr_left fun i him => ?_
-    rw [List.mem_range] at him
-    have h0 : encConjBody (encHVar p x.length m T t i)
-        (encOrListWord [encActVar p x.length m T t 0, encActVar p x.length m T t 3,
-          encActVar p x.length m T t 4, encActVar p x.length m T t 5]) =
-        encodeBody (.conj (hVarOf p x m T t i)
-          (fOrList [actVarOf p x m T t 0, actVarOf p x m T t 3,
-            actVarOf p x m T t 4, actVarOf p x m T t 5])) := by
-      simp [encConjBody, encodeBody, encHVar_eq (by omega : t ≤ T) him, hSW]
-    have hp1 : (if i + 1 < bmTabW x.length m T then
-        [encConjBody (encHVar p x.length m T t (i + 1)) (encActVar p x.length m T t 1)] else []) =
-        (if i + 1 < bmTabW x.length m T then
-          [.conj (hVarOf p x m T t (i + 1)) (actVarOf p x m T t 1)] else []).map encodeBody := by
-      split_ifs with hlt
-      · simp [encConjBody, encodeBody, encHVar_eq (by omega : t ≤ T) hlt, ha1]
-      · rfl
-    have hm1 : (if 0 < i then
-        [encConjBody (encHVar p x.length m T t (i - 1)) (encActVar p x.length m T t 2)] else []) =
-        (if 0 < i then
-          [.conj (hVarOf p x m T t (i - 1)) (actVarOf p x m T t 2)] else []).map encodeBody := by
-      split_ifs with hpos
-      · have hm1_lt : i - 1 < bmTabW x.length m T := by omega
-        have hm1_var := encHVar_eq (p := p) (x := x) (m := m) (T := T) (t := t) (by omega) hm1_lt
-        simp [encConjBody, encodeBody, hm1_var, ha2]
-      · rfl
-    dsimp only [Function.comp_apply]
-    have hor : encOrListWord ([encConjBody (encHVar p x.length m T t i)
+    rw [ha0, ha1, ha2, ← encOrListWord_eq]; rfl
+  have hhNext := encAndList_range_congr (bmTabW x.length m T)
+    (f := fun i => encIffBody (encHVar p x.length m T (t + 1) i)
+      (encOrListWord ([encConjBody (encHVar p x.length m T t i)
           (encOrListWord [encActVar p x.length m T t 0, encActVar p x.length m T t 3,
             encActVar p x.length m T t 4, encActVar p x.length m T t 5])] ++
         (if i + 1 < bmTabW x.length m T then
           [encConjBody (encHVar p x.length m T t (i + 1)) (encActVar p x.length m T t 1)] else []) ++
         (if 0 < i then
-          [encConjBody (encHVar p x.length m T t (i - 1)) (encActVar p x.length m T t 2)] else [])) =
-        encodeBody (fOrList ([.conj (hVarOf p x m T t i)
-          (fOrList [actVarOf p x m T t 0, actVarOf p x m T t 3,
-            actVarOf p x m T t 4, actVarOf p x m T t 5])] ++
-          (if i + 1 < bmTabW x.length m T then
-            [.conj (hVarOf p x m T t (i + 1)) (actVarOf p x m T t 1)] else []) ++
-          (if 0 < i then
-            [.conj (hVarOf p x m T t (i - 1)) (actVarOf p x m T t 2)] else []))) := by
-      rw [h0, hp1, hm1,
-        show [encodeBody (.conj (hVarOf p x m T t i)
-          (fOrList [actVarOf p x m T t 0, actVarOf p x m T t 3,
-            actVarOf p x m T t 4, actVarOf p x m T t 5]))] =
-          [.conj (hVarOf p x m T t i)
+          [encConjBody (encHVar p x.length m T t (i - 1)) (encActVar p x.length m T t 2)] else []))))
+    (g := fun i => formulaIff (hVarOf p x m T (t + 1) i)
+      (fOrList ([.conj (hVarOf p x m T t i) (fOrList [actVarOf p x m T t 0, actVarOf p x m T t 3,
+          actVarOf p x m T t 4, actVarOf p x m T t 5])] ++
+        (if i + 1 < bmTabW x.length m T then
+          [.conj (hVarOf p x m T t (i + 1)) (actVarOf p x m T t 1)] else []) ++
+        (if 0 < i then
+          [.conj (hVarOf p x m T t (i - 1)) (actVarOf p x m T t 2)] else []))))
+    fun i him => by
+      have h0 : encConjBody (encHVar p x.length m T t i)
+          (encOrListWord [encActVar p x.length m T t 0, encActVar p x.length m T t 3,
+            encActVar p x.length m T t 4, encActVar p x.length m T t 5]) =
+          encodeBody (.conj (hVarOf p x m T t i)
             (fOrList [actVarOf p x m T t 0, actVarOf p x m T t 3,
-              actVarOf p x m T t 4, actVarOf p x m T t 5])].map encodeBody from rfl,
-        ← List.map_append, ← List.map_append, encOrListWord_eq]
-    rw [encHVar_eq (by omega : t + 1 ≤ T) him, hor, encIffWord_eq]
-  have hisNext : encAndListWord ((List.range (bmTabW x.length m T)).map fun i =>
-      encIffBody (encIsVar p x.length m T (t + 1) i)
-        (encDisjWord (encConjBody (encHVar p x.length m T t i)
-            (encDisjWord (encActVar p x.length m T t 4) (encActVar p x.length m T t 5)))
-          (encConjBody (encDisjWord (encNegBody (encHVar p x.length m T t i))
-              (encOrListWord [encActVar p x.length m T t 0, encActVar p x.length m T t 1,
-                encActVar p x.length m T t 2]))
-            (encIsVar p x.length m T t i)))) =
-      encodeBody (fAndList ((List.range (bmTabW x.length m T)).map fun i =>
-        formulaIff (isVarOf p x m T (t + 1) i)
-          (fDisj (.conj (hVarOf p x m T t i) (fDisj (actVarOf p x m T t 4) (actVarOf p x m T t 5)))
-            (.conj (fDisj (.neg (hVarOf p x m T t i)) (fOrList [actVarOf p x m T t 0,
-              actVarOf p x m T t 1, actVarOf p x m T t 2])) (isVarOf p x m T t i))))) := by
-    rw [← encAndListWord_eq, List.map_map]; congr 1
-    refine List.map_congr_left fun i him => ?_
-    rw [List.mem_range] at him
-    dsimp only [Function.comp_apply]
-    rw [encIsVar_eq (by omega : t + 1 ≤ T) him, encHVar_eq (by omega : t ≤ T) him,
-      encIsVar_eq (by omega : t ≤ T) him, hWS, hWK]
-    dsimp only [encNegBody, encConjBody]
-    rw [← encodeBody.eq_2, encDisjWord_eq, ← encodeBody.eq_3, ← encodeBody.eq_3,
-      encDisjWord_eq, encIffWord_eq]
-  have hbNext : encAndListWord ((List.range (bmTabW x.length m T)).map fun i =>
-      encIffBody (encBVar p x.length m T (t + 1) i)
-        (encDisjWord (encConjBody (encHVar p x.length m T t i) (encActVar p x.length m T t 5))
-          (encConjBody (encDisjWord (encNegBody (encHVar p x.length m T t i))
-              (encOrListWord [encActVar p x.length m T t 0, encActVar p x.length m T t 1,
-                encActVar p x.length m T t 2]))
-            (encBVar p x.length m T t i)))) =
-      encodeBody (fAndList ((List.range (bmTabW x.length m T)).map fun i =>
-        formulaIff (bVarOf p x m T (t + 1) i)
-          (fDisj (.conj (hVarOf p x m T t i) (actVarOf p x m T t 5))
-            (.conj (fDisj (.neg (hVarOf p x m T t i)) (fOrList [actVarOf p x m T t 0,
-              actVarOf p x m T t 1, actVarOf p x m T t 2])) (bVarOf p x m T t i))))) := by
-    rw [← encAndListWord_eq, List.map_map]; congr 1
-    refine List.map_congr_left fun i him => ?_
-    rw [List.mem_range] at him
-    dsimp only [Function.comp_apply]
-    rw [encBVar_eq (by omega : t + 1 ≤ T) him, encHVar_eq (by omega : t ≤ T) him,
-      encBVar_eq (by omega : t ≤ T) him, ha5, hWK]
-    dsimp only [encNegBody, encConjBody]
-    rw [← encodeBody.eq_2, encDisjWord_eq, ← encodeBody.eq_3, ← encodeBody.eq_3,
-      encDisjWord_eq, encIffWord_eq]
+              actVarOf p x m T t 4, actVarOf p x m T t 5])) := by
+        rw [encHVar_eq (by omega : t ≤ T) him, hSW, encConjBody_eq]
+      have hp1 : (if i + 1 < bmTabW x.length m T then
+          [encConjBody (encHVar p x.length m T t (i + 1)) (encActVar p x.length m T t 1)] else []) =
+          (if i + 1 < bmTabW x.length m T then
+            [.conj (hVarOf p x m T t (i + 1)) (actVarOf p x m T t 1)] else []).map encodeBody := by
+        split_ifs with hlt
+        · rw [encHVar_eq (by omega : t ≤ T) hlt, ha1, encConjBody_eq]; rfl
+        · rfl
+      have hm1 : (if 0 < i then
+          [encConjBody (encHVar p x.length m T t (i - 1)) (encActVar p x.length m T t 2)] else []) =
+          (if 0 < i then
+            [.conj (hVarOf p x m T t (i - 1)) (actVarOf p x m T t 2)] else []).map encodeBody := by
+        split_ifs with hpos
+        · rw [encHVar_eq (by omega : t ≤ T) (by omega), ha2, encConjBody_eq]; rfl
+        · rfl
+      have hor : encOrListWord ([encConjBody (encHVar p x.length m T t i)
+            (encOrListWord [encActVar p x.length m T t 0, encActVar p x.length m T t 3,
+              encActVar p x.length m T t 4, encActVar p x.length m T t 5])] ++
+          (if i + 1 < bmTabW x.length m T then
+            [encConjBody (encHVar p x.length m T t (i + 1)) (encActVar p x.length m T t 1)] else []) ++
+          (if 0 < i then
+            [encConjBody (encHVar p x.length m T t (i - 1)) (encActVar p x.length m T t 2)] else [])) =
+          encodeBody (fOrList ([.conj (hVarOf p x m T t i)
+            (fOrList [actVarOf p x m T t 0, actVarOf p x m T t 3,
+              actVarOf p x m T t 4, actVarOf p x m T t 5])] ++
+            (if i + 1 < bmTabW x.length m T then
+              [.conj (hVarOf p x m T t (i + 1)) (actVarOf p x m T t 1)] else []) ++
+            (if 0 < i then
+              [.conj (hVarOf p x m T t (i - 1)) (actVarOf p x m T t 2)] else []))) := by
+        rw [h0, hp1, hm1]
+        change encOrListWord ([_].map encodeBody ++ _ ++ _) = _
+        rw [← List.map_append, ← List.map_append, encOrListWord_eq]
+      rw [encHVar_eq (by omega : t + 1 ≤ T) him, hor, encIffWord_eq]
+  have hisNext := encAndList_range_congr (bmTabW x.length m T)
+    (f := fun i => encIffBody (encIsVar p x.length m T (t + 1) i)
+      (encDisjWord (encConjBody (encHVar p x.length m T t i)
+          (encDisjWord (encActVar p x.length m T t 4) (encActVar p x.length m T t 5)))
+        (encConjBody (encDisjWord (encNegBody (encHVar p x.length m T t i))
+            (encOrListWord [encActVar p x.length m T t 0, encActVar p x.length m T t 1,
+              encActVar p x.length m T t 2]))
+          (encIsVar p x.length m T t i))))
+    (g := fun i => formulaIff (isVarOf p x m T (t + 1) i)
+      (fDisj (.conj (hVarOf p x m T t i) (fDisj (actVarOf p x m T t 4) (actVarOf p x m T t 5)))
+        (.conj (fDisj (.neg (hVarOf p x m T t i)) (fOrList [actVarOf p x m T t 0,
+          actVarOf p x m T t 1, actVarOf p x m T t 2])) (isVarOf p x m T t i))))
+    fun i him => by
+      rw [encIsVar_eq (by omega : t + 1 ≤ T) him, encHVar_eq (by omega : t ≤ T) him,
+        encIsVar_eq (by omega : t ≤ T) him, hWS, hWK, encConjBody_eq, encNegBody_eq,
+        encDisjWord_eq, encConjBody_eq, encDisjWord_eq, encIffWord_eq]
+  have hbNext := encAndList_range_congr (bmTabW x.length m T)
+    (f := fun i => encIffBody (encBVar p x.length m T (t + 1) i)
+      (encDisjWord (encConjBody (encHVar p x.length m T t i) (encActVar p x.length m T t 5))
+        (encConjBody (encDisjWord (encNegBody (encHVar p x.length m T t i))
+            (encOrListWord [encActVar p x.length m T t 0, encActVar p x.length m T t 1,
+              encActVar p x.length m T t 2]))
+          (encBVar p x.length m T t i))))
+    (g := fun i => formulaIff (bVarOf p x m T (t + 1) i)
+      (fDisj (.conj (hVarOf p x m T t i) (actVarOf p x m T t 5))
+        (.conj (fDisj (.neg (hVarOf p x m T t i)) (fOrList [actVarOf p x m T t 0,
+          actVarOf p x m T t 1, actVarOf p x m T t 2])) (bVarOf p x m T t i))))
+    fun i him => by
+      rw [encBVar_eq (by omega : t + 1 ≤ T) him, encHVar_eq (by omega : t ≤ T) him,
+        encBVar_eq (by omega : t ≤ T) him, ha5, hWK, encConjBody_eq, encNegBody_eq,
+        encDisjWord_eq, encConjBody_eq, encDisjWord_eq, encIffWord_eq]
   rw [hhNext, hisNext, hbNext, encConjBody_eq, encConjBody_eq]
 
 private theorem encStepSliceWord_eq {p : Program} {x : Word} {m T t : Nat} (ht : t < T) :
     encStepSliceWord p x.length m T t = encodeBody (stepSliceFormula p x m T t) := by
   dsimp only [encStepSliceWord, stepSliceFormula]
-  simp only [encConjBody, encodeBody, encHeadSymWord_eq (by omega : t ≤ T),
-    encActAtMostOneWord_eq (by omega : t ≤ T), encStepTransWord_eq ht,
-    encStateAtMostOneWord_eq (by omega : t + 1 ≤ T), encStepTapeWord_eq ht, List.append_assoc]
+  rw [encHeadSymWord_eq (by omega : t ≤ T), encActAtMostOneWord_eq (by omega : t ≤ T),
+    encStepTransWord_eq ht, encStateAtMostOneWord_eq (by omega : t + 1 ≤ T), encStepTapeWord_eq ht]
+  simp only [encConjBody_eq]
 
 private theorem encAcceptSliceWord_eq (p : Program) (x : Word) (m T : Nat) :
     encAcceptSliceWord p x.length m T = encodeBody (acceptSliceFormula p x m T) := by
   dsimp only [encAcceptSliceWord, acceptSliceFormula]
-  have hacc : encOrListWord ((List.range (bmTabQ p)).map fun q =>
-      if acceptsState p q then encQVar p x.length m T T q else [false, false]) =
-      encodeBody (fOrList ((List.range (bmTabQ p)).map fun q =>
-        if acceptsState p q then qVarOf p x m T T q else .falsum)) := by
-    rw [← encOrListWord_eq, List.map_map]; congr 1
-    refine List.map_congr_left fun q hqm => ?_
-    rw [List.mem_range] at hqm
-    simp only [Function.comp_apply]
-    split_ifs
-    · exact encQVar_eq (Nat.le_refl T) hqm
-    · rfl
-  simp only [encConjBody, encodeBody, encHeadSymWord_eq (Nat.le_refl T),
-    encHsymVar_eq (Nat.le_refl T) (by decide : 2 < 3), hacc, List.append_assoc]
+  have hacc := encOrList_range_congr (bmTabQ p)
+    (f := fun q => if acceptsState p q then encQVar p x.length m T T q else [false, false])
+    (g := fun q => if acceptsState p q then qVarOf p x m T T q else .falsum)
+    fun q hqm => by
+      split_ifs
+      · exact encQVar_eq (Nat.le_refl T) hqm
+      · rfl
+  rw [encHeadSymWord_eq (Nat.le_refl T),
+    encHsymVar_eq (Nat.le_refl T) (by decide : 2 < 3), hacc, encConjBody_eq, encConjBody_eq]
 
 /-- Exact equality between the `Word`-level tableau body encoder and `encodeBody (bmTableauFormula ...)`. -/
 theorem bmTableauBodyWord_eq (p : Program) (x : Word) (m T : Nat) :
     bmTableauBodyWord p x m T = encodeBody (bmTableauFormula p x m T) := by
   dsimp only [bmTableauBodyWord, bmTableauFormula]
-  have hsteps : encAndListWord ((List.range T).map fun t => encStepSliceWord p x.length m T t) =
-      encodeBody (fAndList ((List.range T).map fun t => stepSliceFormula p x m T t)) := by
-    rw [← encAndListWord_eq, List.map_map]; congr 1
-    refine List.map_congr_left fun t htm => ?_
-    rw [List.mem_range] at htm
-    exact encStepSliceWord_eq htm
-  simp only [encConjBody, encodeBody, encInitSliceWord_eq, hsteps,
-    encAcceptSliceWord_eq, List.append_assoc]
+  have hsteps := encAndList_range_congr T
+    (f := fun t => encStepSliceWord p x.length m T t)
+    (g := fun t => stepSliceFormula p x m T t)
+    fun t htm => encStepSliceWord_eq htm
+  rw [encInitSliceWord_eq, hsteps, encAcceptSliceWord_eq, encConjBody_eq, encConjBody_eq]
 
 /-- Exact equality between `bmTableauWord p x m T` and `encodeFormula (bmTableauFormula p x m T)`. -/
 theorem bmTableauWord_eq (p : Program) (x : Word) (m T : Nat) :
@@ -2192,29 +2139,22 @@ theorem bmTabFrame_le (p : Program) (nx m T : Nat) :
 /-- Quadratic upper bound on the number of Cook–Levin tableau variables. -/
 theorem bmTableauVarCount_le (p : Program) (x : Word) (m T : Nat) :
     bmTableauVarCount p x m T ≤ (2 * bmTabQ p + 12) * (T + x.length + m + 2) ^ 2 := by
-  have hm : m ≤ (T + x.length + m + 2) ^ 2 := by
-    calc m ≤ T + x.length + m + 2 := by omega
-      _ ≤ (T + x.length + m + 2) * (T + x.length + m + 2) := Nat.le_mul_of_pos_right _ (by omega)
-      _ = (T + x.length + m + 2) ^ 2 := (Nat.pow_two _).symm
+  have hm : m ≤ (T + x.length + m + 2) ^ 2 := Nat.le_trans (by omega : m ≤ T + x.length + m + 2)
+    (by rw [Nat.pow_two]; exact Nat.le_mul_of_pos_right _ (by omega))
   have hmul : (T + 1) * bmTabFrame p x.length m T ≤
       (2 * bmTabQ p + 11) * (T + x.length + m + 2) ^ 2 := by
-    calc (T + 1) * bmTabFrame p x.length m T
-        ≤ (T + x.length + m + 2) * ((2 * bmTabQ p + 11) * (T + x.length + m + 2)) :=
-          Nat.mul_le_mul (by omega) (bmTabFrame_le p x.length m T)
-      _ = (2 * bmTabQ p + 11) * (T + x.length + m + 2) ^ 2 := by ring
-  dsimp only [bmTableauVarCount]
-  calc m + (T + 1) * bmTabFrame p x.length m T
-      ≤ (T + x.length + m + 2) ^ 2 + (2 * bmTabQ p + 11) * (T + x.length + m + 2) ^ 2 :=
-        Nat.add_le_add hm hmul
-    _ = (2 * bmTabQ p + 12) * (T + x.length + m + 2) ^ 2 := by ring
+    have := Nat.mul_le_mul (by omega : T + 1 ≤ T + x.length + m + 2) (bmTabFrame_le p x.length m T)
+    rwa [show (T + x.length + m + 2) * ((2 * bmTabQ p + 11) * (T + x.length + m + 2)) =
+      (2 * bmTabQ p + 11) * (T + x.length + m + 2) ^ 2 by ring] at this
+  have hring : (T + x.length + m + 2) ^ 2 + (2 * bmTabQ p + 11) * (T + x.length + m + 2) ^ 2 =
+      (2 * bmTabQ p + 12) * (T + x.length + m + 2) ^ 2 := by ring
+  dsimp only [bmTableauVarCount]; omega
 
 private def encVarBound (p : Program) (nx m T : Nat) : Nat :=
   (2 * bmTabQ p + 14) * (T + nx + m + 2) ^ 2
 
 private theorem sq_ge_four (S : Nat) (hS : 2 ≤ S) : 4 ≤ S ^ 2 := by
-  calc 4 = 2 * 2 := rfl
-    _ ≤ S * S := Nat.mul_le_mul hS hS
-    _ = S ^ 2 := (Nat.pow_two S).symm
+  rw [Nat.pow_two]; exact Nat.mul_le_mul hS hS
 
 private theorem encVarWord_slice_le (p : Program) (x : Word) (m T t off : Nat)
     (ht : t ≤ T) (hoff : off ≤ bmTabFrame p x.length m T) :
@@ -2223,19 +2163,13 @@ private theorem encVarWord_slice_le (p : Program) (x : Word) (m T t off : Nat)
   have hidx : sliceBase m (bmTabFrame p x.length m T) t + off ≤ bmTableauVarCount p x m T := by
     dsimp only [sliceBase, bmTableauVarCount]
     rw [Nat.add_mul, Nat.one_mul]
-    have hmul : t * bmTabFrame p x.length m T ≤ T * bmTabFrame p x.length m T :=
-      Nat.mul_le_mul_right _ ht
+    have := Nat.mul_le_mul_right (bmTabFrame p x.length m T) ht
     omega
   have hvc := bmTableauVarCount_le p x m T
-  have h4 : 4 ≤ 2 * (T + x.length + m + 2) ^ 2 := by
-    have := sq_ge_four (T + x.length + m + 2) (by omega); omega
-  rw [encVarIdxWord_length]
-  dsimp only [encVarBound]
-  calc sliceBase m (bmTabFrame p x.length m T) t + off + 4
-      ≤ bmTableauVarCount p x m T + 4 := Nat.add_le_add_right hidx 4
-    _ ≤ (2 * bmTabQ p + 12) * (T + x.length + m + 2) ^ 2 + 2 * (T + x.length + m + 2) ^ 2 :=
-        Nat.add_le_add hvc h4
-    _ = (2 * bmTabQ p + 14) * (T + x.length + m + 2) ^ 2 := by ring
+  have := sq_ge_four (T + x.length + m + 2) (by omega)
+  have hring : (2 * bmTabQ p + 12) * (T + x.length + m + 2) ^ 2 + 2 * (T + x.length + m + 2) ^ 2 =
+      encVarBound p x.length m T := by dsimp only [encVarBound]; ring
+  rw [encVarIdxWord_length]; omega
 
 private theorem encQVar_len_le {p : Program} {x : Word} {m T t q : Nat}
     (ht : t ≤ T) (hq : q < bmTabQ p) :
@@ -2394,9 +2328,8 @@ private theorem encHeadSymWord_len_le (p : Program) (x : Word) (m T t : Nat) (ht
   dsimp only [encHeadSymWord]
   have hW1 : 1 ≤ bmTabW x.length m T := by dsimp [bmTabW]; omega
   have h6 : 6 * encVarBound p x.length m T ≤ 6 * bmTabW x.length m T * encVarBound p x.length m T := by
-    calc 6 * encVarBound p x.length m T = 6 * 1 * encVarBound p x.length m T := by ring
-      _ ≤ 6 * bmTabW x.length m T * encVarBound p x.length m T :=
-          Nat.mul_le_mul_right _ (Nat.mul_le_mul_left 6 hW1)
+    have := Nat.mul_le_mul_right (encVarBound p x.length m T) (Nat.mul_le_mul_left 6 hW1)
+    rwa [Nat.mul_one] at this
   have hexp1 : 3 * (2 * encVarBound p x.length m T +
       2 * (bmTabW x.length m T * (3 * encVarBound p x.length m T + 14) + 2) + 16 + 2) + 4 =
       18 * bmTabW x.length m T * encVarBound p x.length m T +
@@ -2491,9 +2424,8 @@ private theorem encStepSliceWord_state_len_le (p : Program) (x : Word) (m T t : 
       bmTabQ p * (8 * encVarBound p x.length m T + 40) := Nat.mul_le_mul_right _ hplen
   rw [show 8 * encVarBound p x.length m T + 38 + 2 = 8 * encVarBound p x.length m T + 40 from rfl] at hst
   have h1 : 4 * encVarBound p x.length m T ≤ 4 * bmTabQ p * encVarBound p x.length m T := by
-    calc 4 * encVarBound p x.length m T = 4 * 1 * encVarBound p x.length m T := by ring
-      _ ≤ 4 * bmTabQ p * encVarBound p x.length m T :=
-          Nat.mul_le_mul_right _ (Nat.mul_le_mul_left 4 hQ1)
+    have := Nat.mul_le_mul_right (encVarBound p x.length m T) (Nat.mul_le_mul_left 4 hQ1)
+    rwa [Nat.mul_one] at this
   have hexp1 : bmTabQ p * (8 * encVarBound p x.length m T + 40) =
       8 * bmTabQ p * encVarBound p x.length m T + 40 * bmTabQ p := by ring
   have hexp2 : 4 * bmTabQ p * encVarBound p x.length m T + 8 * bmTabQ p * encVarBound p x.length m T =
@@ -2639,9 +2571,9 @@ private theorem encStepSliceWord_len_le (p : Program) (x : Word) (m T t : Nat) (
   simp only [encConjBody, List.length_append, List.length_cons, List.length_nil]
   have hact_bd : 100 * encVarBound p x.length m T ≤
       100 * (bmTabQ p + bmTabW x.length m T) * encVarBound p x.length m T := by
-    calc 100 * encVarBound p x.length m T = 100 * 1 * encVarBound p x.length m T := by ring
-      _ ≤ 100 * (bmTabQ p + bmTabW x.length m T) * encVarBound p x.length m T :=
-          Nat.mul_le_mul_right _ (Nat.mul_le_mul_left 100 (by omega))
+    have := Nat.mul_le_mul_right (encVarBound p x.length m T)
+      (Nat.mul_le_mul_left 100 (by omega : 1 ≤ bmTabQ p + bmTabW x.length m T))
+    rwa [Nat.mul_one] at this
   have hq32 : 32 * bmTabQ p * encVarBound p x.length m T ≤
       32 * (bmTabQ p + bmTabW x.length m T) * encVarBound p x.length m T :=
     Nat.mul_le_mul_right _ (Nat.mul_le_mul_left 32 (by omega))
@@ -2675,28 +2607,25 @@ theorem bmTableauWord_length_le (p : Program) (x : Word) (m T : Nat) :
   have hS2 : 2 ≤ T + x.length + m + 2 := by omega
   have hS_sq : 4 ≤ (T + x.length + m + 2) ^ 2 := sq_ge_four _ hS2
   have hS3 : T + x.length + m + 2 ≤ (T + x.length + m + 2) ^ 3 := by
-    have h1 : 1 ≤ (T + x.length + m + 2) ^ 2 := by omega
-    calc T + x.length + m + 2 = (T + x.length + m + 2) * 1 := (Nat.mul_one _).symm
-      _ ≤ (T + x.length + m + 2) * (T + x.length + m + 2) ^ 2 := Nat.mul_le_mul_left _ h1
-      _ = (T + x.length + m + 2) ^ 3 := by ring
+    have := Nat.mul_le_mul_left (T + x.length + m + 2) (by omega : 1 ≤ (T + x.length + m + 2) ^ 2)
+    rwa [Nat.mul_one, show (T + x.length + m + 2) * (T + x.length + m + 2) ^ 2 =
+      (T + x.length + m + 2) ^ 3 by ring] at this
   have hS4_mul : (T + x.length + m + 2) * (T + x.length + m + 2) ^ 3 =
       (T + x.length + m + 2) ^ 4 := by ring
   have hS4_ge : 16 ≤ (T + x.length + m + 2) ^ 4 := by
-    calc 16 = 4 * 4 := rfl
-      _ ≤ (T + x.length + m + 2) ^ 2 * (T + x.length + m + 2) ^ 2 := Nat.mul_le_mul hS_sq hS_sq
-      _ = (T + x.length + m + 2) ^ 4 := by ring
+    have := Nat.mul_le_mul hS_sq hS_sq
+    rwa [show (T + x.length + m + 2) ^ 2 * (T + x.length + m + 2) ^ 2 =
+      (T + x.length + m + 2) ^ 4 by ring] at this
   have hQ4 : 25 ≤ (bmTabQ p + 4) ^ 2 := by
-    have hq5 : 5 ≤ bmTabQ p + 4 := by dsimp [bmTabQ]; omega
-    calc 25 = 5 * 5 := rfl
-      _ ≤ (bmTabQ p + 4) * (bmTabQ p + 4) := Nat.mul_le_mul hq5 hq5
-      _ = (bmTabQ p + 4) ^ 2 := (Nat.pow_two _).symm
+    rw [Nat.pow_two, show (25 : Nat) = 5 * 5 from rfl]
+    exact Nat.mul_le_mul (by dsimp [bmTabQ]; omega) (by dsimp [bmTabQ]; omega)
   have hQW : bmTabQ p + bmTabW x.length m T ≤ 2 * (bmTabQ p + 4) * (T + x.length + m + 2) := by
     have hW := bmTabW_le x.length m T
     have hq1 : bmTabQ p ≤ bmTabQ p * (T + x.length + m + 2) := Nat.le_mul_of_pos_right _ (by omega)
-    calc bmTabQ p + bmTabW x.length m T
-        ≤ bmTabQ p * (T + x.length + m + 2) + 2 * (T + x.length + m + 2) := by omega
-      _ = (bmTabQ p + 2) * (T + x.length + m + 2) := by ring
-      _ ≤ (2 * (bmTabQ p + 4)) * (T + x.length + m + 2) := Nat.mul_le_mul_right _ (by omega)
+    have hmul := Nat.mul_le_mul_right (T + x.length + m + 2) (by omega : bmTabQ p + 2 ≤ 2 * (bmTabQ p + 4))
+    have hring : (bmTabQ p + 2) * (T + x.length + m + 2) =
+        bmTabQ p * (T + x.length + m + 2) + 2 * (T + x.length + m + 2) := by ring
+    omega
   have hV : encVarBound p x.length m T + 10 ≤ 15 * (bmTabQ p + 4) * (T + x.length + m + 2) ^ 2 := by
     dsimp only [encVarBound]
     have h10 : 10 ≤ 3 * (T + x.length + m + 2) ^ 2 := by omega
@@ -2704,68 +2633,59 @@ theorem bmTableauWord_length_le (p : Program) (x : Word) (m T : Nat) :
         (2 * bmTabQ p + 17) * (T + x.length + m + 2) ^ 2 := by ring
     have h2 : (2 * bmTabQ p + 17) * (T + x.length + m + 2) ^ 2 ≤
         (15 * (bmTabQ p + 4)) * (T + x.length + m + 2) ^ 2 := Nat.mul_le_mul_right _ (by omega)
-    have hexp : 15 * (bmTabQ p + 4) * (T + x.length + m + 2) ^ 2 =
-        (15 * (bmTabQ p + 4)) * (T + x.length + m + 2) ^ 2 := rfl
-    omega
+    rw [show 15 * (bmTabQ p + 4) * (T + x.length + m + 2) ^ 2 =
+      (15 * (bmTabQ p + 4)) * (T + x.length + m + 2) ^ 2 by ring]; omega
   have hmul : (bmTabQ p + bmTabW x.length m T) * (encVarBound p x.length m T + 10) ≤
       30 * ((bmTabQ p + 4) ^ 2 * (T + x.length + m + 2) ^ 3) := by
-    calc (bmTabQ p + bmTabW x.length m T) * (encVarBound p x.length m T + 10)
-        ≤ (2 * (bmTabQ p + 4) * (T + x.length + m + 2)) *
-            (15 * (bmTabQ p + 4) * (T + x.length + m + 2) ^ 2) := Nat.mul_le_mul hQW hV
-      _ = 30 * ((bmTabQ p + 4) ^ 2 * (T + x.length + m + 2) ^ 3) := by ring
+    have := Nat.mul_le_mul hQW hV
+    rwa [show 2 * (bmTabQ p + 4) * (T + x.length + m + 2) *
+      (15 * (bmTabQ p + 4) * (T + x.length + m + 2) ^ 2) =
+      30 * ((bmTabQ p + 4) ^ 2 * (T + x.length + m + 2) ^ 3) by ring] at this
   have hS34 : (T + x.length + m + 2) ^ 3 ≤ (T + x.length + m + 2) ^ 4 := by
-    calc (T + x.length + m + 2) ^ 3 = (T + x.length + m + 2) ^ 3 * 1 := (Nat.mul_one _).symm
-      _ ≤ (T + x.length + m + 2) ^ 3 * (T + x.length + m + 2) := Nat.mul_le_mul_left _ (by omega)
-      _ = (T + x.length + m + 2) ^ 4 := by ring
+    have := Nat.mul_le_mul_left ((T + x.length + m + 2) ^ 3) (by omega : 1 ≤ T + x.length + m + 2)
+    rwa [Nat.mul_one, show (T + x.length + m + 2) ^ 3 * (T + x.length + m + 2) =
+      (T + x.length + m + 2) ^ 4 by ring] at this
   set P := (bmTabQ p + 4) ^ 2 * (T + x.length + m + 2) ^ 4
   have hP400 : 400 ≤ P := by
-    calc 400 = 25 * 16 := by decide
-      _ ≤ P := Nat.mul_le_mul hQ4 hS4_ge
+    have := Nat.mul_le_mul hQ4 hS4_ge
+    rwa [show 25 * 16 = 400 by decide] at this
   have hmul4 : (bmTabQ p + bmTabW x.length m T) * (encVarBound p x.length m T + 10) ≤ 30 * P := by
-    have : (bmTabQ p + 4) ^ 2 * (T + x.length + m + 2) ^ 3 ≤ P :=
-      Nat.mul_le_mul_left _ hS34
+    have : (bmTabQ p + 4) ^ 2 * (T + x.length + m + 2) ^ 3 ≤ P := Nat.mul_le_mul_left _ hS34
     omega
   have hinit := encInitSliceWord_len_le p x m T
   have hinit4 : (encInitSliceWord p x m T).length ≤ 360 * P + 30 := by
-    have h1 : (bmTabQ p + 3 * bmTabW x.length m T) * (4 * encVarBound p x.length m T + 26) ≤
-        12 * ((bmTabQ p + bmTabW x.length m T) * (encVarBound p x.length m T + 10)) := by
-      calc (bmTabQ p + 3 * bmTabW x.length m T) * (4 * encVarBound p x.length m T + 26)
-          ≤ (3 * (bmTabQ p + bmTabW x.length m T)) * (4 * (encVarBound p x.length m T + 10)) :=
-            Nat.mul_le_mul (by omega) (by omega)
-        _ = 12 * ((bmTabQ p + bmTabW x.length m T) * (encVarBound p x.length m T + 10)) := by ring
+    have := Nat.mul_le_mul (by omega : bmTabQ p + 3 * bmTabW x.length m T ≤
+        3 * (bmTabQ p + bmTabW x.length m T))
+      (by omega : 4 * encVarBound p x.length m T + 26 ≤ 4 * (encVarBound p x.length m T + 10))
+    have hring : 3 * (bmTabQ p + bmTabW x.length m T) * (4 * (encVarBound p x.length m T + 10)) =
+        12 * ((bmTabQ p + bmTabW x.length m T) * (encVarBound p x.length m T + 10)) := by ring
     omega
   have hsteps := encAndList_range_le T
     (300 * (bmTabQ p + bmTabW x.length m T) * (encVarBound p x.length m T + 10) + 1200)
     (fun t => encStepSliceWord p x.length m T t)
     (fun t ht => encStepSliceWord_len_le p x m T t ht)
-  have hT_lin : T * 1202 ≤ 50 * P := by
-    calc T * 1202 ≤ (T + x.length + m + 2) ^ 3 * 1202 := Nat.mul_le_mul_right _ (by omega)
-      _ ≤ (T + x.length + m + 2) ^ 3 * (50 * 25) := Nat.mul_le_mul_left _ (by omega)
-      _ ≤ (T + x.length + m + 2) ^ 4 * (50 * (bmTabQ p + 4) ^ 2) :=
-          Nat.mul_le_mul hS34 (Nat.mul_le_mul_left 50 hQ4)
-      _ = 50 * P := by ring
   have hsteps4 : (encAndListWord ((List.range T).map fun t => encStepSliceWord p x.length m T t)).length ≤
       9050 * P + 4 := by
+    have hT_lin : T * 1202 ≤ 50 * P := by
+      have h1 := Nat.mul_le_mul_right 1202 (by omega : T ≤ (T + x.length + m + 2) ^ 3)
+      have h2 := Nat.mul_le_mul_left ((T + x.length + m + 2) ^ 3) (by omega : 1202 ≤ 50 * 25)
+      have h3 := Nat.mul_le_mul hS34 (Nat.mul_le_mul_left 50 hQ4)
+      rw [show (T + x.length + m + 2) ^ 4 * (50 * (bmTabQ p + 4) ^ 2) = 50 * P by ring] at h3
+      exact Nat.le_trans h1 (Nat.le_trans h2 h3)
     have h300 : 300 * (bmTabQ p + bmTabW x.length m T) * (encVarBound p x.length m T + 10) + 1202 ≤
         9000 * ((bmTabQ p + 4) ^ 2 * (T + x.length + m + 2) ^ 3) + 1202 := by
       rw [Nat.mul_assoc 300]
-      have hmul_30 : 300 * ((bmTabQ p + bmTabW x.length m T) * (encVarBound p x.length m T + 10)) ≤
-          300 * (30 * ((bmTabQ p + 4) ^ 2 * (T + x.length + m + 2) ^ 3)) :=
-        Nat.mul_le_mul_left 300 hmul
-      have h9k : 300 * (30 * ((bmTabQ p + 4) ^ 2 * (T + x.length + m + 2) ^ 3)) =
-          9000 * ((bmTabQ p + 4) ^ 2 * (T + x.length + m + 2) ^ 3) := by ring
+      have := Nat.mul_le_mul_left 300 hmul
+      rw [show 300 * (30 * ((bmTabQ p + 4) ^ 2 * (T + x.length + m + 2) ^ 3)) =
+        9000 * ((bmTabQ p + 4) ^ 2 * (T + x.length + m + 2) ^ 3) by ring] at this
       omega
-    have hmul_T : T * (300 * (bmTabQ p + bmTabW x.length m T) * (encVarBound p x.length m T + 10) + 1202) ≤
-        T * (9000 * ((bmTabQ p + 4) ^ 2 * (T + x.length + m + 2) ^ 3) + 1202) :=
-      Nat.mul_le_mul_left T h300
-    have hTS : T * (T + x.length + m + 2) ^ 3 ≤ (T + x.length + m + 2) ^ 4 := by
-      calc T * (T + x.length + m + 2) ^ 3 ≤ (T + x.length + m + 2) * (T + x.length + m + 2) ^ 3 :=
-            Nat.mul_le_mul_right _ (by omega)
-        _ = (T + x.length + m + 2) ^ 4 := hS4_mul
+    have hmul_T := Nat.mul_le_mul_left T h300
     have hTS_P : T * ((bmTabQ p + 4) ^ 2 * (T + x.length + m + 2) ^ 3) ≤ P := by
-      calc T * ((bmTabQ p + 4) ^ 2 * (T + x.length + m + 2) ^ 3)
-          = (bmTabQ p + 4) ^ 2 * (T * (T + x.length + m + 2) ^ 3) := by ring
-        _ ≤ P := Nat.mul_le_mul_left _ hTS
+      have h1 := Nat.mul_le_mul_right ((T + x.length + m + 2) ^ 3) (by omega : T ≤ T + x.length + m + 2)
+      rw [hS4_mul] at h1
+      have h2 := Nat.mul_le_mul_left ((bmTabQ p + 4) ^ 2) h1
+      rwa [show (bmTabQ p + 4) ^ 2 * (T * (T + x.length + m + 2) ^ 3) =
+        T * ((bmTabQ p + 4) ^ 2 * (T + x.length + m + 2) ^ 3) by ring] at h2
     have h9000 : T * (9000 * ((bmTabQ p + 4) ^ 2 * (T + x.length + m + 2) ^ 3) + 1202) =
         9000 * (T * ((bmTabQ p + 4) ^ 2 * (T + x.length + m + 2) ^ 3)) + T * 1202 := by ring
     rw [show 300 * (bmTabQ p + bmTabW x.length m T) * (encVarBound p x.length m T + 10) + 1200 + 2 =
@@ -2777,51 +2697,39 @@ theorem bmTableauWord_length_le (p : Program) (x : Word) (m T : Nat) :
       fun q hq => by
         split_ifs
         · exact encQVar_len_le (Nat.le_refl T) hq
-        · have : 4 ≤ encVarBound p x.length m T := by
-            dsimp only [encVarBound]
-            have : (T + x.length + m + 2) ^ 2 ≤ (2 * bmTabQ p + 14) * (T + x.length + m + 2) ^ 2 :=
-              Nat.le_mul_of_pos_left _ (by omega)
-            omega
+        · have : (T + x.length + m + 2) ^ 2 ≤ encVarBound p x.length m T := by
+            dsimp only [encVarBound]; exact Nat.le_mul_of_pos_left _ (by omega)
           simp; omega
     have hh := encHeadSymWord_len_le p x m T T (Nat.le_refl T)
     have hs2 := encHsymVar_len_le (p := p) (x := x) (m := m) (T := T) (Nat.le_refl T) (by decide : 2 < 3)
-    dsimp only [encAcceptSliceWord]
-    simp only [encConjBody, List.length_append, List.length_cons, List.length_nil]
-    have hq_le : bmTabQ p * (encVarBound p x.length m T + 8) ≤
-        (bmTabQ p + bmTabW x.length m T) * (encVarBound p x.length m T + 10) :=
-      Nat.mul_le_mul (by omega) (by omega)
-    have hw_le : bmTabW x.length m T * (encVarBound p x.length m T + 10) ≤
-        (bmTabQ p + bmTabW x.length m T) * (encVarBound p x.length m T + 10) :=
-      Nat.mul_le_mul_right _ (by omega)
+    have hq_le := Nat.mul_le_mul (by omega : bmTabQ p ≤ bmTabQ p + bmTabW x.length m T)
+      (by omega : encVarBound p x.length m T + 8 ≤ encVarBound p x.length m T + 10)
+    have hw_le := Nat.mul_le_mul_right (encVarBound p x.length m T + 10)
+      (by omega : bmTabW x.length m T ≤ bmTabQ p + bmTabW x.length m T)
     have hV1 : encVarBound p x.length m T ≤
         (bmTabQ p + bmTabW x.length m T) * (encVarBound p x.length m T + 10) := by
-      calc encVarBound p x.length m T ≤ encVarBound p x.length m T + 10 := by omega
-        _ = 1 * (encVarBound p x.length m T + 10) := (Nat.one_mul _).symm
-        _ ≤ (bmTabQ p + bmTabW x.length m T) * (encVarBound p x.length m T + 10) :=
-            Nat.mul_le_mul_right _ (by dsimp [bmTabQ]; omega)
+      have := Nat.mul_le_mul_right (encVarBound p x.length m T + 10)
+        (by dsimp [bmTabQ]; omega : 1 ≤ bmTabQ p + bmTabW x.length m T)
+      rw [Nat.one_mul] at this
+      exact Nat.le_trans (by omega) this
     have hexp : 24 * bmTabW x.length m T * (encVarBound p x.length m T + 10) =
         24 * (bmTabW x.length m T * (encVarBound p x.length m T + 10)) := by ring
+    dsimp only [encAcceptSliceWord]
+    simp only [encConjBody, List.length_append, List.length_cons, List.length_nil]
     omega
   have hun : (SATCertificate.unary (bmTableauVarCount p x m T)).length ≤ 15 * P := by
     have hvc := bmTableauVarCount_le p x m T
-    have h2 : 2 * bmTabQ p + 12 ≤ 14 * (bmTabQ p + 4) ^ 2 := by
-      have : 2 * bmTabQ p + 12 ≤ 14 * (bmTabQ p + 4) := by omega
-      have hq1 : bmTabQ p + 4 ≤ (bmTabQ p + 4) ^ 2 := by
-        calc bmTabQ p + 4 = (bmTabQ p + 4) * 1 := (Nat.mul_one _).symm
-          _ ≤ (bmTabQ p + 4) * (bmTabQ p + 4) := Nat.mul_le_mul_left _ (by omega)
-          _ = (bmTabQ p + 4) ^ 2 := (Nat.pow_two _).symm
-      omega
+    have hq1 : bmTabQ p + 4 ≤ (bmTabQ p + 4) ^ 2 := by
+      have := Nat.mul_le_mul_left (bmTabQ p + 4) (by omega : 1 ≤ bmTabQ p + 4)
+      rwa [Nat.mul_one, ← Nat.pow_two] at this
     have hS24 : (T + x.length + m + 2) ^ 2 ≤ (T + x.length + m + 2) ^ 4 := by
-      calc (T + x.length + m + 2) ^ 2 = (T + x.length + m + 2) ^ 2 * 1 := (Nat.mul_one _).symm
-        _ ≤ (T + x.length + m + 2) ^ 2 * (T + x.length + m + 2) ^ 2 :=
-            Nat.mul_le_mul_left _ (by omega)
-        _ = (T + x.length + m + 2) ^ 4 := by ring
+      have := Nat.mul_le_mul_left ((T + x.length + m + 2) ^ 2) (by omega : 1 ≤ (T + x.length + m + 2) ^ 2)
+      rwa [Nat.mul_one, show (T + x.length + m + 2) ^ 2 * (T + x.length + m + 2) ^ 2 =
+        (T + x.length + m + 2) ^ 4 by ring] at this
+    have hm1 := Nat.mul_le_mul (by omega : 2 * bmTabQ p + 12 ≤ 14 * (bmTabQ p + 4) ^ 2) hS24
+    rw [show 14 * (bmTabQ p + 4) ^ 2 * (T + x.length + m + 2) ^ 4 = 14 * P by ring] at hm1
     simp only [SATCertificate.unary, List.length_append, List.length_replicate,
       List.length_cons, List.length_nil]
-    have hm1 : (2 * bmTabQ p + 12) * (T + x.length + m + 2) ^ 2 ≤ 14 * P := by
-      calc (2 * bmTabQ p + 12) * (T + x.length + m + 2) ^ 2
-          ≤ (14 * (bmTabQ p + 4) ^ 2) * (T + x.length + m + 2) ^ 4 := Nat.mul_le_mul h2 hS24
-        _ = 14 * P := by ring
     omega
   dsimp only [bmTableauWord, bmTableauBodyWord]
   simp only [encConjBody, List.length_append, List.length_cons, List.length_nil]
@@ -2911,6 +2819,58 @@ def sbPushMonomial (C E : Nat) (plusTwo : Bool) (rY rOut : Fin 24) : StackBlock 
         (sbSeq1 (sbUnaryScaleConst 24 C 19 rOut 21)
           (sbSeq1 (sbClear 24 18) (sbClear 24 19)))))
 
+private theorem sb_mono_setup {r : Nat} (E : Nat) (plusTwo : Bool) {rY : Fin 24}
+    (hY : rY.val ≤ 17) (st : SBState 24)
+    (h18 : st 18 = []) (h19 : st 19 = []) (h20 : st 20 = []) (h21 : st 21 = [])
+    (rest : StackBlock 24 r) (res : Fin r) (sOut : SBState 24) (cRest : Nat)
+    (hr : SB rest (sbUpd (sbUpd (sbUpd st 18 (List.replicate (st rY).length true)) 18
+      (List.replicate ((st rY).length + if plusTwo then 2 else 1) true))
+      19 (List.replicate (((st rY).length + if plusTwo then 2 else 1) ^ E) true)) res sOut cRest) :
+    SB (sbSeq1 (sbPushLenOnes 24 rY 18 19)
+      (sbSeq1 (if plusTwo then sbSeq1 (.push 18 true) (.push 18 true) else .push 18 true)
+        (sbSeq1 (sbUnaryPowConst 24 E 18 19 20 21) rest)))
+      st res sOut
+      (7 * (st rY).length + 9 +
+        (E + 1) * (((st rY).length + if plusTwo then 2 else 1) ^ E *
+          (7 * ((st rY).length + if plusTwo then 2 else 1) + 14) + 5) + cRest) := by
+  let off := if plusTwo then 2 else 1
+  let N := (st rY).length + off
+  let s1 := sbUpd st 18 (List.replicate (st rY).length true)
+  let s2 := sbUpd s1 18 (List.replicate N true)
+  have hneY : ∀ q : Fin 24, 18 ≤ q.val → rY ≠ q := fun q hq h => by subst h; omega
+  have e1 := @sb_pushLenOnes 24 rY 18 19 (hneY 18 (by decide)) (hneY 19 (by decide)) (by decide) st h19
+  rw [h18, List.append_nil] at e1
+  have e2 : SB (if plusTwo then sbSeq1 (.push 18 true) (.push 18 true) else .push 18 true) s1 0 s2 2 := by
+    cases plusTwo with
+    | false =>
+        have ep := sb_push (k := 24) 18 true s1
+        rw [show s1 18 = List.replicate (st rY).length true from sbUpd_self _ _ _,
+          show true :: List.replicate (st rY).length true = List.replicate N true by
+            dsimp only [N, off]; simp [List.replicate_succ]] at ep
+        exact sb_weaken ep (by omega)
+    | true =>
+        have ep1 := sb_push (k := 24) 18 true s1
+        rw [show s1 18 = List.replicate (st rY).length true from sbUpd_self _ _ _] at ep1
+        let s1a := sbUpd s1 18 (true :: List.replicate (st rY).length true)
+        have ep2 := sb_push (k := 24) 18 true s1a
+        rw [show s1a 18 = true :: List.replicate (st rY).length true from sbUpd_self _ _ _,
+          show true :: true :: List.replicate (st rY).length true = List.replicate N true by
+            dsimp only [N, off]; simp [show (st rY).length + 2 = (st rY).length + 1 + 1 by omega,
+              List.replicate_succ],
+          show sbUpd s1a 18 (List.replicate N true) = s2 by
+            funext r; dsimp only [s2, s1a, s1, sbUpd]; by_cases h : r = 18 <;> simp [h]] at ep2
+        exact sb_weaken (sb_seq1 ep1 ep2) (by omega)
+  have e3 := @sb_unaryPowConst 24 E 18 19 20 21
+    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) s2
+    (by dsimp only [s2, s1]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide)]; exact h19)
+    (by dsimp only [s2, s1]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide)]; exact h20)
+    (by dsimp only [s2, s1]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide)]; exact h21)
+    (by rw [show s2 18 = List.replicate N true from sbUpd_self _ _ _, List.length_replicate]
+        dsimp only [N, off]; cases plusTwo <;> simp)
+  rw [show s2 18 = List.replicate N true from sbUpd_self _ _ _, List.length_replicate] at e3
+  dsimp only [N, off] at e1 e2 e3 ⊢
+  exact sb_weaken (sb_seq1 e1 (sb_seq1 e2 (sb_seq1 e3 hr))) (by omega)
+
 /-- Exact polynomial-time specification for `sbPushMonomial`. -/
 theorem sb_pushMonomial (C E : Nat) (plusTwo : Bool) {rY rOut : Fin 24}
     (hY : rY.val ≤ 17) (hO : rOut.val ≤ 17) (hYO : rY ≠ rOut) (st : SBState 24)
@@ -2923,42 +2883,9 @@ theorem sb_pushMonomial (C E : Nat) (plusTwo : Bool) {rY rOut : Fin 24}
       ((E + 1) * (N ^ E * (7 * N + 14) + 5) + C * (7 * N ^ E + 7) +
         6 * N ^ E + 10 * (st rY).length + 30) := by
   intro off N
-  have hneY : ∀ q : Fin 24, 18 ≤ q.val → rY ≠ q := fun q hq h => by subst h; omega
   have hneO : ∀ q : Fin 24, 18 ≤ q.val → rOut ≠ q := fun q hq h => by subst h; omega
-  have e1 := @sb_pushLenOnes 24 rY 18 19 (hneY 18 (by decide)) (hneY 19 (by decide)) (by decide) st h19
-  rw [h18, List.append_nil] at e1
   let s1 := sbUpd st 18 (List.replicate (st rY).length true)
-  have e2 : SB (if plusTwo then sbSeq1 (.push 18 true) (.push 18 true) else .push 18 true) s1 0
-      (sbUpd s1 18 (List.replicate N true)) 2 := by
-    cases plusTwo with
-    | false =>
-        simp only [Bool.false_eq_true, ↓reduceIte]
-        have ep := sb_push (k := 24) 18 true s1
-        rw [show s1 18 = List.replicate (st rY).length true from sbUpd_self _ _ _,
-          show true :: List.replicate (st rY).length true = List.replicate N true by
-            dsimp only [N, off]; simp only [Bool.false_eq_true, ↓reduceIte]; rw [List.replicate_succ]] at ep
-        exact sb_weaken ep (by omega)
-    | true =>
-        simp only [↓reduceIte]
-        have ep1 := sb_push (k := 24) 18 true s1
-        rw [show s1 18 = List.replicate (st rY).length true from sbUpd_self _ _ _] at ep1
-        let s1a := sbUpd s1 18 (true :: List.replicate (st rY).length true)
-        have ep2 := sb_push (k := 24) 18 true s1a
-        rw [show s1a 18 = true :: List.replicate (st rY).length true from sbUpd_self _ _ _,
-          show true :: true :: List.replicate (st rY).length true = List.replicate N true by
-            dsimp only [N, off]; simp only [↓reduceIte]
-            rw [show (st rY).length + 2 = (st rY).length + 1 + 1 by omega,
-              List.replicate_succ, List.replicate_succ],
-          show sbUpd s1a 18 (List.replicate N true) = sbUpd s1 18 (List.replicate N true) by
-            funext r; dsimp only [s1a, sbUpd]; by_cases h : r = 18 <;> simp [h]] at ep2
-        exact sb_weaken (sb_seq1 ep1 ep2) (by omega)
   let s2 := sbUpd s1 18 (List.replicate N true)
-  have e3 := @sb_unaryPowConst 24 E 18 19 20 21
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) s2
-    (by simp [s2, s1, h19]) (by simp [s2, s1, h20]) (by simp [s2, s1, h21])
-    (by rw [show s2 18 = List.replicate N true from sbUpd_self _ _ _, List.length_replicate]
-        dsimp only [N, off]; cases plusTwo <;> simp)
-  rw [show s2 18 = List.replicate N true from sbUpd_self _ _ _, List.length_replicate] at e3
   let s3 := sbUpd s2 19 (List.replicate (N ^ E) true)
   have e4 := @sb_unaryScaleConst 24 C 19 rOut 21 (hneO 19 (by decide)).symm (by decide)
     (hneO 21 (by decide)) s3 (by simp [s3, s2, s1, h21])
@@ -2984,9 +2911,11 @@ theorem sb_pushMonomial (C E : Nat) (plusTwo : Bool) {rY rOut : Fin 24}
     by_cases hOr : r = rOut; · subst hOr; simp [h19r, h18r]
     simp [h19r, h18r, hOr]
   rw [hfin] at e6
-  have hN_le : N ≤ (st rY).length + 2 := by dsimp only [N, off]; cases plusTwo <;> simp
   have _ := hYO
-  exact sb_weaken (sb_seq1 e1 (sb_seq1 e2 (sb_seq1 e3 (sb_seq1 e4 (sb_seq1 e5 e6))))) (by omega)
+  have hN_le : N ≤ (st rY).length + 2 := by dsimp only [N, off]; cases plusTwo <;> simp
+  have hres := sb_mono_setup E plusTwo hY st h18 h19 h20 h21 _ _ _ _ (sb_seq1 e4 (sb_seq1 e5 e6))
+  dsimp only [N, off] at hres ⊢
+  exact sb_weaken hres (by omega)
 
 /-- Reusable 24-register `StackBlock` computing
 `List.replicate (SanthanamMA1LowerBound.santhanamUnpadLen |st rY|) true` into register `18`,
@@ -3057,6 +2986,43 @@ theorem sb_santhanamUnpadLen {rY : Fin 24} (hY : rY.val ≤ 17) (st : SBState 24
                 (sbRet 0)
                 (sbSeq1 (sbCopyWord 24 19 20 22)
                   (sbSeq1 (sbRevInto 24 20 19) (sbRet 1))))))
+      have hCmp : ∀ (t : Nat) (s : SBState 24) (res : Fin 2) (sOut : SBState 24) (c0 c1 : Nat),
+          s 18 = List.replicate (m + 1) true → s 19 = List.replicate (2 ^ t) true →
+          s 20 = [] → s 21 = [] → s 22 = [] →
+          ((m + 1 < 2 ^ t + 2 ^ t) → SB (sbRet 0) s res sOut c0) →
+          (¬(m + 1 < 2 ^ t + 2 ^ t) → SB (sbSeq1 (sbCopyWord 24 19 20 22)
+            (sbSeq1 (sbRevInto 24 20 19) (sbRet 1))) s res sOut c1) →
+          SB dblBody s res sOut
+            (18 * 2 ^ t + 9 * (m + 1) + 23 + if m + 1 < 2 ^ t + 2 ^ t then c0 else c1) := by
+        intro t s res sOut c0 c1 hs18 hs19 hs20 hs21 hs22 hb0 hb1
+        have eC1 := @sb_copyWord 24 19 20 22 (by decide) (by decide) (by decide) s hs22
+        rw [hs19, hs20, List.append_nil, List.length_replicate] at eC1
+        let sa := sbUpd s 20 (List.replicate (2 ^ t) true)
+        have eC2 := @sb_copyWord 24 19 20 22 (by decide) (by decide) (by decide) sa (by simp [sa, hs22])
+        rw [show sa 19 = List.replicate (2 ^ t) true by simp [sa, hs19],
+          show sa 20 = List.replicate (2 ^ t) true from sbUpd_self _ _ _,
+          List.length_replicate, ← List.replicate_add] at eC2
+        let sb := sbUpd sa 20 (List.replicate (2 ^ t + 2 ^ t) true)
+        have eC3 := @sb_copyWord 24 18 21 22 (by decide) (by decide) (by decide) sb (by simp [sb, sa, hs22])
+        rw [show sb 18 = List.replicate (m + 1) true by simp [sb, sa, hs18],
+          show sb 21 = [] by simp [sb, sa, hs21], List.append_nil, List.length_replicate] at eC3
+        let sc := sbUpd sb 21 (List.replicate (m + 1) true)
+        have eLt := @sb_ltLen 24 21 20 22 (by decide) (by decide) (by decide) sc (by simp [sc, sb, sa, hs22])
+        rw [show sc 21 = List.replicate (m + 1) true from sbUpd_self _ _ _,
+          show sc 20 = List.replicate (2 ^ t + 2 ^ t) true by simp [sc, sb],
+          List.length_replicate, List.length_replicate] at eLt
+        have hsc_s : sbUpd (sbUpd (sbUpd sc 21 []) 20 []) 22 [] = s := by
+          funext r; dsimp only [sc, sb, sa, sbUpd]
+          by_cases h22r : r = 22; · subst h22r; simp [hs22]
+          by_cases h20r : r = 20; · subst h20r; simp [h22r, hs20]
+          by_cases h21r : r = 21; · subst h21r; simp [h22r, h20r, hs21]
+          simp [h22r, h20r, h21r]
+        rw [hsc_s] at eLt
+        by_cases hlt : m + 1 < 2 ^ t + 2 ^ t
+        · simp only [hlt, ↓reduceIte] at eLt ⊢
+          exact sb_weaken (sb_seq1 eC1 (sb_seq1 eC2 (sb_seq1 eC3 (sb_seq2_0 eLt (hb0 hlt))))) (by omega)
+        · simp only [hlt, ↓reduceIte] at eLt ⊢
+          exact sb_weaken (sb_seq1 eC1 (sb_seq1 eC2 (sb_seq1 eC3 (sb_seq2_1 eLt (hb1 hlt))))) (by omega)
       have hLoop : ∀ (rem t : Nat) (s : SBState 24),
           t + rem = T → s 18 = List.replicate (m + 1) true → s 19 = List.replicate (2 ^ t) true →
           s 20 = [] → s 21 = [] → s 22 = [] →
@@ -3068,74 +3034,24 @@ theorem sb_santhanamUnpadLen {rY : Fin 24} (hY : rY.val ≤ 17) (st : SBState 24
             intro t s htr hs18 hs19 hs20 hs21 hs22
             have htT : t = T := by omega
             subst htT
-            have eC1 := @sb_copyWord 24 19 20 22 (by decide) (by decide) (by decide) s hs22
-            rw [hs19, hs20, List.append_nil, List.length_replicate] at eC1
-            let sa := sbUpd s 20 (List.replicate (2 ^ T) true)
-            have eC2 := @sb_copyWord 24 19 20 22 (by decide) (by decide) (by decide) sa
-              (by simp [sa, hs22])
-            rw [show sa 19 = List.replicate (2 ^ T) true by simp [sa, hs19],
-              show sa 20 = List.replicate (2 ^ T) true from sbUpd_self _ _ _,
-              List.length_replicate, ← List.replicate_add] at eC2
-            let sb := sbUpd sa 20 (List.replicate (2 ^ T + 2 ^ T) true)
-            have eC3 := @sb_copyWord 24 18 21 22 (by decide) (by decide) (by decide) sb
-              (by simp [sb, sa, hs22])
-            rw [show sb 18 = List.replicate (m + 1) true by simp [sb, sa, hs18],
-              show sb 21 = [] by simp [sb, sa, hs21], List.append_nil, List.length_replicate] at eC3
-            let sc := sbUpd sb 21 (List.replicate (m + 1) true)
-            have eLt := @sb_ltLen 24 21 20 22 (by decide) (by decide) (by decide) sc
-              (by simp [sc, sb, sa, hs22])
-            have hlt : (m + 1) < 2 ^ T + 2 ^ T := by
-              rw [Nat.pow_succ, Nat.mul_two] at hT_gt; exact hT_gt
-            rw [show sc 21 = List.replicate (m + 1) true from sbUpd_self _ _ _,
-              show sc 20 = List.replicate (2 ^ T + 2 ^ T) true by simp [sc, sb],
-              List.length_replicate, List.length_replicate] at eLt
-            simp only [hlt, ↓reduceIte] at eLt
-            have hsc_res : sbUpd (sbUpd (sbUpd sc 21 []) 20 []) 22 [] =
-                sbUpd s 19 (List.replicate (2 ^ T) true) := by
-              funext r; dsimp only [sc, sb, sa, sbUpd]
-              by_cases h22r : r = 22; · subst h22r; simp [hs22]
-              by_cases h20r : r = 20; · subst h20r; simp [h22r, hs20]
-              by_cases h21r : r = 21; · subst h21r; simp [h22r, h20r, hs21]
-              by_cases h19r : r = 19; · subst h19r; simp [h22r, h20r, h21r, hs19]
-              simp [h22r, h20r, h21r, h19r]
-            rw [hsc_res] at eLt
-            exact sb_weaken (sb_loop_exit (sb_seq1 eC1 (sb_seq1 eC2 (sb_seq1 eC3
-              (sb_seq2_0 eLt (sb_ret (0 : Fin 2) _)))))) (by omega)
+            have hlt : m + 1 < 2 ^ T + 2 ^ T := by rw [Nat.pow_succ, Nat.mul_two] at hT_gt; exact hT_gt
+            have eExit := hCmp T s 0 (sbUpd s 19 (List.replicate (2 ^ T) true)) 1 0
+              hs18 hs19 hs20 hs21 hs22
+              (fun _ => by
+                have hfin : s = sbUpd s 19 (List.replicate (2 ^ T) true) := by
+                  funext r; dsimp only [sbUpd]; by_cases h : r = 19; · subst h; exact hs19
+                  simp [h]
+                rw [← hfin]; exact sb_ret (0 : Fin 2) s)
+              (fun hn => absurd hlt hn)
+            simp only [hlt, ↓reduceIte] at eExit
+            exact sb_weaken (sb_loop_exit eExit) (by omega)
         | succ rem' ih =>
             intro t s htr hs18 hs19 hs20 hs21 hs22
             have hp_le : 2 ^ (t + 1) ≤ m + 1 :=
               le_trans (Nat.pow_le_pow_right (by decide) (by omega)) hT_le
             have hpt_le : 2 ^ t ≤ m + 1 :=
               le_trans (Nat.pow_le_pow_right (by decide) (by omega)) hT_le
-            have eC1 := @sb_copyWord 24 19 20 22 (by decide) (by decide) (by decide) s hs22
-            rw [hs19, hs20, List.append_nil, List.length_replicate] at eC1
-            let sa := sbUpd s 20 (List.replicate (2 ^ t) true)
-            have eC2 := @sb_copyWord 24 19 20 22 (by decide) (by decide) (by decide) sa
-              (by simp [sa, hs22])
-            rw [show sa 19 = List.replicate (2 ^ t) true by simp [sa, hs19],
-              show sa 20 = List.replicate (2 ^ t) true from sbUpd_self _ _ _,
-              List.length_replicate, ← List.replicate_add] at eC2
-            let sb := sbUpd sa 20 (List.replicate (2 ^ t + 2 ^ t) true)
-            have eC3 := @sb_copyWord 24 18 21 22 (by decide) (by decide) (by decide) sb
-              (by simp [sb, sa, hs22])
-            rw [show sb 18 = List.replicate (m + 1) true by simp [sb, sa, hs18],
-              show sb 21 = [] by simp [sb, sa, hs21], List.append_nil, List.length_replicate] at eC3
-            let sc := sbUpd sb 21 (List.replicate (m + 1) true)
-            have eLt := @sb_ltLen 24 21 20 22 (by decide) (by decide) (by decide) sc
-              (by simp [sc, sb, sa, hs22])
-            have hnlt : ¬((m + 1) < 2 ^ t + 2 ^ t) := by
-              rw [Nat.pow_succ, Nat.mul_two] at hp_le; omega
-            rw [show sc 21 = List.replicate (m + 1) true from sbUpd_self _ _ _,
-              show sc 20 = List.replicate (2 ^ t + 2 ^ t) true by simp [sc, sb],
-              List.length_replicate, List.length_replicate] at eLt
-            simp only [hnlt, ↓reduceIte] at eLt
-            have hsc_s : sbUpd (sbUpd (sbUpd sc 21 []) 20 []) 22 [] = s := by
-              funext r; dsimp only [sc, sb, sa, sbUpd]
-              by_cases h22r : r = 22; · subst h22r; simp [hs22]
-              by_cases h20r : r = 20; · subst h20r; simp [h22r, hs20]
-              by_cases h21r : r = 21; · subst h21r; simp [h22r, h20r, hs21]
-              simp [h22r, h20r, h21r]
-            rw [hsc_s] at eLt
+            have hnlt : ¬(m + 1 < 2 ^ t + 2 ^ t) := by rw [Nat.pow_succ, Nat.mul_two] at hp_le; omega
             have eC4 := @sb_copyWord 24 19 20 22 (by decide) (by decide) (by decide) s hs22
             rw [hs19, hs20, List.append_nil, List.length_replicate] at eC4
             let sd := sbUpd s 20 (List.replicate (2 ^ t) true)
@@ -3146,6 +3062,10 @@ theorem sb_santhanamUnpadLen {rY : Fin 24} (hY : rY.val ≤ 17) (st : SBState 24
               show 2 ^ t + 2 ^ t = 2 ^ (t + 1) by rw [Nat.pow_succ, Nat.mul_two],
               List.length_replicate] at eRev
             let sNext := sbUpd (sbUpd sd 20 []) 19 (List.replicate (2 ^ (t + 1)) true)
+            have hstep := hCmp t s 1 sNext 0 (12 * 2 ^ t + 10) hs18 hs19 hs20 hs21 hs22
+              (fun h => absurd h hnlt)
+              (fun _ => sb_weaken (sb_seq1 eC4 (sb_seq1 eRev (sb_ret (1 : Fin 2) sNext))) (by omega))
+            simp only [hnlt, ↓reduceIte] at hstep
             have hrec := ih (t + 1) sNext (by omega)
               (by simp [sNext, sd, hs18]) (sbUpd_self _ _ _) (by simp [sNext])
               (by simp [sNext, sd, hs21]) (by simp [sNext, sd, hs22])
@@ -3156,8 +3076,6 @@ theorem sb_santhanamUnpadLen {rY : Fin 24} (hY : rY.val ≤ 17) (st : SBState 24
               by_cases h20r : r = 20; · subst h20r; simp [h19r, hs20]
               simp [h19r, h20r]
             rw [hfinN] at hrec
-            have hstep : SB dblBody s 1 sNext _ := sb_seq1 eC1 (sb_seq1 eC2 (sb_seq1 eC3
-              (sb_seq2_1 eLt (sb_seq1 eC4 (sb_seq1 eRev (sb_ret (1 : Fin 2) sNext))))))
             have hbd_iter : (rem' + 1 + 1) * (40 * (m + 1) + 40) =
                 (40 * (m + 1) + 40) + (rem' + 1) * (40 * (m + 1) + 40) := by ring
             exact sb_weaken (sb_loop_step hstep hrec) (by omega)
@@ -3216,43 +3134,10 @@ theorem sb_checkMonomialLen (C E : Nat) (plusTwo : Bool) {rY rTarget : Fin 24}
       ((E + 1) * (N ^ E * (7 * N + 14) + 5) + C * (7 * N ^ E + 7) +
         6 * N ^ E + 4 * B + 12 * (st rY).length + 12 * (st rTarget).length + 40) := by
   intro off N B
-  have hneY : ∀ q : Fin 24, 18 ≤ q.val → rY ≠ q := fun q hq h => by subst h; omega
   have hneT : ∀ q : Fin 24, 18 ≤ q.val → q.val ≤ 21 → rTarget ≠ q := fun q hq1 hq2 h => by
     subst h; omega
-  have e1 := @sb_pushLenOnes 24 rY 18 19 (hneY 18 (by decide)) (hneY 19 (by decide)) (by decide) st h19
-  rw [h18, List.append_nil] at e1
   let s1 := sbUpd st 18 (List.replicate (st rY).length true)
-  have e2 : SB (if plusTwo then sbSeq1 (.push 18 true) (.push 18 true) else .push 18 true) s1 0
-      (sbUpd s1 18 (List.replicate N true)) 2 := by
-    cases plusTwo with
-    | false =>
-        simp only [Bool.false_eq_true, ↓reduceIte]
-        have ep := sb_push (k := 24) 18 true s1
-        rw [show s1 18 = List.replicate (st rY).length true from sbUpd_self _ _ _,
-          show true :: List.replicate (st rY).length true = List.replicate N true by
-            dsimp only [N, off]; simp only [Bool.false_eq_true, ↓reduceIte]; rw [List.replicate_succ]] at ep
-        exact sb_weaken ep (by omega)
-    | true =>
-        simp only [↓reduceIte]
-        have ep1 := sb_push (k := 24) 18 true s1
-        rw [show s1 18 = List.replicate (st rY).length true from sbUpd_self _ _ _] at ep1
-        let s1a := sbUpd s1 18 (true :: List.replicate (st rY).length true)
-        have ep2 := sb_push (k := 24) 18 true s1a
-        rw [show s1a 18 = true :: List.replicate (st rY).length true from sbUpd_self _ _ _,
-          show true :: true :: List.replicate (st rY).length true = List.replicate N true by
-            dsimp only [N, off]; simp only [↓reduceIte]
-            rw [show (st rY).length + 2 = (st rY).length + 1 + 1 by omega,
-              List.replicate_succ, List.replicate_succ],
-          show sbUpd s1a 18 (List.replicate N true) = sbUpd s1 18 (List.replicate N true) by
-            funext r; dsimp only [s1a, sbUpd]; by_cases h : r = 18 <;> simp [h]] at ep2
-        exact sb_weaken (sb_seq1 ep1 ep2) (by omega)
   let s2 := sbUpd s1 18 (List.replicate N true)
-  have e3 := @sb_unaryPowConst 24 E 18 19 20 21
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) s2
-    (by simp [s2, s1, h19]) (by simp [s2, s1, h20]) (by simp [s2, s1, h21])
-    (by rw [show s2 18 = List.replicate N true from sbUpd_self _ _ _, List.length_replicate]
-        dsimp only [N, off]; cases plusTwo <;> simp)
-  rw [show s2 18 = List.replicate N true from sbUpd_self _ _ _, List.length_replicate] at e3
   let s3 := sbUpd s2 19 (List.replicate (N ^ E) true)
   have e4 := @sb_unaryScaleConst 24 C 19 20 21 (by decide) (by decide) (by decide) s3
     (by simp [s3, s2, s1, h21])
@@ -3293,10 +3178,11 @@ theorem sb_checkMonomialLen (C E : Nat) (plusTwo : Bool) {rY rTarget : Fin 24}
     · have hlt : B < (st rTarget).length := by omega
       simp [h, hlt]
   rw [hflip] at e8
-  have hN_le : N ≤ (st rY).length + 2 := by
-    dsimp only [N, off]; cases plusTwo <;> simp
-  exact sb_weaken (sb_seq1 e1 (sb_seq1 e2 (sb_seq1 e3 (sb_seq1 e4
-    (sb_seq1 e5 (sb_seq1 e6 (sb_seq1 e7 e8))))))) (by omega)
+  have hN_le : N ≤ (st rY).length + 2 := by dsimp only [N, off]; cases plusTwo <;> simp
+  have hres := sb_mono_setup E plusTwo hY st h18 h19 h20 h21 _ _ _ _
+    (sb_seq1 e4 (sb_seq1 e5 (sb_seq1 e6 (sb_seq1 e7 e8))))
+  dsimp only [N, off] at hres ⊢
+  exact sb_weaken hres (by omega)
 
 /-- Pure polynomial step-bound envelope for `sb_checkMonomialLen` whenever `N ≤ pktLen + 2`
 and `E + 1 ≤ D`. -/
@@ -3310,20 +3196,20 @@ theorem mono_step_poly_base (C E N pktLen D : Nat) (hN : N ≤ pktLen + 2)
   have hNE : N ^ E ≤ (pktLen + 2) ^ E := Nat.pow_le_pow_left hN E
   have hNE_P : N ^ E ≤ P := le_trans hNE (Nat.pow_le_pow_right (by omega) (by omega))
   have hNE1_P : N ^ E * N ≤ P := by
-    calc N ^ E * N ≤ (pktLen + 2) ^ E * (pktLen + 2) := Nat.mul_le_mul hNE hN
-      _ = (pktLen + 2) ^ (E + 1) := (Nat.pow_succ _ _).symm
-      _ ≤ P := Nat.pow_le_pow_right (by omega) hD
+    have h1 := Nat.mul_le_mul hNE hN
+    rw [← Nat.pow_succ (pktLen + 2)] at h1
+    exact Nat.le_trans h1 (Nat.pow_le_pow_right (by omega) hD)
   have h1 : (E + 1) * (N ^ E * (7 * N + 14) + 5) ≤ 30 * (E + 1) * P := by
     have hin : N ^ E * (7 * N + 14) + 5 ≤ 30 * P := by
       have : N ^ E * (7 * N + 14) = 7 * (N ^ E * N) + 14 * N ^ E := by ring
       omega
-    calc _ ≤ (E + 1) * (30 * P) := Nat.mul_le_mul_left _ hin
-      _ = 30 * (E + 1) * P := by ring
+    have := Nat.mul_le_mul_left (E + 1) hin
+    rwa [show (E + 1) * (30 * P) = 30 * (E + 1) * P by ring] at this
   have h2 : C * (7 * N ^ E + 7) + 4 * (C * N ^ E) ≤ 18 * C * P := by
     have hin : 7 * N ^ E + 7 + 4 * N ^ E ≤ 18 * P := by omega
-    calc C * (7 * N ^ E + 7) + 4 * (C * N ^ E) = C * (7 * N ^ E + 7 + 4 * N ^ E) := by ring
-      _ ≤ C * (18 * P) := Nat.mul_le_mul_left _ hin
-      _ = 18 * C * P := by ring
+    have := Nat.mul_le_mul_left C hin
+    rwa [show C * (7 * N ^ E + 7 + 4 * N ^ E) = C * (7 * N ^ E + 7) + 4 * (C * N ^ E) by ring,
+      show C * (18 * P) = 18 * C * P by ring] at this
   have hExp : (30 * (E + 1) + 18 * C + 20) * P =
       30 * (E + 1) * P + 18 * C * P + 20 * P := by ring
   omega

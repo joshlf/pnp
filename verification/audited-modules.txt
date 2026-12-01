@@ -34,6 +34,7 @@ PNP.AlgebraicChasmAndVPBarrierAtlas
 PNP.AlgebraicF2PolyWordCore
 PNP.AlgebraicNaturalProofsBarrier
 PNP.AlgebraicNaturalProofsCore
+PNP.AlgebraicNisanWigdersonHSG
 PNP.AlgebraicPCRVerifier
 PNP.AlgebraicProofCore
 PNP.AlgebraicProofSimulations
@@ -440,6 +441,15 @@ PNP.KPTStudentTeacherCore
 PNP.KRWBlockCompositionCore
 PNP.KRWFormulaDepthHorizonAtlas
 PNP.KRWMonotoneVsNonMonotoneBarrier
+PNP.KabanetsImpagliazzoBmEvalCore
+PNP.KabanetsImpagliazzoPITLowerBound
+PNP.KabanetsImpagliazzoPitStepCore
+PNP.KabanetsImpagliazzoPitUnSatCore
+PNP.KabanetsImpagliazzoPitVerifier
+PNP.KabanetsImpagliazzoPitVerifierCore
+PNP.KabanetsImpagliazzoShamirNEXP
+PNP.KabanetsImpagliazzoShamirQBF
+PNP.KabanetsImpagliazzoWitnessIsolation
 PNP.KannanTheorem
 PNP.KrajicekRandomForcingCore
 PNP.KrajicekRandomForcingModels
@@ -573,6 +583,7 @@ PNP.OrderingPrincipleSeparation
 PNP.PCRMultilinearizationCore
 PNP.PCRShadowLocalityAndMatching
 PNP.PCRSizeDegreeTradeoff
+PNP.PITDerandomizationBarrierAtlas
 PNP.PKFregeToFregeCompiler
 PNP.PRSimulatesInER
 PNP.PRWithoutNewVarsEquiv
@@ -742,6 +753,7 @@ PNP.SATQuestions
 PNP.SATTimeSpaceTradeoff
 PNP.SATUniversalSearch
 PNP.SanthanamMA1LowerBound
+PNP.SchwartzZippelAndPITCore
 PNP.SecondOrderBoundedArithCalculi
 PNP.SecondOrderBoundedArithCarrySave
 PNP.SecondOrderBoundedArithCore
@@ -911,6 +923,8 @@ PNP.VTC0PKTStepSoundness
 PNP.VTC0ToTC0FregeCore
 PNP.VTC0ToTC0FregeTranslation
 PNP.VTC0ToVNLCounting
+PNP.ValiantPermanentAssembly
+PNP.ValiantPermanentSelfReduce
 PNP.WeakPigeonholeTFNPSubclasses
 PNP.WhiteBoxTableauDiagonal
 PNP.WilkieParisExpIndependence

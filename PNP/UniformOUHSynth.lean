@@ -157,6 +157,62 @@ private theorem fin_ne_of_ge {k m : Nat} {a b : Fin k}
     (ha : m ≤ a.val) (hb : b.val < m) : a ≠ b :=
   fun h => by subst h; omega
 
+private theorem uNatNe {a b : Nat} (h : Nat.beq a b = false) : a ≠ b :=
+  fun heq => by subst heq; simp at h
+
+private theorem uFinNe {k : Nat} {a b : Fin k} (h : Nat.beq a.val b.val = false) : a ≠ b :=
+  fun heq => uNatNe h (congrArg Fin.val heq)
+
+private theorem uLe {a b : Nat} (h : Nat.ble a b = true) : a ≤ b :=
+  Nat.le_of_ble_eq_true h
+
+private theorem uLt' {a b : Nat} (h : Nat.ble (a + 1) b = true) : a < b :=
+  Nat.lt_of_succ_le (Nat.le_of_ble_eq_true h)
+
+private theorem uUpdNe {k : Nat} {st : SBState k} {a b : Fin k} {w : Word}
+    (h : Nat.beq b.val a.val = false) : sbUpd st a w b = st b :=
+  sbUpd_val_ne st w (uNatNe h)
+
+private theorem uLt {k m : Nat} {r x : Fin k} (hr : r.val < m) (hx : Nat.ble m x.val = true) :
+    r ≠ x :=
+  fin_ne_of_lt hr (uLe hx)
+
+private theorem uGe {k m : Nat} {r x : Fin k} (hr : m ≤ r.val)
+    (hx : Nat.ble (x.val + 1) m = true) : r ≠ x :=
+  fin_ne_of_ge hr (uLt' hx)
+
+private theorem uUpdLt {k m : Nat} {st : SBState k} {a r : Fin k} {w : Word}
+    (hr : r.val < m) (ha : Nat.ble m a.val = true) : sbUpd st a w r = st r :=
+  upd_ne st w (uLt hr ha)
+
+private theorem uUpdGe {k m : Nat} {st : SBState k} {a r : Fin k} {w : Word}
+    (hr : m ≤ r.val) (ha : Nat.ble (a.val + 1) m = true) : sbUpd st a w r = st r :=
+  upd_ne st w (uGe hr ha)
+
+private theorem uBanyCons {a x : Nat} {xs : List Nat}
+    (h : (x :: xs).any (Nat.beq a) = false) :
+    Nat.beq a x = false ∧ xs.any (Nat.beq a) = false := by
+  simpa [List.any_cons, Bool.or_eq_false_iff] using h
+
+private theorem uBmem3 {k : Nat} {P : Fin k → Prop} {x1 x2 x3 : Fin k}
+    (h : ∀ r, r ≠ x1 → r ≠ x2 → r ≠ x3 → P r) (r : Fin k)
+    (hb : [x1.val, x2.val, x3.val].any (Nat.beq r.val) = false) : P r := by
+  obtain ⟨h1, hb⟩ := uBanyCons hb; obtain ⟨h2, hb⟩ := uBanyCons hb; obtain ⟨h3, _⟩ := uBanyCons hb
+  exact h r (uFinNe h1) (uFinNe h2) (uFinNe h3)
+
+private theorem uBmem5 {k : Nat} {P : Fin k → Prop} {x1 x2 x3 x4 x5 : Fin k}
+    (h : ∀ r, r ≠ x1 → r ≠ x2 → r ≠ x3 → r ≠ x4 → r ≠ x5 → P r) (r : Fin k)
+    (hb : [x1.val, x2.val, x3.val, x4.val, x5.val].any (Nat.beq r.val) = false) : P r := by
+  obtain ⟨h1, hb⟩ := uBanyCons hb; obtain ⟨h2, hb⟩ := uBanyCons hb; obtain ⟨h3, hb⟩ := uBanyCons hb
+  obtain ⟨h4, hb⟩ := uBanyCons hb; obtain ⟨h5, _⟩ := uBanyCons hb
+  exact h r (uFinNe h1) (uFinNe h2) (uFinNe h3) (uFinNe h4) (uFinNe h5)
+
+private theorem uGeBmem2 {k m : Nat} {P : Fin k → Prop} {x1 x2 : Fin k}
+    (h : ∀ r, m ≤ r.val → r ≠ x1 → r ≠ x2 → P r) (r : Fin k)
+    (hm : Nat.ble m r.val = true) (hb : [x1.val, x2.val].any (Nat.beq r.val) = false) : P r := by
+  obtain ⟨h1, hb⟩ := uBanyCons hb; obtain ⟨h2, _⟩ := uBanyCons hb
+  exact h r (uLe hm) (uFinNe h1) (uFinNe h2)
+
 private abbrev oPkt : Fin 30 := ⟨12, by omega⟩
 private abbrev oX : Fin 30 := ⟨13, by omega⟩
 private abbrev oRem : Fin 30 := ⟨14, by omega⟩
@@ -226,11 +282,11 @@ private theorem omSynthBody_spec
     (rX := oX) (rW := oG) (rOut1 := oO1) (rOut2 := oO2) (rBase := oBa) (rPow := oPw)
     (rScr1 := oS1) (rScr2 := oS2) (by decide)
   obtain ⟨Cd, Dd, hCd⟩ := sb_callPairBM p_d cd kd 18
-    (rA := oX) (rB := oG) (rArg := oArg) (rScr := oS1) (by decide) (by decide)
+    (rA := oX) (rB := oG) (rArg := oArg) (rScr := oS1) (uLe rfl) (by decide)
   obtain ⟨Cv, Dv, hCv⟩ := sb_checkPolyLen true 30 cu ku
     (rX := oQ) (rW := oV) (rOut1 := oO1) (rOut2 := oO2) (rBase := oBa) (rPow := oPw)
     (rScr1 := oS1) (rScr2 := oS2) (by decide)
-  obtain ⟨Cn, Dn, hCn⟩ := sb_runClockedBM_poly p_nt ct_nt kt_nt 18 oArg (by decide)
+  obtain ⟨Cn, Dn, hCn⟩ := sb_runClockedBM_poly p_nt ct_nt kt_nt 18 oArg (uLe rfl)
   let Dtot := max (max Dg Dd) (max Dv (max Dn 1))
   let Ctot := Cg + Cd + Cv * 4 ^ Dv + Cn * 7 ^ Dn + 220
   refine ⟨Ctot, Dtot, fun pkt => ?_⟩
@@ -245,8 +301,8 @@ private theorem omSynthBody_spec
     simpa using Nat.pow_le_pow_right hM1 (show 1 ≤ Dtot by dsimp [Dtot]; omega)
   have h220_MD : 220 * M ≤ 220 * M ^ Dtot := Nat.mul_le_mul_left 220 hMD
   obtain ⟨st1, e1, h1s, _⟩ := sb_unpackPairTotal (k := 30) (pkt := oPkt) (rU := oX)
-    (rV := oRem) (rScr := oS1) (by decide) (by decide) (by decide) (by decide)
-    (by decide) (by decide) st0 rfl rfl rfl
+    (rV := oRem) (rScr := oS1) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl)
+    (uFinNe rfl) (uFinNe rfl) st0 rfl rfl rfl
   have hst0_pkt : st0 oPkt = pkt := rfl
   rw [hst0_pkt] at e1
   cases hup1 : unpackPairProof pkt with
@@ -265,18 +321,12 @@ private theorem omSynthBody_spec
       have hst1 := h1s x rem hup1
       have hlen1 : x.length + rem.length ≤ pkt.length := unpackPairProof_len_le' hup1
       have hst1_rem : st1 oRem = rem := by rw [hst1]; rfl
-      have hst1_g : st1 oG = [] := by
-        rw [hst1, sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-          sbUpd_val_ne _ _ (by decide)]; rfl
-      have hst1_v : st1 oV = [] := by
-        rw [hst1, sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-          sbUpd_val_ne _ _ (by decide)]; rfl
-      have hst1_s1 : st1 oS1 = [] := by
-        rw [hst1, sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-          sbUpd_val_ne _ _ (by decide)]; rfl
+      have hst1_g : st1 oG = [] := by rw [hst1, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl]; rfl
+      have hst1_v : st1 oV = [] := by rw [hst1, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl]; rfl
+      have hst1_s1 : st1 oS1 = [] := by rw [hst1, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl]; rfl
       obtain ⟨st2, e2, h2s, _⟩ := sb_unpackPairTotal (k := 30) (pkt := oRem) (rU := oG)
-        (rV := oV) (rScr := oS1) (by decide) (by decide) (by decide) (by decide)
-        (by decide) (by decide) st1 hst1_g hst1_v hst1_s1
+        (rV := oV) (rScr := oS1) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl)
+        (uFinNe rfl) (uFinNe rfl) st1 hst1_g hst1_v hst1_s1
       rw [hst1_rem] at e2
       cases hup2 : unpackPairProof rem with
       | none =>
@@ -305,27 +355,19 @@ private theorem omSynthBody_spec
               have : r.val ≠ 12 := fun hc => hrp (Fin.ext hc)
               simp [st0, this]
           have hst2_zero : ∀ r : Fin 30, r.val < 12 → st2 r = [] := fun r hr => by
-            rw [hst2, upd_ne _ _ (fin_ne_of_lt hr (by decide)),
-              upd_ne _ _ (fin_ne_of_lt hr (by decide)),
-              upd_ne _ _ (fin_ne_of_lt hr (by decide))]
-            exact hst1_base r (fin_ne_of_lt hr (by decide)) (fin_ne_of_lt hr (by decide))
+            rw [hst2, uUpdLt hr rfl, uUpdLt hr rfl, uUpdLt hr rfl]
+            exact hst1_base r (uLt hr rfl) (uLt hr rfl)
           have hst2_ne : ∀ r : Fin 30, r ≠ oX → r ≠ oG → r ≠ oV → st2 r = [] := fun r hx hg hv => by
             rw [hst2, upd_ne _ _ hv, upd_ne _ _ hg]
             by_cases hrm : r = oRem; · subst hrm; simp
             rw [upd_ne _ _ hrm]; exact hst1_base r hrm hx
           have hst2_x : st2 oX = x := by
-            rw [hst2, sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-              sbUpd_val_ne _ _ (by decide), hst1, sbUpd_val_ne _ _ (by decide), sbUpd_self]
-          have hst2_g : st2 oG = g' := by
-            rw [hst2, sbUpd_val_ne _ _ (by decide), sbUpd_self]
-          have hst2_v : st2 oV = v' := by
-            rw [hst2, sbUpd_self]
-          have eg := hCg st2 (hst2_ne oO1 (by decide) (by decide) (by decide))
-            (hst2_ne oO2 (by decide) (by decide) (by decide))
-            (hst2_ne oBa (by decide) (by decide) (by decide))
-            (hst2_ne oPw (by decide) (by decide) (by decide))
-            (hst2_ne oS1 (by decide) (by decide) (by decide))
-            (hst2_ne oS2 (by decide) (by decide) (by decide))
+            rw [hst2, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, hst1, uUpdNe rfl, sbUpd_self]
+          have hst2_g : st2 oG = g' := by rw [hst2, uUpdNe rfl, sbUpd_self]
+          have hst2_v : st2 oV = v' := by rw [hst2, sbUpd_self]
+          have eg := hCg st2 (uBmem3 hst2_ne _ rfl) (uBmem3 hst2_ne _ rfl)
+            (uBmem3 hst2_ne _ rfl) (uBmem3 hst2_ne _ rfl)
+            (uBmem3 hst2_ne _ rfl) (uBmem3 hst2_ne _ rfl)
           simp only [hst2_x, hst2_g, Bool.false_eq_true, ↓reduceIte] at eg
           have hxg_M : x.length + g'.length + 2 ≤ M := by dsimp [M]; omega
           have hCg_bd : Cg * (x.length + g'.length + 2) ^ Dg ≤ Cg * M ^ Dtot :=
@@ -334,12 +376,14 @@ private theorem omSynthBody_spec
           have h20ab : 20 * pkt.length + 20 * rem.length + 62 ≤ 100 * M ^ Dtot :=
             le_trans (show 20 * pkt.length + 20 * rem.length + 62 ≤ 100 * M by dsimp [M]; omega)
               (Nat.mul_le_mul_left 100 hMD)
+          have hCexp : Ctot * M ^ Dtot = Cg * M ^ Dtot + Cd * M ^ Dtot +
+              Cv * 4 ^ Dv * M ^ Dtot + Cn * 7 ^ Dn * M ^ Dtot + 220 * M ^ Dtot := by
+            dsimp [Ctot]; ring
           by_cases hglen : g'.length = c_out * (x.length + 1) ^ k_out
           · have hif_eg : (if decide (g'.length = c_out * (x.length + 1) ^ k_out) then (0 : Fin 2) else 1) = 0 := by
               simp [hglen]
             rw [hif_eg] at eg
-            have ed := hCd st2 hst2_zero (hst2_ne oArg (by decide) (by decide) (by decide))
-              (hst2_ne oS1 (by decide) (by decide) (by decide))
+            have ed := hCd st2 hst2_zero (uBmem3 hst2_ne _ rfl) (uBmem3 hst2_ne _ rfl)
             rw [hst2_x, hst2_g] at ed
             have hCd_bd : Cd * (x.length + g'.length + 2) ^ Dd ≤ Cd * M ^ Dtot :=
               Nat.mul_le_mul_left Cd (le_trans (Nat.pow_le_pow_left hxg_M Dd)
@@ -347,41 +391,32 @@ private theorem omSynthBody_spec
             by_cases hdev : BinaryMachine.evaluate p_d (pairPacket x g')
                 (bmClock cd kd (pairPacket x g')) = some true
             · simp only [hdev, decide_true, ↓reduceIte] at ed
-              have e1n := sb_pushLenOnes (by decide : oX ≠ o1n)
-                (by decide : oX ≠ oS1) (by decide : o1n ≠ oS1) st2
-                (hst2_ne oS1 (by decide) (by decide) (by decide))
+              have e1n := sb_pushLenOnes (src := oX) (dst := o1n) (scr := oS1)
+                (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) st2 (uBmem3 hst2_ne oS1 rfl)
               rw [hst2_x] at e1n
               let s3 := sbUpd st2 o1n (List.replicate x.length true ++ st2 o1n)
               have hs3_1n : s3 o1n = List.replicate x.length true := by
-                simp [s3, hst2_ne o1n (by decide) (by decide) (by decide)]
+                simp [s3, uBmem3 hst2_ne o1n rfl]
               have hs3_q : s3 oQ = [] := by
-                dsimp [s3]; rw [sbUpd_val_ne _ _ (by decide)]
-                exact hst2_ne oQ (by decide) (by decide) (by decide)
+                dsimp [s3]; rw [uUpdNe rfl]; exact uBmem3 hst2_ne _ rfl
               have hs3_s1 : s3 oS1 = [] := by
-                dsimp [s3]; rw [sbUpd_val_ne _ _ (by decide)]
-                exact hst2_ne oS1 (by decide) (by decide) (by decide)
-              have hs3_g : s3 oG = g' := by
-                dsimp [s3]; rw [sbUpd_val_ne _ _ (by decide)]; exact hst2_g
-              have eqpk := sb_packPair (by decide : o1n ≠ oQ) (by decide : o1n ≠ oS1)
-                (by decide : oG ≠ oQ) (by decide : oG ≠ oS1) (by decide : oQ ≠ oS1) s3 hs3_s1
+                dsimp [s3]; rw [uUpdNe rfl]; exact uBmem3 hst2_ne _ rfl
+              have hs3_g : s3 oG = g' := by dsimp [s3]; rw [uUpdNe rfl]; exact hst2_g
+              have eqpk := sb_packPair (u := o1n) (r_v := oG) (out := oQ) (scr := oS1)
+                (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) s3 hs3_s1
               rw [hs3_1n, hs3_g, List.length_replicate] at eqpk
               let q := pairPacket (List.replicate x.length true) g'
               let s4 := sbUpd s3 oQ (pairProof (List.replicate x.length true) g' ++ s3 oQ)
               have hs4_q : s4 oQ = q := by simp [s4, hs3_q, q, pairPacket]
               have hs4_v : s4 oV = v' := by
-                dsimp [s4, s3]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide)]
-                exact hst2_v
+                dsimp [s4, s3]; rw [uUpdNe rfl, uUpdNe rfl]; exact hst2_v
               have hs4_ne : ∀ r : Fin 30, r ≠ oX → r ≠ oG → r ≠ oV → r ≠ o1n → r ≠ oQ →
                   s4 r = [] := fun r hrx hrg hrv hr1 hrq => by
                 dsimp [s4, s3]; rw [upd_ne _ _ hrq, upd_ne _ _ hr1]
                 exact hst2_ne r hrx hrg hrv
-              have ev := hCv s4
-                (hs4_ne oO1 (by decide) (by decide) (by decide) (by decide) (by decide))
-                (hs4_ne oO2 (by decide) (by decide) (by decide) (by decide) (by decide))
-                (hs4_ne oBa (by decide) (by decide) (by decide) (by decide) (by decide))
-                (hs4_ne oPw (by decide) (by decide) (by decide) (by decide) (by decide))
-                (hs4_ne oS1 (by decide) (by decide) (by decide) (by decide) (by decide))
-                (hs4_ne oS2 (by decide) (by decide) (by decide) (by decide) (by decide))
+              have ev := hCv s4 (uBmem5 hs4_ne _ rfl) (uBmem5 hs4_ne _ rfl)
+                (uBmem5 hs4_ne _ rfl) (uBmem5 hs4_ne _ rfl)
+                (uBmem5 hs4_ne _ rfl) (uBmem5 hs4_ne _ rfl)
               simp only [hs4_q, hs4_v, ↓reduceIte] at ev
               have hq_len : q.length = 2 * x.length + g'.length + 1 := by
                 dsimp [q]; rw [pairPacket_length, List.length_replicate]
@@ -401,19 +436,16 @@ private theorem omSynthBody_spec
                   30 * M by dsimp [M]; omega) (Nat.mul_le_mul_left 30 hMD)
               by_cases hvle : v'.length ≤ cu * (q.length + 1) ^ ku
               · simp only [hvle, decide_true, ↓reduceIte] at ev
-                have earg := sb_packPair (by decide : oQ ≠ oArg) (by decide : oQ ≠ oS1)
-                  (by decide : oV ≠ oArg) (by decide : oV ≠ oS1) (by decide : oArg ≠ oS1)
-                  s4 (hs4_ne oS1 (by decide) (by decide) (by decide) (by decide) (by decide))
+                have earg := sb_packPair (u := oQ) (r_v := oV) (out := oArg) (scr := oS1)
+                  (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) s4
+                  (uBmem5 hs4_ne oS1 rfl)
                 rw [hs4_q, hs4_v] at earg
                 let s5 := sbUpd s4 oArg (pairProof q v' ++ s4 oArg)
                 have hs5_arg : s5 oArg = pairPacket q v' := by
-                  simp [s5, hs4_ne oArg (by decide) (by decide) (by decide) (by decide) (by decide),
-                    pairPacket]
+                  simp [s5, uBmem5 hs4_ne oArg rfl, pairPacket]
                 have hs5_zero : ∀ r : Fin 30, r.val < 12 → s5 r = [] := fun r hr => by
-                  dsimp [s5]; rw [upd_ne _ _ (fin_ne_of_lt hr (by decide))]
-                  exact hs4_ne r (fin_ne_of_lt hr (by decide)) (fin_ne_of_lt hr (by decide))
-                    (fin_ne_of_lt hr (by decide)) (fin_ne_of_lt hr (by decide))
-                    (fin_ne_of_lt hr (by decide))
+                  dsimp [s5]; rw [uUpdLt hr rfl]
+                  exact hs4_ne r (uLt hr rfl) (uLt hr rfl) (uLt hr rfl) (uLt hr rfl) (uLt hr rfl)
                 have en := hCn s5 hs5_zero
                 rw [hs5_arg] at en
                 have harg_M : (pairPacket q v').length + 2 ≤ 7 * M := by
@@ -435,12 +467,8 @@ private theorem omSynthBody_spec
                     (Cv * (q.length + v'.length + 2) ^ Dv + ((14 * q.length + 7 * v'.length + 20) +
                     (Cn * ((pairPacket q v').length + 2) ^ Dn + 1)))))))) ≤
                     Ctot * M ^ Dtot := by
-                  dsimp [Ctot]
-                  have hCeq : (Cg + Cd + Cv * 4 ^ Dv + Cn * 7 ^ Dn + 220) * M ^ Dtot =
-                      Cg * M ^ Dtot + Cd * M ^ Dtot + Cv * 4 ^ Dv * M ^ Dtot +
-                        Cn * 7 ^ Dn * M ^ Dtot + 220 * M ^ Dtot := by ring
-                  have h200 : 200 * M ^ Dtot ≤ 220 * M ^ Dtot := Nat.mul_le_mul_right _ (by decide)
-                  rw [hCeq]; omega
+                  have h200 : 200 * M ^ Dtot ≤ 220 * M ^ Dtot := Nat.mul_le_mul_right _ (uLe rfl)
+                  rw [hCexp]; omega
                 cases hevnt : BinaryMachine.evaluate p_nt (pairPacket q v')
                     (bmClock ct_nt kt_nt (pairPacket q v')) with
                 | none =>
@@ -499,12 +527,8 @@ private theorem omSynthBody_spec
                   dsimp only [omSynthBody]
                   exact sb_seq2_0 e1 (sb_seq2_0 e2 (sb_seq2_0 eg (sb_seq2_0 ed
                     (sb_seq1 e1n (sb_seq1 eqpk (sb_seq2_1 ev (sb_ret (1 : Fin 2) s4)))))))) ?_⟩
-                dsimp [Ctot]
-                have hCeq : (Cg + Cd + Cv * 4 ^ Dv + Cn * 7 ^ Dn + 220) * M ^ Dtot =
-                    Cg * M ^ Dtot + Cd * M ^ Dtot + Cv * 4 ^ Dv * M ^ Dtot +
-                      Cn * 7 ^ Dn * M ^ Dtot + 220 * M ^ Dtot := by ring
-                have h130 : 130 * M ^ Dtot ≤ 220 * M ^ Dtot := Nat.mul_le_mul_right _ (by decide)
-                rw [hCeq]; omega
+                have h130 : 130 * M ^ Dtot ≤ 220 * M ^ Dtot := Nat.mul_le_mul_right _ (uLe rfl)
+                rw [hCexp]; omega
             · simp only [hdev, decide_false] at ed
               have hf : omSynthFn p_d cd kd p_nt ct_nt kt_nt c_out k_out cu ku pkt = false := by
                 simp [omSynthFn, hup1, hup2, hglen, hdev]
@@ -513,12 +537,8 @@ private theorem omSynthBody_spec
                 dsimp only [omSynthBody]
                 exact sb_seq2_0 e1 (sb_seq2_0 e2 (sb_seq2_0 eg
                   (sb_seq2_1 ed (sb_ret (0 : Fin 2) st2))))) ?_⟩
-              dsimp [Ctot]
-              have hCeq : (Cg + Cd + Cv * 4 ^ Dv + Cn * 7 ^ Dn + 220) * M ^ Dtot =
-                  Cg * M ^ Dtot + Cd * M ^ Dtot + Cv * 4 ^ Dv * M ^ Dtot +
-                    Cn * 7 ^ Dn * M ^ Dtot + 220 * M ^ Dtot := by ring
-              have h100 : 100 * M ^ Dtot ≤ 220 * M ^ Dtot := Nat.mul_le_mul_right _ (by decide)
-              rw [hCeq]; omega
+              have h100 : 100 * M ^ Dtot ≤ 220 * M ^ Dtot := Nat.mul_le_mul_right _ (uLe rfl)
+              rw [hCexp]; omega
           · simp only [hglen, decide_false] at eg
             have hf : omSynthFn p_d cd kd p_nt ct_nt kt_nt c_out k_out cu ku pkt = false := by
               simp [omSynthFn, hup1, hup2, hglen]
@@ -526,12 +546,8 @@ private theorem omSynthBody_spec
             refine ⟨st2, sb_weaken (by
               dsimp only [omSynthBody]
               exact sb_seq2_0 e1 (sb_seq2_0 e2 (sb_seq2_1 eg (sb_ret (0 : Fin 2) st2)))) ?_⟩
-            dsimp [Ctot]
-            have hCeq : (Cg + Cd + Cv * 4 ^ Dv + Cn * 7 ^ Dn + 220) * M ^ Dtot =
-                Cg * M ^ Dtot + Cd * M ^ Dtot + Cv * 4 ^ Dv * M ^ Dtot +
-                  Cn * 7 ^ Dn * M ^ Dtot + 220 * M ^ Dtot := by ring
-            have h100 : 100 * M ^ Dtot ≤ 220 * M ^ Dtot := Nat.mul_le_mul_right _ (by decide)
-            rw [hCeq]; omega
+            have h100 : 100 * M ^ Dtot ≤ 220 * M ^ Dtot := Nat.mul_le_mul_right _ (uLe rfl)
+            rw [hCexp]; omega
 
 /-- Every `OUGTD[X, coONP, P]` language (for any oracle class `X`) lies in `InBM_OM`
 by taking the slice-wide guess `g_n = a_n` and co-witness `v_n = u_m` for the unique
@@ -815,18 +831,14 @@ private theorem sbQBuild_spec (G : ClockedOracleTransducer)
         (C * ((st ⟨12, by omega⟩).length + (st ⟨13, by omega⟩).length + 2) ^ D) := by
   obtain ⟨Cp1, Dp1, hPp1⟩ := sb_polyP_poly (k := 36) cQ_slot kQ_slot 1 (by omega)
     (rX := qX) (rOut := qCnt) (rBase := qBase) (rPow := qPow) (rScr1 := qScr1) (rScr2 := qScr2)
-    (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide)
+    (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl)
+    (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl)
+    (uFinNe rfl) (uFinNe rfl) (uFinNe rfl)
   obtain ⟨Cp2, Dp2, hPp2⟩ := sb_polyP_poly (k := 36) G.mach.cQ G.mach.kQ 1 (by omega)
     (rX := qPktI) (rOut := qQi) (rBase := qBase) (rPow := qPow) (rScr1 := qScr1) (rScr2 := qScr2)
-    (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide)
+    (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl)
+    (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl)
+    (uFinNe rfl) (uFinNe rfl) (uFinNe rfl)
   obtain ⟨Cbq, Dbq, hBQ⟩ := sb_buildQuery G.mach 13
   let C_split := Cp1 + 10 * cQ_slot + 20
   let D_split := max Dp1 (max kQ_slot 1)
@@ -851,14 +863,14 @@ private theorem sbQBuild_spec (G : ClockedOracleTransducer)
     have h3 : M ^ kQ_slot ≤ M ^ D_split :=
       Nat.pow_le_pow_right hM1 (le_trans (le_max_left _ _) (le_max_right _ _))
     exact Nat.mul_le_mul_left cQ_slot (le_trans h2 h3)
-  have ecopy := sb_copyWord (src := qAns) (dst := qSrc) (scr := qScr1) (by decide)
-    (by decide) (by decide) st (hge14 qScr1 (by decide))
+  have ecopy := sb_copyWord (src := qAns) (dst := qSrc) (scr := qScr1) (uFinNe rfl)
+    (uFinNe rfl) (uFinNe rfl) st (hge14 qScr1 (uLe rfl))
   let s1 := sbUpd st qSrc (ans ++ st qSrc)
-  have hs1_src : s1 qSrc = ans := by simp [s1, hge14 qSrc (by decide), ans]
-  have hs1_x : s1 qX = x := by dsimp [s1]; rw [sbUpd_val_ne _ _ (by decide)]
-  have hs1_ans : s1 qAns = ans := by dsimp [s1]; rw [sbUpd_val_ne _ _ (by decide)]
+  have hs1_src : s1 qSrc = ans := by simp [s1, hge14 qSrc (uLe rfl), ans]
+  have hs1_x : s1 qX = x := by dsimp [s1]; rw [uUpdNe rfl]
+  have hs1_ans : s1 qAns = ans := by dsimp [s1]; rw [uUpdNe rfl]
   have hs1_clean : ∀ r : Fin 36, r.val < 12 → s1 r = [] := fun r hr => by
-    dsimp [s1]; rw [sbUpd_val_ne _ _ (by simp; omega)]; exact hlt12 r hr
+    dsimp [s1]; rw [uUpdLt hr rfl]; exact hlt12 r hr
   have hs1_empty : ∀ r : Fin 36, 14 ≤ r.val → r ≠ qSrc → s1 r = [] := fun r hr hne => by
     dsimp [s1]; rw [upd_ne _ _ hne]; exact hge14 r hr
   let splitBody : StackBlock 36 2 :=
@@ -882,21 +894,16 @@ private theorem sbQBuild_spec (G : ClockedOracleTransducer)
         have hu : u = [] := List.eq_nil_of_length_eq_zero (Nat.eq_zero_of_le_zero hm)
         subst hu
         have haSrc' : sa qSrc = [] := haSrc
-        have ep1 := hPp1 sa (hge qCnt (by decide) (by decide) (by decide))
-          (hge qBase (by decide) (by decide) (by decide))
-          (hge qPow (by decide) (by decide) (by decide))
-          (hge qScr1 (by decide) (by decide) (by decide))
-          (hge qScr2 (by decide) (by decide) (by decide))
+        have ep1 := hPp1 sa (uGeBmem2 hge _ rfl rfl) (uGeBmem2 hge _ rfl rfl)
+          (uGeBmem2 hge _ rfl rfl) (uGeBmem2 hge _ rfl rfl) (uGeBmem2 hge _ rfl rfl)
         rw [haX] at ep1
         let sA := sbUpd sa qCnt (List.replicate Q_slot true)
         have hpop := sb_popBits (k := 36) (rCnt := qCnt) (rSrc := qSrc)
           (rDstRev := qSlotRev) (rScr := qScr1) (by decide) sA
-          (by dsimp [sA]; rw [sbUpd_val_ne _ _ (by decide)]; exact hge qScr1 (by decide) (by decide) (by decide))
+          (by dsimp [sA]; rw [uUpdNe rfl]; exact uGeBmem2 hge _ rfl rfl)
         have hsA_cnt : (sA qCnt).length = Q_slot := by simp [sA]
-        have hsA_src : sA qSrc = [] := by
-          dsimp [sA]; rw [sbUpd_val_ne _ _ (by decide)]; exact haSrc'
-        have hsA_sr : sA qSlotRev = [] := by
-          dsimp [sA]; rw [sbUpd_val_ne _ _ (by decide)]; exact haSR
+        have hsA_src : sA qSrc = [] := by dsimp [sA]; rw [uUpdNe rfl]; exact haSrc'
+        have hsA_sr : sA qSlotRev = [] := by dsimp [sA]; rw [uUpdNe rfl]; exact haSR
         have hnot : ¬ Q_slot ≤ ([] : Word).length := by simp; omega
         rw [hsA_cnt, hsA_src, hsA_sr] at hpop
         simp only [hnot, ↓reduceIte, List.reverse_nil, List.append_nil] at hpop
@@ -910,7 +917,7 @@ private theorem sbQBuild_spec (G : ClockedOracleTransducer)
           rw [hsplit0]; funext r
           by_cases hr1 : r = qSlotRev; · subst hr1; simp [sbUpd]
           by_cases hr2 : r = qSrc; · subst hr2; simp [sbUpd, hr1]
-          by_cases hr3 : r = qCnt; · subst hr3; simp [sbUpd, hr1, hr2, hge qCnt (by decide) (by decide) (by decide)]
+          by_cases hr3 : r = qCnt; · subst hr3; simp [sbUpd, hr1, hr2, uGeBmem2 hge qCnt rfl rfl]
           by_cases hr4 : r = qIdx; · subst hr4; simp [sA, sbUpd, hr1, hr2, hr3, haIdx]
           simp [sA, sbUpd, hr1, hr2, hr3, hr4]
         rw [h_eq] at hpop
@@ -931,21 +938,16 @@ private theorem sbQBuild_spec (G : ClockedOracleTransducer)
         rw [hCs]; omega
     | succ m ih =>
         intro u i sa hm haX haSrc haIdx haSR hlt hge
-        have ep1 := hPp1 sa (hge qCnt (by decide) (by decide) (by decide))
-          (hge qBase (by decide) (by decide) (by decide))
-          (hge qPow (by decide) (by decide) (by decide))
-          (hge qScr1 (by decide) (by decide) (by decide))
-          (hge qScr2 (by decide) (by decide) (by decide))
+        have ep1 := hPp1 sa (uGeBmem2 hge _ rfl rfl) (uGeBmem2 hge _ rfl rfl)
+          (uGeBmem2 hge _ rfl rfl) (uGeBmem2 hge _ rfl rfl) (uGeBmem2 hge _ rfl rfl)
         rw [haX] at ep1
         let sA := sbUpd sa qCnt (List.replicate Q_slot true)
         have hpop := sb_popBits (k := 36) (rCnt := qCnt) (rSrc := qSrc)
           (rDstRev := qSlotRev) (rScr := qScr1) (by decide) sA
-          (by dsimp [sA]; rw [sbUpd_val_ne _ _ (by decide)]; exact hge qScr1 (by decide) (by decide) (by decide))
+          (by dsimp [sA]; rw [uUpdNe rfl]; exact uGeBmem2 hge _ rfl rfl)
         have hsA_cnt : (sA qCnt).length = Q_slot := by simp [sA]
-        have hsA_src : sA qSrc = u := by
-          dsimp [sA]; rw [sbUpd_val_ne _ _ (by decide)]; exact haSrc
-        have hsA_sr : sA qSlotRev = [] := by
-          dsimp [sA]; rw [sbUpd_val_ne _ _ (by decide)]; exact haSR
+        have hsA_src : sA qSrc = u := by dsimp [sA]; rw [uUpdNe rfl]; exact haSrc
+        have hsA_sr : sA qSlotRev = [] := by dsimp [sA]; rw [uUpdNe rfl]; exact haSR
         rw [hsA_cnt, hsA_src, hsA_sr] at hpop
         have hCp1 : Cp1 * (x.length + 1) ^ Dp1 ≤ Cp1 * M ^ D_split :=
           Nat.mul_le_mul_left Cp1 (le_trans (Nat.pow_le_pow_left (by dsimp [M]; omega) Dp1)
@@ -970,25 +972,18 @@ private theorem sbQBuild_spec (G : ClockedOracleTransducer)
             simp only [List.length_drop]; omega
           have hsD_x : sD qX = x := by
             dsimp [sD, sC, sB, sA]
-            rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-              sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-              sbUpd_val_ne _ _ (by decide)]
-            exact haX
+            rw [uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl]; exact haX
           have hsD_src : sD qSrc = u.drop Q_slot := by
-            dsimp [sD, sC, sB]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide)]
-            simp
+            dsimp [sD, sC, sB]; rw [uUpdNe rfl, uUpdNe rfl]; simp
           have hsD_idx : sD qIdx = List.replicate (i + 1) true := by
             dsimp [sD, sC, sB, sA]
-            rw [sbUpd_self, sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-              sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-              sbUpd_val_ne _ _ (by decide), haIdx, ← List.replicate_succ]
-          have hsD_sr : sD qSlotRev = [] := by
-            dsimp [sD, sC]; rw [sbUpd_val_ne _ _ (by decide)]; simp
+            rw [sbUpd_self, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl,
+              uUpdNe rfl, haIdx, ← List.replicate_succ]
+          have hsD_sr : sD qSlotRev = [] := by dsimp [sD, sC]; rw [uUpdNe rfl]; simp
           have hsD_lt : ∀ r : Fin 36, r.val < 12 → sD r = [] := fun r hr => by
             dsimp [sD, sC, sB, sA]
-            rw [sbUpd_val_ne _ _ (by simp; omega), sbUpd_val_ne _ _ (by simp; omega),
-              sbUpd_val_ne _ _ (by simp; omega), sbUpd_val_ne _ _ (by simp; omega),
-              sbUpd_val_ne _ _ (by simp; omega), sbUpd_val_ne _ _ (by simp; omega)]
+            rw [uUpdLt hr rfl, uUpdLt hr rfl, uUpdLt hr rfl, uUpdLt hr rfl,
+              uUpdLt hr rfl, uUpdLt hr rfl]
             exact hlt r hr
           have hsD_ge : ∀ r : Fin 36, 14 ≤ r.val → r ≠ qSrc → r ≠ qIdx → sD r = [] :=
             fun r hr hns hni => by
@@ -1018,7 +1013,7 @@ private theorem sbQBuild_spec (G : ClockedOracleTransducer)
             by_cases hr3 : r = qSrc; · subst hr3; simp [sbUpd, hr1, hr2]
             by_cases hr4 : r = qCnt
             · subst hr4
-              simp [sD, sC, sB, sbUpd, hr1, hr2, hr3, hge qCnt (by decide) (by decide) (by decide)]
+              simp [sD, sC, sB, sbUpd, hr1, hr2, hr3, uGeBmem2 hge qCnt rfl rfl]
             simp [sD, sC, sB, sA, sbUpd, hr1, hr2, hr3, hr4]
           rw [hf_eq] at hih
           have htake_len : (u.take Q_slot).reverse.length ≤ Q_slot := by simp
@@ -1054,7 +1049,7 @@ private theorem sbQBuild_spec (G : ClockedOracleTransducer)
             by_cases hr1 : r = qSlotRev; · subst hr1; simp [sbUpd]
             by_cases hr2 : r = qSrc; · subst hr2; simp [sbUpd, hr1]
             by_cases hr3 : r = qCnt
-            · subst hr3; simp [sbUpd, hr1, hr2, hge qCnt (by decide) (by decide) (by decide)]
+            · subst hr3; simp [sbUpd, hr1, hr2, uGeBmem2 hge qCnt rfl rfl]
             by_cases hr4 : r = qIdx; · subst hr4; simp [sA, sbUpd, hr1, hr2, hr3, haIdx]
             simp [sA, sbUpd, hr1, hr2, hr3, hr4]
           rw [hs_eq] at hpop
@@ -1067,9 +1062,9 @@ private theorem sbQBuild_spec (G : ClockedOracleTransducer)
             rw [hCs]; omega
           linarith only [hmul1, hstep_bd]
   have hs1_lt12 : ∀ r : Fin 36, r.val < 12 → s1 r = [] := fun r hr => by
-    dsimp [s1]; rw [sbUpd_val_ne _ _ (by simp; omega)]; exact hlt12 r hr
+    dsimp [s1]; rw [uUpdLt hr rfl]; exact hlt12 r hr
   have eloop := hloop ans.length ans 0 s1 le_rfl hs1_x hs1_src
-    (hs1_empty qIdx (by decide) (by decide)) (hs1_empty qSlotRev (by decide) (by decide))
+    (hs1_empty qIdx (uLe rfl) (uFinNe rfl)) (hs1_empty qSlotRev (uLe rfl) (uFinNe rfl))
     hs1_lt12 (fun r hr hns _hni => hs1_empty r hr hns)
   let sp := splitSlotsFn Q_slot hQs1 ans 0
   let s2 := sbUpd (sbUpd (sbUpd s1 qSrc []) qIdx (List.replicate sp.1 true)) qSlotRev sp.2.reverse
@@ -1081,35 +1076,27 @@ private theorem sbQBuild_spec (G : ClockedOracleTransducer)
     dsimp [s2, s1]
     rw [upd_ne _ _ hrs, upd_ne _ _ hri]
     by_cases hrsrc : r = qSrc
-    · subst hrsrc; simp [hge14 qSrc (by decide)]
+    · subst hrsrc; simp [hge14 qSrc (uLe rfl)]
     · rw [upd_ne _ _ hrsrc, upd_ne _ _ hrsrc]
   have hs2_lt12 : ∀ r : Fin 36, r.val < 12 → s2 r = [] := fun r hr => by
-    rw [hs2_base r (fin_ne_of_lt hr (by decide)) (fin_ne_of_lt hr (by decide))]
-    exact hlt12 r hr
+    rw [hs2_base r (uLt hr rfl) (uLt hr rfl)]; exact hlt12 r hr
   have hs2_ge14 : ∀ r : Fin 36, 14 ≤ r.val → r ≠ qIdx → r ≠ qSlotRev → s2 r = [] :=
     fun r hr hri hrs => by rw [hs2_base r hri hrs]; exact hge14 r hr
-  have hs2_x : s2 qX = x := hs2_base qX (by decide) (by decide)
-  have hs2_ans : s2 qAns = ans := hs2_base qAns (by decide) (by decide)
+  have hs2_x : s2 qX = x := hs2_base qX (uFinNe rfl) (uFinNe rfl)
+  have hs2_ans : s2 qAns = ans := hs2_base qAns (uFinNe rfl) (uFinNe rfl)
   have hs2_idx : s2 qIdx = List.replicate sp.1 true := by
-    dsimp [s2]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_self]
+    dsimp [s2]; rw [uUpdNe rfl, sbUpd_self]
   have hs2_sr : s2 qSlotRev = sp.2.reverse := by simp [s2]
-  have e1n := sb_pushLenOnes (by decide : qX ≠ q1n)
-    (by decide : qX ≠ qScr1)
-    (by decide : q1n ≠ qScr1) s2
-    (hs2_ge14 qScr1 (by decide) (by decide) (by decide))
+  have e1n := sb_pushLenOnes (src := qX) (dst := q1n) (scr := qScr1)
+    (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) s2 (uGeBmem2 hs2_ge14 qScr1 rfl rfl)
   rw [hs2_x] at e1n
   let s3 := sbUpd s2 q1n (List.replicate x.length true ++ s2 q1n)
-  have hs3_1n : s3 q1n = List.replicate x.length true := by
-    simp [s3, hs2_ge14 q1n (by decide) (by decide) (by decide)]
+  have hs3_1n : s3 q1n = List.replicate x.length true := by simp [s3, uGeBmem2 hs2_ge14 q1n rfl rfl]
   have hs3_idx : s3 qIdx = List.replicate sp.1 true := by
-    dsimp [s3]; rw [sbUpd_val_ne _ _ (by decide)]; exact hs2_idx
-  have epk := sb_packPair (by decide : q1n ≠ qPktI)
-    (by decide : q1n ≠ qScr1)
-    (by decide : qIdx ≠ qPktI)
-    (by decide : qIdx ≠ qScr1)
-    (by decide : qPktI ≠ qScr1) s3
-    (by dsimp [s3]; rw [sbUpd_val_ne _ _ (by decide)]
-        exact hs2_ge14 qScr1 (by decide) (by decide) (by decide))
+    dsimp [s3]; rw [uUpdNe rfl]; exact hs2_idx
+  have epk := sb_packPair (u := q1n) (r_v := qIdx) (out := qPktI) (scr := qScr1)
+    (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) s3
+    (by dsimp [s3]; rw [uUpdNe rfl]; exact uGeBmem2 hs2_ge14 qScr1 rfl rfl)
   rw [hs3_1n, hs3_idx] at epk
   let pktI := pairPacket (List.replicate x.length true) (List.replicate sp.1 true)
   let s4 := sbUpd s3 qPktI
@@ -1122,12 +1109,11 @@ private theorem sbQBuild_spec (G : ClockedOracleTransducer)
     funext r
     by_cases h1 : r = qSlotRev; · subst h1; simp [s6, s5, s4, s3, s2, sbUpd]
     by_cases h2 : r = qIdx
-    · subst h2; simp [s6, sbUpd, h1, hge14 qIdx (by decide)]
+    · subst h2; simp [s6, sbUpd, h1, hge14 qIdx (uLe rfl)]
     by_cases h3 : r = qPktI
-    · subst h3; simp [s6, s5, s4, s3, sbUpd, h1, h2,
-        hs2_ge14 qPktI (by decide) (by decide) (by decide), pktI, pairPacket]
+    · subst h3; simp [s6, s5, s4, s3, sbUpd, h1, h2, uGeBmem2 hs2_ge14 qPktI rfl rfl, pktI, pairPacket]
     by_cases h4 : r = q1n
-    · subst h4; simp [s6, s5, sbUpd, h1, h2, h3, hge14 q1n (by decide)]
+    · subst h4; simp [s6, s5, sbUpd, h1, h2, h3, hge14 q1n (uLe rfl)]
     simp [s6, s5, s4, s3, sbUpd, h1, h2, h3, h4, hs2_base r h2 h1]
   have hs6_base : ∀ r : Fin 36, r ≠ qPktI → r ≠ qSlotRev → s6 r = st r := fun r hrp hrs => by
     rw [hs6_eq]; simp [sbUpd, hrp, hrs]
@@ -1136,43 +1122,36 @@ private theorem sbQBuild_spec (G : ClockedOracleTransducer)
   have hs6_ge : ∀ r : Fin 36, 14 ≤ r.val → r ≠ qPktI → r ≠ qSlotRev → s6 r = [] :=
     fun r hr hp hs => by rw [hs6_base r hp hs]; exact hge14 r hr
   have hs6_lt : ∀ r : Fin 36, r.val < 12 → s6 r = [] := fun r hr => by
-    rw [hs6_base r (fin_ne_of_lt hr (by decide)) (fin_ne_of_lt hr (by decide))]; exact hlt12 r hr
-  have ep2 := hPp2 s6 (hs6_ge qQi (by decide) (by decide) (by decide))
-    (hs6_ge qBase (by decide) (by decide) (by decide))
-    (hs6_ge qPow (by decide) (by decide) (by decide))
-    (hs6_ge qScr1 (by decide) (by decide) (by decide))
-    (hs6_ge qScr2 (by decide) (by decide) (by decide))
+    rw [hs6_base r (uLt hr rfl) (uLt hr rfl)]; exact hlt12 r hr
+  have ep2 := hPp2 s6 (uGeBmem2 hs6_ge _ rfl rfl) (uGeBmem2 hs6_ge _ rfl rfl)
+    (uGeBmem2 hs6_ge _ rfl rfl) (uGeBmem2 hs6_ge _ rfl rfl) (uGeBmem2 hs6_ge _ rfl rfl)
   rw [hs6_pkt] at ep2
   let Qi := G.mach.queryCount pktI
   let s7 := sbUpd s6 qQi (List.replicate Qi true)
-  have erl' := sb_pushLenOnes (by decide : qSlotRev ≠ qRemLen)
-    (by decide : qSlotRev ≠ qScr1)
-    (by decide : qRemLen ≠ qScr1) s7
-    (by dsimp [s7]; rw [sbUpd_val_ne _ _ (by decide)]
-        exact hs6_ge qScr1 (by decide) (by decide) (by decide))
-  have hs7_sr : s7 qSlotRev = sp.2.reverse := by
-    dsimp [s7]; rw [sbUpd_val_ne _ _ (by decide)]; exact hs6_sr
+  have erl' := sb_pushLenOnes (src := qSlotRev) (dst := qRemLen) (scr := qScr1)
+    (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) s7
+    (by dsimp [s7]; rw [uUpdNe rfl]; exact uGeBmem2 hs6_ge qScr1 rfl rfl)
+  have hs7_sr : s7 qSlotRev = sp.2.reverse := by dsimp [s7]; rw [uUpdNe rfl]; exact hs6_sr
   rw [hs7_sr, List.length_reverse] at erl'
   let s8 := sbUpd s7 qRemLen (List.replicate sp.2.length true ++ s7 qRemLen)
   have hs8_rl : s8 qRemLen = List.replicate sp.2.length true := by
-    simp [s8, s7, hs6_ge qRemLen (by decide) (by decide) (by decide)]
+    simp [s8, s7, uGeBmem2 hs6_ge qRemLen rfl rfl]
   have epsh := sb_push qRemLen true s8
   let s9 := sbUpd s8 qRemLen (true :: s8 qRemLen)
   have hs9_rl : s9 qRemLen = List.replicate (sp.2.length + 1) true := by
     dsimp [s9]; rw [sbUpd_self, hs8_rl, ← List.replicate_succ]
   have ele := sb_unaryLeClean (rA := qRemLen) (rB := qQi) (rScr := qScr1)
-    (by decide) (by decide) (by decide) s9
-    (by dsimp [s9, s8, s7]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-      sbUpd_val_ne _ _ (by decide)]; exact hs6_ge qScr1 (by decide) (by decide) (by decide))
+    (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) s9
+    (by dsimp [s9, s8, s7]; rw [uUpdNe rfl, uUpdNe rfl, uUpdNe rfl]; exact uGeBmem2 hs6_ge _ rfl rfl)
   have hs9_qi : s9 qQi = List.replicate Qi true := by
-    dsimp [s9, s8, s7]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_self]
+    dsimp [s9, s8, s7]; rw [uUpdNe rfl, uUpdNe rfl, sbUpd_self]
   rw [hs9_rl, hs9_qi, List.length_replicate, List.length_replicate] at ele
   let s10 := sbUpd (sbUpd s9 qRemLen []) qQi []
   have hs10_eq : s10 = s6 := by
     funext r
-    by_cases h1 : r = qQi; · subst h1; simp [s10, hs6_ge qQi (by decide) (by decide) (by decide)]
+    by_cases h1 : r = qQi; · subst h1; simp [s10, uGeBmem2 hs6_ge qQi rfl rfl]
     by_cases h2 : r = qRemLen
-    · subst h2; simp [s10, sbUpd, h1, hs6_ge qRemLen (by decide) (by decide) (by decide)]
+    · subst h2; simp [s10, sbUpd, h1, uGeBmem2 hs6_ge qRemLen rfl rfl]
     simp [s10, s9, s8, s7, sbUpd, h1, h2]
   dsimp only [s10] at hs10_eq
   rw [hs10_eq] at ele
@@ -1203,10 +1182,9 @@ private theorem sbQBuild_spec (G : ClockedOracleTransducer)
     rw [hr, ← Nat.pow_succ] at hm1
     exact le_trans hm1 (Nat.mul_le_mul_left C_split hp)
   have hs4_1n : (s4 q1n).length = x.length := by
-    dsimp [s4]; rw [sbUpd_val_ne _ _ (by decide), hs3_1n, List.length_replicate]
+    dsimp [s4]; rw [uUpdNe rfl, hs3_1n, List.length_replicate]
   have hs5_idx : (s5 qIdx).length = sp.1 := by
-    dsimp [s5, s4]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-      hs3_idx, List.length_replicate]
+    dsimp [s5, s4]; rw [uUpdNe rfl, uUpdNe rfl, hs3_idx, List.length_replicate]
   rw [hs4_1n] at ecl1; rw [hs5_idx] at ecl2
   have hpref_lin : (7 * ans.length + 5) +
       ((7 * x.length + 7) + (14 * x.length + 7 * sp.1 + 20) +
@@ -1234,33 +1212,24 @@ private theorem sbQBuild_spec (G : ClockedOracleTransducer)
         (6 * (sp.2.length + 1) + 4 * Qi + 14) := by
       simpa only [hleQ, ↓reduceIte] using ele
     have em1 := sb_moveWord (src := qX) (dst := qSaveX) (scr := qScr1)
-      (by decide) (by decide) (by decide) s6
-      (hs6_ge qSaveX (by decide) (by decide) (by decide))
-      (hs6_ge qScr1 (by decide) (by decide) (by decide))
+      (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) s6 (uGeBmem2 hs6_ge _ rfl rfl) (uGeBmem2 hs6_ge _ rfl rfl)
     let sa1 := sbUpd (sbUpd s6 qX []) qSaveX (s6 qX)
     have em2 := sb_moveWord (src := qAns) (dst := qSaveAns) (scr := qScr1)
-      (by decide) (by decide) (by decide) sa1
-      (by dsimp [sa1]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide)]
-          exact hs6_ge qSaveAns (by decide) (by decide) (by decide))
-      (by dsimp [sa1]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide)]
-          exact hs6_ge qScr1 (by decide) (by decide) (by decide))
+      (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) sa1
+      (by dsimp [sa1]; rw [uUpdNe rfl, uUpdNe rfl]; exact uGeBmem2 hs6_ge _ rfl rfl)
+      (by dsimp [sa1]; rw [uUpdNe rfl, uUpdNe rfl]; exact uGeBmem2 hs6_ge _ rfl rfl)
     let sa2 := sbUpd (sbUpd sa1 qAns []) qSaveAns (sa1 qAns)
     have em3 := sb_moveWord (src := qPktI) (dst := qX) (scr := qScr1)
-      (by decide) (by decide) (by decide) sa2
-      (by dsimp [sa2, sa1]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-          sbUpd_val_ne _ _ (by decide), sbUpd_self])
-      (by dsimp [sa2, sa1]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-          sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide)]
-          exact hs6_ge qScr1 (by decide) (by decide) (by decide))
+      (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) sa2
+      (by dsimp [sa2, sa1]; rw [uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, sbUpd_self])
+      (by dsimp [sa2, sa1]; rw [uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl]
+          exact uGeBmem2 hs6_ge _ rfl rfl)
     let sa3 := sbUpd (sbUpd sa2 qPktI []) qX (sa2 qPktI)
     have em4 := sb_moveWord (src := qSlotRev) (dst := qAns) (scr := qScr1)
-      (by decide) (by decide) (by decide) sa3
-      (by dsimp [sa3, sa2]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-          sbUpd_val_ne _ _ (by decide), sbUpd_self])
-      (by dsimp [sa3, sa2, sa1]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-          sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-          sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide)]
-          exact hs6_ge qScr1 (by decide) (by decide) (by decide))
+      (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) sa3
+      (by dsimp [sa3, sa2]; rw [uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, sbUpd_self])
+      (by dsimp [sa3, sa2, sa1]; rw [uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl,
+          uUpdNe rfl, uUpdNe rfl]; exact uGeBmem2 hs6_ge _ rfl rfl)
     let sa4 := sbUpd (sbUpd sa3 qSlotRev []) qAns (sa3 qSlotRev)
     have hsa4_base : ∀ r : Fin 36, r ≠ qX → r ≠ qAns → r ≠ qSaveX → r ≠ qSaveAns →
         r ≠ qPktI → r ≠ qSlotRev → sa4 r = s6 r := by
@@ -1271,44 +1240,33 @@ private theorem sbQBuild_spec (G : ClockedOracleTransducer)
         upd_ne _ _ h3, upd_ne _ _ h1]
     have hsa4_x : sa4 qX = pktI := by
       dsimp [sa4, sa3, sa2, sa1]
-      rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_self,
-        sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-        sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), hs6_pkt]
+      rw [uUpdNe rfl, uUpdNe rfl, sbUpd_self, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, hs6_pkt]
     have hsa4_ans : sa4 qAns = sp.2.reverse := by
       dsimp [sa4, sa3, sa2, sa1]
-      rw [sbUpd_self, sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-        sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-        sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), hs6_sr]
+      rw [sbUpd_self, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, hs6_sr]
     have hsa4_sx : sa4 qSaveX = x := by
       dsimp [sa4, sa3, sa2, sa1]
-      rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-        sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-        sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_self]
-      exact hs6_base qX (by decide) (by decide)
+      rw [uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, sbUpd_self]
+      exact hs6_base qX (uFinNe rfl) (uFinNe rfl)
     have hsa4_sa : sa4 qSaveAns = ans := by
       dsimp [sa4, sa3, sa2, sa1]
-      rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-        sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_self,
-        sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide)]
-      exact hs6_base qAns (by decide) (by decide)
+      rw [uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, sbUpd_self, uUpdNe rfl, uUpdNe rfl]
+      exact hs6_base qAns (uFinNe rfl) (uFinNe rfl)
     have hsa4_ge_clean : ∀ r : Fin 36, 14 ≤ r.val → r.val < 22 → sa4 r = [] := fun r hr1 hr2 => by
-      rw [hsa4_base r (fin_ne_of_ge hr1 (by decide)) (fin_ne_of_ge hr1 (by decide))
-        (fin_ne_of_lt hr2 (by decide)) (fin_ne_of_lt hr2 (by decide))
-        (fin_ne_of_lt hr2 (by decide)) (fin_ne_of_lt hr2 (by decide))]
-      exact hs6_ge r hr1 (fin_ne_of_lt hr2 (by decide)) (fin_ne_of_lt hr2 (by decide))
+      rw [hsa4_base r (uGe hr1 rfl) (uGe hr1 rfl) (uLt hr2 rfl)
+        (uLt hr2 rfl) (uLt hr2 rfl) (uLt hr2 rfl)]
+      exact hs6_ge r hr1 (uLt hr2 rfl) (uLt hr2 rfl)
     have hsa4_lt12 : ∀ r : Fin 36, r.val < 12 → sa4 r = [] := fun r hr => by
-      rw [hsa4_base r (fin_ne_of_lt hr (by decide)) (fin_ne_of_lt hr (by decide))
-        (fin_ne_of_lt hr (by decide)) (fin_ne_of_lt hr (by decide))
-        (fin_ne_of_lt hr (by decide)) (fin_ne_of_lt hr (by decide))]
+      rw [hsa4_base r (uLt hr rfl) (uLt hr rfl) (uLt hr rfl) (uLt hr rfl) (uLt hr rfl) (uLt hr rfl)]
       exact hs6_lt r hr
     have ebq := hBQ sa4 sp.2 hsa4_ans hsa4_lt12
-      (hsa4_ge_clean ⟨14, by omega⟩ (by simp) (by simp))
-      (hsa4_ge_clean ⟨15, by omega⟩ (by simp) (by simp))
-      (hsa4_ge_clean ⟨17, by omega⟩ (by simp) (by simp))
-      (hsa4_ge_clean ⟨18, by omega⟩ (by simp) (by simp))
-      (hsa4_ge_clean ⟨19, by omega⟩ (by simp) (by simp))
-      (hsa4_ge_clean ⟨20, by omega⟩ (by simp) (by simp))
-      (hsa4_ge_clean ⟨21, by omega⟩ (by simp) (by simp))
+      (hsa4_ge_clean ⟨14, by omega⟩ (uLe rfl) (uLt' rfl))
+      (hsa4_ge_clean ⟨15, by omega⟩ (uLe rfl) (uLt' rfl))
+      (hsa4_ge_clean ⟨17, by omega⟩ (uLe rfl) (uLt' rfl))
+      (hsa4_ge_clean ⟨18, by omega⟩ (uLe rfl) (uLt' rfl))
+      (hsa4_ge_clean ⟨19, by omega⟩ (uLe rfl) (uLt' rfl))
+      (hsa4_ge_clean ⟨20, by omega⟩ (uLe rfl) (uLt' rfl))
+      (hsa4_ge_clean ⟨21, by omega⟩ (uLe rfl) (uLt' rfl))
     rw [hsa4_x] at ebq
     let q := bmBuildQuery G.mach.p_qcont G.mach.p_qbit G.mach.cq G.mach.kq
       (G.mach.maxQueryLen pktI) pktI sp.2
@@ -1318,19 +1276,17 @@ private theorem sbQBuild_spec (G : ClockedOracleTransducer)
     have ec2 := sb_clear qAns sa6
     let sa7 := sbUpd sa6 qAns []
     have em5 := sb_moveWord (src := qSaveX) (dst := qX) (scr := qScr1)
-      (by decide) (by decide) (by decide) sa7
-      (by dsimp [sa7, sa6]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_self])
-      (by dsimp [sa7, sa6, sa5]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-          sbUpd_val_ne _ _ (by decide)]; exact hsa4_ge_clean qScr1 (by decide) (by decide))
+      (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) sa7
+      (by dsimp [sa7, sa6]; rw [uUpdNe rfl, sbUpd_self])
+      (by dsimp [sa7, sa6, sa5]; rw [uUpdNe rfl, uUpdNe rfl, uUpdNe rfl]
+          exact hsa4_ge_clean qScr1 (uLe rfl) (uLt' rfl))
     let sa8 := sbUpd (sbUpd sa7 qSaveX []) qX (sa7 qSaveX)
     have em6 := sb_moveWord (src := qSaveAns) (dst := qAns) (scr := qScr1)
-      (by decide) (by decide) (by decide) sa8
-      (by dsimp [sa8, sa7]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-          sbUpd_self])
-      (by dsimp [sa8, sa7, sa6, sa5]; rw [sbUpd_val_ne _ _ (by decide),
-          sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-          sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide)]
-          exact hsa4_ge_clean qScr1 (by decide) (by decide))
+      (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) sa8
+      (by dsimp [sa8, sa7]; rw [uUpdNe rfl, uUpdNe rfl, sbUpd_self])
+      (by dsimp [sa8, sa7, sa6, sa5]
+          rw [uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl]
+          exact hsa4_ge_clean qScr1 (uLe rfl) (uLt' rfl))
     let sa9 := sbUpd (sbUpd sa8 qSaveAns []) qAns (sa8 qSaveAns)
     have hsa9_eq : sa9 = sbUpd st qQuery q := by
       funext r
@@ -1341,17 +1297,13 @@ private theorem sbQBuild_spec (G : ClockedOracleTransducer)
       by_cases ha : r = qAns
       · subst ha; simp [sa9, sa8, sa7, sa6, sa5, sbUpd, hsa4_sa, ans]
       by_cases hsx : r = qSaveX
-      · subst hsx; simp [sa9, sa8, sbUpd, hge14 qSaveX (by decide)]
+      · subst hsx; simp [sa9, sa8, sbUpd, hge14 qSaveX (uLe rfl)]
       by_cases hsa : r = qSaveAns
-      · subst hsa; simp [sa9, sbUpd, hge14 qSaveAns (by decide)]
+      · subst hsa; simp [sa9, sbUpd, hge14 qSaveAns (uLe rfl)]
       by_cases hpi : r = qPktI
-      · subst hpi
-        dsimp [sa9, sa8, sa7, sa6, sa5, sa4, sa3]
-        simp [sbUpd, hge14 qPktI (by decide)]
+      · subst hpi; dsimp [sa9, sa8, sa7, sa6, sa5, sa4, sa3]; simp [sbUpd, hge14 qPktI (uLe rfl)]
       by_cases hsr : r = qSlotRev
-      · subst hsr
-        dsimp [sa9, sa8, sa7, sa6, sa5, sa4]
-        simp [sbUpd, hge14 qSlotRev (by decide)]
+      · subst hsr; dsimp [sa9, sa8, sa7, sa6, sa5, sa4]; simp [sbUpd, hge14 qSlotRev (uLe rfl)]
       dsimp [sa9, sa8, sa7, sa6, sa5]
       rw [upd_ne _ _ ha, upd_ne _ _ hsa, upd_ne _ _ hx,
         upd_ne _ _ hsx, upd_ne _ _ ha, upd_ne _ _ hx,
@@ -1379,29 +1331,23 @@ private theorem sbQBuild_spec (G : ClockedOracleTransducer)
         ((2 * (sa5 qX).length + 2) + ((2 * (sa6 qAns).length + 2) +
         ((6 * (sa7 qSaveX).length + 4) + (6 * (sa8 qSaveAns).length + 4)))) ≤
         120 * M ^ Dtot := by
-      have l1 : (s6 qX).length = x.length := by rw [hs6_base qX (by decide) (by decide)]
+      have l1 : (s6 qX).length = x.length := by rw [hs6_base qX (uFinNe rfl) (uFinNe rfl)]
       have l2 : (sa1 qAns).length = ans.length := by
-        dsimp [sa1]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide)]
-        rw [hs6_base qAns (by decide) (by decide)]
+        dsimp [sa1]; rw [uUpdNe rfl, uUpdNe rfl, hs6_base qAns (uFinNe rfl) (uFinNe rfl)]
       have l3 : (sa2 qPktI).length = pktI.length := by
-        dsimp [sa2, sa1]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-          sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide)]; rw [hs6_pkt]
+        dsimp [sa2, sa1]; rw [uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, hs6_pkt]
       have l4 : (sa3 qSlotRev).length = sp.2.length := by
-        dsimp [sa3, sa2, sa1]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-          sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-          sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), hs6_sr, List.length_reverse]
-      have l5 : (sa5 qX).length = pktI.length := by
-        dsimp [sa5]; rw [sbUpd_val_ne _ _ (by decide), hsa4_x]
+        dsimp [sa3, sa2, sa1]
+        rw [uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl,
+          hs6_sr, List.length_reverse]
+      have l5 : (sa5 qX).length = pktI.length := by dsimp [sa5]; rw [uUpdNe rfl, hsa4_x]
       have l6 : (sa6 qAns).length = sp.2.length := by
-        dsimp [sa6, sa5]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-          hsa4_ans, List.length_reverse]
+        dsimp [sa6, sa5]; rw [uUpdNe rfl, uUpdNe rfl, hsa4_ans, List.length_reverse]
       have l7 : (sa7 qSaveX).length = x.length := by
-        dsimp [sa7, sa6, sa5]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-          sbUpd_val_ne _ _ (by decide), hsa4_sx]
+        dsimp [sa7, sa6, sa5]; rw [uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, hsa4_sx]
       have l8 : (sa8 qSaveAns).length = ans.length := by
-        dsimp [sa8, sa7, sa6, sa5]; rw [sbUpd_val_ne _ _ (by decide),
-          sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-          sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), hsa4_sa]
+        dsimp [sa8, sa7, sa6, sa5]
+        rw [uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, hsa4_sa]
       rw [l1, l2, l3, l4, l5, l6, l7, l8]
       have hpk_len : pktI.length ≤ 3 * M := by
         dsimp [pktI]; rw [pairPacket_length, List.length_replicate, List.length_replicate]
@@ -1425,12 +1371,12 @@ private theorem sbQBuild_spec (G : ClockedOracleTransducer)
     have hsb2_eq : sb2 = sbUpd st qQuery [] := by
       funext r
       by_cases h1 : r = qSlotRev
-      · subst h1; simp [sb2, sb1, sbUpd, hge14 qSlotRev (by decide)]
+      · subst h1; simp [sb2, sb1, sbUpd, hge14 qSlotRev (uLe rfl)]
       by_cases h2 : r = qPktI
-      · subst h2; simp [sb2, sb1, sbUpd, h1, hge14 qPktI (by decide)]
+      · subst h2; simp [sb2, sb1, sbUpd, h1, hge14 qPktI (uLe rfl)]
       by_cases h3 : r = qQuery
-      · subst h3; simp [sb2, sb1, sbUpd, h1, h2, hs6_base qQuery (by decide) (by decide),
-          hge14 qQuery (by decide)]
+      · subst h3; simp [sb2, sb1, sbUpd, h1, h2, hs6_base qQuery (uFinNe rfl) (uFinNe rfl),
+          hge14 qQuery (uLe rfl)]
       simp [sb2, sb1, sbUpd, h1, h2, h3, hs6_base r h2 h1]
     have hno := sb_seq1 eno1 eno2
     have hq_eq : ([] : Word) = combQueryFn G cQ_slot kQ_slot hQ1 x ans := by
@@ -1442,7 +1388,7 @@ private theorem sbQBuild_spec (G : ClockedOracleTransducer)
     have hn_bd : 2 * (s6 qPktI).length + 2 + (2 * (sb1 qSlotRev).length + 2) ≤ 120 * M ^ Dtot := by
       have l1 : (s6 qPktI).length = pktI.length := by rw [hs6_pkt]
       have l2 : (sb1 qSlotRev).length = sp.2.length := by
-        dsimp [sb1]; rw [sbUpd_val_ne _ _ (by decide), hs6_sr, List.length_reverse]
+        dsimp [sb1]; rw [uUpdNe rfl, hs6_sr, List.length_reverse]
       rw [l1, l2]
       have hpk_len : pktI.length ≤ 3 * M := by
         dsimp [pktI]; rw [pairPacket_length, List.length_replicate, List.length_replicate]
@@ -1564,20 +1510,16 @@ private theorem decSlotLoop_spec (G : ClockedOracleTransducer) (cQ_slot kQ_slot 
             st' ⟨17, by omega⟩ = [true] := by
   obtain ⟨Cp1, Dp1, hPp1⟩ := sb_polyP_poly (k := 34) cQ_slot kQ_slot 1 (by omega)
     (rX := dX) (rOut := dQSlot) (rBase := dBase) (rPow := dPow) (rScr1 := dScr1) (rScr2 := dScr2)
-    (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide)
+    (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl)
+    (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl)
+    (uFinNe rfl) (uFinNe rfl) (uFinNe rfl)
   obtain ⟨Cp2, Dp2, hPp2⟩ := sb_polyP_poly (k := 34) G.mach.cQ G.mach.kQ 1 (by omega)
     (rX := dPktI) (rOut := dQi) (rBase := dBase) (rPow := dPow) (rScr1 := dScr1) (rScr2 := dScr2)
-    (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide)
+    (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl)
+    (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl)
+    (uFinNe rfl) (uFinNe rfl) (uFinNe rfl)
   obtain ⟨Cd1, Dd1, hCd1⟩ := sb_callPairBM G.mach.p_dec G.mach.cd G.mach.kd 22
-    (rA := dPktI) (rB := dAnsI) (rArg := dArg) (rScr := dScr1) (by decide) (by decide)
+    (rA := dPktI) (rB := dAnsI) (rArg := dArg) (rScr := dScr1) (uLe rfl) (by decide)
   let cPkt := G.c_out + 3
   let kPkt := max G.k_out 1
   let D_st := max (max Dp1 kQ_slot) (max (kPkt * max (max Dp2 G.mach.kQ) Dd1) (max kPkt 1))
@@ -1634,28 +1576,24 @@ private theorem decSlotLoop_spec (G : ClockedOracleTransducer) (cQ_slot kQ_slot 
         exact hcl.2.2.1
       let s0 := sbUpd st dLenCtr (List.replicate rem true)
       have hs0_lt : ∀ r : Fin 34, r.val < 12 → s0 r = [] := fun r hr => by
-        dsimp [s0]; rw [sbUpd_val_ne _ _ (by simp; omega)]; exact hcl.2.2.2.2.2.1 r hr
+        dsimp [s0]; rw [uUpdLt hr rfl]; exact hcl.2.2.2.2.2.1 r hr
       have hs0_ge : ∀ r : Fin 34, 17 ≤ r.val → s0 r = [] := fun r hr => by
-        dsimp [s0]; rw [sbUpd_val_ne _ _ (by simp; omega)]; exact hcl.2.2.2.2.2.2 r hr
-      have hs0_x : s0 dX = x := by dsimp [s0]; rw [sbUpd_val_ne _ _ (by decide)]; exact hcl.1
-      have hs0_src : s0 dSrc = src := by
-        dsimp [s0]; rw [sbUpd_val_ne _ _ (by decide)]; exact hcl.2.1
-      have hs0_idx : s0 dIdx = List.replicate i true := by
-        dsimp [s0]; rw [sbUpd_val_ne _ _ (by decide)]; exact hcl.2.2.2.1
-      have hs0_wr : s0 dWordRev = acc.reverse := by
-        dsimp [s0]; rw [sbUpd_val_ne _ _ (by decide)]; exact hcl.2.2.2.2.1
-      have ep1 := hPp1 s0 (hs0_ge dQSlot (by decide)) (hs0_ge dBase (by decide))
-        (hs0_ge dPow (by decide)) (hs0_ge dScr1 (by decide)) (hs0_ge dScr2 (by decide))
+        dsimp [s0]; rw [uUpdGe hr rfl]; exact hcl.2.2.2.2.2.2 r hr
+      have hs0_x : s0 dX = x := by dsimp [s0]; rw [uUpdNe rfl]; exact hcl.1
+      have hs0_src : s0 dSrc = src := by dsimp [s0]; rw [uUpdNe rfl]; exact hcl.2.1
+      have hs0_idx : s0 dIdx = List.replicate i true := by dsimp [s0]; rw [uUpdNe rfl]; exact hcl.2.2.2.1
+      have hs0_wr : s0 dWordRev = acc.reverse := by dsimp [s0]; rw [uUpdNe rfl]; exact hcl.2.2.2.2.1
+      have ep1 := hPp1 s0 (hs0_ge dQSlot (uLe rfl)) (hs0_ge dBase (uLe rfl))
+        (hs0_ge dPow (uLe rfl)) (hs0_ge dScr1 (uLe rfl)) (hs0_ge dScr2 (uLe rfl))
       rw [hs0_x] at ep1
       let s1 := sbUpd s0 dQSlot (List.replicate Q_slot true)
       have hpop1 := sb_popBits (k := 34) (rCnt := dQSlot) (rSrc := dSrc)
         (rDstRev := dSlotRev) (rScr := dScr1) (by decide) s1
-        (by dsimp [s1]; rw [sbUpd_val_ne _ _ (by decide)]; exact hs0_ge dScr1 (by decide))
+        (by dsimp [s1]; rw [uUpdNe rfl]; exact hs0_ge dScr1 (uLe rfl))
       have hs1_qs : (s1 dQSlot).length = Q_slot := by simp [s1]
-      have hs1_src : s1 dSrc = src := by
-        dsimp [s1]; rw [sbUpd_val_ne _ _ (by decide)]; exact hs0_src
+      have hs1_src : s1 dSrc = src := by dsimp [s1]; rw [uUpdNe rfl]; exact hs0_src
       have hs1_sr : s1 dSlotRev = [] := by
-        dsimp [s1]; rw [sbUpd_val_ne _ _ (by decide)]; exact hs0_ge dSlotRev (by decide)
+        dsimp [s1]; rw [uUpdNe rfl]; exact hs0_ge dSlotRev (uLe rfl)
       rw [hs1_qs, hs1_src, hs1_sr] at hpop1
       have hmul_step : C_st * M ^ D_st ≤ (rem + 1 + 1) * (C_st * M ^ D_st) + 2 :=
         le_trans (Nat.le_mul_of_pos_left _ (Nat.succ_pos _)) (Nat.le_add_right _ 2)
@@ -1663,59 +1601,51 @@ private theorem decSlotLoop_spec (G : ClockedOracleTransducer) (cQ_slot kQ_slot 
       · simp only [hQsrc, ↓reduceIte, List.append_nil] at hpop1
         let s2 := sbUpd (sbUpd (sbUpd s1 dQSlot []) dSrc (src.drop Q_slot))
           dSlotRev (src.take Q_slot).reverse
-        have erev1 := sb_revInto (src := dSlotRev) (dst := dSlot) (by decide) s2
+        have erev1 := sb_revInto (src := dSlotRev) (dst := dSlot) (uFinNe rfl) s2
         let s3 := sbUpd (sbUpd s2 dSlotRev []) dSlot
           ((s2 dSlotRev).reverse ++ s2 dSlot)
         have hs3_slot : s3 dSlot = src.take Q_slot := by
-          simp [s3, s2, s1, sbUpd, hs0_ge dSlot (by decide)]
+          simp [s3, s2, s1, sbUpd, hs0_ge dSlot (uLe rfl)]
         have hs3_x : s3 dX = x := by
-          dsimp [s3, s2, s1]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-            sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-            sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), hs0_x]
+          dsimp [s3, s2, s1]; rw [uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl,
+            uUpdNe rfl, uUpdNe rfl, hs0_x]
         have hs3_idx : s3 dIdx = List.replicate i true := by
-          dsimp [s3, s2, s1]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-            sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-            sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), hs0_idx]
+          dsimp [s3, s2, s1]; rw [uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl,
+            uUpdNe rfl, uUpdNe rfl, hs0_idx]
         have hs3_ge : ∀ r : Fin 34, 17 ≤ r.val → r ≠ dSlot → s3 r = [] := fun r hr hns => by
           dsimp [s3, s2, s1]
           rw [upd_ne _ _ hns]
           by_cases hsr : r = dSlotRev; · subst hsr; simp
-          rw [upd_ne _ _ hsr, upd_ne _ _ hsr, upd_ne _ _ (fin_ne_of_ge hr (by decide))]
+          rw [upd_ne _ _ hsr, upd_ne _ _ hsr, upd_ne _ _ (uGe hr rfl)]
           by_cases hqs : r = dQSlot; · subst hqs; simp
           rw [upd_ne _ _ hqs, upd_ne _ _ hqs]; exact hs0_ge r hr
         have hs3_lt : ∀ r : Fin 34, r.val < 12 → s3 r = [] := fun r hr => by
           dsimp [s3, s2, s1]
-          rw [upd_ne _ _ (fin_ne_of_lt hr (by decide)), upd_ne _ _ (fin_ne_of_lt hr (by decide)),
-            upd_ne _ _ (fin_ne_of_lt hr (by decide)), upd_ne _ _ (fin_ne_of_lt hr (by decide)),
-            upd_ne _ _ (fin_ne_of_lt hr (by decide)), upd_ne _ _ (fin_ne_of_lt hr (by decide))]
+          rw [uUpdLt hr rfl, uUpdLt hr rfl, uUpdLt hr rfl, uUpdLt hr rfl,
+            uUpdLt hr rfl, uUpdLt hr rfl]
           exact hs0_lt r hr
-        have e1n := sb_pushLenOnes (by decide : dX ≠ d1n)
-          (by decide : dX ≠ dScr1)
-          (by decide : d1n ≠ dScr1) s3 (hs3_ge dScr1 (by decide) (by decide))
+        have e1n := sb_pushLenOnes (src := dX) (dst := d1n) (scr := dScr1)
+          (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) s3 (hs3_ge dScr1 (uLe rfl) (uFinNe rfl))
         rw [hs3_x] at e1n
         let s4 := sbUpd s3 d1n (List.replicate n true ++ s3 d1n)
         have hs4_1n : s4 d1n = List.replicate n true := by
-          simp [s4, hs3_ge d1n (by decide) (by decide), n]
+          simp [s4, hs3_ge d1n (uLe rfl) (uFinNe rfl), n]
         have hs4_idx : s4 dIdx = List.replicate i true := by
-          dsimp [s4]; rw [sbUpd_val_ne _ _ (by decide)]; exact hs3_idx
+          dsimp [s4]; rw [uUpdNe rfl]; exact hs3_idx
         have hs4_scr1 : s4 dScr1 = [] := by
-          dsimp [s4]; rw [sbUpd_val_ne _ _ (by decide)]; exact hs3_ge dScr1 (by decide) (by decide)
-        have epk := sb_packPair (by decide : d1n ≠ dPktI)
-          (by decide : d1n ≠ dScr1)
-          (by decide : dIdx ≠ dPktI)
-          (by decide : dIdx ≠ dScr1)
-          (by decide : dPktI ≠ dScr1) s4 hs4_scr1
+          dsimp [s4]; rw [uUpdNe rfl]; exact hs3_ge dScr1 (uLe rfl) (uFinNe rfl)
+        have epk := sb_packPair (u := d1n) (r_v := dIdx) (out := dPktI) (scr := dScr1)
+          (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) s4 hs4_scr1
         rw [hs4_1n, hs4_idx] at epk
         let pktI := pairPacket (List.replicate n true) (List.replicate i true)
         let s5 := sbUpd s4 dPktI (pairProof (List.replicate n true) (List.replicate i true) ++ s4 dPktI)
         have ecl1 := sb_clear d1n s5
         let s6 := sbUpd s5 d1n []
         have hs6_pkt : s6 dPktI = pktI := by
-          dsimp [s6, s5, s4]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_self]
-          simp [hs3_ge dPktI (by decide) (by decide), pktI, pairPacket]
+          dsimp [s6, s5, s4]; rw [uUpdNe rfl, sbUpd_self]
+          simp [hs3_ge dPktI (uLe rfl) (uFinNe rfl), pktI, pairPacket]
         have hs6_slot : s6 dSlot = src.take Q_slot := by
-          dsimp [s6, s5, s4]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-            sbUpd_val_ne _ _ (by decide)]; exact hs3_slot
+          dsimp [s6, s5, s4]; rw [uUpdNe rfl, uUpdNe rfl, uUpdNe rfl]; exact hs3_slot
         have hs6_ge : ∀ r : Fin 34, 17 ≤ r.val → r ≠ dSlot → r ≠ dPktI → s6 r = [] :=
           fun r hr hns hnp => by
             dsimp [s6, s5, s4]
@@ -1723,26 +1653,20 @@ private theorem decSlotLoop_spec (G : ClockedOracleTransducer) (cQ_slot kQ_slot 
             rw [upd_ne _ _ h1, upd_ne _ _ hnp, upd_ne _ _ h1]
             exact hs3_ge r hr hns
         have hs6_lt : ∀ r : Fin 34, r.val < 12 → s6 r = [] := fun r hr => by
-          dsimp [s6, s5, s4]; rw [sbUpd_val_ne _ _ (by simp; omega), sbUpd_val_ne _ _ (by simp; omega),
-            sbUpd_val_ne _ _ (by simp; omega)]; exact hs3_lt r hr
-        have ep2 := hPp2 s6 (hs6_ge dQi (by decide) (by decide) (by decide))
-          (hs6_ge dBase (by decide) (by decide) (by decide))
-          (hs6_ge dPow (by decide) (by decide) (by decide))
-          (hs6_ge dScr1 (by decide) (by decide) (by decide))
-          (hs6_ge dScr2 (by decide) (by decide) (by decide))
+          dsimp [s6, s5, s4]; rw [uUpdLt hr rfl, uUpdLt hr rfl, uUpdLt hr rfl]; exact hs3_lt r hr
+        have ep2 := hPp2 s6 (uGeBmem2 hs6_ge _ rfl rfl) (uGeBmem2 hs6_ge _ rfl rfl)
+          (uGeBmem2 hs6_ge _ rfl rfl) (uGeBmem2 hs6_ge _ rfl rfl) (uGeBmem2 hs6_ge _ rfl rfl)
         rw [hs6_pkt] at ep2
         let Qi := G.mach.queryCount pktI
         let s7 := sbUpd s6 dQi (List.replicate Qi true)
         have hpop2 := sb_popBits (k := 34) (rCnt := dQi) (rSrc := dSlot)
           (rDstRev := dAnsIRev) (rScr := dScr1) (by decide) s7
-          (by dsimp [s7]; rw [sbUpd_val_ne _ _ (by decide)]
-              exact hs6_ge dScr1 (by decide) (by decide) (by decide))
+          (by dsimp [s7]; rw [uUpdNe rfl]; exact uGeBmem2 hs6_ge _ rfl rfl)
         have hs7_qi : (s7 dQi).length = Qi := by simp [s7]
         have hs7_slot : s7 dSlot = src.take Q_slot := by
-          dsimp [s7]; rw [sbUpd_val_ne _ _ (by decide)]; exact hs6_slot
+          dsimp [s7]; rw [uUpdNe rfl]; exact hs6_slot
         have hs7_arev : s7 dAnsIRev = [] := by
-          dsimp [s7]; rw [sbUpd_val_ne _ _ (by decide)]
-          exact hs6_ge dAnsIRev (by decide) (by decide) (by decide)
+          dsimp [s7]; rw [uUpdNe rfl]; exact uGeBmem2 hs6_ge _ rfl rfl
         rw [hs7_qi, hs7_slot, hs7_arev] at hpop2
         have hi_le : i ≤ G.c_out * M ^ kPkt := by
           have h1 : i ≤ G.outLen (List.replicate n true) := by dsimp [n]; omega
@@ -1818,37 +1742,26 @@ private theorem decSlotLoop_spec (G : ClockedOracleTransducer) (cQ_slot kQ_slot 
             dAnsIRev ((src.take Q_slot).take Qi).reverse
           have eclS := sb_clear dSlot s8
           let s9 := sbUpd s8 dSlot []
-          have erev2 := sb_revInto (src := dAnsIRev) (dst := dAnsI) (by decide) s9
+          have erev2 := sb_revInto (src := dAnsIRev) (dst := dAnsI) (uFinNe rfl) s9
           let s10 := sbUpd (sbUpd s9 dAnsIRev []) dAnsI ((s9 dAnsIRev).reverse ++ s9 dAnsI)
           have hs10_pkt : s10 dPktI = pktI := by
             dsimp [s10, s9, s8, s7]
-            rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-              sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-              sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-              sbUpd_val_ne _ _ (by decide), hs6_pkt]
+            rw [uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, hs6_pkt]
           have hs10_ansI : s10 dAnsI = (src.take Q_slot).take Qi := by
-            simp [s10, s9, s8, s7, sbUpd, hs6_ge dAnsI (by decide) (by decide) (by decide)]
+            simp [s10, s9, s8, s7, sbUpd, uGeBmem2 hs6_ge dAnsI rfl rfl]
           have hs10_lt : ∀ r : Fin 34, r.val < 12 → s10 r = [] := fun r hr => by
             dsimp [s10, s9, s8, s7]
-            rw [upd_ne _ _ (fin_ne_of_lt hr (by decide)), upd_ne _ _ (fin_ne_of_lt hr (by decide)),
-              upd_ne _ _ (fin_ne_of_lt hr (by decide)), upd_ne _ _ (fin_ne_of_lt hr (by decide)),
-              upd_ne _ _ (fin_ne_of_lt hr (by decide)), upd_ne _ _ (fin_ne_of_lt hr (by decide)),
-              upd_ne _ _ (fin_ne_of_lt hr (by decide))]
+            rw [uUpdLt hr rfl, uUpdLt hr rfl, uUpdLt hr rfl, uUpdLt hr rfl,
+              uUpdLt hr rfl, uUpdLt hr rfl, uUpdLt hr rfl]
             exact hs6_lt r hr
           have hs10_arg : s10 dArg = [] := by
             dsimp [s10, s9, s8, s7]
-            rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-              sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-              sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-              sbUpd_val_ne _ _ (by decide)]
-            exact hs6_ge dArg (by decide) (by decide) (by decide)
+            rw [uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl]
+            exact uGeBmem2 hs6_ge _ rfl rfl
           have hs10_scr1 : s10 dScr1 = [] := by
             dsimp [s10, s9, s8, s7]
-            rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-              sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-              sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-              sbUpd_val_ne _ _ (by decide)]
-            exact hs6_ge dScr1 (by decide) (by decide) (by decide)
+            rw [uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl]
+            exact uGeBmem2 hs6_ge _ rfl rfl
           have ecall := hCd1 s10 hs10_lt hs10_arg hs10_scr1
           rw [hs10_pkt, hs10_ansI] at ecall
           let bit := decide (BinaryMachine.evaluate G.mach.p_dec
@@ -1882,16 +1795,11 @@ private theorem decSlotLoop_spec (G : ClockedOracleTransducer) (cQ_slot kQ_slot 
             simpa [Nat.mul_assoc] using hp3
           have hs10_low : ∀ r : Fin 34, r.val < 17 → s10 r = s2 r := fun r hr => by
             dsimp [s10, s9, s8, s7, s6, s5, s4, s3]
-            rw [upd_ne _ _ (fin_ne_of_lt hr (by decide)), upd_ne _ _ (fin_ne_of_lt hr (by decide)),
-              upd_ne _ _ (fin_ne_of_lt hr (by decide)), upd_ne _ _ (fin_ne_of_lt hr (by decide)),
-              upd_ne _ _ (fin_ne_of_lt hr (by decide)), upd_ne _ _ (fin_ne_of_lt hr (by decide)),
-              upd_ne _ _ (fin_ne_of_lt hr (by decide)), upd_ne _ _ (fin_ne_of_lt hr (by decide)),
-              upd_ne _ _ (fin_ne_of_lt hr (by decide)), upd_ne _ _ (fin_ne_of_lt hr (by decide)),
-              upd_ne _ _ (fin_ne_of_lt hr (by decide)), upd_ne _ _ (fin_ne_of_lt hr (by decide))]
+            rw [uUpdLt hr rfl, uUpdLt hr rfl, uUpdLt hr rfl, uUpdLt hr rfl, uUpdLt hr rfl, uUpdLt hr rfl,
+              uUpdLt hr rfl, uUpdLt hr rfl, uUpdLt hr rfl, uUpdLt hr rfl, uUpdLt hr rfl, uUpdLt hr rfl]
           have hs2_low : ∀ r : Fin 34, r.val < 17 → r ≠ dSrc → s2 r = s0 r := fun r hr hns => by
             dsimp [s2, s1]
-            rw [sbUpd_val_ne _ _ (by simp; omega), upd_ne _ _ hns,
-              sbUpd_val_ne _ _ (by simp; omega), sbUpd_val_ne _ _ (by simp; omega)]
+            rw [uUpdLt hr rfl, upd_ne _ _ hns, uUpdLt hr rfl, uUpdLt hr rfl]
           have hs10_ge : ∀ r : Fin 34, 17 ≤ r.val → r ≠ dPktI → r ≠ dAnsI → s10 r = [] :=
             fun r hr hnp hna => by
               dsimp [s10, s9, s8, s7]
@@ -1902,48 +1810,39 @@ private theorem decSlotLoop_spec (G : ClockedOracleTransducer) (cQ_slot kQ_slot 
                 upd_ne _ _ h1, upd_ne _ _ h2, upd_ne _ _ h3, upd_ne _ _ h3]
               exact hs6_ge r hr h2 hnp
           have hs10_wr : s10 dWordRev = acc.reverse := by
-            rw [hs10_low dWordRev (by decide), hs2_low dWordRev (by decide) (by decide), hs0_wr]
+            rw [hs10_low dWordRev (uLt' rfl), hs2_low dWordRev (uLt' rfl) (uFinNe rfl), hs0_wr]
           have hs14_clean : DecLoopClean x (src.drop Q_slot) rem (i + 1) (acc ++ [bit]) s14 := by
             refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
             · rw [show s14 dX = s10 dX by
-                  dsimp [s14, s13, s12, s11]; rw [sbUpd_val_ne _ _ (by decide),
-                    sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-                    sbUpd_val_ne _ _ (by decide)],
-                hs10_low dX (by decide), hs2_low dX (by decide) (by decide), hs0_x]
+                  dsimp [s14, s13, s12, s11]; rw [uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl],
+                hs10_low dX (uLt' rfl), hs2_low dX (uLt' rfl) (uFinNe rfl), hs0_x]
             · rw [show s14 dSrc = s10 dSrc by
-                  dsimp [s14, s13, s12, s11]; rw [sbUpd_val_ne _ _ (by decide),
-                    sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-                    sbUpd_val_ne _ _ (by decide)],
-                hs10_low dSrc (by decide)]
+                  dsimp [s14, s13, s12, s11]; rw [uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl],
+                hs10_low dSrc (uLt' rfl)]
               simp [s2]
             · rw [show s14 dLenCtr = s10 dLenCtr by
-                  dsimp [s14, s13, s12, s11]; rw [sbUpd_val_ne _ _ (by decide),
-                    sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-                    sbUpd_val_ne _ _ (by decide)],
-                hs10_low dLenCtr (by decide), hs2_low dLenCtr (by decide) (by decide)]
+                  dsimp [s14, s13, s12, s11]; rw [uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl],
+                hs10_low dLenCtr (uLt' rfl), hs2_low dLenCtr (uLt' rfl) (uFinNe rfl)]
               simp [s0]
             · show s14 dIdx = List.replicate (i + 1) true
               dsimp [s14, s13, s12, s11]
-              rw [sbUpd_self, sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-                sbUpd_val_ne _ _ (by decide), hs10_low dIdx (by decide),
-                hs2_low dIdx (by decide) (by decide), hs0_idx, ← List.replicate_succ]
+              rw [sbUpd_self, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, hs10_low dIdx (uLt' rfl),
+                hs2_low dIdx (uLt' rfl) (uFinNe rfl), hs0_idx, ← List.replicate_succ]
             · show s14 dWordRev = (acc ++ [bit]).reverse
               dsimp [s14, s13, s12, s11]
-              rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-                sbUpd_val_ne _ _ (by decide), sbUpd_self, hs10_wr, List.reverse_append]
+              rw [uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, sbUpd_self, hs10_wr, List.reverse_append]
               rfl
             · intro r hr
               dsimp [s14, s13, s12, s11]
-              rw [sbUpd_val_ne _ _ (by simp; omega), sbUpd_val_ne _ _ (by simp; omega),
-                sbUpd_val_ne _ _ (by simp; omega), sbUpd_val_ne _ _ (by simp; omega),
-                hs10_low r (by omega), hs2_low r (by omega) (fin_ne_of_lt hr (by decide))]
+              rw [uUpdLt hr rfl, uUpdLt hr rfl, uUpdLt hr rfl, uUpdLt hr rfl,
+                hs10_low r (by omega), hs2_low r (by omega) (uLt hr rfl)]
               exact hs0_lt r hr
             · intro r hr
               dsimp [s14, s13, s12, s11]
-              rw [upd_ne _ _ (fin_ne_of_ge hr (by decide))]
+              rw [uUpdGe hr rfl]
               by_cases ha : r = dAnsI; · subst ha; simp
               by_cases hp : r = dPktI; · subst hp; simp [ha]
-              rw [upd_ne _ _ ha, upd_ne _ _ hp, upd_ne _ _ (fin_ne_of_ge hr (by decide))]
+              rw [upd_ne _ _ ha, upd_ne _ _ hp, uUpdGe hr rfl]
               exact hs10_ge r hr hp ha
           have hrem' : rem + (i + 1) = G.outLen (List.replicate n true) := by dsimp [n]; omega
           have hsrc' : (src.drop Q_slot).length ≤ ans.length := by
@@ -1955,12 +1854,11 @@ private theorem decSlotLoop_spec (G : ClockedOracleTransducer) (cQ_slot kQ_slot 
           have hs9_rev_len : (s9 dAnsIRev).length = ((src.take Q_slot).take Qi).length := by
             simp [s9, s8, List.length_reverse]
           have hs11_pkt : (s11 dPktI).length = pktI.length := by
-            dsimp [s11]; rw [sbUpd_val_ne _ _ (by decide), hs10_pkt]
+            dsimp [s11]; rw [uUpdNe rfl, hs10_pkt]
           have hs12_ansI : (s12 dAnsI).length = ((src.take Q_slot).take Qi).length := by
-            dsimp [s12, s11]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-              hs10_ansI]
+            dsimp [s12, s11]; rw [uUpdNe rfl, uUpdNe rfl, hs10_ansI]
           have hs8_sl_len : (s8 dSlot).length ≤ (src.take Q_slot).length := by
-            dsimp [s8]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_self, List.length_drop]; omega
+            dsimp [s8]; rw [uUpdNe rfl, sbUpd_self, List.length_drop]; omega
           have hrev_len1 : (src.take Q_slot).reverse.length ≤ Q_slot := by
             rw [List.length_reverse]; exact hslot_le
           have hafter_lin : 2 * (s11 dPktI).length + 2 + (2 * (s12 dAnsI).length + 2) +
@@ -2022,7 +1920,7 @@ private theorem decSlotLoop_spec (G : ClockedOracleTransducer) (cQ_slot kQ_slot 
                 (sb_seq1 erev1 (sb_seq1 e1n (sb_seq1 epk (sb_seq1 ecl1 (sb_seq1 ep2
                   (sb_seq2_0 hpop2 (sb_seq1 eclS (sb_seq1 erev2 hbit_step))))))))))) eloop'
               have hs5_1n : (s5 d1n).length = n := by
-                dsimp [s5]; rw [sbUpd_val_ne _ _ (by decide), hs4_1n, List.length_replicate]
+                dsimp [s5]; rw [uUpdNe rfl, hs4_1n, List.length_replicate]
               refine sb_weaken hcomb ?_
               rw [hmul_eq]; dsimp only [n, M] at hstep_total ⊢
               rw [hs5_1n, List.length_replicate, List.length_replicate]
@@ -2053,7 +1951,7 @@ private theorem decSlotLoop_spec (G : ClockedOracleTransducer) (cQ_slot kQ_slot 
                 (sb_seq1 erev1 (sb_seq1 e1n (sb_seq1 epk (sb_seq1 ecl1 (sb_seq1 ep2
                   (sb_seq2_0 hpop2 (sb_seq1 eclS (sb_seq1 erev2 hbit_step))))))))))) eloop'
               have hs5_1n : (s5 d1n).length = n := by
-                dsimp [s5]; rw [sbUpd_val_ne _ _ (by decide), hs4_1n, List.length_replicate]
+                dsimp [s5]; rw [uUpdNe rfl, hs4_1n, List.length_replicate]
               refine sb_weaken hcomb ?_
               rw [hmul_eq]; dsimp only [n, M] at hstep_total ⊢
               rw [hs5_1n, List.length_replicate, List.length_replicate]
@@ -2091,7 +1989,7 @@ private theorem decSlotLoop_spec (G : ClockedOracleTransducer) (cQ_slot kQ_slot 
           have epf := sb_push dFail true s11
           let s12 := sbUpd s11 dFail (true :: s11 dFail)
           have hs12_fail : s12 dFail = [true] := by
-            simp [s12, s11, s10, s9, s8', s7, hs6_ge dFail (by decide) (by decide) (by decide)]
+            simp [s12, s11, s10, s9, s8', s7, uGeBmem2 hs6_ge dFail rfl rfl]
           have hfail_bd :
               (Cp1 * (n + 1) ^ Dp1 + (5 * Q_slot + 5)) + (3 * (s2 dSlotRev).length + 2) +
               ((7 * n + 7) + (14 * n + 7 * i + 20) + (2 * n + 2)) +
@@ -2102,12 +2000,9 @@ private theorem decSlotLoop_spec (G : ClockedOracleTransducer) (cQ_slot kQ_slot 
             have hs2_rev : (s2 dSlotRev).length ≤ Q_slot := by simp [s2, List.length_reverse]
             have hs8_sl : (s8' dSlot).length = 0 := by simp [s8']
             have hs9_pk : (s9 dPktI).length = pktI.length := by
-              dsimp [s9, s8', s7]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-                sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-                sbUpd_val_ne _ _ (by decide), hs6_pkt]
+              dsimp [s9, s8', s7]; rw [uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, hs6_pkt]
             have hs10_ar : (s10 dAnsIRev).length = (src.take Q_slot).length := by
-              dsimp [s10, s9, s8']; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-                sbUpd_self, List.length_reverse]
+              dsimp [s10, s9, s8']; rw [uUpdNe rfl, uUpdNe rfl, sbUpd_self, List.length_reverse]
             have hCeq : C_st * M ^ D_st =
                 (Cp1 + Cp2 * cPkt ^ Dp2 + 6 * cQ_slot +
                   5 * G.mach.cQ * cPkt ^ G.mach.kQ + 10 * cPkt + 45) * M ^ D_st +
@@ -2134,7 +2029,7 @@ private theorem decSlotLoop_spec (G : ClockedOracleTransducer) (cQ_slot kQ_slot 
             rw [hCeq]
             linarith only [hpre_bd, hlin_tail, hrem_ge]
           have hs5_1n : (s5 d1n).length = n := by
-            dsimp [s5]; rw [sbUpd_val_ne _ _ (by decide), hs4_1n, List.length_replicate]
+            dsimp [s5]; rw [uUpdNe rfl, hs4_1n, List.length_replicate]
           have hsb : SB (decSlotLoop G cQ_slot kQ_slot) st 0 s12
               ((rem + 1 + 1) * (C_st * M ^ D_st) + 2) := by
             refine sb_weaken (sb_loop_exit (sb_ifPop_true hlctr (sb_seq1 ep1 (sb_seq2_0 hpop1
@@ -2158,7 +2053,7 @@ private theorem decSlotLoop_spec (G : ClockedOracleTransducer) (cQ_slot kQ_slot 
         have epf := sb_push dFail true s3
         let s4 := sbUpd s3 dFail (true :: s3 dFail)
         have hs4_fail : s4 dFail = [true] := by
-          simp [s4, s3, s2, s1, hs0_ge dFail (by decide)]
+          simp [s4, s3, s2, s1, hs0_ge dFail (uLe rfl)]
         have hfail_bd :
             Cp1 * (n + 1) ^ Dp1 + (5 * Q_slot + 5) + ((2 * (s2 dSlotRev).length + 2) + 1) + 2 ≤
             C_st * M ^ D_st := by
@@ -2229,14 +2124,12 @@ private theorem decWordBody_spec (G : ClockedOracleTransducer)
         st' (C * (x.length + ans.length + 2) ^ D) := by
   obtain ⟨Cp, Dp, hPp⟩ := sb_polyP_poly (k := 34) G.c_out G.k_out 1 (by omega)
     (rX := dX) (rOut := dLenCtr) (rBase := dBase) (rPow := dPow) (rScr1 := dScr1) (rScr2 := dScr2)
-    (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide)
+    (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl)
+    (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl) (uFinNe rfl)
+    (uFinNe rfl) (uFinNe rfl) (uFinNe rfl)
   obtain ⟨C_step, D_step, hloop⟩ := decSlotLoop_spec G cQ_slot kQ_slot
   obtain ⟨Cd, Dd, hCd⟩ := sb_callPairBM p_d cd kd 22
-    (rA := dX) (rB := dWord) (rArg := dArg) (rScr := dScr1) (by decide) (by decide)
+    (rA := dX) (rB := dWord) (rArg := dArg) (rScr := dScr1) (uLe rfl) (by decide)
   let kO := max G.k_out 1
   let Dtot := max Dp (max (D_step + kO) (kO * Dd))
   let Ctot := Cp + (G.c_out + 1) * C_step + Cd * (G.c_out + 2) ^ Dd + 20 * G.c_out + 20
@@ -2287,14 +2180,14 @@ private theorem decWordBody_spec (G : ClockedOracleTransducer)
   let s1 := sbUpd st0 dLenCtr (List.replicate len true)
   have hs1_cl : DecLoopClean x ans len 0 [] s1 := by
     refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-    · dsimp [s1]; rw [sbUpd_val_ne _ _ (by decide)]; rfl
-    · dsimp [s1]; rw [sbUpd_val_ne _ _ (by decide)]; rfl
+    · dsimp [s1]; rw [uUpdNe rfl]; rfl
+    · dsimp [s1]; rw [uUpdNe rfl]; rfl
     · dsimp [s1]; exact sbUpd_self st0 dLenCtr (List.replicate len true)
-    · dsimp [s1]; rw [sbUpd_val_ne _ _ (by decide)]; rfl
-    · dsimp [s1]; rw [sbUpd_val_ne _ _ (by decide)]; rfl
-    · intro r hr; dsimp [s1]; rw [sbUpd_val_ne _ _ (by simp; omega)]
+    · dsimp [s1]; rw [uUpdNe rfl]; rfl
+    · dsimp [s1]; rw [uUpdNe rfl]; rfl
+    · intro r hr; dsimp [s1]; rw [uUpdLt hr rfl]
       simp [st0, show r.val ≠ 12 by omega, show r.val ≠ 13 by omega]
-    · intro r hr; dsimp [s1]; rw [sbUpd_val_ne _ _ (by simp; omega)]
+    · intro r hr; dsimp [s1]; rw [uUpdGe hr rfl]
       simp [st0, show r.val ≠ 12 by omega, show r.val ≠ 13 by omega]
   obtain ⟨s2, eloop, hmatch⟩ := hloop x ans len 0 [] ans s1 (by omega) le_rfl hs1_cl
   change SB (decSlotLoop G cQ_slot kQ_slot) s1 0 s2
@@ -2326,40 +2219,30 @@ private theorem decWordBody_spec (G : ClockedOracleTransducer)
       have hw_len : w.length = len := by
         simpa using decSlotsFn_length G (cQ_slot * (x.length + 1) ^ kQ_slot) x.length len 0 [] ans w
           hdec_eq
-      have hs2f : s2 dFail = [] := hs2ge dFail (by decide)
+      have hs2f : s2 dFail = [] := hs2ge dFail (uLe rfl)
       have ecI := sb_clear dIdx s2
       let s3 := sbUpd s2 dIdx []
       have ecS := sb_clear dSrc s3
       let s4 := sbUpd s3 dSrc []
-      have erW := sb_revInto (src := dWordRev) (dst := dWord) (by decide) s4
+      have erW := sb_revInto (src := dWordRev) (dst := dWord) (uFinNe rfl) s4
       let s5 := sbUpd (sbUpd s4 dWordRev []) dWord ((s4 dWordRev).reverse ++ s4 dWord)
       have hs5_x : s5 dX = x := by
-        dsimp [s5, s4, s3]
-        rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-          sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), hs2x]
+        dsimp [s5, s4, s3]; rw [uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, hs2x]
       have hs4_wr : s4 dWordRev = w.reverse := by
-        dsimp [s4, s3]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), hs2wr]
+        dsimp [s4, s3]; rw [uUpdNe rfl, uUpdNe rfl, hs2wr]
       have hs4_w : s4 dWord = [] := by
-        dsimp [s4, s3]
-        rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), hs2ge dWord (by decide)]
+        dsimp [s4, s3]; rw [uUpdNe rfl, uUpdNe rfl, hs2ge dWord (uLe rfl)]
       have hs5_w : s5 dWord = w := by
-        dsimp [s5]
-        rw [sbUpd_self, hs4_wr, hs4_w, List.reverse_reverse, List.append_nil]
+        dsimp [s5]; rw [sbUpd_self, hs4_wr, hs4_w, List.reverse_reverse, List.append_nil]
       have hs5_lt : ∀ r : Fin 34, r.val < 12 → s5 r = [] := fun r hr => by
-        dsimp [s5, s4, s3]
-        rw [sbUpd_val_ne _ _ (by simp; omega), sbUpd_val_ne _ _ (by simp; omega),
-          sbUpd_val_ne _ _ (by simp; omega), sbUpd_val_ne _ _ (by simp; omega)]
+        dsimp [s5, s4, s3]; rw [uUpdLt hr rfl, uUpdLt hr rfl, uUpdLt hr rfl, uUpdLt hr rfl]
         exact hs2lt r hr
       have hs5_arg : s5 dArg = [] := by
-        dsimp [s5, s4, s3]
-        rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-          sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide)]
-        exact hs2ge dArg (by decide)
+        dsimp [s5, s4, s3]; rw [uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl]
+        exact hs2ge dArg (uLe rfl)
       have hs5_scr1 : s5 dScr1 = [] := by
-        dsimp [s5, s4, s3]
-        rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-          sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide)]
-        exact hs2ge dScr1 (by decide)
+        dsimp [s5, s4, s3]; rw [uUpdNe rfl, uUpdNe rfl, uUpdNe rfl, uUpdNe rfl]
+        exact hs2ge dScr1 (uLe rfl)
       have ecall := hCd s5 hs5_lt hs5_arg hs5_scr1
       rw [hs5_x, hs5_w] at ecall
       have hCd_bd : Cd * (x.length + w.length + 2) ^ Dd ≤
@@ -2382,10 +2265,9 @@ private theorem decWordBody_spec (G : ClockedOracleTransducer)
           (3 * (s4 dWordRev).length + 2) + 4 ≤ (20 * G.c_out + 20) * M ^ Dtot := by
         have l1 : (s2 dIdx).length = len := by rw [hs2idx, List.length_replicate, Nat.zero_add]
         have l2 : (s3 dSrc).length ≤ ans.length := by
-          dsimp [s3]; rw [sbUpd_val_ne _ _ (by decide), hs2s, List.length_drop]; omega
+          dsimp [s3]; rw [uUpdNe rfl, hs2s, List.length_drop]; omega
         have l3 : (s4 dWordRev).length = len := by
-          dsimp [s4, s3]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-            hs2wr, List.length_reverse, hw_len]
+          dsimp [s4, s3]; rw [uUpdNe rfl, uUpdNe rfl, hs2wr, List.length_reverse, hw_len]
         rw [l1, l3]
         have hC20 : (20 * G.c_out + 20) * M ^ Dtot =
             20 * (G.c_out * M ^ Dtot) + 20 * M ^ Dtot := by ring
