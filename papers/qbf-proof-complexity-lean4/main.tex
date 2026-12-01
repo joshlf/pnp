@@ -90,6 +90,7 @@
 \newcommand{\QURes}{\mathrm{QU\text{-}Res}}
 \newcommand{\LDQRes}{\mathrm{LD\text{-}Q\text{-}Res}}
 \newcommand{\ForallExp}{\forall\mathrm{Exp{+}Res}}
+\newcommand{\TreeForallExp}{\mathrm{Tree\text{-}}\forall\mathrm{Exp{+}Res}}
 \newcommand{\IRCalc}{\mathrm{IR\text{-}calc}}
 \newcommand{\IRMCalc}{\mathrm{IR(M)\text{-}calc}}
 \newcommand{\QParity}{\mathrm{QParity}}
@@ -106,13 +107,15 @@
 \newcommand{\PiQ}[1]{\Pi^q_{#1}}
 \newcommand{\QBF}{\mathrm{QBF}}
 \newcommand{\PCNF}{\mathrm{PCNF}}
-\newcommand{\id}[1]{{\small\nolinkurl{#1}}}
+\DeclareMathOperator{\qcost}{cost}
+\DeclareMathOperator{\qtcost}{tcost}
+\DeclareRobustCommand{\id}[1]{\ifmmode\text{\small\upshape\nolinkurl{#1}}\else{\small\upshape\nolinkurl{#1}}\fi}
 \makeatletter
-\g@addto@macro{\UrlBreaks}{\UrlOrds\do\_}
+\AtBeginDocument{\g@addto@macro{\UrlBreaks}{\UrlOrds\do\_\do\-\do\,\do\/}}
 \makeatother
 \emergencystretch=1.5em
 
-\title{\textbf{Quantified Boolean Formula Proof Complexity, Strategy Extraction, and Quantified Frege in Lean~4}}
+\title{\textbf{Quantified Boolean Formula Proof Complexity,\\Strategy Extraction, Semantic Capacity Lower Bounds,\\and Quantified Frege in Lean~4}}
 
 \author{
   Josh Liebow-Feeser \\
@@ -126,30 +129,32 @@
 \maketitle
 
 \begin{abstract}
-We present a unified, machine-checked Lean~4 formalization of Quantified Boolean Formula ($\mathrm{QBF}$) proof complexity spanning resolution-based calculi, expansion systems, line-based $\mathrm{QBF}$ Frege systems, and quantified propositional sequent calculi $G_i$. Across $26$ kernel-audited modules ($68{,}843$ lines of Lean~4 code, $13{,}892$ declarations, $87.9\%$ choice-free, $99.98\%$ computable, zero \texttt{sorry}, and zero custom axioms), our development builds four interlocking pillars:
+We present a unified, machine-checked Lean~4 formalization of Quantified Boolean Formula ($\QBF$) proof complexity spanning resolution-based calculi, expansion systems, line-based $\QBF$ Frege systems, semantic cost--capacity lower bounds, and quantified propositional sequent calculi. Across $30$ kernel-audited modules ($76{,}364$ lines of Lean~4 code, $14{,}742$ declarations, $86.5\%$ choice-free, $99.98\%$ computable, zero \texttt{sorry}, and zero custom axioms), the library establishes five interlocking components:
 (1)~soundness, $\ACz$ and decision-tree universal-strategy extraction, and foundational exponential separations ($\QParity_n$, $\Eq_n$, $\JMS_n$, $\KBKF_n$) across $\QRes$, $\QURes$, and $\ForallExp$;
-(2)~the complete $6$-system $\mathrm{QBF}$ resolution--expansion lattice adding Balabanov--Jiang $\LDQRes$ and Beyersdorff--Chew--Janota $\IRCalc$ and $\IRMCalc$, proving polynomial-circuit strategy extraction, all $p$-simulation inclusions, all strict $p$-dominations, and all six pairwise exponential incomparabilities;
-(3)~line-based $\mathcal{C}\text{-}\Frege + \forall\text{-red}$ systems for $\ACz$, $\TCz$, $\Frege$, and $\EF$, which establish round-by-round $\ACz$ and Boolean-circuit $\forall$-strategy extraction, an unconditional $\ACz\text{-}\Frege + \forall\text{-red} \subsetneq_p \TCz\text{-}\Frege + \forall\text{-red}$ separation on $\QParity_n$, and the exact Beyersdorff--Bonacina--Chew--Pich circuit-versus-propositional transfer dichotomy for $\EF + \forall\text{-red}$; and
-(4)~Kraj\'i\v{c}ek--Pudl\'ak quantified propositional calculi $G_i^*$, $G_i$, and $G$, proving constructive equivalences $G_0 \equiv_p \Frege$ and $G_1^* \equiv_p \EF$ alongside stratified hierarchy simulations and propositional bounded-arithmetic translations.
+(2)~the complete $6$-system $\QBF$ resolution--expansion lattice adding Balabanov--Jiang $\LDQRes$ alongside Beyersdorff--Chew--Janota $\IRCalc$ and $\IRMCalc$, proving polynomial-circuit strategy extraction, every $p$-simulation inclusion, every strict $p$-domination, and all six pairwise exponential incomparabilities;
+(3)~line-based $\mathcal{C}\text{-}\Frege + \forall\text{-red}$ systems for $\ACz$, $\TCz$, $\Frege$, and $\EF$, yielding round-by-round $\ACz$ and Boolean-circuit $\forall$-strategy extraction, an unconditional $\ACz\text{-}\Frege + \forall\text{-red} \subsetneq_p \TCz\text{-}\Frege + \forall\text{-red}$ separation on $\QParity_n$, and the exact Beyersdorff--Bonacina--Chew--Pich circuit-versus-propositional transfer dichotomy for $\EF + \forall\text{-red}$;
+(4)~Beyersdorff--Blinkhorn--Hinde arbitrary-alternation semantic cost (\id{qbfCost}) and joint total cost (\id{qbfTotalCost}) lower bounds for $\QRes$, $\QURes$, $\ForallExp$, $\TreeForallExp$, $\Pi_2$ $\IRCalc$, and star-width-bounded $\Sigma_3$ $\LDQRes$, yielding $2^n$ and $4^n$ separations on deterministic families (\id{equalityQBF}, $\Sigma_5$ \id{twinEqualityQBF}, \id{completionQBF}, \id{parityGadgetQBF}), purely semantic $\QRes \le_p \QURes \subsetneq_p \ACz\text{-}\Frege + \forall\text{-red}$ without Boolean circuit lower bounds, and an orthogonal dichotomy contrasting $\QParity_n$ (constant semantic cost $2$); and
+(5)~Kraj\'i\v{c}ek--Pudl\'ak quantified propositional calculi $G_i^*$, $G_i$, and unbounded $G$, proving constructive equivalences $G_0 \equiv_p \Frege$ and $G_1^* \equiv_p \EF$ alongside stratified hierarchy simulations and propositional bounded-arithmetic translations.
 \end{abstract}
 
 \section{Introduction}
 \label{sec:intro}
 
-Quantified Boolean Formula ($\mathrm{QBF}$) proof complexity studies refutation systems for $\PSPACE$-complete quantified propositional logic~\cite{kleinebuning1995resolution,balabanov2012unified,beyersdorff2019new}. Unlike propositional proof complexity, where unconditional separations against Frege and Extended Frege remain elusive, $\mathrm{QBF}$ systems combine two orthogonal sources of strength (existential propositional reasoning and universal quantifier handling) whose interaction produces rich lattices of strict separations and exponential incomparabilities even among resolution calculi~\cite{janota2015expansion,beyersdorff2015proof,beyersdorff2019new}, as well as genuine unconditional separations between constant-depth Frege systems with universal reduction ($\ACz\text{-}\Frege + \forall\text{-red} \subsetneq_p \TCz\text{-}\Frege + \forall\text{-red}$)~\cite{beyersdorff2016lower,beyersdorff2020frege}. At the proof-theoretic apex sit Kraj\'i\v{c}ek and Pudl\'ak's quantified sequent calculi $G_i^*$, $G_i$, and $G$~\cite{krajicek1990quantified,krajicek1995bounded,cook2010logical}, linking quantified propositional proofs directly to bounded arithmetic~\cite{buss1986bounded,buss1994application}.
+Quantified Boolean Formula ($\QBF$) proof complexity investigates refutation systems for $\PSPACE$-complete quantified propositional logic~\cite{kleinebuning1995resolution,balabanov2012unified,beyersdorff2019new}. Whereas unconditional separations against propositional Frege and Extended Frege remain open, $\QBF$ systems combine existential propositional reasoning with universal quantifier handling. That interaction creates strict separations and pairwise exponential incomparabilities already among resolution calculi~\cite{janota2015expansion,beyersdorff2015proof,beyersdorff2019new}, admits two orthogonal lower-bound engines—circuit strategy complexity~\cite{beyersdorff2016lower,beyersdorff2020frege} and semantic universal-response cost~\cite{beyersdorff2018size,beyersdorff2019size}—and culminates in Kraj\'i\v{c}ek and Pudl\'ak's quantified sequent calculi $G_i^*$, $G_i$, and unbounded $G$~\cite{krajicek1990quantified,krajicek1995bounded,cook2010logical} corresponding to Buss's bounded arithmetic hierarchy~\cite{buss1986bounded,buss1994application}.
 
-This paper presents a machine-checked Lean~4~\cite{moura2021lean4} formalization uniting all four layers across $26$ modules (\texttt{v4.34.0}), totaling $68{,}843$ lines of code and $13{,}892$ declarations verified with \texttt{Lean.collectAxioms} and \texttt{Lean.isNoncomputable} (zero \texttt{sorry}, zero custom axioms, $12{,}216$ choice-free declarations [$87.9\%$], and $13{,}889/13{,}892$ computable declarations [$99.98\%$]).
+This paper reports a machine-checked Lean~4~\cite{moura2021lean4} formalization uniting all five layers across $30$ modules (\texttt{v4.34.0}), totaling $76{,}364$ lines of code ($231{,}950{,}152$~bytes of compiled \texttt{.olean} artifacts) and $14{,}742$ declarations verified with \texttt{Lean.collectAxioms} and \texttt{Lean.isNoncomputable} (zero \texttt{sorry}, zero custom axioms, $12{,}753$ choice-free declarations [$86.5\%$], and $14{,}739/14{,}742$ computable declarations [$99.98\%$]).
 
 \subsection{Contributions and Architectural Overview}
 \label{sec:contributions}
 
-\Cref{fig:arch} shows the dependency flow across the four module clusters, \Cref{fig:lattice} displays the formalized simulation and separation hierarchies, and \Cref{tab:claims} indexes the headline theorems.
+\Cref{fig:arch} shows the dependency flow across the five module clusters, \Cref{fig:lattice} depicts the formalized simulation and strict-domination lattice, and \Cref{tab:claims} indexes the main theorems.
 
 \begin{enumerate}[leftmargin=1.5em,itemsep=0.3em]
-  \item \textbf{Core $\mathrm{QBF}$ Resolution and Strategy Extraction (\Cref{sec:core-res}).} We formalize prenex CNF formulas (\id{PCNF}), Skolem--Herbrand game duality (\id{evalPCNF_eq_false_iff_exists_strategy}), $\QRes$~\cite{kleinebuning1995resolution}, $\QURes$~\cite{vangelder2012contributions}, and $\ForallExp$~\cite{janota2015expansion}, constructive $\ACz$ and decision-tree $\forall$-strategy extraction, and baseline exponential separations on $\QParity_n$, $\Eq_n$, $\JMS_n$, and $\KBKF_n$ (\id{qbf_proof_complexity_synthesis}).
-  \item \textbf{Complete 6-System Resolution--Expansion Lattice (\Cref{sec:lattice}).} Adding Balabanov--Jiang $\LDQRes$~\cite{balabanov2012unified} and Beyersdorff--Chew--Janota $\IRCalc$ and $\IRMCalc$~\cite{beyersdorff2015proof,beyersdorff2019new}, we prove winning and polynomial-circuit strategy extraction (\id{ldQRes_extracts_poly_circuit_strategy}), all $p$-simulation edges, all six strict $p$-dominations (including $\IRCalc \subsetneq_p \IRMCalc$ on $\KBKF_n$ and $\LDQRes \subsetneq_p \IRMCalc$ on $\LQParity_n$), and all six pairwise exponential incomparabilities (\id{qbf_resolution_expansion_complete_lattice_atlas}).
+  \item \textbf{Core $\QBF$ Resolution and Strategy Extraction (\Cref{sec:core-res}).} We formalize prenex CNF formulas (\id{PCNF}), constructive Skolem--Herbrand game duality (\id{evalPCNF_eq_false_iff_exists_strategy}), $\QRes$~\cite{kleinebuning1995resolution}, $\QURes$~\cite{vangelder2012contributions}, and $\ForallExp$~\cite{janota2015expansion}, constructive $\ACz$ and decision-tree $\forall$-strategy extraction, and baseline exponential separations on $\QParity_n$, $\Eq_n$, $\JMS_n$, and $\KBKF_n$ (\id{qbf_proof_complexity_synthesis}).
+  \item \textbf{Complete 6-System Resolution--Expansion Lattice (\Cref{sec:lattice}).} Adding Balabanov--Jiang $\LDQRes$~\cite{balabanov2012unified,balabanov2014qbf} alongside Beyersdorff--Chew--Janota $\IRCalc$ and $\IRMCalc$~\cite{beyersdorff2015proof,beyersdorff2019new}, we prove winning and polynomial-circuit strategy extraction (\id{ldQRes_extracts_poly_circuit_strategy}), all $p$-simulation edges, all six strict $p$-dominations (including $\IRCalc \subsetneq_p \IRMCalc$ on $\KBKF_n$ and $\LDQRes \subsetneq_p \IRMCalc$ on $\LQParity_n$), and all six pairwise exponential incomparabilities (\id{qbf_resolution_expansion_complete_lattice_atlas}).
   \item \textbf{Line-Based $\mathcal{C}\text{-}\Frege + \forall\text{-red}$ and Genuine Transfer (\Cref{sec:qbf-frege}).} Formalizing Beyersdorff--Bonacina--Chew--Pich~\cite{beyersdorff2016lower,beyersdorff2020frege}, we construct $\ACz$-, $\TCz$-, $\Frege$-, and $\EF$-Frege calculi with $\forall\text{-red}$, round-by-round $\ACz$ and pure Boolean-circuit strategy extraction, the unconditional $\ACz\text{-}\Frege + \forall\text{-red} \subsetneq_p \TCz\text{-}\Frege + \forall\text{-red}$ separation on $\QParity_n$, and the exact $\EF + \forall\text{-red}$ transfer dichotomy (\id{qbf_frege_genuine_transfer_master}).
-  \item \textbf{Quantified Propositional Calculi $G$, $G_i$, and $G_i^*$ (\Cref{sec:gi}).} Following Kraj\'i\v{c}ek and Pudl\'ak~\cite{krajicek1990quantified}, we formalize locally nameless quantified formulas \id{QForm}, tree-like \id{GStarProof} ($G_i^*$), DAG \id{GDAGProofBound} ($G_i$ and $G$), constructive equivalences $G_0 \equiv_p \Frege$ and $G_1^* \equiv_p \EF$, stratified hierarchy simulations $G_i^* \le_p G_i \le_p G_{i+1}^* \le_p G$, and propositional $\Sone$ / $\Tone$ translations (\id{g_hierarchy_and_bounded_arith_synthesis}).
+  \item \textbf{Semantic Cost, Capacity, and Circuit-Free Hard Families (\Cref{sec:bbh-semantic}).} Implementing Beyersdorff--Blinkhorn--Hinde~\cite{beyersdorff2018size,beyersdorff2019size} over arbitrary quantifier alternations, we formalize block cost (\id{qbfCost}) and joint total cost (\id{qbfTotalCost}), semantic capacity lower bounds across $\QRes$, $\QURes$, $\ForallExp$, $\TreeForallExp$, $\Pi_2$ $\IRCalc$, and star-width-bounded $\Sigma_3$ $\LDQRes$ (\id{bbh_semantic_capacity_lower_bounds}), explicit deterministic separations on \id{equalityQBF}, $\Sigma_5$ \id{twinEqualityQBF}, \id{completionQBF}, and \id{parityGadgetQBF}, purely semantic $\QURes \subsetneq_p \ACz\text{-}\Frege + \forall\text{-red}$ (\id{quRes_strictly_p_dominated_by_qAC0Frege_semantic}), and the semantic-versus-circuit dichotomy against $\QParity_n$ (\id{qbf_semantic_vs_circuit_lb_grand_atlas}).
+  \item \textbf{Quantified Propositional Calculi $G_i^*$, $G_i$, and $G$ (\Cref{sec:gi}).} Following Kraj\'i\v{c}ek and Pudl\'ak~\cite{krajicek1990quantified}, we formalize locally nameless quantified formulas \id{QForm}, tree-like \id{GStarProof} ($G_i^*$), DAG \id{GDAGProofBound} ($G_i$ and $G$), constructive equivalences $G_0 \equiv_p \Frege$ and $G_1^* \equiv_p \EF$, stratified hierarchy simulations $G_i^* \le_p G_i \le_p G_{i+1}^* \le_p G$, and propositional $\Sone$ / $\Tone$ translations (\id{g_hierarchy_and_bounded_arith_synthesis}).
 \end{enumerate}
 
 \begin{figure}[t]
@@ -167,16 +172,19 @@ This paper presents a machine-checked Lean~4~\cite{moura2021lean4} formalization
   },
   arr/.style={->,thick,draw=black!65}
 ]
-  \node[box=blue!7,text width=5.9cm] (core) {\textbf{1. Core $\mathrm{QBF}$ Resolution \& Expansion}\\{\scriptsize \texttt{QBFProofComplexityCore}, \texttt{QBFStrategyLowerBounds}, \texttt{QBFStrategyAndSeparations} ($8{,}059$ LoC)}};
-  \node[box=teal!8,right=19mm of core,text width=6.0cm] (lat) {\textbf{2. 6-System Resolution--Expansion Lattice}\\{\scriptsize \texttt{LongDistanceQResCore}, \texttt{IRCalcCore}, \texttt{IRM*}, \texttt{QBFExpansion*}, \texttt{QBFKBKF*}, \texttt{QBFLatticeCompleteSeparations} ($32{,}563$ LoC)}};
-  \node[box=orange!8,below=14mm of core,text width=5.9cm] (qfrege) {\textbf{3. $\mathcal{C}\text{-}\Frege + \forall\text{-red}$ \& Genuine Transfer}\\{\scriptsize \texttt{QBFFrege\{StrategyCore, ParitySeparation\}}, \texttt{QBFFrege\{AC0Compile, HierarchySim\}}, \texttt{QBFFrege\{CircuitStrategy, ReverseTransfer\}}, \texttt{QBFFregeGenuineTransfer} ($18{,}132$ LoC)}};
-  \node[box=purple!7,below=14mm of lat,text width=6.0cm] (gi) {\textbf{4. Quantified Sequent Calculi $G_i^*$, $G_i$, $G$}\\{\scriptsize \texttt{QuantifiedFregeGCore}, \texttt{QuantifiedFregeG0AndG1Star}, \texttt{QuantifiedFregeGEquiv} ($10{,}089$ LoC)}};
+  \node[box=blue!7,text width=5.9cm] (core) {\textbf{1. Core $\QBF$ Resolution \& Expansion}\\{\scriptsize \texttt{QBFProofComplexityCore}, \texttt{QBFStrategyLowerBounds}, \texttt{QBFStrategyAndSeparations} ($8{,}059$ LoC)}};
+  \node[box=teal!8,right=22mm of core,text width=6.0cm] (lat) {\textbf{2. 6-System Resolution--Expansion Lattice}\\{\scriptsize \texttt{LongDistanceQResCore}, \texttt{IRCalcCore}, \texttt{IRM*}, \texttt{QBFExpansion*}, \texttt{QBFKBKF*}, \texttt{QBFLatticeCompleteSeparations} ($32{,}211$ LoC)}};
+  \node[box=orange!8,below=13mm of core,text width=5.9cm] (qfrege) {\textbf{3. $\mathcal{C}\text{-}\Frege + \forall\text{-red}$ \& Genuine Transfer}\\{\scriptsize \texttt{QBFFrege\{StrategyCore, ParitySeparation\}}, \texttt{QBFFrege\{AC0Compile, HierarchySim\}}, \texttt{QBFFrege\{CircuitStrategy, ReverseTransfer\}}, \texttt{QBFFregeGenuineTransfer} ($18{,}132$ LoC)}};
+  \node[box=green!7,below=13mm of lat,text width=6.0cm] (sem) {\textbf{4. Semantic Cost, Capacity \& Hard Families}\\{\scriptsize \texttt{QBFCostAndCapacityCore}, \texttt{QBFCapacityQResLowerBounds}, \texttt{QBFSemanticHardFamilies}, \texttt{QBFSemanticLowerBoundGrandAtlas} ($7{,}873$ LoC)}};
+  \node[box=purple!7,below=13mm of qfrege,text width=5.9cm] (gi) {\textbf{5. Quantified Sequent Calculi $G_i^*$, $G_i$, $G$}\\{\scriptsize \texttt{QuantifiedFregeGCore}, \texttt{QuantifiedFregeG0AndG1Star}, \texttt{QuantifiedFregeGEquiv} ($10{,}089$ LoC)}};
 
   \draw[arr] (core.east) -- node[above,font=\scriptsize]{$\LDQRes$, $\IRCalc$} (lat.west);
   \draw[arr] (core.south) -- node[midway,left,font=\scriptsize]{$\PCNF$, $\QParity_n$} (qfrege.north);
-  \draw[arr] (qfrege.east) -- node[above,font=\scriptsize]{$\EF \equiv_p G_1^*$} (qfrege.east -| gi.west);
+  \draw[arr] (lat.south) -- node[midway,right,font=\scriptsize]{$\QURes$, $\IRCalc$} (sem.north);
+  \draw[arr] (qfrege.east) -- node[above,font=\scriptsize,align=center]{$\ACz\text{-}\Frege$\\$+\forall\text{-red}$} (sem.west);
+  \draw[arr] (qfrege.south) -- node[midway,left,font=\scriptsize]{$\EF \equiv_p G_1^*$} (gi.north);
 \end{tikzpicture}
-\caption{Modular architecture of the 26 Lean~4 modules ($68{,}843$ LoC, $13{,}892$ declarations).}
+\caption{Modular architecture of the 30 Lean~4 modules ($76{,}364$ LoC, $14{,}742$ declarations).}
 \label{fig:arch}
 \end{figure}
 
@@ -195,8 +203,7 @@ This paper presents a machine-checked Lean~4~\cite{moura2021lean4} formalization
     minimum height=6.5mm
   },
   pdom/.style={->,thick,draw=blue!55!black},
-  psim/.style={->,thick,draw=black!65},
-  inc/.style={<->,dashed,draw=red!65!black}
+  psim/.style={->,thick,draw=black!65}
 ]
   \node[sys=blue!6] (qres) {$\QRes$};
   \node[sys=blue!6,above left=8mm and 4mm of qres] (qures) {$\QURes$};
@@ -212,20 +219,20 @@ This paper presents a machine-checked Lean~4~\cite{moura2021lean4} formalization
   \draw[pdom] (ldq) -- (irm);
   \draw[pdom] (irc) -- (irm);
 
-  \node[sys=orange!8,right=18mm of irc] (qac0) {$\ACz\text{-}\Frege + \forall$};
+  \node[sys=orange!8,right=20mm of irc] (qac0) {$\ACz\text{-}\Frege + \forall$};
   \node[sys=orange!8,above=9mm of qac0] (qtc0) {$\TCz\text{-}\Frege + \forall$};
   \node[sys=purple!7,right=8mm of qtc0] (qfr) {$\Frege + \forall$};
   \node[sys=purple!7,right=8mm of qfr] (qef) {$\EF + \forall$};
   \node[sys=purple!7,below=9mm of qfr] (g0) {$G_0 \equiv_p \Frege$};
   \node[sys=purple!7,below=9mm of qef] (g1s) {$G_1^* \equiv_p \EF$};
 
-  \draw[psim] (qures.north) -- ++(0,20mm) -| ([xshift=-6mm]qac0.west) -- (qac0.west);
+  \draw[pdom] (qures.north) -- ++(0,20mm) -| node[pos=0.25,above,font=\tiny]{$\id{equalityQBF}$} ([xshift=-7mm]qac0.west) -- (qac0.west);
   \draw[pdom] (qac0) -- node[midway,right,font=\tiny]{$\QParity_n$} (qtc0);
   \draw[psim] (qtc0) -- (qfr);
   \draw[psim] (qfr) -- (qef);
   \draw[psim] (g0) -- (g1s);
 \end{tikzpicture}
-\caption{Formalized $p$-simulation and separation graph: strict $p$-dominations (solid blue edges across the 6-system resolution--expansion lattice and $\ACz \subsetneq_p \TCz$ on $\QParity_n$) and $p$-simulations into $\mathcal{C}\text{-}\Frege + \forall\text{-red}$ and $G_i$. Pairwise incomparabilities ($\bowtie_p$) hold between $\{\QRes,\QURes,\LDQRes\}$ and $\{\ForallExp,\IRCalc\}$ as well as $\QURes \bowtie_p \LDQRes$ (\Cref{thm:lattice}).}
+\caption{Formalized $p$-simulation and separation graph: solid blue edges mark strict $p$-dominations (the 6-system resolution--expansion lattice, $\QURes \subsetneq_p \ACz\text{-}\Frege + \forall\text{-red}$ via semantic cost on \id{equalityQBF}, and $\ACz \subsetneq_p \TCz$ via $\QParity_n$), and black edges mark $p$-simulations into stronger Frege and $G_i$ systems. Pairwise incomparabilities ($\bowtie_p$) hold between $\{\QRes,\QURes,\LDQRes\}$ and $\{\ForallExp,\IRCalc\}$ as well as $\QURes \bowtie_p \LDQRes$ (\Cref{thm:lattice}).}
 \label{fig:lattice}
 \end{figure}
 
@@ -233,7 +240,7 @@ This paper presents a machine-checked Lean~4~\cite{moura2021lean4} formalization
 \centering
 \scriptsize
 \setlength{\tabcolsep}{4pt}
-\begin{tabularx}{\textwidth}{@{} >{\raggedright\arraybackslash}p{2.75cm} >{\raggedright\arraybackslash}p{4.3cm} >{\raggedright\arraybackslash}X@{}}
+\begin{tabularx}{\textwidth}{@{} >{\raggedright\arraybackslash}p{2.75cm} >{\raggedright\arraybackslash}p{4.6cm} >{\raggedright\arraybackslash}X@{}}
 \toprule
 \textbf{Domain} & \textbf{Lean~4 Declaration} & \textbf{Formalized Statement (Module)} \\
 \midrule
@@ -245,6 +252,8 @@ Circuit Extraction & \id{ldQRes_extracts_poly_circuit_strategy} & Polynomial-siz
 $\ACz$ Strategy & \id{qAC0Frege_extracts_ac0_strategy} & Depth-$(d+3)$ linear-size $\ACz$ strategy from depth-$d$ proofs (\id{QBFFregeStrategyCore}) \\
 $\ACz \subsetneq_p \TCz$ & \id{qtc0Frege_exponentially_separates_from_qac0Frege} & Unconditional $\QParity_n$ separation in $\mathcal{C}\text{-}\Frege + \forall\text{-red}$ (\id{QBFFregeParitySeparation}) \\
 Transfer Dichotomy & \id{qef_superpoly_iff_ef_hard_or_strategy_not_in_ppoly} & Superpoly $\EF{+}\forall\text{-red}$ LB $\iff$ $\PSPACE \nsubseteq \Ppoly \lor \EF$ hard (\id{QBFFregeGenuineTransfer}) \\
+Semantic Capacity & \id{bbh_semantic_capacity_lower_bounds} & \id{qbfCost}/\id{qbfTotalCost} LBs for $\QRes$, $\QURes$, $\ForallExp$, $\TreeForallExp$, $\Pi_2$ $\IRCalc$, $\Sigma_3$ $\LDQRes$ (\id{QBFCapacityQResLowerBounds}) \\
+Semantic Atlas & \id{qbf_semantic_vs_circuit_lb_grand_atlas} & Circuit-free $\QURes \subsetneq_p \ACz\text{-}\Frege{+}\forall$, block-vs-total gaps, and dichotomy (\id{QBFSemanticLowerBoundGrandAtlas}) \\
 $G_0 \equiv_p \Frege$ & \id{g0_p_equiv_ef_frege} & Constructive bidirectional $p$-equivalence (\id{QuantifiedFregeG0AndG1Star}) \\
 $G_1^* \equiv_p \EF$ & \id{g1Star_p_equiv_ef} & Constructive $p$-equivalence and $G_i$ hierarchy synthesis (\id{QuantifiedFregeGEquiv}) \\
 \bottomrule
@@ -256,9 +265,9 @@ $G_1^* \equiv_p \EF$ & \id{g1Star_p_equiv_ef} & Constructive $p$-equivalence and
 \section{Core QBF Resolution, Expansion, and Strategy Extraction}
 \label{sec:core-res}
 
-In \id{QBFProofComplexityCore}, prenex conjunctive normal form formulas (\id{PCNF}) pair an ordered quantifier prefix $\mathrm{List} (\mathrm{Quant} \times \mathbb{N})$ (with explicit variable level \id{levelOf} and quantifier lookup \id{quantOf}) with a clause list. Semantic evaluation \id{evalPCNF} is matched constructively to causal Skolem--Herbrand strategies (\id{UnivStrategy} and \id{ExistStrategy}), where each universal variable depends strictly on preceding existential variables (\id{evalPCNF_eq_false_iff_exists_strategy}).
+In \id{QBFProofComplexityCore}, prenex conjunctive normal form formulas (\id{PCNF}) pair an ordered quantifier prefix $\mathrm{List} (\mathrm{Quant} \times \mathbb{N})$ (with explicit variable level \id{levelOf} and quantifier lookup \id{quantOf}) with a clause list. Semantic evaluation \id{evalPCNF} matches causal Skolem--Herbrand strategies (\id{UnivStrategy} and \id{ExistStrategy}), where each universal variable depends strictly on preceding existential variables (\id{evalPCNF_eq_false_iff_exists_strategy}).
 
-Over \id{PCNF}, we formalize three baseline refutation systems and prove their soundness and exact propositional reductions when all variables are existential (\id{propositional_embedding_qres_qures_forallExpRes}):
+Over \id{PCNF}, we formalize three baseline refutation systems and prove their soundness alongside exact propositional reductions when all variables are existential (\id{propositional_embedding_qres_qures_forallExpRes}):
 \begin{itemize}[leftmargin=1.5em,itemsep=0.25em]
   \item \textbf{$\QRes$ (\id{QResProof})~\cite{kleinebuning1995resolution}:} Non-tautological matrix axioms, resolution strictly on existential pivots, and universal reduction ($\forall\text{-Red}$) deleting universal literals to the right of every existential literal in a clause (\id{qres_sound}).
   \item \textbf{$\QURes$ (\id{QUResProof})~\cite{vangelder2012contributions}:} Extends $\QRes$ by permitting resolution on universal pivots (\id{qures_sound}, step-preserving embedding \id{QResProof.toQURes}).
@@ -281,9 +290,9 @@ From any $\QRes$ refutation, \id{extractQResDecisionList} computes a linear-size
 \section{Complete 6-System QBF Resolution--Expansion Lattice}
 \label{sec:lattice}
 
-Practical $\mathrm{QBF}$ solvers motivate two generalizations beyond $\QRes$ and $\ForallExp$: Balabanov and Jiang's~\cite{balabanov2012unified} Long-Distance $\QRes$ ($\LDQRes$), which allows merged complementary universal literals $u / \neg u$ recorded as $u^*$ when resolving on an existential pivot to the left of $u$, and Beyersdorff, Chew, and Janota's~\cite{beyersdorff2015proof,beyersdorff2019new} instantiation-and-resolution calculi $\IRCalc$ (over annotated clauses) and $\IRMCalc$ (extending $\IRCalc$ with merged universal literals).
+Practical $\QBF$ solvers motivate two generalizations beyond $\QRes$ and $\ForallExp$: Balabanov and Jiang's~\cite{balabanov2012unified} Long-Distance $\QRes$ ($\LDQRes$), which allows merged complementary universal literals $u / \neg u$ recorded as $u^*$ when resolving on an existential pivot to the left of $u$, and Beyersdorff, Chew, and Janota's~\cite{beyersdorff2015proof,beyersdorff2019new} instantiation-and-resolution calculi $\IRCalc$ (over annotated clauses) and $\IRMCalc$ (extending $\IRCalc$ with merged universal literals).
 
-Across $13$ modules ($32{,}563$ LoC), we construct \id{LDQResProof}, \id{IRCalcProof}, and \id{IRMCalcProof}, prove unconditional soundness and winning strategy extraction across all three calculi (\id{ldQRes_sound}, \id{irmCalc_sound}, \id{irCalc_sound}), and build explicit polynomial-size Boolean circuit strategy extractors (\id{ldQResToCircuit}, \id{ldQRes_extracts_poly_circuit_strategy}, and \id{IRMCircuitExtraction}) using invariant tracking across proof rounds (\id{IRMRoundInv}).
+Across $13$ modules ($32{,}211$ LoC), we construct \id{LDQResProof}, \id{IRCalcProof}, and \id{IRMCalcProof}, prove unconditional soundness and winning strategy extraction across all three calculi (\id{ldQRes_sound}, \id{irmCalc_sound}, \id{irCalc_sound}), and build explicit polynomial-size Boolean circuit strategy extractors (\id{ldQResToCircuit}, \id{ldQRes_extracts_poly_circuit_strategy}, and \id{IRMCircuitExtraction}) using round invariant tracking (\id{IRMRoundInv}).
 
 \begin{theorem}[Complete 6-System Lattice Atlas; \id{QBFLatticeCompleteSeparations}]
 \label{thm:lattice}
@@ -298,9 +307,9 @@ The formalization theorem \id{qbf_resolution_expansion_complete_lattice_atlas} u
 \section{Line-Based QBF Frege (\texorpdfstring{$\mathcal{C}\text{-}\mathrm{Frege} + \forall\text{-red}$}{C-Frege + forall-red}) and Genuine Transfer}
 \label{sec:qbf-frege}
 
-Beyersdorff, Bonacina, Chew, and Pich~\cite{beyersdorff2016lower,beyersdorff2020frege} lifted strategy extraction and circuit-based lower bounds from resolution to line-based $\mathrm{QBF}$ Frege systems $\mathcal{C}\text{-}\Frege + \forall\text{-red}$. Across seven $100\%$-computable modules ($18{,}132$ LoC), we formalize this theory for four circuit and formula classes $\mathcal{C}$:
+Beyersdorff, Bonacina, Chew, and Pich~\cite{beyersdorff2016lower,beyersdorff2020frege} lifted strategy extraction and circuit-based lower bounds from resolution to line-based $\QBF$ Frege systems $\mathcal{C}\text{-}\Frege + \forall\text{-red}$. Across seven $100\%$-computable modules ($18{,}132$ LoC), we formalize this theory for four circuit and formula classes $\mathcal{C}$:
 \begin{itemize}[leftmargin=1.5em,itemsep=0.25em]
-  \item \textbf{Calculi and Soundness (\id{QBFFregeStrategyCore}):} Constant-depth threshold-free \id{QAC0FregeProof} ($\ACz\text{-}\Frege + \forall\text{-red}$, restricting \id{QTC0FregeProof} via \id{hasNoThreshold}), constant-depth threshold \id{QTC0FregeProof} ($\TCz\text{-}\Frege + \forall\text{-red}$), Hilbert \id{QFregeProof}, and Extended Frege \id{QEFProof} guarded by prefix dependency levels \id{extDepLevel} preventing extension variables from smuggling disallowed existential dependencies across $\forall\text{-red}$ steps. Soundness holds unconditionally for all four calculi.
+  \item \textbf{Calculi (\id{QBFFregeStrategyCore}):} Constant-depth threshold-free \id{QAC0FregeProof} ($\ACz\text{-}\Frege + \forall\text{-red}$, restricting \id{QTC0FregeProof} via \id{hasNoThreshold}), constant-depth threshold \id{QTC0FregeProof} ($\TCz\text{-}\Frege + \forall\text{-red}$), Hilbert \id{QFregeProof}, and Extended Frege \id{QEFProof} guarded by prefix dependency levels \id{extDepLevel} preventing extension variables from smuggling disallowed existential dependencies across $\forall\text{-red}$ steps. Soundness holds unconditionally for all four calculi.
   \item \textbf{Hierarchy Simulations (\id{QBFFregeParitySeparation}, \id{QBFFregeHierarchySim}):} \id{qbf_frege_hierarchy_p_simulations} establishes the full simulation chain
   \[
     \QURes,\;\QRes \;\le_p\; \ACz\text{-}\Frege + \forall\text{-red} \;\le_p\; \TCz\text{-}\Frege + \forall\text{-red} \;\le_p\; \Frege + \forall\text{-red} \;\le_p\; \EF + \forall\text{-red}.
@@ -314,10 +323,52 @@ For unrestricted $\EF + \forall\text{-red}$, \id{QBFFregeCircuitStrategy} extrac
 For any polynomial-size $\PCNF$ family $\Phi$, superpolynomial $\EF + \forall\text{-red}$ hardness holds if and only if no polynomial-size circuit $\forall$-strategy family yields polynomial-size propositional $\EF$ refutations of the substituted CNFs (\id{qef_superpoly_iff_ef_hard_or_strategy_not_in_ppoly}), forcing either $\PSPACE \nsubseteq \Ppoly$ or superpolynomial propositional $\EF$ lower bounds. The master theorem \id{qbf_frege_genuine_transfer_master} packages all soundness, hierarchy, separation, and transfer statements.
 \end{theorem}
 
-\section{Quantified Propositional Calculi \texorpdfstring{$G$, $G_i$, and $G_i^*$}{G, G\_i, and G\_i*}}
+\section{Semantic Cost, Capacity Lower Bounds, and Circuit-Free Hard Families}
+\label{sec:bbh-semantic}
+
+While strategy extraction on $\QParity_n$ relies on $\mathrm{PARITY} \notin \ACz$ circuit lower bounds, Beyersdorff, Blinkhorn, and Hinde~\cite{beyersdorff2018size,beyersdorff2019size} introduced a purely semantic lower-bound technique comparing the size of a proof directly against the response-set cardinality required of any winning universal countermodel strategy, a line further developed in strategy-aware QBF calculi and size--width characterizations~\cite{beyersdorff2019building,beyersdorff2021building,beyersdorff2023hardness}. Across four $100\%$-computable modules ($7{,}873$ LoC, $1{,}033$ declarations), we formalize arbitrary-alternation cost and capacity theory along with explicit deterministic separation families.
+
+\subsection{Arbitrary-Alternation Semantic Cost and Capacity Theorems}
+\label{sec:bbh-capacity}
+
+Given a closed formula $\Phi : \PCNF$, \id{QBFCostAndCapacityCore} decomposes its prefix into maximal contiguous quantifier blocks via \id{prefixBlocks} and extracts the list of maximal contiguous universal blocks via \id{univBlocks}. For any winning universal countermodel strategy $S : \mathrm{UnivStrategy}(\Phi)$ and block $U$, \id{strategyBlockResponses} enumerates all distinct Boolean response vectors $S|_U(e)$ across existential plays $e$ (deduplicated from \id{allExistAssigns}), giving block cost $\id{strategyBlockCost}(\Phi,S,U) = |\mathrm{range}(S|_U)|$. Maximizing over $U \in \mathrm{univBlocks}(\Phi)$ yields \id{strategyCost}, while evaluating \id{strategyBlockCost} over the flat list \id{univVars} of all universal variables yields \id{strategyTotalCost}. Minimizing over \id{allWinningStrategies} gives the two semantic invariants (both $0$ when $\Phi$ is true):
+\begin{align*}
+  \id{qbfCost}(\Phi)
+  &= \min_{\substack{S \in \mathrm{UnivStrategy}(\Phi)\\ S.\mathrm{falsifies}}} \max_{U \in \mathrm{univBlocks}(\Phi)} \bigl|\mathrm{range}(S|_U)\bigr|, \\
+  \id{qbfTotalCost}(\Phi)
+  &= \min_{\substack{S \in \mathrm{UnivStrategy}(\Phi)\\ S.\mathrm{falsifies}}} \bigl|\mathrm{range}(S|_{\mathrm{univVars}(\Phi)})\bigr|.
+\end{align*}
+Invariants satisfy $\id{qbfCost}(\Phi) \le \id{qbfTotalCost}(\Phi)$ (\id{qbfCost_le_qbfTotalCost}), unique-response lower-bound lemmas (\id{qbfCost_mono_of_unique_response}, \id{qbfTotalCost_mono_of_unique_response}), and general capacity cover principles (\id{qbfCost_le_of_winning_block_capacity}, \id{qbfTotalCost_le_of_winning_total_capacity}): whenever a winning strategy's responses on each block $U$ (or jointly on $\mathrm{univVars}$) lie in a list of length at most $\mathrm{cap}$, $\id{qbfCost}(\Phi) \le \mathrm{cap}$ (or $\id{qbfTotalCost}(\Phi) \le \mathrm{cap}$).
+
+\begin{theorem}[Semantic Capacity Lower Bounds; \id{QBFCapacityQResLowerBounds}]
+\label{thm:bbh-capacity}
+Theorem \id{bbh_semantic_capacity_lower_bounds} proves that for every closed $\Phi : \PCNF$:
+\begin{enumerate}[leftmargin=1.5em,itemsep=0.2em]
+  \item \textbf{Single-Block Capacity ($\QRes$, $\QURes$):} Every $\QURes$ refutation (\id{quRes_size_ge_qbfCost}) and $\QRes$ refutation (\id{qRes_size_ge_qbfCost}) extracts a winning strategy covered by at most $|\pi|$ block responses per block, giving $\id{qbfCost}(\Phi) \le |\pi|$ over arbitrary quantifier alternations.
+  \item \textbf{Joint-Response Expansion Capacity ($\ForallExp$, $\TreeForallExp$, $\Pi_2$ $\IRCalc$):} Every DAG $\ForallExp$ refutation (\id{forallExpRes_size_ge_qbfTotalCost}, \id{forallExpRes_size_ge_qbfCost}) and tree $\TreeForallExp$ refutation (\id{treeForallExpRes_size_ge_qbfCost}) satisfies $\id{qbfCost}(\Phi) \le \id{qbfTotalCost}(\Phi) \le |\pi|$, and on $\Pi_2$ prefixes every $\IRCalc$ refutation satisfies $\id{qbfCost}(\Phi) \le \id{qbfTotalCost}(\Phi) \le |\pi|$ (\id{irCalc_pi2_size_ge_qbfCost}).
+  \item \textbf{Star-Width Capacity for $\Sigma_3$ $\LDQRes$:} For any $\Sigma_3$ prefix decomposition \id{sp} : \id{Sigma3Split} $\Phi$, every $\LDQRes$ refutation $\pi$ satisfies $\id{qbfCost}(\Phi) \le |\pi| \cdot 2^{\id{ldMaxStarWidth}(\mathrm{sp.varsU}, \pi.\mathrm{steps})}$ (\id{ldQRes_sigma3_star_capacity_bound}), collapsing to $\id{qbfCost}(\Phi) \le |\pi|$ when merged universal stars are absent (\id{ldQRes_sigma3_starFree_ge_qbfCost}).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Circuit-Free Hard Families, Block-vs.-Total Separations, and Dichotomy}
+\label{sec:bbh-families}
+
+Module \id{QBFSemanticHardFamilies} applies \Cref{thm:bbh-capacity} to four deterministic formula families, and \id{QBFSemanticLowerBoundGrandAtlas} combines them into \id{qbf_semantic_vs_circuit_lb_grand_atlas}:
+
+\begin{theorem}[Semantic Separations and Dichotomy; \id{QBFSemanticLowerBoundGrandAtlas}]
+\label{thm:bbh-atlas}
+Let $n \ge 1$ where applicable. All bounds below hold purely in Lean~4 without unverified axioms:
+\begin{enumerate}[leftmargin=1.5em,itemsep=0.2em]
+  \item \textbf{Pure Semantic Cost on $\id{equalityQBF}_n$:} The linear-size $\Sigma_3$ equality formula $\id{equalityQBF}_n := \id{eqPCNF}_n$ forces the unique depth-$0$ identity strategy $u_i = x_i$ (\id{equalityQBF_unique_winning_strategy}), yielding $\id{qbfCost} = \id{qbfTotalCost} = 2^n$ (\id{equalityQBF_qbfCost_eq_two_pow}). Hence every refutation in $\QRes$, $\QURes$, $\ForallExp$, $\TreeForallExp$, and $\IRCalc$ has size $\ge 2^n$, and any $\LDQRes$ refutation satisfies $2^n \le |\pi| \cdot 2^{\mathrm{maxStarWidth}}$ (\id{equalityQBF_exp_lb_qRes_quRes_expRes}, \id{irCalc_equalityQBF_exp_lower_bound}). Conversely, $\id{equalityQBF}_n$ admits a $(5n+1)$-step $\LDQRes$ refutation (\id{ldQRes_equalityQBF_linear_refutation}), a $\le 200(n+1)^3$-step $\IRMCalc$ refutation, a depth-$2$ $\ACz\text{-}\Frege + \forall\text{-red}$ refutation with $\le 46n+4$ steps and $\le 1200(n+1)^2$ symbol size (\id{qAC0Frege_equalityQBF_poly_refutation}, \id{equalityQBF_poly_ldQRes_and_ac0Frege}), and a $(6n+1)$-step propositional $\DAGRes$ refutation for every fixed winning counterexample $(x, u=x)$ (\id{equalityQBF_fixed_xu_poly_dagRes}). Packaging the $\QRes / \QURes \le_p \ACz\text{-}\Frege + \forall\text{-red}$ simulations with \id{equalityQBF} establishes the strictly circuit-free domination $\QRes \le_p \QURes \subsetneq_p \ACz\text{-}\Frege + \forall\text{-red}$ (\id{quRes_strictly_p_dominated_by_qAC0Frege_semantic}).
+  \item \textbf{Single-Block vs.\ Joint Cost Gaps (\id{qbf_block_vs_total_cost_separations}):} On the five-block $\Sigma_5$ family \id{twinEqualityQBF}$_n$, each universal block has size $n$ while jointly there are $2n$ universal variables, yielding $\id{qbfCost} = 2^n$ (\id{twinEqualityQBF_qbfCost_eq_two_pow}) versus $\id{qbfTotalCost} = 2^{2n} = 4^n$ (\id{twinEqualityQBF_qbfTotalCost_eq_four_pow}), separating $\QRes / \QURes$ ($\ge 2^n$) from $\ForallExp / \TreeForallExp$ ($\ge 4^n$, \id{twinEqualityQBF_exp_lbs}). On the $(2n+1)$-block formula $\id{completionQBF}_n := \id{jmsPCNF}_n$, every universal block is a singleton forcing $\id{qbfCost} = 2$ (matching $(7n+1)$-step $\QRes$ refutations) while joint forcing gives $\id{qbfTotalCost} = 2^n$ and $\ForallExp \ge 2^n$ (\id{completionQBF_cost_and_totalCost}, \id{completionQBF_exp_lb_forallExpRes}).
+  \item \textbf{Semantic Cost vs.\ Circuit-Complexity Dichotomy (\id{qbf_semantic_vs_circuit_dichotomy}):} $\QParity_n$ has constant semantic cost $\id{qbfCost}(\QParity_n) = \id{qbfTotalCost}(\QParity_n) = 2$ (\id{qparity_qbfCost_eq_two}) because it has a single universal bit $z$, proving that its superpolynomial $\QRes$, $\QURes$, and $\ACz\text{-}\Frege + \forall\text{-red}$ lower bounds arise strictly from $\mathrm{PARITY} \notin \ACz$ circuit complexity despite a constant two-element response range. In contrast, the multi-universal prefix-parity family $\id{parityGadgetQBF}_n := \id{qprefixParityPCNF}_n$ raises semantic cost to $\id{qbfCost} = 2^n$, recovering $2^n$ lower bounds across $\QRes$, $\QURes$, $\ForallExp$, and $\TreeForallExp$ directly from \Cref{thm:bbh-capacity} (\id{parityGadgetQBF_qbfCost_eq_two_pow}, \id{parityGadgetQBF_exp_lb_qRes_quRes_expRes}).
+\end{enumerate}
+\end{theorem}
+
+\section{Quantified Propositional Calculi \texorpdfstring{$G_i^*$, $G_i$, and $G$}{G\_i*, G\_i, and G}}
 \label{sec:gi}
 
-Kraj\'i\v{c}ek and Pudl\'ak~\cite{krajicek1990quantified,krajicek1995bounded,cook2010logical} introduced the quantified Gentzen sequent hierarchy $G_i^*$ (tree-like, $\SigmaQ{i}$-cut, quantifier-free witness instantiation), $G_i$ (DAG-like, $\SigmaQ{i}$-cut), and $G$ (unbounded cut) to serve as the nonuniform propositional counterparts of Buss's bounded arithmetic hierarchy. Across three $100\%$-computable modules ($10{,}089$ LoC), we formalize the full system:
+Kraj\'i\v{c}ek and Pudl\'ak~\cite{krajicek1990quantified,krajicek1995bounded,cook2010logical} introduced the quantified Gentzen sequent hierarchy $G_i^*$ (tree-like, $\SigmaQ{i}$-cut, quantifier-free witness instantiation), $G_i$ (DAG-like, $\SigmaQ{i}$-cut), and unbounded $G$ to serve as the nonuniform propositional counterparts of Buss's bounded arithmetic hierarchy. Across three $100\%$-computable modules ($10{,}089$ LoC), we formalize the full system:
 
 \begin{itemize}[leftmargin=1.5em,itemsep=0.25em]
   \item \textbf{Syntax, Calculi, and Soundness (\id{QuantifiedFregeGCore}):} Locally nameless quantified formulas \id{QForm} with syntactic alternation classes \id{IsQFree}, \texttt{IsSigmaQ i}, and \texttt{IsPiQ i}, tree-like \texttt{GStarProof i}, and parameterized DAG \texttt{GDAGProofBound bound} covering both $G_i$ and $G$. Soundness (\id{gStarProof_sound}, \id{gDagProof_sound}) and all core $1{,}818$ declarations in \id{QuantifiedFregeGCore} are verified completely choice-free (\texttt{[propext, Quot.sound]}).
@@ -329,7 +380,7 @@ Kraj\'i\v{c}ek and Pudl\'ak~\cite{krajicek1990quantified,krajicek1995bounded,coo
 \label{sec:audit-related}
 
 \paragraph{Kernel Audit Metrics.}
-Every declaration across all $26$ modules was audited in a single batched Lean~4.34 script running \id{Lean.collectAxioms} and \id{Lean.isNoncomputable} (\Cref{tab:modules}). Across $68{,}843$ lines of code and $13{,}892$ declarations ($3{,}076$ exported), there are zero \texttt{sorry} placeholders and zero custom axioms; $4{,}066$ declarations ($29.3\%$) have empty axiom closure \texttt{\#[]}, $12{,}216$ ($87.9\%$) are choice-free (using at most \texttt{[propext, Quot.sound]}), and $13{,}889/13{,}892$ ($99.98\%$) are computable, with \id{extractIRCalcStrategy} (in \id{IRMStrategySoundness}) and two internal \id{Decidable} instances in \id{QBFExpansionAndLDQResBounds} as the sole $3$ \texttt{noncomputable} declarations. Notice that the entire \id{QBFProofComplexityCore}, \id{QBFFrege*}, and \id{QuantifiedFrege*} subsystems are $100.0\%$ computable, and \id{QuantifiedFregeGCore} ($1{,}818$ decls) is $100.0\%$ choice-free.
+Every declaration across all $30$ modules was audited in a single batched Lean~4.34 script running \id{Lean.collectAxioms} and \id{Lean.isNoncomputable} (\Cref{tab:modules}). Across $76{,}364$ lines of code ($231{,}950{,}152$~bytes of compiled \texttt{.olean} files) and $14{,}742$ declarations ($6{,}726$ non-private), there are zero \texttt{sorry} placeholders and zero custom axioms; $4{,}226$ declarations ($28.7\%$) have empty axiom closure \texttt{\#[]}, $12{,}753$ ($86.5\%$) are choice-free (using at most \texttt{[propext, Quot.sound]}), and $14{,}739/14{,}742$ ($99.98\%$) are computable, with \id{extractIRCalcStrategy} (in \id{IRMStrategySoundness}) and two internal \id{Decidable} instances (\id{decidable_lqpHasT}, \id{decidable_lqpHasZStarAndT} in \id{QBFExpansionAndLDQResBounds}) as the sole $3$ \texttt{noncomputable} declarations. All modules in \id{QBFProofComplexityCore}, \id{QBFFrege*}, \id{QBFSemantic*}, and \id{QuantifiedFrege*} are $100.0\%$ computable, and \id{QuantifiedFregeGCore} ($1{,}818$ decls) is $100.0\%$ choice-free.
 
 \begin{table}[t]
 \centering
@@ -339,49 +390,54 @@ Every declaration across all $26$ modules was audited in a single batched Lean~4
 \toprule
 \textbf{Module (\texttt{PNP.*})} & \textbf{LoC} & \textbf{Decls} & \textbf{Exp.} & \textbf{\texttt{\#[]}} & \textbf{CF} & \textbf{Comp.} & \textbf{NC} \\
 \midrule
-\id{QBFProofComplexityCore} & 3,459 & 766 & 402 & 385 & 760 & 766 & 0 \\
-\id{QBFStrategyLowerBounds} & 2,413 & 355 & 78 & 74 & 332 & 355 & 0 \\
-\id{QBFStrategyAndSeparations} & 2,187 & 384 & 34 & 50 & 295 & 384 & 0 \\
-\id{LongDistanceQResCore} & 3,490 & 402 & 212 & 200 & 384 & 402 & 0 \\
-\id{IRCalcCore} & 3,465 & 772 & 140 & 231 & 747 & 772 & 0 \\
-\id{IRMCalcCore} & 3,009 & 557 & 223 & 313 & 523 & 557 & 0 \\
-\id{IRMStrategyExtraction} & 3,319 & 260 & 68 & 109 & 239 & 260 & 0 \\
-\id{IRMRoundInv} & 3,202 & 173 & 62 & 74 & 138 & 173 & 0 \\
-\id{IRMCircuitExtraction} & 3,480 & 100 & 17 & 48 & 85 & 100 & 0 \\
-\id{IRMStrategySoundness} & 927 & 37 & 11 & 18 & 30 & 36 & 1 \\
-\id{QBFExpansionAndLDQResBounds} & 3,072 & 282 & 33 & 41 & 218 & 280 & 2 \\
-\id{QBFKBKFAndIRCalcBounds} & 1,941 & 351 & 14 & 14 & 328 & 351 & 0 \\
-\id{QBFKBKFLqCore} & 1,748 & 342 & 31 & 5 & 47 & 342 & 0 \\
-\id{QBFKBKFLqLowerBound} & 2,382 & 338 & 1 & 17 & 131 & 338 & 0 \\
-\id{QBFIRCalcKBKFLowerBound} & 1,825 & 308 & 1 & 49 & 157 & 308 & 0 \\
-\id{QBFLatticeCompleteSeparations} & 703 & 58 & 28 & 0 & 20 & 58 & 0 \\
-\id{QBFFregeStrategyCore} & 3,496 & 769 & 324 & 282 & 748 & 769 & 0 \\
-\id{QBFFregeParitySeparation} & 2,936 & 652 & 24 & 45 & 625 & 652 & 0 \\
-\id{QBFFregeAC0Compile} & 2,805 & 447 & 55 & 74 & 429 & 447 & 0 \\
-\id{QBFFregeHierarchySim} & 2,200 & 387 & 6 & 51 & 366 & 387 & 0 \\
-\id{QBFFregeCircuitStrategy} & 2,358 & 356 & 101 & 53 & 334 & 356 & 0 \\
-\id{QBFFregeReverseTransfer} & 2,969 & 391 & 20 & 53 & 173 & 391 & 0 \\
-\id{QBFFregeGenuineTransfer} & 1,368 & 129 & 7 & 0 & 110 & 129 & 0 \\
-\id{QuantifiedFregeGCore} & 3,322 & 1,818 & 783 & 1,046 & 1,818 & 1,818 & 0 \\
-\id{QuantifiedFregeG0AndG1Star} & 3,477 & 1,816 & 329 & 601 & 1,650 & 1,816 & 0 \\
-\id{QuantifiedFregeGEquiv} & 3,290 & 1,642 & 72 & 233 & 1,529 & 1,642 & 0 \\
+\id{QBFProofComplexityCore} & 3,459 & 766 & 606 & 385 & 760 & 766 & 0 \\
+\id{QBFStrategyLowerBounds} & 2,413 & 355 & 189 & 74 & 332 & 355 & 0 \\
+\id{QBFStrategyAndSeparations} & 2,187 & 384 & 130 & 50 & 295 & 384 & 0 \\
+\id{LongDistanceQResCore} & 3,490 & 402 & 334 & 200 & 384 & 402 & 0 \\
+\id{IRCalcCore} & 3,113 & 589 & 253 & 238 & 561 & 589 & 0 \\
+\id{IRMCalcCore} & 3,009 & 557 & 391 & 313 & 523 & 557 & 0 \\
+\id{IRMStrategyExtraction} & 3,319 & 260 & 101 & 109 & 239 & 260 & 0 \\
+\id{IRMRoundInv} & 3,202 & 173 & 86 & 74 & 138 & 173 & 0 \\
+\id{IRMCircuitExtraction} & 3,480 & 100 & 35 & 48 & 85 & 100 & 0 \\
+\id{IRMStrategySoundness} & 927 & 37 & 21 & 18 & 30 & 36 & 1 \\
+\id{QBFExpansionAndLDQResBounds} & 3,072 & 282 & 151 & 41 & 218 & 280 & 2 \\
+\id{QBFKBKFAndIRCalcBounds} & 1,941 & 351 & 102 & 14 & 328 & 351 & 0 \\
+\id{QBFKBKFLqCore} & 1,748 & 342 & 283 & 5 & 47 & 342 & 0 \\
+\id{QBFKBKFLqLowerBound} & 2,382 & 338 & 2 & 17 & 131 & 338 & 0 \\
+\id{QBFIRCalcKBKFLowerBound} & 1,825 & 308 & 12 & 49 & 157 & 308 & 0 \\
+\id{QBFLatticeCompleteSeparations} & 703 & 58 & 44 & 0 & 20 & 58 & 0 \\
+\id{QBFFregeStrategyCore} & 3,496 & 769 & 527 & 282 & 748 & 769 & 0 \\
+\id{QBFFregeParitySeparation} & 2,936 & 652 & 140 & 45 & 625 & 652 & 0 \\
+\id{QBFFregeAC0Compile} & 2,805 & 447 & 227 & 74 & 429 & 447 & 0 \\
+\id{QBFFregeHierarchySim} & 2,200 & 387 & 49 & 51 & 366 & 387 & 0 \\
+\id{QBFFregeCircuitStrategy} & 2,358 & 356 & 164 & 53 & 334 & 356 & 0 \\
+\id{QBFFregeReverseTransfer} & 2,969 & 391 & 39 & 53 & 173 & 391 & 0 \\
+\id{QBFFregeGenuineTransfer} & 1,368 & 129 & 66 & 0 & 110 & 129 & 0 \\
+\id{QBFCostAndCapacityCore} & 1,276 & 203 & 176 & 74 & 169 & 203 & 0 \\
+\id{QBFCapacityQResLowerBounds} & 2,901 & 216 & 103 & 40 & 201 & 216 & 0 \\
+\id{QBFSemanticHardFamilies} & 3,323 & 606 & 319 & 39 & 353 & 606 & 0 \\
+\id{QBFSemanticLowerBoundGrandAtlas} & 373 & 8 & 8 & 0 & 0 & 8 & 0 \\
+\id{QuantifiedFregeGCore} & 3,322 & 1,818 & 1,192 & 1,046 & 1,818 & 1,818 & 0 \\
+\id{QuantifiedFregeG0AndG1Star} & 3,477 & 1,816 & 786 & 601 & 1,650 & 1,816 & 0 \\
+\id{QuantifiedFregeGEquiv} & 3,290 & 1,642 & 190 & 233 & 1,529 & 1,642 & 0 \\
 \midrule
-\textbf{Total (26 Modules)} & \textbf{68,843} & \textbf{13,892} & \textbf{3,076} & \textbf{4,066} & \textbf{12,216} & \textbf{13,889} & \textbf{3} \\
+\textbf{Total (30 Modules)} & \textbf{76,364} & \textbf{14,742} & \textbf{6,726} & \textbf{4,226} & \textbf{12,753} & \textbf{14,739} & \textbf{3} \\
 \bottomrule
 \end{tabularx}
-\caption{Per-module Lean~4.34 kernel audit across all 26 $\mathrm{QBF}$ modules: LoC, total declarations (Decls), exported (Exp.), zero-axiom (\texttt{\#[]}), choice-free (CF), computable (Comp.), and \texttt{noncomputable} (NC). Zero \texttt{sorry} and zero custom axioms.}
+\caption{Per-module Lean~4.34 kernel audit across all 30 $\QBF$ modules ($231{,}950{,}152$~B \texttt{.olean}): LoC, total declarations (Decls), non-private declarations (\texttt{Exp.}, counted via \texttt{!Lean.isPrivateName}), zero-axiom (\texttt{\#[]}), choice-free (CF), computable (Comp.), and \texttt{noncomputable} (NC). Zero \texttt{sorry} and zero custom axioms.}
 \label{tab:modules}
 \end{table}
 
 \paragraph{Related Work.}
-In Isabelle/HOL, Bergstr\"om and Weber~\cite{bergstrom2024qbf} formalize QDIMACS parsing, $\mathrm{QBF}$ semantics, and verified expansion and search $\mathrm{QBF}$ solvers. In Lean~4, \texttt{cslib-frontier}~\cite{barrett2026cslib} provides prenex $\mathrm{QBF}$ syntax (\texttt{QBF/\{Arithmetization,Assignment,Blocks\}.lean}), LFKN/Shamir arithmetization (\texttt{Space/TQBF/*}, $\mathrm{IP}=\PSPACE$), and propositional Frege foundations, while Senellart and Gnatenko~\cite{senellart2026descriptive} formalize descriptive-complexity $\mathrm{QBF}$ completeness reductions (\texttt{Problems/Qbf*.lean}) in finite model theory. Other Lean~4 complexity and logic libraries include \texttt{Foundation}~\cite{saitou2026mechanizing}, \texttt{ruplet/\allowbreak{}formalization-\allowbreak{}of-\allowbreak{}bounded-\allowbreak{}arithmetic}~\cite{balawender2025bounded}, and \texttt{open-goat/\allowbreak{}pequalnp-proofs}~\cite{mantinband2026pequalnp}. Complementing solver verification and descriptive complexity, our modules formalize the syntactic $\mathrm{QBF}$ proof-complexity lattice ($\QRes$, $\QURes$, $\LDQRes$, $\ForallExp$, $\IRCalc$, $\IRMCalc$), strategy extraction, $\mathcal{C}\text{-}\Frege + \forall\text{-red}$ separations and transfer, and the $G_i^* / G_i / G$ calculi~\cite{kleinebuning1995resolution,vangelder2012contributions,balabanov2012unified,balabanov2014qbf,janota2015expansion,beyersdorff2015proof,beyersdorff2019new,beyersdorff2016lower,beyersdorff2020frege,krajicek1990quantified}. Built on Mathlib~\cite{mathlib2020lean}.
+In Isabelle/HOL, Bergstr\"om and Weber~\cite{bergstrom2024qbf} formalize QDIMACS parsing, $\QBF$ semantics, and verified expansion and search $\QBF$ solvers. In Lean~4, \texttt{cslib-frontier}~\cite{barrett2026cslib} provides prenex $\QBF$ syntax (\texttt{QBF/\{Arithmetization,Assignment,Blocks\}.lean}), LFKN/Shamir arithmetization (\texttt{Space/TQBF/*}, $\mathrm{IP}=\PSPACE$), and propositional Frege foundations, while Senellart and Gnatenko~\cite{senellart2026descriptive} formalize descriptive-complexity $\QBF$ completeness reductions (\texttt{Problems/Qbf*.lean}) in finite model theory. Other Lean~4 complexity and logic libraries include \texttt{Foundation}~\cite{saitou2026mechanizing}, \texttt{ruplet/\allowbreak{}formalization-\allowbreak{}of-\allowbreak{}bounded-\allowbreak{}arithmetic}~\cite{balawender2025bounded}, and \texttt{open-goat/\allowbreak{}pequalnp-proofs}~\cite{mantinband2026pequalnp}. None of these libraries formalizes $\QBF$ resolution or Frege proof systems or universal-strategy semantic cost--capacity lower bounds. Complementing solver verification and descriptive complexity, our modules formalize the syntactic $\QBF$ proof-complexity lattice ($\QRes$, $\QURes$, $\LDQRes$, $\ForallExp$, $\IRCalc$, $\IRMCalc$), strategy extraction, semantic cost--capacity lower bounds~\cite{beyersdorff2018size,beyersdorff2019size,beyersdorff2019building,beyersdorff2021building,beyersdorff2023hardness}, $\mathcal{C}\text{-}\Frege + \forall\text{-red}$ separations and transfer~\cite{beyersdorff2016lower,beyersdorff2020frege}, and the $G_i^* / G_i / G$ calculi~\cite{kleinebuning1995resolution,vangelder2012contributions,balabanov2012unified,balabanov2014qbf,janota2015expansion,beyersdorff2015proof,beyersdorff2019new,krajicek1990quantified}. Built on Mathlib~\cite{mathlib2020lean}.
 
 \paragraph{Scope Boundaries and Precision Notes.}
 \begin{enumerate}[leftmargin=1.5em,itemsep=0.2em]
   \item \emph{Prefix and expansion scope:} Resolution calculi target standard prenex CNFs (\id{PCNF}) and explicit-expansion $\ForallExp$; dependency schemes, non-prenex $\mathrm{LQ\text{-}Res}$, and $\mathrm{QRAT}$ preprocessing formats lie outside the present scope.
+  \item \emph{Deterministic vs.\ random and algebraic semantic bounds:} Semantic cost--capacity lower bounds in \Cref{sec:bbh-semantic} are verified for explicit deterministic formula families (\id{equalityQBF}, \id{twinEqualityQBF}, \id{completionQBF}, \id{parityGadgetQBF}) across $\QRes$, $\QURes$, $\ForallExp$, $\TreeForallExp$, $\Pi_2$ $\IRCalc$, and star-width-bounded $\Sigma_3$ $\LDQRes$. Probabilistic random $\QBF$ clause distributions and semantic capacity theorems for algebraic or geometric calculi ($\mathrm{CP}+\forall\text{-red}$, $\mathrm{PC}+\forall\text{-red}$)~\cite{beyersdorff2019size} are not formalized here.
   \item \emph{Threshold-free $\ACz$-Frege and extension guards:} \id{QAC0FregeProof} enforces threshold-free formulas (\id{hasNoThreshold}) without modular $\ACz[p]\text{-}\Frege + \forall\text{-red}$, and \id{QEFProof} guards extension variables by prefix level (\id{extDepLevel}).
-  \item \emph{Bounded arithmetic to $G_i$ coupling:} In \id{QuantifiedFregeGEquiv}, \id{s12_translates_to_g1Star_and_ef} and \id{t12_translates_to_g1_and_g2Star} pair first-order $\Sone$/$\Tone$ witnessing theorems side-by-side with propositional $\SigmaQ{1}\text{-}\mathrm{PIND}$ and binary-doubling $\mathrm{IND}$ translations over already-propositional induction steps, instead of implementing recursive first-order-to-$G_i$ formula translators.
-  \item \emph{Noncomputable declarations:} Only $3$ of $13{,}892$ declarations (\id{extractIRCalcStrategy} plus two internal \id{Decidable} instances in \id{QBFExpansionAndLDQResBounds}) are \texttt{noncomputable}; strategy extraction for $\QRes$, $\LDQRes$, $\IRMCalc$, $\ACz\text{-}\Frege + \forall\text{-red}$, $\EF + \forall\text{-red}$, and $G_1^* \equiv_p \EF$ is $100\%$ computable.
+  \item \emph{Bounded arithmetic to $G_i$ coupling:} In \id{QuantifiedFregeGEquiv}, \id{s12_translates_to_g1Star_and_ef} and \id{t12_translates_to_g1_and_g2Star} pair first-order $\Sone$/$\Tone$ witnessing theorems side-by-side with propositional $\SigmaQ{1}\text{-}\mathrm{PIND}$ and binary-doubling $\mathrm{IND}$ translations over already-propositional induction steps, avoiding recursive first-order-to-$G_i$ formula translators.
+  \item \emph{Noncomputable declarations:} Only $3$ of $14{,}742$ declarations (\id{extractIRCalcStrategy} plus two internal \id{Decidable} instances in \id{QBFExpansionAndLDQResBounds}) are \texttt{noncomputable}; strategy extraction for $\QRes$, $\LDQRes$, $\IRMCalc$, $\ACz\text{-}\Frege + \forall\text{-red}$, $\EF + \forall\text{-red}$, and $G_1^* \equiv_p \EF$ is $100\%$ computable, and all four semantic cost modules are $100\%$ computable.
 \end{enumerate}
 
 \paragraph{AI Authorship Disclosure.}

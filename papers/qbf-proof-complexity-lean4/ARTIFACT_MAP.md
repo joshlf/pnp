@@ -1,7 +1,7 @@
-# Artifact Correspondence Map — Quantified Boolean Formula Proof Complexity, Strategy Extraction, and Quantified Frege in Lean 4
+# Artifact Correspondence Map — Quantified Boolean Formula Proof Complexity, Strategy Extraction, Semantic Capacity Lower Bounds, and Quantified Frege in Lean 4
 
-- **Audited Public Snapshot:** `https://github.com/joshlf/pnp` commit `4cf86c8` (Lean `v4.34.0`)
-- **Audit Summary (`Lean.collectAxioms`, `Lean.isNoncomputable`):** `26` modules, `68,843` LoC, `13,892` declarations (`3,076` exported, `4,066` `#[]` zero-axiom), `12,216` choice-free (`87.9%`), `13,889/13,892` computable (`99.98%`), `3` `noncomputable` (`PNP.IRMStrategySoundness.extractIRCalcStrategy` plus `2` internal `Decidable` instances `decidable_lqpHasT` and `decidable_lqpHasZStarAndT` in `PNP.QBFExpansionAndLDQResBounds`), `0` `sorry`, `0` custom axioms.
+- **Audited Public Snapshot:** `https://github.com/joshlf/pnp` commit `71aa8f8` (Lean `v4.34.0`)
+- **Audit Summary (`Lean.collectAxioms`, `Lean.isNoncomputable`):** `30` modules, `76,364` LoC, `14,742` declarations (`6,726` non-private, `4,226` `#[]` zero-axiom), `12,753` choice-free (`86.5%`), `14,739/14,742` computable (`99.98%`), `3` `noncomputable` (`PNP.IRMStrategySoundness.extractIRCalcStrategy` plus `2` internal `Decidable` instances `decidable_lqpHasT` and `decidable_lqpHasZStarAndT` in `PNP.QBFExpansionAndLDQResBounds`), `0` `sorry`, `0` custom axioms, `231,950,152` B `.olean`.
 
 ## 1. Core QBF Resolution, Expansion, & Separations (`3` Modules — `8,059` LoC, `1,505` Decls, `100.0%` Comp)
 
@@ -13,7 +13,7 @@
 | `AC⁰` strategy & `QParity_n` / `QPrefixParity_n` LBs | `qres_extracts_ac0_strategy`, `Sigma3Split`, `qres_qparity_superpoly_lower_bound`, `forallExpRes_qparity_poly_refutation`, `forallExpRes_qparity_exp_lower_bound` | [`QBFStrategyLowerBounds.lean`](../../PNP/QBFStrategyLowerBounds.lean#L616) (`#L616`, `#L635`, `#L1618`, `#L2051`, `#L2396`) | `#[propext, Classical.choice, Quot.sound]` |
 | `Eq_n`, `JMS_n` (`Q-Res ⋈ ∀Exp+Res`), `KBKF_n` (`Q-Res ⊊_p QU-Res`), & synthesis | `qres_eq_exp_lower_bound`, `qres_jms_poly_refutation`, `forallExpRes_jms_exp_lower_bound`, `qres_and_forallExpRes_incomparable`, `qures_kbkf_poly_refutation`, `qres_kbkf_exp_lower_bound`, `splitCNF_interpCircuit_strategy`, `qbf_proof_complexity_synthesis` | [`QBFStrategyAndSeparations.lean`](../../PNP/QBFStrategyAndSeparations.lean#L335) (`#L335`–`#L2147`) | `#[propext, Classical.choice, Quot.sound]` |
 
-## 2. Complete 6-System QBF Resolution–Expansion Lattice (`13` Modules — `32,563` LoC, `3,980` Decls, `3` NC)
+## 2. Complete 6-System QBF Resolution–Expansion Lattice (`13` Modules — `32,211` LoC, `3,797` Decls, `3` NC)
 
 | Paper Claim | Lean 4 Declaration | Module & Line | Axioms / Comp |
 | :--- | :--- | :--- | :--- |
@@ -29,13 +29,23 @@
 
 | Paper Claim | Lean 4 Declaration | Module & Line | Axioms |
 | :--- | :--- | :--- | :--- |
-| `QTC0FregeProof`, `QAC0FregeProof`, `QFregeProof`, `QEFProof`, soundness, & `AC⁰` strategy | `QTC0FregeProof`, `QAC0FregeProof`, `QEFProof`, `QFregeProof`, `qAC0Frege_sound`, `qEF_sound`, `qAC0Frege_extracts_ac0_strategy` | [`QBFFregeStrategyCore.lean`](../../PNP/QBFFregeStrategyCore.lean#L594) (`#L594`–`#L3385`) | `100.0%` comp |
+| `QTC0FregeProof`, `QAC0FregeProof`, `QEFProof`, `QFregeProof`, soundness, & `AC⁰` strategy | `QTC0FregeProof`, `QAC0FregeProof`, `QEFProof`, `QFregeProof`, `qAC0Frege_sound`, `qEF_sound`, `qAC0Frege_extracts_ac0_strategy` | [`QBFFregeStrategyCore.lean`](../../PNP/QBFFregeStrategyCore.lean#L594) (`#L594`–`#L3385`) | `100.0%` comp |
 | Unconditional `AC⁰-Frege + ∀-red ⊊_p TC⁰-Frege + ∀-red` on `QParity_n` | `qac0Frege_qparity_exp_lower_bound`, `qtc0Frege_qparity_poly_refutation`, `qtc0Frege_exponentially_separates_from_qac0Frege` | [`QBFFregeParitySeparation.lean`](../../PNP/QBFFregeParitySeparation.lean#L1777) (`#L1777`, `#L2510`, `#L2820`) + `QBFFregeAC0Compile` | `#[propext, Classical.choice, Quot.sound]` |
 | Complete `C-Frege + ∀-red` `p`-simulation hierarchy | `qTC0Frege_p_simulates_in_qFrege`, `qbf_frege_hierarchy_p_simulations` | [`QBFFregeHierarchySim.lean`](../../PNP/QBFFregeHierarchySim.lean#L1802) (`#L1802`, `#L2174`) | `#[propext, Classical.choice, Quot.sound]` |
 | Linear-size circuit `∀`-strategy extraction | `extractQEFCircuitStrategy`, `qEF_extracts_circuit_strategy`, `qFrege_extracts_circuit_strategy` | [`QBFFregeCircuitStrategy.lean`](../../PNP/QBFFregeCircuitStrategy.lean#L1886) (`#L1886`, `#L1902`, `#L1928`) | `#[propext, Classical.choice, Quot.sound]` |
 | Reverse transfer & exact BBCP dichotomy (`EF + ∀-red`) | `qef_to_strategy_pefDeriv`, `qef_from_circuit_strategy_and_ef`, `qef_superpoly_iff_ef_hard_or_strategy_not_in_ppoly`, `qbf_frege_genuine_transfer_master` | [`QBFFregeReverseTransfer.lean`](../../PNP/QBFFregeReverseTransfer.lean#L2962) / [`QBFFregeGenuineTransfer.lean`](../../PNP/QBFFregeGenuineTransfer.lean#L1247) (`#L1247`, `#L1296`) | `100.0%` comp |
 
-## 4. Quantified Propositional Calculi `G`, `G_i`, & `G_i^*` (`3` Modules — `10,089` LoC, `5,276` Decls, `100.0%` Comp)
+## 4. Semantic Cost, Capacity, & Circuit-Free Hard Families (`4` Modules — `7,873` LoC, `1,033` Decls, `100.0%` Comp)
+
+| Paper Claim | Lean 4 Declaration | Module & Line | Axioms |
+| :--- | :--- | :--- | :--- |
+| Universal blocks, strategy response range, `qbfCost`, `qbfTotalCost`, capacity principles | `prefixBlocks`, `univBlocks`, `strategyBlockResponses`, `strategyBlockCost`, `strategyCost`, `strategyTotalCost`, `qbfCost`, `qbfBlockCost`, `qbfTotalCost`, `qbfCost_mono_of_unique_response`, `qbfTotalCost_mono_of_unique_response`, `qbfCost_le_of_winning_block_capacity` | [`QBFCostAndCapacityCore.lean`](../../PNP/QBFCostAndCapacityCore.lean#L303) (`#L303`, `#L317`, `#L725`–`#L737`, `#L1059`–`#L1067`, `#L1212`–`#L1251`) | `100.0%` comp |
+| Arbitrary-alternation capacity LBs (`Q-Res`, `QU-Res`, `∀Exp+Res`, `Tree-∀Exp+Res`, `Π_2` `IR-calc`, `Σ_3` star-width `LD-Q-Res`) | `quRes_size_ge_qbfCost`, `qRes_size_ge_qbfCost`, `forallExpRes_size_ge_qbfTotalCost`, `forallExpRes_size_ge_qbfCost`, `treeForallExpRes_size_ge_qbfCost`, `irCalc_pi2_size_ge_qbfCost`, `ldQRes_sigma3_star_capacity_bound`, `ldQRes_sigma3_starFree_ge_qbfCost`, `bbh_semantic_capacity_lower_bounds` | [`QBFCapacityQResLowerBounds.lean`](../../PNP/QBFCapacityQResLowerBounds.lean#L884) (`#L884`, `#L891`, `#L1516`–`#L1540`, `#L1621`, `#L2432`, `#L2876`, `#L2886`) | `#[propext, Classical.choice, Quot.sound]`, `100.0%` comp |
+| `equalityQBF` (`2^n` LBs vs. `O(n)` `LD-Q-Res`, `IR(M)-calc`, `O(n)` `AC⁰-Frege + ∀-red`, fixed-`x,u` `DAG-Res`) | `equalityQBF`, `equalityQBF_qbfCost_eq_two_pow`, `equalityQBF_exp_lb_qRes_quRes_expRes`, `irCalc_equalityQBF_exp_lower_bound`, `ldQRes_equalityQBF_linear_refutation`, `qAC0Frege_equalityQBF_poly_refutation`, `equalityQBF_poly_ldQRes_and_ac0Frege`, `equalityQBF_fixed_xu_poly_dagRes` | [`QBFSemanticHardFamilies.lean`](../../PNP/QBFSemanticHardFamilies.lean#L201) (`#L201`, `#L286`, `#L337`, `#L516`, `#L929`, `#L1833`, `#L2080`, `#L2123`) | `#[propext, Classical.choice, Quot.sound]`, `100.0%` comp |
+| `Σ_5` `twinEqualityQBF` (`2^n` vs. `4^n`), `completionQBF` (`2` vs. `2^n`), `parityGadgetQBF`, & `qparity_qbfCost_eq_two` | `twinEqualityQBF`, `twinEqualityQBF_qbfCost_eq_two_pow`, `twinEqualityQBF_qbfTotalCost_eq_four_pow`, `twinEqualityQBF_exp_lbs`, `completionQBF`, `completionQBF_cost_and_totalCost`, `completionQBF_exp_lb_forallExpRes`, `parityGadgetQBF`, `parityGadgetQBF_qbfCost_eq_two_pow`, `parityGadgetQBF_exp_lb_qRes_quRes_expRes`, `qparity_qbfCost_eq_two` | [`QBFSemanticHardFamilies.lean`](../../PNP/QBFSemanticHardFamilies.lean#L2407) (`#L2407`, `#L2717`, `#L2747`, `#L2817`, `#L2840`, `#L2943`, `#L3075`, `#L3086`, `#L3089`, `#L3247`, `#L3270`) | `#[propext, Classical.choice, Quot.sound]`, `100.0%` comp |
+| Circuit-free `QU-Res ⊊_p AC⁰-Frege + ∀-red`, `qbfCost`/`qbfTotalCost` gaps, & semantic-vs-circuit dichotomy | `quRes_strictly_p_dominated_by_qAC0Frege_semantic`, `equalityQBF_semantic_separations`, `qbf_block_vs_total_cost_separations`, `qbf_semantic_vs_circuit_dichotomy`, `qbf_semantic_vs_circuit_lb_grand_atlas` | [`QBFSemanticLowerBoundGrandAtlas.lean`](../../PNP/QBFSemanticLowerBoundGrandAtlas.lean#L77) (`#L77`, `#L151`, `#L204`, `#L233`, `#L295`) | `#[propext, Classical.choice, Quot.sound]` |
+
+## 5. Quantified Propositional Calculi `G`, `G_i`, & `G_i^*` (`3` Modules — `10,089` LoC, `5,276` Decls, `100.0%` Comp)
 
 | Paper Claim | Lean 4 Declaration | Module & Line | Axioms |
 | :--- | :--- | :--- | :--- |
