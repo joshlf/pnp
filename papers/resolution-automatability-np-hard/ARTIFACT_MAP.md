@@ -1,8 +1,8 @@
 # Artifact Correspondence Map
 
-Every definition, theorem, and table entry in `main.tex` maps one-to-one to verified Lean 4 declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (`67517f5`, `leanprover/lean4:v4.34.0`), audited directly against the Lean 4.34.0 kernel environment (`env.constants.toList`, `Lean.collectAxioms`, `Lean.isNoncomputable`) with zero `sorryAx` and zero custom axioms.
+Every definition, theorem, and table entry in `main.tex` maps one-to-one to verified Lean 4 declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (`f1ae331`, `leanprover/lean4:v4.34.0`), audited directly against the Lean 4.34.0 kernel environment (`env.constants.toList`, `Lean.collectAxioms`, `Lean.isNoncomputable`) with zero `sorryAx` and zero custom axioms.
 
-## Audited Module Inventory (37 Modules, 93,529 LoC)
+## Audited Module Inventory (41 Modules, 101,285 LoC)
 
 | Module (`PNP/`) | LoC | Total Decls | Exported | `#[]` | Choice-Free | Uses Choice | Computable | Noncomputable |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -14,8 +14,8 @@ Every definition, theorem, and table entry in `main.tex` maps one-to-one to veri
 | `RRefWidthLowerBound.lean` | 1,882 | 354 | 17 | 42 | 268 | 86 | 349 | 5 |
 | `RRefExponentialLowerBound.lean` | 2,535 | 244 | 34 | 40 | 156 | 88 | 238 | 6 |
 | `BinarySATToCanonicalCNF.lean` | 3,308 | 391 | 171 | 73 | 255 | 136 | 391 | 0 |
-| `ResolutionAutomatabilityHardness.lean` | 3,466 | 475 | 40 | 100 | 341 | 134 | 475 | 0 |
-| *Subtotal (Barriers & Resolution)* | *22,823* | *3,153* | *943* | *635* | *2,324* | *829* | *3,138* | *15* |
+| `ResolutionAutomatabilityHardness.lean` | 3,466 | 476 | 41 | 100 | 342 | 134 | 476 | 0 |
+| *Subtotal (Barriers & Resolution)* | *22,823* | *3,154* | *944* | *635* | *2,325* | *829* | *3,139* | *15* |
 | `CuttingPlanesWordArith.lean` | 3,010 | 471 | 188 | 96 | 350 | 121 | 471 | 0 |
 | `CuttingPlanesVerifierCore.lean` | 3,055 | 417 | 208 | 154 | 261 | 156 | 415 | 2 |
 | `SimplexDAGLiftingCore.lean` | 3,484 | 616 | 278 | 163 | 412 | 204 | 608 | 8 |
@@ -48,7 +48,14 @@ Every definition, theorem, and table entry in `main.tex` maps one-to-one to veri
 | `AlekhnovichRazborovWPHardness.lean` | 723 | 167 | 150 | 80 | 130 | 37 | 166 | 1 |
 | `ProofAutomatabilityAlgorithmsAtlas.lean` | 204 | 7 | 7 | 0 | 0 | 7 | 7 | 0 |
 | *Subtotal (Algorithms & Parameterized Hardness)* | *4,370* | *758* | *402* | *171* | *505* | *253* | *753* | *5* |
-| **Total (All 37 Modules)** | **93,529** | **12,435** | **4,924** | **2,454** | **8,314** | **4,121** | **12,294** | **141** |
+| `WeakAutomatabilityAndReflectionCore.lean` | 2,331 | 397 | 200 | 143 | 376 | 21 | 397 | 0 |
+| `Res2ProvesResolutionReflection.lean` | 3,496 | 569 | 207 | 55 | 374 | 195 | 569 | 0 |
+| `AtseriasBonetWeakAutomEquivalence.lean` | 1,580 | 218 | 115 | 45 | 192 | 26 | 218 | 0 |
+| `WeakVsStrongAutomatabilityAtlas.lean` | 349 | 11 | 11 | 0 | 3 | 8 | 11 | 0 |
+| *Subtotal (Weak Automatability & `Res(2)` Reflection)* | *7,756* | *1,195* | *533* | *243* | *945* | *250* | *1,195* | *0* |
+| **Total (All 41 Modules)** | **101,285** | **13,631** | **5,458** | **2,697** | **9,260** | **4,371** | **13,490** | **141** |
+
+*Note:* The counts above (`13,631` total; `1,195` across the four weak-automatability modules) reflect `env.constants.toList` over the prebuilt `lake build` `.olean` environment (`env.header.moduleData`). Synchronous single-module elaboration (`--sync-elab`) without asynchronous helper lemmas yields `1,105` declarations (`518` exported, `237` `#[]`, `856` choice-free, `249` choice, `0` `noncomputable`) across the four weak-automatability modules (`390` + `495` + `209` + `11`), while `ResolutionAutomatabilityHardness` reports `476` (`41` exported, `342` choice-free) vs `475` at the earlier commit due to an async helper lemma in `.olean`.
 
 ## Claim-to-Theorem Correspondence
 
@@ -94,3 +101,9 @@ Every definition, theorem, and table entry in `main.tex` maps one-to-one to veri
 | Polynomial-size blown-up PHP `bphpCNF k m` super-polynomial `TreeRes` LB | `AlekhnovichRazborovReductionCore.lean` | `bphpCNF`, `bphpCNF_length_le`, `bphpCNF_unsat`, `bphpDelayer`, `bphpCNF_treeRes_size_ge`, `bphpCNF_treeRes_size_ge_half`, `bphp_poly_size_superpoly_treeRes` | L110, L172, L189, L533, L552, L564, L575 | `[propext, Classical.choice, Quot.sound]` (`4` `nc`: `freeFalse`, `unmatched`, `bMass`, `bphpDelayer`) |
 | Parameterized `W[P]` gap transfer, `selectorCNF` LB, & amplification | `AlekhnovichRazborovWPHardness.lean` | `ParamLang`, `InFPT`, `InXP`, `inFPT_of_inP`, `inXP_of_inFPT`, `hasWeightLeSat_iff_weight_eq`, `encWMC_inj`, `wmcsatParamLang`, `GapWMCYes`, `GapWMCNo`, `PolyGapReducible`, `automatable_polyGapReducible_promiseInP`, `automating_treeRes_poly_implies_wp_in_fpt`, `automating_poly_solves_gapWMC`, `automating_dagRes_poly_implies_wp_in_fpt`, `selectorCNF_treeRes_size_ge`, `ar_amplification_poly_size_superpoly`, `alekhnovich_razborov_wp_transfer_synthesis` | L87--114, L157, L270, L284, L324--330, L359, L380, L446--465, L662, L680, L699 | `[propext, Quot.sound]` (`encWMC_inj`), Choice (transfer & bounds; `1` `nc`: `wmcsatParamLang`) |
 | Unified algorithms-vs-hardness synthesis atlas | `ProofAutomatabilityAlgorithmsAtlas.lean` | `treeRes_quasipoly_automation`, `dagRes_subexp_automation`, `beamePitassi_budget_lower_bound_selector`, `automatability_np_hardness_wall`, `semialgebraic_and_cryptographic_barriers`, `proof_automatability_algorithms_vs_hardness_atlas` | L76, L88, L110, L121, L137, L161 | `[propext, Classical.choice, Quot.sound]` (`0` `nc`) |
+| Bit codes, circuit substitution, non-uniform `WeaklyAutomatable`, & Pudlák bridge | `WeakAutomatabilityAndReflectionCore.lean` | `codeVarCount`, `cnfCode`, `eval_iff_codeClauseSat`, `circuitSubst`, `circuitSubst_eval`, `circuitNegate`, `WeaklyAutomatable`, `SizeSimulates`, `weaklyAutomatable_of_sizeSimulates`, `ReflectionSplit`, `ProvesReflectionPoly`, `short_reflection_plus_feasible_interp_implies_weaklyAutomatable` | L43--394 | `#[]` (`circuitSubst`/`circuitNegate`), `[propext]` (`cnfCode`/`WeaklyAutomatable`/`SizeSimulates`), `[propext, Quot.sound]` (`weaklyAutomatable_of_sizeSimulates`/`ReflectionSplit`/`ProvesReflectionPoly`/`short_reflection_plus_feasible_interp_implies_weaklyAutomatable`), Choice (`eval_iff_codeClauseSat`) |
+| `Res(k)` restriction & Krajíček–Pudlák feasible interpolation | `WeakAutomatabilityAndReflectionCore.lean` | `resK_restrict`, `feasibleInterpolation_of_weaklyAutomatable_resK`, `feasibleInterpolation_of_pSimulates_resK` | L1220, L1745, L2176 | `[propext, Quot.sound]` (`feasibleInterpolation_of_pSimulates_resK`), `[propext, Classical.choice, Quot.sound]` (`resK_restrict`, `feasibleInterpolation_of_weaklyAutomatable_resK`) |
+| `Res(k)` / `DAGRes` reflection split CNFs & polynomial `Res(k + 1)` / `Res(2)` refutations | `Res2ProvesResolutionReflection.lean` | `allBoundedTerms_length_le`, `aliceClauses`, `resKReflSplit`, `dagResReflSplitCNF`, `bobWitness`, `resKReflSplit_proofSide`, `resKReflectionSplit`, `dagResReflectionSplit`, `resKSucc_proves_resK_reflection_poly`, `res2_proves_dagRes_reflection_poly`, `resKReflSplit_unsat`, `dagResReflSplitCNF_unsat` | L160, L494, L609--628, L1609--1635, L3422--3493 | `[propext, Quot.sound]` (`allBoundedTerms_length_le`), `[propext, Classical.choice, Quot.sound]` (split CNFs, proofs, unsatisfiability) |
+| `k`-extension `Res(k) -> DAGRes` translation & weak-automatability collapse | `AtseriasBonetWeakAutomEquivalence.lean` | `allTerms`, `ext`, `kExtCNF`, `ext_length_le`, `kExtCNF_sat_of_sat`, `resK_to_dagRes`, `substAssign_extCodeSubst`, `weaklyAutomatable_resK_of_dagRes`, `weaklyAutomatable_dagRes_of_res1`, `weaklyAutomatable_dagRes_of_resK`, `weaklyAutomatable_resK_iff_dagRes` | L120, L290--298, L388, L1005, L1122, L1174, L1437, L1504--1517 | `[propext, Quot.sound]` (`ext`/`kExtCNF`), `[propext, Classical.choice, Quot.sound]` (translations, bounds, equivalence) |
+| Atserias–Bonet `DAGRes <-> Res(2)` interpolation equivalence & `AC⁰`-Frege collapse | `AtseriasBonetWeakAutomEquivalence.lean` | `resKSucc_feasible_interp_implies_weaklyAutomatable_resK`, `res2_feasible_interp_implies_weaklyAutomatable_dagRes`, `dagRes_weakly_automatable_iff_res2_feasible_interpolation`, `res2_feasible_interp_iff_all_resK_weaklyAutomatable_and_feasible_interp`, `ac0Frege_feasible_interp_implies_all_resK_weaklyAutomatable`, `atserias_bonet_weak_automatability_equivalence_synthesis` | L1422--1577 | `[propext, Classical.choice, Quot.sound]` |
+| Weak-vs-strong dichotomy, conditional barriers, & grand atlas | `WeakVsStrongAutomatabilityAtlas.lean` | `WeaklyAutomatableCNF`, `res1_unconditional_feasible_interpolation`, `positive_automatability_and_base_interpolation`, `strong_vs_weak_automatability_dagRes_dichotomy`, `resK_hierarchy_strong_hard_but_weak_collapses`, `non_interpolation_res2_blocks_weak_automatability_and_ac0Frege`, `hard_disjoint_pair_or_crypto_in_resK_blocks_weak_automatability`, `bonet_pitassi_raz_and_ef_automatability_horizon`, `weak_vs_strong_automatability_grand_atlas` | L83--346 | `[propext]` (`WeaklyAutomatableCNF`), `[propext, Classical.choice, Quot.sound]` (all theorems) |
