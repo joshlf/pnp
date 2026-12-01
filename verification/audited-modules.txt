@@ -469,6 +469,14 @@ PNP.LJPropositional
 PNP.LSPlusProtectionAndPHPLowerBound
 PNP.LanguageTransport
 PNP.LeastNumberPrincipleSeparations
+PNP.LiTzameretWangCertVerify
+PNP.LiTzameretWangEABP
+PNP.LiTzameretWangEABPBridge
+PNP.LiTzameretWangEquivalenceAtlas
+PNP.LiTzameretWangEquivalenceAtlasCore
+PNP.LiTzameretWangFormulaVerify
+PNP.LiTzameretWangVerify
+PNP.LiTzameretWangWireGrid
 PNP.LiftAndProjectGrandAtlas
 PNP.LightLinearLogicBound
 PNP.LightLinearLogicComplete
@@ -539,6 +547,8 @@ PNP.NaturalProofsBarrier
 PNP.NearMaxCircuitAndLinearBounds
 PNP.NegativeCertificates
 PNP.NegativeTranslation
+PNP.NonCommutativeFormulaAndABPCore
+PNP.NonCommutativeFormulaIPSAndEFSim
 PNP.NumericAnnotatedChecker
 PNP.NumericCheckerComputability
 PNP.NumericFormulaAxioms
@@ -704,6 +714,7 @@ PNP.RawProgramDiagonal
 PNP.RawProgramSwitchSyntax
 PNP.RazMcKenzieLiftingTheorem
 PNP.RazPermanentDeterminantMultilinearLB
+PNP.RazShpilkaDeterministicNCPIT
 PNP.RazborovPCPHPLowerBound
 PNP.RazborovUnprovabilityBarrier
 PNP.RazborovUnprovabilityCore

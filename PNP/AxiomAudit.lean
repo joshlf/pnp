@@ -470,6 +470,14 @@ import PNP.LJPropositional
 import PNP.LSPlusProtectionAndPHPLowerBound
 import PNP.LanguageTransport
 import PNP.LeastNumberPrincipleSeparations
+import PNP.LiTzameretWangCertVerify
+import PNP.LiTzameretWangEABP
+import PNP.LiTzameretWangEABPBridge
+import PNP.LiTzameretWangEquivalenceAtlas
+import PNP.LiTzameretWangEquivalenceAtlasCore
+import PNP.LiTzameretWangFormulaVerify
+import PNP.LiTzameretWangVerify
+import PNP.LiTzameretWangWireGrid
 import PNP.LiftAndProjectGrandAtlas
 import PNP.LightLinearLogicBound
 import PNP.LightLinearLogicComplete
@@ -540,6 +548,8 @@ import PNP.NaturalProofsBarrier
 import PNP.NearMaxCircuitAndLinearBounds
 import PNP.NegativeCertificates
 import PNP.NegativeTranslation
+import PNP.NonCommutativeFormulaAndABPCore
+import PNP.NonCommutativeFormulaIPSAndEFSim
 import PNP.NumericAnnotatedChecker
 import PNP.NumericCheckerComputability
 import PNP.NumericFormulaAxioms
@@ -705,6 +715,7 @@ import PNP.RawProgramDiagonal
 import PNP.RawProgramSwitchSyntax
 import PNP.RazMcKenzieLiftingTheorem
 import PNP.RazPermanentDeterminantMultilinearLB
+import PNP.RazShpilkaDeterministicNCPIT
 import PNP.RazborovPCPHPLowerBound
 import PNP.RazborovUnprovabilityBarrier
 import PNP.RazborovUnprovabilityCore
