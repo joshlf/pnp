@@ -497,6 +497,7 @@ import PNP.HofmannLFPLCharacterization
 import PNP.HofmannLFPLCore
 import PNP.HofmannLFPLCostAndMachine
 import PNP.HofmannLFPLHeapSemantics
+import PNP.HrubesModalFregeLowerBounds
 import PNP.HrubesPudlakRandomCNFCPLB
 import PNP.IPSSuperlinearTC0WireLowerBound
 import PNP.IPSWireEliminationSwitching
@@ -617,6 +618,8 @@ import PNP.MaltsevLinearCSPSeparationsCore
 import PNP.MatrixProofComplexityAtlas
 import PNP.MerlinArthurProofSystemsAndCollapse
 import PNP.MinskyPartrec
+import PNP.ModalFregeCalculiCore
+import PNP.ModalMonotoneFeasibleInterpolation
 import PNP.ModularBoundedArithCore
 import PNP.ModularBoundedArithSeparations
 import PNP.ModularCountingPrinciplesCore
@@ -666,6 +669,7 @@ import PNP.NaturalProofsBarrier
 import PNP.NearMaxCircuitAndLinearBounds
 import PNP.NegativeCertificates
 import PNP.NegativeTranslation
+import PNP.NonClassicalFregeFrontierAtlas
 import PNP.NonCommutativeFormulaAndABPCore
 import PNP.NonCommutativeFormulaIPSAndEFSim
 import PNP.NullstellensatzInductionBoundsCore

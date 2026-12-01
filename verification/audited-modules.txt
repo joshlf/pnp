@@ -498,6 +498,7 @@ PNP.HofmannLFPLCharacterization
 PNP.HofmannLFPLCore
 PNP.HofmannLFPLCostAndMachine
 PNP.HofmannLFPLHeapSemantics
+PNP.HrubesModalFregeLowerBounds
 PNP.HrubesPudlakRandomCNFCPLB
 PNP.IPSSuperlinearTC0WireLowerBound
 PNP.IPSWireEliminationSwitching
@@ -618,6 +619,8 @@ PNP.MaltsevLinearCSPSeparationsCore
 PNP.MatrixProofComplexityAtlas
 PNP.MerlinArthurProofSystemsAndCollapse
 PNP.MinskyPartrec
+PNP.ModalFregeCalculiCore
+PNP.ModalMonotoneFeasibleInterpolation
 PNP.ModularBoundedArithCore
 PNP.ModularBoundedArithSeparations
 PNP.ModularCountingPrinciplesCore
@@ -667,6 +670,7 @@ PNP.NaturalProofsBarrier
 PNP.NearMaxCircuitAndLinearBounds
 PNP.NegativeCertificates
 PNP.NegativeTranslation
+PNP.NonClassicalFregeFrontierAtlas
 PNP.NonCommutativeFormulaAndABPCore
 PNP.NonCommutativeFormulaIPSAndEFSim
 PNP.NullstellensatzInductionBoundsCore
