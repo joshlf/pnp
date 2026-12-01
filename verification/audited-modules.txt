@@ -360,6 +360,7 @@ PNP.DAGResolutionVerifier
 PNP.DAGResolutionWidthSize
 PNP.DAGResolutionWordCore
 PNP.DantchevMartinRhodesWeightedGameLB
+PNP.DashLSPlusSDPInterpolation
 PNP.DecoderResources
 PNP.DeficiencyLowerBoundsAndAutarkyDuality
 PNP.DeficiencyMUAndTreeResUB
@@ -576,7 +577,10 @@ PNP.KrajicekResKWPHPLowerBoundCore
 PNP.KrajicekResKWPHPSwitchCore
 PNP.KreiselNCI
 PNP.LJPropositional
+PNP.LSAndLSPlusDAGProofCore
+PNP.LSPlusExponentialSizeLowerBounds
 PNP.LSPlusProtectionAndPHPLowerBound
+PNP.LSPlusSemidefiniteCore
 PNP.LanguageTransport
 PNP.LeastNumberPrincipleSeparations
 PNP.LeivantMarionTieredPSpace
@@ -619,6 +623,7 @@ PNP.LinearAndInputResSeparations
 PNP.LocalCorrectness
 PNP.LongDistanceQResCore
 PNP.LovaszSchrijverPSDCore
+PNP.LovaszThetaSDPInterpolation
 PNP.MachineAlgebrizationBarrier
 PNP.MachineAlgebrizationCore
 PNP.MaltsevLinearCSPLowerBounds
@@ -804,6 +809,7 @@ PNP.ProofComplexityGeneratorsCore
 PNP.PropositionalLiarGamesCore
 PNP.PropositionalRamseyCore
 PNP.PudlakCuttingPlanesLowerBound
+PNP.PudlakDashLSFeasibleInterpolation
 PNP.PudlakFiniteConsistencyBounds
 PNP.PudlakFinitisticConsistencyBounds
 PNP.PudlakRealMonotoneCore
@@ -972,6 +978,7 @@ PNP.SelfReduciblePSPACE
 PNP.SemanticVsSyntacticCPSeparation
 PNP.SemanticVsSyntacticCuttingPlanes
 PNP.SemiAlgebraicIncomparabilityAtlas
+PNP.SemiDefiniteInterpolationHorizonAtlas
 PNP.SemiMonotoneKRWComposition
 PNP.SeqCPLSCombinators
 PNP.SeqCPLSPi1AndInd

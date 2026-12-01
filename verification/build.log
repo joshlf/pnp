@@ -1,16 +1,33 @@
-ℹ [4615/4665] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [4605/4672] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
   [apply] rwa [upd_ne _ _ rfl]
-✔ [4654/4665] Built PNP.ImplicitProofSystemsCore (10s)
-✔ [4655/4665] Built PNP.ImplicitResExponentialSpeedup (6.8s)
-✔ [4656/4665] Built PNP.ImplicitEFAndQuantifiedGBridge (3.6s)
-✔ [4657/4665] Built PNP.ImplicitProofComplexityAtlas (3.0s)
-✔ [4658/4665] Built PNP.ExpanderNWGeneratorTauCore (31s)
-✔ [4659/4665] Built PNP.ABRWDAGResGeneratorLowerBound (14s)
-✔ [4660/4665] Built PNP.ABRWAlgebraicGeneratorLowerBound (20s)
-✔ [4661/4665] Built PNP.ABRWAllFieldGeneratorLowerBound (19s)
-✔ [4662/4665] Built PNP.RazborovKernelGeneratorAtlas (4.8s)
-✔ [4663/4665] Built PNP (4.7s)
-ℹ [4664/4665] Built PNP.AxiomAudit (261s)
-info: PNP/AxiomAudit.lean:1203:0: AXIOM_AUDIT_OK declarations=503738 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (4665 jobs).
+✔ [4644/4672] Built PNP.LSAndLSPlusDAGProofCore (16s)
+✔ [4645/4672] Built PNP.LSPlusSemidefiniteCore (14s)
+✔ [4646/4672] Built PNP.VLMultiJobEngine (49s)
+✔ [4647/4672] Built PNP.PudlakDashLSFeasibleInterpolation (20s)
+✔ [4648/4672] Built PNP.VLMultiJobExtractors (16s)
+✔ [4649/4672] Built PNP.DashLSPlusSDPInterpolation (14s)
+✔ [4650/4672] Built PNP.LovaszThetaSDPInterpolation (13s)
+✔ [4651/4672] Built PNP.LSPlusExponentialSizeLowerBounds (5.0s)
+✔ [4652/4672] Built PNP.SemiDefiniteInterpolationHorizonAtlas (4.4s)
+✔ [4653/4672] Built PNP.VNC1ToVLWalkCore (34s)
+✔ [4654/4672] Built PNP.VNC1ToVLWalkExec (58s)
+✔ [4655/4672] Built PNP.VNC1ToVLTreeWalkCore (48s)
+✔ [4656/4672] Built PNP.VNC1ToVLTreeWalkExec (38s)
+✔ [4657/4672] Built PNP.VNC1ToVLTreeWalkLockstep (86s)
+✔ [4658/4672] Built PNP.VNC1ToVLTreeWalkInd (64s)
+✔ [4659/4672] Built PNP.VNC1ToVLTreeWalk (27s)
+✔ [4660/4672] Built PNP.VLVNLSecondOrderCore (3.1s)
+✔ [4661/4672] Built PNP.VLAndVNLGraphPacking (18s)
+✔ [4662/4672] Built PNP.VLAndVNLCharacterizations (11s)
+✔ [4663/4672] Built PNP.VLAndVNLWitnessingCore (3.1s)
+✔ [4664/4672] Built PNP.CookNguyenSevenTierLatticeAtlas (3.4s)
+✔ [4665/4672] Built PNP.SecondOrderTFNPWitnessingAtlas (3.1s)
+✔ [4666/4672] Built PNP.FormulaEvalAndNC1Atlas (4.7s)
+✔ [4667/4672] Built PNP.TC0SizeHierarchyAndBarrierBridge (17s)
+✔ [4668/4672] Built PNP.TC0AmplificationAndFrontierAtlas (4.7s)
+✔ [4669/4672] Built PNP.TC0WireVsGateFrontierAtlas (5.3s)
+✔ [4670/4672] Built PNP (5.9s)
+ℹ [4671/4672] Built PNP.AxiomAudit (264s)
+info: PNP/AxiomAudit.lean:1210:0: AXIOM_AUDIT_OK declarations=505700 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (4672 jobs).

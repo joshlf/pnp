@@ -116,13 +116,32 @@ def VLJobSpec.initAt (job : VLJobSpec) (k u : Nat) : SigmaB0Form :=
 def VLJobSpec.stepAt (job : VLJobSpec) (k u v : Nat) : SigmaB0Form :=
   ((job.step.substNum job.kVar (.var k)).substNum job.uVar (.var u)).substNum job.vVar (.var v)
 
+private theorem job_props (job : VLJobSpec) :
+    job.kTerm.maxVar ≤ job.maxNumVar ∧ job.vTerm.maxVar ≤ job.maxNumVar ∧
+    job.sTerm.maxVar ≤ job.maxNumVar ∧ job.kVar ≤ job.maxNumVar ∧
+    job.uVar ≤ job.maxNumVar ∧ job.vVar ≤ job.maxNumVar ∧
+    job.init.maxVar ≤ job.maxNumVar ∧ job.step.maxVar ≤ job.maxNumVar := by
+  have h1 : max job.kTerm.maxVar (max job.vTerm.maxVar job.sTerm.maxVar) ≤ job.maxNumVar :=
+    Nat.le_max_left _ _
+  have h2 : max (max job.kVar (max job.uVar job.vVar)) (max job.init.maxVar job.step.maxVar) ≤
+      job.maxNumVar := Nat.le_max_right _ _
+  have h1b := Nat.le_trans (Nat.le_max_right _ _) h1
+  have h2a := Nat.le_trans (Nat.le_max_left _ _) h2
+  have h2b := Nat.le_trans (Nat.le_max_right _ _) h2
+  have h2au := Nat.le_trans (Nat.le_max_right _ _) h2a
+  exact ⟨Nat.le_trans (Nat.le_max_left _ _) h1, Nat.le_trans (Nat.le_max_left _ _) h1b,
+    Nat.le_trans (Nat.le_max_right _ _) h1b, Nat.le_trans (Nat.le_max_left _ _) h2a,
+    Nat.le_trans (Nat.le_max_left _ _) h2au, Nat.le_trans (Nat.le_max_right _ _) h2au,
+    Nat.le_trans (Nat.le_max_left _ _) h2b, Nat.le_trans (Nat.le_max_right _ _) h2b⟩
+
 /-- `SameArithShapeEnv` linking `job.init` under `kVar ↦ k, uVar ↦ u` to `job.initAt k u`. -/
 theorem VLJobSpec.initAt_shape (job : VLJobSpec) {A : List SigmaB0Form} (k u : Nat)
     (hk : job.maxNumVar < k) :
     SameArithShapeEnv A
       (updateEnv (updateEnv NumTerm.var job.kVar (.var k)) job.uVar (.var u))
       NumTerm.var job.init (job.initAt k u) := by
-  have hk_ne_u : k ≠ job.uVar := by dsimp only [VLJobSpec.maxNumVar] at hk; omega
+  have hp := job_props job
+  have hk_ne_u : k ≠ job.uVar := Nat.ne_of_gt (Nat.lt_of_le_of_lt hp.2.2.2.2.1 hk)
   have h1 := sameArithShapeEnv_substVar (A := A) job.kVar k job.init
     (updateEnv NumTerm.var job.uVar (.var u))
   rw [updateEnv_ne _ _ hk_ne_u, updateEnv_swap_term (Ne.symm job.vars_distinct.1)] at h1
@@ -138,9 +157,10 @@ theorem VLJobSpec.stepAt_shape (job : VLJobSpec) {A : List SigmaB0Form} (k u v :
       (updateEnv (updateEnv (updateEnv NumTerm.var job.kVar (.var k))
         job.uVar (.var u)) job.vVar (.var v))
       NumTerm.var job.step (job.stepAt k u v) := by
-  have hk_ne_u : k ≠ job.uVar := by dsimp only [VLJobSpec.maxNumVar] at hk; omega
-  have hk_ne_v : k ≠ job.vVar := by dsimp only [VLJobSpec.maxNumVar] at hk; omega
-  have hu_ne_v : u ≠ job.vVar := by dsimp only [VLJobSpec.maxNumVar] at hu; omega
+  have hp := job_props job
+  have hk_ne_u : k ≠ job.uVar := Nat.ne_of_gt (Nat.lt_of_le_of_lt hp.2.2.2.2.1 hk)
+  have hk_ne_v : k ≠ job.vVar := Nat.ne_of_gt (Nat.lt_of_le_of_lt hp.2.2.2.2.2.1 hk)
+  have hu_ne_v : u ≠ job.vVar := Nat.ne_of_gt (Nat.lt_of_le_of_lt hp.2.2.2.2.2.1 hu)
   let eUV := updateEnv (updateEnv NumTerm.var job.uVar (.var u)) job.vVar (.var v)
   have h1 := sameArithShapeEnv_substVar (A := A) job.kVar k job.step eUV
   have h1k : eUV k = .var k := by
@@ -289,24 +309,6 @@ theorem packedSpec_hasStrVar (job : VLJobSpec) (Z : Nat) (hZ : job.hasStrVar Z =
   dsimp only [VLFuncGraphSpec.hasStrVar, packedSpec, packedA, packedT, packedR,
     packedStepAt, packedBranches, packedIdx, packedQ, SigmaB0Form.hasStrVar, NumTerm.hasStrVar]
   simp [hZ.1.1.1.1, hZ.1.1.1.2, hZ.1.1.2, hZ.1.2, hZ.2]
-
-private theorem job_props (job : VLJobSpec) :
-    job.kTerm.maxVar ≤ job.maxNumVar ∧ job.vTerm.maxVar ≤ job.maxNumVar ∧
-    job.sTerm.maxVar ≤ job.maxNumVar ∧ job.kVar ≤ job.maxNumVar ∧
-    job.uVar ≤ job.maxNumVar ∧ job.vVar ≤ job.maxNumVar ∧
-    job.init.maxVar ≤ job.maxNumVar ∧ job.step.maxVar ≤ job.maxNumVar := by
-  have h1 : max job.kTerm.maxVar (max job.vTerm.maxVar job.sTerm.maxVar) ≤ job.maxNumVar :=
-    Nat.le_max_left _ _
-  have h2 : max (max job.kVar (max job.uVar job.vVar)) (max job.init.maxVar job.step.maxVar) ≤
-      job.maxNumVar := Nat.le_max_right _ _
-  have h1b := Nat.le_trans (Nat.le_max_right _ _) h1
-  have h2a := Nat.le_trans (Nat.le_max_left _ _) h2
-  have h2b := Nat.le_trans (Nat.le_max_right _ _) h2
-  have h2au := Nat.le_trans (Nat.le_max_right _ _) h2a
-  exact ⟨Nat.le_trans (Nat.le_max_left _ _) h1, Nat.le_trans (Nat.le_max_left _ _) h1b,
-    Nat.le_trans (Nat.le_max_right _ _) h1b, Nat.le_trans (Nat.le_max_left _ _) h2a,
-    Nat.le_trans (Nat.le_max_left _ _) h2au, Nat.le_trans (Nat.le_max_right _ _) h2au,
-    Nat.le_trans (Nat.le_max_left _ _) h2b, Nat.le_trans (Nat.le_max_right _ _) h2b⟩
 
 private theorem packedBranchesAt_shape (job : VLJobSpec) {A : List SigmaB0Form}
     (k r u w2 : Nat) (s1 : NumTerm)
@@ -761,6 +763,80 @@ theorem packedSpec_maxNumVar_ge (job : VLJobSpec) :
     Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _)
   exact hv
 
+private theorem packedSpec_uVar_lt (job : VLJobSpec) :
+    (packedSpec job).uVar < (packedSpec job).maxNumVar :=
+  Nat.lt_of_lt_of_le (Nat.lt_succ_self _) (packedSpec_maxNumVar_ge job)
+
+private theorem packedR_maxVar_le (job : VLJobSpec) :
+    (packedR job).maxVar ≤ job.maxNumVar := by
+  have hs := (job_props job).2.2.1
+  dsimp only [packedR, NumTerm.maxVar]
+  exact Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨hs, Nat.zero_le _⟩, Nat.zero_le _⟩
+
+private theorem packedT_maxVar_le (job : VLJobSpec) :
+    (packedT job).maxVar ≤ job.maxNumVar := by
+  have hk := (job_props job).1
+  dsimp only [packedT, NumTerm.maxVar]
+  exact Nat.max_le.mpr ⟨hk, packedR_maxVar_le job⟩
+
+private theorem packedA_maxVar_le (job : VLJobSpec) :
+    (packedA job).maxVar ≤ job.maxNumVar := by
+  have hv := (job_props job).2.1
+  dsimp only [packedA, NumTerm.maxVar]
+  exact Nat.max_le.mpr ⟨packedT_maxVar_le job, hv⟩
+
+private def v0_pair_decode_elim {Γ Δ : List SigmaB0Form} (w : Nat) (tA tB : NumTerm) (bnd : Nat)
+    (hA : tA.maxVar ≤ bnd) (hB : tB.maxVar ≤ bnd) (hw : w ≤ bnd)
+    (hm : SigmaB0Form.lt (.var w) (.mul tA tB) ∈ Γ)
+    (h : ∀ q u, bnd + 2 < q → q < u →
+      V0ExtProof (.eq (.var w) (.add (.mul (.var q) tB) (.var u)) ::
+        .lt (.var q) tA :: .lt (.var u) tB :: Γ) Δ) :
+    V0ExtProof Γ Δ := by
+  let q0 := max (NumTerm.var w).maxVar (max tA.maxVar tB.maxVar) + 1
+  let u0 := q0 + 1
+  have hq0B : tB.maxVar < q0 := by dsimp only [q0]; omega
+  have hu0B : tB.maxVar < u0 := Nat.lt_trans hq0B (Nat.lt_succ_self _)
+  have hwq0 : w ≠ q0 := by dsimp only [q0, NumTerm.maxVar]; omega
+  have hwu0 : w ≠ u0 := by dsimp only [u0, q0, NumTerm.maxVar]; omega
+  have hqu0 : q0 ≠ u0 := Nat.ne_of_lt (Nat.lt_succ_self _)
+  have hbnd : u0 ≤ bnd + 2 := by dsimp only [u0, q0, NumTerm.maxVar]; omega
+  refine v0CutW (.bEx q0 tA (.bEx u0 tB (.eq (.var w) (.add (.mul (.var q0) tB) (.var u0)))))
+    (v0_pair_decode (.var w) tA tB) (v0MemCons hm v0MemNil) ?_
+  refine v0BExElimBnd q0 tA _ (bnd + 2)
+    (fun q => .bEx u0 tB (.eq (.var w) (.add (.mul (.var q) tB) (.var u0))))
+    (fun q hq => ⟨fun ρ L _ => evalSub_upd_fresh q0 (t := tB) hq0B (.var q) ρ L,
+      fun su ρ L _ => by
+        have hV := evalSub_congr_maxVar (updateEnv (updateEnv NumTerm.var q0 (.var q)) u0 su)
+          (updateEnv NumTerm.var u0 su) ρ L tB fun y hy => by
+            have hyq : y ≠ q0 := Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hq0B)
+            have hyu : y ≠ u0 := Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hu0B)
+            rw [updateEnv_ne _ _ hyu, updateEnv_ne _ _ hyq, updateEnv_ne _ _ hyu]
+        have hq_ne_u : q ≠ u0 := Nat.ne_of_gt (Nat.lt_of_le_of_lt hbnd hq)
+        show (updateEnv (updateEnv NumTerm.var q0 (.var q)) u0 su w).evalLen ρ L =
+            (updateEnv (updateEnv NumTerm.var q0 (.var q)) u0 su q0).evalLen ρ L *
+              evalSub (updateEnv (updateEnv NumTerm.var q0 (.var q)) u0 su) ρ L tB +
+              (updateEnv (updateEnv NumTerm.var q0 (.var q)) u0 su u0).evalLen ρ L ↔
+          (updateEnv NumTerm.var u0 su w).evalLen ρ L =
+            (updateEnv NumTerm.var u0 su q).evalLen ρ L *
+              evalSub (updateEnv NumTerm.var u0 su) ρ L tB +
+              (updateEnv NumTerm.var u0 su u0).evalLen ρ L
+        rw [hV, updateEnv_ne _ _ hwu0, updateEnv_ne _ _ hwq0,
+            updateEnv_ne _ _ hqu0, updateEnv_same, updateEnv_same,
+            updateEnv_ne _ _ hwu0, updateEnv_ne _ _ hq_ne_u, updateEnv_same]⟩)
+    (fun q hq => v0SwapL _ _ ?_)
+  refine v0BExElimBnd u0 tB _ q
+    (fun u => .eq (.var w) (.add (.mul (.var q) tB) (.var u)))
+    (fun u hu ρ L _ => by
+      have hV := evalSub_upd_fresh u0 (t := tB) hu0B (.var u) ρ L
+      have hq_ne_u : q ≠ u0 := Nat.ne_of_gt (Nat.lt_of_le_of_lt hbnd hq)
+      show (updateEnv NumTerm.var u0 (.var u) w).evalLen ρ L =
+          (updateEnv NumTerm.var u0 (.var u) q).evalLen ρ L *
+            evalSub (updateEnv NumTerm.var u0 (.var u)) ρ L tB +
+            (updateEnv NumTerm.var u0 (.var u) u0).evalLen ρ L ↔
+        ρ w = ρ q * tB.evalLen ρ L + ρ u
+      rw [hV, updateEnv_ne _ _ hwu0, updateEnv_ne _ _ hq_ne_u, updateEnv_same]; rfl)
+    (fun u hu => v0WL (h q u hq hu) (by v0m))
+
 private def v0_packedIdx_lt (job : VLJobSpec) (k r x : NumTerm) :
     V0ExtProof [.lt k job.kTerm, .lt r (packedR job), .lt x job.vTerm]
       [.lt (packedIdx job k r x) (packedA job)] := by
@@ -1040,6 +1116,65 @@ private def v0_packedStep_elim {Γ Δ : List SigmaB0Form} (job : VLJobSpec)
           (packedBranchesAt job k r u (.var w2))
           (v0WL (hbody k r u hk hr hu) (by v0m))) (by v0m))
 
+private def v0_funcPath_packed_elim {Γ Δ : List SigmaB0Form} (job : VLJobSpec) (P : Nat)
+    (τ v2 bnd : Nat)
+    (hτM : (packedSpec job).maxNumVar + 1 < τ)
+    (hv2M : (packedSpec job).maxNumVar + 1 < v2)
+    (hτB : τ ≤ bnd)
+    (hFP : funcPathForm (packedSpec job) P ∈ Γ)
+    (hτT : SigmaB0Form.lt (.var τ) (packedT job) ∈ Γ)
+    (hv2A : SigmaB0Form.lt (.var v2) (packedA job) ∈ Γ)
+    (hMem : SigmaB0Form.mem (.add (.mul (.add (.var τ) .one) (packedA job)) (.var v2)) P ∈ Γ)
+    (h : ∀ w1 k1 r1 u1,
+      bnd < w1 → w1 < k1 → k1 < r1 → r1 < u1 →
+      V0ExtProof (.lt (.var k1) job.kTerm :: .lt (.var r1) (packedR job) ::
+        .lt (.var u1) job.vTerm ::
+        .eq (.var w1) (packedIdx job (.var k1) (.var r1) (.var u1)) ::
+        packedBranchesAt job k1 r1 u1 (.var v2) ::
+        .mem (.add (.mul (.var τ) (packedA job)) (.var w1)) P :: Γ) Δ) :
+    V0ExtProof Γ Δ := by
+  have hm := packedSpec_maxNumVar_ge job
+  have hu := packedSpec_uVar_lt job
+  have hAm : (packedSpec job).aTerm.maxVar < (packedSpec job).uVar :=
+    Nat.lt_of_lt_of_le (packedSpec job).aTerm_fresh (Nat.min_le_left _ _)
+  let spec := packedSpec job
+  let rhsStep := SigmaB0Form.bEx spec.uVar spec.aTerm
+    (.and (.mem (.add (.mul (.var τ) spec.aTerm) (.var spec.uVar)) P)
+      (spec.step.substNum spec.vVar (.var v2)))
+  refine v0Cut1 rhsStep
+    (v0IffMP (.mem (.add (.mul (.add (.var τ) .one) (packedA job)) (.var v2)) P) rhsStep
+      (v0WL (v0_funcPath_step spec P τ v2 hτM hv2M)
+        (v0MemCons hFP (v0MemCons hτT (v0MemCons hv2A v0MemNil))))
+      (v0W (.ax (.mem (.add (.mul (.add (.var τ) .one) (packedA job)) (.var v2)) P))
+        (v0MemCons hMem v0MemNil) (by v0m))) ?_
+  refine v0BExElimBnd spec.uVar spec.aTerm _ bnd
+    (fun w1 => .and (.mem (.add (.mul (.var τ) spec.aTerm) (.var w1)) P) (spec.stepAt w1 v2))
+    (fun w1 hw1 => ⟨⟨rfl, fun ρ L _ => by
+      have hA := evalSub_upd_fresh spec.uVar (t := spec.aTerm) hAm (.var w1) ρ L
+      have hτu : τ ≠ spec.uVar := Nat.ne_of_gt (Nat.lt_trans hu (Nat.lt_trans (Nat.lt_succ_self _) hτM))
+      show (updateEnv NumTerm.var spec.uVar (.var w1) τ).evalLen ρ L *
+          evalSub (updateEnv NumTerm.var spec.uVar (.var w1)) ρ L spec.aTerm +
+          (updateEnv NumTerm.var spec.uVar (.var w1) spec.uVar).evalLen ρ L =
+        ρ τ * spec.aTerm.evalLen ρ L + ρ w1
+      rw [hA, updateEnv_ne _ _ hτu, updateEnv_same]; rfl⟩,
+     by
+       have h2 := sameArithShapeEnv_substVar (A := []) spec.vVar v2 spec.step
+         (updateEnv NumTerm.var spec.uVar (.var w1))
+       have hv2u : v2 ≠ spec.uVar := Nat.ne_of_gt (Nat.lt_trans hu (Nat.lt_trans (Nat.lt_succ_self _) hv2M))
+       rw [updateEnv_ne _ _ hv2u] at h2
+       have hw1M : spec.maxNumVar < w1 :=
+         Nat.lt_trans (Nat.lt_trans (Nat.lt_succ_self _) hτM) (Nat.lt_of_le_of_lt hτB hw1)
+       have hv2M' : spec.maxNumVar < v2 := Nat.lt_trans (Nat.lt_succ_self _) hv2M
+       exact sameArithShapeEnv_trans (sameArithShapeEnv_symm' _ _ _ _ h2)
+         (spec.stepAt_shape w1 v2 hw1M hv2M')⟩)
+    fun w1 hw1 => ?_
+  refine v0SwapL _ _ (v0AndL _ _ (v0SwapL _ _ ?_))
+  have hw1M : spec.maxNumVar < w1 :=
+    Nat.lt_trans (Nat.lt_trans (Nat.lt_succ_self _) hτM) (Nat.lt_of_le_of_lt hτB hw1)
+  have hv2M' : spec.maxNumVar < v2 := Nat.lt_trans (Nat.lt_succ_self _) hv2M
+  exact v0_packedStep_elim job w1 v2 w1 hw1M hv2M' (Nat.le_trans hm (Nat.le_of_lt hw1M))
+    fun k1 r1 u1 hk1 hr1 hu1 => v0WL (h w1 k1 r1 u1 hw1 hk1 hr1 hu1) (by v0m)
+
 /-- Binds any numeric term `t` to a fresh variable `z > bound` via `.eq (.var z) t` on the LHS. -/
 def v0LetTerm {Γ Δ : List SigmaB0Form} (t : NumTerm) (bound : Nat)
     (hbody : ∀ z, bound < z → V0ExtProof (.eq (.var z) t :: Γ) Δ) :
@@ -1303,94 +1438,15 @@ def packedStep_tot (job : VLJobSpec)
       [.bEx (packedSpec job).vVar (packedSpec job).aTerm
         ((packedSpec job).step.substNum (packedSpec job).uVar (.var w1))] := by
   have hm := packedSpec_maxNumVar_ge job
-  let d1 := v0_pair_decode (.var w1) (packedT job) job.vTerm
-  let q0 := max (NumTerm.var w1).maxVar (max (packedT job).maxVar job.vTerm.maxVar) + 1
-  let u0 := q0 + 1
-  refine v0Cut1 (.bEx q0 (packedT job) (.bEx u0 job.vTerm
-      (.eq (.var w1) (.add (.mul (.var q0) job.vTerm) (.var u0)))))
-    d1 ?_
-  refine v0BExElimBnd q0 (packedT job) _ (max w1 (max (packedSpec job).maxNumVar u0))
-    (fun q => .bEx u0 job.vTerm (.eq (.var w1) (.add (.mul (.var q) job.vTerm) (.var u0))))
-    (fun q hq => ⟨fun ρ L _ => evalSub_upd_fresh q0 (t := job.vTerm)
-        (by dsimp only [q0]; omega) (.var q) ρ L,
-      fun su ρ L _ => by
-        have hV := evalSub_congr_maxVar (updateEnv (updateEnv NumTerm.var q0 (.var q)) u0 su)
-          (updateEnv NumTerm.var u0 su) ρ L job.vTerm fun y hy => by
-            rw [updateEnv_ne _ _ (by dsimp only [u0, q0]; omega),
-                updateEnv_ne _ _ (by dsimp only [q0]; omega),
-                updateEnv_ne _ _ (by dsimp only [u0, q0]; omega)]
-        have hw1q0 : w1 ≠ q0 := by dsimp only [q0, NumTerm.maxVar]; omega
-        have hw1u0 : w1 ≠ u0 := by dsimp only [u0, q0, NumTerm.maxVar]; omega
-        have hqu0 : q ≠ u0 := by omega
-        show (updateEnv (updateEnv NumTerm.var q0 (.var q)) u0 su w1).evalLen ρ L =
-            (updateEnv (updateEnv NumTerm.var q0 (.var q)) u0 su q0).evalLen ρ L *
-              evalSub (updateEnv (updateEnv NumTerm.var q0 (.var q)) u0 su) ρ L job.vTerm +
-              (updateEnv (updateEnv NumTerm.var q0 (.var q)) u0 su u0).evalLen ρ L ↔
-          (updateEnv NumTerm.var u0 su w1).evalLen ρ L =
-            (updateEnv NumTerm.var u0 su q).evalLen ρ L *
-              evalSub (updateEnv NumTerm.var u0 su) ρ L job.vTerm +
-              (updateEnv NumTerm.var u0 su u0).evalLen ρ L
-        rw [hV, updateEnv_ne _ _ hw1u0, updateEnv_ne _ _ hw1q0,
-            updateEnv_ne _ _ (by dsimp only [u0]; omega), updateEnv_same, updateEnv_same,
-            updateEnv_ne _ _ hw1u0, updateEnv_ne _ _ hqu0, updateEnv_same]⟩)
-    (fun q hq => v0SwapL _ _ ?_)
-  refine v0BExElimBnd u0 job.vTerm _ (max q (max w1 (max (packedSpec job).maxNumVar u0)))
-    (fun u => .eq (.var w1) (.add (.mul (.var q) job.vTerm) (.var u)))
-    (fun u hu ρ L _ => by
-      have hV := evalSub_upd_fresh u0 (t := job.vTerm) (by dsimp only [u0, q0]; omega) (.var u) ρ L
-      have hw1u0 : w1 ≠ u0 := by dsimp only [u0, q0, NumTerm.maxVar]; omega
-      have hqu0 : q ≠ u0 := by omega
-      show (updateEnv NumTerm.var u0 (.var u) w1).evalLen ρ L =
-          (updateEnv NumTerm.var u0 (.var u) q).evalLen ρ L *
-            evalSub (updateEnv NumTerm.var u0 (.var u)) ρ L job.vTerm +
-            (updateEnv NumTerm.var u0 (.var u) u0).evalLen ρ L ↔
-        ρ w1 = ρ q * job.vTerm.evalLen ρ L + ρ u
-      rw [hV, updateEnv_ne _ _ hw1u0, updateEnv_ne _ _ hqu0, updateEnv_same]; rfl)
-    (fun u hu => ?_)
-  let d2 := v0_pair_decode (.var q) job.kTerm (packedR job)
-  let k0 := max (NumTerm.var q).maxVar (max job.kTerm.maxVar (packedR job).maxVar) + 1
-  let r0 := k0 + 1
-  refine v0CutW (.bEx k0 job.kTerm (.bEx r0 (packedR job)
-      (.eq (.var q) (.add (.mul (.var k0) (packedR job)) (.var r0)))))
-    d2 (by v0m) ?_
-  refine v0BExElimBnd k0 job.kTerm _ (max u (max q (max w1 (max (packedSpec job).maxNumVar r0))))
-    (fun k => .bEx r0 (packedR job) (.eq (.var q) (.add (.mul (.var k) (packedR job)) (.var r0))))
-    (fun k hk => ⟨fun ρ L _ => evalSub_upd_fresh k0 (t := packedR job)
-        (by dsimp only [k0]; omega) (.var k) ρ L,
-      fun sr ρ L _ => by
-        have hR := evalSub_congr_maxVar (updateEnv (updateEnv NumTerm.var k0 (.var k)) r0 sr)
-          (updateEnv NumTerm.var r0 sr) ρ L (packedR job) fun y hy => by
-            rw [updateEnv_ne _ _ (by dsimp only [r0, k0]; omega),
-                updateEnv_ne _ _ (by dsimp only [k0]; omega),
-                updateEnv_ne _ _ (by dsimp only [r0, k0]; omega)]
-        have hqk0 : q ≠ k0 := by dsimp only [k0, NumTerm.maxVar]; omega
-        have hqr0 : q ≠ r0 := by dsimp only [r0, k0, NumTerm.maxVar]; omega
-        have hkr0 : k ≠ r0 := by omega
-        show (updateEnv (updateEnv NumTerm.var k0 (.var k)) r0 sr q).evalLen ρ L =
-            (updateEnv (updateEnv NumTerm.var k0 (.var k)) r0 sr k0).evalLen ρ L *
-              evalSub (updateEnv (updateEnv NumTerm.var k0 (.var k)) r0 sr) ρ L (packedR job) +
-              (updateEnv (updateEnv NumTerm.var k0 (.var k)) r0 sr r0).evalLen ρ L ↔
-          (updateEnv NumTerm.var r0 sr q).evalLen ρ L =
-            (updateEnv NumTerm.var r0 sr k).evalLen ρ L *
-              evalSub (updateEnv NumTerm.var r0 sr) ρ L (packedR job) +
-              (updateEnv NumTerm.var r0 sr r0).evalLen ρ L
-        rw [hR, updateEnv_ne _ _ hqr0, updateEnv_ne _ _ hqk0,
-            updateEnv_ne _ _ (by dsimp only [r0]; omega), updateEnv_same, updateEnv_same,
-            updateEnv_ne _ _ hqr0, updateEnv_ne _ _ hkr0, updateEnv_same]⟩)
-    (fun k hk => v0SwapL _ _ ?_)
-  refine v0BExElimBnd r0 (packedR job) _ (max k (max u (max q (max w1 (max (packedSpec job).maxNumVar r0)))))
-    (fun r => .eq (.var q) (.add (.mul (.var k) (packedR job)) (.var r)))
-    (fun r hr ρ L _ => by
-      have hR := evalSub_upd_fresh r0 (t := packedR job) (by dsimp only [r0, k0]; omega) (.var r) ρ L
-      have hqr0 : q ≠ r0 := by dsimp only [r0, k0, NumTerm.maxVar]; omega
-      have hkr0 : k ≠ r0 := by omega
-      show (updateEnv NumTerm.var r0 (.var r) q).evalLen ρ L =
-          (updateEnv NumTerm.var r0 (.var r) k).evalLen ρ L *
-            evalSub (updateEnv NumTerm.var r0 (.var r)) ρ L (packedR job) +
-            (updateEnv NumTerm.var r0 (.var r) r0).evalLen ρ L ↔
-        ρ q = ρ k * (packedR job).evalLen ρ L + ρ r
-      rw [hR, updateEnv_ne _ _ hqr0, updateEnv_ne _ _ hkr0, updateEnv_same]; rfl)
-    (fun r hr => ?_)
+  have hw1J : job.maxNumVar ≤ w1 :=
+    Nat.le_of_lt (Nat.lt_of_le_of_lt (Nat.le_trans (Nat.le_add_right _ 3) hm) hw1)
+  refine v0_pair_decode_elim w1 (packedT job) job.vTerm w1
+    (Nat.le_trans (packedT_maxVar_le job) hw1J)
+    (Nat.le_trans (job_props job).2.1 hw1J) (Nat.le_refl w1) v0InHead fun q u hq hu => ?_
+  have hqJ : job.maxNumVar ≤ q := Nat.le_trans hw1J (Nat.le_of_lt (by omega))
+  refine v0_pair_decode_elim q job.kTerm (packedR job) q
+    (Nat.le_trans (job_props job).1 hqJ) (Nat.le_trans (packedR_maxVar_le job) hqJ)
+    (Nat.le_refl q) (v0InTail v0InHead) fun k r hk hr => ?_
   refine v0Cut1 (.eq (.var w1) (packedIdx job (.var k) (.var r) (.var u)))
     (v0Arith2 (.eq (.var w1) (.add (.mul (.var q) job.vTerm) (.var u)))
       (.eq (.var q) (.add (.mul (.var k) (packedR job)) (.var r)))
@@ -1838,6 +1894,103 @@ private def v0_packedClock_base (job : VLJobSpec) (P B : Nat)
                 Nat.mul_le_mul_right _ hqp
               omega)))
 
+private theorem packedClock_bAll_shape1 (job : VLJobSpec) (P B : Nat) (τTerm qTerm : NumTerm)
+    (hAB : (packedA job).maxVar ≤ B) (hVB : job.vTerm.maxVar ≤ B)
+    (hτB : τTerm.maxVar ≤ max B τTerm.maxVar)
+    (hQ : ∀ (s : NumTerm) (ρ L : Nat → Nat),
+      evalSub (updateEnv NumTerm.var (max B τTerm.maxVar + 2) s) ρ L qTerm = qTerm.evalLen ρ L) :
+    let q0 := max B τTerm.maxVar + 1
+    let u0 := q0 + 1
+    SameArithShapeEnv [] (updateEnv NumTerm.var q0 qTerm) NumTerm.var
+      (SigmaB0Form.bAll u0 job.vTerm
+        (.imp (.mem (.add (.mul τTerm (packedA job)) (.add (.mul (.var q0) job.vTerm) (.var u0))) P)
+          (.eq (.var q0) τTerm)))
+      (SigmaB0Form.bAll u0 job.vTerm
+        (.imp (.mem (.add (.mul τTerm (packedA job)) (.add (.mul qTerm job.vTerm) (.var u0))) P)
+          (.eq qTerm τTerm))) := by
+  let q0 := max B τTerm.maxVar + 1; let u0 := q0 + 1
+  have hAq0 : (packedA job).maxVar < q0 := Nat.lt_succ_of_le (Nat.le_trans hAB (Nat.le_max_left _ _))
+  have hVq0 : job.vTerm.maxVar < q0 := Nat.lt_succ_of_le (Nat.le_trans hVB (Nat.le_max_left _ _))
+  have hτq0 : τTerm.maxVar < q0 := Nat.lt_succ_of_le hτB
+  have hAu0 : (packedA job).maxVar < u0 := Nat.lt_trans hAq0 (Nat.lt_succ_self _)
+  have hVu0 : job.vTerm.maxVar < u0 := Nat.lt_trans hVq0 (Nat.lt_succ_self _)
+  have hτu0 : τTerm.maxVar < u0 := Nat.lt_trans hτq0 (Nat.lt_succ_self _)
+  have hqu0 : q0 ≠ u0 := Nat.ne_of_lt (Nat.lt_succ_self _)
+  refine ⟨fun ρ L _ => evalSub_upd_fresh q0 (t := job.vTerm) hVq0 qTerm ρ L, fun su => ⟨⟨rfl, fun ρ L _ => by
+    let eL := updateEnv (updateEnv NumTerm.var q0 qTerm) u0 su
+    let eR := updateEnv NumTerm.var u0 su
+    have hτ1 := evalSub_congr_maxVar eL eR ρ L τTerm fun y hy => by
+      dsimp only [eL, eR]
+      rw [updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hτu0)),
+          updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hτq0)),
+          updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hτu0))]
+    have hA1 := evalSub_congr_maxVar eL eR ρ L (packedA job) fun y hy => by
+      dsimp only [eL, eR]
+      rw [updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hAu0)),
+          updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hAq0)),
+          updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hAu0))]
+    have hV1 := evalSub_congr_maxVar eL eR ρ L job.vTerm fun y hy => by
+      dsimp only [eL, eR]
+      rw [updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hVu0)),
+          updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hVq0)),
+          updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hVu0))]
+    have hQ1 := hQ su ρ L
+    show evalSub eL ρ L τTerm * evalSub eL ρ L (packedA job) +
+        ((eL q0).evalLen ρ L * evalSub eL ρ L job.vTerm + (eL u0).evalLen ρ L) =
+      evalSub eR ρ L τTerm * evalSub eR ρ L (packedA job) +
+        (evalSub eR ρ L qTerm * evalSub eR ρ L job.vTerm + (eR u0).evalLen ρ L)
+    dsimp only [eL, eR] at hτ1 hA1 hV1 ⊢
+    rw [hτ1, hA1, hV1, hQ1, updateEnv_ne _ _ hqu0, updateEnv_same, updateEnv_same, updateEnv_same]⟩,
+   fun ρ L _ => by
+    have hτ1 := evalSub_congr_maxVar (updateEnv (updateEnv NumTerm.var q0 qTerm) u0 su)
+      (updateEnv NumTerm.var u0 su) ρ L τTerm fun y hy => by
+        rw [updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hτu0)),
+            updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hτq0)),
+            updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hτu0))]
+    have hQ1 := hQ su ρ L
+    show (updateEnv (updateEnv NumTerm.var q0 qTerm) u0 su q0).evalLen ρ L =
+        evalSub (updateEnv (updateEnv NumTerm.var q0 qTerm) u0 su) ρ L τTerm ↔
+      evalSub (updateEnv NumTerm.var u0 su) ρ L qTerm = evalSub (updateEnv NumTerm.var u0 su) ρ L τTerm
+    rw [hτ1, hQ1, updateEnv_ne _ _ hqu0, updateEnv_same]⟩⟩
+
+private theorem packedClock_bAll_shape2 (job : VLJobSpec) (P B : Nat) (τTerm qTerm uTerm : NumTerm)
+    (hAB : (packedA job).maxVar ≤ B) (hVB : job.vTerm.maxVar ≤ B)
+    (hτB : τTerm.maxVar ≤ max B τTerm.maxVar)
+    (hQ : ∀ (ρ L : Nat → Nat),
+      evalSub (updateEnv NumTerm.var (max B τTerm.maxVar + 2) uTerm) ρ L qTerm = qTerm.evalLen ρ L) :
+    let u0 := max B τTerm.maxVar + 2
+    SameArithShapeEnv [] (updateEnv NumTerm.var u0 uTerm) NumTerm.var
+      (.imp (.mem (.add (.mul τTerm (packedA job)) (.add (.mul qTerm job.vTerm) (.var u0))) P)
+        (.eq qTerm τTerm))
+      (.imp (.mem (.add (.mul τTerm (packedA job)) (.add (.mul qTerm job.vTerm) uTerm)) P)
+        (.eq qTerm τTerm)) := by
+  let u0 := max B τTerm.maxVar + 2
+  have hAu0 : (packedA job).maxVar < u0 :=
+    Nat.lt_trans (Nat.lt_succ_of_le (Nat.le_trans hAB (Nat.le_max_left _ _))) (Nat.lt_succ_self _)
+  have hVu0 : job.vTerm.maxVar < u0 :=
+    Nat.lt_trans (Nat.lt_succ_of_le (Nat.le_trans hVB (Nat.le_max_left _ _))) (Nat.lt_succ_self _)
+  have hτu0 : τTerm.maxVar < u0 := Nat.lt_trans (Nat.lt_succ_of_le hτB) (Nat.lt_succ_self _)
+  refine ⟨⟨rfl, fun ρ L _ => by
+    have hτ1 := evalSub_upd_fresh u0 (t := τTerm) hτu0 uTerm ρ L
+    have hA1 := evalSub_upd_fresh u0 (t := packedA job) hAu0 uTerm ρ L
+    have hQ1 := hQ ρ L
+    have hV1 := evalSub_upd_fresh u0 (t := job.vTerm) hVu0 uTerm ρ L
+    show evalSub (updateEnv NumTerm.var u0 uTerm) ρ L τTerm *
+        evalSub (updateEnv NumTerm.var u0 uTerm) ρ L (packedA job) +
+        (evalSub (updateEnv NumTerm.var u0 uTerm) ρ L qTerm *
+          evalSub (updateEnv NumTerm.var u0 uTerm) ρ L job.vTerm +
+          (updateEnv NumTerm.var u0 uTerm u0).evalLen ρ L) =
+      τTerm.evalLen ρ L * (packedA job).evalLen ρ L +
+        (qTerm.evalLen ρ L * job.vTerm.evalLen ρ L + uTerm.evalLen ρ L)
+    rw [hτ1, hA1, hQ1, hV1, updateEnv_same]⟩,
+   fun ρ L _ => by
+    have hτ1 := evalSub_upd_fresh u0 (t := τTerm) hτu0 uTerm ρ L
+    have hQ1 := hQ ρ L
+    show evalSub (updateEnv NumTerm.var u0 uTerm) ρ L qTerm =
+        evalSub (updateEnv NumTerm.var u0 uTerm) ρ L τTerm ↔
+      qTerm.evalLen ρ L = τTerm.evalLen ρ L
+    rw [hQ1, hτ1]⟩
+
 private def v0_packedClock_pair_step (job : VLJobSpec) (P B z q u : Nat)
     (hB : (packedSpec job).maxNumVar + 1 ≤ B) (hzB : B + 4 < z)
     (hq : max z (max (max B (NumTerm.var z).maxVar + 2)
@@ -1891,36 +2044,9 @@ private def v0_packedClock_pair_step (job : VLJobSpec) (P B z q u : Nat)
   refine v0CutW (.mem (.add (.mul (.add (.var z) .one) (packedA job)) (.var w2)) P)
     (v0MemEq (.add (.mul (.add (.var z) .one) (packedA job)) qu)
       (.add (.mul (.add (.var z) .one) (packedA job)) (.var w2)) P) (by v0m) ?_
-  let rhsStep := SigmaB0Form.bEx spec.uVar spec.aTerm
-    (.and (.mem (.add (.mul (.var z) spec.aTerm) (.var spec.uVar)) P)
-      (spec.step.substNum spec.vVar (.var w2)))
-  refine v0Cut1 rhsStep
-    (v0IffMP (.mem (.add (.mul (.add (.var z) .one) (packedA job)) (.var w2)) P) rhsStep
-      (v0WL (v0_funcPath_step spec P z w2 hzM hw2M) (by v0m))
-      (v0W (.ax (.mem (.add (.mul (.add (.var z) .one) (packedA job)) (.var w2)) P))
-        (by v0m) (by v0m))) ?_
-  refine v0BExElimBnd spec.uVar spec.aTerm _ (max w2 (max u (max q (max z u0))) + 1)
-    (fun w1 => .and (.mem (.add (.mul (.var z) spec.aTerm) (.var w1)) P) (spec.stepAt w1 w2))
-    (fun w1 hw1 => ⟨⟨rfl, fun ρ L _ => by
-      have hA := evalSub_upd_fresh spec.uVar (t := spec.aTerm)
-        (by have := spec.aTerm_fresh; omega) (.var w1) ρ L
-      have hzu : z ≠ spec.uVar := by dsimp only [VLFuncGraphSpec.maxNumVar] at hzM; omega
-      show (updateEnv NumTerm.var spec.uVar (.var w1) z).evalLen ρ L *
-          evalSub (updateEnv NumTerm.var spec.uVar (.var w1)) ρ L spec.aTerm +
-          (updateEnv NumTerm.var spec.uVar (.var w1) spec.uVar).evalLen ρ L =
-        ρ z * spec.aTerm.evalLen ρ L + ρ w1
-      rw [hA, updateEnv_ne _ _ hzu, updateEnv_same]; rfl⟩,
-     by
-       have h2 := sameArithShapeEnv_substVar (A := []) spec.vVar w2 spec.step
-         (updateEnv NumTerm.var spec.uVar (.var w1))
-       have hw2u : w2 ≠ spec.uVar := by dsimp only [VLFuncGraphSpec.maxNumVar] at hw2M; omega
-       rw [updateEnv_ne _ _ hw2u] at h2
-       exact sameArithShapeEnv_trans (sameArithShapeEnv_symm' _ _ _ _ h2)
-         (spec.stepAt_shape w1 w2 (by omega) (by omega))⟩)
-    (fun w1 hw1 => ?_)
-  refine v0SwapL _ _ (v0AndL _ _ (v0SwapL _ _ ?_))
-  refine v0_packedStep_elim job w1 w2 w1 (by omega) (by omega) (by omega)
-    fun k1 r1 u1 hk1 hr1 hu1 => ?_
+  refine v0_funcPath_packed_elim job P z w2 w2 hzM hw2M (Nat.le_of_lt (by omega))
+    (by v0step6; v0step6) (by v0step6) (by v0step6) v0InHead
+    fun w1 k1 r1 u1 hw1 hk1 hr1 hu1 => ?_
   -- Instantiate IH at `qv = packedQ job (.var k1) (.var r1)` and `(.var u1)`.
   let qp := packedQ job (.var k1) (.var r1)
   refine v0LetTerm qp u1 fun qv hqv => ?_
@@ -1949,66 +2075,16 @@ private def v0_packedClock_pair_step (job : VLJobSpec) (P B z q u : Nat)
        .lt (.var qv) (packedT job), .lt (.var u1) job.vTerm,
        .mem (.add (.mul (.var z) (packedA job)) (.add (.mul (.var qv) job.vTerm) (.var u1))) P]
       [.eq (.var qv) (.var z)] := by
-    let midU := SigmaB0Form.bAll u0 job.vTerm
-      (.imp (.mem (.add (.mul (.var z) (packedA job))
-          (.add (.mul (.var qv) job.vTerm) (.var u0))) P)
-        (.eq (.var qv) (.var z)))
-    refine v0BAllUse q0 (packedT job) (.var qv) _ midU
-      ⟨fun ρ L _ => evalSub_upd_fresh q0 (t := job.vTerm) (by dsimp only [q0]; omega) (.var qv) ρ L,
-       fun su => ⟨⟨rfl, fun ρ L _ => by
-         let eL := updateEnv (updateEnv NumTerm.var q0 (.var qv)) u0 su
-         let eR := updateEnv NumTerm.var u0 su
-         have hA1 := evalSub_congr_maxVar eL eR ρ L (packedA job) fun y hy => by
-           dsimp only [eL, eR]
-           rw [updateEnv_ne _ _ (by dsimp only [u0, q0]; omega),
-               updateEnv_ne _ _ (by dsimp only [q0]; omega),
-               updateEnv_ne _ _ (by dsimp only [u0, q0]; omega)]
-         have hV1 := evalSub_congr_maxVar eL eR ρ L job.vTerm fun y hy => by
-           dsimp only [eL, eR]
-           rw [updateEnv_ne _ _ (by dsimp only [u0, q0]; omega),
-               updateEnv_ne _ _ (by dsimp only [q0]; omega),
-               updateEnv_ne _ _ (by dsimp only [u0, q0]; omega)]
-         show (eL z).evalLen ρ L * evalSub eL ρ L (packedA job) +
-             ((eL q0).evalLen ρ L * evalSub eL ρ L job.vTerm + (eL u0).evalLen ρ L) =
-           (eR z).evalLen ρ L * evalSub eR ρ L (packedA job) +
-             ((eR qv).evalLen ρ L * evalSub eR ρ L job.vTerm + (eR u0).evalLen ρ L)
-         dsimp only [eL, eR] at hA1 hV1 ⊢
-         rw [hA1, hV1, updateEnv_ne _ _ (by dsimp only [u0, q0, NumTerm.maxVar]; omega),
-             updateEnv_ne _ _ (by dsimp only [q0, NumTerm.maxVar]; omega),
-             updateEnv_ne _ _ (by dsimp only [u0]; omega), updateEnv_same, updateEnv_same,
-             updateEnv_ne _ _ (by dsimp only [u0, q0, NumTerm.maxVar]; omega),
-             updateEnv_ne _ _ (by omega), updateEnv_same]⟩,
-        fun ρ L _ => by
-          show (updateEnv (updateEnv NumTerm.var q0 (.var qv)) u0 su q0).evalLen ρ L =
-              (updateEnv (updateEnv NumTerm.var q0 (.var qv)) u0 su z).evalLen ρ L ↔
-            (updateEnv NumTerm.var u0 su qv).evalLen ρ L =
-              (updateEnv NumTerm.var u0 su z).evalLen ρ L
-          rw [updateEnv_ne _ _ (by dsimp only [u0]; omega), updateEnv_same,
-              updateEnv_ne _ _ (by dsimp only [u0, q0, NumTerm.maxVar]; omega),
-              updateEnv_ne _ _ (by dsimp only [q0, NumTerm.maxVar]; omega),
-              updateEnv_ne _ _ (by omega),
-              updateEnv_ne _ _ (by dsimp only [u0, q0, NumTerm.maxVar]; omega)]⟩⟩
+    have hQfresh : ∀ (s : NumTerm) (ρ L : Nat → Nat),
+        evalSub (updateEnv NumTerm.var u0 s) ρ L (NumTerm.var qv) = (NumTerm.var qv).evalLen ρ L := fun s ρ L => by
+      show (updateEnv NumTerm.var u0 s qv).evalLen ρ L = ρ qv; rw [updateEnv_ne _ _ (by omega)]; rfl
+    refine v0BAllUse q0 (packedT job) (.var qv) _ _
+      (packedClock_bAll_shape1 job P B (.var z) (.var qv) hA_m (by omega)
+        (Nat.le_max_right _ _) hQfresh)
       (v0W (.ax (.lt (.var qv) (packedT job))) (by v0m) (by v0m)) ?_
-    exact v0BAllUse u0 job.vTerm (.var u1) _
-      (.imp (.mem (.add (.mul (.var z) (packedA job))
-          (.add (.mul (.var qv) job.vTerm) (.var u1))) P)
-        (.eq (.var qv) (.var z)))
-      ⟨⟨rfl, fun ρ L _ => by
-        have hA1 := evalSub_upd_fresh u0 (t := packedA job) (by dsimp only [u0, q0]; omega) (.var u1) ρ L
-        have hV1 := evalSub_upd_fresh u0 (t := job.vTerm) (by dsimp only [u0, q0]; omega) (.var u1) ρ L
-        show (updateEnv NumTerm.var u0 (.var u1) z).evalLen ρ L *
-            evalSub (updateEnv NumTerm.var u0 (.var u1)) ρ L (packedA job) +
-            ((updateEnv NumTerm.var u0 (.var u1) qv).evalLen ρ L *
-              evalSub (updateEnv NumTerm.var u0 (.var u1)) ρ L job.vTerm +
-              (updateEnv NumTerm.var u0 (.var u1) u0).evalLen ρ L) =
-          ρ z * (packedA job).evalLen ρ L + (ρ qv * job.vTerm.evalLen ρ L + ρ u1)
-        rw [hA1, hV1, updateEnv_ne _ _ (by dsimp only [u0, q0, NumTerm.maxVar]; omega),
-            updateEnv_ne _ _ (by omega), updateEnv_same]; rfl⟩,
-       fun ρ L _ => by
-        show (updateEnv NumTerm.var u0 (.var u1) qv).evalLen ρ L =
-            (updateEnv NumTerm.var u0 (.var u1) z).evalLen ρ L ↔ ρ qv = ρ z
-        rw [updateEnv_ne _ _ (by omega),
-            updateEnv_ne _ _ (by dsimp only [u0, q0, NumTerm.maxVar]; omega)]; rfl⟩
+    exact v0BAllUse u0 job.vTerm (.var u1) _ _
+      (packedClock_bAll_shape2 job P B (.var z) (.var qv) (.var u1) hA_m (by omega)
+        (Nat.le_max_right _ _) (hQfresh (NumTerm.var u1)))
       (v0W (.ax (.lt (.var u1) job.vTerm)) (by v0m) (by v0m))
       (v0ImpL _ _
         (v0W (.ax (.mem (.add (.mul (.var z) (packedA job))
@@ -2022,7 +2098,12 @@ private def v0_packedClock_pair_step (job : VLJobSpec) (P B z q u : Nat)
   refine v0WL (Γ := packedBranchesAt job k1 r1 u1 (.var w2) :: [
       .eq qp (.var z), .eq (.var w2) qu, .lt (.var u) job.vTerm,
       .lt (.add (.var z) .one) (packedT job)]) ?_ (by v0m)
-  exact v0_packedBranches_elim job k1 r1 u1 w2 qv (by omega) (by omega) (by omega) (by omega)
+  have hk1J : job.maxNumVar + 3 < k1 :=
+    Nat.lt_of_le_of_lt hm (Nat.lt_trans (Nat.lt_succ_self _) (Nat.lt_trans hzM (by omega)))
+  have hr1J : job.maxNumVar + 3 < r1 := Nat.lt_trans hk1J hr1
+  have hw2J : job.maxNumVar + 3 < w2 :=
+    Nat.lt_of_le_of_lt hm (Nat.lt_trans (Nat.lt_succ_self _) hw2M)
+  exact v0_packedBranches_elim job k1 r1 u1 w2 qv hk1J hr1J hw2J (by omega)
     (fun x _ => by
       refine v0Cut1 (.eq qu (.add (.mul (.add (.var z) .one) job.vTerm) (.var x)))
         (v0Arith4 (.eq (.var r1) .zero) (.eq (.var w2) qu)
@@ -2030,8 +2111,7 @@ private def v0_packedClock_pair_step (job : VLJobSpec) (P B z q u : Nat)
           (.eq qu (.add (.mul (.add (.var z) .one) job.vTerm) (.var x)))
           rfl rfl rfl rfl rfl (fun ρ L h1 h2 h3 h4 => by
             dsimp only [satArithAtomP, packedIdx, qp, packedQ, NumTerm.evalLen] at h1 h2 h3 h4 ⊢
-            have hkR : ρ k1 * (packedR job).evalLen ρ L + 1 = ρ z + 1 := by omega
-            rw [← h2, h3, hkR])
+            rw [h1, Nat.add_zero] at h4; rw [← h2, h3, h4])
           (by v0m) (by v0m) (by v0m) (by v0m) (by v0m)) ?_
       refine v0CutW (.and (.eq (.var q) (.add (.var z) .one)) (.eq (.var u) (.var x)))
         (v0_pair_inj (.var q) (.var u) (.add (.var z) .one) (.var x) job.vTerm) (by v0m) ?_
@@ -2043,15 +2123,14 @@ private def v0_packedClock_pair_step (job : VLJobSpec) (P B z q u : Nat)
           (.eq qu (.add (.mul (.add (.var z) .one) job.vTerm) (.var v)))
           rfl rfl rfl rfl fun ρ L h1 h2 h3 => by
             dsimp only [satArithAtomP, packedIdx, qp, packedQ, NumTerm.evalLen] at h1 h2 h3 ⊢
-            have hkR : ρ k1 * (packedR job).evalLen ρ L + (ρ r1 + 1) = ρ z + 1 := by omega
-            rw [← h1, h2, hkR]) ?_
+            rw [← h1, h2, ← Nat.add_assoc, h3]) ?_
       refine v0CutW (.and (.eq (.var q) (.add (.var z) .one)) (.eq (.var u) (.var v)))
         (v0_pair_inj (.var q) (.var u) (.add (.var z) .one) (.var v) job.vTerm) (by v0m) ?_
       exact v0AndL _ _ (v0W (.ax (.eq (.var q) (.add (.var z) .one))) (by v0m) (by v0m)))
     (by
       refine v0Cut1 (.lt .zero job.vTerm)
         (v0Arith1 (.lt (.var u) job.vTerm) (.lt .zero job.vTerm) rfl rfl fun ρ L h1 => by
-          dsimp only [satArithAtomP, NumTerm.evalLen] at h1 ⊢; omega) ?_
+          dsimp only [satArithAtomP, NumTerm.evalLen] at h1 ⊢; exact Nat.lt_of_le_of_lt (Nat.zero_le _) h1) ?_
       refine v0Cut1 (.eq qu (.add (.mul (.add (.var z) .one) job.vTerm) .zero))
         (v0Arith4 (.eq (.var r1) (.add job.sTerm .one)) (.eq (.var w2) qu)
           (.eq (.var w2) (packedIdx job (.add (.var k1) .one) .zero .zero)) (.eq qp (.var z))
@@ -2059,9 +2138,9 @@ private def v0_packedClock_pair_step (job : VLJobSpec) (P B z q u : Nat)
           rfl rfl rfl rfl rfl (fun ρ L h1 h2 h3 h4 => by
             dsimp only [satArithAtomP, packedIdx, qp, packedQ, packedR, NumTerm.evalLen]
               at h1 h2 h3 h4 ⊢
-            have hkR : (ρ k1 + 1) * (job.sTerm.evalLen ρ L + 1 + 1) + 0 = ρ z + 1 := by
-              rw [Nat.add_mul, Nat.one_mul]; omega
-            rw [← h2, h3, hkR])
+            have hkR : (ρ k1 + 1) * (NumTerm.evalLen ρ L job.sTerm + 1 + 1) = ρ z + 1 := by
+              rw [h1] at h4; rw [Nat.add_mul, Nat.one_mul, ← Nat.add_assoc, h4]
+            rw [← h2, h3, hkR, Nat.add_zero, Nat.add_zero])
           (by v0m) (by v0m) (by v0m) (by v0m) (by v0m)) ?_
       refine v0CutW (.and (.eq (.var q) (.add (.var z) .one)) (.eq (.var u) .zero))
         (v0_pair_inj (.var q) (.var u) (.add (.var z) .one) .zero job.vTerm) (by v0m) ?_
@@ -2073,10 +2152,10 @@ private def v0_packedClock_pair_step (job : VLJobSpec) (P B z q u : Nat)
           (.eq (.add (.var z) .one) (packedT job)) rfl rfl rfl rfl fun ρ L h1 h2 h3 => by
             dsimp only [satArithAtomP, packedT, qp, packedQ, packedR, NumTerm.evalLen]
               at h1 h2 h3 ⊢
-            rw [← h2, Nat.add_mul, Nat.one_mul]; omega) ?_
+            rw [h1] at h3; rw [← h2, Nat.add_mul, Nat.one_mul, ← Nat.add_assoc, h3]) ?_
       exact v0ArithBot2 (.eq (.add (.var z) .one) (packedT job))
-        (.lt (.add (.var z) .one) (packedT job)) rfl rfl fun ρ L h1 h2 => by
-          dsimp only [satArithAtomP] at h1 h2; omega)
+        (.lt (.add (.var z) .one) (packedT job)) rfl rfl fun ρ L h1 h2 =>
+          Nat.ne_of_lt h2 h1)
 
 private def v0_packedClock_step (job : VLJobSpec) (P B z : Nat)
     (hB : (packedSpec job).maxNumVar + 1 ≤ B) (hzB : B + 4 < z) :
@@ -2087,11 +2166,16 @@ private def v0_packedClock_step (job : VLJobSpec) (P B z : Nat)
   dsimp only [packedClockForm]
   let q0 := max B (NumTerm.var z).maxVar + 1; let u0 := q0 + 1
   let q1 := max B (NumTerm.add (.var z) .one).maxVar + 1; let u1 := q1 + 1
-  have hT_m : (packedT job).maxVar ≤ B := by
-    dsimp only [packedT, packedR, NumTerm.maxVar]
-    repeat first | apply Nat.max_le.mpr; constructor | omega
-  have hA_m : (packedA job).maxVar ≤ B := by
-    dsimp only [packedA, NumTerm.maxVar]; exact Nat.max_le.mpr ⟨hT_m, by omega⟩
+  have hJB : job.maxNumVar ≤ B := by omega
+  have hA_m : (packedA job).maxVar ≤ B := Nat.le_trans (packedA_maxVar_le job) hJB
+  have hV_m : job.vTerm.maxVar ≤ B := Nat.le_trans hp.2.1 hJB
+  have hAq1 : (packedA job).maxVar < q1 := Nat.lt_succ_of_le (Nat.le_trans hA_m (Nat.le_max_left _ _))
+  have hVq1 : job.vTerm.maxVar < q1 := Nat.lt_succ_of_le (Nat.le_trans hV_m (Nat.le_max_left _ _))
+  have hAu1 : (packedA job).maxVar < u1 := Nat.lt_trans hAq1 (Nat.lt_succ_self _)
+  have hVu1 : job.vTerm.maxVar < u1 := Nat.lt_trans hVq1 (Nat.lt_succ_self _)
+  have hzq1 : z ≠ q1 := by dsimp only [q1, NumTerm.maxVar]; omega
+  have hzu1 : z ≠ u1 := by dsimp only [u1, q1, NumTerm.maxVar]; omega
+  have hq1u1 : q1 ≠ u1 := Nat.ne_of_lt (Nat.lt_succ_self _)
   refine v0ImpR _ _ (v0SwapL _ _ (v0ImpL _ _
     (v0Arith1 (.lt (.add (.var z) .one) (packedT job)) (.lt (.var z) (packedT job))
       rfl rfl fun ρ L h1 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 ⊢; omega) ?_))
@@ -2100,61 +2184,57 @@ private def v0_packedClock_step (job : VLJobSpec) (P B z : Nat)
       (.imp (.mem (.add (.mul (.add (.var z) .one) (packedA job))
           (.add (.mul (.var q) job.vTerm) (.var u1))) P)
         (.eq (.var q) (.add (.var z) .one))))
-    (fun q hq => ⟨fun ρ L _ => evalSub_upd_fresh q1 (t := job.vTerm)
-        (by dsimp only [q1]; omega) (.var q) ρ L,
+    (fun q hq => ⟨fun ρ L _ => evalSub_upd_fresh q1 (t := job.vTerm) hVq1 (.var q) ρ L,
       fun su => ⟨⟨rfl, fun ρ L _ => by
         let eL := updateEnv (updateEnv NumTerm.var q1 (.var q)) u1 su
         let eR := updateEnv NumTerm.var u1 su
         have hA1 := evalSub_congr_maxVar eL eR ρ L (packedA job) fun y hy => by
           dsimp only [eL, eR]
-          rw [updateEnv_ne _ _ (by dsimp only [u1, q1]; omega),
-              updateEnv_ne _ _ (by dsimp only [q1]; omega),
-              updateEnv_ne _ _ (by dsimp only [u1, q1]; omega)]
+          rw [updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hAu1)),
+              updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hAq1)),
+              updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hAu1))]
         have hV1 := evalSub_congr_maxVar eL eR ρ L job.vTerm fun y hy => by
           dsimp only [eL, eR]
-          rw [updateEnv_ne _ _ (by dsimp only [u1, q1]; omega),
-              updateEnv_ne _ _ (by dsimp only [q1]; omega),
-              updateEnv_ne _ _ (by dsimp only [u1, q1]; omega)]
+          rw [updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hVu1)),
+              updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hVq1)),
+              updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hVu1))]
+        have hqu1 : q ≠ u1 := by omega
         show ((eL z).evalLen ρ L + 1) * evalSub eL ρ L (packedA job) +
             ((eL q1).evalLen ρ L * evalSub eL ρ L job.vTerm + (eL u1).evalLen ρ L) =
           ((eR z).evalLen ρ L + 1) * evalSub eR ρ L (packedA job) +
             ((eR q).evalLen ρ L * evalSub eR ρ L job.vTerm + (eR u1).evalLen ρ L)
         dsimp only [eL, eR] at hA1 hV1 ⊢
-        rw [hA1, hV1, updateEnv_ne _ _ (by dsimp only [u1, q1, NumTerm.maxVar]; omega),
-            updateEnv_ne _ _ (by dsimp only [q1, NumTerm.maxVar]; omega),
-            updateEnv_ne _ _ (by dsimp only [u1]; omega), updateEnv_same, updateEnv_same,
-            updateEnv_ne _ _ (by dsimp only [u1, q1, NumTerm.maxVar]; omega),
-            updateEnv_ne _ _ (by omega), updateEnv_same]⟩,
+        rw [hA1, hV1, updateEnv_ne _ _ hzu1, updateEnv_ne _ _ hzq1,
+            updateEnv_ne _ _ hq1u1, updateEnv_same, updateEnv_same,
+            updateEnv_ne _ _ hzu1, updateEnv_ne _ _ hqu1, updateEnv_same]⟩,
        fun ρ L _ => by
+        have hqu1 : q ≠ u1 := by omega
         show (updateEnv (updateEnv NumTerm.var q1 (.var q)) u1 su q1).evalLen ρ L =
             (updateEnv (updateEnv NumTerm.var q1 (.var q)) u1 su z).evalLen ρ L + 1 ↔
           (updateEnv NumTerm.var u1 su q).evalLen ρ L =
             (updateEnv NumTerm.var u1 su z).evalLen ρ L + 1
-        rw [updateEnv_ne _ _ (by dsimp only [u1]; omega), updateEnv_same,
-            updateEnv_ne _ _ (by dsimp only [u1, q1, NumTerm.maxVar]; omega),
-            updateEnv_ne _ _ (by dsimp only [q1, NumTerm.maxVar]; omega),
-            updateEnv_ne _ _ (by omega),
-            updateEnv_ne _ _ (by dsimp only [u1, q1, NumTerm.maxVar]; omega)]⟩⟩)
+        rw [updateEnv_ne _ _ hq1u1, updateEnv_same, updateEnv_ne _ _ hzu1,
+            updateEnv_ne _ _ hzq1, updateEnv_ne _ _ hqu1, updateEnv_ne _ _ hzu1]⟩⟩)
     (fun q hq => v0BAllIntroBnd u1 job.vTerm _ (max q (max z (max u0 u1)) + 1)
       (fun u => .imp (.mem (.add (.mul (.add (.var z) .one) (packedA job))
           (.add (.mul (.var q) job.vTerm) (.var u))) P)
         (.eq (.var q) (.add (.var z) .one)))
       (fun u hu => ⟨⟨rfl, fun ρ L _ => by
-        have hA1 := evalSub_upd_fresh u1 (t := packedA job) (by dsimp only [u1, q1]; omega) (.var u) ρ L
-        have hV1 := evalSub_upd_fresh u1 (t := job.vTerm) (by dsimp only [u1, q1]; omega) (.var u) ρ L
+        have hA1 := evalSub_upd_fresh u1 (t := packedA job) hAu1 (.var u) ρ L
+        have hV1 := evalSub_upd_fresh u1 (t := job.vTerm) hVu1 (.var u) ρ L
+        have hqu1 : q ≠ u1 := by omega
         show ((updateEnv NumTerm.var u1 (.var u) z).evalLen ρ L + 1) *
             evalSub (updateEnv NumTerm.var u1 (.var u)) ρ L (packedA job) +
             ((updateEnv NumTerm.var u1 (.var u) q).evalLen ρ L *
               evalSub (updateEnv NumTerm.var u1 (.var u)) ρ L job.vTerm +
               (updateEnv NumTerm.var u1 (.var u) u1).evalLen ρ L) =
           (ρ z + 1) * (packedA job).evalLen ρ L + (ρ q * job.vTerm.evalLen ρ L + ρ u)
-        rw [hA1, hV1, updateEnv_ne _ _ (by dsimp only [u1, q1, NumTerm.maxVar]; omega),
-            updateEnv_ne _ _ (by omega), updateEnv_same]; rfl⟩,
+        rw [hA1, hV1, updateEnv_ne _ _ hzu1, updateEnv_ne _ _ hqu1, updateEnv_same]; rfl⟩,
        fun ρ L _ => by
+        have hqu1 : q ≠ u1 := by omega
         show (updateEnv NumTerm.var u1 (.var u) q).evalLen ρ L =
             (updateEnv NumTerm.var u1 (.var u) z).evalLen ρ L + 1 ↔ ρ q = ρ z + 1
-        rw [updateEnv_ne _ _ (by omega),
-            updateEnv_ne _ _ (by dsimp only [u1, q1, NumTerm.maxVar]; omega)]; rfl⟩)
+        rw [updateEnv_ne _ _ hqu1, updateEnv_ne _ _ hzu1]; rfl⟩)
       (fun u hu => v0ImpR _ _
         (v0WL (v0_packedClock_pair_step job P B z q u hB hzB hq hu) (by v0m))))
 
@@ -2169,11 +2249,9 @@ private def v0_packedClock_inv (job : VLJobSpec) (P : Nat)
   let B := max ((packedSpec job).maxNumVar + 1)
     (max τTerm.maxVar (max qTerm.maxVar uTerm.maxVar))
   have hB : (packedSpec job).maxNumVar + 1 ≤ B := Nat.le_max_left _ _
-  have hT_m : (packedT job).maxVar ≤ B := by
-    dsimp only [packedT, packedR, NumTerm.maxVar]
-    repeat first | apply Nat.max_le.mpr; constructor | omega
-  have hA_m : (packedA job).maxVar ≤ B := by
-    dsimp only [packedA, NumTerm.maxVar]; exact Nat.max_le.mpr ⟨hT_m, by omega⟩
+  have hJB : job.maxNumVar ≤ B :=
+    Nat.le_trans (Nat.le_trans (Nat.le_add_right _ 3) hm) (Nat.le_trans (Nat.le_succ _) hB)
+  have hA_m : (packedA job).maxVar ≤ B := Nat.le_trans (packedA_maxVar_le job) hJB
   let Pr := packedClockPred job P B hB
   have hind := v0IndPred Pr [funcPathForm (packedSpec job) P] [] τTerm
     (v0_packedClock_base job P B hB)
@@ -2183,73 +2261,17 @@ private def v0_packedClock_inv (job : VLJobSpec) (P : Nat)
   refine v0CutW (packedClockForm job P B τTerm) hind (by v0m) ?_
   dsimp only [packedClockForm]
   refine v0ImpL _ _ (v0W (.ax (.lt τTerm (packedT job))) (by v0m) (by v0m)) ?_
-  let midU := SigmaB0Form.bAll u1 job.vTerm
-    (.imp (.mem (.add (.mul τTerm (packedA job)) (.add (.mul qTerm job.vTerm) (.var u1))) P)
-      (.eq qTerm τTerm))
-  refine v0BAllUse q1 (packedT job) qTerm _ midU
-    ⟨fun ρ L _ => evalSub_upd_fresh q1 (t := job.vTerm) (by dsimp only [q1, B]; omega) qTerm ρ L,
-     fun su => ⟨⟨rfl, fun ρ L _ => by
-       let eL := updateEnv (updateEnv NumTerm.var q1 qTerm) u1 su
-       let eR := updateEnv NumTerm.var u1 su
-       have hτ1 := evalSub_congr_maxVar eL eR ρ L τTerm fun y hy => by
-         dsimp only [eL, eR]
-         rw [updateEnv_ne _ _ (by dsimp only [u1, q1]; omega),
-             updateEnv_ne _ _ (by dsimp only [q1]; omega),
-             updateEnv_ne _ _ (by dsimp only [u1, q1]; omega)]
-       have hA1 := evalSub_congr_maxVar eL eR ρ L (packedA job) fun y hy => by
-         dsimp only [eL, eR]
-         rw [updateEnv_ne _ _ (by dsimp only [u1, q1]; omega),
-             updateEnv_ne _ _ (by dsimp only [q1]; omega),
-             updateEnv_ne _ _ (by dsimp only [u1, q1]; omega)]
-       have hV1 := evalSub_congr_maxVar eL eR ρ L job.vTerm fun y hy => by
-         dsimp only [eL, eR]
-         rw [updateEnv_ne _ _ (by dsimp only [u1, q1]; omega),
-             updateEnv_ne _ _ (by dsimp only [q1]; omega),
-             updateEnv_ne _ _ (by dsimp only [u1, q1]; omega)]
-       have hQ1 := evalSub_upd_fresh u1 (t := qTerm) (by dsimp only [u1, q1, B]; omega) su ρ L
-       show evalSub eL ρ L τTerm * evalSub eL ρ L (packedA job) +
-           ((eL q1).evalLen ρ L * evalSub eL ρ L job.vTerm + (eL u1).evalLen ρ L) =
-         evalSub eR ρ L τTerm * evalSub eR ρ L (packedA job) +
-           (evalSub eR ρ L qTerm * evalSub eR ρ L job.vTerm + (eR u1).evalLen ρ L)
-       dsimp only [eL, eR] at hτ1 hA1 hV1 hQ1 ⊢
-       rw [hτ1, hA1, hV1, hQ1, updateEnv_ne _ _ (by dsimp only [u1]; omega),
-           updateEnv_same, updateEnv_same, updateEnv_same]⟩,
-      fun ρ L _ => by
-       have hτ1 := evalSub_congr_maxVar (updateEnv (updateEnv NumTerm.var q1 qTerm) u1 su)
-         (updateEnv NumTerm.var u1 su) ρ L τTerm fun y hy => by
-           rw [updateEnv_ne _ _ (by dsimp only [u1, q1]; omega),
-               updateEnv_ne _ _ (by dsimp only [q1]; omega),
-               updateEnv_ne _ _ (by dsimp only [u1, q1]; omega)]
-       have hQ1 := evalSub_upd_fresh u1 (t := qTerm) (by dsimp only [u1, q1, B]; omega) su ρ L
-       show (updateEnv (updateEnv NumTerm.var q1 qTerm) u1 su q1).evalLen ρ L =
-           evalSub (updateEnv (updateEnv NumTerm.var q1 qTerm) u1 su) ρ L τTerm ↔
-         evalSub (updateEnv NumTerm.var u1 su) ρ L qTerm =
-           evalSub (updateEnv NumTerm.var u1 su) ρ L τTerm
-       rw [hτ1, hQ1, updateEnv_ne _ _ (by dsimp only [u1]; omega), updateEnv_same]⟩⟩
+  have hQfresh : qTerm.maxVar < u1 := by dsimp only [u1, q1, B]; omega
+  have hQeq : ∀ (s : NumTerm) (ρ L : Nat → Nat),
+      evalSub (updateEnv NumTerm.var u1 s) ρ L qTerm = qTerm.evalLen ρ L :=
+    fun s ρ L => evalSub_upd_fresh u1 hQfresh s ρ L
+  refine v0BAllUse q1 (packedT job) qTerm _ _
+    (packedClock_bAll_shape1 job P B τTerm qTerm hA_m (Nat.le_trans hp.2.1 hJB)
+      (Nat.le_max_right _ _) hQeq)
     (v0W (.ax (.lt qTerm (packedT job))) (by v0m) (by v0m)) ?_
-  exact v0BAllUse u1 job.vTerm uTerm _
-    (.imp (.mem (.add (.mul τTerm (packedA job)) (.add (.mul qTerm job.vTerm) uTerm)) P)
-      (.eq qTerm τTerm))
-    ⟨⟨rfl, fun ρ L _ => by
-      have hτ1 := evalSub_upd_fresh u1 (t := τTerm) (by dsimp only [u1, q1]; omega) uTerm ρ L
-      have hA1 := evalSub_upd_fresh u1 (t := packedA job) (by dsimp only [u1, q1]; omega) uTerm ρ L
-      have hQ1 := evalSub_upd_fresh u1 (t := qTerm) (by dsimp only [u1, q1, B]; omega) uTerm ρ L
-      have hV1 := evalSub_upd_fresh u1 (t := job.vTerm) (by dsimp only [u1, q1, B]; omega) uTerm ρ L
-      show evalSub (updateEnv NumTerm.var u1 uTerm) ρ L τTerm *
-          evalSub (updateEnv NumTerm.var u1 uTerm) ρ L (packedA job) +
-          (evalSub (updateEnv NumTerm.var u1 uTerm) ρ L qTerm *
-            evalSub (updateEnv NumTerm.var u1 uTerm) ρ L job.vTerm +
-            (updateEnv NumTerm.var u1 uTerm u1).evalLen ρ L) =
-        τTerm.evalLen ρ L * (packedA job).evalLen ρ L +
-          (qTerm.evalLen ρ L * job.vTerm.evalLen ρ L + uTerm.evalLen ρ L)
-      rw [hτ1, hA1, hQ1, hV1, updateEnv_same]⟩,
-     fun ρ L _ => by
-      have hτ1 := evalSub_upd_fresh u1 (t := τTerm) (by dsimp only [u1, q1]; omega) uTerm ρ L
-      have hQ1 := evalSub_upd_fresh u1 (t := qTerm) (by dsimp only [u1, q1, B]; omega) uTerm ρ L
-      show evalSub (updateEnv NumTerm.var u1 uTerm) ρ L qTerm =
-          evalSub (updateEnv NumTerm.var u1 uTerm) ρ L τTerm ↔
-        qTerm.evalLen ρ L = τTerm.evalLen ρ L
-      rw [hQ1, hτ1]⟩
+  exact v0BAllUse u1 job.vTerm uTerm _ _
+    (packedClock_bAll_shape2 job P B τTerm qTerm uTerm hA_m (Nat.le_trans hp.2.1 hJB)
+      (Nat.le_max_right _ _) (hQeq uTerm))
     (v0W (.ax (.lt uTerm job.vTerm)) (by v0m) (by v0m))
     (v0ImpL _ _
       (v0W (.ax (.mem (.add (.mul τTerm (packedA job))
@@ -2659,39 +2681,11 @@ private def v0_multiRun_base_fwd (job : VLJobSpec) (P k u τ v2 : Nat)
       .mem (.add (.mul (.add (.var τ) .one) (packedA job)) (.var v2)) P]
       [job.initAt k u] := by
   have hm := packedSpec_maxNumVar_ge job
-  let spec := packedSpec job
-  have hτM : spec.maxNumVar + 1 < τ := by dsimp only [spec]; omega
-  have hv2M : spec.maxNumVar + 1 < v2 := by dsimp only [spec]; omega
-  let rhsStep := SigmaB0Form.bEx spec.uVar spec.aTerm
-    (.and (.mem (.add (.mul (.var τ) spec.aTerm) (.var spec.uVar)) P)
-      (spec.step.substNum spec.vVar (.var v2)))
-  refine v0Cut1 rhsStep
-    (v0IffMP (.mem (.add (.mul (.add (.var τ) .one) (packedA job)) (.var v2)) P) rhsStep
-      (v0WL (v0_funcPath_step spec P τ v2 hτM hv2M) (by v0m))
-      (v0W (.ax (.mem (.add (.mul (.add (.var τ) .one) (packedA job)) (.var v2)) P))
-        (by v0m) (by v0m))) ?_
-  refine v0BExElimBnd spec.uVar spec.aTerm _ (v2 + 1)
-    (fun w1 => .and (.mem (.add (.mul (.var τ) spec.aTerm) (.var w1)) P) (spec.stepAt w1 v2))
-    (fun w1 hw1 => ⟨⟨rfl, fun ρ L _ => by
-      have hA := evalSub_upd_fresh spec.uVar (t := spec.aTerm)
-        (by have := spec.aTerm_fresh; omega) (.var w1) ρ L
-      have hτu : τ ≠ spec.uVar := by dsimp only [VLFuncGraphSpec.maxNumVar] at hτM; omega
-      show (updateEnv NumTerm.var spec.uVar (.var w1) τ).evalLen ρ L *
-          evalSub (updateEnv NumTerm.var spec.uVar (.var w1)) ρ L spec.aTerm +
-          (updateEnv NumTerm.var spec.uVar (.var w1) spec.uVar).evalLen ρ L =
-        ρ τ * spec.aTerm.evalLen ρ L + ρ w1
-      rw [hA, updateEnv_ne _ _ hτu, updateEnv_same]; rfl⟩,
-     by
-       have h2 := sameArithShapeEnv_substVar (A := []) spec.vVar v2 spec.step
-         (updateEnv NumTerm.var spec.uVar (.var w1))
-       have hv2u : v2 ≠ spec.uVar := by dsimp only [VLFuncGraphSpec.maxNumVar] at hv2M; omega
-       rw [updateEnv_ne _ _ hv2u] at h2
-       exact sameArithShapeEnv_trans (sameArithShapeEnv_symm' _ _ _ _ h2)
-         (spec.stepAt_shape w1 v2 (by dsimp only [spec]; omega) (by dsimp only [spec]; omega))⟩)
-    fun w1 hw1 => ?_
-  refine v0SwapL _ _ (v0AndL _ _ (v0SwapL _ _ ?_))
-  refine v0_packedStep_elim job w1 v2 w1 (by omega) (by omega) (by omega)
-    fun k1 r1 u1 hk1 hr1 hu1 => ?_
+  have hτM : (packedSpec job).maxNumVar + 1 < τ := by omega
+  have hv2M : (packedSpec job).maxNumVar + 1 < v2 := by omega
+  refine v0_funcPath_packed_elim job P τ v2 v2 hτM hv2M (Nat.le_of_lt hv2)
+    v0InHead (by v0step6) (by v0step6) (by v0step6; v0step6)
+    fun w1 k1 r1 u1 hw1 hk1 hr1 hu1 => ?_
   let q1 := packedQ job (.var k1) (.var r1)
   refine v0CutW (.lt q1 (packedT job))
     (v0_pair_lt (.var k1) (.var r1) job.kTerm (packedR job)) (by v0m) ?_
@@ -2758,6 +2752,9 @@ private def v0_multiRun_base_bwd (job : VLJobSpec) (P k u τ v2 z0 : Nat)
       job.initAt k u]
       [.mem (.add (.mul (.add (.var τ) .one) (packedA job)) (.var v2)) P] := by
   have hm := packedSpec_maxNumVar_ge job
+  have hu := packedSpec_uVar_lt job
+  have hAm : (packedSpec job).aTerm.maxVar < (packedSpec job).uVar :=
+    Nat.lt_of_lt_of_le (packedSpec job).aTerm_fresh (Nat.min_le_left _ _)
   let spec := packedSpec job
   refine v0Cut1 (.lt .zero (packedA job))
     (v0Arith1 (.lt (.var v2) (packedA job)) (.lt .zero (packedA job)) rfl rfl fun ρ L h1 => by
@@ -2765,18 +2762,14 @@ private def v0_multiRun_base_bwd (job : VLJobSpec) (P k u τ v2 z0 : Nat)
   refine v0Cut1 (.le (.var τ) (packedT job))
     (v0Arith1 (.lt (.var τ) (packedT job)) (.le (.var τ) (packedT job)) rfl rfl fun ρ L h1 => by
       dsimp only [satArithAtomP, NumTerm.evalLen] at h1 ⊢; omega) ?_
-  let w0 := max (spec.maxNumVar + 1) (NumTerm.var τ).maxVar + 1
-  have hAm : (packedA job).maxVar ≤ spec.maxNumVar := by
-    dsimp only [spec, VLFuncGraphSpec.maxNumVar]
-    exact Nat.le_trans (Nat.le_max_left _ _)
-      (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
+  let w0 := max ((packedSpec job).maxNumVar + 1) (NumTerm.var τ).maxVar + 1
   refine v0CutW (.bEx w0 (packedA job) (.mem (.add (.mul (.var τ) (packedA job)) (.var w0)) P))
     (v0_detPath_exists spec P (packedStep_tot job hInitTot hStepTot) (.var τ)) (by v0m) ?_
-  refine v0BExElimBnd w0 (packedA job) _ (max v2 w0 + 1)
+  refine v0BExElimBnd w0 (packedA job) _ (max v2 w0)
     (fun w1 => .mem (.add (.mul (.var τ) (packedA job)) (.var w1)) P)
     (fun w1 _ => ⟨rfl, fun ρ L _ => by
       have hA := evalSub_upd_fresh w0 (t := packedA job)
-        (by dsimp only [w0]; omega) (.var w1) ρ L
+        (Nat.lt_trans (Nat.lt_trans hAm hu) (by dsimp only [w0]; omega)) (.var w1) ρ L
       have hτw0 : τ ≠ w0 := by dsimp only [w0, NumTerm.maxVar]; omega
       show (updateEnv NumTerm.var w0 (.var w1) τ).evalLen ρ L *
           evalSub (updateEnv NumTerm.var w0 (.var w1)) ρ L (packedA job) +
@@ -2784,49 +2777,11 @@ private def v0_multiRun_base_bwd (job : VLJobSpec) (P k u τ v2 z0 : Nat)
         ρ τ * (packedA job).evalLen ρ L + ρ w1
       rw [hA, updateEnv_ne _ _ hτw0, updateEnv_same]; rfl⟩)
     fun w1 hw1 => ?_
-  let q0 := max (NumTerm.var w1).maxVar (max (packedT job).maxVar job.vTerm.maxVar) + 1
-  let u0 := q0 + 1
-  refine v0CutW (.bEx q0 (packedT job) (.bEx u0 job.vTerm
-      (.eq (.var w1) (.add (.mul (.var q0) job.vTerm) (.var u0)))))
-    (v0_pair_decode (.var w1) (packedT job) job.vTerm) (by v0m) ?_
-  refine v0BExElimBnd q0 (packedT job) _ (max w1 u0 + 1)
-    (fun q1 => .bEx u0 job.vTerm (.eq (.var w1) (.add (.mul (.var q1) job.vTerm) (.var u0))))
-    (fun q1 _ => ⟨fun ρ L _ => evalSub_upd_fresh q0 (t := job.vTerm)
-        (by dsimp only [q0]; omega) (.var q1) ρ L,
-      fun su ρ L _ => by
-        have hV := evalSub_congr_maxVar (updateEnv (updateEnv NumTerm.var q0 (.var q1)) u0 su)
-          (updateEnv NumTerm.var u0 su) ρ L job.vTerm fun y hy => by
-            rw [updateEnv_ne _ _ (by dsimp only [u0, q0]; omega),
-                updateEnv_ne _ _ (by dsimp only [q0]; omega),
-                updateEnv_ne _ _ (by dsimp only [u0, q0]; omega)]
-        have hw1q0 : w1 ≠ q0 := by dsimp only [q0, NumTerm.maxVar]; omega
-        have hw1u0 : w1 ≠ u0 := by dsimp only [u0, q0, NumTerm.maxVar]; omega
-        have hq1u0 : q1 ≠ u0 := by omega
-        show (updateEnv (updateEnv NumTerm.var q0 (.var q1)) u0 su w1).evalLen ρ L =
-            (updateEnv (updateEnv NumTerm.var q0 (.var q1)) u0 su q0).evalLen ρ L *
-              evalSub (updateEnv (updateEnv NumTerm.var q0 (.var q1)) u0 su) ρ L job.vTerm +
-              (updateEnv (updateEnv NumTerm.var q0 (.var q1)) u0 su u0).evalLen ρ L ↔
-          (updateEnv NumTerm.var u0 su w1).evalLen ρ L =
-            (updateEnv NumTerm.var u0 su q1).evalLen ρ L *
-              evalSub (updateEnv NumTerm.var u0 su) ρ L job.vTerm +
-              (updateEnv NumTerm.var u0 su u0).evalLen ρ L
-        rw [hV, updateEnv_ne _ _ hw1u0, updateEnv_ne _ _ hw1q0,
-            updateEnv_ne _ _ (by dsimp only [u0]; omega), updateEnv_same, updateEnv_same,
-            updateEnv_ne _ _ hw1u0, updateEnv_ne _ _ hq1u0, updateEnv_same]⟩)
-    (fun q1 hq1 => v0SwapL _ _ ?_)
-  refine v0BExElimBnd u0 job.vTerm _ (max q1 (max w1 u0) + 1)
-    (fun u1 => .eq (.var w1) (.add (.mul (.var q1) job.vTerm) (.var u1)))
-    (fun u1 _ ρ L _ => by
-      have hV := evalSub_upd_fresh u0 (t := job.vTerm) (by dsimp only [u0, q0]; omega) (.var u1) ρ L
-      have hw1u0 : w1 ≠ u0 := by dsimp only [u0, q0, NumTerm.maxVar]; omega
-      have hq1u0 : q1 ≠ u0 := by omega
-      show (updateEnv NumTerm.var u0 (.var u1) w1).evalLen ρ L =
-          (updateEnv NumTerm.var u0 (.var u1) q1).evalLen ρ L *
-            evalSub (updateEnv NumTerm.var u0 (.var u1)) ρ L job.vTerm +
-            (updateEnv NumTerm.var u0 (.var u1) u0).evalLen ρ L ↔
-        ρ w1 = ρ q1 * job.vTerm.evalLen ρ L + ρ u1
-      rw [hV, updateEnv_ne _ _ hw1u0, updateEnv_ne _ _ hq1u0, updateEnv_same]; rfl)
-    fun u1 hu1 => ?_
+  have hw1J : job.maxNumVar ≤ w1 :=
+    Nat.le_of_lt (Nat.lt_of_le_of_lt (Nat.le_trans (Nat.le_add_right _ 3) hm) (by omega))
+  refine v0_pair_decode_elim w1 (packedT job) job.vTerm w1
+    (Nat.le_trans (packedT_maxVar_le job) hw1J)
+    (Nat.le_trans (job_props job).2.1 hw1J) (Nat.le_refl w1) v0InHead fun q1 u1 hq1 hu1 => ?_
   refine v0Cut1 (.eq (.add (.mul (.var τ) (packedA job)) (.var w1))
       (.add (.mul (.var τ) (packedA job)) (.add (.mul (.var q1) job.vTerm) (.var u1))))
     (v0Arith1 (.eq (.var w1) (.add (.mul (.var q1) job.vTerm) (.var u1)))
@@ -3033,39 +2988,11 @@ private def v0_multiRun_step_fwd (job : VLJobSpec) (P Y k t v t1 τ v2 : Nat)
           ((job.step.substNum job.kVar (.var k)).substNum job.vVar (.var v)))] := by
   have hm := packedSpec_maxNumVar_ge job
   have hp := job_props job
-  let spec := packedSpec job
-  have hτM : spec.maxNumVar + 1 < τ := by dsimp only [spec]; omega
-  have hv2M : spec.maxNumVar + 1 < v2 := by dsimp only [spec]; omega
-  let rhsStep := SigmaB0Form.bEx spec.uVar spec.aTerm
-    (.and (.mem (.add (.mul (.var τ) spec.aTerm) (.var spec.uVar)) P)
-      (spec.step.substNum spec.vVar (.var v2)))
-  refine v0Cut1 rhsStep
-    (v0IffMP (.mem (.add (.mul (.add (.var τ) .one) (packedA job)) (.var v2)) P) rhsStep
-      (v0WL (v0_funcPath_step spec P τ v2 hτM hv2M) (by v0m))
-      (v0W (.ax (.mem (.add (.mul (.add (.var τ) .one) (packedA job)) (.var v2)) P))
-        (by v0m) (by v0m))) ?_
-  refine v0BExElimBnd spec.uVar spec.aTerm _ (v2 + 1)
-    (fun w1 => .and (.mem (.add (.mul (.var τ) spec.aTerm) (.var w1)) P) (spec.stepAt w1 v2))
-    (fun w1 hw1 => ⟨⟨rfl, fun ρ L _ => by
-      have hA := evalSub_upd_fresh spec.uVar (t := spec.aTerm)
-        (by have := spec.aTerm_fresh; omega) (.var w1) ρ L
-      have hτu : τ ≠ spec.uVar := by dsimp only [VLFuncGraphSpec.maxNumVar] at hτM; omega
-      show (updateEnv NumTerm.var spec.uVar (.var w1) τ).evalLen ρ L *
-          evalSub (updateEnv NumTerm.var spec.uVar (.var w1)) ρ L spec.aTerm +
-          (updateEnv NumTerm.var spec.uVar (.var w1) spec.uVar).evalLen ρ L =
-        ρ τ * spec.aTerm.evalLen ρ L + ρ w1
-      rw [hA, updateEnv_ne _ _ hτu, updateEnv_same]; rfl⟩,
-     by
-       have h2 := sameArithShapeEnv_substVar (A := []) spec.vVar v2 spec.step
-         (updateEnv NumTerm.var spec.uVar (.var w1))
-       have hv2u : v2 ≠ spec.uVar := by dsimp only [VLFuncGraphSpec.maxNumVar] at hv2M; omega
-       rw [updateEnv_ne _ _ hv2u] at h2
-       exact sameArithShapeEnv_trans (sameArithShapeEnv_symm' _ _ _ _ h2)
-         (spec.stepAt_shape w1 v2 (by dsimp only [spec]; omega) (by dsimp only [spec]; omega))⟩)
-    fun w1 hw1 => ?_
-  refine v0SwapL _ _ (v0AndL _ _ (v0SwapL _ _ ?_))
-  refine v0_packedStep_elim job w1 v2 w1 (by omega) (by omega) (by omega)
-    fun k1 r1 u1 hk1 hr1 hu1 => ?_
+  have hτM : (packedSpec job).maxNumVar + 1 < τ := by omega
+  have hv2M : (packedSpec job).maxNumVar + 1 < v2 := by omega
+  refine v0_funcPath_packed_elim job P τ v2 v2 hτM hv2M (Nat.le_of_lt hv2)
+    v0InHead (by v0step6; v0step) (by v0step6; v0step; v0step) (by v0step6; v0step6)
+    fun w1 k1 r1 u1 hw1 hk1 hr1 hu1 => ?_
   let q1 := packedQ job (.var k1) (.var r1)
   refine v0CutW (.lt q1 (packedT job))
     (v0_pair_lt (.var k1) (.var r1) job.kTerm (packedR job)) (by v0m) ?_
