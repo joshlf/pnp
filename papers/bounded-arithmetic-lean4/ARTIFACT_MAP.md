@@ -1,8 +1,8 @@
 # Artifact Map for `bounded-arithmetic-lean4`
 
-This document maps every numbered Definition, Lemma, Theorem, Proposition, and Corollary in `main.tex` one-to-one to the verified Lean 4 source declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (public mirror commit `f197452`, Lean `v4.34.0`).
+This document maps every numbered Definition, Lemma, Theorem, Proposition, and Corollary in `main.tex` one-to-one to the verified Lean 4 source declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp/commit/43289e0) (public mirror commit `43289e0`, Lean `v4.34.0`).
 
-All 95 primary modules were audited directly against the Lean~4.34.0 kernel environment via `Lean.collectAxioms` and `Lean.isNoncomputable` with zero `sorry`s and zero custom axioms (`allowed = [propext, Quot.sound, Classical.choice]`).
+All 103 primary modules were audited directly against the Lean~4.34.0 kernel environment via `Lean.collectAxioms` and `Lean.isNoncomputable` with zero `sorry`s and zero custom axioms (`allowed = [propext, Quot.sound, Classical.choice]`).
 
 ---
 
@@ -16,7 +16,7 @@ All 95 primary modules were audited directly against the Lean~4.34.0 kernel envi
 | `RSUV*` (15 RSUV Isomorphism & Transfer files) | 15 | 41,680 | 6,106 | 3,727 | 1,691 | 6,077 | 29 | 6,106 |
 | `KPTStudentTeacherCore`, `T12PLSCore`, `KPTStudentTeacherAndT12PLS` | 3 | 7,183 | 1,344 | 1,119 | 341 | 1,273 | 71 | 1,344 |
 | `BoundedArithmeticCollapse{Core,Witnessing,KPT,Theorem}` | 4 | 11,252 | 1,934 | 1,134 | 621 | 1,764 | 170 | 1,934 |
-| `RelativizedBoundedArithmetic{Core,Witnessing,KPT,Separations}` | 4 | 12,049 | 3,697 | 2,360 | 956 | 3,525 | 172 | 3,697 |
+| `RelativizedBoundedArithmetic{Core,Witnessing,KPT,Separations}` | 4 | 11,990 | 3,527 | 2,115 | 944 | 3,416 | 111 | 3,527 |
 | `APC1ApproxCountingCore`, `APC1RandomizedComplexity` | 2 | 3,189 | 415 | 406 | 72 | 282 | 133 | 415 |
 | `TFNPSubclassesCore`, `TFNPBoundedArithLattice` | 2 | 6,501 | 1,623 | 1,345 | 511 | 1,467 | 156 | 1,623 |
 | `ExtendedFregeTFNPWitnessing` | 1 | 21,317 | 4,489 | 1,591 | 904 | 3,271 | 1,218 | 4,489 |
@@ -25,12 +25,13 @@ All 95 primary modules were audited directly against the Lean~4.34.0 kernel envi
 | `BoundedDepthFregeAndInterpolation`, `Pudlak{RealMonotoneCore,CuttingPlanesLowerBound}` | 3 | 7,954 | 1,763 | 1,288 | 739 | 1,639 | 124 | 1,763 |
 | `ProofComplexityGenerators{Core,}` | 2 | 3,053 | 598 | 561 | 213 | 546 | 52 | 598 |
 | `RazborovUnprovability{Core,Barrier}` | 2 | 1,971 | 330 | 323 | 21 | 292 | 38 | 330 |
-| `KrajicekRandomForcing{Core,Models}` | 2 | 5,111 | 998 | 835 | 285 | 927 | 71 | 993 |
-| `VTC0ToTC0Frege*`, `VNC1ToFrege*`, `VTC0PKT*`, `VNC1FregeReflection*`, `VTC0AndVNC1FregeReflection` (20 Cook--Nguyen files) | 20 | 57,325 | 15,279 | 8,462 | 3,086 | 11,185 | 4,094 | 15,279 |
-| `S12ToG1Star*`, `S12ToEFBridge`, `T12ToG1*`, `S12AndT12ToGProofCompiler` (24 Krajíček--Pudlák compiler files) | 24 | 72,455 | 20,323 | 15,201 | 2,387 | 18,442 | 1,881 | 20,323 |
-| **Total** | **95** | **284,510** | **66,615** | **44,045** | **14,114** | **57,933** | **8,682** | **66,610** |
+| `KrajicekRandomForcing{Core,Models}` | 2 | 5,111 | 998 | 835 | 285 | 925 | 73 | 993 |
+| `VTC0ToTC0Frege*`, `VNC1ToFrege*`, `VTC0PKT*`, `VNC1FregeReflection*`, `VTC0AndVNC1FregeReflection` (20 Cook--Nguyen files) | 20 | 57,002 | 15,146 | 8,342 | 3,102 | 11,055 | 4,091 | 15,146 |
+| `S12ToG1Star*`, `S12ToEFBridge`, `T12ToG1*`, `S12AndT12ToGProofCompiler` (24 Krajíček--Pudlák compiler files) | 24 | 72,231 | 20,336 | 15,129 | 2,409 | 18,546 | 1,790 | 20,336 |
+| `PichCircuitLB{FormulasCore,TTFormulas}`, `VTC0AndVNC1{KPTWitnessingCore,MultiCompilers,KPTWitnessing,KPTStudents}`, `PichVTC0AndVNC1Unprovability`, `BoundedArithUnprovabilityHorizonAtlas` (8 Pich $V^0$/$VTC^0$/$VNC^1$ unprovability files) | 8 | 17,969 | 3,241 | 2,028 | 943 | 2,947 | 294 | 3,241 |
+| **Total** | **103** | **301,873** | **69,566** | **45,636** | **15,083** | **60,743** | **8,823** | **69,561** |
 
-Note that `PV1BoundedArithmetic.lean` imports Sections 1–2 and Section 4 (`RWPHPDecisionTree`) of `PNP/ProbabilisticBoundedArithmeticAPX1.lean` (`3,967` LoC, `591` decls, `0` `sorry`s, `0` custom axioms); Section 3 (`RelTerm`) of `ProbabilisticBoundedArithmeticAPX1.lean` and the legacy `EfficientAdversary` helper in `ExtendedFregeTFNPWitnessing.lean` are excluded from the claims below. Total `.olean` footprint across the 95 modules is `931,176,152` bytes.
+Note that `PV1BoundedArithmetic.lean` imports Sections 1–2 and Section 4 (`RWPHPDecisionTree`) of `PNP/ProbabilisticBoundedArithmeticAPX1.lean` (`3,967` LoC, `591` decls, `0` `sorry`s, `0` custom axioms); Section 3 (`RelTerm`) of `ProbabilisticBoundedArithmeticAPX1.lean` and the legacy `EfficientAdversary` helper in `ExtendedFregeTFNPWitnessing.lean` are excluded from the claims below. Total `.olean` footprint across the 103 modules is `945,121,112` bytes (`51,384,168` B across the 8 Pich $V^0$/$VTC^0$/$VNC^1$ unprovability modules). Ten of the 103 modules set `maxHeartbeats` (`TFNPSubclassesCore`, `ExtendedFregeTFNPWitnessing`, `EFTFNPCanonicalPairSplit`, `BoundedDepthFregeAndInterpolation`, `PudlakRealMonotoneCore`, `PudlakCuttingPlanesLowerBound`, `ProofComplexityGeneratorsCore`, `ProofComplexityGenerators`, `VNC1ToFregeBFV`, `VNC1ToFregeFormula`), with `0/8` `maxHeartbeats` in the 8 new Pich modules.
 
 ---
 
@@ -88,10 +89,13 @@ Note that `PV1BoundedArithmetic.lean` imports Sections 1–2 and Section 4 (`RWP
 | §6.6 Thm. 6.7(2) (DAG substitution, binary-doubling $\Sigma^b_1\text{-IND}$, & $T^1_2 \to G_1 \le_p G_2^*$ compiler) | `PNP/T12ToG1Core.lean`, `PNP/T12ToG1Ind.lean`, `PNP/S12AndT12ToGProofCompiler.lean` | `GDAGState`, `GDAGState.applySubstSimult`, `gDagState_indBase`, `gDagState_indDoubleStep`, `gDagState_indDoubleTable`, `gDagState_indWalk`, `gDag1_sigma1b_ind`, `compileT12ToG1`, `t12_proof_compiles_to_poly_g1`, `t12_formula_compiles_to_poly_g1`, `t12_proof_compiles_to_poly_g2Star` | L228, L2738 / L2969, L3174 / L79, L447, L537, L1993, L2552, L2574, L2584 | `[propext, Classical.choice, Quot.sound]` |
 | §6.6 Thm. 6.7(3) (Unconditional LB transfers & Grand Atlas) | `PNP/S12AndT12ToGProofCompiler.lean` | `ef_superpoly_lb_implies_s12_unprovable`, `g1Star_superpoly_lb_implies_s12_unprovable`, `g1_superpoly_lb_implies_t12_unprovable`, `g2Star_superpoly_lb_implies_t12_unprovable`, `s12_t12_quantified_frege_translation_atlas` | L2608, L2634, L2659, L2673, L2689 | `[propext, Classical.choice, Quot.sound]` |
 
-### Section 7 --- Proof Complexity Generators, Barriers, and Random-Variable Forcing
+### Section 7 --- Proof Complexity Generators, Barriers, Random-Variable Forcing, and Strong Second-Order Unprovability
 
 | Paper Item (`main.tex`) | Lean Module | Lean Declaration | Line | Audited Axioms |
 |---|---|---|---:|---|
-| Thm. 7.1 (Proof complexity generators & KPT games) | `PNP/ProofComplexityGenerators.lean` | `proof_complexity_generators_synthesis` | L1414 | `[propext, Classical.choice, Quot.sound]` |
-| Thm. 7.2 (Razborov unprovability & four-barriers synthesis) | `PNP/RazborovUnprovabilityBarrier.lean` | `bounded_arithmetic_barrier`, `four_barriers_p_vs_np_grand_synthesis` | L311, L337 | `[propext, Classical.choice, Quot.sound]` |
-| Thm. 7.3 (Random-variable forcing, ultrafilter quotient, non-standard model) | `PNP/KrajicekRandomForcingCore.lean`, `PNP/KrajicekRandomForcingModels.lean` | `krajicek_pv1_forcing_soundness`, `krajicek_s12_forcing_witnessing`, `kf_ultrafilter_nonstandard_model_wphp`, `krajicek_random_forcing_synthesis` | L1387, L1481 / L3410, L3458 | `[propext, Classical.choice, Quot.sound]` (`krajicek_random_forcing_synthesis`) |
+| §7.1 (Proof complexity generators & KPT games) | `PNP/ProofComplexityGenerators.lean` | `proof_complexity_generators_synthesis` | L1414 | `[propext, Classical.choice, Quot.sound]` |
+| §7.1 (Razborov unprovability & four-barriers synthesis) | `PNP/RazborovUnprovabilityBarrier.lean` | `bounded_arithmetic_barrier`, `four_barriers_p_vs_np_grand_synthesis` | L311, L337 | `[propext, Classical.choice, Quot.sound]` |
+| Thm. 7.1 (Random-variable forcing, ultrafilter quotient, non-standard model) | `PNP/KrajicekRandomForcingCore.lean`, `PNP/KrajicekRandomForcingModels.lean` | `krajicek_pv1_forcing_soundness`, `krajicek_s12_forcing_witnessing`, `kf_ultrafilter_nonstandard_model_wphp`, `krajicek_random_forcing_synthesis` | L1387, L1481 / L3410, L3458 | `[propext, Classical.choice, Quot.sound]` (`krajicek_random_forcing_synthesis`) |
+| §7.3 Def. 7.2 (Second-order circuit-LB formulas & adequacy) | `PNP/PichCircuitLBFormulasCore.lean`, `PNP/PichCircuitLBTTFormulas.lean` | `SOForm`, `BoolCircuitDAG`, `circuitLBForm`, `circuitLBWitnessedForm`, `eval_circuitLBForm_iff`, `eval_circuitLBWitnessedForm_iff`, `circuitLBTTForm`, `eval_circuitLBTTForm_iff` | L31, L303, L2911, L2923, L2935, L3045 / L194, L819 | `#[]` (`circuitLBForm*`, `circuitLBTTForm`); `[propext, Classical.choice, Quot.sound]` (`eval_*_iff`) |
+| §7.3 Thm. 7.3 (Multi-round `AC⁰`/`TC⁰`/`NC¹` KPT students & TT naturalization) | `PNP/VTC0AndVNC1KPTWitnessingCore.lean`, `PNP/VTC0AndVNC1MultiCompilers.lean`, `PNP/VTC0AndVNC1KPTWitnessing.lean`, `PNP/VTC0AndVNC1KPTStudents.lean` | `so_kpt_witnessing`, `so_kpt_witnessing_s2_singleton`, `compileKPT_AC0_spec`, `compileKPT_TC0_spec`, `compileKPT_NC1_spec`, `{v0,vtc0,vnc1}_kpt_student_witnessing`, `{v0,vtc0,vnc1}_circuitLB_extracts_*_kpt_student`, `{vtc0,vnc1}_tt_lb_induces_*_natural_property` | L999, L1376, L2106, L2719 / L326, L1133, L1290, L1454, L1846, L1932, L2019, L2640, L2683 | `[propext, Classical.choice, Quot.sound]` |
+| §7.3 Thm. 7.4 (Unconditional `V⁰` LB impossibility, `VTC⁰`/`VNC¹` PRF unprovability, & 6-tier Horizon Atlas) | `PNP/PichVTC0AndVNC1Unprovability.lean`, `PNP/BoundedArithUnprovabilityHorizonAtlas.lean` | `TC0PRF`, `NC1PRF`, `vtc0_cannot_prove_superpoly_circuit_lb_of_tc0_prf`, `vtc0_cannot_prove_superpoly_circuit_lb_of_depth3_tc0_prf`, `vnc1_cannot_prove_superpoly_circuit_lb_of_nc1_prf`, `v0_cannot_prove_witnessed_lb_unconditional`, `{vtc0,vnc1}_witnessed_lb_collapses_to_{tc0,nc1}`, `v0_vtc0_vnc1_unconditional_witnessing_contrast`, `bounded_arithmetic_unprovability_horizon_atlas`, `p_vs_np_extended_bounded_arith_barriers_synthesis` | L66, L195, L260, L309, L355, L984, L1109, L1235, L1448 / L494, L514 | `[propext, Quot.sound]` (`TC0PRF`); `[propext]` (`NC1PRF`); `[propext, Classical.choice, Quot.sound]` (theorems) |
