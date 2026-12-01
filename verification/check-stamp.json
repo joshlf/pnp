@@ -1,5 +1,5 @@
 {
-  "verified_at_utc": "2026-12-01T05:35:58.045605+00:00",
+  "verified_at_utc": "2026-12-01T06:02:21.610336+00:00",
   "command": "./scripts/check.sh",
   "proof_inputs_sha256": {
     "PNP.lean": "9d9f9622cf9ee07820444d9bd15755254abfdf74e4586471ebdd9d2a7d3033c8",
@@ -722,7 +722,7 @@
     "PNP/RelativizedAPC1VsAPC2.lean": "3a932ac26a59c8f68d4cd40a750f15346b7ac7506e097bbf4594cfcadf6f82b8",
     "PNP/RelativizedAPC1VsAPC2Separation.lean": "d400243bd10230a99c6906201cccd0fd52d8ba20081b37b84e9f22ffcfe47b41",
     "PNP/RelativizedAPC2Core.lean": "59d3acb93e6239169a933b0345bada873961c19e69bd19ad1494d8abc8414f32",
-    "PNP/RelativizedBoundedArithmeticCore.lean": "8b5b455749c2f23ef7daba58b3d3174f48e92fb5ad5d584f66c46fd1fa3843f0",
+    "PNP/RelativizedBoundedArithmeticCore.lean": "21847c56b929788d1018281d846015dfbdf5fb2f7eeed9b051eb73177672a9d0",
     "PNP/RelativizedBoundedArithmeticKPT.lean": "cbbd7277c200310f2aa7078b42ca25f6dcf206922fc9b85835ae7d26e5b558ba",
     "PNP/RelativizedBoundedArithmeticSeparations.lean": "238b24e8763656a8f1faa7852f61b4cd0c16ac3ee11e20f27414f6e1b74abc9c",
     "PNP/RelativizedBoundedArithmeticWitnessing.lean": "1f1fd336a0219c7fee92146398c3d0c3258131b5c9a5a0f921cf7b9ea4d1399b",
@@ -782,9 +782,9 @@
     "PNP/STConnMonotoneKWGameCore.lean": "a357527aadee856d22335b4d07b39eb38516ee15625c3c69bd90093f7122805e",
     "PNP/SanthanamMA1LowerBound.lean": "678e4841bc49bf9fa0f4119d20b9413998b7acc557f0cad2f13a24f9a1990708",
     "PNP/SchwartzZippelAndPITCore.lean": "a1bac19b516cf7f65fbe38f61ad3e610bf21dd3cbe6ba341048781f76eeb3256",
-    "PNP/SecondOrderBoundedArithCalculi.lean": "ade8cf24a4d33bcd40d24b1df70e2348fe7e29b43c15ceca57efab9370341545",
-    "PNP/SecondOrderBoundedArithCarrySave.lean": "62c82cf6a788af03b3781abe5ca77a1c2a4f12e701814cd967f2a92fcf5db236",
-    "PNP/SecondOrderBoundedArithCore.lean": "3e7f8c33dbab1699b668f1bf3efe793acd78319fdd43cd468aaf8dd948eeb55d",
+    "PNP/SecondOrderBoundedArithCalculi.lean": "cb0566444246074850e9a9a3113e2f97ab2d1c594f91a607f8abfbdaa8e37b05",
+    "PNP/SecondOrderBoundedArithCarrySave.lean": "894780338c836440b6f8b9bd75ce52ee6a4a1090d7a608063e06359b3cea2089",
+    "PNP/SecondOrderBoundedArithCore.lean": "0138c2680f08cb90238a2e8f5f457de092aba9d2e9c1ab1d54eb499343a4499c",
     "PNP/SecondOrderBoundedArithCounting.lean": "4ff7ded2d0c9c44ff03dd9874681cf2fa1b07e6eb9aa38806057dd6f0f39890f",
     "PNP/SecondOrderBoundedArithHierarchy.lean": "ce3123dc9af2f2ab7e6695316f4ca79ef4675c0c99f6814b06fa608bf4a53895",
     "PNP/SecondOrderBoundedArithInclusions.lean": "cf8f6ff93ae6d02cae1411bce64e6afe9e3abc4fb071fe866d6b1b19e276e56b",

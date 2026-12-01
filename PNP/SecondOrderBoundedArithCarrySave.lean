@@ -34,6 +34,10 @@ private theorem v0MemCons {a : SigmaB0Form} {l : List SigmaB0Form} {P : SigmaB0F
     (ha : P a) (hl : ∀ φ ∈ l, P φ) : ∀ φ ∈ a :: l, P φ :=
   fun _ h => match h with | .head _ => ha | .tail _ h' => hl _ h'
 
+private theorem v0MemCons' {a : SigmaB0Form} {l : List SigmaB0Form} {P : SigmaB0Form → Prop}
+    (hl : ∀ φ ∈ l, P φ) (ha : P a) : ∀ φ ∈ a :: l, P φ :=
+  fun _ h => match h with | .head _ => ha | .tail _ h' => hl _ h'
+
 private theorem v0InHead {a : SigmaB0Form} {l : List SigmaB0Form} : a ∈ a :: l := .head l
 private theorem v0InTail {x b : SigmaB0Form} {l : List SigmaB0Form} (h : x ∈ l) : x ∈ b :: l := .tail b h
 
@@ -42,6 +46,12 @@ local macro "v0step" : tactic => `(tactic| (first
   | with_reducible_and_instances exact v0InHead
   | assumption
   | refine v0InTail ?_))
+
+local macro "v0fast" : tactic => `(tactic| (
+  repeat (first | exact v0MemNil | refine v0MemCons' ?_ ?_)
+  all_goals (try intro _ _)
+  all_goals (repeat v0step)
+  done))
 
 private def csaNodeInvStepBody (Z X : Nat) (nTerm wTerm mTerm pTerm : NumTerm) : SigmaB0Form :=
   let aTerm := csaATerm nTerm
@@ -58,66 +68,17 @@ private def csaNodeInvForm (Z X : Nat) (nTerm wTerm mTerm : NumTerm) : SigmaB0Fo
   .and (binEqForm (csaSumBV Z aTerm wTerm mTerm .zero) zeroBV wTerm)
        (.bAll pv nTerm (csaNodeInvStepBody Z X nTerm wTerm mTerm (.var pv)))
 
-local macro "v0lhs1" : tactic => `(tactic| first | exact v0MemNil | refine v0MemCons ?_ ?_)
-
-local macro "v0m" : tactic => `(tactic| (
-  dsimp (config := { zetaDelta := true, failIfUnchanged := false }) only [
-    List.map, List.cons_append, List.nil_append,
-    PropSchema.toSigmaB0, PropSchema.iff, PropSchema.imp, PropSchema.xorS,
-    PropSchema.majS, v0EnvOf, List.getD, List.getElem?_cons_zero, List.getElem?_cons_succ,
-    List.getElem?_nil, Option.getD_some, Option.getD_none, SigmaB0Form.isArithAtom,
-    SigmaB0Form.iff, SigmaB0Form.imp, SigmaB0Form.xorForm, majForm,
-    csaABV, csaBBV, csaSumBV, csaChildBV, csaNodeInvForm, csaNodeInvStepBody,
-    BitVecForm.bitAt, rowBV, zeroBV, oneBV, xorBV, majBV]
-  all_goals try v0lhs1
-  all_goals try v0lhs1
-  all_goals try v0lhs1
-  all_goals try v0lhs1
-  all_goals try v0lhs1
-  all_goals try v0lhs1
-  all_goals try v0lhs1
-  all_goals try v0lhs1
-  all_goals try v0lhs1
-  all_goals try v0lhs1
-  all_goals try v0lhs1
-  all_goals try v0lhs1
-  all_goals try v0lhs1
-  all_goals try v0lhs1
-  all_goals try v0lhs1
-  all_goals try v0lhs1
-  all_goals try v0lhs1
-  all_goals try v0lhs1
-  all_goals try v0lhs1
-  all_goals try v0lhs1
-  all_goals try v0lhs1
-  all_goals try v0lhs1
-  all_goals try v0lhs1
-  all_goals try v0lhs1
-  all_goals (try intro _ _)
-  all_goals try v0step
-  all_goals try v0step
-  all_goals try v0step
-  all_goals try v0step
-  all_goals try v0step
-  all_goals try v0step
-  all_goals try v0step
-  all_goals try v0step
-  all_goals try v0step
-  all_goals try v0step
-  all_goals try v0step
-  all_goals try v0step
-  all_goals try v0step
-  all_goals try v0step
-  all_goals try v0step
-  all_goals try v0step
-  all_goals try v0step
-  all_goals try v0step
-  all_goals try v0step
-  all_goals try v0step
-  all_goals try v0step
-  all_goals try v0step
-  all_goals try v0step
-  all_goals try v0step))
+local macro "v0m" : tactic => `(tactic| (first
+  | v0fast
+  | (dsimp (config := { zetaDelta := true, failIfUnchanged := false }) only [
+      List.map, List.cons_append, List.nil_append,
+      PropSchema.toSigmaB0, PropSchema.iff, PropSchema.imp, PropSchema.xorS,
+      PropSchema.majS, v0EnvOf, List.getD, List.getElem?_cons_zero, List.getElem?_cons_succ,
+      List.getElem?_nil, Option.getD_some, Option.getD_none, SigmaB0Form.isArithAtom,
+      SigmaB0Form.iff, SigmaB0Form.imp, SigmaB0Form.xorForm, majForm,
+      csaABV, csaBBV, csaSumBV, csaChildBV, csaNodeInvForm, csaNodeInvStepBody,
+      BitVecForm.bitAt, rowBV, zeroBV, oneBV, xorBV, majBV]
+     v0fast)))
 
 private def v0IffFalseRefl (Γ : List SigmaB0Form) :
     V0ExtProof Γ [SigmaB0Form.iff (.const false) (.const false)] :=
@@ -308,6 +269,22 @@ private def v0_bfvNodeMJ_eval (spec : BFVSpec) (Z m j : Nat) (Γ : List SigmaB0F
       (v0W (v0IffTrans (bfvNodeMJ spec Z m j) (bfvGateSchema.toSigmaB0 envM)
         (outS.toSigmaB0 (v0EnvOf [T0, T1, T2, T3, T4, T5, T6]))) (by v0m) (by v0m)))
 
+private def csaLeafMBounds (X : Nat) (nTerm wTerm lTerm : NumTerm) (m : Nat) :
+    let spec := csaBFVSpec X nTerm wTerm
+    let aTerm := csaATerm nTerm
+    let mTerm := NumTerm.add aTerm lTerm
+    V0ExtProof [.eq (.var m) mTerm, .lt lTerm aTerm] [.lt (.var m) (bfvTwoA spec)] ×
+    V0ExtProof [.eq (.var m) mTerm] [.le spec.aTerm (.var m)] :=
+  let spec := csaBFVSpec X nTerm wTerm
+  let aTerm := csaATerm nTerm
+  let mTerm := NumTerm.add aTerm lTerm
+  ⟨v0A2 (.eq (.var m) mTerm) (.lt lTerm aTerm) (.lt (.var m) (bfvTwoA spec)) rfl rfl rfl
+      fun ρ L h1 h2 => by
+        dsimp only [mTerm, aTerm, bfvTwoA, spec, csaBFVSpec, csaATerm, satArithAtomP,
+          NumTerm.evalLen] at h1 h2 ⊢; omega,
+   v0A1 (.eq (.var m) mTerm) (.le spec.aTerm (.var m)) rfl rfl fun ρ L h1 => by
+      dsimp only [mTerm, aTerm, spec, csaBFVSpec, csaATerm, satArithAtomP, NumTerm.evalLen] at h1 ⊢; omega⟩
+
 private def v0_csa_leaf_B (X Z : Nat) (nTerm wTerm lTerm pTerm : NumTerm) :
     let spec := csaBFVSpec X nTerm wTerm
     let aTerm := csaATerm nTerm
@@ -330,14 +307,7 @@ private def v0_csa_leaf_B (X Z : Nat) (nTerm wTerm lTerm pTerm : NumTerm) :
           have hm_c := csaBase_lt_of_bfvBMax hm_b
           have hj_c := csaBase_lt_of_bfvBMax hj_b
           let jVal := NumTerm.add (.mul (.add (.add pTerm pTerm) .one) wTerm) (.var k)
-          have hm_lt : V0ExtProof [.eq (.var m) mTerm, .lt lTerm aTerm] [.lt (.var m) (bfvTwoA spec)] :=
-            v0A2 (.eq (.var m) mTerm) (.lt lTerm aTerm) (.lt (.var m) (bfvTwoA spec)) rfl rfl rfl
-              fun ρ L h1 h2 => by
-                dsimp only [mTerm, aTerm, bfvTwoA, spec, csaBFVSpec, csaATerm, satArithAtomP,
-                  NumTerm.evalLen] at h1 h2 ⊢; omega
-          have hm_ge : V0ExtProof [.eq (.var m) mTerm] [.le spec.aTerm (.var m)] :=
-            v0A1 (.eq (.var m) mTerm) (.le spec.aTerm (.var m)) rfl rfl fun ρ L h1 => by
-              dsimp only [mTerm, aTerm, spec, csaBFVSpec, csaATerm, satArithAtomP, NumTerm.evalLen] at h1 ⊢; omega
+          have ⟨hm_lt, hm_ge⟩ := csaLeafMBounds X nTerm wTerm lTerm m
           have hj_lt : V0ExtProof [.eq (.var j) jVal, .lt pTerm aTerm, .lt (.var k) wTerm]
               [.lt (.var j) spec.wTerm] :=
             v0A3 (.eq (.var j) jVal) (.lt pTerm aTerm) (.lt (.var k) wTerm) (.lt (.var j) spec.wTerm)
@@ -426,14 +396,7 @@ private def v0_csa_leaf_Abit (X Z : Nat) (nTerm wTerm lTerm pTerm : NumTerm) (k 
         have hm_c := csaBase_lt_of_bfvBMax hm_b
         have hj_c := csaBase_lt_of_bfvBMax hj_b
         let jVal := NumTerm.add (.mul (.add pTerm pTerm) wTerm) (.var k)
-        have hm_lt : V0ExtProof [.eq (.var m) mTerm, .lt lTerm aTerm] [.lt (.var m) (bfvTwoA spec)] :=
-          v0A2 (.eq (.var m) mTerm) (.lt lTerm aTerm) (.lt (.var m) (bfvTwoA spec)) rfl rfl rfl
-            fun ρ L h1 h2 => by
-              dsimp only [mTerm, aTerm, bfvTwoA, spec, csaBFVSpec, csaATerm, satArithAtomP,
-                NumTerm.evalLen] at h1 h2 ⊢; omega
-        have hm_ge : V0ExtProof [.eq (.var m) mTerm] [.le spec.aTerm (.var m)] :=
-          v0A1 (.eq (.var m) mTerm) (.le spec.aTerm (.var m)) rfl rfl fun ρ L h1 => by
-            dsimp only [mTerm, aTerm, spec, csaBFVSpec, csaATerm, satArithAtomP, NumTerm.evalLen] at h1 ⊢; omega
+        have ⟨hm_lt, hm_ge⟩ := csaLeafMBounds X nTerm wTerm lTerm m
         have hj_lt : V0ExtProof [.eq (.var j) jVal, .lt pTerm aTerm, .lt (.var k) wTerm]
             [.lt (.var j) spec.wTerm] :=
           v0A3 (.eq (.var j) jVal) (.lt pTerm aTerm) (.lt (.var k) wTerm) (.lt (.var j) spec.wTerm)
@@ -620,6 +583,82 @@ private def v0_shift1_at_one_add (M : BitVecForm) (k u : Nat) :
         (v0W (v0IffTrans ((shift1BV M).bitAt (.var k))
           ((shift1BV M).bitAt (.add (.var u) .one)) (M.bitAt (.var u))) (by v0m) (by v0m))))
 
+private def csaInternalMBounds (X : Nat) (nTerm wTerm mTerm : NumTerm) (m : Nat) :
+    let spec := csaBFVSpec X nTerm wTerm
+    let aTerm := csaATerm nTerm
+    V0ExtProof [.eq (.var m) mTerm, .lt mTerm aTerm] [.lt (.var m) (bfvTwoA spec)] ×
+    V0ExtProof [.eq (.var m) mTerm, .lt .zero mTerm, .lt mTerm aTerm]
+      [.and (.lt .zero (.var m)) (.lt (.var m) spec.aTerm)] :=
+  let spec := csaBFVSpec X nTerm wTerm
+  let aTerm := csaATerm nTerm
+  ⟨v0A2 (.eq (.var m) mTerm) (.lt mTerm aTerm) (.lt (.var m) (bfvTwoA spec)) rfl rfl rfl
+      fun ρ L h1 h2 => by
+        dsimp only [aTerm, bfvTwoA, spec, csaBFVSpec, csaATerm, satArithAtomP, NumTerm.evalLen]
+          at h1 h2 ⊢; omega,
+   .andR _ _
+      (v0A2 (.eq (.var m) mTerm) (.lt .zero mTerm) (.lt .zero (.var m)) rfl rfl rfl
+        fun ρ L h1 h2 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega)
+      (v0A2 (.eq (.var m) mTerm) (.lt mTerm aTerm) (.lt (.var m) spec.aTerm) rfl rfl rfl
+        fun ρ L h1 h2 => by
+          dsimp only [aTerm, spec, csaBFVSpec, csaATerm, satArithAtomP, NumTerm.evalLen]
+            at h1 h2 ⊢; omega)⟩
+
+private def csaTapFinish0 (X Z : Nat) (nTerm wTerm mTerm pTerm kTerm : NumTerm)
+    (m j : Nat) (r : Fin 7) (q : Fin 4)
+    (hm_b : bfvBMax (csaBFVSpec X nTerm wTerm) < m)
+    (hj_b : bfvBMax (csaBFVSpec X nTerm wTerm) < j)
+    (Γ : List SigmaB0Form)
+    (hm_mem : SigmaB0Form.eq (.var m) mTerm ∈ Γ)
+    (hp_mem : SigmaB0Form.lt pTerm (csaATerm nTerm) ∈ Γ)
+    (hk_mem : SigmaB0Form.lt kTerm wTerm ∈ Γ)
+    (hc0 : V0ExtProof Γ [csaC0At nTerm wTerm (.var j) r])
+    (hnc1 : V0ExtProof Γ [.neg (csaC1At nTerm wTerm (.var j) r)])
+    (heqR : V0ExtProof Γ [.eq (.add (csaChildTarget nTerm wTerm pTerm kTerm q) (csaOff0 r))
+      (csaRhsAt nTerm wTerm (.var j) r)]) :
+    V0ExtProof Γ [(bfvTapMJ (csaBFVSpec X nTerm wTerm) Z m j r).iff
+      ((csaChildBV Z (csaATerm nTerm) wTerm mTerm pTerm q).bitAt kTerm)] :=
+  let spec := csaBFVSpec X nTerm wTerm
+  let dT := csaChildTarget nTerm wTerm pTerm kTerm q
+  v0Cut1 _ (v0W (v0_csa_child_mem_iff X Z nTerm wTerm mTerm pTerm kTerm m q)
+      (v0MemCons hm_mem (v0MemCons hp_mem (v0MemCons hk_mem v0MemNil))) (v0MemCons (.head _) v0MemNil))
+    (v0AndL _ _
+      (v0Cut1 _ (v0_csaTap_match0 X Z nTerm wTerm m j r dT _ hm_b hj_b
+          (v0WeakL _ (v0WeakL _ hc0)) (v0WeakL _ (v0WeakL _ hnc1))
+          (v0W (.ax (.lt dT (bfvTwoW spec))) (v0MemCons (.head _) v0MemNil) (v0MemCons (.head _) v0MemNil))
+          (v0WeakL _ (v0WeakL _ heqR)))
+        (v0W (v0IffTrans (bfvTapMJ spec Z m j r)
+          (.mem (.add (.mul (.add (.var m) (.var m)) (csaWBfv nTerm wTerm)) dT) Z)
+          ((csaChildBV Z (csaATerm nTerm) wTerm mTerm pTerm q).bitAt kTerm))
+          (v0MemCons (.head _) (v0MemCons (.tail _ (.tail _ (.head _))) v0MemNil)) (by v0m))))
+
+private def csaTapFinish1 (X Z : Nat) (nTerm wTerm mTerm pTerm kTerm : NumTerm)
+    (m j : Nat) (r : Fin 7) (q : Fin 4)
+    (hm_b : bfvBMax (csaBFVSpec X nTerm wTerm) < m)
+    (hj_b : bfvBMax (csaBFVSpec X nTerm wTerm) < j)
+    (Γ : List SigmaB0Form)
+    (hm_mem : SigmaB0Form.eq (.var m) mTerm ∈ Γ)
+    (hp_mem : SigmaB0Form.lt pTerm (csaATerm nTerm) ∈ Γ)
+    (hk_mem : SigmaB0Form.lt kTerm wTerm ∈ Γ)
+    (hnc0 : V0ExtProof Γ [.neg (csaC0At nTerm wTerm (.var j) r)])
+    (hc1 : V0ExtProof Γ [csaC1At nTerm wTerm (.var j) r])
+    (heqR : V0ExtProof Γ [.eq (.add (csaChildTarget nTerm wTerm pTerm kTerm q) (csaOff1 wTerm r))
+      (csaRhsAt nTerm wTerm (.var j) r)]) :
+    V0ExtProof Γ [(bfvTapMJ (csaBFVSpec X nTerm wTerm) Z m j r).iff
+      ((csaChildBV Z (csaATerm nTerm) wTerm mTerm pTerm q).bitAt kTerm)] :=
+  let spec := csaBFVSpec X nTerm wTerm
+  let dT := csaChildTarget nTerm wTerm pTerm kTerm q
+  v0Cut1 _ (v0W (v0_csa_child_mem_iff X Z nTerm wTerm mTerm pTerm kTerm m q)
+      (v0MemCons hm_mem (v0MemCons hp_mem (v0MemCons hk_mem v0MemNil))) (v0MemCons (.head _) v0MemNil))
+    (v0AndL _ _
+      (v0Cut1 _ (v0_csaTap_match1 X Z nTerm wTerm m j r dT _ hm_b hj_b
+          (v0WeakL _ (v0WeakL _ hnc0)) (v0WeakL _ (v0WeakL _ hc1))
+          (v0W (.ax (.lt dT (bfvTwoW spec))) (v0MemCons (.head _) v0MemNil) (v0MemCons (.head _) v0MemNil))
+          (v0WeakL _ (v0WeakL _ heqR)))
+        (v0W (v0IffTrans (bfvTapMJ spec Z m j r)
+          (.mem (.add (.mul (.add (.var m) (.var m)) (csaWBfv nTerm wTerm)) dT) Z)
+          ((csaChildBV Z (csaATerm nTerm) wTerm mTerm pTerm q).bitAt kTerm))
+          (v0MemCons (.head _) (v0MemCons (.tail _ (.tail _ (.head _))) v0MemNil)) (by v0m))))
+
 private def v0_csa_internal_A (X Z : Nat) (nTerm wTerm mTerm pTerm : NumTerm) :
     let spec := csaBFVSpec X nTerm wTerm
     let aTerm := csaATerm nTerm
@@ -651,20 +690,7 @@ private def v0_csa_internal_A (X Z : Nat) (nTerm wTerm mTerm pTerm : NumTerm) :
           have hj_b : bfvBMax (csaBFVSpec X nTerm wTerm) < j := by dsimp only [spec] at hj; omega
           have hj_c := csaBase_lt_of_bfvBMax hj_b
           let jVal := NumTerm.add (.mul (.add pTerm pTerm) wTerm) (.var k)
-          have hm_lt2 : V0ExtProof [.eq (.var m) mTerm, .lt mTerm aTerm] [.lt (.var m) (bfvTwoA spec)] :=
-            v0A2 (.eq (.var m) mTerm) (.lt mTerm aTerm) (.lt (.var m) (bfvTwoA spec)) rfl rfl rfl
-              fun ρ L h1 h2 => by
-                dsimp only [aTerm, bfvTwoA, spec, csaBFVSpec, csaATerm, satArithAtomP, NumTerm.evalLen]
-                  at h1 h2 ⊢; omega
-          have hm_int : V0ExtProof [.eq (.var m) mTerm, .lt .zero mTerm, .lt mTerm aTerm]
-              [.and (.lt .zero (.var m)) (.lt (.var m) spec.aTerm)] :=
-            .andR _ _
-              (v0A2 (.eq (.var m) mTerm) (.lt .zero mTerm) (.lt .zero (.var m)) rfl rfl rfl
-                fun ρ L h1 h2 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega)
-              (v0A2 (.eq (.var m) mTerm) (.lt mTerm aTerm) (.lt (.var m) spec.aTerm) rfl rfl rfl
-                fun ρ L h1 h2 => by
-                  dsimp only [aTerm, spec, csaBFVSpec, csaATerm, satArithAtomP, NumTerm.evalLen]
-                    at h1 h2 ⊢; omega)
+          have ⟨hm_lt2, hm_int⟩ := csaInternalMBounds X nTerm wTerm mTerm m
           have hj_lt : V0ExtProof [.eq (.var j) jVal, .lt pTerm aTerm, .lt (.var k) wTerm]
               [.lt (.var j) spec.wTerm] :=
             v0A3 (.eq (.var j) jVal) (.lt pTerm aTerm) (.lt (.var k) wTerm) (.lt (.var j) spec.wTerm)
@@ -712,7 +738,6 @@ private def v0_csa_internal_A (X Z : Nat) (nTerm wTerm mTerm pTerm : NumTerm) :
             fun r q hrq => by
               have hr4 : r.1 < 4 := by omega
               let dT := csaChildTarget nTerm wTerm pTerm (.var k) q
-              have hch := v0_csa_child_mem_iff X Z nTerm wTerm mTerm pTerm (.var k) m q
               have hc0 : V0ExtProof Γe [csaC0At nTerm wTerm (.var j) r] := by
                 dsimp only [csaC0At]; simp only [hr4, ↓reduceIte]
                 exact v0W (.ax (.neg (csaOddAt nTerm wTerm (.var j)))) (by v0m) (by v0m)
@@ -731,16 +756,8 @@ private def v0_csa_internal_A (X Z : Nat) (nTerm wTerm mTerm pTerm : NumTerm) :
                       (simp [dT, jVal, csaChildTarget, csaOff0, csaRhsAt, satArithAtomP, NumTerm.evalLen,
                         h1, Nat.add_mul]; try omega))
                   (by v0m)
-              exact v0Cut1 _ (v0W hch (by v0m) (by v0m))
-                (v0AndL _ _
-                  (v0Cut1 _ (v0_csaTap_match0 X Z nTerm wTerm m j r dT _ hm_b hj_b
-                      (v0W hc0 (by v0m) (by v0m)) (v0W hnc1 (by v0m) (by v0m))
-                      (v0W (.ax (.lt dT (bfvTwoW spec))) (by v0m) (by v0m))
-                      (v0W heqR (by v0m) (by v0m)))
-                    (v0W (v0IffTrans (bfvTapMJ spec Z m j r)
-                      (.mem (.add (.mul (.add (.var m) (.var m)) (csaWBfv nTerm wTerm)) dT) Z)
-                      ((csaChildBV Z aTerm wTerm mTerm pTerm q).bitAt (.var k)))
-                      (by v0m) (by v0m))))
+              exact csaTapFinish0 X Z nTerm wTerm mTerm pTerm (.var k) m j r q hm_b hj_b Γe
+                (by v0m) (by v0m) (by v0m) hc0 hnc1 heqR
           have hNodeIff : V0ExtProof Γe
               [(bfvNodeMJ spec Z m j).iff ((xorBV (xorBV S1 M1) X3).bitAt (.var k))] :=
             v0ArithOr (.eq (.var k) .zero) (.lt .zero (.var k)) rfl rfl
@@ -817,7 +834,6 @@ private def v0_csa_internal_A (X Z : Nat) (nTerm wTerm mTerm pTerm : NumTerm) :
                       V0ExtProof Γu [(bfvTapMJ spec Z m j r).iff
                         ((csaChildBV Z aTerm wTerm mTerm pTerm q).bitAt (.var u))] := fun r q hr hrq => by
                     let dT := csaChildTarget nTerm wTerm pTerm (.var u) q
-                    have hch := v0_csa_child_mem_iff X Z nTerm wTerm mTerm pTerm (.var u) m q
                     have hc0 : V0ExtProof Γu [csaC0At nTerm wTerm (.var j) r] := by
                       dsimp only [csaC0At]; simp only [hr, ↓reduceIte]
                       exact .andR _ _
@@ -842,16 +858,8 @@ private def v0_csa_internal_A (X Z : Nat) (nTerm wTerm mTerm pTerm : NumTerm) :
                             (simp [dT, jVal, csaChildTarget, csaOff0, csaRhsAt, satArithAtomP,
                               NumTerm.evalLen, h2, h1, Nat.add_mul]; omega))
                         (by v0m) (by v0m)
-                    exact v0Cut1 _ (v0W hch (by v0m) (by v0m))
-                      (v0AndL _ _
-                        (v0Cut1 _ (v0_csaTap_match0 X Z nTerm wTerm m j r dT _ hm_b hj_b
-                            (v0W hc0 (by v0m) (by v0m)) (v0W hnc1 (by v0m) (by v0m))
-                            (v0W (.ax (.lt dT (bfvTwoW spec))) (by v0m) (by v0m))
-                            (v0W heqR (by v0m) (by v0m)))
-                          (v0W (v0IffTrans (bfvTapMJ spec Z m j r)
-                            (.mem (.add (.mul (.add (.var m) (.var m)) (csaWBfv nTerm wTerm)) dT) Z)
-                            ((csaChildBV Z aTerm wTerm mTerm pTerm q).bitAt (.var u)))
-                            (by v0m) (by v0m))))
+                    exact csaTapFinish0 X Z nTerm wTerm mTerm pTerm (.var u) m j r q hm_b hj_b Γu
+                      (by v0m) (by v0m) (by v0m) hc0 hnc1 heqR
                   have hM1s : V0ExtProof Γu [(M1.bitAt (.var k)).iff (M0.bitAt (.var u))] :=
                     v0W (v0_shift1_at_one_add M0 k u) (by v0m) (by v0m)
                   exact v0Cut1 (.lt (.var u) wTerm) (v0W hu_lt (by v0m) (by v0m))
@@ -1026,19 +1034,8 @@ private def v0_csa_internal_B_ge2 (X Z : Nat) (nTerm wTerm mTerm pTerm : NumTerm
               (simp [dT, jVal, csaChildTarget, csaOff1, csaRhsAt,
                 satArithAtomP, NumTerm.evalLen, h3, h2, h1, Nat.add_mul]; omega))
           (by v0m) (by v0m) (lift10 h_j_eq) (by v0m)
-      exact v0Cut1 _ (v0W hch
-          (v0MemCons (lift10 h_m_eq)
-            (v0MemCons (lift10 h_p_lt) (v0MemCons (.tail _ (.head _)) v0MemNil)))
-          (by v0m))
-        (v0AndL _ _
-          (v0Cut1 _ (v0_csaTap_match1 X Z nTerm wTerm m j r dT _ hm_b hj_b
-              (v0W hnc0 (by v0m) (by v0m)) (v0W hc1 (by v0m) (by v0m))
-              (v0W (.ax (.lt dT (bfvTwoW spec))) (by v0m) (by v0m))
-              (v0W heqR (by v0m) (by v0m)))
-            (v0W (v0IffTrans (bfvTapMJ spec Z m j r)
-              (.mem (.add (.mul (.add (.var m) (.var m)) (csaWBfv nTerm wTerm)) dT) Z)
-              ((csaChildBV Z aTerm wTerm mTerm pTerm q).bitAt (.var v)))
-              (by v0m) (by v0m))))
+      exact csaTapFinish1 X Z nTerm wTerm mTerm pTerm (.var v) m j r q hm_b hj_b Γv
+        (lift10 h_m_eq) (lift10 h_p_lt) (.tail _ (.head _)) hnc0 hc1 heqR
   have hM1uv : V0ExtProof Γv [(M1.bitAt (.var u)).iff (M0.bitAt (.var v))] :=
     v0W (v0_shift1_at_one_add M0 u v) (by v0m) (by v0m)
   exact v0Cut1 (.lt (.var v) wTerm) (v0W hv_lt (by v0m) (by v0m))
@@ -1103,20 +1100,7 @@ private def v0_csa_internal_B (X Z : Nat) (nTerm wTerm mTerm pTerm : NumTerm) :
           have hj_b : bfvBMax (csaBFVSpec X nTerm wTerm) < j := by dsimp only [spec] at hj; omega
           have hj_c := csaBase_lt_of_bfvBMax hj_b
           let jVal := NumTerm.add (.mul (.add (.add pTerm pTerm) .one) wTerm) (.var k)
-          have hm_lt2 : V0ExtProof [.eq (.var m) mTerm, .lt mTerm aTerm] [.lt (.var m) (bfvTwoA spec)] :=
-            v0A2 (.eq (.var m) mTerm) (.lt mTerm aTerm) (.lt (.var m) (bfvTwoA spec)) rfl rfl rfl
-              fun ρ L h1 h2 => by
-                dsimp only [aTerm, bfvTwoA, spec, csaBFVSpec, csaATerm, satArithAtomP, NumTerm.evalLen]
-                  at h1 h2 ⊢; omega
-          have hm_int : V0ExtProof [.eq (.var m) mTerm, .lt .zero mTerm, .lt mTerm aTerm]
-              [.and (.lt .zero (.var m)) (.lt (.var m) spec.aTerm)] :=
-            .andR _ _
-              (v0A2 (.eq (.var m) mTerm) (.lt .zero mTerm) (.lt .zero (.var m)) rfl rfl rfl
-                fun ρ L h1 h2 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega)
-              (v0A2 (.eq (.var m) mTerm) (.lt mTerm aTerm) (.lt (.var m) spec.aTerm) rfl rfl rfl
-                fun ρ L h1 h2 => by
-                  dsimp only [aTerm, spec, csaBFVSpec, csaATerm, satArithAtomP, NumTerm.evalLen]
-                    at h1 h2 ⊢; omega)
+          have ⟨hm_lt2, hm_int⟩ := csaInternalMBounds X nTerm wTerm mTerm m
           have hj_lt : V0ExtProof [.eq (.var j) jVal, .lt pTerm aTerm, .lt (.var k) wTerm]
               [.lt (.var j) spec.wTerm] :=
             v0A3 (.eq (.var j) jVal) (.lt pTerm aTerm) (.lt (.var k) wTerm) (.lt (.var j) spec.wTerm)
@@ -1228,7 +1212,6 @@ private def v0_csa_internal_B (X Z : Nat) (nTerm wTerm mTerm pTerm : NumTerm) :
                         ((csaChildBV Z aTerm wTerm mTerm pTerm q).bitAt (.var u))] := fun r q hrq => by
                     have hr4 : r.1 < 4 := by omega
                     let dT := csaChildTarget nTerm wTerm pTerm (.var u) q
-                    have hch := v0_csa_child_mem_iff X Z nTerm wTerm mTerm pTerm (.var u) m q
                     have hnc0 : V0ExtProof Γu [.neg (csaC0At nTerm wTerm (.var j) r)] := by
                       dsimp only [csaC0At]; simp only [hr4, ↓reduceIte]
                       exact v0W (buildV0ExtTT (v0EnvOf [csaOddAt nTerm wTerm (.var j)]) 1
@@ -1247,16 +1230,8 @@ private def v0_csa_internal_B (X Z : Nat) (nTerm wTerm mTerm pTerm : NumTerm) :
                             (simp [dT, jVal, csaChildTarget, csaOff1, csaRhsAt, satArithAtomP,
                               NumTerm.evalLen, h2, h1, Nat.add_mul]; omega))
                         (by v0m) (by v0m)
-                    exact v0Cut1 _ (v0W hch (by v0m) (by v0m))
-                      (v0AndL _ _
-                        (v0Cut1 _ (v0_csaTap_match1 X Z nTerm wTerm m j r dT _ hm_b hj_b
-                            (v0W hnc0 (by v0m) (by v0m)) (v0W hc1 (by v0m) (by v0m))
-                            (v0W (.ax (.lt dT (bfvTwoW spec))) (by v0m) (by v0m))
-                            (v0W heqR (by v0m) (by v0m)))
-                          (v0W (v0IffTrans (bfvTapMJ spec Z m j r)
-                            (.mem (.add (.mul (.add (.var m) (.var m)) (csaWBfv nTerm wTerm)) dT) Z)
-                            ((csaChildBV Z aTerm wTerm mTerm pTerm q).bitAt (.var u)))
-                            (by v0m) (by v0m))))
+                    exact csaTapFinish1 X Z nTerm wTerm mTerm pTerm (.var u) m j r q hm_b hj_b Γu
+                      (by v0m) (by v0m) (by v0m) hnc0 hc1 heqR
                   have hShB : V0ExtProof Γu
                       [((shift1BV (majBV S1 M1 X3)).bitAt (.var k)).iff
                         ((majBV S1 M1 X3).bitAt (.var u))] :=
@@ -1352,6 +1327,37 @@ private def v0_csa_internal_B (X Z : Nat) (nTerm wTerm mTerm pTerm : NumTerm) :
                             (.imp (.atom 3) (.iff (.atom 1) (.atom 4))),
                            .iff (.atom 1) (.atom 5), .iff (.atom 4) (.atom 6)]
                           [.iff (.atom 5) (.atom 6)] rfl) (by v0m) (by v0m))))))))
+private def v0_csa_4to2_algebra (X0 X1 X2 X3 A B : BitVecForm) (wTerm : NumTerm) :
+    let S1 := xorBV (xorBV X0 X1) X2
+    let M1 := shift1BV (majBV X0 X1 X2)
+    V0ExtProof
+      [binEqForm A (xorBV (xorBV S1 M1) X3) wTerm,
+       binEqForm B (shift1BV (majBV S1 M1 X3)) wTerm]
+      [binEqForm (binSumBV A B) (binSumBV (binSumBV X0 X1) (binSumBV X2 X3)) wTerm] := by
+  dsimp (config := { failIfUnchanged := false }) only
+  let S1 := xorBV (xorBV X0 X1) X2
+  let M1 := shift1BV (majBV X0 X1 X2)
+  let R1 := binSumBV (xorBV (xorBV S1 M1) X3) (shift1BV (majBV S1 M1 X3))
+  let R2 := binSumBV (binSumBV S1 M1) X3
+  let R3 := binSumBV (binSumBV (binSumBV X0 X1) X2) X3
+  let R4 := binSumBV (binSumBV X0 X1) (binSumBV X2 X3)
+  exact v0Cut1 (binEqForm (binSumBV A B) R1 wTerm)
+    (v0W (v0_binEq_binSum_congr A _ B _ wTerm) (by v0m) (by v0m))
+    (v0Cut1 (binEqForm R1 R2 wTerm) (v0W (v0_binSum_csa3to2 S1 M1 X3 wTerm) (by v0m) (by v0m))
+      (v0Cut1 (binEqForm (binSumBV A B) R2 wTerm)
+        (v0W (v0_binEq_trans (binSumBV A B) R1 R2 wTerm) (by v0m) (by v0m))
+        (v0Cut1 (binEqForm (binSumBV S1 M1) (binSumBV (binSumBV X0 X1) X2) wTerm)
+          (v0W (v0_binSum_csa3to2 X0 X1 X2 wTerm) (by v0m) (by v0m))
+          (v0Cut1 (binEqForm X3 X3 wTerm) (v0W (v0_binEq_refl X3 wTerm) (by v0m) (by v0m))
+            (v0Cut1 (binEqForm R2 R3 wTerm)
+              (v0W (v0_binEq_binSum_congr (binSumBV S1 M1) (binSumBV (binSumBV X0 X1) X2) X3 X3 wTerm)
+                (by v0m) (by v0m))
+              (v0Cut1 (binEqForm (binSumBV A B) R3 wTerm)
+                (v0W (v0_binEq_trans (binSumBV A B) R2 R3 wTerm) (by v0m) (by v0m))
+                (v0Cut1 (binEqForm R3 R4 wTerm)
+                  (v0W (v0_binSum_assoc (binSumBV X0 X1) X2 X3 wTerm) (by v0m) (by v0m))
+                  (v0W (v0_binEq_trans (binSumBV A B) R3 R4 wTerm) (by v0m) (by v0m)))))))))
+
 private def v0_csa_internal_sum (X Z : Nat) (nTerm wTerm mTerm pTerm : NumTerm) :
     let spec := csaBFVSpec X nTerm wTerm
     let aTerm := csaATerm nTerm
@@ -1365,34 +1371,13 @@ private def v0_csa_internal_sum (X Z : Nat) (nTerm wTerm mTerm pTerm : NumTerm) 
   let X1 := csaChildBV Z aTerm wTerm mTerm pTerm 1
   let X2 := csaChildBV Z aTerm wTerm mTerm pTerm 2
   let X3 := csaChildBV Z aTerm wTerm mTerm pTerm 3
-  let S1 := xorBV (xorBV X0 X1) X2
-  let M1 := shift1BV (majBV X0 X1 X2)
   let A := csaABV Z aTerm wTerm mTerm pTerm
   let B := csaBBV Z aTerm wTerm mTerm pTerm
-  let R1 := binSumBV (xorBV (xorBV S1 M1) X3) (shift1BV (majBV S1 M1 X3))
-  let R2 := binSumBV (binSumBV S1 M1) X3
-  let R3 := binSumBV (binSumBV (binSumBV X0 X1) X2) X3
-  let R4 := binSumBV (binSumBV X0 X1) (binSumBV X2 X3)
   change V0ExtProof [bfvForm (csaBFVSpec X nTerm wTerm) Z, .lt .zero mTerm, .lt mTerm aTerm, .lt pTerm aTerm]
-    [binEqForm (binSumBV A B) R4 wTerm]
+    [binEqForm (binSumBV A B) (binSumBV (binSumBV X0 X1) (binSumBV X2 X3)) wTerm]
   exact v0Cut1 _ (v0_csa_internal_A X Z nTerm wTerm mTerm pTerm)
     (v0Cut1 _ (v0WeakL _ (v0_csa_internal_B X Z nTerm wTerm mTerm pTerm))
-      (v0Cut1 (binEqForm (binSumBV A B) R1 wTerm)
-        (v0W (v0_binEq_binSum_congr A _ B _ wTerm) (by v0m) (by v0m))
-        (v0Cut1 (binEqForm R1 R2 wTerm) (v0W (v0_binSum_csa3to2 S1 M1 X3 wTerm) (by v0m) (by v0m))
-          (v0Cut1 (binEqForm (binSumBV A B) R2 wTerm)
-            (v0W (v0_binEq_trans (binSumBV A B) R1 R2 wTerm) (by v0m) (by v0m))
-            (v0Cut1 (binEqForm (binSumBV S1 M1) (binSumBV (binSumBV X0 X1) X2) wTerm)
-              (v0W (v0_binSum_csa3to2 X0 X1 X2 wTerm) (by v0m) (by v0m))
-              (v0Cut1 (binEqForm X3 X3 wTerm) (v0W (v0_binEq_refl X3 wTerm) (by v0m) (by v0m))
-                (v0Cut1 (binEqForm R2 R3 wTerm)
-                  (v0W (v0_binEq_binSum_congr (binSumBV S1 M1) (binSumBV (binSumBV X0 X1) X2) X3 X3 wTerm)
-                    (by v0m) (by v0m))
-                  (v0Cut1 (binEqForm (binSumBV A B) R3 wTerm)
-                    (v0W (v0_binEq_trans (binSumBV A B) R2 R3 wTerm) (by v0m) (by v0m))
-                    (v0Cut1 (binEqForm R3 R4 wTerm)
-                      (v0W (v0_binSum_assoc (binSumBV X0 X1) X2 X3 wTerm) (by v0m) (by v0m))
-                      (v0W (v0_binEq_trans (binSumBV A B) R3 R4 wTerm) (by v0m) (by v0m)))))))))))
+      (v0W (v0_csa_4to2_algebra X0 X1 X2 X3 A B wTerm) (by v0m) (by v0m)))
 
 private theorem csaNodeInvStepBody_shape {C : List SigmaB0Form}
     (Z X : Nat) (nTerm wTerm m₁ m₂ p₁ p₂ : NumTerm)
@@ -1770,6 +1755,33 @@ private def v0_sum_step_left1 (Smp Smp1 Lp Lp1 Rp Rp1 : BitVecForm) (wTerm : Num
         (v0W (v0_binEq_trans Smp1 (binSumBV Lp1 Rp1) (binSumBV Rp1 Lp1) wTerm) (by v0m) (by v0m)))
       (v0W (v0_sum_step_right1 Smp Smp1 Rp Rp1 Lp Lp1 wTerm) (by v0m) (by v0m)))
 
+private def v0_invStep_nmem (mTerm hp S S1 : SigmaB0Form) :
+    V0ExtProof [.neg mTerm,
+      .and (.imp (.neg mTerm) S) (.and (.imp (.and mTerm (.neg hp)) S) (.imp (.and mTerm hp) S1))]
+      [S] :=
+  buildV0ExtTT (v0EnvOf [mTerm, hp, S, S1]) 4
+    [.neg (.atom 0), .and (.imp (.neg (.atom 0)) (.atom 2))
+      (.and (.imp (.and (.atom 0) (.neg (.atom 1))) (.atom 2)) (.imp (.and (.atom 0) (.atom 1)) (.atom 3)))]
+    [.atom 2] rfl
+
+private def v0_invStep_mem_neg (mTerm hp S S1 : SigmaB0Form) :
+    V0ExtProof [mTerm, .neg hp,
+      .and (.imp (.neg mTerm) S) (.and (.imp (.and mTerm (.neg hp)) S) (.imp (.and mTerm hp) S1))]
+      [S] :=
+  buildV0ExtTT (v0EnvOf [mTerm, hp, S, S1]) 4
+    [.atom 0, .neg (.atom 1), .and (.imp (.neg (.atom 0)) (.atom 2))
+      (.and (.imp (.and (.atom 0) (.neg (.atom 1))) (.atom 2)) (.imp (.and (.atom 0) (.atom 1)) (.atom 3)))]
+    [.atom 2] rfl
+
+private def v0_invStep_mem_pos (mTerm hp S S1 : SigmaB0Form) :
+    V0ExtProof [mTerm, hp,
+      .and (.imp (.neg mTerm) S) (.and (.imp (.and mTerm (.neg hp)) S) (.imp (.and mTerm hp) S1))]
+      [S1] :=
+  buildV0ExtTT (v0EnvOf [mTerm, hp, S, S1]) 4
+    [.atom 0, .atom 1, .and (.imp (.neg (.atom 0)) (.atom 2))
+      (.and (.imp (.and (.atom 0) (.neg (.atom 1))) (.atom 2)) (.imp (.and (.atom 0) (.atom 1)) (.atom 3)))]
+    [.atom 3] rfl
+
 private def v0_csa_internal_inv (X Z : Nat) (nTerm wTerm mTerm : NumTerm) :
     let spec := csaBFVSpec X nTerm wTerm
     let aTerm := csaATerm nTerm
@@ -1881,21 +1893,11 @@ private def v0_csa_internal_inv (X Z : Nat) (nTerm wTerm mTerm : NumTerm) :
               [.atom 0, .atom 1, .and (.neg (.and (.atom 0) (.atom 1)))
                 (.iff (.atom 2) (.or (.atom 0) (.atom 1)))] [] rfl) (by v0m) (by v0m)
           · exact v0Cut1 (binEqForm Lp1 (binSumBV Lp oneBV) wTerm)
-              (v0W (buildV0ExtTT (v0EnvOf [.mem (.var p) X, hpL, binEqForm Lp1 Lp wTerm,
-                  binEqForm Lp1 (binSumBV Lp oneBV) wTerm]) 4
-                [.atom 0, .atom 1,
-                 .and (.imp (.neg (.atom 0)) (.atom 2))
-                   (.and (.imp (.and (.atom 0) (.neg (.atom 1))) (.atom 2))
-                         (.imp (.and (.atom 0) (.atom 1)) (.atom 3)))] [.atom 3] rfl)
-                (by v0m) (by v0m))
+              (v0W (v0_invStep_mem_pos (.mem (.var p) X) hpL (binEqForm Lp1 Lp wTerm)
+                (binEqForm Lp1 (binSumBV Lp oneBV) wTerm)) (by v0m) (by v0m))
               (v0Cut1 (binEqForm Rp1 Rp wTerm)
-                (v0W (buildV0ExtTT (v0EnvOf [.mem (.var p) X, hpR, binEqForm Rp1 Rp wTerm,
-                    binEqForm Rp1 (binSumBV Rp oneBV) wTerm]) 4
-                  [.atom 0, .neg (.atom 1),
-                   .and (.imp (.neg (.atom 0)) (.atom 2))
-                     (.and (.imp (.and (.atom 0) (.neg (.atom 1))) (.atom 2))
-                           (.imp (.and (.atom 0) (.atom 1)) (.atom 3)))] [.atom 2] rfl)
-                  (by v0m) (by v0m))
+                (v0W (v0_invStep_mem_neg (.mem (.var p) X) hpR (binEqForm Rp1 Rp wTerm)
+                  (binEqForm Rp1 (binSumBV Rp oneBV) wTerm)) (by v0m) (by v0m))
                 (v0Cut1 (binEqForm Smp1 (binSumBV Smp oneBV) wTerm)
                   (v0W (v0_sum_step_left1 Smp Smp1 Lp Lp1 Rp Rp1 wTerm) (by v0m) (by v0m))
                   (v0W (buildV0ExtTT (v0EnvOf [.mem (.var p) X, hpL, hpR, hpM,
@@ -1906,21 +1908,11 @@ private def v0_csa_internal_inv (X Z : Nat) (nTerm wTerm mTerm : NumTerm) :
                       (.and (.imp (.and (.atom 0) (.neg (.atom 3))) (.atom 4))
                             (.imp (.and (.atom 0) (.atom 3)) (.atom 5)))] rfl) (by v0m) (by v0m))))
           · exact v0Cut1 (binEqForm Lp1 Lp wTerm)
-              (v0W (buildV0ExtTT (v0EnvOf [.mem (.var p) X, hpL, binEqForm Lp1 Lp wTerm,
-                  binEqForm Lp1 (binSumBV Lp oneBV) wTerm]) 4
-                [.atom 0, .neg (.atom 1),
-                 .and (.imp (.neg (.atom 0)) (.atom 2))
-                   (.and (.imp (.and (.atom 0) (.neg (.atom 1))) (.atom 2))
-                         (.imp (.and (.atom 0) (.atom 1)) (.atom 3)))] [.atom 2] rfl)
-                (by v0m) (by v0m))
+              (v0W (v0_invStep_mem_neg (.mem (.var p) X) hpL (binEqForm Lp1 Lp wTerm)
+                (binEqForm Lp1 (binSumBV Lp oneBV) wTerm)) (by v0m) (by v0m))
               (v0Cut1 (binEqForm Rp1 (binSumBV Rp oneBV) wTerm)
-                (v0W (buildV0ExtTT (v0EnvOf [.mem (.var p) X, hpR, binEqForm Rp1 Rp wTerm,
-                    binEqForm Rp1 (binSumBV Rp oneBV) wTerm]) 4
-                  [.atom 0, .atom 1,
-                   .and (.imp (.neg (.atom 0)) (.atom 2))
-                     (.and (.imp (.and (.atom 0) (.neg (.atom 1))) (.atom 2))
-                           (.imp (.and (.atom 0) (.atom 1)) (.atom 3)))] [.atom 3] rfl)
-                  (by v0m) (by v0m))
+                (v0W (v0_invStep_mem_pos (.mem (.var p) X) hpR (binEqForm Rp1 Rp wTerm)
+                  (binEqForm Rp1 (binSumBV Rp oneBV) wTerm)) (by v0m) (by v0m))
                 (v0Cut1 (binEqForm Smp1 (binSumBV Smp oneBV) wTerm)
                   (v0W (v0_sum_step_right1 Smp Smp1 Lp Lp1 Rp Rp1 wTerm) (by v0m) (by v0m))
                   (v0W (buildV0ExtTT (v0EnvOf [.mem (.var p) X, hpL, hpR, hpM,
@@ -1931,21 +1923,11 @@ private def v0_csa_internal_inv (X Z : Nat) (nTerm wTerm mTerm : NumTerm) :
                       (.and (.imp (.and (.atom 0) (.neg (.atom 3))) (.atom 4))
                             (.imp (.and (.atom 0) (.atom 3)) (.atom 5)))] rfl) (by v0m) (by v0m))))
           · exact v0Cut1 (binEqForm Lp1 Lp wTerm)
-              (v0W (buildV0ExtTT (v0EnvOf [.mem (.var p) X, hpL, binEqForm Lp1 Lp wTerm,
-                  binEqForm Lp1 (binSumBV Lp oneBV) wTerm]) 4
-                [.atom 0, .neg (.atom 1),
-                 .and (.imp (.neg (.atom 0)) (.atom 2))
-                   (.and (.imp (.and (.atom 0) (.neg (.atom 1))) (.atom 2))
-                         (.imp (.and (.atom 0) (.atom 1)) (.atom 3)))] [.atom 2] rfl)
-                (by v0m) (by v0m))
+              (v0W (v0_invStep_mem_neg (.mem (.var p) X) hpL (binEqForm Lp1 Lp wTerm)
+                (binEqForm Lp1 (binSumBV Lp oneBV) wTerm)) (by v0m) (by v0m))
               (v0Cut1 (binEqForm Rp1 Rp wTerm)
-                (v0W (buildV0ExtTT (v0EnvOf [.mem (.var p) X, hpR, binEqForm Rp1 Rp wTerm,
-                    binEqForm Rp1 (binSumBV Rp oneBV) wTerm]) 4
-                  [.atom 0, .neg (.atom 1),
-                   .and (.imp (.neg (.atom 0)) (.atom 2))
-                     (.and (.imp (.and (.atom 0) (.neg (.atom 1))) (.atom 2))
-                           (.imp (.and (.atom 0) (.atom 1)) (.atom 3)))] [.atom 2] rfl)
-                  (by v0m) (by v0m))
+                (v0W (v0_invStep_mem_neg (.mem (.var p) X) hpR (binEqForm Rp1 Rp wTerm)
+                  (binEqForm Rp1 (binSumBV Rp oneBV) wTerm)) (by v0m) (by v0m))
                 (v0Cut1 (binEqForm Smp1 Smp wTerm)
                   (v0W (v0_sum_step_eq Smp Smp1 Lp Lp1 Rp Rp1 wTerm) (by v0m) (by v0m))
                   (v0W (buildV0ExtTT (v0EnvOf [.mem (.var p) X, hpL, hpR, hpM,
@@ -1956,21 +1938,11 @@ private def v0_csa_internal_inv (X Z : Nat) (nTerm wTerm mTerm : NumTerm) :
                       (.and (.imp (.and (.atom 0) (.neg (.atom 3))) (.atom 4))
                             (.imp (.and (.atom 0) (.atom 3)) (.atom 5)))] rfl) (by v0m) (by v0m))))
         · exact v0Cut1 (binEqForm Lp1 Lp wTerm)
-            (v0W (buildV0ExtTT (v0EnvOf [.mem (.var p) X, hpL, binEqForm Lp1 Lp wTerm,
-                binEqForm Lp1 (binSumBV Lp oneBV) wTerm]) 4
-              [.neg (.atom 0),
-               .and (.imp (.neg (.atom 0)) (.atom 2))
-                 (.and (.imp (.and (.atom 0) (.neg (.atom 1))) (.atom 2))
-                       (.imp (.and (.atom 0) (.atom 1)) (.atom 3)))] [.atom 2] rfl)
-              (by v0m) (by v0m))
+            (v0W (v0_invStep_nmem (.mem (.var p) X) hpL (binEqForm Lp1 Lp wTerm)
+              (binEqForm Lp1 (binSumBV Lp oneBV) wTerm)) (by v0m) (by v0m))
             (v0Cut1 (binEqForm Rp1 Rp wTerm)
-              (v0W (buildV0ExtTT (v0EnvOf [.mem (.var p) X, hpR, binEqForm Rp1 Rp wTerm,
-                  binEqForm Rp1 (binSumBV Rp oneBV) wTerm]) 4
-                [.neg (.atom 0),
-                 .and (.imp (.neg (.atom 0)) (.atom 2))
-                   (.and (.imp (.and (.atom 0) (.neg (.atom 1))) (.atom 2))
-                         (.imp (.and (.atom 0) (.atom 1)) (.atom 3)))] [.atom 2] rfl)
-                (by v0m) (by v0m))
+              (v0W (v0_invStep_nmem (.mem (.var p) X) hpR (binEqForm Rp1 Rp wTerm)
+                (binEqForm Rp1 (binSumBV Rp oneBV) wTerm)) (by v0m) (by v0m))
               (v0Cut1 (binEqForm Smp1 Smp wTerm)
                 (v0W (v0_sum_step_eq Smp Smp1 Lp Lp1 Rp Rp1 wTerm) (by v0m) (by v0m))
                 (v0W (buildV0ExtTT (v0EnvOf [.mem (.var p) X, hpM,
@@ -2154,6 +2126,20 @@ private abbrev csaOutPsi (Z : Nat) (nTerm wTerm : NumTerm) : SigmaB0Form :=
     (.and (.eq (.var idxVar) (.add (.mul (.var pVar) wTerm) (.var kVar)))
       ((csaSumBV Z (csaATerm nTerm) wTerm .one (.var pVar)).bitAt (.var kVar))))
 
+private theorem sameBVEnv_csaSumRoot {C : List SigmaB0Form} (Z : Nat) (s₁ s₂ : Nat → NumTerm)
+    (a w₁ w₂ p₁ p₂ : NumTerm)
+    (ha : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L a = evalSub s₂ ρ L a)
+    (hp : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L p₁ = evalSub s₂ ρ L p₂)
+    (hw : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L w₁ = evalSub s₂ ρ L w₂) :
+    SameBVEnv C s₁ s₂ (csaSumBV Z a w₁ .one p₁) (csaSumBV Z a w₂ .one p₂) :=
+  sameBVEnv_binSumBV
+    (sameBVEnv_rowBV Z _ _ w₁ w₂ (fun ρ L hC => by
+      have ha' := ha ρ L hC; have hp' := hp ρ L hC
+      dsimp only [evalSub, NumTerm.evalLen] at ha' hp' ⊢; rw [ha', hp']) hw)
+    (sameBVEnv_rowBV Z _ _ w₁ w₂ (fun ρ L hC => by
+      have ha' := ha ρ L hC; have hp' := hp ρ L hC
+      dsimp only [evalSub, NumTerm.evalLen] at ha' hp' ⊢; rw [ha', hp']) hw)
+
 private theorem csaOutPsi_step_iv (Z : Nat) (nTerm wTerm : NumTerm) (iv : Nat)
     (hiv : csaBase nTerm wTerm + 8 < iv) :
     let idxVar := csaBase nTerm wTerm + 6
@@ -2200,17 +2186,8 @@ private theorem csaOutPsi_step_iv (Z : Nat) (nTerm wTerm : NumTerm) (iv : Nat)
     dsimp only [uL, uR, evalSub, NumTerm.evalLen]; rw [updateEnv_same, updateEnv_same]
   have hsum : SameBVEnv [] uL uR (csaSumBV Z a wTerm .one (.var pVar))
       (csaSumBV Z a wTerm .one (.var pVar)) :=
-    sameBVEnv_binSumBV
-      (sameBVEnv_rowBV Z _ _ wTerm wTerm
-        (fun ρ L _ => by
-          have ha' := ha_u ρ L; have hp' := hp_u ρ L
-          dsimp only [evalSub, NumTerm.evalLen] at ha' hp' ⊢; rw [ha', hp'])
-        (fun ρ L _ => hw_u ρ L))
-      (sameBVEnv_rowBV Z _ _ wTerm wTerm
-        (fun ρ L _ => by
-          have ha' := ha_u ρ L; have hp' := hp_u ρ L
-          dsimp only [evalSub, NumTerm.evalLen] at ha' hp' ⊢; rw [ha', hp'])
-        (fun ρ L _ => hw_u ρ L))
+    sameBVEnv_csaSumRoot Z uL uR a wTerm wTerm (.var pVar) (.var pVar)
+      (fun ρ L _ => ha_u ρ L) (fun ρ L _ => hp_u ρ L) (fun ρ L _ => hw_u ρ L)
   exact ⟨fun ρ L _ => by
       have hw' := hw_u ρ L; have hp' := hp_u ρ L; have hk' := hk_u ρ L
       dsimp only [uL, uR, idxVar, evalSub, NumTerm.evalLen] at hw' hp' hk' ⊢
@@ -2261,17 +2238,8 @@ private theorem csaOutPsi_step_p (Z : Nat) (nTerm wTerm : NumTerm) (iv p : Nat)
     dsimp only [uL, uR, evalSub, NumTerm.evalLen]; rw [updateEnv_same, updateEnv_same]
   have hsum : SameBVEnv [] uL uR (csaSumBV Z a wTerm .one (.var pVar))
       (csaSumBV Z a wTerm .one (.var p)) :=
-    sameBVEnv_binSumBV
-      (sameBVEnv_rowBV Z _ _ wTerm wTerm
-        (fun ρ L _ => by
-          have ha' := ha_u ρ L; have hp' := hp_u ρ L
-          dsimp only [evalSub, NumTerm.evalLen] at ha' hp' ⊢; rw [ha', hp'])
-        (fun ρ L _ => hw_u ρ L))
-      (sameBVEnv_rowBV Z _ _ wTerm wTerm
-        (fun ρ L _ => by
-          have ha' := ha_u ρ L; have hp' := hp_u ρ L
-          dsimp only [evalSub, NumTerm.evalLen] at ha' hp' ⊢; rw [ha', hp'])
-        (fun ρ L _ => hw_u ρ L))
+    sameBVEnv_csaSumRoot Z uL uR a wTerm wTerm (.var pVar) (.var p)
+      (fun ρ L _ => ha_u ρ L) (fun ρ L _ => hp_u ρ L) (fun ρ L _ => hw_u ρ L)
   exact ⟨fun ρ L _ => by
       have hw' := hw_u ρ L; have hp' := hp_u ρ L; have hk' := hk_u ρ L
       dsimp only [uL, uR, evalSub, NumTerm.evalLen] at hw' hp' hk' ⊢
@@ -2304,17 +2272,8 @@ private theorem csaOutPsi_step_k (Z : Nat) (nTerm wTerm : NumTerm) (iv p k : Nat
     rw [updateEnv_ne _ _ (by dsimp only [kVar]; omega : p ≠ kVar)]; rfl
   have hsum : SameBVEnv [] uL NumTerm.var (csaSumBV Z a wTerm .one (.var p))
       (csaSumBV Z a wTerm .one (.var p)) :=
-    sameBVEnv_binSumBV
-      (sameBVEnv_rowBV Z _ _ wTerm wTerm
-        (fun ρ L _ => by
-          have ha' := ha_u ρ L; have hp' := hp_u ρ L
-          dsimp only [evalSub, NumTerm.evalLen] at ha' hp' ⊢; rw [ha', hp'])
-        (fun ρ L _ => hw_u ρ L))
-      (sameBVEnv_rowBV Z _ _ wTerm wTerm
-        (fun ρ L _ => by
-          have ha' := ha_u ρ L; have hp' := hp_u ρ L
-          dsimp only [evalSub, NumTerm.evalLen] at ha' hp' ⊢; rw [ha', hp'])
-        (fun ρ L _ => hw_u ρ L))
+    sameBVEnv_csaSumRoot Z uL NumTerm.var a wTerm wTerm (.var p) (.var p)
+      (fun ρ L _ => ha_u ρ L) (fun ρ L _ => hp_u ρ L) (fun ρ L _ => hw_u ρ L)
   exact ⟨fun ρ L _ => by
       have hw' := hw_u ρ L
       dsimp only [uL, evalSub, NumTerm.evalLen] at hw' ⊢
@@ -2401,17 +2360,13 @@ private def v0_csaOut_row_eq (Z W : Nat) (nTerm wTerm pTerm : NumTerm) :
                           (v0W (v0ShapeEqCond [.eq (.var p) pTerm, .eq (.var kv) (.var k)] (by v0m)
                             ((csaSumBV Z aTerm wTerm .one (.var p)).bitAt (.var kv))
                             ((csaSumBV Z aTerm wTerm .one pTerm).bitAt (.var k))
-                            ((sameBVEnv_binSumBV
-                              (sameBVEnv_rowBV Z _ _ wTerm wTerm
-                                (fun ρ L hC => by
-                                  have h1 := of_decide_eq_true (hC _ List.mem_cons_self)
-                                  dsimp only [satArithAtom, evalSub, NumTerm.evalLen] at h1 ⊢; rw [h1])
-                                (fun _ _ _ => rfl))
-                              (sameBVEnv_rowBV Z _ _ wTerm wTerm
-                                (fun ρ L hC => by
-                                  have h1 := of_decide_eq_true (hC _ List.mem_cons_self)
-                                  dsimp only [satArithAtom, evalSub, NumTerm.evalLen] at h1 ⊢; rw [h1])
-                                (fun _ _ _ => rfl)))
+                            ((sameBVEnv_csaSumRoot Z (s₁ := NumTerm.var) (s₂ := NumTerm.var)
+                              aTerm wTerm wTerm (.var p) pTerm
+                              (fun _ _ _ => rfl)
+                              (fun ρ L hC => by
+                                have h1 := of_decide_eq_true (hC _ List.mem_cons_self)
+                                dsimp only [satArithAtom, evalSub, NumTerm.evalLen] at h1 ⊢; exact h1)
+                              (fun _ _ _ => rfl))
                               NumTerm.var NumTerm.var (.var kv) (.var k)
                               (fun _ _ _ _ _ => rfl) (fun _ _ _ _ _ => rfl)
                               (fun ρ L hC => by
@@ -2440,17 +2395,13 @@ private def v0_csaOut_row_eq (Z W : Nat) (nTerm wTerm pTerm : NumTerm) :
                     (v0W (v0ShapeEqCond [.eq (.var pv) pTerm, .eq (.var kv) (.var k)] (by v0m)
                       ((csaSumBV Z aTerm wTerm .one (.var pv)).bitAt (.var kv))
                       ((csaSumBV Z aTerm wTerm .one pTerm).bitAt (.var k))
-                      ((sameBVEnv_binSumBV
-                        (sameBVEnv_rowBV Z _ _ wTerm wTerm
-                          (fun ρ L hC => by
-                            have h1 := of_decide_eq_true (hC _ List.mem_cons_self)
-                            dsimp only [satArithAtom, evalSub, NumTerm.evalLen] at h1 ⊢; rw [h1])
-                          (fun _ _ _ => rfl))
-                        (sameBVEnv_rowBV Z _ _ wTerm wTerm
-                          (fun ρ L hC => by
-                            have h1 := of_decide_eq_true (hC _ List.mem_cons_self)
-                            dsimp only [satArithAtom, evalSub, NumTerm.evalLen] at h1 ⊢; rw [h1])
-                          (fun _ _ _ => rfl)))
+                      ((sameBVEnv_csaSumRoot Z (s₁ := NumTerm.var) (s₂ := NumTerm.var)
+                        aTerm wTerm wTerm (.var pv) pTerm
+                        (fun _ _ _ => rfl)
+                        (fun ρ L hC => by
+                          have h1 := of_decide_eq_true (hC _ List.mem_cons_self)
+                          dsimp only [satArithAtom, evalSub, NumTerm.evalLen] at h1 ⊢; exact h1)
+                        (fun _ _ _ => rfl))
                         NumTerm.var NumTerm.var (.var kv) (.var k)
                         (fun _ _ _ _ _ => rfl) (fun _ _ _ _ _ => rfl)
                         (fun ρ L hC => by
@@ -2577,24 +2528,14 @@ private def v0_csa_extract_numOnes (X Z W : Nat) (nTerm wTerm : NumTerm) :
                 (v0Cut1 _ (v0W hhp1 (by v0m) (by v0m))
                   (.andR _ _ (v0ImpR _ _ ?_) (v0ImpR _ _ ?_))))))
         · exact v0Cut1 (binEqForm Smp1 Smp wTerm)
-            (v0W (buildV0ExtTT (v0EnvOf [.mem (.var i) X, inHeapForm aTerm .one (.add aTerm (.var i)),
-                binEqForm Smp1 Smp wTerm, binEqForm Smp1 (binSumBV Smp oneBV) wTerm]) 4
-              [.neg (.atom 0),
-               .and (.imp (.neg (.atom 0)) (.atom 2))
-                 (.and (.imp (.and (.atom 0) (.neg (.atom 1))) (.atom 2))
-                       (.imp (.and (.atom 0) (.atom 1)) (.atom 3)))] [.atom 2] rfl)
-              (by v0m) (by v0m))
+            (v0W (v0_invStep_nmem (.mem (.var i) X) (inHeapForm aTerm .one (.add aTerm (.var i)))
+              (binEqForm Smp1 Smp wTerm) (binEqForm Smp1 (binSumBV Smp oneBV) wTerm)) (by v0m) (by v0m))
             (v0Cut1 (binEqForm Wi1 Smp wTerm)
               (v0W (v0_binEq_trans Wi1 Smp1 Smp wTerm) (by v0m) (by v0m))
               (v0W (v0_binEq_both Wi1 Wi Smp wTerm) (by v0m) (by v0m)))
         · exact v0Cut1 (binEqForm Smp1 (binSumBV Smp oneBV) wTerm)
-            (v0W (buildV0ExtTT (v0EnvOf [.mem (.var i) X, inHeapForm aTerm .one (.add aTerm (.var i)),
-                binEqForm Smp1 Smp wTerm, binEqForm Smp1 (binSumBV Smp oneBV) wTerm]) 4
-              [.atom 0, .atom 1,
-               .and (.imp (.neg (.atom 0)) (.atom 2))
-                 (.and (.imp (.and (.atom 0) (.neg (.atom 1))) (.atom 2))
-                       (.imp (.and (.atom 0) (.atom 1)) (.atom 3)))] [.atom 3] rfl)
-              (by v0m) (by v0m))
+            (v0W (v0_invStep_mem_pos (.mem (.var i) X) (inHeapForm aTerm .one (.add aTerm (.var i)))
+              (binEqForm Smp1 Smp wTerm) (binEqForm Smp1 (binSumBV Smp oneBV) wTerm)) (by v0m) (by v0m))
             (v0Cut1 (binEqForm Wi1 (binSumBV Smp oneBV) wTerm)
               (v0W (v0_binEq_trans Wi1 Smp1 (binSumBV Smp oneBV) wTerm) (by v0m) (by v0m))
               (v0Cut1 (binEqForm (binSumBV Smp oneBV) (binSumBV Wi oneBV) wTerm)

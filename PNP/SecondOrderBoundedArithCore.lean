@@ -627,36 +627,42 @@ macro "v0mem" : tactic => `(tactic| (
     List.not_mem_nil, or_false, false_or] at h ⊢
   repeat (any_goals refine Or.elim h (fun h => ?_) (fun h => ?_))
   all_goals (try subst h)
-  all_goals v0or1
-  all_goals v0or1
-  all_goals v0or1
-  all_goals v0or1
-  all_goals v0or1
-  all_goals v0or1
-  all_goals v0or1
-  all_goals v0or1
-  all_goals v0or1
-  all_goals v0or1))
+  repeat (any_goals v0or1)))
 
 /-- Proof-first structural weakening/reordering so `Γ` and `Δ` are known before running `v0mem`. -/
 def v0W {Γ Γ' Δ Δ' : List SigmaB0Form} (π : V0ExtProof Γ Δ)
     (hL : ∀ φ ∈ Γ, φ ∈ Γ') (hR : ∀ ψ ∈ Δ, ψ ∈ Δ') : V0ExtProof Γ' Δ' :=
   .struct hL hR π
 
+private def v0W' {Γ Γ' Δ Δ' : List SigmaB0Form} (π : V0ExtProof Γ Δ)
+    (hL : ∀ φ ∈ Γ, φ ∈ Γ' := by v0mem) (hR : ∀ ψ ∈ Δ, ψ ∈ Δ' := by v0mem) :
+    V0ExtProof Γ' Δ' :=
+  .struct hL hR π
+
+private def v0ArithImp (a b : SigmaB0Form) (ha : a.isArithAtom = true) (hb : b.isArithAtom = true)
+    (hv : ∀ ρ L : Nat → Nat, satArithAtom ρ L a = true → satArithAtom ρ L b = true) :
+    V0ExtProof [a] [b] :=
+  .basicArith (fun ψ hψ => by rcases List.mem_append.mp hψ with h | h <;>
+      rcases List.mem_singleton.mp h with rfl <;> assumption)
+    fun ρ L h => ⟨b, List.mem_cons_self, hv ρ L (h a List.mem_cons_self)⟩
+
 /-- Single-formula cut on a 1-element succedent (`Γ ⇒ [φ]` and `φ :: Γ ⇒ Δ` imply `Γ ⇒ Δ`). -/
 def v0Cut1 {Γ Δ : List SigmaB0Form} (φ : SigmaB0Form)
     (h1 : V0ExtProof Γ [φ]) (h2 : V0ExtProof (φ :: Γ) Δ) : V0ExtProof Γ Δ :=
-  .cut φ (v0W h1 (fun _ h => h) (by v0mem)) h2
+  .cut φ (v0W h1 (fun _ h => h) (fun _ h => by
+    rcases List.mem_singleton.mp h with rfl; exact List.mem_cons_self)) h2
 
 /-- Cut a closed theorem `[] ⇒ [φ]` into any antecedent `Γ`. -/
 def v0Cut0 {Γ Δ : List SigmaB0Form} (φ : SigmaB0Form)
     (h1 : V0ExtProof [] [φ]) (h2 : V0ExtProof (φ :: Γ) Δ) : V0ExtProof Γ Δ :=
-  v0Cut1 φ (v0W h1 (by v0mem) (fun _ h => h)) h2
+  v0Cut1 φ (v0W h1 (fun _ h => (List.not_mem_nil h).elim) (fun _ h => h)) h2
 
 /-- Cut a refutation `[φ] ⇒ []` against a succedent `Γ ⇒ φ :: Δ` to drop `φ`. -/
 def v0CutR {Γ Δ : List SigmaB0Form} (φ : SigmaB0Form)
     (hRef : V0ExtProof [φ] []) (hMain : V0ExtProof Γ (φ :: Δ)) : V0ExtProof Γ Δ :=
-  .cut φ hMain (v0W hRef (by v0mem) (by v0mem))
+  .cut φ hMain (v0W hRef
+    (fun _ h => by rcases List.mem_singleton.mp h with rfl; exact List.mem_cons_self)
+    (fun _ h => (List.not_mem_nil h).elim))
 
 /-- Derived case split on an arbitrary `SigmaB0Form` `ψ`. -/
 def v0CaseSplit {Γ Δ : List SigmaB0Form} (ψ : SigmaB0Form)
@@ -743,9 +749,9 @@ private def v0EvalSchema (env : Nat → SigmaB0Form) (n : Nat) (val : Nat → Bo
        fun hf => v0W (.ax (env i)) (by v0mem)
           (fun φ hφ => by rcases List.mem_singleton.mp hφ with rfl; exact hF i (of_decide_eq_true hp) hf)⟩
   | .const true, _ =>
-      ⟨fun _ => v0W .constTrueR (by v0mem) (by v0mem), fun hf => Bool.noConfusion hf⟩
+      ⟨fun _ => v0W' .constTrueR, fun hf => Bool.noConfusion hf⟩
   | .const false, _ =>
-      ⟨fun ht => Bool.noConfusion ht, fun _ => v0W .constFalseL (by v0mem) (by v0mem)⟩
+      ⟨fun ht => Bool.noConfusion ht, fun _ => v0W' .constFalseL⟩
   | .neg a, hp =>
       let r := v0EvalSchema env n val Γ_t Δ_f hT hF a hp
       ⟨fun ht => .negR _ (r.2 (by
@@ -953,9 +959,9 @@ private def v0PropIffCongBin (op : PropSchema → PropSchema → PropSchema)
     V0ExtProof Γ [((op (.atom 0) (.atom 2)).toSigmaB0 (v0EnvOf [a₁, a₂, b₁, b₂])).iff
       ((op (.atom 1) (.atom 3)).toSigmaB0 (v0EnvOf [a₁, a₂, b₁, b₂]))] :=
   v0Cut1 _ ha (v0Cut1 _ (v0WeakL _ hb)
-    (v0W (buildV0ExtTT (v0EnvOf [a₁, a₂, b₁, b₂]) 4
+    (v0W' (buildV0ExtTT (v0EnvOf [a₁, a₂, b₁, b₂]) 4
       [.iff (.atom 0) (.atom 1), .iff (.atom 2) (.atom 3)]
-      [.iff (op (.atom 0) (.atom 2)) (op (.atom 1) (.atom 3))] hop) (by v0mem) (by v0mem)))
+      [.iff (op (.atom 0) (.atom 2)) (op (.atom 1) (.atom 3))] hop)))
 
 /-- **Linear-Size Biconditional Congruence for `PropSchema`:** given `Γ ⇒ [env₁ i ↔ env₂ i]` for
 every atom `i`, derives `Γ ⇒ [p.toSigmaB0 env₁ ↔ p.toSigmaB0 env₂]` in `O(|p|)` without truth
@@ -965,13 +971,11 @@ def v0PropIffCong (env₁ env₂ : Nat → SigmaB0Form) (Γ : List SigmaB0Form)
     (p : PropSchema) → V0ExtProof Γ [(p.toSigmaB0 env₁).iff (p.toSigmaB0 env₂)]
   | .atom i => hatom i
   | .const b =>
-      v0W (buildV0ExtTT (v0EnvOf []) 0 [] [.iff (.const b) (.const b)] (by cases b <;> rfl))
-        (by v0mem) (by v0mem)
+      v0W' (buildV0ExtTT (v0EnvOf []) 0 [] [.iff (.const b) (.const b)] (by cases b <;> rfl))
   | .neg a =>
       v0Cut1 _ (v0PropIffCong env₁ env₂ Γ hatom a)
-        (v0W (buildV0ExtTT (v0EnvOf [a.toSigmaB0 env₁, a.toSigmaB0 env₂]) 2
-          [.iff (.atom 0) (.atom 1)] [.iff (.neg (.atom 0)) (.neg (.atom 1))] rfl)
-          (by v0mem) (by v0mem))
+        (v0W' (buildV0ExtTT (v0EnvOf [a.toSigmaB0 env₁, a.toSigmaB0 env₂]) 2
+          [.iff (.atom 0) (.atom 1)] [.iff (.neg (.atom 0)) (.neg (.atom 1))] rfl))
   | .and a b => v0PropIffCongBin .and rfl _ _ _ _
       (v0PropIffCong env₁ env₂ Γ hatom a) (v0PropIffCong env₁ env₂ Γ hatom b)
   | .or a b => v0PropIffCongBin .or rfl _ _ _ _
@@ -986,12 +990,11 @@ def v0PropIffCong (env₁ env₂ : Nat → SigmaB0Form) (Γ : List SigmaB0Form)
       v0Cut1 _ (v0PropIffCong env₁ env₂ Γ hatom a)
         (v0Cut1 _ (v0WeakL _ (v0PropIffCong env₁ env₂ Γ hatom b))
           (v0Cut1 _ (v0WeakL _ (v0WeakL _ (v0PropIffCong env₁ env₂ Γ hatom c)))
-            (v0W (buildV0ExtTT
+            (v0W' (buildV0ExtTT
               (v0EnvOf [a.toSigmaB0 env₁, a.toSigmaB0 env₂, b.toSigmaB0 env₁, b.toSigmaB0 env₂,
                 c.toSigmaB0 env₁, c.toSigmaB0 env₂]) 6
               [.iff (.atom 0) (.atom 1), .iff (.atom 2) (.atom 3), .iff (.atom 4) (.atom 5)]
-              [.iff (.majS (.atom 0) (.atom 2) (.atom 4)) (.majS (.atom 1) (.atom 3) (.atom 5))] rfl)
-              (by v0mem) (by v0mem))))
+              [.iff (.majS (.atom 0) (.atom 2) (.atom 4)) (.majS (.atom 1) (.atom 3) (.atom 5))] rfl))))
 
 /-- Derived `V0ExtProof` modus ponens (`Γ ⇒ φ → ψ, Δ` and `Γ ⇒ φ, Δ` imply `Γ ⇒ ψ, Δ`). -/
 def v0ImpElim {Γ Δ : List SigmaB0Form} (φ ψ : SigmaB0Form)
@@ -999,7 +1002,7 @@ def v0ImpElim {Γ Δ : List SigmaB0Form} (φ ψ : SigmaB0Form)
     V0ExtProof Γ (ψ :: Δ) := by
   have htab : V0ExtProof [φ.imp ψ, φ] [ψ] :=
     buildV0ExtTT (v0EnvOf [φ, ψ]) 2 [.imp (.atom 0) (.atom 1), .atom 0] [.atom 1] rfl
-  have h3 : V0ExtProof (φ.imp ψ :: φ :: Γ) (ψ :: Δ) := v0W htab (by v0mem) (by v0mem)
+  have h3 : V0ExtProof (φ.imp ψ :: φ :: Γ) (ψ :: Δ) := v0W' htab
   have h1' : V0ExtProof (φ :: Γ) (φ.imp ψ :: ψ :: Δ) :=
     v0W h1 (fun _ h => List.mem_cons_of_mem _ h) (fun x hx => by
       rcases List.mem_cons.mp hx with rfl | hr
@@ -1039,9 +1042,9 @@ def v0IffTrans (φ ψ χ : SigmaB0Form) : V0ExtProof [φ.iff ψ, ψ.iff χ] [φ.
 def v0MemIffEq (t₁ t₂ : NumTerm) (X : Nat) :
     V0ExtProof [.eq t₁ t₂] [(SigmaB0Form.mem t₁ X).iff (.mem t₂ X)] :=
   v0IffR (.mem t₁ X) (.mem t₂ X)
-    (v0W (.basicMemCong t₁ t₂ X) (by v0mem) (by v0mem))
-    (v0Cut1 (.eq t₂ t₁) (v0W (.ofV0 (.basicEqSymm t₁ t₂)) (by v0mem) (by v0mem))
-      (v0W (.basicMemCong t₂ t₁ X) (by v0mem) (by v0mem)))
+    (v0W' (.basicMemCong t₁ t₂ X))
+    (v0Cut1 (.eq t₂ t₁) (v0W' (.ofV0 (.basicEqSymm t₁ t₂)))
+      (v0W' (.basicMemCong t₂ t₁ X)))
 
 /-- Derived `V0ExtProof` pure-arithmetic theorem `[] ⇒ [φ]` when `φ` is a valid arithmetic atom. -/
 def v0ArithTrue (φ : SigmaB0Form) (ha : φ.isArithAtom = true)
@@ -1442,6 +1445,42 @@ theorem sameArithShapeEnv_substNum_left {A : List SigmaB0Form} (x : Nat) (s : Nu
     (sameArithShapeEnv_freshen_left φ₁ φ₂ id next (updateEnv NumTerm.var x s) s₂
       (fun y hy => by dsimp only [id, next]; omega) h)
 
+private theorem sameArithShapeEnv_formSize {A : List SigmaB0Form} :
+    ∀ {a b : SigmaB0Form} {s₁ s₂ : Nat → NumTerm}, SameArithShapeEnv A s₁ s₂ a b → formSize a = formSize b := by
+  intro a
+  induction a with
+  | eq _ _ | le _ _ | lt _ _ | mem _ _ | const _ =>
+      intro b _ _ h; cases b <;> first | exact False.elim h | rfl
+  | neg _ ih =>
+      intro b _ _ h; cases b <;> try exact False.elim h
+      exact congrArg (· + 1) (ih h)
+  | and _ _ ih1 ih2 | or _ _ ih1 ih2 =>
+      intro b _ _ h; cases b <;> try exact False.elim h
+      dsimp only [formSize]; rw [ih1 h.1, ih2 h.2]
+  | bAll _ _ _ ih | bEx _ _ _ ih =>
+      intro b _ _ h; cases b <;> try exact False.elim h
+      exact congrArg (· + 1) (ih (h.2 .zero))
+
+private def v0SwapApp {B : List SigmaB0Form} {p : SigmaB0Form} {Δ}
+    (π : V0ExtProof (B ++ [p]) Δ) : V0ExtProof (p :: B) Δ :=
+  v0W π (fun _ hx => by
+    rcases List.mem_append.mp hx with h | h
+    · exact List.mem_cons_of_mem _ h
+    · rcases List.mem_singleton.mp h with rfl; exact List.mem_cons_self) (fun _ h => h)
+
+private def v0AppSwap {B : List SigmaB0Form} {p : SigmaB0Form} {Δ}
+    (π : V0ExtProof (p :: B) Δ) : V0ExtProof (B ++ [p]) Δ :=
+  v0W π (fun _ hx => by
+    rcases List.mem_cons.mp hx with rfl | h
+    · exact List.mem_append_right _ List.mem_cons_self
+    · exact List.mem_append_left _ h) (fun _ h => h)
+
+private theorem sameArithShapeEnv_substBoth {A : List SigmaB0Form} {x₁ x₂ : Nat} {t : NumTerm}
+    {ψ₁ ψ₂ : SigmaB0Form} (h : SameArithShapeEnv A (updateEnv NumTerm.var x₁ t) (updateEnv NumTerm.var x₂ t) ψ₁ ψ₂) :
+    SameArithShapeEnv A NumTerm.var NumTerm.var (ψ₁.substNum x₁ t) (ψ₂.substNum x₂ t) :=
+  sameArithShapeEnv_substNum_left x₁ t ψ₁ _ _
+    (sameArithShapeEnv_symm (sameArithShapeEnv_substNum_left x₂ t ψ₂ ψ₁ _ (sameArithShapeEnv_symm h)))
+
 private def v0OfSameArithShapeFwd (A : List SigmaB0Form)
     (hA : ∀ γ ∈ A, γ.isArithAtom = true) :
     ∀ (fuel : Nat) (φ₁ φ₂ : SigmaB0Form), formSize φ₁ ≤ fuel →
@@ -1458,12 +1497,6 @@ private def v0OfSameArithShapeFwd (A : List SigmaB0Form)
           · exact hA ψ h1
           · rcases List.mem_singleton.mp h2 with rfl; exact ha
         · rcases List.mem_singleton.mp hR with rfl; exact hb
-      have hSwapApp : ∀ {B : List SigmaB0Form} {p : SigmaB0Form} {Δ},
-          V0ExtProof (B ++ [p]) Δ → V0ExtProof (p :: B) Δ :=
-        fun π => v0W π (by v0mem) (fun _ h => h)
-      have hAppSwap : ∀ {B : List SigmaB0Form} {p : SigmaB0Form} {Δ},
-          V0ExtProof (p :: B) Δ → V0ExtProof (B ++ [p]) Δ :=
-        fun π => v0W π (by v0mem) (fun _ h => h)
       cases φ₁ with
       | eq a₁ b₁ | le a₁ b₁ | lt a₁ b₁ =>
           cases φ₂ <;> try exact False.elim h
@@ -1483,44 +1516,33 @@ private def v0OfSameArithShapeFwd (A : List SigmaB0Form)
                 · rcases List.mem_singleton.mp h2 with rfl; rfl)
               (fun ρ L ha => ⟨.eq t₁ t₂, List.mem_cons_self, decide_eq_true (heq ρ L ha)⟩)
           exact v0Cut1 (.eq t₁ t₂) (v0W he12 (fun γ hγ => List.mem_append_left _ hγ) (fun _ h => h))
-            (v0W (.basicMemCong t₁ t₂ X₁) (by v0mem) (by v0mem))
+            (v0W' (.basicMemCong t₁ t₂ X₁))
       | const b₁ =>
           cases φ₂ <;> try exact False.elim h
           rename_i b₂; have hb : b₁ = b₂ := h; subst hb
-          exact v0W (.ax (.const b₁)) (by v0mem) (by v0mem)
+          exact v0W' (.ax (.const b₁))
       | neg ψ₁ =>
           cases φ₂ <;> try exact False.elim h
           rename_i ψ₂
           have hsz2 : formSize ψ₂ ≤ fuel := by
-            have hEq : ∀ {a b : SigmaB0Form} {s₁ s₂ : Nat → NumTerm},
-                SameArithShapeEnv A s₁ s₂ a b → formSize a = formSize b := by
-              intro a; induction a with
-              | eq _ _ | le _ _ | lt _ _ | mem _ _ | const _ =>
-                  intro b _ _ hs; cases b <;> first | exact False.elim hs | rfl
-              | neg _ ih =>
-                  intro b _ _ hs; cases b <;> try exact False.elim hs
-                  simp [formSize, ih hs]
-              | and _ _ ih1 ih2 | or _ _ ih1 ih2 =>
-                  intro b _ _ hs; cases b <;> try exact False.elim hs
-                  simp [formSize, ih1 hs.1, ih2 hs.2]
-              | bAll _ _ _ ih | bEx _ _ _ ih =>
-                  intro b _ _ hs; cases b <;> try exact False.elim hs
-                  simp [formSize, ih (hs.2 .zero)]
-            rw [← hEq (a := ψ₁) (b := ψ₂) h]; simp [formSize] at hsz; omega
+            rw [← sameArithShapeEnv_formSize (a := ψ₁) (b := ψ₂) h]
+            dsimp only [formSize] at hsz; exact Nat.le_of_lt_succ hsz
           let ih := v0OfSameArithShapeFwd A hA fuel ψ₂ ψ₁ hsz2 (sameArithShapeEnv_symm h)
-          exact hAppSwap (.negL ψ₁ (v0SwapR ψ₂.neg ψ₁ (.negR ψ₂ (hSwapApp ih))))
+          exact v0AppSwap (.negL ψ₁ (v0SwapR ψ₂.neg ψ₁ (.negR ψ₂ (v0SwapApp ih))))
       | and ψ₁ χ₁ =>
           cases φ₂ <;> try exact False.elim h
           rename_i ψ₂ χ₂
-          let ih1 := v0OfSameArithShapeFwd A hA fuel ψ₁ ψ₂ (by simp [formSize] at hsz; omega) h.1
-          let ih2 := v0OfSameArithShapeFwd A hA fuel χ₁ χ₂ (by simp [formSize] at hsz; omega) h.2
-          exact .andR ψ₂ χ₂ (hAppSwap (.andL₁ ψ₁ χ₁ (hSwapApp ih1))) (hAppSwap (.andL₂ ψ₁ χ₁ (hSwapApp ih2)))
+          dsimp only [formSize] at hsz
+          let ih1 := v0OfSameArithShapeFwd A hA fuel ψ₁ ψ₂ (by omega) h.1
+          let ih2 := v0OfSameArithShapeFwd A hA fuel χ₁ χ₂ (by omega) h.2
+          exact .andR ψ₂ χ₂ (v0AppSwap (.andL₁ ψ₁ χ₁ (v0SwapApp ih1))) (v0AppSwap (.andL₂ ψ₁ χ₁ (v0SwapApp ih2)))
       | or ψ₁ χ₁ =>
           cases φ₂ <;> try exact False.elim h
           rename_i ψ₂ χ₂
-          let ih1 := v0OfSameArithShapeFwd A hA fuel ψ₁ ψ₂ (by simp [formSize] at hsz; omega) h.1
-          let ih2 := v0OfSameArithShapeFwd A hA fuel χ₁ χ₂ (by simp [formSize] at hsz; omega) h.2
-          exact hAppSwap (.orL ψ₁ χ₁ (.orR₁ ψ₂ χ₂ (hSwapApp ih1)) (.orR₂ ψ₂ χ₂ (hSwapApp ih2)))
+          dsimp only [formSize] at hsz
+          let ih1 := v0OfSameArithShapeFwd A hA fuel ψ₁ ψ₂ (by omega) h.1
+          let ih2 := v0OfSameArithShapeFwd A hA fuel χ₁ χ₂ (by omega) h.2
+          exact v0AppSwap (.orL ψ₁ χ₁ (.orR₁ ψ₂ χ₂ (v0SwapApp ih1)) (.orR₂ ψ₂ χ₂ (v0SwapApp ih2)))
       | bAll x₁ b₁ ψ₁ =>
           cases φ₂ <;> try exact False.elim h
           rename_i x₂ b₂ ψ₂
@@ -1528,13 +1550,9 @@ private def v0OfSameArithShapeFwd (A : List SigmaB0Form)
             (max (SigmaB0Form.bAll x₁ b₁ ψ₁).maxVar (SigmaB0Form.bAll x₂ b₂ ψ₂).maxVar) + 1
           have hA_lt : ∀ γ ∈ A, γ.maxVar < z := fun γ hγ =>
             Nat.lt_of_le_of_lt (Nat.le_trans (le_listMaxVar hγ) (Nat.le_max_left _ _)) (Nat.lt_succ_self _)
-          have hsub : SameArithShapeEnv A NumTerm.var NumTerm.var
-              (ψ₁.substNum x₁ (.var z)) (ψ₂.substNum x₂ (.var z)) :=
-            sameArithShapeEnv_substNum_left x₁ (.var z) ψ₁ _ _
-              (sameArithShapeEnv_symm (sameArithShapeEnv_substNum_left x₂ (.var z) ψ₂ ψ₁ _
-                (sameArithShapeEnv_symm (h.2 (.var z)))))
           let ih := v0OfSameArithShapeFwd A hA fuel (ψ₁.substNum x₁ (.var z)) (ψ₂.substNum x₂ (.var z))
-            (by rw [formSize_substNum]; simp [formSize] at hsz; omega) hsub
+            (by rw [formSize_substNum]; dsimp only [formSize] at hsz; exact Nat.le_of_lt_succ hsz)
+            (sameArithShapeEnv_substBoth (h.2 (.var z)))
           have hlt12 : V0ExtProof (A ++ [.lt (.var z) b₂]) [.lt (.var z) b₁] :=
             V0ExtProof.basicArith (hAatom _ _ rfl rfl) (fun ρ L ha =>
               ⟨.lt (.var z) b₁, List.mem_cons_self, by
@@ -1543,14 +1561,15 @@ private def v0OfSameArithShapeFwd (A : List SigmaB0Form)
                 dsimp only [satArithAtom, NumTerm.evalLen] at ht ⊢
                 rw [show b₁.evalLen ρ L = b₂.evalLen ρ L from h.1 ρ L hAl]; exact decide_eq_true ht⟩)
           exact .bAllR x₂ z b₂ ψ₂
-            ⟨by dsimp only [z, SigmaB0Form.maxVar]; omega, by dsimp only [z, SigmaB0Form.maxVar]; omega,
+            ⟨by dsimp only [z, SigmaB0Form.maxVar]; omega,
+             by dsimp only [z, SigmaB0Form.maxVar]; omega,
              fun γ hγ => by
                rcases List.mem_append.mp hγ with h1 | h2
                · exact hA_lt γ h1
                · rcases List.mem_singleton.mp h2 with rfl; dsimp only [z]; omega,
              fun _ hδ => (List.not_mem_nil hδ).elim⟩
-            (v0Cut1 (.lt (.var z) b₁) (v0W hlt12 (by v0mem) (by v0mem))
-              (v0W (.bAllL x₁ b₁ (.var z) ψ₁ (hSwapApp ih)) (by v0mem) (by v0mem)))
+            (v0Cut1 (.lt (.var z) b₁) (v0W' hlt12)
+              (v0W' (.bAllL x₁ b₁ (.var z) ψ₁ (v0SwapApp ih))))
       | bEx x₁ b₁ ψ₁ =>
           cases φ₂ <;> try exact False.elim h
           rename_i x₂ b₂ ψ₂
@@ -1558,13 +1577,9 @@ private def v0OfSameArithShapeFwd (A : List SigmaB0Form)
             (max (SigmaB0Form.bEx x₁ b₁ ψ₁).maxVar (SigmaB0Form.bEx x₂ b₂ ψ₂).maxVar) + 1
           have hA_lt : ∀ γ ∈ A, γ.maxVar < z := fun γ hγ =>
             Nat.lt_of_le_of_lt (Nat.le_trans (le_listMaxVar hγ) (Nat.le_max_left _ _)) (Nat.lt_succ_self _)
-          have hsub : SameArithShapeEnv A NumTerm.var NumTerm.var
-              (ψ₁.substNum x₁ (.var z)) (ψ₂.substNum x₂ (.var z)) :=
-            sameArithShapeEnv_substNum_left x₁ (.var z) ψ₁ _ _
-              (sameArithShapeEnv_symm (sameArithShapeEnv_substNum_left x₂ (.var z) ψ₂ ψ₁ _
-                (sameArithShapeEnv_symm (h.2 (.var z)))))
           let ih := v0OfSameArithShapeFwd A hA fuel (ψ₁.substNum x₁ (.var z)) (ψ₂.substNum x₂ (.var z))
-            (by rw [formSize_substNum]; simp [formSize] at hsz; omega) hsub
+            (by rw [formSize_substNum]; dsimp only [formSize] at hsz; exact Nat.le_of_lt_succ hsz)
+            (sameArithShapeEnv_substBoth (h.2 (.var z)))
           have hlt12 : V0ExtProof (A ++ [.lt (.var z) b₁]) [.lt (.var z) b₂] :=
             V0ExtProof.basicArith (hAatom _ _ rfl rfl) (fun ρ L ha =>
               ⟨.lt (.var z) b₂, List.mem_cons_self, by
@@ -1572,11 +1587,12 @@ private def v0OfSameArithShapeFwd (A : List SigmaB0Form)
                 have ht := of_decide_eq_true (ha _ (List.mem_append_right _ List.mem_cons_self))
                 dsimp only [satArithAtom, NumTerm.evalLen] at ht ⊢
                 rw [← show b₁.evalLen ρ L = b₂.evalLen ρ L from h.1 ρ L hAl]; exact decide_eq_true ht⟩)
-          exact hAppSwap (.bExL x₁ z b₁ ψ₁
-            ⟨by dsimp only [z, SigmaB0Form.maxVar]; omega, by dsimp only [z, SigmaB0Form.maxVar]; omega,
+          exact v0AppSwap (.bExL x₁ z b₁ ψ₁
+            ⟨by dsimp only [z, SigmaB0Form.maxVar]; omega,
+             by dsimp only [z, SigmaB0Form.maxVar]; omega,
              hA_lt, fun δ hδ => by rcases List.mem_singleton.mp hδ with rfl; dsimp only [z]; omega⟩
-            (v0Cut1 (.lt (.var z) b₂) (v0W hlt12 (by v0mem) (by v0mem))
-              (v0W (.bExR x₂ b₂ (.var z) ψ₂ (hSwapApp ih)) (by v0mem) (by v0mem))))
+            (v0Cut1 (.lt (.var z) b₂) (v0W' hlt12)
+              (v0W' (.bExR x₂ b₂ (.var z) ψ₂ (v0SwapApp ih)))))
 
 /-- **Constructive Conditional Alpha-Renaming & Arithmetic Rewriting Compiler into `V0ExtProof`:**
 Under arithmetic-atom side-conditions `A`, any two `SigmaB0Form`s with
@@ -1630,7 +1646,7 @@ def v0BAllElim {Γ : List SigmaB0Form} (x : Nat) (b t : NumTerm) (φ : SigmaB0Fo
     V0ExtProof Γ [φ.substNum x t] :=
   v0Cut1 (.bAll x b φ) hall
     (v0Cut1 (.lt t b) (v0WeakL _ hlt)
-      (v0W (.bAllL x b t φ (.ax (φ.substNum x t))) (by v0mem) (by v0mem)))
+      (v0W' (.bAllL x b t φ (.ax (φ.substNum x t)))))
 
 /-- Derived bounded induction up to `bound`: from base `Γ ⇒ [φ[x := 0]]` and step
 `Γ, z < bound, φ[x := z] ⇒ [φ[x := z + 1]]` for fresh `z`, derive `Γ, t ≤ bound ⇒ [φ[x := t]]`. -/
@@ -1660,34 +1676,29 @@ def v0IndBounded {Γ : List SigmaB0Form} (x z : Nat) (bound t : NumTerm) (φ : S
          (sameArithShapeEnv_self [] φ _ _ (fun _ _ _ _ _ => rfl)))⟩
   have hbase_ψ : V0ExtProof Γ [ψ.substNum x .zero] :=
     v0Cut1 _ (v0ImpR (.le .zero bound) (φ.substNum x .zero) (v0WeakL _ hbase))
-      (v0W (hshape .zero).2 (by v0mem) (by v0mem))
-  have hlt_le : V0ExtProof [.le (.add (.var z) .one) bound] [.lt (.var z) bound] :=
-    .basicArith (by v0mem) fun ρ L ha => ⟨.lt (.var z) bound, List.mem_cons_self, by
-      have h1 := of_decide_eq_true (ha _ List.mem_cons_self)
-      dsimp only [satArithAtom, NumTerm.evalLen] at h1 ⊢; exact decide_eq_true (by omega)⟩
-  have hle_le : V0ExtProof [.le (.add (.var z) .one) bound] [.le (.var z) bound] :=
-    .basicArith (by v0mem) fun ρ L ha => ⟨.le (.var z) bound, List.mem_cons_self, by
-      have h1 := of_decide_eq_true (ha _ List.mem_cons_self)
-      dsimp only [satArithAtom, NumTerm.evalLen] at h1 ⊢; exact decide_eq_true (by omega)⟩
+      (v0W' (hshape .zero).2)
+  have hlt_le := v0ArithImp (.le (.add (.var z) .one) bound) (.lt (.var z) bound) rfl rfl fun ρ L h => by
+    dsimp only [satArithAtom, NumTerm.evalLen] at h ⊢; exact decide_eq_true (by have := of_decide_eq_true h; omega)
+  have hle_le := v0ArithImp (.le (.add (.var z) .one) bound) (.le (.var z) bound) rfl rfl fun ρ L h => by
+    dsimp only [satArithAtom, NumTerm.evalLen] at h ⊢; exact decide_eq_true (by have := of_decide_eq_true h; omega)
   have hstep_ψ : V0ExtProof (ψ.substNum x (.var z) :: Γ) [ψ.substNum x (.add (.var z) .one)] :=
     v0Cut1 (SigmaB0Form.imp (.le (.var z) bound) (φ.substNum x (.var z)))
-      (v0W (hshape (.var z)).1 (by v0mem) (by v0mem))
+      (v0W' (hshape (.var z)).1)
       (v0Cut1 (SigmaB0Form.imp (.le (.add (.var z) .one) bound) (φ.substNum x (.add (.var z) .one)))
         (v0ImpR (.le (.add (.var z) .one) bound) (φ.substNum x (.add (.var z) .one))
-          (v0Cut1 (.lt (.var z) bound) (v0W hlt_le (by v0mem) (by v0mem))
+          (v0Cut1 (.lt (.var z) bound) (v0W' hlt_le)
             (v0Cut1 (φ.substNum x (.var z))
               (v0ImpElim (.le (.var z) bound) (φ.substNum x (.var z))
-                (v0W (.ax (SigmaB0Form.imp (.le (.var z) bound) (φ.substNum x (.var z))))
-                  (by v0mem) (by v0mem))
-                (v0W hle_le (by v0mem) (by v0mem)))
-              (v0W hstep (by v0mem) (by v0mem)))))
-        (v0W (hshape (.add (.var z) .one)).2 (by v0mem) (by v0mem)))
+                (v0W' (.ax (SigmaB0Form.imp (.le (.var z) bound) (φ.substNum x (.var z)))))
+                (v0W' hle_le))
+              (v0W' hstep))))
+        (v0W' (hshape (.add (.var z) .one)).2))
   have hind : V0ExtProof Γ [ψ.substNum x t] :=
     .ind x z t ψ ⟨hψz, hΓz, fun _ h => (List.not_mem_nil h).elim⟩ hbase_ψ hstep_ψ
   have himp_t : V0ExtProof Γ [SigmaB0Form.imp (.le t bound) (φ.substNum x t)] :=
-    v0Cut1 _ hind (v0W (hshape t).1 (by v0mem) (by v0mem))
+    v0Cut1 _ hind (v0W' (hshape t).1)
   exact v0ImpElim (.le t bound) (φ.substNum x t) (v0WeakL (.le t bound) himp_t)
-    (v0W (.ax (.le t bound)) (by v0mem) (by v0mem))
+    (v0W' (.ax (.le t bound)))
 
 /-! ## Section 2: Constructive `w`-Bit Modular Binary Arithmetic & Powers of Two in `V⁰` -/
 
@@ -1825,6 +1836,54 @@ def majBV (A B C : BitVecForm) : BitVecForm where
   sat_bitAt ρ σ t := by
     dsimp only [majForm, satSigmaB0]; rw [satSigmaB0_xorForm, A.sat_bitAt, B.sat_bitAt, C.sat_bitAt]
 
+private theorem evalLen_update_sub_above (s : Nat → NumTerm)
+    (j : Nat) (u : NumTerm) (t : NumTerm) (ht : t.maxVar < j) (ρ L : Nat → Nat) :
+    evalSub (updateEnv s j u) ρ L t = evalSub s ρ L t := by
+  dsimp only [evalSub]
+  exact evalLen_congr_maxVar _ _ L t fun y hy => by
+    rw [updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy ht))]
+
+private theorem bitAt_shape_subst1 (A : BitVecForm) (j : Nat) (t : NumTerm) (hj : A.boundVar < j) :
+    SameArithShapeEnv [] (updateEnv NumTerm.var j t) NumTerm.var (A.bitAt (.var j)) (A.bitAt t) :=
+  A.bitAt_shape [] _ _ _ _
+    (fun y hy _ _ _ => by rw [updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hj))])
+    (fun _ _ _ => by simp [evalSub, NumTerm.evalLen])
+
+private theorem bitAt_shape_update1 (C : List SigmaB0Form) (A : BitVecForm)
+    (s₁ s₂ : Nat → NumTerm) (j₁ j₂ : Nat) (u₁ u₂ t₁ t₂ : NumTerm)
+    (h1 : A.boundVar < j₁) (h2 : A.boundVar < j₂)
+    (hf : ∀ y ≤ A.boundVar, ∀ ρ L, satArithList C ρ L → (s₁ y).evalLen ρ L = (s₂ y).evalLen ρ L)
+    (ht : ∀ ρ L, satArithList C ρ L → evalSub (updateEnv s₁ j₁ u₁) ρ L t₁ = evalSub (updateEnv s₂ j₂ u₂) ρ L t₂) :
+    SameArithShapeEnv C (updateEnv s₁ j₁ u₁) (updateEnv s₂ j₂ u₂) (A.bitAt t₁) (A.bitAt t₂) :=
+  A.bitAt_shape C _ _ _ _
+    (fun y hy ρ L hC => by
+      rw [updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy h1)),
+        updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy h2))]
+      exact hf y hy ρ L hC)
+    ht
+
+private theorem bitAt_shape_update2 (C : List SigmaB0Form) (A : BitVecForm)
+    (s₁ s₂ : Nat → NumTerm) (j₁ r₁ j₂ r₂ : Nat) (u₁ v₁ u₂ v₂ t₁ t₂ : NumTerm)
+    (hj1 : A.boundVar < j₁) (hr1 : A.boundVar < r₁) (hj2 : A.boundVar < j₂) (hr2 : A.boundVar < r₂)
+    (hf : ∀ y ≤ A.boundVar, ∀ ρ L, satArithList C ρ L → (s₁ y).evalLen ρ L = (s₂ y).evalLen ρ L)
+    (ht : ∀ ρ L, satArithList C ρ L →
+      evalSub (updateEnv (updateEnv s₁ j₁ u₁) r₁ v₁) ρ L t₁ =
+      evalSub (updateEnv (updateEnv s₂ j₂ u₂) r₂ v₂) ρ L t₂) :
+    SameArithShapeEnv C (updateEnv (updateEnv s₁ j₁ u₁) r₁ v₁)
+      (updateEnv (updateEnv s₂ j₂ u₂) r₂ v₂) (A.bitAt t₁) (A.bitAt t₂) :=
+  A.bitAt_shape C _ _ _ _
+    (fun y hy ρ L hC => by
+      rw [updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hr1)),
+        updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hj1)),
+        updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hr2)),
+        updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hj2))]
+      exact hf y hy ρ L hC)
+    ht
+
+private theorem evalSub_update_same (s₁ s₂ : Nat → NumTerm) (j₁ j₂ : Nat) (u : NumTerm) (ρ L : Nat → Nat) :
+    evalSub (updateEnv s₁ j₁ u) ρ L (.var j₁) = evalSub (updateEnv s₂ j₂ u) ρ L (.var j₂) := by
+  simp [evalSub, NumTerm.evalLen, updateEnv_same]
+
 /-- Logical left shift by 1 bit (`(A << 1)(k) ↔ ∃j < k, j + 1 = k ∧ A(j)`). -/
 def shift1BV (A : BitVecForm) : BitVecForm where
   boundVar := 2 * A.boundVar + 1
@@ -1833,24 +1892,25 @@ def shift1BV (A : BitVecForm) : BitVecForm where
     .bEx j t (.and (.eq (.add (.var j) .one) t) (A.bitAt (.var j)))
   bitAt_maxVar t := by
     have hA := A.bitAt_maxVar (.var (max A.boundVar t.maxVar + 1))
-    dsimp only [SigmaB0Form.maxVar, NumTerm.maxVar] at hA ⊢; omega
+    dsimp only [SigmaB0Form.maxVar, NumTerm.maxVar] at hA ⊢
+    have hm : max A.boundVar t.maxVar ≤ A.boundVar + t.maxVar :=
+      Nat.max_le.mpr ⟨Nat.le_add_right _ _, Nat.le_add_left _ _⟩
+    exact Nat.max_le.mpr ⟨Nat.le_trans (Nat.succ_le_succ hm) (by omega),
+      Nat.max_le.mpr ⟨Nat.le_add_left _ _,
+        Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨Nat.le_trans (Nat.succ_le_succ hm) (by omega),
+          Nat.zero_le _⟩, Nat.le_add_left _ _⟩,
+          Nat.le_trans hA (by omega)⟩⟩⟩
   bitAt_shape C s₁ s₂ t₁ t₂ hf ht := by
     refine ⟨ht, fun u => ⟨fun ρ L hA => ?_, ?_⟩⟩
     · dsimp only [evalSub, NumTerm.evalLen] at ht ⊢
       rw [evalLen_congr_maxVar _ (fun x => (s₁ x).evalLen ρ L) L t₁ (fun y hy => by
-            have hne : y ≠ max A.boundVar t₁.maxVar + 1 := by omega
-            simp [updateEnv, hne]),
+            rw [updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_succ_of_le (Nat.le_trans hy (Nat.le_max_right _ _))))]),
         evalLen_congr_maxVar _ (fun x => (s₂ x).evalLen ρ L) L t₂ (fun y hy => by
-            have hne : y ≠ max A.boundVar t₂.maxVar + 1 := by omega
-            simp [updateEnv, hne]),
+            rw [updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_succ_of_le (Nat.le_trans hy (Nat.le_max_right _ _))))]),
         updateEnv_same, updateEnv_same, ht ρ L hA]
-    · exact A.bitAt_shape C _ _ _ _
-        (fun y hy ρ L hA => by
-          have h1 : y ≠ max A.boundVar t₁.maxVar + 1 := by omega
-          have h2 : y ≠ max A.boundVar t₂.maxVar + 1 := by omega
-          rw [updateEnv_ne _ _ h1, updateEnv_ne _ _ h2]
-          exact hf y (by omega) ρ L hA)
-        (fun ρ L _ => by simp [evalSub, NumTerm.evalLen])
+    · exact bitAt_shape_update1 C A s₁ s₂ _ _ u u (.var _) (.var _)
+        (Nat.lt_succ_of_le (Nat.le_max_left _ _)) (Nat.lt_succ_of_le (Nat.le_max_left _ _))
+        (fun y hy => hf y (Nat.le_trans hy (by omega))) (fun ρ L _ => evalSub_update_same s₁ s₂ _ _ u ρ L)
   evalBit ρ σ k := match k with | 0 => false | k' + 1 => A.evalBit ρ σ k'
   evalBit_congr ρ₁ ρ₂ σ k h := by
     cases k with | zero => rfl | succ k' => exact A.evalBit_congr ρ₁ ρ₂ σ k' (fun y hy => h y (by omega))
@@ -1896,13 +1956,28 @@ def carryForm (A B : BitVecForm) (kTerm : NumTerm) : SigmaB0Form :=
 /-- Variable bound for `carryForm A B kTerm`. -/
 theorem carryForm_maxVar (A B : BitVecForm) (kTerm : NumTerm) :
     (carryForm A B kTerm).maxVar ≤ 2 * max A.boundVar B.boundVar + kTerm.maxVar + 2 := by
-  dsimp only [carryForm]
-  have h1 := A.bitAt_maxVar (.var (max (max A.boundVar B.boundVar) kTerm.maxVar + 1))
-  have h2 := B.bitAt_maxVar (.var (max (max A.boundVar B.boundVar) kTerm.maxVar + 1))
-  have h3 := A.bitAt_maxVar (.var (max (max A.boundVar B.boundVar) kTerm.maxVar + 1 + 1))
-  have h4 := B.bitAt_maxVar (.var (max (max A.boundVar B.boundVar) kTerm.maxVar + 1 + 1))
-  dsimp only [SigmaB0Form.imp, SigmaB0Form.maxVar, NumTerm.maxVar] at h1 h2 h3 h4 ⊢
-  omega
+  dsimp only [carryForm, SigmaB0Form.imp, SigmaB0Form.maxVar, NumTerm.maxVar]
+  set M := max A.boundVar B.boundVar
+  set j := max M kTerm.maxVar + 1
+  have h1 := A.bitAt_maxVar (.var j)
+  have h2 := B.bitAt_maxVar (.var j)
+  have h3 := A.bitAt_maxVar (.var (j + 1))
+  have h4 := B.bitAt_maxVar (.var (j + 1))
+  dsimp only [NumTerm.maxVar] at h1 h2 h3 h4
+  have hj : j ≤ M + kTerm.maxVar + 1 :=
+    Nat.succ_le_succ (Nat.max_le.mpr ⟨Nat.le_add_right _ _, Nat.le_add_left _ _⟩)
+  have hM : A.boundVar ≤ M ∧ B.boundVar ≤ M := ⟨Nat.le_max_left _ _, Nat.le_max_right _ _⟩
+  have h1 : (A.bitAt (.var j)).maxVar ≤ 2 * M + kTerm.maxVar + 2 :=
+    Nat.le_trans (A.bitAt_maxVar (.var j)) (by dsimp only [NumTerm.maxVar]; omega)
+  have h2 : (B.bitAt (.var j)).maxVar ≤ 2 * M + kTerm.maxVar + 2 :=
+    Nat.le_trans (B.bitAt_maxVar (.var j)) (by dsimp only [NumTerm.maxVar]; omega)
+  have h3 : (A.bitAt (.var (j + 1))).maxVar ≤ 2 * M + kTerm.maxVar + 2 :=
+    Nat.le_trans (A.bitAt_maxVar (.var (j + 1))) (by dsimp only [NumTerm.maxVar]; omega)
+  have h4 : (B.bitAt (.var (j + 1))).maxVar ≤ 2 * M + kTerm.maxVar + 2 :=
+    Nat.le_trans (B.bitAt_maxVar (.var (j + 1))) (by dsimp only [NumTerm.maxVar]; omega)
+  exact Nat.max_le.mpr ⟨by omega, Nat.max_le.mpr ⟨by omega,
+    Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨h1, h2⟩, Nat.max_le.mpr ⟨by omega, Nat.max_le.mpr ⟨by omega,
+      Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨by omega, by omega⟩, Nat.max_le.mpr ⟨h3, h4⟩⟩⟩⟩⟩⟩⟩
 
 /-- Structural arithmetic-rewriting invariance for `carryForm A B`. -/
 theorem sameArithShapeEnv_carry (C : List SigmaB0Form) (A B : BitVecForm)
@@ -1912,55 +1987,37 @@ theorem sameArithShapeEnv_carry (C : List SigmaB0Form) (A B : BitVecForm)
     (hk : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L k₁ = evalSub s₂ ρ L k₂) :
     SameArithShapeEnv C s₁ s₂ (carryForm A B k₁) (carryForm A B k₂) := by
   dsimp only [carryForm]
-  refine ⟨hk, fun u => ⟨⟨?_, ?_⟩, ?_⟩⟩
-  · exact A.bitAt_shape C _ _ _ _
-      (fun y hy ρ L hC => by
-        have h1 : y ≠ max (max A.boundVar B.boundVar) k₁.maxVar + 1 := by omega
-        have h2 : y ≠ max (max A.boundVar B.boundVar) k₂.maxVar + 1 := by omega
-        rw [updateEnv_ne _ _ h1, updateEnv_ne _ _ h2]
-        exact hf y (Nat.le_trans hy (Nat.le_max_left _ _)) ρ L hC)
-      (fun ρ L _ => by simp [evalSub, NumTerm.evalLen])
-  · exact B.bitAt_shape C _ _ _ _
-      (fun y hy ρ L hC => by
-        have h1 : y ≠ max (max A.boundVar B.boundVar) k₁.maxVar + 1 := by omega
-        have h2 : y ≠ max (max A.boundVar B.boundVar) k₂.maxVar + 1 := by omega
-        rw [updateEnv_ne _ _ h1, updateEnv_ne _ _ h2]
-        exact hf y (Nat.le_trans hy (Nat.le_max_right _ _)) ρ L hC)
-      (fun ρ L _ => by simp [evalSub, NumTerm.evalLen])
-  · refine ⟨fun ρ L hC => by
-      dsimp only [evalSub] at hk ⊢
-      rw [evalLen_congr_maxVar _ (fun x => (s₁ x).evalLen ρ L) L k₁ (fun y hy => by
-            have hne : y ≠ max (max A.boundVar B.boundVar) k₁.maxVar + 1 := by omega
-            rw [updateEnv_ne _ _ hne]),
-        evalLen_congr_maxVar _ (fun x => (s₂ x).evalLen ρ L) L k₂ (fun y hy => by
-            have hne : y ≠ max (max A.boundVar B.boundVar) k₂.maxVar + 1 := by omega
-            rw [updateEnv_ne _ _ hne])]
+  have hfA : ∀ y ≤ A.boundVar, ∀ ρ L, satArithList C ρ L → (s₁ y).evalLen ρ L = (s₂ y).evalLen ρ L :=
+    fun y hy => hf y (Nat.le_trans hy (Nat.le_max_left _ _))
+  have hfB : ∀ y ≤ B.boundVar, ∀ ρ L, satArithList C ρ L → (s₁ y).evalLen ρ L = (s₂ y).evalLen ρ L :=
+    fun y hy => hf y (Nat.le_trans hy (Nat.le_max_right _ _))
+  have hAj1 : A.boundVar < max (max A.boundVar B.boundVar) k₁.maxVar + 1 :=
+    Nat.lt_succ_of_le (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _))
+  have hAj2 : A.boundVar < max (max A.boundVar B.boundVar) k₂.maxVar + 1 :=
+    Nat.lt_succ_of_le (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _))
+  have hBj1 : B.boundVar < max (max A.boundVar B.boundVar) k₁.maxVar + 1 :=
+    Nat.lt_succ_of_le (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _))
+  have hBj2 : B.boundVar < max (max A.boundVar B.boundVar) k₂.maxVar + 1 :=
+    Nat.lt_succ_of_le (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _))
+  refine ⟨hk, fun u => ⟨⟨
+    bitAt_shape_update1 C A s₁ s₂ _ _ u u (.var _) (.var _) hAj1 hAj2 hfA
+      (fun ρ L _ => evalSub_update_same s₁ s₂ _ _ u ρ L),
+    bitAt_shape_update1 C B s₁ s₂ _ _ u u (.var _) (.var _) hBj1 hBj2 hfB
+      (fun ρ L _ => evalSub_update_same s₁ s₂ _ _ u ρ L)⟩,
+    ⟨fun ρ L hC => by
+      rw [evalLen_update_sub_above s₁ _ u k₁ (Nat.lt_succ_of_le (Nat.le_max_right _ _)) ρ L,
+        evalLen_update_sub_above s₂ _ u k₂ (Nat.lt_succ_of_le (Nat.le_max_right _ _)) ρ L]
       exact hk ρ L hC, fun v => ⟨fun ρ L _ => by
-        have hne1 : max (max A.boundVar B.boundVar) k₁.maxVar + 1 ≠
-            max (max A.boundVar B.boundVar) k₁.maxVar + 1 + 1 := by omega
-        have hne2 : max (max A.boundVar B.boundVar) k₂.maxVar + 1 ≠
-            max (max A.boundVar B.boundVar) k₂.maxVar + 1 + 1 := by omega
         dsimp only [evalSub, NumTerm.evalLen]
-        rw [updateEnv_ne _ _ hne1, updateEnv_ne _ _ hne2, updateEnv_same, updateEnv_same,
-          updateEnv_same, updateEnv_same],
-      A.bitAt_shape C _ _ _ _
-        (fun y hy ρ L hC => by
-          have h1 : y ≠ max (max A.boundVar B.boundVar) k₁.maxVar + 1 := by omega
-          have h2 : y ≠ max (max A.boundVar B.boundVar) k₁.maxVar + 1 + 1 := by omega
-          have h3 : y ≠ max (max A.boundVar B.boundVar) k₂.maxVar + 1 := by omega
-          have h4 : y ≠ max (max A.boundVar B.boundVar) k₂.maxVar + 1 + 1 := by omega
-          rw [updateEnv_ne _ _ h2, updateEnv_ne _ _ h1, updateEnv_ne _ _ h4, updateEnv_ne _ _ h3]
-          exact hf y (Nat.le_trans hy (Nat.le_max_left _ _)) ρ L hC)
-        (fun ρ L _ => by simp [evalSub, NumTerm.evalLen]),
-      B.bitAt_shape C _ _ _ _
-        (fun y hy ρ L hC => by
-          have h1 : y ≠ max (max A.boundVar B.boundVar) k₁.maxVar + 1 := by omega
-          have h2 : y ≠ max (max A.boundVar B.boundVar) k₁.maxVar + 1 + 1 := by omega
-          have h3 : y ≠ max (max A.boundVar B.boundVar) k₂.maxVar + 1 := by omega
-          have h4 : y ≠ max (max A.boundVar B.boundVar) k₂.maxVar + 1 + 1 := by omega
-          rw [updateEnv_ne _ _ h2, updateEnv_ne _ _ h1, updateEnv_ne _ _ h4, updateEnv_ne _ _ h3]
-          exact hf y (Nat.le_trans hy (Nat.le_max_right _ _)) ρ L hC)
-        (fun ρ L _ => by simp [evalSub, NumTerm.evalLen])⟩⟩
+        rw [updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_succ_self _)),
+          updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_succ_self _)),
+          updateEnv_same, updateEnv_same, updateEnv_same, updateEnv_same],
+      bitAt_shape_update2 C A s₁ s₂ _ _ _ _ u v u v (.var _) (.var _)
+        hAj1 (Nat.lt_succ_of_le (Nat.le_of_lt hAj1)) hAj2 (Nat.lt_succ_of_le (Nat.le_of_lt hAj2)) hfA
+        (fun ρ L _ => evalSub_update_same _ _ _ _ v ρ L),
+      bitAt_shape_update2 C B s₁ s₂ _ _ _ _ u v u v (.var _) (.var _)
+        hBj1 (Nat.lt_succ_of_le (Nat.le_of_lt hBj1)) hBj2 (Nat.lt_succ_of_le (Nat.le_of_lt hBj2)) hfB
+        (fun ρ L _ => evalSub_update_same _ _ _ _ v ρ L)⟩⟩⟩⟩
 
 /-- Semantic characterization of `carryForm A B kTerm`: holds iff `A[0..k) + B[0..k) ≥ 2^k`. -/
 theorem sat_carryForm_iff (A B : BitVecForm) (kTerm : NumTerm) (ρ : Nat → Nat) (σ : Nat → Word) :
@@ -2257,8 +2314,7 @@ def v0_carry_zero (A B : BitVecForm) : V0ExtProof [carryForm A B .zero] [] := by
   exact .bExL j z .zero body
     ⟨by dsimp only [NumTerm.maxVar, z]; omega, Nat.lt_succ_self _,
      fun _ h => (List.not_mem_nil h).elim, fun _ h => (List.not_mem_nil h).elim⟩
-    (v0W (v0ArithFalse (.lt (.var z) .zero) rfl fun ρ L => by simp [satArithAtom, NumTerm.evalLen])
-      (by v0mem) (by v0mem))
+    (v0W' (v0ArithFalse (.lt (.var z) .zero) rfl fun ρ L => by simp [satArithAtom, NumTerm.evalLen]))
 
 /-- **Syntactic Base Case for Left-Shift (`V0ExtProof`):** `(shift1BV M).bitAt 0 ⇒ ⊥`. -/
 def v0_shift1_zero (M : BitVecForm) : V0ExtProof [(shift1BV M).bitAt .zero] [] := by
@@ -2269,8 +2325,7 @@ def v0_shift1_zero (M : BitVecForm) : V0ExtProof [(shift1BV M).bitAt .zero] [] :
   exact .bExL j z .zero body
     ⟨by dsimp only [NumTerm.maxVar, z]; omega, Nat.lt_succ_self _,
      fun _ h => (List.not_mem_nil h).elim, fun _ h => (List.not_mem_nil h).elim⟩
-    (v0W (v0ArithFalse (.lt (.var z) .zero) rfl fun ρ L => by simp [satArithAtom, NumTerm.evalLen])
-      (by v0mem) (by v0mem))
+    (v0W' (v0ArithFalse (.lt (.var z) .zero) rfl fun ρ L => by simp [satArithAtom, NumTerm.evalLen]))
 
 /-- **Syntactic Successor Law for Left-Shift (`V0ExtProof`):** `(shift1BV M).bitAt (k + 1) ↔ M.bitAt k`. -/
 def v0_shift1_succ (M : BitVecForm) (kTerm : NumTerm) :
@@ -2285,15 +2340,12 @@ def v0_shift1_succ (M : BitVecForm) (kTerm : NumTerm) :
         [body.substNum j t] := fun t =>
     v0SubstShape j t body (.and (.eq (.add t .one) (.add kTerm .one)) (M.bitAt t))
       ⟨fun ρ L _ => by
-        dsimp only [evalSub, NumTerm.evalLen]
+        dsimp only [evalSub, NumTerm.evalLen, j, NumTerm.maxVar]
         rw [updateEnv_same, evalLen_congr_maxVar _ ρ L kTerm fun y hy => by
-          have : y ≠ j := by dsimp only [j, NumTerm.maxVar]; omega
-          simp [updateEnv, this, NumTerm.evalLen]],
-       M.bitAt_shape [] (updateEnv NumTerm.var j t) NumTerm.var (.var j) t
-         (fun y hy _ _ _ => by
-           have hyj : y ≠ j := by dsimp only [j]; omega
-           simp [updateEnv, hyj])
-         (fun _ _ _ => by simp [evalSub, NumTerm.evalLen])⟩
+          rw [updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_succ_of_le (Nat.le_trans hy (Nat.le_trans
+            (Nat.le_max_left _ _) (Nat.le_max_right _ _)))))]
+          rfl],
+       bitAt_shape_subst1 M j t (Nat.lt_succ_of_le (Nat.le_max_left _ _))⟩
   refine v0IffR _ _ ?_ ?_
   · refine .bExL j z (.add kTerm .one) body
       ⟨by dsimp only [z, NumTerm.maxVar]; omega, by dsimp only [z]; omega,
@@ -2304,187 +2356,190 @@ def v0_shift1_succ (M : BitVecForm) (kTerm : NumTerm) :
         have h1 := of_decide_eq_true (ha _ List.mem_cons_self)
         dsimp only [satArithAtom, NumTerm.evalLen] at h1 ⊢; exact decide_eq_true (by omega)⟩
     exact v0Cut1 (.and (.eq (.add (.var z) .one) (.add kTerm .one)) (M.bitAt (.var z)))
-      (v0W (hsh (.var z)).1 (by v0mem) (by v0mem))
+      (v0W' (hsh (.var z)).1)
       (v0Cut1 (.eq (.var z) kTerm)
-        (v0W (.andL₁ _ _ heq) (by v0mem) (by v0mem))
-        (v0W (v0SwapL _ _ (.andL₂ _ _ (v0SwapL _ _ (v0BitAtEq M (.var z) kTerm)))) (by v0mem) (by v0mem)))
+        (v0W' (.andL₁ _ _ heq))
+        (v0W' (v0SwapL _ _ (.andL₂ _ _ (v0SwapL _ _ (v0BitAtEq M (.var z) kTerm))))))
   · exact v0BExIntro j (.add kTerm .one) kTerm body
-      (v0W (v0ArithTrue (.lt kTerm (.add kTerm .one)) rfl fun _ _ => by
-        simp [satArithAtom, NumTerm.evalLen]) (by v0mem) (by v0mem))
+      (v0W' (v0ArithTrue (.lt kTerm (.add kTerm .one)) rfl fun _ _ => by
+        simp [satArithAtom, NumTerm.evalLen]))
       (v0Cut1 (.and (.eq (.add kTerm .one) (.add kTerm .one)) (M.bitAt kTerm))
         (.andR _ _
-          (v0W (v0ArithTrue (.eq (.add kTerm .one) (.add kTerm .one)) rfl
-            fun _ _ => by simp [satArithAtom]) (by v0mem) (by v0mem))
+          (v0W' (v0ArithTrue (.eq (.add kTerm .one) (.add kTerm .one)) rfl
+            fun _ _ => by simp [satArithAtom]))
           (.ax _))
-        (v0W (hsh kTerm).2 (by v0mem) (by v0mem)))
+        (v0W' (hsh kTerm).2))
 
-private def v0ArithLtStep (v : Nat) (kTerm : NumTerm) :
-    V0ExtProof [.lt (.var v) kTerm] [.lt (.var v) (.add kTerm .one)] :=
-  .basicArith (by v0mem) fun ρ L ha => ⟨.lt (.var v) (.add kTerm .one), List.mem_cons_self, by
-    have h1 := of_decide_eq_true (ha _ List.mem_cons_self)
-    dsimp only [satArithAtom, NumTerm.evalLen] at h1 ⊢; exact decide_eq_true (by omega)⟩
+private def v0ArithLtStep (v : Nat) (k : NumTerm) :
+    V0ExtProof [.lt (.var v) k] [.lt (.var v) (.add k .one)] :=
+  v0ArithImp _ _ rfl rfl fun ρ L h => by
+    dsimp only [satArithAtom, NumTerm.evalLen] at h ⊢; exact decide_eq_true (by have := of_decide_eq_true h; omega)
 
-private def v0ArithLtSuccSplit (v : Nat) (kTerm : NumTerm) :
-    V0ExtProof [.lt (.var v) (.add kTerm .one)] [.or (.eq (.var v) kTerm) (.lt (.var v) kTerm)] :=
-  v0W (.orR₁ (.eq (.var v) kTerm) (.lt (.var v) kTerm)
-    (v0SwapR _ _ (.orR₂ (.eq (.var v) kTerm) (.lt (.var v) kTerm) (v0SwapR _ _
-      (V0ExtProof.basicArith (Γ := [.lt (.var v) (.add kTerm .one)])
-        (Δ := [.eq (.var v) kTerm, .lt (.var v) kTerm]) (by v0mem) fun ρ L ha => by
-          have h1 := of_decide_eq_true (ha _ List.mem_cons_self)
-          dsimp only [satArithAtom, NumTerm.evalLen] at h1
-          by_cases he : ρ v = kTerm.evalLen ρ L
-          · exact ⟨.eq (.var v) kTerm, List.mem_cons_self, by
-              dsimp only [satArithAtom, NumTerm.evalLen]; exact decide_eq_true he⟩
-          · exact ⟨.lt (.var v) kTerm, List.mem_cons_of_mem _ List.mem_cons_self, by
-              dsimp only [satArithAtom, NumTerm.evalLen]; exact decide_eq_true (by omega)⟩)))))
-    (by v0mem) (by v0mem)
+private def v0ArithLtSuccSplit (v : Nat) (k : NumTerm) :
+    V0ExtProof [.lt (.var v) (.add k .one)] [.or (.eq (.var v) k) (.lt (.var v) k)] :=
+  v0W' (.orR₁ (.eq (.var v) k) (.lt (.var v) k) (v0SwapR _ _ (.orR₂ (.eq (.var v) k) (.lt (.var v) k)
+    (v0SwapR _ _ (V0ExtProof.basicArith (Γ := [.lt (.var v) (.add k .one)])
+      (Δ := [.eq (.var v) k, .lt (.var v) k]) (by v0mem) fun ρ L ha => by
+        have h1 := of_decide_eq_true (ha _ List.mem_cons_self)
+        dsimp only [satArithAtom, NumTerm.evalLen] at h1
+        by_cases he : ρ v = k.evalLen ρ L
+        · exact ⟨.eq (.var v) k, List.mem_cons_self, by simp [satArithAtom, NumTerm.evalLen, he]⟩
+        · exact ⟨.lt (.var v) k, List.mem_cons_of_mem _ List.mem_cons_self, by
+            dsimp only [satArithAtom, NumTerm.evalLen]; exact decide_eq_true (by omega)⟩)))))
+
+private def carryImpSubst (A B : BitVecForm) (u : Nat) (t₁ t₂ : NumTerm)
+    (ht₁ : t₁.maxVar < u) (hA : A.boundVar < u) (hB : B.boundVar < u) :
+    V0ExtProof
+      [(SigmaB0Form.imp (.lt t₁ (.var u)) (.or (A.bitAt (.var u)) (B.bitAt (.var u)))).substNum u t₂]
+      [.imp (.lt t₁ t₂) (.or (A.bitAt t₂) (B.bitAt t₂))] ×
+    V0ExtProof [.imp (.lt t₁ t₂) (.or (A.bitAt t₂) (B.bitAt t₂))]
+      [(SigmaB0Form.imp (.lt t₁ (.var u)) (.or (A.bitAt (.var u)) (B.bitAt (.var u)))).substNum u t₂] :=
+  v0SubstShape u t₂ (.imp (.lt t₁ (.var u)) (.or (A.bitAt (.var u)) (B.bitAt (.var u))))
+    (.imp (.lt t₁ t₂) (.or (A.bitAt t₂) (B.bitAt t₂)))
+    ⟨fun ρ L _ => by
+      dsimp only [evalSub, NumTerm.evalLen]
+      rw [updateEnv_same, evalLen_congr_maxVar _ ρ L t₁ fun y hy => by
+        rw [updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy ht₁))]; rfl],
+     bitAt_shape_subst1 A u t₂ hA, bitAt_shape_subst1 B u t₂ hB⟩
+
+private def carryBodySubst (A B : BitVecForm) (j r u : Nat) (b t : NumTerm)
+    (hb : b.maxVar < j) (hA : A.boundVar < j) (hB : B.boundVar < j) (hjr : j < r)
+    (hAu : A.boundVar < u) (hBu : B.boundVar < u) (ht : t.maxVar < u) :
+    let mkB := SigmaB0Form.and (.and (A.bitAt (.var j)) (B.bitAt (.var j)))
+      (.bAll r b (.imp (.lt (.var j) (.var r)) (.or (A.bitAt (.var r)) (B.bitAt (.var r)))))
+    let tgt := SigmaB0Form.and (.and (A.bitAt t) (B.bitAt t))
+      (.bAll u b (.imp (.lt t (.var u)) (.or (A.bitAt (.var u)) (B.bitAt (.var u)))))
+    V0ExtProof [mkB.substNum j t] [tgt] × V0ExtProof [tgt] [mkB.substNum j t] :=
+  v0SubstShape j t _ _
+    ⟨⟨bitAt_shape_subst1 A j t hA, bitAt_shape_subst1 B j t hB⟩,
+     ⟨fun ρ L _ => by
+        dsimp only [evalSub]
+        exact evalLen_congr_maxVar _ ρ L b fun y hy => by
+          rw [updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hb))]; rfl,
+      fun v => ⟨fun ρ L _ => by
+        simp only [evalSub, NumTerm.evalLen, updateEnv_ne _ _ (Nat.ne_of_lt hjr), updateEnv_same]
+        rw [evalLen_congr_maxVar (fun x => (updateEnv NumTerm.var u v x).evalLen ρ L) ρ L t fun y hy => by
+          rw [updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy ht))]; rfl],
+       A.bitAt_shape [] _ _ _ _ (fun y hy _ _ _ => by
+         rw [updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy (Nat.lt_trans hA hjr))),
+           updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hA)),
+           updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hAu))])
+         (fun _ _ _ => by simp [evalSub, NumTerm.evalLen]),
+       B.bitAt_shape [] _ _ _ _ (fun y hy _ _ _ => by
+         rw [updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy (Nat.lt_trans hB hjr))),
+           updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hB)),
+           updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hBu))])
+         (fun _ _ _ => by simp [evalSub, NumTerm.evalLen])⟩⟩⟩
 
 /-- **Syntactic Carry Recurrence (`V0ExtProof`):**
 `carryForm A B (k + 1) ↔ maj(A[k], B[k], carryForm A B k)`. -/
 def v0_carry_succ (A B : BitVecForm) (kTerm : NumTerm) :
     V0ExtProof [] [(carryForm A B (.add kTerm .one)).iff
       (majForm (A.bitAt kTerm) (B.bitAt kTerm) (carryForm A B kTerm))] := by
-  let mkBody (j r : Nat) (b : NumTerm) : SigmaB0Form :=
-    SigmaB0Form.and (.and (A.bitAt (.var j)) (B.bitAt (.var j)))
-      (.bAll r b (.imp (.lt (.var j) (.var r)) (.or (A.bitAt (.var r)) (B.bitAt (.var r)))))
   let j1 := max (max A.boundVar B.boundVar) (NumTerm.add kTerm .one).maxVar + 1
   let r1 := j1 + 1
-  let body1 := mkBody j1 r1 (.add kTerm .one)
+  let body1 := SigmaB0Form.and (.and (A.bitAt (.var j1)) (B.bitAt (.var j1)))
+    (.bAll r1 (.add kTerm .one) (.imp (.lt (.var j1) (.var r1)) (.or (A.bitAt (.var r1)) (B.bitAt (.var r1)))))
   let j0 := max (max A.boundVar B.boundVar) kTerm.maxVar + 1
   let r0 := j0 + 1
-  let body0 := mkBody j0 r0 kTerm
+  let body0 := SigmaB0Form.and (.and (A.bitAt (.var j0)) (B.bitAt (.var j0)))
+    (.bAll r0 kTerm (.imp (.lt (.var j0) (.var r0)) (.or (A.bitAt (.var r0)) (B.bitAt (.var r0)))))
   let z := max (carryForm A B (.add kTerm .one)).maxVar
     (max (carryForm A B kTerm).maxVar (max A.boundVar B.boundVar + kTerm.maxVar)) + 1
   let u := z + 1
-  have hBody1Le : body1.maxVar ≤ (carryForm A B (.add kTerm .one)).maxVar :=
-    Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)
-  have hBody0Le : body0.maxVar ≤ (carryForm A B kTerm).maxVar :=
-    Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)
-  have hzM : max (max A.boundVar B.boundVar) kTerm.maxVar < z := by
-    have : j1 ≤ (carryForm A B (.add kTerm .one)).maxVar := by
-      dsimp only [carryForm, SigmaB0Form.maxVar]; omega
-    dsimp only [z, j1, NumTerm.maxVar] at this ⊢; omega
+  have hc1_lt : (carryForm A B (.add kTerm .one)).maxVar < z :=
+    Nat.lt_succ_of_le (Nat.le_max_left _ _)
+  have hc0_lt : (carryForm A B kTerm).maxVar < z :=
+    Nat.lt_succ_of_le (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
+  have hABk_lt : max A.boundVar B.boundVar + kTerm.maxVar < z :=
+    Nat.lt_succ_of_le (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
+  have hA_lt : A.boundVar < z :=
+    Nat.lt_of_le_of_lt (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_add_right _ _)) hABk_lt
+  have hB_lt : B.boundVar < z :=
+    Nat.lt_of_le_of_lt (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_add_right _ _)) hABk_lt
+  have hk_lt : kTerm.maxVar < z := Nat.lt_of_le_of_lt (Nat.le_add_left _ _) hABk_lt
+  have hAj1 : A.boundVar < j1 := Nat.lt_succ_of_le (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _))
+  have hBj1 : B.boundVar < j1 := Nat.lt_succ_of_le (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _))
+  have hkj1 : (NumTerm.add kTerm .one).maxVar < j1 := Nat.lt_succ_of_le (Nat.le_max_right _ _)
+  have hAj0 : A.boundVar < j0 := Nat.lt_succ_of_le (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _))
+  have hBj0 : B.boundVar < j0 := Nat.lt_succ_of_le (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _))
+  have hkj0 : kTerm.maxVar < j0 := Nat.lt_succ_of_le (Nat.le_max_right _ _)
+  have hAtK_lt : (A.bitAt kTerm).maxVar < z ∧ (B.bitAt kTerm).maxVar < z :=
+    ⟨Nat.lt_of_le_of_lt (A.bitAt_maxVar kTerm) (Nat.lt_of_le_of_lt
+      (Nat.add_le_add_right (Nat.le_max_left _ _) _) hABk_lt),
+     Nat.lt_of_le_of_lt (B.bitAt_maxVar kTerm) (Nat.lt_of_le_of_lt
+      (Nat.add_le_add_right (Nat.le_max_right _ _) _) hABk_lt)⟩
   let impU := SigmaB0Form.imp (.lt (.var z) (.var u)) (.or (A.bitAt (.var u)) (B.bitAt (.var u)))
   let all1z : SigmaB0Form := .bAll u (.add kTerm .one) impU
   let all0z : SigmaB0Form := .bAll u kTerm impU
   let b1z : SigmaB0Form := .and (.and (A.bitAt (.var z)) (B.bitAt (.var z))) all1z
   let b0z : SigmaB0Form := .and (.and (A.bitAt (.var z)) (B.bitAt (.var z))) all0z
-  have hbodySh : ∀ (j r : Nat) (b : NumTerm) (hb : b.maxVar < j) (hAB : max A.boundVar B.boundVar < j)
-      (hjr : j < r) (t : NumTerm) (ht : t.maxVar < u),
-      let tgt := SigmaB0Form.and (.and (A.bitAt t) (B.bitAt t))
-        (.bAll u b (.imp (.lt t (.var u)) (.or (A.bitAt (.var u)) (B.bitAt (.var u)))))
-      V0ExtProof [(mkBody j r b).substNum j t] [tgt] × V0ExtProof [tgt] [(mkBody j r b).substNum j t] := by
-    intro j r b hb hAB hjr t ht
-    refine v0SubstShape j t _ _ ⟨⟨A.bitAt_shape [] _ _ _ _ (fun y hy _ _ _ => by
-        have : y ≠ j := by omega
-        simp [updateEnv, this]) (fun _ _ _ => by simp [evalSub, NumTerm.evalLen]),
-      B.bitAt_shape [] _ _ _ _ (fun y hy _ _ _ => by
-        have : y ≠ j := by omega
-        simp [updateEnv, this]) (fun _ _ _ => by simp [evalSub, NumTerm.evalLen])⟩,
-      ⟨fun ρ L _ => by
-        dsimp only [evalSub]; rw [evalLen_congr_maxVar _ ρ L b fun y hy => by
-          have : y ≠ j := by omega
-          simp [updateEnv, this, NumTerm.evalLen]]
-        rfl,
-       fun v => ⟨fun ρ L _ => by
-         simp only [evalSub, NumTerm.evalLen, updateEnv_ne _ _ (Nat.ne_of_lt hjr), updateEnv_same]
-         rw [evalLen_congr_maxVar (fun x => (updateEnv NumTerm.var u v x).evalLen ρ L) ρ L t
-           fun y hy => by
-             have : y ≠ u := by omega
-             simp [updateEnv, this, NumTerm.evalLen]],
-         A.bitAt_shape [] _ _ _ _ (fun y hy _ _ _ => by
-           have h1 : y ≠ j := by omega
-           have h2 : y ≠ r := by omega
-           have h3 : y ≠ u := by dsimp only [u]; omega
-           simp [updateEnv, h1, h2, h3]) (fun _ _ _ => by simp [evalSub, NumTerm.evalLen]),
-         B.bitAt_shape [] _ _ _ _ (fun y hy _ _ _ => by
-           have h1 : y ≠ j := by omega
-           have h2 : y ≠ r := by omega
-           have h3 : y ≠ u := by dsimp only [u]; omega
-           simp [updateEnv, h1, h2, h3]) (fun _ _ _ => by simp [evalSub, NumTerm.evalLen])⟩⟩⟩
-  have hb1z := hbodySh j1 r1 (.add kTerm .one) (by dsimp only [j1]; omega) (by dsimp only [j1]; omega)
-    (by dsimp only [r1]; omega) (.var z) (by dsimp only [u, NumTerm.maxVar]; omega)
-  have hb0z := hbodySh j0 r0 kTerm (by dsimp only [j0]; omega) (by dsimp only [j0]; omega)
-    (by dsimp only [r0]; omega) (.var z) (by dsimp only [u, NumTerm.maxVar]; omega)
-  have himpSh : ∀ t : NumTerm, V0ExtProof [impU.substNum u t]
-      [.imp (.lt (.var z) t) (.or (A.bitAt t) (B.bitAt t))] ×
-      V0ExtProof [.imp (.lt (.var z) t) (.or (A.bitAt t) (B.bitAt t))] [impU.substNum u t] := fun t =>
-    v0SubstShape u t impU (.imp (.lt (.var z) t) (.or (A.bitAt t) (B.bitAt t)))
-      ⟨fun ρ L _ => by
-        have hzu : z ≠ u := by dsimp only [u]; omega
-        simp [evalSub, NumTerm.evalLen, updateEnv, hzu],
-       A.bitAt_shape [] _ _ _ _ (fun y hy _ _ _ => by
-          have hyu : y ≠ u := by dsimp only [u]; omega
-          simp [updateEnv, hyu])
-         (fun _ _ _ => by simp [evalSub, NumTerm.evalLen]),
-       B.bitAt_shape [] _ _ _ _ (fun y hy _ _ _ => by
-          have hyu : y ≠ u := by dsimp only [u]; omega
-          simp [updateEnv, hyu])
-         (fun _ _ _ => by simp [evalSub, NumTerm.evalLen])⟩
+  have hb1z := carryBodySubst A B j1 r1 u (.add kTerm .one) (.var z) hkj1 hAj1 hBj1 (Nat.lt_succ_self _)
+    (Nat.lt_succ_of_lt hA_lt) (Nat.lt_succ_of_lt hB_lt) (Nat.lt_succ_self _)
+  have hb0z := carryBodySubst A B j0 r0 u kTerm (.var z) hkj0 hAj0 hBj0 (Nat.lt_succ_self _)
+    (Nat.lt_succ_of_lt hA_lt) (Nat.lt_succ_of_lt hB_lt) (Nat.lt_succ_self _)
+  have himpSh := fun t : NumTerm =>
+    carryImpSubst A B u (.var z) t (Nat.lt_succ_self _) (Nat.lt_succ_of_lt hA_lt) (Nat.lt_succ_of_lt hB_lt)
   have hall1_at_k : V0ExtProof [all1z, .lt (.var z) kTerm] [.or (A.bitAt kTerm) (B.bitAt kTerm)] :=
     v0ImpElim (.lt (.var z) kTerm) _
       (v0Cut1 (impU.substNum u kTerm)
-        (v0BAllElim u (.add kTerm .one) kTerm impU (v0W (.ax all1z) (by v0mem) (by v0mem))
-          (v0W (v0ArithTrue (.lt kTerm (.add kTerm .one)) rfl fun _ _ => by
-            simp [satArithAtom, NumTerm.evalLen]) (by v0mem) (by v0mem)))
-        (v0W (himpSh kTerm).1 (by v0mem) (by v0mem)))
-      (v0W (.ax (.lt (.var z) kTerm)) (by v0mem) (by v0mem))
+        (v0BAllElim u (.add kTerm .one) kTerm impU (v0W' (.ax all1z))
+          (v0W' (v0ArithTrue (.lt kTerm (.add kTerm .one)) rfl fun _ _ => by
+            simp [satArithAtom, NumTerm.evalLen])))
+        (v0W' (himpSh kTerm).1))
+      (v0W' (.ax (.lt (.var z) kTerm)))
   have hall1_to_0 : V0ExtProof [all1z] [all0z] := by
     let w := max all1z.maxVar all0z.maxVar + 1
     exact .bAllR u w kTerm impU
       ⟨by dsimp only [w, all0z, SigmaB0Form.maxVar]; omega,
        by dsimp only [w, all0z, SigmaB0Form.maxVar]; omega,
-       fun γ hγ => by rcases List.mem_singleton.mp hγ with rfl; dsimp only [w]; omega,
+       fun γ hγ => by
+         rcases List.mem_singleton.mp hγ with rfl
+         dsimp only [w]
+         exact Nat.lt_succ_of_le (Nat.le_max_left _ _),
        fun _ h => (List.not_mem_nil h).elim⟩
-      (v0Cut1 (.lt (.var w) (.add kTerm .one)) (v0W (v0ArithLtStep w kTerm) (by v0mem) (by v0mem))
-        (v0W (.bAllL u (.add kTerm .one) (.var w) impU (.ax (impU.substNum u (.var w))))
-          (by v0mem) (by v0mem)))
+      (v0Cut1 (.lt (.var w) (.add kTerm .one)) (v0W' (v0ArithLtStep w kTerm))
+        (v0W' (.bAllL u (.add kTerm .one) (.var w) impU (.ax (impU.substNum u (.var w))))))
   have hall0_to_1 : V0ExtProof [all0z, .or (A.bitAt kTerm) (B.bitAt kTerm)] [all1z] := by
     let w := max (max all1z.maxVar all0z.maxVar) (SigmaB0Form.or (A.bitAt kTerm) (B.bitAt kTerm)).maxVar + 1
     have horW : V0ExtProof [.eq (.var w) kTerm, .or (A.bitAt kTerm) (B.bitAt kTerm)]
         [.or (A.bitAt (.var w)) (B.bitAt (.var w))] :=
       v0SwapL _ _ (.orL _ _
         (.orR₁ _ _ (v0SwapL _ _ (v0Cut1 (.eq kTerm (.var w))
-          (v0W (.ofV0 (.basicEqSymm (.var w) kTerm)) (by v0mem) (by v0mem))
-          (v0W (v0BitAtEq A kTerm (.var w)) (by v0mem) (by v0mem)))))
+          (v0W' (.ofV0 (.basicEqSymm (.var w) kTerm))) (v0W' (v0BitAtEq A kTerm (.var w))))))
         (.orR₂ _ _ (v0SwapL _ _ (v0Cut1 (.eq kTerm (.var w))
-          (v0W (.ofV0 (.basicEqSymm (.var w) kTerm)) (by v0mem) (by v0mem))
-          (v0W (v0BitAtEq B kTerm (.var w)) (by v0mem) (by v0mem))))))
+          (v0W' (.ofV0 (.basicEqSymm (.var w) kTerm))) (v0W' (v0BitAtEq B kTerm (.var w)))))))
     exact .bAllR u w (.add kTerm .one) impU
       ⟨by dsimp only [w, all1z, SigmaB0Form.maxVar]; omega,
        by dsimp only [w, all1z, SigmaB0Form.maxVar]; omega,
        fun γ hγ => by
          rcases List.mem_cons.mp hγ with rfl | hr
-         · dsimp only [w]; omega
-         · rcases List.mem_singleton.mp hr with rfl; dsimp only [w]; omega,
+         · dsimp only [w]
+           exact Nat.lt_succ_of_le (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _))
+         · rcases List.mem_singleton.mp hr with rfl
+           dsimp only [w]; exact Nat.lt_succ_of_le (Nat.le_max_right _ _),
        fun _ h => (List.not_mem_nil h).elim⟩
-      (v0Cut1 (.or (.eq (.var w) kTerm) (.lt (.var w) kTerm)) (v0W (v0ArithLtSuccSplit w kTerm) (by v0mem) (by v0mem))
+      (v0Cut1 (.or (.eq (.var w) kTerm) (.lt (.var w) kTerm)) (v0W' (v0ArithLtSuccSplit w kTerm))
         (.orL _ _
           (v0Cut1 (.imp (.lt (.var z) (.var w)) (.or (A.bitAt (.var w)) (B.bitAt (.var w))))
-            (v0ImpR _ _ (v0W horW (by v0mem) (by v0mem)))
-            (v0W (himpSh (.var w)).2 (by v0mem) (by v0mem)))
-          (v0W (.bAllL u kTerm (.var w) impU (.ax (impU.substNum u (.var w)))) (by v0mem) (by v0mem))))
-  have hAtK_lt : (A.bitAt kTerm).maxVar < z ∧ (B.bitAt kTerm).maxVar < z :=
-    ⟨Nat.lt_of_le_of_lt (A.bitAt_maxVar kTerm) (by dsimp only [z]; omega),
-     Nat.lt_of_le_of_lt (B.bitAt_maxVar kTerm) (by dsimp only [z]; omega)⟩
+            (v0ImpR _ _ (v0W' horW)) (v0W' (himpSh (.var w)).2))
+          (v0W' (.bAllL u kTerm (.var w) impU (.ax (impU.substNum u (.var w)))))))
+  have hmaj_lt : (majForm (A.bitAt kTerm) (B.bitAt kTerm) (carryForm A B kTerm)).maxVar < z := by
+    dsimp only [majForm, SigmaB0Form.xorForm, SigmaB0Form.maxVar]
+    exact Nat.max_lt.mpr ⟨Nat.max_lt.mpr hAtK_lt,
+      Nat.max_lt.mpr ⟨Nat.max_lt.mpr ⟨Nat.max_lt.mpr hAtK_lt, Nat.max_lt.mpr hAtK_lt⟩, hc0_lt⟩⟩
+  let envk := v0EnvOf [A.bitAt kTerm, B.bitAt kTerm, carryForm A B kTerm]
   refine v0IffR _ _ ?_ ?_
   · refine .bExL j1 z (.add kTerm .one) body1
-      ⟨by dsimp only [z, carryForm, SigmaB0Form.maxVar]; omega,
-       by dsimp only [z]; omega,
+      ⟨by dsimp only [carryForm, SigmaB0Form.maxVar] at hc1_lt
+          exact Nat.lt_of_le_of_lt (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _)) hc1_lt,
+       Nat.lt_of_le_of_lt (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)) hc1_lt,
        fun _ h => (List.not_mem_nil h).elim,
-       (fun δ hδ => by
-         rcases List.mem_singleton.mp hδ with rfl
-         dsimp only [majForm, SigmaB0Form.xorForm, SigmaB0Form.maxVar]
-         have : (carryForm A B kTerm).maxVar < z := by dsimp only [z]; omega
-         omega)⟩ ?_
-    refine v0Cut1 b1z (v0W hb1z.1 (by v0mem) (by v0mem))
-      (v0Cut1 (.or (.eq (.var z) kTerm) (.lt (.var z) kTerm)) (v0W (v0ArithLtSuccSplit z kTerm) (by v0mem) (by v0mem))
+       fun δ hδ => by rcases List.mem_singleton.mp hδ with rfl; exact hmaj_lt⟩ ?_
+    refine v0Cut1 b1z (v0W' hb1z.1)
+      (v0Cut1 (.or (.eq (.var z) kTerm) (.lt (.var z) kTerm)) (v0W' (v0ArithLtSuccSplit z kTerm))
         (.orL _ _ ?_ ?_))
-    · have htab : V0ExtProof [A.bitAt kTerm, B.bitAt kTerm]
-          [majForm (A.bitAt kTerm) (B.bitAt kTerm) (carryForm A B kTerm)] :=
-        buildV0ExtTT (v0EnvOf [A.bitAt kTerm, B.bitAt kTerm, carryForm A B kTerm]) 3
-          [.atom 0, .atom 1] [.majS (.atom 0) (.atom 1) (.atom 2)] rfl
-      have hAk : V0ExtProof [.eq (.var z) kTerm, b1z] [A.bitAt kTerm] :=
+    · have hAk : V0ExtProof [.eq (.var z) kTerm, b1z] [A.bitAt kTerm] :=
         v0SwapL _ _ (.andL₁ (.and (A.bitAt (.var z)) (B.bitAt (.var z))) all1z
           (.andL₁ (A.bitAt (.var z)) (B.bitAt (.var z))
             (v0SwapL _ _ (v0BitAtEq A (.var z) kTerm))))
@@ -2492,120 +2547,113 @@ def v0_carry_succ (A B : BitVecForm) (kTerm : NumTerm) :
         v0SwapL _ _ (.andL₁ (.and (A.bitAt (.var z)) (B.bitAt (.var z))) all1z
           (.andL₂ (A.bitAt (.var z)) (B.bitAt (.var z))
             (v0SwapL _ _ (v0BitAtEq B (.var z) kTerm))))
-      exact v0Cut1 (A.bitAt kTerm) (v0W hAk (by v0mem) (by v0mem))
-        (v0Cut1 (B.bitAt kTerm) (v0W hBk (by v0mem) (by v0mem))
-          (v0W htab (by v0mem) (by v0mem)))
+      exact v0Cut1 (A.bitAt kTerm) (v0W' hAk) (v0Cut1 (B.bitAt kTerm) (v0W' hBk)
+        (v0W' (buildV0ExtTT envk 3 [.atom 0, .atom 1] [.majS (.atom 0) (.atom 1) (.atom 2)] rfl)))
     · have hc0 : V0ExtProof [.lt (.var z) kTerm, b1z] [carryForm A B kTerm] :=
         .bExR j0 kTerm (.var z) body0
           (v0Cut1 b0z (.andR _ _ (.andL₁ _ _ (.ax (.and (A.bitAt (.var z)) (B.bitAt (.var z)))))
-              (.andL₂ _ _ hall1_to_0))
-            (v0W hb0z.2 (by v0mem) (by v0mem)))
-      have htab : V0ExtProof [.or (A.bitAt kTerm) (B.bitAt kTerm), carryForm A B kTerm]
-          [majForm (A.bitAt kTerm) (B.bitAt kTerm) (carryForm A B kTerm)] :=
-        buildV0ExtTT (v0EnvOf [A.bitAt kTerm, B.bitAt kTerm, carryForm A B kTerm]) 3
-          [.or (.atom 0) (.atom 1), .atom 2] [.majS (.atom 0) (.atom 1) (.atom 2)] rfl
-      exact v0Cut1 (carryForm A B kTerm) (v0W hc0 (by v0mem) (by v0mem))
+              (.andL₂ _ _ hall1_to_0)) (v0W' hb0z.2))
+      exact v0Cut1 (carryForm A B kTerm) (v0W' hc0)
         (v0Cut1 (.or (A.bitAt kTerm) (B.bitAt kTerm))
-          (v0W (.andL₂ (.and (A.bitAt (.var z)) (B.bitAt (.var z))) all1z hall1_at_k) (by v0mem) (by v0mem))
-          (v0W htab (by v0mem) (by v0mem)))
-  · have hcases : V0ExtProof [majForm (A.bitAt kTerm) (B.bitAt kTerm) (carryForm A B kTerm)]
-        [.or (.and (A.bitAt kTerm) (B.bitAt kTerm))
-          (.and (.or (A.bitAt kTerm) (B.bitAt kTerm)) (carryForm A B kTerm))] :=
-      buildV0ExtTT (v0EnvOf [A.bitAt kTerm, B.bitAt kTerm, carryForm A B kTerm]) 3
-        [.majS (.atom 0) (.atom 1) (.atom 2)]
-        [.or (.and (.atom 0) (.atom 1)) (.and (.or (.atom 0) (.atom 1)) (.atom 2))] rfl
-    refine v0Cut1 _ hcases (.orL _ _ ?_ ?_)
-    · have hb1k := hbodySh j1 r1 (.add kTerm .one) (by dsimp only [j1]; omega) (by dsimp only [j1]; omega)
-        (by dsimp only [r1]; omega) kTerm (by dsimp only [u]; omega)
+          (v0W' (.andL₂ (.and (A.bitAt (.var z)) (B.bitAt (.var z))) all1z hall1_at_k))
+          (v0W' (buildV0ExtTT envk 3 [.or (.atom 0) (.atom 1), .atom 2] [.majS (.atom 0) (.atom 1) (.atom 2)] rfl)))
+  · refine v0Cut1 _ (buildV0ExtTT envk 3 [.majS (.atom 0) (.atom 1) (.atom 2)]
+        [.or (.and (.atom 0) (.atom 1)) (.and (.or (.atom 0) (.atom 1)) (.atom 2))] rfl) (.orL _ _ ?_ ?_)
+    · have hb1k := carryBodySubst A B j1 r1 u (.add kTerm .one) kTerm hkj1 hAj1 hBj1 (Nat.lt_succ_self _)
+        (Nat.lt_succ_of_lt hA_lt) (Nat.lt_succ_of_lt hB_lt) (Nat.lt_succ_of_lt hk_lt)
       let impK := SigmaB0Form.imp (.lt kTerm (.var u)) (.or (A.bitAt (.var u)) (B.bitAt (.var u)))
       let all1k : SigmaB0Form := .bAll u (.add kTerm .one) impK
       let w := max impK.maxVar (NumTerm.add kTerm .one).maxVar + 1
       have hallK : V0ExtProof [] [all1k] :=
         .bAllR u w (.add kTerm .one) impK
-          ⟨by dsimp only [w]; omega, by dsimp only [w]; omega,
+          ⟨by dsimp only [w]; exact Nat.lt_succ_of_le (Nat.le_max_right _ _),
+           by dsimp only [w]; exact Nat.lt_succ_of_le (Nat.le_max_left _ _),
            fun _ h => (List.not_mem_nil h).elim, fun _ h => (List.not_mem_nil h).elim⟩
           (v0Cut1 (.imp (.lt kTerm (.var w)) (.or (A.bitAt (.var w)) (B.bitAt (.var w))))
-            (v0ImpR _ _ (v0W
+            (v0ImpR _ _ (v0W'
               (V0ExtProof.basicArith (Γ := [.lt kTerm (.var w), .lt (.var w) (.add kTerm .one)]) (Δ := [])
                 (by v0mem) fun ρ L ha => by
               have h1 := of_decide_eq_true (ha _ List.mem_cons_self)
               have h2 := of_decide_eq_true (ha _ (List.mem_cons_of_mem _ List.mem_cons_self))
-              dsimp only [satArithAtom, NumTerm.evalLen] at h1 h2; omega) (by v0mem) (by v0mem)))
-            (v0W (v0SubstShape u (.var w) impK
-              (.imp (.lt kTerm (.var w)) (.or (A.bitAt (.var w)) (B.bitAt (.var w))))
-              ⟨fun ρ L _ => by
-                dsimp only [evalSub, NumTerm.evalLen]
-                rw [updateEnv_same, evalLen_congr_maxVar _ ρ L kTerm fun y hy => by
-                  have hyu : y ≠ u := by dsimp only [u]; omega
-                  simp [updateEnv, hyu, NumTerm.evalLen]]
-                rfl,
-               A.bitAt_shape [] _ _ _ _ (fun y hy _ _ _ => by
-                  have hyu : y ≠ u := by dsimp only [u]; omega
-                  simp [updateEnv, hyu])
-                 (fun _ _ _ => by simp [evalSub, NumTerm.evalLen]),
-               B.bitAt_shape [] _ _ _ _ (fun y hy _ _ _ => by
-                  have hyu : y ≠ u := by dsimp only [u]; omega
-                  simp [updateEnv, hyu])
-                 (fun _ _ _ => by simp [evalSub, NumTerm.evalLen])⟩).2 (by v0mem) (by v0mem)))
+              dsimp only [satArithAtom, NumTerm.evalLen] at h1 h2; omega)))
+            (v0W' (carryImpSubst A B u kTerm (.var w) (Nat.lt_succ_of_lt hk_lt)
+              (Nat.lt_succ_of_lt hA_lt) (Nat.lt_succ_of_lt hB_lt)).2))
       exact v0BExIntro j1 (.add kTerm .one) kTerm body1
-        (v0W (v0ArithTrue (.lt kTerm (.add kTerm .one)) rfl fun _ _ => by
-          simp [satArithAtom, NumTerm.evalLen]) (by v0mem) (by v0mem))
+        (v0W' (v0ArithTrue (.lt kTerm (.add kTerm .one)) rfl fun _ _ => by
+          simp [satArithAtom, NumTerm.evalLen]))
         (v0Cut1 (.and (.and (A.bitAt kTerm) (B.bitAt kTerm)) all1k)
-          (.andR _ _ (v0W (.ax (.and (A.bitAt kTerm) (B.bitAt kTerm))) (by v0mem) (by v0mem))
-            (v0W hallK (by v0mem) (by v0mem)))
-          (v0W hb1k.2 (by v0mem) (by v0mem)))
+          (.andR _ _ (v0W' (.ax (.and (A.bitAt kTerm) (B.bitAt kTerm)))) (v0W' hallK)) (v0W' hb1k.2))
     · have hex_step : V0ExtProof [carryForm A B kTerm, .or (A.bitAt kTerm) (B.bitAt kTerm)]
           [carryForm A B (.add kTerm .one)] :=
         .bExL j0 z kTerm body0
-          ⟨by dsimp only [z, carryForm, SigmaB0Form.maxVar]; omega,
-           by dsimp only [z]; omega,
+          ⟨hk_lt, Nat.lt_of_le_of_lt (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)) hc0_lt,
            fun γ hγ => by
              rcases List.mem_singleton.mp hγ with rfl
-             have h1 := hAtK_lt.1; have h2 := hAtK_lt.2
-             dsimp only [SigmaB0Form.maxVar]; omega,
-           fun δ hδ => by rcases List.mem_singleton.mp hδ with rfl; dsimp only [z]; omega⟩
-          (v0Cut1 b0z (v0W hb0z.1 (by v0mem) (by v0mem))
-            (v0BExIntro j1 (.add kTerm .one) (.var z) body1 (v0W (v0ArithLtStep z kTerm) (by v0mem) (by v0mem))
-              (v0Cut1 b1z
-                (.andR _ _ (.andL₁ _ _ (v0W (.ax (.and (A.bitAt (.var z)) (B.bitAt (.var z))))
-                    (by v0mem) (by v0mem)))
-                  (.andL₂ _ _ (v0W hall0_to_1 (by v0mem) (by v0mem))))
-                (v0W hb1z.2 (by v0mem) (by v0mem)))))
-      exact v0W (.andL₂ _ _ (v0SwapL _ _ (.andL₁ _ _ (v0SwapL _ _ hex_step)))) (by v0mem) (by v0mem)
+             exact Nat.max_lt.mpr hAtK_lt,
+           fun δ hδ => by rcases List.mem_singleton.mp hδ with rfl; exact hc1_lt⟩
+          (v0Cut1 b0z (v0W' hb0z.1)
+            (v0BExIntro j1 (.add kTerm .one) (.var z) body1 (v0W' (v0ArithLtStep z kTerm))
+              (v0Cut1 b1z (.andR _ _ (.andL₁ _ _ (v0W' (.ax (.and (A.bitAt (.var z)) (B.bitAt (.var z))))))
+                (.andL₂ _ _ (v0W' hall0_to_1))) (v0W' hb1z.2))))
+      exact v0W' (.andL₂ _ _ (v0SwapL _ _ (.andL₁ _ _ (v0SwapL _ _ hex_step))))
 
-private def v0PropIffCong4 (S : PropSchema)
-    (a0 a1 a2 a3 b0 b1 b2 b3 : SigmaB0Form) (Γ : List SigmaB0Form)
-    (h0 : V0ExtProof Γ [a0.iff b0]) (h1 : V0ExtProof Γ [a1.iff b1])
-    (h2 : V0ExtProof Γ [a2.iff b2]) (h3 : V0ExtProof Γ [a3.iff b3])
-    (hB : V0ExtProof Γ [S.toSigmaB0 (v0EnvOf [b0, b1, b2, b3])]) :
+private def PropSchema.subst4 (s b0 b1 b2 b3 : PropSchema) : PropSchema :=
+  match s with
+  | .atom 0 => b0 | .atom 1 => b1 | .atom 2 => b2 | .atom 3 => b3
+  | .atom (_ + 4) => .const false
+  | .const b => .const b
+  | .neg p => .neg (p.subst4 b0 b1 b2 b3)
+  | .and p q => .and (p.subst4 b0 b1 b2 b3) (q.subst4 b0 b1 b2 b3)
+  | .or p q => .or (p.subst4 b0 b1 b2 b3) (q.subst4 b0 b1 b2 b3)
+  | .imp p q => .imp (p.subst4 b0 b1 b2 b3) (q.subst4 b0 b1 b2 b3)
+  | .iff p q => .iff (p.subst4 b0 b1 b2 b3) (q.subst4 b0 b1 b2 b3)
+  | .xorS p q => .xorS (p.subst4 b0 b1 b2 b3) (q.subst4 b0 b1 b2 b3)
+  | .majS a b c => .majS (a.subst4 b0 b1 b2 b3) (b.subst4 b0 b1 b2 b3) (c.subst4 b0 b1 b2 b3)
+
+private theorem PropSchema.toSigmaB0_subst4 (s b0 b1 b2 b3 : PropSchema) (env : Nat → SigmaB0Form) :
+    s.toSigmaB0 (v0EnvOf [b0.toSigmaB0 env, b1.toSigmaB0 env, b2.toSigmaB0 env, b3.toSigmaB0 env]) =
+      (s.subst4 b0 b1 b2 b3).toSigmaB0 env := by
+  induction s with
+  | atom i =>
+      rcases i with _ | _ | _ | _ | i <;> rfl
+  | const _ => rfl
+  | neg p ih => exact congrArg SigmaB0Form.neg ih
+  | and p q ihp ihq => exact congrArg₂ SigmaB0Form.and ihp ihq
+  | or p q ihp ihq => exact congrArg₂ SigmaB0Form.or ihp ihq
+  | imp p q ihp ihq => exact congrArg₂ SigmaB0Form.imp ihp ihq
+  | iff p q ihp ihq => exact congrArg₂ SigmaB0Form.iff ihp ihq
+  | xorS p q ihp ihq => exact congrArg₂ SigmaB0Form.xorForm ihp ihq
+  | majS a b c iha ihb ihc =>
+      dsimp only [PropSchema.toSigmaB0, PropSchema.subst4]
+      rw [iha, ihb, ihc]
+
+private def v0PropIffCong4S (S b0 b1 b2 b3 : PropSchema) (env : Nat → SigmaB0Form)
+    (a0 a1 a2 a3 : SigmaB0Form) (Γ : List SigmaB0Form)
+    (h0 : V0ExtProof Γ [a0.iff (b0.toSigmaB0 env)]) (h1 : V0ExtProof Γ [a1.iff (b1.toSigmaB0 env)])
+    (h2 : V0ExtProof Γ [a2.iff (b2.toSigmaB0 env)]) (h3 : V0ExtProof Γ [a3.iff (b3.toSigmaB0 env)])
+    (hB : V0ExtProof Γ [(S.subst4 b0 b1 b2 b3).toSigmaB0 env]) :
     V0ExtProof Γ [S.toSigmaB0 (v0EnvOf [a0, a1, a2, a3])] := by
-  have hiff := v0PropIffCong (v0EnvOf [a0, a1, a2, a3]) (v0EnvOf [b0, b1, b2, b3]) Γ
+  let eb := v0EnvOf [b0.toSigmaB0 env, b1.toSigmaB0 env, b2.toSigmaB0 env, b3.toSigmaB0 env]
+  have hiff := v0PropIffCong (v0EnvOf [a0, a1, a2, a3]) eb Γ
     (fun i => match i with
       | 0 => h0 | 1 => h1 | 2 => h2 | 3 => h3
-      | _ + 4 => v0W (buildV0ExtTT (v0EnvOf []) 0 [] [.iff (.const false) (.const false)] rfl)
-          (by v0mem) (by v0mem)) S
-  exact v0Cut1 _ hiff (v0Cut1 _ (v0WeakL _ hB)
-    (v0W (buildV0ExtTT (v0EnvOf [S.toSigmaB0 (v0EnvOf [a0, a1, a2, a3]),
-      S.toSigmaB0 (v0EnvOf [b0, b1, b2, b3])]) 2 [.iff (.atom 0) (.atom 1), .atom 1] [.atom 0] rfl)
-      (by v0mem) (by v0mem)))
+      | _ + 4 => v0W' (buildV0ExtTT (v0EnvOf []) 0 [] [.iff (.const false) (.const false)] rfl)) S
+  have hB' : V0ExtProof Γ [S.toSigmaB0 eb] := by rw [PropSchema.toSigmaB0_subst4]; exact hB
+  exact v0Cut1 _ hiff (v0Cut1 _ (v0WeakL _ hB')
+    (v0W' (buildV0ExtTT (v0EnvOf [S.toSigmaB0 (v0EnvOf [a0, a1, a2, a3]), S.toSigmaB0 eb]) 2
+      [.iff (.atom 0) (.atom 1), .atom 1] [.atom 0] rfl)))
 
-private def v0ArithLeSuccLt (z : Nat) (wTerm : NumTerm) :
-    V0ExtProof [.le (.add (.var z) .one) wTerm] [.lt (.var z) wTerm] :=
-  .basicArith (by v0mem) fun ρ L ha => ⟨.lt (.var z) wTerm, List.mem_cons_self, by
-    have h1 := of_decide_eq_true (ha _ List.mem_cons_self)
-    dsimp only [satArithAtom, NumTerm.evalLen] at h1 ⊢; exact decide_eq_true (by omega)⟩
+private def v0ArithLeSuccLt (z : Nat) (w : NumTerm) :
+    V0ExtProof [.le (.add (.var z) .one) w] [.lt (.var z) w] := v0ArithImp _ _ rfl rfl fun ρ L h => by
+  dsimp only [satArithAtom, NumTerm.evalLen] at h ⊢; exact decide_eq_true (by have := of_decide_eq_true h; omega)
 
-private def v0ArithLeSuccLe (z : Nat) (wTerm : NumTerm) :
-    V0ExtProof [.le (.add (.var z) .one) wTerm] [.le (.var z) wTerm] :=
-  .basicArith (by v0mem) fun ρ L ha => ⟨.le (.var z) wTerm, List.mem_cons_self, by
-    have h1 := of_decide_eq_true (ha _ List.mem_cons_self)
-    dsimp only [satArithAtom, NumTerm.evalLen] at h1 ⊢; exact decide_eq_true (by omega)⟩
+private def v0ArithLeSuccLe (z : Nat) (w : NumTerm) :
+    V0ExtProof [.le (.add (.var z) .one) w] [.le (.var z) w] := v0ArithImp _ _ rfl rfl fun ρ L h => by
+  dsimp only [satArithAtom, NumTerm.evalLen] at h ⊢; exact decide_eq_true (by have := of_decide_eq_true h; omega)
 
-private def v0ArithLtToLe (z : Nat) (wTerm : NumTerm) :
-    V0ExtProof [.lt (.var z) wTerm] [.le (.var z) wTerm] :=
-  .basicArith (by v0mem) fun ρ L ha => ⟨.le (.var z) wTerm, List.mem_cons_self, by
-    have h1 := of_decide_eq_true (ha _ List.mem_cons_self)
-    dsimp only [satArithAtom, NumTerm.evalLen] at h1 ⊢; exact decide_eq_true (by omega)⟩
+private def v0ArithLtToLe (z : Nat) (w : NumTerm) :
+    V0ExtProof [.lt (.var z) w] [.le (.var z) w] := v0ArithImp _ _ rfl rfl fun ρ L h => by
+  dsimp only [satArithAtom, NumTerm.evalLen] at h ⊢; exact decide_eq_true (by have := of_decide_eq_true h; omega)
 
 /-- A `NumTerm`-indexed `Σ^B_0` predicate bundled with variable-bound and structural
 shape-invariance certificates for clean `Σ^B_0`-induction via `v0IndPred`. -/
@@ -2722,13 +2770,13 @@ def v0IndPred (P : TermPredForm) (Γ Δ : List SigmaB0Form) (kTerm : NumTerm)
         (fun _ _ _ => by simp [evalSub, NumTerm.evalLen]))
   have hBase' : V0ExtProof Γ ((P.pred (.var x)).substNum x .zero :: Δ) :=
     .cut (P.pred .zero) (v0W hBase (fun _ h => h) (by v0mem))
-      (v0W (hsh .zero).2 (by v0mem) (by v0mem))
+      (v0W' (hsh .zero).2)
   have hStep' : V0ExtProof ((P.pred (.var x)).substNum x (.var z) :: Γ)
       ((P.pred (.var x)).substNum x (.add (.var z) .one) :: Δ) :=
-    v0Cut1 (P.pred (.var z)) (v0W (hsh (.var z)).1 (by v0mem) (by v0mem))
+    v0Cut1 (P.pred (.var z)) (v0W' (hsh (.var z)).1)
       (.cut (P.pred (.add (.var z) .one))
-        (v0W (hStep z (by dsimp only [z]; omega)) (by v0mem) (by v0mem))
-        (v0W (hsh (.add (.var z) .one)).2 (by v0mem) (by v0mem)))
+        (v0W' (hStep z (by dsimp only [z]; omega)))
+        (v0W' (hsh (.add (.var z) .one)).2))
   have hind := V0ExtProof.ind x z kTerm (P.pred (.var x))
     ⟨by dsimp only [z]; omega,
      fun γ hγ => Nat.lt_of_le_of_lt (le_listMaxVar hγ) (by dsimp only [z]; omega),
@@ -2736,7 +2784,7 @@ def v0IndPred (P : TermPredForm) (Γ Δ : List SigmaB0Form) (kTerm : NumTerm)
     hBase' hStep'
   exact .cut ((P.pred (.var x)).substNum x kTerm)
     (v0W hind (fun _ h => h) (by v0mem))
-    (v0W (hsh kTerm).1 (by v0mem) (by v0mem))
+    (v0W' (hsh kTerm).1)
 
 /-- Extract bit-equality at position `kTerm < wTerm` from `binEqForm A B wTerm`. -/
 def v0_binEq_at (A B : BitVecForm) (wTerm kTerm : NumTerm) :
@@ -2744,19 +2792,14 @@ def v0_binEq_at (A B : BitVecForm) (wTerm kTerm : NumTerm) :
   dsimp only [binEqForm]
   let k := max (max A.boundVar B.boundVar) wTerm.maxVar + 1
   let body := (A.bitAt (.var k)).iff (B.bitAt (.var k))
-  let P := (TermPredForm.ofBit A).iff (TermPredForm.ofBit B)
-  have hsh := v0SubstShape k kTerm body ((A.bitAt kTerm).iff (B.bitAt kTerm))
-    (P.pred_shape [] (updateEnv NumTerm.var k kTerm) NumTerm.var (.var k) kTerm
-      (fun y hy _ _ _ => by
-        have hne : y ≠ k := by
-          dsimp only [P, TermPredForm.iff, TermPredForm.imp, TermPredForm.and, TermPredForm.or,
-            TermPredForm.neg, TermPredForm.ofBit, k] at hy ⊢; omega
-        simp [updateEnv, hne])
-      (fun _ _ _ => by simp [evalSub, NumTerm.evalLen]))
+  have hA := bitAt_shape_subst1 A k kTerm
+    (Nat.lt_succ_of_le (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _)))
+  have hB := bitAt_shape_subst1 B k kTerm
+    (Nat.lt_succ_of_le (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _)))
+  have hsh := v0SubstShape k kTerm body ((A.bitAt kTerm).iff (B.bitAt kTerm)) ⟨⟨hA, hB⟩, ⟨hB, hA⟩⟩
   exact v0Cut1 (body.substNum k kTerm)
-    (v0BAllElim k wTerm kTerm body (v0W (.ax (.bAll k wTerm body)) (by v0mem) (by v0mem))
-      (v0W (.ax (.lt kTerm wTerm)) (by v0mem) (by v0mem)))
-    (v0W hsh.1 (by v0mem) (by v0mem))
+    (v0BAllElim k wTerm kTerm body (v0W' (.ax (.bAll k wTerm body))) (v0W' (.ax (.lt kTerm wTerm))))
+    (v0W' hsh.1)
 
 /-- Introduce `binEqForm A B wTerm` from a generic proof for fresh `z < wTerm`. -/
 def v0_binEq_intro (A B : BitVecForm) (wTerm : NumTerm) (Γ Δ : List SigmaB0Form)
@@ -2769,50 +2812,48 @@ def v0_binEq_intro (A B : BitVecForm) (wTerm : NumTerm) (Γ Δ : List SigmaB0For
   let body := (A.bitAt (.var k)).iff (B.bitAt (.var k))
   let z := max body.maxVar (max (max A.boundVar B.boundVar)
     (max wTerm.maxVar (max (listMaxVar Γ) (listMaxVar Δ)))) + 1
-  let P := (TermPredForm.ofBit A).iff (TermPredForm.ofBit B)
-  have hsh := v0SubstShape k (.var z) body ((A.bitAt (.var z)).iff (B.bitAt (.var z)))
-    (P.pred_shape [] (updateEnv NumTerm.var k (.var z)) NumTerm.var (.var k) (.var z)
-      (fun y hy _ _ _ => by
-        have hne : y ≠ k := by
-          dsimp only [P, TermPredForm.iff, TermPredForm.imp, TermPredForm.and, TermPredForm.or,
-            TermPredForm.neg, TermPredForm.ofBit, k] at hy ⊢; omega
-        simp [updateEnv, hne])
-      (fun _ _ _ => by simp [evalSub, NumTerm.evalLen]))
+  have hA := bitAt_shape_subst1 A k (.var z)
+    (Nat.lt_succ_of_le (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _)))
+  have hB := bitAt_shape_subst1 B k (.var z)
+    (Nat.lt_succ_of_le (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _)))
+  have hsh := v0SubstShape k (.var z) body ((A.bitAt (.var z)).iff (B.bitAt (.var z))) ⟨⟨hA, hB⟩, ⟨hB, hA⟩⟩
   exact .bAllR k z wTerm body
     ⟨by dsimp only [z]; omega, by dsimp only [z]; omega,
      fun γ hγ => Nat.lt_of_le_of_lt (le_listMaxVar hγ) (by dsimp only [z]; omega),
      fun δ hδ => Nat.lt_of_le_of_lt (le_listMaxVar hδ) (by dsimp only [z]; omega)⟩
     (.cut ((A.bitAt (.var z)).iff (B.bitAt (.var z)))
       (v0W (hbit z (by dsimp only [z]; omega)) (fun _ h => h) (by v0mem))
-      (v0W hsh.2 (by v0mem) (by v0mem)))
+      (v0W' hsh.2))
 
 /-- Reflexivity of `w`-bit equality in `V⁰`. -/
 def v0_binEq_refl (A : BitVecForm) (wTerm : NumTerm) :
     V0ExtProof [] [binEqForm A A wTerm] :=
   v0_binEq_intro A A wTerm [] [] fun z _ =>
-    v0W (buildV0ExtTT (v0EnvOf [A.bitAt (.var z)]) 1 [] [.iff (.atom 0) (.atom 0)] rfl)
-      (by v0mem) (by v0mem)
+    v0W' (buildV0ExtTT (v0EnvOf [A.bitAt (.var z)]) 1 [] [.iff (.atom 0) (.atom 0)] rfl)
 
 /-- Symmetry of `w`-bit equality in `V⁰`. -/
 def v0_binEq_symm (A B : BitVecForm) (wTerm : NumTerm) :
     V0ExtProof [binEqForm A B wTerm] [binEqForm B A wTerm] :=
   v0_binEq_intro B A wTerm [binEqForm A B wTerm] [] fun z _ =>
     v0Cut1 ((A.bitAt (.var z)).iff (B.bitAt (.var z)))
-      (v0W (v0_binEq_at A B wTerm (.var z)) (by v0mem) (by v0mem))
-      (v0W (buildV0ExtTT (v0EnvOf [A.bitAt (.var z), B.bitAt (.var z)]) 2
-        [.iff (.atom 0) (.atom 1)] [.iff (.atom 1) (.atom 0)] rfl) (by v0mem) (by v0mem))
+      (v0W' (v0_binEq_at A B wTerm (.var z))) (v0W' (v0IffSymm (A.bitAt (.var z)) (B.bitAt (.var z))))
 
 /-- Transitivity of `w`-bit equality in `V⁰`. -/
 def v0_binEq_trans (A B C : BitVecForm) (wTerm : NumTerm) :
     V0ExtProof [binEqForm A B wTerm, binEqForm B C wTerm] [binEqForm A C wTerm] :=
   v0_binEq_intro A C wTerm [binEqForm A B wTerm, binEqForm B C wTerm] [] fun z _ =>
     v0Cut1 ((A.bitAt (.var z)).iff (B.bitAt (.var z)))
-      (v0W (v0_binEq_at A B wTerm (.var z)) (by v0mem) (by v0mem))
+      (v0W' (v0_binEq_at A B wTerm (.var z)))
       (v0Cut1 ((B.bitAt (.var z)).iff (C.bitAt (.var z)))
-        (v0W (v0_binEq_at B C wTerm (.var z)) (by v0mem) (by v0mem))
-        (v0W (buildV0ExtTT (v0EnvOf [A.bitAt (.var z), B.bitAt (.var z), C.bitAt (.var z)]) 3
-          [.iff (.atom 0) (.atom 1), .iff (.atom 1) (.atom 2)] [.iff (.atom 0) (.atom 2)] rfl)
-          (by v0mem) (by v0mem)))
+        (v0W' (v0_binEq_at B C wTerm (.var z)))
+        (v0W' (v0IffTrans (A.bitAt (.var z)) (B.bitAt (.var z)) (C.bitAt (.var z)))))
+
+private def v0CarryIffZero (A₁ B₁ A₂ B₂ : BitVecForm) :
+    V0ExtProof [] [(carryForm A₁ B₁ .zero).iff (carryForm A₂ B₂ .zero)] :=
+  v0CutR (carryForm A₁ B₁ .zero) (v0_carry_zero A₁ B₁)
+    (v0CutR (carryForm A₂ B₂ .zero) (v0_carry_zero A₂ B₂)
+      (v0W' (buildV0ExtTT (v0EnvOf [carryForm A₁ B₁ .zero, carryForm A₂ B₂ .zero]) 2 []
+        [.atom 0, .atom 1, .iff (.atom 0) (.atom 1)] rfl)))
 
 /-- Congruence of `carryForm` under `w`-bit equality (`A₁ = A₂ ∧ B₁ = B₂ ∧ k ≤ w ⇒ c₁(k) ↔ c₂(k)`). -/
 def v0_binEq_carry_congr (A₁ A₂ B₁ B₂ : BitVecForm) (wTerm kTerm : NumTerm) :
@@ -2822,38 +2863,34 @@ def v0_binEq_carry_congr (A₁ A₂ B₁ B₂ : BitVecForm) (wTerm kTerm : NumTe
     ((TermPredForm.ofCarry A₁ B₁).iff (TermPredForm.ofCarry A₂ B₂))
   have hind : V0ExtProof [binEqForm A₁ A₂ wTerm, binEqForm B₁ B₂ wTerm] [P.pred kTerm] :=
     v0IndPred P [binEqForm A₁ A₂ wTerm, binEqForm B₁ B₂ wTerm] [] kTerm
-      (v0ImpR _ _ (v0CutR (carryForm A₁ B₁ .zero) (v0_carry_zero A₁ B₁)
-        (v0CutR (carryForm A₂ B₂ .zero) (v0_carry_zero A₂ B₂)
-          (v0W (buildV0ExtTT (v0EnvOf [carryForm A₁ B₁ .zero, carryForm A₂ B₂ .zero]) 2
-            [] [.atom 0, .atom 1, .iff (.atom 0) (.atom 1)] rfl) (by v0mem) (by v0mem)))))
+      (v0ImpR _ _ (v0W' (v0CarryIffZero A₁ B₁ A₂ B₂)))
       (fun z _ =>
         v0ImpR _ _
-          (v0Cut1 (.lt (.var z) wTerm) (v0W (v0ArithLeSuccLt z wTerm) (by v0mem) (by v0mem))
-            (v0Cut1 (.le (.var z) wTerm) (v0W (v0ArithLeSuccLe z wTerm) (by v0mem) (by v0mem))
+          (v0Cut1 (.lt (.var z) wTerm) (v0W' (v0ArithLeSuccLt z wTerm))
+            (v0Cut1 (.le (.var z) wTerm) (v0W' (v0ArithLeSuccLe z wTerm))
               (v0Cut1 ((carryForm A₁ B₁ (.var z)).iff (carryForm A₂ B₂ (.var z)))
-                (v0ImpElim (.le (.var z) wTerm) _ (v0W (.ax (P.pred (.var z))) (by v0mem) (by v0mem))
-                  (v0W (.ax (.le (.var z) wTerm)) (by v0mem) (by v0mem)))
+                (v0ImpElim (.le (.var z) wTerm) _ (v0W' (.ax (P.pred (.var z))))
+                  (v0W' (.ax (.le (.var z) wTerm))))
                 (v0Cut1 ((A₁.bitAt (.var z)).iff (A₂.bitAt (.var z)))
-                  (v0W (v0_binEq_at A₁ A₂ wTerm (.var z)) (by v0mem) (by v0mem))
+                  (v0W' (v0_binEq_at A₁ A₂ wTerm (.var z)))
                   (v0Cut1 ((B₁.bitAt (.var z)).iff (B₂.bitAt (.var z)))
-                    (v0W (v0_binEq_at B₁ B₂ wTerm (.var z)) (by v0mem) (by v0mem))
-                    (v0Cut1 _ (v0W (v0_carry_succ A₁ B₁ (.var z)) (by v0mem) (by v0mem))
-                      (v0Cut1 _ (v0W (v0_carry_succ A₂ B₂ (.var z)) (by v0mem) (by v0mem))
-                        (v0Cut1 _ (v0W (buildV0ExtTT
+                    (v0W' (v0_binEq_at B₁ B₂ wTerm (.var z)))
+                    (v0Cut1 _ (v0W' (v0_carry_succ A₁ B₁ (.var z)))
+                      (v0Cut1 _ (v0W' (v0_carry_succ A₂ B₂ (.var z)))
+                        (v0Cut1 _ (v0W' (buildV0ExtTT
                             (v0EnvOf [A₁.bitAt (.var z), A₂.bitAt (.var z), B₁.bitAt (.var z),
                               B₂.bitAt (.var z), carryForm A₁ B₁ (.var z), carryForm A₂ B₂ (.var z)]) 6
                             [.iff (.atom 0) (.atom 1), .iff (.atom 2) (.atom 3), .iff (.atom 4) (.atom 5)]
                             [.iff (.majS (.atom 0) (.atom 2) (.atom 4))
-                              (.majS (.atom 1) (.atom 3) (.atom 5))] rfl) (by v0mem) (by v0mem))
-                          (v0W (buildV0ExtTT
+                              (.majS (.atom 1) (.atom 3) (.atom 5))] rfl))
+                          (v0W' (buildV0ExtTT
                             (v0EnvOf [carryForm A₁ B₁ (.add (.var z) .one),
                               carryForm A₂ B₂ (.add (.var z) .one),
                               majForm (A₁.bitAt (.var z)) (B₁.bitAt (.var z)) (carryForm A₁ B₁ (.var z)),
                               majForm (A₂.bitAt (.var z)) (B₂.bitAt (.var z)) (carryForm A₂ B₂ (.var z))]) 4
                             [.iff (.atom 0) (.atom 2), .iff (.atom 1) (.atom 3), .iff (.atom 2) (.atom 3)]
-                            [.iff (.atom 0) (.atom 1)] rfl) (by v0mem) (by v0mem)))))))))))
-  exact v0ImpElim (.le kTerm wTerm) _ (v0W hind (by v0mem) (by v0mem))
-    (v0W (.ax (.le kTerm wTerm)) (by v0mem) (by v0mem))
+                            [.iff (.atom 0) (.atom 1)] rfl)))))))))))
+  exact v0ImpElim (.le kTerm wTerm) _ (v0W' hind) (v0W' (.ax (.le kTerm wTerm)))
 
 /-- Congruence of `binSumBV` under `w`-bit equality in `V⁰`. -/
 def v0_binEq_binSum_congr (A₁ A₂ B₁ B₂ : BitVecForm) (wTerm : NumTerm) :
@@ -2861,19 +2898,19 @@ def v0_binEq_binSum_congr (A₁ A₂ B₁ B₂ : BitVecForm) (wTerm : NumTerm) :
       [binEqForm (binSumBV A₁ B₁) (binSumBV A₂ B₂) wTerm] :=
   v0_binEq_intro (binSumBV A₁ B₁) (binSumBV A₂ B₂) wTerm
     [binEqForm A₁ A₂ wTerm, binEqForm B₁ B₂ wTerm] [] fun z _ =>
-      v0Cut1 (.le (.var z) wTerm) (v0W (v0ArithLtToLe z wTerm) (by v0mem) (by v0mem))
+      v0Cut1 (.le (.var z) wTerm) (v0W' (v0ArithLtToLe z wTerm))
         (v0Cut1 ((A₁.bitAt (.var z)).iff (A₂.bitAt (.var z)))
-          (v0W (v0_binEq_at A₁ A₂ wTerm (.var z)) (by v0mem) (by v0mem))
+          (v0W' (v0_binEq_at A₁ A₂ wTerm (.var z)))
           (v0Cut1 ((B₁.bitAt (.var z)).iff (B₂.bitAt (.var z)))
-            (v0W (v0_binEq_at B₁ B₂ wTerm (.var z)) (by v0mem) (by v0mem))
+            (v0W' (v0_binEq_at B₁ B₂ wTerm (.var z)))
             (v0Cut1 ((carryForm A₁ B₁ (.var z)).iff (carryForm A₂ B₂ (.var z)))
-              (v0W (v0_binEq_carry_congr A₁ A₂ B₁ B₂ wTerm (.var z)) (by v0mem) (by v0mem))
-              (v0W (buildV0ExtTT
+              (v0W' (v0_binEq_carry_congr A₁ A₂ B₁ B₂ wTerm (.var z)))
+              (v0W' (buildV0ExtTT
                 (v0EnvOf [A₁.bitAt (.var z), A₂.bitAt (.var z), B₁.bitAt (.var z), B₂.bitAt (.var z),
                   carryForm A₁ B₁ (.var z), carryForm A₂ B₂ (.var z)]) 6
                 [.iff (.atom 0) (.atom 1), .iff (.atom 2) (.atom 3), .iff (.atom 4) (.atom 5)]
                 [.iff (.xorS (.xorS (.atom 0) (.atom 2)) (.atom 4))
-                  (.xorS (.xorS (.atom 1) (.atom 3)) (.atom 5))] rfl) (by v0mem) (by v0mem)))))
+                  (.xorS (.xorS (.atom 1) (.atom 3)) (.atom 5))] rfl)))))
 
 /-- Adding zero never generates a carry: `carryForm A zeroBV kTerm ⇒ ⊥`. -/
 def v0_carry_zero_right (A : BitVecForm) (kTerm : NumTerm) :
@@ -2882,56 +2919,51 @@ def v0_carry_zero_right (A : BitVecForm) (kTerm : NumTerm) :
     v0IndPred (TermPredForm.ofCarry A zeroBV).neg [] [] kTerm
       (.negR _ (v0_carry_zero A zeroBV))
       (fun z _ =>
-        v0Cut1 _ (v0W (v0_carry_succ A zeroBV (.var z)) (by v0mem) (by v0mem))
-          (v0W (buildV0ExtTT
+        v0Cut1 _ (v0W' (v0_carry_succ A zeroBV (.var z)))
+          (v0W' (buildV0ExtTT
             (v0EnvOf [A.bitAt (.var z), carryForm A zeroBV (.var z),
               carryForm A zeroBV (.add (.var z) .one)]) 3
             [.neg (.atom 1), .iff (.atom 2) (.majS (.atom 0) (.const false) (.atom 1))]
-            [.neg (.atom 2)] rfl) (by v0mem) (by v0mem)))
-  exact v0Cut1 (.neg (carryForm A zeroBV kTerm)) (v0W hind (by v0mem) (by v0mem))
-    (.negL _ (.ax _))
+            [.neg (.atom 2)] rfl)))
+  exact v0Cut1 (.neg (carryForm A zeroBV kTerm)) (v0W' hind) (.negL _ (.ax _))
 
 /-- Additive right identity in `V⁰`: `A + 0 = A (mod 2^w)`. -/
 def v0_binSum_zero (A : BitVecForm) (wTerm : NumTerm) :
     V0ExtProof [] [binEqForm (binSumBV A zeroBV) A wTerm] :=
   v0_binEq_intro (binSumBV A zeroBV) A wTerm [] [] fun z _ =>
     v0CutR (carryForm A zeroBV (.var z)) (v0_carry_zero_right A (.var z))
-      (v0W (buildV0ExtTT (v0EnvOf [A.bitAt (.var z), carryForm A zeroBV (.var z)]) 2
-        [] [.atom 1, .iff (.xorS (.xorS (.atom 0) (.const false)) (.atom 1)) (.atom 0)] rfl)
-        (by v0mem) (by v0mem))
+      (v0W' (buildV0ExtTT (v0EnvOf [A.bitAt (.var z), carryForm A zeroBV (.var z)]) 2
+        [] [.atom 1, .iff (.xorS (.xorS (.atom 0) (.const false)) (.atom 1)) (.atom 0)] rfl))
 
 /-- Commutativity of carry-lookahead in `V⁰`: `carryForm A B k ↔ carryForm B A k`. -/
 def v0_carry_comm (A B : BitVecForm) (kTerm : NumTerm) :
     V0ExtProof [] [(carryForm A B kTerm).iff (carryForm B A kTerm)] :=
   v0IndPred ((TermPredForm.ofCarry A B).iff (TermPredForm.ofCarry B A)) [] [] kTerm
-    (v0CutR (carryForm A B .zero) (v0_carry_zero A B)
-      (v0CutR (carryForm B A .zero) (v0_carry_zero B A)
-        (v0W (buildV0ExtTT (v0EnvOf [carryForm A B .zero, carryForm B A .zero]) 2
-          [] [.atom 0, .atom 1, .iff (.atom 0) (.atom 1)] rfl) (by v0mem) (by v0mem))))
+    (v0CarryIffZero A B B A)
     (fun z _ =>
-      v0Cut1 _ (v0W (v0_carry_succ A B (.var z)) (by v0mem) (by v0mem))
-        (v0Cut1 _ (v0W (v0_carry_succ B A (.var z)) (by v0mem) (by v0mem))
-          (v0W (buildV0ExtTT
+      v0Cut1 _ (v0W' (v0_carry_succ A B (.var z)))
+        (v0Cut1 _ (v0W' (v0_carry_succ B A (.var z)))
+          (v0W' (buildV0ExtTT
             (v0EnvOf [A.bitAt (.var z), B.bitAt (.var z), carryForm A B (.var z),
               carryForm B A (.var z), carryForm A B (.add (.var z) .one),
               carryForm B A (.add (.var z) .one)]) 6
             [.iff (.atom 2) (.atom 3),
              .iff (.atom 4) (.majS (.atom 0) (.atom 1) (.atom 2)),
              .iff (.atom 5) (.majS (.atom 1) (.atom 0) (.atom 3))]
-            [.iff (.atom 4) (.atom 5)] rfl) (by v0mem) (by v0mem))))
+            [.iff (.atom 4) (.atom 5)] rfl))))
 
 /-- Commutativity of modular binary addition in `V⁰`: `A + B = B + A (mod 2^w)`. -/
 def v0_binSum_comm (A B : BitVecForm) (wTerm : NumTerm) :
     V0ExtProof [] [binEqForm (binSumBV A B) (binSumBV B A) wTerm] :=
   v0_binEq_intro (binSumBV A B) (binSumBV B A) wTerm [] [] fun z _ =>
     v0Cut1 ((carryForm A B (.var z)).iff (carryForm B A (.var z)))
-      (v0W (v0_carry_comm A B (.var z)) (by v0mem) (by v0mem))
-      (v0W (buildV0ExtTT
+      (v0W' (v0_carry_comm A B (.var z)))
+      (v0W' (buildV0ExtTT
         (v0EnvOf [A.bitAt (.var z), B.bitAt (.var z), carryForm A B (.var z),
           carryForm B A (.var z)]) 4
         [.iff (.atom 2) (.atom 3)]
         [.iff (.xorS (.xorS (.atom 0) (.atom 1)) (.atom 2))
-          (.xorS (.xorS (.atom 1) (.atom 0)) (.atom 3))] rfl) (by v0mem) (by v0mem))
+          (.xorS (.xorS (.atom 1) (.atom 0)) (.atom 3))] rfl))
 
 /-- Inductive carry-chain invariant for `A + 1`: `¬(one[k] ∧ c(A,1,k))` and
 `(one[k] ⊕ c(A,1,k)) ↔ ∀j < k, A[j]`. -/
@@ -2947,99 +2979,93 @@ def v0_carry_one_allOnes (A : BitVecForm) (kTerm : NumTerm) :
       let j := max A.boundVar NumTerm.zero.maxVar + 1
       let w := (A.bitAt (.var j)).maxVar + 1
       exact .bAllR j w .zero (A.bitAt (.var j))
-        ⟨by dsimp only [NumTerm.maxVar, w]; omega, by dsimp only [w]; omega,
+        ⟨Nat.lt_succ_of_le (Nat.zero_le _), Nat.lt_succ_self _,
          fun _ h => (List.not_mem_nil h).elim, fun _ h => (List.not_mem_nil h).elim⟩
-        (v0W (v0ArithFalse (.lt (.var w) .zero) rfl fun _ _ => by simp [satArithAtom, NumTerm.evalLen])
-          (by v0mem) (by v0mem))
+        (v0W' (v0ArithFalse (.lt (.var w) .zero) rfl fun _ _ => by simp [satArithAtom, NumTerm.evalLen]))
     exact v0Cut1 ((TermPredForm.allOnes A).pred .zero) hAll0
       (v0Cut1 (oneBV.bitAt .zero)
-        (v0W (v0ArithTrue (.eq .zero .zero) rfl fun _ _ => by simp [satArithAtom]) (by v0mem) (by v0mem))
+        (v0W' (v0ArithTrue (.eq .zero .zero) rfl fun _ _ => by simp [satArithAtom]))
         (v0CutR (carryForm A oneBV .zero) (v0_carry_zero A oneBV)
-          (v0W (buildV0ExtTT
+          (v0W' (buildV0ExtTT
             (v0EnvOf [oneBV.bitAt .zero, carryForm A oneBV .zero, (TermPredForm.allOnes A).pred .zero]) 3
             [.atom 0, .atom 2]
-            [.atom 1, .and (.neg (.and (.atom 0) (.atom 1))) (.iff (.xorS (.atom 0) (.atom 1)) (.atom 2))]
-            rfl) (by v0mem) (by v0mem))))
+            [.atom 1, .and (.neg (.and (.atom 0) (.atom 1))) (.iff (.xorS (.atom 0) (.atom 1)) (.atom 2))] rfl))))
   · intro z _
     have hOneS : V0ExtProof [oneBV.bitAt (.add (.var z) .one)] [] :=
-      v0ArithFalse (.eq (.add (.var z) .one) .zero) rfl fun _ _ => by
-        simp [satArithAtom, NumTerm.evalLen]
+      v0ArithFalse (.eq (.add (.var z) .one) .zero) rfl fun _ _ => by simp [satArithAtom, NumTerm.evalLen]
     have hAllStep : V0ExtProof []
         [((TermPredForm.allOnes A).pred (.add (.var z) .one)).iff
           (.and ((TermPredForm.allOnes A).pred (.var z)) (A.bitAt (.var z)))] := by
       dsimp only [TermPredForm.allOnes]
       let j1 := max A.boundVar (NumTerm.add (.var z) .one).maxVar + 1
       let j0 := max A.boundVar (NumTerm.var z).maxVar + 1
-      let w := max (A.bitAt (.var j1)).maxVar (max (A.bitAt (.var j0)).maxVar
-        (max (A.bitAt (.var z)).maxVar (max A.boundVar z))) + 2
-      have hshBV : ∀ (j : Nat) (hj : A.boundVar < j) (t : NumTerm),
-          V0ExtProof [(A.bitAt (.var j)).substNum j t] [A.bitAt t] ×
-          V0ExtProof [A.bitAt t] [(A.bitAt (.var j)).substNum j t] := fun j hj t =>
-        v0SubstShape j t (A.bitAt (.var j)) (A.bitAt t)
-          (A.bitAt_shape [] _ _ _ _ (fun y hy _ _ _ => by
-            have hne : y ≠ j := by omega
-            simp [updateEnv, hne]) (fun _ _ _ => by simp [evalSub, NumTerm.evalLen]))
-      have hsh1 := hshBV j1 (by dsimp only [j1]; omega)
-      have hsh0 := hshBV j0 (by dsimp only [j0]; omega)
+      let w := A.boundVar + j1 + 1
+      have hAj1 : A.boundVar < j1 := Nat.lt_succ_of_le (Nat.le_max_left _ _)
+      have hAj0 : A.boundVar < j0 := Nat.lt_succ_of_le (Nat.le_max_left _ _)
+      have hj01 : j0 ≤ j1 := Nat.succ_le_succ (Nat.max_le.mpr
+        ⟨Nat.le_max_left _ _, Nat.le_trans (by dsimp only [NumTerm.maxVar]; omega) (Nat.le_max_right _ _)⟩)
+      have hz1 : z < j1 := Nat.lt_of_lt_of_le (Nat.lt_succ_of_le (Nat.le_max_right _ _)) hj01
+      have hA1 : (A.bitAt (.var j1)).maxVar < w := Nat.lt_succ_of_le (A.bitAt_maxVar (.var j1))
+      have hA0 : (A.bitAt (.var j0)).maxVar < w :=
+        Nat.lt_of_le_of_lt (A.bitAt_maxVar (.var j0)) (Nat.lt_succ_of_le (Nat.add_le_add_left hj01 _))
+      have hAz : (A.bitAt (.var z)).maxVar < w := Nat.lt_of_le_of_lt (A.bitAt_maxVar (.var z))
+        (Nat.lt_succ_of_le (Nat.add_le_add_left (Nat.le_of_lt hz1) _))
+      have hsh1 := fun t : NumTerm => v0SubstShape j1 t (A.bitAt (.var j1)) (A.bitAt t) (bitAt_shape_subst1 A j1 t hAj1)
+      have hsh0 := fun t : NumTerm => v0SubstShape j0 t (A.bitAt (.var j0)) (A.bitAt t) (bitAt_shape_subst1 A j0 t hAj0)
       refine v0IffR _ _ ?_ ?_
       · refine .andR _ _ ?_ ?_
         · refine .bAllR j0 w (.var z) (A.bitAt (.var j0))
-            ⟨by dsimp only [w, NumTerm.maxVar]; omega, by dsimp only [w]; omega,
+            ⟨by dsimp only [w]; omega, hA0,
              fun γ hγ => by
                rcases List.mem_singleton.mp hγ with rfl
-               have h1 := A.bitAt_maxVar (.var j1)
-               dsimp only [SigmaB0Form.maxVar, NumTerm.maxVar, w, j1] at h1 ⊢; omega,
+               exact Nat.max_lt.mpr ⟨by dsimp only [w]; omega,
+                 Nat.max_lt.mpr ⟨by dsimp only [NumTerm.maxVar, w]; omega, hA1⟩⟩,
              fun _ h => (List.not_mem_nil h).elim⟩ ?_
-          exact v0Cut1 (.lt (.var w) (.add (.var z) .one)) (v0W (v0ArithLtStep w (.var z)) (by v0mem) (by v0mem))
+          exact v0Cut1 (.lt (.var w) (.add (.var z) .one)) (v0W' (v0ArithLtStep w (.var z)))
             (v0Cut1 ((A.bitAt (.var j1)).substNum j1 (.var w))
               (v0BAllElim j1 (.add (.var z) .one) (.var w) (A.bitAt (.var j1))
-                (v0W (.ax (.bAll j1 (.add (.var z) .one) (A.bitAt (.var j1)))) (by v0mem) (by v0mem))
-                (v0W (.ax (.lt (.var w) (.add (.var z) .one))) (by v0mem) (by v0mem)))
-              (v0Cut1 (A.bitAt (.var w)) (v0W (hsh1 (.var w)).1 (by v0mem) (by v0mem))
-                (v0W (hsh0 (.var w)).2 (by v0mem) (by v0mem))))
+                (v0W' (.ax (.bAll j1 (.add (.var z) .one) (A.bitAt (.var j1)))))
+                (v0W' (.ax (.lt (.var w) (.add (.var z) .one)))))
+              (v0Cut1 (A.bitAt (.var w)) (v0W' (hsh1 (.var w)).1) (v0W' (hsh0 (.var w)).2)))
         · exact v0Cut1 ((A.bitAt (.var j1)).substNum j1 (.var z))
             (v0BAllElim j1 (.add (.var z) .one) (.var z) (A.bitAt (.var j1))
-              (v0W (.ax (.bAll j1 (.add (.var z) .one) (A.bitAt (.var j1)))) (by v0mem) (by v0mem))
-              (v0W (v0ArithTrue (.lt (.var z) (.add (.var z) .one)) rfl fun _ _ => by
-                simp [satArithAtom, NumTerm.evalLen]) (by v0mem) (by v0mem)))
-            (v0W (hsh1 (.var z)).1 (by v0mem) (by v0mem))
+              (v0W' (.ax (.bAll j1 (.add (.var z) .one) (A.bitAt (.var j1)))))
+              (v0W' (v0ArithTrue (.lt (.var z) (.add (.var z) .one)) rfl
+                fun _ _ => by simp [satArithAtom, NumTerm.evalLen])))
+            (v0W' (hsh1 (.var z)).1)
       · refine .bAllR j1 w (.add (.var z) .one) (A.bitAt (.var j1))
-          ⟨by dsimp only [w, NumTerm.maxVar]; omega, by dsimp only [w]; omega,
+          ⟨by dsimp only [w, NumTerm.maxVar]; omega, hA1,
            fun γ hγ => by
              rcases List.mem_singleton.mp hγ with rfl
-             have h1 := A.bitAt_maxVar (.var j0)
-             dsimp only [SigmaB0Form.maxVar, NumTerm.maxVar, w, j0] at h1 ⊢; omega,
+             exact Nat.max_lt.mpr ⟨Nat.max_lt.mpr ⟨by dsimp only [w]; omega,
+               Nat.max_lt.mpr ⟨by dsimp only [NumTerm.maxVar, w]; omega, hA0⟩⟩, hAz⟩,
            fun _ h => (List.not_mem_nil h).elim⟩ ?_
         exact v0Cut1 (.or (.eq (.var w) (.var z)) (.lt (.var w) (.var z)))
-          (v0W (v0ArithLtSuccSplit w (.var z)) (by v0mem) (by v0mem))
+          (v0W' (v0ArithLtSuccSplit w (.var z)))
           (.orL _ _
             (v0Cut1 (A.bitAt (.var w))
               (v0Cut1 (.eq (.var z) (.var w))
-                (v0W (.ofV0 (.basicEqSymm (.var w) (.var z))) (by v0mem) (by v0mem))
-                (v0W (v0SwapL _ _ (.andL₂ _ _ (v0SwapL _ _ (v0BitAtEq A (.var z) (.var w)))))
-                  (by v0mem) (by v0mem)))
-              (v0W (hsh1 (.var w)).2 (by v0mem) (by v0mem)))
+                (v0W' (.ofV0 (.basicEqSymm (.var w) (.var z))))
+                (v0W' (v0SwapL _ _ (.andL₂ _ _ (v0SwapL _ _ (v0BitAtEq A (.var z) (.var w)))))))
+              (v0W' (hsh1 (.var w)).2))
             (v0Cut1 ((A.bitAt (.var j0)).substNum j0 (.var w))
               (v0BAllElim j0 (.var z) (.var w) (A.bitAt (.var j0))
-                (v0W (.andL₁ (.bAll j0 (.var z) (A.bitAt (.var j0))) (A.bitAt (.var z))
-                  (.ax (.bAll j0 (.var z) (A.bitAt (.var j0))))) (by v0mem) (by v0mem))
-                (v0W (.ax (.lt (.var w) (.var z))) (by v0mem) (by v0mem)))
-              (v0Cut1 (A.bitAt (.var w)) (v0W (hsh0 (.var w)).1 (by v0mem) (by v0mem))
-                (v0W (hsh1 (.var w)).2 (by v0mem) (by v0mem)))))
-    exact v0Cut1 _ (v0W hAllStep (by v0mem) (by v0mem))
-      (v0Cut1 _ (v0W (v0_carry_succ A oneBV (.var z)) (by v0mem) (by v0mem))
+                (v0W' (.andL₁ (.bAll j0 (.var z) (A.bitAt (.var j0))) (A.bitAt (.var z))
+                  (.ax (.bAll j0 (.var z) (A.bitAt (.var j0))))))
+                (v0W' (.ax (.lt (.var w) (.var z)))))
+              (v0Cut1 (A.bitAt (.var w)) (v0W' (hsh0 (.var w)).1)
+                (v0W' (hsh1 (.var w)).2))))
+    exact v0Cut1 _ (v0W' hAllStep)
+      (v0Cut1 _ (v0W' (v0_carry_succ A oneBV (.var z)))
         (v0CutR (oneBV.bitAt (.add (.var z) .one)) hOneS
-          (v0W (buildV0ExtTT
+          (v0W' (buildV0ExtTT
             (v0EnvOf [A.bitAt (.var z), oneBV.bitAt (.var z), carryForm A oneBV (.var z),
               (TermPredForm.allOnes A).pred (.var z), oneBV.bitAt (.add (.var z) .one),
               carryForm A oneBV (.add (.var z) .one),
               (TermPredForm.allOnes A).pred (.add (.var z) .one)]) 7
             [.and (.neg (.and (.atom 1) (.atom 2))) (.iff (.xorS (.atom 1) (.atom 2)) (.atom 3)),
-             .iff (.atom 6) (.and (.atom 3) (.atom 0)),
-             .iff (.atom 5) (.majS (.atom 0) (.atom 1) (.atom 2))]
-            [.atom 4,
-             .and (.neg (.and (.atom 4) (.atom 5))) (.iff (.xorS (.atom 4) (.atom 5)) (.atom 6))]
-            rfl) (by v0mem) (by v0mem))))
+             .iff (.atom 6) (.and (.atom 3) (.atom 0)), .iff (.atom 5) (.majS (.atom 0) (.atom 1) (.atom 2))]
+            [.atom 4, .and (.neg (.and (.atom 4) (.atom 5))) (.iff (.xorS (.atom 4) (.atom 5)) (.atom 6))] rfl))))
 
 /-- Equivalence between `binSuccForm A B wTerm` and `binEqForm B (binSumBV A oneBV) wTerm` in `V⁰`. -/
 def v0_binSum_one_iff_succ (A B : BitVecForm) (wTerm : NumTerm) :
@@ -3048,6 +3074,8 @@ def v0_binSum_one_iff_succ (A B : BitVecForm) (wTerm : NumTerm) :
   let jS := kS + 1
   let bodyS := (B.bitAt (.var kS)).iff
     ((A.bitAt (.var kS)).xorForm (.bAll jS (.var kS) (A.bitAt (.var jS))))
+  have hBkS : B.boundVar < kS := Nat.lt_succ_of_le (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _))
+  have hAkS : A.boundVar < kS := Nat.lt_succ_of_le (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _))
   have hshS : ∀ t : NumTerm,
       V0ExtProof [bodyS.substNum kS t]
         [(B.bitAt t).iff ((A.bitAt t).xorForm ((TermPredForm.allOnes A).pred t))] ×
@@ -3056,63 +3084,66 @@ def v0_binSum_one_iff_succ (A B : BitVecForm) (wTerm : NumTerm) :
     v0SubstShape kS t bodyS
       ((B.bitAt t).iff ((A.bitAt t).xorForm ((TermPredForm.allOnes A).pred t)))
       (by
-        have hB := B.bitAt_shape [] (updateEnv NumTerm.var kS t) NumTerm.var (.var kS) t
-          (fun y hy _ _ _ => by
-            have hne : y ≠ kS := by dsimp only [kS]; omega
-            simp [updateEnv, hne])
-          (fun _ _ _ => by simp [evalSub, NumTerm.evalLen])
-        have hA := A.bitAt_shape [] (updateEnv NumTerm.var kS t) NumTerm.var (.var kS) t
-          (fun y hy _ _ _ => by
-            have hne : y ≠ kS := by dsimp only [kS]; omega
-            simp [updateEnv, hne])
-          (fun _ _ _ => by simp [evalSub, NumTerm.evalLen])
+        have hB := bitAt_shape_subst1 B kS t hBkS
+        have hA := bitAt_shape_subst1 A kS t hAkS
         have hAll : SameArithShapeEnv [] (updateEnv NumTerm.var kS t) NumTerm.var
             (.bAll jS (.var kS) (A.bitAt (.var jS))) ((TermPredForm.allOnes A).pred t) :=
           ⟨fun _ _ _ => by simp [evalSub, NumTerm.evalLen], fun u =>
-            A.bitAt_shape [] _ _ _ _
+            bitAt_shape_update1 [] A (updateEnv NumTerm.var kS t) NumTerm.var jS (max A.boundVar t.maxVar + 1)
+              u u (.var jS) (.var (max A.boundVar t.maxVar + 1))
+              (Nat.lt_succ_of_lt hAkS) (Nat.lt_succ_of_le (Nat.le_max_left _ _))
               (fun y hy _ _ _ => by
-                have h1 : y ≠ kS := by dsimp only [kS]; omega
-                have h2 : y ≠ jS := by dsimp only [jS, kS]; omega
-                have h3 : y ≠ max A.boundVar t.maxVar + 1 := by omega
-                simp [updateEnv, h1, h2, h3])
-              (fun _ _ _ => by simp [evalSub, NumTerm.evalLen])⟩
+                rw [updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hAkS))])
+              (fun ρ L _ => evalSub_update_same _ _ _ _ u ρ L)⟩
         exact ⟨⟨hB, ⟨⟨hA, hAll⟩, ⟨hA, hAll⟩⟩⟩, ⟨⟨⟨hA, hAll⟩, ⟨hA, hAll⟩⟩, hB⟩⟩)
   refine v0IffR _ _ ?_ ?_
   · exact v0_binEq_intro B (binSumBV A oneBV) wTerm [binSuccForm A B wTerm] [] fun z _ =>
       v0Cut1 (bodyS.substNum kS (.var z))
         (v0BAllElim kS wTerm (.var z) bodyS
-          (v0W (.ax (binSuccForm A B wTerm)) (by v0mem) (by v0mem))
-          (v0W (.ax (.lt (.var z) wTerm)) (by v0mem) (by v0mem)))
+          (v0W' (.ax (binSuccForm A B wTerm)))
+          (v0W' (.ax (.lt (.var z) wTerm))))
         (v0Cut1 ((B.bitAt (.var z)).iff ((A.bitAt (.var z)).xorForm ((TermPredForm.allOnes A).pred (.var z))))
-          (v0W (hshS (.var z)).1 (by v0mem) (by v0mem))
-          (v0Cut1 _ (v0W (v0_carry_one_allOnes A (.var z)) (by v0mem) (by v0mem))
-            (v0W (buildV0ExtTT
+          (v0W' (hshS (.var z)).1)
+          (v0Cut1 _ (v0W' (v0_carry_one_allOnes A (.var z)))
+            (v0W' (buildV0ExtTT
               (v0EnvOf [A.bitAt (.var z), B.bitAt (.var z), oneBV.bitAt (.var z),
                 carryForm A oneBV (.var z), (TermPredForm.allOnes A).pred (.var z)]) 5
               [.iff (.atom 1) (.xorS (.atom 0) (.atom 4)),
                .and (.neg (.and (.atom 2) (.atom 3))) (.iff (.xorS (.atom 2) (.atom 3)) (.atom 4))]
-              [.iff (.atom 1) (.xorS (.xorS (.atom 0) (.atom 2)) (.atom 3))] rfl)
-              (by v0mem) (by v0mem))))
+              [.iff (.atom 1) (.xorS (.xorS (.atom 0) (.atom 2)) (.atom 3))] rfl))))
   · let z := max bodyS.maxVar (max (binEqForm B (binSumBV A oneBV) wTerm).maxVar wTerm.maxVar) + 1
     exact .bAllR kS z wTerm bodyS
-      ⟨by dsimp only [z]; omega, by dsimp only [z]; omega,
-       fun γ hγ => by rcases List.mem_singleton.mp hγ with rfl; dsimp only [z]; omega,
+      ⟨Nat.lt_succ_of_le (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)),
+       Nat.lt_succ_of_le (Nat.le_max_left _ _),
+       fun γ hγ => by
+         rcases List.mem_singleton.mp hγ with rfl
+         exact Nat.lt_succ_of_le (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _)),
        fun _ h => (List.not_mem_nil h).elim⟩
       (v0Cut1 ((B.bitAt (.var z)).iff ((binSumBV A oneBV).bitAt (.var z)))
-        (v0W (v0_binEq_at B (binSumBV A oneBV) wTerm (.var z)) (by v0mem) (by v0mem))
-        (v0Cut1 _ (v0W (v0_carry_one_allOnes A (.var z)) (by v0mem) (by v0mem))
+        (v0W' (v0_binEq_at B (binSumBV A oneBV) wTerm (.var z)))
+        (v0Cut1 _ (v0W' (v0_carry_one_allOnes A (.var z)))
           (v0Cut1 ((B.bitAt (.var z)).iff ((A.bitAt (.var z)).xorForm ((TermPredForm.allOnes A).pred (.var z))))
-            (v0W (buildV0ExtTT
+            (v0W' (buildV0ExtTT
               (v0EnvOf [A.bitAt (.var z), B.bitAt (.var z), oneBV.bitAt (.var z),
                 carryForm A oneBV (.var z), (TermPredForm.allOnes A).pred (.var z)]) 5
               [.iff (.atom 1) (.xorS (.xorS (.atom 0) (.atom 2)) (.atom 3)),
                .and (.neg (.and (.atom 2) (.atom 3))) (.iff (.xorS (.atom 2) (.atom 3)) (.atom 4))]
-              [.iff (.atom 1) (.xorS (.atom 0) (.atom 4))] rfl) (by v0mem) (by v0mem))
-            (v0W (hshS (.var z)).2 (by v0mem) (by v0mem)))))
+              [.iff (.atom 1) (.xorS (.atom 0) (.atom 4))] rfl))
+            (v0W' (hshS (.var z)).2))))
 
 /-- Two-bit carry invariant schema `(a ⊕ b ↔ c ⊕ d) ∧ ((a ∧ b) ↔ (c ∧ d))`. -/
 private def carrySum2EqS (a b c d : PropSchema) : PropSchema :=
   .and (.iff (.xorS a b) (.xorS c d)) (.iff (.and a b) (.and c d))
+
+private def v0CarrySum2Base (a b c d : SigmaB0Form)
+    (ha : V0ExtProof [a] []) (hb : V0ExtProof [b] [])
+    (hc : V0ExtProof [c] []) (hd : V0ExtProof [d] []) :
+    V0ExtProof [] [(carrySum2EqS (.atom 0) (.atom 1) (.atom 2) (.atom 3)).toSigmaB0
+      (v0EnvOf [a, b, c, d])] :=
+  v0CutR a ha (v0CutR b hb (v0CutR c hc (v0CutR d hd
+    (v0W' (buildV0ExtTT (v0EnvOf [a, b, c, d]) 4 []
+      [.atom 0, .atom 1, .atom 2, .atom 3,
+       carrySum2EqS (.atom 0) (.atom 1) (.atom 2) (.atom 3)] rfl)))))
 
 /-- **Carry Associativity Invariant (`V0ExtProof`):** for all `k`, the 2-bit carry sums
 `carry(A, B, k) + carry(A + B, C, k)` and `carry(B, C, k) + carry(A, B + C, k)` coincide. -/
@@ -3128,14 +3159,9 @@ def v0_carry_assoc (A B C : BitVecForm) (kTerm : NumTerm) :
   let c4 := TermPredForm.ofCarry A (binSumBV B C)
   let P := ((c1.xor c2).iff (c3.xor c4)).and ((c1.and c2).iff (c3.and c4))
   refine v0IndPred P [] [] kTerm ?_ ?_
-  · exact v0CutR (c1.pred .zero) (v0_carry_zero A B)
-      (v0CutR (c2.pred .zero) (v0_carry_zero (binSumBV A B) C)
-        (v0CutR (c3.pred .zero) (v0_carry_zero B C)
-          (v0CutR (c4.pred .zero) (v0_carry_zero A (binSumBV B C))
-            (v0W (buildV0ExtTT (v0EnvOf [c1.pred .zero, c2.pred .zero, c3.pred .zero, c4.pred .zero]) 4
-              [] [.atom 0, .atom 1, .atom 2, .atom 3,
-                  carrySum2EqS (.atom 0) (.atom 1) (.atom 2) (.atom 3)] rfl)
-              (by v0mem) (by v0mem)))))
+  · exact v0CarrySum2Base (c1.pred .zero) (c2.pred .zero) (c3.pred .zero) (c4.pred .zero)
+      (v0_carry_zero A B) (v0_carry_zero (binSumBV A B) C)
+      (v0_carry_zero B C) (v0_carry_zero A (binSumBV B C))
   · intro z _
     let m1 := PropSchema.majS (.atom 0) (.atom 1) (.atom 3)
     let m2 := PropSchema.majS (.xorS (.xorS (.atom 0) (.atom 1)) (.atom 3)) (.atom 2) (.atom 4)
@@ -3143,32 +3169,29 @@ def v0_carry_assoc (A B C : BitVecForm) (kTerm : NumTerm) :
     let m4 := PropSchema.majS (.atom 0) (.xorS (.xorS (.atom 1) (.atom 2)) (.atom 5)) (.atom 6)
     let env1 := v0EnvOf [A.bitAt (.var z), B.bitAt (.var z), C.bitAt (.var z),
       c1.pred (.var z), c2.pred (.var z), c3.pred (.var z), c4.pred (.var z)]
-    have hstep := buildV0ExtTT env1 7
-      [carrySum2EqS (.atom 3) (.atom 4) (.atom 5) (.atom 6)] [carrySum2EqS m1 m2 m3 m4] rfl
-    exact v0PropIffCong4 (carrySum2EqS (.atom 0) (.atom 1) (.atom 2) (.atom 3))
+    exact v0PropIffCong4S (carrySum2EqS (.atom 0) (.atom 1) (.atom 2) (.atom 3)) m1 m2 m3 m4 env1
       (c1.pred (.add (.var z) .one)) (c2.pred (.add (.var z) .one))
       (c3.pred (.add (.var z) .one)) (c4.pred (.add (.var z) .one))
-      (m1.toSigmaB0 env1) (m2.toSigmaB0 env1) (m3.toSigmaB0 env1) (m4.toSigmaB0 env1)
       [P.pred (.var z)]
-      (v0W (v0_carry_succ A B (.var z)) (by v0mem) (by v0mem))
-      (v0W (v0_carry_succ (binSumBV A B) C (.var z)) (by v0mem) (by v0mem))
-      (v0W (v0_carry_succ B C (.var z)) (by v0mem) (by v0mem))
-      (v0W (v0_carry_succ A (binSumBV B C) (.var z)) (by v0mem) (by v0mem))
-      (v0W hstep (by v0mem) (by v0mem))
+      (v0W' (v0_carry_succ A B (.var z)))
+      (v0W' (v0_carry_succ (binSumBV A B) C (.var z)))
+      (v0W' (v0_carry_succ B C (.var z)))
+      (v0W' (v0_carry_succ A (binSumBV B C) (.var z)))
+      (v0W' (buildV0ExtTT env1 7 [carrySum2EqS (.atom 3) (.atom 4) (.atom 5) (.atom 6)]
+        [(carrySum2EqS (.atom 0) (.atom 1) (.atom 2) (.atom 3)).subst4 m1 m2 m3 m4] rfl))
 
 /-- Associativity of modular binary addition in `V⁰`: `(A + B) + C = A + (B + C) (mod 2^w)`. -/
 def v0_binSum_assoc (A B C : BitVecForm) (wTerm : NumTerm) :
     V0ExtProof [] [binEqForm (binSumBV (binSumBV A B) C) (binSumBV A (binSumBV B C)) wTerm] :=
   v0_binEq_intro _ _ wTerm [] [] fun z _ =>
-    v0Cut1 _ (v0W (v0_carry_assoc A B C (.var z)) (by v0mem) (by v0mem))
-      (v0W (buildV0ExtTT
+    v0Cut1 _ (v0W' (v0_carry_assoc A B C (.var z)))
+      (v0W' (buildV0ExtTT
         (v0EnvOf [A.bitAt (.var z), B.bitAt (.var z), C.bitAt (.var z),
           carryForm A B (.var z), carryForm (binSumBV A B) C (.var z),
           carryForm B C (.var z), carryForm A (binSumBV B C) (.var z)]) 7
         [carrySum2EqS (.atom 3) (.atom 4) (.atom 5) (.atom 6)]
         [.iff (.xorS (.xorS (.xorS (.xorS (.atom 0) (.atom 1)) (.atom 3)) (.atom 2)) (.atom 4))
-          (.xorS (.xorS (.atom 0) (.xorS (.xorS (.atom 1) (.atom 2)) (.atom 5))) (.atom 6))] rfl)
-        (by v0mem) (by v0mem))
+          (.xorS (.xorS (.atom 0) (.xorS (.xorS (.atom 1) (.atom 2)) (.atom 5))) (.atom 6))] rfl))
 
 /-- Additive cancellation in `V⁰`: `A + C = B + C (mod 2^w) ⇒ A = B (mod 2^w)`. -/
 def v0_binSum_cancel (A B C : BitVecForm) (wTerm : NumTerm) :
@@ -3178,22 +3201,19 @@ def v0_binSum_cancel (A B C : BitVecForm) (wTerm : NumTerm) :
   have hcEq : ∀ kTerm : NumTerm, V0ExtProof [binEqForm (binSumBV A C) (binSumBV B C) wTerm]
       [P.pred kTerm] := fun kTerm =>
     v0IndPred P [binEqForm (binSumBV A C) (binSumBV B C) wTerm] [] kTerm
-      (v0ImpR _ _ (v0CutR (carryForm A C .zero) (v0_carry_zero A C)
-        (v0CutR (carryForm B C .zero) (v0_carry_zero B C)
-          (v0W (buildV0ExtTT (v0EnvOf [carryForm A C .zero, carryForm B C .zero]) 2
-            [] [.atom 0, .atom 1, .iff (.atom 0) (.atom 1)] rfl) (by v0mem) (by v0mem)))))
+      (v0ImpR _ _ (v0W' (v0CarryIffZero A C B C)))
       (fun z _ =>
         v0ImpR _ _
-          (v0Cut1 (.lt (.var z) wTerm) (v0W (v0ArithLeSuccLt z wTerm) (by v0mem) (by v0mem))
-            (v0Cut1 (.le (.var z) wTerm) (v0W (v0ArithLeSuccLe z wTerm) (by v0mem) (by v0mem))
+          (v0Cut1 (.lt (.var z) wTerm) (v0W' (v0ArithLeSuccLt z wTerm))
+            (v0Cut1 (.le (.var z) wTerm) (v0W' (v0ArithLeSuccLe z wTerm))
               (v0Cut1 ((carryForm A C (.var z)).iff (carryForm B C (.var z)))
-                (v0ImpElim (.le (.var z) wTerm) _ (v0W (.ax (P.pred (.var z))) (by v0mem) (by v0mem))
-                  (v0W (.ax (.le (.var z) wTerm)) (by v0mem) (by v0mem)))
+                (v0ImpElim (.le (.var z) wTerm) _ (v0W' (.ax (P.pred (.var z))))
+                  (v0W' (.ax (.le (.var z) wTerm))))
                 (v0Cut1 (((binSumBV A C).bitAt (.var z)).iff ((binSumBV B C).bitAt (.var z)))
-                  (v0W (v0_binEq_at (binSumBV A C) (binSumBV B C) wTerm (.var z)) (by v0mem) (by v0mem))
-                  (v0Cut1 _ (v0W (v0_carry_succ A C (.var z)) (by v0mem) (by v0mem))
-                    (v0Cut1 _ (v0W (v0_carry_succ B C (.var z)) (by v0mem) (by v0mem))
-                      (v0W (buildV0ExtTT
+                  (v0W' (v0_binEq_at (binSumBV A C) (binSumBV B C) wTerm (.var z)))
+                  (v0Cut1 _ (v0W' (v0_carry_succ A C (.var z)))
+                    (v0Cut1 _ (v0W' (v0_carry_succ B C (.var z)))
+                      (v0W' (buildV0ExtTT
                         (v0EnvOf [A.bitAt (.var z), B.bitAt (.var z), C.bitAt (.var z),
                           carryForm A C (.var z), carryForm B C (.var z),
                           carryForm A C (.add (.var z) .one), carryForm B C (.add (.var z) .one)]) 7
@@ -3202,21 +3222,21 @@ def v0_binSum_cancel (A B C : BitVecForm) (wTerm : NumTerm) :
                            (.xorS (.xorS (.atom 1) (.atom 2)) (.atom 4)),
                          .iff (.atom 5) (.majS (.atom 0) (.atom 2) (.atom 3)),
                          .iff (.atom 6) (.majS (.atom 1) (.atom 2) (.atom 4))]
-                        [.iff (.atom 5) (.atom 6)] rfl) (by v0mem) (by v0mem)))))))))
+                        [.iff (.atom 5) (.atom 6)] rfl)))))))))
   exact v0_binEq_intro A B wTerm [binEqForm (binSumBV A C) (binSumBV B C) wTerm] [] fun z _ =>
-    v0Cut1 (.le (.var z) wTerm) (v0W (v0ArithLtToLe z wTerm) (by v0mem) (by v0mem))
+    v0Cut1 (.le (.var z) wTerm) (v0W' (v0ArithLtToLe z wTerm))
       (v0Cut1 ((carryForm A C (.var z)).iff (carryForm B C (.var z)))
-        (v0ImpElim (.le (.var z) wTerm) _ (v0W (hcEq (.var z)) (by v0mem) (by v0mem))
-          (v0W (.ax (.le (.var z) wTerm)) (by v0mem) (by v0mem)))
+        (v0ImpElim (.le (.var z) wTerm) _ (v0W' (hcEq (.var z)))
+          (v0W' (.ax (.le (.var z) wTerm))))
         (v0Cut1 (((binSumBV A C).bitAt (.var z)).iff ((binSumBV B C).bitAt (.var z)))
-          (v0W (v0_binEq_at (binSumBV A C) (binSumBV B C) wTerm (.var z)) (by v0mem) (by v0mem))
-          (v0W (buildV0ExtTT
+          (v0W' (v0_binEq_at (binSumBV A C) (binSumBV B C) wTerm (.var z)))
+          (v0W' (buildV0ExtTT
             (v0EnvOf [A.bitAt (.var z), B.bitAt (.var z), C.bitAt (.var z),
               carryForm A C (.var z), carryForm B C (.var z)]) 5
             [.iff (.atom 3) (.atom 4),
              .iff (.xorS (.xorS (.atom 0) (.atom 2)) (.atom 3))
                (.xorS (.xorS (.atom 1) (.atom 2)) (.atom 4))]
-            [.iff (.atom 0) (.atom 1)] rfl) (by v0mem) (by v0mem))))
+            [.iff (.atom 0) (.atom 1)] rfl))))
 
 /-- **3-to-2 Carry-Save Adder Carry Invariant (`V0ExtProof`):** for `S = X ⊕ Y ⊕ Z` and
 `shM = shift1BV (majBV X Y Z)`, the 2-bit carry sums `shM[k] + carry(S, shM, k)` and
@@ -3238,14 +3258,9 @@ def v0_carry_csa3to2 (X Y Z : BitVecForm) (kTerm : NumTerm) :
   let d4 := TermPredForm.ofCarry (binSumBV X Y) Z
   let P := ((d1.xor d2).iff (d3.xor d4)).and ((d1.and d2).iff (d3.and d4))
   refine v0IndPred P [] [] kTerm ?_ ?_
-  · exact v0CutR (d1.pred .zero) (v0_shift1_zero M)
-      (v0CutR (d2.pred .zero) (v0_carry_zero S shM)
-        (v0CutR (d3.pred .zero) (v0_carry_zero X Y)
-          (v0CutR (d4.pred .zero) (v0_carry_zero (binSumBV X Y) Z)
-            (v0W (buildV0ExtTT (v0EnvOf [d1.pred .zero, d2.pred .zero, d3.pred .zero, d4.pred .zero]) 4
-              [] [.atom 0, .atom 1, .atom 2, .atom 3,
-                  carrySum2EqS (.atom 0) (.atom 1) (.atom 2) (.atom 3)] rfl)
-              (by v0mem) (by v0mem)))))
+  · exact v0CarrySum2Base (d1.pred .zero) (d2.pred .zero) (d3.pred .zero) (d4.pred .zero)
+      (v0_shift1_zero M) (v0_carry_zero S shM)
+      (v0_carry_zero X Y) (v0_carry_zero (binSumBV X Y) Z)
   · intro z _
     let m1 := PropSchema.majS (.atom 0) (.atom 1) (.atom 2)
     let m2 := PropSchema.majS (.xorS (.xorS (.atom 0) (.atom 1)) (.atom 2)) (.atom 3) (.atom 4)
@@ -3253,18 +3268,16 @@ def v0_carry_csa3to2 (X Y Z : BitVecForm) (kTerm : NumTerm) :
     let m4 := PropSchema.majS (.xorS (.xorS (.atom 0) (.atom 1)) (.atom 5)) (.atom 2) (.atom 6)
     let env1 := v0EnvOf [X.bitAt (.var z), Y.bitAt (.var z), Z.bitAt (.var z),
       d1.pred (.var z), d2.pred (.var z), d3.pred (.var z), d4.pred (.var z)]
-    have hstep := buildV0ExtTT env1 7
-      [carrySum2EqS (.atom 3) (.atom 4) (.atom 5) (.atom 6)] [carrySum2EqS m1 m2 m3 m4] rfl
-    exact v0PropIffCong4 (carrySum2EqS (.atom 0) (.atom 1) (.atom 2) (.atom 3))
+    exact v0PropIffCong4S (carrySum2EqS (.atom 0) (.atom 1) (.atom 2) (.atom 3)) m1 m2 m3 m4 env1
       (d1.pred (.add (.var z) .one)) (d2.pred (.add (.var z) .one))
       (d3.pred (.add (.var z) .one)) (d4.pred (.add (.var z) .one))
-      (m1.toSigmaB0 env1) (m2.toSigmaB0 env1) (m3.toSigmaB0 env1) (m4.toSigmaB0 env1)
       [P.pred (.var z)]
-      (v0W (v0_shift1_succ M (.var z)) (by v0mem) (by v0mem))
-      (v0W (v0_carry_succ S shM (.var z)) (by v0mem) (by v0mem))
-      (v0W (v0_carry_succ X Y (.var z)) (by v0mem) (by v0mem))
-      (v0W (v0_carry_succ (binSumBV X Y) Z (.var z)) (by v0mem) (by v0mem))
-      (v0W hstep (by v0mem) (by v0mem))
+      (v0W' (v0_shift1_succ M (.var z)))
+      (v0W' (v0_carry_succ S shM (.var z)))
+      (v0W' (v0_carry_succ X Y (.var z)))
+      (v0W' (v0_carry_succ (binSumBV X Y) Z (.var z)))
+      (v0W' (buildV0ExtTT env1 7 [carrySum2EqS (.atom 3) (.atom 4) (.atom 5) (.atom 6)]
+        [(carrySum2EqS (.atom 0) (.atom 1) (.atom 2) (.atom 3)).subst4 m1 m2 m3 m4] rfl))
 
 /-- **3-to-2 Carry-Save Adder Law in `V⁰`:**
 `(X ⊕ Y ⊕ Z) + ((maj(X, Y, Z)) << 1) = (X + Y) + Z (mod 2^w)`. -/
@@ -3273,16 +3286,15 @@ def v0_binSum_csa3to2 (X Y Z : BitVecForm) (wTerm : NumTerm) :
       [binEqForm (binSumBV (xorBV (xorBV X Y) Z) (shift1BV (majBV X Y Z)))
         (binSumBV (binSumBV X Y) Z) wTerm] :=
   v0_binEq_intro _ _ wTerm [] [] fun z _ =>
-    v0Cut1 _ (v0W (v0_carry_csa3to2 X Y Z (.var z)) (by v0mem) (by v0mem))
-      (v0W (buildV0ExtTT
+    v0Cut1 _ (v0W' (v0_carry_csa3to2 X Y Z (.var z)))
+      (v0W' (buildV0ExtTT
         (v0EnvOf [X.bitAt (.var z), Y.bitAt (.var z), Z.bitAt (.var z),
           (shift1BV (majBV X Y Z)).bitAt (.var z),
           carryForm (xorBV (xorBV X Y) Z) (shift1BV (majBV X Y Z)) (.var z),
           carryForm X Y (.var z), carryForm (binSumBV X Y) Z (.var z)]) 7
         [carrySum2EqS (.atom 3) (.atom 4) (.atom 5) (.atom 6)]
         [.iff (.xorS (.xorS (.xorS (.xorS (.atom 0) (.atom 1)) (.atom 2)) (.atom 3)) (.atom 4))
-          (.xorS (.xorS (.xorS (.xorS (.atom 0) (.atom 1)) (.atom 5)) (.atom 2)) (.atom 6))]
-        rfl) (by v0mem) (by v0mem))
+          (.xorS (.xorS (.xorS (.xorS (.atom 0) (.atom 1)) (.atom 5)) (.atom 2)) (.atom 6))] rfl))
 
 /-- Reflexivity of `w`-bit unsigned order in `V⁰`: `A ≤ A`. -/
 def v0_binLe_refl (A : BitVecForm) (wTerm : NumTerm) :
@@ -3290,12 +3302,12 @@ def v0_binLe_refl (A : BitVecForm) (wTerm : NumTerm) :
   v0IndPred (TermPredForm.ofCarry A (negBV A)).neg [] [] wTerm
     (.negR _ (v0_carry_zero A (negBV A)))
     (fun z _ =>
-      v0Cut1 _ (v0W (v0_carry_succ A (negBV A) (.var z)) (by v0mem) (by v0mem))
-        (v0W (buildV0ExtTT
+      v0Cut1 _ (v0W' (v0_carry_succ A (negBV A) (.var z)))
+        (v0W' (buildV0ExtTT
           (v0EnvOf [A.bitAt (.var z), carryForm A (negBV A) (.var z),
             carryForm A (negBV A) (.add (.var z) .one)]) 3
           [.neg (.atom 1), .iff (.atom 2) (.majS (.atom 0) (.neg (.atom 0)) (.atom 1))]
-          [.neg (.atom 2)] rfl) (by v0mem) (by v0mem)))
+          [.neg (.atom 2)] rfl)))
 
 /-- Transitivity of `w`-bit unsigned order in `V⁰`: `A ≤ B ∧ B ≤ C ⇒ A ≤ C`. -/
 def v0_binLe_trans (A B C : BitVecForm) (wTerm : NumTerm) :
@@ -3306,31 +3318,28 @@ def v0_binLe_trans (A B C : BitVecForm) (wTerm : NumTerm) :
   have hind : V0ExtProof [] [(gAC.imp (gAB.or gBC)).pred wTerm] :=
     v0IndPred (gAC.imp (gAB.or gBC)) [] [] wTerm
       (v0CutR (gAC.pred .zero) (v0_carry_zero A (negBV C))
-        (v0W (buildV0ExtTT (v0EnvOf [gAC.pred .zero, gAB.pred .zero, gBC.pred .zero]) 3
-          [] [.atom 0, .imp (.atom 0) (.or (.atom 1) (.atom 2))] rfl) (by v0mem) (by v0mem)))
+        (v0W' (buildV0ExtTT (v0EnvOf [gAC.pred .zero, gAB.pred .zero, gBC.pred .zero]) 3
+          [] [.atom 0, .imp (.atom 0) (.or (.atom 1) (.atom 2))] rfl)))
       (fun z _ =>
         let env1 := v0EnvOf [A.bitAt (.var z), B.bitAt (.var z), C.bitAt (.var z),
           gAB.pred (.var z), gBC.pred (.var z), gAC.pred (.var z)]
         let mAB := PropSchema.majS (.atom 0) (.neg (.atom 1)) (.atom 3)
         let mBC := PropSchema.majS (.atom 1) (.neg (.atom 2)) (.atom 4)
         let mAC := PropSchema.majS (.atom 0) (.neg (.atom 2)) (.atom 5)
-        have hstep := buildV0ExtTT env1 6
-          [.imp (.atom 5) (.or (.atom 3) (.atom 4))] [.imp mAC (.or mAB mBC)] rfl
-        v0PropIffCong4 (.imp (.atom 2) (.or (.atom 0) (.atom 1)))
+        v0PropIffCong4S (.imp (.atom 2) (.or (.atom 0) (.atom 1))) mAB mBC mAC (.const false) env1
           (gAB.pred (.add (.var z) .one)) (gBC.pred (.add (.var z) .one))
           (gAC.pred (.add (.var z) .one)) (.const false)
-          (mAB.toSigmaB0 env1) (mBC.toSigmaB0 env1) (mAC.toSigmaB0 env1) (.const false)
           [(gAC.imp (gAB.or gBC)).pred (.var z)]
-          (v0W (v0_carry_succ A (negBV B) (.var z)) (by v0mem) (by v0mem))
-          (v0W (v0_carry_succ B (negBV C) (.var z)) (by v0mem) (by v0mem))
-          (v0W (v0_carry_succ A (negBV C) (.var z)) (by v0mem) (by v0mem))
-          (v0W (buildV0ExtTT (v0EnvOf []) 0 [] [.iff (.const false) (.const false)] rfl)
-            (by v0mem) (by v0mem))
-          (v0W hstep (by v0mem) (by v0mem)))
-  exact v0Cut1 _ (v0W hind (by v0mem) (by v0mem))
-    (v0W (buildV0ExtTT (v0EnvOf [gAB.pred wTerm, gBC.pred wTerm, gAC.pred wTerm]) 3
+          (v0W' (v0_carry_succ A (negBV B) (.var z)))
+          (v0W' (v0_carry_succ B (negBV C) (.var z)))
+          (v0W' (v0_carry_succ A (negBV C) (.var z)))
+          (v0W' (buildV0ExtTT (v0EnvOf []) 0 [] [.iff (.const false) (.const false)] rfl))
+          (v0W' (buildV0ExtTT env1 6 [.imp (.atom 5) (.or (.atom 3) (.atom 4))]
+            [((PropSchema.imp (.atom 2) (.or (.atom 0) (.atom 1))).subst4 mAB mBC mAC (.const false))] rfl)))
+  exact v0Cut1 _ (v0W' hind)
+    (v0W' (buildV0ExtTT (v0EnvOf [gAB.pred wTerm, gBC.pred wTerm, gAC.pred wTerm]) 3
       [.neg (.atom 0), .neg (.atom 1), .imp (.atom 2) (.or (.atom 0) (.atom 1))]
-      [.neg (.atom 2)] rfl) (by v0mem) (by v0mem))
+      [.neg (.atom 2)] rfl))
 
 /-- Three-clause order-carry coupling schema for `A, B, C` and `A + C, B + C`. -/
 private def orderAddInvS (cAC cBC gtAB gtSum : PropSchema) : PropSchema :=
@@ -3361,10 +3370,9 @@ def v0_order_add_invariant (A B C : BitVecForm) (kTerm : NumTerm) :
       (v0CutR (cBC.pred .zero) (v0_carry_zero B C)
         (v0CutR (gAB.pred .zero) (v0_carry_zero A (negBV B))
           (v0CutR (gSum.pred .zero) (v0_carry_zero (binSumBV A C) (negBV (binSumBV B C)))
-            (v0W (buildV0ExtTT (v0EnvOf [cAC.pred .zero, cBC.pred .zero, gAB.pred .zero, gSum.pred .zero]) 4
+            (v0W' (buildV0ExtTT (v0EnvOf [cAC.pred .zero, cBC.pred .zero, gAB.pred .zero, gSum.pred .zero]) 4
               [] [.atom 0, .atom 1, .atom 2, .atom 3,
-                  orderAddInvS (.atom 0) (.atom 1) (.atom 2) (.atom 3)] rfl)
-              (by v0mem) (by v0mem)))))
+                orderAddInvS (.atom 0) (.atom 1) (.atom 2) (.atom 3)] rfl)))))
   · intro z _
     let m1 := PropSchema.majS (.atom 0) (.atom 2) (.atom 3)
     let m2 := PropSchema.majS (.atom 1) (.atom 2) (.atom 4)
@@ -3373,31 +3381,28 @@ def v0_order_add_invariant (A B C : BitVecForm) (kTerm : NumTerm) :
       (.neg (.xorS (.xorS (.atom 1) (.atom 2)) (.atom 4))) (.atom 6)
     let env1 := v0EnvOf [A.bitAt (.var z), B.bitAt (.var z), C.bitAt (.var z),
       cAC.pred (.var z), cBC.pred (.var z), gAB.pred (.var z), gSum.pred (.var z)]
-    have hstep := buildV0ExtTT env1 7
-      [orderAddInvS (.atom 3) (.atom 4) (.atom 5) (.atom 6)] [orderAddInvS m1 m2 m3 m4] rfl
-    exact v0PropIffCong4 (orderAddInvS (.atom 0) (.atom 1) (.atom 2) (.atom 3))
+    exact v0PropIffCong4S (orderAddInvS (.atom 0) (.atom 1) (.atom 2) (.atom 3)) m1 m2 m3 m4 env1
       (cAC.pred (.add (.var z) .one)) (cBC.pred (.add (.var z) .one))
       (gAB.pred (.add (.var z) .one)) (gSum.pred (.add (.var z) .one))
-      (m1.toSigmaB0 env1) (m2.toSigmaB0 env1) (m3.toSigmaB0 env1) (m4.toSigmaB0 env1)
       [P.pred (.var z)]
-      (v0W (v0_carry_succ A C (.var z)) (by v0mem) (by v0mem))
-      (v0W (v0_carry_succ B C (.var z)) (by v0mem) (by v0mem))
-      (v0W (v0_carry_succ A (negBV B) (.var z)) (by v0mem) (by v0mem))
-      (v0W (v0_carry_succ (binSumBV A C) (negBV (binSumBV B C)) (.var z)) (by v0mem) (by v0mem))
-      (v0W hstep (by v0mem) (by v0mem))
+      (v0W' (v0_carry_succ A C (.var z)))
+      (v0W' (v0_carry_succ B C (.var z)))
+      (v0W' (v0_carry_succ A (negBV B) (.var z)))
+      (v0W' (v0_carry_succ (binSumBV A C) (negBV (binSumBV B C)) (.var z)))
+      (v0W' (buildV0ExtTT env1 7 [orderAddInvS (.atom 3) (.atom 4) (.atom 5) (.atom 6)]
+        [(orderAddInvS (.atom 0) (.atom 1) (.atom 2) (.atom 3)).subst4 m1 m2 m3 m4] rfl))
 
 /-- Order monotonicity under non-overflowing addition in `V⁰`:
 `A ≤ B ∧ ¬carry(B, C, w) ⇒ ¬carry(A, C, w) ∧ A + C ≤ B + C`. -/
 def v0_binLe_add_mono (A B C : BitVecForm) (wTerm : NumTerm) :
     V0ExtProof [binLeForm A B wTerm, .neg (carryForm B C wTerm)]
       [.and (.neg (carryForm A C wTerm)) (binLeForm (binSumBV A C) (binSumBV B C) wTerm)] :=
-  v0Cut1 _ (v0W (v0_order_add_invariant A B C wTerm) (by v0mem) (by v0mem))
-    (v0W (buildV0ExtTT
+  v0Cut1 _ (v0W' (v0_order_add_invariant A B C wTerm))
+    (v0W' (buildV0ExtTT
       (v0EnvOf [carryForm A C wTerm, carryForm B C wTerm,
         carryForm A (negBV B) wTerm, carryForm (binSumBV A C) (negBV (binSumBV B C)) wTerm]) 4
-      [.neg (.atom 2), .neg (.atom 1),
-       orderAddInvS (.atom 0) (.atom 1) (.atom 2) (.atom 3)]
-      [.and (.neg (.atom 0)) (.neg (.atom 3))] rfl) (by v0mem) (by v0mem))
+      [.neg (.atom 2), .neg (.atom 1), orderAddInvS (.atom 0) (.atom 1) (.atom 2) (.atom 3)]
+      [.and (.neg (.atom 0)) (.neg (.atom 3))] rfl))
 
 /-- Order cancellation under non-overflowing addition in `V⁰`:
 `A + C ≤ B + C ∧ ¬carry(A, C, w) ∧ ¬carry(B, C, w) ⇒ A ≤ B`. -/
@@ -3405,13 +3410,22 @@ def v0_binLe_add_cancel (A B C : BitVecForm) (wTerm : NumTerm) :
     V0ExtProof [binLeForm (binSumBV A C) (binSumBV B C) wTerm,
       .neg (carryForm A C wTerm), .neg (carryForm B C wTerm)]
       [binLeForm A B wTerm] :=
-  v0Cut1 _ (v0W (v0_order_add_invariant A B C wTerm) (by v0mem) (by v0mem))
-    (v0W (buildV0ExtTT
+  v0Cut1 _ (v0W' (v0_order_add_invariant A B C wTerm))
+    (v0W' (buildV0ExtTT
       (v0EnvOf [carryForm A C wTerm, carryForm B C wTerm,
         carryForm A (negBV B) wTerm, carryForm (binSumBV A C) (negBV (binSumBV B C)) wTerm]) 4
-      [.neg (.atom 3), .neg (.atom 0), .neg (.atom 1),
-       orderAddInvS (.atom 0) (.atom 1) (.atom 2) (.atom 3)]
-      [.neg (.atom 2)] rfl) (by v0mem) (by v0mem))
+      [.neg (.atom 3), .neg (.atom 0), .neg (.atom 1), orderAddInvS (.atom 0) (.atom 1) (.atom 2) (.atom 3)]
+      [.neg (.atom 2)] rfl))
+
+private def v0CarryZeroAtEq (A B : BitVecForm) (z : Nat) :
+    V0ExtProof [.eq (.var z) .zero, carryForm A B (.var z)] [] :=
+  let c := TermPredForm.ofCarry A B
+  v0Cut1 (c.pred .zero) (v0ShapeEqCond [.eq (.var z) .zero] (by v0mem)
+    (c.pred (.var z)) (c.pred .zero) (c.pred_shape _ _ _ _ _ (fun _ _ _ _ _ => rfl)
+      (fun ρ L hC => by
+        have h1 := of_decide_eq_true (hC _ List.mem_cons_self)
+        dsimp only [satArithAtom, evalSub, NumTerm.evalLen] at h1 ⊢; exact h1))).1
+    (v0W' (v0_carry_zero A B))
 
 /-- **No-Overflow Successor Strictness (`V0ExtProof`):** if `0 < w` and `A + 1` does not overflow
 `w` bits (`¬carryForm A oneBV w`), then `A + 1 ≤ A` is refutable. -/
@@ -3423,11 +3437,11 @@ def v0_binLe_succ_self_contra (A : BitVecForm) (wTerm : NumTerm) :
   let P := TermPredForm.ltZero.imp (gt.iff c1.neg)
   have hind : V0ExtProof [] [P.pred wTerm] :=
     v0IndPred P [] [] wTerm
-      (v0ImpR _ _ (v0W (v0ArithFalse (.lt .zero .zero) rfl fun _ _ => by
-        simp [satArithAtom, NumTerm.evalLen]) (by v0mem) (by v0mem)))
+      (v0ImpR _ _ (v0W' (v0ArithFalse (.lt .zero .zero) rfl fun _ _ => by
+        simp [satArithAtom, NumTerm.evalLen])))
       (fun z _ => by
         have hsp : V0ExtProof [] [.or (.eq (.var z) .zero) (.lt .zero (.var z))] :=
-          v0W (.orR₁ (.eq (.var z) .zero) (.lt .zero (.var z))
+          v0W' (.orR₁ (.eq (.var z) .zero) (.lt .zero (.var z))
             (v0SwapR _ _ (.orR₂ (.eq (.var z) .zero) (.lt .zero (.var z)) (v0SwapR _ _
               (V0ExtProof.basicArith (Γ := []) (Δ := [.eq (.var z) .zero, .lt .zero (.var z)])
                 (by v0mem) fun ρ L _ => by
@@ -3436,61 +3450,42 @@ def v0_binLe_succ_self_contra (A : BitVecForm) (wTerm : NumTerm) :
                       dsimp only [satArithAtom, NumTerm.evalLen]; exact decide_eq_true hz⟩
                   · exact ⟨.lt .zero (.var z), List.mem_cons_of_mem _ List.mem_cons_self, by
                       dsimp only [satArithAtom, NumTerm.evalLen]; exact decide_eq_true (by omega)⟩)))))
-            (by v0mem) (by v0mem)
-        refine v0ImpR _ _ (v0Cut1 _ (v0W hsp (by v0mem) (by v0mem)) (.orL _ _ ?_ ?_))
-        · have hc0 : V0ExtProof [.eq (.var z) .zero, c1.pred (.var z)] [] :=
-            v0Cut1 (c1.pred .zero) (v0ShapeEqCond [.eq (.var z) .zero] (by v0mem)
-              (c1.pred (.var z)) (c1.pred .zero) (c1.pred_shape _ _ _ _ _ (fun _ _ _ _ _ => rfl)
-                (fun ρ L hC => by
-                  have h1 := of_decide_eq_true (hC _ List.mem_cons_self)
-                  dsimp only [satArithAtom, evalSub, NumTerm.evalLen] at h1 ⊢; exact h1))).1
-              (v0W (v0_carry_zero A oneBV) (by v0mem) (by v0mem))
-          have hgt0 : V0ExtProof [.eq (.var z) .zero, gt.pred (.var z)] [] :=
-            v0Cut1 (gt.pred .zero) (v0ShapeEqCond [.eq (.var z) .zero] (by v0mem)
-              (gt.pred (.var z)) (gt.pred .zero) (gt.pred_shape _ _ _ _ _ (fun _ _ _ _ _ => rfl)
-                (fun ρ L hC => by
-                  have h1 := of_decide_eq_true (hC _ List.mem_cons_self)
-                  dsimp only [satArithAtom, evalSub, NumTerm.evalLen] at h1 ⊢; exact h1))).1
-              (v0W (v0_carry_zero (binSumBV A oneBV) (negBV A)) (by v0mem) (by v0mem))
-          exact .cut (c1.pred (.var z))
+        refine v0ImpR _ _ (v0Cut1 _ (v0W' hsp) (.orL _ _ ?_ ?_))
+        · exact .cut (c1.pred (.var z))
             (.cut (gt.pred (.var z))
-              (v0Cut1 _ (v0W (v0_carry_succ A oneBV (.var z)) (by v0mem) (by v0mem))
-                (v0Cut1 _ (v0W (v0_carry_succ (binSumBV A oneBV) (negBV A) (.var z)) (by v0mem) (by v0mem))
-                  (v0W (buildV0ExtTT
+              (v0Cut1 _ (v0W' (v0_carry_succ A oneBV (.var z)))
+                (v0Cut1 _ (v0W' (v0_carry_succ (binSumBV A oneBV) (negBV A) (.var z)))
+                  (v0W' (buildV0ExtTT
                     (v0EnvOf [A.bitAt (.var z), oneBV.bitAt (.var z), c1.pred (.var z),
                       gt.pred (.var z), c1.pred (.add (.var z) .one), gt.pred (.add (.var z) .one)]) 6
-                    [.atom 1,
-                     .iff (.atom 4) (.majS (.atom 0) (.atom 1) (.atom 2)),
+                    [.atom 1, .iff (.atom 4) (.majS (.atom 0) (.atom 1) (.atom 2)),
                      .iff (.atom 5) (.majS (.xorS (.xorS (.atom 0) (.atom 1)) (.atom 2))
                        (.neg (.atom 0)) (.atom 3))]
-                    [.atom 2, .atom 3, .iff (.atom 5) (.neg (.atom 4))] rfl) (by v0mem) (by v0mem))))
-              (v0W hgt0 (by v0mem) (by v0mem)))
-            (v0W hc0 (by v0mem) (by v0mem))
+                    [.atom 2, .atom 3, .iff (.atom 5) (.neg (.atom 4))] rfl))))
+              (v0W' (v0CarryZeroAtEq (binSumBV A oneBV) (negBV A) z)))
+            (v0W' (v0CarryZeroAtEq A oneBV z))
         · have hOne0 : V0ExtProof [.lt .zero (.var z), oneBV.bitAt (.var z)] [] :=
             .basicArith (by v0mem) fun ρ L ha => by
               have h1 := of_decide_eq_true (ha _ List.mem_cons_self)
               have h2 := of_decide_eq_true (ha _ (List.mem_cons_of_mem _ List.mem_cons_self))
               dsimp only [satArithAtom, NumTerm.evalLen] at h1 h2; omega
           exact v0Cut1 ((gt.pred (.var z)).iff (.neg (c1.pred (.var z))))
-            (v0ImpElim (.lt .zero (.var z)) _ (v0W (.ax (P.pred (.var z))) (by v0mem) (by v0mem))
-              (v0W (.ax (.lt .zero (.var z))) (by v0mem) (by v0mem)))
+            (v0ImpElim (.lt .zero (.var z)) _ (v0W' (.ax (P.pred (.var z))))
+              (v0W' (.ax (.lt .zero (.var z)))))
             (.cut (oneBV.bitAt (.var z))
-              (v0Cut1 _ (v0W (v0_carry_succ A oneBV (.var z)) (by v0mem) (by v0mem))
-                (v0Cut1 _ (v0W (v0_carry_succ (binSumBV A oneBV) (negBV A) (.var z)) (by v0mem) (by v0mem))
-                  (v0W (buildV0ExtTT
+              (v0Cut1 _ (v0W' (v0_carry_succ A oneBV (.var z)))
+                (v0Cut1 _ (v0W' (v0_carry_succ (binSumBV A oneBV) (negBV A) (.var z)))
+                  (v0W' (buildV0ExtTT
                     (v0EnvOf [A.bitAt (.var z), oneBV.bitAt (.var z), c1.pred (.var z),
                       gt.pred (.var z), c1.pred (.add (.var z) .one), gt.pred (.add (.var z) .one)]) 6
-                    [.iff (.atom 3) (.neg (.atom 2)),
-                     .iff (.atom 4) (.majS (.atom 0) (.atom 1) (.atom 2)),
+                    [.iff (.atom 3) (.neg (.atom 2)), .iff (.atom 4) (.majS (.atom 0) (.atom 1) (.atom 2)),
                      .iff (.atom 5) (.majS (.xorS (.xorS (.atom 0) (.atom 1)) (.atom 2))
                        (.neg (.atom 0)) (.atom 3))]
-                    [.atom 1, .iff (.atom 5) (.neg (.atom 4))] rfl) (by v0mem) (by v0mem))))
-              (v0W hOne0 (by v0mem) (by v0mem))))
+                    [.atom 1, .iff (.atom 5) (.neg (.atom 4))] rfl))))
+              (v0W' hOne0)))
   exact v0Cut1 ((gt.pred wTerm).iff (.neg (c1.pred wTerm)))
-    (v0ImpElim (.lt .zero wTerm) _ (v0W hind (by v0mem) (by v0mem))
-      (v0W (.ax (.lt .zero wTerm)) (by v0mem) (by v0mem)))
-    (v0W (buildV0ExtTT (v0EnvOf [c1.pred wTerm, gt.pred wTerm]) 2
-      [.neg (.atom 1), .neg (.atom 0), .iff (.atom 1) (.neg (.atom 0))] [] rfl)
-      (by v0mem) (by v0mem))
+    (v0ImpElim (.lt .zero wTerm) _ (v0W' hind) (v0W' (.ax (.lt .zero wTerm))))
+    (v0W' (buildV0ExtTT (v0EnvOf [c1.pred wTerm, gt.pred wTerm]) 2
+      [.neg (.atom 1), .neg (.atom 0), .iff (.atom 1) (.neg (.atom 0))] [] rfl))
 
 end PNP.SecondOrderBoundedArith
