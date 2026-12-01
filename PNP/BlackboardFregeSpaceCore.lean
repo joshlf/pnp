@@ -52,10 +52,10 @@ Frege (`EF`), and `AC⁰_d`-Frege systems over `BForm`, `PForm`, and `AC02Formul
 ## References
 
 - Michael Alekhnovich, Eli Ben-Sasson, Alexander A. Razborov, and Avi Wigderson (2002),
-  *Space complexity in propositional calculus*, SIAM J. Comput. 31(4), 1184–1207.
+  *Space complexity in propositional calculus*, SIAM J. Comput. 31(4), 1184–1211.
 - Juan Luis Esteban and Jacobo Torán (2001), *Space bounds for resolution*,
   Inform. and Comput. 171(1), 84–97.
-- Yuval Filmus, Massimo Lauria, Jakob Nordström, Alexander Razborov, and Neil Thapen (2015),
+- Yuval Filmus, Massimo Lauria, Jakob Nordström, Noga Ron-Zewi, and Neil Thapen (2015),
   *Space complexity in polynomial calculus* / Frege space remarks, SIAM J. Comput. 44(4),
   1119–1153.
 -/

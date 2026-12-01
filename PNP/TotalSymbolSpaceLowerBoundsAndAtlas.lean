@@ -63,7 +63,7 @@ lower bounds, constant-formula-space vs. total-symbol-space tradeoffs across Fre
 - Nicola Galesi, Leszek Kołodziejczyk, and Neil Thapen (2019), *Polynomial calculus space and
   resolution width*, FOCS 2019.
 - Nicola Galesi, Pavel Pudlák, and Neil Thapen (2020), *Space and length in cutting planes*,
-  CCC 2020.
+  CCC 2015 (LIPIcs 33:433–447) / Theory of Computing 13(1):1–25, 2017.
 -/
 
 namespace PNP.TotalSymbolSpaceLowerBoundsAndAtlas

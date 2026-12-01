@@ -46,7 +46,7 @@ trees, consumptive blackboard machines, Hilbert `TreeFregeProof`, and `TreeResPr
 
 - Juan Luis Esteban and Jacobo Torán (2001), *Space bounds for resolution*,
   Inform. and Comput. 171(1), 84–97.
-- Yuval Filmus, Massimo Lauria, Jakob Nordström, Alexander Razborov, and Neil Thapen (2015),
+- Yuval Filmus, Massimo Lauria, Jakob Nordström, Noga Ron-Zewi, and Neil Thapen (2015),
   *Space complexity in polynomial calculus*, SIAM J. Comput. 44(4), 1119–1153.
 -/
 

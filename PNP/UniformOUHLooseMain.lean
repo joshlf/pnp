@@ -293,6 +293,135 @@ lemma vtClean_other {z sEnc rem rCtr slotW : Word} {st : SBState 46}
     (fun e => h3 (congrArg Fin.val e)) (fun e => h4 (congrArg Fin.val e))
     (fun e => h5 (congrArg Fin.val e))
 
+private lemma vt_nat_ne {a b : Nat} (h : Nat.beq a b = false) : a ≠ b :=
+  fun heq => by subst heq; simp at h
+
+private lemma vt_ne {a b : Fin 46} (h : Nat.beq a.val b.val = false) : a ≠ b :=
+  fun heq => vt_nat_ne h (congrArg Fin.val heq)
+
+private lemma vt_upd_ne (st : SBState 46) {a b : Fin 46} (w : Word)
+    (h : Nat.beq b.val a.val = false) : sbUpd st a w b = st b :=
+  sbUpd_val_ne st w (vt_nat_ne h)
+
+private lemma vt_lt12 {r x : Fin 46} (hr : r.val < 12) (hx : Nat.ble 12 x.val = true) : r ≠ x :=
+  vt_lt12_ne hr (Nat.le_of_ble_eq_true hx)
+
+private lemma vt_lt12v {r x : Fin 46} (hr : r.val < 12) (hx : Nat.ble 12 x.val = true) :
+    r.val ≠ x.val :=
+  vt_lt12_val_ne hr (Nat.le_of_ble_eq_true hx)
+
+private lemma vt_bany_cons {a x : Nat} {xs : List Nat}
+    (h : (x :: xs).any (Nat.beq a) = false) :
+    Nat.beq a x = false ∧ xs.any (Nat.beq a) = false := by
+  simpa [List.any_cons, Bool.or_eq_false_iff] using h
+
+private lemma vtClean_other_b {z sEnc rem rCtr slotW : Word} {st : SBState 46}
+    (h : VTClean z sEnc rem rCtr slotW st) {r : Fin 46}
+    (hb : [12, 14, 15, 16, 17].any (Nat.beq r.val) = false) : st r = [] := by
+  obtain ⟨h1, hb⟩ := vt_bany_cons hb
+  obtain ⟨h2, hb⟩ := vt_bany_cons hb
+  obtain ⟨h3, hb⟩ := vt_bany_cons hb
+  obtain ⟨h4, hb⟩ := vt_bany_cons hb
+  obtain ⟨h5, _⟩ := vt_bany_cons hb
+  exact vtClean_other h (vt_nat_ne h1) (vt_nat_ne h2) (vt_nat_ne h3) (vt_nat_ne h4) (vt_nat_ne h5)
+
+private def vt_nodup6 (a b c d e f : Nat) : Bool :=
+  !(Nat.beq a b || Nat.beq a c || Nat.beq a d || Nat.beq a e || Nat.beq a f ||
+    Nat.beq b c || Nat.beq b d || Nat.beq b e || Nat.beq b f ||
+    Nat.beq c d || Nat.beq c e || Nat.beq c f ||
+    Nat.beq d e || Nat.beq d f || Nat.beq e f)
+
+private lemma vtPoly46 (c d s : Nat) (hs : 1 ≤ s) (rX rOut rBase rPow rScr1 rScr2 : Fin 46)
+    (hnd : vt_nodup6 rX.val rOut.val rBase.val rPow.val rScr1.val rScr2.val = true) :
+    ∃ C D : Nat, ∀ (st : SBState 46),
+      st rOut = [] → st rBase = [] → st rPow = [] → st rScr1 = [] → st rScr2 = [] →
+      SB (sbPolyP 46 c d s rX rOut rBase rPow rScr1 rScr2) st 0
+        (sbUpd st rOut (List.replicate (c * ((st rX).length + s) ^ d) true))
+        (C * ((st rX).length + s) ^ D) := by
+  simp only [vt_nodup6, Bool.not_eq_true', Bool.or_eq_false_iff] at hnd
+  rcases hnd with ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h12, h13⟩, h14⟩, h15⟩, h16⟩, h23⟩, h24⟩, h25⟩, h26⟩,
+    h34⟩, h35⟩, h36⟩, h45⟩, h46⟩, h56⟩
+  exact sb_polyP_poly (k := 46) c d s hs (rX := rX) (rOut := rOut) (rBase := rBase)
+    (rPow := rPow) (rScr1 := rScr1) (rScr2 := rScr2)
+    (vt_ne h12) (vt_ne h13) (vt_ne h14) (vt_ne h15) (vt_ne h16)
+    (vt_ne h23) (vt_ne h24) (vt_ne h25) (vt_ne h26)
+    (vt_ne h34) (vt_ne h35) (vt_ne h36)
+    (vt_ne h45) (vt_ne h46) (vt_ne h56)
+
+private lemma vt_bmem2 {P : Fin 46 → Prop} {x1 x2 : Fin 46}
+    (h : ∀ r, r ≠ x1 → r ≠ x2 → P r) (r : Fin 46)
+    (hb : [x1.val, x2.val].any (Nat.beq r.val) = false) : P r := by
+  simp only [List.any_cons, List.any_nil, Bool.or_false, Bool.or_eq_false_iff] at hb
+  exact h r (vt_ne hb.1) (vt_ne hb.2)
+
+private lemma vt_bmem3 {P : Fin 46 → Prop} {x1 x2 x3 : Fin 46}
+    (h : ∀ r, r ≠ x1 → r ≠ x2 → r ≠ x3 → P r) (r : Fin 46)
+    (hb : [x1.val, x2.val, x3.val].any (Nat.beq r.val) = false) : P r := by
+  simp only [List.any_cons, List.any_nil, Bool.or_false, Bool.or_eq_false_iff] at hb
+  exact h r (vt_ne hb.1) (vt_ne hb.2.1) (vt_ne hb.2.2)
+
+private lemma vt_bmem5 {P : Fin 46 → Prop} {x1 x2 x3 x4 x5 : Fin 46}
+    (h : ∀ r, r ≠ x1 → r ≠ x2 → r ≠ x3 → r ≠ x4 → r ≠ x5 → P r) (r : Fin 46)
+    (hb : [x1.val, x2.val, x3.val, x4.val, x5.val].any (Nat.beq r.val) = false) : P r := by
+  simp only [List.any_cons, List.any_nil, Bool.or_false, Bool.or_eq_false_iff] at hb
+  exact h r (vt_ne hb.1) (vt_ne hb.2.1) (vt_ne hb.2.2.1) (vt_ne hb.2.2.2.1) (vt_ne hb.2.2.2.2)
+
+private lemma vt_bmem6 {P : Fin 46 → Prop} {x1 x2 x3 x4 x5 x6 : Fin 46}
+    (h : ∀ r, r ≠ x1 → r ≠ x2 → r ≠ x3 → r ≠ x4 → r ≠ x5 → r ≠ x6 → P r) (r : Fin 46)
+    (hb : [x1.val, x2.val, x3.val, x4.val, x5.val, x6.val].any (Nat.beq r.val) = false) :
+    P r := by
+  simp only [List.any_cons, List.any_nil, Bool.or_false, Bool.or_eq_false_iff] at hb
+  exact h r (vt_ne hb.1) (vt_ne hb.2.1) (vt_ne hb.2.2.1) (vt_ne hb.2.2.2.1)
+    (vt_ne hb.2.2.2.2.1) (vt_ne hb.2.2.2.2.2)
+
+private lemma vt_bmem7 {P : Fin 46 → Prop} {x1 x2 x3 x4 x5 x6 x7 : Fin 46}
+    (h : ∀ r, r ≠ x1 → r ≠ x2 → r ≠ x3 → r ≠ x4 → r ≠ x5 → r ≠ x6 → r ≠ x7 → P r)
+    (r : Fin 46)
+    (hb : [x1.val, x2.val, x3.val, x4.val, x5.val, x6.val, x7.val].any (Nat.beq r.val) = false) :
+    P r := by
+  simp only [List.any_cons, List.any_nil, Bool.or_false, Bool.or_eq_false_iff] at hb
+  exact h r (vt_ne hb.1) (vt_ne hb.2.1) (vt_ne hb.2.2.1) (vt_ne hb.2.2.2.1)
+    (vt_ne hb.2.2.2.2.1) (vt_ne hb.2.2.2.2.2.1) (vt_ne hb.2.2.2.2.2.2)
+
+private lemma vt_bmem8 {P : Fin 46 → Prop} {x1 x2 x3 x4 x5 x6 x7 x8 : Fin 46}
+    (h : ∀ r, r ≠ x1 → r ≠ x2 → r ≠ x3 → r ≠ x4 → r ≠ x5 → r ≠ x6 → r ≠ x7 → r ≠ x8 → P r)
+    (r : Fin 46)
+    (hb : [x1.val, x2.val, x3.val, x4.val, x5.val, x6.val, x7.val,
+      x8.val].any (Nat.beq r.val) = false) : P r := by
+  simp only [List.any_cons, List.any_nil, Bool.or_false, Bool.or_eq_false_iff] at hb
+  exact h r (vt_ne hb.1) (vt_ne hb.2.1) (vt_ne hb.2.2.1) (vt_ne hb.2.2.2.1)
+    (vt_ne hb.2.2.2.2.1) (vt_ne hb.2.2.2.2.2.1) (vt_ne hb.2.2.2.2.2.2.1) (vt_ne hb.2.2.2.2.2.2.2)
+
+private lemma vt_bmem9 {P : Fin 46 → Prop} {x1 x2 x3 x4 x5 x6 x7 x8 x9 : Fin 46}
+    (h : ∀ r, r ≠ x1 → r ≠ x2 → r ≠ x3 → r ≠ x4 → r ≠ x5 → r ≠ x6 → r ≠ x7 → r ≠ x8 →
+      r ≠ x9 → P r) (r : Fin 46)
+    (hb : [x1.val, x2.val, x3.val, x4.val, x5.val, x6.val, x7.val,
+      x8.val, x9.val].any (Nat.beq r.val) = false) : P r := by
+  simp only [List.any_cons, List.any_nil, Bool.or_false, Bool.or_eq_false_iff] at hb
+  exact h r (vt_ne hb.1) (vt_ne hb.2.1) (vt_ne hb.2.2.1) (vt_ne hb.2.2.2.1)
+    (vt_ne hb.2.2.2.2.1) (vt_ne hb.2.2.2.2.2.1) (vt_ne hb.2.2.2.2.2.2.1)
+    (vt_ne hb.2.2.2.2.2.2.2.1) (vt_ne hb.2.2.2.2.2.2.2.2)
+
+private lemma vt_bmem10 {P : Fin 46 → Prop} {x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 : Fin 46}
+    (h : ∀ r, r ≠ x1 → r ≠ x2 → r ≠ x3 → r ≠ x4 → r ≠ x5 → r ≠ x6 → r ≠ x7 → r ≠ x8 →
+      r ≠ x9 → r ≠ x10 → P r) (r : Fin 46)
+    (hb : [x1.val, x2.val, x3.val, x4.val, x5.val, x6.val, x7.val,
+      x8.val, x9.val, x10.val].any (Nat.beq r.val) = false) : P r := by
+  simp only [List.any_cons, List.any_nil, Bool.or_false, Bool.or_eq_false_iff] at hb
+  exact h r (vt_ne hb.1) (vt_ne hb.2.1) (vt_ne hb.2.2.1) (vt_ne hb.2.2.2.1)
+    (vt_ne hb.2.2.2.2.1) (vt_ne hb.2.2.2.2.2.1) (vt_ne hb.2.2.2.2.2.2.1)
+    (vt_ne hb.2.2.2.2.2.2.2.1) (vt_ne hb.2.2.2.2.2.2.2.2.1) (vt_ne hb.2.2.2.2.2.2.2.2.2)
+
+private lemma vt_rem_cost_le {k M C_step D_step r : Nat}
+    (h1 : k ≤ 10 * M) (hC : 10 ≤ C_step) (hMD : M ≤ M ^ D_step) :
+    k ≤ (r + 1) * (C_step * M ^ D_step) + 2 :=
+  le_trans h1 (le_trans (Nat.mul_le_mul hC hMD)
+    (le_trans (Nat.le_mul_of_pos_left _ (Nat.succ_pos r)) (Nat.le_add_right _ 2)))
+
+private lemma vt_lin_scale {a k M D : Nat} (ha : a ≤ k * M) (hMD : M ≤ M ^ D) :
+    a ≤ k * M ^ D :=
+  le_trans ha (Nat.mul_le_mul_left k hMD)
+
 private def vtUnpackSlotTail (checkX : Bool) : StackBlock 46 2 :=
   let chkX : StackBlock 46 2 :=
     if checkX then
@@ -356,19 +485,16 @@ private lemma vtUnpackSlotTail_spec (checkX : Bool)
           ∀ r : Fin 46, r ≠ vtZ → r ≠ vtS → r ≠ vtRem → r ≠ vtRCtr → r ≠ vtSlotW →
             r ≠ vtX → r ≠ vtC1 → r ≠ vtC2 → r ≠ vtT1 → r ≠ vtT2 → st' r = [] := by
   have hArg0 : st vtArg = [] :=
-    hZero vtArg (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+    vt_bmem6 hZero vtArg rfl
   have hScr0 : st vtScr = [] :=
-    hZero vtScr (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-  have hz0 : ∀ r : Fin 46, r.val ≠ 12 → r.val ≠ 14 → r.val ≠ 15 → r.val ≠ 16 → r.val ≠ 17 →
-      r.val ≠ 19 → st r = [] := fun r h1 h2 h3 h4 h5 h6 =>
-    hZero r (fun e => h1 (congrArg Fin.val e)) (fun e => h2 (congrArg Fin.val e))
-      (fun e => h3 (congrArg Fin.val e)) (fun e => h4 (congrArg Fin.val e))
-      (fun e => h5 (congrArg Fin.val e)) (fun e => h6 (congrArg Fin.val e))
+    vt_bmem6 hZero vtScr rfl
+  have hz0 : ∀ r : Fin 46, r ≠ vtZ → r ≠ vtS → r ≠ vtRem → r ≠ vtRCtr → r ≠ vtSlotW →
+      r ≠ vtPay → st r = [] := hZero
   have e1 := sb_unpackPairTotal (k := 46) (pkt := vtPay) (rU := vtX) (rV := vtSlot) (rScr := vtScr)
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) st
-    (hz0 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
-    (hz0 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
-    (hz0 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
+    (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) st
+    (vt_bmem6 hz0 _ rfl)
+    (vt_bmem6 hz0 _ rfl)
+    (vt_bmem6 hz0 _ rfl)
   rw [hPay] at e1
   rcases e1 with ⟨s1, hs1, h1s, h1n⟩
   cases huP : unpackPairProof payload with
@@ -376,15 +502,15 @@ private lemma vtUnpackSlotTail_spec (checkX : Bool)
       rw [huP] at hs1; dsimp only at hs1
       have hs1_eq := h1n huP; subst hs1_eq
       refine ⟨sbUpd st vtPay [], sb_weaken (sb_seq2_1 hs1 (sb_ret 1 _)) (by omega),
-        by rw [sbUpd_val_ne _ _ (by decide), hZ], by rw [sbUpd_val_ne _ _ (by decide)],
-        by rw [sbUpd_val_ne _ _ (by decide)],
-        by rw [sbUpd_val_ne _ _ (by decide)],
-        by rw [sbUpd_val_ne _ _ (by decide)],
+        by rw [vt_upd_ne _ _ rfl, hZ], by rw [vt_upd_ne _ _ rfl],
+        by rw [vt_upd_ne _ _ rfl],
+        by rw [vt_upd_ne _ _ rfl],
+        by rw [vt_upd_ne _ _ rfl],
         fun r hr => by
-          rw [sbUpd_val_ne _ _ (vt_lt12_val_ne hr (by decide))]
-          exact hZero r (vt_lt12_ne hr (by decide)) (vt_lt12_ne hr (by decide))
-            (vt_lt12_ne hr (by decide)) (vt_lt12_ne hr (by decide))
-            (vt_lt12_ne hr (by decide)) (vt_lt12_ne hr (by decide))⟩
+          rw [sbUpd_val_ne _ _ (vt_lt12v hr rfl)]
+          exact hZero r (vt_lt12 hr rfl) (vt_lt12 hr rfl)
+            (vt_lt12 hr rfl) (vt_lt12 hr rfl)
+            (vt_lt12 hr rfl) (vt_lt12 hr rfl)⟩
   | some pP =>
       rcases pP with ⟨x, p1⟩
       have hx_len := unpackPairProof_len_le' huP
@@ -392,10 +518,10 @@ private lemma vtUnpackSlotTail_spec (checkX : Bool)
       have hs1_eq := h1s x p1 huP; subst hs1_eq
       let s1v := sbUpd (sbUpd (sbUpd st vtPay []) vtX x) vtSlot p1
       have hs1v_z : s1v vtZ = z := by
-        dsimp [s1v]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-          sbUpd_val_ne _ _ (by decide), hZ]
+        dsimp [s1v]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+          vt_upd_ne _ _ rfl, hZ]
       have hs1v_x : s1v vtX = x := by
-        dsimp [s1v]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_self]
+        dsimp [s1v]; rw [vt_upd_ne _ _ rfl, sbUpd_self]
       have hs1v_sl : s1v vtSlot = p1 := by dsimp [s1v]; rw [sbUpd_self]
       have hs1v_zero : ∀ r : Fin 46, r ≠ vtZ → r ≠ vtS → r ≠ vtRem → r ≠ vtRCtr → r ≠ vtSlotW →
           r ≠ vtX → r ≠ vtSlot → s1v r = [] := fun r a b c d e f g => by
@@ -405,11 +531,11 @@ private lemma vtUnpackSlotTail_spec (checkX : Bool)
         · rw [hp, sbUpd_self]
         · rw [sbUpd_val_ne _ _ (Fin.val_ne_of_ne hp)]; exact hZero r a b c d e hp
       have hs1v_s : s1v vtS = st vtS := by
-        dsimp [s1v]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-          sbUpd_val_ne _ _ (by decide)]
+        dsimp [s1v]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+          vt_upd_ne _ _ rfl]
       have hs1v_acc : s1v vtAcc = st vtAcc := by
-        dsimp [s1v]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-          sbUpd_val_ne _ _ (by decide)]
+        dsimp [s1v]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+          vt_upd_ne _ _ rfl]
       have hchk : ∃ qChk sChk,
           qChk = (if checkX && (x.length != z.length) then (1 : Fin 2) else 0) ∧
           SB (if checkX then
@@ -427,26 +553,23 @@ private lemma vtUnpackSlotTail_spec (checkX : Bool)
               hs1v_x, hs1v_sl, hs1v_acc, hs1v_zero⟩
             all_goals simp [s1v]
         | true =>
-            have hsc1 : s1v vtScr = [] := hs1v_zero _ (by decide) (by decide) (by decide) (by decide)
-              (by decide) (by decide) (by decide)
+            have hsc1 : s1v vtScr = [] := vt_bmem7 hs1v_zero _ rfl
             have ep1 := sb_pushLenOnes (k := 46) (src := vtZ) (dst := vtOut1) (scr := vtScr)
-              (by decide) (by decide) (by decide) s1v hsc1
-            rw [hs1v_z, hs1v_zero _ (by decide) (by decide) (by decide) (by decide) (by decide)
-              (by decide) (by decide), List.append_nil] at ep1
+              (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) s1v hsc1
+            rw [hs1v_z, vt_bmem7 hs1v_zero _ rfl, List.append_nil] at ep1
             let s2 := sbUpd s1v vtOut1 (List.replicate z.length true)
             have ep2 := sb_pushLenOnes (k := 46) (src := vtX) (dst := vtOut2) (scr := vtScr)
-              (by decide) (by decide) (by decide) s2 (by simp [s2, hsc1])
-            have hs2_x : s2 vtX = x := by dsimp [s2]; rw [sbUpd_val_ne _ _ (by decide), hs1v_x]
+              (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) s2 (by simp [s2, hsc1])
+            have hs2_x : s2 vtX = x := by dsimp [s2]; rw [vt_upd_ne _ _ rfl, hs1v_x]
             have hs2_o2 : s2 vtOut2 = [] := by
-              dsimp [s2]; rw [sbUpd_val_ne _ _ (by decide)]
-              exact hs1v_zero _ (by decide) (by decide) (by decide) (by decide) (by decide)
-                (by decide) (by decide)
+              dsimp [s2]; rw [vt_upd_ne _ _ rfl]
+              exact vt_bmem7 hs1v_zero _ rfl
             rw [hs2_x, hs2_o2, List.append_nil] at ep2
             let s3 := sbUpd s2 vtOut2 (List.replicate x.length true)
             have eqc := sb_unaryEqClean (k := 46) (rA := vtOut1) (rB := vtOut2) (rScr := vtScr)
-              (by decide) (by decide) (by decide) s3 (by simp [s3, s2, hsc1])
+              (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) s3 (by simp [s3, s2, hsc1])
             have hs3_o1 : s3 vtOut1 = List.replicate z.length true := by
-              dsimp [s3, s2]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_self]
+              dsimp [s3, s2]; rw [vt_upd_ne _ _ rfl, sbUpd_self]
             have hs3_o2 : s3 vtOut2 = List.replicate x.length true := by
               dsimp [s3]; rw [sbUpd_self]
             rw [hs3_o1, hs3_o2, List.length_replicate, List.length_replicate] at eqc
@@ -454,12 +577,10 @@ private lemma vtUnpackSlotTail_spec (checkX : Bool)
             have hs4_eq : s4 = s1v := by
               funext r; dsimp [s4, s3, s2]
               by_cases h41 : r = vtOut2
-              · rw [h41, sbUpd_self]; exact (hs1v_zero _ (by decide) (by decide) (by decide)
-                  (by decide) (by decide) (by decide) (by decide)).symm
+              · rw [h41, sbUpd_self]; exact (vt_bmem7 hs1v_zero _ rfl).symm
               · rw [sbUpd_val_ne _ _ (Fin.val_ne_of_ne h41)]
                 by_cases h40 : r = vtOut1
-                · rw [h40, sbUpd_self]; exact (hs1v_zero _ (by decide) (by decide) (by decide)
-                    (by decide) (by decide) (by decide) (by decide)).symm
+                · rw [h40, sbUpd_self]; exact (vt_bmem7 hs1v_zero _ rfl).symm
                 · rw [sbUpd_val_ne _ _ (Fin.val_ne_of_ne h40), sbUpd_val_ne _ _ (Fin.val_ne_of_ne h41),
                     sbUpd_val_ne _ _ (Fin.val_ne_of_ne h40)]
             change SB (sbUnaryEqClean 46 vtOut1 vtOut2 vtScr) s3
@@ -481,15 +602,13 @@ private lemma vtUnpackSlotTail_spec (checkX : Bool)
           hCZ, hCS, hCAcc,
           by
             rw [hArg0]
-            exact hCzero vtArg (by decide) (by decide) (by decide) (by decide) (by decide)
-              (by decide) (by decide),
+            exact vt_bmem7 hCzero vtArg rfl,
           by
             rw [hScr0]
-            exact hCzero vtScr (by decide) (by decide) (by decide) (by decide) (by decide)
-              (by decide) (by decide),
-          fun r hr => hCzero r (vt_lt12_ne hr (by decide)) (vt_lt12_ne hr (by decide))
-            (vt_lt12_ne hr (by decide)) (vt_lt12_ne hr (by decide)) (vt_lt12_ne hr (by decide))
-            (vt_lt12_ne hr (by decide)) (vt_lt12_ne hr (by decide))⟩
+            exact vt_bmem7 hCzero vtScr rfl,
+          fun r hr => hCzero r (vt_lt12 hr rfl) (vt_lt12 hr rfl)
+            (vt_lt12 hr rfl) (vt_lt12 hr rfl) (vt_lt12 hr rfl)
+            (vt_lt12 hr rfl) (vt_lt12 hr rfl)⟩
       · have hbf : (checkX && (x.length != z.length)) = false := by
           cases h : checkX && (x.length != z.length) <;> simp_all
         simp only [hbf, Bool.false_eq_true, ↓reduceIte] at hqChk ⊢; subst hqChk
@@ -505,21 +624,21 @@ private lemma vtUnpackSlotTail_spec (checkX : Bool)
           | false =>
               let sA := sbUpd sChk vtX []
               refine ⟨sA, rfl, ?_, ?_, ?_, ?_, ?_, by simp [sA], ?_, ?_, ?_⟩
-              · dsimp [sA]; rw [sbUpd_val_ne _ _ (by decide), hCZ]
-              · dsimp [sA]; rw [sbUpd_val_ne _ _ (by decide), hCS]
-              · dsimp [sA]; rw [sbUpd_val_ne _ _ (by decide), hCR]
-              · dsimp [sA]; rw [sbUpd_val_ne _ _ (by decide), hCRC]
-              · dsimp [sA]; rw [sbUpd_val_ne _ _ (by decide), hCSW]
-              · dsimp [sA]; rw [sbUpd_val_ne _ _ (by decide), hCSl]
-              · dsimp [sA]; rw [sbUpd_val_ne _ _ (by decide), hCAcc]
+              · dsimp [sA]; rw [vt_upd_ne _ _ rfl, hCZ]
+              · dsimp [sA]; rw [vt_upd_ne _ _ rfl, hCS]
+              · dsimp [sA]; rw [vt_upd_ne _ _ rfl, hCR]
+              · dsimp [sA]; rw [vt_upd_ne _ _ rfl, hCRC]
+              · dsimp [sA]; rw [vt_upd_ne _ _ rfl, hCSW]
+              · dsimp [sA]; rw [vt_upd_ne _ _ rfl, hCSl]
+              · dsimp [sA]; rw [vt_upd_ne _ _ rfl, hCAcc]
               · intro r a b c d e f g; dsimp [sA]; rw [sbUpd_val_ne _ _ (Fin.val_ne_of_ne f)]
                 exact hCzero r a b c d e f g
         rcases hclr with ⟨sA, hsAeq, hAZ, hAS, hAR, hARC, hASW, hAX, hASl, hAAcc, hAzero⟩
         have eu1 := sb_unpackPairTotal (k := 46) (pkt := vtSlot) (rU := vtC1) (rV := vtPay)
-          (rScr := vtScr) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-          sA (hAzero _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
-          (hAzero _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
-          (hAzero _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
+          (rScr := vtScr) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl)
+          sA (vt_bmem7 hAzero _ rfl)
+          (vt_bmem7 hAzero _ rfl)
+          (vt_bmem7 hAzero _ rfl)
         rw [hASl] at eu1
         rcases eu1 with ⟨su1, hsu1, hu1s, hu1n⟩
         have hwrap : ∀ {sF : SBState 46} {qF : Fin 2} {Bd : Nat},
@@ -566,22 +685,20 @@ private lemma vtUnpackSlotTail_spec (checkX : Bool)
             rw [huC1] at hsu1
             have hu1n' := hu1n huC1; subst hu1n'
             refine ⟨sbUpd sA vtSlot [], sb_weaken (hwrap (sb_seq2_1 hsu1 (sb_ret 1 _))) (by omega),
-              by rw [sbUpd_val_ne _ _ (by decide), hAZ], by rw [sbUpd_val_ne _ _ (by decide), hAS],
-              by rw [sbUpd_val_ne _ _ (by decide), hAAcc],
+              by rw [vt_upd_ne _ _ rfl, hAZ], by rw [vt_upd_ne _ _ rfl, hAS],
+              by rw [vt_upd_ne _ _ rfl, hAAcc],
               by
-                rw [sbUpd_val_ne _ _ (by decide), hArg0]
-                exact hAzero vtArg (by decide) (by decide) (by decide) (by decide) (by decide)
-                  (by decide) (by decide),
+                rw [vt_upd_ne _ _ rfl, hArg0]
+                exact vt_bmem7 hAzero vtArg rfl,
               by
-                rw [sbUpd_val_ne _ _ (by decide), hScr0]
-                exact hAzero vtScr (by decide) (by decide) (by decide) (by decide) (by decide)
-                  (by decide) (by decide),
+                rw [vt_upd_ne _ _ rfl, hScr0]
+                exact vt_bmem7 hAzero vtScr rfl,
               fun r hr => by
-                rw [sbUpd_val_ne _ _ (vt_lt12_val_ne hr (by decide))]
-                exact hAzero r (vt_lt12_ne hr (by decide)) (vt_lt12_ne hr (by decide))
-                  (vt_lt12_ne hr (by decide)) (vt_lt12_ne hr (by decide))
-                  (vt_lt12_ne hr (by decide)) (vt_lt12_ne hr (by decide))
-                  (vt_lt12_ne hr (by decide))⟩
+                rw [sbUpd_val_ne _ _ (vt_lt12v hr rfl)]
+                exact hAzero r (vt_lt12 hr rfl) (vt_lt12 hr rfl)
+                  (vt_lt12 hr rfl) (vt_lt12 hr rfl)
+                  (vt_lt12 hr rfl) (vt_lt12 hr rfl)
+                  (vt_lt12 hr rfl)⟩
         | some pC1 =>
             rcases pC1 with ⟨cert1, p2⟩
             have hp2_len := unpackPairProof_len_le' huC1
@@ -597,22 +714,19 @@ private lemma vtUnpackSlotTail_spec (checkX : Bool)
               · rw [hsl, sbUpd_self]
               · rw [sbUpd_val_ne _ _ (Fin.val_ne_of_ne hsl)]; exact hAzero r a b c d e f hsl
             have hBZ : sB vtZ = z := by
-              dsimp [sB]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-                sbUpd_val_ne _ _ (by decide), hAZ]
+              dsimp [sB]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+                vt_upd_ne _ _ rfl, hAZ]
             have hBS : sB vtS = st vtS := by
-              dsimp [sB]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-                sbUpd_val_ne _ _ (by decide), hAS]
+              dsimp [sB]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+                vt_upd_ne _ _ rfl, hAS]
             have hBAcc : sB vtAcc = st vtAcc := by
-              dsimp [sB]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-                sbUpd_val_ne _ _ (by decide), hAAcc]
+              dsimp [sB]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+                vt_upd_ne _ _ rfl, hAAcc]
             have eu2 := sb_unpackPairTotal (k := 46) (pkt := vtPay) (rU := vtC2) (rV := vtSlot)
-              (rScr := vtScr) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-              sB (hsB_zero _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-                (by decide) (by decide))
-              (hsB_zero _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-                (by decide) (by decide))
-              (hsB_zero _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-                (by decide) (by decide))
+              (rScr := vtScr) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl)
+              sB (vt_bmem8 hsB_zero _ rfl)
+              (vt_bmem8 hsB_zero _ rfl)
+              (vt_bmem8 hsB_zero _ rfl)
             have hBP : sB vtPay = p2 := by dsimp [sB]; rw [sbUpd_self]
             rw [hBP] at eu2
             rcases eu2 with ⟨su2, hsu2, hu2s, hu2n⟩
@@ -622,23 +736,21 @@ private lemma vtUnpackSlotTail_spec (checkX : Bool)
                 have hu2n' := hu2n huC2; subst hu2n'
                 exact ⟨sbUpd sB vtPay [],
                   sb_weaken (hwrap (sb_seq2_0 hsu1 (sb_seq2_1 hsu2 (sb_ret 1 _)))) (by omega),
-                  by rw [sbUpd_val_ne _ _ (by decide), hBZ],
-                  by rw [sbUpd_val_ne _ _ (by decide), hBS],
-                  by rw [sbUpd_val_ne _ _ (by decide), hBAcc],
+                  by rw [vt_upd_ne _ _ rfl, hBZ],
+                  by rw [vt_upd_ne _ _ rfl, hBS],
+                  by rw [vt_upd_ne _ _ rfl, hBAcc],
                   by
-                    rw [sbUpd_val_ne _ _ (by decide), hArg0]
-                    exact hsB_zero vtArg (by decide) (by decide) (by decide) (by decide) (by decide)
-                      (by decide) (by decide) (by decide),
+                    rw [vt_upd_ne _ _ rfl, hArg0]
+                    exact vt_bmem8 hsB_zero vtArg rfl,
                   by
-                    rw [sbUpd_val_ne _ _ (by decide), hScr0]
-                    exact hsB_zero vtScr (by decide) (by decide) (by decide) (by decide) (by decide)
-                      (by decide) (by decide) (by decide),
+                    rw [vt_upd_ne _ _ rfl, hScr0]
+                    exact vt_bmem8 hsB_zero vtScr rfl,
                   fun r hr => by
-                    rw [sbUpd_val_ne _ _ (vt_lt12_val_ne hr (by decide))]
-                    exact hsB_zero r (vt_lt12_ne hr (by decide)) (vt_lt12_ne hr (by decide))
-                      (vt_lt12_ne hr (by decide)) (vt_lt12_ne hr (by decide))
-                      (vt_lt12_ne hr (by decide)) (vt_lt12_ne hr (by decide))
-                      (vt_lt12_ne hr (by decide)) (vt_lt12_ne hr (by decide))⟩
+                    rw [sbUpd_val_ne _ _ (vt_lt12v hr rfl)]
+                    exact hsB_zero r (vt_lt12 hr rfl) (vt_lt12 hr rfl)
+                      (vt_lt12 hr rfl) (vt_lt12 hr rfl)
+                      (vt_lt12 hr rfl) (vt_lt12 hr rfl)
+                      (vt_lt12 hr rfl) (vt_lt12 hr rfl)⟩
             | some pC2 =>
                 rcases pC2 with ⟨cert2, p3⟩
                 have hp3_len := unpackPairProof_len_le' huC2
@@ -654,22 +766,19 @@ private lemma vtUnpackSlotTail_spec (checkX : Bool)
                   · rw [hp, sbUpd_self]
                   · rw [sbUpd_val_ne _ _ (Fin.val_ne_of_ne hp)]; exact hsB_zero r a b c d e f g hp
                 have hCZ' : sC vtZ = z := by
-                  dsimp [sC]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-                    sbUpd_val_ne _ _ (by decide), hBZ]
+                  dsimp [sC]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+                    vt_upd_ne _ _ rfl, hBZ]
                 have hCS' : sC vtS = st vtS := by
-                  dsimp [sC]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-                    sbUpd_val_ne _ _ (by decide), hBS]
+                  dsimp [sC]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+                    vt_upd_ne _ _ rfl, hBS]
                 have hCAcc' : sC vtAcc = st vtAcc := by
-                  dsimp [sC]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-                    sbUpd_val_ne _ _ (by decide), hBAcc]
+                  dsimp [sC]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+                    vt_upd_ne _ _ rfl, hBAcc]
                 have eu3 := sb_unpackPairTotal (k := 46) (pkt := vtSlot) (rU := vtT1) (rV := vtT2)
-                  (rScr := vtScr) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-                  sC (hsC_zero _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-                    (by decide) (by decide) (by decide))
-                  (hsC_zero _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-                    (by decide) (by decide) (by decide))
-                  (hsC_zero _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-                    (by decide) (by decide) (by decide))
+                  (rScr := vtScr) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl)
+                  sC (vt_bmem9 hsC_zero _ rfl)
+                  (vt_bmem9 hsC_zero _ rfl)
+                  (vt_bmem9 hsC_zero _ rfl)
                 have hCSl3 : sC vtSlot = p3 := by dsimp [sC]; rw [sbUpd_self]
                 rw [hCSl3] at eu3
                 rcases eu3 with ⟨su3, hsu3, hu3s, hu3n⟩
@@ -679,24 +788,22 @@ private lemma vtUnpackSlotTail_spec (checkX : Bool)
                     have hu3n' := hu3n huC3; subst hu3n'
                     exact ⟨sbUpd sC vtSlot [], sb_weaken (hwrap (sb_seq2_0 hsu1 (sb_seq2_0 hsu2
                       (sb_seq2_1 hsu3 (sb_ret 1 _))))) (by omega),
-                      by rw [sbUpd_val_ne _ _ (by decide), hCZ'],
-                      by rw [sbUpd_val_ne _ _ (by decide), hCS'],
-                      by rw [sbUpd_val_ne _ _ (by decide), hCAcc'],
+                      by rw [vt_upd_ne _ _ rfl, hCZ'],
+                      by rw [vt_upd_ne _ _ rfl, hCS'],
+                      by rw [vt_upd_ne _ _ rfl, hCAcc'],
                       by
-                        rw [sbUpd_val_ne _ _ (by decide), hArg0]
-                        exact hsC_zero vtArg (by decide) (by decide) (by decide) (by decide)
-                          (by decide) (by decide) (by decide) (by decide) (by decide),
+                        rw [vt_upd_ne _ _ rfl, hArg0]
+                        exact vt_bmem9 hsC_zero vtArg rfl,
                       by
-                        rw [sbUpd_val_ne _ _ (by decide), hScr0]
-                        exact hsC_zero vtScr (by decide) (by decide) (by decide) (by decide)
-                          (by decide) (by decide) (by decide) (by decide) (by decide),
+                        rw [vt_upd_ne _ _ rfl, hScr0]
+                        exact vt_bmem9 hsC_zero vtScr rfl,
                       fun r hr => by
-                        rw [sbUpd_val_ne _ _ (vt_lt12_val_ne hr (by decide))]
-                        exact hsC_zero r (vt_lt12_ne hr (by decide)) (vt_lt12_ne hr (by decide))
-                          (vt_lt12_ne hr (by decide)) (vt_lt12_ne hr (by decide))
-                          (vt_lt12_ne hr (by decide)) (vt_lt12_ne hr (by decide))
-                          (vt_lt12_ne hr (by decide)) (vt_lt12_ne hr (by decide))
-                          (vt_lt12_ne hr (by decide))⟩
+                        rw [sbUpd_val_ne _ _ (vt_lt12v hr rfl)]
+                        exact hsC_zero r (vt_lt12 hr rfl) (vt_lt12 hr rfl)
+                          (vt_lt12 hr rfl) (vt_lt12 hr rfl)
+                          (vt_lt12 hr rfl) (vt_lt12 hr rfl)
+                          (vt_lt12 hr rfl) (vt_lt12 hr rfl)
+                          (vt_lt12 hr rfl)⟩
                 | some pC3 =>
                     rcases pC3 with ⟨tree1, tree2⟩
                     rw [huC3] at hsu3
@@ -706,34 +813,34 @@ private lemma vtUnpackSlotTail_spec (checkX : Bool)
                     refine ⟨sD, sb_weaken (hwrap (sb_seq2_0 hsu1 (sb_seq2_0 hsu2
                       (sb_seq2_0 hsu3 (sb_ret 0 sD))))) (by omega), ?_, ?_, ?_, ?_, ?_,
                       ?_, ?_, ?_, ?_, ?_, ?_⟩
-                    · dsimp [sD]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-                        sbUpd_val_ne _ _ (by decide), hCZ']
-                    · dsimp [sD]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-                        sbUpd_val_ne _ _ (by decide), hCS']
-                    · dsimp [sD, sC, sB]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-                        sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-                        sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-                        sbUpd_val_ne _ _ (by decide), hAR]
-                    · dsimp [sD, sC, sB]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-                        sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-                        sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-                        sbUpd_val_ne _ _ (by decide), hARC]
-                    · dsimp [sD, sC, sB]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-                        sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-                        sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-                        sbUpd_val_ne _ _ (by decide), hASW]
-                    · dsimp [sD, sC, sB]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-                        sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-                        sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-                        sbUpd_val_ne _ _ (by decide), hAX]
-                    · dsimp [sD, sC]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-                        sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-                        sbUpd_val_ne _ _ (by decide)]
-                      dsimp [sB]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_self]
-                    · dsimp [sD]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-                        sbUpd_val_ne _ _ (by decide)]
-                      dsimp [sC]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_self]
-                    · dsimp [sD]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_self]
+                    · dsimp [sD]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+                        vt_upd_ne _ _ rfl, hCZ']
+                    · dsimp [sD]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+                        vt_upd_ne _ _ rfl, hCS']
+                    · dsimp [sD, sC, sB]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+                        vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+                        vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+                        vt_upd_ne _ _ rfl, hAR]
+                    · dsimp [sD, sC, sB]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+                        vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+                        vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+                        vt_upd_ne _ _ rfl, hARC]
+                    · dsimp [sD, sC, sB]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+                        vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+                        vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+                        vt_upd_ne _ _ rfl, hASW]
+                    · dsimp [sD, sC, sB]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+                        vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+                        vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+                        vt_upd_ne _ _ rfl, hAX]
+                    · dsimp [sD, sC]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+                        vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+                        vt_upd_ne _ _ rfl]
+                      dsimp [sB]; rw [vt_upd_ne _ _ rfl, sbUpd_self]
+                    · dsimp [sD]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+                        vt_upd_ne _ _ rfl]
+                      dsimp [sC]; rw [vt_upd_ne _ _ rfl, sbUpd_self]
+                    · dsimp [sD]; rw [vt_upd_ne _ _ rfl, sbUpd_self]
                     · dsimp [sD]; rw [sbUpd_self]
                     · intro r a b c d e f g h i j
                       dsimp [sD]
@@ -780,21 +887,20 @@ lemma vtUnpackSlot_spec (checkPad checkX : Bool)
           ∀ r : Fin 46, r ≠ vtZ → r ≠ vtS → r ≠ vtRem → r ≠ vtRCtr → r ≠ vtSlotW →
             r ≠ vtX → r ≠ vtC1 → r ≠ vtC2 → r ≠ vtT1 → r ≠ vtT2 → st' r = [] := by
   have ec := sb_copyWord (k := 46) (src := vtSlotW) (dst := vtCnt) (scr := vtScr)
-    (by decide) (by decide) (by decide) st (vtClean_other hClean (by decide) (by decide) (by decide)
-      (by decide) (by decide))
-  rw [hClean.2.2.2.2.1, vtClean_other hClean (by decide) (by decide) (by decide) (by decide) (by decide),
+    (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) st (vtClean_other_b hClean rfl)
+  rw [hClean.2.2.2.2.1, vtClean_other_b hClean rfl,
     List.append_nil, List.length_replicate] at ec
   let s1 := sbUpd st vtCnt (List.replicate slotW true)
   have hs1_scr : s1 vtScr = [] := by
-    dsimp [s1]; rw [sbUpd_val_ne _ _ (by decide)]
-    exact vtClean_other hClean (by decide) (by decide) (by decide) (by decide) (by decide)
+    dsimp [s1]; rw [vt_upd_ne _ _ rfl]
+    exact vtClean_other_b hClean rfl
   have ep := sb_popBits (k := 46) (rCnt := vtCnt) (rSrc := vtRem) (rDstRev := vtTmpRev) (rScr := vtScr)
     (by decide) s1 hs1_scr
   have hs1_cnt : s1 vtCnt = List.replicate slotW true := by dsimp [s1]; rw [sbUpd_self]
-  have hs1_rem : s1 vtRem = rem := by dsimp [s1]; rw [sbUpd_val_ne _ _ (by decide), hClean.2.2.1]
+  have hs1_rem : s1 vtRem = rem := by dsimp [s1]; rw [vt_upd_ne _ _ rfl, hClean.2.2.1]
   have hs1_rev : s1 vtTmpRev = [] := by
-    dsimp [s1]; rw [sbUpd_val_ne _ _ (by decide),
-      vtClean_other hClean (by decide) (by decide) (by decide) (by decide) (by decide)]
+    dsimp [s1]; rw [vt_upd_ne _ _ rfl,
+      vtClean_other_b hClean rfl]
   rw [hs1_cnt, hs1_rem, hs1_rev, List.length_replicate, List.append_nil] at ep
   by_cases hlt : rem.length < slotW
   · have hns : ¬ slotW ≤ rem.length := by omega
@@ -811,39 +917,39 @@ lemma vtUnpackSlot_spec (checkPad checkX : Bool)
           (sbRet 1))) st 1 sBad (150 * (slotW + z.length + 2)) :=
       sb_weaken (sb_seq1 ec (sb_seq2_1 ep (sb_ret 1 sBad))) (by omega)
     refine ⟨sBad, eStep,
-      by dsimp [sBad, s1]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-        sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), hClean.1],
-      by dsimp [sBad, s1]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-        sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), hClean.2.1],
+      by dsimp [sBad, s1]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+        vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, hClean.1],
+      by dsimp [sBad, s1]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+        vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, hClean.2.1],
       by
-        dsimp [sBad, s1]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-          sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide)]
-        exact vtClean_other hClean (by decide) (by decide) (by decide) (by decide) (by decide),
+        dsimp [sBad, s1]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+          vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl]
+        exact vtClean_other_b hClean rfl,
       by
-        dsimp [sBad, s1]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-          sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide)]
-        exact vtClean_other hClean (by decide) (by decide) (by decide) (by decide) (by decide),
+        dsimp [sBad, s1]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+          vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl]
+        exact vtClean_other_b hClean rfl,
       by
-        dsimp [sBad, s1]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-          sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide)]
-        exact vtClean_other hClean (by decide) (by decide) (by decide) (by decide) (by decide),
+        dsimp [sBad, s1]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+          vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl]
+        exact vtClean_other_b hClean rfl,
       fun r hr => by
-        dsimp [sBad, s1]; rw [sbUpd_val_ne _ _ (vt_lt12_val_ne hr (by decide)),
-          sbUpd_val_ne _ _ (vt_lt12_val_ne hr (by decide)),
-          sbUpd_val_ne _ _ (vt_lt12_val_ne hr (by decide)),
-          sbUpd_val_ne _ _ (vt_lt12_val_ne hr (by decide))]
+        dsimp [sBad, s1]; rw [sbUpd_val_ne _ _ (vt_lt12v hr rfl),
+          sbUpd_val_ne _ _ (vt_lt12v hr rfl),
+          sbUpd_val_ne _ _ (vt_lt12v hr rfl),
+          sbUpd_val_ne _ _ (vt_lt12v hr rfl)]
         exact vtClean_lt12 hClean r hr⟩
   · have hle : slotW ≤ rem.length := by omega
     simp only [hlt, ↓reduceIte, hle] at ep ⊢
     simp only [List.append_nil] at ep
     let s2 := sbUpd (sbUpd (sbUpd s1 vtCnt []) vtRem (rem.drop slotW)) vtTmpRev (rem.take slotW).reverse
-    have erv := sb_revInto (k := 46) (src := vtTmpRev) (dst := vtSlot) (by decide) s2
+    have erv := sb_revInto (k := 46) (src := vtTmpRev) (dst := vtSlot) (vt_ne rfl) s2
     have hs2_rev : s2 vtTmpRev = (rem.take slotW).reverse := by dsimp [s2]; rw [sbUpd_self]
     have hs2_sl : s2 vtSlot = [] := by
       dsimp [s2, s1]
-      rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-        sbUpd_val_ne _ _ (by decide)]
-      exact vtClean_other hClean (by decide) (by decide) (by decide) (by decide) (by decide)
+      rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+        vt_upd_ne _ _ rfl]
+      exact vtClean_other_b hClean rfl
     rw [hs2_rev, hs2_sl, List.reverse_reverse, List.append_nil, List.length_reverse,
       List.length_take_of_le hle] at erv
     let s3 := sbUpd (sbUpd s2 vtTmpRev []) vtSlot (rem.take slotW)
@@ -860,20 +966,19 @@ lemma vtUnpackSlot_spec (checkPad checkX : Bool)
           dsimp [s1]; rw [sbUpd_val_ne _ _ (Fin.val_ne_of_ne hcn)]
           exact hClean.2.2.2.2.2 r a b c d e
     have hs3_z : s3 vtZ = z := by
-      dsimp [s3, s2, s1]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-        sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-        sbUpd_val_ne _ _ (by decide), hClean.1]
+      dsimp [s3, s2, s1]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+        vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+        vt_upd_ne _ _ rfl, hClean.1]
     have hs3_s : s3 vtS = sEnc := by
-      dsimp [s3, s2, s1]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-        sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-        sbUpd_val_ne _ _ (by decide), hClean.2.1]
-    have hs3_acc : s3 vtAcc = [] := hs3_zero _ (by decide) (by decide) (by decide) (by decide)
-      (by decide) (by decide)
+      dsimp [s3, s2, s1]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+        vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+        vt_upd_ne _ _ rfl, hClean.2.1]
+    have hs3_acc : s3 vtAcc = [] := vt_bmem6 hs3_zero _ rfl
     have eu := sb_unpackPairTotal (k := 46) (pkt := vtSlot) (rU := vtPay) (rV := vtPad)
-      (rScr := vtScr) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) s3
-      (hs3_zero _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
-      (hs3_zero _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
-      (hs3_zero _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
+      (rScr := vtScr) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) s3
+      (vt_bmem6 hs3_zero _ rfl)
+      (vt_bmem6 hs3_zero _ rfl)
+      (vt_bmem6 hs3_zero _ rfl)
     have hs3_sl : s3 vtSlot = rem.take slotW := by dsimp [s3]; rw [sbUpd_self]
     rw [hs3_sl] at eu
     rcases eu with ⟨su, hsu, hus, hun⟩
@@ -885,20 +990,20 @@ lemma vtUnpackSlot_spec (checkPad checkX : Bool)
         exact ⟨sbUpd s3 vtSlot [],
           sb_weaken (sb_seq1 ec (sb_seq2_0 ep (sb_seq1 erv (sb_seq2_1 hsu (sb_ret 1 _)))))
             (by rw [htake_len]; omega),
-          by rw [sbUpd_val_ne _ _ (by decide), hs3_z],
-          by rw [sbUpd_val_ne _ _ (by decide), hs3_s],
-          by rw [sbUpd_val_ne _ _ (by decide), hs3_acc],
+          by rw [vt_upd_ne _ _ rfl, hs3_z],
+          by rw [vt_upd_ne _ _ rfl, hs3_s],
+          by rw [vt_upd_ne _ _ rfl, hs3_acc],
           by
-            rw [sbUpd_val_ne _ _ (by decide)]
-            exact hs3_zero _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
+            rw [vt_upd_ne _ _ rfl]
+            exact vt_bmem6 hs3_zero _ rfl,
           by
-            rw [sbUpd_val_ne _ _ (by decide)]
-            exact hs3_zero _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
+            rw [vt_upd_ne _ _ rfl]
+            exact vt_bmem6 hs3_zero _ rfl,
           fun r hr => by
-            rw [sbUpd_val_ne _ _ (vt_lt12_val_ne hr (by decide))]
-            exact hs3_zero r (vt_lt12_ne hr (by decide)) (vt_lt12_ne hr (by decide))
-              (vt_lt12_ne hr (by decide)) (vt_lt12_ne hr (by decide))
-              (vt_lt12_ne hr (by decide)) (vt_lt12_ne hr (by decide))⟩
+            rw [sbUpd_val_ne _ _ (vt_lt12v hr rfl)]
+            exact hs3_zero r (vt_lt12 hr rfl) (vt_lt12 hr rfl)
+              (vt_lt12 hr rfl) (vt_lt12 hr rfl)
+              (vt_lt12 hr rfl) (vt_lt12 hr rfl)⟩
     | some pB =>
         rcases pB with ⟨payload, pad⟩
         have hpay_len : payload.length + pad.length ≤ slotW := by
@@ -914,30 +1019,30 @@ lemma vtUnpackSlot_spec (checkPad checkX : Bool)
           · rw [hsl, sbUpd_self]
           · rw [sbUpd_val_ne _ _ (Fin.val_ne_of_ne hsl)]; exact hs3_zero r a b c d e hsl
         have hs4_z : s4 vtZ = z := by
-          dsimp [s4]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-            sbUpd_val_ne _ _ (by decide), hs3_z]
+          dsimp [s4]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+            vt_upd_ne _ _ rfl, hs3_z]
         have hs4_s : s4 vtS = sEnc := by
-          dsimp [s4]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-            sbUpd_val_ne _ _ (by decide), hs3_s]
+          dsimp [s4]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+            vt_upd_ne _ _ rfl, hs3_s]
         have hs4_rem : s4 vtRem = rem.drop slotW := by
           dsimp [s4, s3, s2]
-          rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-            sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
+          rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+            vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
             sbUpd_self]
         have hs4_rctr : s4 vtRCtr = rCtr := by
           dsimp [s4, s3, s2, s1]
-          rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-            sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-            sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
+          rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+            vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+            vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
             hClean.2.2.2.1]
         have hs4_sw : s4 vtSlotW = List.replicate slotW true := by
           dsimp [s4, s3, s2, s1]
-          rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-            sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-            sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
+          rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+            vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+            vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
             hClean.2.2.2.2.1]
         have hs4_pay : s4 vtPay = payload := by
-          dsimp [s4]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_self]
+          dsimp [s4]; rw [vt_upd_ne _ _ rfl, sbUpd_self]
         have hs4_pad : s4 vtPad = pad := by dsimp [s4]; rw [sbUpd_self]
         have hpad_chk : ∃ qPad s5,
             qPad = (if checkPad && (pad != List.replicate pad.length false) then (1 : Fin 2) else 0) ∧
@@ -955,20 +1060,19 @@ lemma vtUnpackSlot_spec (checkPad checkX : Bool)
               let s5 := sbUpd s4 vtPad []
               refine ⟨0, s5, rfl, sb_weaken (sb_seq1 ecl (sb_ret 0 s5)) (by omega), ?_, ?_, ?_, ?_, ?_,
                 ?_, ?_⟩
-              · dsimp [s5]; rw [sbUpd_val_ne _ _ (by decide), hs4_z]
-              · dsimp [s5]; rw [sbUpd_val_ne _ _ (by decide), hs4_s]
-              · dsimp [s5]; rw [sbUpd_val_ne _ _ (by decide), hs4_rem]
-              · dsimp [s5]; rw [sbUpd_val_ne _ _ (by decide), hs4_rctr]
-              · dsimp [s5]; rw [sbUpd_val_ne _ _ (by decide), hs4_sw]
-              · dsimp [s5]; rw [sbUpd_val_ne _ _ (by decide), hs4_pay]
+              · dsimp [s5]; rw [vt_upd_ne _ _ rfl, hs4_z]
+              · dsimp [s5]; rw [vt_upd_ne _ _ rfl, hs4_s]
+              · dsimp [s5]; rw [vt_upd_ne _ _ rfl, hs4_rem]
+              · dsimp [s5]; rw [vt_upd_ne _ _ rfl, hs4_rctr]
+              · dsimp [s5]; rw [vt_upd_ne _ _ rfl, hs4_sw]
+              · dsimp [s5]; rw [vt_upd_ne _ _ rfl, hs4_pay]
               · intro r a b c d e f
                 by_cases hpd : r = vtPad
                 · rw [hpd]; simp [s5]
                 · dsimp [s5]; rw [sbUpd_val_ne _ _ (Fin.val_ne_of_ne hpd)]; exact hs4_zero r a b c d e f hpd
           | true =>
-              have eaf := sb_allFalseDestr (k := 46) (rIn := vtPad) (rFlag := vtFlag) (by decide) s4
-                (hs4_zero _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-                  (by decide))
+              have eaf := sb_allFalseDestr (k := 46) (rIn := vtPad) (rFlag := vtFlag) (vt_ne rfl) s4
+                (vt_bmem7 hs4_zero _ rfl)
               rw [hs4_pad] at eaf
               let s5 := sbUpd s4 vtPad []
               have hq : (if decide (pad = List.replicate pad.length false) then (0 : Fin 2) else 1) =
@@ -981,29 +1085,29 @@ lemma vtUnpackSlot_spec (checkPad checkX : Bool)
                   simp only [decide_eq_false hp, hb, Bool.and_true, ↓reduceIte]; rfl
               rw [hq] at eaf
               refine ⟨_, s5, rfl, eaf, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-              · dsimp [s5]; rw [sbUpd_val_ne _ _ (by decide), hs4_z]
-              · dsimp [s5]; rw [sbUpd_val_ne _ _ (by decide), hs4_s]
-              · dsimp [s5]; rw [sbUpd_val_ne _ _ (by decide), hs4_rem]
-              · dsimp [s5]; rw [sbUpd_val_ne _ _ (by decide), hs4_rctr]
-              · dsimp [s5]; rw [sbUpd_val_ne _ _ (by decide), hs4_sw]
-              · dsimp [s5]; rw [sbUpd_val_ne _ _ (by decide), hs4_pay]
+              · dsimp [s5]; rw [vt_upd_ne _ _ rfl, hs4_z]
+              · dsimp [s5]; rw [vt_upd_ne _ _ rfl, hs4_s]
+              · dsimp [s5]; rw [vt_upd_ne _ _ rfl, hs4_rem]
+              · dsimp [s5]; rw [vt_upd_ne _ _ rfl, hs4_rctr]
+              · dsimp [s5]; rw [vt_upd_ne _ _ rfl, hs4_sw]
+              · dsimp [s5]; rw [vt_upd_ne _ _ rfl, hs4_pay]
               · intro r a b c d e f
                 by_cases hpd : r = vtPad
                 · rw [hpd]; simp [s5]
                 · dsimp [s5]; rw [sbUpd_val_ne _ _ (Fin.val_ne_of_ne hpd)]; exact hs4_zero r a b c d e f hpd
         rcases hpad_chk with ⟨qPad, s5, hqPad, ePad, h5Z, h5S, h5R, h5RC, h5SW, h5P, h5zero⟩
-        have h5Acc : s5 vtAcc = [] := h5zero _ (by decide) (by decide) (by decide) (by decide)
-          (by decide) (by decide)
+        have h5Acc : s5 vtAcc = [] := h5zero _ (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl)
+          (vt_ne rfl) (vt_ne rfl)
         by_cases hpbad : (checkPad && (pad != List.replicate pad.length false)) = true
         · simp only [hpbad, ↓reduceIte] at hqPad ⊢; subst hqPad
           exact ⟨s5, sb_weaken (sb_seq1 ec (sb_seq2_0 ep (sb_seq1 erv (sb_seq2_0 hsu
             (sb_seq2_1 ePad (sb_ret 1 s5)))))) (by rw [htake_len]; omega),
             h5Z, h5S, h5Acc,
-            h5zero _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
-            h5zero _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
-            fun r hr => h5zero r (vt_lt12_ne hr (by decide)) (vt_lt12_ne hr (by decide))
-              (vt_lt12_ne hr (by decide)) (vt_lt12_ne hr (by decide))
-              (vt_lt12_ne hr (by decide)) (vt_lt12_ne hr (by decide))⟩
+            h5zero _ (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl),
+            h5zero _ (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl),
+            fun r hr => h5zero r (vt_lt12 hr rfl) (vt_lt12 hr rfl)
+              (vt_lt12 hr rfl) (vt_lt12 hr rfl)
+              (vt_lt12 hr rfl) (vt_lt12 hr rfl)⟩
         · have hpf : (checkPad && (pad != List.replicate pad.length false)) = false := by
             cases h : checkPad && (pad != List.replicate pad.length false)
             · rfl
@@ -1032,12 +1136,12 @@ lemma vtUnpackSlot_spec (checkPad checkX : Bool)
                 hZ', by simpa [h5S] using hS', by simpa [h5Acc] using hAcc',
                 by
                   rw [hArg']
-                  exact h5zero vtArg (by decide) (by decide) (by decide) (by decide)
-                    (by decide) (by decide),
+                  exact h5zero vtArg (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl)
+                    (vt_ne rfl) (vt_ne rfl),
                 by
                   rw [hScr']
-                  exact h5zero vtScr (by decide) (by decide) (by decide) (by decide)
-                    (by decide) (by decide),
+                  exact h5zero vtScr (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl)
+                    (vt_ne rfl) (vt_ne rfl),
                 hLt'⟩
           | some res =>
               rcases res with ⟨x, cert1, cert2, tree1, tree2⟩
@@ -1088,14 +1192,14 @@ private lemma vtBuildEvalArg_spec (b : Bool) {rC rT : Fin 46} (clrX : Bool)
         r ≠ vtX → r ≠ vtD → r ≠ rC → r ≠ rT → r ≠ vtArg → st' r = st r) := by
   have hrc1 : rC ≠ vtCT ∧ rC ≠ vtScr ∧ rC ≠ vtBool ∧ rC ≠ vtBC ∧ rC ≠ vtXBC ∧ rC ≠ vtSD ∧
       rC ≠ vtArg ∧ rC ≠ vtD ∧ rC ≠ vtX ∧ rC ≠ vtS ∧ rC ≠ vtZ ∧ rC ≠ vtRem ∧ rC ≠ vtRCtr ∧ rC ≠ vtSlotW := by
-    rcases h1 with rfl | rfl <;> exact ⟨by decide, by decide, by decide, by decide, by decide,
-      by decide, by decide, by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩
+    rcases h1 with rfl | rfl <;> exact ⟨vt_ne rfl, vt_ne rfl, vt_ne rfl, vt_ne rfl, vt_ne rfl,
+      vt_ne rfl, vt_ne rfl, vt_ne rfl, vt_ne rfl, vt_ne rfl, vt_ne rfl, vt_ne rfl, vt_ne rfl, vt_ne rfl⟩
   have hrt1 : rT ≠ vtCT ∧ rT ≠ vtScr ∧ rT ≠ vtBool ∧ rT ≠ vtBC ∧ rT ≠ vtXBC ∧ rT ≠ vtSD ∧
       rT ≠ vtArg ∧ rT ≠ vtD ∧ rT ≠ vtX ∧ rT ≠ vtS ∧ rT ≠ vtZ ∧ rT ≠ vtRem ∧ rT ≠ vtRCtr ∧ rT ≠ vtSlotW := by
-    rcases h2 with rfl | rfl <;> exact ⟨by decide, by decide, by decide, by decide, by decide,
-      by decide, by decide, by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩
+    rcases h2 with rfl | rfl <;> exact ⟨vt_ne rfl, vt_ne rfl, vt_ne rfl, vt_ne rfl, vt_ne rfl,
+      vt_ne rfl, vt_ne rfl, vt_ne rfl, vt_ne rfl, vt_ne rfl, vt_ne rfl, vt_ne rfl, vt_ne rfl, vt_ne rfl⟩
   have hrct : rC ≠ rT := by
-    rcases h1 with rfl | rfl <;> rcases h2 with rfl | rfl <;> decide
+    rcases h1 with rfl | rfl <;> rcases h2 with rfl | rfl <;> exact vt_ne rfl
   have hrc_ct := hrc1.1
   have hrc_scr := hrc1.2.1
   have hrc_bl := hrc1.2.2.1
@@ -1125,62 +1229,62 @@ private lemma vtBuildEvalArg_spec (b : Bool) {rC rT : Fin 46} (clrX : Bool)
   have hrt_rc := hrt1.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hrt_sw := hrt1.2.2.2.2.2.2.2.2.2.2.2.2.2
   rcases hEmpty with ⟨hCT, hBl, hBC, hXBC, hSD, hArg, hScr⟩
-  have e1 := sb_packPair hrc_ct hrc_scr hrt_ct hrt_scr (by decide) st hScr
+  have e1 := sb_packPair hrc_ct hrc_scr hrt_ct hrt_scr (vt_ne rfl) st hScr
   rw [hC, hT, hCT, List.append_nil] at e1
   let s1 := sbUpd st vtCT (pairPacket cert tree)
   have e2 := sb_pushWord (k := 46) vtBool [b] s1
-  have hs1_bl : s1 vtBool = [] := by dsimp [s1]; rw [sbUpd_val_ne _ _ (by decide), hBl]
+  have hs1_bl : s1 vtBool = [] := by dsimp [s1]; rw [vt_upd_ne _ _ rfl, hBl]
   rw [hs1_bl, List.append_nil] at e2
   let s2 := sbUpd s1 vtBool [b]
   have e3 := sb_packPair (k := 46) (u := vtBool) (r_v := vtCT) (out := vtBC) (scr := vtScr)
-    (by decide) (by decide) (by decide) (by decide) (by decide) s2
-    (by dsimp [s2, s1]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), hScr])
+    (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) s2
+    (by dsimp [s2, s1]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, hScr])
   have hs2_bl : s2 vtBool = [b] := by dsimp [s2]; rw [sbUpd_self]
   have hs2_ct : s2 vtCT = pairPacket cert tree := by
-    dsimp [s2, s1]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_self]
+    dsimp [s2, s1]; rw [vt_upd_ne _ _ rfl, sbUpd_self]
   have hs2_bc : s2 vtBC = [] := by
-    dsimp [s2, s1]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), hBC]
+    dsimp [s2, s1]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, hBC]
   rw [hs2_bl, hs2_ct, hs2_bc, List.append_nil] at e3
   let s3 := sbUpd s2 vtBC (pairPacket [b] (pairPacket cert tree))
   have e4 := sb_packPair (k := 46) (u := vtX) (r_v := vtBC) (out := vtXBC) (scr := vtScr)
-    (by decide) (by decide) (by decide) (by decide) (by decide) s3
-    (by dsimp [s3, s2, s1]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-      sbUpd_val_ne _ _ (by decide), hScr])
+    (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) s3
+    (by dsimp [s3, s2, s1]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+      vt_upd_ne _ _ rfl, hScr])
   have hs3_x : s3 vtX = x := by
-    dsimp [s3, s2, s1]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-      sbUpd_val_ne _ _ (by decide), hX]
+    dsimp [s3, s2, s1]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+      vt_upd_ne _ _ rfl, hX]
   have hs3_bc : s3 vtBC = pairPacket [b] (pairPacket cert tree) := by dsimp [s3]; rw [sbUpd_self]
   have hs3_xbc : s3 vtXBC = [] := by
-    dsimp [s3, s2, s1]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-      sbUpd_val_ne _ _ (by decide), hXBC]
+    dsimp [s3, s2, s1]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+      vt_upd_ne _ _ rfl, hXBC]
   rw [hs3_x, hs3_bc, hs3_xbc, List.append_nil] at e4
   let s4 := sbUpd s3 vtXBC (pairPacket x (pairPacket [b] (pairPacket cert tree)))
   have e5 := sb_packPair (k := 46) (u := vtS) (r_v := vtD) (out := vtSD) (scr := vtScr)
-    (by decide) (by decide) (by decide) (by decide) (by decide) s4
-    (by dsimp [s4, s3, s2, s1]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-      sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), hScr])
+    (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) s4
+    (by dsimp [s4, s3, s2, s1]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+      vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, hScr])
   have hs4_s : s4 vtS = sEnc := by
-    dsimp [s4, s3, s2, s1]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-      sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), hS]
+    dsimp [s4, s3, s2, s1]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+      vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, hS]
   have hs4_d : s4 vtD = dEnc := by
-    dsimp [s4, s3, s2, s1]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-      sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), hD]
+    dsimp [s4, s3, s2, s1]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+      vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, hD]
   have hs4_sd : s4 vtSD = [] := by
-    dsimp [s4, s3, s2, s1]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-      sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), hSD]
+    dsimp [s4, s3, s2, s1]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+      vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, hSD]
   rw [hs4_s, hs4_d, hs4_sd, List.append_nil] at e5
   let s5 := sbUpd s4 vtSD (pairPacket sEnc dEnc)
   have e6 := sb_packPair (k := 46) (u := vtSD) (r_v := vtXBC) (out := vtArg) (scr := vtScr)
-    (by decide) (by decide) (by decide) (by decide) (by decide) s5
-    (by dsimp [s5, s4, s3, s2, s1]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-      sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), hScr])
+    (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) s5
+    (by dsimp [s5, s4, s3, s2, s1]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+      vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, hScr])
   have hs5_sd : s5 vtSD = pairPacket sEnc dEnc := by dsimp [s5]; rw [sbUpd_self]
   have hs5_xbc : s5 vtXBC = pairPacket x (pairPacket [b] (pairPacket cert tree)) := by
-    dsimp [s5]; rw [sbUpd_val_ne _ _ (by decide)]
+    dsimp [s5]; rw [vt_upd_ne _ _ rfl]
     dsimp [s4]; rw [sbUpd_self]
   have hs5_arg : s5 vtArg = [] := by
-    dsimp [s5, s4, s3, s2, s1]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-      sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), hArg]
+    dsimp [s5, s4, s3, s2, s1]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+      vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, hArg]
   rw [hs5_sd, hs5_xbc, hs5_arg, List.append_nil] at e6
   let s6 := sbUpd s5 vtArg (pairPacket (pairPacket sEnc dEnc)
     (pairPacket x (pairPacket [b] (pairPacket cert tree))))
@@ -1201,25 +1305,25 @@ private lemma vtBuildEvalArg_spec (b : Bool) {rC rT : Fin 46} (clrX : Bool)
   have c8 := sb_clear rT sc7
   let sc8 := sbUpd sc7 rT []
   have hlen_ct : (s6 vtCT).length = (pairPacket cert tree).length := by
-    dsimp [s6, s5, s4, s3]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-      sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), hs2_ct]
+    dsimp [s6, s5, s4, s3]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+      vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, hs2_ct]
   have hlen_bl : (sc1 vtBool).length = 1 := by
-    dsimp [sc1, s6, s5, s4, s3]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-      sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), hs2_bl]
+    dsimp [sc1, s6, s5, s4, s3]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+      vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, hs2_bl]
     rfl
   have hlen_bc : (sc2 vtBC).length = (pairPacket [b] (pairPacket cert tree)).length := by
-    dsimp [sc2, sc1, s6, s5, s4]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-      sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), hs3_bc]
+    dsimp [sc2, sc1, s6, s5, s4]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+      vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, hs3_bc]
   have hlen_xbc : (sc3 vtXBC).length = (pairPacket x (pairPacket [b] (pairPacket cert tree))).length := by
-    dsimp [sc3, sc2, sc1, s6]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-      sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), hs5_xbc]
+    dsimp [sc3, sc2, sc1, s6]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+      vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, hs5_xbc]
   have hlen_sd : (sc4 vtSD).length = (pairPacket sEnc dEnc).length := by
-    dsimp [sc4, sc3, sc2, sc1, s6]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-      sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), hs5_sd]
+    dsimp [sc4, sc3, sc2, sc1, s6]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+      vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, hs5_sd]
   have hlen_d : (sc5 vtD).length = dEnc.length := by
-    dsimp [sc5, sc4, sc3, sc2, sc1, s6, s5]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-      sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-      sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), hs4_d]
+    dsimp [sc5, sc4, sc3, sc2, sc1, s6, s5]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+      vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+      vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, hs4_d]
   have hlen_c : (sc6 rC).length = cert.length := by
     dsimp [sc6, sc5, sc4, sc3, sc2, sc1, s6, s5, s4, s3, s2, s1]
     rw [sbUpd_val_ne _ _ (Fin.val_ne_of_ne hrc_d), sbUpd_val_ne _ _ (Fin.val_ne_of_ne hrc_sd),
@@ -1241,9 +1345,9 @@ private lemma vtBuildEvalArg_spec (b : Bool) {rC rT : Fin 46} (clrX : Bool)
     dsimp [sc8, sc7, sc6, sc5, sc4, sc3, sc2, sc1, s6, s5, s4]
     rw [sbUpd_val_ne _ _ (Fin.val_ne_of_ne hrt_x.symm),
       sbUpd_val_ne _ _ (Fin.val_ne_of_ne hrc_x.symm),
-      sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-      sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-      sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), hs3_x]
+      vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+      vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+      vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, hs3_x]
   have eFin : ∃ st', SB (if clrX then sbClear 46 vtX else .nop) sc8 0 st' (2 * x.length + 2) ∧
       st' vtX = (if clrX then [] else x) ∧
       (∀ r : Fin 46, r ≠ vtX → st' r = sc8 r) := by
@@ -1279,71 +1383,71 @@ private lemma vtBuildEvalArg_spec (b : Bool) {rC rT : Fin 46} (clrX : Bool)
     dsimp [sc8, sc7, sc6, sc5, sc4, sc3, sc2, sc1, s6]
     rw [sbUpd_val_ne _ _ (Fin.val_ne_of_ne hrt_arg.symm),
       sbUpd_val_ne _ _ (Fin.val_ne_of_ne hrc_arg.symm),
-      sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-      sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
+      vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+      vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
       sbUpd_self]
   refine ⟨st', h_all, ?_, ?_, ?_, ?_, ?_, ?_, hX', ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [hOtherX vtArg (by decide), hsc8_arg]
-  · rw [hOtherX vtS (by decide), hsc8_keep vtS (by decide) hrc_s.symm
-      hrt_s.symm (by decide) (by decide) (by decide) (by decide) (by decide) (by decide), hS]
-  · rw [hOtherX vtZ (by decide), hsc8_keep vtZ (by decide) hrc_z.symm
-      hrt_z.symm (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]
-  · rw [hOtherX vtRem (by decide), hsc8_keep vtRem (by decide) hrc_rem.symm
-      hrt_rem.symm (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]
-  · rw [hOtherX vtRCtr (by decide), hsc8_keep vtRCtr (by decide) hrc_rc.symm
-      hrt_rc.symm (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]
-  · rw [hOtherX vtSlotW (by decide), hsc8_keep vtSlotW (by decide) hrc_sw.symm
-      hrt_sw.symm (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]
-  · rw [hOtherX vtD (by decide)]; dsimp [sc8, sc7, sc6]; rw [sbUpd_val_ne _ _ (Fin.val_ne_of_ne hrt_d.symm),
+  · rw [hOtherX vtArg (vt_ne rfl), hsc8_arg]
+  · rw [hOtherX vtS (vt_ne rfl), hsc8_keep vtS (vt_ne rfl) hrc_s.symm
+      hrt_s.symm (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl), hS]
+  · rw [hOtherX vtZ (vt_ne rfl), hsc8_keep vtZ (vt_ne rfl) hrc_z.symm
+      hrt_z.symm (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl)]
+  · rw [hOtherX vtRem (vt_ne rfl), hsc8_keep vtRem (vt_ne rfl) hrc_rem.symm
+      hrt_rem.symm (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl)]
+  · rw [hOtherX vtRCtr (vt_ne rfl), hsc8_keep vtRCtr (vt_ne rfl) hrc_rc.symm
+      hrt_rc.symm (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl)]
+  · rw [hOtherX vtSlotW (vt_ne rfl), hsc8_keep vtSlotW (vt_ne rfl) hrc_sw.symm
+      hrt_sw.symm (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl)]
+  · rw [hOtherX vtD (vt_ne rfl)]; dsimp [sc8, sc7, sc6]; rw [sbUpd_val_ne _ _ (Fin.val_ne_of_ne hrt_d.symm),
       sbUpd_val_ne _ _ (Fin.val_ne_of_ne hrc_d.symm), sbUpd_self]
   · rw [hOtherX rC hrc_x]; dsimp [sc8, sc7]; rw [sbUpd_val_ne _ _ (Fin.val_ne_of_ne hrct), sbUpd_self]
   · rw [hOtherX rT hrt_x]; dsimp [sc8]; rw [sbUpd_self]
-  · rw [hOtherX vtCT (by decide)]; dsimp [sc8, sc7, sc6, sc5, sc4, sc3, sc2, sc1]
+  · rw [hOtherX vtCT (vt_ne rfl)]; dsimp [sc8, sc7, sc6, sc5, sc4, sc3, sc2, sc1]
     rw [sbUpd_val_ne _ _ (Fin.val_ne_of_ne hrt_ct.symm), sbUpd_val_ne _ _ (Fin.val_ne_of_ne hrc_ct.symm),
-      sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-      sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_self]
-  · rw [hOtherX vtBool (by decide)]; dsimp [sc8, sc7, sc6, sc5, sc4, sc3, sc2]
+      vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+      vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, sbUpd_self]
+  · rw [hOtherX vtBool (vt_ne rfl)]; dsimp [sc8, sc7, sc6, sc5, sc4, sc3, sc2]
     rw [sbUpd_val_ne _ _ (Fin.val_ne_of_ne hrt_bl.symm), sbUpd_val_ne _ _ (Fin.val_ne_of_ne hrc_bl.symm),
-      sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-      sbUpd_val_ne _ _ (by decide), sbUpd_self]
-  · rw [hOtherX vtBC (by decide)]; dsimp [sc8, sc7, sc6, sc5, sc4, sc3]
+      vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+      vt_upd_ne _ _ rfl, sbUpd_self]
+  · rw [hOtherX vtBC (vt_ne rfl)]; dsimp [sc8, sc7, sc6, sc5, sc4, sc3]
     rw [sbUpd_val_ne _ _ (Fin.val_ne_of_ne hrt_bc.symm), sbUpd_val_ne _ _ (Fin.val_ne_of_ne hrc_bc.symm),
-      sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_self]
-  · rw [hOtherX vtXBC (by decide)]; dsimp [sc8, sc7, sc6, sc5, sc4]
+      vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, sbUpd_self]
+  · rw [hOtherX vtXBC (vt_ne rfl)]; dsimp [sc8, sc7, sc6, sc5, sc4]
     rw [sbUpd_val_ne _ _ (Fin.val_ne_of_ne hrt_xbc.symm), sbUpd_val_ne _ _ (Fin.val_ne_of_ne hrc_xbc.symm),
-      sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_self]
-  · rw [hOtherX vtSD (by decide)]; dsimp [sc8, sc7, sc6, sc5]
+      vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, sbUpd_self]
+  · rw [hOtherX vtSD (vt_ne rfl)]; dsimp [sc8, sc7, sc6, sc5]
     rw [sbUpd_val_ne _ _ (Fin.val_ne_of_ne hrt_sd.symm),
-      sbUpd_val_ne _ _ (Fin.val_ne_of_ne hrc_sd.symm), sbUpd_val_ne _ _ (by decide), sbUpd_self]
-  · rw [hOtherX vtScr (by decide), hsc8_keep vtScr (by decide) hrc_scr.symm hrt_scr.symm
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide), hScr]
+      sbUpd_val_ne _ _ (Fin.val_ne_of_ne hrc_sd.symm), vt_upd_ne _ _ rfl, sbUpd_self]
+  · rw [hOtherX vtScr (vt_ne rfl), hsc8_keep vtScr (vt_ne rfl) hrc_scr.symm hrt_scr.symm
+      (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl), hScr]
   · intro r ha hb hc hd he hf hg hh hi hj
     by_cases hct : r = vtCT
-    · rw [hct, hCT, hOtherX vtCT (by decide)]; dsimp [sc8, sc7, sc6, sc5, sc4, sc3, sc2, sc1]
+    · rw [hct, hCT, hOtherX vtCT (vt_ne rfl)]; dsimp [sc8, sc7, sc6, sc5, sc4, sc3, sc2, sc1]
       rw [sbUpd_val_ne _ _ (Fin.val_ne_of_ne hrt_ct.symm),
-        sbUpd_val_ne _ _ (Fin.val_ne_of_ne hrc_ct.symm), sbUpd_val_ne _ _ (by decide),
-        sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-        sbUpd_val_ne _ _ (by decide), sbUpd_self]
+        sbUpd_val_ne _ _ (Fin.val_ne_of_ne hrc_ct.symm), vt_upd_ne _ _ rfl,
+        vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+        vt_upd_ne _ _ rfl, sbUpd_self]
     · by_cases hbl : r = vtBool
-      · rw [hbl, hBl, hOtherX vtBool (by decide)]; dsimp [sc8, sc7, sc6, sc5, sc4, sc3, sc2]
+      · rw [hbl, hBl, hOtherX vtBool (vt_ne rfl)]; dsimp [sc8, sc7, sc6, sc5, sc4, sc3, sc2]
         rw [sbUpd_val_ne _ _ (Fin.val_ne_of_ne hrt_bl.symm),
-          sbUpd_val_ne _ _ (Fin.val_ne_of_ne hrc_bl.symm), sbUpd_val_ne _ _ (by decide),
-          sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
+          sbUpd_val_ne _ _ (Fin.val_ne_of_ne hrc_bl.symm), vt_upd_ne _ _ rfl,
+          vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
           sbUpd_self]
       · by_cases hbc : r = vtBC
-        · rw [hbc, hBC, hOtherX vtBC (by decide)]; dsimp [sc8, sc7, sc6, sc5, sc4, sc3]
+        · rw [hbc, hBC, hOtherX vtBC (vt_ne rfl)]; dsimp [sc8, sc7, sc6, sc5, sc4, sc3]
           rw [sbUpd_val_ne _ _ (Fin.val_ne_of_ne hrt_bc.symm),
-            sbUpd_val_ne _ _ (Fin.val_ne_of_ne hrc_bc.symm), sbUpd_val_ne _ _ (by decide),
-            sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_self]
+            sbUpd_val_ne _ _ (Fin.val_ne_of_ne hrc_bc.symm), vt_upd_ne _ _ rfl,
+            vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, sbUpd_self]
         · by_cases hxbc : r = vtXBC
-          · rw [hxbc, hXBC, hOtherX vtXBC (by decide)]; dsimp [sc8, sc7, sc6, sc5, sc4]
+          · rw [hxbc, hXBC, hOtherX vtXBC (vt_ne rfl)]; dsimp [sc8, sc7, sc6, sc5, sc4]
             rw [sbUpd_val_ne _ _ (Fin.val_ne_of_ne hrt_xbc.symm),
-              sbUpd_val_ne _ _ (Fin.val_ne_of_ne hrc_xbc.symm), sbUpd_val_ne _ _ (by decide),
-              sbUpd_val_ne _ _ (by decide), sbUpd_self]
+              sbUpd_val_ne _ _ (Fin.val_ne_of_ne hrc_xbc.symm), vt_upd_ne _ _ rfl,
+              vt_upd_ne _ _ rfl, sbUpd_self]
           · by_cases hsd : r = vtSD
-            · rw [hsd, hSD, hOtherX vtSD (by decide)]; dsimp [sc8, sc7, sc6, sc5]
+            · rw [hsd, hSD, hOtherX vtSD (vt_ne rfl)]; dsimp [sc8, sc7, sc6, sc5]
               rw [sbUpd_val_ne _ _ (Fin.val_ne_of_ne hrt_sd.symm),
-                sbUpd_val_ne _ _ (Fin.val_ne_of_ne hrc_sd.symm), sbUpd_val_ne _ _ (by decide),
+                sbUpd_val_ne _ _ (Fin.val_ne_of_ne hrc_sd.symm), vt_upd_ne _ _ rfl,
                 sbUpd_self]
             · rw [hOtherX r hf]
               exact hsc8_keep r hg hh hi hct hbl hbc hxbc hsd hj
@@ -1360,17 +1464,17 @@ lemma vtMoveClearArg_spec (st : SBState 46) (dEnc arg : Word)
       st' vtD = dEnc ∧ st' vtOut = [] ∧ st' vtArg = [] ∧
       ∀ r : Fin 46, r ≠ vtOut → r ≠ vtD → r ≠ vtArg → st' r = st r := by
   have e1 := sb_moveWord (k := 46) (src := vtOut) (dst := vtD) (scr := vtScr)
-    (by decide) (by decide) (by decide) st hD hScr
+    (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) st hD hScr
   rw [hOut] at e1
   let s1 := sbUpd (sbUpd st vtOut []) vtD dEnc
   have e2 := sb_clear vtArg s1
   have hs1_arg : s1 vtArg = arg := by
-    dsimp [s1]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), hArg]
+    dsimp [s1]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, hArg]
   rw [hs1_arg] at e2
   let s2 := sbUpd s1 vtArg []
   refine ⟨s2, sb_weaken (sb_seq1 e1 e2) (by omega), ?_, ?_, by simp [s2], fun r h1 h2 h3 => ?_⟩
-  · dsimp [s2, s1]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_self]
-  · dsimp [s2, s1]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_self]
+  · dsimp [s2, s1]; rw [vt_upd_ne _ _ rfl, sbUpd_self]
+  · dsimp [s2, s1]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, sbUpd_self]
   · dsimp [s2, s1]; rw [sbUpd_val_ne _ _ (Fin.val_ne_of_ne h3),
       sbUpd_val_ne _ _ (Fin.val_ne_of_ne h2), sbUpd_val_ne _ _ (Fin.val_ne_of_ne h1)]
 
@@ -1390,26 +1494,26 @@ lemma vtPrepZipArg_spec (st : SBState 46) (d2Enc sEnc arg : Word)
   rw [hArg] at e1
   let s1 := sbUpd st vtArg []
   have e2 := sb_packPair (k := 46) (u := vtOut) (r_v := vtS) (out := vtArg) (scr := vtScr)
-    (by decide) (by decide) (by decide) (by decide) (by decide) s1
-    (by dsimp [s1]; rw [sbUpd_val_ne _ _ (by decide), hScr])
-  have hs1_out : s1 vtOut = d2Enc := by dsimp [s1]; rw [sbUpd_val_ne _ _ (by decide), hOut]
-  have hs1_s : s1 vtS = sEnc := by dsimp [s1]; rw [sbUpd_val_ne _ _ (by decide), hS]
+    (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) s1
+    (by dsimp [s1]; rw [vt_upd_ne _ _ rfl, hScr])
+  have hs1_out : s1 vtOut = d2Enc := by dsimp [s1]; rw [vt_upd_ne _ _ rfl, hOut]
+  have hs1_s : s1 vtS = sEnc := by dsimp [s1]; rw [vt_upd_ne _ _ rfl, hS]
   have hs1_arg : s1 vtArg = [] := by dsimp [s1]; rw [sbUpd_self]
   rw [hs1_out, hs1_s, hs1_arg, List.append_nil] at e2
   let s2 := sbUpd s1 vtArg (pairPacket d2Enc sEnc)
   have e3 := sb_clear vtOut s2
-  have hs2_out : s2 vtOut = d2Enc := by dsimp [s2]; rw [sbUpd_val_ne _ _ (by decide), hs1_out]
+  have hs2_out : s2 vtOut = d2Enc := by dsimp [s2]; rw [vt_upd_ne _ _ rfl, hs1_out]
   rw [hs2_out] at e3
   let s3 := sbUpd s2 vtOut []
   have e4 := sb_clear vtS s3
   have hs3_s : s3 vtS = sEnc := by
-    dsimp [s3, s2]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), hs1_s]
+    dsimp [s3, s2]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, hs1_s]
   rw [hs3_s] at e4
   let s4 := sbUpd s3 vtS []
   refine ⟨s4, sb_weaken (sb_seq1 e1 (sb_seq1 e2 (sb_seq1 e3 e4))) (by omega), ?_, ?_, by simp [s4],
     fun r h1 h2 h3 => ?_⟩
-  · dsimp [s4, s3, s2]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_self]
-  · dsimp [s4, s3]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_self]
+  · dsimp [s4, s3, s2]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, sbUpd_self]
+  · dsimp [s4, s3]; rw [vt_upd_ne _ _ rfl, sbUpd_self]
   · dsimp [s4, s3, s2, s1]; rw [sbUpd_val_ne _ _ (Fin.val_ne_of_ne h2),
       sbUpd_val_ne _ _ (Fin.val_ne_of_ne h1), sbUpd_val_ne _ _ (Fin.val_ne_of_ne h3),
       sbUpd_val_ne _ _ (Fin.val_ne_of_ne h3)]
@@ -1426,17 +1530,17 @@ lemma vtFinishZip_spec (st : SBState 46) (sNext arg : Word)
       st' vtS = sNext ∧ st' vtOut = [] ∧ st' vtArg = [] ∧
       ∀ r : Fin 46, r ≠ vtOut → r ≠ vtS → r ≠ vtArg → st' r = st r := by
   have e1 := sb_moveWord (k := 46) (src := vtOut) (dst := vtS) (scr := vtScr)
-    (by decide) (by decide) (by decide) st hS hScr
+    (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) st hS hScr
   rw [hOut] at e1
   let s1 := sbUpd (sbUpd st vtOut []) vtS sNext
   have e2 := sb_clear vtArg s1
   have hs1_arg : s1 vtArg = arg := by
-    dsimp [s1]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), hArg]
+    dsimp [s1]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, hArg]
   rw [hs1_arg] at e2
   let s2 := sbUpd s1 vtArg []
   refine ⟨s2, sb_weaken (sb_seq1 e1 e2) (by omega), ?_, ?_, by simp [s2], fun r h1 h2 h3 => ?_⟩
-  · dsimp [s2, s1]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_self]
-  · dsimp [s2, s1]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_self]
+  · dsimp [s2, s1]; rw [vt_upd_ne _ _ rfl, sbUpd_self]
+  · dsimp [s2, s1]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, sbUpd_self]
   · dsimp [s2, s1]; rw [sbUpd_val_ne _ _ (Fin.val_ne_of_ne h3),
       sbUpd_val_ne _ _ (Fin.val_ne_of_ne h2), sbUpd_val_ne _ _ (Fin.val_ne_of_ne h1)]
 
@@ -1486,6 +1590,19 @@ lemma vtArg_poly_cost (C D len maxArg cArg kArg M : Nat)
   calc C * (len + 2) ^ D ≤ C * (cArg ^ D * M ^ (kArg * D)) := Nat.mul_le_mul_left _ h2
     _ = C * cArg ^ D * M ^ (D * kArg) := by rw [Nat.mul_comm kArg D, Nat.mul_assoc]
 
+private lemma vtCall_cost_le (C D maxD len cArgMax kArgMax M D_step : Nat)
+    (hM1 : 1 ≤ M) (hc : 1 ≤ cArgMax) (hlen : len + 2 ≤ cArgMax * M ^ kArgMax)
+    (hD : D ≤ maxD) (hDk : maxD * kArgMax ≤ D_step) :
+    C * (len + 2) ^ D ≤ C * cArgMax ^ maxD * M ^ D_step := by
+  have ha := vtArg_poly_cost C D len (cArgMax * M ^ kArgMax) cArgMax kArgMax M hlen le_rfl hM1
+  have hCD : cArgMax ^ D ≤ cArgMax ^ maxD := Nat.pow_le_pow_right hc hD
+  have hMD : M ^ (D * kArgMax) ≤ M ^ D_step :=
+    Nat.pow_le_pow_right hM1 (le_trans (Nat.mul_le_mul_right kArgMax hD) hDk)
+  calc C * (len + 2) ^ D ≤ C * cArgMax ^ D * M ^ (D * kArgMax) := ha
+    _ = C * (cArgMax ^ D * M ^ (D * kArgMax)) := Nat.mul_assoc _ _ _
+    _ ≤ C * (cArgMax ^ maxD * M ^ D_step) := Nat.mul_le_mul_left _ (Nat.mul_le_mul hCD hMD)
+    _ = C * cArgMax ^ maxD * M ^ D_step := (Nat.mul_assoc _ _ _).symm
+
 /-- Inductive loop invariant for `vtRunEvalRoundStep` over `R` rounds inside `compileOptVerifyTower`. -/
 private lemma vtVerifyLoop_spec (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Nat)
     (M_top : ClockedOracleMachine) (tower : List OUPTowerLevel)
@@ -1530,8 +1647,8 @@ private lemma vtVerifyLoop_spec (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Na
   induction r with
       | zero =>
           intro Slist rem sa _ _ hrem _ hCl
-          have eaf := sb_allFalseDestr (k := 46) (rIn := vtRem) (rFlag := vtFlag) (by decide) sa
-            (vtClean_other hCl (by decide) (by decide) (by decide) (by decide) (by decide))
+          have eaf := sb_allFalseDestr (k := 46) (rIn := vtRem) (rFlag := vtFlag) (vt_ne rfl) sa
+            (vtClean_other_b hCl rfl)
           rw [hCl.2.2.1] at eaf
           cases haf : decide (rem = List.replicate rem.length false) with
           | false =>
@@ -1544,16 +1661,11 @@ private lemma vtVerifyLoop_spec (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Na
                   (sbUpd sa vtRem []) (3 * rem.length + 7) :=
                 sb_weaken (sb_ifPop_empty hCl.2.2.2.1 (sb_seq2_1 eaf (sb_ret 0 _))) (by omega)
               refine ⟨sbUpd sa vtRem [], sb_weaken (sb_loop_exit eStep) ?_, ?_⟩
-              · have h2M : 3 * rem.length + 7 ≤ 10 * M := by dsimp [M]; omega
-                have hM_D : M ≤ M ^ D_step :=
-                  calc M = M ^ 1 := (Nat.pow_one M).symm
-                    _ ≤ M ^ D_step := Nat.pow_le_pow_right hM1
-                        (by dsimp [D_step]; exact Nat.mul_pos (by omega) (by omega))
-                have h100 : 10 ≤ C_step := by dsimp [C_step]; omega
-                have hmul : C_step * M ^ D_step ≤ (0 + 1) * (C_step * M ^ D_step) + 2 := by omega
-                nlinarith only [h2M, hM_D, h100, hmul]
-              · rw [sbUpd_val_ne _ _ (by decide)]
-                exact vtClean_other hCl (by decide) (by decide) (by decide) (by decide) (by decide)
+              · have hM_D : M ≤ M ^ D_step := le_trans (Nat.pow_one M).ge
+                  (Nat.pow_le_pow_right hM1 (by dsimp [D_step]; exact Nat.mul_pos (by omega) (by omega)))
+                exact vt_rem_cost_le (by dsimp [M]; omega) (by dsimp [C_step]; omega) hM_D
+              · rw [vt_upd_ne _ _ rfl]
+                exact vtClean_other_b hCl rfl
           | true =>
               have hvr : verifyTowerRounds p₀ ct₀ kt₀ M_top tower n slotW 0 Slist rem = true := by
                 simp only [verifyTowerRounds]
@@ -1563,8 +1675,8 @@ private lemma vtVerifyLoop_spec (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Na
               let sb1 := sbUpd sa vtRem []
               have epw := sb_pushWord (k := 46) vtAcc [true] sb1
               have hsb1_acc : sb1 vtAcc = [] := by
-                dsimp [sb1]; rw [sbUpd_val_ne _ _ (by decide)]
-                exact vtClean_other hCl (by decide) (by decide) (by decide) (by decide) (by decide)
+                dsimp [sb1]; rw [vt_upd_ne _ _ rfl]
+                exact vtClean_other_b hCl rfl
               rw [hsb1_acc, List.append_nil] at epw
               simp only [List.length_singleton] at epw
               have eStep : SB (vtRunEvalRoundStep pE cE kE pZ cZ kZ tower.length) sa 0
@@ -1572,14 +1684,9 @@ private lemma vtVerifyLoop_spec (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Na
                 sb_weaken (sb_ifPop_empty hCl.2.2.2.1 (sb_seq2_0 eaf (sb_seq1 epw (sb_ret 0 _))))
                   (by omega)
               refine ⟨sbUpd sb1 vtAcc [true], sb_weaken (sb_loop_exit eStep) ?_, ?_⟩
-              · have h2M : 3 * rem.length + 12 ≤ 10 * M := by dsimp [M]; omega
-                have hM_D : M ≤ M ^ D_step :=
-                  calc M = M ^ 1 := (Nat.pow_one M).symm
-                    _ ≤ M ^ D_step := Nat.pow_le_pow_right hM1
-                        (by dsimp [D_step]; exact Nat.mul_pos (by omega) (by omega))
-                have h100 : 10 ≤ C_step := by dsimp [C_step]; omega
-                have hmul : C_step * M ^ D_step ≤ (0 + 1) * (C_step * M ^ D_step) + 2 := by omega
-                nlinarith only [h2M, hM_D, h100, hmul]
+              · have hM_D : M ≤ M ^ D_step := le_trans (Nat.pow_one M).ge
+                  (Nat.pow_le_pow_right hM1 (by dsimp [D_step]; exact Nat.mul_pos (by omega) (by omega)))
+                exact vt_rem_cost_le (by dsimp [M]; omega) (by dsimp [C_step]; omega) hM_D
               · simp
       | succ r ih =>
           intro Slist rem sa hr hSlen hrem hSbd hCl
@@ -1594,10 +1701,10 @@ private lemma vtVerifyLoop_spec (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Na
           have hsa1_clean : VTClean z (encTowerS Slist) rem (List.replicate r true)
               (List.replicate slotW true) sa1 := by
             refine ⟨?_, ?_, ?_, by simp [sa1], ?_, ?_⟩
-            · dsimp [sa1]; rw [sbUpd_val_ne _ _ (by decide), hCl.1]
-            · dsimp [sa1]; rw [sbUpd_val_ne _ _ (by decide), hCl.2.1]
-            · dsimp [sa1]; rw [sbUpd_val_ne _ _ (by decide), hCl.2.2.1]
-            · dsimp [sa1]; rw [sbUpd_val_ne _ _ (by decide), hCl.2.2.2.2.1]
+            · dsimp [sa1]; rw [vt_upd_ne _ _ rfl, hCl.1]
+            · dsimp [sa1]; rw [vt_upd_ne _ _ rfl, hCl.2.1]
+            · dsimp [sa1]; rw [vt_upd_ne _ _ rfl, hCl.2.2.1]
+            · dsimp [sa1]; rw [vt_upd_ne _ _ rfl, hCl.2.2.2.2.1]
             · intro r' a' b' c' d' e'
               dsimp [sa1]; rw [sbUpd_val_ne _ _ (Fin.val_ne_of_ne d')]
               exact hCl.2.2.2.2.2 r' a' b' c' d' e'
@@ -1610,20 +1717,16 @@ private lemma vtVerifyLoop_spec (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Na
                 sb_weaken (sb_ifPop_true hrctr (sb_ifPop_empty hsa1_clean.2.2.1 (sb_ret 0 sa1)))
                   (by omega)
               refine ⟨sa1, sb_weaken (sb_loop_exit eStep) ?_, ?_⟩
-              · have h10 : 10 ≤ C_step := by dsimp [C_step]; omega
-                have hmul : C_step * M ^ D_step ≤ (r + 1 + 1) * (C_step * M ^ D_step) + 2 :=
-                  le_trans (Nat.le_mul_of_pos_left _ (Nat.succ_pos (r + 1))) (Nat.le_add_right _ 2)
-                nlinarith only [h10, h1M, hmul]
-              · exact vtClean_other hsa1_clean (by decide) (by decide) (by decide) (by decide) (by decide)
+              · exact vt_rem_cost_le (by dsimp [M]; omega) (by dsimp [C_step]; omega) hM_D
+              · exact vtClean_other_b hsa1_clean rfl
           | cons b remRest =>
               cases b with
               | false =>
                   let sa2 := sbUpd sa1 vtRem remRest
                   have eaf := sb_allFalseDestr (k := 46) (rIn := vtRem) (rFlag := vtFlag)
-                    (by decide) sa2 (by
-                      dsimp [sa2]; rw [sbUpd_val_ne _ _ (by decide)]
-                      exact vtClean_other hsa1_clean (by decide) (by decide) (by decide) (by decide)
-                        (by decide))
+                    (vt_ne rfl) sa2 (by
+                      dsimp [sa2]; rw [vt_upd_ne _ _ rfl]
+                      exact vtClean_other_b hsa1_clean rfl)
                   have hsa2_rem : sa2 vtRem = remRest := by dsimp [sa2]; rw [sbUpd_self]
                   rw [hsa2_rem] at eaf
                   cases haf : decide (remRest = List.replicate remRest.length false) with
@@ -1641,13 +1744,9 @@ private lemma vtVerifyLoop_spec (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Na
                       refine ⟨sbUpd sa2 vtRem [], sb_weaken (sb_loop_exit eStep) ?_, ?_⟩
                       · have h2M : 3 * remRest.length + 10 ≤ 10 * M := by
                           simp only [List.length_cons] at hrem; dsimp [M]; omega
-                        have h100 : 10 ≤ C_step := by dsimp [C_step]; omega
-                        have hmul : C_step * M ^ D_step ≤ (r + 1 + 1) * (C_step * M ^ D_step) + 2 :=
-                          le_trans (Nat.le_mul_of_pos_left _ (Nat.succ_pos (r + 1))) (Nat.le_add_right _ 2)
-                        nlinarith only [h2M, hM_D, h100, hmul]
-                      · dsimp [sa2]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide)]
-                        exact vtClean_other hsa1_clean (by decide) (by decide) (by decide)
-                          (by decide) (by decide)
+                        exact vt_rem_cost_le h2M (by dsimp [C_step]; omega) hM_D
+                      · dsimp [sa2]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl]
+                        exact vtClean_other_b hsa1_clean rfl
                   | true =>
                       have hvr : verifyTowerRounds p₀ ct₀ kt₀ M_top tower n slotW
                           (r + 1) Slist (false :: remRest) = true := by
@@ -1658,9 +1757,8 @@ private lemma vtVerifyLoop_spec (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Na
                       let sa3 := sbUpd sa2 vtRem []
                       have epw := sb_pushWord (k := 46) vtAcc [true] sa3
                       have hsa3_acc : sa3 vtAcc = [] := by
-                        dsimp [sa3, sa2]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide)]
-                        exact vtClean_other hsa1_clean (by decide) (by decide) (by decide)
-                          (by decide) (by decide)
+                        dsimp [sa3, sa2]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl]
+                        exact vtClean_other_b hsa1_clean rfl
                       rw [hsa3_acc, List.append_nil] at epw
                       simp only [List.length_singleton] at epw
                       have eStep : SB (vtRunEvalRoundStep pE cE kE pZ cZ kZ tower.length) sa 0
@@ -1670,20 +1768,17 @@ private lemma vtVerifyLoop_spec (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Na
                       refine ⟨sbUpd sa3 vtAcc [true], sb_weaken (sb_loop_exit eStep) ?_, ?_⟩
                       · have h2M : 3 * remRest.length + 14 ≤ 10 * M := by
                           simp only [List.length_cons] at hrem; dsimp [M]; omega
-                        have h100 : 10 ≤ C_step := by dsimp [C_step]; omega
-                        have hmul : C_step * M ^ D_step ≤ (r + 1 + 1) * (C_step * M ^ D_step) + 2 :=
-                          le_trans (Nat.le_mul_of_pos_left _ (Nat.succ_pos (r + 1))) (Nat.le_add_right _ 2)
-                        nlinarith only [h2M, hM_D, h100, hmul]
+                        exact vt_rem_cost_le h2M (by dsimp [C_step]; omega) hM_D
                       · simp
               | true =>
                   let sa2 := sbUpd sa1 vtRem remRest
                   have hsa2_clean : VTClean z (encTowerS Slist) remRest (List.replicate r true)
                       (List.replicate slotW true) sa2 := by
                     refine ⟨?_, ?_, by simp [sa2], ?_, ?_, ?_⟩
-                    · dsimp [sa2]; rw [sbUpd_val_ne _ _ (by decide), hsa1_clean.1]
-                    · dsimp [sa2]; rw [sbUpd_val_ne _ _ (by decide), hsa1_clean.2.1]
-                    · dsimp [sa2]; rw [sbUpd_val_ne _ _ (by decide), hsa1_clean.2.2.2.1]
-                    · dsimp [sa2]; rw [sbUpd_val_ne _ _ (by decide), hsa1_clean.2.2.2.2.1]
+                    · dsimp [sa2]; rw [vt_upd_ne _ _ rfl, hsa1_clean.1]
+                    · dsimp [sa2]; rw [vt_upd_ne _ _ rfl, hsa1_clean.2.1]
+                    · dsimp [sa2]; rw [vt_upd_ne _ _ rfl, hsa1_clean.2.2.2.1]
+                    · dsimp [sa2]; rw [vt_upd_ne _ _ rfl, hsa1_clean.2.2.2.2.1]
                     · intro r' a' b' c' d' e'
                       dsimp [sa2]; rw [sbUpd_val_ne _ _ (Fin.val_ne_of_ne c')]
                       exact hsa1_clean.2.2.2.2.2 r' a' b' c' d' e'
@@ -1697,56 +1792,63 @@ private lemma vtVerifyLoop_spec (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Na
                       (show 2 * tower.length + slotW ≤ (2 * tower.length + cSlot + 2) * (n + 1) ^ kSlot by
                         have h1s : 1 ≤ (n + 1) ^ kSlot := Nat.one_le_pow _ _ (Nat.succ_pos n)
                         have hadd : (2 * tower.length + cSlot + 2) * (n + 1) ^ kSlot =
-                            (2 * tower.length + 2) * (n + 1) ^ kSlot + cSlot * (n + 1) ^ kSlot := by ring
-                        have htw : 2 * tower.length ≤ (2 * tower.length + 2) * (n + 1) ^ kSlot := by
-                          nlinarith only [h1s]
+                            (2 * tower.length + 2) * (n + 1) ^ kSlot + cSlot * (n + 1) ^ kSlot := by
+                          ring
+                        have htw : 2 * tower.length ≤ (2 * tower.length + 2) * (n + 1) ^ kSlot :=
+                          le_trans (by omega) (Nat.le_mul_of_pos_right _ h1s)
                         dsimp [slotW]; omega)
                     have hpow : (n + 1) ^ kR * (n + 1) ^ kSlot ≤ (n + 1) ^ kCap := by
                       rw [← Nat.pow_add]
                       exact Nat.pow_le_pow_right (Nat.succ_pos n) (by dsimp [kCap]; omega)
-                    have hcR1 : 1 ≤ cR + 1 := Nat.succ_pos cR
+                    have hcCap_ge : (cR + 1) * (2 * tower.length + cSlot + 10) ≤ cCap := by
+                      dsimp [cCap]; rw [Nat.mul_assoc]
+                      exact le_trans (Nat.le_mul_of_pos_left _ (by omega)) (Nat.le_add_right _ 50)
+                    have hcCap_mul : (cR + 1) * (2 * tower.length + cSlot + 2) ≤ cCap :=
+                      le_trans (Nat.mul_le_mul_left _ (by omega)) hcCap_ge
                     calc (encTowerS Slist).length
                         ≤ (R - (r + 1) + 1) * (2 * tower.length + slotW) := hSbd
                       _ ≤ ((cR + 1) * (n + 1) ^ kR) *
                             ((2 * tower.length + cSlot + 2) * (n + 1) ^ kSlot) := hm1
                       _ = (cR + 1) * (2 * tower.length + cSlot + 2) *
                             ((n + 1) ^ kR * (n + 1) ^ kSlot) := by ring
-                      _ ≤ cCap * (n + 1) ^ kCap := Nat.mul_le_mul (by dsimp [cCap]; nlinarith only) hpow
-                  have hM_sw : slotW ≤ cCap * (n + 1) ^ kCap := by
-                    have h1 : (n + 1) ^ kSlot ≤ (n + 1) ^ kCap :=
-                      Nat.pow_le_pow_right (Nat.succ_pos n) (by dsimp [kCap]; omega)
-                    have hcR1 : 1 ≤ cR + 1 := Nat.succ_pos cR
-                    have h2 : cSlot ≤ cCap := by dsimp [cCap]; nlinarith only [hcR1]
-                    exact Nat.mul_le_mul h2 h1
-                  have hM_tw : 2 * tower.length ≤ cCap * M ^ kArgMax := by
-                    have h1K : 1 ≤ M ^ kArgMax := Nat.one_le_pow _ _ hM1
-                    have hcR1 : 1 ≤ cR + 1 := Nat.succ_pos cR
-                    have hc : 2 * tower.length ≤ cCap := by dsimp [cCap]; nlinarith only [hcR1]
-                    nlinarith only [hc, h1K]
+                      _ ≤ cCap * (n + 1) ^ kCap := Nat.mul_le_mul hcCap_mul hpow
+                  have hBase_le : 2 * tower.length + cSlot + 2 ≤ cCap := by
+                    have hcCap_ge : (cR + 1) * (2 * tower.length + cSlot + 10) ≤ cCap := by
+                      dsimp [cCap]; rw [Nat.mul_assoc]
+                      exact le_trans (Nat.le_mul_of_pos_left _ (by omega)) (Nat.le_add_right _ 50)
+                    exact le_trans (by omega)
+                      (le_trans (Nat.le_mul_of_pos_left _ (Nat.succ_pos cR)) hcCap_ge)
+                  have hM_sw : slotW ≤ cCap * (n + 1) ^ kCap :=
+                    Nat.mul_le_mul (by omega)
+                      (Nat.pow_le_pow_right (Nat.succ_pos n) (by dsimp [kCap]; omega))
+                  have h1K : 1 ≤ M ^ kArgMax := Nat.one_le_pow _ _ hM1
+                  have hM_tw : 2 * tower.length ≤ cCap * M ^ kArgMax :=
+                    le_trans (by omega) (Nat.le_mul_of_pos_right _ h1K)
                   have hM_arg_le : ∀ w0 : Word,
                       w0.length ≤ 10 * (encTowerS Slist).length + 10 * tower.length +
                           10 * slotW + 10 * z.length + 50 →
                       w0.length + 2 ≤ cArgMax * M ^ kArgMax := by
                     intro w0 hw0
                     have hnM : n + 1 ≤ M := by dsimp [M, n]; omega
-                    have hzM : z.length ≤ cCap * M ^ kArgMax := by
-                      have h1K : 1 ≤ M ^ kArgMax := Nat.one_le_pow _ _ hM1
-                      have hlin : M ≤ M ^ kArgMax :=
-                        calc M = M ^ 1 := (Nat.pow_one M).symm
-                          _ ≤ M ^ kArgMax := Nat.pow_le_pow_right hM1 (by dsimp [kArgMax, kCap]; omega)
-                      have hc : 1 ≤ cCap := by dsimp [cCap]; omega
-                      nlinarith only [hnM, hlin, hc, h1K]
+                    have hlin : M ≤ M ^ kArgMax := le_trans (Nat.pow_one M).ge
+                      (Nat.pow_le_pow_right hM1 (by dsimp [kArgMax, kCap]; omega))
+                    have hc : 1 ≤ cCap := by dsimp [cCap]; omega
+                    have hzM : z.length ≤ cCap * M ^ kArgMax :=
+                      le_trans (by omega) (Nat.mul_le_mul hc hlin)
                     have hS_M : (encTowerS Slist).length ≤ cCap * M ^ kArgMax :=
                       le_trans hM_S (Nat.mul_le_mul_left _ (le_trans (Nat.pow_le_pow_left hnM _)
                         (Nat.pow_le_pow_right hM1 (by dsimp [kArgMax]; omega))))
                     have hW_M : slotW ≤ cCap * M ^ kArgMax :=
                       le_trans hM_sw (Nat.mul_le_mul_left _ (le_trans (Nat.pow_le_pow_left hnM _)
                         (Nat.pow_le_pow_right hM1 (by dsimp [kArgMax]; omega))))
-                    have h1K : 1 ≤ M ^ kArgMax := Nat.one_le_pow _ _ hM1
-                    have hc_le : 35 * cCap + 52 ≤ cArgMax := by dsimp [cArgMax, cCap]; omega
                     have hsum : (35 * cCap + 52) * M ^ kArgMax ≤ cArgMax * M ^ kArgMax :=
-                      Nat.mul_le_mul_right _ hc_le
-                    nlinarith only [hw0, hzM, hS_M, hW_M, hM_tw, h1K, hsum]
+                      Nat.mul_le_mul_right _ (by dsimp [cArgMax, cCap]; omega)
+                    have h52 : 52 ≤ 52 * M ^ kArgMax := Nat.le_mul_of_pos_right _ h1K
+                    have hmul35 : (35 * cCap + 52) * M ^ kArgMax =
+                        10 * (cCap * M ^ kArgMax) + 5 * (cCap * M ^ kArgMax) +
+                        10 * (cCap * M ^ kArgMax) + 10 * (cCap * M ^ kArgMax) + 52 * M ^ kArgMax := by
+                      ring
+                    omega
                   have hLin_le : ∀ L : Nat,
                       L ≤ 500 * ((encTowerS Slist).length + 2 * tower.length + slotW + z.length + 2) →
                       L ≤ 500 * cArgMax * M ^ D_step := by
@@ -1758,10 +1860,11 @@ private lemma vtVerifyLoop_spec (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Na
                     have hMD : M ^ kArgMax ≤ M ^ D_step :=
                       Nat.pow_le_pow_right hM1
                         (le_trans (le_max_left kArgMax 1) (Nat.le_mul_of_pos_left _ (by omega)))
-                    have : (encTowerS Slist).length + 2 * tower.length + slotW + z.length + 2 ≤
-                        cArgMax * M ^ D_step :=
-                      le_trans hb (Nat.mul_le_mul_left _ hMD)
-                    nlinarith only [hL, this]
+                    have h1 : 500 * ((encTowerS Slist).length + 2 * tower.length + slotW + z.length + 2) ≤
+                        500 * cArgMax * M ^ D_step := by
+                      rw [Nat.mul_assoc]
+                      exact Nat.mul_le_mul_left 500 (le_trans hb (Nat.mul_le_mul_left _ hMD))
+                    omega
                   have hu := vtUnpackSlot_spec true true sa2 z (encTowerS Slist) remRest
                     (List.replicate r true) slotW hsa2_clean
                   dsimp only at hu
@@ -1831,10 +1934,11 @@ private lemma vtVerifyLoop_spec (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Na
                           (sb_seq2_1 hsu (sb_ret 0 su)))) (by omega)
                       refine ⟨su, sb_weaken (sb_loop_exit eStep) ?_, hsu_acc⟩
                       have hbd := hLin_le (150 * (slotW + z.length + 2) + 10) (by omega)
-                      have h500 : 500 * cArgMax ≤ C_step := by dsimp [C_step]; omega
+                      have hbd2 : 500 * cArgMax * M ^ D_step ≤ C_step * M ^ D_step :=
+                        Nat.mul_le_mul_right _ (by dsimp [C_step]; omega)
                       have hmul : C_step * M ^ D_step ≤ (r + 1 + 1) * (C_step * M ^ D_step) + 2 :=
                         le_trans (Nat.le_mul_of_pos_left _ (Nat.succ_pos (r + 1))) (Nat.le_add_right _ 2)
-                      nlinarith only [hbd, h500, h1M, hmul]
+                      omega
                   | some res =>
                       rcases res with ⟨x, cert1, cert2, tree1, tree2⟩
                       rw [hOK] at hu
@@ -1919,117 +2023,85 @@ private lemma vtVerifyLoop_spec (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Na
                                               tower.length := encTowerEmpty_len tower.length
                                           have ePushD := sb_pushWord (k := 46) vtD
                                             (encTowerS (List.replicate tower.length [])) su
-                                          have hsuD : su vtD = [] := hsuZero _ (by decide) (by decide)
-                                            (by decide) (by decide) (by decide) (by decide) (by decide)
-                                            (by decide) (by decide) (by decide)
+                                          have hsuD : su vtD = [] := vt_bmem10 hsuZero _ rfl
                                           rw [hsuD, List.append_nil] at ePushD
                                           let sD := sbUpd su vtD (encTowerS (List.replicate tower.length []))
                                           have eBA1 := vtBuildEvalArg_spec true false (Or.inl rfl) (Or.inl rfl)
                                             sD (encTowerS Slist) (encTowerS (List.replicate tower.length []))
-                                            x cert1 tree1 (by dsimp [sD]; rw [sbUpd_val_ne _ _ (by decide), hsuS])
+                                            x cert1 tree1 (by dsimp [sD]; rw [vt_upd_ne _ _ rfl, hsuS])
                                             (by dsimp [sD]; rw [sbUpd_self])
                                             (by
                                               dsimp [sD]
-                                              rw [sbUpd_val_ne _ _ (by decide), hsuX]
+                                              rw [vt_upd_ne _ _ rfl, hsuX]
                                               simp only [↓reduceIte])
-                                            (by dsimp [sD]; rw [sbUpd_val_ne _ _ (by decide), hsuC1])
-                                            (by dsimp [sD]; rw [sbUpd_val_ne _ _ (by decide), hsuT1])
+                                            (by dsimp [sD]; rw [vt_upd_ne _ _ rfl, hsuC1])
+                                            (by dsimp [sD]; rw [vt_upd_ne _ _ rfl, hsuT1])
                                             ⟨(by
                                               dsimp [sD]
-                                              rw [sbUpd_val_ne _ _ (by decide)]
-                                              exact hsuZero _ (by decide) (by decide) (by decide) (by decide)
-                                                (by decide)
-                                                (by decide) (by decide) (by decide) (by decide) (by decide)),
+                                              rw [vt_upd_ne _ _ rfl]
+                                              exact vt_bmem10 hsuZero _ rfl),
                                              (by
                                               dsimp [sD]
-                                              rw [sbUpd_val_ne _ _ (by decide)]
-                                              exact hsuZero _ (by decide) (by decide) (by decide) (by decide)
-                                                (by decide) (by decide) (by decide) (by decide) (by decide)
-                                                  (by decide)),
+                                              rw [vt_upd_ne _ _ rfl]
+                                              exact vt_bmem10 hsuZero _ rfl),
                                              (by
                                               dsimp [sD]
-                                              rw [sbUpd_val_ne _ _ (by decide)]
-                                              exact hsuZero _ (by decide) (by decide) (by decide) (by decide)
-                                                (by decide) (by decide) (by decide) (by decide) (by decide)
-                                                  (by decide)),
+                                              rw [vt_upd_ne _ _ rfl]
+                                              exact vt_bmem10 hsuZero _ rfl),
                                              (by
                                               dsimp [sD]
-                                              rw [sbUpd_val_ne _ _ (by decide)]
-                                              exact hsuZero _ (by decide) (by decide) (by decide) (by decide)
-                                                (by decide) (by decide) (by decide) (by decide) (by decide)
-                                                  (by decide)),
+                                              rw [vt_upd_ne _ _ rfl]
+                                              exact vt_bmem10 hsuZero _ rfl),
                                              (by
                                               dsimp [sD]
-                                              rw [sbUpd_val_ne _ _ (by decide)]
-                                              exact hsuZero _ (by decide) (by decide) (by decide) (by decide)
-                                                (by decide) (by decide) (by decide) (by decide) (by decide)
-                                                  (by decide)),
+                                              rw [vt_upd_ne _ _ rfl]
+                                              exact vt_bmem10 hsuZero _ rfl),
                                              (by
                                               dsimp [sD]
-                                              rw [sbUpd_val_ne _ _ (by decide)]
-                                              exact hsuZero _ (by decide) (by decide) (by decide) (by decide)
-                                                (by decide) (by decide) (by decide) (by decide) (by decide)
-                                                  (by decide)),
+                                              rw [vt_upd_ne _ _ rfl]
+                                              exact vt_bmem10 hsuZero _ rfl),
                                              (by
                                               dsimp [sD]
-                                              rw [sbUpd_val_ne _ _ (by decide)]
-                                              exact hsuZero _ (by decide) (by decide) (by decide) (by decide)
-                                                (by decide) (by decide) (by decide) (by decide) (by decide)
-                                                  (by decide))⟩
+                                              rw [vt_upd_ne _ _ rfl]
+                                              exact vt_bmem10 hsuZero _ rfl)⟩
                                           rcases eBA1 with ⟨sBA1, hBA1, hsBA1_arg, hsBA1_S, hsBA1_Z, hsBA1_Rem,
                                             hsBA1_RC, hsBA1_SW, hsBA1_X, hsBA1_D, hsBA1_C1, hsBA1_T1,
                                             hsBA1_CT, hsBA1_Bl, hsBA1_BC, hsBA1_XBC, hsBA1_SD, hsBA1_Scr, hsBA1_other⟩
                                           have hE1 := hCallE sBA1
                                             (fun r' hr' => by
-                                              rw [hsBA1_other r' (vt_lt12_ne hr' (by decide))
-                                                (vt_lt12_ne hr' (by decide)) (vt_lt12_ne hr' (by decide))
-                                                (vt_lt12_ne hr' (by decide)) (vt_lt12_ne hr' (by decide))
-                                                (vt_lt12_ne hr' (by decide)) (vt_lt12_ne hr' (by decide))
-                                                (vt_lt12_ne hr' (by decide)) (vt_lt12_ne hr' (by decide))
-                                                (vt_lt12_ne hr' (by decide))]
-                                              dsimp [sD]; rw [sbUpd_val_ne _ _ (vt_lt12_val_ne hr' (by decide))]
-                                              exact hsuZero r' (vt_lt12_ne hr' (by decide))
-                                                (vt_lt12_ne hr' (by decide)) (vt_lt12_ne hr' (by decide))
-                                                (vt_lt12_ne hr' (by decide)) (vt_lt12_ne hr' (by decide))
-                                                (vt_lt12_ne hr' (by decide)) (vt_lt12_ne hr' (by decide))
-                                                (vt_lt12_ne hr' (by decide)) (vt_lt12_ne hr' (by decide))
-                                                (vt_lt12_ne hr' (by decide)))
+                                              rw [hsBA1_other r' (vt_lt12 hr' rfl)
+                                                (vt_lt12 hr' rfl) (vt_lt12 hr' rfl)
+                                                (vt_lt12 hr' rfl) (vt_lt12 hr' rfl)
+                                                (vt_lt12 hr' rfl) (vt_lt12 hr' rfl)
+                                                (vt_lt12 hr' rfl) (vt_lt12 hr' rfl)
+                                                (vt_lt12 hr' rfl)]
+                                              dsimp [sD]; rw [sbUpd_val_ne _ _ (vt_lt12v hr' rfl)]
+                                              exact hsuZero r' (vt_lt12 hr' rfl)
+                                                (vt_lt12 hr' rfl) (vt_lt12 hr' rfl)
+                                                (vt_lt12 hr' rfl) (vt_lt12 hr' rfl)
+                                                (vt_lt12 hr' rfl) (vt_lt12 hr' rfl)
+                                                (vt_lt12 hr' rfl) (vt_lt12 hr' rfl)
+                                                (vt_lt12 hr' rfl))
                                             (by
-                                              rw [hsBA1_other vtOut (by decide) (by decide) (by decide) (by decide)
-                                                (by decide) (by decide) (by decide) (by decide) (by decide)
-                                                (by decide)]
+                                              rw [vt_bmem10 hsBA1_other vtOut rfl]
                                               dsimp [sD]
-                                              rw [sbUpd_val_ne _ _ (by decide)]
-                                              exact hsuZero _ (by decide) (by decide) (by decide)
-                                                (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-                                                (by decide))
+                                              rw [vt_upd_ne _ _ rfl]
+                                              exact vt_bmem10 hsuZero _ rfl)
                                             (by
-                                              rw [hsBA1_other vtIdx (by decide) (by decide) (by decide) (by decide)
-                                                (by decide) (by decide) (by decide) (by decide) (by decide)
-                                                (by decide)]
+                                              rw [vt_bmem10 hsBA1_other vtIdx rfl]
                                               dsimp [sD]
-                                              rw [sbUpd_val_ne _ _ (by decide)]
-                                              exact hsuZero _ (by decide) (by decide) (by decide)
-                                                (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-                                                (by decide))
+                                              rw [vt_upd_ne _ _ rfl]
+                                              exact vt_bmem10 hsuZero _ rfl)
                                             (by
-                                              rw [hsBA1_other vtWTmp (by decide) (by decide) (by decide) (by decide)
-                                                (by decide) (by decide) (by decide) (by decide) (by decide)
-                                                (by decide)]
+                                              rw [vt_bmem10 hsBA1_other vtWTmp rfl]
                                               dsimp [sD]
-                                              rw [sbUpd_val_ne _ _ (by decide)]
-                                              exact hsuZero _ (by decide) (by decide) (by decide)
-                                                (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-                                                (by decide))
+                                              rw [vt_upd_ne _ _ rfl]
+                                              exact vt_bmem10 hsuZero _ rfl)
                                             (by
-                                              rw [hsBA1_other vtWCall (by decide) (by decide) (by decide) (by decide)
-                                                (by decide) (by decide) (by decide) (by decide) (by decide)
-                                                (by decide)]
+                                              rw [vt_bmem10 hsBA1_other vtWCall rfl]
                                               dsimp [sD]
-                                              rw [sbUpd_val_ne _ _ (by decide)]
-                                              exact hsuZero _ (by decide) (by decide) (by decide)
-                                                (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-                                                (by decide))
+                                              rw [vt_upd_ne _ _ rfl]
+                                              exact vt_bmem10 hsuZero _ rfl)
                                             hsBA1_Scr
                                           rw [hsBA1_arg] at hE1
                                           rw [evalCertTreeFn_eq p₀ ct₀ kt₀ tower M_top Slist
@@ -2039,33 +2111,16 @@ private lemma vtVerifyLoop_spec (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Na
                                               (encTowerS (List.replicate tower.length [])))
                                               (pairPacket x (pairPacket [true] (pairPacket cert1 tree1)))).length +
                                                 2) ^ DE ≤
-                                              CE * cArgMax ^ max DE DZ * M ^ D_step := by
-                                            have hlen1 : (pairPacket (pairPacket (encTowerS Slist)
-                                                (encTowerS (List.replicate tower.length [])))
-                                                (pairPacket x (pairPacket [true] (pairPacket cert1 tree1)))).length +
-                                                  2 ≤
-                                                cArgMax * M ^ kArgMax := by
-                                              apply hM_arg_le
-                                              simp only [pairPacket_length, h_emp_len, List.length_singleton]
-                                              omega
-                                            have h1a := vtArg_poly_cost CE DE _
-                                              (cArgMax * M ^ kArgMax) cArgMax kArgMax M hlen1 le_rfl hM1
-                                            have hD1 : M ^ (DE * kArgMax) ≤ M ^ D_step := by
-                                              apply Nat.pow_le_pow_right hM1
-                                              dsimp [D_step]
-                                              exact Nat.mul_le_mul (le_trans (le_max_left _ _) (le_max_left _ _))
-                                                (le_max_left _ _)
-                                            have hC1 : cArgMax ^ DE ≤ cArgMax ^ max DE DZ :=
-                                              Nat.pow_le_pow_right (by dsimp [cArgMax]; omega) (le_max_left _ _)
-                                            calc CE * ((pairPacket (pairPacket (encTowerS Slist)
-                                                    (encTowerS (List.replicate tower.length [])))
-                                                    (pairPacket x (pairPacket [true]
-                                                      (pairPacket cert1 tree1)))).length + 2) ^ DE
-                                                ≤ CE * cArgMax ^ DE * M ^ (DE * kArgMax) := h1a
-                                              _ = CE * (cArgMax ^ DE * M ^ (DE * kArgMax)) := by ring
-                                              _ ≤ CE * (cArgMax ^ max DE DZ * M ^ D_step) :=
-                                                  Nat.mul_le_mul_left _ (Nat.mul_le_mul hC1 hD1)
-                                              _ = CE * cArgMax ^ max DE DZ * M ^ D_step := by ring
+                                              CE * cArgMax ^ max DE DZ * M ^ D_step :=
+                                            vtCall_cost_le CE DE (max DE DZ) _ cArgMax kArgMax M D_step hM1
+                                              (by dsimp [cArgMax]; omega)
+                                              (hM_arg_le _ (by
+                                                simp only [pairPacket_length, h_emp_len, List.length_singleton]
+                                                omega))
+                                              (le_max_left _ _)
+                                              (by
+                                                dsimp [D_step]
+                                                exact Nat.mul_le_mul (le_max_left _ _) (le_max_left _ _))
                                           have hPre1_cost : 150 * (slotW + z.length + 2) +
                                               (2 * (encTowerS (List.replicate tower.length [])).length + 2 +
                                                 100 * ((encTowerS Slist).length +
@@ -2076,11 +2131,9 @@ private lemma vtVerifyLoop_spec (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Na
                                             rw [h_emp_len]
                                             omega
                                           have hsBA1_acc : sBA1 vtAcc = [] := by
-                                            rw [hsBA1_other vtAcc (by decide) (by decide) (by decide) (by decide)
-                                              (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]
-                                            dsimp [sD]; rw [sbUpd_val_ne _ _ (by decide)]
-                                            exact hsuZero _ (by decide) (by decide) (by decide) (by decide)
-                                              (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+                                            rw [vt_bmem10 hsBA1_other vtAcc rfl]
+                                            dsimp [sD]; rw [vt_upd_ne _ _ rfl]
+                                            exact vt_bmem10 hsuZero _ rfl
                                           cases he1 : evalCertTree p₀ ct₀ kt₀ M_top tower Slist
                                               (List.replicate tower.length []) x true cert1 tree1 with
                                           | none =>
@@ -2090,14 +2143,17 @@ private lemma vtVerifyLoop_spec (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Na
                                                 refine sb_weaken (sb_ifPop_true hrctr (sb_ifPop_true hsa1_clean.2.2.1
                                                   (sb_seq2_0 hsu (sb_seq1 ePushD (sb_seq1 hBA1 (sb_seq2_1 hE1
                                                     (sb_ret 0 sBA1))))))) ?_
-                                                have hcst : CE * cArgMax ^ max DE DZ + 500 * cArgMax ≤ C_step := by
-                                                  have hmul1 : CE * cArgMax ^ max DE DZ ≤
-                                                      (2 * CE + CZ) * cArgMax ^ max DE DZ :=
-                                                    Nat.mul_le_mul_right _ (by linarith only)
-                                                  dsimp [C_step]; linarith only [hmul1]
-                                                have h1D : 1 ≤ cArgMax ^ max DE DZ :=
-                                                  Nat.one_le_pow _ _ (by dsimp [cArgMax]; omega)
-                                                nlinarith only [hE1_cost, hPre1_cost, hcst, h1D, h1M]
+                                                have hCE_le : CE * cArgMax ^ max DE DZ ≤
+                                                    (2 * CE + CZ) * cArgMax ^ max DE DZ :=
+                                                  Nat.mul_le_mul_right _ (by omega)
+                                                have hcst : CE * cArgMax ^ max DE DZ + 500 * cArgMax ≤
+                                                    C_step := by dsimp [C_step]; linarith only [hCE_le]
+                                                have hCmul :
+                                                    (CE * cArgMax ^ max DE DZ + 500 * cArgMax) *
+                                                      M ^ D_step ≤ C_step * M ^ D_step :=
+                                                  Nat.mul_le_mul_right _ hcst
+                                                rw [Nat.add_mul] at hCmul
+                                                linarith only [hE1_cost, hPre1_cost, hCmul]
                                               have hmul : C_step * M ^ D_step ≤ (r + 1 + 1) * (C_step * M ^ D_step) +
                                                 2 :=
                                                 le_trans (Nat.le_mul_of_pos_left _ (Nat.succ_pos (r +
@@ -2123,11 +2179,11 @@ private lemma vtVerifyLoop_spec (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Na
                                               have hsE1_arg : sE1 vtArg = pairPacket (pairPacket (encTowerS Slist)
                                                   (encTowerS (List.replicate tower.length [])))
                                                   (pairPacket x (pairPacket [true] (pairPacket cert1 tree1))) := by
-                                                dsimp [sE1]; rw [sbUpd_val_ne _ _ (by decide), hsBA1_arg_eq]
+                                                dsimp [sE1]; rw [vt_upd_ne _ _ rfl, hsBA1_arg_eq]
                                               have eMc1 := vtMoveClearArg_spec sE1 (encTowerS d1) (sBA1 vtArg)
-                                                (by simp [sE1]) (by dsimp [sE1]; rw [sbUpd_val_ne _ _ (by decide)])
-                                                (by dsimp [sE1]; rw [sbUpd_val_ne _ _ (by decide), hsBA1_D])
-                                                (by dsimp [sE1]; rw [sbUpd_val_ne _ _ (by decide), hsBA1_Scr])
+                                                (by simp [sE1]) (by dsimp [sE1]; rw [vt_upd_ne _ _ rfl])
+                                                (by dsimp [sE1]; rw [vt_upd_ne _ _ rfl, hsBA1_D])
+                                                (by dsimp [sE1]; rw [vt_upd_ne _ _ rfl, hsBA1_Scr])
                                               rcases eMc1 with ⟨sM1, hM1_sb, hsM1_D, hsM1_Out, hsM1_Arg, hsM1_other⟩
                                               have hsM1_keep : ∀ r : Fin 46, r ≠ vtOut → r ≠ vtD → r ≠ vtArg →
                                                   sM1 r = sBA1 r := fun r h1 h2 h3 => by
@@ -2135,28 +2191,24 @@ private lemma vtVerifyLoop_spec (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Na
                                                 dsimp [sE1]; rw [sbUpd_val_ne _ _ (Fin.val_ne_of_ne h1)]
                                               have eBA2 := vtBuildEvalArg_spec false true (Or.inr rfl) (Or.inr rfl)
                                                 sM1 (encTowerS Slist) (encTowerS d1) x cert2 tree2
-                                                (by rw [hsM1_keep vtS (by decide) (by decide) (by decide), hsBA1_S])
+                                                (by rw [vt_bmem3 hsM1_keep vtS rfl, hsBA1_S])
                                                 hsM1_D
                                                 (by
-                                                  rw [hsM1_keep vtX (by decide) (by decide) (by decide), hsBA1_X]
+                                                  rw [vt_bmem3 hsM1_keep vtX rfl, hsBA1_X]
                                                   simp only [Bool.false_eq_true, ↓reduceIte])
-                                                (by rw [hsM1_keep vtC2 (by decide) (by decide) (by decide),
-                                                        hsBA1_other vtC2 (by decide) (by decide) (by decide)
-                                                          (by decide) (by decide) (by decide) (by decide) (by decide)
-                                                          (by decide) (by decide)]
-                                                    dsimp [sD]; rw [sbUpd_val_ne _ _ (by decide), hsuC2])
-                                                (by rw [hsM1_keep vtT2 (by decide) (by decide) (by decide),
-                                                        hsBA1_other vtT2 (by decide) (by decide) (by decide)
-                                                          (by decide) (by decide) (by decide) (by decide) (by decide)
-                                                          (by decide) (by decide)]
-                                                    dsimp [sD]; rw [sbUpd_val_ne _ _ (by decide), hsuT2])
-                                                ⟨by rw [hsM1_keep vtCT (by decide) (by decide) (by decide), hsBA1_CT],
-                                                 by rw [hsM1_keep vtBool (by decide) (by decide) (by decide), hsBA1_Bl],
-                                                 by rw [hsM1_keep vtBC (by decide) (by decide) (by decide), hsBA1_BC],
-                                                 by rw [hsM1_keep vtXBC (by decide) (by decide) (by decide), hsBA1_XBC],
-                                                 by rw [hsM1_keep vtSD (by decide) (by decide) (by decide), hsBA1_SD],
+                                                (by rw [vt_bmem3 hsM1_keep vtC2 rfl,
+                                                        vt_bmem10 hsBA1_other vtC2 rfl]
+                                                    dsimp [sD]; rw [vt_upd_ne _ _ rfl, hsuC2])
+                                                (by rw [vt_bmem3 hsM1_keep vtT2 rfl,
+                                                        vt_bmem10 hsBA1_other vtT2 rfl]
+                                                    dsimp [sD]; rw [vt_upd_ne _ _ rfl, hsuT2])
+                                                ⟨by rw [vt_bmem3 hsM1_keep vtCT rfl, hsBA1_CT],
+                                                 by rw [vt_bmem3 hsM1_keep vtBool rfl, hsBA1_Bl],
+                                                 by rw [vt_bmem3 hsM1_keep vtBC rfl, hsBA1_BC],
+                                                 by rw [vt_bmem3 hsM1_keep vtXBC rfl, hsBA1_XBC],
+                                                 by rw [vt_bmem3 hsM1_keep vtSD rfl, hsBA1_SD],
                                                  hsM1_Arg,
-                                                 by rw [hsM1_keep vtScr (by decide) (by decide) (by decide), hsBA1_Scr]⟩
+                                                 by rw [vt_bmem3 hsM1_keep vtScr rfl, hsBA1_Scr]⟩
                                               rcases eBA2 with ⟨sBA2, hBA2, hsBA2_arg, hsBA2_S, hsBA2_Z, hsBA2_Rem,
                                                 hsBA2_RC, hsBA2_SW, hsBA2_X, hsBA2_D, hsBA2_C2, hsBA2_T2,
                                                 hsBA2_CT, hsBA2_Bl, hsBA2_BC, hsBA2_XBC, hsBA2_SD, hsBA2_Scr,
@@ -2178,18 +2230,14 @@ private lemma vtVerifyLoop_spec (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Na
                                                 dsimp [sD]; rw [sbUpd_val_ne _ _ (Fin.val_ne_of_ne hD)]
                                                 exact hsuZero r a b c d e hX hC1 hC2 hT1 hT2
                                               have hE2 := hCallE sBA2
-                                                (fun r' hr' => hsBA2_orig r' (vt_lt12_ne hr' (by decide))
-                                                  (vt_lt12_ne hr' (by decide)) (vt_lt12_ne hr' (by decide))
-                                                  (vt_lt12_ne hr' (by decide)) (vt_lt12_ne hr' (by decide))
-                                                  (vt_lt12_ne hr' (by decide)))
-                                                (hsBA2_orig _ (by decide) (by decide) (by decide) (by decide)
-                                                  (by decide) (by decide))
-                                                (hsBA2_orig _ (by decide) (by decide) (by decide) (by decide)
-                                                  (by decide) (by decide))
-                                                (hsBA2_orig _ (by decide) (by decide) (by decide) (by decide)
-                                                  (by decide) (by decide))
-                                                (hsBA2_orig _ (by decide) (by decide) (by decide) (by decide)
-                                                  (by decide) (by decide))
+                                                (fun r' hr' => hsBA2_orig r' (vt_lt12 hr' rfl)
+                                                  (vt_lt12 hr' rfl) (vt_lt12 hr' rfl)
+                                                  (vt_lt12 hr' rfl) (vt_lt12 hr' rfl)
+                                                  (vt_lt12 hr' rfl))
+                                                (vt_bmem6 hsBA2_orig _ rfl)
+                                                (vt_bmem6 hsBA2_orig _ rfl)
+                                                (vt_bmem6 hsBA2_orig _ rfl)
+                                                (vt_bmem6 hsBA2_orig _ rfl)
                                                 hsBA2_Scr
                                               rw [hsBA2_arg] at hE2
                                               rw [evalCertTreeFn_eq p₀ ct₀ kt₀ tower M_top Slist d1 x false cert2 tree2
@@ -2198,31 +2246,16 @@ private lemma vtVerifyLoop_spec (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Na
                                                 (encTowerS d1))
                                                   (pairPacket x (pairPacket [false] (pairPacket cert2 tree2)))).length +
                                                     2) ^ DE ≤
-                                                  CE * cArgMax ^ max DE DZ * M ^ D_step := by
-                                                have hlen2 : (pairPacket (pairPacket (encTowerS Slist) (encTowerS d1))
-                                                    (pairPacket x (pairPacket [false]
-                                                      (pairPacket cert2 tree2)))).length + 2 ≤
-                                                    cArgMax * M ^ kArgMax := by
-                                                  apply hM_arg_le
-                                                  simp only [pairPacket_length, List.length_singleton]
-                                                  omega
-                                                have h2a := vtArg_poly_cost CE DE _
-                                                  (cArgMax * M ^ kArgMax) cArgMax kArgMax M hlen2 le_rfl hM1
-                                                have hD2 : M ^ (DE * kArgMax) ≤ M ^ D_step := by
-                                                  apply Nat.pow_le_pow_right hM1
-                                                  dsimp [D_step]
-                                                  exact Nat.mul_le_mul (le_trans (le_max_left _ _) (le_max_left _ _))
-                                                    (le_max_left _ _)
-                                                have hC2 : cArgMax ^ DE ≤ cArgMax ^ max DE DZ :=
-                                                  Nat.pow_le_pow_right (by dsimp [cArgMax]; omega) (le_max_left _ _)
-                                                calc CE * ((pairPacket (pairPacket (encTowerS Slist) (encTowerS d1))
-                                                        (pairPacket x (pairPacket [false]
-                                                          (pairPacket cert2 tree2)))).length + 2) ^ DE
-                                                    ≤ CE * cArgMax ^ DE * M ^ (DE * kArgMax) := h2a
-                                                  _ = CE * (cArgMax ^ DE * M ^ (DE * kArgMax)) := by ring
-                                                  _ ≤ CE * (cArgMax ^ max DE DZ * M ^ D_step) :=
-                                                      Nat.mul_le_mul_left _ (Nat.mul_le_mul hC2 hD2)
-                                                  _ = CE * cArgMax ^ max DE DZ * M ^ D_step := by ring
+                                                  CE * cArgMax ^ max DE DZ * M ^ D_step :=
+                                                vtCall_cost_le CE DE (max DE DZ) _ cArgMax kArgMax M D_step hM1
+                                                  (by dsimp [cArgMax]; omega)
+                                                  (hM_arg_le _ (by
+                                                    simp only [pairPacket_length, List.length_singleton]
+                                                    omega))
+                                                  (le_max_left _ _)
+                                                  (by
+                                                    dsimp [D_step]
+                                                    exact Nat.mul_le_mul (le_max_left _ _) (le_max_left _ _))
                                               have hMid_cost : 6 * (encTowerS d1).length + 2 * (sBA1 vtArg).length + 8 +
                                                   100 * ((encTowerS Slist).length + (encTowerS d1).length + x.length +
                                                     cert2.length + tree2.length + 3) ≤
@@ -2231,8 +2264,7 @@ private lemma vtVerifyLoop_spec (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Na
                                                 rw [hsBA1_arg_eq]
                                                 simp only [pairPacket_length, h_emp_len, List.length_singleton]
                                                 linarith only [hd1_bd, hparts]
-                                              have hsBA2_acc : sBA2 vtAcc = [] := hsBA2_orig _ (by decide) (by decide)
-                                                (by decide) (by decide) (by decide) (by decide)
+                                              have hsBA2_acc : sBA2 vtAcc = [] := vt_bmem6 hsBA2_orig _ rfl
                                               rcases (⟨_, rfl⟩ : ∃ o2, evalCertTree p₀ ct₀ kt₀ M_top tower Slist d1 x
                                                 false cert2 tree2 = o2) with ⟨o2, he2⟩
                                               cases o2 with
@@ -2246,16 +2278,24 @@ private lemma vtVerifyLoop_spec (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Na
                                                         (sb_seq2_0 hsu (sb_seq1 ePushD (sb_seq1 hBA1 (sb_seq2_0 hE1
                                                           (sb_seq1 hM1_sb (sb_seq1 hBA2 (sb_seq2_1 hE2
                                                             (sb_ret 0 sBA2)))))))))) ?_
+                                                    have h2CE_le : 2 * CE * cArgMax ^ max DE DZ ≤
+                                                        (2 * CE + CZ) * cArgMax ^ max DE DZ :=
+                                                      Nat.mul_le_mul_right _ (by omega)
                                                     have hcst : 2 * CE * cArgMax ^ max DE DZ + 1000 * cArgMax +
-                                                      20 ≤ C_step := by
-                                                      have hmul1 : 2 * CE * cArgMax ^ max DE DZ ≤
-                                                          (2 * CE + CZ) * cArgMax ^ max DE DZ :=
-                                                        Nat.mul_le_mul_right _ (by linarith only)
-                                                      dsimp [C_step]; linarith only [hmul1]
-                                                    have h1D : 1 ≤ cArgMax ^ max DE DZ :=
-                                                      Nat.one_le_pow _ _ (by dsimp [cArgMax]; omega)
-                                                    nlinarith only [hE1_cost, hPre1_cost, hE2_cost, hMid_cost, hcst,
-                                                      h1D, h1M]
+                                                        20 ≤ C_step := by dsimp [C_step]; linarith only [h2CE_le]
+                                                    have h20 : 20 ≤ 20 * M ^ D_step := Nat.le_mul_of_pos_right 20 h1M
+                                                    have hCmul :
+                                                        (2 * CE * cArgMax ^ max DE DZ + 1000 * cArgMax + 20) *
+                                                          M ^ D_step ≤ C_step * M ^ D_step :=
+                                                      Nat.mul_le_mul_right _ hcst
+                                                    have hCMulExp :
+                                                        (2 * CE * cArgMax ^ max DE DZ + 1000 * cArgMax + 20) *
+                                                          M ^ D_step =
+                                                        2 * (CE * cArgMax ^ max DE DZ * M ^ D_step) +
+                                                          (500 * cArgMax * M ^ D_step + 500 * cArgMax * M ^ D_step) +
+                                                          20 * M ^ D_step := by ring
+                                                    linarith only [hE1_cost, hPre1_cost, hE2_cost, hMid_cost, h20,
+                                                      hCmul, hCMulExp]
                                                   have hmul : C_step * M ^ D_step ≤ (r + 1 +
                                                     1) * (C_step * M ^ D_step) + 2 :=
                                                     le_trans (Nat.le_mul_of_pos_left _ (Nat.succ_pos (r +
@@ -2275,12 +2315,12 @@ private lemma vtVerifyLoop_spec (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Na
                                                     omega
                                                   let sE2 := sbUpd sBA2 vtOut (encTowerS d2)
                                                   have hsE2_arg : sE2 vtArg = sBA2 vtArg := by
-                                                    dsimp [sE2]; rw [sbUpd_val_ne _ _ (by decide)]
+                                                    dsimp [sE2]; rw [vt_upd_ne _ _ rfl]
                                                   have ePz := vtPrepZipArg_spec sE2 (encTowerS d2) (encTowerS Slist)
                                                     (sBA2 vtArg)
-                                                    (by simp [sE2]) (by dsimp [sE2]; rw [sbUpd_val_ne _ _ (by decide),
+                                                    (by simp [sE2]) (by dsimp [sE2]; rw [vt_upd_ne _ _ rfl,
                                                       hsBA2_S])
-                                                    hsE2_arg (by dsimp [sE2]; rw [sbUpd_val_ne _ _ (by decide),
+                                                    hsE2_arg (by dsimp [sE2]; rw [vt_upd_ne _ _ rfl,
                                                       hsBA2_Scr])
                                                   rcases ePz with ⟨sZIn, hZIn, hsZIn_arg, hsZIn_out, hsZIn_S,
                                                     hsZIn_other⟩
@@ -2292,19 +2332,14 @@ private lemma vtVerifyLoop_spec (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Na
                                                     dsimp [sE2]; rw [sbUpd_val_ne _ _ (Fin.val_ne_of_ne hOut)]
                                                     exact hsBA2_orig r a hS b c d e
                                                   have hZ_call := hCallZ sZIn
-                                                    (fun r' hr' => hsZIn_orig r' (vt_lt12_ne hr' (by decide))
-                                                      (vt_lt12_ne hr' (by decide)) (vt_lt12_ne hr' (by decide))
-                                                      (vt_lt12_ne hr' (by decide)) (vt_lt12_ne hr' (by decide)))
-                                                    (hsZIn_orig _ (by decide) (by decide) (by decide) (by decide)
-                                                      (by decide))
-                                                    (hsZIn_orig _ (by decide) (by decide) (by decide) (by decide)
-                                                      (by decide))
-                                                    (hsZIn_orig _ (by decide) (by decide) (by decide) (by decide)
-                                                      (by decide))
-                                                    (hsZIn_orig _ (by decide) (by decide) (by decide) (by decide)
-                                                      (by decide))
-                                                    (hsZIn_orig _ (by decide) (by decide) (by decide) (by decide)
-                                                      (by decide))
+                                                    (fun r' hr' => hsZIn_orig r' (vt_lt12 hr' rfl)
+                                                      (vt_lt12 hr' rfl) (vt_lt12 hr' rfl)
+                                                      (vt_lt12 hr' rfl) (vt_lt12 hr' rfl))
+                                                    (vt_bmem5 hsZIn_orig _ rfl)
+                                                    (vt_bmem5 hsZIn_orig _ rfl)
+                                                    (vt_bmem5 hsZIn_orig _ rfl)
+                                                    (vt_bmem5 hsZIn_orig _ rfl)
+                                                    (vt_bmem5 hsZIn_orig _ rfl)
                                                   rw [hsZIn_arg] at hZ_call
                                                   simp only [zipAppendTowerFn, unpackPairProof_pairProof] at hZ_call
                                                   have hzip :=
@@ -2333,15 +2368,14 @@ private lemma vtVerifyLoop_spec (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Na
                                                     (by simp [sZOut])
                                                     (by
                                                       dsimp [sZOut]
-                                                      rw [sbUpd_val_ne _ _ (by decide), hsZIn_arg])
+                                                      rw [vt_upd_ne _ _ rfl, hsZIn_arg])
                                                     (by
                                                       dsimp [sZOut]
-                                                      rw [sbUpd_val_ne _ _ (by decide), hsZIn_S])
+                                                      rw [vt_upd_ne _ _ rfl, hsZIn_S])
                                                     (by
                                                       dsimp [sZOut]
-                                                      rw [sbUpd_val_ne _ _ (by decide)]
-                                                      exact hsZIn_orig _ (by decide) (by decide)
-                                                        (by decide) (by decide) (by decide))
+                                                      rw [vt_upd_ne _ _ rfl]
+                                                      exact vt_bmem5 hsZIn_orig _ rfl)
                                                   rcases eFz with ⟨sNext, hFz, hsN_S, hsN_out, hsN_arg, hsN_other⟩
                                                   have hsN_clean : VTClean z (encTowerS Snext) (remRest.drop slotW)
                                                       (List.replicate r true) (List.replicate slotW true) sNext := by
@@ -2355,55 +2389,36 @@ private lemma vtVerifyLoop_spec (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Na
                                                       rw [hsZIn_other r' h1 h2 h3]
                                                       dsimp [sE2]; rw [sbUpd_val_ne _ _ (Fin.val_ne_of_ne h1)]
                                                     refine ⟨?_, hsN_S, ?_, ?_, ?_, fun r' a' b' c' d' e' => ?_⟩
-                                                    · rw [hsN_keep vtZ (by decide) (by decide) (by decide),
-                                                          hsZIn_keep vtZ (by decide) (by decide) (by decide), hsBA2_Z,
-                                                          hsM1_keep vtZ (by decide) (by decide) (by decide), hsBA1_Z]
-                                                      dsimp [sD]; rw [sbUpd_val_ne _ _ (by decide), hsuZ]
-                                                    · rw [hsN_keep vtRem (by decide) (by decide) (by decide),
-                                                          hsZIn_keep vtRem (by decide) (by decide) (by decide),
-                                                          hsBA2_Rem, hsM1_keep vtRem (by decide) (by decide)
-                                                          (by decide), hsBA1_Rem]
-                                                      dsimp [sD]; rw [sbUpd_val_ne _ _ (by decide), hsuR]
-                                                    · rw [hsN_keep vtRCtr (by decide) (by decide) (by decide),
-                                                          hsZIn_keep vtRCtr (by decide) (by decide) (by decide),
-                                                          hsBA2_RC, hsM1_keep vtRCtr (by decide) (by decide)
-                                                          (by decide), hsBA1_RC]
-                                                      dsimp [sD]; rw [sbUpd_val_ne _ _ (by decide), hsuRC]
-                                                    · rw [hsN_keep vtSlotW (by decide) (by decide) (by decide),
-                                                          hsZIn_keep vtSlotW (by decide) (by decide) (by decide),
-                                                          hsBA2_SW, hsM1_keep vtSlotW (by decide) (by decide)
-                                                          (by decide), hsBA1_SW]
-                                                      dsimp [sD]; rw [sbUpd_val_ne _ _ (by decide), hsuSW]
+                                                    · rw [vt_bmem3 hsN_keep vtZ rfl,
+                                                          vt_bmem3 hsZIn_keep vtZ rfl, hsBA2_Z,
+                                                          vt_bmem3 hsM1_keep vtZ rfl, hsBA1_Z]
+                                                      dsimp [sD]; rw [vt_upd_ne _ _ rfl, hsuZ]
+                                                    · rw [vt_bmem3 hsN_keep vtRem rfl,
+                                                          vt_bmem3 hsZIn_keep vtRem rfl,
+                                                          hsBA2_Rem, vt_bmem3 hsM1_keep vtRem rfl, hsBA1_Rem]
+                                                      dsimp [sD]; rw [vt_upd_ne _ _ rfl, hsuR]
+                                                    · rw [vt_bmem3 hsN_keep vtRCtr rfl,
+                                                          vt_bmem3 hsZIn_keep vtRCtr rfl,
+                                                          hsBA2_RC, vt_bmem3 hsM1_keep vtRCtr rfl, hsBA1_RC]
+                                                      dsimp [sD]; rw [vt_upd_ne _ _ rfl, hsuRC]
+                                                    · rw [vt_bmem3 hsN_keep vtSlotW rfl,
+                                                          vt_bmem3 hsZIn_keep vtSlotW rfl,
+                                                          hsBA2_SW, vt_bmem3 hsM1_keep vtSlotW rfl, hsBA1_SW]
+                                                      dsimp [sD]; rw [vt_upd_ne _ _ rfl, hsuSW]
                                                     · by_cases hOut : r' = vtOut; · rw [hOut, hsN_out]
                                                       by_cases hArg : r' = vtArg; · rw [hArg, hsN_arg]
                                                       rw [hsN_keep r' hOut b' hArg]
                                                       exact hsZIn_orig r' a' c' d' e' hArg
                                                   have hZ_cost : CZ * ((pairPacket (encTowerS d2)
                                                     (encTowerS Slist)).length + 2) ^ DZ ≤
-                                                      CZ * cArgMax ^ max DE DZ * M ^ D_step := by
-                                                    have hlenZ : (pairPacket (encTowerS d2) (encTowerS Slist)).length +
-                                                      2 ≤
-                                                        cArgMax * M ^ kArgMax := by
-                                                      apply hM_arg_le
-                                                      simp only [pairPacket_length]
-                                                      omega
-                                                    have hZa := vtArg_poly_cost CZ DZ _
-                                                      (cArgMax * M ^ kArgMax) cArgMax kArgMax M hlenZ le_rfl hM1
-                                                    have hDZ : M ^ (DZ * kArgMax) ≤ M ^ D_step := by
-                                                      apply Nat.pow_le_pow_right hM1
-                                                      dsimp [D_step]
-                                                      exact Nat.mul_le_mul (le_trans (le_max_right _ _)
-                                                        (le_max_left _ _)) (le_max_left _ _)
-                                                    have hCZ : cArgMax ^ DZ ≤ cArgMax ^ max DE DZ :=
-                                                      Nat.pow_le_pow_right (by dsimp [cArgMax]; omega)
-                                                        (le_max_right _ _)
-                                                    calc CZ * ((pairPacket (encTowerS d2) (encTowerS Slist)).length +
-                                                      2) ^ DZ
-                                                        ≤ CZ * cArgMax ^ DZ * M ^ (DZ * kArgMax) := hZa
-                                                      _ = CZ * (cArgMax ^ DZ * M ^ (DZ * kArgMax)) := by ring
-                                                      _ ≤ CZ * (cArgMax ^ max DE DZ * M ^ D_step) :=
-                                                          Nat.mul_le_mul_left _ (Nat.mul_le_mul hCZ hDZ)
-                                                      _ = CZ * cArgMax ^ max DE DZ * M ^ D_step := by ring
+                                                      CZ * cArgMax ^ max DE DZ * M ^ D_step :=
+                                                    vtCall_cost_le CZ DZ (max DE DZ) _ cArgMax kArgMax M D_step hM1
+                                                      (by dsimp [cArgMax]; omega)
+                                                      (hM_arg_le _ (by simp only [pairPacket_length]; omega))
+                                                      (le_max_right _ _)
+                                                      (by
+                                                        dsimp [D_step]
+                                                        exact Nat.mul_le_mul (le_max_left _ _) (le_max_left _ _))
                                                   have hTail_cost : (20 * (encTowerS d2).length +
                                                     12 * (encTowerS Slist).length +
                                                       2 * (sBA2 vtArg).length + 30) +
@@ -2429,19 +2444,8 @@ private lemma vtVerifyLoop_spec (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Na
                                                           (sb_seq1 hZIn (sb_seq2_0 hZ_call (sb_seq1 hFz
                                                             (sb_ret 1 sNext))))))))))))) ?_
                                                     have hcst : (2 * CE + CZ) * cArgMax ^ max DE DZ + 1500 * cArgMax +
-                                                        50 ≤ C_step := by
-                                                      dsimp [C_step]; linarith only
-                                                    have hPowSum :
-                                                        CE * cArgMax ^ max DE DZ * M ^ D_step +
-                                                          CE * cArgMax ^ max DE DZ * M ^ D_step +
-                                                          CZ * cArgMax ^ max DE DZ * M ^ D_step =
-                                                        (2 * CE + CZ) * cArgMax ^ max DE DZ * M ^ D_step := by ring
-                                                    have hLinSum :
-                                                        500 * cArgMax * M ^ D_step + 500 * cArgMax * M ^ D_step +
-                                                          500 * cArgMax * M ^ D_step =
-                                                        1500 * cArgMax * M ^ D_step := by ring
-                                                    have h50 : 50 ≤ 50 * M ^ D_step :=
-                                                      Nat.le_mul_of_pos_right 50 h1M
+                                                        50 ≤ C_step := by dsimp [C_step]; linarith only
+                                                    have h50 : 50 ≤ 50 * M ^ D_step := Nat.le_mul_of_pos_right 50 h1M
                                                     have hCmul :
                                                         ((2 * CE + CZ) * cArgMax ^ max DE DZ + 1500 * cArgMax + 50) *
                                                           M ^ D_step ≤ C_step * M ^ D_step :=
@@ -2449,10 +2453,11 @@ private lemma vtVerifyLoop_spec (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Na
                                                     have hCMulExp :
                                                         ((2 * CE + CZ) * cArgMax ^ max DE DZ + 1500 * cArgMax + 50) *
                                                           M ^ D_step =
-                                                        (2 * CE + CZ) * cArgMax ^ max DE DZ * M ^ D_step +
-                                                          1500 * cArgMax * M ^ D_step + 50 * M ^ D_step := by ring
+                                                        2 * (CE * cArgMax ^ max DE DZ * M ^ D_step) +
+                                                          CZ * cArgMax ^ max DE DZ * M ^ D_step +
+                                                          3 * (500 * cArgMax * M ^ D_step) + 50 * M ^ D_step := by ring
                                                     linarith only [hE1_cost, hPre1_cost, hE2_cost, hMid_cost, hZ_cost,
-                                                      hTail_cost, hPowSum, hLinSum, h50, hCmul, hCMulExp]
+                                                      hTail_cost, h50, hCmul, hCMulExp]
                                                   have hrem_drop : (remRest.drop slotW).length ≤ a.length := by
                                                     simp only [List.length_cons] at hrem
                                                     rw [List.length_drop]; omega
@@ -2474,10 +2479,12 @@ theorem compileOptVerifyTower (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Nat)
   obtain ⟨pZ, cZ, kZ, cZout, kZout, hZ⟩ := compileZipAppendTower tower.length
   obtain ⟨CE, DE, hCallE⟩ := sb_callWordFn 34 (evalCertTreeFn p₀ ct₀ kt₀ M_top tower)
     pE cE kE 1 1 hE (rArg := vtArg) (rOut := vtOut) (rIdx := vtIdx) (rTmp := vtWTmp)
-    (rCall := vtWCall) (rScr := vtScr) (by decide) (by decide) (by decide) (by decide)
+    (rCall := vtWCall) (rScr := vtScr) (Nat.le_of_ble_eq_true rfl)
+      (Nat.le_of_ble_eq_true rfl) (Nat.le_of_ble_eq_true rfl) (by decide)
   obtain ⟨CZ, DZ, hCallZ⟩ := sb_callWordFn 34 (zipAppendTowerFn tower.length)
     pZ cZ kZ cZout kZout hZ (rArg := vtArg) (rOut := vtOut) (rIdx := vtIdx) (rTmp := vtWTmp)
-    (rCall := vtWCall) (rScr := vtScr) (by decide) (by decide) (by decide) (by decide)
+    (rCall := vtWCall) (rScr := vtScr) (Nat.le_of_ble_eq_true rfl)
+      (Nat.le_of_ble_eq_true rfl) (Nat.le_of_ble_eq_true rfl) (by decide)
   let tp := towerOptParams M_top tower
   let cR := tp.1; let kR := tp.2.1
   let cSlot := tp.2.2.1; let kSlot := tp.2.2.2.1
@@ -2485,14 +2492,8 @@ theorem compileOptVerifyTower (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Nat)
   obtain ⟨Cchk, Dchk, hChk⟩ := sb_checkPolyLen false 46 cwOpt kwOpt
     (rX := vtZ) (rW := vtRem) (rOut1 := vtOut1) (rOut2 := vtOut2)
     (rBase := vtBase) (rPow := vtPow) (rScr1 := vtScr) (rScr2 := vtScr2) (by decide)
-  obtain ⟨CRp, DRp, hRp⟩ := sb_polyP_poly (k := 46) cR kR 1 (by omega)
-    (rX := vtZ) (rOut := vtRCtr) (rBase := vtBase) (rPow := vtPow) (rScr1 := vtScr) (rScr2 := vtScr2)
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-  obtain ⟨CSp, DSp, hSp⟩ := sb_polyP_poly (k := 46) cSlot kSlot 1 (by omega)
-    (rX := vtZ) (rOut := vtSlotW) (rBase := vtBase) (rPow := vtPow) (rScr1 := vtScr) (rScr2 := vtScr2)
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+  obtain ⟨CRp, DRp, hRp⟩ := vtPoly46 cR kR 1 (by omega) vtZ vtRCtr vtBase vtPow vtScr vtScr2 rfl
+  obtain ⟨CSp, DSp, hSp⟩ := vtPoly46 cSlot kSlot 1 (by omega) vtZ vtSlotW vtBase vtPow vtScr vtScr2 rfl
   let cCap : Nat := 10 * (cR + 1) * (2 * tower.length + cSlot + 10) + 50
   let kCap : Nat := kR + kSlot + 1
   let cArgMax : Nat := 50 * cCap + 50 * cwOpt + 100
@@ -2514,21 +2515,21 @@ theorem compileOptVerifyTower (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Nat)
   have hInitZero : ∀ r : Fin 46, r ≠ vtZ → r ≠ vtAcc → init r = [] := fun r h1 h2 => by
     dsimp [init]; simp [Fin.val_ne_of_ne h1, Fin.val_ne_of_ne h2]
   have eMv := sb_moveWord (k := 46) (src := vtAcc) (dst := vtRem) (scr := vtScr)
-    (by decide) (by decide) (by decide) init (hInitZero _ (by decide) (by decide))
-    (hInitZero _ (by decide) (by decide))
+    (vt_ne rfl) (vt_ne rfl) (vt_ne rfl) init (vt_bmem2 hInitZero _ rfl)
+    (vt_bmem2 hInitZero _ rfl)
   rw [h13] at eMv
   let s1 := sbUpd (sbUpd init vtAcc []) vtRem a
   have hs1_z : s1 vtZ = z := by
-    dsimp [s1]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), h12]
+    dsimp [s1]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, h12]
   have hs1_rem : s1 vtRem = a := by dsimp [s1]; rw [sbUpd_self]
   have hs1_other : ∀ r : Fin 46, r ≠ vtZ → r ≠ vtRem → s1 r = [] := fun r hz hr => by
     dsimp [s1]; rw [sbUpd_val_ne _ _ (Fin.val_ne_of_ne hr)]
     by_cases ha : r = vtAcc
     · rw [ha, sbUpd_self]
     · rw [sbUpd_val_ne _ _ (Fin.val_ne_of_ne ha)]; exact hInitZero r hz ha
-  have eChk := hChk s1 (hs1_other _ (by decide) (by decide)) (hs1_other _ (by decide) (by decide))
-    (hs1_other _ (by decide) (by decide)) (hs1_other _ (by decide) (by decide))
-    (hs1_other _ (by decide) (by decide)) (hs1_other _ (by decide) (by decide))
+  have eChk := hChk s1 (vt_bmem2 hs1_other _ rfl) (vt_bmem2 hs1_other _ rfl)
+    (vt_bmem2 hs1_other _ rfl) (vt_bmem2 hs1_other _ rfl)
+    (vt_bmem2 hs1_other _ rfl) (vt_bmem2 hs1_other _ rfl)
   rw [hs1_z, hs1_rem] at eChk
   by_cases haLen : a.length = cwOpt * (n + 1) ^ kwOpt
   · have hneq : (a.length != cwOpt * (n + 1) ^ kwOpt) = false := by simp [haLen]
@@ -2537,34 +2538,34 @@ theorem compileOptVerifyTower (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Nat)
           else decide (a.length = cwOpt * (z.length + 1) ^ kwOpt)) = true then (0 : Fin 2) else 1) = 0 := by
       simp [haLen, n]
     rw [hchk0] at eChk
-    have eRp := hRp s1 (hs1_other _ (by decide) (by decide)) (hs1_other _ (by decide) (by decide))
-      (hs1_other _ (by decide) (by decide)) (hs1_other _ (by decide) (by decide))
-      (hs1_other _ (by decide) (by decide))
+    have eRp := hRp s1 (vt_bmem2 hs1_other _ rfl) (vt_bmem2 hs1_other _ rfl)
+      (vt_bmem2 hs1_other _ rfl) (vt_bmem2 hs1_other _ rfl)
+      (vt_bmem2 hs1_other _ rfl)
     rw [hs1_z] at eRp
     let s2 := sbUpd s1 vtRCtr (List.replicate R true)
-    have hs2_z : s2 vtZ = z := by dsimp [s2]; rw [sbUpd_val_ne _ _ (by decide), hs1_z]
+    have hs2_z : s2 vtZ = z := by dsimp [s2]; rw [vt_upd_ne _ _ rfl, hs1_z]
     have hs2_other : ∀ r : Fin 46, r ≠ vtZ → r ≠ vtRem → r ≠ vtRCtr → s2 r = [] := fun r a b c => by
       dsimp [s2]; rw [sbUpd_val_ne _ _ (Fin.val_ne_of_ne c)]; exact hs1_other r a b
-    have eSp := hSp s2 (hs2_other _ (by decide) (by decide) (by decide))
-      (hs2_other _ (by decide) (by decide) (by decide)) (hs2_other _ (by decide) (by decide) (by decide))
-      (hs2_other _ (by decide) (by decide) (by decide)) (hs2_other _ (by decide) (by decide) (by decide))
+    have eSp := hSp s2 (vt_bmem3 hs2_other _ rfl)
+      (vt_bmem3 hs2_other _ rfl) (vt_bmem3 hs2_other _ rfl)
+      (vt_bmem3 hs2_other _ rfl) (vt_bmem3 hs2_other _ rfl)
     rw [hs2_z] at eSp
     let s3 := sbUpd s2 vtSlotW (List.replicate slotW true)
     have eSw := sb_pushWord (k := 46) vtS (encTowerS (List.replicate tower.length [])) s3
     have hs3_s : s3 vtS = [] := by
-      dsimp [s3]; rw [sbUpd_val_ne _ _ (by decide)]; exact hs2_other _ (by decide) (by decide) (by decide)
+      dsimp [s3]; rw [vt_upd_ne _ _ rfl]; exact vt_bmem3 hs2_other _ rfl
     rw [hs3_s, List.append_nil] at eSw
     let s4 := sbUpd s3 vtS (encTowerS (List.replicate tower.length []))
     have hs4_clean : VTClean z (encTowerS (List.replicate tower.length [])) a
         (List.replicate R true) (List.replicate slotW true) s4 := by
       refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
-      · dsimp [s4, s3, s2]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-          sbUpd_val_ne _ _ (by decide), hs1_z]
+      · dsimp [s4, s3, s2]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+          vt_upd_ne _ _ rfl, hs1_z]
       · dsimp [s4]; rw [sbUpd_self]
-      · dsimp [s4, s3, s2]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide),
-          sbUpd_val_ne _ _ (by decide), hs1_rem]
-      · dsimp [s4, s3, s2]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_val_ne _ _ (by decide), sbUpd_self]
-      · dsimp [s4, s3]; rw [sbUpd_val_ne _ _ (by decide), sbUpd_self]
+      · dsimp [s4, s3, s2]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl,
+          vt_upd_ne _ _ rfl, hs1_rem]
+      · dsimp [s4, s3, s2]; rw [vt_upd_ne _ _ rfl, vt_upd_ne _ _ rfl, sbUpd_self]
+      · dsimp [s4, s3]; rw [vt_upd_ne _ _ rfl, sbUpd_self]
       · intro r ha hb hc hd he
         dsimp [s4, s3]
         rw [sbUpd_val_ne _ _ (Fin.val_ne_of_ne hb), sbUpd_val_ne _ _ (Fin.val_ne_of_ne he)]
@@ -2623,15 +2624,15 @@ theorem compileOptVerifyTower (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Nat)
           ≤ ((cR + 1) * M ^ max kR 1) * (C_step * M ^ D_step) := h1
         _ = (cR + 1) * C_step * (M ^ max kR 1 * M ^ D_step) := by ring
         _ ≤ (cR + 1) * C_step * M ^ D_tot := Nat.mul_le_mul_left _ hpow
-    have hLinM : 6 * a.length + 4 + (2 * tower.length + 2) + 4 ≤ 12 * M + 2 * tower.length := by
-      dsimp [M]; omega
     have h1D : 1 ≤ M ^ D_tot := Nat.one_le_pow _ _ hM1
     have hMD : M ≤ M ^ D_tot :=
-      calc M = M ^ 1 := (Nat.pow_one M).symm
-        _ ≤ M ^ D_tot := Nat.pow_le_pow_right hM1 (by dsimp [D_tot]; omega)
+      le_trans (Nat.pow_one M).ge (Nat.pow_le_pow_right hM1 (by dsimp [D_tot]; omega))
+    have h12M : 6 * a.length + 4 + (2 * tower.length + 2) + 4 ≤ 12 * M ^ D_tot + 2 * tower.length := by
+      have hlin := vt_lin_scale (show 6 * a.length + 10 ≤ 12 * M by dsimp [M]; omega) hMD
+      omega
+    have hcs : (cR + 1) * C_step ≤ (cR + 2) * C_step := Nat.mul_le_mul_right _ (by omega)
     have hCsum : Cchk + CRp + CSp + (cR + 1) * C_step + 2 * tower.length + 12 ≤ C_tot := by
-      have hcs : (cR + 1) * C_step ≤ (cR + 2) * C_step := Nat.mul_le_mul_right _ (by linarith only)
-      dsimp [C_tot]; linarith only [hcs]
+      dsimp [C_tot]; omega
     have hCmul : (Cchk + CRp + CSp + (cR + 1) * C_step + 2 * tower.length + 12) * M ^ D_tot =
         Cchk * M ^ D_tot + CRp * M ^ D_tot + CSp * M ^ D_tot +
           (cR + 1) * C_step * M ^ D_tot + 2 * tower.length * M ^ D_tot + 12 * M ^ D_tot := by ring
@@ -2639,7 +2640,7 @@ theorem compileOptVerifyTower (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Nat)
         C_tot * M ^ D_tot := Nat.mul_le_mul_right _ hCsum
     have h2t : 2 * tower.length ≤ 2 * tower.length * M ^ D_tot := Nat.le_mul_of_pos_right _ h1D
     rw [hMa] at hChk_bd ⊢
-    nlinarith only [hChk_bd, hRp_bd, hSp_bd, hLoop_bd, hLinM, h1D, hMD, h2t, hCmul, hCbd]
+    omega
   · have hneq : (a.length != cwOpt * (n + 1) ^ kwOpt) = true := by simp [haLen]
     have hchk1 :
         (if (if false = true then decide (a.length ≤ cwOpt * (z.length + 1) ^ kwOpt)
@@ -2653,18 +2654,15 @@ theorem compileOptVerifyTower (p₀ : BinaryMachine.Program) (ct₀ kt₀ : Nat)
     have hMa : z.length + a.length + 2 = M := rfl
     have hChk_bd : Cchk * M ^ Dchk ≤ Cchk * M ^ D_tot := by
       rw [← hMa]; exact Nat.mul_le_mul_left _ (Nat.pow_le_pow_right hM1 (by dsimp [D_tot]; omega))
-    have h1D : 1 ≤ M ^ D_tot := Nat.one_le_pow _ _ hM1
     have hMD : M ≤ M ^ D_tot :=
-      calc M = M ^ 1 := (Nat.pow_one M).symm
-        _ ≤ M ^ D_tot := Nat.pow_le_pow_right hM1 (by dsimp [D_tot]; omega)
-    have h6a : 6 * a.length + 5 ≤ 10 * M ^ D_tot := by
-      have : 6 * a.length + 5 ≤ 10 * M := by dsimp [M]; omega
-      nlinarith only [this, hMD]
-    have hC : Cchk + 10 ≤ C_tot := by dsimp [C_tot]; omega
-    have hCmul : (Cchk + 10) * M ^ D_tot = Cchk * M ^ D_tot + 10 * M ^ D_tot := by ring
-    have hCmul2 : (Cchk + 10) * M ^ D_tot ≤ C_tot * M ^ D_tot := Nat.mul_le_mul_right _ hC
+      le_trans (Nat.pow_one M).ge (Nat.pow_le_pow_right hM1 (by dsimp [D_tot]; omega))
+    have h6a : 6 * a.length + 5 ≤ 10 * M ^ D_tot :=
+      vt_lin_scale (by dsimp [M]; omega) hMD
+    have hCmul : (Cchk + 10) * M ^ D_tot = Cchk * M ^ D_tot + 10 * M ^ D_tot := Nat.add_mul _ _ _
+    have hCmul2 : (Cchk + 10) * M ^ D_tot ≤ C_tot * M ^ D_tot :=
+      Nat.mul_le_mul_right _ (by dsimp [C_tot]; omega)
     rw [hMa] at eChk ⊢
-    nlinarith only [hChk_bd, h6a, hCmul, hCmul2]
+    omega
 
 end CompileOptVerifyTower
 

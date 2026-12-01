@@ -51,7 +51,7 @@ packing simulations over `DAGFregeDeriv`, `FregeBlackboardDeriv`, `EFBlackboardD
   interactive proof systems*, J. ACM 39(4), 859–868.
 - Jan Krajíček (1995), *Bounded Arithmetic, Propositional Logic, and Complexity Theory*,
   Cambridge University Press, Ch. 4–5.
-- Yuval Filmus, Massimo Lauria, Jakob Nordström, Alexander Razborov, and Neil Thapen (2015),
+- Yuval Filmus, Massimo Lauria, Jakob Nordström, Noga Ron-Zewi, and Neil Thapen (2015),
   *Space complexity in polynomial calculus*, SIAM J. Comput. 44(4), 1119–1153 (§1).
 -/
 

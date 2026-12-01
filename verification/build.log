@@ -1,8 +1,20 @@
-ℹ [4043/4087] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [4064/4116] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
   [apply] rwa [upd_ne _ _ rfl]
-✔ [4084/4087] Built PNP.TotalSymbolSpaceLowerBoundsAndAtlas (5.6s)
-✔ [4085/4087] Built PNP (4.0s)
-ℹ [4086/4087] Built PNP.AxiomAudit (192s)
-info: PNP/AxiomAudit.lean:849:0: AXIOM_AUDIT_OK declarations=335387 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (4087 jobs).
+✔ [4101/4116] Built PNP.VLVNLSecondOrderCore (3.6s)
+✔ [4102/4116] Built PNP.BlackboardFregeSpaceCore (15s)
+✔ [4103/4116] Built PNP.UniformOUHLooseMain (15s)
+✔ [4104/4116] Built PNP.VLAndVNLGraphPacking (16s)
+✔ [4105/4116] Built PNP.EstebanToranStrahlerTreeSpace (9.3s)
+✔ [4106/4116] Built PNP.VLAndVNLCharacterizations (10s)
+✔ [4107/4116] Built PNP.VLAndVNLWitnessingCore (3.3s)
+✔ [4108/4116] Built PNP.CookNguyenSevenTierLatticeAtlas (3.1s)
+✔ [4109/4116] Built PNP.UniformOUHLooseDecide (46s)
+✔ [4110/4116] Built PNP.ConstantFormulaSpaceFregeAndAC0 (43s)
+✔ [4111/4116] Built PNP.TotalSymbolSpaceLowerBoundsAndAtlas (5.1s)
+✔ [4112/4116] Built PNP.UniformOUHSynth (35s)
+✔ [4113/4116] Built PNP.UniformOUHKarpLipton (6.2s)
+✔ [4114/4116] Built PNP (4.2s)
+ℹ [4115/4116] Built PNP.AxiomAudit (199s)
+info: PNP/AxiomAudit.lean:878:0: AXIOM_AUDIT_OK declarations=360581 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (4116 jobs).
