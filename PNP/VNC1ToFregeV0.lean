@@ -30,11 +30,98 @@ open PNP.FregeTreeAndDepth
 open PNP.FregeTreeAndLogDepth
 
 attribute [local irreducible] cDAGRule
+private theorem vnLe {a b : Nat} (h : Nat.ble a b = true) : a ≤ b := Nat.le_of_ble_eq_true h
+private theorem vnLt {a b : Nat} (h : Nat.ble (a + 1) b = true) : a < b := Nat.le_of_ble_eq_true h
+private theorem vnShift60 {A B₀ G D' d : Nat} (h : A + (B₀ + (G + D' + 10) + 120) ≤ d) :
+    A + B₀ + (G + 2 + D' + 10) + 60 ≤ d := by omega
+private theorem vnShift60Ex {A B₀ G D' d : Nat} (h : A + (B₀ + (G + D' + 12) + 120) ≤ d) :
+    A + B₀ + (G + 1 + (D' + 1) + 10) + 60 ≤ d := by omega
+private theorem vnLenEx (G D' : Nat) : G + 1 + (D' + 1) + 10 ≤ G + D' + 12 := by omega
+private theorem vnMaxL {a b c : Nat} (h : c ≤ a) : c ≤ max a b := Nat.le_trans h (Nat.le_max_left _ _)
+private theorem vnMaxR {a b c : Nat} (h : c ≤ b) : c ≤ max a b := Nat.le_trans h (Nat.le_max_right _ _)
+private theorem vnC400_pos (L : Nat) : 1 ≤ 400000 * (L + 5) * (L + 5) * (L + 5) :=
+  Nat.mul_pos (Nat.mul_pos (Nat.mul_pos (vnLe rfl) (Nat.succ_pos _))
+    (Nat.succ_pos _)) (Nat.succ_pos _)
+private theorem vn2000_le_400000 (L : Nat) :
+    2000 * (L + 2) * (L + 2) ≤ 400000 * (L + 5) * (L + 5) * (L + 5) := by
+  have hL2 : (L + 2) * (L + 2) ≤ (L + 5) * (L + 5) :=
+    Nat.mul_le_mul (Nat.add_le_add_left (vnLe rfl) L) (Nat.add_le_add_left (vnLe rfl) L)
+  have h5 : (L + 5) * (L + 5) ≤ (L + 5) * (L + 5) * (L + 5) :=
+    Nat.le_mul_of_pos_right _ (Nat.succ_pos _)
+  calc 2000 * (L + 2) * (L + 2) = 2000 * ((L + 2) * (L + 2)) := Nat.mul_assoc 2000 _ _
+    _ ≤ 2000 * ((L + 5) * (L + 5) * (L + 5)) := Nat.mul_le_mul_left 2000 (Nat.le_trans hL2 h5)
+    _ ≤ 400000 * ((L + 5) * (L + 5) * (L + 5)) := Nat.mul_le_mul_right _ (vnLe rfl)
+    _ = 400000 * (L + 5) * (L + 5) * (L + 5) := by simp only [Nat.mul_assoc]
+private theorem vnProjCostLe {len L x sB m : Nat} (hlen : len ≤ L) :
+    20000 * (len + 3) * (len + 3) * (x + sB + 2) + m + 500 * (x + sB + 4) ≤
+      20000 * (L + 3) * (L + 3) * (x + sB + 2) + m + 500 * (x + sB + 4) :=
+  Nat.add_le_add_right (Nat.add_le_add_right (Nat.mul_le_mul_right _
+    (Nat.mul_le_mul (Nat.mul_le_mul_left 20000 (Nat.add_le_add_right hlen 3))
+      (Nat.add_le_add_right hlen 3))) _) _
+private theorem vnDepthBAnd (FΓ : List BForm) :
+    (bBigAnd FΓ).bDepth ≤ bMaxDepth FΓ + Nat.log2 (FΓ.length + 1) + 1 := by
+  rw [Nat.add_comm (bMaxDepth FΓ)]
+  exact Nat.le_trans (bDepth_bBigAnd_le FΓ (bMaxDepth FΓ) (fun _ hx => bDepth_le_bMaxDepth_of_mem hx))
+    (Nat.add_le_add_right (Nat.add_le_add_right (nat_log2_mono (Nat.le_succ _)) _) 1)
+private theorem vnDepthBOr (FΔ : List BForm) :
+    (balOr FΔ).bDepth ≤ bMaxDepth FΔ + Nat.log2 (FΔ.length + 1) + 1 := by
+  rw [Nat.add_comm (bMaxDepth FΔ)]
+  exact Nat.le_trans (bDepth_balOr_le FΔ (bMaxDepth FΔ) (fun _ hx => bDepth_le_bMaxDepth_of_mem hx))
+    (Nat.add_le_add_right (Nat.add_le_add_right (nat_log2_mono (Nat.le_succ _)) _) 1)
+private theorem vnC200 : 200 ≤ cDAGRule := Nat.le_trans (vnLe rfl) cDAGRule_ge_2000
+private theorem vnSizeTrans {B D S eBase : Nat} (hB : 2 ≤ B) (hS : 1 ≤ S)
+    {E : Nat → List BForm} (hE : BFormEnvBounded B D S E) (ρ : Nat → Nat) (hρ : ∀ y, ρ y ≤ B)
+    (ψ : SigmaB0Form) (he : ψ.bformSizeExp ≤ eBase) :
+    (bformTranslate ρ E ψ).bSize ≤ B ^ eBase * S :=
+  Nat.le_trans (bSize_bformTranslate_le ψ B D S hB hS ρ E hρ hE)
+    (Nat.mul_le_mul_right S (Nat.pow_le_pow_right (Nat.le_trans (vnLe rfl : 1 ≤ 2) hB) he))
+
+/-- Shared projection size bound for hsU and hsC in dag_quant_proj_size_le. -/
+private theorem vnProjTermBound {s L W x sG bD : Nat} (hW : 1 ≤ W) (hx : x ≤ 3 * W)
+    (hsG : sG ≤ L * W) (hbD : bD ≤ (2 * L + 1) * W)
+    (hs : s ≤ 20000 * (L + 3) * (L + 3) * (x + sG + 2) + 90 * bD + 500 * (x + sG + 4)) :
+    s ≤ 22000 * ((L + 5) * (L + 5) * ((L + 5) * W)) := by
+  let L3 := (L + 3) * (L + 3)
+  let L5 := (L + 5) * (L + 5)
+  have hL5 : 1 ≤ L5 := Nat.mul_pos (Nat.succ_pos _) (Nat.succ_pos _)
+  have h35 : L3 ≤ L5 := Nat.mul_le_mul (by omega) (by omega)
+  have h1 : x + sG + 2 ≤ (L + 5) * W := by
+    have : x + sG + 2 ≤ 3 * W + L * W + 2 * W := by omega
+    have h2 : 3 * W + L * W + 2 * W = (L + 5) * W := by simp only [Nat.add_mul]; omega
+    exact Nat.le_trans this (le_of_eq h2)
+  have ha : 20000 * L3 * (x + sG + 2) ≤ 20000 * (L5 * ((L + 5) * W)) := by
+    simpa only [Nat.mul_assoc] using Nat.mul_le_mul (Nat.mul_le_mul_left 20000 h35) h1
+  have hb : 90 * bD ≤ 180 * (L5 * ((L + 5) * W)) := by
+    have h90 : 90 * bD ≤ 90 * ((2 * L + 1) * W) := Nat.mul_le_mul_left 90 hbD
+    have hle : (90 * (2 * L + 1)) * W ≤ (180 * (L + 5)) * W := Nat.mul_le_mul_right W (by omega)
+    have hL5_one : (180 * (L + 5)) * W ≤ 180 * (L5 * ((L + 5) * W)) := by
+      simpa only [Nat.one_mul, Nat.mul_assoc] using
+        Nat.mul_le_mul_left 180 (Nat.mul_le_mul_right ((L + 5) * W) hL5)
+    calc 90 * bD ≤ (90 * (2 * L + 1)) * W := by simpa only [Nat.mul_assoc] using h90
+      _ ≤ (180 * (L + 5)) * W := hle
+      _ ≤ 180 * (L5 * ((L + 5) * W)) := hL5_one
+  have hc : 500 * (x + sG + 4) ≤ 1000 * (L5 * ((L + 5) * W)) := by
+    have h1' : x + sG + 4 ≤ 2 * ((L + 5) * W) := by
+      have : x + sG + 4 ≤ 3 * W + L * W + 4 * W := by omega
+      have h2 : 3 * W + L * W + 4 * W = (L + 7) * W := by simp only [Nat.add_mul]; omega
+      simpa only [Nat.mul_assoc] using
+        Nat.le_trans this (Nat.le_trans (le_of_eq h2) (Nat.mul_le_mul_right W (by omega : L + 7 ≤ 2 * (L + 5))))
+    have h500 : 500 * (x + sG + 4) ≤ 1000 * ((L + 5) * W) := by
+      have h1000 : 500 * (2 * ((L + 5) * W)) = 1000 * ((L + 5) * W) := (Nat.mul_assoc 500 2 _).symm
+      exact Nat.le_trans (Nat.mul_le_mul_left 500 h1') (le_of_eq h1000)
+    calc 500 * (x + sG + 4) ≤ 1000 * ((L + 5) * W) := h500
+      _ ≤ (1000 * L5) * ((L + 5) * W) := Nat.mul_le_mul_right _ (Nat.le_mul_of_pos_right 1000 hL5)
+      _ = 1000 * (L5 * ((L + 5) * W)) := Nat.mul_assoc 1000 L5 _
+  have h22 : 20000 * (L5 * ((L + 5) * W)) + 180 * (L5 * ((L + 5) * W)) +
+      1000 * (L5 * ((L + 5) * W)) ≤ 22000 * (L5 * ((L + 5) * W)) := by
+    simpa only [Nat.add_mul] using Nat.mul_le_mul_right _ (vnLe rfl : 20000 + 180 + 1000 ≤ 22000)
+  exact Nat.le_trans (by simpa only [L3, Nat.mul_assoc] using hs)
+    (Nat.le_trans (Nat.add_le_add (Nat.add_le_add ha hb) hc) h22)
 
 /-- Linear bound `n ≤ B ^ n` for `2 ≤ B`. -/
 theorem nat_le_pow_self {B : Nat} (hB : 2 ≤ B) : ∀ n : Nat, n ≤ B ^ n
   | 0 => Nat.zero_le _
-  | 1 => by simpa only [Nat.pow_one] using Nat.le_trans (by decide : 1 ≤ 2) hB
+  | 1 => by simpa only [Nat.pow_one] using Nat.le_trans (vnLe rfl : 1 ≤ 2) hB
   | n + 2 => by
       have ih := nat_le_pow_self hB (n + 1)
       calc n + 2 ≤ 2 * (n + 1) := by omega
@@ -47,7 +134,7 @@ theorem dag_const_rule_pow_le {B eBase C S : Nat} (hB : 2 ≤ B) (_hC : 1 ≤ C)
   have hc1 : cDAGRule + 200 ≤ 60000 * (cDAGRule + 2000) := by
     have : 1 ≤ cDAGRule + 2000 := by omega
     calc cDAGRule + 200 ≤ 1 * (cDAGRule + 2000) := by omega
-      _ ≤ 60000 * (cDAGRule + 2000) := Nat.mul_le_mul_right _ (by decide)
+      _ ≤ 60000 * (cDAGRule + 2000) := Nat.mul_le_mul_right _ (vnLe rfl)
   have hc : cDAGRule + 200 ≤ B ^ cDAGRulePow := Nat.le_trans hc1 (cDAGRule_le_pow hB)
   have hC_le : C ≤ B ^ C := nat_le_pow_self hB C
   calc (cDAGRule + 200) * C * (B ^ eBase * S)
@@ -368,7 +455,7 @@ theorem dag_struct_compile {Γ₁ Γ₂ Δ₁ Δ₂ : List SigmaB0Form}
   have hS_D1 := bSumSize_map_bformTranslate_le hB hS ρ hρ hE Δ₁
   have hS_D2 := bSumSize_map_bformTranslate_le hB hS ρ hρ hE Δ₂
   let M := B ^ eBase * S
-  have hB1 : 1 ≤ B := Nat.le_trans (by decide : 1 ≤ 2) hB
+  have hB1 : 1 ≤ B := Nat.le_trans (vnLe rfl : 1 ≤ 2) hB
   have hMpos : 1 ≤ M := Nat.mul_pos (Nat.pow_pos hB1) hS
   have he0 : eP ≤ eBase := Nat.le_max_left _ _
   have he1 : bformListSizeExp Γ₁ ≤ eBase :=
@@ -545,7 +632,7 @@ private theorem dag_cut_size_helper (s₁ s₂ M G D L Fφ SG SD BG BD : Nat)
     have h1 : L ≤ L * L := Nat.le_mul_of_pos_right L hLpos
     have h2 : L * L ≤ L * L * L := Nat.le_mul_of_pos_right (L * L) hLpos
     have h3 : 4002 * L ≤ 4002 * (L * L * L) := Nat.mul_le_mul_left 4002 (Nat.le_trans h1 h2)
-    have h4 : 4002 * (L * L * L) ≤ 60000 * (L * L * L) := Nat.mul_le_mul_right _ (by decide)
+    have h4 : 4002 * (L * L * L) ≤ 60000 * (L * L * L) := Nat.mul_le_mul_right _ (vnLe rfl)
     calc 4000 * L + 2 * L = 4002 * L := (Nat.add_mul 4000 2 L).symm
       _ ≤ 60000 * (L * L * L) := Nat.le_trans h3 h4
       _ = 60000 * L * L * L := by simp only [Nat.mul_assoc]
@@ -664,25 +751,25 @@ theorem dag_cut_compile (Γ Δ : List SigmaB0Form) (φ : SigmaB0Form)
     have hm2 : max Fφ.bDepth (bMaxDepth FΔ) + Nat.log2 (FΔ.length + 1) + 2 ≤ D_all + lg + 2 :=
       Nat.add_le_add_right (Nat.add_le_add (Nat.max_le.mpr ⟨hDφ, hDΔ⟩) hlogD1) 2
     have htot := Nat.add_le_add_right (Nat.max_le.mpr ⟨hm1, hm2⟩) 28
-    exact Nat.le_trans htot (Nat.le_trans (by rw [Nat.add_assoc]; exact Nat.add_le_add_left (by decide) _) hDall_d)
+    exact Nat.le_trans htot (Nat.le_trans (by rw [Nat.add_assoc]; exact Nat.add_le_add_left (vnLe rfl) _) hDall_d)
   have hd_u2 : max (balOr FΔ).bDepth (max Fφ.bDepth (bMaxDepth FΓ) + Nat.log2 (FΓ.length + 1) + 2) +
       28 ≤ d := by
     have hm1 : (balOr FΔ).bDepth ≤ D_all + lg + 2 := Nat.le_trans hDQ (Nat.le_succ _)
     have hm2 : max Fφ.bDepth (bMaxDepth FΓ) + Nat.log2 (FΓ.length + 1) + 2 ≤ D_all + lg + 2 :=
       Nat.add_le_add_right (Nat.add_le_add (Nat.max_le.mpr ⟨hDφ, hDΓ⟩) hlogG1) 2
     have htot := Nat.add_le_add_right (Nat.max_le.mpr ⟨hm1, hm2⟩) 28
-    exact Nat.le_trans htot (Nat.le_trans (by rw [Nat.add_assoc]; exact Nat.add_le_add_left (by decide) _) hDall_d)
+    exact Nat.le_trans htot (Nat.le_trans (by rw [Nat.add_assoc]; exact Nat.add_le_add_left (vnLe rfl) _) hDall_d)
   have hd_cut : max (bBigAnd FΓ).bDepth (max Fφ.bDepth (balOr FΔ).bDepth) + 60 ≤ d := by
     have hφ1 : Fφ.bDepth ≤ D_all + lg + 1 :=
       Nat.le_trans hDφ (Nat.le_trans (Nat.le_add_right _ lg) (Nat.le_succ _))
     have htot := Nat.add_le_add_right (Nat.max_le.mpr ⟨hDH, Nat.max_le.mpr ⟨hφ1, hDQ⟩⟩) 60
-    exact Nat.le_trans htot (Nat.le_trans (by rw [Nat.add_assoc]; exact Nat.add_le_add_left (by decide) _) hDall_d)
+    exact Nat.le_trans htot (Nat.le_trans (by rw [Nat.add_assoc]; exact Nat.add_le_add_left (vnLe rfl) _) hDall_d)
   have hu1 := dag_uncons_balOr_R (show DAGDerives d (B ^ e₁ * S) (.imp (bBigAnd FΓ) (balOr (Fφ :: FΔ))) from h1) hd_u1
   have hu2 := dag_uncons_bBigAnd_L (show DAGDerives d (B ^ e₂ * S) (.imp (bBigAnd (Fφ :: FΓ)) (balOr FΔ)) from h2) hd_u2
   have hcut := dag_seq_cut_core hu1 hu2 hd_cut
   refine hcut.mono (Nat.le_refl d) ?_
   let M := B ^ eBase * S
-  have hB1 : 1 ≤ B := Nat.le_trans (by decide : 1 ≤ 2) hB
+  have hB1 : 1 ≤ B := Nat.le_trans (vnLe rfl : 1 ≤ 2) hB
   have hMpos : 1 ≤ M := Nat.mul_pos (Nat.pow_pos hB1) hS
   have he1 : e₁ ≤ eBase := Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _)
   have he2 : e₂ ≤ eBase := Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _)
@@ -717,7 +804,7 @@ theorem dag_cut_compile (Γ Δ : List SigmaB0Form) (φ : SigmaB0Form)
     (by dsimp only [L]; rw [hlenΓ, hlenΔ])
     hMpos hS1 hS2 hSφ hSΓ' hSΔ' hBG' hBD'
   have h_fin := dag_const_rule_pow_le (eBase := eBase) (C := C) (S := S) hB
-    (Nat.le_trans (by decide : 1 ≤ 200) (Nat.le_add_left 200 _))
+    (Nat.le_trans (vnLe rfl : 1 ≤ 200) (Nat.le_add_left 200 _))
   dsimp only [C, M] at h_fin
   exact Nat.le_trans h_raw h_fin
 
@@ -801,7 +888,7 @@ private theorem dag_unary_prop_compile {Γ₁ Γ₂ Δ₁ Δ₂ : List SigmaB0Fo
     exact Nat.le_trans hD_le hd
   refine (step ρ E hd_step h1).mono (Nat.le_refl d) ?_
   let M := B ^ eBase * S
-  have hB1 : 1 ≤ B := Nat.le_trans (by decide : 1 ≤ 2) hB
+  have hB1 : 1 ≤ B := Nat.le_trans (vnLe rfl : 1 ≤ 2) hB
   have hMpos : 1 ≤ M := Nat.mul_pos (Nat.pow_pos hB1) hS
   have he0 : e₁ ≤ eBase := Nat.le_max_left _ _
   have heG1 : bformListSizeExp Γ₁ ≤ eBase :=
@@ -847,13 +934,13 @@ private theorem dag_unary_prop_compile {Γ₁ Γ₂ Δ₁ Δ₂ : List SigmaB0Fo
       (cDAGRule + 200) * C * M := by
     have hM1 : M ≤ (cDAGRule + 200) * 1 * M := by
       rw [Nat.mul_one]
-      exact Nat.le_mul_of_pos_left M (Nat.le_trans (by decide : 1 ≤ 200) (Nat.le_add_left 200 _))
+      exact Nat.le_mul_of_pos_left M (Nat.le_trans (vnLe rfl : 1 ≤ 200) (Nat.le_add_left 200 _))
     have hmul : 40000 * L * L * (cDAGRule + 200) * ((L + 4) * M) =
         (cDAGRule + 200) * (40000 * L * L * (L + 4)) * M := by
       simp only [Nat.mul_assoc]; ac_rfl
     have h1 := Nat.mul_le_mul_left (40000 * L * L * (cDAGRule + 200)) hsum
     have hC1 : 1 + 40000 * L * L * (L + 4) ≤ C := by
-      dsimp only [C]; rw [Nat.add_comm 1 _]; exact Nat.add_le_add_left (by decide : 1 ≤ 2) _
+      dsimp only [C]; rw [Nat.add_comm 1 _]; exact Nat.add_le_add_left (vnLe rfl : 1 ≤ 2) _
     calc B ^ e₁ * S + 40000 * L * L * (cDAGRule + 200) *
           (bSumSize (Γ₁.map (bformTranslate ρ E)) + bSumSize (Δ₁.map (bformTranslate ρ E)) +
             bSumSize (Γ₂.map (bformTranslate ρ E)) + bSumSize (Δ₂.map (bformTranslate ρ E)) + 4)
@@ -864,7 +951,7 @@ private theorem dag_unary_prop_compile {Γ₁ Γ₂ Δ₁ Δ₂ : List SigmaB0Fo
       _ = (cDAGRule + 200) * (1 + 40000 * L * L * (L + 4)) * M := by
           rw [← Nat.add_mul, ← Nat.mul_add]
       _ ≤ (cDAGRule + 200) * C * M := Nat.mul_le_mul_right M (Nat.mul_le_mul_left _ hC1)
-  have hCpos : 1 ≤ C := Nat.le_trans (by decide : 1 ≤ 2) (Nat.le_add_left 2 _)
+  have hCpos : 1 ≤ C := Nat.le_trans (vnLe rfl : 1 ≤ 2) (Nat.le_add_left 2 _)
   exact Nat.le_trans hadd (dag_const_rule_pow_le hB hCpos)
 
 /-- Generic binary propositional rule compiler on `bformSequent`. -/
@@ -1099,7 +1186,7 @@ private theorem dag_unary_wrap_bound {s₁ A B L S : Nat}
     have hL25 : 25 ≤ (L + 5) * (L + 5) := Nat.mul_le_mul (by omega : 5 ≤ L + 5) (by omega : 5 ≤ L + 5)
     have hbig : 1000000 ≤ W := by
       dsimp only [W]; rw [Nat.mul_assoc]
-      exact Nat.le_trans (by decide : 1000000 ≤ 40000 * 25) (Nat.mul_le_mul_left 40000 hL25)
+      exact Nat.le_trans (vnLe rfl : 1000000 ≤ 40000 * 25) (Nat.mul_le_mul_left 40000 hL25)
     have hc200 : 200 ≤ cDAGRule + 200 := by omega
     have h3 : W * 1 + 20 * (cDAGRule + 200) ≤ W * (cDAGRule + 200) := by
       have hsub : 20 * (cDAGRule + 200) ≤ 1000000 * (cDAGRule + 200 - 1) := by
@@ -1180,9 +1267,9 @@ private theorem dag_binary_wrap_bound {s₁ s₂ C₁ C₂ C₃ D L S : Nat}
     have h9 : 9 ≤ L * L := Nat.mul_le_mul hL hL
     have hbig : 720000 ≤ W := by
       dsimp only [W]; rw [Nat.mul_assoc]
-      exact Nat.le_trans (by decide : 720000 ≤ 80000 * 9) (Nat.mul_le_mul_left 80000 h9)
+      exact Nat.le_trans (vnLe rfl : 720000 ≤ 80000 * 9) (Nat.mul_le_mul_left 80000 h9)
     have hW6 : 60000 * L * L ≤ W := by
-      dsimp only [W]; exact Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ (by decide))
+      dsimp only [W]; exact Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ (vnLe rfl))
     have h3 : W * 1 + 24 * (cDAGRule + 200) ≤ W * (cDAGRule + 200) := by
       have hsub : 24 * (cDAGRule + 200) ≤ 720000 * (cDAGRule + 200 - 1) := by
         clear W h9 hbig hW6; omega
@@ -1238,8 +1325,8 @@ private theorem dag_binary_wrap_left {s₁ s₂ u₁ u₂ u₃ v₁ v₂ v₃ D�
 
 /-- Exponential bound `4000 * L * L ≤ 2 ^ (4 * L + 20)`. -/
 private theorem mul_4000_le_pow : ∀ L : Nat, 4000 * L * L ≤ 2 ^ (4 * L + 20)
-  | 0 => by decide
-  | 1 => by decide
+  | 0 => vnLe rfl
+  | 1 => vnLe rfl
   | k + 2 => by
       have ih := mul_4000_le_pow (k + 1)
       have h1 : k + 2 ≤ 2 * (k + 1) := by omega
@@ -1252,11 +1339,11 @@ private theorem mul_4000_le_pow : ∀ L : Nat, 4000 * L * L ≤ 2 ^ (4 * L + 20)
         calc 4000 * (k + 2) * (k + 2) = 4000 * ((k + 2) * (k + 2)) := Nat.mul_assoc _ _ _
           _ ≤ 4000 * (4 * ((k + 1) * (k + 1))) := h4
           _ = 16000 * ((k + 1) * (k + 1)) := by rw [← Nat.mul_assoc]
-          _ ≤ 64000 * ((k + 1) * (k + 1)) := Nat.mul_le_mul_right _ (by decide)
+          _ ≤ 64000 * ((k + 1) * (k + 1)) := Nat.mul_le_mul_right _ (vnLe rfl)
           _ = 16 * (4000 * (k + 1) * (k + 1)) := by
               rw [Nat.mul_assoc 4000, ← Nat.mul_assoc 16 4000]
       have h24 : 16 * (4000 * (k + 1) * (k + 1)) ≤ 2 ^ 4 * 2 ^ (4 * (k + 1) + 20) :=
-        Nat.mul_le_mul (by decide) ih
+        Nat.mul_le_mul (vnLe rfl) ih
       have hpow : 2 ^ 4 * 2 ^ (4 * (k + 1) + 20) = 2 ^ (4 * (k + 2) + 20) := by
         rw [← Nat.pow_add]; congr 1; omega
       exact Nat.le_trans hleft (Nat.le_trans h24 (le_of_eq hpow))
@@ -1270,6 +1357,31 @@ private theorem list_all_false_idx {α : Type*} (p : α → Bool) :
       · exact ⟨⟨0, Nat.zero_lt_succ _⟩, ha⟩
       · obtain ⟨j, hjf⟩ := list_all_false_idx p xs hrest
         exact ⟨⟨j.1 + 1, Nat.succ_lt_succ j.2⟩, hjf⟩
+
+/-- Shared size arithmetic for both branches of basicArith compilation. -/
+private theorem vnArithPowLe {s1 n m b₁ b₂ L : Nat} (hn : n + 2 ≤ L) (hm : m + 2 ≤ L)
+    (hs1 : s1 ≤ n) (hb1 : b₁ ≤ 2 * s1 + 1) (hb2 : b₂ ≤ 2 * m + 1) :
+    600 * (Nat.log2 n + 2) * (s1 + 1) + 500 * s1 + 200 * b₁ + 200 * b₂ + 4100 ≤ 4000 * L * L := by
+  have hlogL : Nat.log2 n + 2 ≤ L := Nat.le_trans (Nat.add_le_add_right (Nat.log2_le_self n) 2) hn
+  have hm0 : 600 * (Nat.log2 n + 2) * (s1 + 1) ≤ 600 * (L * L) := by
+    have h := Nat.mul_le_mul (Nat.mul_le_mul_left 600 hlogL) (by omega : s1 + 1 ≤ L)
+    simpa only [Nat.mul_assoc] using h
+  have hll : L ≤ L * L := Nat.le_mul_of_pos_right L (by omega)
+  have h1 : 500 * s1 ≤ 500 * (L * L) := Nat.mul_le_mul_left 500 (Nat.le_trans (by omega : s1 ≤ L) hll)
+  have h2 : 200 * b₁ ≤ 600 * (L * L) := by
+    have h' : 200 * b₁ ≤ 600 * L := by omega
+    simpa only [Nat.mul_assoc] using Nat.le_trans h' (Nat.mul_le_mul_left 600 hll)
+  have h3 : 200 * b₂ ≤ 600 * (L * L) := by
+    have h' : 200 * b₂ ≤ 600 * L := by omega
+    simpa only [Nat.mul_assoc] using Nat.le_trans h' (Nat.mul_le_mul_left 600 hll)
+  have h4L2 : 4 ≤ L * L := Nat.mul_le_mul (by omega : 2 ≤ L) (by omega : 2 ≤ L)
+  have h4 : 4100 ≤ 1100 * (L * L) :=
+    Nat.le_trans (vnLe rfl : 4100 ≤ 1100 * 4) (Nat.mul_le_mul_left 1100 h4L2)
+  have hsum := Nat.add_le_add (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add hm0 h1) h2) h3) h4
+  have hcomb : 600 * (L * L) + 500 * (L * L) + 600 * (L * L) + 600 * (L * L) + 1100 * (L * L) ≤
+      4000 * (L * L) := by
+    simp only [← Nat.add_mul]; exact Nat.mul_le_mul_right _ (vnLe rfl)
+  exact Nat.le_trans hsum (Nat.le_trans hcomb (by rw [Nat.mul_assoc]))
 
 /-- Arithmetic-only sequent axiom compilation in `DAGDerives`. -/
 theorem dag_seq_basicArith_compile {Γ Δ : List SigmaB0Form}
@@ -1351,31 +1463,13 @@ theorem dag_seq_basicArith_compile {Γ Δ : List SigmaB0Form}
     refine Nat.le_trans ?_ hsz_pow
     have hSG := bSize_bBigAnd_le (Γ.map (bformTranslate ρ E))
     have hSD := bSize_balOr_le (Δ.map (bformTranslate ρ E))
-    have hlogD : Nat.log2 Δ.length ≤ Δ.length := Nat.log2_le_self _
     rw [List.length_map]
     have hax_sz : FregeAxiom.axTop.formula.bSize = 1 := rfl
     have htop_sz : BForm.top.bSize = 1 := rfl
-    have hGL : Γ.length ≤ L := by dsimp only [L]; omega
-    have hDL : Δ.length ≤ L := by dsimp only [L]; omega
-    have hlogL : Nat.log2 Δ.length + 2 ≤ L := by dsimp only [L]; omega
-    have hm : 600 * (Nat.log2 Δ.length + 2) * (bSumSize (Δ.map (bformTranslate ρ E)) + 1) ≤
-        600 * (L * L) := by
-      have h := Nat.mul_le_mul (Nat.mul_le_mul_left 600 hlogL)
-        (by omega : bSumSize (Δ.map (bformTranslate ρ E)) + 1 ≤ L)
-      simpa only [Nat.mul_assoc] using h
-    have hll : L ≤ L * L := Nat.le_mul_of_pos_right L (by dsimp only [L]; omega)
-    have hbg_l : (bBigAnd (Γ.map (bformTranslate ρ E))).bSize ≤ 3 * (L * L) := by
-      have := Nat.le_trans hSG (by omega : 2 * bSumSize (Γ.map (bformTranslate ρ E)) + 1 ≤ 3 * L)
-      exact Nat.le_trans this (Nat.mul_le_mul_left 3 hll)
-    have hbo_l : (balOr (Δ.map (bformTranslate ρ E))).bSize ≤ 3 * (L * L) := by
-      have := Nat.le_trans hSD (by omega : 2 * bSumSize (Δ.map (bformTranslate ρ E)) + 1 ≤ 3 * L)
-      exact Nat.le_trans this (Nat.mul_le_mul_left 3 hll)
-    have hsum_l : bSumSize (Δ.map (bformTranslate ρ E)) ≤ L * L := Nat.le_trans (by omega) hll
-    have hpos_ll : 1 ≤ L * L := Nat.mul_pos (by dsimp only [L]; omega) (by dsimp only [L]; omega)
-    have h40 : 4000 * L * L = 4000 * (L * L) := Nat.mul_assoc 4000 L L
-    rw [h40]
-    clear hd hD_G hD_D hB1 hsz_pow hGall htop_eq htop hor hmpr htop_G hSG hSD hS_G hS_D hGL hDL hlogL hll h40
-    omega
+    rw [hax_sz, htop_sz]
+    exact Nat.le_trans (by clear hd hD_G hD_D hB1 hsz_pow hGall htop_eq htop hor hmpr htop_G hSG hSD hS_G hS_D; omega)
+      (vnArithPowLe (n := Δ.length) (m := Γ.length) (L := L)
+        (by dsimp only [L]; omega) (by dsimp only [L]; omega) hS_D hSD (Nat.le_trans hSG (by omega)))
   · have hGf : Γ.all (fun γ => satArithAtom ρ (fun U => (E U).length) γ) = false := by
       cases h : Γ.all _ <;> simp_all
     obtain ⟨⟨i₀, hi₀⟩, hi₀f⟩ := list_all_false_idx _ Γ hGf
@@ -1414,30 +1508,12 @@ theorem dag_seq_basicArith_compile {Γ Δ : List SigmaB0Form}
     refine Nat.le_trans ?_ hsz_pow
     have hSG := bSize_bBigAnd_le (Γ.map (bformTranslate ρ E))
     have hSD := bSize_balOr_le (Δ.map (bformTranslate ρ E))
-    have hlogG : Nat.log2 Γ.length ≤ Γ.length := Nat.log2_le_self _
     rw [List.length_map]
     have hbot_sz : BForm.bot.bSize = 1 := rfl
-    have hGL : Γ.length ≤ L := by dsimp only [L]; omega
-    have hDL : Δ.length ≤ L := by dsimp only [L]; omega
-    have hlogL : Nat.log2 Γ.length + 2 ≤ L := by dsimp only [L]; omega
-    have hm : 600 * (Nat.log2 Γ.length + 2) * (bSumSize (Γ.map (bformTranslate ρ E)) + 1) ≤
-        600 * (L * L) := by
-      have h := Nat.mul_le_mul (Nat.mul_le_mul_left 600 hlogL)
-        (by omega : bSumSize (Γ.map (bformTranslate ρ E)) + 1 ≤ L)
-      simpa only [Nat.mul_assoc] using h
-    have hll : L ≤ L * L := Nat.le_mul_of_pos_right L (by dsimp only [L]; omega)
-    have hbg_l : (bBigAnd (Γ.map (bformTranslate ρ E))).bSize ≤ 3 * (L * L) := by
-      have := Nat.le_trans hSG (by omega : 2 * bSumSize (Γ.map (bformTranslate ρ E)) + 1 ≤ 3 * L)
-      exact Nat.le_trans this (Nat.mul_le_mul_left 3 hll)
-    have hbo_l : (balOr (Δ.map (bformTranslate ρ E))).bSize ≤ 3 * (L * L) := by
-      have := Nat.le_trans hSD (by omega : 2 * bSumSize (Δ.map (bformTranslate ρ E)) + 1 ≤ 3 * L)
-      exact Nat.le_trans this (Nat.mul_le_mul_left 3 hll)
-    have hsum_l : bSumSize (Γ.map (bformTranslate ρ E)) ≤ L * L := Nat.le_trans (by omega) hll
-    have hpos_ll : 1 ≤ L * L := Nat.mul_pos (by dsimp only [L]; omega) (by dsimp only [L]; omega)
-    have h40 : 4000 * L * L = 4000 * (L * L) := Nat.mul_assoc 4000 L L
-    rw [h40]
-    clear hd hD_G hD_D hB1 hsz_pow hGf hbot_eq hbot hand hmp hbot_D hSG hSD hS_G hS_D hGL hDL hlogL hll h40
-    omega
+    rw [hbot_sz]
+    exact Nat.le_trans (by clear hd hD_G hD_D hB1 hsz_pow hGf hbot_eq hbot hand hmp hbot_D hSG hSD hS_G hS_D; omega)
+      (vnArithPowLe (n := Γ.length) (m := Δ.length) (L := L)
+        (by dsimp only [L]; omega) (by dsimp only [L]; omega) hS_G hSG (Nat.le_trans hSD (by omega)))
 
 /-- Membership-lt-length axiom `[.mem t X] ⇒ [.lt t (.len X)]` in `DAGDerives`. -/
 theorem dag_seq_basicMemLtLen_compile (t : NumTerm) (X : Nat) :
@@ -1540,16 +1616,47 @@ theorem dag_seq_basicMemCong_compile (t₁ t₂ : NumTerm) (X : Nat) :
     omega
 
 /-- Scalar depth helper for unary `uncons`/`core`/`cons` wrappers. -/
+private theorem vnDep28 {m x y l dB lM d : Nat} (hm : m ≤ dB + lM + 1)
+    (hx : x ≤ dB) (hy : y ≤ dB) (hl : l ≤ lM) (hd : dB + lM + 70 ≤ d) :
+    max m (max x y + l + 2) + 28 ≤ d :=
+  Nat.le_trans (Nat.add_le_add_right (Nat.max_le.mpr ⟨Nat.le_trans hm (Nat.le_add_right _ 1),
+    Nat.add_le_add_right (Nat.add_le_add (Nat.max_le.mpr ⟨hx, hy⟩) hl) 2⟩) 28)
+    (by rw [Nat.add_assoc]; exact Nat.le_trans (Nat.add_le_add_left (vnLe rfl : 2 + 28 ≤ 70) _) hd)
+
+private theorem vnDep60 {a b c dB lM d : Nat} (ha : a ≤ dB + lM + 1)
+    (hb : b ≤ dB + lM + 1) (hc : c ≤ dB + lM + 1) (hd : dB + lM + 70 ≤ d) :
+    max a (max b c) + 60 ≤ d :=
+  Nat.le_trans (Nat.add_le_add_right (Nat.max_le.mpr ⟨ha, Nat.max_le.mpr ⟨hb, hc⟩⟩) 60)
+    (by rw [Nat.add_assoc]; exact Nat.le_trans (Nat.add_le_add_left (vnLe rfl : 1 + 60 ≤ 70) _) hd)
+
+private theorem vnDep60b {a b c e dB lM d : Nat} (ha : a ≤ dB + lM + 1)
+    (hb : b ≤ dB + lM + 1) (hc : c ≤ dB + lM + 1) (he : e ≤ dB + lM + 1)
+    (hd : dB + lM + 70 ≤ d) :
+    max (max a b) (max c e) + 60 ≤ d :=
+  Nat.le_trans (Nat.add_le_add_right
+    (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨ha, hb⟩, Nat.max_le.mpr ⟨hc, he⟩⟩) 60)
+    (by rw [Nat.add_assoc]; exact Nat.le_trans (Nat.add_le_add_left (vnLe rfl : 1 + 60 ≤ 70) _) hd)
+
+private theorem vnDepLift {x dB lM : Nat} (hx : x ≤ dB) : x ≤ dB + lM + 1 :=
+  Nat.le_trans hx (Nat.le_trans (Nat.le_add_right _ _) (Nat.le_add_right _ _))
+
+private theorem vnDepM {m dX dB lX lM : Nat} (hm : m ≤ dX + lX + 1) (hd : dX ≤ dB) (hl : lX ≤ lM) :
+    m ≤ dB + lM + 1 :=
+  Nat.le_trans hm (Nat.add_le_add_right (Nat.add_le_add hd hl) 1)
+
 private theorem dag_unary_depth_helper {mG mD dG dD lG lD a lOut d : Nat}
     (h1 : mG ≤ dG + lG + 1) (h2 : mD ≤ dD + lD + 1)
     (hlG : lG ≤ lOut) (hlD : lD ≤ lOut)
     (hd : max dG dD + lOut + 70 ≤ d) (ha : a ≤ max dG dD) :
     max mG (max a dD + lOut + 2) + 28 ≤ d ∧
       max mD (max a dG + lOut + 2) + 28 ≤ d ∧
-      max a (max mG mD) + 60 ≤ d := by
-  omega
+      max a (max mG mD) + 60 ≤ d :=
+  let hG := Nat.le_max_left dG dD; let hD := Nat.le_max_right dG dD
+  let hmG := vnDepM h1 hG hlG; let hmD := vnDepM h2 hD hlD
+  ⟨vnDep28 hmG ha hD (Nat.le_refl _) hd, vnDep28 hmD ha hG (Nat.le_refl _) hd,
+    vnDep60 (vnDepLift ha) hmG hmD hd⟩
 
-/-- Pure-`Nat` depth helper for negation-left rule on `bformSequent`. -/
+/-- Pure-Nat depth helper for negation-left rule on bformSequent. -/
 private theorem dag_neg_depth_arith {mG mD dG dD lG lD dφ l1 l2 d : Nat}
     (h1 : mG ≤ dG + lG + 1) (h2 : mD ≤ dD + lD + 1)
     (hlG : lG ≤ l1) (hlD : lD ≤ l2)
@@ -1557,42 +1664,62 @@ private theorem dag_neg_depth_arith {mG mD dG dD lG lD dφ l1 l2 d : Nat}
     max mG (max dφ dD + lD + 2) + 28 ≤ d ∧
       max mD (max dφ dG + lG + 2) + 28 ≤ d ∧
       max mG (max dφ mD) + 60 ≤ d ∧
-      max mD (max (dφ + 1) dG + lG + 2) + 28 ≤ d := by
-  omega
+      max mD (max (dφ + 1) dG + lG + 2) + 28 ≤ d :=
+  let hG := vnMaxL (Nat.le_max_left _ _); let hφ := vnMaxL (vnMaxR (Nat.le_max_left _ _))
+  let hD := vnMaxL (vnMaxR (Nat.le_max_right _ _))
+  let hmG := vnDepM h1 hG (vnMaxL hlG); let hmD := vnDepM h2 hD (vnMaxR hlD)
+  ⟨vnDep28 hmG hφ hD (vnMaxR hlD) hd, vnDep28 hmD hφ hG (vnMaxL hlG) hd,
+    vnDep60 hmG (vnDepLift hφ) hmD hd, vnDep28 hmD (vnMaxR (vnMaxL (Nat.le_max_left _ _))) hG (vnMaxL hlG) hd⟩
 
-/-- Pure-`Nat` depth helper for negation-right rule on `bformSequent`. -/
+/-- Pure-Nat depth helper for negation-right rule on bformSequent. -/
 private theorem dag_negR_depth_arith {mG mD dG dD lG lD dφ l1 l2 d : Nat}
     (h1 : mG ≤ dG + lG + 1) (h2 : mD ≤ dD + lD + 1)
     (hlG : lG ≤ l1) (hlD : lD ≤ l2)
     (hd : max (max (max dφ dG) dD) (max dG (max (dφ + 1) dD)) + max l1 l2 + 70 ≤ d) :
     max mD (max dφ dG + lG + 2) + 28 ≤ d ∧
       max mG (max dφ mD) + 60 ≤ d ∧
-      max mG (max (dφ + 1) dD + lD + 2) + 28 ≤ d := by
-  omega
+      max mG (max (dφ + 1) dD + lD + 2) + 28 ≤ d :=
+  let hφ := vnMaxL (vnMaxL (Nat.le_max_left _ _)); let hG := vnMaxL (vnMaxL (Nat.le_max_right _ _))
+  let hD := vnMaxL (Nat.le_max_right _ _)
+  let hmG := vnDepM h1 hG (vnMaxL hlG); let hmD := vnDepM h2 hD (vnMaxR hlD)
+  ⟨vnDep28 hmD hφ hG (vnMaxL hlG) hd, vnDep60 hmG (vnDepLift hφ) hmD hd,
+    vnDep28 hmG (vnMaxR (vnMaxR (Nat.le_max_left _ _))) hD (vnMaxR hlD) hd⟩
 
-/-- Pure-`Nat` depth helper for unary `andL` rules on `bformSequent`. -/
+/-- Pure-Nat depth helper for unary andL rules on bformSequent. -/
 private theorem dag_andL_depth_arith {mG mD dG dD lG lD d1 d2 dSelf l1 l2 d : Nat}
     (h1 : mG ≤ dG + lG + 1) (h2 : mD ≤ dD + lD + 1)
-    (hself : dSelf ≤ max d1 d2)
+    (_hself : dSelf ≤ max d1 d2)
     (hlG : lG ≤ l1) (hlD : lD ≤ l2)
     (hd : max (max (max dSelf dG) dD) (max (max (max d1 d2 + 1) dG) dD) + max l1 l2 + 70 ≤ d) :
     max mD (max dSelf dG + lG + 2) + 28 ≤ d ∧
       max (max mG d1) (max d2 mD) + 60 ≤ d ∧
-      max mD (max (max d1 d2 + 1) dG + lG + 2) + 28 ≤ d := by
-  omega
+      max mD (max (max d1 d2 + 1) dG + lG + 2) + 28 ≤ d :=
+  let hG := vnMaxL (vnMaxL (Nat.le_max_right _ _)); let h12p := vnMaxR (vnMaxL (Nat.le_max_left _ _))
+  let h12 := Nat.le_trans (Nat.le_add_right _ 1) h12p
+  let hmG := vnDepM h1 hG (vnMaxL hlG); let hmD := vnDepM h2 (vnMaxL (Nat.le_max_right _ _)) (vnMaxR hlD)
+  ⟨vnDep28 hmD (vnMaxL (vnMaxL (Nat.le_max_left _ _))) hG (vnMaxL hlG) hd,
+    vnDep60b hmG (vnDepLift (Nat.le_trans (Nat.le_max_left _ _) h12))
+      (vnDepLift (Nat.le_trans (Nat.le_max_right _ _) h12)) hmD hd,
+    vnDep28 hmD h12p hG (vnMaxL hlG) hd⟩
 
-/-- Pure-`Nat` depth helper for unary `orR` rules on `bformSequent`. -/
+/-- Pure-Nat depth helper for unary orR rules on bformSequent. -/
 private theorem dag_orR_depth_arith {mG mD dG dD lG lD d1 d2 dSelf l1 l2 d : Nat}
     (h1 : mG ≤ dG + lG + 1) (h2 : mD ≤ dD + lD + 1)
-    (hself : dSelf ≤ max d1 d2)
+    (_hself : dSelf ≤ max d1 d2)
     (hlG : lG ≤ l1) (hlD : lD ≤ l2)
     (hd : max (max dG (max dSelf dD)) (max dG (max (max d1 d2 + 1) dD)) + max l1 l2 + 70 ≤ d) :
     max mG (max dSelf dD + lD + 2) + 28 ≤ d ∧
       max (max mG d1) (max d2 mD) + 60 ≤ d ∧
-      max mG (max (max d1 d2 + 1) dD + lD + 2) + 28 ≤ d := by
-  omega
+      max mG (max (max d1 d2 + 1) dD + lD + 2) + 28 ≤ d :=
+  let hD := vnMaxL (vnMaxR (Nat.le_max_right _ _)); let h12p := vnMaxR (vnMaxR (Nat.le_max_left _ _))
+  let h12 := Nat.le_trans (Nat.le_add_right _ 1) h12p
+  let hmG := vnDepM h1 (vnMaxL (Nat.le_max_left _ _)) (vnMaxL hlG); let hmD := vnDepM h2 hD (vnMaxR hlD)
+  ⟨vnDep28 hmG (vnMaxL (vnMaxR (Nat.le_max_left _ _))) hD (vnMaxR hlD) hd,
+    vnDep60b hmG (vnDepLift (Nat.le_trans (Nat.le_max_left _ _) h12))
+      (vnDepLift (Nat.le_trans (Nat.le_max_right _ _) h12)) hmD hd,
+    vnDep28 hmG h12p hD (vnMaxR hlD) hd⟩
 
-/-- Pure-`Nat` depth helper for binary `andR` rule on `bformSequent`. -/
+/-- Pure-Nat depth helper for binary andR rule on bformSequent. -/
 private theorem dag_andR_depth_arith {mG mD dG dD lG lD d1 d2 l1 l2 d : Nat}
     (h1 : mG ≤ dG + lG + 1) (h2 : mD ≤ dD + lD + 1)
     (hlG : lG ≤ l1) (hlD : lD ≤ l2)
@@ -1601,10 +1728,15 @@ private theorem dag_andR_depth_arith {mG mD dG dD lG lD d1 d2 l1 l2 d : Nat}
     max mG (max d1 dD + lD + 2) + 28 ≤ d ∧
       max mG (max d2 dD + lD + 2) + 28 ≤ d ∧
       max (max mG d1) (max d2 mD) + 60 ≤ d ∧
-      max mG (max (max d1 d2 + 1) dD + lD + 2) + 28 ≤ d := by
-  omega
+      max mG (max (max d1 d2 + 1) dD + lD + 2) + 28 ≤ d :=
+  let hd1 := vnMaxL (vnMaxR (Nat.le_max_left _ _)); let hD := vnMaxL (vnMaxR (Nat.le_max_right _ _))
+  let hd2 := vnMaxR (vnMaxL (vnMaxR (Nat.le_max_left _ _)))
+  let hmG := vnDepM h1 (vnMaxL (Nat.le_max_left _ _)) (vnMaxL hlG); let hmD := vnDepM h2 hD (vnMaxR hlD)
+  ⟨vnDep28 hmG hd1 hD (vnMaxR hlD) hd, vnDep28 hmG hd2 hD (vnMaxR hlD) hd,
+    vnDep60b hmG (vnDepLift hd1) (vnDepLift hd2) hmD hd,
+    vnDep28 hmG (vnMaxR (vnMaxR (vnMaxR (Nat.le_max_left _ _)))) hD (vnMaxR hlD) hd⟩
 
-/-- Pure-`Nat` depth helper for binary `orL` rule on `bformSequent`. -/
+/-- Pure-Nat depth helper for binary orL rule on bformSequent. -/
 private theorem dag_orL_depth_arith {mG mD dG dD lG lD d1 d2 l1 l2 d : Nat}
     (h1 : mG ≤ dG + lG + 1) (h2 : mD ≤ dD + lD + 1)
     (hlG : lG ≤ l1) (hlD : lD ≤ l2)
@@ -1613,8 +1745,13 @@ private theorem dag_orL_depth_arith {mG mD dG dD lG lD d1 d2 l1 l2 d : Nat}
     max mD (max d1 dG + lG + 2) + 28 ≤ d ∧
       max mD (max d2 dG + lG + 2) + 28 ≤ d ∧
       max (max mG d1) (max d2 mD) + 60 ≤ d ∧
-      max mD (max (max d1 d2 + 1) dG + lG + 2) + 28 ≤ d := by
-  omega
+      max mD (max (max d1 d2 + 1) dG + lG + 2) + 28 ≤ d :=
+  let hd1 := vnMaxL (vnMaxL (Nat.le_max_left _ _)); let hG := vnMaxL (vnMaxL (Nat.le_max_right _ _))
+  let hd2 := vnMaxR (vnMaxL (vnMaxL (Nat.le_max_left _ _)))
+  let hmG := vnDepM h1 hG (vnMaxL hlG); let hmD := vnDepM h2 (vnMaxL (Nat.le_max_right _ _)) (vnMaxR hlD)
+  ⟨vnDep28 hmD hd1 hG (vnMaxL hlG) hd, vnDep28 hmD hd2 hG (vnMaxL hlG) hd,
+    vnDep60b hmG (vnDepLift hd1) (vnDepLift hd2) hmD hd,
+    vnDep28 hmD (vnMaxR (vnMaxR (vnMaxL (Nat.le_max_left _ _)))) hG (vnMaxL hlG) hd⟩
 
 /-- Pure-`Nat` size helper for unary `uncons`/`core`/`cons` wrappers (`andL` or `orR` via `isL`). -/
 private theorem dag_unary_op_size_arith (isL : Bool) {a b sg sd mbg mbd : Nat}
@@ -1663,12 +1800,8 @@ theorem dag_seq_negL_compile {Γ Δ : List SigmaB0Form} (φ : SigmaB0Form)
   let Fφ := bformTranslate ρ E φ
   let FΓ := Γ.map (bformTranslate ρ E)
   let FΔ := Δ.map (bformTranslate ρ E)
-  have hDBG : (bBigAnd FΓ).bDepth ≤ bMaxDepth FΓ + Nat.log2 (FΓ.length + 1) + 1 :=
-    Nat.le_trans (bDepth_bBigAnd_le FΓ (bMaxDepth FΓ) (fun _ hx => bDepth_le_bMaxDepth_of_mem hx))
-      (by have := nat_log2_mono (by omega : FΓ.length ≤ FΓ.length + 1); omega)
-  have hDBD : (balOr FΔ).bDepth ≤ bMaxDepth FΔ + Nat.log2 (FΔ.length + 1) + 1 :=
-    Nat.le_trans (bDepth_balOr_le FΔ (bMaxDepth FΔ) (fun _ hx => bDepth_le_bMaxDepth_of_mem hx))
-      (by have := nat_log2_mono (by omega : FΔ.length ≤ FΔ.length + 1); omega)
+  have hDBG := vnDepthBAnd FΓ
+  have hDBD := vnDepthBOr FΔ
   have hlenG_eq : FΓ.length = Γ.length := List.length_map _
   have hlenD_eq : FΔ.length = Δ.length := List.length_map _
   have hL_G : Nat.log2 (FΓ.length + 1) ≤
@@ -1707,7 +1840,7 @@ theorem dag_seq_negL_compile {Γ Δ : List SigmaB0Form} (φ : SigmaB0Form)
       (cDAGRule + 20) * (3 * Ssum + 4) + 20 := by
     refine Nat.add_le_add_right (Nat.mul_le_mul_left (cDAGRule + 20) ?_) 20
     dsimp only [Ssum, bSumSize, BForm.bSize]; omega
-  refine Nat.le_trans (dag_unary_wrap_left (s₁ := _) (by have := cDAGRule_ge_2000; omega) hb1 hb2 hD_bnd) ?_
+  refine Nat.le_trans (dag_unary_wrap_left (s₁ := _) vnC200 hb1 hb2 hD_bnd) ?_
   dsimp only [Ssum, Fφ, FΓ, FΔ]
   simp only [bSumSize, BForm.bSize]
   exact Nat.le_of_eq (by ac_rfl)
@@ -1730,12 +1863,8 @@ theorem dag_seq_negR_compile {Γ Δ : List SigmaB0Form} (φ : SigmaB0Form)
   let Fφ := bformTranslate ρ E φ
   let FΓ := Γ.map (bformTranslate ρ E)
   let FΔ := Δ.map (bformTranslate ρ E)
-  have hDBG : (bBigAnd FΓ).bDepth ≤ bMaxDepth FΓ + Nat.log2 (FΓ.length + 1) + 1 :=
-    Nat.le_trans (bDepth_bBigAnd_le FΓ (bMaxDepth FΓ) (fun _ hx => bDepth_le_bMaxDepth_of_mem hx))
-      (by have := nat_log2_mono (by omega : FΓ.length ≤ FΓ.length + 1); omega)
-  have hDBD : (balOr FΔ).bDepth ≤ bMaxDepth FΔ + Nat.log2 (FΔ.length + 1) + 1 :=
-    Nat.le_trans (bDepth_balOr_le FΔ (bMaxDepth FΔ) (fun _ hx => bDepth_le_bMaxDepth_of_mem hx))
-      (by have := nat_log2_mono (by omega : FΔ.length ≤ FΔ.length + 1); omega)
+  have hDBG := vnDepthBAnd FΓ
+  have hDBD := vnDepthBOr FΔ
   have hlenG_eq : FΓ.length = Γ.length := List.length_map _
   have hlenD_eq : FΔ.length = Δ.length := List.length_map _
   have hL_G : Nat.log2 (FΓ.length + 1) ≤ max (Nat.log2 ((φ :: Γ).length + 1)) (Nat.log2 (Γ.length + 1)) := by
@@ -1774,7 +1903,7 @@ theorem dag_seq_negR_compile {Γ Δ : List SigmaB0Form} (φ : SigmaB0Form)
       (cDAGRule + 20) * (3 * Ssum + 4) + 20 := by
     refine Nat.add_le_add_right (Nat.mul_le_mul_left (cDAGRule + 20) ?_) 20
     dsimp only [Ssum, bSumSize, BForm.bSize]; omega
-  refine Nat.le_trans (dag_unary_wrap_left (s₁ := _) (by have := cDAGRule_ge_2000; omega) hb1 hb2 hD_bnd) ?_
+  refine Nat.le_trans (dag_unary_wrap_left (s₁ := _) vnC200 hb1 hb2 hD_bnd) ?_
   dsimp only [Ssum, Fφ, FΓ, FΔ]
   simp only [bSumSize, BForm.bSize]
   exact Nat.le_of_eq (by ac_rfl)
@@ -1798,12 +1927,8 @@ theorem dag_seq_andL1_compile {Γ Δ : List SigmaB0Form} (φ ψ : SigmaB0Form)
   let Fψ := bformTranslate ρ E ψ
   let FΓ := Γ.map (bformTranslate ρ E)
   let FΔ := Δ.map (bformTranslate ρ E)
-  have hDBG : (bBigAnd FΓ).bDepth ≤ bMaxDepth FΓ + Nat.log2 (FΓ.length + 1) + 1 :=
-    Nat.le_trans (bDepth_bBigAnd_le FΓ (bMaxDepth FΓ) (fun _ hx => bDepth_le_bMaxDepth_of_mem hx))
-      (by have := nat_log2_mono (by omega : FΓ.length ≤ FΓ.length + 1); omega)
-  have hDBD : (balOr FΔ).bDepth ≤ bMaxDepth FΔ + Nat.log2 (FΔ.length + 1) + 1 :=
-    Nat.le_trans (bDepth_balOr_le FΔ (bMaxDepth FΔ) (fun _ hx => bDepth_le_bMaxDepth_of_mem hx))
-      (by have := nat_log2_mono (by omega : FΔ.length ≤ FΔ.length + 1); omega)
+  have hDBG := vnDepthBAnd FΓ
+  have hDBD := vnDepthBOr FΔ
   have hlenG_eq : FΓ.length = Γ.length := List.length_map _
   have hlenD_eq : FΔ.length = Δ.length := List.length_map _
   have hlG : Nat.log2 (FΓ.length + 1) ≤
@@ -1828,7 +1953,7 @@ theorem dag_seq_andL1_compile {Γ Δ : List SigmaB0Form} (φ ψ : SigmaB0Form)
   have hsz := dag_unary_op_size_arith true (a := Fφ.bSize) (b := Fψ.bSize) hSBG hSBD
   have hb1 := dag_wrap_term_le hlenG hsz.1.1 hsz.1.2
   have hb2 := dag_wrap_term_le hlenG hsz.2.1.1 hsz.2.1.2
-  refine Nat.le_trans (dag_unary_wrap_left (s₁ := _) (by have := cDAGRule_ge_2000; omega) hb1 hb2 hsz.2.2) ?_
+  refine Nat.le_trans (dag_unary_wrap_left (s₁ := _) vnC200 hb1 hb2 hsz.2.2) ?_
   dsimp only [Fφ, Fψ, FΓ, FΔ]
   simp only [bSumSize, BForm.bSize, ↓reduceIte]
   exact Nat.le_refl _
@@ -1852,12 +1977,8 @@ theorem dag_seq_andL2_compile {Γ Δ : List SigmaB0Form} (φ ψ : SigmaB0Form)
   let Fψ := bformTranslate ρ E ψ
   let FΓ := Γ.map (bformTranslate ρ E)
   let FΔ := Δ.map (bformTranslate ρ E)
-  have hDBG : (bBigAnd FΓ).bDepth ≤ bMaxDepth FΓ + Nat.log2 (FΓ.length + 1) + 1 :=
-    Nat.le_trans (bDepth_bBigAnd_le FΓ (bMaxDepth FΓ) (fun _ hx => bDepth_le_bMaxDepth_of_mem hx))
-      (by have := nat_log2_mono (by omega : FΓ.length ≤ FΓ.length + 1); omega)
-  have hDBD : (balOr FΔ).bDepth ≤ bMaxDepth FΔ + Nat.log2 (FΔ.length + 1) + 1 :=
-    Nat.le_trans (bDepth_balOr_le FΔ (bMaxDepth FΔ) (fun _ hx => bDepth_le_bMaxDepth_of_mem hx))
-      (by have := nat_log2_mono (by omega : FΔ.length ≤ FΔ.length + 1); omega)
+  have hDBG := vnDepthBAnd FΓ
+  have hDBD := vnDepthBOr FΔ
   have hlenG_eq : FΓ.length = Γ.length := List.length_map _
   have hlenD_eq : FΔ.length = Δ.length := List.length_map _
   have hlG : Nat.log2 (FΓ.length + 1) ≤
@@ -1887,7 +2008,7 @@ theorem dag_seq_andL2_compile {Γ Δ : List SigmaB0Form} (φ ψ : SigmaB0Form)
       (cDAGRule + 20) * (3 * (Fψ.bSize + bSumSize FΓ + bSumSize FΔ +
         (Fφ.bSize + Fψ.bSize + 1 + bSumSize FΓ) + bSumSize FΔ) + 4) + 20 :=
     Nat.le_trans (Nat.le_of_eq (by ac_rfl)) hsz.2.2
-  refine Nat.le_trans (dag_unary_wrap_left (s₁ := _) (by have := cDAGRule_ge_2000; omega) hb1 hb2 hD_bnd) ?_
+  refine Nat.le_trans (dag_unary_wrap_left (s₁ := _) vnC200 hb1 hb2 hD_bnd) ?_
   dsimp only [Fφ, Fψ, FΓ, FΔ]
   simp only [bSumSize, BForm.bSize, ↓reduceIte]
   exact Nat.le_refl _
@@ -1911,12 +2032,8 @@ theorem dag_seq_orR1_compile {Γ Δ : List SigmaB0Form} (φ ψ : SigmaB0Form)
   let Fψ := bformTranslate ρ E ψ
   let FΓ := Γ.map (bformTranslate ρ E)
   let FΔ := Δ.map (bformTranslate ρ E)
-  have hDBG : (bBigAnd FΓ).bDepth ≤ bMaxDepth FΓ + Nat.log2 (FΓ.length + 1) + 1 :=
-    Nat.le_trans (bDepth_bBigAnd_le FΓ (bMaxDepth FΓ) (fun _ hx => bDepth_le_bMaxDepth_of_mem hx))
-      (by have := nat_log2_mono (by omega : FΓ.length ≤ FΓ.length + 1); omega)
-  have hDBD : (balOr FΔ).bDepth ≤ bMaxDepth FΔ + Nat.log2 (FΔ.length + 1) + 1 :=
-    Nat.le_trans (bDepth_balOr_le FΔ (bMaxDepth FΔ) (fun _ hx => bDepth_le_bMaxDepth_of_mem hx))
-      (by have := nat_log2_mono (by omega : FΔ.length ≤ FΔ.length + 1); omega)
+  have hDBG := vnDepthBAnd FΓ
+  have hDBD := vnDepthBOr FΔ
   have hlenG_eq : FΓ.length = Γ.length := List.length_map _
   have hlenD_eq : FΔ.length = Δ.length := List.length_map _
   have hlG : Nat.log2 (FΓ.length + 1) ≤ max (Nat.log2 (Γ.length + 1)) (Nat.log2 (Γ.length + 1)) := by
@@ -1941,7 +2058,7 @@ theorem dag_seq_orR1_compile {Γ Δ : List SigmaB0Form} (φ ψ : SigmaB0Form)
   have hsz := dag_unary_op_size_arith false (a := Fφ.bSize) (b := Fψ.bSize) hSBG hSBD
   have hb1 := dag_wrap_term_le hlenD hsz.1.1 hsz.1.2
   have hb2 := dag_wrap_term_le hlenD hsz.2.1.1 hsz.2.1.2
-  refine Nat.le_trans (dag_unary_wrap_left (s₁ := _) (by have := cDAGRule_ge_2000; omega) hb1 hb2 hsz.2.2) ?_
+  refine Nat.le_trans (dag_unary_wrap_left (s₁ := _) vnC200 hb1 hb2 hsz.2.2) ?_
   dsimp only [Fφ, Fψ, FΓ, FΔ]
   simp only [bSumSize, BForm.bSize]
   exact Nat.le_refl _
@@ -1965,12 +2082,8 @@ theorem dag_seq_orR2_compile {Γ Δ : List SigmaB0Form} (φ ψ : SigmaB0Form)
   let Fψ := bformTranslate ρ E ψ
   let FΓ := Γ.map (bformTranslate ρ E)
   let FΔ := Δ.map (bformTranslate ρ E)
-  have hDBG : (bBigAnd FΓ).bDepth ≤ bMaxDepth FΓ + Nat.log2 (FΓ.length + 1) + 1 :=
-    Nat.le_trans (bDepth_bBigAnd_le FΓ (bMaxDepth FΓ) (fun _ hx => bDepth_le_bMaxDepth_of_mem hx))
-      (by have := nat_log2_mono (by omega : FΓ.length ≤ FΓ.length + 1); omega)
-  have hDBD : (balOr FΔ).bDepth ≤ bMaxDepth FΔ + Nat.log2 (FΔ.length + 1) + 1 :=
-    Nat.le_trans (bDepth_balOr_le FΔ (bMaxDepth FΔ) (fun _ hx => bDepth_le_bMaxDepth_of_mem hx))
-      (by have := nat_log2_mono (by omega : FΔ.length ≤ FΔ.length + 1); omega)
+  have hDBG := vnDepthBAnd FΓ
+  have hDBD := vnDepthBOr FΔ
   have hlenG_eq : FΓ.length = Γ.length := List.length_map _
   have hlenD_eq : FΔ.length = Δ.length := List.length_map _
   have hlG : Nat.log2 (FΓ.length + 1) ≤ max (Nat.log2 (Γ.length + 1)) (Nat.log2 (Γ.length + 1)) := by
@@ -2000,7 +2113,7 @@ theorem dag_seq_orR2_compile {Γ Δ : List SigmaB0Form} (φ ψ : SigmaB0Form)
       (cDAGRule + 20) * (3 * (bSumSize FΓ + (Fψ.bSize + bSumSize FΔ) + bSumSize FΓ +
         (Fφ.bSize + Fψ.bSize + 1 + bSumSize FΔ)) + 4) + 20 :=
     Nat.le_trans (Nat.le_of_eq (by ac_rfl)) hsz.2.2
-  refine Nat.le_trans (dag_unary_wrap_left (s₁ := _) (by have := cDAGRule_ge_2000; omega) hb1 hb2 hD_bnd) ?_
+  refine Nat.le_trans (dag_unary_wrap_left (s₁ := _) vnC200 hb1 hb2 hD_bnd) ?_
   dsimp only [Fφ, Fψ, FΓ, FΔ]
   simp only [bSumSize, BForm.bSize]
   exact Nat.le_refl _
@@ -2029,12 +2142,8 @@ theorem dag_seq_andR_compile {Γ Δ : List SigmaB0Form} (φ ψ : SigmaB0Form)
   let Fψ := bformTranslate ρ E ψ
   let FΓ := Γ.map (bformTranslate ρ E)
   let FΔ := Δ.map (bformTranslate ρ E)
-  have hDBG : (bBigAnd FΓ).bDepth ≤ bMaxDepth FΓ + Nat.log2 (FΓ.length + 1) + 1 :=
-    Nat.le_trans (bDepth_bBigAnd_le FΓ (bMaxDepth FΓ) (fun _ hx => bDepth_le_bMaxDepth_of_mem hx))
-      (by have := nat_log2_mono (by omega : FΓ.length ≤ FΓ.length + 1); omega)
-  have hDBD : (balOr FΔ).bDepth ≤ bMaxDepth FΔ + Nat.log2 (FΔ.length + 1) + 1 :=
-    Nat.le_trans (bDepth_balOr_le FΔ (bMaxDepth FΔ) (fun _ hx => bDepth_le_bMaxDepth_of_mem hx))
-      (by have := nat_log2_mono (by omega : FΔ.length ≤ FΔ.length + 1); omega)
+  have hDBG := vnDepthBAnd FΓ
+  have hDBD := vnDepthBOr FΔ
   have hlenG_eq : FΓ.length = Γ.length := List.length_map _
   have hlenD_eq : FΔ.length = Δ.length := List.length_map _
   have hlG : Nat.log2 (FΓ.length + 1) ≤
@@ -2070,7 +2179,7 @@ theorem dag_seq_andR_compile {Γ Δ : List SigmaB0Form} (φ ψ : SigmaB0Form)
   have hb1 := dag_bin_wrap_term_le hlenD hsz.1.1 hsz.1.2
   have hb2 := dag_bin_wrap_term_le hlenD hsz.2.1.1 hsz.2.1.2
   have hb3 := dag_bin_wrap_term_le hlenD hsz.2.2.1.1 hsz.2.2.1.2
-  refine Nat.le_trans (dag_binary_wrap_left (s₁ := _) (s₂ := _) (by have := cDAGRule_ge_2000; omega)
+  refine Nat.le_trans (dag_binary_wrap_left (s₁ := _) (s₂ := _) vnC200
     (by dsimp only [L]; simp only [List.length_cons]; omega) hb1 hb2 hb3 hsz.2.2.2) ?_
   simp only [L, bSumSize, BForm.bSize, Fφ, Fψ, FΓ, FΔ, Nat.add_assoc]
   exact Nat.le_refl _
@@ -2099,12 +2208,8 @@ theorem dag_seq_orL_compile {Γ Δ : List SigmaB0Form} (φ ψ : SigmaB0Form)
   let Fψ := bformTranslate ρ E ψ
   let FΓ := Γ.map (bformTranslate ρ E)
   let FΔ := Δ.map (bformTranslate ρ E)
-  have hDBG : (bBigAnd FΓ).bDepth ≤ bMaxDepth FΓ + Nat.log2 (FΓ.length + 1) + 1 :=
-    Nat.le_trans (bDepth_bBigAnd_le FΓ (bMaxDepth FΓ) (fun _ hx => bDepth_le_bMaxDepth_of_mem hx))
-      (by have := nat_log2_mono (by omega : FΓ.length ≤ FΓ.length + 1); omega)
-  have hDBD : (balOr FΔ).bDepth ≤ bMaxDepth FΔ + Nat.log2 (FΔ.length + 1) + 1 :=
-    Nat.le_trans (bDepth_balOr_le FΔ (bMaxDepth FΔ) (fun _ hx => bDepth_le_bMaxDepth_of_mem hx))
-      (by have := nat_log2_mono (by omega : FΔ.length ≤ FΔ.length + 1); omega)
+  have hDBG := vnDepthBAnd FΓ
+  have hDBD := vnDepthBOr FΔ
   have hlenG_eq : FΓ.length = Γ.length := List.length_map _
   have hlenD_eq : FΔ.length = Δ.length := List.length_map _
   have hlG : Nat.log2 (FΓ.length + 1) ≤
@@ -2137,7 +2242,7 @@ theorem dag_seq_orL_compile {Γ Δ : List SigmaB0Form} (φ ψ : SigmaB0Form)
   have hb1 := dag_bin_wrap_term_le hlenG hsz.1.1 hsz.1.2
   have hb2 := dag_bin_wrap_term_le hlenG hsz.2.1.1 hsz.2.1.2
   have hb3 := dag_bin_wrap_term_le hlenG hsz.2.2.1.1 hsz.2.2.1.2
-  refine Nat.le_trans (dag_binary_wrap_left (s₁ := _) (s₂ := _) (by have := cDAGRule_ge_2000; omega)
+  refine Nat.le_trans (dag_binary_wrap_left (s₁ := _) (s₂ := _) vnC200
     (by dsimp only [L]; simp only [List.length_cons]; omega) hb1 hb2 hb3 hsz.2.2.2) ?_
   simp only [L, bSumSize, BForm.bSize, Fφ, Fψ, FΓ, FΔ, Nat.add_assoc]
   exact Nat.le_refl _
@@ -2148,9 +2253,9 @@ theorem dag_seq_orL_compile {Γ Δ : List SigmaB0Form} (φ ψ : SigmaB0Form)
 /-- Elementary upper bound `Nat.log2 n ≤ n`. -/
 theorem nat_log2_le_self_local (n : Nat) : Nat.log2 n ≤ n := by
   by_cases h0 : n = 0
-  · subst h0; decide
+  · subst h0; exact vnLe rfl
   · have hlt : 2 ^ Nat.log2 n ≤ n := pow2_log2_le (by omega)
-    have hl : Nat.log2 n < 2 ^ Nat.log2 n := Nat.lt_pow_self (by decide : 1 < 2)
+    have hl : Nat.log2 n < 2 ^ Nat.log2 n := Nat.lt_pow_self (vnLt rfl : 1 < 2)
     omega
 
 /-- If `.bot ∈ Γ`, then `bSeqForm Γ Δ` is derivable in `DAGDerives`. -/
@@ -2211,7 +2316,7 @@ private theorem dag_bot_mem_pow_le {B S L : Nat} (_hB : 2 ≤ B) (hS : 1 ≤ S)
         _ = 182 * (L + 2) * (L + 2) * M := by simp only [Nat.mul_assoc]
     have h2500 : 2203 ≤ 1000 * (L + 2) * (L + 2) := by
       have : 4000 ≤ 1000 * ((L + 2) * (L + 2)) := Nat.mul_le_mul_left 1000 h4L2
-      calc 2203 ≤ 4000 := by decide
+      calc 2203 ≤ 4000 := vnLe rfl
         _ ≤ 1000 * ((L + 2) * (L + 2)) := this
         _ = 1000 * (L + 2) * (L + 2) := by rw [Nat.mul_assoc]
     have h2500M : 2203 ≤ 1000 * (L + 2) * (L + 2) * M :=
@@ -2230,7 +2335,7 @@ private theorem dag_bot_mem_pow_le {B S L : Nat} (_hB : 2 ≤ B) (hS : 1 ≤ S)
     have h1400 : (180 + 182 + 1000) * ((L + 2) * (L + 2) * M) ≤
         1400 * (L + 2) * (L + 2) * M := by
       calc (180 + 182 + 1000) * ((L + 2) * (L + 2) * M)
-          ≤ 1400 * ((L + 2) * (L + 2) * M) := Nat.mul_le_mul_right _ (by decide)
+          ≤ 1400 * ((L + 2) * (L + 2) * M) := Nat.mul_le_mul_right _ (vnLe rfl)
         _ = 1400 * (L + 2) * (L + 2) * M := by simp only [Nat.mul_assoc]
     calc (2 * hs2 + 3) + 90 * ((2 * hs1 + 1) + 1 + (2 * hs2 + 1) + 20) + 130
         = 180 * hs1 + 182 * hs2 + 2203 := by omega
@@ -2294,6 +2399,14 @@ theorem bformTranslate_update_fresh_succ (x z i : Nat) (φ : SigmaB0Form)
   · have hyz : y ≠ z := Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hz)
     simp only [updateEnv, hyx, hyz, ↓reduceIte]
 
+/-- Kernel-checked 4-atom rule wrapper replacing decide arguments with rfl. -/
+private theorem vnRule4 (s : BSchema) (hlt : BSchema.atomsLt 4 s = true)
+    (hsz : Nat.ble s.sSize 48 = true) (hdep : Nat.ble s.sDepth 12 = true) (htaut : s.isTaut4 = true)
+    (fs : List BForm) (D S d : Nat) (hS : 1 ≤ S)
+    (hD : ∀ φ ∈ fs, φ.bDepth ≤ D) (hSz : ∀ φ ∈ fs, φ.bSize ≤ S) (hd : D + 60 ≤ d) :
+    DAGDerives d (cDAGRule * S) (BSchema.toBForm (bformEnvOf fs) s) :=
+  dag_rule4 s hlt (vnLe hsz) (vnLe hdep) htaut fs D S d hS hD hSz hd
+
 /-- Four-atom schema composition for `dag_bAllL_compile`:
 `(A → B) → ((B ∧ C → D) → (A ∧ C → D))`. -/
 private theorem dag_imp_and_subst_left {d s₁ s₂ : Nat} {A B C D : BForm}
@@ -2307,7 +2420,7 @@ private theorem dag_imp_and_subst_left {d s₁ s₂ : Nat} {A B C D : BForm}
       (.imp (.imp (.and (.atom 1) (.atom 2)) (.atom 3)) (.imp (.and (.atom 0) (.atom 2)) (.atom 3)))
   have ⟨hbD, hbS⟩ := env4_bd A B C D
   have hS : 1 ≤ A.bSize + B.bSize + C.bSize + D.bSize := by have := A.bSize_pos; omega
-  have ht := dag_rule4 s rfl (by decide) (by decide) (by decide) [A, B, C, D] _ _ d hS hbD hbS (by omega)
+  have ht := vnRule4 s rfl rfl rfl rfl [A, B, C, D] _ _ d hS hbD hbS (by omega)
   change DAGDerives d _ (.imp (.imp A B) (.imp (.imp (.and B C) D) (.imp (.and A C) D))) at ht
   refine ((ht.mp h₁).mp h₂).mono (Nat.le_refl d) ?_
   simp only [BForm.bSize, Nat.add_mul]; omega
@@ -2325,7 +2438,7 @@ private theorem dag_imp_or_subst_right {d s₁ s₂ : Nat} {A B C D : BForm}
       (.imp (.imp (.atom 2) (.or (.atom 0) (.atom 3))) (.imp (.atom 2) (.or (.atom 1) (.atom 3))))
   have ⟨hbD, hbS⟩ := env4_bd A B C D
   have hS : 1 ≤ A.bSize + B.bSize + C.bSize + D.bSize := by have := A.bSize_pos; omega
-  have ht := dag_rule4 s rfl (by decide) (by decide) (by decide) [A, B, C, D] _ _ d hS hbD hbS (by omega)
+  have ht := vnRule4 s rfl rfl rfl rfl [A, B, C, D] _ _ d hS hbD hbS (by omega)
   change DAGDerives d _ (.imp (.imp A B) (.imp (.imp C (.or A D)) (.imp C (.or B D)))) at ht
   refine ((ht.mp h₁).mp h₂).mono (Nat.le_refl d) ?_
   simp only [BForm.bSize, Nat.add_mul]; omega
@@ -2345,7 +2458,7 @@ private theorem dag_quant_proj_size_le {B₁ M L : Nat} (hB1 : 1 ≤ B₁) (hMpo
       (cDAGRule + 200) * (400000 * (L + 5) * (L + 5) * (L + 5)) * (B₁ * M) := by
   have hlog : Nat.log2 B₁ + 2 ≤ 2 * B₁ := by
     by_cases h1 : B₁ = 1
-    · subst h1; decide
+    · subst h1; exact vnLe rfl
     · have := nat_log2_le_self_local B₁; omega
   let W := B₁ * M
   have hBM_pos : 1 ≤ W := Nat.mul_pos hB1 hMpos
@@ -2374,11 +2487,8 @@ private theorem dag_quant_proj_size_le {B₁ M L : Nat} (hB1 : 1 ≤ B₁) (hMpo
       _ ≤ 600 * (2 * B₁) * (2 * M) :=
           Nat.mul_le_mul (Nat.mul_le_mul_left 600 hlog) hsFs1
       _ = 2400 * W := by simp only [W, Nat.mul_assoc]; ac_rfl
-  let L3 := (L + 3) * (L + 3)
   let L5 := (L + 5) * (L + 5)
-  have hL3_pos : 1 ≤ L3 := Nat.mul_pos (by omega) (by omega)
   have hL5_pos : 1 ≤ L5 := Nat.mul_pos (by omega) (by omega)
-  have h35 : L3 ≤ L5 := Nat.mul_le_mul (by omega) (by omega)
   have h2L8 : (2 * L + 8) * (2 * L + 8) ≤ 4 * L5 := by
     have heq : (2 * L + 8) * (2 * L + 8) = 4 * ((L + 4) * (L + 4)) := by
       have h2 : 2 * L + 8 = 2 * (L + 4) := by omega
@@ -2388,90 +2498,10 @@ private theorem dag_quant_proj_size_le {B₁ M L : Nat} (hB1 : 1 ≤ B₁) (hMpo
     rw [heq]; exact Nat.mul_le_mul_left 4 h45
   have hc200 : 2000 ≤ cDAGRule := cDAGRule_ge_2000
   have hc_ge : 1 ≤ cDAGRule + 200 := by omega
-  have hsU' : sU ≤ 22000 * (L5 * ((L + 5) * W)) := by
-    have h1 : sF + sG + 2 ≤ (L + 5) * W := by
-      have : sF + sG + 2 ≤ W + L * W + 2 * W := by omega
-      have h2 : W + L * W + 2 * W = (L + 3) * W := by simp only [Nat.add_mul]; omega
-      exact Nat.le_trans this (Nat.le_trans (le_of_eq h2) (Nat.mul_le_mul_right W (by omega)))
-    have ha : 20000 * L3 * (sF + sG + 2) ≤ 20000 * (L5 * ((L + 5) * W)) := by
-      have := Nat.mul_le_mul (Nat.mul_le_mul_left 20000 h35) h1
-      simpa only [Nat.mul_assoc] using this
-    have hb : 90 * bD ≤ 180 * (L5 * ((L + 5) * W)) := by
-      have h90 : 90 * bD ≤ 90 * ((2 * L + 1) * W) := Nat.mul_le_mul_left 90 hbD'
-      have h2L : 90 * (2 * L + 1) ≤ 180 * (L + 5) := by omega
-      have hle : (90 * (2 * L + 1)) * W ≤ (180 * (L + 5)) * W := Nat.mul_le_mul_right W h2L
-      have hL5_one : (180 * (L + 5)) * W ≤ 180 * (L5 * ((L + 5) * W)) := by
-        have := Nat.mul_le_mul_left 180 (Nat.mul_le_mul_right ((L + 5) * W) hL5_pos)
-        simpa only [Nat.one_mul, Nat.mul_assoc] using this
-      calc 90 * bD ≤ (90 * (2 * L + 1)) * W := by simpa only [Nat.mul_assoc] using h90
-        _ ≤ (180 * (L + 5)) * W := hle
-        _ ≤ 180 * (L5 * ((L + 5) * W)) := hL5_one
-    have hc : 500 * (sF + sG + 4) ≤ 1000 * (L5 * ((L + 5) * W)) := by
-      have h1' : sF + sG + 4 ≤ (L + 5) * W := by
-        have : sF + sG + 4 ≤ W + L * W + 4 * W := by omega
-        have h2 : W + L * W + 4 * W = (L + 5) * W := by simp only [Nat.add_mul]; omega
-        omega
-      have h500 : 500 * (sF + sG + 4) ≤ 500 * ((L + 5) * W) := Nat.mul_le_mul_left 500 h1'
-      have h500_le : 500 ≤ 1000 * L5 :=
-        Nat.le_trans (by decide : 500 ≤ 1000) (Nat.le_mul_of_pos_right 1000 hL5_pos)
-      calc 500 * (sF + sG + 4) ≤ 500 * ((L + 5) * W) := h500
-        _ ≤ (1000 * L5) * ((L + 5) * W) := Nat.mul_le_mul_right _ h500_le
-        _ = 1000 * (L5 * ((L + 5) * W)) := by rw [Nat.mul_assoc]
-    have hsum3 := Nat.add_le_add (Nat.add_le_add ha hb) hc
-    have h22 : 20000 * (L5 * ((L + 5) * W)) + 180 * (L5 * ((L + 5) * W)) +
-        1000 * (L5 * ((L + 5) * W)) ≤ 22000 * (L5 * ((L + 5) * W)) := by
-      have hmul : (20000 + 180 + 1000) * (L5 * ((L + 5) * W)) ≤
-          22000 * (L5 * ((L + 5) * W)) := Nat.mul_le_mul_right _ (by decide)
-      simpa only [Nat.add_mul] using hmul
-    calc sU ≤ 20000 * L3 * (sF + sG + 2) + 90 * bD + 500 * (sF + sG + 4) := by
-          simpa only [L3, Nat.mul_assoc] using hsU
-      _ ≤ 20000 * (L5 * ((L + 5) * W)) + 180 * (L5 * ((L + 5) * W)) +
-          1000 * (L5 * ((L + 5) * W)) := hsum3
-      _ ≤ 22000 * (L5 * ((L + 5) * W)) := h22
-  have hsC' : sC ≤ 22000 * (L5 * ((L + 5) * W)) := by
-    have h1 : bFb + sG + 2 ≤ (L + 5) * W := by
-      have : bFb + sG + 2 ≤ 3 * W + L * W + 2 * W := by omega
-      have h2 : 3 * W + L * W + 2 * W = (L + 5) * W := by simp only [Nat.add_mul]; omega
-      omega
-    have ha : 20000 * L3 * (bFb + sG + 2) ≤ 20000 * (L5 * ((L + 5) * W)) := by
-      have := Nat.mul_le_mul (Nat.mul_le_mul_left 20000 h35) h1
-      simpa only [Nat.mul_assoc] using this
-    have hb : 90 * bD ≤ 180 * (L5 * ((L + 5) * W)) := by
-      have h90 : 90 * bD ≤ 90 * ((2 * L + 1) * W) := Nat.mul_le_mul_left 90 hbD'
-      have h2L : 90 * (2 * L + 1) ≤ 180 * (L + 5) := by omega
-      have hle : (90 * (2 * L + 1)) * W ≤ (180 * (L + 5)) * W := Nat.mul_le_mul_right W h2L
-      have hL5_one : (180 * (L + 5)) * W ≤ 180 * (L5 * ((L + 5) * W)) := by
-        have := Nat.mul_le_mul_left 180 (Nat.mul_le_mul_right ((L + 5) * W) hL5_pos)
-        simpa only [Nat.one_mul, Nat.mul_assoc] using this
-      calc 90 * bD ≤ (90 * (2 * L + 1)) * W := by simpa only [Nat.mul_assoc] using h90
-        _ ≤ (180 * (L + 5)) * W := hle
-        _ ≤ 180 * (L5 * ((L + 5) * W)) := hL5_one
-    have hc : 500 * (bFb + sG + 4) ≤ 1000 * (L5 * ((L + 5) * W)) := by
-      have h1' : bFb + sG + 4 ≤ 2 * ((L + 5) * W) := by
-        have : bFb + sG + 4 ≤ 3 * W + L * W + 4 * W := by omega
-        have h2 : 3 * W + L * W + 4 * W = (L + 7) * W := by simp only [Nat.add_mul]; omega
-        have h3 : (L + 7) * W ≤ (2 * (L + 5)) * W := Nat.mul_le_mul_right W (by omega)
-        simpa only [Nat.mul_assoc] using Nat.le_trans this (Nat.le_trans (le_of_eq h2) h3)
-      have h500 : 500 * (bFb + sG + 4) ≤ 1000 * ((L + 5) * W) := by
-        have h5 := Nat.mul_le_mul_left 500 h1'
-        have h1000 : 500 * (2 * ((L + 5) * W)) = 1000 * ((L + 5) * W) := by
-          rw [← Nat.mul_assoc]
-        exact Nat.le_trans h5 (le_of_eq h1000)
-      have h1000_le : 1000 ≤ 1000 * L5 := Nat.le_mul_of_pos_right 1000 hL5_pos
-      calc 500 * (bFb + sG + 4) ≤ 1000 * ((L + 5) * W) := h500
-        _ ≤ (1000 * L5) * ((L + 5) * W) := Nat.mul_le_mul_right _ h1000_le
-        _ = 1000 * (L5 * ((L + 5) * W)) := by rw [Nat.mul_assoc]
-    have hsum3 := Nat.add_le_add (Nat.add_le_add ha hb) hc
-    have h22 : 20000 * (L5 * ((L + 5) * W)) + 180 * (L5 * ((L + 5) * W)) +
-        1000 * (L5 * ((L + 5) * W)) ≤ 22000 * (L5 * ((L + 5) * W)) := by
-      have hmul : (20000 + 180 + 1000) * (L5 * ((L + 5) * W)) ≤
-          22000 * (L5 * ((L + 5) * W)) := Nat.mul_le_mul_right _ (by decide)
-      simpa only [Nat.add_mul] using hmul
-    calc sC ≤ 20000 * L3 * (bFb + sG + 2) + 90 * bD + 500 * (bFb + sG + 4) := by
-          simpa only [L3, Nat.mul_assoc] using hsC
-      _ ≤ 20000 * (L5 * ((L + 5) * W)) + 180 * (L5 * ((L + 5) * W)) +
-          1000 * (L5 * ((L + 5) * W)) := hsum3
-      _ ≤ 22000 * (L5 * ((L + 5) * W)) := h22
+  have hsU' : sU ≤ 22000 * (L5 * ((L + 5) * W)) :=
+    vnProjTermBound hWpos (by omega) hG' hbD' hsU
+  have hsC' : sC ≤ 22000 * (L5 * ((L + 5) * W)) :=
+    vnProjTermBound hWpos hbFb' hG' hbD' hsC
   have hsS' : sS ≤ (cDAGRule + 200) * 160000 * (L5 * ((L + 5) * W)) := by
     have hsum : bFb + sG + (sFlt + bFb + sG) + sD + sD + 4 ≤ 10 * ((L + 5) * W) := by
       have h1 : bFb + sG + (sFlt + bFb + sG) + sD + sD + 4 ≤
@@ -2548,7 +2578,7 @@ private theorem dag_quant_proj_size_le {B₁ M L : Nat} (hB1 : 1 ≤ B₁) (hMpo
           (cDAGRule + 200) * 1 * (L5 * ((L + 5) * W)) := Nat.add_le_add hmc h20
       _ = (cDAGRule + 200) * (6 + 1) * (L5 * ((L + 5) * W)) := h61
       _ ≤ (cDAGRule + 200) * 10 * (L5 * ((L + 5) * W)) :=
-          Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ (by decide))
+          Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ (vnLe rfl))
   have hL5W : W ≤ L5 * ((L + 5) * W) := by
     rw [← Nat.mul_assoc]
     exact Nat.le_mul_of_pos_left W (Nat.mul_pos hL5_pos (by omega))
@@ -2582,7 +2612,7 @@ private theorem dag_quant_proj_size_le {B₁ M L : Nat} (hB1 : 1 ≤ B₁) (hMpo
       simp only [← Nat.mul_add]
     have hle : (cDAGRule + 200) * (1 + 22000 + 2400 + 10 + 22000 + 160000) * T ≤
         (cDAGRule + 200) * 400000 * T :=
-      Nat.mul_le_mul_right T (Nat.mul_le_mul_left (cDAGRule + 200) (by decide))
+      Nat.mul_le_mul_right T (Nat.mul_le_mul_left (cDAGRule + 200) (vnLe rfl))
     exact Nat.le_trans hsum6 (Nat.le_trans (le_of_eq hfact) hle)
   refine Nat.le_trans htot (Nat.le_of_eq ?_)
   simp only [L5, W, Nat.mul_assoc]
@@ -2678,8 +2708,29 @@ private theorem dag_quant_proj_depth_le
     (max (max (max dFb dFG) (max dFlt (max dFb dFG))) (max dFD dFD) +
       max (max lGc1 lGc2) (max lD lD) + 24 ≤ d) ∧
     (max (max dFG (max dFlt dFG)) (max (max dFb dFD) (max dFb dFD)) +
-      max (max lG lGc1) (max lDc1 lDc1) + 24 ≤ d) := by
-  omega
+      max (max lG lGc1) (max lDc1 lDc1) + 24 ≤ d) :=
+  let hd70 : dBase + lMax + 70 ≤ d := by
+    rw [Nat.add_assoc]; exact Nat.le_trans (Nat.add_le_add_left (vnLe rfl : 70 ≤ 120) _) hd
+  let hmG : bG ≤ dBase + lMax + 1 := by
+    rw [Nat.add_comm dBase lMax]; exact Nat.le_trans hbG (Nat.add_le_add_right (Nat.add_le_add hlG h4) 1)
+  let hmD : bD ≤ dBase + lMax + 1 := by
+    rw [Nat.add_comm dBase lMax]; exact Nat.le_trans hbD (Nat.add_le_add_right (Nat.add_le_add hlD h5) 1)
+  let hm14 : dFs + lFs + 14 ≤ d := Nat.le_trans (Nat.add_le_add_right h6 14)
+    (by rw [Nat.add_assoc]; exact Nat.le_trans (Nat.add_le_add_left (vnLe rfl : 14 ≤ 120) _) hd)
+  let hm24 : ∀ {x y : Nat}, x ≤ dBase → y ≤ lMax → x + y + 24 ≤ d := fun {x y} hx hy =>
+    Nat.le_trans (Nat.add_le_add_right (Nat.add_le_add hx hy) 24)
+      (by rw [Nat.add_assoc]; exact Nat.le_trans (Nat.add_le_add_left (vnLe rfl : 24 ≤ 120) _) hd)
+  let hFbG := Nat.max_le.mpr ⟨h1, h4⟩
+  let hFbD := Nat.max_le.mpr ⟨h1, h5⟩
+  ⟨hm14, vnDep28 hmD h2 h4 hlG1 hd70, vnDep28 hmG h2 h5 hlD1 hd70,
+    Nat.le_trans (Nat.add_le_add_right (Nat.max_le.mpr ⟨vnDepLift h1,
+      Nat.max_le.mpr ⟨vnDepLift h2, Nat.max_le.mpr ⟨hmG, hmD⟩⟩⟩) 60)
+      (by rw [Nat.add_assoc]; exact Nat.le_trans (Nat.add_le_add_left (vnLe rfl : 1 + 60 ≤ 70) _) hd70),
+    vnDep28 hmD h1 h4 hlG1 hd70, vnDep28 hmG h1 h5 hlD1 hd70,
+    hm24 (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨hFbG, Nat.max_le.mpr ⟨h3, hFbG⟩⟩, Nat.max_le.mpr ⟨h5, h5⟩⟩)
+      (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨hlGc1, hlGc2⟩, Nat.max_le.mpr ⟨hlD, hlD⟩⟩),
+    hm24 (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨h4, Nat.max_le.mpr ⟨h3, h4⟩⟩, Nat.max_le.mpr ⟨hFbD, hFbD⟩⟩)
+      (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨hlG, hlGc1⟩, Nat.max_le.mpr ⟨hlDc1, hlDc1⟩⟩)⟩
 
 /-- Pure-`Nat` size sum combine + reorder helper for `dag_bAllL_compile` and `dag_bExR_compile`. -/
 private theorem dag_quant_proj_combine
@@ -2768,12 +2819,13 @@ theorem dag_bAllL_compile {Γ Δ : List SigmaB0Form} (x : Nat) (b s : NumTerm) (
       (max (bformListSizeExp Γ') (bformListSizeExp Δ)))
   let L := Γ'.length + Δ.length + 10
   let C := 400000 * (L + 5) * (L + 5) * (L + 5)
-  have hLpos : 1 ≤ L := by simp [L, Γ']
-  have hCpos : 1 ≤ C := Nat.mul_pos (Nat.mul_pos (Nat.mul_pos (by decide) (by omega)) (by omega)) (by omega)
+  have hLpos : 1 ≤ L := Nat.le_add_left 1 _
+  have hCpos : 1 ≤ C := vnC400_pos L
   refine ⟨cD, dC, eBase + eb + cDAGRulePow + C, fun B D S d hB hS ρ E hρ hE hd => ?_⟩
   let B₁ := B ^ eb
-  have hBB1 : B ≤ B₁ := Nat.le_self_pow (by dsimp only [eb]; omega) B
-  have hB1_pos : 1 ≤ B₁ := by omega
+  have hB1 : 1 ≤ B := Nat.le_trans (vnLe rfl : 1 ≤ 2) hB
+  have hBB1 : B ≤ B₁ := Nat.le_self_pow (Nat.ne_of_gt (Nat.le_max_left 1 b.polyExp)) B
+  have hB1_pos : 1 ≤ B₁ := Nat.le_trans hB1 hBB1
   have hE1 : BFormEnvBounded B₁ D S E := hE.mono hBB1 (Nat.le_refl D) (Nat.le_refl S)
   let Fφ := bformTranslate ρ E (φ.substNum x s)
   let Fb := bformTranslate ρ E (.bAll x b φ)
@@ -2781,11 +2833,11 @@ theorem dag_bAllL_compile {Γ Δ : List SigmaB0Form} (x : Nat) (b s : NumTerm) (
   let FΓ := Γ.map (bformTranslate ρ E)
   let FΔ := Δ.map (bformTranslate ρ E)
   have hDF1 := bMaxDepth_map_le_bound (cD := cD) (dC₀ := dC₀) hB hE ρ hρ (φ.substNum x s :: Γ)
-    (by dsimp only [cD]; omega) (by dsimp only [dC₀]; omega)
+    (vnMaxR (Nat.le_max_left _ _)) (vnMaxR (Nat.le_max_left _ _))
   have hDFG' := bMaxDepth_map_le_bound (cD := cD) (dC₀ := dC₀) hB hE ρ hρ Γ'
-    (by dsimp only [cD]; omega) (by dsimp only [dC₀]; omega)
+    (vnMaxR (vnMaxR (Nat.le_max_left _ _))) (vnMaxR (vnMaxR (Nat.le_max_left _ _)))
   have hDFD := bMaxDepth_map_le_bound (cD := cD) (dC₀ := dC₀) hB hE ρ hρ Δ
-    (by dsimp only [cD]; omega) (by dsimp only [dC₀]; omega)
+    (vnMaxR (vnMaxR (Nat.le_max_right _ _))) (vnMaxR (vnMaxR (Nat.le_max_right _ _)))
   have hlogG : Nat.log2 FΓ.length ≤ Γ.length + Δ.length + 10 := by
     have := nat_log2_le_self_local FΓ.length
     have hlen : FΓ.length = Γ.length := List.length_map _
@@ -2825,19 +2877,14 @@ theorem dag_bAllL_compile {Γ Δ : List SigmaB0Form} (x : Nat) (b s : NumTerm) (
       (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _))
     have hDG := bDepth_bBigAnd_le FΓ (bMaxDepth FΓ) (fun _ hx => bDepth_le_bMaxDepth_of_mem hx)
     have hDD := bDepth_balOr_le FΔ (bMaxDepth FΔ) (fun _ hx => bDepth_le_bMaxDepth_of_mem hx)
-    have hDFb : Fb.bDepth ≤ D + cD * (Nat.log2 B + 1) + dC₀ := by
-      have : Fb.bDepth ≤ bMaxDepth (Γ'.map (bformTranslate ρ E)) := by rw [hDF_max]; omega
-      omega
-    have hDFφ : Fφ.bDepth ≤ D + cD * (Nat.log2 B + 1) + dC₀ := by
-      have : Fφ.bDepth ≤ bMaxDepth ((φ.substNum x s :: Γ).map (bformTranslate ρ E)) := by
-        rw [hDF1_max]; omega
-      omega
-    have hDFG : bMaxDepth FΓ ≤ D + cD * (Nat.log2 B + 1) + dC₀ := by
-      have : bMaxDepth FΓ ≤ bMaxDepth (Γ'.map (bformTranslate ρ E)) := by rw [hDF_max]; omega
-      omega
-    have hDFlt : Flt.bDepth ≤ D + cD * (Nat.log2 B + 1) + dC₀ := by
-      have : Flt.bDepth ≤ bMaxDepth (Γ'.map (bformTranslate ρ E)) := by rw [hDF_max]; omega
-      omega
+    have hDFb : Fb.bDepth ≤ D + cD * (Nat.log2 B + 1) + dC₀ :=
+      Nat.le_trans (vnMaxR (Nat.le_max_left _ _)) (hDF_max ▸ hDFG')
+    have hDFφ : Fφ.bDepth ≤ D + cD * (Nat.log2 B + 1) + dC₀ :=
+      Nat.le_trans (Nat.le_max_left _ _) (hDF1_max ▸ hDF1)
+    have hDFG : bMaxDepth FΓ ≤ D + cD * (Nat.log2 B + 1) + dC₀ :=
+      Nat.le_trans (vnMaxR (Nat.le_max_right _ _)) (hDF_max ▸ hDFG')
+    have hDFlt : Flt.bDepth ≤ D + cD * (Nat.log2 B + 1) + dC₀ :=
+      Nat.le_trans (Nat.le_max_left _ _) (hDF_max ▸ hDFG')
     have hlogG1 : Nat.log2 (FΓ.length + 1) ≤ Γ.length + Δ.length + 10 := by
       have := nat_log2_le_self_local (FΓ.length + 1)
       have hlen : FΓ.length = Γ.length := List.length_map _
@@ -2897,14 +2944,10 @@ theorem dag_bAllL_compile {Γ Δ : List SigmaB0Form} (x : Nat) (b s : NumTerm) (
     refine hst.mono (Nat.le_refl d) ?_
     have hs1 : B ^ e₁ * S ≤ M := Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega)
       (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _)))
-    have hF : Fφ.bSize ≤ M := Nat.le_trans (bSize_bformTranslate_le (φ.substNum x s) B D S hB hS ρ E hρ hE)
-      (Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega)
-        (Nat.le_trans (Nat.le_max_left _ (bformListSizeExp Γ))
-          (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _)))))
-    have hFlt : Flt.bSize ≤ M := Nat.le_trans (bSize_bformTranslate_le (.lt s b) B D S hB hS ρ E hρ hE)
-      (Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega)
-        (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_left _ _)
-          (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))))))
+    have hF : Fφ.bSize ≤ M := vnSizeTrans hB hS hE ρ hρ (φ.substNum x s)
+      (vnMaxR (vnMaxL (Nat.le_max_left _ _)))
+    have hFlt : Flt.bSize ≤ M := vnSizeTrans hB hS hE ρ hρ (.lt s b)
+      (vnMaxR (vnMaxR (vnMaxL (Nat.le_max_left _ _))))
     have hG := bSumSize_map_le_bound (eBase := eBase) (L := L) hB hS hE ρ hρ Γ
       (Nat.le_trans (Nat.le_max_right (φ.substNum x s).bformSizeExp _)
         (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _)))
@@ -2931,28 +2974,17 @@ theorem dag_bAllL_compile {Γ Δ : List SigmaB0Form} (x : Nat) (b s : NumTerm) (
       dsimp only [bSumSize]
       have hFb_eq : Fb = bBigAnd fs := rfl
       rw [hFb_eq]; omega
+    have hLG : FΓ.length ≤ L := by simp [FΓ, L, Γ']; omega
     have hC_st : 20000 * (FΓ.length + 3) * (FΓ.length + 3) * (Fb.bSize + bSumSize FΓ + 2) +
           90 * (balOr FΔ).bSize + 500 * (Fb.bSize + bSumSize FΓ + 4) ≤
         20000 * (L + 3) * (L + 3) * ((bBigAnd fs).bSize + bSumSize FΓ + 2) +
-          90 * (balOr FΔ).bSize + 500 * ((bBigAnd fs).bSize + bSumSize FΓ + 4) := by
-      have hLG : FΓ.length ≤ L := by simp [FΓ, L, Γ']; omega
-      have h1' : 20000 * (FΓ.length + 3) * (FΓ.length + 3) ≤ 20000 * (L + 3) * (L + 3) :=
-        Nat.mul_le_mul (Nat.mul_le_mul_left 20000 (Nat.add_le_add_right hLG 3))
-          (Nat.add_le_add_right hLG 3)
-      have h2' := Nat.mul_le_mul_right ((bBigAnd fs).bSize + bSumSize FΓ + 2) h1'
-      change 20000 * (FΓ.length + 3) * (FΓ.length + 3) * ((bBigAnd fs).bSize + bSumSize FΓ + 2) +
-          90 * (balOr FΔ).bSize + 500 * ((bBigAnd fs).bSize + bSumSize FΓ + 4) ≤ _
-      exact Nat.add_le_add_right (Nat.add_le_add_right h2' _) _
+          90 * (balOr FΔ).bSize + 500 * ((bBigAnd fs).bSize + bSumSize FΓ + 4) :=
+      vnProjCostLe hLG
     have hU_st : 20000 * (FΓ.length + 3) * (FΓ.length + 3) * (Fφ.bSize + bSumSize FΓ + 2) +
           90 * (balOr FΔ).bSize + 500 * (Fφ.bSize + bSumSize FΓ + 4) ≤
         20000 * (L + 3) * (L + 3) * (Fφ.bSize + bSumSize FΓ + 2) +
-          90 * (balOr FΔ).bSize + 500 * (Fφ.bSize + bSumSize FΓ + 4) := by
-      have hLG : FΓ.length ≤ L := by simp [FΓ, L, Γ']; omega
-      have h1' : 20000 * (FΓ.length + 3) * (FΓ.length + 3) ≤ 20000 * (L + 3) * (L + 3) :=
-        Nat.mul_le_mul (Nat.mul_le_mul_left 20000 (Nat.add_le_add_right hLG 3))
-          (Nat.add_le_add_right hLG 3)
-      have h2' := Nat.mul_le_mul_right (Fφ.bSize + bSumSize FΓ + 2) h1'
-      exact Nat.add_le_add_right (Nat.add_le_add_right h2' _) _
+          90 * (balOr FΔ).bSize + 500 * (Fφ.bSize + bSumSize FΓ + 4) :=
+      vnProjCostLe hLG
     have hmain := dag_quant_proj_size_le hB1_pos hMpos hs1 hF hFlt hG hD hSfs
       (bSize_bBigAnd_le FΓ) (bSize_balOr_le FΔ) (bSize_bBigAnd_le fs)
       hlog_fs_B hU_st hC_st hS_st
@@ -2973,27 +3005,10 @@ theorem dag_bAllL_compile {Γ Δ : List SigmaB0Form} (x : Nat) (b s : NumTerm) (
     have hmem : .bot ∈ Γ'.map (bformTranslate ρ E) := by rw [← hFlt_bot]; exact List.mem_cons_self
     refine dag_seq_bot_mem_compile (cD := cD) (dC₀ := dC₀) (eBase := eBase) (eb := eb)
       (C := C) (L := L) hB hS hE ρ hρ
-      (by dsimp only [cD, Γ']; omega)
-      (by dsimp only [cD]; omega)
-      (by dsimp only [dC₀, Γ']; omega)
-      (by dsimp only [dC₀]; omega)
-      (by dsimp only [eBase, Γ']; omega)
-      (by dsimp only [eBase]; omega)
-      (Nat.le_refl _)
-      (by
-        dsimp only [C]
-        have hL2 : (L + 2) * (L + 2) ≤ (L + 5) * (L + 5) := Nat.mul_le_mul (by omega) (by omega)
-        have h5 : (L + 5) * (L + 5) ≤ (L + 5) * (L + 5) * (L + 5) :=
-          Nat.le_mul_of_pos_right _ (by dsimp only [L]; omega)
-        calc 2000 * (L + 2) * (L + 2) = 2000 * ((L + 2) * (L + 2)) := by rw [Nat.mul_assoc]
-          _ ≤ 2000 * ((L + 5) * (L + 5) * (L + 5)) := Nat.mul_le_mul_left 2000 (Nat.le_trans hL2 h5)
-          _ ≤ 400000 * ((L + 5) * (L + 5) * (L + 5)) := Nat.mul_le_mul_right _ (by decide)
-          _ = 400000 * (L + 5) * (L + 5) * (L + 5) := by simp only [Nat.mul_assoc])
-      (by
-        dsimp only [dC] at hd
-        have hlen : Γ'.length = Γ.length + 2 := rfl
-        rw [hlen]; omega)
-      hmem
+      (vnMaxR (vnMaxR (Nat.le_max_left _ _))) (vnMaxR (vnMaxR (Nat.le_max_right _ _)))
+      (vnMaxR (vnMaxR (Nat.le_max_left _ _))) (vnMaxR (vnMaxR (Nat.le_max_right _ _)))
+      (vnMaxR (vnMaxR (Nat.le_max_left _ _))) (vnMaxR (vnMaxR (Nat.le_max_right _ _)))
+      (Nat.le_refl _) (vn2000_le_400000 L) (vnShift60 hd) hmem
 
 /-- Bounded existential-right rule compiler on `bformSequent`. -/
 theorem dag_bExR_compile {Γ Δ : List SigmaB0Form} (x : Nat) (b s : NumTerm) (φ : SigmaB0Form)
@@ -3023,12 +3038,13 @@ theorem dag_bExR_compile {Γ Δ : List SigmaB0Form} (x : Nat) (b s : NumTerm) (�
       (max (bformListSizeExp Γ') (bformListSizeExp Δ')))
   let L := Γ.length + Δ.length + 12
   let C := 400000 * (L + 5) * (L + 5) * (L + 5)
-  have hLpos : 1 ≤ L := by dsimp only [L]; omega
-  have hCpos : 1 ≤ C := Nat.mul_pos (Nat.mul_pos (Nat.mul_pos (by decide) (by omega)) (by omega)) (by omega)
+  have hLpos : 1 ≤ L := Nat.le_add_left 1 _
+  have hCpos : 1 ≤ C := vnC400_pos L
   refine ⟨cD, dC, eBase + eb + cDAGRulePow + C, fun B D S d hB hS ρ E hρ hE hd => ?_⟩
   let B₁ := B ^ eb
-  have hBB1 : B ≤ B₁ := Nat.le_self_pow (by dsimp only [eb]; omega) B
-  have hB1_pos : 1 ≤ B₁ := by omega
+  have hB1 : 1 ≤ B := Nat.le_trans (vnLe rfl : 1 ≤ 2) hB
+  have hBB1 : B ≤ B₁ := Nat.le_self_pow (Nat.ne_of_gt (Nat.le_max_left 1 b.polyExp)) B
+  have hB1_pos : 1 ≤ B₁ := Nat.le_trans hB1 hBB1
   have hE1 : BFormEnvBounded B₁ D S E := hE.mono hBB1 (Nat.le_refl D) (Nat.le_refl S)
   let Fφ := bformTranslate ρ E (φ.substNum x s)
   let Fb := bformTranslate ρ E (.bEx x b φ)
@@ -3036,11 +3052,11 @@ theorem dag_bExR_compile {Γ Δ : List SigmaB0Form} (x : Nat) (b s : NumTerm) (�
   let FΓ := Γ.map (bformTranslate ρ E)
   let FΔ := Δ.map (bformTranslate ρ E)
   have hDF1 := bMaxDepth_map_le_bound (cD := cD) (dC₀ := dC₀) hB hE ρ hρ (φ.substNum x s :: Δ)
-    (by dsimp only [cD]; omega) (by dsimp only [dC₀]; omega)
+    (vnMaxR (Nat.le_max_left _ _)) (vnMaxR (Nat.le_max_left _ _))
   have hDFG' := bMaxDepth_map_le_bound (cD := cD) (dC₀ := dC₀) hB hE ρ hρ Γ'
-    (by dsimp only [cD]; omega) (by dsimp only [dC₀]; omega)
+    (vnMaxR (vnMaxR (Nat.le_max_left _ _))) (vnMaxR (vnMaxR (Nat.le_max_left _ _)))
   have hDFD' := bMaxDepth_map_le_bound (cD := cD) (dC₀ := dC₀) hB hE ρ hρ Δ'
-    (by dsimp only [cD]; omega) (by dsimp only [dC₀]; omega)
+    (vnMaxR (vnMaxR (Nat.le_max_right _ _))) (vnMaxR (vnMaxR (Nat.le_max_right _ _)))
   have hlogG : Nat.log2 FΓ.length ≤ L := by
     have := nat_log2_le_self_local FΓ.length; have hlen : FΓ.length = Γ.length := List.length_map _
     dsimp only [L]; omega
@@ -3078,22 +3094,16 @@ theorem dag_bExR_compile {Γ Δ : List SigmaB0Form} (x : Nat) (b s : NumTerm) (�
       (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _))
     have hDG := bDepth_bBigAnd_le FΓ (bMaxDepth FΓ) (fun _ hx => bDepth_le_bMaxDepth_of_mem hx)
     have hDD := bDepth_balOr_le FΔ (bMaxDepth FΔ) (fun _ hx => bDepth_le_bMaxDepth_of_mem hx)
-    have hDFb : Fb.bDepth ≤ D + cD * (Nat.log2 B + 1) + dC₀ := by
-      have : Fb.bDepth ≤ bMaxDepth (Δ'.map (bformTranslate ρ E)) := by rw [hDFD'_max]; omega
-      omega
-    have hDFφ : Fφ.bDepth ≤ D + cD * (Nat.log2 B + 1) + dC₀ := by
-      have : Fφ.bDepth ≤ bMaxDepth ((φ.substNum x s :: Δ).map (bformTranslate ρ E)) := by
-        rw [hDF1_max]; omega
-      omega
-    have hDFG : bMaxDepth FΓ ≤ D + cD * (Nat.log2 B + 1) + dC₀ := by
-      have : bMaxDepth FΓ ≤ bMaxDepth (Γ'.map (bformTranslate ρ E)) := by rw [hDF_max]; omega
-      omega
-    have hDFD : bMaxDepth FΔ ≤ D + cD * (Nat.log2 B + 1) + dC₀ := by
-      have : bMaxDepth FΔ ≤ bMaxDepth (Δ'.map (bformTranslate ρ E)) := by rw [hDFD'_max]; omega
-      omega
-    have hDFlt : Flt.bDepth ≤ D + cD * (Nat.log2 B + 1) + dC₀ := by
-      have : Flt.bDepth ≤ bMaxDepth (Γ'.map (bformTranslate ρ E)) := by rw [hDF_max]; omega
-      omega
+    have hDFb : Fb.bDepth ≤ D + cD * (Nat.log2 B + 1) + dC₀ :=
+      Nat.le_trans (Nat.le_max_left _ _) (hDFD'_max ▸ hDFD')
+    have hDFφ : Fφ.bDepth ≤ D + cD * (Nat.log2 B + 1) + dC₀ :=
+      Nat.le_trans (Nat.le_max_left _ _) (hDF1_max ▸ hDF1)
+    have hDFG : bMaxDepth FΓ ≤ D + cD * (Nat.log2 B + 1) + dC₀ :=
+      Nat.le_trans (Nat.le_max_right _ _) (hDF_max ▸ hDFG')
+    have hDFD : bMaxDepth FΔ ≤ D + cD * (Nat.log2 B + 1) + dC₀ :=
+      Nat.le_trans (Nat.le_max_right _ _) (hDFD'_max ▸ hDFD')
+    have hDFlt : Flt.bDepth ≤ D + cD * (Nat.log2 B + 1) + dC₀ :=
+      Nat.le_trans (Nat.le_max_left _ _) (hDF_max ▸ hDFG')
     have hlogG1 : Nat.log2 (FΓ.length + 1) ≤ L := by
       have := nat_log2_le_self_local (FΓ.length + 1)
       have hlen : FΓ.length = Γ.length := List.length_map _; dsimp only [L]; omega
@@ -3142,14 +3152,10 @@ theorem dag_bExR_compile {Γ Δ : List SigmaB0Form} (x : Nat) (b s : NumTerm) (�
     refine hst.mono (Nat.le_refl d) ?_
     have hs1 : B ^ e₁ * S ≤ M := Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega)
       (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _)))
-    have hF : Fφ.bSize ≤ M := Nat.le_trans (bSize_bformTranslate_le (φ.substNum x s) B D S hB hS ρ E hρ hE)
-      (Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega)
-        (Nat.le_trans (Nat.le_max_left _ (bformListSizeExp Δ))
-          (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _)))))
-    have hFlt : Flt.bSize ≤ M := Nat.le_trans (bSize_bformTranslate_le (.lt s b) B D S hB hS ρ E hρ hE)
-      (Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega)
-        (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_left _ _)
-          (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))))))
+    have hF : Fφ.bSize ≤ M := vnSizeTrans hB hS hE ρ hρ (φ.substNum x s)
+      (vnMaxR (vnMaxL (Nat.le_max_left _ _)))
+    have hFlt : Flt.bSize ≤ M := vnSizeTrans hB hS hE ρ hρ (.lt s b)
+      (vnMaxR (vnMaxR (vnMaxL (Nat.le_max_left _ _))))
     have hG := bSumSize_map_le_bound (eBase := eBase) (L := L) hB hS hE ρ hρ Γ
       (Nat.le_trans (Nat.le_max_right (SigmaB0Form.lt s b).bformSizeExp _)
         (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))))
@@ -3175,28 +3181,17 @@ theorem dag_bExR_compile {Γ Δ : List SigmaB0Form} (x : Nat) (b s : NumTerm) (�
       dsimp only [bSumSize]
       have hFb_eq : Fb = balOr fs := rfl
       rw [hFb_eq]; omega
+    have hLD : FΔ.length ≤ L := by simp [FΔ, L]; omega
     have hC_st : 20000 * (FΔ.length + 3) * (FΔ.length + 3) * (Fb.bSize + bSumSize FΔ + 2) +
           90 * (bBigAnd FΓ).bSize + 500 * (Fb.bSize + bSumSize FΔ + 4) ≤
         20000 * (L + 3) * (L + 3) * ((balOr fs).bSize + bSumSize FΔ + 2) +
-          90 * (bBigAnd FΓ).bSize + 500 * ((balOr fs).bSize + bSumSize FΔ + 4) := by
-      have hLD : FΔ.length ≤ L := by simp [FΔ, L]; omega
-      have h1' : 20000 * (FΔ.length + 3) * (FΔ.length + 3) ≤ 20000 * (L + 3) * (L + 3) :=
-        Nat.mul_le_mul (Nat.mul_le_mul_left 20000 (Nat.add_le_add_right hLD 3))
-          (Nat.add_le_add_right hLD 3)
-      have h2' := Nat.mul_le_mul_right ((balOr fs).bSize + bSumSize FΔ + 2) h1'
-      have hFb_eq : Fb = balOr fs := rfl
-      rw [hFb_eq]
-      exact Nat.add_le_add_right (Nat.add_le_add_right h2' _) _
+          90 * (bBigAnd FΓ).bSize + 500 * ((balOr fs).bSize + bSumSize FΔ + 4) :=
+      vnProjCostLe hLD
     have hU_st : 20000 * (FΔ.length + 3) * (FΔ.length + 3) * (Fφ.bSize + bSumSize FΔ + 2) +
           90 * (bBigAnd FΓ).bSize + 500 * (Fφ.bSize + bSumSize FΔ + 4) ≤
         20000 * (L + 3) * (L + 3) * (Fφ.bSize + bSumSize FΔ + 2) +
-          90 * (bBigAnd FΓ).bSize + 500 * (Fφ.bSize + bSumSize FΔ + 4) := by
-      have hLD : FΔ.length ≤ L := by simp [FΔ, L]; omega
-      have h1' : 20000 * (FΔ.length + 3) * (FΔ.length + 3) ≤ 20000 * (L + 3) * (L + 3) :=
-        Nat.mul_le_mul (Nat.mul_le_mul_left 20000 (Nat.add_le_add_right hLD 3))
-          (Nat.add_le_add_right hLD 3)
-      have h2' := Nat.mul_le_mul_right (Fφ.bSize + bSumSize FΔ + 2) h1'
-      exact Nat.add_le_add_right (Nat.add_le_add_right h2' _) _
+          90 * (bBigAnd FΓ).bSize + 500 * (Fφ.bSize + bSumSize FΔ + 4) :=
+      vnProjCostLe hLD
     have hmain := dag_quant_proj_size_le hB1_pos hMpos hs1 hF hFlt hD hG hSfs
       (bSize_balOr_le FΔ) (bSize_bBigAnd_le FΓ) (bSize_balOr_le fs)
       hlog_fs_B hU_st hC_st hS_st
@@ -3210,8 +3205,7 @@ theorem dag_bExR_compile {Γ Δ : List SigmaB0Form} (x : Nat) (b s : NumTerm) (�
     have hFb_eq : Fb = balOr fs := rfl
     have hsz_sum : Fφ.bSize + (balOr fs).bSize + (bBigAnd FΓ).bSize + (balOr FΔ).bSize =
         (balOr fs).bSize + Fφ.bSize + (balOr FΔ).bSize + (bBigAnd FΓ).bSize := by omega
-    rw [hFb_eq]
-    rw [hsz_sum]
+    rw [hFb_eq, hsz_sum]
     exact hfin'
   · have hFlt_bot : Flt = .bot := by
       dsimp only [Flt, bformTranslate]
@@ -3220,28 +3214,10 @@ theorem dag_bExR_compile {Γ Δ : List SigmaB0Form} (x : Nat) (b s : NumTerm) (�
     have hmem : .bot ∈ Γ'.map (bformTranslate ρ E) := by rw [← hFlt_bot]; exact List.mem_cons_self
     refine dag_seq_bot_mem_compile (cD := cD) (dC₀ := dC₀) (eBase := eBase) (eb := eb)
       (C := C) (L := L) hB hS hE ρ hρ
-      (by dsimp only [cD, Γ']; omega)
-      (by dsimp only [cD, Δ']; omega)
-      (by dsimp only [dC₀, Γ']; omega)
-      (by dsimp only [dC₀, Δ']; omega)
-      (by dsimp only [eBase, Γ']; omega)
-      (by dsimp only [eBase, Δ']; omega)
-      (by dsimp only [L, Γ', Δ']; simp only [List.length_cons]; omega)
-      (by
-        dsimp only [C]
-        have hL2 : (L + 2) * (L + 2) ≤ (L + 5) * (L + 5) := Nat.mul_le_mul (by omega) (by omega)
-        have h5 : (L + 5) * (L + 5) ≤ (L + 5) * (L + 5) * (L + 5) :=
-          Nat.le_mul_of_pos_right _ (by dsimp only [L]; omega)
-        calc 2000 * (L + 2) * (L + 2) = 2000 * ((L + 2) * (L + 2)) := by rw [Nat.mul_assoc]
-          _ ≤ 2000 * ((L + 5) * (L + 5) * (L + 5)) := Nat.mul_le_mul_left 2000 (Nat.le_trans hL2 h5)
-          _ ≤ 400000 * ((L + 5) * (L + 5) * (L + 5)) := Nat.mul_le_mul_right _ (by decide)
-          _ = 400000 * (L + 5) * (L + 5) * (L + 5) := by simp only [Nat.mul_assoc])
-      (by
-        dsimp only [dC, L] at hd
-        have hlen1 : Γ'.length = Γ.length + 1 := rfl
-        have hlen2 : Δ'.length = Δ.length + 1 := rfl
-        rw [hlen1, hlen2]; omega)
-      hmem
+      (vnMaxR (vnMaxR (Nat.le_max_left _ _))) (vnMaxR (vnMaxR (Nat.le_max_right _ _)))
+      (vnMaxR (vnMaxR (Nat.le_max_left _ _))) (vnMaxR (vnMaxR (Nat.le_max_right _ _)))
+      (vnMaxR (vnMaxR (Nat.le_max_left _ _))) (vnMaxR (vnMaxR (Nat.le_max_right _ _)))
+      (vnLenEx Γ.length Δ.length) (vn2000_le_400000 L) (vnShift60Ex hd) hmem
 
 /-- Pure-`Nat` helper for `dag_seq_top_mem_compile`. -/
 private theorem dag_top_mem_pow_le {B S L : Nat} (_hB : 2 ≤ B) (hS : 1 ≤ S)
@@ -3274,7 +3250,7 @@ private theorem dag_top_mem_pow_le {B S L : Nat} (_hB : 2 ≤ B) (hS : 1 ≤ S)
       _ = 180 * (L + 2) * (L + 2) * M := by simp only [Nat.mul_assoc]
   have h2500M : 409 ≤ 1000 * (L + 2) * (L + 2) * M := by
     have h4000 : 409 ≤ 1000 * ((L + 2) * (L + 2)) :=
-      Nat.le_trans (by decide : 409 ≤ 1000 * 4) (Nat.mul_le_mul_left 1000 h4L2)
+      Nat.le_trans (vnLe rfl : 409 ≤ 1000 * 4) (Nat.mul_le_mul_left 1000 h4L2)
     exact Nat.le_trans (Nat.le_mul_of_pos_right 409 hMpos)
       (Nat.mul_le_mul_right M (by rw [Nat.mul_assoc]; exact h4000))
   have h3 : (bG + 4 + 1 + (bG + 1 + 1)) + 90 * (bG + 1 + bD) + 130 ≤
@@ -3290,7 +3266,7 @@ private theorem dag_top_mem_pow_le {B S L : Nat} (_hB : 2 ≤ B) (hS : 1 ≤ S)
     have hcomb : 184 * (L + 2) * (L + 2) * M + 180 * (L + 2) * (L + 2) * M +
         1000 * (L + 2) * (L + 2) * M ≤ 1400 * (L + 2) * (L + 2) * M := by
       simp only [Nat.mul_assoc]; rw [← Nat.add_mul, ← Nat.add_mul]
-      exact Nat.mul_le_mul_right _ (by decide)
+      exact Nat.mul_le_mul_right _ (vnLe rfl)
     exact Nat.le_trans hlin (Nat.le_trans (Nat.add_le_add (Nat.add_le_add h184L h180L) h2500M) hcomb)
   have h2000 : 600 * (L + 2) * (L + 2) * M + 1400 * (L + 2) * (L + 2) * M =
       2000 * (L + 2) * (L + 2) * M := by
@@ -3314,10 +3290,10 @@ theorem dag_bAllR_prep_rule {d s : Nat} {A B C : BForm}
   have htop1 : BForm.top.bSize = 1 := rfl
   have ⟨hbD, hbS⟩ := env4_bd .top A B C
   have hS : 1 ≤ BForm.top.bSize + A.bSize + B.bSize + C.bSize := by omega
-  have ht := dag_rule4 sc rfl (by decide) (by decide) (by decide) [.top, A, B, C] _ _ d hS hbD hbS
+  have ht := vnRule4 sc rfl rfl rfl rfl [.top, A, B, C] _ _ d hS hbD hbS
     (by simp only [BForm.bDepth] at hbD ⊢; omega)
   have htop := DAGDerives.ax .axTop (d := d) (s := 1)
-    (by simp only [FregeAxiom.formula, BForm.bDepth]; omega) (by decide)
+    (by simp only [FregeAxiom.formula, BForm.bDepth]; omega) (vnLe rfl)
   change DAGDerives d _ (.imp .top (.imp (.imp (.and .top A) (.or B C)) (.imp (.and A (.neg C)) B))) at ht
   refine ((ht.mp htop).mp h).mono (Nat.le_refl d) ?_
   simp only [BForm.bSize, Nat.add_mul]; omega
@@ -3333,7 +3309,7 @@ theorem dag_bAllR_post_rule {d s : Nat} {A B C : BForm}
   have htop1 : BForm.top.bSize = 1 := rfl
   have ⟨hbD, hbS⟩ := env4_bd A B C .top
   have hS : 1 ≤ A.bSize + B.bSize + C.bSize + BForm.top.bSize := by have := A.bSize_pos; omega
-  have ht := dag_rule4 sc rfl (by decide) (by decide) (by decide) [A, B, C, .top] _ _ d hS hbD hbS
+  have ht := vnRule4 sc rfl rfl rfl rfl [A, B, C, .top] _ _ d hS hbD hbS
     (by simp only [BForm.bDepth] at hbD ⊢; omega)
   change DAGDerives d _ (.imp (.imp (.and A (.neg B)) C) (.imp A (.or C B))) at ht
   refine (ht.mp h).mono (Nat.le_refl d) ?_
@@ -3349,10 +3325,10 @@ theorem dag_bExL_prep_rule {d s : Nat} {A B : BForm}
   have htop1 : BForm.top.bSize = 1 := rfl
   have ⟨hbD, hbS⟩ := env4_bd .top A B .top
   have hS : 1 ≤ BForm.top.bSize + A.bSize + B.bSize + BForm.top.bSize := by omega
-  have ht := dag_rule4 sc rfl (by decide) (by decide) (by decide) [.top, A, B, .top] _ _ d hS hbD hbS
+  have ht := vnRule4 sc rfl rfl rfl rfl [.top, A, B, .top] _ _ d hS hbD hbS
     (by simp only [BForm.bDepth] at hbD ⊢; omega)
   have htop := DAGDerives.ax .axTop (d := d) (s := 1)
-    (by simp only [FregeAxiom.formula, BForm.bDepth]; omega) (by decide)
+    (by simp only [FregeAxiom.formula, BForm.bDepth]; omega) (vnLe rfl)
   change DAGDerives d _ (.imp .top (.imp (.imp (.and .top A) B) (.imp A B))) at ht
   refine ((ht.mp htop).mp h).mono (Nat.le_refl d) ?_
   simp only [BForm.bSize, Nat.add_mul]; omega
@@ -3369,7 +3345,7 @@ theorem dag_ind_step_rule {d s₁ s₂ : Nat} {H A R B : BForm}
       (.imp (.imp (.and (.atom 1) (.atom 0)) (.or (.atom 3) (.atom 2))) (.imp (.atom 0) (.or (.atom 3) (.atom 2))))
   have ⟨hbD, hbS⟩ := env4_bd H A R B
   have hS : 1 ≤ H.bSize + A.bSize + R.bSize + B.bSize := by have := H.bSize_pos; omega
-  have ht := dag_rule4 sc rfl (by decide) (by decide) (by decide) [H, A, R, B] _ _ d hS hbD hbS (by omega)
+  have ht := vnRule4 sc rfl rfl rfl rfl [H, A, R, B] _ _ d hS hbD hbS (by omega)
   change DAGDerives d _ (.imp (.imp H (.or A R)) (.imp (.imp (.and A H) (.or B R)) (.imp H (.or B R)))) at ht
   refine ((ht.mp h₁).mp h₂).mono (Nat.le_refl d) ?_
   simp only [BForm.bSize, Nat.add_mul]; omega
@@ -3405,7 +3381,7 @@ theorem dag_seq_top_mem_compile {Γ Δ : List SigmaB0Form}
     (by simp only [FregeAxiom.formula, BForm.bDepth] at *; omega)
     (by simp only [FregeAxiom.formula, BForm.bSize]; omega)).mp
     (DAGDerives.ax .axTop (d := d) (s := 1)
-      (by simp only [FregeAxiom.formula, BForm.bDepth]; omega) (by decide))
+      (by simp only [FregeAxiom.formula, BForm.bDepth]; omega) (vnLe rfl))
   have hsyl := dag_syl hK hintr (by simp only [BForm.bDepth] at *; omega)
   change DAGDerives d _ (bformSequent ρ E Γ Δ) at hsyl
   refine hsyl.mono (Nat.le_refl d) ?_

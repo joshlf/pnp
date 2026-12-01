@@ -419,6 +419,7 @@ PNP.GKKSFischerDepth3Chasm
 PNP.GKMPDagLiftingAndRRefLB
 PNP.GalesiKolodziejczykThapenPCRSpace
 PNP.GalesiPudlakThapenCPSpace
+PNP.GameInductionAndKTurnSearchCore
 PNP.GrandBarrierSynthesis
 PNP.GrigorievKnapsackSoSLowerBound
 PNP.HAClassicalEmbedding
@@ -670,6 +671,7 @@ PNP.ParisWilkieAC0FregeCore
 PNP.ParisWilkieAC0FregeIndependence
 PNP.ParisWilkieWoodsHalvingCompiler
 PNP.ParisWilkieWoodsHalvingCore
+PNP.ParityGameUPCoUPAndWitnessing
 PNP.PartialDerivMatrixRankBounds
 PNP.PatternLanguage
 PNP.PebblingDAGAndBWCore
@@ -882,6 +884,7 @@ PNP.SimplexDAGLiftingCore
 PNP.SingletonAutomata
 PNP.SipserDepthPHPUpperBound
 PNP.SipserDepthTautologiesCore
+PNP.SkelleyThapenGIHierarchyBounds
 PNP.SlowProgram
 PNP.SoSAndSheraliAdamsAtlas
 PNP.SoSWordVerifier
@@ -902,6 +905,7 @@ PNP.StandardRoot
 PNP.StatmanOrevkovNonelementarySpeedup
 PNP.StockmeyerApproxSharpNPAndAtlas
 PNP.StrassenDegreeGeometrySuperlinearLB
+PNP.SubPSPACEGameHierarchyAtlas
 PNP.SubsetSumROABPIPSLowerBound
 PNP.SumOfSquaresCoreAndDuality
 PNP.SymmetricAlternationKannan
