@@ -91,6 +91,14 @@ import PNP.AtseriasHakoniemiSizeDegree
 import PNP.AvoidAndIntuitionisticBounds
 import PNP.BBCPFregeForallRedDichotomy
 import PNP.BBR94Mod6DegreeUpperBound
+import PNP.BCEIPBlackBoxLonelyCore
+import PNP.BCEIPBlackBoxPLSSeparationsCore
+import PNP.BCEIPBlackBoxSoDCore
+import PNP.BCEIPBlackBoxSoDLagrangeCore
+import PNP.BCEIPBlackBoxSoDLowerBound
+import PNP.BCEIPBlackBoxTFNPCore
+import PNP.BCEIPBlackBoxTFNPSeparations
+import PNP.BCEIPBlackBoxTseitinModQCore
 import PNP.BFVPNC1Completeness
 import PNP.BIKPPAllPrimeAlgebraicIncomparability
 import PNP.BIKPPNullstellensatzDesignCore
@@ -723,6 +731,11 @@ import PNP.QuantifiedFregeGEquiv
 import PNP.QuantifiedRATProofSystemCore
 import PNP.QuasiPolyAC0FregeAndResPolylogWPHP
 import PNP.QuasiPolyAC0FregeAndResPolylogWPHPCore
+import PNP.QueryTFNPAndReductionsCore
+import PNP.QueryTFNPProofComplexityBridge
+import PNP.QueryTFNPProofComplexityResBridge
+import PNP.QueryTFNPProofComplexitySACore
+import PNP.QueryTFNPProofComplexitySAResBridge
 import PNP.ROABPAndEvalDimensionCore
 import PNP.RRefExponentialLowerBound
 import PNP.RRefReflectionCore
@@ -894,6 +907,7 @@ import PNP.TC0FregeSimulations
 import PNP.TC0SizeHierarchyAndBarrierBridge
 import PNP.TC0SizeHierarchyCore
 import PNP.TFNPBoundedArithLattice
+import PNP.TFNPProofComplexityGrandAtlas
 import PNP.TFNPSubclassesCore
 import PNP.TFNPUniversalQ4
 import PNP.TextbookHAEquivalence

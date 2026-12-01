@@ -1,24 +1,23 @@
-ℹ [4228/4299] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [4425/4488] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
   [apply] rwa [upd_ne _ _ rfl]
-✔ [4282/4301] Built PNP.ModularCountingPrinciplesCore (21s)
-✔ [4283/4301] Built PNP.BIKPPNullstellensatzDesignCore (11s)
-✔ [4284/4301] Built PNP.VTC0PKTReflectionProof (39s)
-✔ [4285/4301] Built PNP.BIKPPNullstellensatzDesignLB (22s)
-✔ [4286/4301] Built PNP.BIKPPAllPrimeAlgebraicIncomparability (32s)
-✔ [4287/4301] Built PNP.VTC0PKTStepSoundness (49s)
-✔ [4288/4301] Built PNP.VTC0PKTReflectionFinal (46s)
-✔ [4289/4301] Built PNP.VNC1FregeReflectionCore (9.1s)
-✔ [4290/4301] Built PNP.VNC1FregeReflection (15s)
-✔ [4291/4301] Built PNP.VTC0PKTReflectionTheorem (62s)
-✔ [4292/4301] Built PNP.VNC1FregeReflectionProof (60s)
-✔ [4293/4301] Built PNP.VNC1FregeReflectionTheorem (49s)
-✔ [4294/4301] Built PNP.AC0ModPFregeCountingCore (221s)
-✔ [4295/4301] Built PNP.VTC0AndVNC1FregeReflection (10s)
-✔ [4296/4301] Built PNP.AC0ModPFregeCountingSeparations (24s)
-✔ [4297/4301] Built PNP.CountMV0Independence (216s)
-✔ [4298/4301] Built PNP.ModularCountingProofComplexityAtlas (4.5s)
-✔ [4299/4301] Built PNP (4.3s)
-ℹ [4300/4301] Built PNP.AxiomAudit (230s)
-info: PNP/AxiomAudit.lean:1062:0: AXIOM_AUDIT_OK declarations=446078 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (4301 jobs).
+✔ [4488/4506] Built PNP.QueryTFNPAndReductionsCore (6.6s)
+✔ [4489/4506] Built PNP.BCEIPBlackBoxSoDLagrangeCore (8.1s)
+✔ [4490/4506] Built PNP.QueryTFNPProofComplexityBridge (16s)
+✔ [4491/4506] Built PNP.HenkinDQBFAndDependencyCalc (25s)
+✔ [4492/4506] Built PNP.QueryTFNPProofComplexitySACore (4.0s)
+✔ [4493/4506] Built PNP.QRATAndDQBFGrandAtlas (3.5s)
+✔ [4494/4506] Built PNP.QueryTFNPProofComplexitySAResBridge (18s)
+✔ [4495/4506] Built PNP.QueryTFNPProofComplexityResBridge (17s)
+✔ [4496/4506] Built PNP.BCEIPBlackBoxTFNPCore (42s)
+✔ [4497/4506] Built PNP.BCEIPBlackBoxLonelyCore (12s)
+✔ [4498/4506] Built PNP.BCEIPBlackBoxSoDCore (11s)
+✔ [4499/4506] Built PNP.BCEIPBlackBoxPLSSeparationsCore (12s)
+✔ [4500/4506] Built PNP.BCEIPBlackBoxSoDLowerBound (36s)
+✔ [4501/4506] Built PNP.BCEIPBlackBoxTseitinModQCore (75s)
+✔ [4502/4506] Built PNP.BCEIPBlackBoxTFNPSeparations (12s)
+✔ [4503/4506] Built PNP.TFNPProofComplexityGrandAtlas (4.8s)
+✔ [4504/4506] Built PNP (4.5s)
+ℹ [4505/4506] Built PNP.AxiomAudit (246s)
+info: PNP/AxiomAudit.lean:1076:0: AXIOM_AUDIT_OK declarations=451518 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (4506 jobs).

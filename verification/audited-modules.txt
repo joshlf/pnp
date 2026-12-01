@@ -92,6 +92,14 @@ PNP.AuditSupport
 PNP.AvoidAndIntuitionisticBounds
 PNP.BBCPFregeForallRedDichotomy
 PNP.BBR94Mod6DegreeUpperBound
+PNP.BCEIPBlackBoxLonelyCore
+PNP.BCEIPBlackBoxPLSSeparationsCore
+PNP.BCEIPBlackBoxSoDCore
+PNP.BCEIPBlackBoxSoDLagrangeCore
+PNP.BCEIPBlackBoxSoDLowerBound
+PNP.BCEIPBlackBoxTFNPCore
+PNP.BCEIPBlackBoxTFNPSeparations
+PNP.BCEIPBlackBoxTseitinModQCore
 PNP.BFVPNC1Completeness
 PNP.BIKPPAllPrimeAlgebraicIncomparability
 PNP.BIKPPNullstellensatzDesignCore
@@ -724,6 +732,11 @@ PNP.QuantifiedFregeGEquiv
 PNP.QuantifiedRATProofSystemCore
 PNP.QuasiPolyAC0FregeAndResPolylogWPHP
 PNP.QuasiPolyAC0FregeAndResPolylogWPHPCore
+PNP.QueryTFNPAndReductionsCore
+PNP.QueryTFNPProofComplexityBridge
+PNP.QueryTFNPProofComplexityResBridge
+PNP.QueryTFNPProofComplexitySACore
+PNP.QueryTFNPProofComplexitySAResBridge
 PNP.ROABPAndEvalDimensionCore
 PNP.RRefExponentialLowerBound
 PNP.RRefReflectionCore
@@ -895,6 +908,7 @@ PNP.TC0FregeSimulations
 PNP.TC0SizeHierarchyAndBarrierBridge
 PNP.TC0SizeHierarchyCore
 PNP.TFNPBoundedArithLattice
+PNP.TFNPProofComplexityGrandAtlas
 PNP.TFNPSubclassesCore
 PNP.TFNPUniversalQ4
 PNP.TextbookHAEquivalence

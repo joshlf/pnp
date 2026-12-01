@@ -9,7 +9,7 @@ import PNP.QBFProofComplexityCore
 
 This module formalizes Dependency Quantified Boolean Formulas (`DQBF`) with explicit Henkin
 dependency sets (Peterson–Reif–Azhar *FOCS 1979* / *Comput. Math. Appl.* 2001; Balabanov–Chiang–Jiang
-*J. Artif. Intell. Res.* 2014; Beyersdorff–Blinkhorn–Mahajan *ICALP 2019* / *LMCS* 17(2), 2021)
+*Theoret. Comput. Sci.* 2014; Beyersdorff–Blinkhorn–Mahajan *STACS 2019* / *JAR* 65(3), 2021)
 together with faithful prenex embedding, decidable truth-table semantics, sound dependency-aware
 refutation calculi (`DQ-Res`, `DQU-Res`, and complete `DQ-∀Exp+Res`), and an explicit non-linear
 Henkin family separating dependency-aware expansion from `DQ-Res` and showing that dependency-blind
