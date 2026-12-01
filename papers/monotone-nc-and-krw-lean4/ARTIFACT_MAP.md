@@ -1,8 +1,8 @@
 # Artifact Correspondence Map
 
-Every definition, theorem, and table entry in `main.tex` maps one-to-one to verified Lean 4 declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (`leanprover/lean4:v4.34.0`, snapshot `963f6b5`, archive `pnp-archive@ed0e18f`), audited with zero `sorry`s and zero custom axioms (`Lean.collectAxioms`).
+Every definition, theorem, and table entry in `main.tex` maps one-to-one to verified Lean 4 declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (`leanprover/lean4:v4.34.0`, snapshot `8565e7a`, with all 40 audited modules unchanged since `6d366fa`), audited with zero `sorry`s and zero custom axioms (`Lean.collectAxioms`).
 
-## 1. Audited Module Inventory (32 Modules, 54,329 LoC)
+## 1. Audited Module Inventory (40 Modules, 62,295 LoC)
 
 | Module (`PNP/`) | LoC | Total Decls | Exported | `#[]` | Choice-Free | Uses Choice | Computable | Noncomputable |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -20,20 +20,20 @@ Every definition, theorem, and table entry in `main.tex` maps one-to-one to veri
 | `KRWMonotoneVsNonMonotoneBarrier.lean` | 768 | 140 | 122 | 70 | 108 | 32 | 140 | 0 |
 | *Subtotal (KRW Composition Core)* | *7,624* | *1,594* | *1,198* | *806* | *1,378* | *216* | *1,594* | *0* |
 | `PredictabilityAndDeficiencyCore.lean` | 1,410 | 149 | 129 | 3 | 65 | 84 | 149 | 0 |
-| `SemiMonotoneKRWComposition.lean` | 3,331 | 553 | 443 | 199 | 360 | 193 | 545 | 8 |
+| `SemiMonotoneKRWComposition.lean` | 3,331 | 554 | 444 | 199 | 360 | 194 | 546 | 8 |
 | `DinurMeirTopDownFormulaDepth.lean` | 2,044 | 262 | 188 | 35 | 104 | 158 | 248 | 14 |
 | `KRWFormulaDepthHorizonAtlas.lean` | 561 | 76 | 76 | 5 | 13 | 63 | 76 | 0 |
-| *Subtotal (Deficiency, Semi-Monotone, Dinur--Meir, & Atlas)* | *7,346* | *1,040* | *836* | *242* | *542* | *498* | *1,018* | *22* |
-| `RectangleDAGCore.lean` | 3,110 | 745 | 469 | 356 | 625 | 120 | 744 | 1 |
+| *Subtotal (Deficiency, Semi-Monotone, Dinur--Meir, & Atlas)* | *7,346* | *1,041* | *837* | *242* | *542* | *499* | *1,019* | *22* |
+| `RectangleDAGCore.lean` | 3,110 | 747 | 471 | 358 | 627 | 120 | 746 | 1 |
 | `GGKSResolutionLifting.lean` | 2,256 | 465 | 213 | 129 | 392 | 73 | 465 | 0 |
 | `MonotoneCircuitFromResolutionLB.lean` | 1,056 | 133 | 104 | 16 | 102 | 31 | 133 | 0 |
 | `CommunicationLiftingGrandAtlas.lean` | 363 | 66 | 66 | 0 | 19 | 47 | 66 | 0 |
-| *Subtotal (DAG-Like GGKS Lifting & Atlas)* | *6,785* | *1,409* | *852* | *501* | *1,138* | *271* | *1,408* | *1* |
-| `AlogtimeAndBFVPCore.lean` | 1,945 | 1,042 | 962 | 767 | 1,020 | 22 | 1,042 | 0 |
+| *Subtotal (DAG-Like GGKS Lifting & Atlas)* | *6,785* | *1,411* | *854* | *503* | *1,140* | *271* | *1,410* | *1* |
+| `AlogtimeAndBFVPCore.lean` | 1,945 | 1,048 | 968 | 767 | 1,026 | 22 | 1,048 | 0 |
 | `BussFormulaPebblingCore.lean` | 2,370 | 490 | 439 | 177 | 454 | 36 | 490 | 0 |
 | `BFVPNC1Completeness.lean` | 1,917 | 641 | 554 | 375 | 591 | 50 | 641 | 0 |
 | `FormulaEvalAndNC1Atlas.lean` | 281 | 4 | 4 | 0 | 0 | 4 | 4 | 0 |
-| *Subtotal (Buss `BFVP ∈ ALOGTIME = NC^1` & `CVP` Collapse)* | *6,513* | *2,177* | *1,959* | *1,319* | *2,065* | *112* | *2,177* | *0* |
+| *Subtotal (Buss `BFVP ∈ ALOGTIME = NC^1` & `CVP` Collapse)* | *6,513* | *2,183* | *1,965* | *1,319* | *2,071* | *112* | *2,183* | *0* |
 | `STConnMonotoneKWGameCore.lean` | 2,086 | 405 | 292 | 68 | 378 | 27 | 405 | 0 |
 | `KWPathCutRoundElimination.lean` | 1,085 | 132 | 79 | 5 | 70 | 62 | 132 | 0 |
 | `STConnMonotoneDepthLowerBound.lean` | 614 | 86 | 58 | 0 | 69 | 17 | 86 | 0 |
@@ -46,13 +46,23 @@ Every definition, theorem, and table entry in `main.tex` maps one-to-one to veri
 | `TC0SizeHierarchyAndBarrierBridge.lean` | 1,948 | 187 | 94 | 14 | 171 | 16 | 187 | 0 |
 | `TC0AmplificationAndFrontierAtlas.lean` | 460 | 14 | 14 | 0 | 6 | 8 | 14 | 0 |
 | *Subtotal (Allender--Koucký $\mathsf{TC}^0 / \mathsf{ACC}^0[m]$ Amplification)* | *11,805* | *1,832* | *1,201* | *422* | *1,599* | *233* | *1,832* | *0* |
-| **Total (All 32 Modules)** | **54,329** | **11,009** | **7,974** | **4,033** | **9,025** | **1,984** | **10,986** | **23** |
+| `ThresholdGateRestrictionCore.lean` | 1,099 | 308 | 290 | 164 | 264 | 44 | 308 | 0 |
+| `IPSWireEliminationSwitching.lean` | 485 | 62 | 56 | 11 | 44 | 18 | 62 | 0 |
+| `IPSSuperlinearTC0WireLowerBound.lean` | 1,059 | 153 | 153 | 19 | 88 | 65 | 153 | 0 |
+| `TC0WireVsGateFrontierAtlas.lean` | 427 | 47 | 44 | 6 | 22 | 25 | 47 | 0 |
+| *Subtotal (Impagliazzo--Paturi--Saks $\mathsf{TC}^0$ Wire--Gate Trade-Offs)* | *3,070* | *570* | *543* | *200* | *418* | *152* | *570* | *0* |
+| `DeterministicQueryLiftingCore.lean` | 1,514 | 475 | 251 | 285 | 410 | 65 | 475 | 0 |
+| `GPWBlockMinEntropyDensityRestore.lean` | 724 | 86 | 53 | 20 | 72 | 14 | 86 | 0 |
+| `GPWQueryToCommLiftingTheorem.lean` | 861 | 158 | 26 | 14 | 64 | 94 | 158 | 0 |
+| `DeterministicLiftingAndPartitionAtlas.lean` | 1,797 | 275 | 107 | 66 | 209 | 66 | 275 | 0 |
+| *Subtotal (Göös--Pitassi--Watson Deterministic Lifting & Partitions)* | *4,896* | *994* | *437* | *385* | *755* | *239* | *994* | *0* |
+| **Total (All 40 Modules)** | **62,295** | **12,582** | **8,963** | **4,620** | **10,206** | **2,376** | **12,559** | **23** |
 
-*Note:* Across the six Allender--Koucký modules (`0/6` `maxHeartbeats`, `23,735,776` B compiled `.olean`; `154,896,704` B across all 32 modules), prebuilt `.olean` header inspection counts `1,832` module-owned declarations, corresponding to `1,760` declarations under single-module `--sync-elab` (`569`, `463`, `307`, `221`, `186`, `14`). Across all 32 modules, `17/32` set `maxHeartbeats`.
+*Note:* All 40 modules compile cleanly with zero `sorry`s and zero custom axioms (`173,026,544` B total compiled `.olean`: `154,896,704` B across the 32 baseline modules, `5,979,792` B across the 4 IPS97 modules, and `12,150,048` B across the 4 GPW modules). Across the 6 Allender--Koucký modules (`0/6` `maxHeartbeats`), prebuilt `.olean` inspection counts `1,832` module-owned declarations (`1,760` under `--sync-elab`); the 4 IPS97 modules set `0/4` `maxHeartbeats` (`73.3%` choice-free, `100.0%` computable), and the 4 GPW modules set `4/4` `maxHeartbeats 1600000` (`76.0%` choice-free, `100.0%` computable), giving `21/40` modules with `maxHeartbeats` overrides overall.
 
 ## 2. Exact Inventory of `noncomputable` Declarations (`23` Total)
 
-All `10,986 / 11,009` (`99.79%`) declarations are computable. The `23` (`0.21%`) `noncomputable` declarations are confined strictly to three earlier modules (all four `AlogtimeAndBFVPCore`--`FormulaEvalAndNC1Atlas` modules, all four `STConnMonotoneKWGameCore`--`MonotoneDepthConnectivityAtlas` modules, and all six `AllenderKoucky*` / `TC0*` amplification modules are `100.0%` computable):
+All `12,559 / 12,582` (`99.82%`) declarations are computable. The `23` (`0.18%`) `noncomputable` declarations remain confined strictly to the same three earlier modules (all 4 `AlogtimeAndBFVPCore`--`FormulaEvalAndNC1Atlas` modules, all 4 `STConnMonotoneKWGameCore`--`MonotoneDepthConnectivityAtlas` modules, all 6 `AllenderKoucky*` / `TC0*` modules, all 4 IPS97 modules, and all 4 GPW modules are `100.0%` computable):
 
 - **`SemiMonotoneKRWComposition.lean` (8 exported):** `minMonoDepth` (L244), `minMonoLeafSize` (L250), `restrictPartial` (L848), `packSupportVec` (L1869), `leafVecA` (L1891), `leafGadgetProto` (L1917), `simProtoRec` (L1932), `leafBudget` (L1964).
 - **`DinurMeirTopDownFormulaDepth.lean` (11 exported, 3 private):** `rectEdgeSum` (L258), `weightedKhrapchenkoPotential` (L264), `weightedKhrapchenkoTopDown` (L353), `hammingOnePairs` (L506), `khrapchenkoPotential` (L556), `khrapchenkoTopDownPotential` (L604), `liftCompSet` (L709), `liftVertexMass` (L753), `liftEdgeWeight` (L759), `liftCompEdges` (L796), `maskParitySet` (L1792), plus private helpers `compFiber` (L931), `liftedEdgeSlice` (L1030), `maskedBlockFiber` (L1798).
@@ -85,8 +95,8 @@ All `10,986 / 11,009` (`99.79%`) declarations are computable. The `23` (`0.21%`)
 | Dinur--Meir abstract `TopDownPotential` & weighted Khrapchenko | `DinurMeirTopDownFormulaDepth.lean` | `TopDownPotential`, `topDown_sum_leafRects_le`, `dinur_meir_top_down_leafSize_lb`, `dinur_meir_top_down_depth_lb`, `dinur_meir_depth_shrinkage_lb`, `weightedKhrapchenkoTopDown` (NC), `khrapchenkoTopDownPotential` (NC), `topDown_khrapchenko_formula_depth_lb` | L69, L106, L141, L162, L174, L353, L604, L664 | `[propext, Classical.choice, Quot.sound]` |
 | Arbitrary-`(f, g)` compositional Khrapchenko, variable restriction, & noise-resilient parity | `DinurMeirTopDownFormulaDepth.lean` | `khrapchenkoPotential_blockComp_ge`, `khrapchenko_blockComp_leafSize_lb`, `khrapchenko_blockComp_depth_lb`, `exists_var_restrict_shrink`, `blockComp_parity_noise_resilient_lb` | L1368, L1475, L1492, L1761, L1888 | `[propext, Classical.choice, Quot.sound]` |
 | Grand 5-pillar formula-depth horizon atlas & dichotomy corollary | `KRWFormulaDepthHorizonAtlas.lean` | `MonotoneVsNonMonotoneKWHorizon`, `GMWWSemiMonotoneCompositionPackage`, `TopDownKRWFormulaComplexityPackage`, `KRWGMWWHorizonAtlas`, `krw_gmww_monotone_depth_horizon_atlas`, `monotone_vs_nonmonotone_composition_dichotomy` | L99, L205, L369, L476, L506, L523 | `[propext, Classical.choice, Quot.sound]` |
-| `RectDAG` <-> `MonotoneCircuit` & `TriDAG` <-> `MonotoneRealCircuit` | `RectangleDAGCore.lean` | `RectDAG`, `PropRectDAG.toRectDAG`, `rectDAG_iff_monotoneCircuit`, `TriangleDAG`, `triangleDAG_iff_monotoneRealCircuit` | L124, L259, L1273, L1657, L2150 | `[propext, Classical.choice, Quot.sound]` |
-| `CPProof`, `IsRealUnsatCertificate`, & degree-`≤ 1` `MultiSimplexDAG` extraction | `RectangleDAGCore.lean` | `kwProtocol_to_rectDAG_size`, `cpProof_to_triangleDAG`, `multiSimplexDAG_to_triangleDAG`, `triangleDAG_to_rectDAG_or_monotone` | L1585, L2506, L3019, L3079 | `[propext, Classical.choice, Quot.sound]` |
+| `RectDAG` <-> `MonotoneCircuit` & `TriDAG` <-> `MonotoneRealCircuit` | `RectangleDAGCore.lean` | `RectDAG`, `PropRectDAG.toRectDAG`, `rectDAG_iff_monotoneCircuit`, `TriangleDAG`, `triangleDAG_iff_monotoneRealCircuit` | L124, L259, L1273, L1657, L2528 | `[propext, Classical.choice, Quot.sound]` |
+| `CPProof`, `IsRealUnsatCertificate`, & degree-`≤ 1` `MultiSimplexDAG` extraction | `RectangleDAGCore.lean` | `kwProtocol_to_rectDAG_size`, `cpProof_to_triangleDAG`, `multiSimplexDAG_to_triangleDAG`, `triangleDAG_to_rectDAG_or_monotone` | L1585, L2721, L3019, L3079 | `[propext, Classical.choice, Quot.sound]` |
 | GGKS width simulation & master `RectDAG` size LB | `GGKSResolutionLifting.lean` | `indexGadget`, `liftedSearchCNF`, `ggks_rectDAG_width_simulation`, `ggks_rectDAG_size_lb_from_res_width`, `ggks_rectDAG_size_lb_from_res_width_ge` | L62, L73, L2055, L2233, L2248 | `[propext, Classical.choice, Quot.sound]` |
 | Exponential monotone circuit & `CP` LBs (`Tseitin`, `PHP_n`, `ABSRW`) | `MonotoneCircuitFromResolutionLB.lean` | `liftedMonotoneFn`, `monotoneCircuit_exp_lb_from_res_width`, `liftedTseitin_monotoneCircuit_exp_lb`, `phpCNF_dag_width_lower_bound`, `liftedPHP_rectDAG_and_monotoneCircuit_exp_lb`, `liftedABSRWExpander_monotoneCircuit_exp_lb`, `ggks_cp_size_lb_from_res_width`, `liftedTseitin_cp_exp_lb`, `liftedPHP_cp_exp_lb` | L321, L439, L473, L531, L628, L759, L948, L1008, L1041 | `[propext]` (`liftedMonotoneFn`), Choice (theorems) |
 | Unified Tree-Like, DAG-Like, `CP`, & KRW Lifting Grand Atlas | `CommunicationLiftingGrandAtlas.lean` | `TreeLikeCommunicationLiftingPackage`, `DAGLikeGGKSLiftingPackage`, `CuttingPlanesLiftingPackage`, `KRWCompositionHorizonPackage`, `CommunicationLiftingGrandAtlasPackage`, `communication_lifting_grand_atlas` | L112, L150, L223, L272, L302, L357 | `[propext, Classical.choice, Quot.sound]` |
@@ -109,3 +119,11 @@ All `10,986 / 11,009` (`99.79%`) declarations are computable. The `23` (`0.21%`)
 | Quantifier sharpness (`∀ d ∃ ε(d)` vs. `∃ ε ∀ d`), IPS97 profiles, & `ACC0[m] <= TC0` | `TC0SizeHierarchyCore.lean` | `DepthDependentSuperlinearLB`, `DepthIndependentSuperlinearLB`, `ipsLinearDecayProfile`, `ipsExpDecayProfile`, `DepthIndependentTC0LB`, `DepthIndependentTC0WiresLB`, `depth_dependent_eps_vs_depth_independent_eps_gap`, `allender_koucky_depth_blowup_blocked_by_decaying_eps`, `inACC0_implies_inTC0Wires`, `inACC0_implies_inTC0` | L64, L72, L78, L84, L104, L117, L187, L261, L1211, L1931 | `[propext]` / `[propext, Quot.sound]` (defs); `[propext, Classical.choice, Quot.sound]` (theorems) |
 | `ACC0[m] <= NC^1`, strict `ACC0[m] ⊊ NC^1`, 7-way collapse, `CVP`, & `VTC^0` horizon | `TC0SizeHierarchyAndBarrierBridge.lean` | `inACC0_implies_inLogDepthCircuit`, `inACC0_implies_inNC1`, `allender_koucky_strict_acc0_below_nc1`, `allender_koucky_implies_tc0_eq_nc1_iff_near_linear`, `allender_koucky_implies_tc0Wires_eq_nc1_iff_near_linear`, `allender_koucky_implies_acc0_eq_nc1_iff_near_linear`, `cvp_reduces_to_wordProblemS5_iff_p_eq_nc1`, `krw_implies_cvp_not_reduces_to_wordProblemS5`, `vtc0_witnessed_lb_forces_near_linear_tc0`, `near_linear_tc0_lb_blocks_vtc0_witnessed_lb`, `allender_koucky_pich_vtc0_unprovability_bridge` | L1007, L1648, L1658, L1679, L1734, L1764, L1782, L1798, L1815, L1845, L1874 | `[propext, Classical.choice, Quot.sound]` |
 | Separation equivalences & unified 5-pillar `TC^0`/`ACC^0[m]` Frontier Atlas | `TC0AmplificationAndFrontierAtlas.lean` | `tc0_amplification_separation_equivalences`, `tc0_amplification_and_nc1_frontier_atlas` | L380, L448 | `[propext, Classical.choice, Quot.sound]` |
+| Arbitrary-weight `Circuit n`, literal restriction, depth-`1` impossibility, linear wires, & depth-`2` `PARITY` | `ThresholdGateRestrictionCore.lean` | `Circuit`, `Circuit.eval`, `Circuit.depth`, `Circuit.wires`, `rewire`, `restrict`, `parity_not_single_threshold_gate`, `depth_le_one_not_parity`, `parity_wires_ge`, `parity_depth2_linear_gates` | L87, L219, L239, L243, L466, L532, L790, L805, L897, L1091 | `[propext, Classical.choice, Quot.sound]` |
+| Bottom-layer `collapseRestrict`, half-weight gate fixing, & conditional `IPSLayerCollapse` step | `IPSWireEliminationSwitching.lean` | `collapseRestrict`, `collapseRestrict_wires_le`, `collapseRestrict_depth`, `threshold_fixable_of_half_weight`, `IPSLayerCollapse`, `ips_bottom_layer_collapse_restriction` | L83, L100, L228, L356, L462, L474 | `[propext]` (`collapseRestrict*`), `[propext, Classical.choice, Quot.sound]` (rest) |
+| Conditional IPS depth-`d` wire LB, O'Neil depth-`2` edge-cut trade-offs, & depth-`3` `O(n^{3/2})` `PARITY` | `IPSSuperlinearTC0WireLowerBound.lean` | `ips_parity_depth_d_superlinear_wire_lb`, `ips_exponent_unbounded`, `ips_parity_wire_lb_root_form`, `depth2_parity_edge_cut_tradeoff`, `depth2_layered_parity_tradeoff`, `parity_depth2_meets_ips_bound`, `parity_depth3_wire_ub`, `depth3_beats_depth2_construction` | L91, L145, L156, L567, L654, L681, L1020, L1046 | `[propext, Classical.choice, Quot.sound]` |
+| `PARITY ≤_proj S_5` wire/depth transfer, quantifier chasm, & IPS Frontier Atlas | `TC0WireVsGateFrontierAtlas.lean` | `s5Proj`, `wordProblemS5Word_s5Proj`, `s5_word_circuit_unconditional_bounds`, `s5_word_wire_lb_of_layer_collapse`, `gates_vs_wires_depth2_dichotomy`, `ips_depth_dependent_wire_lb_of_layer_collapse`, `ips_vs_allender_koucky_quantifier_chasm`, `tc0_wire_vs_gate_frontier_atlas` | L177, L246, L270, L281, L303, L338, L362, L400 | `[propext, Classical.choice, Quot.sound]` |
+| `QueryDT`, `DetCommProtocol`, `MonoRectPartition`, `log₂ χ(F) ≤ D^{cc}(F)`, & subcube-partition lifting | `DeterministicQueryLiftingCore.lean` | `QueryDT`, `dtDepth`, `DetCommProtocol`, `MonoRectPartition`, `SubcubePartition`, `log2_rectPartition_le_ccCost`, `gpw_trivial_cc_upper_bound_fn`, `subcubePartition_lift_rectPartition`, `subcubePartition_lift_rectPartition_size_le` | L72, L75, L217, L648, L1121, L889, L1084, L1460, L1496 | `[]` (`QueryDT`, `dtDepth`, `DetCommProtocol`, `MonoRectPartition`, `SubcubePartition`), `[propext, Classical.choice, Quot.sound]` (theorems) |
+| GPW block min-entropy `MDense` equivalence, greedy density restoration, & universal projection | `GPWBlockMinEntropyDensityRestore.lean` | `BlockMinEntropyDense`, `mDense_iff_blockMinEntropyDense`, `blockMinEntropyDense_proj_card_ge`, `gpw_density_restoring_half_split`, `gpw_dense_rectangle_covers_all_z`, `gpw_dense_pieces_universal_projection` | L66, L84, L293, L410, L546, L634 | `[propext]` (`BlockMinEntropyDense`), `[propext, Quot.sound]` (`mDense_iff_*`), `[propext, Classical.choice, Quot.sound]` (theorems) |
+| GPW deterministic lifting `D^{cc}(f ∘ Ind_m^n) = Θ(D^{dt}(f) · log m)` & `QueryTFNP` search lifting | `GPWQueryToCommLiftingTheorem.lean` | `gpw_deterministic_query_to_comm_lifting`, `gpw_lifting_bool_fn`, `gpw_lifting_bool_fn_tight`, `gpw_lifting_rel`, `gpw_lifting_search_problem` | L718, L787, L804, L836, L849 | `[propext, Classical.choice, Quot.sound]` |
+| Block composition DT multiplicativity, `baseSep4`/`iterBase4`, `Ω((log₂ χ)^{5/4})` separation, `TreeRes` bridge, & GPW Atlas | `DeterministicLiftingAndPartitionAtlas.lean` | `dtDepth_blockCompose_lb`, `subcubePartition_blockCompose`, `baseSep4`, `iterBase4`, `gpw_partition_number_multiplicative_separation`, `gpw_partition_number_polynomial_separation`, `gpw_lifted_cnf_treeRes_lifting`, `gpw_deterministic_lifting_grand_atlas` | L1006, L1285, L1345, L1388, L1499, L1572, L1676, L1782 | `[propext]` (`baseSep4`, `iterBase4`), `[propext, Classical.choice, Quot.sound]` (theorems) |
