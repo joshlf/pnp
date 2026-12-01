@@ -70,6 +70,9 @@
 \newcommand{\ClassP}{\mathsf{P}}
 \newcommand{\ClassNP}{\mathsf{NP}}
 \newcommand{\ClasscoNP}{\mathsf{coNP}}
+\newcommand{\FPT}{\mathsf{FPT}}
+\newcommand{\XP}{\mathsf{XP}}
+\newcommand{\WP}{\mathsf{W}[\ClassP]}
 \newcommand{\SAT}{\mathrm{SAT}}
 \newcommand{\UNSAT}{\mathrm{UNSAT}}
 \newcommand{\REF}{\mathrm{REF}}
@@ -97,40 +100,41 @@
 \makeatother
 \emergencystretch=1.5em
 
-\title{\textbf{Proof-Complexity Automatability Barriers and $\ClassNP$-Hardness across Resolution, $k$-DNF Resolution, Cutting Planes, and Algebraic Proof Systems in Lean~4}}
+\title{\textbf{Proof-Complexity Automatability Algorithms, Barriers, and $\ClassNP$-Hardness across Resolution, $k$-DNF Resolution, Cutting Planes, and Algebraic Proof Systems in Lean~4}}
 
-\author{Josh Liebow-Feeser\thanks{Email: \texttt{hello@joshlf.com}. Portions of the Lean~4 formalization and manuscript drafting were carried out with AI assistance under human architectural direction, theorem specification review, and automated Lean~4 kernel auditing.}}
+\author{Josh Liebow-Feeser\thanks{Email: \texttt{hello@joshlf.com}. Portions of the Lean~4 formalization and manuscript drafting were carried out by an AI agent acting on the author's behalf under human architectural direction, theorem specification review, and automated Lean~4 kernel auditing.}}
 
-\date{November 29, 2026}
+\date{December 1, 2026}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-We present a Lean~4 formalization uniting classical proof-complexity automatability barriers with $\ClassNP$-hardness of automating four proof-system families: general DAG Resolution ($\DAGRes$), Kraj\'i\v{c}ek's $k$-DNF Resolution ($\Resk$), Cutting Planes ($\CP$), and algebraic Nullstellensatz and Polynomial Calculus with Resolution ($\NS$ and $\PCR$). Audited across 32 modules totaling 89,357 lines and 11,661 kernel-checked declarations (7,793 choice-free [66.8\%], 11,525 computable [98.8\%], zero \texttt{sorry}s, and zero custom axioms), the development builds over clocked one-tape \id{BinaryMachine} Cook--Reckhow verifiers and polynomial-time transducers. First, we formalize \id{Automatable} and \id{WeaklyAutomatable}, prove Pudl\'ak's canonical disjoint $\ClassNP$-pair equivalence, derive Kraj\'i\v{c}ek--Pudl\'ak feasible interpolation, link \id{SimulatesEF} to cryptographic non-automatability of Extended Frege ($\EF$), and prove a clocked $p$-optimality collapse bridge. Second, we construct canonical-CNF-tagged (\texttt{[false]}) polynomial-time verifiers \id{dagResVerifier}, \id{cpVerifier}, \texttt{\small resKVerifier k}, \id{nsF2Verifier}, and \id{pcrF2Verifier} that block Tseitin-extension bypasses while retaining \id{coSatWord} completeness. Third, we mechanize Atserias and M\"uller's $\RREF(F, s)$ reduction for $\DAGRes$ and G\"o\"os, Koroth, Mertz, and Pitassi's (GKMP) $(1+N\ell)$-party \id{MultiSimplexDAG} lifting pipeline, explicit exponential-vs-polynomial $\CP$ separation, and \id{automating_cp_is_np_hard}. Fourth, we formalize the strict Segerlind--Buss--Impagliazzo $\Resk$ switching hierarchy, Garl\'ik's multi-copy $(k+1)$-XOR sunflower plucking lower bound proving \id{automating_resK_is_np_hard} and \id{boundedAutomatable_resK_is_np_hard}, unconditional feasible disjunction for $\Resk[1]$, and the $\ClassNP$-hardness of algorithmic weak feasible-disjunction witnessing for every $k \ge 1$. Fifth, we mechanize de Rezende--G\"o\"os--Nordstr\"om--Pitassi--Robere--Sokolov's block-lifted \id{treeRefCNF} construction over arbitrary commutative rings and fields, $\mathbb{F}_2$ hardness \id{automating_ns_is_np_hard} and \id{automating_pcr_is_np_hard}, the arbitrary-field semantic dichotomy \id{algebraic_automatability_field_gap}, and \id{proof_automatability_unified_atlas}.
+We present a Lean~4 formalization uniting classical proof-complexity automatability barriers, $\ClassNP$-hardness of automating four proof-system families---general DAG Resolution ($\DAGRes$), Kraj\'i\v{c}ek's $k$-DNF Resolution ($\Resk$), Cutting Planes ($\CP$), and algebraic Nullstellensatz and Polynomial Calculus with Resolution ($\NS$ and $\PCR$)---and positive automation algorithms paired with parameterized hardness. Audited across 37 modules totaling 93,529 lines and 12,435 Lean~4.34.0 kernel-checked declarations (8,314 choice-free [66.9\%], 12,294 computable [98.9\%], 141 \texttt{noncomputable} [1.1\%], zero \texttt{sorry}s, and zero custom axioms, verified at \texttt{joshlf/pnp} commit \texttt{67517f5}), the development builds over clocked one-tape \id{BinaryMachine} Cook--Reckhow verifiers and polynomial-time transducers. First, we formalize \id{Automatable} and \id{WeaklyAutomatable}, prove Pudl\'ak's canonical disjoint $\ClassNP$-pair equivalence, derive Kraj\'i\v{c}ek--Pudl\'ak feasible interpolation, link \id{SimulatesEF} to cryptographic non-automatability of Extended Frege ($\EF$), and prove a clocked $p$-optimality collapse bridge. Second, we construct canonical-CNF-tagged (\texttt{[false]}) polynomial-time verifiers \id{dagResVerifier}, \id{cpVerifier}, \texttt{\small resKVerifier k}, \id{nsF2Verifier}, and \id{pcrF2Verifier} that block Tseitin-extension bypasses while retaining \id{coSatWord} completeness. Third, we mechanize Atserias and M\"uller's $\RREF(F, s)$ reduction for $\DAGRes$ and G\"o\"os, Koroth, Mertz, and Pitassi's (GKMP) $(1+N\ell)$-party \id{MultiSimplexDAG} lifting pipeline, explicit exponential-vs-polynomial $\CP$ separation, and \id{automating_cp_is_np_hard}. Fourth, we formalize the strict Segerlind--Buss--Impagliazzo $\Resk$ switching hierarchy, Garl\'ik's multi-copy $(k+1)$-XOR sunflower plucking lower bound proving \id{automating_resK_is_np_hard} and \id{boundedAutomatable_resK_is_np_hard}, unconditional feasible disjunction for $\Resk[1]$, and the $\ClassNP$-hardness of algorithmic weak feasible-disjunction witnessing for every $k \ge 1$. Fifth, we mechanize de Rezende--G\"o\"os--Nordstr\"om--Pitassi--Robere--Sokolov's block-lifted \id{treeRefCNF} construction over arbitrary rings and fields, $\mathbb{F}_2$ hardness \id{automating_ns_is_np_hard} and \id{automating_pcr_is_np_hard}, and \id{algebraic_automatability_field_gap}. Sixth, we mechanize Beame and Pitassi's computable quasi-polynomial $\TreeRes$ automator ($n^{O(\log S)}$), Ben-Sasson and Wigderson's computable width-bounded sub-exponential $\DAGRes$ automator ($|F|\cdot n^{O(\sqrt{n\log S}+k)}$), a polynomial-size blown-up pigeonhole family \id{bphpCNF} forcing super-polynomial $m^{\lfloor k/2 \rfloor}$ $\TreeRes$ size, a clocked $\WP \subseteq \FPT$ gap transfer under an explicit \id{PolyGapReducible} hypothesis, and \id{proof_automatability_algorithms_vs_hardness_atlas}.
 \end{abstract}
 
 \section{Introduction}
 \label{sec:intro}
 
-Automated theorem proving and SAT/MILP solving rely on proof-search procedures whose worst-case runtime is governed by \emph{automatability}~\citep{krajicek1998some}. A Cook--Reckhow proof system $V$~\citep{cook1979relative} is automatable if a deterministic algorithm produces a valid $V$-proof of any unsatisfiable formula $\varphi$ in time polynomial in $|\varphi|$ and the shortest $V$-proof length $s_V(\varphi)$. For strong systems like Extended Frege ($\EF$), even weak automatability fails under cryptographic assumptions or hard disjoint $\ClassNP$ pairs~\citep{krajicek1998some,bonet2000interpolation,pudlak2003reducibility}. For weak propositional, geometric, and algebraic systems---general DAG Resolution ($\DAGRes$), Cutting Planes ($\CP$), Kraj\'i\v{c}ek's $k$-DNF Resolution ($\Resk$)~\citep{krajicek2001weak}, Nullstellensatz ($\NS$), and Polynomial Calculus with Resolution ($\PCR$)---the complexity of proof search stayed unresolved until a sequence of reductions via relativized refutations and lifting proved automating each system $\ClassNP$-hard~\citep{atserias2020automating,goos2020automating,derezende2021automating,garlik2024failure}.
+Automated theorem proving and SAT/MILP solving rely on proof-search procedures whose worst-case runtime is governed by \emph{automatability}~\citep{krajicek1998some}. A Cook--Reckhow proof system $V$~\citep{cook1979relative} is automatable if a deterministic algorithm produces a valid $V$-proof of any unsatisfiable formula $\varphi$ in time polynomial in $|\varphi|$ and the shortest $V$-proof length $s_V(\varphi)$. On the positive side, \citet{beame1996simplified} showed that tree-like Resolution ($\TreeRes$) is automatable in quasi-polynomial time $n^{O(\log S)}$ (tight under ETH~\citep{derezende2021eth}), and \citet{bensasson2001short} showed that width-bounded saturation automates $\DAGRes$ on $k$-CNFs in sub-exponential time $|F|\cdot n^{O(\sqrt{n\log S}+k)}$. On the negative side, for strong systems like Extended Frege ($\EF$), even weak automatability fails under cryptographic assumptions or hard disjoint $\ClassNP$ pairs~\citep{krajicek1998some,bonet2000interpolation,pudlak2003reducibility}. For weak propositional, geometric, and algebraic systems---$\TreeRes$, $\DAGRes$, Cutting Planes ($\CP$), Kraj\'i\v{c}ek's $k$-DNF Resolution ($\Resk$)~\citep{krajicek2001weak}, Nullstellensatz ($\NS$), and Polynomial Calculus with Resolution ($\PCR$)---parameterized intractability began with \citet{alekhnovich2008resolution} ($\WP$-hardness) and culminated in a sequence of $\ClassNP$-hardness reductions via relativized refutations and lifting~\citep{atserias2020automating,goos2020automating,derezende2021automating,garlik2024failure}.
 
-Formalizing all four automatability-hardness theorems in a theorem prover poses two coupled requirements. First, complexity-theoretic automatability definitions cannot hide polynomial-time reductions inside non-constructive quantifiers: \id{Automatable}, \id{WeaklyAutomatable}, weak feasible-disjunction witnessing, and every SAT-to-refutation reduction must compile to explicit clocked \id{BinaryMachine} transducers operating on binary words. Second, concrete verifiers for weak systems must enforce strict canonical-CNF proof formats on canonical CNF bitstrings (using tag \texttt{[false]}) so that a cheating solver cannot introduce Tseitin extension variables and simulate $\EF$, while preserving general-formula completeness over \id{coSatWord} via tag \texttt{[true]}.
+Formalizing both positive automation algorithms and hardness theorems in a theorem prover poses two coupled requirements. First, complexity-theoretic automatability definitions cannot hide polynomial-time reductions inside non-constructive quantifiers: \id{Automatable}, \id{WeaklyAutomatable}, weak feasible-disjunction witnessing, parameterized gap transfers, and every SAT-to-refutation reduction must compile to explicit clocked \id{BinaryMachine} transducers operating on binary words. Second, concrete verifiers for weak systems must enforce strict canonical-CNF proof formats on canonical CNF bitstrings (using tag \texttt{[false]}) so that a cheating solver cannot introduce Tseitin extension variables and simulate $\EF$, while preserving general-formula completeness over \id{coSatWord} via tag \texttt{[true]}.
 
-In this paper, we report a unified Lean~4~\citep{moura2021lean4,mathlib2020lean} formalization across 32 modules totaling 89,357 lines and 11,661 kernel-checked declarations (7,793 choice-free [66.8\%], 11,525 computable [98.8\%], zero \texttt{sorry}s, and zero custom axioms, verified at commit \texttt{5901ce1}). Our contributions span five parts:
+In this paper, we report a unified Lean~4~\citep{moura2021lean4,mathlib2020lean} formalization across 37 modules totaling 93,529 lines and 12,435 kernel-checked declarations (8,314 choice-free [66.9\%], 12,294 computable [98.9\%], 141 \texttt{noncomputable} [1.1\%], zero \texttt{sorry}s, and zero custom axioms, verified at \texttt{joshlf/pnp} commit \texttt{67517f5}). Our contributions span six parts:
 \begin{itemize}[leftmargin=1.5em]
   \item \emph{Clocked Automatability Barriers (\cref{sec:barriers}):} Mechanization of \id{Automatable}, \texttt{\small Bounded\allowbreak{}Automatable}, \id{WeaklyAutomatable}, and \texttt{\small Poly\allowbreak{}Distinguishes\allowbreak{}CanonPair} over clocked one-tape \id{BinaryMachine} transducers; Pudl\'ak's~\citep{pudlak2003reducibility} canonical-pair theorem; Kraj\'i\v{c}ek--Pudl\'ak~\citep{krajicek1998some} feasible interpolation by circuit tableau compilation; $\EF$ cryptographic barriers; and clocked $p$-optimality collapse.
   \item \emph{Atserias--M\"uller $\DAGRes$ Hardness (\cref{sec:verifier,sec:am20}):} Computable canonical-CNF verifier \id{dagResVerifier} and the 24-block $\RREF(F, s)$ reduction proving \id{automating_resolution_is_np_hard}.
   \item \emph{GKMP Cutting Planes Lifting (\cref{sec:gkmp}):} Trace-verified \id{cpVerifier}, $(1+N\ell)$-party \id{MultiSimplexDAG} extraction, query-aligned rectangle lifting (\id{simplex_lemma}), block-width lifting from $\CP$ to width-$\le 2$ $\RREF(F, s)$, an explicit exponential-vs-polynomial $\CP$ separation, and \id{automating_cp_is_np_hard}.
   \item \emph{$\Resk$ Hierarchy, Feasible Disjunction, and Garl\'ik Hardness (\cref{sec:resk}):} Proof-complexity calculus \id{ResKProof} ($\DAGRes \equiv_p \Resk[1]$), Segerlind--Buss--Impagliazzo $(k+1)$-block switching~\citep{segerlind2004switching,esteban2004complexity} establishing $\Resk \subsetneq_p \Resk[k+1] \subsetneq_p \ACzF_d \subsetneq_p \TCzF_d$ and $\Resk \subsetneq_p \Frege$, Erd\H{o}s--Rado~\citep{erdos1960intersection} sunflower plucking over multi-copy $(k+1)$-XOR reflection \id{garlikRRefKCNF}, \id{boundedAutomatable_resK_is_np_hard} and \id{automating_resK_is_np_hard}~\citep{garlik2024failure}, unconditional feasible disjunction at $k=1$ (\id{res1_has_feasible_disjunction}), and the algorithmic witnessing barrier \id{resK_no_weak_feasible_disjunction_unless_p_eq_np}.
   \item \emph{Algebraic Automatability Hardness and Field Gap (\cref{sec:algebraic}):} de Rezende--G\"o\"os--Nordstr\"om--Pitassi--Robere--Sokolov (\emph{STOC 2021}, pp.~209--222 / \texttt{ECCC TR20-064} Rev~2)~\citep{derezende2021automating} polynomial calculi \id{AlgNSRefutation}, \id{PCProof}, and \id{PCRProof} over arbitrary rings; $\mathbb{F}_2$ word verifiers \id{nsF2Verifier} (bounded clause-width soundness/completeness) and \id{pcrF2Verifier}; block lifting \id{blockLiftCNF} and \id{treeRefCNF}; \id{automating_ns_is_np_hard}; \id{automating_pcr_is_np_hard}; the arbitrary-field gap \id{algebraic_automatability_field_gap}; and \id{proof_automatability_unified_atlas}.
+  \item \emph{Positive Automation Algorithms and Parameterized Hardness (\cref{sec:alg-wp}):} Computable Beame--Pitassi quasi-polynomial $\TreeRes$ automation (\id{beamePitassi_quasipoly_automates_treeRes}) and Ben-Sasson--Wigderson width-bounded sub-exponential $\DAGRes$ automation (\id{bsw_subexp_automates_dagRes}); the polynomial-size blown-up pigeonhole family \id{bphpCNF} forcing super-polynomial $m^{\lfloor k/2 \rfloor}$ $\TreeRes$ size (\id{bphpCNF_treeRes_size_ge_half}); \id{selectorCNF} Beame--Pitassi budget bounds (\id{beamePitassi_budget_lower_bound_selector}); clocked \id{BinaryMachine} $\WP \subseteq \FPT$ gap transfer (\id{automating_treeRes_poly_implies_wp_in_fpt} under explicit \id{PolyGapReducible}); and the unified algorithms-vs-hardness synthesis \id{proof_automatability_algorithms_vs_hardness_atlas}.
 \end{itemize}
 
 \begin{table}[htbp]
 \centering
-\scriptsize
-\setlength{\tabcolsep}{3pt}
-\renewcommand{\arraystretch}{0.76}
+\fontsize{6.2}{7.0}\selectfont
+\setlength{\tabcolsep}{2.6pt}
+\renewcommand{\arraystretch}{0.74}
 \begin{tabularx}{\textwidth}{@{}ll>{\raggedright\arraybackslash}Xr@{}}
 \toprule
 \textbf{Paper Claim} & \textbf{Module} & \textbf{Key Lean~4 Declaration(s)} & \textbf{Axioms} \\
@@ -156,6 +160,9 @@ Sparse $\mathbb{F}_2$ word arith. & \tid{AlgebraicF2PolyWordCore} & \tid{pcrClau
 $\mathbb{F}_2$ $\NS$ \& $\PCR$ verifiers & \tid{AlgebraicProofVerif.}/\tid{PCRV.} & \tid{checkNSProofWord}, \tid{nsF2Verifier}, \tid{checkPCRProofWord}, \tid{pcrF2Verifier} & Choice \\
 \tid{treeRefCNF} SAT \& UNSAT & \tid{TreeRefFormula}/\tid{BlockDeg.} & \tid{treeRefCNF}, \tid{treeRef_sat_pcr_poly_bound}, \tid{treeRef_unsat_pcr_bdeg_lb}, \tid{treeRef_unsat_ns_exp_size_lb} & Choice \\
 Algebraic $\ClassNP$ \& gap & \tid{AlgebraicAutomatability.} & \tid{algAutomateReductionW} (\texttt{[propext]}), \tid{automating_ns_is_np_hard}, \tid{automating_pcr_is_np_hard}, \tid{algebraic_automatability_field_gap}, \tid{proof_automatability_unified_atlas} & \texttt{[propext]} / Choice \\
+Beame--Pitassi \& BSW auto. & \tid{TreeResBP}/\tid{BSWWidth.} & \tid{beamePitassiAutomate} (\texttt{[propext]}), \tid{beamePitassiSearch_sound} (\texttt{[p, Q]}), \tid{beamePitassi_quasipoly_automates_treeRes}, \tid{bsw_subexp_automates_dagRes} & C-Free / Choice \\
+Blown-up PHP \& selector LB & \tid{AlekhnovichRazbRed}/\tid{WP} & \tid{bphpCNF_length_le}, \tid{bphpCNF_treeRes_size_ge_half}, \tid{selectorCNF_treeRes_size_ge}, \tid{beamePitassi_budget_lower_bound_selector} & Choice \\
+$\WP$ gap transfer \& atlas & \tid{AlekhnovichRazbWP}/\tid{Atlas} & \tid{automatable_polyGapReducible_promiseInP}, \tid{automating_treeRes_poly_implies_wp_in_fpt}, \tid{proof_automatability_algorithms_vs_hardness_atlas} & Choice \\
 \bottomrule
 \end{tabularx}
 \vspace{-4pt}
@@ -166,22 +173,25 @@ Algebraic $\ClassNP$ \& gap & \tid{AlgebraicAutomatability.} & \tid{algAutomateR
 \section{Architecture and Verified Codebase}
 \label{sec:arch}
 
-The entire formalization builds atop a shared \id{BinaryMachine} complexity core (\id{InP}, \id{CorePolyTimeFn}), Cook--Reckhow interfaces (\id{OptimalProofSystems}), semantic $\DAGRes$ (\id{DAGResolutionWidthSize}), Resolution refinements (\texttt{\small RegularVsDAG\allowbreak{}Resolution}), bounded-depth/threshold Frege (\texttt{\small ParisWilkieAC0\allowbreak{}FregeIndependence}, \id{TC0Frege}), and Cutting Planes (\texttt{\small PudlakReal\allowbreak{}MonotoneCore}). As illustrated in \cref{fig:arch}, four dependency tracks compose directly over this layer:
+The entire formalization builds atop a shared \id{BinaryMachine} complexity core (\id{InP}, \id{CorePolyTimeFn}), Cook--Reckhow interfaces (\id{OptimalProofSystems}), semantic $\DAGRes$ (\id{DAGResolutionWidthSize}), Resolution refinements (\texttt{\small RegularVsDAG\allowbreak{}Resolution}), asymmetric Prover--Delayer mass engines (\id{AsymmetricProverDelayerCore}), bounded-depth/threshold Frege (\texttt{\small ParisWilkieAC0\allowbreak{}FregeIndependence}, \id{TC0Frege}), and Cutting Planes (\texttt{\small PudlakReal\allowbreak{}MonotoneCore}). As illustrated in \cref{fig:arch}, five dependency tracks compose directly over this layer:
 \begin{enumerate}[leftmargin=1.5em]
   \item \emph{Automatability barriers and Atserias--M\"uller $\DAGRes$ (9 modules, 22,823 LoC):} \texttt{\small Proof\allowbreak{}AutomatabilityCore} and \texttt{\small EF\allowbreak{}AutomatabilityBarrier} define automatability and prove canonical-pair, interpolation, $\EF$, and $p$-optimality barriers; \texttt{\small DAGResolution\allowbreak{}WordCore} and \texttt{\small DAGResolution\allowbreak{}Verifier} construct \id{dagResVerifier}; \texttt{\small RRef\allowbreak{}Reflection\allowbreak{}Core}, \texttt{\small RRef\allowbreak{}Width\allowbreak{}LowerBound}, and \texttt{\small RRef\allowbreak{}Exponential\allowbreak{}Lower\allowbreak{}Bound} derive the $\RREF(F, s)$ gap; and \texttt{\small BinarySAT\allowbreak{}To\allowbreak{}Canonical\allowbreak{}CNF} with \texttt{\small Resolution\allowbreak{}Automatability\allowbreak{}Hardness} prove \id{automating_resolution_is_np_hard}.
   \item \emph{GKMP Cutting Planes lifting and hardness (6 modules, 18,001 LoC):} \id{CuttingPlanesWordArith} and \id{CuttingPlanesVerifierCore} establish word arithmetic, \id{cpVerifier}, bounded simulation of $\DAGRes$, and \id{SimplexDAG} extraction; \id{SimplexDAGLiftingCore} proves \id{simplex_lemma}; \id{RRefWidth2Proof} gives width-$\le 2$ $\RREF$ proofs; \id{GKMPDagLiftingAndRRefLB} proves block-width lifting and \id{cp_explicit_exp_poly_separation}; and \texttt{\small CuttingPlanes\allowbreak{}Automatability\allowbreak{}Hardness} proves \id{automating_cp_is_np_hard}.
-  \item \emph{Kraj\'i\v{c}ek $\Resk$ hierarchy and Garl\'ik hardness (8 modules, 23,654 LoC):} \texttt{\small ResKCoreAnd\allowbreak{}Hierarchy}, \texttt{\small ResKSwitching\allowbreak{}Core}, and \texttt{\small ResKSwitchingAnd\allowbreak{}Separations} prove $\Resk$ soundness, SBI switching, and strict separations up to $\Frege$; \texttt{\small ResKVerifier\allowbreak{}Core} constructs \texttt{\small resKVerifier k}; \texttt{\small ResKGarlik\allowbreak{}FormulaAndUB}, \texttt{\small ResKGarlik\allowbreak{}PluckingCore}, and \texttt{\small ResKGarlik\allowbreak{}RRefLB} establish \id{garlikRRefKCNF} upper and sunflower-plucked lower bounds; and \texttt{\small ResKAutomatability\allowbreak{}Hardness} closes \id{automating_resK_is_np_hard}, feasible disjunction, and \texttt{\small resK\_hierarchy\_and\_\allowbreak{}automatability\_\allowbreak{}atlas}.
+  \item \emph{Kraj\'i\v{c}ek $\Resk$ hierarchy and Garl\'ik hardness (8 modules, 23,456 LoC):} \texttt{\small ResKCoreAnd\allowbreak{}Hierarchy}, \texttt{\small ResKSwitching\allowbreak{}Core}, and \texttt{\small ResKSwitchingAnd\allowbreak{}Separations} prove $\Resk$ soundness, SBI switching, and strict separations up to $\Frege$; \texttt{\small ResKVerifier\allowbreak{}Core} constructs \texttt{\small resKVerifier k}; \texttt{\small ResKGarlik\allowbreak{}FormulaAndUB}, \texttt{\small ResKGarlik\allowbreak{}PluckingCore}, and \texttt{\small ResKGarlik\allowbreak{}RRefLB} establish \id{garlikRRefKCNF} upper and sunflower-plucked lower bounds; and \texttt{\small ResKAutomatability\allowbreak{}Hardness} closes \id{automating_resK_is_np_hard}, feasible disjunction, and \texttt{\small resK\_hierarchy\_and\_\allowbreak{}automatability\_\allowbreak{}atlas}.
   \item \emph{Algebraic proof systems ($\NS$ and $\PCR$) hardness (9 modules, 24,879 LoC):} \id{AlgebraicProofCore}, \texttt{\small AlgebraicProof\allowbreak{}Simulations}, and \id{AlgebraicBlockLifting} formalize multilinear algebraic calculi, $p$-simulations, and random-restriction block lifting over general rings; \id{AlgebraicF2PolyWordCore}, \id{AlgebraicProofVerifiers}, and \id{AlgebraicPCRVerifier} build \id{nsF2Verifier} and \id{pcrF2Verifier}; \texttt{\small TreeRefFormula\allowbreak{}AndSatUB} and \texttt{\small TreeRefAnd\allowbreak{}BlockDegreeLB} establish \id{treeRefCNF} SAT upper bounds and arbitrary-field degree/size lower bounds; and \texttt{\small Algebraic\allowbreak{}Automatability\allowbreak{}Hardness} proves \id{automating_ns_is_np_hard}, \id{automating_pcr_is_np_hard}, \id{algebraic_automatability_field_gap}, and \id{proof_automatability_unified_atlas}.
+  \item \emph{Positive automation algorithms and parameterized hardness (5 modules, 4,370 LoC):} \texttt{\small TreeRes\allowbreak{}BeamePitassi\allowbreak{}Automator} and \texttt{\small BSWWidth\allowbreak{}BoundedRes\allowbreak{}Automator} implement computable Beame--Pitassi quasi-polynomial $\TreeRes$ and Ben-Sasson--Wigderson sub-exponential $\DAGRes$ automators; \texttt{\small Alekhnovich\allowbreak{}Razborov\allowbreak{}ReductionCore} and \texttt{\small Alekhnovich\allowbreak{}Razborov\allowbreak{}WPHardness} prove the polynomial-size blown-up PHP super-polynomial $\TreeRes$ lower bound, the \id{selectorCNF} lower bound, and clocked $\WP \subseteq \FPT$ gap transfer; and \texttt{\small ProofAutomatability\allowbreak{}AlgorithmsAtlas} unites all five tracks into \id{proof_automatability_algorithms_vs_hardness_atlas}.
 \end{enumerate}
 
 \begin{figure}[t]
 \centering
+\resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[
   node distance=0.28cm and 0.44cm,
   mod/.style={draw=black!65, rounded corners=2pt, align=center, font=\ttfamily\fontsize{6.2}{7.3}\selectfont, fill=leanbg, inner sep=2.5pt, minimum width=3.32cm},
   gkmp/.style={draw=blue!55!black, rounded corners=2pt, align=center, font=\ttfamily\fontsize{6.2}{7.3}\selectfont, fill=blue!4!white, inner sep=2.5pt, minimum width=3.32cm},
   resk/.style={draw=teal!60!black, rounded corners=2pt, align=center, font=\ttfamily\fontsize{6.2}{7.3}\selectfont, fill=teal!4!white, inner sep=2.5pt, minimum width=3.32cm},
   alg/.style={draw=purple!55!black, rounded corners=2pt, align=center, font=\ttfamily\fontsize{6.2}{7.3}\selectfont, fill=purple!4!white, inner sep=2.5pt, minimum width=3.32cm},
+  algo/.style={draw=orange!70!black, rounded corners=2pt, align=center, font=\ttfamily\fontsize{6.2}{7.3}\selectfont, fill=orange!6!white, inner sep=2.5pt, minimum width=3.32cm},
   arr/.style={-{Stealth[length=3.5pt]}, semithick, draw=black!70}
 ]
   % Track 1: Barriers + Resolution (9 modules)
@@ -208,7 +218,7 @@ The entire formalization builds atop a shared \id{BinaryMachine} complexity core
   \node[resk, below=of rkcore] (rksw) {ResKSwitchingCore\\(3,272 LoC)};
   \node[resk, below=of rksw] (rksep) {ResKSwitching\\AndSeparations (3,475 LoC)};
   \node[resk, below=of rksep] (rkver) {ResKVerifierCore\\(2,789 LoC)};
-  \node[resk, below=of rkver] (rkgub) {ResKGarlikFormulaAndUB\\(3,348 LoC)};
+  \node[resk, below=of rkver] (rkgub) {ResKGarlikFormulaAndUB\\(3,150 LoC)};
   \node[resk, below=of rkgub] (rkplk) {ResKGarlikPluckingCore\\(1,816 LoC)};
   \node[resk, below=of rkplk] (rkrlb) {ResKGarlikRRefLB\\(2,836 LoC)};
   \node[resk, below=of rkrlb] (rkhard) {ResKAutomatability\\Hardness (3,493 LoC)};
@@ -224,11 +234,19 @@ The entire formalization builds atop a shared \id{BinaryMachine} complexity core
   \node[alg, below=of trub] (trlb) {TreeRefAndBlockDegreeLB\\(3,498 LoC)};
   \node[alg, below=of trlb] (ahard) {AlgebraicAutomatability\\Hardness (2,837 LoC)};
 
+  % Track 5: Positive Automation Algorithms & Parameterized Hardness (5 modules)
+  \node[algo, below=0.72cm of reshard] (bpauto) {TreeResBeamePitassi\\Automator (1,337 LoC)};
+  \node[algo, right=of bpauto] (bswauto) {BSWWidthBoundedRes\\Automator (1,523 LoC)};
+  \node[algo, right=of bswauto] (arcore) {AlekhnovichRazborov\\ReductionCore (583 LoC)};
+  \node[algo, right=of arcore] (arwp) {AlekhnovichRazborov\\WPHardness (723 LoC)};
+  \node[algo, below=0.45cm of bswauto, xshift=1.88cm, minimum width=9.8cm] (algatlas) {ProofAutomatabilityAlgorithmsAtlas (204 LoC) -- Unified Algorithms vs.\ Hardness Atlas};
+
   % Internal column chains
   \foreach \a/\b in {core/ef, ef/dword, dword/dver, dver/rref, rref/rwid, rwid/rexp, rexp/bsat, bsat/reshard,
                      cpw/cpv, cpv/sim, sim/rw2, rw2/gklb, gklb/cphard,
                      rkcore/rksw, rksw/rksep, rksep/rkver, rkver/rkgub, rkgub/rkplk, rkplk/rkrlb, rkrlb/rkhard,
-                     acore/asim, asim/ablock, ablock/af2, af2/aver, aver/apcr, apcr/trub, trub/trlb, trlb/ahard}
+                     acore/asim, asim/ablock, ablock/af2, af2/aver, aver/apcr, apcr/trub, trub/trlb, trlb/ahard,
+                     arcore/arwp}
     \draw[arr] (\a) -- (\b);
 
   % Cross-track dependencies (routed cleanly through gutters)
@@ -240,8 +258,15 @@ The entire formalization builds atop a shared \id{BinaryMachine} complexity core
   \draw[arr] (rref.east) -- ++(0.18,0) -- ++(0,-0.41) -| ([xshift=-0.20cm]rkgub.west) -- (rkgub.west);
   \draw[arr] (reshard.south) -- ++(0,-0.16) -| (rkhard.south);
   \draw[arr] (reshard.south) -- ++(0,-0.28) -| (ahard.south);
-\end{tikzpicture}
-\caption{Thirty-two-module dependency architecture across four automatability tracks: Barriers \& $\DAGRes$ (gray, 9 modules), GKMP Cutting Planes (blue, 6 modules), Kraj\'i\v{c}ek $\Resk$ \& Garl\'ik (teal, 8 modules), and Algebraic $\NS$/$\PCR$ (purple, 9 modules).}
+
+  % Track 5 convergence into ProofAutomatabilityAlgorithmsAtlas
+  \draw[arr] (bpauto.south) |- (algatlas.west);
+  \draw[arr] (bswauto.south) -- (bswauto.south |- algatlas.north);
+  \draw[arr] (arwp.south) |- (algatlas.east);
+  \draw[arr] (cphard.south) -- ++(0,-0.22) -| ([xshift=0.22cm]bswauto.east) -- ([xshift=0.22cm]bswauto.east |- algatlas.north);
+\end{tikzpicture}%
+}
+\caption{Thirty-seven-module dependency architecture across five automatability tracks: Barriers \& $\DAGRes$ (gray, 9 modules), GKMP Cutting Planes (blue, 6 modules), Kraj\'i\v{c}ek $\Resk$ \& Garl\'ik (teal, 8 modules), Algebraic $\NS$/$\PCR$ (purple, 9 modules), and Positive Automation Algorithms \& Parameterized Hardness (orange, 5 modules).}
 \label{fig:arch}
 \end{figure}
 
@@ -249,7 +274,7 @@ The entire formalization builds atop a shared \id{BinaryMachine} complexity core
 \centering
 \scriptsize
 \setlength{\tabcolsep}{4pt}
-\renewcommand{\arraystretch}{0.92}
+\renewcommand{\arraystretch}{0.88}
 \begin{tabular}{@{}lrrrrrrrr@{}}
 \toprule
 \textbf{Module (\texttt{PNP/})} & \textbf{LoC} & \textbf{Decls} & \textbf{Exp.} & \textbf{\texttt{\#[]}} & \textbf{C-Free} & \textbf{Choice} & \textbf{Comp.} & \textbf{NC} \\
@@ -260,31 +285,31 @@ The entire formalization builds atop a shared \id{BinaryMachine} complexity core
 \tid{DAGResolutionVerifier} & 2,448 & 271 & 32 & 77 & 200 & 71 & 269 & 2 \\
 \tid{RRefReflectionCore} & 2,287 & 489 & 279 & 142 & 454 & 35 & 489 & 0 \\
 \tid{RRefWidthLowerBound} & 1,882 & 354 & 17 & 42 & 268 & 86 & 349 & 5 \\
-\tid{RRefExponentialLowerBound} & 2,535 & 243 & 33 & 39 & 155 & 88 & 237 & 6 \\
+\tid{RRefExponentialLowerBound} & 2,535 & 244 & 34 & 40 & 156 & 88 & 238 & 6 \\
 \tid{BinarySATToCanonicalCNF} & 3,308 & 391 & 171 & 73 & 255 & 136 & 391 & 0 \\
-\tid{ResolutionAutomatabilityHardness} & 3,466 & 476 & 41 & 100 & 342 & 134 & 476 & 0 \\
+\tid{ResolutionAutomatabilityHardness} & 3,466 & 475 & 40 & 100 & 341 & 134 & 475 & 0 \\
 \midrule
-\emph{Subtotal (Barriers \& Resolution)} & 22,823 & 3,153 & 943 & 634 & 2,324 & 829 & 3,138 & 15 \\
+\emph{Subtotal (Barriers \& Resolution)} & 22,823 & 3,153 & 943 & 635 & 2,324 & 829 & 3,138 & 15 \\
 \midrule
 \tid{CuttingPlanesWordArith} & 3,010 & 471 & 188 & 96 & 350 & 121 & 471 & 0 \\
 \tid{CuttingPlanesVerifierCore} & 3,055 & 417 & 208 & 154 & 261 & 156 & 415 & 2 \\
-\tid{SimplexDAGLiftingCore} & 3,484 & 617 & 279 & 164 & 413 & 204 & 609 & 8 \\
+\tid{SimplexDAGLiftingCore} & 3,484 & 616 & 278 & 163 & 412 & 204 & 608 & 8 \\
 \tid{RRefWidth2Proof} & 2,050 & 262 & 46 & 35 & 220 & 42 & 262 & 0 \\
 \tid{GKMPDagLiftingAndRRefLB} & 2,902 & 423 & 81 & 37 & 240 & 183 & 415 & 8 \\
 \tid{CuttingPlanesAutomatabilityHardness} & 3,500 & 443 & 143 & 60 & 335 & 108 & 443 & 0 \\
 \midrule
-\emph{Subtotal (GKMP Cutting Planes)} & 18,001 & 2,633 & 945 & 546 & 1,819 & 814 & 2,615 & 18 \\
+\emph{Subtotal (GKMP Cutting Planes)} & 18,001 & 2,632 & 944 & 545 & 1,818 & 814 & 2,614 & 18 \\
 \midrule
-\tid{ResKCoreAndHierarchy} & 2,625 & 510 & 303 & 141 & 488 & 22 & 510 & 0 \\
+\tid{ResKCoreAndHierarchy} & 2,625 & 508 & 301 & 141 & 486 & 22 & 508 & 0 \\
 \tid{ResKSwitchingCore} & 3,272 & 492 & 201 & 202 & 457 & 35 & 492 & 0 \\
 \tid{ResKSwitchingAndSeparations} & 3,475 & 490 & 149 & 69 & 441 & 49 & 490 & 0 \\
 \tid{ResKVerifierCore} & 2,789 & 307 & 113 & 80 & 218 & 89 & 304 & 3 \\
-\tid{ResKGarlikFormulaAndUB} & 3,348 & 380 & 211 & 96 & 345 & 35 & 380 & 0 \\
+\tid{ResKGarlikFormulaAndUB} & 3,150 & 399 & 222 & 100 & 364 & 35 & 399 & 0 \\
 \tid{ResKGarlikPluckingCore} & 1,816 & 286 & 205 & 49 & 127 & 159 & 286 & 0 \\
 \tid{ResKGarlikRRefLB} & 2,836 & 200 & 39 & 39 & 145 & 55 & 200 & 0 \\
 \tid{ResKAutomatabilityHardness} & 3,493 & 494 & 146 & 148 & 396 & 98 & 494 & 0 \\
 \midrule
-\emph{Subtotal (Garl\'ik $\Resk$)} & 23,654 & 3,159 & 1,367 & 824 & 2,617 & 542 & 3,156 & 3 \\
+\emph{Subtotal (Garl\'ik $\Resk$)} & 23,456 & 3,176 & 1,376 & 828 & 2,634 & 542 & 3,173 & 3 \\
 \midrule
 \tid{AlgebraicProofCore} & 3,461 & 434 & 338 & 67 & 112 & 322 & 402 & 32 \\
 \tid{AlgebraicProofSimulations} & 3,315 & 429 & 100 & 23 & 100 & 329 & 404 & 25 \\
@@ -298,14 +323,22 @@ The entire formalization builds atop a shared \id{BinaryMachine} complexity core
 \midrule
 \emph{Subtotal (Algebraic $\NS$ \& $\PCR$)} & 24,879 & 2,716 & 1,259 & 275 & 1,033 & 1,683 & 2,616 & 100 \\
 \midrule
-\textbf{Total (All 32 Modules)} & \textbf{89,357} & \textbf{11,661} & \textbf{4,514} & \textbf{2,279} & \textbf{7,793} & \textbf{3,868} & \textbf{11,525} & \textbf{136} \\
+\tid{TreeResBeamePitassiAutomator} & 1,337 & 174 & 69 & 21 & 165 & 9 & 174 & 0 \\
+\tid{BSWWidthBoundedResAutomator} & 1,523 & 334 & 100 & 68 & 197 & 137 & 334 & 0 \\
+\tid{AlekhnovichRazborovReductionCore} & 583 & 76 & 76 & 2 & 13 & 63 & 72 & 4 \\
+\tid{AlekhnovichRazborovWPHardness} & 723 & 167 & 150 & 80 & 130 & 37 & 166 & 1 \\
+\tid{ProofAutomatabilityAlgorithmsAtlas} & 204 & 7 & 7 & 0 & 0 & 7 & 7 & 0 \\
+\midrule
+\emph{Subtotal (Algorithms \& Param.\ Hardness)} & 4,370 & 758 & 402 & 171 & 505 & 253 & 753 & 5 \\
+\midrule
+\textbf{Total (All 37 Modules)} & \textbf{93,529} & \textbf{12,435} & \textbf{4,924} & \textbf{2,454} & \textbf{8,314} & \textbf{4,121} & \textbf{12,294} & \textbf{141} \\
 \bottomrule
 \end{tabular}
-\caption{Per-module Lean~4 kernel audit metrics (\texttt{pnp-public@5901ce1}, Lean \texttt{v4.34.0}, zero \texttt{sorry}s, zero custom axioms). \textbf{C-Free}: omits \id{Classical.choice} (66.8\% overall); \textbf{Comp.}: computable definitions (98.8\% overall); \textbf{NC}: \id{noncomputable} declarations (1.2\% overall).}
+\caption{Per-module Lean~4.34.0 kernel audit metrics (\texttt{joshlf/pnp@67517f5}, zero \texttt{sorry}s, zero custom axioms). \textbf{C-Free}: omits \id{Classical.choice} (66.9\% overall); \textbf{Comp.}: computable definitions (98.9\% overall); \textbf{NC}: \id{noncomputable} declarations (1.1\% overall).}
 \label{tab:metrics}
 \end{table}
 
-\cref{tab:metrics} reports exact Lean~4 kernel statistics across all 32 modules. Only 136 of 11,661 declarations (1.2\%) are \id{noncomputable}: 15 in Barriers/Resolution, 18 in GKMP Cutting Planes, 3 in $\Resk$ (\id{resKSystem}, \id{resKSystemCook}, \id{resKVerifier}), and 100 in the Algebraic track, where generic polynomial arithmetic over abstract \texttt{[CommRing R]} and \texttt{[Field K]} uses Mathlib's noncomputable \id{MvPolynomial}. All word-level CNF/reduction compilers and verification kernels (\id{checkDAGProofWord}, \id{checkCPProofWord}, \id{checkResKProofWord}, \id{checkNSProofWord}, \id{checkPCRProofWord}, \id{amReductionW}, \id{gkmpReductionW}, \id{garlikReductionW}, \id{algAutomateReductionW}) are 100\% computable.
+\cref{tab:metrics} reports exact Lean~4.34.0 kernel statistics across all 37 modules. Only 141 of 12,435 declarations (1.1\%) are \id{noncomputable}: 15 in Barriers/Resolution, 18 in GKMP Cutting Planes, 3 in $\Resk$ (\id{resKSystem}, \id{resKSystemCook}, \id{resKVerifier}), 100 in the Algebraic track (Mathlib's \id{MvPolynomial} over abstract \texttt{[CommRing R]} and \texttt{[Field K]}), and 5 in Algorithms/Parameterized Hardness (\id{freeFalse}, \id{unmatched}, \id{bMass}, and \id{bphpDelayer} in \id{AlekhnovichRazborovReductionCore} plus \id{wmcsatParamLang} in \id{AlekhnovichRazborovWPHardness}). Both positive Resolution automators (\id{beamePitassiAutomate}, \id{bswWidthAutomate}) and all word-level CNF/reduction compilers and verification kernels (\id{checkDAGProofWord}, \id{checkCPProofWord}, \id{checkResKProofWord}, \id{checkNSProofWord}, \id{checkPCRProofWord}, \id{amReductionW}, \id{gkmpReductionW}, \id{garlikReductionW}, \id{algAutomateReductionW}) are 100\% computable.
 
 \section{Weak Automatability, Canonical Pairs, and Extended Frege Barriers}
 \label{sec:barriers}
@@ -410,7 +443,7 @@ Following GKMP~\citep{goos2020automating} and rectangle/DAG lifting~\citep{goos2
 \section{\texorpdfstring{$k$}{k}-DNF Resolution Hierarchy, Feasible Disjunction, and Garl\'ik Hardness}
 \label{sec:resk}
 
-Kraj\'i\v{c}ek's $k$-DNF Resolution ($\Resk$)~\citep{krajicek2001weak} bridges Resolution and bounded-depth Frege systems ($\ACzF$). Across eight modules (\id{ResKCoreAndHierarchy} through \id{ResKAutomatabilityHardness}, 23,654 LoC), we mechanize the infinite $\Resk$ proof-complexity hierarchy, construct canonical-CNF verifiers \texttt{\small resKVerifier k}, and prove Michal Garl\'ik's (\emph{CCC 2024})~\citep{garlik2024failure} $\ClassNP$-hardness of automating $\Resk$ and the algorithmic feasible-disjunction witnessing barrier for every $k \ge 1$.
+Kraj\'i\v{c}ek's $k$-DNF Resolution ($\Resk$)~\citep{krajicek2001weak} bridges Resolution and bounded-depth Frege systems ($\ACzF$). Across eight modules (\id{ResKCoreAndHierarchy} through \id{ResKAutomatabilityHardness}, 23,456 LoC), we mechanize the infinite $\Resk$ proof-complexity hierarchy, construct canonical-CNF verifiers \texttt{\small resKVerifier k}, and prove Michal Garl\'ik's (\emph{CCC 2024})~\citep{garlik2024failure} $\ClassNP$-hardness of automating $\Resk$ and the algorithmic feasible-disjunction witnessing barrier for every $k \ge 1$.
 
 \subsection{The \texorpdfstring{$\Resk$}{Res(k)} Calculus, SBI Switching Hierarchy, and Verified Checkers}
 
@@ -513,28 +546,73 @@ theorem proof_automatability_unified_atlas :
 \label{fig:unified-atlas}
 \end{figure}
 
-\cref{fig:unified-atlas} displays the top-level synthesis theorem \texttt{\small proof\_automatability\_\allowbreak{}unified\_atlas}, complementing the Cutting Planes atlas \texttt{\small cp\_and\_resolution\_\allowbreak{}automatability\_atlas} in \texttt{\small CuttingPlanes\allowbreak{}Automatability\allowbreak{}Hardness} and the $\Resk$ hierarchy atlas \texttt{\small resK\_hierarchy\_and\_\allowbreak{}automatability\_atlas} in \texttt{\small ResKAutomatability\allowbreak{}Hardness}.
+\cref{fig:unified-atlas} displays the algebraic synthesis theorem \texttt{\small proof\_automatability\_\allowbreak{}unified\_atlas}, complementing the Cutting Planes atlas \texttt{\small cp\_and\_resolution\_\allowbreak{}automatability\_atlas} in \texttt{\small CuttingPlanes\allowbreak{}Automatability\allowbreak{}Hardness} and the $\Resk$ hierarchy atlas \texttt{\small resK\_hierarchy\_and\_\allowbreak{}automatability\_atlas} in \texttt{\small ResKAutomatability\allowbreak{}Hardness}.
+
+\section{Positive Automation Algorithms and Parameterized Hardness}
+\label{sec:alg-wp}
+
+To complement our five-system $\ClassNP$-hardness wall, five additional modules (4,370 LoC, 758 kernel declarations, 99.3\% computable, zero \texttt{sorry}s) mechanize the classical positive automation algorithms for tree-like and DAG-like Resolution, the super-polynomial blown-up pigeonhole tree-like lower bound behind parameterized hardness, and a clocked \id{BinaryMachine} gap transfer to fixed-parameter tractability.
+
+\subsection{Beame--Pitassi Tree-Like Automation and BSW Width-Bounded Saturation}
+
+In \id{TreeResBeamePitassiAutomator} (1,337 LoC, 174 declarations, 100\% computable, 165 choice-free), we implement \citet{beame1996simplified}'s recursive heavy-subtree branching algorithm \id{beamePitassiSearch} together with a 1-step unit-contradiction scanner \id{unitContraSearch} and iterative-budget wrapper \id{beamePitassiAutomate}. Given a CNF $F$ over $n$ variables and $\log_2$-leaf budget $b$, the recursive helper \id{bpSearchAux} tries each available literal $\langle w, \mathrm{val} \rangle$ with smaller budget $b - 1$ on the restricted formula $F|_{\langle w, \mathrm{val} \rangle}$; upon finding a small refutation $t_{\mathrm{small}}$, it solves $F|_{\langle w, \neg \mathrm{val} \rangle}$ at budget $b$ and splices the lifted derivations via \id{combineLiftedTrees}. Both \id{beamePitassiSearch} and \id{beamePitassiAutomate} depend only on \texttt{[propext]}, and both soundness (\id{beamePitassiSearch_sound}) and the quasi-polynomial recursive step bound (\id{beamePitassiSearch_steps_quasipoly}) depend only on \texttt{[propext, Quot.sound]}.
+
+In \id{BSWWidthBoundedResAutomator} (1,523 LoC, 334 declarations, 100\% computable, 197 choice-free), we implement \citet{bensasson2001short}'s width-bounded saturation algorithm (\S 6) for general $\DAGRes$. Clauses are canonicalized strictly in \id{litKey} order, capping the universe of distinct width-$\le w$ clauses at $(2n + 1)^w$; append-only saturation \id{widthBoundedResSearch} enumerates all valid resolvents of width $\le w$, and iterative deepening \id{bswWidthAutomate} couples this closure with the published Ben-Sasson--Wigderson size--width relation \id{bsw_dag_width_to_size}.
+
+\begin{theorem}[Constructive Quasi-Polynomial $\TreeRes$ and Sub-Exponential $\DAGRes$ Automation]
+\label{thm:pos-auto}\leavevmode
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Beame--Pitassi quasi-polynomial $\TreeRes$ automator (\id{beamePitassi_quasipoly_automates_treeRes}):} Every returned proof \texttt{\small beamePitassiAutomate F b = some $\pi$} satisfies $\pi.\mathrm{size} \le (2n+2)^b$ and certifies \texttt{\small F.Unsatisfiable}. Conversely, whenever $F$ admits any \texttt{\small TreeResProof F} $t$ of size $S = t.\mathrm{size}$, setting $b = \lceil \log_2 S \rceil$ returns $\pi$ of size $\le (2n+2)^b$ with functional recursive step count $\id{beamePitassiAutomateSteps}\; F\; b \le (2n+2)^{2b+2}(|F|+1) = (n|F|)^{O(\log S)}$.
+  \item \emph{Ben-Sasson--Wigderson sub-exponential $\DAGRes$ automator (\id{bsw_subexp_automates_dagRes}):} Every returned proof \texttt{\small bswWidthAutomate F w = some $\pi'$} has width $\le w$, size $\le (2n+1)^{\min(w, 2n)+1}$, and certifies \texttt{\small F.Unsatisfiable}. Conversely, whenever $F$ admits any \texttt{\small DAGResProof F} $\pi$ of size $S$, setting $w^\star = \min(\id{cnfWidth}\; F + \lfloor \sqrt{8n(\lfloor \log_2 S \rfloor + 1)} \rfloor,\; 2n)$ returns $\pi'$ of width $\le w^\star$ and size $\le (2n+1)^{w^\star+1}$ within $\id{bswWidthAutomateSteps}\; F\; w^\star \le (|F|+1)(2n+2)^{2w^\star+4}$ recursive steps.
+\end{enumerate}
+\end{theorem}
+
+\subsection{Blown-Up Pigeonhole Amplification and Parameterized \texorpdfstring{$\WP$}{W[P]} Gap Transfer}
+
+\citet{alekhnovich2008resolution} proved that automating Resolution is hard under parameterized assumptions ($\WP \not\subseteq \mathsf{co}\text{-}\mathsf{RFPT}$), using a size amplification that blows up parameterized unsatisfiable formulas into super-polynomial $|F|^{\Omega(k)}$ tree-like lower bounds. \id{AlekhnovichRazborovReductionCore} (583 LoC) realizes this super-polynomial amplification concretely via the blown-up pigeonhole family \texttt{\small bphpCNF k m} over $(k+1)km$ variables ($k+1$ pigeons, $k$ holes, $m$ colours per hole, totality clauses per pigeon, and cross-colour hole-conflict clauses). Using the asymmetric Prover--Delayer mass framework \id{NatMassDelayer}~\citep{pudlak2000lower,beyersdorff2010lower,beyersdorff2011parameterized,beyersdorff2013parameterized}, we construct \id{bphpDelayer} with mass $\prod_{i \text{ unmatched}} ((k-K)m - r_\rho(i))$ and threshold $((k-K)m)^{k+1-K}$.
+
+\id{AlekhnovichRazborovWPHardness} (723 LoC) defines machine-level parameterized complexity classes \id{ParamLang}, \id{InFPT} (clock $f(k)(|x|+1)^c$), and \id{InXP} (clock $f(k)(|x|+1)^{g(k)}$) following \citet{downey1999parameterized}, proves \id{inFPT_of_inP} and \id{inXP_of_inFPT}, formalizes \id{HasWeightLeSat} with the exact-weight monotone upgrade \id{hasWeightLeSat_iff_weight_eq}, defines injective binary encoding \id{encWMC} (\id{encWMC_inj}) and \id{noncomputable} \id{wmcsatParamLang} together with promise sets \id{GapWMCYes} and \id{GapWMCNo}, and proves the clocked gap transfer under an explicit hypothesis \id{PolyGapReducible}:
+
+\begin{theorem}[Blown-Up PHP Lower Bound, Selector Budget Bound, and Clocked $\WP$ Gap Transfer]
+\label{thm:ar-wp}\leavevmode
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Polynomial-size super-polynomial amplification (\id{bphp_poly_size_superpoly_treeRes}, \id{ar_amplification_poly_size_superpoly}):} For all $k, m$, \texttt{\small bphpCNF k m} is unsatisfiable (\id{bphpCNF_unsat}) with at most $(k+1) + (k+1)^2 k m^2$ clauses (\id{bphpCNF_length_le}); for every $K < k$ and $m \ge 1$, every \texttt{\small TreeResProof (bphpCNF k m)} has size $\ge ((k-K)m)^K$ (\id{bphpCNF_treeRes_size_ge}), giving $\ge m^{\lfloor k/2 \rfloor} = |F|^{\Omega(k)}$ at $K = \lfloor k/2 \rfloor$ (\id{bphpCNF_treeRes_size_ge_half}).
+  \item \emph{Critical-clause selector lower bound and Beame--Pitassi budget bound:} Every \texttt{\small TreeResProof (selectorCNF k m)} has size $\ge m^k$ (\id{selectorCNF_treeRes_size_ge}); hence any successful run \texttt{\small beamePitassiAutomate (selectorCNF k m) b = some $\pi$} obeys $m^k \le (2km + 2)^b$ (\id{beamePitassi_budget_lower_bound_selector}).
+  \item \emph{Clocked gap transfer (\id{automatable_polyGapReducible_promiseInP}, \id{automating_treeRes_poly_implies_wp_in_fpt}):} For any \id{CookReckhowVerifier} $V$ satisfying \texttt{\small Automatable V} and any promise problem $(Y, N)$ satisfying the explicit hypothesis \texttt{\small PolyGapReducible V Y N}, running the bounded automator through \id{core_evalTransducerBounded} and checking via $V$ places $(Y, N)$ in \id{PromiseInP}. In particular, whenever \id{wmcsatParamLang} (or the gap-$\gamma$ promise pair) satisfies \id{PolyGapReducible} to $V$ (including \id{dagResVerifier}), we obtain \texttt{\small InFPT wmcsatParamLang} (and \texttt{\small PromiseInP GapWMCYes (GapWMCNo $\gamma$)} via \id{automating_poly_solves_gapWMC}).
+\end{enumerate}
+\end{theorem}
+
+\begin{remark}[Scope of \id{PolyGapReducible} and \id{selectorCNF} vs.\ \id{bphpCNF}]
+\label{rem:ar-scope}
+Our formalization does \emph{not} construct the concrete randomized bipartite-expander pigeonhole reduction of \citet{alekhnovich2008resolution} (which proves $\WP \subseteq \mathsf{co}\text{-}\mathsf{RFPT}$). Instead, \id{PolyGapReducible} is stated explicitly as a theorem hypothesis (with zero axioms), and \id{automatable_gapReducible_implies_inFPT} establishes $\id{InP}\; P.\mathrm{lang}$ and lifts via \id{inFPT_of_inP}. Likewise, because \texttt{\small selectorCNF k m} enumerates all $m^k$ blocking clauses explicitly, its $m^k$ lower bound is linear in $|\id{selectorCNF}\; k\; m|$, whereas \texttt{\small bphpCNF k m} achieves genuine super-polynomial $m^{\lfloor k/2 \rfloor}$ tree-like size from polynomial formula size.
+\end{remark}
+
+\subsection{Unified Algorithms-versus-Hardness Synthesis}
+
+\id{ProofAutomatabilityAlgorithmsAtlas} (204 LoC, 100\% computable) assembles all five tracks into one theorem \id{proof_automatability_algorithms_vs_hardness_atlas}, combining Beame--Pitassi quasi-polynomial $\TreeRes$ automation (\id{treeRes_quasipoly_automation}), BSW sub-exponential $\DAGRes$ automation (\id{dagRes_subexp_automation}), the clocked $\WP$ gap transfer, \id{selectorCNF} and \id{bphpCNF} lower bounds, the five-system $\ClassNP$-hardness wall (\id{automatability_np_hardness_wall}: $\DAGRes$, $\Resk$, $\CP$, $\NS$, $\PCR$), exponential tree-like Sherali--Adams $\mathrm{PHP}$ lower bounds, and the Extended Frege cryptographic barrier (\id{semialgebraic_and_cryptographic_barriers}).
 
 \section{Related Work, Formalization Boundaries, and Conclusion}
 \label{sec:limits}
 
 \paragraph{Related Formalizations and Literature.}
-In Lean~4, \id{cslib-frontier}~\citep{barrett2026cslib} mechanizes Atserias--Dalmau space--width resolution bounds, Cook--Reckhow optimality, semantic Cutting Planes completeness, Nullstellensatz, Polynomial Calculus, and sunflower tools, without automatability reductions or GKMP lifting. \citet{mantinband2026pequalnp} formalizes Cook--Reckhow systems, Resolution lower bounds, and pigeonhole Cutting Planes lower bounds, without Resolution, Cutting Planes, $\Resk$, or algebraic automatability hardness. Bernardo Borges's \texttt{lean-cutting-planes}~\citep{borges2024cutting} formalizes Cutting Planes inference in Lean~4, while \texttt{LeanVIPR}~\citep{song2026leanvipr}, \texttt{PBLean}~\citep{szeider2026pblean}, HOL4/CakeML's \texttt{CakePB}~\citep{koops2025cakepb}, and Coq's \texttt{ZMicromega}~\citep{besson2007fast} certify concrete linear-arithmetic or pseudo-Boolean solver traces without establishing proof-complexity automatability hardness. Recent algebraic degree-profile lower bounds for Nullstellensatz and Polynomial Calculus are developed by~\citet{riis2026degree}.
+In Lean~4, \id{cslib-frontier}~\citep{barrett2026cslib} (verified at commit \texttt{5c62202e}) already mechanizes parameterized complexity (\id{Computability/Complexity/Parameterized.lean}, \id{Kernelization}, \id{BussKernel}, \id{ColorCoding}: $\FPT$, $\XP$, $\ClassP \subseteq \FPT \subseteq \XP$), the $W$-hierarchy and $\WP$-completeness of \id{WeightedCircuitSAT} (\id{Parameterized/WHierarchy.lean}, \id{XP}, \id{Clique}, \id{IndependentSet}), tree-like Resolution, BSW size--width bounds, Beyersdorff--Galesi--Lauria asymmetric Prover--Delayer splitting, and tree-like PHP (\id{Logics/Propositional/Resolution/TreeLike.lean}, \id{ProverDelayer.lean}, \id{TreeLikePigeonhole.lean}, \id{SizeWidth.lean}---where \id{TreeLike.lean} explicitly notes no solver implementation or runtime bound is provided), as well as Atserias--Dalmau space--width bounds, Cook--Reckhow optimality, semantic Cutting Planes completeness, Nullstellensatz, Polynomial Calculus, and sunflower lemmas. \citet{mantinband2026pequalnp} formalizes Cook--Reckhow systems, Resolution lower bounds, and pigeonhole Cutting Planes lower bounds, without automatability algorithms or $\ClassNP$-hardness reductions. Bernardo Borges's \texttt{lean-cutting-planes}~\citep{borges2024cutting} formalizes Cutting Planes inference in Lean~4, while \texttt{LeanVIPR}~\citep{song2026leanvipr}, \texttt{PBLean}~\citep{szeider2026pblean}, HOL4/CakeML's \texttt{CakePB}~\citep{koops2025cakepb}, and Coq's \texttt{ZMicromega}~\citep{besson2007fast} certify concrete linear-arithmetic or pseudo-Boolean solver traces without establishing proof-complexity automatability hardness. Recent algebraic degree-profile lower bounds for Nullstellensatz and Polynomial Calculus are developed by~\citet{riis2026degree}.
 
-On paper, \citet{krajicek1989propositional} studied optimal proof systems, \citet{cook1987complexity} initiated Cutting Planes complexity, \citet{krajicek2001weak} introduced $\Resk$ followed by~\citet{esteban2004complexity} and \citet{segerlind2004switching}, \citet{alekhnovich2008resolution} established parameterized Resolution intractability, \citet{beckmann2014parity} studied weak automatability via parity games, and four landmark reductions proved $\ClassNP$-hardness for automating Resolution~\citep{atserias2020automating} (plus ordered/regular resolution~\citep{bell2020automating,buss2024regular}), Cutting Planes~\citep{goos2020automating} via lifting~\citep{goos2018deterministic,garg2020monotone}, algebraic systems $\NS$/$\PC$/$\PCR$~\citep{derezende2021automating}, and $\Resk$~\citep{garlik2024failure}. To the best of our knowledge, no prior mechanization in Lean~4 or other proof assistants formalizes weak automatability, Pudl\'ak canonical pairs, Kraj\'i\v{c}ek--Pudl\'ak interpolation, $\EF$ cryptographic barriers, Atserias--M\"uller's $\RREF(F, s)$ reduction, GKMP's \id{MultiSimplexDAG} lifting, Garl\'ik's $\Resk$ hardness and witnessing barriers, or de Rezende--G\"o\"os--Nordstr\"om--Pitassi--Robere--Sokolov's algebraic automatability hardness.
+On paper, positive automation algorithms were established by \citet{beame1996simplified} (\emph{FOCS} 1996, matching the ETH lower bound of \citet{derezende2021eth}) and \citet{bensasson2001short} (\emph{J.\ ACM} 2001, \S 6), while Prover--Delayer and parameterized DPLL bounds were developed by \citet{pudlak2000lower} and \citet{beyersdorff2010lower,beyersdorff2011parameterized,beyersdorff2013parameterized} (with \emph{SAT} 2011 and \emph{ACM TOCL} 2013 for parameterized DPLL complexity, distinct from the \emph{IPL} 2010 PHP note). \citet{krajicek1989propositional} studied optimal proof systems, \citet{cook1987complexity} initiated Cutting Planes complexity, \citet{krajicek2001weak} introduced $\Resk$ followed by~\citet{esteban2004complexity} and \citet{segerlind2004switching}, \citet{alekhnovich2008resolution} established parameterized Resolution intractability using the framework of \citet{downey1999parameterized}, \citet{beckmann2014parity} studied weak automatability via parity games, and four landmark reductions proved $\ClassNP$-hardness for automating Resolution~\citep{atserias2020automating} (plus ordered/regular resolution~\citep{bell2020automating,buss2024regular}), Cutting Planes~\citep{goos2020automating} via lifting~\citep{goos2018deterministic,garg2020monotone}, algebraic systems $\NS$/$\PC$/$\PCR$~\citep{derezende2021automating}, and $\Resk$~\citep{garlik2024failure}. Against prior formalizations in Lean~4 and other proof assistants, we do not claim first mechanization for standalone $\FPT$/$\XP$/$\WP$ definitions, tree-like Resolution semantics, BSW size--width, or Prover--Delayer PHP; our retained first-in-any-prover contribution comprises weak automatability, Pudl\'ak canonical pairs, Kraj\'i\v{c}ek--Pudl\'ak interpolation, $\EF$ cryptographic barriers, all four $\ClassNP$-hardness reductions ($\DAGRes$, $\CP$, $\Resk$, $\NS$/$\PCR$), the computable Beame--Pitassi and BSW automators, the polynomial-size blown-up PHP $|F|^{\Omega(k)}$ lower bound, and the clocked $\WP$ gap transfer.
 
 \paragraph{Formalization Boundaries.}
-Six explicit scope boundaries govern these 32 modules:
+Eight explicit scope boundaries govern these 37 modules:
 \begin{enumerate}[leftmargin=1.5em]
-  \item \emph{Canonical-CNF-tagged verifiers and out-of-scope variants.} All five automatability hardness results target deterministic polynomial-time \id{Automatable} (plus \id{BoundedAutomatable} for $\Resk$) on canonical-CNF-tagged verifiers (\id{dagResVerifier}, \id{cpVerifier}, \texttt{\small resKVerifier k}, \id{nsF2Verifier}, \id{pcrF2Verifier}) where tag \texttt{[false]} forbids Tseitin extensions on canonical CNFs and tag \texttt{[true]} preserves \id{coSatWord} completeness. We do not formalize Theorem~2 of \citet{goos2020automating} ($\TreeCP$), Sherali--Adams ($\mathsf{SA}$, retracted in \texttt{ECCC TR20-064} Rev~2), subexponential/quasi-polynomial hardness, or weak automatability of weak systems.
+  \item \emph{Canonical-CNF-tagged verifiers and out-of-scope variants.} All five $\ClassNP$-hardness results target deterministic polynomial-time \id{Automatable} (plus \id{BoundedAutomatable} for $\Resk$) on canonical-CNF-tagged verifiers (\id{dagResVerifier}, \id{cpVerifier}, \texttt{\small resKVerifier k}, \id{nsF2Verifier}, \id{pcrF2Verifier}) where tag \texttt{[false]} forbids Tseitin extensions on canonical CNFs and tag \texttt{[true]} preserves \id{coSatWord} completeness. We do not formalize Theorem~2 of \citet{goos2020automating} ($\TreeCP$), Sherali--Adams ($\mathsf{SA}$, retracted in \texttt{ECCC TR20-064} Rev~2), subexponential/quasi-polynomial hardness, or weak automatability of weak systems.
   \item \emph{Algebraic finite-field verifier vs.\ arbitrary-field semantics.} While \id{algebraic_automatability_field_gap} holds over every field \texttt{[Field K]}, the clocked bitstring verifiers \id{nsF2Verifier} and \id{pcrF2Verifier} verify sparse $\mathbb{F}_2$ polynomial arithmetic over \texttt{ZMod 2}, leaving general characteristic-$p$ or characteristic-$0$ bitstring algebraic verifiers outside current scope.
   \item \emph{Bounded-width adequacy for canonical $\NS$.} Both \id{nsF2Verifier_complete_cnf} and \id{nsF2Verifier_accepts_cnf_sound} carry an explicit clause-width parameter $W_c$ (with $2^{W_c}$ dense clause expansion, instantiated at $W_c = 6$ on \id{treeRefCNF}), whereas \id{pcrF2Verifier} requires no clause-width bound.
-  \item \emph{Garl\'ik pure proof-size vs.\ algorithmic feasible disjunction.} As noted in \cref{rem:garlik-fd}, Garl\'ik's unconditional failure of pure proof-size feasible disjunction for $\Resk$ ($k \ge 2$) is complemented here by unconditional polynomial feasible disjunction at $k = 1$ (\id{res1_has_feasible_disjunction}) and conditional $\ClassNP$-hardness of \id{WeakFeasibleDisjunctionWitness (resKVerifier k)} for every $k \ge 1$.
-  \item \emph{Trace-carrying $\CP$ certificates and \id{noncomputable} distribution.} \id{cpVerifier} checks intermediate inequalities in \id{traceW} via multiplication and comparison ($d(b'-1) < b \le db'$), discharged by \id{cpVerifier_complete_cnf}. Across 11,661 declarations, 136 (1.2\%) are \id{noncomputable} (15 in Barriers/$\DAGRes$, 18 in $\CP$, 3 in $\Resk$, and 100 from Mathlib \id{MvPolynomial} over abstract rings in the Algebraic track), while every word-level compiler and verifier kernel is 100\% computable.
-  \item \emph{No open complexity conjectures resolved.} Neither $\ClassP \ne \ClassNP$, nor non-existence of $p$-optimal proof systems, nor unconditional non-automatizability is proved; unconditional results comprise the hierarchy separations ($\TreeRes \subsetneq_p \RegularRes \subsetneq_p \DAGRes \equiv_p \Resk[1] \subsetneq_p \Resk \subsetneq_p \ACzF_d$, $\TCzF_d$, $\Frege$), \id{cp_explicit_exp_poly_separation}, \id{res1_has_feasible_disjunction}, and \id{algebraic_automatability_field_gap}.
+  \item \emph{Garl\'ik pure proof-size vs.\ algorithmic feasible disjunction.} As noted in \cref{rem:garlik-fd}, Garl\'ik's unconditional failure of pure proof-size feasible disjunction for $\Resk$ ($k \ge 2$) is complemented here by unconditional polynomial feasible disjunction at $k = 1$ (\id{res1_has_feasible_disjunction}) and conditional $\ClassNP$-hardness of \texttt{\small WeakFeasibleDisjunctionWitness (resKVerifier k)} for every $k \ge 1$.
+  \item \emph{Trace-carrying $\CP$ certificates and \id{noncomputable} distribution.} \id{cpVerifier} checks intermediate inequalities in \id{traceW} via multiplication and comparison ($d(b'-1) < b \le db'$), discharged by \id{cpVerifier_complete_cnf}. Across 12,435 declarations, 141 (1.1\%) are \id{noncomputable}: 15 in Barriers/$\DAGRes$, 18 in $\CP$, 3 in $\Resk$, 100 from Mathlib \id{MvPolynomial} in the Algebraic track, and 5 in Algorithms/Parameterized Hardness (\id{freeFalse}, \id{unmatched}, \id{bMass}, \id{bphpDelayer}, \id{wmcsatParamLang}), while both automators and every word-level compiler and verifier kernel are 100\% computable.
+  \item \emph{Explicit \id{PolyGapReducible} hypothesis, \id{wmcsatParamLang}, and \id{selectorCNF} linearity.} As noted in \cref{rem:ar-scope}, we do not construct Alekhnovich--Razborov's concrete randomized expander-PHP reduction for $\WP \subseteq \mathsf{co}\text{-}\mathsf{RFPT}$; \id{PolyGapReducible} is an explicit hypothesis (not an axiom), \id{wmcsatParamLang} is \id{noncomputable} (using \id{Classical.propDecidable} and \texttt{.choose} to invert \id{encWMC}, citing $\WP$-completeness from \citet{downey1999parameterized}), and \id{selectorCNF}'s $m^k$ bound is linear in $|\id{selectorCNF}|$ in contrast to polynomial-size \id{bphpCNF}'s $m^{\lfloor k/2 \rfloor}$ bound.
+  \item \emph{Functional step counters for positive automators.} The work bounds \id{beamePitassiAutomateSteps} and \id{bswWidthAutomateSteps} in \cref{thm:pos-auto} are constructive recursive \texttt{Nat} step counters in Lean instead of compiled \id{BinaryMachine} clocks. Kernel auditing also shows that while \id{beamePitassiAutomate} (\texttt{[propext]}) and \id{beamePitassiSearch_sound}/\id{steps_quasipoly} (\texttt{[propext, Quot.sound]}) are choice-free, completeness and BSW saturation inherit \id{Classical.choice} transitively (165/174 choice-free in BP; 197/334 in BSW).
+  \item \emph{No open complexity conjectures resolved.} Neither $\ClassP \ne \ClassNP$, nor $\WP \not\subseteq \FPT$, nor non-existence of $p$-optimal proof systems, nor unconditional non-automatizability is proved; unconditional results comprise the hierarchy separations ($\TreeRes \subsetneq_p \RegularRes \subsetneq_p \DAGRes \equiv_p \Resk[1] \subsetneq_p \Resk \subsetneq_p \ACzF_d$, $\TCzF_d$, $\Frege$), \id{cp_explicit_exp_poly_separation}, \id{res1_has_feasible_disjunction}, \id{algebraic_automatability_field_gap}, \id{bphp_poly_size_superpoly_treeRes}, and the constructive Beame--Pitassi and BSW automators.
 \end{enumerate}
 
-Grounded in 89,357 lines of Lean~4 across 32 audited modules, this formalization provides a unified, machine-checked foundation spanning proof-complexity automatability barriers and $\ClassNP$-hardness across Resolution, $k$-DNF Resolution, Cutting Planes, Nullstellensatz, and Polynomial Calculus.
+Grounded in 93,529 lines of Lean~4 across 37 audited modules, this formalization provides a unified, machine-checked foundation spanning positive automation algorithms, proof-complexity automatability barriers, parameterized gap transfers, and $\ClassNP$-hardness across Resolution, $k$-DNF Resolution, Cutting Planes, Nullstellensatz, and Polynomial Calculus.
 
 \FloatBarrier
 {\small

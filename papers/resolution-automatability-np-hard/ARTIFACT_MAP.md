@@ -1,8 +1,8 @@
 # Artifact Correspondence Map
 
-Every definition, theorem, and table entry in `main.tex` maps one-to-one to verified Lean 4 declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (`5901ce1`, `leanprover/lean4:v4.34.0`), audited with zero `sorry`s and zero custom axioms (`PNP.Audit.checkModules`, `BAD_COUNT=0`).
+Every definition, theorem, and table entry in `main.tex` maps one-to-one to verified Lean 4 declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (`67517f5`, `leanprover/lean4:v4.34.0`), audited directly against the Lean 4.34.0 kernel environment (`env.constants.toList`, `Lean.collectAxioms`, `Lean.isNoncomputable`) with zero `sorryAx` and zero custom axioms.
 
-## Audited Module Inventory (32 Modules, 89,357 LoC)
+## Audited Module Inventory (37 Modules, 93,529 LoC)
 
 | Module (`PNP/`) | LoC | Total Decls | Exported | `#[]` | Choice-Free | Uses Choice | Computable | Noncomputable |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -12,26 +12,26 @@ Every definition, theorem, and table entry in `main.tex` maps one-to-one to veri
 | `DAGResolutionVerifier.lean` | 2,448 | 271 | 32 | 77 | 200 | 71 | 269 | 2 |
 | `RRefReflectionCore.lean` | 2,287 | 489 | 279 | 142 | 454 | 35 | 489 | 0 |
 | `RRefWidthLowerBound.lean` | 1,882 | 354 | 17 | 42 | 268 | 86 | 349 | 5 |
-| `RRefExponentialLowerBound.lean` | 2,535 | 243 | 33 | 39 | 155 | 88 | 237 | 6 |
+| `RRefExponentialLowerBound.lean` | 2,535 | 244 | 34 | 40 | 156 | 88 | 238 | 6 |
 | `BinarySATToCanonicalCNF.lean` | 3,308 | 391 | 171 | 73 | 255 | 136 | 391 | 0 |
-| `ResolutionAutomatabilityHardness.lean` | 3,466 | 476 | 41 | 100 | 342 | 134 | 476 | 0 |
-| *Subtotal (Barriers & Resolution)* | *22,823* | *3,153* | *943* | *634* | *2,324* | *829* | *3,138* | *15* |
+| `ResolutionAutomatabilityHardness.lean` | 3,466 | 475 | 40 | 100 | 341 | 134 | 475 | 0 |
+| *Subtotal (Barriers & Resolution)* | *22,823* | *3,153* | *943* | *635* | *2,324* | *829* | *3,138* | *15* |
 | `CuttingPlanesWordArith.lean` | 3,010 | 471 | 188 | 96 | 350 | 121 | 471 | 0 |
 | `CuttingPlanesVerifierCore.lean` | 3,055 | 417 | 208 | 154 | 261 | 156 | 415 | 2 |
-| `SimplexDAGLiftingCore.lean` | 3,484 | 617 | 279 | 164 | 413 | 204 | 609 | 8 |
+| `SimplexDAGLiftingCore.lean` | 3,484 | 616 | 278 | 163 | 412 | 204 | 608 | 8 |
 | `RRefWidth2Proof.lean` | 2,050 | 262 | 46 | 35 | 220 | 42 | 262 | 0 |
 | `GKMPDagLiftingAndRRefLB.lean` | 2,902 | 423 | 81 | 37 | 240 | 183 | 415 | 8 |
 | `CuttingPlanesAutomatabilityHardness.lean` | 3,500 | 443 | 143 | 60 | 335 | 108 | 443 | 0 |
-| *Subtotal (GKMP Cutting Planes)* | *18,001* | *2,633* | *945* | *546* | *1,819* | *814* | *2,615* | *18* |
-| `ResKCoreAndHierarchy.lean` | 2,625 | 510 | 303 | 141 | 488 | 22 | 510 | 0 |
+| *Subtotal (GKMP Cutting Planes)* | *18,001* | *2,632* | *944* | *545* | *1,818* | *814* | *2,614* | *18* |
+| `ResKCoreAndHierarchy.lean` | 2,625 | 508 | 301 | 141 | 486 | 22 | 508 | 0 |
 | `ResKSwitchingCore.lean` | 3,272 | 492 | 201 | 202 | 457 | 35 | 492 | 0 |
 | `ResKSwitchingAndSeparations.lean` | 3,475 | 490 | 149 | 69 | 441 | 49 | 490 | 0 |
 | `ResKVerifierCore.lean` | 2,789 | 307 | 113 | 80 | 218 | 89 | 304 | 3 |
-| `ResKGarlikFormulaAndUB.lean` | 3,348 | 380 | 211 | 96 | 345 | 35 | 380 | 0 |
+| `ResKGarlikFormulaAndUB.lean` | 3,150 | 399 | 222 | 100 | 364 | 35 | 399 | 0 |
 | `ResKGarlikPluckingCore.lean` | 1,816 | 286 | 205 | 49 | 127 | 159 | 286 | 0 |
 | `ResKGarlikRRefLB.lean` | 2,836 | 200 | 39 | 39 | 145 | 55 | 200 | 0 |
 | `ResKAutomatabilityHardness.lean` | 3,493 | 494 | 146 | 148 | 396 | 98 | 494 | 0 |
-| *Subtotal (Garlík `Res(k)`)* | *23,654* | *3,159* | *1,367* | *824* | *2,617* | *542* | *3,156* | *3* |
+| *Subtotal (Garlík `Res(k)`)* | *23,456* | *3,176* | *1,376* | *828* | *2,634* | *542* | *3,173* | *3* |
 | `AlgebraicProofCore.lean` | 3,461 | 434 | 338 | 67 | 112 | 322 | 402 | 32 |
 | `AlgebraicProofSimulations.lean` | 3,315 | 429 | 100 | 23 | 100 | 329 | 404 | 25 |
 | `AlgebraicBlockLifting.lean` | 3,134 | 285 | 182 | 11 | 109 | 176 | 276 | 9 |
@@ -42,7 +42,13 @@ Every definition, theorem, and table entry in `main.tex` maps one-to-one to veri
 | `TreeRefAndBlockDegreeLB.lean` | 3,498 | 403 | 143 | 9 | 163 | 240 | 390 | 13 |
 | `AlgebraicAutomatabilityHardness.lean` | 2,837 | 320 | 106 | 91 | 207 | 113 | 320 | 0 |
 | *Subtotal (Algebraic `NS` & `PCR`)* | *24,879* | *2,716* | *1,259* | *275* | *1,033* | *1,683* | *2,616* | *100* |
-| **Total (All 32 Modules)** | **89,357** | **11,661** | **4,514** | **2,279** | **7,793** | **3,868** | **11,525** | **136** |
+| `TreeResBeamePitassiAutomator.lean` | 1,337 | 174 | 69 | 21 | 165 | 9 | 174 | 0 |
+| `BSWWidthBoundedResAutomator.lean` | 1,523 | 334 | 100 | 68 | 197 | 137 | 334 | 0 |
+| `AlekhnovichRazborovReductionCore.lean` | 583 | 76 | 76 | 2 | 13 | 63 | 72 | 4 |
+| `AlekhnovichRazborovWPHardness.lean` | 723 | 167 | 150 | 80 | 130 | 37 | 166 | 1 |
+| `ProofAutomatabilityAlgorithmsAtlas.lean` | 204 | 7 | 7 | 0 | 0 | 7 | 7 | 0 |
+| *Subtotal (Algorithms & Parameterized Hardness)* | *4,370* | *758* | *402* | *171* | *505* | *253* | *753* | *5* |
+| **Total (All 37 Modules)** | **93,529** | **12,435** | **4,924** | **2,454** | **8,314** | **4,121** | **12,294** | **141** |
 
 ## Claim-to-Theorem Correspondence
 
@@ -83,3 +89,8 @@ Every definition, theorem, and table entry in `main.tex` maps one-to-one to veri
 | `treeRefCNF` construction, unsatisfiability, & SAT poly upper bounds | `TreeRefFormulaAndSatUB.lean` | `treeRefLiftedVars`, `treeRefCNF`, `treeRefCNF_clause_width_le_six`, `treeRefCNF_unsat`, `treeRef_sat_ns_poly_bound`, `treeRef_sat_pcr_poly_bound`, `treeRef_sat_nsF2_witness`, `treeRef_sat_pcrF2_witness` | L93, L465, L538, L736, L2189--2300 | `[propext, Classical.choice, Quot.sound]` |
 | Arbitrary-field `NS`/`PCR` degree & exponential monomial-size LBs | `TreeRefAndBlockDegreeLB.lean` | `treeRef_unsat_pcr_bdeg_lb`, `treeRef_unsat_ns_degree_lb`, `treeRef_unsat_pcr_exp_size_lb`, `treeRef_unsat_ns_exp_size_lb`, `treeRef_unsat_pcrF2_exp_lb`, `treeRef_unsat_nsF2_exp_lb` | L3000, L3436--3484 | `[propext, Classical.choice, Quot.sound]` |
 | Algebraic `NP`-hardness (`NS`/`PCR` over `𝔽₂`), `[Field K]` gap, & unified atlas | `AlgebraicAutomatabilityHardness.lean` | `treeRefCNFW`, `algAutomateReductionW`, `core_algAutomateReductionW`, `algAutomateReductionW_universal_bounds`, `automating_ns_is_np_hard`, `automating_pcr_is_np_hard`, `algebraic_automatability_field_gap`, `proof_automatability_unified_atlas` | L2095--2263, L2685--2837 | `[propext]` (`treeRefCNFW`, `algAutomateReductionW`), Choice (`core_*`/theorems) |
+| Beame–Pitassi (*FOCS* 1996) quasi-polynomial `TreeRes` automator | `TreeResBeamePitassiAutomator.lean` | `unitContraSearch`, `beamePitassiSearch`, `beamePitassiSearch_sound`, `beamePitassiSearch_complete_of_treeRes`, `beamePitassiSearch_steps_quasipoly`, `beamePitassiAutomate`, `beamePitassiAutomateSteps`, `beamePitassi_quasipoly_automates_treeRes` | L414, L511, L686, L881, L1085, L1098, L1111, L1274 | `[propext]` (`beamePitassiSearch`/`Automate`), `[propext, Quot.sound]` (`sound`, `steps_quasipoly`), Choice (`complete`, `quasipoly_automates`) |
+| Ben-Sasson–Wigderson (*J. ACM* 2001 §6) width-bounded `DAGRes` automator | `BSWWidthBoundedResAutomator.lean` | `litKey`, `widthBoundedResSearch`, `widthBoundedResSearch_sound`, `widthBoundedResSearch_complete_of_width`, `bswWidthAutomate`, `bswWidthAutomateSteps`, `bsw_subexp_automates_dagRes` | L65, L900, L1109, L1122, L1285, L1298, L1427 | `[propext, Classical.choice, Quot.sound]` (100% computable; `197/334` CF overall) |
+| Polynomial-size blown-up PHP `bphpCNF k m` super-polynomial `TreeRes` LB | `AlekhnovichRazborovReductionCore.lean` | `bphpCNF`, `bphpCNF_length_le`, `bphpCNF_unsat`, `bphpDelayer`, `bphpCNF_treeRes_size_ge`, `bphpCNF_treeRes_size_ge_half`, `bphp_poly_size_superpoly_treeRes` | L110, L172, L189, L533, L552, L564, L575 | `[propext, Classical.choice, Quot.sound]` (`4` `nc`: `freeFalse`, `unmatched`, `bMass`, `bphpDelayer`) |
+| Parameterized `W[P]` gap transfer, `selectorCNF` LB, & amplification | `AlekhnovichRazborovWPHardness.lean` | `ParamLang`, `InFPT`, `InXP`, `inFPT_of_inP`, `inXP_of_inFPT`, `hasWeightLeSat_iff_weight_eq`, `encWMC_inj`, `wmcsatParamLang`, `GapWMCYes`, `GapWMCNo`, `PolyGapReducible`, `automatable_polyGapReducible_promiseInP`, `automating_treeRes_poly_implies_wp_in_fpt`, `automating_poly_solves_gapWMC`, `automating_dagRes_poly_implies_wp_in_fpt`, `selectorCNF_treeRes_size_ge`, `ar_amplification_poly_size_superpoly`, `alekhnovich_razborov_wp_transfer_synthesis` | L87--114, L157, L270, L284, L324--330, L359, L380, L446--465, L662, L680, L699 | `[propext, Quot.sound]` (`encWMC_inj`), Choice (transfer & bounds; `1` `nc`: `wmcsatParamLang`) |
+| Unified algorithms-vs-hardness synthesis atlas | `ProofAutomatabilityAlgorithmsAtlas.lean` | `treeRes_quasipoly_automation`, `dagRes_subexp_automation`, `beamePitassi_budget_lower_bound_selector`, `automatability_np_hardness_wall`, `semialgebraic_and_cryptographic_barriers`, `proof_automatability_algorithms_vs_hardness_atlas` | L76, L88, L110, L121, L137, L161 | `[propext, Classical.choice, Quot.sound]` (`0` `nc`) |
