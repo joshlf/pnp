@@ -403,6 +403,7 @@ PNP.HardMatrixIdentitiesF2IPS
 PNP.HardMatrixIdentitiesIPS
 PNP.HardMatrixIdentitiesIPSAndLA
 PNP.HardnessVsRandomnessNW
+PNP.HenkinDQBFAndDependencyCalc
 PNP.HerbrandAndCutFreeLKCore
 PNP.HeytingFPBinaryBridge
 PNP.HeytingFPBinaryBridgeCore
@@ -695,10 +696,13 @@ PNP.QBFSemanticLowerBoundGrandAtlas
 PNP.QBFStrategyAndSeparations
 PNP.QBFStrategyLowerBounds
 PNP.QParityFregeForallRedUpperBound
+PNP.QRATAndDQBFGrandAtlas
+PNP.QRATSimulatesQEFAndSeparations
 PNP.QuantifiedFregeBlockCombinators
 PNP.QuantifiedFregeG0AndG1Star
 PNP.QuantifiedFregeGCore
 PNP.QuantifiedFregeGEquiv
+PNP.QuantifiedRATProofSystemCore
 PNP.QuasiPolyAC0FregeAndResPolylogWPHP
 PNP.QuasiPolyAC0FregeAndResPolylogWPHPCore
 PNP.ROABPAndEvalDimensionCore

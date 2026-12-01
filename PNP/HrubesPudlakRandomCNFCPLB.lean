@@ -8,7 +8,7 @@ import PNP.CuttingPlanesRealInterpolationCore
 # Hrubeš–Pudlák Exponential Cutting Planes Lower Bounds for Random `Θ(log n)`-CNFs
 
 This module formalizes the finite random `k`-CNF distribution, Hrubeš–Pudlák (*FOCS 2017* /
-*J. ACM* 2018) random-versus-planted monotone real-circuit indistinguishability, and the
+`TR17-042`) random-versus-planted monotone real-circuit indistinguishability, and the
 unconditional high-probability `2 ^ Ω(n ^ (1 / 8))` Cutting Planes (`CP`) refutation size lower
 bound for random `Θ(log n)`-CNFs at clause density `m = 4 * n₀ * 2 ^ k`:
 
@@ -3422,7 +3422,7 @@ theorem hp_unsatCert_of_goodKCNF {n₀ : Nat} (hln : 112 ≤ Nat.log2 n₀)
     have hlen_cp : C'.size ≤ C₀.size := hC'sz; omega
   exact ⟨C', le_trans hC'sz hC₀sz, hC'bin, hC'cert, hfinal⟩
 
-/-- **Hrubeš–Pudlák (*FOCS 2017* / *J. ACM* 2018) High-Probability Exponential `CP` Lower Bound
+/-- **Hrubeš–Pudlák (*FOCS 2017* / `TR17-042`) High-Probability Exponential `CP` Lower Bound
 for Random `Θ(log n)`-CNFs (`[propext, Classical.choice, Quot.sound]`):**
 for every `112 ≤ Nat.log2 n₀` (`n = n₀ + n₀`, `L = Nat.log2 n₀ + 2`, `k = 48 * L = Θ(log n)`,
 `m = 4 * n₀ * 2 ^ k`, `t = 2 ^ (Nat.log2 n₀ / 8) = n₀ ^ (1 / 8)`):

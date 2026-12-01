@@ -32,6 +32,31 @@ open PNP.ClockedAlternationPureTables
 open PNP.ClockedAlternationCookLevin
 open PNP.ClockedAlternationCookLevinCompiler
 
+private theorem srNatNe {a b : Nat} (h : Nat.beq a b = false) : a ≠ b := fun heq => by subst heq; simp at h
+private theorem srFinNe {k : Nat} {a b : Fin k} (h : Nat.beq a.val b.val = false) : a ≠ b :=
+  fun heq => srNatNe h (congrArg Fin.val heq)
+private theorem srLt {a b : Nat} (h : Nat.ble (a + 1) b = true) : a < b := Nat.le_of_ble_eq_true h
+private theorem srUpdNe {k : Nat} {st : SBState k} {a b : Fin k} {w : Word}
+    (h : Nat.beq b.val a.val = false) : sbUpd st a w b = st b := sbUpd_ne st (srFinNe h) w
+private theorem srBanyCons {a x : Nat} {xs : List Nat} (h : (x :: xs).any (Nat.beq a) = false) :
+    Nat.beq a x = false ∧ xs.any (Nat.beq a) = false := by simpa [List.any_cons, Bool.or_eq_false_iff] using h
+private theorem srClean3 {P : Fin 16 → Prop} {x1 x2 x3 : Fin 16}
+    (h : ∀ r : Fin 16, r ≠ x1 → r ≠ x2 → r ≠ x3 → P r) (r : Fin 16)
+    (hb : [x1.val, x2.val, x3.val].any (Nat.beq r.val) = false) : P r := by
+  obtain ⟨h1, hb⟩ := srBanyCons hb; obtain ⟨h2, hb⟩ := srBanyCons hb; obtain ⟨h3, _⟩ := srBanyCons hb
+  exact h r (srFinNe h1) (srFinNe h2) (srFinNe h3)
+private theorem srClean6 {P : Fin 16 → Prop} {x1 x2 x3 x4 x5 x6 : Fin 16}
+    (h : ∀ r : Fin 16, r ≠ x1 → r ≠ x2 → r ≠ x3 → r ≠ x4 → r ≠ x5 → r ≠ x6 → P r) (r : Fin 16)
+    (hb : [x1.val, x2.val, x3.val, x4.val, x5.val, x6.val].any (Nat.beq r.val) = false) : P r := by
+  obtain ⟨h1, hb⟩ := srBanyCons hb; obtain ⟨h2, hb⟩ := srBanyCons hb; obtain ⟨h3, hb⟩ := srBanyCons hb
+  obtain ⟨h4, hb⟩ := srBanyCons hb; obtain ⟨h5, hb⟩ := srBanyCons hb; obtain ⟨h6, _⟩ := srBanyCons hb
+  exact h r (srFinNe h1) (srFinNe h2) (srFinNe h3) (srFinNe h4) (srFinNe h5) (srFinNe h6)
+private theorem sr100Sq (n : Nat) : 100 * (n + 2) ^ 2 = 100 * n ^ 2 + 400 * n + 400 := by
+  simp only [Nat.pow_two, Nat.add_mul, Nat.mul_add]; omega
+private theorem srSqMul (n : Nat) : n * (24 * n + 34) ≤ 100 * n ^ 2 + 34 * n := by
+  rw [Nat.mul_add, Nat.mul_left_comm n 24 n, ← Nat.pow_two, Nat.mul_comm n 34]
+  exact Nat.add_le_add_right (Nat.mul_le_mul_right _ (by omega)) _
+
 /-! ## Section 1: Streaming Cook–Levin Tableau Compiler (`sbCompileTableau`) -/
 
 private theorem tabSliceEnv_upd_other {p : Program} {x : Word} {m T t : Nat} {st : SBState 16}
@@ -39,30 +64,20 @@ private theorem tabSliceEnv_upd_other {p : Program} {x : Word} {m T t : Nat} {st
     TabSliceEnv p x m T t (sbUpd st r w) := by
   have hne : ∀ q : Fin 16, q ≠ rX → q ≠ rRem → q ≠ rAcc → q ≠ r := by
     intro q h0 h1 h2; rcases hr with rfl | rfl | rfl <;> assumption
-  exact ⟨by rw [sbUpd_ne _ (hne _ (by decide) (by decide) (by decide)), env.hm],
-    by rw [sbUpd_ne _ (hne _ (by decide) (by decide) (by decide)), env.ht],
-    by rw [sbUpd_ne _ (hne _ (by decide) (by decide) (by decide)), env.hw],
-    by rw [sbUpd_ne _ (hne _ (by decide) (by decide) (by decide)), env.hf],
-    by rw [sbUpd_ne _ (hne _ (by decide) (by decide) (by decide)), env.hbase],
-    by rw [sbUpd_ne _ (hne _ (by decide) (by decide) (by decide)), env.hdown],
-    by rw [sbUpd_ne _ (hne _ (by decide) (by decide) (by decide)), env.hidx],
-    by rw [sbUpd_ne _ (hne _ (by decide) (by decide) (by decide)), env.hsubdn],
-    by rw [sbUpd_ne _ (hne _ (by decide) (by decide) (by decide)), env.hsubix],
-    by rw [sbUpd_ne _ (hne _ (by decide) (by decide) (by decide)), env.htbl],
-    by rw [sbUpd_ne _ (hne _ (by decide) (by decide) (by decide)), env.haux],
-    by rw [sbUpd_ne _ (hne _ (by decide) (by decide) (by decide)), env.hsbit],
-    by rw [sbUpd_ne _ (hne _ (by decide) (by decide) (by decide)), env.hscr]⟩
+  let f {q : Fin 16} (hb : [rX.val, rRem.val, rAcc.val].any (Nat.beq q.val) = false) :=
+    sbUpd_ne st (srClean3 hne q hb) w
+  exact ⟨(f rfl).trans env.hm, (f rfl).trans env.ht, (f rfl).trans env.hw, (f rfl).trans env.hf,
+    (f rfl).trans env.hbase, (f rfl).trans env.hdown, (f rfl).trans env.hidx, (f rfl).trans env.hsubdn,
+    (f rfl).trans env.hsubix, (f rfl).trans env.htbl, (f rfl).trans env.haux, (f rfl).trans env.hsbit,
+    (f rfl).trans env.hscr⟩
 
 private theorem tabSliceEnv_upd_base {p : Program} {x : Word} {m T t t' : Nat} {st : SBState 16}
     (env : TabSliceEnv p x m T t st) :
     TabSliceEnv p x m T t' (sbUpd st rBase (List.replicate (sliceBase m (bmTabFrame p x.length m T) t') true)) :=
-  ⟨by rw [sbUpd_ne _ (by decide), env.hm], by rw [sbUpd_ne _ (by decide), env.ht],
-   by rw [sbUpd_ne _ (by decide), env.hw], by rw [sbUpd_ne _ (by decide), env.hf],
-   sbUpd_self _ _ _, by rw [sbUpd_ne _ (by decide), env.hdown],
-   by rw [sbUpd_ne _ (by decide), env.hidx], by rw [sbUpd_ne _ (by decide), env.hsubdn],
-   by rw [sbUpd_ne _ (by decide), env.hsubix], by rw [sbUpd_ne _ (by decide), env.htbl],
-   by rw [sbUpd_ne _ (by decide), env.haux], by rw [sbUpd_ne _ (by decide), env.hsbit],
-   by rw [sbUpd_ne _ (by decide), env.hscr]⟩
+  ⟨(srUpdNe rfl).trans env.hm, (srUpdNe rfl).trans env.ht, (srUpdNe rfl).trans env.hw, (srUpdNe rfl).trans env.hf,
+   sbUpd_self _ _ _, (srUpdNe rfl).trans env.hdown, (srUpdNe rfl).trans env.hidx, (srUpdNe rfl).trans env.hsubdn,
+   (srUpdNe rfl).trans env.hsubix, (srUpdNe rfl).trans env.htbl, (srUpdNe rfl).trans env.haux,
+   (srUpdNe rfl).trans env.hsbit, (srUpdNe rfl).trans env.hscr⟩
 
 private def sbTabSetup (p : Program) : StackBlock 16 1 :=
   sbSeq1 (sbCopyWord 16 rT rW rScr)
@@ -123,11 +138,11 @@ def bmTableauCompileBound (p : Program) (nx m T : Nat) : Nat :=
 `r0 = bmTableauWord p x m T` and registers `1..15` empty in at most
 `bmTableauCompileBound p x.length m T` stack-block steps. -/
 theorem sb_compileTableau (p : Program) (x : Word) (m T : Nat) (st : SBState 16)
-    (hx : st ⟨0, by decide⟩ = x) (hm : st ⟨1, by decide⟩ = List.replicate m true)
-    (ht : st ⟨2, by decide⟩ = List.replicate T true)
-    (hrest : ∀ r : Fin 16, r ≠ ⟨0, by decide⟩ → r ≠ ⟨1, by decide⟩ → r ≠ ⟨2, by decide⟩ →
+    (hx : st ⟨0, srLt rfl⟩ = x) (hm : st ⟨1, srLt rfl⟩ = List.replicate m true)
+    (ht : st ⟨2, srLt rfl⟩ = List.replicate T true)
+    (hrest : ∀ r : Fin 16, r ≠ ⟨0, srLt rfl⟩ → r ≠ ⟨1, srLt rfl⟩ → r ≠ ⟨2, srLt rfl⟩ →
       st r = []) :
-    SB (sbCompileTableau p) st 0 (sbUpd (fun _ => []) ⟨0, by decide⟩ (bmTableauWord p x m T))
+    SB (sbCompileTableau p) st 0 (sbUpd (fun _ => []) ⟨0, srLt rfl⟩ (bmTableauWord p x m T))
       (bmTableauCompileBound p x.length m T) := by
   let W := bmTabW x.length m T
   let F := bmTabFrame p x.length m T
@@ -151,23 +166,21 @@ theorem sb_compileTableau (p : Program) (x : Word) (m T : Nat) (st : SBState 16)
     have hF_pos : 1 ≤ F := by dsimp only [F, bmTabFrame]; omega
     exact le_trans (by have := Nat.mul_le_mul_left (T + 1) hF_pos; rwa [Nat.mul_one] at this) hTF_le_N
   -- Phase 1: setup geometry registers rW, rF, rBase.
-  have eW1 := sb_copyWord (by decide : rT ≠ rW) (by decide : rT ≠ rScr) (by decide : rW ≠ rScr)
-    st (hhr rScr (by decide) (by decide) (by decide))
-  rw [ht', hhr rW (by decide) (by decide) (by decide), List.length_replicate, List.append_nil] at eW1
-  have eW2 := sb_copyWord (by decide : rT ≠ rW) (by decide : rT ≠ rScr) (by decide : rW ≠ rScr)
+  have eW1 := sb_copyWord (srFinNe rfl : rT ≠ rW) (srFinNe rfl : rT ≠ rScr) (srFinNe rfl : rW ≠ rScr)
+    st (srClean3 hhr rScr rfl)
+  rw [ht', srClean3 hhr rW rfl, List.length_replicate, List.append_nil] at eW1
+  have eW2 := sb_copyWord (srFinNe rfl : rT ≠ rW) (srFinNe rfl : rT ≠ rScr) (srFinNe rfl : rW ≠ rScr)
     (sbUpd st rW (List.replicate T true))
-    (by rw [sbUpd_ne _ (by decide), hhr rScr (by decide) (by decide) (by decide)])
-  rw [sbUpd_ne _ (by decide), ht', sbUpd_self, sbUpd_override,
-    List.length_replicate, ← List.replicate_add] at eW2
-  have eW3 := sb_pushLenOnes (by decide : rX ≠ rW) (by decide : rX ≠ rScr) (by decide : rW ≠ rScr)
+    (by rw [srUpdNe rfl, srClean3 hhr rScr rfl])
+  rw [srUpdNe rfl, ht', sbUpd_self, sbUpd_override, List.length_replicate, ← List.replicate_add] at eW2
+  have eW3 := sb_pushLenOnes (srFinNe rfl : rX ≠ rW) (srFinNe rfl : rX ≠ rScr) (srFinNe rfl : rW ≠ rScr)
     (sbUpd st rW (List.replicate (T + T) true))
-    (by rw [sbUpd_ne _ (by decide), hhr rScr (by decide) (by decide) (by decide)])
-  rw [sbUpd_ne _ (by decide), hx', sbUpd_self, sbUpd_override, ← List.replicate_add] at eW3
-  have eW4 := sb_copyWord (by decide : rM ≠ rW) (by decide : rM ≠ rScr) (by decide : rW ≠ rScr)
+    (by rw [srUpdNe rfl, srClean3 hhr rScr rfl])
+  rw [srUpdNe rfl, hx', sbUpd_self, sbUpd_override, ← List.replicate_add] at eW3
+  have eW4 := sb_copyWord (srFinNe rfl : rM ≠ rW) (srFinNe rfl : rM ≠ rScr) (srFinNe rfl : rW ≠ rScr)
     (sbUpd st rW (List.replicate (x.length + (T + T)) true))
-    (by rw [sbUpd_ne _ (by decide), hhr rScr (by decide) (by decide) (by decide)])
-  rw [sbUpd_ne _ (by decide), hm', sbUpd_self, sbUpd_override,
-    List.length_replicate, ← List.replicate_add] at eW4
+    (by rw [srUpdNe rfl, srClean3 hhr rScr rfl])
+  rw [srUpdNe rfl, hm', sbUpd_self, sbUpd_override, List.length_replicate, ← List.replicate_add] at eW4
   have eW5 := sb_pushWord rW [true, true] (sbUpd st rW (List.replicate (m + (x.length + (T + T))) true))
   rw [sbUpd_self, sbUpd_override,
     show [true, true] ++ List.replicate (m + (x.length + (T + T))) true = List.replicate W true by
@@ -175,31 +188,27 @@ theorem sb_compileTableau (p : Program) (x : Word) (m T : Nat) (st : SBState 16)
       rw [show 2 * T + x.length + m + 2 = (m + (x.length + (T + T))) + 1 + 1 by omega]; rfl] at eW5
   let sW := sbUpd st rW (List.replicate W true)
   have eF0 := sb_pushWord rF (List.replicate (2 * Q + 9) true) sW
-  rw [show sW rF = [] by dsimp only [sW]; rw [sbUpd_ne _ (by decide), hhr rF (by decide) (by decide) (by decide)],
+  rw [show sW rF = [] by dsimp only [sW]; rw [srUpdNe rfl, srClean3 hhr rF rfl],
     List.append_nil, List.length_replicate] at eF0
   have hscr_sW : ∀ w, (sbUpd sW rF w) rScr = [] := fun _ => by
-    dsimp only [sW]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hhr rScr (by decide) (by decide) (by decide)]
-  have eF1 := sb_copyWord (by decide : rW ≠ rF) (by decide : rW ≠ rScr) (by decide : rF ≠ rScr)
+    dsimp only [sW]; rw [srUpdNe rfl, srUpdNe rfl, srClean3 hhr rScr rfl]
+  have hsW : sW rW = List.replicate W true := sbUpd_self _ _ _
+  have eF1 := sb_copyWord (srFinNe rfl : rW ≠ rF) (srFinNe rfl : rW ≠ rScr) (srFinNe rfl : rF ≠ rScr)
     (sbUpd sW rF (List.replicate (2 * Q + 9) true)) (hscr_sW _)
-  rw [sbUpd_ne _ (by decide), show sW rW = List.replicate W true from sbUpd_self _ _ _,
-    sbUpd_self, sbUpd_override, List.length_replicate, ← List.replicate_add] at eF1
-  have eF2 := sb_copyWord (by decide : rW ≠ rF) (by decide : rW ≠ rScr) (by decide : rF ≠ rScr)
+  rw [srUpdNe rfl, hsW, sbUpd_self, sbUpd_override, List.length_replicate, ← List.replicate_add] at eF1
+  have eF2 := sb_copyWord (srFinNe rfl : rW ≠ rF) (srFinNe rfl : rW ≠ rScr) (srFinNe rfl : rF ≠ rScr)
     (sbUpd sW rF (List.replicate (W + (2 * Q + 9)) true)) (hscr_sW _)
-  rw [sbUpd_ne _ (by decide), show sW rW = List.replicate W true from sbUpd_self _ _ _,
-    sbUpd_self, sbUpd_override, List.length_replicate, ← List.replicate_add] at eF2
-  have eF3 := sb_copyWord (by decide : rW ≠ rF) (by decide : rW ≠ rScr) (by decide : rF ≠ rScr)
+  rw [srUpdNe rfl, hsW, sbUpd_self, sbUpd_override, List.length_replicate, ← List.replicate_add] at eF2
+  have eF3 := sb_copyWord (srFinNe rfl : rW ≠ rF) (srFinNe rfl : rW ≠ rScr) (srFinNe rfl : rF ≠ rScr)
     (sbUpd sW rF (List.replicate (W + (W + (2 * Q + 9))) true)) (hscr_sW _)
-  rw [sbUpd_ne _ (by decide), show sW rW = List.replicate W true from sbUpd_self _ _ _,
-    sbUpd_self, sbUpd_override, List.length_replicate, ← List.replicate_add,
+  rw [srUpdNe rfl, hsW, sbUpd_self, sbUpd_override, List.length_replicate, ← List.replicate_add,
     show W + (W + (W + (2 * Q + 9))) = F by dsimp only [F, bmTabFrame, W, Q]; omega] at eF3
   let sF := sbUpd sW rF (List.replicate F true)
-  have eB0 := sb_copyWord (by decide : rM ≠ rBase) (by decide : rM ≠ rScr) (by decide : rBase ≠ rScr) sF
+  have eB0 := sb_copyWord (srFinNe rfl : rM ≠ rBase) (srFinNe rfl : rM ≠ rScr) (srFinNe rfl : rBase ≠ rScr) sF
     (hscr_sW _)
-  rw [show sF rM = List.replicate m true by
-      dsimp only [sF, sW]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hm'],
+  rw [show sF rM = List.replicate m true by dsimp only [sF, sW]; rw [srUpdNe rfl, srUpdNe rfl, hm'],
     show sF rBase = [] by
-      dsimp only [sF, sW]
-      rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hhr rBase (by decide) (by decide) (by decide)],
+      dsimp only [sF, sW]; rw [srUpdNe rfl, srUpdNe rfl, srClean3 hhr rBase rfl],
     List.length_replicate, List.append_nil] at eB0
   let s1 := sbUpd sF rBase (List.replicate m true)
   have eSetup : SB (sbTabSetup p) st 0 s1 (40 * N + 200) :=
@@ -209,26 +218,19 @@ theorem sb_compileTableau (p : Program) (x : Word) (m T : Nat) (st : SBState 16)
   have hs1_other : ∀ r : Fin 16, r ≠ rX → r ≠ rM → r ≠ rT → r ≠ rW → r ≠ rF → r ≠ rBase → s1 r = [] := by
     intro r h0 h1 h2 h3 h4 h5
     dsimp only [s1, sF, sW]; rw [sbUpd_ne _ h5, sbUpd_ne _ h4, sbUpd_ne _ h3, hhr r h0 h1 h2]
-  have hs1_x : s1 rX = x := by
-    dsimp only [s1, sF, sW]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hx']
+  have hs1_x : s1 rX = x := by dsimp only [s1, sF, sW]; rw [srUpdNe rfl, srUpdNe rfl, srUpdNe rfl, hx']
   have hs1_m : s1 rM = List.replicate m true := by
-    dsimp only [s1, sF, sW]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hm']
+    dsimp only [s1, sF, sW]; rw [srUpdNe rfl, srUpdNe rfl, srUpdNe rfl, hm']
   have hs1_t : s1 rT = List.replicate T true := by
-    dsimp only [s1, sF, sW]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), ht']
-  have hs1_w : s1 rW = List.replicate W true := by
-    dsimp only [s1, sF, sW]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_self]
-  have hs1_f : s1 rF = List.replicate F true := by dsimp only [s1, sF]; rw [sbUpd_ne _ (by decide), sbUpd_self]
+    dsimp only [s1, sF, sW]; rw [srUpdNe rfl, srUpdNe rfl, srUpdNe rfl, ht']
+  have hs1_w : s1 rW = List.replicate W true := by dsimp only [s1, sF, sW]; rw [srUpdNe rfl, srUpdNe rfl, sbUpd_self]
+  have hs1_f : s1 rF = List.replicate F true := by dsimp only [s1, sF]; rw [srUpdNe rfl, sbUpd_self]
   have hs1_b : s1 rBase = List.replicate m true := sbUpd_self _ _ _
   have env0 : TabSliceEnv p x m T 0 s1 :=
     ⟨hs1_m, hs1_t, hs1_w, hs1_f, by simpa [sliceBase] using hs1_b,
-      hs1_other rDown (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
-      hs1_other rIdx (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
-      hs1_other rSubDn (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
-      hs1_other rSubIx (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
-      hs1_other rTbl (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
-      hs1_other rAux (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
-      hs1_other rSBit (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
-      hs1_other rScr (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)⟩
+      srClean6 hs1_other rDown rfl, srClean6 hs1_other rIdx rfl, srClean6 hs1_other rSubDn rfl,
+      srClean6 hs1_other rSubIx rfl, srClean6 hs1_other rTbl rfl, srClean6 hs1_other rAux rfl,
+      srClean6 hs1_other rSBit rfl, srClean6 hs1_other rScr rfl⟩
   -- Phase 2: emit unary(N) onto rAcc.
   have hAddF : ∀ (n accN : Nat) (s : SBState 16), s rF = List.replicate F true → s rScr = [] →
       s rRem = List.replicate n true → s rAcc = List.replicate accN true →
@@ -246,15 +248,15 @@ theorem sb_compileTableau (p : Program) (x : Word) (m T : Nat) (st : SBState 16)
     | succ n ih =>
         intro accN s hf hs hr ha
         let s' := sbUpd s rRem (List.replicate n true)
-        have ec := sb_copyWord (by decide : rF ≠ rAcc) (by decide : rF ≠ rScr) (by decide : rAcc ≠ rScr) s'
-          (by dsimp only [s']; rw [sbUpd_ne _ (by decide), hs])
-        rw [show s' rF = List.replicate F true by dsimp only [s']; rw [sbUpd_ne _ (by decide), hf],
-          show s' rAcc = List.replicate accN true by dsimp only [s']; rw [sbUpd_ne _ (by decide), ha],
+        have ec := sb_copyWord (srFinNe rfl : rF ≠ rAcc) (srFinNe rfl : rF ≠ rScr) (srFinNe rfl : rAcc ≠ rScr) s'
+          (by dsimp only [s']; rw [srUpdNe rfl, hs])
+        rw [show s' rF = List.replicate F true by dsimp only [s']; rw [srUpdNe rfl, hf],
+          show s' rAcc = List.replicate accN true by dsimp only [s']; rw [srUpdNe rfl, ha],
           List.length_replicate, ← List.replicate_add] at ec
         have hrec := ih (F + accN) (sbUpd s' rAcc (List.replicate (F + accN) true))
-          (by dsimp only [s']; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hf])
-          (by dsimp only [s']; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hs])
-          (by dsimp only [s']; rw [sbUpd_ne _ (by decide), sbUpd_self]) (sbUpd_self _ _ _)
+          (by dsimp only [s']; rw [srUpdNe rfl, srUpdNe rfl, hf])
+          (by dsimp only [s']; rw [srUpdNe rfl, srUpdNe rfl, hs])
+          (by dsimp only [s']; rw [srUpdNe rfl, sbUpd_self]) (sbUpd_self _ _ _)
         have heq : sbUpd (sbUpd (sbUpd s' rAcc (List.replicate (F + accN) true)) rRem []) rAcc
             (List.replicate (n * F + (F + accN)) true) =
             sbUpd (sbUpd s rRem []) rAcc (List.replicate ((n + 1) * F + accN) true) := by
@@ -267,20 +269,19 @@ theorem sb_compileTableau (p : Program) (x : Word) (m T : Nat) (st : SBState 16)
           (sb_ifPop_true (by rw [hr, List.replicate_succ] : s rRem = true :: List.replicate n true)
             (sb_seq1 ec (sb_ret (1 : Fin 2) _))) hrec)
           (by simp only [Nat.add_mul, Nat.one_mul]; omega)
-  have eU1 := sb_copyWord (by decide : rM ≠ rAcc) (by decide : rM ≠ rScr) (by decide : rAcc ≠ rScr) s1 env0.hscr
-  rw [hs1_m, hs1_other rAcc (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
+  have eU1 := sb_copyWord (srFinNe rfl : rM ≠ rAcc) (srFinNe rfl : rM ≠ rScr) (srFinNe rfl : rAcc ≠ rScr) s1 env0.hscr
+  rw [hs1_m, srClean6 hs1_other rAcc rfl,
     List.length_replicate, List.append_nil] at eU1
-  have eU2 := sb_copyWord (by decide : rT ≠ rRem) (by decide : rT ≠ rScr) (by decide : rRem ≠ rScr)
-    (sbUpd s1 rAcc (List.replicate m true)) (by rw [sbUpd_ne _ (by decide), env0.hscr])
-  rw [sbUpd_ne _ (by decide), hs1_t, sbUpd_ne _ (by decide),
-    hs1_other rRem (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
+  have eU2 := sb_copyWord (srFinNe rfl : rT ≠ rRem) (srFinNe rfl : rT ≠ rScr) (srFinNe rfl : rRem ≠ rScr)
+    (sbUpd s1 rAcc (List.replicate m true)) (by rw [srUpdNe rfl, env0.hscr])
+  rw [srUpdNe rfl, hs1_t, srUpdNe rfl, srClean6 hs1_other rRem rfl,
     List.length_replicate, List.append_nil] at eU2
   have eU3 := sb_push rRem true (sbUpd (sbUpd s1 rAcc (List.replicate m true)) rRem (List.replicate T true))
   rw [sbUpd_self, sbUpd_override, ← List.replicate_succ] at eU3
   have eU4 := hAddF (T + 1) m (sbUpd (sbUpd s1 rAcc (List.replicate m true)) rRem (List.replicate (T + 1) true))
-    (by rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hs1_f])
-    (by rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), env0.hscr]) (sbUpd_self _ _ _)
-    (by rw [sbUpd_ne _ (by decide), sbUpd_self])
+    (by rw [srUpdNe rfl, srUpdNe rfl, hs1_f])
+    (by rw [srUpdNe rfl, srUpdNe rfl, env0.hscr]) (sbUpd_self _ _ _)
+    (by rw [srUpdNe rfl, sbUpd_self])
   have eU5 := sb_push rAcc false (sbUpd (sbUpd (sbUpd (sbUpd s1 rAcc (List.replicate m true))
     rRem (List.replicate (T + 1) true)) rRem []) rAcc (List.replicate ((T + 1) * F + m) true))
   let u0 := SATCertificate.unary (bmTableauVarCount p x m T)
@@ -293,9 +294,10 @@ theorem sb_compileTableau (p : Program) (x : Word) (m T : Nat) (st : SBState 16)
     · subst h1; simp [SATCertificate.unary, bmTableauVarCount, F, List.reverse_append,
         List.reverse_replicate, Nat.add_comm]
     by_cases h2 : r = rRem
-    · subst h2; simp [h1, hs1_other rRem (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]
+    · subst h2; simp [h1, srClean6 hs1_other rRem rfl]
     simp [h1, h2]] at eU5
-  have hB1 : (T + 1) * (7 * F + 7) ≤ 14 * N := by rw [Nat.mul_add]; nlinarith
+  have hB1 : (T + 1) * (7 * F + 7) ≤ 14 * N := by
+    rw [Nat.mul_add, Nat.mul_left_comm _ 7 F]; linarith only [hTF_le_N, hT_le_N]
   have eUnary : SB sbEmitVarUnary s1 0 (sbUpd s1 rAcc u0.reverse) (30 * N + 30) :=
     sb_weaken (sb_seq1 eU1 (sb_seq1 eU2 (sb_seq1 eU3 (sb_seq1 eU4 eU5)))) (by omega)
   -- Phase 3: emit body (conj headers, init slice, T step slices via rRem, accept slice).
@@ -332,22 +334,22 @@ theorem sb_compileTableau (p : Program) (x : Word) (m T : Nat) (st : SBState 16)
         have envS' : TabSliceEnv p x m T off s' := tabSliceEnv_upd_other envS (Or.inr (Or.inl rfl)) _
         have eC := emits_const [true, false] s' (s rAcc)
         rw [show sbUpd s' rAcc (s rAcc) = s' by
-          dsimp only [s']; rw [← sbUpd_ne s (by decide : rAcc ≠ rRem) (List.replicate n true),
+          dsimp only [s']; rw [← sbUpd_ne s (srFinNe rfl : rAcc ≠ rRem) (List.replicate n true),
             sbUpd_eq_self]] at eC
         have eS := emits_stepSlice p x m T off (by omega) s' envS' ([true, false].reverse ++ s rAcc)
         let sA := sbUpd s' rAcc
           ((encStepSliceWord p x.length m T off).reverse ++ ([true, false].reverse ++ s rAcc))
-        have eB := sb_copyWord (by decide : rF ≠ rBase) (by decide : rF ≠ rScr) (by decide : rBase ≠ rScr) sA
-          (by dsimp only [sA]; rw [sbUpd_ne _ (by decide), envS'.hscr])
-        rw [show sA rF = List.replicate F true by dsimp only [sA]; rw [sbUpd_ne _ (by decide), envS'.hf],
+        have eB := sb_copyWord (srFinNe rfl : rF ≠ rBase) (srFinNe rfl : rF ≠ rScr) (srFinNe rfl : rBase ≠ rScr) sA
+          (by dsimp only [sA]; rw [srUpdNe rfl, envS'.hscr])
+        rw [show sA rF = List.replicate F true by dsimp only [sA]; rw [srUpdNe rfl, envS'.hf],
           show sA rBase = List.replicate (sliceBase m F off) true by
-            dsimp only [sA]; rw [sbUpd_ne _ (by decide), envS'.hbase],
+            dsimp only [sA]; rw [srUpdNe rfl, envS'.hbase],
           List.length_replicate, ← List.replicate_add, Nat.add_comm F, ← sliceBase_succ] at eB
         let sN := sbUpd sA rBase (List.replicate (sliceBase m F (off + 1)) true)
         have envN : TabSliceEnv p x m T (off + 1) sN :=
           tabSliceEnv_upd_base (tabSliceEnv_upd_other envS' (Or.inr (Or.inr rfl)) _)
         have hrec := ih (off + 1) sN (by omega) envN
-          (by dsimp only [sN, sA, s']; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_self])
+          (by dsimp only [sN, sA, s']; rw [srUpdNe rfl, srUpdNe rfl, sbUpd_self])
         have heq : sbUpd (sbUpd (sbUpd sN rRem []) rBase (List.replicate (sliceBase m F T) true)) rAcc
             ((encAndPrefixWord ((List.range n).map fun k =>
               encStepSliceWord p x.length m T (off + 1 + k))).reverse ++ sN rAcc) =
@@ -355,10 +357,12 @@ theorem sb_compileTableau (p : Program) (x : Word) (m T : Nat) (st : SBState 16)
             ((encAndPrefixWord ((List.range (n + 1)).map fun k =>
               encStepSliceWord p x.length m T (off + k))).reverse ++ s rAcc) := by
           funext r; dsimp only [sN, sA, s', sbUpd]; by_cases h1 : r = rAcc
-          · subst h1; simp only [ite_true, (by decide : rAcc ≠ rBase), ite_false]
+          · subst h1; simp only [ite_true, (srFinNe rfl : rAcc ≠ rBase), ite_false]
             rw [List.range_succ_eq_map, List.map_cons, List.map_map]
             simp only [encAndPrefixWord, Function.comp_def, Nat.add_zero, List.reverse_append, List.append_assoc]
-            congr 1; congr 1; congr 1; apply List.map_congr_left; intro k _; congr 1; omega
+            rw [show (fun k => encStepSliceWord p x.length m T (off + 1 + k)) =
+              (fun k => encStepSliceWord p x.length m T (off + (k + 1))) from funext fun k =>
+                congrArg _ (Nat.add_right_comm off 1 k)]
           by_cases h2 : r = rBase; · subst h2; simp [h1]
           by_cases h3 : r = rRem; · subst h3; simp [h1, h2]
           simp [h1, h2, h3]
@@ -367,10 +371,9 @@ theorem sb_compileTableau (p : Program) (x : Word) (m T : Nat) (st : SBState 16)
           (sb_ifPop_true (by rw [hrem, List.replicate_succ] : s rRem = true :: List.replicate n true)
             (sb_seq1 eC (sb_seq1 eS (sb_seq1 eB (sb_ret (1 : Fin 2) sN))))) hrec)
           (by simp only [Nat.add_mul, Nat.one_mul, List.length_cons, List.length_nil]; omega)
-  have eRm := sb_copyWord (by decide : rT ≠ rRem) (by decide : rT ≠ rScr) (by decide : rRem ≠ rScr)
-    (sbUpd s1 rAcc wPre.reverse) (by rw [sbUpd_ne _ (by decide), env0.hscr])
-  rw [sbUpd_ne _ (by decide), hs1_t, sbUpd_ne _ (by decide),
-    hs1_other rRem (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
+  have eRm := sb_copyWord (srFinNe rfl : rT ≠ rRem) (srFinNe rfl : rT ≠ rScr) (srFinNe rfl : rRem ≠ rScr)
+    (sbUpd s1 rAcc wPre.reverse) (by rw [srUpdNe rfl, env0.hscr])
+  rw [srUpdNe rfl, hs1_t, srUpdNe rfl, srClean6 hs1_other rRem rfl,
     List.length_replicate, List.append_nil] at eRm
   let sLp0 := sbUpd (sbUpd s1 rAcc wPre.reverse) rRem (List.replicate T true)
   have envLp0 : TabSliceEnv p x m T 0 sLp0 :=
@@ -383,10 +386,10 @@ theorem sb_compileTableau (p : Program) (x : Word) (m T : Nat) (st : SBState 16)
         encStepSliceWord p x.length m T (0 + k))).reverse ++ sLp0 rAcc) =
       sbUpd sEnd rAcc ((wPre ++ encAndPrefixWord stepsWs).reverse) := by
     funext r; dsimp only [sEnd, sLp0, stepsWs, sbUpd]; by_cases h1 : r = rAcc
-    · subst h1; simp [(by decide : rAcc ≠ rRem), List.reverse_append]
+    · subst h1; simp [(srFinNe rfl : rAcc ≠ rRem), List.reverse_append]
     by_cases h2 : r = rBase; · subst h2; simp [h1]
     by_cases h3 : r = rRem
-    · subst h3; simp [h1, h2, hs1_other rRem (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]
+    · subst h3; simp [h1, h2, srClean6 hs1_other rRem rfl]
     simp [h1, h2, h3]
   rw [heqLp] at eLp
   have eEnd := emits_const [false, true, false, false] sEnd (wPre ++ encAndPrefixWord stepsWs).reverse
@@ -401,7 +404,10 @@ theorem sb_compileTableau (p : Program) (x : Word) (m T : Nat) (st : SBState 16)
   rw [hWordEq] at eAcc
   let sA0 := sbUpd sEnd rAcc (bmTableauWord p x m T).reverse
   have hB2 : T * (bmStepSliceBound p x.length m T + 7 * F + 10) + 2 * bmStepSliceBound p x.length m T ≤
-      (T + 2) * (bmStepSliceBound p x.length m T + 10 * F + 30) := by nlinarith
+      (T + 2) * (bmStepSliceBound p x.length m T + 10 * F + 30) := by
+    have ha := Nat.mul_le_mul_left T (by omega :
+      bmStepSliceBound p x.length m T + 7 * F + 10 ≤ bmStepSliceBound p x.length m T + 10 * F + 30)
+    rw [Nat.add_mul]; omega
   have eBody : SB (sbTabBody p) (sbUpd s1 rAcc u0.reverse) 0 sA0
       ((T + 2) * (bmStepSliceBound p x.length m T + 10 * F + 30) + 10 * N + 30) :=
     sb_weaken (sb_seq1 eHdr (sb_seq1 eInit (sb_seq1 (sb_seq1 eRm (sb_seq1 eLp eEnd)) eAcc)))
@@ -416,19 +422,19 @@ theorem sb_compileTableau (p : Program) (x : Word) (m T : Nat) (st : SBState 16)
   let sClr := sbUpd (fun _ => []) rAcc (bmTableauWord p x m T).reverse
   have hClrEq : sbUpd (sbUpd (sbUpd (sbUpd (sbUpd (sbUpd sA0 rX []) rM []) rT []) rW []) rF []) rBase [] = sClr := by
     funext r; dsimp only [sClr, sA0, sEnd, sbUpd]
-    by_cases h5 : r = rBase; · subst h5; simp [(by decide : rBase ≠ rAcc)]
-    by_cases h4 : r = rF; · subst h4; simp [h5, (by decide : rF ≠ rAcc)]
-    by_cases h3 : r = rW; · subst h3; simp [h5, h4, (by decide : rW ≠ rAcc)]
-    by_cases h2 : r = rT; · subst h2; simp [h5, h4, h3, (by decide : rT ≠ rAcc)]
-    by_cases h1 : r = rM; · subst h1; simp [h5, h4, h3, h2, (by decide : rM ≠ rAcc)]
-    by_cases h0 : r = rX; · subst h0; simp [h5, h4, h3, h2, h1, (by decide : rX ≠ rAcc)]
+    by_cases h5 : r = rBase; · subst h5; simp [(srFinNe rfl : rBase ≠ rAcc)]
+    by_cases h4 : r = rF; · subst h4; simp [h5, (srFinNe rfl : rF ≠ rAcc)]
+    by_cases h3 : r = rW; · subst h3; simp [h5, h4, (srFinNe rfl : rW ≠ rAcc)]
+    by_cases h2 : r = rT; · subst h2; simp [h5, h4, h3, (srFinNe rfl : rT ≠ rAcc)]
+    by_cases h1 : r = rM; · subst h1; simp [h5, h4, h3, h2, (srFinNe rfl : rM ≠ rAcc)]
+    by_cases h0 : r = rX; · subst h0; simp [h5, h4, h3, h2, h1, (srFinNe rfl : rX ≠ rAcc)]
     by_cases ha : r = rAcc; · subst ha; simp [h5, h4, h3, h2, h1, h0]
     simp [h5, h4, h3, h2, h1, h0, ha, hs1_other r h0 h1 h2 h3 h4 h5]
   rw [hClrEq] at eC6
-  have eRev := sb_revInto (by decide : rAcc ≠ rX) sClr
+  have eRev := sb_revInto (srFinNe rfl : rAcc ≠ rX) sClr
   rw [show sbUpd (sbUpd sClr rAcc []) rX ((sClr rAcc).reverse ++ sClr rX) =
       sbUpd (fun _ => []) rX (bmTableauWord p x m T) by
-    funext r; dsimp only [sClr, sbUpd]; by_cases h0 : r = rX; · subst h0; simp [(by decide : rX ≠ rAcc)]
+    funext r; dsimp only [sClr, sbUpd]; by_cases h0 : r = rX; · subst h0; simp [(srFinNe rfl : rX ≠ rAcc)]
     by_cases ha : r = rAcc; · subst ha; simp [h0]
     simp [h0, ha],
     show (sClr rAcc).length = (bmTableauWord p x m T).length by
@@ -439,17 +445,15 @@ theorem sb_compileTableau (p : Program) (x : Word) (m T : Nat) (st : SBState 16)
       (sbUpd (sbUpd (sbUpd (sbUpd sA0 rX []) rM []) rT []) rW [] rF).length = F ∧
       (sbUpd (sbUpd (sbUpd (sbUpd (sbUpd sA0 rX []) rM []) rT []) rW []) rF [] rBase).length = sliceBase m F T := by
     refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
-    · dsimp only [sA0, sEnd]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hs1_x]
-    · dsimp only [sA0, sEnd]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-        hs1_m, List.length_replicate]
-    · dsimp only [sA0, sEnd]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-        sbUpd_ne _ (by decide), hs1_t, List.length_replicate]
-    · dsimp only [sA0, sEnd]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-        sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hs1_w, List.length_replicate]
-    · dsimp only [sA0, sEnd]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-        sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hs1_f, List.length_replicate]
-    · dsimp only [sA0, sEnd]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-        sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_self, List.length_replicate]
+    · dsimp only [sA0, sEnd]; rw [srUpdNe rfl, srUpdNe rfl, hs1_x]
+    · dsimp only [sA0, sEnd]; rw [srUpdNe rfl, srUpdNe rfl, srUpdNe rfl, hs1_m, List.length_replicate]
+    · dsimp only [sA0, sEnd]; rw [srUpdNe rfl, srUpdNe rfl, srUpdNe rfl, srUpdNe rfl, hs1_t, List.length_replicate]
+    · dsimp only [sA0, sEnd]; rw [srUpdNe rfl, srUpdNe rfl, srUpdNe rfl,
+        srUpdNe rfl, srUpdNe rfl, hs1_w, List.length_replicate]
+    · dsimp only [sA0, sEnd]; rw [srUpdNe rfl, srUpdNe rfl, srUpdNe rfl,
+        srUpdNe rfl, srUpdNe rfl, srUpdNe rfl, hs1_f, List.length_replicate]
+    · dsimp only [sA0, sEnd]; rw [srUpdNe rfl, srUpdNe rfl, srUpdNe rfl,
+        srUpdNe rfl, srUpdNe rfl, srUpdNe rfl, sbUpd_self, List.length_replicate]
   have hLen := bmTableauWord_length_le p x m T
   have eFin : SB sbTabFinish
       sA0 0 (sbUpd (fun _ => []) rX (bmTableauWord p x m T))
@@ -3324,11 +3328,10 @@ theorem bmEvalRawFormula_inBM_P : InBM_P bmEvalRawFormulaPacket := by
     | none =>
         simp only [bmEvalRawFormulaPacket, hunp, Bool.false_eq_true, ↓reduceIte]
         obtain ⟨st1, hsb1, _⟩ := @sb_unpackPair_none 8 0 1 2 3
-          (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-          pkt st0 rfl (hst0 1 (by decide)) (hst0 2 (by decide)) (hst0 3 (by decide)) hunp
+          (srFinNe rfl) (srFinNe rfl) (srFinNe rfl) (srFinNe rfl) (srFinNe rfl) (srFinNe rfl)
+          pkt st0 rfl (hst0 1 (srNatNe rfl)) (hst0 2 (srNatNe rfl)) (hst0 3 (srNatNe rfl)) hunp
         refine ⟨st1, sb_weaken (sb_seq2_1 hsb1 (sb_ret (0 : Fin 2) st1)) ?_⟩
-        have : (pkt.length + 2) ^ 2 = pkt.length ^ 2 + 4 * pkt.length + 4 := by ring
-        nlinarith
+        have hsq := sr100Sq pkt.length; omega
     | some fw =>
         rcases fw with ⟨f_raw, z_wit⟩
         have hpkt_eq : pkt = pairProof f_raw z_wit := unpackPairProof_sound hunp
@@ -3336,33 +3339,29 @@ theorem bmEvalRawFormula_inBM_P : InBM_P bmEvalRawFormulaPacket := by
           rw [hpkt_eq]; simp [pairProof, SATCertificate.unary_length]; omega
         simp only [bmEvalRawFormulaPacket, hunp, bmEvalRawFormula]
         have eUnp := @sb_unpackPair_some 8 0 1 2 3
-          (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-          f_raw z_wit st0 hpkt_eq (hst0 1 (by decide)) (hst0 2 (by decide)) (hst0 3 (by decide))
+          (srFinNe rfl) (srFinNe rfl) (srFinNe rfl) (srFinNe rfl) (srFinNe rfl) (srFinNe rfl)
+          f_raw z_wit st0 hpkt_eq (hst0 1 (srNatNe rfl)) (hst0 2 (srNatNe rfl)) (hst0 3 (srNatNe rfl))
         rw [← hpkt_eq] at eUnp
         let s1 := sbUpd (sbUpd (sbUpd st0 0 []) 1 f_raw) 2 z_wit
         cases hpu : SATCertificate.parseUnary f_raw with
         | none =>
             simp only [Bool.false_eq_true, ↓reduceIte]
-            obtain ⟨s2, ep, _⟩ := @sb_parseUnary_none 8 1 4 3 (by decide) (by decide) (by decide)
-              s1 (by dsimp only [s1]; rw [sbUpd_ne _ (by decide), sbUpd_self]; exact hpu)
-              (by dsimp only [s1]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-                sbUpd_ne _ (by decide), hst0 3 (by decide)])
-            rw [show s1 1 = f_raw by dsimp only [s1]; rw [sbUpd_ne _ (by decide), sbUpd_self]] at ep
+            obtain ⟨s2, ep, _⟩ := @sb_parseUnary_none 8 1 4 3 (srFinNe rfl) (srFinNe rfl) (srFinNe rfl)
+              s1 (by dsimp only [s1]; rw [srUpdNe rfl, sbUpd_self]; exact hpu)
+              (by dsimp only [s1]; rw [srUpdNe rfl, srUpdNe rfl, srUpdNe rfl, hst0 3 (srNatNe rfl)])
+            rw [show s1 1 = f_raw by dsimp only [s1]; rw [srUpdNe rfl, sbUpd_self]] at ep
             refine ⟨s2, sb_weaken (sb_seq2_0 eUnp (sb_seq2_1 ep (sb_ret (0 : Fin 2) s2))) ?_⟩
-            have : (pkt.length + 2) ^ 2 = pkt.length ^ 2 + 4 * pkt.length + 4 := by ring
-            nlinarith
+            have hsq := sr100Sq pkt.length; omega
         | some nb =>
             rcases nb with ⟨n, body⟩
             have hfraw := parseUnary_eq_append hpu
             have hlen_f : f_raw.length = n + 1 + body.length := by
               have := congrArg List.length hfraw; simp [SATCertificate.unary] at this; omega
-            have ep := @sb_parseUnary_some 8 1 4 3 (by decide) (by decide) (by decide) n body s1
-              (by dsimp only [s1]; rw [sbUpd_ne _ (by decide), sbUpd_self]; exact hfraw)
-              (by dsimp only [s1]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-                sbUpd_ne _ (by decide), hst0 3 (by decide)])
+            have ep := @sb_parseUnary_some 8 1 4 3 (srFinNe rfl) (srFinNe rfl) (srFinNe rfl) n body s1
+              (by dsimp only [s1]; rw [srUpdNe rfl, sbUpd_self]; exact hfraw)
+              (by dsimp only [s1]; rw [srUpdNe rfl, srUpdNe rfl, srUpdNe rfl, hst0 3 (srNatNe rfl)])
             rw [show s1 4 = [] by
-              dsimp only [s1]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-                sbUpd_ne _ (by decide), hst0 4 (by decide)], List.append_nil] at ep
+              dsimp only [s1]; rw [srUpdNe rfl, srUpdNe rfl, srUpdNe rfl, hst0 4 (srNatNe rfl)], List.append_nil] at ep
             let s2 := sbUpd (sbUpd s1 1 body) 4 (List.replicate n true)
             -- Loop invariant for `.loop loopBody` matching `bmEvalRawRestrict`.
             have hLoop : ∀ (m : Nat) (w cur : Word) (s : SBState 8),
@@ -3391,7 +3390,7 @@ theorem bmEvalRawFormula_inBM_P : InBM_P bmEvalRawFormulaPacket := by
                   have hStepPop : ∀ {q : Fin 2} {sOut : SBState 8} {bd : Nat},
                       SB (stepWithBit b) sA q sOut bd → SB loopBody s q sOut (bd + 2) := fun hsb => by
                     have h2A : (sbUpd s 4 (List.replicate m true)) 2 = w := by
-                      rw [sbUpd_ne _ (by decide), h2]
+                      rw [srUpdNe rfl, h2]
                     cases w with
                     | nil =>
                         have hsAeq : sbUpd s 4 (List.replicate m true) = sA := by
@@ -3405,12 +3404,12 @@ theorem bmEvalRawFormula_inBM_P : InBM_P bmEvalRawFormulaPacket := by
                         · exact sb_weaken (sb_ifPop_true h4' (sb_ifPop_false h2A hsb)) (by omega)
                         · exact sb_weaken (sb_ifPop_true h4' (sb_ifPop_true h2A hsb)) (by omega)
                   have eWr := @sb_wordRestrictBody 8 b 1 5 6 7
-                    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) sA
-                    (by dsimp only [sA]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), h5])
-                    (by dsimp only [sA]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), h6])
-                    (by dsimp only [sA]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), h7])
+                    (srFinNe rfl) (srFinNe rfl) (srFinNe rfl) (srFinNe rfl) (srFinNe rfl) (srFinNe rfl) sA
+                    (by dsimp only [sA]; rw [srUpdNe rfl, srUpdNe rfl, h5])
+                    (by dsimp only [sA]; rw [srUpdNe rfl, srUpdNe rfl, h6])
+                    (by dsimp only [sA]; rw [srUpdNe rfl, srUpdNe rfl, h7])
                   rw [show sA 1 = cur by
-                    dsimp only [sA]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), h1]] at eWr
+                    dsimp only [sA]; rw [srUpdNe rfl, srUpdNe rfl, h1]] at eWr
                   have hbmEq : bmEvalRawRestrict (m + 1) w cur =
                       match wordRestrictBody b cur with
                       | none => none
@@ -3432,11 +3431,11 @@ theorem bmEvalRawFormula_inBM_P : InBM_P bmEvalRawFormulaPacket := by
                       simp only [hwr] at eWr ⊢
                       have hcur'_le := wordRestrictBody_length_le b cur cur' hwr
                       let sB := sbUpd (sbUpd (sbUpd (sbUpd sA 1 []) 5 cur') 6 []) 7 []
-                      have eR1 := sb_revInto (by decide : (5 : Fin 8) ≠ 6) sB
+                      have eR1 := sb_revInto (srFinNe rfl : (5 : Fin 8) ≠ 6) sB
                       rw [show sB 5 = cur' by simp [sB, sbUpd],
                         show sB 6 = [] by simp [sB, sbUpd], List.append_nil] at eR1
                       let sC := sbUpd (sbUpd sB 5 []) 6 cur'.reverse
-                      have eR2 := sb_revInto (by decide : (6 : Fin 8) ≠ 1) sC
+                      have eR2 := sb_revInto (srFinNe rfl : (6 : Fin 8) ≠ 1) sC
                       rw [show sC 6 = cur'.reverse from sbUpd_self _ _ _,
                         show sC 1 = [] by simp [sC, sB, sbUpd],
                         List.reverse_reverse, List.length_reverse, List.append_nil] at eR2
@@ -3465,28 +3464,29 @@ theorem bmEvalRawFormula_inBM_P : InBM_P bmEvalRawFormulaPacket := by
             simp only [bmEvalRawLoop_eq_restrict]
             have hL := hLoop n z_wit body s2 (sbUpd_self _ _ _)
               (by simp [s2, s1, sbUpd]) (by simp [s2, sbUpd])
-              (by simp [s2, s1, sbUpd, hst0 3 (by decide)]) (by simp [s2, s1, sbUpd, hst0 5 (by decide)])
-              (by simp [s2, s1, sbUpd, hst0 6 (by decide)]) (by simp [s2, s1, sbUpd, hst0 7 (by decide)])
+              (by simp [s2, s1, sbUpd, hst0 3 (srNatNe rfl)]) (by simp [s2, s1, sbUpd, hst0 5 (srNatNe rfl)])
+              (by simp [s2, s1, sbUpd, hst0 6 (srNatNe rfl)]) (by simp [s2, s1, sbUpd, hst0 7 (srNatNe rfl)])
             have hnb : n * (24 * body.length + 34) ≤ pkt.length * (24 * pkt.length + 34) :=
               Nat.mul_le_mul (by omega) (by omega)
-            have hsq : (pkt.length + 2) ^ 2 = pkt.length ^ 2 + 4 * pkt.length + 4 := by ring
+            have hsq := sr100Sq pkt.length
+            have hmul := le_trans hnb (srSqMul pkt.length)
             cases hres : bmEvalRawRestrict n z_wit body with
             | none =>
                 simp only [hres, Bool.false_eq_true, ↓reduceIte] at hL ⊢
                 obtain ⟨sEnd, eL, h3E⟩ := hL
                 refine ⟨_, sb_weaken (sb_seq2_0 eUnp (sb_seq2_0 ep
                   (sb_seq1 eL (sb_ifPop_true h3E (sb_ret (0 : Fin 2) _))))) ?_⟩
-                nlinarith
+                omega
             | some curEnd =>
                 simp only [hres] at hL ⊢
                 obtain ⟨sEnd, eL, h1E, hlE, h3E, h5E, h6E, h7E⟩ := hL
                 have eEv := @sb_evalFormula0 8 1 5 6 7
-                  (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+                  (srFinNe rfl) (srFinNe rfl) (srFinNe rfl) (srFinNe rfl) (srFinNe rfl) (srFinNe rfl)
                   sEnd h5E h6E h7E
                 rw [h1E] at eEv
                 refine ⟨_, sb_weaken (sb_seq2_0 eUnp (sb_seq2_0 ep
                   (sb_seq1 eL (sb_ifPop_empty h3E eEv)))) ?_⟩
-                nlinarith
+                omega
   rcases hp with ⟨p, ct, kt, hp⟩
   exact ⟨p, ct, kt, hp⟩
 

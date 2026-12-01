@@ -13,7 +13,7 @@ import PNP.StabbingPlanesLowerBounds
 # Grand Cutting Planes Real-Interpolation, Explicit Lower-Bound, & Random-SAT Atlas
 
 Synthesizes the full Pudlák (1997), Haken–Cook (1999), and Hrubeš–Pudlák (*FOCS 2017* /
-*J. ACM* 2018) Cutting Planes monotone real interpolation, unconditional monotone real-circuit
+`TR17-042`) Cutting Planes monotone real interpolation, unconditional monotone real-circuit
 lower bounds, and high-probability random `Θ(log n)`-CNF exponential Cutting Planes lower bounds,
 together with space/lifting/Stabbing Planes bridges across the verified proof-complexity stack:
 

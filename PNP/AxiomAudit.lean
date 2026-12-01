@@ -404,6 +404,7 @@ import PNP.HardMatrixIdentitiesF2IPS
 import PNP.HardMatrixIdentitiesIPS
 import PNP.HardMatrixIdentitiesIPSAndLA
 import PNP.HardnessVsRandomnessNW
+import PNP.HenkinDQBFAndDependencyCalc
 import PNP.HerbrandAndCutFreeLKCore
 import PNP.HeytingFPBinaryBridge
 import PNP.HeytingFPBinaryBridgeCore
@@ -696,10 +697,13 @@ import PNP.QBFSemanticLowerBoundGrandAtlas
 import PNP.QBFStrategyAndSeparations
 import PNP.QBFStrategyLowerBounds
 import PNP.QParityFregeForallRedUpperBound
+import PNP.QRATAndDQBFGrandAtlas
+import PNP.QRATSimulatesQEFAndSeparations
 import PNP.QuantifiedFregeBlockCombinators
 import PNP.QuantifiedFregeG0AndG1Star
 import PNP.QuantifiedFregeGCore
 import PNP.QuantifiedFregeGEquiv
+import PNP.QuantifiedRATProofSystemCore
 import PNP.QuasiPolyAC0FregeAndResPolylogWPHP
 import PNP.QuasiPolyAC0FregeAndResPolylogWPHPCore
 import PNP.ROABPAndEvalDimensionCore
