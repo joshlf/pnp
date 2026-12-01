@@ -65,6 +65,24 @@ private theorem mem_swap2 {α : Type} {a b x : α} (h : x ∈ [a, b]) : x ∈ [b
   rcases List.mem_cons.mp h with rfl | h'
   · exact List.mem_cons_of_mem _ List.mem_cons_self
   · rw [List.mem_singleton.mp h']; exact List.mem_cons_self
+private theorem cmfLe {a b : Nat} (h : Nat.ble a b = true) : a ≤ b := Nat.le_of_ble_eq_true h
+private theorem cmfDvd {k m : Nat} (h : Nat.mod m k = 0) : k ∣ m := Nat.dvd_of_mod_eq_zero h
+private theorem cmfNe23 : (2 : Nat) ≠ 3 := fun h => by cases h
+private theorem cmf_brB_steps {l S B : Nat} (hl : l ≤ S + 2)
+    (hB : (S + 2) * (20 * (S + 1) * (S + 1) * (S + 2) + 50) + 2 ≤ B) :
+    l * (20 * (S + 1) * (S + 1) * (S + 2) + 50) + 1 + 1 ≤ B :=
+  Nat.le_trans (Nat.add_le_add_right (Nat.mul_le_mul_right _ hl) 2) hB
+private theorem cmf_brB_steps1 {l S B : Nat} (hl : l ≤ S + 2)
+    (hB : (S + 2) * (20 * (S + 1) * (S + 1) * (S + 2) + 50) + 2 ≤ B) :
+    l * (20 * (S + 1) * (S + 1) * (S + 2) + 50) + 1 ≤ B :=
+  Nat.le_trans (by omega) (cmf_brB_steps hl hB)
+private theorem cmf_listSumSize_const_map {α : Type} {m n : Nat} (l : List α)
+    (g : α → AC0ModPFormula m n) (c : Nat) (hc : ∀ x, (g x).size = c) :
+    AC0ModPCircuit.size.listSumSize (l.map g) = l.length * c := by
+  induction l with
+  | nil => simp [AC0ModPCircuit.size.listSumSize]
+  | cons x xs ih => simp only [List.map_cons, AC0ModPCircuit.size.listSumSize, hc x, ih,
+      List.length_cons, Nat.add_mul, Nat.one_mul]; omega
 
 /-! ## Section 1: Composite-Modulus Soundness & Circuit Divisibility Translation (`k ∣ m`) -/
 
@@ -831,24 +849,13 @@ private theorem sim_modPExhaust_aux {k q n : Nat} (hk : 0 < k) (hq : 0 < q)
     dsimp only [Gsz]
     have := Nat.le_mul_of_pos_left (1 + AC0ModPCircuit.size.listSumSize fs') hq; omega
   have hallG_sz : AC0ModPCircuit.size.listSumSize allG = k * Gsz := by
-    have haux : ∀ l : List (Fin k),
-        AC0ModPCircuit.size.listSumSize (l.map fun r => modKInModMGate r fs') = l.length * Gsz := by
-      intro l; induction l with
-      | nil => simp [AC0ModPCircuit.size.listSumSize]
-      | cons r rs ih =>
-          simp only [List.map_cons, AC0ModPCircuit.size.listSumSize, hG_sz, ih, List.length_cons,
-            Nat.add_mul, Nat.one_mul]
-          dsimp only [Gsz]; omega
-    dsimp only [allG]; rw [haux, List.length_finRange]
+    dsimp only [allG]
+    rw [cmf_listSumSize_const_map _ _ Gsz (fun r => by dsimp only [Gsz]; exact hG_sz r),
+      List.length_finRange]
   have hgates_sz : ∀ l : List (Fin (k * q)),
       AC0ModPCircuit.size.listSumSize (l.map fun u => AC0ModPCircuit.modPGate u fs') =
-        l.length * (1 + AC0ModPCircuit.size.listSumSize fs') := by
-    intro l; induction l with
-    | nil => simp [AC0ModPCircuit.size.listSumSize]
-    | cons _ ls ih =>
-        simp only [List.map_cons, AC0ModPCircuit.size.listSumSize, AC0ModPCircuit.size, ih,
-          List.length_cons, Nat.add_mul, Nat.one_mul]
-        omega
+        l.length * (1 + AC0ModPCircuit.size.listSumSize fs') := fun l =>
+    cmf_listSumSize_const_map l _ _ (fun _ => rfl)
   have hallG_dp : AC0ModPCircuit.depth.listMaxDepth allG ≤ d :=
     AC0ModPCircuit.listMaxDepth_le _ _ fun φ hφ => by
       obtain ⟨r, _, rfl⟩ := List.mem_map.mp hφ
@@ -867,7 +874,8 @@ private theorem sim_modPExhaust_aux {k q n : Nat} (hk : 0 < k) (hq : 0 < q)
       Nat.mul_le_mul hl h1G_sz
     have h2 : k * Gsz ≤ (k * q) * Gsz := Nat.mul_le_mul_right Gsz (Nat.le_mul_of_pos_right k hq)
     have h3 : extL * Gsz ≤ 2 * Gsz := Nat.mul_le_mul_right Gsz hext
-    have htot : (2 * k * q + 4) * Gsz = (k * q) * Gsz + (k * q) * Gsz + 4 * Gsz := by ring
+    have htot : (2 * k * q + 4) * Gsz = (k * q) * Gsz + (k * q) * Gsz + 4 * Gsz := by
+      simp only [Nat.add_mul, Nat.mul_assoc]; omega
     dsimp only [Gsz] at hw htot h1 h2 h3 ⊢; omega
   induction us with
   | nil =>
@@ -920,14 +928,14 @@ private theorem sim_modPExhaust_aux {k q n : Nat} (hk : 0 < k) (hq : 0 < q)
               rw [listMaxDepth_append]
               have := hgates_dp us'; omega)
           (by dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize]
-              have hle := hseq_sz_le 1 us' (by decide) (by omega)
+              have hle := hseq_sz_le 1 us' (cmfLe rfl) (by omega)
               rw [Nat.one_mul] at hle
               omega)
       have hcut := modPDerives_cut g hcur hwk
         (by dsimp only [AC0ModPSequent.depth, AC0ModPCircuit.depth.listMaxDepth]
             rw [listMaxDepth_append]; have := hgates_dp us'; omega)
         (by dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize]
-            have hle := hseq_sz_le 0 us' (by decide) (by omega)
+            have hle := hseq_sz_le 0 us' (Nat.zero_le 2) (by omega)
             rw [Nat.zero_mul, Nat.zero_add] at hle
             omega)
       exact ih (by omega) (modPDerives_steps_le hcut (by omega))
@@ -1086,18 +1094,13 @@ private theorem sim_ac0ModK_step_in_modM {k q n d M : Nat} (hk : 0 < k) (hq : 0 
   | andR ks fs Γ Δ =>
       dsimp only [AC0ModPFregeStep.isValid] at hval
       simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at hval
-      have hall_av : ∀ f ∈ fs,
-          translateSeqModKToModM (q := q) ⟨Γ, f :: Δ⟩ ∈ prev.map translateSeqModKToModM := by
-        intro f hf
-        obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hf
-        have hjk : j < ks.length := by omega
-        have hzip : (ks[j]'hjk, fs[j]'hj) ∈ ks.zip fs := by
-          rw [List.mem_iff_getElem]; exact ⟨j, by simp [hjk, hj], by rw [List.getElem_zip]⟩
-        exact List.mem_map.mpr ⟨_, List.mem_of_getElem? (hval.2 _ hzip), rfl⟩
       have hSs := modPDerivesL_of_avail (hm := hm) (cnf := cnf) (d := 2 * d) (w := w)
         (Ss := fs.map fun f => translateSeqModKToModM (q := q) ⟨Γ, f :: Δ⟩) (fun S hS => by
           obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hS
-          exact hall_av f hf)
+          obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hf
+          have hjk : j < ks.length := by omega
+          exact List.mem_map.mpr ⟨_, List.mem_of_getElem? (hval.2 _ (List.mem_iff_getElem.mpr
+            ⟨j, by simp [hjk, hj], by rw [List.getElem_zip]⟩)), rfl⟩)
       refine modPDerives_steps_le
         (modPDerivesL_step (translateSeqModKToModM (q := q) ⟨Γ, .bigAnd fs :: Δ⟩) hSs
           (fun tr htr => ?_) htr_dp htr_sz) hB1
@@ -1130,18 +1133,13 @@ private theorem sim_ac0ModK_step_in_modM {k q n d M : Nat} (hk : 0 < k) (hq : 0 
   | orL ks fs Γ Δ =>
       dsimp only [AC0ModPFregeStep.isValid] at hval
       simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at hval
-      have hall_av : ∀ f ∈ fs,
-          translateSeqModKToModM (q := q) ⟨f :: Γ, Δ⟩ ∈ prev.map translateSeqModKToModM := by
-        intro f hf
-        obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hf
-        have hjk : j < ks.length := by omega
-        have hzip : (ks[j]'hjk, fs[j]'hj) ∈ ks.zip fs := by
-          rw [List.mem_iff_getElem]; exact ⟨j, by simp [hjk, hj], by rw [List.getElem_zip]⟩
-        exact List.mem_map.mpr ⟨_, List.mem_of_getElem? (hval.2 _ hzip), rfl⟩
       have hSs := modPDerivesL_of_avail (hm := hm) (cnf := cnf) (d := 2 * d) (w := w)
         (Ss := fs.map fun f => translateSeqModKToModM (q := q) ⟨f :: Γ, Δ⟩) (fun S hS => by
           obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hS
-          exact hall_av f hf)
+          obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hf
+          have hjk : j < ks.length := by omega
+          exact List.mem_map.mpr ⟨_, List.mem_of_getElem? (hval.2 _ (List.mem_iff_getElem.mpr
+            ⟨j, by simp [hjk, hj], by rw [List.getElem_zip]⟩)), rfl⟩)
       refine modPDerives_steps_le
         (modPDerivesL_step (translateSeqModKToModM (q := q) ⟨.bigOr fs :: Γ, Δ⟩) hSs
           (fun tr htr => ?_) htr_dp htr_sz) hB1
@@ -1221,6 +1219,11 @@ private theorem sim_ac0ModK_step_in_modM {k q n d M : Nat} (hk : 0 < k) (hq : 0 
         dsimp only [f', fs'] at *; omega
       have h1fs := Nat.le_mul_of_pos_left (1 + AC0ModPCircuit.size.listSumSize fs') hq
       have h1ffs := Nat.le_mul_of_pos_left (1 + (f'.size + AC0ModPCircuit.size.listSumSize fs')) hq
+      have hd1 := modKDisjuncts_listMaxDepth_le (prevMod hk r) fs'
+      have hd2 := modKDisjuncts_listMaxDepth_le r (f' :: fs')
+      dsimp only [AC0ModPCircuit.depth.listMaxDepth] at hd2
+      have hs1 := modKDisjuncts_listSumSize (prevMod hk r) fs'
+      have hs2 := modKDisjuncts_listSumSize r (f' :: fs')
       have hall := modPDerives_orL_all (hm := hm) (cnf := cnf)
         (avail := prev.map translateSeqModKToModM) (d := 2 * d) (w := w) (B := 3)
         (modKDisjuncts (q := q) (prevMod hk r) fs') [f'] [modKInModMGate r (f' :: fs')] (fun g hg => by
@@ -1249,21 +1252,15 @@ private theorem sim_ac0ModK_step_in_modM {k q n d M : Nat} (hk : 0 < k) (hq : 0 
                 dsimp only [AC0ModPCircuit.depth.listMaxDepth] at this; omega)
             (by dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize, AC0ModPCircuit.size]
                 rw [modKDisjuncts_listSumSize]; dsimp only [AC0ModPCircuit.size.listSumSize]; omega))
-        (by dsimp only [AC0ModPSequent.depth, AC0ModPCircuit.depth.listMaxDepth, AC0ModPCircuit.depth, modKInModMGate]
-            have h1 := modKDisjuncts_listMaxDepth_le (prevMod hk r) fs'
-            have h2 := modKDisjuncts_listMaxDepth_le r (f' :: fs')
-            dsimp only [AC0ModPCircuit.depth.listMaxDepth] at h2; omega)
-        (by dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize, AC0ModPCircuit.size, modKInModMGate]
-            rw [modKDisjuncts_listSumSize, modKDisjuncts_listSumSize]
-            dsimp only [AC0ModPCircuit.size.listSumSize]; omega)
+        (by dsimp only [AC0ModPSequent.depth, AC0ModPCircuit.depth.listMaxDepth,
+              AC0ModPCircuit.depth, modKInModMGate]; omega)
+        (by dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize,
+              AC0ModPCircuit.size, modKInModMGate] at hs1 hs2 ⊢; omega)
       have hfin := modPDerives_struct hall (fun _ hx => mem_swap2 hx) (fun _ hx => hx)
-        (by dsimp only [AC0ModPSequent.depth, AC0ModPCircuit.depth.listMaxDepth, AC0ModPCircuit.depth, modKInModMGate]
-            have h1 := modKDisjuncts_listMaxDepth_le (prevMod hk r) fs'
-            have h2 := modKDisjuncts_listMaxDepth_le r (f' :: fs')
-            dsimp only [AC0ModPCircuit.depth.listMaxDepth] at h2; omega)
-        (by dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize, AC0ModPCircuit.size, modKInModMGate]
-            rw [modKDisjuncts_listSumSize, modKDisjuncts_listSumSize]
-            dsimp only [AC0ModPCircuit.size.listSumSize]; omega)
+        (by dsimp only [AC0ModPSequent.depth, AC0ModPCircuit.depth.listMaxDepth,
+              AC0ModPCircuit.depth, modKInModMGate]; omega)
+        (by dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize,
+              AC0ModPCircuit.size, modKInModMGate] at hs1 hs2 ⊢; omega)
       have hlen : (modKDisjuncts (q := q) (prevMod hk r) fs').length = q := by simp [modKDisjuncts]
       rw [hlen] at hfin
       have hseq_eq : translateSeqModKToModM (q := q) ((AC0ModPFregeStep.modPStepTrueIn r f fs).sequent hk) =
@@ -1286,6 +1283,11 @@ private theorem sim_ac0ModK_step_in_modM {k q n d M : Nat} (hk : 0 < k) (hq : 0 
         dsimp only [f', fs'] at *; omega
       have h1fs := Nat.le_mul_of_pos_left (1 + AC0ModPCircuit.size.listSumSize fs') hq
       have h1ffs := Nat.le_mul_of_pos_left (1 + (f'.size + AC0ModPCircuit.size.listSumSize fs')) hq
+      have hd1 := modKDisjuncts_listMaxDepth_le r (f' :: fs')
+      have hd2 := modKDisjuncts_listMaxDepth_le (prevMod hk r) fs'
+      dsimp only [AC0ModPCircuit.depth.listMaxDepth] at hd1
+      have hs1 := modKDisjuncts_listSumSize r (f' :: fs')
+      have hs2 := modKDisjuncts_listSumSize (prevMod hk r) fs'
       have hall := modPDerives_orL_all (hm := hm) (cnf := cnf)
         (avail := prev.map translateSeqModKToModM) (d := 2 * d) (w := w) (B := 3)
         (modKDisjuncts (q := q) r (f' :: fs')) [f'] [modKInModMGate (prevMod hk r) fs'] (fun g hg => by
@@ -1311,21 +1313,15 @@ private theorem sim_ac0ModK_step_in_modM {k q n d M : Nat} (hk : 0 < k) (hq : 0 
                 have := modKDisjuncts_listMaxDepth_le (prevMod hk r) fs'; omega)
             (by dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize, AC0ModPCircuit.size]
                 rw [modKDisjuncts_listSumSize]; omega))
-        (by dsimp only [AC0ModPSequent.depth, AC0ModPCircuit.depth.listMaxDepth, AC0ModPCircuit.depth, modKInModMGate]
-            have h1 := modKDisjuncts_listMaxDepth_le r (f' :: fs')
-            have h2 := modKDisjuncts_listMaxDepth_le (prevMod hk r) fs'
-            dsimp only [AC0ModPCircuit.depth.listMaxDepth] at h1; omega)
-        (by dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize, AC0ModPCircuit.size, modKInModMGate]
-            rw [modKDisjuncts_listSumSize, modKDisjuncts_listSumSize]
-            dsimp only [AC0ModPCircuit.size.listSumSize]; omega)
+        (by dsimp only [AC0ModPSequent.depth, AC0ModPCircuit.depth.listMaxDepth,
+              AC0ModPCircuit.depth, modKInModMGate]; omega)
+        (by dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize,
+              AC0ModPCircuit.size, modKInModMGate] at hs1 hs2 ⊢; omega)
       have hfin := modPDerives_struct hall (fun _ hx => mem_swap2 hx) (fun _ hx => hx)
-        (by dsimp only [AC0ModPSequent.depth, AC0ModPCircuit.depth.listMaxDepth, AC0ModPCircuit.depth, modKInModMGate]
-            have h1 := modKDisjuncts_listMaxDepth_le r (f' :: fs')
-            have h2 := modKDisjuncts_listMaxDepth_le (prevMod hk r) fs'
-            dsimp only [AC0ModPCircuit.depth.listMaxDepth] at h1; omega)
-        (by dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize, AC0ModPCircuit.size, modKInModMGate]
-            rw [modKDisjuncts_listSumSize, modKDisjuncts_listSumSize]
-            dsimp only [AC0ModPCircuit.size.listSumSize]; omega)
+        (by dsimp only [AC0ModPSequent.depth, AC0ModPCircuit.depth.listMaxDepth,
+              AC0ModPCircuit.depth, modKInModMGate]; omega)
+        (by dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize,
+              AC0ModPCircuit.size, modKInModMGate] at hs1 hs2 ⊢; omega)
       have hlen : (modKDisjuncts (q := q) r (f' :: fs')).length = q := by simp [modKDisjuncts]
       rw [hlen] at hfin
       have hseq_eq : translateSeqModKToModM (q := q) ((AC0ModPFregeStep.modPStepTrueOut r f fs).sequent hk) =
@@ -1348,6 +1344,12 @@ private theorem sim_ac0ModK_step_in_modM {k q n d M : Nat} (hk : 0 < k) (hq : 0 
         dsimp only [f', fs'] at *; omega
       have h1fs := Nat.le_mul_of_pos_left (1 + AC0ModPCircuit.size.listSumSize fs') hq
       have h1ffs := Nat.le_mul_of_pos_left (1 + (f'.size + AC0ModPCircuit.size.listSumSize fs')) hq
+      have hd1 := modKDisjuncts_listMaxDepth_le r fs'
+      have hd2 := modKDisjuncts_listMaxDepth_le r (f' :: fs')
+      dsimp only [AC0ModPCircuit.depth.listMaxDepth] at hd2
+      have hs1 := modKDisjuncts_listSumSize r fs'
+      have hs2 := modKDisjuncts_listSumSize r (f' :: fs')
+      dsimp only [AC0ModPCircuit.size.listSumSize] at hs2
       have hall := modPDerives_orL_all (hm := hm) (cnf := cnf)
         (avail := prev.map translateSeqModKToModM) (d := 2 * d) (w := w) (B := 4)
         (modKDisjuncts (q := q) r fs') [] [f', modKInModMGate r (f' :: fs')] (fun g hg => by
@@ -1368,26 +1370,17 @@ private theorem sim_ac0ModK_step_in_modM {k q n d M : Nat} (hk : 0 < k) (hq : 0 
           have hmem' : AC0ModPCircuit.modPGate (liftModKResidue r t) (f' :: fs') ∈
               modKDisjuncts r (f' :: fs') := List.mem_map.mpr ⟨t, List.mem_finRange t, rfl⟩
           have hor := modPDerives_orR_mem hmem' hsw1
-            (by dsimp only [AC0ModPSequent.depth, AC0ModPCircuit.depth.listMaxDepth, AC0ModPCircuit.depth]
-                have := modKDisjuncts_listMaxDepth_le r (f' :: fs')
-                dsimp only [AC0ModPCircuit.depth.listMaxDepth] at this; omega)
-            (by dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize, AC0ModPCircuit.size]
-                rw [modKDisjuncts_listSumSize]; dsimp only [AC0ModPCircuit.size.listSumSize]; omega)
+            (by dsimp only [AC0ModPSequent.depth, AC0ModPCircuit.depth.listMaxDepth, AC0ModPCircuit.depth]; omega)
+            (by dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize, AC0ModPCircuit.size] at hs2 ⊢; omega)
           exact modPDerives_struct hor (fun _ hx => hx) (fun _ hx => mem_swap2 hx)
             (by dsimp only [AC0ModPSequent.depth, AC0ModPCircuit.depth.listMaxDepth,
-                  AC0ModPCircuit.depth, modKInModMGate]
-                have := modKDisjuncts_listMaxDepth_le r (f' :: fs')
-                dsimp only [AC0ModPCircuit.depth.listMaxDepth] at this; omega)
+                  AC0ModPCircuit.depth, modKInModMGate]; omega)
             (by dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize,
-                  AC0ModPCircuit.size, modKInModMGate]
-                rw [modKDisjuncts_listSumSize]; dsimp only [AC0ModPCircuit.size.listSumSize]; omega))
-        (by dsimp only [AC0ModPSequent.depth, AC0ModPCircuit.depth.listMaxDepth, AC0ModPCircuit.depth, modKInModMGate]
-            have h1 := modKDisjuncts_listMaxDepth_le r fs'
-            have h2 := modKDisjuncts_listMaxDepth_le r (f' :: fs')
-            dsimp only [AC0ModPCircuit.depth.listMaxDepth] at h2; omega)
-        (by dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize, AC0ModPCircuit.size, modKInModMGate]
-            rw [modKDisjuncts_listSumSize, modKDisjuncts_listSumSize]
-            dsimp only [AC0ModPCircuit.size.listSumSize]; omega)
+                  AC0ModPCircuit.size, modKInModMGate] at hs2 ⊢; omega))
+        (by dsimp only [AC0ModPSequent.depth, AC0ModPCircuit.depth.listMaxDepth,
+              AC0ModPCircuit.depth, modKInModMGate]; omega)
+        (by dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize,
+              AC0ModPCircuit.size, modKInModMGate] at hs1 hs2 ⊢; omega)
       have hlen : (modKDisjuncts (q := q) r fs').length = q := by simp [modKDisjuncts]
       rw [hlen] at hall
       have hseq_eq : translateSeqModKToModM (q := q) ((AC0ModPFregeStep.modPStepFalseIn r f fs).sequent hk) =
@@ -1410,6 +1403,12 @@ private theorem sim_ac0ModK_step_in_modM {k q n d M : Nat} (hk : 0 < k) (hq : 0 
         dsimp only [f', fs'] at *; omega
       have h1fs := Nat.le_mul_of_pos_left (1 + AC0ModPCircuit.size.listSumSize fs') hq
       have h1ffs := Nat.le_mul_of_pos_left (1 + (f'.size + AC0ModPCircuit.size.listSumSize fs')) hq
+      have hd1 := modKDisjuncts_listMaxDepth_le r (f' :: fs')
+      have hd2 := modKDisjuncts_listMaxDepth_le r fs'
+      dsimp only [AC0ModPCircuit.depth.listMaxDepth] at hd1
+      have hs1 := modKDisjuncts_listSumSize r (f' :: fs')
+      have hs2 := modKDisjuncts_listSumSize r fs'
+      dsimp only [AC0ModPCircuit.size.listSumSize] at hs1
       have hall := modPDerives_orL_all (hm := hm) (cnf := cnf)
         (avail := prev.map translateSeqModKToModM) (d := 2 * d) (w := w) (B := 4)
         (modKDisjuncts (q := q) r (f' :: fs')) [] [f', modKInModMGate r fs'] (fun g hg => by
@@ -1430,24 +1429,17 @@ private theorem sim_ac0ModK_step_in_modM {k q n d M : Nat} (hk : 0 < k) (hq : 0 
           have hmem' : AC0ModPCircuit.modPGate (liftModKResidue r t) fs' ∈
               modKDisjuncts r fs' := List.mem_map.mpr ⟨t, List.mem_finRange t, rfl⟩
           have hor := modPDerives_orR_mem hmem' hsw1
-            (by dsimp only [AC0ModPSequent.depth, AC0ModPCircuit.depth.listMaxDepth, AC0ModPCircuit.depth]
-                have := modKDisjuncts_listMaxDepth_le r fs'; omega)
-            (by dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize, AC0ModPCircuit.size]
-                rw [modKDisjuncts_listSumSize]; omega)
+            (by dsimp only [AC0ModPSequent.depth, AC0ModPCircuit.depth.listMaxDepth, AC0ModPCircuit.depth]; omega)
+            (by dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize, AC0ModPCircuit.size] at hs2 ⊢; omega)
           exact modPDerives_struct hor (fun _ hx => hx) (fun _ hx => mem_swap2 hx)
             (by dsimp only [AC0ModPSequent.depth, AC0ModPCircuit.depth.listMaxDepth,
-                  AC0ModPCircuit.depth, modKInModMGate]
-                have := modKDisjuncts_listMaxDepth_le r fs'; omega)
+                  AC0ModPCircuit.depth, modKInModMGate]; omega)
             (by dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize,
-                  AC0ModPCircuit.size, modKInModMGate]
-                rw [modKDisjuncts_listSumSize]; omega))
-        (by dsimp only [AC0ModPSequent.depth, AC0ModPCircuit.depth.listMaxDepth, AC0ModPCircuit.depth, modKInModMGate]
-            have h1 := modKDisjuncts_listMaxDepth_le r (f' :: fs')
-            have h2 := modKDisjuncts_listMaxDepth_le r fs'
-            dsimp only [AC0ModPCircuit.depth.listMaxDepth] at h1; omega)
-        (by dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize, AC0ModPCircuit.size, modKInModMGate]
-            rw [modKDisjuncts_listSumSize, modKDisjuncts_listSumSize]
-            dsimp only [AC0ModPCircuit.size.listSumSize]; omega)
+                  AC0ModPCircuit.size, modKInModMGate] at hs2 ⊢; omega))
+        (by dsimp only [AC0ModPSequent.depth, AC0ModPCircuit.depth.listMaxDepth,
+              AC0ModPCircuit.depth, modKInModMGate]; omega)
+        (by dsimp only [AC0ModPSequent.size, AC0ModPCircuit.size.listSumSize,
+              AC0ModPCircuit.size, modKInModMGate] at hs1 hs2 ⊢; omega)
       have hlen : (modKDisjuncts (q := q) r (f' :: fs')).length = q := by simp [modKDisjuncts]
       rw [hlen] at hall
       have hseq_eq : translateSeqModKToModM (q := q) ((AC0ModPFregeStep.modPStepFalseOut r f fs).sequent hk) =
@@ -1552,26 +1544,12 @@ private theorem sim_ac0ModK_step_in_modM {k q n d M : Nat} (hk : 0 < k) (hq : 0 
         have h1 : AC0ModPCircuit.size.listSumSize
             ((List.finRange (k * q)).map fun u => AC0ModPCircuit.modPGate u fs') =
             (k * q) * (1 + AC0ModPCircuit.size.listSumSize fs') := by
-          have haux : ∀ l : List (Fin (k * q)),
-              AC0ModPCircuit.size.listSumSize (l.map fun u => AC0ModPCircuit.modPGate u fs') =
-                l.length * (1 + AC0ModPCircuit.size.listSumSize fs') := by
-            intro l; induction l with
-            | nil => simp [AC0ModPCircuit.size.listSumSize]
-            | cons _ ls ih =>
-                simp only [List.map_cons, AC0ModPCircuit.size.listSumSize, AC0ModPCircuit.size, ih,
-                  List.length_cons, Nat.add_mul, Nat.one_mul]; omega
-          rw [haux, List.length_finRange]
+          rw [cmf_listSumSize_const_map (List.finRange (k * q))
+            (fun u => AC0ModPCircuit.modPGate u fs') _ (fun _ => rfl), List.length_finRange]; rfl
         have h2 : AC0ModPCircuit.size.listSumSize allG =
             k * (1 + q * (1 + AC0ModPCircuit.size.listSumSize fs')) := by
-          have haux : ∀ l : List (Fin k),
-              AC0ModPCircuit.size.listSumSize (l.map fun r => modKInModMGate r fs') =
-                l.length * (1 + q * (1 + AC0ModPCircuit.size.listSumSize fs')) := by
-            intro l; induction l with
-            | nil => simp [AC0ModPCircuit.size.listSumSize]
-            | cons r rs ih =>
-                simp only [List.map_cons, AC0ModPCircuit.size.listSumSize, modKInModMGate_size, ih,
-                  List.length_cons, Nat.add_mul, Nat.one_mul]; omega
-          dsimp only [allG]; rw [haux, List.length_finRange]
+          dsimp only [allG]
+          rw [cmf_listSumSize_const_map _ _ _ (fun r => modKInModMGate_size r fs'), List.length_finRange]
         rw [h1, h2]
         have h1G : 1 + AC0ModPCircuit.size.listSumSize fs' ≤
             1 + q * (1 + AC0ModPCircuit.size.listSumSize fs') := by
@@ -1582,7 +1560,8 @@ private theorem sim_ac0ModK_step_in_modM {k q n d M : Nat} (hk : 0 < k) (hq : 0 
         have htot : (2 * k * q + 4) * (1 + q * (1 + AC0ModPCircuit.size.listSumSize fs')) =
             (k * q) * (1 + q * (1 + AC0ModPCircuit.size.listSumSize fs')) +
             (k * q) * (1 + q * (1 + AC0ModPCircuit.size.listSumSize fs')) +
-            4 * (1 + q * (1 + AC0ModPCircuit.size.listSumSize fs')) := by ring
+            4 * (1 + q * (1 + AC0ModPCircuit.size.listSumSize fs')) := by
+          simp only [Nat.add_mul, Nat.mul_assoc]; omega
         omega
       have hexh0 := modPDerives_of_step (hm := hm) (cnf := cnf)
         (avail := prev.map translateSeqModKToModM) (d := 2 * d) (w := w)
@@ -1757,7 +1736,7 @@ theorem ac0ModM_p_simulates_divisor_mul (k q d : Nat) (hk : 0 < k) (hq : 0 < q) 
     omega
   have hprod := Nat.mul_le_mul hsteps_le hw_le
   have hZ2 : 1 ≤ Z ^ 2 := Nat.pow_pos hZ1
-  have hrhs : (B + 1) * Z * (C_sz * Z) = (B + 1) * C_sz * Z ^ 2 := by ring
+  have hrhs : (B + 1) * Z * (C_sz * Z) = (B + 1) * C_sz * Z ^ 2 := by rw [Nat.pow_two]; ac_rfl
   rw [hrhs] at hprod
   have hfin : (π.steps.length * B + 1) * ((2 * k * q + 6) * M + 16) + 1 ≤
       ((B + 1) * C_sz + 1) * Z ^ 2 := by
@@ -1776,15 +1755,15 @@ theorem ac0ModM_p_simulates_divisor {k m : Nat} (d : Nat) (hk : 0 < k) (hm : 0 <
 
 /-- `AC⁰[6]-Frege` `p`-simulates `AC⁰[2]-Frege` (`2 ∣ 6`). -/
 theorem ac0Mod6_p_simulates_ac0Mod2 (d : Nat) :
-    PSimulates (ac0ModPFregeSystem 6 (2 * d) (by decide))
+    PSimulates (ac0ModPFregeSystem 6 (2 * d) (Nat.zero_lt_succ 5))
       (ac0ModPFregeSystem 2 d Nat.zero_lt_two) :=
-  ac0ModM_p_simulates_divisor d Nat.zero_lt_two (by decide) (by decide)
+  ac0ModM_p_simulates_divisor d Nat.zero_lt_two (Nat.zero_lt_succ 5) (cmfDvd rfl)
 
 /-- `AC⁰[6]-Frege` `p`-simulates `AC⁰[3]-Frege` (`3 ∣ 6`). -/
 theorem ac0Mod6_p_simulates_ac0Mod3 (d : Nat) :
-    PSimulates (ac0ModPFregeSystem 6 (2 * d) (by decide))
-      (ac0ModPFregeSystem 3 d (by decide)) :=
-  ac0ModM_p_simulates_divisor d (by decide) (by decide) (by decide)
+    PSimulates (ac0ModPFregeSystem 6 (2 * d) (Nat.zero_lt_succ 5))
+      (ac0ModPFregeSystem 3 d (Nat.zero_lt_succ 2)) :=
+  ac0ModM_p_simulates_divisor d (Nat.zero_lt_succ 2) (Nat.zero_lt_succ 5) (cmfDvd rfl)
 
 /-- Depth monotonicity of `ac0ModPFregeSystem` as a `PSimulates` relation. -/
 theorem ac0ModM_p_simulates_mono {m d₁ d₂ : Nat} (hm : 0 < m) (hd : d₁ ≤ d₂) :
@@ -1797,25 +1776,25 @@ theorem ac0ModM_p_simulates_mono {m d₁ d₂ : Nat} (hm : 0 < m) (hd : d₁ ≤
 for every `d ≥ 2`, `ac0ModPFregeSystem 6 d _` strictly `p`-dominates `ac0PKFregeSystem d`,
 `ac0FregeSystem d`, and `dagResSystem`. -/
 theorem ac0Mod6_strictly_p_dominates_ac0PKFrege (d : Nat) (hd : 2 ≤ d) :
-    StrictPSimulates (ac0ModPFregeSystem 6 d (by decide)) (ac0PKFregeSystem d) := by
-  refine ⟨ac0ModPFrege_p_simulates_ac0PKFrege 6 d (by decide), fun hsim => ?_⟩
-  have h2_to_6 : PSimulates (ac0ModPFregeSystem 6 d (by decide))
+    StrictPSimulates (ac0ModPFregeSystem 6 d (Nat.zero_lt_succ 5)) (ac0PKFregeSystem d) := by
+  refine ⟨ac0ModPFrege_p_simulates_ac0PKFrege 6 d (Nat.zero_lt_succ 5), fun hsim => ?_⟩
+  have h2_to_6 : PSimulates (ac0ModPFregeSystem 6 d (Nat.zero_lt_succ 5))
       (ac0ModPFregeSystem 2 1 Nat.zero_lt_two) :=
-    psimulates_trans (ac0ModM_p_simulates_mono (by decide) hd) (ac0Mod6_p_simulates_ac0Mod2 1)
+    psimulates_trans (ac0ModM_p_simulates_mono (Nat.zero_lt_succ 5) hd) (ac0Mod6_p_simulates_ac0Mod2 1)
   exact ac0PKFrege_cannot_p_simulate_ac0ModP2 d 1 (Nat.le_refl 1)
     (psimulates_trans hsim h2_to_6)
 
 /-- Unconditional strict separation `ac0FregeSystem d ⊊_p ac0ModPFregeSystem 6 d` (`2 ≤ d`). -/
 theorem ac0Mod6_strictly_p_dominates_ac0Frege (d : Nat) (hd : 2 ≤ d) :
-    StrictPSimulates (ac0ModPFregeSystem 6 d (by decide)) (ac0FregeSystem d) :=
-  ⟨ac0ModPFrege_p_simulates_ac0Frege 6 d (by decide), fun h =>
+    StrictPSimulates (ac0ModPFregeSystem 6 d (Nat.zero_lt_succ 5)) (ac0FregeSystem d) :=
+  ⟨ac0ModPFrege_p_simulates_ac0Frege 6 d (Nat.zero_lt_succ 5), fun h =>
     (ac0Mod6_strictly_p_dominates_ac0PKFrege d hd).2
       (psimulates_trans (ac0PKFrege_p_simulates_ac0Frege d) h)⟩
 
 /-- Unconditional strict separation `DAGRes ⊊_p AC⁰[6]-Frege` (`2 ≤ d`). -/
 theorem ac0Mod6_strictly_p_dominates_dagRes (d : Nat) (hd : 2 ≤ d) :
-    StrictPSimulates (ac0ModPFregeSystem 6 d (by decide)) dagResSystem :=
-  ⟨ac0ModPFrege_p_simulates_dagRes 6 d (by decide) (by omega), fun h =>
+    StrictPSimulates (ac0ModPFregeSystem 6 d (Nat.zero_lt_succ 5)) dagResSystem :=
+  ⟨ac0ModPFrege_p_simulates_dagRes 6 d (Nat.zero_lt_succ 5) (by omega), fun h =>
     (ac0Mod6_strictly_p_dominates_ac0PKFrege d hd).2
       (psimulates_trans (ac0PKFrege_p_simulates_dagRes_ge (by omega)) h)⟩
 
@@ -1824,31 +1803,31 @@ theorem ac0Mod6_strictly_p_dominates_dagRes (d : Nat) (hd : 2 ≤ d) :
 cyclic `MOD_2` Tseitin/Partition contradictions and cyclic `MOD_3` Tseitin/Partition contradictions. -/
 theorem ac0Mod6_poly_refutes_mod2_and_mod3 (d : Nat) (hd : 2 ≤ d) :
     (∀ m : Nat,
-      Nonempty (AC0ModPFregeRefutation 6 (by decide)
+      Nonempty (AC0ModPFregeRefutation 6 (Nat.zero_lt_succ 5)
         (modPTseitinCNF Nat.zero_lt_two (cyclicModPHypergraph 2 m Nat.zero_lt_two)
           (cyclicModPCharge 2 m Nat.zero_lt_two)) d) ∧
-      Nonempty (AC0ModPFregeRefutation 6 (by decide)
+      Nonempty (AC0ModPFregeRefutation 6 (Nat.zero_lt_succ 5)
         (modPPartitionCNF (cycleModPPartitionSpec 2 m Nat.zero_lt_two)) d)) ∧
     (∀ m : Nat,
-      Nonempty (AC0ModPFregeRefutation 6 (by decide)
-        (modPTseitinCNF (by decide : 0 < 3) (cyclicModPHypergraph 3 m (by decide))
-          (cyclicModPCharge 3 m (by decide))) d) ∧
-      Nonempty (AC0ModPFregeRefutation 6 (by decide)
-        (modPPartitionCNF (cycleModPPartitionSpec 3 m (by decide))) d)) := by
+      Nonempty (AC0ModPFregeRefutation 6 (Nat.zero_lt_succ 5)
+        (modPTseitinCNF (Nat.zero_lt_succ 2 : 0 < 3) (cyclicModPHypergraph 3 m (Nat.zero_lt_succ 2))
+          (cyclicModPCharge 3 m (Nat.zero_lt_succ 2))) d) ∧
+      Nonempty (AC0ModPFregeRefutation 6 (Nat.zero_lt_succ 5)
+        (modPPartitionCNF (cycleModPPartitionSpec 3 m (Nat.zero_lt_succ 2))) d)) := by
   obtain ⟨_, _, hsim2⟩ := psimulates_trans
-    (ac0ModM_p_simulates_mono (m := 6) (by decide) hd) (ac0Mod6_p_simulates_ac0Mod2 1)
+    (ac0ModM_p_simulates_mono (m := 6) (Nat.zero_lt_succ 5) hd) (ac0Mod6_p_simulates_ac0Mod2 1)
   obtain ⟨_, _, hsim3⟩ := psimulates_trans
-    (ac0ModM_p_simulates_mono (m := 6) (by decide) hd) (ac0Mod6_p_simulates_ac0Mod3 1)
+    (ac0ModM_p_simulates_mono (m := 6) (Nat.zero_lt_succ 5) hd) (ac0Mod6_p_simulates_ac0Mod3 1)
   refine ⟨fun m => ?_, fun m => ?_⟩
   · have ht := (cyclicModPTseitin_ac0ModPFrege_poly_refutation (p := 2) (m := m) (d := 1)
-      (by decide) (Nat.le_refl 1)).1
+      (Nat.le_refl 2) (Nat.le_refl 1)).1
     have hp := (cycleModPPartition_ac0ModPFrege_poly_refutation (p := 2) (m := m) (d := 1)
-      (by decide) (Nat.le_refl 1)).1
+      (Nat.le_refl 2) (Nat.le_refl 1)).1
     exact ⟨⟨(hsim2 ht).choose⟩, ⟨(hsim2 hp).choose⟩⟩
   · have ht := (cyclicModPTseitin_ac0ModPFrege_poly_refutation (p := 3) (m := m) (d := 1)
-      (by decide) (Nat.le_refl 1)).1
+      (Nat.le_succ 2) (Nat.le_refl 1)).1
     have hp := (cycleModPPartition_ac0ModPFrege_poly_refutation (p := 3) (m := m) (d := 1)
-      (by decide) (Nat.le_refl 1)).1
+      (Nat.le_succ 2) (Nat.le_refl 1)).1
     exact ⟨⟨(hsim3 ht).choose⟩, ⟨(hsim3 hp).choose⟩⟩
 
 /-! ## Section 3: Composite Bounded Arithmetic `V⁰[m]`, `V⁰[k] ⊆ V⁰[m]`, and `V⁰[p], V⁰[q] ⊊ V⁰[p·q]` -/
@@ -2117,8 +2096,8 @@ theorem v0Mod2_and_v0Mod3_strictly_below_v0Mod6 :
       satSigmaB0TC0 ρ σ (modPToTC0 6 φ) = satSigmaB0ModP ρ σ φ) := by
   have : Fact (Nat.Prime 2) := ⟨Nat.prime_two⟩
   have : Fact (Nat.Prime 3) := ⟨Nat.prime_three⟩
-  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := v0ModP_strictly_below_v0ModPQ 2 3 (by decide)
-  exact ⟨h1, h2, h3, h4, h5, h6, fun φ ρ σ => satSigmaB0TC0_modPToTC0 (by decide) σ φ ρ⟩
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := v0ModP_strictly_below_v0ModPQ 2 3 cmfNe23
+  exact ⟨h1, h2, h3, h4, h5, h6, fun φ ρ σ => satSigmaB0TC0_modPToTC0 (cmfLe rfl) σ φ ρ⟩
 
 /-! ## Section 4: Universal Constant-Depth Threshold Simulation `AC⁰[m]-Frege ≤_p TC⁰-Frege` -/
 
@@ -2129,12 +2108,15 @@ local macro "cmf_pkt_depth" : tactic =>
   `(tactic| (
     (try simp only [PKTSequent.depth, PKTFormula.depth, PKTFormula.depth.maxDepth,
       PKTFormula.maxDepth_append, depth_exFormula, depth_majFormula,
-      cmf_max_add, cmf_k_add_max, Nat.max_le] at *)
-    (repeat' refine And.intro ?_ ?_) <;> first | assumption | exact Nat.zero_le _ | omega))
+      cmf_max_add, cmf_k_add_max, Nat.max_le])
+    (repeat' refine And.intro ?_ ?_) <;> first | exact Nat.zero_le _ | omega))
 
 local macro "cmf_pkt_size" : tactic =>
-  `(tactic| ((try simp only [PKTSequent.size, PKTFormula.size, PKTFormula.size.sumSize,
-      PKTFormula.sumSize_append, size_exFormula, size_majFormula] at *); omega))
+  `(tactic| (
+    (try simp only [PKTFormula.size.sumSize] at hw)
+    (try simp only [PKTSequent.size, PKTFormula.size, PKTFormula.size.sumSize,
+      PKTFormula.sumSize_append, size_exFormula, size_majFormula])
+    omega))
 
 /-- Disjunct list of exact-count formulas `Ex_j(fs)` for `j ≤ fs.length` with `j % m = r.val`. -/
 def modMPKTDisjuncts {m n : Nat} (r : Fin m) (fs : List (PKTFormula n)) : List (PKTFormula n) :=
@@ -2286,7 +2268,8 @@ mutual
             S * (4 + 2 * ((6 * S) ^ d0 * AC0ModPCircuit.size.listSumSize fs)) :=
           Nat.mul_le_mul hlen (by omega)
         have hexp : S * (4 + 2 * ((6 * S) ^ d0 * AC0ModPCircuit.size.listSumSize fs)) =
-            4 * S + (2 * S * (6 * S) ^ d0) * AC0ModPCircuit.size.listSumSize fs := by ring
+            4 * S + (2 * S * (6 * S) ^ d0) * AC0ModPCircuit.size.listSumSize fs := by
+          rw [Nat.mul_add, Nat.mul_comm S 4]; congr 1; ac_rfl
         have hps : (6 * S) ^ (d0 + 1) = 6 * S * (6 * S) ^ d0 := by
           rw [Nat.pow_succ, Nat.mul_comm]
         have hhead : 1 + 4 * S ≤ 6 * S * (6 * S) ^ d0 := by
@@ -2321,21 +2304,20 @@ private theorem pkt_ex_cons_pos_zero_contra {n : Nat} {cnf : CNF n} {avail : Lis
     PKTDerives cnf avail d w ⟨[φ, exFormula 0 (φ :: fs)], []⟩ 20 := by
   have hd_fs : PKTFormula.depth.maxDepth fs ≤ PKTFormula.depth.maxDepth (φ :: fs) := Nat.le_max_right _ _
   have hd_φ : φ.depth ≤ PKTFormula.depth.maxDepth (φ :: fs) := Nat.le_max_left _ _
+  have hw_u : 8 * (φ.size + PKTFormula.size.sumSize fs) + 24 ≤ w := hw
   have hinc := (pkt_th_inc_cons (cnf := cnf) (avail := avail) (d := d) (w := w)
     0 φ fs (by omega) (by cmf_pkt_size)).swapL (by cmf_pkt_depth) (by cmf_pkt_size)
   have hz : PKTDerives cnf avail d w ⟨[], [.th 0 fs]⟩ 2 :=
     PKTDerives.thZeroR fs (by cmf_pkt_depth) (by cmf_pkt_size)
   have h1 : PKTDerives cnf avail d w ⟨[φ], [.th 1 (φ :: fs)]⟩ 12 :=
     (PKTDerives.cutGen (.th 0 fs) hz hinc (fun _ h => by cases h) (fun _ h => by cases h)
-      (fun _ h => h) (fun _ h => h) (by cmf_pkt_depth) (by cmf_pkt_depth) (by cmf_pkt_size)).steps_le
-      (by decide)
+      (fun _ h => h) (fun _ h => h) (by cmf_pkt_depth) (by cmf_pkt_depth) (by cmf_pkt_size)).steps_le (cmfLe rfl)
   have hlt := (pkt_ex_elim_lt (cnf := cnf) (avail := avail) (d := d) (w := w)
     0 (φ :: fs) (by omega) (by cmf_pkt_size)).swapL (by cmf_pkt_depth) (by cmf_pkt_size)
   exact (PKTDerives.cutGen (.th 1 (φ :: fs)) h1 hlt
     (fun x hx => by rw [List.mem_singleton.mp hx]; exact List.mem_cons_self) (fun _ h => by cases h)
     (fun x hx => by rw [List.mem_singleton.mp hx]; exact List.mem_cons_of_mem _ List.mem_cons_self)
-    (fun _ h => by cases h) (by cmf_pkt_depth) (by cmf_pkt_depth) (by cmf_pkt_size)).steps_le
-    (by decide)
+    (fun _ h => by cases h) (by cmf_pkt_depth) (by cmf_pkt_depth) (by cmf_pkt_size)).steps_le (cmfLe rfl)
 
 private theorem pkt_ex_cons_pos_inv {n : Nat} {cnf : CNF n} {avail : List (PKTSequent n)}
     {d w : Nat} (j : Nat) (φ : PKTFormula n) (fs : List (PKTFormula n))
@@ -2345,6 +2327,7 @@ private theorem pkt_ex_cons_pos_inv {n : Nat} {cnf : CNF n} {avail : List (PKTSe
       (14 * (fs.length + 1) * (j + 3) + 3 * (j + 2) + 40) := by
   have hd_fs : PKTFormula.depth.maxDepth fs ≤ PKTFormula.depth.maxDepth (φ :: fs) := Nat.le_max_right _ _
   have hd_φ : φ.depth ≤ PKTFormula.depth.maxDepth (φ :: fs) := Nat.le_max_left _ _
+  have hw_u : 8 * (φ.size + PKTFormula.size.sumSize fs) + 24 ≤ w := hw
   have hge := pkt_ex_elim_ge (cnf := cnf) (avail := avail) (d := d) (w := w)
     (j + 1) (φ :: fs) (by omega) (by cmf_pkt_size)
   have hmo := pkt_th_mono (cnf := cnf) (avail := avail) (d := d) (w := w)
@@ -2355,7 +2338,7 @@ private theorem pkt_ex_cons_pos_inv {n : Nat} {cnf : CNF n} {avail : List (PKTSe
   have hb2 : PKTDerives cnf avail d w ⟨[.th (j + 1) fs, φ, exFormula (j + 1) (φ :: fs)], [.th j fs]⟩
       (14 * (fs.length + 1) * (j + 2) + 3 * (j + 1) + 5) :=
     (PKTDerives.struct hmo (fun x hx => by rw [List.mem_singleton.mp hx]; exact List.mem_cons_self)
-      (fun x hx => hx) (by cmf_pkt_depth) (by cmf_pkt_size)).steps_le (by nlinarith)
+      (fun x hx => hx) (by cmf_pkt_depth) (by cmf_pkt_size)).steps_le (by rw [Nat.add_assoc j 1 1]; omega)
   have hthL := PKTDerives.thConsL j φ fs hb1 hb2 (by cmf_pkt_depth) (by cmf_pkt_size)
   have hL : PKTDerives cnf avail d w ⟨[φ, exFormula (j + 1) (φ :: fs)], [.th j fs]⟩
       (14 * (fs.length + 1) * (j + 2) + 3 * (j + 1) + 15) :=
@@ -2376,12 +2359,14 @@ private theorem pkt_ex_cons_pos_inv {n : Nat} {cnf : CNF n} {avail : List (PKTSe
       (fun _ h => by cases h)
       (fun x hx => by
         rw [List.mem_singleton.mp hx]; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
-      (fun _ h => by cases h) (by cmf_pkt_depth) (by cmf_pkt_depth) (by cmf_pkt_size)).steps_le
-      (by decide)
+      (fun _ h => by cases h) (by cmf_pkt_depth) (by cmf_pkt_depth) (by cmf_pkt_size)).steps_le (cmfLe rfl)
   have hR := PKTDerives.negR (.th (j + 1) fs) hcontra (by cmf_pkt_depth) (by cmf_pkt_size)
   exact (PKTDerives.andR [.th j fs, .neg (.th (j + 1) fs)]
     (PKTDerivesL.cons hL (PKTDerivesL.cons hR PKTDerivesL.nil))
-    (by cmf_pkt_depth) (by cmf_pkt_size)).steps_le (by nlinarith)
+    (by cmf_pkt_depth) (by cmf_pkt_size)).steps_le (by
+      rw [show j + 1 + 1 = j + 2 from rfl,
+        Nat.mul_add (14 * (fs.length + 1)) (j + 2) 1, Nat.mul_one]
+      have := Nat.succ_pos fs.length; omega)
 
 private theorem pkt_ex_cons_neg_inv {n : Nat} {cnf : CNF n} {avail : List (PKTSequent n)}
     {d w : Nat} (j : Nat) (φ : PKTFormula n) (fs : List (PKTFormula n))
@@ -2391,11 +2376,12 @@ private theorem pkt_ex_cons_neg_inv {n : Nat} {cnf : CNF n} {avail : List (PKTSe
       (14 * (fs.length + 1) * (j + 3) + 3 * (j + 2) + 40) := by
   have hd_fs : PKTFormula.depth.maxDepth fs ≤ PKTFormula.depth.maxDepth (φ :: fs) := Nat.le_max_right _ _
   have hd_φ : φ.depth ≤ PKTFormula.depth.maxDepth (φ :: fs) := Nat.le_max_left _ _
+  have hw_u : 8 * (φ.size + PKTFormula.size.sumSize fs) + 24 ≤ w := hw
   have hL : PKTDerives cnf avail d w ⟨[exFormula j (φ :: fs)], [.th j fs, φ]⟩ 14 := by
     cases j with
     | zero =>
         exact (PKTDerives.thZeroR (Γ := [exFormula 0 (φ :: fs)]) (Δ := [φ]) fs
-          (by cmf_pkt_depth) (by cmf_pkt_size)).steps_le (by decide)
+          (by cmf_pkt_depth) (by cmf_pkt_size)).steps_le (cmfLe rfl)
     | succ j' =>
         have hge := pkt_ex_elim_ge (cnf := cnf) (avail := avail) (d := d) (w := w)
           (j' + 1) (φ :: fs) (by omega) (by cmf_pkt_size)
@@ -2410,7 +2396,7 @@ private theorem pkt_ex_cons_neg_inv {n : Nat} {cnf : CNF n} {avail : List (PKTSe
         have hthL := PKTDerives.thConsL j' φ fs hb1 hb2 (by cmf_pkt_depth) (by cmf_pkt_size)
         exact (PKTDerives.cutGen (.th (j' + 1) (φ :: fs)) hge hthL
           (fun x hx => hx) (fun _ h => by cases h) (fun x hx => hx) (fun x hx => hx)
-          (by cmf_pkt_depth) (by cmf_pkt_depth) (by cmf_pkt_size)).steps_le (by decide)
+          (by cmf_pkt_depth) (by cmf_pkt_depth) (by cmf_pkt_size)).steps_le (cmfLe rfl)
   have htab := pkt_th_mono_table (cnf := cnf) (avail := avail) (d := d) (w := w)
     (j + 1) fs (by omega) (by cmf_pkt_size)
   let av' := monoRow (j + 1) fs ++ avail
@@ -2424,15 +2410,17 @@ private theorem pkt_ex_cons_neg_inv {n : Nat} {cnf : CNF n} {avail : List (PKTSe
       (fun x hx => by rw [List.mem_singleton.mp hx]; exact List.mem_cons_self)
       (fun _ h => by cases h)
       (fun x hx => by rw [List.mem_singleton.mp hx]; exact List.mem_cons_of_mem _ List.mem_cons_self)
-      (fun _ h => by cases h) (by cmf_pkt_depth) (by cmf_pkt_depth) (by cmf_pkt_size)).steps_le
-      (by decide)
+      (fun _ h => by cases h) (by cmf_pkt_depth) (by cmf_pkt_depth) (by cmf_pkt_size)).steps_le (cmfLe rfl)
   have hR_av := PKTDerives.negR (.th (j + 1) fs) hcontra (by cmf_pkt_depth) (by cmf_pkt_size)
   have hR := PKTDerivesL.chain htab hR_av
   have hand := PKTDerives.andR [.th j fs, .neg (.th (j + 1) fs)]
     (PKTDerivesL.cons hL (PKTDerivesL.cons hR PKTDerivesL.nil))
     (by cmf_pkt_depth) (by cmf_pkt_size)
   exact (PKTDerives.struct hand (fun x hx => hx) (fun _ hx => mem_swap2 hx)
-    (by cmf_pkt_depth) (by cmf_pkt_size)).steps_le (by nlinarith)
+    (by cmf_pkt_depth) (by cmf_pkt_size)).steps_le (by
+      rw [show j + 1 + 1 = j + 2 from rfl,
+        Nat.mul_add (14 * (fs.length + 1)) (j + 2) 1, Nat.mul_one]
+      have := Nat.succ_pos fs.length; omega)
 
 private theorem pkt_ex_cons_neg_overflow {n : Nat} {cnf : CNF n} {avail : List (PKTSequent n)}
     {d w : Nat} (φ : PKTFormula n) (fs : List (PKTFormula n))
@@ -2442,6 +2430,7 @@ private theorem pkt_ex_cons_neg_overflow {n : Nat} {cnf : CNF n} {avail : List (
       (20 * (fs.length + 1) * (fs.length + 1) * (fs.length + 2) + 24) := by
   have hd_fs : PKTFormula.depth.maxDepth fs ≤ PKTFormula.depth.maxDepth (φ :: fs) := Nat.le_max_right _ _
   have hd_φ : φ.depth ≤ PKTFormula.depth.maxDepth (φ :: fs) := Nat.le_max_left _ _
+  have hw_u : 8 * (φ.size + PKTFormula.size.sumSize fs) + 24 ≤ w := hw
   have hge := pkt_ex_elim_ge (cnf := cnf) (avail := avail) (d := d) (w := w)
     (fs.length + 1) (φ :: fs) (by omega) (by cmf_pkt_size)
   have hb1 : PKTDerives cnf avail d w ⟨[φ, .th fs.length fs, exFormula (fs.length + 1) (φ :: fs)], [φ]⟩ 2 :=
@@ -2555,7 +2544,7 @@ private theorem pkt_cut_exRange_to_modMPKT {m n : Nat} (hm : 0 < m)
     have := Nat.le_mul_of_pos_left (4 + 2 * PKTFormula.size.sumSize fs') (show 0 < fs'.length + 1 by omega)
     dsimp only [Msz]; omega
   have htot_w : m * Msz + 4 * Msz + 16 ≤ w := by
-    have : (m + 4) * Msz = m * Msz + 4 * Msz := by ring
+    have : (m + 4) * Msz = m * Msz + 4 * Msz := Nat.add_mul m 4 Msz
     dsimp only [Msz] at this hw ⊢; omega
   have hallM_sz : PKTFormula.size.sumSize allM ≤ m * Msz := by
     have haux : ∀ l : List (Fin m),
@@ -2597,7 +2586,9 @@ private theorem pkt_cut_exRange_to_modMPKT {m n : Nat} (hm : 0 < m)
           PKTDerives.orR_mem hmem_disj hax
             (by have := modMPKTDisjuncts_maxDepth_le r fs'; cmf_pkt_depth)
             (by have h1 := modMPKTDisjuncts_sumSize_le r fs'
-                dsimp only [Msz] at hle_Msz htot_w; cmf_pkt_size)
+                dsimp only [Msz, modMPKT] at hle_Msz htot_w h1 ⊢
+                simp only [PKTSequent.size, PKTFormula.size, PKTFormula.size.sumSize,
+                  size_exFormula]; omega)
         obtain ⟨hdR, hsR⟩ := cmf_exRange_bounds fs' (off + 1) len'
         have hsR_le : PKTFormula.size.sumSize (exRange fs' (off + 1) len') ≤ Msz := by
           rw [hsR]
@@ -2610,7 +2601,10 @@ private theorem pkt_cut_exRange_to_modMPKT {m n : Nat} (hm : 0 < m)
             (fun ψ hψ => by
               rw [List.mem_singleton.mp hψ]
               exact List.mem_append_right _ (List.mem_map.mpr ⟨r, List.mem_finRange r, rfl⟩))
-            (by cmf_pkt_depth) (by cmf_pkt_size)
+            (by cmf_pkt_depth)
+            (by dsimp only [Msz] at htot_w hsR_le hallM_sz
+                simp only [PKTSequent.size, PKTFormula.size.sumSize,
+                  PKTFormula.sumSize_append, size_exFormula]; omega)
         have hnext := PKTDerives.cut (exFormula off fs') hcur hwk
           (by cmf_pkt_depth) (by cmf_pkt_size)
         exact (ih (off + 1) (by omega) (hnext.steps_le (by omega))).steps_le (by omega)
@@ -2625,6 +2619,8 @@ private theorem modM_pkt_ffs_bounds {m n d S0 S : Nat} (hS0 : 1 ≤ S0)
     (hsz_sub : AC0ModPCircuit.size.listSumSize (f :: fs) ≤ S0) :
     fs'.length ≤ S ∧ PKTFormula.size.sumSize (f' :: fs') ≤ S ∧
     PKTFormula.depth.maxDepth (f' :: fs') + 3 ≤ 3 * d + 6 ∧
+    f'.size + PKTFormula.size.sumSize fs' ≤ S ∧
+    max f'.depth (PKTFormula.depth.maxDepth fs') + 3 ≤ 3 * d + 6 ∧
     (fs'.length + 1) * (4 + 2 * PKTFormula.size.sumSize fs') ≤ (S + 2) * (4 + 2 * S) ∧
     (fs'.length + 1 + 1) * (4 + 2 * PKTFormula.size.sumSize (f' :: fs')) ≤ (S + 2) * (4 + 2 * S) := by
   subst hS_eq hf' hfs'
@@ -2638,9 +2634,11 @@ private theorem modM_pkt_ffs_bounds {m n d S0 S : Nat} (hS0 : 1 ≤ S0)
   have hdp : PKTFormula.depth.maxDepth (modMToPKT f :: fs.map modMToPKT) + 3 ≤ 3 * d + 6 := by
     have h := maxDepth_modMToPKT_le (f :: fs)
     rw [modMToPKTList_eq_map, List.map_cons] at h; omega
-  have hsum_fs : PKTFormula.size.sumSize (fs.map modMToPKT) ≤ (6 * S0) ^ d * S0 := by
-    dsimp only [PKTFormula.size.sumSize] at hsum; omega
-  exact ⟨hlen, hsum, hdp, Nat.mul_le_mul (by omega) (by omega), Nat.mul_le_mul (by omega) (by omega)⟩
+  have hsum_u : (modMToPKT f).size + PKTFormula.size.sumSize (fs.map modMToPKT) ≤ (6 * S0) ^ d * S0 := hsum
+  have hdp_u : max (modMToPKT f).depth (PKTFormula.depth.maxDepth (fs.map modMToPKT)) + 3 ≤ 3 * d + 6 := hdp
+  have hsum_fs : PKTFormula.size.sumSize (fs.map modMToPKT) ≤ (6 * S0) ^ d * S0 := by omega
+  exact ⟨hlen, hsum, hdp, hsum_u, hdp_u,
+    Nat.mul_le_mul (by omega) (by omega), Nat.mul_le_mul (by omega) (by omega)⟩
 
 private theorem cmf_step_poly_bound {S a b : Nat} (hS : 1 ≤ S) (ha : a ≤ S) (hb : b ≤ S) :
     14 * (a + 1) * (b + 3) + 3 * (b + 2) ≤ 20 * (S + 1) * (S + 1) * (S + 2) := by
@@ -2651,30 +2649,30 @@ private theorem cmf_step_poly_bound {S a b : Nat} (hS : 1 ≤ S) (ha : a ≤ S) 
       have := Nat.mul_le_mul_left 17 (Nat.mul_le_mul_right (S + 2) (show 2 ≤ S + 1 by omega))
       rw [← Nat.mul_assoc, ← Nat.mul_assoc] at this; omega
     have ht2 := Nat.mul_le_mul_left (S + 1) ht1
-    have he1 : (S + 1) * (14 * (S + 3)) = 14 * (S + 1) * (S + 3) := by ring
-    have he2 : (S + 1) * (17 * (S + 1) * (S + 2)) = 17 * (S + 1) * (S + 1) * (S + 2) := by ring
+    have he1 : (S + 1) * (14 * (S + 3)) = 14 * (S + 1) * (S + 3) := by ac_rfl
+    have he2 : (S + 1) * (17 * (S + 1) * (S + 2)) = 17 * (S + 1) * (S + 1) * (S + 2) := by ac_rfl
     omega
   have h3 : 3 * (S + 2) ≤ 3 * (S + 1) * (S + 1) * (S + 2) := by
     have hpos : 1 ≤ (S + 1) * (S + 1) := Nat.mul_pos (show 0 < S + 1 by omega) (show 0 < S + 1 by omega)
     have ht := Nat.mul_le_mul_left 3 (Nat.mul_le_mul_right (S + 2) hpos)
-    have he : 3 * ((S + 1) * (S + 1) * (S + 2)) = 3 * (S + 1) * (S + 1) * (S + 2) := by ring
+    have he : 3 * ((S + 1) * (S + 1) * (S + 2)) = 3 * (S + 1) * (S + 1) * (S + 2) := by ac_rfl
     omega
   have h4 : 20 * (S + 1) * (S + 1) * (S + 2) =
-      17 * (S + 1) * (S + 1) * (S + 2) + 3 * (S + 1) * (S + 1) * (S + 2) := by ring
+      17 * (S + 1) * (S + 1) * (S + 2) + 3 * (S + 1) * (S + 1) * (S + 2) := by simp only [Nat.mul_assoc, ← Nat.add_mul]
   omega
 
 private theorem cmf_midB_bound {S : Nat} (hS : 1 ≤ S) :
     (S + 1) * (14 * (S + 1) * (S + 1) + 3 * S + 24) + 2 ≤ 20 * (S + 1) * (S + 1) * (S + 2) + 50 := by
   have ha : (S + 1) * (14 * (S + 1) * (S + 1)) ≤ 14 * (S + 1) * (S + 1) * (S + 2) := by
     have ht := Nat.mul_le_mul_left (14 * (S + 1) * (S + 1)) (show S + 1 ≤ S + 2 by omega)
-    have he : (S + 1) * (14 * (S + 1) * (S + 1)) = 14 * (S + 1) * (S + 1) * (S + 1) := by ring
+    have he : (S + 1) * (14 * (S + 1) * (S + 1)) = 14 * (S + 1) * (S + 1) * (S + 1) := by ac_rfl
     omega
   have h4 : (S + 1) * (3 * S) ≤ 3 * (S + 1) * (S + 1) * (S + 2) := by
     have ht1 : 3 * S ≤ 3 * (S + 1) * (S + 2) := by
       have := Nat.mul_le_mul_left 3 (Nat.mul_le_mul_right (S + 2) (show 1 ≤ S + 1 by omega))
       rw [← Nat.mul_assoc, ← Nat.mul_assoc] at this; omega
     have ht2 := Nat.mul_le_mul_left (S + 1) ht1
-    have he : (S + 1) * (3 * (S + 1) * (S + 2)) = 3 * (S + 1) * (S + 1) * (S + 2) := by ring
+    have he : (S + 1) * (3 * (S + 1) * (S + 2)) = 3 * (S + 1) * (S + 1) * (S + 2) := by ac_rfl
     omega
   have h5 : 24 * (S + 1) ≤ 3 * (S + 1) * (S + 1) * (S + 2) + 48 := by
     by_cases hS3 : S ≤ 1
@@ -2682,13 +2680,14 @@ private theorem cmf_midB_bound {S : Nat} (hS : 1 ≤ S) :
     · have ht1 : 8 ≤ (S + 1) * (S + 2) := by
         have : 3 * 4 ≤ (S + 1) * (S + 2) := Nat.mul_le_mul (by omega) (by omega); omega
       have ht2 := Nat.mul_le_mul_left (3 * (S + 1)) ht1
-      have he : 3 * (S + 1) * ((S + 1) * (S + 2)) = 3 * (S + 1) * (S + 1) * (S + 2) := by ring
+      have he : 3 * (S + 1) * ((S + 1) * (S + 2)) = 3 * (S + 1) * (S + 1) * (S + 2) := by ac_rfl
       omega
   have htot : 20 * (S + 1) * (S + 1) * (S + 2) =
       14 * (S + 1) * (S + 1) * (S + 2) + 3 * (S + 1) * (S + 1) * (S + 2) +
-      3 * (S + 1) * (S + 1) * (S + 2) := by ring
+      3 * (S + 1) * (S + 1) * (S + 2) := by simp only [← Nat.add_mul]
   have hexp : (S + 1) * (14 * (S + 1) * (S + 1) + 3 * S + 24) + 2 =
-      (S + 1) * (14 * (S + 1) * (S + 1)) + (S + 1) * (3 * S) + 24 * (S + 1) + 2 := by ring
+      (S + 1) * (14 * (S + 1) * (S + 1)) + (S + 1) * (3 * S) + 24 * (S + 1) + 2 := by
+    rw [Nat.mul_add, Nat.mul_add, Nat.mul_comm (S + 1) 24]
   omega
 
 private theorem sim_ac0ModM_step_in_pkt {m n d S0 : Nat} (hm : 0 < m)
@@ -2721,7 +2720,8 @@ private theorem sim_ac0ModM_step_in_pkt {m n d S0 : Nat} (hm : 0 < m)
         Nat.mul_le_mul_left 2 (Nat.mul_le_mul_left (S + 2) (by omega))
       have hb : 4 * S ≤ 2 * ((S + 2) * (6 * S + 16)) := by
         have := Nat.le_mul_of_pos_left (6 * S + 16) (show 0 < S + 2 by omega); omega
-      have hc : 4 * (S + 2) * (6 * S + 16) = 2 * ((S + 2) * (6 * S + 16)) + 2 * ((S + 2) * (6 * S + 16)) := by ring
+      have hc : 4 * (S + 2) * (6 * S + 16) = 2 * ((S + 2) * (6 * S + 16)) + 2 * ((S + 2) * (6 * S + 16)) := by
+        rw [Nat.mul_assoc 4, ← Nat.add_mul]
       omega
     dsimp only [w]; omega
   have hS_le_w : S ≤ w := by omega
@@ -2748,12 +2748,13 @@ private theorem sim_ac0ModM_step_in_pkt {m n d S0 : Nat} (hm : 0 < m)
   have hB_S4 : (S + 2) * (20 * (S + 1) * (S + 1) * (S + 2) + 50) + 2 ≤ B := by
     have h1 : (S + 2) * (20 * (S + 1) * (S + 1) * (S + 2)) ≤ 20 * (S + 4) ^ 4 := by
       have ha : (S + 2) * (S + 1) * (S + 1) * (S + 2) ≤ (S + 4) ^ 4 := by
-        have : (S + 4) ^ 4 = (S + 4) * (S + 4) * (S + 4) * (S + 4) := by ring
+        have : (S + 4) ^ 4 = (S + 4) * (S + 4) * (S + 4) * (S + 4) := by
+          simp only [Nat.pow_succ, Nat.pow_zero, Nat.one_mul, Nat.mul_assoc]
         rw [this]; exact Nat.mul_le_mul (Nat.mul_le_mul (Nat.mul_le_mul (by omega) (by omega)) (by omega)) (by omega)
-      have hb : (S + 2) * (20 * (S + 1) * (S + 1) * (S + 2)) = 20 * ((S + 2) * (S + 1) * (S + 1) * (S + 2)) := by ring
+      have hb : (S + 2) * (20 * (S + 1) * (S + 1) * (S + 2)) = 20 * ((S + 2) * (S + 1) * (S + 1) * (S + 2)) := by ac_rfl
       rw [hb]; exact Nat.mul_le_mul_left 20 ha
     have h2 : (S + 2) * 50 ≤ 50 * (S + 4) ^ 4 := by
-      have : S + 2 ≤ (S + 4) ^ 4 := Nat.le_trans (by omega) (Nat.le_self_pow (by decide) (S + 4))
+      have : S + 2 ≤ (S + 4) ^ 4 := Nat.le_trans (by omega) (Nat.le_self_pow (Nat.succ_ne_zero 3) (S + 4))
       have := Nat.mul_le_mul_left 50 this; omega
     dsimp only [B]; rw [Nat.mul_add]; omega
   cases s with
@@ -2828,10 +2829,7 @@ private theorem sim_ac0ModM_step_in_pkt {m n d S0 : Nat} (hm : 0 < m)
         (by rw [hgd]; exact PKTDerives.avail_mem h1)
         (by simpa [modMSeqToPKT, AC0ModPFregeStep.sequent, modMToPKT, modMToPKTList_eq_map] using htr_dp)
         (by simpa [modMSeqToPKT, AC0ModPFregeStep.sequent, modMToPKT, modMToPKTList_eq_map] using htr_sz)
-      have hres : PKTDerives cnf (prev.map modMSeqToPKT) (3 * d + 6) w
-          (modMSeqToPKT ((AC0ModPFregeStep.andL i idx fs Γ Δ).sequent hm)) 1 := by
-        simpa [modMSeqToPKT, AC0ModPFregeStep.sequent, modMToPKT, modMToPKTList_eq_map] using hstep
-      exact hres.steps_le hB1
+      simpa [modMSeqToPKT, AC0ModPFregeStep.sequent, modMToPKT, modMToPKTList_eq_map] using hstep.steps_le hB1
   | orR i idx fs Γ Δ =>
       dsimp only [AC0ModPFregeStep.isValid, ac0ModPGet] at hval
       simp only [Bool.and_eq_true, decide_eq_true_eq] at hval
@@ -2844,10 +2842,7 @@ private theorem sim_ac0ModM_step_in_pkt {m n d S0 : Nat} (hm : 0 < m)
         (by rw [hgd]; exact PKTDerives.avail_mem h1)
         (by simpa [modMSeqToPKT, AC0ModPFregeStep.sequent, modMToPKT, modMToPKTList_eq_map] using htr_dp)
         (by simpa [modMSeqToPKT, AC0ModPFregeStep.sequent, modMToPKT, modMToPKTList_eq_map] using htr_sz)
-      have hres : PKTDerives cnf (prev.map modMSeqToPKT) (3 * d + 6) w
-          (modMSeqToPKT ((AC0ModPFregeStep.orR i idx fs Γ Δ).sequent hm)) 1 := by
-        simpa [modMSeqToPKT, AC0ModPFregeStep.sequent, modMToPKT, modMToPKTList_eq_map] using hstep
-      exact hres.steps_le hB1
+      simpa [modMSeqToPKT, AC0ModPFregeStep.sequent, modMToPKT, modMToPKTList_eq_map] using hstep.steps_le hB1
   | andR ks fs Γ Δ =>
       dsimp only [AC0ModPFregeStep.isValid] at hval
       simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at hval
@@ -2864,10 +2859,7 @@ private theorem sim_ac0ModM_step_in_pkt {m n d S0 : Nat} (hm : 0 < m)
       have hstep := PKTDerives.andR (fs.map modMToPKT) hL
         (by simpa [modMSeqToPKT, AC0ModPFregeStep.sequent, modMToPKT, modMToPKTList_eq_map] using htr_dp)
         (by simpa [modMSeqToPKT, AC0ModPFregeStep.sequent, modMToPKT, modMToPKTList_eq_map] using htr_sz)
-      have hres : PKTDerives cnf (prev.map modMSeqToPKT) (3 * d + 6) w
-          (modMSeqToPKT ((AC0ModPFregeStep.andR ks fs Γ Δ).sequent hm)) 1 := by
-        simpa [modMSeqToPKT, AC0ModPFregeStep.sequent, modMToPKT, modMToPKTList_eq_map] using hstep
-      exact hres.steps_le hB1
+      simpa [modMSeqToPKT, AC0ModPFregeStep.sequent, modMToPKT, modMToPKTList_eq_map] using hstep.steps_le hB1
   | orL ks fs Γ Δ =>
       dsimp only [AC0ModPFregeStep.isValid] at hval
       simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at hval
@@ -2884,10 +2876,7 @@ private theorem sim_ac0ModM_step_in_pkt {m n d S0 : Nat} (hm : 0 < m)
       have hstep := PKTDerives.orL (fs.map modMToPKT) hL
         (by simpa [modMSeqToPKT, AC0ModPFregeStep.sequent, modMToPKT, modMToPKTList_eq_map] using htr_dp)
         (by simpa [modMSeqToPKT, AC0ModPFregeStep.sequent, modMToPKT, modMToPKTList_eq_map] using htr_sz)
-      have hres : PKTDerives cnf (prev.map modMSeqToPKT) (3 * d + 6) w
-          (modMSeqToPKT ((AC0ModPFregeStep.orL ks fs Γ Δ).sequent hm)) 1 := by
-        simpa [modMSeqToPKT, AC0ModPFregeStep.sequent, modMToPKT, modMToPKTList_eq_map] using hstep
-      exact hres.steps_le hB1
+      simpa [modMSeqToPKT, AC0ModPFregeStep.sequent, modMToPKT, modMToPKTList_eq_map] using hstep.steps_le hB1
   | modPEmptyTrue =>
       have hth0 := PKTDerives.thZeroR ([] : List (PKTFormula n)) (cnf := cnf)
         (avail := prev.map modMSeqToPKT) (d := 3 * d + 6) (w := w) (Γ := []) (Δ := [])
@@ -2902,9 +2891,10 @@ private theorem sim_ac0ModM_step_in_pkt {m n d S0 : Nat} (hm : 0 < m)
         List.mem_map.mpr ⟨0, List.mem_filter.mpr ⟨List.mem_range.mpr (by simp),
           decide_eq_true (Nat.zero_mod m)⟩, rfl⟩
       have hor := PKTDerives.orR_mem hmem hex0
-        (by have := modMPKTDisjuncts_maxDepth_le (⟨0, hm⟩ : Fin m) ([] : List (PKTFormula n)); cmf_pkt_depth)
+        (by have := modMPKTDisjuncts_maxDepth_le (⟨0, hm⟩ : Fin m) ([] : List (PKTFormula n))
+            simp only [PKTFormula.depth.maxDepth] at this; cmf_pkt_depth)
         (by have := modMPKTDisjuncts_sumSize_le (⟨0, hm⟩ : Fin m) ([] : List (PKTFormula n))
-            simp only [List.length_nil] at this; cmf_pkt_size)
+            simp only [List.length_nil, PKTFormula.size.sumSize] at this; cmf_pkt_size)
       have hseq_eq : modMSeqToPKT ((AC0ModPFregeStep.modPEmptyTrue (p := m) (n := n)).sequent hm) =
           ⟨[], [modMPKT ⟨0, hm⟩ ([] : List (PKTFormula n))]⟩ := by
         simp [modMSeqToPKT, AC0ModPFregeStep.sequent, modMToPKT, modMToPKTList]
@@ -2926,7 +2916,7 @@ private theorem sim_ac0ModM_step_in_pkt {m n d S0 : Nat} (hm : 0 < m)
       rw [hseq_eq]; exact hor.steps_le hB1
   | modPStepTrueIn r f fs =>
       let f' := modMToPKT f; let fs' := fs.map modMToPKT
-      have ⟨hlen_fs, hsum_ffs, hd_ffs, hms1, hms2⟩ :=
+      have ⟨hlen_fs, hsum_ffs, hd_ffs, hsum_u, hd_u, hms1, hms2⟩ :=
         modM_pkt_ffs_bounds (d := d) (S := S) hS0 rfl f fs f' fs' rfl rfl
           (by dsimp only [AC0ModPFregeStep.sequent, AC0ModPSequent.depth,
                 AC0ModPCircuit.depth.listMaxDepth, AC0ModPCircuit.depth] at hdp ⊢; omega)
@@ -2944,36 +2934,27 @@ private theorem sim_ac0ModM_step_in_pkt {m n d S0 : Nat} (hm : 0 < m)
         have hmem_r : exFormula (j + 1) (f' :: fs') ∈ modMPKTDisjuncts r (f' :: fs') :=
           List.mem_map.mpr ⟨j + 1, List.mem_filter.mpr ⟨List.mem_range.mpr (by simp; omega),
             decide_eq_true ((mod_succ_eq_iff_mod_eq_prevMod hm r j).mpr (of_decide_eq_true hj_mod))⟩, rfl⟩
-        have h2 := PKTDerives.orR_mem hmem_r h1
-          (by have := modMPKTDisjuncts_maxDepth_le r (f' :: fs'); cmf_pkt_depth)
-          (by have := modMPKTDisjuncts_sumSize_le r (f' :: fs'); simp only [List.length_cons] at this; cmf_pkt_size)
-        have h3 := h2.swapL
-          (by have := modMPKTDisjuncts_maxDepth_le r (f' :: fs'); cmf_pkt_depth)
-          (by have := modMPKTDisjuncts_sumSize_le r (f' :: fs'); simp only [List.length_cons] at this; cmf_pkt_size)
+        have hd_r := modMPKTDisjuncts_maxDepth_le r (f' :: fs')
+        have hs_r := modMPKTDisjuncts_sumSize_le r (f' :: fs'); simp only [List.length_cons] at hs_r
+        have h2 := PKTDerives.orR_mem hmem_r h1 (by cmf_pkt_depth) (by cmf_pkt_size)
+        have h3 := h2.swapL (by cmf_pkt_depth) (by cmf_pkt_size)
         have := cmf_step_poly_bound hS1 hlen_fs (show j ≤ S by omega)
         exact h3.steps_le (by dsimp only [brB]; omega)
+      have hd_p := modMPKTDisjuncts_maxDepth_le (prevMod hm r) fs'
+      have hd_r := modMPKTDisjuncts_maxDepth_le r (f' :: fs')
+      have hs_p := modMPKTDisjuncts_sumSize_le (prevMod hm r) fs'
+      have hs_r := modMPKTDisjuncts_sumSize_le r (f' :: fs'); simp only [List.length_cons] at hs_r
       have hor := pkt_orL_of_forall (modMPKTDisjuncts (prevMod hm r) fs') [f'] [modMPKT r (f' :: fs')] hbr
-        (by have := modMPKTDisjuncts_maxDepth_le (prevMod hm r) fs'
-            have := modMPKTDisjuncts_maxDepth_le r (f' :: fs'); dsimp only [modMPKT]; cmf_pkt_depth)
-        (by have := modMPKTDisjuncts_sumSize_le (prevMod hm r) fs'
-            have := modMPKTDisjuncts_sumSize_le r (f' :: fs'); simp only [List.length_cons] at this
-            dsimp only [modMPKT]; cmf_pkt_size)
-      have hsw := hor.swapL
-        (by have := modMPKTDisjuncts_maxDepth_le (prevMod hm r) fs'
-            have := modMPKTDisjuncts_maxDepth_le r (f' :: fs'); dsimp only [modMPKT]; cmf_pkt_depth)
-        (by have := modMPKTDisjuncts_sumSize_le (prevMod hm r) fs'
-            have := modMPKTDisjuncts_sumSize_le r (f' :: fs'); simp only [List.length_cons] at this
-            dsimp only [modMPKT]; cmf_pkt_size)
+        (by dsimp only [modMPKT]; cmf_pkt_depth) (by dsimp only [modMPKT]; cmf_pkt_size)
+      have hsw := hor.swapL (by dsimp only [modMPKT]; cmf_pkt_depth) (by dsimp only [modMPKT]; cmf_pkt_size)
       have hdl := modMPKTDisjuncts_len_le (prevMod hm r) fs'
       rw [show modMSeqToPKT ((AC0ModPFregeStep.modPStepTrueIn r f fs).sequent hm) =
           ⟨[f', modMPKT (prevMod hm r) fs'], [modMPKT r (f' :: fs')]⟩ by
         simp [modMSeqToPKT, AC0ModPFregeStep.sequent, modMToPKT, modMToPKTList_eq_map, f', fs']]
-      exact hsw.steps_le (by
-        have := Nat.mul_le_mul_right brB (show (modMPKTDisjuncts (prevMod hm r) fs').length ≤ S + 2 by omega)
-        dsimp only [brB] at *; omega)
+      exact hsw.steps_le (cmf_brB_steps (by omega) hB_S4)
   | modPStepTrueOut r f fs =>
       let f' := modMToPKT f; let fs' := fs.map modMToPKT
-      have ⟨hlen_fs, hsum_ffs, hd_ffs, hms1, hms2⟩ :=
+      have ⟨hlen_fs, hsum_ffs, hd_ffs, hsum_u, hd_u, hms1, hms2⟩ :=
         modM_pkt_ffs_bounds (d := d) (S := S) hS0 rfl f fs f' fs' rfl rfl
           (by dsimp only [AC0ModPFregeStep.sequent, AC0ModPSequent.depth,
                 AC0ModPCircuit.depth.listMaxDepth, AC0ModPCircuit.depth] at hdp ⊢; omega)
@@ -3010,28 +2991,21 @@ private theorem sim_ac0ModM_step_in_pkt {m n d S0 : Nat} (hm : 0 < m)
               (by have := modMPKTDisjuncts_sumSize_le (prevMod hm r) fs'; cmf_pkt_size)
             have := cmf_step_poly_bound hS1 hlen_fs (show j ≤ S by omega)
             exact h3.steps_le (by dsimp only [brB]; omega)
+      have hd_p := modMPKTDisjuncts_maxDepth_le (prevMod hm r) fs'
+      have hd_r := modMPKTDisjuncts_maxDepth_le r (f' :: fs')
+      have hs_p := modMPKTDisjuncts_sumSize_le (prevMod hm r) fs'
+      have hs_r := modMPKTDisjuncts_sumSize_le r (f' :: fs'); simp only [List.length_cons] at hs_r
       have hor := pkt_orL_of_forall (modMPKTDisjuncts r (f' :: fs')) [f'] [modMPKT (prevMod hm r) fs'] hbr
-        (by have := modMPKTDisjuncts_maxDepth_le (prevMod hm r) fs'
-            have := modMPKTDisjuncts_maxDepth_le r (f' :: fs'); dsimp only [modMPKT]; cmf_pkt_depth)
-        (by have := modMPKTDisjuncts_sumSize_le (prevMod hm r) fs'
-            have := modMPKTDisjuncts_sumSize_le r (f' :: fs'); simp only [List.length_cons] at this
-            dsimp only [modMPKT]; cmf_pkt_size)
-      have hsw := hor.swapL
-        (by have := modMPKTDisjuncts_maxDepth_le (prevMod hm r) fs'
-            have := modMPKTDisjuncts_maxDepth_le r (f' :: fs'); dsimp only [modMPKT]; cmf_pkt_depth)
-        (by have := modMPKTDisjuncts_sumSize_le (prevMod hm r) fs'
-            have := modMPKTDisjuncts_sumSize_le r (f' :: fs'); simp only [List.length_cons] at this
-            dsimp only [modMPKT]; cmf_pkt_size)
+        (by dsimp only [modMPKT]; cmf_pkt_depth) (by dsimp only [modMPKT]; cmf_pkt_size)
+      have hsw := hor.swapL (by dsimp only [modMPKT]; cmf_pkt_depth) (by dsimp only [modMPKT]; cmf_pkt_size)
       have hdl := modMPKTDisjuncts_len_le r (f' :: fs'); simp only [List.length_cons] at hdl
       rw [show modMSeqToPKT ((AC0ModPFregeStep.modPStepTrueOut r f fs).sequent hm) =
           ⟨[f', modMPKT r (f' :: fs')], [modMPKT (prevMod hm r) fs']⟩ by
         simp [modMSeqToPKT, AC0ModPFregeStep.sequent, modMToPKT, modMToPKTList_eq_map, f', fs']]
-      exact hsw.steps_le (by
-        have := Nat.mul_le_mul_right brB (show (modMPKTDisjuncts r (f' :: fs')).length ≤ S + 2 by omega)
-        dsimp only [brB] at *; omega)
+      exact hsw.steps_le (cmf_brB_steps (by omega) hB_S4)
   | modPStepFalseIn r f fs =>
       let f' := modMToPKT f; let fs' := fs.map modMToPKT
-      have ⟨hlen_fs, hsum_ffs, hd_ffs, hms1, hms2⟩ :=
+      have ⟨hlen_fs, hsum_ffs, hd_ffs, hsum_u, hd_u, hms1, hms2⟩ :=
         modM_pkt_ffs_bounds (d := d) (S := S) hS0 rfl f fs f' fs' rfl rfl
           (by dsimp only [AC0ModPFregeStep.sequent, AC0ModPSequent.depth,
                 AC0ModPCircuit.depth.listMaxDepth, AC0ModPCircuit.depth] at hdp ⊢; omega)
@@ -3051,13 +3025,11 @@ private theorem sim_ac0ModM_step_in_pkt {m n d S0 : Nat} (hm : 0 < m)
           (by cmf_pkt_depth) (by cmf_pkt_size)
         have hmem_r : exFormula j (f' :: fs') ∈ modMPKTDisjuncts r (f' :: fs') :=
           List.mem_map.mpr ⟨j, List.mem_filter.mpr ⟨List.mem_range.mpr (by simp; omega), hj_mod⟩, rfl⟩
-        have h4 := PKTDerives.orR_mem hmem_r h3
-          (by have := modMPKTDisjuncts_maxDepth_le r (f' :: fs'); cmf_pkt_depth)
-          (by have := modMPKTDisjuncts_sumSize_le r (f' :: fs'); simp only [List.length_cons] at this; cmf_pkt_size)
+        have hd_r := modMPKTDisjuncts_maxDepth_le r (f' :: fs')
+        have hs_r := modMPKTDisjuncts_sumSize_le r (f' :: fs'); simp only [List.length_cons] at hs_r
+        have h4 := PKTDerives.orR_mem hmem_r h3 (by cmf_pkt_depth) (by cmf_pkt_size)
         have h5 := PKTDerives.struct h4 (fun x hx => hx) (fun _ hx => mem_swap2 hx)
-          (by have := modMPKTDisjuncts_maxDepth_le r (f' :: fs'); dsimp only [modMPKT]; cmf_pkt_depth)
-          (by have := modMPKTDisjuncts_sumSize_le r (f' :: fs'); simp only [List.length_cons] at this
-              dsimp only [modMPKT]; cmf_pkt_size)
+          (by dsimp only [modMPKT]; cmf_pkt_depth) (by dsimp only [modMPKT]; cmf_pkt_size)
         have h1' := cmf_step_poly_bound hS1 hlen_fs (show j ≤ S by omega)
         have h2' : 14 * (fs'.length + 1) * (j + 2) ≤ 14 * (fs'.length + 1) * (j + 3) :=
           Nat.mul_le_mul_left _ (by omega)
@@ -3072,12 +3044,10 @@ private theorem sim_ac0ModM_step_in_pkt {m n d S0 : Nat} (hm : 0 < m)
       rw [show modMSeqToPKT ((AC0ModPFregeStep.modPStepFalseIn r f fs).sequent hm) =
           ⟨[modMPKT r fs'], [f', modMPKT r (f' :: fs')]⟩ by
         simp [modMSeqToPKT, AC0ModPFregeStep.sequent, modMToPKT, modMToPKTList_eq_map, f', fs']]
-      exact hor.steps_le (by
-        have := Nat.mul_le_mul_right brB (show (modMPKTDisjuncts r fs').length ≤ S + 2 by omega)
-        dsimp only [brB] at *; omega)
+      exact hor.steps_le (cmf_brB_steps1 (by omega) hB_S4)
   | modPStepFalseOut r f fs =>
       let f' := modMToPKT f; let fs' := fs.map modMToPKT
-      have ⟨hlen_fs, hsum_ffs, hd_ffs, hms1, hms2⟩ :=
+      have ⟨hlen_fs, hsum_ffs, hd_ffs, hsum_u, hd_u, hms1, hms2⟩ :=
         modM_pkt_ffs_bounds (d := d) (S := S) hS0 rfl f fs f' fs' rfl rfl
           (by dsimp only [AC0ModPFregeStep.sequent, AC0ModPSequent.depth,
                 AC0ModPCircuit.depth.listMaxDepth, AC0ModPCircuit.depth] at hdp ⊢; omega)
@@ -3099,13 +3069,9 @@ private theorem sim_ac0ModM_step_in_pkt {m n d S0 : Nat} (hm : 0 < m)
             (fun x hx => by rw [List.mem_singleton.mp hx]; exact List.mem_cons_self)
             (by have := modMPKTDisjuncts_maxDepth_le r fs'; dsimp only [modMPKT]; cmf_pkt_depth)
             (by have := modMPKTDisjuncts_sumSize_le r fs'; dsimp only [modMPKT]; cmf_pkt_size)
-          have hmul3 : (fs'.length + 1) * (fs'.length + 1) * (fs'.length + 2) ≤
-              (S + 1) * (S + 1) * (S + 2) :=
-            Nat.mul_le_mul (Nat.mul_le_mul (by omega) (by omega)) (by omega)
-          have h20 := Nat.mul_le_mul_left 20 hmul3
-          have he1 : 20 * ((fs'.length + 1) * (fs'.length + 1) * (fs'.length + 2)) =
-              20 * (fs'.length + 1) * (fs'.length + 1) * (fs'.length + 2) := by ring
-          have he2 : 20 * ((S + 1) * (S + 1) * (S + 2)) = 20 * (S + 1) * (S + 1) * (S + 2) := by ring
+          have h20 : 20 * (fs'.length + 1) * (fs'.length + 1) * (fs'.length + 2) ≤
+              20 * (S + 1) * (S + 1) * (S + 2) :=
+            Nat.mul_le_mul (Nat.mul_le_mul (Nat.mul_le_mul_left 20 (by omega)) (by omega)) (by omega)
           exact h1.steps_le (by dsimp only [brB]; omega)
         · have hk_in : k < fs'.length + 1 := by omega
           have h1 := pkt_ex_cons_neg_inv (cnf := cnf) (avail := prev.map modMSeqToPKT)
@@ -3132,9 +3098,7 @@ private theorem sim_ac0ModM_step_in_pkt {m n d S0 : Nat} (hm : 0 < m)
       rw [show modMSeqToPKT ((AC0ModPFregeStep.modPStepFalseOut r f fs).sequent hm) =
           ⟨[modMPKT r (f' :: fs')], [f', modMPKT r fs']⟩ by
         simp [modMSeqToPKT, AC0ModPFregeStep.sequent, modMToPKT, modMToPKTList_eq_map, f', fs']]
-      exact hor.steps_le (by
-        have := Nat.mul_le_mul_right brB (show (modMPKTDisjuncts r (f' :: fs')).length ≤ S + 2 by omega)
-        dsimp only [brB] at *; omega)
+      exact hor.steps_le (cmf_brB_steps1 (by omega) hB_S4)
   | modPUnique r₁ r₂ fs =>
       have hrne : r₁ ≠ r₂ := of_decide_eq_true hval
       let fs' := fs.map modMToPKT
@@ -3175,10 +3139,8 @@ private theorem sim_ac0ModM_step_in_pkt {m n d S0 : Nat} (hm : 0 < m)
           have hdisj := pkt_ex_disjoint (cnf := cnf) (avail := prev.map modMSeqToPKT)
             (d := 3 * d + 6) (w := w) j₂ j₁ fs' hjne (by omega) (by omega)
           have hmax_le : max j₂ j₁ ≤ S := by omega
-          have hmul_p : 14 * (fs'.length + 1) * (max j₂ j₁ + 1) ≤ 14 * (S + 1) * (S + 1) := by
-            have := Nat.mul_le_mul (Nat.mul_le_mul_left 14 (show fs'.length + 1 ≤ S + 1 by omega))
-              (show max j₂ j₁ + 1 ≤ S + 1 by omega)
-            exact this
+          have hmul_p : 14 * (fs'.length + 1) * (max j₂ j₁ + 1) ≤ 14 * (S + 1) * (S + 1) :=
+            Nat.mul_le_mul (Nat.mul_le_mul_left 14 (by omega)) (by omega)
           exact hdisj.steps_le (by dsimp only [pairB]; omega)
         have hor₂ := pkt_orL_of_forall (modMPKTDisjuncts r₂ fs') [exFormula j₁ fs'] [] hinner
           (by have := modMPKTDisjuncts_maxDepth_le r₂ fs'; cmf_pkt_depth)
@@ -3229,7 +3191,8 @@ private theorem sim_ac0ModM_step_in_pkt {m n d S0 : Nat} (hm : 0 < m)
           Nat.mul_le_mul (by omega) (by omega)
         have h2 : (S + 1) * (4 + 2 * S) + 2 ≤ (S + 2) * (6 * S + 16) := by
           have ha : (S + 1) * (4 + 2 * S) ≤ (S + 1) * (6 * S + 16) := Nat.mul_le_mul_left _ (by omega)
-          have hb : (S + 2) * (6 * S + 16) = (S + 1) * (6 * S + 16) + (6 * S + 16) := by ring
+          have hb : (S + 2) * (6 * S + 16) = (S + 1) * (6 * S + 16) + (6 * S + 16) := by
+            rw [show S + 2 = (S + 1) + 1 from rfl, Nat.add_mul, Nat.one_mul]
           omega
         omega
       have hw_cut : (m + 4) * ((fs'.length + 1) * (4 + 2 * PKTFormula.size.sumSize fs') + 2) + 16 ≤ w := by
@@ -3268,8 +3231,10 @@ private theorem sim_ac0ModM_step_in_pkt {m n d S0 : Nat} (hm : 0 < m)
           (20 * (fs'.length + 1) * (fs'.length + 1) * (fs'.length + 2) + 10 * fs'.length + 26 + 4 * 0) :=
         (PKTDerives.struct hex (fun _ h => by cases h) (fun x hx => List.mem_append_left _ hx)
           (by cmf_pkt_depth)
-          (by have htot : (m + 4) * Msz = m * Msz + 4 * Msz := by ring
-              dsimp only [Msz] at htot hallM_sz ⊢; cmf_pkt_size)).steps_le (by omega)
+          (by have htot : (m + 4) * Msz = m * Msz + 4 * Msz := Nat.add_mul m 4 Msz
+              dsimp only [Msz] at htot hallM_sz ⊢
+              simp only [PKTSequent.size, PKTFormula.size.sumSize,
+                PKTFormula.sumSize_append] at *; omega)).steps_le (by omega)
       have hcut := pkt_cut_exRange_to_modMPKT hm cnf (prev.map modMSeqToPKT)
         (3 * d + 6) w fs' hd_fs hw_cut 0 (fs'.length + 1) (by omega) hwk
       have hseq_eq : modMSeqToPKT ((AC0ModPFregeStep.modPExhaust fs).sequent hm) = ⟨[], allM⟩ := by
@@ -3278,12 +3243,8 @@ private theorem sim_ac0ModM_step_in_pkt {m n d S0 : Nat} (hm : 0 < m)
         simp [Function.comp, modMToPKT, modMToPKTList_eq_map, fs']
       rw [hseq_eq]
       exact hcut.steps_le (by
-        have hmul3 : (fs'.length + 1) * (fs'.length + 1) * (fs'.length + 2) ≤ (S + 1) * (S + 1) * (S + 2) :=
-          Nat.mul_le_mul (Nat.mul_le_mul (by omega) (by omega)) (by omega)
-        have h20 := Nat.mul_le_mul_left 20 hmul3
-        have he1 : 20 * ((fs'.length + 1) * (fs'.length + 1) * (fs'.length + 2)) =
-            20 * (fs'.length + 1) * (fs'.length + 1) * (fs'.length + 2) := by ring
-        have he2 : 20 * ((S + 1) * (S + 1) * (S + 2)) = 20 * (S + 1) * (S + 1) * (S + 2) := by ring
+        have h20 : 20 * (fs'.length + 1) * (fs'.length + 1) * (fs'.length + 2) ≤ 20 * (S + 1) * (S + 1) * (S + 2) :=
+          Nat.mul_le_mul (Nat.mul_le_mul (Nat.mul_le_mul_left 20 (by omega)) (by omega)) (by omega)
         have hlin : 14 * S + 30 ≤ (S + 2) * 50 := by omega
         have h1 : 20 * (S + 1) * (S + 1) * (S + 2) ≤ (S + 2) * (20 * (S + 1) * (S + 1) * (S + 2)) :=
           Nat.le_mul_of_pos_left _ (by omega)
@@ -3374,12 +3335,12 @@ theorem tc0_frege_p_simulates_ac0ModM (m d : Nat) (hm : 0 < m) :
   have hB_le : B + 1 ≤ (50065 + 4 * m) * S ^ 4 := by
     have h1 : (S + 4) ^ 4 ≤ 625 * S ^ 4 := by
       have ha : (S + 4) ^ 4 ≤ (5 * S) ^ 4 := Nat.pow_le_pow_left (by omega) 4
-      have hb : (5 * S) ^ 4 = 625 * S ^ 4 := by ring
+      have hb : (5 * S) ^ 4 = 625 * S ^ 4 := by rw [Nat.mul_pow]
       rwa [hb] at ha
     have h1' : 80 * (S + 4) ^ 4 ≤ 50000 * S ^ 4 := by
       have := Nat.mul_le_mul_left 80 h1; omega
     have h3 : 4 * m + 65 ≤ (4 * m + 65) * S ^ 4 := Nat.le_mul_of_pos_right _ hS4_pos
-    have hsum : 50000 * S ^ 4 + (4 * m + 65) * S ^ 4 = (50065 + 4 * m) * S ^ 4 := by ring
+    have hsum : 50000 * S ^ 4 + (4 * m + 65) * S ^ 4 = (50065 + 4 * m) * S ^ 4 := by rw [← Nat.add_mul]; congr 1; omega
     dsimp only [B]; omega
   have hk1_le : π.steps.length * B + 1 ≤ (50065 + 4 * m) * S ^ 4 * Z := by
     have h1 : π.steps.length * B + 1 ≤ (B + 1) * Z := by
@@ -3393,10 +3354,12 @@ theorem tc0_frege_p_simulates_ac0ModM (m d : Nat) (hm : 0 < m) :
     have h2 : (m + 8) * (S + 2) * (6 * S + 16) ≤ 66 * (m + 8) * S ^ 2 := by
       rw [Nat.mul_assoc]
       have h2' := Nat.mul_le_mul_left (m + 8) h1
-      have h2'' : (m + 8) * (3 * S * (22 * S)) = 66 * (m + 8) * S ^ 2 := by ring
+      have h2'' : (m + 8) * (3 * S * (22 * S)) = 66 * (m + 8) * S ^ 2 := by
+        rw [Nat.pow_two, Nat.mul_assoc 3, Nat.mul_left_comm S 22 S, ← Nat.mul_assoc 3 22,
+          Nat.mul_left_comm (m + 8) 66, ← Nat.mul_assoc 66]
       rwa [h2''] at h2'
     have h3 : 64 ≤ 64 * S ^ 2 := Nat.le_mul_of_pos_right 64 hS2_pos
-    have hsum : 66 * (m + 8) * S ^ 2 + 64 * S ^ 2 = (66 * (m + 8) + 64) * S ^ 2 := by ring
+    have hsum : 66 * (m + 8) * S ^ 2 + 64 * S ^ 2 = (66 * (m + 8) + 64) * S ^ 2 := (Nat.add_mul _ _ _).symm
     dsimp only [w]; omega
   have hprod : (π.steps.length * B + 1) * w + 1 ≤ C0 * (S ^ 6 * Z) := by
     have h1 := Nat.mul_le_mul hk1_le hw_le
@@ -3422,8 +3385,8 @@ theorem tc0_frege_p_simulates_ac0ModM (m d : Nat) (hm : 0 < m) :
 
 /-- Specialization: `TC⁰`-Frege `p`-simulates `AC⁰[6]`-Frege at every depth `d`. -/
 theorem tc0_frege_p_simulates_ac0Mod6 (d : Nat) :
-    PSimulates (tc0PKFregeSystem (3 * d + 6)) (ac0ModPFregeSystem 6 d (by decide)) :=
-  tc0_frege_p_simulates_ac0ModM 6 d (by decide)
+    PSimulates (tc0PKFregeSystem (3 * d + 6)) (ac0ModPFregeSystem 6 d (Nat.zero_lt_succ 5)) :=
+  tc0_frege_p_simulates_ac0ModM 6 d (Nat.zero_lt_succ 5)
 
 /-- Unrestricted propositional Frege `p`-simulates `AC⁰[m]`-Frege for every modulus `m ≥ 1`. -/
 theorem frege_p_simulates_ac0ModM (m d : Nat) (hm : 0 < m) :

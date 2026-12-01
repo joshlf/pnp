@@ -16,11 +16,12 @@ Formalizes weighted Prover-Delayer lower-bound games, reusable constructive
 Cutting Planes cardinality derivations, and the unconditional parameterized
 tree-resolution vs. Cutting Planes separation from:
 
-- Stefan Dantchev, Barnaby Martin, and Stefan Szeider (FOCS 2007,
-  doi:10.1109/FOCS.2007.53), founding parameterized proof complexity;
-- Stefan Dantchev, Barnaby Martin, and David Rhodes (*Theoret. Comput. Sci.*
-  410(21-23):2054-2066, 2009, doi:10.1016/j.tcs.2009.01.002),
-  "Cutting planes and resolution in parameterized proof complexity".
+- Stefan Dantchev, Barnaby Martin, and Stefan Szeider (*FOCS 2007*,
+  `doi:10.1109/FOCS.2007.53`; *Comput. Complex.* 20(1):51–85, 2011,
+  `doi:10.1007/s00037-011-0005-5`), *Parameterized Proof Complexity*;
+- Stefan Dantchev, Barnaby Martin, and Mark Rhodes (*Theoret. Comput. Sci.*
+  410(21–23):2054–2066, 2009, `doi:10.1016/j.tcs.2009.01.002`),
+  *Tight rank lower bounds for the Sherali–Adams proof system*.
 
 ## Main Results
 

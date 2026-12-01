@@ -26,8 +26,8 @@ refutation systems with propositional proof automatability and parameterized int
 2. **Strict Parameterized Proof-System Hierarchy and Non-Optimality:**
    Formalizes the simulation chain `FPTTreeRes ≤_fpt FPTDAGRes ≤_fpt FPTCP`
    (`fpt_simulation_chain`) and the unconditional strict separations established by
-   Dantchev–Martin–Rhodes (*Theoret. Comput. Sci.* 410(21–23):2054–2066, 2009,
-   `doi:10.1016/j.tcs.2009.01.002`) and Beyersdorff–Galesi–Lauria (*ICALP 2010* /
+   Dantchev–Martin–Szeider (*FOCS 2007* / *Comput. Complex.* 20(1):51–85, 2011,
+   `doi:10.1007/s00037-011-0005-5`) and Beyersdorff–Galesi–Lauria (*ICALP 2010* /
    *ACM Trans. Comput. Logic* 14(3):Article 20, 2013):
    - `FPTTreeRes ⊊_fpt FPTCP` via weight-bounded block totality (`blockTotalFam`), the
      parameterized pigeonhole principle (`paramPHPFam`), and Turán `(k - 1)`-partite `k`-clique
@@ -62,8 +62,10 @@ refutation systems with propositional proof automatability and parameterized int
 
 - Stefan Dantchev, Barnaby Martin, and Stefan Szeider (2007), *Parameterized proof complexity*,
   *FOCS 2007*, pp. 150–160, `doi:10.1109/FOCS.2007.53`.
-- Stefan Dantchev, Barnaby Martin, and Mark Rhodes (2009), *Cutting planes and resolution in
-  parameterized proof complexity*, *Theoret. Comput. Sci.* 410(21–23):2054–2066,
+- Stefan Dantchev, Barnaby Martin, and Stefan Szeider (2011), *Parameterized proof complexity*,
+  *Comput. Complex.* 20(1):51–85, `doi:10.1007/s00037-011-0005-5` (journal version of *FOCS 2007*).
+- Stefan Dantchev, Barnaby Martin, and Mark Rhodes (2009), *Tight rank lower bounds for the
+  Sherali–Adams proof system*, *Theoret. Comput. Sci.* 410(21–23):2054–2066,
   `doi:10.1016/j.tcs.2009.01.002`.
 - Olaf Beyersdorff, Nicola Galesi, and Massimo Lauria (2010/2013), *Parameterized complexity of
   DPLL search procedures*, *ICALP 2010* / *ACM Trans. Comput. Logic* 14(3):Article 20, 2013.

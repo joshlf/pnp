@@ -103,6 +103,7 @@ PNP.BCEIPBlackBoxSoDLowerBound
 PNP.BCEIPBlackBoxTFNPCore
 PNP.BCEIPBlackBoxTFNPSeparations
 PNP.BCEIPBlackBoxTseitinModQCore
+PNP.BCIPPebblingNSVsPCExponentialSep
 PNP.BFVPNC1Completeness
 PNP.BIKPPAllPrimeAlgebraicIncomparability
 PNP.BIKPPNullstellensatzDesignCore
@@ -230,6 +231,11 @@ PNP.BonetPitassiRazModExpProof
 PNP.BonetPitassiRazNumberTheoryCRT
 PNP.BonetPitassiRazRepSqProof
 PNP.BonetPitassiRazSmallPrimes
+PNP.BonfanteMarionSupInterpretations
+PNP.BonfanteMarionSupInterpretationsComp
+PNP.BonfanteMarionSupInterpretationsCore
+PNP.BonfanteMarionSupInterpretationsDP
+PNP.BonfanteMarionSupInterpretationsLinear
 PNP.BoundaryExpanderKCNFCore
 PNP.BoundedAcceptance
 PNP.BoundedArithHierarchyConservativity
@@ -460,6 +466,7 @@ PNP.ImpagliazzoFiveWorldsCore
 PNP.ImpagliazzoHardcoreCore
 PNP.ImpagliazzoLevinFiveWorlds
 PNP.ImplicationalNaturalDeductionCore
+PNP.ImplicitComplexityGrandAtlas
 PNP.Incompleteness
 PNP.IndexedBoolReader
 PNP.IndexedBoolReaderBounds
@@ -509,6 +516,14 @@ PNP.LJPropositional
 PNP.LSPlusProtectionAndPHPLowerBound
 PNP.LanguageTransport
 PNP.LeastNumberPrincipleSeparations
+PNP.LeivantMarionTieredPSpace
+PNP.LeivantMarionTieredPSpaceBridge
+PNP.LeivantMarionTieredPSpaceCore
+PNP.LeivantMarionTieredPSpaceDFS
+PNP.LeivantMarionTieredPSpaceSound
+PNP.LeivantMarionTieredPSpaceTier1
+PNP.LeivantTieredWordRecCore
+PNP.LeivantTieredWordRecFPEquiv
 PNP.LiTzameretWangCertVerify
 PNP.LiTzameretWangEABP
 PNP.LiTzameretWangEABPBridge
@@ -597,6 +612,8 @@ PNP.NegativeCertificates
 PNP.NegativeTranslation
 PNP.NonCommutativeFormulaAndABPCore
 PNP.NonCommutativeFormulaIPSAndEFSim
+PNP.NullstellensatzInductionBoundsCore
+PNP.NullstellensatzInductionDegreeLB
 PNP.NullstellensatzSpaceDegreeTradeoff
 PNP.NumericAnnotatedChecker
 PNP.NumericCheckerComputability
@@ -906,6 +923,7 @@ PNP.StabbingPlanesCore
 PNP.StabbingPlanesLowerBounds
 PNP.StabbingPlanesTseitinAndPHP
 PNP.StandardRoot
+PNP.StaticVsDynamicAlgebraicAtlas
 PNP.StatmanOrevkovNonelementarySpeedup
 PNP.StockmeyerApproxSharpNPAndAtlas
 PNP.StrassenDegreeGeometrySuperlinearLB

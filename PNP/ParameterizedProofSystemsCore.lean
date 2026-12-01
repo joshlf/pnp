@@ -11,9 +11,9 @@ import PNP.BussFregePHPPolyProof
 # Parameterized Proof Systems Core: Weight-`k` Contradictions, Cook–Reckhow, and `FPT` Hierarchy
 
 Formalizes the foundational definitions and characterizations of Parameterized Proof Complexity
-following Dantchev–Martin–Szeider (*FOCS 2007*, founding parameterized proof complexity),
-Dantchev–Martin–Rhodes (*Theoret. Comput. Sci.* 410(21–23):2054–2066, 2009, *"Cutting planes
-and resolution in parameterized proof complexity"*), Beyersdorff–Galesi–Lauria (*ICALP 2010* /
+following Dantchev–Martin–Szeider (*FOCS 2007*, `doi:10.1109/FOCS.2007.53`; *Comput. Complex.*
+20(1):51–85, 2011, `doi:10.1007/s00037-011-0005-5`, founding parameterized proof complexity),
+Beyersdorff–Galesi–Lauria (*ICALP 2010* /
 *ACM Trans. Comput. Logic* 14(3):20, 2013), and Beyersdorff–Galesi–Lauria–Razborov
 (*ACM Trans. Comput. Logic* 13(4):30, 2012):
 

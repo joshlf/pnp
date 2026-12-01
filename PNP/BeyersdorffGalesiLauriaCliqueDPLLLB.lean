@@ -41,11 +41,12 @@ bound and an `O(k³ n²)` Cutting Planes upper bound:
 
 ## Prior Art & Attribution
 
-- Stefan Dantchev, Barnaby Martin, and Stefan Szeider (*FOCS 2007*, `doi:10.1109/FOCS.2007.53`)
-  founded parameterized proof complexity (`FPTTreeRes`, `FPTDAGRes`, `FPT`-bounded refutations).
-- Stefan Dantchev, Barnaby Martin, and David Rhodes (*Theoret. Comput. Sci.* 410(21–23):2054–2066,
-  2009, `doi:10.1016/j.tcs.2009.01.002`), *Cutting planes and resolution in parameterized proof
-  complexity*.
+- Stefan Dantchev, Barnaby Martin, and Stefan Szeider (*FOCS 2007*, `doi:10.1109/FOCS.2007.53`;
+  *Comput. Complex.* 20(1):51–85, 2011, `doi:10.1007/s00037-011-0005-5`) founded parameterized
+  proof complexity (`FPTTreeRes`, `FPTDAGRes`, `FPT`-bounded refutations).
+- Stefan Dantchev, Barnaby Martin, and Mark Rhodes (*Theoret. Comput. Sci.* 410(21–23):2054–2066,
+  2009, `doi:10.1016/j.tcs.2009.01.002`), *Tight rank lower bounds for the Sherali–Adams proof
+  system*.
 - Olaf Beyersdorff, Nicola Galesi, and Massimo Lauria (*ICALP 2010*; *ACM Trans. Comput. Logic*
   14(3):20, 2013), *Parameterized Complexity of DPLL Search Procedures*, and
   Beyersdorff–Galesi–Lauria–Razborov (*ACM Trans. Comput. Logic* 13(4):30, 2012).

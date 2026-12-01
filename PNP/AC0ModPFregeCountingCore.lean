@@ -43,10 +43,6 @@ Constructively builds on `cslib-community/cslib-frontier` (`Logics/Propositional
 `PNP.BIKPPNullstellensatzDesignLB`.
 -/
 
-set_option maxHeartbeats 1200000
-set_option linter.unusedSimpArgs false
-set_option linter.unusedSectionVars false
-
 namespace PNP.AC0ModPFregeCountingCore
 
 open scoped BigOperators
@@ -259,14 +255,14 @@ private theorem substAC02_litToAC02_depth {m n : Nat} (hm : 2 ≤ m)
     (l : Lit (combLists m (m * n + 1)).length) :
     (substAC02 (countToPhpSubst m n hm) (litToAC02 l)).depth ≤ 0 := by
   dsimp only [litToAC02]
-  cases hs : l.sign <;> simp only [hs, Bool.false_eq_true, ↓reduceIte, substAC02, countToPhpSubst] <;>
+  cases l.sign <;> simp only [Bool.false_eq_true, ↓reduceIte, substAC02, countToPhpSubst] <;>
     cases countToPhpVarMap m n hm l.var <;> rfl
 
 private theorem substAC02_litToAC02_size {m n : Nat} (hm : 2 ≤ m)
     (l : Lit (combLists m (m * n + 1)).length) :
     (substAC02 (countToPhpSubst m n hm) (litToAC02 l)).size ≤ 2 := by
   dsimp only [litToAC02]
-  cases hs : l.sign <;> simp only [hs, Bool.false_eq_true, ↓reduceIte, substAC02, countToPhpSubst] <;>
+  cases l.sign <;> simp only [Bool.false_eq_true, ↓reduceIte, substAC02, countToPhpSubst] <;>
     cases countToPhpVarMap m n hm l.var <;> simp [AC02Formula.size]
 
 private theorem maxDepth_le_zero_of_forall {n : Nat} :
@@ -292,18 +288,21 @@ private theorem sumSize_le_mul_of_forall {n : Nat} (M : Nat) :
 
 private theorem countCompleteCNF_clause_len_le (m N : Nat)
     {c : Clause (combLists m N).length} (hc : c ∈ countCompleteCNF m N) :
-    c.length ≤ (combLists m N).length + 2 := by
+    c.length ≤ (combLists m N).length := by
   dsimp only [countCompleteCNF, countCNF, modPPartitionCNF, UniformCountSpec.toModPPartitionSpec,
     completeCountSpec] at hc
   obtain ⟨v, _, hcv⟩ := List.mem_flatMap.mp hc
   dsimp only [modPExactlyOneClauses] at hcv
   rcases List.mem_cons.mp hcv with rfl | hpairs
   · rw [List.length_map]; dsimp only [completeInc]
-    exact le_trans (List.length_filter_le _ _) (by rw [List.length_finRange]; omega)
+    exact le_trans (List.length_filter_le _ _) (by rw [List.length_finRange])
   · obtain ⟨i, _, hi⟩ := List.mem_flatMap.mp hpairs
     obtain ⟨j, _, hj⟩ := List.mem_filterMap.mp hi
     by_cases hlt : i.val < j.val
-    · simp only [hlt, ↓reduceIte, Option.some.injEq] at hj; subst hj; simp
+    · simp only [hlt, ↓reduceIte, Option.some.injEq] at hj; subst hj
+      have hlen : (completeInc m N v).length ≤ (combLists m N).length := by
+        dsimp only [completeInc]; exact le_trans (List.length_filter_le _ _) (by rw [List.length_finRange])
+      simp only [List.length_cons, List.length_nil]; omega
     · simp [hlt] at hj
 
 private theorem fOntoPhpCNF_clause_len_le (n : Nat) (hn : 1 ≤ n) {c : Clause ((n + 1) * n)}
@@ -327,311 +326,362 @@ private theorem litToAC02_hasNoXor {n : Nat} (l : Lit n) : (litToAC02 l).hasNoXo
 private theorem litToAC02_size {n : Nat} (l : Lit n) : (litToAC02 l).size ≤ 2 := by
   dsimp only [litToAC02]; cases l.sign <;> simp [AC02Formula.size]
 
+private theorem list_getD_eq_getElem {α : Type*} (l : List α) (d : α) (j : Nat) (hj : j < l.length) :
+    l.getD j d = l[j] := by
+  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj, Option.getD_some]
+
+private theorem deriveCount_base_facts (m n : Nat) (hm : 2 ≤ m)
+    (c : Clause (combLists m (m * n + 1)).length) (hc : c ∈ countCompleteCNF m (m * n + 1)) :
+    let fs := c.map fun l => substAC02 (countToPhpSubst m n hm) (litToAC02 l)
+    let G := AC02Formula.orList fs
+    let maxSz := 10 * ((combLists m (m * n + 1)).length + n + 4)
+    fs.all AC02Formula.hasNoXor = true ∧ AC02Formula.depth.maxDepth fs = 0 ∧
+      G.size + 2 * (n + 1) + 4 ≤ maxSz ∧ G.hasNoXor = true ∧ G.depth ≤ 1 ∧
+      (⟨[], [G]⟩ : AC0Sequent ((n + 1) * n)).depth ≤ 2 ∧
+      (⟨[], [G]⟩ : AC0Sequent ((n + 1) * n)).size ≤ maxSz ∧
+      (⟨[], [.neg (.const false)]⟩ : AC0Sequent ((n + 1) * n)).depth ≤ 2 ∧
+      (⟨[], [.neg (.const false)]⟩ : AC0Sequent ((n + 1) * n)).size ≤ maxSz ∧
+      (AC0FregeStep.constFalseL : AC0FregeStep ((n + 1) * n)).sequent.size ≤ maxSz := by
+  intro fs G maxSz
+  have hfs_nx : fs.all AC02Formula.hasNoXor = true := by
+    rw [List.all_eq_true]; intro f hf; obtain ⟨l, _, rfl⟩ := List.mem_map.mp hf
+    dsimp only [litToAC02]
+    cases l.sign <;> simp only [Bool.false_eq_true, ↓reduceIte, substAC02, countToPhpSubst] <;>
+      cases countToPhpVarMap m n hm l.var <;> rfl
+  have hfs_d0 : AC02Formula.depth.maxDepth fs = 0 :=
+    maxDepth_le_zero_of_forall fs fun f hf => by
+      obtain ⟨l, _, rfl⟩ := List.mem_map.mp hf; exact substAC02_litToAC02_depth hm l
+  have hfs_len : fs.length ≤ (combLists m (m * n + 1)).length + 2 := by
+    dsimp only [fs]; rw [List.length_map]; exact le_trans (countCompleteCNF_clause_len_le m (m * n + 1) hc) (by omega)
+  have hfs_sz : AC02Formula.size.sumSize fs ≤ 2 * ((combLists m (m * n + 1)).length + 2) := by
+    refine le_trans (sumSize_le_mul_of_forall 2 fs fun f hf => by
+      obtain ⟨l, _, rfl⟩ := List.mem_map.mp hf; exact substAC02_litToAC02_size hm l) ?_
+    have := Nat.mul_le_mul_left 2 hfs_len; omega
+  have hG_sz : G.size + 2 * (n + 1) + 4 ≤ maxSz := by dsimp only [G, AC02Formula.size, maxSz]; omega
+  have hG_nx : G.hasNoXor = true := by
+    dsimp only [G, AC02Formula.hasNoXor]
+    have hall : AC02Formula.hasNoXor.allNoXor fs = fs.all AC02Formula.hasNoXor := by
+      clear * -; induction fs with
+      | nil => rfl
+      | cons _ _ ih => simp [AC02Formula.hasNoXor.allNoXor, ih]
+    rw [hall, hfs_nx]
+  have hG_d1 : G.depth ≤ 1 := by dsimp only [G, AC02Formula.depth]; rw [hfs_d0]
+  have hG_d : (⟨[], [G]⟩ : AC0Sequent ((n + 1) * n)).depth ≤ 2 := by
+    dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth]; rw [Nat.max_zero]; exact le_trans hG_d1 (by omega)
+  refine ⟨hfs_nx, hfs_d0, hG_sz, hG_nx, hG_d1, hG_d, ?_, ?_, ?_, ?_⟩
+  · dsimp only [AC0Sequent.size, AC02Formula.size.sumSize]; omega
+  · dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]; decide
+  · dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size, maxSz]; omega
+  · dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size, maxSz]; omega
+
+private theorem deriveCount_none_facts {m n k : Nat} (hm : 2 ≤ m)
+    (c : Clause (combLists m (m * n + 1)).length) (l : Lit (combLists m (m * n + 1)).length)
+    (hfind1 : c.find? (fun l => !l.sign && (countToPhpVarMap m n hm l.var).isNone) = some l)
+    (hk : k < c.length) (hck : c[k] = l) :
+    let fs := c.map fun l => substAC02 (countToPhpSubst m n hm) (litToAC02 l)
+    k < fs.length ∧ fs.getD k (.const false) = .neg (.const false) := by
+  intro fs
+  have hpred : (!l.sign) = true ∧ (countToPhpVarMap m n hm l.var).isNone = true := by
+    simpa [Bool.and_eq_true] using List.find?_some hfind1
+  have hsign : l.sign = false := Bool.eq_false_iff.mpr fun ht => by
+    have := hpred.1; rw [ht] at this; cases this
+  have hnone : countToPhpVarMap m n hm l.var = none := Option.isNone_iff_eq_none.mp hpred.2
+  have hk_fs : k < fs.length := by dsimp only [fs]; rw [List.length_map]; exact hk
+  refine ⟨hk_fs, ?_⟩
+  rw [list_getD_eq_getElem _ _ _ hk_fs]; dsimp only [fs]; rw [List.getElem_map, hck]
+  exact substAC02_litToAC02_none hm l hsign hnone
+
+private theorem deriveCount_wrap {n U maxSz idx : Nat}
+    (b : AC0FregeBuilder (fOntoPhpCNF n) 2 maxSz) (G : AC02Formula ((n + 1) * n))
+    (hmax : maxSz = 10 * (U + n + 4)) (hpos : 0 < b.steps.length) (hlen : b.steps.length ≤ 2 * n + 6)
+    (hidx : idx = b.steps.length - 1) (hget : ac0FregeGet (ac0FregeRun [] b.steps) idx = some ⟨[], [G]⟩) :
+    ∃ (hne : b.steps ≠ [])
+      (hlast : ac0FregeGet (ac0FregeRun [] b.steps) (b.steps.length - 1) = some ⟨[], [G]⟩),
+      (b.toDerivation hne hlast).symbolSize ≤ 20 * (n + 4) * (U + n + 4) := by
+  have hne : b.steps ≠ [] := List.ne_nil_of_length_pos hpos
+  have hlast : ac0FregeGet (ac0FregeRun [] b.steps) (b.steps.length - 1) = some ⟨[], [G]⟩ := hidx ▸ hget
+  refine ⟨hne, hlast, le_trans (b.toDerivation_symbolSize_le hne hlast) ?_⟩
+  have hmul : b.steps.length * maxSz + 1 ≤ (2 * n + 7) * maxSz := by
+    have h1 : 1 ≤ maxSz := by omega
+    have hle_m := Nat.mul_le_mul_right maxSz hlen
+    have hdist : (2 * n + 6) * maxSz + maxSz = (2 * n + 7) * maxSz := by ring
+    omega
+  refine le_trans hmul ?_
+  rw [hmax]
+  calc (2 * n + 7) * (10 * (U + n + 4)) = (20 * n + 70) * (U + n + 4) := by ring
+    _ ≤ 20 * (n + 4) * (U + n + 4) := Nat.mul_le_mul_right _ (by omega)
+
+private theorem deriveCount_cov_none_false {m n : Nat} (hm : 2 ≤ m) (hn : 1 ≤ n)
+    (c : Clause (combLists m (m * n + 1)).length) (hc : c ∈ countCompleteCNF m (m * n + 1))
+    (hfind1 : c.find? (fun l => !l.sign && (countToPhpVarMap m n hm l.var).isNone) = none)
+    (hfind2 : (fOntoPhpCNF n).find? (fun c' =>
+      c'.all fun l' => c.any fun l =>
+        decide (countToPhpVarMap m n hm l.var = some l'.var ∧ l.sign = l'.sign)) = none) : False := by
+  have hno1 : ¬ ∃ l ∈ c, l.sign = false ∧ countToPhpVarMap m n hm l.var = none := by
+    rintro ⟨l, hl, hs, hn_eq⟩; exact List.find?_eq_none.mp hfind1 l hl (by simp [hs, hn_eq])
+  obtain ⟨c', hc', hcov, _⟩ := (countCompleteCNF_restrict_to_fOntoPhp m n hm hn hc).resolve_left hno1
+  apply List.find?_eq_none.mp hfind2 c' hc'
+  rw [List.all_eq_true]; intro l' hl'; rw [List.any_eq_true]
+  obtain ⟨l, hl, hmap, hsg⟩ := hcov l' hl'
+  exact ⟨l, hl, decide_eq_true ⟨hmap, hsg⟩⟩
+
+private theorem deriveCount_cov_facts {m n : Nat} (hm : 2 ≤ m) (hn : 1 ≤ n)
+    (c : Clause (combLists m (m * n + 1)).length) (c' : Clause ((n + 1) * n))
+    (hfind2 : (fOntoPhpCNF n).find? (fun c' =>
+      c'.all fun l' => c.any fun l =>
+        decide (countToPhpVarMap m n hm l.var = some l'.var ∧ l.sign = l'.sign)) = some c') :
+    let fs' := c'.map litToAC02
+    let maxSz := 10 * ((combLists m (m * n + 1)).length + n + 4)
+    (∀ l' ∈ c', ∃ l ∈ c, countToPhpVarMap m n hm l.var = some l'.var ∧ l.sign = l'.sign) ∧
+      fs'.all AC02Formula.hasNoXor = true ∧ (∀ f ∈ fs', f.depth ≤ 0) ∧
+      AC02Formula.depth.maxDepth fs' = 0 ∧ AC02Formula.size.sumSize fs' ≤ 2 * (n + 1) ∧
+      (AC0FregeStep.hyp c').isValid (fOntoPhpCNF n)
+        (ac0FregeRun [] ([] : List (AC0FregeStep ((n + 1) * n)))) = true ∧
+      (AC0FregeStep.hyp c' : AC0FregeStep ((n + 1) * n)).sequent.depth ≤ 2 ∧
+      (AC0FregeStep.hyp c' : AC0FregeStep ((n + 1) * n)).sequent.size ≤ maxSz ∧
+      (AC02Formula.orList fs').hasNoXor = true ∧ fs'.length ≤ n + 1 := by
+  intro fs' maxSz
+  have hc' : c' ∈ fOntoPhpCNF n := List.mem_of_find?_eq_some hfind2
+  have hcov : ∀ l' ∈ c', ∃ l ∈ c, countToPhpVarMap m n hm l.var = some l'.var ∧ l.sign = l'.sign := by
+    intro l' hl'
+    have hfp := List.find?_some hfind2
+    obtain ⟨l, hl, hp⟩ := List.any_eq_true.mp ((List.all_eq_true.mp hfp) l' hl')
+    exact ⟨l, hl, of_decide_eq_true hp⟩
+  have hfs'_nx : fs'.all AC02Formula.hasNoXor = true := by
+    rw [List.all_eq_true]; intro f hf; obtain ⟨l', _, rfl⟩ := List.mem_map.mp hf; exact litToAC02_hasNoXor l'
+  have hfs'_d : ∀ f ∈ fs', f.depth ≤ 0 := fun f hf => by
+    obtain ⟨l', _, rfl⟩ := List.mem_map.mp hf; exact le_of_eq (litToAC02_depth l')
+  have hfs'_d0 : AC02Formula.depth.maxDepth fs' = 0 := maxDepth_le_zero_of_forall fs' hfs'_d
+  have hfs'_len : fs'.length ≤ n + 1 := by
+    dsimp only [fs']; rw [List.length_map]; exact fOntoPhpCNF_clause_len_le n hn hc'
+  have hfs'_sz : AC02Formula.size.sumSize fs' ≤ 2 * (n + 1) := by
+    refine le_trans (sumSize_le_mul_of_forall 2 fs' fun f hf => by
+      obtain ⟨l', _, rfl⟩ := List.mem_map.mp hf; exact litToAC02_size l') ?_
+    have := Nat.mul_le_mul_left 2 hfs'_len; omega
+  have hor_nx : (AC02Formula.orList fs').hasNoXor = true := by
+    dsimp only [AC02Formula.hasNoXor]
+    have hall : ∀ l : List (AC02Formula ((n + 1) * n)),
+        l.all AC02Formula.hasNoXor = true → AC02Formula.hasNoXor.allNoXor l = true := by
+      intro l hl; induction l with
+      | nil => rfl
+      | cons x xs ih =>
+          simp only [List.all_cons, Bool.and_eq_true] at hl
+          dsimp only [AC02Formula.hasNoXor.allNoXor]; rw [hl.1, ih hl.2]; rfl
+    exact hall fs' hfs'_nx
+  refine ⟨hcov, hfs'_nx, hfs'_d, hfs'_d0, hfs'_sz, decide_eq_true hc', ?_, ?_, hor_nx, hfs'_len⟩
+  · dsimp only [AC0FregeStep.sequent, AC0Sequent.depth, AC02Formula.depth.maxDepth]
+    rw [clauseToAC02_depth]; decide
+  · dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize]
+    change 0 + ((1 + AC02Formula.size.sumSize fs') + 0) + 1 ≤ maxSz
+    dsimp only [maxSz]; omega
+
+private theorem deriveCount_loop_step_facts {m n k idx_c : Nat} (hm : 2 ≤ m)
+    (c : Clause (combLists m (m * n + 1)).length) (c' : Clause ((n + 1) * n))
+    (hk : k < (c'.map litToAC02).length) (hidx_c : idx_c < c.length)
+    (hfs_d0 : AC02Formula.depth.maxDepth
+      (c.map fun l => substAC02 (countToPhpSubst m n hm) (litToAC02 l)) = 0)
+    (hG_sz : (AC02Formula.orList
+      (c.map fun l => substAC02 (countToPhpSubst m n hm) (litToAC02 l))).size + 2 * (n + 1) + 4 ≤
+      10 * ((combLists m (m * n + 1)).length + n + 4))
+    (hfs'_nx : (c'.map litToAC02).all AC02Formula.hasNoXor = true)
+    (hfs'_d : ∀ f ∈ c'.map litToAC02, f.depth ≤ 0)
+    (hmap_l : countToPhpVarMap m n hm (c[idx_c]'hidx_c).var =
+      some (c'[k]'(by simpa [List.length_map] using hk)).var)
+    (hsign_l : (c[idx_c]'hidx_c).sign = (c'[k]'(by simpa [List.length_map] using hk)).sign) :
+    let fs := c.map fun l => substAC02 (countToPhpSubst m n hm) (litToAC02 l)
+    let fs' := c'.map litToAC02
+    let phi := fs'[k]'hk
+    let G := AC02Formula.orList fs
+    let maxSz := 10 * ((combLists m (m * n + 1)).length + n + 4)
+    idx_c < fs.length ∧ fs.getD idx_c (.const false) = phi ∧ phi.hasNoXor = true ∧
+      (AC0FregeStep.ax phi : AC0FregeStep ((n + 1) * n)).sequent.depth ≤ 2 ∧
+      (AC0FregeStep.ax phi : AC0FregeStep ((n + 1) * n)).sequent.size ≤ maxSz ∧
+      (⟨[phi], [G] ++ []⟩ : AC0Sequent ((n + 1) * n)).depth ≤ 2 ∧
+      (⟨[phi], [G] ++ []⟩ : AC0Sequent ((n + 1) * n)).size ≤ maxSz := by
+  intro fs fs' phi G maxSz
+  have hidx_fs : idx_c < fs.length := by dsimp only [fs]; rw [List.length_map]; exact hidx_c
+  have hsub : fs.getD idx_c (.const false) = phi := by
+    rw [list_getD_eq_getElem _ _ _ hidx_fs]; dsimp only [phi, fs, fs']; rw [List.getElem_map, List.getElem_map]
+    exact substAC02_litToAC02_some hm (c[idx_c]'hidx_c) _ hmap_l hsign_l
+  have hphi_nx : phi.hasNoXor = true := List.all_eq_true.mp hfs'_nx phi (List.getElem_mem hk)
+  have hphi_d : phi.depth ≤ 0 := hfs'_d phi (List.getElem_mem hk)
+  have hphi_sz : phi.size ≤ 2 := by dsimp only [phi, fs']; rw [List.getElem_map]; exact litToAC02_size _
+  refine ⟨hidx_fs, hsub, hphi_nx, ?_, ?_, ?_, ?_⟩
+  · dsimp only [AC0FregeStep.sequent, AC0Sequent.depth, AC02Formula.depth.maxDepth]; omega
+  · dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize, maxSz]; omega
+  · simp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth, List.singleton_append, G, fs, hfs_d0]
+    omega
+  · simp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size, List.singleton_append, G, fs, maxSz] at *
+    omega
+
+private theorem deriveCount_loop_post {n k maxSz : Nat}
+    {rhyp_b b_prev b_or : AC0FregeBuilder (fOntoPhpCNF n) 2 maxSz}
+    {idxs : List Nat} {idx_new : Nat} {fs' : List (AC02Formula ((n + 1) * n))}
+    {G : AC02Formula ((n + 1) * n)} (hk : k + 1 ≤ fs'.length)
+    (hm1 : ∀ i S, ac0FregeGet (ac0FregeRun [] b_prev.steps) i = some S →
+      ac0FregeGet (ac0FregeRun [] b_or.steps) i = some S)
+    (hget_new : ac0FregeGet (ac0FregeRun [] b_or.steps) idx_new = some ⟨[fs'[k]'hk], [G]⟩)
+    (hlen2 : b_or.steps.length = b_prev.steps.length + 2)
+    (hprev1 : ∀ i S, ac0FregeGet (ac0FregeRun [] rhyp_b.steps) i = some S →
+      ac0FregeGet (ac0FregeRun [] b_prev.steps) i = some S)
+    (hprev2 : idxs.length = k)
+    (hprev3 : ∀ j (hj : j < k), ac0FregeGet (ac0FregeRun [] b_prev.steps) (idxs.getD j 0) =
+      some ⟨[fs'[j]'(Nat.lt_of_lt_of_le hj (Nat.le_of_succ_le hk))], [G]⟩)
+    (hprev4 : b_prev.steps.length ≤ rhyp_b.steps.length + 2 * k) :
+    (∀ i S, ac0FregeGet (ac0FregeRun [] rhyp_b.steps) i = some S →
+      ac0FregeGet (ac0FregeRun [] b_or.steps) i = some S) ∧
+    (idxs ++ [idx_new]).length = k + 1 ∧
+    (∀ j (hj : j < k + 1), ac0FregeGet (ac0FregeRun [] b_or.steps) ((idxs ++ [idx_new]).getD j 0) =
+      some ⟨[fs'[j]'(Nat.lt_of_lt_of_le hj hk)], [G]⟩) ∧
+    b_or.steps.length ≤ rhyp_b.steps.length + 2 * (k + 1) := by
+  refine ⟨fun i S hi => hm1 _ _ (hprev1 _ _ hi), by rw [List.length_append, List.length_singleton, hprev2],
+    ?_, by omega⟩
+  intro j hj
+  by_cases hjk : j < k
+  · have hg : (idxs ++ [idx_new]).getD j 0 = idxs.getD j 0 := by
+      rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD,
+        List.getElem?_append_left (by rw [hprev2]; exact hjk)]
+    rw [hg]; exact hm1 _ _ (hprev3 j hjk)
+  · have hjeq : j = k := by omega
+    subst j
+    have hg : (idxs ++ [idx_new]).getD k 0 = idx_new := by
+      rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by rw [hprev2]),
+        hprev2, Nat.sub_self, List.getElem?_cons_zero, Option.getD_some]
+    rw [hg]; exact hget_new
+
+private theorem deriveCount_orL_facts {n maxSz : Nat}
+    {rhyp_b bAll : AC0FregeBuilder (fOntoPhpCNF n) 2 maxSz}
+    {idxs : List Nat} {fs' : List (AC02Formula ((n + 1) * n))} {G : AC02Formula ((n + 1) * n)}
+    (hG_nx : G.hasNoXor = true) (hG_d1 : G.depth ≤ 1) (hfs'_d0 : AC02Formula.depth.maxDepth fs' = 0)
+    (hG_sz : G.size + 2 * (n + 1) + 4 ≤ maxSz) (hfs'_sz : AC02Formula.size.sumSize fs' ≤ 2 * (n + 1))
+    (hor_nx : (AC02Formula.orList fs').hasNoXor = true)
+    (hmAll : ∀ i S, ac0FregeGet (ac0FregeRun [] rhyp_b.steps) i = some S →
+      ac0FregeGet (ac0FregeRun [] bAll.steps) i = some S)
+    (hlen : idxs.length = fs'.length)
+    (hlines : ∀ j (hj : j < fs'.length),
+      ac0FregeGet (ac0FregeRun [] bAll.steps) (idxs.getD j 0) = some ⟨[fs'[j]'hj], [G]⟩)
+    (rhyp_idx : Nat) (hget_rhyp : ac0FregeGet (ac0FregeRun [] rhyp_b.steps) rhyp_idx = some ⟨[], [.orList fs']⟩) :
+    ([G] : List (AC02Formula ((n + 1) * n))).all AC02Formula.hasNoXor = true ∧
+      (∀ p ∈ idxs.zip fs', ac0FregeGet (ac0FregeRun [] bAll.steps) p.1 = some ⟨[p.2], [] ++ [G]⟩) ∧
+      (⟨[.orList fs'], [G]⟩ : AC0Sequent ((n + 1) * n)).depth ≤ 2 ∧
+      (⟨[.orList fs'], [G]⟩ : AC0Sequent ((n + 1) * n)).size ≤ maxSz ∧
+      ac0FregeGet (ac0FregeRun [] bAll.steps) rhyp_idx = some ⟨[], [.orList fs']⟩ ∧
+      ([.orList fs', G] : List (AC02Formula ((n + 1) * n))).all AC02Formula.hasNoXor = true ∧
+      (⟨[], [.orList fs', G]⟩ : AC0Sequent ((n + 1) * n)).depth ≤ 2 ∧
+      (⟨[], [.orList fs', G]⟩ : AC0Sequent ((n + 1) * n)).size ≤ maxSz ∧
+      (⟨[] ++ [], [G]⟩ : AC0Sequent ((n + 1) * n)).depth ≤ 2 := by
+  have hlines' : ∀ p ∈ idxs.zip fs', ac0FregeGet (ac0FregeRun [] bAll.steps) p.1 = some ⟨[p.2], [] ++ [G]⟩ := by
+    intro p hp; obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hp
+    rw [List.length_zip, hlen, min_self] at hj; simp only [List.getElem_zip]
+    rw [← list_getD_eq_getElem idxs 0 j (by rw [hlen]; exact hj)]; exact hlines j hj
+  have hd1 : (⟨[.orList fs'], [G]⟩ : AC0Sequent ((n + 1) * n)).depth ≤ 2 := by
+    dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]; rw [hfs'_d0]; omega
+  have hsz1 : (⟨[.orList fs'], [G]⟩ : AC0Sequent ((n + 1) * n)).size ≤ maxSz := by
+    dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]; omega
+  have hd2 : (⟨[], [.orList fs', G]⟩ : AC0Sequent ((n + 1) * n)).depth ≤ 2 := by
+    dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]; rw [hfs'_d0]; omega
+  have hsz2 : (⟨[], [.orList fs', G]⟩ : AC0Sequent ((n + 1) * n)).size ≤ maxSz := by
+    dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]; omega
+  refine ⟨by simp [hG_nx], hlines', hd1, hsz1, hmAll _ _ hget_rhyp, by simp [hor_nx, hG_nx], hd2, hsz2, ?_⟩
+  simp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, List.nil_append]; omega
+
 private noncomputable def deriveCountClauseUnderPhpSubst (m n : Nat) (hm : 2 ≤ m) (hn : 1 ≤ n)
     (c : Clause (combLists m (m * n + 1)).length) (hc : c ∈ countCompleteCNF m (m * n + 1)) :
     { πc : AC0FregeDerivation (fOntoPhpCNF n) 2
         ⟨[], [substAC02 (countToPhpSubst m n hm) (clauseToAC02 c)]⟩ //
-      πc.symbolSize ≤ 20 * (n + 4) * ((combLists m (m * n + 1)).length + n + 4) } := by
+      πc.symbolSize ≤ 20 * (n + 4) * ((combLists m (m * n + 1)).length + n + 4) } :=
   let σ := countToPhpSubst m n hm
   let fs := c.map fun l => substAC02 σ (litToAC02 l)
   let G := AC02Formula.orList fs
-  have hG_eq : substAC02 σ (clauseToAC02 c) = G := substAC02_clauseToAC02_eq σ c
-  have hfs_nx : fs.all AC02Formula.hasNoXor = true := by
-    rw [List.all_eq_true]
-    intro f hf; obtain ⟨l, _, rfl⟩ := List.mem_map.mp hf
-    dsimp only [litToAC02]
-    cases hs : l.sign <;> simp only [hs, Bool.false_eq_true, ↓reduceIte, substAC02, σ, countToPhpSubst] <;>
-      cases countToPhpVarMap m n hm l.var <;> rfl
-  have hfs_depth0 : AC02Formula.depth.maxDepth fs = 0 :=
-    maxDepth_le_zero_of_forall fs (fun f hf => by
-      obtain ⟨l, _, rfl⟩ := List.mem_map.mp hf; exact substAC02_litToAC02_depth hm l)
-  have hG_depth : G.depth ≤ 1 := by
-    dsimp only [G, AC02Formula.depth]; rw [hfs_depth0]
-  have hcl_len := countCompleteCNF_clause_len_le m (m * n + 1) hc
-  have hfs_len : fs.length ≤ (combLists m (m * n + 1)).length + 2 := by
-    dsimp only [fs]; rw [List.length_map]; exact hcl_len
-  have hfs_sz : AC02Formula.size.sumSize fs ≤ 2 * ((combLists m (m * n + 1)).length + 2) := by
-    refine le_trans (sumSize_le_mul_of_forall 2 fs fun f hf => by
-      obtain ⟨l, _, rfl⟩ := List.mem_map.mp hf; exact substAC02_litToAC02_size hm l) ?_
-    have hmul := Nat.mul_le_mul_left 2 hfs_len
-    omega
-  have hG_sz : G.size ≤ 2 * ((combLists m (m * n + 1)).length + 2) + 1 := by
-    dsimp only [G, AC02Formula.size]; omega
   let maxSz := 10 * ((combLists m (m * n + 1)).length + n + 4)
-  have hG_maxSz : G.size + 4 ≤ maxSz := by dsimp only [maxSz]; omega
   let b0 := AC0FregeBuilder.empty (fOntoPhpCNF n) 2 maxSz
-  have hcase := countCompleteCNF_restrict_to_fOntoPhp m n hm hn hc
+  let bf := deriveCount_base_facts m n hm c hc
+  let hG_eq : substAC02 σ (clauseToAC02 c) = G := substAC02_clauseToAC02_eq σ c
   let p1 : Lit (combLists m (m * n + 1)).length → Bool :=
     fun l => !l.sign && (countToPhpVarMap m n hm l.var).isNone
+  let wrapG (res : { πc : AC0FregeDerivation (fOntoPhpCNF n) 2 ⟨[], [G]⟩ //
+      πc.symbolSize ≤ 20 * (n + 4) * ((combLists m (m * n + 1)).length + n + 4) }) :
+      { πc : AC0FregeDerivation (fOntoPhpCNF n) 2
+          ⟨[], [substAC02 σ (clauseToAC02 c)]⟩ //
+        πc.symbolSize ≤ 20 * (n + 4) * ((combLists m (m * n + 1)).length + n + 4) } :=
+    Eq.mp (congrArg (fun φ => { πc : AC0FregeDerivation (fOntoPhpCNF n) 2 ⟨[], [φ]⟩ //
+      πc.symbolSize ≤ 20 * (n + 4) * ((combLists m (m * n + 1)).length + n + 4) }) hG_eq.symm) res
   match hfind1 : c.find? p1 with
   | some l =>
-      have hl : l ∈ c := List.mem_of_find?_eq_some hfind1
-      have hpred : (!l.sign) = true ∧ (countToPhpVarMap m n hm l.var).isNone = true := by
-        have hfind_p := List.find?_some hfind1
-        simp only [p1, Bool.and_eq_true] at hfind_p
-        exact hfind_p
-      have hsign : l.sign = false := Bool.eq_false_iff.mpr (fun ht => by
-        have := hpred.1; rw [ht] at this; cases this)
-      have hnone : countToPhpVarMap m n hm l.var = none := Option.isNone_iff_eq_none.mp hpred.2
-      have hex_k := List.mem_iff_getElem.mp hl
+      let hex_k := List.mem_iff_getElem.mp (List.mem_of_find?_eq_some hfind1)
       let k : Nat := Classical.choose hex_k
-      have hk : k < c.length := (Classical.choose_spec hex_k).1
-      have hck : c[k] = l := (Classical.choose_spec hex_k).2
-      have hk_fs : k < fs.length := by dsimp only [fs]; rw [List.length_map]; exact hk
-      have hget_k : fs.getD k (.const false) = .neg (.const false) := by
-        rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk_fs, Option.getD_some]
-        dsimp only [fs]; rw [List.getElem_map, hck]
-        exact substAC02_litToAC02_none hm l hsign hnone
-      have r1 := pushSt b0 .constFalseL rfl (Nat.zero_le 2) (by
-        dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize,
-          AC02Formula.size, maxSz]
-        omega)
-      have r2 := pushNegR r1.builder r1.idx (.const false) [] [] r1.get_eq
-        (by dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]; decide)
-        (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size, maxSz]; omega)
-      have hget2 : ac0FregeGet (ac0FregeRun [] r2.builder.steps) r2.idx =
-          some ⟨[], [fs.getD k (.const false)]⟩ := by
-        rw [hget_k]; exact r2.get_eq
-      have r3 := pushOrR r2.builder r2.idx k fs [] [] hk_fs hfs_nx hget2
-        (by
-          dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth]
-          rw [Nat.max_zero]
-          exact le_trans hG_depth (by omega))
-        (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size, maxSz]
-            omega)
-      have hne : r3.builder.steps ≠ [] := by
-        have hlen : r3.builder.steps.length = b0.steps.length + 3 := by
-          rw [r3.len_eq, r2.len_eq, r1.len_eq]
-        exact List.ne_nil_of_length_pos (by omega)
-      have hlast : ac0FregeGet (ac0FregeRun [] r3.builder.steps) (r3.builder.steps.length - 1) =
-          some ⟨[], [G]⟩ := by
-        have hlen : r3.builder.steps.length - 1 = r3.idx := by
-          rw [r3.idx_eq, r3.len_eq]
-        rw [hlen]; exact r3.get_eq
-      rw [hG_eq]
-      refine ⟨r3.builder.toDerivation hne hlast, ?_⟩
-      have hsz := r3.builder.toDerivation_symbolSize_le hne hlast
-      have hlen : r3.builder.steps.length = 3 := by
-        rw [r3.len_eq, r2.len_eq, r1.len_eq]; rfl
-      rw [hlen] at hsz
-      refine le_trans hsz ?_
-      have h31 : 31 ≤ 20 * (n + 4) := by omega
-      have hU1 : 1 ≤ (combLists m (m * n + 1)).length + n + 4 := by omega
-      dsimp only [maxSz]
-      calc 3 * (10 * ((combLists m (m * n + 1)).length + n + 4)) + 1
-          = 30 * ((combLists m (m * n + 1)).length + n + 4) + 1 := by ring
-        _ ≤ 31 * ((combLists m (m * n + 1)).length + n + 4) := by omega
-        _ ≤ 20 * (n + 4) * ((combLists m (m * n + 1)).length + n + 4) :=
-            Nat.mul_le_mul_right _ h31
+      let ks := Classical.choose_spec hex_k
+      let nf := deriveCount_none_facts hm c l hfind1 ks.1 ks.2
+      let r1 := pushSt b0 .constFalseL rfl (Nat.zero_le 2) bf.2.2.2.2.2.2.2.2.2
+      let r2 := pushNegR r1.builder r1.idx (.const false) [] [] r1.get_eq
+        bf.2.2.2.2.2.2.2.1 bf.2.2.2.2.2.2.2.2.1
+      let r3 := pushOrR r2.builder r2.idx k fs [] [] nf.1 bf.1 (nf.2.symm ▸ r2.get_eq)
+        bf.2.2.2.2.2.1 bf.2.2.2.2.2.2.1
+      let w := deriveCount_wrap r3.builder G rfl (by rw [r3.len_eq, r2.len_eq, r1.len_eq]; exact Nat.zero_lt_succ _)
+        (by rw [r3.len_eq, r2.len_eq, r1.len_eq]; change 3 ≤ 2 * n + 6; omega)
+        (by rw [r3.idx_eq, r3.len_eq]) r3.get_eq
+      wrapG ⟨r3.builder.toDerivation w.choose w.choose_spec.choose, w.choose_spec.choose_spec⟩
   | none =>
-      have hno1 : ¬ ∃ l ∈ c, l.sign = false ∧ countToPhpVarMap m n hm l.var = none := by
-        rintro ⟨l, hl, hs, hn_eq⟩
-        have hfp := List.find?_eq_none.mp hfind1 l hl
-        apply hfp
-        dsimp only [p1]
-        simp [hs, hn_eq]
-      have h2 := hcase.resolve_left hno1
       let p2 : Clause ((n + 1) * n) → Bool := fun c' =>
-        c'.all fun l' => c.any fun l => decide (countToPhpVarMap m n hm l.var = some l'.var ∧ l.sign = l'.sign)
+        c'.all fun l' => c.any fun l =>
+          decide (countToPhpVarMap m n hm l.var = some l'.var ∧ l.sign = l'.sign)
       match hfind2 : (fOntoPhpCNF n).find? p2 with
-      | none =>
-          exfalso
-          obtain ⟨c', hc', hcov, _⟩ := h2
-          have hfp := List.find?_eq_none.mp hfind2 c' hc'
-          apply hfp
-          dsimp only [p2]
-          rw [List.all_eq_true]; intro l' hl'
-          rw [List.any_eq_true]
-          obtain ⟨l, hl, hmap, hsg⟩ := hcov l' hl'
-          exact ⟨l, hl, decide_eq_true ⟨hmap, hsg⟩⟩
+      | none => False.elim (deriveCount_cov_none_false hm hn c hc hfind1 hfind2)
       | some c' =>
-          have hc' : c' ∈ fOntoPhpCNF n := List.mem_of_find?_eq_some hfind2
-          have hcov : ∀ l' ∈ c', ∃ l ∈ c, countToPhpVarMap m n hm l.var = some l'.var ∧ l.sign = l'.sign := by
-            intro l' hl'
-            have hfind_p := List.find?_some hfind2
-            dsimp only [p2] at hfind_p
-            have ha := (List.all_eq_true.mp hfind_p) l' hl'
-            obtain ⟨l, hl, hp⟩ := List.any_eq_true.mp ha
-            exact ⟨l, hl, of_decide_eq_true hp⟩
           let fs' := c'.map litToAC02
-          have hfs'_nx : fs'.all AC02Formula.hasNoXor = true := by
-            rw [List.all_eq_true]; intro f hf; obtain ⟨l', _, rfl⟩ := List.mem_map.mp hf
-            exact litToAC02_hasNoXor l'
-          have hfs'_depth : ∀ f ∈ fs', f.depth ≤ 0 := fun f hf => by
-            obtain ⟨l', _, rfl⟩ := List.mem_map.mp hf
-            exact le_of_eq (litToAC02_depth l')
-          have hfs'_d0 : AC02Formula.depth.maxDepth fs' = 0 := maxDepth_le_zero_of_forall fs' hfs'_depth
-          have hc'_len := fOntoPhpCNF_clause_len_le n hn hc'
-          have hfs'_len : fs'.length ≤ n + 1 := by dsimp only [fs']; rw [List.length_map]; exact hc'_len
-          have hfs'_sz : AC02Formula.size.sumSize fs' ≤ 2 * (n + 1) := by
-            refine le_trans (sumSize_le_mul_of_forall 2 fs' fun f hf => by
-              obtain ⟨l', _, rfl⟩ := List.mem_map.mp hf; exact litToAC02_size l') ?_
-            have hmul := Nat.mul_le_mul_left 2 hfs'_len
-            omega
-          have hc'G_d : (clauseToAC02 c').depth ≤ 2 := by rw [clauseToAC02_depth]; decide
-          have hG_seq_sz : (⟨[], [G]⟩ : AC0Sequent ((n + 1) * n)).size ≤ maxSz := by
-            dsimp only [AC0Sequent.size, AC02Formula.size.sumSize]; omega
-          have hhyp_v : (AC0FregeStep.hyp c').isValid (fOntoPhpCNF n) (ac0FregeRun [] b0.steps) = true :=
-            decide_eq_true hc'
-          have rhyp := pushSt b0 (.hyp c') hhyp_v
-            (by dsimp only [AC0FregeStep.sequent, AC0Sequent.depth, AC02Formula.depth.maxDepth]
-                rw [clauseToAC02_depth]; decide)
-            (by dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize]
-                change 0 + ((1 + AC02Formula.size.sumSize fs') + 0) + 1 ≤ maxSz
-                dsimp only [maxSz]; omega)
-          have hloop : ∀ (k : Nat) (hk : k ≤ fs'.length),
-              { q : AC0FregeBuilder (fOntoPhpCNF n) 2 maxSz × List Nat //
-                (∀ i S, ac0FregeGet (ac0FregeRun [] rhyp.builder.steps) i = some S →
-                  ac0FregeGet (ac0FregeRun [] q.1.steps) i = some S) ∧
-                q.2.length = k ∧
-                (∀ j : Nat, (hj : j < k) →
-                  ac0FregeGet (ac0FregeRun [] q.1.steps) (q.2.getD j 0) =
-                    some ⟨[fs'[j]'(Nat.lt_of_lt_of_le hj hk)], [G]⟩) ∧
-                q.1.steps.length ≤ rhyp.builder.steps.length + 2 * k } := by
-            intro k
-            induction k with
-            | zero =>
-                intro _
-                exact ⟨(rhyp.builder, []), fun _ _ h => h, rfl, (fun _ hj => by cases hj),
-                  Nat.le_add_right _ _⟩
-            | succ k ih =>
-                intro hk
+          let cf := deriveCount_cov_facts hm hn c c' hfind2
+          let rhyp := pushSt b0 (.hyp c') cf.2.2.2.2.2.1 cf.2.2.2.2.2.2.1 cf.2.2.2.2.2.2.2.1
+          let LoopRes (k : Nat) (hk : k ≤ fs'.length) :=
+            { q : AC0FregeBuilder (fOntoPhpCNF n) 2 maxSz × List Nat //
+              (∀ i S, ac0FregeGet (ac0FregeRun [] rhyp.builder.steps) i = some S →
+                ac0FregeGet (ac0FregeRun [] q.1.steps) i = some S) ∧
+              q.2.length = k ∧
+              (∀ j : Nat, (hj : j < k) →
+                ac0FregeGet (ac0FregeRun [] q.1.steps) (q.2.getD j 0) =
+                  some ⟨[fs'[j]'(Nat.lt_of_lt_of_le hj hk)], [G]⟩) ∧
+              q.1.steps.length ≤ rhyp.builder.steps.length + 2 * k }
+          let hloop : ∀ k (hk : k ≤ fs'.length), LoopRes k hk :=
+            Nat.rec (motive := fun k => ∀ (hk : k ≤ fs'.length), LoopRes k hk)
+              (fun _ => ⟨(rhyp.builder, []), fun _ _ h => h, rfl,
+                fun _ hj => absurd hj (Nat.not_lt_zero _), Nat.le_add_right _ _⟩)
+              (fun k ih hk =>
                 let rprev := ih (Nat.le_of_succ_le hk)
-                let l' := c'[k]'(by dsimp only [fs'] at hk; rw [List.length_map] at hk; exact hk)
-                have hl'_mem : l' ∈ c' := List.getElem_mem _
-                have hex_l := hcov l' hl'_mem
+                let l' := c'[k]'(by simpa [fs', List.length_map] using hk)
+                let hex_l := cf.1 l' (List.getElem_mem _)
                 let l := Classical.choose hex_l
-                have hl_mem : l ∈ c := (Classical.choose_spec hex_l).1
-                have hmap_l := (Classical.choose_spec hex_l).2.1
-                have hsign_l := (Classical.choose_spec hex_l).2.2
-                have hex_idx := List.mem_iff_getElem.mp hl_mem
+                let hsl := Classical.choose_spec hex_l
+                let hex_idx := List.mem_iff_getElem.mp hsl.1
                 let idx_c : Nat := Classical.choose hex_idx
-                have hidx_c : idx_c < c.length := (Classical.choose_spec hex_idx).1
-                have hl_eq : c[idx_c] = l := (Classical.choose_spec hex_idx).2
-                have hidx_fs : idx_c < fs.length := by dsimp only [fs]; rw [List.length_map]; exact hidx_c
-                have hsub_eq : fs.getD idx_c (.const false) = fs'[k]'hk := by
-                  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hidx_fs, Option.getD_some]
-                  dsimp only [fs, fs']
-                  rw [List.getElem_map, List.getElem_map, hl_eq]
-                  exact substAC02_litToAC02_some hm l l' hmap_l hsign_l
+                let hsidx := Classical.choose_spec hex_idx
+                let sf := deriveCount_loop_step_facts hm c c' hk hsidx.1 bf.2.1 bf.2.2.1
+                  cf.2.1 cf.2.2.1 (hsidx.2.symm ▸ hsl.2.1) (hsidx.2.symm ▸ hsl.2.2)
                 let phi := fs'[k]'hk
-                have hphi_nx : phi.hasNoXor = true := List.all_eq_true.mp hfs'_nx phi (List.getElem_mem hk)
-                have hphi_d : phi.depth ≤ 0 := hfs'_depth phi (List.getElem_mem hk)
-                have hphi_sz : phi.size ≤ 2 := by
-                  dsimp only [phi, fs']; rw [List.getElem_map]; exact litToAC02_size _
-                have r_ax := pushSt rprev.1.1 (.ax phi) hphi_nx
-                  (by dsimp only [AC0FregeStep.sequent, AC0Sequent.depth, AC02Formula.depth.maxDepth]
-                      omega)
-                  (by dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize, maxSz]
-                      omega)
-                have hget_ax : ac0FregeGet (ac0FregeRun [] r_ax.builder.steps) r_ax.idx =
-                    some ⟨[phi], [fs.getD idx_c (.const false)]⟩ := by
-                  rw [hsub_eq]; exact r_ax.get_eq
-                have r_or := pushOrR r_ax.builder r_ax.idx idx_c fs [phi] [] hidx_fs hfs_nx hget_ax
-                  (by dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]
-                      rw [hfs_depth0]; omega)
-                  (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size, maxSz]
-                      omega)
-                refine ⟨(r_or.builder, rprev.1.2 ++ [r_or.idx]), ?_, ?_, ?_, ?_⟩
-                · intro i S hi; exact r_or.mono _ _ (r_ax.mono _ _ (rprev.2.1 _ _ hi))
-                · rw [List.length_append, List.length_singleton, rprev.2.2.1]
-                · intro j hj
-                  by_cases hjk : j < k
-                  · have hg : (rprev.1.2 ++ [r_or.idx]).getD j 0 = rprev.1.2.getD j 0 := by
-                      rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD,
-                        List.getElem?_append_left (by rw [rprev.2.2.1]; exact hjk)]
-                    rw [hg]
-                    exact r_or.mono _ _ (r_ax.mono _ _ (rprev.2.2.2.1 j hjk))
-                  · have hjeq : j = k := by omega
-                    subst j
-                    have hg : (rprev.1.2 ++ [r_or.idx]).getD k 0 = r_or.idx := by
-                      rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by rw [rprev.2.2.1]),
-                        rprev.2.2.1, Nat.sub_self, List.getElem?_cons_zero, Option.getD_some]
-                    rw [hg]; exact r_or.get_eq
-                · have h1 := rprev.2.2.2.2
-                  have h2 : r_or.builder.steps.length = rprev.1.1.steps.length + 2 := by
-                    rw [r_or.len_eq, r_ax.len_eq]
-                  dsimp only
-                  omega
+                let r_ax := pushSt rprev.1.1 (.ax phi) sf.2.2.1 sf.2.2.2.1 sf.2.2.2.2.1
+                let r_or := pushOrR r_ax.builder r_ax.idx idx_c fs [phi] [] sf.1 bf.1
+                  (sf.2.1.symm ▸ r_ax.get_eq) sf.2.2.2.2.2.1 sf.2.2.2.2.2.2
+                let pf := deriveCount_loop_post hk
+                  (fun i S h => r_or.mono _ _ (r_ax.mono _ _ h)) r_or.get_eq
+                  (by rw [r_or.len_eq, r_ax.len_eq]) rprev.2.1 rprev.2.2.1 rprev.2.2.2.1 rprev.2.2.2.2
+                ⟨(r_or.builder, rprev.1.2 ++ [r_or.idx]), pf⟩)
           let rAll := hloop fs'.length (Nat.le_refl _)
-          have hG_nx : G.hasNoXor = true := by
-            dsimp only [G, AC02Formula.hasNoXor]
-            have : AC02Formula.hasNoXor.allNoXor fs = fs.all AC02Formula.hasNoXor := by
-              clear * -
-              induction fs with
-              | nil => rfl
-              | cons _ _ ih => simp [AC02Formula.hasNoXor.allNoXor, ih]
-            rw [this, hfs_nx]
-          have hor_fs'_nx : (AC02Formula.orList fs').hasNoXor = true := by
-            have hall_or : ∀ (l : List (AC02Formula ((n + 1) * n))),
-                l.all AC02Formula.hasNoXor = true → (AC02Formula.orList l).hasNoXor = true := by
-              intro l hl
-              dsimp only [AC02Formula.hasNoXor]
-              induction l with
-              | nil => rfl
-              | cons x xs ih =>
-                  simp only [List.all_cons, Bool.and_eq_true] at hl
-                  dsimp only [AC02Formula.hasNoXor.allNoXor]
-                  rw [hl.1, ih hl.2]; rfl
-            exact hall_or fs' hfs'_nx
-          have rOrL := pushOrL rAll.1.1 rAll.1.2 fs' [] [G] rAll.2.2.1 rfl
-            (by simp only [List.all_cons, List.all_nil, Bool.and_true, hG_nx])
-            (fun p hp => by
-              obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hp
-              rw [List.length_zip, rAll.2.2.1, min_self] at hj
-              simp only [List.getElem_zip]
-              have hjd : rAll.1.2[j]'(by rw [rAll.2.2.1]; exact hj) = rAll.1.2.getD j 0 := by
-                rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [rAll.2.2.1]; exact hj),
-                  Option.getD_some]
-              rw [hjd]; exact rAll.2.2.2.1 j hj)
-            (by dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]
-                rw [hfs'_d0]; omega)
-            (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]
-                omega)
-          have hhyp_at : ac0FregeGet (ac0FregeRun [] rOrL.builder.steps) rhyp.idx =
-              some ⟨[], [AC02Formula.orList fs']⟩ :=
-            rOrL.mono _ _ (rAll.2.1 _ _ rhyp.get_eq)
-          have rHypW := pushStruct rOrL.builder rhyp.idx [] [.orList fs'] [] [.orList fs', G] hhyp_at
-            (fun _ h => by cases h)
-            (fun x hx => by rw [List.mem_singleton.mp hx]; exact List.mem_cons_self)
-            rfl
-            (by simp only [List.all_cons, List.all_nil, Bool.and_true, hor_fs'_nx, hG_nx])
-            (by dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]
-                rw [hfs'_d0]; omega)
-            (by dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size, maxSz]
-                omega)
-          have rCut := pushCut rHypW.builder rHypW.idx rOrL.idx (.orList fs') [] [G]
-            rHypW.get_eq (rHypW.mono _ _ rOrL.get_eq)
-            (by dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth]; omega)
-            hG_seq_sz
-          have hne : rCut.builder.steps ≠ [] := by
-            have hlen : rCut.builder.steps.length = rHypW.builder.steps.length + 1 := rCut.len_eq
-            exact List.ne_nil_of_length_pos (by omega)
-          have hlast : ac0FregeGet (ac0FregeRun [] rCut.builder.steps) (rCut.builder.steps.length - 1) =
-              some ⟨[], [G]⟩ := by
-            have hlen : rCut.builder.steps.length - 1 = rCut.idx := by
-              rw [rCut.idx_eq, rCut.len_eq]
-            rw [hlen]; exact rCut.get_eq
-          rw [hG_eq]
-          refine ⟨rCut.builder.toDerivation hne hlast, ?_⟩
-          have hsz := rCut.builder.toDerivation_symbolSize_le hne hlast
-          have hlen_tot : rCut.builder.steps.length ≤ 2 * (n + 1) + 4 := by
-            have h1 : rhyp.builder.steps.length = 1 := by rw [rhyp.len_eq]; rfl
-            have h2 := rAll.2.2.2.2
-            rw [rCut.len_eq, rHypW.len_eq, rOrL.len_eq]
-            omega
-          refine le_trans hsz ?_
-          have hmul : rCut.builder.steps.length * maxSz + 1 ≤ (2 * n + 7) * maxSz := by
-            have h1 : 1 ≤ maxSz := by dsimp only [maxSz]; omega
-            have hle_m := Nat.mul_le_mul_right maxSz hlen_tot
-            have hdist : (2 * (n + 1) + 4) * maxSz + maxSz = (2 * n + 7) * maxSz := by ring
-            omega
-          refine le_trans hmul ?_
-          dsimp only [maxSz]
-          calc (2 * n + 7) * (10 * ((combLists m (m * n + 1)).length + n + 4))
-              = (20 * n + 70) * ((combLists m (m * n + 1)).length + n + 4) := by ring
-            _ ≤ 20 * (n + 4) * ((combLists m (m * n + 1)).length + n + 4) :=
-                Nat.mul_le_mul_right _ (by omega)
+          let of := deriveCount_orL_facts bf.2.2.2.1 bf.2.2.2.2.1 cf.2.2.2.1 bf.2.2.1 cf.2.2.2.2.1
+            cf.2.2.2.2.2.2.2.2.1 rAll.2.1 rAll.2.2.1 rAll.2.2.2.1 rhyp.idx rhyp.get_eq
+          let rOrL := pushOrL rAll.1.1 rAll.1.2 fs' [] [G] rAll.2.2.1 rfl of.1 of.2.1
+            of.2.2.1 of.2.2.2.1
+          let rHypW := pushStruct rOrL.builder rhyp.idx [] [.orList fs'] [] [.orList fs', G]
+            (rOrL.mono _ _ of.2.2.2.2.1) (fun _ h => by cases h)
+            (fun _ hx => List.mem_singleton.mp hx ▸ List.mem_cons_self) rfl
+            of.2.2.2.2.2.1 of.2.2.2.2.2.2.1 of.2.2.2.2.2.2.2.1
+          let rCut := pushCut rHypW.builder rHypW.idx rOrL.idx (.orList fs') [] [G]
+            rHypW.get_eq (rHypW.mono _ _ rOrL.get_eq) of.2.2.2.2.2.2.2.2 bf.2.2.2.2.2.2.1
+          let cw := deriveCount_wrap rCut.builder G rfl (by rw [rCut.len_eq]; exact Nat.zero_lt_succ _)
+            (by have h1 : rhyp.builder.steps.length = 1 := by rw [rhyp.len_eq]; rfl
+                have h2 := rAll.2.2.2.2; have h3 := cf.2.2.2.2.2.2.2.2.2
+                dsimp only [fs'] at h2; rw [rCut.len_eq, rHypW.len_eq, rOrL.len_eq]; omega)
+            (by rw [rCut.idx_eq, rCut.len_eq]) rCut.get_eq
+          wrapG ⟨rCut.builder.toDerivation cw.choose cw.choose_spec.choose, cw.choose_spec.choose_spec⟩
+
+
 
 /-- **Pullback of `AC⁰`-Frege Refutations from `Count_m^{m·n+1}` to `fOntoPhpCNF n`:**
 every depth-`d` `AC⁰`-Frege refutation of `countCompleteCNF m (m * n + 1)` (`m ≥ 2`, `n ≥ 1`)
@@ -642,7 +692,7 @@ noncomputable def countCompleteCNF_ac0Frege_pullback_fOntoPhp {m n d : Nat} (hm 
     { π' : AC0FregeRefutation (fOntoPhpCNF n) (max d 2) //
       π'.symbolSize ≤ π.symbolSize * (20 * (n + 4) * ((combLists m (m * n + 1)).length + n + 4)) } := by
   let B := 20 * (n + 4) * ((combLists m (m * n + 1)).length + n + 4)
-  have hB1 : 1 ≤ B := by dsimp only [B]; nlinarith
+  have hB1 : 1 ≤ B := Nat.mul_pos (Nat.mul_pos (by decide) (by omega)) (by omega)
   have r := ac0Frege_cnf_pullback (countToPhpSubst m n hm) (countToPhpSubst_noXor m n hm)
     (countToPhpSubst_depth m n hm) (Nat.le_refl 1) (countToPhpSubst_size m n hm) hB1
     (fun c hc => deriveCountClauseUnderPhpSubst m n hm hn c hc) π
@@ -694,84 +744,218 @@ theorem choose_le_pow_self (N m : Nat) : Nat.choose N m ≤ N ^ m := by
           change Nat.choose N m + Nat.choose N (m + 1) ≤ (N + 1) ^ (m + 1)
           omega
 
-private theorem sq_le_two_pow_local : ∀ r : Nat, 10 ≤ r → 8 * r ^ 2 ≤ 2 ^ r
-  | 0, h | 1, h | 2, h | 3, h | 4, h | 5, h | 6, h | 7, h | 8, h | 9, h => by omega
-  | 10, _ => by decide
-  | r + 11, _ => by
-      have ih := sq_le_two_pow_local (r + 10) (by omega)
-      have h1 : (r + 11) ^ 2 ≤ 2 * (r + 10) ^ 2 := by rw [Nat.pow_two, Nat.pow_two]; nlinarith
-      have h2 : 2 ^ (r + 11) = 2 * 2 ^ (r + 10) := by rw [Nat.pow_succ]; omega
+private theorem sq_le_two_pow_local (r : Nat) (hr : 10 ≤ r) : 8 * r ^ 2 ≤ 2 ^ r := by
+  obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le' hr
+  induction k with
+  | zero => decide
+  | succ k ih =>
+      have h1 : 8 * (k + 1 + 10) ^ 2 ≤ 2 * (8 * (k + 10) ^ 2) := by
+        have hsq : (k + 1 + 10) ^ 2 ≤ 2 * (k + 10) ^ 2 := by
+          have : 0 ≤ k * k + 18 * k + 79 := Nat.zero_le _
+          have hl : (k + 1 + 10) ^ 2 = k * k + 22 * k + 121 := by ring
+          have hr' : 2 * (k + 10) ^ 2 = 2 * (k * k + 20 * k + 100) := by ring
+          omega
+        omega
+      have h2 : 2 ^ (k + 1 + 10) = 2 * 2 ^ (k + 10) := by
+        rw [show k + 1 + 10 = (k + 10) + 1 by omega, Nat.pow_succ']
       omega
+
+private theorem completeInc_len_le (m N : Nat) (v : Fin N) :
+    (completeInc m N v).length ≤ (combLists m N).length := by
+  dsimp only [completeInc]; exact le_trans (List.length_filter_le _ _) (by rw [List.length_finRange])
 
 private theorem countComplete_cnfSize_le (m N : Nat) :
     cnfSize (countCompleteCNF m N) ≤
       (N * (1 + (combLists m N).length * (combLists m N).length)) * ((combLists m N).length + 2) := by
-  have hcl_succ : ∀ c ∈ countCompleteCNF m N, c.length + 1 ≤ (combLists m N).length + 2 := by
-    intro c hc
-    dsimp only [countCompleteCNF, countCNF, modPPartitionCNF, UniformCountSpec.toModPPartitionSpec,
-      completeCountSpec] at hc
-    obtain ⟨v, _, hcv⟩ := List.mem_flatMap.mp hc
-    dsimp only [modPExactlyOneClauses] at hcv
-    rcases List.mem_cons.mp hcv with rfl | hpairs
-    · rw [List.length_map]
-      have hL : (completeInc m N v).length ≤ (combLists m N).length := by
-        dsimp only [completeInc]
-        exact le_trans (List.length_filter_le _ _) (by rw [List.length_finRange])
-      omega
-    · obtain ⟨i, _, hi⟩ := List.mem_flatMap.mp hpairs
-      obtain ⟨j, _, hj⟩ := List.mem_filterMap.mp hi
-      by_cases hlt : i.val < j.val
-      · simp only [hlt, ↓reduceIte, Option.some.injEq] at hj; subst hj
-        have h1 : i.val + 1 < j.val + 1 := by omega
-        have hlen : (completeInc m N v).length ≤ (combLists m N).length := by
-          dsimp only [completeInc]
-          exact le_trans (List.length_filter_le _ _) (by rw [List.length_finRange])
-        have h2 : 2 ≤ (combLists m N).length := by omega
-        simp only [List.length_cons, List.length_nil]
-        omega
-      · simp [hlt] at hj
-  have hlen_cnf : (countCompleteCNF m N).length ≤
-      N * (1 + (combLists m N).length * (combLists m N).length) := by
-    dsimp only [countCompleteCNF, countCNF, modPPartitionCNF, UniformCountSpec.toModPPartitionSpec,
-      completeCountSpec]
-    have hlen_v : ∀ v : Fin N,
-        (modPExactlyOneClauses (completeInc m N v)).length ≤ 1 + (combLists m N).length * (combLists m N).length := by
-      intro v
-      dsimp only [modPExactlyOneClauses]
-      rw [List.length_cons]
-      have hL : (completeInc m N v).length ≤ (combLists m N).length := by
-        dsimp only [completeInc]; exact le_trans (List.length_filter_le _ _) (by rw [List.length_finRange])
-      have hp : ((List.finRange (completeInc m N v).length).flatMap fun i =>
-          (List.finRange (completeInc m N v).length).filterMap fun j =>
-            if i.val < j.val then some ([⟨(completeInc m N v).get i, false⟩,
-              ⟨(completeInc m N v).get j, false⟩] : Clause (combLists m N).length) else none).length ≤
-          (combLists m N).length * (combLists m N).length := by
-        rw [List.length_flatMap]
-        have hper : ∀ x ∈ (List.finRange (completeInc m N v).length).map (fun i =>
-            ((List.finRange (completeInc m N v).length).filterMap fun j =>
-              if i.val < j.val then some ([⟨(completeInc m N v).get i, false⟩,
-                ⟨(completeInc m N v).get j, false⟩] : Clause (combLists m N).length) else none).length),
-            x ≤ (completeInc m N v).length := by
-          intro x hx; obtain ⟨i, _, rfl⟩ := List.mem_map.mp hx
-          exact le_trans (List.length_filterMap_le _ _) (le_of_eq List.length_finRange)
-        have hs := List.sum_le_length_nsmul _ _ hper
-        rw [List.length_map, List.length_finRange, smul_eq_mul] at hs
-        exact le_trans hs (Nat.mul_le_mul hL hL)
-      omega
-    rw [List.length_flatMap]
-    have hper : ∀ x ∈ (List.finRange N).map (fun v => (modPExactlyOneClauses (completeInc m N v)).length),
-        x ≤ 1 + (combLists m N).length * (combLists m N).length := by
-      intro x hx; obtain ⟨v, _, rfl⟩ := List.mem_map.mp hx; exact hlen_v v
+  let L := (combLists m N).length
+  have hcl_succ : ∀ c ∈ countCompleteCNF m N, c.length + 1 ≤ L + 2 := fun c hc => by
+    have := countCompleteCNF_clause_len_le m N hc; omega
+  have hlen_v : ∀ v : Fin N, (modPExactlyOneClauses (completeInc m N v)).length ≤ 1 + L * L := fun v => by
+    have hL := completeInc_len_le m N v
+    dsimp only [modPExactlyOneClauses]; rw [List.length_cons, List.length_flatMap]
+    have hper : ∀ x ∈ (List.finRange (completeInc m N v).length).map (fun i =>
+        ((List.finRange (completeInc m N v).length).filterMap fun j =>
+          if i.val < j.val then some ([⟨(completeInc m N v).get i, false⟩,
+            ⟨(completeInc m N v).get j, false⟩] : Clause L) else none).length),
+        x ≤ (completeInc m N v).length := fun x hx => by
+      obtain ⟨i, _, rfl⟩ := List.mem_map.mp hx
+      exact le_trans (List.length_filterMap_le _ _) (le_of_eq List.length_finRange)
     have hs := List.sum_le_length_nsmul _ _ hper
     rw [List.length_map, List.length_finRange, smul_eq_mul] at hs
-    exact hs
-  exact le_trans (cnfSize_le ((combLists m N).length + 2) (countCompleteCNF m N) hcl_succ)
-    (Nat.mul_le_mul_right _ hlen_cnf)
+    have := Nat.mul_le_mul hL hL; dsimp only [L]; omega
+  have hlen_cnf : (countCompleteCNF m N).length ≤ N * (1 + L * L) := by
+    dsimp only [countCompleteCNF, countCNF, modPPartitionCNF, UniformCountSpec.toModPPartitionSpec,
+      completeCountSpec]
+    rw [List.length_flatMap]
+    have hs := List.sum_le_length_nsmul ((List.finRange N).map fun v =>
+        (modPExactlyOneClauses (completeInc m N v)).length) (1 + L * L)
+      (fun _ hx => by obtain ⟨v, _, rfl⟩ := List.mem_map.mp hx; exact hlen_v v)
+    simpa [List.length_map, List.length_finRange, smul_eq_mul] using hs
+  exact le_trans (cnfSize_le (L + 2) (countCompleteCNF m N) hcl_succ) (Nat.mul_le_mul_right _ hlen_cnf)
 
 /-- **Superpolynomial `AC⁰`-Frege Lower Bound for `countCompleteCNF m (m * n + 1)`:**
 for every `m ≥ 2`, depth `d`, exponent `k`, and constant `C`, there exists `n ≥ 1` such that
 every depth-`d` `AC⁰`-Frege refutation `π` of `countCompleteCNF m (m * n + 1)` exceeds
 `C * ((combLists m (m * n + 1)).length + cnfSize (countCompleteCNF m (m * n + 1)) + m * n + 10) ^ k`. -/
+private theorem superpoly_sz_le (m n U cnfSz : Nat) (hm : 2 ≤ m)
+    (hE_le : U ≤ (m + 2) ^ m * (n + 2) ^ m)
+    (hcnf : cnfSz ≤ (m * n + 1) * (1 + U * U) * (U + 2)) :
+    U + cnfSz + m * n + 10 ≤ 4 * (m + 2) ^ (3 * m + 3) * (n + 2) ^ (3 * m + 2) := by
+  have hm_pos : 1 ≤ m + 2 := by omega
+  have hn_pos : 1 ≤ n + 2 := by omega
+  have hV_le : m * n + 1 ≤ (m + 2) * (n + 2) := by
+    have : (m + 2) * (n + 2) = m * n + 2 * m + 2 * n + 4 := by ring
+    omega
+  have hsq : U * U ≤ (m + 2) ^ (2 * m) * (n + 2) ^ (2 * m) := by
+    have := Nat.mul_le_mul hE_le hE_le
+    rw [show ((m + 2) ^ m * (n + 2) ^ m) * ((m + 2) ^ m * (n + 2) ^ m) =
+        ((m + 2) ^ m * (m + 2) ^ m) * ((n + 2) ^ m * (n + 2) ^ m) by ring,
+      ← Nat.pow_add, ← Nat.pow_add, ← Nat.two_mul] at this
+    exact this
+  have h1_u2 : 1 + U * U ≤ 2 * (m + 2) ^ (2 * m) * (n + 2) ^ (2 * m) := by
+    have := Nat.mul_pos (Nat.pow_pos hm_pos (n := 2 * m)) (Nat.pow_pos hn_pos (n := 2 * m))
+    rw [Nat.mul_assoc]; omega
+  have hterm1 : (m * n + 1) * (1 + U * U) ≤ 2 * (m + 2) ^ (2 * m + 1) * (n + 2) ^ (2 * m + 1) := by
+    have := Nat.mul_le_mul hV_le h1_u2
+    rw [show (m + 2) * (n + 2) * (2 * (m + 2) ^ (2 * m) * (n + 2) ^ (2 * m)) =
+        2 * ((m + 2) ^ (2 * m) * (m + 2)) * ((n + 2) ^ (2 * m) * (n + 2)) by ring,
+      ← Nat.pow_succ, ← Nat.pow_succ] at this
+    exact this
+  have hU_2 : U + 2 ≤ 2 * (m + 2) ^ m * (n + 2) ^ m := by
+    have h2 : 2 ≤ (m + 2) ^ m * (n + 2) ^ m :=
+      le_trans (le_trans (by omega) (nat_pow_mono (by omega : 1 ≤ m + 2) (by omega : 1 ≤ m)))
+        (Nat.le_mul_of_pos_right _ (Nat.pow_pos hn_pos))
+    rw [Nat.mul_assoc]
+    omega
+  have hcnf2 : cnfSz ≤ 4 * ((m + 2) ^ (3 * m + 1) * (n + 2) ^ (3 * m + 1)) := by
+    have := le_trans hcnf (Nat.mul_le_mul hterm1 hU_2)
+    rw [show (2 * (m + 2) ^ (2 * m + 1) * (n + 2) ^ (2 * m + 1)) * (2 * (m + 2) ^ m * (n + 2) ^ m) =
+        4 * (((m + 2) ^ (2 * m + 1) * (m + 2) ^ m) * ((n + 2) ^ (2 * m + 1) * (n + 2) ^ m)) by ring,
+      ← Nat.pow_add, ← Nat.pow_add, show 2 * m + 1 + m = 3 * m + 1 by omega] at this
+    exact this
+  have hA : U ≤ (m + 2) ^ (3 * m + 1) * (n + 2) ^ (3 * m + 1) :=
+    le_trans hE_le (Nat.mul_le_mul (Nat.pow_le_pow_right hm_pos (by omega)) (Nat.pow_le_pow_right hn_pos (by omega)))
+  have hm3 : m + 10 ≤ 4 * (m + 2) ^ (3 * m + 1) := by
+    have := nat_pow_mono (by omega : 1 ≤ m + 2) (by omega : 1 ≤ 3 * m + 1); omega
+  have hn1' : n + 1 ≤ (n + 2) ^ (3 * m + 1) :=
+    le_trans (by omega) (nat_pow_mono (by omega) (by omega : 1 ≤ 3 * m + 1))
+  have hmn : m * n + 10 ≤ (m + 10) * (n + 1) := by
+    have : (m + 10) * (n + 1) = m * n + m + 10 * n + 10 := by ring
+    omega
+  have hB : m * n + 10 ≤ 4 * ((m + 2) ^ (3 * m + 1) * (n + 2) ^ (3 * m + 1)) :=
+    le_trans hmn (le_trans (Nat.mul_le_mul hm3 hn1') (by rw [Nat.mul_assoc]))
+  have htot : U + cnfSz + m * n + 10 ≤ 9 * ((m + 2) ^ (3 * m + 1) * (n + 2) ^ (3 * m + 1)) := by omega
+  have h9 : 9 ≤ (m + 2) ^ 2 := by
+    have : 4 ^ 2 ≤ (m + 2) ^ 2 := Nat.pow_le_pow_left (by omega) 2; omega
+  have hM := Nat.mul_le_mul h9 (Nat.mul_le_mul_left ((m + 2) ^ (3 * m + 1))
+    (Nat.pow_le_pow_right hn_pos (by omega : 3 * m + 1 ≤ 3 * m + 2)))
+  rw [show (m + 2) ^ 2 * ((m + 2) ^ (3 * m + 1) * (n + 2) ^ (3 * m + 2)) =
+      ((m + 2) ^ (3 * m + 1) * (m + 2) ^ 2) * (n + 2) ^ (3 * m + 2) by ring,
+    ← Nat.pow_add] at hM
+  rw [Nat.mul_assoc]
+  exact le_trans htot (le_trans hM (Nat.le_mul_of_pos_left _ (by decide)))
+
+private theorem superpoly_B_le (m n U : Nat) (hm : 2 ≤ m)
+    (hE_le : U ≤ (m + 2) ^ m * (n + 2) ^ m) :
+    20 * (n + 4) * (U + n + 4) ≤ 40 * (m + 2) ^ (m + 1) * (n + 2) ^ (m + 2) := by
+  have h1 : U ≤ (m + 2) ^ m * (n + 2) ^ (m + 1) :=
+    le_trans hE_le (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by omega) (Nat.le_succ m)))
+  have h2 : n + 4 ≤ (m + 2) ^ m * (n + 2) ^ (m + 1) := by
+    have h4m : 4 ≤ (m + 2) ^ m := le_trans (by omega) (nat_pow_mono (by omega) (by omega : 1 ≤ m))
+    have hm2 : 2 ≤ (m + 2) ^ m := by omega
+    have hn2 := nat_pow_mono (by omega : 1 ≤ n + 2) (by omega : 1 ≤ m + 1)
+    have hp := Nat.mul_le_mul hm2 hn2
+    have hlin : n + 4 ≤ 2 * (n + 2) := by omega
+    omega
+  have hU4 : U + n + 4 ≤ 2 * (m + 2) ^ m * (n + 2) ^ (m + 1) := by rw [Nat.mul_assoc]; omega
+  have hp := Nat.mul_le_mul (Nat.mul_le_mul_left 20 (by omega : n + 4 ≤ 2 * (n + 2))) hU4
+  have h40 : 80 ≤ 40 * (m + 2) := by omega
+  have hstep := Nat.mul_le_mul_right ((n + 2) ^ (m + 2)) (Nat.mul_le_mul_right ((m + 2) ^ m) h40)
+  rw [show (20 * (2 * (n + 2))) * (2 * (m + 2) ^ m * (n + 2) ^ (m + 1)) =
+      80 * (m + 2) ^ m * ((n + 2) ^ (m + 1) * (n + 2)) by ring, ← Nat.pow_succ] at hp
+  rw [Nat.mul_assoc 40, ← Nat.pow_succ'] at hstep
+  exact le_trans hp hstep
+
+private theorem pow_add_ge_sum_pow (a b t : Nat) (ha : 1 ≤ a) (hb : 1 ≤ b) (ht : 1 ≤ t) :
+    a ^ t + b ^ t ≤ (a + b) ^ t := by
+  induction t with
+  | zero => omega
+  | succ e ih =>
+      by_cases he : e = 0
+      · subst he; simp
+      · have := ih (by omega)
+        rw [Nat.pow_succ, Nat.pow_succ, Nat.pow_succ]
+        have : (a + b) ^ e * (a + b) = (a + b) ^ e * a + (a + b) ^ e * b := by ring
+        have := Nat.mul_le_mul_right a (Nat.pow_le_pow_left (by omega : a ≤ a + b) e)
+        have := Nat.mul_le_mul_right b (Nat.pow_le_pow_left (by omega : b ≤ a + b) e)
+        omega
+
+private theorem superpoly_beat (m n k C E D C_big t r U cnfSz : Nat)
+    (hm : 2 ≤ m) (hEpos : 1 ≤ E) (ht10 : 10 ≤ t) (htDE : D * E + 1 ≤ t)
+    (hCt : C_big < t) (hD : D = (3 * m + 4) * (k + 1))
+    (hC_big : C_big = (C + 1) * (40 * (m + 2) ^ (3 * m + 5)) ^ (k + 1))
+    (hr : r = t * (D * E + 1)) (hn : n = r ^ E)
+    (hE_le : U ≤ (m + 2) ^ m * (n + 2) ^ m) (hcnf : cnfSz ≤ (m * n + 1) * (1 + U * U) * (U + 2)) :
+    (C * (U + cnfSz + m * n + 10) ^ k + 1) * (20 * (n + 4) * (U + n + 4)) < 2 ^ r := by
+  have hr_pos : 1 ≤ r := by rw [hr]; exact Nat.mul_pos (by omega) (by omega)
+  have hr_pow : n + 2 ≤ (r + 2) ^ E := by
+    have := pow_add_ge_sum_pow r 2 E hr_pos (by decide) hEpos
+    have := le_trans (by decide : 2 ≤ 2 ^ 1) (Nat.pow_le_pow_right Nat.two_pos hEpos)
+    rw [hn]; omega
+  have hC1 : C * (4 * (m + 2) ^ (3 * m + 3) * (n + 2) ^ (3 * m + 2)) ^ k + 1 ≤
+      (C + 1) * (4 * (m + 2) ^ (3 * m + 3) * (n + 2) ^ (3 * m + 2)) ^ k := by
+    have : 1 ≤ (4 * (m + 2) ^ (3 * m + 3) * (n + 2) ^ (3 * m + 2)) ^ k := Nat.pow_pos (by positivity)
+    rw [Nat.add_mul, Nat.one_mul]; omega
+  have hmain := Nat.mul_le_mul (le_trans (Nat.add_le_add_right (Nat.mul_le_mul_left C
+    (Nat.pow_le_pow_left (superpoly_sz_le m n U cnfSz hm hE_le hcnf) k)) 1) hC1)
+    (superpoly_B_le m n U hm hE_le)
+  have hm4 : 4 * (m + 2) ^ (3 * m + 3) ≤ 40 * (m + 2) ^ (3 * m + 5) := by
+    have := Nat.pow_le_pow_right (by omega : 1 ≤ m + 2) (by omega : 3 * m + 3 ≤ 3 * m + 5); omega
+  have hpow_comb : (4 * (m + 2) ^ (3 * m + 3) * (n + 2) ^ (3 * m + 2)) ^ k *
+      (40 * (m + 2) ^ (m + 1) * (n + 2) ^ (m + 2)) ≤
+      (40 * (m + 2) ^ (3 * m + 5)) ^ (k + 1) * (n + 2) ^ D := by
+    calc (4 * (m + 2) ^ (3 * m + 3) * (n + 2) ^ (3 * m + 2)) ^ k *
+            (40 * (m + 2) ^ (m + 1) * (n + 2) ^ (m + 2))
+        ≤ ((40 * (m + 2) ^ (3 * m + 5)) * (n + 2) ^ (3 * m + 4)) ^ k *
+            ((40 * (m + 2) ^ (3 * m + 5)) * (n + 2) ^ (3 * m + 4)) :=
+          Nat.mul_le_mul (Nat.pow_le_pow_left (Nat.mul_le_mul hm4
+            (Nat.pow_le_pow_right (by omega : 1 ≤ n + 2) (by omega : 3 * m + 2 ≤ 3 * m + 4))) k)
+            (Nat.mul_le_mul (Nat.mul_le_mul_left 40 (Nat.pow_le_pow_right (by omega : 1 ≤ m + 2)
+              (by omega : m + 1 ≤ 3 * m + 5)))
+              (Nat.pow_le_pow_right (by omega : 1 ≤ n + 2) (by omega : m + 2 ≤ 3 * m + 4)))
+      _ = ((40 * (m + 2) ^ (3 * m + 5)) * (n + 2) ^ (3 * m + 4)) ^ (k + 1) := (Nat.pow_succ _ k).symm
+      _ = (40 * (m + 2) ^ (3 * m + 5)) ^ (k + 1) * (n + 2) ^ D := by
+          rw [Nat.mul_pow, ← Nat.pow_mul, hD]
+  have hD_pow : (n + 2) ^ D ≤ (r + 2) ^ (D * E) := by
+    have := Nat.pow_le_pow_left hr_pow D
+    rwa [← Nat.pow_mul, Nat.mul_comm E D] at this
+  have hRHS_big : (C * (U + cnfSz + m * n + 10) ^ k + 1) * (20 * (n + 4) * (U + n + 4)) ≤
+      C_big * (r + 2) ^ (D * E) := by
+    refine le_trans hmain (le_trans ?_ (Nat.mul_le_mul_left C_big hD_pow))
+    rw [mul_assoc, hC_big, mul_assoc (C + 1)]
+    exact Nat.mul_le_mul_left _ (by rw [mul_assoc, ← Nat.mul_assoc 4]; exact hpow_comb)
+  have ht_sq : t ≤ t ^ 2 := by
+    rw [Nat.pow_two]
+    exact Nat.le_mul_of_pos_left t (by omega)
+  have h1pos : 1 ≤ t ^ 2 := Nat.pow_pos (by omega)
+  have hr_sq : r + 2 ≤ 2 ^ t := by
+    have h1 : r ≤ t ^ 2 := by
+      rw [hr, Nat.pow_two]
+      exact Nat.mul_le_mul_left t htDE
+    exact le_trans (by omega : r + 2 ≤ 8 * t ^ 2) (sq_le_two_pow_local t ht10)
+  have hC_lt : C_big < 2 ^ t := lt_of_lt_of_le (by omega : C_big < 8 * t ^ 2) (sq_le_two_pow_local t ht10)
+  have hmul := lt_of_lt_of_le (Nat.mul_lt_mul_of_pos_right hC_lt (Nat.pow_pos (by omega)))
+    (Nat.mul_le_mul_left (2 ^ t) (Nat.pow_le_pow_left hr_sq (D * E)))
+  have hpow_r : 2 ^ t * (2 ^ t) ^ (D * E) = 2 ^ r := by
+    rw [hr, ← Nat.pow_mul, ← Nat.pow_add]
+    congr 1
+    ring
+  exact lt_of_le_of_lt hRHS_big (hpow_r ▸ hmul)
+
+/-- **Unconditional Superpolynomial `AC⁰`-Frege Lower Bound for `Count_m^{m·n+1}` (`∀ m ≥ 2`):**
+for EVERY `m ≥ 2`, depth `d`, and polynomial parameters `k, C : Nat`, there exists `n ≥ 1`
+such that EVERY depth-`d` `AC⁰`-Frege refutation `π` of `countCompleteCNF m (m * n + 1)` has
+`symbolSize > C * (vars + cnfSize + m * n + 10) ^ k`. -/
 theorem countCompleteCNF_ac0Frege_superpoly_lower_bound (m d k C : Nat) (hm : 2 ≤ m) :
     ∃ n : Nat, 1 ≤ n ∧
       ∀ (π : AC0FregeRefutation (countCompleteCNF m (m * n + 1)) d),
@@ -787,6 +971,7 @@ theorem countCompleteCNF_ac0Frege_superpoly_lower_bound (m d k C : Nat) (hm : 2 
   let n := r ^ E
   have ht10 : 10 ≤ t := by dsimp only [t]; omega
   have htDE : D * E + 1 ≤ t := by dsimp only [t]; omega
+  have hCt : C_big < t := by dsimp only [t]; omega
   have hr4 : max 1 N₀ ≤ n := by
     have hrt : t ≤ r := Nat.le_mul_of_pos_right t (by omega)
     have h4 : max 1 N₀ ≤ r := by dsimp only [t] at *; omega
@@ -796,205 +981,59 @@ theorem countCompleteCNF_ac0Frege_superpoly_lower_bound (m d k C : Nat) (hm : 2 
   refine ⟨n, hn1, fun π => ?_⟩
   have hlb := (countCompleteCNF_ac0Frege_exp_lower_bound m d hm n hr4 π).2
   have hpow2 : 2 ^ r ≤ 2 ^ natRoot E n := Nat.pow_le_pow_right Nat.two_pos hr_root
-  have hV_le : m * n + 1 ≤ (m + 2) * (n + 2) := by nlinarith
+  have hV_le : m * n + 1 ≤ (m + 2) * (n + 2) := by
+    have : (m + 2) * (n + 2) = m * n + 2 * m + 2 * n + 4 := by ring
+    omega
   have hE_le : (combLists m (m * n + 1)).length ≤ (m + 2) ^ m * (n + 2) ^ m := by
     rw [combLists_length]
-    calc Nat.choose (m * n + 1) m
-        ≤ (m * n + 1) ^ m := choose_le_pow_self _ m
-      _ ≤ ((m + 2) * (n + 2)) ^ m := Nat.pow_le_pow_left hV_le m
-      _ = (m + 2) ^ m * (n + 2) ^ m := Nat.mul_pow _ _ m
-  have hsz_le : (combLists m (m * n + 1)).length + cnfSize (countCompleteCNF m (m * n + 1)) +
-      m * n + 10 ≤ 4 * (m + 2) ^ (3 * m + 3) * (n + 2) ^ (3 * m + 2) := by
-    have hcnf := countComplete_cnfSize_le m (m * n + 1)
-    have hm_pos : 1 ≤ m + 2 := by omega
-    have hn_pos : 1 ≤ n + 2 := by omega
-    have hpowE : ∀ a : Nat, a ≤ 3 * m + 2 → (n + 2) ^ a ≤ (n + 2) ^ (3 * m + 2) :=
-      fun a ha => Nat.pow_le_pow_right hn_pos ha
-    have hpowM : ∀ a : Nat, a ≤ 3 * m + 3 → (m + 2) ^ a ≤ (m + 2) ^ (3 * m + 3) :=
-      fun a ha => Nat.pow_le_pow_right hm_pos ha
-    let U := (combLists m (m * n + 1)).length
-    have hU2 : U ≤ (m + 2) ^ m * (n + 2) ^ m := hE_le
-    have hsq : U * U ≤ (m + 2) ^ (2 * m) * (n + 2) ^ (2 * m) := by
-      calc U * U ≤ ((m + 2) ^ m * (n + 2) ^ m) * ((m + 2) ^ m * (n + 2) ^ m) :=
-            Nat.mul_le_mul hU2 hU2
-        _ = ((m + 2) ^ m * (m + 2) ^ m) * ((n + 2) ^ m * (n + 2) ^ m) := by ring
-        _ = (m + 2) ^ (2 * m) * (n + 2) ^ (2 * m) := by rw [← Nat.pow_add, ← Nat.pow_add, Nat.two_mul]
-    have h1_u2 : 1 + U * U ≤ 2 * (m + 2) ^ (2 * m) * (n + 2) ^ (2 * m) := by
-      have hpos : 1 ≤ (m + 2) ^ (2 * m) * (n + 2) ^ (2 * m) := Nat.mul_pos (Nat.pow_pos hm_pos) (Nat.pow_pos hn_pos)
-      rw [Nat.mul_assoc]; omega
-    have hterm1 : (m * n + 1) * (1 + U * U) ≤ 2 * (m + 2) ^ (2 * m + 1) * (n + 2) ^ (2 * m + 1) := by
-      calc (m * n + 1) * (1 + U * U)
-          ≤ ((m + 2) * (n + 2)) * (2 * (m + 2) ^ (2 * m) * (n + 2) ^ (2 * m)) :=
-            Nat.mul_le_mul hV_le h1_u2
-        _ = 2 * ((m + 2) ^ (2 * m) * (m + 2)) * ((n + 2) ^ (2 * m) * (n + 2)) := by ring
-        _ = 2 * (m + 2) ^ (2 * m + 1) * (n + 2) ^ (2 * m + 1) := by rw [← Nat.pow_succ, ← Nat.pow_succ]
-    have hU_2 : U + 2 ≤ 2 * (m + 2) ^ m * (n + 2) ^ m := by
-      have hm2 : 2 ≤ (m + 2) ^ m := le_trans (by omega) (nat_pow_mono (by omega) (by omega : 1 ≤ m))
-      have hpos2 : 2 ≤ (m + 2) ^ m * (n + 2) ^ m :=
-        le_trans hm2 (Nat.le_mul_of_pos_right _ (Nat.pow_pos hn_pos))
-      rw [Nat.mul_assoc]; omega
-    have hcnf2 : cnfSize (countCompleteCNF m (m * n + 1)) ≤
-        4 * (m + 2) ^ (3 * m + 1) * (n + 2) ^ (3 * m + 1) := by
-      calc cnfSize (countCompleteCNF m (m * n + 1))
-          ≤ (m * n + 1) * (1 + U * U) * (U + 2) := hcnf
-        _ ≤ (2 * (m + 2) ^ (2 * m + 1) * (n + 2) ^ (2 * m + 1)) *
-              (2 * (m + 2) ^ m * (n + 2) ^ m) := Nat.mul_le_mul hterm1 hU_2
-        _ = 4 * ((m + 2) ^ (2 * m + 1) * (m + 2) ^ m) *
-              ((n + 2) ^ (2 * m + 1) * (n + 2) ^ m) := by ring
-        _ = 4 * (m + 2) ^ (3 * m + 1) * (n + 2) ^ (3 * m + 1) := by
-            rw [← Nat.pow_add, ← Nat.pow_add, show 2 * m + 1 + m = 3 * m + 1 by omega]
-    have hM_big : (m + 2) ^ (3 * m + 3) * (n + 2) ^ (3 * m + 2) ≥
-        (m + 2) ^ m * (n + 2) ^ m + 4 * (m + 2) ^ (3 * m + 1) * (n + 2) ^ (3 * m + 1) +
-        (m * n + 10) := by
-      have hA : (m + 2) ^ m * (n + 2) ^ m ≤ (m + 2) ^ (3 * m + 1) * (n + 2) ^ (3 * m + 1) :=
-        Nat.mul_le_mul (Nat.pow_le_pow_right hm_pos (by omega : m ≤ 3 * m + 1))
-          (Nat.pow_le_pow_right hn_pos (by omega : m ≤ 3 * m + 1))
-      have hB : m * n + 10 ≤ 4 * ((m + 2) ^ (3 * m + 1) * (n + 2) ^ (3 * m + 1)) := by
-        have hm3 : m + 10 ≤ 4 * (m + 2) ^ (3 * m + 1) := by
-          have : m + 2 ≤ (m + 2) ^ (3 * m + 1) :=
-            nat_pow_mono (by omega) (by omega : 1 ≤ 3 * m + 1)
-          have h4 : 16 ≤ 4 * (m + 2) ^ (3 * m + 1) := by omega
-          omega
-        have hn1' : n + 1 ≤ (n + 2) ^ (3 * m + 1) :=
-          le_trans (by omega) (nat_pow_mono (by omega) (by omega : 1 ≤ 3 * m + 1))
-        have hmn : m * n + 10 ≤ (m + 10) * (n + 1) := by
-          calc m * n + 10 ≤ m * n + m + 10 * n + 10 := by omega
-            _ = (m + 10) * (n + 1) := by ring
-        exact le_trans hmn (le_trans (Nat.mul_le_mul hm3 hn1') (by rw [Nat.mul_assoc]))
-      have h9 : 9 ≤ (m + 2) ^ 2 := by
-        have : 4 ^ 2 ≤ (m + 2) ^ 2 := Nat.pow_le_pow_left (by omega) 2; omega
-      have hpow_m2 : (m + 2) ^ (3 * m + 3) = (m + 2) ^ (3 * m + 1) * (m + 2) ^ 2 := by
-        rw [← Nat.pow_add]
-      have hpow_e2 : (n + 2) ^ (3 * m + 1) ≤ (n + 2) ^ (3 * m + 2) := hpowE (3 * m + 1) (by omega)
-      have hsum9 : (m + 2) ^ m * (n + 2) ^ m + 4 * (m + 2) ^ (3 * m + 1) * (n + 2) ^ (3 * m + 1) + (m * n + 10) ≤
-          9 * ((m + 2) ^ (3 * m + 1) * (n + 2) ^ (3 * m + 1)) := by
-        rw [Nat.mul_assoc 4]
-        omega
-      calc (m + 2) ^ m * (n + 2) ^ m + 4 * (m + 2) ^ (3 * m + 1) * (n + 2) ^ (3 * m + 1) + (m * n + 10)
-          ≤ 9 * ((m + 2) ^ (3 * m + 1) * (n + 2) ^ (3 * m + 1)) := hsum9
-        _ ≤ (m + 2) ^ 2 * ((m + 2) ^ (3 * m + 1) * (n + 2) ^ (3 * m + 2)) :=
-            Nat.mul_le_mul h9 (Nat.mul_le_mul_left _ hpow_e2)
-        _ = (m + 2) ^ (3 * m + 3) * (n + 2) ^ (3 * m + 2) := by rw [hpow_m2]; ring
-    rw [Nat.mul_assoc 4] at hcnf2
-    have hM_big' : (m + 2) ^ m * (n + 2) ^ m + 4 * ((m + 2) ^ (3 * m + 1) * (n + 2) ^ (3 * m + 1)) +
-        (m * n + 10) ≤ (m + 2) ^ (3 * m + 3) * (n + 2) ^ (3 * m + 2) := by
-      rw [← Nat.mul_assoc 4]; exact hM_big
-    have htot : U + cnfSize (countCompleteCNF m (m * n + 1)) + m * n + 10 ≤
-        (m + 2) ^ (3 * m + 3) * (n + 2) ^ (3 * m + 2) := by omega
-    rw [Nat.mul_assoc]
-    exact le_trans htot (Nat.le_mul_of_pos_left _ (by decide))
-  have hB_le : 20 * (n + 4) * ((combLists m (m * n + 1)).length + n + 4) ≤
-      40 * (m + 2) ^ (m + 1) * (n + 2) ^ (m + 2) := by
-    have hn4 : n + 4 ≤ 2 * (n + 2) := by omega
-    have hU4 : (combLists m (m * n + 1)).length + n + 4 ≤ 2 * (m + 2) ^ m * (n + 2) ^ (m + 1) := by
-      have hm_pos : 1 ≤ m + 2 := by omega
-      have hn_pos : 1 ≤ n + 2 := by omega
-      have h1 : (combLists m (m * n + 1)).length ≤ (m + 2) ^ m * (n + 2) ^ (m + 1) :=
-        le_trans hE_le (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right hn_pos (Nat.le_succ m)))
-      have h2 : n + 4 ≤ (m + 2) ^ m * (n + 2) ^ (m + 1) := by
-        have hm4 : 2 ≤ (m + 2) ^ m := le_trans (by omega) (nat_pow_mono (by omega) (by omega : 1 ≤ m))
-        have hn2 : n + 2 ≤ (n + 2) ^ (m + 1) := nat_pow_mono (by omega) (by omega : 1 ≤ m + 1)
-        nlinarith
-      rw [Nat.mul_assoc]
-      omega
-    have hp := Nat.mul_le_mul (Nat.mul_le_mul_left 20 hn4) hU4
-    have h40 : 80 ≤ 40 * (m + 2) := by omega
-    calc 20 * (n + 4) * ((combLists m (m * n + 1)).length + n + 4)
-        ≤ (20 * (2 * (n + 2))) * (2 * (m + 2) ^ m * (n + 2) ^ (m + 1)) := hp
-      _ = 80 * (m + 2) ^ m * ((n + 2) ^ (m + 1) * (n + 2)) := by ring
-      _ ≤ (40 * (m + 2)) * (m + 2) ^ m * (n + 2) ^ (m + 2) := by
-          rw [Nat.pow_succ (n + 2) (m + 1)]
-          exact Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ h40)
-      _ = 40 * ((m + 2) * (m + 2) ^ m) * (n + 2) ^ (m + 2) := by ring
-      _ = 40 * (m + 2) ^ (m + 1) * (n + 2) ^ (m + 2) := by rw [← Nat.pow_succ']
-  have hr_pow : n + 2 ≤ (r + 2) ^ E := by
-    have hpos : ∀ a b t' : Nat, 1 ≤ a → 1 ≤ b → 1 ≤ t' → a ^ t' + b ^ t' ≤ (a + b) ^ t' := by
-      intro a b t' ha hb ht'
-      induction t' with
-      | zero => omega
-      | succ e ih =>
-          by_cases he : e = 0
-          · subst he; simp
-          · have ih' := ih (by omega)
-            rw [Nat.pow_succ, Nat.pow_succ, Nat.pow_succ]
-            have hdist : (a + b) ^ e * (a + b) = (a + b) ^ e * a + (a + b) ^ e * b := by ring
-            have hmul1 : a ^ e * a ≤ (a + b) ^ e * a :=
-              Nat.mul_le_mul_right a (Nat.pow_le_pow_left (by omega) e)
-            have hmul2 : b ^ e * b ≤ (a + b) ^ e * b :=
-              Nat.mul_le_mul_right b (Nat.pow_le_pow_left (by omega) e)
-            omega
-    have hr_pos : 1 ≤ r := Nat.mul_pos (by dsimp only [t]; omega) (by omega)
-    have hbi := hpos r 2 E hr_pos (by decide) hEpos
-    have h2e : 2 ≤ 2 ^ E := le_trans (by decide : 2 ≤ 2 ^ 1) (Nat.pow_le_pow_right Nat.two_pos hEpos)
-    dsimp only [n]; omega
-  have hRHS_big : (C * ((combLists m (m * n + 1)).length + cnfSize (countCompleteCNF m (m * n + 1)) +
-      m * n + 10) ^ k + 1) * (20 * (n + 4) * ((combLists m (m * n + 1)).length + n + 4)) ≤
-      C_big * (r + 2) ^ (D * E) := by
-    have hC1 : C * ((4 * (m + 2) ^ (3 * m + 3) * (n + 2) ^ (3 * m + 2)) ^ k) + 1 ≤
-        (C + 1) * (4 * (m + 2) ^ (3 * m + 3) * (n + 2) ^ (3 * m + 2)) ^ k := by
-      have hp : 1 ≤ (4 * (m + 2) ^ (3 * m + 3) * (n + 2) ^ (3 * m + 2)) ^ k := Nat.pow_pos (by positivity)
-      rw [Nat.add_mul, Nat.one_mul]; omega
-    have hpow_k := Nat.pow_le_pow_left hsz_le k
-    have hmain : (C * ((combLists m (m * n + 1)).length + cnfSize (countCompleteCNF m (m * n + 1)) +
-        m * n + 10) ^ k + 1) * (20 * (n + 4) * ((combLists m (m * n + 1)).length + n + 4)) ≤
-        ((C + 1) * (4 * (m + 2) ^ (3 * m + 3) * (n + 2) ^ (3 * m + 2)) ^ k) *
-          (40 * (m + 2) ^ (m + 1) * (n + 2) ^ (m + 2)) :=
-      Nat.mul_le_mul (le_trans (Nat.add_le_add_right (Nat.mul_le_mul_left C hpow_k) 1) hC1) hB_le
-    have hpow_comb : ((4 * (m + 2) ^ (3 * m + 3) * (n + 2) ^ (3 * m + 2)) ^ k) *
-        (40 * (m + 2) ^ (m + 1) * (n + 2) ^ (m + 2)) ≤
-        (40 * (m + 2) ^ (3 * m + 5)) ^ (k + 1) * (n + 2) ^ ((3 * m + 4) * (k + 1)) := by
-      have hm4 : 4 * (m + 2) ^ (3 * m + 3) ≤ 40 * (m + 2) ^ (3 * m + 5) := by
-        have hle : (m + 2) ^ (3 * m + 3) ≤ (m + 2) ^ (3 * m + 5) :=
-          Nat.pow_le_pow_right (by omega) (by omega)
-        omega
-      have hm40 : 40 * (m + 2) ^ (m + 1) ≤ 40 * (m + 2) ^ (3 * m + 5) :=
-        Nat.mul_le_mul_left 40 (Nat.pow_le_pow_right (by omega) (by omega))
-      have he1 : (n + 2) ^ (3 * m + 2) ≤ (n + 2) ^ (3 * m + 4) :=
-        Nat.pow_le_pow_right (by omega) (by omega)
-      have he2 : (n + 2) ^ (m + 2) ≤ (n + 2) ^ (3 * m + 4) :=
-        Nat.pow_le_pow_right (by omega) (by omega)
-      calc (4 * (m + 2) ^ (3 * m + 3) * (n + 2) ^ (3 * m + 2)) ^ k *
-              (40 * (m + 2) ^ (m + 1) * (n + 2) ^ (m + 2))
-          ≤ ((40 * (m + 2) ^ (3 * m + 5)) * (n + 2) ^ (3 * m + 4)) ^ k *
-              ((40 * (m + 2) ^ (3 * m + 5)) * (n + 2) ^ (3 * m + 4)) :=
-            Nat.mul_le_mul (Nat.pow_le_pow_left (Nat.mul_le_mul hm4 he1) k) (Nat.mul_le_mul hm40 he2)
-        _ = ((40 * (m + 2) ^ (3 * m + 5)) * (n + 2) ^ (3 * m + 4)) ^ (k + 1) := (Nat.pow_succ _ k).symm
-        _ = (40 * (m + 2) ^ (3 * m + 5)) ^ (k + 1) * ((n + 2) ^ (3 * m + 4)) ^ (k + 1) := Nat.mul_pow _ _ _
-        _ = (40 * (m + 2) ^ (3 * m + 5)) ^ (k + 1) * (n + 2) ^ ((3 * m + 4) * (k + 1)) := by
-            rw [← Nat.pow_mul]
-    have hD_pow : (n + 2) ^ D ≤ (r + 2) ^ (D * E) := by
-      calc (n + 2) ^ D ≤ ((r + 2) ^ E) ^ D := Nat.pow_le_pow_left hr_pow D
-        _ = (r + 2) ^ (E * D) := (Nat.pow_mul _ E D).symm
-        _ = (r + 2) ^ (D * E) := by rw [Nat.mul_comm]
-    refine le_trans hmain ?_
-    calc (C + 1) * (4 * (m + 2) ^ (3 * m + 3) * (n + 2) ^ (3 * m + 2)) ^ k *
-            (40 * (m + 2) ^ (m + 1) * (n + 2) ^ (m + 2))
-        = (C + 1) * ((4 * (m + 2) ^ (3 * m + 3) * (n + 2) ^ (3 * m + 2)) ^ k *
-            (40 * (m + 2) ^ (m + 1) * (n + 2) ^ (m + 2))) := by ring
-      _ ≤ (C + 1) * ((40 * (m + 2) ^ (3 * m + 5)) ^ (k + 1) * (n + 2) ^ D) :=
-          Nat.mul_le_mul_left (C + 1) hpow_comb
-      _ = C_big * (n + 2) ^ D := by dsimp only [C_big]; ring
-      _ ≤ C_big * (r + 2) ^ (D * E) := Nat.mul_le_mul_left C_big hD_pow
-  have hbeat : C_big * (r + 2) ^ (D * E) < 2 ^ r := by
-    have hr_sq : r + 2 ≤ 2 ^ t := by
-      have h1 : r ≤ t ^ 2 := by rw [Nat.pow_two]; exact Nat.mul_le_mul_left t htDE
-      have h2 : r + 2 ≤ 8 * t ^ 2 := by nlinarith
-      exact le_trans h2 (sq_le_two_pow_local t ht10)
-    have hC_lt : C_big < 2 ^ t := by
-      have h1 : t ≤ t ^ 2 := by rw [Nat.pow_two]; exact Nat.le_mul_of_pos_left t (by omega)
-      have hCt : C_big < t := by dsimp only [t]; omega
-      exact lt_of_lt_of_le (by omega : C_big < 8 * t ^ 2) (sq_le_two_pow_local t ht10)
-    have hmul : C_big * (r + 2) ^ (D * E) < 2 ^ t * (2 ^ t) ^ (D * E) :=
-      lt_of_lt_of_le (Nat.mul_lt_mul_of_pos_right hC_lt (Nat.pow_pos (by omega)))
-        (Nat.mul_le_mul_left (2 ^ t) (Nat.pow_le_pow_left hr_sq (D * E)))
-    have hpow_r : 2 ^ t * (2 ^ t) ^ (D * E) = 2 ^ r := by
-      dsimp only [r]; rw [← Nat.pow_mul, ← Nat.pow_add]; congr 1; ring
-    exact hpow_r ▸ hmul
+    exact le_trans (choose_le_pow_self _ m) (by rw [← Nat.mul_pow]; exact Nat.pow_le_pow_left hV_le m)
+  have hbeat := superpoly_beat m n k C E D C_big t r (combLists m (m * n + 1)).length
+    (cnfSize (countCompleteCNF m (m * n + 1))) hm hEpos ht10 htDE hCt rfl rfl rfl rfl
+    hE_le (countComplete_cnfSize_le m (m * n + 1))
   by_contra hle
   have hle' := Nat.le_of_not_gt hle
   have h1 : π.symbolSize * (20 * (n + 4) * ((combLists m (m * n + 1)).length + n + 4)) < 2 ^ r :=
-    lt_of_le_of_lt (Nat.mul_le_mul_right _ (by omega : π.symbolSize ≤ _ + 1)) (lt_of_le_of_lt hRHS_big hbeat)
+    lt_of_le_of_lt (Nat.mul_le_mul_right _ (by omega : π.symbolSize ≤ _ + 1)) hbeat
   exact Nat.not_lt_of_ge (le_trans hpow2 hlb) h1
+
+private theorem ac0ModP_dom_poly_bound (p n U cnfSz c k size_pi S_p C_ub C_tot K_tot : Nat)
+    (hS : S_p = U + cnfSz + p * n + 10)
+    (hCub : C_ub = (500 * p ^ 2 + 6000 * p ^ 3) * (2 * p + 25) ^ 4)
+    (hCtot : C_tot = c * (C_ub + 2) ^ k + 1) (hK : K_tot = 8 * k)
+    (hpi : size_pi ≤ (p * n + 1) * (500 * p * p * (U + 12) ^ 3) +
+      6000 * p ^ 3 * (p * U + (p * n + 1) * U + (p * n + 1) + p + 12) ^ 4) :
+    c * (size_pi + cnfSz + U + 2) ^ k ≤ C_tot * S_p ^ K_tot := by
+  have hS1 : 1 ≤ S_p := by omega
+  have hS_sq : S_p ≤ S_p ^ 2 := by rw [Nat.pow_two]; exact Nat.le_mul_of_pos_left S_p hS1
+  have hU3 := Nat.pow_le_pow_left (by omega : U + 12 ≤ 2 * S_p) 3
+  rw [mul_pow] at hU3
+  have hA := Nat.mul_le_mul (by omega : p * n + 1 ≤ S_p) (Nat.mul_le_mul_left (500 * p * p) hU3)
+  rw [show S_p * (500 * p * p * (2 ^ 3 * S_p ^ 3)) = 4000 * p ^ 2 * S_p ^ 4 by ring] at hA
+  have hA8 := le_trans hA (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right hS1 (by decide : 4 ≤ 8)))
+  have hlin : p * U + (p * n + 1) * U + (p * n + 1) + p + 12 ≤ (2 * p + 25) * S_p ^ 2 := by
+    have := Nat.mul_le_mul_left p (le_trans (by omega : U ≤ S_p) hS_sq)
+    have : (p * n + 1) * U ≤ S_p ^ 2 := by rw [Nat.pow_two]; exact Nat.mul_le_mul (by omega) (by omega)
+    have := le_trans (by omega : p * n + 1 ≤ S_p) hS_sq
+    have := Nat.le_mul_of_pos_right (p + 12) (Nat.pow_pos hS1 (n := 2))
+    have : p * S_p ^ 2 + S_p ^ 2 + S_p ^ 2 + (p + 12) * S_p ^ 2 = (2 * p + 14) * S_p ^ 2 := by ring
+    have := Nat.mul_le_mul_right (S_p ^ 2) (by omega : 2 * p + 14 ≤ 2 * p + 25)
+    omega
+  have hB := Nat.mul_le_mul_left (6000 * p ^ 3) (Nat.pow_le_pow_left hlin 4)
+  rw [mul_pow, ← Nat.pow_mul, ← mul_assoc] at hB
+  have h1 : 8 ≤ (2 * p + 25) ^ 4 := le_trans (by decide : 8 ≤ 25 ^ 4) (Nat.pow_le_pow_left (by omega) 4)
+  have hC : 4000 * p ^ 2 ≤ 500 * p ^ 2 * (2 * p + 25) ^ 4 := by
+    rw [show 4000 * p ^ 2 = 500 * p ^ 2 * 8 by ring]; exact Nat.mul_le_mul_left _ h1
+  have hA' := le_trans hA8 (Nat.mul_le_mul_right (S_p ^ 8) hC)
+  have hAB : size_pi ≤ C_ub * S_p ^ 8 := le_trans hpi (le_trans (Nat.add_le_add hA' hB) (by
+    rw [hCub]; exact le_of_eq (by ring)))
+  have hS18 : S_p ≤ S_p ^ 8 := nat_pow_mono hS1 (by decide)
+  have hπp_le : size_pi + cnfSz + U + 2 ≤ (C_ub + 2) * S_p ^ 8 := by
+    have := Nat.add_le_add hAB (by omega : cnfSz + U + 2 ≤ 2 * S_p ^ 8)
+    rw [← add_mul] at this; omega
+  have hp1 := Nat.pow_le_pow_left hπp_le k
+  rw [mul_pow, ← Nat.pow_mul, ← hK] at hp1
+  have hc_le : c * (C_ub + 2) ^ k ≤ C_tot := by rw [hCtot]; omega
+  exact le_trans (Nat.mul_le_mul_left c hp1) (by rw [← mul_assoc]; exact Nat.mul_le_mul_right _ hc_le)
 
 /-- **Unconditional All-Modulus Strict Separation `AC⁰-Frege ⊊_p AC⁰[p]-Frege` (`∀ p ≥ 2, d ≥ 1`):**
 for EVERY modulus `p ≥ 2` and EVERY depth bound `d ≥ 1`:
@@ -1022,80 +1061,8 @@ theorem ac0ModP_strictly_p_dominates_ac0PKFrege_all (p d : Nat) (hp : 2 ≤ p) (
       (cnf := countCompleteCNF p (p * n + 1)) πp
     let U := (combLists p (p * n + 1)).length
     let S_p := U + cnfSize (countCompleteCNF p (p * n + 1)) + p * n + 10
-    have hS1 : 1 ≤ S_p := by dsimp only [S_p]; omega
-    have hπp_le : (ac0ModPFregeSystem p d hp0).size πp + cnfSize (countCompleteCNF p (p * n + 1)) +
-        U + 2 ≤ (C_ub + 2) * S_p ^ 8 := by
-      have hV_le : p * n + 1 ≤ S_p := by dsimp only [S_p]; omega
-      have hU_le : U ≤ S_p := by dsimp only [S_p, U]; omega
-      have hS_sq : S_p ≤ S_p ^ 2 := by rw [Nat.pow_two]; exact Nat.le_mul_of_pos_left S_p hS1
-      have hU12 : U + 12 ≤ 2 * S_p := by dsimp only [S_p, U]; omega
-      have hU3 : (U + 12) ^ 3 ≤ 8 * S_p ^ 3 := by
-        calc (U + 12) ^ 3 ≤ (2 * S_p) ^ 3 := Nat.pow_le_pow_left hU12 3
-          _ = 8 * S_p ^ 3 := by ring
-      have hA : (p * n + 1) * (500 * p * p * (U + 12) ^ 3) ≤ 4000 * p ^ 2 * S_p ^ 8 := by
-        have hS48 : S_p ^ 4 ≤ S_p ^ 8 := Nat.pow_le_pow_right hS1 (by decide)
-        calc (p * n + 1) * (500 * p * p * (U + 12) ^ 3)
-            ≤ S_p * (500 * p * p * (8 * S_p ^ 3)) := Nat.mul_le_mul hV_le (Nat.mul_le_mul_left _ hU3)
-          _ = 4000 * p ^ 2 * S_p ^ 4 := by ring
-          _ ≤ 4000 * p ^ 2 * S_p ^ 8 := Nat.mul_le_mul_left _ hS48
-      have hlin : p * U + (p * n + 1) * U + (p * n + 1) + p + 12 ≤ (2 * p + 25) * S_p ^ 2 := by
-        have h1 : p * U ≤ p * S_p ^ 2 := Nat.mul_le_mul_left p (le_trans hU_le hS_sq)
-        have h2 : (p * n + 1) * U ≤ S_p ^ 2 := by rw [Nat.pow_two]; exact Nat.mul_le_mul hV_le hU_le
-        have h3 : p * n + 1 ≤ S_p ^ 2 := le_trans hV_le hS_sq
-        have h1_sq : 1 ≤ S_p ^ 2 := Nat.pow_pos hS1
-        have h4 : p + 12 ≤ (p + 12) * S_p ^ 2 := Nat.le_mul_of_pos_right _ h1_sq
-        have : p * S_p ^ 2 + S_p ^ 2 + S_p ^ 2 + (p + 12) * S_p ^ 2 = (2 * p + 14) * S_p ^ 2 := by ring
-        nlinarith
-      have hB : 6000 * p ^ 3 * (p * U + (p * n + 1) * U + (p * n + 1) + p + 12) ^ 4 ≤
-          6000 * p ^ 3 * (2 * p + 25) ^ 4 * S_p ^ 8 := by
-        have hp4 := Nat.pow_le_pow_left hlin 4
-        have heq : ((2 * p + 25) * S_p ^ 2) ^ 4 = (2 * p + 25) ^ 4 * S_p ^ 8 := by ring
-        rw [heq] at hp4
-        calc 6000 * p ^ 3 * (p * U + (p * n + 1) * U + (p * n + 1) + p + 12) ^ 4
-            ≤ 6000 * p ^ 3 * ((2 * p + 25) ^ 4 * S_p ^ 8) := Nat.mul_le_mul_left _ hp4
-          _ = 6000 * p ^ 3 * (2 * p + 25) ^ 4 * S_p ^ 8 := by ring
-      have hS8 : 1 ≤ S_p ^ 8 := Nat.pow_pos hS1
-      have hC_pos : 4000 * p ^ 2 ≤ 500 * p ^ 2 * (2 * p + 25) ^ 4 := by
-        have h1 : 8 ≤ (2 * p + 25) ^ 4 :=
-          le_trans (by decide : 8 ≤ 25 ^ 4) (Nat.pow_le_pow_left (by omega : 25 ≤ 2 * p + 25) 4)
-        have hmul := Nat.mul_le_mul_left (500 * p ^ 2) h1
-        nlinarith
-      have hcnf_le : cnfSize (countCompleteCNF p (p * n + 1)) + U + 2 ≤ 2 * S_p ^ 8 := by
-        have : cnfSize (countCompleteCNF p (p * n + 1)) + U + 2 ≤ 2 * S_p := by
-          dsimp only [S_p, U]; omega
-        have hS18 : S_p ≤ S_p ^ 8 := nat_pow_mono hS1 (by decide)
-        omega
-      have hpi_sz : (ac0ModPFregeSystem p d hp0).size πp ≤
-          (p * n + 1) * (500 * p * p * (U + 12) ^ 3) +
-          6000 * p ^ 3 * (p * U + (p * n + 1) * U + (p * n + 1) + p + 12) ^ 4 := hπp
-      have hA' : (p * n + 1) * (500 * p * p * (U + 12) ^ 3) ≤
-          500 * p ^ 2 * (2 * p + 25) ^ 4 * S_p ^ 8 :=
-        le_trans hA (Nat.mul_le_mul_right _ hC_pos)
-      have hAB : (p * n + 1) * (500 * p * p * (U + 12) ^ 3) +
-          6000 * p ^ 3 * (p * U + (p * n + 1) * U + (p * n + 1) + p + 12) ^ 4 ≤ C_ub * S_p ^ 8 := by
-        have hadd := Nat.add_le_add hA' hB
-        have heq : 500 * p ^ 2 * (2 * p + 25) ^ 4 * S_p ^ 8 +
-            6000 * p ^ 3 * (2 * p + 25) ^ 4 * S_p ^ 8 = C_ub * S_p ^ 8 := by
-          dsimp only [C_ub]; ring
-        exact le_trans hadd (le_of_eq heq)
-      have hsum_add : (ac0ModPFregeSystem p d hp0).size πp + cnfSize (countCompleteCNF p (p * n + 1)) + U + 2 =
-          (ac0ModPFregeSystem p d hp0).size πp + (cnfSize (countCompleteCNF p (p * n + 1)) + U + 2) := by ring
-      calc (ac0ModPFregeSystem p d hp0).size πp + cnfSize (countCompleteCNF p (p * n + 1)) + U + 2
-          = (ac0ModPFregeSystem p d hp0).size πp +
-              (cnfSize (countCompleteCNF p (p * n + 1)) + U + 2) := hsum_add
-        _ ≤ C_ub * S_p ^ 8 + 2 * S_p ^ 8 := Nat.add_le_add (le_trans hpi_sz hAB) hcnf_le
-        _ = (C_ub + 2) * S_p ^ 8 := by ring
-    have hpow_k : c * ((ac0ModPFregeSystem p d hp0).size πp +
-        cnfSize (countCompleteCNF p (p * n + 1)) + U + 2) ^ k ≤ C_tot * S_p ^ K_tot := by
-      have hp1 := Nat.pow_le_pow_left hπp_le k
-      have heq : ((C_ub + 2) * S_p ^ 8) ^ k = (C_ub + 2) ^ k * S_p ^ K_tot := by
-        rw [Nat.mul_pow, ← Nat.pow_mul]
-      rw [heq] at hp1
-      have hc_le : c * (C_ub + 2) ^ k ≤ C_tot := by dsimp only [C_tot]; omega
-      calc c * ((ac0ModPFregeSystem p d hp0).size πp + cnfSize (countCompleteCNF p (p * n + 1)) + U + 2) ^ k
-          ≤ c * ((C_ub + 2) ^ k * S_p ^ K_tot) := Nat.mul_le_mul_left c hp1
-        _ = (c * (C_ub + 2) ^ k) * S_p ^ K_tot := by ring
-        _ ≤ C_tot * S_p ^ K_tot := Nat.mul_le_mul_right _ hc_le
+    have hpow_k := ac0ModP_dom_poly_bound p n U (cnfSize (countCompleteCNF p (p * n + 1)))
+      c k ((ac0ModPFregeSystem p d hp0).size πp) S_p C_ub C_tot K_tot rfl rfl rfl rfl hπp
     exact Nat.not_lt_of_ge (le_trans hπ0 hpow_k) (hlb π0)
   exact ⟨⟨ac0ModPFrege_p_simulates_ac0PKFrege p d hp0, hno_sim d⟩,
     ⟨ac0ModPFrege_p_simulates_ac0Frege p d hp0,
@@ -1206,32 +1173,28 @@ theorem IdealDegLe.mem_sys {R : Type} [CommRing R] {n : Nat} {sys : List (MvPoly
   · simp only [zero_mul, Finset.sum_const_zero, add_zero]
     rw [Finset.sum_eq_single ⟨k, hk⟩]
     · have hget : axP.getD k 0 = 1 := by
-        rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [hlen]; exact hk),
-          Option.getD_some]
-        dsimp only [axP]; simp
+        rw [list_getD_eq_getElem _ _ _ (by rw [hlen]; exact hk)]
+        simp [axP]
       rw [hget, one_mul]
     · intro j _ hne
       have hjne : j.val ≠ k := fun h => hne (Fin.ext h)
       have hget : axP.getD j.val 0 = 0 := by
-        rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [hlen]; exact j.isLt),
-          Option.getD_some]
-        dsimp only [axP]; simp [hjne]
+        rw [list_getD_eq_getElem _ _ _ (by rw [hlen]; exact j.isLt)]
+        simp [axP, hjne]
       rw [hget, zero_mul]
-    · intro hnot; exact absurd (Finset.mem_univ _) hnot
+    · exact fun hnot => absurd (Finset.mem_univ _) hnot
   · intro j
     by_cases hj : j.val = k
-    · right; right
+    · refine Or.inr (Or.inr ?_)
       have hget : axP.getD j.val 0 = 1 := by
-        rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [hlen]; exact j.isLt),
-          Option.getD_some]
-        dsimp only [axP]; simp [hj]
+        rw [list_getD_eq_getElem _ _ _ (by rw [hlen]; exact j.isLt)]
+        simp [axP, hj]
       have hsys_eq : sys[j.val] = sys[k] := by congr 1
       have h1deg : polyDeg (1 : MvPolynomial (Fin n) R) = 0 := by simp [polyDeg]
       rw [hget, hsys_eq, h1deg, zero_add]
     · left
-      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [hlen]; exact j.isLt),
-        Option.getD_some]
-      dsimp only [axP]; simp [hj]
+      rw [list_getD_eq_getElem _ _ _ (by rw [hlen]; exact j.isLt)]
+      simp [axP, hj]
 
 private theorem polyDeg_add_le' {R : Type} [CommRing R] {n : Nat}
     (p q : MvPolynomial (Fin n) R) : polyDeg (p + q) ≤ max (polyDeg p) (polyDeg q) :=
@@ -1246,40 +1209,35 @@ theorem IdealDegLe.add {R : Type} [CommRing R] {n : Nat} {sys : List (MvPolynomi
   obtain ⟨ax2, bool2, hlen2, hsum2, hax2, hbool2⟩ := h₂
   let ax := (List.finRange sys.length).map fun j => ax1.getD j.val 0 + ax2.getD j.val 0
   have hlen : ax.length = sys.length := by simp [ax]
+  have hax_get : ∀ j : Fin sys.length, ax.getD j.val 0 = ax1.getD j.val 0 + ax2.getD j.val 0 := fun j => by
+    rw [list_getD_eq_getElem _ _ _ (by rw [hlen]; exact j.isLt)]
+    simp [ax]
   refine ⟨ax, fun i => bool1 i + bool2 i, hlen, ?_, ?_, ?_⟩
   · rw [hsum1, hsum2, add_add_add_comm, ← Finset.sum_add_distrib, ← Finset.sum_add_distrib]
     congr 1
-    · refine Finset.sum_congr rfl fun j _ => ?_
-      have hg : ax.getD j.val 0 = ax1.getD j.val 0 + ax2.getD j.val 0 := by
-        rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [hlen]; exact j.isLt),
-          Option.getD_some]
-        dsimp only [ax]; simp
-      rw [hg, add_mul]
+    · refine Finset.sum_congr rfl fun j _ => by rw [hax_get j, add_mul]
     · refine Finset.sum_congr rfl fun i _ => by rw [add_mul]
   · intro j
-    have hg : ax.getD j.val 0 = ax1.getD j.val 0 + ax2.getD j.val 0 := by
-      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [hlen]; exact j.isLt),
-        Option.getD_some]
-      dsimp only [ax]; simp
-    rw [hg]
+    rw [hax_get j]
     rcases hax1 j with ha1 | hf | hd1 <;> rcases hax2 j with ha2 | hf2 | hd2
-    · left; rw [ha1, ha2, add_zero]
-    · right; left; exact hf2
-    · right; right; rw [ha1, zero_add]; exact hd2
-    · right; left; exact hf
-    · right; left; exact hf
-    · right; left; exact hf
-    · right; right; rw [ha2, add_zero]; exact hd1
-    · right; left; exact hf2
-    · right; right
+    · exact Or.inl (by rw [ha1, ha2, add_zero])
+    · exact Or.inr (Or.inl hf2)
+    · exact Or.inr (Or.inr (by rw [ha1, zero_add]; exact hd2))
+    · exact Or.inr (Or.inl hf)
+    · exact Or.inr (Or.inl hf)
+    · exact Or.inr (Or.inl hf)
+    · exact Or.inr (Or.inr (by rw [ha2, add_zero]; exact hd1))
+    · exact Or.inr (Or.inl hf2)
+    · right
+      right
       have := polyDeg_add_le' (ax1.getD j.val 0) (ax2.getD j.val 0)
       omega
   · intro i
     dsimp only
     rcases hbool1 i with hb1 | hd1 <;> rcases hbool2 i with hb2 | hd2
-    · left; rw [hb1, hb2, add_zero]
-    · right; rw [hb1, zero_add]; exact hd2
-    · right; rw [hb2, add_zero]; exact hd1
+    · exact Or.inl (by rw [hb1, hb2, add_zero])
+    · exact Or.inr (by rw [hb1, zero_add]; exact hd2)
+    · exact Or.inr (by rw [hb2, add_zero]; exact hd1)
     · right
       have := polyDeg_add_le' (bool1 i) (bool2 i)
       omega
@@ -1293,26 +1251,21 @@ theorem IdealDegLe.neg {R : Type} [CommRing R] {n : Nat} {sys : List (MvPolynomi
   · rw [hsum, neg_add, ← Finset.sum_neg_distrib, ← Finset.sum_neg_distrib]
     congr 1
     · refine Finset.sum_congr rfl fun j _ => ?_
-      simp only [List.getD_eq_getElem?_getD, List.getElem?_map,
-        List.getElem?_eq_getElem (by rw [hlen]; exact j.isLt), Option.map_some, Option.getD_some,
-        neg_mul]
+      rw [list_getD_eq_getElem (axP.map Neg.neg) 0 j.val (by simp [hlen, j.isLt]), List.getElem_map,
+        ← list_getD_eq_getElem axP 0 j.val (by rw [hlen]; exact j.isLt), neg_mul]
     · refine Finset.sum_congr rfl fun i _ => by rw [neg_mul]
   · intro j
-    simp only [List.getD_eq_getElem?_getD, List.getElem?_map,
-      List.getElem?_eq_getElem (by rw [hlen]; exact j.isLt), Option.map_some, Option.getD_some]
-    have hj_get : axP[j.val]'(by rw [hlen]; exact j.isLt) = axP.getD j.val 0 := by
-      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [hlen]; exact j.isLt),
-        Option.getD_some]
-    rw [hj_get]
+    rw [list_getD_eq_getElem (axP.map Neg.neg) 0 j.val (by simp [hlen, j.isLt]), List.getElem_map,
+      ← list_getD_eq_getElem axP 0 j.val (by rw [hlen]; exact j.isLt)]
     rcases hax j with h0 | hf | hd
-    · left; rw [h0, neg_zero]
-    · right; left; exact hf
-    · right; right; rw [polyDeg_neg]; exact hd
+    · exact Or.inl (by rw [h0, neg_zero])
+    · exact Or.inr (Or.inl hf)
+    · exact Or.inr (Or.inr (by rw [polyDeg_neg]; exact hd))
   · intro i
     dsimp only
     rcases hbool i with h0 | hd
-    · left; rw [h0, neg_zero]
-    · right; rw [polyDeg_neg]; exact hd
+    · exact Or.inl (by rw [h0, neg_zero])
+    · exact Or.inr (by rw [polyDeg_neg]; exact hd)
 
 /-- `IdealDegLe` is closed under left multiplication by a polynomial `Q`, raising degree by `polyDeg Q`. -/
 theorem IdealDegLe.mul_left {R : Type} [CommRing R] {n : Nat} {sys : List (MvPolynomial (Fin n) R)}
@@ -1323,17 +1276,12 @@ theorem IdealDegLe.mul_left {R : Type} [CommRing R] {n : Nat} {sys : List (MvPol
   · rw [hsum, mul_add, Finset.mul_sum, Finset.mul_sum]
     congr 1
     · refine Finset.sum_congr rfl fun j _ => ?_
-      simp only [List.getD_eq_getElem?_getD, List.getElem?_map,
-        List.getElem?_eq_getElem (by rw [hlen]; exact j.isLt), Option.map_some, Option.getD_some,
-        mul_assoc]
+      rw [list_getD_eq_getElem (axP.map (Q * ·)) 0 j.val (by simp [hlen, j.isLt]), List.getElem_map,
+        ← list_getD_eq_getElem axP 0 j.val (by rw [hlen]; exact j.isLt), mul_assoc]
     · refine Finset.sum_congr rfl fun i _ => by rw [mul_assoc]
   · intro j
-    simp only [List.getD_eq_getElem?_getD, List.getElem?_map,
-      List.getElem?_eq_getElem (by rw [hlen]; exact j.isLt), Option.map_some, Option.getD_some]
-    have hj_get : axP[j.val]'(by rw [hlen]; exact j.isLt) = axP.getD j.val 0 := by
-      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [hlen]; exact j.isLt),
-        Option.getD_some]
-    rw [hj_get]
+    rw [list_getD_eq_getElem (axP.map (Q * ·)) 0 j.val (by simp [hlen, j.isLt]), List.getElem_map,
+      ← list_getD_eq_getElem axP 0 j.val (by rw [hlen]; exact j.isLt)]
     rcases hax j with h0 | hf | hd
     · left; rw [h0, mul_zero]
     · right; left; exact hf
@@ -1412,66 +1360,56 @@ private theorem vertexCountPoly_complete (R : Type) [CommRing R] (q N : Nat) (v 
     (vertexCountPoly R (completeCountSpec q N) v : MvPolynomial (Fin (combLists q N).length) R) =
       (∑ e ∈ (completeInc q N v).toFinset, MvPolynomial.X e) - 1 := rfl
 
+private theorem idealDegLe_sum_X_mul {R : Type} [CommRing R] {q N D : Nat}
+    (v : Fin N) (f : Fin (combLists q N).length → MvPolynomial (Fin (combLists q N).length) R)
+    (hD : ∀ e ∈ (completeInc q N v).toFinset, IdealDegLe R (countCompletePolySystem R q N) D (f e)) :
+    ∀ s : Finset (Fin (combLists q N).length), (∀ e ∈ s, e ∈ (completeInc q N v).toFinset) →
+      IdealDegLe R (countCompletePolySystem R q N) (D + 1)
+        (∑ e ∈ s, MvPolynomial.X e * f e) := by
+  intro s hs
+  induction s using Finset.induction_on with
+  | empty => simpa using IdealDegLe.zero R (countCompletePolySystem R q N) _
+  | @insert e s' ha ih =>
+      rw [Finset.sum_insert ha]
+      refine IdealDegLe.add ((IdealDegLe.mul_left _ (hD e (hs e (Finset.mem_insert_self e s')))).mono ?_)
+        (ih fun e' he' => hs e' (Finset.mem_insert_of_mem he'))
+      have hx := polyDeg_X_le (R := R) e
+      omega
+
 /-- Exact BIKPP algebraic identity: for every `q`-matching decision tree `T`,
 `qTreeToPoly R q N T + qTreeToPoly R q N T.neg - 1` belongs to `IdealDegLe` at degree `T.height + 1`. -/
 theorem qTreeToPoly_neg_add_ideal (R : Type) [CommRing R] (q N : Nat) :
     ∀ T : QMatchTree q N,
       IdealDegLe R (countCompletePolySystem R q N) (T.height + 1)
-        (qTreeToPoly R q N T + qTreeToPoly R q N T.neg - 1)
-  | .leaf true => by
-      have hz : qTreeToPoly R q N (.leaf true) + qTreeToPoly R q N (QMatchTree.leaf true).neg - 1 = 0 := by
-        simp [qTreeToPoly, QMatchTree.neg]
+        (qTreeToPoly R q N T + qTreeToPoly R q N T.neg - 1) := by
+  intro T
+  induction T with
+  | leaf b =>
+      have hz : qTreeToPoly R q N (.leaf b) + qTreeToPoly R q N (QMatchTree.leaf b).neg - 1 = 0 := by
+        cases b <;> simp [qTreeToPoly, QMatchTree.neg]
       rw [hz]; exact IdealDegLe.zero _ _ _
-  | .leaf false => by
-      have hz : qTreeToPoly R q N (.leaf false) + qTreeToPoly R q N (QMatchTree.leaf false).neg - 1 = 0 := by
-        simp [qTreeToPoly, QMatchTree.neg]
-      rw [hz]; exact IdealDegLe.zero _ _ _
-  | .query v cont => by
-      let pV : MvPolynomial (Fin (combLists q N).length) R :=
-        vertexCountPoly R (completeCountSpec q N) v
+  | query v cont ih =>
+      let pV : MvPolynomial (Fin (combLists q N).length) R := vertexCountPoly R (completeCountSpec q N) v
       have hv_mem : pV ∈ countCompletePolySystem R q N :=
         List.mem_append_left _ (List.mem_map_of_mem (List.mem_finRange v))
-      have hv_id : IdealDegLe R (countCompletePolySystem R q N)
-          ((QMatchTree.query v cont).height + 1) pV :=
-        (IdealDegLe.mem_sys hv_mem).mono (le_trans (polyDeg_vertexCountPoly_le (completeCountSpec q N) v) (by
-          dsimp only [QMatchTree.height]; omega))
-      have h_id_eq : qTreeToPoly R q N (QMatchTree.query v cont) +
-            qTreeToPoly R q N (QMatchTree.query v cont).neg - 1 =
+      have hv_id : IdealDegLe R (countCompletePolySystem R q N) ((QMatchTree.query v cont).height + 1) pV :=
+        (IdealDegLe.mem_sys hv_mem).mono
+          (le_trans (polyDeg_vertexCountPoly_le (completeCountSpec q N) v) (by
+            dsimp only [QMatchTree.height]; omega))
+      have h_id_eq : qTreeToPoly R q N (.query v cont) + qTreeToPoly R q N (QMatchTree.query v cont).neg - 1 =
           (∑ e ∈ (completeInc q N v).toFinset,
             MvPolynomial.X e * (qTreeToPoly R q N (cont e) + qTreeToPoly R q N (cont e).neg - 1)) + pV := by
-        dsimp only [qTreeToPoly, QMatchTree.neg, pV]
-        rw [vertexCountPoly_complete]
+        dsimp only [qTreeToPoly, QMatchTree.neg, pV]; rw [vertexCountPoly_complete]
         simp only [← Finset.sum_add_distrib, ← mul_add, mul_sub, mul_one, Finset.sum_sub_distrib]
-        have hring : ∀ (a b : MvPolynomial (Fin (combLists q N).length) R),
-            a - 1 = a - b + (b - 1) := fun a b => by ring
-        exact hring _ _
+        exact (fun a b => by ring : ∀ a b : MvPolynomial _ R, a - 1 = a - b + (b - 1)) _ _
       rw [h_id_eq]
-      have hsum_id : ∀ s : Finset (Fin (combLists q N).length),
-          (∀ e ∈ s, e ∈ (completeInc q N v).toFinset) →
-          IdealDegLe R (countCompletePolySystem R q N) ((QMatchTree.query v cont).height + 1)
-            (∑ e ∈ s, MvPolynomial.X e *
-              (qTreeToPoly R q N (cont e) + qTreeToPoly R q N (cont e).neg - 1)) := by
-        intro s hs
-        induction s using Finset.induction_on with
-        | empty => simpa using IdealDegLe.zero R (countCompletePolySystem R q N) _
-        | @insert a s' ha ih =>
-            rw [Finset.sum_insert ha]
-            refine IdealDegLe.add ?_ (ih fun e he => hs e (Finset.mem_insert_of_mem he))
-            have hsub : IdealDegLe R (countCompletePolySystem R q N)
-                (polyDeg (MvPolynomial.X a : MvPolynomial _ R) + ((cont a).height + 1))
-                (MvPolynomial.X a *
-                  (qTreeToPoly R q N (cont a) + qTreeToPoly R q N (cont a).neg - 1)) :=
-              IdealDegLe.mul_left (MvPolynomial.X a) (qTreeToPoly_neg_add_ideal R q N (cont a))
-            refine hsub.mono ?_
-            have hx : polyDeg (MvPolynomial.X a : MvPolynomial (Fin (combLists q N).length) R) ≤ 1 :=
-              polyDeg_X_le a
-            have ha_mem : a ∈ (completeInc q N v).toFinset := hs a (Finset.mem_insert_self a s')
-            have hsup : (cont a).height ≤
-                (completeInc q N v).toFinset.sup fun e => (cont e).height :=
-              Finset.le_sup (f := fun e => (cont e).height) ha_mem
-            dsimp only [QMatchTree.height]
-            omega
-      exact IdealDegLe.add (hsum_id _ fun _ he => he) hv_id
+      have hsum := idealDegLe_sum_X_mul (R := R) v
+        (fun e => qTreeToPoly R q N (cont e) + qTreeToPoly R q N (cont e).neg - 1)
+        (D := (QMatchTree.query v cont).height) (fun e he => (ih e).mono (by
+          have := Finset.le_sup (f := fun e => (cont e).height) he
+          dsimp only [QMatchTree.height]; omega))
+        (completeInc q N v).toFinset fun _ h => h
+      exact IdealDegLe.add hsum hv_id
 
 /-- **BIKPP `k`-Evaluated `AC⁰`-Frege + `Count_p` Derivation Calculus (`QMatchTreeDeriv p q N h`):**
 models `h`-bounded `q`-matching decision tree proofs over `countCompleteCNF q N` augmented with
@@ -1523,11 +1461,11 @@ theorem qMatchTreeDeriv_to_ideal {p q N h : Nat} {T : QMatchTree q N}
       exact le_trans (polyDeg_vertexCountPoly_le (completeCountSpec q N) v) (by omega)
   | @countQOverlap h hh v i j hij =>
       let S := completeCountSpec q N
+      let inc := (completeInc q N v).toFinset
       let e₁ := (completeInc q N v).get i
       let e₂ := (completeInc q N v).get j
       let pV : MvPolynomial (Fin (combLists q N).length) (ZMod p) := vertexCountPoly (ZMod p) S v
-      let pOV : MvPolynomial (Fin (combLists q N).length) (ZMod p) :=
-        MvPolynomial.X e₁ * MvPolynomial.X e₂
+      let pOV : MvPolynomial (Fin (combLists q N).length) (ZMod p) := MvPolynomial.X e₁ * MvPolynomial.X e₂
       have hv_mem : pV ∈ countCompletePolySystem (ZMod p) q N :=
         List.mem_append_left _ (List.mem_map_of_mem (List.mem_finRange v))
       have hov_mem : pOV ∈ countCompletePolySystem (ZMod p) q N := by
@@ -1539,75 +1477,57 @@ theorem qMatchTreeDeriv_to_ideal {p q N h : Nat} {T : QMatchTree q N}
             (.query v fun e => if e = e₁ then
               .query v fun e' => if e' = e₂ then .leaf false else .leaf true else .leaf true) =
           (-1 - MvPolynomial.X e₁) * pV + pOV := by
-        have he1_mem : e₁ ∈ (completeInc q N v).toFinset := List.mem_toFinset.mpr (List.get_mem _ i)
-        have he2_mem : e₂ ∈ (completeInc q N v).toFinset := List.mem_toFinset.mpr (List.get_mem _ j)
-        dsimp only [qTreeToPoly, pV, pOV]
-        rw [vertexCountPoly_complete]
-        have htree_sum : (∑ e ∈ (completeInc q N v).toFinset, MvPolynomial.X e *
+        have he1 : e₁ ∈ inc := List.mem_toFinset.mpr (List.get_mem _ i)
+        have he2 : e₂ ∈ inc := List.mem_toFinset.mpr (List.get_mem _ j)
+        dsimp only [qTreeToPoly, pV, pOV]; rw [vertexCountPoly_complete]
+        have hin : (∑ e' ∈ inc, MvPolynomial.X e' *
+            (if e' = e₂ then (0 : MvPolynomial _ (ZMod p)) else 1)) =
+            (∑ e' ∈ inc, MvPolynomial.X e') - MvPolynomial.X e₂ := by
+          have hs : (∑ e' ∈ inc, MvPolynomial.X e' * (if e' = e₂ then (0 : MvPolynomial _ (ZMod p)) else 1)) =
+              ∑ e' ∈ inc, (MvPolynomial.X e' - if e' = e₂ then MvPolynomial.X e₂ else 0) :=
+            Finset.sum_congr rfl fun e' _ => by by_cases he' : e' = e₂ <;> simp [he']
+          rw [hs, Finset.sum_sub_distrib, Finset.sum_ite_eq']
+          simp [he2]
+        have hfin : (∑ e ∈ inc, MvPolynomial.X e *
             qTreeToPoly (ZMod p) q N (if e = e₁ then
               QMatchTree.query v (fun e' => if e' = e₂ then QMatchTree.leaf false else QMatchTree.leaf true)
               else QMatchTree.leaf true)) =
-            (∑ e ∈ (completeInc q N v).toFinset, MvPolynomial.X e *
-              if e = e₁ then ∑ e' ∈ (completeInc q N v).toFinset, MvPolynomial.X e' *
-                (if e' = e₂ then (0 : MvPolynomial _ (ZMod p)) else 1) else 1) := by
+            ∑ e ∈ inc, (MvPolynomial.X e + if e = e₁ then
+              MvPolynomial.X e₁ * ((∑ e' ∈ inc, MvPolynomial.X e') - 1 - MvPolynomial.X e₂) else 0) := by
           refine Finset.sum_congr rfl fun e _ => ?_
           by_cases he : e = e₁
           · simp only [he, ↓reduceIte, qTreeToPoly]
-            congr 1
-            refine Finset.sum_congr rfl fun e' _ => ?_
-            by_cases he' : e' = e₂ <;> simp [he', qTreeToPoly]
+            have : (∑ e' ∈ inc, MvPolynomial.X e' * qTreeToPoly (ZMod p) q N
+                (if e' = e₂ then QMatchTree.leaf false else QMatchTree.leaf true)) =
+                (∑ e' ∈ inc, MvPolynomial.X e') - MvPolynomial.X e₂ := by
+              rw [← hin]
+              exact Finset.sum_congr rfl fun e' _ => by by_cases he' : e' = e₂ <;> simp [he', qTreeToPoly]
+            rw [this]
+            ring
           · simp [he, qTreeToPoly]
-        rw [htree_sum]
-        have hsum1 : (∑ e ∈ (completeInc q N v).toFinset, MvPolynomial.X e *
-            if e = e₁ then ∑ e' ∈ (completeInc q N v).toFinset, MvPolynomial.X e' *
-              (if e' = e₂ then (0 : MvPolynomial _ (ZMod p)) else 1) else 1) =
-            (∑ e ∈ (completeInc q N v).toFinset, MvPolynomial.X e) +
-            MvPolynomial.X e₁ * ((∑ e' ∈ (completeInc q N v).toFinset, MvPolynomial.X e') - 1 - MvPolynomial.X e₂) := by
-          have hfin : (∑ e ∈ (completeInc q N v).toFinset, MvPolynomial.X e *
-              if e = e₁ then ∑ e' ∈ (completeInc q N v).toFinset, MvPolynomial.X e' *
-                (if e' = e₂ then (0 : MvPolynomial _ (ZMod p)) else 1) else 1) =
-              ∑ e ∈ (completeInc q N v).toFinset, (MvPolynomial.X e + if e = e₁ then MvPolynomial.X e₁ *
-                ((∑ e' ∈ (completeInc q N v).toFinset, MvPolynomial.X e') - 1 - MvPolynomial.X e₂) else 0) := by
-            refine Finset.sum_congr rfl fun e _ => ?_
-            by_cases he : e = e₁
-            · subst he
-              have hin : (∑ e' ∈ (completeInc q N v).toFinset, MvPolynomial.X e' *
-                  (if e' = e₂ then (0 : MvPolynomial _ (ZMod p)) else 1)) =
-                  (∑ e' ∈ (completeInc q N v).toFinset, MvPolynomial.X e') - MvPolynomial.X e₂ := by
-                have hs : (∑ e' ∈ (completeInc q N v).toFinset, MvPolynomial.X e' *
-                    (if e' = e₂ then (0 : MvPolynomial _ (ZMod p)) else 1)) =
-                    ∑ e' ∈ (completeInc q N v).toFinset,
-                      (MvPolynomial.X e' - if e' = e₂ then MvPolynomial.X e₂ else 0) := by
-                  refine Finset.sum_congr rfl fun e' _ => ?_
-                  by_cases he' : e' = e₂ <;> simp [he']
-                rw [hs, Finset.sum_sub_distrib, Finset.sum_ite_eq']
-                simp [he2_mem]
-              simp only [↓reduceIte, hin]; ring
-            · simp [he]
-          rw [hfin, Finset.sum_add_distrib, Finset.sum_ite_eq']
-          simp [he1_mem]
-        rw [hsum1]
-        have hring : ∀ (a b c : MvPolynomial (Fin (combLists q N).length) (ZMod p)),
+        rw [hfin, Finset.sum_add_distrib, Finset.sum_ite_eq']
+        simp only [he1, ↓reduceIte]
+        dsimp only [inc]
+        have hring : ∀ a b c : MvPolynomial (Fin (combLists q N).length) (ZMod p),
             1 - (a + b * (a - 1 - c)) = (-1 - b) * (a - 1) + b * c := fun a b c => by ring
-        exact hring _ _ _
+        exact hring (∑ e ∈ (completeInc q N v).toFinset, MvPolynomial.X e)
+          (MvPolynomial.X e₁) (MvPolynomial.X e₂)
       rw [heq]
       refine IdealDegLe.add ?_ ((IdealDegLe.mem_sys hov_mem).mono ?_)
       · refine (IdealDegLe.mul_left (-1 - MvPolynomial.X e₁) (IdealDegLe.mem_sys hv_mem)).mono ?_
-        have h1 : polyDeg (-1 - MvPolynomial.X e₁ :
-            MvPolynomial (Fin (combLists q N).length) (ZMod p)) ≤ 1 := by
+        have h1 : polyDeg (-1 - MvPolynomial.X e₁ : MvPolynomial (Fin (combLists q N).length) (ZMod p)) ≤ 1 := by
           rw [sub_eq_add_neg]
           refine le_trans (polyDeg_add_le' _ _) (max_le ?_ ?_)
-          · rw [polyDeg_neg]; simp [polyDeg]
-          · rw [polyDeg_neg]; exact polyDeg_X_le (R := ZMod p) e₁
+          · rw [polyDeg_neg]
+            simp [polyDeg]
+          · rw [polyDeg_neg]
+            exact polyDeg_X_le (R := ZMod p) e₁
         have h2 : polyDeg pV ≤ 1 := polyDeg_vertexCountPoly_le (R := ZMod p) S v
         omega
-      · have h1 : polyDeg pOV ≤
-            polyDeg (MvPolynomial.X e₁ : MvPolynomial (Fin (combLists q N).length) (ZMod p)) +
-            polyDeg (MvPolynomial.X e₂ : MvPolynomial (Fin (combLists q N).length) (ZMod p)) :=
-          MvPolynomial.totalDegree_mul _ _
+      · have h1 := MvPolynomial.totalDegree_mul (MvPolynomial.X e₁ : MvPolynomial _ (ZMod p)) (MvPolynomial.X e₂)
         have hx1 := polyDeg_X_le (R := ZMod p) e₁
         have hx2 := polyDeg_X_le (R := ZMod p) e₂
-        dsimp only [polyDeg] at h1 hx1 hx2 ⊢
+        dsimp only [polyDeg, pOV] at h1 hx1 hx2 ⊢
         omega
   | @treeSplit h v T branches ih =>
       let pV : MvPolynomial (Fin (combLists q N).length) (ZMod p) :=
@@ -1627,18 +1547,10 @@ theorem qMatchTreeDeriv_to_ideal {p q N h : Nat} {T : QMatchTree q N}
             1 - a = (b - a) + -(b - 1) := fun a b => by ring
         exact hring _ _
       rw [heq]
-      refine IdealDegLe.add ?_ hv_id
-      clear hv_id heq
-      induction (completeInc q N v).toFinset using Finset.induction_on with
-      | empty => simpa using IdealDegLe.zero (ZMod p) (countCompletePolySystem (ZMod p) q N) _
-      | @insert e s he ihs =>
-          rw [Finset.sum_insert he]
-          refine IdealDegLe.add ?_ ihs
-          have hsub := IdealDegLe.mul_left (MvPolynomial.X e : MvPolynomial _ (ZMod p)) (ih e)
-          refine hsub.mono ?_
-          have hx : polyDeg (MvPolynomial.X e : MvPolynomial (Fin (combLists q N).length) (ZMod p)) ≤ 1 :=
-            polyDeg_X_le e
-          omega
+      have hsum := idealDegLe_sum_X_mul (R := ZMod p) v
+        (fun e => 1 - qTreeToPoly (ZMod p) q N (T e)) (D := 2 * h + 2) (fun e _ => ih e)
+        (completeInc q N v).toFinset fun _ h => h
+      exact IdealDegLe.add (hsum.mono (by omega)) hv_id
   | countPOrCut _ _ cert => exact cert
   | weakenHeight hh _ ih => exact ih.mono (by omega)
 
