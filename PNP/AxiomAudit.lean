@@ -237,6 +237,7 @@ import PNP.BoundedLinearLogicStrategy
 import PNP.BoundedLinearLogicSubjectReduction
 import PNP.BoundedLinearLogicTokens
 import PNP.BoundedTranslation
+import PNP.BoundedWidthCSPResolutionAndSA
 import PNP.BoundedWitnessSearch
 import PNP.BrokenMosquitoScreenRealLB
 import PNP.BussArbitraryHierarchyGrandAtlas
@@ -256,6 +257,8 @@ import PNP.BussS12Witnessing
 import PNP.BussS12WitnessingCore
 import PNP.CDCLAssertingLearningCore
 import PNP.CDCLRestartsEquivDAGRes
+import PNP.CSPProofComplexityCore
+import PNP.CSPProofComplexityDichotomyAtlas
 import PNP.CanonicalPairsAndOptimalSystems
 import PNP.CanonicalPairsInterpolationBridge
 import PNP.Certificates
@@ -517,6 +520,9 @@ import PNP.LongDistanceQResCore
 import PNP.LovaszSchrijverPSDCore
 import PNP.MachineAlgebrizationBarrier
 import PNP.MachineAlgebrizationCore
+import PNP.MaltsevLinearCSPLowerBounds
+import PNP.MaltsevLinearCSPSeparations
+import PNP.MaltsevLinearCSPSeparationsCore
 import PNP.MatrixProofComplexityAtlas
 import PNP.MinskyPartrec
 import PNP.ModularBoundedArithCore
@@ -586,6 +592,7 @@ import PNP.OBDDUnaryCCRefutation
 import PNP.ODonnellSoSBitComplexity
 import PNP.ObjectLogic
 import PNP.ObliviousSymmetricKannan
+import PNP.OneInThreeSATAllFieldLowerBounds
 import PNP.OneQueryCandidate
 import PNP.OneQueryNames
 import PNP.OneQueryTableFacts

@@ -236,6 +236,7 @@ PNP.BoundedLinearLogicStrategy
 PNP.BoundedLinearLogicSubjectReduction
 PNP.BoundedLinearLogicTokens
 PNP.BoundedTranslation
+PNP.BoundedWidthCSPResolutionAndSA
 PNP.BoundedWitnessSearch
 PNP.BrokenMosquitoScreenRealLB
 PNP.BussArbitraryHierarchyGrandAtlas
@@ -255,6 +256,8 @@ PNP.BussS12Witnessing
 PNP.BussS12WitnessingCore
 PNP.CDCLAssertingLearningCore
 PNP.CDCLRestartsEquivDAGRes
+PNP.CSPProofComplexityCore
+PNP.CSPProofComplexityDichotomyAtlas
 PNP.CanonicalPairsAndOptimalSystems
 PNP.CanonicalPairsInterpolationBridge
 PNP.Certificates
@@ -516,6 +519,9 @@ PNP.LongDistanceQResCore
 PNP.LovaszSchrijverPSDCore
 PNP.MachineAlgebrizationBarrier
 PNP.MachineAlgebrizationCore
+PNP.MaltsevLinearCSPLowerBounds
+PNP.MaltsevLinearCSPSeparations
+PNP.MaltsevLinearCSPSeparationsCore
 PNP.MatrixProofComplexityAtlas
 PNP.MinskyPartrec
 PNP.ModularBoundedArithCore
@@ -585,6 +591,7 @@ PNP.OBDDUnaryCCRefutation
 PNP.ODonnellSoSBitComplexity
 PNP.ObjectLogic
 PNP.ObliviousSymmetricKannan
+PNP.OneInThreeSATAllFieldLowerBounds
 PNP.OneQueryCandidate
 PNP.OneQueryNames
 PNP.OneQueryTableFacts

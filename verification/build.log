@@ -1,19 +1,14 @@
-ℹ [4210/4286] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [4222/4293] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
   [apply] rwa [upd_ne _ _ rfl]
-✔ [4272/4286] Built PNP.AllenderKouckySelfReducibilityCore (9.1s)
-✔ [4273/4286] Built PNP.AllenderKouckyTC0CompositionCore (8.2s)
-✔ [4274/4286] Built PNP.VNLLayeredDagCore (18s)
-✔ [4275/4286] Built PNP.AllenderKouckyTC0Amplification (9.5s)
-✔ [4276/4286] Built PNP.TC0SizeHierarchyCore (10s)
-✔ [4277/4286] Built PNP.VTC0ToVNLCounting (27s)
-✔ [4278/4286] Built PNP.VNLImmermanSzelepcsenyiCore (31s)
-✔ [4279/4286] Built PNP.VNLImmermanSzelepcsenyi (20s)
-✔ [4280/4286] Built PNP.CookNguyenSevenTierLatticeAtlas (3.2s)
-✔ [4281/4286] Built PNP.FormulaEvalAndNC1Atlas (4.4s)
-✔ [4282/4286] Built PNP.TC0SizeHierarchyAndBarrierBridge (14s)
-✔ [4283/4286] Built PNP.TC0AmplificationAndFrontierAtlas (3.8s)
-✔ [4284/4286] Built PNP (4.2s)
-ℹ [4285/4286] Built PNP.AxiomAudit (207s)
-info: PNP/AxiomAudit.lean:1047:0: AXIOM_AUDIT_OK declarations=441573 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (4286 jobs).
+✔ [4284/4293] Built PNP.CSPProofComplexityCore (12s)
+✔ [4285/4293] Built PNP.BoundedWidthCSPResolutionAndSA (6.1s)
+✔ [4286/4293] Built PNP.MaltsevLinearCSPSeparationsCore (41s)
+✔ [4287/4293] Built PNP.MaltsevLinearCSPLowerBounds (29s)
+✔ [4288/4293] Built PNP.OneInThreeSATAllFieldLowerBounds (77s)
+✔ [4289/4293] Built PNP.MaltsevLinearCSPSeparations (152s)
+✔ [4290/4293] Built PNP.CSPProofComplexityDichotomyAtlas (8.4s)
+✔ [4291/4293] Built PNP (4.7s)
+ℹ [4292/4293] Built PNP.AxiomAudit (220s)
+info: PNP/AxiomAudit.lean:1054:0: AXIOM_AUDIT_OK declarations=443541 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (4293 jobs).
