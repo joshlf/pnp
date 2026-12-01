@@ -1,7 +1,34 @@
-ℹ [4103/4147] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [4100/4171] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
   [apply] rwa [upd_ne _ _ rfl]
-✔ [4145/4147] Built PNP (4.3s)
-ℹ [4146/4147] Built PNP.AxiomAudit (213s)
-info: PNP/AxiomAudit.lean:908:0: AXIOM_AUDIT_OK declarations=368440 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (4147 jobs).
+✔ [4142/4171] Built PNP.S12ToG1StarCircuitCore (8.9s)
+✔ [4143/4171] Built PNP.UniformOUHLooseDecide (12s)
+✔ [4144/4171] Built PNP.S12ToG1StarTermTrans (8.7s)
+✔ [4145/4171] Built PNP.S12ToG1StarFormulaTrans (7.5s)
+✔ [4146/4171] Built PNP.S12ToG1StarArithCore (24s)
+✔ [4147/4171] Built PNP.UniformOUHSynth (38s)
+✔ [4148/4171] Built PNP.UniformOUHKarpLipton (6.3s)
+✔ [4149/4171] Built PNP.S12ToG1StarBitVecLaws (33s)
+✔ [4150/4171] Built PNP.S12ToG1StarCircuitSpecs (29s)
+✔ [4151/4171] Built PNP.S12ToG1StarPV1Axioms (28s)
+✔ [4152/4171] Built PNP.S12ToG1StarBasicAxioms (17s)
+✔ [4153/4171] Built PNP.S12ToG1StarBussBasic (18s)
+✔ [4154/4171] Built PNP.S12ToG1StarBussAxioms (29s)
+✔ [4155/4171] Built PNP.S12ToG1StarBussOrder (25s)
+✔ [4156/4171] Built PNP.S12ToG1StarBussComplete (21s)
+✔ [4157/4171] Built PNP.S12ToG1StarSubstAndQuant (29s)
+✔ [4158/4171] Built PNP.S12ToG1StarSubstCongr (14s)
+✔ [4159/4171] Built PNP.S12ToG1StarSubstEquiv (8.4s)
+✔ [4160/4171] Built PNP.S12ToG1StarCompiler (20s)
+✔ [4161/4171] Built PNP.S12ToEFBridge (9.6s)
+✔ [4162/4171] Built PNP.T12ToG1BitNot (19s)
+✔ [4163/4171] Built PNP.T12ToG1LRNEval (11s)
+✔ [4164/4171] Built PNP.T12ToG1BitNotEval (41s)
+✔ [4165/4171] Built PNP.T12ToG1BitNotStep (17s)
+✔ [4166/4171] Built PNP.T12ToG1Core (12s)
+✔ [4167/4171] Built PNP.T12ToG1Ind (34s)
+✔ [4168/4171] Built PNP.S12AndT12ToGProofCompiler (35s)
+✔ [4169/4171] Built PNP (4.4s)
+ℹ [4170/4171] Built PNP.AxiomAudit (209s)
+info: PNP/AxiomAudit.lean:932:0: AXIOM_AUDIT_OK declarations=388783 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (4171 jobs).
