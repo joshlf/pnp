@@ -114,6 +114,7 @@ PNP.BSWWidthSizeAndExpanderRes
 PNP.BaurStrassenReverseGradientCore
 PNP.BellantoniCookFPCharacterization
 PNP.BellantoniCookSafeRecCore
+PNP.BenSassonImpagliazzoRandomPCRLB
 PNP.BerkholzResolutionWidthHardness
 PNP.BerkowitzNC2DeterminantCore
 PNP.BeyersdorffGalesiLauriaCliqueDPLLLB
@@ -291,6 +292,7 @@ PNP.Challenge
 PNP.ChokepointFrontierSynthesis
 PNP.ChvatalGomoryRankBounds
 PNP.ChvatalGomoryRankCore
+PNP.ChvatalSzemerediRandomResLB
 PNP.CircuitClosureCollapse
 PNP.CircuitClosureOracle
 PNP.ClassicalEmbedding
@@ -423,6 +425,7 @@ PNP.FregeAndEFForallRedCore
 PNP.FregeTreeAndDepthCore
 PNP.FregeTreeAndLogDepthEquiv
 PNP.FreshBlock
+PNP.FriedmanS12ConservationOverIS12
 PNP.FunctionalLowerBoundMethodIPS
 PNP.GGKSResolutionLifting
 PNP.GKKSFischerDepth3Chasm
@@ -469,6 +472,7 @@ PNP.IRMCircuitExtraction
 PNP.IRMRoundInv
 PNP.IRMStrategyExtraction
 PNP.IRMStrategySoundness
+PNP.IS12PolyTimeWitnessing
 PNP.IdealProofSystemAndValiant
 PNP.IdealProofSystemCore
 PNP.IdealProofSystemSimulations
@@ -494,8 +498,10 @@ PNP.IndexedBoolReaderPosition
 PNP.IndexedBoolReaderRestore
 PNP.IndexedBoolReaderRestoreConfinement
 PNP.InteractiveAndProbabilisticProofAtlas
+PNP.IntuitionisticBoundedArithAtlas
 PNP.IntuitionisticFregeAndExtCore
 PNP.IntuitionisticFregeLowerBounds
+PNP.IntuitionisticS12Core
 PNP.IntuitionisticVsClassicalFregeSeparation
 PNP.JerrumSnirMonotoneSeparations
 PNP.KPTStudentTeacherAndT12PLS
@@ -808,6 +814,8 @@ PNP.RamseyBoundedArithAndTFNP
 PNP.RamseyFregeUpperBounds
 PNP.RamseyProofComplexityAtlas
 PNP.RamseyResolutionAndFregeBounds
+PNP.RandomKCNFExpansionConcentrationCore
+PNP.RandomSATProofComplexityAtlas
 PNP.RangeAvoidanceAndNktAsymmetry
 PNP.RawProgramDiagonal
 PNP.RawProgramSwitchSyntax

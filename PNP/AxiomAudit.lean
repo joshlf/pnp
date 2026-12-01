@@ -115,6 +115,7 @@ import PNP.BSWWidthSizeAndExpanderRes
 import PNP.BaurStrassenReverseGradientCore
 import PNP.BellantoniCookFPCharacterization
 import PNP.BellantoniCookSafeRecCore
+import PNP.BenSassonImpagliazzoRandomPCRLB
 import PNP.BerkholzResolutionWidthHardness
 import PNP.BerkowitzNC2DeterminantCore
 import PNP.BeyersdorffGalesiLauriaCliqueDPLLLB
@@ -292,6 +293,7 @@ import PNP.Challenge
 import PNP.ChokepointFrontierSynthesis
 import PNP.ChvatalGomoryRankBounds
 import PNP.ChvatalGomoryRankCore
+import PNP.ChvatalSzemerediRandomResLB
 import PNP.CircuitClosureCollapse
 import PNP.CircuitClosureOracle
 import PNP.ClassicalEmbedding
@@ -424,6 +426,7 @@ import PNP.FregeAndEFForallRedCore
 import PNP.FregeTreeAndDepthCore
 import PNP.FregeTreeAndLogDepthEquiv
 import PNP.FreshBlock
+import PNP.FriedmanS12ConservationOverIS12
 import PNP.FunctionalLowerBoundMethodIPS
 import PNP.GGKSResolutionLifting
 import PNP.GKKSFischerDepth3Chasm
@@ -470,6 +473,7 @@ import PNP.IRMCircuitExtraction
 import PNP.IRMRoundInv
 import PNP.IRMStrategyExtraction
 import PNP.IRMStrategySoundness
+import PNP.IS12PolyTimeWitnessing
 import PNP.IdealProofSystemAndValiant
 import PNP.IdealProofSystemCore
 import PNP.IdealProofSystemSimulations
@@ -495,8 +499,10 @@ import PNP.IndexedBoolReaderPosition
 import PNP.IndexedBoolReaderRestore
 import PNP.IndexedBoolReaderRestoreConfinement
 import PNP.InteractiveAndProbabilisticProofAtlas
+import PNP.IntuitionisticBoundedArithAtlas
 import PNP.IntuitionisticFregeAndExtCore
 import PNP.IntuitionisticFregeLowerBounds
+import PNP.IntuitionisticS12Core
 import PNP.IntuitionisticVsClassicalFregeSeparation
 import PNP.JerrumSnirMonotoneSeparations
 import PNP.KPTStudentTeacherAndT12PLS
@@ -809,6 +815,8 @@ import PNP.RamseyBoundedArithAndTFNP
 import PNP.RamseyFregeUpperBounds
 import PNP.RamseyProofComplexityAtlas
 import PNP.RamseyResolutionAndFregeBounds
+import PNP.RandomKCNFExpansionConcentrationCore
+import PNP.RandomSATProofComplexityAtlas
 import PNP.RangeAvoidanceAndNktAsymmetry
 import PNP.RawProgramDiagonal
 import PNP.RawProgramSwitchSyntax

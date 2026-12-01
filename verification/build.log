@@ -1,11 +1,15 @@
-ℹ [4545/4590] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [4550/4600] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
   [apply] rwa [upd_ne _ _ rfl]
-✔ [4586/4592] Built PNP.DeterministicQueryLiftingCore (6.6s)
-✔ [4587/4592] Built PNP.GPWBlockMinEntropyDensityRestore (3.7s)
-✔ [4588/4592] Built PNP.GPWQueryToCommLiftingTheorem (6.6s)
-✔ [4589/4592] Built PNP.DeterministicLiftingAndPartitionAtlas (7.4s)
-✔ [4590/4592] Built PNP (4.0s)
-ℹ [4591/4592] Built PNP.AxiomAudit (235s)
-info: PNP/AxiomAudit.lean:1130:0: AXIOM_AUDIT_OK declarations=470403 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (4592 jobs).
+✔ [4590/4600] Built PNP.IntuitionisticS12Core (5.3s)
+✔ [4591/4600] Built PNP.IS12PolyTimeWitnessing (4.4s)
+✔ [4592/4600] Built PNP.RandomKCNFExpansionConcentrationCore (10s)
+✔ [4593/4600] Built PNP.ChvatalSzemerediRandomResLB (6.2s)
+✔ [4594/4600] Built PNP.FriedmanS12ConservationOverIS12 (21s)
+✔ [4595/4600] Built PNP.IntuitionisticBoundedArithAtlas (2.0s)
+✔ [4596/4600] Built PNP.BenSassonImpagliazzoRandomPCRLB (27s)
+✔ [4597/4600] Built PNP.RandomSATProofComplexityAtlas (8.7s)
+✔ [4598/4600] Built PNP (4.7s)
+ℹ [4599/4600] Built PNP.AxiomAudit (245s)
+info: PNP/AxiomAudit.lean:1138:0: AXIOM_AUDIT_OK declarations=471938 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (4600 jobs).
