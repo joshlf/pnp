@@ -1,11 +1,19 @@
-ℹ [4212/4265] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [4210/4286] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
   [apply] rwa [upd_ne _ _ rfl]
-✔ [4274/4280] Built PNP.WeakAutomatabilityAndReflectionCore (6.7s)
-✔ [4275/4280] Built PNP.Res2ProvesResolutionReflection (21s)
-✔ [4276/4280] Built PNP.AtseriasBonetWeakAutomEquivalence (5.9s)
-✔ [4277/4280] Built PNP.WeakVsStrongAutomatabilityAtlas (3.2s)
-✔ [4278/4280] Built PNP (4.2s)
-ℹ [4279/4280] Built PNP.AxiomAudit (225s)
-info: PNP/AxiomAudit.lean:1041:0: AXIOM_AUDIT_OK declarations=439877 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (4280 jobs).
+✔ [4272/4286] Built PNP.AllenderKouckySelfReducibilityCore (9.1s)
+✔ [4273/4286] Built PNP.AllenderKouckyTC0CompositionCore (8.2s)
+✔ [4274/4286] Built PNP.VNLLayeredDagCore (18s)
+✔ [4275/4286] Built PNP.AllenderKouckyTC0Amplification (9.5s)
+✔ [4276/4286] Built PNP.TC0SizeHierarchyCore (10s)
+✔ [4277/4286] Built PNP.VTC0ToVNLCounting (27s)
+✔ [4278/4286] Built PNP.VNLImmermanSzelepcsenyiCore (31s)
+✔ [4279/4286] Built PNP.VNLImmermanSzelepcsenyi (20s)
+✔ [4280/4286] Built PNP.CookNguyenSevenTierLatticeAtlas (3.2s)
+✔ [4281/4286] Built PNP.FormulaEvalAndNC1Atlas (4.4s)
+✔ [4282/4286] Built PNP.TC0SizeHierarchyAndBarrierBridge (14s)
+✔ [4283/4286] Built PNP.TC0AmplificationAndFrontierAtlas (3.8s)
+✔ [4284/4286] Built PNP (4.2s)
+ℹ [4285/4286] Built PNP.AxiomAudit (207s)
+info: PNP/AxiomAudit.lean:1047:0: AXIOM_AUDIT_OK declarations=441573 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (4286 jobs).

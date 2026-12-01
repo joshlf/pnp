@@ -41,6 +41,9 @@ PNP.AlgebraicProofSimulations
 PNP.AlgebraicProofVerifiers
 PNP.AlgebraicVsSemiAlgebraicSpaceAtlas
 PNP.AlgebrizationBarrier
+PNP.AllenderKouckySelfReducibilityCore
+PNP.AllenderKouckyTC0Amplification
+PNP.AllenderKouckyTC0CompositionCore
 PNP.AlogtimeAndBFVPCore
 PNP.AnnotatedHeytingChecker
 PNP.AnnotatedLJChecker
@@ -870,9 +873,12 @@ PNP.T12ToG1Core
 PNP.T12ToG1Ind
 PNP.T12ToG1LRNEval
 PNP.T22WitnessingCPLS
+PNP.TC0AmplificationAndFrontierAtlas
 PNP.TC0FregeCore
 PNP.TC0FregeParitySim
 PNP.TC0FregeSimulations
+PNP.TC0SizeHierarchyAndBarrierBridge
+PNP.TC0SizeHierarchyCore
 PNP.TFNPBoundedArithLattice
 PNP.TFNPSubclassesCore
 PNP.TFNPUniversalQ4

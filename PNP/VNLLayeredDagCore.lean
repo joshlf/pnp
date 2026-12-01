@@ -51,47 +51,28 @@ theorem v0InTail {x b : SigmaB0Form} {l : List SigmaB0Form} (h : x ∈ l) : x �
   .tail b h
 
 scoped macro "v0step" : tactic => `(tactic| (first
-  | with_reducible rfl
-  | with_reducible_and_instances exact v0InHead
-  | assumption
-  | refine v0InTail ?_))
-
+  | with_reducible rfl | with_reducible_and_instances exact v0InHead | assumption | refine v0InTail ?_))
 scoped macro "v0lhs1" : tactic => `(tactic| first | exact v0MemNil | refine v0MemCons ?_ ?_)
-
 scoped macro "v0lhs5" : tactic => `(tactic| (
-  all_goals try v0lhs1
-  all_goals try v0lhs1
-  all_goals try v0lhs1
-  all_goals try v0lhs1
-  all_goals try v0lhs1))
-
+  (all_goals try v0lhs1); (all_goals try v0lhs1); (all_goals try v0lhs1)
+  (all_goals try v0lhs1); (all_goals try v0lhs1)))
 scoped macro "v0step6" : tactic => `(tactic| (
-  all_goals try v0step
-  all_goals try v0step
-  all_goals try v0step
-  all_goals try v0step
-  all_goals try v0step
-  all_goals try v0step))
-
+  (all_goals try v0step); (all_goals try v0step); (all_goals try v0step)
+  (all_goals try v0step); (all_goals try v0step); (all_goals try v0step)))
 scoped macro "v0m" : tactic => `(tactic| (
   dsimp (config := { zetaDelta := true, failIfUnchanged := false }) only [
-    List.map, List.cons_append, List.nil_append,
-    PropSchema.toSigmaB0, PropSchema.iff, PropSchema.imp, PropSchema.xorS,
-    PropSchema.majS, v0EnvOf, List.getD, List.getElem?_cons_zero, List.getElem?_cons_succ,
+    List.map, List.cons_append, List.nil_append, PropSchema.toSigmaB0, PropSchema.iff, PropSchema.imp,
+    PropSchema.xorS, PropSchema.majS, v0EnvOf, List.getD, List.getElem?_cons_zero, List.getElem?_cons_succ,
     List.getElem?_nil, Option.getD_some, Option.getD_none, SigmaB0Form.isArithAtom,
     SigmaB0Form.iff, SigmaB0Form.imp, SigmaB0Form.xorForm, majForm]
-  v0lhs5
-  v0lhs5
-  v0lhs5
-  v0lhs5
-  v0lhs5
-  v0lhs5
-  all_goals (try intro _ _)
-  v0step6
-  v0step6
-  v0step6
-  v0step6
-  v0step6))
+  repeat (first | exact v0MemNil | (refine v0MemCons ?_ ?_; swap))
+  all_goals (
+    try intro _ _
+    repeat (first
+      | with_reducible rfl
+      | with_reducible_and_instances exact v0InHead
+      | assumption
+      | refine v0InTail ?_))))
 
 /-- Weakens only the antecedent context of a `V0ExtProof`. -/
 def ldWL {Γ Γ' Δ : List SigmaB0Form} (π : V0ExtProof Γ Δ)
@@ -469,6 +450,210 @@ def layeredDagEdgePsi (spec : LayeredDagSpec) (idxVar : Nat) : SigmaB0Form :=
     idxVar) (.add (.mul (spec.nodeIdx (.var spec.lVar) (.var spec.pVar)) V) (spec.nodeIdx (.add (.var spec.lVar)
     .one) (.var spec.qVar)))) (spec.step (.var spec.lVar) (.var spec.pVar) (.var spec.qVar)))))
 
+private theorem maxL {a b c : Nat} (h : max a b ≤ c) : a ≤ c :=
+  Nat.le_trans (Nat.le_max_left _ _) h
+
+private theorem maxR {a b c : Nat} (h : max a b ≤ c) : b ≤ c :=
+  Nat.le_trans (Nat.le_max_right _ _) h
+
+private theorem le_maxR {a b c : Nat} (h : c ≤ b) : c ≤ max a b :=
+  Nat.le_trans h (Nat.le_max_right _ _)
+
+private theorem lenTerm_maxVar_le (spec : LayeredDagSpec) : spec.lenTerm.maxVar ≤ spec.baseVar :=
+  Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨spec.layers_le, Nat.zero_le _⟩, spec.width_le⟩
+
+private theorem lenTerm_maxStrVar_le (spec : LayeredDagSpec) : numTermMaxStrVar spec.lenTerm ≤ spec.maxStrVar :=
+  Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨spec.layers_str_le, Nat.zero_le _⟩, spec.width_str_le⟩
+
+private theorem nodeIdx_maxVar_le (spec : LayeredDagSpec) {l p : NumTerm} {b : Nat}
+    (hl : l.maxVar ≤ b) (hp : p.maxVar ≤ b) (hw : spec.widthTerm.maxVar ≤ b) :
+    (spec.nodeIdx l p).maxVar ≤ b :=
+  Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨hl, hw⟩, hp⟩
+
+private theorem nodeIdx0_lt_lenTerm_arith {l L q W : Nat} (hl : l < L + 1) (hq : q < W) :
+    l * W + q < (L + 1) * W := by
+  have hm := Nat.mul_le_mul_right W hl
+  rw [Nat.succ_mul] at hm; omega
+
+private theorem nodeIdx_lt_lenTerm_arith {l L q W : Nat} (hl : l < L) (hq : q < W) :
+    (l + 1) * W + q < (L + 1) * W :=
+  nodeIdx0_lt_lenTerm_arith (Nat.succ_lt_succ hl) hq
+
+private theorem width_lt_lenTerm_arith {q W L : Nat} (hq : q < W) : q < (L + 1) * W := by
+  have hm := Nat.mul_le_mul_right W (show 1 ≤ L + 1 by omega)
+  rw [Nat.one_mul] at hm; omega
+
+private theorem layeredDagEdgePsi_maxStrVar_le (spec : LayeredDagSpec) (idxVar : Nat) :
+    sigmaB0MaxStrVar (layeredDagEdgePsi spec idxVar) ≤ spec.maxStrVar := by
+  have hs := spec.step_str_le (.var spec.lVar) (.var spec.pVar) (.var spec.qVar) rfl rfl rfl
+  have hV := lenTerm_maxStrVar_le spec
+  have hL := spec.layers_str_le
+  have hW := spec.width_str_le
+  have hN1 : numTermMaxStrVar (spec.nodeIdx (.var spec.lVar) (.var spec.pVar)) ≤ spec.maxStrVar :=
+    Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨Nat.zero_le _, hW⟩, Nat.zero_le _⟩
+  have hN2 : numTermMaxStrVar (spec.nodeIdx (.add (.var spec.lVar) .one) (.var spec.qVar)) ≤ spec.maxStrVar :=
+    Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨Nat.zero_le _, Nat.zero_le _⟩, hW⟩, Nat.zero_le _⟩
+  dsimp only [layeredDagEdgePsi, sigmaB0MaxStrVar, numTermMaxStrVar]
+  exact Nat.max_le.mpr ⟨hL, Nat.max_le.mpr ⟨hW, Nat.max_le.mpr ⟨hW, Nat.max_le.mpr
+    ⟨Nat.max_le.mpr ⟨Nat.zero_le _, Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨hN1, hV⟩, hN2⟩⟩, hs⟩⟩⟩⟩
+
+private theorem layeredDagForm_maxStrVar_le (spec : LayeredDagSpec) (T : Nat) :
+    sigmaB0MaxStrVar (layeredDagForm spec T) ≤ max T spec.maxStrVar := by
+  have hs := spec.step_str_le (.var spec.lVar) (.var spec.pVar) (.var spec.qVar) rfl rfl rfl
+  have hT : T ≤ max T spec.maxStrVar := Nat.le_max_left _ _
+  have hS : spec.maxStrVar ≤ max T spec.maxStrVar := Nat.le_max_right _ _
+  have hL := Nat.le_trans spec.layers_str_le hS
+  have hW := Nat.le_trans spec.width_str_le hS
+  have hSt := Nat.le_trans hs hS
+  have hN1 : numTermMaxStrVar (spec.nodeIdx (.add (.var spec.lVar) .one) (.var spec.qVar)) ≤
+      max T spec.maxStrVar :=
+    Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨Nat.zero_le _, Nat.zero_le _⟩, hW⟩, Nat.zero_le _⟩
+  have hN2 : numTermMaxStrVar (spec.nodeIdx (.var spec.lVar) (.var spec.pVar)) ≤ max T spec.maxStrVar :=
+    Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨Nat.zero_le _, hW⟩, Nat.zero_le _⟩
+  dsimp only [layeredDagForm, SigmaB0Form.iff, sigmaB0MaxStrVar, numTermMaxStrVar]
+  exact Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨hW, Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨Nat.zero_le _, hT⟩,
+    Nat.zero_le _⟩, Nat.max_le.mpr ⟨Nat.zero_le _, Nat.max_le.mpr ⟨Nat.zero_le _, hT⟩⟩⟩⟩,
+    Nat.max_le.mpr ⟨hL, Nat.max_le.mpr ⟨hW, Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨hN1, hT⟩,
+      Nat.max_le.mpr ⟨hW, Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨hN2, hT⟩, hSt⟩⟩⟩,
+      Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨hW, Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨hN2, hT⟩, hSt⟩⟩,
+        Nat.max_le.mpr ⟨hN1, hT⟩⟩⟩⟩⟩⟩
+
+private def notOcc (x : Nat) : NumTerm → Prop
+  | .var y => y ≠ x
+  | .zero | .one | .len _ => True
+  | .add a b | .mul a b => notOcc x a ∧ notOcc x b
+
+private theorem notOcc_of_lt {t : NumTerm} {x : Nat} : t.maxVar < x → notOcc x t := by
+  induction t with
+  | var y => intro h; dsimp only [NumTerm.maxVar] at h; exact Nat.ne_of_lt h
+  | zero | one | len _ => intro _; trivial
+  | add a b iha ihb | mul a b iha ihb =>
+      intro h; dsimp only [NumTerm.maxVar] at h
+      exact ⟨iha (Nat.lt_of_le_of_lt (Nat.le_max_left _ _) h), ihb (Nat.lt_of_le_of_lt (Nat.le_max_right _ _) h)⟩
+
+private theorem evalSub_upd_notOcc (s : Nat → NumTerm) (x : Nat) (v : NumTerm) (ρ L : Nat → Nat) : ∀ {t : NumTerm},
+  notOcc x t → evalSub (updateEnv s x v) ρ L t = evalSub s ρ L t
+  | .var _, h => by dsimp only [evalSub, NumTerm.evalLen]; rw [updateEnv_ne _ _ h]
+  | .zero, _ | .one, _ | .len _, _ => rfl
+  | .add _ _, ⟨ha, hb⟩ => congrArg₂ (· + ·) (evalSub_upd_notOcc s x v ρ L ha) (evalSub_upd_notOcc s x v ρ L hb)
+  | .mul _ _, ⟨ha, hb⟩ => congrArg₂ (· * ·) (evalSub_upd_notOcc s x v ρ L ha) (evalSub_upd_notOcc s x v ρ L hb)
+
+private theorem ldag_mem_step_shape (spec : LayeredDagSpec) (R : Nat)
+    (dTerm lTerm qTerm : NumTerm) (pVar p : Nat)
+    (hpB : spec.baseVar < pVar) (hd : notOcc pVar dTerm) (hl : notOcc pVar lTerm) (hq : notOcc pVar qTerm) :
+    SameArithShapeEnv [] (updateEnv NumTerm.var pVar (.var p)) NumTerm.var
+      (.and (.mem (.add (.mul dTerm spec.lenTerm) (spec.nodeIdx lTerm (.var pVar))) R)
+        (spec.step lTerm (.var pVar) qTerm))
+      (.and (.mem (.add (.mul dTerm spec.lenTerm) (spec.nodeIdx lTerm (.var p))) R)
+        (spec.step lTerm (.var p) qTerm)) := by
+  set s1 := updateEnv NumTerm.var pVar (.var p)
+  have hBase : ∀ y ≤ spec.baseVar, ∀ ρ L, satArithList [] ρ L →
+      (s1 y).evalLen ρ L = (NumTerm.var y).evalLen ρ L :=
+    fun y hy ρ L _ => by dsimp only [s1]; rw [updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hpB))]
+  have hdE : ∀ ρ L, satArithList [] ρ L → evalSub s1 ρ L dTerm = evalSub NumTerm.var ρ L dTerm :=
+    fun ρ L _ => evalSub_upd_notOcc NumTerm.var pVar (.var p) ρ L hd
+  have hlE : ∀ ρ L, satArithList [] ρ L → evalSub s1 ρ L lTerm = evalSub NumTerm.var ρ L lTerm :=
+    fun ρ L _ => evalSub_upd_notOcc NumTerm.var pVar (.var p) ρ L hl
+  have hqE : ∀ ρ L, satArithList [] ρ L → evalSub s1 ρ L qTerm = evalSub NumTerm.var ρ L qTerm :=
+    fun ρ L _ => evalSub_upd_notOcc NumTerm.var pVar (.var p) ρ L hq
+  refine ⟨⟨rfl, fun ρ L hC => ?_⟩, spec.step_shape [] s1 NumTerm.var _ _ _ _ _ _ hBase hlE
+    (fun ρ L _ => by dsimp only [s1, evalSub, NumTerm.evalLen]; rw [updateEnv_same]; rfl) hqE⟩
+  have hde := hdE ρ L hC; have hle := hlE ρ L hC
+  have hV := evalSub_maxVar_ld s1 NumTerm.var ρ L spec.lenTerm
+    fun y hy => hBase y (Nat.le_trans hy (lenTerm_maxVar_le spec)) ρ L hC
+  have hW := evalSub_maxVar_ld s1 NumTerm.var ρ L spec.widthTerm
+    fun y hy => hBase y (Nat.le_trans hy spec.width_le) ρ L hC
+  dsimp only [LayeredDagSpec.nodeIdx, evalSub, NumTerm.evalLen, s1] at hde hle hV hW ⊢
+  rw [hde, hle, hV, hW, updateEnv_same]; rfl
+
+private theorem ldag_mem_step_shape_lt (spec : LayeredDagSpec) (R : Nat)
+    (dTerm lTerm qTerm : NumTerm) (pVar p : Nat)
+    (hp : max spec.baseVar (max dTerm.maxVar (max lTerm.maxVar qTerm.maxVar)) < pVar) :
+    SameArithShapeEnv [] (updateEnv NumTerm.var pVar (.var p)) NumTerm.var
+      (.and (.mem (.add (.mul dTerm spec.lenTerm) (spec.nodeIdx lTerm (.var pVar))) R)
+        (spec.step lTerm (.var pVar) qTerm))
+      (.and (.mem (.add (.mul dTerm spec.lenTerm) (spec.nodeIdx lTerm (.var p))) R)
+        (spec.step lTerm (.var p) qTerm)) :=
+  ldag_mem_step_shape spec R dTerm lTerm qTerm pVar p
+    (Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hp)
+    (notOcc_of_lt (Nat.lt_of_le_of_lt (le_maxR (Nat.le_max_left _ _)) hp))
+    (notOcc_of_lt (Nat.lt_of_le_of_lt (le_maxR (le_maxR (Nat.le_max_left _ _))) hp))
+    (notOcc_of_lt (Nat.lt_of_le_of_lt (le_maxR (le_maxR (Nat.le_max_right _ _))) hp))
+
+private theorem ldag_memT_step_shape (spec : LayeredDagSpec) (T : Nat)
+    (lTerm qTerm : NumTerm) (pVar p : Nat)
+    (hpB : spec.baseVar < pVar) (hl : notOcc pVar lTerm) (hq : notOcc pVar qTerm) :
+    SameArithShapeEnv [] (updateEnv NumTerm.var pVar (.var p)) NumTerm.var
+      (.and (.mem (spec.nodeIdx lTerm (.var pVar)) T) (spec.step lTerm (.var pVar) qTerm))
+      (.and (.mem (spec.nodeIdx lTerm (.var p)) T) (spec.step lTerm (.var p) qTerm)) := by
+  set s1 := updateEnv NumTerm.var pVar (.var p)
+  have hBase : ∀ y ≤ spec.baseVar, ∀ ρ L, satArithList [] ρ L →
+      (s1 y).evalLen ρ L = (NumTerm.var y).evalLen ρ L :=
+    fun y hy ρ L _ => by dsimp only [s1]; rw [updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hpB))]
+  have hlE : ∀ ρ L, satArithList [] ρ L → evalSub s1 ρ L lTerm = evalSub NumTerm.var ρ L lTerm :=
+    fun ρ L _ => evalSub_upd_notOcc NumTerm.var pVar (.var p) ρ L hl
+  have hqE : ∀ ρ L, satArithList [] ρ L → evalSub s1 ρ L qTerm = evalSub NumTerm.var ρ L qTerm :=
+    fun ρ L _ => evalSub_upd_notOcc NumTerm.var pVar (.var p) ρ L hq
+  refine ⟨⟨rfl, fun ρ L hC => ?_⟩, spec.step_shape [] s1 NumTerm.var _ _ _ _ _ _ hBase hlE
+    (fun ρ L _ => by dsimp only [s1, evalSub, NumTerm.evalLen]; rw [updateEnv_same]; rfl) hqE⟩
+  have hle := hlE ρ L hC
+  have hW := evalSub_maxVar_ld s1 NumTerm.var ρ L spec.widthTerm
+    fun y hy => hBase y (Nat.le_trans hy spec.width_le) ρ L hC
+  dsimp only [LayeredDagSpec.nodeIdx, evalSub, NumTerm.evalLen, s1] at hle hW ⊢
+  rw [hle, hW, updateEnv_same]; rfl
+
+private theorem ldag_eq_step_shape (spec : LayeredDagSpec)
+    (uTerm lTerm qTerm : NumTerm) (pVar p : Nat)
+    (hp : max spec.baseVar (max uTerm.maxVar (max lTerm.maxVar qTerm.maxVar)) < pVar) :
+    SameArithShapeEnv [] (updateEnv NumTerm.var pVar (.var p)) NumTerm.var
+      (.and (.eq uTerm (spec.nodeIdx lTerm (.var pVar))) (spec.step lTerm (.var pVar) qTerm))
+      (.and (.eq uTerm (spec.nodeIdx lTerm (.var p))) (spec.step lTerm (.var p) qTerm)) := by
+  set s1 := updateEnv NumTerm.var pVar (.var p)
+  have hpB : spec.baseVar < pVar := Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hp
+  have hpU : uTerm.maxVar < pVar := Nat.lt_of_le_of_lt (le_maxR (Nat.le_max_left _ _)) hp
+  have hpL : lTerm.maxVar < pVar := Nat.lt_of_le_of_lt (le_maxR (le_maxR (Nat.le_max_left _ _))) hp
+  have hpQ : qTerm.maxVar < pVar := Nat.lt_of_le_of_lt (le_maxR (le_maxR (Nat.le_max_right _ _))) hp
+  have hBase : ∀ y ≤ spec.baseVar, ∀ ρ L, satArithList [] ρ L →
+      (s1 y).evalLen ρ L = (NumTerm.var y).evalLen ρ L :=
+    fun y hy ρ L _ => by dsimp only [s1]; rw [updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hpB))]
+  refine ⟨fun ρ L hC => ?_, spec.step_shape [] s1 NumTerm.var _ _ _ _ _ _ hBase
+    (fun ρ L _ => evalSub_upd1_fresh pVar hpL (.var p) ρ L)
+    (fun ρ L _ => by dsimp only [s1, evalSub, NumTerm.evalLen]; rw [updateEnv_same]; rfl)
+    (fun ρ L _ => evalSub_upd1_fresh pVar hpQ (.var p) ρ L)⟩
+  have hu := evalSub_upd1_fresh pVar hpU (.var p) ρ L
+  have hl' := evalSub_upd1_fresh pVar hpL (.var p) ρ L
+  have hW := evalSub_maxVar_ld s1 NumTerm.var ρ L spec.widthTerm
+    fun y hy => hBase y (Nat.le_trans hy spec.width_le) ρ L hC
+  dsimp only [LayeredDagSpec.nodeIdx, evalSub, NumTerm.evalLen, s1] at hu hl' hW ⊢
+  rw [hu, hl', hW, updateEnv_same]; rfl
+
+private theorem ldag_edge_body_shape (spec : LayeredDagSpec) (s1 s2 : Nat → NumTerm)
+    (uTerm vTerm l1 l2 p1 p2 q1 q2 : NumTerm)
+    (hBase : ∀ y ≤ max spec.baseVar (max uTerm.maxVar vTerm.maxVar),
+      ∀ ρ L, satArithList [] ρ L → (s1 y).evalLen ρ L = (s2 y).evalLen ρ L)
+    (hl : ∀ ρ L, satArithList [] ρ L → evalSub s1 ρ L l1 = evalSub s2 ρ L l2)
+    (hp : ∀ ρ L, satArithList [] ρ L → evalSub s1 ρ L p1 = evalSub s2 ρ L p2)
+    (hq : ∀ ρ L, satArithList [] ρ L → evalSub s1 ρ L q1 = evalSub s2 ρ L q2) :
+    SameArithShapeEnv [] s1 s2
+      (.and (.eq (.add (.mul uTerm spec.lenTerm) vTerm)
+        (.add (.mul (spec.nodeIdx l1 p1) spec.lenTerm) (spec.nodeIdx (.add l1 .one) q1))) (spec.step l1 p1 q1))
+      (.and (.eq (.add (.mul uTerm spec.lenTerm) vTerm)
+        (.add (.mul (spec.nodeIdx l2 p2) spec.lenTerm) (spec.nodeIdx (.add l2 .one) q2))) (spec.step l2 p2 q2)) := by
+  have hVl := lenTerm_maxVar_le spec
+  refine ⟨fun ρ L hC => ?_, spec.step_shape [] s1 s2 _ _ _ _ _ _
+    (fun y hy => hBase y (Nat.le_trans hy (Nat.le_max_left _ _))) hl hp hq⟩
+  have hu := evalSub_maxVar_ld s1 s2 ρ L uTerm fun y hy =>
+    hBase y (le_maxR (Nat.le_trans hy (Nat.le_max_left _ _))) ρ L hC
+  have hv := evalSub_maxVar_ld s1 s2 ρ L vTerm fun y hy =>
+    hBase y (le_maxR (Nat.le_trans hy (Nat.le_max_right _ _))) ρ L hC
+  have hV := evalSub_maxVar_ld s1 s2 ρ L spec.lenTerm fun y hy =>
+    hBase y (Nat.le_trans hy (Nat.le_trans hVl (Nat.le_max_left _ _))) ρ L hC
+  have hW := evalSub_maxVar_ld s1 s2 ρ L spec.widthTerm fun y hy =>
+    hBase y (Nat.le_trans hy (Nat.le_trans spec.width_le (Nat.le_max_left _ _))) ρ L hC
+  have hle := hl ρ L hC; have hpe := hp ρ L hC; have hqe := hq ρ L hC
+  dsimp only [LayeredDagSpec.nodeIdx, evalSub, NumTerm.evalLen] at hu hv hV hW hle hpe hqe ⊢
+  rw [hu, hv, hV, hW, hle, hpe, hqe]
+
 private def ldagCompE (spec : LayeredDagSpec) (E idxVar : Nat) : SigmaB0Form :=
   .bAll idxVar (.mul spec.lenTerm spec.lenTerm) (.iff (.mem (.var idxVar) E) (layeredDagEdgePsi spec idxVar))
 
@@ -540,7 +725,7 @@ private def v0_ldag_edge_unpack (spec : LayeredDagSpec) (E idxVar : Nat) (hidx :
         (by dsimp only [tgt, LayeredDagSpec.lenTerm, NumTerm.maxVar, qv, pv, lv]; omega) sl sp sq ρ L
     have hV : evalSub s1 ρ L spec.lenTerm = evalSub s2 ρ L spec.lenTerm :=
       evalSub_maxVar_ld s1 s2 ρ L spec.lenTerm fun y hy => hBase y
-        (by dsimp only [LayeredDagSpec.lenTerm, NumTerm.maxVar] at hy; omega) ρ L hC
+        (Nat.le_trans hy (lenTerm_maxVar_le spec)) ρ L hC
     have hW : evalSub s1 ρ L spec.widthTerm = evalSub s2 ρ L spec.widthTerm :=
       evalSub_maxVar_ld s1 s2 ρ L spec.widthTerm fun y hy => hBase y (by omega) ρ L hC
     have hle := hlEq ρ L hC; have hpe := hpEq ρ L hC; have hqe := hqEq ρ L hC
@@ -587,15 +772,8 @@ private def v0_ldag_elim_edge (spec : LayeredDagSpec) {Γ Δ : List SigmaB0Form}
       have hq1 : ∀ ρ L, satArithList [] ρ L → evalSub s1 ρ L (.var qv) = evalSub s2 ρ L (.var qv) :=
         fun ρ L _ => by
           dsimp only [s1, s2, evalSub, NumTerm.evalLen]; rw [updateEnv_same, updateEnv_same]
-      refine ⟨fun ρ L hC => ?_, spec.step_shape [] s1 s2 _ _ _ _ _ _ (fun y hy => hBase y (by omega)) hl1 hp1 hq1⟩
-      have hu := evalSub_maxVar_ld s1 s2 ρ L uTerm fun y hy => hBase y (by omega) ρ L hC
-      have hv := evalSub_maxVar_ld s1 s2 ρ L vTerm fun y hy => hBase y (by omega) ρ L hC
-      have hV := evalSub_maxVar_ld s1 s2 ρ L spec.lenTerm fun y hy => hBase y
-        (by dsimp only [LayeredDagSpec.lenTerm, NumTerm.maxVar] at hy; omega) ρ L hC
-      have hW := evalSub_maxVar_ld s1 s2 ρ L spec.widthTerm fun y hy => hBase y (by omega) ρ L hC
-      have hle := hl1 ρ L hC; have hpe := hp1 ρ L hC; have hqe := hq1 ρ L hC
-      dsimp only [LayeredDagSpec.nodeIdx, evalSub, NumTerm.evalLen] at hu hv hV hW hle hpe hqe ⊢
-      rw [hu, hv, hV, hW, hle, hpe, hqe])
+      exact ldag_edge_body_shape spec s1 s2 uTerm vTerm (.var lv) (.var l) (.var pv) (.var pv) (.var qv) (.var qv)
+        hBase hl1 hp1 hq1)
     fun l hl => v0SwapL _ _ (ldBExElimBnd pv spec.widthTerm _ l (fun p => .bEx qv spec.widthTerm (.and (.eq (.add
       (.mul uTerm spec.lenTerm) vTerm) (.add (.mul (spec.nodeIdx (.var l) (.var p)) spec.lenTerm) (spec.nodeIdx
       (.add (.var l) .one) (.var qv)))) (spec.step (.var l) (.var p) (.var qv))))
@@ -620,15 +798,8 @@ private def v0_ldag_elim_edge (spec : LayeredDagSpec) {Γ Δ : List SigmaB0Form}
         have hq1 : ∀ ρ L, satArithList [] ρ L → evalSub s1 ρ L (.var qv) = evalSub s2 ρ L (.var qv) :=
           fun ρ L _ => by
             dsimp only [s1, s2, evalSub, NumTerm.evalLen]; rw [updateEnv_same, updateEnv_same]
-        refine ⟨fun ρ L hC => ?_, spec.step_shape [] s1 s2 _ _ _ _ _ _ (fun y hy => hBase y (by omega)) hl1 hp1 hq1⟩
-        have hu := evalSub_maxVar_ld s1 s2 ρ L uTerm fun y hy => hBase y (by omega) ρ L hC
-        have hv := evalSub_maxVar_ld s1 s2 ρ L vTerm fun y hy => hBase y (by omega) ρ L hC
-        have hV := evalSub_maxVar_ld s1 s2 ρ L spec.lenTerm fun y hy => hBase y
-          (by dsimp only [LayeredDagSpec.lenTerm, NumTerm.maxVar] at hy; omega) ρ L hC
-        have hW := evalSub_maxVar_ld s1 s2 ρ L spec.widthTerm fun y hy => hBase y (by omega) ρ L hC
-        have hle := hl1 ρ L hC; have hpe := hp1 ρ L hC; have hqe := hq1 ρ L hC
-        dsimp only [LayeredDagSpec.nodeIdx, evalSub, NumTerm.evalLen] at hu hv hV hW hle hpe hqe ⊢
-        rw [hu, hv, hV, hW, hle, hpe, hqe])
+        exact ldag_edge_body_shape spec s1 s2 uTerm vTerm (.var l) (.var l) (.var pv) (.var p) (.var qv) (.var qv)
+          hBase hl1 hp1 hq1)
       fun p hp => v0SwapL _ _ (ldBExElimBnd qv spec.widthTerm _ p (fun q => .and (.eq (.add (.mul uTerm
         spec.lenTerm) vTerm) (.add (.mul (spec.nodeIdx (.var l) (.var p)) spec.lenTerm) (spec.nodeIdx (.add (.var l)
         .one) (.var q)))) (spec.step (.var l) (.var p) (.var q)))
@@ -645,16 +816,8 @@ private def v0_ldag_elim_edge (spec : LayeredDagSpec) {Γ Δ : List SigmaB0Form}
             rw [updateEnv_ne _ _ (by dsimp only [bnd, qv, pv, lv] at hl hp ⊢; omega)]; rfl
           have hq1 : ∀ ρ L, satArithList [] ρ L → evalSub s1 ρ L (.var qv) = ρ q := fun ρ L _ => by
             dsimp only [s1, evalSub, NumTerm.evalLen]; rw [updateEnv_same]; rfl
-          refine ⟨fun ρ L hC => ?_, spec.step_shape [] s1 NumTerm.var _ _ _ _ _ _ (fun y hy => hBase y (by omega))
-            hl1 hp1 hq1⟩
-          have hu := evalSub_maxVar_ld s1 NumTerm.var ρ L uTerm fun y hy => hBase y (by omega) ρ L hC
-          have hv := evalSub_maxVar_ld s1 NumTerm.var ρ L vTerm fun y hy => hBase y (by omega) ρ L hC
-          have hV := evalSub_maxVar_ld s1 NumTerm.var ρ L spec.lenTerm fun y hy => hBase y
-            (by dsimp only [LayeredDagSpec.lenTerm, NumTerm.maxVar] at hy; omega) ρ L hC
-          have hW := evalSub_maxVar_ld s1 NumTerm.var ρ L spec.widthTerm fun y hy => hBase y (by omega) ρ L hC
-          have hle := hl1 ρ L hC; have hpe := hp1 ρ L hC; have hqe := hq1 ρ L hC
-          dsimp only [LayeredDagSpec.nodeIdx, evalSub, NumTerm.evalLen] at hu hv hV hW hle hpe hqe ⊢
-          rw [hu, hv, hV, hW, hle, hpe, hqe])
+          exact ldag_edge_body_shape spec s1 NumTerm.var uTerm vTerm (.var l) (.var l) (.var p) (.var p)
+            (.var qv) (.var q) hBase hl1 hp1 hq1)
         fun q hq => v0SwapL _ _ (v0AndL _ _ (ldWL (hbody l p q (by dsimp only [bnd] at hl; omega) hp hq)
           (fun ψ hψ => by
             rcases List.mem_cons.mp hψ with rfl | h1
@@ -708,15 +871,8 @@ private def v0_ldag_intro_edge (spec : LayeredDagSpec) {Γ Δ : List SigmaB0Form
       have hq1 : ∀ ρ L, satArithList [] ρ L → evalSub s1 ρ L (.var qv) = evalSub s2 ρ L (.var qv) :=
         fun ρ L _ => by
           dsimp only [s1, s2, evalSub, NumTerm.evalLen]; rw [updateEnv_same, updateEnv_same]
-      refine ⟨fun ρ L hC => ?_, spec.step_shape [] s1 s2 _ _ _ _ _ _ (fun y hy => hBase y (by omega)) hl1 hp1 hq1⟩
-      have hu := evalSub_maxVar_ld s1 s2 ρ L uTerm fun y hy => hBase y (by omega) ρ L hC
-      have hv := evalSub_maxVar_ld s1 s2 ρ L vTerm fun y hy => hBase y (by omega) ρ L hC
-      have hV := evalSub_maxVar_ld s1 s2 ρ L spec.lenTerm fun y hy => hBase y
-        (by dsimp only [LayeredDagSpec.lenTerm, NumTerm.maxVar] at hy; omega) ρ L hC
-      have hW := evalSub_maxVar_ld s1 s2 ρ L spec.widthTerm fun y hy => hBase y (by omega) ρ L hC
-      have hle := hl1 ρ L hC; have hpe := hp1 ρ L hC; have hqe := hq1 ρ L hC
-      dsimp only [LayeredDagSpec.nodeIdx, evalSub, NumTerm.evalLen] at hu hv hV hW hle hpe hqe ⊢
-      rw [hu, hv, hV, hW, hle, hpe, hqe]) hlLt ?_
+      exact ldag_edge_body_shape spec s1 s2 uTerm vTerm (.var lv) lTerm (.var pv) (.var pv) (.var qv) (.var qv)
+        hBase hl1 hp1 hq1) hlLt ?_
   refine v0BExWit pv spec.widthTerm pTerm _ (.bEx qv spec.widthTerm (.and (.eq (.add (.mul uTerm spec.lenTerm)
     vTerm) (.add (.mul (spec.nodeIdx lTerm pTerm) spec.lenTerm) (spec.nodeIdx (.add lTerm .one) (.var qv))))
     (spec.step lTerm pTerm (.var qv))))
@@ -737,15 +893,8 @@ private def v0_ldag_intro_edge (spec : LayeredDagSpec) {Γ Δ : List SigmaB0Form
       have hq1 : ∀ ρ L, satArithList [] ρ L → evalSub s1 ρ L (.var qv) = evalSub s2 ρ L (.var qv) :=
         fun ρ L _ => by
           dsimp only [s1, s2, evalSub, NumTerm.evalLen]; rw [updateEnv_same, updateEnv_same]
-      refine ⟨fun ρ L hC => ?_, spec.step_shape [] s1 s2 _ _ _ _ _ _ (fun y hy => hBase y (by omega)) hl1 hp1 hq1⟩
-      have hu := evalSub_maxVar_ld s1 s2 ρ L uTerm fun y hy => hBase y (by omega) ρ L hC
-      have hv := evalSub_maxVar_ld s1 s2 ρ L vTerm fun y hy => hBase y (by omega) ρ L hC
-      have hV := evalSub_maxVar_ld s1 s2 ρ L spec.lenTerm fun y hy => hBase y
-        (by dsimp only [LayeredDagSpec.lenTerm, NumTerm.maxVar] at hy; omega) ρ L hC
-      have hW := evalSub_maxVar_ld s1 s2 ρ L spec.widthTerm fun y hy => hBase y (by omega) ρ L hC
-      have hle := hl1 ρ L hC; have hpe := hp1 ρ L hC; have hqe := hq1 ρ L hC
-      dsimp only [LayeredDagSpec.nodeIdx, evalSub, NumTerm.evalLen] at hu hv hV hW hle hpe hqe ⊢
-      rw [hu, hv, hV, hW, hle, hpe, hqe]) hpLt ?_
+      exact ldag_edge_body_shape spec s1 s2 uTerm vTerm lTerm lTerm (.var pv) pTerm (.var qv) (.var qv)
+        hBase hl1 hp1 hq1) hpLt ?_
   refine v0BExWit qv spec.widthTerm qTerm _ (.and (.eq (.add (.mul uTerm spec.lenTerm) vTerm) (.add (.mul
     (spec.nodeIdx lTerm pTerm) spec.lenTerm) (spec.nodeIdx (.add lTerm .one) qTerm))) (spec.step lTerm pTerm qTerm))
     (by
@@ -759,37 +908,22 @@ private def v0_ldag_intro_edge (spec : LayeredDagSpec) {Γ Δ : List SigmaB0Form
         fun ρ L hC => evalSub_maxVar_ld s1 NumTerm.var ρ L pTerm fun y hy => hBase y (by omega) ρ L hC
       have hq1 : ∀ ρ L, satArithList [] ρ L → evalSub s1 ρ L (.var qv) = qTerm.evalLen ρ L :=
         fun ρ L _ => by dsimp only [s1, evalSub, NumTerm.evalLen]; rw [updateEnv_same]
-      refine ⟨fun ρ L hC => ?_, spec.step_shape [] s1 NumTerm.var _ _ _ _ _ _ (fun y hy => hBase y (by omega)) hl1
-        hp1 hq1⟩
-      have hu := evalSub_maxVar_ld s1 NumTerm.var ρ L uTerm fun y hy => hBase y (by omega) ρ L hC
-      have hv := evalSub_maxVar_ld s1 NumTerm.var ρ L vTerm fun y hy => hBase y (by omega) ρ L hC
-      have hV := evalSub_maxVar_ld s1 NumTerm.var ρ L spec.lenTerm fun y hy => hBase y
-        (by dsimp only [LayeredDagSpec.lenTerm, NumTerm.maxVar] at hy; omega) ρ L hC
-      have hW := evalSub_maxVar_ld s1 NumTerm.var ρ L spec.widthTerm fun y hy => hBase y (by omega) ρ L hC
-      have hle := hl1 ρ L hC; have hpe := hp1 ρ L hC; have hqe := hq1 ρ L hC
-      dsimp only [LayeredDagSpec.nodeIdx, evalSub, NumTerm.evalLen] at hu hv hV hW hle hpe hqe ⊢
-      rw [hu, hv, hV, hW, hle, hpe, hqe]) hqLt (.andR _ _ heq hstep)
+      exact ldag_edge_body_shape spec s1 NumTerm.var uTerm vTerm lTerm lTerm pTerm pTerm (.var qv) qTerm
+        hBase hl1 hp1 hq1) hqLt (.andR _ _ heq hstep)
 
 private def v0_ldag_no_edge_zero (spec : LayeredDagSpec) (E idxVar : Nat) (hidx : spec.baseVar + 3 < idxVar) (uTerm
   qTerm : NumTerm) : V0ExtProof [ldagCompE spec E idxVar, .lt uTerm spec.lenTerm, .lt qTerm spec.widthTerm,
       .mem (.add (.mul uTerm spec.lenTerm) qTerm) E] [] := by
   refine v0Cut1 (.lt qTerm spec.lenTerm)
-    (v0A1 (.lt qTerm spec.widthTerm) (.lt qTerm spec.lenTerm) rfl rfl fun ρ L h1 => by
-      dsimp only [satArithAtomP, LayeredDagSpec.lenTerm, NumTerm.evalLen] at h1 ⊢
-      have hm := Nat.mul_le_mul_right (spec.widthTerm.evalLen ρ L)
-        (show 1 ≤ spec.layersTerm.evalLen ρ L + 1 by omega)
-      rw [Nat.one_mul] at hm; omega) ?_
+    (v0A1 (.lt qTerm spec.widthTerm) (.lt qTerm spec.lenTerm) rfl rfl fun ρ L h1 =>
+      width_lt_lenTerm_arith h1) ?_
   refine v0Cut1 (ldagEdgeUnpacked spec uTerm qTerm) (ldIffMP _ _
     (v0W (v0_ldag_edge_unpack spec E idxVar hidx uTerm qTerm) (by v0m) (by v0m))
     (v0W (.ax (.mem (.add (.mul uTerm spec.lenTerm) qTerm) E)) (by v0m) (by v0m)) ) ?_
   refine v0_ldag_elim_edge spec uTerm qTerm (max spec.baseVar (max uTerm.maxVar qTerm.maxVar)) fun l p q _ _ _ => ?_
   refine v0Cut1 (.lt (spec.nodeIdx (.add (.var l) .one) (.var q)) spec.lenTerm) (v0A2 (.lt (.var l) spec.layersTerm)
-    (.lt (.var q) spec.widthTerm)
-      (.lt (spec.nodeIdx (.add (.var l) .one) (.var q)) spec.lenTerm) rfl rfl rfl fun ρ L h1 h2 => by
-        dsimp only [satArithAtomP, LayeredDagSpec.nodeIdx, LayeredDagSpec.lenTerm, NumTerm.evalLen] at h1 h2 ⊢
-        have hm := Nat.mul_le_mul_right (spec.widthTerm.evalLen ρ L)
-          (show ρ l + 1 + 1 ≤ spec.layersTerm.evalLen ρ L + 1 by omega)
-        rw [Nat.add_mul, Nat.one_mul] at hm; omega) ?_
+    (.lt (.var q) spec.widthTerm) (.lt (spec.nodeIdx (.add (.var l) .one) (.var q)) spec.lenTerm)
+    rfl rfl rfl fun ρ L h1 h2 => nodeIdx_lt_lenTerm_arith h1 h2) ?_
   refine v0Cut1 (.and (.eq uTerm (spec.nodeIdx (.var l) (.var p))) (.eq qTerm (spec.nodeIdx (.add (.var l) .one)
     (.var q)))) (v0W (v0_divMod_unique uTerm qTerm (spec.nodeIdx (.var l) (.var p)) (spec.nodeIdx (.add (.var l)
     .one) (.var q)) spec.lenTerm) (by v0m) (by v0m) ) ?_
@@ -807,29 +941,12 @@ private def v0_ldag_edge_succ (spec : LayeredDagSpec) (E idxVar : Nat) (hidx : s
             (spec.step lTerm (.var pVar) qTerm)))] := by
   have hLl := spec.layers_le; have hWl := spec.width_le; let vTerm := spec.nodeIdx (.add lTerm .one) qTerm
   refine v0Cut1 (.lt vTerm spec.lenTerm) (v0A2 (.lt lTerm spec.layersTerm) (.lt qTerm spec.widthTerm) (.lt vTerm
-    spec.lenTerm)
-      rfl rfl rfl fun ρ L h1 h2 => by
-        dsimp only [satArithAtomP, vTerm, LayeredDagSpec.nodeIdx, LayeredDagSpec.lenTerm, NumTerm.evalLen]
-          at h1 h2 ⊢
-        have hm := Nat.mul_le_mul_right (spec.widthTerm.evalLen ρ L)
-          (show lTerm.evalLen ρ L + 1 + 1 ≤ spec.layersTerm.evalLen ρ L + 1 by omega)
-        rw [Nat.add_mul, Nat.one_mul] at hm; omega) ?_
+    spec.lenTerm) rfl rfl rfl fun ρ L h1 h2 =>
+      nodeIdx_lt_lenTerm_arith (by exact h1) (by exact h2)) ?_
   have hpShape : ∀ p : Nat, SameArithShapeEnv [] (updateEnv NumTerm.var pVar (.var p)) NumTerm.var (.and (.eq uTerm
     (spec.nodeIdx lTerm (.var pVar))) (spec.step lTerm (.var pVar) qTerm))
-        (.and (.eq uTerm (spec.nodeIdx lTerm (.var p))) (spec.step lTerm (.var p) qTerm)) := fun p => by
-    set s1 := updateEnv NumTerm.var pVar (.var p)
-    have hBase : ∀ y ≤ max spec.baseVar (max uTerm.maxVar (max lTerm.maxVar qTerm.maxVar)),
-        ∀ ρ L, satArithList [] ρ L → (s1 y).evalLen ρ L = (NumTerm.var y).evalLen ρ L :=
-      fun y hy ρ L _ => by dsimp only [s1]; rw [updateEnv_ne _ _ (by omega)]
-    refine ⟨fun ρ L hC => ?_, spec.step_shape [] s1 NumTerm.var _ _ _ _ _ _ (fun y hy => hBase y (by omega))
-      (fun ρ L hC => evalSub_maxVar_ld s1 NumTerm.var ρ L lTerm fun y hy => hBase y (by omega) ρ L hC)
-      (fun ρ L _ => by dsimp only [s1, evalSub, NumTerm.evalLen]; rw [updateEnv_same]; rfl)
-      (fun ρ L hC => evalSub_maxVar_ld s1 NumTerm.var ρ L qTerm fun y hy => hBase y (by omega) ρ L hC) ⟩
-    have hu := evalSub_maxVar_ld s1 NumTerm.var ρ L uTerm fun y hy => hBase y (by omega) ρ L hC
-    have hl' := evalSub_maxVar_ld s1 NumTerm.var ρ L lTerm fun y hy => hBase y (by omega) ρ L hC
-    have hW := evalSub_maxVar_ld s1 NumTerm.var ρ L spec.widthTerm fun y hy => hBase y (by omega) ρ L hC
-    dsimp only [LayeredDagSpec.nodeIdx, evalSub, NumTerm.evalLen, s1] at hu hl' hW ⊢
-    rw [hu, hl', hW, updateEnv_same]; rfl
+        (.and (.eq uTerm (spec.nodeIdx lTerm (.var p))) (spec.step lTerm (.var p) qTerm)) :=
+    fun p => ldag_eq_step_shape spec uTerm lTerm qTerm pVar p hpVar
   refine v0IffR _ _ ?_ ?_
   · refine v0Cut1 (ldagEdgeUnpacked spec uTerm vTerm) (ldIffMP _ _
       (v0W (v0_ldag_edge_unpack spec E idxVar hidx uTerm vTerm) (by v0m) (by v0m))
@@ -837,11 +954,8 @@ private def v0_ldag_edge_succ (spec : LayeredDagSpec) (E idxVar : Nat) (hidx : s
     refine v0_ldag_elim_edge spec uTerm vTerm pVar fun l p q _ _ _ => ?_
     refine v0Cut1 (.lt (spec.nodeIdx (.add (.var l) .one) (.var q)) spec.lenTerm) (v0A2 (.lt (.var l)
       spec.layersTerm) (.lt (.var q) spec.widthTerm)
-        (.lt (spec.nodeIdx (.add (.var l) .one) (.var q)) spec.lenTerm) rfl rfl rfl fun ρ L h1 h2 => by
-          dsimp only [satArithAtomP, LayeredDagSpec.nodeIdx, LayeredDagSpec.lenTerm, NumTerm.evalLen] at h1 h2 ⊢
-          have hm := Nat.mul_le_mul_right (spec.widthTerm.evalLen ρ L)
-            (show ρ l + 1 + 1 ≤ spec.layersTerm.evalLen ρ L + 1 by omega)
-          rw [Nat.add_mul, Nat.one_mul] at hm; omega) ?_
+        (.lt (spec.nodeIdx (.add (.var l) .one) (.var q)) spec.lenTerm) rfl rfl rfl fun ρ L h1 h2 =>
+          nodeIdx_lt_lenTerm_arith (by exact h1) (by exact h2)) ?_
     refine v0Cut1 (.and (.eq uTerm (spec.nodeIdx (.var l) (.var p))) (.eq vTerm (spec.nodeIdx (.add (.var l) .one)
       (.var q)))) (v0W (v0_divMod_unique uTerm vTerm (spec.nodeIdx (.var l) (.var p)) (spec.nodeIdx (.add (.var l)
       .one) (.var q)) spec.lenTerm) (by v0m) (by v0m) ) ?_
@@ -880,9 +994,9 @@ private def v0_ldag_edge_succ (spec : LayeredDagSpec) (E idxVar : Nat) (hidx : s
       (spec.nodeIdx lTerm (.var p)) spec.lenTerm) (spec.nodeIdx (.add lTerm .one) qTerm))
     refine v0Cut1 (ldagEdgeUnpacked spec (spec.nodeIdx lTerm (.var p)) vTerm) (v0_ldag_intro_edge spec (spec.nodeIdx
       lTerm (.var p)) vTerm lTerm (.var p) qTerm
-      (by dsimp only [LayeredDagSpec.nodeIdx, vTerm, NumTerm.maxVar]; omega)
-      (by dsimp only [LayeredDagSpec.nodeIdx, NumTerm.maxVar]; omega)
-      (by dsimp only [LayeredDagSpec.nodeIdx, vTerm, NumTerm.maxVar]; omega)
+      (le_maxR (Nat.le_trans (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _)) (Nat.le_max_left _ _)))
+      (le_maxR (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _)))
+      (le_maxR (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)))
       (v0W (.ax (.lt lTerm spec.layersTerm)) (by v0m) (by v0m))
       (v0W (.ax (.lt (.var p) spec.widthTerm)) (by v0m) (by v0m))
       (v0W (.ax (.lt qTerm spec.widthTerm)) (by v0m) (by v0m)) (v0ATrue eqSelf rfl fun _ _ => rfl)
@@ -935,7 +1049,7 @@ private def v0_ldag_edge_succ (spec : LayeredDagSpec) (E idxVar : Nat) (hidx : s
             (by dsimp only [lv2]; omega) sl sp sq ρ L
         have hV1 : evalSub s1 ρ L spec.lenTerm = evalSub s2 ρ L spec.lenTerm :=
           evalSub_maxVar_ld s1 s2 ρ L spec.lenTerm fun y hy => hBase y
-            (by dsimp only [LayeredDagSpec.lenTerm, NumTerm.maxVar] at hy; omega) ρ L hC
+            (Nat.le_trans hy (lenTerm_maxVar_le spec)) ρ L hC
         have hW1 : evalSub s1 ρ L spec.widthTerm = evalSub s2 ρ L spec.widthTerm :=
           evalSub_maxVar_ld s1 s2 ρ L spec.widthTerm fun y hy => hBase y (by omega) ρ L hC
         have hl1 : evalSub s1 ρ L (.var lv1) = evalSub s2 ρ L (.var lv2) := by
@@ -957,34 +1071,32 @@ private def v0_ldag_bfs_zero (spec : LayeredDagSpec) (E R idxVar : Nat) (hidx : 
   spec.layersTerm, .lt qTerm spec.widthTerm] [(SigmaB0Form.mem (.add (.mul (.add dTerm .one) spec.lenTerm) qTerm)
   R).iff
         (.mem (.add (.mul dTerm spec.lenTerm) qTerm) R)] := by
-  have hLl := spec.layers_le; have hWl := spec.width_le
+  have hLl := spec.layers_le; have hWl := spec.width_le; have hVl := lenTerm_maxVar_le spec
   let uVar := max spec.baseVar (max dTerm.maxVar qTerm.maxVar) + 1
-  have hu : max spec.lenTerm.maxVar (max dTerm.maxVar qTerm.maxVar) < uVar := by
-    dsimp only [LayeredDagSpec.lenTerm, NumTerm.maxVar, uVar]; omega
+  have hu : max spec.lenTerm.maxVar (max dTerm.maxVar qTerm.maxVar) < uVar :=
+    Nat.lt_succ_of_le (Nat.max_le.mpr ⟨Nat.le_trans hVl (Nat.le_max_left _ _), Nat.le_max_right _ _⟩)
   let exU := SigmaB0Form.bEx uVar spec.lenTerm (.and (.mem (.add (.mul dTerm spec.lenTerm) (.var uVar)) R) (.mem
     (.add (.mul (.var uVar) spec.lenTerm) qTerm) E))
   refine v0Cut1 (.lt qTerm spec.lenTerm)
-    (v0A1 (.lt qTerm spec.widthTerm) (.lt qTerm spec.lenTerm) rfl rfl fun ρ L h1 => by
-      dsimp only [satArithAtomP, LayeredDagSpec.lenTerm, NumTerm.evalLen] at h1 ⊢
-      have hm := Nat.mul_le_mul_right (spec.widthTerm.evalLen ρ L)
-        (show 1 ≤ spec.layersTerm.evalLen ρ L + 1 by omega)
-      rw [Nat.one_mul] at hm; omega) ?_
+    (v0A1 (.lt qTerm spec.widthTerm) (.lt qTerm spec.lenTerm) rfl rfl fun ρ L h1 =>
+      width_lt_lenTerm_arith h1) ?_
   refine v0Cut1 ((SigmaB0Form.mem (.add (.mul (.add dTerm .one) spec.lenTerm) qTerm) R).iff (.or (.mem (.add (.mul
     dTerm spec.lenTerm) qTerm) R) exU))
     (v0W (ld_conn_step E R spec.lenTerm spec.layersTerm dTerm qTerm uVar hu) (by v0m) (by v0m)) ?_
   refine v0Cut1 (.neg exU) (.negR _ (ldBExElimBnd uVar spec.lenTerm _ uVar (fun u => .and (.mem (.add (.mul dTerm
     spec.lenTerm) (.var u)) R) (.mem (.add (.mul (.var u) spec.lenTerm) qTerm) E))
       (fun u _ =>
+        have hdu : dTerm.maxVar < uVar := Nat.lt_succ_of_le (le_maxR (Nat.le_max_left _ _))
+        have hqu : qTerm.maxVar < uVar := Nat.lt_succ_of_le (le_maxR (Nat.le_max_right _ _))
+        have hVu : spec.lenTerm.maxVar < uVar := Nat.lt_succ_of_le (Nat.le_trans hVl (Nat.le_max_left _ _))
         ⟨⟨rfl, fun ρ L _ => by
-            have hd := evalSub_upd1_fresh uVar (t := dTerm) (by dsimp only [uVar]; omega) (.var u) ρ L
-            have hV := evalSub_upd1_fresh uVar (t := spec.lenTerm)
-              (by dsimp only [LayeredDagSpec.lenTerm, NumTerm.maxVar, uVar]; omega) (.var u) ρ L
+            have hd := evalSub_upd1_fresh uVar hdu (.var u) ρ L
+            have hV := evalSub_upd1_fresh uVar hVu (.var u) ρ L
             dsimp only [evalSub, NumTerm.evalLen] at hd hV ⊢
             rw [hd, hV, updateEnv_same]; rfl⟩,
          ⟨rfl, fun ρ L _ => by
-            have hq := evalSub_upd1_fresh uVar (t := qTerm) (by dsimp only [uVar]; omega) (.var u) ρ L
-            have hV := evalSub_upd1_fresh uVar (t := spec.lenTerm)
-              (by dsimp only [LayeredDagSpec.lenTerm, NumTerm.maxVar, uVar]; omega) (.var u) ρ L
+            have hq := evalSub_upd1_fresh uVar hqu (.var u) ρ L
+            have hV := evalSub_upd1_fresh uVar hVu (.var u) ρ L
             dsimp only [evalSub, NumTerm.evalLen] at hq hV ⊢
             rw [hq, hV, updateEnv_same]; rfl⟩⟩)
       fun u _ => v0SwapL _ _ (v0AndL _ _
@@ -1006,40 +1118,29 @@ private def v0_ldag_bfs_succ (spec : LayeredDagSpec) (E R idxVar : Nat) (hidx : 
       lTerm spec.layersTerm, .lt qTerm spec.widthTerm] [(SigmaB0Form.mem (.add (.mul (.add dTerm .one) spec.lenTerm)
       vTerm) R).iff (.or (.mem (.add (.mul dTerm spec.lenTerm) vTerm) R)
           (ldagStepEx spec R dTerm lTerm qTerm pVar))] := by
-  intro vTerm; have hLl := spec.layers_le; have hWl := spec.width_le
+  intro vTerm; have hLl := spec.layers_le; have hWl := spec.width_le; have hVl := lenTerm_maxVar_le spec
   let uVar := max spec.baseVar (max dTerm.maxVar (max lTerm.maxVar (max qTerm.maxVar pVar))) + 1
-  have hu : max spec.lenTerm.maxVar (max dTerm.maxVar vTerm.maxVar) < uVar := by
-    dsimp only [vTerm, LayeredDagSpec.lenTerm, LayeredDagSpec.nodeIdx, NumTerm.maxVar, uVar]; omega
+  have huB : spec.baseVar < uVar := Nat.lt_succ_of_le (Nat.le_max_left _ _)
+  have huD : dTerm.maxVar < uVar := Nat.lt_succ_of_le (le_maxR (Nat.le_max_left _ _))
+  have huL : lTerm.maxVar < uVar := Nat.lt_succ_of_le (le_maxR (le_maxR (Nat.le_max_left _ _)))
+  have huQ : qTerm.maxVar < uVar := Nat.lt_succ_of_le (le_maxR (le_maxR (le_maxR (Nat.le_max_left _ _))))
+  have huLen : spec.lenTerm.maxVar < uVar := Nat.lt_of_le_of_lt hVl huB
+  have huV : vTerm.maxVar < uVar :=
+    Nat.lt_succ_of_le (nodeIdx_maxVar_le spec
+      (Nat.max_le.mpr ⟨le_maxR (le_maxR (Nat.le_max_left _ _)), Nat.zero_le _⟩)
+      (le_maxR (le_maxR (le_maxR (Nat.le_max_left _ _)))) (Nat.le_trans hWl (Nat.le_max_left _ _)))
+  have hu : max spec.lenTerm.maxVar (max dTerm.maxVar vTerm.maxVar) < uVar :=
+    Nat.max_lt.mpr ⟨huLen, Nat.max_lt.mpr ⟨huD, huV⟩⟩
   let exU := SigmaB0Form.bEx uVar spec.lenTerm (.and (.mem (.add (.mul dTerm spec.lenTerm) (.var uVar)) R) (.mem
     (.add (.mul (.var uVar) spec.lenTerm) vTerm) E))
   let exP := ldagStepEx spec R dTerm lTerm qTerm pVar
   have hpShape : ∀ p : Nat, SameArithShapeEnv [] (updateEnv NumTerm.var pVar (.var p)) NumTerm.var (.and (.mem (.add
     (.mul dTerm spec.lenTerm) (spec.nodeIdx lTerm (.var pVar))) R) (spec.step lTerm (.var pVar) qTerm)) (.and (.mem
     (.add (.mul dTerm spec.lenTerm) (spec.nodeIdx lTerm (.var p))) R)
-          (spec.step lTerm (.var p) qTerm)) := fun p => by
-    set s1 := updateEnv NumTerm.var pVar (.var p)
-    have hBase : ∀ y ≤ max spec.baseVar (max dTerm.maxVar (max lTerm.maxVar qTerm.maxVar)),
-        ∀ ρ L, satArithList [] ρ L → (s1 y).evalLen ρ L = (NumTerm.var y).evalLen ρ L :=
-      fun y hy ρ L _ => by dsimp only [s1]; rw [updateEnv_ne _ _ (by omega)]
-    refine ⟨⟨rfl, fun ρ L hC => ?_⟩, spec.step_shape [] s1 NumTerm.var _ _ _ _ _ _ (fun y hy => hBase y (by omega))
-      (fun ρ L hC => evalSub_maxVar_ld s1 NumTerm.var ρ L lTerm fun y hy => hBase y (by omega) ρ L hC)
-      (fun ρ L _ => by dsimp only [s1, evalSub, NumTerm.evalLen]; rw [updateEnv_same]; rfl)
-      (fun ρ L hC => evalSub_maxVar_ld s1 NumTerm.var ρ L qTerm fun y hy => hBase y (by omega) ρ L hC) ⟩
-    have hd := evalSub_maxVar_ld s1 NumTerm.var ρ L dTerm fun y hy => hBase y (by omega) ρ L hC
-    have hl' := evalSub_maxVar_ld s1 NumTerm.var ρ L lTerm fun y hy => hBase y (by omega) ρ L hC
-    have hV := evalSub_maxVar_ld s1 NumTerm.var ρ L spec.lenTerm fun y hy => hBase y
-      (by dsimp only [LayeredDagSpec.lenTerm, NumTerm.maxVar] at hy; omega) ρ L hC
-    have hW := evalSub_maxVar_ld s1 NumTerm.var ρ L spec.widthTerm fun y hy => hBase y (by omega) ρ L hC
-    dsimp only [LayeredDagSpec.nodeIdx, evalSub, NumTerm.evalLen, s1] at hd hl' hV hW ⊢
-    rw [hd, hl', hV, hW, updateEnv_same]; rfl
+          (spec.step lTerm (.var p) qTerm)) := fun p =>
+    ldag_mem_step_shape_lt spec R dTerm lTerm qTerm pVar p hpVar
   refine v0Cut1 (.lt vTerm spec.lenTerm) (v0A2 (.lt lTerm spec.layersTerm) (.lt qTerm spec.widthTerm) (.lt vTerm
-    spec.lenTerm)
-      rfl rfl rfl fun ρ L h1 h2 => by
-        dsimp only [satArithAtomP, vTerm, LayeredDagSpec.nodeIdx, LayeredDagSpec.lenTerm, NumTerm.evalLen]
-          at h1 h2 ⊢
-        have hm := Nat.mul_le_mul_right (spec.widthTerm.evalLen ρ L)
-          (show lTerm.evalLen ρ L + 1 + 1 ≤ spec.layersTerm.evalLen ρ L + 1 by omega)
-        rw [Nat.add_mul, Nat.one_mul] at hm; omega) ?_
+    spec.lenTerm) rfl rfl rfl fun ρ L h1 h2 => nodeIdx_lt_lenTerm_arith h1 h2) ?_
   refine v0Cut1 ((SigmaB0Form.mem (.add (.mul (.add dTerm .one) spec.lenTerm) vTerm) R).iff (.or (.mem (.add (.mul
     dTerm spec.lenTerm) vTerm) R) exU))
     (v0W (ld_conn_step E R spec.lenTerm spec.layersTerm dTerm vTerm uVar hu) (by v0m) (by v0m)) ?_
@@ -1048,42 +1149,27 @@ private def v0_ldag_bfs_succ (spec : LayeredDagSpec) (E R idxVar : Nat) (hidx : 
       (.mem (.add (.mul (.var u) spec.lenTerm) vTerm) E))
       (fun u _ =>
         ⟨⟨rfl, fun ρ L _ => by
-            have hd := evalSub_upd1_fresh uVar (t := dTerm) (by dsimp only [uVar]; omega) (.var u) ρ L
-            have hV := evalSub_upd1_fresh uVar (t := spec.lenTerm)
-              (by dsimp only [LayeredDagSpec.lenTerm, NumTerm.maxVar, uVar]; omega) (.var u) ρ L
+            have hd := evalSub_upd1_fresh uVar huD (.var u) ρ L
+            have hV := evalSub_upd1_fresh uVar huLen (.var u) ρ L
             dsimp only [evalSub, NumTerm.evalLen] at hd hV ⊢
             rw [hd, hV, updateEnv_same]; rfl⟩,
          ⟨rfl, fun ρ L _ => by
-            have hv := evalSub_upd1_fresh uVar (t := vTerm)
-              (by dsimp only [vTerm, LayeredDagSpec.nodeIdx, NumTerm.maxVar, uVar]; omega) (.var u) ρ L
-            have hV := evalSub_upd1_fresh uVar (t := spec.lenTerm)
-              (by dsimp only [LayeredDagSpec.lenTerm, NumTerm.maxVar, uVar]; omega) (.var u) ρ L
+            have hv := evalSub_upd1_fresh uVar huV (.var u) ρ L
+            have hV := evalSub_upd1_fresh uVar huLen (.var u) ρ L
             dsimp only [evalSub, NumTerm.evalLen] at hv hV ⊢
             rw [hv, hV, updateEnv_same]; rfl⟩⟩)
       fun u hu' => v0SwapL _ _ (v0AndL _ _ ?_)
     let pVar' := u + 1
-    have hpVar' : max spec.baseVar (max (NumTerm.var u).maxVar (max lTerm.maxVar qTerm.maxVar)) < pVar' := by
-      dsimp only [pVar', uVar, NumTerm.maxVar] at hu' ⊢; omega
+    have hpVar' : max spec.baseVar (max (NumTerm.var u).maxVar (max lTerm.maxVar qTerm.maxVar)) < pVar' :=
+      Nat.lt_succ_of_le (Nat.max_le.mpr ⟨Nat.le_of_lt (Nat.lt_trans huB hu'), Nat.max_le.mpr ⟨Nat.le_refl _,
+        Nat.max_le.mpr ⟨Nat.le_of_lt (Nat.lt_trans huL hu'), Nat.le_of_lt (Nat.lt_trans huQ hu')⟩⟩⟩)
     refine v0Cut1 (.bEx pVar' spec.widthTerm (.and (.eq (.var u) (spec.nodeIdx lTerm (.var pVar'))) (spec.step lTerm
       (.var pVar') qTerm))) (ldIffMP _ _ (v0W (v0_ldag_edge_succ spec E idxVar hidx (.var u) lTerm qTerm pVar'
       hpVar') (by v0m) (by v0m) ) (v0W (.ax (.mem (.add (.mul (.var u) spec.lenTerm) vTerm) E)) (by v0m) (by v0m)) )
       ?_
     refine ldBExElimBnd pVar' spec.widthTerm _ pVar' (fun p => .and (.eq (.var u) (spec.nodeIdx lTerm (.var p)))
       (spec.step lTerm (.var p) qTerm))
-      (fun p _ => by
-        set s1 := updateEnv NumTerm.var pVar' (.var p)
-        have hBase : ∀ y ≤ max spec.baseVar (max u (max lTerm.maxVar qTerm.maxVar)),
-            ∀ ρ L, satArithList [] ρ L → (s1 y).evalLen ρ L = (NumTerm.var y).evalLen ρ L :=
-          fun y hy ρ L _ => by dsimp only [s1]; rw [updateEnv_ne _ _ (by dsimp only [pVar'] at hpVar' ⊢; omega)]
-        refine ⟨fun ρ L hC => ?_, spec.step_shape [] s1 NumTerm.var _ _ _ _ _ _ (fun y hy => hBase y (by omega))
-          (fun ρ L hC => evalSub_maxVar_ld s1 NumTerm.var ρ L lTerm fun y hy => hBase y (by omega) ρ L hC)
-          (fun ρ L _ => by dsimp only [s1, evalSub, NumTerm.evalLen]; rw [updateEnv_same]; rfl)
-          (fun ρ L hC => evalSub_maxVar_ld s1 NumTerm.var ρ L qTerm fun y hy => hBase y (by omega) ρ L hC) ⟩
-        have hu0 := hBase u (by omega) ρ L hC
-        have hl' := evalSub_maxVar_ld s1 NumTerm.var ρ L lTerm fun y hy => hBase y (by omega) ρ L hC
-        have hW := evalSub_maxVar_ld s1 NumTerm.var ρ L spec.widthTerm fun y hy => hBase y (by omega) ρ L hC
-        dsimp only [LayeredDagSpec.nodeIdx, evalSub, NumTerm.evalLen, s1] at hu0 hl' hW ⊢
-        rw [hu0, hl', hW, updateEnv_same]; rfl)
+      (fun p _ => ldag_eq_step_shape spec (.var u) lTerm qTerm pVar' p hpVar')
       fun p _ => v0SwapL _ _ (v0AndL _ _ ?_)
     refine v0BExWit pVar spec.widthTerm (.var p) _ (.and (.mem (.add (.mul dTerm spec.lenTerm) (spec.nodeIdx lTerm
       (.var p))) R) (spec.step lTerm (.var p) qTerm)) (hpShape p)
@@ -1104,52 +1190,34 @@ private def v0_ldag_bfs_succ (spec : LayeredDagSpec) (E R idxVar : Nat) (hidx : 
       spec.lenTerm spec.layersTerm, .lt dTerm spec.layersTerm, .lt lTerm spec.layersTerm, .lt qTerm spec.widthTerm]
         [.lt uT spec.lenTerm] :=
       v0A2 (.lt lTerm spec.layersTerm) (.lt (.var p) spec.widthTerm) (.lt uT spec.lenTerm)
-        rfl rfl rfl fun ρ L h1 h2 => by
-          dsimp only [satArithAtomP, uT, LayeredDagSpec.nodeIdx, LayeredDagSpec.lenTerm, NumTerm.evalLen] at h1 h2 ⊢
-          have hm := Nat.mul_le_mul_right (spec.widthTerm.evalLen ρ L)
-            (show lTerm.evalLen ρ L + 1 ≤ spec.layersTerm.evalLen ρ L + 1 by omega)
-          rw [Nat.add_mul, Nat.one_mul] at hm; omega
+        rfl rfl rfl fun ρ L h1 h2 => nodeIdx0_lt_lenTerm_arith (Nat.lt_succ_of_lt h1) h2
     refine v0Cut1 (.lt uT spec.lenTerm) huTLt ?_
     let pVar'' := max spec.baseVar (max uT.maxVar (max lTerm.maxVar qTerm.maxVar)) + 1
+    have hp''_bnd : max spec.baseVar (max uT.maxVar (max lTerm.maxVar qTerm.maxVar)) < pVar'' :=
+      Nat.lt_succ_self _
     have hE : V0ExtProof [.lt uT spec.lenTerm, .mem (.add (.mul dTerm spec.lenTerm) uT) R, spec.step lTerm (.var p)
       qTerm, .lt (.var p) spec.widthTerm, (SigmaB0Form.mem (.add (.mul (.add dTerm .one) spec.lenTerm) vTerm) R).iff
       (.or (.mem (.add (.mul dTerm spec.lenTerm) vTerm) R) exU), .lt vTerm spec.lenTerm, ldagCompE spec E idxVar,
       connForm E R spec.lenTerm spec.layersTerm, .lt dTerm spec.layersTerm, .lt lTerm spec.layersTerm, .lt qTerm
       spec.widthTerm]
         [.mem (.add (.mul uT spec.lenTerm) vTerm) E] := by
-      refine ldIffMPR _ _ (v0W (v0_ldag_edge_succ spec E idxVar hidx uT lTerm qTerm pVar'' (Nat.lt_succ_self _))
+      refine ldIffMPR _ _ (v0W (v0_ldag_edge_succ spec E idxVar hidx uT lTerm qTerm pVar'' hp''_bnd)
         (by v0m) (by v0m) ) ?_
       refine v0BExWit pVar'' spec.widthTerm (.var p) (.and (.eq uT (spec.nodeIdx lTerm (.var pVar''))) (spec.step
         lTerm (.var pVar'') qTerm)) (.and (.eq uT (spec.nodeIdx lTerm (.var p))) (spec.step lTerm (.var p) qTerm))
-        (by
-          set s1 := updateEnv NumTerm.var pVar'' (.var p)
-          have hBase : ∀ y ≤ max spec.baseVar (max uT.maxVar (max lTerm.maxVar qTerm.maxVar)),
-              ∀ ρ L, satArithList [] ρ L → (s1 y).evalLen ρ L = (NumTerm.var y).evalLen ρ L :=
-            fun y hy ρ L _ => by dsimp only [s1]; rw [updateEnv_ne _ _ (by dsimp only [pVar'']; omega)]
-          refine ⟨fun ρ L hC => ?_, spec.step_shape [] s1 NumTerm.var _ _ _ _ _ _ (fun y hy => hBase y (by omega))
-            (fun ρ L hC => evalSub_maxVar_ld s1 NumTerm.var ρ L lTerm fun y hy => hBase y (by omega) ρ L hC)
-            (fun ρ L _ => by dsimp only [s1, evalSub, NumTerm.evalLen]; rw [updateEnv_same]; rfl)
-            (fun ρ L hC => evalSub_maxVar_ld s1 NumTerm.var ρ L qTerm fun y hy => hBase y (by omega) ρ L hC) ⟩
-          have hl' := evalSub_maxVar_ld s1 NumTerm.var ρ L lTerm fun y hy => hBase y (by omega) ρ L hC
-          have hW := evalSub_maxVar_ld s1 NumTerm.var ρ L spec.widthTerm fun y hy => hBase y (by omega) ρ L hC
-          have hpne : p ≠ pVar'' := by dsimp only [pVar'', uT, LayeredDagSpec.nodeIdx, NumTerm.maxVar]; omega
-          dsimp only [uT, LayeredDagSpec.nodeIdx, evalSub, NumTerm.evalLen, s1] at hl' hW ⊢
-          rw [hl', hW, updateEnv_ne _ _ hpne, updateEnv_same]; rfl)
+        (ldag_eq_step_shape spec uT lTerm qTerm pVar'' p hp''_bnd)
         (v0W (.ax (.lt (.var p) spec.widthTerm)) (by v0m) (by v0m))
         (.andR _ _ (v0ATrue (.eq uT uT) rfl fun _ _ => rfl)
           (v0W (.ax (spec.step lTerm (.var p) qTerm)) (by v0m) (by v0m)) )
     refine v0BExWit uVar spec.lenTerm uT _ (.and (.mem (.add (.mul dTerm spec.lenTerm) uT) R) (.mem (.add (.mul uT
       spec.lenTerm) vTerm) E))
       ⟨⟨rfl, fun ρ L _ => by
-          have hd := evalSub_upd1_fresh uVar (t := dTerm) (by dsimp only [uVar]; omega) uT ρ L
-          have hV := evalSub_upd1_fresh uVar (t := spec.lenTerm)
-            (by dsimp only [LayeredDagSpec.lenTerm, NumTerm.maxVar, uVar]; omega) uT ρ L
+          have hd := evalSub_upd1_fresh uVar huD uT ρ L
+          have hV := evalSub_upd1_fresh uVar huLen uT ρ L
           dsimp only [evalSub, NumTerm.evalLen] at hd hV ⊢; rw [hd, hV, updateEnv_same]⟩,
        ⟨rfl, fun ρ L _ => by
-          have hv := evalSub_upd1_fresh uVar (t := vTerm)
-            (by dsimp only [vTerm, LayeredDagSpec.nodeIdx, NumTerm.maxVar, uVar]; omega) uT ρ L
-          have hV := evalSub_upd1_fresh uVar (t := spec.lenTerm)
-            (by dsimp only [LayeredDagSpec.lenTerm, NumTerm.maxVar, uVar]; omega) uT ρ L
+          have hv := evalSub_upd1_fresh uVar huV uT ρ L
+          have hV := evalSub_upd1_fresh uVar huLen uT ρ L
           dsimp only [evalSub, NumTerm.evalLen] at hv hV ⊢; rw [hv, hV, updateEnv_same]⟩⟩
       (v0W (.ax (.lt uT spec.lenTerm)) (by v0m) (by v0m))
       (.andR _ _ (v0W (.ax (.mem (.add (.mul dTerm spec.lenTerm) uT) R)) (by v0m) (by v0m)) hE)
@@ -1173,26 +1241,6 @@ private def ldagInvStep (spec : LayeredDagSpec) (R : Nat) (dTerm : NumTerm) : Si
 
 private def ldagInv (spec : LayeredDagSpec) (R : Nat) (dTerm : NumTerm) : SigmaB0Form :=
   .and (ldagInvZeroAbove spec R dTerm) (.and (ldagInvBase spec R dTerm) (ldagInvStep spec R dTerm))
-
-private def notOcc (x : Nat) : NumTerm → Prop
-  | .var y => y ≠ x
-  | .zero | .one | .len _ => True
-  | .add a b | .mul a b => notOcc x a ∧ notOcc x b
-
-private theorem notOcc_of_lt {t : NumTerm} {x : Nat} : t.maxVar < x → notOcc x t := by
-  induction t with
-  | var y => intro h; dsimp only [NumTerm.maxVar] at h; exact Nat.ne_of_lt h
-  | zero | one | len _ => intro _; trivial
-  | add a b iha ihb | mul a b iha ihb =>
-      intro h; dsimp only [NumTerm.maxVar] at h
-      exact ⟨iha (Nat.lt_of_le_of_lt (Nat.le_max_left _ _) h), ihb (Nat.lt_of_le_of_lt (Nat.le_max_right _ _) h)⟩
-
-private theorem evalSub_upd_notOcc (s : Nat → NumTerm) (x : Nat) (v : NumTerm) (ρ L : Nat → Nat) : ∀ {t : NumTerm},
-  notOcc x t → evalSub (updateEnv s x v) ρ L t = evalSub s ρ L t
-  | .var _, h => by dsimp only [evalSub, NumTerm.evalLen]; rw [updateEnv_ne _ _ h]
-  | .zero, _ | .one, _ | .len _, _ => rfl
-  | .add _ _, ⟨ha, hb⟩ => congrArg₂ (· + ·) (evalSub_upd_notOcc s x v ρ L ha) (evalSub_upd_notOcc s x v ρ L hb)
-  | .mul _ _, ⟨ha, hb⟩ => congrArg₂ (· * ·) (evalSub_upd_notOcc s x v ρ L ha) (evalSub_upd_notOcc s x v ρ L hb)
 
 private theorem ldagStepEx_shape {C : List SigmaB0Form} (spec : LayeredDagSpec) (R : Nat) (s1 s2 : Nat → NumTerm)
   (d1 d2 l1 l2 q1 q2 : NumTerm) (p1 p2 : Nat) (hp1 : spec.baseVar < p1) (hp2 : spec.baseVar < p2) (hd1 : notOcc p1
@@ -1218,7 +1266,7 @@ private theorem ldagStepEx_shape {C : List SigmaB0Form} (spec : LayeredDagSpec) 
     fun ρ L _ => by dsimp only [s1', s2', evalSub, NumTerm.evalLen]; rw [updateEnv_same, updateEnv_same]
   refine ⟨⟨rfl, fun ρ L hC => ?_⟩, spec.step_shape C s1' s2' _ _ _ _ _ _ hBase' hl' hp' hq'⟩
   have hV := evalSub_maxVar_ld s1' s2' ρ L spec.lenTerm fun y hy => hBase' y
-    (by dsimp only [LayeredDagSpec.lenTerm, NumTerm.maxVar] at hy; omega) ρ L hC
+    (Nat.le_trans hy (lenTerm_maxVar_le spec)) ρ L hC
   have hW := evalSub_maxVar_ld s1' s2' ρ L spec.widthTerm fun y hy => hBase' y (by omega) ρ L hC
   have hde := hd' ρ L hC; have hle := hl' ρ L hC; have hpe := hp' ρ L hC
   dsimp only [LayeredDagSpec.nodeIdx, evalSub, NumTerm.evalLen] at hV hW hde hle hpe ⊢; rw [hV, hW, hde, hle, hpe]
@@ -1237,7 +1285,7 @@ private theorem ldagInv_shape (spec : LayeredDagSpec) (R : Nat) (x : Nat) (hx : 
     fun ρ L hC => evalSub_maxVar_ld s1 NumTerm.var ρ L spec.widthTerm fun y hy => hBase y (by omega) ρ L hC
   have hV : ∀ ρ L, satArithList [] ρ L → evalSub s1 ρ L spec.lenTerm = spec.lenTerm.evalLen ρ L :=
     fun ρ L hC => evalSub_maxVar_ld s1 NumTerm.var ρ L spec.lenTerm fun y hy => hBase y
-      (by dsimp only [LayeredDagSpec.lenTerm, NumTerm.maxVar] at hy; omega) ρ L hC
+      (Nat.le_trans hy (lenTerm_maxVar_le spec)) ρ L hC
   have hxEq : ∀ ρ L, satArithList [] ρ L → evalSub s1 ρ L (.var x) = s.evalLen ρ L := fun ρ L _ => by
     dsimp only [s1, evalSub, NumTerm.evalLen]; rw [updateEnv_same]
   refine sameShape_imp (fun ρ L hC => by
@@ -1269,7 +1317,7 @@ private theorem ldagInv_shape (spec : LayeredDagSpec) (R : Nat) (x : Nat) (hx : 
           rw [updateEnv_ne _ _ (by dsimp only [l1]; omega), updateEnv_ne _ _ (by dsimp only [l2]; omega)]
           exact hBl y hy ρ L hC
         have hV' := evalSub_maxVar_ld s1lq s2lq ρ L spec.lenTerm fun y hy => hBlq y
-          (by dsimp only [LayeredDagSpec.lenTerm, NumTerm.maxVar] at hy; omega)
+          (Nat.le_trans hy (lenTerm_maxVar_le spec))
         have hW' := evalSub_maxVar_ld s1lq s2lq ρ L spec.widthTerm fun y hy => hBlq y (by omega)
         have hx' : evalSub s1lq ρ L (.var x) = evalSub s2lq ρ L s := by
           rw [evalSub_upd2_fresh_id l2 (l2 + 1) (t := s) (by dsimp only [l2]; omega) (by dsimp only [l2]; omega) ]
@@ -1292,7 +1340,7 @@ private theorem ldagInv_shape (spec : LayeredDagSpec) (R : Nat) (x : Nat) (hx : 
       dsimp only [s1q, s2q]
       rw [updateEnv_ne _ _ (by dsimp only [q1, LayeredDagSpec.lenTerm, NumTerm.maxVar] at hy ⊢; omega), updateEnv_ne
         _ _ (by dsimp only [q2, LayeredDagSpec.lenTerm, NumTerm.maxVar] at hy ⊢; omega) ]
-      exact hBase y (by dsimp only [LayeredDagSpec.lenTerm, NumTerm.maxVar] at hy; omega) ρ L hC
+      exact hBase y (Nat.le_trans hy (lenTerm_maxVar_le spec)) ρ L hC
     have hx' : evalSub s1q ρ L (.var x) = evalSub s2q ρ L s := by
       rw [evalSub_upd1_fresh q2 (t := s) (by dsimp only [q2]; omega)]
       dsimp only [s1q, s1, evalSub, NumTerm.evalLen]
@@ -1335,7 +1383,7 @@ private theorem ldagInv_shape (spec : LayeredDagSpec) (R : Nat) (x : Nat) (hx : 
       (by dsimp only [notOcc]; omega) (by dsimp only [notOcc]; omega) (by dsimp only [notOcc]; omega) hBlq hx' hl'
       hq')
     have hV' := evalSub_maxVar_ld s1lq s2lq ρ L spec.lenTerm fun y hy => hBlq y
-      (by dsimp only [LayeredDagSpec.lenTerm, NumTerm.maxVar] at hy; omega) ρ L hC
+      (Nat.le_trans hy (lenTerm_maxVar_le spec)) ρ L hC
     have hW' := evalSub_maxVar_ld s1lq s2lq ρ L spec.widthTerm fun y hy => hBlq y (by omega) ρ L hC
     have hxe := hx' ρ L hC; have hle := hl' ρ L hC; have hqe := hq' ρ L hC
     dsimp only [LayeredDagSpec.nodeIdx, evalSub, NumTerm.evalLen] at hV' hW' hxe hle hqe ⊢
@@ -1441,7 +1489,7 @@ private def v0_ldag_inv_use_step (spec : LayeredDagSpec) (R : Nat) (dTerm lTerm 
       (by dsimp +zetaDelta only [notOcc]; omega) (notOcc_of_lt (by dsimp +zetaDelta only []; omega))
       (by dsimp +zetaDelta only [notOcc]; omega) (by dsimp +zetaDelta only [notOcc]; omega) hB hd hl hq)
     have hV := evalSub_maxVar_ld s1 s2 ρ L spec.lenTerm fun y hy => hB y
-      (by dsimp only [LayeredDagSpec.lenTerm, NumTerm.maxVar] at hy; omega) ρ L hC
+      (Nat.le_trans hy (lenTerm_maxVar_le spec)) ρ L hC
     have hW := evalSub_maxVar_ld s1 s2 ρ L spec.widthTerm fun y hy => hB y (by omega) ρ L hC
     have hde := hd ρ L hC; have hle := hl ρ L hC; have hqe := hq ρ L hC
     dsimp only [LayeredDagSpec.nodeIdx, evalSub, NumTerm.evalLen] at hV hW hde hle hqe ⊢; rw [hV, hW, hde, hle, hqe]
@@ -1462,7 +1510,7 @@ private def v0_ldag_inv_use_step (spec : LayeredDagSpec) (R : Nat) (dTerm lTerm 
       (notOcc_of_lt (by dsimp +zetaDelta only []; omega)) (notOcc_of_lt (by omega)) (by dsimp only [notOcc]; omega)
       (notOcc_of_lt (by omega)) hB hd hl hq)
     have hV := evalSub_maxVar_ld s1 NumTerm.var ρ L spec.lenTerm fun y hy => hB y
-      (by dsimp only [LayeredDagSpec.lenTerm, NumTerm.maxVar] at hy; omega) ρ L hC
+      (Nat.le_trans hy (lenTerm_maxVar_le spec)) ρ L hC
     have hW := evalSub_maxVar_ld s1 NumTerm.var ρ L spec.widthTerm fun y hy => hB y (by omega) ρ L hC
     have hde := hd ρ L hC; have hle := hl ρ L hC; have hqe := hq ρ L hC
     dsimp only [LayeredDagSpec.nodeIdx, evalSub, NumTerm.evalLen] at hV hW hde hle hqe ⊢; rw [hV, hW, hde, hle, hqe]
@@ -1503,11 +1551,7 @@ private def v0_ldag_inv_base (spec : LayeredDagSpec) (E R idxVar : Nat) : V0ExtP
     let vT := spec.nodeIdx (.var l) (.var q)
     refine v0Cut1 (.lt vT spec.lenTerm) (v0A2 (.lt (.var l) (.add spec.layersTerm .one)) (.lt (.var q)
       spec.widthTerm) (.lt vT spec.lenTerm)
-        rfl rfl rfl fun ρ L h1 h2 => by
-          dsimp only [satArithAtomP, vT, LayeredDagSpec.nodeIdx, LayeredDagSpec.lenTerm, NumTerm.evalLen] at h1 h2 ⊢
-          have hm := Nat.mul_le_mul_right (spec.widthTerm.evalLen ρ L)
-            (show ρ l + 1 ≤ spec.layersTerm.evalLen ρ L + 1 by omega)
-          rw [Nat.add_mul, Nat.one_mul] at hm; omega) ?_
+        rfl rfl rfl fun ρ L h1 h2 => nodeIdx0_lt_lenTerm_arith h1 h2) ?_
     refine v0Cut1 (.mem vT R) (v0MemTransfer R (.add (.mul .zero spec.lenTerm) vT) vT
         (v0ATrue (.eq (.add (.mul .zero spec.lenTerm) vT) vT) rfl fun _ _ => by
           dsimp only [satArithAtomP, NumTerm.evalLen]; simp)
@@ -1531,11 +1575,8 @@ private def v0_ldag_inv_base (spec : LayeredDagSpec) (E R idxVar : Nat) : V0ExtP
         (fun _ _ _ => by dsimp only [evalSub, NumTerm.evalLen]; rw [updateEnv_same]; rfl))
       fun q _ => ?_
     refine v0Cut1 (.lt (.var q) spec.lenTerm)
-      (v0A1 (.lt (.var q) spec.widthTerm) (.lt (.var q) spec.lenTerm) rfl rfl fun ρ L h1 => by
-        dsimp only [satArithAtomP, LayeredDagSpec.lenTerm, NumTerm.evalLen] at h1 ⊢
-        have hm := Nat.mul_le_mul_right (spec.widthTerm.evalLen ρ L)
-          (show 1 ≤ spec.layersTerm.evalLen ρ L + 1 by omega)
-        rw [Nat.one_mul] at hm; omega) ?_
+      (v0A1 (.lt (.var q) spec.widthTerm) (.lt (.var q) spec.lenTerm) rfl rfl fun ρ L h1 =>
+        width_lt_lenTerm_arith h1) ?_
     refine v0Cut1 ((SigmaB0Form.mem (.var q) R).iff (.eq (.var q) .zero))
       (v0W (ld_conn_base E R spec.lenTerm spec.layersTerm (.var q)) (by v0m) (by v0m)) ?_
     refine v0Cut1 ((SigmaB0Form.mem (.add (.mul .zero spec.lenTerm) (.var q)) R).iff (.mem (.var q) R)) (v0Cut1 (.eq
@@ -1570,7 +1611,7 @@ private def v0_ldag_inv_base (spec : LayeredDagSpec) (E R idxVar : Nat) : V0ExtP
           (by dsimp +zetaDelta only [notOcc]; omega) (Nat.ne_of_gt hl) (by dsimp +zetaDelta only [notOcc]; omega)
           (by dsimp +zetaDelta only [notOcc]; omega) hB (fun _ _ _ => rfl) hl' hq')
         have hV := evalSub_maxVar_ld s1 s2 ρ L spec.lenTerm fun y hy => hB y
-          (by dsimp only [LayeredDagSpec.lenTerm, NumTerm.maxVar] at hy; omega) ρ L hC
+          (Nat.le_trans hy (lenTerm_maxVar_le spec)) ρ L hC
         have hW := evalSub_maxVar_ld s1 s2 ρ L spec.widthTerm fun y hy => hB y (by omega) ρ L hC
         have hle := hl' ρ L hC; have hqe := hq' ρ L hC
         dsimp only [LayeredDagSpec.nodeIdx, evalSub, NumTerm.evalLen] at hV hW hle hqe ⊢
@@ -1579,7 +1620,7 @@ private def v0_ldag_inv_base (spec : LayeredDagSpec) (E R idxVar : Nat) : V0ExtP
         dsimp only [satArithAtomP, NumTerm.evalLen] at h; omega
 
 private def v0_ldag_inv_freeze (spec : LayeredDagSpec) (E R idxVar : Nat) (hidx : spec.baseVar + 3 < idxVar) (z :
-  Nat) (hz : spec.baseVar < z) (jTerm qTerm : NumTerm) : V0ExtProof [ldagCompE spec E idxVar, connForm E R
+  Nat) (_hz : spec.baseVar < z) (jTerm qTerm : NumTerm) : V0ExtProof [ldagCompE spec E idxVar, connForm E R
   spec.lenTerm spec.layersTerm, ldagInv spec R (.var z), .lt (.var z) spec.layersTerm, .lt jTerm (.add (.var z)
   .one), .lt qTerm spec.widthTerm] [(SigmaB0Form.mem (.add (.mul (.add (.var z) .one) spec.lenTerm) (spec.nodeIdx
   jTerm qTerm)) R).iff
@@ -1618,9 +1659,12 @@ private def v0_ldag_inv_freeze (spec : LayeredDagSpec) (E R idxVar : Nat) (hidx 
     refine v0Cut1 (.lt (.var jp) spec.layersTerm) (v0A2 (.lt (.var jp) (.var z)) (.lt (.var z) spec.layersTerm)
         (.lt (.var jp) spec.layersTerm) rfl rfl rfl fun ρ L h1 h2 => by
           dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega) ?_
-    let pVar := jp + 1
-    have hpVar : max spec.baseVar (max (NumTerm.var z).maxVar (max (NumTerm.var jp).maxVar qTerm.maxVar)) < pVar := by
-      dsimp only [pVar, NumTerm.maxVar] at hjp ⊢; omega
+    let pVar := jp + 1; have hjpL := Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hjp
+    have hpVar : max spec.baseVar (max (NumTerm.var z).maxVar (max (NumTerm.var jp).maxVar qTerm.maxVar)) < pVar :=
+      Nat.lt_succ_of_le (Nat.max_le.mpr ⟨Nat.le_of_lt (Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hjpL),
+        Nat.max_le.mpr ⟨Nat.le_of_lt (Nat.lt_of_le_of_lt (le_maxR (Nat.le_max_left _ _)) hjpL),
+          Nat.max_le.mpr ⟨Nat.le_refl _,
+            Nat.le_of_lt (Nat.lt_of_le_of_lt (le_maxR (le_maxR (Nat.le_max_right _ _))) hjpL)⟩⟩⟩)
     let vP := spec.nodeIdx (.add (.var jp) .one) qTerm
     let a1 := NumTerm.add (.mul (.add (.var z) .one) spec.lenTerm) (spec.nodeIdx jTerm qTerm)
     let a2 := NumTerm.add (.mul (.add (.var z) .one) spec.lenTerm) vP
@@ -1659,40 +1703,39 @@ private def v0_ldag_inv_step (spec : LayeredDagSpec) (E R idxVar : Nat) (hidx : 
     (v0W (.ax (.le (.var z) spec.layersTerm)) (by v0m) (by v0m)) ) ?_
   refine .andR _ _ ?_ (.andR _ _ ?_ ?_)
   · -- Clause 1: ldagInvZeroAbove at z + 1
-    let lv := max spec.baseVar z1.maxVar + 1; let qv := lv + 1
+    let lv := max spec.baseVar z1.maxVar + 1; let qv := lv + 1; have hlv_qv : lv < qv := Nat.lt_succ_self _
+    have hB_lv : spec.baseVar < lv := Nat.lt_succ_of_le (Nat.le_max_left _ _)
+    have hz1_lv : z1.maxVar < lv := Nat.lt_succ_of_le (Nat.le_max_right _ _)
+    have hV_lv : spec.lenTerm.maxVar < lv := Nat.lt_of_le_of_lt (lenTerm_maxVar_le spec) hB_lv
+    have hW_lv : spec.widthTerm.maxVar < lv := Nat.lt_of_le_of_lt spec.width_le hB_lv
     refine ldBAllIntroBnd lv (.add spec.layersTerm .one) (.imp (.lt z1 (.var lv)) (.bAll qv spec.widthTerm (.neg
       (.mem (.add (.mul z1 spec.lenTerm) (spec.nodeIdx (.var lv) (.var qv))) R)))) qv (fun l => .imp (.lt z1 (.var
       l)) (.bAll qv spec.widthTerm (.neg (.mem (.add (.mul z1 spec.lenTerm) (spec.nodeIdx (.var l) (.var qv))) R))))
       (fun l hl => sameShape_imp
         (fun ρ L _ => by
           dsimp only [z1, evalSub, NumTerm.evalLen]
-          rw [updateEnv_ne _ _ (by dsimp only [lv, z1, NumTerm.maxVar]; omega), updateEnv_same]; rfl)
-        ⟨fun ρ L _ => evalSub_upd1_fresh lv (t := spec.widthTerm) (by dsimp only [lv]; omega) (.var l) ρ L,
+          rw [updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt (Nat.le_max_left z 0) hz1_lv)),
+            updateEnv_same]; rfl)
+        ⟨fun ρ L _ => evalSub_upd1_fresh lv hW_lv (.var l) ρ L,
          fun sq => ⟨rfl, fun ρ L _ => by
-          have hz1 := evalSub_upd2_fresh_id lv qv (t := z1) (by dsimp only [lv]; omega)
-            (by dsimp only [qv, lv]; omega) (.var l) sq ρ L
-          have hV1 := evalSub_upd2_fresh_id lv qv (t := spec.lenTerm)
-            (by dsimp only [LayeredDagSpec.lenTerm, NumTerm.maxVar, lv]; omega)
-            (by dsimp only [LayeredDagSpec.lenTerm, NumTerm.maxVar, qv, lv]; omega) (.var l) sq ρ L
-          have hW1 := evalSub_upd2_fresh_id lv qv (t := spec.widthTerm) (by dsimp only [lv]; omega)
-            (by dsimp only [qv, lv]; omega) (.var l) sq ρ L
-          have hz2 := evalSub_upd1_fresh qv (t := z1) (by dsimp only [qv, lv]; omega) sq ρ L
-          have hV2 := evalSub_upd1_fresh qv (t := spec.lenTerm)
-            (by dsimp only [LayeredDagSpec.lenTerm, NumTerm.maxVar, qv, lv]; omega) sq ρ L
-          have hW2 := evalSub_upd1_fresh qv (t := spec.widthTerm) (by dsimp only [qv, lv]; omega) sq ρ L
+          have hz1 := evalSub_upd2_fresh_id lv qv hz1_lv (Nat.lt_trans hz1_lv hlv_qv) (.var l) sq ρ L
+          have hV1 := evalSub_upd2_fresh_id lv qv hV_lv (Nat.lt_trans hV_lv hlv_qv) (.var l) sq ρ L
+          have hW1 := evalSub_upd2_fresh_id lv qv hW_lv (Nat.lt_trans hW_lv hlv_qv) (.var l) sq ρ L
+          have hz2 := evalSub_upd1_fresh qv (Nat.lt_trans hz1_lv hlv_qv) sq ρ L
+          have hV2 := evalSub_upd1_fresh qv (Nat.lt_trans hV_lv hlv_qv) sq ρ L
+          have hW2 := evalSub_upd1_fresh qv (Nat.lt_trans hW_lv hlv_qv) sq ρ L
           dsimp only [z1, LayeredDagSpec.nodeIdx, evalSub, NumTerm.evalLen] at hz1 hV1 hW1 hz2 hV2 hW2 ⊢
-          rw [hz1, hV1, hW1, hz2, hV2, hW2, updateEnv_ne _ _ (by dsimp +zetaDelta only []; omega), updateEnv_same,
+          rw [hz1, hV1, hW1, hz2, hV2, hW2, updateEnv_ne _ _ (Nat.ne_of_lt hlv_qv), updateEnv_same,
             updateEnv_ne _ _ (Nat.ne_of_gt hl), updateEnv_same, updateEnv_same]⟩⟩)
       fun l hl => v0ImpR _ _ (ldBAllIntroBnd qv spec.widthTerm (.neg (.mem (.add (.mul z1 spec.lenTerm)
         (spec.nodeIdx (.var l) (.var qv))) R)) l (fun q => .neg (.mem (.add (.mul z1 spec.lenTerm) (spec.nodeIdx
         (.var l) (.var q))) R))
         (fun q hq => ⟨rfl, fun ρ L _ => by
-          have hV := evalSub_upd1_fresh qv (t := spec.lenTerm)
-            (by dsimp only [LayeredDagSpec.lenTerm, NumTerm.maxVar, qv, lv]; omega) (.var q) ρ L
-          have hW := evalSub_upd1_fresh qv (t := spec.widthTerm) (by dsimp only [qv, lv]; omega) (.var q) ρ L
+          have hV := evalSub_upd1_fresh qv (Nat.lt_trans hV_lv hlv_qv) (.var q) ρ L
+          have hW := evalSub_upd1_fresh qv (Nat.lt_trans hW_lv hlv_qv) (.var q) ρ L
           dsimp only [z1, LayeredDagSpec.nodeIdx, evalSub, NumTerm.evalLen] at hV hW ⊢
-          rw [hV, hW, updateEnv_ne _ _ (by dsimp +zetaDelta only [NumTerm.maxVar]; omega), updateEnv_ne _ _
-            (Nat.ne_of_gt hl), updateEnv_same]; rfl⟩)
+          rw [hV, hW, updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_trans (Nat.lt_of_le_of_lt (Nat.le_max_left z 0) hz1_lv)
+            hlv_qv)), updateEnv_ne _ _ (Nat.ne_of_gt hl), updateEnv_same]; rfl⟩)
         fun q hq => .negR _ ?_)
     refine v0SubElim .one (.var l) (max z q)
       (v0A1 (.lt z1 (.var l)) (.le .one (.var l)) rfl rfl fun ρ L h1 => by
@@ -1713,10 +1756,13 @@ private def v0_ldag_inv_step (spec : LayeredDagSpec) (E R idxVar : Nat) (hidx : 
     refine v0Cut1 (.lt (.var lp) (.add spec.layersTerm .one)) (v0A1 (.lt (.var lp) spec.layersTerm) (.lt (.var lp)
       (.add spec.layersTerm .one))
         rfl rfl fun ρ L h1 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 ⊢; omega) ?_
-    let pVar := lp + 1; have hpVar : max spec.baseVar
-        (max (NumTerm.var z).maxVar (max (NumTerm.var lp).maxVar (NumTerm.var q).maxVar)) < pVar := by
-      have hzq : max z q < lp := Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hlp
-      dsimp only [pVar, NumTerm.maxVar]; omega
+    let pVar := lp + 1; have hzq : max z q < lp := Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hlp
+    have hB_lp : spec.baseVar < lp := by dsimp only [lv, qv] at hl; omega
+    have hpVar : max spec.baseVar
+        (max (NumTerm.var z).maxVar (max (NumTerm.var lp).maxVar (NumTerm.var q).maxVar)) < pVar :=
+      Nat.lt_succ_of_le (Nat.max_le.mpr ⟨Nat.le_of_lt hB_lp, Nat.max_le.mpr
+        ⟨Nat.le_of_lt (Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hzq),
+         Nat.max_le.mpr ⟨Nat.le_refl _, Nat.le_of_lt (Nat.lt_of_le_of_lt (Nat.le_max_right _ _) hzq)⟩⟩⟩)
     let vP := spec.nodeIdx (.add (.var lp) .one) (.var q)
     refine v0Cut1 (.mem (.add (.mul z1 spec.lenTerm) vP) R) (v0MemTransfer R (.add (.mul z1 spec.lenTerm)
       (spec.nodeIdx (.var l) (.var q))) (.add (.mul z1 spec.lenTerm) vP) (v0A1 (.eq (.var l) (.add .one (.var lp)))
@@ -1740,21 +1786,7 @@ private def v0_ldag_inv_step (spec : LayeredDagSpec) (E R idxVar : Nat) (hidx : 
       refine ldBExElimBnd pVar spec.widthTerm (.and (.mem (.add (.mul (.var z) spec.lenTerm) (spec.nodeIdx (.var lp)
         (.var pVar))) R) (spec.step (.var lp) (.var pVar) (.var q))) pVar (fun p => .and (.mem (.add (.mul (.var z)
         spec.lenTerm) (spec.nodeIdx (.var lp) (.var p))) R) (spec.step (.var lp) (.var p) (.var q)))
-        (fun p _ => by
-          set s1 := updateEnv NumTerm.var pVar (.var p); have hB : ∀ y ≤ spec.baseVar, ∀ ρ L, satArithList [] ρ L →
-              (s1 y).evalLen ρ L = (NumTerm.var y).evalLen ρ L := fun y hy ρ L _ => by
-            dsimp only [s1]; rw [updateEnv_ne _ _ (by omega)]
-          refine ⟨⟨rfl, fun ρ L hC => ?_⟩, spec.step_shape [] s1 NumTerm.var _ _ _ _ _ _ hB
-            (fun ρ L _ => by
-              dsimp only [s1, evalSub, NumTerm.evalLen]
-              rw [updateEnv_ne _ _ (by dsimp only [pVar]; omega)]; rfl)
-            (fun ρ L _ => by dsimp only [s1, evalSub, NumTerm.evalLen]; rw [updateEnv_same]; rfl)
-            (fun ρ L _ => by dsimp only [s1, evalSub, NumTerm.evalLen]; rw [updateEnv_ne _ _ (by omega)]; rfl)⟩
-          have hV := evalSub_maxVar_ld s1 NumTerm.var ρ L spec.lenTerm fun y hy => hB y
-            (by dsimp only [LayeredDagSpec.lenTerm, NumTerm.maxVar] at hy; omega) ρ L hC
-          have hW := evalSub_maxVar_ld s1 NumTerm.var ρ L spec.widthTerm fun y hy => hB y (by omega) ρ L hC
-          dsimp only [LayeredDagSpec.nodeIdx, evalSub, NumTerm.evalLen, s1] at hV hW ⊢
-          rw [hV, hW, updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by dsimp only [pVar]; omega), updateEnv_same]; rfl)
+        (fun p _ => ldag_mem_step_shape_lt spec R (.var z) (.var lp) (.var q) pVar p hpVar)
         fun p _ => v0SwapL _ _ (v0AndL _ _ ?_)
       refine v0Cut1 (.neg (.mem (.add (.mul (.var z) spec.lenTerm) (spec.nodeIdx (.var lp) (.var p))) R))
         (v0W (v0_ldag_inv_use_zeroAbove spec R (.var z) (.var lp) (.var p)) (by v0m) (by v0m)) (v0W (buildV0ExtTT
@@ -1762,14 +1794,16 @@ private def v0_ldag_inv_step (spec : LayeredDagSpec) (E R idxVar : Nat) (hidx : 
         (.atom 0)] [] rfl) (by v0m) (by v0m) )
   · -- Clause 2: ldagInvBase at z + 1
     let qv := max spec.baseVar z1.maxVar + 1
+    have hV_qv : spec.lenTerm.maxVar < qv :=
+      Nat.lt_of_le_of_lt (lenTerm_maxVar_le spec) (Nat.lt_succ_of_le (Nat.le_max_left _ _))
+    have hz_qv : z < qv := Nat.lt_of_le_of_lt (Nat.le_max_left z 0) (Nat.lt_succ_of_le (Nat.le_max_right _ _))
     refine ldBAllIntroBnd qv spec.widthTerm ((SigmaB0Form.mem (.add (.mul z1 spec.lenTerm) (.var qv)) R).iff (.eq
       (.var qv) .zero)) qv (fun q => (SigmaB0Form.mem (.add (.mul z1 spec.lenTerm) (.var q)) R).iff (.eq (.var q)
       .zero))
       (fun q _ => sameShape_iff ⟨rfl, fun ρ L _ => by
-          have hV := evalSub_upd1_fresh qv (t := spec.lenTerm)
-            (by dsimp only [LayeredDagSpec.lenTerm, NumTerm.maxVar, qv]; omega) (.var q) ρ L
+          have hV := evalSub_upd1_fresh qv hV_qv (.var q) ρ L
           dsimp only [z1, evalSub, NumTerm.evalLen] at hV ⊢
-          rw [hV, updateEnv_ne _ _ (by dsimp only [qv, z1, NumTerm.maxVar]; omega), updateEnv_same]; rfl⟩
+          rw [hV, updateEnv_ne _ _ (Nat.ne_of_lt hz_qv), updateEnv_same]; rfl⟩
         (fun _ _ _ => by dsimp only [evalSub, NumTerm.evalLen]; rw [updateEnv_same]; rfl))
       fun q _ => ?_
     refine v0Cut1 (ldagInvBase spec R (.var z)) (v0W (.andL₂ _ _ (.andL₁ _ _ (.ax (ldagInvBase spec R (.var z)))))
@@ -1783,75 +1817,92 @@ private def v0_ldag_inv_step (spec : LayeredDagSpec) (E R idxVar : Nat) (hidx : 
       (by v0m)
   · -- Clause 3: ldagInvStep at z + 1
     let lv := max spec.baseVar z1.maxVar + 1; let qv := lv + 1; let pv := qv + 1
+    have hlv_qv : lv < qv := Nat.lt_succ_self _
+    have hqv_pv : qv < pv := Nat.lt_succ_self _; have hlv_pv : lv < pv := Nat.lt_trans hlv_qv hqv_pv
+    have hB_lv : spec.baseVar < lv := Nat.lt_succ_of_le (Nat.le_max_left _ _)
+    have hz1_lv : z1.maxVar < lv := Nat.lt_succ_of_le (Nat.le_max_right _ _)
+    have hz_lv : z < lv := Nat.lt_of_le_of_lt (Nat.le_max_left z 0) hz1_lv
+    have hV_lv : spec.lenTerm.maxVar < lv := Nat.lt_of_le_of_lt (lenTerm_maxVar_le spec) hB_lv
+    have hW_lv : spec.widthTerm.maxVar < lv := Nat.lt_of_le_of_lt spec.width_le hB_lv
     refine ldBAllIntroBnd lv z1 (.bAll qv spec.widthTerm (.iff (.mem (.add (.mul z1 spec.lenTerm) (spec.nodeIdx
       (.add (.var lv) .one) (.var qv))) R) (ldagStepEx spec R z1 (.var lv) (.var qv) pv))) pv (fun l => .bAll qv
       spec.widthTerm (.iff (.mem (.add (.mul z1 spec.lenTerm) (spec.nodeIdx (.add (.var l) .one) (.var qv))) R)
-      (ldagStepEx spec R z1 (.var l) (.var qv) pv))) (fun l hl => ⟨fun ρ L _ => evalSub_upd1_fresh lv (t :=
-      spec.widthTerm) (by dsimp only [lv]; omega) (.var l) ρ L,
+      (ldagStepEx spec R z1 (.var l) (.var qv) pv))) (fun l hl =>
+        have hB_l : spec.baseVar < l := Nat.lt_trans hB_lv (Nat.lt_trans hlv_pv hl)
+        have hz_l : z < l := Nat.lt_trans hz_lv (Nat.lt_trans hlv_pv hl)
+        have hz1_l : z1.maxVar < l := Nat.lt_trans hz1_lv (Nat.lt_trans hlv_pv hl)
+        ⟨fun ρ L _ => evalSub_upd1_fresh lv hW_lv (.var l) ρ L,
        fun sq => by
         set s1 := updateEnv (updateEnv NumTerm.var lv (.var l)) qv sq; set s2 := updateEnv NumTerm.var qv sq
         have hB : ∀ y ≤ spec.baseVar, ∀ ρ L, satArithList [] ρ L →
             (s1 y).evalLen ρ L = (s2 y).evalLen ρ L := fun y hy ρ L _ => by
           dsimp only [s1, s2]
-          simp only [updateEnv_ne _ _ (show y ≠ qv by dsimp only [qv, lv]; omega), updateEnv_ne _ _
-            (show y ≠ lv by dsimp only [lv]; omega) ]
+          simp only [updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy (Nat.lt_trans hB_lv hlv_qv))),
+            updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hB_lv))]
         have hz1 : ∀ ρ L, satArithList [] ρ L → evalSub s1 ρ L z1 = evalSub s2 ρ L z1 := fun ρ L _ => by
-          rw [evalSub_upd2_fresh_id lv qv (t := z1) (by dsimp only [lv]; omega) (by dsimp only [qv, lv]; omega) ,
-            evalSub_upd1_fresh qv (t := z1) (by dsimp only [qv, lv]; omega) ]
+          rw [evalSub_upd2_fresh_id lv qv hz1_lv (Nat.lt_trans hz1_lv hlv_qv),
+            evalSub_upd1_fresh qv (Nat.lt_trans hz1_lv hlv_qv)]
         have hl' : ∀ ρ L, satArithList [] ρ L → evalSub s1 ρ L (.var lv) = evalSub s2 ρ L (.var l) :=
           fun ρ L _ => by
             dsimp only [s1, s2, evalSub, NumTerm.evalLen]
-            rw [updateEnv_ne _ _ (by dsimp +zetaDelta only []; omega), updateEnv_same, updateEnv_ne _ _
-              (by dsimp +zetaDelta only [] at hl ⊢; omega) ]
+            rw [updateEnv_ne _ _ (Nat.ne_of_lt hlv_qv), updateEnv_same,
+              updateEnv_ne _ _ (Nat.ne_of_gt (Nat.lt_trans hqv_pv hl))]
         have hq' : ∀ ρ L, satArithList [] ρ L → evalSub s1 ρ L (.var qv) = evalSub s2 ρ L (.var qv) :=
           fun ρ L _ => by dsimp only [s1, s2, evalSub, NumTerm.evalLen]; rw [updateEnv_same, updateEnv_same]
         refine sameShape_iff ⟨rfl, fun ρ L hC => ?_⟩ (ldagStepEx_shape spec R s1 s2 z1 z1 (.var lv) (.var l) (.var
-          qv) (.var qv) pv pv (by dsimp +zetaDelta only [NumTerm.maxVar]; omega)
-          (by dsimp +zetaDelta only [NumTerm.maxVar]; omega)
-          (notOcc_of_lt (by dsimp +zetaDelta only [NumTerm.maxVar]; omega))
-          (notOcc_of_lt (by dsimp +zetaDelta only [NumTerm.maxVar]; omega))
-          (by dsimp +zetaDelta only [notOcc]; omega) (Nat.ne_of_gt hl) (by dsimp +zetaDelta only [notOcc]; omega)
-          (by dsimp +zetaDelta only [notOcc]; omega) hB hz1 hl' hq')
-        have hV := evalSub_maxVar_ld s1 s2 ρ L spec.lenTerm fun y hy => hB y
-          (by dsimp only [LayeredDagSpec.lenTerm, NumTerm.maxVar] at hy; omega) ρ L hC
-        have hW := evalSub_maxVar_ld s1 s2 ρ L spec.widthTerm fun y hy => hB y (by omega) ρ L hC
+          qv) (.var qv) pv pv (Nat.lt_trans hB_lv hlv_pv) (Nat.lt_trans hB_lv hlv_pv)
+          ⟨Nat.ne_of_lt (Nat.lt_trans hz_lv hlv_pv), trivial⟩
+          ⟨Nat.ne_of_lt (Nat.lt_trans hz_lv hlv_pv), trivial⟩
+          (Nat.ne_of_lt hlv_pv) (Nat.ne_of_gt hl) (Nat.ne_of_lt hqv_pv) (Nat.ne_of_lt hqv_pv) hB hz1 hl' hq')
+        have hV := evalSub_maxVar_ld s1 s2 ρ L spec.lenTerm
+          fun y hy => hB y (Nat.le_trans hy (lenTerm_maxVar_le spec)) ρ L hC
+        have hW := evalSub_maxVar_ld s1 s2 ρ L spec.widthTerm
+          fun y hy => hB y (Nat.le_trans hy spec.width_le) ρ L hC
         have hze := hz1 ρ L hC; have hle := hl' ρ L hC; have hqe := hq' ρ L hC
         dsimp only [z1, LayeredDagSpec.nodeIdx, evalSub, NumTerm.evalLen] at hV hW hze hle hqe ⊢
         rw [hV, hW, hze, hle, hqe]⟩)
-      fun l hl => ldBAllIntroBnd qv spec.widthTerm ((SigmaB0Form.mem (.add (.mul z1 spec.lenTerm) (spec.nodeIdx
+      fun l hl =>
+        have hB_l : spec.baseVar < l := Nat.lt_trans hB_lv (Nat.lt_trans hlv_pv hl)
+        have hz_l : z < l := Nat.lt_trans hz_lv (Nat.lt_trans hlv_pv hl)
+        have hl1_l : l + 1 > pv := Nat.lt_trans hl (Nat.lt_succ_self l)
+        ldBAllIntroBnd qv spec.widthTerm ((SigmaB0Form.mem (.add (.mul z1 spec.lenTerm) (spec.nodeIdx
         (.add (.var l) .one) (.var qv))) R).iff (ldagStepEx spec R z1 (.var l) (.var qv) pv)) (l + 1) (fun q =>
         (SigmaB0Form.mem (.add (.mul z1 spec.lenTerm) (spec.nodeIdx (.add (.var l) .one) (.var q))) R).iff
         (ldagStepEx spec R z1 (.var l) (.var q) (l + 1)))
         (fun q hq => by
-          set s1 := updateEnv NumTerm.var qv (.var q); have hB : ∀ y ≤ spec.baseVar, ∀ ρ L, satArithList [] ρ L →
+          set s1 := updateEnv NumTerm.var qv (.var q)
+          have hB : ∀ y ≤ spec.baseVar, ∀ ρ L, satArithList [] ρ L →
               (s1 y).evalLen ρ L = (NumTerm.var y).evalLen ρ L := fun y hy ρ L _ => by
-            dsimp only [s1]; rw [updateEnv_ne _ _ (by dsimp only [qv, lv]; omega)]
+            dsimp only [s1]; rw [updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy (Nat.lt_trans hB_lv hlv_qv)))]
           have hz1 : ∀ ρ L, satArithList [] ρ L → evalSub s1 ρ L z1 = evalSub NumTerm.var ρ L z1 :=
-            fun ρ L _ => evalSub_upd1_fresh qv (t := z1) (by dsimp only [qv, lv]; omega) (.var q) ρ L
+            fun ρ L _ => evalSub_upd1_fresh qv (Nat.lt_trans hz1_lv hlv_qv) (.var q) ρ L
           have hl' : ∀ ρ L, satArithList [] ρ L → evalSub s1 ρ L (.var l) = evalSub NumTerm.var ρ L (.var l) :=
             fun ρ L _ => by
               dsimp only [s1, evalSub, NumTerm.evalLen]
-              rw [updateEnv_ne _ _ (by dsimp +zetaDelta only [] at hl ⊢; omega)]; rfl
+              rw [updateEnv_ne _ _ (Nat.ne_of_gt (Nat.lt_trans hqv_pv hl))]; rfl
           have hq' : ∀ ρ L, satArithList [] ρ L → evalSub s1 ρ L (.var qv) = evalSub NumTerm.var ρ L (.var q) :=
             fun ρ L _ => by dsimp only [s1, evalSub, NumTerm.evalLen]; rw [updateEnv_same]; rfl
           refine sameShape_iff ⟨rfl, fun ρ L hC => ?_⟩ (ldagStepEx_shape spec R s1 NumTerm.var z1 z1 (.var l) (.var
-            l) (.var qv) (.var q) pv (l + 1) (by dsimp +zetaDelta only [NumTerm.maxVar]; omega)
-            (by dsimp +zetaDelta only [NumTerm.maxVar] at hl ⊢; omega)
-            (notOcc_of_lt (by dsimp +zetaDelta only [NumTerm.maxVar]; omega))
-            (notOcc_of_lt (by dsimp +zetaDelta only [NumTerm.maxVar] at hl ⊢; omega)) (Nat.ne_of_gt hl)
-            (by dsimp only [notOcc]; omega) (by dsimp +zetaDelta only [notOcc]; omega) (Nat.ne_of_gt hq) hB hz1 hl'
-            hq')
-          have hV := evalSub_maxVar_ld s1 NumTerm.var ρ L spec.lenTerm fun y hy => hB y
-            (by dsimp only [LayeredDagSpec.lenTerm, NumTerm.maxVar] at hy; omega) ρ L hC
-          have hW := evalSub_maxVar_ld s1 NumTerm.var ρ L spec.widthTerm fun y hy => hB y (by omega) ρ L hC
+            l) (.var qv) (.var q) pv (l + 1) (Nat.lt_trans hB_lv hlv_pv) (Nat.lt_trans hB_l (Nat.lt_succ_self l))
+            ⟨Nat.ne_of_lt (Nat.lt_trans hz_lv hlv_pv), trivial⟩
+            ⟨Nat.ne_of_lt (Nat.lt_trans hz_l (Nat.lt_succ_self l)), trivial⟩
+            (Nat.ne_of_gt hl) (Nat.ne_of_lt (Nat.lt_succ_self l))
+            (Nat.ne_of_lt hqv_pv) (Nat.ne_of_gt hq) hB hz1 hl' hq')
+          have hV := evalSub_maxVar_ld s1 NumTerm.var ρ L spec.lenTerm
+            fun y hy => hB y (Nat.le_trans hy (lenTerm_maxVar_le spec)) ρ L hC
+          have hW := evalSub_maxVar_ld s1 NumTerm.var ρ L spec.widthTerm
+            fun y hy => hB y (Nat.le_trans hy spec.width_le) ρ L hC
           have hze := hz1 ρ L hC; have hle := hl' ρ L hC; have hqe := hq' ρ L hC
           dsimp only [z1, LayeredDagSpec.nodeIdx, evalSub, NumTerm.evalLen] at hV hW hze hle hqe ⊢
           rw [hV, hW, hze, hle, hqe])
         fun q hq => ?_
     -- Prove exP_z1 ↔ exP_z using freeze at layer l (< z + 1)
-    let pV := q + 1; have hpV : max spec.baseVar
-        (max (NumTerm.var z).maxVar (max (NumTerm.var l).maxVar (NumTerm.var q).maxVar)) < pV := by
-      dsimp +zetaDelta only [NumTerm.maxVar] at hl hq ⊢; omega
+    let pV := q + 1
+    have hB_q : spec.baseVar < q := Nat.lt_trans hB_l (Nat.lt_trans (Nat.lt_succ_self l) hq)
+    have hl_q : l < q := Nat.lt_trans (Nat.lt_succ_self l) hq; have hz_q : z < q := Nat.lt_trans hz_l hl_q
+    have hpV : max spec.baseVar (max (NumTerm.var z).maxVar (max (NumTerm.var l).maxVar (NumTerm.var q).maxVar)) < pV :=
+      Nat.lt_succ_of_le (Nat.max_le.mpr ⟨Nat.le_of_lt hB_q, Nat.max_le.mpr ⟨Nat.le_of_lt hz_q,
+        Nat.max_le.mpr ⟨Nat.le_of_lt hl_q, Nat.le_refl _⟩⟩⟩)
     let exZ := ldagStepEx spec R (.var z) (.var l) (.var q) pV
     let exZ1 := ldagStepEx spec R z1 (.var l) (.var q) (l + 1)
     have hexEq : V0ExtProof [.lt (.var q) spec.widthTerm, .lt (.var l) z1, ldagInv spec R (.var z), .lt (.var z)
@@ -1861,41 +1912,17 @@ private def v0_ldag_inv_step (spec : LayeredDagSpec) (E R idxVar : Nat) (hidx : 
       have hsh1 : ∀ p : Nat, SameArithShapeEnv [] (updateEnv NumTerm.var (l + 1) (.var p)) NumTerm.var (.and (.mem
         (.add (.mul z1 spec.lenTerm) (spec.nodeIdx (.var l) (.var (l + 1)))) R) (spec.step (.var l) (.var (l + 1))
         (.var q))) (.and (.mem (.add (.mul z1 spec.lenTerm) (spec.nodeIdx (.var l) (.var p))) R)
-              (spec.step (.var l) (.var p) (.var q))) := fun p => by
-        set s1 := updateEnv NumTerm.var (l + 1) (.var p); have hB : ∀ y ≤ spec.baseVar, ∀ ρ L, satArithList [] ρ L →
-            (s1 y).evalLen ρ L = (NumTerm.var y).evalLen ρ L := fun y hy ρ L _ => by
-          dsimp only [s1]; rw [updateEnv_ne _ _ (by dsimp +zetaDelta only [NumTerm.maxVar] at hl; omega)]
-        refine ⟨⟨rfl, fun ρ L hC => ?_⟩, spec.step_shape [] s1 NumTerm.var _ _ _ _ _ _ hB
-          (fun ρ L _ => by dsimp only [s1, evalSub, NumTerm.evalLen]; rw [updateEnv_ne _ _ (by omega)]; rfl)
-          (fun ρ L _ => by dsimp only [s1, evalSub, NumTerm.evalLen]; rw [updateEnv_same]; rfl)
-          (fun ρ L _ => by dsimp only [s1, evalSub, NumTerm.evalLen]; rw [updateEnv_ne _ _ (by omega)]; rfl) ⟩
-        have hV := evalSub_maxVar_ld s1 NumTerm.var ρ L spec.lenTerm fun y hy => hB y
-          (by dsimp only [LayeredDagSpec.lenTerm, NumTerm.maxVar] at hy; omega) ρ L hC
-        have hW := evalSub_maxVar_ld s1 NumTerm.var ρ L spec.widthTerm fun y hy => hB y (by omega) ρ L hC
-        dsimp only [z1, LayeredDagSpec.nodeIdx, evalSub, NumTerm.evalLen, s1] at hV hW ⊢
-        rw [hV, hW, updateEnv_ne _ _ (by dsimp +zetaDelta only [NumTerm.maxVar] at hl; omega), updateEnv_ne _ _
-          (by omega) , updateEnv_same]; rfl
+              (spec.step (.var l) (.var p) (.var q))) := fun p =>
+        ldag_mem_step_shape spec R z1 (.var l) (.var q) (l + 1) p
+          (by dsimp +zetaDelta only [NumTerm.maxVar] at hl; omega)
+          (by dsimp only [z1, notOcc]; refine ⟨Nat.ne_of_lt ?_, trivial⟩
+              dsimp +zetaDelta only [NumTerm.maxVar] at hl; omega)
+          (by dsimp only [notOcc]; omega) (Nat.ne_of_gt hq)
       have hsh2 : ∀ p : Nat, SameArithShapeEnv [] (updateEnv NumTerm.var pV (.var p)) NumTerm.var (.and (.mem (.add
         (.mul (.var z) spec.lenTerm) (spec.nodeIdx (.var l) (.var pV))) R) (spec.step (.var l) (.var pV) (.var q)))
         (.and (.mem (.add (.mul (.var z) spec.lenTerm) (spec.nodeIdx (.var l) (.var p))) R)
-              (spec.step (.var l) (.var p) (.var q))) := fun p => by
-        set s1 := updateEnv NumTerm.var pV (.var p); have hB : ∀ y ≤ spec.baseVar, ∀ ρ L, satArithList [] ρ L →
-            (s1 y).evalLen ρ L = (NumTerm.var y).evalLen ρ L := fun y hy ρ L _ => by
-          dsimp only [s1]; rw [updateEnv_ne _ _ (by dsimp +zetaDelta only [NumTerm.maxVar] at hl hq ⊢; omega)]
-        refine ⟨⟨rfl, fun ρ L hC => ?_⟩, spec.step_shape [] s1 NumTerm.var _ _ _ _ _ _ hB
-          (fun ρ L _ => by
-            dsimp only [s1, evalSub, NumTerm.evalLen]
-            rw [updateEnv_ne _ _ (by dsimp +zetaDelta only [] at hq ⊢; omega)]; rfl)
-          (fun ρ L _ => by dsimp only [s1, evalSub, NumTerm.evalLen]; rw [updateEnv_same]; rfl)
-          (fun ρ L _ => by
-            dsimp only [s1, evalSub, NumTerm.evalLen]
-            rw [updateEnv_ne _ _ (by dsimp +zetaDelta only []; omega)]; rfl)⟩
-        have hV := evalSub_maxVar_ld s1 NumTerm.var ρ L spec.lenTerm fun y hy => hB y
-          (by dsimp only [LayeredDagSpec.lenTerm, NumTerm.maxVar] at hy; omega) ρ L hC
-        have hW := evalSub_maxVar_ld s1 NumTerm.var ρ L spec.widthTerm fun y hy => hB y (by omega) ρ L hC
-        dsimp only [LayeredDagSpec.nodeIdx, evalSub, NumTerm.evalLen, s1] at hV hW ⊢
-        rw [hV, hW, updateEnv_ne _ _ (by dsimp +zetaDelta only [NumTerm.maxVar] at hl hq ⊢; omega), updateEnv_ne _ _
-          (by dsimp +zetaDelta only [] at hq ⊢; omega) , updateEnv_same]; rfl
+              (spec.step (.var l) (.var p) (.var q))) := fun p =>
+        ldag_mem_step_shape_lt spec R (.var z) (.var l) (.var q) pV p hpV
       refine v0IffR _ _ ?_ ?_
       · refine ldBExElimBnd (l + 1) spec.widthTerm (.and (.mem (.add (.mul z1 spec.lenTerm) (spec.nodeIdx (.var l)
           (.var (l + 1)))) R) (spec.step (.var l) (.var (l + 1)) (.var q))) pV (fun p => .and (.mem (.add (.mul z1
@@ -1988,12 +2015,9 @@ private def v0_ldag_derive (spec : LayeredDagSpec) (E R T idxE idxT : Nat) (hE :
       [.imp (.le spec.layersTerm spec.layersTerm) (ldagInv spec R spec.layersTerm)] :=
     v0IndClean x (fun d => .imp (.le d spec.layersTerm) (ldagInv spec R d)) spec.layersTerm
       (fun s => ldagInv_shape spec R x (by dsimp only [x]; omega) s) (v0_ldag_inv_base spec E R idxE)
-      (fun z hz => by
-        have hzb : spec.baseVar < z := by
-          have h1 : (SigmaB0Form.imp (.le (.var x) spec.layersTerm) (ldagInv spec R (.var x))).maxVar < z :=
-            Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hz
-          dsimp only [SigmaB0Form.imp, SigmaB0Form.maxVar, NumTerm.maxVar, x] at h1; omega
-        exact v0_ldag_inv_step spec E R idxE hE z hzb)
+      (fun z hz => v0_ldag_inv_step spec E R idxE hE z (Nat.lt_trans (Nat.lt_succ_self spec.baseVar)
+        (Nat.lt_of_le_of_lt (Nat.le_trans (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _))
+          (Nat.le_max_left _ _)) hz)))
   refine v0Cut1 (.imp (.le spec.layersTerm spec.layersTerm) (ldagInv spec R spec.layersTerm))
     (v0W hind (by v0m) (by v0m)) ?_
   refine v0Cut1 (ldagInv spec R spec.layersTerm) (v0ImpElim (.le spec.layersTerm spec.layersTerm) (ldagInv spec R
@@ -2012,11 +2036,8 @@ private def v0_ldag_derive (spec : LayeredDagSpec) (E R T idxE idxT : Nat) (hE :
         (fun _ _ _ => by dsimp only [evalSub, NumTerm.evalLen]; rw [updateEnv_same]; rfl))
       fun q _ => ?_
     refine v0Cut1 (.lt (.var q) spec.lenTerm)
-      (v0A1 (.lt (.var q) spec.widthTerm) (.lt (.var q) spec.lenTerm) rfl rfl fun ρ L h1 => by
-        dsimp only [satArithAtomP, LayeredDagSpec.lenTerm, NumTerm.evalLen] at h1 ⊢
-        have hm := Nat.mul_le_mul_right (spec.widthTerm.evalLen ρ L)
-          (show 1 ≤ spec.layersTerm.evalLen ρ L + 1 by omega)
-        rw [Nat.one_mul] at hm; omega) ?_
+      (v0A1 (.lt (.var q) spec.widthTerm) (.lt (.var q) spec.lenTerm) rfl rfl fun ρ L h1 =>
+        width_lt_lenTerm_arith h1) ?_
     refine v0Cut1 ((SigmaB0Form.mem (.var q) T).iff (.mem (.add (.mul spec.layersTerm spec.lenTerm) (.var q)) R))
       (v0W (v0_ldag_compT_use spec R T idxT hT (.var q)) (by v0m) (by v0m)) ?_
     refine v0Cut1 ((SigmaB0Form.mem (.add (.mul spec.layersTerm spec.lenTerm) (.var q)) R).iff (.eq (.var q) .zero))
@@ -2103,96 +2124,57 @@ private def v0_ldag_derive (spec : LayeredDagSpec) (E R T idxE idxT : Nat) (hE :
               (show l ≠ spec.baseVar + 3 by omega) , updateEnv_ne _ _ (show l ≠ l + 1 by omega) ]
             rw [hW])
         fun q hq => ?_
-    let vL1 := spec.nodeIdx (.add (.var l) .one) (.var q); let pV := q + 1; have hpV : max spec.baseVar
-        (max spec.layersTerm.maxVar (max (NumTerm.var l).maxVar (NumTerm.var q).maxVar)) < pV := by
-      dsimp +zetaDelta only [NumTerm.maxVar] at hl hq ⊢; omega
+    let vL1 := spec.nodeIdx (.add (.var l) .one) (.var q); let pV := q + 1
+    have hpV :
+        max spec.baseVar (max spec.layersTerm.maxVar (max (NumTerm.var l).maxVar (NumTerm.var q).maxVar)) < pV :=
+      Nat.lt_succ_of_le (Nat.max_le.mpr ⟨Nat.le_of_lt (Nat.lt_trans (by omega) hq),
+        Nat.max_le.mpr ⟨Nat.le_trans spec.layers_le (Nat.le_of_lt (Nat.lt_trans (by omega) hq)),
+          Nat.max_le.mpr ⟨Nat.le_of_lt (Nat.lt_trans (Nat.lt_succ_self l) hq), Nat.le_refl _⟩⟩⟩)
     let exR := ldagStepEx spec R spec.layersTerm (.var l) (.var q) pV
     let exT := SigmaB0Form.bEx (l + 1) spec.widthTerm (.and (.mem (spec.nodeIdx (.var l) (.var (l + 1))) T)
       (spec.step (.var l) (.var (l + 1)) (.var q)))
     refine v0Cut1 (.lt vL1 spec.lenTerm) (v0A2 (.lt (.var l) spec.layersTerm) (.lt (.var q) spec.widthTerm) (.lt vL1
-      spec.lenTerm)
-        rfl rfl rfl fun ρ L h1 h2 => by
-          dsimp only [satArithAtomP, vL1, LayeredDagSpec.nodeIdx, LayeredDagSpec.lenTerm, NumTerm.evalLen]
-            at h1 h2 ⊢
-          have hm := Nat.mul_le_mul_right (spec.widthTerm.evalLen ρ L)
-            (show ρ l + 1 + 1 ≤ spec.layersTerm.evalLen ρ L + 1 by omega)
-          rw [Nat.add_mul, Nat.one_mul] at hm; omega) ?_
+      spec.lenTerm) rfl rfl rfl fun ρ L h1 h2 => nodeIdx_lt_lenTerm_arith h1 h2) ?_
     refine v0Cut1 ((SigmaB0Form.mem vL1 T).iff (.mem (.add (.mul spec.layersTerm spec.lenTerm) vL1) R))
       (v0W (v0_ldag_compT_use spec R T idxT hT vL1) (by v0m) (by v0m)) ?_
     refine v0Cut1 ((SigmaB0Form.mem (.add (.mul spec.layersTerm spec.lenTerm) vL1) R).iff exR)
       (v0W (v0_ldag_inv_use_step spec R spec.layersTerm (.var l) (.var q) pV hpV) (by v0m) (by v0m)) ?_
     have hshT : ∀ p : Nat, SameArithShapeEnv [] (updateEnv NumTerm.var (l + 1) (.var p)) NumTerm.var (.and (.mem
       (spec.nodeIdx (.var l) (.var (l + 1))) T) (spec.step (.var l) (.var (l + 1)) (.var q)))
-          (.and (.mem (spec.nodeIdx (.var l) (.var p)) T) (spec.step (.var l) (.var p) (.var q))) := fun p => by
-      set s1 := updateEnv NumTerm.var (l + 1) (.var p); have hB : ∀ y ≤ spec.baseVar, ∀ ρ L, satArithList [] ρ L →
-          (s1 y).evalLen ρ L = (NumTerm.var y).evalLen ρ L := fun y hy ρ L _ => by
-        dsimp only [s1]; rw [updateEnv_ne _ _ (by omega)]
-      refine ⟨⟨rfl, fun ρ L hC => ?_⟩, spec.step_shape [] s1 NumTerm.var _ _ _ _ _ _ hB
-        (fun ρ L _ => by dsimp only [s1, evalSub, NumTerm.evalLen]; rw [updateEnv_ne _ _ (by omega)]; rfl)
-        (fun ρ L _ => by dsimp only [s1, evalSub, NumTerm.evalLen]; rw [updateEnv_same]; rfl)
-        (fun ρ L _ => by dsimp only [s1, evalSub, NumTerm.evalLen]; rw [updateEnv_ne _ _ (by omega)]; rfl) ⟩
-      have hW := evalSub_maxVar_ld s1 NumTerm.var ρ L spec.widthTerm fun y hy => hB y (by omega) ρ L hC
-      dsimp only [LayeredDagSpec.nodeIdx, evalSub, NumTerm.evalLen, s1] at hW ⊢
-      rw [hW, updateEnv_ne _ _ (by omega), updateEnv_same]; rfl
+          (.and (.mem (spec.nodeIdx (.var l) (.var p)) T) (spec.step (.var l) (.var p) (.var q))) := fun p =>
+      ldag_memT_step_shape spec T (.var l) (.var q) (l + 1) p (by omega)
+        (by dsimp only [notOcc]; omega) (Nat.ne_of_gt hq)
     have hshR : ∀ p : Nat, SameArithShapeEnv [] (updateEnv NumTerm.var pV (.var p)) NumTerm.var (.and (.mem (.add
       (.mul spec.layersTerm spec.lenTerm) (spec.nodeIdx (.var l) (.var pV))) R) (spec.step (.var l) (.var pV) (.var
       q))) (.and (.mem (.add (.mul spec.layersTerm spec.lenTerm) (spec.nodeIdx (.var l) (.var p))) R)
-            (spec.step (.var l) (.var p) (.var q))) := fun p => by
-      set s1 := updateEnv NumTerm.var pV (.var p); have hB : ∀ y ≤ spec.baseVar, ∀ ρ L, satArithList [] ρ L →
-          (s1 y).evalLen ρ L = (NumTerm.var y).evalLen ρ L := fun y hy ρ L _ => by
-        dsimp only [s1]; rw [updateEnv_ne _ _ (by dsimp +zetaDelta only [] at hl hq ⊢; omega)]
-      refine ⟨⟨rfl, fun ρ L hC => ?_⟩, spec.step_shape [] s1 NumTerm.var _ _ _ _ _ _ hB
-        (fun ρ L _ => by
-          dsimp only [s1, evalSub, NumTerm.evalLen]
-          rw [updateEnv_ne _ _ (by dsimp +zetaDelta only [] at hq ⊢; omega)]; rfl)
-        (fun ρ L _ => by dsimp only [s1, evalSub, NumTerm.evalLen]; rw [updateEnv_same]; rfl)
-        (fun ρ L _ => by
-          dsimp only [s1, evalSub, NumTerm.evalLen]
-          rw [updateEnv_ne _ _ (by dsimp +zetaDelta only []; omega)]; rfl)⟩
-      have hL := evalSub_maxVar_ld s1 NumTerm.var ρ L spec.layersTerm fun y hy => hB y (by omega) ρ L hC
-      have hV := evalSub_maxVar_ld s1 NumTerm.var ρ L spec.lenTerm fun y hy => hB y
-        (by dsimp only [LayeredDagSpec.lenTerm, NumTerm.maxVar] at hy; omega) ρ L hC
-      have hW := evalSub_maxVar_ld s1 NumTerm.var ρ L spec.widthTerm fun y hy => hB y (by omega) ρ L hC
-      dsimp only [LayeredDagSpec.nodeIdx, evalSub, NumTerm.evalLen, s1] at hL hV hW ⊢
-      rw [hL, hV, hW, updateEnv_ne _ _ (by dsimp +zetaDelta only [] at hq ⊢; omega), updateEnv_same]; rfl
+            (spec.step (.var l) (.var p) (.var q))) := fun p =>
+      ldag_mem_step_shape_lt spec R spec.layersTerm (.var l) (.var q) pV p hpV
     refine v0Cut1 (exR.iff exT) (v0IffR _ _ ?_ ?_) ?_
-    · refine ldBExElimBnd pV spec.widthTerm (.and (.mem (.add (.mul spec.layersTerm spec.lenTerm) (spec.nodeIdx
-        (.var l) (.var pV))) R) (spec.step (.var l) (.var pV) (.var q))) pV (fun p => .and (.mem (.add (.mul
-        spec.layersTerm spec.lenTerm) (spec.nodeIdx (.var l) (.var p))) R) (spec.step (.var l) (.var p) (.var q)))
+    · refine ldBExElimBnd pV spec.widthTerm _ pV (fun p => .and (.mem (.add (.mul spec.layersTerm spec.lenTerm)
+        (spec.nodeIdx (.var l) (.var p))) R) (spec.step (.var l) (.var p) (.var q)))
         (fun p _ => hshR p) fun p _ => v0SwapL _ _ (v0AndL _ _ ?_)
       refine v0Cut1 (.lt (spec.nodeIdx (.var l) (.var p)) spec.lenTerm) (v0A2 (.lt (.var l) spec.layersTerm) (.lt
-        (.var p) spec.widthTerm)
-          (.lt (spec.nodeIdx (.var l) (.var p)) spec.lenTerm) rfl rfl rfl fun ρ L h1 h2 => by
-            dsimp only [satArithAtomP, LayeredDagSpec.nodeIdx, LayeredDagSpec.lenTerm, NumTerm.evalLen] at h1 h2 ⊢
-            have hm := Nat.mul_le_mul_right (spec.widthTerm.evalLen ρ L)
-              (show ρ l + 1 ≤ spec.layersTerm.evalLen ρ L + 1 by omega)
-            rw [Nat.add_mul, Nat.one_mul] at hm; omega) ?_
-      refine v0BExWit (l + 1) spec.widthTerm (.var p) (.and (.mem (spec.nodeIdx (.var l) (.var (l + 1))) T)
-        (spec.step (.var l) (.var (l + 1)) (.var q))) (.and (.mem (spec.nodeIdx (.var l) (.var p)) T) (spec.step
+        (.var p) spec.widthTerm) (.lt (spec.nodeIdx (.var l) (.var p)) spec.lenTerm)
+        rfl rfl rfl fun ρ L h1 h2 => nodeIdx0_lt_lenTerm_arith (Nat.lt_succ_of_lt h1) h2) ?_
+      refine v0BExWit (l + 1) spec.widthTerm (.var p) _ (.and (.mem (spec.nodeIdx (.var l) (.var p)) T) (spec.step
         (.var l) (.var p) (.var q))) (hshT p) (v0W (.ax (.lt (.var p) spec.widthTerm)) (by v0m) (by v0m)) (.andR _ _
         (ldIffMPR _ _ (v0W (v0_ldag_compT_use spec R T idxT hT (spec.nodeIdx (.var l) (.var p))) (by v0m) (by v0m) )
         (v0W (.ax (.mem (.add (.mul spec.layersTerm spec.lenTerm) (spec.nodeIdx (.var l) (.var p))) R)) (by v0m)
         (by v0m) )) (v0W (.ax (spec.step (.var l) (.var p) (.var q))) (by v0m) (by v0m)) )
-    · refine ldBExElimBnd (l + 1) spec.widthTerm (.and (.mem (spec.nodeIdx (.var l) (.var (l + 1))) T) (spec.step
-        (.var l) (.var (l + 1)) (.var q))) pV (fun p => .and (.mem (spec.nodeIdx (.var l) (.var p)) T) (spec.step
-        (.var l) (.var p) (.var q))) (fun p _ => hshT p) fun p _ => v0SwapL _ _ (v0AndL _ _ ?_)
+    · refine ldBExElimBnd (l + 1) spec.widthTerm _ pV (fun p => .and (.mem (spec.nodeIdx (.var l) (.var p)) T)
+        (spec.step (.var l) (.var p) (.var q))) (fun p _ => hshT p) fun p _ => v0SwapL _ _ (v0AndL _ _ ?_)
       refine v0Cut1 (.lt (spec.nodeIdx (.var l) (.var p)) spec.lenTerm) (v0A2 (.lt (.var l) spec.layersTerm) (.lt
-        (.var p) spec.widthTerm)
-          (.lt (spec.nodeIdx (.var l) (.var p)) spec.lenTerm) rfl rfl rfl fun ρ L h1 h2 => by
-            dsimp only [satArithAtomP, LayeredDagSpec.nodeIdx, LayeredDagSpec.lenTerm, NumTerm.evalLen] at h1 h2 ⊢
-            have hm := Nat.mul_le_mul_right (spec.widthTerm.evalLen ρ L)
-              (show ρ l + 1 ≤ spec.layersTerm.evalLen ρ L + 1 by omega)
-            rw [Nat.add_mul, Nat.one_mul] at hm; omega) ?_
-      refine v0BExWit pV spec.widthTerm (.var p) (.and (.mem (.add (.mul spec.layersTerm spec.lenTerm) (spec.nodeIdx
-        (.var l) (.var pV))) R) (spec.step (.var l) (.var pV) (.var q))) (.and (.mem (.add (.mul spec.layersTerm
-        spec.lenTerm) (spec.nodeIdx (.var l) (.var p))) R) (spec.step (.var l) (.var p) (.var q))) (hshR p)
+        (.var p) spec.widthTerm) (.lt (spec.nodeIdx (.var l) (.var p)) spec.lenTerm)
+        rfl rfl rfl fun ρ L h1 h2 => nodeIdx0_lt_lenTerm_arith (Nat.lt_succ_of_lt h1) h2) ?_
+      refine v0BExWit pV spec.widthTerm (.var p) _ (.and (.mem (.add (.mul spec.layersTerm spec.lenTerm)
+        (spec.nodeIdx (.var l) (.var p))) R) (spec.step (.var l) (.var p) (.var q))) (hshR p)
         (v0W (.ax (.lt (.var p) spec.widthTerm)) (by v0m) (by v0m)) (.andR _ _ (ldIffMP _ _ (v0W (v0_ldag_compT_use
         spec R T idxT hT (spec.nodeIdx (.var l) (.var p))) (by v0m) (by v0m) )
         (v0W (.ax (.mem (spec.nodeIdx (.var l) (.var p)) T)) (by v0m) (by v0m)) )
         (v0W (.ax (spec.step (.var l) (.var p) (.var q))) (by v0m) (by v0m)) )
-    · exact v0W (buildV0ExtTT (v0EnvOf [.mem vL1 T, .mem (.add (.mul spec.layersTerm spec.lenTerm) vL1) R, exR,
-        exT]) 4 [.iff (.atom 0) (.atom 1), .iff (.atom 1) (.atom 2), .iff (.atom 2) (.atom 3)] [.iff (.atom 0)
-        (.atom 3)] rfl) (by v0m) (by v0m)
+    · exact v0W (buildV0ExtTT (v0EnvOf [.mem vL1 T, .mem (.add (.mul spec.layersTerm spec.lenTerm) vL1) R, exR, exT])
+        4 [.iff (.atom 0) (.atom 1), .iff (.atom 1) (.atom 2), .iff (.atom 2) (.atom 3)]
+        [.iff (.atom 0) (.atom 3)] rfl) (by v0m) (by v0m)
 
 /-- **General Layered-DAG Recursion Theorem in `VNL`:**
 For any `Σ^B_0`-definable layered DAG `spec`, `VNL` unconditionally proves the existence of the
@@ -2202,43 +2184,50 @@ def vnl_layered_dag_recursion (spec : LayeredDagSpec) (T : Nat) (hT : spec.maxSt
   have hLl := spec.layers_le; have hWl := spec.width_le
   have hLstr := spec.layers_str_le; have hWstr := spec.width_str_le; let E := max T spec.maxStrVar + 1
   let R := E + 1; let T' := R + 1; let idxE := spec.baseVar + 4; let idxT := spec.baseVar + 1
-  have hLenStr : numTermMaxStrVar spec.lenTerm ≤ spec.maxStrVar := by
-    dsimp only [LayeredDagSpec.lenTerm, numTermMaxStrVar]; omega
-  have hLenVar : spec.lenTerm.maxVar ≤ spec.baseVar := by
-    dsimp only [LayeredDagSpec.lenTerm, NumTerm.maxVar]; omega
-  have hPsiEStr : sigmaB0MaxStrVar (layeredDagEdgePsi spec idxE) ≤ spec.maxStrVar := by
-    have hs := spec.step_str_le (.var spec.lVar) (.var spec.pVar) (.var spec.qVar) rfl rfl rfl
-    dsimp only [layeredDagEdgePsi, LayeredDagSpec.nodeIdx, sigmaB0MaxStrVar, numTermMaxStrVar]; omega
+  have hLenStr := lenTerm_maxStrVar_le spec; have hLenVar := lenTerm_maxVar_le spec
+  have hPsiEStr := layeredDagEdgePsi_maxStrVar_le spec idxE
   have hE_len : (NumTerm.mul spec.lenTerm spec.lenTerm).hasStrVar E = false :=
     numTerm_hasStrVar_of_gt _ (by dsimp only [numTermMaxStrVar, E]; omega)
   have hE_psi : (layeredDagEdgePsi spec idxE).hasStrVar E = false :=
-    sigmaB0_hasStrVar_of_gt _ (by dsimp only [E]; omega)
+    sigmaB0_hasStrVar_of_gt _ (Nat.lt_of_le_of_lt hPsiEStr (by dsimp only [E]; omega))
   have hE_V : spec.lenTerm.hasStrVar E = false :=
-    numTerm_hasStrVar_of_gt _ (by dsimp only [E]; omega)
+    numTerm_hasStrVar_of_gt _ (Nat.lt_of_le_of_lt hLenStr (by dsimp only [E]; omega))
   have hE_L : spec.layersTerm.hasStrVar E = false :=
-    numTerm_hasStrVar_of_gt _ (by dsimp only [E]; omega)
+    numTerm_hasStrVar_of_gt _ (Nat.lt_of_le_of_lt hLstr (by dsimp only [E]; omega))
+  have hTE : max T spec.maxStrVar < E := Nat.lt_succ_self _; have hER : E < R := Nat.lt_succ_self _
+  have hTR : max T spec.maxStrVar < R := Nat.lt_trans hTE hER
+  have hTT' : max T spec.maxStrVar < T' := Nat.lt_trans hTR (Nat.lt_succ_self _)
+  have hET' : E < T' := Nat.lt_trans hER (Nat.lt_succ_self _)
+  have hER_S : max E spec.maxStrVar < R := Nat.max_lt.mpr ⟨hER, Nat.lt_of_le_of_lt (Nat.le_max_right T _) hTR⟩
+  have hET'_S : max E spec.maxStrVar < T' := Nat.max_lt.mpr ⟨hET', Nat.lt_of_le_of_lt (Nat.le_max_right T _) hTT'⟩
   have hE_goal : (SigmaB1Form.bExStr T spec.lenTerm (layeredDagForm spec T)).hasStrVar E = false := by
-    refine sigmaB1_hasStrVar_of_gt _ ?_
-    have hs := spec.step_str_le (.var spec.lVar) (.var spec.pVar) (.var spec.qVar) rfl rfl rfl
-    dsimp only [sigmaB1MaxStrVar, layeredDagForm, LayeredDagSpec.nodeIdx, SigmaB0Form.iff, SigmaB0Form.imp,
-      sigmaB0MaxStrVar, numTermMaxStrVar, E]
-    omega
+    refine sigmaB1_hasStrVar_of_gt _ (Nat.lt_of_le_of_lt ?_ hTE)
+    dsimp only [sigmaB1MaxStrVar]
+    exact Nat.max_le.mpr ⟨Nat.le_max_left _ _, Nat.max_le.mpr ⟨Nat.le_trans hLenStr (Nat.le_max_right _ _),
+      layeredDagForm_maxStrVar_le spec T⟩⟩
   refine cnCompCut E (.mul spec.lenTerm spec.lenTerm) (layeredDagEdgePsi spec idxE) idxE
     (by dsimp only [NumTerm.maxVar, idxE]; omega) hE_len hE_psi (fun _ h => nomatch h) (fun _ h => nomatch h)
     (fun δ hδ => by rcases List.mem_singleton.mp hδ with rfl; exact hE_goal) ?_
-  have hR_V : spec.lenTerm.hasStrVar R = false := numTerm_hasStrVar_of_gt _ (by dsimp only [R, E]; omega)
-  have hR_L : spec.layersTerm.hasStrVar R = false := numTerm_hasStrVar_of_gt _ (by dsimp only [R, E]; omega)
+  have hR_V : spec.lenTerm.hasStrVar R = false :=
+    numTerm_hasStrVar_of_gt _ (Nat.lt_of_le_of_lt hLenStr (Nat.lt_of_le_of_lt (Nat.le_max_right T _) hTR))
+  have hR_L : spec.layersTerm.hasStrVar R = false :=
+    numTerm_hasStrVar_of_gt _ (Nat.lt_of_le_of_lt hLstr (Nat.lt_of_le_of_lt (Nat.le_max_right T _) hTR))
   have hR_pathLen : (pathLenTerm spec.lenTerm spec.layersTerm).hasStrVar R = false := by
     dsimp only [pathLenTerm, NumTerm.hasStrVar]; simp [hR_L, hR_V]
   have hR_compE : (ldagCompE spec E idxE).hasStrVar R = false := by
-    refine sigmaB0_hasStrVar_of_gt _ ?_
-    dsimp only [ldagCompE, SigmaB0Form.iff, SigmaB0Form.imp, sigmaB0MaxStrVar, numTermMaxStrVar, R, E]; omega
+    refine sigmaB0_hasStrVar_of_gt _ (Nat.lt_of_le_of_lt ?_ hER_S)
+    dsimp only [ldagCompE, SigmaB0Form.iff, sigmaB0MaxStrVar, numTermMaxStrVar]
+    exact Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨Nat.le_trans hLenStr (Nat.le_max_right _ _),
+      Nat.le_trans hLenStr (Nat.le_max_right _ _)⟩,
+      Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨Nat.zero_le _, Nat.le_max_left _ _⟩,
+        Nat.le_trans hPsiEStr (Nat.le_max_right _ _)⟩,
+        Nat.max_le.mpr ⟨Nat.le_trans hPsiEStr (Nat.le_max_right _ _),
+          Nat.max_le.mpr ⟨Nat.zero_le _, Nat.le_max_left _ _⟩⟩⟩⟩
   have hR_goal : (SigmaB1Form.bExStr T spec.lenTerm (layeredDagForm spec T)).hasStrVar R = false := by
-    refine sigmaB1_hasStrVar_of_gt _ ?_
-    have hs := spec.step_str_le (.var spec.lVar) (.var spec.pVar) (.var spec.qVar) rfl rfl rfl
-    dsimp only [sigmaB1MaxStrVar, layeredDagForm, LayeredDagSpec.nodeIdx, SigmaB0Form.iff, SigmaB0Form.imp,
-      sigmaB0MaxStrVar, numTermMaxStrVar, R, E]
-    omega
+    refine sigmaB1_hasStrVar_of_gt _ (Nat.lt_of_le_of_lt ?_ hTR)
+    dsimp only [sigmaB1MaxStrVar]
+    exact Nat.max_le.mpr ⟨Nat.le_max_left _ _, Nat.max_le.mpr ⟨Nat.le_trans hLenStr (Nat.le_max_right _ _),
+      layeredDagForm_maxStrVar_le spec T⟩⟩
   refine .cutSigmaB1 R R (pathLenTerm spec.lenTerm spec.layersTerm) (connForm E R spec.lenTerm spec.layersTerm)
     (fun p hp => by
       rcases List.mem_singleton.mp hp with rfl
@@ -2249,8 +2238,10 @@ def vnl_layered_dag_recursion (spec : LayeredDagSpec) (T : Nat) (hT : spec.maxSt
     (Or.inl rfl)
     (.connAx rfl E R spec.lenTerm spec.layersTerm (by dsimp only [R]; omega) hR_V hR_L) ?_
   rw [sigmaB0RenameStr_self]; let psiT := SigmaB0Form.mem (.add (.mul spec.layersTerm spec.lenTerm) (.var idxT)) R
-  have hT'_V : spec.lenTerm.hasStrVar T' = false := numTerm_hasStrVar_of_gt _ (by dsimp only [T', R, E]; omega)
-  have hT'_L : spec.layersTerm.hasStrVar T' = false := numTerm_hasStrVar_of_gt _ (by dsimp only [T', R, E]; omega)
+  have hT'_V : spec.lenTerm.hasStrVar T' = false :=
+    numTerm_hasStrVar_of_gt _ (Nat.lt_of_le_of_lt hLenStr (Nat.lt_of_le_of_lt (Nat.le_max_right T _) hTT'))
+  have hT'_L : spec.layersTerm.hasStrVar T' = false :=
+    numTerm_hasStrVar_of_gt _ (Nat.lt_of_le_of_lt hLstr (Nat.lt_of_le_of_lt (Nat.le_max_right T _) hTT'))
   have hT'_psiT : psiT.hasStrVar T' = false := by
     dsimp only [psiT, SigmaB0Form.hasStrVar, NumTerm.hasStrVar]
     simp [hT'_L, hT'_V, show R ≠ T' by dsimp only [T']; omega]
@@ -2258,14 +2249,19 @@ def vnl_layered_dag_recursion (spec : LayeredDagSpec) (T : Nat) (hT : spec.maxSt
     connForm_hasStrVar E R T' spec.lenTerm spec.layersTerm (by dsimp only [T', R]; omega)
       (by dsimp only [T']; omega) hT'_V hT'_L
   have hT'_compE : (ldagCompE spec E idxE).hasStrVar T' = false := by
-    refine sigmaB0_hasStrVar_of_gt _ ?_
-    dsimp only [ldagCompE, SigmaB0Form.iff, SigmaB0Form.imp, sigmaB0MaxStrVar, numTermMaxStrVar, T', R, E]; omega
+    refine sigmaB0_hasStrVar_of_gt _ (Nat.lt_of_le_of_lt ?_ hET'_S)
+    dsimp only [ldagCompE, SigmaB0Form.iff, sigmaB0MaxStrVar, numTermMaxStrVar]
+    exact Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨Nat.le_trans hLenStr (Nat.le_max_right _ _),
+      Nat.le_trans hLenStr (Nat.le_max_right _ _)⟩,
+      Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨Nat.zero_le _, Nat.le_max_left _ _⟩,
+        Nat.le_trans hPsiEStr (Nat.le_max_right _ _)⟩,
+        Nat.max_le.mpr ⟨Nat.le_trans hPsiEStr (Nat.le_max_right _ _),
+          Nat.max_le.mpr ⟨Nat.zero_le _, Nat.le_max_left _ _⟩⟩⟩⟩
   have hT'_goal : (SigmaB1Form.bExStr T spec.lenTerm (layeredDagForm spec T)).hasStrVar T' = false := by
-    refine sigmaB1_hasStrVar_of_gt _ ?_
-    have hs := spec.step_str_le (.var spec.lVar) (.var spec.pVar) (.var spec.qVar) rfl rfl rfl
-    dsimp only [sigmaB1MaxStrVar, layeredDagForm, LayeredDagSpec.nodeIdx, SigmaB0Form.iff, SigmaB0Form.imp,
-      sigmaB0MaxStrVar, numTermMaxStrVar, T', R, E]
-    omega
+    refine sigmaB1_hasStrVar_of_gt _ (Nat.lt_of_le_of_lt ?_ hTT')
+    dsimp only [sigmaB1MaxStrVar]
+    exact Nat.max_le.mpr ⟨Nat.le_max_left _ _, Nat.max_le.mpr ⟨Nat.le_trans hLenStr (Nat.le_max_right _ _),
+      layeredDagForm_maxStrVar_le spec T⟩⟩
   refine cnCompCut T' spec.lenTerm psiT idxT (by dsimp only [idxT]; omega) hT'_V hT'_psiT
     (fun p hp => by
       rcases List.mem_cons.mp hp with rfl | h1
@@ -2288,22 +2284,20 @@ def vnl_layered_dag_any (spec : LayeredDagSpec) (T : Nat) (hren : ∀ T', max T 
   T T' (layeredDagForm spec T) = layeredDagForm spec T') :
     VNLProof [] [] [.bExStr T spec.lenTerm (layeredDagForm spec T)] := by
   have hLstr := spec.layers_str_le; have hWstr := spec.width_str_le; let T' := max T spec.maxStrVar + 1
-  have hT'_spec : spec.maxStrVar < T' := by dsimp +zetaDelta only []; omega
-  have hLenStr : numTermMaxStrVar spec.lenTerm ≤ spec.maxStrVar := by
-    dsimp only [LayeredDagSpec.lenTerm, numTermMaxStrVar]; omega
+  have hT'_spec : spec.maxStrVar < T' := Nat.lt_of_le_of_lt (Nat.le_max_right T _) (Nat.lt_succ_self _)
+  have hLenStr := lenTerm_maxStrVar_le spec
   have hT'_len : spec.lenTerm.hasStrVar T' = false :=
-    numTerm_hasStrVar_of_gt _ (by dsimp +zetaDelta only []; omega)
+    numTerm_hasStrVar_of_gt _ (Nat.lt_of_le_of_lt (Nat.le_trans hLenStr (Nat.le_max_right T _)) (Nat.lt_succ_self _))
   have hT'_goal : (SigmaB1Form.bExStr T spec.lenTerm (layeredDagForm spec T)).hasStrVar T' = false := by
-    refine sigmaB1_hasStrVar_of_gt _ ?_
-    have hs := spec.step_str_le (.var spec.lVar) (.var spec.pVar) (.var spec.qVar) rfl rfl rfl
-    dsimp +zetaDelta only [sigmaB1MaxStrVar, layeredDagForm, LayeredDagSpec.nodeIdx, SigmaB0Form.iff,
-      SigmaB0Form.imp, sigmaB0MaxStrVar, numTermMaxStrVar]
-    omega
+    refine sigmaB1_hasStrVar_of_gt _ (Nat.lt_of_le_of_lt ?_ (Nat.lt_succ_self _))
+    dsimp only [sigmaB1MaxStrVar]
+    exact Nat.max_le.mpr ⟨Nat.le_max_left _ _, Nat.max_le.mpr ⟨Nat.le_trans hLenStr (Nat.le_max_right _ _),
+      layeredDagForm_maxStrVar_le spec T⟩⟩
   refine .cutSigmaB1 T' T' spec.lenTerm (layeredDagForm spec T') (fun _ h => nomatch h) hT'_len (fun _ h => nomatch
     h) (fun δ hδ => by rcases List.mem_singleton.mp hδ with rfl; exact hT'_goal) (Or.inl rfl) (.exchR (Δ₁ := []) (Δ₂
     := []) _ _ (.weakR _ (vnl_layered_dag_recursion spec T' hT'_spec))) ?_
   rw [sigmaB0RenameStr_self]; refine .exStrRename T T' spec.lenTerm (layeredDagForm spec T) List.mem_cons_self ?_
-  rw [hren T' (by dsimp +zetaDelta only []; omega)]; exact cnV0ExtSingle (.ax (layeredDagForm spec T'))
+  rw [hren T' (Nat.lt_succ_self _)]; exact cnV0ExtSingle (.ax (layeredDagForm spec T'))
 
 /-- Instantiates the base row of `layeredDagForm spec T` at any `qTerm < spec.widthTerm`. -/
 def v0_layeredDag_base (spec : LayeredDagSpec) (T : Nat) (qTerm : NumTerm) : V0ExtProof [layeredDagForm spec T, .lt

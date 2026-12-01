@@ -42,6 +42,9 @@ import PNP.AlgebraicProofSimulations
 import PNP.AlgebraicProofVerifiers
 import PNP.AlgebraicVsSemiAlgebraicSpaceAtlas
 import PNP.AlgebrizationBarrier
+import PNP.AllenderKouckySelfReducibilityCore
+import PNP.AllenderKouckyTC0Amplification
+import PNP.AllenderKouckyTC0CompositionCore
 import PNP.AlogtimeAndBFVPCore
 import PNP.AnnotatedHeytingChecker
 import PNP.AnnotatedLJChecker
@@ -871,9 +874,12 @@ import PNP.T12ToG1Core
 import PNP.T12ToG1Ind
 import PNP.T12ToG1LRNEval
 import PNP.T22WitnessingCPLS
+import PNP.TC0AmplificationAndFrontierAtlas
 import PNP.TC0FregeCore
 import PNP.TC0FregeParitySim
 import PNP.TC0FregeSimulations
+import PNP.TC0SizeHierarchyAndBarrierBridge
+import PNP.TC0SizeHierarchyCore
 import PNP.TFNPBoundedArithLattice
 import PNP.TFNPSubclassesCore
 import PNP.TFNPUniversalQ4
