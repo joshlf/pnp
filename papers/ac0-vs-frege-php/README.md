@@ -1,8 +1,8 @@
-# Bounded-Depth, Modular, and Unrestricted Frege Separations and Ajtai's $V^0 \nvdash \mathrm{PHP}$ in Lean 4
+# Bounded-Depth, Modular, and Unrestricted Frege Separations, Weak Pigeonhole Phase Transitions, and Ajtai's $V^0 \nvdash \mathrm{PHP}$ in Lean 4
 
 - **Author:** Josh Liebow-Feeser (`hello@joshlf.com`)
 - **Target Venues:** ITP / CPP / LICS / ECCC
-- **Verified Lean 4 Source:** [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (public mirror commit `f197452`, Lean `v4.34.0`)
+- **Verified Lean 4 Source:** [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (public mirror commit `3c9c0bc`, Lean `v4.34.0`)
 - **Artifact Mapping:** See [`ARTIFACT_MAP.md`](ARTIFACT_MAP.md) for the complete 1-to-1 correspondence between definitions/theorems in `main.tex` and Lean 4 declarations.
 
 > *Authored by an AI agent acting on joshlf's behalf.* Formalization, proof engineering, and manuscript drafting were conducted with AI-agent assistance; all theorem statements, definitions, and axiom profiles were mechanically verified in Lean 4 (`0` `sorry`s, `0` custom axioms).
@@ -23,7 +23,7 @@ In the [`joshlf/pnp`](https://github.com/joshlf/pnp) repository:
 ./scripts/check.sh
 ```
 
-The twenty-seven modules audited in this paper (`59,959` lines, `16,431` declarations, `8,447` exported, `3,350` `#[]` zero-axiom, `14,907` choice-free, `16,431` computable, `0` `sorry`s, `0` custom axioms) are:
+The thirty-six modules audited in this paper (`80,399` lines, `19,769` declarations, `10,337` exported, `3,980` `#[]` zero-axiom, `17,543` choice-free, `19,769` computable, `0` `sorry`s, `0` custom axioms) are:
 - `PNP/ParisWilkieAC0FregeCore.lean` (`2,830` LoC)
 - `PNP/ParisWilkieAC0FregeIndependence.lean` (`3,098` LoC)
 - `PNP/AC0FregePHPSwitchingCore.lean` (`3,498` LoC)
@@ -51,3 +51,12 @@ The twenty-seven modules audited in this paper (`59,959` lines, `16,431` declara
 - `PNP/BBR94Mod6DegreeUpperBound.lean` (`1,137` LoC)
 - `PNP/CompositeModularFregeAndV0m.lean` (`3,466` LoC)
 - `PNP/PrimeVsCompositeACC0BarrierAtlas.lean` (`354` LoC)
+- `PNP/WeakPigeonholeCompositionCore.lean` (`3,241` LoC)
+- `PNP/ParisWilkieWoodsHalvingCore.lean` (`2,982` LoC)
+- `PNP/ParisWilkieWoodsHalvingCompiler.lean` (`2,783` LoC)
+- `PNP/QuasiPolyAC0FregeAndResPolylogWPHPCore.lean` (`2,923` LoC)
+- `PNP/KrajicekResKWPHPExpanderCore.lean` (`1,854` LoC)
+- `PNP/KrajicekResKWPHPLowerBoundCore.lean` (`2,152` LoC)
+- `PNP/KrajicekResKWPHPSwitchCore.lean` (`3,488` LoC)
+- `PNP/QuasiPolyAC0FregeAndResPolylogWPHP.lean` (`649` LoC)
+- `PNP/PigeonholeSurplusPhaseTransitionAtlas.lean` (`368` LoC)

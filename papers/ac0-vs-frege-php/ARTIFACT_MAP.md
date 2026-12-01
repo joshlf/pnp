@@ -2,13 +2,13 @@
 
 > *Authored by an AI agent acting on joshlf's behalf.*
 
-This document maps every numbered Definition, Lemma, Theorem, Proposition, and Corollary in `main.tex` one-to-one to verified Lean 4 source declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (public mirror commit `f197452`, Lean `v4.34.0`).
+This document maps every numbered Definition, Lemma, Theorem, Proposition, and Corollary in `main.tex` one-to-one to verified Lean 4 source declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (public mirror commit `3c9c0bc`, Lean `v4.34.0`).
 
-All declarations were audited via `Lean.collectAxioms` and `Lean.isNoncomputable` with zero `sorry`s, zero custom axioms (`allowed = [propext, Quot.sound, Classical.choice]`), and `16,431/16,431` (`100.0%`) computable definitions.
+All declarations were audited via `Lean.collectAxioms` and `Lean.isNoncomputable` with zero `sorry`s, zero custom axioms (`allowed = [propext, Quot.sound, Classical.choice]`), and `19,769/19,769` (`100.0%`) computable definitions.
 
 ---
 
-## Module Summary (Audited Metrics at `f197452`)
+## Module Summary (Audited Metrics at `3c9c0bc`)
 
 | Lean Module | LoC | Total Decls | Exported | `#[]` Zero-Axiom | Choice-Free | Uses `Classical.choice` | Computable |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -39,7 +39,18 @@ All declarations were audited via `Lean.collectAxioms` and `Lean.isNoncomputable
 | `PNP/BBR94Mod6DegreeUpperBound.lean` | 1,137 | 148 | 95 | 14 | 80 | 68 | 148 |
 | `PNP/CompositeModularFregeAndV0m.lean` | 3,466 | 770 | 191 | 67 | 732 | 38 | 770 |
 | `PNP/PrimeVsCompositeACC0BarrierAtlas.lean` | 354 | 4 | 4 | 0 | 0 | 4 | 4 |
-| **Total (27 Modules)** | **59,959** | **16,431** | **8,447** | **3,350** | **14,907** | **1,524** | **16,431** |
+| **Subtotal (Core 27 Modules)** | **59,959** | **16,431** | **8,447** | **3,350** | **14,907** | **1,524** | **16,431** |
+| `PNP/WeakPigeonholeCompositionCore.lean` | 3,241 | 607 | 417 | 154 | 563 | 44 | 607 |
+| `PNP/ParisWilkieWoodsHalvingCore.lean` | 2,982 | 484 | 443 | 49 | 370 | 114 | 484 |
+| `PNP/ParisWilkieWoodsHalvingCompiler.lean` | 2,783 | 598 | 444 | 76 | 449 | 149 | 598 |
+| `PNP/QuasiPolyAC0FregeAndResPolylogWPHPCore.lean` | 2,923 | 654 | 165 | 59 | 415 | 239 | 654 |
+| `PNP/KrajicekResKWPHPExpanderCore.lean` | 1,854 | 300 | 222 | 94 | 270 | 30 | 300 |
+| `PNP/KrajicekResKWPHPLowerBoundCore.lean` | 2,152 | 166 | 81 | 28 | 132 | 34 | 166 |
+| `PNP/KrajicekResKWPHPSwitchCore.lean` | 3,488 | 403 | 41 | 154 | 329 | 74 | 403 |
+| `PNP/QuasiPolyAC0FregeAndResPolylogWPHP.lean` | 649 | 118 | 69 | 16 | 105 | 13 | 118 |
+| `PNP/PigeonholeSurplusPhaseTransitionAtlas.lean` | 368 | 8 | 8 | 0 | 3 | 5 | 8 |
+| **Subtotal (Weak-PHP Phase Transition: 9 Modules)** | **20,440** | **3,338** | **1,890** | **630** | **2,636** | **702** | **3,338** |
+| **Grand Total (36 Modules)** | **80,399** | **19,769** | **10,337** | **3,980** | **17,543** | **2,226** | **19,769** |
 
 ---
 
@@ -51,6 +62,7 @@ All declarations were audited via `Lean.collectAxioms` and `Lean.isNoncomputable
 |---|---|---|---:|---|
 | Def. 2.1 (`AC⁰`-Frege `PK_d` & `PK`) | `PNP/ParisWilkieAC0FregeCore.lean`, `PNP/BussFregePHPCountingCore.lean` | `AC0Sequent`, `AC0FregeStep`, `AC0FregeDerivation`, `ac0PKFregeSystem`, `FregeDerivation`, `FregeRefutation`, `pkFregeSystem`, `ac0Frege_refutation_sound`, `frege_refutation_sound`, `ac0Frege_embeds_in_frege` | L1811, L1873, L2255, L2309 / L99, L127, L210 | `[propext, Quot.sound]` |
 | Def. 2.2 (`p`-simulation) | `PNP/BussFregePHPPolyProof.lean` | `PSimulates`, `cnfSize`, `treeResSystem` | L826, L795, L831 | `#[]` / `[propext, Quot.sound]` |
+| §2.2 ($\mathrm{Res}(k)$, $\mathrm{Res}(\mathrm{polylog}\,n)$, & `wphpSurplusCNF`) | `PNP/ResKCoreAndHierarchy.lean`, `PNP/WeakPigeonholeCompositionCore.lean`, `PNP/QuasiPolyAC0FregeAndResPolylogWPHP.lean` | `ResKProof`, `resKSystem`, `wphpSurplusCNF`, `wphpSurplusCNF_unsat`, `wphpSurplusCNF_succ_eq_phpCNF`, `resPolylogSystem`, `resLogSystem` | L455, L509 (`ResKCore`) / L116, L120, L144 (`WeakPigeonhole`) / L67, L74 (`QuasiPoly...`) | `#[]` (`wphpSurplusCNF`) / `[propext, Quot.sound]` |
 
 ### Section 3 --- Two-Sorted Bounded Arithmetic and the Paris–Wilkie Translation
 
@@ -106,3 +118,14 @@ All declarations were audited via `Lean.collectAxioms` and `Lean.isNoncomputable
 | Thm. 8.3 (BBR94 $O(n^{1/r})$ collapse, symmetric $\Omega(n^{1/r})$ LB, & asymptotic gaps) | `PNP/BBR94Mod6DegreeUpperBound.lean` | `bbr94LucasProdPoly_eq_primePowDivPoly`, `natFloorRoot`, `bbr94GeneralPoly`, `bbr94_general_r_primes_weakRep`, `bbr94Mod6Poly`, `bbr94_weakRep_or_mod6_sqrt_deg`, `bbr94_weakRep_or_mod30_cubeRoot_deg`, `bbr94_symmetric_weakRep_lower_bound`, `primePow_vs_mod6_strict_degree_separation`, `mod6_vs_mod30_strict_degree_separation` | L265, L319, L554, L704, L753, L766, L880, L917, L1026, L1065 | `#[]` (defs) / `[propext, Classical.choice, Quot.sound]` (thms) |
 | Thm. 8.4 ($\mathbb{Z}/6\mathbb{Z}$ Smolensky breakdown & $\mathsf{SYM}^+$ bridge) | `PNP/BBR94Mod6DegreeUpperBound.lean`, `PNP/PrimeVsCompositeACC0BarrierAtlas.lean` | `zmod6_smolensky_obstruction_witnesses`, `or_degree_dichotomy_atlas`, `smolensky_breakdown_and_acc0_bridge_atlas` | L1116 / L88, L139 | `[propext, Classical.choice, Quot.sound]` |
 | Thm. 8.5 & Fig. 5 (Composite $\mathrm{AC}^0[m]$-Frege, $V^0[m]$, & grand atlas) | `PNP/CompositeModularFregeAndV0m.lean`, `PNP/PrimeVsCompositeACC0BarrierAtlas.lean` | `ac0ModM_sound`, `translateModKToModM`, `ac0ModM_circuit_simulates_divisor`, `ac0ModP_strictly_below_ac0ModPQ_circuits`, `ac0ModM_p_simulates_divisor`, `ac0Mod6_strictly_p_dominates_ac0PKFrege`, `ac0Mod6_poly_refutes_mod2_and_mod3`, `sigmaB0ModKToModM`, `v0ModM_witnesses_modK_prefix`, `v0ModP_strictly_below_v0ModPQ`, `v0Mod2_and_v0Mod3_strictly_below_v0Mod6`, `tc0_frege_p_simulates_ac0ModM`, `frege_p_simulates_ac0ModM`, `ac0ModP_interpolant_barrier_against_ac0ModPQ`, `complete_modular_frege_and_v0m_atlas`, `prime_vs_composite_acc0_barrier_atlas` | L74, L129, L359, L391, L1770, L1799, L1825, L1859, L2054, L2070, L2099, L3323, L3429, L3440 / L217, L306 | `#[]` (`sigmaB0ModKToModM`) / `[propext, Quot.sound]` (`translateModKToModM`, `ac0ModM_circuit_simulates_divisor`) / `[propext, Classical.choice, Quot.sound]` |
+
+### Section 9 --- Weak Pigeonhole Phase Transitions and Fixed-$k$ $\mathrm{Res}(k)$ Barriers
+
+| Paper Item (`main.tex`) | Lean Module | Lean Declaration | Line | Audited Axioms |
+|---|---|---|---:|---|
+| Def. 9.1 (`wphpSurplusCNF`, relation doubling, & substitution) | `PNP/WeakPigeonholeCompositionCore.lean`, `PNP/ParisWilkieWoodsHalvingCore.lean` | `wphpSurplusCNF`, `composeWPHPStep`, `stepDoublePosDNFRel`, `stepDoublePosDNFRel_totality_resK`, `stepDoublePosDNFRel_injectivity_resK`, `resKProof_wphp_mono`, `ac0Frege_wphp_mono`, `iterDoubleDomain`, `iterDoubleRel`, `ac0_iterDouble_all`, `iterDoubleSqRel`, `pwwSubst`, `ac0_iterDouble_subst_hyps` | L116, L637, L3072, L3098, L3126, L442, L1977 (`WeakPigeonhole`) / L1725, L1738, L1853, L2097, L2102, L2140 (`HalvingCore`) | `#[]` (`wphpSurplusCNF`, `composeWPHPStep`) / `[propext, Quot.sound]` (`mono`) / `[propext, Classical.choice, Quot.sound]` |
+| Thm. 9.2 (Quasi-polynomial $\mathrm{WPHP}_{n^2, n}$ & $\mathrm{WPHP}_{2n, n}$ upper bounds) | `PNP/ParisWilkieWoodsHalvingCompiler.lean`, `PNP/QuasiPolyAC0FregeAndResPolylogWPHPCore.lean`, `PNP/QuasiPolyAC0FregeAndResPolylogWPHP.lean` | `pww_wphpSq_resLog`, `pww_wphpSq_depth1`, `substAC0Derivation`, `pww_wphp2n_quasipoly_ac0Frege`, `wphp2n_resPolylog_refutation`, `mpw_wphp2n_quasipoly_ac0Frege`, `mpw_wphpSq_quasipoly_ac0Frege`, `mpw_wphp2n_quasipoly_resPolylog`, `mpw_wphp2n_resPolylogSystem`, `mpw_wphpSq_resLog`, `mpw_wphpSq_resLogSystem` | L1652, L1872, L2340, L2425 (`Compiler`) / L2669 (`WPHPCore`) / L95, L115, L135, L142, L161, L168 (`WPHP`) | `[propext, Quot.sound]` (`substAC0Derivation`) / `[propext, Classical.choice, Quot.sound]` |
+| Thm. 9.3 (Sparse bipartite expander & `GoodHoleOutcome` width LB) | `PNP/KrajicekResKWPHPExpanderCore.lean`, `PNP/KrajicekResKWPHPLowerBoundCore.lean` | `krD`, `SparseWPHPGraph`, `exists_sparseWPHPGraph`, `holeSpace`, `holeRes`, `GoodHoleOutcome`, `exists_good_hole_and_switch_aux`, `holeSubSpace_fubini`, `wphp_goodHole_dagRes_width_lower_bound` | L779, L784, L1291 (`ExpanderCore`) / L92, L112, L375, L622, L1080, L2146 (`LowerBoundCore`) | `[propext, Quot.sound]` (`SparseWPHPGraph`, `holeSpace`, `GoodHoleOutcome`) / `[propext, Classical.choice, Quot.sound]` |
+| Thm. 9.4 (Krajíček $2^{\lfloor\sqrt{n}\rfloor}$ fixed-$k$ $\mathrm{Res}(k)$ LB on $\mathrm{WPHP}_{2n, n}$) | `PNP/KrajicekResKWPHPSwitchCore.lean`, `PNP/QuasiPolyAC0FregeAndResPolylogWPHP.lean` | `HoleInjective`, `wphp_injDt_height_to_dagRes_width`, `krajicek_resK_wphp_lower_bound_core`, `krajicek_resK_wphp_lower_bound`, `krajicek_resK_wphp_beats_exp_polylog`, `krajicek_resK_wphp_super_quasipoly` | L64, L3063, L3275 (`SwitchCore`) / L189, L196, L276 (`WPHP`) | `#[]` (`HoleInjective`) / `[propext, Classical.choice, Quot.sound]` |
+| Thm. 9.5 (Strict $\mathrm{Res}(k) \subsetneq_p \mathrm{Res}(\mathrm{polylog}\,n)$ & semantic barriers) | `PNP/QuasiPolyAC0FregeAndResPolylogWPHP.lean`, `PNP/ParallelKtAndWeakProofBarrier.lean` | `resK_p_simulated_by_resPolylog`, `resK_not_p_simulates_resPolylog`, `resK_const_strictly_p_dominated_by_resPolylog`, `weakPhp_semantic_size_lower_bound`, `weakPhp_semantic_clause_width_lower_bound` | L466, L539, L645 (`WPHP`) / L2215, L2577 (`ParallelKt...`) | `[propext, Quot.sound]` (`p_sim`, `weakPhp_semantic_*`) / `[propext, Classical.choice, Quot.sound]` (`not_p_sim`, `strict`) |
+| Thm. 9.6 & Fig. 6 (Pigeonhole surplus phase-transition grand atlas) | `PNP/PigeonholeSurplusPhaseTransitionAtlas.lean` | `strict_php_matches_surplus_one`, `strict_php_regime_atlas`, `weak_wphp_quasipoly_collapse_and_resK_separation`, `bounded_arith_tfnp_wphp_bridge`, `pigeonhole_surplus_phase_transition_atlas` | L89, L99, L149, L193, L301 | `[propext, Quot.sound]` (`strict_php_matches_surplus_one`) / `[propext, Classical.choice, Quot.sound]` |
