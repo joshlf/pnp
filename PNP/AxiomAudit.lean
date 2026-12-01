@@ -346,6 +346,8 @@ import PNP.DAGResolutionWordCore
 import PNP.DantchevMartinRhodesWeightedGameLB
 import PNP.DecoderResources
 import PNP.Depth3TC0AndPRFFrontier
+import PNP.DeterministicLiftingAndPartitionAtlas
+import PNP.DeterministicQueryLiftingCore
 import PNP.DiagonalReduction
 import PNP.DinurMeirTopDownFormulaDepth
 import PNP.DisjNPAndFiniteConsistencyAtlas
@@ -426,6 +428,8 @@ import PNP.FunctionalLowerBoundMethodIPS
 import PNP.GGKSResolutionLifting
 import PNP.GKKSFischerDepth3Chasm
 import PNP.GKMPDagLiftingAndRRefLB
+import PNP.GPWBlockMinEntropyDensityRestore
+import PNP.GPWQueryToCommLiftingTheorem
 import PNP.GalesiKolodziejczykThapenPCRSpace
 import PNP.GalesiLauriaPCDegreeOptimalityLB
 import PNP.GalesiPudlakThapenCPSpace

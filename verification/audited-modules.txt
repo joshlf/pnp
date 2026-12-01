@@ -345,6 +345,8 @@ PNP.DAGResolutionWordCore
 PNP.DantchevMartinRhodesWeightedGameLB
 PNP.DecoderResources
 PNP.Depth3TC0AndPRFFrontier
+PNP.DeterministicLiftingAndPartitionAtlas
+PNP.DeterministicQueryLiftingCore
 PNP.DiagonalReduction
 PNP.DinurMeirTopDownFormulaDepth
 PNP.DisjNPAndFiniteConsistencyAtlas
@@ -425,6 +427,8 @@ PNP.FunctionalLowerBoundMethodIPS
 PNP.GGKSResolutionLifting
 PNP.GKKSFischerDepth3Chasm
 PNP.GKMPDagLiftingAndRRefLB
+PNP.GPWBlockMinEntropyDensityRestore
+PNP.GPWQueryToCommLiftingTheorem
 PNP.GalesiKolodziejczykThapenPCRSpace
 PNP.GalesiLauriaPCDegreeOptimalityLB
 PNP.GalesiPudlakThapenCPSpace

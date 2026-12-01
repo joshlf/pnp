@@ -1,38 +1,11 @@
-ℹ [4521/4588] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [4545/4590] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
   [apply] rwa [upd_ne _ _ rfl]
-✔ [4555/4588] Built PNP.GraphOrderingPrincipleCore (19s)
-✔ [4556/4588] Built PNP.VNC1ToFregeBFV (19s)
-✔ [4557/4588] Built PNP.CountMV0Independence (25s)
-✔ [4558/4588] Built PNP.BonetGalesiWidthOptimalityLB (9.9s)
-✔ [4559/4588] Built PNP.ModularCountingProofComplexityAtlas (4.7s)
-✔ [4560/4588] Built PNP.S12ToG1StarSubstAndQuant (31s)
-✔ [4561/4588] Built PNP.VNC1ToFregeV0 (15s)
-✔ [4562/4588] Built PNP.GalesiLauriaPCDegreeOptimalityLB (11s)
-✔ [4563/4588] Built PNP.WidthAndDegreeOptimalityAtlas (4.0s)
-✔ [4564/4588] Built PNP.S12ToG1StarSubstCongr (15s)
-✔ [4565/4588] Built PNP.VNC1ToFregeV0Ext (19s)
-✔ [4566/4588] Built PNP.S12ToG1StarSubstEquiv (9.0s)
-✔ [4567/4588] Built PNP.VNC1ToFregeTranslation (19s)
-✔ [4568/4588] Built PNP.S12ToG1StarCompiler (22s)
-✔ [4569/4588] Built PNP.FormulaEvalAndNC1Atlas (5.1s)
-✔ [4570/4588] Built PNP.VNC1FregeReflectionCore (9.9s)
-✔ [4571/4588] Built PNP.S12ToEFBridge (10s)
-✔ [4572/4588] Built PNP.TC0SizeHierarchyAndBarrierBridge (17s)
-✔ [4573/4588] Built PNP.VNC1FregeReflection (15s)
-✔ [4574/4588] Built PNP.TC0AmplificationAndFrontierAtlas (4.0s)
-✔ [4575/4588] Built PNP.TC0WireVsGateFrontierAtlas (4.7s)
-✔ [4576/4588] Built PNP.T12ToG1BitNot (19s)
-✔ [4577/4588] Built PNP.T12ToG1LRNEval (11s)
-✔ [4578/4588] Built PNP.T12ToG1BitNotEval (41s)
-✔ [4579/4588] Built PNP.VNC1FregeReflectionProof (64s)
-✔ [4580/4588] Built PNP.T12ToG1BitNotStep (17s)
-✔ [4581/4588] Built PNP.T12ToG1Core (13s)
-✔ [4582/4588] Built PNP.VNC1FregeReflectionTheorem (47s)
-✔ [4583/4588] Built PNP.VTC0AndVNC1FregeReflection (11s)
-✔ [4584/4588] Built PNP.T12ToG1Ind (33s)
-✔ [4585/4588] Built PNP.S12AndT12ToGProofCompiler (36s)
-✔ [4586/4588] Built PNP (4.5s)
-ℹ [4587/4588] Built PNP.AxiomAudit (236s)
-info: PNP/AxiomAudit.lean:1126:0: AXIOM_AUDIT_OK declarations=469413 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (4588 jobs).
+✔ [4586/4592] Built PNP.DeterministicQueryLiftingCore (6.6s)
+✔ [4587/4592] Built PNP.GPWBlockMinEntropyDensityRestore (3.7s)
+✔ [4588/4592] Built PNP.GPWQueryToCommLiftingTheorem (6.6s)
+✔ [4589/4592] Built PNP.DeterministicLiftingAndPartitionAtlas (7.4s)
+✔ [4590/4592] Built PNP (4.0s)
+ℹ [4591/4592] Built PNP.AxiomAudit (235s)
+info: PNP/AxiomAudit.lean:1130:0: AXIOM_AUDIT_OK declarations=470403 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (4592 jobs).
