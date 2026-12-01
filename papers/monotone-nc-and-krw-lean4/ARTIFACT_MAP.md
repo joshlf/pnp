@@ -1,8 +1,8 @@
 # Artifact Correspondence Map
 
-Every definition, theorem, and table entry in `main.tex` maps one-to-one to verified Lean 4 declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (`leanprover/lean4:v4.34.0`, snapshot `b1859d1`), audited with zero `sorry`s and zero custom axioms (`Lean.collectAxioms`, `bad = 0`).
+Every definition, theorem, and table entry in `main.tex` maps one-to-one to verified Lean 4 declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (`leanprover/lean4:v4.34.0`, snapshot `fc03287`), audited with zero `sorry`s and zero custom axioms (`Lean.collectAxioms`).
 
-## 1. Audited Module Inventory (18 Modules, 31,899 LoC)
+## 1. Audited Module Inventory (22 Modules, 38,414 LoC)
 
 | Module (`PNP/`) | LoC | Total Decls | Exported | `#[]` | Choice-Free | Uses Choice | Computable | Noncomputable |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -15,25 +15,30 @@ Every definition, theorem, and table entry in `main.tex` maps one-to-one to veri
 | `MonotoneNCHierarchySeparations.lean` | 811 | 180 | 101 | 12 | 130 | 50 | 180 | 0 |
 | *Subtotal (Raz--McKenzie `mNC`)* | *4,699* | *1,004* | *533* | *218* | *705* | *299* | *1,004* | *0* |
 | `KRWBlockCompositionCore.lean` | 2,113 | 703 | 529 | 467 | 664 | 39 | 703 | 0 |
-| `UniversalRelationKRWLowerBound.lean` | 2,801 | 424 | 251 | 218 | 339 | 85 | 424 | 0 |
+| `UniversalRelationKRWLowerBound.lean` | 2,802 | 424 | 251 | 218 | 339 | 85 | 424 | 0 |
 | `MultiplexorAndKRWToPNotInNC1.lean` | 1,941 | 327 | 296 | 51 | 267 | 60 | 327 | 0 |
 | `KRWMonotoneVsNonMonotoneBarrier.lean` | 768 | 140 | 122 | 70 | 108 | 32 | 140 | 0 |
-| *Subtotal (KRW Composition Core)* | *7,623* | *1,594* | *1,198* | *806* | *1,378* | *216* | *1,594* | *0* |
+| *Subtotal (KRW Composition Core)* | *7,624* | *1,594* | *1,198* | *806* | *1,378* | *216* | *1,594* | *0* |
 | `PredictabilityAndDeficiencyCore.lean` | 1,410 | 149 | 129 | 3 | 65 | 84 | 149 | 0 |
 | `SemiMonotoneKRWComposition.lean` | 3,331 | 554 | 444 | 199 | 360 | 194 | 546 | 8 |
-| `DinurMeirTopDownFormulaDepth.lean` | 2,043 | 262 | 188 | 35 | 104 | 158 | 248 | 14 |
+| `DinurMeirTopDownFormulaDepth.lean` | 2,044 | 262 | 188 | 35 | 104 | 158 | 248 | 14 |
 | `KRWFormulaDepthHorizonAtlas.lean` | 561 | 76 | 76 | 5 | 13 | 63 | 76 | 0 |
-| *Subtotal (Deficiency, Semi-Monotone, Dinur--Meir, & Atlas)* | *7,345* | *1,041* | *837* | *242* | *542* | *499* | *1,019* | *22* |
+| *Subtotal (Deficiency, Semi-Monotone, Dinur--Meir, & Atlas)* | *7,346* | *1,041* | *837* | *242* | *542* | *499* | *1,019* | *22* |
 | `RectangleDAGCore.lean` | 3,110 | 747 | 471 | 358 | 627 | 120 | 746 | 1 |
 | `GGKSResolutionLifting.lean` | 2,256 | 465 | 213 | 129 | 392 | 73 | 465 | 0 |
 | `MonotoneCircuitFromResolutionLB.lean` | 1,056 | 133 | 104 | 16 | 102 | 31 | 133 | 0 |
 | `CommunicationLiftingGrandAtlas.lean` | 363 | 66 | 66 | 0 | 19 | 47 | 66 | 0 |
 | *Subtotal (DAG-Like GGKS Lifting & Atlas)* | *6,785* | *1,411* | *854* | *503* | *1,140* | *271* | *1,410* | *1* |
-| **Total (All 18 Modules)** | **31,899** | **6,332** | **4,340** | **2,221** | **4,828** | **1,504** | **6,309** | **23** |
+| `AlogtimeAndBFVPCore.lean` | 1,945 | 1,048 | 968 | 767 | 1,026 | 22 | 1,048 | 0 |
+| `BussFormulaPebblingCore.lean` | 2,370 | 490 | 439 | 177 | 454 | 36 | 490 | 0 |
+| `BFVPNC1Completeness.lean` | 1,917 | 641 | 554 | 375 | 591 | 50 | 641 | 0 |
+| `FormulaEvalAndNC1Atlas.lean` | 281 | 4 | 4 | 0 | 0 | 4 | 4 | 0 |
+| *Subtotal (Buss `BFVP ∈ ALOGTIME = NC^1` & `CVP` Collapse)* | *6,513* | *2,183* | *1,965* | *1,319* | *2,071* | *112* | *2,183* | *0* |
+| **Total (All 22 Modules)** | **38,414** | **8,515** | **6,305** | **3,540** | **6,899** | **1,616** | **8,492** | **23** |
 
 ## 2. Exact Inventory of `noncomputable` Declarations (`23` Total)
 
-All `6,309 / 6,332` (`99.64%`) declarations are computable. The `23` (`0.36%`) `noncomputable` declarations are confined strictly to three modules:
+All `8,492 / 8,515` (`99.73%`) declarations are computable. The `23` (`0.27%`) `noncomputable` declarations are confined strictly to three earlier modules (`AlogtimeAndBFVPCore`, `BussFormulaPebblingCore`, `BFVPNC1Completeness`, and `FormulaEvalAndNC1Atlas` are all `100.0%` computable):
 
 - **`SemiMonotoneKRWComposition.lean` (8 exported):** `minMonoDepth` (L244), `minMonoLeafSize` (L250), `restrictPartial` (L848), `packSupportVec` (L1869), `leafVecA` (L1891), `leafGadgetProto` (L1917), `simProtoRec` (L1932), `leafBudget` (L1964).
 - **`DinurMeirTopDownFormulaDepth.lean` (11 exported, 3 private):** `rectEdgeSum` (L258), `weightedKhrapchenkoPotential` (L264), `weightedKhrapchenkoTopDown` (L353), `hammingOnePairs` (L506), `khrapchenkoPotential` (L556), `khrapchenkoTopDownPotential` (L604), `liftCompSet` (L709), `liftVertexMass` (L753), `liftEdgeWeight` (L759), `liftCompEdges` (L796), `maskParitySet` (L1792), plus private helpers `compFiber` (L931), `liftedEdgeSlice` (L1030), `maskedBlockFiber` (L1798).
@@ -71,3 +76,10 @@ All `6,309 / 6,332` (`99.64%`) declarations are computable. The `23` (`0.36%`) `
 | GGKS width simulation & master `RectDAG` size LB | `GGKSResolutionLifting.lean` | `indexGadget`, `liftedSearchCNF`, `ggks_rectDAG_width_simulation`, `ggks_rectDAG_size_lb_from_res_width`, `ggks_rectDAG_size_lb_from_res_width_ge` | L62, L73, L2055, L2233, L2248 | `[propext, Classical.choice, Quot.sound]` |
 | Exponential monotone circuit & `CP` LBs (`Tseitin`, `PHP_n`, `ABSRW`) | `MonotoneCircuitFromResolutionLB.lean` | `liftedMonotoneFn`, `monotoneCircuit_exp_lb_from_res_width`, `liftedTseitin_monotoneCircuit_exp_lb`, `phpCNF_dag_width_lower_bound`, `liftedPHP_rectDAG_and_monotoneCircuit_exp_lb`, `liftedABSRWExpander_monotoneCircuit_exp_lb`, `ggks_cp_size_lb_from_res_width`, `liftedTseitin_cp_exp_lb`, `liftedPHP_cp_exp_lb` | L321, L439, L473, L531, L628, L759, L948, L1008, L1041 | `[propext]` (`liftedMonotoneFn`), Choice (theorems) |
 | Unified Tree-Like, DAG-Like, `CP`, & KRW Lifting Grand Atlas | `CommunicationLiftingGrandAtlas.lean` | `TreeLikeCommunicationLiftingPackage`, `DAGLikeGGKSLiftingPackage`, `CuttingPlanesLiftingPackage`, `KRWCompositionHorizonPackage`, `CommunicationLiftingGrandAtlasPackage`, `communication_lifting_grand_atlas` | L112, L150, L223, L272, L302, L357 | `[propext, Classical.choice, Quot.sound]` |
+| `BoolFormula`, `UnaryBoolFn`, 1-hole `FormulaCtx` algebra, & prefix codec | `AlogtimeAndBFVPCore.lean` | `BoolFormula`, `UnaryBoolFn`, `FormulaCtx`, `FormulaCtx.size_plug`, `bfvpEval_plug`, `parseBoolFormula_encode` | L74, L229, L309, L398, L450, L730 | `[]` (types/`bfvpEval_plug`); `[propext, Quot.sound]` (`size_plug`); Choice (`parseBoolFormula_encode`) |
+| `RATM`, `AltTree`, & exact `ALOGTIME = NC^1 = LogDepthCircuit` | `AlogtimeAndBFVPCore.lean` | `AltTree`, `AlogtimeAcc`, `alogtimeAcc_iff_eval`, `RATM`, `InAlogtime`, `InRATMAlogtime`, `InUniformAlogtime`, `ratm_iff_altTree`, `inAlogtime_iff_inNC1`, `alogtime_iff_uniform_nc1`, `InLogDepthCircuit`, `inLogDepthCircuit_iff_inAlogtime` | L742, L786, L796, L880, L1117, L1125, L1150, L1132, L1377, L1413, L1422, L1910 | `[]` (`AltTree`/`RATM`), `[propext]` (`InAlogtime`/`InRATM`), `[propext, Quot.sound]` (`InUniform*`/`InLogDepth`), Choice (`iff` theorems) |
+| Buss `1/3`--`2/3` centroid & `2`/`3`/`4`-way context splitting | `BussFormulaPebblingCore.lean` | `bussCentroid`, `bussCentroid_spec`, `exists_balanced_subformula_ctx`, `exists_balanced_subformula_ctx_five`, `bussCtxSplit`, `bussCtxSplit_spec`, `bussCap`, `size_sub_one_le_bussCap` | L161, L177, L203, L216, L318, L438, L447, L486 | `[propext, Quot.sound]` (`*Centroid*`), Choice (`bussCtxSplit_spec`) |
+| Buss `2 log_2 \|F\| + 2` pebble game, `<= 32\|F\|` / `<= 10 log_2 \|F\| + 10` DAG compilation, & Spira agreement | `BussFormulaPebblingCore.lean` | `BussGameWins`, `bussGame_sound`, `bussGame_complete_of_cap`, `bussGame_correct_tight`, `bussEvalGame`, `buss_bfvp_in_alogtime`, `bussToCircuit`, `bussToNC1Formula`, `buss_unbalanced_formula_to_log_depth_circuit`, `buss_agrees_with_spiraBalance` | L558, L641, L706, L782, L1302, L1365, L2259, L2265, L2276, L2359 | `[propext]` (`bussEvalGame`/`bussTo*`), `[propext, Classical.choice, Quot.sound]` (theorems) |
+| `ProjReduces`, `NC1Reduces`, & unconditional `NC^1`-completeness of `bfvpWord` | `BFVPNC1Completeness.lean` | `ProjReduces`, `NC1Reduces`, `projReduces_to_nc1Reduces`, `inNC1_of_nc1Reduces`, `bfvpWord`, `bfvpWord_in_nc1`, `nc1_reduces_to_bfvp`, `unbalanced_formula_to_bfvpWord`, `bfvp_is_nc1_complete` | L196, L203, L262, L376, L622, L687, L884, L915, L948 | `[propext]` (`ProjReduces`/`NC1Reduces`/`bfvpWord`), `[propext, Quot.sound]` (`bfvpWord_in_nc1`), Choice (`bfvp_is_nc1_complete`) |
+| `CVP` `P`-completeness, 4-way `CVP <=_{NC^1} BFVP <-> P = NC^1` collapse, & `KRW` block | `BFVPNC1Completeness.lean` | `CVPGate`, `cvpWord`, `cvp_in_BM_P`, `boolFormula_to_cvp`, `bfvp_reduces_to_cvp`, `inPPoly_reduces_to_cvp`, `inBM_P_reduces_to_cvp`, `cvp_is_p_complete`, `cvp_reduces_to_bfvp_iff_p_eq_nc1`, `uniform_p_eq_nc1_implies_cvp_reduces_to_bfvp`, `krw_implies_cvp_not_reduces_to_bfvp` | L965, L1083, L1253, L1665, L1740, L1791, L1868, L1872, L1880, L1902, L1910 | `[]` (`cvpWord`), `[propext, Classical.choice, Quot.sound]` (theorems) |
+| Seven-tier `U-ALOGTIME` tower, `VNC^1 = V^1` transfer, `KRW` barrier, & Grand Atlas | `FormulaEvalAndNC1Atlas.lean` | `alogtime_seven_tier_complexity_tower`, `vnc1_eq_v1_implies_cvp_reduces_to_bfvp`, `krw_implies_vnc1_strictly_below_v1_and_cvp_not_reduces`, `alogtime_bfvp_nc1_grand_atlas` | L75, L99, L119, L159 | `[propext, Classical.choice, Quot.sound]` |
