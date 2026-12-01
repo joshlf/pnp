@@ -1,0 +1,574 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[margin=0.95in]{geometry}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{enumitem}
+\setlist{itemsep=1.5pt,parsep=0pt,topsep=3pt}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{placeins}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+
+\usepackage[numbers,sort&compress]{natbib}
+\setlength{\bibsep}{2pt plus 0.5pt}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=green!45!black,urlcolor=blue!55!black]{hyperref}
+\usepackage[nameinlink,capitalise,noabbrev]{cleveref}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\definecolor{leanblue}{rgb}{0.10,0.28,0.62}
+\definecolor{leangreen}{rgb}{0.13,0.45,0.20}
+\definecolor{leangray}{rgb}{0.45,0.45,0.45}
+\definecolor{leanbg}{rgb}{0.975,0.978,0.985}
+
+\lstdefinelanguage{Lean4}{
+  morekeywords={import,namespace,open,section,end,def,abbrev,theorem,lemma,structure,inductive,where,let,in,if,then,else,match,with,fun,forall,exists,by,exact,have,obtain,refine,by_cases,rfl,true,false,Prop,Type,Nat,Bool,List,Option,Fin,IsEmpty,Nonempty},
+  sensitive=true,
+  morecomment=[l]{--},
+  morecomment=[s]{/-}{-/},
+  morestring=[b]",
+}
+
+\lstset{
+  language=Lean4,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{leanblue}\bfseries,
+  commentstyle=\color{leangray}\itshape,
+  stringstyle=\color{leangreen},
+  backgroundcolor=\color{leanbg},
+  frame=single,
+  rulecolor=\color{black!15},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  xleftmargin=0.6em,
+  xrightmargin=0.6em,
+  aboveskip=0.65em,
+  belowskip=0.65em,
+  literate=
+    {₀}{{$_0$}}1 {₁}{{$_1$}}1 {₂}{{$_2$}}1 {₃}{{$_3$}}1
+    {⁰}{{$^0$}}1 {¹}{{$^1$}}1 {²}{{$^2$}}1 {³}{{$^3$}}1
+    {→}{{$\to$}}2 {↔}{{$\leftrightarrow$}}2 {∀}{{$\forall$}}1 {∃}{{$\exists$}}1
+    {≤}{{$\le$}}1 {≥}{{$\ge$}}1 {≠}{{$\ne$}}1 {∧}{{$\land$}}1 {∨}{{$\lor$}}1
+    {¬}{{$\neg$}}1 {∈}{{$\in$}}1 {∉}{{$\notin$}}1 {⟨}{{$\langle$}}1 {⟩}{{$\rangle$}}1
+    {·}{{$\cdot$}}1 {α}{{$\alpha$}}1 {β}{{$\beta$}}1 {φ}{{$\varphi$}}1 {ψ}{{$\psi$}}1
+    {ρ}{{$\rho$}}1 {σ}{{$\sigma$}}1 {π}{{$\pi$}}1 {δ}{{$\delta$}}1 {τ}{{$\tau$}}1
+    {Γ}{{$\Gamma$}}1 {Δ}{{$\Delta$}}1 {Φ}{{$\Phi$}}1 {ℱ}{{$\mathcal{F}$}}1 {ℬ}{{$\mathcal{B}$}}1
+    {Σ}{{$\Sigma$}}1 {Π}{{$\Pi$}}1 {⊕}{{$\oplus$}}1 {⇒}{{$\Rightarrow$}}2 {∪}{{$\cup$}}1 {⋃}{{$\bigcup$}}1
+    {⌊}{{$\lfloor$}}1 {⌋}{{$\rfloor$}}1 {…}{{$\dots$}}1 {ᵇ}{{$^b$}}1 {ᵖ}{{$^p$}}1
+}
+
+\newcommand{\PVone}{\mathsf{PV}_1}
+\newcommand{\PVonea}{\mathsf{PV}_1(\alpha)}
+\newcommand{\Vzero}{V^0}
+\newcommand{\Vzeroa}{V^0(\alpha)}
+\newcommand{\Vone}{V^1}
+\newcommand{\Vi}[1]{V^{#1}}
+\newcommand{\VFull}{V}
+\newcommand{\VTCz}{\mathrm{VTC}^0}
+\newcommand{\VNCone}{\mathrm{VNC}^1}
+\newcommand{\Uonetwo}{U^1_2}
+\newcommand{\Vonetwo}{V^1_2}
+\newcommand{\Gi}[1]{G_{#1}}
+\newcommand{\GiStar}[1]{G_{#1}^*}
+\newcommand{\FullG}{G}
+\newcommand{\Sone}{S^1_2}
+\newcommand{\Tone}{T^1_2}
+\newcommand{\Stwo}{S^2_2}
+\newcommand{\Ttwo}{T^2_2}
+\newcommand{\Si}[1]{S^{#1}_2}
+\newcommand{\Ti}[1]{T^{#1}_2}
+\newcommand{\Sia}[1]{S^{#1}_2(\alpha)}
+\newcommand{\Tia}[1]{T^{#1}_2(\alpha)}
+\newcommand{\Salpha}{S_2(\alpha)}
+\newcommand{\ACz}{\mathsf{AC}^0}
+\newcommand{\PARITY}{\mathrm{PARITY}}
+\newcommand{\ClassP}{\mathsf{P}}
+\newcommand{\NP}{\mathsf{NP}}
+\newcommand{\FP}{\mathsf{FP}}
+\newcommand{\PH}{\mathsf{PH}}
+\newcommand{\PLS}{\mathsf{PLS}}
+\newcommand{\SigmaB}[1]{\Sigma^B_{#1}}
+\newcommand{\PiB}[1]{\Pi^B_{#1}}
+\newcommand{\DeltaB}[1]{\Delta^B_{#1}}
+\newcommand{\Sigmab}[1]{\Sigma^b_{#1}}
+\newcommand{\Pib}[1]{\Pi^b_{#1}}
+\newcommand{\SigmaP}[1]{\Sigma^p_{#1}}
+\newcommand{\PiP}[1]{\Pi^p_{#1}}
+\newcommand{\DeltaP}[1]{\Delta^p_{#1}}
+\newcommand{\SigmaQ}[1]{\Sigma^q_{#1}}
+\newcommand{\PiQ}[1]{\Pi^q_{#1}}
+\newcommand{\BB}{\mathrm{BB}}
+\newcommand{\EF}{\mathrm{EF}}
+\newcommand{\Frege}{\mathrm{Frege}}
+\newcommand{\id}[1]{\ifmmode\text{\small\nolinkurl{#1}}\else{\small\nolinkurl{#1}}\fi}
+\makeatletter
+\g@addto@macro{\UrlBreaks}{\UrlOrds\do\_\do\-}
+\makeatother
+\emergencystretch=1.5em
+
+\title{\textbf{Arbitrary-Level First- and Second-Order Bounded Arithmetic Hierarchies $S^i_2 / T^i_2$ and $V^i \leftrightarrow G_i \leftrightarrow \mathsf{PH}$ in Lean~4}}
+
+\author{
+  Josh Liebow-Feeser\\
+  \texttt{hello@joshlf.com}
+}
+
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a self-contained Lean~4.34.0 formalization uniting both the arbitrary-level two-sorted second-order bounded arithmetic hierarchy $\Vi{i} \leftrightarrow \Gi{i} \leftrightarrow \SigmaP{i}$ ($34$ modules, $75{,}538$ lines of code, $18{,}552$ declarations) and the arbitrary-level relativized single-sorted Buss hierarchy $\Sia{i} / \Tia{i}$ ($13$ modules, $32{,}386$ lines of code, $8{,}395$ declarations), totaling $47$ kernel-audited modules ($107{,}924$ lines, $26{,}947$ declarations, $85.0\%$ choice-free, $99.92\%$ computable, $0$ \texttt{sorry}, $0$ custom axioms) that are $100\%$ disjoint from our companion bounded-arithmetic papers.
+
+In Part~I, we formalize two-sorted sequent calculi $\Vi{i}$ for every $i \in \mathbb{N}$ and $\VFull = \bigcup_i \Vi{i}$, prove exact descriptive-complexity correspondences $\SigmaB{i} \leftrightarrow \SigmaP{i}$ and $\PiB{i} \leftrightarrow \PiP{i}$ ($i \ge 1$) on clocked \id{BinaryMachine}s, construct polynomial-size propositional translations $\Vzero \to \Gi{0}$, $\Vi{i} \to \GiStar{i} / \Gi{i}$ ($i \ge 1$), and $\VFull \to \FullG$, derive an unconditional separation $\Vzero \subsetneq \Vone$ via multi-bit $\ACz$ witnessing and H{\aa}stad's parity lower bound, mechanize uniform $\FP^{\SigmaP{i-1}}$ witnessing and constant-round Kraj\'i\v{c}ek--Pudl\'ak--Takeuti (KPT) student--teacher extraction for every $i \ge 1$, and prove via batch-truth derivations and a combinatorial $D$-slot covering game generating self-certifying $\DeltaP{i}$ advice that $\Vi{i} = \Vi{i+1} \Rightarrow \PH \subseteq \SigmaP{i+1}$ for all $i \ge 2$ (without Yap's theorem or self-reducibility), alongside $\VFull = \Vi{i} \Rightarrow \PH \subseteq \SigmaP{\max(i,2)+1}$ for every $i$. In Part~II, we construct arbitrary-level relativized sequent calculi $\Sia{i}$ and $\Tia{i}$ for every $i \in \mathbb{N}$, prove constructive Gentzen--Buss free-cut elimination, $\FP^{\SigmaP{i-1}(\alpha)}$ witnessing, $\Sia{i} \vdash \BB\Sigmab{i}(\alpha)$, Buss's $\forall\Sigmab{i+1}(\alpha)$-conservativity of $\Sia{i+1}$ over $\Tia{i}$, $\PLS^{\SigmaP{i-1}(\alpha)}$ totality in $\Tia{i}$, and KPT collapse criteria for all $i \ge 1$, and mechanize constructive $R^+/R^-$ H{\aa}stad switching with pure-integer variance chunk survival and $d$-layer Sipser collapse to prove the unconditional relativized infinite strict ladder $\forall i \ge 1,\ \Sia{i} \subsetneq \Tia{i} \subsetneq \Sia{i+1}$.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+A central program in bounded arithmetic connects fragments of feasible arithmetic indexed by bounded-quantifier alternation depth~$i$ to levels of the polynomial-time hierarchy~$\PH$, quantified propositional proof systems~$\Gi{i}$, and oracle separations in Boolean circuit complexity~\cite{buss1986bounded,buss1990axiomatizations,buss1995relating,krajicek1990quantified,krajicek1991bounded,krajicek1995bounded,cook2010logical}. Earlier formalizations, including our companion Lean~4 manuscripts on base bounded arithmetic ($\PVone, \Sone, \Tone, \Stwo, \Vzero, \Vone, \VTCz, \VNCone$) and higher TFNP search problems ($\Ttwo \leftrightarrow \PVone + \mathrm{CPLS}, \mathsf{APC}_2$), mechanize fixed low levels $i \in \{0, 1, 2\}$. Pushing to \emph{arbitrary} $i \in \mathbb{N}$ simultaneously introduces substantial formal challenges: alternation-indexed syntactic normal forms, capture-free substitution and string-comprehension congruence without rank blowup, $m$-bit block-quantifier translations into quantified Frege without exponential duplication, combinatorial covering games turning interactive KPT protocols into $\DeltaP{i}$ advice, uniform multi-level free-cut elimination, and $d$-layer inductive H{\aa}stad switching across Sipser trees.
+
+This paper reports the complete Lean~4.34.0 mechanization of both the unrelativized two-sorted hierarchy $\Vi{i}$ and the relativized single-sorted hierarchy $\Sia{i}/\Tia{i}$ across $47$ modules ($107{,}924$ lines of code, $26{,}947$ kernel-checked declarations) in \url{https://github.com/joshlf/pnp} (commit \texttt{a1bfe88}). All $47$ modules are strictly disjoint from our earlier bounded-arithmetic and proof-complexity papers. Our main verified contributions fall into six layers:
+
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Two-sorted $\Vi{i}$, $\PH$ definability, and $\Vi{i} \to \Gi{i}$ translations (\Cref{sec:vi-gi}):} We formalize {\small\texttt{ViProof i}} ($\Vi{i}$) and \id{VFullProof} ($\VFull = \bigcup_i \Vi{i}$), prove standard-model soundness and the inclusion chain $\Vzero \subseteq \VTCz \subseteq \VNCone \subseteq \Vone \subseteq \dots \subseteq \Vi{i} \subseteq \Vi{i+1} \subseteq \VFull \subseteq \Uonetwo \subseteq \Vonetwo$, establish exact clocked-\id{BinaryMachine} equivalences $\SigmaB{i} \leftrightarrow \SigmaP{i}$ and $\PiB{i} \leftrightarrow \PiP{i}$ ($i \ge 1$) and $\mathrm{SOFormula} \leftrightarrow \PH$, and build constructive polynomial-size proof compilers $\Vzero \to \Gi{0}$, $\Vi{i} \to \GiStar{i} / \Gi{i}$ ($i \ge 1$), and $\VFull \to \FullG$ with superpolynomial lower-bound transfer.
+  \item \emph{Unconditional $\Vzero \subsetneq \Vone$ and uniform $\Vi{i}$ / KPT witnessing (\Cref{sec:witnessing}):} We construct a total symbolic $\SigmaB{0}$ extractor witnessing every $\Vi{0}$-provable $\SigmaB{1}$ string formula in multi-bit $\ACz$, proving $\Vzero \subsetneq \Vone$ unconditionally via $\PARITY \notin \ACz$. Using de-Bruijn canonicalization and string-definition extensionality congruence, we lift extraction uniformly to every $i \ge 1$: $\FP^{\SigmaP{i-1}}$ witnessing transducers (\id{vi_sigmaB_i_witnessing}) and constant-round KPT student--teacher protocols (\id{vi_sigmaB_succ_kpt_witnessing}, \id{vi_sigmaB_succ_kpt_witnessing_delta}).
+  \item \emph{KPT collapse of $\PH$ from $\Vi{i} = \Vi{i+1}$ (\Cref{sec:vi-collapse}):} Formalizing $\SigmaB{i}\text{-MAX}$ and batch-truth derivations in $\Vi{i+1}$, a fixed-length $\PiB{i-1}$-kernel normal form for $\SigmaP{i}$ ($i \ge 2$), an abstract $D$-slot covering game (\id{cover_all}), and self-certifying $\DeltaP{i}$ advice verification, we prove $\Vi{i} = \Vi{i+1} \Rightarrow \PH \subseteq \SigmaP{i+1}$ for all $i \ge 2$ without Yap's theorem or self-reducibility, together with $\VFull = \Vi{i} \Rightarrow \PH \subseteq \SigmaP{\max(i,2)+1}$ for every $i$ and strictness $\Vi{i} \subsetneq \Vi{i+1}$ whenever $\PH$ is proper.
+  \item \emph{Arbitrary-level $\Sia{i} / \Tia{i}$, free-cut elimination, and Buss conservation (\Cref{sec:buss-arb}):} Over relativized \id{RelBussForm}s for every $i \in \mathbb{N}$, we prove constructive Gentzen--Buss free-cut elimination (\id{s2i_free_cut_elim}, \id{t2i_free_cut_elim}, \id{ti2Conserv_free_cut_elim}), $\FP^{\SigmaP{i-1}(\alpha)}$ witnessing, sharp bounded collection $\Sia{i} \vdash \BB\Sigmab{i}(\alpha)$ and $\Sia{i+1} \vdash \BB\Pib{i}(\alpha)$, Buss's $\forall\Sigmab{i+1}(\alpha)$-conservativity of $\Sia{i+1}$ over $\Tia{i}$~\cite{buss1990axiomatizations}, formal $\PLS^{\SigmaP{i-1}(\alpha)}$ totality in $\Tia{i}$, and arbitrary-level KPT collapses~\cite{krajicek1991bounded}.
+  \item \emph{Constructive H{\aa}stad switching, Sipser collapse, and the infinite strict ladder (\Cref{sec:buss-sep}):} Combining pure-$\mathbb{N}$ Razborov canonical decision-tree switching ($R^+$ and $R^-$) with pure-$\mathbb{Z}$ Chebyshev variance chunk survival and a $d$-layer inductive Sipser driver, we establish $\forall i \ge 1,\ \Sia{i} \subsetneq \Tia{i} \subsetneq \Sia{i+1}$ unconditionally via {\small\texttt{maxSipserForm i}} and {\small\texttt{bbPiSipserForm i}}~\cite{zambella1996notes}, subsuming our low-level chain $\Vzeroa \subsetneq \PVonea \subsetneq \Sia{1} \subsetneq \Tia{1} \subsetneq \Tia{2}$.
+  \item \emph{Kernel audit and honest boundaries (\Cref{sec:audit,sec:related,sec:limitations}):} Across all $47$ modules ($107{,}924$ LoC, $423.2$~MB of \texttt{.olean} artifacts), $85.0\%$ of declarations are choice-free and $99.92\%$ ($42/47$ modules at $100\%$) are computable, with explicit documentation of all $22$ \texttt{noncomputable} helpers and the $i \ge 2$ normal-form boundary in $\Vi{i} = \Vi{i+1} \Rightarrow \PH$ collapse.
+\end{enumerate}
+
+\section{Architecture Overview and Preliminaries}
+\label{sec:arch}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=black!55,rounded corners=3pt,fill=#1,align=center,font=\small,inner sep=4.5pt},
+  arr/.style={-{Stealth[length=5pt]},thick,draw=black!65}
+]
+% Part I column (left)
+\node[box=blue!6,text width=6.7cm] (vi_core) at (0,0) {\textbf{Part I.A: $\Vi{i}$ Syntax, $\PH$, \& $\Gi{i}$}\\{\scriptsize \id{SecondOrderPH\{HierarchyCore,Definability\}}, \id{SOToQBFTranslation}, \id{QuantifiedFregeBlockCombinators}, \id{ViToQuantifiedFregeGi}}};
+
+\node[box=blue!6,text width=6.7cm,below=6mm of vi_core] (vi_ac0) {\textbf{Part I.B: Unconditional $\Vzero \subsetneq \Vone$}\\{\scriptsize \id{Vi0AC0\{SymCore,VarMap,FormulaRel,Congr,Elim,Extract,PropSound,Witnessing,Separation\}}\ (9 modules)}};
+
+\node[box=cyan!7,text width=6.7cm,below=6mm of vi_ac0] (vi_wit) {\textbf{Part I.C: $\Vi{i}$ Witnessing \& KPT ($i \ge 1$)}\\{\scriptsize \id{ViSOCanonAlphaCore}, \id{V0ExtSubstCong}, \id{ViSubstExt*}, \id{ViEqSubstCong}, \id{ViWitnessingCore}, \id{ViHierarchy*}, \id{ViKPTWitnessing*}}};
+
+\node[box=teal!7,text width=6.7cm,below=6mm of vi_wit] (vi_col) {\textbf{Part I.D: Batch Truth \& $\PH$ Collapse}\\{\scriptsize \id{ViPH\{CollapseCore,BatchCollapse,BatchTruth,FixedNormalForm,KPTCoveringGame,KPTSemantics,KPTDeltaAdvice,KarpLiptonCollapse\}}, \id{ViCollapseAndPHSeparation}}};
+
+% Part II column (right)
+\node[box=orange!7,text width=6.7cm,right=8mm of vi_core] (b_core) {\textbf{Part II.A: $\Sia{i}/\Tia{i}$, Free-Cut Elim, \& $\BB$}\\{\scriptsize \id{BussHierarchy\{ArbitraryLevelCore,ArbitraryLevelFreeCut,OracleAlgebra,WitnessingCore,BBAndMax,ConservationBB\}}}};
+
+\node[box=yellow!15!orange!8,text width=6.7cm,below=11mm of b_core] (b_sw) {\textbf{Part II.B: $R^+/R^-$ Switching \& $d$-Sipser}\\{\scriptsize \id{RelativizedHastadSwitchingCore}, \id{RelativizedSipserCollapse\{Core,Driver\}}}};
+
+\node[box=red!6,text width=6.7cm,below=11mm of b_sw] (b_sep) {\textbf{Part II.C: Infinite Strict Ladder ($i \ge 1$)}\\{\scriptsize \id{RelativizedBussSi2VsTi2\{Core,Separation\}}, \id{RelativizedBussTi2VsSiSuccSeparation}, \id{BussArbitraryHierarchyGrandAtlas}}};
+
+\draw[arr] (vi_core) -- (vi_ac0);
+\draw[arr] (vi_ac0) -- (vi_wit);
+\draw[arr] (vi_wit) -- (vi_col);
+\draw[arr] (b_core) -- (b_sw);
+\draw[arr] (b_sw) -- (b_sep);
+\draw[arr,dashed] (b_core.south west) to[out=210,in=25] node[below,sloped,font=\scriptsize,black!70]{shared KPT / $\SigmaP{i}$ view} (vi_wit.east);
+\end{tikzpicture}
+\caption{Dependency architecture of the $47$ audited Lean~4 modules across Part~I ($34$ modules, $75{,}538$ LoC, two-sorted $\Vi{i} \leftrightarrow \Gi{i} \leftrightarrow \PH$) and Part~II ($13$ modules, $32{,}386$ LoC, relativized single-sorted $\Sia{i} \subsetneq \Tia{i} \subsetneq \Sia{i+1}$).}
+\label{fig:arch}
+\end{figure}
+
+\Cref{fig:arch} summarizes the two-track architecture. Both tracks are rooted in the shared concrete clocked \id{BinaryMachine} and arithmetic foundations of our repository (commit \texttt{a1bfe88}) while contributing two completely disjoint, arbitrary-level module families:
+\begin{itemize}[leftmargin=1.5em]
+  \item \emph{Two-sorted arbitrary-level stack (Part~I):} Formulas in \id{SOFormula} extend our published $\SigmaB{0}$ and $\SigmaB{1}$ syntax with arbitrary Boolean connectives, bounded number quantifiers $\forall x < b, \exists x < b$, and bounded string quantifiers $\exists X \le t, \forall X \le t$ (denoting exact length $|X| = t$, matching Cook--Nguyen~\cite{cook2010logical}). Alternation predicates {\small\texttt{IsSigmaB i}} and {\small\texttt{IsPiB i}} measure string-quantifier alternations, while \id{CorePolyTimeFn} and \id{InBM_FP} provide clocked polynomial-time word semantics over {\small\texttt{Word := List Bool}}.
+  \item \emph{Single-sorted relativized arbitrary-level stack (Part~II):} Formulas in {\small\texttt{RelBussForm ctx}} quantify over natural numbers with bit-length $|\cdot|$, smash $\#$, and an arbitrary unary oracle $\alpha : \mathbb{N} \to \mathbb{N}$ via atomic queries~\cite{buss1986bounded,buss1990axiomatizations}. Inductive decidable predicates {\small\texttt{IsRelSigmaKb k}} and {\small\texttt{IsRelPiKb k}} count bounded-quantifier alternations ignoring sharply bounded quantifiers $\forall x \le |t|, \exists x \le |t|$.
+\end{itemize}
+
+\section{Second-Order \texorpdfstring{$\Vi{i}$}{Vi}, Polynomial Hierarchy Definability, and \texorpdfstring{$\Vi{i} \to \Gi{i}$}{Vi -> Gi} Translations}
+\label{sec:vi-gi}
+
+\subsection{Sequent Calculi \texorpdfstring{$\Vi{i}$}{Vi} and \texorpdfstring{$\VFull$}{V}, Soundness, and Inclusion Chain}
+
+In \id{SecondOrderPHHierarchyCore}, we unify Cook and Nguyen's two-sorted theories~\cite{cook2010logical} across every level $i : \mathbb{N}$ via an anchored Gentzen sequent calculus with an explicit string-length context $L : \mathrm{List}\ (\mathbb{N} \times \mathrm{NumTerm})$.
+
+\begin{definition}[Two-Sorted Calculi $\Vi{i}$ and $\VFull$]
+\label{def:vi-calc}
+In \id{PNP/SecondOrderPHHierarchyCore.lean}, \id{SOFormula} defines arbitrary second-order bounded formulas with decidable alternation rank predicates {\small\texttt{IsSigmaB i}} and {\small\texttt{IsPiB i}} (plus {\small\texttt{IsSigmaOrPiB i}}). The inductive calculus {\small\texttt{ViProof i L $\Gamma$ $\Delta$}} includes \id{V0Proof}/\id{V0ExtProof} embeddings, length axioms \id{lenAx}, Boolean and bounded-number rules (\id{bAllR}, \id{bExL} restricted to {\small\texttt{AllSigmaOrPiB (max 1 i)}} side formulas), string quantifier rules (\id{exStrR}/\id{allStrL} via $\SigmaB{0}$-string comprehension definitions \id{SigmaB0StrDef}, plus fresh-eigenvariable \id{exStrL}/\id{allStrR}), $\SigmaB{0}$-comprehension (\id{comp}), cuts anchored at {\small\texttt{IsSigmaOrPiB (max 1 i)}}, and $\SigmaB{i}$-induction (\id{ind}). The union theory $\VFull = \bigcup_i \Vi{i}$ is represented by {\small\texttt{VFullProof L $\Gamma$ $\Delta$}} bundling a level index with a derivation.
+\end{definition}
+
+Using capture-free numeric substitution (\id{SOFormula.substNum}), string renaming (\id{SOFormula.renameStr}), and string-definition substitution (\id{SOFormula.substStr}) together with choice-free decidable semantics (\id{evalSOBool_iff_satSO}), we prove soundness and embed both our companion low-level theories ($\Vzero, \VTCz, \VNCone, \Vone$) and exponential theories ($\Uonetwo, \Vonetwo$):
+
+\begin{theorem}[Soundness and Second-Order Hierarchy Chain]
+\label{thm:vi-sound-chain}
+In \id{SecondOrderPHHierarchyCore}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item Every $\Vi{i}$ and $\VFull$ derivation is sound in the standard two-sorted model (\id{viProof_sound}, \id{vFullProof_sound}).
+  \item Across all $i \in \mathbb{N}$, \id{second_order_hierarchy_chain} proves the syntactic inclusion tower
+  \[
+    \Vzero \subseteq \VTCz \subseteq \VNCone \subseteq \Vone \subseteq \Vi{i} \subseteq \Vi{i+1} \subseteq \VFull \subseteq \Uonetwo \subseteq \Vonetwo.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\subsection{Exact Polynomial-Hierarchy Definability (\texorpdfstring{$\SigmaB{i} \leftrightarrow \SigmaP{i}$}{SigmaBi <-> Sigmapi})}
+
+Following Stockmeyer~\cite{stockmeyer1976polynomial}, Wrathall~\cite{wrathall1976complete}, Buss~\cite{buss1986bounded,buss1995relating}, and Cook--Nguyen~\cite{cook2010logical} (Chapters~IV and~IX), \id{SecondOrderPHDefinability} defines the clocked \id{BinaryMachine} polynomial hierarchy {\small\texttt{InBM\_SigmaP i}}, {\small\texttt{InBM\_PiP i}}, and \id{InBM_PH} via alternating polynomially bounded word quantification \id{altQuantSat} over \id{InBM_P} predicates, paired with the computable evaluator \id{altQuantSatBool}.
+
+\begin{theorem}[Exact Descriptive-Complexity Correspondence]
+\label{thm:ph-def}
+In \id{SecondOrderPHDefinability}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item Every $\SigmaB{0}$-definable word language lies in $\ClassP$ (\id{sigmaB0_implies_inBM_P}).
+  \item For every $i \ge 1$ and $L : \mathrm{Word} \to \mathrm{Bool}$, $\SigmaB{i}$-definability equals $\SigmaP{i}$ and $\PiB{i}$-definability equals $\PiP{i}$ (\id{sigmaBi_iff_inBM_SigmaP}, \id{piBi_iff_inBM_PiP}).
+  \item Arbitrary \id{SOFormula} definability characterizes the full Polynomial Hierarchy: $\mathrm{SODefinable}\ L \leftrightarrow \mathrm{InBM\_PH}\ L$ (\id{soDefinable_iff_inBM_PH}).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Locally Nameless \texorpdfstring{$\mathrm{SOFormula} \to \mathrm{QForm}$}{SOFormula -> QForm} and Constructive \texorpdfstring{$\Vi{i} \to \Gi{i}$}{Vi -> Gi}}
+
+Bridging second-order arithmetic to the quantified propositional sequent calculi $\GiStar{i}$, $\Gi{i}$, and $\FullG$ of Kraj\'i\v{c}ek and Pudl\'ak~\cite{krajicek1990quantified,krajicek1995bounded} (formalized in \id{QuantifiedFregeGEquiv}) requires avoiding both variable capture and exponential substitution blowup across $m$-bit string blocks.
+
+\begin{definition}[Locally Nameless Block Translation and Combinators]
+\label{def:so-qbf}
+In \id{SOToQBFTranslation}, \id{translateS0} maps $\SigmaB{0}$ formulas to quantifier-free \id{QForm}s using Cantor-paired bit variables {\small\texttt{strBitVar X k}}, and {\small\texttt{translateSOForm $\rho$ L $\varphi$}} maps $\SigmaB{j}$ (resp.\ $\PiB{j}$) formulas to locally closed $\SigmaQ{j}$ (resp.\ $\PiQ{j}$) formulas via $m$-bit block quantifiers \id{exBlockQ} and \id{allBlockQ} (\id{isSigmaQ_translateSOForm}), preserving exact truth (\id{eval_translateSOForm_iff}) and polynomial sequent size (\id{seqSize_translateSOForm_poly}). In {\small\texttt{QuantifiedFrege\allowbreak{}BlockCombinators}}, choice-free simultaneous block substitution (\id{gStarExBlockR_size}, \id{gStarAllBlockL_size}), cut-free $\SigmaB{0}$-substitution equivalence (\id{gStarSubstStrEquiv}), and $\SigmaB{0}$-comprehension derivations (\id{gStarCompAxiom_poly_size}) all obey uniform polynomial dominance \id{PolyDom}.
+\end{definition}
+
+\begin{theorem}[Constructive Translations $\Vzero \to \Gi{0}$, $\Vi{i} \to \GiStar{i} / \Gi{i}$, $\VFull \to \FullG$, and LB Transfer]
+\label{thm:vi-to-gi}
+In \id{ViToQuantifiedFregeGi}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item Every $\Vzero$ derivation compiles constructively into polynomial-size $\Gi{0}$ proofs (\id{v0_proof_translates_to_poly_g0}).
+  \item For every $i \ge 1$, every {\small\texttt{ViProof i L $\Gamma$ $\Delta$}} with $\Gamma, \Delta \subseteq \SigmaB{i} \cup \PiB{i}$ compiles via \id{compileViProof} into polynomial-size tree-like $\GiStar{i}$ and DAG $\Gi{i}$ derivations (\id{vi_proof_translates_to_poly_gStar}, \id{vi_proof_translates_to_poly_gi}), and every \id{VFullProof} compiles into polynomial-size $\FullG$ derivations (\id{vFull_translates_to_poly_fullG}).
+  \item Any $\SigmaB{i} \cup \PiB{i}$ formula (in particular $\SigmaB{0}$ or $\PiB{1}$) whose propositional translations require superpolynomial $\Gi{i}$ proofs is unprovable in $\Vi{i}$ (\id{gi_superpoly_lb_implies_vi_unprovable}).
+\end{enumerate}
+\end{theorem}
+
+\section{Unconditional \texorpdfstring{$\Vzero \subsetneq \Vone$}{V0 < V1}, \texorpdfstring{$\FP^{\SigmaP{i-1}}$}{Oracle FP} Witnessing, and KPT Extraction}
+\label{sec:witnessing}
+
+\subsection{Multi-Bit \texorpdfstring{$\ACz$}{AC0} Witnessing and Unconditional \texorpdfstring{$\Vzero \subsetneq \Vone$}{V0 < V1}}
+
+To anchor the base of the two-sorted hierarchy unconditionally~\cite{ajtai1990parity,furst1984parity,hastad1986almost,cook2010logical}, the nine-module chain \id{Vi0AC0SymCore} through \id{Vi0AC0Separation} mechanizes symbolic Herbrand witnessing directly on {\small\texttt{ViProof 0}}. Symbolic expressions (\id{SymNum0}, \id{SymStr0}, \id{SymBool0}) close polynomially length-bounded terms under $\SigmaB{0}$ branching (\id{ite}), least-index search (\id{letMin}), numeric bindings (\id{letNum}), and string definitions (\id{letStr}), and compile faithfully to $\SigmaB{0}$ (\id{compileStr0}). A total extractor \id{vi0_extract} produces \id{HVal0} witness trees checked by \id{checkH0}, transported across alpha-equivalent formulas via capture-avoiding adaptation \id{adaptH0Vars}.
+
+\begin{theorem}[Multi-Bit $\ACz$ Witnessing and Unconditional $\Vzero \subsetneq \Vone$]
+\label{thm:v0-sep}
+In \id{Vi0AC0Separation}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item Every $\Vzero$-provable $\SigmaB{1}$ string existential $\exists Y \le t,\ \psi$ ($\psi \in \SigmaB{0}$) is constructively witnessed by an $\ACz$-computable multi-bit function $G : \mathrm{Word} \to \mathrm{Word}$ (\id{vi0_sigmaB1_witnessing_in_ac0}).
+  \item $\Vzero$ cannot prove bounded parity-prefix comprehension (\id{vi0_cannot_prove_parity}), whereas $\Vone$ proves it via $\VTCz \subseteq \VNCone \subseteq \Vone$ (\id{v1_proves_parity}), yielding unconditional $\Vzero \subsetneq \Vone$ (\id{vi0_strictly_below_vi1}).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Alpha Canonicalization, String Extensionality, and Arbitrary-Level Witnessing}
+
+At levels $i \ge 1$, witnessing cannot tolerate rank inflation when substituting string definitions inside $\SigmaB{i}$ cuts or induction hypotheses. Five dedicated modules construct rank-preserving canonicalization and congruence inside {\small\texttt{ViProof i}}.
+
+\begin{proposition}[Alpha Canonicalization and String Extensionality]
+\label{prop:ext-cong}
+\id{ViSOCanonAlphaCore} defines de-Bruijn canonical forms (\id{toSOCanonSO}) and compiles alpha-equivalent sequents inside $\Vi{i}$ (\id{viOfSOCanon}). \id{V0ExtSubstCong}, \id{ViSubstExtCore}, \id{ViSubstExtCong}, and \id{ViEqSubstCong} prove constructive string-definition extensionality congruence (\id{v0Ext_substStr_extCong}, \id{vi_substStr_extCong}) and numeric equality congruence (\id{vi_eq_var_congr_iff}) while keeping every cut inside $\SigmaB{i} \cup \PiB{i}$.
+\end{proposition}
+
+Building on \cref{prop:ext-cong}, \id{ViWitnessingCore} defines oracle word transducers {\small\texttt{InBM\_FP\_SigmaP lvl}} ($\FP^{\SigmaP{\mathrm{lvl}}}$) and proves functional-graph compilation into $\DeltaP{\mathrm{lvl}+1}$ (\id{inBM_FP_SigmaP_decider_in_deltaP}). \id{ViHierarchyCheckers} defines mutually exclusive witness checkers \id{checkWitD} and an oracle bit-by-bit prefix finder \id{prefixFindStr}, and \id{ViHierarchyConnectives}--\id{ViHierarchyWitnessing} recurse over every {\small\texttt{ViProof (lvl + 1)}} constructor (implementing induction via capped bounded loops and \id{canonizeOutSlots}).
+
+\begin{theorem}[Arbitrary-Level $\Vi{i}$ Witnessing ($i \ge 1$)]
+\label{thm:vi-wit}
+For every $i \ge 1$, every {\small\texttt{ViProof i [] [] [.exStr Y t $\psi$]}} with {\small\texttt{IsSigmaB i $\psi$ = true}} is constructively witnessed by an explicit $\FP^{\SigmaP{i-1}}$ word transducer $f$ ({\small\texttt{vi\_sigmaB\_i\_\allowbreak{}witnessing}} in \id{ViHierarchyWitnessing}).
+\end{theorem}
+
+Finally, \id{ViKPTWitnessingCore} and \id{ViKPTWitnessing} lift this extractor to interactive Kraj\'i\v{c}ek--Pudl\'ak--Takeuti (KPT) witnessing~\cite{krajicek1991bounded} over bounded-round student--teacher protocols {\small\texttt{SOKPT\allowbreak{}Protocol lvl r}} compiled from linear extraction trees \id{LinearKPT}.
+
+\begin{theorem}[Arbitrary-Level $\Vi{i}$ KPT Witnessing ($i \ge 1$)]
+\label{thm:vi-kpt}
+For every $i \ge 1$ and $\Vi{i}$-provable $\exists Y \le t_1\,\forall Z \le t_2,\ \psi$ with $\psi \in \PiB{i}$, \id{vi_sigmaB_succ_kpt_witnessing} extracts a constant-round $r \ge 1$ $\FP^{\SigmaP{i-1}}$ student protocol winning against every tagged teacher. When $\psi \in \DeltaB{i}$, \id{vi_sigmaB_succ_kpt_witnessing_delta} collapses the teacher to bare witness words (\id{WinsDelta}).
+\end{theorem}
+
+\section{Batch Truth, Covering Slot Games, and KPT Collapse of \texorpdfstring{$\PH$}{PH}}
+\label{sec:vi-collapse}
+
+Kraj\'i\v{c}ek, Pudl\'ak, and Takeuti~\cite{krajicek1991bounded} proved that if $\Vi{i} = \Vi{i+1}$ (or $\VFull = \Vi{i}$), then the Polynomial Hierarchy collapses; Cook and Nguyen~\cite{cook2010logical} (Chapters~VIII--IX) gave a uniform student--teacher presentation. Our nine-module pipeline \id{ViPHCollapseCore} through \id{ViCollapseAndPHSeparation} mechanizes this argument without Yap's theorem~\cite{yap1983some} or self-reducibility~\cite{karp1982turing} by passing through a syntactic batch-truth theorem and an explicit combinatorial slot-covering game.
+
+\subsection{Syntactic \texorpdfstring{$\SigmaB{i}\text{-MAX}$}{SigmaBi-MAX} and \texorpdfstring{$\mathrm{BatchTruth}$}{BatchTruth} in \texorpdfstring{$\Vi{i+1}$}{Vi+1}}
+
+\begin{theorem}[$\SigmaB{i}\text{-MAX}$ and Batch Truth in $\Vi{i+1}$]
+\label{thm:batch-truth}
+In \id{ViPHCollapseCore}, \id{ViPHBatchCollapse}, and \id{ViPHBatchTruth}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item For every $i \ge 1$, $\Vi{i+1}$ derives totality of maximal-witness selection $\SigmaB{i}\text{-MAX}$ via $\SigmaB{i+1}$-induction (\id{vi_succ_proves_sigmaB_i_max}).
+  \item For every valid {\small\texttt{BatchLayout B}} with a $\PiB{i-1}$ kernel $\psi(x, w)$ and batch width $K$, $\Vi{i+1}$ derives maximal prefix counts (\id{vi_succ_proves_maxPrefix}) and the $\SigmaB{i+1}$ sentence \id{batchTruth} (\id{vi_succ_proves_batchTruth}):
+  \[
+    \exists Y \le K + K \cdot M,\ \forall Z \le M,\ \forall j < K,\ (Y[j] \to \psi(x_j, w_j(Y))) \land (\neg Y[j] \to \neg \psi(x_j, Z)).
+  \]
+\end{enumerate}
+\end{theorem}
+
+\subsection{Fixed-Length Normal Form, Slot-Game Covering, and Collapse}
+
+Using self-delimiting word padding \id{padW}, \id{ViPHFixedNormalForm} turns any $\SigmaP{i}$ predicate ($i \ge 2$) into a uniform batch layout:
+
+\begin{lemma}[Fixed-Length $\PiB{i-1}$ Normal Form ($i \ge 2$)]
+\label{lem:batch-nf}
+For every $i \ge 2$, every $\SigmaP{i}$ language $R$ admits a valid {\small\texttt{BatchLayout B}} with $\psi \in \PiB{i-1}$ and uniform polynomial witness length $M(|z|) = 2(|z| + 2)^d + 1$ such that $R(z) \iff \exists w,\ |w| = M(|z|) \land \psi(z, w)$ (\id{sigmaP_batch_normal_form}).
+\end{lemma}
+
+If $\Vi{i+1}$ is $\SigmaB{i+1}$-conservative over $\Vi{i}$ ({\small\texttt{ViEqViSucc i}}), then $\Vi{i}$ proves \id{batchTruth}, so \cref{thm:vi-kpt} yields an $r$-round bare-word KPT protocol {\small\texttt{SOKPTProtocol (i - 1) r}}. \id{ViPHKPTCoveringGame} models such protocols abstractly as a $D$-slot game (\id{SlotGame}) with $D = r$: on any $D$-tuple of valid batch members, an honest teacher reveals at most $r - 1$ slots, leaving at least one slot $p$ unrevealed whose restricted run must produce a valid witness from the remaining tuple alone. Double counting plus $2(D-1)^D \le D^D$ produces covering advice of length $O(D \cdot k)$ covering sets of size $< 2^k$.
+
+\begin{theorem}[Slot-Game Covering and Self-Certifying $\DeltaP{i}$ Advice]
+\label{thm:slot-cover}
+In \id{ViPHKPTCoveringGame}--\id{ViPHKarpLiptonCollapse}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item Every finite member set $M_0$ of size $< 2^k$ is covered by $\le D \cdot k$ tuple contexts, and coverage is sound for every advice list (\id{cover_all}, \id{exists_covering_advice}).
+  \item Testing whether an advice list covers an input $x$ lies in $\FP^{\SigmaP{i-1}} \subseteq \DeltaP{i}$ (\id{covAll_delta}) by simulating the restricted honest teacher run in polynomial time with $\SigmaP{i-1}$ oracle calls, yielding $\PiP{i+1} \subseteq \SigmaP{i+1}$ (\id{klLang_iff}, \id{piP_succ_subset_sigmaP_succ}).
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[KPT Collapse of $\PH$ and Part~I Grand Atlas]
+\label{thm:vi-collapse}
+In \id{ViCollapseAndPHSeparation} (illustrated in \Cref{fig:vi-collapse}):
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Level-by-level collapse ($i \ge 2$):} If $\Vi{i} = \Vi{i+1}$ on $\SigmaB{i+1}$ sentences, then $\PiP{i+1} \subseteq \SigmaP{i+1}$, $\SigmaP{i+1} = \PiP{i+1}$, and $\PH \subseteq \SigmaP{i+1}$ (\id{vi_eq_v_succ_implies_ph_collapse}).
+  \item \emph{Finite-axiomatization collapse (every $i$):} If $\VFull = \Vi{i}$, then $\PH \subseteq \SigmaP{\max(i,2)+1}$ (\id{vFull_eq_vi_implies_ph_collapse}).
+  \item \emph{Conditional strict hierarchy:} If $\PH$ does not collapse to any finite level, then $\Vi{i} \subsetneq \Vi{i+1}$ for all $i \ge 2$ and $\VFull \ne \Vi{i}$ for all $i$ (\id{ph_proper_implies_vi_strict_hierarchy}).
+  \item \emph{Grand Atlas:} \id{second_order_vi_gi_ph_grand_atlas} packages soundness, monotonicity, exact $\SigmaB{i} \leftrightarrow \SigmaP{i}$ definability, $\Vi{i} \to \Gi{i}$ translation, $\FP^{\SigmaP{i-1}}$ witnessing, and the KPT collapse and strictness theorems.
+\end{enumerate}
+\end{theorem}
+
+\begin{figure}[t]
+\begin{lstlisting}
+theorem vi_eq_v_succ_implies_ph_collapse {i : Nat} (hi : 2 ≤ i) (hc : ViEqViSucc i) :
+    (∀ L : List Bool → Bool, InBM_PiP (i + 1) L → InBM_SigmaP (i + 1) L) ∧
+      (∀ L : List Bool → Bool, InBM_SigmaP (i + 1) L ↔ InBM_PiP (i + 1) L) ∧
+      (∀ L : List Bool → Bool, InBM_PH L → InBM_SigmaP (i + 1) L)
+
+theorem vFull_eq_vi_implies_ph_collapse {i : Nat} (hc : VEqVi i) :
+    ∀ L : List Bool → Bool, InBM_PH L → InBM_SigmaP (max i 2 + 1) L
+\end{lstlisting}
+\caption{Main KPT Polynomial Hierarchy collapse theorems in \id{PNP/ViCollapseAndPHSeparation.lean} (formalized without Yap's theorem or self-reducibility).}
+\label{fig:vi-collapse}
+\end{figure}
+
+\section{Arbitrary-Level Relativized \texorpdfstring{$\Sia{i} / \Tia{i}$}{Si2(alpha)/Ti2(alpha)}, Free-Cut Elimination, and Conservation}
+\label{sec:buss-arb}
+
+Part~II turns to Buss's single-sorted relativized hierarchy~\cite{buss1986bounded,buss1990axiomatizations,krajicek1991bounded,zambella1996notes} across $13$ modules, proving unconditional oracle separations at every level $i \ge 1$.
+
+\subsection{Arbitrary-Level Sequent Calculi and Constructive Free-Cut Elimination}
+
+\begin{definition}[Relativized $\Sia{i}$, $\Tia{i}$, and $\Salpha$ Calculi]
+\label{def:s2i-t2i}
+In {\small\texttt{BussHierarchy\allowbreak{}ArbitraryLevelCore}}, inductive boolean predicates {\small\texttt{IsRelSigmaKb k}}, {\small\texttt{IsRelPiKb k}}, and {\small\texttt{IsRelLowerKb k}} classify quantifier alternation rank over {\small\texttt{RelBussForm ctx}} for every $k \in \mathbb{N}$ (matching our fixed-level classes at $k = 0, 1, 2$). The free-cut-free Gentzen calculus {\small\texttt{RelLKBProof mode fLvl indLvl $\Gamma$ $\Delta$}} unifies {\small\texttt{S2iProof i}} ($\Sia{i}$: \texttt{.pind} with $f = \mathrm{ind} = i$), {\small\texttt{T2iProof i}} ($\Tia{i}$: \texttt{.ind} with $f = \mathrm{ind} = i$), {\small\texttt{Ti2ConservProof i}} ($\Tia{i}$ over $\Sigmab{i+1}(\alpha)$ sequents: \texttt{.ind} with $f = i + 1, \mathrm{ind} = i$), and \id{S2AlphaProof} ($\Salpha = \bigcup_i \Sia{i}$), with soundness and syntactic inclusions $\Sia{i} \subseteq \Tia{i} \subseteq \Sia{i+1}$ (\id{s2i_le_t2i}, \id{t2i_le_s2i_succ}, \id{s2Alpha_eq_union_ti2}).
+\end{definition}
+
+In \id{BussHierarchyArbitraryLevelFreeCut}, we introduce unrestricted-cut calculi \id{FullRelLKBProof} ({\small\texttt{FullS2iProof i}}, {\small\texttt{FullT2iProof i}}) and height-/rank-bounded calculi \id{BoundedRelLKBProof}, construct cut-free equality substitution (\id{boundedRelLKB_eqSubst_any}) and classical Gentzen--Buss mix/rank reductions, and prove constructive free-cut elimination for every $i \in \mathbb{N}$ alongside embeddings from our published fixed-level calculi (\id{S12AlphaProof}, \id{T12AlphaProof}, \id{RelS22AlphaProof}, \id{RelT22AlphaProof}):
+
+\begin{theorem}[Constructive Arbitrary-Level Free-Cut Elimination]
+\label{thm:arb-freecut}
+For every $i, \mathrm{anchorLvl}, \mathrm{indLvl} \in \mathbb{N}$ with $\mathrm{indLvl} \le \mathrm{anchorLvl}$, every unrestricted derivation whose end-sequent formulas lie in $\Sigmab{\mathrm{anchorLvl}}(\alpha)$ reduces constructively to a derivation whose cuts lie inside $\Sigmab{\mathrm{anchorLvl}}(\alpha)$ (\id{relLKB_free_cut_elim}), specializing to \id{s2i_free_cut_elim}, \id{t2i_free_cut_elim}, and \id{ti2Conserv_free_cut_elim}.
+\end{theorem}
+
+\subsection{Witnessing, Bounded Collection, Buss Conservation, and KPT Collapses}
+
+{\small\texttt{BussHierarchy\allowbreak{}OracleAlgebra}} constructs the relativized Cobham oracle function algebra {\small\texttt{RelOracle\allowbreak{}PV1Func\_i lvl k}} ($\FP^{\SigmaP{\mathrm{lvl}}(\alpha)}$) closed under composition, $O(|B|)$ binary search, bounded sharp-quantifier loops, and \id{sigmaOracle} queries, together with multi-level witness trimming ({\small\texttt{relTrim\allowbreak{}WitnessFunc2\_spec\_K}}). {\small\texttt{BussHierarchy\allowbreak{}WitnessingCore}} recurses over {\small\texttt{S2iProof i}} and lifts via \cref{thm:arb-freecut}, while {\small\texttt{BussHierarchy\allowbreak{}BBAndMax}} derives sharp bounded collection and $\Sigmab{i}(\alpha)\text{-MAX}$.
+
+\begin{theorem}[Arbitrary-Level Witnessing, Bounded Collection, and $\Sigmab{i}$-MAX ($\forall i \ge 1$)]
+\label{thm:buss-wit-bb}
+For every $i \ge 1$ and every oracle $\alpha : \mathbb{N} \to \mathbb{N}$:
+\begin{enumerate}[leftmargin=1.5em]
+  \item Every $\Sia{i}$-provable $\Sigmab{i}(\alpha)$ formula $\exists y \le t,\ \varphi$ is witnessed uniformly across all oracles $\alpha$ by a single function in {\small\texttt{RelOracle\allowbreak{}PV1Func\_i (i - 1)}} (\id{s2i_witnessing_fp_sigma_pred}, \id{fullS2i_witnessing_fp_sigma_pred}).
+  \item $\Sia{i}$ derives sharp bounded collection $\BB\Sigmab{i}(\alpha)$ (\id{s2i_proves_bbSigmaB_i_seq}, \id{fullS2i_proves_bbSigmaB_i}), $\Sia{i+1}$ derives $\BB\Pib{i}(\alpha)$ (\id{fullS2i_succ_proves_bbPiB_i}), and $\Tia{i}$ derives $\Sigmab{i}(\alpha)\text{-MAX}$ (\id{ti2Conserv_proves_relSigmaKb_max}).
+\end{enumerate}
+\end{theorem}
+
+Building directly on \cref{thm:buss-wit-bb}, \id{BussHierarchyConservationBB} mechanizes Buss's conservation theorem~\cite{buss1990axiomatizations}, $\PLS$ totality, and the arbitrary-level KPT collapse theorems~\cite{krajicek1991bounded}:
+
+\begin{theorem}[Buss Conservation, $\PLS^{\SigmaP{i-1}(\alpha)}$ Totality, and KPT Collapses ($\forall i \ge 1$)]
+\label{thm:buss-cons}
+In \id{BussHierarchyConservationBB}, for every $i \ge 1$:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Exact adaptive transcripts and conservativity:} $\Tia{i}$ derives the existence of lexicographically maximal exact $\Sigmab{i}(\alpha)$-oracle query transcripts (\id{ti2Conserv_proves_relLexMaxTranscript}), proving Buss's $\forall\Sigmab{i+1}(\alpha)$-conservativity of $\Sia{i+1}$ over $\Tia{i}$ and matching $\FP^{\SigmaP{i}(\alpha)}$ witnessing (\id{buss_relativized_si2_succ_conservative_over_ti2}, \id{relTi2_and_si2_succ_same_sigma_i_b}).
+  \item \emph{$\PLS$ totality:} Every syntactic relativized PLS instance {\small\texttt{RelSyntactic\allowbreak{}PLSInstance i ctx}} is provably total inside $\Tia{i}$ (\id{fullRelPls_i_totality_in_t2i}).
+  \item \emph{KPT collapse criteria:} \id{RelKPTProtocol_i} and \id{relKPT_student_witnessing} establish all three relativized KPT collapses: $\Sia{i} =_{\forall\Sigmab{i}} \Tia{i} \Rightarrow \PLS^{\SigmaP{i-1}(\alpha)} \subseteq \FP^{\SigmaP{i-1}(\alpha)}$ (\id{kpt_s2i_eq_t2i_implies_pls_i_in_fp_i}), $\Sia{i} = \Sia{i+1}$ collapses $\Sia{i+1}$ $\forall\exists\forall$ formulas to $O(1)$-round protocols (\id{kpt_s2i_eq_s2i_succ_implies_oracle_collapse}), and $\Tia{i} = \Sia{i+1}$ collapses $\forall\exists\forall$ protocols at level $i + 1$ (\id{kpt_t2i_eq_s2i_succ_collapses_ph}).
+\end{enumerate}
+\end{theorem}
+
+\section{Constructive H{\aa}stad Switching, Sipser Collapse, and the Infinite Strict Ladder}
+\label{sec:buss-sep}
+
+To separate $\Sia{i} \subsetneq \Tia{i} \subsetneq \Sia{i+1}$ unconditionally for \emph{every} $i \ge 1$, we mechanize the full probabilistic-method switching and arbitrary-depth Sipser collapse pipeline~\cite{sipser1983borel,yao1985separating,hastad1986almost,krajicek1991bounded,zambella1996notes} purely constructively over finite lists and integers.
+
+\subsection{\texorpdfstring{$R^+/R^-$}{R+/R-} H{\aa}stad Switching and \texorpdfstring{$d$}{d}-Layer Sipser Collapse}
+
+In {\small\texttt{Relativized\allowbreak{}HastadSwitchingCore}}, we define binary block decision trees {\small\texttt{BlockDT n $\alpha$}}, width-bounded split DNFs {\small\texttt{SplitDNF D B}}, skewed block projections {\small\texttt{ProjOutcome D B Q P}} with $Q = 32w + 1$ and $P \in \{8w+1, 16w+1\}$ in both $R^+$ (bottom-\texttt{OR}) and $R^-$ (bottom-\texttt{AND}) polarities, and Razborov's canonical decision-tree builder \id{buildCDT}. An injective trace encoding proves $9 \cdot 2^s \cdot |\mathrm{bad}| \le |\mathrm{allProjOutcomes}|$ (\id{badPos_length_le}). In {\small\texttt{Relativized\allowbreak{}SipserCollapseCore}}, a self-contained pure-$\mathbb{Z}$ Chebyshev variance calculation (\id{sum_sq_zeroDev_eq}) ensures that at least a positive fraction of blocks survive in every parent chunk alongside collapsing every family of $\le 2^s$ width-$w$ DNFs ({\small\texttt{hastad\_family\_\allowbreak{}switch\_and\_survive}}).
+
+\begin{theorem}[Constructive H{\aa}stad Family Switching and $d$-Layer Sipser Collapse]
+\label{thm:sipser-collapse}
+In {\small\texttt{Relativized\allowbreak{}SipserCollapseCore}} and {\small\texttt{Relativized\allowbreak{}SipserCollapseDriver}}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item {\small\texttt{hastad\_family\_\allowbreak{}switch\_and\_survive}} constructs a projection hitting $0$ in every block, preserving $> |C| / (2Q)$ zero-blocks in every parent chunk $C$, and collapsing up to $2^s$ split DNFs to height $\le s$ \id{BlockDT}s for both $R^+$ and $R^-$.
+  \item {\small\texttt{sipser\_d\_layer\_\allowbreak{}collapse\_general}} maintains a uniform \id{SipserStageState} across rounds $r = 0 \dots d$, simultaneously collapsing inner Sipser quantifier trees, $\Sigmab{r+1}(\alpha) \cup \Pib{r+1}(\alpha)$ formula tasks, and \id{sigmaOracle} computations while retaining $2^{3m} \le B_d$ row-chunk surplus; it specializes to \id{sipser_kpt_collapse} (all $d \ge 0$, covering both $i = 1$ and $i \ge 2$) and \id{sipser_forms_collapse} ($d \ge 1$).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Unconditional Infinite Strict Ladder \texorpdfstring{$\forall i \ge 1,\ \Sia{i} \subsetneq \Tia{i} \subsetneq \Sia{i+1}$}{forall i >= 1, Si2(alpha) < Ti2(alpha) < S(i+1)2(alpha)}}
+
+Using the $d$-layer Sipser formulas {\small\texttt{maxSipserForm i}} and {\small\texttt{bbPiSipserForm i}}, two interactive adversary engines establish the two half-rung separations at every level $i \ge 1$. For $\Sia{i} \subsetneq \Tia{i}$, \id{RelativizedBussSi2VsTi2Core} proves $\Tia{i} \vdash \mathrm{maxSipserForm}\ i$ via $\Sigmab{i}(\alpha)\text{-MAX}$, while \id{RelativizedBussSi2VsTi2Separation} walks any free-cut-reduced $\Sia{i}$ proof against \id{sipser_kpt_collapse}, handling $\forall x \le |t|$ via pigeonhole locking (\id{lockAllRange}) and $\Sigmab{i}(\alpha)\text{-PIND}$ via binary discrete intermediate-value search (\id{walkPindLoop}) until contradicting an active tail. For $\Tia{i} \subsetneq \Sia{i+1}$, \id{RelativizedBussTi2VsSiSuccSeparation} proves $\Sia{i+1} \vdash \mathrm{bbPiSipserForm}\ i$ via $\BB\Pib{i}(\alpha)$ (\cref{thm:buss-wit-bb}), while an adversary refutes any free-cut-reduced $\Tia{i}$ proof against \id{sipser_forms_collapse} by binary-searching $\Sigmab{i}(\alpha)\text{-IND}$ hypotheses and planting falsified witness rows.
+
+\begin{theorem}[Unconditional Relativized Infinite Strict Hierarchy and Grand Atlas]
+\label{thm:buss-ladder}
+In {\small\texttt{Relativized\allowbreak{}BussSi2VsTi2Separation}}, {\small\texttt{Relativized\allowbreak{}BussTi2VsSiSuccSeparation}}, and {\small\texttt{BussArbitrary\allowbreak{}HierarchyGrandAtlas}} (\Cref{fig:buss-ladder}):
+\begin{enumerate}[leftmargin=1.5em]
+  \item For every $i \ge 1$, $\Sia{i} \subseteq \Tia{i}$, $\Tia{i} \vdash \mathrm{maxSipserForm}\ i$, and $\Sia{i} \nvdash \mathrm{maxSipserForm}\ i$ (\id{s2i_strictly_below_t2i_alpha}).
+  \item For every $i \ge 1$, $\Tia{i} \subseteq \Sia{i+1}$, $\Sia{i+1} \vdash \mathrm{bbPiSipserForm}\ i$, and $\Tia{i} \nvdash \mathrm{bbPiSipserForm}\ i$ (\id{t2i_strictly_below_s2i_succ_alpha}).
+  \item \id{relativized_ba_infinite_strict_ladder} unites both half-rung separations into the infinite strict ladder $\forall i \ge 1,\ \Sia{i} \subsetneq \Tia{i} \subsetneq \Sia{i+1}$, and \id{buss_arbitrary_hierarchy_grand_atlas} unites \cref{def:s2i-t2i,thm:arb-freecut,thm:buss-wit-bb,thm:buss-cons,thm:buss-ladder} with our concrete low-hierarchy chain $\Vzeroa \subsetneq \PVonea \subsetneq \Sia{1} \subsetneq \Tia{1} \subsetneq \Tia{2}$.
+\end{enumerate}
+\end{theorem}
+
+\begin{figure}[t]
+\begin{lstlisting}
+theorem relativized_ba_infinite_strict_ladder :
+    ∀ i : Nat, 1 ≤ i →
+      (∀ {ctx : Nat} {Γ Δ : List (RelBussForm ctx)},
+        Nonempty (FullS2iProof i Γ Δ) → Nonempty (FullT2iProof i Γ Δ)) ∧
+      (∀ {ctx : Nat} {Γ Δ : List (RelBussForm ctx)},
+        Nonempty (FullT2iProof i Γ Δ) → Nonempty (FullS2iProof (i + 1) Γ Δ)) ∧
+      Nonempty (FullT2iProof i [] [maxSipserForm i]) ∧
+      ¬ Nonempty (FullS2iProof i [] [maxSipserForm i]) ∧
+      Nonempty (FullS2iProof (i + 1) [] [bbPiSipserForm i]) ∧
+      ¬ Nonempty (FullT2iProof i [] [bbPiSipserForm i])
+\end{lstlisting}
+\caption{Unconditional relativized infinite strict separation $\forall i \ge 1,\ \Sia{i} \subsetneq \Tia{i} \subsetneq \Sia{i+1}$ in \id{PNP/BussArbitraryHierarchyGrandAtlas.lean}.}
+\label{fig:buss-ladder}
+\end{figure}
+
+\section{Lean~4 Engineering, Axiom Audit, and Footprint}
+\label{sec:audit}
+
+Every declaration across all $47$ modules was audited in a single batched Lean~4.34.0 script calling \id{Lean.collectAxioms} and \id{Lean.isNoncomputable} at commit \texttt{a1bfe88} (\Cref{tab:modules}). Total artifact sizes and axiom profiles are:
+\begin{itemize}[leftmargin=1.5em]
+  \item \emph{Combined totals ($47$ modules, $423{,}248{,}000$ bytes \texttt{.olean}):} $107{,}924$ lines of code, $26{,}947$ kernel declarations ($14{,}418$ non-private), $7{,}400$ ($27.5\%$) empty axiom closure \texttt{\#[]}, $22{,}904$ ($85.0\%$) choice-free (at most \texttt{[propext, Quot.sound]}), $26{,}925$ ($99.92\%$) computable, $22$ \texttt{noncomputable} definitions, $0$ \texttt{sorry}, and $0$ custom axioms.
+  \item \emph{Part~I ($34$ modules, $316{,}239{,}016$ bytes \texttt{.olean}):} $75{,}538$ LoC, $18{,}552$ declarations ($9{,}764$ non-private, $5{,}692$ \texttt{\#[]}, $15{,}590$ = $84.0\%$ choice-free, $18{,}549$ = $99.98\%$ computable, $3$ \texttt{noncomputable}). Notice that $32/34$ modules are $100\%$ computable, with only \id{teach} and \id{runFrom} in \id{ViPHKPTCoveringGame} and \id{wsOf} in \id{ViPHKPTSemantics} marked \texttt{noncomputable} (classical witness extraction for finite covering sets); all $\Vi{i} \to \Gi{i}$ compilers, $\Vzero \to \ACz$ extractors, $\Vi{i} \to \FP^{\SigmaP{i-1}}$ extractors, KPT protocols, and $\DeltaP{i}$ advice checkers \id{covCtx}/\id{covAll} are $100\%$ computable.
+  \item \emph{Part~II ($13$ modules, $107{,}008{,}984$ bytes \texttt{.olean}):} $32{,}386$ LoC, $8{,}395$ declarations ($4{,}654$ non-private, $1{,}708$ \texttt{\#[]}, $7{,}314$ = $87.1\%$ choice-free, $8{,}376$ = $99.77\%$ computable, $19$ \texttt{noncomputable}). All $6$ core calculus, free-cut elimination, witnessing, $\BB$, and Buss conservation modules (\id{BussHierarchy*}, $15{,}520$ LoC, $4{,}477$ decls, $96.5\%$ choice-free), {\small\texttt{Relativized\allowbreak{}HastadSwitchingCore}}, {\small\texttt{Relativized\allowbreak{}SipserCollapseCore}}, {\small\texttt{Relativized\allowbreak{}BussTi2VsSiSuccSeparation}}, and {\small\texttt{BussArbitrary\allowbreak{}HierarchyGrandAtlas}} ($10/13$ modules) are $100\%$ computable; the $19$ \texttt{noncomputable} definitions are restricted to \id{stageStep}/\id{iterateStages} in {\small\texttt{Relativized\allowbreak{}SipserCollapseDriver}} ($2$), the six \id{AdvState} locking helpers in {\small\texttt{Relativized\allowbreak{}BussSi2VsTi2Core}} ($6$), and eleven private adversary-walk helpers in {\small\texttt{Relativized\allowbreak{}BussSi2VsTi2Separation}} ($11$).
+\end{itemize}
+
+\begin{center}
+\scriptsize
+\begin{longtable}{@{}lrrrrrrr@{}}
+\caption{Kernel-audited metrics for all $47$ Lean~4 modules at \url{https://github.com/joshlf/pnp} commit \texttt{a1bfe88} ($0$ \texttt{sorry}, $0$ custom axioms). Columns: source lines (LoC), total environment declarations (Decls), non-private declarations (Pub.), empty axiom closure (\texttt{\#[]}), choice-free (CF), computable (Comp.), and \texttt{noncomputable} (\texttt{nc}).} \label{tab:modules} \\
+\toprule
+Module (\texttt{PNP/<Module>.lean}) & LoC & Decls & Pub. & \texttt{\#[]} & CF & Comp. & \texttt{nc} \\
+\midrule
+\endfirsthead
+\toprule
+Module (\texttt{PNP/<Module>.lean}) & LoC & Decls & Pub. & \texttt{\#[]} & CF & Comp. & \texttt{nc} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{8}{r}{\emph{Continued on next page}} \\
+\bottomrule
+\endfoot
+\bottomrule
+\endlastfoot
+\multicolumn{8}{@{}l}{\textbf{Part~I --- Second-Order $\Vi{i} \leftrightarrow \Gi{i} \leftrightarrow \PH$ ($34$ modules)}} \\
+\id{SecondOrderPHHierarchyCore} & 3,051 & 1,078 & 915 & 585 & 1,052 & 1,078 & 0 \\
+\id{SecondOrderPHDefinability} & 2,983 & 433 & 303 & 87 & 305 & 433 & 0 \\
+\id{SOToQBFTranslation} & 3,382 & 446 & 342 & 177 & 412 & 446 & 0 \\
+\id{QuantifiedFregeBlockCombinators} & 3,064 & 651 & 294 & 240 & 587 & 651 & 0 \\
+\id{ViToQuantifiedFregeGi} & 2,770 & 648 & 415 & 96 & 484 & 648 & 0 \\
+\id{Vi0AC0SymCore} & 2,306 & 809 & 599 & 412 & 770 & 809 & 0 \\
+\id{Vi0AC0VarMap} & 2,186 & 335 & 213 & 181 & 253 & 335 & 0 \\
+\id{Vi0AC0FormulaRel} & 2,899 & 826 & 600 & 340 & 769 & 826 & 0 \\
+\id{Vi0AC0Congr} & 2,554 & 548 & 331 & 152 & 416 & 548 & 0 \\
+\id{Vi0AC0Elim} & 3,094 & 403 & 154 & 53 & 296 & 403 & 0 \\
+\id{Vi0AC0Extract} & 2,207 & 437 & 338 & 144 & 311 & 437 & 0 \\
+\id{Vi0AC0PropSound} & 1,546 & 37 & 35 & 1 & 19 & 37 & 0 \\
+\id{Vi0AC0Witnessing} & 1,803 & 164 & 128 & 14 & 49 & 164 & 0 \\
+\id{Vi0AC0Separation} & 915 & 50 & 39 & 4 & 33 & 50 & 0 \\
+\id{ViSOCanonAlphaCore} & 2,785 & 1,874 & 805 & 1,208 & 1,784 & 1,874 & 0 \\
+\id{V0ExtSubstCong} & 1,949 & 951 & 128 & 89 & 938 & 951 & 0 \\
+\id{ViSubstExtCore} & 3,393 & 815 & 178 & 251 & 747 & 815 & 0 \\
+\id{ViSubstExtCong} & 2,743 & 1,107 & 140 & 225 & 969 & 1,107 & 0 \\
+\id{ViEqSubstCong} & 2,641 & 1,673 & 134 & 468 & 1,488 & 1,673 & 0 \\
+\id{ViWitnessingCore} & 2,931 & 381 & 302 & 112 & 239 & 381 & 0 \\
+\id{ViHierarchyCheckers} & 1,763 & 241 & 169 & 84 & 198 & 241 & 0 \\
+\id{ViHierarchyConnectives} & 3,168 & 314 & 248 & 79 & 166 & 314 & 0 \\
+\id{ViHierarchyWitnessing} & 2,685 & 267 & 198 & 17 & 169 & 267 & 0 \\
+\id{ViKPTWitnessingCore} & 2,737 & 486 & 439 & 90 & 172 & 486 & 0 \\
+\id{ViKPTWitnessing} & 2,847 & 671 & 577 & 81 & 433 & 671 & 0 \\
+\id{ViPHCollapseCore} & 3,463 & 747 & 342 & 157 & 639 & 747 & 0 \\
+\id{ViPHBatchCollapse} & 3,124 & 744 & 406 & 180 & 713 & 744 & 0 \\
+\id{ViPHBatchTruth} & 1,948 & 923 & 552 & 57 & 864 & 923 & 0 \\
+\id{ViPHFixedNormalForm} & 154 & 40 & 37 & 19 & 39 & 40 & 0 \\
+\id{ViPHKPTCoveringGame} & 627 & 106 & 100 & 37 & 77 & 104 & 2 \\
+\id{ViPHKPTSemantics} & 448 & 112 & 87 & 8 & 73 & 111 & 1 \\
+\id{ViPHKPTDeltaAdvice} & 677 & 142 & 124 & 40 & 81 & 142 & 0 \\
+\id{ViPHKarpLiptonCollapse} & 441 & 71 & 70 & 4 & 34 & 71 & 0 \\
+\id{ViCollapseAndPHSeparation} & 254 & 22 & 22 & 0 & 11 & 22 & 0 \\
+\textbf{Part~I Subtotal (34 modules)} & \textbf{75,538} & \textbf{18,552} & \textbf{9,764} & \textbf{5,692} & \textbf{15,590} & \textbf{18,549} & \textbf{3} \\
+\midrule
+\multicolumn{8}{@{}l}{\textbf{Part~II --- Relativized Buss $\Sia{i} / \Tia{i}$ ($13$ modules)}} \\
+\id{BussHierarchyArbitraryLevelCore} & 3,241 & 912 & 749 & 225 & 900 & 912 & 0 \\
+\id{BussHierarchyArbitraryLevelFreeCut} & 3,384 & 1,272 & 801 & 218 & 1,240 & 1,272 & 0 \\
+\id{BussHierarchyOracleAlgebra} & 1,759 & 517 & 373 & 252 & 498 & 517 & 0 \\
+\id{BussHierarchyWitnessingCore} & 2,096 & 424 & 271 & 115 & 349 & 424 & 0 \\
+\id{BussHierarchyBBAndMax} & 2,724 & 735 & 398 & 80 & 733 & 735 & 0 \\
+\id{BussHierarchyConservationBB} & 2,316 & 617 & 508 & 19 & 599 & 617 & 0 \\
+\id{RelativizedHastadSwitchingCore} & 3,358 & 854 & 404 & 411 & 703 & 854 & 0 \\
+\id{RelativizedSipserCollapseCore} & 3,379 & 771 & 588 & 264 & 722 & 771 & 0 \\
+\id{RelativizedSipserCollapseDriver} & 1,822 & 296 & 228 & 11 & 229 & 294 & 2 \\
+\id{RelativizedBussSi2VsTi2Core} & 1,781 & 345 & 226 & 45 & 287 & 339 & 6 \\
+\id{RelativizedBussSi2VsTi2Separation} & 2,805 & 1,124 & 28 & 16 & 700 & 1,113 & 11 \\
+\id{RelativizedBussTi2VsSiSuccSeparation} & 3,462 & 522 & 74 & 52 & 350 & 522 & 0 \\
+\id{BussArbitraryHierarchyGrandAtlas} & 259 & 6 & 6 & 0 & 4 & 6 & 0 \\
+\textbf{Part~II Subtotal (13 modules)} & \textbf{32,386} & \textbf{8,395} & \textbf{4,654} & \textbf{1,708} & \textbf{7,314} & \textbf{8,376} & \textbf{19} \\
+\midrule
+\textbf{Combined Total (47 modules)} & \textbf{107,924} & \textbf{26,947} & \textbf{14,418} & \textbf{7,400} & \textbf{22,904} & \textbf{26,925} & \textbf{22} \\
+\end{longtable}
+\end{center}
+
+\section{Related Work}
+\label{sec:related}
+
+In Lean~4~\cite{moura2021lean4}, built on Mathlib~\cite{mathlib2020lean}, several active formalization projects address adjacent parts of mathematical logic and standard-model complexity theory. \citet{saitou2026mechanizing} (\id{FormalizedFormalLogic/Foundation}) formalize classical first-order logic, $I\Sigma_1$, Peano arithmetic, and G\"odel's incompleteness theorems; \citet{balawender2025bounded} (\id{ruplet/formalization-of-bounded-arithmetic}) explores early axioms of $I\Delta_0$ toward complexity theory; \citet{barrett2026cslib} (\id{cslib-frontier}) formalizes standard-model $\PH$ inclusions, Karp--Lipton, Yap's theorem, TQBF, H{\aa}stad switching (\texttt{Hastad.lean}), propositional Frege (\texttt{Frege.lean}), and $\mathsf{TFNP}$ subclasses; \citet{mantinband2026pequalnp} (\id{open-goat/pequalnp-proofs}) formalizes standard-model circuit lower bounds and propositional resolution/cutting-planes systems; \citet{wesonga2026formalizing} formalizes $\PARITY \notin \ACz$; and \citet{senellart2026descriptive} formalize descriptive-complexity $\mathsf{L}/\mathsf{NL}/\mathrm{QBF}$ completeness reductions in finite model theory. To the best of our knowledge, none of those external libraries in Lean~4, Rocq, Isabelle/HOL, HOL4, or Agda formalizes the arbitrary-level bounded arithmetic hierarchies $\Vi{i}$, $\Sia{i}$, or $\Tia{i}$, $\Vi{i} \to \Gi{i}$ proof translations, $\Vi{i}$ KPT $\PH$ collapse, constructive arbitrary-level free-cut elimination, Buss conservation, or the relativized infinite strict ladder $\Sia{i} \subsetneq \Tia{i} \subsetneq \Sia{i+1}$.
+
+Within our own repository (\url{https://github.com/joshlf/pnp}, commit \texttt{a1bfe88}), this paper's $47$ modules are $100\%$ disjoint from our companion bounded-arithmetic, QBF, and reverse-mathematics manuscripts covering base $\PVone, \Sone, \Tone, \Stwo, \Ttwo$, the RSUV isomorphism~\cite{razborov1993equivalence,takeuti1993rsuv}, $\VTCz \leftrightarrow \mathsf{PKT}$ and $\VNCone \leftrightarrow \Frege$~\cite{nguyen2006theories,cook2005quantified,cook1975feasibly}, $\mathrm{VL} / \mathrm{VNL} / \mathrm{VNC}^2$, level-1 $\Sone \to \GiStar{1} \equiv_p \EF$ and $\Tone \to \Gi{1}$ compilers, $\mathrm{CPLS} / \mathrm{PPLS} / \mathsf{APC}_2$, QBF proof complexity~\cite{beyersdorff2020frege}, $\Uonetwo / \Vonetwo$, and fixed low-level separations~\cite{buss1994application,razborov1995bounded,krajicek2007np,beckmann2009polynomial,cook1979relative,ajtai1988complexity}. Here we import {\small\texttt{Quantified\allowbreak{}FregeGEquiv}}, {\small\texttt{SecondOrder\allowbreak{}BoundedArithHierarchy}}, {\small\texttt{SecondOrder\allowbreak{}PSpaceExpArith}}, {\small\texttt{BoundedArith\allowbreak{}HierarchyCore}}/\id{Conservativity}, and {\small\texttt{Relativized\allowbreak{}T12VsT22Separation}} solely as verified interfaces, extending the stack both vertically to arbitrary quantifier-alternation rank~$i$ and structurally to KPT $\PH$ collapse and $d$-layer Sipser oracle separations. Notice also that {\small\texttt{BussArbitrary\allowbreak{}HierarchyGrandAtlas}} explicitly subsumes the five-level chain $\Vzeroa \subsetneq \PVonea \subsetneq \Sia{1} \subsetneq \Tia{1} \subsetneq \Tia{2}$ of {\small\texttt{Relativized\allowbreak{}T12VsT22Separation}}.
+
+\section{Limitations, Formalization Boundaries, and Conclusion}
+\label{sec:limitations}
+
+An accurate accounting of our $47$ modules requires highlighting five formalization boundaries:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Level $i \ge 2$ scope in $\Vi{i} = \Vi{i+1} \Rightarrow \PH$ collapse.} In \id{ViCollapseAndPHSeparation}, \id{vi_eq_v_succ_implies_ph_collapse} is proved for every $i \ge 2$: the fixed-width normal form \id{sigmaP_batch_normal_form} represents $\SigmaP{i}$ predicates via a $\PiB{i-1}$ kernel using $\PiP{i-1}$-definability (\cref{thm:ph-def}), which requires $i - 1 \ge 1$. Extending the level-by-level collapse down to $i = 1$ requires an explicit $\SigmaB{0}$ Cook--Levin tableau normal form for $\NP$. Separately, \id{vFull_eq_vi_implies_ph_collapse} ($\VFull = \Vi{i} \Rightarrow \PH \subseteq \SigmaP{\max(i,2)+1}$) holds for every $i \in \mathbb{N}$, and $\Vzero \subsetneq \Vone$ is proved unconditionally (\cref{thm:v0-sep}).
+  \item \emph{Relativization split between Part~I and Part~II.} Oracle-relativized strict hierarchy separations ($\forall i \ge 1,\ \Sia{i} \subsetneq \Tia{i} \subsetneq \Sia{i+1}$) are formalized in Part~II for the single-sorted Buss hierarchy $\Sia{i}/\Tia{i}$ (\cref{thm:buss-ladder}), while Part~I treats the unrelativized two-sorted hierarchy $\Vi{i}$ (an oracle-relativized $\Vi{i}(\alpha)$ calculus is left as future work).
+  \item \emph{Clocked word transducers and oracle algebra.} Witness extraction in \id{ViHierarchyWitnessing} and \id{BussHierarchyWitnessingCore} produces algebraic/clocked \id{InBM_FP_SigmaP} and \id{RelOraclePV1Func_i} functions verified in the standard model (\id{satSO} and \id{RelSat}); compiling arbitrary-level oracle transducers to multi-tape oracle Turing machines or internalizing soundness inside $\PVone$ remains outside the present scope.
+  \item \emph{Free-cut elimination scope and Sipser driver boundary.} In {\small\texttt{BussHierarchy\allowbreak{}ArbitraryLevelFreeCut}}, \id{relLKB_free_cut_elim} eliminates unrestricted cuts over \id{RelHierAx} (\id{RelBasicAx}, \id{RelArithAx}, \id{RelHierBasicAx}) targeting {\small\texttt{S2iProof}}, {\small\texttt{T2iProof}}, and {\small\texttt{Ti2ConservProof}}; in {\small\texttt{Relativized\allowbreak{}Sipser\allowbreak{}CollapseDriver}}, \id{sipser_kpt_collapse} covers every $d \ge 0$ (both $i = 1$ and $i \ge 2$) while \id{sipser_forms_collapse} requires $d \ge 1$ (matching $i \ge 1$ in $\Tia{i} \subsetneq \Sia{i+1}$).
+  \item \emph{Computability, choice, and elaboration footprint.} Across all $26{,}947$ declarations, $4{,}043$ ($15.0\%$) use \texttt{Classical.choice} ($7{,}400$ have \texttt{\#[]}), $22$ ($0.08\%$) across $5/47$ modules are \texttt{noncomputable} ($3$ in Part~I, $19$ in Part~II, detailed in \Cref{sec:audit}), and $38/47$ modules set \texttt{maxHeartbeats} ($1{,}200{,}000$ in $2$ modules, $1{,}600{,}000$ in $36$ modules).
+\end{enumerate}
+
+Even with these explicit boundaries, the formalization establishes in a single verified Lean~4.34.0 codebase both classical arbitrary-level hierarchies of bounded arithmetic: $\Vi{i} \leftrightarrow \Gi{i} \leftrightarrow \PH$ together with $\Vzero \subsetneq \Vone$ and KPT $\PH$ collapse on the two-sorted side, and free-cut elimination, $\BB\Sigmab{i}$, Buss conservativity, and the unconditional relativized infinite strict ladder $\forall i \ge 1,\ \Sia{i} \subsetneq \Tia{i} \subsetneq \Sia{i+1}$ on the single-sorted side.
+
+\paragraph{Acknowledgments and AI Authorship Disclosure.}
+This work was prepared by Josh Liebow-Feeser (\texttt{hello@joshlf.com}). Formalization, proof engineering, and manuscript drafting were conducted with AI-agent assistance acting on Josh Liebow-Feeser's behalf; all theorem statements, definitions, and axiom footprints were mechanically verified in Lean~4.34.0.
+
+\bibliographystyle{abbrvnat}
+\bibliography{references}
+
+\end{document}
