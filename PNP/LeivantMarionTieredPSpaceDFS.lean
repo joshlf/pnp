@@ -28,6 +28,70 @@ open PNP.LeivantTieredWordRecCore
 open PNP.LeivantTieredWordRecFPEquiv
 open PNP.LeivantMarionTieredPSpaceTier1
 
+private theorem lmNe {a b : Fin 12} (h : a.val.beq b.val = false) : a ≠ b :=
+  Fin.ne_of_val_ne (Nat.ne_of_beq_eq_false h)
+
+private theorem lmUpdNe {s : RState 12} {a b : Fin 12} {v : Word}
+    (h : b.val.beq a.val = false) : supd s a v b = s b :=
+  supd_ne12 s (lmNe h) v
+
+private theorem lmTwoGe1 : (1 : Nat) ≤ 2 := Nat.le_succ 1
+
+private theorem lmPow2Pos (n : Nat) : 1 ≤ 2 ^ n := Nat.one_le_pow n 2 lmTwoGe1
+
+private theorem lmPow2Mono {a b : Nat} (h : a ≤ b) : 2 ^ a ≤ 2 ^ b :=
+  Nat.pow_le_pow_right lmTwoGe1 h
+
+private theorem lmClean_supd_hi {s : RState 12} {a : Fin 12} (v : Word)
+    (hlo : Nat.ble 6 a.val = true) (hhi : Nat.ble a.val 10 = true) (hs : CleanSubstState s) :
+    CleanSubstState (supd s a v) := by
+  have hlo' : 6 ≤ a.val := Nat.le_of_ble_eq_true hlo
+  have hhi' : a.val ≤ 10 := Nat.le_of_ble_eq_true hhi
+  have ne_le5 : ∀ b : Fin 12, Nat.ble b.val 5 = true → b ≠ a := fun b hb he =>
+    Nat.not_lt_of_ge hlo' (he ▸ Nat.lt_succ_of_le (Nat.le_of_ble_eq_true hb))
+  have ne11 : sr11 ≠ a := fun he => Nat.not_lt_of_ge hhi' (he ▸ Nat.lt_succ_self 10)
+  exact ⟨⟨by rw [supd_ne12 _ (ne_le5 sr0 rfl), hs.1.1],
+    by rw [supd_ne12 _ (ne_le5 sr1 rfl), hs.1.2.1],
+    by rw [supd_ne12 _ (ne_le5 sr2 rfl), hs.1.2.2.1],
+    by rw [supd_ne12 _ (ne_le5 sr3 rfl), hs.1.2.2.2.1],
+    by rw [supd_ne12 _ (ne_le5 sr4 rfl), hs.1.2.2.2.2.1],
+    by rw [supd_ne12 _ ne11, hs.1.2.2.2.2.2]⟩,
+    by rw [supd_ne12 _ (ne_le5 sr5 rfl), hs.2]⟩
+
+private theorem lmRTotal_3upd (s : RState 12) (rA rB rC : Fin 12) (vA vB vC oldA oldB : Word)
+    (hBA : rB ≠ rA) (hCA : rC ≠ rA) (hCB : rC ≠ rB)
+    (hA : s rA = oldA) (hB : s rB = oldB) (hC : s rC = []) :
+    let s3 := supd (supd (supd s rA vA) rB vB) rC vC
+    rtotalLen s3 + oldA.length + oldB.length = rtotalLen s + vA.length + vB.length + vC.length ∧
+    rtotalLen (supd s3 rC []) + oldA.length + oldB.length =
+      rtotalLen s + vA.length + vB.length := by
+  intro s3
+  let s1 := supd s rA vA
+  let s2 := supd s1 rB vB
+  have ha := rtotalLen_supd_eq s rA vA
+  have hb := rtotalLen_supd_eq s1 rB vB
+  have hc := rtotalLen_supd_eq s2 rC vC
+  have hd := rtotalLen_supd_eq s3 rC []
+  have h1B : s1 rB = oldB := by dsimp only [s1]; rw [supd_ne12 _ hBA, hB]
+  have h2C : s2 rC = [] := by dsimp only [s2, s1]; rw [supd_ne12 _ hCB, supd_ne12 _ hCA, hC]
+  have h3C : s3 rC = vC := supd_self12 _ _ _
+  change rtotalLen s1 + (s rA).length = rtotalLen s + vA.length at ha
+  change rtotalLen s2 + (s1 rB).length = rtotalLen s1 + vB.length at hb
+  change rtotalLen s3 + (s2 rC).length = rtotalLen s2 + vC.length at hc
+  change rtotalLen (supd s3 rC []) + (s3 rC).length = rtotalLen s3 + ([] : Word).length at hd
+  rw [hA] at ha; rw [h1B] at hb; rw [h2C, List.length_nil] at hc; rw [h3C, List.length_nil] at hd
+  exact ⟨by clear * - ha hb hc; omega, by clear * - ha hb hc hd; omega⟩
+
+private theorem lmEq11_of_ne {i : Fin 12} (h0 : i ≠ sr0) (h1 : i ≠ sr1) (h2 : i ≠ sr2)
+    (h3 : i ≠ sr3) (h4 : i ≠ sr4) (h5 : i ≠ sr5) (h6 : i ≠ sr6) (h7 : i ≠ sr7)
+    (h8 : i ≠ sr8) (h9 : i ≠ sr9) (h10 : i ≠ sr10) : i = sr11 := by
+  rcases i with ⟨_ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | n, hv⟩ <;>
+    first
+    | rfl | exact absurd hv (Nat.not_lt_of_ge (Nat.le_add_left 12 n))
+    | exact absurd rfl h0 | exact absurd rfl h1 | exact absurd rfl h2 | exact absurd rfl h3
+    | exact absurd rfl h4 | exact absurd rfl h5 | exact absurd rfl h6 | exact absurd rfl h7
+    | exact absurd rfl h8 | exact absurd rfl h9 | exact absurd rfl h10
+
 /-! ## Section 1: Tiered Vector Helpers & Polynomial Bounds -/
 
 /-- Convert a finite vector `Fin m → Word` into a `TierEnv (List.replicate m 1)`. -/
@@ -45,11 +109,13 @@ private theorem foldl_finRange_cast {a b : Nat} (h : a = b) (f : Fin b → Nat) 
 
 private theorem finRange_sum_eq_sumWordVec :
     ∀ {m : Nat} (t1 : Fin m → Word),
-      (List.finRange m).foldl (fun acc i => acc + (t1 i).length) 0 = sumWordVec t1
-  | 0, _ => rfl
-  | m + 1, t1 => by
-      rw [pspace_foldl_finRange_succ_add m (fun i => (t1 i).length),
-        finRange_sum_eq_sumWordVec (fun i => t1 i.succ)]
+      (List.finRange m).foldl (fun acc i => acc + (t1 i).length) 0 = sumWordVec t1 := by
+  intro m
+  induction m with
+  | zero => intro _; rfl
+  | succ m ih =>
+      intro t1
+      rw [pspace_foldl_finRange_succ_add m (fun i => (t1 i).length), ih (fun i => t1 i.succ)]
       rfl
 
 /-- Sum of tier-1 input word lengths under `toTier1Env`. -/
@@ -160,74 +226,98 @@ theorem runTier1FromSr6_run {m : Nat} (e : TieredWordProg (List.replicate m 1) 0
   have hxs_max : maxWordList xs = maxWordVec t1 := maxWordList_ofFn t1
   have hs6' : s sr6 = encWordList xs ++ rem6 := hs6
   have hs2' : s sr2 = encWordList [] ++ [] := by simp [hclean.2.2.1, encWordList_nil]
-  obtain ⟨tmp1, htmp1, hp1⟩ := popPushN_run (by decide : sr6 ≠ sr2) (by decide : sr6 ≠ sr1)
-    (by decide : sr2 ≠ sr1) xs rem6 [] [] s hs6' hs2'
+  obtain ⟨tmp1, htmp1, hp1⟩ := popPushN_run (lmNe rfl : sr6 ≠ sr2) (lmNe rfl : sr6 ≠ sr1)
+    (lmNe rfl : sr2 ≠ sr1) xs rem6 [] [] s hs6' hs2'
   rw [hxs_len, hxs_max, hclean.2.1, List.length_nil, Nat.zero_max, List.append_nil, List.append_nil,
     supd_eq_self12 s hclean.2.1] at hp1
   rw [hxs_max, hclean.2.1, List.length_nil, Nat.zero_max] at htmp1
-  let s1 := supd (supd (supd s sr6 rem6) sr2 (encWordList xs.reverse)) sr1 tmp1
+  let s1a := supd s sr6 rem6
+  let s1b := supd s1a sr2 (encWordList xs.reverse)
+  let s1 := supd s1b sr1 tmp1
   have hcl1 := RRun.clear sr1 s1
   let s2 := supd s1 sr1 []
-  have hs2_2 : s2 sr2 = encWordList xs.reverse ++ [] := by simp [s2, s1, supd]
-  have hs2_5 : s2 sr5 = encWordList [] ++ [] := by simp [s2, s1, supd, hs5, encWordList_nil]
-  obtain ⟨tmp2, htmp2, hp2⟩ := popPushN_run (by decide : sr2 ≠ sr5) (by decide : sr2 ≠ sr1)
-    (by decide : sr5 ≠ sr1) xs.reverse [] [] [] s2 hs2_2 hs2_5
-  have hs2_1 : s2 sr1 = [] := by simp [s2, supd]
+  have hs2_2 : s2 sr2 = encWordList xs.reverse ++ [] := by
+    dsimp only [s2, s1, s1b]; rw [lmUpdNe rfl, lmUpdNe rfl, supd_self12, List.append_nil]
+  have hs2_5 : s2 sr5 = encWordList [] ++ [] := by
+    dsimp only [s2, s1, s1b, s1a]
+    rw [lmUpdNe rfl, lmUpdNe rfl, lmUpdNe rfl, lmUpdNe rfl, hs5, encWordList_nil]; rfl
+  obtain ⟨tmp2, htmp2, hp2⟩ := popPushN_run (lmNe rfl : sr2 ≠ sr5) (lmNe rfl : sr2 ≠ sr1)
+    (lmNe rfl : sr5 ≠ sr1) xs.reverse [] [] [] s2 hs2_2 hs2_5
+  have hs2_1 : s2 sr1 = [] := supd_self12 _ _ _
   have hrev_len : xs.reverse.length = m := by rw [List.length_reverse, hxs_len]
   have hs2_cl : supd s2 sr1 [] = s2 := supd_eq_self12 s2 hs2_1
   rw [hrev_len, List.reverse_reverse, maxWordList_reverse, hxs_max, hs2_1, List.length_nil,
     Nat.zero_max, List.append_nil, List.append_nil, hs2_cl] at hp2
   rw [hs2_1, List.length_nil, Nat.zero_max, maxWordList_reverse, hxs_max] at htmp2
-  let s3 := supd (supd (supd s2 sr2 []) sr5 (encWordList xs)) sr1 tmp2
+  let s3a := supd s2 sr2 []
+  let s3b := supd s3a sr5 (encWordList xs)
+  let s3 := supd s3b sr1 tmp2
   have hcl2 := RRun.clear sr1 s3
   let s4 := supd s3 sr1 []
   have hs4_clean : CleanScratch12 s4 := by
-    refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
-      simp [s4, s3, s2, s1, supd, hclean.1, hclean.2.2.2.1, hclean.2.2.2.2.1, hclean.2.2.2.2.2]
+    refine ⟨?_, supd_self12 _ _ _, ?_, ?_, ?_, ?_⟩
+    · dsimp only [s4, s3, s3b, s3a, s2, s1, s1b, s1a]; (repeat rw [lmUpdNe rfl]); exact hclean.1
+    · dsimp only [s4, s3, s3b, s3a]; (repeat rw [lmUpdNe rfl]); exact supd_self12 _ _ _
+    · dsimp only [s4, s3, s3b, s3a, s2, s1, s1b, s1a]; (repeat rw [lmUpdNe rfl]); exact hclean.2.2.2.1
+    · dsimp only [s4, s3, s3b, s3a, s2, s1, s1b, s1a]; (repeat rw [lmUpdNe rfl]); exact hclean.2.2.2.2.1
+    · dsimp only [s4, s3, s3b, s3a, s2, s1, s1b, s1a]; (repeat rw [lmUpdNe rfl]); exact hclean.2.2.2.2.2
   have hs4_5 : s4 sr5 = encWordVec (toTier1Env t1) ++ [] := by
     rw [encWordVec_toTier1Env]
-    simp [s4, s3, s2, s1, supd, encWordVec, xs]
+    dsimp only [s4, s3, s3b]; rw [lmUpdNe rfl, lmUpdNe rfl, supd_self12]; simp [encWordVec, xs]
   have htier := he1 (toTier1Env t1) s4 [] hs4_clean hs4_5
   let res := evalTiered e (toTier1Env t1)
   let s5 := outState12 s4 res
-  have hs5_5 : s5 sr5 = encWordList xs ++ [] := by simp [s5, outState12, s4, s3, supd]
+  have hs5_5 : s5 sr5 = encWordList xs ++ [] := by
+    dsimp only [s5, outState12]; rw [lmUpdNe rfl]; exact hs4_5.trans (by rw [encWordVec_toTier1Env]; rfl)
   have hs5_2 : s5 sr2 = encWordList [] ++ [] := by
-    simp [s5, outState12, s4, s3, s2, supd, encWordList_nil]
-  obtain ⟨tmp3, htmp3, hp3⟩ := popPushN_run (by decide : sr5 ≠ sr2) (by decide : sr5 ≠ sr1)
-    (by decide : sr2 ≠ sr1) xs [] [] [] s5 hs5_5 hs5_2
-  have hs5_1 : s5 sr1 = [] := by simp [s5, outState12, s4, s3, supd]
+    dsimp only [s5, outState12]; rw [lmUpdNe rfl, hs4_clean.2.2.1]; rfl
+  obtain ⟨tmp3, htmp3, hp3⟩ := popPushN_run (lmNe rfl : sr5 ≠ sr2) (lmNe rfl : sr5 ≠ sr1)
+    (lmNe rfl : sr2 ≠ sr1) xs [] [] [] s5 hs5_5 hs5_2
+  have hs5_1 : s5 sr1 = [] := by dsimp only [s5, outState12]; rw [lmUpdNe rfl, hs4_clean.2.1]
   have hs5_cl : supd s5 sr1 [] = s5 := supd_eq_self12 s5 hs5_1
   rw [hxs_len, hxs_max, hs5_1, List.length_nil, Nat.zero_max, List.append_nil, List.append_nil,
     hs5_cl] at hp3
   rw [hxs_max, hs5_1, List.length_nil, Nat.zero_max] at htmp3
-  let s6 := supd (supd (supd s5 sr5 []) sr2 (encWordList xs.reverse)) sr1 tmp3
+  let s6a := supd s5 sr5 []
+  let s6b := supd s6a sr2 (encWordList xs.reverse)
+  let s6 := supd s6b sr1 tmp3
   have hcl3 := RRun.clear sr1 s6
   let s7 := supd s6 sr1 []
-  have hs7_2 : s7 sr2 = encWordList xs.reverse ++ [] := by simp [s7, s6, supd]
+  have hs7_2 : s7 sr2 = encWordList xs.reverse ++ [] := by
+    dsimp only [s7, s6, s6b]; rw [lmUpdNe rfl, lmUpdNe rfl, supd_self12, List.append_nil]
   have hs7_6 : s7 sr6 = encWordList [] ++ rem6 := by
-    simp [s7, s6, s5, outState12, s4, s3, s2, s1, supd, encWordList_nil]
-  obtain ⟨tmp4, htmp4, hp4⟩ := popPushN_run (by decide : sr2 ≠ sr6) (by decide : sr2 ≠ sr1)
-    (by decide : sr6 ≠ sr1) xs.reverse [] [] rem6 s7 hs7_2 hs7_6
-  have hs7_1 : s7 sr1 = [] := by simp [s7, supd]
+    dsimp only [s7, s6, s6b, s6a, s5, outState12, s4, s3, s3b, s3a, s2, s1, s1b, s1a]
+    (repeat rw [lmUpdNe rfl]); rw [supd_self12]; rfl
+  obtain ⟨tmp4, htmp4, hp4⟩ := popPushN_run (lmNe rfl : sr2 ≠ sr6) (lmNe rfl : sr2 ≠ sr1)
+    (lmNe rfl : sr6 ≠ sr1) xs.reverse [] [] rem6 s7 hs7_2 hs7_6
+  have hs7_1 : s7 sr1 = [] := supd_self12 _ _ _
   have hs7_cl : supd s7 sr1 [] = s7 := supd_eq_self12 s7 hs7_1
   rw [hrev_len, List.reverse_reverse, maxWordList_reverse, hxs_max, hs7_1, List.length_nil,
     Nat.zero_max, List.append_nil, hs7_cl] at hp4
   rw [hs7_1, List.length_nil, Nat.zero_max, maxWordList_reverse, hxs_max] at htmp4
-  let s8 := supd (supd (supd s7 sr2 []) sr6 (encWordList xs ++ rem6)) sr1 tmp4
+  let s8a := supd s7 sr2 []
+  let s8b := supd s8a sr6 (encWordList xs ++ rem6)
+  let s8 := supd s8b sr1 tmp4
   have hcl4 := RRun.clear sr1 s8
   have hfin_eq : supd s8 sr1 [] = outState12 s res := by
     funext i
     by_cases hi0 : i = sr0
-    · subst hi0; simp [s8, s7, s6, s5, outState12, s4, s3, s2, s1, supd]
+    · subst hi0; dsimp only [s8, s8b, s8a, s7, s6, s6b, s6a, s5, outState12]
+      (repeat rw [lmUpdNe rfl]); rw [supd_self12, supd_self12]
     · by_cases hi1 : i = sr1
-      · subst hi1; simp [s8, outState12, supd, hi0, hclean.2.1]
+      · subst hi1; dsimp only [outState12]; rw [supd_self12, lmUpdNe rfl, hclean.2.1]
       · by_cases hi2 : i = sr2
-        · subst hi2; simp [s8, s7, outState12, supd, hi0, hi1, hclean.2.2.1]
+        · subst hi2; dsimp only [s8, s8b, s8a, outState12]
+          (repeat rw [lmUpdNe rfl]); rw [supd_self12, lmUpdNe rfl, hclean.2.2.1]
         · by_cases hi5 : i = sr5
-          · subst hi5; simp [s8, s7, s6, outState12, supd, hi0, hi1, hi2, hs5]
+          · subst hi5; dsimp only [s8, s8b, s8a, s7, s6, s6b, s6a, outState12]
+            (repeat rw [lmUpdNe rfl]); rw [supd_self12, lmUpdNe rfl, hs5]
           · by_cases hi6 : i = sr6
-            · subst hi6; simp [s8, outState12, supd, hi0, hi1, hs6', xs]
-            · simp [s8, s7, s6, s5, outState12, s4, s3, s2, s1, supd, hi0, hi1, hi2, hi5, hi6]
+            · subst hi6; dsimp only [s8, s8b, outState12]
+              (repeat rw [lmUpdNe rfl]); rw [supd_self12, lmUpdNe rfl, hs6']
+            · dsimp only [s8, s8b, s8a, s7, s6, s6b, s6a, s5, outState12, s4, s3, s3b, s3a, s2, s1, s1b, s1a]
+              repeat (first | rw [supd_ne12 _ hi0] | rw [supd_ne12 _ hi1] | rw [supd_ne12 _ hi2] |
+                rw [supd_ne12 _ hi5] | rw [supd_ne12 _ hi6])
   rw [hfin_eq] at hcl4
   set L := sumWordVec t1
   have hL_eq : sumTierAll (toTier1Env t1) = L := sumTierAll_toTier1Env t1
@@ -238,39 +328,37 @@ theorem runTier1FromSr6_run {m : Nat} (e : TieredWordProg (List.replicate m 1) 0
     have h := (hL (toTier1Env t1)).1
     rwa [hL_eq] at h
   have hrev : (encWordList xs.reverse).length = (encWordList xs).length := encWordList_reverse_len_eq xs
+  have h12 := lmRTotal_3upd s sr6 sr2 sr1 rem6 (encWordList xs.reverse) tmp1 (encWordList xs ++ rem6) []
+    (lmNe rfl) (lmNe rfl) (lmNe rfl) hs6' hclean.2.2.1 hclean.2.1
+  simp only [List.length_append, List.length_nil, Nat.add_zero, hrev] at h12
   have hs1_len : rtotalLen s1 = rtotalLen s + tmp1.length := by
-    rw [rtotalLen_eq_sum12 s1, rtotalLen_eq_sum12 s]
-    simp [s1, supd, hs6', hclean.2.1, hclean.2.2.1, List.length_append, hrev]
-    clear * -; omega
+    dsimp only [s1, s1b, s1a]; clear * - h12; omega
   have hs2_len : rtotalLen s2 = rtotalLen s := by
-    rw [rtotalLen_eq_sum12 s2, rtotalLen_eq_sum12 s]
-    simp [s2, s1, supd, hs6', hclean.2.1, hclean.2.2.1, List.length_append, hrev]
-    clear * -; omega
+    dsimp only [s2, s1, s1b, s1a]; clear * - h12; omega
+  have h34 := lmRTotal_3upd s2 sr2 sr5 sr1 [] (encWordList xs) tmp2 (encWordList xs.reverse) []
+    (lmNe rfl) (lmNe rfl) (lmNe rfl) (by simpa [List.append_nil] using hs2_2)
+    (by simpa [encWordList_nil] using hs2_5) hs2_1
+  simp only [List.length_nil, Nat.add_zero, hrev] at h34
   have hs3_len : rtotalLen s3 = rtotalLen s + tmp2.length := by
-    rw [rtotalLen_eq_sum12 s3, rtotalLen_eq_sum12 s]
-    simp [s3, s2, s1, supd, hs6', hs5, hclean.2.1, hclean.2.2.1, List.length_append]
-    clear * -; omega
+    dsimp only [s3, s3b, s3a]; clear * - h34 hs2_len; omega
   have hs4_len : rtotalLen s4 = rtotalLen s := by
-    rw [rtotalLen_eq_sum12 s4, rtotalLen_eq_sum12 s]
-    simp [s4, s3, s2, s1, supd, hs6', hs5, hclean.2.1, hclean.2.2.1, List.length_append]
-    clear * -; omega
+    dsimp only [s4, s3, s3b, s3a]; clear * - h34 hs2_len; omega
   have hs5_len : rtotalLen s5 = rtotalLen s + res.length := by
     rw [rtotalLen_outState12 s4 hs4_clean.1 res, hs4_len]
+  have h67 := lmRTotal_3upd s5 sr5 sr2 sr1 [] (encWordList xs.reverse) tmp3 (encWordList xs) []
+    (lmNe rfl) (lmNe rfl) (lmNe rfl) (by simpa [List.append_nil] using hs5_5)
+    (by simpa [encWordList_nil] using hs5_2) hs5_1
+  simp only [List.length_nil, Nat.add_zero, hrev] at h67
   have hs6_len : rtotalLen s6 = rtotalLen s + res.length + tmp3.length := by
-    rw [rtotalLen_eq_sum12 s6, rtotalLen_eq_sum12 s]
-    simp [s6, s5, outState12, s4, s3, s2, s1, supd, hs6', hs5,
-      hclean.1, hclean.2.1, hclean.2.2.1, List.length_append, hrev]
-    clear * -; omega
+    dsimp only [s6, s6b, s6a]; clear * - h67 hs5_len; omega
   have hs7_len : rtotalLen s7 = rtotalLen s + res.length := by
-    rw [rtotalLen_eq_sum12 s7, rtotalLen_eq_sum12 s]
-    simp [s7, s6, s5, outState12, s4, s3, s2, s1, supd, hs6', hs5,
-      hclean.1, hclean.2.1, hclean.2.2.1, List.length_append, hrev]
-    clear * -; omega
+    dsimp only [s7, s6, s6b, s6a]; clear * - h67 hs5_len; omega
+  have h8 := lmRTotal_3upd s7 sr2 sr6 sr1 [] (encWordList xs ++ rem6) tmp4 (encWordList xs.reverse) rem6
+    (lmNe rfl) (lmNe rfl) (lmNe rfl) (by simpa [List.append_nil] using hs7_2)
+    (by simpa [encWordList_nil] using hs7_6) hs7_1
+  simp only [List.length_append, List.length_nil, Nat.add_zero, hrev] at h8
   have hs8_len : rtotalLen s8 = rtotalLen s + res.length + tmp4.length := by
-    rw [rtotalLen_eq_sum12 s8, rtotalLen_eq_sum12 s]
-    simp [s8, s7, s6, s5, outState12, s4, s3, s2, s1, supd, hs6', hs5,
-      hclean.1, hclean.2.1, hclean.2.2.1, List.length_append]
-    clear * -; omega
+    dsimp only [s8, s8b, s8a]; clear * - h8 hs7_len; omega
   have hm_c1 : C1 * (L + 1) ^ D1 ≤ C1 * (L + 1) ^ D :=
     pspace_poly_mono_deg (Nat.le_max_left D1 (max dL 1))
   have hm_cL : cL * (L + 1) ^ dL ≤ cL * (L + 1) ^ D :=
@@ -297,7 +385,7 @@ theorem self_le_two_pow : ∀ n : Nat, n ≤ 2 ^ n
   | 0 => Nat.zero_le _
   | n + 1 => by
       have ih := self_le_two_pow n
-      have h1 : 1 ≤ 2 ^ n := Nat.one_le_pow _ _ (by decide)
+      have h1 : 1 ≤ 2 ^ n := lmPow2Pos n
       rw [Nat.pow_succ]
       omega
 
@@ -314,15 +402,17 @@ theorem poly_le_exp2 (c d x : Nat) :
     rw [Nat.pow_add]
     exact Nat.mul_le_mul hc hpow
   have hexp : c + d * (x + 1) ≤ (c + d + 1) * (x + 1) := by
-    have h1 : 1 ≤ x + 1 := Nat.succ_pos x
-    nlinarith
-  exact le_trans hmul (Nat.pow_le_pow_right (by decide) hexp)
+    calc c + d * (x + 1) ≤ c * (x + 1) + d * (x + 1) :=
+          Nat.add_le_add_right (Nat.le_mul_of_pos_right c (Nat.succ_pos x)) _
+      _ = (c + d) * (x + 1) := (Nat.add_mul c d (x + 1)).symm
+      _ ≤ (c + d + 1) * (x + 1) := Nat.mul_le_mul_right _ (Nat.le_succ _)
+  exact le_trans hmul (lmPow2Mono hexp)
 
 /-- Collapse `2 ^ a + 2 ^ b ≤ 2 ^ (max a b + 1)`. -/
 theorem two_pow_add_two_pow (a b : Nat) :
     2 ^ a + 2 ^ b ≤ 2 ^ (max a b + 1) := by
-  have ha : 2 ^ a ≤ 2 ^ max a b := Nat.pow_le_pow_right (by decide) (Nat.le_max_left a b)
-  have hb : 2 ^ b ≤ 2 ^ max a b := Nat.pow_le_pow_right (by decide) (Nat.le_max_right a b)
+  have ha : 2 ^ a ≤ 2 ^ max a b := lmPow2Mono (Nat.le_max_left a b)
+  have hb : 2 ^ b ≤ 2 ^ max a b := lmPow2Mono (Nat.le_max_right a b)
   rw [Nat.pow_succ]
   omega
 
@@ -333,7 +423,7 @@ theorem two_pow_add_const_le {a K : Nat} :
   have h1 : 2 ^ a + K ≤ 2 ^ a + 2 ^ K := Nat.add_le_add_left hK (2 ^ a)
   have h2 := two_pow_add_two_pow a K
   have h3 : max a K + 1 ≤ a + K + 1 := by omega
-  exact le_trans h1 (le_trans h2 (Nat.pow_le_pow_right (by decide) h3))
+  exact le_trans h1 (le_trans h2 (lmPow2Mono h3))
 
 /-- Polynomial output-length bound specification for a tier-1/tier-0 program. -/
 def PolyOutSpec {m n : Nat} (f : (Fin m → Word) → (Fin n → Word) → Word) : Prop :=
@@ -412,33 +502,34 @@ private theorem dupArgsSr7_run {n : Nat} (t0 : Fin n → Word) (rem7 : Word) :
         (supd s sr10 (encWordList (List.ofFn (fun i : Fin k =>
           t0 (Fin.castLE hk i))).reverse ++ s sr10))
         (k * (4 * k + 8))
-        (rtotalLen s + 2 * k * maxWordVec t0 + k + 5 * maxWordVec t0 + 6)
-  | 0, _, s, _, _ => by
+        (rtotalLen s + 2 * k * maxWordVec t0 + k + 5 * maxWordVec t0 + 6) := by
+  intro k
+  induction k with
+  | zero =>
+      intro _ s _ _
       simp only [dupArgsSr7, List.ofFn_zero, List.reverse_nil, encWordList_nil,
         List.nil_append, supd_eq_self12 s rfl, Nat.zero_mul, Nat.add_zero]
       exact (RRun.nop s).mono le_rfl (by omega)
-  | k + 1, hk, s, hsub, hs7 => by
+  | succ k ih =>
+      intro hk s hsub hs7
       have hk0 : k ≤ n := Nat.le_of_succ_le hk
-      have hih := dupArgsSr7_run t0 rem7 k hk0 s hsub hs7
+      have hih := ih hk0 s hsub hs7
       let pref := List.ofFn (fun i : Fin k => t0 (Fin.castLE hk0 i))
       let s1 := supd s sr10 (encWordList pref.reverse ++ s sr10)
       have hclean := hsub.1
-      have hs1_clean : CleanScratch12 s1 := by
-        refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
-          simp [s1, supd, hclean.1, hclean.2.1, hclean.2.2.1, hclean.2.2.2.1,
-            hclean.2.2.2.2.1, hclean.2.2.2.2.2]
+      have hs1_clean : CleanScratch12 s1 := (lmClean_supd_hi _ rfl rfl hsub).1
       let xs := List.ofFn t0
       have hs1_7 : s1 sr7 = encWordList xs ++ rem7 := by
-        simpa only [s1, supd_ne12 _ (by decide : sr7 ≠ sr10), encWordVec, xs] using hs7
+        dsimp only [s1]; rw [lmUpdNe rfl]; exact hs7
       have hk_lt : k < xs.length := by simpa [xs, List.length_ofFn] using hk
-      have hfet := fetchFrameR_run (by decide : sr7 ≠ sr0) (by decide : sr7 ≠ sr1)
-        (by decide : sr7 ≠ sr2) xs rem7 k hk_lt s1 hs1_7
+      have hfet := fetchFrameR_run (lmNe rfl : sr7 ≠ sr0) (lmNe rfl : sr7 ≠ sr1)
+        (lmNe rfl : sr7 ≠ sr2) xs rem7 k hk_lt s1 hs1_7
         hs1_clean.1 hs1_clean.2.1 hs1_clean.2.2.1
       have hget : xs[k] = t0 ⟨k, hk⟩ := by simp [xs]
       rw [hget] at hfet
       let w := t0 ⟨k, hk⟩
       let s2 := outState12 s1 w
-      have hpf := RRun.pushFrame (by decide : sr0 ≠ sr10) s2
+      have hpf := RRun.pushFrame (lmNe rfl : sr0 ≠ sr10) s2
       have hs2_0 : s2 sr0 = w := supd_self12 _ _ _
       have hs2_10 : s2 sr10 = encWordList pref.reverse ++ s sr10 := by
         simp [s2, outState12, s1, supd]
@@ -515,12 +606,12 @@ private theorem dupTopSr7_run {n : Nat} (t0 : Fin n → Word) (s : RState 12) (r
   have hs1_10 : s1 sr10 = encWordList xs.reverse ++ s sr10 := supd_self12 _ _ _
   have hs1_7 : s1 sr7 = encWordList [] ++ s sr7 := by
     simp [s1, supd, encWordList_nil]
-  have hp := popPushN_run (by decide : sr10 ≠ sr7) (by decide : sr10 ≠ sr1)
-    (by decide : sr7 ≠ sr1) xs.reverse (s sr10) [] (s sr7) s1 hs1_10 hs1_7
+  have hp := popPushN_run (lmNe rfl : sr10 ≠ sr7) (lmNe rfl : sr10 ≠ sr1)
+    (lmNe rfl : sr7 ≠ sr1) xs.reverse (s sr10) [] (s sr7) s1 hs1_10 hs1_7
   rcases hp with ⟨tmpW, htmpW, hp⟩
   have hxs_len : xs.length = n := List.length_ofFn
   have hxs_max : maxWordList xs = maxWordVec t0 := maxWordList_ofFn t0
-  have hs1_1 : s1 sr1 = [] := by simp [s1, supd, hclean.2.1]
+  have hs1_1 : s1 sr1 = [] := by dsimp only [s1]; rw [lmUpdNe rfl, hclean.2.1]
   have hs1_cl : supd s1 sr1 [] = s1 := supd_eq_self12 s1 hs1_1
   rw [List.length_reverse, hxs_len, List.reverse_reverse, maxWordList_reverse, hxs_max,
     List.append_nil, hs1_1, List.length_nil, Nat.zero_max, hs1_cl] at hp
@@ -530,12 +621,15 @@ private theorem dupTopSr7_run {n : Nat} (t0 : Fin n → Word) (s : RState 12) (r
   have hfin_eq : supd s2 sr1 [] = supd s sr7 (encWordVec t0 ++ s sr7) := by
     funext i
     by_cases hi1 : i = sr1
-    · subst hi1; simp [s2, supd, hclean.2.1]
-    · by_cases hi7 : i = sr7
-      · subst hi7; simp [s2, s1, supd, encWordVec, xs]
-      · by_cases hi10 : i = sr10
-        · subst hi10; simp [s2, supd]
-        · simp [s2, s1, supd, hi1, hi7, hi10]
+    · subst hi1; rw [supd_self12, lmUpdNe rfl, hclean.2.1]
+    · rw [supd_ne12 _ hi1]
+      by_cases hi7 : i = sr7
+      · subst hi7; dsimp only [s2]; rw [lmUpdNe rfl, supd_self12]; rfl
+      · rw [supd_ne12 _ hi7]
+        by_cases hi10 : i = sr10
+        · subst hi10; dsimp only [s2]; rw [lmUpdNe rfl, lmUpdNe rfl, supd_self12]
+        · dsimp only [s2, s1]
+          rw [supd_ne12 _ hi1, supd_ne12 _ hi7, supd_ne12 _ hi10, supd_ne12 _ hi10]
   rw [hfin_eq] at hcl
   have hs1_len : rtotalLen s1 = rtotalLen s + (encWordList xs.reverse).length := by
     rw [rtotalLen_eq_sum12 s1, rtotalLen_eq_sum12 s]
@@ -610,17 +704,22 @@ private def StackWF {n : Nat} (D_w Psub B0 : Nat) : List (DfsFrame n) → Prop
 
 private theorem stackTailWF_len {n : Nat} (D_w Psub B0 : Nat) :
     ∀ (minL : Nat) (stk : List (DfsFrame n)),
-      minL ≤ D_w + 1 → StackTailWF D_w Psub B0 minL stk → minL + stk.length ≤ D_w + 1
-  | minL, [], hmin, _ => by simpa using hmin
-  | _, .eval _ _ :: _, _, hf => False.elim hf
-  | minL, .waitR1 _ ws _ :: rest, _, ⟨h1, h2, _, hrest⟩ => by
-      have ih := stackTailWF_len D_w Psub B0 (ws.length + 2) rest (by omega) hrest
-      simp only [List.length_cons]
-      omega
-  | minL, .combine _ ws _ :: rest, _, ⟨h1, h2, _, hrest⟩ => by
-      have ih := stackTailWF_len D_w Psub B0 (ws.length + 2) rest (by omega) hrest
-      simp only [List.length_cons]
-      omega
+      minL ≤ D_w + 1 → StackTailWF D_w Psub B0 minL stk → minL + stk.length ≤ D_w + 1 := by
+  intro minL stk
+  induction stk generalizing minL with
+  | nil => intro hmin _; simpa using hmin
+  | cons f rest ih =>
+      intro _ hf
+      cases f with
+      | eval => exact False.elim hf
+      | waitR1 _ ws _ =>
+          rcases hf with ⟨h1, h2, _, hrest⟩
+          have hih := ih (ws.length + 2) (by omega) hrest
+          simp only [List.length_cons]; omega
+      | combine _ ws _ =>
+          rcases hf with ⟨h1, h2, _, hrest⟩
+          have hih := ih (ws.length + 2) (by omega) hrest
+          simp only [List.length_cons]; omega
 
 private theorem stackWF_len {n : Nat} (D_w Psub B0 : Nat) :
     ∀ (stk : List (DfsFrame n)), StackWF D_w Psub B0 stk → stk.length ≤ D_w + 1
@@ -759,10 +858,10 @@ def evalRecGen {m n : Nat} (t1 : Fin m → Word)
 private theorem frameWeight_pos {n : Nat} (f : DfsFrame n) : 1 ≤ frameWeight f := by
   cases f with
   | eval w _ =>
-      have h1 : 1 ≤ 2 ^ w.length := Nat.one_le_pow _ _ (by decide)
+      have h1 : 1 ≤ 2 ^ w.length := lmPow2Pos w.length
       simp only [frameWeight]; omega
   | waitR1 _ ws _ =>
-      have h1 : 1 ≤ 2 ^ ws.length := Nat.one_le_pow _ _ (by decide)
+      have h1 : 1 ≤ 2 ^ ws.length := lmPow2Pos ws.length
       simp only [frameWeight]; omega
   | combine _ _ _ => exact le_rfl
 
@@ -782,7 +881,7 @@ private theorem dfsMeasure_step_eval_cons {n : Nat} (b : Bool) (ws : Word)
       dfsMeasure (.eval (b :: ws) t0 :: rest) := by
   simp only [dfsMeasure, List.map_cons, List.sum_cons, frameWeight, List.length_cons,
     Nat.pow_succ]
-  have h1 : 1 ≤ 2 ^ ws.length := Nat.one_le_pow _ _ (by decide)
+  have h1 : 1 ≤ 2 ^ ws.length := lmPow2Pos ws.length
   omega
 
 private theorem dfsMeasure_step_waitR1 {n : Nat} (b : Bool) (ws : Word)
@@ -790,16 +889,15 @@ private theorem dfsMeasure_step_waitR1 {n : Nat} (b : Bool) (ws : Word)
     dfsMeasure (.eval ws t0' :: .combine b ws t0 :: rest) + 1 =
       dfsMeasure (.waitR1 b ws t0 :: rest) := by
   simp only [dfsMeasure, List.map_cons, List.sum_cons, frameWeight]
-  have h1 : 1 ≤ 2 ^ ws.length := Nat.one_le_pow _ _ (by decide)
+  have h1 : 1 ≤ 2 ^ ws.length := lmPow2Pos ws.length
   omega
 
 private theorem dfsEvalFuel_nil {m n : Nat} (t1 : Fin m → Word)
     (fBase : (Fin m → Word) → (Fin n → Word) → Word)
     (f0f f0t f1f f1t : (Fin m → Word) → (Fin n → Word) → Fin n → Word)
     (fStep0 fStep1 : (Fin m → Word) → (Fin (n + 2) → Word) → Word) :
-    ∀ K rs, dfsEvalFuel t1 fBase f0f f0t f1f f1t fStep0 fStep1 K [] rs = rs
-  | 0, _ => rfl
-  | _ + 1, _ => rfl
+    ∀ K rs, dfsEvalFuel t1 fBase f0f f0t f1f f1t fStep0 fStep1 K [] rs = rs := by
+  intro K _; cases K <;> rfl
 
 private theorem dfsEvalFuel_mono {m n : Nat} (t1 : Fin m → Word)
     (fBase : (Fin m → Word) → (Fin n → Word) → Word)
@@ -808,45 +906,55 @@ private theorem dfsEvalFuel_mono {m n : Nat} (t1 : Fin m → Word)
     ∀ (K : Nat) (stk : List (DfsFrame n)) (rs : List Word),
       dfsMeasure stk ≤ K →
       dfsEvalFuel t1 fBase f0f f0t f1f f1t fStep0 fStep1 (K + 1) stk rs =
-        dfsEvalFuel t1 fBase f0f f0t f1f f1t fStep0 fStep1 K stk rs
-  | 0, stk, rs, hK => by
-      have h0 : dfsMeasure stk = 0 := by omega
+        dfsEvalFuel t1 fBase f0f f0t f1f f1t fStep0 fStep1 K stk rs := by
+  intro K
+  induction K with
+  | zero =>
+      intro stk rs hK
+      have h0 : dfsMeasure stk = 0 := Nat.eq_zero_of_le_zero hK
       rcases (dfsMeasure_eq_zero_iff stk).mp h0 with rfl
       simp [dfsEvalFuel]
-  | K + 1, [], rs, _ => by simp [dfsEvalFuel]
-  | K + 1, .eval [] t0 :: rest, rs, hK => by
-      simp only [dfsEvalFuel, dfsStepPure]
-      have h1 : dfsMeasure rest ≤ K := by
-        simp only [dfsMeasure, List.map_cons, List.sum_cons, frameWeight, List.length_nil,
-          Nat.pow_zero] at hK
-        change 3 + dfsMeasure rest ≤ K + 1 at hK
-        omega
-      exact dfsEvalFuel_mono t1 fBase f0f f0t f1f f1t fStep0 fStep1 K rest _ h1
-  | K + 1, .eval (b :: ws) t0 :: rest, rs, hK => by
-      simp only [dfsEvalFuel, dfsStepPure]
-      have hm := dfsMeasure_step_eval_cons b ws t0 ((if b then f1f else f0f) t1 t0) rest
-      have h1 : dfsMeasure (.eval ws ((if b then f1f else f0f) t1 t0) ::
-          .waitR1 b ws t0 :: rest) ≤ K := by omega
-      exact dfsEvalFuel_mono t1 fBase f0f f0t f1f f1t fStep0 fStep1 K _ _ h1
-  | K + 1, .waitR1 b ws t0 :: rest, rs, hK => by
-      simp only [dfsEvalFuel, dfsStepPure]
-      have hm := dfsMeasure_step_waitR1 b ws t0 ((if b then f1t else f0t) t1 t0) rest
-      have h1 : dfsMeasure (.eval ws ((if b then f1t else f0t) t1 t0) ::
-          .combine b ws t0 :: rest) ≤ K := by omega
-      exact dfsEvalFuel_mono t1 fBase f0f f0t f1f f1t fStep0 fStep1 K _ _ h1
-  | K + 1, .combine b ws t0 :: rest, rs, hK => by
-      cases rs with
-      | nil => dsimp only [dfsEvalFuel, dfsStepPure]
-      | cons r1 rs' =>
-          cases rs' with
-          | nil => dsimp only [dfsEvalFuel, dfsStepPure]
-          | cons r0 rs'' =>
+  | succ K ih =>
+      intro stk rs hK
+      cases stk with
+      | nil => simp [dfsEvalFuel]
+      | cons f rest =>
+          cases f with
+          | eval w t0 =>
+              cases w with
+              | nil =>
+                  simp only [dfsEvalFuel, dfsStepPure]
+                  have h1 : dfsMeasure rest ≤ K := by
+                    simp only [dfsMeasure, List.map_cons, List.sum_cons, frameWeight, List.length_nil,
+                      Nat.pow_zero] at hK
+                    change 3 + dfsMeasure rest ≤ K + 1 at hK
+                    omega
+                  exact ih rest _ h1
+              | cons b ws =>
+                  simp only [dfsEvalFuel, dfsStepPure]
+                  have hm := dfsMeasure_step_eval_cons b ws t0 ((if b then f1f else f0f) t1 t0) rest
+                  have h1 : dfsMeasure (.eval ws ((if b then f1f else f0f) t1 t0) ::
+                      .waitR1 b ws t0 :: rest) ≤ K := by omega
+                  exact ih _ _ h1
+          | waitR1 b ws t0 =>
               simp only [dfsEvalFuel, dfsStepPure]
-              have h1 : dfsMeasure rest ≤ K := by
-                simp only [dfsMeasure, List.map_cons, List.sum_cons, frameWeight] at hK
-                change 1 + dfsMeasure rest ≤ K + 1 at hK
-                omega
-              exact dfsEvalFuel_mono t1 fBase f0f f0t f1f f1t fStep0 fStep1 K rest _ h1
+              have hm := dfsMeasure_step_waitR1 b ws t0 ((if b then f1t else f0t) t1 t0) rest
+              have h1 : dfsMeasure (.eval ws ((if b then f1t else f0t) t1 t0) ::
+                  .combine b ws t0 :: rest) ≤ K := by omega
+              exact ih _ _ h1
+          | combine b ws t0 =>
+              cases rs with
+              | nil => dsimp only [dfsEvalFuel, dfsStepPure]
+              | cons r1 rs' =>
+                  cases rs' with
+                  | nil => dsimp only [dfsEvalFuel, dfsStepPure]
+                  | cons r0 rs'' =>
+                      simp only [dfsEvalFuel, dfsStepPure]
+                      have h1 : dfsMeasure rest ≤ K := by
+                        simp only [dfsMeasure, List.map_cons, List.sum_cons, frameWeight] at hK
+                        change 1 + dfsMeasure rest ≤ K + 1 at hK
+                        omega
+                      exact ih rest _ h1
 
 private theorem dfsEvalFuel_ge {m n : Nat} (t1 : Fin m → Word)
     (fBase : (Fin m → Word) → (Fin n → Word) → Word)
@@ -872,8 +980,11 @@ private theorem dfsEvalFuel_eval {m n : Nat} (t1 : Fin m → Word)
       dfsEvalFuel t1 fBase f0f f0t f1f f1t fStep0 fStep1
         (dfsMeasure (.eval w t0 :: rest)) (.eval w t0 :: rest) rs =
       dfsEvalFuel t1 fBase f0f f0t f1f f1t fStep0 fStep1 (dfsMeasure rest) rest
-        (evalRecGen t1 fBase f0f f0t f1f f1t fStep0 fStep1 w t0 :: rs)
-  | [], t0, rest, rs => by
+        (evalRecGen t1 fBase f0f f0t f1f f1t fStep0 fStep1 w t0 :: rs) := by
+  intro w
+  induction w with
+  | nil =>
+      intro t0 rest rs
       have hm : dfsMeasure (.eval [] t0 :: rest) = dfsMeasure rest + 3 := by
         simp only [dfsMeasure, List.map_cons, List.sum_cons, frameWeight, List.length_nil,
           Nat.pow_zero]; omega
@@ -881,7 +992,8 @@ private theorem dfsEvalFuel_eval {m n : Nat} (t1 : Fin m → Word)
       simp only [dfsEvalFuel, dfsStepPure, evalRecGen]
       exact dfsEvalFuel_ge t1 fBase f0f f0t f1f f1t fStep0 fStep1 rest _
         le_rfl (by omega)
-  | b :: ws, t0, rest, rs => by
+  | cons b ws ih =>
+      intro t0 rest rs
       have hm1 := dfsMeasure_step_eval_cons b ws t0 ((if b then f1f else f0f) t1 t0) rest
       have hne0 : ∃ k, dfsMeasure (.eval (b :: ws) t0 :: rest) = k + 1 :=
         ⟨dfsMeasure (.eval ws ((if b then f1f else f0f) t1 t0) ::
@@ -891,13 +1003,11 @@ private theorem dfsEvalFuel_eval {m n : Nat} (t1 : Fin m → Word)
       simp only [dfsEvalFuel, dfsStepPure]
       have hk1' : k1 = dfsMeasure (.eval ws ((if b then f1f else f0f) t1 t0) ::
           .waitR1 b ws t0 :: rest) := by omega
-      rw [hk1', dfsEvalFuel_eval t1 fBase f0f f0t f1f f1t fStep0 fStep1 ws
-        ((if b then f1f else f0f) t1 t0) (.waitR1 b ws t0 :: rest) rs]
+      rw [hk1', ih ((if b then f1f else f0f) t1 t0) (.waitR1 b ws t0 :: rest) rs]
       have hm2 := dfsMeasure_step_waitR1 b ws t0 ((if b then f1t else f0t) t1 t0) rest
       rw [← hm2]
       simp only [dfsEvalFuel, dfsStepPure]
-      rw [dfsEvalFuel_eval t1 fBase f0f f0t f1f f1t fStep0 fStep1 ws
-        ((if b then f1t else f0t) t1 t0) (.combine b ws t0 :: rest) _]
+      rw [ih ((if b then f1t else f0t) t1 t0) (.combine b ws t0 :: rest) _]
       have hm3 : dfsMeasure (.combine b ws t0 :: rest) = dfsMeasure rest + 1 := by
         simp only [dfsMeasure, List.map_cons, List.sum_cons, frameWeight]; omega
       rw [hm3]
@@ -935,21 +1045,28 @@ private theorem stackSr8_length_le {n : Nat} (D_w Psub B0 : Nat) :
 private theorem stackTailWF_sr9_le {n : Nat} (D_w Psub B0 : Nat) :
     ∀ (minL : Nat) (stk : List (DfsFrame n)),
       StackTailWF D_w Psub B0 minL stk →
-      (stackSr9 stk).length ≤ stk.length * (2 * D_w + 1)
-  | _, [], _ => by simp [stackSr9]
-  | _, .eval _ _ :: _, hf => False.elim hf
-  | _, .waitR1 _ ws _ :: rest, ⟨_, h2, _, hrest⟩ => by
-      have ih := stackTailWF_sr9_le D_w Psub B0 (ws.length + 2) rest hrest
-      simp only [stackSr9, List.length_append, encWord_len, List.length_cons]
-      have hmul : (rest.length + 1) * (2 * D_w + 1) = rest.length * (2 * D_w + 1) + (2 * D_w + 1) := by
-        ring
-      omega
-  | _, .combine _ ws _ :: rest, ⟨_, h2, _, hrest⟩ => by
-      have ih := stackTailWF_sr9_le D_w Psub B0 (ws.length + 2) rest hrest
-      simp only [stackSr9, List.length_cons]
-      have hmul : (rest.length + 1) * (2 * D_w + 1) = rest.length * (2 * D_w + 1) + (2 * D_w + 1) := by
-        ring
-      omega
+      (stackSr9 stk).length ≤ stk.length * (2 * D_w + 1) := by
+  intro minL stk
+  induction stk generalizing minL with
+  | nil => intro _; simp [stackSr9]
+  | cons f rest ih =>
+      intro hf
+      cases f with
+      | eval => exact False.elim hf
+      | waitR1 _ ws _ =>
+          rcases hf with ⟨_, h2, _, hrest⟩
+          have hih := ih (ws.length + 2) hrest
+          simp only [stackSr9, List.length_append, encWord_len, List.length_cons]
+          have hmul : (rest.length + 1) * (2 * D_w + 1) = rest.length * (2 * D_w + 1) + (2 * D_w + 1) :=
+            Nat.succ_mul rest.length (2 * D_w + 1)
+          omega
+      | combine _ ws _ =>
+          rcases hf with ⟨_, h2, _, hrest⟩
+          have hih := ih (ws.length + 2) hrest
+          simp only [stackSr9, List.length_cons]
+          have hmul : (rest.length + 1) * (2 * D_w + 1) = rest.length * (2 * D_w + 1) + (2 * D_w + 1) :=
+            Nat.succ_mul rest.length (2 * D_w + 1)
+          omega
 
 private theorem stackSr9_length_le {n : Nat} (D_w Psub B0 : Nat) :
     ∀ (stk : List (DfsFrame n)), StackWF D_w Psub B0 stk →
@@ -981,35 +1098,29 @@ private theorem stackSr9_length_le {n : Nat} (D_w Psub B0 : Nat) :
 private theorem stackTailWF_sr7_le {n : Nat} (D_w Psub B0 : Nat) :
     ∀ (minL : Nat) (stk : List (DfsFrame n)),
       StackTailWF D_w Psub B0 minL stk →
-      (stackSr7 stk).length ≤ stk.length * (2 * n * (D_w * Psub + B0) + n)
-  | _, [], _ => by simp [stackSr7]
-  | _, .eval _ _ :: _, hf => False.elim hf
-  | _, .waitR1 _ ws t0 :: rest, ⟨_, h2, h3, hrest⟩ => by
-      have ih := stackTailWF_sr7_le D_w Psub B0 (ws.length + 2) rest hrest
-      have henc := encWordVec_length_le_vec t0
-      have hmax : maxWordVec t0 ≤ D_w * Psub + B0 :=
-        le_trans h3 (Nat.add_le_add_right (Nat.mul_le_mul_right Psub (Nat.sub_le _ _)) _)
-      have henc' : (encWordVec t0).length ≤ 2 * n * (D_w * Psub + B0) + n := by
-        have := Nat.mul_le_mul_left (2 * n) hmax
-        omega
-      simp only [stackSr7, List.length_append, List.length_cons]
-      have hmul : (rest.length + 1) * (2 * n * (D_w * Psub + B0) + n) =
-          rest.length * (2 * n * (D_w * Psub + B0) + n) + (2 * n * (D_w * Psub + B0) + n) := by
-        ring
-      omega
-  | _, .combine _ ws t0 :: rest, ⟨_, h2, h3, hrest⟩ => by
-      have ih := stackTailWF_sr7_le D_w Psub B0 (ws.length + 2) rest hrest
-      have henc := encWordVec_length_le_vec t0
-      have hmax : maxWordVec t0 ≤ D_w * Psub + B0 :=
-        le_trans h3 (Nat.add_le_add_right (Nat.mul_le_mul_right Psub (Nat.sub_le _ _)) _)
-      have henc' : (encWordVec t0).length ≤ 2 * n * (D_w * Psub + B0) + n := by
-        have := Nat.mul_le_mul_left (2 * n) hmax
-        omega
-      simp only [stackSr7, List.length_append, List.length_cons]
-      have hmul : (rest.length + 1) * (2 * n * (D_w * Psub + B0) + n) =
-          rest.length * (2 * n * (D_w * Psub + B0) + n) + (2 * n * (D_w * Psub + B0) + n) := by
-        ring
-      omega
+      (stackSr7 stk).length ≤ stk.length * (2 * n * (D_w * Psub + B0) + n) := by
+  intro minL stk
+  induction stk generalizing minL with
+  | nil => intro _; simp [stackSr7]
+  | cons f rest ih =>
+      intro hf
+      have step : ∀ (ws : Word) (t0 : Fin n → Word),
+          maxWordVec t0 ≤ (D_w - (ws.length + 1)) * Psub + B0 →
+          StackTailWF D_w Psub B0 (ws.length + 2) rest →
+          (encWordVec t0 ++ stackSr7 rest).length ≤
+            (rest.length + 1) * (2 * n * (D_w * Psub + B0) + n) := fun ws t0 h3 hrest => by
+        have hih := ih (ws.length + 2) hrest
+        have henc := encWordVec_length_le_vec t0
+        have hmax : maxWordVec t0 ≤ D_w * Psub + B0 :=
+          le_trans h3 (Nat.add_le_add_right (Nat.mul_le_mul_right Psub (Nat.sub_le _ _)) _)
+        have henc' : (encWordVec t0).length ≤ 2 * n * (D_w * Psub + B0) + n := by
+          have := Nat.mul_le_mul_left (2 * n) hmax; omega
+        rw [List.length_append, Nat.succ_mul]
+        clear * - hih henc'; omega
+      cases f with
+      | eval => exact False.elim hf
+      | waitR1 _ ws t0 => exact step ws t0 hf.2.2.1 hf.2.2.2
+      | combine _ ws t0 => exact step ws t0 hf.2.2.1 hf.2.2.2
 
 private theorem stackSr7_length_le {n : Nat} (D_w Psub B0 : Nat) :
     ∀ (stk : List (DfsFrame n)), StackWF D_w Psub B0 stk →
@@ -1101,16 +1212,16 @@ theorem pushSr0ToSr10_run (s : RState 12) (w : Word) (h0 : s sr0 = []) :
     RRun pushSr0ToSr10 (outState12 s w) (supd s sr10 (encWord w ++ s sr10)) 2
       (rtotalLen s + 3 * w.length + 1) := by
   let s1 := outState12 s w
-  have hpf := RRun.pushFrame (by decide : sr0 ≠ sr10) s1
+  have hpf := RRun.pushFrame (lmNe rfl : sr0 ≠ sr10) s1
   have hs1_0 : s1 sr0 = w := supd_self12 _ _ _
-  have hs1_10 : s1 sr10 = s sr10 := by simp [s1, outState12, supd]
+  have hs1_10 : s1 sr10 = s sr10 := lmUpdNe rfl
   rw [hs1_0, hs1_10, rtotalLen_outState12 s h0 w] at hpf
   let s2 := supd s1 sr10 (encWord w ++ s sr10)
   have hcl := RRun.clear sr0 s2
   have hs2_eq : supd s2 sr0 [] = supd s sr10 (encWord w ++ s sr10) := by
     dsimp only [s2, s1, outState12]
-    rw [supd_comm12 _ (by decide : sr0 ≠ sr10), supd_idem12,
-      supd_eq_self12 _ (by rw [supd_ne12 _ (by decide), h0])]
+    rw [supd_comm12 _ (lmNe rfl : sr0 ≠ sr10), supd_idem12,
+      supd_eq_self12 _ (by rw [lmUpdNe rfl, h0])]
   rw [hs2_eq] at hcl
   have hs2_len : rtotalLen s2 ≤ rtotalLen s + 3 * w.length + 1 := by
     have ha := rtotalLen_supd_eq s1 sr10 (encWord w ++ s sr10)
@@ -1126,8 +1237,8 @@ theorem popDiscardSr7_run (k : Nat) (xs : List Word) (rem7 : Word) (s : RState 1
     RRun (popDiscardSr7 k) s (supd s sr7 rem7) (2 * k + 2)
       (rtotalLen s + 5 * maxWordList xs + 1) := by
   have h2' : s sr2 = encWordList [] ++ [] := by simpa [encWordList_nil] using h2
-  obtain ⟨tmpW, htmpW, hp⟩ := popPushN_run (by decide : sr7 ≠ sr2) (by decide : sr7 ≠ sr1)
-    (by decide : sr2 ≠ sr1) xs rem7 [] [] s h7 h2'
+  obtain ⟨tmpW, htmpW, hp⟩ := popPushN_run (lmNe rfl : sr7 ≠ sr2) (lmNe rfl : sr7 ≠ sr1)
+    (lmNe rfl : sr2 ≠ sr1) xs rem7 [] [] s h7 h2'
   have hs_cl : supd s sr1 [] = s := supd_eq_self12 s h1
   rw [hlen, h1, List.length_nil, Nat.zero_max, List.append_nil, List.append_nil, hs_cl] at hp
   rw [h1, List.length_nil, Nat.zero_max] at htmpW
@@ -1138,28 +1249,22 @@ theorem popDiscardSr7_run (k : Nat) (xs : List Word) (rem7 : Word) (s : RState 1
   have hfin_eq : supd s2 sr1 [] = supd s sr7 rem7 := by
     funext i
     by_cases hi1 : i = sr1
-    · subst hi1; simp [s2, supd, h1]
-    · by_cases hi2 : i = sr2
-      · subst hi2; simp [s2, supd, h2]
-      · by_cases hi7 : i = sr7
-        · subst hi7; simp [s2, s1, supd]
-        · simp [s2, s1, supd, hi1, hi2, hi7]
+    · subst hi1; rw [supd_self12, lmUpdNe rfl, h1]
+    · rw [supd_ne12 _ hi1]
+      by_cases hi2 : i = sr2
+      · subst hi2; dsimp only [s2]; rw [supd_self12, lmUpdNe rfl, h2]
+      · dsimp only [s2]; rw [supd_ne12 _ hi2]
+        by_cases hi7 : i = sr7
+        · subst hi7; dsimp only [s1]
+          rw [lmUpdNe rfl, lmUpdNe rfl, supd_self12]
+        · dsimp only [s1]
+          rw [supd_ne12 _ hi1, supd_ne12 _ hi2, supd_ne12 _ hi7]
   rw [hfin_eq] at hcl1
   have hs1_len : rtotalLen s1 ≤ rtotalLen s + tmpW.length := by
-    let sa := supd s sr7 rem7
-    let sb := supd sa sr2 (encWordList xs.reverse)
-    have ha := rtotalLen_supd_eq s sr7 rem7
-    have hb := rtotalLen_supd_eq sa sr2 (encWordList xs.reverse)
-    have hc := rtotalLen_supd_eq sb sr1 tmpW
-    have hsa_2 : sa sr2 = [] := by simp [sa, supd, h2]
-    have hsb_1 : sb sr1 = [] := by simp [sb, sa, supd, h1]
-    change rtotalLen sa + (s sr7).length = rtotalLen s + rem7.length at ha
-    change rtotalLen sb + (sa sr2).length = rtotalLen sa + (encWordList xs.reverse).length at hb
-    change rtotalLen s1 + (sb sr1).length = rtotalLen sb + tmpW.length at hc
-    rw [h7, List.length_append] at ha
-    rw [hsa_2, List.length_nil, Nat.add_zero, encWordList_reverse_len_eq] at hb
-    rw [hsb_1, List.length_nil, Nat.add_zero] at hc
-    clear * - ha hb hc; omega
+    have h12 := lmRTotal_3upd s sr7 sr2 sr1 rem7 (encWordList xs.reverse) tmpW
+      (encWordList xs ++ rem7) [] (lmNe rfl) (lmNe rfl) (lmNe rfl) h7 h2 h1
+    simp only [List.length_append, List.length_nil, Nat.add_zero, encWordList_reverse_len_eq] at h12
+    dsimp only [s1]; clear * - h12; omega
   have hs2_len : rtotalLen s2 ≤ rtotalLen s + tmpW.length :=
     le_trans (rtotalLen_supd_clear s1 sr2) hs1_len
   refine (hp.seq (hcl2.seq hcl1)).mono le_rfl ?_
@@ -1174,8 +1279,8 @@ private theorem pop2Sr10ToSr7_run (r1 r0 : Word) (rem10 rem7 : Word) (s : RState
   have h10' : s sr10 = encWordList [r1, r0] ++ rem10 := by
     simpa [encWordList_cons, encWordList_nil, List.append_assoc] using h10
   have h7' : s sr7 = encWordList [] ++ rem7 := by simpa [encWordList_nil] using h7
-  obtain ⟨tmpW, htmpW, hp⟩ := popPushN_run (by decide : sr10 ≠ sr7) (by decide : sr10 ≠ sr1)
-    (by decide : sr7 ≠ sr1) [r1, r0] rem10 [] rem7 s h10' h7'
+  obtain ⟨tmpW, htmpW, hp⟩ := popPushN_run (lmNe rfl : sr10 ≠ sr7) (lmNe rfl : sr10 ≠ sr1)
+    (lmNe rfl : sr7 ≠ sr1) [r1, r0] rem10 [] rem7 s h10' h7'
   have hs_cl : supd s sr1 [] = s := supd_eq_self12 s h1
   have hmax : maxWordList [r1, r0] = max r1.length r0.length := by simp [maxWordList]
   rw [List.length_cons, List.length_singleton, List.reverse_cons, List.reverse_singleton,
@@ -1195,22 +1300,15 @@ private theorem pop2Sr10ToSr7_run (r1 r0 : Word) (rem10 rem7 : Word) (s : RState
         · simp [s1, supd, hi1, hi7, hi10]
   rw [hfin_eq] at hcl
   have hs1_len : rtotalLen s1 ≤ rtotalLen s + tmpW.length := by
-    let sa := supd s sr10 rem10
-    let sb := supd sa sr7 (encWordList [r0, r1] ++ rem7)
-    have ha := rtotalLen_supd_eq s sr10 rem10
-    have hb := rtotalLen_supd_eq sa sr7 (encWordList [r0, r1] ++ rem7)
-    have hc := rtotalLen_supd_eq sb sr1 tmpW
-    have hsa_7 : sa sr7 = rem7 := by simp [sa, supd, h7]
-    have hsb_1 : sb sr1 = [] := by simp [sb, sa, supd, h1]
-    change rtotalLen sa + (s sr10).length = rtotalLen s + rem10.length at ha
-    change rtotalLen sb + (sa sr7).length = rtotalLen sa + (encWordList [r0, r1] ++ rem7).length at hb
-    change rtotalLen s1 + (sb sr1).length = rtotalLen sb + tmpW.length at hc
-    rw [h10] at ha
-    rw [hsa_7] at hb
-    rw [hsb_1, List.length_nil, Nat.add_zero] at hc
-    simp only [encWordList_cons, encWordList_nil, List.length_append, encWord_len,
-      List.append_nil] at ha hb
-    clear * - ha hb hc; omega
+    have h12 := lmRTotal_3upd s sr10 sr7 sr1 rem10 (encWordList [r0, r1] ++ rem7) tmpW
+      (encWord r1 ++ encWord r0 ++ rem10) rem7 (lmNe rfl) (lmNe rfl) (lmNe rfl) h10 h7 h1
+    have hlen01 : (encWordList [r0, r1]).length = 2 * r0.length + 1 + (2 * r1.length + 1) := by
+      simp [encWordList_cons, encWordList_nil, encWord_len]
+    have hlen10 : (encWord r1).length + (encWord r0).length =
+        2 * r1.length + 1 + (2 * r0.length + 1) := by
+      simp [encWord_len]
+    simp only [List.length_append] at h12
+    dsimp only [s1]; rw [hlen01, hlen10] at h12; clear * - h12; omega
   refine (hp.seq hcl).mono le_rfl ?_
   simp only [Nat.max_le]
   clear * - hs1_len htmpW; omega
@@ -1247,27 +1345,14 @@ private theorem dfsStep_eval_nil_run {m n : Nat} (pBase p0f p1f : RProg 12)
   have hpd := popDiscardSr7_run n (List.ofFn t0) (stackSr7 rest ++ origTail7) s2
     List.length_ofFn hs2_1 hs2_2 hs2_7
   let sFin := supd s2 sr7 (stackSr7 rest ++ origTail7)
-  have hfin_dfs : DfsState t1 rem6 origTail7 base10 rest (res :: rs) sFin := by
-    refine ⟨⟨⟨?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩
-    · dsimp only [sFin, s2, s1];
-      rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_ne12 _ (by decide), hclean.1]
-    · dsimp only [sFin, s2, s1];
-      rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_ne12 _ (by decide), hclean.2.1]
-    · dsimp only [sFin, s2, s1];
-      rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_ne12 _ (by decide), hclean.2.2.1]
-    · dsimp only [sFin, s2, s1];
-      rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_ne12 _ (by decide), hclean.2.2.2.1]
-    · dsimp only [sFin, s2, s1];
-      rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_ne12 _ (by decide), hclean.2.2.2.2.1]
-    · dsimp only [sFin, s2, s1];
-      rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_ne12 _ (by decide), hclean.2.2.2.2.2]
-    · dsimp only [sFin, s2, s1]; rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_ne12 _ (by decide), hsub.2]
-    · dsimp only [sFin, s2, s1]; rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_ne12 _ (by decide), h6]
-    · dsimp only [sFin]; exact supd_self12 _ _ _
-    · dsimp only [sFin, s2, s1]; rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_ne12 _ (by decide), h8]
-    · dsimp only [sFin, s2, s1]; rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_self12]
-    · dsimp only [sFin, s2, s1]
-      rw [supd_ne12 _ (by decide), supd_self12, supd_ne12 _ (by decide), h10, encWordList_cons, List.append_assoc]
+  have hfin_dfs : DfsState t1 rem6 origTail7 base10 rest (res :: rs) sFin :=
+    ⟨lmClean_supd_hi _ rfl rfl (lmClean_supd_hi _ rfl rfl (lmClean_supd_hi _ rfl rfl hsub)),
+      by dsimp only [sFin, s2, s1]; rw [lmUpdNe rfl, lmUpdNe rfl, lmUpdNe rfl, h6],
+      supd_self12 _ _ _,
+      by dsimp only [sFin, s2, s1]; rw [lmUpdNe rfl, lmUpdNe rfl, lmUpdNe rfl, h8],
+      by dsimp only [sFin, s2, s1]; rw [lmUpdNe rfl, lmUpdNe rfl, supd_self12],
+      by dsimp only [sFin, s2, s1]; rw [lmUpdNe rfl, supd_self12, lmUpdNe rfl,
+        h10, encWordList_cons, List.append_assoc]⟩
   refine ⟨sFin, hfin_dfs, ?_⟩
   have hs1_len : rtotalLen s1 ≤ rtotalLen s := by
     have ha := rtotalLen_supd_eq s sr9 (stackSr9 rest)
@@ -1299,7 +1384,7 @@ private theorem dfsStep_eval_nil_run {m n : Nat} (pBase p0f p1f : RProg 12)
       (max (rtotalLen s1) (max (M_b * rtotalLen s1 + A_b)
         (max (rtotalLen s1 + 3 * res.length + 1) (rtotalLen s2 + 5 * maxWordVec t0 + 1)))) := by
     rw [hs1_cl0]; exact hpb
-  have hstep := RRun.popFrameOk (by decide : sr9 ≠ sr0) h9 (pE := .nop) hpb'
+  have hstep := RRun.popFrameOk (lmNe rfl : sr9 ≠ sr0) h9 (pE := .nop) hpb'
   refine hstep.mono (by clear * -; omega) ?_
   simp only [Nat.max_le]
   have hm : M_b * rtotalLen s1 ≤ M_b * rtotalLen s := Nat.mul_le_mul_left M_b hs1_len
@@ -1336,23 +1421,23 @@ private theorem dfsStep_eval_cons_run {m n : Nat} (pBase p0f p1f : RProg 12)
     dsimp only [s2, s1]; rw [supd_idem12]
   have hs2_0 : s2 sr0 = ws := supd_self12 _ _ _
   have hs2_9 : s2 sr9 = stackSr9 rest := by
-    dsimp only [s2, s1]; rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_self12]
-  have hpf1 := RRun.pushFrame (by decide : sr0 ≠ sr9) s2
+    dsimp only [s2, s1]; rw [lmUpdNe rfl, lmUpdNe rfl, supd_self12]
+  have hpf1 := RRun.pushFrame (lmNe rfl : sr0 ≠ sr9) s2
   rw [hs2_0, hs2_9] at hpf1
   let s3 := supd s2 sr9 (encWord ws ++ stackSr9 rest)
   have hs3_0 : s3 sr0 = ws := by
-    dsimp only [s3]; rw [supd_ne12 _ (by decide), hs2_0]
+    dsimp only [s3]; rw [lmUpdNe rfl, hs2_0]
   have hs3_9 : s3 sr9 = encWord ws ++ stackSr9 rest := supd_self12 _ _ _
-  have hpf2 := RRun.pushFrame (by decide : sr0 ≠ sr9) s3
+  have hpf2 := RRun.pushFrame (lmNe rfl : sr0 ≠ sr9) s3
   rw [hs3_0, hs3_9] at hpf2
   let s4 := supd s3 sr9 (encWord ws ++ (encWord ws ++ stackSr9 rest))
   have hcl0 := RRun.clear sr0 s4
   let sPre := supd s sr9 (encWord ws ++ encWord ws ++ stackSr9 rest)
   have hsPre_eq : supd s4 sr0 [] = sPre := by
     dsimp only [sPre, s4, s3]
-    rw [hs2_eq, supd_comm12 _ (by decide : sr0 ≠ sr9), supd_idem12,
-      supd_comm12 _ (by decide : sr0 ≠ sr9), supd_idem12, supd_idem12,
-      supd_eq_self12 _ (by rw [supd_ne12 _ (by decide), hclean.1]), List.append_assoc]
+    rw [hs2_eq, supd_comm12 _ (lmNe rfl : sr0 ≠ sr9), supd_idem12,
+      supd_comm12 _ (lmNe rfl : sr0 ≠ sr9), supd_idem12, supd_idem12,
+      supd_eq_self12 _ (by rw [lmUpdNe rfl, hclean.1]), List.append_assoc]
   rw [hsPre_eq] at hcl0
   have hf' : RRun (if b then p1f else p0f) sPre (supd sPre sr7 (encWordVec nxt ++ sPre sr7))
       T_f (M_f * rtotalLen sPre + A_f) := hf
@@ -1361,7 +1446,7 @@ private theorem dfsStep_eval_cons_run {m n : Nat} (pBase p0f p1f : RProg 12)
     let s1a := supd s sr9 (stackSr9 rest)
     have ha := rtotalLen_supd_eq s sr9 (stackSr9 rest)
     have hb := rtotalLen_supd_eq s1a sr0 (b :: ws)
-    have hs1a_0 : s1a sr0 = [] := by dsimp only [s1a]; rw [supd_ne12 _ (by decide), hclean.1]
+    have hs1a_0 : s1a sr0 = [] := by dsimp only [s1a]; rw [lmUpdNe rfl, hclean.1]
     change rtotalLen s1a + (s sr9).length = rtotalLen s + (stackSr9 rest).length at ha
     change rtotalLen s1 + (s1a sr0).length = rtotalLen s1a + (b :: ws).length at hb
     rw [h9, List.length_append, encWord_len, List.length_cons] at ha
@@ -1400,119 +1485,49 @@ private theorem dfsStep_eval_cons_run {m n : Nat} (pBase p0f p1f : RProg 12)
   have hvec_le := encWordVec_length_le_vec nxt
   have hmul_le : M_f * rtotalLen sPre ≤ M_f * (rtotalLen s + 2 * ws.length + 1) :=
     Nat.mul_le_mul_left M_f hsPre_len
-  cases b
-  · have hpc := pushConstR_run sr8 [true, false, false, false] s5
-    let sFin := supd s5 sr8 ([true, false, false, false] ++ s5 sr8)
-    have hfin_dfs : DfsState t1 rem6 origTail7 base10
-        (.eval ws nxt :: .waitR1 false ws t0 :: rest) rs sFin := by
-      refine ⟨⟨⟨?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩
-      · dsimp only [sFin, s5, sPre];
-        rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_ne12 _ (by decide), hclean.1]
-      · dsimp only [sFin, s5, sPre];
-        rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_ne12 _ (by decide), hclean.2.1]
-      · dsimp only [sFin, s5, sPre];
-        rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_ne12 _ (by decide), hclean.2.2.1]
-      · dsimp only [sFin, s5, sPre];
-        rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_ne12 _ (by decide), hclean.2.2.2.1]
-      · dsimp only [sFin, s5, sPre];
-        rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_ne12 _ (by decide), hclean.2.2.2.2.1]
-      · dsimp only [sFin, s5, sPre];
-        rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_ne12 _ (by decide), hclean.2.2.2.2.2]
-      · dsimp only [sFin, s5, sPre];
-        rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_ne12 _ (by decide), hsub.2]
-      · dsimp only [sFin, s5, sPre]; rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_ne12 _ (by decide), h6]
-      · dsimp only [sFin, s5, sPre, stackSr7]
-        rw [supd_ne12 _ (by decide), supd_self12, supd_ne12 _ (by decide), h7]
-        simp only [List.append_assoc]
-      · dsimp only [sFin, s5, sPre, stackSr8]
-        rw [supd_self12, supd_ne12 _ (by decide), supd_ne12 _ (by decide), h8]
-        rfl
-      · dsimp only [sFin, s5, sPre, stackSr9]
-        rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_self12, List.append_assoc]
-      · dsimp only [sFin, s5, sPre]; rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_ne12 _ (by decide), h10]
-    refine ⟨sFin, hfin_dfs, ?_⟩
-    have hf0 : RRun p0f sPre s5 T_f (M_f * rtotalLen sPre + A_f) := hf'
-    have hseq := hpf1.seq (hpf2.seq (hcl0.seq (hf0.seq hpc)))
-    have hseq' : RRun (.seq (.pushFrame sr0 sr9) (.seq (.pushFrame sr0 sr9) (.seq (.clear sr0)
-        (.seq p0f (pushConstR sr8 [true, false, false, false])))))
-        (supd s1 sr0 ws) sFin (1 + (1 + (1 + (T_f + [true, false, false, false].length))))
-        (max (rtotalLen s2 + 2 * ws.length + 1)
-          (max (rtotalLen s3 + 2 * ws.length + 1)
-            (max (rtotalLen s4) (max (M_f * rtotalLen sPre + A_f)
-              (rtotalLen s5 + [true, false, false, false].length))))) := hseq
-    have hpb := RRun.popBitCons (s := s1) (r := sr0) (b := false) (bs := ws)
-      (supd_self12 _ _ _)
-      (pN := .seq pBase (.seq pushSr0ToSr10 (popDiscardSr7 n)))
-      (p0 := .seq (.pushFrame sr0 sr9) (.seq (.pushFrame sr0 sr9) (.seq (.clear sr0)
-        (.seq p0f (pushConstR sr8 [true, false, false, false])))))
-      (p1 := .seq (.pushFrame sr0 sr9) (.seq (.pushFrame sr0 sr9) (.seq (.clear sr0)
-        (.seq p1f (pushConstR sr8 [true, false, false, true])))))
-      (by simpa only [Bool.false_eq_true, ↓reduceIte] using hseq')
-    have hstep := RRun.popFrameOk (by decide : sr9 ≠ sr0) h9 (pE := .nop) hpb
-    refine hstep.mono (by simp only [List.length_cons, List.length_nil]; clear * -; omega) ?_
-    simp only [Nat.max_le, List.length_cons, List.length_nil]
-    refine ⟨le_max_left _ _, le_trans hs1_len (by clear * -; omega), ?_, ?_, ?_, ?_, ?_⟩
-    · exact le_trans (by clear * - hs2_len; omega) (le_trans (le_max_right _ _) (le_max_right _ _))
-    · exact le_trans (by clear * - hs3_len; omega) (le_trans (le_max_right _ _) (le_max_right _ _))
-    · exact le_trans (by clear * - hs4_len; omega) (le_trans (le_max_right _ _) (le_max_right _ _))
-    · exact le_trans (Nat.add_le_add_right hmul_le A_f) (le_trans (le_max_left _ _) (le_max_right _ _))
-    · exact le_trans (by clear * - hs5_len hvec_le; omega) (le_trans (le_max_right _ _) (le_max_right _ _))
-  · have hpc := pushConstR_run sr8 [true, false, false, true] s5
-    let sFin := supd s5 sr8 ([true, false, false, true] ++ s5 sr8)
-    have hfin_dfs : DfsState t1 rem6 origTail7 base10
-        (.eval ws nxt :: .waitR1 true ws t0 :: rest) rs sFin := by
-      refine ⟨⟨⟨?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩
-      · dsimp only [sFin, s5, sPre];
-        rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_ne12 _ (by decide), hclean.1]
-      · dsimp only [sFin, s5, sPre];
-        rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_ne12 _ (by decide), hclean.2.1]
-      · dsimp only [sFin, s5, sPre];
-        rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_ne12 _ (by decide), hclean.2.2.1]
-      · dsimp only [sFin, s5, sPre];
-        rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_ne12 _ (by decide), hclean.2.2.2.1]
-      · dsimp only [sFin, s5, sPre];
-        rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_ne12 _ (by decide), hclean.2.2.2.2.1]
-      · dsimp only [sFin, s5, sPre];
-        rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_ne12 _ (by decide), hclean.2.2.2.2.2]
-      · dsimp only [sFin, s5, sPre];
-        rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_ne12 _ (by decide), hsub.2]
-      · dsimp only [sFin, s5, sPre]; rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_ne12 _ (by decide), h6]
-      · dsimp only [sFin, s5, sPre, stackSr7]
-        rw [supd_ne12 _ (by decide), supd_self12, supd_ne12 _ (by decide), h7]
-        simp only [List.append_assoc]
-      · dsimp only [sFin, s5, sPre, stackSr8]
-        rw [supd_self12, supd_ne12 _ (by decide), supd_ne12 _ (by decide), h8]
-        rfl
-      · dsimp only [sFin, s5, sPre, stackSr9]
-        rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_self12, List.append_assoc]
-      · dsimp only [sFin, s5, sPre]; rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_ne12 _ (by decide), h10]
-    refine ⟨sFin, hfin_dfs, ?_⟩
-    have hf1 : RRun p1f sPre s5 T_f (M_f * rtotalLen sPre + A_f) := hf'
-    have hseq := hpf1.seq (hpf2.seq (hcl0.seq (hf1.seq hpc)))
-    have hseq' : RRun (.seq (.pushFrame sr0 sr9) (.seq (.pushFrame sr0 sr9) (.seq (.clear sr0)
-        (.seq p1f (pushConstR sr8 [true, false, false, true])))))
-        (supd s1 sr0 ws) sFin (1 + (1 + (1 + (T_f + [true, false, false, true].length))))
-        (max (rtotalLen s2 + 2 * ws.length + 1)
-          (max (rtotalLen s3 + 2 * ws.length + 1)
-            (max (rtotalLen s4) (max (M_f * rtotalLen sPre + A_f)
-              (rtotalLen s5 + [true, false, false, true].length))))) := hseq
-    have hpb := RRun.popBitCons (s := s1) (r := sr0) (b := true) (bs := ws)
-      (supd_self12 _ _ _)
-      (pN := .seq pBase (.seq pushSr0ToSr10 (popDiscardSr7 n)))
-      (p0 := .seq (.pushFrame sr0 sr9) (.seq (.pushFrame sr0 sr9) (.seq (.clear sr0)
-        (.seq p0f (pushConstR sr8 [true, false, false, false])))))
-      (p1 := .seq (.pushFrame sr0 sr9) (.seq (.pushFrame sr0 sr9) (.seq (.clear sr0)
-        (.seq p1f (pushConstR sr8 [true, false, false, true])))))
-      (by simpa only [↓reduceIte] using hseq')
-    have hstep := RRun.popFrameOk (by decide : sr9 ≠ sr0) h9 (pE := .nop) hpb
-    refine hstep.mono (by simp only [List.length_cons, List.length_nil]; clear * -; omega) ?_
-    simp only [Nat.max_le, List.length_cons, List.length_nil]
-    refine ⟨le_max_left _ _, le_trans hs1_len (by clear * -; omega), ?_, ?_, ?_, ?_, ?_⟩
-    · exact le_trans (by clear * - hs2_len; omega) (le_trans (le_max_right _ _) (le_max_right _ _))
-    · exact le_trans (by clear * - hs3_len; omega) (le_trans (le_max_right _ _) (le_max_right _ _))
-    · exact le_trans (by clear * - hs4_len; omega) (le_trans (le_max_right _ _) (le_max_right _ _))
-    · exact le_trans (Nat.add_le_add_right hmul_le A_f) (le_trans (le_max_left _ _) (le_max_right _ _))
-    · exact le_trans (by clear * - hs5_len hvec_le; omega) (le_trans (le_max_right _ _) (le_max_right _ _))
+  let tag := [true, false, false, b]
+  have hpc := pushConstR_run sr8 tag s5
+  let sFin := supd s5 sr8 (tag ++ s5 sr8)
+  have hfin_dfs : DfsState t1 rem6 origTail7 base10
+      (.eval ws nxt :: .waitR1 b ws t0 :: rest) rs sFin :=
+    ⟨lmClean_supd_hi _ rfl rfl (lmClean_supd_hi _ rfl rfl (lmClean_supd_hi _ rfl rfl hsub)),
+      by dsimp only [sFin, s5, sPre]; rw [lmUpdNe rfl, lmUpdNe rfl, lmUpdNe rfl, h6],
+      (by dsimp only [sFin, s5, sPre, stackSr7]; rw [lmUpdNe rfl, supd_self12, lmUpdNe rfl, h7]
+          simp only [List.append_assoc]),
+      by dsimp only [sFin, s5, sPre, stackSr8]; rw [supd_self12, lmUpdNe rfl, lmUpdNe rfl, h8]; rfl,
+      by dsimp only [sFin, s5, sPre, stackSr9]; rw [lmUpdNe rfl, lmUpdNe rfl, supd_self12, List.append_assoc],
+      by dsimp only [sFin, s5, sPre]; rw [lmUpdNe rfl, lmUpdNe rfl, lmUpdNe rfl, h10]⟩
+  refine ⟨sFin, hfin_dfs, ?_⟩
+  have hseq' : RRun (if b then
+        .seq (.pushFrame sr0 sr9) (.seq (.pushFrame sr0 sr9) (.seq (.clear sr0)
+          (.seq p1f (pushConstR sr8 [true, false, false, true]))))
+      else
+        .seq (.pushFrame sr0 sr9) (.seq (.pushFrame sr0 sr9) (.seq (.clear sr0)
+          (.seq p0f (pushConstR sr8 [true, false, false, false])))))
+      (supd s1 sr0 ws) sFin (1 + (1 + (1 + (T_f + tag.length))))
+      (max (rtotalLen s2 + 2 * ws.length + 1)
+        (max (rtotalLen s3 + 2 * ws.length + 1)
+          (max (rtotalLen s4) (max (M_f * rtotalLen sPre + A_f)
+            (rtotalLen s5 + tag.length))))) := by
+    cases b <;> exact hpf1.seq (hpf2.seq (hcl0.seq (hf'.seq hpc)))
+  have hpb := RRun.popBitCons (s := s1) (r := sr0) (b := b) (bs := ws)
+    (supd_self12 _ _ _)
+    (pN := .seq pBase (.seq pushSr0ToSr10 (popDiscardSr7 n)))
+    (p0 := .seq (.pushFrame sr0 sr9) (.seq (.pushFrame sr0 sr9) (.seq (.clear sr0)
+      (.seq p0f (pushConstR sr8 [true, false, false, false])))))
+    (p1 := .seq (.pushFrame sr0 sr9) (.seq (.pushFrame sr0 sr9) (.seq (.clear sr0)
+      (.seq p1f (pushConstR sr8 [true, false, false, true])))))
+    hseq'
+  have hstep := RRun.popFrameOk (lmNe rfl : sr9 ≠ sr0) h9 (pE := .nop) hpb
+  have htag : tag.length = 4 := rfl
+  refine hstep.mono (by clear * - htag; omega) ?_
+  simp only [Nat.max_le]
+  refine ⟨le_max_left _ _, le_trans hs1_len (by clear * -; omega), ?_, ?_, ?_, ?_, ?_⟩
+  · exact le_trans (by clear * - hs2_len; omega) (le_trans (le_max_right _ _) (le_max_right _ _))
+  · exact le_trans (by clear * - hs3_len; omega) (le_trans (le_max_right _ _) (le_max_right _ _))
+  · exact le_trans (by clear * - hs4_len; omega) (le_trans (le_max_right _ _) (le_max_right _ _))
+  · exact le_trans (Nat.add_le_add_right hmul_le A_f) (le_trans (le_max_left _ _) (le_max_right _ _))
+  · exact le_trans (by clear * - hs5_len hvec_le htag; omega) (le_trans (le_max_right _ _) (le_max_right _ _))
 
 private theorem dfsStep_waitR1_run {m n : Nat} (p0t p1t : RProg 12)
     (f0t f1t : (Fin m → Word) → (Fin n → Word) → Fin n → Word)
@@ -1549,47 +1564,34 @@ private theorem dfsStep_waitR1_run {m n : Nat} (p0t p1t : RProg 12)
     clear * - ha hs1_len; omega
   have hvec_le := encWordVec_length_le_vec nxt
   have hmul : M_t * rtotalLen s1 ≤ M_t * rtotalLen s := Nat.mul_le_mul_left M_t hs1_len
-  cases b
-  · have hpc := pushConstR_run sr8 [true, false, true, false] s2
-    let sFin := supd s2 sr8 ([true, false, true, false] ++ s2 sr8)
-    have hfin_dfs : DfsState t1 rem6 origTail7 base10
-        (.eval ws nxt :: .combine false ws t0 :: rest) rs sFin := by
-      refine ⟨⟨⟨?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩ <;>
-        simp [sFin, s2, s1, supd, hclean.1, hclean.2.1, hclean.2.2.1,
-          hclean.2.2.2.1, hclean.2.2.2.2.1, hclean.2.2.2.2.2, hsub.2, h6, h7, h9, h10,
-          stackSr7, stackSr8, stackSr9, List.append_assoc]
-    refine ⟨sFin, hfin_dfs, ?_⟩
-    have ht0 : RRun p0t s1 s2 T_t (M_t * rtotalLen s1 + A_t) := ht
-    have hpb := RRun.popBitCons (s := s) (r := sr8) (b := false) (bs := stackSr8 rest) h8
-      (pN := .nop)
-      (p0 := .seq p0t (pushConstR sr8 [true, false, true, false]))
-      (p1 := .seq p1t (pushConstR sr8 [true, false, true, true]))
-      (by simpa only [Bool.false_eq_true, ↓reduceIte] using ht0.seq hpc)
-    refine hpb.mono (by simp only [List.length_cons, List.length_nil]; omega) ?_
-    simp only [Nat.max_le, List.length_cons, List.length_nil]
-    refine ⟨le_max_left _ _, ?_, ?_⟩
-    · exact le_trans (Nat.add_le_add_right hmul A_t) (le_trans (le_max_left _ _) (le_max_right _ _))
-    · exact le_trans (by clear * - hs2_len hvec_le; omega) (le_trans (le_max_right _ _) (le_max_right _ _))
-  · have hpc := pushConstR_run sr8 [true, false, true, true] s2
-    let sFin := supd s2 sr8 ([true, false, true, true] ++ s2 sr8)
-    have hfin_dfs : DfsState t1 rem6 origTail7 base10
-        (.eval ws nxt :: .combine true ws t0 :: rest) rs sFin := by
-      refine ⟨⟨⟨?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩ <;>
-        simp [sFin, s2, s1, supd, hclean.1, hclean.2.1, hclean.2.2.1,
-          hclean.2.2.2.1, hclean.2.2.2.2.1, hclean.2.2.2.2.2, hsub.2, h6, h7, h9, h10,
-          stackSr7, stackSr8, stackSr9, List.append_assoc]
-    refine ⟨sFin, hfin_dfs, ?_⟩
-    have ht1 : RRun p1t s1 s2 T_t (M_t * rtotalLen s1 + A_t) := ht
-    have hpb := RRun.popBitCons (s := s) (r := sr8) (b := true) (bs := stackSr8 rest) h8
-      (pN := .nop)
-      (p0 := .seq p0t (pushConstR sr8 [true, false, true, false]))
-      (p1 := .seq p1t (pushConstR sr8 [true, false, true, true]))
-      (by simpa only [↓reduceIte] using ht1.seq hpc)
-    refine hpb.mono (by simp only [List.length_cons, List.length_nil]; omega) ?_
-    simp only [Nat.max_le, List.length_cons, List.length_nil]
-    refine ⟨le_max_left _ _, ?_, ?_⟩
-    · exact le_trans (Nat.add_le_add_right hmul A_t) (le_trans (le_max_left _ _) (le_max_right _ _))
-    · exact le_trans (by clear * - hs2_len hvec_le; omega) (le_trans (le_max_right _ _) (le_max_right _ _))
+  let tag := [true, false, true, b]
+  have hpc := pushConstR_run sr8 tag s2
+  let sFin := supd s2 sr8 (tag ++ s2 sr8)
+  have hfin_dfs : DfsState t1 rem6 origTail7 base10
+      (.eval ws nxt :: .combine b ws t0 :: rest) rs sFin :=
+    ⟨lmClean_supd_hi _ rfl rfl (lmClean_supd_hi _ rfl rfl (lmClean_supd_hi _ rfl rfl hsub)),
+      by dsimp only [sFin, s2, s1]; rw [lmUpdNe rfl, lmUpdNe rfl, lmUpdNe rfl, h6],
+      (by dsimp only [sFin, s2, s1, stackSr7]; rw [lmUpdNe rfl, supd_self12, lmUpdNe rfl, h7]
+          simp only [List.append_assoc]),
+      by dsimp only [sFin, s2, s1, stackSr8]; rw [supd_self12, lmUpdNe rfl, supd_self12]; rfl,
+      by dsimp only [sFin, s2, s1, stackSr9]; rw [lmUpdNe rfl, lmUpdNe rfl, lmUpdNe rfl, h9],
+      by dsimp only [sFin, s2, s1]; rw [lmUpdNe rfl, lmUpdNe rfl, lmUpdNe rfl, h10]⟩
+  refine ⟨sFin, hfin_dfs, ?_⟩
+  have hseq' : RRun (if b then .seq p1t (pushConstR sr8 [true, false, true, true])
+        else .seq p0t (pushConstR sr8 [true, false, true, false]))
+      s1 sFin (T_t + tag.length) (max (M_t * rtotalLen s1 + A_t) (rtotalLen s2 + tag.length)) := by
+    cases b <;> exact ht.seq hpc
+  have hpb := RRun.popBitCons (s := s) (r := sr8) (b := b) (bs := stackSr8 rest) h8
+    (pN := .nop)
+    (p0 := .seq p0t (pushConstR sr8 [true, false, true, false]))
+    (p1 := .seq p1t (pushConstR sr8 [true, false, true, true]))
+    hseq'
+  have htag : tag.length = 4 := rfl
+  refine hpb.mono (by clear * - htag; omega) ?_
+  simp only [Nat.max_le]
+  refine ⟨le_max_left _ _, ?_, ?_⟩
+  · exact le_trans (Nat.add_le_add_right hmul A_t) (le_trans (le_max_left _ _) (le_max_right _ _))
+  · exact le_trans (by clear * - hs2_len hvec_le htag; omega) (le_trans (le_max_right _ _) (le_max_right _ _))
 
 private theorem dfsStep_combine_run {m n : Nat} (pStep0 pStep1 : RProg 12)
     (fStep0 fStep1 : (Fin m → Word) → (Fin (n + 2) → Word) → Word)
@@ -1625,64 +1627,34 @@ private theorem dfsStep_combine_run {m n : Nat} (pStep0 pStep1 : RProg 12)
   have hs3_eq : s3 = supd (supd s1 sr7 (encWordVec (cons2Env r0 r1 t0) ++
       stackSr7 rest ++ origTail7)) sr10 (encWordList rsRest ++ base10) := by
     dsimp only [s3]
-    rw [supd_comm12 _ (by decide : sr10 ≠ sr7), encWordVec_cons2_eq]
+    rw [supd_comm12 _ (lmNe rfl : sr10 ≠ sr7), encWordVec_cons2_eq]
     simp only [List.append_assoc]
   have hs' : RRun (if b then pStep1 else pStep0) s3 (outState12 s3 res)
       T_s (M_s * rtotalLen s3 + A_s) := by
     rwa [← hs3_eq] at hs
-  have hs3_0 : s3 sr0 = [] := by
-    dsimp only [s3, s1]; rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_ne12 _ (by decide), hclean.1]
+  have hc3 : CleanSubstState s3 :=
+    lmClean_supd_hi _ rfl rfl (lmClean_supd_hi _ rfl rfl (lmClean_supd_hi _ rfl rfl hsub))
+  have hs3_0 : s3 sr0 = [] := hc3.1.1
   have hps := pushSr0ToSr10_run s3 res hs3_0
   let s4 := supd s3 sr10 (encWord res ++ s3 sr10)
-  have hs4_1 : s4 sr1 = [] := by
-    dsimp only [s4, s3, s1]
-    rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide),
-      supd_ne12 _ (by decide), supd_ne12 _ (by decide), hclean.2.1]
-  have hs4_2 : s4 sr2 = [] := by
-    dsimp only [s4, s3, s1]
-    rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide),
-      supd_ne12 _ (by decide), supd_ne12 _ (by decide), hclean.2.2.1]
+  have hc4 : CleanSubstState s4 := lmClean_supd_hi _ rfl rfl hc3
   have hs4_7 : s4 sr7 = encWordList (List.ofFn (cons2Env r0 r1 t0)) ++
       (stackSr7 rest ++ origTail7) := by
     dsimp only [s4, s3]
-    rw [supd_ne12 _ (by decide : sr7 ≠ sr10), supd_self12]
+    rw [lmUpdNe rfl, supd_self12]
     change _ = encWordVec (cons2Env r0 r1 t0) ++ (stackSr7 rest ++ origTail7)
     rw [encWordVec_cons2_eq]; simp only [List.append_assoc]
   have hpd := popDiscardSr7_run (n + 2) (List.ofFn (cons2Env r0 r1 t0))
-    (stackSr7 rest ++ origTail7) s4 List.length_ofFn hs4_1 hs4_2 hs4_7
+    (stackSr7 rest ++ origTail7) s4 List.length_ofFn hc4.1.2.1 hc4.1.2.2.1 hs4_7
   let sFin := supd s4 sr7 (stackSr7 rest ++ origTail7)
-  have hfin_dfs : DfsState t1 rem6 origTail7 base10 rest (res :: rsRest) sFin := by
-    refine ⟨⟨⟨?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩
-    · dsimp only [sFin, s4, s3, s1]
-      rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_ne12 _ (by decide),
-        supd_ne12 _ (by decide), supd_ne12 _ (by decide), hclean.1]
-    · dsimp only [sFin]; rw [supd_ne12 _ (by decide), hs4_1]
-    · dsimp only [sFin]; rw [supd_ne12 _ (by decide), hs4_2]
-    · dsimp only [sFin, s4, s3, s1]
-      rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_ne12 _ (by decide),
-        supd_ne12 _ (by decide), supd_ne12 _ (by decide), hclean.2.2.2.1]
-    · dsimp only [sFin, s4, s3, s1]
-      rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_ne12 _ (by decide),
-        supd_ne12 _ (by decide), supd_ne12 _ (by decide), hclean.2.2.2.2.1]
-    · dsimp only [sFin, s4, s3, s1]
-      rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_ne12 _ (by decide),
-        supd_ne12 _ (by decide), supd_ne12 _ (by decide), hclean.2.2.2.2.2]
-    · dsimp only [sFin, s4, s3, s1]
-      rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_ne12 _ (by decide),
-        supd_ne12 _ (by decide), supd_ne12 _ (by decide), hsub.2]
-    · dsimp only [sFin, s4, s3, s1]
-      rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_ne12 _ (by decide),
-        supd_ne12 _ (by decide), supd_ne12 _ (by decide), h6]
-    · dsimp only [sFin]; exact supd_self12 _ _ _
-    · dsimp only [sFin, s4, s3, s1]
-      rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_ne12 _ (by decide),
-        supd_ne12 _ (by decide), supd_self12]
-    · dsimp only [sFin, s4, s3, s1]
-      rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_ne12 _ (by decide),
-        supd_ne12 _ (by decide), supd_ne12 _ (by decide), h9]
-    · dsimp only [sFin, s4, s3]
-      rw [supd_ne12 _ (by decide), supd_self12, supd_ne12 _ (by decide), supd_self12,
-        encWordList_cons, List.append_assoc]
+  have hfin_dfs : DfsState t1 rem6 origTail7 base10 rest (res :: rsRest) sFin :=
+    ⟨lmClean_supd_hi _ rfl rfl hc4,
+      by dsimp only [sFin, s4, s3, s1]; rw [lmUpdNe rfl, lmUpdNe rfl, lmUpdNe rfl, lmUpdNe rfl, lmUpdNe rfl, h6],
+      supd_self12 _ _ _,
+      by dsimp only [sFin, s4, s3, s1]; rw [lmUpdNe rfl, lmUpdNe rfl, lmUpdNe rfl, lmUpdNe rfl, supd_self12],
+      by dsimp only [sFin, s4, s3, s1]; rw [lmUpdNe rfl, lmUpdNe rfl, lmUpdNe rfl, lmUpdNe rfl, lmUpdNe rfl, h9],
+      by dsimp only [sFin, s4, s3]; rw [lmUpdNe rfl, supd_self12, lmUpdNe rfl, supd_self12,
+        encWordList_cons, List.append_assoc]⟩
   refine ⟨sFin, hfin_dfs, ?_⟩
   have hs1_len : rtotalLen s1 ≤ rtotalLen s := by
     have ha := rtotalLen_supd_eq s sr8 (stackSr8 rest)
@@ -2103,16 +2075,16 @@ private theorem substDfsLoop_run (m n : Nat)
                 ⟨⟨hdfs.1.1.1, hdfs.1.1.2.1, hdfs.1.1.2.2.1, hdfs.1.1.2.2.2.1,
                   hdfs.1.1.2.2.2.2.1, hdfs.1.1.2.2.2.2.2⟩, hdfs.1.2⟩
               have h6_sub : s_sub sr6 = encWordVec t1 ++ rem6 := by
-                dsimp only [s_sub]; rw [supd_ne12 _ (by decide), hdfs.2.1]
+                dsimp only [s_sub]; rw [lmUpdNe rfl, hdfs.2.1]
               have h7_sub : s_sub sr7 = encWordVec t0 ++ stackSr7 rest ++ origTail7 := by
-                dsimp only [s_sub]; rw [supd_ne12 _ (by decide)]
+                dsimp only [s_sub]; rw [lmUpdNe rfl]
                 simpa [stackSr7, List.append_assoc] using hdfs.2.2.1
               have h8_sub : s_sub sr8 = stackSr8 rest := supd_self12 _ _ _
               have h9_sub : s_sub sr9 = encWord w ++ stackSr9 rest := by
-                dsimp only [s_sub]; rw [supd_ne12 _ (by decide)]
+                dsimp only [s_sub]; rw [lmUpdNe rfl]
                 simpa [stackSr9] using hdfs.2.2.2.2.1
               have h10_sub : s_sub sr10 = encWordList rs ++ base10 := by
-                dsimp only [s_sub]; rw [supd_ne12 _ (by decide), hdfs.2.2.2.2.2]
+                dsimp only [s_sub]; rw [lmUpdNe rfl, hdfs.2.2.2.2.2]
               have hs_sub_len : rtotalLen s_sub ≤ rtotalLen s := by
                 have ha := rtotalLen_supd_eq s sr8 (stackSr8 rest)
                 change rtotalLen s_sub + (s sr8).length = rtotalLen s + (stackSr8 rest).length at ha
@@ -2126,9 +2098,9 @@ private theorem substDfsLoop_run (m n : Nat)
                     ⟨⟨hc_sub.1.1, hc_sub.1.2.1, hc_sub.1.2.2.1, hc_sub.1.2.2.2.1,
                       hc_sub.1.2.2.2.2.1, hc_sub.1.2.2.2.2.2⟩, hc_sub.2⟩
                   have h6' : s1a sr6 = encWordVec t1 ++ rem6 := by
-                    dsimp only [s1a]; rw [supd_ne12 _ (by decide), h6_sub]
+                    dsimp only [s1a]; rw [lmUpdNe rfl, h6_sub]
                   have h7' : s1a sr7 = encWordVec t0 ++ (stackSr7 rest ++ origTail7) := by
-                    dsimp only [s1a]; rw [supd_ne12 _ (by decide)]
+                    dsimp only [s1a]; rw [lmUpdNe rfl]
                     simpa [List.append_assoc] using h7_sub
                   have hb := hpBase_run t0 s1a rem6 (stackSr7 rest ++ origTail7) hc h6' h7'
                   obtain ⟨s1, hs1_dfs, hs1_run⟩ := dfsStep_eval_nil_run pBase p0f p1f fBase t1 t0
@@ -2167,9 +2139,9 @@ private theorem substDfsLoop_run (m n : Nat)
                     ⟨⟨hc_sub.1.1, hc_sub.1.2.1, hc_sub.1.2.2.1, hc_sub.1.2.2.2.1,
                       hc_sub.1.2.2.2.2.1, hc_sub.1.2.2.2.2.2⟩, hc_sub.2⟩
                   have h6' : sPre sr6 = encWordVec t1 ++ rem6 := by
-                    dsimp only [sPre]; rw [supd_ne12 _ (by decide), h6_sub]
+                    dsimp only [sPre]; rw [lmUpdNe rfl, h6_sub]
                   have h7' : sPre sr7 = encWordVec t0 ++ (stackSr7 rest ++ origTail7) := by
-                    dsimp only [sPre]; rw [supd_ne12 _ (by decide)]
+                    dsimp only [sPre]; rw [lmUpdNe rfl]
                     simpa [List.append_assoc] using h7_sub
                   have hf_arm : RRun (if b then p1f else p0f) sPre
                       (supd sPre sr7 (encWordVec nxt ++ sPre sr7)) T_sub
@@ -2218,16 +2190,16 @@ private theorem substDfsLoop_run (m n : Nat)
                 ⟨⟨hdfs.1.1.1, hdfs.1.1.2.1, hdfs.1.1.2.2.1, hdfs.1.1.2.2.2.1,
                   hdfs.1.1.2.2.2.2.1, hdfs.1.1.2.2.2.2.2⟩, hdfs.1.2⟩
               have hs_a_6 : s_a sr6 = encWordVec t1 ++ rem6 := by
-                dsimp only [s_a]; rw [supd_ne12 _ (by decide), hdfs.2.1]
+                dsimp only [s_a]; rw [lmUpdNe rfl, hdfs.2.1]
               have hs_a_7 : s_a sr7 = encWordVec t0 ++ stackSr7 rest ++ origTail7 := by
-                dsimp only [s_a]; rw [supd_ne12 _ (by decide)]
+                dsimp only [s_a]; rw [lmUpdNe rfl]
                 simpa [stackSr7, List.append_assoc] using hdfs.2.2.1
               have hs_a_8 : s_a sr8 = b :: stackSr8 rest := supd_self12 _ _ _
               have hs_a_9 : s_a sr9 = encWord ws ++ stackSr9 rest := by
-                dsimp only [s_a]; rw [supd_ne12 _ (by decide)]
+                dsimp only [s_a]; rw [lmUpdNe rfl]
                 simpa [stackSr9] using hdfs.2.2.2.2.1
               have hs_a_10 : s_a sr10 = encWordList rs ++ base10 := by
-                dsimp only [s_a]; rw [supd_ne12 _ (by decide), hdfs.2.2.2.2.2]
+                dsimp only [s_a]; rw [lmUpdNe rfl, hdfs.2.2.2.2.2]
               have hs_a_len : rtotalLen s_a ≤ rtotalLen s := by
                 have ha := rtotalLen_supd_eq s sr8 (b :: stackSr8 rest)
                 change rtotalLen s_a + (s sr8).length = rtotalLen s + (b :: stackSr8 rest).length at ha
@@ -2236,13 +2208,11 @@ private theorem substDfsLoop_run (m n : Nat)
                 clear * - ha; omega
               let nxt := (if b then f1t else f0t) t1 t0
               let s_sub := supd s_a sr8 (stackSr8 rest)
-              have hc_sub : CleanSubstState s_sub :=
-                ⟨⟨hs_a_clean.1.1, hs_a_clean.1.2.1, hs_a_clean.1.2.2.1, hs_a_clean.1.2.2.2.1,
-                  hs_a_clean.1.2.2.2.2.1, hs_a_clean.1.2.2.2.2.2⟩, hs_a_clean.2⟩
+              have hc_sub : CleanSubstState s_sub := lmClean_supd_hi _ rfl rfl hs_a_clean
               have h6_sub : s_sub sr6 = encWordVec t1 ++ rem6 := by
-                dsimp only [s_sub]; rw [supd_ne12 _ (by decide), hs_a_6]
+                dsimp only [s_sub]; rw [lmUpdNe rfl, hs_a_6]
               have h7_sub : s_sub sr7 = encWordVec t0 ++ (stackSr7 rest ++ origTail7) := by
-                dsimp only [s_sub]; rw [supd_ne12 _ (by decide)]
+                dsimp only [s_sub]; rw [lmUpdNe rfl]
                 simpa [List.append_assoc] using hs_a_7
               have ht_arm : RRun (if b then p1t else p0t) s_sub
                   (supd s_sub sr7 (encWordVec nxt ++ s_sub sr7)) T_sub
@@ -2322,16 +2292,16 @@ private theorem substDfsLoop_run (m n : Nat)
                 ⟨⟨hdfs.1.1.1, hdfs.1.1.2.1, hdfs.1.1.2.2.1, hdfs.1.1.2.2.2.1,
                   hdfs.1.1.2.2.2.2.1, hdfs.1.1.2.2.2.2.2⟩, hdfs.1.2⟩
               have hs_a_6 : s_a sr6 = encWordVec t1 ++ rem6 := by
-                dsimp only [s_a]; rw [supd_ne12 _ (by decide), hdfs.2.1]
+                dsimp only [s_a]; rw [lmUpdNe rfl, hdfs.2.1]
               have hs_a_7 : s_a sr7 = encWordVec t0 ++ stackSr7 rest ++ origTail7 := by
-                dsimp only [s_a]; rw [supd_ne12 _ (by decide)]
+                dsimp only [s_a]; rw [lmUpdNe rfl]
                 simpa [stackSr7, List.append_assoc] using hdfs.2.2.1
               have hs_a_8 : s_a sr8 = b :: stackSr8 rest := supd_self12 _ _ _
               have hs_a_9 : s_a sr9 = stackSr9 rest := by
-                dsimp only [s_a]; rw [supd_ne12 _ (by decide)]
+                dsimp only [s_a]; rw [lmUpdNe rfl]
                 simpa [stackSr9] using hdfs.2.2.2.2.1
               have hs_a_10 : s_a sr10 = encWordList (r1 :: r0 :: rsRest) ++ base10 := by
-                dsimp only [s_a]; rw [supd_ne12 _ (by decide), hdfs.2.2.2.2.2]
+                dsimp only [s_a]; rw [lmUpdNe rfl, hdfs.2.2.2.2.2]
               have hs_a_len : rtotalLen s_a ≤ rtotalLen s := by
                 have ha := rtotalLen_supd_eq s sr8 (b :: stackSr8 rest)
                 change rtotalLen s_a + (s sr8).length = rtotalLen s + (b :: stackSr8 rest).length at ha
@@ -2343,13 +2313,11 @@ private theorem substDfsLoop_run (m n : Nat)
                 (encWordVec (cons2Env r0 r1 t0) ++ stackSr7 rest ++ origTail7))
                 sr10 (encWordList rsRest ++ base10)
               have hc_mid : CleanSubstState sMid :=
-                ⟨⟨hs_a_clean.1.1, hs_a_clean.1.2.1, hs_a_clean.1.2.2.1, hs_a_clean.1.2.2.2.1,
-                  hs_a_clean.1.2.2.2.2.1, hs_a_clean.1.2.2.2.2.2⟩, hs_a_clean.2⟩
+                lmClean_supd_hi _ rfl rfl (lmClean_supd_hi _ rfl rfl (lmClean_supd_hi _ rfl rfl hs_a_clean))
               have h6_mid : sMid sr6 = encWordVec t1 ++ rem6 := by
-                dsimp only [sMid]; rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide),
-                  supd_ne12 _ (by decide), hs_a_6]
+                dsimp only [sMid]; rw [lmUpdNe rfl, lmUpdNe rfl, lmUpdNe rfl, hs_a_6]
               have h7_mid : sMid sr7 = encWordVec (cons2Env r0 r1 t0) ++ (stackSr7 rest ++ origTail7) := by
-                dsimp only [sMid]; rw [supd_ne12 _ (by decide), supd_self12, List.append_assoc]
+                dsimp only [sMid]; rw [lmUpdNe rfl, supd_self12, List.append_assoc]
               have hs_arm : RRun (if b then pStep1 else pStep0) sMid (outState12 sMid res)
                   T_sub (M_max * rtotalLen sMid + C_sub * (maxWordVec (cons2Env r0 r1 t0) + 1)) := by
                 cases b
@@ -2422,7 +2390,7 @@ theorem two_pow_poly_add {c1 c2 d1 d2 X : Nat} (hX : 1 ≤ X) :
     have hm : max (c1 * X ^ d1) (c2 * X ^ d2) ≤ max c1 c2 * X ^ max d1 d2 := max_le h1 h2
     rw [Nat.add_mul, Nat.one_mul]
     omega
-  exact le_trans hsum (Nat.pow_le_pow_right (by decide) hexp)
+  exact le_trans hsum (lmPow2Mono hexp)
 
 /-- Adding a constant overhead to `2 ^ poly` stays `2 ^ poly`. -/
 theorem two_pow_poly_add_const {c d K X : Nat} (hX : 1 ≤ X) :
@@ -2433,7 +2401,7 @@ theorem two_pow_poly_add_const {c d K X : Nat} (hX : 1 ≤ X) :
     have hk : K + 1 ≤ (K + 1) * X ^ d := by simpa using Nat.mul_le_mul_left (K + 1) hp
     have hr : (c + K + 1) * X ^ d = c * X ^ d + (K + 1) * X ^ d := by ring
     omega
-  exact le_trans h1 (Nat.pow_le_pow_right (by decide) hexp)
+  exact le_trans h1 (lmPow2Mono hexp)
 
 /-- Product of two `2 ^ poly` step bounds fits in `2 ^ poly`. -/
 theorem two_pow_poly_mul_two_pow {c1 c2 d1 d2 X : Nat} (hX : 1 ≤ X) :
@@ -2444,7 +2412,7 @@ theorem two_pow_poly_mul_two_pow {c1 c2 d1 d2 X : Nat} (hX : 1 ≤ X) :
   have h2 : c2 * X ^ d2 ≤ c2 * X ^ max d1 d2 :=
     poly_mono_both hX le_rfl (Nat.le_max_right _ _)
   have hr : (c1 + c2) * X ^ max d1 d2 = c1 * X ^ max d1 d2 + c2 * X ^ max d1 d2 := by ring
-  exact Nat.pow_le_pow_right (by decide) (by omega)
+  exact lmPow2Mono (by omega)
 
 private theorem substDfsPrep_run (s : RState 12) (hsub : CleanSubstState s)
     {pCont : RProg 12} {sCont : RState 12} {tCont mCont : Nat}
@@ -2456,28 +2424,31 @@ private theorem substDfsPrep_run (s : RState 12) (hsub : CleanSubstState s)
   let s1 := supd (supd (supd s sr8 []) sr9 []) sr10 (encWord (s sr9) ++ encWord (s sr8) ++ s sr10)
   have hcont' : RRun pCont s1 sCont tCont mCont := hcont
   have hclean := hsub.1
-  have hp1 := RRun.pushFrame (by decide : sr8 ≠ sr10) s
+  have hp1 := RRun.pushFrame (lmNe rfl : sr8 ≠ sr10) s
   let sa := supd s sr10 (encWord (s sr8) ++ s sr10)
-  have hsa_8 : sa sr8 = s sr8 := by dsimp only [sa]; rw [supd_ne12 _ (by decide)]
+  have hsa_8 : sa sr8 = s sr8 := by dsimp only [sa]; rw [lmUpdNe rfl]
   have hcl1 := RRun.clear sr8 sa
   let sb := supd sa sr8 []
   have hsb_9 : sb sr9 = s sr9 := by
-    dsimp only [sb, sa]; rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide)]
+    dsimp only [sb, sa]; rw [lmUpdNe rfl, lmUpdNe rfl]
   have hsb_10 : sb sr10 = encWord (s sr8) ++ s sr10 := by
-    dsimp only [sb, sa]; rw [supd_ne12 _ (by decide), supd_self12]
-  have hp2 := RRun.pushFrame (by decide : sr9 ≠ sr10) sb
+    dsimp only [sb, sa]; rw [lmUpdNe rfl, supd_self12]
+  have hp2 := RRun.pushFrame (lmNe rfl : sr9 ≠ sr10) sb
   rw [hsb_9, hsb_10] at hp2
   let sc := supd sb sr10 (encWord (s sr9) ++ (encWord (s sr8) ++ s sr10))
   have hcl2 := RRun.clear sr9 sc
   have hsfin_eq : supd sc sr9 [] = s1 := by
     funext i
     by_cases hi9 : i = sr9
-    · subst hi9; simp [s1, sc, supd]
+    · subst hi9; dsimp only [s1]; rw [supd_self12, lmUpdNe rfl, supd_self12]
     · by_cases hi10 : i = sr10
-      · subst hi10; simp [s1, sc, sb, sa, supd, List.append_assoc]
+      · subst hi10; dsimp only [s1, sc]; rw [lmUpdNe rfl, supd_self12, supd_self12, List.append_assoc]
       · by_cases hi8 : i = sr8
-        · subst hi8; simp [s1, sc, sb, sa, supd]
-        · simp [s1, sc, sb, sa, supd, hi9, hi10, hi8]
+        · subst hi8; dsimp only [s1, sc, sb, sa]
+          rw [lmUpdNe rfl, lmUpdNe rfl, supd_self12, lmUpdNe rfl, lmUpdNe rfl, supd_self12]
+        · dsimp only [s1, sc, sb, sa]
+          rw [supd_ne12 _ hi9, supd_ne12 _ hi10, supd_ne12 _ hi8, supd_ne12 _ hi10,
+            supd_ne12 _ hi10, supd_ne12 _ hi9, supd_ne12 _ hi8]
   have hcl2' : RRun (.clear sr9) sc s1 1 (rtotalLen sc) := hsfin_eq ▸ hcl2
   have h8_le : (s sr8).length ≤ rtotalLen s := by
     rw [rtotalLen_eq_sum12 s]; omega
@@ -2517,9 +2488,9 @@ private theorem substDfsPushWork_run (s : RState 12) (wDrv : Word)
     RRun (.seq (.pushFrame sr0 sr9) (.seq (.clear sr0) (.seq (.pushBit sr8 true) pCont)))
       (outState12 s wDrv) sCont (3 + tCont) (max (rtotalLen s + 3 * wDrv.length + 2) mCont) := by
   let s1 := outState12 s wDrv
-  have hp := RRun.pushFrame (by decide : sr0 ≠ sr9) s1
+  have hp := RRun.pushFrame (lmNe rfl : sr0 ≠ sr9) s1
   have hs1_0 : s1 sr0 = wDrv := supd_self12 _ _ _
-  have hs1_9 : s1 sr9 = [] := by dsimp only [s1, outState12]; rw [supd_ne12 _ (by decide), h9]
+  have hs1_9 : s1 sr9 = [] := by dsimp only [s1, outState12]; rw [lmUpdNe rfl, h9]
   rw [hs1_0, hs1_9, List.append_nil] at hp
   let s2 := supd s1 sr9 (encWord wDrv)
   have hcl := RRun.clear sr0 s2
@@ -2527,17 +2498,18 @@ private theorem substDfsPushWork_run (s : RState 12) (wDrv : Word)
   have hs3_eq : s3 = supd s sr9 (encWord wDrv) := by
     funext i
     by_cases hi0 : i = sr0
-    · subst hi0; simp [s3, supd, h0]
+    · subst hi0; dsimp only [s3]; rw [supd_self12, lmUpdNe rfl, h0]
     · by_cases hi9 : i = sr9
-      · subst hi9; simp [s3, s2, supd]
-      · simp [s3, s2, s1, outState12, supd, hi0, hi9]
+      · subst hi9; dsimp only [s3, s2]; rw [lmUpdNe rfl, supd_self12, supd_self12]
+      · dsimp only [s3, s2, s1, outState12]
+        rw [supd_ne12 _ hi0, supd_ne12 _ hi9, supd_ne12 _ hi0, supd_ne12 _ hi9]
   have hcl' : RRun (.clear sr0) s2 (supd s sr9 (encWord wDrv)) 1 (rtotalLen s2) := hs3_eq ▸ hcl
   have hpb := RRun.pushBit sr8 true (supd s sr9 (encWord wDrv))
-  have hs_8 : (supd s sr9 (encWord wDrv)) sr8 = [] := by rw [supd_ne12 _ (by decide), h8]
+  have hs_8 : (supd s sr9 (encWord wDrv)) sr8 = [] := by rw [lmUpdNe rfl, h8]
   rw [hs_8] at hpb
   have hfin_eq : supd (supd s sr9 (encWord wDrv)) sr8 [true] =
       supd (supd s sr8 [true]) sr9 (encWord wDrv) := by
-    rw [supd_comm12 _ (by decide : sr9 ≠ sr8)]
+    rw [supd_comm12 _ (lmNe rfl : sr9 ≠ sr8)]
   have hpb' : RRun (.pushBit sr8 true) (supd s sr9 (encWord wDrv))
       (supd (supd s sr8 [true]) sr9 (encWord wDrv)) 1
       (rtotalLen (supd s sr9 (encWord wDrv)) + 1) := hfin_eq ▸ hpb
@@ -2585,29 +2557,31 @@ private theorem substDfsPopOut_run (s sEnd : RState 12) (res : Word)
           · simp only [s3, s2, s1, outState12]
             rw [supd_ne12 _ hi8, supd_ne12 _ hi10, supd_ne12 _ hi9, supd_ne12 _ hi10,
               supd_ne12 _ hi0, supd_ne12 _ hi10, supd_ne12 _ hi0]
-            fin_cases i
-            · exact absurd rfl hi0
-            · exact h1
-            · exact h2
-            · exact h3
-            · exact h4
-            · exact h5
-            · exact h6
-            · exact h7
-            · exact absurd rfl hi8
-            · exact absurd rfl hi9
-            · exact absurd rfl hi10
-            · exact h11
-  have hp3 := RRun.popFrameOk (by decide : sr10 ≠ sr8)
+            by_cases hi1 : i = sr1
+            · subst hi1; exact h1
+            · by_cases hi2 : i = sr2
+              · subst hi2; exact h2
+              · by_cases hi3 : i = sr3
+                · subst hi3; exact h3
+                · by_cases hi4 : i = sr4
+                  · subst hi4; exact h4
+                  · by_cases hi5 : i = sr5
+                    · subst hi5; exact h5
+                    · by_cases hi6 : i = sr6
+                      · subst hi6; exact h6
+                      · by_cases hi7 : i = sr7
+                        · subst hi7; exact h7
+                        · exact (lmEq11_of_ne hi0 hi1 hi2 hi3 hi4 hi5 hi6 hi7 hi8 hi9 hi10) ▸ h11
+  have hp3 := RRun.popFrameOk (lmNe rfl : sr10 ≠ sr8)
     (show s2 sr10 = encWord (s sr8) ++ s sr10 by
-      dsimp only [s2]; rw [supd_ne12 _ (by decide), supd_self12])
+      dsimp only [s2]; rw [lmUpdNe rfl, supd_self12])
     (pE := .nop) (RRun.nop s3)
   rw [hs3_eq] at hp3
-  have hp2 := RRun.popFrameOk (by decide : sr10 ≠ sr9)
+  have hp2 := RRun.popFrameOk (lmNe rfl : sr10 ≠ sr9)
     (show s1 sr10 = encWord (s sr9) ++ (encWord (s sr8) ++ s sr10) by
-      dsimp only [s1]; rw [supd_ne12 _ (by decide), supd_self12, List.append_assoc])
+      dsimp only [s1]; rw [lmUpdNe rfl, supd_self12, List.append_assoc])
     (pE := .nop) hp3
-  have hp1 := RRun.popFrameOk (by decide : sr10 ≠ sr0)
+  have hp1 := RRun.popFrameOk (lmNe rfl : sr10 ≠ sr0)
     (show sEnd sr10 = encWord res ++ (encWord (s sr9) ++ encWord (s sr8) ++ s sr10) by
       simpa only [List.append_assoc] using h10)
     (pE := .nop) hp2
@@ -2615,7 +2589,7 @@ private theorem substDfsPopOut_run (s sEnd : RState 12) (res : Word)
     let sa := supd sEnd sr10 (encWord (s sr9) ++ encWord (s sr8) ++ s sr10)
     have ha := rtotalLen_supd_eq sEnd sr10 (encWord (s sr9) ++ encWord (s sr8) ++ s sr10)
     have hb := rtotalLen_supd_eq sa sr0 res
-    have hsa_0 : sa sr0 = [] := by dsimp only [sa]; rw [supd_ne12 _ (by decide), hc.1.1]
+    have hsa_0 : sa sr0 = [] := by dsimp only [sa]; rw [lmUpdNe rfl, hc.1.1]
     change rtotalLen sa + (sEnd sr10).length =
       rtotalLen sEnd + (encWord (s sr9) ++ encWord (s sr8) ++ s sr10).length at ha
     change rtotalLen s1 + (sa sr0).length = rtotalLen sa + res.length at hb
@@ -2628,10 +2602,9 @@ private theorem substDfsPopOut_run (s sEnd : RState 12) (res : Word)
     have ha := rtotalLen_supd_eq s1 sr10 (encWord (s sr8) ++ s sr10)
     have hb := rtotalLen_supd_eq sa sr9 (s sr9)
     have hs1_10 : s1 sr10 = encWord (s sr9) ++ encWord (s sr8) ++ s sr10 := by
-      dsimp only [s1]; rw [supd_ne12 _ (by decide), supd_self12, List.append_assoc]
+      dsimp only [s1]; rw [lmUpdNe rfl, supd_self12, List.append_assoc]
     have hsa_9 : sa sr9 = [] := by
-      dsimp only [sa, s1]; rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide),
-        supd_ne12 _ (by decide), h9]
+      dsimp only [sa, s1]; rw [lmUpdNe rfl, lmUpdNe rfl, lmUpdNe rfl, h9]
     change rtotalLen sa + (s1 sr10).length = rtotalLen s1 + (encWord (s sr8) ++ s sr10).length at ha
     change rtotalLen s2 + (sa sr9).length = rtotalLen sa + (s sr9).length at hb
     rw [hs1_10] at ha
@@ -2643,10 +2616,9 @@ private theorem substDfsPopOut_run (s sEnd : RState 12) (res : Word)
     have ha := rtotalLen_supd_eq s2 sr10 (s sr10)
     have hb := rtotalLen_supd_eq sa sr8 (s sr8)
     have hs2_10 : s2 sr10 = encWord (s sr8) ++ s sr10 := by
-      dsimp only [s2]; rw [supd_ne12 _ (by decide), supd_self12]
+      dsimp only [s2]; rw [lmUpdNe rfl, supd_self12]
     have hsa_8 : sa sr8 = [] := by
-      dsimp only [sa, s2, s1]; rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide),
-        supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_ne12 _ (by decide), h8]
+      dsimp only [sa, s2, s1]; rw [lmUpdNe rfl, lmUpdNe rfl, lmUpdNe rfl, lmUpdNe rfl, lmUpdNe rfl, h8]
     change rtotalLen sa + (s2 sr10).length = rtotalLen s2 + (s sr10).length at ha
     change rtotalLen s3 + (sa sr8).length = rtotalLen sa + (s sr8).length at hb
     rw [hs2_10] at ha
@@ -2739,7 +2711,22 @@ private theorem dfsSLoop_poly_le {n R_base D_w Psub Pstep Pbase B0 M_max C_sub P
       _ = 24 * (Ptop ^ 3 * (B0 + 1)) := by ring
       _ ≤ 24 * Q := Nat.mul_le_mul_left 24 hQ_Pt
   have hRmax : dfsRMax n R_base D_w Psub Pstep Pbase B0 + 2 * D_w + 1 ≤ R_base + 49 * Q := by
-    unfold dfsRMax; omega
+    have h1Q : 1 ≤ Q := le_trans hn1 hQ_n1
+    have hs14 : (D_w + 1) * (2 * n * (D_w * Psub + B0) + n) + 3 * (D_w + 1) +
+          (D_w + 1) * (2 * D_w + 1) + (D_w + 2) * (2 * dfsEMax D_w Psub Pstep Pbase B0 + 1) ≤
+        10 * Q + 6 * Q + 6 * Q + 24 * Q :=
+      Nat.add_le_add (Nat.add_le_add (Nat.add_le_add hStk1 hStk2) hStk3) hStk4
+    have h49 : 10 * Q + 6 * Q + 6 * Q + 24 * Q + 2 * D_w + 1 ≤ 49 * Q := by
+      clear * - hDw_Q h1Q; omega
+    calc dfsRMax n R_base D_w Psub Pstep Pbase B0 + 2 * D_w + 1
+        = R_base + ((D_w + 1) * (2 * n * (D_w * Psub + B0) + n) + 3 * (D_w + 1) +
+            (D_w + 1) * (2 * D_w + 1) + (D_w + 2) * (2 * dfsEMax D_w Psub Pstep Pbase B0 + 1)) +
+          2 * D_w + 1 := rfl
+      _ ≤ R_base + (10 * Q + 6 * Q + 6 * Q + 24 * Q) + 2 * D_w + 1 :=
+          Nat.add_le_add_right (Nat.add_le_add_right (Nat.add_le_add_left hs14 R_base) _) _
+      _ = R_base + (10 * Q + 6 * Q + 6 * Q + 24 * Q + 2 * D_w + 1) := by
+          simp only [Nat.add_assoc]
+      _ ≤ R_base + 49 * Q := Nat.add_le_add_left h49 R_base
   have hMR : M_max * (dfsRMax n R_base D_w Psub Pstep Pbase B0 + 2 * D_w + 1) ≤
       M_max * R_base + M_max * (49 * Q) := by
     calc M_max * (dfsRMax n R_base D_w Psub Pstep Pbase B0 + 2 * D_w + 1)
@@ -2760,10 +2747,20 @@ private theorem dfsSLoop_poly_le {n R_base D_w Psub Pstep Pbase B0 M_max C_sub P
     calc M_max * (49 * Q) + 75 * Q = (M_max * 49 + 75) * Q := by ring
       _ ≤ ((M_max + 1) * 100) * Q := Nat.mul_le_mul_right Q hcoeff
       _ = (M_max + 1) * (100 * (n + 1) * Ptop ^ 3) * (B0 + 1) := by dsimp only [Q]; ring
-  unfold dfsSLoop
+  clear * - hDw_Q hRmax hMR hCterm hOutterm hSum_le hQ_n1
   have hn10 : n + 10 ≤ 10 * Q := by omega
   have h5Dw : 5 * D_w ≤ 5 * Q := by omega
-  omega
+  unfold dfsSLoop
+  rw [Nat.add_assoc _ n 10]
+  calc M_max * (dfsRMax n R_base D_w Psub Pstep Pbase B0 + 2 * D_w + 1) +
+        C_sub * (dfsEMax D_w Psub Pstep Pbase B0 + 1) +
+        5 * D_w + (2 * n + 8) * dfsOutMax D_w Psub Pstep Pbase B0 + (n + 10)
+      ≤ (M_max * R_base + M_max * (49 * Q)) + 4 * Q + 5 * Q + 56 * Q + 10 * Q :=
+        Nat.add_le_add
+          (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add hMR hCterm) h5Dw) hOutterm) hn10
+    _ = M_max * R_base + (M_max * (49 * Q) + 75 * Q) := by omega
+    _ ≤ M_max * R_base + (M_max + 1) * (100 * (n + 1) * Ptop ^ 3) * (B0 + 1) :=
+        Nat.add_le_add_left hSum_le _
 
 private theorem evalRecGen_len_bound {m n : Nat} (t1 : Fin m → Word)
     (fBase : (Fin m → Word) → (Fin n → Word) → Word)
@@ -2779,42 +2776,36 @@ private theorem evalRecGen_len_bound {m n : Nat} (t1 : Fin m → Word)
     (hstep1_len : ∀ u, (fStep1 t1 u).length ≤ Pstep + maxWordVec u) :
     ∀ (w : Word) (u : Fin n → Word),
       (evalRecGen t1 fBase f0f f0t f1f f1t fStep0 fStep1 w u).length ≤
-        w.length * Pstep + Pbase + w.length * Psub + maxWordVec u
-  | [], u => by
+        w.length * Pstep + Pbase + w.length * Psub + maxWordVec u := by
+  intro w
+  induction w with
+  | nil =>
+      intro u
       simp only [evalRecGen, List.length_nil, Nat.zero_mul, Nat.zero_add, Nat.add_zero]
       exact hb_len u
-  | false :: ws, u => by
-      dsimp only [evalRecGen]
-      have hr0 := evalRecGen_len_bound t1 fBase f0f f0t f1f f1t fStep0 fStep1
-        Pbase Psub Pstep hb_len h0f_len h0t_len h1f_len h1t_len hstep0_len hstep1_len ws (f0f t1 u)
-      have hr1 := evalRecGen_len_bound t1 fBase f0f f0t f1f f1t fStep0 fStep1
-        Pbase Psub Pstep hb_len h0f_len h0t_len h1f_len h1t_len hstep0_len hstep1_len ws (f0t t1 u)
-      have h0f_u := h0f_len u
-      have h0t_u := h0t_len u
-      have hs := hstep0_len (cons2Env
-        (evalRecGen t1 fBase f0f f0t f1f f1t fStep0 fStep1 ws (f0f t1 u))
-        (evalRecGen t1 fBase f0f f0t f1f f1t fStep0 fStep1 ws (f0t t1 u)) u)
-      rw [maxWordVec_cons2] at hs
-      have hmul1 : (ws.length + 1) * Pstep = Pstep + ws.length * Pstep := by ring
-      have hmul2 : (ws.length + 1) * Psub = ws.length * Psub + Psub := by ring
-      simp only [List.length_cons]
-      omega
-  | true :: ws, u => by
-      dsimp only [evalRecGen]
-      have hr0 := evalRecGen_len_bound t1 fBase f0f f0t f1f f1t fStep0 fStep1
-        Pbase Psub Pstep hb_len h0f_len h0t_len h1f_len h1t_len hstep0_len hstep1_len ws (f1f t1 u)
-      have hr1 := evalRecGen_len_bound t1 fBase f0f f0t f1f f1t fStep0 fStep1
-        Pbase Psub Pstep hb_len h0f_len h0t_len h1f_len h1t_len hstep0_len hstep1_len ws (f1t t1 u)
-      have h1f_u := h1f_len u
-      have h1t_u := h1t_len u
-      have hs := hstep1_len (cons2Env
-        (evalRecGen t1 fBase f0f f0t f1f f1t fStep0 fStep1 ws (f1f t1 u))
-        (evalRecGen t1 fBase f0f f0t f1f f1t fStep0 fStep1 ws (f1t t1 u)) u)
-      rw [maxWordVec_cons2] at hs
-      have hmul1 : (ws.length + 1) * Pstep = Pstep + ws.length * Pstep := by ring
-      have hmul2 : (ws.length + 1) * Psub = ws.length * Psub + Psub := by ring
-      simp only [List.length_cons]
-      omega
+  | cons b ws ih =>
+      intro u
+      have step : ∀ (ff ft : (Fin m → Word) → (Fin n → Word) → Fin n → Word)
+          (fs : (Fin m → Word) → (Fin (n + 2) → Word) → Word),
+          maxWordVec (ff t1 u) ≤ Psub + maxWordVec u →
+          maxWordVec (ft t1 u) ≤ Psub + maxWordVec u →
+          (∀ v, (fs t1 v).length ≤ Pstep + maxWordVec v) →
+          (fs t1 (cons2Env
+            (evalRecGen t1 fBase f0f f0t f1f f1t fStep0 fStep1 ws (ff t1 u))
+            (evalRecGen t1 fBase f0f f0t f1f f1t fStep0 fStep1 ws (ft t1 u)) u)).length ≤
+            (ws.length + 1) * Pstep + Pbase + (ws.length + 1) * Psub + maxWordVec u :=
+        fun ff ft fs hff hft hfs => by
+          have hr0 := ih (ff t1 u)
+          have hr1 := ih (ft t1 u)
+          have hs := hfs (cons2Env
+            (evalRecGen t1 fBase f0f f0t f1f f1t fStep0 fStep1 ws (ff t1 u))
+            (evalRecGen t1 fBase f0f f0t f1f f1t fStep0 fStep1 ws (ft t1 u)) u)
+          rw [maxWordVec_cons2] at hs
+          rw [Nat.succ_mul ws.length Pstep, Nat.succ_mul ws.length Psub]
+          clear * - hr0 hr1 hff hft hs; omega
+      cases b
+      · simpa only [evalRecGen, List.length_cons] using step f0f f0t fStep0 (h0f_len u) (h0t_len u) hstep0_len
+      · simpa only [evalRecGen, List.length_cons] using step f1f f1t fStep1 (h1f_len u) (h1t_len u) hstep1_len
 
 private theorem substDfsProg_time_bound {L n cTd dTd cLd dLd cT_sub dT_sub wLen K : Nat}
     (hw : wLen ≤ cLd * (L + 1) ^ dLd)
@@ -2836,9 +2827,9 @@ private theorem substDfsProg_time_bound {L n cTd dTd cLd dLd cT_sub dT_sub wLen 
     have hp1 : (cTd + dTd + 1) * X ^ 1 ≤ cT_drv * X ^ dT_drv :=
       poly_mono_both hX (Nat.le_max_left _ _) (Nat.le_max_right _ _)
     rw [pow_one] at hp1
-    exact le_trans hp (Nat.pow_le_pow_right (by decide) hp1)
+    exact le_trans hp (lmPow2Mono hp1)
   have hK_le : K ≤ 6 * 2 ^ (cLd * X ^ dLd) :=
-    le_trans hK (Nat.mul_le_mul_left 6 (Nat.pow_le_pow_right (by decide) hw))
+    le_trans hK (Nat.mul_le_mul_left 6 (lmPow2Mono hw))
   have hKT_le : K * (2 ^ (cT_sub * X ^ dT_sub) + 2 * n + 16) ≤
       6 * (2 ^ (cLd * X ^ dLd) * (2 ^ (cT_sub * X ^ dT_sub) + 2 * n + 16)) := by
     calc K * (2 ^ (cT_sub * X ^ dT_sub) + 2 * n + 16)
@@ -2853,7 +2844,7 @@ private theorem substDfsProg_time_bound {L n cTd dTd cLd dLd cT_sub dT_sub wLen 
   have h6_mul : 6 * 2 ^ ((cLd + (cT_sub + 2 * n + 17)) * X ^ max dLd dT_sub) ≤
       2 ^ (cT_loop * X ^ dT_loop) := by
     have hp1 : 1 ≤ X ^ dT_loop := Nat.one_le_pow _ _ hX
-    have h6 : 6 ≤ 2 ^ 3 := by decide
+    have h6 : 6 ≤ 2 ^ 3 := Nat.le_add_left 6 2
     have hexp : 3 + (cLd + (cT_sub + 2 * n + 17)) * X ^ max dLd dT_sub ≤ cT_loop * X ^ dT_loop := by
       have h1 : (cLd + (cT_sub + 2 * n + 17)) * X ^ max dLd dT_sub ≤
           (cLd + cT_sub + 2 * n + 17) * X ^ dT_loop :=
@@ -2865,7 +2856,7 @@ private theorem substDfsProg_time_bound {L n cTd dTd cLd dLd cT_sub dT_sub wLen 
     calc 6 * 2 ^ ((cLd + (cT_sub + 2 * n + 17)) * X ^ max dLd dT_sub)
         ≤ 2 ^ 3 * 2 ^ ((cLd + (cT_sub + 2 * n + 17)) * X ^ max dLd dT_sub) := Nat.mul_le_mul_right _ h6
       _ = 2 ^ (3 + (cLd + (cT_sub + 2 * n + 17)) * X ^ max dLd dT_sub) := (Nat.pow_add _ _ _).symm
-      _ ≤ 2 ^ (cT_loop * X ^ dT_loop) := Nat.pow_le_pow_right (by decide) hexp
+      _ ≤ 2 ^ (cT_loop * X ^ dT_loop) := lmPow2Mono hexp
   have hloop_pow : K * (2 ^ (cT_sub * X ^ dT_sub) + 2 * n + 16) ≤ 2 ^ (cT_loop * X ^ dT_loop) :=
     le_trans hKT_le (le_trans (Nat.mul_le_mul_left 6 hmul_pow) h6_mul)
   have hsum_pow : cTd * X ^ dTd + K * (2 ^ (cT_sub * X ^ dT_sub) + 2 * n + 16) ≤
@@ -2875,7 +2866,7 @@ private theorem substDfsProg_time_bound {L n cTd dTd cLd dLd cT_sub dT_sub wLen 
       2 ^ (cT * X ^ dT) := by
     have h1 := two_pow_poly_add_const (c := max cT_drv cT_loop + 1) (d := dT)
       (K := 15 + n * (4 * n + 8) + 2 * n) hX
-    exact le_trans h1 (Nat.pow_le_pow_right (by decide)
+    exact le_trans h1 (lmPow2Mono
       (poly_mono_both hX (by dsimp only [cT]; omega) le_rfl))
   omega
 
@@ -3049,7 +3040,7 @@ private theorem monoSubRRun {m k : Nat} {P : RProg 12} {f : (Fin m → Word) →
         (M_max * rtotalLen s0 + C_sub * (maxWordVec u + 1)) := by
   intro u s0 r6 r7 hc0 h6 h7
   refine (hrun u s0 r6 r7 hc0 h6 h7).mono
-    (Nat.pow_le_pow_right (by decide) (poly_mono_both (Nat.succ_pos _) hcT hdT)) ?_
+    (lmPow2Mono (poly_mono_both (Nat.succ_pos _) hcT hdT)) ?_
   exact Nat.add_le_add (Nat.mul_le_mul_right _ hM) (Nat.mul_le_mul_right _ hC)
 
 private theorem monoSubVecRRun {m k : Nat} {P : RProg 12}
@@ -3069,7 +3060,7 @@ private theorem monoSubVecRRun {m k : Nat} {P : RProg 12}
         (M_max * rtotalLen s0 + C_sub * (maxWordVec u + 1)) := by
   intro u s0 r6 r7 hc0 h6 h7
   refine (hrun u s0 r6 r7 hc0 h6 h7).mono
-    (Nat.pow_le_pow_right (by decide) (poly_mono_both (Nat.succ_pos _) hcT hdT)) ?_
+    (lmPow2Mono (poly_mono_both (Nat.succ_pos _) hcT hdT)) ?_
   exact Nat.add_le_add (Nat.mul_le_mul_right _ hM) (Nat.mul_le_mul_right _ hC)
 
 private theorem substDfsProg_run_core {m n : Nat}
@@ -3147,9 +3138,9 @@ private theorem substDfsProg_run_core {m n : Nat}
   let C_sub := cS_sub * X ^ dS_sub
   let Ptop := cP * X ^ dP
   have hcP_l : cLd ≤ cP ∧ cSub ≤ cP ∧ cStep ≤ cP ∧ cBase ≤ cP ∧ cS_sub ≤ cP := by
-    omega
+    clear * - hcP_bounds; omega
   have hdP_l : dLd ≤ dP ∧ dSub ≤ dP ∧ dStep ≤ dP ∧ dBase ≤ dP ∧ dS_sub ≤ dP := by
-    omega
+    clear * - hdP_bounds; omega
   have hDw_Pt : D_w ≤ Ptop := le_trans hwDrv_len (poly_mono_both hX hcP_l.1 hdP_l.1)
   have hPsub_Pt : Psub ≤ Ptop := poly_mono_both hX hcP_l.2.1 hdP_l.2.1
   have hPstep_Pt : Pstep ≤ Ptop := poly_mono_both hX hcP_l.2.2.1 hdP_l.2.2.1
@@ -3157,29 +3148,27 @@ private theorem substDfsProg_run_core {m n : Nat}
   have hCs_Pt : C_sub ≤ Ptop := poly_mono_both hX hcP_l.2.2.2.2 hdP_l.2.2.2.2
   let base10 := encWord (s sr9) ++ encWord (s sr8) ++ s sr10
   let sPrep := supd (supd (supd s sr8 []) sr9 []) sr10 base10
-  have hc_prep : CleanSubstState sPrep := by
-    refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩ <;>
-      simp [sPrep, supd, hsub.1.1, hsub.1.2.1, hsub.1.2.2.1, hsub.1.2.2.2.1,
-        hsub.1.2.2.2.2.1, hsub.1.2.2.2.2.2, hsub.2]
+  have hc_prep : CleanSubstState sPrep :=
+    lmClean_supd_hi _ rfl rfl (lmClean_supd_hi _ rfl rfl (lmClean_supd_hi _ rfl rfl hsub))
   have hsPrep_6 : sPrep sr6 = encWordVec t1 ++ rem6 := by
-    dsimp only [sPrep]; rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_ne12 _ (by decide), hs6]
+    dsimp only [sPrep]; rw [lmUpdNe rfl, lmUpdNe rfl, lmUpdNe rfl, hs6]
   have hsPrep_7 : sPrep sr7 = encWordVec t0 ++ rem7 := by
-    dsimp only [sPrep]; rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_ne12 _ (by decide), hs7]
+    dsimp only [sPrep]; rw [lmUpdNe rfl, lmUpdNe rfl, lmUpdNe rfl, hs7]
   have hsPrep_8 : sPrep sr8 = [] := by
-    dsimp only [sPrep]; rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), supd_self12]
+    dsimp only [sPrep]; rw [lmUpdNe rfl, lmUpdNe rfl, supd_self12]
   have hsPrep_9 : sPrep sr9 = [] := by
-    dsimp only [sPrep]; rw [supd_ne12 _ (by decide), supd_self12]
+    dsimp only [sPrep]; rw [lmUpdNe rfl, supd_self12]
   have hsPrep_len : rtotalLen sPrep ≤ 3 * rtotalLen s + 2 := by
     have ha := rtotalLen_supd_eq s sr8 []
     let sa := supd s sr8 []
     let sb := supd sa sr9 []
     have hb := rtotalLen_supd_eq sa sr9 []
     have hc := rtotalLen_supd_eq sb sr10 base10
-    have h8s : (s sr8).length ≤ rtotalLen s := by rw [rtotalLen_eq_sum12 s]; omega
-    have h9s : (s sr9).length ≤ rtotalLen s := by rw [rtotalLen_eq_sum12 s]; omega
-    have hsa_9 : sa sr9 = s sr9 := by dsimp only [sa]; rw [supd_ne12 _ (by decide)]
+    have h8s : (s sr8).length ≤ rtotalLen s := by clear * -; rw [rtotalLen_eq_sum12 s]; omega
+    have h9s : (s sr9).length ≤ rtotalLen s := by clear * -; rw [rtotalLen_eq_sum12 s]; omega
+    have hsa_9 : sa sr9 = s sr9 := by dsimp only [sa]; rw [lmUpdNe rfl]
     have hsb_10 : sb sr10 = s sr10 := by
-      dsimp only [sb, sa]; rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide)]
+      dsimp only [sb, sa]; rw [lmUpdNe rfl, lmUpdNe rfl]
     change rtotalLen sa + (s sr8).length = rtotalLen s + 0 at ha
     change rtotalLen sb + (sa sr9).length = rtotalLen sa + 0 at hb
     change rtotalLen sPrep + (sb sr10).length = rtotalLen sb + base10.length at hc
@@ -3190,31 +3179,20 @@ private theorem substDfsProg_run_core {m n : Nat}
     clear * - ha hb hc hb10 h8s h9s; omega
   have hdrv_run := hDrv_r sPrep rem6 hc_prep hsPrep_6
   let sWork := supd (supd sPrep sr8 [true]) sr9 (encWord wDrv)
-  have hc_work : CleanSubstState sWork := by
-    refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩ <;>
-      simp [sWork, supd, hc_prep.1.1, hc_prep.1.2.1, hc_prep.1.2.2.1, hc_prep.1.2.2.2.1,
-        hc_prep.1.2.2.2.2.1, hc_prep.1.2.2.2.2.2, hc_prep.2]
+  have hc_work : CleanSubstState sWork :=
+    lmClean_supd_hi _ rfl rfl (lmClean_supd_hi _ rfl rfl hc_prep)
   have hsWork_7 : sWork sr7 = encWordVec t0 ++ rem7 := by
-    dsimp only [sWork]; rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide), hsPrep_7]
+    dsimp only [sWork]; rw [lmUpdNe rfl, lmUpdNe rfl, hsPrep_7]
   have hdup_run := dupTopSr7_run t0 sWork rem7 hc_work hsWork_7
   let sInit := supd sWork sr7 (encWordVec t0 ++ sWork sr7)
-  have hdfs_init : DfsState t1 rem6 (encWordVec t0 ++ rem7) base10 [.eval wDrv t0] [] sInit := by
-    refine ⟨⟨⟨?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩
-    · dsimp only [sInit]; rw [supd_ne12 _ (by decide), hc_work.1.1]
-    · dsimp only [sInit]; rw [supd_ne12 _ (by decide), hc_work.1.2.1]
-    · dsimp only [sInit]; rw [supd_ne12 _ (by decide), hc_work.1.2.2.1]
-    · dsimp only [sInit]; rw [supd_ne12 _ (by decide), hc_work.1.2.2.2.1]
-    · dsimp only [sInit]; rw [supd_ne12 _ (by decide), hc_work.1.2.2.2.2.1]
-    · dsimp only [sInit]; rw [supd_ne12 _ (by decide), hc_work.1.2.2.2.2.2]
-    · dsimp only [sInit]; rw [supd_ne12 _ (by decide), hc_work.2]
-    · dsimp only [sInit, sWork]; rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide),
-        supd_ne12 _ (by decide), hsPrep_6]
-    · dsimp only [sInit, stackSr7]; rw [supd_self12, hsWork_7, List.append_assoc, List.nil_append]
-    · dsimp only [sInit, sWork, stackSr8]; rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide),
-        supd_self12]; rfl
-    · dsimp only [sInit, sWork, stackSr9]; rw [supd_ne12 _ (by decide), supd_self12, List.append_nil]
-    · dsimp only [sInit, sWork, sPrep]; rw [supd_ne12 _ (by decide), supd_ne12 _ (by decide),
-        supd_ne12 _ (by decide), supd_self12, encWordList_nil, List.nil_append]
+  have hdfs_init : DfsState t1 rem6 (encWordVec t0 ++ rem7) base10 [.eval wDrv t0] [] sInit :=
+    ⟨lmClean_supd_hi _ rfl rfl hc_work,
+      by dsimp only [sInit, sWork]; rw [lmUpdNe rfl, lmUpdNe rfl, lmUpdNe rfl, hsPrep_6],
+      by dsimp only [sInit, stackSr7]; rw [supd_self12, hsWork_7, List.append_assoc, List.nil_append],
+      by dsimp only [sInit, sWork, stackSr8]; rw [lmUpdNe rfl, lmUpdNe rfl, supd_self12]; rfl,
+      by dsimp only [sInit, sWork, stackSr9]; rw [lmUpdNe rfl, supd_self12, List.append_nil],
+      by dsimp only [sInit, sWork, sPrep]; rw [lmUpdNe rfl, lmUpdNe rfl, lmUpdNe rfl,
+        supd_self12, encWordList_nil, List.nil_append]⟩
   have hwf_init : StackWF D_w Psub B0 [.eval wDrv t0] := by
     refine ⟨le_rfl, ?_, trivial⟩
     have : (D_w - wDrv.length) * Psub = 0 := by simp [D_w]
@@ -3277,7 +3255,7 @@ private theorem substDfsProg_run_core {m n : Nat}
     have ha := rtotalLen_supd_eq sPrep sr8 [true]
     let sa := supd sPrep sr8 [true]
     have hb := rtotalLen_supd_eq sa sr9 (encWord wDrv)
-    have hsa_9 : sa sr9 = [] := by dsimp only [sa]; rw [supd_ne12 _ (by decide), hsPrep_9]
+    have hsa_9 : sa sr9 = [] := by dsimp only [sa]; rw [lmUpdNe rfl, hsPrep_9]
     change rtotalLen sa + (sPrep sr8).length = rtotalLen sPrep + 1 at ha
     change rtotalLen sWork + (sa sr9).length = rtotalLen sa + (encWord wDrv).length at hb
     rw [hsPrep_8, List.length_nil] at ha
@@ -3305,21 +3283,31 @@ private theorem substDfsProg_run_core {m n : Nat}
       simpa [Nat.pow_two] using Nat.mul_le_mul_left Ptop hPt_ge1) hP3
     have hm1 : D_w * Pstep ≤ Ptop ^ 2 := by simpa [Nat.pow_two] using Nat.mul_le_mul hDw_Pt hPstep_Pt
     have hm2 : D_w * Psub ≤ Ptop ^ 2 := by simpa [Nat.pow_two] using Nat.mul_le_mul hDw_Pt hPsub_Pt
+    have hZ1 : Ptop ≤ Ptop ^ 3 * (B0 + 1) :=
+      le_trans hP13 (Nat.le_mul_of_pos_right _ (Nat.succ_pos B0))
+    have hZ2 : Ptop ^ 2 ≤ Ptop ^ 3 * (B0 + 1) :=
+      le_trans hP3 (Nat.le_mul_of_pos_right _ (Nat.succ_pos B0))
+    have hZ3 : B0 + 1 ≤ Ptop ^ 3 * (B0 + 1) := Nat.le_mul_of_pos_left _ hp3
+    have hr2 : 2 * res.length + 1 ≤ 2 * (D_w * Pstep + Pbase + D_w * Psub) + (2 * B0 + 1) := by
+      have h := Nat.mul_le_mul_left 2 hres_len; clear * - h; omega
+    have hsum3 : D_w * Pstep + Pbase + D_w * Psub ≤ 3 * (Ptop ^ 3 * (B0 + 1)) := by
+      have h3 := Nat.add_le_add (Nat.add_le_add (le_trans hm1 hZ2) (le_trans hPbase_Pt hZ1))
+        (le_trans hm2 hZ2)
+      clear * - h3; omega
+    have hb2 : 2 * B0 + 1 ≤ 2 * (Ptop ^ 3 * (B0 + 1)) := by
+      have h := Nat.mul_le_mul_left 2 hZ3; clear * - h; omega
+    have hr3 : 2 * res.length + 1 ≤ 2 * (3 * (Ptop ^ 3 * (B0 + 1))) + (2 * B0 + 1) :=
+      le_trans hr2 (Nat.add_le_add_right (Nat.mul_le_mul_left 2 hsum3) (2 * B0 + 1))
     have hres_b : 2 * res.length + 1 ≤ 8 * Ptop ^ 3 * (B0 + 1) := by
-      have h1 : Ptop ≤ Ptop ^ 3 * (B0 + 1) :=
-        le_trans hP13 (by simpa using Nat.mul_le_mul_left (Ptop ^ 3) (Nat.succ_pos B0))
-      have h2 : Ptop ^ 2 ≤ Ptop ^ 3 * (B0 + 1) :=
-        le_trans hP3 (by simpa using Nat.mul_le_mul_left (Ptop ^ 3) (Nat.succ_pos B0))
-      have h3 : B0 + 1 ≤ Ptop ^ 3 * (B0 + 1) := by
-        simpa using Nat.mul_le_mul_right (B0 + 1) hp3
-      have hbase3 : Pbase ≤ Ptop ^ 3 * (B0 + 1) := le_trans hPbase_Pt h1
-      have h8_eq : 8 * (Ptop ^ 3 * (B0 + 1)) = 8 * Ptop ^ 3 * (B0 + 1) := by ring
-      clear * - hres_len hm1 hm2 h1 h2 h3 hbase3 h8_eq; omega
+      calc 2 * res.length + 1
+          ≤ 2 * (3 * (Ptop ^ 3 * (B0 + 1))) + (2 * B0 + 1) := hr3
+        _ ≤ 2 * (3 * (Ptop ^ 3 * (B0 + 1))) + 2 * (Ptop ^ 3 * (B0 + 1)) :=
+            Nat.add_le_add_left hb2 _
+        _ = 8 * Ptop ^ 3 * (B0 + 1) := by ring
     have h8_b : 8 * Ptop ^ 3 * (B0 + 1) ≤ 24 * (n + 1) * Ptop ^ 3 * (B0 + 1) := by
-      have h1 : 8 ≤ 24 * (n + 1) := by omega
-      have h := Nat.mul_le_mul_right (Ptop ^ 3 * (B0 + 1)) h1
+      have h := Nat.mul_le_mul_right (Ptop ^ 3 * (B0 + 1)) (by omega : 8 ≤ 24 * (n + 1))
       simpa [Nat.mul_assoc] using h
-    clear * - hrt henc1 hres_b h8_b; omega
+    exact Nat.add_le_add_left (le_trans hres_b h8_b) _
   have hS_le := substDfsProg_space_bound (n := n) (X := X) (cP := cP) (dP := dP)
     (cTd := cTd) (dTd := dTd) (rS := rtotalLen s) (rPrep := rtotalLen sPrep)
     (rWork := rtotalLen sWork) (rEnd := rtotalLen sEnd)

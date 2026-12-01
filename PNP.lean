@@ -363,6 +363,17 @@ import PNP.DispatchResult
 import PNP.DispatchSemantics
 import PNP.DispatchTableFacts
 import PNP.DispatchTableMetadata
+import PNP.DualLightAffineComplete
+import PNP.DualLightAffineFPEquiv
+import PNP.DualLightAffineKernel
+import PNP.DualLightAffineLogicCore
+import PNP.DualLightAffineNormalization
+import PNP.DualLightAffineNormalizationCore
+import PNP.DualLightAffineSound
+import PNP.DualLightAffineSoundCore
+import PNP.DualLightAffineSoundImp
+import PNP.DualLightAffineSoundMid
+import PNP.DualLightAffineUnstratSep
 import PNP.EFAutomatabilityBarrier
 import PNP.EFReflectionPrinciple
 import PNP.EFReflectionPrincipleCore
@@ -953,6 +964,7 @@ import PNP.StockmeyerApproxSharpNPAndAtlas
 import PNP.StrassenDegreeGeometrySuperlinearLB
 import PNP.SubPSPACEGameHierarchyAtlas
 import PNP.SubsetSumROABPIPSLowerBound
+import PNP.SubstructuralICCGrandAtlas
 import PNP.SumOfSquaresCoreAndDuality
 import PNP.SymmetricAlternationKannan
 import PNP.T12PLSCore

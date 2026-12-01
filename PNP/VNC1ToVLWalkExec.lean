@@ -96,9 +96,12 @@ theorem walkTerms_maxVar_le (spec : BFVSpec) :
     (walkV spec).maxVar ≤ bfvBMax spec := by
   have hp := bfvBMax_props spec
   have h16 : (numConst 16).maxVar = 0 := rfl
-  dsimp only [walkM, BFVSpec.lenTerm, walkQ, walkS, bfvTwoA, walkK, walkV, NumTerm.maxVar]
-  rw [h16]
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> omega
+  have hM : (walkM spec).maxVar ≤ bfvBMax spec := by
+    dsimp only [walkM, BFVSpec.lenTerm, NumTerm.maxVar]; omega
+  have hQ : (walkQ spec).maxVar ≤ bfvBMax spec := by
+    dsimp only [walkQ, NumTerm.maxVar]; rw [h16]; omega
+  have hS : (walkS spec).maxVar ≤ bfvBMax spec := by dsimp only [walkS, bfvTwoA, NumTerm.maxVar]; omega
+  exact ⟨hM, hQ, hS, Nat.max_le.mpr ⟨hM, hQ⟩, Nat.max_le.mpr ⟨hQ, hM⟩⟩
 
 /-- Initial-state formula `walkInitBody(k, u)`: decodes `k = mj₀ * Q + q` (`mj₀ < M, q < Q`) and
 initializes `u = q * M + mj₀`. -/
@@ -1297,6 +1300,29 @@ private def v0_walkStepBody_elim {Γ Δ : List SigmaB0Form} (spec : BFVSpec)
       fun mj' hmj' => v0SwapL _ _ (v0AndL _ _ (v0SwapL _ _ (v0AndL _ _
         (v0WL (hDiv8 rem mj q8 r8 mj' hrem hmj hq8 hr8 hmj') (by v0m)))))
 
+private def v0_arith_eq_lt (x : Nat) (y Z₁ Z₂ : NumTerm) (hZ : Z₁ = Z₂ := by rfl) :
+    V0ExtProof [.eq (.var x) y, .lt y Z₁] [.lt (.var x) Z₂] :=
+  v0Arith2 (.eq (.var x) y) (.lt y Z₁) (.lt (.var x) Z₂) rfl rfl rfl
+    (fun ρ L h1 h2 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; rw [h1, ← hZ]; exact h2)
+    v0InHead (v0InTail v0InHead) v0InHead
+
+private def v0_tapDest_transfer (spec : BFVSpec) (a₁ b₁ c₁ a₂ b₂ c₂ : NumTerm) :
+    V0ExtProof [.eq a₂ a₁, .eq b₂ b₁, .eq c₂ c₁, bfvTapDestForm spec a₁ b₁ c₁]
+      [bfvTapDestForm spec a₂ b₂ c₂] :=
+  let A : List SigmaB0Form := [.eq a₂ a₁, .eq b₂ b₁, .eq c₂ c₁]
+  have hA : ∀ γ ∈ A, γ.isArithAtom = true := fun γ hγ => by
+    rcases List.mem_cons.mp hγ with rfl | h2
+    · rfl
+    · rcases List.mem_cons.mp h2 with rfl | h3
+      · rfl
+      · rcases List.mem_singleton.mp h3 with rfl; rfl
+  (v0ShapeEqCond A hA _ _
+    (sameArithShapeEnv_bfvTapDest spec
+      (fun _ _ _ _ _ => rfl)
+      (fun _ _ hsat => (of_decide_eq_true (hsat (.eq a₂ a₁) (.head _))).symm)
+      (fun _ _ hsat => (of_decide_eq_true (hsat (.eq b₂ b₁) (.tail _ (.head _)))).symm)
+      (fun _ _ hsat => (of_decide_eq_true (hsat (.eq c₂ c₁) (.tail _ (.tail _ (.head _))))).symm))).1
+
 /-- Totality of `(walkJobSpec spec).step` in `V⁰`. -/
 def v0_walkStep_tot (spec : BFVSpec) (k u : Nat)
     (hk : (walkJobSpec spec).maxNumVar < k) (hu : (walkJobSpec spec).maxNumVar < u) :
@@ -1318,30 +1344,41 @@ def v0_walkStep_tot (spec : BFVSpec) (k u : Nat)
         (walkStepBody spec (.var u) (.var v))
         (sameArithShapeEnv_trans (walkStep_subKU_shape spec k u hk hu (.var v))
           (sameArithShapeEnv_walkStep spec
-            (fun y hy _ _ _ => by rw [updateEnv_ne _ _ (by rw [hvv]; omega)])
+            (fun y hy _ _ _ => by
+              rw [updateEnv_ne _ _ (Nat.ne_of_lt (hvv ▸
+                Nat.lt_of_le_of_lt hy (Nat.lt_add_of_pos_right (by decide : 0 < 3))))])
             (fun _ _ _ => by
               show (updateEnv NumTerm.var job.vVar (.var v) u).evalLen _ _ = _
-              rw [updateEnv_ne _ _ (by rw [hvv]; omega)]; rfl)
+              rw [updateEnv_ne _ _ (Nat.ne_of_lt (hvv ▸ Nat.lt_of_le_of_lt hb3 hu)).symm]; rfl)
             (fun _ _ _ => by
               show (updateEnv NumTerm.var job.vVar (.var v) job.vVar).evalLen _ _ = _
               rw [updateEnv_same]; rfl)))
         hvLt hvBody
   let rem0 := max (NumTerm.var u).maxVar (max (walkQ spec).maxVar (walkM spec).maxVar) + 1
   let mj0 := rem0 + 1
+  have hrem0_u : u < rem0 := Nat.lt_succ_of_le (Nat.le_max_left _ _)
+  have hrem0_M : (walkM spec).maxVar < rem0 :=
+    Nat.lt_succ_of_le (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
+  have hmj0_M : (walkM spec).maxVar < mj0 := Nat.lt_succ_of_lt hrem0_M
   refine v0CutW (.bEx rem0 (walkQ spec) (.bEx mj0 (walkM spec)
       (.eq (.var u) (.add (.mul (.var rem0) (walkM spec)) (.var mj0)))))
     (v0_pair_decode (.var u) (walkQ spec) (walkM spec)) (by v0m) ?_
   refine v0BExElimBnd rem0 (walkQ spec) _ (max (max k u + 8) mj0 + 1)
     (fun rem => .bEx mj0 (walkM spec) (.eq (.var u) (.add (.mul (.var rem) (walkM spec)) (.var mj0))))
-    (fun rem _ => ⟨fun ρ L _ => evalSub_upd_fresh rem0 (t := walkM spec)
-        (by dsimp only [rem0]; omega) (.var rem) ρ L,
+    (fun rem hrem => ⟨fun ρ L _ => evalSub_upd_fresh rem0 (t := walkM spec) hrem0_M (.var rem) ρ L,
       fun smj ρ L _ => by
         have hM := evalSub_congr_maxVar
           (updateEnv (updateEnv NumTerm.var rem0 (.var rem)) mj0 smj)
           (updateEnv NumTerm.var mj0 smj) ρ L (walkM spec) fun y hy => by
-            rw [updateEnv_ne _ _ (by dsimp only [mj0, rem0]; omega),
-                updateEnv_ne _ _ (by dsimp only [rem0]; omega),
-                updateEnv_ne _ _ (by dsimp only [mj0, rem0]; omega)]
+            have hy1 : y < rem0 := Nat.lt_of_le_of_lt hy hrem0_M
+            have hy2 : y < mj0 := Nat.lt_succ_of_lt hy1
+            rw [updateEnv_ne _ _ (Nat.ne_of_lt hy2), updateEnv_ne _ _ (Nat.ne_of_lt hy1),
+                updateEnv_ne _ _ (Nat.ne_of_lt hy2)]
+        have hur : u ≠ rem0 := Nat.ne_of_lt hrem0_u
+        have hum : u ≠ mj0 := Nat.ne_of_lt (Nat.lt_succ_of_lt hrem0_u)
+        have hmj0_lt_rem : mj0 < rem :=
+          Nat.lt_trans (Nat.lt_of_le_of_lt (Nat.le_max_right _ _) (Nat.lt_succ_self _)) hrem
+        have hrem0_lt_rem : rem0 < rem := Nat.lt_trans (Nat.lt_succ_self _) hmj0_lt_rem
         show (updateEnv (updateEnv NumTerm.var rem0 (.var rem)) mj0 smj u).evalLen ρ L =
             (updateEnv (updateEnv NumTerm.var rem0 (.var rem)) mj0 smj rem0).evalLen ρ L *
               evalSub (updateEnv (updateEnv NumTerm.var rem0 (.var rem)) mj0 smj) ρ L (walkM spec) +
@@ -1350,24 +1387,35 @@ def v0_walkStep_tot (spec : BFVSpec) (k u : Nat)
             (updateEnv NumTerm.var mj0 smj rem).evalLen ρ L *
               evalSub (updateEnv NumTerm.var mj0 smj) ρ L (walkM spec) +
               (updateEnv NumTerm.var mj0 smj mj0).evalLen ρ L
-        rw [hM, updateEnv_ne _ _ (by dsimp only [mj0, rem0, NumTerm.maxVar]; omega),
-            updateEnv_ne _ _ (by dsimp only [rem0, NumTerm.maxVar]; omega),
-            updateEnv_ne _ _ (by dsimp only [mj0]; omega), updateEnv_same, updateEnv_same,
-            updateEnv_ne _ _ (by dsimp only [mj0, rem0, NumTerm.maxVar]; omega),
-            updateEnv_ne _ _ (by omega), updateEnv_same]⟩)
+        rw [hM, updateEnv_ne _ _ hum, updateEnv_ne _ _ hur,
+            updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_succ_self rem0)), updateEnv_same, updateEnv_same,
+            updateEnv_ne _ _ hum, updateEnv_ne _ _ (Nat.ne_of_lt hmj0_lt_rem).symm, updateEnv_same]⟩)
     fun rem hrem => v0SwapL _ _ ?_
+  have hrem_J : job.maxNumVar < rem := Nat.lt_trans hu
+    (Nat.lt_of_le_of_lt (Nat.le_max_right k u) (Nat.lt_trans (Nat.lt_of_le_of_lt (Nat.le_add_right _ 8)
+      (Nat.lt_succ_of_le (Nat.le_max_left _ _))) hrem))
   refine v0BExElimBnd mj0 (walkM spec) _ (rem + 1)
     (fun mj => .eq (.var u) (.add (.mul (.var rem) (walkM spec)) (.var mj)))
-    (fun mj _ ρ L _ => by
-      have hM := evalSub_upd_fresh mj0 (t := walkM spec)
-        (by dsimp only [mj0, rem0]; omega) (.var mj) ρ L
+    (fun mj hmj ρ L _ => by
+      have hM := evalSub_upd_fresh mj0 (t := walkM spec) hmj0_M (.var mj) ρ L
+      have hmj0_lt_rem : mj0 < rem :=
+        Nat.lt_trans (Nat.lt_of_le_of_lt (Nat.le_max_right _ _) (Nat.lt_succ_self _)) hrem
       show (updateEnv NumTerm.var mj0 (.var mj) u).evalLen ρ L =
           (updateEnv NumTerm.var mj0 (.var mj) rem).evalLen ρ L *
             evalSub (updateEnv NumTerm.var mj0 (.var mj)) ρ L (walkM spec) +
             (updateEnv NumTerm.var mj0 (.var mj) mj0).evalLen ρ L ↔ _
-      rw [hM, updateEnv_ne _ _ (by dsimp only [mj0, rem0, NumTerm.maxVar]; omega),
-          updateEnv_ne _ _ (by omega), updateEnv_same]; rfl)
+      rw [hM, updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_succ_of_lt hrem0_u)),
+          updateEnv_ne _ _ (Nat.ne_of_lt hmj0_lt_rem).symm,
+          updateEnv_same]; rfl)
     fun mj hmj => ?_
+  have hmj_J : job.maxNumVar < mj := Nat.lt_trans hrem_J (Nat.lt_trans (Nat.lt_succ_self _) hmj)
+  have hb_u : bfvBMax spec < u :=
+    Nat.lt_trans (Nat.lt_of_lt_of_le (Nat.lt_add_of_pos_right (by decide : 0 < 3)) hb3) hu
+  have hu8_rem : u + 8 < rem := Nat.lt_trans (Nat.lt_succ_of_le
+    (Nat.le_trans (Nat.add_le_add_right (Nat.le_max_right k u) 8) (Nat.le_max_left _ mj0))) hrem
+  have hu_rem : u < rem := Nat.lt_of_le_of_lt (Nat.le_add_right u 8) hu8_rem
+  have hu5_rem : u + 5 < rem := Nat.lt_trans (Nat.add_lt_add_left (by decide : 5 < 8) u) hu8_rem
+  have hrem_mj : rem < mj := Nat.lt_trans (Nat.lt_succ_self _) hmj
   refine v0ArithOr (.le (.var rem) .one) (.lt .one (.var rem)) rfl rfl
     (fun ρ L => by
       simp only [satArithAtom, NumTerm.evalLen]
@@ -1376,7 +1424,9 @@ def v0_walkStep_tot (spec : BFVSpec) (k u : Nat)
     exact witV u
       (v0W (.ax (.lt (.var u) job.vTerm)) (by v0m) (by v0m))
       (v0_walkStepBody_selfLoop spec (.var u) (.var u) rem mj
-        (by dsimp only [NumTerm.maxVar]; omega) (by omega)
+        (Nat.lt_of_le_of_lt (Nat.add_le_add_right (Nat.max_le.mpr
+          ⟨Nat.le_of_lt hb_u, Nat.max_le.mpr ⟨Nat.le_refl _, Nat.le_refl _⟩⟩) 5) hu5_rem)
+        hrem_mj
         (v0W (.ax (.lt (.var rem) (walkQ spec))) (by v0m) (by v0m))
         (v0W (.ax (.lt (.var mj) (walkM spec))) (by v0m) (by v0m))
         (v0W (.ax (.eq (.var u) (.add (.mul (.var rem) (walkM spec)) (.var mj)))) (by v0m) (by v0m))
@@ -1437,18 +1487,25 @@ def v0_walkStep_tot (spec : BFVSpec) (k u : Nat)
         (.lt (.var q8) (walkQ spec)) rfl rfl rfl fun _ _ h1 h2 => by
           dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega) ?_
     let mjp0 := max (max (bfvBMax spec) mj) (NumTerm.var r8).maxVar + 1
+    have hB_mp : bfvBMax spec < mjp0 :=
+      Nat.lt_succ_of_le (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _))
+    have hmj_mp : mj < mjp0 :=
+      Nat.lt_succ_of_le (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _))
+    have hr8_mp : r8 < mjp0 := Nat.lt_succ_of_le (Nat.le_max_right _ _)
     refine v0CutW (.bEx mjp0 (walkM spec) (bfvTapDestForm spec (.var mj) (.var r8) (.var mjp0)))
-      (v0_bfvTapDest_tot spec mj (.var r8) (by omega)) (by v0m) ?_
+      (v0_bfvTapDest_tot spec mj (.var r8)
+        (Nat.lt_trans (Nat.lt_of_lt_of_le (Nat.lt_add_of_pos_right (by decide : 0 < 3)) hb3) hmj_J))
+      (by v0m) ?_
     refine v0BExElimBnd mjp0 (walkM spec) _ (r8 + 2)
       (fun mj' => bfvTapDestForm spec (.var mj) (.var r8) (.var mj'))
-      (fun mj' _ => sameArithShapeEnv_bfvTapDest spec
-        (fun y hy _ _ _ => by rw [updateEnv_ne _ _ (by dsimp only [mjp0]; omega)])
+      (fun mj' hmj' => sameArithShapeEnv_bfvTapDest spec
+        (fun y hy _ _ _ => by rw [updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hB_mp))])
         (fun _ _ _ => by
           show (updateEnv NumTerm.var mjp0 (.var mj') mj).evalLen _ _ = _
-          rw [updateEnv_ne _ _ (by dsimp only [mjp0]; omega)]; rfl)
+          rw [updateEnv_ne _ _ (Nat.ne_of_lt hmj_mp)]; rfl)
         (fun _ _ _ => by
           show (updateEnv NumTerm.var mjp0 (.var mj') r8).evalLen _ _ = _
-          rw [updateEnv_ne _ _ (by dsimp only [mjp0, NumTerm.maxVar]; omega)]; rfl)
+          rw [updateEnv_ne _ _ (Nat.ne_of_lt hr8_mp)]; rfl)
         (fun _ _ _ => by
           show (updateEnv NumTerm.var mjp0 (.var mj') mjp0).evalLen _ _ = _
           rw [updateEnv_same]; rfl))
@@ -1467,26 +1524,17 @@ def v0_walkStep_tot (spec : BFVSpec) (k u : Nat)
     refine v0LetTerm (.var q8) mj1 fun q8' hq8' => ?_
     refine v0LetTerm (.var r8) q8' fun r8' hr8' => ?_
     refine v0LetTerm (.var mj') r8' fun mj1' hmj1' => ?_
-    let A : List SigmaB0Form :=
-      [.eq (.var mj1) (.var mj), .eq (.var r8') (.var r8), .eq (.var mj1') (.var mj')]
-    have hA : ∀ γ ∈ A, γ.isArithAtom = true := fun γ hγ => by
-      rcases List.mem_cons.mp hγ with rfl | h2
-      · rfl
-      · rcases List.mem_cons.mp h2 with rfl | h3
-        · rfl
-        · rcases List.mem_singleton.mp h3 with rfl; rfl
-    have hTap' : V0ExtProof
-        (A ++ [bfvTapDestForm spec (.var mj) (.var r8) (.var mj')])
-        [bfvTapDestForm spec (.var mj1) (.var r8') (.var mj1')] :=
-      (v0ShapeEqCond A hA _ _
-        (sameArithShapeEnv_bfvTapDest spec
-          (fun _ _ _ _ _ => rfl)
-          (fun _ _ hsat => (of_decide_eq_true (hsat (.eq (.var mj1) (.var mj)) (.head _))).symm)
-          (fun _ _ hsat => (of_decide_eq_true (hsat (.eq (.var r8') (.var r8)) (.tail _ (.head _)))).symm)
-          (fun _ _ hsat =>
-            (of_decide_eq_true (hsat (.eq (.var mj1') (.var mj'))
-              (.tail _ (.tail _ (.head _))))).symm))).1
-    refine v0CutW (bfvTapDestForm spec (.var mj1) (.var r8') (.var mj1')) hTap' (by v0m) ?_
+    have hu_v : u < v := Nat.lt_trans hu_rem (Nat.lt_trans hrem_mj (Nat.lt_trans
+      (Nat.lt_trans (Nat.lt_of_le_of_lt (Nat.le_max_left _ _) (Nat.lt_succ_self _)) hq8)
+      (Nat.lt_trans (Nat.lt_trans (Nat.lt_succ_self _) hr8) (Nat.lt_trans
+        (Nat.lt_of_le_of_lt (Nat.le_add_right r8 2) hmj') (Nat.lt_trans (Nat.lt_succ_self _) hv)))))
+    have h_div8_rem' :
+        max (bfvBMax spec) (max (NumTerm.var u).maxVar (NumTerm.var v).maxVar) + 5 < rem' :=
+      Nat.lt_of_le_of_lt (Nat.add_le_add_right (Nat.max_le.mpr
+        ⟨Nat.le_of_lt (Nat.lt_trans hb_u hu_v), Nat.max_le.mpr ⟨Nat.le_of_lt hu_v, Nat.le_refl _⟩⟩) 5)
+        (Nat.lt_trans (Nat.lt_succ_self (v + 5)) hrem')
+    refine v0CutW (bfvTapDestForm spec (.var mj1) (.var r8') (.var mj1'))
+      (v0_tapDest_transfer spec (.var mj) (.var r8) (.var mj') (.var mj1) (.var r8') (.var mj1')) (by v0m) ?_
     have hStepB : V0ExtProof
         [.eq (.var rem') (.var rem), .lt (.var rem) (walkQ spec),
          .eq (.var mj1) (.var mj), .lt (.var mj) (walkM spec),
@@ -1500,22 +1548,12 @@ def v0_walkStep_tot (spec : BFVSpec) (k u : Nat)
          .eq (.var v) vExpr]
         [walkStepBody spec (.var u) (.var v)] :=
       v0_walkStepBody_div8 spec (.var u) (.var v) rem' mj1 q8' r8' mj1'
-        (by dsimp only [NumTerm.maxVar]; omega) (by omega) (by omega) (by omega) (by omega)
-        (v0Arith2 (.eq (.var rem') (.var rem)) (.lt (.var rem) (walkQ spec))
-          (.lt (.var rem') (walkQ spec)) rfl rfl rfl fun _ _ h1 h2 => by
-            dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega)
-        (v0Arith2 (.eq (.var mj1) (.var mj)) (.lt (.var mj) (walkM spec))
-          (.lt (.var mj1) (walkM spec)) rfl rfl rfl fun _ _ h1 h2 => by
-            dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega)
-        (v0Arith2 (.eq (.var q8') (.var q8)) (.lt (.var q8) (walkQ spec))
-          (.lt (.var q8') (walkQ spec)) rfl rfl rfl fun _ _ h1 h2 => by
-            dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega)
-        (v0Arith2 (.eq (.var r8') (.var r8)) (.lt (.var r8) (numConst 8))
-          (.lt (.var r8') (numConst 8)) rfl rfl rfl fun _ _ h1 h2 => by
-            dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega)
-        (v0Arith2 (.eq (.var mj1') (.var mj')) (.lt (.var mj') (walkM spec))
-          (.lt (.var mj1') (walkM spec)) rfl rfl rfl fun _ _ h1 h2 => by
-            dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega)
+        h_div8_rem' hmj1 hq8' hr8' hmj1'
+        (v0WL (v0_arith_eq_lt rem' (.var rem) (walkQ spec) (walkQ spec)) (by v0m))
+        (v0WL (v0_arith_eq_lt mj1 (.var mj) (walkM spec) (walkM spec)) (by v0m))
+        (v0WL (v0_arith_eq_lt q8' (.var q8) (walkQ spec) (walkQ spec)) (by v0m))
+        (v0WL (v0_arith_eq_lt r8' (.var r8) (numConst 8) (numConst 8)) (by v0m))
+        (v0WL (v0_arith_eq_lt mj1' (.var mj') (walkM spec) (walkM spec)) (by v0m))
         (v0Arith3 (.eq (.var rem') (.var rem)) (.eq (.var mj1) (.var mj))
           (.eq (.var u) (.add (.mul (.var rem) (walkM spec)) (.var mj)))
           (.eq (.var u) (.add (.mul (.var rem') (walkM spec)) (.var mj1)))
@@ -2228,6 +2266,64 @@ private def v0_walk_step_mem (spec : BFVSpec) (W_walk k t u v : Nat)
               (v0MemCons (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))))
                 (v0MemCons (.head _) v0MemNil)))))))
 
+private theorem cellIdx_maxVar_le (spec : BFVSpec) {B : Nat} {k t u : NumTerm}
+    (hS : (walkS spec).maxVar ≤ B) (hV : (walkV spec).maxVar ≤ B)
+    (hk : k.maxVar ≤ B) (ht : t.maxVar ≤ B) (hu : u.maxVar ≤ B) :
+    ((walkJobSpec spec).cellIdx k t u).maxVar ≤ B := by
+  simp only [VLJobSpec.cellIdx, walkJobSpec, NumTerm.maxVar]
+  exact Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨Nat.max_le.mpr
+    ⟨Nat.max_le.mpr ⟨hk, Nat.max_le.mpr ⟨hS, Nat.zero_le _⟩⟩, ht⟩, hV⟩, hu⟩
+
+private theorem cellIdx_upd_var_mem (spec : BFVSpec) (W_walk V u k : Nat) (τ : NumTerm)
+    (hS : (walkS spec).maxVar < V) (hV : (walkV spec).maxVar < V)
+    (hk : k < V) (hτ : τ.maxVar < V) :
+    SameArithShapeEnv [] (updateEnv NumTerm.var V (.var u)) NumTerm.var
+      (.mem ((walkJobSpec spec).cellIdx (.var k) τ (.var V)) W_walk)
+      (.mem ((walkJobSpec spec).cellIdx (.var k) τ (.var u)) W_walk) := by
+  refine ⟨rfl, fun ρ L _ => ?_⟩
+  have hs := evalSub_upd_fresh V (t := walkS spec) hS (.var u) ρ L
+  have hv := evalSub_upd_fresh V (t := walkV spec) hV (.var u) ρ L
+  have ht := evalSub_upd_fresh V (t := τ) hτ (.var u) ρ L
+  have hk_ne : updateEnv NumTerm.var V (.var u) k = .var k := updateEnv_ne _ _ (Nat.ne_of_lt hk)
+  change ((updateEnv NumTerm.var V (.var u) k).evalLen ρ L *
+      (evalSub (updateEnv NumTerm.var V (.var u)) ρ L (walkS spec) + 1) +
+      evalSub (updateEnv NumTerm.var V (.var u)) ρ L τ) *
+      evalSub (updateEnv NumTerm.var V (.var u)) ρ L (walkV spec) +
+      (updateEnv NumTerm.var V (.var u) V).evalLen ρ L = _
+  rw [hs, hv, ht, hk_ne, updateEnv_same]; rfl
+
+private theorem cellIdx_pred_shape_mem (spec : BFVSpec) {C : List SigmaB0Form}
+    {s₁ s₂ : Nat → NumTerm} {v₁ v₂ : Nat} {su τ₁ τ₂ : NumTerm} {k : Nat}
+    (hS : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L (walkS spec) = evalSub s₂ ρ L (walkS spec))
+    (hV : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L (walkV spec) = evalSub s₂ ρ L (walkV spec))
+    (hS1 : (walkS spec).maxVar < v₁) (hS2 : (walkS spec).maxVar < v₂)
+    (hV1 : (walkV spec).maxVar < v₁) (hV2 : (walkV spec).maxVar < v₂)
+    (hτ1 : τ₁.maxVar < v₁) (hτ2 : τ₂.maxVar < v₂)
+    (hk1 : k < v₁) (hk2 : k < v₂)
+    (hk : ∀ ρ L, satArithList C ρ L → (s₁ k).evalLen ρ L = (s₂ k).evalLen ρ L)
+    (hτ : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L τ₁ = evalSub s₂ ρ L τ₂) :
+    ∀ W_walk, SameArithShapeEnv C (updateEnv s₁ v₁ su) (updateEnv s₂ v₂ su)
+      (.mem ((walkJobSpec spec).cellIdx (.var k) τ₁ (.var v₁)) W_walk)
+      (.mem ((walkJobSpec spec).cellIdx (.var k) τ₂ (.var v₂)) W_walk) := by
+  intro W_walk
+  refine ⟨rfl, fun ρ L hC => ?_⟩
+  let e1 := updateEnv s₁ v₁ su
+  let e2 := updateEnv s₂ v₂ su
+  have u1 : ∀ {t : NumTerm}, t.maxVar < v₁ → evalSub e1 ρ L t = evalSub s₁ ρ L t := fun ht =>
+    evalSub_congr_maxVar e1 s₁ ρ L _ fun y hy => congrArg (NumTerm.evalLen ρ L)
+      (updateEnv_ne s₁ su (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy ht)))
+  have u2 : ∀ {t : NumTerm}, t.maxVar < v₂ → evalSub e2 ρ L t = evalSub s₂ ρ L t := fun ht =>
+    evalSub_congr_maxVar e2 s₂ ρ L _ fun y hy => congrArg (NumTerm.evalLen ρ L)
+      (updateEnv_ne s₂ su (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy ht)))
+  change ((e1 k).evalLen ρ L * (evalSub e1 ρ L (walkS spec) + 1) + evalSub e1 ρ L τ₁) *
+      evalSub e1 ρ L (walkV spec) + (e1 v₁).evalLen ρ L =
+    ((e2 k).evalLen ρ L * (evalSub e2 ρ L (walkS spec) + 1) + evalSub e2 ρ L τ₂) *
+      evalSub e2 ρ L (walkV spec) + (e2 v₂).evalLen ρ L
+  rw [show e1 k = s₁ k from updateEnv_ne _ _ (Nat.ne_of_lt hk1),
+      show e2 k = s₂ k from updateEnv_ne _ _ (Nat.ne_of_lt hk2),
+      show e1 v₁ = su from updateEnv_same _ _ _, show e2 v₂ = su from updateEnv_same _ _ _,
+      u1 hS1, u2 hS2, u1 hτ1, u2 hτ2, u1 hV1, u2 hV2, hk ρ L hC, hS ρ L hC, hτ ρ L hC, hV ρ L hC]
+
 /-- Halting persistence to horizon: if job `(mj0T, qT)` reaches halted state `1 * M + mjT` at step
 `dT ≤ 2 * a`, then its endpoint at horizon `2 * a` satisfies `posMJForm spec W_walk mj0T qT mjT`. -/
 def v0_walkHalts_to_posMJ (spec : BFVSpec) (W_walk : Nat) (mj0T qT dT mjT : NumTerm) :
@@ -2252,18 +2348,10 @@ def v0_walkHalts_to_posMJ (spec : BFVSpec) (W_walk : Nat) (mj0T qT dT mjT : NumT
     (v0_pair_lt mj0T qT (walkM spec) (walkQ spec)) (by v0m) ?_
   refine v0CutW (.lt uExpr (walkV spec))
     (v0_pair_lt .one mjT (walkQ spec) (walkM spec)) (by v0m) ?_
-  refine v0Cut1 (.lt (.var k) (walkJobSpec spec).kTerm)
-    (v0Arith2 (.eq (.var k) kExpr) (.lt kExpr (walkK spec)) (.lt (.var k) (walkJobSpec spec).kTerm)
-      rfl rfl rfl
-      (fun _ _ h1 h2 => by
-        dsimp only [satArithAtomP, walkJobSpec, NumTerm.evalLen] at h1 h2 ⊢; omega)
-      (by v0m) (by v0m) (by v0m)) ?_
-  refine v0Cut1 (.lt (.var u) (walkJobSpec spec).vTerm)
-    (v0Arith2 (.eq (.var u) uExpr) (.lt uExpr (walkV spec)) (.lt (.var u) (walkJobSpec spec).vTerm)
-      rfl rfl rfl
-      (fun _ _ h1 h2 => by
-        dsimp only [satArithAtomP, walkJobSpec, NumTerm.evalLen] at h1 h2 ⊢; omega)
-      (by v0m) (by v0m) (by v0m)) ?_
+  refine v0CutW (.lt (.var k) (walkJobSpec spec).kTerm)
+    (v0_arith_eq_lt k kExpr (walkK spec) (walkJobSpec spec).kTerm) (by v0m) ?_
+  refine v0CutW (.lt (.var u) (walkJobSpec spec).vTerm)
+    (v0_arith_eq_lt u uExpr (walkV spec) (walkJobSpec spec).vTerm) (by v0m) ?_
   refine v0Cut1 (.le (.var d) (walkS spec))
     (v0Arith2 (.eq (.var d) dT) (.le dT (walkS spec)) (.le (.var d) (walkS spec))
       rfl rfl rfl
@@ -2309,6 +2397,20 @@ def v0_walkHalts_to_posMJ (spec : BFVSpec) (W_walk : Nat) (mj0T qT dT mjT : NumT
       (v0WL (v0ArithTrue (.eq (.var u) (.var u)) rfl fun _ _ => by simp [satArithAtom]) v0MemNil)
   refine v0CutW (walkStepBody spec (.var u) (.var u)) hSelfB (by v0m) ?_
   let B := max ((walkJobSpec spec).maxNumVar + 2) mj1
+  have hJ_B : (walkJobSpec spec).maxNumVar + 2 ≤ B := Nat.le_max_left _ _
+  have hSB : (walkS spec).maxVar ≤ B := Nat.le_trans hT.2.2.1 (Nat.le_trans (Nat.le_of_lt hb)
+    (Nat.le_trans (Nat.le_add_right _ 2) hJ_B))
+  have hVB : (walkV spec).maxVar ≤ B := Nat.le_trans hT.2.2.2.2 (Nat.le_trans (Nat.le_of_lt hb)
+    (Nat.le_trans (Nat.le_add_right _ 2) hJ_B))
+  have hk1_J : (walkJobSpec spec).maxNumVar + 1 < k := Nat.lt_trans (Nat.lt_succ_self _)
+    (Nat.lt_of_le_of_lt (Nat.le_max_left _ _) (Nat.lt_trans (Nat.lt_succ_self _) hk))
+  have hk_J : (walkJobSpec spec).maxNumVar < k := Nat.lt_trans (Nat.lt_succ_self _) hk1_J
+  have hu1_J : (walkJobSpec spec).maxNumVar + 1 < u := Nat.lt_trans hk1_J hu
+  have hu_J : (walkJobSpec spec).maxNumVar < u := Nat.lt_trans (Nat.lt_succ_self _) hu1_J
+  have hdB : d ≤ B := Nat.le_of_lt (Nat.lt_of_lt_of_le
+    (Nat.lt_trans (Nat.lt_of_le_of_lt (Nat.le_add_right d 6) hrem1) hmj1) (Nat.le_max_right _ _))
+  have huB : u ≤ B := Nat.le_trans (Nat.le_of_lt hd) hdB
+  have hkB : k ≤ B := Nat.le_trans (Nat.le_of_lt hu) huB
   let mkP (τ : NumTerm) : SigmaB0Form :=
     .imp (.and (.le (.var d) τ) (.le τ (walkS spec)))
       (.mem ((walkJobSpec spec).cellIdx (.var k) τ (.var u)) W_walk)
@@ -2316,25 +2418,26 @@ def v0_walkHalts_to_posMJ (spec : BFVSpec) (W_walk : Nat) (mj0T qT dT mjT : NumT
     { boundVar := B + 1
       pred := mkP
       pred_maxVar := fun τ => by
-        have hp := bfvBMax_props spec
-        dsimp only [mkP, VLJobSpec.cellIdx]
-        rw [show (walkJobSpec spec).sTerm = walkS spec from rfl,
-            show (walkJobSpec spec).vTerm = walkV spec from rfl]
-        dsimp only [SigmaB0Form.imp, SigmaB0Form.maxVar, NumTerm.maxVar, B]
-        have := hT.2.2.1; have := hT.2.2.2.2
-        omega
+        let M := B + 1 + τ.maxVar
+        have hBM : B ≤ M := Nat.le_trans (Nat.le_succ B) (Nat.le_add_right _ _)
+        dsimp only [mkP, SigmaB0Form.maxVar]
+        exact Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨Nat.le_trans hdB hBM, Nat.le_add_left _ _⟩,
+          Nat.max_le.mpr ⟨Nat.le_add_left _ _, Nat.le_trans hSB hBM⟩⟩,
+          cellIdx_maxVar_le spec (Nat.le_trans hSB hBM) (Nat.le_trans hVB hBM)
+            (Nat.le_trans hkB hBM) (Nat.le_add_left _ _) (Nat.le_trans huB hBM)⟩
       pred_shape := fun C s₁ s₂ τ₁ τ₂ hf hτ => by
+        have hB1_le : B ≤ B + 1 := Nat.le_succ B
         have hS : ∀ ρ L, satArithList C ρ L →
             evalSub s₁ ρ L (walkS spec) = evalSub s₂ ρ L (walkS spec) := fun ρ L hC =>
           evalSub_congr_maxVar s₁ s₂ ρ L (walkS spec) fun y hy =>
-            hf y (by have := hT.2.2.1; omega) ρ L hC
+            hf y (Nat.le_trans hy (Nat.le_trans hSB hB1_le)) ρ L hC
         have hV : ∀ ρ L, satArithList C ρ L →
             evalSub s₁ ρ L (walkV spec) = evalSub s₂ ρ L (walkV spec) := fun ρ L hC =>
           evalSub_congr_maxVar s₁ s₂ ρ L (walkV spec) fun y hy =>
-            hf y (by have := hT.2.2.2.2; omega) ρ L hC
+            hf y (Nat.le_trans hy (Nat.le_trans hVB hB1_le)) ρ L hC
         refine ⟨⟨fun ρ L hC => by
             show (s₁ d).evalLen ρ L ≤ evalSub s₁ ρ L τ₁ ↔ (s₂ d).evalLen ρ L ≤ evalSub s₂ ρ L τ₂
-            rw [hf d (by dsimp only [B]; omega) ρ L hC, hτ ρ L hC],
+            rw [hf d (Nat.le_trans hdB hB1_le) ρ L hC, hτ ρ L hC],
           fun ρ L hC => by
             show evalSub s₁ ρ L τ₁ ≤ evalSub s₁ ρ L (walkS spec) ↔
               evalSub s₂ ρ L τ₂ ≤ evalSub s₂ ρ L (walkS spec)
@@ -2344,7 +2447,7 @@ def v0_walkHalts_to_posMJ (spec : BFVSpec) (W_walk : Nat) (mj0T qT dT mjT : NumT
                 evalSub s₁ ρ L (walkV spec) + (s₁ u).evalLen ρ L =
               ((s₂ k).evalLen ρ L * (evalSub s₂ ρ L (walkS spec) + 1) + evalSub s₂ ρ L τ₂) *
                 evalSub s₂ ρ L (walkV spec) + (s₂ u).evalLen ρ L
-            rw [hf k (by dsimp only [B]; omega) ρ L hC, hf u (by dsimp only [B]; omega) ρ L hC,
+            rw [hf k (Nat.le_trans hkB hB1_le) ρ L hC, hf u (Nat.le_trans huB hB1_le) ρ L hC,
                 hS ρ L hC, hV ρ L hC, hτ ρ L hC]⟩⟩ }
   let Γ_ind : List SigmaB0Form :=
     [walkStepBody spec (.var u) (.var u),
@@ -2411,9 +2514,9 @@ def v0_walkHalts_to_posMJ (spec : BFVSpec) (W_walk : Nat) (mj0T qT dT mjT : NumT
             (.andR _ _
               (v0W (.ax (.le (.var d) (.var z))) (by v0m) (by v0m))
               (v0W (.ax (.le (.var z) (walkS spec))) (by v0m) (by v0m))) ?_
-          exact v0WL (v0_walk_step_mem spec W_walk k z u u
-            (by dsimp only [bnd0] at hk; omega) (by dsimp only [B] at hzB; omega)
-            (by dsimp only [bnd0] at hk; omega) (by dsimp only [bnd0] at hk; omega)) (by v0m))
+          exact v0WL (v0_walk_step_mem spec W_walk k z u u hk1_J
+            (Nat.lt_trans (Nat.lt_succ_self _) (Nat.lt_of_le_of_lt hJ_B (Nat.lt_trans (Nat.lt_succ_self B) hzB)))
+            hu1_J hu1_J) (by v0m))
   refine v0CutW (mkP (walkS spec)) hInd (by v0m) ?_
   refine v0Cut1 (.le (walkS spec) (walkS spec))
     (v0WL (v0ArithTrue (.le (walkS spec) (walkS spec)) rfl fun _ _ => by simp [satArithAtom])
@@ -2438,6 +2541,17 @@ def v0_walkHalts_to_posMJ (spec : BFVSpec) (W_walk : Nat) (mj0T qT dT mjT : NumT
       (v0W (.ax (.mem ((walkJobSpec spec).cellIdx (.var k) (walkS spec) (.var u)) W_walk))
         (by v0m) (by v0m))) ?_
   let remV := max (bfvBMax spec) (max mj0T.maxVar (max qT.maxVar mjT.maxVar)) + 1
+  have hB_r : bfvBMax spec < remV := Nat.lt_succ_of_le (Nat.le_max_left _ _)
+  have hS_r : (walkS spec).maxVar < remV := Nat.lt_of_le_of_lt hT.2.2.1 hB_r
+  have hV_r : (walkV spec).maxVar < remV := Nat.lt_of_le_of_lt hT.2.2.2.2 hB_r
+  have hQ_r : (walkQ spec).maxVar < remV := Nat.lt_of_le_of_lt hT.2.1 hB_r
+  have hM_r : (walkM spec).maxVar < remV := Nat.lt_of_le_of_lt hT.1 hB_r
+  have hmj0_r : mj0T.maxVar < remV :=
+    Nat.lt_succ_of_le (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
+  have hq_r : qT.maxVar < remV := Nat.lt_succ_of_le
+    (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)))
+  have hmj_r : mjT.maxVar < remV := Nat.lt_succ_of_le
+    (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)))
   exact v0BExWit remV (walkQ spec) .one
     (.mem ((walkJobSpec spec).cellIdx kExpr (walkS spec)
       (.add (.mul (.var remV) (walkM spec)) mjT)) W_walk)
@@ -2449,10 +2563,7 @@ def v0_walkHalts_to_posMJ (spec : BFVSpec) (W_walk : Nat) (mj0T qT dT mjT : NumT
           evalSub _ ρ L (walkV spec) +
           ((updateEnv NumTerm.var remV .one remV).evalLen ρ L * evalSub _ ρ L (walkM spec) +
             evalSub _ ρ L mjT) = _
-      rw [u (by dsimp only [remV]; omega), u (by dsimp only [remV]; omega),
-          u (by dsimp only [remV]; omega), u (by dsimp only [remV]; omega),
-          u (by dsimp only [remV]; omega), u (by dsimp only [remV]; omega),
-          u (by dsimp only [remV]; omega), updateEnv_same]; rfl⟩
+      rw [u hmj0_r, u hQ_r, u hq_r, u hS_r, u hV_r, u hM_r, u hmj_r, updateEnv_same]; rfl⟩
     (v0W (.ax (.lt .one (walkQ spec))) (by v0m) (by v0m))
     (v0W (.ax (.mem ((walkJobSpec spec).cellIdx kExpr (walkS spec) uExpr) W_walk)) (by v0m) (by v0m))
 
@@ -2474,6 +2585,18 @@ private def v0_walkHalts_shift_ind (spec : BFVSpec) (W_walk k1 k0 u1 uh d : Nat)
   have hT := walkTerms_maxVar_le spec
   have hb := bfvBMax_lt_walkJobMax spec
   let B := max ((walkJobSpec spec).maxNumVar + 2) uh
+  have hJ_B : (walkJobSpec spec).maxNumVar + 2 ≤ B := Nat.le_max_left _ _
+  have hJ1_B : (walkJobSpec spec).maxNumVar + 1 < B := Nat.lt_of_lt_of_le (Nat.lt_succ_self _) hJ_B
+  have huh_B : uh ≤ B := Nat.le_max_right _ _
+  have hk0_B : k0 ≤ B := Nat.le_of_lt (Nat.lt_trans hu1 (Nat.lt_of_lt_of_le huh huh_B))
+  have hk1_B : k1 ≤ B := Nat.le_of_lt (Nat.lt_trans hk0 (Nat.lt_trans hu1 (Nat.lt_of_lt_of_le huh huh_B)))
+  have hd_B : d ≤ B := Nat.le_of_lt (Nat.lt_trans hd (Nat.lt_trans hk0
+    (Nat.lt_trans hu1 (Nat.lt_of_lt_of_le huh huh_B))))
+  have hk0J : (walkJobSpec spec).maxNumVar + 1 < k0 := Nat.lt_trans hk1 hk0
+  have hSB : (walkS spec).maxVar ≤ B :=
+    Nat.le_trans hT.2.2.1 (Nat.le_trans (Nat.le_of_lt hb) (Nat.le_trans (Nat.le_add_right _ 2) hJ_B))
+  have hVB : (walkV spec).maxVar ≤ B :=
+    Nat.le_trans hT.2.2.2.2 (Nat.le_trans (Nat.le_of_lt hb) (Nat.le_trans (Nat.le_add_right _ 2) hJ_B))
   let mkShiftP (τ : NumTerm) : SigmaB0Form :=
     let uV := max B τ.maxVar + 1
     .imp (.le τ (.var d))
@@ -2484,70 +2607,57 @@ private def v0_walkHalts_shift_ind (spec : BFVSpec) (W_walk k1 k0 u1 uh d : Nat)
     { boundVar := B + 2
       pred := mkShiftP
       pred_maxVar := fun τ => by
-        have hp := bfvBMax_props spec
-        dsimp only [mkShiftP, VLJobSpec.cellIdx]
-        rw [show (walkJobSpec spec).sTerm = walkS spec from rfl,
-            show (walkJobSpec spec).vTerm = walkV spec from rfl]
-        dsimp only [SigmaB0Form.imp, SigmaB0Form.maxVar, NumTerm.maxVar, B]
-        have := hT.2.2.1; have := hT.2.2.2.2
-        omega
+        let uV := max B τ.maxVar + 1
+        let M := B + 2 + τ.maxVar
+        have huV_M : uV ≤ M := by dsimp only [uV, M]; omega
+        have hBM : B ≤ M := Nat.le_trans (Nat.le_add_right B 2) (Nat.le_add_right _ _)
+        have hτ_M : τ.maxVar ≤ M := Nat.le_add_left _ _
+        have hτ1_M : (NumTerm.add τ .one).maxVar ≤ M := by
+          dsimp only [NumTerm.maxVar]; exact Nat.max_le.mpr ⟨hτ_M, Nat.zero_le _⟩
+        have hS_M : (walkS spec).maxVar ≤ M := Nat.le_trans hSB hBM
+        have hV_M : (walkV spec).maxVar ≤ M := Nat.le_trans hVB hBM
+        dsimp only [mkShiftP, SigmaB0Form.maxVar]
+        refine Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨hτ_M, Nat.le_trans hd_B hBM⟩,
+          Nat.max_le.mpr ⟨huV_M, Nat.max_le.mpr ⟨hV_M, Nat.max_le.mpr
+            ⟨cellIdx_maxVar_le spec hS_M hV_M (Nat.le_trans hk1_B hBM) hτ_M huV_M,
+             cellIdx_maxVar_le spec hS_M hV_M (Nat.le_trans hk0_B hBM) hτ1_M huV_M⟩⟩⟩⟩
       pred_shape := fun C s₁ s₂ τ₁ τ₂ hf hτ => by
         let v1 := max B τ₁.maxVar + 1
         let v2 := max B τ₂.maxVar + 1
+        have hB1 : B < v1 := Nat.lt_succ_of_le (Nat.le_max_left _ _)
+        have hB2 : B < v2 := Nat.lt_succ_of_le (Nat.le_max_left _ _)
+        have hτ1v : τ₁.maxVar < v1 := Nat.lt_succ_of_le (Nat.le_max_right _ _)
+        have hτ2v : τ₂.maxVar < v2 := Nat.lt_succ_of_le (Nat.le_max_right _ _)
+        have hB2_le : B ≤ B + 2 := Nat.le_add_right B 2
         have hS : ∀ ρ L, satArithList C ρ L →
             evalSub s₁ ρ L (walkS spec) = evalSub s₂ ρ L (walkS spec) := fun ρ L hC =>
           evalSub_congr_maxVar s₁ s₂ ρ L (walkS spec) fun y hy =>
-            hf y (by have := hT.2.2.1; omega) ρ L hC
+            hf y (Nat.le_trans hy (Nat.le_trans hSB hB2_le)) ρ L hC
         have hV : ∀ ρ L, satArithList C ρ L →
             evalSub s₁ ρ L (walkV spec) = evalSub s₂ ρ L (walkV spec) := fun ρ L hC =>
           evalSub_congr_maxVar s₁ s₂ ρ L (walkV spec) fun y hy =>
-            hf y (by have := hT.2.2.2.2; omega) ρ L hC
+            hf y (Nat.le_trans hy (Nat.le_trans hVB hB2_le)) ρ L hC
         refine ⟨fun ρ L hC => by
             show evalSub s₁ ρ L τ₁ ≤ (s₁ d).evalLen ρ L ↔ evalSub s₂ ρ L τ₂ ≤ (s₂ d).evalLen ρ L
-            rw [hτ ρ L hC, hf d (by dsimp only [B]; omega) ρ L hC],
+            rw [hτ ρ L hC, hf d (Nat.le_trans hd_B hB2_le) ρ L hC],
           ⟨hV, fun su => ?_⟩⟩
-        let e1 := updateEnv s₁ v1 su
-        let e2 := updateEnv s₂ v2 su
-        have u1f : ∀ {t : NumTerm}, t.maxVar < v1 → ∀ ρ L, evalSub e1 ρ L t = evalSub s₁ ρ L t :=
-          fun ht ρ L => evalSub_congr_maxVar e1 s₁ ρ L _ fun y hy => by
-            dsimp only [e1]; rw [updateEnv_ne _ _ (by omega)]
-        have u2f : ∀ {t : NumTerm}, t.maxVar < v2 → ∀ ρ L, evalSub e2 ρ L t = evalSub s₂ ρ L t :=
-          fun ht ρ L => evalSub_congr_maxVar e2 s₂ ρ L _ fun y hy => by
-            dsimp only [e2]; rw [updateEnv_ne _ _ (by omega)]
-        exact ⟨⟨rfl, fun ρ L hC => by
-            show ((e1 k1).evalLen ρ L * (evalSub e1 ρ L (walkS spec) + 1) + evalSub e1 ρ L τ₁) *
-                evalSub e1 ρ L (walkV spec) + (e1 v1).evalLen ρ L =
-              ((e2 k1).evalLen ρ L * (evalSub e2 ρ L (walkS spec) + 1) + evalSub e2 ρ L τ₂) *
-                evalSub e2 ρ L (walkV spec) + (e2 v2).evalLen ρ L
-            rw [show e1 k1 = s₁ k1 by
-                  dsimp only [e1]; exact updateEnv_ne _ _ (by dsimp only [v1, B]; omega),
-                show e2 k1 = s₂ k1 by
-                  dsimp only [e2]; exact updateEnv_ne _ _ (by dsimp only [v2, B]; omega),
-                show e1 v1 = su from updateEnv_same _ _ _,
-                show e2 v2 = su from updateEnv_same _ _ _,
-                u1f (by dsimp only [v1]; have := hT.2.2.1; omega),
-                u2f (by dsimp only [v2]; have := hT.2.2.1; omega),
-                u1f (by dsimp only [v1]; omega), u2f (by dsimp only [v2]; omega),
-                u1f (by dsimp only [v1]; have := hT.2.2.2.2; omega),
-                u2f (by dsimp only [v2]; have := hT.2.2.2.2; omega),
-                hf k1 (by dsimp only [B]; omega) ρ L hC, hS ρ L hC, hτ ρ L hC, hV ρ L hC]⟩,
-          ⟨rfl, fun ρ L hC => by
-            show ((e1 k0).evalLen ρ L * (evalSub e1 ρ L (walkS spec) + 1) + (evalSub e1 ρ L τ₁ + 1)) *
-                evalSub e1 ρ L (walkV spec) + (e1 v1).evalLen ρ L =
-              ((e2 k0).evalLen ρ L * (evalSub e2 ρ L (walkS spec) + 1) + (evalSub e2 ρ L τ₂ + 1)) *
-                evalSub e2 ρ L (walkV spec) + (e2 v2).evalLen ρ L
-            rw [show e1 k0 = s₁ k0 by
-                  dsimp only [e1]; exact updateEnv_ne _ _ (by dsimp only [v1, B]; omega),
-                show e2 k0 = s₂ k0 by
-                  dsimp only [e2]; exact updateEnv_ne _ _ (by dsimp only [v2, B]; omega),
-                show e1 v1 = su from updateEnv_same _ _ _,
-                show e2 v2 = su from updateEnv_same _ _ _,
-                u1f (by dsimp only [v1]; have := hT.2.2.1; omega),
-                u2f (by dsimp only [v2]; have := hT.2.2.1; omega),
-                u1f (by dsimp only [v1]; omega), u2f (by dsimp only [v2]; omega),
-                u1f (by dsimp only [v1]; have := hT.2.2.2.2; omega),
-                u2f (by dsimp only [v2]; have := hT.2.2.2.2; omega),
-                hf k0 (by dsimp only [B]; omega) ρ L hC, hS ρ L hC, hτ ρ L hC, hV ρ L hC]⟩⟩ }
+        have hS1 := Nat.lt_of_le_of_lt hSB hB1
+        have hS2 := Nat.lt_of_le_of_lt hSB hB2
+        have hV1 := Nat.lt_of_le_of_lt hVB hB1
+        have hV2 := Nat.lt_of_le_of_lt hVB hB2
+        have hτ1p : (NumTerm.add τ₁ .one).maxVar < v1 := by
+          dsimp only [NumTerm.maxVar]; exact max_lt hτ1v (Nat.lt_of_le_of_lt (Nat.zero_le _) hB1)
+        have hτ2p : (NumTerm.add τ₂ .one).maxVar < v2 := by
+          dsimp only [NumTerm.maxVar]; exact max_lt hτ2v (Nat.lt_of_le_of_lt (Nat.zero_le _) hB2)
+        have hτp : ∀ ρ L, satArithList C ρ L →
+            evalSub s₁ ρ L (NumTerm.add τ₁ .one) = evalSub s₂ ρ L (NumTerm.add τ₂ .one) := fun ρ L hC => by
+          show evalSub s₁ ρ L τ₁ + 1 = evalSub s₂ ρ L τ₂ + 1; rw [hτ ρ L hC]
+        exact ⟨cellIdx_pred_shape_mem spec hS hV hS1 hS2 hV1 hV2 hτ1v hτ2v
+            (Nat.lt_of_le_of_lt hk1_B hB1) (Nat.lt_of_le_of_lt hk1_B hB2)
+            (fun ρ L hC => hf k1 (Nat.le_trans hk1_B hB2_le) ρ L hC) hτ W_walk,
+          cellIdx_pred_shape_mem spec hS hV hS1 hS2 hV1 hV2 hτ1p hτ2p
+            (Nat.lt_of_le_of_lt hk0_B hB1) (Nat.lt_of_le_of_lt hk0_B hB2)
+            (fun ρ L hC => hf k0 (Nat.le_trans hk0_B hB2_le) ρ L hC) hτp W_walk⟩ }
   let Γ_ind : List SigmaB0Form :=
     [multiRunForm (walkJobSpec spec) W_walk,
      .lt (.var k1) (walkJobSpec spec).kTerm,
@@ -2562,30 +2672,18 @@ private def v0_walkHalts_shift_ind (spec : BFVSpec) (W_walk k1 k0 u1 uh d : Nat)
       (by
         dsimp only [Pr, mkShiftP]
         let uV0 := max B NumTerm.zero.maxVar + 1
+        have hBu0 : B < uV0 := Nat.lt_succ_of_le (Nat.le_max_left _ _)
+        have hSu0 : (walkS spec).maxVar < uV0 := Nat.lt_of_le_of_lt hSB hBu0
+        have hVu0 : (walkV spec).maxVar < uV0 := Nat.lt_of_le_of_lt hVB hBu0
+        have h0u0 : (0 : Nat) < uV0 := Nat.lt_of_le_of_lt (Nat.zero_le _) hBu0
         refine v0ImpR _ _ ?_
         refine v0BAllIntroBnd uV0 (walkV spec) _ (B + 2)
           (fun u => .imp (.mem ((walkJobSpec spec).cellIdx (.var k1) .zero (.var u)) W_walk)
                          (.mem ((walkJobSpec spec).cellIdx (.var k0) (.add .zero .one) (.var u)) W_walk))
-          (fun u _ => ⟨⟨rfl, fun ρ L _ => by
-              have hS := evalSub_upd_fresh uV0 (t := walkS spec)
-                (by dsimp only [uV0, B]; have := hT.2.2.1; omega) (.var u) ρ L
-              have hV := evalSub_upd_fresh uV0 (t := walkV spec)
-                (by dsimp only [uV0, B]; have := hT.2.2.2.2; omega) (.var u) ρ L
-              show ((updateEnv NumTerm.var uV0 (.var u) k1).evalLen ρ L *
-                    (evalSub (updateEnv NumTerm.var uV0 (.var u)) ρ L (walkS spec) + 1) + 0) *
-                  evalSub (updateEnv NumTerm.var uV0 (.var u)) ρ L (walkV spec) +
-                  (updateEnv NumTerm.var uV0 (.var u) uV0).evalLen ρ L = _
-              rw [hS, hV, updateEnv_ne _ _ (by dsimp only [uV0, B]; omega), updateEnv_same]; rfl⟩,
-            ⟨rfl, fun ρ L _ => by
-              have hS := evalSub_upd_fresh uV0 (t := walkS spec)
-                (by dsimp only [uV0, B]; have := hT.2.2.1; omega) (.var u) ρ L
-              have hV := evalSub_upd_fresh uV0 (t := walkV spec)
-                (by dsimp only [uV0, B]; have := hT.2.2.2.2; omega) (.var u) ρ L
-              show ((updateEnv NumTerm.var uV0 (.var u) k0).evalLen ρ L *
-                    (evalSub (updateEnv NumTerm.var uV0 (.var u)) ρ L (walkS spec) + 1) + (0 + 1)) *
-                  evalSub (updateEnv NumTerm.var uV0 (.var u)) ρ L (walkV spec) +
-                  (updateEnv NumTerm.var uV0 (.var u) uV0).evalLen ρ L = _
-              rw [hS, hV, updateEnv_ne _ _ (by dsimp only [uV0, B]; omega), updateEnv_same]; rfl⟩⟩)
+          (fun u _ => ⟨cellIdx_upd_var_mem spec W_walk uV0 u k1 .zero hSu0 hVu0
+              (Nat.lt_of_le_of_lt hk1_B hBu0) h0u0,
+            cellIdx_upd_var_mem spec W_walk uV0 u k0 (.add .zero .one) hSu0 hVu0
+              (Nat.lt_of_le_of_lt hk0_B hBu0) h0u0⟩)
           fun u hu => v0ImpR _ _ ?_
         refine v0Cut1 (.lt (.var u) (walkJobSpec spec).vTerm)
           (v0Arith1 (.lt (.var u) (walkV spec)) (.lt (.var u) (walkJobSpec spec).vTerm)
@@ -2610,96 +2708,90 @@ private def v0_walkHalts_shift_ind (spec : BFVSpec) (W_walk k1 k0 u1 uh d : Nat)
             (by v0m) (by v0m)))
       (fun z hz => by
         have hzB : B + 2 < z := Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hz
+        have hBz : B < z := Nat.lt_trans (Nat.lt_succ_of_le (Nat.le_succ B)) hzB
+        have hzJ : (walkJobSpec spec).maxNumVar + 1 < z := Nat.lt_trans hJ1_B hBz
+        have hzJ0 : (walkJobSpec spec).maxNumVar < z := Nat.lt_trans (Nat.lt_succ_self _) hzJ
         dsimp only [Pr, mkShiftP]
         let uVz1 := max B (NumTerm.add (.var z) .one).maxVar + 1
+        have hBu1 : B < uVz1 := Nat.lt_succ_of_le (Nat.le_max_left _ _)
+        have hSu1 : (walkS spec).maxVar < uVz1 := Nat.lt_of_le_of_lt hSB hBu1
+        have hVu1 : (walkV spec).maxVar < uVz1 := Nat.lt_of_le_of_lt hVB hBu1
+        have hz1_u1 : (NumTerm.add (.var z) .one).maxVar < uVz1 := Nat.lt_succ_of_le (Nat.le_max_right _ _)
+        have hz11_u1 : (NumTerm.add (.add (.var z) .one) .one).maxVar < uVz1 := by
+          dsimp only [NumTerm.maxVar] at hz1_u1 ⊢
+          exact Nat.max_lt.mpr ⟨hz1_u1, Nat.lt_of_le_of_lt (Nat.zero_le _) hBu1⟩
         refine v0ImpR _ _ ?_
         refine v0BAllIntroBnd uVz1 (walkV spec) _ (z + 2)
           (fun v =>
             .imp (.mem ((walkJobSpec spec).cellIdx (.var k1) (.add (.var z) .one) (.var v)) W_walk)
               (.mem ((walkJobSpec spec).cellIdx (.var k0) (.add (.add (.var z) .one) .one) (.var v))
                 W_walk))
-          (fun v _ => ⟨⟨rfl, fun ρ L _ => by
-              have hS := evalSub_upd_fresh uVz1 (t := walkS spec)
-                (by dsimp only [uVz1, B]; have := hT.2.2.1; omega) (.var v) ρ L
-              have hV := evalSub_upd_fresh uVz1 (t := walkV spec)
-                (by dsimp only [uVz1, B]; have := hT.2.2.2.2; omega) (.var v) ρ L
-              show ((updateEnv NumTerm.var uVz1 (.var v) k1).evalLen ρ L *
-                    (evalSub (updateEnv NumTerm.var uVz1 (.var v)) ρ L (walkS spec) + 1) +
-                    ((updateEnv NumTerm.var uVz1 (.var v) z).evalLen ρ L + 1)) *
-                  evalSub (updateEnv NumTerm.var uVz1 (.var v)) ρ L (walkV spec) +
-                  (updateEnv NumTerm.var uVz1 (.var v) uVz1).evalLen ρ L = _
-              rw [hS, hV, updateEnv_ne _ _ (by dsimp only [uVz1, B]; omega),
-                  updateEnv_ne _ _ (by dsimp only [uVz1, NumTerm.maxVar]; omega), updateEnv_same]; rfl⟩,
-            ⟨rfl, fun ρ L _ => by
-              have hS := evalSub_upd_fresh uVz1 (t := walkS spec)
-                (by dsimp only [uVz1, B]; have := hT.2.2.1; omega) (.var v) ρ L
-              have hV := evalSub_upd_fresh uVz1 (t := walkV spec)
-                (by dsimp only [uVz1, B]; have := hT.2.2.2.2; omega) (.var v) ρ L
-              show ((updateEnv NumTerm.var uVz1 (.var v) k0).evalLen ρ L *
-                    (evalSub (updateEnv NumTerm.var uVz1 (.var v)) ρ L (walkS spec) + 1) +
-                    (((updateEnv NumTerm.var uVz1 (.var v) z).evalLen ρ L + 1) + 1)) *
-                  evalSub (updateEnv NumTerm.var uVz1 (.var v)) ρ L (walkV spec) +
-                  (updateEnv NumTerm.var uVz1 (.var v) uVz1).evalLen ρ L = _
-              rw [hS, hV, updateEnv_ne _ _ (by dsimp only [uVz1, B]; omega),
-                  updateEnv_ne _ _ (by dsimp only [uVz1, NumTerm.maxVar]; omega), updateEnv_same]; rfl⟩⟩)
+          (fun v _ => ⟨cellIdx_upd_var_mem spec W_walk uVz1 v k1 (.add (.var z) .one) hSu1 hVu1
+              (Nat.lt_of_le_of_lt hk1_B hBu1) hz1_u1,
+            cellIdx_upd_var_mem spec W_walk uVz1 v k0 (.add (.add (.var z) .one) .one) hSu1 hVu1
+              (Nat.lt_of_le_of_lt hk0_B hBu1) hz11_u1⟩)
           fun v hv => v0ImpR _ _ ?_
         refine v0Cut1 (.le (.var z) (.var d))
           (v0Arith1 (.le (.add (.var z) .one) (.var d)) (.le (.var z) (.var d))
-            rfl rfl (fun _ _ h1 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 ⊢; omega)
+            rfl rfl (fun _ _ h1 => by
+              dsimp only [satArithAtomP, NumTerm.evalLen] at h1 ⊢; exact Nat.le_trans (Nat.le_succ _) h1)
             (by v0m) (by v0m)) ?_
         refine v0Cut1 (.le (.var z) (walkJobSpec spec).sTerm)
           (v0Arith2 (.le (.add (.var z) .one) (.var d)) (.lt (.var d) (walkS spec))
-            (.le (.var z) (walkJobSpec spec).sTerm) rfl rfl rfl
-            (fun _ _ h1 h2 => by
-              dsimp only [satArithAtomP, walkJobSpec, NumTerm.evalLen] at h1 h2 ⊢; omega)
+            (.le (.var z) (walkJobSpec spec).sTerm) rfl rfl rfl (fun _ _ h1 h2 => by
+              dsimp only [satArithAtomP, walkJobSpec, NumTerm.evalLen] at h1 h2 ⊢
+              exact Nat.le_of_lt (Nat.lt_of_le_of_lt (Nat.le_trans (Nat.le_succ _) h1) h2))
             (by v0m) (by v0m) (by v0m)) ?_
         refine v0Cut1 (.lt (.var z) (walkJobSpec spec).sTerm)
           (v0Arith2 (.le (.add (.var z) .one) (.var d)) (.lt (.var d) (walkS spec))
-            (.lt (.var z) (walkJobSpec spec).sTerm) rfl rfl rfl
-            (fun _ _ h1 h2 => by
-              dsimp only [satArithAtomP, walkJobSpec, NumTerm.evalLen] at h1 h2 ⊢; omega)
+            (.lt (.var z) (walkJobSpec spec).sTerm) rfl rfl rfl (fun _ _ h1 h2 => by
+              dsimp only [satArithAtomP, walkJobSpec, NumTerm.evalLen] at h1 h2 ⊢
+              exact Nat.lt_of_le_of_lt (Nat.le_trans (Nat.le_succ _) h1) h2)
             (by v0m) (by v0m) (by v0m)) ?_
         refine v0Cut1 (.le (.add (.var z) .one) (walkJobSpec spec).sTerm)
           (v0Arith2 (.le (.add (.var z) .one) (.var d)) (.lt (.var d) (walkS spec))
-            (.le (.add (.var z) .one) (walkJobSpec spec).sTerm) rfl rfl rfl
-            (fun _ _ h1 h2 => by
-              dsimp only [satArithAtomP, walkJobSpec, NumTerm.evalLen] at h1 h2 ⊢; omega)
-            (by v0m) (by v0m) (by v0m)) ?_
+            (.le (.add (.var z) .one) (walkJobSpec spec).sTerm) rfl rfl rfl (fun _ _ h1 h2 => by
+              dsimp only [satArithAtomP, walkJobSpec, NumTerm.evalLen] at h1 h2 ⊢
+              exact Nat.le_of_lt (Nat.lt_of_le_of_lt h1 h2)) (by v0m) (by v0m) (by v0m)) ?_
         refine v0Cut1 (.lt (.add (.var z) .one) (walkJobSpec spec).sTerm)
           (v0Arith2 (.le (.add (.var z) .one) (.var d)) (.lt (.var d) (walkS spec))
-            (.lt (.add (.var z) .one) (walkJobSpec spec).sTerm) rfl rfl rfl
-            (fun _ _ h1 h2 => by
-              dsimp only [satArithAtomP, walkJobSpec, NumTerm.evalLen] at h1 h2 ⊢; omega)
-            (by v0m) (by v0m) (by v0m)) ?_
+            (.lt (.add (.var z) .one) (walkJobSpec spec).sTerm) rfl rfl rfl (fun _ _ h1 h2 => by
+              dsimp only [satArithAtomP, walkJobSpec, NumTerm.evalLen] at h1 h2 ⊢
+              exact Nat.lt_of_le_of_lt h1 h2) (by v0m) (by v0m) (by v0m)) ?_
         refine v0Cut1 (.lt (.var v) (walkJobSpec spec).vTerm)
           (v0Arith1 (.lt (.var v) (walkV spec)) (.lt (.var v) (walkJobSpec spec).vTerm)
             rfl rfl (fun _ _ h1 => h1) (by v0m) (by v0m)) ?_
         let uEx := max (max ((walkJobSpec spec).maxNumVar + 2) k1) (NumTerm.var z).maxVar + 1
+        have hJ_uEx : (walkJobSpec spec).maxNumVar + 2 < uEx :=
+          Nat.lt_succ_of_le (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _))
+        have hk1_uEx : k1 < uEx :=
+          Nat.lt_succ_of_le (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _))
+        have hz_uEx : z < uEx := Nat.lt_succ_of_le (Nat.le_max_right _ _)
+        have hJ_uEx1 : (walkJobSpec spec).maxNumVar < uEx :=
+          Nat.lt_of_le_of_lt (Nat.le_add_right _ 2) hJ_uEx
         refine v0CutW (.bEx uEx (walkJobSpec spec).vTerm
             (.mem ((walkJobSpec spec).cellIdx (.var k1) (.var z) (.var uEx)) W_walk))
           (v0_multiRun_exists (walkJobSpec spec) W_walk k1
             (v0_walkInit_tot spec) (v0_walkStep_tot spec) hk1 (.var z)) (by v0m) ?_
         refine v0BExElimBnd uEx (walkJobSpec spec).vTerm _ (max v uEx + 1)
           (fun u => .mem ((walkJobSpec spec).cellIdx (.var k1) (.var z) (.var u)) W_walk)
-          (fun u _ => ⟨rfl, fun ρ L _ => by
-            have hS := evalSub_upd_fresh uEx (t := (walkJobSpec spec).sTerm)
-              (by change (walkS spec).maxVar < uEx; dsimp only [uEx]; have := hT.2.2.1; omega)
-              (.var u) ρ L
-            have hV := evalSub_upd_fresh uEx (t := (walkJobSpec spec).vTerm)
-              (by change (walkV spec).maxVar < uEx; dsimp only [uEx]; have := hT.2.2.2.2; omega)
-              (.var u) ρ L
-            show ((updateEnv NumTerm.var uEx (.var u) k1).evalLen ρ L *
-                  (evalSub (updateEnv NumTerm.var uEx (.var u)) ρ L (walkJobSpec spec).sTerm + 1) +
-                  (updateEnv NumTerm.var uEx (.var u) z).evalLen ρ L) *
-                evalSub (updateEnv NumTerm.var uEx (.var u)) ρ L (walkJobSpec spec).vTerm +
-                (updateEnv NumTerm.var uEx (.var u) uEx).evalLen ρ L = _
-            rw [hS, hV, updateEnv_ne _ _ (by dsimp only [uEx]; omega),
-                updateEnv_ne _ _ (by dsimp only [uEx, NumTerm.maxVar]; omega), updateEnv_same]; rfl⟩)
+          (fun u _ => cellIdx_upd_var_mem spec W_walk uEx u k1 (.var z)
+            (Nat.lt_of_le_of_lt hT.2.2.1 (Nat.lt_trans hb hJ_uEx1))
+            (Nat.lt_of_le_of_lt hT.2.2.2.2 (Nat.lt_trans hb hJ_uEx1)) hk1_uEx hz_uEx)
           fun u hu => ?_
+        have huJ : (walkJobSpec spec).maxNumVar + 1 < u := Nat.lt_trans hzJ (Nat.lt_trans hz_uEx
+          (Nat.lt_of_le_of_lt (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_succ _)) hu))
+        have huJ0 : (walkJobSpec spec).maxNumVar < u := Nat.lt_trans (Nat.lt_succ_self _) huJ
         refine v0Cut1 (.lt (.var u) (walkV spec))
           (v0Arith1 (.lt (.var u) (walkJobSpec spec).vTerm) (.lt (.var u) (walkV spec))
             rfl rfl (fun _ _ h1 => h1) (by v0m) (by v0m)) ?_
         let uVz := max B (NumTerm.var z).maxVar + 1
+        have hBu : B < uVz := Nat.lt_succ_of_le (Nat.le_max_left _ _)
+        have hSu : (walkS spec).maxVar < uVz := Nat.lt_of_le_of_lt hSB hBu
+        have hVu : (walkV spec).maxVar < uVz := Nat.lt_of_le_of_lt hVB hBu
+        have hzu : z < uVz := Nat.lt_succ_of_le (Nat.le_max_right _ _)
+        have hz1u : (NumTerm.add (.var z) .one).maxVar < uVz := by
+          dsimp only [NumTerm.maxVar]; exact Nat.max_lt.mpr ⟨hzu, Nat.lt_of_le_of_lt (Nat.zero_le _) hBu⟩
         have hUseIH : V0ExtProof
             [.imp (.le (.var z) (.var d))
                (.bAll uVz (walkV spec)
@@ -2714,32 +2806,9 @@ private def v0_walkHalts_shift_ind (spec : BFVSpec) (W_walk k1 k0 u1 uh d : Nat)
             (v0BAllUse uVz (walkV spec) (.var u) _
               (.imp (.mem ((walkJobSpec spec).cellIdx (.var k1) (.var z) (.var u)) W_walk)
                     (.mem ((walkJobSpec spec).cellIdx (.var k0) (.add (.var z) .one) (.var u)) W_walk))
-              ⟨⟨rfl, fun ρ L _ => by
-                  have hS := evalSub_upd_fresh uVz (t := walkS spec)
-                    (by dsimp only [uVz, B]; have := hT.2.2.1; omega) (.var u) ρ L
-                  have hV := evalSub_upd_fresh uVz (t := walkV spec)
-                    (by dsimp only [uVz, B]; have := hT.2.2.2.2; omega) (.var u) ρ L
-                  show ((updateEnv NumTerm.var uVz (.var u) k1).evalLen ρ L *
-                        (evalSub (updateEnv NumTerm.var uVz (.var u)) ρ L (walkS spec) + 1) +
-                        (updateEnv NumTerm.var uVz (.var u) z).evalLen ρ L) *
-                      evalSub (updateEnv NumTerm.var uVz (.var u)) ρ L (walkV spec) +
-                      (updateEnv NumTerm.var uVz (.var u) uVz).evalLen ρ L = _
-                  rw [hS, hV, updateEnv_ne _ _ (by dsimp only [uVz, B]; omega),
-                      updateEnv_ne _ _ (by dsimp only [uVz, NumTerm.maxVar]; omega),
-                      updateEnv_same]; rfl⟩,
-               ⟨rfl, fun ρ L _ => by
-                  have hS := evalSub_upd_fresh uVz (t := walkS spec)
-                    (by dsimp only [uVz, B]; have := hT.2.2.1; omega) (.var u) ρ L
-                  have hV := evalSub_upd_fresh uVz (t := walkV spec)
-                    (by dsimp only [uVz, B]; have := hT.2.2.2.2; omega) (.var u) ρ L
-                  show ((updateEnv NumTerm.var uVz (.var u) k0).evalLen ρ L *
-                        (evalSub (updateEnv NumTerm.var uVz (.var u)) ρ L (walkS spec) + 1) +
-                        ((updateEnv NumTerm.var uVz (.var u) z).evalLen ρ L + 1)) *
-                      evalSub (updateEnv NumTerm.var uVz (.var u)) ρ L (walkV spec) +
-                      (updateEnv NumTerm.var uVz (.var u) uVz).evalLen ρ L = _
-                  rw [hS, hV, updateEnv_ne _ _ (by dsimp only [uVz, B]; omega),
-                      updateEnv_ne _ _ (by dsimp only [uVz, NumTerm.maxVar]; omega),
-                      updateEnv_same]; rfl⟩⟩
+              ⟨cellIdx_upd_var_mem spec W_walk uVz u k1 (.var z) hSu hVu (Nat.lt_of_le_of_lt hk1_B hBu) hzu,
+               cellIdx_upd_var_mem spec W_walk uVz u k0 (.add (.var z) .one) hSu hVu
+                 (Nat.lt_of_le_of_lt hk0_B hBu) hz1u⟩
               (v0W (.ax (.lt (.var u) (walkV spec))) (by v0m) (by v0m))
               (v0ImpL _ _
                 (v0W (.ax (.mem ((walkJobSpec spec).cellIdx (.var k1) (.var z) (.var u)) W_walk))
@@ -2751,16 +2820,19 @@ private def v0_walkHalts_shift_ind (spec : BFVSpec) (W_walk k1 k0 u1 uh d : Nat)
         refine v0CutW (.bEx (walkJobSpec spec).vVar (walkJobSpec spec).vTerm
             (((walkJobSpec spec).step.substNum (walkJobSpec spec).kVar (.var k1)).substNum
               (walkJobSpec spec).uVar (.var u)))
-          (v0_walkStep_tot spec k1 u (by omega) (by dsimp only [B] at hzB; omega)) (by v0m) ?_
+          (v0_walkStep_tot spec k1 u (Nat.lt_trans (Nat.lt_succ_self _) hk1) huJ0) (by v0m) ?_
         refine v0BExElimBnd (walkJobSpec spec).vVar (walkJobSpec spec).vTerm _ (u + 2)
           (fun v' => (walkJobSpec spec).stepAt k1 u v')
           (fun v' _ => sameArithShapeEnv_substVar (A := []) (walkJobSpec spec).vVar v'
             (((walkJobSpec spec).step.substNum (walkJobSpec spec).kVar (.var k1)).substNum
               (walkJobSpec spec).uVar (.var u)) NumTerm.var)
           fun v' hv' => ?_
+        have hv'J : (walkJobSpec spec).maxNumVar + 1 < v' :=
+          Nat.lt_trans huJ (Nat.lt_of_le_of_lt (Nat.le_add_right u 2) hv')
+        have hv'J0 : (walkJobSpec spec).maxNumVar < v' := Nat.lt_trans (Nat.lt_succ_self _) hv'J
         refine v0Cut1 (walkStepBody spec (.var u) (.var v'))
           (v0WL (v0_walkStepAt_bridge spec k1 u v'
-            (by omega) (by dsimp only [B] at hzB; omega) (by dsimp only [B] at hzB; omega)).1
+            (Nat.lt_trans (Nat.lt_succ_self _) hk1) huJ0 hv'J0).1
             (v0MemCons (.tail _ (.head _)) v0MemNil)) ?_
         refine v0WL (Γ := [walkStepBody spec (.var u) (.var v'),
             .lt (.var v') (walkJobSpec spec).vTerm,
@@ -2781,14 +2853,13 @@ private def v0_walkHalts_shift_ind (spec : BFVSpec) (W_walk k1 k0 u1 uh d : Nat)
             refine v0MemCons (v0InTail (v0InTail (v0InTail (v0InTail (v0InTail v0InHead))))) ?_
             v0m)
         refine v0CutW (.mem ((walkJobSpec spec).cellIdx (.var k1) (.add (.var z) .one) (.var v')) W_walk)
-          (v0_walk_step_mem spec W_walk k1 z u v' hk1
-            (by dsimp only [B] at hzB; omega)
-            (by dsimp only [B] at hzB; omega)
-            (by dsimp only [B] at hzB; omega)) (by v0m) ?_
+          (v0_walk_step_mem spec W_walk k1 z u v' hk1 hzJ huJ hv'J) (by v0m) ?_
         refine v0CutW (.eq (.var v) (.var v'))
           (v0_multiRun_unique (walkJobSpec spec) W_walk k1 (v0_walkInit_fun spec) (v0_walkStep_fun spec)
             hk1 (.add (.var z) .one) (.var v) (.var v')) (by v0m) ?_
         refine v0LetTerm (.add (.var z) .one) (v' + 1) fun z1 hz1 => ?_
+        have hz1J : (walkJobSpec spec).maxNumVar + 1 < z1 :=
+          Nat.lt_trans hv'J (Nat.lt_trans (Nat.lt_succ_self _) hz1)
         refine v0Cut1 (.lt (.var z1) (walkJobSpec spec).sTerm)
           (v0Arith2 (.eq (.var z1) (.add (.var z) .one))
             (.lt (.add (.var z) .one) (walkJobSpec spec).sTerm) (.lt (.var z1) (walkJobSpec spec).sTerm)
@@ -2808,10 +2879,7 @@ private def v0_walkHalts_shift_ind (spec : BFVSpec) (W_walk k1 k0 u1 uh d : Nat)
             (v0W (.ax (.mem ((walkJobSpec spec).cellIdx (.var k0) (.add (.var z) .one) (.var u)) W_walk))
               (by v0m) (by v0m))) ?_
         refine v0CutW (.mem ((walkJobSpec spec).cellIdx (.var k0) (.add (.var z1) .one) (.var v')) W_walk)
-          (v0_walk_step_mem spec W_walk k0 z1 u v' (by omega)
-            (by dsimp only [B] at hzB; omega)
-            (by dsimp only [B] at hzB; omega)
-            (by dsimp only [B] at hzB; omega)) (by v0m) ?_
+          (v0_walk_step_mem spec W_walk k0 z1 u v' hk0J hz1J huJ hv'J) (by v0m) ?_
         refine v0Cut1 (.eq ((walkJobSpec spec).cellIdx (.var k0) (.add (.var z1) .one) (.var v'))
             ((walkJobSpec spec).cellIdx (.var k0) (.add (.add (.var z) .one) .one) (.var v)))
           (v0Arith2 (.eq (.var z1) (.add (.var z) .one)) (.eq (.var v) (.var v'))
@@ -2830,37 +2898,19 @@ private def v0_walkHalts_shift_ind (spec : BFVSpec) (W_walk k1 k0 u1 uh d : Nat)
   refine v0SwapL _ _ ?_
   dsimp only [mkShiftP]
   let uVd := max B (NumTerm.var d).maxVar + 1
+  have hBud : B < uVd := Nat.lt_succ_of_le (Nat.le_max_left _ _)
+  have hSud : (walkS spec).maxVar < uVd := Nat.lt_of_le_of_lt hSB hBud
+  have hVud : (walkV spec).maxVar < uVd := Nat.lt_of_le_of_lt hVB hBud
+  have hd_ud : d < uVd := Nat.lt_succ_of_le (Nat.le_max_right _ _)
+  have hd1_ud : (NumTerm.add (.var d) .one).maxVar < uVd := by
+    dsimp only [NumTerm.maxVar]; exact Nat.max_lt.mpr ⟨hd_ud, Nat.lt_of_le_of_lt (Nat.zero_le _) hBud⟩
   exact v0ImpL _ _
     (v0W (.ax (.le (.var d) (.var d))) (by v0m) (by v0m))
     (v0BAllUse uVd (walkV spec) (.var uh) _
       (.imp (.mem ((walkJobSpec spec).cellIdx (.var k1) (.var d) (.var uh)) W_walk)
             (.mem ((walkJobSpec spec).cellIdx (.var k0) (.add (.var d) .one) (.var uh)) W_walk))
-      ⟨⟨rfl, fun ρ L _ => by
-          have hS := evalSub_upd_fresh uVd (t := walkS spec)
-            (by dsimp only [uVd, B]; have := hT.2.2.1; omega) (.var uh) ρ L
-          have hV := evalSub_upd_fresh uVd (t := walkV spec)
-            (by dsimp only [uVd, B]; have := hT.2.2.2.2; omega) (.var uh) ρ L
-          show ((updateEnv NumTerm.var uVd (.var uh) k1).evalLen ρ L *
-                (evalSub (updateEnv NumTerm.var uVd (.var uh)) ρ L (walkS spec) + 1) +
-                (updateEnv NumTerm.var uVd (.var uh) d).evalLen ρ L) *
-              evalSub (updateEnv NumTerm.var uVd (.var uh)) ρ L (walkV spec) +
-              (updateEnv NumTerm.var uVd (.var uh) uVd).evalLen ρ L = _
-          rw [hS, hV, updateEnv_ne _ _ (by dsimp only [uVd, B]; omega),
-              updateEnv_ne _ _ (by dsimp only [uVd, B, NumTerm.maxVar]; omega),
-              updateEnv_same]; rfl⟩,
-       ⟨rfl, fun ρ L _ => by
-          have hS := evalSub_upd_fresh uVd (t := walkS spec)
-            (by dsimp only [uVd, B]; have := hT.2.2.1; omega) (.var uh) ρ L
-          have hV := evalSub_upd_fresh uVd (t := walkV spec)
-            (by dsimp only [uVd, B]; have := hT.2.2.2.2; omega) (.var uh) ρ L
-          show ((updateEnv NumTerm.var uVd (.var uh) k0).evalLen ρ L *
-                (evalSub (updateEnv NumTerm.var uVd (.var uh)) ρ L (walkS spec) + 1) +
-                ((updateEnv NumTerm.var uVd (.var uh) d).evalLen ρ L + 1)) *
-              evalSub (updateEnv NumTerm.var uVd (.var uh)) ρ L (walkV spec) +
-              (updateEnv NumTerm.var uVd (.var uh) uVd).evalLen ρ L = _
-          rw [hS, hV, updateEnv_ne _ _ (by dsimp only [uVd, B]; omega),
-              updateEnv_ne _ _ (by dsimp only [uVd, B, NumTerm.maxVar]; omega),
-              updateEnv_same]; rfl⟩⟩
+      ⟨cellIdx_upd_var_mem spec W_walk uVd uh k1 (.var d) hSud hVud (Nat.lt_of_le_of_lt hk1_B hBud) hd_ud,
+       cellIdx_upd_var_mem spec W_walk uVd uh k0 (.add (.var d) .one) hSud hVud (Nat.lt_of_le_of_lt hk0_B hBud) hd1_ud⟩
       (v0W (.ax (.lt (.var uh) (walkV spec))) (by v0m) (by v0m))
       (v0ImpL _ _
         (v0W (.ax (.mem ((walkJobSpec spec).cellIdx (.var k1) (.var d) (.var uh)) W_walk))
@@ -2905,23 +2955,22 @@ def v0_walkHalts_shift (spec : BFVSpec) (W_walk : Nat)
   refine v0LetTerm u1Expr u0 fun u1 hu1 => ?_
   refine v0LetTerm uhExpr u1 fun uh huh => ?_
   refine v0LetTerm .zero uh fun z0 hz0 => ?_
+  have hJ1_mj0 : (walkJobSpec spec).maxNumVar + 1 < mj0 :=
+    Nat.lt_trans (Nat.lt_of_le_of_lt (Nat.le_succ _) (Nat.lt_succ_of_le (Nat.le_max_left _ _))) hmj0
+  have hd_J1 : (walkJobSpec spec).maxNumVar + 1 < d :=
+    Nat.lt_trans hJ1_mj0 (Nat.lt_trans hr (Nat.lt_trans hmj1 (Nat.lt_trans hq hd)))
+  have hJ1_k1 : (walkJobSpec spec).maxNumVar + 1 < k1 :=
+    Nat.lt_trans hd_J1 (Nat.lt_trans hmj (Nat.lt_trans hq0 hk1))
+  have hJ1_k0 : (walkJobSpec spec).maxNumVar + 1 < k0 := Nat.lt_trans hJ1_k1 hk0
+  have hJ1_u0 : (walkJobSpec spec).maxNumVar + 1 < u0 := Nat.lt_trans hJ1_k0 hu0
+  have hJ1_u1 : (walkJobSpec spec).maxNumVar + 1 < u1 := Nat.lt_trans hJ1_u0 hu1
+  have hJ_u1 : (walkJobSpec spec).maxNumVar < u1 := Nat.lt_trans (Nat.lt_succ_self _) hJ1_u1
+  have hd_k1 : d < k1 := Nat.lt_trans hmj (Nat.lt_trans hq0 hk1)
   -- Arithmetic transfers to fresh variables
-  refine v0Cut1 (.lt (.var mj0) (walkM spec))
-    (v0Arith2 (.eq (.var mj0) mj0T) (.lt mj0T (walkM spec)) (.lt (.var mj0) (walkM spec))
-      rfl rfl rfl (fun _ _ h1 h2 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega)
-      (by v0m) (by v0m) (by v0m)) ?_
-  refine v0Cut1 (.lt (.var r) (numConst 8))
-    (v0Arith2 (.eq (.var r) rT) (.lt rT (numConst 8)) (.lt (.var r) (numConst 8))
-      rfl rfl rfl (fun _ _ h1 h2 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega)
-      (by v0m) (by v0m) (by v0m)) ?_
-  refine v0Cut1 (.lt (.var mj1) (walkM spec))
-    (v0Arith2 (.eq (.var mj1) mj1T) (.lt mj1T (walkM spec)) (.lt (.var mj1) (walkM spec))
-      rfl rfl rfl (fun _ _ h1 h2 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega)
-      (by v0m) (by v0m) (by v0m)) ?_
-  refine v0Cut1 (.lt (.var q0) (walkQ spec))
-    (v0Arith2 (.eq (.var q0) qOutT) (.lt qOutT (walkQ spec)) (.lt (.var q0) (walkQ spec))
-      rfl rfl rfl (fun _ _ h1 h2 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega)
-      (by v0m) (by v0m) (by v0m)) ?_
+  refine v0CutW (.lt (.var mj0) (walkM spec)) (v0_arith_eq_lt mj0 mj0T (walkM spec) (walkM spec)) (by v0m) ?_
+  refine v0CutW (.lt (.var r) (numConst 8)) (v0_arith_eq_lt r rT (numConst 8) (numConst 8)) (by v0m) ?_
+  refine v0CutW (.lt (.var mj1) (walkM spec)) (v0_arith_eq_lt mj1 mj1T (walkM spec) (walkM spec)) (by v0m) ?_
+  refine v0CutW (.lt (.var q0) (walkQ spec)) (v0_arith_eq_lt q0 qOutT (walkQ spec) (walkQ spec)) (by v0m) ?_
   refine v0Cut1 (.lt (.var q) (walkQ spec))
     (v0Arith4 (.eq (.var q0) qOutT) (.eq (.var q) qT) (.eq (.var r) rT)
       (.lt (.var q0) (walkQ spec)) (.lt (.var q) (walkQ spec))
@@ -2946,14 +2995,8 @@ def v0_walkHalts_shift (spec : BFVSpec) (W_walk : Nat)
         dsimp only [satArithAtomP, qOutT, NumTerm.evalLen] at h1 h2 h3 ⊢
         rw [evalLen_numConst] at h1 ⊢; omega)
       (by v0m) (by v0m) (by v0m) (by v0m)) ?_
-  refine v0Cut1 (.lt (.var d) (walkS spec))
-    (v0Arith2 (.eq (.var d) dT) (.lt dT (walkS spec)) (.lt (.var d) (walkS spec))
-      rfl rfl rfl (fun _ _ h1 h2 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega)
-      (by v0m) (by v0m) (by v0m)) ?_
-  refine v0Cut1 (.lt (.var mj) (walkM spec))
-    (v0Arith2 (.eq (.var mj) mjT) (.lt mjT (walkM spec)) (.lt (.var mj) (walkM spec))
-      rfl rfl rfl (fun _ _ h1 h2 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega)
-      (by v0m) (by v0m) (by v0m)) ?_
+  refine v0CutW (.lt (.var d) (walkS spec)) (v0_arith_eq_lt d dT (walkS spec) (walkS spec)) (by v0m) ?_
+  refine v0CutW (.lt (.var mj) (walkM spec)) (v0_arith_eq_lt mj mjT (walkM spec) (walkM spec)) (by v0m) ?_
   refine v0Cut1 (.lt .zero (walkJobSpec spec).vTerm)
     (v0Arith2 (.lt (.var q) (walkQ spec)) (.lt (.var mj) (walkM spec))
       (.lt .zero (walkJobSpec spec).vTerm) rfl rfl rfl
@@ -2964,57 +3007,26 @@ def v0_walkHalts_shift (spec : BFVSpec) (W_walk : Nat)
   -- Pair bounds for `k1, k0, u0, u1, uh`
   refine v0CutW (.lt k1Expr (walkK spec))
     (v0_pair_lt (.var mj1) (.var q) (walkM spec) (walkQ spec)) (by v0m) ?_
-  refine v0Cut1 (.lt (.var k1) (walkJobSpec spec).kTerm)
-    (v0Arith2 (.eq (.var k1) k1Expr) (.lt k1Expr (walkK spec)) (.lt (.var k1) (walkJobSpec spec).kTerm)
-      rfl rfl rfl
-      (fun _ _ h1 h2 => by dsimp only [satArithAtomP, walkJobSpec, NumTerm.evalLen] at h1 h2 ⊢; omega)
-      (by v0m) (by v0m) (by v0m)) ?_
+  refine v0CutW (.lt (.var k1) (walkJobSpec spec).kTerm)
+    (v0_arith_eq_lt k1 k1Expr (walkK spec) (walkJobSpec spec).kTerm) (by v0m) ?_
   refine v0CutW (.lt k0Expr (walkK spec))
     (v0_pair_lt (.var mj0) (.var q0) (walkM spec) (walkQ spec)) (by v0m) ?_
-  refine v0Cut1 (.lt (.var k0) (walkJobSpec spec).kTerm)
-    (v0Arith2 (.eq (.var k0) k0Expr) (.lt k0Expr (walkK spec)) (.lt (.var k0) (walkJobSpec spec).kTerm)
-      rfl rfl rfl
-      (fun _ _ h1 h2 => by dsimp only [satArithAtomP, walkJobSpec, NumTerm.evalLen] at h1 h2 ⊢; omega)
-      (by v0m) (by v0m) (by v0m)) ?_
+  refine v0CutW (.lt (.var k0) (walkJobSpec spec).kTerm)
+    (v0_arith_eq_lt k0 k0Expr (walkK spec) (walkJobSpec spec).kTerm) (by v0m) ?_
   refine v0CutW (.lt u0Expr (walkV spec))
     (v0_pair_lt (.var q0) (.var mj0) (walkQ spec) (walkM spec)) (by v0m) ?_
-  refine v0Cut1 (.lt (.var u0) (walkJobSpec spec).vTerm)
-    (v0Arith2 (.eq (.var u0) u0Expr) (.lt u0Expr (walkV spec)) (.lt (.var u0) (walkJobSpec spec).vTerm)
-      rfl rfl rfl
-      (fun _ _ h1 h2 => by dsimp only [satArithAtomP, walkJobSpec, NumTerm.evalLen] at h1 h2 ⊢; omega)
-      (by v0m) (by v0m) (by v0m)) ?_
+  refine v0CutW (.lt (.var u0) (walkJobSpec spec).vTerm)
+    (v0_arith_eq_lt u0 u0Expr (walkV spec) (walkJobSpec spec).vTerm) (by v0m) ?_
   refine v0CutW (.lt u1Expr (walkV spec))
     (v0_pair_lt (.var q) (.var mj1) (walkQ spec) (walkM spec)) (by v0m) ?_
-  refine v0Cut1 (.lt (.var u1) (walkJobSpec spec).vTerm)
-    (v0Arith2 (.eq (.var u1) u1Expr) (.lt u1Expr (walkV spec)) (.lt (.var u1) (walkJobSpec spec).vTerm)
-      rfl rfl rfl
-      (fun _ _ h1 h2 => by dsimp only [satArithAtomP, walkJobSpec, NumTerm.evalLen] at h1 h2 ⊢; omega)
-      (by v0m) (by v0m) (by v0m)) ?_
+  refine v0CutW (.lt (.var u1) (walkJobSpec spec).vTerm)
+    (v0_arith_eq_lt u1 u1Expr (walkV spec) (walkJobSpec spec).vTerm) (by v0m) ?_
   refine v0CutW (.lt uhExpr (walkV spec))
     (v0_pair_lt .one (.var mj) (walkQ spec) (walkM spec)) (by v0m) ?_
-  refine v0Cut1 (.lt (.var uh) (walkV spec))
-    (v0Arith2 (.eq (.var uh) uhExpr) (.lt uhExpr (walkV spec)) (.lt (.var uh) (walkV spec))
-      rfl rfl rfl
-      (fun _ _ h1 h2 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega)
-      (by v0m) (by v0m) (by v0m)) ?_
+  refine v0CutW (.lt (.var uh) (walkV spec)) (v0_arith_eq_lt uh uhExpr (walkV spec) (walkV spec)) (by v0m) ?_
   -- Transfer `bfvTapDestForm` and `walkHaltsForm` to variable form
-  let ATap : List SigmaB0Form := [.eq (.var mj0) mj0T, .eq (.var r) rT, .eq (.var mj1) mj1T]
-  have hATap : ∀ γ ∈ ATap, γ.isArithAtom = true := fun γ hγ => by
-    rcases List.mem_cons.mp hγ with rfl | h2
-    · rfl
-    · rcases List.mem_cons.mp h2 with rfl | h3
-      · rfl
-      · rcases List.mem_singleton.mp h3 with rfl; rfl
-  have hTapV : V0ExtProof (ATap ++ [bfvTapDestForm spec mj0T rT mj1T])
-      [bfvTapDestForm spec (.var mj0) (.var r) (.var mj1)] :=
-    (v0ShapeEqCond ATap hATap _ _
-      (sameArithShapeEnv_bfvTapDest spec
-        (fun _ _ _ _ _ => rfl)
-        (fun _ _ hsat => (of_decide_eq_true (hsat (.eq (.var mj0) mj0T) (.head _))).symm)
-        (fun _ _ hsat => (of_decide_eq_true (hsat (.eq (.var r) rT) (.tail _ (.head _)))).symm)
-        (fun _ _ hsat =>
-          (of_decide_eq_true (hsat (.eq (.var mj1) mj1T) (.tail _ (.tail _ (.head _))))).symm))).1
-  refine v0CutW (bfvTapDestForm spec (.var mj0) (.var r) (.var mj1)) hTapV (by v0m) ?_
+  refine v0CutW (bfvTapDestForm spec (.var mj0) (.var r) (.var mj1))
+    (v0_tapDest_transfer spec mj0T rT mj1T (.var mj0) (.var r) (.var mj1)) (by v0m) ?_
   refine v0Cut1 (.eq (.var k1) (.add (.mul mj1T (walkQ spec)) qT))
     (v0Arith3 (.eq (.var k1) k1Expr) (.eq (.var mj1) mj1T) (.eq (.var q) qT)
       (.eq (.var k1) (.add (.mul mj1T (walkQ spec)) qT))
@@ -3048,35 +3060,24 @@ def v0_walkHalts_shift (spec : BFVSpec) (W_walk : Nat)
       (v0W (.ax (walkHaltsForm spec W_walk mj1T qT dT mjT)) (by v0m) (by v0m))) ?_
   -- Initial states `W_walk[k1, 0, u1]` and `W_walk[k0, 0, u0]`
   refine v0CutW (.mem ((walkJobSpec spec).cellIdx (.var k1) .zero (.var u1)) W_walk)
-    (v0_walk_init_mem spec W_walk mj1 q k1 u1
-      (by dsimp only [bnd0] at hmj0; omega) (by dsimp only [bnd0] at hmj0; omega)) (by v0m) ?_
+    (v0_walk_init_mem spec W_walk mj1 q k1 u1 hJ1_k1 hJ1_u1) (by v0m) ?_
   refine v0CutW (.mem ((walkJobSpec spec).cellIdx (.var k0) .zero (.var u0)) W_walk)
-    (v0_walk_init_mem spec W_walk mj0 q0 k0 u0
-      (by dsimp only [bnd0] at hmj0; omega) (by dsimp only [bnd0] at hmj0; omega)) (by v0m) ?_
+    (v0_walk_init_mem spec W_walk mj0 q0 k0 u0 hJ1_k0 hJ1_u0) (by v0m) ?_
   -- First step of `k0`: `u0 -> u1` via `v0_walkStepBody_div8`
   refine v0LetTerm (.var q0) (z0 + 6) fun rem' hrem' => ?_
   refine v0LetTerm (.var mj0) rem' fun mja hmja => ?_
   refine v0LetTerm (.var q) mja fun q8' hq8' => ?_
   refine v0LetTerm (.var r) q8' fun r8' hr8' => ?_
   refine v0LetTerm (.var mj1) r8' fun mjb hmjb => ?_
-  let ATap2 : List SigmaB0Form :=
-    [.eq (.var mja) (.var mj0), .eq (.var r8') (.var r), .eq (.var mjb) (.var mj1)]
-  have hATap2 : ∀ γ ∈ ATap2, γ.isArithAtom = true := fun γ hγ => by
-    rcases List.mem_cons.mp hγ with rfl | h2
-    · rfl
-    · rcases List.mem_cons.mp h2 with rfl | h3
-      · rfl
-      · rcases List.mem_singleton.mp h3 with rfl; rfl
-  have hTap2 : V0ExtProof (ATap2 ++ [bfvTapDestForm spec (.var mj0) (.var r) (.var mj1)])
-      [bfvTapDestForm spec (.var mja) (.var r8') (.var mjb)] :=
-    (v0ShapeEqCond ATap2 hATap2 _ _
-      (sameArithShapeEnv_bfvTapDest spec
-        (fun _ _ _ _ _ => rfl)
-        (fun _ _ hsat => (of_decide_eq_true (hsat (.eq (.var mja) (.var mj0)) (.head _))).symm)
-        (fun _ _ hsat => (of_decide_eq_true (hsat (.eq (.var r8') (.var r)) (.tail _ (.head _)))).symm)
-        (fun _ _ hsat =>
-          (of_decide_eq_true (hsat (.eq (.var mjb) (.var mj1)) (.tail _ (.tail _ (.head _))))).symm))).1
-  refine v0CutW (bfvTapDestForm spec (.var mja) (.var r8') (.var mjb)) hTap2 (by v0m) ?_
+  have hJ_rem' : (walkJobSpec spec).maxNumVar < rem' :=
+    Nat.lt_trans hJ_u1 (Nat.lt_trans huh (Nat.lt_trans hz0 (Nat.lt_of_le_of_lt (Nat.le_add_right _ 6) hrem')))
+  have h_div8_rem' : max (bfvBMax spec) (max (NumTerm.var u0).maxVar (NumTerm.var u1).maxVar) + 5 < rem' :=
+    Nat.lt_trans (Nat.add_lt_add_right (Nat.max_lt.mpr
+      ⟨Nat.lt_trans hb (Nat.lt_trans hJ_u1 (Nat.lt_trans huh hz0)),
+       Nat.max_lt.mpr ⟨Nat.lt_trans hu1 (Nat.lt_trans huh hz0), Nat.lt_trans huh hz0⟩⟩) 5)
+      (Nat.lt_trans (Nat.lt_succ_self (z0 + 5)) hrem')
+  refine v0CutW (bfvTapDestForm spec (.var mja) (.var r8') (.var mjb))
+    (v0_tapDest_transfer spec (.var mj0) (.var r) (.var mj1) (.var mja) (.var r8') (.var mjb)) (by v0m) ?_
   have hStep0 : V0ExtProof
       [.eq (.var rem') (.var q0), .lt (.var q0) (walkQ spec),
        .eq (.var mja) (.var mj0), .lt (.var mj0) (walkM spec),
@@ -3089,22 +3090,12 @@ def v0_walkHalts_shift (spec : BFVSpec) (W_walk : Nat)
        .eq (.var u1) u1Expr]
       [walkStepBody spec (.var u0) (.var u1)] :=
     v0_walkStepBody_div8 spec (.var u0) (.var u1) rem' mja q8' r8' mjb
-      (by dsimp only [NumTerm.maxVar]; omega) (by omega) (by omega) (by omega) (by omega)
-      (v0Arith2 (.eq (.var rem') (.var q0)) (.lt (.var q0) (walkQ spec)) (.lt (.var rem') (walkQ spec))
-        rfl rfl rfl (fun _ _ h1 h2 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega)
-        (by v0m) (by v0m) (by v0m))
-      (v0Arith2 (.eq (.var mja) (.var mj0)) (.lt (.var mj0) (walkM spec)) (.lt (.var mja) (walkM spec))
-        rfl rfl rfl (fun _ _ h1 h2 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega)
-        (by v0m) (by v0m) (by v0m))
-      (v0Arith2 (.eq (.var q8') (.var q)) (.lt (.var q) (walkQ spec)) (.lt (.var q8') (walkQ spec))
-        rfl rfl rfl (fun _ _ h1 h2 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega)
-        (by v0m) (by v0m) (by v0m))
-      (v0Arith2 (.eq (.var r8') (.var r)) (.lt (.var r) (numConst 8)) (.lt (.var r8') (numConst 8))
-        rfl rfl rfl (fun _ _ h1 h2 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega)
-        (by v0m) (by v0m) (by v0m))
-      (v0Arith2 (.eq (.var mjb) (.var mj1)) (.lt (.var mj1) (walkM spec)) (.lt (.var mjb) (walkM spec))
-        rfl rfl rfl (fun _ _ h1 h2 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega)
-        (by v0m) (by v0m) (by v0m))
+      h_div8_rem' hmja hq8' hr8' hmjb
+      (v0WL (v0_arith_eq_lt rem' (.var q0) (walkQ spec) (walkQ spec)) (by v0m))
+      (v0WL (v0_arith_eq_lt mja (.var mj0) (walkM spec) (walkM spec)) (by v0m))
+      (v0WL (v0_arith_eq_lt q8' (.var q) (walkQ spec) (walkQ spec)) (by v0m))
+      (v0WL (v0_arith_eq_lt r8' (.var r) (numConst 8) (numConst 8)) (by v0m))
+      (v0WL (v0_arith_eq_lt mjb (.var mj1) (walkM spec) (walkM spec)) (by v0m))
       (v0Arith3 (.eq (.var rem') (.var q0)) (.eq (.var mja) (.var mj0)) (.eq (.var u0) u0Expr)
         (.eq (.var u0) (.add (.mul (.var rem') (walkM spec)) (.var mja)))
         rfl rfl rfl rfl
@@ -3147,9 +3138,9 @@ def v0_walkHalts_shift (spec : BFVSpec) (W_walk : Nat)
       (v0W (.ax (.mem ((walkJobSpec spec).cellIdx (.var k0) .zero (.var u0)) W_walk))
         (by v0m) (by v0m))) ?_
   refine v0CutW (.mem ((walkJobSpec spec).cellIdx (.var k0) (.add (.var z0) .one) (.var u1)) W_walk)
-    (v0_walk_step_mem spec W_walk k0 z0 u0 u1
-      (by dsimp only [bnd0] at hmj0; omega) (by dsimp only [bnd0] at hmj0; omega)
-      (by dsimp only [bnd0] at hmj0; omega) (by dsimp only [bnd0] at hmj0; omega)) (by v0m) ?_
+    (v0_walk_step_mem spec W_walk k0 z0 u0 u1 hJ1_k0
+      (Nat.lt_trans hJ1_u1 (Nat.lt_trans huh hz0))
+      hJ1_u0 hJ1_u1) (by v0m) ?_
   refine v0Cut1 (.eq ((walkJobSpec spec).cellIdx (.var k0) (.add (.var z0) .one) (.var u1))
       ((walkJobSpec spec).cellIdx (.var k0) (.add .zero .one) (.var u1)))
     (v0Arith1 (.eq (.var z0) .zero)
@@ -3163,10 +3154,8 @@ def v0_walkHalts_shift (spec : BFVSpec) (W_walk : Nat)
       (v0W (.ax (.mem ((walkJobSpec spec).cellIdx (.var k0) (.add (.var z0) .one) (.var u1)) W_walk))
         (by v0m) (by v0m))) ?_
   refine v0CutW (.mem ((walkJobSpec spec).cellIdx (.var k0) (.add (.var d) .one) (.var uh)) W_walk)
-    (v0_walkHalts_shift_ind spec W_walk k1 k0 u1 uh d
-      (by dsimp only [bnd0] at hmj0; omega)
-      (by omega) (by omega) (by omega) (by omega)
-      (by dsimp only [bnd0] at hmj0; omega)) (by v0m; v0step6) ?_
+    (v0_walkHalts_shift_ind spec W_walk k1 k0 u1 uh d hJ1_k1 hk0
+      (Nat.lt_trans hu0 hu1) huh hd_k1 hd_J1) (by v0m; v0step6) ?_
   refine v0Cut1 (.eq (.var k0) (.add (.mul mj0T (walkQ spec)) qOutT))
     (v0Arith3 (.eq (.var k0) k0Expr) (.eq (.var mj0) mj0T) (.eq (.var q0) qOutT)
       (.eq (.var k0) (.add (.mul mj0T (walkQ spec)) qOutT))

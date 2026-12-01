@@ -364,6 +364,17 @@ PNP.DispatchResult
 PNP.DispatchSemantics
 PNP.DispatchTableFacts
 PNP.DispatchTableMetadata
+PNP.DualLightAffineComplete
+PNP.DualLightAffineFPEquiv
+PNP.DualLightAffineKernel
+PNP.DualLightAffineLogicCore
+PNP.DualLightAffineNormalization
+PNP.DualLightAffineNormalizationCore
+PNP.DualLightAffineSound
+PNP.DualLightAffineSoundCore
+PNP.DualLightAffineSoundImp
+PNP.DualLightAffineSoundMid
+PNP.DualLightAffineUnstratSep
 PNP.EFAutomatabilityBarrier
 PNP.EFReflectionPrinciple
 PNP.EFReflectionPrincipleCore
@@ -954,6 +965,7 @@ PNP.StockmeyerApproxSharpNPAndAtlas
 PNP.StrassenDegreeGeometrySuperlinearLB
 PNP.SubPSPACEGameHierarchyAtlas
 PNP.SubsetSumROABPIPSLowerBound
+PNP.SubstructuralICCGrandAtlas
 PNP.SumOfSquaresCoreAndDuality
 PNP.SymmetricAlternationKannan
 PNP.T12PLSCore

@@ -43,24 +43,10 @@ local macro "v0step" : tactic => `(tactic| (first
   | assumption
   | refine v0InTail ?_))
 local macro "v0lhs1" : tactic => `(tactic| first | exact v0MemNil | refine v0MemCons ?_ ?_)
-local macro "v0lhs6" : tactic => `(tactic| (
-  all_goals try v0lhs1
-  all_goals try v0lhs1
-  all_goals try v0lhs1
-  all_goals try v0lhs1
-  all_goals try v0lhs1
-  all_goals try v0lhs1))
-local macro "v0step6" : tactic => `(tactic| (
-  all_goals try v0step
-  all_goals try v0step
-  all_goals try v0step
-  all_goals try v0step
-  all_goals try v0step
-  all_goals try v0step))
 local macro "v0m" : tactic => `(tactic| (
-  v0lhs6; v0lhs6; v0lhs6; v0lhs6
+  repeat (first | exact v0MemNil | (refine v0MemCons ?_ ?_; swap))
   all_goals (try intro _ _)
-  v0step6; v0step6; v0step6; v0step6))
+  all_goals repeat v0step))
 
 /-- Weakens only the antecedent list of a `V0ExtProof`. -/
 def v0WL {Γ Γ' Δ : List SigmaB0Form} (π : V0ExtProof Γ Δ) (hL : ∀ φ ∈ Γ, φ ∈ Γ') :
@@ -206,6 +192,98 @@ theorem updateEnv_swap_term {x₁ x₂ : Nat} (hne : x₁ ≠ x₂) (s₁ s₂ :
     · rw [updateEnv_same, updateEnv_same]
     · rw [updateEnv_ne _ _ h1, updateEnv_ne _ _ h1, updateEnv_ne _ _ h2]
 
+private theorem evalSub_upd_fresh_s (x : Nat) {t : NumTerm} (hx : t.maxVar < x) (sx : NumTerm)
+    (s : Nat → NumTerm) (ρ L : Nat → Nat) :
+    evalSub (updateEnv s x sx) ρ L t = evalSub s ρ L t :=
+  evalSub_congr_maxVar _ s ρ L t fun y hy => by
+    rw [updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hx))]
+
+private theorem evalSub_upd2_fresh (x₁ x₂ : Nat) {t : NumTerm}
+    (hx₁ : t.maxVar < x₁) (hx₂ : t.maxVar < x₂) (sx₁ sx₂ : NumTerm)
+    (s : Nat → NumTerm) (ρ L : Nat → Nat) :
+    evalSub (updateEnv (updateEnv s x₁ sx₁) x₂ sx₂) ρ L t = evalSub s ρ L t :=
+  evalSub_congr_maxVar _ s ρ L t fun y hy => by
+    rw [updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hx₂)),
+        updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hx₁))]
+
+private theorem shape_eq_add_mul {C : List SigmaB0Form} {s₁ s₂ : Nat → NumTerm}
+    {t₁ t₂ q₁ q₂ b₁ b₂ r₁ r₂ : NumTerm}
+    (ht : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L t₁ = evalSub s₂ ρ L t₂)
+    (hq : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L q₁ = evalSub s₂ ρ L q₂)
+    (hb : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L b₁ = evalSub s₂ ρ L b₂)
+    (hr : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L r₁ = evalSub s₂ ρ L r₂) :
+    SameArithShapeEnv C s₁ s₂
+      (.eq t₁ (.add (.mul q₁ b₁) r₁)) (.eq t₂ (.add (.mul q₂ b₂) r₂)) := by
+  intro ρ L hC
+  show evalSub s₁ ρ L t₁ = evalSub s₁ ρ L q₁ * evalSub s₁ ρ L b₁ + evalSub s₁ ρ L r₁ ↔
+    evalSub s₂ ρ L t₂ = evalSub s₂ ρ L q₂ * evalSub s₂ ρ L b₂ + evalSub s₂ ρ L r₂
+  rw [ht ρ L hC, hq ρ L hC, hb ρ L hC, hr ρ L hC]
+
+private theorem shape_mem_add_mul {C : List SigmaB0Form} {s₁ s₂ : Nat → NumTerm}
+    {t₁ t₂ a₁ a₂ v₁ v₂ : NumTerm} {P : Nat}
+    (ht : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L t₁ = evalSub s₂ ρ L t₂)
+    (ha : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L a₁ = evalSub s₂ ρ L a₂)
+    (hv : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L v₁ = evalSub s₂ ρ L v₂) :
+    SameArithShapeEnv C s₁ s₂
+      (.mem (.add (.mul t₁ a₁) v₁) P) (.mem (.add (.mul t₂ a₂) v₂) P) :=
+  ⟨rfl, fun ρ L hC => by
+    show evalSub s₁ ρ L t₁ * evalSub s₁ ρ L a₁ + evalSub s₁ ρ L v₁ =
+      evalSub s₂ ρ L t₂ * evalSub s₂ ρ L a₂ + evalSub s₂ ρ L v₂
+    rw [ht ρ L hC, ha ρ L hC, hv ρ L hC]⟩
+
+private theorem shape_detPathUniq_body {C : List SigmaB0Form} {s₁ s₂ : Nat → NumTerm}
+    {P : Nat} {a τ₁ τ₂ u₁ u₂ v₁ v₂ : NumTerm}
+    (hτ : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L τ₁ = evalSub s₂ ρ L τ₂)
+    (ha : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L a = evalSub s₂ ρ L a)
+    (hu : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L u₁ = evalSub s₂ ρ L u₂)
+    (hv : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L v₁ = evalSub s₂ ρ L v₂) :
+    SameArithShapeEnv C s₁ s₂
+      (.imp (.and (.mem (.add (.mul τ₁ a) u₁) P) (.mem (.add (.mul τ₁ a) v₁) P)) (.eq u₁ v₁))
+      (.imp (.and (.mem (.add (.mul τ₂ a) u₂) P) (.mem (.add (.mul τ₂ a) v₂) P)) (.eq u₂ v₂)) :=
+  ⟨⟨shape_mem_add_mul hτ ha hu, shape_mem_add_mul hτ ha hv⟩, fun ρ L hC => by
+    show evalSub s₁ ρ L u₁ = evalSub s₁ ρ L v₁ ↔ evalSub s₂ ρ L u₂ = evalSub s₂ ρ L v₂
+    rw [hu ρ L hC, hv ρ L hC]⟩
+
+private theorem shape_detPathUniq_inner {C : List SigmaB0Form} {s₁ s₂ : Nat → NumTerm}
+    {x2 y2 P : Nat} {a τ₁ τ₂ u₁ u₂ : NumTerm}
+    (ha : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L a = evalSub s₂ ρ L a)
+    (hτ : ∀ sb ρ L, satArithList C ρ L →
+      evalSub (updateEnv s₁ x2 sb) ρ L τ₁ = evalSub (updateEnv s₂ y2 sb) ρ L τ₂)
+    (ha' : ∀ sb ρ L, satArithList C ρ L →
+      evalSub (updateEnv s₁ x2 sb) ρ L a = evalSub (updateEnv s₂ y2 sb) ρ L a)
+    (hu : ∀ sb ρ L, satArithList C ρ L →
+      evalSub (updateEnv s₁ x2 sb) ρ L u₁ = evalSub (updateEnv s₂ y2 sb) ρ L u₂) :
+    SameArithShapeEnv C s₁ s₂
+      (.bAll x2 a (.imp (.and (.mem (.add (.mul τ₁ a) u₁) P)
+        (.mem (.add (.mul τ₁ a) (.var x2)) P)) (.eq u₁ (.var x2))))
+      (.bAll y2 a (.imp (.and (.mem (.add (.mul τ₂ a) u₂) P)
+        (.mem (.add (.mul τ₂ a) (.var y2)) P)) (.eq u₂ (.var y2)))) :=
+  ⟨ha, fun sb => shape_detPathUniq_body (hτ sb) (ha' sb) (hu sb)
+    (fun _ _ _ => by simp [evalSub, updateEnv])⟩
+
+private theorem shape_detPathUniq_outer {C : List SigmaB0Form} {s₁ s₂ : Nat → NumTerm}
+    (x1 x2 y1 y2 : Nat) {P : Nat} (a τ₁ τ₂ : NumTerm)
+    (ha : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L a = evalSub s₂ ρ L a)
+    (hτ : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L τ₁ = evalSub s₂ ρ L τ₂)
+    (hx : x1 ≠ x2) (hy : y1 ≠ y2)
+    (ha₁ : a.maxVar < x1 ∧ a.maxVar < x2) (ha₂ : a.maxVar < y1 ∧ a.maxVar < y2)
+    (hτ₁ : τ₁.maxVar < x1 ∧ τ₁.maxVar < x2) (hτ₂ : τ₂.maxVar < y1 ∧ τ₂.maxVar < y2) :
+    SameArithShapeEnv C s₁ s₂
+      (.bAll x1 a (.bAll x2 a (.imp (.and (.mem (.add (.mul τ₁ a) (.var x1)) P)
+        (.mem (.add (.mul τ₁ a) (.var x2)) P)) (.eq (.var x1) (.var x2)))))
+      (.bAll y1 a (.bAll y2 a (.imp (.and (.mem (.add (.mul τ₂ a) (.var y1)) P)
+        (.mem (.add (.mul τ₂ a) (.var y2)) P)) (.eq (.var y1) (.var y2))))) :=
+  ⟨ha, fun sa => shape_detPathUniq_inner
+    (fun ρ L hC => by rw [evalSub_upd_fresh_s x1 ha₁.1, evalSub_upd_fresh_s y1 ha₂.1]; exact ha ρ L hC)
+    (fun sb ρ L hC => by
+      rw [evalSub_upd2_fresh x1 x2 hτ₁.1 hτ₁.2, evalSub_upd2_fresh y1 y2 hτ₂.1 hτ₂.2]; exact hτ ρ L hC)
+    (fun sb ρ L hC => by
+      rw [evalSub_upd2_fresh x1 x2 ha₁.1 ha₁.2, evalSub_upd2_fresh y1 y2 ha₂.1 ha₂.2]; exact ha ρ L hC)
+    (fun sb ρ L _ => by
+      show (updateEnv (updateEnv s₁ x1 sa) x2 sb x1).evalLen ρ L =
+        (updateEnv (updateEnv s₂ y1 sa) y2 sb y1).evalLen ρ L
+      rw [updateEnv_ne _ _ hx, updateEnv_same, updateEnv_ne _ _ hy, updateEnv_same])⟩
+
 /-- Four-premise arithmetic deduction rule in `V0ExtProof`. -/
 def v0Arith4 {Γ Δ : List SigmaB0Form} (a b c d e : SigmaB0Form)
     (ha : a.isArithAtom = true) (hb : b.isArithAtom = true)
@@ -271,72 +349,53 @@ def v0_pair_decode (wTerm aTerm bTerm : NumTerm) :
               evalSub s₂ ρ L t₂ < evalSub s₂ ρ L aTerm * evalSub s₂ ρ L bTerm
             rw [ht ρ L hC, ha ρ L hC, hb ρ L hC],
           ⟨ha, fun sq => ⟨fun ρ L hC => by
-            have hb1 := evalSub_congr_maxVar (updateEnv s₁ q1 sq) s₁ ρ L bTerm fun y hy => by
-              rw [updateEnv_ne _ _ (by dsimp only [q1, baseMax]; omega)]
-            have hb2 := evalSub_congr_maxVar (updateEnv s₂ q2 sq) s₂ ρ L bTerm fun y hy => by
-              rw [updateEnv_ne _ _ (by dsimp only [q2, baseMax]; omega)]
-            rw [hb1, hb2, hb ρ L hC],
-          fun sr ρ L hC => by
-            have ht1 := evalSub_congr_maxVar (updateEnv (updateEnv s₁ q1 sq) r1 sr) s₁ ρ L t₁
-              fun y hy => by
-                rw [updateEnv_ne _ _ (by dsimp only [r1, q1]; omega),
-                    updateEnv_ne _ _ (by dsimp only [q1]; omega)]
-            have ht2 := evalSub_congr_maxVar (updateEnv (updateEnv s₂ q2 sq) r2 sr) s₂ ρ L t₂
-              fun y hy => by
-                rw [updateEnv_ne _ _ (by dsimp only [r2, q2]; omega),
-                    updateEnv_ne _ _ (by dsimp only [q2]; omega)]
-            have hb1 := evalSub_congr_maxVar (updateEnv (updateEnv s₁ q1 sq) r1 sr) s₁ ρ L bTerm
-              fun y hy => by
-                rw [updateEnv_ne _ _ (by dsimp only [r1, q1, baseMax]; omega),
-                    updateEnv_ne _ _ (by dsimp only [q1, baseMax]; omega)]
-            have hb2 := evalSub_congr_maxVar (updateEnv (updateEnv s₂ q2 sq) r2 sr) s₂ ρ L bTerm
-              fun y hy => by
-                rw [updateEnv_ne _ _ (by dsimp only [r2, q2, baseMax]; omega),
-                    updateEnv_ne _ _ (by dsimp only [q2, baseMax]; omega)]
-            show evalSub (updateEnv (updateEnv s₁ q1 sq) r1 sr) ρ L t₁ =
-              (updateEnv (updateEnv s₁ q1 sq) r1 sr q1).evalLen ρ L *
-                evalSub (updateEnv (updateEnv s₁ q1 sq) r1 sr) ρ L bTerm +
-                (updateEnv (updateEnv s₁ q1 sq) r1 sr r1).evalLen ρ L ↔
-              evalSub (updateEnv (updateEnv s₂ q2 sq) r2 sr) ρ L t₂ =
-              (updateEnv (updateEnv s₂ q2 sq) r2 sr q2).evalLen ρ L *
-                evalSub (updateEnv (updateEnv s₂ q2 sq) r2 sr) ρ L bTerm +
+            rw [evalSub_upd_fresh_s q1 (by dsimp only [q1, baseMax]; omega),
+                evalSub_upd_fresh_s q2 (by dsimp only [q2, baseMax]; omega)]
+            exact hb ρ L hC,
+          fun sr => shape_eq_add_mul
+            (fun ρ L hC => by
+              rw [evalSub_upd2_fresh q1 r1 (by omega) (by omega),
+                  evalSub_upd2_fresh q2 r2 (by omega) (by omega)]; exact ht ρ L hC)
+            (fun ρ L _ => by
+              show (updateEnv (updateEnv s₁ q1 sq) r1 sr q1).evalLen ρ L =
+                (updateEnv (updateEnv s₂ q2 sq) r2 sr q2).evalLen ρ L
+              rw [updateEnv_ne _ _ (by dsimp only [r1]; omega), updateEnv_same,
+                  updateEnv_ne _ _ (by dsimp only [r2]; omega), updateEnv_same])
+            (fun ρ L hC => by
+              rw [evalSub_upd2_fresh q1 r1 (by dsimp only [q1, baseMax]; omega)
+                    (by dsimp only [r1, q1, baseMax]; omega),
+                  evalSub_upd2_fresh q2 r2 (by dsimp only [q2, baseMax]; omega)
+                    (by dsimp only [r2, q2, baseMax]; omega)]; exact hb ρ L hC)
+            (fun ρ L _ => by
+              show (updateEnv (updateEnv s₁ q1 sq) r1 sr r1).evalLen ρ L =
                 (updateEnv (updateEnv s₂ q2 sq) r2 sr r2).evalLen ρ L
-            rw [ht1, ht2, hb1, hb2, ht ρ L hC, hb ρ L hC,
-              updateEnv_ne _ _ (by dsimp only [r1]; omega), updateEnv_same, updateEnv_same,
-              updateEnv_ne _ _ (by dsimp only [r2]; omega), updateEnv_same, updateEnv_same]⟩⟩⟩ }
+              rw [updateEnv_same, updateEnv_same])⟩⟩⟩ }
   have hBase : V0ExtProof [] [P.pred .zero] := by
     dsimp only [P, mkP]
     let q := max baseMax NumTerm.zero.maxVar + 1
     let r := q + 1
+    have hqr : q ≠ r := by dsimp only [r]; omega
     refine v0ImpR _ _ ?_
     refine v0BExWit q aTerm .zero _ (.bEx r bTerm (.eq .zero (.add (.mul .zero bTerm) (.var r))))
       ⟨fun ρ L _ => evalSub_upd_fresh q (t := bTerm) (by dsimp only [q, baseMax]; omega) .zero ρ L,
-       fun sr ρ L _ => by
-         have hb' : evalSub (updateEnv (updateEnv NumTerm.var q .zero) r sr) ρ L bTerm =
-             evalSub (updateEnv NumTerm.var r sr) ρ L bTerm :=
-           evalSub_congr_maxVar _ _ ρ L bTerm fun y hy => by
-             rw [updateEnv_ne _ _ (by dsimp only [r, q, baseMax]; omega),
-                 updateEnv_ne _ _ (by dsimp only [q, baseMax]; omega),
-                 updateEnv_ne _ _ (by dsimp only [r, q, baseMax]; omega)]
-         show 0 = (updateEnv (updateEnv NumTerm.var q .zero) r sr q).evalLen ρ L *
-             evalSub (updateEnv (updateEnv NumTerm.var q .zero) r sr) ρ L bTerm +
-             (updateEnv (updateEnv NumTerm.var q .zero) r sr r).evalLen ρ L ↔
-           0 = 0 * evalSub (updateEnv NumTerm.var r sr) ρ L bTerm +
-             (updateEnv NumTerm.var r sr r).evalLen ρ L
-         rw [hb', updateEnv_ne _ _ (by dsimp only [r]; omega), updateEnv_same,
-             updateEnv_same, updateEnv_same]; rfl⟩
+       fun sr => shape_eq_add_mul (fun _ _ _ => rfl)
+         (fun ρ L _ => by
+           show (updateEnv (updateEnv NumTerm.var q .zero) r sr q).evalLen ρ L = 0
+           rw [updateEnv_ne _ sr hqr, updateEnv_same]; rfl)
+         (fun ρ L _ => by
+           rw [evalSub_upd2_fresh q r (by dsimp only [q, baseMax]; omega)
+                 (by dsimp only [r, q, baseMax]; omega),
+               evalSub_upd_fresh_s r (by dsimp only [r, q, baseMax]; omega)])
+         (fun _ _ _ => by simp [evalSub, updateEnv])⟩
       (v0Arith1 (.lt .zero (.mul aTerm bTerm)) (.lt .zero aTerm) rfl rfl fun ρ L h1 => by
         dsimp only [satArithAtomP, NumTerm.evalLen] at h1 ⊢
         rcases Decidable.em (aTerm.evalLen ρ L = 0) with h0 | h0
         · rw [h0, Nat.zero_mul] at h1; omega
         · omega)
       (v0BExWit r bTerm .zero _ (.eq .zero (.add (.mul .zero bTerm) .zero))
-        (fun ρ L _ => by
-          have hb' := evalSub_upd_fresh r (t := bTerm) (by dsimp only [r, q, baseMax]; omega) .zero ρ L
-          show 0 = 0 * evalSub (updateEnv NumTerm.var r .zero) ρ L bTerm +
-              (updateEnv NumTerm.var r .zero r).evalLen ρ L ↔
-            0 = 0 * bTerm.evalLen ρ L + 0
-          rw [hb', updateEnv_same]; rfl)
+        (shape_eq_add_mul (fun _ _ _ => rfl) (fun _ _ _ => rfl)
+          (fun ρ L _ => evalSub_upd_fresh r (t := bTerm) (by dsimp only [r, q, baseMax]; omega) .zero ρ L)
+          (fun _ _ _ => by simp [evalSub, updateEnv]))
         (v0Arith1 (.lt .zero (.mul aTerm bTerm)) (.lt .zero bTerm) rfl rfl fun ρ L h1 => by
           dsimp only [satArithAtomP, NumTerm.evalLen] at h1 ⊢
           rcases Decidable.em (bTerm.evalLen ρ L = 0) with h0 | h0
@@ -362,41 +421,26 @@ def v0_pair_decode (wTerm aTerm bTerm : NumTerm) :
     refine v0BExElimBnd qz aTerm _ (max rz rs)
       (fun q => .bEx rz bTerm (.eq (.var z) (.add (.mul (.var q) bTerm) (.var rz))))
       (fun q hq => ⟨fun ρ L _ => evalSub_upd_fresh qz (t := bTerm) (by omega) (.var q) ρ L,
-        fun sr ρ L _ => by
-          have hb1 := evalSub_congr_maxVar (updateEnv (updateEnv NumTerm.var qz (.var q)) rz sr)
-            (updateEnv NumTerm.var rz sr) ρ L bTerm fun y hy => by
-              rw [updateEnv_ne _ _ (by dsimp only [rz]; omega),
-                  updateEnv_ne _ _ (by omega),
-                  updateEnv_ne _ _ (by dsimp only [rz]; omega)]
-          have hz1 : (updateEnv (updateEnv NumTerm.var qz (.var q)) rz sr z).evalLen ρ L =
-              (updateEnv NumTerm.var rz sr z).evalLen ρ L := by
-            rw [updateEnv_ne _ _ (by dsimp only [rz]; omega),
-                updateEnv_ne _ _ (by omega),
-                updateEnv_ne _ _ (by dsimp only [rz]; omega)]
-          show (updateEnv (updateEnv NumTerm.var qz (.var q)) rz sr z).evalLen ρ L =
-            (updateEnv (updateEnv NumTerm.var qz (.var q)) rz sr qz).evalLen ρ L *
-              evalSub (updateEnv (updateEnv NumTerm.var qz (.var q)) rz sr) ρ L bTerm +
-              (updateEnv (updateEnv NumTerm.var qz (.var q)) rz sr rz).evalLen ρ L ↔
-            (updateEnv NumTerm.var rz sr z).evalLen ρ L =
-            (updateEnv NumTerm.var rz sr q).evalLen ρ L *
-              evalSub (updateEnv NumTerm.var rz sr) ρ L bTerm +
-              (updateEnv NumTerm.var rz sr rz).evalLen ρ L
-          have hqne : q ≠ rz := by omega
-          have hqr : qz ≠ rz := by dsimp only [rz]; omega
-          rw [hb1, hz1, updateEnv_ne _ sr hqr, updateEnv_same,
-              updateEnv_same, updateEnv_same, updateEnv_ne _ sr hqne]⟩)
+        fun sr => shape_eq_add_mul
+          (fun ρ L _ => by
+            rw [evalSub_upd2_fresh qz rz (by omega) (by dsimp only [rz]; omega),
+                evalSub_upd_fresh_s rz (by dsimp only [rz]; omega)])
+          (fun ρ L _ => by
+            show (updateEnv (updateEnv NumTerm.var qz (.var q)) rz sr qz).evalLen ρ L =
+              (updateEnv NumTerm.var rz sr q).evalLen ρ L
+            rw [updateEnv_ne _ sr (by dsimp only [rz]; omega), updateEnv_same,
+                updateEnv_ne _ sr (by omega)])
+          (fun ρ L _ => by
+            rw [evalSub_upd2_fresh qz rz (by omega) (by dsimp only [rz]; omega),
+                evalSub_upd_fresh_s rz (by dsimp only [rz]; omega)])
+          (fun _ _ _ => by simp [evalSub, updateEnv])⟩)
       (fun q hq => v0SwapL _ _ (v0BExElimBnd rz bTerm _ (max q (max rz rs))
         (fun r => .eq (.var z) (.add (.mul (.var q) bTerm) (.var r)))
-        (fun r hr => fun ρ L _ => by
-          have hb' := evalSub_upd_fresh rz (t := bTerm) (by dsimp only [rz]; omega) (.var r) ρ L
-          have hqz_ne : q ≠ rz := by omega
-          have hzz_ne : z ≠ rz := by dsimp only [rz]; omega
-          show (updateEnv NumTerm.var rz (.var r) z).evalLen ρ L =
-            (updateEnv NumTerm.var rz (.var r) q).evalLen ρ L *
-              evalSub (updateEnv NumTerm.var rz (.var r)) ρ L bTerm +
-              (updateEnv NumTerm.var rz (.var r) rz).evalLen ρ L ↔
-            ρ z = ρ q * bTerm.evalLen ρ L + ρ r
-          rw [hb', updateEnv_ne _ _ hzz_ne, updateEnv_ne _ _ hqz_ne, updateEnv_same]; rfl)
+        (fun r hr => shape_eq_add_mul
+          (fun ρ L _ => by simp [evalSub, updateEnv, show z ≠ rz by dsimp only [rz]; omega])
+          (fun ρ L _ => by simp [evalSub, updateEnv, show q ≠ rz by omega])
+          (fun ρ L _ => evalSub_upd_fresh rz (t := bTerm) (by dsimp only [rz]; omega) (.var r) ρ L)
+          (fun _ _ _ => by simp [evalSub, updateEnv]))
         (fun r hr => by
           have hqne_rs : q ≠ rs := by omega
           have hqs_rs : qs ≠ rs := by dsimp only [rs]; omega
@@ -407,70 +451,50 @@ def v0_pair_decode (wTerm aTerm bTerm : NumTerm) :
           · refine v0BExWit qs aTerm (.var q) _
               (.bEx rs bTerm (.eq (.add (.var z) .one) (.add (.mul (.var q) bTerm) (.var rs))))
               ⟨fun ρ L _ => evalSub_upd_fresh qs (t := bTerm) (by omega) (.var q) ρ L,
-               fun sr ρ L _ => by
-                 have hb1 := evalSub_congr_maxVar (updateEnv (updateEnv NumTerm.var qs (.var q)) rs sr)
-                   (updateEnv NumTerm.var rs sr) ρ L bTerm fun y hy => by
-                     rw [updateEnv_ne _ _ (by dsimp only [rs]; omega),
-                         updateEnv_ne _ _ (by omega),
-                         updateEnv_ne _ _ (by dsimp only [rs]; omega)]
-                 have hz1 : (updateEnv (updateEnv NumTerm.var qs (.var q)) rs sr z).evalLen ρ L =
-                     (updateEnv NumTerm.var rs sr z).evalLen ρ L := by
-                   rw [updateEnv_ne _ _ (by dsimp only [rs]; omega),
-                       updateEnv_ne _ _ (by omega),
-                       updateEnv_ne _ _ (by dsimp only [rs]; omega)]
-                 show (updateEnv (updateEnv NumTerm.var qs (.var q)) rs sr z).evalLen ρ L + 1 =
-                   (updateEnv (updateEnv NumTerm.var qs (.var q)) rs sr qs).evalLen ρ L *
-                     evalSub (updateEnv (updateEnv NumTerm.var qs (.var q)) rs sr) ρ L bTerm +
-                     (updateEnv (updateEnv NumTerm.var qs (.var q)) rs sr rs).evalLen ρ L ↔
-                   (updateEnv NumTerm.var rs sr z).evalLen ρ L + 1 =
-                   (updateEnv NumTerm.var rs sr q).evalLen ρ L *
-                     evalSub (updateEnv NumTerm.var rs sr) ρ L bTerm +
-                     (updateEnv NumTerm.var rs sr rs).evalLen ρ L
-                 rw [hb1, hz1, updateEnv_ne _ sr hqs_rs, updateEnv_same,
-                     updateEnv_same, updateEnv_same, updateEnv_ne _ sr hqne_rs]⟩
+               fun sr => shape_eq_add_mul
+                 (fun ρ L _ => by
+                   show (updateEnv (updateEnv NumTerm.var qs (.var q)) rs sr z).evalLen ρ L + 1 =
+                     (updateEnv NumTerm.var rs sr z).evalLen ρ L + 1
+                   rw [updateEnv_ne _ _ (by dsimp only [rs]; omega), updateEnv_ne _ _ (by omega),
+                       updateEnv_ne _ _ (by dsimp only [rs]; omega)])
+                 (fun ρ L _ => by
+                   show (updateEnv (updateEnv NumTerm.var qs (.var q)) rs sr qs).evalLen ρ L =
+                     (updateEnv NumTerm.var rs sr q).evalLen ρ L
+                   rw [updateEnv_ne _ sr hqs_rs, updateEnv_same, updateEnv_ne _ sr hqne_rs])
+                 (fun ρ L _ => by
+                   rw [evalSub_upd2_fresh qs rs (by omega) (by dsimp only [rs]; omega),
+                       evalSub_upd_fresh_s rs (by dsimp only [rs]; omega)])
+                 (fun _ _ _ => by simp [evalSub, updateEnv])⟩
               (v0W (.ax (.lt (.var q) aTerm)) (by v0m) (by v0m))
               (v0BExWit rs bTerm (.add (.var r) .one) _
                 (.eq (.add (.var z) .one) (.add (.mul (.var q) bTerm) (.add (.var r) .one)))
-                (fun ρ L _ => by
-                  have hb' := evalSub_upd_fresh rs (t := bTerm) (by dsimp only [rs]; omega)
-                    (.add (.var r) .one) ρ L
-                  show (updateEnv NumTerm.var rs (.add (.var r) .one) z).evalLen ρ L + 1 =
-                    (updateEnv NumTerm.var rs (.add (.var r) .one) q).evalLen ρ L *
-                      evalSub (updateEnv NumTerm.var rs (.add (.var r) .one)) ρ L bTerm +
-                      (updateEnv NumTerm.var rs (.add (.var r) .one) rs).evalLen ρ L ↔
-                    ρ z + 1 = ρ q * bTerm.evalLen ρ L + (ρ r + 1)
-                  rw [hb', updateEnv_ne _ _ (by dsimp only [rs]; omega),
-                      updateEnv_ne _ _ hqne_rs, updateEnv_same]; rfl)
+                (shape_eq_add_mul
+                  (fun _ _ _ => by simp [evalSub, updateEnv, show z ≠ rs by dsimp only [rs]; omega])
+                  (fun _ _ _ => by simp [evalSub, updateEnv, hqne_rs])
+                  (fun ρ L _ => evalSub_upd_fresh rs (t := bTerm) (by dsimp only [rs]; omega)
+                    (.add (.var r) .one) ρ L)
+                  (fun _ _ _ => by simp [evalSub, updateEnv]))
                 (v0W (.ax (.lt (.add (.var r) .one) bTerm)) (by v0m) (by v0m))
                 (v0Arith1 (.eq (.var z) (.add (.mul (.var q) bTerm) (.var r)))
                   (.eq (.add (.var z) .one) (.add (.mul (.var q) bTerm) (.add (.var r) .one)))
                   rfl rfl fun ρ L h1 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 ⊢; omega))
           · refine v0BExWit qs aTerm (.add (.var q) .one) _
               (.bEx rs bTerm (.eq (.add (.var z) .one) (.add (.mul (.add (.var q) .one) bTerm) (.var rs))))
-              ⟨fun ρ L _ => evalSub_upd_fresh qs (t := bTerm) (by omega)
-                  (.add (.var q) .one) ρ L,
-               fun sr ρ L _ => by
-                 have hb1 := evalSub_congr_maxVar
-                   (updateEnv (updateEnv NumTerm.var qs (.add (.var q) .one)) rs sr)
-                   (updateEnv NumTerm.var rs sr) ρ L bTerm fun y hy => by
-                     rw [updateEnv_ne _ _ (by dsimp only [rs]; omega),
-                         updateEnv_ne _ _ (by omega),
-                         updateEnv_ne _ _ (by dsimp only [rs]; omega)]
-                 have hz1 : (updateEnv (updateEnv NumTerm.var qs (.add (.var q) .one)) rs sr z).evalLen ρ L =
-                     (updateEnv NumTerm.var rs sr z).evalLen ρ L := by
-                   rw [updateEnv_ne _ _ (by dsimp only [rs]; omega),
-                       updateEnv_ne _ _ (by omega),
-                       updateEnv_ne _ _ (by dsimp only [rs]; omega)]
-                 show (updateEnv (updateEnv NumTerm.var qs (.add (.var q) .one)) rs sr z).evalLen ρ L + 1 =
-                   (updateEnv (updateEnv NumTerm.var qs (.add (.var q) .one)) rs sr qs).evalLen ρ L *
-                     evalSub (updateEnv (updateEnv NumTerm.var qs (.add (.var q) .one)) rs sr) ρ L bTerm +
-                     (updateEnv (updateEnv NumTerm.var qs (.add (.var q) .one)) rs sr rs).evalLen ρ L ↔
-                   (updateEnv NumTerm.var rs sr z).evalLen ρ L + 1 =
-                   ((updateEnv NumTerm.var rs sr q).evalLen ρ L + 1) *
-                     evalSub (updateEnv NumTerm.var rs sr) ρ L bTerm +
-                     (updateEnv NumTerm.var rs sr rs).evalLen ρ L
-                 rw [hb1, hz1, updateEnv_ne _ sr hqs_rs, updateEnv_same,
-                     updateEnv_same, updateEnv_same, updateEnv_ne _ sr hqne_rs]; rfl⟩
+              ⟨fun ρ L _ => evalSub_upd_fresh qs (t := bTerm) (by omega) (.add (.var q) .one) ρ L,
+               fun sr => shape_eq_add_mul
+                 (fun ρ L _ => by
+                   show (updateEnv (updateEnv NumTerm.var qs (.add (.var q) .one)) rs sr z).evalLen ρ L + 1 =
+                     (updateEnv NumTerm.var rs sr z).evalLen ρ L + 1
+                   rw [updateEnv_ne _ _ (by dsimp only [rs]; omega), updateEnv_ne _ _ (by omega),
+                       updateEnv_ne _ _ (by dsimp only [rs]; omega)])
+                 (fun ρ L _ => by
+                   show (updateEnv (updateEnv NumTerm.var qs (.add (.var q) .one)) rs sr qs).evalLen ρ L =
+                     (updateEnv NumTerm.var rs sr q).evalLen ρ L + 1
+                   rw [updateEnv_ne _ sr hqs_rs, updateEnv_same, updateEnv_ne _ sr hqne_rs]; rfl)
+                 (fun ρ L _ => by
+                   rw [evalSub_upd2_fresh qs rs (by omega) (by dsimp only [rs]; omega),
+                       evalSub_upd_fresh_s rs (by dsimp only [rs]; omega)])
+                 (fun _ _ _ => by simp [evalSub, updateEnv])⟩
               (v0Arith4 (.lt (.add (.var z) .one) (.mul aTerm bTerm))
                 (.eq (.var z) (.add (.mul (.var q) bTerm) (.var r)))
                 (.lt (.var r) bTerm) (.le bTerm (.add (.var r) .one))
@@ -488,15 +512,11 @@ def v0_pair_decode (wTerm aTerm bTerm : NumTerm) :
                     omega)
               (v0BExWit rs bTerm .zero _
                 (.eq (.add (.var z) .one) (.add (.mul (.add (.var q) .one) bTerm) .zero))
-                (fun ρ L _ => by
-                  have hb' := evalSub_upd_fresh rs (t := bTerm) (by dsimp only [rs]; omega) .zero ρ L
-                  show (updateEnv NumTerm.var rs .zero z).evalLen ρ L + 1 =
-                    ((updateEnv NumTerm.var rs .zero q).evalLen ρ L + 1) *
-                      evalSub (updateEnv NumTerm.var rs .zero) ρ L bTerm +
-                      (updateEnv NumTerm.var rs .zero rs).evalLen ρ L ↔
-                    ρ z + 1 = (ρ q + 1) * bTerm.evalLen ρ L + 0
-                  rw [hb', updateEnv_ne _ _ (by dsimp only [rs]; omega),
-                      updateEnv_ne _ _ hqne_rs, updateEnv_same]; rfl)
+                (shape_eq_add_mul
+                  (fun _ _ _ => by simp [evalSub, updateEnv, show z ≠ rs by dsimp only [rs]; omega])
+                  (fun _ _ _ => by simp [evalSub, updateEnv, hqne_rs])
+                  (fun ρ L _ => evalSub_upd_fresh rs (t := bTerm) (by dsimp only [rs]; omega) .zero ρ L)
+                  (fun _ _ _ => by simp [evalSub, updateEnv]))
                 (v0Arith1 (.lt (.var r) bTerm) (.lt .zero bTerm) rfl rfl fun ρ L h1 => by
                   dsimp only [satArithAtomP, NumTerm.evalLen] at h1 ⊢; omega)
                 (v0Arith3 (.eq (.var z) (.add (.mul (.var q) bTerm) (.var r)))
@@ -769,6 +789,99 @@ theorem VLFuncGraphSpec.stepAt_shape (spec : VLFuncGraphSpec) {A : List SigmaB0F
   rw [updateEnv_ne _ _ huv, updateEnv_swap_term (Ne.symm spec.vars_distinct)] at h1
   exact sameArithShapeEnv_trans h1 h2
 
+private theorem shape_funcPath_step_outer (spec : VLFuncGraphSpec) (P t : Nat)
+    (ht : spec.maxNumVar + 1 < t) :
+    let t1 := spec.maxNumVar + 1
+    SameArithShapeEnv [] (updateEnv NumTerm.var t1 (.var t)) NumTerm.var
+      (.bAll spec.vVar spec.aTerm
+        (.iff (.mem (.add (.mul (.add (.var t1) .one) spec.aTerm) (.var spec.vVar)) P)
+          (.bEx spec.uVar spec.aTerm
+            (.and (.mem (.add (.mul (.var t1) spec.aTerm) (.var spec.uVar)) P) spec.step))))
+      (.bAll spec.vVar spec.aTerm
+        (.iff (.mem (.add (.mul (.add (.var t) .one) spec.aTerm) (.var spec.vVar)) P)
+          (.bEx spec.uVar spec.aTerm
+            (.and (.mem (.add (.mul (.var t) spec.aTerm) (.var spec.uVar)) P) spec.step)))) := by
+  let t1 := spec.maxNumVar + 1
+  have ht1v : t1 ≠ spec.vVar := by dsimp only [t1, VLFuncGraphSpec.maxNumVar]; omega
+  have ht1u : t1 ≠ spec.uVar := by dsimp only [t1, VLFuncGraphSpec.maxNumVar]; omega
+  have htv : t ≠ spec.vVar := by dsimp only [t1, VLFuncGraphSpec.maxNumVar] at ht; omega
+  have htu : t ≠ spec.uVar := by dsimp only [t1, VLFuncGraphSpec.maxNumVar] at ht; omega
+  refine ⟨fun ρ L _ => evalSub_upd_fresh t1 (t := spec.aTerm)
+      (by dsimp only [t1, VLFuncGraphSpec.maxNumVar]; omega) (.var t) ρ L,
+    fun sv => sameArithShapeEnv_iff
+      (shape_mem_add_mul
+        (fun ρ L _ => by
+          show ((updateEnv (updateEnv NumTerm.var t1 (.var t)) spec.vVar sv t1).evalLen ρ L + 1) =
+            ((updateEnv NumTerm.var spec.vVar sv t).evalLen ρ L + 1)
+          rw [updateEnv_ne _ sv ht1v, updateEnv_same, updateEnv_ne _ sv htv])
+        (fun ρ L _ => by
+          rw [evalSub_upd2_fresh t1 spec.vVar (t := spec.aTerm)
+                (by dsimp only [t1, VLFuncGraphSpec.maxNumVar]; omega)
+                (by have := spec.aTerm_fresh; omega),
+              evalSub_upd_fresh_s spec.vVar (by have := spec.aTerm_fresh; omega)])
+        (fun _ _ _ => by simp [evalSub, updateEnv]))
+      ⟨fun ρ L _ => by
+         rw [evalSub_upd2_fresh t1 spec.vVar (t := spec.aTerm)
+               (by dsimp only [t1, VLFuncGraphSpec.maxNumVar]; omega)
+               (by have := spec.aTerm_fresh; omega),
+             evalSub_upd_fresh_s spec.vVar (by have := spec.aTerm_fresh; omega)],
+       fun su => ⟨shape_mem_add_mul
+          (fun ρ L _ => by
+            show (updateEnv (updateEnv (updateEnv NumTerm.var t1 (.var t)) spec.vVar sv) spec.uVar su t1).evalLen ρ L =
+              (updateEnv (updateEnv NumTerm.var spec.vVar sv) spec.uVar su t).evalLen ρ L
+            rw [updateEnv_ne _ su ht1u, updateEnv_ne _ sv ht1v, updateEnv_same,
+                updateEnv_ne _ su htu, updateEnv_ne _ sv htv])
+          (fun ρ L _ => by
+            have ha1 : spec.aTerm.maxVar < t1 := by dsimp only [t1, VLFuncGraphSpec.maxNumVar]; omega
+            have hav : spec.aTerm.maxVar < spec.vVar := by have := spec.aTerm_fresh; omega
+            have hau : spec.aTerm.maxVar < spec.uVar := by have := spec.aTerm_fresh; omega
+            rw [evalSub_upd_fresh_s spec.uVar hau,
+                evalSub_upd2_fresh t1 spec.vVar ha1 hav,
+                evalSub_upd2_fresh spec.vVar spec.uVar hav hau])
+          (fun _ _ _ => by simp [evalSub, updateEnv]),
+        sameArithShapeEnv_self [] spec.step _ _ fun y _ _ _ _ => by
+          rcases Decidable.em (y = spec.uVar) with rfl | hyu
+          · simp [updateEnv]
+          · rcases Decidable.em (y = spec.vVar) with rfl | hyv
+            · simp [updateEnv, hyu]
+            · have hyt1 : y ≠ t1 := by dsimp only [t1, VLFuncGraphSpec.maxNumVar]; omega
+              dsimp only [t1] at hyt1; simp [updateEnv, hyu, hyv, hyt1]⟩⟩⟩
+
+private theorem shape_funcPath_step_inner (spec : VLFuncGraphSpec) (P t v : Nat)
+    (ht : spec.maxNumVar + 1 < t) (hv : spec.maxNumVar + 1 < v) :
+    SameArithShapeEnv [] (updateEnv NumTerm.var spec.vVar (.var v)) NumTerm.var
+      (.iff (.mem (.add (.mul (.add (.var t) .one) spec.aTerm) (.var spec.vVar)) P)
+        (.bEx spec.uVar spec.aTerm
+          (.and (.mem (.add (.mul (.var t) spec.aTerm) (.var spec.uVar)) P) spec.step)))
+      (.iff (.mem (.add (.mul (.add (.var t) .one) spec.aTerm) (.var v)) P)
+        (.bEx spec.uVar spec.aTerm
+          (.and (.mem (.add (.mul (.var t) spec.aTerm) (.var spec.uVar)) P)
+            (spec.step.substNum spec.vVar (.var v))))) := by
+  have htv : t ≠ spec.vVar := by dsimp only [VLFuncGraphSpec.maxNumVar] at ht; omega
+  have htu : t ≠ spec.uVar := by dsimp only [VLFuncGraphSpec.maxNumVar] at ht; omega
+  have hvu : v ≠ spec.uVar := by dsimp only [VLFuncGraphSpec.maxNumVar] at hv; omega
+  refine sameArithShapeEnv_iff
+    (shape_mem_add_mul
+      (fun _ _ _ => by simp [evalSub, updateEnv, htv])
+      (fun ρ L _ => evalSub_upd_fresh spec.vVar (t := spec.aTerm)
+        (by have := spec.aTerm_fresh; omega) (.var v) ρ L)
+      (fun _ _ _ => by simp [evalSub, updateEnv]))
+    ⟨fun ρ L _ => evalSub_upd_fresh spec.vVar (t := spec.aTerm)
+        (by have := spec.aTerm_fresh; omega) (.var v) ρ L,
+     fun su => ⟨shape_mem_add_mul
+        (fun _ _ _ => by simp [evalSub, updateEnv, htu, htv])
+        (fun ρ L _ => by
+          have hav : spec.aTerm.maxVar < spec.vVar := by have := spec.aTerm_fresh; omega
+          have hau : spec.aTerm.maxVar < spec.uVar := by have := spec.aTerm_fresh; omega
+          rw [evalSub_upd2_fresh spec.vVar spec.uVar (t := spec.aTerm) hav hau,
+              evalSub_upd_fresh_s spec.uVar hau])
+        (fun _ _ _ => by simp [evalSub, updateEnv]),
+      by
+        have hsub := sameArithShapeEnv_substVar (A := []) spec.vVar v spec.step
+          (updateEnv NumTerm.var spec.uVar su)
+        rw [updateEnv_ne _ _ hvu, updateEnv_swap_term spec.vars_distinct] at hsub
+        exact hsub⟩⟩
+
 /-- `V⁰` congruence of `spec.stepAt` under equalities `u₁ = u₂` and `v₁ = v₂`. -/
 def VLFuncGraphSpec.stepAt_eq (spec : VLFuncGraphSpec) (u₁ v₁ u₂ v₂ : Nat)
     (hu₁ : spec.maxNumVar < u₁) (hv₁ : spec.maxNumVar < v₁)
@@ -922,6 +1035,8 @@ def vl_det_func_path (spec : VLFuncGraphSpec) (Y : Nat) (hY : spec.hasStrVar Y =
     have hu_ne_v : u ≠ spec.vVar := by dsimp only [VLFuncGraphSpec.maxNumVar] at hu; omega
     have hv_ne_u : v ≠ spec.uVar := by dsimp only [VLFuncGraphSpec.maxNumVar] at hv; omega
     have hv_ne_v : v ≠ spec.vVar := by dsimp only [VLFuncGraphSpec.maxNumVar] at hv; omega
+    have ha_uv : spec.aTerm.maxVar < spec.uVar ∧ spec.aTerm.maxVar < spec.vVar :=
+      ⟨by have := spec.aTerm_fresh; omega, by have := spec.aTerm_fresh; omega⟩
     let ePsiAt : SigmaB0Form :=
       .bEx spec.uVar spec.aTerm (.bEx spec.vVar spec.aTerm
         (.and (.eq uvTerm (.add (.mul (.var spec.uVar) spec.aTerm) (.var spec.vVar))) spec.step))
@@ -930,55 +1045,81 @@ def vl_det_func_path (spec : VLFuncGraphSpec) (Y : Nat) (hY : spec.hasStrVar Y =
       refine sameArithShapeEnv_iff ⟨rfl, fun _ _ _ => by simp [evalSub, updateEnv]⟩
         ⟨fun ρ L _ => evalSub_upd_fresh idxVar (t := spec.aTerm)
           (by dsimp only [idxVar, VLFuncGraphSpec.maxNumVar]; omega) uvTerm ρ L, fun su =>
-          ⟨fun ρ L _ => evalSub_congr_maxVar _ _ ρ L spec.aTerm fun y hy => by
-            rw [updateEnv_ne _ _ (by have := spec.aTerm_fresh; omega),
-                updateEnv_ne _ _ (by dsimp only [idxVar, VLFuncGraphSpec.maxNumVar]; omega),
-                updateEnv_ne _ _ (by have := spec.aTerm_fresh; omega)],
-           fun sv => ⟨fun ρ L _ => by
-             have ha1 : evalSub (updateEnv (updateEnv (updateEnv NumTerm.var idxVar uvTerm) spec.uVar su) spec.vVar sv)
-                 ρ L spec.aTerm =
-                 evalSub (updateEnv (updateEnv NumTerm.var spec.uVar su) spec.vVar sv) ρ L spec.aTerm :=
-               evalSub_congr_maxVar _ _ ρ L spec.aTerm fun y hy => by
-                 rw [updateEnv_ne _ _ (by have := spec.aTerm_fresh; omega),
-                     updateEnv_ne _ _ (by have := spec.aTerm_fresh; omega),
-                     updateEnv_ne _ _ (by dsimp only [idxVar, VLFuncGraphSpec.maxNumVar]; omega),
-                     updateEnv_ne _ _ (by have := spec.aTerm_fresh; omega),
-                     updateEnv_ne _ _ (by have := spec.aTerm_fresh; omega)]
-             have huv1 : evalSub (updateEnv (updateEnv NumTerm.var spec.uVar su) spec.vVar sv) ρ L uvTerm =
-                 uvTerm.evalLen ρ L := by
-               have ha0 := evalSub_congr_maxVar (updateEnv (updateEnv NumTerm.var spec.uVar su) spec.vVar sv)
-                 NumTerm.var ρ L spec.aTerm fun y hy => by
-                   have := spec.aTerm_fresh; rw [updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega)]
-               have hu_ne_u : u ≠ spec.uVar := by dsimp only [VLFuncGraphSpec.maxNumVar] at hu; omega
-               have hu_ne_v : u ≠ spec.vVar := by dsimp only [VLFuncGraphSpec.maxNumVar] at hu; omega
-               have hv_ne_u : v ≠ spec.uVar := by dsimp only [VLFuncGraphSpec.maxNumVar] at hv; omega
-               have hv_ne_v : v ≠ spec.vVar := by dsimp only [VLFuncGraphSpec.maxNumVar] at hv; omega
-               show (updateEnv (updateEnv NumTerm.var spec.uVar su) spec.vVar sv u).evalLen ρ L *
-                   evalSub (updateEnv (updateEnv NumTerm.var spec.uVar su) spec.vVar sv) ρ L spec.aTerm +
-                   (updateEnv (updateEnv NumTerm.var spec.uVar su) spec.vVar sv v).evalLen ρ L =
-                 ρ u * spec.aTerm.evalLen ρ L + ρ v
-               rw [ha0, updateEnv_ne _ sv hu_ne_v, updateEnv_ne _ su hu_ne_u,
-                   updateEnv_ne _ sv hv_ne_v, updateEnv_ne _ su hv_ne_u]; rfl
-             let envL := updateEnv (updateEnv (updateEnv NumTerm.var idxVar uvTerm) spec.uVar su) spec.vVar sv
-             let envR := updateEnv (updateEnv NumTerm.var spec.uVar su) spec.vVar sv
-             show (envL idxVar).evalLen ρ L =
-               (envL spec.uVar).evalLen ρ L * evalSub envL ρ L spec.aTerm + (envL spec.vVar).evalLen ρ L ↔
-               evalSub envR ρ L uvTerm =
-               (envR spec.uVar).evalLen ρ L * evalSub envR ρ L spec.aTerm + (envR spec.vVar).evalLen ρ L
-             dsimp only [envL, envR]
-             rw [ha1, huv1, updateEnv_ne _ sv hidx_ne_v, updateEnv_ne _ su hidx_ne_u, updateEnv_same,
-                 updateEnv_ne _ sv spec.vars_distinct, updateEnv_same, updateEnv_same,
-                 updateEnv_ne _ sv spec.vars_distinct, updateEnv_same, updateEnv_same],
-            sameArithShapeEnv_self [] spec.step _ _ fun y hy ρ L _ => by
+          ⟨fun ρ L _ => by
+            rw [evalSub_upd2_fresh idxVar spec.uVar (by dsimp only [idxVar, VLFuncGraphSpec.maxNumVar]; omega) ha_uv.1,
+                evalSub_upd_fresh_s spec.uVar ha_uv.1],
+           fun sv => ⟨shape_eq_add_mul
+             (fun ρ L _ => by
+               have h1R := huv_upd (updateEnv (updateEnv NumTerm.var spec.uVar su) spec.vVar sv) ρ L
+                 (by rw [updateEnv_ne _ sv hu_ne_v, updateEnv_ne _ su hu_ne_u])
+                 (by rw [updateEnv_ne _ sv hv_ne_v, updateEnv_ne _ su hv_ne_u])
+                 (fun y hy => by
+                   have := spec.aTerm_fresh
+                   rw [updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega)])
+               simpa [evalSub, updateEnv, hidx_ne_v, hidx_ne_u] using h1R.symm)
+             (fun _ _ _ => by simp [evalSub, updateEnv, spec.vars_distinct])
+             (fun ρ L _ => by
+               rw [evalSub_upd_fresh_s spec.vVar ha_uv.2, evalSub_upd_fresh_s spec.uVar ha_uv.1,
+                   evalSub_upd_fresh_s idxVar (by dsimp only [idxVar, VLFuncGraphSpec.maxNumVar]; omega),
+                   evalSub_upd_fresh_s spec.vVar ha_uv.2, evalSub_upd_fresh_s spec.uVar ha_uv.1])
+             (fun _ _ _ => by simp [evalSub, updateEnv]),
+            sameArithShapeEnv_self [] spec.step _ _ fun y _ ρ L _ => by
               rcases Decidable.em (y = spec.vVar) with rfl | hyv
               · simp [updateEnv]
               · rcases Decidable.em (y = spec.uVar) with rfl | hyu
                 · simp [updateEnv, hyv]
-                · have hyi : y ≠ idxVar := by
-                    dsimp only [idxVar, VLFuncGraphSpec.maxNumVar]; omega
+                · have hyi : y ≠ idxVar := by dsimp only [idxVar, VLFuncGraphSpec.maxNumVar]; omega
                   simp [updateEnv, hyv, hyu, hyi]⟩⟩⟩
     refine v0BAllUse idxVar (.mul spec.aTerm spec.aTerm) uvTerm _ (.iff (.mem uvTerm E) ePsiAt)
       hshape_e (v0W (v0_pair_lt (.var u) (.var v) spec.aTerm spec.aTerm) (by v0m) (by v0m)) ?_
+    have hshape_u : ∀ u', spec.maxNumVar < u' →
+        SameArithShapeEnv [] (updateEnv NumTerm.var spec.uVar (.var u')) NumTerm.var
+          (.bEx spec.vVar spec.aTerm
+            (.and (.eq uvTerm (.add (.mul (.var spec.uVar) spec.aTerm) (.var spec.vVar))) spec.step))
+          (.bEx spec.vVar spec.aTerm
+            (.and (.eq uvTerm (.add (.mul (.var u') spec.aTerm) (.var spec.vVar)))
+              (spec.step.substNum spec.uVar (.var u')))) := fun u' hu' =>
+      ⟨fun ρ L _ => evalSub_upd_fresh spec.uVar ha_uv.1 (.var u') ρ L, fun sv =>
+        ⟨shape_eq_add_mul
+          (fun ρ L _ => by
+            rw [huv_upd (updateEnv (updateEnv NumTerm.var spec.uVar (.var u')) spec.vVar sv) ρ L
+                (by rw [updateEnv_ne _ sv hu_ne_v, updateEnv_ne _ _ hu_ne_u])
+                (by rw [updateEnv_ne _ sv hv_ne_v, updateEnv_ne _ _ hv_ne_u])
+                (fun y hy => by
+                  have := spec.aTerm_fresh
+                  rw [updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega)]),
+                huv_upd (updateEnv NumTerm.var spec.vVar sv) ρ L
+                (by rw [updateEnv_ne _ sv hu_ne_v]) (by rw [updateEnv_ne _ sv hv_ne_v])
+                (fun y hy => by have := spec.aTerm_fresh; rw [updateEnv_ne _ _ (by omega)])])
+          (fun _ _ _ => by
+            have hu'v : u' ≠ spec.vVar := by dsimp only [VLFuncGraphSpec.maxNumVar] at hu'; omega
+            simp [evalSub, updateEnv, spec.vars_distinct, hu'v])
+          (fun ρ L _ => by
+            rw [evalSub_upd2_fresh spec.uVar spec.vVar ha_uv.1 ha_uv.2,
+                evalSub_upd_fresh_s spec.vVar ha_uv.2])
+          (fun _ _ _ => by simp [evalSub, updateEnv]),
+         by
+           have hu'v : u' ≠ spec.vVar := by dsimp only [VLFuncGraphSpec.maxNumVar] at hu'; omega
+           have hsub := sameArithShapeEnv_substVar (A := []) spec.uVar u' spec.step
+             (updateEnv NumTerm.var spec.vVar sv)
+           rw [updateEnv_ne _ _ hu'v, updateEnv_swap_term (Ne.symm spec.vars_distinct)] at hsub
+           exact hsub⟩⟩
+    have hshape_v : ∀ u' v', spec.maxNumVar < u' → spec.maxNumVar < v' →
+        SameArithShapeEnv [] (updateEnv NumTerm.var spec.vVar (.var v')) NumTerm.var
+          (.and (.eq uvTerm (.add (.mul (.var u') spec.aTerm) (.var spec.vVar)))
+            (spec.step.substNum spec.uVar (.var u')))
+          (.and (.eq uvTerm (.add (.mul (.var u') spec.aTerm) (.var v'))) (spec.stepAt u' v')) :=
+      fun u' v' hu' _ =>
+      ⟨shape_eq_add_mul
+        (fun ρ L _ => huv_upd (updateEnv NumTerm.var spec.vVar (.var v')) ρ L
+          (by rw [updateEnv_ne _ _ hu_ne_v]) (by rw [updateEnv_ne _ _ hv_ne_v])
+          (fun y hy => by have := spec.aTerm_fresh; rw [updateEnv_ne _ _ (by omega)]))
+        (fun _ _ _ => by
+          have hu'v : u' ≠ spec.vVar := by dsimp only [VLFuncGraphSpec.maxNumVar] at hu'; omega
+          simp [evalSub, updateEnv, hu'v])
+        (fun ρ L _ => evalSub_upd_fresh spec.vVar ha_uv.2 (.var v') ρ L)
+        (fun _ _ _ => by simp [evalSub, updateEnv]),
+       sameArithShapeEnv_substVar (A := []) spec.vVar v' (spec.step.substNum spec.uVar (.var u')) NumTerm.var⟩
     -- Show `ePsiAt ↔ spec.stepAt u v`.
     have heq : V0ExtProof [.lt (.var u) spec.aTerm, .lt (.var v) spec.aTerm]
         [ePsiAt.iff (spec.stepAt u v)] := by
@@ -987,55 +1128,10 @@ def vl_det_func_path (spec : VLFuncGraphSpec) (Y : Nat) (hY : spec.hasStrVar Y =
           (fun u' => .bEx spec.vVar spec.aTerm
             (.and (.eq uvTerm (.add (.mul (.var u') spec.aTerm) (.var spec.vVar)))
               (spec.step.substNum spec.uVar (.var u'))))
-          (fun u' hu' => ⟨fun ρ L _ => evalSub_upd_fresh spec.uVar (t := spec.aTerm)
-              (by have := spec.aTerm_fresh; omega) (.var u') ρ L,
-            fun sv => ⟨fun ρ L _ => by
-              have h1L := huv_upd (updateEnv (updateEnv NumTerm.var spec.uVar (.var u')) spec.vVar sv) ρ L
-                (by rw [updateEnv_ne _ sv hu_ne_v, updateEnv_ne _ _ hu_ne_u])
-                (by rw [updateEnv_ne _ sv hv_ne_v, updateEnv_ne _ _ hv_ne_u])
-                (fun y hy => by have := spec.aTerm_fresh; rw [updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega)])
-              have h1R := huv_upd (updateEnv NumTerm.var spec.vVar sv) ρ L
-                (by rw [updateEnv_ne _ sv hu_ne_v])
-                (by rw [updateEnv_ne _ sv hv_ne_v])
-                (fun y hy => by have := spec.aTerm_fresh; rw [updateEnv_ne _ _ (by omega)])
-              have h2 := evalSub_congr_maxVar (updateEnv (updateEnv NumTerm.var spec.uVar (.var u')) spec.vVar sv)
-                (updateEnv NumTerm.var spec.vVar sv) ρ L spec.aTerm fun y hy => by
-                  have := spec.aTerm_fresh
-                  rw [updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega)]
-              have hu'v : u' ≠ spec.vVar := by dsimp only [VLFuncGraphSpec.maxNumVar] at hu hv; omega
-              show evalSub (updateEnv (updateEnv NumTerm.var spec.uVar (.var u')) spec.vVar sv) ρ L uvTerm =
-                (updateEnv (updateEnv NumTerm.var spec.uVar (.var u')) spec.vVar sv spec.uVar).evalLen ρ L *
-                  evalSub (updateEnv (updateEnv NumTerm.var spec.uVar (.var u')) spec.vVar sv) ρ L spec.aTerm +
-                  (updateEnv (updateEnv NumTerm.var spec.uVar (.var u')) spec.vVar sv spec.vVar).evalLen ρ L ↔
-                evalSub (updateEnv NumTerm.var spec.vVar sv) ρ L uvTerm =
-                (updateEnv NumTerm.var spec.vVar sv u').evalLen ρ L *
-                  evalSub (updateEnv NumTerm.var spec.vVar sv) ρ L spec.aTerm +
-                  (updateEnv NumTerm.var spec.vVar sv spec.vVar).evalLen ρ L
-              rw [h1L, h1R, h2, updateEnv_ne _ sv spec.vars_distinct, updateEnv_same, updateEnv_same,
-                  updateEnv_same, updateEnv_ne _ sv hu'v],
-             by
-               have hu'v : u' ≠ spec.vVar := by dsimp only [VLFuncGraphSpec.maxNumVar] at hu hv; omega
-               have hsub := sameArithShapeEnv_substVar (A := []) spec.uVar u' spec.step
-                 (updateEnv NumTerm.var spec.vVar sv)
-               rw [updateEnv_ne _ _ hu'v, updateEnv_swap_term (Ne.symm spec.vars_distinct)] at hsub
-               exact hsub⟩⟩)
+          (fun u' hu' => hshape_u u' (by omega))
           (fun u' hu' => v0SwapL _ _ (v0BExElimBnd spec.vVar spec.aTerm _ (max u' (max u v))
             (fun v' => .and (.eq uvTerm (.add (.mul (.var u') spec.aTerm) (.var v'))) (spec.stepAt u' v'))
-            (fun v' hv' => ⟨fun ρ L _ => by
-                have h1 := huv_upd (updateEnv NumTerm.var spec.vVar (.var v')) ρ L
-                  (by rw [updateEnv_ne _ _ hu_ne_v]) (by rw [updateEnv_ne _ _ hv_ne_v])
-                  (fun y hy => by have := spec.aTerm_fresh; rw [updateEnv_ne _ _ (by omega)])
-                have h2 := evalSub_upd_fresh spec.vVar (t := spec.aTerm)
-                  (by have := spec.aTerm_fresh; omega) (.var v') ρ L
-                have hu'v : u' ≠ spec.vVar := by dsimp only [VLFuncGraphSpec.maxNumVar] at hu hv; omega
-                show evalSub (updateEnv NumTerm.var spec.vVar (.var v')) ρ L uvTerm =
-                  (updateEnv NumTerm.var spec.vVar (.var v') u').evalLen ρ L *
-                    evalSub (updateEnv NumTerm.var spec.vVar (.var v')) ρ L spec.aTerm +
-                    (updateEnv NumTerm.var spec.vVar (.var v') spec.vVar).evalLen ρ L ↔
-                  uvTerm.evalLen ρ L = ρ u' * spec.aTerm.evalLen ρ L + ρ v'
-                rw [h1, h2, updateEnv_ne _ _ hu'v, updateEnv_same]; rfl,
-              sameArithShapeEnv_substVar (A := []) spec.vVar v'
-                (spec.step.substNum spec.uVar (.var u')) NumTerm.var⟩)
+            (fun v' hv' => hshape_v u' v' (by omega) (by omega))
             (fun v' hv' => v0SwapL _ _ (v0AndL _ _
               (v0Cut1 (.eq (.add (.mul (.var u') spec.aTerm) (.var v')) uvTerm)
                 (v0Arith1 (.eq uvTerm (.add (.mul (.var u') spec.aTerm) (.var v')))
@@ -1049,53 +1145,11 @@ def vl_det_func_path (spec : VLFuncGraphSpec) (Y : Nat) (hY : spec.hasStrVar Y =
           (.bEx spec.vVar spec.aTerm
             (.and (.eq uvTerm (.add (.mul (.var u) spec.aTerm) (.var spec.vVar)))
               (spec.step.substNum spec.uVar (.var u))))
-          ⟨fun ρ L _ => evalSub_upd_fresh spec.uVar (t := spec.aTerm)
-            (by have := spec.aTerm_fresh; omega) (.var u) ρ L,
-           fun sv => ⟨fun ρ L _ => by
-             have h1L := huv_upd (updateEnv (updateEnv NumTerm.var spec.uVar (.var u)) spec.vVar sv) ρ L
-               (by rw [updateEnv_ne _ sv hu_ne_v, updateEnv_ne _ _ hu_ne_u])
-               (by rw [updateEnv_ne _ sv hv_ne_v, updateEnv_ne _ _ hv_ne_u])
-               (fun y hy => by have := spec.aTerm_fresh; rw [updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega)])
-             have h1R := huv_upd (updateEnv NumTerm.var spec.vVar sv) ρ L
-               (by rw [updateEnv_ne _ sv hu_ne_v])
-               (by rw [updateEnv_ne _ sv hv_ne_v])
-               (fun y hy => by have := spec.aTerm_fresh; rw [updateEnv_ne _ _ (by omega)])
-             have h2 := evalSub_congr_maxVar (updateEnv (updateEnv NumTerm.var spec.uVar (.var u)) spec.vVar sv)
-               (updateEnv NumTerm.var spec.vVar sv) ρ L spec.aTerm fun y hy => by
-                 have := spec.aTerm_fresh
-                 rw [updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega)]
-             show evalSub (updateEnv (updateEnv NumTerm.var spec.uVar (.var u)) spec.vVar sv) ρ L uvTerm =
-               (updateEnv (updateEnv NumTerm.var spec.uVar (.var u)) spec.vVar sv spec.uVar).evalLen ρ L *
-                 evalSub (updateEnv (updateEnv NumTerm.var spec.uVar (.var u)) spec.vVar sv) ρ L spec.aTerm +
-                 (updateEnv (updateEnv NumTerm.var spec.uVar (.var u)) spec.vVar sv spec.vVar).evalLen ρ L ↔
-               evalSub (updateEnv NumTerm.var spec.vVar sv) ρ L uvTerm =
-               (updateEnv NumTerm.var spec.vVar sv u).evalLen ρ L *
-                 evalSub (updateEnv NumTerm.var spec.vVar sv) ρ L spec.aTerm +
-                 (updateEnv NumTerm.var spec.vVar sv spec.vVar).evalLen ρ L
-             rw [h1L, h1R, h2, updateEnv_ne _ sv spec.vars_distinct, updateEnv_same, updateEnv_same,
-                 updateEnv_same, updateEnv_ne _ sv hu_ne_v],
-            by
-              have hsub := sameArithShapeEnv_substVar (A := []) spec.uVar u spec.step
-                (updateEnv NumTerm.var spec.vVar sv)
-              rw [updateEnv_ne _ _ hu_ne_v, updateEnv_swap_term (Ne.symm spec.vars_distinct)] at hsub
-              exact hsub⟩⟩
+          (hshape_u u huM)
           (v0W (.ax (.lt (.var u) spec.aTerm)) (by v0m) (by v0m))
           (v0BExWit spec.vVar spec.aTerm (.var v) _
-            (.and (.eq uvTerm uvTerm) (spec.stepAt u v))
-            ⟨fun ρ L _ => by
-              have h1 := huv_upd (updateEnv NumTerm.var spec.vVar (.var v)) ρ L
-                (by rw [updateEnv_ne _ _ hu_ne_v]) (by rw [updateEnv_ne _ _ hv_ne_v])
-                (fun y hy => by have := spec.aTerm_fresh; rw [updateEnv_ne _ _ (by omega)])
-              have h2 := evalSub_upd_fresh spec.vVar (t := spec.aTerm)
-                (by have := spec.aTerm_fresh; omega) (.var v) ρ L
-              show evalSub (updateEnv NumTerm.var spec.vVar (.var v)) ρ L uvTerm =
-                (updateEnv NumTerm.var spec.vVar (.var v) u).evalLen ρ L *
-                  evalSub (updateEnv NumTerm.var spec.vVar (.var v)) ρ L spec.aTerm +
-                  (updateEnv NumTerm.var spec.vVar (.var v) spec.vVar).evalLen ρ L ↔
-                uvTerm.evalLen ρ L = uvTerm.evalLen ρ L
-              rw [h1, h2, updateEnv_ne _ _ hu_ne_v, updateEnv_same]; rfl,
-             sameArithShapeEnv_substVar (A := []) spec.vVar v
-               (spec.step.substNum spec.uVar (.var u)) NumTerm.var⟩
+            (.and (.eq uvTerm (.add (.mul (.var u) spec.aTerm) (.var v))) (spec.stepAt u v))
+            (hshape_v u v huM hvM)
             (v0W (.ax (.lt (.var v) spec.aTerm)) (by v0m) (by v0m))
             (.andR _ _ (v0WL (v0ArithTrue (.eq uvTerm uvTerm) rfl fun _ _ => by simp [satArithAtom]) (by v0m))
               (v0W (.ax (spec.stepAt u v)) (by v0m) (by v0m))))
@@ -1109,6 +1163,14 @@ def vl_det_func_path (spec : VLFuncGraphSpec) (Y : Nat) (hY : spec.hasStrVar Y =
     have huM : spec.maxNumVar < u := by omega
     have hvM : spec.maxNumVar < v := by omega
     let wVar := max spec.aTerm.maxVar (max (NumTerm.var u).maxVar (NumTerm.var v).maxVar) + 1
+    have hshape_w : ∀ w,
+        SameArithShapeEnv [] (updateEnv NumTerm.var wVar (.var w)) NumTerm.var
+          (.neg (.mem (.add (.mul (.var u) spec.aTerm) (.var wVar)) E))
+          (.neg (.mem (.add (.mul (.var u) spec.aTerm) (.var w)) E)) := fun w =>
+      shape_mem_add_mul
+        (fun _ _ _ => by simp [evalSub, updateEnv, show u ≠ wVar by dsimp only [wVar, NumTerm.maxVar]; omega])
+        (fun ρ L _ => evalSub_upd_fresh wVar (t := spec.aTerm) (by dsimp only [wVar]; omega) (.var w) ρ L)
+        (fun _ _ _ => by simp [evalSub, updateEnv])
     refine v0IffR _ _ ?_ ?_
     · dsimp only [detEdgeForm]
       refine .orL _ _
@@ -1139,14 +1201,7 @@ def vl_det_func_path (spec : VLFuncGraphSpec) (Y : Nat) (hY : spec.hasStrVar Y =
         (.neg (.mem (.add (.mul (.var u) spec.aTerm) (.var wVar)) E)),
         .lt (.var w) spec.aTerm, .mem (.add (.mul (.var u) spec.aTerm) (.var w)) E]) ?_ (by v0m)
       refine v0BAllUse wVar spec.aTerm (.var w) _ (.neg (.mem (.add (.mul (.var u) spec.aTerm) (.var w)) E))
-        ⟨rfl, fun ρ L _ => by
-          have ha := evalSub_upd_fresh wVar (t := spec.aTerm) (by dsimp only [wVar]; omega) (.var w) ρ L
-          have huw : u ≠ wVar := by dsimp only [wVar, NumTerm.maxVar]; omega
-          show (updateEnv NumTerm.var wVar (.var w) u).evalLen ρ L *
-              evalSub (updateEnv NumTerm.var wVar (.var w)) ρ L spec.aTerm +
-              (updateEnv NumTerm.var wVar (.var w) wVar).evalLen ρ L =
-            ρ u * spec.aTerm.evalLen ρ L + ρ w
-          rw [ha, updateEnv_ne _ _ huw, updateEnv_same]; rfl⟩
+        (hshape_w w)
         (v0W (.ax (.lt (.var w) spec.aTerm)) (by v0m) (by v0m))
         (.negL _ (v0W (.ax (.mem (.add (.mul (.var u) spec.aTerm) (.var w)) E)) (by v0m) (by v0m)))
     · dsimp only [detEdgeForm]
@@ -1156,14 +1211,7 @@ def vl_det_func_path (spec : VLFuncGraphSpec) (Y : Nat) (hY : spec.hasStrVar Y =
           (v0W (.ax (spec.stepAt u v)) (by v0m) (by v0m))) ?_)
       refine v0BAllIntroBnd wVar (.var v) _ (max wVar (max u v))
         (fun w => .neg (.mem (.add (.mul (.var u) spec.aTerm) (.var w)) E))
-        (fun w _ => ⟨rfl, fun ρ L _ => by
-          have ha := evalSub_upd_fresh wVar (t := spec.aTerm) (by dsimp only [wVar]; omega) (.var w) ρ L
-          have huw : u ≠ wVar := by dsimp only [wVar, NumTerm.maxVar]; omega
-          show (updateEnv NumTerm.var wVar (.var w) u).evalLen ρ L *
-              evalSub (updateEnv NumTerm.var wVar (.var w)) ρ L spec.aTerm +
-              (updateEnv NumTerm.var wVar (.var w) wVar).evalLen ρ L =
-            ρ u * spec.aTerm.evalLen ρ L + ρ w
-          rw [ha, updateEnv_ne _ _ huw, updateEnv_same]; rfl⟩)
+        (fun w _ => hshape_w w)
         (fun w hw => .negR _ ?_)
       have hwM : spec.maxNumVar + 1 < w := by omega
       refine v0Cut1 (.lt (.var w) spec.aTerm)
@@ -1199,95 +1247,14 @@ def vl_det_func_path (spec : VLFuncGraphSpec) (Y : Nat) (hY : spec.hasStrVar Y =
         (.iff (.mem (.add (.mul (.add (.var t) .one) spec.aTerm) (.var spec.vVar)) P)
           (.bEx spec.uVar spec.aTerm
             (.and (.mem (.add (.mul (.var t) spec.aTerm) (.var spec.uVar)) P) spec.step))))
-      (fun t ht => ⟨fun ρ L _ => evalSub_upd_fresh t1 (t := spec.aTerm)
-          (by dsimp only [t1, VLFuncGraphSpec.maxNumVar]; omega) (.var t) ρ L,
-        fun sv => sameArithShapeEnv_iff
-          ⟨rfl, fun ρ L _ => by
-            have ha := evalSub_congr_maxVar (updateEnv (updateEnv NumTerm.var t1 (.var t)) spec.vVar sv)
-              (updateEnv NumTerm.var spec.vVar sv) ρ L spec.aTerm fun y hy => by
-                have := spec.aTerm_fresh
-                rw [updateEnv_ne _ _ (by omega),
-                    updateEnv_ne _ _ (by dsimp only [t1, VLFuncGraphSpec.maxNumVar]; omega),
-                    updateEnv_ne _ _ (by omega)]
-            have ht1v : t1 ≠ spec.vVar := by dsimp only [t1, VLFuncGraphSpec.maxNumVar]; omega
-            have htv : t ≠ spec.vVar := by dsimp only [t1, VLFuncGraphSpec.maxNumVar] at ht; omega
-            show ((updateEnv (updateEnv NumTerm.var t1 (.var t)) spec.vVar sv t1).evalLen ρ L + 1) *
-                evalSub (updateEnv (updateEnv NumTerm.var t1 (.var t)) spec.vVar sv) ρ L spec.aTerm +
-                (updateEnv (updateEnv NumTerm.var t1 (.var t)) spec.vVar sv spec.vVar).evalLen ρ L =
-              ((updateEnv NumTerm.var spec.vVar sv t).evalLen ρ L + 1) *
-                evalSub (updateEnv NumTerm.var spec.vVar sv) ρ L spec.aTerm +
-                (updateEnv NumTerm.var spec.vVar sv spec.vVar).evalLen ρ L
-            rw [ha, updateEnv_ne _ sv ht1v, updateEnv_same, updateEnv_same, updateEnv_same,
-                updateEnv_ne _ sv htv]⟩
-          ⟨fun ρ L _ => evalSub_congr_maxVar _ _ ρ L spec.aTerm fun y hy => by
-              have := spec.aTerm_fresh
-              rw [updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by dsimp only [t1, VLFuncGraphSpec.maxNumVar]; omega),
-                  updateEnv_ne _ _ (by omega)],
-           fun su => ⟨⟨rfl, fun ρ L _ => by
-              have ha := evalSub_congr_maxVar
-                (updateEnv (updateEnv (updateEnv NumTerm.var t1 (.var t)) spec.vVar sv) spec.uVar su)
-                (updateEnv (updateEnv NumTerm.var spec.vVar sv) spec.uVar su) ρ L spec.aTerm fun y hy => by
-                have := spec.aTerm_fresh
-                rw [updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega),
-                    updateEnv_ne _ _ (by dsimp only [t1, VLFuncGraphSpec.maxNumVar]; omega),
-                    updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega)]
-              have ht1u : t1 ≠ spec.uVar := by dsimp only [t1, VLFuncGraphSpec.maxNumVar]; omega
-              have ht1v : t1 ≠ spec.vVar := by dsimp only [t1, VLFuncGraphSpec.maxNumVar]; omega
-              have htu : t ≠ spec.uVar := by dsimp only [t1, VLFuncGraphSpec.maxNumVar] at ht; omega
-              have htv : t ≠ spec.vVar := by dsimp only [t1, VLFuncGraphSpec.maxNumVar] at ht; omega
-              let envL := updateEnv (updateEnv (updateEnv NumTerm.var t1 (.var t)) spec.vVar sv) spec.uVar su
-              let envR := updateEnv (updateEnv NumTerm.var spec.vVar sv) spec.uVar su
-              show (envL t1).evalLen ρ L * evalSub envL ρ L spec.aTerm + (envL spec.uVar).evalLen ρ L =
-                (envR t).evalLen ρ L * evalSub envR ρ L spec.aTerm + (envR spec.uVar).evalLen ρ L
-              dsimp only [envL, envR]
-              rw [ha, updateEnv_ne _ su ht1u, updateEnv_ne _ sv ht1v, updateEnv_same, updateEnv_same,
-                  updateEnv_same, updateEnv_ne _ su htu, updateEnv_ne _ sv htv]⟩,
-            sameArithShapeEnv_self [] spec.step _ _ fun y hy ρ L _ => by
-              rcases Decidable.em (y = spec.uVar) with rfl | hyu
-              · simp [updateEnv]
-              · rcases Decidable.em (y = spec.vVar) with rfl | hyv
-                · simp [updateEnv, hyu]
-                · have hyt1 : y ≠ t1 := by dsimp only [t1, VLFuncGraphSpec.maxNumVar]; omega
-                  simp [updateEnv, hyu, hyv, hyt1]⟩⟩⟩)
+      (fun t ht => shape_funcPath_step_outer spec P t (by dsimp only [t1] at ht ⊢; omega))
       (fun t ht => v0BAllIntroBnd spec.vVar spec.aTerm _ (max t (max u0 (max t1 spec.maxNumVar)))
         (fun v => .iff (.mem (.add (.mul (.add (.var t) .one) spec.aTerm) (.var v)) P)
           (.bEx spec.uVar spec.aTerm
             (.and (.mem (.add (.mul (.var t) spec.aTerm) (.var spec.uVar)) P)
               (spec.step.substNum spec.vVar (.var v)))))
-        (fun v hv => sameArithShapeEnv_iff
-          ⟨rfl, fun ρ L _ => by
-            have ha := evalSub_upd_fresh spec.vVar (t := spec.aTerm)
-              (by have := spec.aTerm_fresh; omega) (.var v) ρ L
-            have htv : t ≠ spec.vVar := by dsimp only [t1, VLFuncGraphSpec.maxNumVar] at ht; omega
-            show ((updateEnv NumTerm.var spec.vVar (.var v) t).evalLen ρ L + 1) *
-                evalSub (updateEnv NumTerm.var spec.vVar (.var v)) ρ L spec.aTerm +
-                (updateEnv NumTerm.var spec.vVar (.var v) spec.vVar).evalLen ρ L =
-              (ρ t + 1) * spec.aTerm.evalLen ρ L + ρ v
-            rw [ha, updateEnv_ne _ _ htv, updateEnv_same]; rfl⟩
-          ⟨fun ρ L _ => evalSub_upd_fresh spec.vVar (t := spec.aTerm)
-              (by have := spec.aTerm_fresh; omega) (.var v) ρ L,
-           fun su => ⟨⟨rfl, fun ρ L _ => by
-              have ha := evalSub_congr_maxVar
-                (updateEnv (updateEnv NumTerm.var spec.vVar (.var v)) spec.uVar su)
-                (updateEnv NumTerm.var spec.uVar su) ρ L spec.aTerm fun y hy => by
-                have := spec.aTerm_fresh
-                rw [updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega)]
-              have htv : t ≠ spec.vVar := by dsimp only [t1, VLFuncGraphSpec.maxNumVar] at ht; omega
-              show (updateEnv (updateEnv NumTerm.var spec.vVar (.var v)) spec.uVar su t).evalLen ρ L *
-                  evalSub (updateEnv (updateEnv NumTerm.var spec.vVar (.var v)) spec.uVar su) ρ L spec.aTerm +
-                  (updateEnv (updateEnv NumTerm.var spec.vVar (.var v)) spec.uVar su spec.uVar).evalLen ρ L =
-                (updateEnv NumTerm.var spec.uVar su t).evalLen ρ L *
-                  evalSub (updateEnv NumTerm.var spec.uVar su) ρ L spec.aTerm +
-                  (updateEnv NumTerm.var spec.uVar su spec.uVar).evalLen ρ L
-              have htu : t ≠ spec.uVar := by dsimp only [t1, VLFuncGraphSpec.maxNumVar] at ht; omega
-              rw [ha, updateEnv_ne _ su htu, updateEnv_ne _ _ htv, updateEnv_same, updateEnv_same,
-                  updateEnv_ne _ su htu]⟩,
-            by
-              have hvu : v ≠ spec.uVar := by dsimp only [t1, VLFuncGraphSpec.maxNumVar] at hv; omega
-              have hsub := sameArithShapeEnv_substVar (A := []) spec.vVar v spec.step
-                (updateEnv NumTerm.var spec.uVar su)
-              rw [updateEnv_ne _ _ hvu, updateEnv_swap_term spec.vars_distinct] at hsub
-              exact hsub⟩⟩)
+        (fun v hv => shape_funcPath_step_inner spec P t v
+          (by dsimp only [t1] at ht ⊢; omega) (by dsimp only [t1] at hv ⊢; omega))
         (fun v hv => by
           -- Extract `P(t+1, v) ↔ ∃ u < a, P(t, u) ∧ detEdgeForm E a u v` from `pathForm`.
           let rhsPath : SigmaB0Form :=
@@ -1296,6 +1263,8 @@ def vl_det_func_path (spec : VLFuncGraphSpec) (Y : Nat) (hY : spec.hasStrVar Y =
           let rhsFunc : SigmaB0Form :=
             .bEx spec.uVar spec.aTerm (.and (.mem (.add (.mul (.var t) spec.aTerm) (.var spec.uVar)) P)
               (spec.step.substNum spec.vVar (.var v)))
+          have ha_gt : spec.aTerm.maxVar < t0 ∧ spec.aTerm.maxVar < v0 ∧ spec.aTerm.maxVar < u0 :=
+            ⟨by dsimp only [t0]; omega, by dsimp only [v0, t0]; omega, by dsimp only [u0, v0, t0]; omega⟩
           have hPstep : V0ExtProof
               [.bAll t0 spec.sTerm (.bAll v0 spec.aTerm
                 (.iff (.mem (.add (.mul (.add (.var t0) .one) spec.aTerm) (.var v0)) P)
@@ -1308,150 +1277,99 @@ def vl_det_func_path (spec : VLFuncGraphSpec) (Y : Nat) (hY : spec.hasStrVar Y =
                 (.bEx u0 spec.aTerm (.and (.mem (.add (.mul (.var t) spec.aTerm) (.var u0)) P)
                   (detEdgeForm E spec.aTerm (.var u0) (.var v0)))))
             refine v0BAllUse t0 spec.sTerm (.var t) _ midV
-              ⟨fun ρ L _ => evalSub_upd_fresh t0 (t := spec.aTerm) (by dsimp only [t0]; omega) (.var t) ρ L,
+              ⟨fun ρ L _ => evalSub_upd_fresh t0 ha_gt.1 (.var t) ρ L,
                fun sv => sameArithShapeEnv_iff
-                 ⟨rfl, fun ρ L _ => by
-                   have ha := evalSub_congr_maxVar
-                     (updateEnv (updateEnv NumTerm.var t0 (.var t)) v0 sv)
-                     (updateEnv NumTerm.var v0 sv) ρ L spec.aTerm fun y hy => by
-                     rw [updateEnv_ne _ _ (by dsimp only [v0, t0]; omega),
-                         updateEnv_ne _ _ (by dsimp only [t0]; omega),
-                         updateEnv_ne _ _ (by dsimp only [v0, t0]; omega)]
-                   have ht0v : t0 ≠ v0 := by dsimp only [v0]; omega
-                   have htv0 : t ≠ v0 := by omega
-                   show ((updateEnv (updateEnv NumTerm.var t0 (.var t)) v0 sv t0).evalLen ρ L + 1) *
-                       evalSub (updateEnv (updateEnv NumTerm.var t0 (.var t)) v0 sv) ρ L spec.aTerm +
-                       (updateEnv (updateEnv NumTerm.var t0 (.var t)) v0 sv v0).evalLen ρ L =
-                     ((updateEnv NumTerm.var v0 sv t).evalLen ρ L + 1) *
-                       evalSub (updateEnv NumTerm.var v0 sv) ρ L spec.aTerm +
-                       (updateEnv NumTerm.var v0 sv v0).evalLen ρ L
-                   rw [ha, updateEnv_ne _ sv ht0v, updateEnv_same, updateEnv_same, updateEnv_same,
-                       updateEnv_ne _ sv htv0]⟩
-                 ⟨fun ρ L _ => evalSub_congr_maxVar _ _ ρ L spec.aTerm fun y hy => by
-                    rw [updateEnv_ne _ _ (by dsimp only [v0, t0]; omega),
-                        updateEnv_ne _ _ (by dsimp only [t0]; omega),
-                        updateEnv_ne _ _ (by dsimp only [v0, t0]; omega)],
-                  fun su => ⟨⟨rfl, fun ρ L _ => by
-                    have ha := evalSub_congr_maxVar
-                      (updateEnv (updateEnv (updateEnv NumTerm.var t0 (.var t)) v0 sv) u0 su)
-                      (updateEnv (updateEnv NumTerm.var v0 sv) u0 su) ρ L spec.aTerm fun y hy => by
-                      rw [updateEnv_ne _ _ (by dsimp only [u0, v0, t0]; omega),
-                          updateEnv_ne _ _ (by dsimp only [v0, t0]; omega),
-                          updateEnv_ne _ _ (by dsimp only [t0]; omega),
-                          updateEnv_ne _ _ (by dsimp only [u0, v0, t0]; omega),
-                          updateEnv_ne _ _ (by dsimp only [v0, t0]; omega)]
-                    have ht0u : t0 ≠ u0 := by dsimp only [u0, v0]; omega
-                    have ht0v : t0 ≠ v0 := by dsimp only [v0]; omega
-                    have htu0 : t ≠ u0 := by omega
-                    have htv0 : t ≠ v0 := by omega
-                    show (updateEnv (updateEnv (updateEnv NumTerm.var t0 (.var t)) v0 sv) u0 su t0).evalLen ρ L *
-                        evalSub (updateEnv (updateEnv (updateEnv NumTerm.var t0 (.var t)) v0 sv) u0 su) ρ L spec.aTerm +
-                        (updateEnv (updateEnv (updateEnv NumTerm.var t0 (.var t)) v0 sv) u0 su u0).evalLen ρ L =
-                      (updateEnv (updateEnv NumTerm.var v0 sv) u0 su t).evalLen ρ L *
-                        evalSub (updateEnv (updateEnv NumTerm.var v0 sv) u0 su) ρ L spec.aTerm +
-                        (updateEnv (updateEnv NumTerm.var v0 sv) u0 su u0).evalLen ρ L
-                    rw [ha, updateEnv_ne _ su ht0u, updateEnv_ne _ sv ht0v, updateEnv_same, updateEnv_same,
-                        updateEnv_same, updateEnv_ne _ su htu0, updateEnv_ne _ sv htv0]⟩,
-                   sameArithShapeEnv_detEdge E _ _ spec.aTerm spec.aTerm (.var u0) (.var u0) (.var v0) (.var v0)
-                     (fun ρ L _ => evalSub_congr_maxVar _ _ ρ L spec.aTerm fun y hy => by
-                       rw [updateEnv_ne _ _ (by dsimp only [u0, v0, t0]; omega),
-                           updateEnv_ne _ _ (by dsimp only [v0, t0]; omega),
-                           updateEnv_ne _ _ (by dsimp only [t0]; omega),
-                           updateEnv_ne _ _ (by dsimp only [u0, v0, t0]; omega),
-                           updateEnv_ne _ _ (by dsimp only [v0, t0]; omega)])
-                     (fun ρ L _ => by simp [evalSub, updateEnv])
-                     (fun ρ L _ => by
-                       have hv0u0 : v0 ≠ u0 := by dsimp only [u0]; omega
-                       show (updateEnv (updateEnv (updateEnv NumTerm.var t0 (.var t)) v0 sv) u0 su v0).evalLen ρ L =
-                         (updateEnv (updateEnv NumTerm.var v0 sv) u0 su v0).evalLen ρ L
-                       rw [updateEnv_ne _ su hv0u0, updateEnv_same, updateEnv_ne _ su hv0u0, updateEnv_same])⟩⟩⟩
+                 (shape_mem_add_mul
+                   (fun _ _ _ => by
+                     simp [evalSub, updateEnv, show t0 ≠ v0 by dsimp only [v0]; omega, show t ≠ v0 by omega])
+                   (fun ρ L _ => by rw [evalSub_upd2_fresh t0 v0 ha_gt.1 ha_gt.2.1, evalSub_upd_fresh_s v0 ha_gt.2.1])
+                   (fun _ _ _ => by simp [evalSub, updateEnv]))
+                 ⟨fun ρ L _ => by rw [evalSub_upd2_fresh t0 v0 ha_gt.1 ha_gt.2.1, evalSub_upd_fresh_s v0 ha_gt.2.1],
+                  fun su =>
+                    ⟨shape_mem_add_mul
+                      (fun _ _ _ => by
+                        simp [evalSub, updateEnv,
+                          show t0 ≠ u0 by dsimp only [u0, v0]; omega,
+                          show t0 ≠ v0 by dsimp only [v0]; omega,
+                          show t ≠ u0 by omega, show t ≠ v0 by omega])
+                      (fun ρ L _ => by
+                        rw [evalSub_upd_fresh_s u0 ha_gt.2.2, evalSub_upd2_fresh t0 v0 ha_gt.1 ha_gt.2.1,
+                            evalSub_upd_fresh_s u0 ha_gt.2.2, evalSub_upd_fresh_s v0 ha_gt.2.1])
+                      (fun _ _ _ => by simp [evalSub, updateEnv]),
+                     sameArithShapeEnv_detEdge E _ _ spec.aTerm spec.aTerm (.var u0) (.var u0) (.var v0) (.var v0)
+                       (fun ρ L _ => by
+                         rw [evalSub_upd_fresh_s u0 ha_gt.2.2, evalSub_upd2_fresh t0 v0 ha_gt.1 ha_gt.2.1,
+                             evalSub_upd_fresh_s u0 ha_gt.2.2, evalSub_upd_fresh_s v0 ha_gt.2.1])
+                       (fun _ _ _ => by simp [evalSub, updateEnv])
+                       (fun _ _ _ => by simp [evalSub, updateEnv, show v0 ≠ u0 by dsimp only [u0]; omega])⟩⟩⟩
               (v0W (.ax (.lt (.var t) spec.sTerm)) (by v0m) (by v0m)) ?_
             refine v0BAllUse v0 spec.aTerm (.var v) _
               (SigmaB0Form.iff (.mem (.add (.mul (.add (.var t) .one) spec.aTerm) (.var v)) P) rhsPath)
               (sameArithShapeEnv_iff
-                ⟨rfl, fun ρ L _ => by
-                  have ha := evalSub_upd_fresh v0 (t := spec.aTerm) (by dsimp only [v0, t0]; omega) (.var v) ρ L
-                  have htv0 : t ≠ v0 := by omega
-                  show ((updateEnv NumTerm.var v0 (.var v) t).evalLen ρ L + 1) *
-                      evalSub (updateEnv NumTerm.var v0 (.var v)) ρ L spec.aTerm +
-                      (updateEnv NumTerm.var v0 (.var v) v0).evalLen ρ L =
-                    (ρ t + 1) * spec.aTerm.evalLen ρ L + ρ v
-                  rw [ha, updateEnv_ne _ _ htv0, updateEnv_same]; rfl⟩
-                ⟨fun ρ L _ => evalSub_upd_fresh v0 (t := spec.aTerm) (by dsimp only [v0, t0]; omega) (.var v) ρ L,
-                 fun su => ⟨⟨rfl, fun ρ L _ => by
-                   have ha := evalSub_congr_maxVar
-                     (updateEnv (updateEnv NumTerm.var v0 (.var v)) u0 su)
-                     (updateEnv NumTerm.var u0 su) ρ L spec.aTerm fun y hy => by
-                     rw [updateEnv_ne _ _ (by dsimp only [u0, v0, t0]; omega),
-                         updateEnv_ne _ _ (by dsimp only [v0, t0]; omega),
-                         updateEnv_ne _ _ (by dsimp only [u0, v0, t0]; omega)]
-                   have htv0 : t ≠ v0 := by omega
-                   have htu0 : t ≠ u0 := by omega
-                   show (updateEnv (updateEnv NumTerm.var v0 (.var v)) u0 su t).evalLen ρ L *
-                       evalSub (updateEnv (updateEnv NumTerm.var v0 (.var v)) u0 su) ρ L spec.aTerm +
-                       (updateEnv (updateEnv NumTerm.var v0 (.var v)) u0 su u0).evalLen ρ L =
-                     (updateEnv NumTerm.var u0 su t).evalLen ρ L *
-                       evalSub (updateEnv NumTerm.var u0 su) ρ L spec.aTerm +
-                       (updateEnv NumTerm.var u0 su u0).evalLen ρ L
-                   rw [ha, updateEnv_ne _ su htu0, updateEnv_ne _ _ htv0, updateEnv_same, updateEnv_same,
-                       updateEnv_ne _ su htu0]⟩,
+                (shape_mem_add_mul
+                  (fun _ _ _ => by simp [evalSub, updateEnv, show t ≠ v0 by omega])
+                  (fun ρ L _ => evalSub_upd_fresh v0 ha_gt.2.1 (.var v) ρ L)
+                  (fun _ _ _ => by simp [evalSub, updateEnv]))
+                ⟨fun ρ L _ => evalSub_upd_fresh v0 ha_gt.2.1 (.var v) ρ L,
+                 fun su => ⟨shape_mem_add_mul
+                   (fun _ _ _ => by simp [evalSub, updateEnv, show t ≠ u0 by omega, show t ≠ v0 by omega])
+                   (fun ρ L _ => by
+                     rw [evalSub_upd2_fresh v0 u0 ha_gt.2.1 ha_gt.2.2, evalSub_upd_fresh_s u0 ha_gt.2.2])
+                   (fun _ _ _ => by simp [evalSub, updateEnv]),
                   sameArithShapeEnv_detEdge E _ _ spec.aTerm spec.aTerm (.var u0) (.var u0) (.var v0) (.var v)
-                    (fun ρ L _ => evalSub_congr_maxVar _ _ ρ L spec.aTerm fun y hy => by
-                      rw [updateEnv_ne _ _ (by dsimp only [u0, v0, t0]; omega),
-                          updateEnv_ne _ _ (by dsimp only [v0, t0]; omega),
-                          updateEnv_ne _ _ (by dsimp only [u0, v0, t0]; omega)])
-                    (fun ρ L _ => by simp [evalSub, updateEnv])
                     (fun ρ L _ => by
-                      have hv_u0 : v ≠ u0 := by omega
-                      have hv0_u0 : v0 ≠ u0 := by dsimp only [u0]; omega
-                      show (updateEnv (updateEnv NumTerm.var v0 (.var v)) u0 su v0).evalLen ρ L =
-                        (updateEnv NumTerm.var u0 su v).evalLen ρ L
-                      rw [updateEnv_ne _ su hv0_u0, updateEnv_same, updateEnv_ne _ su hv_u0])⟩⟩)
+                      rw [evalSub_upd2_fresh v0 u0 ha_gt.2.1 ha_gt.2.2, evalSub_upd_fresh_s u0 ha_gt.2.2])
+                    (fun _ _ _ => by simp [evalSub, updateEnv])
+                    (fun _ _ _ => by
+                      simp [evalSub, updateEnv, show v0 ≠ u0 by dsimp only [u0]; omega, show v ≠ u0 by omega])⟩⟩)
               (v0W (.ax (.lt (.var v) spec.aTerm)) (by v0m) (by v0m))
               (v0W (.ax (SigmaB0Form.iff (.mem (.add (.mul (.add (.var t) .one) spec.aTerm) (.var v)) P) rhsPath))
                 (by v0m) (by v0m))
           -- Now prove `rhsPath ↔ rhsFunc` using `hDet_iff`!
           have hrhs_iff : V0ExtProof [eDef, .lt (.var v) spec.aTerm] [rhsPath.iff rhsFunc] := by
+            have hsh_path : ∀ u,
+                SameArithShapeEnv [] (updateEnv NumTerm.var u0 (.var u)) NumTerm.var
+                  (.and (.mem (.add (.mul (.var t) spec.aTerm) (.var u0)) P)
+                    (detEdgeForm E spec.aTerm (.var u0) (.var v)))
+                  (.and (.mem (.add (.mul (.var t) spec.aTerm) (.var u)) P)
+                    (detEdgeForm E spec.aTerm (.var u) (.var v))) := fun u =>
+              ⟨shape_mem_add_mul
+                (fun _ _ _ => by simp [evalSub, updateEnv, show t ≠ u0 by omega])
+                (fun ρ L _ => evalSub_upd_fresh u0 ha_gt.2.2 (.var u) ρ L)
+                (fun _ _ _ => by simp [evalSub, updateEnv]),
+               sameArithShapeEnv_detEdge E _ _ spec.aTerm spec.aTerm (.var u0) (.var u) (.var v) (.var v)
+                 (fun ρ L _ => evalSub_upd_fresh u0 ha_gt.2.2 (.var u) ρ L)
+                 (fun _ _ _ => by simp [evalSub, updateEnv])
+                 (fun _ _ _ => by simp [evalSub, updateEnv, show v ≠ u0 by omega])⟩
+            have hsh_func : ∀ u, spec.maxNumVar + 1 < u →
+                SameArithShapeEnv [] (updateEnv NumTerm.var spec.uVar (.var u)) NumTerm.var
+                  (.and (.mem (.add (.mul (.var t) spec.aTerm) (.var spec.uVar)) P)
+                    (spec.step.substNum spec.vVar (.var v)))
+                  (.and (.mem (.add (.mul (.var t) spec.aTerm) (.var u)) P) (spec.stepAt u v)) :=
+              fun u hu =>
+              ⟨shape_mem_add_mul
+                (fun _ _ _ => by
+                  simp [evalSub, updateEnv,
+                    show t ≠ spec.uVar by dsimp only [t1, VLFuncGraphSpec.maxNumVar] at ht; omega])
+                (fun ρ L _ => evalSub_upd_fresh spec.uVar (by have := spec.aTerm_fresh; omega) (.var u) ρ L)
+                (fun _ _ _ => by simp [evalSub, updateEnv]),
+               by
+                 have h2 := sameArithShapeEnv_substVar (A := []) spec.vVar v spec.step
+                   (updateEnv NumTerm.var spec.uVar (.var u))
+                 have hvu : v ≠ spec.uVar := by dsimp only [t1, VLFuncGraphSpec.maxNumVar] at hv; omega
+                 rw [updateEnv_ne _ _ hvu] at h2
+                 exact sameArithShapeEnv_trans (sameArithShapeEnv_symm' _ _ _ _ h2)
+                   (spec.stepAt_shape u v (by omega) (by dsimp only [t1] at hv; omega))⟩
             refine v0IffR _ _ ?_ ?_
             · refine v0BExElimBnd u0 spec.aTerm _ (max t (max v (max u0 (max t1 spec.maxNumVar))))
                 (fun u => .and (.mem (.add (.mul (.var t) spec.aTerm) (.var u)) P)
                   (detEdgeForm E spec.aTerm (.var u) (.var v)))
-                (fun u hu => ⟨⟨rfl, fun ρ L _ => by
-                  have ha := evalSub_upd_fresh u0 (t := spec.aTerm) (by dsimp only [u0, v0, t0]; omega) (.var u) ρ L
-                  have htu0 : t ≠ u0 := by omega
-                  show (updateEnv NumTerm.var u0 (.var u) t).evalLen ρ L *
-                      evalSub (updateEnv NumTerm.var u0 (.var u)) ρ L spec.aTerm +
-                      (updateEnv NumTerm.var u0 (.var u) u0).evalLen ρ L =
-                    ρ t * spec.aTerm.evalLen ρ L + ρ u
-                  rw [ha, updateEnv_ne _ _ htu0, updateEnv_same]; rfl⟩,
-                  sameArithShapeEnv_detEdge E _ _ spec.aTerm spec.aTerm (.var u0) (.var u) (.var v) (.var v)
-                    (fun ρ L _ => evalSub_upd_fresh u0 (t := spec.aTerm)
-                      (by dsimp only [u0, v0, t0]; omega) (.var u) ρ L)
-                    (fun ρ L _ => by simp [evalSub, updateEnv])
-                    (fun ρ L _ => by
-                      have hvu0 : v ≠ u0 := by omega
-                      show (updateEnv NumTerm.var u0 (.var u) v).evalLen ρ L = ρ v
-                      rw [updateEnv_ne _ _ hvu0]; rfl)⟩)
+                (fun u _ => hsh_path u)
                 (fun u hu => v0SwapL _ _ (v0AndL _ _ (v0BExWit spec.uVar spec.aTerm (.var u)
                   (.and (.mem (.add (.mul (.var t) spec.aTerm) (.var spec.uVar)) P)
                     (spec.step.substNum spec.vVar (.var v)))
                   (.and (.mem (.add (.mul (.var t) spec.aTerm) (.var u)) P) (spec.stepAt u v))
-                  ⟨⟨rfl, fun ρ L _ => by
-                    have ha := evalSub_upd_fresh spec.uVar (t := spec.aTerm)
-                      (by have := spec.aTerm_fresh; omega) (.var u) ρ L
-                    have htu : t ≠ spec.uVar := by dsimp only [t1, VLFuncGraphSpec.maxNumVar] at ht; omega
-                    show (updateEnv NumTerm.var spec.uVar (.var u) t).evalLen ρ L *
-                        evalSub (updateEnv NumTerm.var spec.uVar (.var u)) ρ L spec.aTerm +
-                        (updateEnv NumTerm.var spec.uVar (.var u) spec.uVar).evalLen ρ L =
-                      ρ t * spec.aTerm.evalLen ρ L + ρ u
-                    rw [ha, updateEnv_ne _ _ htu, updateEnv_same]; rfl⟩,
-                   by
-                     have h2 := sameArithShapeEnv_substVar (A := []) spec.vVar v spec.step
-                       (updateEnv NumTerm.var spec.uVar (.var u))
-                     have hvu : v ≠ spec.uVar := by dsimp only [t1, VLFuncGraphSpec.maxNumVar] at hv; omega
-                     rw [updateEnv_ne _ _ hvu] at h2
-                     exact sameArithShapeEnv_trans (sameArithShapeEnv_symm' _ _ _ _ h2)
-                       (spec.stepAt_shape u v (by omega) (by dsimp only [t1] at hv; omega))⟩
+                  (hsh_func u (by omega))
                   (v0W (.ax (.lt (.var u) spec.aTerm)) (by v0m) (by v0m))
                   (.andR _ _ (v0W (.ax (.mem (.add (.mul (.var t) spec.aTerm) (.var u)) P)) (by v0m) (by v0m))
                     (v0IffMP (detEdgeForm E spec.aTerm (.var u) (.var v)) (spec.stepAt u v)
@@ -1459,43 +1377,13 @@ def vl_det_func_path (spec : VLFuncGraphSpec) (Y : Nat) (hY : spec.hasStrVar Y =
                       (v0W (.ax (detEdgeForm E spec.aTerm (.var u) (.var v))) (by v0m) (by v0m)))))))
             · refine v0BExElimBnd spec.uVar spec.aTerm _ (max t (max v (max u0 (max t1 spec.maxNumVar))))
                 (fun u => .and (.mem (.add (.mul (.var t) spec.aTerm) (.var u)) P) (spec.stepAt u v))
-                (fun u hu => ⟨⟨rfl, fun ρ L _ => by
-                  have ha := evalSub_upd_fresh spec.uVar (t := spec.aTerm)
-                    (by have := spec.aTerm_fresh; omega) (.var u) ρ L
-                  have htu : t ≠ spec.uVar := by dsimp only [t1, VLFuncGraphSpec.maxNumVar] at ht; omega
-                  show (updateEnv NumTerm.var spec.uVar (.var u) t).evalLen ρ L *
-                      evalSub (updateEnv NumTerm.var spec.uVar (.var u)) ρ L spec.aTerm +
-                      (updateEnv NumTerm.var spec.uVar (.var u) spec.uVar).evalLen ρ L =
-                    ρ t * spec.aTerm.evalLen ρ L + ρ u
-                  rw [ha, updateEnv_ne _ _ htu, updateEnv_same]; rfl⟩,
-                  by
-                    have h2 := sameArithShapeEnv_substVar (A := []) spec.vVar v spec.step
-                      (updateEnv NumTerm.var spec.uVar (.var u))
-                    have hvu : v ≠ spec.uVar := by dsimp only [t1, VLFuncGraphSpec.maxNumVar] at hv; omega
-                    rw [updateEnv_ne _ _ hvu] at h2
-                    exact sameArithShapeEnv_trans (sameArithShapeEnv_symm' _ _ _ _ h2)
-                      (spec.stepAt_shape u v (by omega) (by dsimp only [t1] at hv; omega))⟩)
+                (fun u hu => hsh_func u (by omega))
                 (fun u hu => v0SwapL _ _ (v0AndL _ _ (v0BExWit u0 spec.aTerm (.var u)
                   (.and (.mem (.add (.mul (.var t) spec.aTerm) (.var u0)) P)
                     (detEdgeForm E spec.aTerm (.var u0) (.var v)))
                   (.and (.mem (.add (.mul (.var t) spec.aTerm) (.var u)) P)
                     (detEdgeForm E spec.aTerm (.var u) (.var v)))
-                  ⟨⟨rfl, fun ρ L _ => by
-                    have ha := evalSub_upd_fresh u0 (t := spec.aTerm) (by dsimp only [u0, v0, t0]; omega) (.var u) ρ L
-                    have htu0 : t ≠ u0 := by omega
-                    show (updateEnv NumTerm.var u0 (.var u) t).evalLen ρ L *
-                        evalSub (updateEnv NumTerm.var u0 (.var u)) ρ L spec.aTerm +
-                        (updateEnv NumTerm.var u0 (.var u) u0).evalLen ρ L =
-                      ρ t * spec.aTerm.evalLen ρ L + ρ u
-                    rw [ha, updateEnv_ne _ _ htu0, updateEnv_same]; rfl⟩,
-                    sameArithShapeEnv_detEdge E _ _ spec.aTerm spec.aTerm (.var u0) (.var u) (.var v) (.var v)
-                      (fun ρ L _ => evalSub_upd_fresh u0 (t := spec.aTerm)
-                        (by dsimp only [u0, v0, t0]; omega) (.var u) ρ L)
-                      (fun ρ L _ => by simp [evalSub, updateEnv])
-                      (fun ρ L _ => by
-                        have hvu0 : v ≠ u0 := by omega
-                        show (updateEnv NumTerm.var u0 (.var u) v).evalLen ρ L = ρ v
-                        rw [updateEnv_ne _ _ hvu0]; rfl)⟩
+                  (hsh_path u)
                   (v0W (.ax (.lt (.var u) spec.aTerm)) (by v0m) (by v0m))
                   (.andR _ _ (v0W (.ax (.mem (.add (.mul (.var t) spec.aTerm) (.var u)) P)) (by v0m) (by v0m))
                     (v0IffMPR (detEdgeForm E spec.aTerm (.var u) (.var v)) (spec.stepAt u v)
@@ -1551,98 +1439,11 @@ def v0_funcPath_step (spec : VLFuncGraphSpec) (P t v : Nat)
         (.and (.mem (.add (.mul (.var t) spec.aTerm) (.var spec.uVar)) P) spec.step)))
   refine v0AndL _ _ (v0SwapL _ _ ?_)
   refine v0BAllUse t1 spec.sTerm (.var t) _ midV
-    ⟨fun ρ L _ => evalSub_upd_fresh t1 (t := spec.aTerm)
-        (by dsimp only [t1, VLFuncGraphSpec.maxNumVar]; omega) (.var t) ρ L,
-     fun sv => sameArithShapeEnv_iff
-       ⟨rfl, fun ρ L _ => by
-         have ha := evalSub_congr_maxVar
-           (updateEnv (updateEnv NumTerm.var t1 (.var t)) spec.vVar sv)
-           (updateEnv NumTerm.var spec.vVar sv) ρ L spec.aTerm fun y hy => by
-             have := spec.aTerm_fresh
-             rw [updateEnv_ne _ _ (by omega),
-                 updateEnv_ne _ _ (by dsimp only [t1, VLFuncGraphSpec.maxNumVar]; omega),
-                 updateEnv_ne _ _ (by omega)]
-         have ht1v : t1 ≠ spec.vVar := by dsimp only [t1, VLFuncGraphSpec.maxNumVar]; omega
-         have htv : t ≠ spec.vVar := by dsimp only [t1, VLFuncGraphSpec.maxNumVar] at ht; omega
-         show ((updateEnv (updateEnv NumTerm.var t1 (.var t)) spec.vVar sv t1).evalLen ρ L + 1) *
-             evalSub (updateEnv (updateEnv NumTerm.var t1 (.var t)) spec.vVar sv) ρ L spec.aTerm +
-             (updateEnv (updateEnv NumTerm.var t1 (.var t)) spec.vVar sv spec.vVar).evalLen ρ L =
-           ((updateEnv NumTerm.var spec.vVar sv t).evalLen ρ L + 1) *
-             evalSub (updateEnv NumTerm.var spec.vVar sv) ρ L spec.aTerm +
-             (updateEnv NumTerm.var spec.vVar sv spec.vVar).evalLen ρ L
-         rw [ha, updateEnv_ne _ sv ht1v, updateEnv_same, updateEnv_same, updateEnv_same,
-             updateEnv_ne _ sv htv]⟩
-       ⟨fun ρ L _ => evalSub_congr_maxVar _ _ ρ L spec.aTerm fun y hy => by
-          have := spec.aTerm_fresh
-          rw [updateEnv_ne _ _ (by omega),
-              updateEnv_ne _ _ (by dsimp only [t1, VLFuncGraphSpec.maxNumVar]; omega),
-              updateEnv_ne _ _ (by omega)],
-        fun su => ⟨⟨rfl, fun ρ L _ => by
-          have ha := evalSub_congr_maxVar
-            (updateEnv (updateEnv (updateEnv NumTerm.var t1 (.var t)) spec.vVar sv) spec.uVar su)
-            (updateEnv (updateEnv NumTerm.var spec.vVar sv) spec.uVar su) ρ L spec.aTerm fun y hy => by
-              have := spec.aTerm_fresh
-              rw [updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega),
-                  updateEnv_ne _ _ (by dsimp only [t1, VLFuncGraphSpec.maxNumVar]; omega),
-                  updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega)]
-          have ht1u : t1 ≠ spec.uVar := by dsimp only [t1, VLFuncGraphSpec.maxNumVar]; omega
-          have ht1v : t1 ≠ spec.vVar := by dsimp only [t1, VLFuncGraphSpec.maxNumVar]; omega
-          have htu : t ≠ spec.uVar := by dsimp only [t1, VLFuncGraphSpec.maxNumVar] at ht; omega
-          have htv : t ≠ spec.vVar := by dsimp only [t1, VLFuncGraphSpec.maxNumVar] at ht; omega
-          show (updateEnv (updateEnv (updateEnv NumTerm.var t1 (.var t)) spec.vVar sv) spec.uVar su t1).evalLen ρ L *
-              evalSub (updateEnv (updateEnv (updateEnv NumTerm.var t1 (.var t)) spec.vVar sv)
-                spec.uVar su) ρ L spec.aTerm +
-              (updateEnv (updateEnv (updateEnv NumTerm.var t1 (.var t)) spec.vVar sv)
-                spec.uVar su spec.uVar).evalLen ρ L =
-            (updateEnv (updateEnv NumTerm.var spec.vVar sv) spec.uVar su t).evalLen ρ L *
-              evalSub (updateEnv (updateEnv NumTerm.var spec.vVar sv) spec.uVar su) ρ L spec.aTerm +
-              (updateEnv (updateEnv NumTerm.var spec.vVar sv) spec.uVar su spec.uVar).evalLen ρ L
-          rw [ha, updateEnv_ne _ su ht1u, updateEnv_ne _ sv ht1v, updateEnv_same, updateEnv_same,
-              updateEnv_same, updateEnv_ne _ su htu, updateEnv_ne _ sv htv]⟩,
-         sameArithShapeEnv_self [] spec.step _ _ fun y hy ρ L _ => by
-           rcases Decidable.em (y = spec.uVar) with rfl | hyu
-           · simp [updateEnv]
-           · rcases Decidable.em (y = spec.vVar) with rfl | hyv
-             · simp [updateEnv, hyu]
-             · have hyt1 : y ≠ t1 := by dsimp only [t1, VLFuncGraphSpec.maxNumVar]; omega
-               simp [updateEnv, hyu, hyv, hyt1]⟩⟩⟩
+    (shape_funcPath_step_outer spec P t ht)
     (v0W (.ax (.lt (.var t) spec.sTerm)) (by v0m) (by v0m)) ?_
   refine v0BAllUse spec.vVar spec.aTerm (.var v) _
     (SigmaB0Form.iff (.mem (.add (.mul (.add (.var t) .one) spec.aTerm) (.var v)) P) rhs)
-    (sameArithShapeEnv_iff
-      ⟨rfl, fun ρ L _ => by
-        have ha := evalSub_upd_fresh spec.vVar (t := spec.aTerm)
-          (by have := spec.aTerm_fresh; omega) (.var v) ρ L
-        have htv : t ≠ spec.vVar := by dsimp only [t1, VLFuncGraphSpec.maxNumVar] at ht; omega
-        show ((updateEnv NumTerm.var spec.vVar (.var v) t).evalLen ρ L + 1) *
-            evalSub (updateEnv NumTerm.var spec.vVar (.var v)) ρ L spec.aTerm +
-            (updateEnv NumTerm.var spec.vVar (.var v) spec.vVar).evalLen ρ L =
-          (ρ t + 1) * spec.aTerm.evalLen ρ L + ρ v
-        rw [ha, updateEnv_ne _ _ htv, updateEnv_same]; rfl⟩
-      ⟨fun ρ L _ => evalSub_upd_fresh spec.vVar (t := spec.aTerm)
-          (by have := spec.aTerm_fresh; omega) (.var v) ρ L,
-       fun su => ⟨⟨rfl, fun ρ L _ => by
-         have ha := evalSub_congr_maxVar
-           (updateEnv (updateEnv NumTerm.var spec.vVar (.var v)) spec.uVar su)
-           (updateEnv NumTerm.var spec.uVar su) ρ L spec.aTerm fun y hy => by
-             have := spec.aTerm_fresh
-             rw [updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega)]
-         have htv : t ≠ spec.vVar := by dsimp only [t1, VLFuncGraphSpec.maxNumVar] at ht; omega
-         have htu : t ≠ spec.uVar := by dsimp only [t1, VLFuncGraphSpec.maxNumVar] at ht; omega
-         show (updateEnv (updateEnv NumTerm.var spec.vVar (.var v)) spec.uVar su t).evalLen ρ L *
-             evalSub (updateEnv (updateEnv NumTerm.var spec.vVar (.var v)) spec.uVar su) ρ L spec.aTerm +
-             (updateEnv (updateEnv NumTerm.var spec.vVar (.var v)) spec.uVar su spec.uVar).evalLen ρ L =
-           (updateEnv NumTerm.var spec.uVar su t).evalLen ρ L *
-             evalSub (updateEnv NumTerm.var spec.uVar su) ρ L spec.aTerm +
-             (updateEnv NumTerm.var spec.uVar su spec.uVar).evalLen ρ L
-         rw [ha, updateEnv_ne _ su htu, updateEnv_ne _ _ htv, updateEnv_same, updateEnv_same,
-             updateEnv_ne _ su htu]⟩,
-        by
-          have hvu : v ≠ spec.uVar := by dsimp only [t1, VLFuncGraphSpec.maxNumVar] at hv; omega
-          have hsub := sameArithShapeEnv_substVar (A := []) spec.vVar v spec.step
-            (updateEnv NumTerm.var spec.uVar su)
-          rw [updateEnv_ne _ _ hvu, updateEnv_swap_term spec.vars_distinct] at hsub
-          exact hsub⟩⟩)
+    (shape_funcPath_step_inner spec P t v ht hv)
     (v0W (.ax (.lt (.var v) spec.aTerm)) (by v0m) (by v0m))
     (v0W (.ax (SigmaB0Form.iff (.mem (.add (.mul (.add (.var t) .one) spec.aTerm) (.var v)) P) rhs))
       (by v0m) (by v0m))
@@ -1662,15 +1463,12 @@ def v0_funcPath_step_bwd (spec : VLFuncGraphSpec) (P t u v : Nat)
     (.and (.mem (.add (.mul (.var t) spec.aTerm) (.var spec.uVar)) P)
       (spec.step.substNum spec.vVar (.var v)))
     (.and (.mem (.add (.mul (.var t) spec.aTerm) (.var u)) P) (spec.stepAt u v))
-    ⟨⟨rfl, fun ρ L _ => by
-      have ha := evalSub_upd_fresh spec.uVar (t := spec.aTerm)
-        (by have := spec.aTerm_fresh; omega) (.var u) ρ L
-      have htu : t ≠ spec.uVar := by dsimp only [VLFuncGraphSpec.maxNumVar] at ht; omega
-      show (updateEnv NumTerm.var spec.uVar (.var u) t).evalLen ρ L *
-          evalSub (updateEnv NumTerm.var spec.uVar (.var u)) ρ L spec.aTerm +
-          (updateEnv NumTerm.var spec.uVar (.var u) spec.uVar).evalLen ρ L =
-        ρ t * spec.aTerm.evalLen ρ L + ρ u
-      rw [ha, updateEnv_ne _ _ htu, updateEnv_same]; rfl⟩,
+    ⟨shape_mem_add_mul
+      (fun _ _ _ => by simp [evalSub, updateEnv,
+        show t ≠ spec.uVar by dsimp only [VLFuncGraphSpec.maxNumVar] at ht; omega])
+      (fun ρ L _ => evalSub_upd_fresh spec.uVar (t := spec.aTerm)
+        (by have := spec.aTerm_fresh; omega) (.var u) ρ L)
+      (fun _ _ _ => by simp [evalSub, updateEnv]),
      by
        have h2 := sameArithShapeEnv_substVar (A := []) spec.vVar v spec.step
          (updateEnv NumTerm.var spec.uVar (.var u))
@@ -1711,22 +1509,15 @@ private def detPathExPred (spec : VLFuncGraphSpec) (P B : Nat) (hB : spec.maxNum
           show evalSub s₁ ρ L τ₁ ≤ evalSub s₁ ρ L spec.sTerm ↔
             evalSub s₂ ρ L τ₂ ≤ evalSub s₂ ρ L spec.sTerm
           rw [hτ ρ L hC, hS ρ L hC],
-        ⟨hA, fun sv => ⟨rfl, fun ρ L hC => by
-          have hτ1 := evalSub_congr_maxVar (updateEnv s₁ v1 sv) s₁ ρ L τ₁ fun y hy => by
-            rw [updateEnv_ne _ _ (by dsimp only [v1]; omega)]
-          have hτ2 := evalSub_congr_maxVar (updateEnv s₂ v2 sv) s₂ ρ L τ₂ fun y hy => by
-            rw [updateEnv_ne _ _ (by dsimp only [v2]; omega)]
-          have hA1 := evalSub_congr_maxVar (updateEnv s₁ v1 sv) s₁ ρ L spec.aTerm fun y hy => by
-            rw [updateEnv_ne _ _ (by dsimp only [v1, VLFuncGraphSpec.maxNumVar] at *; omega)]
-          have hA2 := evalSub_congr_maxVar (updateEnv s₂ v2 sv) s₂ ρ L spec.aTerm fun y hy => by
-            rw [updateEnv_ne _ _ (by dsimp only [v2, VLFuncGraphSpec.maxNumVar] at *; omega)]
-          show evalSub (updateEnv s₁ v1 sv) ρ L τ₁ *
-              evalSub (updateEnv s₁ v1 sv) ρ L spec.aTerm +
-              (updateEnv s₁ v1 sv v1).evalLen ρ L =
-            evalSub (updateEnv s₂ v2 sv) ρ L τ₂ *
-              evalSub (updateEnv s₂ v2 sv) ρ L spec.aTerm +
-              (updateEnv s₂ v2 sv v2).evalLen ρ L
-          rw [hτ1, hτ2, hA1, hA2, hτ ρ L hC, hA ρ L hC, updateEnv_same, updateEnv_same]⟩⟩⟩ }
+        ⟨hA, fun sv => shape_mem_add_mul
+          (fun ρ L hC => by
+            rw [evalSub_upd_fresh_s v1 (by dsimp only [v1]; omega),
+                evalSub_upd_fresh_s v2 (by dsimp only [v2]; omega)]; exact hτ ρ L hC)
+          (fun ρ L hC => by
+            rw [evalSub_upd_fresh_s v1 (by dsimp only [v1, VLFuncGraphSpec.maxNumVar] at *; omega),
+                evalSub_upd_fresh_s v2 (by dsimp only [v2, VLFuncGraphSpec.maxNumVar] at *; omega)]
+            exact hA ρ L hC)
+          (fun _ _ _ => by simp [evalSub, updateEnv])⟩⟩ }
 
 private def v0_detPath_exists_base (spec : VLFuncGraphSpec) (P B : Nat)
     (hB : spec.maxNumVar + 1 ≤ B) :
@@ -1885,69 +1676,14 @@ private def detPathUniqPred (spec : VLFuncGraphSpec) (P B : Nat) (hB : spec.maxN
           show evalSub s₁ ρ L τ₁ ≤ evalSub s₁ ρ L spec.sTerm ↔
             evalSub s₂ ρ L τ₂ ≤ evalSub s₂ ρ L spec.sTerm
           rw [hτ ρ L hC, hS ρ L hC],
-        ⟨hA, fun sa => ⟨fun ρ L hC => by
-          have hA1 := evalSub_congr_maxVar (updateEnv s₁ x1 sa) s₁ ρ L spec.aTerm fun y hy => by
-            rw [updateEnv_ne _ _ (by dsimp only [x1, VLFuncGraphSpec.maxNumVar] at *; omega)]
-          have hA2 := evalSub_congr_maxVar (updateEnv s₂ y1 sa) s₂ ρ L spec.aTerm fun y hy => by
-            rw [updateEnv_ne _ _ (by dsimp only [y1, VLFuncGraphSpec.maxNumVar] at *; omega)]
-          rw [hA1, hA2, hA ρ L hC],
-        fun sb => ⟨⟨⟨rfl, fun ρ L hC => by
-          have hτ1 := evalSub_congr_maxVar (updateEnv (updateEnv s₁ x1 sa) x2 sb) s₁ ρ L τ₁
-            fun y hy => by
-              rw [updateEnv_ne _ _ (by dsimp only [x2, x1]; omega),
-                  updateEnv_ne _ _ (by dsimp only [x1]; omega)]
-          have hτ2 := evalSub_congr_maxVar (updateEnv (updateEnv s₂ y1 sa) y2 sb) s₂ ρ L τ₂
-            fun y hy => by
-              rw [updateEnv_ne _ _ (by dsimp only [y2, y1]; omega),
-                  updateEnv_ne _ _ (by dsimp only [y1]; omega)]
-          have hA1 := evalSub_congr_maxVar (updateEnv (updateEnv s₁ x1 sa) x2 sb) s₁ ρ L spec.aTerm
-            fun y hy => by
-              rw [updateEnv_ne _ _ (by dsimp only [x2, x1, VLFuncGraphSpec.maxNumVar] at *; omega),
-                  updateEnv_ne _ _ (by dsimp only [x1, VLFuncGraphSpec.maxNumVar] at *; omega)]
-          have hA2 := evalSub_congr_maxVar (updateEnv (updateEnv s₂ y1 sa) y2 sb) s₂ ρ L spec.aTerm
-            fun y hy => by
-              rw [updateEnv_ne _ _ (by dsimp only [y2, y1, VLFuncGraphSpec.maxNumVar] at *; omega),
-                  updateEnv_ne _ _ (by dsimp only [y1, VLFuncGraphSpec.maxNumVar] at *; omega)]
-          show evalSub (updateEnv (updateEnv s₁ x1 sa) x2 sb) ρ L τ₁ *
-              evalSub (updateEnv (updateEnv s₁ x1 sa) x2 sb) ρ L spec.aTerm +
-              (updateEnv (updateEnv s₁ x1 sa) x2 sb x1).evalLen ρ L =
-            evalSub (updateEnv (updateEnv s₂ y1 sa) y2 sb) ρ L τ₂ *
-              evalSub (updateEnv (updateEnv s₂ y1 sa) y2 sb) ρ L spec.aTerm +
-              (updateEnv (updateEnv s₂ y1 sa) y2 sb y1).evalLen ρ L
-          rw [hτ1, hτ2, hA1, hA2, hτ ρ L hC, hA ρ L hC,
-            updateEnv_ne _ _ (by dsimp only [x2]; omega), updateEnv_same,
-            updateEnv_ne _ _ (by dsimp only [y2]; omega), updateEnv_same]⟩,
-         ⟨rfl, fun ρ L hC => by
-          have hτ1 := evalSub_congr_maxVar (updateEnv (updateEnv s₁ x1 sa) x2 sb) s₁ ρ L τ₁
-            fun y hy => by
-              rw [updateEnv_ne _ _ (by dsimp only [x2, x1]; omega),
-                  updateEnv_ne _ _ (by dsimp only [x1]; omega)]
-          have hτ2 := evalSub_congr_maxVar (updateEnv (updateEnv s₂ y1 sa) y2 sb) s₂ ρ L τ₂
-            fun y hy => by
-              rw [updateEnv_ne _ _ (by dsimp only [y2, y1]; omega),
-                  updateEnv_ne _ _ (by dsimp only [y1]; omega)]
-          have hA1 := evalSub_congr_maxVar (updateEnv (updateEnv s₁ x1 sa) x2 sb) s₁ ρ L spec.aTerm
-            fun y hy => by
-              rw [updateEnv_ne _ _ (by dsimp only [x2, x1, VLFuncGraphSpec.maxNumVar] at *; omega),
-                  updateEnv_ne _ _ (by dsimp only [x1, VLFuncGraphSpec.maxNumVar] at *; omega)]
-          have hA2 := evalSub_congr_maxVar (updateEnv (updateEnv s₂ y1 sa) y2 sb) s₂ ρ L spec.aTerm
-            fun y hy => by
-              rw [updateEnv_ne _ _ (by dsimp only [y2, y1, VLFuncGraphSpec.maxNumVar] at *; omega),
-                  updateEnv_ne _ _ (by dsimp only [y1, VLFuncGraphSpec.maxNumVar] at *; omega)]
-          show evalSub (updateEnv (updateEnv s₁ x1 sa) x2 sb) ρ L τ₁ *
-              evalSub (updateEnv (updateEnv s₁ x1 sa) x2 sb) ρ L spec.aTerm +
-              (updateEnv (updateEnv s₁ x1 sa) x2 sb x2).evalLen ρ L =
-            evalSub (updateEnv (updateEnv s₂ y1 sa) y2 sb) ρ L τ₂ *
-              evalSub (updateEnv (updateEnv s₂ y1 sa) y2 sb) ρ L spec.aTerm +
-              (updateEnv (updateEnv s₂ y1 sa) y2 sb y2).evalLen ρ L
-          rw [hτ1, hτ2, hA1, hA2, hτ ρ L hC, hA ρ L hC, updateEnv_same, updateEnv_same]⟩⟩,
-         fun ρ L _ => by
-          show (updateEnv (updateEnv s₁ x1 sa) x2 sb x1).evalLen ρ L =
-              (updateEnv (updateEnv s₁ x1 sa) x2 sb x2).evalLen ρ L ↔
-            (updateEnv (updateEnv s₂ y1 sa) y2 sb y1).evalLen ρ L =
-              (updateEnv (updateEnv s₂ y1 sa) y2 sb y2).evalLen ρ L
-          rw [updateEnv_ne _ _ (by dsimp only [x2]; omega), updateEnv_same, updateEnv_same,
-            updateEnv_ne _ _ (by dsimp only [y2]; omega), updateEnv_same, updateEnv_same]⟩⟩⟩⟩ }
+        shape_detPathUniq_outer x1 x2 y1 y2 spec.aTerm τ₁ τ₂ hA hτ
+          (by dsimp only [x2]; omega) (by dsimp only [y2]; omega)
+          ⟨by dsimp only [x1, VLFuncGraphSpec.maxNumVar] at *; omega,
+           by dsimp only [x2, x1, VLFuncGraphSpec.maxNumVar] at *; omega⟩
+          ⟨by dsimp only [y1, VLFuncGraphSpec.maxNumVar] at *; omega,
+           by dsimp only [y2, y1, VLFuncGraphSpec.maxNumVar] at *; omega⟩
+          ⟨by dsimp only [x1]; omega, by dsimp only [x2, x1]; omega⟩
+          ⟨by dsimp only [y1]; omega, by dsimp only [y2, y1]; omega⟩⟩ }
 
 private def v0_detPath_unique_base (spec : VLFuncGraphSpec) (P B : Nat)
     (hB : spec.maxNumVar + 1 ≤ B) :
@@ -1961,58 +1697,25 @@ private def v0_detPath_unique_base (spec : VLFuncGraphSpec) (P B : Nat)
       (.imp (.and (.mem (.add (.mul .zero spec.aTerm) (.var a)) P)
                   (.mem (.add (.mul .zero spec.aTerm) (.var x2)) P))
         (.eq (.var a) (.var x2))))
-    (fun a ha => ⟨fun ρ L _ => evalSub_upd_fresh x1 (t := spec.aTerm)
-        (by dsimp only [x1]; omega) (.var a) ρ L,
-      fun sb => ⟨⟨⟨rfl, fun ρ L _ => by
-        have hA := evalSub_congr_maxVar (updateEnv (updateEnv NumTerm.var x1 (.var a)) x2 sb)
-          (updateEnv NumTerm.var x2 sb) ρ L spec.aTerm fun y hy => by
-            rw [updateEnv_ne _ _ (by dsimp only [x2, x1]; omega),
-                updateEnv_ne _ _ (by dsimp only [x1]; omega),
-                updateEnv_ne _ _ (by dsimp only [x2, x1]; omega)]
-        show 0 * evalSub (updateEnv (updateEnv NumTerm.var x1 (.var a)) x2 sb) ρ L spec.aTerm +
-            (updateEnv (updateEnv NumTerm.var x1 (.var a)) x2 sb x1).evalLen ρ L =
-          0 * evalSub (updateEnv NumTerm.var x2 sb) ρ L spec.aTerm +
-            (updateEnv NumTerm.var x2 sb a).evalLen ρ L
-        rw [hA, updateEnv_ne _ _ (by dsimp only [x2]; omega), updateEnv_same,
-            updateEnv_ne _ _ (by omega)]⟩,
-       ⟨rfl, fun ρ L _ => by
-        have hA := evalSub_congr_maxVar (updateEnv (updateEnv NumTerm.var x1 (.var a)) x2 sb)
-          (updateEnv NumTerm.var x2 sb) ρ L spec.aTerm fun y hy => by
-            rw [updateEnv_ne _ _ (by dsimp only [x2, x1]; omega),
-                updateEnv_ne _ _ (by dsimp only [x1]; omega),
-                updateEnv_ne _ _ (by dsimp only [x2, x1]; omega)]
-        show 0 * evalSub (updateEnv (updateEnv NumTerm.var x1 (.var a)) x2 sb) ρ L spec.aTerm +
-            (updateEnv (updateEnv NumTerm.var x1 (.var a)) x2 sb x2).evalLen ρ L =
-          0 * evalSub (updateEnv NumTerm.var x2 sb) ρ L spec.aTerm +
-            (updateEnv NumTerm.var x2 sb x2).evalLen ρ L
-        rw [hA, updateEnv_same, updateEnv_same]⟩⟩,
-       fun ρ L _ => by
+    (fun a ha => shape_detPathUniq_inner
+      (fun ρ L _ => evalSub_upd_fresh x1 (t := spec.aTerm) (by dsimp only [x1]; omega) (.var a) ρ L)
+      (fun _ _ _ _ => rfl)
+      (fun sb ρ L _ => by
+        rw [evalSub_upd2_fresh x1 x2 (by dsimp only [x1]; omega) (by dsimp only [x2, x1]; omega),
+            evalSub_upd_fresh_s x2 (by dsimp only [x2, x1]; omega)])
+      (fun sb ρ L _ => by
         show (updateEnv (updateEnv NumTerm.var x1 (.var a)) x2 sb x1).evalLen ρ L =
-            (updateEnv (updateEnv NumTerm.var x1 (.var a)) x2 sb x2).evalLen ρ L ↔
-          (updateEnv NumTerm.var x2 sb a).evalLen ρ L =
-            (updateEnv NumTerm.var x2 sb x2).evalLen ρ L
-        rw [updateEnv_ne _ _ (by dsimp only [x2]; omega), updateEnv_same, updateEnv_same,
-            updateEnv_ne _ _ (by omega), updateEnv_same]⟩⟩)
+          (updateEnv NumTerm.var x2 sb a).evalLen ρ L
+        rw [updateEnv_ne _ _ (by dsimp only [x2]; omega), updateEnv_same,
+            updateEnv_ne _ _ (by omega)]))
     (fun a ha => v0BAllIntroBnd x2 spec.aTerm _ (max a (x2 + 1))
       (fun b => .imp (.and (.mem (.add (.mul .zero spec.aTerm) (.var a)) P)
                            (.mem (.add (.mul .zero spec.aTerm) (.var b)) P))
         (.eq (.var a) (.var b)))
-      (fun b hb => ⟨⟨⟨rfl, fun ρ L _ => by
-        have hA := evalSub_upd_fresh x2 (t := spec.aTerm) (by dsimp only [x2, x1]; omega) (.var b) ρ L
-        show 0 * evalSub (updateEnv NumTerm.var x2 (.var b)) ρ L spec.aTerm +
-            (updateEnv NumTerm.var x2 (.var b) a).evalLen ρ L =
-          0 * spec.aTerm.evalLen ρ L + ρ a
-        rw [hA, updateEnv_ne _ _ (by omega)]; rfl⟩,
-       ⟨rfl, fun ρ L _ => by
-        have hA := evalSub_upd_fresh x2 (t := spec.aTerm) (by dsimp only [x2, x1]; omega) (.var b) ρ L
-        show 0 * evalSub (updateEnv NumTerm.var x2 (.var b)) ρ L spec.aTerm +
-            (updateEnv NumTerm.var x2 (.var b) x2).evalLen ρ L =
-          0 * spec.aTerm.evalLen ρ L + ρ b
-        rw [hA, updateEnv_same]; rfl⟩⟩,
-       fun ρ L _ => by
-        show (updateEnv NumTerm.var x2 (.var b) a).evalLen ρ L =
-            (updateEnv NumTerm.var x2 (.var b) x2).evalLen ρ L ↔ ρ a = ρ b
-        rw [updateEnv_ne _ _ (by omega), updateEnv_same]; rfl⟩)
+      (fun b hb => shape_detPathUniq_body (fun _ _ _ => rfl)
+        (fun ρ L _ => evalSub_upd_fresh x2 (t := spec.aTerm) (by dsimp only [x2, x1]; omega) (.var b) ρ L)
+        (fun _ _ _ => by simp [evalSub, updateEnv, show a ≠ x2 by omega])
+        (fun _ _ _ => by simp [evalSub, updateEnv]))
       (fun b _ => v0ImpR _ _ (v0AndL _ _ (by
         refine v0CutW (.eq (.add (.mul .zero spec.aTerm) (.var a)) (.var a))
           (v0ArithTrue _ rfl fun _ _ => by simp [satArithAtom, NumTerm.evalLen]) (by v0m) ?_
@@ -2137,74 +1840,33 @@ private def v0_detPath_unique_pair_step (spec : VLFuncGraphSpec) (P B z a b : Na
        .mem (.add (.mul (.var z) spec.aTerm) (.var u2)) P]
       [.eq (.var u1) (.var u2)] := by
     refine v0BAllUse x1 spec.aTerm (.var u1) _ mid2
-      ⟨fun ρ L _ => evalSub_upd_fresh x1 (t := spec.aTerm) (by dsimp only [x1]; omega) (.var u1) ρ L,
-        fun sb => ⟨⟨⟨rfl, fun ρ L _ => by
-          have hA := evalSub_congr_maxVar
-            (updateEnv (updateEnv NumTerm.var x1 (.var u1)) x2 sb)
-            (updateEnv NumTerm.var x2 sb) ρ L spec.aTerm fun y hy => by
-              rw [updateEnv_ne _ _ (by dsimp only [x2, x1]; omega),
-                  updateEnv_ne _ _ (by dsimp only [x1]; omega),
-                  updateEnv_ne _ _ (by dsimp only [x2, x1]; omega)]
-          show (updateEnv (updateEnv NumTerm.var x1 (.var u1)) x2 sb z).evalLen ρ L *
-              evalSub (updateEnv (updateEnv NumTerm.var x1 (.var u1)) x2 sb) ρ L spec.aTerm +
-              (updateEnv (updateEnv NumTerm.var x1 (.var u1)) x2 sb x1).evalLen ρ L =
-            (updateEnv NumTerm.var x2 sb z).evalLen ρ L *
-              evalSub (updateEnv NumTerm.var x2 sb) ρ L spec.aTerm +
-              (updateEnv NumTerm.var x2 sb u1).evalLen ρ L
-          rw [hA, updateEnv_ne _ _ (by dsimp only [x2, x1, NumTerm.maxVar]; omega),
+      (shape_detPathUniq_inner
+        (fun ρ L _ => evalSub_upd_fresh x1 (t := spec.aTerm) (by dsimp only [x1]; omega) (.var u1) ρ L)
+        (fun sb ρ L _ => by
+          show (updateEnv (updateEnv NumTerm.var x1 (.var u1)) x2 sb z).evalLen ρ L =
+            (updateEnv NumTerm.var x2 sb z).evalLen ρ L
+          rw [updateEnv_ne _ _ (by dsimp only [x2, x1, NumTerm.maxVar]; omega),
               updateEnv_ne _ _ (by dsimp only [x1, NumTerm.maxVar]; omega),
-              updateEnv_ne _ _ (by dsimp only [x2]; omega), updateEnv_same,
-              updateEnv_ne _ _ (by dsimp only [x2, x1, NumTerm.maxVar]; omega),
-              updateEnv_ne _ _ (by omega)]⟩,
-         ⟨rfl, fun ρ L _ => by
-          have hA := evalSub_congr_maxVar
-            (updateEnv (updateEnv NumTerm.var x1 (.var u1)) x2 sb)
-            (updateEnv NumTerm.var x2 sb) ρ L spec.aTerm fun y hy => by
-              rw [updateEnv_ne _ _ (by dsimp only [x2, x1]; omega),
-                  updateEnv_ne _ _ (by dsimp only [x1]; omega),
-                  updateEnv_ne _ _ (by dsimp only [x2, x1]; omega)]
-          show (updateEnv (updateEnv NumTerm.var x1 (.var u1)) x2 sb z).evalLen ρ L *
-              evalSub (updateEnv (updateEnv NumTerm.var x1 (.var u1)) x2 sb) ρ L spec.aTerm +
-              (updateEnv (updateEnv NumTerm.var x1 (.var u1)) x2 sb x2).evalLen ρ L =
-            (updateEnv NumTerm.var x2 sb z).evalLen ρ L *
-              evalSub (updateEnv NumTerm.var x2 sb) ρ L spec.aTerm +
-              (updateEnv NumTerm.var x2 sb x2).evalLen ρ L
-          rw [hA, updateEnv_ne _ _ (by dsimp only [x2, x1, NumTerm.maxVar]; omega),
-              updateEnv_ne _ _ (by dsimp only [x1, NumTerm.maxVar]; omega),
-              updateEnv_same, updateEnv_ne _ _ (by dsimp only [x2, x1, NumTerm.maxVar]; omega),
-              updateEnv_same]⟩⟩,
-         fun ρ L _ => by
+              updateEnv_ne _ _ (by dsimp only [x2, x1, NumTerm.maxVar]; omega)])
+        (fun sb ρ L _ => by
+          rw [evalSub_upd2_fresh x1 x2 (by dsimp only [x1]; omega) (by dsimp only [x2, x1]; omega),
+              evalSub_upd_fresh_s x2 (by dsimp only [x2, x1]; omega)])
+        (fun sb ρ L _ => by
           show (updateEnv (updateEnv NumTerm.var x1 (.var u1)) x2 sb x1).evalLen ρ L =
-              (updateEnv (updateEnv NumTerm.var x1 (.var u1)) x2 sb x2).evalLen ρ L ↔
-            (updateEnv NumTerm.var x2 sb u1).evalLen ρ L =
-              (updateEnv NumTerm.var x2 sb x2).evalLen ρ L
-          rw [updateEnv_ne _ _ (by dsimp only [x2]; omega), updateEnv_same, updateEnv_same,
-              updateEnv_ne _ _ (by omega), updateEnv_same]⟩⟩
+            (updateEnv NumTerm.var x2 sb u1).evalLen ρ L
+          rw [updateEnv_ne _ _ (by dsimp only [x2]; omega), updateEnv_same,
+              updateEnv_ne _ _ (by omega)]))
       (v0W (.ax (.lt (.var u1) spec.aTerm)) (by v0m) (by v0m)) ?_
     refine v0BAllUse x2 spec.aTerm (.var u2) _
       (.imp (.and (.mem (.add (.mul (.var z) spec.aTerm) (.var u1)) P)
                   (.mem (.add (.mul (.var z) spec.aTerm) (.var u2)) P))
         (.eq (.var u1) (.var u2)))
-      ⟨⟨⟨rfl, fun ρ L _ => by
-        have hA := evalSub_upd_fresh x2 (t := spec.aTerm) (by dsimp only [x2, x1]; omega) (.var u2) ρ L
-        show (updateEnv NumTerm.var x2 (.var u2) z).evalLen ρ L *
-            evalSub (updateEnv NumTerm.var x2 (.var u2)) ρ L spec.aTerm +
-            (updateEnv NumTerm.var x2 (.var u2) u1).evalLen ρ L =
-          ρ z * spec.aTerm.evalLen ρ L + ρ u1
-        rw [hA, updateEnv_ne _ _ (by dsimp only [x2, x1, NumTerm.maxVar]; omega),
-            updateEnv_ne _ _ (by omega)]; rfl⟩,
-       ⟨rfl, fun ρ L _ => by
-        have hA := evalSub_upd_fresh x2 (t := spec.aTerm) (by dsimp only [x2, x1]; omega) (.var u2) ρ L
-        show (updateEnv NumTerm.var x2 (.var u2) z).evalLen ρ L *
-            evalSub (updateEnv NumTerm.var x2 (.var u2)) ρ L spec.aTerm +
-            (updateEnv NumTerm.var x2 (.var u2) x2).evalLen ρ L =
-          ρ z * spec.aTerm.evalLen ρ L + ρ u2
-        rw [hA, updateEnv_ne _ _ (by dsimp only [x2, x1, NumTerm.maxVar]; omega),
-            updateEnv_same]; rfl⟩⟩,
-       fun ρ L _ => by
-        show (updateEnv NumTerm.var x2 (.var u2) u1).evalLen ρ L =
-            (updateEnv NumTerm.var x2 (.var u2) x2).evalLen ρ L ↔ ρ u1 = ρ u2
-        rw [updateEnv_ne _ _ (by omega), updateEnv_same]; rfl⟩
+      (shape_detPathUniq_body
+        (fun _ _ _ => by simp [evalSub, updateEnv,
+          show z ≠ x2 by dsimp only [x2, x1, NumTerm.maxVar]; omega])
+        (fun ρ L _ => evalSub_upd_fresh x2 (t := spec.aTerm) (by dsimp only [x2, x1]; omega) (.var u2) ρ L)
+        (fun _ _ _ => by simp [evalSub, updateEnv, show u1 ≠ x2 by omega])
+        (fun _ _ _ => by simp [evalSub, updateEnv]))
       (v0W (.ax (.lt (.var u2) spec.aTerm)) (by v0m) (by v0m))
       (v0ImpL _ _
         (.andR _ _
@@ -2212,28 +1874,11 @@ private def v0_detPath_unique_pair_step (spec : VLFuncGraphSpec) (P B z a b : Na
           (v0W (.ax (.mem (.add (.mul (.var z) spec.aTerm) (.var u2)) P)) (by v0m) (by v0m)))
         (v0W (.ax (.eq (.var u1) (.var u2))) (by v0m) (by v0m)))
   refine v0CutW (.eq (.var u1) (.var u2)) hu1u2 (by v0m) ?_
-  have hstep_eq : SameArithShapeEnv [.eq (.var u1) (.var u2)] NumTerm.var NumTerm.var
-      (spec.stepAt u1 a) (spec.stepAt u2 a) := by
-    have h1 := spec.stepAt_shape (A := [.eq (.var u1) (.var u2)]) u1 a (by omega) (by omega)
-    have h2 := spec.stepAt_shape (A := [.eq (.var u1) (.var u2)]) u2 a (by omega) (by omega)
-    have hm : SameArithShapeEnv [.eq (.var u1) (.var u2)]
-        (updateEnv (updateEnv NumTerm.var spec.uVar (.var u1)) spec.vVar (.var a))
-        (updateEnv (updateEnv NumTerm.var spec.uVar (.var u2)) spec.vVar (.var a))
-        spec.step spec.step :=
-      sameArithShapeEnv_self _ spec.step _ _ fun y _ ρ L hC => by
-        have heq := of_decide_eq_true (hC _ List.mem_cons_self)
-        dsimp only [satArithAtom, NumTerm.evalLen] at heq
-        rcases Decidable.em (y = spec.vVar) with rfl | hyv
-        · simp [updateEnv]
-        · rcases Decidable.em (y = spec.uVar) with rfl | hyu
-          · simp [updateEnv, hyv]; exact heq
-          · simp [updateEnv, hyv, hyu]
-    exact sameArithShapeEnv_trans (sameArithShapeEnv_symm' _ _ _ _ h1)
-      (sameArithShapeEnv_trans hm h2)
+  refine v0CutW (.eq (.var a) (.var a))
+    (v0ArithTrue (.eq (.var a) (.var a)) rfl fun _ _ => by simp [satArithAtom]) (by v0m) ?_
   refine v0CutW (spec.stepAt u2 a)
-    (v0ShapeEqCond [.eq (.var u1) (.var u2)]
-      (fun _ h => by rcases List.mem_singleton.mp h with rfl; rfl)
-      (spec.stepAt u1 a) (spec.stepAt u2 a) hstep_eq).1 (by v0m) ?_
+    (spec.stepAt_eq u1 a u2 a (by omega) (by omega) (by omega) (by omega))
+    (by v0m) ?_
   exact v0WL (hFun u2 a b (by omega) (by omega) (by omega)) (by v0m)
 
 private def v0_detPath_unique_step (spec : VLFuncGraphSpec) (P B z : Nat)
@@ -2255,72 +1900,32 @@ private def v0_detPath_unique_step (spec : VLFuncGraphSpec) (P B z : Nat)
       (.imp (.and (.mem (.add (.mul (.add (.var z) .one) spec.aTerm) (.var a)) P)
                   (.mem (.add (.mul (.add (.var z) .one) spec.aTerm) (.var y2)) P))
         (.eq (.var a) (.var y2))))
-    (fun a ha => ⟨fun ρ L _ => evalSub_upd_fresh y1 (t := spec.aTerm)
-        (by dsimp only [y1]; omega) (.var a) ρ L,
-      fun sb => ⟨⟨⟨rfl, fun ρ L _ => by
-        have hA := evalSub_congr_maxVar (updateEnv (updateEnv NumTerm.var y1 (.var a)) y2 sb)
-          (updateEnv NumTerm.var y2 sb) ρ L spec.aTerm fun y hy => by
-            rw [updateEnv_ne _ _ (by dsimp only [y2, y1]; omega),
-                updateEnv_ne _ _ (by dsimp only [y1]; omega),
-                updateEnv_ne _ _ (by dsimp only [y2, y1]; omega)]
-        show ((updateEnv (updateEnv NumTerm.var y1 (.var a)) y2 sb z).evalLen ρ L + 1) *
-            evalSub (updateEnv (updateEnv NumTerm.var y1 (.var a)) y2 sb) ρ L spec.aTerm +
-            (updateEnv (updateEnv NumTerm.var y1 (.var a)) y2 sb y1).evalLen ρ L =
-          ((updateEnv NumTerm.var y2 sb z).evalLen ρ L + 1) *
-            evalSub (updateEnv NumTerm.var y2 sb) ρ L spec.aTerm +
-            (updateEnv NumTerm.var y2 sb a).evalLen ρ L
-        rw [hA, updateEnv_ne _ _ (by dsimp only [y2, y1, NumTerm.maxVar]; omega),
+    (fun a ha => shape_detPathUniq_inner
+      (fun ρ L _ => evalSub_upd_fresh y1 (t := spec.aTerm) (by dsimp only [y1]; omega) (.var a) ρ L)
+      (fun sb ρ L _ => by
+        show ((updateEnv (updateEnv NumTerm.var y1 (.var a)) y2 sb z).evalLen ρ L + 1) =
+          ((updateEnv NumTerm.var y2 sb z).evalLen ρ L + 1)
+        rw [updateEnv_ne _ _ (by dsimp only [y2, y1, NumTerm.maxVar]; omega),
             updateEnv_ne _ _ (by dsimp only [y1, NumTerm.maxVar]; omega),
-            updateEnv_ne _ _ (by dsimp only [y2]; omega), updateEnv_same,
-            updateEnv_ne _ _ (by dsimp only [y2, y1, NumTerm.maxVar]; omega),
-            updateEnv_ne _ _ (by omega)]⟩,
-       ⟨rfl, fun ρ L _ => by
-        have hA := evalSub_congr_maxVar (updateEnv (updateEnv NumTerm.var y1 (.var a)) y2 sb)
-          (updateEnv NumTerm.var y2 sb) ρ L spec.aTerm fun y hy => by
-            rw [updateEnv_ne _ _ (by dsimp only [y2, y1]; omega),
-                updateEnv_ne _ _ (by dsimp only [y1]; omega),
-                updateEnv_ne _ _ (by dsimp only [y2, y1]; omega)]
-        show ((updateEnv (updateEnv NumTerm.var y1 (.var a)) y2 sb z).evalLen ρ L + 1) *
-            evalSub (updateEnv (updateEnv NumTerm.var y1 (.var a)) y2 sb) ρ L spec.aTerm +
-            (updateEnv (updateEnv NumTerm.var y1 (.var a)) y2 sb y2).evalLen ρ L =
-          ((updateEnv NumTerm.var y2 sb z).evalLen ρ L + 1) *
-            evalSub (updateEnv NumTerm.var y2 sb) ρ L spec.aTerm +
-            (updateEnv NumTerm.var y2 sb y2).evalLen ρ L
-        rw [hA, updateEnv_ne _ _ (by dsimp only [y2, y1, NumTerm.maxVar]; omega),
-            updateEnv_ne _ _ (by dsimp only [y1, NumTerm.maxVar]; omega),
-            updateEnv_same, updateEnv_ne _ _ (by dsimp only [y2, y1, NumTerm.maxVar]; omega),
-            updateEnv_same]⟩⟩,
-       fun ρ L _ => by
+            updateEnv_ne _ _ (by dsimp only [y2, y1, NumTerm.maxVar]; omega)])
+      (fun sb ρ L _ => by
+        rw [evalSub_upd2_fresh y1 y2 (by dsimp only [y1]; omega) (by dsimp only [y2, y1]; omega),
+            evalSub_upd_fresh_s y2 (by dsimp only [y2, y1]; omega)])
+      (fun sb ρ L _ => by
         show (updateEnv (updateEnv NumTerm.var y1 (.var a)) y2 sb y1).evalLen ρ L =
-            (updateEnv (updateEnv NumTerm.var y1 (.var a)) y2 sb y2).evalLen ρ L ↔
-          (updateEnv NumTerm.var y2 sb a).evalLen ρ L =
-            (updateEnv NumTerm.var y2 sb y2).evalLen ρ L
-        rw [updateEnv_ne _ _ (by dsimp only [y2]; omega), updateEnv_same, updateEnv_same,
-            updateEnv_ne _ _ (by omega), updateEnv_same]⟩⟩)
+          (updateEnv NumTerm.var y2 sb a).evalLen ρ L
+        rw [updateEnv_ne _ _ (by dsimp only [y2]; omega), updateEnv_same,
+            updateEnv_ne _ _ (by omega)]))
     (fun a ha => v0BAllIntroBnd y2 spec.aTerm _ (max a (max z (max x2 y2)) + 1)
       (fun b => .imp (.and (.mem (.add (.mul (.add (.var z) .one) spec.aTerm) (.var a)) P)
                            (.mem (.add (.mul (.add (.var z) .one) spec.aTerm) (.var b)) P))
         (.eq (.var a) (.var b)))
-      (fun b hb => ⟨⟨⟨rfl, fun ρ L _ => by
-        have hA := evalSub_upd_fresh y2 (t := spec.aTerm) (by dsimp only [y2, y1]; omega) (.var b) ρ L
-        show ((updateEnv NumTerm.var y2 (.var b) z).evalLen ρ L + 1) *
-            evalSub (updateEnv NumTerm.var y2 (.var b)) ρ L spec.aTerm +
-            (updateEnv NumTerm.var y2 (.var b) a).evalLen ρ L =
-          (ρ z + 1) * spec.aTerm.evalLen ρ L + ρ a
-        rw [hA, updateEnv_ne _ _ (by dsimp only [y2, y1, NumTerm.maxVar]; omega),
-            updateEnv_ne _ _ (by omega)]; rfl⟩,
-       ⟨rfl, fun ρ L _ => by
-        have hA := evalSub_upd_fresh y2 (t := spec.aTerm) (by dsimp only [y2, y1]; omega) (.var b) ρ L
-        show ((updateEnv NumTerm.var y2 (.var b) z).evalLen ρ L + 1) *
-            evalSub (updateEnv NumTerm.var y2 (.var b)) ρ L spec.aTerm +
-            (updateEnv NumTerm.var y2 (.var b) y2).evalLen ρ L =
-          (ρ z + 1) * spec.aTerm.evalLen ρ L + ρ b
-        rw [hA, updateEnv_ne _ _ (by dsimp only [y2, y1, NumTerm.maxVar]; omega),
-            updateEnv_same]; rfl⟩⟩,
-       fun ρ L _ => by
-        show (updateEnv NumTerm.var y2 (.var b) a).evalLen ρ L =
-            (updateEnv NumTerm.var y2 (.var b) y2).evalLen ρ L ↔ ρ a = ρ b
-        rw [updateEnv_ne _ _ (by omega), updateEnv_same]; rfl⟩)
+      (fun b hb => shape_detPathUniq_body
+        (fun _ _ _ => by simp [evalSub, updateEnv,
+          show z ≠ y2 by dsimp only [y2, y1, NumTerm.maxVar]; omega])
+        (fun ρ L _ => evalSub_upd_fresh y2 (t := spec.aTerm) (by dsimp only [y2, y1]; omega) (.var b) ρ L)
+        (fun _ _ _ => by simp [evalSub, updateEnv, show a ≠ y2 by omega])
+        (fun _ _ _ => by simp [evalSub, updateEnv]))
       (fun b hb => v0ImpR _ _ (v0AndL _ _
         (v0WL (v0_detPath_unique_pair_step spec P B z a b hFun hB hzB ha hb) (by v0m)))))
 
@@ -2351,81 +1956,32 @@ def v0_detPath_unique (spec : VLFuncGraphSpec) (P : Nat)
                 (.mem (.add (.mul tTerm spec.aTerm) (.var x2)) P))
       (.eq v₁ (.var x2)))
   refine v0BAllUse x1 spec.aTerm v₁ _ mid2
-    ⟨fun ρ L _ => evalSub_upd_fresh x1 (t := spec.aTerm)
-        (by dsimp only [x1, B, VLFuncGraphSpec.maxNumVar]; omega) v₁ ρ L,
-      fun sb => ⟨⟨⟨rfl, fun ρ L _ => by
-        have hT := evalSub_congr_maxVar (updateEnv (updateEnv NumTerm.var x1 v₁) x2 sb)
-          (updateEnv NumTerm.var x2 sb) ρ L tTerm fun y hy => by
-            rw [updateEnv_ne _ _ (by dsimp only [x2, x1, B]; omega),
-                updateEnv_ne _ _ (by dsimp only [x1, B]; omega),
-                updateEnv_ne _ _ (by dsimp only [x2, x1, B]; omega)]
-        have hA := evalSub_congr_maxVar (updateEnv (updateEnv NumTerm.var x1 v₁) x2 sb)
-          (updateEnv NumTerm.var x2 sb) ρ L spec.aTerm fun y hy => by
-            rw [updateEnv_ne _ _ (by dsimp only [x2, x1, B, VLFuncGraphSpec.maxNumVar]; omega),
-                updateEnv_ne _ _ (by dsimp only [x1, B, VLFuncGraphSpec.maxNumVar]; omega),
-                updateEnv_ne _ _ (by dsimp only [x2, x1, B, VLFuncGraphSpec.maxNumVar]; omega)]
-        have hV1 := evalSub_upd_fresh x2 (t := v₁) (by dsimp only [x2, x1, B]; omega) sb ρ L
-        show evalSub (updateEnv (updateEnv NumTerm.var x1 v₁) x2 sb) ρ L tTerm *
-            evalSub (updateEnv (updateEnv NumTerm.var x1 v₁) x2 sb) ρ L spec.aTerm +
-            (updateEnv (updateEnv NumTerm.var x1 v₁) x2 sb x1).evalLen ρ L =
-          evalSub (updateEnv NumTerm.var x2 sb) ρ L tTerm *
-            evalSub (updateEnv NumTerm.var x2 sb) ρ L spec.aTerm +
-            evalSub (updateEnv NumTerm.var x2 sb) ρ L v₁
-        rw [hT, hA, hV1, updateEnv_ne _ _ (by dsimp only [x2]; omega), updateEnv_same]⟩,
-       ⟨rfl, fun ρ L _ => by
-        have hT := evalSub_congr_maxVar (updateEnv (updateEnv NumTerm.var x1 v₁) x2 sb)
-          (updateEnv NumTerm.var x2 sb) ρ L tTerm fun y hy => by
-            rw [updateEnv_ne _ _ (by dsimp only [x2, x1, B]; omega),
-                updateEnv_ne _ _ (by dsimp only [x1, B]; omega),
-                updateEnv_ne _ _ (by dsimp only [x2, x1, B]; omega)]
-        have hA := evalSub_congr_maxVar (updateEnv (updateEnv NumTerm.var x1 v₁) x2 sb)
-          (updateEnv NumTerm.var x2 sb) ρ L spec.aTerm fun y hy => by
-            rw [updateEnv_ne _ _ (by dsimp only [x2, x1, B, VLFuncGraphSpec.maxNumVar]; omega),
-                updateEnv_ne _ _ (by dsimp only [x1, B, VLFuncGraphSpec.maxNumVar]; omega),
-                updateEnv_ne _ _ (by dsimp only [x2, x1, B, VLFuncGraphSpec.maxNumVar]; omega)]
-        show evalSub (updateEnv (updateEnv NumTerm.var x1 v₁) x2 sb) ρ L tTerm *
-            evalSub (updateEnv (updateEnv NumTerm.var x1 v₁) x2 sb) ρ L spec.aTerm +
-            (updateEnv (updateEnv NumTerm.var x1 v₁) x2 sb x2).evalLen ρ L =
-          evalSub (updateEnv NumTerm.var x2 sb) ρ L tTerm *
-            evalSub (updateEnv NumTerm.var x2 sb) ρ L spec.aTerm +
-            (updateEnv NumTerm.var x2 sb x2).evalLen ρ L
-        rw [hT, hA, updateEnv_same, updateEnv_same]⟩⟩,
-       fun ρ L _ => by
-        have hV1 := evalSub_upd_fresh x2 (t := v₁) (by dsimp only [x2, x1, B]; omega) sb ρ L
+    (shape_detPathUniq_inner
+      (fun ρ L _ => evalSub_upd_fresh x1 (t := spec.aTerm)
+        (by dsimp only [x1, B, VLFuncGraphSpec.maxNumVar]; omega) v₁ ρ L)
+      (fun sb ρ L _ => by
+        rw [evalSub_upd2_fresh x1 x2 (by dsimp only [x1, B]; omega) (by dsimp only [x2, x1, B]; omega),
+            evalSub_upd_fresh_s x2 (by dsimp only [x2, x1, B]; omega)])
+      (fun sb ρ L _ => by
+        rw [evalSub_upd2_fresh x1 x2 (by dsimp only [x1, B, VLFuncGraphSpec.maxNumVar]; omega)
+              (by dsimp only [x2, x1, B, VLFuncGraphSpec.maxNumVar]; omega),
+            evalSub_upd_fresh_s x2 (by dsimp only [x2, x1, B, VLFuncGraphSpec.maxNumVar]; omega)])
+      (fun sb ρ L _ => by
         show (updateEnv (updateEnv NumTerm.var x1 v₁) x2 sb x1).evalLen ρ L =
-            (updateEnv (updateEnv NumTerm.var x1 v₁) x2 sb x2).evalLen ρ L ↔
-          evalSub (updateEnv NumTerm.var x2 sb) ρ L v₁ = (updateEnv NumTerm.var x2 sb x2).evalLen ρ L
-        rw [hV1, updateEnv_ne _ _ (by dsimp only [x2]; omega), updateEnv_same, updateEnv_same,
-            updateEnv_same]⟩⟩
+          evalSub (updateEnv NumTerm.var x2 sb) ρ L v₁
+        rw [evalSub_upd_fresh x2 (t := v₁) (by dsimp only [x2, x1, B]; omega),
+            updateEnv_ne _ _ (by dsimp only [x2]; omega), updateEnv_same]))
     (v0W (.ax (.lt v₁ spec.aTerm)) (by v0m) (by v0m)) ?_
   exact v0BAllUse x2 spec.aTerm v₂ _
     (.imp (.and (.mem (.add (.mul tTerm spec.aTerm) v₁) P)
                 (.mem (.add (.mul tTerm spec.aTerm) v₂) P))
       (.eq v₁ v₂))
-    ⟨⟨⟨rfl, fun ρ L _ => by
-      have hT := evalSub_upd_fresh x2 (t := tTerm) (by dsimp only [x2, x1, B]; omega) v₂ ρ L
-      have hA := evalSub_upd_fresh x2 (t := spec.aTerm)
-        (by dsimp only [x2, x1, B, VLFuncGraphSpec.maxNumVar]; omega) v₂ ρ L
-      have hV1 := evalSub_upd_fresh x2 (t := v₁) (by dsimp only [x2, x1, B]; omega) v₂ ρ L
-      show evalSub (updateEnv NumTerm.var x2 v₂) ρ L tTerm *
-          evalSub (updateEnv NumTerm.var x2 v₂) ρ L spec.aTerm +
-          evalSub (updateEnv NumTerm.var x2 v₂) ρ L v₁ =
-        tTerm.evalLen ρ L * spec.aTerm.evalLen ρ L + v₁.evalLen ρ L
-      rw [hT, hA, hV1]⟩,
-     ⟨rfl, fun ρ L _ => by
-      have hT := evalSub_upd_fresh x2 (t := tTerm) (by dsimp only [x2, x1, B]; omega) v₂ ρ L
-      have hA := evalSub_upd_fresh x2 (t := spec.aTerm)
-        (by dsimp only [x2, x1, B, VLFuncGraphSpec.maxNumVar]; omega) v₂ ρ L
-      show evalSub (updateEnv NumTerm.var x2 v₂) ρ L tTerm *
-          evalSub (updateEnv NumTerm.var x2 v₂) ρ L spec.aTerm +
-          (updateEnv NumTerm.var x2 v₂ x2).evalLen ρ L =
-        tTerm.evalLen ρ L * spec.aTerm.evalLen ρ L + v₂.evalLen ρ L
-      rw [hT, hA, updateEnv_same]⟩⟩,
-     fun ρ L _ => by
-      have hV1 := evalSub_upd_fresh x2 (t := v₁) (by dsimp only [x2, x1, B]; omega) v₂ ρ L
-      show evalSub (updateEnv NumTerm.var x2 v₂) ρ L v₁ =
-          (updateEnv NumTerm.var x2 v₂ x2).evalLen ρ L ↔ v₁.evalLen ρ L = v₂.evalLen ρ L
-      rw [hV1, updateEnv_same]⟩
+    (shape_detPathUniq_body
+      (fun ρ L _ => evalSub_upd_fresh x2 (t := tTerm) (by dsimp only [x2, x1, B]; omega) v₂ ρ L)
+      (fun ρ L _ => evalSub_upd_fresh x2 (t := spec.aTerm)
+        (by dsimp only [x2, x1, B, VLFuncGraphSpec.maxNumVar]; omega) v₂ ρ L)
+      (fun ρ L _ => evalSub_upd_fresh x2 (t := v₁) (by dsimp only [x2, x1, B]; omega) v₂ ρ L)
+      (fun _ _ _ => by simp [evalSub, updateEnv]))
     (v0W (.ax (.lt v₂ spec.aTerm)) (by v0m) (by v0m))
     (v0ImpL _ _
       (.andR _ _
