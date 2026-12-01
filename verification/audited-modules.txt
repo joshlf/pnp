@@ -354,6 +354,8 @@ PNP.DinurMeirTopDownFormulaDepth
 PNP.DisjNPAndFiniteConsistencyAtlas
 PNP.DisjointNPPairsCore
 PNP.DisjunctionFreeMonotoneInterpolation
+PNP.DisjunctiveCuttingPlanesAtlas
+PNP.DisjunctiveCuttingPlanesCore
 PNP.DispatchClassifierPorts
 PNP.DispatchCost
 PNP.DispatchCostBounds
@@ -848,6 +850,8 @@ PNP.RelativizedSipserCollapseDriver
 PNP.RelativizedT12PLSWitnessing
 PNP.RelativizedT12VsT22Separation
 PNP.Res2ProvesResolutionReflection
+PNP.ResCPExponentialLowerBounds
+PNP.ResCPFeasibleInterpolationCore
 PNP.ResKAutomatabilityHardness
 PNP.ResKCoreAndHierarchy
 PNP.ResKGarlikFormulaAndUB

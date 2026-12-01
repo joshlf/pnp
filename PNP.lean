@@ -353,6 +353,8 @@ import PNP.DinurMeirTopDownFormulaDepth
 import PNP.DisjNPAndFiniteConsistencyAtlas
 import PNP.DisjointNPPairsCore
 import PNP.DisjunctionFreeMonotoneInterpolation
+import PNP.DisjunctiveCuttingPlanesAtlas
+import PNP.DisjunctiveCuttingPlanesCore
 import PNP.DispatchClassifierPorts
 import PNP.DispatchCost
 import PNP.DispatchCostBounds
@@ -847,6 +849,8 @@ import PNP.RelativizedSipserCollapseDriver
 import PNP.RelativizedT12PLSWitnessing
 import PNP.RelativizedT12VsT22Separation
 import PNP.Res2ProvesResolutionReflection
+import PNP.ResCPExponentialLowerBounds
+import PNP.ResCPFeasibleInterpolationCore
 import PNP.ResKAutomatabilityHardness
 import PNP.ResKCoreAndHierarchy
 import PNP.ResKGarlikFormulaAndUB
