@@ -1,8 +1,8 @@
 # Artifact Map for `bounded-arithmetic-lean4`
 
-This document maps every numbered Definition, Lemma, Theorem, Proposition, and Corollary in `main.tex` one-to-one to the verified Lean 4 source declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (public mirror commit `02e8d90`, Lean `v4.34.0`).
+This document maps every numbered Definition, Lemma, Theorem, Proposition, and Corollary in `main.tex` one-to-one to the verified Lean 4 source declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (public mirror commit `f197452`, Lean `v4.34.0`).
 
-All 71 primary modules were audited directly against the Lean~4.34.0 kernel environment via `Lean.collectAxioms` and `Lean.isNoncomputable` with zero `sorry`s and zero custom axioms (`allowed = [propext, Quot.sound, Classical.choice]`).
+All 95 primary modules were audited directly against the Lean~4.34.0 kernel environment via `Lean.collectAxioms` and `Lean.isNoncomputable` with zero `sorry`s and zero custom axioms (`allowed = [propext, Quot.sound, Classical.choice]`).
 
 ---
 
@@ -13,7 +13,7 @@ All 71 primary modules were audited directly against the Lean~4.34.0 kernel envi
 | `PV1BoundedArithmetic` | 1 | 3,913 | 1,492 | 1,248 | 630 | 1,492 | 0 | 1,492 |
 | `BussS12Witnessing{Core,}` | 2 | 5,237 | 962 | 748 | 333 | 904 | 58 | 962 |
 | `S12FreeCutElimination{Core,}` | 2 | 5,596 | 980 | 731 | 425 | 969 | 11 | 980 |
-| `RSUV*` (15 RSUV Isomorphism & Transfer files) | 15 | 41,693 | 6,303 | 3,876 | 1,677 | 6,274 | 29 | 6,303 |
+| `RSUV*` (15 RSUV Isomorphism & Transfer files) | 15 | 41,680 | 6,106 | 3,727 | 1,691 | 6,077 | 29 | 6,106 |
 | `KPTStudentTeacherCore`, `T12PLSCore`, `KPTStudentTeacherAndT12PLS` | 3 | 7,183 | 1,344 | 1,119 | 341 | 1,273 | 71 | 1,344 |
 | `BoundedArithmeticCollapse{Core,Witnessing,KPT,Theorem}` | 4 | 11,252 | 1,934 | 1,134 | 621 | 1,764 | 170 | 1,934 |
 | `RelativizedBoundedArithmetic{Core,Witnessing,KPT,Separations}` | 4 | 12,049 | 3,697 | 2,360 | 956 | 3,525 | 172 | 3,697 |
@@ -26,10 +26,11 @@ All 71 primary modules were audited directly against the Lean~4.34.0 kernel envi
 | `ProofComplexityGenerators{Core,}` | 2 | 3,053 | 598 | 561 | 213 | 546 | 52 | 598 |
 | `RazborovUnprovability{Core,Barrier}` | 2 | 1,971 | 330 | 323 | 21 | 292 | 38 | 330 |
 | `KrajicekRandomForcing{Core,Models}` | 2 | 5,111 | 998 | 835 | 285 | 927 | 71 | 993 |
-| `VTC0ToTC0Frege*`, `VNC1ToFrege*`, `VTC0PKT*`, `VNC1FregeReflection*`, `VTC0AndVNC1FregeReflection` (20 Cook--Nguyen files) | 20 | 57,369 | 15,654 | 8,623 | 3,071 | 11,558 | 4,096 | 15,654 |
-| **Total** | **71** | **212,112** | **46,864** | **29,154** | **11,698** | **40,061** | **6,803** | **46,859** |
+| `VTC0ToTC0Frege*`, `VNC1ToFrege*`, `VTC0PKT*`, `VNC1FregeReflection*`, `VTC0AndVNC1FregeReflection` (20 Cook--Nguyen files) | 20 | 57,325 | 15,279 | 8,462 | 3,086 | 11,185 | 4,094 | 15,279 |
+| `S12ToG1Star*`, `S12ToEFBridge`, `T12ToG1*`, `S12AndT12ToGProofCompiler` (24 Krajíček--Pudlák compiler files) | 24 | 72,455 | 20,323 | 15,201 | 2,387 | 18,442 | 1,881 | 20,323 |
+| **Total** | **95** | **284,510** | **66,615** | **44,045** | **14,114** | **57,933** | **8,682** | **66,610** |
 
-Note that `PV1BoundedArithmetic.lean` imports Sections 1–2 and Section 4 (`RWPHPDecisionTree`) of `PNP/ProbabilisticBoundedArithmeticAPX1.lean` (`3,967` LoC, `591` decls, `0` `sorry`s, `0` custom axioms); Section 3 (`RelTerm`) of `ProbabilisticBoundedArithmeticAPX1.lean` and the legacy `EfficientAdversary` helper in `ExtendedFregeTFNPWitnessing.lean` are excluded from the claims below.
+Note that `PV1BoundedArithmetic.lean` imports Sections 1–2 and Section 4 (`RWPHPDecisionTree`) of `PNP/ProbabilisticBoundedArithmeticAPX1.lean` (`3,967` LoC, `591` decls, `0` `sorry`s, `0` custom axioms); Section 3 (`RelTerm`) of `ProbabilisticBoundedArithmeticAPX1.lean` and the legacy `EfficientAdversary` helper in `ExtendedFregeTFNPWitnessing.lean` are excluded from the claims below. Total `.olean` footprint across the 95 modules is `931,176,152` bytes.
 
 ---
 
@@ -69,7 +70,7 @@ Note that `PV1BoundedArithmetic.lean` imports Sections 1–2 and Section 4 (`RWP
 | Thm. 5.3 ($APC_1$ approximate counting & randomized complexity) | `PNP/APC1RandomizedComplexity.lean` | `apc1_approx_counting_and_randomized_synthesis` | L949 | `[propext, Classical.choice, Quot.sound]` |
 | Thm. 5.4 (Syntactic `TFNP` lattice & six witnessing equivalences) | `PNP/TFNPBoundedArithLattice.lean` | `PV1PlusAxProof`, `tfnp_bounded_arith_lattice_synthesis` | L103, L3006 | `[propext, Classical.choice, Quot.sound]` |
 
-### Section 6 --- Extended Frege, Reflection, Canonical Pairs, and Cutting Planes
+### Section 6 --- Extended Frege, Reflection, Canonical Pairs, Interpolation, Cook--Nguyen, & Krajíček--Pudlák Compilers
 
 | Paper Item (`main.tex`) | Lean Module | Lean Declaration | Line | Audited Axioms |
 |---|---|---|---:|---|
@@ -78,9 +79,14 @@ Note that `PV1BoundedArithmetic.lean` imports Sections 1–2 and Section 4 (`RWP
 | Thm. 6.3 (`EF` reflection, cubic self-reflection, & optimality) | `PNP/EFReflectionPrincipleCore.lean`, `PNP/EFReflectionPrinciple.lean` | `ef_proves_own_reflection_cubic`, `rfnFormula_tautology_iff_sound`, `ef_p_optimal_iff_ef_proves_all_sound_rfn`, `ef_reflection_grand_synthesis` | L2259, L2557 / L2581, L3021 | `[propext, Classical.choice, Quot.sound]` (`ef_reflection_grand_synthesis`) |
 | Thm. 6.4 (Feasible interpolation transfer) | `PNP/BoundedDepthFregeAndInterpolation.lean` | `feasible_interpolation_transfers_circuit_lower_bound` | L3830 | `[propext, Quot.sound]` |
 | Thm. 6.5 (Cutting Planes real interpolation, `Clique–Coloring`, `PHP_n`) | `PNP/PudlakRealMonotoneCore.lean`, `PNP/PudlakCuttingPlanesLowerBound.lean` | `cp_extracts_monotone_real_interpolant`, `cutting_planes_clique_coloring_exp_lower_bound`, `pudlak_cutting_planes_synthesis` | L1450 / L1337, L1418 | `[propext, Classical.choice, Quot.sound]` (`pudlak_cutting_planes_synthesis`) |
-| §6.5 Thm. 6.3(1) (Forward $VTC^0 \to \mathsf{PKT}$ & $VNC^1 \to \mathsf{NC}^1\text{-Frege}/\text{Frege}$ translations) | `PNP/VTC0ToTC0FregeTranslation.lean`, `PNP/VNC1ToFregeTranslation.lean` | `vtc0_proof_translates_to_poly_pkt`, `tc0_frege_superpoly_lb_implies_vtc0_unprovable`, `vnc1_proof_translates_to_poly_nc1_frege`, `vnc1_proof_translates_to_poly_frege`, `frege_superpoly_lb_implies_vnc1_unprovable` | L3252, L3425 / L3206, L3280, L3297 | `[propext, Quot.sound]` (`vtc0_proof_translates_to_poly_pkt`) / `[propext, Classical.choice, Quot.sound]` |
-| §6.5 Thm. 6.3(2) (Converse $VTC^0 \vdash \mathrm{RFN}_d(\mathsf{PKT})$, $VNC^1 \vdash \mathrm{RFN}(\mathrm{Frege})$, & self-reflections) | `PNP/VTC0PKTReflection.lean`, `PNP/VNC1FregeReflectionTheorem.lean`, `PNP/VTC0AndVNC1FregeReflection.lean` | `vtc0_proves_pkt_reflection`, `pkt_refutation_sound_via_vtc0_rfn`, `vnc1_proves_nc1_frege_reflection`, `vnc1_proves_frege_reflection`, `frege_refutation_sound_via_vnc1_rfn`, `tc0_frege_self_reflection`, `nc1_frege_self_reflection` | L3264 / L3075, L3109 / L102, L157, L1295, L1316 | `[propext, Quot.sound]` / `[propext, Classical.choice, Quot.sound]` |
-| §6.5 Thm. 6.3(3) (Conditional $\mathrm{BFV}$ / $\mathrm{RFN}(\text{Frege})$ collapse & Grand Atlas) | `PNP/VTC0AndVNC1FregeReflection.lean` | `vtc0_proves_nc1_rfn_implies_tc0_frege_simulates_frege`, `vtc0_eq_vnc1_implies_tc0_frege_equiv_frege_reflection`, `vtc0_proves_bfv_implies_nc1_eq_tc0_and_pkt_rfn`, `cook_nguyen_vtc0_vnc1_propositional_correspondence_atlas` | L1563, L1720, L1748, L1799 | `[propext, Classical.choice, Quot.sound]` |
+| §6.5 Thm. 6.6(1) (Forward $VTC^0 \to \mathsf{PKT}$ & $VNC^1 \to \mathsf{NC}^1\text{-Frege}/\text{Frege}$ translations) | `PNP/VTC0ToTC0FregeTranslation.lean`, `PNP/VNC1ToFregeTranslation.lean` | `vtc0_proof_translates_to_poly_pkt`, `tc0_frege_superpoly_lb_implies_vtc0_unprovable`, `vnc1_proof_translates_to_poly_nc1_frege`, `vnc1_proof_translates_to_poly_frege`, `frege_superpoly_lb_implies_vnc1_unprovable` | L3243, L3416 / L3206, L3280, L3297 | `[propext, Quot.sound]` (`vtc0_proof_translates_to_poly_pkt`) / `[propext, Classical.choice, Quot.sound]` |
+| §6.5 Thm. 6.6(2) (Converse $VTC^0 \vdash \mathrm{RFN}_d(\mathsf{PKT})$, $VNC^1 \vdash \mathrm{RFN}(\mathrm{Frege})$, & self-reflections) | `PNP/VTC0PKTReflection.lean`, `PNP/VNC1FregeReflectionTheorem.lean`, `PNP/VTC0AndVNC1FregeReflection.lean` | `vtc0_proves_pkt_reflection`, `pkt_refutation_sound_via_vtc0_rfn`, `vnc1_proves_nc1_frege_reflection`, `vnc1_proves_frege_reflection`, `frege_refutation_sound_via_vnc1_rfn`, `tc0_frege_self_reflection`, `nc1_frege_self_reflection` | L3264 / L3075, L3109 / L102, L157, L1295, L1316 | `[propext, Quot.sound]` / `[propext, Classical.choice, Quot.sound]` |
+| §6.5 Thm. 6.6(3) (Conditional $\mathrm{BFV}$ / $\mathrm{RFN}(\text{Frege})$ collapse & Grand Atlas) | `PNP/VTC0AndVNC1FregeReflection.lean` | `vtc0_proves_nc1_rfn_implies_tc0_frege_simulates_frege`, `vtc0_eq_vnc1_implies_tc0_frege_equiv_frege_reflection`, `vtc0_proves_bfv_implies_nc1_eq_tc0_and_pkt_rfn`, `cook_nguyen_vtc0_vnc1_propositional_correspondence_atlas` | L1563, L1720, L1748, L1799 | `[propext, Classical.choice, Quot.sound]` |
+| §6.6 Def./Lem. (Bit-vector circuit & truth-preserving formula translation `BussForm` / `Σ¹ᵇ` → `QForm`) | `PNP/S12ToG1StarCircuitCore.lean`, `PNP/S12ToG1StarTermTrans.lean`, `PNP/S12ToG1StarFormulaTrans.lean` | `QCircuit`, `compileTerm`, `termWidth_le_poly`, `translateBussForm`, `eval_translateBussForm_iff`, `translateSigma1b`, `eval_translateSigma1b_iff` | L1273 / L2765, L2682 / L445, L2501, L2658, L2675 | `[propext, Quot.sound]` (`compileTerm`, `translate*`) / `[propext, Classical.choice, Quot.sound]` |
+| §6.6 ($G_1^*$ BASIC axioms & substitution equiv.) | `PNP/S12ToG1StarSubstAndQuant.lean`, `PNP/S12ToG1StarSubstEquiv.lean` | `BussBasicAxData`, `g1StarB_bussBasicAxData`, `g1StarB_translate_subst_equiv` | L1605, L1676 / L1618 | `[propext, Classical.choice, Quot.sound]` |
+| §6.6 Thm. 6.7(1) (Recursive $S^1_2 \to G_1^* \equiv_p \mathrm{EF}$ proof compilers) | `PNP/S12ToG1StarCompiler.lean`, `PNP/S12ToEFBridge.lean` | `compileS12ToG1Star`, `s12_proof_compiles_to_poly_g1Star`, `is12_proof_compiles_to_poly_g1Star`, `fullS12_proof_compiles_to_poly_g1Star`, `fullIS12_proof_compiles_to_poly_g1Star`, `foS12_proof_compiles_to_poly_g1Star`, `translateBussFormQFree`, `eval_translateBussFormQFree_iff`, `valid_translateBussFormQFree_iff`, `s12_proof_compiles_to_poly_ef`, `is12_proof_compiles_to_poly_ef`, `fullS12_proof_compiles_to_poly_ef`, `fullIS12_proof_compiles_to_poly_ef`, `foS12_proof_compiles_to_poly_ef`, `s12_seq_proof_compiles_to_poly_ef` | L2819, L3052–L3105 / L958, L1121, L1326, L2548–L2596, L2749 | `[propext, Classical.choice, Quot.sound]` |
+| §6.6 Thm. 6.7(2) (DAG substitution, binary-doubling $\Sigma^b_1\text{-IND}$, & $T^1_2 \to G_1 \le_p G_2^*$ compiler) | `PNP/T12ToG1Core.lean`, `PNP/T12ToG1Ind.lean`, `PNP/S12AndT12ToGProofCompiler.lean` | `GDAGState`, `GDAGState.applySubstSimult`, `gDagState_indBase`, `gDagState_indDoubleStep`, `gDagState_indDoubleTable`, `gDagState_indWalk`, `gDag1_sigma1b_ind`, `compileT12ToG1`, `t12_proof_compiles_to_poly_g1`, `t12_formula_compiles_to_poly_g1`, `t12_proof_compiles_to_poly_g2Star` | L228, L2738 / L2969, L3174 / L79, L447, L537, L1993, L2552, L2574, L2584 | `[propext, Classical.choice, Quot.sound]` |
+| §6.6 Thm. 6.7(3) (Unconditional LB transfers & Grand Atlas) | `PNP/S12AndT12ToGProofCompiler.lean` | `ef_superpoly_lb_implies_s12_unprovable`, `g1Star_superpoly_lb_implies_s12_unprovable`, `g1_superpoly_lb_implies_t12_unprovable`, `g2Star_superpoly_lb_implies_t12_unprovable`, `s12_t12_quantified_frege_translation_atlas` | L2608, L2634, L2659, L2673, L2689 | `[propext, Classical.choice, Quot.sound]` |
 
 ### Section 7 --- Proof Complexity Generators, Barriers, and Random-Variable Forcing
 
