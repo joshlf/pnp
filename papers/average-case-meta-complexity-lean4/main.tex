@@ -1,0 +1,602 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[margin=0.95in]{geometry}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\setlist{itemsep=1.5pt,parsep=0pt,topsep=3pt}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{placeins}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+
+\usepackage[numbers,sort&compress]{natbib}
+\setlength{\bibsep}{2pt plus 0.5pt}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=green!45!black,urlcolor=blue!55!black]{hyperref}
+\usepackage[nameinlink,capitalise,noabbrev]{cleveref}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\definecolor{leanblue}{rgb}{0.10,0.28,0.62}
+\definecolor{leangreen}{rgb}{0.13,0.45,0.20}
+\definecolor{leangray}{rgb}{0.45,0.45,0.45}
+\definecolor{leanbg}{rgb}{0.975,0.978,0.985}
+
+\lstdefinelanguage{Lean4}{
+  morekeywords={import,namespace,open,section,end,def,abbrev,theorem,lemma,structure,inductive,where,let,in,if,then,else,match,with,fun,forall,exists,by,exact,have,obtain,refine,by_cases,rfl,true,false,Prop,Type,Nat,Bool,List,Option,Fin,IsEmpty,Nonempty,cases,rcases,intro},
+  sensitive=true,
+  morecomment=[l]{--},
+  morecomment=[s]{/-}{-/},
+  morestring=[b]",
+}
+
+\lstset{
+  language=Lean4,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{leanblue}\bfseries,
+  commentstyle=\color{leangray}\itshape,
+  stringstyle=\color{leangreen},
+  backgroundcolor=\color{leanbg},
+  frame=single,
+  rulecolor=\color{black!15},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  xleftmargin=0.6em,
+  xrightmargin=0.6em,
+  aboveskip=0.65em,
+  belowskip=0.65em,
+  literate=
+    {₀}{{$_0$}}1 {₁}{{$_1$}}1 {₂}{{$_2$}}1 {₃}{{$_3$}}1
+    {⁰}{{$^0$}}1 {¹}{{$^1$}}1 {²}{{$^2$}}1 {³}{{$^3$}}1
+    {→}{{$\to$}}2 {↔}{{$\leftrightarrow$}}2 {∀}{{$\forall$}}1 {∃}{{$\exists$}}1
+    {≤}{{$\le$}}1 {≥}{{$\ge$}}1 {≠}{{$\ne$}}1 {∧}{{$\land$}}1 {∨}{{$\lor$}}1
+    {¬}{{$\neg$}}1 {∈}{{$\in$}}1 {∉}{{$\notin$}}1 {⟨}{{$\langle$}}1 {⟩}{{$\rangle$}}1
+    {·}{{$\cdot$}}1 {φ}{{$\varphi$}}1 {ψ}{{$\psi$}}1
+    {ρ}{{$\rho$}}1 {σ}{{$\sigma$}}1 {π}{{$\pi$}}1 {δ}{{$\delta$}}1
+    {Γ}{{$\Gamma$}}1 {Δ}{{$\Delta$}}1
+    {Σ}{{$\Sigma$}}1 {Π}{{$\Pi$}}1 {×}{{$\times$}}1 {⇒}{{$\Rightarrow$}}2
+}
+
+\newcommand{\PClass}{\mathsf{P}}
+\newcommand{\NP}{\mathsf{NP}}
+\newcommand{\coNP}{\mathsf{coNP}}
+\newcommand{\BPP}{\mathsf{BPP}}
+\newcommand{\prBPP}{\mathsf{prBPP}}
+\newcommand{\AM}{\mathsf{AM}}
+\newcommand{\IP}{\mathsf{IP}}
+\newcommand{\PH}{\mathsf{PH}}
+\newcommand{\DistNP}{\mathsf{DistNP}}
+\newcommand{\AvgP}{\mathsf{AvgP}}
+\newcommand{\HeurP}{\mathsf{HeurP}}
+\newcommand{\HeurBPP}{\mathsf{HeurBPP}}
+\newcommand{\NPpoly}{\mathsf{NP/poly}}
+\newcommand{\coNPpoly}{\mathsf{coNP/poly}}
+\newcommand{\AMpoly}{\mathsf{AM/poly}}
+\newcommand{\Ppoly}{\mathsf{P/poly}}
+\newcommand{\SAT}{\mathrm{SAT}}
+\newcommand{\Kt}{\mathrm{K}^t}
+\newcommand{\BMKt}{\mathrm{BMKt}}
+\newcommand{\GapBMKt}{\mathrm{GapBMKt}}
+\newcommand{\MCSP}{\mathrm{MCSP}}
+\newcommand{\NW}{\mathrm{NW}}
+\newcommand{\Ftwo}{\mathbb{F}_2}
+\newcommand{\id}[1]{\ifmmode\text{\small\nolinkurl{#1}}\else{\small\nolinkurl{#1}}\fi}
+\makeatletter
+\g@addto@macro{\UrlBreaks}{\UrlOrds\do\_\do\-}
+\makeatother
+\emergencystretch=1.5em
+
+\title{\textbf{Average-Case Complexity, Black-Box Barriers, and Non-Black-Box Meta-Complexity in Lean~4}}
+
+\author{
+  Josh Liebow-Feeser\\
+  \texttt{hello@joshlf.com}
+}
+
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a Lean~4 formalization uniting four foundational pillars of average-case complexity and meta-complexity over a single clocked one-tape \id{BinaryMachine} model across 12 published modules in \texttt{joshlf/pnp} (commit \texttt{67517f5}, 31,731 lines, 3,414 Lean~4.34.0 kernel declarations, 99.65\% computable, 64.1\% choice-free, zero \texttt{sorry}s, zero custom axioms). First, we formalize \citet{impagliazzo1995personal}'s Five Worlds (\id{Algorithmica}, \id{Heuristica}, \id{Pessiland}, \id{Minicrypt}, \id{Cryptomania}) as an exact exhaustive and pairwise-disjoint partition, proving $\mathsf{ExistsPKC} \to \mathsf{ExistsOWF}$, a discrete $\Ftwo$ Leftover Hash Lemma, and \citet{impagliazzo1990no}'s reduction $\mathsf{ExistsOWF} \to \DistNP \not\subseteq \HeurBPP$. Second, we mechanize a smooth non-adaptive fragment of \citet{bogdanov2003worst,bogdanov2006worst}'s black-box worst-case-to-average-case barrier: any language reducing via either an unconditional 1-query reduction (\id{OneQueryBBReduction}) or a jointly quasi-uniform multi-query reduction (\id{JointQuasiUniformBBReduction}) to an $\NP$ language lies in $\coNPpoly \cap \NPpoly$, proved end-to-end through $M \times q$ matrix hiding into private-coin $\IP[2]$, Goldwasser--Sipser $\AMpoly$ emulation, and Adleman derandomization. Third, we prove \citet{yap1983some}'s third-level collapse ($\SAT \in \coNPpoly \to \Sigma_3^p = \Pi_3^p$) over clocked alternating machines, blocking smooth black-box worst-to-average-case reductions from $\SAT$ to $\NP$ unless $\Sigma_3^p = \Pi_3^p$. Fourth, we mechanize \citet{hirahara2018nonblackbox,hirahara2023nonblackbox}'s white-box worst-to-average-case reduction for time-bounded Levin Kolmogorov complexity ($\GapBMKt$): compiling a $\mathbb{Z}/q\mathbb{Z}$ Gauss--Jordan Berlekamp--Welch decoder, Reed--Solomon/Hadamard codec, universal-interpreter invariance theorem (\id{hasBMKtBound_comp_bmPoly}), and Nisan--Wigderson plus Yao XOR and Goldreich--Levin reconstruction onto \id{BinaryMachine}, we prove unconditionally that errorless $\AvgP$ for $\GapBMKt[m/4, m/2]$ implies worst-case $\prBPP$ approximation for $\GapBMKt[s, O((s + \log n)^k)]$, alongside an explicit \id{switchedOracle} separation demonstrating why black-box oracles fail the white-box compression invariant. We explicitly credit prior Lean~4 mechanizations of Yap's collapse, coding primitives, Leftover Hash, Goldwasser--Sipser, and average-case/$\Kt$ building blocks in \id{cslib-frontier} \citep{barrett2026cslib}, and we document our exact modeling boundaries: joint query-tuple smoothness for $q > 1$, a conditional bridge hypothesis for \id{Pessiland} exclusion, uniform \id{PPTAlg} adversaries, and 12 explicitly inventoried \texttt{noncomputable} declarations.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Worst-case intractability ($\PClass \ne \NP$) does not by itself guarantee hard-on-average instances or cryptographic primitives. \citet{impagliazzo1995personal} organized the gap between worst-case complexity, average-case hardness \citep{levin1986average,bendavid1992theory}, and cryptography into five mutually exclusive worlds: \emph{Algorithmica} ($\PClass = \NP$), \emph{Heuristica} ($\PClass \ne \NP$ yet $\DistNP \subseteq \HeurBPP$), \emph{Pessiland} (hard-on-average $\DistNP$ problems exist without one-way functions), \emph{Minicrypt} (one-way functions exist without public-key encryption), and \emph{Cryptomania} (public-key cryptography exists). Ruling out Heuristica requires a worst-case-to-average-case reduction for an $\NP$-complete problem. Yet \citet{feigenbaum1993random} and \citet{bogdanov2003worst,bogdanov2006worst} showed that non-adaptive black-box worst-case-to-average-case reductions from $\SAT$ to $\NP$ place $\SAT$ inside $\coNPpoly$, collapsing the polynomial hierarchy to its third level via \citet{yap1983some}. Over a decade later, \citet{hirahara2018nonblackbox,hirahara2023nonblackbox} broke this stalemate for meta-complexity \citep{kabanets2000circuit,allender2006power}: using a \emph{non-black-box} reduction that exploits the explicit program description of a polynomial-time average-case solver, Hirahara proved that errorless average-case easiness of gap time-bounded Kolmogorov complexity ($\mathrm{Gap}\Kt$) implies worst-case $\prBPP$ approximability of $\mathrm{Gap}\Kt$.
+
+Recent mechanized complexity libraries have formalized several important ingredients of this landscape. In particular, \id{cslib-frontier} (\texttt{2bc59443}) \citep{barrett2026cslib} already mechanizes Yap's third-level polynomial-hierarchy collapse, Berlekamp--Welch unique Reed--Solomon decoding, Reed--Solomon and Hadamard codes, Goldreich--Levin list decoding, Goldwasser--Sipser private-to-public coin simulation, the Leftover Hash Lemma, distributional classes ($\DistNP$, $\AvgP$, $\HeurP$) with Levin completeness and Ben-David--Chor--Goldreich--Luby collapse, Liu--Pass one-way function equivalences \citep{liu2020on}, Hirahara's $\NP$-hardness of partial meta-complexity \citep{hirahara2022np}, and average-case Kolmogorov/$\MCSP$ primitives; independent coding-theory libraries also formalize Reed--Solomon decoding in Coq \citep{affeldt2020library} and Lean~4. What has remained absent across Lean~4, Coq/Rocq, Isabelle/HOL, HOL4, and Agda is a unified, concrete machine-level formalization connecting all four pillars end-to-end: Impagliazzo's Five Worlds partition with Impagliazzo--Levin's reduction from one-way functions to average-case $\DistNP$ hardness, Bogdanov--Trevisan's black-box $\coNPpoly$ barrier, Hirahara's white-box $\GapBMKt$ worst-to-average-case reconstruction compiled onto clocked machines, and a theorem explicitly separating white-box solver composition from extensional black-box oracles.
+
+\paragraph{Contributions.}
+Developed in Lean~4.34.0 \citep{moura2021lean4} over Mathlib \citep{mathlib2020lean} across 12 published modules in \texttt{joshlf/pnp} (commit \texttt{67517f5}, 31,731 lines, 3,414 kernel constants, 99.65\% computable, zero \texttt{sorry}s, zero custom axioms), our formalization contributes four verified components unified in a single atlas theorem (\cref{tab:headline}, \cref{fig:architecture}):
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Clocked Impagliazzo Five Worlds and Impagliazzo--Levin reduction (\cref{sec:fiveworlds}).} Over polynomial-time clocked one-tape \id{BinaryMachine} transducers, we prove $\mathsf{ExistsPKC} \to \mathsf{ExistsOWF}$, a discrete $\Ftwo$ Leftover Hash Lemma (\id{leftover_hash_l1_bound}), Impagliazzo--Levin's $\mathsf{ExistsOWF} \to \DistNP \not\subseteq \HeurBPP$ (\id{existsOWF_implies_distNP_not_in_heurBPP}), and the exact Five Worlds universe partition (\id{five_worlds_partition_universe}).
+  \item \emph{Bogdanov--Trevisan smooth black-box barrier and clocked Yap collapse (\cref{sec:bt-yap}).} We prove that any language reducing to an $\NP$ language via an unconditional 1-query reduction or a jointly quasi-uniform multi-query non-adaptive black-box reduction lies in $\coNPpoly \cap \NPpoly$ (\id{bogdanov_trevisan_bb_implies_coNP_poly}), and we link this to a clocked Yap collapse $\SAT \in \coNPpoly \to \Sigma_3^p = \Pi_3^p$ (\id{satWord_in_coNPPoly_implies_inBM_Sigma3_eq_inBM_Pi3}).
+  \item \emph{White-box Hirahara $\GapBMKt$ worst-to-average-case reduction (\cref{sec:hirahara}).} We compile $\mathbb{Z}/q\mathbb{Z}$ Gauss--Jordan RREF Berlekamp--Welch decoding, concatenated Reed--Solomon and Walsh--Hadamard circuit reconstruction, and universal \id{UnivProg} interpreter invariance (\id{hasBMKtBound_comp_bmPoly}) into \id{BinaryMachine} polynomial-time transducers, proving unconditionally that an errorless $\AvgP$ solver for $\GapBMKt[m/4, m/2]$ yields a worst-case $\prBPP$ approximation algorithm for $\GapBMKt[s, c_{\mathrm{no}} (s + \mathrm{bitWidth}(n) + 2)^{k_{\mathrm{no}}}]$ (\id{avgP_gapBMKt_implies_worstCase_approxGapBMKt}).
+  \item \emph{Explicit white-box vs.\ black-box oracle separation and unified atlas (\cref{sec:hirahara}).} We construct an extensional oracle family \id{switchedOracle} agreeing with any reference predicate on at least $1 - 2^{-(k+1)}$ of every input length whose sparse truth table violates every fixed polynomial \id{HasBMKtBound} (\id{hirahara_evades_bogdanov_trevisan_non_blackbox}), and we combine all four tracks into \id{impagliazzo_bogdanov_trevisan_hirahara_atlas}.
+\end{enumerate}
+
+\paragraph{Scope Transparency.}
+To ensure exact correspondence between prose and Lean types, we flag four modeling boundaries upfront and analyze them in \cref{sec:limitations}: (i) \id{SmoothNonAdaptiveBBReduction} is defined as \id{OneQueryBBReduction} $\lor$ \id{JointQuasiUniformBBReduction}---the 1-query barrier is unconditional, whereas the multi-query barrier assumes joint query-tuple smoothness, stronger than Bogdanov--Trevisan's general dependent multi-query reduction; (ii) \id{pessiland_excluded_under_gapBMKt_owf_bridge} takes an explicit conditional bridge hypothesis \id{hBridge} instead of proving an unconditional Liu--Pass $\Kt$-to-OWF equivalence; (iii) \id{IsOWF} and \id{PKCScheme} quantify over uniform \id{PPTAlg} adversaries with exact decryption; and (iv) 12 declarations out of 3,414 are \texttt{noncomputable}, all isolated to classical witness selection and parameter extraction.
+
+\begin{table}[t]
+\centering
+\caption{Principal formalized theorems across the 12 published modules of \texttt{joshlf/pnp} (commit \texttt{67517f5}). All theorems are verified by the Lean~4.34.0 kernel with zero \texttt{sorry}s and zero custom axioms; ``Std'' denotes Lean's standard axiom trio $\{\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}\}$.}
+\label{tab:headline}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{@{}l >{\raggedright\arraybackslash}X l c@{}}
+\toprule
+\textbf{Ref.} & \textbf{Lean Theorem Identifier (Module)} & \textbf{Core Claim} & \textbf{Axioms} \\
+\midrule
+Thm.~\ref{thm:pkc-owf} & \id{existsPKC_implies_existsOWF} (\id{ImpagliazzoFiveWorldsCore}) & $\mathsf{ExistsPKC} \to \mathsf{ExistsOWF}$ & Std \\
+Lem.~\ref{lem:lhl} & \id{leftover_hash_l1_bound} (\id{ImpagliazzoFiveWorldsCore}) & Discrete $\Ftwo$ $L_1$ Leftover Hash & Std \\
+Thm.~\ref{thm:il} & \id{existsOWF_implies_distNP_not_in_heurBPP} (\id{ImpagliazzoLevinFiveWorlds}) & $\mathsf{ExistsOWF} \to \DistNP \not\subseteq \HeurBPP$ & Std \\
+Thm.~\ref{thm:fiveworlds} & \id{five_worlds_partition_universe} (\id{ImpagliazzoLevinFiveWorlds}) & Exact 5-worlds partition & Std \\
+Prop.~\ref{prop:hh} & \id{bogdanov_trevisan_heavy_hitter_elimination} (\id{BogdanovTrevisanReductionCore}) & Advice bypasses $1/G$-heavy queries & Std \\
+Thm.~\ref{thm:bt-barrier} & \id{bogdanov_trevisan_bb_implies_coNP_poly} (\id{BogdanovTrevisanBlackBoxBarrier}) & Smooth BB red.\ $\to \coNPpoly \cap \NPpoly$ & Std \\
+Thm.~\ref{thm:yap} & \id{satWord_in_coNPPoly_implies_inBM_Sigma3_eq_inBM_Pi3} (\id{YapThirdLevelCollapseCore}) & $\SAT \in \coNPpoly \to \Sigma_3^p = \Pi_3^p$ & Std \\
+Cor.~\ref{cor:sat-ph} & \id{satWord_no_bb_worst_to_avg_unless_ph_collapse} (\id{WorstToAverageMetaComplexityAtlas}) & Smooth $\SAT$ BB red.\ $\to \Sigma_3^p = \Pi_3^p$ & Std \\
+Thm.~\ref{thm:bw-rs} & \id{reconstructWordFromCircuitW_spec_agree} (\id{HiraharaRSHadamardCodec}) & $\ge \frac{31}{32}$-agreeing circuit $\to x$ & Std \\
+Thm.~\ref{thm:univ-inv} & \id{hasBMKtBound_comp_bmPoly} (\id{HiraharaUnivInterpCore}) & White-box $\BMKt$ composition invariance & Std \\
+Thm.~\ref{thm:hirahara} & \id{avgP_gapBMKt_implies_worstCase_approxGapBMKt} (\id{HiraharaNonBlackBoxGapKt}) & $\AvgP(\GapBMKt) \to \prBPP(\GapBMKt)$ & Std \\
+Cor.~\ref{cor:pessiland} & \id{pessiland_excluded_under_gapBMKt_owf_bridge} (\id{HiraharaNonBlackBoxGapKt}) & Conditional $\neg \mathrm{Pessiland}$ under \id{hBridge} & Std \\
+Thm.~\ref{thm:atlas} & \id{hirahara_evades_bogdanov_trevisan_non_blackbox} (\id{WorstToAverageMetaComplexityAtlas}) & White-box vs.\ \id{switchedOracle} gap & Std \\
+Thm.~\ref{thm:atlas} & \id{impagliazzo_bogdanov_trevisan_hirahara_atlas} (\id{WorstToAverageMetaComplexityAtlas}) & Unified 4-pillar master atlas & Std \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  node distance=0.85cm and 0.65cm,
+  box/.style={draw=black!65, rounded corners=3pt, fill=blue!5, align=center, font=\footnotesize, inner sep=5pt, text width=5.65cm, minimum height=1.25cm},
+  core/.style={draw=blue!55!black, rounded corners=3pt, fill=blue!12, align=center, font=\footnotesize\bfseries, inner sep=5pt, text width=5.65cm, minimum height=1.25cm},
+  atlas/.style={draw=green!45!black, rounded corners=3pt, fill=green!9, align=center, font=\footnotesize\bfseries, inner sep=6pt, text width=22.6cm, minimum height=1.15cm},
+  arr/.style={-{Stealth[length=2.4mm]}, semithick, draw=black!75}
+]
+  \node[box] (fwcore) {\textbf{ImpagliazzoFiveWorldsCore}\\{\scriptsize $\DistNP, \AvgP, \HeurBPP$}\\{\scriptsize $\mathrm{PKC}\to\mathrm{OWF}$, $\Ftwo$ LHL}};
+  \node[box, right=of fwcore] (btam) {\textbf{BT AM / Reduction / MatrixIP2}\\{\scriptsize Heavy hitters, $M{\times}q$ $\IP[2]$,}\\{\scriptsize Goldwasser--Sipser, Adleman}};
+  \node[box, right=of btam] (yap) {\textbf{YapThirdLevelCollapseCore}\\{\scriptsize Clocked $\Sigma_3^p, \Pi_3^p$}\\{\scriptsize $\SAT \in \coNPpoly \to \Sigma_3^p = \Pi_3^p$}};
+  \node[box, right=of yap] (hcodec) {\textbf{Hirahara BW / RS+Had / Univ}\\{\scriptsize $\mathbb{Z}/q\mathbb{Z}$ RREF BW, RS+Hadamard,}\\{\scriptsize \id{hasBMKtBound_comp_bmPoly}}};
+
+  \node[core, below=0.95cm of fwcore] (ilfw) {ImpagliazzoLevinFiveWorlds\\{\normalfont\scriptsize $\mathrm{OWF}\to\DistNP\not\subseteq\HeurBPP$}\\{\normalfont\scriptsize Exact 5-Worlds Partition}};
+  \node[core, below=0.95cm of btam] (btbar) {BogdanovTrevisanBlackBoxBarrier\\{\normalfont\scriptsize Smooth non-adaptive BB}\\{\normalfont\scriptsize ($q=1 \lor$ joint) $\to \coNPpoly$}};
+  \node[core, below=0.95cm of hcodec] (hgap) {HiraharaNonBlackBoxGapKt\\{\normalfont\scriptsize $\AvgP(\GapBMKt) \to \prBPP(\GapBMKt)$}\\{\normalfont\scriptsize Conditional $\neg\mathrm{Pessiland}$}};
+
+  \node[atlas, below=1.05cm of btbar, xshift=3.35cm] (master) {WorstToAverageMetaComplexityAtlas\\{\normalfont\scriptsize Explicit \id{switchedOracle} white-box vs.\ black-box separation \quad+\quad Combined $\SAT$ BB/$\PH$ barrier \quad+\quad Unified Master Atlas}};
+
+  \draw[arr] (fwcore) -- (ilfw);
+  \draw[arr] (fwcore.east) -- (btam.west);
+  \draw[arr] (btam) -- (btbar);
+  \draw[arr] (hcodec) -- (hgap);
+  \draw[arr] (ilfw.south) -- (ilfw.south |- master.north);
+  \draw[arr] (btbar.south) -- (btbar.south |- master.north);
+  \draw[arr] (yap.south) -- (yap.south |- master.north);
+  \draw[arr] (hgap.south) -- (hgap.south |- master.north);
+\end{tikzpicture}%
+}
+\caption{Architecture of the 12-module formalization in \texttt{joshlf/pnp}. Four self-contained developments share the clocked \id{BinaryMachine} polynomial-time layer and converge in \id{WorstToAverageMetaComplexityAtlas}.}
+\label{fig:architecture}
+\end{figure}
+
+\section{Clocked Machine Foundation and Distributional Classes}
+\label{sec:foundation}
+
+Every computational definition in our formalization operates over concrete binary words \texttt{Word := List Bool} and a shared clocked one-tape machine model \id{BinaryMachine} inherited from the base \texttt{joshlf/pnp} library. A word function $F : \id{Word} \to \id{Word}$ belongs to \id{BMPolyTimeFn} when a fixed \id{BinaryMachine.Program} computes $F(u)$ within $c (|u| + 1)^k$ steps for all $u$; an equivalent combinator layer \id{CorePolyTimeFn} provides verified closure under composition, conditionals, bounded bit loops, prefix-free pairing \id{pairWord} (with projections \id{fstWord}, \id{sndWord}), unary counters, and list slicing. Decision classes \id{InP} and \id{InNP} coincide with \id{BinaryMachine} polynomial-time deciders and verifiers, and \id{SATCertificate.satWord} serves as the concrete $\NP$-complete benchmark language. For meta-complexity, \id{UniversalMachineNKt.HasBMKtBound} defines universal-machine deterministic Levin time-bounded Kolmogorov complexity: \texttt{HasBMKtBound x B} holds when there exist a universal program $p : \id{UnivProg}$ and step budget $t \in \mathbb{N}$ satisfying $|\id{encodeUnivProg}(p)| + \lfloor \log_2(t + 1) \rfloor \le B$ and $\id{univRun}(p, [], t) = \mathrm{some}\ x$. We denote $\id{bitWidth}(n) := \lfloor \log_2 n \rfloor + 1$.
+
+All discrete probabilities are expressed directly as exact integer-weighted counts over the canonical enumeration \id{wordsOfLen} of $\{0, 1\}^m$ (length $2^m$, duplicate-free), together with iterated sums \id{countPairs} and \id{countTriples}. Avoiding floating-point or measure-theoretic overhead keeps finite counting identities elementary and makes nearly all algorithmic definitions executable.
+
+\begin{definition}[Distributional Problems and Average-Case Classes]
+\label{def:dist-classes}
+In \id{ImpagliazzoFiveWorldsCore}, a polynomial-time samplable distribution \id{PTimeSampler} consists of a seed-length function $\id{seedLen} : \mathbb{N} \to \mathbb{N}$ bounded by $\id{seedC}\cdot(n+1)^{\id{seedK}}$ and a \id{BMPolyTimeFn} transducer \id{samp} with $\id{sample}(n, r) := \id{samp}(\id{pairWord}(1^n, r))$; \id{uniformSampler} sets $\id{seedLen}(n) = n$ and $\id{sample}(n, r) = r$. A distributional problem \id{DistProblem} is a pair $P = (L, D)$ with $L : \id{Word} \to \id{Bool}$ and $D : \id{PTimeSampler}$. Writing \id{decodeOptBool} for the tri-state decoder mapping $[1, b] \mapsto \mathrm{some}\ b$ and all other words to $\mathrm{none}$ ($\bot$), we define:
+\begin{itemize}[leftmargin=1.5em]
+  \item $\id{InDistNP}(L, D) :\iff \id{InNP}(L)$.
+  \item $\id{InAvgP}(L, D)$ (errorless average-case $\PClass$): there exists \id{solve} in \id{BMPolyTimeFn} such that for all $m \ge 1$, every non-$\bot$ answer $\id{decodeOptBool}(\id{solve}(\id{pairWord}(1^m, x))) = \mathrm{some}\ b$ satisfies $b = L(x)$, and the abstention count on $r \in \{0,1\}^{D.\id{seedLen}(n)}$ is at most $2^{D.\id{seedLen}(n)} / m$.
+  \item $\id{InHeurP}(L, D)$ (deterministic heuristic $\PClass$): there exists \id{alg} in \id{BMPolyTimeFn} whose error count $\id{alg}(\id{pairWord}(1^m, D.\id{sample}(n, r))) \ne [L(D.\id{sample}(n, r))]$ on $r \in \{0,1\}^{D.\id{seedLen}(n)}$ is at most $2^{D.\id{seedLen}(n)} / m$.
+  \item $\id{InHeurBPP}(L, D)$ (randomized heuristic $\BPP$): there exist $\rho_c, \rho_k \in \mathbb{N}$ and \id{alg} in \id{BMPolyTimeFn} using $\rho_{\mathrm{len}} = \rho_c (n + m + 1)^{\rho_k}$ coins such that the joint error count over $(r, \rho) \in \{0,1\}^{D.\id{seedLen}(n)} \times \{0,1\}^{\rho_{\mathrm{len}}}$ is at most $2^{D.\id{seedLen}(n)} \cdot 2^{\rho_{\mathrm{len}}} / m$.
+\end{itemize}
+\end{definition}
+
+\begin{proposition}[Average-Case Inclusion Chain]
+\label{prop:avg-chain}
+For every distributional problem $P = (L, D)$,
+\[
+  \id{InP}(L) \implies \id{InAvgP}(P) \implies \id{InHeurP}(P) \implies \id{InHeurBPP}(P)
+\]
+(\id{inP_implies_inAvgP}, \id{avgP_subset_heurP}, \id{heurP_subset_heurBPP}).
+\end{proposition}
+
+\begin{definition}[Uniform Adversaries, One-Way Functions, and Public-Key Encryption]
+\label{def:crypto}
+A uniform probabilistic polynomial-time algorithm \id{PPTAlg} bundles polynomial coin bounds $(\id{coinC}, \id{coinK})$ with a \id{BMPolyTimeFn} transducer \id{run}, evaluated as $\id{eval}(n, x, \rho) := \id{run}(\id{pairWord}(\id{pairWord}(1^n, x), \rho))$.
+\begin{itemize}[leftmargin=1.5em]
+  \item \id{IsOWF} holds for $f : \id{Word} \to \id{Word}$ when $f \in \id{BMPolyTimeFn}$ and for every $A : \id{PPTAlg}$ and $c \in \mathbb{N}$, there exists $n_0$ such that for all $n \ge n_0$ (writing $m_A := A.\id{coinLen}(n)$),
+  \[
+    (n + 1)^c \cdot \left|\{(x, \rho) \in \{0,1\}^n \times \{0,1\}^{m_A} : f(A.\id{eval}(n, f(x), \rho)) = f(x)\}\right| < 2^n \cdot 2^{m_A}.
+  \]
+  We set $\id{ExistsOWF} := \exists f,\ \id{IsOWF}(f)$.
+  \item \id{PKCScheme} packages \id{BMPolyTimeFn} algorithms $(\id{keygen}, \id{enc}, \id{dec})$ with polynomial key/encryption coin lengths satisfying \emph{exact} decryption correctness ($\id{dec}(\id{sk}, \id{enc}(1^n, \id{pk}, b, s)) = [b]$ for every valid coin pair $(r, s)$ and bit $b$) and negligible advantage against every uniform \id{PPTAlg} distinguisher $D$ distinguishing encryptions of $1$ from $0$. We set $\id{ExistsPKC} := \id{Nonempty}\ \id{PKCScheme}$.
+\end{itemize}
+\end{definition}
+
+\section{Impagliazzo's Five Worlds and the Impagliazzo--Levin Reduction}
+\label{sec:fiveworlds}
+
+Connecting public-key cryptography, one-way functions, and hard-on-average $\DistNP$ problems requires two cryptographic reductions and a universal-hashing concentration bound, all constructed explicitly over \id{BinaryMachine} transducers in \id{ImpagliazzoFiveWorldsCore} and \id{ImpagliazzoLevinFiveWorlds}.
+
+\begin{theorem}[Public-Key Encryption Implies One-Way Functions]
+\label{thm:pkc-owf}
+$\id{ExistsPKC} \to \id{ExistsOWF}$ (\id{existsPKC_implies_existsOWF}).
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+Given $S : \id{PKCScheme}$, we set $\id{pkcInLen}(S, n) := n + 1 + S.\id{keyCoinLen}(n) + S.\id{encCoinLen}(n)$ (strictly monotone in $n$) and build a polynomial-time transducer $f_{\mathrm{PKC}}$ locating the unique $n$ with $\id{pkcInLen}(S, n) \le |w| < \id{pkcInLen}(S, n+1)$. It parses $w$ into bit $b$ plus key/encryption coins $(r, s)$, evaluates $(\id{pk}, \id{sk}) = \id{keygen}(1^n, r)$, and outputs $(\id{pk}, \id{enc}(1^n, \id{pk}, b, s))$. Exact decryption ensures that any preimage $(b', r', s')$ with the same $(\id{pk}, \id{ct})$ recovers $b' = b$; hence any \id{PPTAlg} inverter for $f_{\mathrm{PKC}}$ with non-negligible success probability compiles into a uniform \id{PPTAlg} distinguisher violating $S.\id{indist}$.
+\end{proof}
+
+To prove that one-way functions rule out $\DistNP \subseteq \HeurBPP$, we follow \citet{impagliazzo1990no} and \citet{impagliazzo1989pseudorandom} using pairwise-independent affine hashing over $\Ftwo$: for key $k \in \{0,1\}^{t(d+1)}$ and input $x \in \{0,1\}^d$, \id{gf2Hash} computes $t$ inner products plus shift bits $A x \oplus b \in \{0,1\}^t$. Writing $\id{hashCount}(d, t, S, k, z)$ for $|\{x \in S : \id{gf2Hash}(d, t, k, x) = z\}|$, we establish an integer $L_2$-to-$L_1$ Leftover Hash bound without real analysis.
+
+\begin{lemma}[Discrete $\Ftwo$ Leftover Hash Bound]
+\label{lem:lhl}
+Let $S \subseteq \{0,1\}^d$ be duplicate-free, $K = \{0,1\}^{t(d+1)}$, $Z = \{0,1\}^t$, and $M = |K|\cdot |Z| = 2^{t(d+1)} \cdot 2^t$. Then (\id{leftover_hash_l1_bound})
+\[
+  \left(\sum_{(k, z) \in K \times Z} \left|2^t \cdot \id{hashCount}(d, t, S, k, z) - |S|\right|\right)^2 \le M^2 \cdot 2^t \cdot |S|.
+\]
+\end{lemma}
+
+The proof reduces pairwise collisions to an explicit $\Ftwo$ linear count (\id{gf2Hash_l2_variance_bound}) and applies an integer Cauchy--Schwarz inequality (\id{int_cauchy_schwarz_sq}).
+
+\begin{theorem}[Impagliazzo--Levin Hard-on-Average $\DistNP$ from Any OWF]
+\label{thm:il}
+If $\id{ExistsOWF}$ holds, then $\neg (\forall P : \id{DistProblem},\ \id{InDistNP}(P) \to \id{InHeurBPP}(P))$ (\id{existsOWF_implies_distNP_not_in_heurBPP}).
+\end{theorem}
+
+\begin{proof}[Proof structure]
+Given $G = (f, w_f)$ witnessing $\id{IsOWF}(f)$, we define an explicit $\NP$ language \id{ilLang} paired with \id{uniformSampler}. An instance encodes $(c, i, k_G, u, k_H, \mathrm{tail})$ at parameter $n$, where $c \le n$ guesses the $\log_2$ fiber size of $y = f(x)$, $i < n$ indexes a bit of $x$, $k_G$ hashes $d$-bit images to $t_G = n - c$ bits, and $k_H$ hashes $n$-bit preimages to $t_H = c + 4 \ell(n)$ bits ($\ell(n) = \lfloor \log_2(n+2) \rfloor + 4$). Membership holds iff there exists $x \in \{0,1\}^n$ with $x_i = 1$, $\id{gf2Hash}(d, t_G, k_G, f(x)) = u|_{t_G}$, and $\id{gf2Hash}(n, t_H, k_H, x) = \mathrm{tail}|_{t_H}$.
+
+Suppose $\id{InHeurBPP}(\id{ilLang}\ G, \id{uniformSampler})$ holds via solver \id{alg}. We compile a uniform \id{PPTAlg} inverter \id{ilInvAlg} that, given $y_0 = f(x_0)$, samples $c, k_G, k_H, \mathrm{tail}, \rho$, replaces the prefix of $u$ by $\id{gf2Hash}(d, t_G, k_G, y_0)$, and queries \id{alg} for each bit position $i = 0, \dots, n - 1$ to reconstruct $x'$. By pigeonhole bucketing (\id{ilBucket_pigeonhole}), some $c^\star \le n$ captures a dense image bucket $Y$ with $|f^{-1}(y_0)| \ge 2^{c^\star}$ and $2^{n - c^\star} \le 2(n+1)|Y|$. For every $y_0 \in Y$, \cref{lem:lhl} ensures that with probability at least $\frac{1}{2} 2^{-4\ell(n)}$, the random triple $(k_G, k_H, \mathrm{tail}_1)$ isolates a \emph{unique} preimage $x_1 \in f^{-1}(y_0)$ matching $\mathrm{tail}_1$ and uniquely hashes $y_0$ in $Y$ (\id{ilGoodTriple}). Whenever \id{alg} makes zero errors across all $n$ bit queries, \id{ilInvAlg} recovers $x_1$ and inverts $f(x_0)$. Setting $n = \max(n_0, 2^{26})$ and union-bounding error mass weighted by $\id{hashCount}$ via \cref{lem:lhl} yields an inversion probability at least $(n + 1)^{-7}$, contradicting $\id{IsOWF}(f)$ at exponent $c = 7$.
+\end{proof}
+
+\begin{corollary}[Hardness Against $\HeurP$ and $\AvgP$]
+\label{cor:il-heurp}
+Under $\id{ExistsOWF}$, neither $\DistNP \subseteq \HeurP$ nor $\DistNP \subseteq \AvgP$ holds (\id{existsOWF_implies_distNP_not_in_heurP}, \id{existsOWF_implies_distNP_not_in_avgP}).
+\end{corollary}
+
+\begin{definition}[Impagliazzo's Five Worlds]
+\label{def:fiveworlds}
+Writing $\mathcal{A}_{\PClass} := \id{AllInNPInP} := (\forall L,\ \id{InNP}(L) \to \id{InP}(L))$ and $\mathcal{H}_{\BPP} := \id{AllDistNPInHeurBPP} := (\forall P,\ \id{InDistNP}(P) \to \id{InHeurBPP}(P))$, we define in \id{ImpagliazzoLevinFiveWorlds}:
+\begin{align*}
+  \mathrm{Algorithmica} &:= \mathcal{A}_{\PClass}, &
+  \mathrm{Heuristica} &:= \neg \mathcal{A}_{\PClass} \land \mathcal{H}_{\BPP}, \\
+  \mathrm{Pessiland} &:= \neg \mathcal{H}_{\BPP} \land \neg \text{\small\texttt{ExistsOWF}}, &
+  \mathrm{Minicrypt} &:= \text{\small\texttt{ExistsOWF}} \land \neg \text{\small\texttt{ExistsPKC}}, \\
+  \mathrm{Cryptomania} &:= \text{\small\texttt{ExistsPKC}}.
+\end{align*}
+\end{definition}
+
+\begin{theorem}[Five Worlds Partition and Characterizations]
+\label{thm:fiveworlds}
+The following hold unconditionally in Lean~4:
+\begin{enumerate}[leftmargin=1.5em]
+  \item $\mathrm{Algorithmica} \leftrightarrow \id{InP}(\id{SATCertificate.satWord})$ (\id{algorithmica_iff_inP_satWord}).
+  \item $\id{ExistsOWF} \to \neg \mathrm{Algorithmica} \land \neg \mathrm{Heuristica}$ (\id{owf_excludes_algorithmica_and_heuristica}).
+  \item $\mathrm{Pessiland} \leftrightarrow \neg \mathrm{Algorithmica} \land \neg \mathrm{Heuristica} \land \neg \id{ExistsOWF}$ (\id{pessiland_characterization}).
+  \item \emph{Exact universe partition (\id{five_worlds_partition_universe}):} at least one of the five worlds holds, and every pair of distinct worlds is mutually inconsistent.
+\end{enumerate}
+\end{theorem}
+
+The exhaustiveness conjunct of \cref{thm:fiveworlds} uses classical case splits (\texttt{by\_cases}), while mutual exclusion is completely driven by \cref{prop:avg-chain}, \cref{thm:pkc-owf}, and \cref{thm:il}.
+
+\section{The Bogdanov--Trevisan Black-Box Barrier and Yap's Collapse}
+\label{sec:bt-yap}
+
+We now turn to the obstruction against eliminating Heuristica by black-box reductions: \citet{bogdanov2003worst,bogdanov2006worst} proved that non-adaptive black-box worst-case-to-average-case reductions from an $\NP$-complete language to an $\NP$ language place $\NP \subseteq \coNPpoly$, collapsing the polynomial hierarchy via \citet{yap1983some}. Four modules (\id{BogdanovTrevisanAMDerandCore}, \id{BogdanovTrevisanReductionCore}, \id{BogdanovTrevisanMatrixIP2}, \id{BogdanovTrevisanBlackBoxBarrier}) mechanize the full interactive-proof and derandomization pipeline for smooth reductions, and \id{YapThirdLevelCollapseCore} connects it to clocked $\Sigma_3^p$ and $\Pi_3^p$.
+
+\begin{definition}[Non-Uniform and Interactive Classes]
+\label{def:bt-classes}
+Inside \id{BogdanovTrevisanAMDerandCore}, a language $L : \id{Word} \to \id{Bool}$ belongs to:
+\begin{itemize}[leftmargin=1.5em]
+  \item \id{InNPPoly} if a \id{BMPolyTimeFn} verifier $V$ and polynomial-length advice $\id{adv}(n)$ satisfy $L(x) = 1 \iff \exists w,\ |w| \le c_w(|x|+1)^{k_w} \land V(\id{pairWord}(\id{pairWord}(x, \id{adv}(|x|)), w)) = [1]$; and $\id{InCoNPPoly}(L) := \id{InNPPoly}(\neg L)$.
+  \item \id{InCoreAMPoly} (two-round Arthur--Merlin with advice) if a \id{BMPolyTimeFn} verifier with advice $\id{adv}(n)$ accepts YES instances with probability $\ge 2/3$ over public coins $r$ (for an optimal bounded witness $w$) and NO instances with probability $\le 1/3$.
+  \item \id{PrivateIP2} (two-message private-coin $\IP[2]/\mathrm{poly}$) if a \id{BMPolyTimeFn} message generator \id{msgFn} and verifier $V$ with advice $\id{adv}(n)$ satisfy completeness $\ge 2/3$ and soundness $\le 1/3$ against all bounded prover responses $w(m)$.
+\end{itemize}
+\end{definition}
+
+\begin{definition}[Non-Adaptive Black-Box Reductions and Smoothness]
+\label{def:bb-red}
+A \id{NonAdaptiveBBReduction} from $L$ to $(L', D)$ consists of \id{BMPolyTimeFn} transducers \id{queryAt} and \id{decFn} with polynomial query count $q(n)$, coin length $r_{\mathrm{len}}(n)$, target parameter $d(n)$, and error denominator $\id{errDen}(n)$ such that for every input $x$ and every extensional oracle $O : \id{Word} \to \id{Bool}$ disagreeing with $L'$ on at most a $1/\id{errDen}(|x|)$ fraction of draws from $D_d$, feeding the query answers $\id{oracleVec}(\id{queryAt}, O, x, r, q)$ into \id{decFn} recovers $L(x)$ on at least $2/3$ of random coins $r \in \{0,1\}^{r_{\mathrm{len}}}$. Three specializations capture smoothness:
+\begin{itemize}[leftmargin=1.5em]
+  \item \id{OneQueryBBReduction}: arbitrary non-adaptive reduction with $q = 1$ (no smoothness assumption).
+  \item \id{QuasiUniformBBReduction}: each single-query marginal satisfies $\Pr_r[q_i(x, r) = y] \le B(|x|) \cdot \Pr_{D_d}[y]$.
+  \item \id{JointQuasiUniformBBReduction}: the entire query $q$-tuple satisfies the joint bound
+  \[
+    \Pr_r\bigl[(q_0(x, r), \dots, q_{q-1}(x, r)) = y\bigr] \le B(|x|) \cdot \prod_{i=0}^{q-1} \Pr_{D_d}[y_i].
+  \]
+\end{itemize}
+Combining both cases yields (\cref{lst:bt-def})
+\begin{align*}
+  \text{\small\texttt{SmoothNonAdaptiveBBReduction}}(L, L', D) := {}&
+  \text{\small\texttt{OneQueryBBReduction}}(L, L', D) \\
+  &\lor \text{\small\texttt{JointQuasiUniformBBReduction}}(L, L', D).
+\end{align*}
+\end{definition}
+
+\begin{lstlisting}[caption={Verbatim Lean~4 definitions of joint quasi-uniform reductions and the combined smooth Bogdanov--Trevisan barrier (\id{BogdanovTrevisanReductionCore.lean}, lines 1325--1342, and \id{BogdanovTrevisanBlackBoxBarrier.lean}, lines 2170--2181).},label={lst:bt-def}]
+def JointQuasiUniformBBReduction (L L' : Word → Bool) (D : PTimeSampler) : Prop :=
+  ∃ (queryAt decFn : Word → Word) (cQ kQ cR kR cD kD cErr kErr cB kB : Nat),
+    0 < cQ ∧ 0 < cErr ∧ 0 < cB ∧ BMPolyTimeFn queryAt ∧ BMPolyTimeFn decFn ∧
+    (∀ (x r : Word) (i : Nat), ... →
+      (queryAt (pairWord (pairWord x r) (List.replicate i true))).length = d) ∧
+    (∀ (x : Word) (ys : List Word), ys.length = q →
+      2 ^ (q * D.seedLen d) * btJointQHitCount queryAt x rLen q ys ≤
+        B * 2 ^ rLen * (ys.map (btDHitCount D d)).prod) ∧
+    ∀ (x : Word) (O : Word → Bool), ...
+
+def SmoothNonAdaptiveBBReduction (L L' : Word → Bool) (D : PTimeSampler) : Prop :=
+  OneQueryBBReduction L L' D ∨ JointQuasiUniformBBReduction L L' D
+
+theorem bogdanov_trevisan_bb_implies_coNP_poly {L L' : Word → Bool} {D : PTimeSampler}
+    (hRed : SmoothNonAdaptiveBBReduction L L' D) (hNP : InNP L') :
+    InCoNPPoly L ∧ InNPPoly L := by
+  rcases hRed with h1 | hJ
+  · exact bogdanov_trevisan_unconditional_1query h1 hNP
+  · exact bogdanov_trevisan_quasi_uniform_multi_query hJ hNP
+\end{lstlisting}
+
+\begin{proposition}[Heavy-Hitter Elimination]
+\label{prop:hh}
+For any \id{NonAdaptiveBBReduction} from $L$ to $(L', D)$ and any polynomial threshold $G(n) = c_G (n+1)^{k_G}$, polynomial-length advice \id{adv} encoding $\{(y, L'(y)) : y \in H_G\}$ for all $1/G$-heavy queries of $D_d$ yields a modified decoder \id{decFn'} that bypasses the oracle on $H_G$ while preserving $\ge 2/3$ accuracy whenever $O$ agrees with $L'$ outside $H_G$ up to error $1/\id{errDen}$ (\id{bogdanov_trevisan_heavy_hitter_elimination}).
+\end{proposition}
+
+\begin{theorem}[Matrix Hiding, Goldwasser--Sipser Emulation, and Adleman Derandomization]
+\label{thm:bt-pipeline}
+Let $L, L' : \id{Word} \to \id{Bool}$ with $\id{InNP}(L')$ and $D : \id{PTimeSampler}$.
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Private-coin hiding (\id{BogdanovTrevisanMatrixIP2}):} Both \id{OneQueryBBReduction} (\id{bt_oneQuery_privateIP2}) and \id{JointQuasiUniformBBReduction} (\id{bt_jointQuasiUniform_privateIP2}) imply $\id{PrivateIP2}(L)$.
+  \item \emph{Gap amplification (\id{BogdanovTrevisanAMDerandCore}):} Any inverse-polynomial completeness-soundness gap amplifies exponentially to $\id{PrivateIP2}(L)$ (\id{ip2Gap_amplify_to_ip2}).
+  \item \emph{Goldwasser--Sipser \citep{goldwasser1986private} (\id{BogdanovTrevisanBlackBoxBarrier}):} $\id{PrivateIP2}(L) \to \id{InCoreAMPoly}(L)$ (\id{privateIP2_implies_inCoreAMPoly}).
+  \item \emph{Adleman derandomization \citep{adleman1978two} (\id{BogdanovTrevisanAMDerandCore}):} $\id{InCoreAMPoly}(L) \to \id{InNPPoly}(L)$ (\id{inCoreAMPoly_implies_inNPPoly}).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}[Proof structure]
+For step~(1), the verifier embeds one real reduction query row into an $M \times q$ matrix whose remaining $M - 1$ rows are drawn i.i.d.\ from $D_d^q$, shuffles rows using private coins, and asks the prover for $L'$ answers plus $\NP$ witnesses on every YES entry. For $q = 1$, heavy-hitter elimination (\cref{prop:hh}) caps individual query weight so that an arbitrary prover cannot distinguish the planted entry from $D_d$ with advantage exceeding the inverse-polynomial hiding gap. For $q > 1$ under \id{JointQuasiUniformBBReduction}, the joint density ratio $\Pr_r[\vec{q} = \vec{y}] \le B \prod_i \Pr_{D_d}[y_i]$ bounds the probability of cheating on the planted row directly by $B/M$ times the failure rate on random $D_d^q$ rows, without requiring Bogdanov--Trevisan's general recursive conditional heavy-query hiding. Step~(3) implements Goldwasser--Sipser set lower-bound hashing using pairwise-independent $\Ftwo$ hashes from \id{ImpagliazzoFiveWorldsCore} and Chebyshev concentration, and step~(4) amplifies $\AMpoly$ error below $2^{-(n+1)}$ to extract a single good random string per input length as polynomial advice.
+\end{proof}
+
+Because both \id{OneQueryBBReduction} and \id{JointQuasiUniformBBReduction} are closed under complementing the target language $L \mapsto \neg L$ (\id{oneQuery_neg}, \id{jointQuasiUniform_neg}), applying \cref{thm:bt-pipeline} to both $L$ and $\neg L$ yields both $\coNPpoly$ and $\NPpoly$ membership simultaneously.
+
+\begin{theorem}[Smooth Non-Adaptive Black-Box Barrier]
+\label{thm:bt-barrier}
+Suppose $L$ reduces to $(L', D)$ via \id{SmoothNonAdaptiveBBReduction} and $\id{InNP}(L')$. Then $\id{InCoNPPoly}(L) \land \id{InNPPoly}(L)$ (\id{bogdanov_trevisan_bb_implies_coNP_poly}, combining \id{bogdanov_trevisan_unconditional_1query} and \id{bogdanov_trevisan_quasi_uniform_multi_query}). In particular, any smooth non-adaptive black-box worst-to-average-case reduction from \id{SATCertificate.satWord} to an $\NP$ language places \id{satWord} in $\coNPpoly \cap \NPpoly$ (\id{satWord_no_bb_worst_to_avg_unless_np_in_coNP_poly}).
+\end{theorem}
+
+To connect $\SAT \in \coNPpoly$ to a collapse of the polynomial hierarchy inside our clocked machine model, \id{YapThirdLevelCollapseCore} defines clocked third-level co-alternation \id{InBM_Pi3} ($\forall u \exists v \forall w$ evaluated by a clocked \id{BinaryMachine} on \id{bmTuple4} packets) alongside the base library's \id{InBM_Sigma3} ($\exists u \forall v \exists w$) and proves \citet{yap1983some}'s theorem.
+
+\begin{theorem}[Clocked Yap Third-Level Collapse]
+\label{thm:yap}
+If $\id{InCoNPPoly}(\id{SATCertificate.satWord})$, then $\id{InBM_Pi3}(L) \to \id{InBM_Sigma3}(L)$ (\id{satWord_in_coNPPoly_implies_inBM_Pi3_subset_inBM_Sigma3}) and hence $\id{InBM_Sigma3}(L) \leftrightarrow \id{InBM_Pi3}(L)$ for every language $L : \id{Word} \to \id{Bool}$ (\id{satWord_in_coNPPoly_implies_inBM_Sigma3_eq_inBM_Pi3}).
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+Given $L \in \id{InBM_Pi3}$ with polynomial verifier $V(x, u, v, w)$, for each fixed $(x, u)$ the inner $\exists v \forall w$ subpredicate reduces via Cook--Levin tableau compilation on \id{BinaryMachine} to a $\forall$-quantified $\mathrm{UNSAT}$ check, which under $\SAT \in \coNPpoly$ admits an $\NPpoly$ verifier with advice $a$ of polynomial size $M(|x|)$. Replacing the non-uniform advice $a$ by an outer $\exists a$ quantifier and certifying soundness of $a$ against all inputs via a universal check turns $\forall u \exists v \forall w$ into $\exists a \forall (u, \dots) \exists w'$ inside \id{InBM_Sigma3}. Symmetry by complementation yields $\id{InBM_Sigma3} = \id{InBM_Pi3}$.
+\end{proof}
+
+\begin{corollary}[Combined $\SAT$ Black-Box and Polynomial-Hierarchy Barrier]
+\label{cor:sat-ph}
+Any smooth non-adaptive black-box worst-to-average-case reduction from \id{SATCertificate.satWord} to an $\NP$ language collapses the clocked third level of $\PH$: $\forall L,\ \id{InBM_Sigma3}(L) \leftrightarrow \id{InBM_Pi3}(L)$ (\id{satWord_no_bb_worst_to_avg_unless_ph_collapse}). Equivalently, if $\exists L,\ \id{InBM_Pi3}(L) \land \neg \id{InBM_Sigma3}(L)$, then no such reduction exists (\id{satWord_no_bb_worst_to_avg_under_ph_noncollapse}).
+\end{corollary}
+
+\section{Hirahara's Non-Black-Box \texorpdfstring{$\GapBMKt$}{GapBMKt} Reduction and Oracle Separation}
+\label{sec:hirahara}
+
+Why can meta-complexity evade \cref{cor:sat-ph}? \citet{hirahara2018nonblackbox,hirahara2023nonblackbox} observed that an errorless average-case solver \id{solve} for time-bounded Kolmogorov complexity distinguishes pseudorandom strings from random strings: feeding a Nisan--Wigderson generator seeded by a hard-to-compress string $x$ into \id{solve} succeeds on low-$\Kt$ strings because every generator output has small $\Kt$ complexity, whereas high-$\Kt$ strings cannot be compressed by any small reconstruction circuit derived from \id{solve}. The YES-case compression step inspects the explicit program encoding of the NW generator, and the NO-case reconstruction step compiles the circuit description of \id{solve} into a short \id{UnivProg} generating $x$, making the reduction inherently \emph{non-black-box}.
+
+Mechanizing this argument over clocked \id{BinaryMachine}s requires compiling every algebraic and coding-theoretic reconstruction subroutine into \id{BMPolyTimeFn} transducers across four Lean modules: \id{HiraharaBerlekampWelchCore}, \id{HiraharaRSHadamardCodec}, \id{HiraharaUnivInterpCore}, and \id{HiraharaNonBlackBoxGapKt}.
+
+\begin{theorem}[Constructive Berlekamp--Welch and RS--Hadamard Circuit Reconstruction]
+\label{thm:bw-rs}
+All algebraic coding components compile into fully computable \id{BinaryMachine} polynomial-time transducers:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Choice-free $\mathbb{Z}/q\mathbb{Z}$ RREF and Berlekamp--Welch decoding \citep{welch1986error,gemmell1992highly} (\id{HiraharaBerlekampWelchCore}):} For any prime $q$, degree bound $n$, and error budget $e$ with $n + 2e < q$, our explicit Gauss--Jordan RREF kernel finder (\id{rrefMatZ_kernel_spec}) and exact polynomial division recover any degree-$< n$ polynomial $P$ from an evaluation table disagreeing with $P$ on at most $e$ points (\id{bwDecodeZ_eq_of_errors_le}).
+  \item \emph{Concatenated RS + Walsh--Hadamard reconstruction (\id{HiraharaRSHadamardCodec}):} Using polynomial-time Bertrand prime search \id{rsPrimeW} and concatenated encoding \id{enc0WordTT} (mapping $x \in \{0,1\}^n$ to inner products of $x$'s Reed--Solomon evaluations over $\mathbb{Z}/q\mathbb{Z}$ with Walsh--Hadamard queries \citep{goldreich1989hardcore,sudan2001pseudorandom}), the word transducer \id{reconstructWordFromCircuitW} lies in \id{BMPolyTimeFn} (\id{bmPolyTimeFn_reconstructWordFromCircuitW}) and recovers $x$ verbatim from any Boolean circuit $C$ agreeing with $\id{enc0WordTT}(x)$ on at least a $31/32$ fraction of inputs (\id{reconstructWordFromCircuitW_spec_agree}).
+\end{enumerate}
+\end{theorem}
+
+The white-box bridge from a polynomial-time transducer to Levin $\BMKt$ complexity is proved in \id{HiraharaUnivInterpCore} by building a self-contained stack interpreter \id{univRunOptW} for \id{UnivProg} inside \id{CorePolyTimeFn}, together with an explicit prefix-expander block \id{expandPrefixBlock} that unpacks prefix-free natural numbers and feeds decoded outputs directly into any target \id{BinaryMachine} program.
+
+\begin{theorem}[White-Box Universal-Interpreter $\BMKt$ Invariance]
+\label{thm:univ-inv}
+For every $F : \id{Word} \to \id{Word}$ in \id{BMPolyTimeFn}, there exists a constant $c_F \in \mathbb{N}$ (depending only on the \id{BinaryMachine} program computing $F$) such that for all words $x, z$ and all $s \in \mathbb{N}$ (\id{hasBMKtBound_comp_bmPoly}):
+\[
+  \id{HasBMKtBound}(x, s) \implies \id{HasBMKtBound}\!\left(F(\id{pairWord}(x, z)),\; |z| + c_F \cdot (s + \id{bitWidth}(|z| + 2) + 1)\right).
+\]
+\end{theorem}
+
+\begin{definition}[Uniform Errorless $\AvgP$ and Worst-Case $\prBPP$ for $\GapBMKt$]
+\label{def:gapbmkt}
+In module \id{HiraharaNonBlackBoxGapKt}:
+\begin{itemize}[leftmargin=1.5em]
+  \item \id{IsAvgPGapBMKtSolver} $(s_{\mathrm{yes}}, s_{\mathrm{no}}, \id{solve})$ holds when $\id{solve} \in \id{BMPolyTimeFn}$ never rejects a YES instance ($\id{HasBMKtBound}(y, s_{\mathrm{yes}}(|y|)) \to \id{solve} \ne \mathrm{some}\ \mathrm{false}$), never accepts a NO instance ($\neg \id{HasBMKtBound}(y, s_{\mathrm{no}}(|y|)) \to \id{solve} \ne \mathrm{some}\ \mathrm{true}$), and abstains on at most $1/\id{accM}$ of uniform $m$-bit words for every $\id{accM} \ge 1$. Any uniform $\AvgP$ solver for exact $\BMKt$ at threshold $\theta$ satisfies this predicate (\id{inAvgP_bmKt_implies_gapBMKtSolver}).
+  \item \id{WorstCaseApproxGapBMKtInBPP} $(s_{\mathrm{no}})$ holds when a single clocked \id{BinaryMachine.Program} \id{prog} with polynomial seed length $r_{\mathrm{len}}(n)$ and polynomial clock accepts every YES instance ($\id{HasBMKtBound}(x, s)$, $s \le n$) on $\ge 7/8$ of seeds and every NO instance ($\neg \id{HasBMKtBound}(x, s_{\mathrm{no}}(n, s))$) on $\le 1/8$ of seeds.
+\end{itemize}
+\end{definition}
+
+\begin{theorem}[Hirahara White-Box Worst-to-Average-Case Reduction for $\GapBMKt$]
+\label{thm:hirahara}
+If \id{solve} satisfies $\id{IsAvgPGapBMKtSolver}(m \mapsto m/4,\; m \mapsto m/2,\; \id{solve})$, then there exist constants $c_{\mathrm{no}}, k_{\mathrm{no}} \in \mathbb{N}$ (depending only on \id{solve}) such that (\id{avgP_gapBMKt_implies_worstCase_approxGapBMKt})
+\[
+  \id{WorstCaseApproxGapBMKtInBPP}\!\left((n, s) \mapsto c_{\mathrm{no}} \cdot (s + \id{bitWidth}(n) + 2)^{k_{\mathrm{no}}}\right).
+\]
+\end{theorem}
+
+\begin{proof}[Proof structure]
+Given $(1^s, x, r)$ with $|x| = n$, we choose prime $q = \id{nwAmpPrime}(n, s) > 8000$ and XOR repetition parameter $k = \id{nwAmpK}(n, s) = 66(\id{bitWidth}(q) + 6)$ with $k\ell \le q$ (where $\ell = \id{enc0InputLen}(n)$). The compiled \id{BinaryMachine} program evaluates the polynomial-design Nisan--Wigderson generator \citep{nisan1994hardness} $G_x(z) := \NW_{S, \mathrm{XOR}_k(\id{enc0WordTT}(x))}(z) \in \{0,1\}^{q^3}$ on the prefix $z = r|_{q^2}$ and accepts iff $\id{solve}(\id{pairWord}(1^{64}, G_x(z))) \ne [1, 0]$ (i.e., \id{solve} does not output $\mathrm{some}\ \mathrm{false}$).
+\begin{itemize}[leftmargin=1.5em]
+  \item \emph{YES completeness ($8/8 \ge 7/8$):} Because the NW map $(x, z) \mapsto G_x(z)$ compiles into \id{BMPolyTimeFn} (\id{bmPolyTimeFn_nwAmpCoreW}), \cref{thm:univ-inv} compresses every output $G_x(z)$ below $q^3/4$ whenever $\id{HasBMKtBound}(x, s)$ holds (\id{hasBMKtBound_nwGen_of_hasBMKtBound}). Since \id{solve} is errorless on YES instances, it never outputs $\mathrm{some}\ \mathrm{false}$, so acceptance is $100\%$.
+  \item \emph{NO soundness ($\le 1/8$):} A counting argument on strings of $\BMKt \le m/2$ combined with the $1/64$ abstention bound shows that uniform acceptance of $D(y) := [\id{solve}(1^{64}, y) \ne [1, 0]]$ is at most $1/32$ (\id{uniform_acceptCount_gapBMKt_le}). Suppose a NO instance $x$ accepted on $> 1/8$ of seeds. Compiling the clocked machine of $D$ into a fan-in-2 circuit via \id{tableauToB2} yields a circuit distinguisher with advantage $> 1/16$ between $G_x(U_{q^2})$ and $U_{q^3}$. Applying the base library's Nisan--Wigderson hybrid reconstruction and Yao's XOR lemma \citep{yao1982theory} produces a polynomial-size circuit $C_{\mathrm{rec}}$ agreeing with $\id{enc0WordTT}(x)$ on $\ge 31/32$ of inputs. By \cref{thm:bw-rs}, $\id{reconstructWordFromCircuitW}(1^n, \id{encB2CircuitW}(C_{\mathrm{rec}})) = x$; applying \cref{thm:univ-inv} to \id{reconstructWordFromCircuitW} bounds $\BMKt(x)$ by $c_{\mathrm{no}} (s + \id{bitWidth}(n) + 2)^{k_{\mathrm{no}}}$, contradicting the NO hypothesis.
+\end{itemize}
+\end{proof}
+
+\begin{corollary}[Conditional Exclusion of Pessiland]
+\label{cor:pessiland}
+Suppose \id{solve} satisfies \id{IsAvgPGapBMKtSolver} for $(m \mapsto m/4,\; m \mapsto m/2)$, and suppose the conditional bridge hypothesis holds:
+\begin{align*}
+  \text{\small\texttt{hBridge}} :\; &\forall c_{\mathrm{no}}\ k_{\mathrm{no}},\
+  \text{\small\texttt{WorstCaseApproxGapBMKtInBPP}}\!\left((n, s) \mapsto c_{\mathrm{no}}(s + \text{\small\texttt{bitWidth}}(n) + 2)^{k_{\mathrm{no}}}\right) \\
+  &\qquad \to \text{\small\texttt{AllDistNPInHeurBPP}} \lor \text{\small\texttt{ExistsOWF}}.
+\end{align*}
+Then $\neg \mathrm{Pessiland}$, confining the universe to $\mathrm{Algorithmica} \lor \mathrm{Heuristica} \lor \mathrm{Minicrypt} \lor \mathrm{Cryptomania}$ (\id{pessiland_excluded_under_gapBMKt_owf_bridge}, \id{pessiland_excluded_implies_other_worlds}).
+\end{corollary}
+
+Finally, \id{WorstToAverageMetaComplexityAtlas} makes the contrast between white-box and black-box reductions mathematically sharp inside Lean. For any reference predicate $\id{ref} : \id{Word} \to \id{Bool}$, parameter $k$, and target $2^k$-bit truth table $T$, define \id{switchedOracle} to return $T[\id{wordToNat}(y_{k+1:})]$ on inputs of length $2k+1$ beginning with $0^{k+1}$, and $\id{ref}(y)$ everywhere else; \id{oracleTT} reads back those $2^k$ entries.
+
+\begin{theorem}[Explicit White-Box vs.\ Black-Box Separation and Unified Master Atlas]
+\label{thm:atlas}
+In \id{WorstToAverageMetaComplexityAtlas}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Non-black-box separation} (\id{hirahara_evades_bogdanov_trevisan_non_blackbox}, \cref{lst:oracle}): Every white-box \id{BMPolyTimeFn} transducer $F$ satisfies the constant-overhead compression law of \cref{thm:univ-inv}. Conversely, for every reference predicate \id{ref} and every polynomial bound $c_B(2k+3)^{k_B}$, there exist $k \in \mathbb{N}$ and an extensional oracle $O_{\mathrm{hard}} = \id{switchedOracle}\ \id{ref}\ k\ T$ agreeing with \id{ref} on at least a $1 - 2^{-(k+1)}$ fraction of every input length $m$ (\id{switchedOracle_agrees_most}) such that $\neg \id{HasBMKtBound}(\id{oracleTT}\ O_{\mathrm{hard}}\ k,\; c_B(2k+3)^{k_B})$.
+  \item \emph{Barrier evasion:} Any errorless $\AvgP$ solver for $\GapBMKt[m/4, m/2]$ unconditionally yields worst-case $\prBPP$ approximation even under clocked $\PH$ non-collapse ($\exists L,\ \id{InBM_Pi3}(L) \land \neg \id{InBM_Sigma3}(L)$), where $\SAT \notin \coNPpoly$ and every smooth non-adaptive black-box worst-to-average-case reduction from $\SAT$ to $\NP$ is blocked (\id{hirahara_evades_bogdanov_trevisan}).
+  \item \emph{Master atlas} (\id{impagliazzo_bogdanov_trevisan_hirahara_atlas}): One single Lean theorem packages \cref{thm:fiveworlds}, \cref{thm:bt-barrier}, \cref{thm:yap}, \cref{cor:sat-ph}, \cref{thm:hirahara}, \cref{cor:pessiland}, and the \id{switchedOracle} separation above.
+\end{enumerate}
+\end{theorem}
+
+\begin{lstlisting}[caption={Verbatim Lean~4 statement of the explicit white-box vs.\ black-box oracle separation (\id{WorstToAverageMetaComplexityAtlas.lean}, lines 99--107 and 249--258).},label={lst:oracle}]
+def switchedOracle (ref : Word → Bool) (k : Nat) (T y : Word) : Bool :=
+  if y.length = 2 * k + 1 ∧ y.take (k + 1) = List.replicate (k + 1) false then
+    T.getD (wordToNat (y.drop (k + 1))) false
+  else ref y
+
+def oracleTT (H : Word → Bool) (k : Nat) : Word :=
+  List.ofFn fun i : Fin (2 ^ k) => H (List.replicate (k + 1) false ++ natToWordLSB k i.val)
+
+theorem hirahara_evades_bogdanov_trevisan_non_blackbox :
+    (∀ {F : Word → Word}, BMPolyTimeFn F →
+      ∃ cF : Nat, ∀ (x z : Word) (s : Nat),
+        HasBMKtBound x s →
+        HasBMKtBound (F (pairWord x z)) (z.length + cF * (s + bitWidth (z.length + 2) + 1))) ∧
+    (∀ (ref : Word → Bool) (cB kB : Nat),
+      ∃ (k : Nat) (O_hard : Word → Bool),
+        (∀ m : Nat,
+          2 ^ (k + 1) * ((wordsOfLen m).filter fun y => O_hard y != ref y).length ≤ 2 ^ m) ∧
+        ¬ HasBMKtBound (oracleTT O_hard k) (cB * (2 * k + 3) ^ kB))
+\end{lstlisting}
+
+The proof chooses $k$ large enough that $c_B(2k+3)^{k_B} + 1 \le 2^k$ and plants a $\BMKt$-incompressible $2^k$-bit string $T$ (obtained by pigeonhole counting over short universal programs) inside the $2^{-(k+1)}$-sparse prefix slice $0^{k+1}\{0,1\}^k$. Any black-box worst-to-average-case reduction must tolerate exponentially tiny oracle perturbations, so it cannot forbid $O_{\mathrm{hard}}$; yet $O_{\mathrm{hard}}$ breaks the polynomial-description invariant on which Hirahara's reconstruction rests.
+
+\section{Formalization Architecture, Verification Metrics, and Limitations}
+\label{sec:verification}
+
+\subsection{Kernel Audit Across All 12 Published Modules}
+\label{sec:audit}
+
+\Cref{tab:modules} reports exact counts extracted directly from the Lean~4.34.0 kernel environment (\id{env.constants.toList}, \id{Lean.collectAxioms}, \id{Lean.isNoncomputable}) over \texttt{joshlf/pnp} at commit \texttt{67517f5} (the 12 modules were introduced at \texttt{f7be32c} and verified byte-identical at \texttt{67517f5}). Across all 31,731 source lines (79.93~MiB compiled \texttt{.olean}s), the kernel records 3,414 constants (1,512 exported, 683 axiom-free \texttt{\#[]}, 2,188 choice-free [64.1\%], 3,402 computable [99.65\%], 12 \texttt{noncomputable}), with zero \texttt{sorryAx} occurrences and zero custom axioms. Every theorem in \cref{tab:headline} depends exclusively on Lean~4's three standard axioms $\{\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}\}$.
+
+\begin{table}[t]
+\centering
+\caption{Per-module Lean~4.34.0 kernel audit across the 12 published modules (\texttt{joshlf/pnp} commit \texttt{67517f5}). ``\#[]'' = zero axioms, ``CF'' = choice-free (no \texttt{Classical.choice}), ``Comp'' = computable, ``NC'' = \texttt{noncomputable}. Every module has zero \texttt{sorryAx} and zero custom axioms.}
+\label{tab:modules}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+\textbf{Module (\texttt{PNP/*.lean})} & \textbf{LoC} & \textbf{Total} & \textbf{Exp.} & \textbf{\texttt{\#[]}} & \textbf{CF} & \textbf{Comp} & \textbf{NC} & \textbf{\texttt{.olean} (KiB)} \\
+\midrule
+\id{ImpagliazzoFiveWorldsCore}          & 3,484 &   569 &   423 &  86 &   270 &   569 &  0 & 11,925.8 \\
+\id{ImpagliazzoLevinFiveWorlds}         & 3,188 &   262 &    86 &  24 &   121 &   259 &  3 &  8,655.3 \\
+\id{BogdanovTrevisanAMDerandCore}       & 3,483 &   385 &   100 & 125 &   292 &   383 &  2 &  6,628.4 \\
+\id{BogdanovTrevisanReductionCore}      & 3,212 &   324 &   160 &  85 &   181 &   322 &  2 &  7,040.3 \\
+\id{BogdanovTrevisanMatrixIP2}          & 2,394 &    97 &    26 &   1 &    42 &    97 &  0 &  5,348.4 \\
+\id{BogdanovTrevisanBlackBoxBarrier}    & 2,193 &   171 &    51 &  19 &   108 &   170 &  1 &  6,357.1 \\
+\id{HiraharaBerlekampWelchCore}         & 2,868 &   359 &   177 &  92 &   281 &   359 &  0 &  7,263.1 \\
+\id{HiraharaRSHadamardCodec}            & 3,472 &   346 &   246 &  72 &   245 &   346 &  0 &  6,203.9 \\
+\id{HiraharaUnivInterpCore}             & 2,720 &   377 &    59 &  68 &   304 &   377 &  0 &  8,547.8 \\
+\id{HiraharaNonBlackBoxGapKt}           & 2,496 &   226 &    67 &  25 &   116 &   222 &  4 &  6,103.5 \\
+\id{YapThirdLevelCollapseCore}          & 1,839 &   252 &    88 &  74 &   191 &   252 &  0 &  7,163.1 \\
+\id{WorstToAverageMetaComplexityAtlas}  &   382 &    46 &    29 &  12 &    37 &    46 &  0 &    608.9 \\
+\midrule
+\textbf{Total (12 modules)}             & \textbf{31,731} & \textbf{3,414} & \textbf{1,512} & \textbf{683} & \textbf{2,188} & \textbf{3,402} & \textbf{12} & \textbf{81,845.6} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Inventory of the 12 Noncomputable Declarations}
+\label{sec:nc}
+
+Seven of the 12 modules---including the entire Berlekamp--Welch RREF solver, concatenated RS/Hadamard codec, universal \id{UnivProg} interpreter, clocked Yap collapse, and master atlas---are 100\% computable. The remaining 12 \texttt{noncomputable} declarations (0.35\% of kernel constants) play three transparent proof-side roles:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Impagliazzo--Levin proof accounting (3 declarations in \id{ImpagliazzoLevinFiveWorlds}):} private \id{instDecidableIlGoodTriple} (\id{Classical.propDecidable} for the existential uniqueness predicate \id{ilGoodTriple}), \id{ilGoodHitCount} (counting good triples via that instance), and \id{ilInvAlg} (extracting polynomial coin-length bounds via \texttt{.choose} while its underlying transducer \id{ilInvRun} is computable).
+  \item \emph{Unbounded interactive-proof provers (5 declarations across the Bogdanov--Trevisan modules):} \id{amWitnessSlots} and \id{ip2BestW} (\id{BogdanovTrevisanAMDerandCore}), \id{btHonestSlot} and \id{btHonestW} (\id{BogdanovTrevisanReductionCore}), and \id{gsPackWitness} (\id{BogdanovTrevisanBlackBoxBarrier}) construct unbounded Arthur--Merlin and $\IP[2]$ prover witness vectors via \id{Classical.choose} and \id{argmaxBy}, matching the non-constructive specification of unbounded provers.
+  \item \emph{Universal-constant parameter selection (4 declarations in \id{HiraharaNonBlackBoxGapKt}):} private \id{nwAmpConst} extracts the fixed constant $c_F$ from \id{hasBMKtBound_comp_bmPoly} applied to the compiled NW generator \id{nwAmpCoreW}, and the three derived parameter helpers \id{nwAmpN}, \id{nwAmpPrime}, and \id{nwAmpK} inherit \texttt{noncomputable} solely by referencing \id{nwAmpConst}.
+\end{enumerate}
+
+\subsection{Limitations and Modeling Boundaries}
+\label{sec:limitations}
+
+We highlight four concrete boundaries where our formal theorems are weaker than or differently parametrized from the broadest informal literature statements:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Joint query-tuple smoothness for multi-query black-box reductions.} While our 1-query barrier (\id{bogdanov_trevisan_unconditional_1query}) requires no distributional smoothness hypothesis, our multi-query barrier (\id{bogdanov_trevisan_quasi_uniform_multi_query}) assumes \id{JointQuasiUniformBBReduction}---a pointwise density bound $B$ on the \emph{joint} $q$-tuple relative to $D_d^q$. \citet{bogdanov2003worst,bogdanov2006worst} prove the stronger result for arbitrary (possibly correlated, non-smooth) non-adaptive $q$-query reductions using recursive conditional heavy-query hiding and histogram approximation. Extending \id{BogdanovTrevisanMatrixIP2} to correlated query distributions remains open work.
+  \item \emph{Conditional bridge for Pessiland exclusion.} \Cref{cor:pessiland} (\id{pessiland_excluded_under_gapBMKt_owf_bridge}) takes an explicit hypothesis \id{hBridge} asserting that worst-case $\prBPP$ approximability of $\GapBMKt$ implies $\DistNP \subseteq \HeurBPP$ or $\id{ExistsOWF}$. Mechanizing an unconditional bridge (e.g., combining \citet{hirahara2018nonblackbox} with \citet{liu2020on}'s equivalence between average-case $\Kt$ hardness and one-way functions inside our clocked \id{BinaryMachine} framework) is left for future development.
+  \item \emph{Uniform cryptographic adversaries and exact decryption.} \Cref{def:crypto} defines \id{IsOWF} and \id{PKCScheme} against uniform \id{PPTAlg} adversaries (not non-uniform $\Ppoly$ circuits), requires exact zero-error decryption in \id{PKCScheme.correct}, and relies on classical \texttt{by\_cases} for the exhaustiveness conjunct of \id{five_worlds_partition_universe}.
+  \item \emph{Concrete polynomial exponents and constants.} Compiling word transducers onto a single-tape \id{BinaryMachine} yields explicit but large concrete constants (e.g., the exponent $7$ and $n \ge 2^{26}$ threshold in \cref{thm:il}, and $q > 8000$ in \cref{thm:hirahara}). Because all complexity classes are invariant up to polynomial overhead, these constants affect neither asymptotic validity nor kernel soundness.
+\end{enumerate}
+
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Classical Literature.}
+Average-case complexity was founded by \citet{levin1986average} and developed systematically by \citet{bendavid1992theory}, \citet{impagliazzo1990no}, \citet{impagliazzo1995personal}, and the survey of \citet{bogdanov2006average}. The cryptographic foundations connecting one-way functions, hard-core predicates, leftover hashing, and pseudorandom generators trace to \citet{yao1982theory}, \citet{goldreich1989hardcore}, \citet{impagliazzo1989pseudorandom}, \citet{nisan1994hardness}, \citet{hastad1999pseudorandom}, and \citet{sudan2001pseudorandom}. Black-box obstructions to worst-to-average-case reductions began with \citet{feigenbaum1993random} for random self-reducibility and reached full non-adaptive generality in \citet{bogdanov2003worst} (\emph{FOCS} 2003; journal version \citet{bogdanov2006worst}, \emph{SICOMP} 2006), building on \citet{goldwasser1986private}, \citet{adleman1978two}, and \citet{yap1983some}. Meta-complexity was crystallized by \citet{kabanets2000circuit} and \citet{allender2006power}, leading to \citet{hirahara2018nonblackbox,hirahara2023nonblackbox}'s non-black-box worst-to-average-case reduction for $\mathrm{Gap}\Kt$, \citet{liu2020on}'s equivalence between one-way functions and average-case $\Kt$ hardness, and \citet{hirahara2022np}'s $\NP$-hardness results for partial meta-complexity. Unique Reed--Solomon decoding via linear systems originates in \citet{welch1986error} and \citet{gemmell1992highly}.
+
+\paragraph{Mechanized Complexity, Cryptography, and Coding Theory.}
+Substantial building blocks across this domain have already been formalized in Lean~4 and Coq. Most notably, \id{cslib-frontier} (commit \texttt{2bc59443}) \citep{barrett2026cslib} already mechanizes:
+\begin{itemize}[leftmargin=1.5em]
+  \item Yap's (1983) third-level polynomial-hierarchy collapse (\id{Classes/PH/Yap.lean}: \id{PH_eq_SigmaP_three_of_SAT_mem_coNPPoly} and \id{PH_eq_SigmaP_three_inter_PiP_three_of_coNP_subset_NPPoly});
+  \item Berlekamp--Welch unique Reed--Solomon decoding, Reed--Solomon codes, and Hadamard codes (\id{Foundations/Data/Code/BerlekampWelch.lean}, \id{ReedSolomon.lean}, \id{Hadamard.lean}), alongside independent formalizations in Coq \id{infotheo} \citep{affeldt2020library} and Lean~4 \id{ArkLib} (\url{https://github.com/Verified-zkEVM/ArkLib});
+  \item Goldreich--Levin list decoding (\id{Crypto/Computational/GoldreichLevin/*}), Goldwasser--Sipser private-to-public coin simulation (\id{Classes/IP/Games/GoldwasserSipser.lean}), and the Leftover Hash Lemma (\id{Probability/Extractor/LeftoverHash.lean}, \id{Probability/MinEntropy/LeftoverHash.lean});
+  \item Distributional complexity classes $\DistNP$, $\mathsf{SampNP}$, $\AvgP$, and $\HeurP$, Levin's complete problem $(BH, U^{BH})$, and the Ben-David--Chor--Goldreich--Luby collapse $\DistNP \subseteq \HeurP \to \mathsf{E} = \mathsf{NE}$ (\id{Classes/AverageCase/*});
+  \item One-way functions implying $\PClass \ne \NP$ and Liu--Pass (2020) $\mathrm{OWF} \leftrightarrow \Kt$ characterizations (\id{Crypto/Computational/OneWay/NP.lean}, \id{LiuPass*.lean});
+  \item Hirahara's $\NP$-hardness of $\mathrm{MINKT}^*$ (\id{Computability/Kolmogorov/MINKTStar/Hardness.lean}) and average-case Kolmogorov/$\MCSP$ primitives (\id{Computability/Kolmogorov/AverageCase.lean}, \id{Computability/MCSP/ZeroErrorAverageCase.lean}).
+\end{itemize}
+Independently, \citet{mantinband2026pequalnp} (\id{open-goat/pequalnp-proofs}) formalize complexity and proof-complexity results in Lean~4 without overlapping the four main theorems here.
+
+Against this prior art, our formalization does not claim first mechanization for Yap's collapse, Berlekamp--Welch/RS/Hadamard codes, Goldreich--Levin, Goldwasser--Sipser, Leftover Hash, or standalone distributional/$\Kt$ definitions. Instead, our verified first-in-any-prover contribution consists of four end-to-end results unified over one clocked \id{BinaryMachine} model: (1) Impagliazzo's Five Worlds exact partition with Impagliazzo--Levin's $\mathsf{ExistsOWF} \to \DistNP \not\subseteq \HeurBPP$; (2) the Bogdanov--Trevisan smooth non-adaptive black-box $\coNPpoly$ barrier wired through $\IP[2]$, $\AMpoly$, and clocked $\Sigma_3^p = \Pi_3^p$; (3) Hirahara's white-box $\GapBMKt$ errorless $\AvgP \to \prBPP$ worst-case approximation compiled end-to-end onto clocked machines; and (4) the explicit \id{switchedOracle} separation contrasting white-box \id{BMPolyTimeFn} compression invariance against extensional black-box oracles.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+We have presented a 12-module, 31,731-line Lean~4 formalization uniting Impagliazzo's Five Worlds, the Impagliazzo--Levin one-way function reduction, a smooth non-adaptive fragment of the Bogdanov--Trevisan black-box barrier with Yap's third-level collapse, Hirahara's white-box $\GapBMKt$ worst-to-average-case reduction, and an explicit \id{switchedOracle} separation of white-box and black-box reductions. By anchoring every distributional solver, cryptographic scheme, interactive verifier, algebraic decoder, and universal interpreter in one clocked \id{BinaryMachine} model, the Lean~4.34.0 kernel verifies the entire 3,414-declaration stack with zero \texttt{sorry}s, zero custom axioms, and 99.65\% computability.
+
+Three natural extensions follow directly from the modeling boundaries documented in \cref{sec:limitations}: generalizing \id{BogdanovTrevisanMatrixIP2} from jointly quasi-uniform query tuples to arbitrary correlated multi-query non-adaptive reductions via conditional heavy-query hiding, discharging the \id{hBridge} hypothesis in \cref{cor:pessiland} unconditionally via a clocked \id{BinaryMachine} Liu--Pass $\Kt$-to-OWF equivalence, and extending the cryptographic definitions in \cref{def:crypto} from uniform \id{PPTAlg} adversaries to non-uniform $\Ppoly$ circuits.
+
+\paragraph{Acknowledgments.}
+Portions of this manuscript, its formalization architecture, and its verification scripts were authored by an AI agent acting on Josh Liebow-Feeser's behalf. All theorem statements, kernel declaration counts, axiom dependencies, and computability audits were independently verified against the Lean~4.34.0 kernel on the published \texttt{joshlf/pnp} repository.
+
+{\small
+\bibliographystyle{plainnat}
+\bibliography{references}
+}
+
+\end{document}
