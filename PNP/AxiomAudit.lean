@@ -455,6 +455,8 @@ import PNP.HofmannLFPLCore
 import PNP.HofmannLFPLCostAndMachine
 import PNP.HofmannLFPLHeapSemantics
 import PNP.HrubesPudlakRandomCNFCPLB
+import PNP.IPSSuperlinearTC0WireLowerBound
+import PNP.IPSWireEliminationSwitching
 import PNP.IRCalcCore
 import PNP.IRMCalcCore
 import PNP.IRMCircuitExtraction
@@ -950,12 +952,14 @@ import PNP.TC0FregeParitySim
 import PNP.TC0FregeSimulations
 import PNP.TC0SizeHierarchyAndBarrierBridge
 import PNP.TC0SizeHierarchyCore
+import PNP.TC0WireVsGateFrontierAtlas
 import PNP.TFNPBoundedArithLattice
 import PNP.TFNPProofComplexityGrandAtlas
 import PNP.TFNPSubclassesCore
 import PNP.TFNPUniversalQ4
 import PNP.TextbookHAEquivalence
 import PNP.ThresholdAndNaturalProofsFrontier
+import PNP.ThresholdGateRestrictionCore
 import PNP.TotalSymbolSpaceLowerBoundsAndAtlas
 import PNP.TranslationErasure
 import PNP.TreeCPCommunicationCore

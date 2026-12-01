@@ -454,6 +454,8 @@ PNP.HofmannLFPLCore
 PNP.HofmannLFPLCostAndMachine
 PNP.HofmannLFPLHeapSemantics
 PNP.HrubesPudlakRandomCNFCPLB
+PNP.IPSSuperlinearTC0WireLowerBound
+PNP.IPSWireEliminationSwitching
 PNP.IRCalcCore
 PNP.IRMCalcCore
 PNP.IRMCircuitExtraction
@@ -949,12 +951,14 @@ PNP.TC0FregeParitySim
 PNP.TC0FregeSimulations
 PNP.TC0SizeHierarchyAndBarrierBridge
 PNP.TC0SizeHierarchyCore
+PNP.TC0WireVsGateFrontierAtlas
 PNP.TFNPBoundedArithLattice
 PNP.TFNPProofComplexityGrandAtlas
 PNP.TFNPSubclassesCore
 PNP.TFNPUniversalQ4
 PNP.TextbookHAEquivalence
 PNP.ThresholdAndNaturalProofsFrontier
+PNP.ThresholdGateRestrictionCore
 PNP.TotalSymbolSpaceLowerBoundsAndAtlas
 PNP.TranslationErasure
 PNP.TreeCPCommunicationCore

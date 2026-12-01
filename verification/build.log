@@ -1,11 +1,11 @@
-ℹ [4532/4576] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [4538/4580] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
   [apply] rwa [upd_ne _ _ rfl]
-✔ [4570/4576] Built PNP.MonicShiftAndMultiplicityElimCore (14s)
-✔ [4571/4576] Built PNP.MultivariateHenselFactorLifting (14s)
-✔ [4572/4576] Built PNP.KaltofenVPFactorClosureTheorem (6.3s)
-✔ [4573/4576] Built PNP.AlgebraicFactorClosureAtlas (6.9s)
-✔ [4574/4576] Built PNP (4.6s)
-ℹ [4575/4576] Built PNP.AxiomAudit (243s)
-info: PNP/AxiomAudit.lean:1118:0: AXIOM_AUDIT_OK declarations=467511 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (4576 jobs).
+✔ [4578/4584] Built PNP.ThresholdGateRestrictionCore (6.9s)
+✔ [4579/4584] Built PNP.IPSWireEliminationSwitching (2.0s)
+✔ [4580/4584] Built PNP.IPSSuperlinearTC0WireLowerBound (5.4s)
+✔ [4581/4584] Built PNP.TC0WireVsGateFrontierAtlas (4.7s)
+✔ [4582/4584] Built PNP (4.8s)
+ℹ [4583/4584] Built PNP.AxiomAudit (254s)
+info: PNP/AxiomAudit.lean:1122:0: AXIOM_AUDIT_OK declarations=468081 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (4584 jobs).
