@@ -16,9 +16,6 @@ across all `Σ^B_i ∪ Π^B_i` formulas.
 -/
 
 set_option autoImplicit false
-set_option maxHeartbeats 1600000
-set_option linter.unusedSimpArgs false
-set_option linter.unusedSectionVars false
 
 namespace PNP.SecondOrderPHHierarchy
 
@@ -343,7 +340,7 @@ theorem toSOCanonSO_substNum_unused :
                 by_cases huy : u = y
                 · subst huy; simp [updateEnv_same, pushDBEnv]
                 · have hun : u ≠ nextN := by dsimp [nextN]; omega
-                  simp [updateEnv_ne _ _ huy, id, pushDBEnv, hun, huy])
+                  simp [id, pushDBEnv, hun, huy])
               (fun u k hu => by
                 by_cases hun : u = nextN
                 · subst hun; omega
@@ -426,7 +423,7 @@ theorem toSOCanonSO_substNum_unused :
               by_cases hUW : U = W
               · subst hUW; simp [updateEnv_same, pushDBEnv]
               · have hUn : U ≠ nextS := by dsimp [nextS]; omega
-                simp [updateEnv_ne _ _ hUW, id, pushDBEnv, hUn, hUW])
+                simp [id, pushDBEnv, hUn, hUW])
             (fun U k hU => by
               by_cases hUn : U = nextS
               · subst hUn; omega
@@ -600,7 +597,7 @@ private theorem toSOCanonB0_substNumRaw_var_canon (x z : Nat) :
       have hyz : y ≠ z := by omega
       dsimp only [SigmaB0Form.substNumRaw, toSOCanonB0, canonSubstB0]
       rw [toSOCanonNum_substNum_var_canon x z b envN envS hx hz]
-      simp only [hyx, ↓reduceIte, toSOCanonB0]
+      simp only [hyx, ↓reduceIte]
       congr 1
       exact toSOCanonB0_substNumRaw_var_canon x z φ (pushDBEnv y envN) envS hφ
         (by simp [pushDBEnv, Ne.symm hyx, hx]) (by simp [pushDBEnv, Ne.symm hyz, hz])
@@ -875,7 +872,7 @@ private theorem toSOCanonSO_substNumRaw_var_canon (x z : Nat) :
       have hyz : y ≠ z := by omega
       dsimp only [SOFormula.substNumRaw, toSOCanonSO, canonSubst]
       rw [toSOCanonNum_substNum_var_canon x z b envN envS hx hz]
-      simp only [hyx, ↓reduceIte, toSOCanonSO]
+      simp only [hyx, ↓reduceIte]
       congr 1
       exact toSOCanonSO_substNumRaw_var_canon x z φ (pushDBEnv y envN) envS hφ
         (by simp [pushDBEnv, Ne.symm hyx, hx]) (by simp [pushDBEnv, Ne.symm hyz, hz])
@@ -1018,7 +1015,7 @@ private theorem toSOCanonSO_substNum_var_canon (x z : Nat) :
                 by_cases huy : u = y
                 · subst huy; simp [updateEnv_same, pushDBEnv]
                 · have hun : u ≠ nextN := by dsimp [nextN]; omega
-                  simp [updateEnv_ne _ _ huy, id, pushDBEnv, hun, huy])
+                  simp [id, pushDBEnv, hun, huy])
               (fun u k hu => by
                 by_cases hun : u = nextN
                 · subst hun; omega
@@ -1067,9 +1064,9 @@ private theorem canonSubstNum_comm (x z y u : Nat) (hxy : x ≠ y) (hxu : x ≠ 
   | .nfvar v => by
       dsimp only [canonSubstNum]
       by_cases hvy : v = y
-      · subst hvy; simp [hxy.symm, canonSubstNum, hyz.symm, hxu.symm]
+      · subst hvy; simp [hxy.symm, canonSubstNum, hxu.symm]
       · by_cases hvx : v = x
-        · subst hvx; simp [hvy, canonSubstNum, hxu.symm, hyz.symm]
+        · subst hvx; simp [hvy, canonSubstNum, hyz.symm]
         · simp [hvx, hvy, canonSubstNum]
   | .nbvar _ | .zero | .one | .sfvar _ | .sbvar _ => rfl
   | .add a b | .mul a b => by
@@ -1368,7 +1365,7 @@ private theorem canonSubstNum_open_comm (x u z d : Nat) (hxz : x ≠ z) (huz : u
   | .nbvar k => by
       rw [openNumViaB0_nbvar]
       by_cases hkd : k = d
-      · simp [hkd, canonSubstNum, hxz.symm, openNumViaB0_nbvar, openNumViaB0_nfvar]
+      · simp [hkd, canonSubstNum, hxz.symm, openNumViaB0_nbvar]
       · simp [hkd, canonSubstNum, openNumViaB0_nbvar]
   | .zero | .one | .sfvar _ | .sbvar _ => rfl
   | .add a b => by
@@ -1524,6 +1521,361 @@ private theorem b0_substNum_mem (x : Nat) (s t : NumTerm) (X : Nat) :
   dsimp only [SigmaB0Form.substNum, SigmaB0Form.freshen, SigmaB0Form.substNumRaw]
   rw [numTerm_mapVar_id]
 
+private theorem vi_isSigmaOrPiB_s0 (i : Nat) (b : SigmaB0Form) :
+    IsSigmaOrPiB (max 1 i) (.s0 b) = true := by
+  simp [IsSigmaOrPiB]
+
+private theorem vi_isSigmaOrPiB_neg_elim {i : Nat} {ψ : SOFormula}
+    (h : IsSigmaOrPiB (max 1 i) (.neg ψ) = true) : IsSigmaOrPiB (max 1 i) ψ = true := by
+  simpa using h
+
+private theorem vi_isSigmaOrPiB_substNum {i x : Nat} {s : NumTerm} {ψ : SOFormula}
+    (h : IsSigmaOrPiB (max 1 i) ψ = true) : IsSigmaOrPiB (max 1 i) (ψ.substNum x s) = true := by
+  simpa using h
+
+private theorem vi_isSigmaOrPiB_renameStr {i W Z : Nat} {ψ : SOFormula}
+    (h : IsSigmaOrPiB (max 1 i) ψ = true) : IsSigmaOrPiB (max 1 i) (ψ.renameStr W Z) = true := by
+  simpa using h
+
+private theorem vi_isSigmaOrPiB_substStr {i W : Nat} {F : SigmaB0StrDef} {ψ : SOFormula}
+    (h : IsSigmaOrPiB (max 1 i) ψ = true) : IsSigmaOrPiB (max 1 i) (ψ.substStr W F) = true := by
+  simpa using h
+
+private theorem list_sub_refl {α : Type _} (xs : List α) : xs ⊆ xs := fun _ h => h
+
+private theorem list_sub_head {α : Type _} (a : α) (xs : List α) : [a] ⊆ a :: xs := by
+  intro x hx; rw [List.mem_singleton.mp hx]; exact List.mem_cons_self
+
+private theorem list_sub_tail {α : Type _} (a : α) (xs : List α) : xs ⊆ a :: xs :=
+  fun _ => List.mem_cons_of_mem _
+
+private theorem list_sub_ins2 {α : Type _} (a b : α) (xs : List α) : a :: xs ⊆ a :: b :: xs := by
+  intro x hx
+  rcases List.mem_cons.mp hx with rfl | h
+  · exact List.mem_cons_self
+  · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h)
+
+private theorem list_sub_ins4 {α : Type _} (a b c d : α) (xs : List α) :
+    a :: xs ⊆ a :: b :: c :: d :: xs := by
+  intro x hx
+  rcases List.mem_cons.mp hx with rfl | h
+  · exact List.mem_cons_self
+  · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h)))
+
+private theorem list_sub_s0_head (a : SigmaB0Form) (xs : List SOFormula) :
+    ∀ γ ∈ ([a] : List SigmaB0Form), SOFormula.s0 γ ∈ SOFormula.s0 a :: xs := by
+  intro γ hγ; rw [List.mem_singleton.mp hγ]; exact List.mem_cons_self
+
+private theorem list_sub_s0_pair (a b : SigmaB0Form) (xs : List SOFormula) :
+    ∀ γ ∈ ([a, b] : List SigmaB0Form), SOFormula.s0 γ ∈ SOFormula.s0 a :: SOFormula.s0 b :: xs := by
+  intro γ hγ
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hγ
+  rcases hγ with rfl | rfl
+  · exact List.mem_cons_self
+  · exact List.mem_cons_of_mem _ List.mem_cons_self
+
+private theorem sat_var_eq_subst (z₁ z₂ : Nat) (t : NumTerm) (ρ L' : Nat → Nat)
+    (heq : satArithAtomP ρ L' (.eq (.var z₁) (.var z₂))) :
+    satArithAtomP ρ L' (.eq t (t.substNum z₁ (.var z₂))) := by
+  dsimp only [satArithAtomP] at heq ⊢
+  rw [evalLen_subst_var_eq z₁ z₂ t ρ L' heq]
+
+private theorem sat_eq_symm_p (a b : NumTerm) (ρ L' : Nat → Nat)
+    (h : satArithAtomP ρ L' (.eq a b)) : satArithAtomP ρ L' (.eq b a) := by
+  dsimp only [satArithAtomP] at h ⊢; exact h.symm
+
+private def viSubstEqVarPair {i z₁ z₂ : Nat} {L : List (Nat × NumTerm)} {Γ₀ : List SOFormula}
+    (t : NumTerm) (hEq : ViProof i L Γ₀ [.s0 (.eq (.var z₁) (.var z₂))]) :
+    ViProof i L Γ₀ [.s0 (.eq t (t.substNum z₁ (.var z₂)))] ×
+    ViProof i L Γ₀ [.s0 (.eq (t.substNum z₁ (.var z₂)) t)] :=
+  let htEq : ViProof i L Γ₀ [.s0 (.eq t (t.substNum z₁ (.var z₂)))] :=
+    viCut1 (.s0 (.eq (.var z₁) (.var z₂))) (vi_isSigmaOrPiB_s0 i _) hEq
+      (viArith1 (.eq (.var z₁) (.var z₂)) (.eq t (t.substNum z₁ (.var z₂))) rfl rfl
+        (sat_var_eq_subst z₁ z₂ t) List.mem_cons_self List.mem_cons_self)
+  let htEqRev : ViProof i L Γ₀ [.s0 (.eq (t.substNum z₁ (.var z₂)) t)] :=
+    viCut1 (.s0 (.eq t (t.substNum z₁ (.var z₂)))) (vi_isSigmaOrPiB_s0 i _) htEq
+      (viArith1 _ _ rfl rfl (sat_eq_symm_p _ _) List.mem_cons_self List.mem_cons_self)
+  ⟨htEq, htEqRev⟩
+
+private theorem vi_bAll_fresh_pack {L : List (Nat × NumTerm)} {Γ₀ : List SOFormula} {z : Nat}
+    {b_r : NumTerm} {ψ_r φ_l : SOFormula}
+    (hL : lenCtxMaxNumVar L < z) (hΓ : soListMaxNumVar Γ₀ < z)
+    (hbr : b_r.maxVar < z) (hψr : ψ_r.maxNumVar < z) (hφl : φ_l.maxNumVar < z) :
+    (∀ p ∈ L, p.2.maxVar < z) ∧ b_r.maxVar < z ∧ ψ_r.maxNumVar < z ∧
+      (∀ γ ∈ (φ_l :: Γ₀), γ.maxNumVar < z) ∧ (∀ δ ∈ ([] : List SOFormula), δ.maxNumVar < z) :=
+  ⟨fun _ hp => Nat.lt_of_le_of_lt (lenCtxMaxNumVar_mem hp) hL, hbr, hψr,
+   fun _ hγ => by
+     rcases List.mem_cons.mp hγ with rfl | h'
+     · exact hφl
+     · exact Nat.lt_of_le_of_lt (soListMaxNumVar_mem h') hΓ,
+   fun _ h => absurd h List.not_mem_nil⟩
+
+private theorem vi_bEx_fresh_pack {L : List (Nat × NumTerm)} {Γ₀ : List SOFormula} {z : Nat}
+    {b_l : NumTerm} {ψ_l φ_r : SOFormula}
+    (hL : lenCtxMaxNumVar L < z) (hΓ : soListMaxNumVar Γ₀ < z)
+    (hbl : b_l.maxVar < z) (hψl : ψ_l.maxNumVar < z) (hφr : φ_r.maxNumVar < z) :
+    (∀ p ∈ L, p.2.maxVar < z) ∧ b_l.maxVar < z ∧ ψ_l.maxNumVar < z ∧
+      (∀ γ ∈ Γ₀, γ.maxNumVar < z) ∧ (∀ δ ∈ ([φ_r] : List SOFormula), δ.maxNumVar < z) :=
+  ⟨fun _ hp => Nat.lt_of_le_of_lt (lenCtxMaxNumVar_mem hp) hL, hbl, hψl,
+   fun _ hγ => Nat.lt_of_le_of_lt (soListMaxNumVar_mem hγ) hΓ,
+   fun _ hδ => by rw [List.mem_singleton.mp hδ]; exact hφr⟩
+
+private abbrev soQuantF (isAll : Bool) (y : Nat) (t : NumTerm) (ψ : SOFormula) : SOFormula :=
+  if isAll then .bAll y t ψ else .bEx y t ψ
+
+private abbrev b0QuantF (isAll : Bool) (y : Nat) (t : NumTerm) (body : SigmaB0Form) : SigmaB0Form :=
+  if isAll then .bAll y t body else .bEx y t body
+
+private theorem soQuant_lt_of_maxNum (isAll : Bool) {y : Nat} {t : NumTerm} {ψ : SOFormula} {z : Nat}
+    (h : (soQuantF isAll y t ψ).maxNumVar < z) : t.maxVar < z ∧ ψ.maxNumVar < z := by
+  cases isAll <;> dsimp [soQuantF, SOFormula.maxNumVar] at h <;> omega
+
+private def viBQuantStepPair (isAll : Bool) {i : Nat} {L : List (Nat × NumTerm)} {Γ₀ : List SOFormula}
+    (x₁ x₂ z : Nat) (b₁ b₂ : NumTerm) (ψ₁ ψ₂ mid₁ mid₂ : SOFormula)
+    (hΓ₀ : AllSigmaOrPiB (max 1 i) Γ₀ = true)
+    (hrank₁ : IsSigmaOrPiB (max 1 i) (soQuantF isAll x₁ b₁ ψ₁) = true)
+    (hrank₂ : IsSigmaOrPiB (max 1 i) (soQuantF isAll x₂ b₂ ψ₂) = true)
+    (hrankM1 : IsSigmaOrPiB (max 1 i) mid₁ = true) (hrankM2 : IsSigmaOrPiB (max 1 i) mid₂ = true)
+    (hL : lenCtxMaxNumVar L < z) (hΓ : soListMaxNumVar Γ₀ < z)
+    (hQ₁ : (soQuantF isAll x₁ b₁ ψ₁).maxNumVar < z) (hQ₂ : (soQuantF isAll x₂ b₂ ψ₂).maxNumVar < z)
+    (hEq1 : ViProof i L Γ₀ [.s0 (.eq b₁ b₂)]) (hEq2 : ViProof i L Γ₀ [.s0 (.eq b₂ b₁)])
+    (hBrL1 : ViProof i L [ψ₁.substNum x₁ (.var z)] [mid₁])
+    (hpMid1 : ViProof i L (mid₁ :: Γ₀) [mid₂])
+    (hBrR1 : ViProof i L [mid₂] [ψ₂.substNum x₂ (.var z)])
+    (hBrL2 : ViProof i L [ψ₂.substNum x₂ (.var z)] [mid₂])
+    (hpMid2 : ViProof i L (mid₂ :: Γ₀) [mid₁])
+    (hBrR2 : ViProof i L [mid₁] [ψ₁.substNum x₁ (.var z)]) :
+    ViProof i L (soQuantF isAll x₁ b₁ ψ₁ :: Γ₀) [soQuantF isAll x₂ b₂ ψ₂] ×
+    ViProof i L (soQuantF isAll x₂ b₂ ψ₂ :: Γ₀) [soQuantF isAll x₁ b₁ ψ₁] :=
+  let hbψ1 := soQuant_lt_of_maxNum isAll hQ₁
+  let hbψ2 := soQuant_lt_of_maxNum isAll hQ₂
+  match isAll with
+  | true =>
+      ⟨viBAllStepDir x₁ x₂ z b₁ b₂ ψ₁ ψ₂ mid₁ mid₂ hΓ₀ hrank₁ hrankM1 hrankM2
+         (vi_bAll_fresh_pack hL hΓ hbψ2.1 hbψ2.2 hQ₁) hEq1 hBrL1 (viStructL (list_sub_ins2 _ _ _) hpMid1) hBrR1,
+       viBAllStepDir x₂ x₁ z b₂ b₁ ψ₂ ψ₁ mid₂ mid₁ hΓ₀ hrank₂ hrankM2 hrankM1
+         (vi_bAll_fresh_pack hL hΓ hbψ1.1 hbψ1.2 hQ₂) hEq2 hBrL2 (viStructL (list_sub_ins2 _ _ _) hpMid2) hBrR2⟩
+  | false =>
+      ⟨viBExStepDir x₁ x₂ z b₁ b₂ ψ₁ ψ₂ mid₁ mid₂ hΓ₀ hrank₂ hrankM1 hrankM2
+         (vi_bEx_fresh_pack hL hΓ hbψ1.1 hbψ1.2 hQ₂) hEq1 hBrL1 (viStructL (list_sub_ins2 _ _ _) hpMid1) hBrR1,
+       viBExStepDir x₂ x₁ z b₂ b₁ ψ₂ ψ₁ mid₂ mid₁ hΓ₀ hrank₁ hrankM2 hrankM1
+         (vi_bEx_fresh_pack hL hΓ hbψ2.1 hbψ2.2 hQ₁) hEq2 hBrL2 (viStructL (list_sub_ins2 _ _ _) hpMid2) hBrR2⟩
+
+private theorem s0_arith_subst_sat (z₁ z₂ : Nat) (t₁ t₂ : NumTerm) (op : NumTerm → NumTerm → SigmaB0Form)
+    (hop : ∀ (ρ L' : Nat → Nat) a b a' b',
+      NumTerm.evalLen ρ L' a = NumTerm.evalLen ρ L' a' →
+      NumTerm.evalLen ρ L' b = NumTerm.evalLen ρ L' b' →
+      satArithAtomP ρ L' (op a b) → satArithAtomP ρ L' (op a' b'))
+    (ρ L' : Nat → Nat) (heq : ρ z₁ = ρ z₂) :
+    (satArithAtomP ρ L' (op t₁ t₂) →
+      satArithAtomP ρ L' (op (t₁.substNum z₁ (.var z₂)) (t₂.substNum z₁ (.var z₂)))) ∧
+    (satArithAtomP ρ L' (op (t₁.substNum z₁ (.var z₂)) (t₂.substNum z₁ (.var z₂))) →
+      satArithAtomP ρ L' (op t₁ t₂)) := by
+  have ht1 := (evalLen_subst_var_eq z₁ z₂ t₁ ρ L' heq).symm
+  have ht2 := (evalLen_subst_var_eq z₁ z₂ t₂ ρ L' heq).symm
+  exact ⟨hop ρ L' t₁ t₂ _ _ ht1 ht2, hop ρ L' _ _ t₁ t₂ ht1.symm ht2.symm⟩
+
+private def viS0BinArithCongr {i : Nat} {L : List (Nat × NumTerm)} {Γ₀ : List SOFormula}
+    (z₁ z₂ : Nat) (hEq : ViProof i L Γ₀ [.s0 (.eq (.var z₁) (.var z₂))])
+    (op : NumTerm → NumTerm → SigmaB0Form) (t₁ t₂ : NumTerm)
+    (ha1 : (op t₁ t₂).isArithAtom = true)
+    (ha2 : (op (t₁.substNum z₁ (.var z₂)) (t₂.substNum z₁ (.var z₂))).isArithAtom = true)
+    (hop : ∀ (ρ L' : Nat → Nat) a b a' b',
+      NumTerm.evalLen ρ L' a = NumTerm.evalLen ρ L' a' →
+      NumTerm.evalLen ρ L' b = NumTerm.evalLen ρ L' b' →
+      satArithAtomP ρ L' (op a b) → satArithAtomP ρ L' (op a' b')) :
+    ViProof i L (.s0 (op t₁ t₂) :: Γ₀) [.s0 (op (t₁.substNum z₁ (.var z₂)) (t₂.substNum z₁ (.var z₂)))] ×
+    ViProof i L (.s0 (op (t₁.substNum z₁ (.var z₂)) (t₂.substNum z₁ (.var z₂))) :: Γ₀) [.s0 (op t₁ t₂)] :=
+  viS0ArithEqCongr z₁ z₂ hEq (op t₁ t₂)
+    (op (t₁.substNum z₁ (.var z₂)) (t₂.substNum z₁ (.var z₂))) ha1 ha2
+    (fun ρ L' ht heq => (s0_arith_subst_sat z₁ z₂ t₁ t₂ op hop ρ L' heq).1 ht)
+    (fun ρ L' ht heq => (s0_arith_subst_sat z₁ z₂ t₁ t₂ op hop ρ L' heq).2 ht)
+
+private theorem b0_bin_subst_canon (isAnd : Bool) (z₁ z₂ : Nat) (φ ψ : SigmaB0Form) :
+    toSOCanonSO (fun _ => none) (fun _ => none)
+      (.s0 ((if isAnd then SigmaB0Form.and φ ψ else .or φ ψ).substNum z₁ (.var z₂))) =
+    toSOCanonSO (fun _ => none) (fun _ => none)
+      (.s0 (if isAnd then .and (φ.substNum z₁ (.var z₂)) (ψ.substNum z₁ (.var z₂))
+            else .or (φ.substNum z₁ (.var z₂)) (ψ.substNum z₁ (.var z₂)))) := by
+  cases isAnd
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    dsimp only [toSOCanonSO]; congr 1
+    rw [toSOCanonB0_substNum_var_canon z₁ z₂ (.or φ ψ) _ _ rfl rfl]
+    dsimp only [toSOCanonB0, canonSubstB0]
+    rw [← toSOCanonB0_substNum_var_canon z₁ z₂ φ _ _ rfl rfl,
+      ← toSOCanonB0_substNum_var_canon z₁ z₂ ψ _ _ rfl rfl]
+  · simp only [↓reduceIte]
+    dsimp only [toSOCanonSO]; congr 1
+    rw [toSOCanonB0_substNum_var_canon z₁ z₂ (.and φ ψ) _ _ rfl rfl]
+    dsimp only [toSOCanonB0, canonSubstB0]
+    rw [← toSOCanonB0_substNum_var_canon z₁ z₂ φ _ _ rfl rfl,
+      ← toSOCanonB0_substNum_var_canon z₁ z₂ ψ _ _ rfl rfl]
+
+private def viS0BinLiftPair (isAnd : Bool) {i : Nat} {L : List (Nat × NumTerm)} {Γ₀ : List SOFormula}
+    (z₁ z₂ : Nat) (φ ψ : SigmaB0Form)
+    (p1 : ViProof i L (.s0 φ :: Γ₀) [.s0 (φ.substNum z₁ (.var z₂))] ×
+          ViProof i L (.s0 (φ.substNum z₁ (.var z₂)) :: Γ₀) [.s0 φ])
+    (p2 : ViProof i L (.s0 ψ :: Γ₀) [.s0 (ψ.substNum z₁ (.var z₂))] ×
+          ViProof i L (.s0 (ψ.substNum z₁ (.var z₂)) :: Γ₀) [.s0 ψ]) :
+    ViProof i L (.s0 (if isAnd then SigmaB0Form.and φ ψ else .or φ ψ) :: Γ₀)
+      [.s0 ((if isAnd then SigmaB0Form.and φ ψ else .or φ ψ).substNum z₁ (.var z₂))] ×
+    ViProof i L (.s0 ((if isAnd then SigmaB0Form.and φ ψ else .or φ ψ).substNum z₁ (.var z₂)) :: Γ₀)
+      [.s0 (if isAnd then SigmaB0Form.and φ ψ else .or φ ψ)] :=
+  let s0i := vi_isSigmaOrPiB_s0 i
+  match isAnd with
+  | true => viCanonWrapPair (s0i _) (s0i _) (s0i _) (s0i _) rfl (b0_bin_subst_canon true z₁ z₂ φ ψ)
+      (viS0WrapLiftPair (.and φ ψ) (.and (φ.substNum z₁ (.var z₂)) (ψ.substNum z₁ (.var z₂)))
+        (viAndPair p1 p2))
+  | false => viCanonWrapPair (s0i _) (s0i _) (s0i _) (s0i _) rfl (b0_bin_subst_canon false z₁ z₂ φ ψ)
+      (viS0WrapLiftPair (.or φ ψ) (.or (φ.substNum z₁ (.var z₂)) (ψ.substNum z₁ (.var z₂)))
+        (viOrPair p1 p2))
+
+private theorem b0_unused_canon (b : SigmaB0Form) (z₁ z₂ : Nat) (hgt : b.maxVar < z₁) :
+    toSOCanonSO (fun _ => none) (fun _ => none) (.s0 (b.substNum z₁ (.var z₂))) =
+      toSOCanonSO (fun _ => none) (fun _ => none) (.s0 b) := by
+  have hf : b0HasFreeNum z₁ b = false := by
+    cases hf0 : b0HasFreeNum z₁ b
+    · rfl
+    · have := b0HasFreeNum_le_maxVar _ z₁ hf0; omega
+  exact congrArg SOCanon.s0 (toSOCanonB0_substNum_unused b z₁ (.var z₂) _ _ hf)
+
+private theorem b0_bound_self_canon (isAll : Bool) (y z₂ : Nat) (t : NumTerm) (body : SigmaB0Form) :
+    toSOCanonSO (fun _ => none) (fun _ => none) (.s0 ((b0QuantF isAll y t body).substNum y (.var z₂))) =
+      toSOCanonSO (fun _ => none) (fun _ => none)
+        (.s0 (b0QuantF isAll y (t.substNum y (.var z₂)) body)) := by
+  dsimp only [toSOCanonSO]
+  congr 1
+  cases isAll <;> simp only [b0QuantF, Bool.false_eq_true, ↓reduceIte]
+  · rw [toSOCanonB0_substNum_var_canon y z₂ (.bEx y t body) _ _ rfl rfl]
+    dsimp only [toSOCanonB0, canonSubstB0]
+    rw [← toSOCanonNum_substNum_var_canon y z₂ t _ _ rfl rfl]
+    exact congrArg _ (canonSubstB0_self_of_bound y z₂ body (pushDBEnv y (fun _ => none))
+      (fun _ => none) ⟨0, by simp [pushDBEnv]⟩)
+  · rw [toSOCanonB0_substNum_var_canon y z₂ (.bAll y t body) _ _ rfl rfl]
+    dsimp only [toSOCanonB0, canonSubstB0]
+    rw [← toSOCanonNum_substNum_var_canon y z₂ t _ _ rfl rfl]
+    exact congrArg _ (canonSubstB0_self_of_bound y z₂ body (pushDBEnv y (fun _ => none))
+      (fun _ => none) ⟨0, by simp [pushDBEnv]⟩)
+
+private theorem b0_freshen_subst_eq (isAll : Bool) (y z₁ z₂ : Nat) (t : NumTerm) (body : SigmaB0Form)
+    (hle : z₁ ≤ (b0QuantF isAll y t body).maxVar) :
+    let nextN := max (b0QuantF isAll y t body).maxVar (NumTerm.var z₂).maxVar + 1
+    let t' := (t.mapVar id).substNum z₁ (.var z₂)
+    let body' := (SigmaB0Form.freshen (updateEnv id y nextN) (nextN + 1) body).1.substNumRaw z₁ (.var z₂)
+    (b0QuantF isAll y t body).substNum z₁ (.var z₂) = b0QuantF isAll nextN t' body' := by
+  have hne : max (b0QuantF isAll y t body).maxVar (NumTerm.var z₂).maxVar + 1 ≠ z₁ := by omega
+  cases isAll <;>
+  · simp only [b0QuantF, Bool.false_eq_true, ↓reduceIte] at hne ⊢
+    dsimp only [SigmaB0Form.substNum, SigmaB0Form.freshen, SigmaB0Form.substNumRaw]
+    simp only [hne, ↓reduceIte]
+
+private theorem b0_freshen_mid_canon (isAll : Bool) (y z₁ z₂ z : Nat) (t : NumTerm) (body : SigmaB0Form)
+    (hle : z₁ ≤ (b0QuantF isAll y t body).maxVar) (hz1 : z₁ ≠ z) (hz2 : z₂ ≠ z) :
+    let nextN := max (b0QuantF isAll y t body).maxVar (NumTerm.var z₂).maxVar + 1
+    let body' := (SigmaB0Form.freshen (updateEnv id y nextN) (nextN + 1) body).1.substNumRaw z₁ (.var z₂)
+    let mid_r := (body.substNum y (.var z)).substNum z₁ (.var z₂)
+    toSOCanonSO (fun _ => none) (fun _ => none) (.s0 (body'.substNum nextN (.var z))) =
+      toSOCanonSO (fun _ => none) (fun _ => none) (.s0 mid_r) := by
+  intro nextN body' mid_r
+  have heq := b0_freshen_subst_eq isAll y z₁ z₂ t body hle
+  have hcanEq := toSOCanonB0_substNum_var_canon z₁ z₂ (b0QuantF isAll y t body)
+    (fun _ => none) (fun _ => none) rfl rfl
+  rw [heq] at hcanEq
+  have hcanBody : toSOCanonB0 (pushDBEnv nextN (fun _ => none)) (fun _ => none) body' =
+      canonSubstB0 z₁ z₂ (toSOCanonB0 (pushDBEnv y (fun _ => none)) (fun _ => none) body) := by
+    cases isAll <;> dsimp only [b0QuantF, Bool.false_eq_true, ↓reduceIte, toSOCanonB0, canonSubstB0] at hcanEq
+    · exact (SOCanonB0.bEx.inj hcanEq).2
+    · exact (SOCanonB0.bAll.inj hcanEq).2
+  dsimp only [toSOCanonSO, mid_r]
+  congr 1
+  rw [toSOCanonB0_substNum_open_push nextN z body', hcanBody,
+    ← canonSubstB0_open_comm z₁ z₂ z 0 hz1 hz2,
+    ← toSOCanonB0_substNum_open_push y z body,
+    ← toSOCanonB0_substNum_var_canon z₁ z₂ (body.substNum y (.var z)) _ _ rfl rfl]
+
+private theorem vi_isSigmaOrPiB_soQ_s0 (isAll : Bool) (i y : Nat) (t : NumTerm) (body : SigmaB0Form) :
+    IsSigmaOrPiB (max 1 i) (soQuantF isAll y t (.s0 body)) = true := by
+  cases isAll <;> simp [soQuantF, isSigmaOrPiB_bAll_s0, isSigmaOrPiB_bEx_s0]
+
+private def viS0QuantWrapLiftPair (isAll : Bool) {i : Nat} {L : List (Nat × NumTerm)}
+    {Γ₀ : List SOFormula} (x₁ x₂ : Nat) (t₁ t₂ : NumTerm) (body₁ body₂ : SigmaB0Form)
+    (p : ViProof i L (soQuantF isAll x₁ t₁ (.s0 body₁) :: Γ₀) [soQuantF isAll x₂ t₂ (.s0 body₂)] ×
+         ViProof i L (soQuantF isAll x₂ t₂ (.s0 body₂) :: Γ₀) [soQuantF isAll x₁ t₁ (.s0 body₁)]) :
+    ViProof i L (.s0 (b0QuantF isAll x₁ t₁ body₁) :: Γ₀) [.s0 (b0QuantF isAll x₂ t₂ body₂)] ×
+    ViProof i L (.s0 (b0QuantF isAll x₂ t₂ body₂) :: Γ₀) [.s0 (b0QuantF isAll x₁ t₁ body₁)] :=
+  match isAll with
+  | true => viS0WrapLiftPair (.bAll x₁ t₁ body₁) (.bAll x₂ t₂ body₂) p
+  | false => viS0WrapLiftPair (.bEx x₁ t₁ body₁) (.bEx x₂ t₂ body₂) p
+
+private def viS0QuantVarCongr (isAll : Bool) {i : Nat} (m z₁ z₂ y : Nat)
+    (L : List (Nat × NumTerm)) (Γ₀ : List SOFormula)
+    (hΓ₀ : AllSigmaOrPiB (max 1 i) Γ₀ = true)
+    (hEq : ViProof i L Γ₀ [.s0 (.eq (.var z₁) (.var z₂))])
+    (t : NumTerm) (body : SigmaB0Form) (hbm : b0QDepth body ≤ m)
+    (recFn : ∀ b' : SigmaB0Form, b0QDepth b' ≤ m →
+      ViProof i L (.s0 b' :: Γ₀) [.s0 (b'.substNum z₁ (.var z₂))] ×
+      ViProof i L (.s0 (b'.substNum z₁ (.var z₂)) :: Γ₀) [.s0 b']) :
+    ViProof i L (.s0 (b0QuantF isAll y t body) :: Γ₀) [.s0 ((b0QuantF isAll y t body).substNum z₁ (.var z₂))] ×
+    ViProof i L (.s0 ((b0QuantF isAll y t body).substNum z₁ (.var z₂)) :: Γ₀) [.s0 (b0QuantF isAll y t body)] := by
+  by_cases hgt : (b0QuantF isAll y t body).maxVar < z₁
+  · have hcan := b0_unused_canon (b0QuantF isAll y t body) z₁ z₂ hgt
+    exact ⟨viStruct (list_sub_head _ _) (list_sub_refl _) (viOfSOCanon _ _ (vi_isSigmaOrPiB_s0 i _) hcan.symm),
+      viStruct (list_sub_head _ _) (list_sub_refl _) (viOfSOCanon _ _ (vi_isSigmaOrPiB_s0 i _) hcan)⟩
+  · by_cases hy1 : y = z₁
+    · subst hy1
+      let t' := t.substNum y (.var z₂)
+      let pEq := viSubstEqVarPair t hEq
+      let z := max (lenCtxMaxNumVar L) (max (soListMaxNumVar Γ₀)
+        (max (soQuantF isAll y t (.s0 body)).maxNumVar (soQuantF isAll y t' (.s0 body)).maxNumVar)) + 1
+      let mid := SOFormula.s0 (body.substNum y (.var z))
+      have pLift := viBQuantStepPair isAll y y z t t' (.s0 body) (.s0 body) mid mid hΓ₀
+        (vi_isSigmaOrPiB_soQ_s0 isAll i y t body) (vi_isSigmaOrPiB_soQ_s0 isAll i y t' body)
+        (vi_isSigmaOrPiB_s0 i _) (vi_isSigmaOrPiB_s0 i _)
+        (Nat.lt_succ_of_le (le_max_left _ _))
+        (Nat.lt_succ_of_le (le_trans (le_max_left _ _) (le_max_right _ _)))
+        (Nat.lt_succ_of_le (le_trans (le_max_left _ _) (le_trans (le_max_right _ _) (le_max_right _ _))))
+        (Nat.lt_succ_of_le (le_trans (le_max_right _ _) (le_trans (le_max_right _ _) (le_max_right _ _))))
+        pEq.1 pEq.2 (.ax _) (viStructL (list_sub_head _ _) (.ax _)) (.ax _)
+        (.ax _) (viStructL (list_sub_head _ _) (.ax _)) (.ax _)
+      exact viCanonWrapPair (vi_isSigmaOrPiB_s0 i _) (vi_isSigmaOrPiB_s0 i _)
+        (vi_isSigmaOrPiB_s0 i _) (vi_isSigmaOrPiB_s0 i _) rfl (b0_bound_self_canon isAll y z₂ t body)
+        (viS0QuantWrapLiftPair isAll y y t t' body body pLift)
+    · let nextN := max (b0QuantF isAll y t body).maxVar (NumTerm.var z₂).maxVar + 1
+      let t' := (t.mapVar id).substNum z₁ (.var z₂)
+      let body' := (SigmaB0Form.freshen (updateEnv id y nextN) (nextN + 1) body).1.substNumRaw z₁ (.var z₂)
+      have hle : z₁ ≤ (b0QuantF isAll y t body).maxVar := Nat.not_lt.mp hgt
+      have heqA' := b0_freshen_subst_eq isAll y z₁ z₂ t body hle
+      let z := max (lenCtxMaxNumVar L) (max (soListMaxNumVar Γ₀)
+        (max (soQuantF isAll y t (.s0 body)).maxNumVar
+          (max (soQuantF isAll nextN t' (.s0 body')).maxNumVar (max z₁ z₂)))) + 1
+      have ht_rw : t' = t.substNum z₁ (.var z₂) := by dsimp only [t']; rw [numTerm_mapVar_id]
+      let pEq := viSubstEqVarPair t hEq
+      have hpEq1 : ViProof i L Γ₀ [.s0 (.eq t t')] := ht_rw ▸ pEq.1
+      have hpEq2 : ViProof i L Γ₀ [.s0 (.eq t' t)] := ht_rw ▸ pEq.2
+      let mid_l := body.substNum y (.var z)
+      let mid_r := mid_l.substNum z₁ (.var z₂)
+      have hpMid := recFn mid_l (by rw [b0QDepth_substNum]; exact hbm)
+      have hz12 : max z₁ z₂ < z := Nat.lt_succ_of_le
+        (le_trans (le_max_right _ _) (le_trans (le_max_right _ _) (le_trans (le_max_right _ _) (le_max_right _ _))))
+      have hcanMid := b0_freshen_mid_canon isAll y z₁ z₂ z t body hle
+        (Nat.ne_of_lt (Nat.lt_of_le_of_lt (le_max_left _ _) hz12))
+        (Nat.ne_of_lt (Nat.lt_of_le_of_lt (le_max_right _ _) hz12))
+      have hBrR1 : ViProof i L [.s0 mid_r] [.s0 (body'.substNum nextN (.var z))] :=
+        viOfSOCanon _ _ (vi_isSigmaOrPiB_s0 i _) hcanMid.symm
+      have hBrL2 : ViProof i L [.s0 (body'.substNum nextN (.var z))] [.s0 mid_r] :=
+        viOfSOCanon _ _ (vi_isSigmaOrPiB_s0 i _) hcanMid
+      have pLift := viBQuantStepPair isAll y nextN z t t' (.s0 body) (.s0 body') (.s0 mid_l) (.s0 mid_r) hΓ₀
+        (vi_isSigmaOrPiB_soQ_s0 isAll i y t body) (vi_isSigmaOrPiB_soQ_s0 isAll i nextN t' body')
+        (vi_isSigmaOrPiB_s0 i _) (vi_isSigmaOrPiB_s0 i _)
+        (Nat.lt_succ_of_le (le_max_left _ _))
+        (Nat.lt_succ_of_le (le_trans (le_max_left _ _) (le_max_right _ _)))
+        (Nat.lt_succ_of_le (le_trans (le_max_left _ _) (le_trans (le_max_right _ _) (le_max_right _ _))))
+        (Nat.lt_succ_of_le (le_trans (le_max_left _ _)
+          (le_trans (le_max_right _ _) (le_trans (le_max_right _ _) (le_max_right _ _)))))
+        hpEq1 hpEq2 (.ax _) hpMid.1 hBrR1 hBrL2 hpMid.2 (.ax _)
+      rw [heqA']
+      exact viS0QuantWrapLiftPair isAll y nextN t t' body body' pLift
+
 private def viS0EqVarCongrAux (i : Nat) : ∀ (n : Nat) (z₁ z₂ : Nat)
     (L : List (Nat × NumTerm)) (Γ₀ : List SOFormula),
     AllSigmaOrPiB (max 1 i) Γ₀ = true →
@@ -1535,438 +1887,59 @@ private def viS0EqVarCongrAux (i : Nat) : ∀ (n : Nat) (z₁ z₂ : Nat)
       cases b with
       | eq t₁ t₂ =>
           rw [b0_substNum_eq]
-          exact viS0ArithEqCongr z₁ z₂ hEq (.eq t₁ t₂)
-            (.eq (t₁.substNum z₁ (.var z₂)) (t₂.substNum z₁ (.var z₂))) rfl rfl
-            (fun ρ L' ht heq => by
-              dsimp only [satArithAtomP] at ht ⊢
-              rw [evalLen_subst_var_eq z₁ z₂ t₁ ρ L' heq, evalLen_subst_var_eq z₁ z₂ t₂ ρ L' heq]
-              exact ht)
-            (fun ρ L' ht heq => by
-              dsimp only [satArithAtomP] at ht ⊢
-              rw [evalLen_subst_var_eq z₁ z₂ t₁ ρ L' heq, evalLen_subst_var_eq z₁ z₂ t₂ ρ L' heq] at ht
-              exact ht)
+          exact viS0BinArithCongr z₁ z₂ hEq .eq t₁ t₂ rfl rfl (fun _ _ _ _ _ _ ha hb h => by
+            dsimp only [satArithAtomP] at h ⊢; omega)
       | le t₁ t₂ =>
           rw [b0_substNum_le]
-          exact viS0ArithEqCongr z₁ z₂ hEq (.le t₁ t₂)
-            (.le (t₁.substNum z₁ (.var z₂)) (t₂.substNum z₁ (.var z₂))) rfl rfl
-            (fun ρ L' ht heq => by
-              dsimp only [satArithAtomP] at ht ⊢
-              rw [evalLen_subst_var_eq z₁ z₂ t₁ ρ L' heq, evalLen_subst_var_eq z₁ z₂ t₂ ρ L' heq]
-              exact ht)
-            (fun ρ L' ht heq => by
-              dsimp only [satArithAtomP] at ht ⊢
-              rw [evalLen_subst_var_eq z₁ z₂ t₁ ρ L' heq, evalLen_subst_var_eq z₁ z₂ t₂ ρ L' heq] at ht
-              exact ht)
+          exact viS0BinArithCongr z₁ z₂ hEq .le t₁ t₂ rfl rfl (fun _ _ _ _ _ _ ha hb h => by
+            dsimp only [satArithAtomP] at h ⊢; omega)
       | lt t₁ t₂ =>
           rw [b0_substNum_lt]
-          exact viS0ArithEqCongr z₁ z₂ hEq (.lt t₁ t₂)
-            (.lt (t₁.substNum z₁ (.var z₂)) (t₂.substNum z₁ (.var z₂))) rfl rfl
-            (fun ρ L' ht heq => by
-              dsimp only [satArithAtomP] at ht ⊢
-              rw [evalLen_subst_var_eq z₁ z₂ t₁ ρ L' heq, evalLen_subst_var_eq z₁ z₂ t₂ ρ L' heq]
-              exact ht)
-            (fun ρ L' ht heq => by
-              dsimp only [satArithAtomP] at ht ⊢
-              rw [evalLen_subst_var_eq z₁ z₂ t₁ ρ L' heq, evalLen_subst_var_eq z₁ z₂ t₂ ρ L' heq] at ht
-              exact ht)
+          exact viS0BinArithCongr z₁ z₂ hEq .lt t₁ t₂ rfl rfl (fun _ _ _ _ _ _ ha hb h => by
+            dsimp only [satArithAtomP] at h ⊢; omega)
       | mem t X =>
           rw [b0_substNum_mem]
           let t' := t.substNum z₁ (.var z₂)
-          have htEq : ViProof i L Γ₀ [.s0 (.eq t t')] :=
-            viCut1 (.s0 (.eq (.var z₁) (.var z₂))) (by simp [IsSigmaOrPiB]) hEq
-              (viArith1 (.eq (.var z₁) (.var z₂)) (.eq t t') rfl rfl
-                (fun ρ L' heq => by
-                  dsimp only [satArithAtomP, t'] at heq ⊢
-                  rw [evalLen_subst_var_eq z₁ z₂ t ρ L' heq])
-                List.mem_cons_self List.mem_cons_self)
-          have htEqRev : ViProof i L Γ₀ [.s0 (.eq t' t)] :=
-            viCut1 (.s0 (.eq t t')) (by simp [IsSigmaOrPiB]) htEq
-              (viArith1 (.eq t t') (.eq t' t) rfl rfl (fun _ _ h => h.symm)
-                List.mem_cons_self List.mem_cons_self)
-          refine ⟨viCut1 (.s0 (.eq t t')) (by simp [IsSigmaOrPiB]) (viStructL (by viMem) htEq)
-              (viV0Ext (.basicMemCong t t' X)
-                (fun _ hg => by
-                  simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
-                  rcases hg with rfl | rfl
-                  · exact List.mem_cons_self
-                  · exact List.mem_cons_of_mem _ List.mem_cons_self)
-                (fun _ hd => by rw [List.mem_singleton.mp hd]; exact List.mem_cons_self)),
-            viCut1 (.s0 (.eq t' t)) (by simp [IsSigmaOrPiB]) (viStructL (by viMem) htEqRev)
-              (viV0Ext (.basicMemCong t' t X)
-                (fun _ hg => by
-                  simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
-                  rcases hg with rfl | rfl
-                  · exact List.mem_cons_self
-                  · exact List.mem_cons_of_mem _ List.mem_cons_self)
-                (fun _ hd => by rw [List.mem_singleton.mp hd]; exact List.mem_cons_self))⟩
+          let pEq := viSubstEqVarPair t hEq
+          exact ⟨viCut1 (.s0 (.eq t t')) (vi_isSigmaOrPiB_s0 i _) (viStructL (list_sub_tail _ _) pEq.1)
+              (viV0Ext (.basicMemCong t t' X) (list_sub_s0_pair _ _ _) (list_sub_s0_head _ _)),
+            viCut1 (.s0 (.eq t' t)) (vi_isSigmaOrPiB_s0 i _) (viStructL (list_sub_tail _ _) pEq.2)
+              (viV0Ext (.basicMemCong t' t X) (list_sub_s0_pair _ _ _) (list_sub_s0_head _ _))⟩
       | const c =>
-          exact ⟨viStruct (by viMem) (by viMem) (.ax _), viStruct (by viMem) (by viMem) (.ax _)⟩
+          exact ⟨viStruct (list_sub_head _ _) (list_sub_refl _) (.ax _),
+            viStruct (list_sub_head _ _) (list_sub_refl _) (.ax _)⟩
       | neg φ =>
           cases n with
           | zero => simp [b0QDepth] at hbd
           | succ m =>
-              have p := viS0EqVarCongrAux i m z₁ z₂ L Γ₀ hΓ₀ hEq φ (by simp [b0QDepth] at hbd; omega)
-              exact viS0WrapLiftPair (.neg φ) (.neg (φ.substNum z₁ (.var z₂))) (viNegPair p)
+              exact viS0WrapLiftPair (.neg φ) (.neg (φ.substNum z₁ (.var z₂)))
+                (viNegPair (viS0EqVarCongrAux i m z₁ z₂ L Γ₀ hΓ₀ hEq φ (by simp [b0QDepth] at hbd; omega)))
       | and φ ψ =>
           cases n with
           | zero => simp [b0QDepth] at hbd
           | succ m =>
-              have p1 := viS0EqVarCongrAux i m z₁ z₂ L Γ₀ hΓ₀ hEq φ (by simp [b0QDepth] at hbd; omega)
-              have p2 := viS0EqVarCongrAux i m z₁ z₂ L Γ₀ hΓ₀ hEq ψ (by simp [b0QDepth] at hbd; omega)
-              let A' : SigmaB0Form := .and (φ.substNum z₁ (.var z₂)) (ψ.substNum z₁ (.var z₂))
-              have hcan : toSOCanonSO (fun _ => none) (fun _ => none)
-                    (.s0 ((SigmaB0Form.and φ ψ).substNum z₁ (.var z₂))) =
-                  toSOCanonSO (fun _ => none) (fun _ => none) (.s0 A') := by
-                dsimp only [toSOCanonSO, A']
-                congr 1
-                rw [toSOCanonB0_substNum_var_canon z₁ z₂ (.and φ ψ) _ _ rfl rfl]
-                dsimp only [toSOCanonB0, canonSubstB0]
-                rw [← toSOCanonB0_substNum_var_canon z₁ z₂ φ _ _ rfl rfl,
-                  ← toSOCanonB0_substNum_var_canon z₁ z₂ ψ _ _ rfl rfl]
-              exact viCanonWrapPair (by simp [IsSigmaOrPiB]) (by simp [IsSigmaOrPiB])
-                (by simp [IsSigmaOrPiB]) (by simp [IsSigmaOrPiB]) rfl hcan
-                (viS0WrapLiftPair (.and φ ψ)
-                  (.and (φ.substNum z₁ (.var z₂)) (ψ.substNum z₁ (.var z₂))) (viAndPair p1 p2))
+              exact viS0BinLiftPair true z₁ z₂ φ ψ
+                (viS0EqVarCongrAux i m z₁ z₂ L Γ₀ hΓ₀ hEq φ (by simp [b0QDepth] at hbd; omega))
+                (viS0EqVarCongrAux i m z₁ z₂ L Γ₀ hΓ₀ hEq ψ (by simp [b0QDepth] at hbd; omega))
       | or φ ψ =>
           cases n with
           | zero => simp [b0QDepth] at hbd
           | succ m =>
-              have p1 := viS0EqVarCongrAux i m z₁ z₂ L Γ₀ hΓ₀ hEq φ (by simp [b0QDepth] at hbd; omega)
-              have p2 := viS0EqVarCongrAux i m z₁ z₂ L Γ₀ hΓ₀ hEq ψ (by simp [b0QDepth] at hbd; omega)
-              let A' : SigmaB0Form := .or (φ.substNum z₁ (.var z₂)) (ψ.substNum z₁ (.var z₂))
-              have hcan : toSOCanonSO (fun _ => none) (fun _ => none)
-                    (.s0 ((SigmaB0Form.or φ ψ).substNum z₁ (.var z₂))) =
-                  toSOCanonSO (fun _ => none) (fun _ => none) (.s0 A') := by
-                dsimp only [toSOCanonSO, A']
-                congr 1
-                rw [toSOCanonB0_substNum_var_canon z₁ z₂ (.or φ ψ) _ _ rfl rfl]
-                dsimp only [toSOCanonB0, canonSubstB0]
-                rw [← toSOCanonB0_substNum_var_canon z₁ z₂ φ _ _ rfl rfl,
-                  ← toSOCanonB0_substNum_var_canon z₁ z₂ ψ _ _ rfl rfl]
-              exact viCanonWrapPair (by simp [IsSigmaOrPiB]) (by simp [IsSigmaOrPiB])
-                (by simp [IsSigmaOrPiB]) (by simp [IsSigmaOrPiB]) rfl hcan
-                (viS0WrapLiftPair (.or φ ψ)
-                  (.or (φ.substNum z₁ (.var z₂)) (ψ.substNum z₁ (.var z₂))) (viOrPair p1 p2))
+              exact viS0BinLiftPair false z₁ z₂ φ ψ
+                (viS0EqVarCongrAux i m z₁ z₂ L Γ₀ hΓ₀ hEq φ (by simp [b0QDepth] at hbd; omega))
+                (viS0EqVarCongrAux i m z₁ z₂ L Γ₀ hΓ₀ hEq ψ (by simp [b0QDepth] at hbd; omega))
       | bAll y t body =>
           cases n with
           | zero => simp [b0QDepth] at hbd
           | succ m =>
-              by_cases hgt : (SigmaB0Form.bAll y t body).maxVar < z₁
-              · have hf : b0HasFreeNum z₁ (.bAll y t body) = false := by
-                  cases hf0 : b0HasFreeNum z₁ (.bAll y t body)
-                  · rfl
-                  · have := b0HasFreeNum_le_maxVar _ z₁ hf0; omega
-                have hcan : toSOCanonSO (fun _ => none) (fun _ => none)
-                      (.s0 ((SigmaB0Form.bAll y t body).substNum z₁ (.var z₂))) =
-                    toSOCanonSO (fun _ => none) (fun _ => none) (.s0 (.bAll y t body)) :=
-                  congrArg SOCanon.s0 (toSOCanonB0_substNum_unused _ z₁ (.var z₂) _ _ hf)
-                exact ⟨viStruct (by viMem) (by viMem)
-                    (viOfSOCanon _ _ (by simp [IsSigmaOrPiB]) hcan.symm),
-                  viStruct (by viMem) (by viMem)
-                    (viOfSOCanon _ _ (by simp [IsSigmaOrPiB]) hcan)⟩
-              · by_cases hy1 : y = z₁
-                · subst hy1
-                  let t' := t.substNum y (.var z₂)
-                  let A' : SigmaB0Form := .bAll y t' body
-                  have hcan : toSOCanonSO (fun _ => none) (fun _ => none)
-                        (.s0 ((SigmaB0Form.bAll y t body).substNum y (.var z₂))) =
-                      toSOCanonSO (fun _ => none) (fun _ => none) (.s0 A') := by
-                    dsimp only [toSOCanonSO, A']
-                    congr 1
-                    rw [toSOCanonB0_substNum_var_canon y z₂ (.bAll y t body) _ _ rfl rfl]
-                    dsimp only [toSOCanonB0, canonSubstB0]
-                    rw [← toSOCanonNum_substNum_var_canon y z₂ t _ _ rfl rfl]
-                    exact congrArg _ (canonSubstB0_self_of_bound y z₂ body (pushDBEnv y (fun _ => none))
-                      (fun _ => none) ⟨0, by simp [pushDBEnv]⟩)
-                  have htEq : ViProof i L Γ₀ [.s0 (.eq t t')] :=
-                    viCut1 (.s0 (.eq (.var y) (.var z₂))) (by simp [IsSigmaOrPiB]) hEq
-                      (viArith1 (.eq (.var y) (.var z₂)) (.eq t t') rfl rfl
-                        (fun ρ L' heq => by
-                          dsimp only [satArithAtomP, t'] at heq ⊢
-                          rw [evalLen_subst_var_eq y z₂ t ρ L' heq])
-                        List.mem_cons_self List.mem_cons_self)
-                  have htEqRev : ViProof i L Γ₀ [.s0 (.eq t' t)] :=
-                    viCut1 (.s0 (.eq t t')) (by simp [IsSigmaOrPiB]) htEq
-                      (viArith1 (.eq t t') (.eq t' t) rfl rfl (fun _ _ h => h.symm)
-                        List.mem_cons_self List.mem_cons_self)
-                  let z := max (lenCtxMaxNumVar L) (max (soListMaxNumVar Γ₀)
-                    (max (SOFormula.bAll y t (.s0 body)).maxNumVar
-                      (SOFormula.bAll y t' (.s0 body)).maxNumVar)) + 1
-                  have hf1 : (∀ p ∈ L, p.2.maxVar < z) ∧ t'.maxVar < z ∧
-                      (SOFormula.s0 body).maxNumVar < z ∧
-                      (∀ γ ∈ (SOFormula.bAll y t (.s0 body) :: Γ₀), γ.maxNumVar < z) ∧
-                      (∀ δ ∈ ([] : List SOFormula), δ.maxNumVar < z) :=
-                    ⟨fun p hp => by have := lenCtxMaxNumVar_mem hp; dsimp [z]; omega,
-                     by dsimp [z, SOFormula.maxNumVar]; omega,
-                     by dsimp [z, SOFormula.maxNumVar]; omega,
-                     fun γ hγ => by
-                       rcases List.mem_cons.mp hγ with rfl | hγ'
-                       · dsimp [z]; omega
-                       · have := soListMaxNumVar_mem hγ'; dsimp [z]; omega,
-                     fun _ h => absurd h List.not_mem_nil⟩
-                  have hf2 : (∀ p ∈ L, p.2.maxVar < z) ∧ t.maxVar < z ∧
-                      (SOFormula.s0 body).maxNumVar < z ∧
-                      (∀ γ ∈ (SOFormula.bAll y t' (.s0 body) :: Γ₀), γ.maxNumVar < z) ∧
-                      (∀ δ ∈ ([] : List SOFormula), δ.maxNumVar < z) :=
-                    ⟨fun p hp => by have := lenCtxMaxNumVar_mem hp; dsimp [z]; omega,
-                     by dsimp [z, SOFormula.maxNumVar]; omega,
-                     by dsimp [z, SOFormula.maxNumVar]; omega,
-                     fun γ hγ => by
-                       rcases List.mem_cons.mp hγ with rfl | hγ'
-                       · dsimp [z]; omega
-                       · have := soListMaxNumVar_mem hγ'; dsimp [z]; omega,
-                     fun _ h => absurd h List.not_mem_nil⟩
-                  have pLift : ViProof i L (.bAll y t (.s0 body) :: Γ₀) [.bAll y t' (.s0 body)] ×
-                      ViProof i L (.bAll y t' (.s0 body) :: Γ₀) [.bAll y t (.s0 body)] :=
-                    ⟨viBAllStepDir y y z t t' (.s0 body) (.s0 body) (.s0 (body.substNum y (.var z)))
-                        (.s0 (body.substNum y (.var z))) hΓ₀ (isSigmaOrPiB_bAll_s0 i y t body)
-                        (by simp [IsSigmaOrPiB]) (by simp [IsSigmaOrPiB]) hf1 htEq (.ax _)
-                        (viStruct (by viMem) (by viMem) (.ax _)) (.ax _),
-                     viBAllStepDir y y z t' t (.s0 body) (.s0 body) (.s0 (body.substNum y (.var z)))
-                        (.s0 (body.substNum y (.var z))) hΓ₀ (isSigmaOrPiB_bAll_s0 i y t' body)
-                        (by simp [IsSigmaOrPiB]) (by simp [IsSigmaOrPiB]) hf2 htEqRev (.ax _)
-                        (viStruct (by viMem) (by viMem) (.ax _)) (.ax _)⟩
-                  exact viCanonWrapPair (by simp [IsSigmaOrPiB]) (by simp [IsSigmaOrPiB])
-                    (by simp [IsSigmaOrPiB]) (by simp [IsSigmaOrPiB]) rfl hcan
-                    (viS0WrapLiftPair (.bAll y t body) (.bAll y t' body) pLift)
-                · let nextN := max (SigmaB0Form.bAll y t body).maxVar (NumTerm.var z₂).maxVar + 1
-                  let t_f := t.mapVar id
-                  let body_f := (SigmaB0Form.freshen (updateEnv id y nextN) (nextN + 1) body).1
-                  let t' := t_f.substNum z₁ (.var z₂)
-                  let body' := body_f.substNumRaw z₁ (.var z₂)
-                  let A' : SigmaB0Form := .bAll nextN t' body'
-                  have heqA' : (SigmaB0Form.bAll y t body).substNum z₁ (.var z₂) = A' := by
-                    have hne : max (SigmaB0Form.bAll y t body).maxVar (NumTerm.var z₂).maxVar + 1 ≠ z₁ := by
-                      omega
-                    dsimp only [SigmaB0Form.substNum, SigmaB0Form.freshen, SigmaB0Form.substNumRaw,
-                      A', nextN, t_f, body_f, t', body']
-                    simp only [hne, ↓reduceIte]
-                  have hcanEq := toSOCanonB0_substNum_var_canon z₁ z₂ (.bAll y t body)
-                    (fun _ => none) (fun _ => none) rfl rfl
-                  rw [heqA'] at hcanEq
-                  have hcanBody : toSOCanonB0 (pushDBEnv nextN (fun _ => none)) (fun _ => none) body' =
-                      canonSubstB0 z₁ z₂ (toSOCanonB0 (pushDBEnv y (fun _ => none)) (fun _ => none) body) := by
-                    dsimp only [A', toSOCanonB0, canonSubstB0] at hcanEq
-                    exact (SOCanonB0.bAll.inj hcanEq).2
-                  let z := max (lenCtxMaxNumVar L) (max (soListMaxNumVar Γ₀)
-                    (max (SOFormula.bAll y t (.s0 body)).maxNumVar
-                      (max (SOFormula.bAll nextN t' (.s0 body')).maxNumVar (max z₁ z₂)))) + 1
-                  have htEq : ViProof i L Γ₀ [.s0 (.eq t t')] :=
-                    viCut1 (.s0 (.eq (.var z₁) (.var z₂))) (by simp [IsSigmaOrPiB]) hEq
-                      (viArith1 (.eq (.var z₁) (.var z₂)) (.eq t t') rfl rfl
-                        (fun ρ L' heq => by
-                          dsimp only [satArithAtomP, t', t_f] at heq ⊢
-                          rw [numTerm_mapVar_id t]
-                          exact (evalLen_subst_var_eq z₁ z₂ t ρ L' heq).symm)
-                        List.mem_cons_self List.mem_cons_self)
-                  have htEqRev : ViProof i L Γ₀ [.s0 (.eq t' t)] :=
-                    viCut1 (.s0 (.eq t t')) (by simp [IsSigmaOrPiB]) htEq
-                      (viArith1 (.eq t t') (.eq t' t) rfl rfl (fun _ _ h => h.symm)
-                        List.mem_cons_self List.mem_cons_self)
-                  let mid_l := body.substNum y (.var z)
-                  let mid_r := mid_l.substNum z₁ (.var z₂)
-                  have hpMid := viS0EqVarCongrAux i m z₁ z₂ L Γ₀ hΓ₀ hEq mid_l
-                    (by rw [b0QDepth_substNum]; simp [b0QDepth] at hbd; omega)
-                  have hcanMid : toSOCanonSO (fun _ => none) (fun _ => none) (.s0 (body'.substNum nextN (.var z))) =
-                      toSOCanonSO (fun _ => none) (fun _ => none) (.s0 mid_r) := by
-                    dsimp only [toSOCanonSO, mid_r, mid_l]
-                    congr 1
-                    rw [toSOCanonB0_substNum_open_push nextN z body', hcanBody,
-                      ← canonSubstB0_open_comm z₁ z₂ z 0 (by dsimp [z]; omega) (by dsimp [z]; omega),
-                      ← toSOCanonB0_substNum_open_push y z body,
-                      ← toSOCanonB0_substNum_var_canon z₁ z₂ (body.substNum y (.var z)) _ _ rfl rfl]
-                  have hBrR1 : ViProof i L [.s0 mid_r] [.s0 (body'.substNum nextN (.var z))] :=
-                    viOfSOCanon _ _ (by simp [IsSigmaOrPiB]) hcanMid.symm
-                  have hBrL2 : ViProof i L [.s0 (body'.substNum nextN (.var z))] [.s0 mid_r] :=
-                    viOfSOCanon _ _ (by simp [IsSigmaOrPiB]) hcanMid
-                  have hf1 : (∀ p ∈ L, p.2.maxVar < z) ∧ t'.maxVar < z ∧
-                      (SOFormula.s0 body').maxNumVar < z ∧
-                      (∀ γ ∈ (SOFormula.bAll y t (.s0 body) :: Γ₀), γ.maxNumVar < z) ∧
-                      (∀ δ ∈ ([] : List SOFormula), δ.maxNumVar < z) :=
-                    ⟨fun p hp => by have := lenCtxMaxNumVar_mem hp; dsimp [z]; omega,
-                     by dsimp [z, SOFormula.maxNumVar]; omega,
-                     by dsimp [z, SOFormula.maxNumVar]; omega,
-                     fun γ hγ => by
-                       rcases List.mem_cons.mp hγ with rfl | hγ'
-                       · dsimp [z]; omega
-                       · have := soListMaxNumVar_mem hγ'; dsimp [z]; omega,
-                     fun _ h => absurd h List.not_mem_nil⟩
-                  have hf2 : (∀ p ∈ L, p.2.maxVar < z) ∧ t.maxVar < z ∧
-                      (SOFormula.s0 body).maxNumVar < z ∧
-                      (∀ γ ∈ (SOFormula.bAll nextN t' (.s0 body') :: Γ₀), γ.maxNumVar < z) ∧
-                      (∀ δ ∈ ([] : List SOFormula), δ.maxNumVar < z) :=
-                    ⟨fun p hp => by have := lenCtxMaxNumVar_mem hp; dsimp [z]; omega,
-                     by dsimp [z, SOFormula.maxNumVar]; omega,
-                     by dsimp [z, SOFormula.maxNumVar]; omega,
-                     fun γ hγ => by
-                       rcases List.mem_cons.mp hγ with rfl | hγ'
-                       · dsimp [z]; omega
-                       · have := soListMaxNumVar_mem hγ'; dsimp [z]; omega,
-                     fun _ h => absurd h List.not_mem_nil⟩
-                  have pLift : ViProof i L (.bAll y t (.s0 body) :: Γ₀) [.bAll nextN t' (.s0 body')] ×
-                      ViProof i L (.bAll nextN t' (.s0 body') :: Γ₀) [.bAll y t (.s0 body)] :=
-                    ⟨viBAllStepDir y nextN z t t' (.s0 body) (.s0 body') (.s0 mid_l) (.s0 mid_r)
-                        hΓ₀ (isSigmaOrPiB_bAll_s0 i y t body) (by simp [IsSigmaOrPiB])
-                        (by simp [IsSigmaOrPiB]) hf1 htEq (.ax _) (viStructL (by viMem) hpMid.1) hBrR1,
-                     viBAllStepDir nextN y z t' t (.s0 body') (.s0 body) (.s0 mid_r) (.s0 mid_l)
-                        hΓ₀ (isSigmaOrPiB_bAll_s0 i nextN t' body') (by simp [IsSigmaOrPiB])
-                        (by simp [IsSigmaOrPiB]) hf2 htEqRev hBrL2 (viStructL (by viMem) hpMid.2) (.ax _)⟩
-                  rw [heqA']
-                  exact viS0WrapLiftPair (.bAll y t body) (.bAll nextN t' body') pLift
+              exact viS0QuantVarCongr true m z₁ z₂ y L Γ₀ hΓ₀ hEq t body
+                (by simp [b0QDepth] at hbd; omega) (viS0EqVarCongrAux i m z₁ z₂ L Γ₀ hΓ₀ hEq)
       | bEx y t body =>
           cases n with
           | zero => simp [b0QDepth] at hbd
           | succ m =>
-              by_cases hgt : (SigmaB0Form.bEx y t body).maxVar < z₁
-              · have hf : b0HasFreeNum z₁ (.bEx y t body) = false := by
-                  cases hf0 : b0HasFreeNum z₁ (.bEx y t body)
-                  · rfl
-                  · have := b0HasFreeNum_le_maxVar _ z₁ hf0; omega
-                have hcan : toSOCanonSO (fun _ => none) (fun _ => none)
-                      (.s0 ((SigmaB0Form.bEx y t body).substNum z₁ (.var z₂))) =
-                    toSOCanonSO (fun _ => none) (fun _ => none) (.s0 (.bEx y t body)) :=
-                  congrArg SOCanon.s0 (toSOCanonB0_substNum_unused _ z₁ (.var z₂) _ _ hf)
-                exact ⟨viStruct (by viMem) (by viMem)
-                    (viOfSOCanon _ _ (by simp [IsSigmaOrPiB]) hcan.symm),
-                  viStruct (by viMem) (by viMem)
-                    (viOfSOCanon _ _ (by simp [IsSigmaOrPiB]) hcan)⟩
-              · by_cases hy1 : y = z₁
-                · subst hy1
-                  let t' := t.substNum y (.var z₂)
-                  let A' : SigmaB0Form := .bEx y t' body
-                  have hcan : toSOCanonSO (fun _ => none) (fun _ => none)
-                        (.s0 ((SigmaB0Form.bEx y t body).substNum y (.var z₂))) =
-                      toSOCanonSO (fun _ => none) (fun _ => none) (.s0 A') := by
-                    dsimp only [toSOCanonSO, A']
-                    congr 1
-                    rw [toSOCanonB0_substNum_var_canon y z₂ (.bEx y t body) _ _ rfl rfl]
-                    dsimp only [toSOCanonB0, canonSubstB0]
-                    rw [← toSOCanonNum_substNum_var_canon y z₂ t _ _ rfl rfl]
-                    exact congrArg _ (canonSubstB0_self_of_bound y z₂ body (pushDBEnv y (fun _ => none))
-                      (fun _ => none) ⟨0, by simp [pushDBEnv]⟩)
-                  have htEq : ViProof i L Γ₀ [.s0 (.eq t t')] :=
-                    viCut1 (.s0 (.eq (.var y) (.var z₂))) (by simp [IsSigmaOrPiB]) hEq
-                      (viArith1 (.eq (.var y) (.var z₂)) (.eq t t') rfl rfl
-                        (fun ρ L' heq => by
-                          dsimp only [satArithAtomP, t'] at heq ⊢
-                          rw [evalLen_subst_var_eq y z₂ t ρ L' heq])
-                        List.mem_cons_self List.mem_cons_self)
-                  have htEqRev : ViProof i L Γ₀ [.s0 (.eq t' t)] :=
-                    viCut1 (.s0 (.eq t t')) (by simp [IsSigmaOrPiB]) htEq
-                      (viArith1 (.eq t t') (.eq t' t) rfl rfl (fun _ _ h => h.symm)
-                        List.mem_cons_self List.mem_cons_self)
-                  let z := max (lenCtxMaxNumVar L) (max (soListMaxNumVar Γ₀)
-                    (max (SOFormula.bEx y t (.s0 body)).maxNumVar
-                      (SOFormula.bEx y t' (.s0 body)).maxNumVar)) + 1
-                  have hf1 : (∀ p ∈ L, p.2.maxVar < z) ∧ t.maxVar < z ∧
-                      (SOFormula.s0 body).maxNumVar < z ∧
-                      (∀ γ ∈ Γ₀, γ.maxNumVar < z) ∧
-                      (∀ δ ∈ ([SOFormula.bEx y t' (.s0 body)] : List SOFormula), δ.maxNumVar < z) :=
-                    ⟨fun p hp => by have := lenCtxMaxNumVar_mem hp; dsimp [z]; omega,
-                     by dsimp [z, SOFormula.maxNumVar]; omega,
-                     by dsimp [z, SOFormula.maxNumVar]; omega,
-                     fun γ hγ => by have := soListMaxNumVar_mem hγ; dsimp [z]; omega,
-                     fun δ hδ => by rw [List.mem_singleton.mp hδ]; dsimp [z]; omega⟩
-                  have hf2 : (∀ p ∈ L, p.2.maxVar < z) ∧ t'.maxVar < z ∧
-                      (SOFormula.s0 body).maxNumVar < z ∧
-                      (∀ γ ∈ Γ₀, γ.maxNumVar < z) ∧
-                      (∀ δ ∈ ([SOFormula.bEx y t (.s0 body)] : List SOFormula), δ.maxNumVar < z) :=
-                    ⟨fun p hp => by have := lenCtxMaxNumVar_mem hp; dsimp [z]; omega,
-                     by dsimp [z, SOFormula.maxNumVar]; omega,
-                     by dsimp [z, SOFormula.maxNumVar]; omega,
-                     fun γ hγ => by have := soListMaxNumVar_mem hγ; dsimp [z]; omega,
-                     fun δ hδ => by rw [List.mem_singleton.mp hδ]; dsimp [z]; omega⟩
-                  have pLift : ViProof i L (.bEx y t (.s0 body) :: Γ₀) [.bEx y t' (.s0 body)] ×
-                      ViProof i L (.bEx y t' (.s0 body) :: Γ₀) [.bEx y t (.s0 body)] :=
-                    ⟨viBExStepDir y y z t t' (.s0 body) (.s0 body) (.s0 (body.substNum y (.var z)))
-                        (.s0 (body.substNum y (.var z))) hΓ₀ (isSigmaOrPiB_bEx_s0 i y t' body)
-                        (by simp [IsSigmaOrPiB]) (by simp [IsSigmaOrPiB]) hf1 htEq (.ax _)
-                        (viStruct (by viMem) (by viMem) (.ax _)) (.ax _),
-                     viBExStepDir y y z t' t (.s0 body) (.s0 body) (.s0 (body.substNum y (.var z)))
-                        (.s0 (body.substNum y (.var z))) hΓ₀ (isSigmaOrPiB_bEx_s0 i y t body)
-                        (by simp [IsSigmaOrPiB]) (by simp [IsSigmaOrPiB]) hf2 htEqRev (.ax _)
-                        (viStruct (by viMem) (by viMem) (.ax _)) (.ax _)⟩
-                  exact viCanonWrapPair (by simp [IsSigmaOrPiB]) (by simp [IsSigmaOrPiB])
-                    (by simp [IsSigmaOrPiB]) (by simp [IsSigmaOrPiB]) rfl hcan
-                    (viS0WrapLiftPair (.bEx y t body) (.bEx y t' body) pLift)
-                · let nextN := max (SigmaB0Form.bEx y t body).maxVar (NumTerm.var z₂).maxVar + 1
-                  let t_f := t.mapVar id
-                  let body_f := (SigmaB0Form.freshen (updateEnv id y nextN) (nextN + 1) body).1
-                  let t' := t_f.substNum z₁ (.var z₂)
-                  let body' := body_f.substNumRaw z₁ (.var z₂)
-                  let A' : SigmaB0Form := .bEx nextN t' body'
-                  have heqA' : (SigmaB0Form.bEx y t body).substNum z₁ (.var z₂) = A' := by
-                    have hne : max (SigmaB0Form.bEx y t body).maxVar (NumTerm.var z₂).maxVar + 1 ≠ z₁ := by
-                      omega
-                    dsimp only [SigmaB0Form.substNum, SigmaB0Form.freshen, SigmaB0Form.substNumRaw,
-                      A', nextN, t_f, body_f, t', body']
-                    simp only [hne, ↓reduceIte]
-                  have hcanEq := toSOCanonB0_substNum_var_canon z₁ z₂ (.bEx y t body)
-                    (fun _ => none) (fun _ => none) rfl rfl
-                  rw [heqA'] at hcanEq
-                  have hcanBody : toSOCanonB0 (pushDBEnv nextN (fun _ => none)) (fun _ => none) body' =
-                      canonSubstB0 z₁ z₂ (toSOCanonB0 (pushDBEnv y (fun _ => none)) (fun _ => none) body) := by
-                    dsimp only [A', toSOCanonB0, canonSubstB0] at hcanEq
-                    exact (SOCanonB0.bEx.inj hcanEq).2
-                  let z := max (lenCtxMaxNumVar L) (max (soListMaxNumVar Γ₀)
-                    (max (SOFormula.bEx y t (.s0 body)).maxNumVar
-                      (max (SOFormula.bEx nextN t' (.s0 body')).maxNumVar (max z₁ z₂)))) + 1
-                  have htEq : ViProof i L Γ₀ [.s0 (.eq t t')] :=
-                    viCut1 (.s0 (.eq (.var z₁) (.var z₂))) (by simp [IsSigmaOrPiB]) hEq
-                      (viArith1 (.eq (.var z₁) (.var z₂)) (.eq t t') rfl rfl
-                        (fun ρ L' heq => by
-                          dsimp only [satArithAtomP, t', t_f] at heq ⊢
-                          rw [numTerm_mapVar_id t]
-                          exact (evalLen_subst_var_eq z₁ z₂ t ρ L' heq).symm)
-                        List.mem_cons_self List.mem_cons_self)
-                  have htEqRev : ViProof i L Γ₀ [.s0 (.eq t' t)] :=
-                    viCut1 (.s0 (.eq t t')) (by simp [IsSigmaOrPiB]) htEq
-                      (viArith1 (.eq t t') (.eq t' t) rfl rfl (fun _ _ h => h.symm)
-                        List.mem_cons_self List.mem_cons_self)
-                  let mid_l := body.substNum y (.var z)
-                  let mid_r := mid_l.substNum z₁ (.var z₂)
-                  have hpMid := viS0EqVarCongrAux i m z₁ z₂ L Γ₀ hΓ₀ hEq mid_l
-                    (by rw [b0QDepth_substNum]; simp [b0QDepth] at hbd; omega)
-                  have hcanMid : toSOCanonSO (fun _ => none) (fun _ => none) (.s0 (body'.substNum nextN (.var z))) =
-                      toSOCanonSO (fun _ => none) (fun _ => none) (.s0 mid_r) := by
-                    dsimp only [toSOCanonSO, mid_r, mid_l]
-                    congr 1
-                    rw [toSOCanonB0_substNum_open_push nextN z body', hcanBody,
-                      ← canonSubstB0_open_comm z₁ z₂ z 0 (by dsimp [z]; omega) (by dsimp [z]; omega),
-                      ← toSOCanonB0_substNum_open_push y z body,
-                      ← toSOCanonB0_substNum_var_canon z₁ z₂ (body.substNum y (.var z)) _ _ rfl rfl]
-                  have hBrR1 : ViProof i L [.s0 mid_r] [.s0 (body'.substNum nextN (.var z))] :=
-                    viOfSOCanon _ _ (by simp [IsSigmaOrPiB]) hcanMid.symm
-                  have hBrL2 : ViProof i L [.s0 (body'.substNum nextN (.var z))] [.s0 mid_r] :=
-                    viOfSOCanon _ _ (by simp [IsSigmaOrPiB]) hcanMid
-                  have hf1 : (∀ p ∈ L, p.2.maxVar < z) ∧ t.maxVar < z ∧
-                      (SOFormula.s0 body).maxNumVar < z ∧
-                      (∀ γ ∈ Γ₀, γ.maxNumVar < z) ∧
-                      (∀ δ ∈ ([SOFormula.bEx nextN t' (.s0 body')] : List SOFormula), δ.maxNumVar < z) :=
-                    ⟨fun p hp => by have := lenCtxMaxNumVar_mem hp; dsimp [z]; omega,
-                     by dsimp [z, SOFormula.maxNumVar]; omega,
-                     by dsimp [z, SOFormula.maxNumVar]; omega,
-                     fun γ hγ => by have := soListMaxNumVar_mem hγ; dsimp [z]; omega,
-                     fun δ hδ => by rw [List.mem_singleton.mp hδ]; dsimp [z]; omega⟩
-                  have hf2 : (∀ p ∈ L, p.2.maxVar < z) ∧ t'.maxVar < z ∧
-                      (SOFormula.s0 body').maxNumVar < z ∧
-                      (∀ γ ∈ Γ₀, γ.maxNumVar < z) ∧
-                      (∀ δ ∈ ([SOFormula.bEx y t (.s0 body)] : List SOFormula), δ.maxNumVar < z) :=
-                    ⟨fun p hp => by have := lenCtxMaxNumVar_mem hp; dsimp [z]; omega,
-                     by dsimp [z, SOFormula.maxNumVar]; omega,
-                     by dsimp [z, SOFormula.maxNumVar]; omega,
-                     fun γ hγ => by have := soListMaxNumVar_mem hγ; dsimp [z]; omega,
-                     fun δ hδ => by rw [List.mem_singleton.mp hδ]; dsimp [z]; omega⟩
-                  have pLift : ViProof i L (.bEx y t (.s0 body) :: Γ₀) [.bEx nextN t' (.s0 body')] ×
-                      ViProof i L (.bEx nextN t' (.s0 body') :: Γ₀) [.bEx y t (.s0 body)] :=
-                    ⟨viBExStepDir y nextN z t t' (.s0 body) (.s0 body') (.s0 mid_l) (.s0 mid_r)
-                        hΓ₀ (isSigmaOrPiB_bEx_s0 i nextN t' body') (by simp [IsSigmaOrPiB])
-                        (by simp [IsSigmaOrPiB]) hf1 htEq (.ax _) (viStructL (by viMem) hpMid.1) hBrR1,
-                     viBExStepDir nextN y z t' t (.s0 body') (.s0 body) (.s0 mid_r) (.s0 mid_l)
-                        hΓ₀ (isSigmaOrPiB_bEx_s0 i y t body) (by simp [IsSigmaOrPiB])
-                        (by simp [IsSigmaOrPiB]) hf2 htEqRev hBrL2 (viStructL (by viMem) hpMid.2) (.ax _)⟩
-                  rw [heqA']
-                  exact viS0WrapLiftPair (.bEx y t body) (.bEx nextN t' body') pLift
+              exact viS0QuantVarCongr false m z₁ z₂ y L Γ₀ hΓ₀ hEq t body
+                (by simp [b0QDepth] at hbd; omega) (viS0EqVarCongrAux i m z₁ z₂ L Γ₀ hΓ₀ hEq)
 
 private theorem toSOCanonSO_freshen_rank (M S : Nat) (ψ : SOFormula) {k : Nat}
     (hM : ψ.maxNumVar < M) (hS : ψ.maxStrVar < S) (hrank : IsSigmaOrPiB k ψ = true) :
@@ -2017,17 +1990,17 @@ private def viExStrEqDir {i W Z : Nat} {L : List (Nat × NumTerm)} {Γ₀ : List
       toSOCanonSO (fun _ => none) (fun _ => none) (ψ_r.substStr W (extStrDef Z t_r))) :
     ViProof i L (.exStr W t_l ψ_l :: Γ₀) [.exStr W t_r ψ_r] := by
   have hRen := (vi_extStrDef_rename_pair W Z t_r Γ₀ hΓ₀ hEqStr χ_r hχ_r_rank hχ_r_bds).2
-  have hRenRank : IsSigmaOrPiB (max 1 i) (χ_r.renameStr W Z) = true := by simpa using hχ_r_rank
-  have hSubRank : IsSigmaOrPiB (max 1 i) (χ_r.substStr W (extStrDef Z t_r)) = true := by
-    simpa using hχ_r_rank
+  have hRenRank := vi_isSigmaOrPiB_renameStr (W := W) (Z := Z) hχ_r_rank
+  have hSubRank := vi_isSigmaOrPiB_substStr (W := W) (F := extStrDef Z t_r) hχ_r_rank
   refine .exStrL W Z t_l ψ_l hZL hZtl hZΓ (fun δ hδ => by rw [List.mem_singleton.mp hδ]; exact hZφr) hZψl
     (.exStrR W t_r ψ_r (extStrDef Z t_r) rfl ?_)
   exact viCut1 midA hmidA_rank
-    (viStructL (by viMem) (viOfSOCanon (ψ_l.renameStr W Z) midA (by simpa using hψl_rank) hcanStart))
-    (viCut1 midB hmidB_rank (viStructL (by viMem) hpMid)
-      (viCut1 (χ_r.renameStr W Z) hRenRank (viStructL (by viMem) (viOfSOCanon midB _ hmidB_rank hcan1))
-        (viCut1 (χ_r.substStr W (extStrDef Z t_r)) hSubRank (viStructL (by viMem) hRen)
-          (viStructL (by viMem) (viOfSOCanon _ _ hSubRank hcan2)))))
+    (viStructL (list_sub_head _ _) (viOfSOCanon (ψ_l.renameStr W Z) midA
+      (vi_isSigmaOrPiB_renameStr hψl_rank) hcanStart))
+    (viCut1 midB hmidB_rank (viStructL (list_sub_ins2 _ _ _) hpMid)
+      (viCut1 (χ_r.renameStr W Z) hRenRank (viStructL (list_sub_head _ _) (viOfSOCanon midB _ hmidB_rank hcan1))
+        (viCut1 (χ_r.substStr W (extStrDef Z t_r)) hSubRank (viStructL (list_sub_ins4 _ _ _ _ _) hRen)
+          (viStructL (list_sub_head _ _) (viOfSOCanon _ _ hSubRank hcan2)))))
 
 private def viAllStrEqDir {i W Z : Nat} {L : List (Nat × NumTerm)} {Γ₀ : List SOFormula}
     (t_l t_r : NumTerm) (ψ_l ψ_r midA midB χ_l : SOFormula)
@@ -2052,21 +2025,61 @@ private def viAllStrEqDir {i W Z : Nat} {L : List (Nat × NumTerm)} {Γ₀ : Lis
       toSOCanonSO (fun _ => none) (fun _ => none) (ψ_r.renameStr W Z)) :
     ViProof i L (.allStr W t_l ψ_l :: Γ₀) [.allStr W t_r ψ_r] := by
   have hRen := (vi_extStrDef_rename_pair W Z t_l Γ₀ hΓ₀ hEqStr χ_l hχ_l_rank hχ_l_bds).1
-  have hSubRank : IsSigmaOrPiB (max 1 i) (χ_l.substStr W (extStrDef Z t_l)) = true := by
-    simpa using hχ_l_rank
-  have hRenRank : IsSigmaOrPiB (max 1 i) (χ_l.renameStr W Z) = true := by simpa using hχ_l_rank
+  have hSubRank := vi_isSigmaOrPiB_substStr (W := W) (F := extStrDef Z t_l) hχ_l_rank
+  have hRenRank := vi_isSigmaOrPiB_renameStr (W := W) (Z := Z) hχ_l_rank
   refine .allStrR W Z t_r ψ_r hZL hZtr
     (fun γ hγ => by rcases List.mem_cons.mp hγ with rfl | hγ'; exact hZφl; exact hZΓ γ hγ')
     (fun _ h => absurd h List.not_mem_nil) hZψr
     (.allStrL W t_l ψ_l (extStrDef Z t_l) rfl ?_)
   exact viCut1 (χ_l.substStr W (extStrDef Z t_l)) hSubRank
-    (viStructL (by viMem) (viOfSOCanon _ _ (by simpa using hψl_rank) hcan1))
-    (viCut1 (χ_l.renameStr W Z) hRenRank (viStructL (by viMem) hRen)
-      (viCut1 midA hmidA_rank (viStructL (by viMem) (viOfSOCanon _ midA hRenRank hcan2))
-        (viCut1 midB hmidB_rank (viStructL (by viMem) hpMid)
-          (viStructL (by viMem) (viOfSOCanon midB _ hmidB_rank hcanEnd)))))
+    (viStructL (list_sub_head _ _) (viOfSOCanon _ _ (vi_isSigmaOrPiB_substStr hψl_rank) hcan1))
+    (viCut1 (χ_l.renameStr W Z) hRenRank (viStructL (list_sub_ins2 _ _ _) hRen)
+      (viCut1 midA hmidA_rank (viStructL (list_sub_head _ _) (viOfSOCanon _ midA hRenRank hcan2))
+        (viCut1 midB hmidB_rank (viStructL (list_sub_ins4 _ _ _ _ _) hpMid)
+          (viStructL (list_sub_head _ _) (viOfSOCanon midB _ hmidB_rank hcanEnd)))))
 
-private def viExStrEqPair {i z₁ z₂ W Z : Nat} {L : List (Nat × NumTerm)} {Γ₀ : List SOFormula}
+private abbrev soStrQuantF (isEx : Bool) (W : Nat) (t : NumTerm) (ψ : SOFormula) : SOFormula :=
+  if isEx then .exStr W t ψ else .allStr W t ψ
+
+private theorem sat_len_subst_eq (z₁ z₂ Z : Nat) (t t' : NumTerm) (ht' : t' = t.substNum z₁ (.var z₂))
+    (ρ L' : Nat → Nat)
+    (hl : satArithAtomP ρ L' (.eq (.len Z) t))
+    (heq : satArithAtomP ρ L' (.eq (.var z₁) (.var z₂))) :
+    satArithAtomP ρ L' (.eq (.len Z) t') := by
+  dsimp only [satArithAtomP] at hl heq ⊢
+  rw [ht', evalLen_subst_var_eq z₁ z₂ t ρ L' heq]; exact hl
+
+private theorem sat_len_subst_rev (z₁ z₂ Z : Nat) (t t' : NumTerm) (ht' : t' = t.substNum z₁ (.var z₂))
+    (ρ L' : Nat → Nat)
+    (hl : satArithAtomP ρ L' (.eq (.len Z) t'))
+    (heq : satArithAtomP ρ L' (.eq (.var z₁) (.var z₂))) :
+    satArithAtomP ρ L' (.eq (.len Z) t) := by
+  dsimp only [satArithAtomP] at hl heq ⊢
+  rw [ht', evalLen_subst_var_eq z₁ z₂ t ρ L' heq] at hl; exact hl
+
+private def viLenEqStrPair {i z₁ z₂ Z : Nat} {L : List (Nat × NumTerm)} {Γ₀ : List SOFormula}
+    (t t' : NumTerm) (ht' : t' = t.substNum z₁ (.var z₂))
+    (hEq : ViProof i L Γ₀ [.s0 (.eq (.var z₁) (.var z₂))]) :
+    ViProof i ((Z, t) :: L) Γ₀ [.s0 (.eq (.len Z) t')] ×
+    ViProof i ((Z, t') :: L) Γ₀ [.s0 (.eq (.len Z) t)] :=
+  ⟨viCut1 (.s0 (.eq (.var z₁) (.var z₂))) (vi_isSigmaOrPiB_s0 i _) (.weakLen (Z, t) hEq)
+     (viCut1 (.s0 (.eq (.len Z) t)) (vi_isSigmaOrPiB_s0 i _) (.lenAx Z t List.mem_cons_self)
+       (viArith2 (.eq (.len Z) t) (.eq (.var z₁) (.var z₂)) (.eq (.len Z) t') rfl rfl rfl
+         (sat_len_subst_eq z₁ z₂ Z t t' ht')
+         List.mem_cons_self (List.mem_cons_of_mem _ List.mem_cons_self) List.mem_cons_self)),
+   viCut1 (.s0 (.eq (.var z₁) (.var z₂))) (vi_isSigmaOrPiB_s0 i _) (.weakLen (Z, t') hEq)
+     (viCut1 (.s0 (.eq (.len Z) t')) (vi_isSigmaOrPiB_s0 i _) (.lenAx Z t' List.mem_cons_self)
+       (viArith2 (.eq (.len Z) t') (.eq (.var z₁) (.var z₂)) (.eq (.len Z) t) rfl rfl rfl
+         (sat_len_subst_rev z₁ z₂ Z t t' ht')
+         List.mem_cons_self (List.mem_cons_of_mem _ List.mem_cons_self) List.mem_cons_self))⟩
+
+private theorem strQuant_maxStr_lt (isEx : Bool) {W Z : Nat} {t : NumTerm} {ψ : SOFormula}
+    (h : (soStrQuantF isEx W t ψ).maxStrVar < Z) :
+    t.hasStrVar Z = false ∧ ψ.hasStrVar Z = false ∧ numTermMaxStrVar t < Z := by
+  cases isEx <;> dsimp [soStrQuantF, SOFormula.maxStrVar] at h <;>
+  exact ⟨numTerm_hasStrVar_of_gt t (by omega), SOFormula.hasStrVar_of_gt ψ (by omega), by omega⟩
+
+private def viStrEqPair (isEx : Bool) {i z₁ z₂ W Z : Nat} {L : List (Nat × NumTerm)} {Γ₀ : List SOFormula}
     (t t' : NumTerm) (ht' : t' = t.substNum z₁ (.var z₂))
     (ψ ψ' : SOFormula) (hψ' : ψ' = ψ.substNum z₁ (.var z₂))
     (hΓ₀ : AllSigmaOrPiB (max 1 i) Γ₀ = true)
@@ -2074,29 +2087,30 @@ private def viExStrEqPair {i z₁ z₂ W Z : Nat} {L : List (Nat × NumTerm)} {�
     (hψrank : IsSigmaOrPiB (max 1 i) ψ = true) (hψ'rank : IsSigmaOrPiB (max 1 i) ψ' = true)
     (hZL : ∀ p ∈ L, p.1 ≠ Z ∧ p.2.hasStrVar Z = false)
     (hZΓ : ∀ γ ∈ Γ₀, γ.hasFreeStrVar Z = false)
-    (hZmax : max (SOFormula.exStr W t ψ).maxStrVar (max (SOFormula.exStr W t' ψ').maxStrVar W) < Z)
-    (hpMid1 : ViProof i ((Z, t) :: L) (ψ.renameStr W Z :: Γ₀)
+    (hZmax : max (soStrQuantF isEx W t ψ).maxStrVar (max (soStrQuantF isEx W t' ψ').maxStrVar W) < Z)
+    (hpMid1 : ViProof i ((Z, if isEx then t else t') :: L) (ψ.renameStr W Z :: Γ₀)
       [(ψ.renameStr W Z).substNum z₁ (.var z₂)])
-    (hpMid2 : ViProof i ((Z, t') :: L) ((ψ.renameStr W Z).substNum z₁ (.var z₂) :: Γ₀)
+    (hpMid2 : ViProof i ((Z, if isEx then t' else t) :: L) ((ψ.renameStr W Z).substNum z₁ (.var z₂) :: Γ₀)
       [ψ.renameStr W Z]) :
-    ViProof i L (.exStr W t ψ :: Γ₀) [.exStr W t' ψ'] ×
-    ViProof i L (.exStr W t' ψ' :: Γ₀) [.exStr W t ψ] := by
-  have hZtl : t.hasStrVar Z = false := numTerm_hasStrVar_of_gt t
-    (by dsimp [SOFormula.maxStrVar] at hZmax; omega)
-  have hZtr : t'.hasStrVar Z = false := numTerm_hasStrVar_of_gt t'
-    (by dsimp [SOFormula.maxStrVar] at hZmax; omega)
-  have hZφl : (SOFormula.exStr W t ψ).hasFreeStrVar Z = false :=
-    SOFormula.hasFreeStrVar_false_of_hasStrVar_false _ (SOFormula.hasStrVar_of_gt _ (by omega))
-  have hZφr : (SOFormula.exStr W t' ψ').hasFreeStrVar Z = false :=
-    SOFormula.hasFreeStrVar_false_of_hasStrVar_false _ (SOFormula.hasStrVar_of_gt _ (by omega))
-  have hZψl : Z = W ∨ ψ.hasStrVar Z = false := Or.inr
-    (SOFormula.hasStrVar_of_gt ψ (by dsimp [SOFormula.maxStrVar] at hZmax; omega))
-  have hZψr : Z = W ∨ ψ'.hasStrVar Z = false := Or.inr
-    (SOFormula.hasStrVar_of_gt ψ' (by dsimp [SOFormula.maxStrVar] at hZmax; omega))
+    ViProof i L (soStrQuantF isEx W t ψ :: Γ₀) [soStrQuantF isEx W t' ψ'] ×
+    ViProof i L (soStrQuantF isEx W t' ψ' :: Γ₀) [soStrQuantF isEx W t ψ] := by
+  have h1max : (soStrQuantF isEx W t ψ).maxStrVar < Z := Nat.lt_of_le_of_lt (le_max_left _ _) hZmax
+  have h2max : (soStrQuantF isEx W t' ψ').maxStrVar < Z :=
+    Nat.lt_of_le_of_lt (le_trans (le_max_left _ _) (le_max_right _ _)) hZmax
+  have h1 := strQuant_maxStr_lt isEx h1max
+  have h2 := strQuant_maxStr_lt isEx h2max
+  have hZtl := h1.1
+  have hZtr := h2.1
+  have hZφl : (soStrQuantF isEx W t ψ).hasFreeStrVar Z = false :=
+    SOFormula.hasFreeStrVar_false_of_hasStrVar_false _ (SOFormula.hasStrVar_of_gt _ h1max)
+  have hZφr : (soStrQuantF isEx W t' ψ').hasFreeStrVar Z = false :=
+    SOFormula.hasFreeStrVar_false_of_hasStrVar_false _ (SOFormula.hasStrVar_of_gt _ h2max)
+  have hZψl : Z = W ∨ ψ.hasStrVar Z = false := Or.inr h1.2.1
+  have hZψr : Z = W ∨ ψ'.hasStrVar Z = false := Or.inr h2.2.1
   let mid_l := ψ.renameStr W Z
   let mid_r := mid_l.substNum z₁ (.var z₂)
-  have hmidLRank : IsSigmaOrPiB (max 1 i) mid_l = true := by simpa [mid_l] using hψrank
-  have hmidRRank : IsSigmaOrPiB (max 1 i) mid_r = true := by simpa [mid_r] using hmidLRank
+  have hmidLRank : IsSigmaOrPiB (max 1 i) mid_l = true := vi_isSigmaOrPiB_renameStr hψrank
+  have hmidRRank : IsSigmaOrPiB (max 1 i) mid_r = true := vi_isSigmaOrPiB_substNum hmidLRank
   let M := max ψ.maxNumVar (max ψ'.maxNumVar (max t.maxVar (max t'.maxVar (max Z (max z₁ z₂))))) + 1
   let S := max ψ.maxStrVar (max ψ'.maxStrVar (max W Z)) + 1
   let χ_r := (ψ'.freshen id id M S).1
@@ -2105,140 +2119,165 @@ private def viExStrEqPair {i z₁ z₂ W Z : Nat} {L : List (Nat × NumTerm)} {�
     toSOCanonSO_freshen_rank M S ψ' (by dsimp [M]; omega) (by dsimp [S]; omega) hψ'rank
   have hχlRank : IsSigmaOrPiB (max 1 i) χ_l = true :=
     toSOCanonSO_freshen_rank M S ψ (by dsimp [M]; omega) (by dsimp [S]; omega) hψrank
-  have hEqStr1 : ViProof i ((Z, t) :: L) Γ₀ [.s0 (.eq (.len Z) t')] :=
-    viCut1 (.s0 (.eq (.var z₁) (.var z₂))) (by simp [IsSigmaOrPiB]) (.weakLen (Z, t) hEq)
-      (viCut1 (.s0 (.eq (.len Z) t)) (by simp [IsSigmaOrPiB]) (.lenAx Z t List.mem_cons_self)
-        (viArith2 (.eq (.len Z) t) (.eq (.var z₁) (.var z₂)) (.eq (.len Z) t') rfl rfl rfl
-          (fun ρ L' hl heq => by
-            dsimp only [satArithAtomP] at hl heq ⊢
-            rw [ht', evalLen_subst_var_eq z₁ z₂ t ρ L' heq]; exact hl)
-          List.mem_cons_self (List.mem_cons_of_mem _ List.mem_cons_self) List.mem_cons_self))
-  have hEqStr2 : ViProof i ((Z, t') :: L) Γ₀ [.s0 (.eq (.len Z) t)] :=
-    viCut1 (.s0 (.eq (.var z₁) (.var z₂))) (by simp [IsSigmaOrPiB]) (.weakLen (Z, t') hEq)
-      (viCut1 (.s0 (.eq (.len Z) t')) (by simp [IsSigmaOrPiB]) (.lenAx Z t' List.mem_cons_self)
-        (viArith2 (.eq (.len Z) t') (.eq (.var z₁) (.var z₂)) (.eq (.len Z) t) rfl rfl rfl
-          (fun ρ L' hl heq => by
-            dsimp only [satArithAtomP] at hl heq ⊢
-            rw [ht', evalLen_subst_var_eq z₁ z₂ t ρ L' heq] at hl; exact hl)
-          List.mem_cons_self (List.mem_cons_of_mem _ List.mem_cons_self) List.mem_cons_self))
+  have pEqStr := viLenEqStrPair (Z := Z) t t' ht' hEq
   have hZψb : Z = W ∨ ψ.hasBoundStrVar Z = false :=
     hZψl.imp id (SOFormula.hasBoundStrVar_false_of_hasStrVar_false ψ)
   have hZψ'b : Z = W ∨ ψ'.hasBoundStrVar Z = false :=
     hZψr.imp id (SOFormula.hasBoundStrVar_false_of_hasStrVar_false ψ')
   have hcomm : toSOCanonSO (fun _ => none) (fun _ => none) (ψ'.renameStr W Z) =
       toSOCanonSO (fun _ => none) (fun _ => none) mid_r := by
-    subst hψ'
-    exact toSOCanonSO_renameStr_substNum_comm W Z z₁ z₂ ψ hZψ'b hZψb
-  have hcanR1 : toSOCanonSO (fun _ => none) (fun _ => none) mid_r =
+    subst hψ'; exact toSOCanonSO_renameStr_substNum_comm W Z z₁ z₂ ψ hZψ'b hZψb
+  have hcanOpenR : toSOCanonSO (fun _ => none) (fun _ => none) mid_r =
       toSOCanonSO (fun _ => none) (fun _ => none) (χ_r.renameStr W Z) :=
     hcomm.symm.trans (toSOCanonSO_renameStr_open_freshen W Z ψ' M S
       (by dsimp [M]; omega) (by dsimp [S]; omega) hZψ'b)
-  have hcanR2 : toSOCanonSO (fun _ => none) (fun _ => none) (χ_r.substStr W (extStrDef Z t')) =
+  have hcanSubR : toSOCanonSO (fun _ => none) (fun _ => none) (χ_r.substStr W (extStrDef Z t')) =
       toSOCanonSO (fun _ => none) (fun _ => none) (ψ'.substStr W (extStrDef Z t')) :=
     toSOCanonSO_freshen_extStr_substStr W Z M S t' ψ' (by dsimp [M]; omega) (by dsimp [M]; omega)
       (by dsimp [S]; omega)
-      (by dsimp [S, SOFormula.maxStrVar] at hZmax ⊢; omega) (by dsimp [S]; omega) (by dsimp [S]; omega)
-  have hcanL1 : toSOCanonSO (fun _ => none) (fun _ => none) mid_l =
+      (Nat.lt_trans h2.2.2 (by dsimp [S]; omega)) (by dsimp [S]; omega) (by dsimp [S]; omega)
+  have hcanOpenL : toSOCanonSO (fun _ => none) (fun _ => none) mid_l =
       toSOCanonSO (fun _ => none) (fun _ => none) (χ_l.renameStr W Z) :=
     toSOCanonSO_renameStr_open_freshen W Z ψ M S (by dsimp [M]; omega) (by dsimp [S]; omega) hZψb
-  have hcanL2 : toSOCanonSO (fun _ => none) (fun _ => none) (χ_l.substStr W (extStrDef Z t)) =
+  have hcanSubL : toSOCanonSO (fun _ => none) (fun _ => none) (χ_l.substStr W (extStrDef Z t)) =
       toSOCanonSO (fun _ => none) (fun _ => none) (ψ.substStr W (extStrDef Z t)) :=
     toSOCanonSO_freshen_extStr_substStr W Z M S t ψ (by dsimp [M]; omega) (by dsimp [M]; omega)
       (by dsimp [S]; omega)
-      (by dsimp [S, SOFormula.maxStrVar] at hZmax ⊢; omega) (by dsimp [S]; omega) (by dsimp [S]; omega)
-  exact ⟨viExStrEqDir t t' ψ ψ' mid_l mid_r χ_r hΓ₀ hZL hZtl hZΓ hZφr hZψl hEqStr1 hψrank
-      hmidLRank hmidRRank hχrRank (soBoundsGe_mono' (Nat.zero_le _) (by dsimp [S]; omega) χ_r
-        (soFreshen_boundsGe ψ' id id M S)) rfl hpMid1 hcanR1 hcanR2,
-    viExStrEqDir t' t ψ' ψ mid_r mid_l χ_l hΓ₀ hZL hZtr hZΓ hZφl hZψr hEqStr2 hψ'rank
-      hmidRRank hmidLRank hχlRank (soBoundsGe_mono' (Nat.zero_le _) (by dsimp [S]; omega) χ_l
-        (soFreshen_boundsGe ψ id id M S)) hcomm hpMid2 hcanL1 hcanL2⟩
+      (Nat.lt_trans h1.2.2 (by dsimp [S]; omega)) (by dsimp [S]; omega) (by dsimp [S]; omega)
+  have hχr_bd : SOFormula.boundsGe 0 (max W Z + 1) χ_r :=
+    soBoundsGe_mono' (Nat.zero_le _) (by dsimp [S]; omega) χ_r (soFreshen_boundsGe ψ' id id M S)
+  have hχl_bd : SOFormula.boundsGe 0 (max W Z + 1) χ_l :=
+    soBoundsGe_mono' (Nat.zero_le _) (by dsimp [S]; omega) χ_l (soFreshen_boundsGe ψ id id M S)
+  cases isEx with
+  | true =>
+      exact ⟨viExStrEqDir t t' ψ ψ' mid_l mid_r χ_r hΓ₀ hZL hZtl hZΓ hZφr hZψl pEqStr.1 hψrank
+          hmidLRank hmidRRank hχrRank hχr_bd rfl hpMid1 hcanOpenR hcanSubR,
+        viExStrEqDir t' t ψ' ψ mid_r mid_l χ_l hΓ₀ hZL hZtr hZΓ hZφl hZψr pEqStr.2 hψ'rank
+          hmidRRank hmidLRank hχlRank hχl_bd hcomm hpMid2 hcanOpenL hcanSubL⟩
+  | false =>
+      exact ⟨viAllStrEqDir t t' ψ ψ' mid_l mid_r χ_l hΓ₀ hZL hZtr hZφl hZΓ hZψr pEqStr.2 hψrank
+          hχlRank hmidLRank hmidRRank hχl_bd hcanSubL.symm hcanOpenL.symm hpMid1 hcomm.symm,
+        viAllStrEqDir t' t ψ' ψ mid_r mid_l χ_r hΓ₀ hZL hZtl hZφr hZΓ hZψl pEqStr.1 hψ'rank
+          hχrRank hmidRRank hmidLRank hχr_bd hcanSubR.symm hcanOpenR.symm hpMid2 rfl⟩
 
-private def viAllStrEqPair {i z₁ z₂ W Z : Nat} {L : List (Nat × NumTerm)} {Γ₀ : List SOFormula}
-    (t t' : NumTerm) (ht' : t' = t.substNum z₁ (.var z₂))
-    (ψ ψ' : SOFormula) (hψ' : ψ' = ψ.substNum z₁ (.var z₂))
+private theorem so_freshen_subst_eq (isAll : Bool) (y z₁ z₂ : Nat) (t : NumTerm) (ψ : SOFormula)
+    (hy1 : y ≠ z₁) :
+    let t' := t.substNum z₁ (.var z₂)
+    let nextN := max ψ.maxNumVar (max z₁ (max y (NumTerm.var z₂).maxVar)) + 1
+    let nextS := max ψ.maxStrVar (numTermMaxStrVar (.var z₂)) + 1
+    let bVar := if y ≤ (NumTerm.var z₂).maxVar then nextN else y
+    let bodyR := if y ≤ (NumTerm.var z₂).maxVar then
+      (ψ.freshen (updateEnv id y nextN) id (nextN + 1) nextS).1.substNumRaw z₁ (.var z₂)
+      else ψ.substNum z₁ (.var z₂)
+    (soQuantF isAll y t ψ).substNum z₁ (.var z₂) = soQuantF isAll bVar t' bodyR := by
+  cases isAll <;>
+  · simp only [soQuantF, Bool.false_eq_true, ↓reduceIte, SOFormula.substNum, hy1]
+    split_ifs <;> rfl
+
+private theorem so_freshen_mid_canon (isAll : Bool) (y z₁ z₂ z : Nat) (t : NumTerm) (ψ : SOFormula)
+    (hy1 : y ≠ z₁) (hz1 : z₁ ≠ z) (hz2 : z₂ ≠ z) :
+    let nextN := max ψ.maxNumVar (max z₁ (max y (NumTerm.var z₂).maxVar)) + 1
+    let nextS := max ψ.maxStrVar (numTermMaxStrVar (.var z₂)) + 1
+    let bVar := if y ≤ (NumTerm.var z₂).maxVar then nextN else y
+    let bodyR := if y ≤ (NumTerm.var z₂).maxVar then
+      (ψ.freshen (updateEnv id y nextN) id (nextN + 1) nextS).1.substNumRaw z₁ (.var z₂)
+      else ψ.substNum z₁ (.var z₂)
+    let mid_r := (ψ.substNum y (.var z)).substNum z₁ (.var z₂)
+    toSOCanonSO (fun _ => none) (fun _ => none) (bodyR.substNum bVar (.var z)) =
+      toSOCanonSO (fun _ => none) (fun _ => none) mid_r := by
+  intro nextN nextS bVar bodyR mid_r
+  have heq := so_freshen_subst_eq isAll y z₁ z₂ t ψ hy1
+  have hcanEq := toSOCanonSO_substNum_var_canon z₁ z₂ (soQuantF isAll y t ψ)
+    (fun _ => none) (fun _ => none) rfl rfl
+  rw [heq] at hcanEq
+  have hcanBody : toSOCanonSO (pushDBEnv bVar (fun _ => none)) (fun _ => none) bodyR =
+      canonSubst z₁ z₂ (toSOCanonSO (pushDBEnv y (fun _ => none)) (fun _ => none) ψ) := by
+    cases isAll <;> dsimp only [soQuantF, Bool.false_eq_true, ↓reduceIte, toSOCanonSO, canonSubst] at hcanEq
+    · exact (SOCanon.bEx.inj hcanEq).2
+    · exact (SOCanon.bAll.inj hcanEq).2
+  dsimp only [mid_r]
+  rw [toSOCanonSO_substNum_open0 bVar z bodyR, hcanBody,
+    ← canonSubst_open_comm z₁ z₂ z hz1 hz2 0,
+    ← toSOCanonSO_substNum_open0 y z ψ,
+    ← toSOCanonSO_substNum_var_canon z₁ z₂ (ψ.substNum y (.var z)) _ _ rfl rfl]
+
+private def viSOQuantVarCongr (isAll : Bool) {i : Nat} (m z₁ z₂ y : Nat)
+    (L : List (Nat × NumTerm)) (Γ₀ : List SOFormula)
     (hΓ₀ : AllSigmaOrPiB (max 1 i) Γ₀ = true)
     (hEq : ViProof i L Γ₀ [.s0 (.eq (.var z₁) (.var z₂))])
-    (hψrank : IsSigmaOrPiB (max 1 i) ψ = true) (hψ'rank : IsSigmaOrPiB (max 1 i) ψ' = true)
-    (hZL : ∀ p ∈ L, p.1 ≠ Z ∧ p.2.hasStrVar Z = false)
-    (hZΓ : ∀ γ ∈ Γ₀, γ.hasFreeStrVar Z = false)
-    (hZmax : max (SOFormula.allStr W t ψ).maxStrVar (max (SOFormula.allStr W t' ψ').maxStrVar W) < Z)
-    (hpMid1 : ViProof i ((Z, t') :: L) (ψ.renameStr W Z :: Γ₀)
-      [(ψ.renameStr W Z).substNum z₁ (.var z₂)])
-    (hpMid2 : ViProof i ((Z, t) :: L) ((ψ.renameStr W Z).substNum z₁ (.var z₂) :: Γ₀)
-      [ψ.renameStr W Z]) :
-    ViProof i L (.allStr W t ψ :: Γ₀) [.allStr W t' ψ'] ×
-    ViProof i L (.allStr W t' ψ' :: Γ₀) [.allStr W t ψ] := by
-  have hZtl : t.hasStrVar Z = false := numTerm_hasStrVar_of_gt t
-    (by dsimp [SOFormula.maxStrVar] at hZmax; omega)
-  have hZtr : t'.hasStrVar Z = false := numTerm_hasStrVar_of_gt t'
-    (by dsimp [SOFormula.maxStrVar] at hZmax; omega)
-  have hZφl : (SOFormula.allStr W t ψ).hasFreeStrVar Z = false :=
-    SOFormula.hasFreeStrVar_false_of_hasStrVar_false _ (SOFormula.hasStrVar_of_gt _ (by omega))
-  have hZφr : (SOFormula.allStr W t' ψ').hasFreeStrVar Z = false :=
-    SOFormula.hasFreeStrVar_false_of_hasStrVar_false _ (SOFormula.hasStrVar_of_gt _ (by omega))
-  have hZψl : Z = W ∨ ψ.hasStrVar Z = false := Or.inr
-    (SOFormula.hasStrVar_of_gt ψ (by dsimp [SOFormula.maxStrVar] at hZmax; omega))
-  have hZψr : Z = W ∨ ψ'.hasStrVar Z = false := Or.inr
-    (SOFormula.hasStrVar_of_gt ψ' (by dsimp [SOFormula.maxStrVar] at hZmax; omega))
-  let mid_l := ψ.renameStr W Z
-  let mid_r := mid_l.substNum z₁ (.var z₂)
-  have hmidLRank : IsSigmaOrPiB (max 1 i) mid_l = true := by simpa [mid_l] using hψrank
-  have hmidRRank : IsSigmaOrPiB (max 1 i) mid_r = true := by simpa [mid_r] using hmidLRank
-  let M := max ψ.maxNumVar (max ψ'.maxNumVar (max t.maxVar (max t'.maxVar (max Z (max z₁ z₂))))) + 1
-  let S := max ψ.maxStrVar (max ψ'.maxStrVar (max W Z)) + 1
-  let χ_r := (ψ'.freshen id id M S).1
-  let χ_l := (ψ.freshen id id M S).1
-  have hχrRank : IsSigmaOrPiB (max 1 i) χ_r = true :=
-    toSOCanonSO_freshen_rank M S ψ' (by dsimp [M]; omega) (by dsimp [S]; omega) hψ'rank
-  have hχlRank : IsSigmaOrPiB (max 1 i) χ_l = true :=
-    toSOCanonSO_freshen_rank M S ψ (by dsimp [M]; omega) (by dsimp [S]; omega) hψrank
-  have hEqStr1 : ViProof i ((Z, t') :: L) Γ₀ [.s0 (.eq (.len Z) t)] :=
-    viCut1 (.s0 (.eq (.var z₁) (.var z₂))) (by simp [IsSigmaOrPiB]) (.weakLen (Z, t') hEq)
-      (viCut1 (.s0 (.eq (.len Z) t')) (by simp [IsSigmaOrPiB]) (.lenAx Z t' List.mem_cons_self)
-        (viArith2 (.eq (.len Z) t') (.eq (.var z₁) (.var z₂)) (.eq (.len Z) t) rfl rfl rfl
-          (fun ρ L' hl heq => by
-            dsimp only [satArithAtomP] at hl heq ⊢
-            rw [ht', evalLen_subst_var_eq z₁ z₂ t ρ L' heq] at hl; exact hl)
-          List.mem_cons_self (List.mem_cons_of_mem _ List.mem_cons_self) List.mem_cons_self))
-  have hEqStr2 : ViProof i ((Z, t) :: L) Γ₀ [.s0 (.eq (.len Z) t')] :=
-    viCut1 (.s0 (.eq (.var z₁) (.var z₂))) (by simp [IsSigmaOrPiB]) (.weakLen (Z, t) hEq)
-      (viCut1 (.s0 (.eq (.len Z) t)) (by simp [IsSigmaOrPiB]) (.lenAx Z t List.mem_cons_self)
-        (viArith2 (.eq (.len Z) t) (.eq (.var z₁) (.var z₂)) (.eq (.len Z) t') rfl rfl rfl
-          (fun ρ L' hl heq => by
-            dsimp only [satArithAtomP] at hl heq ⊢
-            rw [ht', evalLen_subst_var_eq z₁ z₂ t ρ L' heq]; exact hl)
-          List.mem_cons_self (List.mem_cons_of_mem _ List.mem_cons_self) List.mem_cons_self))
-  have hZψb : Z = W ∨ ψ.hasBoundStrVar Z = false :=
-    hZψl.imp id (SOFormula.hasBoundStrVar_false_of_hasStrVar_false ψ)
-  have hZψ'b : Z = W ∨ ψ'.hasBoundStrVar Z = false :=
-    hZψr.imp id (SOFormula.hasBoundStrVar_false_of_hasStrVar_false ψ')
-  have hcomm : toSOCanonSO (fun _ => none) (fun _ => none) mid_r =
-      toSOCanonSO (fun _ => none) (fun _ => none) (ψ'.renameStr W Z) := by
-    subst hψ'
-    exact (toSOCanonSO_renameStr_substNum_comm W Z z₁ z₂ ψ hZψ'b hZψb).symm
-  have hcanL1 : toSOCanonSO (fun _ => none) (fun _ => none) (ψ.substStr W (extStrDef Z t)) =
-      toSOCanonSO (fun _ => none) (fun _ => none) (χ_l.substStr W (extStrDef Z t)) :=
-    (toSOCanonSO_freshen_extStr_substStr W Z M S t ψ (by dsimp [M]; omega) (by dsimp [M]; omega)
-      (by dsimp [S]; omega)
-      (by dsimp [S, SOFormula.maxStrVar] at hZmax ⊢; omega) (by dsimp [S]; omega) (by dsimp [S]; omega)).symm
-  have hcanL2 : toSOCanonSO (fun _ => none) (fun _ => none) (χ_l.renameStr W Z) =
-      toSOCanonSO (fun _ => none) (fun _ => none) mid_l :=
-    (toSOCanonSO_renameStr_open_freshen W Z ψ M S (by dsimp [M]; omega) (by dsimp [S]; omega) hZψb).symm
-  have hcanR1 : toSOCanonSO (fun _ => none) (fun _ => none) (ψ'.substStr W (extStrDef Z t')) =
-      toSOCanonSO (fun _ => none) (fun _ => none) (χ_r.substStr W (extStrDef Z t')) :=
-    (toSOCanonSO_freshen_extStr_substStr W Z M S t' ψ' (by dsimp [M]; omega) (by dsimp [M]; omega)
-      (by dsimp [S]; omega)
-      (by dsimp [S, SOFormula.maxStrVar] at hZmax ⊢; omega) (by dsimp [S]; omega) (by dsimp [S]; omega)).symm
-  have hcanR2 : toSOCanonSO (fun _ => none) (fun _ => none) (χ_r.renameStr W Z) =
-      toSOCanonSO (fun _ => none) (fun _ => none) mid_r :=
-    (toSOCanonSO_renameStr_open_freshen W Z ψ' M S
-      (by dsimp [M]; omega) (by dsimp [S]; omega) hZψ'b).symm.trans hcomm.symm
-  exact ⟨viAllStrEqDir t t' ψ ψ' mid_l mid_r χ_l hΓ₀ hZL hZtr hZφl hZΓ hZψr hEqStr1 hψrank
-      hχlRank hmidLRank hmidRRank (soBoundsGe_mono' (Nat.zero_le _) (by dsimp [S]; omega) χ_l
-        (soFreshen_boundsGe ψ id id M S)) hcanL1 hcanL2 hpMid1 hcomm,
-    viAllStrEqDir t' t ψ' ψ mid_r mid_l χ_r hΓ₀ hZL hZtl hZφr hZΓ hZψl hEqStr2 hψ'rank
-      hχrRank hmidRRank hmidLRank (soBoundsGe_mono' (Nat.zero_le _) (by dsimp [S]; omega) χ_r
-        (soFreshen_boundsGe ψ' id id M S)) hcanR1 hcanR2 hpMid2 rfl⟩
+    (t : NumTerm) (ψ : SOFormula) (hψm : ψ.soQDepth ≤ m)
+    (hrank : IsSigmaOrPiB (max 1 i) (soQuantF isAll y t ψ) = true)
+    (recFn : ∀ φ' : SOFormula, φ'.soQDepth ≤ m → IsSigmaOrPiB (max 1 i) φ' = true →
+      ViProof i L (φ' :: Γ₀) [φ'.substNum z₁ (.var z₂)] ×
+      ViProof i L (φ'.substNum z₁ (.var z₂) :: Γ₀) [φ']) :
+    ViProof i L (soQuantF isAll y t ψ :: Γ₀) [(soQuantF isAll y t ψ).substNum z₁ (.var z₂)] ×
+    ViProof i L ((soQuantF isAll y t ψ).substNum z₁ (.var z₂) :: Γ₀) [soQuantF isAll y t ψ] := by
+  have hψrank : IsSigmaOrPiB (max 1 i) ψ = true := by
+    cases isAll
+    · exact isSigmaOrPiB_bEx_elim hrank
+    · exact isSigmaOrPiB_bAll_elim hrank
+  by_cases hy1 : y = z₁
+  · subst hy1
+    let t' := t.substNum y (.var z₂)
+    have hR : (soQuantF isAll y t ψ).substNum y (.var z₂) = soQuantF isAll y t' ψ := by
+      cases isAll <;> simp [soQuantF, SOFormula.substNum, t']
+    have hrankR : IsSigmaOrPiB (max 1 i) (soQuantF isAll y t' ψ) = true := by
+      cases isAll
+      · exact isSigmaOrPiB_bEx_substBound hrank
+      · exact isSigmaOrPiB_bAll_substBound hrank
+    let pEq := viSubstEqVarPair t hEq
+    let z := max (lenCtxMaxNumVar L) (max (soListMaxNumVar Γ₀)
+      (max (soQuantF isAll y t ψ).maxNumVar (soQuantF isAll y t' ψ).maxNumVar)) + 1
+    let mid := ψ.substNum y (.var z)
+    have hmidRank := vi_isSigmaOrPiB_substNum (x := y) (s := .var z) hψrank
+    rw [hR]
+    exact viBQuantStepPair isAll y y z t t' ψ ψ mid mid hΓ₀ hrank hrankR hmidRank hmidRank
+      (Nat.lt_succ_of_le (le_max_left _ _))
+      (Nat.lt_succ_of_le (le_trans (le_max_left _ _) (le_max_right _ _)))
+      (Nat.lt_succ_of_le (le_trans (le_max_left _ _) (le_trans (le_max_right _ _) (le_max_right _ _))))
+      (Nat.lt_succ_of_le (le_trans (le_max_right _ _) (le_trans (le_max_right _ _) (le_max_right _ _))))
+      pEq.1 pEq.2 (.ax _) (viStructL (list_sub_head _ _) (.ax _)) (.ax _)
+      (.ax _) (viStructL (list_sub_head _ _) (.ax _)) (.ax _)
+  · let t' := t.substNum z₁ (.var z₂)
+    let nextN := max ψ.maxNumVar (max z₁ (max y (NumTerm.var z₂).maxVar)) + 1
+    let nextS := max ψ.maxStrVar (numTermMaxStrVar (.var z₂)) + 1
+    let bVar := if y ≤ (NumTerm.var z₂).maxVar then nextN else y
+    let bodyR := if y ≤ (NumTerm.var z₂).maxVar then
+      (ψ.freshen (updateEnv id y nextN) id (nextN + 1) nextS).1.substNumRaw z₁ (.var z₂)
+      else ψ.substNum z₁ (.var z₂)
+    have heqφr := so_freshen_subst_eq isAll y z₁ z₂ t ψ hy1
+    have hrankR : IsSigmaOrPiB (max 1 i) (soQuantF isAll bVar t' bodyR) = true :=
+      heqφr ▸ vi_isSigmaOrPiB_substNum hrank
+    have hbodyRRank : IsSigmaOrPiB (max 1 i) bodyR = true := by
+      cases isAll
+      · exact isSigmaOrPiB_bEx_elim hrankR
+      · exact isSigmaOrPiB_bAll_elim hrankR
+    let z := max (lenCtxMaxNumVar L) (max (soListMaxNumVar Γ₀)
+      (max (soQuantF isAll bVar t' bodyR).maxNumVar
+        (max (soQuantF isAll y t ψ).maxNumVar (max z₁ z₂)))) + 1
+    let pEq := viSubstEqVarPair t hEq
+    let mid_l := ψ.substNum y (.var z)
+    let mid_r := mid_l.substNum z₁ (.var z₂)
+    have hmidLRank := vi_isSigmaOrPiB_substNum (x := y) (s := .var z) hψrank
+    have hmidRRank := vi_isSigmaOrPiB_substNum (x := z₁) (s := .var z₂) hmidLRank
+    have hpMid := recFn mid_l (by rw [soQDepth_substNum]; exact hψm) hmidLRank
+    have hz12 : max z₁ z₂ < z := Nat.lt_succ_of_le
+      (le_trans (le_max_right _ _) (le_trans (le_max_right _ _) (le_trans (le_max_right _ _) (le_max_right _ _))))
+    have hcanMid := so_freshen_mid_canon isAll y z₁ z₂ z t ψ hy1
+      (Nat.ne_of_lt (Nat.lt_of_le_of_lt (le_max_left _ _) hz12))
+      (Nat.ne_of_lt (Nat.lt_of_le_of_lt (le_max_right _ _) hz12))
+    have hBrR1 : ViProof i L [mid_r] [bodyR.substNum bVar (.var z)] :=
+      viOfSOCanon _ _ hmidRRank hcanMid.symm
+    have hBrL2 : ViProof i L [bodyR.substNum bVar (.var z)] [mid_r] :=
+      viOfSOCanon _ _ (vi_isSigmaOrPiB_substNum hbodyRRank) hcanMid
+    rw [heqφr]
+    exact viBQuantStepPair isAll y bVar z t t' ψ bodyR mid_l mid_r hΓ₀ hrank hrankR hmidLRank hmidRRank
+      (Nat.lt_succ_of_le (le_max_left _ _))
+      (Nat.lt_succ_of_le (le_trans (le_max_left _ _) (le_max_right _ _)))
+      (Nat.lt_succ_of_le (le_trans (le_max_left _ _)
+        (le_trans (le_max_right _ _) (le_trans (le_max_right _ _) (le_max_right _ _)))))
+      (Nat.lt_succ_of_le (le_trans (le_max_left _ _) (le_trans (le_max_right _ _) (le_max_right _ _))))
+      pEq.1 pEq.2 (.ax _) hpMid.1 hBrR1 hBrL2 hpMid.2 (.ax _)
 
 private def viSOEqVarCongrAux (i : Nat) : ∀ (n : Nat) (z₁ z₂ : Nat)
     (L : List (Nat × NumTerm)) (Γ₀ : List SOFormula),
@@ -2255,298 +2294,52 @@ private def viSOEqVarCongrAux (i : Nat) : ∀ (n : Nat) (z₁ z₂ : Nat)
           cases n with
           | zero => simp [SOFormula.soQDepth] at hqd
           | succ m =>
-              have hψ : IsSigmaOrPiB (max 1 i) ψ = true := by simpa using hrank
-              have p := viSOEqVarCongrAux i m z₁ z₂ L Γ₀ hΓ₀ hEq ψ
-                (by simp [SOFormula.soQDepth] at hqd; omega) hψ
-              exact viNegPair p
+              exact viNegPair (viSOEqVarCongrAux i m z₁ z₂ L Γ₀ hΓ₀ hEq ψ
+                (by simp [SOFormula.soQDepth] at hqd; omega) (vi_isSigmaOrPiB_neg_elim hrank))
       | and a b =>
           cases n with
           | zero => simp [SOFormula.soQDepth] at hqd
           | succ m =>
               have ⟨ha, hb⟩ := isSigmaOrPiB_and_elim hrank
-              have pa := viSOEqVarCongrAux i m z₁ z₂ L Γ₀ hΓ₀ hEq a
-                (by simp [SOFormula.soQDepth] at hqd; omega) ha
-              have pb := viSOEqVarCongrAux i m z₁ z₂ L Γ₀ hΓ₀ hEq b
-                (by simp [SOFormula.soQDepth] at hqd; omega) hb
-              exact viAndPair pa pb
+              exact viAndPair
+                (viSOEqVarCongrAux i m z₁ z₂ L Γ₀ hΓ₀ hEq a
+                  (by simp [SOFormula.soQDepth] at hqd; omega) ha)
+                (viSOEqVarCongrAux i m z₁ z₂ L Γ₀ hΓ₀ hEq b
+                  (by simp [SOFormula.soQDepth] at hqd; omega) hb)
       | or a b =>
           cases n with
           | zero => simp [SOFormula.soQDepth] at hqd
           | succ m =>
               have ⟨ha, hb⟩ := isSigmaOrPiB_or_elim hrank
-              have pa := viSOEqVarCongrAux i m z₁ z₂ L Γ₀ hΓ₀ hEq a
-                (by simp [SOFormula.soQDepth] at hqd; omega) ha
-              have pb := viSOEqVarCongrAux i m z₁ z₂ L Γ₀ hΓ₀ hEq b
-                (by simp [SOFormula.soQDepth] at hqd; omega) hb
-              exact viOrPair pa pb
+              exact viOrPair
+                (viSOEqVarCongrAux i m z₁ z₂ L Γ₀ hΓ₀ hEq a
+                  (by simp [SOFormula.soQDepth] at hqd; omega) ha)
+                (viSOEqVarCongrAux i m z₁ z₂ L Γ₀ hΓ₀ hEq b
+                  (by simp [SOFormula.soQDepth] at hqd; omega) hb)
       | imp a b =>
           cases n with
           | zero => simp [SOFormula.soQDepth] at hqd
           | succ m =>
               have ⟨ha, hb⟩ := isSigmaOrPiB_imp_elim hrank
-              have pa := viSOEqVarCongrAux i m z₁ z₂ L Γ₀ hΓ₀ hEq a
-                (by simp [SOFormula.soQDepth] at hqd; omega) ha
-              have pb := viSOEqVarCongrAux i m z₁ z₂ L Γ₀ hΓ₀ hEq b
-                (by simp [SOFormula.soQDepth] at hqd; omega) hb
-              exact viImpPair pa pb
+              exact viImpPair
+                (viSOEqVarCongrAux i m z₁ z₂ L Γ₀ hΓ₀ hEq a
+                  (by simp [SOFormula.soQDepth] at hqd; omega) ha)
+                (viSOEqVarCongrAux i m z₁ z₂ L Γ₀ hΓ₀ hEq b
+                  (by simp [SOFormula.soQDepth] at hqd; omega) hb)
       | bAll y t ψ =>
           cases n with
           | zero => simp [SOFormula.soQDepth] at hqd
           | succ m =>
-              have hψrank : IsSigmaOrPiB (max 1 i) ψ = true := isSigmaOrPiB_bAll_elim hrank
-              by_cases hy1 : y = z₁
-              · subst hy1
-                let t' := t.substNum y (.var z₂)
-                have hR : (SOFormula.bAll y t ψ).substNum y (.var z₂) = .bAll y t' ψ := by
-                  simp [SOFormula.substNum, t']
-                rw [hR]
-                have htEq : ViProof i L Γ₀ [.s0 (.eq t t')] :=
-                  viCut1 (.s0 (.eq (.var y) (.var z₂))) (by simp [IsSigmaOrPiB]) hEq
-                    (viArith1 (.eq (.var y) (.var z₂)) (.eq t t') rfl rfl
-                      (fun ρ L' heq => by
-                        dsimp only [satArithAtomP, t'] at heq ⊢
-                        rw [evalLen_subst_var_eq y z₂ t ρ L' heq])
-                      List.mem_cons_self List.mem_cons_self)
-                have htEqRev : ViProof i L Γ₀ [.s0 (.eq t' t)] :=
-                  viCut1 (.s0 (.eq t t')) (by simp [IsSigmaOrPiB]) htEq
-                    (viArith1 (.eq t t') (.eq t' t) rfl rfl (fun _ _ h => h.symm)
-                      List.mem_cons_self List.mem_cons_self)
-                let z := max (lenCtxMaxNumVar L) (max (soListMaxNumVar Γ₀)
-                  (max (SOFormula.bAll y t ψ).maxNumVar (SOFormula.bAll y t' ψ).maxNumVar)) + 1
-                have hf1 : (∀ p ∈ L, p.2.maxVar < z) ∧ t'.maxVar < z ∧ ψ.maxNumVar < z ∧
-                    (∀ γ ∈ (SOFormula.bAll y t ψ :: Γ₀), γ.maxNumVar < z) ∧
-                    (∀ δ ∈ ([] : List SOFormula), δ.maxNumVar < z) :=
-                  ⟨fun p hp => by have := lenCtxMaxNumVar_mem hp; dsimp [z]; omega,
-                   by dsimp [z, SOFormula.maxNumVar]; omega,
-                   by dsimp [z, SOFormula.maxNumVar]; omega,
-                   fun γ hγ => by
-                     rcases List.mem_cons.mp hγ with rfl | hγ'
-                     · dsimp [z]; omega
-                     · have := soListMaxNumVar_mem hγ'; dsimp [z]; omega,
-                   fun _ h => absurd h List.not_mem_nil⟩
-                have hf2 : (∀ p ∈ L, p.2.maxVar < z) ∧ t.maxVar < z ∧ ψ.maxNumVar < z ∧
-                    (∀ γ ∈ (SOFormula.bAll y t' ψ :: Γ₀), γ.maxNumVar < z) ∧
-                    (∀ δ ∈ ([] : List SOFormula), δ.maxNumVar < z) :=
-                  ⟨fun p hp => by have := lenCtxMaxNumVar_mem hp; dsimp [z]; omega,
-                   by dsimp [z, SOFormula.maxNumVar]; omega,
-                   by dsimp [z, SOFormula.maxNumVar]; omega,
-                   fun γ hγ => by
-                     rcases List.mem_cons.mp hγ with rfl | hγ'
-                     · dsimp [z]; omega
-                     · have := soListMaxNumVar_mem hγ'; dsimp [z]; omega,
-                   fun _ h => absurd h List.not_mem_nil⟩
-                have hrankR : IsSigmaOrPiB (max 1 i) (.bAll y t' ψ) = true :=
-                  isSigmaOrPiB_bAll_substBound hrank
-                have hmidRank : IsSigmaOrPiB (max 1 i) (ψ.substNum y (.var z)) = true := by
-                  simpa using hψrank
-                exact ⟨viBAllStepDir y y z t t' ψ ψ _ _ hΓ₀ hrank hmidRank hmidRank hf1 htEq (.ax _)
-                    (viStruct (by viMem) (by viMem) (.ax _)) (.ax _),
-                  viBAllStepDir y y z t' t ψ ψ _ _ hΓ₀ hrankR hmidRank hmidRank hf2 htEqRev (.ax _)
-                    (viStruct (by viMem) (by viMem) (.ax _)) (.ax _)⟩
-              · let t' := t.substNum z₁ (.var z₂)
-                let nextN := max ψ.maxNumVar (max z₁ (max y (NumTerm.var z₂).maxVar)) + 1
-                let nextS := max ψ.maxStrVar (numTermMaxStrVar (.var z₂)) + 1
-                let bVar := if y ≤ (NumTerm.var z₂).maxVar then nextN else y
-                let bodyR := if y ≤ (NumTerm.var z₂).maxVar then
-                  (ψ.freshen (updateEnv id y nextN) id (nextN + 1) nextS).1.substNumRaw z₁ (.var z₂)
-                  else ψ.substNum z₁ (.var z₂)
-                have heqφr : (SOFormula.bAll y t ψ).substNum z₁ (.var z₂) = .bAll bVar t' bodyR := by
-                  dsimp only [SOFormula.substNum, t', bVar, bodyR]
-                  simp only [hy1, ↓reduceIte]
-                  split_ifs with h1 <;> rfl
-                have hrankR : IsSigmaOrPiB (max 1 i) (.bAll bVar t' bodyR) = true := by
-                  rw [← heqφr]; simpa using hrank
-                have hcanEq := toSOCanonSO_substNum_var_canon z₁ z₂ (.bAll y t ψ)
-                  (fun _ => none) (fun _ => none) rfl rfl
-                rw [heqφr] at hcanEq
-                have hcanBody : toSOCanonSO (pushDBEnv bVar (fun _ => none)) (fun _ => none) bodyR =
-                    canonSubst z₁ z₂ (toSOCanonSO (pushDBEnv y (fun _ => none)) (fun _ => none) ψ) := by
-                  dsimp only [toSOCanonSO, canonSubst] at hcanEq
-                  exact (SOCanon.bAll.inj hcanEq).2
-                let z := max (lenCtxMaxNumVar L) (max (soListMaxNumVar Γ₀)
-                  (max (SOFormula.bAll bVar t' bodyR).maxNumVar
-                    (max (SOFormula.bAll y t ψ).maxNumVar (max z₁ z₂)))) + 1
-                have htEq : ViProof i L Γ₀ [.s0 (.eq t t')] :=
-                  viCut1 (.s0 (.eq (.var z₁) (.var z₂))) (by simp [IsSigmaOrPiB]) hEq
-                    (viArith1 (.eq (.var z₁) (.var z₂)) (.eq t t') rfl rfl
-                      (fun ρ L' heq => by
-                        dsimp only [satArithAtomP, t'] at heq ⊢
-                        rw [evalLen_subst_var_eq z₁ z₂ t ρ L' heq])
-                      List.mem_cons_self List.mem_cons_self)
-                have htEqRev : ViProof i L Γ₀ [.s0 (.eq t' t)] :=
-                  viCut1 (.s0 (.eq t t')) (by simp [IsSigmaOrPiB]) htEq
-                    (viArith1 (.eq t t') (.eq t' t) rfl rfl (fun _ _ h => h.symm)
-                      List.mem_cons_self List.mem_cons_self)
-                let mid_l := ψ.substNum y (.var z)
-                let mid_r := mid_l.substNum z₁ (.var z₂)
-                have hpMid := viSOEqVarCongrAux i m z₁ z₂ L Γ₀ hΓ₀ hEq mid_l
-                  (by rw [soQDepth_substNum]; simp [SOFormula.soQDepth] at hqd; omega)
-                  (by simpa [mid_l] using hψrank)
-                have hcanMid : toSOCanonSO (fun _ => none) (fun _ => none) (bodyR.substNum bVar (.var z)) =
-                    toSOCanonSO (fun _ => none) (fun _ => none) mid_r := by
-                  dsimp only [mid_r, mid_l]
-                  rw [toSOCanonSO_substNum_open0 bVar z bodyR, hcanBody,
-                    ← canonSubst_open_comm z₁ z₂ z (by dsimp [z]; omega) (by dsimp [z]; omega) 0,
-                    ← toSOCanonSO_substNum_open0 y z ψ,
-                    ← toSOCanonSO_substNum_var_canon z₁ z₂ (ψ.substNum y (.var z)) _ _ rfl rfl]
-                have hmidLRank : IsSigmaOrPiB (max 1 i) mid_l = true := by simpa [mid_l] using hψrank
-                have hmidRRank : IsSigmaOrPiB (max 1 i) mid_r = true := by simpa [mid_r] using hmidLRank
-                have hbodyRRank : IsSigmaOrPiB (max 1 i) bodyR = true :=
-                  isSigmaOrPiB_bAll_elim hrankR
-                have hBrR1 : ViProof i L [mid_r] [bodyR.substNum bVar (.var z)] :=
-                  viOfSOCanon _ _ hmidRRank hcanMid.symm
-                have hBrL2 : ViProof i L [bodyR.substNum bVar (.var z)] [mid_r] :=
-                  viOfSOCanon _ _ (by simpa using hbodyRRank) hcanMid
-                have hf1 : (∀ p ∈ L, p.2.maxVar < z) ∧ t'.maxVar < z ∧ bodyR.maxNumVar < z ∧
-                    (∀ γ ∈ (SOFormula.bAll y t ψ :: Γ₀), γ.maxNumVar < z) ∧
-                    (∀ δ ∈ ([] : List SOFormula), δ.maxNumVar < z) :=
-                  ⟨fun p hp => by have := lenCtxMaxNumVar_mem hp; dsimp [z]; omega,
-                   by dsimp [z, SOFormula.maxNumVar]; omega,
-                   by dsimp [z, SOFormula.maxNumVar]; omega,
-                   fun γ hγ => by
-                     rcases List.mem_cons.mp hγ with rfl | hγ'
-                     · dsimp [z]; omega
-                     · have := soListMaxNumVar_mem hγ'; dsimp [z]; omega,
-                   fun _ h => absurd h List.not_mem_nil⟩
-                have hf2 : (∀ p ∈ L, p.2.maxVar < z) ∧ t.maxVar < z ∧ ψ.maxNumVar < z ∧
-                    (∀ γ ∈ (SOFormula.bAll bVar t' bodyR :: Γ₀), γ.maxNumVar < z) ∧
-                    (∀ δ ∈ ([] : List SOFormula), δ.maxNumVar < z) :=
-                  ⟨fun p hp => by have := lenCtxMaxNumVar_mem hp; dsimp [z]; omega,
-                   by dsimp [z, SOFormula.maxNumVar]; omega,
-                   by dsimp [z, SOFormula.maxNumVar]; omega,
-                   fun γ hγ => by
-                     rcases List.mem_cons.mp hγ with rfl | hγ'
-                     · dsimp [z]; omega
-                     · have := soListMaxNumVar_mem hγ'; dsimp [z]; omega,
-                   fun _ h => absurd h List.not_mem_nil⟩
-                rw [heqφr]
-                exact ⟨viBAllStepDir y bVar z t t' ψ bodyR mid_l mid_r hΓ₀ hrank hmidLRank hmidRRank
-                    hf1 htEq (.ax _) (viStructL (by viMem) hpMid.1) hBrR1,
-                  viBAllStepDir bVar y z t' t bodyR ψ mid_r mid_l hΓ₀ hrankR hmidRRank hmidLRank
-                    hf2 htEqRev hBrL2 (viStructL (by viMem) hpMid.2) (.ax _)⟩
+              exact viSOQuantVarCongr true m z₁ z₂ y L Γ₀ hΓ₀ hEq t ψ
+                (by simp [SOFormula.soQDepth] at hqd; omega) hrank
+                (viSOEqVarCongrAux i m z₁ z₂ L Γ₀ hΓ₀ hEq)
       | bEx y t ψ =>
           cases n with
           | zero => simp [SOFormula.soQDepth] at hqd
           | succ m =>
-              have hψrank : IsSigmaOrPiB (max 1 i) ψ = true := isSigmaOrPiB_bEx_elim hrank
-              by_cases hy1 : y = z₁
-              · subst hy1
-                let t' := t.substNum y (.var z₂)
-                have hR : (SOFormula.bEx y t ψ).substNum y (.var z₂) = .bEx y t' ψ := by
-                  simp [SOFormula.substNum, t']
-                rw [hR]
-                have htEq : ViProof i L Γ₀ [.s0 (.eq t t')] :=
-                  viCut1 (.s0 (.eq (.var y) (.var z₂))) (by simp [IsSigmaOrPiB]) hEq
-                    (viArith1 (.eq (.var y) (.var z₂)) (.eq t t') rfl rfl
-                      (fun ρ L' heq => by
-                        dsimp only [satArithAtomP, t'] at heq ⊢
-                        rw [evalLen_subst_var_eq y z₂ t ρ L' heq])
-                      List.mem_cons_self List.mem_cons_self)
-                have htEqRev : ViProof i L Γ₀ [.s0 (.eq t' t)] :=
-                  viCut1 (.s0 (.eq t t')) (by simp [IsSigmaOrPiB]) htEq
-                    (viArith1 (.eq t t') (.eq t' t) rfl rfl (fun _ _ h => h.symm)
-                      List.mem_cons_self List.mem_cons_self)
-                let z := max (lenCtxMaxNumVar L) (max (soListMaxNumVar Γ₀)
-                  (max (SOFormula.bEx y t ψ).maxNumVar (SOFormula.bEx y t' ψ).maxNumVar)) + 1
-                have hf1 : (∀ p ∈ L, p.2.maxVar < z) ∧ t.maxVar < z ∧ ψ.maxNumVar < z ∧
-                    (∀ γ ∈ Γ₀, γ.maxNumVar < z) ∧
-                    (∀ δ ∈ ([SOFormula.bEx y t' ψ] : List SOFormula), δ.maxNumVar < z) :=
-                  ⟨fun p hp => by have := lenCtxMaxNumVar_mem hp; dsimp [z]; omega,
-                   by dsimp [z, SOFormula.maxNumVar]; omega,
-                   by dsimp [z, SOFormula.maxNumVar]; omega,
-                   fun γ hγ => by have := soListMaxNumVar_mem hγ; dsimp [z]; omega,
-                   fun δ hδ => by rw [List.mem_singleton.mp hδ]; dsimp [z]; omega⟩
-                have hf2 : (∀ p ∈ L, p.2.maxVar < z) ∧ t'.maxVar < z ∧ ψ.maxNumVar < z ∧
-                    (∀ γ ∈ Γ₀, γ.maxNumVar < z) ∧
-                    (∀ δ ∈ ([SOFormula.bEx y t ψ] : List SOFormula), δ.maxNumVar < z) :=
-                  ⟨fun p hp => by have := lenCtxMaxNumVar_mem hp; dsimp [z]; omega,
-                   by dsimp [z, SOFormula.maxNumVar]; omega,
-                   by dsimp [z, SOFormula.maxNumVar]; omega,
-                   fun γ hγ => by have := soListMaxNumVar_mem hγ; dsimp [z]; omega,
-                   fun δ hδ => by rw [List.mem_singleton.mp hδ]; dsimp [z]; omega⟩
-                have hrankR : IsSigmaOrPiB (max 1 i) (.bEx y t' ψ) = true :=
-                  isSigmaOrPiB_bEx_substBound hrank
-                have hmidRank : IsSigmaOrPiB (max 1 i) (ψ.substNum y (.var z)) = true := by
-                  simpa using hψrank
-                exact ⟨viBExStepDir y y z t t' ψ ψ _ _ hΓ₀ hrankR hmidRank hmidRank hf1 htEq (.ax _)
-                    (viStruct (by viMem) (by viMem) (.ax _)) (.ax _),
-                  viBExStepDir y y z t' t ψ ψ _ _ hΓ₀ hrank hmidRank hmidRank hf2 htEqRev (.ax _)
-                    (viStruct (by viMem) (by viMem) (.ax _)) (.ax _)⟩
-              · let t' := t.substNum z₁ (.var z₂)
-                let nextN := max ψ.maxNumVar (max z₁ (max y (NumTerm.var z₂).maxVar)) + 1
-                let nextS := max ψ.maxStrVar (numTermMaxStrVar (.var z₂)) + 1
-                let bVar := if y ≤ (NumTerm.var z₂).maxVar then nextN else y
-                let bodyR := if y ≤ (NumTerm.var z₂).maxVar then
-                  (ψ.freshen (updateEnv id y nextN) id (nextN + 1) nextS).1.substNumRaw z₁ (.var z₂)
-                  else ψ.substNum z₁ (.var z₂)
-                have heqφr : (SOFormula.bEx y t ψ).substNum z₁ (.var z₂) = .bEx bVar t' bodyR := by
-                  dsimp only [SOFormula.substNum, t', bVar, bodyR]
-                  simp only [hy1, ↓reduceIte]
-                  split_ifs with h1 <;> rfl
-                have hrankR : IsSigmaOrPiB (max 1 i) (.bEx bVar t' bodyR) = true := by
-                  rw [← heqφr]; simpa using hrank
-                have hcanEq := toSOCanonSO_substNum_var_canon z₁ z₂ (.bEx y t ψ)
-                  (fun _ => none) (fun _ => none) rfl rfl
-                rw [heqφr] at hcanEq
-                have hcanBody : toSOCanonSO (pushDBEnv bVar (fun _ => none)) (fun _ => none) bodyR =
-                    canonSubst z₁ z₂ (toSOCanonSO (pushDBEnv y (fun _ => none)) (fun _ => none) ψ) := by
-                  dsimp only [toSOCanonSO, canonSubst] at hcanEq
-                  exact (SOCanon.bEx.inj hcanEq).2
-                let z := max (lenCtxMaxNumVar L) (max (soListMaxNumVar Γ₀)
-                  (max (SOFormula.bEx bVar t' bodyR).maxNumVar
-                    (max (SOFormula.bEx y t ψ).maxNumVar (max z₁ z₂)))) + 1
-                have htEq : ViProof i L Γ₀ [.s0 (.eq t t')] :=
-                  viCut1 (.s0 (.eq (.var z₁) (.var z₂))) (by simp [IsSigmaOrPiB]) hEq
-                    (viArith1 (.eq (.var z₁) (.var z₂)) (.eq t t') rfl rfl
-                      (fun ρ L' heq => by
-                        dsimp only [satArithAtomP, t'] at heq ⊢
-                        rw [evalLen_subst_var_eq z₁ z₂ t ρ L' heq])
-                      List.mem_cons_self List.mem_cons_self)
-                have htEqRev : ViProof i L Γ₀ [.s0 (.eq t' t)] :=
-                  viCut1 (.s0 (.eq t t')) (by simp [IsSigmaOrPiB]) htEq
-                    (viArith1 (.eq t t') (.eq t' t) rfl rfl (fun _ _ h => h.symm)
-                      List.mem_cons_self List.mem_cons_self)
-                let mid_l := ψ.substNum y (.var z)
-                let mid_r := mid_l.substNum z₁ (.var z₂)
-                have hpMid := viSOEqVarCongrAux i m z₁ z₂ L Γ₀ hΓ₀ hEq mid_l
-                  (by rw [soQDepth_substNum]; simp [SOFormula.soQDepth] at hqd; omega)
-                  (by simpa [mid_l] using hψrank)
-                have hcanMid : toSOCanonSO (fun _ => none) (fun _ => none) (bodyR.substNum bVar (.var z)) =
-                    toSOCanonSO (fun _ => none) (fun _ => none) mid_r := by
-                  dsimp only [mid_r, mid_l]
-                  rw [toSOCanonSO_substNum_open0 bVar z bodyR, hcanBody,
-                    ← canonSubst_open_comm z₁ z₂ z (by dsimp [z]; omega) (by dsimp [z]; omega) 0,
-                    ← toSOCanonSO_substNum_open0 y z ψ,
-                    ← toSOCanonSO_substNum_var_canon z₁ z₂ (ψ.substNum y (.var z)) _ _ rfl rfl]
-                have hmidLRank : IsSigmaOrPiB (max 1 i) mid_l = true := by simpa [mid_l] using hψrank
-                have hmidRRank : IsSigmaOrPiB (max 1 i) mid_r = true := by simpa [mid_r] using hmidLRank
-                have hbodyRRank : IsSigmaOrPiB (max 1 i) bodyR = true :=
-                  isSigmaOrPiB_bEx_elim hrankR
-                have hBrR1 : ViProof i L [mid_r] [bodyR.substNum bVar (.var z)] :=
-                  viOfSOCanon _ _ hmidRRank hcanMid.symm
-                have hBrL2 : ViProof i L [bodyR.substNum bVar (.var z)] [mid_r] :=
-                  viOfSOCanon _ _ (by simpa using hbodyRRank) hcanMid
-                have hf1 : (∀ p ∈ L, p.2.maxVar < z) ∧ t.maxVar < z ∧ ψ.maxNumVar < z ∧
-                    (∀ γ ∈ Γ₀, γ.maxNumVar < z) ∧
-                    (∀ δ ∈ ([SOFormula.bEx bVar t' bodyR] : List SOFormula), δ.maxNumVar < z) :=
-                  ⟨fun p hp => by have := lenCtxMaxNumVar_mem hp; dsimp [z]; omega,
-                   by dsimp [z, SOFormula.maxNumVar]; omega,
-                   by dsimp [z, SOFormula.maxNumVar]; omega,
-                   fun γ hγ => by have := soListMaxNumVar_mem hγ; dsimp [z]; omega,
-                   fun δ hδ => by rw [List.mem_singleton.mp hδ]; dsimp [z]; omega⟩
-                have hf2 : (∀ p ∈ L, p.2.maxVar < z) ∧ t'.maxVar < z ∧ bodyR.maxNumVar < z ∧
-                    (∀ γ ∈ Γ₀, γ.maxNumVar < z) ∧
-                    (∀ δ ∈ ([SOFormula.bEx y t ψ] : List SOFormula), δ.maxNumVar < z) :=
-                  ⟨fun p hp => by have := lenCtxMaxNumVar_mem hp; dsimp [z]; omega,
-                   by dsimp [z, SOFormula.maxNumVar]; omega,
-                   by dsimp [z, SOFormula.maxNumVar]; omega,
-                   fun γ hγ => by have := soListMaxNumVar_mem hγ; dsimp [z]; omega,
-                   fun δ hδ => by rw [List.mem_singleton.mp hδ]; dsimp [z]; omega⟩
-                rw [heqφr]
-                exact ⟨viBExStepDir y bVar z t t' ψ bodyR mid_l mid_r hΓ₀ hrankR hmidLRank hmidRRank
-                    hf1 htEq (.ax _) (viStructL (by viMem) hpMid.1) hBrR1,
-                  viBExStepDir bVar y z t' t bodyR ψ mid_r mid_l hΓ₀ hrank hmidRRank hmidLRank
-                    hf2 htEqRev hBrL2 (viStructL (by viMem) hpMid.2) (.ax _)⟩
+              exact viSOQuantVarCongr false m z₁ z₂ y L Γ₀ hΓ₀ hEq t ψ
+                (by simp [SOFormula.soQDepth] at hqd; omega) hrank
+                (viSOEqVarCongrAux i m z₁ z₂ L Γ₀ hΓ₀ hEq)
       | exStr W t ψ =>
           cases n with
           | zero => simp [SOFormula.soQDepth] at hqd
@@ -2556,25 +2349,25 @@ private def viSOEqVarCongrAux (i : Nat) : ∀ (n : Nat) (z₁ z₂ : Nat)
               have heqR : (SOFormula.exStr W t ψ).substNum z₁ (.var z₂) = .exStr W t' ψ' := by
                 have hfW : (NumTerm.var z₂).hasStrVar W = false := rfl
                 simp [SOFormula.substNum, hfW, t', ψ']
-              have hψrank : IsSigmaOrPiB (max 1 i) ψ = true := isSigmaOrPiB_exStr_elim hrank
-              have hψ'rank : IsSigmaOrPiB (max 1 i) ψ' = true := by simpa [ψ'] using hψrank
+              have hψrank := isSigmaOrPiB_exStr_elim hrank
+              have hψ'rank := vi_isSigmaOrPiB_substNum (x := z₁) (s := .var z₂) hψrank
               let Z := max (lenCtxMaxStrVar L) (max (soListMaxStrVar Γ₀)
                 (max (SOFormula.exStr W t ψ).maxStrVar (max (SOFormula.exStr W t' ψ').maxStrVar W))) + 1
               have hZL : ∀ p ∈ L, p.1 ≠ Z ∧ p.2.hasStrVar Z = false :=
-                lenCtx_fresh_of_gt (by dsimp [Z]; omega)
+                lenCtx_fresh_of_gt (Nat.lt_succ_of_le (le_max_left _ _))
               have hZΓ : ∀ γ ∈ Γ₀, γ.hasFreeStrVar Z = false :=
-                soList_fresh_of_gt (by dsimp [Z]; omega)
+                soList_fresh_of_gt (Nat.lt_succ_of_le (le_trans (le_max_left _ _) (le_max_right _ _)))
               let mid_l := ψ.renameStr W Z
-              have hmidLRank : IsSigmaOrPiB (max 1 i) mid_l = true := by simpa [mid_l] using hψrank
+              have hmidLRank := vi_isSigmaOrPiB_renameStr (W := W) (Z := Z) hψrank
+              have hm_lt : mid_l.soQDepth ≤ m := by
+                rw [soQDepth_renameStr]; simp [SOFormula.soQDepth] at hqd; omega
               have hpMid1 := viSOEqVarCongrAux i m z₁ z₂ ((Z, t) :: L) Γ₀ hΓ₀
-                (.weakLen (Z, t) hEq) mid_l
-                (by rw [soQDepth_renameStr]; simp [SOFormula.soQDepth] at hqd; omega) hmidLRank
+                (.weakLen (Z, t) hEq) mid_l hm_lt hmidLRank
               have hpMid2 := viSOEqVarCongrAux i m z₁ z₂ ((Z, t') :: L) Γ₀ hΓ₀
-                (.weakLen (Z, t') hEq) mid_l
-                (by rw [soQDepth_renameStr]; simp [SOFormula.soQDepth] at hqd; omega) hmidLRank
+                (.weakLen (Z, t') hEq) mid_l hm_lt hmidLRank
               rw [heqR]
-              exact viExStrEqPair t t' rfl ψ ψ' rfl hΓ₀ hEq hψrank hψ'rank hZL hZΓ
-                (by dsimp [Z]; omega) hpMid1.1 hpMid2.2
+              exact viStrEqPair true t t' rfl ψ ψ' rfl hΓ₀ hEq hψrank hψ'rank hZL hZΓ
+                (Nat.lt_succ_of_le (le_trans (le_max_right _ _) (le_max_right _ _))) hpMid1.1 hpMid2.2
       | allStr W t ψ =>
           cases n with
           | zero => simp [SOFormula.soQDepth] at hqd
@@ -2584,25 +2377,25 @@ private def viSOEqVarCongrAux (i : Nat) : ∀ (n : Nat) (z₁ z₂ : Nat)
               have heqR : (SOFormula.allStr W t ψ).substNum z₁ (.var z₂) = .allStr W t' ψ' := by
                 have hfW : (NumTerm.var z₂).hasStrVar W = false := rfl
                 simp [SOFormula.substNum, hfW, t', ψ']
-              have hψrank : IsSigmaOrPiB (max 1 i) ψ = true := isSigmaOrPiB_allStr_elim hrank
-              have hψ'rank : IsSigmaOrPiB (max 1 i) ψ' = true := by simpa [ψ'] using hψrank
+              have hψrank := isSigmaOrPiB_allStr_elim hrank
+              have hψ'rank := vi_isSigmaOrPiB_substNum (x := z₁) (s := .var z₂) hψrank
               let Z := max (lenCtxMaxStrVar L) (max (soListMaxStrVar Γ₀)
                 (max (SOFormula.allStr W t ψ).maxStrVar (max (SOFormula.allStr W t' ψ').maxStrVar W))) + 1
               have hZL : ∀ p ∈ L, p.1 ≠ Z ∧ p.2.hasStrVar Z = false :=
-                lenCtx_fresh_of_gt (by dsimp [Z]; omega)
+                lenCtx_fresh_of_gt (Nat.lt_succ_of_le (le_max_left _ _))
               have hZΓ : ∀ γ ∈ Γ₀, γ.hasFreeStrVar Z = false :=
-                soList_fresh_of_gt (by dsimp [Z]; omega)
+                soList_fresh_of_gt (Nat.lt_succ_of_le (le_trans (le_max_left _ _) (le_max_right _ _)))
               let mid_l := ψ.renameStr W Z
-              have hmidLRank : IsSigmaOrPiB (max 1 i) mid_l = true := by simpa [mid_l] using hψrank
+              have hmidLRank := vi_isSigmaOrPiB_renameStr (W := W) (Z := Z) hψrank
+              have hm_lt : mid_l.soQDepth ≤ m := by
+                rw [soQDepth_renameStr]; simp [SOFormula.soQDepth] at hqd; omega
               have hpMid1 := viSOEqVarCongrAux i m z₁ z₂ ((Z, t') :: L) Γ₀ hΓ₀
-                (.weakLen (Z, t') hEq) mid_l
-                (by rw [soQDepth_renameStr]; simp [SOFormula.soQDepth] at hqd; omega) hmidLRank
+                (.weakLen (Z, t') hEq) mid_l hm_lt hmidLRank
               have hpMid2 := viSOEqVarCongrAux i m z₁ z₂ ((Z, t) :: L) Γ₀ hΓ₀
-                (.weakLen (Z, t) hEq) mid_l
-                (by rw [soQDepth_renameStr]; simp [SOFormula.soQDepth] at hqd; omega) hmidLRank
+                (.weakLen (Z, t) hEq) mid_l hm_lt hmidLRank
               rw [heqR]
-              exact viAllStrEqPair t t' rfl ψ ψ' rfl hΓ₀ hEq hψrank hψ'rank hZL hZΓ
-                (by dsimp [Z]; omega) hpMid1.1 hpMid2.2
+              exact viStrEqPair false t t' rfl ψ ψ' rfl hΓ₀ hEq hψrank hψ'rank hZL hZΓ
+                (Nat.lt_succ_of_le (le_trans (le_max_right _ _) (le_max_right _ _))) hpMid1.1 hpMid2.2
 
 /-- Equality congruence for substituting numeric variable `z₁` with `.var z₂` across any `Σ^B_i ∪ Π^B_i`
 formula inside `ViProof`: returns both sequent directions `(φ :: Γ₀ ⊢ φ[z₁ := z₂])` and

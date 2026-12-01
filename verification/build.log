@@ -1,18 +1,21 @@
-ℹ [4181/4255] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [4192/4259] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
   [apply] rwa [upd_ne _ _ rfl]
-✔ [4242/4255] Built PNP.NonCommutativeFormulaAndABPCore (18s)
-✔ [4243/4255] Built PNP.RazShpilkaDeterministicNCPIT (6.3s)
-✔ [4244/4255] Built PNP.NonCommutativeFormulaIPSAndEFSim (15s)
-✔ [4245/4255] Built PNP.LiTzameretWangEABP (12s)
-✔ [4246/4255] Built PNP.LiTzameretWangEquivalenceAtlasCore (18s)
-✔ [4247/4255] Built PNP.LiTzameretWangWireGrid (17s)
-✔ [4248/4255] Built PNP.LiTzameretWangVerify (42s)
-✔ [4249/4255] Built PNP.LiTzameretWangCertVerify (45s)
-✔ [4250/4255] Built PNP.LiTzameretWangEABPBridge (77s)
-✔ [4251/4255] Built PNP.LiTzameretWangFormulaVerify (62s)
-✔ [4252/4255] Built PNP.LiTzameretWangEquivalenceAtlas (86s)
-✔ [4253/4255] Built PNP (4.1s)
-ℹ [4254/4255] Built PNP.AxiomAudit (220s)
-info: PNP/AxiomAudit.lean:1016:0: AXIOM_AUDIT_OK declarations=432453 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (4255 jobs).
+✔ [4243/4259] Built PNP.FregeAndEFForallRedCore (6.5s)
+✔ [4244/4259] Built PNP.BBCPFregeForallRedDichotomy (4.6s)
+✔ [4245/4259] Built PNP.QParityFregeForallRedUpperBound (9.7s)
+✔ [4246/4259] Built PNP.ViEqSubstCong (19s)
+✔ [4247/4259] Built PNP.HigherQBFProofComplexityAtlas (4.1s)
+✔ [4248/4259] Built PNP.ViPHCollapseCore (81s)
+✔ [4249/4259] Built PNP.ViPHBatchCollapse (41s)
+✔ [4250/4259] Built PNP.ViPHBatchTruth (40s)
+✔ [4251/4259] Built PNP.ViPHKPTCoveringGame (4.7s)
+✔ [4252/4259] Built PNP.ViPHKPTSemantics (3.7s)
+✔ [4253/4259] Built PNP.ViPHFixedNormalForm (3.1s)
+✔ [4254/4259] Built PNP.ViPHKPTDeltaAdvice (3.7s)
+✔ [4255/4259] Built PNP.ViPHKarpLiptonCollapse (5.4s)
+✔ [4256/4259] Built PNP.ViCollapseAndPHSeparation (3.2s)
+✔ [4257/4259] Built PNP (4.1s)
+ℹ [4258/4259] Built PNP.AxiomAudit (222s)
+info: PNP/AxiomAudit.lean:1020:0: AXIOM_AUDIT_OK declarations=432548 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (4259 jobs).

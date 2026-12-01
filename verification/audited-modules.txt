@@ -84,6 +84,7 @@ PNP.AtseriasDalmauWidthDuality
 PNP.AtseriasHakoniemiSizeDegree
 PNP.AuditSupport
 PNP.AvoidAndIntuitionisticBounds
+PNP.BBCPFregeForallRedDichotomy
 PNP.BBR94Mod6DegreeUpperBound
 PNP.BFVPNC1Completeness
 PNP.BSWWidthBoundedResAutomator
@@ -378,6 +379,7 @@ PNP.FormulaEvalAndNC1Atlas
 PNP.FramedCallCandidate
 PNP.FramedCallLayout
 PNP.FramedCallTableFacts
+PNP.FregeAndEFForallRedCore
 PNP.FregeTreeAndDepthCore
 PNP.FregeTreeAndLogDepthEquiv
 PNP.FreshBlock
@@ -403,6 +405,7 @@ PNP.HeytingFPBinaryBridge
 PNP.HeytingFPBinaryBridgeCore
 PNP.HeytingKleeneSlash
 PNP.HeytingRefutationLattice
+PNP.HigherQBFProofComplexityAtlas
 PNP.HiraharaBerlekampWelchCore
 PNP.HiraharaNonBlackBoxGapKt
 PNP.HiraharaRSHadamardCodec
@@ -681,6 +684,7 @@ PNP.QBFSemanticHardFamilies
 PNP.QBFSemanticLowerBoundGrandAtlas
 PNP.QBFStrategyAndSeparations
 PNP.QBFStrategyLowerBounds
+PNP.QParityFregeForallRedUpperBound
 PNP.QuantifiedFregeBlockCombinators
 PNP.QuantifiedFregeG0AndG1Star
 PNP.QuantifiedFregeGCore

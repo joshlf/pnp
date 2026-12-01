@@ -83,6 +83,7 @@ import PNP.AsymmetricProverDelayerCore
 import PNP.AtseriasDalmauWidthDuality
 import PNP.AtseriasHakoniemiSizeDegree
 import PNP.AvoidAndIntuitionisticBounds
+import PNP.BBCPFregeForallRedDichotomy
 import PNP.BBR94Mod6DegreeUpperBound
 import PNP.BFVPNC1Completeness
 import PNP.BSWWidthBoundedResAutomator
@@ -377,6 +378,7 @@ import PNP.FormulaEvalAndNC1Atlas
 import PNP.FramedCallCandidate
 import PNP.FramedCallLayout
 import PNP.FramedCallTableFacts
+import PNP.FregeAndEFForallRedCore
 import PNP.FregeTreeAndDepthCore
 import PNP.FregeTreeAndLogDepthEquiv
 import PNP.FreshBlock
@@ -402,6 +404,7 @@ import PNP.HeytingFPBinaryBridge
 import PNP.HeytingFPBinaryBridgeCore
 import PNP.HeytingKleeneSlash
 import PNP.HeytingRefutationLattice
+import PNP.HigherQBFProofComplexityAtlas
 import PNP.HiraharaBerlekampWelchCore
 import PNP.HiraharaNonBlackBoxGapKt
 import PNP.HiraharaRSHadamardCodec
@@ -680,6 +683,7 @@ import PNP.QBFSemanticHardFamilies
 import PNP.QBFSemanticLowerBoundGrandAtlas
 import PNP.QBFStrategyAndSeparations
 import PNP.QBFStrategyLowerBounds
+import PNP.QParityFregeForallRedUpperBound
 import PNP.QuantifiedFregeBlockCombinators
 import PNP.QuantifiedFregeG0AndG1Star
 import PNP.QuantifiedFregeGCore
