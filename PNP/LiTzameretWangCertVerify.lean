@@ -229,6 +229,39 @@ theorem list_foldr_xor_ofFn {W : Nat} (f : Fin W → ZMod 2) :
       congr 1
       exact ih (fun j => f j.succ)
 
+private lemma cvQuadTight_le {a b c A W : Nat} (ha : a ≤ A) (hb : b ≤ 2 * A) (hc : c ≤ A) :
+    a * (W * W) + b * W + c ≤ A * (W + 1) ^ 2 := by
+  have h1 : a * (W * W) + b * W + c ≤ A * (W * W) + (2 * A) * W + A :=
+    Nat.add_le_add (Nat.add_le_add (Nat.mul_le_mul_right _ ha) (Nat.mul_le_mul_right _ hb)) hc
+  calc a * (W * W) + b * W + c ≤ A * (W * W) + (2 * A) * W + A := h1
+    _ = A * (W + 1) ^ 2 := by ring
+
+private lemma cvBase_bound_le {a0 a1 a2 a3 d2 W K cR : Nat}
+    (h1 : a1 ≤ a0 + W * K) (h2 : a2 ≤ a1 + d2) (hd2 : d2 ≤ (W + 1) * cR)
+    (h3 : a3 ≤ a2 + K) (hcR : cR ≤ K) :
+    a3 ≤ a0 + (2 * W + 3) * K := by
+  have hr : (W + 1) * cR ≤ (W + 1) * K := Nat.mul_le_mul_left _ hcR
+  have hid : W * K + (W + 1) * K + K = (2 * W + 2) * K := by ring
+  have hle : (2 * W + 2) * K ≤ (2 * W + 3) * K := Nat.mul_le_mul_right K (by omega)
+  omega
+
+private lemma cvCertMVCongr_bound_le {a0 a1 a2 d2 W K cR : Nat}
+    (h1 : a1 ≤ a0 + W * K) (h2 : a2 ≤ a1 + d2) (hd2 : d2 ≤ (2 * W + 1) * cR)
+    (hcR : cR ≤ K) :
+    a2 ≤ a0 + (3 * W + 3) * K := by
+  have hr : (2 * W + 1) * cR ≤ (2 * W + 1) * K := Nat.mul_le_mul_left _ hcR
+  have hid : W * K + (2 * W + 1) * K ≤ (3 * W + 3) * K := by
+    rw [← Nat.add_mul]; exact Nat.mul_le_mul_right K (by omega)
+  omega
+
+private lemma cvCertCommCol_bound_le {a0 a1 a2 a3 a4 d2 n K cR : Nat}
+    (h1 : a1 ≤ a0 + n * K) (h2 : a2 ≤ a1 + d2) (hd2 : d2 ≤ (n + 1) * cR)
+    (h3 : a3 ≤ a2 + K) (h4 : a4 ≤ a3 + 5 * K) (hcR : cR ≤ K) :
+    a4 ≤ a0 + (2 * n + 7) * K := by
+  have hsc : (n + 1) * cR ≤ (n + 1) * K := Nat.mul_le_mul_left _ hcR
+  have hid : n * K + (n + 1) * K + K + 5 * K = (2 * n + 7) * K := by ring
+  omega
+
 end EqvHelpers
 
 /-! ## Section 1: Raz–Shpilka Matrix-Certificate Verifier in `EF` -/
@@ -1016,6 +1049,47 @@ noncomputable def efWireAndRightBridge {n ext0 : Nat} {hyps : List (FregeFormula
     hs := le_rfl
     hy := le_rfl }
 
+private noncomputable def efCertBaseStep {n d W ext0 : Nat} {hyps : List (FregeFormula n)}
+    {oldDefs : List (FregeFormula (n + ext0))} {c : CircBuilder (n + ext0)}
+    {A : HomogNCABP (ZMod 2) n d W} {cert : RazShpilkaZeroCert A}
+    {cInit : CircBuilder (n + ext0)} {w0 w1 : Nat} {xWires : Fin n → Nat}
+    (ctx' : WireCtx hyps oldDefs c) (gw0 : IsGateAt c w0 .const0) (gw1 : IsGateAt c w1 .const1)
+    {hw : HomogABPWitness A cInit w0 w1 xWires} (cv : CircCertVerifyRes A cert hw)
+    (hExtMV0 : CircExtends (cv.mvBasis 0 (Nat.zero_le d)).cOut c) (v : Fin W)
+    (hLenCol : ((cv.mvBasis 0 (Nat.zero_le d)).cols v).sum.elems.length = W)
+    (coeffs : List Bool)
+    (hCoeffs : coeffs = List.ofFn fun u : Fin W => z2ToBool (cert.startCoeffs u * cert.basis 0 u v))
+    (hCoeffsLen : ((cv.mvBasis 0 (Nat.zero_le d)).cols v).sum.elems.length = coeffs.length)
+    (j : Nat) (hj : j < ((cv.mvBasis 0 (Nat.zero_le d)).cols v).sum.elems.length) :
+    EqvRes ctx'
+      (efIff (varAt (((cv.mvBasis 0 (Nat.zero_le d)).cols v).sum.elems[j]'hj))
+        (varAt (if coeffs[j]'(by rw [← hCoeffsLen]; exact hj) = true then w1 else w0)))
+      cLtwStep (cLtwSymM 41) :=
+  let colDot := (cv.mvBasis 0 (Nat.zero_le d)).cols v
+  have hjW : j < W := by rw [← hLenCol]; exact hj
+  let uj : Fin W := ⟨j, hjW⟩
+  have hjP : j < colDot.prods.length := by rw [← colDot.sumElems]; exact hj
+  have hElemEq : colDot.sum.elems[j]'hj = colDot.prods[j]'hjP := by
+    simp only [List.getElem_of_eq colDot.sumElems hj]
+  have hg : IsGateAt c (colDot.sum.elems[j]'hj)
+      (.and (z2Wire w0 w1 (cert.startCoeffs uj)) (z2Wire w0 w1 (cert.basis 0 uj v))) := by
+    rw [hElemEq]
+    have hg0 := (colDot.gatesOk j hjP).mono hExtMV0
+    have hx : (finList (cv.alphaWires 0 (Nat.zero_le d))).getD j 0 =
+        z2Wire w0 w1 (cert.startCoeffs uj) := by
+      rw [finList_getD _ j hjW, cv.alphaZero uj]
+    have hy : (finList fun r => z2Wire w0 w1 (cert.basis ⟨0, Nat.lt_succ_of_le (Nat.zero_le d)⟩ r v)).getD j 0 =
+        z2Wire w0 w1 (cert.basis 0 uj v) := by
+      rw [finList_getD _ j hjW]; rfl
+    rw [hx, hy] at hg0
+    exact hg0
+  let hMul := efWireZ2MulLeft ctx' gw0 gw1 (cert.startCoeffs uj) hg
+  let hb := efWireZ2MulLeft_bounds ctx' gw0 gw1 (cert.startCoeffs uj) hg
+  have hEqW : (if z2ToBool (cert.startCoeffs uj) = true then z2Wire w0 w1 (cert.basis 0 uj v) else w0) =
+      if coeffs[j]'(by rw [← hCoeffsLen]; exact hj) = true then w1 else w0 := by
+    rw [z2Wire_mul_eq, z2Wire_eq_ite]; simp [hCoeffs, uj]
+  ⟨hMul.cast (by rw [hEqW]), le_trans hb.1 cRuleStep_le_cLtw, le_trans hb.2 cRuleSym_le_cLtw⟩
+
 /- Layer-`0` base equivalence `hw.sWires 0 _ v ↔ ((mvBasis 0 _).cols v).sum.out`. -/
 private noncomputable def efCertBase {n d W ext0 : Nat} {hyps : List (FregeFormula n)}
     {oldDefs : List (FregeFormula (n + ext0))} {c : CircBuilder (n + ext0)}
@@ -1047,29 +1121,7 @@ private noncomputable def efCertBase {n d W ext0 : Nat} {hyps : List (FregeFormu
       dsimp only [tgt]
       by_cases hj : j < colDot.sum.elems.length
       · simp only [hj, ↓reduceDIte]
-        have hjW : j < W := by rw [← hLenCol]; exact hj
-        let uj : Fin W := ⟨j, hjW⟩
-        have hjP : j < colDot.prods.length := by rw [← colDot.sumElems]; exact hj
-        have hElemEq : colDot.sum.elems[j]'hj = colDot.prods[j]'hjP := by
-          simp only [List.getElem_of_eq colDot.sumElems hj]
-        have hg : IsGateAt c (colDot.sum.elems[j]'hj)
-            (.and (z2Wire w0 w1 (cert.startCoeffs uj)) (z2Wire w0 w1 (cert.basis 0 uj v))) := by
-          rw [hElemEq]
-          have hg0 := (colDot.gatesOk j hjP).mono hExtMV0
-          have hx : (finList (cv.alphaWires 0 (Nat.zero_le d))).getD j 0 =
-              z2Wire w0 w1 (cert.startCoeffs uj) := by
-            rw [finList_getD _ j hjW, cv.alphaZero uj]
-          have hy : (finList fun r => z2Wire w0 w1 (cert.basis ⟨0, Nat.lt_succ_of_le (Nat.zero_le d)⟩ r v)).getD j 0 =
-              z2Wire w0 w1 (cert.basis 0 uj v) := by
-            rw [finList_getD _ j hjW]; rfl
-          rw [hx, hy] at hg0
-          exact hg0
-        let hMul := efWireZ2MulLeft ctx' gw0 gw1 (cert.startCoeffs uj) hg
-        let hb := efWireZ2MulLeft_bounds ctx' gw0 gw1 (cert.startCoeffs uj) hg
-        have hEqW : (if z2ToBool (cert.startCoeffs uj) = true then z2Wire w0 w1 (cert.basis 0 uj v) else w0) =
-            if coeffs[j]'(by rw [← hCoeffsLen]; exact hj) = true then w1 else w0 := by
-          rw [z2Wire_mul_eq, z2Wire_eq_ite]; simp [coeffs, uj]
-        exact ⟨hMul.cast (by rw [hEqW]), le_trans hb.1 cRuleStep_le_cLtw, le_trans hb.2 cRuleSym_le_cLtw⟩
+        exact efCertBaseStep ctx' gw0 gw1 cv hExtMV0 v hLenCol coeffs rfl hCoeffsLen j hj
       · simp only [hj, ↓reduceDIte]; exact eqvRefl ctx' w0
   let loop := wireIdxLoop ctx tgt mk colDot.sum.elems.length
   let hIdx : ∀ (j : Nat) (hj : j < colDot.sum.elems.length),
@@ -1094,38 +1146,16 @@ private noncomputable def efCertBase {n d W ext0 : Nat} {hyps : List (FregeFormu
            idx := rSym.w.idx
            hasTarget := rSym.w.hasTarget
            preserve := fun h => rSym.w.preserve (rConst.preserve (loop.preserve h))
-           stepDelta := colDot.sum.elems.length * cLtwStep + (colDot.sum.elems.length + 1) * cRuleStep + cLtwStep
-           symDelta := colDot.sum.elems.length * cLtwSymM 41 + (colDot.sum.elems.length + 1) * cRuleSym + cLtwSymM 41
-           stepsBound := by
-             have h1 := loop.stepsBound; have h2 := rConst.stepsBound
-             have h3 : rConst.stepDelta ≤ (colDot.sum.elems.length + 1) * cRuleStep := hbConst.1
-             have h4 := rSym.w.stepsBound; have h5 := rSym.hs
-             omega
-           symBound := by
-             have h1 := loop.symBound; have h2 := rConst.symBound
-             have h3 : rConst.symDelta ≤ (colDot.sum.elems.length + 1) * cRuleSym := hbConst.2
-             have h4 := rSym.w.symBound; have h5 := rSym.hy
-             omega }
-    hs := by
-      change colDot.sum.elems.length * cLtwStep + (colDot.sum.elems.length + 1) * cRuleStep + cLtwStep ≤ _
-      have hr : (colDot.sum.elems.length + 1) * cRuleStep ≤ (W + 1) * cLtwStep := by
-        rw [hLenCol]; exact Nat.mul_le_mul_left _ cRuleStep_le_cLtw
-      rw [hLenCol] at *
-      have hid : W * cLtwStep + (W + 1) * cLtwStep + cLtwStep = (2 * W + 2) * cLtwStep := by ring
-      have hle : (2 * W + 2) * cLtwStep ≤ (2 * W + 3) * cLtwStep :=
-        Nat.mul_le_mul_right _ (by omega)
-      omega
-    hy := by
-      change colDot.sum.elems.length * cLtwSymM 41 + (colDot.sum.elems.length + 1) * cRuleSym + cLtwSymM 41 ≤ _
-      have hr : (colDot.sum.elems.length + 1) * cRuleSym ≤ (W + 1) * cLtwSymM 41 := by
-        rw [hLenCol]; exact Nat.mul_le_mul_left _ cRuleSym_le_cLtw
-      rw [hLenCol] at *
-      have hid :
-          W * cLtwSymM 41 + (W + 1) * cLtwSymM 41 + cLtwSymM 41 = (2 * W + 2) * cLtwSymM 41 := by
-        ring
-      have hle : (2 * W + 2) * cLtwSymM 41 ≤ (2 * W + 3) * cLtwSymM 41 :=
-        Nat.mul_le_mul_right _ (by omega)
-      omega }
+           stepDelta := (2 * W + 3) * cLtwStep
+           symDelta := (2 * W + 3) * cLtwSymM 41
+           stepsBound := cvBase_bound_le (by simpa only [hLenCol] using loop.stepsBound)
+             rConst.stepsBound (by simpa only [hLenCol] using hbConst.1)
+             (le_trans rSym.w.stepsBound (Nat.add_le_add_left rSym.hs _)) cRuleStep_le_cLtw
+           symBound := cvBase_bound_le (by simpa only [hLenCol] using loop.symBound)
+             rConst.symBound (by simpa only [hLenCol] using hbConst.2)
+             (le_trans rSym.w.symBound (Nat.add_le_add_left rSym.hy _)) cRuleSym_le_cLtw }
+    hs := le_rfl
+    hy := le_rfl }
 
 /- Compare `((hw.steps t).mv i).cols v` with `gmL.finalDot` via IH lines on `s_t ↔ α_t · B_t`. -/
 private noncomputable def efCertMVCongr {n d W ext0 : Nat} {hyps : List (FregeFormula n)}
@@ -1191,32 +1221,14 @@ private noncomputable def efCertMVCongr {n d W ext0 : Nat} {hyps : List (FregeFo
         idx := rCong.idx
         hasTarget := rCong.hasTarget
         preserve := fun h => rCong.preserve (loopY.preserve h)
-        stepDelta := W * cLtwStep + (2 * W + 1) * cRuleStep
-        symDelta := W * cLtwSymM 41 + (2 * W + 1) * cRuleSym
-        stepsBound := by
-          have h1 := loopY.stepsBound; have h2 := rCong.stepsBound
-          have h3 : rCong.stepDelta ≤
-              (2 * (finList (hw.sWires t.val (Nat.le_of_lt t.isLt))).length + 1) * cRuleStep := hb.1
-          rw [finList_length] at h3; omega
-        symBound := by
-          have h1 := loopY.symBound; have h2 := rCong.symBound
-          have h3 : rCong.symDelta ≤
-              (2 * (finList (hw.sWires t.val (Nat.le_of_lt t.isLt))).length + 1) * cRuleSym := hb.2
-          rw [finList_length] at h3; omega }
-    hs := by
-      change W * cLtwStep + (2 * W + 1) * cRuleStep ≤ (3 * W + 3) * cLtwStep
-      have hr : (2 * W + 1) * cRuleStep ≤ (2 * W + 3) * cLtwStep := by
-        calc (2 * W + 1) * cRuleStep ≤ (2 * W + 1) * cLtwStep := Nat.mul_le_mul_left _ cRuleStep_le_cLtw
-          _ ≤ (2 * W + 3) * cLtwStep := Nat.mul_le_mul_right _ (by omega)
-      have hid : W * cLtwStep + (2 * W + 3) * cLtwStep = (3 * W + 3) * cLtwStep := by ring
-      omega
-    hy := by
-      change W * cLtwSymM 41 + (2 * W + 1) * cRuleSym ≤ (3 * W + 3) * cLtwSymM 41
-      have hr : (2 * W + 1) * cRuleSym ≤ (2 * W + 3) * cLtwSymM 41 := by
-        calc (2 * W + 1) * cRuleSym ≤ (2 * W + 1) * cLtwSymM 41 := Nat.mul_le_mul_left _ cRuleSym_le_cLtw
-          _ ≤ (2 * W + 3) * cLtwSymM 41 := Nat.mul_le_mul_right _ (by omega)
-      have hid : W * cLtwSymM 41 + (2 * W + 3) * cLtwSymM 41 = (3 * W + 3) * cLtwSymM 41 := by ring
-      omega }
+        stepDelta := (3 * W + 3) * cLtwStep
+        symDelta := (3 * W + 3) * cLtwSymM 41
+        stepsBound := cvCertMVCongr_bound_le loopY.stepsBound rCong.stepsBound
+          (by simpa only [finList_length] using hb.1) cRuleStep_le_cLtw
+        symBound := cvCertMVCongr_bound_le loopY.symBound rCong.symBound
+          (by simpa only [finList_length] using hb.2) cRuleSym_le_cLtw }
+    hs := le_rfl
+    hy := le_rfl }
 
 /- Per-`(t, i, v)` bridge `((hw.steps t).mv i).cols v.sum.out ↔ gmR.finalDot.sum.out`. -/
 private noncomputable def efCertRowEqStep {n d W ext0 : Nat} {hyps : List (FregeFormula n)}
@@ -1285,6 +1297,146 @@ private lemma wireGrid_col_valid {N₀ C : Nat} {c : CircBuilder N₀} {wZero : 
       rw [heq]
       exact ⟨rfl, hgo, wireGrid_col_valid h.2.2.2.2.2.2.2.2 j h3⟩
 
+private lemma cvCertCommRowScale_bound_le {a0 a1 a2 d2 W K cR : Nat}
+    (h1 : a1 ≤ a0 + W * K) (h2 : a2 ≤ a1 + d2) (hd2 : d2 ≤ (W + 1) * cR) (hcR : cR ≤ K) :
+    a2 ≤ a0 + (2 * W + 1) * K := by
+  have hsc : (W + 1) * cR ≤ (W + 1) * K := Nat.mul_le_mul_left _ hcR
+  have hid : W * K + (W + 1) * K = (2 * W + 1) * K := by ring
+  omega
+
+private noncomputable def efCertCommRowSwapStep {n d W ext0 : Nat} {hyps : List (FregeFormula n)}
+    {oldDefs : List (FregeFormula (n + ext0))} {c : CircBuilder (n + ext0)}
+    {A : HomogNCABP (ZMod 2) n d W} {cert : RazShpilkaZeroCert A}
+    {cInit : CircBuilder (n + ext0)} {w0 w1 : Nat} {xWires : Fin n → Nat}
+    (ctx' : WireCtx hyps oldDefs c) {hw : HomogABPWitness A cInit w0 w1 xWires}
+    (cv : CircCertVerifyRes A cert hw) (hExtC : CircExtends cv.cOut c) (t : Fin d)
+    (v : Fin W) (i : Fin n) (hiRow : i.val < ((cv.transEntries t).commGrids v).cg.rowTerms.length)
+    (row : WireSum)
+    (hElemEq : row.elems = ((cv.transEntries t).commGrids v).cg.rowTerms[i.val]'hiRow)
+    (hRowLen : row.elems.length = W)
+    (hDotLen : ((cv.transEntries t).pairGrids i v).gmR.finalDot.sum.elems.length = W)
+    (j : Nat) (hj : j < row.elems.length) :
+    EqvRes ctx'
+      (efIff (varAt (row.elems[j]'hj))
+        (efAnd (varAt (((cv.transEntries t).pairGrids i v).gmR.finalDot.sum.elems[j]'(by omega)))
+          (varAt (xWires i))))
+      cLtwStep (cLtwSymM 41) :=
+  let stepA := cv.alphaSteps t
+  let cgE := (cv.transEntries t).commGrids v
+  let cg := cgE.cg
+  let pg := (cv.transEntries t).pairGrids i v
+  have hExtCg : CircExtends cg.cOut c := cgE.ext.trans hExtC
+  have hExtA : CircExtends cv.cAlpha c := (cv.extMV.trans cv.extOut).trans hExtC
+  have hExtR : CircExtends pg.gmR.cOut c := pg.extR.trans hExtC
+  have hjW : j < W := by rw [← hRowLen]; exact hj
+  let q' : Fin W := ⟨j, hjW⟩
+  let rt := cg.rowTerms[i.val]'hiRow
+  have hjRT : j < rt.length := by dsimp only [rt]; rw [← hElemEq]; exact hj
+  have hCellEq : row.elems[j]'hj = rt[j]'hjRT := List.getElem_of_eq hElemEq hj
+  have gCell : IsGateAt c (row.elems[j]'hj)
+      (.and ((stepA.dots q').prods[i.val]'(by rw [(stepA.dots q').lenEq, finList_length]; exact i.isLt))
+        (z2Wire w0 w1 (cert.basis t.succ q' v))) := by
+    rw [hCellEq]; exact (cg.rowTermsGate i q' hiRow hjRT).mono hExtCg
+  have hiLhs : i.val < (stepA.dots q').prods.length := by
+    rw [(stepA.dots q').lenEq, finList_length]; exact i.isLt
+  have gLhs : IsGateAt c ((stepA.dots q').prods[i.val]'hiLhs)
+      (.and (((stepA.mv i).cols q').sum.out) (xWires i)) := by
+    have hg0 := ((stepA.dots q').gatesOk i.val hiLhs).mono hExtA
+    have h1 : (finList fun i' => ((stepA.mv i').cols q').sum.out).getD i.val 0 =
+        ((stepA.mv i).cols q').sum.out := by rw [finList_getD _ i.val i.isLt]
+    have h2 : (finList xWires).getD i.val 0 = xWires i := by rw [finList_getD _ i.val i.isLt]
+    rw [h1, h2] at hg0; exact hg0
+  have hjRhs : j < pg.gmR.finalDot.prods.length := by
+    rw [pg.gmR.finalDot.lenEq, finList_length]; exact hjW
+  have hjDS : j < pg.gmR.finalDot.sum.elems.length := by
+    dsimp only [pg]; rw [hDotLen, ← hRowLen]; exact hj
+  have hElemR : pg.gmR.finalDot.sum.elems[j]'hjDS = pg.gmR.finalDot.prods[j]'hjRhs := by
+    simp only [List.getElem_of_eq pg.gmR.finalDot.sumElems hjDS]
+  have gRhs : IsGateAt c (pg.gmR.finalDot.sum.elems[j]'hjDS)
+      (.and (((stepA.mv i).cols q').sum.out) (z2Wire w0 w1 (cert.basis t.succ q' v))) := by
+    rw [hElemR]
+    have hg0 := (pg.gmR.finalDot.gatesOk j hjRhs).mono hExtR
+    have h1 : (finList fun r => (pg.mvR.cols r).sum.out).getD j 0 =
+        ((stepA.mv i).cols q').sum.out := by
+      rw [finList_getD _ j hjW]
+      exact (cv.transEntries t).pairMVRColOut i v q'
+    have h2 : (finList fun r => z2Wire w0 w1 (cert.basis t.succ r v)).getD j 0 =
+        z2Wire w0 w1 (cert.basis t.succ q' v) := by
+      rw [finList_getD _ j hjW]
+    rw [h1, h2] at hg0; exact hg0
+  let rSw := efWireAndSwap ctx' gCell gLhs gRhs
+  let hbSw := efWireAndSwap_bounds ctx' gCell gLhs gRhs
+  ⟨rSw, hbSw.1, hbSw.2⟩
+
+private noncomputable def efCertCommRowScale {n d W ext0 : Nat} {hyps : List (FregeFormula n)}
+    {oldDefs : List (FregeFormula (n + ext0))} {c : CircBuilder (n + ext0)}
+    {A : HomogNCABP (ZMod 2) n d W} {cert : RazShpilkaZeroCert A}
+    {cInit : CircBuilder (n + ext0)} {w0 w1 : Nat} {xWires : Fin n → Nat}
+    (ctx : WireCtx hyps oldDefs c) (gw0 : IsGateAt c w0 .const0)
+    {hw : HomogABPWitness A cInit w0 w1 xWires}
+    (cv : CircCertVerifyRes A cert hw) (hExtC : CircExtends cv.cOut c) (t : Fin d)
+    (v : Fin W) (i : Fin n) :
+    EqvRes ctx
+      (efIff (varAt (((cv.transEntries t).commGrids v).cg.grid.rowSums[i.val]'(by
+          have h0 := congrArg List.length ((cv.transEntries t).commGrids v).cg.gridRowElems
+          rw [List.length_map, ((cv.transEntries t).commGrids v).cg.rowTermsLen] at h0; rw [h0]; exact i.isLt)).out)
+        (efAnd (varAt ((cv.transEntries t).pairGrids i v).gmR.finalDot.sum.out) (varAt (xWires i))))
+      ((2 * W + 1) * cLtwStep) ((2 * W + 1) * cLtwSymM 41) :=
+  let cgE := (cv.transEntries t).commGrids v
+  let cg := cgE.cg
+  let pg := (cv.transEntries t).pairGrids i v
+  have hExtCg : CircExtends cg.cOut c := cgE.ext.trans hExtC
+  have hExtR : CircExtends pg.gmR.cOut c := pg.extR.trans hExtC
+  have hiRow : i.val < cg.rowTerms.length := by rw [cg.rowTermsLen]; exact i.isLt
+  have hiRS : i.val < cg.grid.rowSums.length := by
+    have h0 := congrArg List.length cg.gridRowElems
+    rw [List.length_map, cg.rowTermsLen] at h0
+    exact Nat.lt_of_lt_of_eq i.isLt h0.symm
+  let row := cg.grid.rowSums[i.val]'hiRS
+  have hRowV : row.Valid c w0 := wireGrid_rowSum_valid (WireGrid.mono hExtCg cg.gridValid) row (List.getElem_mem hiRS)
+  have hElemEq : row.elems = cg.rowTerms[i.val]'hiRow := by
+    have h0 := congrArg (fun ls => ls.getD i.val []) cg.gridRowElems
+    simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hiRS,
+      List.getElem?_eq_getElem hiRow, Option.map_some, Option.getD_some] at h0
+    exact h0
+  have hRowLen : row.elems.length = W := by
+    rw [hElemEq]; exact cg.rowTermsInnerLen _ (List.getElem_mem hiRow)
+  have hDotLen : pg.gmR.finalDot.sum.elems.length = W := by
+    rw [pg.gmR.finalDot.sumElems, pg.gmR.finalDot.lenEq, finList_length]
+  have hLenEq : row.elems.length = pg.gmR.finalDot.sum.elems.length := by rw [hRowLen, hDotLen]
+  let tgtSwap : Nat → FregeFormula (n + (ext0 + c.gates.length)) := fun j =>
+    if hj : j < row.elems.length then
+      efIff (varAt (row.elems[j]'hj))
+        (efAnd (varAt (pg.gmR.finalDot.sum.elems[j]'(by rw [← hLenEq]; exact hj))) (varAt (xWires i)))
+    else efIff (varAt w0) (varAt w0)
+  let mkSwap : ∀ (ctx' : WireCtx hyps oldDefs c) (j : Nat), EqvRes ctx' (tgtSwap j) cLtwStep (cLtwSymM 41) :=
+    fun ctx' j => by
+      dsimp only [tgtSwap]
+      by_cases hj : j < row.elems.length
+      · simp only [hj, ↓reduceDIte]
+        exact efCertCommRowSwapStep ctx' cv hExtC t v i hiRow row hElemEq hRowLen hDotLen j hj
+      · simp only [hj, ↓reduceDIte]; exact eqvRefl ctx' w0
+  let loopSw := wireIdxLoop ctx tgtSwap mkSwap row.elems.length
+  have hIdxSw : ∀ (j : Nat) (hj : j < row.elems.length),
+      loopSw.ctxOut.b.HasLine (loopSw.idxOut j)
+        (efIff (varAt (row.elems[j]'hj))
+          (efAnd (varAt (pg.gmR.finalDot.sum.elems[j]'(by rw [← hLenEq]; exact hj))) (varAt (xWires i)))) :=
+    fun j hj => by
+      have hl := loopSw.hasLine j hj
+      dsimp only [tgtSwap] at hl
+      simpa only [hj, ↓reduceDIte] using hl
+  have hSumR : pg.gmR.finalDot.sum.Valid c w0 := WireSum.mono hExtR pg.gmR.finalDot.sumValid
+  let rScale := efSumScaleRight loopSw.ctxOut gw0 (xWires i) hSumR hRowV hLenEq loopSw.idxOut hIdxSw
+  let hbScale := efSumScaleRight_bounds loopSw.ctxOut gw0 (xWires i) hSumR hRowV hLenEq loopSw.idxOut hIdxSw
+  { w := { out := rScale.out, idx := rScale.idx, hasTarget := rScale.hasTarget,
+           preserve := fun h => rScale.preserve (loopSw.preserve h),
+           stepDelta := (2 * W + 1) * cLtwStep, symDelta := (2 * W + 1) * cLtwSymM 41,
+           stepsBound := cvCertCommRowScale_bound_le (by simpa only [hRowLen] using loopSw.stepsBound)
+             rScale.stepsBound (by simpa only [hDotLen] using hbScale.1) cRuleStep_le_cLtw
+           symBound := cvCertCommRowScale_bound_le (by simpa only [hRowLen] using loopSw.symBound)
+             rScale.symBound (by simpa only [hDotLen] using hbScale.2) cRuleSym_le_cLtw }
+    hs := le_rfl, hy := le_rfl }
+
 /- Derive `cg.grid.rowSums[i].out ↔ (hw.steps t.dots v).prods[i]` for fixed `(t, v, i)`. -/
 private noncomputable def efCertCommRow {n d W ext0 : Nat} {hyps : List (FregeFormula n)}
     {oldDefs : List (FregeFormula (n + ext0))} {c : CircBuilder (n + ext0)}
@@ -1307,157 +1459,24 @@ private noncomputable def efCertCommRow {n d W ext0 : Nat} {hyps : List (FregeFo
         (varAt (((hw.steps t).dots v).prods[i.val]'(by
           rw [((hw.steps t).dots v).lenEq, finList_length]; exact i.isLt))))
       (cCertCommRow W * cLtwStep) (cCertCommRow W * cLtwSymM 41) :=
-  let stepA := cv.alphaSteps t
-  let stepH := hw.steps t
-  let cgE := (cv.transEntries t).commGrids v
-  let cg := cgE.cg
-  let pg := (cv.transEntries t).pairGrids i v
-  have hExtCg : CircExtends cg.cOut c := cgE.ext.trans hExtC
-  have hExtA : CircExtends cv.cAlpha c := (cv.extMV.trans cv.extOut).trans hExtC
-  have hExtH : CircExtends hw.cOut c := cv.ext.trans hExtC
-  have hExtR : CircExtends pg.gmR.cOut c := pg.extR.trans hExtC
-  have hiRow : i.val < cg.rowTerms.length := by rw [cg.rowTermsLen]; exact i.isLt
-  have hiRS : i.val < cg.grid.rowSums.length := by
-    have h0 := congrArg List.length cg.gridRowElems
-    rw [List.length_map, cg.rowTermsLen] at h0
-    exact Nat.lt_of_lt_of_eq i.isLt h0.symm
-  let row := cg.grid.rowSums[i.val]'hiRS
-  have hRowV : row.Valid c w0 := wireGrid_rowSum_valid (WireGrid.mono hExtCg cg.gridValid) row (List.getElem_mem hiRS)
-  have hElemEq : row.elems = cg.rowTerms[i.val]'hiRow := by
-    have h0 := congrArg (fun ls => ls.getD i.val []) cg.gridRowElems
-    simpa [row, List.getD_eq_getElem?_getD, hiRS, hiRow] using h0
-  have hRowLen : row.elems.length = W := by
-    rw [hElemEq]; exact cg.rowTermsInnerLen _ (List.getElem_mem hiRow)
-  have hDotLen : pg.gmR.finalDot.sum.elems.length = W := by
-    rw [pg.gmR.finalDot.sumElems, pg.gmR.finalDot.lenEq, finList_length]
-  have hLenEq : row.elems.length = pg.gmR.finalDot.sum.elems.length := by rw [hRowLen, hDotLen]
-  let tgtSwap : Nat → FregeFormula (n + (ext0 + c.gates.length)) := fun j =>
-    if hj : j < row.elems.length then
-      efIff (varAt (row.elems[j]'hj))
-        (efAnd (varAt (pg.gmR.finalDot.sum.elems[j]'(by rw [← hLenEq]; exact hj))) (varAt (xWires i)))
-    else efIff (varAt w0) (varAt w0)
-  let mkSwap : ∀ (ctx' : WireCtx hyps oldDefs c) (j : Nat), EqvRes ctx' (tgtSwap j) cLtwStep (cLtwSymM 41) :=
-    fun ctx' j => by
-      dsimp only [tgtSwap]
-      by_cases hj : j < row.elems.length
-      · simp only [hj, ↓reduceDIte]
-        have hjW : j < W := by rw [← hRowLen]; exact hj
-        let q' : Fin W := ⟨j, hjW⟩
-        let rt := cg.rowTerms[i.val]'hiRow
-        have hjRT : j < rt.length := by dsimp only [rt]; rw [← hElemEq]; exact hj
-        have hCellEq : row.elems[j]'hj = rt[j]'hjRT := by
-          simp only [rt, List.getElem_of_eq hElemEq hj]
-        have gCell : IsGateAt c (row.elems[j]'hj)
-            (.and ((stepA.dots q').prods[i.val]'(by rw [(stepA.dots q').lenEq, finList_length]; exact i.isLt))
-              (z2Wire w0 w1 (cert.basis t.succ q' v))) := by
-          rw [hCellEq]
-          exact (cg.rowTermsGate i q' hiRow hjRT).mono hExtCg
-        have hiLhs : i.val < (stepA.dots q').prods.length := by
-          rw [(stepA.dots q').lenEq, finList_length]; exact i.isLt
-        have gLhs : IsGateAt c ((stepA.dots q').prods[i.val]'hiLhs)
-            (.and (((stepA.mv i).cols q').sum.out) (xWires i)) := by
-          have hg0 := ((stepA.dots q').gatesOk i.val hiLhs).mono hExtA
-          have h1 : (finList fun i' => ((stepA.mv i').cols q').sum.out).getD i.val 0 =
-              ((stepA.mv i).cols q').sum.out := by rw [finList_getD _ i.val i.isLt]
-          have h2 : (finList xWires).getD i.val 0 = xWires i := by rw [finList_getD _ i.val i.isLt]
-          rw [h1, h2] at hg0; exact hg0
-        have hjRhs : j < pg.gmR.finalDot.prods.length := by
-          rw [pg.gmR.finalDot.lenEq, finList_length]; exact hjW
-        have hElemR : pg.gmR.finalDot.sum.elems[j]'(by rw [← hLenEq]; exact hj) =
-            pg.gmR.finalDot.prods[j]'hjRhs := by
-          simp only [List.getElem_of_eq pg.gmR.finalDot.sumElems (by rw [← hLenEq]; exact hj)]
-        have gRhs : IsGateAt c (pg.gmR.finalDot.sum.elems[j]'(by rw [← hLenEq]; exact hj))
-            (.and (((stepA.mv i).cols q').sum.out) (z2Wire w0 w1 (cert.basis t.succ q' v))) := by
-          rw [hElemR]
-          have hg0 := (pg.gmR.finalDot.gatesOk j hjRhs).mono hExtR
-          have h1 : (finList fun r => (pg.mvR.cols r).sum.out).getD j 0 =
-              ((stepA.mv i).cols q').sum.out := by
-            rw [finList_getD _ j hjW]
-            exact (cv.transEntries t).pairMVRColOut i v q'
-          have h2 : (finList fun r => z2Wire w0 w1 (cert.basis t.succ r v)).getD j 0 =
-              z2Wire w0 w1 (cert.basis t.succ q' v) := by
-            rw [finList_getD _ j hjW]
-          rw [h1, h2] at hg0; exact hg0
-        let rSw := efWireAndSwap ctx' gCell gLhs gRhs
-        let hbSw := efWireAndSwap_bounds ctx' gCell gLhs gRhs
-        exact ⟨rSw, hbSw.1, hbSw.2⟩
-      · simp only [hj, ↓reduceDIte]; exact eqvRefl ctx' w0
-  let loopSw := wireIdxLoop ctx tgtSwap mkSwap row.elems.length
-  have hIdxSw : ∀ (j : Nat) (hj : j < row.elems.length),
-      loopSw.ctxOut.b.HasLine (loopSw.idxOut j)
-        (efIff (varAt (row.elems[j]'hj))
-          (efAnd (varAt (pg.gmR.finalDot.sum.elems[j]'(by rw [← hLenEq]; exact hj))) (varAt (xWires i)))) :=
-    fun j hj => by
-      have hl := loopSw.hasLine j hj
-      dsimp only [tgtSwap] at hl
-      simpa only [hj, ↓reduceDIte] using hl
-  have hSumR : pg.gmR.finalDot.sum.Valid c w0 := WireSum.mono hExtR pg.gmR.finalDot.sumValid
-  let rScale := efSumScaleRight loopSw.ctxOut gw0 (xWires i) hSumR hRowV hLenEq loopSw.idxOut hIdxSw
-  let hbScale := efSumScaleRight_bounds loopSw.ctxOut gw0 (xWires i) hSumR hRowV hLenEq loopSw.idxOut hIdxSw
-  let rRowEq := efCertRowEqStep rScale.out gw0 gw1 cv hExtC t hTrans
-    (fun r => idxIH r)
-    (fun r => rScale.preserve (loopSw.preserve (hIH r))) i v
+  let rP1 := efCertCommRowScale ctx gw0 cv hExtC t v i
+  let rRowEq := efCertRowEqStep rP1.w.out gw0 gw1 cv hExtC t hTrans
+    (fun r => idxIH r) (fun r => rP1.w.preserve (hIH r)) i v
   let rSymEq := eqvSymm rRowEq.w.out rRowEq.w.hasTarget
-  have hiDot : i.val < (stepH.dots v).prods.length := by
-    rw [(stepH.dots v).lenEq, finList_length]; exact i.isLt
-  have gDot : IsGateAt c ((stepH.dots v).prods[i.val]'hiDot)
-      (.and (((stepH.mv i).cols v).sum.out) (xWires i)) := by
-    have hg0 := ((stepH.dots v).gatesOk i.val hiDot).mono hExtH
-    have h1 : (finList fun i' => ((stepH.mv i').cols v).sum.out).getD i.val 0 =
-        ((stepH.mv i).cols v).sum.out := by rw [finList_getD _ i.val i.isLt]
+  have hiDot : i.val < ((hw.steps t).dots v).prods.length := by
+    rw [((hw.steps t).dots v).lenEq, finList_length]; exact i.isLt
+  have gDot : IsGateAt c (((hw.steps t).dots v).prods[i.val]'hiDot)
+      (.and ((((hw.steps t).mv i).cols v).sum.out) (xWires i)) := by
+    have hg0 := (((hw.steps t).dots v).gatesOk i.val hiDot).mono (cv.ext.trans hExtC)
+    have h1 : (finList fun i' => (((hw.steps t).mv i').cols v).sum.out).getD i.val 0 =
+        (((hw.steps t).mv i).cols v).sum.out := by rw [finList_getD _ i.val i.isLt]
     have h2 : (finList xWires).getD i.val 0 = xWires i := by rw [finList_getD _ i.val i.isLt]
     rw [h1, h2] at hg0; exact hg0
   let rBr := efWireAndRightBridge rSymEq.w.out gDot
-    (rSymEq.w.preserve (rRowEq.w.preserve rScale.hasTarget)) rSymEq.w.hasTarget
-  { w :=
-      { out := rBr.w.out
-        idx := rBr.w.idx
-        hasTarget := rBr.w.hasTarget
-        preserve := fun h => rBr.w.preserve (rSymEq.w.preserve (rRowEq.w.preserve
-          (rScale.preserve (loopSw.preserve h))))
-        stepDelta := cCertCommRow W * cLtwStep
-        symDelta := cCertCommRow W * cLtwSymM 41
-        stepsBound := by
-          have h1 : loopSw.ctxOut.b.steps.length ≤ ctx.b.steps.length + W * cLtwStep := by
-            calc loopSw.ctxOut.b.steps.length ≤ ctx.b.steps.length + row.elems.length * cLtwStep :=
-                  loopSw.stepsBound
-              _ = ctx.b.steps.length + W * cLtwStep := by rw [hRowLen]
-          have h2 := rScale.stepsBound
-          have h3 : rScale.stepDelta ≤ (pg.gmR.finalDot.sum.elems.length + 1) * cRuleStep :=
-            hbScale.1
-          rw [hDotLen] at h3
-          have h4 := rRowEq.w.stepsBound; have h5 := rRowEq.hs
-          have h6 := rSymEq.w.stepsBound; have h7 := rSymEq.hs
-          have h8 := rBr.w.stepsBound; have h9 := rBr.hs
-          have hsc : (W + 1) * cRuleStep ≤ (W + 1) * cLtwStep :=
-            Nat.mul_le_mul_left _ cRuleStep_le_cLtw
-          dsimp only [cCertCommRow]
-          have hid : W * cLtwStep + (W + 1) * cLtwStep +
-              (12 * W * W + 23 * W + 18) * cLtwStep + cLtwStep + 5 * cLtwStep =
-              (12 * W * W + 25 * W + 25) * cLtwStep := by ring
-          omega
-        symBound := by
-          have h1 : efLinesSymbolSum loopSw.ctxOut.b.lines ≤
-              efLinesSymbolSum ctx.b.lines + W * cLtwSymM 41 := by
-            calc efLinesSymbolSum loopSw.ctxOut.b.lines
-                ≤ efLinesSymbolSum ctx.b.lines + row.elems.length * cLtwSymM 41 := loopSw.symBound
-              _ = efLinesSymbolSum ctx.b.lines + W * cLtwSymM 41 := by rw [hRowLen]
-          have h2 := rScale.symBound
-          have h3 : rScale.symDelta ≤ (pg.gmR.finalDot.sum.elems.length + 1) * cRuleSym :=
-            hbScale.2
-          rw [hDotLen] at h3
-          have h4 := rRowEq.w.symBound; have h5 := rRowEq.hy
-          have h6 := rSymEq.w.symBound; have h7 := rSymEq.hy
-          have h8 := rBr.w.symBound; have h9 := rBr.hy
-          have hwy : (W + 1) * cRuleSym ≤ (W + 1) * cLtwSymM 41 :=
-            Nat.mul_le_mul_left _ cRuleSym_le_cLtw
-          dsimp only [cCertCommRow]
-          have hid : W * cLtwSymM 41 + (W + 1) * cLtwSymM 41 +
-              (12 * W * W + 23 * W + 18) * cLtwSymM 41 + cLtwSymM 41 + 5 * cLtwSymM 41 =
-              (12 * W * W + 25 * W + 25) * cLtwSymM 41 := by ring
-          omega }
-    hs := le_rfl
-    hy := le_rfl }
+    (rSymEq.w.preserve (rRowEq.w.preserve rP1.w.hasTarget)) rSymEq.w.hasTarget
+  (rP1.bind (rRowEq.bind (rSymEq.bind rBr))).widen
+    (by dsimp only [cCertCommRow]; ring_nf; exact le_rfl)
+    (by dsimp only [cCertCommRow]; ring_nf; exact le_rfl)
 
 /- Derive `cg.grid.cols[q'].out ↔ ((cv.mvBasis (t+1)).cols v).sum.elems[q']` for `(t, v, q')`. -/
 private noncomputable def efCertCommCol {n d W ext0 : Nat} {hyps : List (FregeFormula n)}
@@ -1565,38 +1584,14 @@ private noncomputable def efCertCommCol {n d W ext0 : Nat} {hyps : List (FregeFo
         preserve := fun h => rBr.w.preserve (rRefl.w.preserve (rScale.preserve (loopUn.preserve h)))
         stepDelta := (2 * n + 7) * cLtwStep
         symDelta := (2 * n + 7) * cLtwSymM 41
-        stepsBound := by
-          have h1 : loopUn.ctxOut.b.steps.length ≤ ctx.b.steps.length + n * cLtwStep := by
-            calc loopUn.ctxOut.b.steps.length ≤ ctx.b.steps.length + colSum.elems.length * cLtwStep :=
-                  loopUn.stepsBound
-              _ = ctx.b.steps.length + n * cLtwStep := by rw [hColLen]
-          have h2 := rScale.stepsBound
-          have h3 : rScale.stepDelta ≤ (dotA.sum.elems.length + 1) * cRuleStep := hbScale.1
-          rw [hDotALen] at h3
-          have h4 := rRefl.w.stepsBound; have h5 := rRefl.hs
-          have h6 := rBr.w.stepsBound; have h7 := rBr.hs
-          have hsc : (n + 1) * cRuleStep ≤ (n + 1) * cLtwStep :=
-            Nat.mul_le_mul_left _ cRuleStep_le_cLtw
-          have hid : n * cLtwStep + (n + 1) * cLtwStep + cLtwStep + 5 * cLtwStep =
-              (2 * n + 7) * cLtwStep := by ring
-          omega
-        symBound := by
-          have h1 : efLinesSymbolSum loopUn.ctxOut.b.lines ≤
-              efLinesSymbolSum ctx.b.lines + n * cLtwSymM 41 := by
-            calc efLinesSymbolSum loopUn.ctxOut.b.lines
-                ≤ efLinesSymbolSum ctx.b.lines + colSum.elems.length * cLtwSymM 41 :=
-                  loopUn.symBound
-              _ = efLinesSymbolSum ctx.b.lines + n * cLtwSymM 41 := by rw [hColLen]
-          have h2 := rScale.symBound
-          have h3 : rScale.symDelta ≤ (dotA.sum.elems.length + 1) * cRuleSym := hbScale.2
-          rw [hDotALen] at h3
-          have h4 := rRefl.w.symBound; have h5 := rRefl.hy
-          have h6 := rBr.w.symBound; have h7 := rBr.hy
-          have hwy : (n + 1) * cRuleSym ≤ (n + 1) * cLtwSymM 41 :=
-            Nat.mul_le_mul_left _ cRuleSym_le_cLtw
-          have hid : n * cLtwSymM 41 + (n + 1) * cLtwSymM 41 + cLtwSymM 41 + 5 * cLtwSymM 41 =
-              (2 * n + 7) * cLtwSymM 41 := by ring
-          omega }
+        stepsBound := cvCertCommCol_bound_le (by simpa only [hColLen] using loopUn.stepsBound)
+          rScale.stepsBound (by simpa only [hDotALen] using hbScale.1)
+          (le_trans rRefl.w.stepsBound (Nat.add_le_add_left rRefl.hs _))
+          (le_trans rBr.w.stepsBound (Nat.add_le_add_left rBr.hs _)) cRuleStep_le_cLtw
+        symBound := cvCertCommCol_bound_le (by simpa only [hColLen] using loopUn.symBound)
+          rScale.symBound (by simpa only [hDotALen] using hbScale.2)
+          (le_trans rRefl.w.symBound (Nat.add_le_add_left rRefl.hy _))
+          (le_trans rBr.w.symBound (Nat.add_le_add_left rBr.hy _)) cRuleSym_le_cLtw }
     hs := le_rfl
     hy := le_rfl }
 
@@ -1755,6 +1750,30 @@ termination_by m _ => m
 private def cCertTransV (n W : Nat) : Nat :=
   n * cCertCommRow W + (n + 1) * (W + 3) + (n + 1) + W * (2 * n + 7) + (W + 1) + 4
 
+private lemma cvCertTransV_bound_le {a0 a1 a2 a3 a4 a5 a6 a7 a8 d2 d3 d5 n W K cR : Nat}
+    (h1 : a1 ≤ a0 + n * (cCertCommRow W * K))
+    (h2 : a2 ≤ a1 + d2) (hd2 : d2 ≤ (n + 1) * cR)
+    (h3 : a3 ≤ a2 + d3) (hd3 : d3 ≤ (n + 1) * ((W + 3) * cR))
+    (h4 : a4 ≤ a3 + W * ((2 * n + 7) * K))
+    (h5 : a5 ≤ a4 + d5) (hd5 : d5 ≤ (W + 1) * cR)
+    (h6 : a6 ≤ a5 + K) (h7 : a7 ≤ a6 + K) (h8 : a8 ≤ a7 + K) (hcR : cR ≤ K) :
+    a8 ≤ a0 + cCertTransV n W * K := by
+  have ha : (n + 1) * cR ≤ (n + 1) * K := Nat.mul_le_mul_left _ hcR
+  have hb : (n + 1) * ((W + 3) * cR) ≤ (n + 1) * (W + 3) * K := by
+    rw [Nat.mul_assoc]; exact Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ hcR)
+  have hc : (W + 1) * cR ≤ (W + 1) * K := Nat.mul_le_mul_left _ hcR
+  have hm1 : n * (cCertCommRow W * K) = (n * cCertCommRow W) * K := (Nat.mul_assoc _ _ _).symm
+  have hm2 : W * ((2 * n + 7) * K) = (W * (2 * n + 7)) * K := (Nat.mul_assoc _ _ _).symm
+  have htot : (n * cCertCommRow W) * K + (n + 1) * K + ((n + 1) * (W + 3)) * K +
+      (W * (2 * n + 7)) * K + (W + 1) * K + K + K + K ≤ cCertTransV n W * K := by
+    dsimp only [cCertTransV]
+    have heq : (n * cCertCommRow W) * K + (n + 1) * K + ((n + 1) * (W + 3)) * K +
+        (W * (2 * n + 7)) * K + (W + 1) * K + K + K + K =
+        (n * cCertCommRow W + (n + 1) * (W + 3) + (n + 1) + W * (2 * n + 7) + (W + 1) + 3) * K := by
+      ring
+    rw [heq]; exact Nat.mul_le_mul_right K (by omega)
+  omega
+
 /- Derive `hw.sWires (t+1) v ↔ ((cv.mvBasis (t+1)).cols v).sum.out` for `(t, v)`. -/
 private noncomputable def efCertTransV {n d W ext0 : Nat} {hyps : List (FregeFormula n)}
     {oldDefs : List (FregeFormula (n + ext0))} {c : CircBuilder (n + ext0)}
@@ -1855,99 +1874,20 @@ private noncomputable def efCertTransV {n d W ext0 : Nat} {hyps : List (FregeFor
           (rColCong.preserve (colsEF.preserve (rComm.preserve (rRowCong.preserve (rowsEF.preserve h)))))))
         stepDelta := cCertTransV n W * cLtwStep
         symDelta := cCertTransV n W * cLtwSymM 41
-        stepsBound := by
-          have h1 := rowsEF.stepsBound
-          have h2 := rRowCong.stepsBound
-          have h2b : rRowCong.stepDelta ≤ (cg.grid.toRowSum.elems.length + 1) * cRuleStep := hbRowCong.1
-          rw [WireGrid.toRowSum_elems, List.length_map, hRowLen] at h2b
-          have h3 := rComm.stepsBound
-          have h3b : rComm.stepDelta ≤ (cg.grid.depth + 1) * ((W + 3) * cRuleStep) := hbComm.1
-          rw [hDepth] at h3b
-          have h4 := colsEF.stepsBound
-          have h5 := rColCong.stepsBound
-          have h5b : rColCong.stepDelta ≤ (cg.grid.colTot.elems.length + 1) * cRuleStep := hbColCong.1
-          rw [ltwColTot_elems_of_valid hgv, List.length_map, cg.gridColsLen] at h5b
-          have h6 := rSymRow.w.stepsBound; have h6b := rSymRow.hs
-          have h7 := rT1.w.stepsBound; have h7b := rT1.hs
-          have h8 := rT2.w.stepsBound; have h8b := rT2.hs
-          have ha : (n + 1) * cRuleStep ≤ (n + 1) * cLtwStep := Nat.mul_le_mul_left _ cRuleStep_le_cLtw
-          have hb : (n + 1) * ((W + 3) * cRuleStep) ≤ (n + 1) * ((W + 3) * cLtwStep) :=
-            Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ cRuleStep_le_cLtw)
-          have hc : (W + 1) * cRuleStep ≤ (W + 1) * cLtwStep := Nat.mul_le_mul_left _ cRuleStep_le_cLtw
-          have hmul : (n + 1) * ((W + 3) * cLtwStep) = (n + 1) * (W + 3) * cLtwStep := by ring
-          dsimp only [cCertTransV]
-          have hid : n * (cCertCommRow W * cLtwStep) + (n + 1) * cLtwStep +
-              (n + 1) * (W + 3) * cLtwStep + W * ((2 * n + 7) * cLtwStep) +
-              (W + 1) * cLtwStep + 3 * cLtwStep ≤
-              (n * cCertCommRow W + (n + 1) * (W + 3) + (n + 1) + W * (2 * n + 7) + (W + 1) + 4) * cLtwStep := by
-            have hd1 : n * (cCertCommRow W * cLtwStep) = (n * cCertCommRow W) * cLtwStep := by ring
-            have hd2 : W * ((2 * n + 7) * cLtwStep) = (W * (2 * n + 7)) * cLtwStep := by ring
-            rw [hd1, hd2]
-            have hadd : (n * cCertCommRow W) * cLtwStep + (n + 1) * cLtwStep +
-                (n + 1) * (W + 3) * cLtwStep + (W * (2 * n + 7)) * cLtwStep +
-                (W + 1) * cLtwStep + 3 * cLtwStep =
-                (n * cCertCommRow W + (n + 1) + (n + 1) * (W + 3) + W * (2 * n + 7) + (W + 1) + 3) * cLtwStep := by ring
-            rw [hadd]
-            exact Nat.mul_le_mul_right _ (by omega)
-          have hmul1 :
-              n * (cCertCommRow W * cLtwStep) = (n * cCertCommRow W) * cLtwStep := by
-            rw [Nat.mul_assoc]
-          have hmul2 :
-              W * ((2 * n + 7) * cLtwStep) = (W * (2 * n + 7)) * cLtwStep := by
-            rw [Nat.mul_assoc]
-          have htot : (n * cCertCommRow W) * cLtwStep + (n + 1) * cLtwStep +
-              ((n + 1) * (W + 3)) * cLtwStep + (W * (2 * n + 7)) * cLtwStep +
-              (W + 1) * cLtwStep + 3 * cLtwStep + cLtwStep =
-              (n * cCertCommRow W + (n + 1) * (W + 3) + (n + 1) +
-                W * (2 * n + 7) + (W + 1) + 4) * cLtwStep := by ring
-          omega
-        symBound := by
-          have h1 := rowsEF.symBound
-          have h2 := rRowCong.symBound
-          have h2b : rRowCong.symDelta ≤ (cg.grid.toRowSum.elems.length + 1) * cRuleSym := hbRowCong.2
-          rw [WireGrid.toRowSum_elems, List.length_map, hRowLen] at h2b
-          have h3 := rComm.symBound
-          have h3b : rComm.symDelta ≤ (cg.grid.depth + 1) * ((W + 3) * cRuleSym) := hbComm.2
-          rw [hDepth] at h3b
-          have h4 := colsEF.symBound
-          have h5 := rColCong.symBound
-          have h5b : rColCong.symDelta ≤ (cg.grid.colTot.elems.length + 1) * cRuleSym := hbColCong.2
-          rw [ltwColTot_elems_of_valid hgv, List.length_map, cg.gridColsLen] at h5b
-          have h6 := rSymRow.w.symBound; have h6b := rSymRow.hy
-          have h7 := rT1.w.symBound; have h7b := rT1.hy
-          have h8 := rT2.w.symBound; have h8b := rT2.hy
-          have ha : (n + 1) * cRuleSym ≤ (n + 1) * cLtwSymM 41 := Nat.mul_le_mul_left _ cRuleSym_le_cLtw
-          have hb : (n + 1) * ((W + 3) * cRuleSym) ≤ (n + 1) * ((W + 3) * cLtwSymM 41) :=
-            Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ cRuleSym_le_cLtw)
-          have hc : (W + 1) * cRuleSym ≤ (W + 1) * cLtwSymM 41 := Nat.mul_le_mul_left _ cRuleSym_le_cLtw
-          have hmul : (n + 1) * ((W + 3) * cLtwSymM 41) = (n + 1) * (W + 3) * cLtwSymM 41 := by ring
-          dsimp only [cCertTransV]
-          have hid : n * (cCertCommRow W * cLtwSymM 41) + (n + 1) * cLtwSymM 41 +
-              (n + 1) * (W + 3) * cLtwSymM 41 + W * ((2 * n + 7) * cLtwSymM 41) +
-              (W + 1) * cLtwSymM 41 + 3 * cLtwSymM 41 ≤
-              (n * cCertCommRow W + (n + 1) * (W + 3) + (n + 1) + W * (2 * n + 7) + (W + 1) + 4) * cLtwSymM 41 := by
-            have hd1 : n * (cCertCommRow W * cLtwSymM 41) = (n * cCertCommRow W) * cLtwSymM 41 := by ring
-            have hd2 : W * ((2 * n + 7) * cLtwSymM 41) = (W * (2 * n + 7)) * cLtwSymM 41 := by ring
-            rw [hd1, hd2]
-            have hadd : (n * cCertCommRow W) * cLtwSymM 41 + (n + 1) * cLtwSymM 41 +
-                (n + 1) * (W + 3) * cLtwSymM 41 + (W * (2 * n + 7)) * cLtwSymM 41 +
-                (W + 1) * cLtwSymM 41 + 3 * cLtwSymM 41 =
-                (n * cCertCommRow W + (n + 1) + (n + 1) * (W + 3) +
-                  W * (2 * n + 7) + (W + 1) + 3) * cLtwSymM 41 := by ring
-            rw [hadd]
-            exact Nat.mul_le_mul_right _ (by omega)
-          have hmul1 :
-              n * (cCertCommRow W * cLtwSymM 41) = (n * cCertCommRow W) * cLtwSymM 41 := by
-            rw [Nat.mul_assoc]
-          have hmul2 :
-              W * ((2 * n + 7) * cLtwSymM 41) = (W * (2 * n + 7)) * cLtwSymM 41 := by
-            rw [Nat.mul_assoc]
-          have htot : (n * cCertCommRow W) * cLtwSymM 41 + (n + 1) * cLtwSymM 41 +
-              ((n + 1) * (W + 3)) * cLtwSymM 41 + (W * (2 * n + 7)) * cLtwSymM 41 +
-              (W + 1) * cLtwSymM 41 + 3 * cLtwSymM 41 + cLtwSymM 41 =
-              (n * cCertCommRow W + (n + 1) * (W + 3) + (n + 1) +
-                W * (2 * n + 7) + (W + 1) + 4) * cLtwSymM 41 := by ring
-          omega }
+        stepsBound := cvCertTransV_bound_le rowsEF.stepsBound rRowCong.stepsBound
+          (by simpa only [WireGrid.toRowSum_elems, List.length_map, hRowLen] using hbRowCong.1)
+          rComm.stepsBound (by simpa only [hDepth] using hbComm.1) colsEF.stepsBound rColCong.stepsBound
+          (by simpa only [ltwColTot_elems_of_valid hgv, List.length_map, cg.gridColsLen] using hbColCong.1)
+          (le_trans rSymRow.w.stepsBound (Nat.add_le_add_left rSymRow.hs _))
+          (le_trans rT1.w.stepsBound (Nat.add_le_add_left rT1.hs _))
+          (le_trans rT2.w.stepsBound (Nat.add_le_add_left rT2.hs _)) cRuleStep_le_cLtw
+        symBound := cvCertTransV_bound_le rowsEF.symBound rRowCong.symBound
+          (by simpa only [WireGrid.toRowSum_elems, List.length_map, hRowLen] using hbRowCong.2)
+          rComm.symBound (by simpa only [hDepth] using hbComm.2) colsEF.symBound rColCong.symBound
+          (by simpa only [ltwColTot_elems_of_valid hgv, List.length_map, cg.gridColsLen] using hbColCong.2)
+          (le_trans rSymRow.w.symBound (Nat.add_le_add_left rSymRow.hy _))
+          (le_trans rT1.w.symBound (Nat.add_le_add_left rT1.hy _))
+          (le_trans rT2.w.symBound (Nat.add_le_add_left rT2.hy _)) cRuleSym_le_cLtw }
     hs := le_rfl
     hy := le_rfl }
 
@@ -2156,6 +2096,25 @@ termination_by t _ => t
 def cVerifyHomogNCABP (n d W : Nat) : Nat :=
   W * (2 * W + 3) + d * (W * cCertTransV n W) + (6 * W * W + 13 * W + 10)
 
+private lemma cvVerifyHomog_bound_le {a0 a1 a2 a3 a4 a5 d3 d4 n d W K cR : Nat}
+    (h1 : a1 ≤ a0 + (W * (2 * W + 3) + d * (W * cCertTransV n W)) * K)
+    (h2 : a2 ≤ a1 + W * K) (h3 : a3 ≤ a2 + d3) (hd3 : d3 ≤ (2 * W + 1) * cR)
+    (h4 : a4 ≤ a3 + d4) (hd4 : d4 ≤ (6 * W * W + 7 * W + 3 * W + 7) * cR)
+    (h5 : a5 ≤ a4 + K) (hcR : cR ≤ K) :
+    a5 ≤ a0 + cVerifyHomogNCABP n d W * K := by
+  have hsc1 : (2 * W + 1) * cR ≤ (2 * W + 1) * K := Nat.mul_le_mul_left _ hcR
+  have hsc2 : (6 * W * W + 7 * W + 3 * W + 7) * cR ≤ (6 * W * W + 10 * W + 7) * K := by
+    calc _ = (6 * W * W + 10 * W + 7) * cR := by ring
+      _ ≤ (6 * W * W + 10 * W + 7) * K := Nat.mul_le_mul_left _ hcR
+  have htot : (W * (2 * W + 3) + d * (W * cCertTransV n W)) * K + W * K + (2 * W + 1) * K +
+      (6 * W * W + 10 * W + 7) * K + K ≤ cVerifyHomogNCABP n d W * K := by
+    dsimp only [cVerifyHomogNCABP]
+    have heq : (W * (2 * W + 3) + d * (W * cCertTransV n W)) * K + W * K + (2 * W + 1) * K +
+        (6 * W * W + 10 * W + 7) * K + K =
+        (W * (2 * W + 3) + d * (W * cCertTransV n W) + (6 * W * W + 13 * W + 9)) * K := by ring
+    rw [heq]; exact Nat.mul_le_mul_right K (by omega)
+  omega
+
 /-- Verify `hw.outWire ↔ varAt w0` in `EF` from a valid `RazShpilkaZeroCert A`. -/
 noncomputable def efVerifyHomogNCABPZero {n d W ext0 : Nat} {hyps : List (FregeFormula n)}
     {oldDefs : List (FregeFormula (n + ext0))} {c : CircBuilder (n + ext0)}
@@ -2215,60 +2174,12 @@ noncomputable def efVerifyHomogNCABPZero {n d W ext0 : Nat} {hyps : List (FregeF
     preserve := fun h => rTr.w.preserve (rZ.preserve (rDot.preserve (loopY.preserve (loopD.preserve h))))
     stepDelta := cVerifyHomogNCABP n d W * cLtwStep
     symDelta := cVerifyHomogNCABP n d W * cLtwSymM 41
-    stepsBound := by
-      have h1 := loopD.stepsBound
-      have h2 := loopY.stepsBound
-      have h3 := rDot.stepsBound
-      have h3b : rDot.stepDelta ≤ (2 * (finList (hw.sWires d le_rfl)).length + 1) * cRuleStep := hbDot.1
-      rw [finList_length] at h3b
-      have h4 := rZ.stepsBound
-      have h4b : rZ.stepDelta ≤ (6 * W * W + 7 * W + 3 * W + 7) * cRuleStep := hbZ.1
-      have h5 := rTr.w.stepsBound; have h5b := rTr.hs
-      have hsc1 : (2 * W + 1) * cRuleStep ≤ (2 * W + 1) * cLtwStep := Nat.mul_le_mul_left _ cRuleStep_le_cLtw
-      have hsc2 : (6 * W * W + 7 * W + 3 * W + 7) * cRuleStep ≤ (6 * W * W + 10 * W + 7) * cLtwStep := by
-        calc (6 * W * W + 7 * W + 3 * W + 7) * cRuleStep = (6 * W * W + 10 * W + 7) * cRuleStep := by ring
-          _ ≤ (6 * W * W + 10 * W + 7) * cLtwStep := Nat.mul_le_mul_left _ cRuleStep_le_cLtw
-      dsimp only [cVerifyHomogNCABP]
-      have hid : (W * (2 * W + 3) + d * (W * cCertTransV n W)) * cLtwStep + W * cLtwStep +
-          (2 * W + 1) * cLtwStep + (6 * W * W + 10 * W + 7) * cLtwStep + cLtwStep ≤
-          (W * (2 * W + 3) + d * (W * cCertTransV n W) + (6 * W * W + 13 * W + 10)) * cLtwStep := by
-        have hsum : (W * (2 * W + 3) + d * (W * cCertTransV n W)) * cLtwStep + W * cLtwStep +
-            (2 * W + 1) * cLtwStep + (6 * W * W + 10 * W + 7) * cLtwStep + cLtwStep =
-            (W * (2 * W + 3) + d * (W * cCertTransV n W) + (6 * W * W + 13 * W + 9)) * cLtwStep := by ring
-        rw [hsum]; exact Nat.mul_le_mul_right _ (by omega)
-      have htot : (W * (2 * W + 3) + d * (W * cCertTransV n W)) * cLtwStep +
-          W * cLtwStep + (2 * W + 1) * cLtwStep + (6 * W * W + 10 * W + 7) * cLtwStep +
-          cLtwStep + cLtwStep =
-          (W * (2 * W + 3) + d * (W * cCertTransV n W) +
-            (6 * W * W + 13 * W + 10)) * cLtwStep := by ring
-      omega
-    symBound := by
-      have h1 := loopD.symBound
-      have h2 := loopY.symBound
-      have h3 := rDot.symBound
-      have h3b : rDot.symDelta ≤ (2 * (finList (hw.sWires d le_rfl)).length + 1) * cRuleSym := hbDot.2
-      rw [finList_length] at h3b
-      have h4 := rZ.symBound
-      have h4b : rZ.symDelta ≤ (6 * W * W + 7 * W + 3 * W + 7) * cRuleSym := hbZ.2
-      have h5 := rTr.w.symBound; have h5b := rTr.hy
-      have hsc1 : (2 * W + 1) * cRuleSym ≤ (2 * W + 1) * cLtwSymM 41 := Nat.mul_le_mul_left _ cRuleSym_le_cLtw
-      have hsc2 : (6 * W * W + 7 * W + 3 * W + 7) * cRuleSym ≤ (6 * W * W + 10 * W + 7) * cLtwSymM 41 := by
-        calc (6 * W * W + 7 * W + 3 * W + 7) * cRuleSym = (6 * W * W + 10 * W + 7) * cRuleSym := by ring
-          _ ≤ (6 * W * W + 10 * W + 7) * cLtwSymM 41 := Nat.mul_le_mul_left _ cRuleSym_le_cLtw
-      dsimp only [cVerifyHomogNCABP]
-      have hid : (W * (2 * W + 3) + d * (W * cCertTransV n W)) * cLtwSymM 41 + W * cLtwSymM 41 +
-          (2 * W + 1) * cLtwSymM 41 + (6 * W * W + 10 * W + 7) * cLtwSymM 41 + cLtwSymM 41 ≤
-          (W * (2 * W + 3) + d * (W * cCertTransV n W) + (6 * W * W + 13 * W + 10)) * cLtwSymM 41 := by
-        have hsum : (W * (2 * W + 3) + d * (W * cCertTransV n W)) * cLtwSymM 41 + W * cLtwSymM 41 +
-            (2 * W + 1) * cLtwSymM 41 + (6 * W * W + 10 * W + 7) * cLtwSymM 41 + cLtwSymM 41 =
-            (W * (2 * W + 3) + d * (W * cCertTransV n W) + (6 * W * W + 13 * W + 9)) * cLtwSymM 41 := by ring
-        rw [hsum]; exact Nat.mul_le_mul_right _ (by omega)
-      have htot : (W * (2 * W + 3) + d * (W * cCertTransV n W)) * cLtwSymM 41 +
-          W * cLtwSymM 41 + (2 * W + 1) * cLtwSymM 41 + (6 * W * W + 10 * W + 7) * cLtwSymM 41 +
-          cLtwSymM 41 + cLtwSymM 41 =
-          (W * (2 * W + 3) + d * (W * cCertTransV n W) +
-            (6 * W * W + 13 * W + 10)) * cLtwSymM 41 := by ring
-      omega }
+    stepsBound := cvVerifyHomog_bound_le loopD.stepsBound loopY.stepsBound rDot.stepsBound
+      (by simpa only [finList_length] using hbDot.1) rZ.stepsBound hbZ.1
+      (le_trans rTr.w.stepsBound (Nat.add_le_add_left rTr.hs _)) cRuleStep_le_cLtw
+    symBound := cvVerifyHomog_bound_le loopD.symBound loopY.symBound rDot.symBound
+      (by simpa only [finList_length] using hbDot.2) rZ.symBound hbZ.2
+      (le_trans rTr.w.symBound (Nat.add_le_add_left rTr.hy _)) cRuleSym_le_cLtw }
 
 /-- Step and symbol bounds for `efVerifyHomogNCABPZero`. -/
 theorem efVerifyHomogNCABPZero_bounds {n d W ext0 : Nat} {hyps : List (FregeFormula n)}
@@ -2297,40 +2208,46 @@ theorem cVerifyHomogNCABP_mono_d {n d₁ d₂ W : Nat} (hd : d₁ ≤ d₂) :
 theorem cVerifyHomogNCABP_poly_le (n d W : Nat) :
     cVerifyHomogNCABP n d W ≤ 100 * (n + 1) * (d + 1) * (W + 1) ^ 3 := by
   dsimp only [cVerifyHomogNCABP, cCertTransV, cCertCommRow]
-  have hW2 : (W + 1) ^ 2 = W * W + 2 * W + 1 := by ring
-  have hW3 : (W + 1) ^ 3 = W * W * W + 3 * W * W + 3 * W + 1 := by ring
-  have h1a : W * (2 * W + 3) + (6 * W * W + 13 * W + 10) ≤ 10 * (W + 1) ^ 3 := by
-    rw [hW3]; nlinarith
+  have hW1 : 1 ≤ W + 1 := Nat.succ_pos W
   have hnd : 1 ≤ (n + 1) * (d + 1) := Nat.mul_pos (Nat.succ_pos n) (Nat.succ_pos d)
-  have h1b : W * (2 * W + 3) + (6 * W * W + 13 * W + 10) ≤
-      10 * (n + 1) * (d + 1) * (W + 1) ^ 3 := by
-    calc W * (2 * W + 3) + (6 * W * W + 13 * W + 10)
-        ≤ 10 * (W + 1) ^ 3 := h1a
-      _ = 10 * (W + 1) ^ 3 * 1 := (Nat.mul_one _).symm
-      _ ≤ 10 * (W + 1) ^ 3 * ((n + 1) * (d + 1)) := Nat.mul_le_mul_left _ hnd
-      _ = 10 * (n + 1) * (d + 1) * (W + 1) ^ 3 := by ring
-  have ha : 12 * W * W + 25 * W + 25 ≤ 25 * (W + 1) ^ 2 := by rw [hW2]; nlinarith
-  have han : n * (12 * W * W + 25 * W + 25) ≤ 25 * (n + 1) * (W + 1) ^ 2 := by
-    calc n * (12 * W * W + 25 * W + 25)
-        ≤ (n + 1) * (25 * (W + 1) ^ 2) := Nat.mul_le_mul (Nat.le_succ n) ha
-      _ = 25 * (n + 1) * (W + 1) ^ 2 := by ring
-  have hb : (n + 1) * (W + 3) + (n + 1) + W * (2 * n + 7) + (W + 1) + 4 ≤
-      15 * (n + 1) * (W + 1) ^ 2 := by rw [hW2]; nlinarith
+  let K2 := (n + 1) * (W + 1) ^ 2
+  let K3 := (n + 1) * (d + 1) * (W + 1) ^ 3
+  have h1a : W * (2 * W + 3) + (6 * W * W + 13 * W + 10) ≤ 10 * (W + 1) ^ 2 := by
+    have : W * (2 * W + 3) + (6 * W * W + 13 * W + 10) = 8 * (W * W) + 16 * W + 10 := by ring
+    rw [this]; exact cvQuadTight_le (by decide) (by decide) (by decide)
+  have h1b : W * (2 * W + 3) + (6 * W * W + 13 * W + 10) ≤ 10 * K3 := calc
+    _ ≤ 10 * (W + 1) ^ 2 := h1a
+    _ = 10 * (1 * (W + 1) ^ 2 * 1) := by ring
+    _ ≤ 10 * ((n + 1) * (d + 1) * (W + 1) ^ 2 * (W + 1)) :=
+        Nat.mul_le_mul_left 10 (Nat.mul_le_mul (Nat.mul_le_mul_right _ hnd) hW1)
+    _ = 10 * K3 := by dsimp only [K3]; ring
+  have ha : 12 * W * W + 25 * W + 25 ≤ 25 * (W + 1) ^ 2 := by
+    rw [Nat.mul_assoc 12]; exact cvQuadTight_le (by decide) (by decide) (by decide)
+  have han : n * (12 * W * W + 25 * W + 25) ≤ 25 * K2 := calc
+    _ ≤ (n + 1) * (25 * (W + 1) ^ 2) := Nat.mul_le_mul (Nat.le_succ n) ha
+    _ = 25 * K2 := by dsimp only [K2]; ring
+  have hb : (n + 1) * (W + 3) + (n + 1) + W * (2 * n + 7) + (W + 1) + 4 ≤ 9 * K2 := by
+    have h2n : 2 * n + 7 ≤ 7 * (n + 1) := by omega
+    have h4n : 4 ≤ 4 * (n + 1) := Nat.le_mul_of_pos_right 4 (Nat.succ_pos n)
+    have hW1n : W + 1 ≤ (n + 1) * (W + 1) := Nat.le_mul_of_pos_left _ (Nat.succ_pos n)
+    have hb1 : (n + 1) * (W + 3) + (n + 1) + W * (2 * n + 7) + (W + 1) + 4 ≤
+        9 * (n + 1) * (W + 1) := by
+      calc _ ≤ (n + 1) * (W + 3) + (n + 1) + W * (7 * (n + 1)) + (n + 1) * (W + 1) + 4 * (n + 1) :=
+            Nat.add_le_add (Nat.add_le_add (Nat.add_le_add_left (Nat.mul_le_mul_left W h2n) _) hW1n) h4n
+        _ = 9 * (n + 1) * (W + 1) := by ring
+    exact le_trans hb1 (calc 9 * (n + 1) * (W + 1) = 9 * (n + 1) * (W + 1) * 1 := by ring
+      _ ≤ 9 * (n + 1) * (W + 1) * (W + 1) := Nat.mul_le_mul_left _ hW1
+      _ = 9 * K2 := by dsimp only [K2]; ring)
   have hc : n * (12 * W * W + 25 * W + 25) + (n + 1) * (W + 3) + (n + 1) +
-      W * (2 * n + 7) + (W + 1) + 4 ≤ 40 * (n + 1) * (W + 1) ^ 2 := by linarith
-  have hd0 : W * (n * (12 * W * W + 25 * W + 25) + (n + 1) * (W + 3) + (n + 1) +
-      W * (2 * n + 7) + (W + 1) + 4) ≤ 40 * (n + 1) * (W + 1) ^ 3 := by
-    calc W * (n * (12 * W * W + 25 * W + 25) + (n + 1) * (W + 3) + (n + 1) +
-          W * (2 * n + 7) + (W + 1) + 4)
-        ≤ (W + 1) * (40 * (n + 1) * (W + 1) ^ 2) := Nat.mul_le_mul (Nat.le_succ W) hc
-      _ = 40 * (n + 1) * (W + 1) ^ 3 := by ring
+      W * (2 * n + 7) + (W + 1) + 4 ≤ 34 * K2 := by omega
   have h2 : d * (W * (n * (12 * W * W + 25 * W + 25) + (n + 1) * (W + 3) + (n + 1) +
-      W * (2 * n + 7) + (W + 1) + 4)) ≤ 40 * (n + 1) * (d + 1) * (W + 1) ^ 3 := by
-    calc d * (W * (n * (12 * W * W + 25 * W + 25) + (n + 1) * (W + 3) + (n + 1) +
-          W * (2 * n + 7) + (W + 1) + 4))
-        ≤ (d + 1) * (40 * (n + 1) * (W + 1) ^ 3) := Nat.mul_le_mul (Nat.le_succ d) hd0
-      _ = 40 * (n + 1) * (d + 1) * (W + 1) ^ 3 := by ring
-  linarith
+      W * (2 * n + 7) + (W + 1) + 4)) ≤ 34 * K3 := calc
+    _ ≤ (d + 1) * ((W + 1) * (34 * K2)) :=
+        Nat.mul_le_mul (Nat.le_succ d) (Nat.mul_le_mul (Nat.le_succ W) hc)
+    _ = 34 * K3 := by dsimp only [K2, K3]; ring
+  have hgoal : W * (2 * W + 3) + d * (W * (n * (12 * W * W + 25 * W + 25) + (n + 1) * (W + 3) +
+      (n + 1) + W * (2 * n + 7) + (W + 1) + 4)) + (6 * W * W + 13 * W + 10) ≤ 100 * K3 := by omega
+  simpa only [K3, Nat.mul_assoc] using hgoal
 
 /-- Cubic-in-width polynomial gate bound for `CircCertVerifyRes`. -/
 theorem circCertVerify_gates_poly_le {N₀ n d W : Nat}
@@ -2341,70 +2258,65 @@ theorem circCertVerify_gates_poly_le {N₀ n d W : Nat}
     cv.cOut.gates.length ≤ hw.cOut.gates.length + 50 * (n + 1) * (d + 1) * (W + 1) ^ 3 := by
   have hg := cv.gatesBound
   dsimp only [certTransLayerGates] at hg
-  have hW2 : (W + 1) ^ 2 = W * W + 2 * W + 1 := by ring
-  have hW3 : (W + 1) ^ 3 = W * W * W + 3 * W * W + 3 * W + 1 := by ring
-  have hinner : 2 * (W * (4 * W + 5) + 3 * W + 2) ≤ 18 * (W + 1) ^ 2 := by rw [hW2]; nlinarith
+  have hW1 : 1 ≤ W + 1 := Nat.succ_pos W
+  have hW2 : W + 1 ≤ (W + 1) ^ 2 := Nat.le_self_pow (by decide) _
+  have hnd : 1 ≤ (n + 1) * (d + 1) := Nat.mul_pos (Nat.succ_pos n) (Nat.succ_pos d)
+  let L3 := (n + 1) * (W + 1) ^ 3
+  let U := (n + 1) * (d + 1) * (W + 1) ^ 3
   have h1a : W * (2 * (W * (4 * W + 5) + 3 * W + 2)) ≤ 18 * (W + 1) ^ 3 := by
-    calc W * (2 * (W * (4 * W + 5) + 3 * W + 2))
-        ≤ (W + 1) * (18 * (W + 1) ^ 2) := Nat.mul_le_mul (Nat.le_succ W) hinner
+    have hinner : 2 * (W * (4 * W + 5) + 3 * W + 2) ≤ 18 * (W + 1) ^ 2 := by
+      have : 2 * (W * (4 * W + 5) + 3 * W + 2) = 8 * (W * W) + 16 * W + 4 := by ring
+      rw [this]; exact cvQuadTight_le (by decide) (by decide) (by decide)
+    calc _ ≤ (W + 1) * (18 * (W + 1) ^ 2) := Nat.mul_le_mul (Nat.le_succ W) hinner
       _ = 18 * (W + 1) ^ 3 := by ring
-  have h1b : n * (W * (2 * (W * (4 * W + 5) + 3 * W + 2))) ≤ 18 * (n + 1) * (W + 1) ^ 3 := by
-    calc n * (W * (2 * (W * (4 * W + 5) + 3 * W + 2)))
-        ≤ (n + 1) * (18 * (W + 1) ^ 3) := Nat.mul_le_mul (Nat.le_succ n) h1a
-      _ = 18 * (n + 1) * (W + 1) ^ 3 := by ring
-  have h1c : W * (n * W + (n + 1) * (3 * W + 1)) ≤ 4 * (n + 1) * (W + 1) ^ 3 := by
-    have hnW : n * W + (n + 1) * (3 * W + 1) ≤ 4 * (n + 1) * (W + 1) ^ 2 := by rw [hW2]; nlinarith
-    calc W * (n * W + (n + 1) * (3 * W + 1))
-        ≤ (W + 1) * (4 * (n + 1) * (W + 1) ^ 2) := Nat.mul_le_mul (Nat.le_succ W) hnW
-      _ = 4 * (n + 1) * (W + 1) ^ 3 := by ring
-  have h2a : W * (3 * W + 1) ≤ 4 * (W + 1) ^ 3 := by rw [hW3]; nlinarith
-  have h2b : n * (W * (3 * W + 1)) ≤ 4 * (n + 1) * (W + 1) ^ 3 := by
-    calc n * (W * (3 * W + 1))
-        ≤ (n + 1) * (4 * (W + 1) ^ 3) := Nat.mul_le_mul (Nat.le_succ n) h2a
-      _ = 4 * (n + 1) * (W + 1) ^ 3 := by ring
-  have h2c : W * (3 * n + 1) ≤ 3 * (n + 1) * (W + 1) ^ 3 := by
-    calc W * (3 * n + 1)
-        ≤ (W + 1) * (3 * (n + 1)) := Nat.mul_le_mul (Nat.le_succ W) (by omega)
-      _ = 3 * (n + 1) * (W + 1) := by ring
-      _ ≤ 3 * (n + 1) * (W + 1) ^ 3 :=
-          Nat.mul_le_mul_left _ (by rw [hW3]; nlinarith)
+  have h1b : n * (W * (2 * (W * (4 * W + 5) + 3 * W + 2))) ≤ 18 * L3 := calc
+    _ ≤ (n + 1) * (18 * (W + 1) ^ 3) := Nat.mul_le_mul (Nat.le_succ n) h1a
+    _ = 18 * L3 := by dsimp only [L3]; ring
+  have h1c : W * (n * W + (n + 1) * (3 * W + 1)) ≤ 4 * L3 := by
+    have hnW : n * W + (n + 1) * (3 * W + 1) ≤ 4 * (n + 1) * (W + 1) ^ 2 := calc
+      _ ≤ (n + 1) * W + (n + 1) * (3 * W + 1) :=
+          Nat.add_le_add_right (Nat.mul_le_mul_right W (Nat.le_succ n)) _
+      _ ≤ 4 * (n + 1) * (W + 1) := by have : 4 * (n + 1) * (W + 1) = (n + 1) * (4 * W + 4) := by ring
+                                      rw [← Nat.mul_add, this]; exact Nat.mul_le_mul_left _ (by omega)
+      _ ≤ 4 * (n + 1) * (W + 1) ^ 2 := Nat.mul_le_mul_left _ hW2
+    calc _ ≤ (W + 1) * (4 * (n + 1) * (W + 1) ^ 2) := Nat.mul_le_mul (Nat.le_succ W) hnW
+      _ = 4 * L3 := by dsimp only [L3]; ring
+  have h2a : W * (3 * W + 1) ≤ 4 * (W + 1) ^ 3 := by
+    have hq : W * (3 * W + 1) ≤ 4 * (W + 1) ^ 2 := by
+      have : W * (3 * W + 1) = 3 * (W * W) + 1 * W + 0 := by ring
+      rw [this]; exact cvQuadTight_le (by decide) (by decide) (by decide)
+    calc _ ≤ 4 * (W + 1) ^ 2 * 1 := by simpa using hq
+      _ ≤ 4 * (W + 1) ^ 2 * (W + 1) := Nat.mul_le_mul_left _ hW1
+      _ = 4 * (W + 1) ^ 3 := by ring
+  have h2b : n * (W * (3 * W + 1)) ≤ 4 * L3 := calc
+    _ ≤ (n + 1) * (4 * (W + 1) ^ 3) := Nat.mul_le_mul (Nat.le_succ n) h2a
+    _ = 4 * L3 := by dsimp only [L3]; ring
+  have h2c : W * (3 * n + 1) ≤ 3 * L3 := calc
+    _ ≤ (W + 1) * (3 * (n + 1)) := Nat.mul_le_mul (Nat.le_succ W) (by omega)
+    _ ≤ (W + 1) ^ 3 * (3 * (n + 1)) := Nat.mul_le_mul_right _ (Nat.le_self_pow (by decide) _)
+    _ = 3 * L3 := by dsimp only [L3]; ring
   have hlayer : n * (W * (3 * W + 1)) + W * (3 * n + 1) +
       (n * (W * (2 * (W * (4 * W + 5) + 3 * W + 2))) + W * (n * W + (n + 1) * (3 * W + 1))) ≤
-      29 * ((n + 1) * (W + 1) ^ 3) := by
-    have h1b' : n * (W * (2 * (W * (4 * W + 5) + 3 * W + 2))) ≤ 18 * ((n + 1) * (W + 1) ^ 3) := by
-      simpa only [mul_assoc] using h1b
-    have h1c' : W * (n * W + (n + 1) * (3 * W + 1)) ≤ 4 * ((n + 1) * (W + 1) ^ 3) := by
-      simpa only [mul_assoc] using h1c
-    have h2b' : n * (W * (3 * W + 1)) ≤ 4 * ((n + 1) * (W + 1) ^ 3) := by
-      simpa only [mul_assoc] using h2b
-    have h2c' : W * (3 * n + 1) ≤ 3 * ((n + 1) * (W + 1) ^ 3) := by
-      simpa only [mul_assoc] using h2c
-    linarith
+      29 * L3 := by omega
   have hdlayer : d * (n * (W * (3 * W + 1)) + W * (3 * n + 1) +
       (n * (W * (2 * (W * (4 * W + 5) + 3 * W + 2))) + W * (n * W + (n + 1) * (3 * W + 1)))) ≤
-      29 * ((n + 1) * (d + 1) * (W + 1) ^ 3) := by
-    calc d * (n * (W * (3 * W + 1)) + W * (3 * n + 1) +
-          (n * (W * (2 * (W * (4 * W + 5) + 3 * W + 2))) + W * (n * W + (n + 1) * (3 * W + 1))))
-        ≤ (d + 1) * (29 * ((n + 1) * (W + 1) ^ 3)) := Nat.mul_le_mul (Nat.le_succ d) hlayer
-      _ = 29 * ((n + 1) * (d + 1) * (W + 1) ^ 3) := by ring
-  have h3 : (d + 1) * (W * (3 * W + 1)) ≤ 4 * ((n + 1) * (d + 1) * (W + 1) ^ 3) := by
-    calc (d + 1) * (W * (3 * W + 1))
-        ≤ (d + 1) * (4 * (W + 1) ^ 3) := Nat.mul_le_mul_left _ h2a
-      _ = (d + 1) * (4 * (W + 1) ^ 3) * 1 := (Nat.mul_one _).symm
-      _ ≤ (d + 1) * (4 * (W + 1) ^ 3) * (n + 1) := Nat.mul_le_mul_left _ (Nat.succ_pos n)
-      _ = 4 * ((n + 1) * (d + 1) * (W + 1) ^ 3) := by ring
-  have h4a : W * (4 * W + 5) + 3 * W + 2 ≤ 9 * (W + 1) ^ 3 := by rw [hW3]; nlinarith
-  have hnd : 1 ≤ (n + 1) * (d + 1) := Nat.mul_pos (Nat.succ_pos n) (Nat.succ_pos d)
-  have h4 : W * (4 * W + 5) + 3 * W + 2 ≤ 9 * ((n + 1) * (d + 1) * (W + 1) ^ 3) := by
-    calc W * (4 * W + 5) + 3 * W + 2
-        ≤ 9 * (W + 1) ^ 3 := h4a
-      _ = 9 * (W + 1) ^ 3 * 1 := (Nat.mul_one _).symm
-      _ ≤ 9 * (W + 1) ^ 3 * ((n + 1) * (d + 1)) := Nat.mul_le_mul_left _ hnd
-      _ = 9 * ((n + 1) * (d + 1) * (W + 1) ^ 3) := by ring
-  calc cv.cOut.gates.length
-      ≤ hw.cOut.gates.length + 42 * ((n + 1) * (d + 1) * (W + 1) ^ 3) := by linarith
-    _ ≤ hw.cOut.gates.length + 50 * ((n + 1) * (d + 1) * (W + 1) ^ 3) := by omega
-    _ = hw.cOut.gates.length + 50 * (n + 1) * (d + 1) * (W + 1) ^ 3 := by ring
+      29 * U := calc
+    _ ≤ (d + 1) * (29 * L3) := Nat.mul_le_mul (Nat.le_succ d) hlayer
+    _ = 29 * U := by dsimp only [L3, U]; ring
+  have h3 : (d + 1) * (W * (3 * W + 1)) ≤ 4 * U := calc
+    _ ≤ (d + 1) * (4 * (W + 1) ^ 3) * 1 := by simpa using Nat.mul_le_mul_left (d + 1) h2a
+    _ ≤ (d + 1) * (4 * (W + 1) ^ 3) * (n + 1) := Nat.mul_le_mul_left _ (Nat.succ_pos n)
+    _ = 4 * U := by dsimp only [U]; ring
+  have h4a : W * (4 * W + 5) + 3 * W + 2 ≤ 9 * (W + 1) ^ 2 := by
+    have : W * (4 * W + 5) + 3 * W + 2 = 4 * (W * W) + 8 * W + 2 := by ring
+    rw [this]; exact cvQuadTight_le (by decide) (by decide) (by decide)
+  have h4 : W * (4 * W + 5) + 3 * W + 2 ≤ 9 * U := calc
+    _ ≤ 9 * ((W + 1) ^ 2 * 1 * 1) := by simpa using h4a
+    _ ≤ 9 * ((W + 1) ^ 2 * (W + 1) * ((n + 1) * (d + 1))) :=
+        Nat.mul_le_mul_left 9 (Nat.mul_le_mul (Nat.mul_le_mul_left _ hW1) hnd)
+    _ = 9 * U := by dsimp only [U]; ring
+  have hgoal : cv.cOut.gates.length ≤ hw.cOut.gates.length + 50 * U := by omega
+  simpa only [U, Nat.mul_assoc] using hgoal
 
 end CertVerifier
 

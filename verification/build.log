@@ -1,11 +1,37 @@
-ℹ [4469/4528] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [4452/4546] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
   [apply] rwa [upd_ne _ _ rfl]
-✔ [4532/4538] Built PNP.MorgensternBoundedCoeffLinearLB (6.3s)
-✔ [4533/4538] Built PNP.BaurStrassenReverseGradientCore (12s)
-✔ [4534/4538] Built PNP.StrassenDegreeGeometrySuperlinearLB (26s)
-✔ [4535/4538] Built PNP.AlgebraicGradientAndSuperlinearAtlas (5.1s)
-✔ [4536/4538] Built PNP (5.0s)
-ℹ [4537/4538] Built PNP.AxiomAudit (237s)
-info: PNP/AxiomAudit.lean:1080:0: AXIOM_AUDIT_OK declarations=452590 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (4538 jobs).
+✔ [4514/4546] Built PNP.ParameterizedProofSystemsCore (8.9s)
+✔ [4515/4546] Built PNP.S12ToG1StarPV1Axioms (16s)
+✔ [4516/4546] Built PNP.LiTzameretWangCertVerify (19s)
+✔ [4517/4546] Built PNP.S12ToG1StarBasicAxioms (14s)
+✔ [4518/4546] Built PNP.DantchevMartinRhodesWeightedGameLB (23s)
+✔ [4519/4546] Built PNP.AlgebraicPebblingSpaceCore (45s)
+✔ [4520/4546] Built PNP.S12ToG1StarBussBasic (16s)
+✔ [4521/4546] Built PNP.BeyersdorffGalesiLauriaCliqueDPLLLB (15s)
+✔ [4522/4546] Built PNP.ParameterizedProofComplexityAtlas (5.2s)
+✔ [4523/4546] Built PNP.LiTzameretWangEABPBridge (43s)
+✔ [4524/4546] Built PNP.S12ToG1StarBussAxioms (27s)
+✔ [4525/4546] Built PNP.NullstellensatzSpaceDegreeTradeoff (31s)
+✔ [4526/4546] Built PNP.PCRSizeSpaceTradeoffAllFields (7.2s)
+✔ [4527/4546] Built PNP.AlgebraicProofSpaceTradeoffAtlas (4.0s)
+✔ [4528/4546] Built PNP.LiTzameretWangFormulaVerify (28s)
+✔ [4529/4546] Built PNP.S12ToG1StarBussOrder (24s)
+✔ [4530/4546] Built PNP.LiTzameretWangEquivalenceAtlas (16s)
+✔ [4531/4546] Built PNP.S12ToG1StarBussComplete (20s)
+✔ [4532/4546] Built PNP.S12ToG1StarSubstAndQuant (30s)
+✔ [4533/4546] Built PNP.S12ToG1StarSubstCongr (14s)
+✔ [4534/4546] Built PNP.S12ToG1StarSubstEquiv (8.7s)
+✔ [4535/4546] Built PNP.S12ToG1StarCompiler (19s)
+✔ [4536/4546] Built PNP.S12ToEFBridge (9.8s)
+✔ [4537/4546] Built PNP.T12ToG1BitNot (18s)
+✔ [4538/4546] Built PNP.T12ToG1LRNEval (11s)
+✔ [4539/4546] Built PNP.T12ToG1BitNotEval (40s)
+✔ [4540/4546] Built PNP.T12ToG1BitNotStep (16s)
+✔ [4541/4546] Built PNP.T12ToG1Core (12s)
+✔ [4542/4546] Built PNP.T12ToG1Ind (33s)
+✔ [4543/4546] Built PNP.S12AndT12ToGProofCompiler (36s)
+✔ [4544/4546] Built PNP (4.7s)
+ℹ [4545/4546] Built PNP.AxiomAudit (239s)
+info: PNP/AxiomAudit.lean:1088:0: AXIOM_AUDIT_OK declarations=456247 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (4546 jobs).

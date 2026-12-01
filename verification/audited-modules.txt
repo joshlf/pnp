@@ -39,8 +39,10 @@ PNP.AlgebraicNaturalProofsBarrier
 PNP.AlgebraicNaturalProofsCore
 PNP.AlgebraicNisanWigdersonHSG
 PNP.AlgebraicPCRVerifier
+PNP.AlgebraicPebblingSpaceCore
 PNP.AlgebraicProofCore
 PNP.AlgebraicProofSimulations
+PNP.AlgebraicProofSpaceTradeoffAtlas
 PNP.AlgebraicProofVerifiers
 PNP.AlgebraicVsSemiAlgebraicSpaceAtlas
 PNP.AlgebrizationBarrier
@@ -112,6 +114,7 @@ PNP.BellantoniCookFPCharacterization
 PNP.BellantoniCookSafeRecCore
 PNP.BerkholzResolutionWidthHardness
 PNP.BerkowitzNC2DeterminantCore
+PNP.BeyersdorffGalesiLauriaCliqueDPLLLB
 PNP.BinaryAssignmentEnumeration
 PNP.BinaryBlock
 PNP.BinaryBooleanize
@@ -331,6 +334,7 @@ PNP.CuttingPlanesWordArith
 PNP.DAGResolutionVerifier
 PNP.DAGResolutionWidthSize
 PNP.DAGResolutionWordCore
+PNP.DantchevMartinRhodesWeightedGameLB
 PNP.DecoderResources
 PNP.Depth3TC0AndPRFFrontier
 PNP.DiagonalReduction
@@ -589,6 +593,7 @@ PNP.NegativeCertificates
 PNP.NegativeTranslation
 PNP.NonCommutativeFormulaAndABPCore
 PNP.NonCommutativeFormulaIPSAndEFSim
+PNP.NullstellensatzSpaceDegreeTradeoff
 PNP.NumericAnnotatedChecker
 PNP.NumericCheckerComputability
 PNP.NumericFormulaAxioms
@@ -646,6 +651,7 @@ PNP.OrderingPrincipleSeparation
 PNP.PCRMultilinearizationCore
 PNP.PCRShadowLocalityAndMatching
 PNP.PCRSizeDegreeTradeoff
+PNP.PCRSizeSpaceTradeoffAllFields
 PNP.PITDerandomizationBarrierAtlas
 PNP.PKFregeToFregeCompiler
 PNP.PRSimulatesInER
@@ -658,6 +664,8 @@ PNP.PV1ToExtendedFregeEqAxioms
 PNP.PV1ToExtendedFregeTranslation
 PNP.PV1ToExtendedFregeVectorAlgebra
 PNP.ParallelKtAndWeakProofBarrier
+PNP.ParameterizedProofComplexityAtlas
+PNP.ParameterizedProofSystemsCore
 PNP.ParisWilkieAC0FregeCore
 PNP.ParisWilkieAC0FregeIndependence
 PNP.ParisWilkieWoodsHalvingCompiler

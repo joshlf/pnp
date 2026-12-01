@@ -25,9 +25,6 @@ linearization bridges connecting a non-commutative formula `F : NCFormula (ZMod 
    step and symbol bounds, supplying the algebraic bridge for formula zero verification.
 -/
 
-set_option linter.unusedSimpArgs false
-set_option linter.unusedSectionVars false
-
 namespace PNP.LiTzameretWang
 
 section EABPBridge
@@ -46,7 +43,45 @@ open PNP.ProofComplexityGenerators
 /-! ## Section 1: Uniform `EqvRes` Wire and Formula Algebra Wrappers -/
 
 /- Single-schema `stepDelta` equality helper. -/
-private lemma efFormXorSelf_deltas {n ext0 : Nat} {hyps : List (FregeFormula n)}
+/- Formula size ≤ 41 helpers so `Type`-returning `def`s avoid inline `simp`. -/
+private lemma varAt_sz {N : Nat} (w : Nat) : (@varAt N w).formSize ≤ 41 := by simp
+private lemma bot_sz {N : Nat} : (FregeFormula.falsum (n := N)).formSize ≤ 41 := by simp
+private lemma efXor_sz {N : Nat} (a b : Nat) :
+    (efXor (@varAt N a) (@varAt N b)).formSize ≤ 41 := by
+  simp [efXor, FregeFormula.neg, FregeFormula.formSize]
+private lemma efAnd_sz {N : Nat} (a b : Nat) :
+    (efAnd (@varAt N a) (@varAt N b)).formSize ≤ 41 := by
+  simp [efAnd, FregeFormula.neg, FregeFormula.formSize]
+private lemma efAndBot_sz {N : Nat} (a : Nat) :
+    (efAnd (@varAt N a) (.falsum : FregeFormula N)).formSize ≤ 41 := by
+  simp [efAnd, FregeFormula.formSize]
+private lemma efAndBotL_sz {N : Nat} (b : Nat) :
+    (efAnd (.falsum : FregeFormula N) (@varAt N b)).formSize ≤ 41 := by
+  simp [efAnd, FregeFormula.formSize]
+
+private lemma cSchema_le_cLtw {k s : Nat} (hk : k ≤ 9) (hs : s ≤ k * cSchemaStep) :
+    s ≤ cLtwStep :=
+  le_trans hs (le_trans (Nat.mul_le_mul_right cSchemaStep hk)
+    (le_trans (by dsimp only [cRuleStep]; omega : 9 * cSchemaStep ≤ cRuleStep) cRuleStep_le_cLtw))
+
+private lemma cWire_le_cLtw {k s : Nat} (hk : k ≤ 9) (hs : s ≤ k * cWireSym) :
+    s ≤ cLtwSymM 41 :=
+  le_trans hs (le_trans (Nat.mul_le_mul_right cWireSym hk)
+    (le_trans (by dsimp only [cRuleSym]; omega : 9 * cWireSym ≤ cRuleSym) cRuleSym_le_cLtw))
+
+private lemma cSchema_le_two_cLtw {k s : Nat} (hk : k ≤ 18) (hs : s ≤ k * cSchemaStep) :
+    s ≤ 2 * cLtwStep := by
+  have h9 := cSchema_le_cLtw (k := 9) (s := 9 * cSchemaStep) le_rfl le_rfl
+  have h18 : k * cSchemaStep ≤ 18 * cSchemaStep := Nat.mul_le_mul_right _ hk
+  omega
+
+private lemma cWire_le_two_cLtw {k s : Nat} (hk : k ≤ 18) (hs : s ≤ k * cWireSym) :
+    s ≤ 2 * cLtwSymM 41 := by
+  have h9 := cWire_le_cLtw (k := 9) (s := 9 * cWireSym) le_rfl le_rfl
+  have h18 : k * cWireSym ≤ 18 * cWireSym := Nat.mul_le_mul_right _ hk
+  omega
+
+private lemma efFormXorSelf_deltas' {n ext0 : Nat} {hyps : List (FregeFormula n)}
     {oldDefs : List (FregeFormula (n + ext0))} {c : CircBuilder (n + ext0)}
     (ctx : WireCtx hyps oldDefs c) (φ : FregeFormula (n + (ext0 + c.gates.length)))
     (hφ : φ.formSize ≤ 41) :
@@ -55,28 +90,7 @@ private lemma efFormXorSelf_deltas {n ext0 : Nat} {hyps : List (FregeFormula n)}
   dsimp only [efFormXorSelf, efWireApply0, efWireApply0M, WirePushed.weaken, cWireSym]
   exact ⟨rfl, rfl⟩
 
-/- `efFormXorZeroLeft` deltas. -/
-private lemma efFormXorZeroLeft_deltas {n ext0 : Nat} {hyps : List (FregeFormula n)}
-    {oldDefs : List (FregeFormula (n + ext0))} {c : CircBuilder (n + ext0)}
-    (ctx : WireCtx hyps oldDefs c) (φ : FregeFormula (n + (ext0 + c.gates.length)))
-    (hφ : φ.formSize ≤ 41) :
-    (efFormXorZeroLeft ctx φ hφ).stepDelta = cSchemaStep ∧
-      (efFormXorZeroLeft ctx φ hφ).symDelta = cWireSym := by
-  dsimp only [efFormXorZeroLeft, efWireApply0, efWireApply0M, WirePushed.weaken, cWireSym]
-  exact ⟨rfl, rfl⟩
-
-/- `efFormXorZeroRight` deltas. -/
-private lemma efFormXorZeroRight_deltas {n ext0 : Nat} {hyps : List (FregeFormula n)}
-    {oldDefs : List (FregeFormula (n + ext0))} {c : CircBuilder (n + ext0)}
-    (ctx : WireCtx hyps oldDefs c) (φ : FregeFormula (n + (ext0 + c.gates.length)))
-    (hφ : φ.formSize ≤ 41) :
-    (efFormXorZeroRight ctx φ hφ).stepDelta = cSchemaStep ∧
-      (efFormXorZeroRight ctx φ hφ).symDelta = cWireSym := by
-  dsimp only [efFormXorZeroRight, efWireApply0, efWireApply0M, WirePushed.weaken, cWireSym]
-  exact ⟨rfl, rfl⟩
-
-/- `efFormAndZeroRight` deltas. -/
-private lemma efFormAndZeroRight_deltas {n ext0 : Nat} {hyps : List (FregeFormula n)}
+private lemma efFormAndZeroRight_deltas' {n ext0 : Nat} {hyps : List (FregeFormula n)}
     {oldDefs : List (FregeFormula (n + ext0))} {c : CircBuilder (n + ext0)}
     (ctx : WireCtx hyps oldDefs c) (φ : FregeFormula (n + (ext0 + c.gates.length)))
     (hφ : φ.formSize ≤ 41) :
@@ -85,8 +99,16 @@ private lemma efFormAndZeroRight_deltas {n ext0 : Nat} {hyps : List (FregeFormul
   dsimp only [efFormAndZeroRight, efWireApply0, efWireApply0M, WirePushed.weaken, cWireSym]
   exact ⟨rfl, rfl⟩
 
-/- `efFormXorCongr` deltas. -/
-private lemma efFormXorCongr_deltas {n ext0 : Nat} {hyps : List (FregeFormula n)}
+private lemma efFormAndZeroLeft_deltas' {n ext0 : Nat} {hyps : List (FregeFormula n)}
+    {oldDefs : List (FregeFormula (n + ext0))} {c : CircBuilder (n + ext0)}
+    (ctx : WireCtx hyps oldDefs c) (φ : FregeFormula (n + (ext0 + c.gates.length)))
+    (hφ : φ.formSize ≤ 41) :
+    (efFormAndZeroLeft ctx φ hφ).stepDelta = cSchemaStep ∧
+      (efFormAndZeroLeft ctx φ hφ).symDelta = cWireSym := by
+  dsimp only [efFormAndZeroLeft, efWireApply0, efWireApply0M, WirePushed.weaken, cWireSym]
+  exact ⟨rfl, rfl⟩
+
+private lemma efFormXorCongr_deltas' {n ext0 : Nat} {hyps : List (FregeFormula n)}
     {oldDefs : List (FregeFormula (n + ext0))} {c : CircBuilder (n + ext0)}
     (ctx : WireCtx hyps oldDefs c) {φ₁ ψ₁ φ₂ ψ₂ : FregeFormula (n + (ext0 + c.gates.length))}
     {i1 i2 : Nat} (h1 : ctx.b.HasLine i1 (efIff φ₁ φ₂)) (h2 : ctx.b.HasLine i2 (efIff ψ₁ ψ₂))
@@ -97,26 +119,15 @@ private lemma efFormXorCongr_deltas {n ext0 : Nat} {hyps : List (FregeFormula n)
   dsimp only [efFormXorCongr, efWireApply2, efWireApply2M, WirePushed.weaken, cWireSym]
   exact ⟨rfl, rfl⟩
 
-/- `efFormAndDistribXorLeft` deltas. -/
-private lemma efFormAndDistribXorLeft_deltas {n ext0 : Nat} {hyps : List (FregeFormula n)}
-    {oldDefs : List (FregeFormula (n + ext0))} {c : CircBuilder (n + ext0)}
-    (ctx : WireCtx hyps oldDefs c) (a b d : FregeFormula (n + (ext0 + c.gates.length)))
-    (ha : a.formSize ≤ 41) (hb : b.formSize ≤ 41) (hd : d.formSize ≤ 41) :
-    (efFormAndDistribXorLeft ctx a b d ha hb hd).stepDelta = cSchemaStep ∧
-      (efFormAndDistribXorLeft ctx a b d ha hb hd).symDelta = cWireSym := by
-  dsimp only [efFormAndDistribXorLeft, efWireApply0, efWireApply0M, WirePushed.weaken, cWireSym]
-  exact ⟨rfl, rfl⟩
-
 /-- `efWireXorZeroLeft` lifted to `EqvRes`. -/
 noncomputable def efWireXorZeroLeft_ltw {n ext0 : Nat} {hyps : List (FregeFormula n)}
     {oldDefs : List (FregeFormula (n + ext0))} {c : CircBuilder (n + ext0)}
     (ctx : WireCtx hyps oldDefs c) {w0 w a : Nat}
     (gw0 : IsGateAt c w0 .const0) (gw : IsGateAt c w (.xor w0 a)) :
     EqvRes ctx (efIff (varAt w) (varAt a)) cLtwStep (cLtwSymM 41) :=
-  let r := efWireXorZeroLeft ctx gw0 gw
-  have h1 : r.stepDelta ≤ cRuleStep := by dsimp only [r, efWireXorZeroLeft]; simp
-  have h2 : r.symDelta ≤ cRuleSym := by dsimp only [r, efWireXorZeroLeft]; simp
-  EqvRes.ofWP r (le_trans h1 cRuleStep_le_cLtw) (le_trans h2 cRuleSym_le_cLtw)
+  EqvRes.ofWP (efWireXorZeroLeft ctx gw0 gw)
+    (le_trans (by dsimp only [efWireXorZeroLeft]; simp) cRuleStep_le_cLtw)
+    (le_trans (by dsimp only [efWireXorZeroLeft]; simp) cRuleSym_le_cLtw)
 
 /-- `efWireXorZeroRight` lifted to `EqvRes`. -/
 noncomputable def efWireXorZeroRight_ltw {n ext0 : Nat} {hyps : List (FregeFormula n)}
@@ -124,10 +135,9 @@ noncomputable def efWireXorZeroRight_ltw {n ext0 : Nat} {hyps : List (FregeFormu
     (ctx : WireCtx hyps oldDefs c) {w0 w a : Nat}
     (gw0 : IsGateAt c w0 .const0) (gw : IsGateAt c w (.xor a w0)) :
     EqvRes ctx (efIff (varAt w) (varAt a)) cLtwStep (cLtwSymM 41) :=
-  let r := efWireXorZeroRight ctx gw0 gw
-  have h1 : r.stepDelta ≤ cRuleStep := by dsimp only [r, efWireXorZeroRight]; simp
-  have h2 : r.symDelta ≤ cRuleSym := by dsimp only [r, efWireXorZeroRight]; simp
-  EqvRes.ofWP r (le_trans h1 cRuleStep_le_cLtw) (le_trans h2 cRuleSym_le_cLtw)
+  EqvRes.ofWP (efWireXorZeroRight ctx gw0 gw)
+    (le_trans (by dsimp only [efWireXorZeroRight]; simp) cRuleStep_le_cLtw)
+    (le_trans (by dsimp only [efWireXorZeroRight]; simp) cRuleSym_le_cLtw)
 
 /-- `efWireAndOneRight` lifted to `EqvRes`. -/
 noncomputable def efWireAndOneRight_ltw {n ext0 : Nat} {hyps : List (FregeFormula n)}
@@ -135,10 +145,9 @@ noncomputable def efWireAndOneRight_ltw {n ext0 : Nat} {hyps : List (FregeFormul
     (ctx : WireCtx hyps oldDefs c) {w1 w a : Nat}
     (gw1 : IsGateAt c w1 .const1) (gw : IsGateAt c w (.and a w1)) :
     EqvRes ctx (efIff (varAt w) (varAt a)) cLtwStep (cLtwSymM 41) :=
-  let r := efWireAndOneRight ctx gw1 gw
-  have h1 : r.stepDelta ≤ cRuleStep := by dsimp only [r, efWireAndOneRight]; simp
-  have h2 : r.symDelta ≤ cRuleSym := by dsimp only [r, efWireAndOneRight]; simp
-  EqvRes.ofWP r (le_trans h1 cRuleStep_le_cLtw) (le_trans h2 cRuleSym_le_cLtw)
+  EqvRes.ofWP (efWireAndOneRight ctx gw1 gw)
+    (le_trans (by dsimp only [efWireAndOneRight]; simp) cRuleStep_le_cLtw)
+    (le_trans (by dsimp only [efWireAndOneRight]; simp) cRuleSym_le_cLtw)
 
 /-- `efWireAndOneLeft` lifted to `EqvRes`. -/
 noncomputable def efWireAndOneLeft_ltw {n ext0 : Nat} {hyps : List (FregeFormula n)}
@@ -146,10 +155,9 @@ noncomputable def efWireAndOneLeft_ltw {n ext0 : Nat} {hyps : List (FregeFormula
     (ctx : WireCtx hyps oldDefs c) {w1 w a : Nat}
     (gw1 : IsGateAt c w1 .const1) (gw : IsGateAt c w (.and w1 a)) :
     EqvRes ctx (efIff (varAt w) (varAt a)) cLtwStep (cLtwSymM 41) :=
-  let r := efWireAndOneLeft ctx gw1 gw
-  have h1 : r.stepDelta ≤ cRuleStep := by dsimp only [r, efWireAndOneLeft]; simp
-  have h2 : r.symDelta ≤ cRuleSym := by dsimp only [r, efWireAndOneLeft]; simp
-  EqvRes.ofWP r (le_trans h1 cRuleStep_le_cLtw) (le_trans h2 cRuleSym_le_cLtw)
+  EqvRes.ofWP (efWireAndOneLeft ctx gw1 gw)
+    (le_trans (by dsimp only [efWireAndOneLeft]; simp) cRuleStep_le_cLtw)
+    (le_trans (by dsimp only [efWireAndOneLeft]; simp) cRuleSym_le_cLtw)
 
 /-- `efWireAndZeroRight` lifted to `EqvRes`. -/
 noncomputable def efWireAndZeroRight_ltw {n ext0 : Nat} {hyps : List (FregeFormula n)}
@@ -157,10 +165,9 @@ noncomputable def efWireAndZeroRight_ltw {n ext0 : Nat} {hyps : List (FregeFormu
     (ctx : WireCtx hyps oldDefs c) {w0 w a : Nat}
     (gw0 : IsGateAt c w0 .const0) (gw : IsGateAt c w (.and a w0)) :
     EqvRes ctx (efIff (varAt w) (varAt w0)) cLtwStep (cLtwSymM 41) :=
-  let r := efWireAndZeroRight ctx gw0 gw
-  have h1 : r.stepDelta ≤ cRuleStep := by dsimp only [r, efWireAndZeroRight]; simp
-  have h2 : r.symDelta ≤ cRuleSym := by dsimp only [r, efWireAndZeroRight]; simp
-  EqvRes.ofWP r (le_trans h1 cRuleStep_le_cLtw) (le_trans h2 cRuleSym_le_cLtw)
+  EqvRes.ofWP (efWireAndZeroRight ctx gw0 gw)
+    (le_trans (by dsimp only [efWireAndZeroRight]; simp) cRuleStep_le_cLtw)
+    (le_trans (by dsimp only [efWireAndZeroRight]; simp) cRuleSym_le_cLtw)
 
 /-- `efWireAndZeroLeft` lifted to `EqvRes`. -/
 noncomputable def efWireAndZeroLeft_ltw {n ext0 : Nat} {hyps : List (FregeFormula n)}
@@ -168,10 +175,9 @@ noncomputable def efWireAndZeroLeft_ltw {n ext0 : Nat} {hyps : List (FregeFormul
     (ctx : WireCtx hyps oldDefs c) {w0 w a : Nat}
     (gw0 : IsGateAt c w0 .const0) (gw : IsGateAt c w (.and w0 a)) :
     EqvRes ctx (efIff (varAt w) (varAt w0)) cLtwStep (cLtwSymM 41) :=
-  let r := efWireAndZeroLeft ctx gw0 gw
-  have h1 : r.stepDelta ≤ cRuleStep := by dsimp only [r, efWireAndZeroLeft]; simp
-  have h2 : r.symDelta ≤ cRuleSym := by dsimp only [r, efWireAndZeroLeft]; simp
-  EqvRes.ofWP r (le_trans h1 cRuleStep_le_cLtw) (le_trans h2 cRuleSym_le_cLtw)
+  EqvRes.ofWP (efWireAndZeroLeft ctx gw0 gw)
+    (le_trans (by dsimp only [efWireAndZeroLeft]; simp) cRuleStep_le_cLtw)
+    (le_trans (by dsimp only [efWireAndZeroLeft]; simp) cRuleSym_le_cLtw)
 
 /- From `wXor = a ⊕ b` and `a ↔ b`, derive `wXor ↔ w0` (`1 * cLtwStep`). -/
 private noncomputable def eqvXorSelfPairZero {n ext0 : Nat} {hyps : List (FregeFormula n)}
@@ -184,97 +190,51 @@ private noncomputable def eqvXorSelfPairZero {n ext0 : Nat} {hyps : List (FregeF
   let rUw := efUnfoldGate rU0.out gw
   let rRb := efWireRefl rUw.out b
   let rCg := efFormXorCongr rRb.out (rRb.preserve (rUw.preserve (rU0.preserve hAB)))
-    rRb.hasTarget (by simp) (by simp) (by simp) (by simp)
-  let rSelf := efFormXorSelf rCg.out (varAt b) (by simp)
-  let rT1 := efFormIffTrans rSelf.out
-    (rSelf.preserve (rCg.preserve (rRb.preserve rUw.hasTarget)))
-    (rSelf.preserve rCg.hasTarget) (by simp) (by simp) (by simp)
+    rRb.hasTarget (varAt_sz a) (varAt_sz b) (varAt_sz b) (varAt_sz b)
+  let rSelf := efFormXorSelf rCg.out (varAt b) (varAt_sz b)
+  let rT1 := efFormIffTrans rSelf.out (rSelf.preserve (rCg.preserve (rRb.preserve rUw.hasTarget)))
+    (rSelf.preserve rCg.hasTarget) (varAt_sz wXor) (efXor_sz a b) (efXor_sz b b)
   let rT2 := efFormIffTrans rT1.out rT1.hasTarget (rT1.preserve rSelf.hasTarget)
-    (by simp) (by simp) (by simp)
-  let rFull := rU0.bind (rUw.bind (rRb.bind (rCg.bind (rSelf.bind (rT1.bind rT2)))))
-  let rRfBot := efFormIffRefl rFull.out .falsum (by simp)
-  let rB := efWireBridge rRfBot.out
-    (rRfBot.preserve rFull.hasTarget)
-    rRfBot.hasTarget
+    (varAt_sz wXor) (efXor_sz b b) bot_sz
+  let rRfBot := efFormIffRefl rT2.out .falsum bot_sz
+  let rB := efWireBridge rRfBot.out (rRfBot.preserve rT2.hasTarget) rRfBot.hasTarget
     (rRfBot.preserve (rT2.preserve (rT1.preserve (rSelf.preserve (rCg.preserve
-      (rRb.preserve (rUw.preserve rU0.hasTarget)))))))
-    (by simp) (by simp)
-  let rAll := rFull.bind (rRfBot.bind rB)
-  have hst : rAll.stepDelta ≤ cLtwStep := by
-    have heq : rAll.stepDelta = (0 + (0 + (cSchemaStep + (cSchemaStep +
-        (cSchemaStep + (cSchemaStep + cSchemaStep)))))) + (cSchemaStep + 3 * cSchemaStep) := by
-      dsimp only [rAll, rFull, rB]
-      simp only [WirePushed.stepDelta_bind]
-      have hd1 : rU0.stepDelta = 0 := rfl
-      have hd2 : rUw.stepDelta = 0 := rfl
-      have hd3 : rRb.stepDelta = cSchemaStep := rfl
-      have hd4 : rCg.stepDelta = cSchemaStep := (efFormXorCongr_deltas _ _ _ _ _ _ _).1
-      have hd5 : rSelf.stepDelta = cSchemaStep := (efFormXorSelf_deltas _ _ _).1
-      have hd6 : rT1.stepDelta = cSchemaStep := (efFormIffTrans_deltas _ _ _ _ _ _).1
-      have hd7 : rT2.stepDelta = cSchemaStep := (efFormIffTrans_deltas _ _ _ _ _ _).1
-      have hd8 : rRfBot.stepDelta = cSchemaStep := rfl
-      have hdb : rB.stepDelta = 3 * cSchemaStep := by
-        dsimp only [rB, efWireBridge, WirePushed.weaken]
-      rw [hd1, hd2, hd3, hd4, hd5, hd6, hd7, hd8, hdb]
-    have h9 : 9 * cSchemaStep ≤ cRuleStep := by dsimp only [cRuleStep]; omega
-    exact le_trans (by omega : rAll.stepDelta ≤ 9 * cSchemaStep) (le_trans h9 cRuleStep_le_cLtw)
-  have hsy : rAll.symDelta ≤ cLtwSymM 41 := by
-    have hdb : rB.symDelta = 3 * cWireSym := by
-      dsimp only [rB, efWireBridge, WirePushed.weaken]
-    have heq : rAll.symDelta = 9 * cWireSym := by
-      dsimp only [rAll, rFull]
-      simp only [WirePushed.symDelta_bind]
-      have hd1 : rU0.symDelta = 0 := rfl
-      have hd2 : rUw.symDelta = 0 := rfl
-      have hd3 : rRb.symDelta = cWireSym := rfl
-      have hd4 : rCg.symDelta = cWireSym := (efFormXorCongr_deltas _ _ _ _ _ _ _).2
-      have hd5 : rSelf.symDelta = cWireSym := (efFormXorSelf_deltas _ _ _).2
-      have hd6 : rT1.symDelta = cWireSym := (efFormIffTrans_deltas _ _ _ _ _ _).2
-      have hd7 : rT2.symDelta = cWireSym := (efFormIffTrans_deltas _ _ _ _ _ _).2
-      have hd8 : rRfBot.symDelta = cWireSym := rfl
-      rw [hd1, hd2, hd3, hd4, hd5, hd6, hd7, hd8, hdb]
-      omega
-    have h9 : 9 * cWireSym ≤ cRuleSym := by dsimp only [cRuleSym]; omega
-    exact le_trans (le_of_eq heq) (le_trans h9 cRuleSym_le_cLtw)
-  EqvRes.ofWP rAll hst hsy
+      (rRb.preserve (rUw.preserve rU0.hasTarget))))))) bot_sz bot_sz
+  let rAll := rU0.bind (rUw.bind (rRb.bind (rCg.bind (rSelf.bind (rT1.bind (rT2.bind
+    (rRfBot.bind rB)))))))
+  EqvRes.ofWP rAll
+    (cSchema_le_cLtw (k := 9) (by omega) (by
+      have h1 : rU0.stepDelta = 0 := rfl
+      have h2 : rUw.stepDelta = 0 := rfl
+      have h3 : rRb.stepDelta = cSchemaStep := rfl
+      have h4 : rCg.stepDelta = cSchemaStep := (efFormXorCongr_deltas' _ _ _ _ _ _ _).1
+      have h5 : rSelf.stepDelta = cSchemaStep := (efFormXorSelf_deltas' _ _ _).1
+      have h6 : rT1.stepDelta = cSchemaStep := (efFormIffTrans_deltas _ _ _ _ _ _).1
+      have h7 : rT2.stepDelta = cSchemaStep := (efFormIffTrans_deltas _ _ _ _ _ _).1
+      have h8 : rRfBot.stepDelta = cSchemaStep := rfl
+      have h9 : rB.stepDelta = 3 * cSchemaStep := rfl
+      dsimp only [rAll]; simp only [WirePushed.stepDelta_bind]
+      rw [h1, h2, h3, h4, h5, h6, h7, h8, h9]; omega))
+    (cWire_le_cLtw (k := 9) (by omega) (by
+      have h1 : rU0.symDelta = 0 := rfl
+      have h2 : rUw.symDelta = 0 := rfl
+      have h3 : rRb.symDelta = cWireSym := rfl
+      have h4 : rCg.symDelta = cWireSym := (efFormXorCongr_deltas' _ _ _ _ _ _ _).2
+      have h5 : rSelf.symDelta = cWireSym := (efFormXorSelf_deltas' _ _ _).2
+      have h6 : rT1.symDelta = cWireSym := (efFormIffTrans_deltas _ _ _ _ _ _).2
+      have h7 : rT2.symDelta = cWireSym := (efFormIffTrans_deltas _ _ _ _ _ _).2
+      have h8 : rRfBot.symDelta = cWireSym := rfl
+      have h9 : rB.symDelta = 3 * cWireSym := rfl
+      dsimp only [rAll]; simp only [WirePushed.symDelta_bind]
+      rw [h1, h2, h3, h4, h5, h6, h7, h8, h9]; omega))
 
 /-- Uniform bound `9 * cSchemaStep ≤ cLtwStep`. -/
 theorem nine_cSchemaStep_le_cLtw : 9 * cSchemaStep ≤ cLtwStep :=
-  le_trans (by dsimp only [cRuleStep]; omega : 9 * cSchemaStep ≤ cRuleStep) cRuleStep_le_cLtw
+  cSchema_le_cLtw le_rfl le_rfl
 
 /-- Uniform bound `9 * cWireSym ≤ cLtwSymM 41`. -/
 theorem nine_cWireSym_le_cLtw : 9 * cWireSym ≤ cLtwSymM 41 :=
-  le_trans (by dsimp only [cRuleSym]; omega : 9 * cWireSym ≤ cRuleSym) cRuleSym_le_cLtw
-
-/- Helper: bridge `(varAt w ↔ .falsum)` and `IsGateAt c w0 .const0` into `w ↔ w0` (`4 * cSchemaStep`). -/
-private noncomputable def eqvVarBotToZero {n ext0 : Nat} {hyps : List (FregeFormula n)}
-    {oldDefs : List (FregeFormula (n + ext0))} {c : CircBuilder (n + ext0)}
-    (ctx : WireCtx hyps oldDefs c) {w w0 iW : Nat}
-    (gw0 : IsGateAt c w0 .const0) (hW : ctx.b.HasLine iW (efIff (varAt w) .falsum)) :
-    EqvRes ctx (efIff (varAt w) (varAt w0)) cLtwStep (cLtwSymM 41) :=
-  let rU0 := efUnfoldGate ctx gw0
-  let rRf := efFormIffRefl rU0.out .falsum (by simp)
-  let rBr := efWireBridge rRf.out (rRf.preserve (rU0.preserve hW)) rRf.hasTarget
-    (rRf.preserve rU0.hasTarget) (by simp) (by simp)
-  let rAll := rU0.bind (rRf.bind rBr)
-  have hst : rAll.stepDelta ≤ cLtwStep := by
-    have hb : rBr.stepDelta ≤ 3 * cSchemaStep := by dsimp only [rBr, efWireBridge]; simp
-    have hs : rAll.stepDelta ≤ 4 * cSchemaStep := by
-      dsimp only [rAll]; simp only [WirePushed.stepDelta_bind]
-      have h1 : rU0.stepDelta = 0 := rfl
-      have h2 : rRf.stepDelta = cSchemaStep := rfl
-      omega
-    exact le_trans hs (le_trans (by omega : 4 * cSchemaStep ≤ 9 * cSchemaStep)
-      nine_cSchemaStep_le_cLtw)
-  have hsy : rAll.symDelta ≤ cLtwSymM 41 := by
-    have hb : rBr.symDelta ≤ 3 * cWireSym := by dsimp only [rBr, efWireBridge]; simp
-    have hs : rAll.symDelta ≤ 4 * cWireSym := by
-      dsimp only [rAll]; simp only [WirePushed.symDelta_bind]
-      have h1 : rU0.symDelta = 0 := rfl
-      have h2 : rRf.symDelta = cWireSym := rfl
-      omega
-    exact le_trans hs (le_trans (by omega : 4 * cWireSym ≤ 9 * cWireSym) nine_cWireSym_le_cLtw)
-  EqvRes.ofWP rAll hst hsy
+  cWire_le_cLtw le_rfl le_rfl
 
 /-- From `wXor = a ⊕ b` and `b ↔ w0`, derive `wXor ↔ a` (`2 * cLtwStep`). -/
 noncomputable def eqvXorRightZero {n ext0 : Nat} {hyps : List (FregeFormula n)}
@@ -286,40 +246,33 @@ noncomputable def eqvXorRightZero {n ext0 : Nat} {hyps : List (FregeFormula n)}
   let rUw := efUnfoldGate ctx gw
   let rRa := efWireRefl rUw.out a
   let rCg := efFormXorCongr rRa.out rRa.hasTarget (rRa.preserve (rUw.preserve hB))
-    (by simp) (by simp) (by simp) (by simp)
-  let rT := efFormIffTrans rCg.out (rCg.preserve (rRa.preserve rUw.hasTarget)) rCg.hasTarget
-    (by simp) (by simp) (by simp [efXor, FregeFormula.neg, FregeFormula.formSize])
-  let rStep1 := rUw.bind (rRa.bind (rCg.bind rT))
-  have hst1 : rStep1.stepDelta ≤ cLtwStep := by
-    have hs : rStep1.stepDelta = 3 * cSchemaStep := by
-      dsimp only [rStep1]; simp only [WirePushed.stepDelta_bind]
+    (varAt_sz a) (varAt_sz b) (varAt_sz a) (varAt_sz w0)
+  let rT := efFormIffTrans rCg.out (rCg.preserve (rRa.preserve rUw.hasTarget))
+    rCg.hasTarget (varAt_sz wXor) (efXor_sz a b) (efXor_sz a w0)
+  let e1 := rUw.bind (rRa.bind (rCg.bind rT))
+  let rCan := efWireCancelXorRightZero e1.out gw0 e1.hasTarget
+  EqvRes.ofWP (e1.bind rCan)
+    (by
+      have h5 : rCan.stepDelta ≤ cLtwStep := by
+        dsimp only [rCan, efWireCancelXorRightZero, WirePushed.cast, WirePushed.weaken]; exact le_rfl
       have h1 : rUw.stepDelta = 0 := rfl
       have h2 : rRa.stepDelta = cSchemaStep := rfl
-      have h3 : rCg.stepDelta = cSchemaStep := (efFormXorCongr_deltas _ _ _ _ _ _ _).1
+      have h3 : rCg.stepDelta = cSchemaStep := (efFormXorCongr_deltas' _ _ _ _ _ _ _).1
       have h4 : rT.stepDelta = cSchemaStep := (efFormIffTrans_deltas _ _ _ _ _ _).1
-      rw [h1, h2, h3, h4]; ring
-    exact le_trans (by rw [hs]; omega : rStep1.stepDelta ≤ 9 * cSchemaStep)
-      nine_cSchemaStep_le_cLtw
-  have hsy1 : rStep1.symDelta ≤ cLtwSymM 41 := by
-    have hs : rStep1.symDelta = 3 * cWireSym := by
-      dsimp only [rStep1]; simp only [WirePushed.symDelta_bind]
+      have he1 : e1.stepDelta ≤ cLtwStep := cSchema_le_cLtw (k := 3) (by omega) (by
+        dsimp only [e1]; simp only [WirePushed.stepDelta_bind]; rw [h1, h2, h3, h4]; omega)
+      dsimp only [WirePushed.bind]; omega)
+    (by
+      have h5 : rCan.symDelta ≤ cLtwSymM 41 := le_trans (by
+        dsimp only [rCan, efWireCancelXorRightZero, WirePushed.cast, WirePushed.weaken]
+        exact le_rfl) (cLtwSymM_mono (by omega))
       have h1 : rUw.symDelta = 0 := rfl
       have h2 : rRa.symDelta = cWireSym := rfl
-      have h3 : rCg.symDelta = cWireSym := (efFormXorCongr_deltas _ _ _ _ _ _ _).2
+      have h3 : rCg.symDelta = cWireSym := (efFormXorCongr_deltas' _ _ _ _ _ _ _).2
       have h4 : rT.symDelta = cWireSym := (efFormIffTrans_deltas _ _ _ _ _ _).2
-      rw [h1, h2, h3, h4]; ring
-    exact le_trans (by rw [hs]; omega : rStep1.symDelta ≤ 9 * cWireSym)
-      nine_cWireSym_le_cLtw
-  let e1 : EqvRes ctx (efIff (varAt wXor) (efXor (varAt a) (varAt w0))) cLtwStep (cLtwSymM 41) :=
-    EqvRes.ofWP rStep1 hst1 hsy1
-  let rCan := efWireCancelXorRightZero e1.w.out gw0 e1.w.hasTarget
-  have hst2 : rCan.stepDelta ≤ cLtwStep := by
-    dsimp only [rCan, efWireCancelXorRightZero, WirePushed.cast, WirePushed.weaken]; exact le_rfl
-  have hsy2 : rCan.symDelta ≤ cLtwSymM 41 := by
-    have h1 : rCan.symDelta ≤ cLtwSymM 1 := by
-      dsimp only [rCan, efWireCancelXorRightZero, WirePushed.cast, WirePushed.weaken]; exact le_rfl
-    exact le_trans h1 (cLtwSymM_mono (by omega))
-  (e1.bind (EqvRes.ofWP rCan hst2 hsy2)).widen (by omega) (by omega)
+      have he1 : e1.symDelta ≤ cLtwSymM 41 := cWire_le_cLtw (k := 3) (by omega) (by
+        dsimp only [e1]; simp only [WirePushed.symDelta_bind]; rw [h1, h2, h3, h4]; omega)
+      dsimp only [WirePushed.bind]; omega)
 
 /-- From `wXor = a ⊕ b` and `a ↔ w0`, derive `wXor ↔ b` (`2 * cLtwStep`). -/
 noncomputable def eqvXorLeftZero {n ext0 : Nat} {hyps : List (FregeFormula n)}
@@ -331,41 +284,32 @@ noncomputable def eqvXorLeftZero {n ext0 : Nat} {hyps : List (FregeFormula n)}
   let rUw := efUnfoldGate ctx gw
   let rRb := efWireRefl rUw.out b
   let rCg := efFormXorCongr rRb.out (rRb.preserve (rUw.preserve hA)) rRb.hasTarget
-    (by simp) (by simp) (by simp) (by simp)
-  let rT := efFormIffTrans rCg.out (rCg.preserve (rRb.preserve rUw.hasTarget)) rCg.hasTarget
-    (by simp) (by simp) (by simp [efXor, FregeFormula.neg, FregeFormula.formSize])
-  let rStep1 := rUw.bind (rRb.bind (rCg.bind rT))
-  have hst1 : rStep1.stepDelta ≤ cLtwStep := by
-    have hs : rStep1.stepDelta = 3 * cSchemaStep := by
-      dsimp only [rStep1]; simp only [WirePushed.stepDelta_bind]
+    (varAt_sz a) (varAt_sz b) (varAt_sz w0) (varAt_sz b)
+  let rT := efFormIffTrans rCg.out (rCg.preserve (rRb.preserve rUw.hasTarget))
+    rCg.hasTarget (varAt_sz wXor) (efXor_sz a b) (efXor_sz w0 b)
+  let e1 := rUw.bind (rRb.bind (rCg.bind rT))
+  let rCan := efWireCancelXorLeftZeroForm e1.out gw0 (varAt b) e1.hasTarget 41 (by decide) (varAt_sz b)
+  EqvRes.ofWP (e1.bind rCan)
+    (by
+      have h5 : rCan.stepDelta ≤ cLtwStep := by
+        dsimp only [rCan, efWireCancelXorLeftZeroForm, WirePushed.cast, WirePushed.weaken]; exact le_rfl
       have h1 : rUw.stepDelta = 0 := rfl
       have h2 : rRb.stepDelta = cSchemaStep := rfl
-      have h3 : rCg.stepDelta = cSchemaStep := (efFormXorCongr_deltas _ _ _ _ _ _ _).1
+      have h3 : rCg.stepDelta = cSchemaStep := (efFormXorCongr_deltas' _ _ _ _ _ _ _).1
       have h4 : rT.stepDelta = cSchemaStep := (efFormIffTrans_deltas _ _ _ _ _ _).1
-      rw [h1, h2, h3, h4]; ring
-    exact le_trans (by rw [hs]; omega : rStep1.stepDelta ≤ 9 * cSchemaStep)
-      nine_cSchemaStep_le_cLtw
-  have hsy1 : rStep1.symDelta ≤ cLtwSymM 41 := by
-    have hs : rStep1.symDelta = 3 * cWireSym := by
-      dsimp only [rStep1]; simp only [WirePushed.symDelta_bind]
+      have he1 : e1.stepDelta ≤ cLtwStep := cSchema_le_cLtw (k := 3) (by omega) (by
+        dsimp only [e1]; simp only [WirePushed.stepDelta_bind]; rw [h1, h2, h3, h4]; omega)
+      dsimp only [WirePushed.bind]; omega)
+    (by
+      have h5 : rCan.symDelta ≤ cLtwSymM 41 := by
+        dsimp only [rCan, efWireCancelXorLeftZeroForm, WirePushed.cast, WirePushed.weaken]; exact le_rfl
       have h1 : rUw.symDelta = 0 := rfl
       have h2 : rRb.symDelta = cWireSym := rfl
-      have h3 : rCg.symDelta = cWireSym := (efFormXorCongr_deltas _ _ _ _ _ _ _).2
+      have h3 : rCg.symDelta = cWireSym := (efFormXorCongr_deltas' _ _ _ _ _ _ _).2
       have h4 : rT.symDelta = cWireSym := (efFormIffTrans_deltas _ _ _ _ _ _).2
-      rw [h1, h2, h3, h4]; ring
-    exact le_trans (by rw [hs]; omega : rStep1.symDelta ≤ 9 * cWireSym)
-      nine_cWireSym_le_cLtw
-  let e1 : EqvRes ctx (efIff (varAt wXor) (efXor (varAt w0) (varAt b))) cLtwStep (cLtwSymM 41) :=
-    EqvRes.ofWP rStep1 hst1 hsy1
-  let rCan := efWireCancelXorLeftZeroForm e1.w.out gw0 (varAt b) e1.w.hasTarget 1 le_rfl (by simp)
-  have hst2 : rCan.stepDelta ≤ cLtwStep := by
-    dsimp only [rCan, efWireCancelXorLeftZeroForm, WirePushed.cast, WirePushed.weaken]; exact le_rfl
-  have hsy2 : rCan.symDelta ≤ cLtwSymM 41 := by
-    have h1 : rCan.symDelta ≤ cLtwSymM 1 := by
-      dsimp only [rCan, efWireCancelXorLeftZeroForm, WirePushed.cast, WirePushed.weaken]
-      exact le_rfl
-    exact le_trans h1 (cLtwSymM_mono (by omega))
-  (e1.bind (EqvRes.ofWP rCan hst2 hsy2)).widen (by omega) (by omega)
+      have he1 : e1.symDelta ≤ cLtwSymM 41 := cWire_le_cLtw (k := 3) (by omega) (by
+        dsimp only [e1]; simp only [WirePushed.symDelta_bind]; rw [h1, h2, h3, h4]; omega)
+      dsimp only [WirePushed.bind]; omega)
 
 /-- From `w = a ∧ b` and `b ↔ w0`, derive `w ↔ w0` (`1 * cLtwStep`). -/
 noncomputable def eqvAndRightZero {n ext0 : Nat} {hyps : List (FregeFormula n)}
@@ -377,47 +321,49 @@ noncomputable def eqvAndRightZero {n ext0 : Nat} {hyps : List (FregeFormula n)}
   let rU0 := efUnfoldGate ctx gw0
   let rUw := efUnfoldGate rU0.out gw
   let rRa := efWireRefl rUw.out a
-  have hU0 : rRa.out.b.HasLine rU0.idx (efIff (varAt w0) .falsum) :=
-    rRa.preserve (rUw.preserve rU0.hasTarget)
   let rT0 := efFormIffTrans rRa.out (rRa.preserve (rUw.preserve (rU0.preserve hB)))
-    hU0 (by simp) (by simp) (by simp)
+    (rRa.preserve (rUw.preserve rU0.hasTarget)) (varAt_sz b) (varAt_sz w0) bot_sz
   let rCg := efFormAndCongr rT0.out (rT0.preserve rRa.hasTarget) rT0.hasTarget
-    (by simp) (by simp) (by simp) (by simp)
-  let rAZ := efFormAndZeroRight rCg.out (varAt a) (by simp)
+    (varAt_sz a) (varAt_sz b) (varAt_sz a) bot_sz
+  let rAZ := efFormAndZeroRight rCg.out (varAt a) (varAt_sz a)
   let rT1 := efFormIffTrans rAZ.out
     (rAZ.preserve (rCg.preserve (rT0.preserve (rRa.preserve rUw.hasTarget))))
-    (rAZ.preserve rCg.hasTarget) (by simp) (by simp) (by simp)
+    (rAZ.preserve rCg.hasTarget) (varAt_sz w) (efAnd_sz a b) (efAndBot_sz a)
   let rT2 := efFormIffTrans rT1.out rT1.hasTarget (rT1.preserve rAZ.hasTarget)
-    (by simp) (by simp) (by simp)
-  let rW := rU0.bind (rUw.bind (rRa.bind (rT0.bind (rCg.bind (rAZ.bind (rT1.bind rT2))))))
-  have hst : rW.stepDelta ≤ cLtwStep := by
-    have hs : rW.stepDelta = 6 * cSchemaStep := by
-      dsimp only [rW]; simp only [WirePushed.stepDelta_bind]
+    (varAt_sz w) (efAndBot_sz a) bot_sz
+  let rRfBot := efFormIffRefl rT2.out .falsum bot_sz
+  let rBr := efWireBridge rRfBot.out (rRfBot.preserve rT2.hasTarget) rRfBot.hasTarget
+    (rRfBot.preserve (rT2.preserve (rT1.preserve (rAZ.preserve (rCg.preserve
+      (rT0.preserve (rRa.preserve (rUw.preserve rU0.hasTarget)))))))) bot_sz bot_sz
+  let rAll := rU0.bind (rUw.bind (rRa.bind (rT0.bind (rCg.bind (rAZ.bind
+    (rT1.bind (rT2.bind (rRfBot.bind rBr))))))))
+  EqvRes.ofWP rAll
+    (cSchema_le_two_cLtw (k := 10) (by omega) (by
       have h1 : rU0.stepDelta = 0 := rfl
       have h2 : rUw.stepDelta = 0 := rfl
       have h3 : rRa.stepDelta = cSchemaStep := rfl
       have h4 : rT0.stepDelta = cSchemaStep := (efFormIffTrans_deltas _ _ _ _ _ _).1
       have h5 : rCg.stepDelta = cSchemaStep := (efFormAndCongr_deltas _ _ _ _ _ _ _).1
-      have h6 : rAZ.stepDelta = cSchemaStep := (efFormAndZeroRight_deltas _ _ _).1
+      have h6 : rAZ.stepDelta = cSchemaStep := (efFormAndZeroRight_deltas' _ _ _).1
       have h7 : rT1.stepDelta = cSchemaStep := (efFormIffTrans_deltas _ _ _ _ _ _).1
       have h8 : rT2.stepDelta = cSchemaStep := (efFormIffTrans_deltas _ _ _ _ _ _).1
-      rw [h1, h2, h3, h4, h5, h6, h7, h8]; ring
-    exact le_trans (by rw [hs]; omega : rW.stepDelta ≤ 9 * cSchemaStep) nine_cSchemaStep_le_cLtw
-  have hsy : rW.symDelta ≤ cLtwSymM 41 := by
-    have hs : rW.symDelta = 6 * cWireSym := by
-      dsimp only [rW]; simp only [WirePushed.symDelta_bind]
+      have h9 : rRfBot.stepDelta = cSchemaStep := rfl
+      have h10 : rBr.stepDelta = 3 * cSchemaStep := rfl
+      dsimp only [rAll]; simp only [WirePushed.stepDelta_bind]
+      rw [h1, h2, h3, h4, h5, h6, h7, h8, h9, h10]; omega))
+    (cWire_le_two_cLtw (k := 10) (by omega) (by
       have h1 : rU0.symDelta = 0 := rfl
       have h2 : rUw.symDelta = 0 := rfl
       have h3 : rRa.symDelta = cWireSym := rfl
       have h4 : rT0.symDelta = cWireSym := (efFormIffTrans_deltas _ _ _ _ _ _).2
       have h5 : rCg.symDelta = cWireSym := (efFormAndCongr_deltas _ _ _ _ _ _ _).2
-      have h6 : rAZ.symDelta = cWireSym := (efFormAndZeroRight_deltas _ _ _).2
+      have h6 : rAZ.symDelta = cWireSym := (efFormAndZeroRight_deltas' _ _ _).2
       have h7 : rT1.symDelta = cWireSym := (efFormIffTrans_deltas _ _ _ _ _ _).2
       have h8 : rT2.symDelta = cWireSym := (efFormIffTrans_deltas _ _ _ _ _ _).2
-      rw [h1, h2, h3, h4, h5, h6, h7, h8]; ring
-    exact le_trans (by rw [hs]; omega : rW.symDelta ≤ 9 * cWireSym) nine_cWireSym_le_cLtw
-  let e1 : EqvRes ctx (efIff (varAt w) .falsum) cLtwStep (cLtwSymM 41) := EqvRes.ofWP rW hst hsy
-  (e1.bind (eqvVarBotToZero e1.w.out gw0 e1.w.hasTarget)).widen (by omega) (by omega)
+      have h9 : rRfBot.symDelta = cWireSym := rfl
+      have h10 : rBr.symDelta = 3 * cWireSym := rfl
+      dsimp only [rAll]; simp only [WirePushed.symDelta_bind]
+      rw [h1, h2, h3, h4, h5, h6, h7, h8, h9, h10]; omega))
 
 /-- From `w = a ∧ b` and `a ↔ w0`, derive `w ↔ w0` (`2 * cLtwStep`). -/
 noncomputable def eqvAndLeftZero {n ext0 : Nat} {hyps : List (FregeFormula n)}
@@ -429,49 +375,49 @@ noncomputable def eqvAndLeftZero {n ext0 : Nat} {hyps : List (FregeFormula n)}
   let rU0 := efUnfoldGate ctx gw0
   let rUw := efUnfoldGate rU0.out gw
   let rRb := efWireRefl rUw.out b
-  have hU0 : rRb.out.b.HasLine rU0.idx (efIff (varAt w0) .falsum) :=
-    rRb.preserve (rUw.preserve rU0.hasTarget)
   let rT0 := efFormIffTrans rRb.out (rRb.preserve (rUw.preserve (rU0.preserve hA)))
-    hU0 (by simp) (by simp) (by simp)
+    (rRb.preserve (rUw.preserve rU0.hasTarget)) (varAt_sz a) (varAt_sz w0) bot_sz
   let rCg := efFormAndCongr rT0.out rT0.hasTarget (rT0.preserve rRb.hasTarget)
-    (by simp) (by simp) (by simp) (by simp)
-  let rAZ := efFormAndZeroLeft rCg.out (varAt b) (by simp)
+    (varAt_sz a) (varAt_sz b) bot_sz (varAt_sz b)
+  let rAZ := efFormAndZeroLeft rCg.out (varAt b) (varAt_sz b)
   let rT1 := efFormIffTrans rAZ.out
     (rAZ.preserve (rCg.preserve (rT0.preserve (rRb.preserve rUw.hasTarget))))
-    (rAZ.preserve rCg.hasTarget) (by simp) (by simp) (by simp)
+    (rAZ.preserve rCg.hasTarget) (varAt_sz w) (efAnd_sz a b) (efAndBotL_sz b)
   let rT2 := efFormIffTrans rT1.out rT1.hasTarget (rT1.preserve rAZ.hasTarget)
-    (by simp) (by simp) (by simp)
-  let rW := rU0.bind (rUw.bind (rRb.bind (rT0.bind (rCg.bind (rAZ.bind (rT1.bind rT2))))))
-  have hst : rW.stepDelta ≤ cLtwStep := by
-    have hs : rW.stepDelta = 6 * cSchemaStep := by
-      dsimp only [rW]; simp only [WirePushed.stepDelta_bind]
+    (varAt_sz w) (efAndBotL_sz b) bot_sz
+  let rRfBot := efFormIffRefl rT2.out .falsum bot_sz
+  let rBr := efWireBridge rRfBot.out (rRfBot.preserve rT2.hasTarget) rRfBot.hasTarget
+    (rRfBot.preserve (rT2.preserve (rT1.preserve (rAZ.preserve (rCg.preserve
+      (rT0.preserve (rRb.preserve (rUw.preserve rU0.hasTarget)))))))) bot_sz bot_sz
+  let rAll := rU0.bind (rUw.bind (rRb.bind (rT0.bind (rCg.bind (rAZ.bind
+    (rT1.bind (rT2.bind (rRfBot.bind rBr))))))))
+  EqvRes.ofWP rAll
+    (cSchema_le_two_cLtw (k := 10) (by omega) (by
       have h1 : rU0.stepDelta = 0 := rfl
       have h2 : rUw.stepDelta = 0 := rfl
       have h3 : rRb.stepDelta = cSchemaStep := rfl
       have h4 : rT0.stepDelta = cSchemaStep := (efFormIffTrans_deltas _ _ _ _ _ _).1
       have h5 : rCg.stepDelta = cSchemaStep := (efFormAndCongr_deltas _ _ _ _ _ _ _).1
-      have h6 : rAZ.stepDelta = cSchemaStep := rfl
+      have h6 : rAZ.stepDelta = cSchemaStep := (efFormAndZeroLeft_deltas' _ _ _).1
       have h7 : rT1.stepDelta = cSchemaStep := (efFormIffTrans_deltas _ _ _ _ _ _).1
       have h8 : rT2.stepDelta = cSchemaStep := (efFormIffTrans_deltas _ _ _ _ _ _).1
-      rw [h1, h2, h3, h4, h5, h6, h7, h8]; ring
-    exact le_trans (by rw [hs]; omega : rW.stepDelta ≤ 9 * cSchemaStep) nine_cSchemaStep_le_cLtw
-  have hsy : rW.symDelta ≤ cLtwSymM 41 := by
-    have hs : rW.symDelta = 6 * cWireSym := by
-      dsimp only [rW]; simp only [WirePushed.symDelta_bind]
+      have h9 : rRfBot.stepDelta = cSchemaStep := rfl
+      have h10 : rBr.stepDelta = 3 * cSchemaStep := rfl
+      dsimp only [rAll]; simp only [WirePushed.stepDelta_bind]
+      rw [h1, h2, h3, h4, h5, h6, h7, h8, h9, h10]; omega))
+    (cWire_le_two_cLtw (k := 10) (by omega) (by
       have h1 : rU0.symDelta = 0 := rfl
       have h2 : rUw.symDelta = 0 := rfl
       have h3 : rRb.symDelta = cWireSym := rfl
       have h4 : rT0.symDelta = cWireSym := (efFormIffTrans_deltas _ _ _ _ _ _).2
       have h5 : rCg.symDelta = cWireSym := (efFormAndCongr_deltas _ _ _ _ _ _ _).2
-      have h6 : rAZ.symDelta = cWireSym := by
-        dsimp only [efFormAndZeroLeft, efWireApply0, efWireApply0M, WirePushed.weaken, cWireSym]
-        rfl
+      have h6 : rAZ.symDelta = cWireSym := (efFormAndZeroLeft_deltas' _ _ _).2
       have h7 : rT1.symDelta = cWireSym := (efFormIffTrans_deltas _ _ _ _ _ _).2
       have h8 : rT2.symDelta = cWireSym := (efFormIffTrans_deltas _ _ _ _ _ _).2
-      rw [h1, h2, h3, h4, h5, h6, h7, h8]; ring
-    exact le_trans (by rw [hs]; omega : rW.symDelta ≤ 9 * cWireSym) nine_cWireSym_le_cLtw
-  let e1 : EqvRes ctx (efIff (varAt w) .falsum) cLtwStep (cLtwSymM 41) := EqvRes.ofWP rW hst hsy
-  (e1.bind (eqvVarBotToZero e1.w.out gw0 e1.w.hasTarget)).widen (by omega) (by omega)
+      have h9 : rRfBot.symDelta = cWireSym := rfl
+      have h10 : rBr.symDelta = 3 * cWireSym := rfl
+      dsimp only [rAll]; simp only [WirePushed.symDelta_bind]
+      rw [h1, h2, h3, h4, h5, h6, h7, h8, h9, h10]; omega))
 
 /-- From `w = a ∧ b` and `a ↔ w1`, derive `w ↔ b` (`2 * cLtwStep`). -/
 noncomputable def eqvAndLeftOne {n ext0 : Nat} {hyps : List (FregeFormula n)}
@@ -483,44 +429,34 @@ noncomputable def eqvAndLeftOne {n ext0 : Nat} {hyps : List (FregeFormula n)}
   let rUw := efUnfoldGate ctx gw
   let rRb := efWireRefl rUw.out b
   let rCg := efFormAndCongr rRb.out (rRb.preserve (rUw.preserve hA)) rRb.hasTarget
-    (by simp) (by simp) (by simp) (by simp)
-  let rT := efFormIffTrans rCg.out (rCg.preserve (rRb.preserve rUw.hasTarget)) rCg.hasTarget
-    (by simp) (by simp) (by simp [efAnd, FregeFormula.neg, FregeFormula.formSize])
-  let rA1 := efFormAndConst1Left rT.out gw1 (varAt b) 1 le_rfl (by simp)
+    (varAt_sz a) (varAt_sz b) (varAt_sz w1) (varAt_sz b)
+  let rT := efFormIffTrans rCg.out (rCg.preserve (rRb.preserve rUw.hasTarget))
+    rCg.hasTarget (varAt_sz w) (efAnd_sz a b) (efAnd_sz w1 b)
+  let rA1 := efFormAndConst1Left rT.out gw1 (varAt b) 41 (by decide) (varAt_sz b)
   let rT2 := efFormIffTrans rA1.out (rA1.preserve rT.hasTarget) rA1.hasTarget
-    (by simp) (by simp [efAnd, FregeFormula.neg, FregeFormula.formSize]) (by simp)
+    (varAt_sz w) (efAnd_sz w1 b) (varAt_sz b)
   let rAll := rUw.bind (rRb.bind (rCg.bind (rT.bind (rA1.bind rT2))))
-  have hst : rAll.stepDelta ≤ 2 * cLtwStep := by
-    have hA1s : rA1.stepDelta ≤ cLtwStep := (efFormAndConst1Left_bounds _ _ _ _ _ _).1
-    have hrest : 0 + (cSchemaStep + (cSchemaStep + (cSchemaStep + cSchemaStep))) ≤ cLtwStep :=
-      le_trans (by omega : 0 + (cSchemaStep + (cSchemaStep + (cSchemaStep + cSchemaStep))) ≤
-        9 * cSchemaStep) nine_cSchemaStep_le_cLtw
-    have hsum : rAll.stepDelta = 0 + (cSchemaStep + (cSchemaStep + (cSchemaStep +
-        (rA1.stepDelta + cSchemaStep)))) := by
-      dsimp only [rAll]; simp only [WirePushed.stepDelta_bind]
+  EqvRes.ofWP rAll
+    (by
+      have hA1 : rA1.stepDelta ≤ cLtwStep := (efFormAndConst1Left_bounds _ _ _ _ _ _).1
       have h1 : rUw.stepDelta = 0 := rfl
       have h2 : rRb.stepDelta = cSchemaStep := rfl
       have h3 : rCg.stepDelta = cSchemaStep := (efFormAndCongr_deltas _ _ _ _ _ _ _).1
       have h4 : rT.stepDelta = cSchemaStep := (efFormIffTrans_deltas _ _ _ _ _ _).1
       have h5 : rT2.stepDelta = cSchemaStep := (efFormIffTrans_deltas _ _ _ _ _ _).1
-      rw [h1, h2, h3, h4, h5]
-    omega
-  have hsy : rAll.symDelta ≤ 2 * cLtwSymM 41 := by
-    have hA1s : rA1.symDelta ≤ cLtwSymM 41 :=
-      le_trans (efFormAndConst1Left_bounds _ _ _ _ _ _).2 (cLtwSymM_mono (by omega))
-    have hrest : 4 * cWireSym ≤ cLtwSymM 41 :=
-      le_trans (by omega : 4 * cWireSym ≤ 9 * cWireSym) nine_cWireSym_le_cLtw
-    have hsum : rAll.symDelta = 0 + (cWireSym + (cWireSym + (cWireSym +
-        (rA1.symDelta + cWireSym)))) := by
-      dsimp only [rAll]; simp only [WirePushed.symDelta_bind]
+      have h4c := cSchema_le_cLtw (k := 4) (s := 4 * cSchemaStep) (by omega) le_rfl
+      dsimp only [rAll]; simp only [WirePushed.stepDelta_bind]
+      rw [h1, h2, h3, h4, h5]; omega)
+    (by
+      have hA1 : rA1.symDelta ≤ cLtwSymM 41 := (efFormAndConst1Left_bounds _ _ _ _ _ _).2
       have h1 : rUw.symDelta = 0 := rfl
       have h2 : rRb.symDelta = cWireSym := rfl
       have h3 : rCg.symDelta = cWireSym := (efFormAndCongr_deltas _ _ _ _ _ _ _).2
       have h4 : rT.symDelta = cWireSym := (efFormIffTrans_deltas _ _ _ _ _ _).2
       have h5 : rT2.symDelta = cWireSym := (efFormIffTrans_deltas _ _ _ _ _ _).2
-      rw [h1, h2, h3, h4, h5]
-    omega
-  EqvRes.ofWP rAll hst hsy
+      have h4c := cWire_le_cLtw (k := 4) (s := 4 * cWireSym) (by omega) le_rfl
+      dsimp only [rAll]; simp only [WirePushed.symDelta_bind]
+      rw [h1, h2, h3, h4, h5]; omega)
 
 /-! ## Section 2: Transparent `NCFormula` Evaluation Circuits over `ZMod 2` -/
 
@@ -1480,6 +1416,26 @@ theorem cLayerStateGates_poly_le (n V : Nat) :
       ≤ 50 * ((n + 1) * (V + 1) ^ 3) := hsum
     _ = 50 * (n + 1) * (V + 1) ^ 3 := by ring
 
+private lemma add3_le_trans {a0 a1 a2 a3 d1 d2 d3 : Nat}
+    (h1 : a1 ≤ a0 + d1) (h2 : a2 ≤ a1 + d2) (h3 : a3 ≤ a2 + d3) :
+    a3 ≤ a0 + (d1 + d2 + d3) := by omega
+
+private lemma add4_le_trans {a0 a1 a2 a3 a4 d1 d2 d3 d4 : Nat}
+    (h1 : a1 ≤ a0 + d1) (h2 : a2 ≤ a1 + d2) (h3 : a3 ≤ a2 + d3) (h4 : a4 ≤ a3 + d4) :
+    a4 ≤ a0 + (d1 + d2 + d3 + d4) := by omega
+
+private lemma clStage5_gates_le {g0 g1 g2 g3 d1 d2 d3 n V : Nat}
+    (h1 : g1 ≤ g0 + d1) (h2 : g2 ≤ g1 + d2) (h3 : g3 ≤ g2 + d3)
+    (hd2 : d2 = V) (he : d1 = V * (3 * n + 1)) (hf : d3 ≤ (V + 1) * (3 * V + 1)) :
+    g3 ≤ g0 + (V * (3 * n + 1) + V + (V + 1) * (3 * V + 1)) := by
+  subst hd2; subst he; omega
+
+private lemma circLayerState_gates_le {g0 g1 g2 g3 g4 g5 d1 d2 d3 d4 d5 n V : Nat}
+    (h1 : g1 ≤ g0 + d1) (h2 : g2 ≤ g1 + d2) (h3 : g3 ≤ g2 + d3)
+    (h4 : g4 ≤ g3 + d4) (h5 : g5 ≤ g4 + d5)
+    (hsum : d1 + d2 + d3 + d4 + d5 = cLayerStateGates n V) :
+    g5 ≤ g0 + cLayerStateGates n V := by omega
+
 /- Stage 1 of `circLayerState`: `shared`, `sd`, `sig`, `sigP`. -/
 private structure CLStage1 {N₀ n : Nat} (F : NCFormula (ZMod 2) n)
     (cInit : CircBuilder N₀) (w0 w1 : Nat) (xWires : Fin n → Nat) where
@@ -1530,10 +1486,7 @@ private def buildCLStage1 {N₀ n : Nat} (F : NCFormula (ZMod 2) n)
     sig := sig
     sigExt := sigP.ext
     sigP := sigP
-    gatesBound := by
-      have h1 := shared.gatesBound; have h2 := sd.gatesBound
-      have h3 := sig.gatesBound; have h4 := sigP.gatesBound
-      linarith only [h1, h2, h3, h4] }
+    gatesBound := add4_le_trans shared.gatesBound sd.gatesBound sig.gatesBound sigP.gatesBound }
 
 /- Stage 2 of `circLayerState`: `mvZ`, `gmE`, `gmED`, `zSing`. -/
 private structure CLStage2 {N₀ n : Nat} {F : NCFormula (ZMod 2) n}
@@ -1605,10 +1558,7 @@ private def buildCLStage2 {N₀ n : Nat} {F : NCFormula (ZMod 2) n}
     gmED := gmED
     gmEDExt := zSing.ext
     zSing := zSing
-    gatesBound := by
-      have h5 := mvZ.gatesBound; have h6 := gmE.gatesBound
-      have h7 := gmED.gatesBound; have h8 := zSing.gatesBound
-      linarith only [h5, h6, h7, h8] }
+    gatesBound := add4_le_trans mvZ.gatesBound gmE.gatesBound gmED.gatesBound zSing.gatesBound }
 
 /- Stage 3 of `circLayerState`: `mvSL`, `gmLC0`, `gmLB`. -/
 private structure CLStage3 {N₀ n : Nat} {F : NCFormula (ZMod 2) n}
@@ -1639,7 +1589,6 @@ private def buildCLStage3 {N₀ n : Nat} {F : NCFormula (ZMod 2) n}
     {cInit : CircBuilder N₀} {w0 w1 : Nat} (hw0 : w0 < cInit.numWires) (hw1 : w1 < cInit.numWires)
     {xWires : Fin n → Nat} (s1 : CLStage1 F cInit w0 w1 xWires) (s2 : CLStage2 s1) :
     CLStage3 s1 s2 :=
-  let V := ltwVerts F
   let E := ltwEABP F
   let C0 := EABP.invSeries E.epsMat
   let e12 : CircExtends cInit s2.cOut := s1.ext.trans s2.ext
@@ -1671,9 +1620,7 @@ private def buildCLStage3 {N₀ n : Nat} {F : NCFormula (ZMod 2) n}
     gmLC0 := gmLC0
     gmLC0Ext := gmLB.ext
     gmLB := gmLB
-    gatesBound := by
-      have h9 := mvSL.gatesBound; have h10 := gmLC0.gatesBound; have h11 := gmLB.gatesBound
-      linarith only [h9, h10, h11] }
+    gatesBound := add3_le_trans mvSL.gatesBound gmLC0.gatesBound gmLB.gatesBound }
 
 /- Stage 4 of `circLayerState`: `grP`, `colU`, `grL`. -/
 private structure CLStage4 {N₀ n : Nat} {F : NCFormula (ZMod 2) n}
@@ -1742,9 +1689,7 @@ private def buildCLStage4 {N₀ n : Nat} {F : NCFormula (ZMod 2) n}
     colU := colU
     colUExt := grL.ext
     grL := grL
-    gatesBound := by
-      have h12 := grP.gatesBound; have h13 := colU.gatesBound; have h14 := grL.gatesBound
-      linarith only [h12, h13, h14] }
+    gatesBound := add3_le_trans grP.gatesBound colU.gatesBound grL.gatesBound }
 
 /- Stage 5 of `circLayerState`: `lDot`, `accS`, `accG`. -/
 private structure CLStage5 {N₀ n : Nat} {F : NCFormula (ZMod 2) n}
@@ -1815,14 +1760,8 @@ private def buildCLStage5 {N₀ n : Nat} {F : NCFormula (ZMod 2) n}
     accG := accG
     accGExt := accG.ext
     cOutEq := rfl
-    gatesBound := by
-      have h15 := lDot.gatesBound
-      have h16 := accS.2.2.2.2.2
-      simp only [finList_length] at h16
-      have h17 := accG.gatesLe
-      have hALen : accRows.length = V := by simp [accRows]
-      rw [hALen] at h17
-      linarith only [h15, h16, h17] }
+    gatesBound := clStage5_gates_le lDot.gatesBound accS.2.2.2.2.2 accG.gatesLe
+      (by simp only [finList_length]; rfl) rfl (by simp only [accRows, List.length_ofFn]; exact le_rfl) }
 
 /-- Construct the full `CircLayerState F` atop `cInit` together with its `≤ cLayerStateGates` bound. -/
 def circLayerState {N₀ n : Nat} (F : NCFormula (ZMod 2) n)
@@ -1881,11 +1820,8 @@ def circLayerState {N₀ n : Nat} (F : NCFormula (ZMod 2) n)
       accGridRowElems := s5.accG.rowElems
       accGridColsLen := s5.accG.colsLen
       accGridColElems := s5.accG.colElems },
-    by
-      have h1 := s1.gatesBound; have h2 := s2.gatesBound; have h3 := s3.gatesBound
-      have h4 := s4.gatesBound; have h5 := s5.gatesBound
-      dsimp only [cLayerStateGates]
-      linarith only [h1, h2, h3, h4, h5]
+    circLayerState_gates_le s1.gatesBound s2.gatesBound s3.gatesBound s4.gatesBound s5.gatesBound
+      (by dsimp only [cLayerStateGates]; ring)
   ⟩
 
 /-! ## Section 4: Layer Vanishing, Vertex DP, Acceptance Grid, and Embedding Bridge -/
@@ -1954,13 +1890,156 @@ theorem layerWeight_strictUpper {n : Nat} (F : NCFormula (ZMod 2) n)
   · rw [(ltwEABP F).lin_upper i r v (by omega), mul_zero]
 
 /- Single `(t, u)` step proving `s_{t+1}[u] ↔ w0` when `∀ r < t, s_t[r] ↔ w0` (`u.val ≤ t`). -/
+/- Small `Prop` & combinator helpers eliminating inline `by` blocks inside `def`s. -/
+private lemma list_getElem_getD {α : Type _} (l : List α) (d : α)
+    {i : Nat} (hi : i < l.length) : l.getD i d = l[i]'hi := by
+  simp [List.getD_eq_getElem?_getD, hi]
+
+private lemma z2Wire_zero (w0 w1 : Nat) : z2Wire w0 w1 (0 : ZMod 2) = w0 := by simp [z2Wire]
+private lemma z2Wire_one (w0 w1 : Nat) : z2Wire w0 w1 (1 : ZMod 2) = w1 := by simp [z2Wire]
+
+private lemma wireIdxLoopSY_hasLine_eq {n ext0 : Nat} {hyps : List (FregeFormula n)}
+    {oldDefs : List (FregeFormula (n + ext0))} {c : CircBuilder (n + ext0)}
+    {ctx : WireCtx hyps oldDefs c} {S Y m len : Nat}
+    {f : ∀ i, i < len → FregeFormula (n + (ext0 + c.gates.length))}
+    (r : WireIdxSYRes ctx (fun i => if hi : i < len then f i hi else .falsum) S Y m)
+    (hlen : len = m) {i : Nat} (hi : i < len) :
+    r.ctxOut.b.HasLine (r.idxOut i) (f i hi) := by
+  have h1 := r.hasLine i (hlen ▸ hi)
+  simpa [hi] using h1
+
+private lemma wireIdxSY_eqv_stepsBound {n ext0 : Nat} {hyps : List (FregeFormula n)}
+    {oldDefs : List (FregeFormula (n + ext0))} {c : CircBuilder (n + ext0)}
+    {ctx : WireCtx hyps oldDefs c} {tgt : Nat → FregeFormula (n + (ext0 + c.gates.length))}
+    {S1 Y1 m : Nat} (r1 : WireIdxSYRes ctx tgt S1 Y1 m)
+    {φ : FregeFormula (n + (ext0 + c.gates.length))} {S2 Y2 S : Nat}
+    (r2 : EqvRes r1.ctxOut φ S2 Y2) (hS : m * S1 + S2 ≤ S) :
+    r2.w.out.b.steps.length ≤ ctx.b.steps.length + S := by
+  have h1 := r1.stepsBound
+  have h2 := r2.w.stepsBound
+  have h3 := r2.hs
+  omega
+
+private lemma wireIdxSY_eqv_symBound {n ext0 : Nat} {hyps : List (FregeFormula n)}
+    {oldDefs : List (FregeFormula (n + ext0))} {c : CircBuilder (n + ext0)}
+    {ctx : WireCtx hyps oldDefs c} {tgt : Nat → FregeFormula (n + (ext0 + c.gates.length))}
+    {S1 Y1 m : Nat} (r1 : WireIdxSYRes ctx tgt S1 Y1 m)
+    {φ : FregeFormula (n + (ext0 + c.gates.length))} {S2 Y2 Y : Nat}
+    (r2 : EqvRes r1.ctxOut φ S2 Y2) (hY : m * Y1 + Y2 ≤ Y) :
+    efLinesSymbolSum r2.w.out.b.lines ≤ efLinesSymbolSum ctx.b.lines + Y := by
+  have h1 := r1.symBound
+  have h2 := r2.w.symBound
+  have h3 := r2.hy
+  omega
+
+private noncomputable def wireIdxSY_then_eqv {n ext0 : Nat} {hyps : List (FregeFormula n)}
+    {oldDefs : List (FregeFormula (n + ext0))} {c : CircBuilder (n + ext0)}
+    {ctx : WireCtx hyps oldDefs c} {tgt : Nat → FregeFormula (n + (ext0 + c.gates.length))}
+    {S1 Y1 m : Nat} (r1 : WireIdxSYRes ctx tgt S1 Y1 m)
+    {φ : FregeFormula (n + (ext0 + c.gates.length))} {S2 Y2 S Y : Nat}
+    (r2 : EqvRes r1.ctxOut φ S2 Y2) (hS : m * S1 + S2 ≤ S) (hY : m * Y1 + Y2 ≤ Y) :
+    EqvRes ctx φ S Y :=
+  EqvRes.ofWP
+    { out := r2.w.out
+      idx := r2.w.idx
+      hasTarget := r2.w.hasTarget
+      preserve := fun h => r2.w.preserve (r1.preserve h)
+      stepDelta := S
+      symDelta := Y
+      stepsBound := wireIdxSY_eqv_stepsBound r1 r2 hS
+      symBound := wireIdxSY_eqv_symBound r1 r2 hY }
+    le_rfl le_rfl
+
+private lemma efLayerZeroStepU_inner_bound (V c : Nat) :
+    V * (2 * c) + (V + 1) * c ≤ (3 * V + 1) * c := by
+  calc V * (2 * c) + (V + 1) * c = (3 * V + 1) * c := by ring
+    _ ≤ (3 * V + 1) * c := le_rfl
+
+private lemma efLayerZeroStepU_outer_bound (n V c : Nat) :
+    n * ((3 * V + 1) * c) + (n * (2 * c) + (n + 1) * c) ≤ (n + 1) * (3 * V + 4) * c := by
+  have hp : n * (3 * V + 1) + (n * 2 + (n + 1)) ≤ (n + 1) * (3 * V + 4) := by
+    have hl : n * (3 * V + 1) + (n * 2 + (n + 1)) = 3 * (n * V) + 4 * n + 1 := by ring
+    have hr : (n + 1) * (3 * V + 4) = 3 * (n * V) + 4 * n + 3 * V + 4 := by ring
+    omega
+  calc n * ((3 * V + 1) * c) + (n * (2 * c) + (n + 1) * c)
+      = (n * (3 * V + 1) + (n * 2 + (n + 1))) * c := by ring
+    _ ≤ (n + 1) * (3 * V + 4) * c := Nat.mul_le_mul_right c hp
+
+/-- `EqvRes`-wrapped version of `efSumAllZero`. -/
+noncomputable def eqvSumAllZero {n ext0 : Nat} {hyps : List (FregeFormula n)}
+    {oldDefs : List (FregeFormula (n + ext0))} {c : CircBuilder (n + ext0)}
+    (ctx : WireCtx hyps oldDefs c) {wZero : Nat} (gw0 : IsGateAt c wZero .const0)
+    {s : WireSum} (hs : s.Valid c wZero) (zeroIdx : Nat → Nat)
+    (hZ : ∀ (j : Nat) (hj : j < s.elems.length),
+      ctx.b.HasLine (zeroIdx j) (efIff (varAt (s.elems[j]'hj)) (varAt wZero))) :
+    EqvRes ctx (efIff (varAt s.out) (varAt wZero))
+      ((s.elems.length + 1) * cLtwStep) ((s.elems.length + 1) * cLtwSymM 41) :=
+  let hb := efSumAllZero_bounds ctx gw0 hs zeroIdx hZ
+  EqvRes.ofWP (efSumAllZero ctx gw0 hs zeroIdx hZ)
+    (le_trans hb.1 (Nat.mul_le_mul_left _ cRuleStep_le_cLtw))
+    (le_trans hb.2 (Nat.mul_le_mul_left _ cRuleSym_le_cLtw))
+
+private lemma efLayerZeroStepU_mv_gate {n ext0 : Nat} {c : CircBuilder (n + ext0)}
+    {w0 w1 : Nat} {F : NCFormula (ZMod 2) n} {cInit : CircBuilder (n + ext0)}
+    {xWires : Fin n → Nat} {st : CircLayerState F cInit w0 w1 xWires}
+    (hExt : CircExtends st.cOut c) (t u : Fin (ltwVerts F)) (i : Fin n)
+    {j : Nat} (hj : j < ltwVerts F)
+    (hjE : j < (((st.shared.steps t.val t.isLt t.isLt).mv i).cols u).sum.elems.length) :
+    IsGateAt c
+      ((((st.shared.steps t.val t.isLt t.isLt).mv i).cols u).sum.elems[j]'hjE)
+      (.and (st.shared.sWires t.val (Nat.le_of_lt t.isLt) ⟨j, hj⟩)
+        (z2Wire w0 w1 ((ltwToHomogSlice F (ltwVerts F)).layerWeight t i ⟨j, hj⟩ u))) := by
+  let stepT := (st.shared.steps t.val t.isLt t.isLt).mono (st.sharedExt.trans hExt)
+  let mvD := ((stepT.mv i).cols u).mono (stepT.mvExt i)
+  have hjP : j < mvD.prods.length := by rw [← mvD.sumElems]; exact hjE
+  have hg := mvD.gatesOk j hjP
+  rw [finList_getD _ _ hj, finList_getD _ _ hj] at hg
+  have hEl : (((st.shared.steps t.val t.isLt t.isLt).mv i).cols u).sum.elems[j]'hjE =
+      mvD.prods[j]'hjP :=
+    (List.getElem_of_eq mvD.sumElems.symm hjP).symm
+  rw [hEl]
+  exact hg
+
+private lemma efLayerZeroStepU_zero_gate {n ext0 : Nat} {c : CircBuilder (n + ext0)}
+    {w0 w1 : Nat} {F : NCFormula (ZMod 2) n} {cInit : CircBuilder (n + ext0)}
+    {xWires : Fin n → Nat} {st : CircLayerState F cInit w0 w1 xWires}
+    {w : Nat} (t u : Fin (ltwVerts F)) (i : Fin n) (r : Fin (ltwVerts F))
+    (hru : u.val ≤ r.val)
+    (hg : IsGateAt c w (.and (st.shared.sWires t.val (Nat.le_of_lt t.isLt) r)
+      (z2Wire w0 w1 ((ltwToHomogSlice F (ltwVerts F)).layerWeight t i r u)))) :
+    IsGateAt c w (.and (st.shared.sWires t.val (Nat.le_of_lt t.isLt) r) w0) := by
+  rw [layerWeight_strictUpper F t i r u hru, z2Wire_zero] at hg
+  exact hg
+
+private lemma efLayerZeroStepU_dot_gate {n ext0 : Nat} {c : CircBuilder (n + ext0)}
+    {w0 w1 : Nat} {F : NCFormula (ZMod 2) n} {cInit : CircBuilder (n + ext0)}
+    {xWires : Fin n → Nat} {st : CircLayerState F cInit w0 w1 xWires}
+    (hExt : CircExtends st.cOut c) (t u : Fin (ltwVerts F))
+    {i : Nat} (hi : i < n)
+    (hiE : i < ((st.shared.steps t.val t.isLt t.isLt).dots u).sum.elems.length) :
+    IsGateAt c
+      (((st.shared.steps t.val t.isLt t.isLt).dots u).sum.elems[i]'hiE)
+      (.and (((st.shared.steps t.val t.isLt t.isLt).mv ⟨i, hi⟩).cols u).sum.out
+        (xWires ⟨i, hi⟩)) := by
+  let stepT := (st.shared.steps t.val t.isLt t.isLt).mono (st.sharedExt.trans hExt)
+  let dotU := stepT.dots u
+  have hiP : i < dotU.prods.length := by rw [← dotU.sumElems]; exact hiE
+  have hg := dotU.gatesOk i hiP
+  rw [finList_getD _ _ hi, finList_getD _ _ hi] at hg
+  have hEl : (((st.shared.steps t.val t.isLt t.isLt).dots u).sum.elems[i]'hiE) =
+      dotU.prods[i]'hiP :=
+    (List.getElem_of_eq dotU.sumElems.symm hiP).symm
+  rw [hEl]
+  exact hg
+
+/- Step proof for `efAllLayersZeroLoop`: `s_{t+1}[u] ↔ w0` from layer-`t` zero lines `< t`. -/
 private noncomputable def efLayerZeroStepU {n ext0 : Nat} {hyps : List (FregeFormula n)}
     {oldDefs : List (FregeFormula (n + ext0))} {c : CircBuilder (n + ext0)}
     (ctx : WireCtx hyps oldDefs c) {w0 w1 : Nat}
     (gw0 : IsGateAt c w0 .const0) (_gw1 : IsGateAt c w1 .const1)
     {F : NCFormula (ZMod 2) n} {cInit : CircBuilder (n + ext0)} {xWires : Fin n → Nat}
     (st : CircLayerState F cInit w0 w1 xWires) (hExt : CircExtends st.cOut c)
-    (t : Fin (ltwVerts F)) (u : Fin (ltwVerts F)) (hut : u.val < t.val + 1)
+    (t u : Fin (ltwVerts F)) (hut : u.val < t.val + 1)
     (ihIdx : Fin (ltwVerts F) → Nat)
     (hIH : ∀ r : Fin (ltwVerts F), r.val < t.val →
       ctx.b.HasLine (ihIdx r) (efIff (varAt (st.shared.sWires t.val (Nat.le_of_lt t.isLt) r))
@@ -1969,166 +2048,67 @@ private noncomputable def efLayerZeroStepU {n ext0 : Nat} {hyps : List (FregeFor
       ((n + 1) * (3 * ltwVerts F + 4) * cLtwStep)
       ((n + 1) * (3 * ltwVerts F + 4) * cLtwSymM 41) :=
   let V := ltwVerts F
-  let stepT := (st.shared.steps t.val t.isLt t.isLt).mono (st.sharedExt.trans hExt)
-  let mvTgt : Nat → FregeFormula (n + (ext0 + c.gates.length)) := fun i =>
-    if hi : i < n then
-      efIff (varAt ((stepT.mv ⟨i, hi⟩).cols u).sum.out) (varAt w0)
-    else .falsum
-  let rMVs := wireIdxLoopSY ctx mvTgt n ((3 * V + 1) * cLtwStep) ((3 * V + 1) * cLtwSymM 41)
-    (fun ctx' i hi hPres => by
-      dsimp only [mvTgt]; simp only [hi, ↓reduceDIte]
+  let stepT := st.shared.steps t.val t.isLt t.isLt
+  let rMVs := wireIdxLoopSY ctx
+    (fun i => if hi : i < n then efIff (varAt ((stepT.mv ⟨i, hi⟩).cols u).sum.out) (varAt w0) else .falsum)
+    n ((3 * V + 1) * cLtwStep) ((3 * V + 1) * cLtwSymM 41)
+    (fun ctx' i hi hPres =>
       let ik : Fin n := ⟨i, hi⟩
-      let mvD := ((stepT.mv ik).cols u).mono (stepT.mvExt ik)
-      have hLen : mvD.sum.elems.length = V := by
+      let mvD := (stepT.mv ik).cols u
+      let hLen : mvD.sum.elems.length = V := by
         rw [mvD.sumElems, mvD.lenEq, finList_length]
-      let elemTgt : Nat → FregeFormula (n + (ext0 + c.gates.length)) := fun j =>
-        if hj : j < mvD.sum.elems.length then
-          efIff (varAt (mvD.sum.elems[j]'hj)) (varAt w0)
-        else .falsum
-      let rEls := wireIdxLoopSY ctx' elemTgt V (2 * cLtwStep) (2 * cLtwSymM 41)
-        (fun ctx'' j hj hPres' => by
-          have hjE : j < mvD.sum.elems.length := by rw [hLen]; exact hj
-          dsimp only [elemTgt]; simp only [hjE, ↓reduceDIte]
-          have hjP : j < mvD.prods.length := by rw [← mvD.sumElems]; exact hjE
+      let rEls := wireIdxLoopSY ctx'
+        (fun j => if hj : j < mvD.sum.elems.length then
+            efIff (varAt (mvD.sum.elems[j]'hj)) (varAt w0)
+          else .falsum)
+        V (2 * cLtwStep) (2 * cLtwSymM 41)
+        (fun ctx'' j hj hPres' =>
+          let hjE : j < mvD.sum.elems.length := hLen.symm ▸ hj
           let rj : Fin V := ⟨j, hj⟩
-          have hg0 := mvD.gatesOk j hjP
-          have hElemEq : mvD.sum.elems[j]'hjE = mvD.prods[j]'hjP := by
-            simp only [mvD.sumElems]
-          have hX : (finList (st.shared.sWires t.val (Nat.le_of_lt t.isLt))).getD j 0 =
-              st.shared.sWires t.val (Nat.le_of_lt t.isLt) rj := by
-            simp [finList, List.getD_eq_getElem?_getD, V, hj, rj]
-          have hY : (finList fun r : Fin V =>
-              z2Wire w0 w1 ((ltwToHomogSlice F V).layerWeight t ik r u)).getD j 0 =
-              z2Wire w0 w1 ((ltwToHomogSlice F V).layerWeight t ik rj u) := by
-            simp [finList, List.getD_eq_getElem?_getD, V, hj, rj]
-          rw [hX, hY] at hg0
-          have hg1 : IsGateAt c (mvD.sum.elems[j]'hjE)
-              (.and (st.shared.sWires t.val (Nat.le_of_lt t.isLt) rj)
-                (z2Wire w0 w1 ((ltwToHomogSlice F V).layerWeight t ik rj u))) := by
-            rw [hElemEq]; exact hg0
-          by_cases hrt : rj.val < t.val
-          · exact eqvAndLeftZero ctx'' gw0 hg1 (hPres' (hPres (hIH rj hrt)))
-          · have hZero : (ltwToHomogSlice F V).layerWeight t ik rj u = 0 :=
-              layerWeight_strictUpper F t ik rj u (by dsimp only [rj] at hrt ⊢; omega)
-            rw [hZero] at hg1
-            exact (efWireAndZeroRight_ltw ctx'' gw0 hg1).widen (by omega) (by omega))
+          let hg1 := efLayerZeroStepU_mv_gate hExt t u ik hj hjE
+          let res : EqvRes ctx'' (efIff (varAt (mvD.sum.elems[j]'hjE)) (varAt w0))
+              (2 * cLtwStep) (2 * cLtwSymM 41) :=
+            if hrt : rj.val < t.val then
+              eqvAndLeftZero ctx'' gw0 hg1 (hPres' (hPres (hIH rj hrt)))
+            else
+              let hg0 := efLayerZeroStepU_zero_gate t u ik rj
+                (Nat.le_trans (Nat.lt_succ_iff.mp hut) (Nat.not_lt.mp hrt)) hg1
+              (efWireAndZeroRight_ltw ctx'' gw0 hg0).widen
+                (Nat.le_mul_of_pos_left _ (by omega))
+                (Nat.le_mul_of_pos_left _ (by omega))
+          res.cast (by rw [dite_eq_left hjE]))
         V le_rfl
-      have hZ : ∀ (j : Nat) (hj : j < mvD.sum.elems.length),
-          rEls.ctxOut.b.HasLine (rEls.idxOut j)
-            (efIff (varAt (mvD.sum.elems[j]'hj)) (varAt w0)) := fun j hj => by
-        have h1 := rEls.hasLine j (by rw [← hLen]; exact hj)
-        dsimp only [elemTgt] at h1
-        simpa [hj] using h1
-      let rAll0 := efSumAllZero rEls.ctxOut gw0 mvD.sumValid rEls.idxOut hZ
-      have hA0s : rAll0.stepDelta ≤ (V + 1) * cLtwStep := by
-        have hb := (efSumAllZero_bounds rEls.ctxOut gw0 mvD.sumValid rEls.idxOut hZ).1
-        rw [hLen] at hb
-        exact le_trans hb (Nat.mul_le_mul_left _ cRuleStep_le_cLtw)
-      have hA0y : rAll0.symDelta ≤ (V + 1) * cLtwSymM 41 := by
-        have hb := (efSumAllZero_bounds rEls.ctxOut gw0 mvD.sumValid rEls.idxOut hZ).2
-        rw [hLen] at hb
-        exact le_trans hb (Nat.mul_le_mul_left _ cRuleSym_le_cLtw)
-      have hst : rEls.ctxOut.b.steps.length + rAll0.stepDelta ≤
-          ctx'.b.steps.length + (3 * V + 1) * cLtwStep := by
-        have h1 := rEls.stepsBound
-        have h2 : V * (2 * cLtwStep) + (V + 1) * cLtwStep = (3 * V + 1) * cLtwStep := by ring
-        omega
-      have hsy : efLinesSymbolSum rEls.ctxOut.b.lines + rAll0.symDelta ≤
-          efLinesSymbolSum ctx'.b.lines + (3 * V + 1) * cLtwSymM 41 := by
-        have h1 := rEls.symBound
-        have h2 : V * (2 * cLtwSymM 41) + (V + 1) * cLtwSymM 41 =
-            (3 * V + 1) * cLtwSymM 41 := by ring
-        omega
-      let wp : WirePushed ctx' (efIff (varAt mvD.sum.out) (varAt w0)) :=
-        { out := rAll0.out
-          idx := rAll0.idx
-          hasTarget := rAll0.hasTarget
-          preserve := fun h => rAll0.preserve (rEls.preserve h)
-          stepDelta := (3 * V + 1) * cLtwStep
-          symDelta := (3 * V + 1) * cLtwSymM 41
-          stepsBound := by have := rAll0.stepsBound; omega
-          symBound := by have := rAll0.symBound; omega }
-      exact EqvRes.ofWP wp le_rfl le_rfl)
+      let rAll0 := eqvSumAllZero rEls.ctxOut gw0
+        (WireSum.mono ((stepT.mvExt ik).trans (st.sharedExt.trans hExt)) mvD.sumValid)
+        rEls.idxOut (fun j hj => wireIdxLoopSY_hasLine_eq rEls hLen hj)
+      let res := wireIdxSY_then_eqv rEls
+        (rAll0.widen (S' := (V + 1) * cLtwStep) (Y' := (V + 1) * cLtwSymM 41)
+          (by rw [hLen]) (by rw [hLen]))
+        (efLayerZeroStepU_inner_bound V cLtwStep) (efLayerZeroStepU_inner_bound V (cLtwSymM 41))
+      res.cast (by rw [dite_eq_left hi]))
     n le_rfl
   let dotU := stepT.dots u
-  have hDotLen : dotU.sum.elems.length = n := by
+  let hDotLen : dotU.sum.elems.length = n := by
     rw [dotU.sumElems, dotU.lenEq, finList_length]
-  let dElTgt : Nat → FregeFormula (n + (ext0 + c.gates.length)) := fun i =>
-    if hi : i < dotU.sum.elems.length then
-      efIff (varAt (dotU.sum.elems[i]'hi)) (varAt w0)
-    else .falsum
-  let rDEls := wireIdxLoopSY rMVs.ctxOut dElTgt n (2 * cLtwStep) (2 * cLtwSymM 41)
-    (fun ctx' i hi hPres => by
-      have hiE : i < dotU.sum.elems.length := by rw [hDotLen]; exact hi
-      dsimp only [dElTgt]; simp only [hiE, ↓reduceDIte]
-      have hiP : i < dotU.prods.length := by rw [← dotU.sumElems]; exact hiE
-      let ik : Fin n := ⟨i, hi⟩
-      have hg0 := dotU.gatesOk i hiP
-      have hEl : dotU.sum.elems[i]'hiE = dotU.prods[i]'hiP := by simp only [dotU.sumElems]
-      have hX : (finList fun j : Fin n => ((stepT.mv j).cols u).sum.out).getD i 0 =
-          ((stepT.mv ik).cols u).sum.out := by
-        simp [finList, List.getD_eq_getElem?_getD, hi, ik]
-      have hY : (finList xWires).getD i 0 = xWires ik := by
-        simp [finList, List.getD_eq_getElem?_getD, hi, ik]
-      rw [hX, hY] at hg0
-      have hg1 : IsGateAt c (dotU.sum.elems[i]'hiE)
-          (.and ((stepT.mv ik).cols u).sum.out (xWires ik)) := by rw [hEl]; exact hg0
-      have hMV : rMVs.ctxOut.b.HasLine (rMVs.idxOut i)
-          (efIff (varAt ((stepT.mv ik).cols u).sum.out) (varAt w0)) := by
-        have h1 := rMVs.hasLine i hi
-        dsimp only [mvTgt] at h1
-        simpa [hi, ik] using h1
-      exact eqvAndLeftZero ctx' gw0 hg1 (hPres hMV))
+  let rDEls := wireIdxLoopSY rMVs.ctxOut
+    (fun i => if hi : i < dotU.sum.elems.length then efIff (varAt (dotU.sum.elems[i]'hi)) (varAt w0) else .falsum)
+    n (2 * cLtwStep) (2 * cLtwSymM 41)
+    (fun ctx' i hi hPres =>
+      let hiE : i < dotU.sum.elems.length := hDotLen.symm ▸ hi
+      let hg1 := efLayerZeroStepU_dot_gate hExt t u hi hiE
+      let hMV := hPres (wireIdxLoopSY_hasLine_eq rMVs rfl hi)
+      (eqvAndLeftZero ctx' gw0 hg1 hMV).cast (by rw [dite_eq_left hiE]))
     n le_rfl
-  have hZD : ∀ (i : Nat) (hi : i < dotU.sum.elems.length),
-      rDEls.ctxOut.b.HasLine (rDEls.idxOut i)
-        (efIff (varAt (dotU.sum.elems[i]'hi)) (varAt w0)) := fun i hi => by
-    have h1 := rDEls.hasLine i (by rw [← hDotLen]; exact hi)
-    dsimp only [dElTgt] at h1
-    simpa [hi] using h1
-  let rDot0 := efSumAllZero rDEls.ctxOut gw0 dotU.sumValid rDEls.idxOut hZD
-  let rDot0C := rDot0.cast (by rw [← stepT.sNextEq u])
-  have hD0s : rDot0C.stepDelta ≤ (n + 1) * cLtwStep := by
-    have hb := (efSumAllZero_bounds rDEls.ctxOut gw0 dotU.sumValid rDEls.idxOut hZD).1
-    rw [hDotLen] at hb
-    exact le_trans hb (Nat.mul_le_mul_left _ cRuleStep_le_cLtw)
-  have hD0y : rDot0C.symDelta ≤ (n + 1) * cLtwSymM 41 := by
-    have hb := (efSumAllZero_bounds rDEls.ctxOut gw0 dotU.sumValid rDEls.idxOut hZD).2
-    rw [hDotLen] at hb
-    exact le_trans hb (Nat.mul_le_mul_left _ cRuleSym_le_cLtw)
-  have hTotS : n * ((3 * V + 1) * cLtwStep) + n * (2 * cLtwStep) + (n + 1) * cLtwStep ≤
-      (n + 1) * (3 * V + 4) * cLtwStep := by
-    have hp : n * (3 * V + 1) + n * 2 + (n + 1) ≤ (n + 1) * (3 * V + 4) := by
-      have hl : n * (3 * V + 1) + n * 2 + (n + 1) = 3 * (n * V) + 4 * n + 1 := by ring
-      have hr : (n + 1) * (3 * V + 4) = 3 * (n * V) + 4 * n + 3 * V + 4 := by ring
-      omega
-    calc n * ((3 * V + 1) * cLtwStep) + n * (2 * cLtwStep) + (n + 1) * cLtwStep
-        = (n * (3 * V + 1) + n * 2 + (n + 1)) * cLtwStep := by ring
-      _ ≤ (n + 1) * (3 * V + 4) * cLtwStep := Nat.mul_le_mul_right _ hp
-  have hTotY : n * ((3 * V + 1) * cLtwSymM 41) + n * (2 * cLtwSymM 41) +
-      (n + 1) * cLtwSymM 41 ≤ (n + 1) * (3 * V + 4) * cLtwSymM 41 := by
-    have hp : n * (3 * V + 1) + n * 2 + (n + 1) ≤ (n + 1) * (3 * V + 4) := by
-      have hl : n * (3 * V + 1) + n * 2 + (n + 1) = 3 * (n * V) + 4 * n + 1 := by ring
-      have hr : (n + 1) * (3 * V + 4) = 3 * (n * V) + 4 * n + 3 * V + 4 := by ring
-      omega
-    calc n * ((3 * V + 1) * cLtwSymM 41) + n * (2 * cLtwSymM 41) + (n + 1) * cLtwSymM 41
-        = (n * (3 * V + 1) + n * 2 + (n + 1)) * cLtwSymM 41 := by ring
-      _ ≤ (n + 1) * (3 * V + 4) * cLtwSymM 41 := Nat.mul_le_mul_right _ hp
-  let wp : WirePushed ctx
-      (efIff (varAt (st.shared.sWires (t.val + 1) t.isLt u)) (varAt w0)) :=
-    { out := rDot0C.out
-      idx := rDot0C.idx
-      hasTarget := rDot0C.hasTarget
-      preserve := fun h => rDot0C.preserve (rDEls.preserve (rMVs.preserve h))
-      stepDelta := (n + 1) * (3 * V + 4) * cLtwStep
-      symDelta := (n + 1) * (3 * V + 4) * cLtwSymM 41
-      stepsBound := by
-        have h1 := rMVs.stepsBound; have h2 := rDEls.stepsBound; have h3 := rDot0C.stepsBound
-        omega
-      symBound := by
-        have h1 := rMVs.symBound; have h2 := rDEls.symBound; have h3 := rDot0C.symBound
-        omega }
-  EqvRes.ofWP wp le_rfl le_rfl
+  let rDot0 := eqvSumAllZero rDEls.ctxOut gw0
+    (WireSum.mono (st.sharedExt.trans hExt) dotU.sumValid)
+    rDEls.idxOut (fun i hi => wireIdxLoopSY_hasLine_eq rDEls hDotLen hi)
+  let rDot0C := (rDot0.cast (by rw [stepT.sNextEq u])).widen
+    (S' := (n + 1) * cLtwStep) (Y' := (n + 1) * cLtwSymM 41)
+    (by rw [hDotLen]) (by rw [hDotLen])
+  let rTail := wireIdxSY_then_eqv rDEls rDot0C le_rfl le_rfl
+  wireIdxSY_then_eqv rMVs rTail
+    (efLayerZeroStepU_outer_bound n V cLtwStep)
+    (efLayerZeroStepU_outer_bound n V (cLtwSymM 41))
 
 /-- Result of proving layer-`t` zero-equivalences across `u < V` in `CircLayerState`. -/
 structure AllLayersZeroRes {n ext0 : Nat} {hyps : List (FregeFormula n)}
@@ -2146,6 +2126,13 @@ structure AllLayersZeroRes {n ext0 : Nat} {hyps : List (FregeFormula n)}
   symBound : efLinesSymbolSum ctxOut.b.lines ≤
     efLinesSymbolSum ctx.b.lines + t * (ltwVerts F * ((n + 1) * (3 * ltwVerts F + 4) * cLtwSymM 41))
 
+private lemma efAllLayersZero_bound {t V S a b c : Nat} (ht : t + 1 ≤ V)
+    (hb : b ≤ a + t * (V * S)) (hc : c ≤ b + (t + 1) * S) :
+    c ≤ a + (t + 1) * (V * S) := by
+  have hle : (t + 1) * S ≤ V * S := Nat.mul_le_mul_right S ht
+  rw [Nat.succ_mul]
+  omega
+
 /-- Prove `s_t[v] ↔ w0` across all `t ≤ V` inside `EF` (`WireCtx`). -/
 noncomputable def efAllLayersZeroLoop {n ext0 : Nat} {hyps : List (FregeFormula n)}
     {oldDefs : List (FregeFormula (n + ext0))} {c : CircBuilder (n + ext0)}
@@ -2158,44 +2145,31 @@ noncomputable def efAllLayersZeroLoop {n ext0 : Nat} {hyps : List (FregeFormula 
       { ctxOut := ctx
         idxOut := fun _ => 0
         preserve := fun h => h
-        hasZero := fun _ hu => by omega
+        hasZero := fun _ hu => absurd hu (Nat.not_lt_zero _)
         stepsBound := by simp
         symBound := by simp }
   | t + 1, ht =>
       let ih := efAllLayersZeroLoop ctx gw0 gw1 st hExt t (Nat.le_of_succ_le ht)
       let V := ltwVerts F
       let tf : Fin V := ⟨t, ht⟩
-      let uTgt : Nat → FregeFormula (n + (ext0 + c.gates.length)) := fun u =>
-        if hu : u < t + 1 then
-          let uf : Fin V := ⟨u, by omega⟩
-          efIff (varAt (st.shared.sWires (t + 1) ht uf)) (varAt w0)
-        else .falsum
       let S := (n + 1) * (3 * V + 4) * cLtwStep
       let Y := (n + 1) * (3 * V + 4) * cLtwSymM 41
-      let rUs := wireIdxLoopSY ih.ctxOut uTgt (t + 1) S Y
-        (fun ctx' u hu hPres => by
-          dsimp only [uTgt]; simp only [hu, ↓reduceDIte]
-          let uf : Fin V := ⟨u, by omega⟩
-          exact efLayerZeroStepU ctx' gw0 gw1 st hExt tf uf hu ih.idxOut
-            fun r hr => hPres (ih.hasZero r hr))
+      let rUs := wireIdxLoopSY ih.ctxOut
+        (fun u => if hu : u < t + 1 then
+            efIff (varAt (st.shared.sWires (t + 1) ht ⟨u, Nat.lt_of_lt_of_le hu ht⟩)) (varAt w0)
+          else .falsum)
+        (t + 1) S Y
+        (fun ctx' u hu hPres =>
+          let uf : Fin V := ⟨u, Nat.lt_of_lt_of_le hu ht⟩
+          (efLayerZeroStepU ctx' gw0 gw1 st hExt tf uf hu ih.idxOut
+            (fun r hr => hPres (ih.hasZero r hr))).cast (by rw [dite_eq_left hu]))
         (t + 1) le_rfl
       { ctxOut := rUs.ctxOut
         idxOut := fun u => rUs.idxOut u.val
         preserve := fun h => rUs.preserve (ih.preserve h)
-        hasZero := fun u hu => by
-          have h1 := rUs.hasLine u.val hu
-          dsimp only [uTgt] at h1
-          simpa [hu] using h1
-        stepsBound := by
-          have h1 := ih.stepsBound; have h2 := rUs.stepsBound
-          have hle : (t + 1) * S ≤ V * S := Nat.mul_le_mul_right S ht
-          dsimp only [S, V] at h2 hle
-          rw [Nat.succ_mul]; omega
-        symBound := by
-          have h1 := ih.symBound; have h2 := rUs.symBound
-          have hle : (t + 1) * Y ≤ V * Y := Nat.mul_le_mul_right Y ht
-          dsimp only [Y, V] at h2 hle
-          rw [Nat.succ_mul]; omega }
+        hasZero := fun u hu => wireIdxLoopSY_hasLine_eq rUs rfl hu
+        stepsBound := efAllLayersZero_bound ht ih.stepsBound rUs.stepsBound
+        symBound := efAllLayersZero_bound ht ih.symBound rUs.symBound }
 
 /- Inverse-series basis identity for `ltwEABP F`. -/
 private lemma ltwEpsBasis {n : Nat} (F : NCFormula (ZMod 2) n) (v r : Fin (ltwVerts F)) :
@@ -2395,7 +2369,7 @@ private noncomputable def efLineA_sing {n ext0 : Nat} {hyps : List (FregeFormula
         have huv : uj = v := Fin.ext hjv
         subst huv
         have h1Mat : (1 - E.epsMat) uj uj = 1 := by
-          simp [Matrix.sub_apply, Matrix.one_apply, EABP.epsMat, E.eps_upper uj uj le_rfl]
+          simp [Matrix.sub_apply, EABP.epsMat, E.eps_upper uj uj le_rfl]
         have h0Mat : E.eps uj uj = 0 := E.eps_upper uj uj le_rfl
         rw [h1Mat] at hg1
         rw [h0Mat] at hg2
@@ -2499,7 +2473,7 @@ noncomputable def efLineA {n ext0 : Nat} {hyps : List (FregeFormula n)}
       have h1 : rS1.stepDelta = cSchemaStep := (efFormIffSymm_deltas _ _ _ _).1
       have h2 : rS2.stepDelta = cSchemaStep := (efFormIffTrans_deltas _ _ _ _ _ _).1
       have h3 : rRf.stepDelta = cSchemaStep := rfl
-      have h4 : rCg.stepDelta = cSchemaStep := (efFormXorCongr_deltas _ _ _ _ _ _ _).1
+      have h4 : rCg.stepDelta = cSchemaStep := (efFormXorCongr_deltas' _ _ _ _ _ _ _).1
       have h5 : rEnd.stepDelta = cSchemaStep := (efFormIffTrans_deltas _ _ _ _ _ _).1
       rw [h1, h2, h3, h4, h5]; ring
     exact le_trans (by rw [hs]; omega : rTail.stepDelta ≤ 9 * cSchemaStep) nine_cSchemaStep_le_cLtw
@@ -2509,7 +2483,7 @@ noncomputable def efLineA {n ext0 : Nat} {hyps : List (FregeFormula n)}
       have h1 : rS1.symDelta = cWireSym := (efFormIffSymm_deltas _ _ _ _).2
       have h2 : rS2.symDelta = cWireSym := (efFormIffTrans_deltas _ _ _ _ _ _).2
       have h3 : rRf.symDelta = cWireSym := rfl
-      have h4 : rCg.symDelta = cWireSym := (efFormXorCongr_deltas _ _ _ _ _ _ _).2
+      have h4 : rCg.symDelta = cWireSym := (efFormXorCongr_deltas' _ _ _ _ _ _ _).2
       have h5 : rEnd.symDelta = cWireSym := (efFormIffTrans_deltas _ _ _ _ _ _).2
       rw [h1, h2, h3, h4, h5]; ring
     exact le_trans (by rw [hs]; omega : rTail.symDelta ≤ 9 * cWireSym) nine_cWireSym_le_cLtw
@@ -2539,20 +2513,6 @@ noncomputable def efLineA {n ext0 : Nat} {hyps : List (FregeFormula n)}
         _ ≤ 23 * (V + 1) ^ 2 * cLtwSymM 41 := Nat.mul_le_mul_right _ hAllS)
 
 /-! ### Section 4b: Tail Shift, Line B, Vertex DP, Acceptance Grid, and Embedding Bridge -/
-
-/-- `EqvRes`-wrapped version of `efSumAllZero`. -/
-noncomputable def eqvSumAllZero {n ext0 : Nat} {hyps : List (FregeFormula n)}
-    {oldDefs : List (FregeFormula (n + ext0))} {c : CircBuilder (n + ext0)}
-    (ctx : WireCtx hyps oldDefs c) {wZero : Nat} (gw0 : IsGateAt c wZero .const0)
-    {s : WireSum} (hs : s.Valid c wZero) (zeroIdx : Nat → Nat)
-    (hZ : ∀ (j : Nat) (hj : j < s.elems.length),
-      ctx.b.HasLine (zeroIdx j) (efIff (varAt (s.elems[j]'hj)) (varAt wZero))) :
-    EqvRes ctx (efIff (varAt s.out) (varAt wZero))
-      ((s.elems.length + 1) * cLtwStep) ((s.elems.length + 1) * cLtwSymM 41) :=
-  let hb := efSumAllZero_bounds ctx gw0 hs zeroIdx hZ
-  EqvRes.ofWP (efSumAllZero ctx gw0 hs zeroIdx hZ)
-    (le_trans hb.1 (Nat.mul_le_mul_left _ cRuleStep_le_cLtw))
-    (le_trans hb.2 (Nat.mul_le_mul_left _ cRuleSym_le_cLtw))
 
 /-- `EqvRes`-wrapped version of `efSumTailShift`. -/
 noncomputable def eqvSumTailShift {n ext0 : Nat} {hyps : List (FregeFormula n)}
@@ -2719,6 +2679,23 @@ noncomputable def efTailShift {n ext0 : Nat} {hyps : List (FregeFormula n)}
       have h : rest.length + 3 ≤ 2 * (V + 1) := by rw [hRLen]; omega
       exact Nat.mul_le_mul_right _ h)
 
+private lemma eqvGridSumToColTot_bound (R C c : Nat) :
+    R * (2 * (C + 1) * c) + ((R + 1) * c + ((R + 1) * (C + 3) * c + c)) ≤
+      (R + 1) * (3 * C + 6) * c := by
+  have hid : R * (2 * (C + 1)) + ((R + 1) + (R + 1) * (C + 3) + 1) ≤ (R + 1) * (3 * C + 6) := by
+    have hl : R * (2 * (C + 1)) + ((R + 1) + (R + 1) * (C + 3) + 1) =
+        3 * (R * C) + 6 * R + C + 5 := by ring
+    have hr : (R + 1) * (3 * C + 6) = 3 * (R * C) + 6 * R + 3 * C + 6 := by ring
+    omega
+  calc R * (2 * (C + 1) * c) + ((R + 1) * c + ((R + 1) * (C + 3) * c + c))
+      = (R * (2 * (C + 1)) + ((R + 1) + (R + 1) * (C + 3) + 1)) * c := by ring
+    _ ≤ (R + 1) * (3 * C + 6) * c := Nat.mul_le_mul_right c hid
+
+private lemma grid_toRowSum_getElem {C : Nat} (g : WireGrid C) {k : Nat}
+    (hk : k < g.rowSums.length) (hkT : k < g.toRowSum.elems.length) :
+    g.rowSums[k].out = g.toRowSum.elems[k]'hkT := by
+  rw [List.getElem_of_eq (WireGrid.toRowSum_elems g)]; simp
+
 /-- Generic `WireSum` to `WireGrid.colTot` bridge (`R` rows, `C` columns). -/
 noncomputable def eqvGridSumToColTot {n ext0 R C : Nat} {hyps : List (FregeFormula n)}
     {oldDefs : List (FregeFormula (n + ext0))} {c : CircBuilder (n + ext0)}
@@ -2735,98 +2712,95 @@ noncomputable def eqvGridSumToColTot {n ext0 R C : Nat} {hyps : List (FregeFormu
       ((R + 1) * (3 * C + 6) * cLtwStep) ((R + 1) * (3 * C + 6) * cLtwSymM 41) :=
   let hToRowLen : g.toRowSum.elems.length = R := by
     rw [WireGrid.toRowSum_elems, List.length_map, hRowLen]
-  let rowTgt : Nat → FregeFormula (n + (ext0 + c.gates.length)) := fun k =>
-    if hk : k < sTarget.elems.length then
-      efIff (varAt (sTarget.elems[k]'hk)) (varAt (g.toRowSum.elems[k]'(by omega)))
-    else .falsum
-  let rRows := wireIdxLoopSY ctx rowTgt R (2 * (C + 1) * cLtwStep) (2 * (C + 1) * cLtwSymM 41)
-    (fun ctx' k hk _ => by
-      have hkT : k < sTarget.elems.length := by rw [hTLen]; exact hk
-      have hkRS : k < g.rowSums.length := by rw [hRowLen]; exact hk
-      dsimp only [rowTgt]; simp only [hkT, ↓reduceDIte]
+  let rRows := wireIdxLoopSY ctx
+    (fun k => if hk : k < sTarget.elems.length then
+        efIff (varAt (sTarget.elems[k]'hk)) (varAt (g.toRowSum.elems[k]'(by omega)))
+      else .falsum)
+    R (2 * (C + 1) * cLtwStep) (2 * (C + 1) * cLtwSymM 41)
+    (fun ctx' k hk _ =>
+      let hkT : k < sTarget.elems.length := hTLen.symm ▸ hk
+      let hkRS : k < g.rowSums.length := hRowLen.symm ▸ hk
       let kf : Fin R := ⟨k, hk⟩
-      have hSame : (rowOrig kf).elems = g.rowSums[k].elems := (hGridEl k hkRS).symm
       let rS := eqvSumSameElems ctx' (hOrigV kf)
-        (WireGrid.rowSums_valid_of_valid hgV (g.rowSums[k]'hkRS) (List.getElem_mem hkRS)) hSame
-      have he1 : (rowOrig kf).out = sTarget.elems[k]'hkT := (hTargetEl k hkT).symm
-      have he2 : g.rowSums[k].out = g.toRowSum.elems[k]'(by omega) := by
-        rw [List.getElem_of_eq (WireGrid.toRowSum_elems g)]; simp
-      exact (rS.cast (by rw [he1, he2])).widen
-        (by
-          have hl : (rowOrig kf).elems.length = C := hOrigCLen kf
-          rw [hl]; exact le_of_eq (by ring))
-        (by
-          have hl : (rowOrig kf).elems.length = C := hOrigCLen kf
-          rw [hl]; exact le_of_eq (by ring)))
+        (WireGrid.rowSums_valid_of_valid hgV (g.rowSums[k]'hkRS) (List.getElem_mem hkRS))
+        (hGridEl k hkRS).symm
+      let he1 : (rowOrig kf).out = sTarget.elems[k]'hkT := (hTargetEl k hkT).symm
+      let he2 : g.rowSums[k].out = g.toRowSum.elems[k]'(hToRowLen.symm ▸ hk) :=
+        grid_toRowSum_getElem g hkRS (hToRowLen.symm ▸ hk)
+      let hl : (rowOrig kf).elems.length = C := hOrigCLen kf
+      ((rS.cast (by rw [he1, he2])).widen
+        (S' := 2 * (C + 1) * cLtwStep) (Y' := 2 * (C + 1) * cLtwSymM 41)
+        (by rw [hl]; ring_nf; exact le_rfl)
+        (by rw [hl]; ring_nf; exact le_rfl)).cast (dite_eq_left hkT).symm)
     R le_rfl
-  have hCongEq : ∀ (k : Nat) (hk : k < sTarget.elems.length),
-      rRows.ctxOut.b.HasLine (rRows.idxOut k)
-        (efIff (varAt (sTarget.elems[k]'hk)) (varAt (g.toRowSum.elems[k]'(by omega)))) :=
-    fun k hk => by
-      have hkR : k < R := by rw [hTLen] at hk; exact hk
-      have h1 := rRows.hasLine k hkR
-      dsimp only [rowTgt] at h1
-      simp only [hk, ↓reduceDIte] at h1
-      exact h1
-  let rCong := eqvSumCongr rRows.ctxOut hsT (WireGrid.toRowSum_valid hgV) (by omega)
-    rRows.idxOut hCongEq
+  let rCong := eqvSumCongr rRows.ctxOut hsT (WireGrid.toRowSum_valid hgV) (hTLen.trans hToRowLen.symm)
+    rRows.idxOut (fun k hk => wireIdxLoopSY_hasLine_eq rRows hTLen hk)
   let rComm := eqvWireGridComm rCong.w.out gw0 hgV
+  let hd : g.depth = R := (wireGrid_depth_eq_rowSums_length g).trans hRowLen
   let rCommC : EqvRes rCong.w.out (efIff (varAt g.toRowSum.out) (varAt g.colTot.out))
       ((R + 1) * (C + 3) * cLtwStep) ((R + 1) * (C + 3) * cLtwSymM 41) :=
     (rComm.cast (by rw [WireGrid.toRowSum_out])).widen
-      (by
-        have hd : g.depth = R := by rw [wireGrid_depth_eq_rowSums_length, hRowLen]
-        exact le_of_eq (by rw [hd, mul_assoc]))
-      (by
-        have hd : g.depth = R := by rw [wireGrid_depth_eq_rowSums_length, hRowLen]
-        exact le_of_eq (by rw [hd, mul_assoc]))
+      (by rw [hd, Nat.mul_assoc]) (by rw [hd, Nat.mul_assoc])
   let rTR := eqvTrans rCommC.w.out (rCommC.w.preserve rCong.w.hasTarget) rCommC.w.hasTarget
-  let wp : WirePushed ctx (efIff (varAt sTarget.out) (varAt g.colTot.out)) :=
-    { out := rTR.w.out
-      idx := rTR.w.idx
-      hasTarget := rTR.w.hasTarget
-      preserve := fun h =>
-        rTR.w.preserve (rCommC.w.preserve (rCong.w.preserve (rRows.preserve h)))
-      stepDelta := (R + 1) * (3 * C + 6) * cLtwStep
-      symDelta := (R + 1) * (3 * C + 6) * cLtwSymM 41
-      stepsBound := by
-        have h1 := rRows.stepsBound
-        have h2 := rCong.w.stepsBound
-        have h3 : rCong.w.stepDelta ≤ (R + 1) * cLtwStep := by simpa [hTLen] using rCong.hs
-        have h4 := rCommC.w.stepsBound; have h4b := rCommC.hs
-        have h5 := rTR.w.stepsBound; have h5b := rTR.hs
-        have hid : R * (2 * (C + 1)) + ((R + 1) + (R + 1) * (C + 3) + 1) ≤
-            (R + 1) * (3 * C + 6) := by
-          have hl : R * (2 * (C + 1)) + ((R + 1) + (R + 1) * (C + 3) + 1) =
-              3 * (R * C) + 6 * R + C + 5 := by ring
-          have hr : (R + 1) * (3 * C + 6) = 3 * (R * C) + 6 * R + 3 * C + 6 := by ring
-          omega
-        have hm : R * (2 * (C + 1) * cLtwStep) +
-            ((R + 1) * cLtwStep + (R + 1) * (C + 3) * cLtwStep + cLtwStep) ≤
-            (R + 1) * (3 * C + 6) * cLtwStep := by
-          calc _ = (R * (2 * (C + 1)) + ((R + 1) + (R + 1) * (C + 3) + 1)) * cLtwStep := by ring
-            _ ≤ (R + 1) * (3 * C + 6) * cLtwStep := Nat.mul_le_mul_right _ hid
-        omega
-      symBound := by
-        have h1 := rRows.symBound
-        have h2 := rCong.w.symBound
-        have h3 : rCong.w.symDelta ≤ (R + 1) * cLtwSymM 41 := by simpa [hTLen] using rCong.hy
-        have h4 := rCommC.w.symBound; have h4b := rCommC.hy
-        have h5 := rTR.w.symBound; have h5b := rTR.hy
-        have hid : R * (2 * (C + 1)) + ((R + 1) + (R + 1) * (C + 3) + 1) ≤
-            (R + 1) * (3 * C + 6) := by
-          have hl : R * (2 * (C + 1)) + ((R + 1) + (R + 1) * (C + 3) + 1) =
-              3 * (R * C) + 6 * R + C + 5 := by ring
-          have hr : (R + 1) * (3 * C + 6) = 3 * (R * C) + 6 * R + 3 * C + 6 := by ring
-          omega
-        have hm : R * (2 * (C + 1) * cLtwSymM 41) +
-            ((R + 1) * cLtwSymM 41 + (R + 1) * (C + 3) * cLtwSymM 41 + cLtwSymM 41) ≤
-            (R + 1) * (3 * C + 6) * cLtwSymM 41 := by
-          calc _ = (R * (2 * (C + 1)) + ((R + 1) + (R + 1) * (C + 3) + 1)) *
-              cLtwSymM 41 := by ring
-            _ ≤ (R + 1) * (3 * C + 6) * cLtwSymM 41 := Nat.mul_le_mul_right _ hid
-        omega }
-  EqvRes.ofWP wp le_rfl le_rfl
+  let rTail := (rCong.widen (S' := (R + 1) * cLtwStep) (Y' := (R + 1) * cLtwSymM 41)
+    (by rw [hTLen]) (by rw [hTLen])).bind (rCommC.bind rTR)
+  wireIdxSY_then_eqv rRows rTail
+    (eqvGridSumToColTot_bound R C cLtwStep) (eqvGridSumToColTot_bound R C (cLtwSymM 41))
+
+private lemma efLineB_colUnscaled_u_bound (V c : Nat) :
+    V * c + ((V + 1) * c + (c + 5 * c)) ≤ (2 * V + 7) * c := by
+  calc V * c + ((V + 1) * c + (c + 5 * c)) = (2 * V + 7) * c := by ring
+    _ ≤ (2 * V + 7) * c := le_rfl
+
+private lemma efLineB_colUnscaled_u_gates {n ext0 : Nat} {c : CircBuilder (n + ext0)}
+    {w0 w1 : Nat} {F : NCFormula (ZMod 2) n} {cInit : CircBuilder (n + ext0)}
+    {xWires : Fin n → Nat} {st : CircLayerState F cInit w0 w1 xWires}
+    (hExt : CircExtends st.cOut c) (v : Fin (ltwVerts F)) (i : Fin n)
+    (u : Fin (ltwVerts F)) (huGL : u.val < (st.gridLin i v).gr.grid.cols.length)
+    {k : Nat} (hk : k < ltwVerts F) (hkC : k < (st.gridLin i v).gr.grid.cols[u.val].elems.length)
+    (hkS : k < (st.sigma u).elems.length) :
+    IsGateAt c ((st.gridLin i v).gr.grid.cols[u.val].elems[k]'hkC)
+      (.and ((st.sigma u).elems[k]'hkS)
+        (z2Wire w0 w1 ((EABP.invSeries (ltwEABP F).epsMat * Matrix.of ((ltwEABP F).lin i)) u v))) := by
+  let kf : Fin (ltwVerts F) := ⟨k, hk⟩
+  let gL := (st.gridLin i v).gr
+  have heEntry : gL.grid.cols[u.val].elems[k]'hkC =
+      (((st.shared.steps k kf.isLt kf.isLt).mv i).cols v).prods.getD u.val w0 := by
+    rw [List.getElem_of_eq (gL.colElems u.val huGL) hkC]
+    simp [List.getElem_ofFn]
+  have huP : u.val < (((st.shared.steps k kf.isLt kf.isLt).mv i).cols v).prods.length := by
+    rw [(((st.shared.steps k kf.isLt kf.isLt).mv i).cols v).lenEq, finList_length]; exact u.isLt
+  have hMvG := ((((st.shared.steps k kf.isLt kf.isLt).mv i).cols v).gatesOk u.val huP).mono
+    (((st.shared.steps k kf.isLt kf.isLt).mvExt i).trans (st.sharedExt.trans hExt))
+  have hX1 : (finList (st.shared.sWires k (Nat.le_of_lt kf.isLt))).getD u.val 0 =
+      (st.sigma u).elems[k]'hkS := by
+    rw [finList_getD _ _ u.isLt, List.getElem_of_eq (st.sigmaElems u) hkS]
+    simp only [finList, List.getElem_ofFn]
+  have hX2 : (finList fun r => z2Wire w0 w1
+      ((ltwToHomogSlice F (ltwVerts F)).layerWeight ⟨k, kf.isLt⟩ i r v)).getD u.val 0 =
+      z2Wire w0 w1 ((EABP.invSeries (ltwEABP F).epsMat * Matrix.of ((ltwEABP F).lin i)) u v) := by
+    rw [finList_getD _ _ u.isLt]; rfl
+  rw [hX1, hX2] at hMvG
+  rw [heEntry, list_getElem_getD _ _ huP]
+  exact hMvG
+
+private lemma efLineB_colUnscaled_u_mvGate {n ext0 : Nat} {c : CircBuilder (n + ext0)}
+    {w0 w1 : Nat} {F : NCFormula (ZMod 2) n} {cInit : CircBuilder (n + ext0)}
+    {xWires : Fin n → Nat} {st : CircLayerState F cInit w0 w1 xWires}
+    (hExt : CircExtends st.cOut c) (v : Fin (ltwVerts F)) (i : Fin n)
+    (u : Fin (ltwVerts F)) (huMv : u.val < ((st.mvSigmaLin i).mv.cols v).sum.elems.length) :
+    IsGateAt c (((st.mvSigmaLin i).mv.cols v).sum.elems[u.val]'huMv)
+      (.and (st.sigma u).out
+        (z2Wire w0 w1 ((EABP.invSeries (ltwEABP F).epsMat * Matrix.of ((ltwEABP F).lin i)) u v))) := by
+  let mvSL := st.mvSigmaLin i
+  let mvCol := mvSL.mv.cols v
+  have huMvP : u.val < mvCol.prods.length := by rw [mvCol.lenEq, finList_length]; exact u.isLt
+  have hgMv := (mvCol.gatesOk u.val huMvP).mono (mvSL.ext.trans hExt)
+  rw [finList_getD _ _ u.isLt, finList_getD _ _ u.isLt] at hgMv
+  have hEl : (((st.mvSigmaLin i).mv.cols v).sum.elems[u.val]'huMv) = mvCol.prods[u.val]'huMvP :=
+    (List.getElem_of_eq mvCol.sumElems.symm huMvP).symm
+  rw [hEl]
+  exact hgMv
 
 /- Helper B0 for `efLineB`: per-vertex column bridge `gridLin.cols[u].out ↔ mvSigmaLin.prods[u]`. -/
 private noncomputable def efLineB_colUnscaled_u {n ext0 : Nat} {hyps : List (FregeFormula n)}
@@ -2845,143 +2819,70 @@ private noncomputable def efLineB_colUnscaled_u {n ext0 : Nat} {hyps : List (Fre
   let E := ltwEABP F
   let C0 := EABP.invSeries E.epsMat
   let gL := (st.gridLin i v).gr
-  let mvSL := st.mvSigmaLin i
-  let mvCol := mvSL.mv.cols v
-  have hExtGL : CircExtends gL.cb c := (st.gridLin i v).ext.trans hExt
-  have hGLV : gL.grid.Valid c w0 := WireGrid.mono hExtGL gL.valid
-  have hGLColV : gL.grid.cols[u.val].Valid c w0 := WireGrid.cols_valid_of_valid hGLV u.val huGL
-  have hGLColElems : gL.grid.cols[u.val].elems.length = V := by
+  let mvCol := (st.mvSigmaLin i).mv.cols v
+  let hGLV : gL.grid.Valid c w0 := WireGrid.mono ((st.gridLin i v).ext.trans hExt) gL.valid
+  let hGLColV : gL.grid.cols[u.val].Valid c w0 := WireGrid.cols_valid_of_valid hGLV u.val huGL
+  let hGLColElems : gL.grid.cols[u.val].elems.length = V := by
     rw [gL.colElems u.val huGL, List.length_map, List.length_ofFn]
-  have hSigV : (st.sigma u).Valid c w0 := WireSum.mono hExt (st.sigmaValid u)
-  have hSigLen : gL.grid.cols[u.val].elems.length = (st.sigma u).elems.length := by
-    rw [hGLColElems, st.sigmaElems, finList_length]
+  let hSigLen : (st.sigma u).elems.length = V := by rw [st.sigmaElems, finList_length]
   let cW := z2Wire w0 w1 ((C0 * Matrix.of (E.lin i)) u v)
-  let scTgt : Nat → FregeFormula (n + (ext0 + c.gates.length)) := fun k =>
-    if hk : k < gL.grid.cols[u.val].elems.length then
-      efIff (varAt (gL.grid.cols[u.val].elems[k]'hk))
-        (efAnd (varAt ((st.sigma u).elems[k]'(by omega))) (varAt cW))
-    else .falsum
-  let rScEls := wireIdxLoopSY ctx scTgt V cLtwStep (cLtwSymM 41)
-    (fun ctx' k hk _ => by
-      have hkC : k < gL.grid.cols[u.val].elems.length := by rw [hGLColElems]; exact hk
-      dsimp only [scTgt]; simp only [hkC, ↓reduceDIte]
-      let kf : Fin V := ⟨k, hk⟩
-      have heEntry : gL.grid.cols[u.val].elems[k]'hkC =
-          (((st.shared.steps k kf.isLt kf.isLt).mv i).cols v).prods.getD u.val w0 := by
-        rw [List.getElem_of_eq (gL.colElems u.val huGL) hkC]
-        simp [List.getElem_map, List.getElem_ofFn, kf]
-      have hMvG := (((st.shared.steps k kf.isLt kf.isLt).mv i).cols v).gatesOk u.val
-        (by rw [(((st.shared.steps k kf.isLt kf.isLt).mv i).cols v).lenEq, finList_length]
-            exact u.isLt)
-      have hMvG' := hMvG.mono
-        (((st.shared.steps k kf.isLt kf.isLt).mvExt i).trans (st.sharedExt.trans hExt))
-      have hProd : (((st.shared.steps k kf.isLt kf.isLt).mv i).cols v).prods.getD u.val w0 =
-          (((st.shared.steps k kf.isLt kf.isLt).mv i).cols v).prods[u.val]'(by
-            rw [(((st.shared.steps k kf.isLt kf.isLt).mv i).cols v).lenEq, finList_length]
-            exact u.isLt) := by
-        simp [List.getD_eq_getElem?_getD, u.isLt,
-          (((st.shared.steps k kf.isLt kf.isLt).mv i).cols v).lenEq, finList_length]
-      have hX1 : (finList (st.shared.sWires k (Nat.le_of_lt kf.isLt))).getD u.val 0 =
-          (st.sigma u).elems[k]'(by omega) := by
-        simp [finList, List.getD_eq_getElem?_getD, u.isLt,
-          List.getElem_of_eq (st.sigmaElems u) _, kf]
-      have hX2 : (finList fun r => z2Wire w0 w1
-          ((ltwToHomogSlice F V).layerWeight ⟨k, kf.isLt⟩ i r v)).getD u.val 0 = cW := by
-        simp [finList, List.getD_eq_getElem?_getD, u.isLt, cW, ltwToHomogSlice,
-          EABP.toHomogSlice, C0, E, V]
-      rw [hX1, hX2] at hMvG'
-      have hgAnd : IsGateAt c (gL.grid.cols[u.val].elems[k]'hkC)
-          (.and ((st.sigma u).elems[k]'(by omega)) cW) := by
-        rw [heEntry, hProd]; exact hMvG'
-      exact EqvRes.ofWP (efUnfoldGate ctx' hgAnd) (Nat.zero_le _) (Nat.zero_le _))
+  let rScEls := wireIdxLoopSY ctx
+    (fun k => if hk : k < gL.grid.cols[u.val].elems.length then
+        efIff (varAt (gL.grid.cols[u.val].elems[k]'hk))
+          (efAnd (varAt ((st.sigma u).elems[k]'(hSigLen.symm ▸ (hGLColElems ▸ hk)))) (varAt cW))
+      else .falsum)
+    V cLtwStep (cLtwSymM 41)
+    (fun ctx' k hk _ =>
+      let hkC : k < gL.grid.cols[u.val].elems.length := hGLColElems.symm ▸ hk
+      let hgAnd := efLineB_colUnscaled_u_gates hExt v i u huGL hk hkC (hSigLen.symm ▸ hk)
+      (EqvRes.ofWP (efUnfoldGate ctx' hgAnd) (Nat.zero_le _) (Nat.zero_le _)).cast
+        (by rw [dite_eq_left hkC]; rfl))
     V le_rfl
-  have hScEq : ∀ (k : Nat) (hk : k < gL.grid.cols[u.val].elems.length),
-      rScEls.ctxOut.b.HasLine (rScEls.idxOut k)
-        (efIff (varAt (gL.grid.cols[u.val].elems[k]'hk))
-          (efAnd (varAt ((st.sigma u).elems[k]'(by omega))) (varAt cW))) := fun k hk => by
-    have hkV : k < V := by rw [hGLColElems] at hk; exact hk
-    have h1 := rScEls.hasLine k hkV
-    dsimp only [scTgt] at h1
-    simp only [hk, ↓reduceDIte] at h1
-    exact h1
-  let rScale := eqvSumScaleRight rScEls.ctxOut gw0 cW hSigV hGLColV hSigLen rScEls.idxOut hScEq
+  let rScale := eqvSumScaleRight rScEls.ctxOut gw0 cW (WireSum.mono hExt (st.sigmaValid u))
+    hGLColV (hGLColElems.trans hSigLen.symm) rScEls.idxOut
+    (fun k hk => wireIdxLoopSY_hasLine_eq rScEls hGLColElems hk)
   let rRef := eqvRefl rScale.w.out (st.sigma u).out
-  have huMvP : u.val < mvCol.prods.length := by rw [mvCol.lenEq, finList_length]; exact u.isLt
-  have hgMv := (mvCol.gatesOk u.val huMvP).mono (mvSL.ext.trans hExt)
-  have hXM1 : (finList fun q => (st.sigma q).out).getD u.val 0 = (st.sigma u).out := by
-    simp [finList, List.getD_eq_getElem?_getD, u.isLt]
-  have hXM2 : (finList fun q => z2Wire w0 w1 ((C0 * Matrix.of (E.lin i)) q v)).getD u.val 0 = cW := by
-    simp [finList, List.getD_eq_getElem?_getD, u.isLt, cW]
-  have hgMv' : IsGateAt c (mvCol.sum.elems[u.val]'huMv) (.and (st.sigma u).out cW) := by
-    rw [hXM1, hXM2] at hgMv
-    simp only [List.getElem_of_eq mvCol.sumElems _]
-    exact hgMv
+  let hgMv' := efLineB_colUnscaled_u_mvGate hExt v i u huMv
   let rBr := efWireAndRightBridge rRef.w.out hgMv' (rRef.w.preserve rScale.w.hasTarget)
     rRef.w.hasTarget
-  let rTail := rScale.bind (rRef.bind rBr)
-  let wp : WirePushed ctx
-      (efIff (varAt (gL.grid.cols[u.val]'huGL).out) (varAt (mvCol.sum.elems[u.val]'huMv))) :=
-    { out := rTail.w.out
-      idx := rTail.w.idx
-      hasTarget := rTail.w.hasTarget
-      preserve := fun h => rTail.w.preserve (rScEls.preserve h)
-      stepDelta := (2 * V + 7) * cLtwStep
-      symDelta := (2 * V + 7) * cLtwSymM 41
-      stepsBound := by
-        have h1 := rScEls.stepsBound; have h2 := rTail.w.stepsBound
-        have h3 : rTail.w.stepDelta ≤ (V + 7) * cLtwStep :=
-          le_trans (by simpa [hGLColElems] using rTail.hs) (le_of_eq (by ring))
-        have hid : V * cLtwStep + (V + 7) * cLtwStep = (2 * V + 7) * cLtwStep := by ring
-        omega
-      symBound := by
-        have h1 := rScEls.symBound; have h2 := rTail.w.symBound
-        have h3 : rTail.w.symDelta ≤ (V + 7) * cLtwSymM 41 :=
-          le_trans (by simpa [hGLColElems] using rTail.hy) (le_of_eq (by ring))
-        have hid : V * cLtwSymM 41 + (V + 7) * cLtwSymM 41 = (2 * V + 7) * cLtwSymM 41 := by ring
-        omega }
-  EqvRes.ofWP wp le_rfl le_rfl
+  let rTail := (rScale.widen (S' := (V + 1) * cLtwStep) (Y' := (V + 1) * cLtwSymM 41)
+    (by rw [hGLColElems]) (by rw [hGLColElems])).bind (rRef.bind rBr)
+  wireIdxSY_then_eqv rScEls rTail
+    (efLineB_colUnscaled_u_bound V cLtwStep) (efLineB_colUnscaled_u_bound V (cLtwSymM 41))
 
-/- Linear combination step/symbol chaining helpers (`omega` over abstract `Nat`s only). -/
-private lemma bound2_le {a0 a1 a2 d1 d2 B1 B2 T : Nat}
-    (h2 : a2 ≤ a1 + d2) (h1 : a1 ≤ a0 + d1) (hd1 : d1 ≤ B1) (hd2 : d2 ≤ B2)
-    (hm : B1 + B2 ≤ T) : a2 ≤ a0 + T := by omega
+private lemma efLineB_colUnscaled_grid_bound (V c : Nat) :
+    (V + 1) * (3 * V + 6) * c + (V * ((2 * V + 7) * c) + ((V + 1) * c + c)) ≤
+      10 * (V + 1) ^ 2 * c := by
+  have h1 : (V + 1) * (3 * V + 6) + V * (2 * V + 7) + (V + 1) + 1 = 5 * (V * V) + 17 * V + 8 := by
+    ring
+  have h2 : 10 * (V + 1) ^ 2 = 10 * (V * V) + 20 * V + 10 := by ring
+  calc _ = ((V + 1) * (3 * V + 6) + (V * (2 * V + 7) + ((V + 1) + 1))) * c := by ring
+    _ ≤ _ := Nat.mul_le_mul_right c (by omega)
 
-private lemma bound3_le {a0 a1 a2 a3 d1 d2 d3 B1 B2 B3 T : Nat}
-    (h3 : a3 ≤ a2 + d3) (h2 : a2 ≤ a1 + d2) (h1 : a1 ≤ a0 + d1)
-    (hd1 : d1 ≤ B1) (hd2 : d2 ≤ B2) (hd3 : d3 ≤ B3)
-    (hm : B1 + B2 + B3 ≤ T) : a3 ≤ a0 + T := by omega
+private lemma efLineB_colUnscaled_basis_bound (V c : Nat) :
+    V * c + ((V + 1) * c + c) ≤ 3 * (V + 1) * c := by
+  calc _ = (V + ((V + 1) + 1)) * c := by ring
+    _ ≤ _ := Nat.mul_le_mul_right c (by omega)
 
-private lemma bound4_le {a0 a1 a2 a3 a4 d1 d2 d3 d4 B1 B2 B3 B4 T : Nat}
-    (h4 : a4 ≤ a3 + d4) (h3 : a3 ≤ a2 + d3) (h2 : a2 ≤ a1 + d2) (h1 : a1 ≤ a0 + d1)
-    (hd1 : d1 ≤ B1) (hd2 : d2 ≤ B2) (hd3 : d3 ≤ B3) (hd4 : d4 ≤ B4)
-    (hm : B1 + B2 + B3 + B4 ≤ T) : a4 ≤ a0 + T := by omega
-
-private lemma bound6_le {a0 a1 a2 a3 a4 a5 a6 d1 d2 d3 d4 d5 d6 B1 B2 B3 B4 B5 B6 T : Nat}
-    (h6 : a6 ≤ a5 + d6) (h5 : a5 ≤ a4 + d5) (h4 : a4 ≤ a3 + d4)
-    (h3 : a3 ≤ a2 + d3) (h2 : a2 ≤ a1 + d2) (h1 : a1 ≤ a0 + d1)
-    (hd1 : d1 ≤ B1) (hd2 : d2 ≤ B2) (hd3 : d3 ≤ B3)
-    (hd4 : d4 ≤ B4) (hd5 : d5 ≤ B5) (hd6 : d6 ≤ B6)
-    (hm : B1 + B2 + B3 + B4 + B5 + B6 ≤ T) : a6 ≤ a0 + T := by omega
-
-private lemma efLineB_grid_poly_le (V : Nat) :
-    (V + 1) * (3 * V + 6) + V * (2 * V + 7) + (V + 1) + 1 ≤ 10 * (V + 1) ^ 2 := by
-  have hl : (V + 1) * (3 * V + 6) + V * (2 * V + 7) + (V + 1) + 1 = 5 * (V * V) + 17 * V + 8 := by ring
-  have hr : 10 * (V + 1) ^ 2 = 10 * (V * V) + 20 * V + 10 := by ring
-  rw [hl, hr]; omega
-
-private lemma efLineB_unscaled_poly_le (V : Nat) :
-    10 * (V + 1) ^ 2 + 3 * (V + 1) + (12 * V * V + 14 * V + 6 * V + 14) + 1 + 1 + 1 ≤
-      40 * (V + 1) ^ 2 := by
-  have hl : 10 * (V + 1) ^ 2 + 3 * (V + 1) + (12 * V * V + 14 * V + 6 * V + 14) + 1 + 1 + 1 =
+private lemma efLineB_colUnscaled_bound (V c : Nat) :
+    10 * (V + 1) ^ 2 * c + (3 * (V + 1) * c +
+      ((12 * V * V + 14 * V + 6 * V + 14) * c + (c + (c + c)))) ≤ 40 * (V + 1) ^ 2 * c := by
+  have h1 : 10 * (V + 1) ^ 2 + 3 * (V + 1) + (12 * V * V + 14 * V + 6 * V + 14) + 3 =
       22 * (V * V) + 43 * V + 30 := by ring
-  have hr : 40 * (V + 1) ^ 2 = 40 * (V * V) + 80 * V + 40 := by ring
-  rw [hl, hr]; omega
+  have h2 : 40 * (V + 1) ^ 2 = 40 * (V * V) + 80 * V + 40 := by ring
+  calc _ = (10 * (V + 1) ^ 2 + (3 * (V + 1) +
+          ((12 * V * V + 14 * V + 6 * V + 14) + (1 + (1 + 1))))) * c := by ring
+    _ ≤ _ := Nat.mul_le_mul_right c (by omega)
+
+private lemma colTot_getElem_eq {N₀ C : Nat} {c : CircBuilder N₀} {w0 : Nat} {g : WireGrid C}
+    (hgV : g.Valid c w0) {u : Nat} (huCT : u < g.colTot.elems.length) (huCol : u < g.cols.length) :
+    g.colTot.elems[u]'huCT = (g.cols[u]'huCol).out := by
+  rw [List.getElem_of_eq (ltwColTot_elems_of_valid hgV) huCT]; simp
 
 /- Helper B1a for `efLineB`: `(st.colUnscaled i v).out ↔ ((st.mvSigmaLin i).mv.cols v).sum.out`. -/
 private noncomputable def efLineB_colUnscaled_grid {n ext0 : Nat} {hyps : List (FregeFormula n)}
     {oldDefs : List (FregeFormula (n + ext0))} {c : CircBuilder (n + ext0)}
-    (ctx : WireCtx hyps oldDefs c) {w0 w1 : Nat}
-    (gw0 : IsGateAt c w0 .const0)
+    (ctx : WireCtx hyps oldDefs c) {w0 w1 : Nat} (gw0 : IsGateAt c w0 .const0)
     {F : NCFormula (ZMod 2) n} {cInit : CircBuilder (n + ext0)} {xWires : Fin n → Nat}
     (st : CircLayerState F cInit w0 w1 xWires) (hExt : CircExtends st.cOut c)
     (v : Fin (ltwVerts F)) (i : Fin n) :
@@ -2990,11 +2891,8 @@ private noncomputable def efLineB_colUnscaled_grid {n ext0 : Nat} {hyps : List (
       (10 * (ltwVerts F + 1) ^ 2 * cLtwStep) (10 * (ltwVerts F + 1) ^ 2 * cLtwSymM 41) :=
   let V := ltwVerts F
   let gL := (st.gridLin i v).gr
-  have hExtGL : CircExtends gL.cb c := (st.gridLin i v).ext.trans hExt
-  have hGLV : gL.grid.Valid c w0 := WireGrid.mono hExtGL gL.valid
-  have hGLRowLen : gL.grid.rowSums.length = V := by
-    have h0 := congrArg List.length gL.rowElems
-    simpa using h0
+  let hGLV : gL.grid.Valid c w0 := WireGrid.mono ((st.gridLin i v).ext.trans hExt) gL.valid
+  let hGLRowLen : gL.grid.rowSums.length = V := by simpa using congrArg List.length gL.rowElems
   let rGrid := eqvGridSumToColTot ctx gw0 (st.colUnscaled i v)
     (WireSum.mono hExt (st.colUnscaledValid i v))
     (by rw [st.colUnscaledElems, finList_length]) gL.grid hGLV hGLRowLen
@@ -3004,63 +2902,97 @@ private noncomputable def efLineB_colUnscaled_grid {n ext0 : Nat} {hyps : List (
       (((st.shared.steps k.val k.isLt k.isLt).mv i).cols v).sumValid)
     (fun k => by rw [DotVecAt.sumElems, DotVecAt.lenEq, finList_length])
     (fun k hk => by
-      have hkV : k < V := by rw [st.colUnscaledElems, finList_length] at hk; exact hk
-      simp [List.getElem_of_eq (st.colUnscaledElems i v) _, finList, hkV])
+      rw [List.getElem_of_eq (st.colUnscaledElems i v) hk]
+      simp [finList])
     (fun k hk => by
       have hkV : k < V := by rw [hGLRowLen] at hk; exact hk
       rw [← List.getElem_map (f := WireSum.elems) (h := by simpa using hk)]
       simp only [List.getElem_of_eq gL.rowElems _, List.getElem_ofFn, DotVecAt.sumElems])
   let mvSL := st.mvSigmaLin i
   let mvCol := mvSL.mv.cols v
-  have hExtSL : CircExtends mvSL.mv.cOut c := mvSL.ext.trans hExt
-  have hMvColV : mvCol.sum.Valid c w0 := WireSum.mono hExtSL mvCol.sumValid
-  have hGLColTotV : gL.grid.colTot.Valid c w0 := ltwColTot_valid_of_valid hGLV
-  have hColTotLen : gL.grid.colTot.elems.length = V := by
+  let hMvColV : mvCol.sum.Valid c w0 := WireSum.mono (mvSL.ext.trans hExt) mvCol.sumValid
+  let hGLColTotV : gL.grid.colTot.Valid c w0 := ltwColTot_valid_of_valid hGLV
+  let hColTotLen : gL.grid.colTot.elems.length = V := by
     rw [ltwColTot_elems_of_valid hGLV, List.length_map, gL.colsLen]
-  have hMvColLen : mvCol.sum.elems.length = V := by
-    rw [mvCol.sumElems, mvCol.lenEq, finList_length]
-  let colTgt : Nat → FregeFormula (n + (ext0 + c.gates.length)) := fun u =>
-    if hu : u < gL.grid.colTot.elems.length then
-      efIff (varAt (gL.grid.colTot.elems[u]'hu)) (varAt (mvCol.sum.elems[u]'(by omega)))
-    else .falsum
-  let rColEls := wireIdxLoopSY rGrid.w.out colTgt V ((2 * V + 7) * cLtwStep) ((2 * V + 7) * cLtwSymM 41)
-    (fun ctx' u hu _ => by
-      have huCT : u < gL.grid.colTot.elems.length := by rw [hColTotLen]; exact hu
-      have huGL : u < gL.grid.cols.length := by rw [gL.colsLen]; exact hu
-      have huMv : u < mvCol.sum.elems.length := by rw [hMvColLen]; exact hu
-      dsimp only [colTgt]; simp only [huCT, ↓reduceDIte]
-      have heCT : gL.grid.colTot.elems[u]'huCT = (gL.grid.cols[u]'huGL).out := by
-        rw [List.getElem_of_eq (ltwColTot_elems_of_valid hGLV) huCT]; simp
-      exact (efLineB_colUnscaled_u ctx' gw0 st hExt v i ⟨u, hu⟩ huGL huMv).cast (by rw [heCT]))
+  let hMvColLen : mvCol.sum.elems.length = V := by rw [mvCol.sumElems, mvCol.lenEq, finList_length]
+  let rColEls := wireIdxLoopSY rGrid.w.out
+    (fun u => if hu : u < gL.grid.colTot.elems.length then
+        efIff (varAt (gL.grid.colTot.elems[u]'hu))
+          (varAt (mvCol.sum.elems[u]'(hMvColLen.symm ▸ (hColTotLen ▸ hu))))
+      else .falsum)
+    V ((2 * V + 7) * cLtwStep) ((2 * V + 7) * cLtwSymM 41)
+    (fun ctx' u hu _ =>
+      let huCT : u < gL.grid.colTot.elems.length := hColTotLen.symm ▸ hu
+      let huGL : u < gL.grid.cols.length := gL.colsLen.symm ▸ hu
+      let huMv : u < mvCol.sum.elems.length := hMvColLen.symm ▸ hu
+      let heCT := colTot_getElem_eq hGLV huCT huGL
+      ((efLineB_colUnscaled_u ctx' gw0 st hExt v i ⟨u, hu⟩ huGL huMv).cast
+        (congrArg (fun w => efIff (varAt w) (varAt (mvCol.sum.elems[u]'huMv))) heCT.symm)).cast
+        (by rw [dite_eq_left huCT]))
     V le_rfl
-  have hColEq : ∀ (u : Nat) (hu : u < gL.grid.colTot.elems.length),
-      rColEls.ctxOut.b.HasLine (rColEls.idxOut u)
-        (efIff (varAt (gL.grid.colTot.elems[u]'hu)) (varAt (mvCol.sum.elems[u]'(by omega)))) :=
-    fun u hu => by
-      have huV : u < V := by rw [hColTotLen] at hu; exact hu
-      have h1 := rColEls.hasLine u huV
-      dsimp only [colTgt] at h1
-      simp only [hu, ↓reduceDIte] at h1
-      exact h1
-  let rColCong := eqvSumCongr rColEls.ctxOut hGLColTotV hMvColV (by omega) rColEls.idxOut hColEq
+  let rColCong := eqvSumCongr rColEls.ctxOut hGLColTotV hMvColV (hColTotLen.trans hMvColLen.symm)
+    rColEls.idxOut (fun u hu => wireIdxLoopSY_hasLine_eq rColEls hColTotLen hu)
   let rTr := eqvTrans rColCong.w.out (rColCong.w.preserve (rColEls.preserve rGrid.w.hasTarget))
     rColCong.w.hasTarget
-  let wp : WirePushed ctx (efIff (varAt (st.colUnscaled i v).out) (varAt mvCol.sum.out)) :=
-    { out := rTr.w.out
-      idx := rTr.w.idx
-      hasTarget := rTr.w.hasTarget
-      preserve := fun h => rTr.w.preserve (rColCong.w.preserve (rColEls.preserve (rGrid.w.preserve h)))
-      stepDelta := 10 * (V + 1) ^ 2 * cLtwStep
-      symDelta := 10 * (V + 1) ^ 2 * cLtwSymM 41
-      stepsBound := bound4_le rTr.w.stepsBound rColCong.w.stepsBound rColEls.stepsBound rGrid.w.stepsBound
-        (by dsimp only [V]; exact rGrid.hs) le_rfl (by simpa [hColTotLen] using rColCong.hs) rTr.hs
-        (calc _ = ((V + 1) * (3 * V + 6) + V * (2 * V + 7) + (V + 1) + 1) * cLtwStep := by ring
-          _ ≤ 10 * (V + 1) ^ 2 * cLtwStep := Nat.mul_le_mul_right _ (efLineB_grid_poly_le V))
-      symBound := bound4_le rTr.w.symBound rColCong.w.symBound rColEls.symBound rGrid.w.symBound
-        (by dsimp only [V]; exact rGrid.hy) le_rfl (by simpa [hColTotLen] using rColCong.hy) rTr.hy
-        (calc _ = ((V + 1) * (3 * V + 6) + V * (2 * V + 7) + (V + 1) + 1) * cLtwSymM 41 := by ring
-          _ ≤ 10 * (V + 1) ^ 2 * cLtwSymM 41 := Nat.mul_le_mul_right _ (efLineB_grid_poly_le V)) }
-  EqvRes.ofWP wp le_rfl le_rfl
+  let rTail := wireIdxSY_then_eqv rColEls
+    ((rColCong.widen (S' := (V + 1) * cLtwStep) (Y' := (V + 1) * cLtwSymM 41)
+      (by rw [hColTotLen]) (by rw [hColTotLen])).bind rTr) le_rfl le_rfl
+  (rGrid.bind rTail).widen
+    (efLineB_colUnscaled_grid_bound V cLtwStep)
+    (efLineB_colUnscaled_grid_bound V (cLtwSymM 41))
+
+private lemma efLineB_colUnscaled_basis_gate {n ext0 : Nat} {c : CircBuilder (n + ext0)}
+    {w0 w1 : Nat} {F : NCFormula (ZMod 2) n} {cInit : CircBuilder (n + ext0)}
+    {xWires : Fin n → Nat} {st : CircLayerState F cInit w0 w1 xWires}
+    (hExt : CircExtends st.cOut c) (v : Fin (ltwVerts F)) (i : Fin n)
+    {u : Nat} (hu : u < ltwVerts F)
+    (huB : u < (st.gmLinBasis i v).gm.finalDot.sum.elems.length) :
+    IsGateAt c ((st.gmLinBasis i v).gm.finalDot.sum.elems[u]'huB)
+      (.and ((st.mvSigmaLin i).mv.cols ⟨u, hu⟩).sum.out
+        (z2Wire w0 w1 (if u = v.val then 1 else 0))) := by
+  let gmB := st.gmLinBasis i v
+  let huP : u < gmB.gm.finalDot.prods.length := by rw [← gmB.gm.finalDot.sumElems]; exact huB
+  have hgB := (gmB.gm.finalDot.gatesOk u huP).mono (gmB.ext.trans hExt)
+  have hX1 : (finList fun q => (gmB.mv.cols q).sum.out).getD u 0 =
+      ((st.mvSigmaLin i).mv.cols ⟨u, hu⟩).sum.out := by
+    rw [finList_getD _ _ hu]; exact gmB.mvColOut ⟨u, hu⟩
+  have hX2 : (finList fun q : Fin (ltwVerts F) => z2Wire w0 w1 (if q = v then 1 else 0)).getD u 0 =
+      z2Wire w0 w1 (if u = v.val then 1 else 0) := by
+    rw [finList_getD _ _ hu]; simp [Fin.ext_iff]
+  rw [hX1, hX2] at hgB
+  have hEl : ((st.gmLinBasis i v).gm.finalDot.sum.elems[u]'huB) = gmB.gm.finalDot.prods[u]'huP :=
+    (List.getElem_of_eq gmB.gm.finalDot.sumElems.symm huP).symm
+  rw [hEl]
+  exact hgB
+
+private lemma efLineB_basis_gate1 {n ext0 : Nat} {c : CircBuilder (n + ext0)}
+    {w0 w1 : Nat} {F : NCFormula (ZMod 2) n} {cInit : CircBuilder (n + ext0)}
+    {xWires : Fin n → Nat} {st : CircLayerState F cInit w0 w1 xWires}
+    {v : Fin (ltwVerts F)} (i : Fin n) {u : Nat} (hu : u < ltwVerts F) (huv : u = v.val)
+    {huB : u < (st.gmLinBasis i v).gm.finalDot.sum.elems.length}
+    (hg : IsGateAt c ((st.gmLinBasis i v).gm.finalDot.sum.elems[u]'huB)
+      (.and ((st.mvSigmaLin i).mv.cols ⟨u, hu⟩).sum.out
+        (z2Wire w0 w1 (if u = v.val then 1 else 0)))) :
+    IsGateAt c ((st.gmLinBasis i v).gm.finalDot.sum.elems[u]'huB)
+      (.and ((st.mvSigmaLin i).mv.cols v).sum.out w1) := by
+  have hZ : z2Wire w0 w1 (if u = v.val then 1 else 0) = w1 := by simp [huv, z2Wire_one]
+  have huf : (⟨u, hu⟩ : Fin (ltwVerts F)) = v := Fin.ext huv
+  rw [huf, hZ] at hg
+  exact hg
+
+private lemma efLineB_basis_gate0 {n ext0 : Nat} {c : CircBuilder (n + ext0)}
+    {w0 w1 : Nat} {F : NCFormula (ZMod 2) n} {cInit : CircBuilder (n + ext0)}
+    {xWires : Fin n → Nat} {st : CircLayerState F cInit w0 w1 xWires}
+    {v : Fin (ltwVerts F)} (i : Fin n) {u : Nat} (hu : u < ltwVerts F) (huv : u ≠ v.val)
+    {huB : u < (st.gmLinBasis i v).gm.finalDot.sum.elems.length}
+    (hg : IsGateAt c ((st.gmLinBasis i v).gm.finalDot.sum.elems[u]'huB)
+      (.and ((st.mvSigmaLin i).mv.cols ⟨u, hu⟩).sum.out
+        (z2Wire w0 w1 (if u = v.val then 1 else 0)))) :
+    IsGateAt c ((st.gmLinBasis i v).gm.finalDot.sum.elems[u]'huB)
+      (.and ((st.mvSigmaLin i).mv.cols ⟨u, hu⟩).sum.out w0) := by
+  have hZ : z2Wire w0 w1 (if u = v.val then 1 else 0) = w0 := by simp [huv, z2Wire_zero]
+  rw [hZ] at hg
+  exact hg
 
 /- Helper B1b for `efLineB`: `((st.mvSigmaLin i).mv.cols v).sum.out ↔ (st.gmLinBasis i v).gm.finalDot.sum.out`. -/
 private noncomputable def efLineB_colUnscaled_basis {n ext0 : Nat} {hyps : List (FregeFormula n)}
@@ -3078,122 +3010,99 @@ private noncomputable def efLineB_colUnscaled_basis {n ext0 : Nat} {hyps : List 
   let mvSL := st.mvSigmaLin i
   let mvCol := mvSL.mv.cols v
   let gmB := st.gmLinBasis i v
-  have hExtB : CircExtends gmB.gm.cOut c := gmB.ext.trans hExt
-  have hBSumLen : gmB.gm.finalDot.sum.elems.length = V := by
+  let hExtB : CircExtends gmB.gm.cOut c := gmB.ext.trans hExt
+  let hBSumLen : gmB.gm.finalDot.sum.elems.length = V := by
     rw [gmB.gm.finalDot.sumElems, gmB.gm.finalDot.lenEq, finList_length]
-  let bTgt : Nat → FregeFormula (n + (ext0 + c.gates.length)) := fun u =>
-    if hu : u < gmB.gm.finalDot.sum.elems.length then
-      efIff (varAt (gmB.gm.finalDot.sum.elems[u]'hu)) (varAt (if u = v.val then mvCol.sum.out else w0))
-    else .falsum
-  let rBEls := wireIdxLoopSY ctx bTgt V cLtwStep (cLtwSymM 41)
-    (fun ctx' u hu _ => by
-      have huB : u < gmB.gm.finalDot.sum.elems.length := by rw [hBSumLen]; exact hu
-      dsimp only [bTgt]; simp only [huB, ↓reduceDIte]
-      let uf : Fin V := ⟨u, hu⟩
-      have huP : u < gmB.gm.finalDot.prods.length := by rw [← gmB.gm.finalDot.sumElems]; exact huB
-      have hgB := (gmB.gm.finalDot.gatesOk u huP).mono hExtB
-      have hElem : gmB.gm.finalDot.sum.elems[u]'huB = gmB.gm.finalDot.prods[u]'huP := by
-        simp only [List.getElem_of_eq gmB.gm.finalDot.sumElems _]
-      have hX1 : (finList fun q => (gmB.mv.cols q).sum.out).getD u 0 =
-          ((mvSL.mv.cols uf).sum.out) := by
-        have hlt : u < ltwVerts F := hu
-        simp only [finList, List.getD_eq_getElem?_getD, List.getElem?_ofFn, hlt, ↓reduceDIte]
-        exact gmB.mvColOut ⟨u, hlt⟩
-      have hX2 : (finList fun q : Fin V => z2Wire w0 w1 (if q = v then 1 else 0)).getD u 0 =
-          z2Wire w0 w1 (if u = v.val then 1 else 0) := by
-        simp [finList, List.getD_eq_getElem?_getD, hu, Fin.ext_iff]
-      rw [hX1, hX2] at hgB
-      rw [← hElem] at hgB
-      by_cases huv : u = v.val
-      · simp only [huv, ↓reduceIte] at hgB ⊢
-        have huf : uf = v := Fin.ext huv
-        rw [huf] at hgB
-        have hzw : z2Wire w0 w1 (1 : ZMod 2) = w1 := by simp [z2Wire]
-        rw [hzw] at hgB
-        exact efWireAndOneRight_ltw ctx' gw1 hgB
-      · simp only [huv, ↓reduceIte] at hgB ⊢
-        have hzw : z2Wire w0 w1 (0 : ZMod 2) = w0 := by simp [z2Wire]
-        rw [hzw] at hgB
-        exact efWireAndZeroRight_ltw ctx' gw0 hgB)
+  let rBEls := wireIdxLoopSY ctx
+    (fun u => if hu : u < gmB.gm.finalDot.sum.elems.length then
+        efIff (varAt (gmB.gm.finalDot.sum.elems[u]'hu)) (varAt (if u = v.val then mvCol.sum.out else w0))
+      else .falsum)
+    V cLtwStep (cLtwSymM 41)
+    (fun ctx' u hu _ =>
+      let huB : u < gmB.gm.finalDot.sum.elems.length := hBSumLen.symm ▸ hu
+      let hgB := efLineB_colUnscaled_basis_gate hExt v i hu huB
+      let res : EqvRes ctx'
+          (efIff (varAt (gmB.gm.finalDot.sum.elems[u]'huB))
+            (varAt (if u = v.val then mvCol.sum.out else w0)))
+          cLtwStep (cLtwSymM 41) :=
+        if huv : u = v.val then
+          (efWireAndOneRight_ltw ctx' gw1 (efLineB_basis_gate1 i hu huv hgB)).cast
+            (by simp [huv, gmB, mvCol, mvSL])
+        else
+          (efWireAndZeroRight_ltw ctx' gw0 (efLineB_basis_gate0 i hu huv hgB)).cast
+            (by simp [huv, gmB])
+      res.cast (by rw [dite_eq_left huB]))
     V le_rfl
-  have hBT : rBEls.ctxOut.b.HasLine (rBEls.idxOut v.val)
-      (efIff (varAt (gmB.gm.finalDot.sum.elems[v.val]'(by rw [hBSumLen]; exact v.isLt)))
-        (varAt mvCol.sum.out)) := by
-    have h1 := rBEls.hasLine v.val v.isLt
-    have hvB : v.val < gmB.gm.finalDot.sum.elems.length := by rw [hBSumLen]; exact v.isLt
-    dsimp only [bTgt] at h1
-    simp only [hvB, ↓reduceDIte, ↓reduceIte] at h1
-    exact h1
-  have hBZ : ∀ (u : Nat) (hu : u < gmB.gm.finalDot.sum.elems.length), u ≠ v.val →
-      rBEls.ctxOut.b.HasLine (rBEls.idxOut u)
-        (efIff (varAt (gmB.gm.finalDot.sum.elems[u]'hu)) (varAt w0)) := fun u hu hune => by
-    have huV : u < V := by rw [hBSumLen] at hu; exact hu
-    have h1 := rBEls.hasLine u huV
-    dsimp only [bTgt] at h1
-    simp only [hu, ↓reduceDIte, hune, ↓reduceIte] at h1
-    exact h1
   let rBSing := eqvSumSingleTerm rBEls.ctxOut gw0 (WireSum.mono hExtB gmB.gm.finalDot.sumValid)
-    v.val (by rw [hBSumLen]; exact v.isLt) mvCol.sum.out rBEls.idxOut hBT hBZ
+    v.val (by rw [hBSumLen]; exact v.isLt) mvCol.sum.out rBEls.idxOut
+    (by
+      have h := wireIdxLoopSY_hasLine_eq rBEls hBSumLen (by rw [hBSumLen]; exact v.isLt)
+      simpa using h)
+    (fun u hu hune => by
+      have h := wireIdxLoopSY_hasLine_eq rBEls hBSumLen hu
+      simp [hune] at h
+      exact h)
   let rBSym := eqvSymm rBSing.w.out rBSing.w.hasTarget
-  let wp : WirePushed ctx (efIff (varAt mvCol.sum.out) (varAt gmB.gm.finalDot.sum.out)) :=
-    { out := rBSym.w.out
-      idx := rBSym.w.idx
-      hasTarget := rBSym.w.hasTarget
-      preserve := fun h => rBSym.w.preserve (rBSing.w.preserve (rBEls.preserve h))
-      stepDelta := 3 * (V + 1) * cLtwStep
-      symDelta := 3 * (V + 1) * cLtwSymM 41
-      stepsBound := bound3_le rBSym.w.stepsBound rBSing.w.stepsBound rBEls.stepsBound
-        le_rfl (by simpa [hBSumLen] using rBSing.hs) rBSym.hs
-        (calc _ = (V + (V + 1) + 1) * cLtwStep := by ring
-          _ ≤ 3 * (V + 1) * cLtwStep := Nat.mul_le_mul_right _ (by omega))
-      symBound := bound3_le rBSym.w.symBound rBSing.w.symBound rBEls.symBound
-        le_rfl (by simpa [hBSumLen] using rBSing.hy) rBSym.hy
-        (calc _ = (V + (V + 1) + 1) * cLtwSymM 41 := by ring
-          _ ≤ 3 * (V + 1) * cLtwSymM 41 := Nat.mul_le_mul_right _ (by omega)) }
-  EqvRes.ofWP wp le_rfl le_rfl
+  let rTail := (rBSing.widen (S' := (V + 1) * cLtwStep) (Y' := (V + 1) * cLtwSymM 41)
+    (by rw [hBSumLen]) (by rw [hBSumLen])).bind rBSym
+  wireIdxSY_then_eqv rBEls rTail
+    (efLineB_colUnscaled_basis_bound V cLtwStep)
+    (efLineB_colUnscaled_basis_bound V (cLtwSymM 41))
 
-/- Helper B1 for `efLineB`: `(st.colUnscaled i v).out ↔ (st.gmLinC0 i v).gm.finalDot.sum.out`. -/
-private noncomputable def efLineB_colUnscaled {n ext0 : Nat} {hyps : List (FregeFormula n)}
-    {oldDefs : List (FregeFormula (n + ext0))} {c : CircBuilder (n + ext0)}
-    (ctx : WireCtx hyps oldDefs c) {w0 w1 : Nat}
-    (gw0 : IsGateAt c w0 .const0) (gw1 : IsGateAt c w1 .const1)
-    {F : NCFormula (ZMod 2) n} {cInit : CircBuilder (n + ext0)} {xWires : Fin n → Nat}
-    (st : CircLayerState F cInit w0 w1 xWires) (hExt : CircExtends st.cOut c)
-    (v : Fin (ltwVerts F)) (i : Fin n) :
-    EqvRes ctx
-      (efIff (varAt (st.colUnscaled i v).out) (varAt (st.gmLinC0 i v).gm.finalDot.sum.out))
-      (40 * (ltwVerts F + 1) ^ 2 * cLtwStep) (40 * (ltwVerts F + 1) ^ 2 * cLtwSymM 41) :=
-  let V := ltwVerts F
-  let rG := efLineB_colUnscaled_grid ctx gw0 st hExt v i
-  let rB := efLineB_colUnscaled_basis rG.w.out gw0 gw1 st hExt v i
-  let gmB := st.gmLinBasis i v
-  let gmC0 := st.gmLinC0 i v
-  let rEq := eqvZ2GridEq rB.w.out gw0 gw1 gmC0.gm gmB.gm (gmC0.ext.trans hExt) (gmB.ext.trans hExt)
-    (ltwLinBasis F i v)
-  let rEqSym := eqvSymm rEq.w.out rEq.w.hasTarget
-  let rT1 := eqvTrans rEqSym.w.out (rEqSym.w.preserve (rEq.w.preserve (rB.w.preserve rG.w.hasTarget)))
-    (rEqSym.w.preserve (rEq.w.preserve rB.w.hasTarget))
-  let rT2 := eqvTrans rT1.w.out rT1.w.hasTarget (rT1.w.preserve rEqSym.w.hasTarget)
-  let wp : WirePushed ctx
-      (efIff (varAt (st.colUnscaled i v).out) (varAt gmC0.gm.finalDot.sum.out)) :=
-    { out := rT2.w.out
-      idx := rT2.w.idx
-      hasTarget := rT2.w.hasTarget
-      preserve := fun h => rT2.w.preserve (rT1.w.preserve (rEqSym.w.preserve (rEq.w.preserve
-        (rB.w.preserve (rG.w.preserve h)))))
-      stepDelta := 40 * (V + 1) ^ 2 * cLtwStep
-      symDelta := 40 * (V + 1) ^ 2 * cLtwSymM 41
-      stepsBound := bound6_le rT2.w.stepsBound rT1.w.stepsBound rEqSym.w.stepsBound rEq.w.stepsBound
-        rB.w.stepsBound rG.w.stepsBound rG.hs rB.hs rEq.hs rEqSym.hs rT1.hs rT2.hs
-        (calc _ = (10 * (V + 1) ^ 2 + 3 * (V + 1) + (12 * V * V + 14 * V + 6 * V + 14) +
-            1 + 1 + 1) * cLtwStep := by dsimp only [V]; ring
-          _ ≤ 40 * (V + 1) ^ 2 * cLtwStep := Nat.mul_le_mul_right _ (efLineB_unscaled_poly_le V))
-      symBound := bound6_le rT2.w.symBound rT1.w.symBound rEqSym.w.symBound rEq.w.symBound
-        rB.w.symBound rG.w.symBound rG.hy rB.hy rEq.hy rEqSym.hy rT1.hy rT2.hy
-        (calc _ = (10 * (V + 1) ^ 2 + 3 * (V + 1) + (12 * V * V + 14 * V + 6 * V + 14) +
-            1 + 1 + 1) * cLtwSymM 41 := by dsimp only [V]; ring
-          _ ≤ 40 * (V + 1) ^ 2 * cLtwSymM 41 := Nat.mul_le_mul_right _ (efLineB_unscaled_poly_le V)) }
-  EqvRes.ofWP wp le_rfl le_rfl
+private lemma efLineB_col_gates {n ext0 : Nat} {c : CircBuilder (n + ext0)}
+    {w0 w1 : Nat} {F : NCFormula (ZMod 2) n} {cInit : CircBuilder (n + ext0)}
+    {xWires : Fin n → Nat} {st : CircLayerState F cInit w0 w1 xWires}
+    (hExt : CircExtends st.cOut c) (v : Fin (ltwVerts F)) (i : Fin n)
+    (hiG : i.val < (st.gridPlus v).gr.grid.cols.length)
+    {k : Nat} (hk : k < ltwVerts F)
+    (hkC : k < ((st.gridPlus v).gr.grid.cols[i.val]'hiG).elems.length)
+    (hkCU : k < (st.colUnscaled i v).elems.length) :
+    IsGateAt c (((st.gridPlus v).gr.grid.cols[i.val]'hiG).elems[k]'hkC)
+      (.and ((st.colUnscaled i v).elems[k]'hkCU) (xWires i)) := by
+  let gP := (st.gridPlus v).gr
+  let kf : Fin (ltwVerts F) := ⟨k, hk⟩
+  have heCol : gP.grid.cols[i.val].elems[k]'hkC =
+      ((st.shared.steps k kf.isLt kf.isLt).dots v).prods.getD i.val w0 := by
+    rw [List.getElem_of_eq (gP.colElems i.val hiG) hkC]
+    simp [List.getElem_ofFn]
+  have hiD : i.val < ((st.shared.steps k kf.isLt kf.isLt).dots v).prods.length := by
+    rw [((st.shared.steps k kf.isLt kf.isLt).dots v).lenEq, finList_length]; exact i.isLt
+  have hDotG := (((st.shared.steps k kf.isLt kf.isLt).dots v).gatesOk i.val hiD).mono
+    (st.sharedExt.trans hExt)
+  have hX1 : (finList fun j => (((st.shared.steps k kf.isLt kf.isLt).mv j).cols v).sum.out).getD
+      i.val 0 = (((st.shared.steps k kf.isLt kf.isLt).mv i).cols v).sum.out :=
+    finList_getD _ _ i.isLt
+  have hX2 : (finList xWires).getD i.val 0 = xWires i := finList_getD _ _ i.isLt
+  rw [hX1, hX2] at hDotG
+  have hCUk : (st.colUnscaled i v).elems[k]'hkCU =
+      (((st.shared.steps k kf.isLt kf.isLt).mv i).cols v).sum.out := by
+    simp [List.getElem_of_eq (st.colUnscaledElems i v) _, finList]
+  rw [heCol, list_getElem_getD _ _ hiD, hCUk]; exact hDotG
+
+private lemma efLineB_col_ldGate {n ext0 : Nat} {c : CircBuilder (n + ext0)}
+    {w0 w1 : Nat} {F : NCFormula (ZMod 2) n} {cInit : CircBuilder (n + ext0)}
+    {xWires : Fin n → Nat} {st : CircLayerState F cInit w0 w1 xWires}
+    (hExt : CircExtends st.cOut c) (v : Fin (ltwVerts F)) (i : Fin n)
+    (hiL : i.val < (st.linDot v).sum.elems.length) :
+    IsGateAt c ((st.linDot v).sum.elems[i.val]'hiL)
+      (.and (st.gmLinC0 i v).gm.finalDot.sum.out (xWires i)) := by
+  have hiLP : i.val < (st.linDot v).prods.length := by
+    rw [(st.linDot v).lenEq, finList_length]; exact i.isLt
+  have hgLD := ((st.linDot v).gatesOk i.val hiLP).mono hExt
+  have hL1 : (finList fun j => (st.gmLinC0 j v).gm.finalDot.sum.out).getD i.val 0 =
+      (st.gmLinC0 i v).gm.finalDot.sum.out := finList_getD _ _ i.isLt
+  have hL2 : (finList xWires).getD i.val 0 = xWires i := finList_getD _ _ i.isLt
+  rw [hL1, hL2] at hgLD
+  have hEl : (st.linDot v).sum.elems[i.val]'hiL = (st.linDot v).prods[i.val]'hiLP :=
+    (List.getElem_of_eq (st.linDot v).sumElems.symm hiLP).symm
+  rw [hEl]; exact hgLD
+
+private lemma efLineB_col_bound (V c : Nat) :
+    V * c + ((V + 1) * c + (40 * (V + 1) ^ 2 * c + 5 * c)) ≤ 50 * (V + 1) ^ 2 * c := by
+  have h1 : V + ((V + 1) + (40 * (V + 1) ^ 2 + 5)) = 40 * (V * V) + 82 * V + 46 := by ring
+  have h2 : 50 * (V + 1) ^ 2 = 50 * (V * V) + 100 * V + 50 := by ring
+  calc _ = (V + ((V + 1) + (40 * (V + 1) ^ 2 + 5))) * c := by ring
+    _ ≤ _ := Nat.mul_le_mul_right c (by omega)
 
 /- Per-column bridge for `efLineB`: `(gridPlus v).cols[i].out ↔ (linDot v).elems[i]`. -/
 private noncomputable def efLineB_col {n ext0 : Nat} {hyps : List (FregeFormula n)}
@@ -3210,105 +3119,49 @@ private noncomputable def efLineB_col {n ext0 : Nat} {hyps : List (FregeFormula 
       (50 * (ltwVerts F + 1) ^ 2 * cLtwStep) (50 * (ltwVerts F + 1) ^ 2 * cLtwSymM 41) :=
   let V := ltwVerts F
   let gP := (st.gridPlus v).gr
-  have hExtGP : CircExtends gP.cb c := (st.gridPlus v).ext.trans hExt
-  have hGPV : gP.grid.Valid c w0 := WireGrid.mono hExtGP gP.valid
-  have hGPColV : gP.grid.cols[i.val].Valid c w0 := WireGrid.cols_valid_of_valid hGPV i.val hiG
-  have hGPColElems : gP.grid.cols[i.val].elems.length = V := by
+  let hGPV : gP.grid.Valid c w0 := WireGrid.mono ((st.gridPlus v).ext.trans hExt) gP.valid
+  let hGPColV : gP.grid.cols[i.val].Valid c w0 := WireGrid.cols_valid_of_valid hGPV i.val hiG
+  let hGPColElems : gP.grid.cols[i.val].elems.length = V := by
     rw [gP.colElems i.val hiG, List.length_map, List.length_ofFn]
-  have hCUVal : (st.colUnscaled i v).Valid c w0 := WireSum.mono hExt (st.colUnscaledValid i v)
-  have hCULen : gP.grid.cols[i.val].elems.length = (st.colUnscaled i v).elems.length := by
-    rw [hGPColElems, st.colUnscaledElems, finList_length]
-  let scTgt : Nat → FregeFormula (n + (ext0 + c.gates.length)) := fun k =>
-    if hk : k < gP.grid.cols[i.val].elems.length then
-      efIff (varAt (gP.grid.cols[i.val].elems[k]'hk))
-        (efAnd (varAt ((st.colUnscaled i v).elems[k]'(by omega))) (varAt (xWires i)))
-    else .falsum
-  let rScEls := wireIdxLoopSY ctx scTgt V cLtwStep (cLtwSymM 41)
-    (fun ctx' k hk _ => by
-      have hkC : k < gP.grid.cols[i.val].elems.length := by rw [hGPColElems]; exact hk
-      dsimp only [scTgt]; simp only [hkC, ↓reduceDIte]
-      let kf : Fin V := ⟨k, hk⟩
-      have heCol : gP.grid.cols[i.val].elems[k]'hkC =
-          ((st.shared.steps k kf.isLt kf.isLt).dots v).prods.getD i.val w0 := by
-        rw [List.getElem_of_eq (gP.colElems i.val hiG) hkC]
-        simp [List.getElem_map, List.getElem_ofFn, kf]
-      have hDotG := ((st.shared.steps k kf.isLt kf.isLt).dots v).gatesOk i.val
-        (by rw [((st.shared.steps k kf.isLt kf.isLt).dots v).lenEq, finList_length]; exact i.isLt)
-      have hDotG' := hDotG.mono (st.sharedExt.trans hExt)
-      have hProd : ((st.shared.steps k kf.isLt kf.isLt).dots v).prods.getD i.val w0 =
-          ((st.shared.steps k kf.isLt kf.isLt).dots v).prods[i.val]'(by
-            rw [((st.shared.steps k kf.isLt kf.isLt).dots v).lenEq, finList_length]; exact i.isLt) := by
-        simp [List.getD_eq_getElem?_getD, i.isLt,
-          ((st.shared.steps k kf.isLt kf.isLt).dots v).lenEq, finList_length]
-      have hX1 : (finList fun j => (((st.shared.steps k kf.isLt kf.isLt).mv j).cols v).sum.out).getD
-          i.val 0 = (((st.shared.steps k kf.isLt kf.isLt).mv i).cols v).sum.out := by
-        simp [finList, List.getD_eq_getElem?_getD, i.isLt]
-      have hX2 : (finList xWires).getD i.val 0 = xWires i := by
-        simp [finList, List.getD_eq_getElem?_getD, i.isLt]
-      rw [hX1, hX2] at hDotG'
-      have hCUk : (st.colUnscaled i v).elems[k]'(by omega) =
-          (((st.shared.steps k kf.isLt kf.isLt).mv i).cols v).sum.out := by
-        simp [List.getElem_of_eq (st.colUnscaledElems i v) _, finList, hk, kf]
-      have hgAnd : IsGateAt c (gP.grid.cols[i.val].elems[k]'hkC)
-          (.and ((st.colUnscaled i v).elems[k]'(by omega)) (xWires i)) := by
-        rw [heCol, hProd, hCUk]; exact hDotG'
-      exact EqvRes.ofWP (efUnfoldGate ctx' hgAnd) (Nat.zero_le _) (Nat.zero_le _))
+  let hCULen : (st.colUnscaled i v).elems.length = V := by rw [st.colUnscaledElems, finList_length]
+  let rScEls := wireIdxLoopSY ctx
+    (fun k => if hk : k < gP.grid.cols[i.val].elems.length then
+        efIff (varAt (gP.grid.cols[i.val].elems[k]'hk))
+          (efAnd (varAt ((st.colUnscaled i v).elems[k]'(hCULen.symm ▸ (hGPColElems ▸ hk))))
+            (varAt (xWires i)))
+      else .falsum)
+    V cLtwStep (cLtwSymM 41)
+    (fun ctx' k hk _ =>
+      let hkC : k < gP.grid.cols[i.val].elems.length := hGPColElems.symm ▸ hk
+      let hgAnd := efLineB_col_gates hExt v i hiG hk hkC (hCULen.symm ▸ hk)
+      (EqvRes.ofWP (efUnfoldGate ctx' hgAnd) (Nat.zero_le _) (Nat.zero_le _)).cast
+        (by rw [dite_eq_left hkC]; rfl))
     V le_rfl
-  have hScEq : ∀ (k : Nat) (hk : k < gP.grid.cols[i.val].elems.length),
-      rScEls.ctxOut.b.HasLine (rScEls.idxOut k)
-        (efIff (varAt (gP.grid.cols[i.val].elems[k]'hk))
-          (efAnd (varAt ((st.colUnscaled i v).elems[k]'(by omega))) (varAt (xWires i)))) :=
-    fun k hk => by
-      have hkV : k < V := by rw [hGPColElems] at hk; exact hk
-      have h1 := rScEls.hasLine k hkV
-      dsimp only [scTgt] at h1
-      simp only [hk, ↓reduceDIte] at h1
-      exact h1
-  let rScale := eqvSumScaleRight rScEls.ctxOut gw0 (xWires i) hCUVal hGPColV hCULen
-    rScEls.idxOut hScEq
-  let rCU := efLineB_colUnscaled rScale.w.out gw0 gw1 st hExt v i
-  have hiLP : i.val < (st.linDot v).prods.length := by
-    rw [(st.linDot v).lenEq, finList_length]; exact i.isLt
-  have hgLD := ((st.linDot v).gatesOk i.val hiLP).mono hExt
-  have hL1 : (finList fun j => (st.gmLinC0 j v).gm.finalDot.sum.out).getD i.val 0 =
-      (st.gmLinC0 i v).gm.finalDot.sum.out := by simp [finList, List.getD_eq_getElem?_getD, i.isLt]
-  have hL2 : (finList xWires).getD i.val 0 = xWires i := by
-    simp [finList, List.getD_eq_getElem?_getD, i.isLt]
-  have hgLD' : IsGateAt c ((st.linDot v).sum.elems[i.val]'hiL)
-      (.and (st.gmLinC0 i v).gm.finalDot.sum.out (xWires i)) := by
-    rw [hL1, hL2] at hgLD
-    simp only [List.getElem_of_eq (st.linDot v).sumElems _]
-    exact hgLD
+  let rScale := eqvSumScaleRight rScEls.ctxOut gw0 (xWires i)
+    (WireSum.mono hExt (st.colUnscaledValid i v)) hGPColV (hGPColElems.trans hCULen.symm)
+    rScEls.idxOut (fun k hk => wireIdxLoopSY_hasLine_eq rScEls hGPColElems hk)
+  let rG := efLineB_colUnscaled_grid rScale.w.out gw0 st hExt v i
+  let rB := efLineB_colUnscaled_basis rG.w.out gw0 gw1 st hExt v i
+  let gmB := st.gmLinBasis i v
+  let gmC0 := st.gmLinC0 i v
+  let rEq := eqvZ2GridEq rB.w.out gw0 gw1 gmC0.gm gmB.gm (gmC0.ext.trans hExt) (gmB.ext.trans hExt)
+    (ltwLinBasis F i v)
+  let rEqSym := eqvSymm rEq.w.out rEq.w.hasTarget
+  let rT1 := eqvTrans rEqSym.w.out (rEqSym.w.preserve (rEq.w.preserve (rB.w.preserve rG.w.hasTarget)))
+    (rEqSym.w.preserve (rEq.w.preserve rB.w.hasTarget))
+  let rT2 := eqvTrans rT1.w.out rT1.w.hasTarget (rT1.w.preserve rEqSym.w.hasTarget)
+  let rCU := (rG.bind (rB.bind (rEq.bind (rEqSym.bind (rT1.bind rT2))))).widen
+    (efLineB_colUnscaled_bound V cLtwStep) (efLineB_colUnscaled_bound V (cLtwSymM 41))
+  let hgLD' := efLineB_col_ldGate hExt v i hiL
   let rBr := efWireAndRightBridge rCU.w.out hgLD' (rCU.w.preserve rScale.w.hasTarget) rCU.w.hasTarget
-  let rTail := rScale.bind (rCU.bind rBr)
-  let wp : WirePushed ctx
-      (efIff (varAt (gP.grid.cols[i.val]'hiG).out) (varAt ((st.linDot v).sum.elems[i.val]'hiL))) :=
-    { out := rTail.w.out
-      idx := rTail.w.idx
-      hasTarget := rTail.w.hasTarget
-      preserve := fun h => rTail.w.preserve (rScEls.preserve h)
-      stepDelta := 50 * (V + 1) ^ 2 * cLtwStep
-      symDelta := 50 * (V + 1) ^ 2 * cLtwSymM 41
-      stepsBound := bound2_le rTail.w.stepsBound rScEls.stepsBound le_rfl
-        (by simpa [hGPColElems] using rTail.hs)
-        (calc _ = (V + (V + 1 + 40 * (V + 1) ^ 2 + 5)) * cLtwStep := by dsimp only [V]; ring
-          _ ≤ 50 * (V + 1) ^ 2 * cLtwStep := by
-            have hV2 : 50 * (V + 1) ^ 2 = 50 * (V * V) + 100 * V + 50 := by ring
-            have hl : V + (V + 1 + 40 * (V + 1) ^ 2 + 5) = 40 * (V * V) + 82 * V + 46 := by ring
-            exact Nat.mul_le_mul_right _ (by rw [hl, hV2]; omega))
-      symBound := bound2_le rTail.w.symBound rScEls.symBound le_rfl
-        (by simpa [hGPColElems] using rTail.hy)
-        (calc _ = (V + (V + 1 + 40 * (V + 1) ^ 2 + 5)) * cLtwSymM 41 := by dsimp only [V]; ring
-          _ ≤ 50 * (V + 1) ^ 2 * cLtwSymM 41 := by
-            have hV2 : 50 * (V + 1) ^ 2 = 50 * (V * V) + 100 * V + 50 := by ring
-            have hl : V + (V + 1 + 40 * (V + 1) ^ 2 + 5) = 40 * (V * V) + 82 * V + 46 := by ring
-            exact Nat.mul_le_mul_right _ (by rw [hl, hV2]; omega)) }
-  EqvRes.ofWP wp le_rfl le_rfl
+  let rTail := (rScale.widen (S' := (V + 1) * cLtwStep) (Y' := (V + 1) * cLtwSymM 41)
+    (by rw [hGPColElems]) (by rw [hGPColElems])).bind (rCU.bind rBr)
+  wireIdxSY_then_eqv rScEls rTail
+    (efLineB_col_bound V cLtwStep) (efLineB_col_bound V (cLtwSymM 41))
 
-/- Auxiliary polynomial inequality for `efLineB`. -/
-private lemma efLineB_poly_le (n V : Nat) (hV : 2 ≤ V) :
-    (V + 1) * (3 * n + 6) + n * (50 * (V + 1) ^ 2) + ((n + 1) + 1) ≤
-      57 * (n + 1) * (V + 1) ^ 2 := by
+private lemma efLineB_bound (n V : Nat) (hV : 2 ≤ V) (c : Nat) :
+    (V + 1) * (3 * n + 6) * c + (n * (50 * (V + 1) ^ 2 * c) + ((n + 1) * c + c)) ≤
+      57 * (n + 1) * (V + 1) ^ 2 * c := by
   have hV12 : V + 1 ≤ (V + 1) ^ 2 := Nat.le_self_pow (by decide) _
   have h3n6 : (V + 1) * (3 * n + 6) ≤ 6 * (n + 1) * (V + 1) ^ 2 := by
     calc (V + 1) * (3 * n + 6) ≤ (V + 1) * (6 * (n + 1)) := Nat.mul_le_mul_left _ (by omega)
@@ -3323,9 +3176,21 @@ private lemma efLineB_poly_le (n V : Nat) (hV : 2 ≤ V) :
   have hn1 : (n + 1) + 1 ≤ (n + 1) * (V + 1) ^ 2 := by
     calc (n + 1) + 1 ≤ (n + 1) * 2 := by omega
       _ ≤ (n + 1) * (V + 1) ^ 2 := Nat.mul_le_mul_left _ hVpos
-  calc _ ≤ 6 * (n + 1) * (V + 1) ^ 2 + 50 * (n + 1) * (V + 1) ^ 2 + (n + 1) * (V + 1) ^ 2 :=
-      Nat.add_le_add (Nat.add_le_add h3n6 h50) hn1
-    _ = 57 * (n + 1) * (V + 1) ^ 2 := by ring
+  have hp : (V + 1) * (3 * n + 6) + (n * (50 * (V + 1) ^ 2) + ((n + 1) + 1)) ≤
+      57 * (n + 1) * (V + 1) ^ 2 := by
+    calc (V + 1) * (3 * n + 6) + (n * (50 * (V + 1) ^ 2) + ((n + 1) + 1))
+        ≤ 6 * (n + 1) * (V + 1) ^ 2 + (50 * (n + 1) * (V + 1) ^ 2 + (n + 1) * (V + 1) ^ 2) :=
+          Nat.add_le_add h3n6 (Nat.add_le_add h50 hn1)
+      _ = 57 * (n + 1) * (V + 1) ^ 2 := by ring
+  calc (V + 1) * (3 * n + 6) * c + (n * (50 * (V + 1) ^ 2 * c) + ((n + 1) * c + c))
+      = ((V + 1) * (3 * n + 6) + (n * (50 * (V + 1) ^ 2) + ((n + 1) + 1))) * c := by ring
+    _ ≤ 57 * (n + 1) * (V + 1) ^ 2 * c := Nat.mul_le_mul_right c hp
+
+private lemma bound4_le {a0 a1 a2 a3 a4 d1 d2 d3 d4 B1 B2 B3 B4 T : Nat}
+    (h4 : a4 ≤ a3 + d4) (h3 : a3 ≤ a2 + d3) (h2 : a2 ≤ a1 + d2) (h1 : a1 ≤ a0 + d1)
+    (hd1 : d1 ≤ B1) (hd2 : d2 ≤ B2) (hd3 : d3 ≤ B3) (hd4 : d4 ≤ B4)
+    (hm : B1 + B2 + B3 + B4 ≤ T) : a4 ≤ a0 + T := by omega
+
 
 /-- Prove `Line B`: `(st.sigmaPlus v).out ↔ (st.linDot v).sum.out` inside `EF`. -/
 noncomputable def efLineB {n ext0 : Nat} {hyps : List (FregeFormula n)}
@@ -3355,7 +3220,7 @@ noncomputable def efLineB {n ext0 : Nat} {hyps : List (FregeFormula n)}
     (fun k hk => by
       have hkV : k < V := by rw [st.sigmaPlusElems, finList_length] at hk; exact hk
       have hEq := (st.shared.steps k hkV hkV).sNextEq v
-      simp [List.getElem_of_eq (st.sigmaPlusElems v) _, finList, hkV, hEq])
+      simp [List.getElem_of_eq (st.sigmaPlusElems v) _, finList, hEq])
     (fun k hk => by
       have hkV : k < V := by rw [hGPRowLen] at hk; exact hk
       rw [← List.getElem_map (f := WireSum.elems) (h := by simpa using hk)]
@@ -3402,16 +3267,10 @@ noncomputable def efLineB {n ext0 : Nat} {hyps : List (FregeFormula n)}
       symDelta := 57 * (n + 1) * (V + 1) ^ 2 * cLtwSymM 41
       stepsBound := bound4_le rEnd.w.stepsBound rColCong.w.stepsBound rColEls.stepsBound
         rGrid.w.stepsBound rGrid.hs le_rfl (by simpa [hColTotLen] using rColCong.hs) rEnd.hs
-        (calc _ = ((V + 1) * (3 * n + 6) + n * (50 * (V + 1) ^ 2) + ((n + 1) + 1)) *
-            cLtwStep := by ring
-          _ ≤ 57 * (n + 1) * (V + 1) ^ 2 * cLtwStep :=
-            Nat.mul_le_mul_right _ (efLineB_poly_le n V (two_le_ltwVerts F)))
+        (by have h := efLineB_bound n V (two_le_ltwVerts F) cLtwStep; omega)
       symBound := bound4_le rEnd.w.symBound rColCong.w.symBound rColEls.symBound
         rGrid.w.symBound rGrid.hy le_rfl (by simpa [hColTotLen] using rColCong.hy) rEnd.hy
-        (calc _ = ((V + 1) * (3 * n + 6) + n * (50 * (V + 1) ^ 2) + ((n + 1) + 1)) *
-            cLtwSymM 41 := by ring
-          _ ≤ 57 * (n + 1) * (V + 1) ^ 2 * cLtwSymM 41 :=
-            Nat.mul_le_mul_right _ (efLineB_poly_le n V (two_le_ltwVerts F))) }
+        (by have h := efLineB_bound n V (two_le_ltwVerts F) (cLtwSymM 41); omega) }
   EqvRes.ofWP wp le_rfl le_rfl
 
 end EABPBridge
