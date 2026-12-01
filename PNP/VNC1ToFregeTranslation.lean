@@ -45,6 +45,47 @@ attribute [local irreducible] cDAGRule
 
 /-! ## Section 2: `VNC1Proof` (`SecondOrderProof .vnc1`) Witness Compiler -/
 
+private theorem env4_bounds (A B C E : BForm) :
+    (∀ φ ∈ [A, B, C, E], φ.bDepth ≤ max (max A.bDepth B.bDepth) (max C.bDepth E.bDepth)) ∧
+    (∀ φ ∈ [A, B, C, E], φ.bSize ≤ A.bSize + B.bSize + C.bSize + E.bSize) := by
+  constructor
+  · intro φ hφ; simp only [List.mem_cons, List.not_mem_nil, or_false] at hφ
+    rcases hφ with rfl | rfl | rfl | rfl <;> omega
+  · intro φ hφ; simp only [List.mem_cons, List.not_mem_nil, or_false] at hφ
+    rcases hφ with rfl | rfl | rfl | rfl <;> omega
+
+private theorem depth_le_of_split {D c1 d1 c2 d2 B L0 L K0 K cD dC d : Nat}
+    (hc : c1 + c2 ≤ cD) (hdc : d1 + d2 + L + K ≤ dC) (hl : L0 ≤ L) (hk : K0 ≤ K)
+    (hd : D + cD * B + dC ≤ d) :
+    D + c1 * B + d1 + c2 * B + d2 + L0 + K0 ≤ d := by
+  have hm := Nat.mul_le_mul_right B hc
+  rw [Nat.add_mul] at hm
+  clear * - hm hdc hl hk hd; omega
+
+private theorem depth_le_sub {D c d1 k B cD dC d : Nat}
+    (hc : c ≤ cD) (hdc : d1 + k ≤ dC) (hd : D + cD * B + dC ≤ d) :
+    D + c * B + d1 ≤ d - k := by
+  have hm := Nat.mul_le_mul_right B hc
+  clear * - hm hdc hd; omega
+
+private theorem max4_le {a b c e : Nat} :
+    a ≤ max (max a b) (max c e) ∧ b ≤ max (max a b) (max c e) ∧
+    c ≤ max (max a b) (max c e) ∧ e ≤ max (max a b) (max c e) := by omega
+
+private theorem depth4_bound {D B cW dW cD dC lT lc dc M_lc M_dc g d : Nat}
+    (hm : cW + M_lc ≤ cD) (hdC : dW + M_dc + lT + 30 ≤ dC) (hd : D + cD * B + dC ≤ d)
+    (hlc : lc ≤ M_lc) (hdc : dc ≤ M_dc) (hg : g ≤ D + cW * B + dW + lc * B + dc) :
+    g + lT + 30 ≤ d := by
+  have hmul := Nat.mul_le_mul_right B (Nat.le_trans (Nat.add_le_add_left hlc cW) hm)
+  rw [Nat.add_mul] at hmul
+  clear * - hg hdc hdC hd hmul; omega
+
+private theorem depth4_bound0 {D B cW dW cD dC lT lc dc M_lc M_dc g d : Nat}
+    (hm : cW + M_lc ≤ cD) (hdC : dW + M_dc + lT + 30 ≤ dC) (hd : D + cD * B + dC ≤ d)
+    (hlc : lc ≤ M_lc) (hdc : dc ≤ M_dc) (hg : g ≤ D + lc * B + dc) :
+    g + lT + 30 ≤ d :=
+  depth4_bound hm hdC hd hlc hdc (by clear * - hg; omega)
+
 /-- Pure `BForm` cut+ITE combiner: from `H → c ∨ D₁`, `c ∧ H → D₂`,
 `c → (D₂ ↔ D_ite)`, and `¬ c → (D₁ ↔ D_ite)`, derive `H → D_ite`. -/
 private theorem dag_cut_ite_core {d s₁ s₂ s₃ s₄ : Nat} {H c D₁ D₂ D_ite : BForm}
@@ -55,50 +96,45 @@ private theorem dag_cut_ite_core {d s₁ s₂ s₃ s₄ : Nat} {H c D₁ D₂ D_
     (hd : max (max H.bDepth c.bDepth) (max (max D₁.bDepth D₂.bDepth) D_ite.bDepth) + 60 ≤ d) :
     DAGDerives d (s₁ + s₂ + s₃ + s₄ + 4 * cDAGRule * (H.bSize + c.bSize + D₁.bSize + D₂.bSize + D_ite.bSize) + 200)
       (.imp H D_ite) := by
-  have env4 : ∀ (A B C E : BForm),
-      (∀ φ ∈ [A, B, C, E], φ.bDepth ≤ max (max A.bDepth B.bDepth) (max C.bDepth E.bDepth)) ∧
-      (∀ φ ∈ [A, B, C, E], φ.bSize ≤ A.bSize + B.bSize + C.bSize + E.bSize) := fun A B C E => by
-    constructor
-    · intro φ hφ; simp only [List.mem_cons, List.not_mem_nil, or_false] at hφ
-      rcases hφ with rfl | rfl | rfl | rfl <;> omega
-    · intro φ hφ; simp only [List.mem_cons, List.not_mem_nil, or_false] at hφ
-      rcases hφ with rfl | rfl | rfl | rfl <;> omega
   let sT : BSchema := .imp (.imp (.and (.atom 1) (.atom 0)) (.atom 2))
     (.imp (.imp (.atom 1) (.iff (.atom 2) (.atom 3))) (.imp (.atom 0) (.imp (.atom 1) (.atom 3))))
-  have ⟨hbDT, hbST⟩ := env4 H c D₂ D_ite
-  have hST_pos : 1 ≤ H.bSize + c.bSize + D₂.bSize + D_ite.bSize := by have := H.bSize_pos; omega
+  have ⟨hbDT, hbST⟩ := env4_bounds H c D₂ D_ite
+  have hST_pos : 1 ≤ H.bSize + c.bSize + D₂.bSize + D_ite.bSize := by
+    have := H.bSize_pos; clear * - this; omega
   have htT := dag_rule4 sT rfl (by decide) (by decide) (by decide) [H, c, D₂, D_ite] _ _ d hST_pos
-    hbDT hbST (by omega)
+    hbDT hbST (by clear * - hd; omega)
   change DAGDerives d _ (.imp (.imp (.and c H) D₂)
     (.imp (.imp c (D₂.iff D_ite)) (.imp H (.imp c D_ite)))) at htT
   have hT := (htT.mp h2).mp hcT
   let sF : BSchema := .imp (.imp (.atom 0) (.or (.atom 1) (.atom 2)))
     (.imp (.imp (.neg (.atom 1)) (.iff (.atom 2) (.atom 3))) (.imp (.atom 0) (.imp (.neg (.atom 1)) (.atom 3))))
-  have ⟨hbDF, hbSF⟩ := env4 H c D₁ D_ite
-  have hSF_pos : 1 ≤ H.bSize + c.bSize + D₁.bSize + D_ite.bSize := by have := H.bSize_pos; omega
+  have ⟨hbDF, hbSF⟩ := env4_bounds H c D₁ D_ite
+  have hSF_pos : 1 ≤ H.bSize + c.bSize + D₁.bSize + D_ite.bSize := by
+    have := H.bSize_pos; clear * - this; omega
   have htF := dag_rule4 sF rfl (by decide) (by decide) (by decide) [H, c, D₁, D_ite] _ _ d hSF_pos
-    hbDF hbSF (by omega)
+    hbDF hbSF (by clear * - hd; omega)
   change DAGDerives d _ (.imp (.imp H (.or c D₁))
     (.imp (.imp (.neg c) (D₁.iff D_ite)) (.imp H (.imp (.neg c) D_ite)))) at htF
   have hF := (htF.mp h1).mp hcF
   let sC : BSchema := .imp (.imp (.atom 0) (.imp (.atom 1) (.atom 2)))
     (.imp (.imp (.atom 0) (.imp (.neg (.atom 1)) (.atom 2))) (.imp (.atom 0) (.atom 2)))
-  have ⟨hbDC, hbSC⟩ := env4 H c D_ite .bot
-  have hSC_pos : 1 ≤ H.bSize + c.bSize + D_ite.bSize + BForm.bot.bSize := by have := H.bSize_pos; omega
+  have ⟨hbDC, hbSC⟩ := env4_bounds H c D_ite .bot
+  have hSC_pos : 1 ≤ H.bSize + c.bSize + D_ite.bSize + BForm.bot.bSize := by
+    have := H.bSize_pos; clear * - this; omega
   have htC := dag_rule4 sC rfl (by decide) (by decide) (by decide) [H, c, D_ite, .bot] _ _ d hSC_pos
-    hbDC hbSC (by simp only [BForm.bDepth]; omega)
+    hbDC hbSC (by simp only [BForm.bDepth]; clear * - hd; omega)
   change DAGDerives d _ (.imp (.imp H (.imp c D_ite))
     (.imp (.imp H (.imp (.neg c) D_ite)) (.imp H D_ite))) at htC
   have hC := (htC.mp hT).mp hF
   refine hC.mono (Nat.le_refl d) ?_
   let S_all := H.bSize + c.bSize + D₁.bSize + D₂.bSize + D_ite.bSize
   have hcDAG : 2000 ≤ cDAGRule := cDAGRule_ge_2000
-  have hS_pos : 1 ≤ S_all := by have := H.bSize_pos; dsimp only [S_all]; omega
-  have hT_le : H.bSize + c.bSize + D₂.bSize + D_ite.bSize ≤ S_all := by dsimp only [S_all]; omega
-  have hF_le : H.bSize + c.bSize + D₁.bSize + D_ite.bSize ≤ S_all := by dsimp only [S_all]; omega
+  have hS_pos : 1 ≤ S_all := by have := H.bSize_pos; dsimp only [S_all]; clear * - this; omega
+  have hT_le : H.bSize + c.bSize + D₂.bSize + D_ite.bSize ≤ S_all := by dsimp only [S_all]; clear * -; omega
+  have hF_le : H.bSize + c.bSize + D₁.bSize + D_ite.bSize ≤ S_all := by dsimp only [S_all]; clear * -; omega
   have hC_le : H.bSize + c.bSize + D_ite.bSize + BForm.bot.bSize ≤ S_all + 1 := by
     have hbot : BForm.bot.bSize = 1 := rfl
-    dsimp only [S_all]; omega
+    dsimp only [S_all]; clear * - hbot; omega
   have hmulT := Nat.mul_le_mul_left cDAGRule hT_le
   have hmulF := Nat.mul_le_mul_left cDAGRule hF_le
   have hmulC := Nat.mul_le_mul_left cDAGRule hC_le
@@ -109,12 +145,12 @@ private theorem dag_cut_ite_core {d s₁ s₂ s₃ s₄ : Nat} {H c D₁ D₂ D_
     dsimp only [S_all]; omega
   have hc5 : cDAGRule + 50 * S_all ≤ cDAGRule * S_all := by
     have h2 : cDAGRule * 1 + 50 * S_all ≤ cDAGRule * 1 + cDAGRule * (S_all - 1) := by
-      have : 50 * S_all ≤ 2000 * (S_all - 1) := by omega
+      have : 50 * S_all ≤ 2000 * (S_all - 1) := by clear * - hS5; omega
       exact Nat.add_le_add_left (Nat.le_trans this (Nat.mul_le_mul_right _ hcDAG)) _
     calc cDAGRule + 50 * S_all = cDAGRule * 1 + 50 * S_all := by rw [Nat.mul_one]
       _ ≤ cDAGRule * 1 + cDAGRule * (S_all - 1) := h2
       _ = cDAGRule * (1 + (S_all - 1)) := (Nat.mul_add _ _ _).symm
-      _ = cDAGRule * S_all := by rw [Nat.add_sub_cancel' (by omega)]
+      _ = cDAGRule * S_all := by rw [Nat.add_sub_cancel' (by clear * - hS_pos; omega)]
   have hbot : BForm.bot.bSize = 1 := rfl
   simp only [BForm.bSize, BForm.iff] at *
   have h4eq : 4 * cDAGRule * S_all =
@@ -123,6 +159,7 @@ private theorem dag_cut_ite_core {d s₁ s₂ s₃ s₄ : Nat} {H c D₁ D₂ D_
     have : (4 : Nat) = 1 + 1 + 1 + 1 := rfl
     rw [this, Nat.add_mul, Nat.add_mul, Nat.add_mul, Nat.one_mul]
   dsimp only [S_all] at hT_le hF_le hC_le hmulT hmulF hmulC hc5 h4eq
+  clear * - hmulT hmulF hmulC hc5 h4eq hbot hcDAG hS_pos
   omega
 
 /-- Pure `BForm` contraction+ITE combiner: from `H → c ∨ (c₂ ∨ D)`,
@@ -134,37 +171,32 @@ private theorem dag_contr_ite_core {d s₀ s₁ s₂ : Nat} {H c c₂ cF D : BFo
     (hd : max (max H.bDepth c.bDepth) (max (max c₂.bDepth cF.bDepth) D.bDepth) + 64 ≤ d) :
     DAGDerives d (s₀ + s₁ + s₂ + 5 * cDAGRule * (H.bSize + c.bSize + c₂.bSize + cF.bSize + D.bSize) + 300)
       (.imp H (.or cF D)) := by
-  have env4 : ∀ (A B C E : BForm),
-      (∀ φ ∈ [A, B, C, E], φ.bDepth ≤ max (max A.bDepth B.bDepth) (max C.bDepth E.bDepth)) ∧
-      (∀ φ ∈ [A, B, C, E], φ.bSize ≤ A.bSize + B.bSize + C.bSize + E.bSize) := fun A B C E => by
-    constructor
-    · intro φ hφ; simp only [List.mem_cons, List.not_mem_nil, or_false] at hφ
-      rcases hφ with rfl | rfl | rfl | rfl <;> omega
-    · intro φ hφ; simp only [List.mem_cons, List.not_mem_nil, or_false] at hφ
-      rcases hφ with rfl | rfl | rfl | rfl <;> omega
   let s1 : BSchema := .imp (.imp (.atom 0) (.iff (.atom 0) (.atom 1)))
     (.imp (.imp (.neg (.atom 0)) (.iff (.atom 2) (.atom 1))) (.imp (.or (.atom 0) (.atom 2)) (.atom 1)))
-  have ⟨hbD1, hbS1⟩ := env4 c cF c₂ .bot
-  have hS1 : 1 ≤ c.bSize + cF.bSize + c₂.bSize + BForm.bot.bSize := by have := c.bSize_pos; omega
+  have ⟨hbD1, hbS1⟩ := env4_bounds c cF c₂ .bot
+  have hS1 : 1 ≤ c.bSize + cF.bSize + c₂.bSize + BForm.bot.bSize := by
+    have := c.bSize_pos; clear * - this; omega
   have ht1 := dag_rule4 s1 rfl (by decide) (by decide) (by decide) [c, cF, c₂, .bot] _ _ d hS1
-    hbD1 hbS1 (by simp only [BForm.bDepth]; omega)
+    hbD1 hbS1 (by simp only [BForm.bDepth]; clear * - hd; omega)
   change DAGDerives d _ (.imp (.imp c (c.iff cF))
     (.imp (.imp (.neg c) (c₂.iff cF)) (.imp (.or c c₂) cF))) at ht1
   have hOrToCF := (ht1.mp hcT).mp hcF
   let s2 : BSchema := .imp (.imp (.atom 0) (.or (.atom 1) (.or (.atom 2) (.atom 3))))
     (.imp (.atom 0) (.or (.or (.atom 1) (.atom 2)) (.atom 3)))
-  have ⟨hbD2, hbS2⟩ := env4 H c c₂ D
-  have hS2 : 1 ≤ H.bSize + c.bSize + c₂.bSize + D.bSize := by have := H.bSize_pos; omega
+  have ⟨hbD2, hbS2⟩ := env4_bounds H c c₂ D
+  have hS2 : 1 ≤ H.bSize + c.bSize + c₂.bSize + D.bSize := by
+    have := H.bSize_pos; clear * - this; omega
   have ht2 := dag_rule4 s2 rfl (by decide) (by decide) (by decide) [H, c, c₂, D] _ _ d hS2
-    hbD2 hbS2 (by omega)
+    hbD2 hbS2 (by clear * - hd; omega)
   change DAGDerives d _ (.imp (.imp H (.or c (.or c₂ D))) (.imp H (.or (.or c c₂) D))) at ht2
   have hReassoc := ht2.mp h0
   let s3 : BSchema := .imp (.imp (.atom 0) (.or (.atom 1) (.atom 2)))
     (.imp (.imp (.atom 1) (.atom 3)) (.imp (.atom 0) (.or (.atom 3) (.atom 2))))
-  have ⟨hbD3, hbS3⟩ := env4 H (BForm.or c c₂) D cF
-  have hS3 : 1 ≤ H.bSize + (BForm.or c c₂).bSize + D.bSize + cF.bSize := by have := H.bSize_pos; omega
+  have ⟨hbD3, hbS3⟩ := env4_bounds H (BForm.or c c₂) D cF
+  have hS3 : 1 ≤ H.bSize + (BForm.or c c₂).bSize + D.bSize + cF.bSize := by
+    have := H.bSize_pos; clear * - this; omega
   have ht3 := dag_rule4 s3 rfl (by decide) (by decide) (by decide) [H, BForm.or c c₂, D, cF] _ _ d hS3
-    hbD3 hbS3 (by simp only [BForm.bDepth]; omega)
+    hbD3 hbS3 (by simp only [BForm.bDepth]; clear * - hd; omega)
   change DAGDerives d _ (.imp (.imp H (.or (.or c c₂) D))
     (.imp (.imp (.or c c₂) cF) (.imp H (.or cF D)))) at ht3
   have hFin := (ht3.mp hReassoc).mp hOrToCF
@@ -177,25 +209,25 @@ private theorem dag_contr_ite_core {d s₀ s₁ s₂ : Nat} {H c c₂ cF D : BFo
     dsimp only [S_all]; omega
   have h1_le : c.bSize + cF.bSize + c₂.bSize + BForm.bot.bSize ≤ S_all + 1 := by
     have hbot : BForm.bot.bSize = 1 := rfl
-    dsimp only [S_all]; omega
-  have h2_le : H.bSize + c.bSize + c₂.bSize + D.bSize ≤ S_all := by dsimp only [S_all]; omega
+    dsimp only [S_all]; clear * - hbot; omega
+  have h2_le : H.bSize + c.bSize + c₂.bSize + D.bSize ≤ S_all := by dsimp only [S_all]; clear * -; omega
   have h3_le : H.bSize + (BForm.or c c₂).bSize + D.bSize + cF.bSize ≤ S_all + 1 := by
     have hor : (BForm.or c c₂).bSize = c.bSize + c₂.bSize + 1 := rfl
-    dsimp only [S_all]; omega
+    dsimp only [S_all]; clear * - hor; omega
   have hm1 := Nat.mul_le_mul_left cDAGRule h1_le
   have hm2 := Nat.mul_le_mul_left cDAGRule h2_le
   have hm3 := Nat.mul_le_mul_left cDAGRule h3_le
   rw [Nat.mul_add cDAGRule S_all 1, Nat.mul_one] at hm1 hm3
   have hc50 : 2 * cDAGRule + 50 * S_all ≤ 2 * (cDAGRule * S_all) := by
     have h1 : 50 * S_all ≤ cDAGRule * (S_all - 1) := by
-      have : 50 * S_all ≤ 2000 * (S_all - 1) := by omega
+      have : 50 * S_all ≤ 2000 * (S_all - 1) := by clear * - hS5; omega
       exact Nat.le_trans this (Nat.mul_le_mul_right _ hcDAG)
     have h2 : cDAGRule * 1 + 50 * S_all ≤ cDAGRule * S_all := by
       calc cDAGRule * 1 + 50 * S_all ≤ cDAGRule * 1 + cDAGRule * (S_all - 1) := Nat.add_le_add_left h1 _
         _ = cDAGRule * (1 + (S_all - 1)) := (Nat.mul_add _ _ _).symm
-        _ = cDAGRule * S_all := by rw [Nat.add_sub_cancel' (by omega)]
-    have h3 : cDAGRule ≤ cDAGRule * S_all := Nat.le_mul_of_pos_right _ (by omega)
-    rw [Nat.mul_one] at h2; omega
+        _ = cDAGRule * S_all := by rw [Nat.add_sub_cancel' (by clear * - hS5; omega)]
+    have h3 : cDAGRule ≤ cDAGRule * S_all := Nat.le_mul_of_pos_right _ (by clear * - hS5; omega)
+    rw [Nat.mul_one] at h2; clear * - h2 h3; omega
   have h5eq : 5 * cDAGRule * S_all =
       cDAGRule * S_all + cDAGRule * S_all + cDAGRule * S_all +
       cDAGRule * S_all + cDAGRule * S_all := by
@@ -205,6 +237,7 @@ private theorem dag_contr_ite_core {d s₀ s₁ s₂ : Nat} {H c c₂ cF D : BFo
   have hbot : BForm.bot.bSize = 1 := rfl
   simp only [BForm.bSize, BForm.iff] at *
   dsimp only [S_all] at hm1 hm2 hm3 hc50 h5eq
+  clear * - hm1 hm2 hm3 hc50 h5eq hbot hcDAG hS5
   omega
 
 private theorem three_mul_self_eq (x : Nat) : x + x + x = 3 * x := by omega
@@ -513,27 +546,27 @@ private theorem bform_combine_cut_ite (Γ : List SigmaB0Form) (Δ : List SigmaB1
       hd₁ hd₂ hder₁ hder₂ hd => ?_⟩
   let D_in := D + cW_in * (Nat.log2 B + 1) + dW_in
   have hw₁' : BFormWitOk B D_in eW_in S ρ E Δ w₁ :=
-    hw₁.mono (by omega) (Nat.le_refl B)
+    hw₁.mono (by clear * - hB; omega) (Nat.le_refl B)
       (by have hm := Nat.mul_le_mul_right (Nat.log2 B + 1) (Nat.le_max_left cW₁ cW₂)
-          dsimp only [D_in, cW_in, dW_in]; omega)
+          dsimp only [D_in, cW_in, dW_in]; clear * - hm; omega)
       (Nat.le_max_left _ _) (Nat.le_refl S)
   have hw₂' : BFormWitOk B D_in eW_in S ρ E Δ w₂ :=
-    hw₂.mono (by omega) (Nat.le_refl B)
+    hw₂.mono (by clear * - hB; omega) (Nat.le_refl B)
       (by have hm := Nat.mul_le_mul_right (Nat.log2 B + 1) (Nat.le_max_right cW₁ cW₂)
-          dsimp only [D_in, cW_in, dW_in]; omega)
+          dsimp only [D_in, cW_in, dW_in]; clear * - hm; omega)
       (Nat.le_max_right _ _) (Nat.le_refl S)
   have hcD' : c.bDepth ≤ D_in + (cDc * (Nat.log2 B + 1) + dCc) := by
-    dsimp only [D_in]; omega
+    dsimp only [D_in]; clear * - hcD; omega
   have hwOut : BFormWitOk B (D + cW * (Nat.log2 B + 1) + dW) eW S ρ E Δ
       (BFormWitList.ite c Δ w₂ w₁) := by
     have hD_m : D_in ≤ D + max cW_in cDc * (Nat.log2 B + 1) + max dW_in dCc := by
       have hm := Nat.mul_le_mul_right (Nat.log2 B + 1) (Nat.le_max_left cW_in cDc)
-      dsimp only [D_in]; omega
-    have hW₂m := hw₂'.mono (by omega) (Nat.le_refl B) hD_m (Nat.le_refl eW_in) (Nat.le_refl S)
-    have hW₁m := hw₁'.mono (by omega) (Nat.le_refl B) hD_m (Nat.le_refl eW_in) (Nat.le_refl S)
+      dsimp only [D_in]; clear * - hm; omega
+    have hW₂m := hw₂'.mono (by clear * - hB; omega) (Nat.le_refl B) hD_m (Nat.le_refl eW_in) (Nat.le_refl S)
+    have hW₁m := hw₁'.mono (by clear * - hB; omega) (Nat.le_refl B) hD_m (Nat.le_refl eW_in) (Nat.le_refl S)
     have hcDm : c.bDepth ≤ (D + max cW_in cDc * (Nat.log2 B + 1) + max dW_in dCc) + 0 := by
       have hm := Nat.mul_le_mul_right (Nat.log2 B + 1) (Nat.le_max_right cW_in cDc)
-      omega
+      clear * - hcD hm; omega
     have hite := BFormWitOk_ite hB hS hcDm hcS hW₂m hW₁m
     simpa only [cW, dW, eW, Nat.add_zero, Nat.add_assoc] using hite
   refine ⟨hwOut, ?_⟩
@@ -542,70 +575,68 @@ private theorem bform_combine_cut_ite (Γ : List SigmaB0Form) (Δ : List SigmaB1
   let FΔ₂ := bformTranslateS1List ρ E Δ w₂
   let FΔ_ite := bformTranslateS1List ρ E Δ (BFormWitList.ite c Δ w₂ w₁)
   let H := bBigAnd FΓ
-  have hDD_in : D ≤ D_in := by dsimp only [D_in]; omega
-  have hDD_out : D ≤ D + cW * (Nat.log2 B + 1) + dW := by omega
+  have hDD_in : D ≤ D_in := by dsimp only [D_in]; clear * -; omega
+  have hDD_out : D ≤ D + cW * (Nat.log2 B + 1) + dW := by clear * -; omega
   have h_mcW : (cW + max (bformListLogCoeff Γ) (bformS1ListLogCoeff Δ)) * (Nat.log2 B + 1) ≤
       cD * (Nat.log2 B + 1) :=
-    Nat.mul_le_mul_right _ (by dsimp only [cD]; omega)
+    Nat.mul_le_mul_right _ (by dsimp only [cD]; clear * -; omega)
   have h_mcIn : (cW_in + max (bformListLogCoeff Γ) (bformS1ListLogCoeff Δ)) * (Nat.log2 B + 1) ≤
       cD * (Nat.log2 B + 1) := by
     have : cW_in ≤ cW := Nat.le_max_left _ _
-    exact Nat.le_trans (Nat.mul_le_mul_right _ (by omega)) h_mcW
+    exact Nat.le_trans (Nat.mul_le_mul_right _ (by clear * - this; omega)) h_mcW
   have h_mCg : (cW_in + cDc + cCg) * (Nat.log2 B + 1) ≤ cD * (Nat.log2 B + 1) :=
-    Nat.mul_le_mul_right _ (by dsimp only [cD]; omega)
+    Nat.mul_le_mul_right _ (by dsimp only [cD]; clear * -; omega)
   have hcD_d : D_in + (cDc * (Nat.log2 B + 1) + dCc) + cCg * (Nat.log2 B + 1) + dCg ≤ d := by
     have hmul : (cW_in + cDc + cCg) * (Nat.log2 B + 1) =
         cW_in * (Nat.log2 B + 1) + cDc * (Nat.log2 B + 1) + cCg * (Nat.log2 B + 1) := by
       rw [Nat.add_mul, Nat.add_mul]
-    dsimp only [D_in, dC] at hd h_mCg ⊢; omega
+    have hdC_m : dW_in + dCc + dCg + 70 ≤ dC := by
+      dsimp only [dC]; exact Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)
+    dsimp only [D_in]; clear * - hd h_mCg hmul hdC_m; omega
+  have hdC_w : dW + max (bformListDepthConst Γ) (bformS1ListDepthConst Δ) +
+      Nat.log2 (max Γ.length Δ.length + 1) + 70 ≤ dC := by
+    dsimp only [dC]; exact Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _)
+  have hcD_w : cW + max (bformListLogCoeff Γ) (bformS1ListLogCoeff Δ) ≤ cD := by
+    dsimp only [cD]; clear * -; omega
+  have hcD_in : cW_in + max (bformListLogCoeff Γ) (bformS1ListLogCoeff Δ) ≤ cD := by
+    have : cW_in ≤ cW := Nat.le_max_left _ _; clear * - this hcD_w; omega
+  have hdW_in_le : dW_in + 3 ≤ dW := by
+    dsimp only [dW]; exact Nat.add_le_add_right (Nat.le_max_left _ _) 3
+  have hd_in_seq : D_in + max (bformListLogCoeff Γ) (bformS1ListLogCoeff Δ) * (Nat.log2 B + 1) +
+      max (bformListDepthConst Γ) (bformS1ListDepthConst Δ) + Nat.log2 (max Γ.length Δ.length + 1) + 4 ≤ d := by
+    dsimp only [D_in]
+    exact depth_le_of_split hcD_in (by clear * - hdC_w hdW_in_le; omega) (Nat.le_refl _) (by decide : 4 ≤ 70) hd
   have hbds_ite := bformS1_seq_bounds hB hS hρ hE hDD_out hwOut (Γ := Γ) (d := d) (eBase := eB)
-    (by
-      have hm : (cW + max (bformListLogCoeff Γ) (bformS1ListLogCoeff Δ)) * (Nat.log2 B + 1) =
-          cW * (Nat.log2 B + 1) + max (bformListLogCoeff Γ) (bformS1ListLogCoeff Δ) * (Nat.log2 B + 1) :=
-        Nat.add_mul _ _ _
-      dsimp only [dC] at hd; omega)
-    (by dsimp only [eB]; omega) (by dsimp only [eB]; omega)
+    (depth_le_of_split hcD_w (by clear * - hdC_w; omega) (Nat.le_refl _) (by decide : 4 ≤ 70) hd)
+    (by dsimp only [eB]; clear * -; omega) (by dsimp only [eB]; clear * -; omega)
   have hbds_1 := bformS1_seq_bounds hB hS hρ hE hDD_in hw₁' (Γ := Γ) (d := d) (eBase := eB)
-    (by
-      have hm : (cW_in + max (bformListLogCoeff Γ) (bformS1ListLogCoeff Δ)) * (Nat.log2 B + 1) =
-          cW_in * (Nat.log2 B + 1) + max (bformListLogCoeff Γ) (bformS1ListLogCoeff Δ) * (Nat.log2 B + 1) :=
-        Nat.add_mul _ _ _
-      dsimp only [D_in, dC, dW, dW_in] at hd ⊢; omega)
-    (by dsimp only [eB]; omega) (by dsimp only [eB, eW, eW_in]; omega)
+    hd_in_seq (by dsimp only [eB]; clear * -; omega) (by dsimp only [eB, eW, eW_in]; clear * -; omega)
   have hbds_2 := bformS1_seq_bounds hB hS hρ hE hDD_in hw₂' (Γ := Γ) (d := d) (eBase := eB)
-    (by
-      have hm : (cW_in + max (bformListLogCoeff Γ) (bformS1ListLogCoeff Δ)) * (Nat.log2 B + 1) =
-          cW_in * (Nat.log2 B + 1) + max (bformListLogCoeff Γ) (bformS1ListLogCoeff Δ) * (Nat.log2 B + 1) :=
-        Nat.add_mul _ _ _
-      dsimp only [D_in, dC, dW, dW_in] at hd ⊢; omega)
-    (by dsimp only [eB]; omega) (by dsimp only [eB, eW, eW_in]; omega)
+    hd_in_seq (by dsimp only [eB]; clear * -; omega) (by dsimp only [eB, eW, eW_in]; clear * -; omega)
   have hmcW_in : cW_in * (Nat.log2 B + 1) ≤ cD * (Nat.log2 B + 1) :=
-    Nat.mul_le_mul_right _ (by dsimp only [cD]; omega)
+    Nat.mul_le_mul_right _ (by dsimp only [cD]; clear * -; omega)
   have hmcDc : cDc * (Nat.log2 B + 1) ≤ cD * (Nat.log2 B + 1) := by
-    have : cDc ≤ cW_in + cDc + cCg := by omega
+    have : cDc ≤ cW_in + cDc + cCg := by clear * -; omega
     exact Nat.le_trans (Nat.mul_le_mul_right _ this) h_mCg
-  have hcD_d2 : c.bDepth + 68 ≤ d := by dsimp only [dC] at hd; omega
+  have hcD_d2 : c.bDepth + 68 ≤ d := by
+    have hdC_m : dW_in + dCc + dCg + 70 ≤ dC := by
+      dsimp only [dC]; exact Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)
+    clear * - hcD hmcDc hd hdC_m; omega
   have hD_G_le : bMaxDepth FΓ ≤ D + bformListLogCoeff Γ * (Nat.log2 B + 1) + bformListDepthConst Γ :=
     bMaxDepth_map_bformTranslate_le hB hE ρ hρ Γ
-  have hD_D1_le : bMaxDepth FΔ₁ ≤ D_in + bformS1ListLogCoeff Δ * (Nat.log2 B + 1) + bformS1ListDepthConst Δ :=
-    bMaxDepth_bformTranslateS1List_le hB ρ E hρ hE hDD_in hw₁'
-  have hD_D2_le : bMaxDepth FΔ₂ ≤ D_in + bformS1ListLogCoeff Δ * (Nat.log2 B + 1) + bformS1ListDepthConst Δ :=
-    bMaxDepth_bformTranslateS1List_le hB ρ E hρ hE hDD_in hw₂'
   have hD_Dite_le : bMaxDepth FΔ_ite ≤
       D + cW * (Nat.log2 B + 1) + dW + bformS1ListLogCoeff Δ * (Nat.log2 B + 1) + bformS1ListDepthConst Δ := by
-    have := bMaxDepth_bformTranslateS1List_le hB ρ E hρ hE hDD_out hwOut; omega
+    have := bMaxDepth_bformTranslateS1List_le hB ρ E hρ hE hDD_out hwOut; clear * - this; omega
   have hlogG_len : Nat.log2 FΓ.length ≤ Nat.log2 (max Γ.length Δ.length + 1) := by
-    dsimp only [FΓ]; rw [List.length_map]; exact nat_log2_mono (by omega)
+    dsimp only [FΓ]; rw [List.length_map]; exact nat_log2_mono (by clear * -; omega)
   have hlogG1_len : Nat.log2 (FΓ.length + 1) ≤ Nat.log2 (max Γ.length Δ.length + 1) := by
-    dsimp only [FΓ]; rw [List.length_map]; exact nat_log2_mono (by omega)
-  have hlogD_len : Nat.log2 (FΔ₁.length + 1) ≤ Nat.log2 (max Γ.length Δ.length + 1) := by
-    dsimp only [FΔ₁]; rw [bformTranslateS1List_length]; exact nat_log2_mono (by omega)
-  have hlD2_len : Nat.log2 FΔ₂.length ≤ Nat.log2 (max Γ.length Δ.length + 1) := by
-    dsimp only [FΔ₂]; rw [bformTranslateS1List_length]; exact nat_log2_mono (by omega)
-  have hlDite_len : Nat.log2 FΔ_ite.length ≤ Nat.log2 (max Γ.length Δ.length + 1) := by
-    dsimp only [FΔ_ite]; rw [bformTranslateS1List_length]; exact nat_log2_mono (by omega)
-  have hlD1_len : Nat.log2 FΔ₁.length ≤ Nat.log2 (max Γ.length Δ.length + 1) := by
-    dsimp only [FΔ₁]; rw [bformTranslateS1List_length]; exact nat_log2_mono (by omega)
+    dsimp only [FΓ]; rw [List.length_map]; exact nat_log2_mono (by clear * -; omega)
+  have hlogD_len : ∀ w : BFormWitList Δ,
+      Nat.log2 ((bformTranslateS1List ρ E Δ w).length + 1) ≤ Nat.log2 (max Γ.length Δ.length + 1) := fun w => by
+    rw [bformTranslateS1List_length]; exact nat_log2_mono (by clear * -; omega)
+  have hlD_len : ∀ w : BFormWitList Δ,
+      Nat.log2 (bformTranslateS1List ρ E Δ w).length ≤ Nat.log2 (max Γ.length Δ.length + 1) := fun w => by
+    rw [bformTranslateS1List_length]; exact nat_log2_mono (by clear * -; omega)
   have hmLG : bformListLogCoeff Γ * (Nat.log2 B + 1) ≤
       max (bformListLogCoeff Γ) (bformS1ListLogCoeff Δ) * (Nat.log2 B + 1) :=
     Nat.mul_le_mul_right _ (Nat.le_max_left _ _)
@@ -618,81 +649,52 @@ private theorem bform_combine_cut_ite (Γ : List SigmaB0Form) (Δ : List SigmaB1
       (cW_in + max (bformListLogCoeff Γ) (bformS1ListLogCoeff Δ)) * (Nat.log2 B + 1) := (Nat.add_mul _ _ _).symm
   have hD_G_sl : bMaxDepth FΓ + Nat.log2 (max Γ.length Δ.length + 1) + 70 ≤ d := by
     have h1 := Nat.le_max_left (bformListDepthConst Γ) (bformS1ListDepthConst Δ)
-    have h2 : dW + max (bformListDepthConst Γ) (bformS1ListDepthConst Δ) +
-        Nat.log2 (max Γ.length Δ.length + 1) + 70 ≤ dC := by
-      dsimp only [dC]; exact Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _)
     have h3 : (cW * (Nat.log2 B + 1) + max (bformListLogCoeff Γ) (bformS1ListLogCoeff Δ) *
         (Nat.log2 B + 1)) ≤ cD * (Nat.log2 B + 1) := by rw [hmCW]; exact h_mcW
     have h4 : cW * (Nat.log2 B + 1) + bformListLogCoeff Γ * (Nat.log2 B + 1) ≤ cD * (Nat.log2 B + 1) :=
       Nat.le_trans (Nat.add_le_add_left hmLG _) h3
-    clear hCg h_mCg hmCW hmCIn hd₁ hd₂ hder₁ hder₂ hw₁ hw₂
-      hw₁' hw₂' hwOut hbds_ite hbds_1 hbds_2
-    omega
-  have hD_D1_sl : bMaxDepth FΔ₁ + Nat.log2 (max Γ.length Δ.length + 1) + 70 ≤ d := by
-    have h1 : dW_in + 3 ≤ dW := by dsimp only [dW]; exact Nat.add_le_add_right (Nat.le_max_left _ _) 3
-    have h2 : dW + max (bformListDepthConst Γ) (bformS1ListDepthConst Δ) +
-        Nat.log2 (max Γ.length Δ.length + 1) + 70 ≤ dC := by
-      dsimp only [dC]; exact Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _)
+    clear * - hD_G_le h1 hdC_w h4 hd; omega
+  have hD_Di_sl : ∀ w : BFormWitList Δ, BFormWitOk B D_in eW_in S ρ E Δ w →
+      bMaxDepth (bformTranslateS1List ρ E Δ w) + Nat.log2 (max Γ.length Δ.length + 1) + 70 ≤ d := fun w hw => by
+    have hD_w := bMaxDepth_bformTranslateS1List_le hB ρ E hρ hE hDD_in hw
     have h3 : cW_in * (Nat.log2 B + 1) + bformS1ListLogCoeff Δ * (Nat.log2 B + 1) ≤
         cD * (Nat.log2 B + 1) := by
       rw [← hmCIn] at h_mcIn; exact Nat.le_trans (Nat.add_le_add_left hmLD _) h_mcIn
     have h4 : bformS1ListDepthConst Δ ≤ max (bformListDepthConst Γ) (bformS1ListDepthConst Δ) :=
       Nat.le_max_right _ _
-    dsimp only [D_in] at hD_D1_le
-    clear hCg h_mCg hmCW hmCIn hd₁ hd₂ hder₁ hder₂ hw₁ hw₂
-      hw₁' hw₂' hwOut hbds_ite hbds_1 hbds_2
-    omega
-  have hD_D2_sl : bMaxDepth FΔ₂ + Nat.log2 (max Γ.length Δ.length + 1) + 70 ≤ d := by
-    have h1 : dW_in + 3 ≤ dW := by dsimp only [dW]; exact Nat.add_le_add_right (Nat.le_max_left _ _) 3
-    have h2 : dW + max (bformListDepthConst Γ) (bformS1ListDepthConst Δ) +
-        Nat.log2 (max Γ.length Δ.length + 1) + 70 ≤ dC := by
-      dsimp only [dC]; exact Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _)
-    have h3 : cW_in * (Nat.log2 B + 1) + bformS1ListLogCoeff Δ * (Nat.log2 B + 1) ≤
-        cD * (Nat.log2 B + 1) := by
-      rw [← hmCIn] at h_mcIn; exact Nat.le_trans (Nat.add_le_add_left hmLD _) h_mcIn
-    have h4 : bformS1ListDepthConst Δ ≤ max (bformListDepthConst Γ) (bformS1ListDepthConst Δ) :=
-      Nat.le_max_right _ _
-    dsimp only [D_in] at hD_D2_le
-    clear hCg h_mCg hmCW hmCIn hd₁ hd₂ hder₁ hder₂ hw₁ hw₂
-      hw₁' hw₂' hwOut hbds_ite hbds_1 hbds_2
-    omega
+    dsimp only [D_in] at hD_w
+    clear * - hD_w hdW_in_le hdC_w h3 h4 hd; omega
+  have hD_D1_sl := hD_Di_sl w₁ hw₁'
+  have hD_D2_sl := hD_Di_sl w₂ hw₂'
   have hD_Dite_sl : bMaxDepth FΔ_ite + Nat.log2 (max Γ.length Δ.length + 1) + 70 ≤ d := by
-    have h2 : dW + max (bformListDepthConst Γ) (bformS1ListDepthConst Δ) +
-        Nat.log2 (max Γ.length Δ.length + 1) + 70 ≤ dC := by
-      dsimp only [dC]; exact Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _)
     have h3 : cW * (Nat.log2 B + 1) + bformS1ListLogCoeff Δ * (Nat.log2 B + 1) ≤
         cD * (Nat.log2 B + 1) := by
       rw [← hmCW] at h_mcW; exact Nat.le_trans (Nat.add_le_add_left hmLD _) h_mcW
     have h4 : bformS1ListDepthConst Δ ≤ max (bformListDepthConst Γ) (bformS1ListDepthConst Δ) :=
       Nat.le_max_right _ _
-    clear hCg h_mCg hmCW hmCIn hd₁ hd₂ hder₁ hder₂ hw₁ hw₂
-      hw₁' hw₂' hwOut hbds_ite hbds_1 hbds_2
-    omega
+    clear * - hD_Dite_le hdC_w h3 h4 hd; omega
   have hD_H : H.bDepth ≤ max (bMaxDepth FΓ) (bMaxDepth FΔ₁) + Nat.log2 FΓ.length + 2 := by
     have hdb := bDepth_bBigAnd_le FΓ (bMaxDepth FΓ) (fun _ hx => bDepth_le_bMaxDepth_of_mem hx)
     have hml := Nat.le_max_left (bMaxDepth FΓ) (bMaxDepth FΔ₁)
-    dsimp only [H]; omega
+    dsimp only [H]; clear * - hdb hml; omega
   have hc_sl : c.bDepth + Nat.log2 (max Γ.length Δ.length + 1) + 32 ≤ d := by
     have h1 : cDc * (Nat.log2 B + 1) ≤ cW * (Nat.log2 B + 1) :=
       Nat.mul_le_mul_right _ (Nat.le_max_right cW_in cDc)
     have h2 : cW * (Nat.log2 B + 1) ≤ cD * (Nat.log2 B + 1) := by
       have : cW ≤ cW + max (bformListLogCoeff Γ) (bformS1ListLogCoeff Δ) := Nat.le_add_right _ _
       exact Nat.le_trans (Nat.mul_le_mul_right _ this) h_mcW
-    have h3 : dW + max (bformListDepthConst Γ) (bformS1ListDepthConst Δ) +
-        Nat.log2 (max Γ.length Δ.length + 1) + 70 ≤ dC := by
-      dsimp only [dC]; exact Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _)
-    clear hCg h_mCg hmCW hmCIn hd₁ hd₂ hder₁ hder₂ hw₁ hw₂ hw₁' hw₂' hwOut hbds_ite hbds_1 hbds_2
-    omega
+    have hc_dC : dCc + 3 ≤ dW := by dsimp only [dW]; exact Nat.add_le_add_right (Nat.le_max_right _ _) 3
+    clear * - hcD h1 h2 hc_dC hdC_w hd; omega
   have hunconsR := dag_uncons_balOr_R hder₁ (by
     have hbH := bDepth_bBigAnd_le FΓ (bMaxDepth FΓ) (fun _ hx => bDepth_le_bMaxDepth_of_mem hx)
-    dsimp only [FΓ, FΔ₁] at hbH hD_G_sl hD_D1_sl hlogG_len hlogD_len ⊢
-    clear hCg h_mCg hmCW hmCIn hd₁ hd₂ hder₁ hder₂ hw₁ hw₂ hw₁' hw₂' hwOut hbds_ite hbds_1 hbds_2
-    omega)
+    have hlD := hlogD_len w₁
+    dsimp only [FΓ, FΔ₁] at hbH hD_G_sl hD_D1_sl hlogG_len hlD ⊢
+    clear * - hbH hD_G_sl hD_D1_sl hlogG_len hlD hc_sl; omega)
   have hunconsL := dag_uncons_bBigAnd_L hder₂ (by
     have hbD := bDepth_balOr_le FΔ₂ (bMaxDepth FΔ₂) (fun _ hx => bDepth_le_bMaxDepth_of_mem hx)
-    dsimp only [FΓ, FΔ₂] at hbD hD_G_sl hD_D2_sl hlogG1_len hlD2_len ⊢
-    clear hCg h_mCg hmCW hmCIn hd₁ hd₂ hder₁ hder₂ hw₁ hw₂ hw₁' hw₂' hwOut hbds_ite hbds_1 hbds_2
-    omega)
+    have hlD := hlD_len w₂
+    dsimp only [FΓ, FΔ₂] at hbD hD_G_sl hD_D2_sl hlogG1_len hlD ⊢
+    clear * - hbD hD_G_sl hD_D2_sl hlogG1_len hlD hc_sl; omega)
   have hcT := hCg true B D D_in eW_in (cDc * (Nat.log2 B + 1) + dCc) eC S d hB hS hDD_in
     ρ E c w₂ w₁ hρ hE hcD' hcS hw₂' hw₁' hcD_d
   have hcF := hCg false B D D_in eW_in (cDc * (Nat.log2 B + 1) + dCc) eC S d hB hS hDD_in
@@ -700,28 +702,31 @@ private theorem bform_combine_cut_ite (Γ : List SigmaB0Form) (Δ : List SigmaB1
   dsimp only [ite] at hcT hcF
   have hD_H2 : H.bDepth + 64 ≤ d := by
     have hbH := bDepth_bBigAnd_le FΓ (bMaxDepth FΓ) (fun _ hx => bDepth_le_bMaxDepth_of_mem hx)
-    dsimp only [H]
-    clear hCg hcT hcF h_mCg hmCW hmCIn hd₁ hd₂ hder₁ hder₂ hw₁ hw₂ hw₁' hw₂' hwOut hbds_ite hbds_1 hbds_2
-    omega
-  have hD_D1 : (balOr FΔ₁).bDepth + 64 ≤ d := by
-    have hbD := bDepth_balOr_le FΔ₁ (bMaxDepth FΔ₁) (fun _ hx => bDepth_le_bMaxDepth_of_mem hx)
-    clear hCg hcT hcF h_mCg hmCW hmCIn hd₁ hd₂ hder₁ hder₂ hw₁ hw₂ hw₁' hw₂' hwOut hbds_ite hbds_1 hbds_2
-    omega
-  have hD_D2 : (balOr FΔ₂).bDepth + 64 ≤ d := by
-    have hbD := bDepth_balOr_le FΔ₂ (bMaxDepth FΔ₂) (fun _ hx => bDepth_le_bMaxDepth_of_mem hx)
-    clear hCg hcT hcF h_mCg hmCW hmCIn hd₁ hd₂ hder₁ hder₂ hw₁ hw₂ hw₁' hw₂' hwOut hbds_ite hbds_1 hbds_2
-    omega
-  have hD_Dite : (balOr FΔ_ite).bDepth + 64 ≤ d := by
-    have hbD := bDepth_balOr_le FΔ_ite (bMaxDepth FΔ_ite) (fun _ hx => bDepth_le_bMaxDepth_of_mem hx)
-    clear hCg hcT hcF h_mCg hmCW hmCIn hd₁ hd₂ hder₁ hder₂ hw₁ hw₂ hw₁' hw₂' hwOut hbds_ite hbds_1 hbds_2
-    omega
+    dsimp only [H]; clear * - hbH hD_G_sl hlogG_len; omega
+  have hD_Di : ∀ w, bMaxDepth (bformTranslateS1List ρ E Δ w) + Nat.log2 (max Γ.length Δ.length + 1) + 70 ≤ d →
+      (balOr (bformTranslateS1List ρ E Δ w)).bDepth + 64 ≤ d := fun w h_sl => by
+    have hbD := bDepth_balOr_le (bformTranslateS1List ρ E Δ w) (bMaxDepth (bformTranslateS1List ρ E Δ w))
+      (fun _ hx => bDepth_le_bMaxDepth_of_mem hx)
+    have hlD := hlD_len w
+    clear * - hbD h_sl hlD; omega
+  have hD_D1 := hD_Di w₁ hD_D1_sl
+  have hD_D2 := hD_Di w₂ hD_D2_sl
+  have hD_Dite := hD_Di (BFormWitList.ite c Δ w₂ w₁) hD_Dite_sl
   have hcut := dag_cut_ite_core hunconsR hunconsL hcT hcF (by
     dsimp only [H, FΓ, FΔ₁, FΔ₂, FΔ_ite] at hD_H2 hD_D1 hD_D2 hD_Dite ⊢
-    clear hCg hcT hcF h_mCg hmCW hmCIn hd₁ hd₂ hder₁ hder₂ hw₁ hw₂ hw₁' hw₂' hwOut hbds_ite hbds_1 hbds_2
-      hunconsR hunconsL
-    omega)
+    have hm1 : max (bBigAnd (Γ.map (bformTranslate ρ E))).bDepth c.bDepth ≤ d - 64 :=
+      Nat.max_le.mpr ⟨by clear * - hD_H2; omega, by clear * - hcD_d2; omega⟩
+    have hm2 : max (balOr (bformTranslateS1List ρ E Δ w₁)).bDepth
+        (balOr (bformTranslateS1List ρ E Δ w₂)).bDepth ≤ d - 64 :=
+      Nat.max_le.mpr ⟨by clear * - hD_D1; omega, by clear * - hD_D2; omega⟩
+    have hm3 : max (max (balOr (bformTranslateS1List ρ E Δ w₁)).bDepth
+          (balOr (bformTranslateS1List ρ E Δ w₂)).bDepth)
+        (balOr (bformTranslateS1List ρ E Δ (BFormWitList.ite c Δ w₂ w₁))).bDepth ≤ d - 64 :=
+      Nat.max_le.mpr ⟨hm2, by clear * - hD_Dite; omega⟩
+    have hm := Nat.max_le.mpr ⟨hm1, hm3⟩
+    clear * - hm hD_H2; omega)
   refine hcut.mono (Nat.le_refl d) ?_
-  have hM0_pos : 1 ≤ B ^ eB * S := Nat.mul_pos (Nat.pow_pos (by omega)) hS
+  have hM0_pos : 1 ≤ B ^ eB * S := Nat.mul_pos (Nat.pow_pos (by clear * - hB; omega)) hS
   have hG_eq : 2 * (Γ.length + 1) * (B ^ eB * S) =
       2 * (Γ.length * (B ^ eB * S)) + 2 * (B ^ eB * S) := by
     rw [Nat.mul_assoc 2, Nat.add_mul, Nat.one_mul, Nat.mul_add]
@@ -730,16 +735,16 @@ private theorem bform_combine_cut_ite (Γ : List SigmaB0Form) (Δ : List SigmaB1
     rw [Nat.mul_assoc 2, Nat.add_mul, Nat.one_mul, Nat.mul_add]
   have hH_sz : H.bSize ≤ 2 * (Γ.length + 1) * (B ^ eB * S) := by
     have hsb := bSize_bBigAnd_le FΓ; have hG := hbds_1.2.2.2.1
-    dsimp only [H, FΓ] at hsb ⊢; rw [hG_eq]; exact Nat.le_trans hsb (by omega)
+    dsimp only [H, FΓ] at hsb ⊢; rw [hG_eq]; clear * - hsb hG hM0_pos; omega
   have hD1_sz : (balOr FΔ₁).bSize ≤ 2 * (Δ.length + 1) * (B ^ eB * S) := by
     have hsb := bSize_balOr_le FΔ₁; have hD := hbds_1.2.2.2.2.1
-    dsimp only [FΔ₁] at hsb ⊢; rw [hD_eq]; exact Nat.le_trans hsb (by omega)
+    dsimp only [FΔ₁] at hsb ⊢; rw [hD_eq]; clear * - hsb hD hM0_pos; omega
   have hD2_sz : (balOr FΔ₂).bSize ≤ 2 * (Δ.length + 1) * (B ^ eB * S) := by
     have hsb := bSize_balOr_le FΔ₂; have hD := hbds_2.2.2.2.2.1
-    dsimp only [FΔ₂] at hsb ⊢; rw [hD_eq]; exact Nat.le_trans hsb (by omega)
+    dsimp only [FΔ₂] at hsb ⊢; rw [hD_eq]; clear * - hsb hD hM0_pos; omega
   have hDite_sz : (balOr FΔ_ite).bSize ≤ 2 * (Δ.length + 1) * (B ^ eB * S) := by
     have hsb := bSize_balOr_le FΔ_ite; have hD := hbds_ite.2.2.2.2.1
-    dsimp only [FΔ_ite] at hsb ⊢; rw [hD_eq]; exact Nat.le_trans hsb (by omega)
+    dsimp only [FΔ_ite] at hsb ⊢; rw [hD_eq]; clear * - hsb hD hM0_pos; omega
   have hcSz : c.bSize ≤ B ^ eB * S :=
     Nat.le_trans hcS (Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega)
       (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))))
@@ -782,8 +787,8 @@ private theorem bformS1_struct_from_single {B D D_W eW S d eBase Lmax : Nat}
   have hbds := bformS1_seq_bounds hB hS hρ hE hDD hw (Γ := Γ) (d := d) (eBase := eBase)
     (by
       have hlogL : Nat.log2 (max Γ.length (δ :: Δ).length + 1) ≤ Nat.log2 Lmax :=
-        nat_log2_mono (by rw [List.length_cons]; omega)
-      omega) heG heD
+        nat_log2_mono (by rw [List.length_cons]; clear * - hLmax; omega)
+      clear * - hlogL hcD; omega) heG heD
   have hst := dag_struct (Γ₂ := Γ.map (bformTranslate ρ E))
     (Δ₂ := bformTranslateS1List ρ E (δ :: Δ) w) hsingle (fun _ h => by cases h)
     (fun x hx => by rw [List.mem_singleton.mp hx]; exact hHead)
@@ -797,9 +802,9 @@ private theorem bformS1_struct_from_single {B D D_W eW S d eBase Lmax : Nat}
       have hc0 : headF.bDepth ≤ bMaxDepth (bformTranslateS1List ρ E (δ :: Δ) w) :=
         bDepth_le_bMaxDepth_of_mem hHead
       have hlogG : Nat.log2 (Γ.map (bformTranslate ρ E)).length ≤ Nat.log2 Lmax := by
-        rw [List.length_map]; exact nat_log2_mono (by omega)
+        rw [List.length_map]; exact nat_log2_mono (by clear * - hLmax; omega)
       have hlogD : Nat.log2 (bformTranslateS1List ρ E (δ :: Δ) w).length ≤ Nat.log2 Lmax := by
-        rw [bformTranslateS1List_length]; exact nat_log2_mono (by rw [List.length_cons]; omega)
+        rw [bformTranslateS1List_length]; exact nat_log2_mono (by rw [List.length_cons]; clear * - hLmax; omega)
       have hb0 : bMaxDepth ([] : List BForm) = 0 := rfl
       have hb1 : bMaxDepth [headF] = headF.bDepth := by simp [bMaxDepth]
       have hl0 : ([] : List BForm).length = 0 := rfl
@@ -807,16 +812,16 @@ private theorem bformS1_struct_from_single {B D D_W eW S d eBase Lmax : Nat}
       have hz0 : Nat.log2 0 = 0 := rfl
       have hz1 : Nat.log2 1 = 0 := rfl
       rw [hb0, hb1, hl0, hl1, hz0, hz1]
-      omega)
+      clear * - h1 h2 hmG hmD hc0 hlogG hlogD hcD hDD; omega)
   refine hst.mono (Nat.le_refl d) ?_
   let M := B ^ eBase * S
-  have hM_pos : 1 ≤ M := Nat.mul_pos (Nat.pow_pos (by omega)) hS
+  have hM_pos : 1 ≤ M := Nat.mul_pos (Nat.pow_pos (by clear * - hB; omega)) hS
   have hHead_M : headF.bSize ≤ (Δ.length + 1) * M := by
     simpa only [List.length_cons] using Nat.le_trans (bSize_le_bSumSize_of_mem hHead) hbds.2.2.2.2.1
   have hlenEq : ([] : List BForm).length + (Γ.map (bformTranslate ρ E)).length +
       ([headF] : List BForm).length + (bformTranslateS1List ρ E (δ :: Δ) w).length + 4 ≤ Lmax := by
     simp only [List.length_nil, List.length_map, bformTranslateS1List_length, List.length_cons]
-    omega
+    clear * - hLmax; omega
   have hS_le : bSumSize ([] : List BForm) + bSumSize (Γ.map (bformTranslate ρ E)) +
       bSumSize [headF] + bSumSize (bformTranslateS1List ρ E (δ :: Δ) w) + 4 ≤ 2 * Lmax * M := by
     have h1 : bSumSize (Γ.map (bformTranslate ρ E)) ≤ Γ.length * M := hbds.2.2.2.1
@@ -825,13 +830,14 @@ private theorem bformS1_struct_from_single {B D D_W eW S d eBase Lmax : Nat}
     have h0 : bSumSize ([] : List BForm) = 0 := rfl
     have hsing : bSumSize [headF] = headF.bSize := by simp [bSumSize]
     have h4M : 4 ≤ 4 * M := Nat.le_mul_of_pos_right 4 hM_pos
-    have hm := Nat.mul_le_mul_right M (by omega : Γ.length + (Δ.length + 1) + (Δ.length + 1) + 4 ≤ 2 * Lmax)
+    have hm := Nat.mul_le_mul_right M
+      (by clear * - hLmax; omega : Γ.length + (Δ.length + 1) + (Δ.length + 1) + 4 ≤ 2 * Lmax)
     rw [Nat.add_mul, Nat.add_mul, Nat.add_mul] at hm
-    omega
+    clear * - h1 h2 h0 hsing hHead_M h4M hm; omega
   have ⟨_, hL3⟩ := le_pow_cube hB Lmax
   have h8005 : 8005 ≤ B ^ 13 := Nat.le_trans (by decide : 8005 ≤ 2 ^ 13) (Nat.pow_le_pow_left hB 13)
   have hL3_pos : 1 ≤ Lmax * Lmax * Lmax := by
-    have hp : 1 ≤ Lmax := by omega
+    have hp : 1 ≤ Lmax := by clear * - hLmax; omega
     exact Nat.mul_pos (Nat.mul_pos hp hp) hp
   have htot1 : B ^ eBase * S + 4 ≤ 5 * (Lmax * Lmax * Lmax) * M := by
     have h4M : 4 ≤ 4 * (Lmax * Lmax * Lmax) * M := by
@@ -849,7 +855,7 @@ private theorem bformS1_struct_from_single {B D D_W eW S d eBase Lmax : Nat}
     _ ≤ B ^ 13 * B ^ (3 * Lmax) * M := Nat.mul_le_mul_right M (Nat.mul_le_mul h8005 hL3)
     _ ≤ B ^ (eBase + 3 * Lmax + 16) * S := by
         dsimp only [M]; rw [← Nat.mul_assoc (B ^ 13 * B ^ (3 * Lmax)), ← Nat.pow_add, ← Nat.pow_add]
-        exact Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by omega))
+        exact Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by clear * - hB; omega) (by clear * -; omega))
 
 /-- Pure-`Nat` size-bound algebra for `bformS1_dag_struct`. -/
 private theorem bformS1_dag_struct_size_arith {B S eP₀ eB Ltot sSum : Nat}
@@ -919,50 +925,27 @@ private theorem bformS1_dag_struct (L : List (Nat × NumTerm)) {Γ₁ Γ₂ : Li
     have hm : cD₀ * (Nat.log2 B + 1) ≤ cD * (Nat.log2 B + 1) := by
       dsimp only [cD]; exact Nat.mul_le_mul_right (Nat.log2 B + 1) (Nat.le_max_left cD₀ _)
     have hdC : dC₀ ≤ dC := by dsimp only [dC]; exact Nat.le_max_left _ _
-    clear h hD
-    omega
+    clear * - hm hdC hd; omega
   obtain ⟨w₁, hw₁, hder⟩ := h B D S d hB hS ρ E hρ hE hLen hd0
   obtain ⟨w₂, hw₂, hmemD⟩ := hD B D S hB hS ρ E w₁ hw₁
   refine ⟨w₂, hw₂, ?_⟩
-  have hDD : D ≤ D + cW₀ * (Nat.log2 B + 1) + dW₀ := by omega
+  have hDD : D ≤ D + cW₀ * (Nat.log2 B + 1) + dW₀ := by clear * -; omega
+  have hm_cD : cW₀ + max (max (bformListLogCoeff Γ₁) (bformListLogCoeff Γ₂))
+      (max (bformS1ListLogCoeff Δ₁) (bformS1ListLogCoeff Δ₂)) ≤ cD := by
+    dsimp only [cD]; exact Nat.le_max_right cD₀ _
+  have hdC_tot : dW₀ + max (max (bformListDepthConst Γ₁) (bformListDepthConst Γ₂))
+      (max (bformS1ListDepthConst Δ₁) (bformS1ListDepthConst Δ₂)) + Nat.log2 Ltot + 30 ≤ dC := by
+    dsimp only [dC]; exact Nat.le_max_right _ _
   have hb1 := bformS1_seq_bounds hB hS hρ hE hDD hw₁ (Γ := Γ₁) (d := d) (eBase := eB)
-    (by
-      have hm := Nat.mul_le_mul_right (Nat.log2 B + 1) (by
-        dsimp only [cD]
-        exact Nat.le_max_right cD₀ _ : cW₀ + max (max (bformListLogCoeff Γ₁) (bformListLogCoeff Γ₂))
-          (max (bformS1ListLogCoeff Δ₁) (bformS1ListLogCoeff Δ₂)) ≤ cD)
-      have hm2 : cW₀ + max (bformListLogCoeff Γ₁) (bformS1ListLogCoeff Δ₁) ≤
-          cW₀ + max (max (bformListLogCoeff Γ₁) (bformListLogCoeff Γ₂))
-            (max (bformS1ListLogCoeff Δ₁) (bformS1ListLogCoeff Δ₂)) := by omega
-      have hml := Nat.mul_le_mul_right (Nat.log2 B + 1) hm2
-      rw [Nat.add_mul] at hml
-      have hlogL : Nat.log2 (max Γ₁.length Δ₁.length + 1) ≤ Nat.log2 Ltot :=
-        nat_log2_mono (by dsimp only [Ltot]; omega)
-      have hdC : dW₀ + max (max (bformListDepthConst Γ₁) (bformListDepthConst Γ₂))
-          (max (bformS1ListDepthConst Δ₁) (bformS1ListDepthConst Δ₂)) + Nat.log2 Ltot + 30 ≤ dC := by
-        dsimp only [dC]; exact Nat.le_max_right _ _
-      clear h hD hder hw₁ hw₂ hmemD
-      omega)
+    (depth_le_of_split (by clear * - hm_cD; omega) (by clear * - hdC_tot; omega)
+      (nat_log2_mono (show max Γ₁.length Δ₁.length + 1 ≤ Ltot by dsimp only [Ltot]; clear * -; omega))
+      (by decide : 4 ≤ 30) hd)
     (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _)))
     (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)))
   have hb2 := bformS1_seq_bounds hB hS hρ hE hDD hw₂ (Γ := Γ₂) (d := d) (eBase := eB)
-    (by
-      have hm := Nat.mul_le_mul_right (Nat.log2 B + 1) (by
-        dsimp only [cD]
-        exact Nat.le_max_right cD₀ _ : cW₀ + max (max (bformListLogCoeff Γ₁) (bformListLogCoeff Γ₂))
-          (max (bformS1ListLogCoeff Δ₁) (bformS1ListLogCoeff Δ₂)) ≤ cD)
-      have hm2 : cW₀ + max (bformListLogCoeff Γ₂) (bformS1ListLogCoeff Δ₂) ≤
-          cW₀ + max (max (bformListLogCoeff Γ₁) (bformListLogCoeff Γ₂))
-            (max (bformS1ListLogCoeff Δ₁) (bformS1ListLogCoeff Δ₂)) := by omega
-      have hml := Nat.mul_le_mul_right (Nat.log2 B + 1) hm2
-      rw [Nat.add_mul] at hml
-      have hlogL : Nat.log2 (max Γ₂.length Δ₂.length + 1) ≤ Nat.log2 Ltot :=
-        nat_log2_mono (by dsimp only [Ltot]; omega)
-      have hdC : dW₀ + max (max (bformListDepthConst Γ₁) (bformListDepthConst Γ₂))
-          (max (bformS1ListDepthConst Δ₁) (bformS1ListDepthConst Δ₂)) + Nat.log2 Ltot + 30 ≤ dC := by
-        dsimp only [dC]; exact Nat.le_max_right _ _
-      clear h hD hder hw₁ hw₂ hmemD hb1
-      omega)
+    (depth_le_of_split (by clear * - hm_cD; omega) (by clear * - hdC_tot; omega)
+      (nat_log2_mono (show max Γ₂.length Δ₂.length + 1 ≤ Ltot by dsimp only [Ltot]; clear * -; omega))
+      (by decide : 4 ≤ 30) hd)
     (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _)))
     (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)))
   have hmemG : ∀ f ∈ Γ₁.map (bformTranslate ρ E), f ∈ Γ₂.map (bformTranslate ρ E) := by
@@ -970,41 +953,27 @@ private theorem bformS1_dag_struct (L : List (Nat × NumTerm)) {Γ₁ Γ₂ : Li
     obtain ⟨φ, hφ, rfl⟩ := List.mem_map.mp hf
     exact List.mem_map_of_mem (hG φ hφ)
   have hlogG1 : Nat.log2 (Γ₁.map (bformTranslate ρ E)).length ≤ Nat.log2 Ltot := by
-    rw [List.length_map]; exact nat_log2_mono (by dsimp only [Ltot]; omega)
+    rw [List.length_map]; exact nat_log2_mono (by dsimp only [Ltot]; clear * -; omega)
   have hlogG2 : Nat.log2 (Γ₂.map (bformTranslate ρ E)).length ≤ Nat.log2 Ltot := by
-    rw [List.length_map]; exact nat_log2_mono (by dsimp only [Ltot]; omega)
+    rw [List.length_map]; exact nat_log2_mono (by dsimp only [Ltot]; clear * -; omega)
   have hlogD1 : Nat.log2 (bformTranslateS1List ρ E Δ₁ w₁).length ≤ Nat.log2 Ltot := by
-    rw [bformTranslateS1List_length]; exact nat_log2_mono (by dsimp only [Ltot]; omega)
+    rw [bformTranslateS1List_length]; exact nat_log2_mono (by dsimp only [Ltot]; clear * -; omega)
   have hlogD2 : Nat.log2 (bformTranslateS1List ρ E Δ₂ w₂).length ≤ Nat.log2 Ltot := by
-    rw [bformTranslateS1List_length]; exact nat_log2_mono (by dsimp only [Ltot]; omega)
+    rw [bformTranslateS1List_length]; exact nat_log2_mono (by dsimp only [Ltot]; clear * -; omega)
   have hst := dag_struct hder hmemG hmemD (by
     have h1 := bMaxDepth_map_bformTranslate_le hB hE ρ hρ Γ₁
     have h2 := bMaxDepth_map_bformTranslate_le hB hE ρ hρ Γ₂
     have h3 := bMaxDepth_bformTranslateS1List_le hB ρ E hρ hE hDD hw₁
     have h4 := bMaxDepth_bformTranslateS1List_le hB ρ E hρ hE hDD hw₂
-    have hm_cD : (cW₀ + max (max (bformListLogCoeff Γ₁) (bformListLogCoeff Γ₂))
-        (max (bformS1ListLogCoeff Δ₁) (bformS1ListLogCoeff Δ₂))) * (Nat.log2 B + 1) ≤ cD * (Nat.log2 B + 1) :=
-      Nat.mul_le_mul_right (Nat.log2 B + 1) (by dsimp only [cD]; exact Nat.le_max_right _ _)
-    rw [Nat.add_mul] at hm_cD
-    have hml1 := Nat.mul_le_mul_right (Nat.log2 B + 1)
-      (Nat.le_max_left (bformListLogCoeff Γ₁) (bformListLogCoeff Γ₂))
-    have hml2 := Nat.mul_le_mul_right (Nat.log2 B + 1)
-      (Nat.le_max_right (bformListLogCoeff Γ₁) (bformListLogCoeff Γ₂))
-    have hml3 := Nat.mul_le_mul_right (Nat.log2 B + 1)
-      (Nat.le_max_left (bformS1ListLogCoeff Δ₁) (bformS1ListLogCoeff Δ₂))
-    have hml4 := Nat.mul_le_mul_right (Nat.log2 B + 1)
-      (Nat.le_max_right (bformS1ListLogCoeff Δ₁) (bformS1ListLogCoeff Δ₂))
-    have hml12 := Nat.mul_le_mul_right (Nat.log2 B + 1)
-      (Nat.le_max_left (max (bformListLogCoeff Γ₁) (bformListLogCoeff Γ₂))
-        (max (bformS1ListLogCoeff Δ₁) (bformS1ListLogCoeff Δ₂)))
-    have hml34 := Nat.mul_le_mul_right (Nat.log2 B + 1)
-      (Nat.le_max_right (max (bformListLogCoeff Γ₁) (bformListLogCoeff Γ₂))
-        (max (bformS1ListLogCoeff Δ₁) (bformS1ListLogCoeff Δ₂)))
-    have hdC : dW₀ + max (max (bformListDepthConst Γ₁) (bformListDepthConst Γ₂))
-        (max (bformS1ListDepthConst Δ₁) (bformS1ListDepthConst Δ₂)) + Nat.log2 Ltot + 30 ≤ dC := by
-      dsimp only [dC]; exact Nat.le_max_right _ _
-    clear h hD hder hw₁ hw₂ hmemD hmemG hb1 hb2
-    omega)
+    have ⟨hlc1, hlc2, hlc3, hlc4⟩ := @max4_le (bformListLogCoeff Γ₁) (bformListLogCoeff Γ₂)
+      (bformS1ListLogCoeff Δ₁) (bformS1ListLogCoeff Δ₂)
+    have ⟨hdc1, hdc2, hdc3, hdc4⟩ := @max4_le (bformListDepthConst Γ₁) (bformListDepthConst Γ₂)
+      (bformS1ListDepthConst Δ₁) (bformS1ListDepthConst Δ₂)
+    have h1' := depth4_bound0 hm_cD hdC_tot hd hlc1 hdc1 h1
+    have h2' := depth4_bound0 hm_cD hdC_tot hd hlc2 hdc2 h2
+    have h3' := depth4_bound hm_cD hdC_tot hd hlc3 hdc3 h3
+    have h4' := depth4_bound hm_cD hdC_tot hd hlc4 hdc4 h4
+    clear * - h1' h2' h3' h4' hlogG1 hlogG2 hlogD1 hlogD2; omega)
   refine hst.mono (Nat.le_refl d) ?_
   have hlenEq : (Γ₁.map (bformTranslate ρ E)).length + (Γ₂.map (bformTranslate ρ E)).length +
       (bformTranslateS1List ρ E Δ₁ w₁).length + (bformTranslateS1List ρ E Δ₂ w₂).length + 4 = Ltot := by
@@ -1014,16 +983,14 @@ private theorem bformS1_dag_struct (L : List (Nat × NumTerm)) {Γ₁ Γ₂ : Li
       Ltot * (B ^ eB * S) := by
     have ha := hb1.2.2.2.1; have hb := hb2.2.2.2.1
     have hc := hb1.2.2.2.2.1; have hd' := hb2.2.2.2.2.1
-    have h4M : 4 ≤ 4 * (B ^ eB * S) := Nat.le_mul_of_pos_right 4 (Nat.mul_pos (Nat.pow_pos (by omega)) hS)
+    have h4M : 4 ≤ 4 * (B ^ eB * S) := Nat.le_mul_of_pos_right 4 (Nat.mul_pos (Nat.pow_pos (by clear * - hB; omega)) hS)
     have hsum : Γ₁.length * (B ^ eB * S) + Γ₂.length * (B ^ eB * S) + Δ₁.length * (B ^ eB * S) +
         Δ₂.length * (B ^ eB * S) + 4 * (B ^ eB * S) = Ltot * (B ^ eB * S) := by
       rw [← Nat.add_mul, ← Nat.add_mul, ← Nat.add_mul, ← Nat.add_mul]
-    clear h hD hst hder hw₁ hw₂ hmemD hmemG hb1 hb2
-    omega
-  clear h hD hst hder hw₁ hw₂ hmemD hmemG hb1 hb2
+    clear * - ha hb hc hd' h4M hsum; omega
   rw [hlenEq]
   dsimp only [eP]
-  exact bformS1_dag_struct_size_arith hB hS (by dsimp only [Ltot]; omega)
+  exact bformS1_dag_struct_size_arith hB hS (by dsimp only [Ltot]; clear * -; omega)
     (by dsimp only [eB]; exact Nat.le_max_left _ _) hS_le
 
 /-- Every leaf sum `bSumSize l` is bounded by the balanced disjunction size `(balOr l).bSize`. -/
@@ -1110,34 +1077,27 @@ private theorem dag_seq_replace_headR {d s₁ s₂ : Nat} {Γ : List BForm} {A B
       (bSeqForm Γ (B :: Δ)) := by
   have hD_D := bDepth_balOr_le Δ (bMaxDepth Δ) (fun _ hx => bDepth_le_bMaxDepth_of_mem hx)
   have hlog_sub : Nat.log2 Δ.length ≤ Nat.log2 (Δ.length + 1) := nat_log2_mono (Nat.le_succ _)
-  have hu := dag_uncons_balOr_R hseq (by omega)
+  have hu := dag_uncons_balOr_R hseq (by clear * - hD_D hlog_sub hd; omega)
   let s0 : BSchema := .imp (.imp (.atom 0) (.or (.atom 1) (.atom 3)))
     (.imp (.iff (.atom 1) (.atom 2)) (.imp (.atom 0) (.or (.atom 2) (.atom 3))))
-  have hbD : ∀ φ ∈ [bBigAnd Γ, A, B, balOr Δ],
-      φ.bDepth ≤ max (max (bBigAnd Γ).bDepth A.bDepth) (max B.bDepth (balOr Δ).bDepth) := by
-    intro φ hφ; simp only [List.mem_cons, List.not_mem_nil, or_false] at hφ
-    rcases hφ with rfl | rfl | rfl | rfl <;> omega
-  have hbS : ∀ φ ∈ [bBigAnd Γ, A, B, balOr Δ],
-      φ.bSize ≤ (bBigAnd Γ).bSize + A.bSize + B.bSize + (balOr Δ).bSize := by
-    intro φ hφ; simp only [List.mem_cons, List.not_mem_nil, or_false] at hφ
-    rcases hφ with rfl | rfl | rfl | rfl <;> omega
+  have ⟨hbD, hbS⟩ := env4_bounds (bBigAnd Γ) A B (balOr Δ)
   have hS : 1 ≤ (bBigAnd Γ).bSize + A.bSize + B.bSize + (balOr Δ).bSize := by
-    have := (bBigAnd Γ).bSize_pos; omega
+    have := (bBigAnd Γ).bSize_pos; clear * - this; omega
   have ht := dag_rule4 s0 rfl (by decide) (by decide) (by decide) [bBigAnd Γ, A, B, balOr Δ]
     (max (max (bBigAnd Γ).bDepth A.bDepth) (max B.bDepth (balOr Δ).bDepth))
     ((bBigAnd Γ).bSize + A.bSize + B.bSize + (balOr Δ).bSize) d hS
-    hbD hbS (by omega)
+    hbD hbS (by clear * - hD_D hlog_sub hd; omega)
   change DAGDerives d _ (.imp (.imp (bBigAnd Γ) (.or A (balOr Δ)))
     (.imp (A.iff B) (.imp (bBigAnd Γ) (.or B (balOr Δ))))) at ht
   have hmid := (ht.mp hu).mp hiff
-  have hc := dag_cons_balOr_R hmid (by omega)
+  have hc := dag_cons_balOr_R hmid (by clear * - hD_D hlog_sub hd; omega)
   refine hc.mono (Nat.le_refl d) ?_
   have hmp1 : (BForm.imp (A.iff B) (.imp (bBigAnd Γ) (.or B (balOr Δ)))).bSize ≤
       4 * ((bBigAnd Γ).bSize + A.bSize + B.bSize + (balOr Δ).bSize) + 10 := by
-    simp only [BForm.bSize, BForm.iff]; omega
+    simp only [BForm.bSize, BForm.iff]; clear * -; omega
   have hmp2 : (BForm.imp (bBigAnd Γ) (.or B (balOr Δ))).bSize ≤
       4 * ((bBigAnd Γ).bSize + A.bSize + B.bSize + (balOr Δ).bSize) + 10 := by
-    simp only [BForm.bSize]; omega
+    simp only [BForm.bSize]; clear * -; omega
   exact dag_seq_replace_headR_arith (s₁ := s₁) (s₂ := s₂) (k := Δ.length)
     (A := A.bSize) (B := B.bSize) (sumD := bSumSize Δ) (H := (bBigAnd Γ).bSize) (B_or := (balOr Δ).bSize)
     cDAGRule_ge_2000 A.bSize_pos B.bSize_pos (bBigAnd Γ).bSize_pos (bSumSize_le_bSize_balOr Δ) hmp1 hmp2
@@ -1209,16 +1169,7 @@ private theorem compileVNC1_contrR_exStr_tail {B S d eB eP Lmax lenG lenD s0 s1 
     clear * - hd_c2_bd hd_Dt_bd hlogDt hd70; omega)
   let sAssoc : BSchema := .imp (.imp (.atom 0) (.or (.atom 1) (.atom 2)))
     (.imp (.iff (.atom 2) (.atom 3)) (.imp (.atom 0) (.or (.atom 1) (.atom 3))))
-  have hbD_assoc : ∀ ψ ∈ [bBigAnd FΓ, c, balOr (c₂ :: FΔt), BForm.or c₂ (balOr FΔt)],
-      ψ.bDepth ≤ max (max (bBigAnd FΓ).bDepth c.bDepth)
-        (max (balOr (c₂ :: FΔt)).bDepth (BForm.or c₂ (balOr FΔt)).bDepth) := fun ψ hψ => by
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hψ
-    rcases hψ with rfl | rfl | rfl | rfl <;> omega
-  have hbS_assoc : ∀ ψ ∈ [bBigAnd FΓ, c, balOr (c₂ :: FΔt), BForm.or c₂ (balOr FΔt)],
-      ψ.bSize ≤ (bBigAnd FΓ).bSize + c.bSize + (balOr (c₂ :: FΔt)).bSize +
-        (BForm.or c₂ (balOr FΔt)).bSize := fun ψ hψ => by
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hψ
-    rcases hψ with rfl | rfl | rfl | rfl <;> omega
+  have ⟨hbD_assoc, hbS_assoc⟩ := env4_bounds (bBigAnd FΓ) c (balOr (c₂ :: FΔt)) (BForm.or c₂ (balOr FΔt))
   have hS_pos_assoc : 1 ≤ (bBigAnd FΓ).bSize + c.bSize + (balOr (c₂ :: FΔt)).bSize +
       (BForm.or c₂ (balOr FΔt)).bSize := by have := (bBigAnd FΓ).bSize_pos; omega
   have hD_c2Dt : (balOr (c₂ :: FΔt)).bDepth ≤ d - 68 := by
@@ -1410,15 +1361,7 @@ private theorem compileVNC1_contrR_exStr_tail {B S d eB eP Lmax lenG lenD s0 s1 
   have hlinF : 90 * (bBigAnd FΓ).bSize + 500 * (cF.bSize + bSumSize FΔt + 4) ≤ L3M :=
     Nat.le_trans (Nat.add_le_add_left (Nat.mul_le_mul_left 500 (by
       dsimp only [bSumSize]; clear * -; omega)) _) hlin_L3M
-  have hLenB : Lmax ≤ B ^ Lmax := by
-    calc Lmax ≤ 2 ^ Lmax := by
-          clear * -; induction Lmax with
-          | zero => decide
-          | succ n ihn => have h2n : 1 ≤ 2 ^ n := Nat.pow_pos (by decide); rw [Nat.pow_succ]; omega
-      _ ≤ B ^ Lmax := Nat.pow_le_pow_left hB _
-  have hL3 : Lmax * Lmax * Lmax ≤ B ^ (3 * Lmax) := by
-    rw [show 3 * Lmax = Lmax + Lmax + Lmax by clear * -; omega, Nat.pow_add, Nat.pow_add]
-    exact Nat.mul_le_mul (Nat.mul_le_mul hLenB hLenB) hLenB
+  have ⟨_, hL3⟩ := le_pow_cube hB Lmax
   have h14 : 14 ≤ B ^ 4 := Nat.le_trans (by decide : 14 ≤ 2 ^ 4) (Nat.pow_le_pow_left hB 4)
   have h14_B : 14 * L3M ≤ B ^ eP * S := by
     calc 14 * L3M = 14 * (Lmax * Lmax * Lmax) * MP := by dsimp only [L3M]; rw [Nat.mul_assoc 14]
@@ -1465,74 +1408,59 @@ private theorem compileVNC1_contrR (L : List (Nat × NumTerm)) (Γ : List SigmaB
           exact Nat.mul_le_mul_right (Nat.log2 B + 1)
             (Nat.le_max_left cD₀ (cW₀ + max (bformListLogCoeff Γ) (bformS1ListLogCoeff (.s0 φ :: Δ))))
         have hdC : dC₀ ≤ dC := by dsimp only [dC]; exact Nat.le_max_left _ _
-        omega
+        clear * - hm hdC hd; omega
       obtain ⟨w, hw, hder⟩ := h B D S d hB hS ρ E hρ hE hLen hd0
       refine ⟨w, hw, ?_⟩
       let w' : BFormWitList (.s0 φ :: Δ) := w
       have hw' : BFormWitOk B (D + cW₀ * (Nat.log2 B + 1) + dW₀) eW₀ S ρ E (.s0 φ :: Δ) w' := hw
-      have hDD : D ≤ D + cW₀ * (Nat.log2 B + 1) + dW₀ := by omega
+      have hDD : D ≤ D + cW₀ * (Nat.log2 B + 1) + dW₀ := by clear * -; omega
+      have hlogEq : bformS1ListLogCoeff (.s0 φ :: .s0 φ :: Δ) = bformS1ListLogCoeff (.s0 φ :: Δ) := by
+        dsimp only [bformS1ListLogCoeff]; clear * -; omega
+      have hdEq : bformS1ListDepthConst (.s0 φ :: .s0 φ :: Δ) = bformS1ListDepthConst (.s0 φ :: Δ) := by
+        dsimp only [bformS1ListDepthConst]; clear * -; omega
+      have hm_s0 : cW₀ + max (bformListLogCoeff Γ) (bformS1ListLogCoeff (.s0 φ :: Δ)) ≤ cD := by
+        dsimp only [cD]; exact Nat.le_max_right cD₀ _
+      have hdC_s0 : dW₀ + max (bformListDepthConst Γ) (bformS1ListDepthConst (.s0 φ :: Δ)) +
+          Nat.log2 Ltot + 30 ≤ dC := by
+        dsimp only [dC]; exact Nat.le_max_right _ _
       have hb1 := bformS1_seq_bounds hB hS hρ hE hDD hw (Γ := Γ) (d := d) (eBase := eB)
         (by
-          have hlogEq : bformS1ListLogCoeff (.s0 φ :: .s0 φ :: Δ) = bformS1ListLogCoeff (.s0 φ :: Δ) := by
-            dsimp only [bformS1ListLogCoeff]; omega
-          have hm : (cW₀ + max (bformListLogCoeff Γ) (bformS1ListLogCoeff (.s0 φ :: Δ))) *
-              (Nat.log2 B + 1) ≤ cD * (Nat.log2 B + 1) := by
-            dsimp only [cD]; exact Nat.mul_le_mul_right (Nat.log2 B + 1) (Nat.le_max_right cD₀ _)
-          rw [Nat.add_mul] at hm
-          have hl : Nat.log2 (max Γ.length (.s0 φ :: .s0 φ :: Δ).length + 1) ≤ Nat.log2 Ltot :=
-            nat_log2_mono (by dsimp only [Ltot, List.length_cons]; omega)
-          have hdC : dW₀ + max (bformListDepthConst Γ) (bformS1ListDepthConst (.s0 φ :: Δ)) +
-              Nat.log2 Ltot + 30 ≤ dC := by
-            dsimp only [dC]; exact Nat.le_max_right _ _
-          rw [hlogEq]; dsimp only [bformS1ListDepthConst] at *; omega)
-        (by dsimp only [eB]; omega)
-        (by dsimp only [bformS1ListSizeExp, eB]; omega)
+          rw [hlogEq, hdEq]
+          exact depth_le_of_split hm_s0 (by clear * - hdC_s0; omega)
+            (nat_log2_mono
+              (show max Γ.length (.s0 φ :: .s0 φ :: Δ).length + 1 ≤ Ltot by
+                dsimp only [Ltot, List.length_cons]; clear * -; omega))
+            (by decide : 4 ≤ 30) hd)
+        (by dsimp only [eB]; clear * -; omega)
+        (by dsimp only [bformS1ListSizeExp, eB]; clear * -; omega)
       have hb2 := bformS1_seq_bounds hB hS hρ hE hDD hw' (Γ := Γ) (d := d) (eBase := eB)
-        (by
-          have hm : (cW₀ + max (bformListLogCoeff Γ) (bformS1ListLogCoeff (.s0 φ :: Δ))) *
-              (Nat.log2 B + 1) ≤ cD * (Nat.log2 B + 1) := by
-            dsimp only [cD]; exact Nat.mul_le_mul_right (Nat.log2 B + 1) (Nat.le_max_right cD₀ _)
-          rw [Nat.add_mul] at hm
-          have hl : Nat.log2 (max Γ.length (.s0 φ :: Δ).length + 1) ≤ Nat.log2 Ltot :=
-            nat_log2_mono (by dsimp only [Ltot, List.length_cons]; omega)
-          have hdC : dW₀ + max (bformListDepthConst Γ) (bformS1ListDepthConst (.s0 φ :: Δ)) +
-              Nat.log2 Ltot + 30 ≤ dC := by
-            dsimp only [dC]; exact Nat.le_max_right _ _
-          omega)
-        (by dsimp only [eB]; omega) (by dsimp only [eB]; omega)
+        (depth_le_of_split hm_s0 (by clear * - hdC_s0; omega)
+          (nat_log2_mono
+            (show max Γ.length (.s0 φ :: Δ).length + 1 ≤ Ltot by
+              dsimp only [Ltot, List.length_cons]; clear * -; omega))
+          (by decide : 4 ≤ 30) hd)
+        (by dsimp only [eB]; clear * -; omega) (by dsimp only [eB]; clear * -; omega)
       have hmem : ∀ f ∈ bformTranslateS1List ρ E (.s0 φ :: .s0 φ :: Δ) w,
           f ∈ bformTranslateS1List ρ E (.s0 φ :: Δ) w' := fun f hf => by
         rcases List.mem_cons.mp hf with rfl | hf'
         · exact List.mem_cons_self
         · exact hf'
       have hlogG : Nat.log2 (Γ.map (bformTranslate ρ E)).length ≤ Nat.log2 Ltot := by
-        rw [List.length_map]; exact nat_log2_mono (by dsimp only [Ltot]; omega)
+        rw [List.length_map]; exact nat_log2_mono (by dsimp only [Ltot]; clear * -; omega)
       have hlogD1 : Nat.log2 (bformTranslateS1List ρ E (.s0 φ :: .s0 φ :: Δ) w).length ≤ Nat.log2 Ltot := by
-        rw [bformTranslateS1List_length]; exact nat_log2_mono (by dsimp only [Ltot]; omega)
+        rw [bformTranslateS1List_length]; exact nat_log2_mono (by dsimp only [Ltot]; clear * -; omega)
       have hlogD2 : Nat.log2 (bformTranslateS1List ρ E (.s0 φ :: Δ) w').length ≤ Nat.log2 Ltot := by
-        rw [bformTranslateS1List_length ρ E (.s0 φ :: Δ) w']; exact nat_log2_mono (by dsimp only [Ltot]; omega)
+        rw [bformTranslateS1List_length ρ E (.s0 φ :: Δ) w']
+        exact nat_log2_mono (by dsimp only [Ltot]; clear * -; omega)
       have hst := dag_struct hder (fun _ hx => hx) hmem (by
         have h1 := bMaxDepth_map_bformTranslate_le hB hE ρ hρ Γ
         have h2 := bMaxDepth_bformTranslateS1List_le hB ρ E hρ hE hDD hw
         have h3 := bMaxDepth_bformTranslateS1List_le hB ρ E hρ hE hDD hw'
-        have hm : (cW₀ + max (bformListLogCoeff Γ) (bformS1ListLogCoeff (.s0 φ :: Δ))) *
-            (Nat.log2 B + 1) ≤ cD * (Nat.log2 B + 1) := by
-          dsimp only [cD]; exact Nat.mul_le_mul_right (Nat.log2 B + 1) (Nat.le_max_right cD₀ _)
-        rw [Nat.add_mul] at hm
-        have hlogEq : bformS1ListLogCoeff (.s0 φ :: .s0 φ :: Δ) = bformS1ListLogCoeff (.s0 φ :: Δ) := by
-          dsimp only [bformS1ListLogCoeff]; omega
-        have hdEq : bformS1ListDepthConst (.s0 φ :: .s0 φ :: Δ) = bformS1ListDepthConst (.s0 φ :: Δ) := by
-          dsimp only [bformS1ListDepthConst]; omega
-        have hmlG := Nat.mul_le_mul_right (Nat.log2 B + 1)
-          (Nat.le_max_left (bformListLogCoeff Γ) (bformS1ListLogCoeff (.s0 φ :: Δ)))
-        have hmlD := Nat.mul_le_mul_right (Nat.log2 B + 1)
-          (Nat.le_max_right (bformListLogCoeff Γ) (bformS1ListLogCoeff (.s0 φ :: Δ)))
-        have hdC : dW₀ + max (bformListDepthConst Γ) (bformS1ListDepthConst (.s0 φ :: Δ)) +
-            Nat.log2 Ltot + 30 ≤ dC := by
-          dsimp only [dC]; exact Nat.le_max_right _ _
         rw [hlogEq, hdEq] at h2
-        clear hder hw hw' hmem hb1 hb2
-        omega)
+        have h1' := depth4_bound0 hm_s0 hdC_s0 hd (Nat.le_max_left _ _) (Nat.le_max_left _ _) h1
+        have h2' := depth4_bound hm_s0 hdC_s0 hd (Nat.le_max_right _ _) (Nat.le_max_right _ _) h2
+        have h3' := depth4_bound hm_s0 hdC_s0 hd (Nat.le_max_right _ _) (Nat.le_max_right _ _) h3
+        clear * - h1' h2' h3' hlogG hlogD1 hlogD2; omega)
       refine hst.mono (Nat.le_refl d) ?_
       have hlenEq : (Γ.map (bformTranslate ρ E)).length + (Γ.map (bformTranslate ρ E)).length +
           (bformTranslateS1List ρ E (.s0 φ :: .s0 φ :: Δ) w).length +
@@ -1542,16 +1470,15 @@ private theorem compileVNC1_contrR (L : List (Nat × NumTerm)) (Γ : List SigmaB
           bSumSize (bformTranslateS1List ρ E (.s0 φ :: .s0 φ :: Δ) w) +
           bSumSize (bformTranslateS1List ρ E (.s0 φ :: Δ) w') + 4 ≤ Ltot * (B ^ eB * S) := by
         have ha := hb1.2.2.2.1; have hb := hb1.2.2.2.2.1; have hc := hb2.2.2.2.2.1
-        have h4M : 4 ≤ 4 * (B ^ eB * S) := Nat.le_mul_of_pos_right 4 (Nat.mul_pos (Nat.pow_pos (by omega)) hS)
+        have h4M : 4 ≤ 4 * (B ^ eB * S) :=
+          Nat.le_mul_of_pos_right 4 (Nat.mul_pos (Nat.pow_pos (by clear * - hB; omega)) hS)
         have hsum : Γ.length * (B ^ eB * S) + Γ.length * (B ^ eB * S) +
             (.s0 φ :: .s0 φ :: Δ).length * (B ^ eB * S) +
             (.s0 φ :: Δ).length * (B ^ eB * S) + 4 * (B ^ eB * S) = Ltot * (B ^ eB * S) := by
           rw [← Nat.add_mul, ← Nat.add_mul, ← Nat.add_mul, ← Nat.add_mul]
-        clear hst hder hw hw' hmem hb1 hb2
-        omega
-      clear hst hder hw hw' hmem hb1 hb2
+        clear * - ha hb hc h4M hsum; omega
       rw [hlenEq]
-      exact bformS1_dag_struct_size_arith hB hS (by dsimp only [Ltot]; omega)
+      exact bformS1_dag_struct_size_arith hB hS (by dsimp only [Ltot]; clear * -; omega)
         (Nat.le_max_left _ _) hS_le
   | bExStr Y t φ =>
       obtain ⟨cH, dH, eH, hH⟩ := bform_ite_branch_congr Y t φ
@@ -1579,26 +1506,28 @@ private theorem compileVNC1_contrR (L : List (Nat × NumTerm)) (Γ : List SigmaB
             (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _))
         have hdC : dC₀ ≤ dC := by
           dsimp only [dC]; exact Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _)
-        omega
+        clear * - hm hdC hd; omega
       obtain ⟨⟨F₁, F₂, W_t⟩, ⟨hl1, hF1, hl2, hF2, hWt⟩, hder⟩ := h B D S d hB hS ρ E hρ hE hLen hd0
       let c := bformTranslate ρ (updateEnv E Y F₁) φ
       let c₂ := bformTranslate ρ (updateEnv E Y F₂) φ
       let F := bformIteList c F₁ F₂
       let D_in := D + cW₀ * (Nat.log2 B + 1) + dW₀
       let B₁ := B ^ eT
-      have hB1_ge : B ≤ B₁ := Nat.le_self_pow (by dsimp only [eT]; omega) B
+      have hB1_ge : B ≤ B₁ := Nat.le_self_pow (by dsimp only [eT]; clear * -; omega) B
       have hB1 : 2 ≤ B₁ := Nat.le_trans hB hB1_ge
-      have hS1 : 1 ≤ B ^ eW₀ * S := Nat.mul_pos (Nat.pow_pos (by omega)) hS
+      have hS1 : 1 ≤ B ^ eW₀ * S := Nat.mul_pos (Nat.pow_pos (by clear * - hB; omega)) hS
       have hF1L : F₁.length ≤ B₁ := by
         rw [hl1]; exact Nat.le_trans (NumTerm.evalLen_le_pow B hB ρ _ hρ hE.1 t)
-          (Nat.pow_le_pow_right (by omega) (by dsimp only [eT]; omega))
+          (Nat.pow_le_pow_right (by clear * - hB; omega) (by dsimp only [eT]; clear * -; omega))
       have hF2L : F₂.length ≤ B₁ := by rw [hl2, ← hl1]; exact hF1L
       have hEbase : BFormEnvBounded B₁ D_in (B ^ eW₀ * S) E :=
-        hE.mono hB1_ge (by dsimp only [D_in]; omega) (Nat.le_mul_of_pos_left S (Nat.pow_pos (by omega)))
+        hE.mono hB1_ge (by dsimp only [D_in]; clear * -; omega)
+          (Nat.le_mul_of_pos_left S (Nat.pow_pos (by clear * - hB; omega)))
       have hE1 := bformEnvBounded_update hEbase Y F₁ hF1L hF1
       have hE2 := bformEnvBounded_update hEbase Y F₂ hF2L hF2
       have hlogB1 : Nat.log2 B₁ + 1 ≤ (eT + 1) * (Nat.log2 B + 1) := by
-        have := nat_log2_pow_le B eT; rw [Nat.add_mul, Nat.one_mul]; dsimp only [B₁]; omega
+        have hlt := nat_log2_pow_le B eT; rw [Nat.add_mul, Nat.one_mul]
+        dsimp only [B₁]; clear * - hlt; omega
       have hc_log : φ.bformLogCoeff * (Nat.log2 B₁ + 1) ≤ (eT + 1) * φ.bformLogCoeff * (Nat.log2 B + 1) := by
         have h1 := Nat.mul_le_mul_left φ.bformLogCoeff hlogB1
         rw [← Nat.mul_assoc, Nat.mul_comm φ.bformLogCoeff (eT + 1)] at h1; exact h1
@@ -1607,7 +1536,7 @@ private theorem compileVNC1_contrR (L : List (Nat × NumTerm)) (Γ : List SigmaB
           (fun x => Nat.le_trans (hρ x) hB1_ge) hE1
         have hmul : cC * (Nat.log2 B + 1) =
             cW₀ * (Nat.log2 B + 1) + (eT + 1) * φ.bformLogCoeff * (Nat.log2 B + 1) := Nat.add_mul _ _ _
-        dsimp only [c, D_in, cC, dC_f] at h1 hc_log hmul ⊢; omega
+        dsimp only [c, D_in, cC, dC_f] at h1 hc_log hmul ⊢; clear * - h1 hc_log hmul; omega
       have hpowC : B₁ ^ φ.bformSizeExp * (B ^ eW₀ * S) = B ^ eC * S := by
         dsimp only [B₁, eC]; rw [← Nat.pow_mul, ← Nat.mul_assoc, ← Nat.pow_add]
       have hcS : c.bSize ≤ B ^ eC * S := by
@@ -1618,25 +1547,25 @@ private theorem compileVNC1_contrR (L : List (Nat × NumTerm)) (Γ : List SigmaB
           (fun x => Nat.le_trans (hρ x) hB1_ge) hE2
         have hmul : cC * (Nat.log2 B + 1) =
             cW₀ * (Nat.log2 B + 1) + (eT + 1) * φ.bformLogCoeff * (Nat.log2 B + 1) := Nat.add_mul _ _ _
-        dsimp only [c₂, D_in, cC, dC_f] at h1 hc_log hmul ⊢; omega
+        dsimp only [c₂, D_in, cC, dC_f] at h1 hc_log hmul ⊢; clear * - h1 hc_log hmul; omega
       have hc2S : c₂.bSize ≤ B ^ eC * S := by
         rw [← hpowC]; exact bSize_bformTranslate_le φ B₁ D_in (B ^ eW₀ * S) hB1 hS1 ρ
           (updateEnv E Y F₂) (fun x => Nat.le_trans (hρ x) hB1_ge) hE2
       have hm_cW : cW₀ * (Nat.log2 B + 1) ≤ cW * (Nat.log2 B + 1) := by
         dsimp only [cW]; exact Nat.mul_le_mul_right (Nat.log2 B + 1) (Nat.le_max_left cW₀ cC)
       have hWt_m : BFormWitOk B (D + cW * (Nat.log2 B + 1) + dW) eW S ρ E Δ W_t :=
-        hWt.mono (by omega) (Nat.le_refl B)
-          (by dsimp only [dW]; omega)
-          (by omega) (Nat.le_refl S)
+        hWt.mono (by clear * - hB; omega) (Nat.le_refl B)
+          (by dsimp only [dW]; clear * - hm_cW; omega)
+          (by dsimp only [eW]; clear * -; omega) (Nat.le_refl S)
       have hF_ok : BFormWitOk B (D + cW * (Nat.log2 B + 1) + dW) eW S ρ E [.bExStr Y t φ] (F, ()) := by
         have h1 : BFormWitOk B (D + cW * (Nat.log2 B + 1) + max dW₀ dC_f) eW₀ S ρ E [.bExStr Y t φ] (F₁, ()) :=
-          ⟨hl1, fun f hf => ⟨(hF1 f hf).1.trans (by omega), (hF1 f hf).2⟩, trivial⟩
+          ⟨hl1, fun f hf => ⟨(hF1 f hf).1.trans (by clear * - hm_cW; omega), (hF1 f hf).2⟩, trivial⟩
         have h2 : BFormWitOk B (D + cW * (Nat.log2 B + 1) + max dW₀ dC_f) eW₀ S ρ E [.bExStr Y t φ] (F₂, ()) :=
-          ⟨hl2, fun f hf => ⟨(hF2 f hf).1.trans (by omega), (hF2 f hf).2⟩, trivial⟩
+          ⟨hl2, fun f hf => ⟨(hF2 f hf).1.trans (by clear * - hm_cW; omega), (hF2 f hf).2⟩, trivial⟩
         have hcDm : c.bDepth ≤ D + cW * (Nat.log2 B + 1) + max dW₀ dC_f + 0 := by
           have hm : cC * (Nat.log2 B + 1) ≤ cW * (Nat.log2 B + 1) := by
             dsimp only [cW]; exact Nat.mul_le_mul_right (Nat.log2 B + 1) (Nat.le_max_right cW₀ cC)
-          omega
+          clear * - hcD hm; omega
         simpa only [Nat.add_zero, Nat.add_assoc, BFormWitList.ite, F, dW, eW] using
           BFormWitOk_ite hB hS hcDm hcS h1 h2
       have hWout : BFormWitOk B (D + cW * (Nat.log2 B + 1) + dW) eW S ρ E (.bExStr Y t φ :: Δ) (F, W_t) :=
@@ -1645,63 +1574,57 @@ private theorem compileVNC1_contrR (L : List (Nat × NumTerm)) (Γ : List SigmaB
       let FΓ := Γ.map (bformTranslate ρ E)
       let FΔt := bformTranslateS1List ρ E Δ W_t
       let cF := bformTranslate ρ (updateEnv E Y F) φ
-      have hDD_in : D ≤ D_in := by dsimp only [D_in]; omega
-      have hDD_out : D ≤ D + cW * (Nat.log2 B + 1) + dW := by omega
+      have hDD_in : D ≤ D_in := by dsimp only [D_in]; clear * -; omega
+      have hDD_out : D ≤ D + cW * (Nat.log2 B + 1) + dW := by clear * -; omega
       have hW_in2 : BFormWitOk B D_in eW S ρ E (.bExStr Y t φ :: .bExStr Y t φ :: Δ) (F₁, F₂, W_t) :=
         ⟨hl1, fun f hf => ⟨(hF1 f hf).1, Nat.le_trans (hF1 f hf).2
-          (Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eW]; omega)))⟩,
+          (Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by clear * - hB; omega)
+            (by dsimp only [eW]; clear * -; omega)))⟩,
          ⟨hl2, fun f hf => ⟨(hF2 f hf).1, Nat.le_trans (hF2 f hf).2
-           (Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eW]; omega)))⟩,
-          hWt.mono (by omega) (Nat.le_refl B) (Nat.le_refl _) (by dsimp only [eW]; omega) (Nat.le_refl S)⟩⟩
+           (Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by clear * - hB; omega)
+             (by dsimp only [eW]; clear * -; omega)))⟩,
+          hWt.mono (by clear * - hB; omega) (Nat.le_refl B) (Nat.le_refl _)
+            (by dsimp only [eW]; clear * -; omega) (Nat.le_refl S)⟩⟩
       have hm_out : (cW + max (bformListLogCoeff Γ) (bformS1ListLogCoeff (.bExStr Y t φ :: Δ))) *
           (Nat.log2 B + 1) ≤ cD * (Nat.log2 B + 1) :=
         Nat.mul_le_mul_right _ (Nat.le_max_right _ _)
       have hm_cW : cW * (Nat.log2 B + 1) ≤ cD * (Nat.log2 B + 1) :=
-        Nat.le_trans (Nat.mul_le_mul_right _ (by omega : cW ≤ cW + _)) hm_out
+        Nat.le_trans (Nat.mul_le_mul_right _ (Nat.le_add_right cW _)) hm_out
       have hm_h : (cW₀ + cH + (eT + 1) * φ.bformLogCoeff) * (Nat.log2 B + 1) ≤ cD * (Nat.log2 B + 1) :=
         Nat.mul_le_mul_right _ (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _))
+      have hdC_out : dW + max (bformListDepthConst Γ) (bformS1ListDepthConst (.bExStr Y t φ :: Δ)) +
+          Nat.log2 Lmax + 70 ≤ dC := by dsimp only [dC]; exact Nat.le_max_right _ _
+      have hdC_h : dW₀ + dH + φ.bformDepthConst + 70 ≤ dC := by
+        dsimp only [dC]; exact Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _)
+      have hm_out' : cW + max (bformListLogCoeff Γ) (bformS1ListLogCoeff (.bExStr Y t φ :: Δ)) ≤ cD := by
+        dsimp only [cD]; exact Nat.le_max_right _ _
       have hbds_out := bformS1_seq_bounds hB hS hρ hE hDD_out hWout (Γ := Γ) (d := d) (eBase := eB)
-        (by
-          have hmul : (cW + max (bformListLogCoeff Γ) (bformS1ListLogCoeff (.bExStr Y t φ :: Δ))) *
-              (Nat.log2 B + 1) = cW * (Nat.log2 B + 1) +
-              max (bformListLogCoeff Γ) (bformS1ListLogCoeff (.bExStr Y t φ :: Δ)) * (Nat.log2 B + 1) :=
-            Nat.add_mul _ _ _
-          have hlogL : Nat.log2 (max Γ.length (.bExStr Y t φ :: Δ).length + 1) ≤ Nat.log2 Lmax :=
-            nat_log2_mono (by dsimp only [Lmax, List.length_cons]; omega)
-          dsimp only [dC] at hd; omega)
-        (by dsimp only [eB]; omega) (by dsimp only [eB]; omega)
+        (depth_le_of_split hm_out' (by clear * - hdC_out; omega)
+          (nat_log2_mono
+            (show max Γ.length (.bExStr Y t φ :: Δ).length + 1 ≤ Lmax by
+              dsimp only [Lmax, List.length_cons]; clear * -; omega))
+          (by decide : 4 ≤ 70) hd)
+        (by dsimp only [eB]; clear * -; omega) (by dsimp only [eB]; clear * -; omega)
       have hbds_in := bformS1_seq_bounds hB hS hρ hE hDD_in hW_in2 (Γ := Γ) (d := d) (eBase := eB)
         (by
           have hlogEq : bformS1ListLogCoeff (.bExStr Y t φ :: .bExStr Y t φ :: Δ) =
               bformS1ListLogCoeff (.bExStr Y t φ :: Δ) := by
-            dsimp only [bformS1ListLogCoeff]; omega
+            dsimp only [bformS1ListLogCoeff]; clear * -; omega
           have hdEq : bformS1ListDepthConst (.bExStr Y t φ :: .bExStr Y t φ :: Δ) =
               bformS1ListDepthConst (.bExStr Y t φ :: Δ) := by
-            dsimp only [bformS1ListDepthConst]; omega
-          have hmul : (cW + max (bformListLogCoeff Γ) (bformS1ListLogCoeff (.bExStr Y t φ :: Δ))) *
-              (Nat.log2 B + 1) = cW * (Nat.log2 B + 1) +
-              max (bformListLogCoeff Γ) (bformS1ListLogCoeff (.bExStr Y t φ :: Δ)) * (Nat.log2 B + 1) :=
-            Nat.add_mul _ _ _
-          have hcW_le : cW₀ ≤ cW := Nat.le_max_left _ _
-          have hcW_m := Nat.mul_le_mul_right (Nat.log2 B + 1) hcW_le
-          have hlogL : Nat.log2 (max Γ.length (.bExStr Y t φ :: .bExStr Y t φ :: Δ).length + 1) ≤
-              Nat.log2 Lmax := nat_log2_mono (by dsimp only [Lmax, List.length_cons]; omega)
+            dsimp only [bformS1ListDepthConst]; clear * -; omega
           rw [hlogEq, hdEq]
-          dsimp only [D_in, dC, dW] at hd ⊢; omega)
-        (by dsimp only [eB]; omega)
-        (by dsimp only [bformS1ListSizeExp, eB]; omega)
-      have hH_bd : (bBigAnd FΓ).bDepth ≤ d - 68 := by
-        have h1 := bMaxDepth_map_bformTranslate_le hB hE ρ hρ Γ
-        have hb := bDepth_bBigAnd_le FΓ (bMaxDepth FΓ) (fun _ hx => bDepth_le_bMaxDepth_of_mem hx)
-        have hmul : (cW + max (bformListLogCoeff Γ) (bformS1ListLogCoeff (.bExStr Y t φ :: Δ))) *
-            (Nat.log2 B + 1) = cW * (Nat.log2 B + 1) +
-            max (bformListLogCoeff Γ) (bformS1ListLogCoeff (.bExStr Y t φ :: Δ)) * (Nat.log2 B + 1) :=
-          Nat.add_mul _ _ _
-        have hmlG := Nat.mul_le_mul_right (Nat.log2 B + 1)
-          (Nat.le_max_left (bformListLogCoeff Γ) (bformS1ListLogCoeff (.bExStr Y t φ :: Δ)))
-        have hlogG : Nat.log2 FΓ.length ≤ Nat.log2 Lmax := by
-          dsimp only [FΓ]; rw [List.length_map]; exact nat_log2_mono (by dsimp only [Lmax]; omega)
-        dsimp only [FΓ, dC] at hb h1 hd hlogG ⊢; omega
+          dsimp only [D_in]
+          exact depth_le_of_split
+            (by have : cW₀ ≤ cW := Nat.le_max_left _ _; clear * - this hm_out'; omega)
+            (by have : dW₀ ≤ dW := by dsimp only [dW]; clear * -; omega
+                clear * - hdC_out this; omega)
+            (nat_log2_mono
+              (show max Γ.length (.bExStr Y t φ :: .bExStr Y t φ :: Δ).length + 1 ≤ Lmax by
+                dsimp only [Lmax, List.length_cons]; clear * -; omega))
+            (by decide : 4 ≤ 70) hd)
+        (by dsimp only [eB]; clear * -; omega)
+        (by dsimp only [bformS1ListSizeExp, eB]; clear * -; omega)
       have hmlG_out := Nat.mul_le_mul_right (Nat.log2 B + 1)
         (Nat.le_max_left (bformListLogCoeff Γ) (bformS1ListLogCoeff (.bExStr Y t φ :: Δ)))
       have hmlD_out := Nat.mul_le_mul_right (Nat.log2 B + 1)
@@ -1710,10 +1633,13 @@ private theorem compileVNC1_contrR (L : List (Nat × NumTerm)) (Γ : List SigmaB
           (Nat.log2 B + 1) = cW * (Nat.log2 B + 1) +
           max (bformListLogCoeff Γ) (bformS1ListLogCoeff (.bExStr Y t φ :: Δ)) * (Nat.log2 B + 1) :=
         Nat.add_mul _ _ _
-      have hdC_out : dW + max (bformListDepthConst Γ) (bformS1ListDepthConst (.bExStr Y t φ :: Δ)) +
-          Nat.log2 Lmax + 70 ≤ dC := by dsimp only [dC]; exact Nat.le_max_right _ _
-      have hdC_h : dW₀ + dH + φ.bformDepthConst + 70 ≤ dC := by
-        dsimp only [dC]; exact Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _)
+      have hH_bd : (bBigAnd FΓ).bDepth ≤ d - 68 := by
+        have h1 := bMaxDepth_map_bformTranslate_le hB hE ρ hρ Γ
+        have hb := bDepth_bBigAnd_le FΓ (bMaxDepth FΓ) (fun _ hx => bDepth_le_bMaxDepth_of_mem hx)
+        have hlogG : Nat.log2 FΓ.length ≤ Nat.log2 Lmax := by
+          dsimp only [FΓ]; rw [List.length_map]; exact nat_log2_mono (by dsimp only [Lmax]; clear * -; omega)
+        dsimp only [FΓ] at hb h1 hlogG ⊢
+        clear * - hb h1 hlogG hm_out hmul_out hmlG_out hdC_out hd; omega
       have hcF_bd : cF.bDepth + Nat.log2 Lmax + 2 ≤ d - 68 := by
         have h1 := bMaxDepth_bformTranslateS1List_le hB ρ E hρ hE hDD_out hWout
         dsimp only [bformTranslateS1List, bMaxDepth, cF] at h1
@@ -1722,72 +1648,57 @@ private theorem compileVNC1_contrR (L : List (Nat × NumTerm)) (Γ : List SigmaB
         have hd_dc : bformS1ListDepthConst (.bExStr Y t φ :: Δ) ≤
             max (bformListDepthConst Γ) (bformS1ListDepthConst (.bExStr Y t φ :: Δ)) :=
           Nat.le_max_right _ _
-        dsimp only [cF, FΔt] at h1 hc0 ⊢; omega
-      have hcF_d : cF.bDepth ≤ d - 68 := by omega
+        dsimp only [cF, FΔt] at h1 hc0 ⊢
+        clear * - h1 hc0 hd_dc hm_out hmul_out hmlD_out hdC_out hd; omega
+      have hcF_d : cF.bDepth ≤ d - 68 := by clear * - hcF_bd; omega
       have hc_d : c.bDepth ≤ d - 68 := by
         have hmul : (cW₀ + cH + (eT + 1) * φ.bformLogCoeff) * (Nat.log2 B + 1) =
             cW₀ * (Nat.log2 B + 1) + cH * (Nat.log2 B + 1) +
             (eT + 1) * φ.bformLogCoeff * (Nat.log2 B + 1) := by rw [Nat.add_mul, Nat.add_mul]
-        dsimp only [cC, dC_f] at hcD; rw [Nat.add_mul] at hcD; omega
-      have hc_bd : c.bDepth + Nat.log2 Lmax + 2 ≤ d - 68 := by
-        have hmC : cC * (Nat.log2 B + 1) ≤ cD * (Nat.log2 B + 1) := by
-          have h1 : cC ≤ cW := Nat.le_max_right cW₀ cC
-          have h2 : cW ≤ cW + max (bformListLogCoeff Γ) (bformS1ListLogCoeff (.bExStr Y t φ :: Δ)) :=
-            Nat.le_add_right _ _
-          have h3 : cW + max (bformListLogCoeff Γ) (bformS1ListLogCoeff (.bExStr Y t φ :: Δ)) ≤ cD := by
-            dsimp only [cD]; exact Nat.le_max_right _ _
-          exact Nat.mul_le_mul_right (Nat.log2 B + 1) (Nat.le_trans (Nat.le_trans h1 h2) h3)
-        have hdC_f_le : dC_f ≤ dW := by dsimp only [dW]; omega
-        have hd_dc : bformListDepthConst Γ ≤ max (bformListDepthConst Γ)
-            (bformS1ListDepthConst (.bExStr Y t φ :: Δ)) := Nat.le_max_left _ _
-        omega
-      have hc2_bd : c₂.bDepth + Nat.log2 Lmax + 2 ≤ d - 68 := by
-        have hmC : cC * (Nat.log2 B + 1) ≤ cD * (Nat.log2 B + 1) := by
-          have h1 : cC ≤ cW := Nat.le_max_right cW₀ cC
-          have h2 : cW ≤ cW + max (bformListLogCoeff Γ) (bformS1ListLogCoeff (.bExStr Y t φ :: Δ)) :=
-            Nat.le_add_right _ _
-          have h3 : cW + max (bformListLogCoeff Γ) (bformS1ListLogCoeff (.bExStr Y t φ :: Δ)) ≤ cD := by
-            dsimp only [cD]; exact Nat.le_max_right _ _
-          exact Nat.mul_le_mul_right (Nat.log2 B + 1) (Nat.le_trans (Nat.le_trans h1 h2) h3)
-        have hdC_f_le : dC_f ≤ dW := by dsimp only [dW]; omega
-        have hd_dc : bformListDepthConst Γ ≤ max (bformListDepthConst Γ)
-            (bformS1ListDepthConst (.bExStr Y t φ :: Δ)) := Nat.le_max_left _ _
-        omega
-      have hc2_d : c₂.bDepth ≤ d - 68 := by omega
+        dsimp only [cC, dC_f] at hcD; rw [Nat.add_mul] at hcD
+        clear * - hcD hmul hm_h hdC_h hd; omega
+      have hbd_of_cD : ∀ {x : BForm}, x.bDepth ≤ D + cC * (Nat.log2 B + 1) + dC_f →
+          x.bDepth + Nat.log2 Lmax + 2 ≤ d - 68 := fun hx => by
+        have hmC : cC * (Nat.log2 B + 1) ≤ cD * (Nat.log2 B + 1) :=
+          Nat.mul_le_mul_right _ (Nat.le_trans (Nat.le_max_right cW₀ cC)
+            (Nat.le_trans (Nat.le_add_right _ _) (by dsimp only [cD]; exact Nat.le_max_right _ _)))
+        have hdC_f_le : dC_f ≤ dW := by dsimp only [dW]; clear * -; omega
+        clear * - hx hmC hdC_f_le hdC_out hd; omega
+      have hc_bd := hbd_of_cD hcD
+      have hc2_bd := hbd_of_cD hc2D
+      have hc2_d : c₂.bDepth ≤ d - 68 := by clear * - hc2_bd; omega
       have hFΔt_bd : bMaxDepth FΔt + Nat.log2 Lmax + 2 ≤ d - 68 := by
         have h1 := bMaxDepth_bformTranslateS1List_le hB ρ E hρ hE hDD_out hWout
         dsimp only [bformTranslateS1List, bMaxDepth] at h1
         have h2 : bMaxDepth FΔt ≤ max (bformTranslate ρ (updateEnv E Y F) φ).bDepth (bMaxDepth FΔt) := by
           dsimp only [FΔt]; exact Nat.le_max_right _ _
-        have hd_dc : bformS1ListDepthConst (.bExStr Y t φ :: Δ) ≤
+        have hd_dc' : bformS1ListDepthConst (.bExStr Y t φ :: Δ) ≤
             max (bformListDepthConst Γ) (bformS1ListDepthConst (.bExStr Y t φ :: Δ)) :=
           Nat.le_max_right _ _
-        dsimp only [FΔt] at h1 h2 ⊢; omega
+        dsimp only [FΔt] at h1 h2 ⊢
+        clear * - h1 h2 hd_dc' hm_out hmul_out hmlD_out hdC_out hd; omega
       have hDt_d : (balOr FΔt).bDepth ≤ d - 68 := by
         have hb := bDepth_balOr_le FΔt (bMaxDepth FΔt) (fun _ hx => bDepth_le_bMaxDepth_of_mem hx)
         have hlogD : Nat.log2 FΔt.length ≤ Nat.log2 Lmax := by
-          dsimp only [FΔt]; rw [bformTranslateS1List_length]; exact nat_log2_mono (by dsimp only [Lmax]; omega)
-        dsimp only [FΔt] at hb hlogD hFΔt_bd ⊢; omega
-      have hd70 : 70 ≤ d := by omega
-      have hOr_c2 : (BForm.or c₂ (balOr FΔt)).bDepth = max c₂.bDepth (balOr FΔt).bDepth + 1 := rfl
+          dsimp only [FΔt]; rw [bformTranslateS1List_length]
+          exact nat_log2_mono (by dsimp only [Lmax]; clear * -; omega)
+        dsimp only [FΔt] at hb hlogD hFΔt_bd ⊢
+        clear * - hb hlogD hFΔt_bd; omega
+      have hd70 : 70 ≤ d := by clear * - hdC_h hd; omega
       have hc_Hd : D_in + ((eT + 1) * φ.bformLogCoeff * (Nat.log2 B + 1) + φ.bformDepthConst) +
           cH * (Nat.log2 B + 1) + dH ≤ d := by
         have hmul : (cW₀ + cH + (eT + 1) * φ.bformLogCoeff) * (Nat.log2 B + 1) =
             cW₀ * (Nat.log2 B + 1) + cH * (Nat.log2 B + 1) +
             (eT + 1) * φ.bformLogCoeff * (Nat.log2 B + 1) := by rw [Nat.add_mul, Nat.add_mul]
-        dsimp only [D_in, dC] at hd hm_h hmul ⊢; omega
+        dsimp only [D_in]; clear * - hm_h hmul hdC_h hd; omega
+      have hc_D_in : c.bDepth ≤ D_in + ((eT + 1) * φ.bformLogCoeff * (Nat.log2 B + 1) + φ.bformDepthConst) := by
+        have hmul : cC * (Nat.log2 B + 1) =
+            cW₀ * (Nat.log2 B + 1) + (eT + 1) * φ.bformLogCoeff * (Nat.log2 B + 1) := Nat.add_mul _ _ _
+        dsimp only [D_in, cC, dC_f] at hcD hmul ⊢; clear * - hcD hmul; omega
       have hcT0 := hH true B D D_in eW₀ ((eT + 1) * φ.bformLogCoeff * (Nat.log2 B + 1) + φ.bformDepthConst)
-        eC S d hB hS hDD_in ρ E c F₁ F₂ hρ hE
-        (by have hmul : cC * (Nat.log2 B + 1) =
-              cW₀ * (Nat.log2 B + 1) + (eT + 1) * φ.bformLogCoeff * (Nat.log2 B + 1) := Nat.add_mul _ _ _
-            dsimp only [D_in, cC, dC_f] at hcD hmul ⊢; omega)
-        hcS hl1 hl2 hF1 hF2 hc_Hd
+        eC S d hB hS hDD_in ρ E c F₁ F₂ hρ hE hc_D_in hcS hl1 hl2 hF1 hF2 hc_Hd
       have hcF0 := hH false B D D_in eW₀ ((eT + 1) * φ.bformLogCoeff * (Nat.log2 B + 1) + φ.bformDepthConst)
-        eC S d hB hS hDD_in ρ E c F₁ F₂ hρ hE
-        (by have hmul : cC * (Nat.log2 B + 1) =
-              cW₀ * (Nat.log2 B + 1) + (eT + 1) * φ.bformLogCoeff * (Nat.log2 B + 1) := Nat.add_mul _ _ _
-            dsimp only [D_in, cC, dC_f] at hcD hmul ⊢; omega)
-        hcS hl1 hl2 hF1 hF2 hc_Hd
+        eC S d hB hS hDD_in ρ E c F₁ F₂ hρ hE hc_D_in hcS hl1 hl2 hF1 hF2 hc_Hd
       change DAGDerives d _ (.imp c (cF.iff c)) at hcT0
       change DAGDerives d _ (.imp c.neg (cF.iff c₂)) at hcF0
       have hsumDt : bSumSize FΔt ≤ Δ.length * (B ^ eB * S) := by
@@ -2068,7 +1979,7 @@ private theorem compileVNC1_exStrR_der {Γ : List SigmaB0Form}
         have h1 : bformS1ListLogCoeff Δ ≤
             max (bformS1ListLogCoeff (.bExStr Y t φ :: Δ)) (φ.substStr Y F).bformLogCoeff :=
           Nat.le_trans (by dsimp only [bformS1ListLogCoeff]; exact Nat.le_max_right _ _) (Nat.le_max_left _ _)
-        omega
+        clear * - h1 hcD_lo; omega
       have hml := Nat.mul_le_mul_right (Nat.log2 B + 1) hm2
       rw [Nat.add_mul] at hml
       have hdL : max (bformListDepthConst Γ) (bformS1ListDepthConst Δ) ≤
@@ -2076,10 +1987,10 @@ private theorem compileVNC1_exStrR_der {Γ : List SigmaB0Form}
             (max (bformS1ListDepthConst (.bExStr Y t φ :: Δ)) (φ.substStr Y F).bformDepthConst) := by
         have h1 : bformS1ListDepthConst Δ ≤ bformS1ListDepthConst (.bExStr Y t φ :: Δ) := by
           dsimp only [bformS1ListDepthConst]; exact Nat.le_max_right _ _
-        omega
+        clear * - h1; omega
       have hlogL : Nat.log2 (max Γ.length Δ.length + 1) ≤ Nat.log2 Lmax :=
-        nat_log2_mono (by rw [hLmax]; omega)
-      omega)
+        nat_log2_mono (by rw [hLmax]; clear * -; omega)
+      clear * - hml hdL hlogL hdC_lo hd; omega)
     heB_G
     (Nat.le_trans (Nat.add_le_add_right (by dsimp only [bformS1ListSizeExp]; exact Nat.le_max_right _ _) eW) heB_D)
   let A := bformTranslate ρ E (φ.substStr Y F)
@@ -2088,7 +1999,7 @@ private theorem compileVNC1_exStrR_der {Γ : List SigmaB0Form}
   let FΔ := bformTranslateS1List ρ E Δ w
   have hlogD : Nat.log2 (FΔ.length + 1) ≤ Nat.log2 Lmax := by
     have hlenF : FΔ.length = Δ.length := by dsimp only [FΔ]; exact bformTranslateS1List_length ρ E Δ w
-    rw [hlenF]; exact nat_log2_mono (by rw [hLmax]; omega)
+    rw [hlenF]; exact nat_log2_mono (by rw [hLmax]; clear * -; omega)
   have hm_cD : (cW + max (bformListLogCoeff Γ)
       (max (bformS1ListLogCoeff (.bExStr Y t φ :: Δ)) (φ.substStr Y F).bformLogCoeff)) * (Nat.log2 B + 1) ≤
       cD * (Nat.log2 B + 1) :=
@@ -2097,8 +2008,8 @@ private theorem compileVNC1_exStrR_der {Γ : List SigmaB0Form}
   have hDA : A.bDepth + Nat.log2 (FΔ.length + 1) + 2 ≤ d - 66 := by
     have h1 := bDepth_bformTranslate_le (φ.substStr Y F) B D S hB ρ E hρ hE
     have hm := Nat.mul_le_mul_right (Nat.log2 B + 1)
-      (show (φ.substStr Y F).bformLogCoeff ≤ cD by omega)
-    dsimp only [A] at h1 ⊢; omega
+      (show (φ.substStr Y F).bformLogCoeff ≤ cD by clear * - hcD_lo; omega)
+    dsimp only [A] at h1 ⊢; clear * - h1 hm hlogD hdC_lo hd; omega
   have hDB : B0.bDepth + Nat.log2 (FΔ.length + 1) + 2 ≤ d - 66 := by
     have h1 := bMaxDepth_bformTranslateS1List_le hB ρ E hρ hE hDD hWout
     dsimp only [bformTranslateS1List, bMaxDepth] at h1
@@ -2106,8 +2017,8 @@ private theorem compileVNC1_exStrR_der {Γ : List SigmaB0Form}
         (bMaxDepth (bformTranslateS1List ρ E Δ w)) := by dsimp only [B0]; exact Nat.le_max_left _ _
     have hmL := Nat.mul_le_mul_right (Nat.log2 B + 1)
       (show bformS1ListLogCoeff (.bExStr Y t φ :: Δ) ≤ max (bformListLogCoeff Γ)
-        (max (bformS1ListLogCoeff (.bExStr Y t φ :: Δ)) (φ.substStr Y F).bformLogCoeff) by omega)
-    omega
+        (max (bformS1ListLogCoeff (.bExStr Y t φ :: Δ)) (φ.substStr Y F).bformLogCoeff) by clear * -; omega)
+    dsimp only [B0] at h1 h2 ⊢; clear * - h1 h2 hm_cD hmL hlogD hdC_lo hd; omega
   have hDD_l : bMaxDepth FΔ + Nat.log2 (FΔ.length + 1) + 2 ≤ d - 66 := by
     have h1 := bMaxDepth_bformTranslateS1List_le hB ρ E hρ hE hDD hw_m
     have hDc : bformS1ListDepthConst Δ ≤ bformS1ListDepthConst (.bExStr Y t φ :: Δ) := by
@@ -2116,20 +2027,20 @@ private theorem compileVNC1_exStrR_der {Γ : List SigmaB0Form}
         max (bformListLogCoeff Γ)
           (max (bformS1ListLogCoeff (.bExStr Y t φ :: Δ)) (φ.substStr Y F).bformLogCoeff) *
         (Nat.log2 B + 1) := by
-      have hlogD : bformS1ListLogCoeff Δ ≤ bformS1ListLogCoeff (.bExStr Y t φ :: Δ) := by
+      have hlogD' : bformS1ListLogCoeff Δ ≤ bformS1ListLogCoeff (.bExStr Y t φ :: Δ) := by
         dsimp only [bformS1ListLogCoeff]; exact Nat.le_max_right _ _
-      exact Nat.mul_le_mul_right _ (by omega)
-    dsimp only [FΔ] at h1 hlogD ⊢; omega
+      exact Nat.mul_le_mul_right _ (by clear * - hlogD'; omega)
+    dsimp only [FΔ] at h1 hlogD ⊢; clear * - h1 hDc hm_cD hmL hlogD hdC_lo hd; omega
   have hDG_l : (bBigAnd FΓ).bDepth ≤ d - 66 := by
     have h1 := bMaxDepth_map_bformTranslate_le hB hE ρ hρ Γ
     have hb := bDepth_bBigAnd_le FΓ (bMaxDepth FΓ) (fun _ hx => bDepth_le_bMaxDepth_of_mem hx)
     have hlogG : Nat.log2 FΓ.length ≤ Nat.log2 Lmax := by
-      dsimp only [FΓ]; rw [List.length_map]; exact nat_log2_mono (by rw [hLmax]; omega)
+      dsimp only [FΓ]; rw [List.length_map]; exact nat_log2_mono (by rw [hLmax]; clear * -; omega)
     have hmL := Nat.mul_le_mul_right (Nat.log2 B + 1)
       (show bformListLogCoeff Γ ≤ max (bformListLogCoeff Γ)
-        (max (bformS1ListLogCoeff (.bExStr Y t φ :: Δ)) (φ.substStr Y F).bformLogCoeff) by omega)
-    dsimp only [FΓ] at hb h1 hlogG ⊢; omega
-  have hd70 : 70 ≤ d := by omega
+        (max (bformS1ListLogCoeff (.bExStr Y t φ :: Δ)) (φ.substStr Y F).bformLogCoeff) by clear * -; omega)
+    dsimp only [FΓ] at hb h1 hlogG ⊢; clear * - hb h1 hlogG hm_cD hmL hdC_lo hd; omega
+  have hd70 : 70 ≤ d := by clear * - hdC_lo hd; omega
   have hd_rep : max (bBigAnd FΓ).bDepth
       (max (max A.bDepth B0.bDepth) (bMaxDepth FΔ) + Nat.log2 (FΔ.length + 1) + 2) + 64 ≤ d := by
     clear * - hDA hDB hDD_l hDG_l hd70; omega
@@ -2179,7 +2090,7 @@ private theorem compileVNC1_exStrR (L : List (Nat × NumTerm)) (Γ : List SigmaB
     have hc_le : cD₀ ≤ cD := by
       dsimp only [cD]; exact Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _)
     have hm := Nat.mul_le_mul_right (Nat.log2 B + 1) hc_le
-    omega
+    dsimp only [dC] at hd; clear * - hm hd; omega
   obtain ⟨w, hw, hder⟩ := h B D S d hB hS ρ E hρ hE hLen hd0
   obtain ⟨_, hFb⟩ := bformStrOfDef_bounded hB hS ρ E F hρ hE
   let fs := bformStrOfDef ρ E F
@@ -2191,29 +2102,29 @@ private theorem compileVNC1_exStrR (L : List (Nat × NumTerm)) (Γ : List SigmaB
     have hm1 : cF * (Nat.log2 B + 1) ≤ cW * (Nat.log2 B + 1) :=
       Nat.mul_le_mul_right (Nat.log2 B + 1) (Nat.le_max_right cW₀ cF)
     have hpow : B ^ eF * S ≤ B ^ eW * S :=
-      Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (Nat.le_max_right _ _))
+      Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by clear * - hB; omega) (Nat.le_max_right _ _))
     change f.bDepth ≤ D + cF * (Nat.log2 B + 1) + dF at hf1
     have hdW_le : dF ≤ dW := by dsimp only [dW]; exact Nat.le_max_right dW₀ dF
-    exact ⟨by omega, Nat.le_trans hf2 hpow⟩
+    exact ⟨by clear * - hf1 hm1 hdW_le; omega, Nat.le_trans hf2 hpow⟩
+  have hm_cW : cW₀ * (Nat.log2 B + 1) ≤ cW * (Nat.log2 B + 1) :=
+    Nat.mul_le_mul_right (Nat.log2 B + 1) (Nat.le_max_left cW₀ cF)
   have hw_m : BFormWitOk B (D + cW * (Nat.log2 B + 1) + dW) eW S ρ E Δ w :=
-    hw.mono (by omega) (Nat.le_refl B)
-      (by have hm : cW₀ * (Nat.log2 B + 1) ≤ cW * (Nat.log2 B + 1) :=
-            Nat.mul_le_mul_right (Nat.log2 B + 1) (Nat.le_max_left cW₀ cF)
-          dsimp only [dW]; omega)
+    hw.mono (by clear * - hB; omega) (Nat.le_refl B)
+      (by dsimp only [dW]; clear * - hm_cW; omega)
       (Nat.le_max_left _ _) (Nat.le_refl S)
   have hWout : BFormWitOk B (D + cW * (Nat.log2 B + 1) + dW) eW S ρ E (.bExStr Y t φ :: Δ) (fs, w) :=
     ⟨hfs_len, hfs_bd, hw_m⟩
   refine ⟨(fs, w), hWout, ?_⟩
-  have hDD : D ≤ D + cW * (Nat.log2 B + 1) + dW := by omega
+  have hDD : D ≤ D + cW * (Nat.log2 B + 1) + dW := by clear * -; omega
   have hsub := hSub B D S d hB hS ρ E hρ hE (by
     have hc_le : cSub ≤ cD := by
       dsimp only [cD]; exact Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _)
     have hd_le : dSub ≤ dC := by
       dsimp only [dC]; exact Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _)
     have hm := Nat.mul_le_mul_right (Nat.log2 B + 1) hc_le
-    omega)
+    clear * - hm hd hd_le; omega)
   obtain ⟨hsumG, hsumD, hrep⟩ := compileVNC1_exStrR_der (eB := eB) (Lmax := Lmax) (cD := cD) (dC := dC)
-    hB hS hρ hE (by dsimp only [eB]; omega) (by dsimp only [eB]; omega) rfl
+    hB hS hρ hE (by dsimp only [eB]; clear * -; omega) (by dsimp only [eB]; clear * -; omega) rfl
     (by dsimp only [cD]; exact Nat.le_max_right _ _) (by dsimp only [dC]; exact Nat.le_max_right _ _)
     hd hDD hw_m hWout hder hsub
   let A := bformTranslate ρ E (φ.substStr Y F)
@@ -2222,18 +2133,18 @@ private theorem compileVNC1_exStrR (L : List (Nat × NumTerm)) (Γ : List SigmaB
   let FΔ := bformTranslateS1List ρ E Δ w
   have hSA : A.bSize ≤ B ^ eB * S :=
     Nat.le_trans (bSize_bformTranslate_le (φ.substStr Y F) B D S hB hS ρ E hρ hE)
-      (Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eB]; omega)))
+      (Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by clear * - hB; omega) (by dsimp only [eB]; clear * -; omega)))
   have hSB : B0.bSize ≤ B ^ eB * S := by
     let eT := max 1 t.polyExp
     let B₁ := B ^ eT
-    have hB1_ge : B ≤ B₁ := Nat.le_self_pow (by dsimp only [eT]; omega) B
+    have hB1_ge : B ≤ B₁ := Nat.le_self_pow (by dsimp only [eT]; clear * -; omega) B
     have hB1 : 2 ≤ B₁ := Nat.le_trans hB hB1_ge
-    have hS1 : 1 ≤ B ^ eW * S := Nat.mul_pos (Nat.pow_pos (by omega)) hS
+    have hS1 : 1 ≤ B ^ eW * S := Nat.mul_pos (Nat.pow_pos (by clear * - hB; omega)) hS
     have hEbase : BFormEnvBounded B₁ (D + cW * (Nat.log2 B + 1) + dW) (B ^ eW * S) E :=
-      hE.mono hB1_ge hDD (Nat.le_mul_of_pos_left S (Nat.pow_pos (by omega)))
+      hE.mono hB1_ge hDD (Nat.le_mul_of_pos_left S (Nat.pow_pos (by clear * - hB; omega)))
     have hfsL : fs.length ≤ B₁ := by
       rw [hfs_len]; exact Nat.le_trans (NumTerm.evalLen_le_pow B hB ρ _ hρ hE.1 t)
-        (Nat.pow_le_pow_right (by omega) (by dsimp only [eT]; omega))
+        (Nat.pow_le_pow_right (by clear * - hB; omega) (by dsimp only [eT]; clear * -; omega))
     have hE_upd := bformEnvBounded_update hEbase Y fs hfsL hfs_bd
     have hsz := bSize_bformTranslate_le φ B₁ (D + cW * (Nat.log2 B + 1) + dW) (B ^ eW * S)
       hB1 hS1 ρ (updateEnv E Y fs) (fun x => Nat.le_trans (hρ x) hB1_ge) hE_upd
@@ -2242,14 +2153,14 @@ private theorem compileVNC1_exStrR (L : List (Nat × NumTerm)) (Γ : List SigmaB
     have hexp : eT * φ.bformSizeExp + eW ≤ eB := by
       have h1 : eT * φ.bformSizeExp ≤ bformS1ListSizeExp (.bExStr Y t φ :: Δ) := by
         dsimp only [eT, bformS1ListSizeExp]; exact Nat.le_max_left _ _
-      dsimp only [eB]; omega
-    exact Nat.le_trans hsz (hpow ▸ Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) hexp))
+      dsimp only [eB]; clear * - h1; omega
+    exact Nat.le_trans hsz (hpow ▸ Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by clear * - hB; omega) hexp))
   have hlenG : FΓ.length = Γ.length := by dsimp only [FΓ]; exact List.length_map _
   have hlenF : FΔ.length = Δ.length := by dsimp only [FΔ]; exact bformTranslateS1List_length ρ E Δ w
   have hres := compileVNC1_exStrR_mono (eB := eB) (Lmax := Lmax) hB hS
-    (by dsimp only [eB]; omega) (by dsimp only [eB]; omega)
-    (by rw [hlenG]; dsimp only [Lmax]; omega) (by rw [hlenF]; dsimp only [Lmax]; omega)
-    (by rw [hlenF]; dsimp only [Lmax]; omega) (by dsimp only [Lmax]; omega)
+    (by dsimp only [eB]; clear * -; omega) (by dsimp only [eB]; clear * -; omega)
+    (by rw [hlenG]; dsimp only [Lmax]; clear * -; omega) (by rw [hlenF]; dsimp only [Lmax]; clear * -; omega)
+    (by rw [hlenF]; dsimp only [Lmax]; clear * -; omega) (by dsimp only [Lmax]; clear * -; omega)
     hSA hSB (by rw [hlenG]; exact hsumG) (by rw [hlenF]; exact hsumD) hrep
   change DAGDerives d (B ^ (eB + cDAGRulePow + 3 * Lmax + 16) * S) (bSeqForm FΓ (B0 :: FΔ))
   exact hres
@@ -2448,19 +2359,19 @@ private theorem compileVNC1_comp (L : List (Nat × NumTerm)) (Γ : List SigmaB0F
   let m := t.evalLen ρ (fun U => (E U).length)
   let F : List BForm := (List.range m).map fun i => bformTranslate (updateEnv ρ x i) E ψ
   let B₁ := B ^ eT
-  have hB1_ge : B ≤ B₁ := Nat.le_self_pow (by dsimp only [eT]; omega) B
+  have hB1_ge : B ≤ B₁ := Nat.le_self_pow (by dsimp only [eT]; clear * -; omega) B
   have hB1 : 2 ≤ B₁ := Nat.le_trans hB hB1_ge
   have hm_le : m ≤ B₁ := Nat.le_trans (NumTerm.evalLen_le_pow B hB ρ _ hρ hE.1 t)
-    (Nat.pow_le_pow_right (by omega) (by dsimp only [eT]; omega))
+    (Nat.pow_le_pow_right (by clear * - hB; omega) (by dsimp only [eT]; clear * -; omega))
   have hlogB1 : Nat.log2 B₁ + 1 ≤ (eT + 1) * (Nat.log2 B + 1) := by
-    have := nat_log2_pow_le B eT; rw [Nat.add_mul, Nat.one_mul]; dsimp only [B₁]; omega
+    have hlt := nat_log2_pow_le B eT; rw [Nat.add_mul, Nat.one_mul]; dsimp only [B₁]; clear * - hlt; omega
   have hF_b : ∀ f ∈ F, f.bDepth ≤ D + cW * (Nat.log2 B + 1) + dW ∧ f.bSize ≤ B ^ eW * S := by
     intro f hf
     obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hf
     have hilt : i < m := List.mem_range.mp hi
     have hρ' : ∀ y, updateEnv ρ x i y ≤ B₁ := fun y => by
       by_cases hy : y = x
-      · subst hy; rw [updateEnv_same]; omega
+      · subst hy; rw [updateEnv_same]; clear * - hilt hm_le; omega
       · rw [updateEnv_ne _ _ hy]; exact Nat.le_trans (hρ y) hB1_ge
     have hD := bDepth_bformTranslate_le ψ B₁ D S hB1 (updateEnv ρ x i) E hρ'
       (hE.mono hB1_ge (Nat.le_refl D) (Nat.le_refl S))
@@ -2470,14 +2381,14 @@ private theorem compileVNC1_comp (L : List (Nat × NumTerm)) (Γ : List SigmaB0F
     have hsz := bSize_bformTranslate_le ψ B₁ D S hB1 hS (updateEnv ρ x i) E hρ'
       (hE.mono hB1_ge (Nat.le_refl D) (Nat.le_refl S))
     rw [show B₁ ^ ψ.bformSizeExp = B ^ eW by dsimp only [B₁, eW]; rw [← Nat.pow_mul]] at hsz
-    exact ⟨by dsimp only [dW]; omega, hsz⟩
+    exact ⟨by dsimp only [dW]; clear * - hD hmul; omega, hsz⟩
   let W_tail := BFormWitList.dummy ρ E Δ
   have hW_tail : BFormWitOk B (D + cW * (Nat.log2 B + 1) + dW) eW S ρ E Δ W_tail :=
-    BFormWitOk_dummy (by omega) hS ρ E Δ
+    BFormWitOk_dummy (by clear * - hB; omega) hS ρ E Δ
   have hW : BFormWitOk B (D + cW * (Nat.log2 B + 1) + dW) eW S ρ E (.bExStr Y t φComp :: Δ) (F, W_tail) :=
     ⟨by dsimp only [F]; rw [List.length_map, List.length_range], hF_b, hW_tail⟩
   refine ⟨(F, W_tail), hW, ?_⟩
-  have hDD : D ≤ D + cW * (Nat.log2 B + 1) + dW := by omega
+  have hDD : D ≤ D + cW * (Nat.log2 B + 1) + dW := by clear * -; omega
   have hbds := bformS1_seq_bounds hB hS hρ hE hDD hW (Γ := Γ) (d := d) (eBase := eB)
     (by
       have hm : (cW + max (bformListLogCoeff Γ) (bformS1ListLogCoeff (.bExStr Y t φComp :: Δ))) *
@@ -2488,12 +2399,12 @@ private theorem compileVNC1_comp (L : List (Nat × NumTerm)) (Γ : List SigmaB0F
             (eT + cW))
       rw [Nat.add_mul] at hm
       have hlogL : Nat.log2 (max Γ.length (.bExStr Y t φComp :: Δ).length + 1) ≤ Nat.log2 Lmax :=
-        nat_log2_mono (by dsimp only [Lmax, List.length_cons]; omega)
+        nat_log2_mono (by dsimp only [Lmax, List.length_cons]; clear * -; omega)
       have hdC : dW + max (bformListDepthConst Γ) (bformS1ListDepthConst (.bExStr Y t φComp :: Δ)) +
           Nat.log2 Lmax + 70 ≤ dC := by
         dsimp only [dC]; exact Nat.le_max_left _ _
-      omega)
-    (by dsimp only [eB]; omega) (by dsimp only [eB]; omega)
+      clear * - hm hlogL hdC hd; omega)
+    (by dsimp only [eB]; clear * -; omega) (by dsimp only [eB]; clear * -; omega)
   have ht_eq : t.evalLen ρ (fun U => (updateEnv E Y F U).length) = m := by
     have hL : (fun U => (updateEnv E Y F U).length) = updateEnv (fun U => (E U).length) Y F.length := by
       funext U; by_cases hU : U = Y <;> simp [updateEnv, hU]
@@ -2517,7 +2428,7 @@ private theorem compileVNC1_comp (L : List (Nat × NumTerm)) (Γ : List SigmaB0F
     rw [show fs.length = m by dsimp only [fs]; rw [List.length_map, List.length_range]]
     have h1 := nat_log2_mono hm_le
     have h2 := nat_log2_pow_le B eT
-    dsimp only [B₁] at h1; omega
+    dsimp only [B₁] at h1; clear * - h1 h2; omega
   have hfor : ∀ i < fs.length, DAGDerives d (cDAGRule * B ^ eW * S + 100) (.imp .top (fs.getD i .top)) := by
     intro i hi
     have hi' : i < m := by dsimp only [fs] at hi; rw [List.length_map, List.length_range] at hi; exact hi
@@ -2537,18 +2448,18 @@ private theorem compileVNC1_comp (L : List (Nat × NumTerm)) (Γ : List SigmaB0F
     have hm_cD : cW * (Nat.log2 B + 1) ≤ cD * (Nat.log2 B + 1) :=
       Nat.mul_le_mul_right _ (Nat.le_trans (Nat.le_add_left cW eT) (Nat.le_max_right _ _))
     have ht := dag_rule4 sRefl rfl (by decide) (by decide) (by decide) [g] g.bDepth g.bSize d
-      g.bSize_pos hbD hbS (by dsimp only [dC, dW] at hgD hd ⊢; omega)
+      g.bSize_pos hbD hbS (by dsimp only [dC] at hd; clear * - hgD hm_cD hd; omega)
     change DAGDerives d _ (.imp .top (.and (.or (.neg g) g) (.or (.neg g) g))) at ht
     refine ht.mono (Nat.le_refl d) ?_
     have hmul : cDAGRule * g.bSize ≤ cDAGRule * (B ^ eW * S) := Nat.mul_le_mul_left cDAGRule hgS
-    rw [← Nat.mul_assoc] at hmul; omega
+    rw [← Nat.mul_assoc] at hmul; clear * - hmul; omega
   have hFs_d : bMaxDepth fs ≤ D + cW * (Nat.log2 B + 1) + dW + 3 := by
     rw [bMaxDepth_le_iff]; intro f hf
     obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hf
     have hi' : i < m := List.mem_range.mp hi
     rw [hfs_iff i hi']
     have ⟨hgD, _⟩ := hF_b _ (List.mem_map.mpr ⟨i, hi, rfl⟩)
-    simp only [BForm.bDepth]; omega
+    simp only [BForm.bDepth]; clear * - hgD; omega
   have hFs_sz : bSumSize fs ≤ B ^ (eT + eW + 4) * S := by
     have hmem : ∀ f ∈ fs, f.bSize ≤ 16 * (B ^ eW * S) := by
       intro f hf
@@ -2556,8 +2467,8 @@ private theorem compileVNC1_comp (L : List (Nat × NumTerm)) (Γ : List SigmaB0F
       have hi' : i < m := List.mem_range.mp hi
       rw [hfs_iff i hi']
       have ⟨_, hgS⟩ := hF_b _ (List.mem_map.mpr ⟨i, hi, rfl⟩)
-      have hpos : 1 ≤ B ^ eW * S := Nat.mul_pos (Nat.pow_pos (by omega)) hS
-      simp only [BForm.bSize]; omega
+      have hpos : 1 ≤ B ^ eW * S := Nat.mul_pos (Nat.pow_pos (by clear * - hB; omega)) hS
+      simp only [BForm.bSize]; clear * - hgS hpos; omega
     have hsum := bSumSize_le_length_mul (16 * (B ^ eW * S)) fs hmem
     rw [show fs.length = m by dsimp only [fs]; rw [List.length_map, List.length_range]] at hsum
     have h16 : 16 ≤ B ^ 4 := by
@@ -2567,7 +2478,7 @@ private theorem compileVNC1_comp (L : List (Nat × NumTerm)) (Γ : List SigmaB0F
       _ ≤ B₁ * (B ^ 4 * (B ^ eW * S)) := Nat.mul_le_mul hm_le (Nat.mul_le_mul_right _ h16)
       _ = B ^ (eT + eW + 4) * S := by
           dsimp only [B₁]; rw [← Nat.mul_assoc, ← Nat.mul_assoc, ← Nat.pow_add, ← Nat.pow_add]
-          congr 1; congr 1; omega
+          congr 1; congr 1; clear * -; omega
   have hand := dag_bBigAnd_intro .top fs hfor (by
     have htop : BForm.top.bDepth = 0 := rfl
     have hm : (eT + cW) * (Nat.log2 B + 1) ≤ cD * (Nat.log2 B + 1) := by
@@ -2575,7 +2486,7 @@ private theorem compileVNC1_comp (L : List (Nat × NumTerm)) (Γ : List SigmaB0F
     rw [Nat.add_mul] at hm
     have hdC : dW + 70 ≤ dC := by dsimp only [dC]; exact Nat.le_max_right _ _
     rw [htop]
-    omega)
+    clear * - hFs_d hm_log hm hdC hd; omega)
   let sHand := fs.length * (cDAGRule * B ^ eW * S + 100) +
     (2 * fs.length + 1) * (1000 * BForm.top.bSize + 2000) +
     1000 * fs.length * bSumSize fs
@@ -2609,11 +2520,11 @@ private theorem compileVNC1_comp (L : List (Nat × NumTerm)) (Γ : List SigmaB0F
           bMaxDepth (bformTranslateS1List ρ E (.bExStr Y t φComp :: Δ) (F, W_tail)) := by
         dsimp only [bformTranslateS1List, bMaxDepth]; exact Nat.le_max_left _ _
       have hlogG : Nat.log2 (Γ.map (bformTranslate ρ E)).length ≤ Nat.log2 Lmax := by
-        rw [List.length_map]; exact nat_log2_mono (by dsimp only [Lmax]; omega)
+        rw [List.length_map]; exact nat_log2_mono (by dsimp only [Lmax]; clear * -; omega)
       have hlogD : Nat.log2 (bformTranslateS1List ρ E (.bExStr Y t φComp :: Δ) (F, W_tail)).length ≤
           Nat.log2 Lmax := by
         rw [bformTranslateS1List_length ρ E (.bExStr Y t φComp :: Δ) (F, W_tail)]
-        exact nat_log2_mono (by dsimp only [Lmax, List.length_cons]; omega)
+        exact nat_log2_mono (by dsimp only [Lmax, List.length_cons]; clear * -; omega)
       have hb0 : bMaxDepth ([] : List BForm) = 0 := rfl
       have hb1 : bMaxDepth [bformTranslate ρ (updateEnv E Y F) φComp] =
           (bformTranslate ρ (updateEnv E Y F) φComp).bDepth := by simp [bMaxDepth]
@@ -2622,8 +2533,7 @@ private theorem compileVNC1_comp (L : List (Nat × NumTerm)) (Γ : List SigmaB0F
       have hz0 : Nat.log2 0 = 0 := rfl
       have hz1 : Nat.log2 1 = 0 := rfl
       rw [hb0, hb1, hl0, hl1, hz0, hz1]
-      clear hcomp_der hand hfor hbds hW hW_tail hF_b
-      omega)
+      clear * - h1 h2 hm hmlG hmlD hdC hc0 hlogG hlogD hd; omega)
   refine hst.mono (Nat.le_refl d) ?_
   have h1_g := hbds.2.2.2.1
   have h2_d := hbds.2.2.2.2.1
@@ -2632,7 +2542,7 @@ private theorem compileVNC1_comp (L : List (Nat × NumTerm)) (Γ : List SigmaB0F
       (bformTranslateS1List ρ E (.bExStr Y t φComp :: Δ) (F, W_tail)).length + 4 ≤ Lmax := by
     rw [bformTranslateS1List_length ρ E (.bExStr Y t φComp :: Δ) (F, W_tail)]
     simp only [List.length_nil, List.length_map, List.length_cons, Lmax]
-    omega
+    clear * -; omega
   have h3 : (bformTranslate ρ (updateEnv E Y F) φComp).bSize ≤ (Δ.length + 1) * (B ^ eB * S) := by
     dsimp only [bformTranslateS1List, bSumSize] at h2_d
     have := Nat.le_trans (Nat.le_add_right _ _) h2_d
@@ -2699,12 +2609,13 @@ private theorem compileVNC1_cutSigmaB0 (L : List (Nat × NumTerm)) (Γ : List Si
   have hm2 := Nat.mul_le_mul_right (Nat.log2 B + 1)
     (Nat.le_trans (Nat.le_max_right cD₁ cD₂) (Nat.le_max_right cD (max cD₁ cD₂)))
   have hmc := Nat.mul_le_mul_right (Nat.log2 B + 1) (Nat.le_max_left cD (max cD₁ cD₂))
-  obtain ⟨w₁, hw₁, hder₁⟩ := h1 B D S d hB hS ρ E hρ hE hLen (by omega)
-  obtain ⟨w₂, hw₂, hder₂⟩ := h2 B D S d hB hS ρ E hρ hE hLen (by omega)
+  obtain ⟨w₁, hw₁, hder₁⟩ := h1 B D S d hB hS ρ E hρ hE hLen (by clear * - hm1 hd; omega)
+  obtain ⟨w₂, hw₂, hder₂⟩ := h2 B D S d hB hS ρ E hρ hE hLen (by clear * - hm2 hd; omega)
   exact ⟨_, hComb B D S d hB hS ρ E (bformTranslate ρ E φ) w₁ w₂ hρ hE
     (bDepth_bformTranslate_le φ B D S hB ρ E hρ hE)
     (bSize_bformTranslate_le φ B D S hB hS ρ E hρ hE)
-    hw₁ hw₂ (by omega) (by omega) hder₁ hder₂ (by omega)⟩
+    hw₁ hw₂ (by clear * - hm1 hd; omega) (by clear * - hm2 hd; omega)
+    hder₁ hder₂ (by clear * - hmc hd; omega)⟩
 
 /-- Renaming-update equality helper for `cutSigmaB1`: under `Z = Y ∨ φ.hasStrVar Z = false`,
 translating `sigmaB0RenameStr Y Z φ` at `updateEnv E Z F` equals translating `φ` at `updateEnv E Y F`. -/
@@ -2786,19 +2697,20 @@ private theorem compileVNC1_cutSigmaB1 (L : List (Nat × NumTerm)) (Γ : List Si
   have hm2 := Nat.mul_le_mul_right (Nat.log2 B + 1)
     (Nat.le_trans (Nat.le_max_right cD₁ cD2') (Nat.le_max_right cD (max cD₁ cD2')))
   have hmc := Nat.mul_le_mul_right (Nat.log2 B + 1) (Nat.le_max_left cD (max cD₁ cD2'))
-  obtain ⟨⟨F, w₁⟩, ⟨hlF, hFb, hw₁⟩, hder₁⟩ := h1 B D S d hB hS ρ E hρ hE hLen (by omega)
+  obtain ⟨⟨F, w₁⟩, ⟨hlF, hFb, hw₁⟩, hder₁⟩ := h1 B D S d hB hS ρ E hρ hE hLen (by clear * - hm1 hd; omega)
   let B₁ := B ^ eT
   let D₁ := D + cW₁ * (Nat.log2 B + 1) + dW₁
   let S₁ := B ^ eW₁ * S
   let E' := updateEnv E Z F
-  have hB1_ge : B ≤ B₁ := Nat.le_self_pow (by dsimp only [eT]; omega) B
+  have hB1_ge : B ≤ B₁ := Nat.le_self_pow (by dsimp only [eT]; clear * -; omega) B
   have hB1 : 2 ≤ B₁ := Nat.le_trans hB hB1_ge
-  have hS1 : 1 ≤ S₁ := Nat.mul_pos (Nat.pow_pos (by omega)) hS
+  have hS1 : 1 ≤ S₁ := Nat.mul_pos (Nat.pow_pos (by clear * - hB; omega)) hS
   have hFL : F.length ≤ B₁ := by
     rw [hlF]; exact Nat.le_trans (NumTerm.evalLen_le_pow B hB ρ _ hρ hE.1 t)
-      (Nat.pow_le_pow_right (by omega) (by dsimp only [eT]; omega))
+      (Nat.pow_le_pow_right (by clear * - hB; omega) (by dsimp only [eT]; clear * -; omega))
   have hEbase : BFormEnvBounded B₁ D₁ S₁ E :=
-    hE.mono hB1_ge (by dsimp only [D₁]; omega) (Nat.le_mul_of_pos_left S (Nat.pow_pos (by omega)))
+    hE.mono hB1_ge (by dsimp only [D₁]; clear * -; omega)
+      (Nat.le_mul_of_pos_left S (Nat.pow_pos (by clear * - hB; omega)))
   have hE' : BFormEnvBounded B₁ D₁ S₁ E' := bformEnvBounded_update hEbase Z F hFL hFb
   have hLen' : bformEnvMatchesLen ((Z, t) :: L) ρ E' := by
     intro p hp
@@ -2810,13 +2722,13 @@ private theorem compileVNC1_cutSigmaB1 (L : List (Nat × NumTerm)) (Γ : List Si
       dsimp only [E']; rw [updateEnv_ne _ _ hne, hLfun, evalLen_updateStr_unused Z F.length ρ _ p.2 hZu]
       exact hLen p hp'
   have hlogB1 : Nat.log2 B₁ + 1 ≤ (eT + 1) * (Nat.log2 B + 1) := by
-    have := nat_log2_pow_le B eT; rw [Nat.add_mul, Nat.one_mul]; dsimp only [B₁]; omega
+    have hlt := nat_log2_pow_le B eT; rw [Nat.add_mul, Nat.one_mul]; dsimp only [B₁]; clear * - hlt; omega
   have hd2' : D₁ + cD₂ * (Nat.log2 B₁ + 1) + dC₂ ≤ d := by
     have h1 := Nat.mul_le_mul_left cD₂ hlogB1
     rw [← Nat.mul_assoc, Nat.mul_comm cD₂ (eT + 1)] at h1
     have hmul : cD2' * (Nat.log2 B + 1) = cW₁ * (Nat.log2 B + 1) + (eT + 1) * cD₂ * (Nat.log2 B + 1) :=
       Nat.add_mul _ _ _
-    dsimp only [D₁, cD2', dC2'] at *; omega
+    dsimp only [D₁, cD2', dC2'] at *; clear * - h1 hmul hm2 hd; omega
   obtain ⟨w₂, hw₂', hder₂'⟩ := h2 B₁ D₁ S₁ d hB1 hS1 ρ E' (fun x => Nat.le_trans (hρ x) hB1_ge) hE' hLen' hd2'
   have hw₂ : BFormWitOk B (D + cW2' * (Nat.log2 B + 1) + dW2') eW2' S ρ E Δ w₂ := by
     have h1u := BFormWitOk_updateStr_unused Z F ρ E Δ w₂ hZ_Δ hw₂'
@@ -2826,8 +2738,8 @@ private theorem compileVNC1_cutSigmaB1 (L : List (Nat × NumTerm)) (Γ : List Si
       rw [← Nat.mul_assoc, Nat.mul_comm cW₂ (eT + 1)] at h1
       have hmul : cW2' * (Nat.log2 B + 1) = cW₁ * (Nat.log2 B + 1) + (eT + 1) * cW₂ * (Nat.log2 B + 1) :=
         Nat.add_mul _ _ _
-      dsimp only [D₁, cW2', dW2'] at *; omega
-    exact h2p.mono (by omega) (Nat.le_refl B) hD_m (Nat.le_refl _) (Nat.le_refl S)
+      dsimp only [D₁, cW2', dW2'] at *; clear * - h1 hmul; omega
+    exact h2p.mono (by clear * - hB; omega) (Nat.le_refl B) hD_m (Nat.le_refl _) (Nat.le_refl S)
   have hΓ_eq : Γ.map (bformTranslate ρ E') = Γ.map (bformTranslate ρ E) :=
     List.map_congr_left fun γ hγ => bformTranslate_updateStr_unused Z F E γ ρ (hZ_Γ γ hγ)
   have hΔ_eq : bformTranslateS1List ρ E' Δ w₂ = bformTranslateS1List ρ E Δ w₂ :=
@@ -2849,15 +2761,16 @@ private theorem compileVNC1_cutSigmaB1 (L : List (Nat × NumTerm)) (Γ : List Si
     rw [← Nat.mul_assoc, Nat.mul_comm φ.bformLogCoeff (eT + 1)] at hm
     have hmul : cDc * (Nat.log2 B + 1) =
         cW₁ * (Nat.log2 B + 1) + (eT + 1) * φ.bformLogCoeff * (Nat.log2 B + 1) := Nat.add_mul _ _ _
-    dsimp only [c, D₁, cDc, dCc] at h1 hm hmul ⊢; omega
+    dsimp only [c, D₁, cDc, dCc] at h1 hm hmul ⊢; clear * - h1 hm hmul; omega
   have hcS : c.bSize ≤ B ^ eC * S := by
     have h1 := bSize_bformTranslate_le φ B₁ D₁ S₁ hB1 hS1 ρ (updateEnv E Y F)
       (fun x => Nat.le_trans (hρ x) hB1_ge) hEY
     have heq : B₁ ^ φ.bformSizeExp * S₁ = B ^ eC * S := by
       dsimp only [B₁, S₁, eC]; rw [← Nat.pow_mul, ← Nat.mul_assoc, ← Nat.pow_add]
     rwa [heq] at h1
-  exact ⟨_, hComb B D S d hB hS ρ E c w₁ w₂ hρ hE hcD hcS hw₁ hw₂ (by omega) (by omega)
-    hder₁ hder₂ (by omega)⟩
+  exact ⟨_, hComb B D S d hB hS ρ E c w₁ w₂ hρ hE hcD hcS hw₁ hw₂
+    (by clear * - hm1 hd; omega) (by clear * - hm2 hd; omega)
+    hder₁ hder₂ (by clear * - hmc hd; omega)⟩
 
 /-- Witness-preserving `bfvAx` compiler wrapping `dag_derives_bfvForm` and `bformCompileBFV`. -/
 private theorem compileVNC1_bfvAx (L : List (Nat × NumTerm)) (Γ : List SigmaB0Form)
@@ -2889,7 +2802,7 @@ private theorem compileVNC1_bfvAx (L : List (Nat × NumTerm)) (Γ : List SigmaB0
   let F := bformCompileBFV spec ρ E
   let W_tail := BFormWitList.dummy ρ E Δ
   have hW_tail : BFormWitOk B (D + cB * (Nat.log2 B + 1) + dB) eS S ρ E Δ W_tail :=
-    BFormWitOk_dummy (by omega) hS ρ E Δ
+    BFormWitOk_dummy (by clear * - hB; omega) hS ρ E Δ
   have hW : BFormWitOk B (D + cB * (Nat.log2 B + 1) + dB) eS S ρ E
       (.bExStr Y spec.lenTerm (bfvForm spec Y) :: Δ) (F, W_tail) :=
     ⟨bformCompileBFV_length spec ρ E, hFb, hW_tail⟩
@@ -2897,20 +2810,20 @@ private theorem compileVNC1_bfvAx (L : List (Nat × NumTerm)) (Γ : List SigmaB0
   have hd_ax : D + cAx * (Nat.log2 B + 1) + dAx ≤ d := by
     have hm : cAx * (Nat.log2 B + 1) ≤ cD * (Nat.log2 B + 1) :=
       Nat.mul_le_mul_right (Nat.log2 B + 1) (Nat.le_max_left cAx _)
-    dsimp only [dC] at hd; omega
+    dsimp only [dC] at hd; clear * - hm hd; omega
   have hax0 := hAx B D S d hB hS ρ E hρ hE hd_ax
   let φBfv := bformTranslate ρ (updateEnv E Y F) (bfvForm spec Y)
-  have hDD : D ≤ D + cB * (Nat.log2 B + 1) + dB := by omega
+  have hDD : D ≤ D + cB * (Nat.log2 B + 1) + dB := by clear * -; omega
   have hlogL : Nat.log2 (max Γ.length (.bExStr Y spec.lenTerm (bfvForm spec Y) :: Δ).length + 1) ≤
-      Nat.log2 Lmax := nat_log2_mono (by dsimp only [Lmax, List.length_cons]; omega)
+      Nat.log2 Lmax := nat_log2_mono (by dsimp only [Lmax, List.length_cons]; clear * -; omega)
   have hm_cD : (cB + max (bformListLogCoeff Γ)
       (bformS1ListLogCoeff (.bExStr Y spec.lenTerm (bfvForm spec Y) :: Δ))) * (Nat.log2 B + 1) ≤
       cD * (Nat.log2 B + 1) :=
     Nat.mul_le_mul_right (Nat.log2 B + 1) (Nat.le_max_right cAx _)
   rw [Nat.add_mul] at hm_cD
   have hbds0 := bformS1_seq_bounds hB hS hρ hE hDD hW (Γ := Γ) (d := d) (eBase := eB0)
-    (by dsimp only [dC] at hd ⊢; omega)
-    (by dsimp only [eB0]; omega) (by dsimp only [eB0]; omega)
+    (by dsimp only [dC] at hd; clear * - hm_cD hlogL hd; omega)
+    (by dsimp only [eB0]; clear * -; omega) (by dsimp only [eB0]; clear * -; omega)
   have hφ_sz : φBfv.bSize ≤ B ^ eB1 * S := by
     have h1 := hbds0.2.2.2.2.1
     dsimp only [bformTranslateS1List, bSumSize, φBfv] at h1
@@ -2936,29 +2849,33 @@ private theorem compileVNC1_bfvAx (L : List (Nat × NumTerm)) (Γ : List SigmaB0
     have hle : φBfv.bDepth ≤ max (bformTranslate ρ (updateEnv E Y F) (bfvForm spec Y)).bDepth
         (bMaxDepth (bformTranslateS1List ρ E Δ W_tail)) := Nat.le_max_left _ _
     dsimp only [φBfv] at hle ⊢
-    dsimp only [dC] at hd; omega
+    dsimp only [dC] at hd; clear * - h1 h3 h4 hle hlogL hm_cD hd; omega
   have hseq0 : DAGDerives d (B ^ eB * S + 4) (bSeqForm [] [φBfv]) := by
     have htop : BForm.top.bSize = 1 := rfl
     have htopD : BForm.top.bDepth = 0 := rfl
     dsimp only [φBfv, F] at hφ_dp hφ_sz
-    have hwk := dag_weaken .top hax0 (by omega)
+    have hwk := dag_weaken .top hax0 (by clear * - hφ_dp htopD; omega)
     have hAx_B : B ^ eAx * S ≤ B ^ eB1 * S :=
-      Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eB1, eB0]; omega))
-    have hpos1 : 1 ≤ B ^ eB1 * S := Nat.mul_pos (Nat.pow_pos (by omega)) hS
+      Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by clear * - hB; omega)
+        (by dsimp only [eB1, eB0]; clear * -; omega))
+    have hpos1 : 1 ≤ B ^ eB1 * S := Nat.mul_pos (Nat.pow_pos (by clear * - hB; omega)) hS
     have h2048 : 2048 * (B ^ eB1 * S) ≤ B ^ eB * S := by
       have h11 : 2048 ≤ B ^ 11 := Nat.pow_le_pow_left hB 11
       calc 2048 * (B ^ eB1 * S) ≤ B ^ 11 * (B ^ eB1 * S) := Nat.mul_le_mul_right _ h11
         _ = B ^ eB * S := by dsimp only [eB]; rw [← Nat.mul_assoc, Nat.mul_comm (B ^ 11), ← Nat.pow_add]
-    simpa only [bSeqForm, bBigAnd.eq_def, balOr.eq_def] using hwk.mono (Nat.le_refl d) (by omega)
+    simpa only [bSeqForm, bBigAnd.eq_def, balOr.eq_def] using
+      hwk.mono (Nat.le_refl d) (by clear * - hAx_B hpos1 h2048 hφ_sz htop; omega)
   exact bformS1_struct_from_single hB hS hDD hρ hE hW List.mem_cons_self
-    (by dsimp only [Lmax]; omega) (by dsimp only [eB, eB1, eB0]; omega) (by dsimp only [eB, eB1, eB0]; omega)
+    (by dsimp only [Lmax]; clear * -; omega)
+    (by dsimp only [eB, eB1, eB0]; clear * -; omega)
+    (by dsimp only [eB, eB1, eB0]; clear * -; omega)
     (by
       have hmax : cB + max (bformListLogCoeff Γ)
           (bformS1ListLogCoeff (.bExStr Y spec.lenTerm (bfvForm spec Y) :: Δ)) ≤ cD :=
         Nat.le_max_right _ _
       have hm := Nat.mul_le_mul_right (Nat.log2 B + 1) hmax
       rw [Nat.add_mul] at hm
-      dsimp only [dC] at hd ⊢; omega)
+      dsimp only [dC] at hd ⊢; clear * - hm hlogL hd; omega)
     hseq0
 
 private theorem compileVNC1_exchR (L : List (Nat × NumTerm)) (Γ : List SigmaB0Form)
@@ -2999,27 +2916,12 @@ private theorem compileVNC1_exchR (L : List (Nat × NumTerm)) (Γ : List SigmaB0
   · exact Or.inl hf1
   · refine Or.inr ?_
     rw [bformTranslateS1List_swapHead]
-    cases δ₁ <;> cases δ₂ <;> try simp only [bformTranslateS1List] at hf2 ⊢
-    · rcases List.mem_cons.mp hf2 with rfl | hf2'
-      · exact List.mem_cons_of_mem _ List.mem_cons_self
-      · rcases List.mem_cons.mp hf2' with rfl | hf2''
-        · exact List.mem_cons_self
-        · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hf2'')
-    · rcases List.mem_cons.mp hf2 with rfl | hf2'
-      · exact List.mem_cons_of_mem _ List.mem_cons_self
-      · rcases List.mem_cons.mp hf2' with rfl | hf2''
-        · exact List.mem_cons_self
-        · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hf2'')
-    · rcases List.mem_cons.mp hf2 with rfl | hf2'
-      · exact List.mem_cons_of_mem _ List.mem_cons_self
-      · rcases List.mem_cons.mp hf2' with rfl | hf2''
-        · exact List.mem_cons_self
-        · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hf2'')
-    · rcases List.mem_cons.mp hf2 with rfl | hf2'
-      · exact List.mem_cons_of_mem _ List.mem_cons_self
-      · rcases List.mem_cons.mp hf2' with rfl | hf2''
-        · exact List.mem_cons_self
-        · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hf2'')
+    (cases δ₁ <;> cases δ₂ <;> try simp only [bformTranslateS1List] at hf2 ⊢) <;>
+      · rcases List.mem_cons.mp hf2 with rfl | hf2'
+        · exact List.mem_cons_of_mem _ List.mem_cons_self
+        · rcases List.mem_cons.mp hf2' with rfl | hf2''
+          · exact List.mem_cons_self
+          · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hf2'')
 
 /-- **Complete Constructive `VNC¹` (`SecondOrderProof .vnc1`) DAG-Frege Compiler:**
 compiles every `VNC1Proof L Γ Δ` into `O(log B)`-depth, polynomial-size `DAGDerives` together with
@@ -3057,15 +2959,9 @@ theorem compileVNC1Proof {L : List (Nat × NumTerm)} {Γ : List SigmaB0Form} {Δ
       refine ⟨cD, dC, eB + 3 * Lmax + 16, 0, 0, 0, fun B D S d hB hS ρ E hρ hE hLen hd => ?_⟩
       let w := BFormWitList.dummy ρ E Δ₀
       have hw : BFormWitOk B (D + 0 * (Nat.log2 B + 1) + 0) 0 S ρ E (.s0 (.eq (.len X) t) :: Δ₀) w :=
-        BFormWitOk_dummy (by omega) hS ρ E Δ₀
+        BFormWitOk_dummy (by clear * - hB; omega) hS ρ E Δ₀
       refine ⟨w, hw, ?_⟩
-      have hDD : D ≤ D + 0 * (Nat.log2 B + 1) + 0 := by omega
-      have hbds := bformS1_seq_bounds hB hS hρ hE hDD hw (Γ := Γ₀) (d := d) (eBase := eB)
-        (by
-          have hlogL : Nat.log2 (max Γ₀.length (.s0 (.eq (.len X) t) :: Δ₀).length + 1) ≤ Nat.log2 Lmax :=
-            nat_log2_mono (by dsimp only [Lmax, List.length_cons]; omega)
-          dsimp only [cD, dC] at hd ⊢; omega)
-        (by dsimp only [eB]; omega) (by dsimp only [eB]; omega)
+      have hDD : D ≤ D + 0 * (Nat.log2 B + 1) + 0 := by clear * -; omega
       have htop : bformTranslate ρ E (.eq (.len X) t) = .top := by
         dsimp only [bformTranslate]
         have heq := hLen (X, t) hL
@@ -3075,19 +2971,21 @@ theorem compileVNC1Proof {L : List (Nat × NumTerm)} {Γ : List SigmaB0Form} {Δ
           (bSeqForm [] [bformTranslate ρ E (.eq (.len X) t)]) := by
         rw [htop]
         have hax := DAGDerives.ax .axTop (d := d) (s := 1) (Nat.zero_le d) (Nat.le_refl 1)
-        have hwk := dag_weaken .top hax (by simp only [FregeAxiom.formula, BForm.bDepth]; omega)
+        have hwk := dag_weaken .top hax
+          (by dsimp only [dC] at hd; simp only [FregeAxiom.formula, BForm.bDepth]; clear * - hd; omega)
         have htopS : BForm.top.bSize = 1 := rfl
         have haxS : FregeAxiom.axTop.formula.bSize = 1 := rfl
         have h256 : 256 ≤ B ^ eB * S := by
           have h8 : 256 ≤ B ^ 8 := Nat.pow_le_pow_left hB 8
-          have he : 8 ≤ eB := by dsimp only [eB]; omega
-          have hpow : B ^ 8 ≤ B ^ eB := Nat.pow_le_pow_right (by omega) he
+          have he : 8 ≤ eB := by dsimp only [eB]; clear * -; omega
+          have hpow : B ^ 8 ≤ B ^ eB := Nat.pow_le_pow_right (by clear * - hB; omega) he
           exact Nat.le_trans h8 (Nat.le_trans hpow (Nat.le_mul_of_pos_right _ hS))
         simpa only [FregeAxiom.formula, bSeqForm, bBigAnd.eq_def, balOr.eq_def] using
-          hwk.mono (Nat.le_refl d) (by omega)
+          hwk.mono (Nat.le_refl d) (by clear * - htopS haxS h256; omega)
       exact bformS1_struct_from_single hB hS hDD hρ hE hw List.mem_cons_self
-        (by dsimp only [Lmax]; omega) (by dsimp only [eB]; omega) (by dsimp only [eB]; omega)
-        (by dsimp only [cD, dC] at hd ⊢; omega) hax0
+        (by dsimp only [Lmax]; clear * -; omega)
+        (by dsimp only [eB]; clear * -; omega) (by dsimp only [eB]; clear * -; omega)
+        (by dsimp only [cD, dC] at hd ⊢; clear * - hd; omega) hax0
   | weakLen p _ ih =>
       obtain ⟨cD, dC, eP, cW, dW, eW, h⟩ := ih
       exact ⟨cD, dC, eP, cW, dW, eW, fun B D S d hB hS ρ E hρ hE hLen hd =>
@@ -3431,66 +3329,26 @@ theorem frege_cnf_superpoly_lb_implies_vnc1_unprovable
   have hC : 60000 * (cDAGRule + 2000) ≤ (n + 2) ^ cDAGRulePow := cDAGRule_le_pow hB2
   have hposM : 1 ≤ (n + 2) ^ max k₀ k₁ := Nat.pow_pos (by omega)
   have hbound : R.dagSize ≤ (n + 2) ^ k := by
-    have hA_p : A_n.bSize ≤ (n + 2) ^ max k₀ k₁ := Nat.le_trans hA_sz h0'
-    have hB_p : B_n.bSize ≤ (n + 2) ^ max k₀ k₁ := Nat.le_trans hB_sz h1'
-    have ha : A_n.bSize + B_n.bSize ≤ 2 * (n + 2) ^ max k₀ k₁ := by
-      calc A_n.bSize + B_n.bSize ≤ (n + 2) ^ max k₀ k₁ + (n + 2) ^ max k₀ k₁ := Nat.add_le_add hA_p hB_p
-        _ = 2 * (n + 2) ^ max k₀ k₁ := (Nat.two_mul _).symm
-    have hlin : ((B_n.imp .bot).imp A_n.neg).bSize + A_n.neg.bSize ≤ 4 * (n + 2) ^ max k₀ k₁ + 5 := by
-      have hbot : BForm.bot.bSize = 1 := rfl
-      have hs1 : ((B_n.imp .bot).imp A_n.neg).bSize = (B_n.bSize + 1 + 1) + (A_n.bSize + 1) + 1 := rfl
-      have hs2 : A_n.neg.bSize = A_n.bSize + 1 := rfl
-      rw [hs1, hs2]
-      calc (B_n.bSize + 1 + 1) + (A_n.bSize + 1) + 1 + (A_n.bSize + 1)
-          = B_n.bSize + A_n.bSize + A_n.bSize + 5 := by omega
-        _ ≤ (n + 2) ^ max k₀ k₁ + (n + 2) ^ max k₀ k₁ + (n + 2) ^ max k₀ k₁ + 5 :=
-            Nat.add_le_add_right (Nat.add_le_add (Nat.add_le_add hB_p hA_p) hA_p) 5
-        _ ≤ 4 * (n + 2) ^ max k₀ k₁ + 5 :=
-            Nat.add_le_add_right (triple_le_quad ((n + 2) ^ max k₀ k₁)) 5
-    have hmul : R.dagSize ≤ (2 * cDAGRule + 11) * (n + 2) ^ max k₀ k₁ := by
-      let M := (n + 2) ^ max k₀ k₁
-      have hm : cDAGRule * (A_n.bSize + B_n.bSize) ≤ 2 * cDAGRule * M := by
-        calc cDAGRule * (A_n.bSize + B_n.bSize) ≤ cDAGRule * (2 * M) :=
-              Nat.mul_le_mul_left cDAGRule ha
-          _ = 2 * cDAGRule * M := by rw [← Nat.mul_assoc, Nat.mul_comm cDAGRule 2]
-      have hlin' : ((B_n.imp .bot).imp A_n.neg).bSize + A_n.neg.bSize ≤ 9 * M := by
-        calc _ ≤ 4 * M + 5 := hlin
-          _ ≤ 4 * M + 5 * M := Nat.add_le_add_left (Nat.le_mul_of_pos_right 5 hposM) _
-          _ = 9 * M := (Nat.add_mul 4 5 M).symm
-      have hsum : R.dagSize ≤ 2 * cDAGRule * M + M + 9 * M + M := by
-        have hperm : cDAGRule * (A_n.bSize + B_n.bSize) + D₀.dagSize +
-            ((B_n.imp .bot).imp A_n.neg).bSize + D₁.dagSize + A_n.neg.bSize =
-            cDAGRule * (A_n.bSize + B_n.bSize) + D₀.dagSize +
-            (((B_n.imp .bot).imp A_n.neg).bSize + A_n.neg.bSize) + D₁.dagSize := by
-          have h1 : ∀ a b c d e : Nat, a + b + c + d + e = a + b + (c + e) + d :=
-            fun a b c d e => by omega
-          exact h1 _ _ _ _ _
-        calc R.dagSize ≤ cDAGRule * (A_n.bSize + B_n.bSize) + D₀.dagSize +
-              ((B_n.imp .bot).imp A_n.neg).bSize + D₁.dagSize + A_n.neg.bSize := hR_sz
-          _ = cDAGRule * (A_n.bSize + B_n.bSize) + D₀.dagSize +
-              (((B_n.imp .bot).imp A_n.neg).bSize + A_n.neg.bSize) + D₁.dagSize := hperm
-          _ ≤ 2 * cDAGRule * M + M + 9 * M + M :=
-              Nat.add_le_add (Nat.add_le_add (Nat.add_le_add hm h0') hlin') h1'
-      have h11 : 2 * cDAGRule * M + M + 9 * M + M = (2 * cDAGRule + 11) * M := by
-        calc 2 * cDAGRule * M + M + 9 * M + M
-            = (2 * cDAGRule) * M + 1 * M + 9 * M + 1 * M := by rw [Nat.one_mul]
-          _ = (2 * cDAGRule + 1 + 9 + 1) * M := by rw [Nat.add_mul, Nat.add_mul, Nat.add_mul]
-          _ = (2 * cDAGRule + 11) * M := rfl
-      exact Nat.le_trans hsum (le_of_eq h11)
-    have h2c : 2 * cDAGRule + 11 ≤ 60000 * (cDAGRule + 2000) := by
-      have h1 : 2 * cDAGRule + 11 ≤ 3 * cDAGRule + 3 * 2000 :=
-        Nat.add_le_add (Nat.mul_le_mul_right cDAGRule (by decide : 2 ≤ 3)) (by decide : 11 ≤ 3 * 2000)
-      rw [← Nat.mul_add] at h1
-      exact Nat.le_trans h1 (Nat.mul_le_mul_right _ (by decide : 3 ≤ 60000))
-    calc R.dagSize ≤ (2 * cDAGRule + 11) * (n + 2) ^ max k₀ k₁ := hmul
-      _ ≤ 60000 * (cDAGRule + 2000) * (n + 2) ^ max k₀ k₁ := Nat.mul_le_mul_right _ h2c
-      _ ≤ (n + 2) ^ cDAGRulePow * (n + 2) ^ max k₀ k₁ := Nat.mul_le_mul_right _ hC
+    let M := (n + 2) ^ max k₀ k₁
+    have hA_p : A_n.bSize ≤ M := Nat.le_trans hA_sz h0'
+    have hB_p : B_n.bSize ≤ M := Nat.le_trans hB_sz h1'
+    have hbot : BForm.bot.bSize = 1 := rfl
+    have hs1 : ((B_n.imp .bot).imp A_n.neg).bSize = (B_n.bSize + 1 + 1) + (A_n.bSize + 1) + 1 := rfl
+    have hs2 : A_n.neg.bSize = A_n.bSize + 1 := rfl
+    have hm : cDAGRule * (A_n.bSize + B_n.bSize) ≤ 2 * cDAGRule * M := by
+      have h1 := Nat.mul_le_mul_left cDAGRule (by clear * - hA_p hB_p; omega : A_n.bSize + B_n.bSize ≤ 2 * M)
+      rw [← Nat.mul_assoc, Nat.mul_comm cDAGRule 2] at h1; exact h1
+    have hmul : R.dagSize ≤ (2 * cDAGRule + 11) * M := by
+      have h_eq : (2 * cDAGRule + 11) * M = 2 * cDAGRule * M + 11 * M := Nat.add_mul _ _ _
+      rw [hs1, hs2] at hR_sz
+      clear * - hR_sz hm h0' h1' hA_p hB_p hposM h_eq; omega
+    have h2c : 2 * cDAGRule + 11 ≤ 60000 * (cDAGRule + 2000) := by clear * -; omega
+    calc R.dagSize ≤ (2 * cDAGRule + 11) * M := hmul
+      _ ≤ 60000 * (cDAGRule + 2000) * M := Nat.mul_le_mul_right M h2c
+      _ ≤ (n + 2) ^ cDAGRulePow * M := Nat.mul_le_mul_right M hC
       _ ≤ (n + 2) ^ k := by
           rw [← Nat.pow_add]
-          have hexp : cDAGRulePow + max k₀ k₁ ≤ k := by
-            dsimp only [k]; rw [Nat.add_comm cDAGRulePow]
-            exact Nat.le_add_right _ 4
-          exact Nat.pow_le_pow_right (Nat.le_trans (by decide : 1 ≤ 2) hB2) hexp
+          exact Nat.pow_le_pow_right (by clear * - hB2; omega) (by dsimp only [k]; clear * -; omega)
   exact Nat.not_lt_of_ge hbound (hgt R)
 
 end PNP.VNC1ToFregeTranslation
