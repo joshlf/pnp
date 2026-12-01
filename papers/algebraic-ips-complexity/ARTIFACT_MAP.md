@@ -1,6 +1,6 @@
-# Artifact Map — Paper 6 (`algebraic-ips-complexity`, v6)
+# Artifact Map — Paper 6 (`algebraic-ips-complexity`, v7)
 
-Every definition, theorem, and claim in `main.tex` maps 1-to-1 to verified Lean 4 (`v4.34.0`) declarations in `https://github.com/joshlf/pnp` (audited at public commit `1730e95`, zero `sorry`s, zero custom axioms; all 66 modules total `146,930` LoC, `32,779` audited `.olean` declarations [`16,347` exported], `6,877` `#[]`, `20,166` choice-free [`61.5%`], `12,613` using `Classical.choice`, `32,273` computable [`98.46%`], `506` `noncomputable`).
+Every definition, theorem, and claim in `main.tex` maps 1-to-1 to verified Lean 4 (`v4.34.0`) declarations in `https://github.com/joshlf/pnp` (audited at public commit `c1617b0`, zero `sorry`s, zero custom axioms; all 86 modules total `179,986` LoC, `37,648` audited `.olean` declarations [`18,526` exported], `7,877` `#[]`, `22,940` choice-free [`60.9%`], `14,708` using `Classical.choice`, `37,020` computable [`98.33%`], `628` `noncomputable`).
 
 | Paper Element | Lean 4 Module (`PNP/`) | Verified Lean Declaration(s) | Axioms / Computability |
 |---|---|---|---|
@@ -46,9 +46,20 @@ Every definition, theorem, and claim in `main.tex` maps 1-to-1 to verified Lean 
 | Sec. 13.1 (Free `NCPoly`, commutator kernel, `NCFormula`, `EABP`, & homogeneous `NCABP` compilation) | `NonCommutativeFormulaAndABPCore.lean` | `NCMonomial`, `NCPoly`, `abelianize`, `abelianize_eq_zero_iff_exists_commSum`, `ker_abelianize_eq_commutatorIdeal`, `NCFormula`, `EABP`, `HomogNCABP`, `ncFormulaToHomogSlice`, `ncFormulaToHomogNCABP`, `evalFormal_ncFormulaToHomogNCABP_eq_zero_iff`, `evalPoint_ncFormulaToHomogNCABP`, `ncFormulaToHomogNCABP_width_le` | `538/742` choice-free (`248` `#[]`); `20` `noncomputable` (`MonoidAlgebra` / `Finsupp`) |
 | Thm. 13.1 (Raz–Shpilka deterministic $O(d n W^3)$ white-box `NC`-PIT & certificates) | `RazShpilkaDeterministicNCPIT.lean` | `PivotBasis`, `ValidBasis`, `razShpilkaBasisStep`, `razShpilkaLayerBases`, `razShpilkaZeroTest`, `raz_shpilka_basis_invariant`, `raz_shpilka_ncabp_zero_iff`, `OpCounted`, `razShpilkaZeroTestCounted`, `raz_shpilka_opCount_bound`, `raz_shpilka_opCount_cubic_le`, `RazShpilkaZeroCert`, `razShpilkaBuildCert_valid`, `raz_shpilka_zero_iff_exists_cert`, `ncFormulaZeroTest_iff_evalFormal_eq_zero`, `ncFormulaZeroTest_opCount_bound` | `330/331` computable (`nc=1`: `layerStateVec`); `209/331` choice-free (`123` `#[]`) |
 | Def. 13.2 & Thm. 13.2 ($\mathsf{NCFormula}\text{-}\IPS_F$ Cook–Reckhow verifier & forward $p$-simulations) | `NonCommutativeFormulaIPSAndEFSim.lean` | `NCFormulaIPSProof`, `NCFormulaExtIPSProof`, `ncFormulaIPS_sound`, `ncFormulaIPS_check_opCount_bound`, `ncFormulaIPS_is_cook_reckhow_system`, `ncFormulaExtIPS_sound`, `ncFormulaExtIPS_p_simulates_ef`, `ncFormulaExtIPS_p_simulates_idealEF`, `ncFormulaExtIPS_p_simulates_er`, `ncFormulaIPS_p_simulates_fregeSymbol`, `ncFormulaIPS_p_simulates_pkFrege`, `ncFormulaIPS_p_simulates_dagRes`, `ncFormulaIPS_p_simulates_treeRes` | `100%` computable (`nc=0`, `593/593` comp.); `270/593` choice-free |
-| Thm. 13.3 & Fig. 8 (Reverse $\mathbb{F}_2$ compiler, $\mathsf{NCFormula}\text{-}\mathsf{ExtIPS}_{\mathbb{F}_2} \equiv_p \EF \equiv_p \ER \equiv_p \mathrm{SF} \equiv_p \mathrm{CF}$, & 5-Tier Atlas) | `LiTzameretWang{EquivalenceAtlasCore,WireGrid,EABP,Verify,CertVerify,EABPBridge,FormulaVerify,EquivalenceAtlas}.lean` | `ltwEABP`, `CircLayerState`, `efVerifyHomogNCABPZero`, `efAllVertexDPLoop`, `efVerifyNCFormulaZero`, `ncFormulaExtIPS_f2_to_ef`, `ncFormulaExtIPS_f2_to_ef_size_bound`, `ncFormulaExtIPS_f2_to_ef_symbolSize_bound`, `ef_p_simulates_ncFormulaExtIPS_f2`, `ncFormulaIPS_f2_p_simulates_in_ef`, `li_tzameret_wang_ncFormulaExtIPS_equiv_ef`, `li_tzameret_wang_ncFormulaIPS_equiv_ef`, `ncFormulaExtIPS_polyBounded_iff_ef_polyBounded`, `ncFormulaExtIPS_hardFor_iff_ef_hardFor`, `algebraic_ips_and_ef_grand_atlas` | `[propext, Classical.choice, Quot.sound]`; `281` `noncomputable` across 8 reverse-sim modules |
+| Thm. 13.3 & Fig. 8 (Reverse $\mathbb{F}_2$ compiler, $\mathsf{NCFormula}\text{-}\mathsf{ExtIPS}_{\mathbb{F}_2} \equiv_p \EF \equiv_p \ER \equiv_p \mathrm{SF} \equiv_p \mathrm{CF}$, & 5-Tier Atlas) | `LiTzameretWang{EquivalenceAtlasCore,WireGrid,EABP,Verify,CertVerify,EABPBridge,FormulaVerify,EquivalenceAtlas}.lean` | `ltwEABP`, `CircLayerState`, `efVerifyHomogNCABPZero`, `efAllVertexDPLoop`, `efVerifyNCFormulaZero`, `ncFormulaExtIPS_f2_to_ef`, `ncFormulaExtIPS_f2_to_ef_size_bound`, `ncFormulaExtIPS_f2_to_ef_symbolSize_bound`, `ef_p_simulates_ncFormulaExtIPS_f2`, `ncFormulaIPS_f2_p_simulates_in_ef`, `li_tzameret_wang_ncFormulaExtIPS_equiv_ef`, `li_tzameret_wang_ncFormulaIPS_equiv_ef`, `ncFormulaExtIPS_polyBounded_iff_ef_polyBounded`, `ncFormulaExtIPS_hardFor_iff_ef_hardFor`, `algebraic_ips_and_ef_grand_atlas` | `[propext, Classical.choice, Quot.sound]`; `294` `noncomputable` across 8 reverse-sim modules |
+| Sec. 14.1 (`Count_m^N` specs, char-$p \mid m$ collapse, $K_{2k+1}$, & $\FPHP$ pullback) | `ModularCountingPrinciplesCore.lean` | `UniformCountSpec`, `completeCountSpec`, `cycleCountSpec`, `countCNF`, `countPolySystem`, `countCNF_unsat`, `countPolySystem_unsat`, `count_m_ns_degree_one_over_char_div_m`, `count_m_pc_degree_one_over_char_div_m`, `count2_complete_odd_clique_equiv`, `countCompleteCNF_restrict_to_fOntoPhp` | `[propext, Classical.choice, Quot.sound]`; `250/261` comp. (`11` `nc`: `count_m_*` wrappers) |
+| Thm. 14.1 (BIKPP $q$-design, char-$0$ $N/q$ & all-field $\Omega(N/q^2)$ $\NS$/$\PC$ LBs) | `BIKPPNullstellensatzDesignCore.lean`, `BIKPPNullstellensatzDesignLB.lean` | `BIKPPDesign`, `ns_degree_gt_of_bikpp_design`, `bikpp_charZero_count_q_linear_deg_lb`, `modQIdemp`, `pc_deg_lb_of_groupAlg_R_wt`, `bgip_bikpp_count_q_linear_lb_all_fields`, `bikpp_count_q_design_all_fields`, `bikpp_count_q_ns_degree_lb`, `bgip_count_q_pc_degree_lb` | `[propext, Classical.choice, Quot.sound]`; `LB` `100%` computable (`nc=0`) |
+| Thm. 14.2 (All-prime `NS`/`PC`/`PCR` pairwise incomparability) | `BIKPPAllPrimeAlgebraicIncomparability.lean` | `expanderModQCNF`, `expanderModQCNF_props`, `expanderModQCNF_zmodq_algNS_poly`, `expanderModQCNF_pcr_exp_lb`, `all_prime_algebraic_incomparability` | `[propext, Classical.choice, Quot.sound]`; `143/146` computable (`3` `nc`) |
+| Thm. 14.3 ($\mathrm{AC}^0[p]$-Frege, `QMatchTreeDeriv` LBs, Smolensky, $V^0 \nvdash \mathrm{Count}_m$, $V^0(p) \bowtie V^0(q)$, $\CP^*$/$\TCzF$/Frege collapse) | `AC0ModPFregeCountingCore.lean`, `CountMV0Independence.lean`, `AC0ModPFregeCountingSeparations.lean`, `ModularCountingProofComplexityAtlas.lean` | `countCNF_ac0ModPFrege_poly_refutation`, `countCompleteCNF_ac0Frege_exp_lower_bound`, `QMatchTreeDeriv`, `qMatchTreeDeriv_compiles_to_algNS`, `bikpp_ac0_plus_countP_on_countQ_height_lb`, `countSigmaB0Form`, `countSigmaB0Form_true_standard`, `v0_cannot_prove_count_m`, `v0ModP_pairwise_incomparable_counting_and_smolensky`, `countCNF_cp_poly_refutation`, `tc0_frege_counting_collapse_and_v0ModP_below_vtc0`, `modular_counting_proof_complexity_atlas` | `[propext, Classical.choice, Quot.sound]`; `Separations` & `Atlas` `100%` computable (`nc=0`) |
+| Thm. 15.1 (Baur–Strassen reverse-mode gradient $L(f, \nabla f) \le 5 L(f)$ & cascade) | `BaurStrassenReverseGradientCore.lean`, `AlgebraicGradientAndSuperlinearAtlas.lean` | `LinArithDAG`, `gradCircuit`, `baur_strassen_reverse_gradient`, `baur_strassen_reverse_gradient_arithDAG`, `baur_strassen_powerSum_reduction`, `algCircuit_reverse_gradient`, `algCircuit_gradient_vsbr_depth_reduction`, `baur_strassen_gradient_frontier_reduction` | `[propext, Classical.choice, Quot.sound]`; `Atlas` `100%` computable (`nc=0`); `Core` `528/533` comp. |
+| Thm. 15.2 (Strassen Bézout degree geometry & $\Omega(n \log n)$ power-sum / symm. LBs) | `StrassenDegreeGeometrySuperlinearLB.lean`, `AlgebraicGradientAndSuperlinearAtlas.lean` | `circuit_simple_fibers_ext`, `strassen_monomial_powers_mult_lb`, `strassen_powerSum_single_mult_lb`, `strassen_powerSum_n_log_n_lb`, `strassen_simultaneous_powerSums_lb`, `strassen_esymm_single_lb`, `strassen_esymm_single_n_log_n`, `strassen_unconditional_n_log_n_suite` | `[propext, Classical.choice, Quot.sound]`; `316/333` computable (`17` `nc`) |
+| Thm. 15.3 (Morgenstern $\Theta(N \log N)$ bounded-coeff. WHT vs. $O(N)$ scaling & Atlas) | `MorgensternBoundedCoeffLinearLB.lean`, `AlgebraicGradientAndSuperlinearAtlas.lean` | `LinFormCirc`, `AllAsymBounded`, `morgenstern_det_potential`, `morgenstern_det_asym_bound`, `fastWHTCirc_spec`, `morgenstern_sylvester_theta_n_log_n`, `morgenstern_bounded_vs_unbounded_contrast`, `morgenstern_linear_tight_dichotomy`, `algebraic_gradient_superlinear_landscape_atlas` | `[propext, Classical.choice, Quot.sound]`; `Morgenstern*` & `Atlas` `100%` computable (`nc=0`) |
+| Thm. 16.1 (Buss–Pitassi tight $\Theta(\log n)$ `NS` vs. $O(1)$ `PC`/`PCR`/`TreeRes`/`DAGRes` on `chainInd`) | `NullstellensatzInductionBoundsCore.lean`, `NullstellensatzInductionDegreeLB.lean` | `chainIndCNF`, `chainInd_pc_deg2_linear_size`, `chainInd_pcr_deg2_linear_size`, `buss_pitassi_chainInd_ns_log_degree_ub`, `reversiblePebble_bound`, `ChainIndNSDesign`, `chainInd_ns_log_degree_lb`, `buss_pitassi_chainInd_tight_theta_log_separation` | `[propext, Classical.choice, Quot.sound]`; `362/375` computable |
+| Thm. 16.2 (BCIP all-field exponential `AlgNS_F ⊊_p PC_F ≤_p PCR_F` & phase-transition Atlas) | `BCIPPebblingNSVsPCExponentialSep.lean`, `StaticVsDynamicAlgebraicAtlas.lean` | `pebCNF`, `pyrPeb_revPeb_lower_bound`, `pyrLiftCNF`, `pyrLiftCNF_ns_linear_deg_lb`, `pyrLiftCNF_ns_exp_size_lb`, `pyrLiftCNF_pc_deg6_poly_size`, `algNS_strictly_p_dominated_by_pc_all_fields`, `chainInd_static_vs_dynamic_summary`, `bcip_static_vs_dynamic_algebraic_sep`, `master_static_vs_dynamic_algebraic_atlas` | `[propext, Classical.choice, Quot.sound]`; `Atlas` `100%` computable (`nc=0`); `428/442` comp. in `BCIP*` |
+| Sec. 17.1 & Thm. 17.1 (Monic affine shift, char-$0$ multiplicity elim., & multivariate Hensel lifting) | `MonicShiftAndMultiplicityElimCore.lean`, `MultivariateHenselFactorLifting.lean` | `monicShiftHom`, `exists_coprime_eval_point`, `unpreprocessFactorCircuit`, `monic_shift_and_multiplicity_elim`, `monic_shift_coprime_elim`, `henselFactorGateBound`, `hensel_monic_factor_circuit` | `[propext, Classical.choice, Quot.sound]`; `356/372` computable |
+| Thm. 17.2 (Kaltofen–CKS factor circuits, $\VP$ power-root closure, Frobenius barrier, HSG, & Atlas) | `KaltofenVPFactorClosureTheorem.lean`, `AlgebraicFactorClosureAtlas.lean` | `kaltofen_irreducible_factor_circuit`, `kaltofen_factor_circuit`, `kaltofen_factor_circuit_of_pow_dvd`, `kaltofen_inVP_of_dvd_zeroPreserving`, `kaltofen_inVP_pow_const_iff`, `permanent_pow_inVP_iff_permanent_inVP`, `frobenius_linear_power_collapse`, `kaltofen_factor_with_gradient`, `kaltofenFactoringBound`, `kaltofen_algNW_hardness_to_hittingSet`, `permanent_pow_and_kabanets_impagliazzo_atlas`, `kaltofen_vp_factor_closure_atlas` | `[propext, Classical.choice, Quot.sound]`; `153/154` & `93/95` computable |
 
-## Audited Module Totals (`https://github.com/joshlf/pnp@1730e95`)
+## Audited Module Totals (`https://github.com/joshlf/pnp@c1617b0`)
 
 | Module (`PNP/`) | LoC | Decls | `#[]` | C-Free | Choice | Comp. | Noncomp. |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -71,12 +82,12 @@ Every definition, theorem, and claim in `main.tex` maps 1-to-1 to verified Lean 
 | `PartialDerivMatrixRankBounds` | 920 | 89 | 0 | 11 | 78 | 85 | 4 |
 | `RazPermanentDeterminantMultilinearLB` | 1,872 | 323 | 11 | 175 | 148 | 322 | 1 |
 | `MultilinearCircuitVsFormulaAtlas` | 2,103 | 410 | 56 | 208 | 202 | 407 | 3 |
-| `VSBRDepthReductionCore` | 2,414 | 541 | 209 | 439 | 102 | 536 | 5 |
+| `VSBRDepthReductionCore` | 2,414 | 548 | 214 | 445 | 103 | 543 | 5 |
 | `VSBRFrontierDecomp` | 2,114 | 254 | 28 | 96 | 158 | 247 | 7 |
 | `VSBRBalancedCompilation` | 2,403 | 448 | 128 | 312 | 136 | 440 | 8 |
 | `VSBRMainTheorem` | 1,493 | 241 | 24 | 188 | 53 | 241 | 0 |
-| `AgrawalVinayTavenasDepth4Chasm` | 2,293 | 427 | 174 | 373 | 54 | 423 | 4 |
-| `GKKSFischerDepth3Chasm` | 3,407 | 387 | 35 | 137 | 250 | 358 | 29 |
+| `AgrawalVinayTavenasDepth4Chasm` | 2,292 | 427 | 174 | 373 | 54 | 423 | 4 |
+| `GKKSFischerDepth3Chasm` | 3,407 | 389 | 36 | 138 | 251 | 360 | 29 |
 | `AlgebraicChasmAndVPBarrierAtlas` | 382 | 4 | 0 | 0 | 4 | 4 | 0 |
 | `BoundaryExpanderKCNFCore` | 1,631 | 207 | 18 | 137 | 70 | 207 | 0 |
 | `BSWWidthSizeAndExpanderRes` | 1,320 | 166 | 51 | 128 | 38 | 163 | 3 |
@@ -93,7 +104,7 @@ Every definition, theorem, and claim in `main.tex` maps 1-to-1 to verified Lean 
 | `HardMatrixIdentitiesER` | 1,958 | 991 | 19 | 630 | 361 | 991 | 0 |
 | `HardMatrixIdentitiesIPSAndLA` | 3,014 | 1,266 | 39 | 714 | 552 | 1,266 | 0 |
 | `MatrixProofComplexityAtlas` | 491 | 26 | 0 | 4 | 22 | 26 | 0 |
-| `SchwartzZippelAndPITCore` | 1,414 | 302 | 58 | 214 | 88 | 301 | 1 |
+| `SchwartzZippelAndPITCore` | 1,414 | 311 | 66 | 222 | 89 | 310 | 1 |
 | `AlgebraicNisanWigdersonHSG` | 3,134 | 379 | 78 | 149 | 230 | 363 | 16 |
 | `ValiantPermanentSelfReduce` | 3,089 | 412 | 141 | 316 | 96 | 412 | 0 |
 | `ValiantPermanentAssembly` | 1,947 | 360 | 21 | 290 | 70 | 360 | 0 |
@@ -101,7 +112,7 @@ Every definition, theorem, and claim in `main.tex` maps 1-to-1 to verified Lean 
 | `KabanetsImpagliazzoWitnessIsolation` | 2,754 | 395 | 26 | 363 | 32 | 395 | 0 |
 | `KabanetsImpagliazzoPitUnSatCore` | 2,875 | 380 | 71 | 307 | 73 | 380 | 0 |
 | `KabanetsImpagliazzoPitVerifierCore` | 3,096 | 407 | 89 | 333 | 74 | 407 | 0 |
-| `KabanetsImpagliazzoPitStepCore` | 1,851 | 241 | 51 | 202 | 39 | 241 | 0 |
+| `KabanetsImpagliazzoPitStepCore` | 1,851 | 242 | 52 | 203 | 39 | 242 | 0 |
 | `KabanetsImpagliazzoPitVerifier` | 1,602 | 128 | 36 | 102 | 26 | 128 | 0 |
 | `KabanetsImpagliazzoShamirQBF` | 2,049 | 280 | 67 | 225 | 55 | 280 | 0 |
 | `KabanetsImpagliazzoShamirNEXP` | 2,778 | 173 | 31 | 146 | 27 | 173 | 0 |
@@ -110,12 +121,32 @@ Every definition, theorem, and claim in `main.tex` maps 1-to-1 to verified Lean 
 | `NonCommutativeFormulaAndABPCore` | 2,729 | 742 | 248 | 538 | 204 | 722 | 20 |
 | `RazShpilkaDeterministicNCPIT` | 1,891 | 331 | 123 | 209 | 122 | 330 | 1 |
 | `NonCommutativeFormulaIPSAndEFSim` | 2,512 | 593 | 121 | 270 | 323 | 593 | 0 |
-| `LiTzameretWangEquivalenceAtlasCore` | 2,803 | 1,097 | 326 | 656 | 441 | 1,041 | 56 |
+| `LiTzameretWangEquivalenceAtlasCore` | 2,802 | 1,097 | 326 | 656 | 441 | 1,041 | 56 |
 | `LiTzameretWangWireGrid` | 1,254 | 632 | 136 | 314 | 318 | 599 | 33 |
 | `LiTzameretWangEABP` | 1,067 | 367 | 71 | 315 | 52 | 365 | 2 |
 | `LiTzameretWangVerify` | 3,181 | 1,449 | 103 | 731 | 718 | 1,403 | 46 |
-| `LiTzameretWangCertVerify` | 2,411 | 1,220 | 102 | 627 | 593 | 1,190 | 30 |
-| `LiTzameretWangEABPBridge` | 3,419 | 1,840 | 88 | 582 | 1,258 | 1,801 | 39 |
-| `LiTzameretWangFormulaVerify` | 2,913 | 1,135 | 26 | 248 | 887 | 1,085 | 50 |
-| `LiTzameretWangEquivalenceAtlas` | 2,342 | 727 | 47 | 207 | 520 | 702 | 25 |
-| **Total (66 modules)** | **146,930** | **32,779** | **6,877** | **20,166** | **12,613** | **32,273** | **506** |
+| `LiTzameretWangCertVerify` | 2,323 | 1,207 | 103 | 641 | 566 | 1,174 | 33 |
+| `LiTzameretWangEABPBridge` | 3,278 | 1,669 | 89 | 602 | 1,067 | 1,631 | 38 |
+| `LiTzameretWangFormulaVerify` | 2,818 | 1,117 | 26 | 295 | 822 | 1,057 | 60 |
+| `LiTzameretWangEquivalenceAtlas` | 2,325 | 733 | 48 | 222 | 511 | 707 | 26 |
+| `ModularCountingPrinciplesCore` | 2,276 | 261 | 47 | 128 | 133 | 250 | 11 |
+| `BIKPPNullstellensatzDesignCore` | 1,564 | 218 | 11 | 43 | 175 | 206 | 12 |
+| `BIKPPNullstellensatzDesignLB` | 1,686 | 53 | 3 | 8 | 45 | 53 | 0 |
+| `BIKPPAllPrimeAlgebraicIncomparability` | 1,792 | 146 | 14 | 56 | 90 | 143 | 3 |
+| `AC0ModPFregeCountingCore` | 1,663 | 408 | 30 | 207 | 201 | 402 | 6 |
+| `CountMV0Independence` | 3,404 | 948 | 252 | 580 | 368 | 939 | 9 |
+| `AC0ModPFregeCountingSeparations` | 1,510 | 438 | 21 | 211 | 227 | 438 | 0 |
+| `ModularCountingProofComplexityAtlas` | 357 | 6 | 0 | 0 | 6 | 6 | 0 |
+| `BaurStrassenReverseGradientCore` | 2,140 | 533 | 294 | 444 | 89 | 528 | 5 |
+| `StrassenDegreeGeometrySuperlinearLB` | 3,495 | 333 | 30 | 186 | 147 | 316 | 17 |
+| `MorgensternBoundedCoeffLinearLB` | 1,275 | 191 | 73 | 146 | 45 | 191 | 0 |
+| `AlgebraicGradientAndSuperlinearAtlas` | 514 | 20 | 4 | 10 | 10 | 20 | 0 |
+| `NullstellensatzInductionBoundsCore` | 1,535 | 224 | 18 | 75 | 149 | 214 | 10 |
+| `NullstellensatzInductionDegreeLB` | 909 | 151 | 1 | 46 | 105 | 148 | 3 |
+| `BCIPPebblingNSVsPCExponentialSep` | 2,812 | 442 | 28 | 168 | 274 | 428 | 14 |
+| `StaticVsDynamicAlgebraicAtlas` | 432 | 53 | 14 | 42 | 11 | 53 | 0 |
+| `MonicShiftAndMultiplicityElimCore` | 1,879 | 132 | 21 | 34 | 98 | 126 | 6 |
+| `MultivariateHenselFactorLifting` | 2,256 | 240 | 59 | 102 | 138 | 230 | 10 |
+| `KaltofenVPFactorClosureTheorem` | 1,099 | 154 | 34 | 110 | 44 | 153 | 1 |
+| `AlgebraicFactorClosureAtlas` | 801 | 95 | 28 | 66 | 29 | 93 | 2 |
+| **Total (86 modules)** | **179,986** | **37,648** | **7,877** | **22,940** | **14,708** | **37,020** | **628** |

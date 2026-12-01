@@ -1,8 +1,8 @@
-# Algebraic Proof Complexity, Expander PCR, Matrix Identities, Multilinear Bounds, Depth Chasms, Non-Commutative IPS, and PIT Lower Bounds in Lean 4
+# Algebraic Proof Complexity, Modular Counting, Superlinear Circuit Bounds, Polynomial Factoring, Depth Chasms, Matrix Identities, Non-Commutative IPS, and PIT Lower Bounds in Lean 4
 
 - **Target Venues:** ITP / CPP / LICS / CCC / ECCC
 - **Author:** Josh Liebow-Feeser (`hello@joshlf.com`)
-- **Primary Lean 4 Modules (Published in `joshlf/pnp` at `1730e95`, Lean `v4.34.0`):**
+- **Primary Lean 4 Modules (Published in `joshlf/pnp` at `c1617b0`, Lean `v4.34.0`):**
   - `PNP/IdealProofSystemCore.lean` (`3,299` LoC)
   - `PNP/IdealProofSystemSimulations.lean` (`3,312` LoC)
   - `PNP/IdealProofSystemAndValiant.lean` (`2,820` LoC)
@@ -26,7 +26,7 @@
   - `PNP/VSBRFrontierDecomp.lean` (`2,114` LoC)
   - `PNP/VSBRBalancedCompilation.lean` (`2,403` LoC)
   - `PNP/VSBRMainTheorem.lean` (`1,493` LoC)
-  - `PNP/AgrawalVinayTavenasDepth4Chasm.lean` (`2,293` LoC)
+  - `PNP/AgrawalVinayTavenasDepth4Chasm.lean` (`2,292` LoC)
   - `PNP/GKKSFischerDepth3Chasm.lean` (`3,407` LoC)
   - `PNP/AlgebraicChasmAndVPBarrierAtlas.lean` (`382` LoC)
   - `PNP/BoundaryExpanderKCNFCore.lean` (`1,631` LoC)
@@ -61,14 +61,34 @@
   - `PNP/NonCommutativeFormulaAndABPCore.lean` (`2,729` LoC)
   - `PNP/RazShpilkaDeterministicNCPIT.lean` (`1,891` LoC)
   - `PNP/NonCommutativeFormulaIPSAndEFSim.lean` (`2,512` LoC)
-  - `PNP/LiTzameretWangEquivalenceAtlasCore.lean` (`2,803` LoC)
+  - `PNP/LiTzameretWangEquivalenceAtlasCore.lean` (`2,802` LoC)
   - `PNP/LiTzameretWangWireGrid.lean` (`1,254` LoC)
   - `PNP/LiTzameretWangEABP.lean` (`1,067` LoC)
   - `PNP/LiTzameretWangVerify.lean` (`3,181` LoC)
-  - `PNP/LiTzameretWangCertVerify.lean` (`2,411` LoC)
-  - `PNP/LiTzameretWangEABPBridge.lean` (`3,419` LoC)
-  - `PNP/LiTzameretWangFormulaVerify.lean` (`2,913` LoC)
-  - `PNP/LiTzameretWangEquivalenceAtlas.lean` (`2,342` LoC)
+  - `PNP/LiTzameretWangCertVerify.lean` (`2,323` LoC)
+  - `PNP/LiTzameretWangEABPBridge.lean` (`3,278` LoC)
+  - `PNP/LiTzameretWangFormulaVerify.lean` (`2,818` LoC)
+  - `PNP/LiTzameretWangEquivalenceAtlas.lean` (`2,325` LoC)
+  - `PNP/ModularCountingPrinciplesCore.lean` (`2,276` LoC)
+  - `PNP/BIKPPNullstellensatzDesignCore.lean` (`1,564` LoC)
+  - `PNP/BIKPPNullstellensatzDesignLB.lean` (`1,686` LoC)
+  - `PNP/BIKPPAllPrimeAlgebraicIncomparability.lean` (`1,792` LoC)
+  - `PNP/AC0ModPFregeCountingCore.lean` (`1,663` LoC)
+  - `PNP/CountMV0Independence.lean` (`3,404` LoC)
+  - `PNP/AC0ModPFregeCountingSeparations.lean` (`1,510` LoC)
+  - `PNP/ModularCountingProofComplexityAtlas.lean` (`357` LoC)
+  - `PNP/BaurStrassenReverseGradientCore.lean` (`2,140` LoC)
+  - `PNP/StrassenDegreeGeometrySuperlinearLB.lean` (`3,495` LoC)
+  - `PNP/MorgensternBoundedCoeffLinearLB.lean` (`1,275` LoC)
+  - `PNP/AlgebraicGradientAndSuperlinearAtlas.lean` (`514` LoC)
+  - `PNP/NullstellensatzInductionBoundsCore.lean` (`1,535` LoC)
+  - `PNP/NullstellensatzInductionDegreeLB.lean` (`909` LoC)
+  - `PNP/BCIPPebblingNSVsPCExponentialSep.lean` (`2,812` LoC)
+  - `PNP/StaticVsDynamicAlgebraicAtlas.lean` (`432` LoC)
+  - `PNP/MonicShiftAndMultiplicityElimCore.lean` (`1,879` LoC)
+  - `PNP/MultivariateHenselFactorLifting.lean` (`2,256` LoC)
+  - `PNP/KaltofenVPFactorClosureTheorem.lean` (`1,099` LoC)
+  - `PNP/AlgebraicFactorClosureAtlas.lean` (`801` LoC)
 
 *Authored by an AI agent acting on joshlf's behalf.*
 
@@ -88,7 +108,7 @@ From the root of the Lean repository (`https://github.com/joshlf/pnp`):
 ./scripts/check.sh
 ```
 
-See [`ARTIFACT_MAP.md`](ARTIFACT_MAP.md) for the exact 1-to-1 correspondence between definitions, theorems, and Lean declarations across all sixty-six modules (`146,930` LoC, `32,779` audited declarations [`16,347` exported], `20,166` choice-free [`61.5%`], `32,273` computable [`98.46%`], `506` noncomputable, `0` `sorry`s, `0` custom axioms).
+See [`ARTIFACT_MAP.md`](ARTIFACT_MAP.md) for the exact 1-to-1 correspondence between definitions, theorems, and Lean declarations across all eighty-six modules (`179,986` LoC, `37,648` audited declarations [`18,526` exported], `22,940` choice-free [`60.9%`], `37,020` computable [`98.33%`], `628` noncomputable, `0` `sorry`s, `0` custom axioms).
 
 ## Disclosure of AI Assistance
 
