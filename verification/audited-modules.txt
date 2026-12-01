@@ -476,6 +476,7 @@ PNP.IndexedBoolReaderPhysical
 PNP.IndexedBoolReaderPosition
 PNP.IndexedBoolReaderRestore
 PNP.IndexedBoolReaderRestoreConfinement
+PNP.InteractiveAndProbabilisticProofAtlas
 PNP.IntuitionisticFregeAndExtCore
 PNP.IntuitionisticFregeLowerBounds
 PNP.IntuitionisticVsClassicalFregeSeparation
@@ -516,6 +517,7 @@ PNP.LiTzameretWangEquivalenceAtlasCore
 PNP.LiTzameretWangFormulaVerify
 PNP.LiTzameretWangVerify
 PNP.LiTzameretWangWireGrid
+PNP.LiarGameLowerBoundsAndSpeedups
 PNP.LiftAndProjectGrandAtlas
 PNP.LightLinearLogicBound
 PNP.LightLinearLogicComplete
@@ -544,6 +546,7 @@ PNP.MaltsevLinearCSPLowerBounds
 PNP.MaltsevLinearCSPSeparations
 PNP.MaltsevLinearCSPSeparationsCore
 PNP.MatrixProofComplexityAtlas
+PNP.MerlinArthurProofSystemsAndCollapse
 PNP.MinskyPartrec
 PNP.ModularBoundedArithCore
 PNP.ModularBoundedArithSeparations
@@ -709,6 +712,7 @@ PNP.ProofAutomatabilityAlgorithmsAtlas
 PNP.ProofAutomatabilityCore
 PNP.ProofComplexityGenerators
 PNP.ProofComplexityGeneratorsCore
+PNP.PropositionalLiarGamesCore
 PNP.PropositionalRamseyCore
 PNP.PudlakCuttingPlanesLowerBound
 PNP.PudlakFiniteConsistencyBounds

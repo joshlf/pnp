@@ -477,6 +477,7 @@ import PNP.IndexedBoolReaderPhysical
 import PNP.IndexedBoolReaderPosition
 import PNP.IndexedBoolReaderRestore
 import PNP.IndexedBoolReaderRestoreConfinement
+import PNP.InteractiveAndProbabilisticProofAtlas
 import PNP.IntuitionisticFregeAndExtCore
 import PNP.IntuitionisticFregeLowerBounds
 import PNP.IntuitionisticVsClassicalFregeSeparation
@@ -517,6 +518,7 @@ import PNP.LiTzameretWangEquivalenceAtlasCore
 import PNP.LiTzameretWangFormulaVerify
 import PNP.LiTzameretWangVerify
 import PNP.LiTzameretWangWireGrid
+import PNP.LiarGameLowerBoundsAndSpeedups
 import PNP.LiftAndProjectGrandAtlas
 import PNP.LightLinearLogicBound
 import PNP.LightLinearLogicComplete
@@ -545,6 +547,7 @@ import PNP.MaltsevLinearCSPLowerBounds
 import PNP.MaltsevLinearCSPSeparations
 import PNP.MaltsevLinearCSPSeparationsCore
 import PNP.MatrixProofComplexityAtlas
+import PNP.MerlinArthurProofSystemsAndCollapse
 import PNP.MinskyPartrec
 import PNP.ModularBoundedArithCore
 import PNP.ModularBoundedArithSeparations
@@ -710,6 +713,7 @@ import PNP.ProofAutomatabilityAlgorithmsAtlas
 import PNP.ProofAutomatabilityCore
 import PNP.ProofComplexityGenerators
 import PNP.ProofComplexityGeneratorsCore
+import PNP.PropositionalLiarGamesCore
 import PNP.PropositionalRamseyCore
 import PNP.PudlakCuttingPlanesLowerBound
 import PNP.PudlakFiniteConsistencyBounds

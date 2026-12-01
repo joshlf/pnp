@@ -1,22 +1,11 @@
-ℹ [4475/4514] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [4508/4552] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
   [apply] rwa [upd_ne _ _ rfl]
-✔ [4533/4550] Built PNP.ParityGameUPCoUPAndWitnessing (5.2s)
-✔ [4534/4550] Built PNP.GameInductionAndKTurnSearchCore (11s)
-✔ [4535/4550] Built PNP.VNC1ToFregeV0 (13s)
-✔ [4536/4550] Built PNP.VNC1ToFregeV0Ext (18s)
-✔ [4537/4550] Built PNP.SkelleyThapenGIHierarchyBounds (31s)
-✔ [4538/4550] Built PNP.SubPSPACEGameHierarchyAtlas (3.3s)
-✔ [4539/4550] Built PNP.VNC1ToFregeTranslation (16s)
-✔ [4540/4550] Built PNP.FormulaEvalAndNC1Atlas (4.7s)
-✔ [4541/4550] Built PNP.VNC1FregeReflectionCore (8.9s)
-✔ [4542/4550] Built PNP.TC0SizeHierarchyAndBarrierBridge (15s)
-✔ [4543/4550] Built PNP.VNC1FregeReflection (15s)
-✔ [4544/4550] Built PNP.TC0AmplificationAndFrontierAtlas (3.0s)
-✔ [4545/4550] Built PNP.VNC1FregeReflectionProof (58s)
-✔ [4546/4550] Built PNP.VNC1FregeReflectionTheorem (48s)
-✔ [4547/4550] Built PNP.VTC0AndVNC1FregeReflection (11s)
-✔ [4548/4550] Built PNP (5.1s)
-ℹ [4549/4550] Built PNP.AxiomAudit (240s)
-info: PNP/AxiomAudit.lean:1092:0: AXIOM_AUDIT_OK declarations=458228 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (4550 jobs).
+✔ [4548/4554] Built PNP.PropositionalLiarGamesCore (12s)
+✔ [4549/4554] Built PNP.MerlinArthurProofSystemsAndCollapse (15s)
+✔ [4550/4554] Built PNP.LiarGameLowerBoundsAndSpeedups (7.6s)
+✔ [4551/4554] Built PNP.InteractiveAndProbabilisticProofAtlas (4.3s)
+✔ [4552/4554] Built PNP (4.5s)
+ℹ [4553/4554] Built PNP.AxiomAudit (244s)
+info: PNP/AxiomAudit.lean:1096:0: AXIOM_AUDIT_OK declarations=459676 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (4554 jobs).
