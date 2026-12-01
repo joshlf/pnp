@@ -40,6 +40,7 @@ PNP.AlgebraicProofSimulations
 PNP.AlgebraicProofVerifiers
 PNP.AlgebraicVsSemiAlgebraicSpaceAtlas
 PNP.AlgebrizationBarrier
+PNP.AlogtimeAndBFVPCore
 PNP.AnnotatedHeytingChecker
 PNP.AnnotatedLJChecker
 PNP.ArithmeticApplication
@@ -83,6 +84,7 @@ PNP.AtseriasHakoniemiSizeDegree
 PNP.AuditSupport
 PNP.AvoidAndIntuitionisticBounds
 PNP.BBR94Mod6DegreeUpperBound
+PNP.BFVPNC1Completeness
 PNP.BSWWidthBoundedResAutomator
 PNP.BSWWidthSizeAndExpanderRes
 PNP.BellantoniCookFPCharacterization
@@ -229,6 +231,7 @@ PNP.BoundedLinearLogicSubjectReduction
 PNP.BoundedLinearLogicTokens
 PNP.BoundedTranslation
 PNP.BoundedWitnessSearch
+PNP.BussFormulaPebblingCore
 PNP.BussFregePHPCountingCore
 PNP.BussFregePHPPolyProof
 PNP.BussPudlakFregeGameEquiv
@@ -363,6 +366,7 @@ PNP.FiniteSearch
 PNP.FiniteTableMachine
 PNP.FiniteTesting
 PNP.FirstOrderTreeVsDAGResolutionAtlas
+PNP.FormulaEvalAndNC1Atlas
 PNP.FramedCallCandidate
 PNP.FramedCallLayout
 PNP.FramedCallTableFacts

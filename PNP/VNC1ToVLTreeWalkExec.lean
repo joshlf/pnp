@@ -6,10 +6,8 @@ import PNP.VNC1ToVLTreeWalkCore
 
 /-!
 # `VNC¹ ⊆ VL` Phase 2b: Multi-Job Iterative `BFV` Tree-Walk `DFS` Executor
-
 This module completes the multi-job iterative tree-walk evaluation engine (`vl_bfv_dfs`) inside
 Cook–Nguyen's `VL` (`VLProof = CookNguyenProof .vl`) atop `PNP.VNC1ToVLTreeWalkCore`:
-
 1. **Upward Child-Return Decomposition & Step (`dfsCube`, `dfsUpDecompForm`, `dfsUpAt`):**
    Unpacks child scale `s = 8 * s₀`, child index `c < 8` (`p = c * s₀ + p₀`), and value stack
    `vs = oldMask * s₀^3 + anc`, advancing to sibling `c + 1` when `c < 6` and popping via
@@ -24,16 +22,17 @@ namespace PNP.VLVNLSecondOrder
 
 open PNP.ParisWilkieAC0FregeIndependence
 open PNP.SecondOrderBoundedArith
-
 private theorem v0MemNil {P : SigmaB0Form → Prop} : ∀ φ ∈ ([] : List SigmaB0Form), P φ :=
   fun _ h => nomatch h
 private theorem v0MemCons {a : SigmaB0Form} {l : List SigmaB0Form} {P : SigmaB0Form → Prop}
     (ha : P a) (hl : ∀ φ ∈ l, P φ) : ∀ φ ∈ a :: l, P φ :=
-  fun _ h => match h with | .head _ => ha | .tail _ h' => hl _ h'
+  List.forall_mem_cons.mpr ⟨ha, hl⟩
+private theorem v0MemSing {a : SigmaB0Form} {Γ : List SigmaB0Form} (h : a ∈ Γ) :
+    ∀ φ ∈ [a], φ ∈ Γ :=
+  fun _ hx => List.mem_singleton.mp hx ▸ h
 private theorem v0InHead {a : SigmaB0Form} {l : List SigmaB0Form} : a ∈ a :: l := .head l
 private theorem v0InTail {x b : SigmaB0Form} {l : List SigmaB0Form} (h : x ∈ l) : x ∈ b :: l :=
   .tail b h
-
 local macro "v0step" : tactic => `(tactic| (first
   | rfl
   | exact v0InHead
@@ -59,28 +58,175 @@ local macro "v0m" : tactic => `(tactic| (
   all_goals (try intro _ _)
   v0step6; v0step6; v0step6; v0step6; v0step6; v0step6; v0step6; v0step6; v0step6))
 local macro "v0in" : tactic => `(tactic| repeat first | exact .head _ | assumption | refine .tail _ ?_)
-
 private theorem evalLen_numConst (k : Nat) (ρ L : Nat → Nat) :
     (numConst k).evalLen ρ L = k := by
   induction k with
   | zero => rfl
   | succ _ _ => simp
-
 private theorem maxVar_numConst (k : Nat) : (numConst k).maxVar = 0 := by
   induction k with
   | zero => rfl
   | succ _ _ => simp
-
+private theorem le_max2L {a b c : Nat} (h : a ≤ b) : a ≤ max b c := Nat.le_trans h (Nat.le_max_left _ _)
+private theorem le_max2R {a b c : Nat} (h : a ≤ c) : a ≤ max b c := Nat.le_trans h (Nat.le_max_right _ _)
+private theorem mL0 {a b : Nat} : a ≤ max a b := Nat.le_max_left _ _
+private theorem mR0 {a b : Nat} : b ≤ max a b := Nat.le_max_right _ _
+private theorem mR1L {a b c : Nat} : b ≤ max a (max b c) := le_max2R mL0
+private theorem mR2L {a b c d : Nat} : c ≤ max a (max b (max c d)) := le_max2R mR1L
+private theorem mR3L {a b c d e : Nat} : d ≤ max a (max b (max c (max d e))) := le_max2R mR2L
+private theorem mR4L {a b c d e f : Nat} : e ≤ max a (max b (max c (max d (max e f)))) := le_max2R mR3L
+private theorem mR5L {a b c d e f g : Nat} : f ≤ max a (max b (max c (max d (max e (max f g))))) := le_max2R mR4L
+private theorem mR6L {a b c d e f g h : Nat} :
+    g ≤ max a (max b (max c (max d (max e (max f (max g h)))))) := le_max2R mR5L
+private theorem mR7L {a b c d e f g h i : Nat} :
+    h ≤ max a (max b (max c (max d (max e (max f (max g (max h i))))))) := le_max2R mR6L
+private theorem mR7R {a b c d e f g h i : Nat} :
+    i ≤ max a (max b (max c (max d (max e (max f (max g (max h i))))))) :=
+  le_max2R (le_max2R (le_max2R (le_max2R (le_max2R (le_max2R (le_max2R mR0))))))
+private theorem mh {α} {x : α} {l : List α} : x ∈ x :: l := .head _
+private theorem mt1 {α} {x a : α} {l : List α} (h : x ∈ l) : x ∈ a :: l := .tail _ h
+private theorem mt2 {α} {x a b : α} {l : List α} (h : x ∈ l) : x ∈ a :: b :: l := mt1 (mt1 h)
+private theorem mt4 {α} {x a b c d : α} {l : List α} (h : x ∈ l) : x ∈ a :: b :: c :: d :: l := mt2 (mt2 h)
+private theorem mt8 {α} {x a b c d e f g i : α} {l : List α} (h : x ∈ l) :
+    x ∈ a :: b :: c :: d :: e :: f :: g :: i :: l := mt4 (mt4 h)
+private theorem m1 {α} {a x : α} {l : List α} : x ∈ a :: x :: l := mt1 mh
+private theorem m2 {α} {a b x : α} {l : List α} : x ∈ a :: b :: x :: l := mt2 mh
+private theorem m3 {α} {a b c x : α} {l : List α} : x ∈ a :: b :: c :: x :: l := mt2 m1
+private theorem m4 {α} {a b c d x : α} {l : List α} : x ∈ a :: b :: c :: d :: x :: l := mt4 mh
+private theorem m5 {α} {a b c d e x : α} {l : List α} : x ∈ a :: b :: c :: d :: e :: x :: l := mt4 m1
+private theorem m6 {α} {a b c d e f x : α} {l : List α} : x ∈ a :: b :: c :: d :: e :: f :: x :: l := mt4 m2
+private theorem m7 {α} {a b c d e f g x : α} {l : List α} :
+    x ∈ a :: b :: c :: d :: e :: f :: g :: x :: l := mt4 m3
+private theorem m8 {α} {a b c d e f g i x : α} {l : List α} :
+    x ∈ a :: b :: c :: d :: e :: f :: g :: i :: x :: l := mt8 mh
+private theorem mc2 {a b : SigmaB0Form} {xs ys : List SigmaB0Form} (ha : a ∈ ys) (hb : b ∈ ys)
+    (hr : ∀ x ∈ xs, x ∈ ys) : ∀ x ∈ a :: b :: xs, x ∈ ys := v0MemCons ha (v0MemCons hb hr)
+private theorem mc3 {a b c : SigmaB0Form} {xs ys : List SigmaB0Form} (ha : a ∈ ys) (hb : b ∈ ys)
+    (hc : c ∈ ys) (hr : ∀ x ∈ xs, x ∈ ys) : ∀ x ∈ a :: b :: c :: xs, x ∈ ys := v0MemCons ha (mc2 hb hc hr)
+private theorem mc4 {a b c d : SigmaB0Form} {xs ys : List SigmaB0Form} (ha : a ∈ ys) (hb : b ∈ ys)
+    (hc : c ∈ ys) (hd : d ∈ ys) (hr : ∀ x ∈ xs, x ∈ ys) : ∀ x ∈ a :: b :: c :: d :: xs, x ∈ ys :=
+  v0MemCons ha (mc3 hb hc hd hr)
+private theorem cgEnv {C : List SigmaB0Form} {s₁ s₂ sc₁ sc₂ : Nat → NumTerm} {t₁ t₂ : NumTerm}
+    {b₁ b₂ : Nat} (r1 : ∀ t, t.maxVar ≤ b₁ → ∀ ρ L, evalSub sc₁ ρ L t = evalSub s₁ ρ L t)
+    (r2 : ∀ t, t.maxVar ≤ b₂ → ∀ ρ L, evalSub sc₂ ρ L t = evalSub s₂ ρ L t)
+    (h1 : t₁.maxVar ≤ b₁) (h2 : t₂.maxVar ≤ b₂)
+    (ht : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L t₁ = evalSub s₂ ρ L t₂) :
+    ∀ ρ L, satArithList C ρ L → evalSub sc₁ ρ L t₁ = evalSub sc₂ ρ L t₂ := fun ρ L hC =>
+  (r1 t₁ h1 ρ L).trans ((ht ρ L hC).trans (r2 t₂ h2 ρ L).symm)
+private theorem cgSpec {C : List SigmaB0Form} {s₁ s₂ sc₁ sc₂ : Nat → NumTerm} {B b₁ b₂ : Nat}
+    (hs1 : ∀ z ≤ b₁, sc₁ z = s₁ z) (hs2 : ∀ z ≤ b₂, sc₂ z = s₂ z) (hB1 : B ≤ b₁) (hB2 : B ≤ b₂)
+    (hSpec : ∀ y ≤ B, ∀ ρ L, satArithList C ρ L → (s₁ y).evalLen ρ L = (s₂ y).evalLen ρ L) :
+    ∀ y ≤ B, ∀ ρ L, satArithList C ρ L → (sc₁ y).evalLen ρ L = (sc₂ y).evalLen ρ L := fun y hy ρ L hC =>
+  (congrArg (fun u => u.evalLen ρ L) (hs1 y (Nat.le_trans hy hB1))).trans
+    ((hSpec y hy ρ L hC).trans (congrArg (fun u => u.evalLen ρ L) (hs2 y (Nat.le_trans hy hB2))).symm)
+private theorem iffLt {a₁ a₂ b₁ b₂ : Nat} (ha : a₁ = a₂) (hb : b₁ = b₂) : (a₁ < b₁) ↔ (a₂ < b₂) := ha ▸ hb ▸ .rfl
+private theorem iffLe {a₁ a₂ b₁ b₂ : Nat} (ha : a₁ = a₂) (hb : b₁ = b₂) : (a₁ ≤ b₁) ↔ (a₂ ≤ b₂) := ha ▸ hb ▸ .rfl
+private theorem iffEq {a₁ a₂ b₁ b₂ : Nat} (ha : a₁ = a₂) (hb : b₁ = b₂) : (a₁ = b₁) ↔ (a₂ = b₂) := ha ▸ hb ▸ .rfl
+private theorem cNum (k : Nat) (s₁ s₂ : Nat → NumTerm) (ρ L : Nat → Nat) :
+    evalSub s₁ ρ L (numConst k) = evalSub s₂ ρ L (numConst k) :=
+  (evalLen_numConst k _ L).trans (evalLen_numConst k _ L).symm
+private theorem subEq {C : List SigmaB0Form} {s : Nat → NumTerm} {t : NumTerm} :
+    ∀ ρ L, satArithList C ρ L → evalSub s ρ L t = evalSub s ρ L t := fun _ _ _ => rfl
+private theorem specEq {C : List SigmaB0Form} {s : Nat → NumTerm} {B : Nat} :
+    ∀ y ≤ B, ∀ ρ L, satArithList C ρ L → (s y).evalLen ρ L = (s y).evalLen ρ L := fun _ _ _ _ _ => rfl
+private theorem ne_of_lt_succ_le {a b : Nat} (h : a ≤ b) : a ≠ b + 1 :=
+  Nat.ne_of_lt (Nat.lt_succ_of_le h)
+private theorem evalSub_upd_ne {sub : Nat → NumTerm} {v : Nat} {sv t : NumTerm}
+    (h : t.maxVar < v) (ρ L : Nat → Nat) :
+    evalSub (updateEnv sub v sv) ρ L t = evalSub sub ρ L t :=
+  evalSub_congr_maxVar _ sub ρ L t fun _ hz => by
+    rw [updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hz h))]
+private theorem upd2Eq {C : List SigmaB0Form} {s₁ s₂ : Nat → NumTerm} {v₁ v₂ : Nat}
+    {sv₁ sv₂ t₁ t₂ : NumTerm} (h1 : t₁.maxVar < v₁) (h2 : t₂.maxVar < v₂)
+    (h : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L t₁ = evalSub s₂ ρ L t₂) :
+    ∀ ρ L, satArithList C ρ L →
+      evalSub (updateEnv s₁ v₁ sv₁) ρ L t₁ = evalSub (updateEnv s₂ v₂ sv₂) ρ L t₂ := fun ρ L hC => by
+  rw [evalSub_upd_ne h1, evalSub_upd_ne h2]; exact h ρ L hC
+private theorem evalSub_upd2_ne {sub : Nat → NumTerm} {v₁ v₂ : Nat} {s₁ s₂ t : NumTerm}
+    (h1 : t.maxVar < v₁) (h2 : t.maxVar < v₂) (ρ L : Nat → Nat) :
+    evalSub (updateEnv (updateEnv sub v₁ s₁) v₂ s₂) ρ L t = evalSub sub ρ L t :=
+  evalSub_congr_maxVar _ sub ρ L t fun _ hz => by
+    rw [updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hz h2)),
+        updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hz h1))]
+private theorem evalSub_congr_env {s₁ s₂ : Nat → NumTerm} {b : Nat}
+    (h : ∀ z ≤ b, s₁ z = s₂ z) (t : NumTerm) (ht : t.maxVar ≤ b) (ρ L : Nat → Nat) :
+    evalSub s₁ ρ L t = evalSub s₂ ρ L t :=
+  evalSub_congr_maxVar s₁ s₂ ρ L t fun z hz => congrArg (fun u => u.evalLen ρ L) (h z (Nat.le_trans hz ht))
+private theorem sat_eq_refl (t : NumTerm) (ρ L : Nat → Nat) :
+    satArithAtom ρ L (.eq t t) = true := by
+  simp [satArithAtom]
+private theorem sat_lt_or_ge (a b : NumTerm) (ρ L : Nat → Nat) :
+    satArithAtom ρ L (.lt a b) = true ∨ satArithAtom ρ L (.le b a) = true := by
+  simp only [satArithAtom]
+  exact (Nat.lt_or_ge (a.evalLen ρ L) (b.evalLen ρ L)).imp decide_eq_true decide_eq_true
+private theorem sat_le_or_gt (a b : NumTerm) (ρ L : Nat → Nat) :
+    satArithAtom ρ L (.le a b) = true ∨ satArithAtom ρ L (.lt b a) = true := by
+  simp only [satArithAtom]
+  exact (Nat.lt_or_ge (b.evalLen ρ L) (a.evalLen ρ L)).symm.imp decide_eq_true decide_eq_true
+private theorem sat_eq_zero_or_pos (a : NumTerm) (ρ L : Nat → Nat) :
+    satArithAtom ρ L (.eq a .zero) = true ∨ satArithAtom ρ L (.lt .zero a) = true := by
+  simp only [satArithAtom, NumTerm.evalLen]
+  exact (Nat.eq_zero_or_pos (a.evalLen ρ L)).imp decide_eq_true decide_eq_true
+private theorem sat_lt_not_le (a b : NumTerm) (ρ L : Nat → Nat)
+    (h1 : satArithAtomP ρ L (.lt a b)) (h2 : satArithAtomP ρ L (.le b a)) : False :=
+  Nat.not_le_of_lt h1 h2
+private theorem sat_eq_zero_not_pos (a : NumTerm) (ρ L : Nat → Nat)
+    (h1 : satArithAtomP ρ L (.eq a .zero)) (h2 : satArithAtomP ρ L (.lt .zero a)) : False := by
+  dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2; omega
+private theorem sat_eq_symm (a b : NumTerm) (ρ L : Nat → Nat)
+    (h : satArithAtomP ρ L (.eq a b)) : satArithAtomP ρ L (.eq b a) := h.symm
+private theorem sat_eq_trans_r (a b c : NumTerm) (ρ L : Nat → Nat)
+    (h1 : satArithAtomP ρ L (.eq a c)) (h2 : satArithAtomP ρ L (.eq b c)) :
+    satArithAtomP ρ L (.eq a b) := h1.trans h2.symm
+private theorem sat_eq_lt (a b c : NumTerm) (ρ L : Nat → Nat)
+    (h1 : satArithAtomP ρ L (.eq a b)) (h2 : satArithAtomP ρ L (.lt b c)) :
+    satArithAtomP ρ L (.lt a c) := by
+  dsimp only [satArithAtomP] at h1 h2 ⊢
+  rw [h1]
+  exact h2
+private theorem sat_lt_trans (a b c : NumTerm) (ρ L : Nat → Nat)
+    (h1 : satArithAtomP ρ L (.lt a b)) (h2 : satArithAtomP ρ L (.lt b c)) :
+    satArithAtomP ρ L (.lt a c) := Nat.lt_trans h1 h2
+private def v0Ax {Γ Δ : List SigmaB0Form} (φ : SigmaB0Form) (h1 : φ ∈ Γ) (h2 : φ ∈ Δ) :
+    V0ExtProof Γ Δ :=
+  v0W (.ax φ) (v0MemSing h1) (v0MemSing h2)
+private def v0EqRefl {Γ : List SigmaB0Form} (t : NumTerm) : V0ExtProof Γ [.eq t t] :=
+  v0WL (v0ArithTrue (.eq t t) rfl (sat_eq_refl t)) v0MemNil
+private def v0OrLtLe {Γ Δ : List SigmaB0Form} (a b : NumTerm)
+    (h1 : V0ExtProof (.lt a b :: Γ) Δ) (h2 : V0ExtProof (.le b a :: Γ) Δ) : V0ExtProof Γ Δ :=
+  v0ArithOr (.lt a b) (.le b a) rfl rfl (sat_lt_or_ge a b) h1 h2
+private def v0OrLeLt {Γ Δ : List SigmaB0Form} (a b : NumTerm)
+    (h1 : V0ExtProof (.le a b :: Γ) Δ) (h2 : V0ExtProof (.lt b a :: Γ) Δ) : V0ExtProof Γ Δ :=
+  v0ArithOr (.le a b) (.lt b a) rfl rfl (sat_le_or_gt a b) h1 h2
+private def v0OrEqZeroPos {Γ Δ : List SigmaB0Form} (a : NumTerm)
+    (h1 : V0ExtProof (.eq a .zero :: Γ) Δ) (h2 : V0ExtProof (.lt .zero a :: Γ) Δ) :
+    V0ExtProof Γ Δ :=
+  v0ArithOr (.eq a .zero) (.lt .zero a) rfl rfl (sat_eq_zero_or_pos a) h1 h2
+private def v0BotLtLe {Γ Δ : List SigmaB0Form} (a b : NumTerm) (h1 : .lt a b ∈ Γ) (h2 : .le b a ∈ Γ) :
+    V0ExtProof Γ Δ :=
+  v0ArithBot2 (.lt a b) (.le b a) rfl rfl (sat_lt_not_le a b) h1 h2
+private def v0BotEqZeroPos {Γ Δ : List SigmaB0Form} (a : NumTerm)
+    (h1 : .eq a .zero ∈ Γ) (h2 : .lt .zero a ∈ Γ) : V0ExtProof Γ Δ :=
+  v0ArithBot2 (.eq a .zero) (.lt .zero a) rfl rfl (sat_eq_zero_not_pos a) h1 h2
+private def v0EqTransR {Γ Δ : List SigmaB0Form} (a b c : NumTerm)
+    (h1 : .eq a c ∈ Γ) (h2 : .eq b c ∈ Γ) (h3 : .eq a b ∈ Δ) : V0ExtProof Γ Δ :=
+  v0Arith2 (.eq a c) (.eq b c) (.eq a b) rfl rfl rfl (sat_eq_trans_r a b c) h1 h2 h3
+private def v0EqLt {Γ Δ : List SigmaB0Form} (a b c : NumTerm)
+    (h1 : .eq a b ∈ Γ) (h2 : .lt b c ∈ Γ) (h3 : .lt a c ∈ Δ) : V0ExtProof Γ Δ :=
+  v0Arith2 (.eq a b) (.lt b c) (.lt a c) rfl rfl rfl (sat_eq_lt a b c) h1 h2 h3
+private def v0EqSymmCut {Γ Δ : List SigmaB0Form} (a b : NumTerm) (h : .eq a b ∈ Γ)
+    (hk : V0ExtProof (.eq b a :: Γ) Δ) : V0ExtProof Γ Δ :=
+  v0Cut1 (.eq b a) (v0Arith1 (.eq a b) (.eq b a) rfl rfl (sat_eq_symm a b) h mh) hk
+private def v0EqLtCut {Γ Δ : List SigmaB0Form} (a b c : NumTerm)
+    (h1 : .eq a b ∈ Γ) (h2 : .lt b c ∈ Γ) (hk : V0ExtProof (.lt a c :: Γ) Δ) : V0ExtProof Γ Δ :=
+  v0Cut1 (.lt a c) (v0EqLt a b c h1 h2 mh) hk
 private def v0LEM {Γ Δ : List SigmaB0Form} (φ : SigmaB0Form)
     (hPos : V0ExtProof (φ :: Γ) Δ) (hNeg : V0ExtProof (.neg φ :: Γ) Δ) :
     V0ExtProof Γ Δ :=
   .cut (.neg φ) (.negR φ hPos) hNeg
-
 private def v0Pull2 {a b c : SigmaB0Form} {Γ Δ : List SigmaB0Form}
     (h : V0ExtProof (c :: a :: b :: Γ) Δ) : V0ExtProof (a :: b :: c :: Γ) Δ :=
-  v0WL h (v0MemCons (.tail _ (.tail _ (.head _)))
-    (v0MemCons (.head _)
-      (v0MemCons (.tail _ (.head _)) fun _ hx => .tail _ (.tail _ (.tail _ hx)))))
+  v0WL h (mc3 m2 mh m1 fun _ hx => .tail _ (mt2 hx))
 
 /-! ## Section 1: Upward Child-Return Decomposition (`dfsCube`, `dfsUpDecompForm`, `dfsUpAt`) -/
 
@@ -132,64 +278,59 @@ theorem sameArithShapeEnv_dfsUpDecomp {C : List SigmaB0Form} {sub₁ sub₂ : Na
     (max s0₁.maxVar (max ct₁.maxVar (max p0₁.maxVar (max nm₁.maxVar an₁.maxVar))))))) + 1
   let o2 := max st₂.maxVar (max pt₂.maxVar (max vst₂.maxVar (max md₂.maxVar
     (max s0₂.maxVar (max ct₂.maxVar (max p0₂.maxVar (max nm₂.maxVar an₂.maxVar))))))) + 1
-  refine ⟨fun ρ L hC => by
-      have c8_1 : evalSub sub₁ ρ L (numConst 8) = 8 := evalLen_numConst 8 _ L
-      have c8_2 : evalSub sub₂ ρ L (numConst 8) = 8 := evalLen_numConst 8 _ L
-      show evalSub sub₁ ρ L st₁ = evalSub sub₁ ρ L s0₁ * evalSub sub₁ ρ L (numConst 8) ↔
-        evalSub sub₂ ρ L st₂ = evalSub sub₂ ρ L s0₂ * evalSub sub₂ ρ L (numConst 8)
-      rw [c8_1, c8_2, hs ρ L hC, hs0 ρ L hC],
-    ⟨fun ρ L hC => by
-      show evalSub sub₁ ρ L p0₁ < evalSub sub₁ ρ L s0₁ ↔
-        evalSub sub₂ ρ L p0₂ < evalSub sub₂ ρ L s0₂
-      rw [hp0 ρ L hC, hs0 ρ L hC],
-    ⟨fun ρ L hC => by
-      show evalSub sub₁ ρ L pt₁ =
-          evalSub sub₁ ρ L ct₁ * evalSub sub₁ ρ L s0₁ + evalSub sub₁ ρ L p0₁ ↔
-        evalSub sub₂ ρ L pt₂ =
-          evalSub sub₂ ρ L ct₂ * evalSub sub₂ ρ L s0₂ + evalSub sub₂ ρ L p0₂
-      rw [hp ρ L hC, hc ρ L hC, hs0 ρ L hC, hp0 ρ L hC],
-    ⟨fun ρ L hC => by
-      show evalSub sub₁ ρ L an₁ <
-          evalSub sub₁ ρ L s0₁ * (evalSub sub₁ ρ L s0₁ * evalSub sub₁ ρ L s0₁) ↔
-        evalSub sub₂ ρ L an₂ <
-          evalSub sub₂ ρ L s0₂ * (evalSub sub₂ ρ L s0₂ * evalSub sub₂ ρ L s0₂)
-      rw [han ρ L hC, hs0 ρ L hC],
+  refine ⟨fun ρ L hC => iffEq (hs ρ L hC) (congrArg₂ (· * ·) (hs0 ρ L hC) (cNum 8 sub₁ sub₂ ρ L)),
+    ⟨fun ρ L hC => iffLt (hp0 ρ L hC) (hs0 ρ L hC),
+    ⟨fun ρ L hC => iffEq (hp ρ L hC) (congrArg₂ (· + ·)
+      (congrArg₂ (· * ·) (hc ρ L hC) (hs0 ρ L hC)) (hp0 ρ L hC)),
+    ⟨fun ρ L hC => iffLt (han ρ L hC)
+      (congrArg (fun x => x * (x * x)) (hs0 ρ L hC)),
     ⟨fun _ L _ => (evalLen_numConst 512 _ L).trans (evalLen_numConst 512 _ L).symm,
      fun som => ?_⟩⟩⟩⟩⟩
   let e1 := updateEnv sub₁ o1 som
   let e2 := updateEnv sub₂ o2 som
-  have u1 : ∀ {t : NumTerm}, t.maxVar < o1 → ∀ ρ L, evalSub e1 ρ L t = evalSub sub₁ ρ L t :=
-    fun ht ρ L => evalSub_congr_maxVar e1 sub₁ ρ L _ fun y hy => by
-      dsimp only [e1]; rw [updateEnv_ne _ _ (by omega)]
-  have u2 : ∀ {t : NumTerm}, t.maxVar < o2 → ∀ ρ L, evalSub e2 ρ L t = evalSub sub₂ ρ L t :=
-    fun ht ρ L => evalSub_congr_maxVar e2 sub₂ ρ L _ fun y hy => by
-      dsimp only [e2]; rw [updateEnv_ne _ _ (by omega)]
-  exact ⟨fun ρ L hC => by
-      have uv1 := u1 (t := vst₁) (by omega) ρ L
-      have uv2 := u2 (t := vst₂) (by omega) ρ L
-      have us1 := u1 (t := s0₁) (by omega) ρ L
-      have us2 := u2 (t := s0₂) (by omega) ρ L
-      have ua1 := u1 (t := an₁) (by omega) ρ L
-      have ua2 := u2 (t := an₂) (by omega) ρ L
-      show evalSub e1 ρ L vst₁ =
-          (e1 o1).evalLen ρ L *
-            (evalSub e1 ρ L s0₁ * (evalSub e1 ρ L s0₁ * evalSub e1 ρ L s0₁)) +
-            evalSub e1 ρ L an₁ ↔
-        evalSub e2 ρ L vst₂ =
-          (e2 o2).evalLen ρ L *
-            (evalSub e2 ρ L s0₂ * (evalSub e2 ρ L s0₂ * evalSub e2 ρ L s0₂)) +
-            evalSub e2 ρ L an₂
-      rw [uv1, uv2, us1, us2, ua1, ua2,
-          show e1 o1 = som from updateEnv_same _ _ _,
-          show e2 o2 = som from updateEnv_same _ _ _,
-          hvs ρ L hC, hs0 ρ L hC, han ρ L hC],
+  have uOm : ∀ ρ L, satArithList C ρ L → (e1 o1).evalLen ρ L = (e2 o2).evalLen ρ L := fun _ _ _ => by
+    dsimp only [e1, e2]; rw [updateEnv_same, updateEnv_same]
+  refine ⟨fun ρ L hC => iffEq (upd2Eq (Nat.lt_succ_of_le mR2L) (Nat.lt_succ_of_le mR2L) hvs ρ L hC)
+      (congrArg₂ (· + ·) (congrArg₂ (· * ·) (uOm ρ L hC)
+        (congrArg (fun x => x * (x * x))
+          (upd2Eq (Nat.lt_succ_of_le mR4L) (Nat.lt_succ_of_le mR4L) hs0 ρ L hC)))
+        (upd2Eq (Nat.lt_succ_of_le mR7R) (Nat.lt_succ_of_le mR7R) han ρ L hC)),
     sameArithShapeEnv_maskAddMode
-      (fun ρ L hC => by rw [u1 (t := md₁) (by omega), u2 (t := md₂) (by omega)]; exact hmd ρ L hC)
-      (fun ρ L hC => by rw [u1 (t := ct₁) (by omega), u2 (t := ct₂) (by omega)]; exact hc ρ L hC)
-      (fun _ _ _ => by
-        show (e1 o1).evalLen _ _ = (e2 o2).evalLen _ _
-        dsimp only [e1, e2]; rw [updateEnv_same, updateEnv_same])
-      (fun ρ L hC => by rw [u1 (t := nm₁) (by omega), u2 (t := nm₂) (by omega)]; exact hnm ρ L hC)⟩
+      (upd2Eq (Nat.lt_succ_of_le mR3L) (Nat.lt_succ_of_le mR3L) hmd)
+      (upd2Eq (Nat.lt_succ_of_le mR5L) (Nat.lt_succ_of_le mR5L) hc) uOm
+      (upd2Eq (Nat.lt_succ_of_le mR7L) (Nat.lt_succ_of_le mR7L) hnm)⟩
+private theorem dfsUpDecomp_bex_shape
+    (sT pT vsT modeT s0T cT p0T nmT ancT tx : NumTerm) :
+    let omV := max sT.maxVar (max pT.maxVar (max vsT.maxVar (max modeT.maxVar
+      (max s0T.maxVar (max cT.maxVar (max p0T.maxVar (max nmT.maxVar ancT.maxVar))))))) + 1
+    SameArithShapeEnv [] (updateEnv NumTerm.var omV tx) NumTerm.var
+      (.and (.eq vsT (.add (.mul (.var omV) (dfsCube s0T)) ancT))
+            (maskAddModeForm modeT cT (.var omV) nmT))
+      (.and (.eq vsT (.add (.mul tx (dfsCube s0T)) ancT))
+            (maskAddModeForm modeT cT tx nmT)) := by
+  intro omV
+  have ho : vsT.maxVar < omV ∧ modeT.maxVar < omV ∧ s0T.maxVar < omV ∧
+      cT.maxVar < omV ∧ nmT.maxVar < omV ∧ ancT.maxVar < omV := by
+    dsimp only [omV]; refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> omega
+  refine ⟨fun ρ L _ => by
+      show evalSub (updateEnv NumTerm.var omV tx) ρ L vsT =
+          (updateEnv NumTerm.var omV tx omV).evalLen ρ L *
+            (evalSub (updateEnv NumTerm.var omV tx) ρ L s0T *
+              (evalSub (updateEnv NumTerm.var omV tx) ρ L s0T *
+                evalSub (updateEnv NumTerm.var omV tx) ρ L s0T)) +
+            evalSub (updateEnv NumTerm.var omV tx) ρ L ancT ↔
+        evalSub NumTerm.var ρ L vsT =
+          evalSub NumTerm.var ρ L tx *
+            (evalSub NumTerm.var ρ L s0T *
+              (evalSub NumTerm.var ρ L s0T * evalSub NumTerm.var ρ L s0T)) +
+            evalSub NumTerm.var ρ L ancT
+      rw [evalSub_upd_ne ho.1, evalSub_upd_ne ho.2.2.1, evalSub_upd_ne ho.2.2.2.2.2, updateEnv_same]
+      rfl,
+    sameArithShapeEnv_maskAddMode
+      (fun ρ L _ => evalSub_upd_ne ho.2.1 ρ L)
+      (fun ρ L _ => evalSub_upd_ne ho.2.2.2.1 ρ L)
+      (fun _ _ _ => by show (updateEnv NumTerm.var omV tx omV).evalLen _ _ = _; rw [updateEnv_same]; rfl)
+      (fun ρ L _ => evalSub_upd_ne ho.2.2.2.2.1 ρ L)⟩
 
 /-- Introduces `dfsUpDecompForm` from an explicit witness `omT < 512`. -/
 def v0_dfsUpDecomp_intro (sT pT vsT modeT s0T cT p0T nmT ancT omT : NumTerm) :
@@ -202,40 +343,20 @@ def v0_dfsUpDecomp_intro (sT pT vsT modeT s0T cT p0T nmT ancT omT : NumTerm) :
   let omV := max sT.maxVar (max pT.maxVar (max vsT.maxVar (max modeT.maxVar
     (max s0T.maxVar (max cT.maxVar (max p0T.maxVar (max nmT.maxVar ancT.maxVar))))))) + 1
   dsimp only [dfsUpDecompForm]
-  refine .andR _ _ (v0W (.ax (.eq sT (.mul s0T (numConst 8)))) (by v0m) (by v0m))
-    (.andR _ _ (v0W (.ax (.lt p0T s0T)) (by v0m) (by v0m))
-      (.andR _ _ (v0W (.ax (.eq pT (.add (.mul cT s0T) p0T))) (by v0m) (by v0m))
-        (.andR _ _ (v0W (.ax (.lt ancT (dfsCube s0T))) (by v0m) (by v0m)) ?_)))
+  refine .andR _ _ (v0Ax (.eq sT (.mul s0T (numConst 8))) (by v0in) mh)
+    (.andR _ _ (v0Ax (.lt p0T s0T) (by v0in) mh)
+      (.andR _ _ (v0Ax (.eq pT (.add (.mul cT s0T) p0T)) (by v0in) mh)
+        (.andR _ _ (v0Ax (.lt ancT (dfsCube s0T)) (by v0in) mh) ?_)))
   exact v0BExWit omV (numConst 512) omT
     (.and (.eq vsT (.add (.mul (.var omV) (dfsCube s0T)) ancT))
           (maskAddModeForm modeT cT (.var omV) nmT))
     (.and (.eq vsT (.add (.mul omT (dfsCube s0T)) ancT))
           (maskAddModeForm modeT cT omT nmT))
-    ⟨fun ρ L _ => by
-      have uv := evalSub_upd_fresh omV (t := vsT) (by omega) omT ρ L
-      have us := evalSub_upd_fresh omV (t := s0T) (by omega) omT ρ L
-      have ua := evalSub_upd_fresh omV (t := ancT) (by omega) omT ρ L
-      show evalSub (updateEnv NumTerm.var omV omT) ρ L vsT =
-          (updateEnv NumTerm.var omV omT omV).evalLen ρ L *
-            (evalSub (updateEnv NumTerm.var omV omT) ρ L s0T *
-              (evalSub (updateEnv NumTerm.var omV omT) ρ L s0T *
-                evalSub (updateEnv NumTerm.var omV omT) ρ L s0T)) +
-            evalSub (updateEnv NumTerm.var omV omT) ρ L ancT ↔
-        evalSub NumTerm.var ρ L vsT =
-          evalSub NumTerm.var ρ L omT *
-            (evalSub NumTerm.var ρ L s0T *
-              (evalSub NumTerm.var ρ L s0T * evalSub NumTerm.var ρ L s0T)) +
-            evalSub NumTerm.var ρ L ancT
-      rw [uv, us, ua, updateEnv_same]; rfl,
-     sameArithShapeEnv_maskAddMode
-      (fun ρ L _ => evalSub_upd_fresh omV (by omega) omT ρ L)
-      (fun ρ L _ => evalSub_upd_fresh omV (by omega) omT ρ L)
-      (fun _ _ _ => by show (updateEnv NumTerm.var omV omT omV).evalLen _ _ = _; rw [updateEnv_same]; rfl)
-      (fun ρ L _ => evalSub_upd_fresh omV (by omega) omT ρ L)⟩
-    (v0W (.ax (.lt omT (numConst 512))) (by v0m) (by v0m))
+    (dfsUpDecomp_bex_shape sT pT vsT modeT s0T cT p0T nmT ancT omT)
+    (v0Ax (.lt omT (numConst 512)) (by v0in) mh)
     (.andR _ _
-      (v0W (.ax (.eq vsT (.add (.mul omT (dfsCube s0T)) ancT))) (by v0m) (by v0m))
-      (v0W (.ax (maskAddModeForm modeT cT omT nmT)) (by v0m) (by v0m)))
+      (v0Ax (.eq vsT (.add (.mul omT (dfsCube s0T)) ancT)) (by v0in) mh)
+      (v0Ax (maskAddModeForm modeT cT omT nmT) (by v0in) mh))
 
 /-- Eliminates `dfsUpDecompForm` into fresh `om > bound` (`om < 512`) and all component equations. -/
 def v0_dfsUpDecomp_elim {Γ Δ : List SigmaB0Form}
@@ -255,31 +376,116 @@ def v0_dfsUpDecomp_elim {Γ Δ : List SigmaB0Form}
   refine v0BExElimBnd omV (numConst 512) _ (max bound omV + 1)
     (fun om => .and (.eq vsT (.add (.mul (.var om) (dfsCube s0T)) ancT))
       (maskAddModeForm modeT cT (.var om) nmT))
-    (fun om _ => ⟨fun ρ L _ => by
-        have uv := evalSub_upd_fresh omV (t := vsT) (by omega) (.var om) ρ L
-        have us := evalSub_upd_fresh omV (t := s0T) (by omega) (.var om) ρ L
-        have ua := evalSub_upd_fresh omV (t := ancT) (by omega) (.var om) ρ L
-        show evalSub (updateEnv NumTerm.var omV (.var om)) ρ L vsT =
-            (updateEnv NumTerm.var omV (.var om) omV).evalLen ρ L *
-              (evalSub (updateEnv NumTerm.var omV (.var om)) ρ L s0T *
-                (evalSub (updateEnv NumTerm.var omV (.var om)) ρ L s0T *
-                  evalSub (updateEnv NumTerm.var omV (.var om)) ρ L s0T)) +
-              evalSub (updateEnv NumTerm.var omV (.var om)) ρ L ancT ↔
-          evalSub NumTerm.var ρ L vsT =
-            (NumTerm.var om).evalLen ρ L *
-              (evalSub NumTerm.var ρ L s0T *
-                (evalSub NumTerm.var ρ L s0T * evalSub NumTerm.var ρ L s0T)) +
-              evalSub NumTerm.var ρ L ancT
-        rw [uv, us, ua, updateEnv_same]; rfl,
-      sameArithShapeEnv_maskAddMode
-        (fun ρ L _ => evalSub_upd_fresh omV (by omega) (.var om) ρ L)
-        (fun ρ L _ => evalSub_upd_fresh omV (by omega) (.var om) ρ L)
-        (fun _ _ _ => by
-          show (updateEnv NumTerm.var omV (.var om) omV).evalLen _ _ = _
-          rw [updateEnv_same]; rfl)
-        (fun ρ L _ => evalSub_upd_fresh omV (by omega) (.var om) ρ L)⟩)
+    (fun om _ => dfsUpDecomp_bex_shape sT pT vsT modeT s0T cT p0T nmT ancT (.var om))
     fun om hom => v0SwapL _ _ (v0AndL _ _ ?_)
-  exact v0WL (h om (by omega)) (by v0m)
+  exact v0WL (h om (Nat.lt_of_le_of_lt (Nat.le_max_left _ _) (Nat.lt_trans (Nat.lt_succ_self _) hom)))
+    (by v0m)
+private theorem pair_decode_l1_shape (pT b1 b2 : NumTerm) (v1 v2 : Nat)
+    (hv1 : pT.maxVar < v1 ∧ b1.maxVar < v1 ∧ b2.maxVar < v1) (hv2 : v1 < v2)
+    (x1 : Nat) (hx1 : v2 < x1) :
+    SameArithShapeEnv [] (updateEnv NumTerm.var v1 (.var x1)) NumTerm.var
+      (.bEx v2 b2 (.eq pT (.add (.mul (.var v1) b2) (.var v2))))
+      (.bEx v2 b2 (.eq pT (.add (.mul (.var x1) b2) (.var v2)))) := by
+  refine ⟨fun ρ L _ => evalSub_upd_fresh v1 hv1.2.2 (.var x1) ρ L, fun s => ?_⟩
+  intro ρ L _
+  have hv2p : pT.maxVar < v2 := Nat.lt_trans hv1.1 hv2
+  have hv2b : b2.maxVar < v2 := Nat.lt_trans hv1.2.2 hv2
+  show evalSub (updateEnv (updateEnv NumTerm.var v1 (.var x1)) v2 s) ρ L pT =
+      (updateEnv (updateEnv NumTerm.var v1 (.var x1)) v2 s v1).evalLen ρ L *
+        evalSub (updateEnv (updateEnv NumTerm.var v1 (.var x1)) v2 s) ρ L b2 +
+        (updateEnv (updateEnv NumTerm.var v1 (.var x1)) v2 s v2).evalLen ρ L ↔
+    evalSub (updateEnv NumTerm.var v2 s) ρ L pT =
+      (updateEnv NumTerm.var v2 s x1).evalLen ρ L *
+        evalSub (updateEnv NumTerm.var v2 s) ρ L b2 +
+        (updateEnv NumTerm.var v2 s v2).evalLen ρ L
+  rw [evalSub_upd2_ne hv1.1 hv2p, evalSub_upd2_ne hv1.2.2 hv2b,
+      evalSub_upd_ne hv2p, evalSub_upd_ne hv2b,
+      updateEnv_ne _ _ (Nat.ne_of_lt hv2), updateEnv_ne _ _ (Nat.ne_of_gt hx1)]
+  have hs1 : updateEnv (updateEnv NumTerm.var v1 (.var x1)) v2 s v1 = .var x1 := by
+    rw [updateEnv_ne _ _ (Nat.ne_of_lt hv2), updateEnv_same]
+  have hs2 : updateEnv (updateEnv NumTerm.var v1 (.var x1)) v2 s v2 = s := updateEnv_same _ _ _
+  have hs3 : updateEnv NumTerm.var v2 s v2 = s := updateEnv_same _ _ _
+  rw [hs2, hs3, updateEnv_same]
+private theorem pair_decode_l2_shape (pT b2 : NumTerm) (v2 x1 x2 : Nat)
+    (hp : pT.maxVar < v2) (hb2 : b2.maxVar < v2) (hx1 : v2 < x1) :
+    SameArithShapeEnv [] (updateEnv NumTerm.var v2 (.var x2)) NumTerm.var
+      (.eq pT (.add (.mul (.var x1) b2) (.var v2)))
+      (.eq pT (.add (.mul (.var x1) b2) (.var x2))) := by
+  intro ρ L _
+  show evalSub (updateEnv NumTerm.var v2 (.var x2)) ρ L pT =
+      (updateEnv NumTerm.var v2 (.var x2) x1).evalLen ρ L *
+        evalSub (updateEnv NumTerm.var v2 (.var x2)) ρ L b2 +
+        (updateEnv NumTerm.var v2 (.var x2) v2).evalLen ρ L ↔
+    evalSub NumTerm.var ρ L pT =
+      (NumTerm.var x1).evalLen ρ L * evalSub NumTerm.var ρ L b2 + (NumTerm.var x2).evalLen ρ L
+  rw [evalSub_upd_ne hp, evalSub_upd_ne hb2, updateEnv_ne _ _ (Nat.ne_of_gt hx1), updateEnv_same]
+private def v0PairDecodeElim {Γ Δ : List SigmaB0Form} (pT b1 b2 : NumTerm) (bound : Nat)
+    (hlt : .lt pT (.mul b1 b2) ∈ Γ)
+    (h : ∀ x1 x2 : Nat, bound < x1 → x1 < x2 →
+      V0ExtProof (.lt (.var x1) b1 :: .lt (.var x2) b2 ::
+        .eq pT (.add (.mul (.var x1) b2) (.var x2)) :: Γ) Δ) :
+    V0ExtProof Γ Δ := by
+  let v1 := max pT.maxVar (max b1.maxVar b2.maxVar) + 1
+  let v2 := v1 + 1
+  refine v0CutW (.bEx v1 b1 (.bEx v2 b2 (.eq pT (.add (.mul (.var v1) b2) (.var v2)))))
+    (v0_pair_decode pT b1 b2) (v0MemSing hlt) ?_
+  refine v0BExElimBnd v1 b1 _ (max bound v2 + 1)
+    (fun x1 => .bEx v2 b2 (.eq pT (.add (.mul (.var x1) b2) (.var v2))))
+    (fun x1 hx1 => pair_decode_l1_shape pT b1 b2 v1 v2
+      ⟨Nat.lt_succ_of_le (Nat.le_max_left _ _),
+       Nat.lt_succ_of_le (le_max2R (Nat.le_max_left _ _)),
+       Nat.lt_succ_of_le (le_max2R (Nat.le_max_right _ _))⟩
+      (Nat.lt_succ_self v1) x1
+      (Nat.lt_of_le_of_lt (le_max2R (Nat.le_refl v2)) (Nat.lt_trans (Nat.lt_succ_self _) hx1)))
+    fun x1 hx1 => v0SwapL _ _ ?_
+  have hv2x1 : v2 < x1 :=
+    Nat.lt_of_le_of_lt (le_max2R (Nat.le_refl v2)) (Nat.lt_trans (Nat.lt_succ_self _) hx1)
+  refine v0BExElimBnd v2 b2 _ (x1 + 1)
+    (fun x2 => .eq pT (.add (.mul (.var x1) b2) (.var x2)))
+    (fun x2 _ => pair_decode_l2_shape pT b2 v2 x1 x2
+      (Nat.lt_trans (Nat.lt_succ_of_le (Nat.le_max_left _ _)) (Nat.lt_succ_self v1))
+      (Nat.lt_trans (Nat.lt_succ_of_le (le_max2R (Nat.le_max_right _ _))) (Nat.lt_succ_self v1))
+      hv2x1)
+    fun x2 hx2 => v0WL (h x1 x2
+        (Nat.lt_of_le_of_lt (Nat.le_max_left _ _) (Nat.lt_trans (Nat.lt_succ_self _) hx1))
+        (Nat.lt_trans (Nat.lt_succ_self _) hx2)) (mc3 m2 mh m1 fun _ hφ => .tail _ (mt2 hφ))
+private theorem sat_lt_mul8 (pT sT s0T : NumTerm) (ρ L : Nat → Nat)
+    (h1 : satArithAtomP ρ L (.lt pT sT))
+    (h2 : satArithAtomP ρ L (.eq sT (.mul s0T (numConst 8)))) :
+    satArithAtomP ρ L (.lt pT (.mul (numConst 8) s0T)) := by
+  dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢
+  rw [evalLen_numConst] at h2 ⊢; omega
+private theorem sat_lt_512_cube (vsT sT s0T : NumTerm) (ρ L : Nat → Nat)
+    (h1 : satArithAtomP ρ L (.lt vsT (dfsCube sT)))
+    (h2 : satArithAtomP ρ L (.eq sT (.mul s0T (numConst 8)))) :
+    satArithAtomP ρ L (.lt vsT (.mul (numConst 512) (dfsCube s0T))) := by
+  dsimp only [satArithAtomP, dfsCube, NumTerm.evalLen] at h1 h2 ⊢
+  rw [evalLen_numConst] at h2 ⊢; rw [h2] at h1
+  have hEq512 : (s0T.evalLen ρ L * 8) * ((s0T.evalLen ρ L * 8) * (s0T.evalLen ρ L * 8)) =
+      512 * (s0T.evalLen ρ L * (s0T.evalLen ρ L * s0T.evalLen ρ L)) := by ring_nf
+  omega
+private theorem dfsUpDecomp_tot_nm_shape (modeT : NumTerm) (c om nmV nm : Nat)
+    (hmn : modeT.maxVar < nmV) (hcn : c < nmV) (hon : om < nmV) :
+    SameArithShapeEnv [] (updateEnv NumTerm.var nmV (.var nm)) NumTerm.var
+      (maskAddModeForm modeT (.var c) (.var om) (.var nmV))
+      (maskAddModeForm modeT (.var c) (.var om) (.var nm)) :=
+  sameArithShapeEnv_maskAddMode
+    (fun ρ L _ => evalSub_upd_ne hmn ρ L)
+    (fun ρ L _ => evalSub_upd_ne hcn ρ L)
+    (fun ρ L _ => evalSub_upd_ne hon ρ L)
+    (fun _ _ _ => by show (updateEnv NumTerm.var nmV (.var nm) nmV).evalLen _ _ = _; rw [updateEnv_same]; rfl)
+private theorem sat_lt_dfsQ3 (aT bT qT : NumTerm) (ρ L : Nat → Nat)
+    (h1 : satArithAtomP ρ L (.lt aT (dfsCube bT)))
+    (h2 : satArithAtomP ρ L (.lt bT qT)) :
+    satArithAtomP ρ L (.lt aT (.mul qT (.mul qT qT))) := by
+  dsimp only [satArithAtomP, dfsCube, NumTerm.evalLen] at h1 h2 ⊢
+  exact Nat.lt_of_lt_of_le h1
+    (Nat.mul_le_mul (Nat.le_of_lt h2) (Nat.mul_le_mul (Nat.le_of_lt h2) (Nat.le_of_lt h2)))
+private theorem sat_eq_anc_subst (anc anc1 vsT om s0T : NumTerm) (ρ L : Nat → Nat)
+    (h1 : satArithAtomP ρ L (.eq anc anc1))
+    (h2 : satArithAtomP ρ L (.eq vsT (.add (.mul om (dfsCube s0T)) anc1))) :
+    satArithAtomP ρ L (.eq vsT (.add (.mul om (dfsCube s0T)) anc)) := by
+  dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; rw [h1]; exact h2
 
 /-- Totality of `dfsUpDecompForm`: given `sT = s0T * 8`, `s0T < Q`, `pT < sT`, `vsT < sT^3`, and
 `1 ≤ modeT < 3`, yields fresh `(c, p0, nm, anc)` satisfying `dfsUpDecompForm` and domain bounds. -/
@@ -296,176 +502,92 @@ def v0_dfsUpDecomp_tot {Γ Δ : List SigmaB0Form} (spec : BFVSpec)
         .lt (.var nm) (numConst 1024) :: .lt (.var anc) (dfsQ3 spec) ::
         dfsUpDecompForm sT pT vsT modeT s0T (.var c) (.var p0) (.var nm) (.var anc) :: Γ) Δ) :
     V0ExtProof Γ Δ := by
-  -- `pT < 8 * s0T`
   refine v0Cut1 (.lt pT (.mul (numConst 8) s0T))
     (v0Arith2 (.lt pT sT) (.eq sT (.mul s0T (numConst 8))) (.lt pT (.mul (numConst 8) s0T))
-      rfl rfl rfl
-      (fun ρ L h1 h2 => by
-        dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢
-        rw [evalLen_numConst] at h2 ⊢; omega)
-      hpLt hsEq (by v0m)) ?_
-  -- `vsT < 512 * s0T^3`
+      rfl rfl rfl (sat_lt_mul8 pT sT s0T) hpLt hsEq mh) ?_
   refine v0Cut1 (.lt vsT (.mul (numConst 512) (dfsCube s0T)))
     (v0Arith2 (.lt vsT (dfsCube sT)) (.eq sT (.mul s0T (numConst 8)))
       (.lt vsT (.mul (numConst 512) (dfsCube s0T)))
-      rfl rfl rfl
-      (fun ρ L h1 h2 => by
-        dsimp only [satArithAtomP, dfsCube, NumTerm.evalLen] at h1 h2 ⊢
-        rw [evalLen_numConst] at h2 ⊢
-        rw [h2] at h1
-        have hEq512 : (s0T.evalLen ρ L * 8) * ((s0T.evalLen ρ L * 8) * (s0T.evalLen ρ L * 8)) =
-            512 * (s0T.evalLen ρ L * (s0T.evalLen ρ L * s0T.evalLen ρ L)) := by ring_nf
-        omega)
-      (.tail _ hvsLt) (.tail _ hsEq) (by v0m)) ?_
-  -- Decode `pT = c * s0T + p0` (`c < 8, p0 < s0T`)
-  let c0 := max pT.maxVar (max (numConst 8).maxVar s0T.maxVar) + 1
-  let p00 := c0 + 1
-  refine v0CutW (.bEx c0 (numConst 8) (.bEx p00 s0T
-      (.eq pT (.add (.mul (.var c0) s0T) (.var p00)))))
-    (v0_pair_decode pT (numConst 8) s0T) (by v0m) ?_
-  refine v0BExElimBnd c0 (numConst 8) _ (max bound p00 + 1)
-    (fun c => .bEx p00 s0T (.eq pT (.add (.mul (.var c) s0T) (.var p00))))
-    (fun c _ => ⟨fun ρ L _ => evalSub_upd_fresh c0 (t := s0T) (by omega) (.var c) ρ L,
-      fun sp0 ρ L _ => by
-        let eL := updateEnv (updateEnv NumTerm.var c0 (.var c)) p00 sp0
-        let eR := updateEnv NumTerm.var p00 sp0
-        have hpE := evalSub_congr_maxVar eL eR ρ L pT fun y hy => by
-          dsimp only [eL, eR]
-          rw [updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega)]
-        have hs0E := evalSub_congr_maxVar eL eR ρ L s0T fun y hy => by
-          dsimp only [eL, eR]
-          rw [updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega)]
-        show evalSub eL ρ L pT = (eL c0).evalLen ρ L * evalSub eL ρ L s0T + (eL p00).evalLen ρ L ↔
-          evalSub eR ρ L pT = (eR c).evalLen ρ L * evalSub eR ρ L s0T + (eR p00).evalLen ρ L
-        dsimp only [eL, eR] at hpE hs0E ⊢
-        rw [hpE, hs0E, updateEnv_ne _ _ (by omega), updateEnv_same, updateEnv_same,
-            updateEnv_ne _ _ (by omega), updateEnv_same]⟩)
-    fun c hc => v0SwapL _ _ ?_
-  refine v0BExElimBnd p00 s0T _ (c + 1)
-    (fun p0 => .eq pT (.add (.mul (.var c) s0T) (.var p0)))
-    (fun p0 _ ρ L _ => by
-      have hpE := evalSub_upd_fresh p00 (t := pT) (by omega) (.var p0) ρ L
-      have hs0E := evalSub_upd_fresh p00 (t := s0T) (by omega) (.var p0) ρ L
-      show evalSub (updateEnv NumTerm.var p00 (.var p0)) ρ L pT =
-          (updateEnv NumTerm.var p00 (.var p0) c).evalLen ρ L *
-            evalSub (updateEnv NumTerm.var p00 (.var p0)) ρ L s0T +
-            (updateEnv NumTerm.var p00 (.var p0) p00).evalLen ρ L ↔
-        evalSub NumTerm.var ρ L pT =
-          (NumTerm.var c).evalLen ρ L * evalSub NumTerm.var ρ L s0T +
-            (NumTerm.var p0).evalLen ρ L
-      rw [hpE, hs0E, updateEnv_ne _ _ (by omega), updateEnv_same]; rfl)
-    fun p0 hp0 => ?_
-  -- Decode `vsT = om * s0T^3 + anc` (`om < 512, anc < s0T^3`)
-  let om0 := max vsT.maxVar (max (numConst 512).maxVar (dfsCube s0T).maxVar) + 1
-  let anc0 := om0 + 1
-  refine v0CutW (.bEx om0 (numConst 512) (.bEx anc0 (dfsCube s0T)
-      (.eq vsT (.add (.mul (.var om0) (dfsCube s0T)) (.var anc0)))))
-    (v0_pair_decode vsT (numConst 512) (dfsCube s0T)) (by v0m) ?_
-  refine v0BExElimBnd om0 (numConst 512) _ (max p0 anc0 + 1)
-    (fun om => .bEx anc0 (dfsCube s0T) (.eq vsT (.add (.mul (.var om) (dfsCube s0T)) (.var anc0))))
-    (fun om _ => ⟨fun ρ L _ => evalSub_upd_fresh om0 (t := dfsCube s0T) (by omega) (.var om) ρ L,
-      fun sanc ρ L _ => by
-        let eL := updateEnv (updateEnv NumTerm.var om0 (.var om)) anc0 sanc
-        let eR := updateEnv NumTerm.var anc0 sanc
-        have hvE := evalSub_congr_maxVar eL eR ρ L vsT fun y hy => by
-          dsimp only [eL, eR]
-          rw [updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega)]
-        have hcE := evalSub_congr_maxVar eL eR ρ L (dfsCube s0T) fun y hy => by
-          dsimp only [eL, eR]
-          rw [updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega)]
-        show evalSub eL ρ L vsT =
-            (eL om0).evalLen ρ L * evalSub eL ρ L (dfsCube s0T) + (eL anc0).evalLen ρ L ↔
-          evalSub eR ρ L vsT =
-            (eR om).evalLen ρ L * evalSub eR ρ L (dfsCube s0T) + (eR anc0).evalLen ρ L
-        dsimp only [eL, eR] at hvE hcE ⊢
-        rw [hvE, hcE, updateEnv_ne _ _ (by omega), updateEnv_same, updateEnv_same,
-            updateEnv_ne _ _ (by omega), updateEnv_same]⟩)
-    fun om hom => v0SwapL _ _ ?_
-  refine v0BExElimBnd anc0 (dfsCube s0T) _ (om + 1)
-    (fun anc1 => .eq vsT (.add (.mul (.var om) (dfsCube s0T)) (.var anc1)))
-    (fun anc1 _ ρ L _ => by
-      have hvE := evalSub_upd_fresh anc0 (t := vsT) (by omega) (.var anc1) ρ L
-      have hcE := evalSub_upd_fresh anc0 (t := dfsCube s0T) (by omega) (.var anc1) ρ L
-      show evalSub (updateEnv NumTerm.var anc0 (.var anc1)) ρ L vsT =
-          (updateEnv NumTerm.var anc0 (.var anc1) om).evalLen ρ L *
-            evalSub (updateEnv NumTerm.var anc0 (.var anc1)) ρ L (dfsCube s0T) +
-            (updateEnv NumTerm.var anc0 (.var anc1) anc0).evalLen ρ L ↔
-        evalSub NumTerm.var ρ L vsT =
-          (NumTerm.var om).evalLen ρ L * evalSub NumTerm.var ρ L (dfsCube s0T) +
-            (NumTerm.var anc1).evalLen ρ L
-      rw [hvE, hcE, updateEnv_ne _ _ (by omega), updateEnv_same]; rfl)
-    fun anc1 hanc1 => ?_
-  -- Compute `nm < 1024` via `v0_maskAddMode_tot`
-  let nmV := max modeT.maxVar (max (NumTerm.var c).maxVar (NumTerm.var om).maxVar) + 1
+      rfl rfl rfl (sat_lt_512_cube vsT sT s0T) (mt1 hvsLt) (mt1 hsEq) mh) ?_
+  refine v0PairDecodeElim pT (numConst 8) s0T bound m1 fun c p0 hc hp0 => ?_
+  refine v0PairDecodeElim vsT (numConst 512) (dfsCube s0T) p0
+    m3 fun om anc1 hom hanc1 => ?_
+  let nmV := max modeT.maxVar (max c om) + 1
   refine v0CutW (.bEx nmV (numConst 1024) (maskAddModeForm modeT (.var c) (.var om) (.var nmV)))
-    (v0_maskAddMode_tot modeT (.var c) (.var om))
-    (v0MemCons (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ hmGe))))))))
-      (v0MemCons (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ hmLt))))))))
-        (v0MemCons (.tail _ (.tail _ (.head _))) v0MemNil))) ?_
+    (v0_maskAddMode_tot modeT (.var c) (.var om)) (mc2 (mt8 hmGe) (mt8 hmLt) (v0MemSing mh)) ?_
   refine v0BExElimBnd nmV (numConst 1024) _ (max anc1 nmV + 1)
     (fun nm => maskAddModeForm modeT (.var c) (.var om) (.var nm))
-    (fun nm _ => sameArithShapeEnv_maskAddMode
-      (fun ρ L _ => evalSub_upd_fresh nmV (by omega) (.var nm) ρ L)
-      (fun ρ L _ => evalSub_upd_fresh nmV (by omega) (.var nm) ρ L)
-      (fun ρ L _ => evalSub_upd_fresh nmV (by omega) (.var nm) ρ L)
-      (fun _ _ _ => by
-        show (updateEnv NumTerm.var nmV (.var nm) nmV).evalLen _ _ = _
-        rw [updateEnv_same]; rfl))
+    (fun nm _ => dfsUpDecomp_tot_nm_shape modeT c om nmV nm
+      (Nat.lt_succ_of_le (Nat.le_max_left _ _))
+      (Nat.lt_succ_of_le (le_max2R (Nat.le_max_left _ _)))
+      (Nat.lt_succ_of_le (le_max2R (Nat.le_max_right _ _))))
     fun nm hnm => ?_
-  -- Rename `anc1` above `nm` so `c < p0 < nm < anc`
   refine v0LetTerm (.var anc1) nm fun anc hanc => ?_
   refine v0Cut1 (.lt (.var p0) (walkQ spec))
     (v0Arith2 (.lt (.var p0) s0T) (.lt s0T (walkQ spec)) (.lt (.var p0) (walkQ spec))
-      rfl rfl rfl (fun _ _ h1 h2 => by dsimp only [satArithAtomP] at h1 h2 ⊢; omega)
-      (by v0m)
-      (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _
-        (.tail _ (.tail _ (.tail _ hs0Lt)))))))))))
-      (by v0m)) ?_
-  refine v0Cut1 (.lt (.var anc) (dfsCube s0T))
-    (v0Arith2 (.eq (.var anc) (.var anc1)) (.lt (.var anc1) (dfsCube s0T))
-      (.lt (.var anc) (dfsCube s0T)) rfl rfl rfl
-      (fun _ _ h1 h2 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega)
-      (by v0m) (by v0m) (by v0m)) ?_
+      rfl rfl rfl (sat_lt_trans (.var p0) s0T (walkQ spec))
+      (by v0in) (mt8 (mt2 (mt1 hs0Lt))) mh) ?_
+  refine v0EqLtCut (.var anc) (.var anc1) (dfsCube s0T) m1 (by v0in) ?_
   refine v0Cut1 (.lt (.var anc) (dfsQ3 spec))
     (v0Arith2 (.lt (.var anc) (dfsCube s0T)) (.lt s0T (walkQ spec)) (.lt (.var anc) (dfsQ3 spec))
-      rfl rfl rfl
-      (fun ρ L h1 h2 => by
-        dsimp only [satArithAtomP, dfsCube, dfsQ3, NumTerm.evalLen] at h1 h2 ⊢
-        have hmul : s0T.evalLen ρ L * (s0T.evalLen ρ L * s0T.evalLen ρ L) ≤
-            (walkQ spec).evalLen ρ L * ((walkQ spec).evalLen ρ L * (walkQ spec).evalLen ρ L) :=
-          Nat.mul_le_mul (Nat.le_of_lt h2)
-            (Nat.mul_le_mul (Nat.le_of_lt h2) (Nat.le_of_lt h2))
-        omega)
-      (.head _)
-      (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _
-        (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ hs0Lt)))))))))))))
-      (by v0m)) ?_
+      rfl rfl rfl (sat_lt_dfsQ3 (.var anc) s0T (walkQ spec))
+      mh (mt8 (mt4 (mt1 hs0Lt))) mh) ?_
   refine v0Cut1 (.eq vsT (.add (.mul (.var om) (dfsCube s0T)) (.var anc)))
     (v0Arith2 (.eq (.var anc) (.var anc1))
       (.eq vsT (.add (.mul (.var om) (dfsCube s0T)) (.var anc1)))
       (.eq vsT (.add (.mul (.var om) (dfsCube s0T)) (.var anc)))
-      rfl rfl rfl
-      (fun _ _ h1 h2 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; rw [h1]; exact h2)
-      (by v0m) (by v0m) (by v0m)) ?_
+      rfl rfl rfl (sat_eq_anc_subst (.var anc) (.var anc1) vsT (.var om) s0T)
+      (by v0in) (by v0in) mh) ?_
   refine v0CutW (dfsUpDecompForm sT pT vsT modeT s0T (.var c) (.var p0) (.var nm) (.var anc))
     (v0_dfsUpDecomp_intro sT pT vsT modeT s0T (.var c) (.var p0) (.var nm) (.var anc) (.var om))
-    (v0MemCons (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _
-        (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ hsEq)))))))))))))))
-      (v0MemCons (by v0m)
-        (v0MemCons (by v0m)
-          (v0MemCons (by v0m)
-            (v0MemCons (by v0m)
-              (v0MemCons (by v0m)
-                (v0MemCons (by v0m) v0MemNil))))))) ?_
-  exact v0WL (h c p0 nm anc (by omega) (by omega) (by omega) hanc)
-    (v0MemCons (by v0m)
-      (v0MemCons (by v0m)
-        (v0MemCons (by v0m)
-          (v0MemCons (by v0m)
-            (v0MemCons (.head _)
-              fun φ hφ => .tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _
-                (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _
-                  (.tail _ (.tail _ hφ))))))))))))))))))))
+    (mc3 (mt8 (mt4 (mt2 (mt1 hsEq)))) (by v0in) (by v0in) (mc4 (by v0in) (by v0in) (by v0in) (by v0in) v0MemNil)) ?_
+  have hpn : p0 < nm := Nat.lt_trans hom (Nat.lt_trans hanc1
+    (Nat.lt_trans (Nat.lt_succ_of_le (Nat.le_max_left _ _)) hnm))
+  exact v0WL (h c p0 nm anc hc hp0 hpn hanc)
+    (v0MemCons (by v0in) (mc4 (by v0in) (by v0in) (by v0in) mh (by v0m)))
+private theorem sat_eq_mul8_inj (sT s0₁ s0₂ : NumTerm) (ρ L : Nat → Nat)
+    (h1 : satArithAtomP ρ L (.eq sT (.mul s0₁ (numConst 8))))
+    (h2 : satArithAtomP ρ L (.eq sT (.mul s0₂ (numConst 8)))) :
+    satArithAtomP ρ L (.eq s0₁ s0₂) := by
+  dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢
+  rw [evalLen_numConst] at h1 h2; omega
+private theorem sat_lt_subst_r (a b₁ b₂ : NumTerm) (ρ L : Nat → Nat)
+    (h1 : satArithAtomP ρ L (.lt a b₂)) (h2 : satArithAtomP ρ L (.eq b₁ b₂)) :
+    satArithAtomP ρ L (.lt a b₁) := by
+  dsimp only [satArithAtomP] at h1 h2 ⊢
+  rw [h2]
+  exact h1
+private theorem sat_eq_divMod_prep (pT s0₁ s0₂ c₁ p0₁ c₂ p0₂ : NumTerm) (ρ L : Nat → Nat)
+    (h1 : satArithAtomP ρ L (.eq s0₁ s0₂))
+    (h2 : satArithAtomP ρ L (.eq pT (.add (.mul c₁ s0₁) p0₁)))
+    (h3 : satArithAtomP ρ L (.eq pT (.add (.mul c₂ s0₂) p0₂))) :
+    satArithAtomP ρ L (.eq (.add (.mul c₁ s0₁) p0₁) (.add (.mul c₂ s0₁) p0₂)) := by
+  dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 h3 ⊢
+  rw [← h1] at h3; omega
+private theorem sat_lt_cube_subst_r (anc₂ s0₁ s0₂ : NumTerm) (ρ L : Nat → Nat)
+    (h1 : satArithAtomP ρ L (.lt anc₂ (dfsCube s0₂)))
+    (h2 : satArithAtomP ρ L (.eq s0₁ s0₂)) :
+    satArithAtomP ρ L (.lt anc₂ (dfsCube s0₁)) := by
+  dsimp only [satArithAtomP, dfsCube, NumTerm.evalLen] at h1 h2 ⊢; rw [← h2] at h1; exact h1
+private theorem sat_eq_cube_divMod_prep (vsT s0₁ s0₂ om₁ anc₁ om₂ anc₂ : NumTerm) (ρ L : Nat → Nat)
+    (h1 : satArithAtomP ρ L (.eq s0₁ s0₂))
+    (h2 : satArithAtomP ρ L (.eq vsT (.add (.mul om₁ (dfsCube s0₁)) anc₁)))
+    (h3 : satArithAtomP ρ L (.eq vsT (.add (.mul om₂ (dfsCube s0₂)) anc₂))) :
+    satArithAtomP ρ L (.eq (.add (.mul om₁ (dfsCube s0₁)) anc₁)
+      (.add (.mul om₂ (dfsCube s0₁)) anc₂)) := by
+  dsimp only [satArithAtomP, dfsCube, NumTerm.evalLen] at h1 h2 h3 ⊢
+  rw [← h1] at h3; omega
+private theorem dfsUpDecomp_fun_mask_shape (modeT c₁ c₂ om₁ om₂ nm₂ : NumTerm) :
+    SameArithShapeEnv [.eq c₁ c₂, .eq om₁ om₂] NumTerm.var NumTerm.var
+      (maskAddModeForm modeT c₂ om₂ nm₂) (maskAddModeForm modeT c₁ om₁ nm₂) :=
+  sameArithShapeEnv_maskAddMode subEq
+    (fun _ _ hsat => (of_decide_eq_true (hsat _ mh)).symm)
+    (fun _ _ hsat => (of_decide_eq_true (hsat _ m1)).symm) subEq
+private theorem isArith_pair_eq (a₁ a₂ b₁ b₂ : NumTerm) :
+    ∀ γ ∈ ([.eq a₁ a₂, .eq b₁ b₂] : List SigmaB0Form), γ.isArithAtom = true := fun γ hγ => by
+  rcases List.mem_cons.mp hγ with rfl | h2
+  · rfl
+  · rcases List.mem_singleton.mp h2 with rfl; rfl
 
 /-- Functionality of `dfsUpDecompForm` in `V⁰`: uniquely determines `(s0, c, p0, nm, anc)`. -/
 def v0_dfsUpDecomp_fun (sT pT vsT modeT s0₁ c₁ p0₁ nm₁ anc₁ s0₂ c₂ p0₂ nm₂ anc₂ : NumTerm) :
@@ -482,37 +604,23 @@ def v0_dfsUpDecomp_fun (sT pT vsT modeT s0₁ c₁ p0₁ nm₁ anc₁ s0₂ c₂
       .eq vsT (.add (.mul (.var om₁) (dfsCube s0₁)) anc₁),
       maskAddModeForm modeT c₁ (.var om₁) nm₁]) ?_ (by v0m)
   refine v0_dfsUpDecomp_elim sT pT vsT modeT s0₂ c₂ p0₂ nm₂ anc₂ om₁ fun om₂ _ => ?_
-  -- `s0₁ = s0₂` from `sT = s0₁ * 8` and `sT = s0₂ * 8`
   refine v0Cut1 (.eq s0₁ s0₂)
     (v0Arith2 (.eq sT (.mul s0₁ (numConst 8))) (.eq sT (.mul s0₂ (numConst 8))) (.eq s0₁ s0₂)
-      rfl rfl rfl
-      (fun ρ L h1 h2 => by
-        dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢
-        rw [evalLen_numConst] at h1 h2; omega)
-      (by v0m) (by v0m) (by v0m)) ?_
-  -- `c₁ = c₂ ∧ p0₁ = p0₂` via `v0_divMod_unique` on `s0₁`
+      rfl rfl rfl (sat_eq_mul8_inj sT s0₁ s0₂) (by v0in) (by v0in) mh) ?_
   refine v0Cut1 (.lt p0₂ s0₁)
     (v0Arith2 (.lt p0₂ s0₂) (.eq s0₁ s0₂) (.lt p0₂ s0₁) rfl rfl rfl
-      (fun _ _ h1 h2 => by dsimp only [satArithAtomP] at h1 h2 ⊢; omega)
-      (by v0m) (by v0m) (by v0m)) ?_
+      (sat_lt_subst_r p0₂ s0₁ s0₂) (by v0in) mh mh) ?_
   refine v0Cut1 (.eq (.add (.mul c₁ s0₁) p0₁) (.add (.mul c₂ s0₁) p0₂))
     (v0Arith3 (.eq s0₁ s0₂) (.eq pT (.add (.mul c₁ s0₁) p0₁)) (.eq pT (.add (.mul c₂ s0₂) p0₂))
-      (.eq (.add (.mul c₁ s0₁) p0₁) (.add (.mul c₂ s0₁) p0₂))
-      rfl rfl rfl rfl
-      (fun _ _ h1 h2 h3 => by
-        dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 h3 ⊢
-        rw [← h1] at h3; omega)
-      (by v0m) (by v0m) (by v0m) (by v0m)) ?_
+      (.eq (.add (.mul c₁ s0₁) p0₁) (.add (.mul c₂ s0₁) p0₂)) rfl rfl rfl rfl
+      (sat_eq_divMod_prep pT s0₁ s0₂ c₁ p0₁ c₂ p0₂)
+      (by v0in) (by v0in) (by v0in) mh) ?_
   refine v0CutW (.and (.eq c₁ c₂) (.eq p0₁ p0₂))
     (v0_divMod_unique c₁ p0₁ c₂ p0₂ s0₁) (by v0m) ?_
   refine v0AndL _ _ ?_
-  -- `om₁ = om₂ ∧ anc₁ = anc₂` via `v0_divMod_unique` on `dfsCube s0₁`
   refine v0Cut1 (.lt anc₂ (dfsCube s0₁))
     (v0Arith2 (.lt anc₂ (dfsCube s0₂)) (.eq s0₁ s0₂) (.lt anc₂ (dfsCube s0₁)) rfl rfl rfl
-      (fun _ _ h1 h2 => by
-        dsimp only [satArithAtomP, dfsCube, NumTerm.evalLen] at h1 h2 ⊢
-        rw [← h2] at h1; exact h1)
-      (by v0m) (by v0m) (by v0m)) ?_
+      (sat_lt_cube_subst_r anc₂ s0₁ s0₂) (by v0in) (by v0in) mh) ?_
   refine v0Cut1 (.eq (.add (.mul (.var om₁) (dfsCube s0₁)) anc₁)
       (.add (.mul (.var om₂) (dfsCube s0₁)) anc₂))
     (v0Arith3 (.eq s0₁ s0₂)
@@ -521,35 +629,21 @@ def v0_dfsUpDecomp_fun (sT pT vsT modeT s0₁ c₁ p0₁ nm₁ anc₁ s0₂ c₂
       (.eq (.add (.mul (.var om₁) (dfsCube s0₁)) anc₁)
         (.add (.mul (.var om₂) (dfsCube s0₁)) anc₂))
       rfl rfl rfl rfl
-      (fun _ _ h1 h2 h3 => by
-        dsimp only [satArithAtomP, dfsCube, NumTerm.evalLen] at h1 h2 h3 ⊢
-        rw [← h1] at h3; omega)
-      (by v0m) (by v0m) (by v0m) (by v0m)) ?_
+      (sat_eq_cube_divMod_prep vsT s0₁ s0₂ (.var om₁) anc₁ (.var om₂) anc₂)
+      (by v0in) (by v0in) (by v0in) mh) ?_
   refine v0CutW (.and (.eq (.var om₁) (.var om₂)) (.eq anc₁ anc₂))
     (v0_divMod_unique (.var om₁) anc₁ (.var om₂) anc₂ (dfsCube s0₁)) (by v0m) ?_
   refine v0AndL _ _ ?_
-  -- `nm₁ = nm₂` via `sameArithShapeEnv_maskAddMode` + `v0_maskAddMode_fun`
-  let A : List SigmaB0Form := [.eq c₁ c₂, .eq (.var om₁) (.var om₂)]
-  have hA : ∀ γ ∈ A, γ.isArithAtom = true := fun γ hγ => by
-    rcases List.mem_cons.mp hγ with rfl | h2
-    · rfl
-    · rcases List.mem_singleton.mp h2 with rfl; rfl
-  have hRewM : V0ExtProof (A ++ [maskAddModeForm modeT c₂ (.var om₂) nm₂])
-      [maskAddModeForm modeT c₁ (.var om₁) nm₂] :=
-    (v0ShapeEqCond A hA _ _
-      (sameArithShapeEnv_maskAddMode
-        (fun _ _ _ => rfl)
-        (fun _ _ hsat => (of_decide_eq_true (hsat _ (.head _))).symm)
-        (fun _ _ hsat => (of_decide_eq_true (hsat _ (.tail _ (.head _)))).symm)
-        (fun _ _ _ => rfl))).1
-  refine v0CutW (maskAddModeForm modeT c₁ (.var om₁) nm₂) hRewM (by v0m) ?_
+  refine v0CutW (maskAddModeForm modeT c₁ (.var om₁) nm₂)
+    (v0ShapeEqCond [.eq c₁ c₂, .eq (.var om₁) (.var om₂)] (isArith_pair_eq _ _ _ _) _ _
+      (dfsUpDecomp_fun_mask_shape modeT c₁ c₂ (.var om₁) (.var om₂) nm₂)).1 (by v0m) ?_
   refine v0CutW (.eq nm₁ nm₂)
     (v0_maskAddMode_fun modeT c₁ (.var om₁) nm₁ nm₂) (by v0m) ?_
-  exact .andR _ _ (v0W (.ax (.eq s0₁ s0₂)) (by v0m) (by v0m))
-    (.andR _ _ (v0W (.ax (.eq c₁ c₂)) (by v0m) (by v0m))
-      (.andR _ _ (v0W (.ax (.eq p0₁ p0₂)) (by v0m) (by v0m))
-        (.andR _ _ (v0W (.ax (.eq nm₁ nm₂)) (by v0m) (by v0m))
-          (v0W (.ax (.eq anc₁ anc₂)) (by v0m) (by v0m)))))
+  exact .andR _ _ (v0Ax (.eq s0₁ s0₂) (by v0in) mh)
+    (.andR _ _ (v0Ax (.eq c₁ c₂) (by v0in) mh)
+      (.andR _ _ (v0Ax (.eq p0₁ p0₂) (by v0in) mh)
+        (.andR _ _ (v0Ax (.eq nm₁ nm₂) (by v0in) mh)
+          (v0Ax (.eq anc₁ anc₂) (by v0in) mh))))
 
 /-- Two-variable bounded existential `∃ v₁ < b₁, ∃ v₂ < b₂, F (.var v₁) (.var v₂)` with fresh
 bound variables strictly above `base` and `b₁, b₂`. -/
@@ -565,6 +659,51 @@ theorem dfsBEx2_hasStrVar (base : Nat) (b₁ b₂ : NumTerm) (F : NumTerm → Nu
     (dfsBEx2 base b₁ b₂ F).hasStrVar Z = false := by
   dsimp only [dfsBEx2, SigmaB0Form.hasStrVar]
   simp [hb1, hb2, hF]
+private theorem dfsBEx2_l1_shape {C : List SigmaB0Form} (base : Nat) (b₂ : NumTerm)
+    (F : NumTerm → NumTerm → SigmaB0Form)
+    (hF : ∀ {C : List SigmaB0Form} {s₁ s₂ : Nat → NumTerm} {x₁ y₁ x₂ y₂ : NumTerm},
+      (∀ z ≤ base, ∀ ρ L, satArithList C ρ L → (s₁ z).evalLen ρ L = (s₂ z).evalLen ρ L) →
+      (∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L x₁ = evalSub s₂ ρ L x₂) →
+      (∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L y₁ = evalSub s₂ ρ L y₂) →
+      SameArithShapeEnv C s₁ s₂ (F x₁ y₁) (F x₂ y₂))
+    (v₁ v₂ x₁ : Nat) (hb2 : b₂.maxVar < v₁) (hbase : base < v₁) (hv2 : v₁ < v₂) (hx1 : x₁ ≠ v₂) :
+    SameArithShapeEnv C (updateEnv NumTerm.var v₁ (.var x₁)) NumTerm.var
+      (.bEx v₂ b₂ (F (.var v₁) (.var v₂)))
+      (.bEx v₂ b₂ (F (.var x₁) (.var v₂))) := by
+  refine ⟨fun ρ L _ => evalSub_upd_ne hb2 ρ L, fun sy => hF ?_ ?_ ?_⟩
+  · intro z hz _ _ _
+    have h1 := Nat.ne_of_lt (Nat.lt_of_le_of_lt hz (Nat.lt_trans hbase hv2))
+    have h2 := Nat.ne_of_lt (Nat.lt_of_le_of_lt hz hbase)
+    rw [updateEnv_ne _ _ h1, updateEnv_ne _ _ h2, updateEnv_ne _ _ h1]
+  · intro _ _ _
+    show (updateEnv (updateEnv NumTerm.var v₁ (.var x₁)) v₂ sy v₁).evalLen _ _ =
+      (updateEnv NumTerm.var v₂ sy x₁).evalLen _ _
+    rw [updateEnv_ne _ _ (Nat.ne_of_lt hv2), updateEnv_same, updateEnv_ne _ _ hx1]
+  · intro _ _ _
+    show (updateEnv (updateEnv NumTerm.var v₁ (.var x₁)) v₂ sy v₂).evalLen _ _ =
+      (updateEnv NumTerm.var v₂ sy v₂).evalLen _ _
+    rw [updateEnv_same, updateEnv_same]
+private theorem dfsBEx2_l2_shape {C : List SigmaB0Form} (base : Nat)
+    (F : NumTerm → NumTerm → SigmaB0Form)
+    (hF : ∀ {C : List SigmaB0Form} {s₁ s₂ : Nat → NumTerm} {x₁ y₁ x₂ y₂ : NumTerm},
+      (∀ z ≤ base, ∀ ρ L, satArithList C ρ L → (s₁ z).evalLen ρ L = (s₂ z).evalLen ρ L) →
+      (∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L x₁ = evalSub s₂ ρ L x₂) →
+      (∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L y₁ = evalSub s₂ ρ L y₂) →
+      SameArithShapeEnv C s₁ s₂ (F x₁ y₁) (F x₂ y₂))
+    (v₂ x₁ x₂ : Nat) (hbase : base < v₂) (hx1 : x₁ ≠ v₂) :
+    SameArithShapeEnv C (updateEnv NumTerm.var v₂ (.var x₂)) NumTerm.var
+      (F (.var x₁) (.var v₂))
+      (F (.var x₁) (.var x₂)) :=
+  hF
+    (fun z hz _ _ _ => by rw [updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hz hbase))])
+    (fun _ _ _ => by
+      show (updateEnv NumTerm.var v₂ (.var x₂) x₁).evalLen _ _ = _
+      rw [updateEnv_ne _ _ hx1]
+      rfl)
+    (fun _ _ _ => by
+      show (updateEnv NumTerm.var v₂ (.var x₂) v₂).evalLen _ _ = _
+      rw [updateEnv_same]
+      rfl)
 
 /-- `SameArithShapeEnv` congruence for `dfsBEx2`. -/
 theorem sameArithShapeEnv_dfsBEx2 {C : List SigmaB0Form} {sub₁ sub₂ : Nat → NumTerm}
@@ -581,22 +720,29 @@ theorem sameArithShapeEnv_dfsBEx2 {C : List SigmaB0Form} {sub₁ sub₂ : Nat �
     SameArithShapeEnv C sub₁ sub₂
       (dfsBEx2 base₁ b1₁ b2₁ F₁)
       (dfsBEx2 base₂ b1₂ b2₂ F₂) := by
-  let u1 := max base₁ (max b1₁.maxVar b2₁.maxVar) + 1; let w1 := u1 + 1
-  let u2 := max base₂ (max b1₂.maxVar b2₂.maxVar) + 1; let w2 := u2 + 1
+  let u1 := max base₁ (max b1₁.maxVar b2₁.maxVar) + 1
+  let w1 := u1 + 1
+  let u2 := max base₂ (max b1₂.maxVar b2₂.maxVar) + 1
+  let w2 := u2 + 1
+  have hu1b : b2₁.maxVar < u1 := Nat.lt_succ_of_le (le_max2R (le_max2R (Nat.le_refl _)))
+  have hu2b : b2₂.maxVar < u2 := Nat.lt_succ_of_le (le_max2R (le_max2R (Nat.le_refl _)))
+  have hbase1 : base₁ < u1 := Nat.lt_succ_of_le (Nat.le_max_left _ _)
+  have hbase2 : base₂ < u2 := Nat.lt_succ_of_le (Nat.le_max_left _ _)
   refine ⟨hb1, fun tx => ⟨fun ρ L hC => ?_, fun ty => ?_⟩⟩
-  · have e1 := evalSub_congr_maxVar (updateEnv sub₁ u1 tx) sub₁ ρ L b2₁ fun z hz => by
-      rw [updateEnv_ne _ _ (by omega)]
-    have e2 := evalSub_congr_maxVar (updateEnv sub₂ u2 tx) sub₂ ρ L b2₂ fun z hz => by
-      rw [updateEnv_ne _ _ (by omega)]
-    rw [e1, e2]; exact hb2 ρ L hC
+  · rw [evalSub_upd_ne hu1b ρ L, evalSub_upd_ne hu2b ρ L]
+    exact hb2 ρ L hC
   · exact hF
-      (fun z hz => by rw [updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega)])
-      (fun z hz => by rw [updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega)])
+      (fun z hz => by
+        rw [updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hz (Nat.lt_trans hbase1 (Nat.lt_succ_self u1)))),
+            updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hz hbase1))])
+      (fun z hz => by
+        rw [updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hz (Nat.lt_trans hbase2 (Nat.lt_succ_self u2)))),
+            updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_of_le_of_lt hz hbase2))])
       (fun _ _ _ => by
         show (updateEnv (updateEnv sub₁ u1 tx) w1 ty u1).evalLen _ _ =
           (updateEnv (updateEnv sub₂ u2 tx) w2 ty u2).evalLen _ _
-        rw [updateEnv_ne _ _ (by omega), updateEnv_same,
-            updateEnv_ne _ _ (by omega), updateEnv_same])
+        rw [updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_succ_self u1)), updateEnv_same,
+            updateEnv_ne _ _ (Nat.ne_of_lt (Nat.lt_succ_self u2)), updateEnv_same])
       (fun _ _ _ => by
         show (updateEnv (updateEnv sub₁ u1 tx) w1 ty w1).evalLen _ _ =
           (updateEnv (updateEnv sub₂ u2 tx) w2 ty w2).evalLen _ _
@@ -623,47 +769,29 @@ def v0_dfsBEx2_intro (base : Nat) (b₁ b₂ t₁ t₂ : NumTerm)
     · rcases List.mem_singleton.mp h2 with rfl; rfl
   have hRew : V0ExtProof (A ++ [F t₁ t₂]) [F (.var a₁) (.var a₂)] :=
     (v0ShapeEqCond A hA _ _
-      (hF (fun _ _ _ _ _ => rfl)
-        (fun _ _ hsat => (of_decide_eq_true (hsat _ (.head _))).symm)
-        (fun _ _ hsat => (of_decide_eq_true (hsat _ (.tail _ (.head _)))).symm))).1
-  refine v0CutW (F (.var a₁) (.var a₂)) hRew (by v0m) ?_
-  refine v0Cut1 (.lt (.var a₁) b₁)
-    (v0Arith2 (.eq (.var a₁) t₁) (.lt t₁ b₁) (.lt (.var a₁) b₁) rfl rfl rfl
-      (fun _ _ h1 h2 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega)
-      (by v0m) (by v0m) (by v0m)) ?_
-  refine v0Cut1 (.lt (.var a₂) b₂)
-    (v0Arith2 (.eq (.var a₂) t₂) (.lt t₂ b₂) (.lt (.var a₂) b₂) rfl rfl rfl
-      (fun _ _ h1 h2 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega)
-      (by v0m) (by v0m) (by v0m)) ?_
+      (hF specEq
+        (fun _ _ hsat => (of_decide_eq_true (hsat _ mh)).symm)
+        (fun _ _ hsat => (of_decide_eq_true (hsat _ m1)).symm))).1
+  refine v0CutW (F (.var a₁) (.var a₂)) hRew (mc2 m1 mh (v0MemSing m4)) ?_
+  refine v0EqLtCut (.var a₁) t₁ b₁ m2
+    m3 ?_
+  refine v0EqLtCut (.var a₂) t₂ b₂ m2
+    m5 ?_
+  have hv1b2 : b₂.maxVar < v₁ := Nat.lt_succ_of_le (le_max2R (le_max2R (Nat.le_refl _)))
+  have hbv1 : base < v₁ := Nat.lt_succ_of_le (Nat.le_max_left _ _)
+  have hv2a1 : v₂ < a₁ := Nat.lt_of_le_of_lt (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_succ _)) ha₁
+  have hbv2 : base < v₂ := Nat.lt_trans hbv1 (Nat.lt_succ_self v₁)
   refine v0BExWit v₁ b₁ (.var a₁)
     (.bEx v₂ b₂ (F (.var v₁) (.var v₂)))
     (.bEx v₂ b₂ (F (.var a₁) (.var v₂)))
-    ⟨fun ρ L _ => evalSub_upd_fresh v₁ (t := b₂) (by omega) (.var a₁) ρ L,
-     fun sy => hF
-      (fun z hz _ _ _ => by
-        rw [updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega)])
-      (fun _ _ _ => by
-        show (updateEnv (updateEnv NumTerm.var v₁ (.var a₁)) v₂ sy v₁).evalLen _ _ =
-          (updateEnv NumTerm.var v₂ sy a₁).evalLen _ _
-        rw [updateEnv_ne _ _ (by omega), updateEnv_same, updateEnv_ne _ _ (by omega)])
-      (fun _ _ _ => by
-        show (updateEnv (updateEnv NumTerm.var v₁ (.var a₁)) v₂ sy v₂).evalLen _ _ =
-          (updateEnv NumTerm.var v₂ sy v₂).evalLen _ _
-        rw [updateEnv_same, updateEnv_same])⟩
-    (v0W (.ax (.lt (.var a₁) b₁)) (by v0m) (by v0m)) ?_
+    (dfsBEx2_l1_shape base b₂ F hF v₁ v₂ a₁ hv1b2 hbv1 (Nat.lt_succ_self v₁) (Nat.ne_of_gt hv2a1))
+    (v0Ax (.lt (.var a₁) b₁) m1 mh) ?_
   exact v0BExWit v₂ b₂ (.var a₂)
     (F (.var a₁) (.var v₂))
     (F (.var a₁) (.var a₂))
-    (hF
-      (fun z hz _ _ _ => by rw [updateEnv_ne _ _ (by omega)])
-      (fun _ _ _ => by
-        show (updateEnv NumTerm.var v₂ (.var a₂) a₁).evalLen _ _ = _
-        rw [updateEnv_ne _ _ (by omega)]; rfl)
-      (fun _ _ _ => by
-        show (updateEnv NumTerm.var v₂ (.var a₂) v₂).evalLen _ _ = _
-        rw [updateEnv_same]; rfl))
-    (v0W (.ax (.lt (.var a₂) b₂)) (by v0m) (by v0m))
-    (v0W (.ax (F (.var a₁) (.var a₂))) (by v0m) (by v0m))
+    (dfsBEx2_l2_shape base F hF v₂ a₁ a₂ hbv2 (Nat.ne_of_gt hv2a1))
+    (v0Ax (.lt (.var a₂) b₂) mh mh)
+    (v0Ax (F (.var a₁) (.var a₂)) m2 mh)
 
 /-- Eliminates `dfsBEx2 base b₁ b₂ F` into fresh `x₁, x₂` above `bound` and `base`. -/
 def v0_dfsBEx2_elim {Γ Δ : List SigmaB0Form} (base : Nat) (b₁ b₂ : NumTerm)
@@ -678,34 +806,23 @@ def v0_dfsBEx2_elim {Γ Δ : List SigmaB0Form} (base : Nat) (b₁ b₂ : NumTerm
     V0ExtProof (dfsBEx2 base b₁ b₂ F :: Γ) Δ := by
   let v₁ := max base (max b₁.maxVar b₂.maxVar) + 1
   let v₂ := v₁ + 1
+  have hv1b2 : b₂.maxVar < v₁ := Nat.lt_succ_of_le (le_max2R (le_max2R (Nat.le_refl _)))
+  have hbv1 : base < v₁ := Nat.lt_succ_of_le (Nat.le_max_left _ _)
+  have hbv2 : base < v₂ := Nat.lt_trans hbv1 (Nat.lt_succ_self v₁)
   dsimp only [dfsBEx2]
   refine v0BExElimBnd v₁ b₁ _ (max bound v₂ + 1)
     (fun x₁ => .bEx v₂ b₂ (F (.var x₁) (.var v₂)))
-    (fun x₁ _ => ⟨fun ρ L _ => evalSub_upd_fresh v₁ (t := b₂) (by omega) (.var x₁) ρ L,
-      fun sy => hF
-        (fun z hz _ _ _ => by
-          rw [updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega)])
-        (fun _ _ _ => by
-          show (updateEnv (updateEnv NumTerm.var v₁ (.var x₁)) v₂ sy v₁).evalLen _ _ =
-            (updateEnv NumTerm.var v₂ sy x₁).evalLen _ _
-          rw [updateEnv_ne _ _ (by omega), updateEnv_same, updateEnv_ne _ _ (by omega)])
-        (fun _ _ _ => by
-          show (updateEnv (updateEnv NumTerm.var v₁ (.var x₁)) v₂ sy v₂).evalLen _ _ =
-            (updateEnv NumTerm.var v₂ sy v₂).evalLen _ _
-          rw [updateEnv_same, updateEnv_same])⟩)
+    (fun x₁ hx₁ => dfsBEx2_l1_shape base b₂ F hF v₁ v₂ x₁ hv1b2 hbv1 (Nat.lt_succ_self v₁)
+      (Nat.ne_of_gt (Nat.lt_of_le_of_lt (le_max2R (Nat.le_refl v₂)) (Nat.lt_trans (Nat.lt_succ_self _) hx₁))))
     fun x₁ hx₁ => v0SwapL _ _ ?_
+  have hv2x1 : v₂ < x₁ := Nat.lt_of_le_of_lt (le_max2R (Nat.le_refl v₂)) (Nat.lt_trans (Nat.lt_succ_self _) hx₁)
   refine v0BExElimBnd v₂ b₂ _ (x₁ + 1)
     (fun x₂ => F (.var x₁) (.var x₂))
-    (fun x₂ _ => hF
-      (fun z hz _ _ _ => by rw [updateEnv_ne _ _ (by omega)])
-      (fun _ _ _ => by
-        show (updateEnv NumTerm.var v₂ (.var x₂) x₁).evalLen _ _ = _
-        rw [updateEnv_ne _ _ (by omega)]; rfl)
-      (fun _ _ _ => by
-        show (updateEnv NumTerm.var v₂ (.var x₂) v₂).evalLen _ _ = _
-        rw [updateEnv_same]; rfl))
+    (fun x₂ _ => dfsBEx2_l2_shape base F hF v₂ x₁ x₂ hbv2 (Nat.ne_of_gt hv2x1))
     fun x₂ hx₂ => ?_
-  exact v0WL (h x₁ x₂ (by omega) (by omega) (by omega)) (by v0m)
+  exact v0WL (h x₁ x₂ (Nat.lt_trans hbv2 hv2x1)
+      (Nat.lt_of_le_of_lt (Nat.le_max_left _ _) (Nat.lt_trans (Nat.lt_succ_self _) hx₁))
+      (Nat.lt_trans (Nat.lt_succ_self x₁) hx₂)) (mc3 m2 mh m1 fun _ hx => .tail _ (mt2 hx))
 
 /-- Guard for upward self-loop states (`s ≤ 1`, `s ≤ p`, `s^3 ≤ vs`, or `s % 8 ≠ 0`). -/
 def dfsUpGuardBad (spec : BFVSpec) (sT pT vsT : NumTerm) : SigmaB0Form :=
@@ -730,6 +847,49 @@ theorem dfsUpGuardBad_hasStrVar (spec : BFVSpec) (Z : Nat) (sT pT vsT : NumTerm)
   rw [dfsBEx2_hasStrVar _ _ _ _ Z hQ (numConst_hasStrVar Z 8) fun _ _ => by
     dsimp only [SigmaB0Form.hasStrVar, NumTerm.hasStrVar]; simp [hs, numConst_hasStrVar]]
   simp [hs, hp, hvs]
+private theorem sat_lt_mul8_r (sT qT : NumTerm) (ρ L : Nat → Nat)
+    (h1 : satArithAtomP ρ L (.lt sT qT)) :
+    satArithAtomP ρ L (.lt sT (.mul qT (numConst 8))) := by
+  dsimp only [satArithAtomP, NumTerm.evalLen] at h1 ⊢
+  rw [evalLen_numConst]
+  omega
+private theorem sat_eq_add_zero (a b c : NumTerm) (ρ L : Nat → Nat)
+    (h1 : satArithAtomP ρ L (.eq c .zero))
+    (h2 : satArithAtomP ρ L (.eq a (.add b c))) :
+    satArithAtomP ρ L (.eq a b) := by
+  dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢
+  omega
+private theorem dfsUpGuard_bex_shape {C : List SigmaB0Form} {s₁ s₂ : Nat → NumTerm}
+    (sT : NumTerm) {x₁ y₁ x₂ y₂ : NumTerm}
+    (hsE : ∀ z ≤ sT.maxVar, ∀ ρ L, satArithList C ρ L →
+      (s₁ z).evalLen ρ L = (s₂ z).evalLen ρ L)
+    (hx : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L x₁ = evalSub s₂ ρ L x₂)
+    (hy : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L y₁ = evalSub s₂ ρ L y₂) :
+    SameArithShapeEnv C s₁ s₂
+      (.and (.lt .zero y₁) (.eq sT (.add (.mul x₁ (numConst 8)) y₁)))
+      (.and (.lt .zero y₂) (.eq sT (.add (.mul x₂ (numConst 8)) y₂))) :=
+  ⟨fun ρ L hC => by
+      show 0 < evalSub s₁ ρ L y₁ ↔ 0 < evalSub s₂ ρ L y₂
+      rw [hy ρ L hC],
+    fun ρ L hC => by
+      have us := evalSub_congr_maxVar s₁ s₂ ρ L sT fun z hz => hsE z hz ρ L hC
+      have c8_1 : evalSub s₁ ρ L (numConst 8) = 8 := evalLen_numConst 8 _ L
+      have c8_2 : evalSub s₂ ρ L (numConst 8) = 8 := evalLen_numConst 8 _ L
+      show evalSub s₁ ρ L sT = evalSub s₁ ρ L x₁ * evalSub s₁ ρ L (numConst 8) + evalSub s₁ ρ L y₁ ↔
+        evalSub s₂ ρ L sT = evalSub s₂ ρ L x₂ * evalSub s₂ ρ L (numConst 8) + evalSub s₂ ρ L y₂
+      rw [us, c8_1, c8_2, hx ρ L hC, hy ρ L hC]⟩
+private theorem dfsUpGuard_contra_sat (sT s0T : NumTerm) (q8 r8 : Nat) (ρ L : Nat → Nat)
+    (hall : ∀ φ ∈ [.lt .zero (.var r8), .lt (.var r8) (numConst 8),
+        .eq sT (.add (.mul (.var q8) (numConst 8)) (.var r8)),
+        .eq sT (.mul s0T (numConst 8))],
+      satArithAtom ρ L φ = true) : False := by
+  have h1 := of_decide_eq_true (hall _ mh)
+  have h2 := of_decide_eq_true (hall _ m1)
+  have h3 := of_decide_eq_true (hall _ m2)
+  have h4 := of_decide_eq_true (hall _ m3)
+  dsimp only [NumTerm.evalLen] at h1 h2 h3 h4
+  rw [evalLen_numConst] at h2 h3 h4
+  omega
 
 /-- `SameArithShapeEnv` congruence for `dfsUpGuardBad`. -/
 theorem sameArithShapeEnv_dfsUpGuardBad {C : List SigmaB0Form} {sub₁ sub₂ : Nat → NumTerm}
@@ -744,7 +904,8 @@ theorem sameArithShapeEnv_dfsUpGuardBad {C : List SigmaB0Form} {sub₁ sub₂ : 
       (dfsUpGuardBad spec st₂ pt₂ vst₂) := by
   have hT := walkTerms_maxVar_le spec
   refine ⟨fun ρ L hC => by
-      show evalSub sub₁ ρ L st₁ ≤ 1 ↔ evalSub sub₂ ρ L st₂ ≤ 1; rw [hs ρ L hC],
+      show evalSub sub₁ ρ L st₁ ≤ 1 ↔ evalSub sub₂ ρ L st₂ ≤ 1
+      rw [hs ρ L hC],
     ⟨fun ρ L hC => by
       show evalSub sub₁ ρ L st₁ ≤ evalSub sub₁ ρ L pt₁ ↔
         evalSub sub₂ ρ L st₂ ≤ evalSub sub₂ ρ L pt₂
@@ -757,19 +918,21 @@ theorem sameArithShapeEnv_dfsUpGuardBad {C : List SigmaB0Form} {sub₁ sub₂ : 
       rw [hs ρ L hC, hvs ρ L hC],
     sameArithShapeEnv_dfsBEx2
       (fun ρ L hC => evalSub_congr_maxVar sub₁ sub₂ ρ L (walkQ spec) fun y hy =>
-        hSpec y (by omega) ρ L hC)
+        hSpec y (Nat.le_trans hy hT.2.1) ρ L hC)
       (fun _ L _ => (evalLen_numConst 8 _ L).trans (evalLen_numConst 8 _ L).symm)
       (fun {s₁ s₂ x₁ y₁ x₂ y₂} hs1 hs2 hx hy => ⟨fun ρ L hC => by
-          show 0 < evalSub s₁ ρ L y₁ ↔ 0 < evalSub s₂ ρ L y₂; rw [hy ρ L hC],
+          show 0 < evalSub s₁ ρ L y₁ ↔ 0 < evalSub s₂ ρ L y₂
+          rw [hy ρ L hC],
         fun ρ L hC => by
-          have us1 := evalSub_congr_maxVar s₁ sub₁ ρ L st₁ fun z hz => by rw [hs1 z (by omega)]
-          have us2 := evalSub_congr_maxVar s₂ sub₂ ρ L st₂ fun z hz => by rw [hs2 z (by omega)]
+          have us1 := evalSub_congr_maxVar s₁ sub₁ ρ L st₁ fun z hz => by
+            rw [hs1 z (le_max2R hz)]
+          have us2 := evalSub_congr_maxVar s₂ sub₂ ρ L st₂ fun z hz => by
+            rw [hs2 z (le_max2R hz)]
           have c8_1 : evalSub s₁ ρ L (numConst 8) = 8 := evalLen_numConst 8 _ L
           have c8_2 : evalSub s₂ ρ L (numConst 8) = 8 := evalLen_numConst 8 _ L
           show evalSub s₁ ρ L st₁ = evalSub s₁ ρ L x₁ * evalSub s₁ ρ L (numConst 8) + evalSub s₁ ρ L y₁ ↔
             evalSub s₂ ρ L st₂ = evalSub s₂ ρ L x₂ * evalSub s₂ ρ L (numConst 8) + evalSub s₂ ρ L y₂
           rw [us1, us2, c8_1, c8_2, hs ρ L hC, hx ρ L hC, hy ρ L hC]⟩)⟩⟩⟩
-
 private def v0_dfsUpGuard_dichotomy {Γ Δ : List SigmaB0Form} (spec : BFVSpec)
     (sT pT vsT : NumTerm) (bound : Nat)
     (hsLt : .lt sT (walkQ spec) ∈ Γ)
@@ -778,165 +941,67 @@ private def v0_dfsUpGuard_dichotomy {Γ Δ : List SigmaB0Form} (spec : BFVSpec)
       V0ExtProof (.lt .one sT :: .lt pT sT :: .lt vsT (dfsCube sT) ::
         .lt (.var s0) (walkQ spec) :: .eq sT (.mul (.var s0) (numConst 8)) :: Γ) Δ) :
     V0ExtProof Γ Δ := by
-  refine v0ArithOr (.le sT .one) (.lt .one sT) rfl rfl
-    (fun ρ L => by
-      simp only [satArithAtom, NumTerm.evalLen]
-      exact (Nat.lt_or_ge 1 (sT.evalLen ρ L)).symm.imp decide_eq_true decide_eq_true) ?_ ?_
+  refine v0OrLeLt sT .one ?_ ?_
   · refine v0Cut1 (dfsUpGuardBad spec sT pT vsT)
-      (.orR₁ _ _ (v0W (.ax (.le sT .one)) (by v0m) (by v0m))) ?_
-    exact v0WL hBad (v0MemCons (.head _) fun _ hx => .tail _ (.tail _ hx))
-  · refine v0ArithOr (.le sT pT) (.lt pT sT) rfl rfl
-      (fun ρ L => by
-        simp only [satArithAtom]
-        exact (Nat.lt_or_ge (pT.evalLen ρ L) (sT.evalLen ρ L)).symm.imp
-          decide_eq_true decide_eq_true) ?_ ?_
-    · refine v0Cut1 (dfsUpGuardBad spec sT pT vsT)
-        (.orR₂ _ _ (.orR₁ _ _ (v0W (.ax (.le sT pT)) (by v0m) (by v0m)))) ?_
-      exact v0WL hBad (v0MemCons (.head _) fun _ hx => .tail _ (.tail _ (.tail _ hx)))
-    · refine v0ArithOr (.le (dfsCube sT) vsT) (.lt vsT (dfsCube sT)) rfl rfl
-        (fun ρ L => by
-          simp only [satArithAtom]
-          exact (Nat.lt_or_ge (vsT.evalLen ρ L) ((dfsCube sT).evalLen ρ L)).symm.imp
-            decide_eq_true decide_eq_true) ?_ ?_
-      · refine v0Cut1 (dfsUpGuardBad spec sT pT vsT)
-          (.orR₂ _ _ (.orR₂ _ _ (.orR₁ _ _ (v0W (.ax (.le (dfsCube sT) vsT)) (by v0m) (by v0m))))) ?_
-        exact v0WL hBad (v0MemCons (.head _) fun _ hx => .tail _ (.tail _ (.tail _ (.tail _ hx))))
-      · refine v0Cut1 (.lt sT (.mul (walkQ spec) (numConst 8)))
-          (v0Arith1 (.lt sT (walkQ spec)) (.lt sT (.mul (walkQ spec) (numConst 8))) rfl rfl
-            (fun ρ L h1 => by
-              dsimp only [satArithAtomP, NumTerm.evalLen] at h1 ⊢
-              rw [evalLen_numConst]; omega)
-            (.tail _ (.tail _ (.tail _ hsLt))) (by v0m)) ?_
-        -- Decode `sT = s0 * 8 + rs` via `v0_pair_decode` + `v0_dfsBEx2_elim`
-        let baseG := max (bfvBMax spec) sT.maxVar
-        let s00 := max sT.maxVar (max (walkQ spec).maxVar (numConst 8).maxVar) + 1
-        let rs0 := s00 + 1
-        refine v0CutW (.bEx s00 (walkQ spec) (.bEx rs0 (numConst 8)
-            (.eq sT (.add (.mul (.var s00) (numConst 8)) (.var rs0)))))
-          (v0_pair_decode sT (walkQ spec) (numConst 8)) (by v0m) ?_
-        refine v0BExElimBnd s00 (walkQ spec) _ (max bound rs0 + 1)
-          (fun s0 => .bEx rs0 (numConst 8) (.eq sT (.add (.mul (.var s0) (numConst 8)) (.var rs0))))
-          (fun s0 _ => ⟨fun _ L _ => (evalLen_numConst 8 _ L).trans (evalLen_numConst 8 _ L).symm,
-            fun srs ρ L _ => by
-              let eL := updateEnv (updateEnv NumTerm.var s00 (.var s0)) rs0 srs
-              let eR := updateEnv NumTerm.var rs0 srs
-              have hsE := evalSub_congr_maxVar eL eR ρ L sT fun y hy => by
-                dsimp only [eL, eR]
-                rw [updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega),
-                    updateEnv_ne _ _ (by omega)]
-              have c8L : evalSub eL ρ L (numConst 8) = 8 := evalLen_numConst 8 _ L
-              have c8R : evalSub eR ρ L (numConst 8) = 8 := evalLen_numConst 8 _ L
-              show evalSub eL ρ L sT =
-                  (eL s00).evalLen ρ L * evalSub eL ρ L (numConst 8) + (eL rs0).evalLen ρ L ↔
-                evalSub eR ρ L sT =
-                  (eR s0).evalLen ρ L * evalSub eR ρ L (numConst 8) + (eR rs0).evalLen ρ L
-              dsimp only [eL, eR] at hsE ⊢
-              rw [hsE, c8L, c8R, updateEnv_ne _ _ (by omega), updateEnv_same, updateEnv_same,
-                  updateEnv_ne _ _ (by omega), updateEnv_same]⟩)
-          fun s0 hs0 => v0SwapL _ _ ?_
-        refine v0BExElimBnd rs0 (numConst 8) _ (s0 + 1)
-          (fun rs => .eq sT (.add (.mul (.var s0) (numConst 8)) (.var rs)))
-          (fun rs _ ρ L _ => by
-            have hsE := evalSub_upd_fresh rs0 (t := sT) (by omega) (.var rs) ρ L
-            have c8L : evalSub (updateEnv NumTerm.var rs0 (.var rs)) ρ L (numConst 8) = 8 :=
-              evalLen_numConst 8 _ L
-            have c8R : evalSub NumTerm.var ρ L (numConst 8) = 8 := evalLen_numConst 8 _ L
-            show evalSub (updateEnv NumTerm.var rs0 (.var rs)) ρ L sT =
-                (updateEnv NumTerm.var rs0 (.var rs) s0).evalLen ρ L *
-                  evalSub (updateEnv NumTerm.var rs0 (.var rs)) ρ L (numConst 8) +
-                  (updateEnv NumTerm.var rs0 (.var rs) rs0).evalLen ρ L ↔
-              evalSub NumTerm.var ρ L sT =
-                (NumTerm.var s0).evalLen ρ L * evalSub NumTerm.var ρ L (numConst 8) +
-                  (NumTerm.var rs).evalLen ρ L
-            rw [hsE, c8L, c8R, updateEnv_ne _ _ (by omega), updateEnv_same]; rfl)
-          fun rs hrs => ?_
-        refine v0ArithOr (.eq (.var rs) .zero) (.lt .zero (.var rs)) rfl rfl
-          (fun ρ L => by
-            simp only [satArithAtom, NumTerm.evalLen]
-            exact (Nat.eq_zero_or_pos (ρ rs)).imp decide_eq_true decide_eq_true) ?_ ?_
-        · refine v0Cut1 (.eq sT (.mul (.var s0) (numConst 8)))
-            (v0Arith2 (.eq (.var rs) .zero)
-              (.eq sT (.add (.mul (.var s0) (numConst 8)) (.var rs)))
-              (.eq sT (.mul (.var s0) (numConst 8)))
-              rfl rfl rfl
-              (fun _ _ h1 h2 => by
-                dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega)
-              (by v0m) (by v0m) (by v0m)) ?_
-          exact v0WL (hGood s0 (by omega))
-            (v0MemCons (by v0m)
-              (v0MemCons (by v0m)
-                (v0MemCons (by v0m)
-                  (v0MemCons (by v0m)
-                    (v0MemCons (.head _)
-                      fun φ hφ => .tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _
-                        (.tail _ (.tail _ (.tail _ hφ)))))))))))))
-        · have hEx2 : V0ExtProof
-              [.lt (.var s0) (walkQ spec), .lt (.var rs) (numConst 8),
-               .and (.lt .zero (.var rs)) (.eq sT (.add (.mul (.var s0) (numConst 8)) (.var rs)))]
-              [dfsBEx2 baseG (walkQ spec) (numConst 8)
-                fun q8 r8 => .and (.lt .zero r8) (.eq sT (.add (.mul q8 (numConst 8)) r8))] :=
-            v0_dfsBEx2_intro baseG (walkQ spec) (numConst 8) (.var s0) (.var rs)
-              (fun q8 r8 => .and (.lt .zero r8) (.eq sT (.add (.mul q8 (numConst 8)) r8)))
-              fun {C s₁ s₂ x₁ y₁ x₂ y₂} hsE hx hy => ⟨fun ρ L hC => by
-                show 0 < evalSub s₁ ρ L y₁ ↔ 0 < evalSub s₂ ρ L y₂; rw [hy ρ L hC],
-               fun ρ L hC => by
-                have us := evalSub_congr_maxVar s₁ s₂ ρ L sT fun z hz => hsE z (by omega) ρ L hC
-                have c8_1 : evalSub s₁ ρ L (numConst 8) = 8 := evalLen_numConst 8 _ L
-                have c8_2 : evalSub s₂ ρ L (numConst 8) = 8 := evalLen_numConst 8 _ L
-                show evalSub s₁ ρ L sT = evalSub s₁ ρ L x₁ * evalSub s₁ ρ L (numConst 8) + evalSub s₁ ρ L y₁ ↔
-                  evalSub s₂ ρ L sT = evalSub s₂ ρ L x₂ * evalSub s₂ ρ L (numConst 8) + evalSub s₂ ρ L y₂
-                rw [us, c8_1, c8_2, hx ρ L hC, hy ρ L hC]⟩
-          refine v0Cut1 (.and (.lt .zero (.var rs))
-              (.eq sT (.add (.mul (.var s0) (numConst 8)) (.var rs))))
-            (.andR _ _
-              (v0W (.ax (.lt .zero (.var rs))) (by v0m) (by v0m))
-              (v0W (.ax (.eq sT (.add (.mul (.var s0) (numConst 8)) (.var rs)))) (by v0m) (by v0m))) ?_
-          refine v0CutW (dfsBEx2 baseG (walkQ spec) (numConst 8)
-              fun q8 r8 => .and (.lt .zero r8) (.eq sT (.add (.mul q8 (numConst 8)) r8)))
-            hEx2 (by v0m) ?_
-          refine v0Cut1 (dfsUpGuardBad spec sT pT vsT)
-            (.orR₂ _ _ (.orR₂ _ _ (.orR₂ _ _ (v0W (.ax (dfsBEx2 baseG (walkQ spec) (numConst 8)
-              fun q8 r8 => .and (.lt .zero r8) (.eq sT (.add (.mul q8 (numConst 8)) r8))))
-              (by v0m) (by v0m))))) ?_
-          exact v0WL hBad
-            (v0MemCons (.head _)
-              fun φ hφ => .tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _
-                (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ hφ)))))))))))
-
+      (.orR₁ _ _ (v0Ax (.le sT .one) mh mh)) ?_
+    exact v0WL hBad (v0MemCons mh fun _ hx => .tail _ (mt1 hx))
+  refine v0OrLeLt sT pT ?_ ?_
+  · refine v0Cut1 (dfsUpGuardBad spec sT pT vsT)
+      (.orR₂ _ _ (.orR₁ _ _ (v0Ax (.le sT pT) mh mh))) ?_
+    exact v0WL hBad (v0MemCons mh fun _ hx => .tail _ (mt2 hx))
+  refine v0OrLeLt (dfsCube sT) vsT ?_ ?_
+  · refine v0Cut1 (dfsUpGuardBad spec sT pT vsT)
+      (.orR₂ _ _ (.orR₂ _ _ (.orR₁ _ _ (v0Ax (.le (dfsCube sT) vsT) mh mh)))) ?_
+    exact v0WL hBad (v0MemCons mh fun _ hx => .tail _ (mt2 (mt1 hx)))
+  refine v0Cut1 (.lt sT (.mul (walkQ spec) (numConst 8)))
+    (v0Arith1 (.lt sT (walkQ spec)) (.lt sT (.mul (walkQ spec) (numConst 8))) rfl rfl
+      (sat_lt_mul8_r sT (walkQ spec)) (mt2 (mt1 hsLt)) mh) ?_
+  let baseG := max (bfvBMax spec) sT.maxVar
+  refine v0PairDecodeElim sT (walkQ spec) (numConst 8) bound mh fun s0 rs hs0 _ => ?_
+  refine v0OrEqZeroPos (.var rs) ?_ ?_
+  · refine v0Cut1 (.eq sT (.mul (.var s0) (numConst 8)))
+      (v0Arith2 (.eq (.var rs) .zero) (.eq sT (.add (.mul (.var s0) (numConst 8)) (.var rs)))
+        (.eq sT (.mul (.var s0) (numConst 8))) rfl rfl rfl
+        (sat_eq_add_zero sT (.mul (.var s0) (numConst 8)) (.var rs))
+        mh m3 mh) ?_
+    exact v0WL (hGood s0 hs0) (v0MemCons m8 (mc4 m7 m6 m2 mh fun _ hφ => .tail _ (mt8 hφ)))
+  · let F8 (q8 r8 : NumTerm) : SigmaB0Form :=
+      .and (.lt .zero r8) (.eq sT (.add (.mul q8 (numConst 8)) r8))
+    have hEx2 : V0ExtProof
+        [.lt (.var s0) (walkQ spec), .lt (.var rs) (numConst 8), F8 (.var s0) (.var rs)]
+        [dfsBEx2 baseG (walkQ spec) (numConst 8) F8] :=
+      v0_dfsBEx2_intro baseG (walkQ spec) (numConst 8) (.var s0) (.var rs) F8
+        fun hsE hx hy => dfsUpGuard_bex_shape sT
+          (fun z hz => hsE z (le_max2R hz)) hx hy
+    refine v0Cut1 (F8 (.var s0) (.var rs))
+      (.andR _ _ (v0Ax (.lt .zero (.var rs)) mh mh)
+        (v0Ax (.eq sT (.add (.mul (.var s0) (numConst 8)) (.var rs)))
+          m3 mh)) ?_
+    refine v0CutW (dfsBEx2 baseG (walkQ spec) (numConst 8) F8) hEx2 (mc2 m2 m3 (v0MemSing mh)) ?_
+    refine v0Cut1 (dfsUpGuardBad spec sT pT vsT)
+      (.orR₂ _ _ (.orR₂ _ _ (.orR₂ _ _ (v0Ax (dfsBEx2 baseG (walkQ spec) (numConst 8) F8)
+        mh mh)))) ?_
+    exact v0WL hBad (v0MemCons mh
+        fun _ hφ => .tail _ (mt8 (mt2 hφ)))
 private def v0_dfsUpGuard_contra {Δ : List SigmaB0Form} (spec : BFVSpec)
     (sT pT vsT s0T : NumTerm) :
     V0ExtProof [dfsUpGuardBad spec sT pT vsT,
       .lt .one sT, .lt pT sT, .lt vsT (dfsCube sT), .eq sT (.mul s0T (numConst 8))] Δ := by
   dsimp only [dfsUpGuardBad]
   refine .orL _ _
-    (v0ArithBot2 (.le sT .one) (.lt .one sT) rfl rfl
-      (fun _ _ h1 h2 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2; omega)
-      (by v0m) (by v0m))
+    (v0BotLtLe .one sT m1 mh)
     (.orL _ _
-      (v0ArithBot2 (.le sT pT) (.lt pT sT) rfl rfl
-        (fun _ _ h1 h2 => by dsimp only [satArithAtomP] at h1 h2; omega)
-        (by v0m) (by v0m))
+      (v0BotLtLe pT sT m2 mh)
       (.orL _ _
-        (v0ArithBot2 (.le (dfsCube sT) vsT) (.lt vsT (dfsCube sT)) rfl rfl
-          (fun _ _ h1 h2 => by dsimp only [satArithAtomP] at h1 h2; omega)
-          (by v0m) (by v0m))
+        (v0BotLtLe vsT (dfsCube sT) m3 mh)
         ?_))
-  refine v0_dfsBEx2_elim (max (bfvBMax spec) sT.maxVar) (walkQ spec) (numConst 8)
-    (fun q8 r8 => .and (.lt .zero r8) (.eq sT (.add (.mul q8 (numConst 8)) r8)))
-    0
-    (fun {C s₁ s₂ x₁ y₁ x₂ y₂} hsE hx hy => ⟨fun ρ L hC => by
-        show 0 < evalSub s₁ ρ L y₁ ↔ 0 < evalSub s₂ ρ L y₂; rw [hy ρ L hC],
-      fun ρ L hC => by
-        have us := evalSub_congr_maxVar s₁ s₂ ρ L sT fun z hz => hsE z (by omega) ρ L hC
-        have c8_1 : evalSub s₁ ρ L (numConst 8) = 8 := evalLen_numConst 8 _ L
-        have c8_2 : evalSub s₂ ρ L (numConst 8) = 8 := evalLen_numConst 8 _ L
-        show evalSub s₁ ρ L sT = evalSub s₁ ρ L x₁ * evalSub s₁ ρ L (numConst 8) + evalSub s₁ ρ L y₁ ↔
-          evalSub s₂ ρ L sT = evalSub s₂ ρ L x₂ * evalSub s₂ ρ L (numConst 8) + evalSub s₂ ρ L y₂
-        rw [us, c8_1, c8_2, hx ρ L hC, hy ρ L hC]⟩)
+  let F8 (q8 r8 : NumTerm) : SigmaB0Form :=
+    .and (.lt .zero r8) (.eq sT (.add (.mul q8 (numConst 8)) r8))
+  refine v0_dfsBEx2_elim (max (bfvBMax spec) sT.maxVar) (walkQ spec) (numConst 8) F8 0
+    (fun hsE hx hy => dfsUpGuard_bex_shape sT (fun z hz => hsE z (le_max2R hz)) hx hy)
     fun q8 r8 _ _ _ => ?_
-  refine v0WL (Γ := [.and (.lt .zero (.var r8))
-        (.eq sT (.add (.mul (.var q8) (numConst 8)) (.var r8))),
-      .lt (.var r8) (numConst 8), .eq sT (.mul s0T (numConst 8))]) ?_ (by v0m)
+  refine v0WL (Γ := [F8 (.var q8) (.var r8), .lt (.var r8) (numConst 8),
+      .eq sT (.mul s0T (numConst 8))]) ?_ (mc2 m2 m1 (v0MemSing m6))
   refine v0AndL _ _ ?_
   exact v0W
     (V0ExtProof.basicArith
@@ -944,17 +1009,16 @@ private def v0_dfsUpGuard_contra {Δ : List SigmaB0Form} (spec : BFVSpec)
              .eq sT (.add (.mul (.var q8) (numConst 8)) (.var r8)),
              .eq sT (.mul s0T (numConst 8))])
       (Δ := [])
-      (fun φ hφ => by
-        simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hφ
-        rcases hφ with rfl | rfl | rfl | rfl <;> rfl)
-      fun ρ L hall => by
-        have h1 := of_decide_eq_true (hall _ (.head _))
-        have h2 := of_decide_eq_true (hall _ (.tail _ (.head _)))
-        have h3 := of_decide_eq_true (hall _ (.tail _ (.tail _ (.head _))))
-        have h4 := of_decide_eq_true (hall _ (.tail _ (.tail _ (.tail _ (.head _)))))
-        dsimp only [NumTerm.evalLen] at h1 h2 h3 h4
-        rw [evalLen_numConst] at h2 h3 h4; omega)
-    (by v0m) v0MemNil
+      (fun _ hφ => by
+        rcases List.mem_cons.mp hφ with rfl | h1
+        · rfl
+        · rcases List.mem_cons.mp h1 with rfl | h2
+          · rfl
+          · rcases List.mem_cons.mp h2 with rfl | h3
+            · rfl
+            · rcases List.mem_singleton.mp h3 with rfl; rfl)
+      (fun ρ L hall => False.elim (dfsUpGuard_contra_sat sT s0T q8 r8 ρ L fun φ hφ =>
+        hall φ (List.mem_append_left _ hφ)))) (mc3 mh m2 m1 (v0MemSing m3)) v0MemNil
 
 /-- Inner step-outcome formula inside `dfsUpAt` for decomposed `(s0T, cT, p0T, nmT, ancT)`. -/
 def dfsUpStepCase (spec : BFVSpec) (W_walk : Nat)
@@ -999,66 +1063,35 @@ theorem sameArithShapeEnv_dfsUpInnerBody {C : List SigmaB0Form} {sub₁ sub₂ :
   have hDT := dfsTerms_maxVar_le spec
   have hQ : ∀ ρ L, satArithList C ρ L →
       evalSub sub₁ ρ L (walkQ spec) = evalSub sub₂ ρ L (walkQ spec) :=
-    fun ρ L hC => evalSub_congr_maxVar sub₁ sub₂ ρ L (walkQ spec) fun y hy => hSpec y (by omega) ρ L hC
+    fun ρ L hC => evalSub_congr_maxVar sub₁ sub₂ ρ L (walkQ spec) fun y hy =>
+      hSpec y (Nat.le_trans hy hT.2.1) ρ L hC
   have hQ3 : ∀ ρ L, satArithList C ρ L →
       evalSub sub₁ ρ L (dfsQ3 spec) = evalSub sub₂ ρ L (dfsQ3 spec) :=
-    fun ρ L hC => evalSub_congr_maxVar sub₁ sub₂ ρ L (dfsQ3 spec) fun y hy => hSpec y (by omega) ρ L hC
+    fun ρ L hC => evalSub_congr_maxVar sub₁ sub₂ ρ L (dfsQ3 spec) fun y hy =>
+      hSpec y (Nat.le_trans hy hDT.1) ρ L hC
   refine ⟨sameArithShapeEnv_dfsUpDecomp hs hp hvs hmd hs0 hc hp0 hnm han,
-    ⟨⟨fun ρ L hC => by
-        have c6_1 : evalSub sub₁ ρ L (numConst 6) = 6 := evalLen_numConst 6 _ L
-        have c6_2 : evalSub sub₂ ρ L (numConst 6) = 6 := evalLen_numConst 6 _ L
-        show evalSub sub₁ ρ L ct₁ < evalSub sub₁ ρ L (numConst 6) ↔
-          evalSub sub₂ ρ L ct₂ < evalSub sub₂ ρ L (numConst 6)
-        rw [c6_1, c6_2, hc ρ L hC],
-      ⟨⟨fun ρ L hC => by
-          have c1 : evalSub sub₁ ρ L (numConst 512) = 512 := evalLen_numConst 512 _ L
-          have c2 : evalSub sub₂ ρ L (numConst 512) = 512 := evalLen_numConst 512 _ L
-          show evalSub sub₁ ρ L nm₁ < evalSub sub₁ ρ L (numConst 512) ↔
-            evalSub sub₂ ρ L nm₂ < evalSub sub₂ ρ L (numConst 512)
-          rw [c1, c2, hnm ρ L hC],
-        fun ρ L hC => by
-          have c3_1 : evalSub sub₁ ρ L (numConst 3) = 3 := evalLen_numConst 3 _ L
-          have c3_2 : evalSub sub₂ ρ L (numConst 3) = 3 := evalLen_numConst 3 _ L
-          show evalSub sub₁ ρ L v₁ =
-              (((evalSub sub₁ ρ L st₁ * evalSub sub₁ ρ L (walkQ spec) +
-                  (evalSub sub₁ ρ L pt₁ + evalSub sub₁ ρ L s0₁)) *
-                evalSub sub₁ ρ L (dfsQ3 spec) +
-                (evalSub sub₁ ρ L nm₁ *
-                  (evalSub sub₁ ρ L s0₁ * (evalSub sub₁ ρ L s0₁ * evalSub sub₁ ρ L s0₁)) +
-                  evalSub sub₁ ρ L an₁)) *
-                evalSub sub₁ ρ L (numConst 3) + 0) ↔
-            evalSub sub₂ ρ L v₂ =
-              (((evalSub sub₂ ρ L st₂ * evalSub sub₂ ρ L (walkQ spec) +
-                  (evalSub sub₂ ρ L pt₂ + evalSub sub₂ ρ L s0₂)) *
-                evalSub sub₂ ρ L (dfsQ3 spec) +
-                (evalSub sub₂ ρ L nm₂ *
-                  (evalSub sub₂ ρ L s0₂ * (evalSub sub₂ ρ L s0₂ * evalSub sub₂ ρ L s0₂)) +
-                  evalSub sub₂ ρ L an₂)) *
-                evalSub sub₂ ρ L (numConst 3) + 0)
-          rw [hv ρ L hC, hs ρ L hC, hQ ρ L hC, hp ρ L hC, hs0 ρ L hC,
-              hQ3 ρ L hC, hnm ρ L hC, han ρ L hC, c3_1, c3_2]⟩,
-       ⟨fun ρ L hC => by
-          have c1 : evalSub sub₁ ρ L (numConst 512) = 512 := evalLen_numConst 512 _ L
-          have c2 : evalSub sub₂ ρ L (numConst 512) = 512 := evalLen_numConst 512 _ L
-          show evalSub sub₁ ρ L (numConst 512) ≤ evalSub sub₁ ρ L nm₁ ↔
-            evalSub sub₂ ρ L (numConst 512) ≤ evalSub sub₂ ρ L nm₂
-          rw [c1, c2, hnm ρ L hC],
-        fun ρ L hC => by
-          show evalSub sub₁ ρ L v₁ = evalSub sub₁ ρ L u₁ ↔
-            evalSub sub₂ ρ L v₂ = evalSub sub₂ ρ L u₂
-          rw [hv ρ L hC, hu ρ L hC]⟩⟩⟩,
-     ⟨fun ρ L hC => by
-        have c6_1 : evalSub sub₁ ρ L (numConst 6) = 6 := evalLen_numConst 6 _ L
-        have c6_2 : evalSub sub₂ ρ L (numConst 6) = 6 := evalLen_numConst 6 _ L
-        show evalSub sub₁ ρ L (numConst 6) ≤ evalSub sub₁ ρ L ct₁ ↔
-          evalSub sub₂ ρ L (numConst 6) ≤ evalSub sub₂ ρ L ct₂
-        rw [c6_1, c6_2, hc ρ L hC],
+    ⟨⟨fun ρ L hC => iffLt (hc ρ L hC) (cNum 6 sub₁ sub₂ ρ L),
+      ⟨⟨fun ρ L hC => iffLt (hnm ρ L hC) (cNum 512 sub₁ sub₂ ρ L),
+        fun ρ L hC => iffEq (hv ρ L hC) (congrArg₂ (· + ·) (congrArg₂ (· * ·) (congrArg₂ (· + ·)
+          (congrArg₂ (· * ·) (congrArg₂ (· + ·) (congrArg₂ (· * ·) (hs ρ L hC) (hQ ρ L hC))
+            (congrArg₂ (· + ·) (hp ρ L hC) (hs0 ρ L hC))) (hQ3 ρ L hC))
+          (congrArg₂ (· + ·) (congrArg₂ (· * ·) (hnm ρ L hC)
+            (congrArg (fun x => x * (x * x)) (hs0 ρ L hC))) (han ρ L hC)))
+          (cNum 3 sub₁ sub₂ ρ L)) rfl)⟩,
+       ⟨fun ρ L hC => iffLe (cNum 512 sub₁ sub₂ ρ L) (hnm ρ L hC),
+        fun ρ L hC => iffEq (hv ρ L hC) (hu ρ L hC)⟩⟩⟩,
+     ⟨fun ρ L hC => iffLe (cNum 6 sub₁ sub₂ ρ L) (hc ρ L hC),
       sameArithShapeEnv_dfsPopGateAt spec W_walk hSpec hk hv hs0 hp0 han hnm⟩⟩⟩
-
 private def dfsUpBase (spec : BFVSpec) (kT uT vT sT pT vsT modeT : NumTerm) : Nat :=
   max (bfvBMax spec)
     (max kT.maxVar (max uT.maxVar (max vT.maxVar
       (max sT.maxVar (max pT.maxVar (max vsT.maxVar modeT.maxVar))))))
+private theorem dfsUpBase_props (spec : BFVSpec) (kT uT vT sT pT vsT modeT : NumTerm) :
+    let b := dfsUpBase spec kT uT vT sT pT vsT modeT
+    bfvBMax spec ≤ b ∧ kT.maxVar ≤ b ∧ uT.maxVar ≤ b ∧ vT.maxVar ≤ b ∧
+    sT.maxVar ≤ b ∧ pT.maxVar ≤ b ∧ vsT.maxVar ≤ b ∧ modeT.maxVar ≤ b := by
+  dsimp only [dfsUpBase]
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> omega
 
 /-- Upward (`1 ≤ mode < 3`) transition sub-formula from `uT = dfsPack(sT, pT, vsT, modeT)` to `vT`. -/
 def dfsUpAt (spec : BFVSpec) (W_walk : Nat)
@@ -1100,6 +1133,126 @@ theorem dfsUpAt_hasStrVar (spec : BFVSpec) (W_walk Z : Nat)
         simp [hQ, hQ3, hu, hv, hs, hp, numConst_hasStrVar]]]]
   dsimp only [dfsCube, SigmaB0Form.hasStrVar, NumTerm.hasStrVar]
   simp [hu, hv, hs, hp, hvs]
+private theorem dfsUpAt_inner_cong {C : List SigmaB0Form} {s₁ s₂ : Nat → NumTerm}
+    (spec : BFVSpec) (W_walk b : Nat)
+    {kT uT vT sT pT vsT modeT s0T cT p0T nmT x₁ x₂ : NumTerm}
+    (hb : bfvBMax spec ≤ b ∧ kT.maxVar ≤ b ∧ uT.maxVar ≤ b ∧ vT.maxVar ≤ b ∧
+      sT.maxVar ≤ b ∧ pT.maxVar ≤ b ∧ vsT.maxVar ≤ b ∧ modeT.maxVar ≤ b ∧
+      s0T.maxVar ≤ b ∧ cT.maxVar ≤ b ∧ p0T.maxVar ≤ b ∧ nmT.maxVar ≤ b)
+    (hsE : ∀ z ≤ b, ∀ ρ L, satArithList C ρ L → (s₁ z).evalLen ρ L = (s₂ z).evalLen ρ L)
+    (hx : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L x₁ = evalSub s₂ ρ L x₂) :
+    SameArithShapeEnv C s₁ s₂
+      (dfsUpInnerBody spec W_walk kT uT vT sT pT vsT modeT s0T cT p0T nmT x₁)
+      (dfsUpInnerBody spec W_walk kT uT vT sT pT vsT modeT s0T cT p0T nmT x₂) :=
+  let eqB (t : NumTerm) (ht : t.maxVar ≤ b) (ρ L : Nat → Nat) (hC : satArithList C ρ L) :=
+    evalSub_congr_maxVar s₁ s₂ ρ L t fun z hz => hsE z (Nat.le_trans hz ht) ρ L hC
+  sameArithShapeEnv_dfsUpInnerBody spec W_walk
+    (fun y hy => hsE y (Nat.le_trans hy hb.1))
+    (eqB kT hb.2.1) (eqB uT hb.2.2.1) (eqB vT hb.2.2.2.1) (eqB sT hb.2.2.2.2.1)
+    (eqB pT hb.2.2.2.2.2.1) (eqB vsT hb.2.2.2.2.2.2.1) (eqB modeT hb.2.2.2.2.2.2.2.1)
+    (eqB s0T hb.2.2.2.2.2.2.2.2.1) (eqB cT hb.2.2.2.2.2.2.2.2.2.1)
+    (eqB p0T hb.2.2.2.2.2.2.2.2.2.2.1) (eqB nmT hb.2.2.2.2.2.2.2.2.2.2.2) hx
+private theorem dfsUpAt_l3_shape {C : List SigmaB0Form} {s₁ s₂ : Nat → NumTerm}
+    (spec : BFVSpec) (W_walk b0₁ b0₂ : Nat)
+    {k₁ u₁ v₁ st₁ pt₁ vst₁ md₁ s0₁ c₁ p0₁ nm₁
+     k₂ u₂ v₂ st₂ pt₂ vst₂ md₂ s0₂ c₂ p0₂ nm₂ : NumTerm}
+    (hb1 : bfvBMax spec ≤ b0₁ ∧ k₁.maxVar ≤ b0₁ ∧ u₁.maxVar ≤ b0₁ ∧ v₁.maxVar ≤ b0₁ ∧
+      st₁.maxVar ≤ b0₁ ∧ pt₁.maxVar ≤ b0₁ ∧ vst₁.maxVar ≤ b0₁ ∧ md₁.maxVar ≤ b0₁)
+    (hb2 : bfvBMax spec ≤ b0₂ ∧ k₂.maxVar ≤ b0₂ ∧ u₂.maxVar ≤ b0₂ ∧ v₂.maxVar ≤ b0₂ ∧
+      st₂.maxVar ≤ b0₂ ∧ pt₂.maxVar ≤ b0₂ ∧ vst₂.maxVar ≤ b0₂ ∧ md₂.maxVar ≤ b0₂)
+    (hSpec : ∀ y ≤ bfvBMax spec, ∀ ρ L, satArithList C ρ L →
+      (s₁ y).evalLen ρ L = (s₂ y).evalLen ρ L)
+    (hk : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L k₁ = evalSub s₂ ρ L k₂)
+    (hu : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L u₁ = evalSub s₂ ρ L u₂)
+    (hv : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L v₁ = evalSub s₂ ρ L v₂)
+    (hs : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L st₁ = evalSub s₂ ρ L st₂)
+    (hp : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L pt₁ = evalSub s₂ ρ L pt₂)
+    (hvs : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L vst₁ = evalSub s₂ ρ L vst₂)
+    (hmd : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L md₁ = evalSub s₂ ρ L md₂)
+    (hs0 : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L s0₁ = evalSub s₂ ρ L s0₂)
+    (hc : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L c₁ = evalSub s₂ ρ L c₂)
+    (hp0 : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L p0₁ = evalSub s₂ ρ L p0₂)
+    (hnm : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L nm₁ = evalSub s₂ ρ L nm₂) :
+    SameArithShapeEnv C s₁ s₂
+      (dfsBEx2 (max b0₁ (max s0₁.maxVar (max c₁.maxVar (max p0₁.maxVar nm₁.maxVar))))
+        (dfsQ3 spec) .one fun anc _ =>
+        dfsUpInnerBody spec W_walk k₁ u₁ v₁ st₁ pt₁ vst₁ md₁ s0₁ c₁ p0₁ nm₁ anc)
+      (dfsBEx2 (max b0₂ (max s0₂.maxVar (max c₂.maxVar (max p0₂.maxVar nm₂.maxVar))))
+        (dfsQ3 spec) .one fun anc _ =>
+        dfsUpInnerBody spec W_walk k₂ u₂ v₂ st₂ pt₂ vst₂ md₂ s0₂ c₂ p0₂ nm₂ anc) := by
+  have hDT := dfsTerms_maxVar_le spec
+  let bx1 := max b0₁ (max s0₁.maxVar (max c₁.maxVar (max p0₁.maxVar nm₁.maxVar)))
+  let bx2 := max b0₂ (max s0₂.maxVar (max c₂.maxVar (max p0₂.maxVar nm₂.maxVar)))
+  refine sameArithShapeEnv_dfsBEx2
+    (fun ρ L hC => evalSub_congr_maxVar s₁ s₂ ρ L (dfsQ3 spec) fun z hz =>
+      hSpec z (Nat.le_trans hz hDT.1) ρ L hC) subEq
+    fun {sc₁ sc₂ anc₁ _ anc₂ _} hsc1 hsc2 hanc _ => ?_
+  have r1 t ht ρ L := evalSub_congr_env hsc1 t ht ρ L
+  have r2 t ht ρ L := evalSub_congr_env hsc2 t ht ρ L
+  exact sameArithShapeEnv_dfsUpInnerBody spec W_walk
+    (cgSpec hsc1 hsc2 (le_max2L hb1.1) (le_max2L hb2.1) hSpec)
+    (cgEnv r1 r2 (le_max2L hb1.2.1) (le_max2L hb2.2.1) hk)
+    (cgEnv r1 r2 (le_max2L hb1.2.2.1) (le_max2L hb2.2.2.1) hu)
+    (cgEnv r1 r2 (le_max2L hb1.2.2.2.1) (le_max2L hb2.2.2.2.1) hv)
+    (cgEnv r1 r2 (le_max2L hb1.2.2.2.2.1) (le_max2L hb2.2.2.2.2.1) hs)
+    (cgEnv r1 r2 (le_max2L hb1.2.2.2.2.2.1) (le_max2L hb2.2.2.2.2.2.1) hp)
+    (cgEnv r1 r2 (le_max2L hb1.2.2.2.2.2.2.1) (le_max2L hb2.2.2.2.2.2.2.1) hvs)
+    (cgEnv r1 r2 (le_max2L hb1.2.2.2.2.2.2.2) (le_max2L hb2.2.2.2.2.2.2.2) hmd)
+    (cgEnv r1 r2 (le_max2R mL0) (le_max2R mL0) hs0)
+    (cgEnv r1 r2 (le_max2R mR1L) (le_max2R mR1L) hc)
+    (cgEnv r1 r2 (le_max2R mR2L) (le_max2R mR2L) hp0)
+    (cgEnv r1 r2 (le_max2R (le_max2R (le_max2R mR0))) (le_max2R (le_max2R (le_max2R mR0))) hnm)
+    hanc
+private theorem dfsUpAt_l2_shape {C : List SigmaB0Form} {s₁ s₂ : Nat → NumTerm}
+    (spec : BFVSpec) (W_walk b0₁ b0₂ : Nat)
+    {k₁ u₁ v₁ st₁ pt₁ vst₁ md₁ s0₁ c₁
+     k₂ u₂ v₂ st₂ pt₂ vst₂ md₂ s0₂ c₂ : NumTerm}
+    (hb1 : bfvBMax spec ≤ b0₁ ∧ k₁.maxVar ≤ b0₁ ∧ u₁.maxVar ≤ b0₁ ∧ v₁.maxVar ≤ b0₁ ∧
+      st₁.maxVar ≤ b0₁ ∧ pt₁.maxVar ≤ b0₁ ∧ vst₁.maxVar ≤ b0₁ ∧ md₁.maxVar ≤ b0₁)
+    (hb2 : bfvBMax spec ≤ b0₂ ∧ k₂.maxVar ≤ b0₂ ∧ u₂.maxVar ≤ b0₂ ∧ v₂.maxVar ≤ b0₂ ∧
+      st₂.maxVar ≤ b0₂ ∧ pt₂.maxVar ≤ b0₂ ∧ vst₂.maxVar ≤ b0₂ ∧ md₂.maxVar ≤ b0₂)
+    (hSpec : ∀ y ≤ bfvBMax spec, ∀ ρ L, satArithList C ρ L →
+      (s₁ y).evalLen ρ L = (s₂ y).evalLen ρ L)
+    (hk : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L k₁ = evalSub s₂ ρ L k₂)
+    (hu : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L u₁ = evalSub s₂ ρ L u₂)
+    (hv : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L v₁ = evalSub s₂ ρ L v₂)
+    (hs : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L st₁ = evalSub s₂ ρ L st₂)
+    (hp : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L pt₁ = evalSub s₂ ρ L pt₂)
+    (hvs : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L vst₁ = evalSub s₂ ρ L vst₂)
+    (hmd : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L md₁ = evalSub s₂ ρ L md₂)
+    (hs0 : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L s0₁ = evalSub s₂ ρ L s0₂)
+    (hc : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L c₁ = evalSub s₂ ρ L c₂) :
+    SameArithShapeEnv C s₁ s₂
+      (dfsBEx2 (max b0₁ (max s0₁.maxVar c₁.maxVar)) (walkQ spec) (numConst 1024) fun p0 nm =>
+        dfsBEx2 (max b0₁ (max s0₁.maxVar (max c₁.maxVar (max p0.maxVar nm.maxVar))))
+          (dfsQ3 spec) .one fun anc _ =>
+          dfsUpInnerBody spec W_walk k₁ u₁ v₁ st₁ pt₁ vst₁ md₁ s0₁ c₁ p0 nm anc)
+      (dfsBEx2 (max b0₂ (max s0₂.maxVar c₂.maxVar)) (walkQ spec) (numConst 1024) fun p0 nm =>
+        dfsBEx2 (max b0₂ (max s0₂.maxVar (max c₂.maxVar (max p0.maxVar nm.maxVar))))
+          (dfsQ3 spec) .one fun anc _ =>
+          dfsUpInnerBody spec W_walk k₂ u₂ v₂ st₂ pt₂ vst₂ md₂ s0₂ c₂ p0 nm anc) := by
+  have hT := walkTerms_maxVar_le spec
+  let bx1 := max b0₁ (max s0₁.maxVar c₁.maxVar)
+  let bx2 := max b0₂ (max s0₂.maxVar c₂.maxVar)
+  refine sameArithShapeEnv_dfsBEx2
+    (fun ρ L hC => evalSub_congr_maxVar s₁ s₂ ρ L (walkQ spec) fun z hz =>
+      hSpec z (Nat.le_trans hz hT.2.1) ρ L hC)
+    (fun _ L _ => (evalLen_numConst 1024 _ L).trans (evalLen_numConst 1024 _ L).symm)
+    fun {sb₁ sb₂ p0₁ nm₁ p0₂ nm₂} hsb1 hsb2 hp0 hnm => ?_
+  have r1 t ht ρ L := evalSub_congr_env hsb1 t ht ρ L
+  have r2 t ht ρ L := evalSub_congr_env hsb2 t ht ρ L
+  exact dfsUpAt_l3_shape spec W_walk b0₁ b0₂ hb1 hb2
+    (cgSpec hsb1 hsb2 (le_max2L hb1.1) (le_max2L hb2.1) hSpec)
+    (cgEnv r1 r2 (le_max2L hb1.2.1) (le_max2L hb2.2.1) hk)
+    (cgEnv r1 r2 (le_max2L hb1.2.2.1) (le_max2L hb2.2.2.1) hu)
+    (cgEnv r1 r2 (le_max2L hb1.2.2.2.1) (le_max2L hb2.2.2.2.1) hv)
+    (cgEnv r1 r2 (le_max2L hb1.2.2.2.2.1) (le_max2L hb2.2.2.2.2.1) hs)
+    (cgEnv r1 r2 (le_max2L hb1.2.2.2.2.2.1) (le_max2L hb2.2.2.2.2.2.1) hp)
+    (cgEnv r1 r2 (le_max2L hb1.2.2.2.2.2.2.1) (le_max2L hb2.2.2.2.2.2.2.1) hvs)
+    (cgEnv r1 r2 (le_max2L hb1.2.2.2.2.2.2.2) (le_max2L hb2.2.2.2.2.2.2.2) hmd)
+    (cgEnv r1 r2 (le_max2R mL0) (le_max2R mL0) hs0)
+    (cgEnv r1 r2 (le_max2R mR0) (le_max2R mR0) hc)
+    hp0 hnm
 
 /-- `SameArithShapeEnv` congruence for `dfsUpAt`. -/
 theorem sameArithShapeEnv_dfsUpAt {C : List SigmaB0Form} {sub₁ sub₂ : Nat → NumTerm}
@@ -1118,87 +1271,28 @@ theorem sameArithShapeEnv_dfsUpAt {C : List SigmaB0Form} {sub₁ sub₂ : Nat �
       (dfsUpAt spec W_walk k₁ u₁ v₁ st₁ pt₁ vst₁ md₁)
       (dfsUpAt spec W_walk k₂ u₂ v₂ st₂ pt₂ vst₂ md₂) := by
   have hT := walkTerms_maxVar_le spec
-  have hDT := dfsTerms_maxVar_le spec
   let b1 := dfsUpBase spec k₁ u₁ v₁ st₁ pt₁ vst₁ md₁
   let b2 := dfsUpBase spec k₂ u₂ v₂ st₂ pt₂ vst₂ md₂
-  have hb1P : bfvBMax spec ≤ b1 ∧ k₁.maxVar ≤ b1 ∧ u₁.maxVar ≤ b1 ∧ v₁.maxVar ≤ b1 ∧
-      st₁.maxVar ≤ b1 ∧ pt₁.maxVar ≤ b1 ∧ vst₁.maxVar ≤ b1 ∧ md₁.maxVar ≤ b1 := by
-    dsimp only [b1, dfsUpBase]; refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> omega
-  have hb2P : bfvBMax spec ≤ b2 ∧ k₂.maxVar ≤ b2 ∧ u₂.maxVar ≤ b2 ∧ v₂.maxVar ≤ b2 ∧
-      st₂.maxVar ≤ b2 ∧ pt₂.maxVar ≤ b2 ∧ vst₂.maxVar ≤ b2 ∧ md₂.maxVar ≤ b2 := by
-    dsimp only [b2, dfsUpBase]; refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> omega
-  refine ⟨⟨sameArithShapeEnv_dfsUpGuardBad spec hSpec hs hp hvs, fun ρ L hC => by
-      show evalSub sub₁ ρ L v₁ = evalSub sub₁ ρ L u₁ ↔ evalSub sub₂ ρ L v₂ = evalSub sub₂ ρ L u₂
-      rw [hv ρ L hC, hu ρ L hC]⟩,
-   ⟨⟨fun ρ L hC => by show 1 < evalSub sub₁ ρ L st₁ ↔ 1 < evalSub sub₂ ρ L st₂; rw [hs ρ L hC],
-     ⟨fun ρ L hC => by
-        show evalSub sub₁ ρ L pt₁ < evalSub sub₁ ρ L st₁ ↔
-          evalSub sub₂ ρ L pt₂ < evalSub sub₂ ρ L st₂
-        rw [hp ρ L hC, hs ρ L hC],
-      fun ρ L hC => by
-        show evalSub sub₁ ρ L vst₁ <
-            evalSub sub₁ ρ L st₁ * (evalSub sub₁ ρ L st₁ * evalSub sub₁ ρ L st₁) ↔
-          evalSub sub₂ ρ L vst₂ <
-            evalSub sub₂ ρ L st₂ * (evalSub sub₂ ρ L st₂ * evalSub sub₂ ρ L st₂)
-        rw [hvs ρ L hC, hs ρ L hC]⟩⟩, ?_⟩⟩
+  have hb1P := dfsUpBase_props spec k₁ u₁ v₁ st₁ pt₁ vst₁ md₁
+  have hb2P := dfsUpBase_props spec k₂ u₂ v₂ st₂ pt₂ vst₂ md₂
+  refine ⟨⟨sameArithShapeEnv_dfsUpGuardBad spec hSpec hs hp hvs, fun ρ L hC => iffEq (hv ρ L hC) (hu ρ L hC)⟩,
+   ⟨⟨fun ρ L hC => iffLt rfl (hs ρ L hC),
+     ⟨fun ρ L hC => iffLt (hp ρ L hC) (hs ρ L hC),
+      fun ρ L hC => iffLt (hvs ρ L hC) (congrArg (fun x => x * (x * x)) (hs ρ L hC))⟩⟩, ?_⟩⟩
   refine sameArithShapeEnv_dfsBEx2
     (fun ρ L hC => evalSub_congr_maxVar sub₁ sub₂ ρ L (walkQ spec) fun y hy =>
-      hSpec y (by omega) ρ L hC)
+      hSpec y (Nat.le_trans hy hT.2.1) ρ L hC)
     (fun _ L _ => (evalLen_numConst 8 _ L).trans (evalLen_numConst 8 _ L).symm)
     fun {sa₁ sa₂ s0₁ c₁ s0₂ c₂} hsa1 hsa2 hs0 hc => ?_
-  refine sameArithShapeEnv_dfsBEx2
-    (fun ρ L hC => by
-      rw [evalSub_congr_maxVar sa₁ sub₁ ρ L (walkQ spec) fun y hy => by rw [hsa1 y (by omega)],
-          evalSub_congr_maxVar sa₂ sub₂ ρ L (walkQ spec) fun y hy => by rw [hsa2 y (by omega)]]
-      exact evalSub_congr_maxVar sub₁ sub₂ ρ L (walkQ spec) fun y hy => hSpec y (by omega) ρ L hC)
-    (fun _ L _ => (evalLen_numConst 1024 _ L).trans (evalLen_numConst 1024 _ L).symm)
-    fun {sb₁ sb₂ p0₁ nm₁ p0₂ nm₂} hsb1 hsb2 hp0 hnm => ?_
-  refine sameArithShapeEnv_dfsBEx2
-    (fun ρ L hC => by
-      rw [evalSub_congr_maxVar sb₁ sub₁ ρ L (dfsQ3 spec) fun y hy => by
-            rw [hsb1 y (by omega), hsa1 y (by omega)],
-          evalSub_congr_maxVar sb₂ sub₂ ρ L (dfsQ3 spec) fun y hy => by
-            rw [hsb2 y (by omega), hsa2 y (by omega)]]
-      exact evalSub_congr_maxVar sub₁ sub₂ ρ L (dfsQ3 spec) fun y hy => hSpec y (by omega) ρ L hC)
-    (fun _ _ _ => rfl)
-    fun {sc₁ sc₂ anc₁ _ anc₂ _} hsc1 hsc2 hanc _ => ?_
-  have r1 (t : NumTerm) (ht : t.maxVar ≤ b1) (ρ L : Nat → Nat) :
-      evalSub sc₁ ρ L t = evalSub sub₁ ρ L t :=
-    evalSub_congr_maxVar sc₁ sub₁ ρ L t fun z hz => by
-      rw [hsc1 z (by omega), hsb1 z (by omega), hsa1 z (by omega)]
-  have r2 (t : NumTerm) (ht : t.maxVar ≤ b2) (ρ L : Nat → Nat) :
-      evalSub sc₂ ρ L t = evalSub sub₂ ρ L t :=
-    evalSub_congr_maxVar sc₂ sub₂ ρ L t fun z hz => by
-      rw [hsc2 z (by omega), hsb2 z (by omega), hsa2 z (by omega)]
-  exact sameArithShapeEnv_dfsUpInnerBody spec W_walk
-    (fun y hy ρ L hC => by
-      rw [hsc1 y (by omega), hsb1 y (by omega), hsa1 y (by omega),
-          hsc2 y (by omega), hsb2 y (by omega), hsa2 y (by omega)]
-      exact hSpec y hy ρ L hC)
-    (fun ρ L hC => by rw [r1 k₁ hb1P.2.1, r2 k₂ hb2P.2.1]; exact hk ρ L hC)
-    (fun ρ L hC => by rw [r1 u₁ hb1P.2.2.1, r2 u₂ hb2P.2.2.1]; exact hu ρ L hC)
-    (fun ρ L hC => by rw [r1 v₁ hb1P.2.2.2.1, r2 v₂ hb2P.2.2.2.1]; exact hv ρ L hC)
-    (fun ρ L hC => by rw [r1 st₁ hb1P.2.2.2.2.1, r2 st₂ hb2P.2.2.2.2.1]; exact hs ρ L hC)
-    (fun ρ L hC => by rw [r1 pt₁ hb1P.2.2.2.2.2.1, r2 pt₂ hb2P.2.2.2.2.2.1]; exact hp ρ L hC)
-    (fun ρ L hC => by rw [r1 vst₁ hb1P.2.2.2.2.2.2.1, r2 vst₂ hb2P.2.2.2.2.2.2.1]; exact hvs ρ L hC)
-    (fun ρ L hC => by rw [r1 md₁ hb1P.2.2.2.2.2.2.2, r2 md₂ hb2P.2.2.2.2.2.2.2]; exact hmd ρ L hC)
-    (fun ρ L hC => by
-      rw [evalSub_congr_maxVar sc₁ sa₁ ρ L s0₁ fun z hz => by rw [hsc1 z (by omega), hsb1 z (by omega)],
-          evalSub_congr_maxVar sc₂ sa₂ ρ L s0₂ fun z hz => by rw [hsc2 z (by omega), hsb2 z (by omega)]]
-      exact hs0 ρ L hC)
-    (fun ρ L hC => by
-      rw [evalSub_congr_maxVar sc₁ sa₁ ρ L c₁ fun z hz => by rw [hsc1 z (by omega), hsb1 z (by omega)],
-          evalSub_congr_maxVar sc₂ sa₂ ρ L c₂ fun z hz => by rw [hsc2 z (by omega), hsb2 z (by omega)]]
-      exact hc ρ L hC)
-    (fun ρ L hC => by
-      rw [evalSub_congr_maxVar sc₁ sb₁ ρ L p0₁ fun z hz => by rw [hsc1 z (by omega)],
-          evalSub_congr_maxVar sc₂ sb₂ ρ L p0₂ fun z hz => by rw [hsc2 z (by omega)]]
-      exact hp0 ρ L hC)
-    (fun ρ L hC => by
-      rw [evalSub_congr_maxVar sc₁ sb₁ ρ L nm₁ fun z hz => by rw [hsc1 z (by omega)],
-          evalSub_congr_maxVar sc₂ sb₂ ρ L nm₂ fun z hz => by rw [hsc2 z (by omega)]]
-      exact hnm ρ L hC)
-    hanc
+  have r1 t ht ρ L := evalSub_congr_env hsa1 t ht ρ L
+  have r2 t ht ρ L := evalSub_congr_env hsa2 t ht ρ L
+  exact dfsUpAt_l2_shape spec W_walk b1 b2 hb1P hb2P
+    (cgSpec hsa1 hsa2 hb1P.1 hb2P.1 hSpec)
+    (cgEnv r1 r2 hb1P.2.1 hb2P.2.1 hk) (cgEnv r1 r2 hb1P.2.2.1 hb2P.2.2.1 hu)
+    (cgEnv r1 r2 hb1P.2.2.2.1 hb2P.2.2.2.1 hv) (cgEnv r1 r2 hb1P.2.2.2.2.1 hb2P.2.2.2.2.1 hs)
+    (cgEnv r1 r2 hb1P.2.2.2.2.2.1 hb2P.2.2.2.2.2.1 hp)
+    (cgEnv r1 r2 hb1P.2.2.2.2.2.2.1 hb2P.2.2.2.2.2.2.1 hvs)
+    (cgEnv r1 r2 hb1P.2.2.2.2.2.2.2 hb2P.2.2.2.2.2.2.2 hmd) hs0 hc
 
 /-- Introduces the active child-return branch of `dfsUpAt`. -/
 def v0_dfsUpAt_intro_active (spec : BFVSpec) (W_walk : Nat)
@@ -1209,19 +1303,16 @@ def v0_dfsUpAt_intro_active (spec : BFVSpec) (W_walk : Nat)
       dfsUpInnerBody spec W_walk kT uT vT sT pT vsT modeT s0T cT p0T nmT ancT]
       [dfsUpAt spec W_walk kT uT vT sT pT vsT modeT] := by
   let b0 := dfsUpBase spec kT uT vT sT pT vsT modeT
-  have hbP : bfvBMax spec ≤ b0 ∧ kT.maxVar ≤ b0 ∧ uT.maxVar ≤ b0 ∧ vT.maxVar ≤ b0 ∧
-      sT.maxVar ≤ b0 ∧ pT.maxVar ≤ b0 ∧ vsT.maxVar ≤ b0 ∧ modeT.maxVar ≤ b0 := by
-    dsimp only [b0, dfsUpBase]; refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> omega
+  have hbP := dfsUpBase_props spec kT uT vT sT pT vsT modeT
   dsimp only [dfsUpAt]
   refine .orR₂ _ _ (.andR _ _
-    (.andR _ _ (v0W (.ax (.lt .one sT)) (by v0m) (by v0m))
-      (.andR _ _ (v0W (.ax (.lt pT sT)) (by v0m) (by v0m))
-        (v0W (.ax (.lt vsT (dfsCube sT))) (by v0m) (by v0m)))) ?_)
+    (.andR _ _ (v0Ax (.lt .one sT) mh mh)
+      (.andR _ _ (v0Ax (.lt pT sT) m1 mh)
+        (v0Ax (.lt vsT (dfsCube sT)) m2 mh))) ?_)
   refine v0Cut1 (.lt .zero .one)
-    (v0WL (v0ArithTrue (.lt .zero .one) rfl fun _ _ => by simp [satArithAtom]) v0MemNil) ?_
+    (v0WL (v0ArithTrue (.lt .zero .one) rfl fun _ _ => rfl) v0MemNil) ?_
   let b1 := max b0 (max s0T.maxVar cT.maxVar)
   let b2 := max b0 (max s0T.maxVar (max cT.maxVar (max p0T.maxVar nmT.maxVar)))
-  -- Layer 3: `(ancT, .zero)`
   have hL3 : V0ExtProof
       [.lt ancT (dfsQ3 spec), .lt .zero .one,
        dfsUpInnerBody spec W_walk kT uT vT sT pT vsT modeT s0T cT p0T nmT ancT]
@@ -1229,18 +1320,15 @@ def v0_dfsUpAt_intro_active (spec : BFVSpec) (W_walk : Nat)
         dfsUpInnerBody spec W_walk kT uT vT sT pT vsT modeT s0T cT p0T nmT anc] :=
     v0_dfsBEx2_intro b2 (dfsQ3 spec) .one ancT .zero
       (fun anc _ => dfsUpInnerBody spec W_walk kT uT vT sT pT vsT modeT s0T cT p0T nmT anc)
-      fun {C s₁ s₂ x₁ _ x₂ _} hsE hx _ => by
-        have eqB (t : NumTerm) (ht : t.maxVar ≤ b2) (ρ L : Nat → Nat)
-            (hC : satArithList C ρ L) : evalSub s₁ ρ L t = evalSub s₂ ρ L t :=
-          evalSub_congr_maxVar s₁ s₂ ρ L t fun z hz => hsE z (Nat.le_trans hz ht) ρ L hC
-        exact sameArithShapeEnv_dfsUpInnerBody spec W_walk
-          (fun y hy => hsE y (by omega))
-          (eqB kT (by omega)) (eqB uT (by omega)) (eqB vT (by omega))
-          (eqB sT (by omega)) (eqB pT (by omega)) (eqB vsT (by omega))
-          (eqB modeT (by omega)) (eqB s0T (by omega)) (eqB cT (by omega))
-          (eqB p0T (by omega)) (eqB nmT (by omega)) hx
-  refine v0CutW _ hL3 (by v0m) ?_
-  -- Layer 2: `(p0T, nmT)`
+      fun hsE hx _ => dfsUpAt_inner_cong spec W_walk b2
+        ⟨le_max2L hbP.1, le_max2L hbP.2.1, le_max2L hbP.2.2.1, le_max2L hbP.2.2.2.1,
+         le_max2L hbP.2.2.2.2.1, le_max2L hbP.2.2.2.2.2.1, le_max2L hbP.2.2.2.2.2.2.1,
+         le_max2L hbP.2.2.2.2.2.2.2,
+         le_max2R (Nat.le_max_left _ _),
+         le_max2R (le_max2R (Nat.le_max_left _ _)),
+         le_max2R (le_max2R (le_max2R (Nat.le_max_left _ _))),
+         le_max2R (le_max2R (le_max2R (Nat.le_max_right _ _)))⟩ hsE hx
+  refine v0CutW _ hL3 (mc2 m8 mh (v0MemSing (mt8 m1))) ?_
   have hL2 : V0ExtProof
       [.lt p0T (walkQ spec), .lt nmT (numConst 1024),
        dfsBEx2 b2 (dfsQ3 spec) .one fun anc _ =>
@@ -1254,36 +1342,17 @@ def v0_dfsUpAt_intro_active (spec : BFVSpec) (W_walk : Nat)
         dfsBEx2 (max b0 (max s0T.maxVar (max cT.maxVar (max p0.maxVar nm.maxVar))))
           (dfsQ3 spec) .one fun anc _ =>
           dfsUpInnerBody spec W_walk kT uT vT sT pT vsT modeT s0T cT p0 nm anc)
-      fun {C s₁ s₂ p0₁ nm₁ p0₂ nm₂} hsE hp0 hnm => by
-        have hDT := dfsTerms_maxVar_le spec
-        refine sameArithShapeEnv_dfsBEx2
-          (fun ρ L hC => evalSub_congr_maxVar s₁ s₂ ρ L (dfsQ3 spec) fun z hz =>
-            hsE z (by omega) ρ L hC)
-          (fun _ _ _ => rfl)
-          fun {sc₁ sc₂ anc₁ _ anc₂ _} hsc1 hsc2 hanc _ => ?_
-        have eqB (t : NumTerm) (ht : t.maxVar ≤ b1) (ρ L : Nat → Nat)
-            (hC : satArithList C ρ L) : evalSub sc₁ ρ L t = evalSub sc₂ ρ L t := by
-          rw [evalSub_congr_maxVar sc₁ s₁ ρ L t fun z hz => by rw [hsc1 z (by omega)],
-              evalSub_congr_maxVar sc₂ s₂ ρ L t fun z hz => by rw [hsc2 z (by omega)]]
-          exact evalSub_congr_maxVar s₁ s₂ ρ L t fun z hz => hsE z (Nat.le_trans hz ht) ρ L hC
-        exact sameArithShapeEnv_dfsUpInnerBody spec W_walk
-          (fun y hy ρ L hC => by
-            rw [hsc1 y (by omega), hsc2 y (by omega)]
-            exact hsE y (by omega) ρ L hC)
-          (eqB kT (by omega)) (eqB uT (by omega)) (eqB vT (by omega))
-          (eqB sT (by omega)) (eqB pT (by omega)) (eqB vsT (by omega))
-          (eqB modeT (by omega)) (eqB s0T (by omega)) (eqB cT (by omega))
-          (fun ρ L hC => by
-            rw [evalSub_congr_maxVar sc₁ s₁ ρ L p0₁ fun z hz => by rw [hsc1 z (by omega)],
-                evalSub_congr_maxVar sc₂ s₂ ρ L p0₂ fun z hz => by rw [hsc2 z (by omega)]]
-            exact hp0 ρ L hC)
-          (fun ρ L hC => by
-            rw [evalSub_congr_maxVar sc₁ s₁ ρ L nm₁ fun z hz => by rw [hsc1 z (by omega)],
-                evalSub_congr_maxVar sc₂ s₂ ρ L nm₂ fun z hz => by rw [hsc2 z (by omega)]]
-            exact hnm ρ L hC)
-          hanc
-  refine v0CutW _ hL2 (by v0m) ?_
-  -- Layer 1: `(s0T, cT)`
+      fun {C s₁ s₂ _ _ _ _} hsE hp0 hnm =>
+        let eqB (t : NumTerm) (ht : t.maxVar ≤ b1) (ρ L : Nat → Nat) (hC : satArithList C ρ L) :=
+          evalSub_congr_maxVar s₁ s₂ ρ L t fun z hz => hsE z (Nat.le_trans hz ht) ρ L hC
+        dfsUpAt_l3_shape spec W_walk b0 b0 hbP hbP
+          (fun y hy => hsE y (le_max2L (Nat.le_trans hy hbP.1)))
+          (eqB kT (le_max2L hbP.2.1)) (eqB uT (le_max2L hbP.2.2.1)) (eqB vT (le_max2L hbP.2.2.2.1))
+          (eqB sT (le_max2L hbP.2.2.2.2.1)) (eqB pT (le_max2L hbP.2.2.2.2.2.1))
+          (eqB vsT (le_max2L hbP.2.2.2.2.2.2.1)) (eqB modeT (le_max2L hbP.2.2.2.2.2.2.2))
+          (eqB s0T (le_max2R (Nat.le_max_left _ _)))
+          (eqB cT (le_max2R (Nat.le_max_right _ _))) hp0 hnm
+  refine v0CutW _ hL2 (mc2 m7 m8 (v0MemSing mh)) ?_
   have hL1 : V0ExtProof
       [.lt s0T (walkQ spec), .lt cT (numConst 8),
        dfsBEx2 b1 (walkQ spec) (numConst 1024) fun p0 nm =>
@@ -1301,56 +1370,15 @@ def v0_dfsUpAt_intro_active (spec : BFVSpec) (W_walk : Nat)
           dfsBEx2 (max b0 (max s0.maxVar (max c.maxVar (max p0.maxVar nm.maxVar))))
             (dfsQ3 spec) .one fun anc _ =>
             dfsUpInnerBody spec W_walk kT uT vT sT pT vsT modeT s0 c p0 nm anc)
-      fun {C sa₁ sa₂ s0₁ c₁ s0₂ c₂} hsE hs0 hc => by
-        have hT := walkTerms_maxVar_le spec
-        have hDT := dfsTerms_maxVar_le spec
-        refine sameArithShapeEnv_dfsBEx2
-          (fun ρ L hC => evalSub_congr_maxVar sa₁ sa₂ ρ L (walkQ spec) fun z hz =>
-            hsE z (by omega) ρ L hC)
-          (fun _ L _ => (evalLen_numConst 1024 _ L).trans (evalLen_numConst 1024 _ L).symm)
-          fun {sb₁ sb₂ p0₁ nm₁ p0₂ nm₂} hsb1 hsb2 hp0 hnm => ?_
-        refine sameArithShapeEnv_dfsBEx2
-          (fun ρ L hC => by
-            rw [evalSub_congr_maxVar sb₁ sa₁ ρ L (dfsQ3 spec) fun z hz => by rw [hsb1 z (by omega)],
-                evalSub_congr_maxVar sb₂ sa₂ ρ L (dfsQ3 spec) fun z hz => by rw [hsb2 z (by omega)]]
-            exact evalSub_congr_maxVar sa₁ sa₂ ρ L (dfsQ3 spec) fun z hz => hsE z (by omega) ρ L hC)
-          (fun _ _ _ => rfl)
-          fun {sc₁ sc₂ anc₁ _ anc₂ _} hsc1 hsc2 hanc _ => ?_
-        have eqB (t : NumTerm) (ht : t.maxVar ≤ b0) (ρ L : Nat → Nat)
-            (hC : satArithList C ρ L) : evalSub sc₁ ρ L t = evalSub sc₂ ρ L t := by
-          rw [evalSub_congr_maxVar sc₁ sa₁ ρ L t fun z hz => by
-                rw [hsc1 z (by omega), hsb1 z (by omega)],
-              evalSub_congr_maxVar sc₂ sa₂ ρ L t fun z hz => by
-                rw [hsc2 z (by omega), hsb2 z (by omega)]]
-          exact evalSub_congr_maxVar sa₁ sa₂ ρ L t fun z hz => hsE z (Nat.le_trans hz ht) ρ L hC
-        exact sameArithShapeEnv_dfsUpInnerBody spec W_walk
-          (fun y hy ρ L hC => by
-            rw [hsc1 y (by omega), hsb1 y (by omega), hsc2 y (by omega), hsb2 y (by omega)]
-            exact hsE y (by omega) ρ L hC)
-          (eqB kT hbP.2.1) (eqB uT hbP.2.2.1) (eqB vT hbP.2.2.2.1) (eqB sT hbP.2.2.2.2.1)
-          (eqB pT hbP.2.2.2.2.2.1) (eqB vsT hbP.2.2.2.2.2.2.1) (eqB modeT hbP.2.2.2.2.2.2.2)
-          (fun ρ L hC => by
-            rw [evalSub_congr_maxVar sc₁ sa₁ ρ L s0₁ fun z hz => by
-                  rw [hsc1 z (by omega), hsb1 z (by omega)],
-                evalSub_congr_maxVar sc₂ sa₂ ρ L s0₂ fun z hz => by
-                  rw [hsc2 z (by omega), hsb2 z (by omega)]]
-            exact hs0 ρ L hC)
-          (fun ρ L hC => by
-            rw [evalSub_congr_maxVar sc₁ sa₁ ρ L c₁ fun z hz => by
-                  rw [hsc1 z (by omega), hsb1 z (by omega)],
-                evalSub_congr_maxVar sc₂ sa₂ ρ L c₂ fun z hz => by
-                  rw [hsc2 z (by omega), hsb2 z (by omega)]]
-            exact hc ρ L hC)
-          (fun ρ L hC => by
-            rw [evalSub_congr_maxVar sc₁ sb₁ ρ L p0₁ fun z hz => by rw [hsc1 z (by omega)],
-                evalSub_congr_maxVar sc₂ sb₂ ρ L p0₂ fun z hz => by rw [hsc2 z (by omega)]]
-            exact hp0 ρ L hC)
-          (fun ρ L hC => by
-            rw [evalSub_congr_maxVar sc₁ sb₁ ρ L nm₁ fun z hz => by rw [hsc1 z (by omega)],
-                evalSub_congr_maxVar sc₂ sb₂ ρ L nm₂ fun z hz => by rw [hsc2 z (by omega)]]
-            exact hnm ρ L hC)
-          hanc
-  exact v0WL hL1 (by v0m)
+      fun {C sa₁ sa₂ _ _ _ _} hsE hs0 hc =>
+        let eqB (t : NumTerm) (ht : t.maxVar ≤ b0) (ρ L : Nat → Nat) (hC : satArithList C ρ L) :=
+          evalSub_congr_maxVar sa₁ sa₂ ρ L t fun z hz => hsE z (Nat.le_trans hz ht) ρ L hC
+        dfsUpAt_l2_shape spec W_walk b0 b0 hbP hbP
+          (fun y hy => hsE y (Nat.le_trans hy hbP.1))
+          (eqB kT hbP.2.1) (eqB uT hbP.2.2.1) (eqB vT hbP.2.2.2.1)
+          (eqB sT hbP.2.2.2.2.1) (eqB pT hbP.2.2.2.2.2.1)
+          (eqB vsT hbP.2.2.2.2.2.2.1) (eqB modeT hbP.2.2.2.2.2.2.2) hs0 hc
+  exact v0WL hL1 (mc2 m6 m7 (v0MemSing mh))
 
 /-- Eliminates `dfsUpAt` into either the self-loop branch or fresh `(s0, c, p0, nm, anc)` above `bound`. -/
 def v0_dfsUpAt_elim {Γ Δ : List SigmaB0Form} (spec : BFVSpec) (W_walk : Nat)
@@ -1366,25 +1394,16 @@ def v0_dfsUpAt_elim {Γ Δ : List SigmaB0Form} (spec : BFVSpec) (W_walk : Nat)
           (.var s0) (.var c) (.var p0) (.var nm) (.var anc) :: Γ) Δ) :
     V0ExtProof (dfsUpAt spec W_walk kT uT vT sT pT vsT modeT :: Γ) Δ := by
   let b0 := dfsUpBase spec kT uT vT sT pT vsT modeT
-  have hbP : bfvBMax spec ≤ b0 ∧ kT.maxVar ≤ b0 ∧ uT.maxVar ≤ b0 ∧ vT.maxVar ≤ b0 ∧
-      sT.maxVar ≤ b0 ∧ pT.maxVar ≤ b0 ∧ vsT.maxVar ≤ b0 ∧ modeT.maxVar ≤ b0 := by
-    dsimp only [b0, dfsUpBase]; refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> omega
-  have hT := walkTerms_maxVar_le spec
-  have hDT := dfsTerms_maxVar_le spec
+  have hbP := dfsUpBase_props spec kT uT vT sT pT vsT modeT
   dsimp only [dfsUpAt]
-  refine .orL _ _ (v0AndL _ _ (v0WL hLoop (by v0m))) ?_
+  refine .orL _ _ (v0AndL _ _ hLoop) ?_
   refine v0AndL _ _ (v0AndL _ _ (v0SwapL _ _ (v0AndL _ _ ?_)))
   refine v0WL (Γ := [dfsBEx2 b0 (walkQ spec) (numConst 8) fun s0 c =>
         dfsBEx2 (max b0 (max s0.maxVar c.maxVar)) (walkQ spec) (numConst 1024) fun p0 nm =>
           dfsBEx2 (max b0 (max s0.maxVar (max c.maxVar (max p0.maxVar nm.maxVar))))
             (dfsQ3 spec) .one fun anc _ =>
             dfsUpInnerBody spec W_walk kT uT vT sT pT vsT modeT s0 c p0 nm anc,
-      .lt .one sT, .lt pT sT, .lt vsT (dfsCube sT)] ++ Γ) ?_
-    (v0MemCons (.tail _ (.tail _ (.tail _ (.head _))))
-      (v0MemCons (.tail _ (.tail _ (.head _)))
-        (v0MemCons (.head _)
-          (v0MemCons (.tail _ (.head _))
-            fun φ hφ => .tail _ (.tail _ (.tail _ (.tail _ hφ)))))))
+      .lt .one sT, .lt pT sT, .lt vsT (dfsCube sT)] ++ Γ) ?_ (mc4 m3 m2 mh m1 fun φ hφ => .tail _ (mt2 (mt1 hφ)))
   refine v0_dfsBEx2_elim b0 (walkQ spec) (numConst 8)
     (fun s0 c =>
       dfsBEx2 (max b0 (max s0.maxVar c.maxVar)) (walkQ spec) (numConst 1024) fun p0 nm =>
@@ -1392,53 +1411,14 @@ def v0_dfsUpAt_elim {Γ Δ : List SigmaB0Form} (spec : BFVSpec) (W_walk : Nat)
           (dfsQ3 spec) .one fun anc _ =>
           dfsUpInnerBody spec W_walk kT uT vT sT pT vsT modeT s0 c p0 nm anc)
     bound
-    (fun {C sa₁ sa₂ s0₁ c₁ s0₂ c₂} hsE hs0 hc => by
-      refine sameArithShapeEnv_dfsBEx2
-        (fun ρ L hC => evalSub_congr_maxVar sa₁ sa₂ ρ L (walkQ spec) fun z hz =>
-          hsE z (by omega) ρ L hC)
-        (fun _ L _ => (evalLen_numConst 1024 _ L).trans (evalLen_numConst 1024 _ L).symm)
-        fun {sb₁ sb₂ p0₁ nm₁ p0₂ nm₂} hsb1 hsb2 hp0 hnm => ?_
-      refine sameArithShapeEnv_dfsBEx2
-        (fun ρ L hC => by
-          rw [evalSub_congr_maxVar sb₁ sa₁ ρ L (dfsQ3 spec) fun z hz => by rw [hsb1 z (by omega)],
-              evalSub_congr_maxVar sb₂ sa₂ ρ L (dfsQ3 spec) fun z hz => by rw [hsb2 z (by omega)]]
-          exact evalSub_congr_maxVar sa₁ sa₂ ρ L (dfsQ3 spec) fun z hz => hsE z (by omega) ρ L hC)
-        (fun _ _ _ => rfl)
-        fun {sc₁ sc₂ anc₁ _ anc₂ _} hsc1 hsc2 hanc _ => ?_
-      have eqB (t : NumTerm) (ht : t.maxVar ≤ b0) (ρ L : Nat → Nat)
-          (hC : satArithList C ρ L) : evalSub sc₁ ρ L t = evalSub sc₂ ρ L t := by
-        rw [evalSub_congr_maxVar sc₁ sa₁ ρ L t fun z hz => by
-              rw [hsc1 z (by omega), hsb1 z (by omega)],
-            evalSub_congr_maxVar sc₂ sa₂ ρ L t fun z hz => by
-              rw [hsc2 z (by omega), hsb2 z (by omega)]]
-        exact evalSub_congr_maxVar sa₁ sa₂ ρ L t fun z hz => hsE z (Nat.le_trans hz ht) ρ L hC
-      exact sameArithShapeEnv_dfsUpInnerBody spec W_walk
-        (fun y hy ρ L hC => by
-          rw [hsc1 y (by omega), hsb1 y (by omega), hsc2 y (by omega), hsb2 y (by omega)]
-          exact hsE y (by omega) ρ L hC)
-        (eqB kT hbP.2.1) (eqB uT hbP.2.2.1) (eqB vT hbP.2.2.2.1) (eqB sT hbP.2.2.2.2.1)
-        (eqB pT hbP.2.2.2.2.2.1) (eqB vsT hbP.2.2.2.2.2.2.1) (eqB modeT hbP.2.2.2.2.2.2.2)
-        (fun ρ L hC => by
-          rw [evalSub_congr_maxVar sc₁ sa₁ ρ L s0₁ fun z hz => by
-                rw [hsc1 z (by omega), hsb1 z (by omega)],
-              evalSub_congr_maxVar sc₂ sa₂ ρ L s0₂ fun z hz => by
-                rw [hsc2 z (by omega), hsb2 z (by omega)]]
-          exact hs0 ρ L hC)
-        (fun ρ L hC => by
-          rw [evalSub_congr_maxVar sc₁ sa₁ ρ L c₁ fun z hz => by
-                rw [hsc1 z (by omega), hsb1 z (by omega)],
-              evalSub_congr_maxVar sc₂ sa₂ ρ L c₂ fun z hz => by
-                rw [hsc2 z (by omega), hsb2 z (by omega)]]
-          exact hc ρ L hC)
-        (fun ρ L hC => by
-          rw [evalSub_congr_maxVar sc₁ sb₁ ρ L p0₁ fun z hz => by rw [hsc1 z (by omega)],
-              evalSub_congr_maxVar sc₂ sb₂ ρ L p0₂ fun z hz => by rw [hsc2 z (by omega)]]
-          exact hp0 ρ L hC)
-        (fun ρ L hC => by
-          rw [evalSub_congr_maxVar sc₁ sb₁ ρ L nm₁ fun z hz => by rw [hsc1 z (by omega)],
-              evalSub_congr_maxVar sc₂ sb₂ ρ L nm₂ fun z hz => by rw [hsc2 z (by omega)]]
-          exact hnm ρ L hC)
-        hanc)
+    (fun {C sa₁ sa₂ _ _ _ _} hsE hs0 hc =>
+      let eqB (t : NumTerm) (ht : t.maxVar ≤ b0) (ρ L : Nat → Nat) (hC : satArithList C ρ L) :=
+        evalSub_congr_maxVar sa₁ sa₂ ρ L t fun z hz => hsE z (Nat.le_trans hz ht) ρ L hC
+      dfsUpAt_l2_shape spec W_walk b0 b0 hbP hbP
+        (fun y hy => hsE y (Nat.le_trans hy hbP.1))
+        (eqB kT hbP.2.1) (eqB uT hbP.2.2.1) (eqB vT hbP.2.2.2.1)
+        (eqB sT hbP.2.2.2.2.1) (eqB pT hbP.2.2.2.2.2.1)
+        (eqB vsT hbP.2.2.2.2.2.2.1) (eqB modeT hbP.2.2.2.2.2.2.2) hs0 hc)
     fun s0 c hs0B hs0 hc => v0Pull2 ?_
   let b1 := max b0 (max (NumTerm.var s0).maxVar (NumTerm.var c).maxVar)
   refine v0_dfsBEx2_elim b1 (walkQ spec) (numConst 1024)
@@ -1448,35 +1428,16 @@ def v0_dfsUpAt_elim {Γ Δ : List SigmaB0Form} (spec : BFVSpec) (W_walk : Nat)
         (dfsQ3 spec) .one fun anc _ =>
         dfsUpInnerBody spec W_walk kT uT vT sT pT vsT modeT (.var s0) (.var c) p0 nm anc)
     c
-    (fun {C sb₁ sb₂ p0₁ nm₁ p0₂ nm₂} hsE hp0 hnm => by
-      refine sameArithShapeEnv_dfsBEx2
-        (fun ρ L hC => evalSub_congr_maxVar sb₁ sb₂ ρ L (dfsQ3 spec) fun z hz =>
-          hsE z (by omega) ρ L hC)
-        (fun _ _ _ => rfl)
-        fun {sc₁ sc₂ anc₁ _ anc₂ _} hsc1 hsc2 hanc _ => ?_
-      have eqB (t : NumTerm) (ht : t.maxVar ≤ b1) (ρ L : Nat → Nat)
-          (hC : satArithList C ρ L) : evalSub sc₁ ρ L t = evalSub sc₂ ρ L t := by
-        rw [evalSub_congr_maxVar sc₁ sb₁ ρ L t fun z hz => by rw [hsc1 z (by omega)],
-            evalSub_congr_maxVar sc₂ sb₂ ρ L t fun z hz => by rw [hsc2 z (by omega)]]
-        exact evalSub_congr_maxVar sb₁ sb₂ ρ L t fun z hz => hsE z (Nat.le_trans hz ht) ρ L hC
-      exact sameArithShapeEnv_dfsUpInnerBody spec W_walk
-        (fun y hy ρ L hC => by
-          rw [hsc1 y (by omega), hsc2 y (by omega)]
-          exact hsE y (by omega) ρ L hC)
-        (eqB kT (by omega)) (eqB uT (by omega)) (eqB vT (by omega))
-        (eqB sT (by omega)) (eqB pT (by omega)) (eqB vsT (by omega))
-        (eqB modeT (by omega))
-        (eqB (.var s0) (by dsimp only [b1, NumTerm.maxVar]; omega))
-        (eqB (.var c) (by dsimp only [b1, NumTerm.maxVar]; omega))
-        (fun ρ L hC => by
-          rw [evalSub_congr_maxVar sc₁ sb₁ ρ L p0₁ fun z hz => by rw [hsc1 z (by omega)],
-              evalSub_congr_maxVar sc₂ sb₂ ρ L p0₂ fun z hz => by rw [hsc2 z (by omega)]]
-          exact hp0 ρ L hC)
-        (fun ρ L hC => by
-          rw [evalSub_congr_maxVar sc₁ sb₁ ρ L nm₁ fun z hz => by rw [hsc1 z (by omega)],
-              evalSub_congr_maxVar sc₂ sb₂ ρ L nm₂ fun z hz => by rw [hsc2 z (by omega)]]
-          exact hnm ρ L hC)
-        hanc)
+    (fun {C sb₁ sb₂ _ _ _ _} hsE hp0 hnm =>
+      let eqB (t : NumTerm) (ht : t.maxVar ≤ b1) (ρ L : Nat → Nat) (hC : satArithList C ρ L) :=
+        evalSub_congr_maxVar sb₁ sb₂ ρ L t fun z hz => hsE z (Nat.le_trans hz ht) ρ L hC
+      dfsUpAt_l3_shape spec W_walk b0 b0 hbP hbP
+        (fun y hy => hsE y (le_max2L (Nat.le_trans hy hbP.1)))
+        (eqB kT (le_max2L hbP.2.1)) (eqB uT (le_max2L hbP.2.2.1)) (eqB vT (le_max2L hbP.2.2.2.1))
+        (eqB sT (le_max2L hbP.2.2.2.2.1)) (eqB pT (le_max2L hbP.2.2.2.2.2.1))
+        (eqB vsT (le_max2L hbP.2.2.2.2.2.2.1)) (eqB modeT (le_max2L hbP.2.2.2.2.2.2.2))
+        (eqB (.var s0) (le_max2R (Nat.le_max_left _ _)))
+        (eqB (.var c) (le_max2R (Nat.le_max_right _ _))) hp0 hnm)
     fun p0 nm _ hp0 hnm => v0Pull2 ?_
   let b2 := max b0 (max (NumTerm.var s0).maxVar
     (max (NumTerm.var c).maxVar (max (NumTerm.var p0).maxVar (NumTerm.var nm).maxVar)))
@@ -1484,33 +1445,97 @@ def v0_dfsUpAt_elim {Γ Δ : List SigmaB0Form} (spec : BFVSpec) (W_walk : Nat)
     (fun anc _ => dfsUpInnerBody spec W_walk kT uT vT sT pT vsT modeT
       (.var s0) (.var c) (.var p0) (.var nm) anc)
     nm
-    (fun {C sc₁ sc₂ anc₁ _ anc₂ _} hsE hanc _ => by
-      have eqB (t : NumTerm) (ht : t.maxVar ≤ b2) (ρ L : Nat → Nat)
-          (hC : satArithList C ρ L) : evalSub sc₁ ρ L t = evalSub sc₂ ρ L t :=
-        evalSub_congr_maxVar sc₁ sc₂ ρ L t fun z hz => hsE z (Nat.le_trans hz ht) ρ L hC
-      exact sameArithShapeEnv_dfsUpInnerBody spec W_walk
-        (fun y hy => hsE y (by omega))
-        (eqB kT (by omega)) (eqB uT (by omega)) (eqB vT (by omega))
-        (eqB sT (by omega)) (eqB pT (by omega)) (eqB vsT (by omega))
-        (eqB modeT (by omega))
-        (eqB (.var s0) (by dsimp only [b2, NumTerm.maxVar]; omega))
-        (eqB (.var c) (by dsimp only [b2, NumTerm.maxVar]; omega))
-        (eqB (.var p0) (by dsimp only [b2, NumTerm.maxVar]; omega))
-        (eqB (.var nm) (by dsimp only [b2, NumTerm.maxVar]; omega))
-        hanc)
+    (fun hsE hanc _ => dfsUpAt_inner_cong spec W_walk b2
+      ⟨le_max2L hbP.1, le_max2L hbP.2.1, le_max2L hbP.2.2.1, le_max2L hbP.2.2.2.1,
+       le_max2L hbP.2.2.2.2.1, le_max2L hbP.2.2.2.2.2.1, le_max2L hbP.2.2.2.2.2.2.1,
+       le_max2L hbP.2.2.2.2.2.2.2,
+       le_max2R (Nat.le_max_left _ _),
+       le_max2R (le_max2R (Nat.le_max_left _ _)),
+       le_max2R (le_max2R (le_max2R (Nat.le_max_left _ _))),
+       le_max2R (le_max2R (le_max2R (Nat.le_max_right _ _)))⟩ hsE hanc)
     fun anc _ _ hanc _ => ?_
-  exact v0WL (hActive s0 c p0 nm anc (by omega) hs0 hc hp0 hnm hanc)
-    (v0MemCons (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))))
-      (v0MemCons (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))))))
-        (v0MemCons (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))))))
-          (v0MemCons (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))
-            (v0MemCons (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))))
-              (v0MemCons (.tail _ (.tail _ (.tail _ (.head _))))
-                (v0MemCons (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))
-                  (v0MemCons (.head _)
-                    (v0MemCons (.tail _ (.tail _ (.head _)))
-                      fun φ hφ => .tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _
-                        (.tail _ (.tail _ (.tail _ (.tail _ hφ))))))))))))))))))
+  have hs0' : bfvBMax spec < s0 := Nat.lt_of_le_of_lt hbP.1 hs0B
+  exact v0WL (hActive s0 c p0 nm anc hs0' hs0 hc hp0 hnm hanc) (v0MemCons m7 (mc4 m8 (mt8 m1) m5 m6 (mc4 m3 m4 mh
+    m2 fun φ hφ => .tail _ (mt8 (mt1 hφ)))))
+private theorem sat_add_lt_mul8 (c p0 s0 pT : NumTerm) (ρ L : Nat → Nat)
+    (h1 : satArithAtomP ρ L (.lt c (numConst 6)))
+    (h2 : satArithAtomP ρ L (.lt p0 s0))
+    (h3 : satArithAtomP ρ L (.eq pT (.add (.mul c s0) p0))) :
+    satArithAtomP ρ L (.lt (.add pT s0) (.mul s0 (numConst 8))) := by
+  dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 h3 ⊢
+  rw [evalLen_numConst] at h1 ⊢
+  have hc5 : c.evalLen ρ L ≤ 5 := by omega
+  have hcs : c.evalLen ρ L * s0.evalLen ρ L ≤ 5 * s0.evalLen ρ L := Nat.mul_le_mul_right _ hc5
+  omega
+private theorem sat_lt_add_s0_q (pT s0 sT qT : NumTerm) (ρ L : Nat → Nat)
+    (h1 : satArithAtomP ρ L (.lt (.add pT s0) (.mul s0 (numConst 8))))
+    (h2 : satArithAtomP ρ L (.eq sT (.mul s0 (numConst 8))))
+    (h3 : satArithAtomP ρ L (.lt sT qT)) :
+    satArithAtomP ρ L (.lt (.add pT s0) qT) := by
+  dsimp only [satArithAtomP] at h1 h2 h3 ⊢
+  omega
+private theorem sat_nm_cube_lt_q3 (nm anc s0 sT qT : NumTerm) (ρ L : Nat → Nat)
+    (h1 : satArithAtomP ρ L (.lt (.add (.mul nm (dfsCube s0)) anc)
+      (.mul (numConst 512) (dfsCube s0))))
+    (h2 : satArithAtomP ρ L (.eq sT (.mul s0 (numConst 8))))
+    (h3 : satArithAtomP ρ L (.lt sT qT)) :
+    satArithAtomP ρ L (.lt (.add (.mul nm (dfsCube s0)) anc) (.mul qT (.mul qT qT))) := by
+  dsimp only [satArithAtomP, dfsCube, NumTerm.evalLen] at h1 h2 h3 ⊢
+  rw [evalLen_numConst] at h1 h2
+  have hEq512 : 512 * (s0.evalLen ρ L * (s0.evalLen ρ L * s0.evalLen ρ L)) =
+      (s0.evalLen ρ L * 8) * ((s0.evalLen ρ L * 8) * (s0.evalLen ρ L * 8)) := by ring_nf
+  rw [← h2] at hEq512
+  have hCube : sT.evalLen ρ L * (sT.evalLen ρ L * sT.evalLen ρ L) ≤
+      qT.evalLen ρ L * (qT.evalLen ρ L * qT.evalLen ρ L) :=
+    Nat.mul_le_mul (Nat.le_of_lt h3) (Nat.mul_le_mul (Nat.le_of_lt h3) (Nat.le_of_lt h3))
+  omega
+private theorem sat_s0_add_p0_lt_q (p0 s0 sT qT : NumTerm) (ρ L : Nat → Nat)
+    (h1 : satArithAtomP ρ L (.lt p0 s0))
+    (h2 : satArithAtomP ρ L (.eq sT (.mul s0 (numConst 8))))
+    (h3 : satArithAtomP ρ L (.lt sT qT)) :
+    satArithAtomP ρ L (.lt (.add s0 p0) qT) := by
+  dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 h3 ⊢
+  rw [evalLen_numConst] at h2
+  omega
+private theorem dfsUpAt_rewV_shape (spec : BFVSpec) (W_walk : Nat)
+    (kT uT vExpr sT pT vsT modeT s0T cT p0T nmT ancT : NumTerm) (v : Nat) :
+    SameArithShapeEnv [.eq (.var v) vExpr] NumTerm.var NumTerm.var
+      (dfsUpInnerBody spec W_walk kT uT vExpr sT pT vsT modeT s0T cT p0T nmT ancT)
+      (dfsUpInnerBody spec W_walk kT uT (.var v) sT pT vsT modeT s0T cT p0T nmT ancT) :=
+  sameArithShapeEnv_dfsUpInnerBody spec W_walk specEq subEq subEq
+    (fun _ _ hsat => (of_decide_eq_true (hsat _ mh)).symm) subEq subEq subEq subEq subEq subEq subEq subEq subEq
+private def dfsUpAt_finishActive {Γ Γ' Δ : List SigmaB0Form} (spec : BFVSpec) (W_walk : Nat)
+    (kT uT sT pT vsT modeT s0T cT p0T nmT ancT vExpr : NumTerm) (bound : Nat)
+    (hSub : ∀ φ ∈ Γ, φ ∈ Γ')
+    (h1s : .lt .one sT ∈ Γ') (hps : .lt pT sT ∈ Γ') (hvss : .lt vsT (dfsCube sT) ∈ Γ')
+    (hs0L : .lt s0T (walkQ spec) ∈ Γ') (hcL : .lt cT (numConst 8) ∈ Γ')
+    (hp0L : .lt p0T (walkQ spec) ∈ Γ') (hnmL : .lt nmT (numConst 1024) ∈ Γ')
+    (hancL : .lt ancT (dfsQ3 spec) ∈ Γ')
+    (hvLt : V0ExtProof Γ' [.lt vExpr (dfsV spec)])
+    (hBody : V0ExtProof Γ' [dfsUpInnerBody spec W_walk kT uT vExpr sT pT vsT modeT
+      s0T cT p0T nmT ancT])
+    (h : ∀ v : Nat, bound < v →
+      V0ExtProof (.lt (.var v) (dfsV spec) ::
+        dfsUpAt spec W_walk kT uT (.var v) sT pT vsT modeT :: Γ) Δ) :
+    V0ExtProof Γ' Δ := by
+  refine v0Cut1 (.lt vExpr (dfsV spec)) hvLt ?_
+  refine v0Cut1 (dfsUpInnerBody spec W_walk kT uT vExpr sT pT vsT modeT s0T cT p0T nmT ancT)
+    (v0WL hBody fun _ hx => .tail _ hx) ?_
+  refine v0LetTerm vExpr bound fun v hv => ?_
+  refine v0EqLtCut (.var v) vExpr (dfsV spec) mh m2 ?_
+  have hRewV : V0ExtProof
+      [.eq (.var v) vExpr,
+       dfsUpInnerBody spec W_walk kT uT vExpr sT pT vsT modeT s0T cT p0T nmT ancT]
+      [dfsUpInnerBody spec W_walk kT uT (.var v) sT pT vsT modeT s0T cT p0T nmT ancT] :=
+    (v0ShapeEqCond [.eq (.var v) vExpr] (fun _ hφ => List.mem_singleton.mp hφ ▸ rfl) _ _
+      (dfsUpAt_rewV_shape spec W_walk kT uT vExpr sT pT vsT modeT s0T cT p0T nmT ancT v)).1
+  refine v0CutW (dfsUpInnerBody spec W_walk kT uT (.var v) sT pT vsT modeT s0T cT p0T nmT ancT)
+    hRewV (v0MemCons m1 (v0MemSing m2)) ?_
+  refine v0CutW (dfsUpAt spec W_walk kT uT (.var v) sT pT vsT modeT)
+    (v0_dfsUpAt_intro_active spec W_walk kT uT (.var v) sT pT vsT modeT s0T cT p0T nmT ancT)
+    (mc4 (mt4 (mt1 h1s)) (mt4 (mt1 hps)) (mt4 (mt1 hvss)) (mt4 (mt1 hs0L)) (mc4 (mt4 (mt1 hcL)) (mt4 (mt1 hp0L))
+      (mt4 (mt1 hnmL)) (mt4 (mt1 hancL)) (v0MemSing mh))) ?_
+  exact v0WL (h v hv) (mc2 m2 mh fun φ hφ => .tail _ (mt4 (mt1 (hSub φ hφ))))
 
 /-- Totality of `dfsUpAt` under `multiRunForm`, `kT < M`, `uT < V_dfs`, and `1 ≤ modeT < 3`. -/
 def v0_dfsUpAt_tot {Γ Δ : List SigmaB0Form} (spec : BFVSpec) (W_walk : Nat)
@@ -1524,28 +1549,15 @@ def v0_dfsUpAt_tot {Γ Δ : List SigmaB0Form} (spec : BFVSpec) (W_walk : Nat)
         dfsUpAt spec W_walk kT uT (.var v) sT pT vsT modeT :: Γ) Δ) :
     V0ExtProof Γ Δ := by
   refine v0_dfsUpGuard_dichotomy spec sT pT vsT bound hsLt ?_ fun s0 hs0 => ?_
-  · -- Bad guard: self-loop `v := uT`
-    refine v0LetTerm uT bound fun v hv => ?_
-    refine v0Cut1 (.lt (.var v) (dfsV spec))
-      (v0Arith2 (.eq (.var v) uT) (.lt uT (dfsV spec)) (.lt (.var v) (dfsV spec))
-        rfl rfl rfl (fun _ _ h1 h2 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega)
-        (.head _) (.tail _ (.tail _ huLt)) (by v0m)) ?_
+  · refine v0LetTerm uT bound fun v hv => ?_
+    refine v0EqLtCut (.var v) uT (dfsV spec) mh (mt2 huLt) ?_
     refine v0Cut1 (dfsUpAt spec W_walk kT uT (.var v) sT pT vsT modeT)
       (.orR₁ _ _ (.andR _ _
-        (v0W (.ax (dfsUpGuardBad spec sT pT vsT))
-          (v0MemCons (.tail _ (.tail _ (.head _))) v0MemNil) (by v0m))
-        (v0W (.ax (.eq (.var v) uT))
-          (v0MemCons (.tail _ (.head _)) v0MemNil) (by v0m)))) ?_
-    exact v0WL (h v hv)
-      (v0MemCons (.tail _ (.head _))
-        (v0MemCons (.head _) fun _ hx => .tail _ (.tail _ (.tail _ (.tail _ hx)))))
-  · -- Active: decompose via `v0_dfsUpDecomp_tot`
-    refine v0_dfsUpDecomp_tot spec sT pT vsT modeT (.var s0) s0
-      (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))
-      (.tail _ (.tail _ (.tail _ (.head _))))
-      (.tail _ (.head _)) (.tail _ (.tail _ (.head _)))
-      (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ hmGe)))))
-      (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ hmLt)))))
+        (v0Ax (dfsUpGuardBad spec sT pT vsT) m2 mh)
+        (v0Ax (.eq (.var v) uT) m1 mh))) ?_
+    exact v0WL (h v hv) (mc2 m1 mh fun _ hx => .tail _ (mt2 (mt1 hx)))
+  · refine v0_dfsUpDecomp_tot spec sT pT vsT modeT (.var s0) s0 m4 m3
+      m1 m2 (mt4 (mt1 hmGe)) (mt4 (mt1 hmLt))
       fun c p0 nm anc hc hp0 hnm hanc => ?_
     have hSub0 : ∀ φ ∈ Γ, φ ∈
         (.lt (.var c) (numConst 8) :: .lt (.var p0) (walkQ spec) ::
@@ -1553,128 +1565,33 @@ def v0_dfsUpAt_tot {Γ Δ : List SigmaB0Form} (spec : BFVSpec) (W_walk : Nat)
          dfsUpDecompForm sT pT vsT modeT (.var s0) (.var c) (.var p0) (.var nm) (.var anc) ::
          .lt .one sT :: .lt pT sT :: .lt vsT (dfsCube sT) ::
          .lt (.var s0) (walkQ spec) :: .eq sT (.mul (.var s0) (numConst 8)) :: Γ) :=
-      fun _ hx => .tail _ (.tail _ (.tail _ (.tail _ (.tail _
-        (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ hx)))))))))
-    have finishActive : ∀ {Γ' : List SigmaB0Form} (vExpr : NumTerm),
-        (∀ φ ∈ Γ, φ ∈ Γ') →
-        (.lt .one sT ∈ Γ') → (.lt pT sT ∈ Γ') → (.lt vsT (dfsCube sT) ∈ Γ') →
-        (.lt (.var s0) (walkQ spec) ∈ Γ') → (.lt (.var c) (numConst 8) ∈ Γ') →
-        (.lt (.var p0) (walkQ spec) ∈ Γ') → (.lt (.var nm) (numConst 1024) ∈ Γ') →
-        (.lt (.var anc) (dfsQ3 spec) ∈ Γ') →
-        V0ExtProof Γ' [.lt vExpr (dfsV spec)] →
-        V0ExtProof Γ' [dfsUpInnerBody spec W_walk kT uT vExpr sT pT vsT modeT
-          (.var s0) (.var c) (.var p0) (.var nm) (.var anc)] →
-        V0ExtProof Γ' Δ :=
-      fun {Γ'} vExpr hSub h1s hps hvss hs0L hcL hp0L hnmL hancL hvLt hBody => by
-        refine v0Cut1 (.lt vExpr (dfsV spec)) hvLt ?_
-        refine v0Cut1 (dfsUpInnerBody spec W_walk kT uT vExpr sT pT vsT modeT
-            (.var s0) (.var c) (.var p0) (.var nm) (.var anc))
-          (v0WL hBody fun _ hx => .tail _ hx) ?_
-        refine v0LetTerm vExpr (max bound anc + 1) fun v hv => ?_
-        refine v0Cut1 (.lt (.var v) (dfsV spec))
-          (v0Arith2 (.eq (.var v) vExpr) (.lt vExpr (dfsV spec)) (.lt (.var v) (dfsV spec))
-            rfl rfl rfl (fun _ _ h1 h2 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega)
-            (.head _) (.tail _ (.tail _ (.head _))) (by v0m)) ?_
-        let Av : List SigmaB0Form := [.eq (.var v) vExpr]
-        have hAv : ∀ γ ∈ Av, γ.isArithAtom = true := fun γ hγ => by
-          rcases List.mem_singleton.mp hγ with rfl; rfl
-        have hRewV : V0ExtProof
-            (Av ++ [dfsUpInnerBody spec W_walk kT uT vExpr sT pT vsT modeT
-              (.var s0) (.var c) (.var p0) (.var nm) (.var anc)])
-            [dfsUpInnerBody spec W_walk kT uT (.var v) sT pT vsT modeT
-              (.var s0) (.var c) (.var p0) (.var nm) (.var anc)] :=
-          (v0ShapeEqCond Av hAv _ _
-            (sameArithShapeEnv_dfsUpInnerBody (vst₁ := vsT) (vst₂ := vsT) (md₁ := modeT) (md₂ := modeT)
-            spec W_walk
-              (fun _ _ _ _ _ => rfl) (fun _ _ _ => rfl) (fun _ _ _ => rfl)
-              (fun _ _ hsat => (of_decide_eq_true (hsat _ (.head _))).symm)
-              (fun _ _ _ => rfl) (fun _ _ _ => rfl) (fun _ _ _ => rfl) (fun _ _ _ => rfl)
-              (fun _ _ _ => rfl) (fun _ _ _ => rfl) (fun _ _ _ => rfl) (fun _ _ _ => rfl)
-              (fun _ _ _ => rfl))).1
-        refine v0CutW (dfsUpInnerBody spec W_walk kT uT (.var v) sT pT vsT modeT
-            (.var s0) (.var c) (.var p0) (.var nm) (.var anc))
-          hRewV
-          (v0MemCons (.tail _ (.head _))
-            (v0MemCons (.tail _ (.tail _ (.head _))) v0MemNil)) ?_
-        refine v0CutW (dfsUpAt spec W_walk kT uT (.var v) sT pT vsT modeT)
-          (v0_dfsUpAt_intro_active spec W_walk kT uT (.var v) sT pT vsT modeT
-            (.var s0) (.var c) (.var p0) (.var nm) (.var anc))
-          (v0MemCons (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ h1s)))))
-            (v0MemCons (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ hps)))))
-              (v0MemCons (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ hvss)))))
-                (v0MemCons (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ hs0L)))))
-                  (v0MemCons (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ hcL)))))
-                    (v0MemCons (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ hp0L)))))
-                      (v0MemCons (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ hnmL)))))
-                        (v0MemCons (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ hancL)))))
-                          (v0MemCons (.head _) v0MemNil))))))))) ?_
-        exact v0WL (h v (by omega))
-          (v0MemCons (.tail _ (.tail _ (.head _)))
-            (v0MemCons (.head _)
-              fun φ hφ => .tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (hSub φ hφ))))))))
-    -- Split `c < 6` vs `6 ≤ c`
-    refine v0ArithOr (.lt (.var c) (numConst 6)) (.le (numConst 6) (.var c)) rfl rfl
-      (fun ρ L => by
-        simp only [satArithAtom, NumTerm.evalLen]
-        exact (Nat.lt_or_ge (ρ c) ((numConst 6).evalLen ρ L)).imp
-          decide_eq_true decide_eq_true) ?_ ?_
-    · -- Sibling `c < 6`: split `nm < 512` vs `512 ≤ nm`
-      refine v0ArithOr (.lt (.var nm) (numConst 512)) (.le (numConst 512) (.var nm)) rfl rfl
-        (fun ρ L => by
-          simp only [satArithAtom, NumTerm.evalLen]
-          exact (Nat.lt_or_ge (ρ nm) ((numConst 512).evalLen ρ L)).imp
-            decide_eq_true decide_eq_true) ?_ ?_
-      · -- `c < 6 ∧ nm < 512`: extract `p0 < s0`, `p = c * s0 + p0`, `anc < s0^3` from `dfsUpDecompForm`
-        refine v0WL (Γ := [dfsUpDecompForm sT pT vsT modeT (.var s0) (.var c) (.var p0) (.var nm) (.var anc),
+      fun _ hx => .tail _ (mt8 (mt1 hx))
+    refine v0OrLtLe (.var c) (numConst 6) ?_ ?_
+    · refine v0OrLtLe (.var nm) (numConst 512) ?_ ?_
+      · refine v0WL (Γ := [dfsUpDecompForm sT pT vsT modeT (.var s0) (.var c) (.var p0) (.var nm) (.var anc),
             .lt (.var nm) (numConst 512), .lt (.var c) (numConst 6),
             .lt (.var c) (numConst 8), .lt (.var p0) (walkQ spec),
             .lt (.var nm) (numConst 1024), .lt (.var anc) (dfsQ3 spec),
             .lt .one sT, .lt pT sT, .lt vsT (dfsCube sT),
-            .lt (.var s0) (walkQ spec), .eq sT (.mul (.var s0) (numConst 8))] ++ Γ) ?_
-          (v0MemCons (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))))
-            (v0MemCons (.head _)
-              (v0MemCons (.tail _ (.head _))
-                (v0MemCons (.tail _ (.tail _ (.head _)))
-                  (v0MemCons (.tail _ (.tail _ (.tail _ (.head _))))
-                    (v0MemCons (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))
-                      (v0MemCons (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))
-                        (v0MemCons (.tail _ (.tail _ (.tail _ (.tail _
-                            (.tail _ (.tail _ (.tail _ (.head _))))))))
-                          (v0MemCons (.tail _ (.tail _ (.tail _ (.tail _
-                              (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))))))
-                            (v0MemCons (.tail _ (.tail _ (.tail _ (.tail _ (.tail _
-                                (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))))))
-                              (v0MemCons (.tail _ (.tail _ (.tail _ (.tail _ (.tail _
-                                  (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))))))))
-                                (v0MemCons (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _
-                                    (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))))))))
-                                  fun φ hφ => .tail _ (.tail _ (hSub0 φ hφ))))))))))))))
+            .lt (.var s0) (walkQ spec), .eq sT (.mul (.var s0) (numConst 8))] ++ Γ) ?_ (mc4 m6 mh m1 m2 (mc4 m3 m4
+              m5 (by v0in) (mc4 (by v0in) (by v0in) (by v0in) (by v0in) fun φ hφ => .tail _ (mt1 (hSub0 φ hφ)))))
         refine v0_dfsUpDecomp_elim sT pT vsT modeT (.var s0) (.var c) (.var p0) (.var nm) (.var anc) anc
           fun om hom => ?_
-        -- Reconstruct `dfsUpDecompForm` in `Γ`
         refine v0CutW (dfsUpDecompForm sT pT vsT modeT (.var s0) (.var c) (.var p0) (.var nm) (.var anc))
           (v0_dfsUpDecomp_intro sT pT vsT modeT (.var s0) (.var c) (.var p0) (.var nm) (.var anc) (.var om))
           (by v0m) ?_
-        -- Prove `p + s0 < Q` and `nm * s0^3 + anc < Q^3`
         refine v0Cut1 (.lt (.add pT (.var s0)) (.mul (.var s0) (numConst 8)))
           (v0Arith3 (.lt (.var c) (numConst 6)) (.lt (.var p0) (.var s0))
             (.eq pT (.add (.mul (.var c) (.var s0)) (.var p0)))
-            (.lt (.add pT (.var s0)) (.mul (.var s0) (numConst 8)))
-            rfl rfl rfl rfl
-            (fun ρ L h1 h2 h3 => by
-              dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 h3 ⊢
-              rw [evalLen_numConst] at h1 ⊢
-              have hc5 : ρ c ≤ 5 := by omega
-              have hcs : ρ c * ρ s0 ≤ 5 * ρ s0 := Nat.mul_le_mul_right _ hc5
-              omega)
-            (by v0in) (by v0in) (by v0in) (by v0m)) ?_
+            (.lt (.add pT (.var s0)) (.mul (.var s0) (numConst 8))) rfl rfl rfl rfl
+            (sat_add_lt_mul8 (.var c) (.var p0) (.var s0) pT)
+            (by v0in) (by v0in) (by v0in) mh) ?_
         refine v0Cut1 (.lt (.add pT (.var s0)) (walkQ spec))
           (v0Arith3 (.lt (.add pT (.var s0)) (.mul (.var s0) (numConst 8)))
             (.eq sT (.mul (.var s0) (numConst 8))) (.lt sT (walkQ spec))
-            (.lt (.add pT (.var s0)) (walkQ spec))
-            rfl rfl rfl rfl
-            (fun _ _ h1 h2 h3 => by dsimp only [satArithAtomP] at h1 h2 h3 ⊢; omega)
-            (.head _) (by v0in) (by v0in) (by v0m)) ?_
+            (.lt (.add pT (.var s0)) (walkQ spec)) rfl rfl rfl rfl
+            (sat_lt_add_s0_q pT (.var s0) sT (walkQ spec))
+            mh (by v0in) (by v0in) mh) ?_
         refine v0CutW (.lt (.add (.mul (.var nm) (dfsCube (.var s0))) (.var anc))
             (.mul (numConst 512) (dfsCube (.var s0))))
           (v0_pair_lt (.var nm) (.var anc) (numConst 512) (dfsCube (.var s0))) (by v0m) ?_
@@ -1684,83 +1601,47 @@ def v0_dfsUpAt_tot {Γ Δ : List SigmaB0Form} (spec : BFVSpec) (W_walk : Nat)
             (.eq sT (.mul (.var s0) (numConst 8))) (.lt sT (walkQ spec))
             (.lt (.add (.mul (.var nm) (dfsCube (.var s0))) (.var anc)) (dfsQ3 spec))
             rfl rfl rfl rfl
-            (fun ρ L h1 h2 h3 => by
-              dsimp only [satArithAtomP, dfsCube, dfsQ3, NumTerm.evalLen] at h1 h2 h3 ⊢
-              rw [evalLen_numConst] at h1 h2
-              have hEq512 : 512 * (ρ s0 * (ρ s0 * ρ s0)) =
-                  (ρ s0 * 8) * ((ρ s0 * 8) * (ρ s0 * 8)) := by ring_nf
-              rw [← h2] at hEq512
-              have hCube : sT.evalLen ρ L * (sT.evalLen ρ L * sT.evalLen ρ L) ≤
-                  (walkQ spec).evalLen ρ L * ((walkQ spec).evalLen ρ L * (walkQ spec).evalLen ρ L) :=
-                Nat.mul_le_mul (Nat.le_of_lt h3)
-                  (Nat.mul_le_mul (Nat.le_of_lt h3) (Nat.le_of_lt h3))
-              omega)
-            (.head _) (by v0in) (by v0in) (by v0m)) ?_
+            (sat_nm_cube_lt_q3 (.var nm) (.var anc) (.var s0) sT (walkQ spec))
+            mh (by v0in) (by v0in) mh) ?_
         let vE := dfsPack spec sT (.add pT (.var s0))
           (.add (.mul (.var nm) (dfsCube (.var s0))) (.var anc)) .zero
-        exact finishActive vE
-          (fun φ hφ => .tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _
-            (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _
-              (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _
-                (.tail _ (.tail _ hφ)))))))))))))))))))))))
-          (by v0in) (by v0in) (by v0in) (by v0in) (by v0in) (by v0in)
-          (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _
-            (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _
-              (.tail _ (.head _)))))))))))))))))
-          (by v0in)
+        exact dfsUpAt_finishActive spec W_walk kT uT sT pT vsT modeT
+          (.var s0) (.var c) (.var p0) (.var nm) (.var anc) vE bound
+          (fun _ hφ => mt4 (mt8 (mt8 (mt2 (mt1 hφ))))) (mt8 (mt8 m2)) (mt8 (mt8 m3)) (mt8 (mt8 m4))
+          (mt8 (mt8 m5)) (mt8 m6) (mt8 m7) (mt8 m8) (mt8 (mt8 m1))
           (v0Cut1 (.lt .zero (numConst 3))
-            (v0WL (v0ArithTrue (.lt .zero (numConst 3)) rfl fun _ _ => by simp [satArithAtom]) v0MemNil)
+            (v0WL (v0ArithTrue (.lt .zero (numConst 3)) rfl fun _ _ => rfl) v0MemNil)
             (v0WL (v0_dfsPack_lt spec sT (.add pT (.var s0))
-                (.add (.mul (.var nm) (dfsCube (.var s0))) (.var anc)) .zero)
-              (v0MemCons (by v0in)
-                (v0MemCons (by v0in)
-                  (v0MemCons (by v0in)
-                    (v0MemCons (.head _) v0MemNil))))))
+                (.add (.mul (.var nm) (dfsCube (.var s0))) (.var anc)) .zero) (mc3 (mt8 (mt8 (mt8 hsLt))) m3 m1
+                  (v0MemSing mh))))
           (.andR _ _
-            (v0W (.ax (dfsUpDecompForm sT pT vsT modeT
-              (.var s0) (.var c) (.var p0) (.var nm) (.var anc))) (by v0m) (by v0m))
+            (v0Ax (dfsUpDecompForm sT pT vsT modeT (.var s0) (.var c) (.var p0) (.var nm) (.var anc))
+              m4 mh)
             (.orR₁ _ _ (.andR _ _
-              (v0W (.ax (.lt (.var c) (numConst 6))) (by v0m) (by v0m))
+              (v0Ax (.lt (.var c) (numConst 6)) (mt8 m5) mh)
               (.orR₁ _ _ (.andR _ _
-                (v0W (.ax (.lt (.var nm) (numConst 512))) (by v0m) (by v0m))
-                (v0WL (v0ArithTrue (.eq vE vE) rfl fun _ _ => by simp [satArithAtom]) v0MemNil))))))
-      · -- `c < 6 ∧ 512 ≤ nm`: fallback `v := uT`
-        exact finishActive uT
-          (fun φ hx => .tail _ (.tail _ (hSub0 φ hx)))
-          (by v0m) (by v0m) (by v0m) (by v0m) (by v0m) (by v0m) (by v0m) (by v0m)
-          (v0W (.ax (.lt uT (dfsV spec)))
-            (v0MemCons (.tail _ (.tail _ (hSub0 _ huLt))) v0MemNil) (by v0m))
+                (v0Ax (.lt (.var nm) (numConst 512)) (mt8 m4) mh)
+                (v0EqRefl vE))))))
+          h
+      · exact dfsUpAt_finishActive spec W_walk kT uT sT pT vsT modeT
+          (.var s0) (.var c) (.var p0) (.var nm) (.var anc) uT bound
+          (fun _ hx => .tail _ (mt1 (hSub0 _ hx))) m7 m8 (mt8 m1) (mt8 m2) m2 m3 m4 m5
+          (v0Ax (.lt uT (dfsV spec)) (mt2 (hSub0 _ huLt)) mh)
           (.andR _ _
-            (v0W (.ax (dfsUpDecompForm sT pT vsT modeT
-              (.var s0) (.var c) (.var p0) (.var nm) (.var anc))) (by v0m) (by v0m))
+            (v0Ax (dfsUpDecompForm sT pT vsT modeT (.var s0) (.var c) (.var p0) (.var nm) (.var anc))
+              m6 mh)
             (.orR₁ _ _ (.andR _ _
-              (v0W (.ax (.lt (.var c) (numConst 6))) (by v0m) (by v0m))
+              (v0Ax (.lt (.var c) (numConst 6)) m1 mh)
               (.orR₂ _ _ (.andR _ _
-                (v0W (.ax (.le (numConst 512) (.var nm))) (by v0m) (by v0m))
-                (v0WL (v0ArithTrue (.eq uT uT) rfl fun _ _ => by simp [satArithAtom]) v0MemNil))))))
-    · -- Pop `6 ≤ c`: unpack `p0 < s0` to deduce `s0 + p0 < Q`, then `v0_dfsPopGateAt_tot`
-      refine v0WL (Γ := [dfsUpDecompForm sT pT vsT modeT (.var s0) (.var c) (.var p0) (.var nm) (.var anc),
-          .le (numConst 6) (.var c),
-          .lt (.var c) (numConst 8), .lt (.var p0) (walkQ spec),
+                (v0Ax (.le (numConst 512) (.var nm)) mh mh)
+                (v0EqRefl uT))))))
+          h
+    · refine v0WL (Γ := [dfsUpDecompForm sT pT vsT modeT (.var s0) (.var c) (.var p0) (.var nm) (.var anc),
+          .le (numConst 6) (.var c), .lt (.var c) (numConst 8), .lt (.var p0) (walkQ spec),
           .lt (.var nm) (numConst 1024), .lt (.var anc) (dfsQ3 spec),
           .lt .one sT, .lt pT sT, .lt vsT (dfsCube sT),
-          .lt (.var s0) (walkQ spec), .eq sT (.mul (.var s0) (numConst 8))] ++ Γ) ?_
-        (v0MemCons (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))
-          (v0MemCons (.head _)
-            (v0MemCons (.tail _ (.head _))
-              (v0MemCons (.tail _ (.tail _ (.head _)))
-                (v0MemCons (.tail _ (.tail _ (.tail _ (.head _))))
-                  (v0MemCons (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))
-                    (v0MemCons (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))))
-                      (v0MemCons (.tail _ (.tail _ (.tail _ (.tail _
-                          (.tail _ (.tail _ (.tail _ (.head _))))))))
-                        (v0MemCons (.tail _ (.tail _ (.tail _ (.tail _
-                            (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))))))
-                          (v0MemCons (.tail _ (.tail _ (.tail _ (.tail _ (.tail _
-                              (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))))))
-                            (v0MemCons (.tail _ (.tail _ (.tail _ (.tail _ (.tail _
-                                (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))))))))
-                              fun φ hφ => .tail _ (hSub0 φ hφ))))))))))))
+          .lt (.var s0) (walkQ spec), .eq sT (.mul (.var s0) (numConst 8))] ++ Γ) ?_ (mc3 m5 mh m1 (mc4 m2 m3 m4
+            m6 (mc4 m7 m8 (mt8 m1) (mt8 m2) fun φ hφ => .tail _ (hSub0 φ hφ))))
       refine v0_dfsUpDecomp_elim sT pT vsT modeT (.var s0) (.var c) (.var p0) (.var nm) (.var anc) anc
         fun om hom => ?_
       refine v0CutW (dfsUpDecompForm sT pT vsT modeT (.var s0) (.var c) (.var p0) (.var nm) (.var anc))
@@ -1768,40 +1649,65 @@ def v0_dfsUpAt_tot {Γ Δ : List SigmaB0Form} (spec : BFVSpec) (W_walk : Nat)
         (by v0m) ?_
       refine v0Cut1 (.lt (.add (.var s0) (.var p0)) (walkQ spec))
         (v0Arith3 (.lt (.var p0) (.var s0)) (.eq sT (.mul (.var s0) (numConst 8)))
-          (.lt sT (walkQ spec)) (.lt (.add (.var s0) (.var p0)) (walkQ spec))
-          rfl rfl rfl rfl
-          (fun ρ L h1 h2 h3 => by
-            dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 h3 ⊢
-            rw [evalLen_numConst] at h2; omega)
-          (by v0m) (by v0m)
-          (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _
-            (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _
-              (.tail _ (.tail _ (.tail _ hsLt))))))))))))))))))
-          (by v0m)) ?_
+          (.lt sT (walkQ spec)) (.lt (.add (.var s0) (.var p0)) (walkQ spec)) rfl rfl rfl rfl
+          (sat_s0_add_p0_lt_q (.var p0) (.var s0) sT (walkQ spec)) m2 m1 (mt8 (mt8 (mt2 hsLt)))
+          mh) ?_
       refine v0_dfsPopGateAt_tot spec W_walk kT (.var s0) (.var p0) (.var anc) (.var nm)
-        (max bound om + 1)
-        (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _
-          (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _
-            (.tail _ (.tail _ (.tail _ (.tail _ hRun)))))))))))))))))))
-        (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _
-          (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _
-            (.tail _ (.tail _ (.tail _ (.tail _ hkLt)))))))))))))))))))
-        (.head _)
-        (by v0m) (by v0m) (by v0m)
-        fun vp hvp => ?_
-      exact finishActive (.var vp)
-        (fun φ hφ => .tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _
-          (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _
-            (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ hφ)))))))))))))))))))))
-        (by v0m) (by v0m) (by v0m) (by v0m) (by v0m) (by v0m) (by v0m) (by v0m)
-        (v0W (.ax (.lt (.var vp) (dfsV spec))) (by v0m) (by v0m))
+        (max bound om + 1) (mt8 (mt8 (mt2 (mt1 hRun)))) (mt8 (mt8 (mt2 (mt1 hkLt)))) mh (mt8 (mt8 m1)) (mt8 m3)
+        (mt8 m5)
+        fun vp _ => ?_
+      exact dfsUpAt_finishActive spec W_walk kT uT sT pT vsT modeT
+        (.var s0) (.var c) (.var p0) (.var nm) (.var anc) (.var vp) bound
+        (fun _ hφ => mt4 (mt8 (mt8 (mt1 hφ)))) (mt8 m8) (mt8 (mt8 m1)) (mt8 (mt8 m2)) (mt8 (mt8 m3)) (mt8 m4)
+        (mt8 m5) (mt8 m6) (mt8 m7)
+        (v0Ax (.lt (.var vp) (dfsV spec)) mh mh)
         (.andR _ _
-          (v0W (.ax (dfsUpDecompForm sT pT vsT modeT
-            (.var s0) (.var c) (.var p0) (.var nm) (.var anc))) (by v0m) (by v0m))
+          (v0Ax (dfsUpDecompForm sT pT vsT modeT (.var s0) (.var c) (.var p0) (.var nm) (.var anc))
+            m3 mh)
           (.orR₂ _ _ (.andR _ _
-            (v0W (.ax (.le (numConst 6) (.var c))) (by v0m) (by v0m))
-            (v0W (.ax (dfsPopGateAt spec W_walk kT (.var vp)
-              (.var s0) (.var p0) (.var anc) (.var nm))) (by v0m) (by v0m)))))
+            (v0Ax (.le (numConst 6) (.var c)) (mt8 m3) mh)
+            (v0Ax (dfsPopGateAt spec W_walk kT (.var vp) (.var s0) (.var p0) (.var anc) (.var nm))
+              m1 mh))))
+        h
+private theorem dfsUpAt_step2_rew_shape (spec : BFVSpec) (W_walk : Nat)
+    (kT uT v₂ sT pT s0₁ c₁ p0₁ nm₁ anc₁ s0₂ c₂ p0₂ nm₂ anc₂ : NumTerm) :
+    SameArithShapeEnv
+      [.eq s0₁ s0₂, .eq c₁ c₂, .eq p0₁ p0₂, .eq nm₁ nm₂, .eq anc₁ anc₂]
+      NumTerm.var NumTerm.var
+      (dfsUpStepCase spec W_walk kT uT v₂ sT pT s0₂ c₂ p0₂ nm₂ anc₂)
+      (dfsUpStepCase spec W_walk kT uT v₂ sT pT s0₁ c₁ p0₁ nm₁ anc₁) :=
+  (sameArithShapeEnv_dfsUpInnerBody (vst₁ := .zero) (vst₂ := .zero) (md₁ := .zero) (md₂ := .zero)
+    spec W_walk specEq subEq subEq subEq subEq subEq subEq subEq
+    (fun _ _ hsat => (of_decide_eq_true (hsat _ mh)).symm)
+    (fun _ _ hsat => (of_decide_eq_true (hsat _ m1)).symm)
+    (fun _ _ hsat => (of_decide_eq_true (hsat _ m2)).symm)
+    (fun _ _ hsat =>
+      (of_decide_eq_true (hsat _ m3)).symm)
+    (fun _ _ hsat =>
+      (of_decide_eq_true (hsat _ m4)).symm)).2
+private theorem mem_eq5_isArith (a₁ a₂ b₁ b₂ c₁ c₂ d₁ d₂ e₁ e₂ : NumTerm) :
+    ∀ γ ∈ ([.eq a₁ a₂, .eq b₁ b₂, .eq c₁ c₂, .eq d₁ d₂, .eq e₁ e₂] : List SigmaB0Form),
+      γ.isArithAtom = true := by
+  intro γ hγ
+  rcases List.mem_cons.mp hγ with rfl | h1
+  · rfl
+  · rcases List.mem_cons.mp h1 with rfl | h2
+    · rfl
+    · rcases List.mem_cons.mp h2 with rfl | h3
+      · rfl
+      · rcases List.mem_cons.mp h3 with rfl | h4
+        · rfl
+        · rcases List.mem_singleton.mp h4 with rfl
+          rfl
+
+private def dfsUpAt_guard_contra_in {Δ : List SigmaB0Form} (spec : BFVSpec) (W_walk : Nat)
+    (kT uT v sT pT vsT modeT s0T cT p0T nmT ancT : NumTerm) (bound : Nat) :
+    V0ExtProof [dfsUpInnerBody spec W_walk kT uT v sT pT vsT modeT s0T cT p0T nmT ancT,
+      dfsUpGuardBad spec sT pT vsT, .lt .one sT, .lt pT sT, .lt vsT (dfsCube sT)] Δ := by
+  dsimp only [dfsUpInnerBody]
+  refine v0AndL _ _ ?_
+  refine v0_dfsUpDecomp_elim sT pT vsT modeT s0T cT p0T nmT ancT bound fun _ _ => ?_
+  exact v0WL (v0_dfsUpGuard_contra spec sT pT vsT s0T) (by v0m)
 
 /-- Functionality of `dfsUpAt` under `multiRunForm`, `kT < M`, and `sT < Q`. -/
 def v0_dfsUpAt_fun (spec : BFVSpec) (W_walk : Nat)
@@ -1817,25 +1723,14 @@ def v0_dfsUpAt_fun (spec : BFVSpec) (W_walk : Nat)
       .lt kT (walkM spec), .lt sT (walkQ spec)]) ?_ (by v0m)
   refine v0_dfsUpAt_elim spec W_walk kT uT v₁ sT pT vsT modeT 0 ?_
     fun s0₁ c₁ p0₁ nm₁ anc₁ _ _ _ _ _ hanc1 => ?_
-  · -- `v₁` in self-loop
-    refine v0WL (Γ := [dfsUpAt spec W_walk kT uT v₂ sT pT vsT modeT,
+  · refine v0WL (Γ := [dfsUpAt spec W_walk kT uT v₂ sT pT vsT modeT,
         dfsUpGuardBad spec sT pT vsT, .eq v₁ uT]) ?_ (by v0m)
     refine v0_dfsUpAt_elim spec W_walk kT uT v₂ sT pT vsT modeT 0 ?_
-      fun s0₂ c₂ p0₂ nm₂ anc₂ _ _ _ _ _ hanc2 => ?_
-    · exact v0Arith2 (.eq v₁ uT) (.eq v₂ uT) (.eq v₁ v₂) rfl rfl rfl
-        (fun _ _ h1 h2 => by dsimp only [satArithAtomP] at h1 h2 ⊢; omega)
-        (by v0m) (by v0m) (by v0m)
-    · refine v0WL (Γ := [dfsUpInnerBody spec W_walk kT uT v₂ sT pT vsT modeT
-            (.var s0₂) (.var c₂) (.var p0₂) (.var nm₂) (.var anc₂),
-          dfsUpGuardBad spec sT pT vsT,
-          .lt .one sT, .lt pT sT, .lt vsT (dfsCube sT)]) ?_ (by v0m)
-      dsimp only [dfsUpInnerBody]
-      refine v0AndL _ _ ?_
-      refine v0_dfsUpDecomp_elim sT pT vsT modeT (.var s0₂) (.var c₂) (.var p0₂) (.var nm₂) (.var anc₂)
-        anc₂ fun _ _ => ?_
-      exact v0WL (v0_dfsUpGuard_contra spec sT pT vsT (.var s0₂)) (by v0m)
-  · -- `v₁` active
-    refine v0WL (Γ := [dfsUpAt spec W_walk kT uT v₂ sT pT vsT modeT,
+      fun s0₂ c₂ p0₂ nm₂ anc₂ _ _ _ _ _ _ => ?_
+    · exact v0EqTransR v₁ v₂ uT m3 m1 mh
+    · exact v0WL (dfsUpAt_guard_contra_in spec W_walk kT uT v₂ sT pT vsT modeT
+        (.var s0₂) (.var c₂) (.var p0₂) (.var nm₂) (.var anc₂) anc₂) (by v0m)
+  · refine v0WL (Γ := [dfsUpAt spec W_walk kT uT v₂ sT pT vsT modeT,
         dfsUpInnerBody spec W_walk kT uT v₁ sT pT vsT modeT
           (.var s0₁) (.var c₁) (.var p0₁) (.var nm₁) (.var anc₁),
         .lt .one sT, .lt pT sT, .lt vsT (dfsCube sT),
@@ -1843,17 +1738,9 @@ def v0_dfsUpAt_fun (spec : BFVSpec) (W_walk : Nat)
         .lt kT (walkM spec), .lt sT (walkQ spec)]) ?_ (by v0m)
     refine v0_dfsUpAt_elim spec W_walk kT uT v₂ sT pT vsT modeT anc₁ ?_
       fun s0₂ c₂ p0₂ nm₂ anc₂ _ _ _ _ _ hanc2 => ?_
-    · refine v0WL (Γ := [dfsUpInnerBody spec W_walk kT uT v₁ sT pT vsT modeT
-            (.var s0₁) (.var c₁) (.var p0₁) (.var nm₁) (.var anc₁),
-          dfsUpGuardBad spec sT pT vsT,
-          .lt .one sT, .lt pT sT, .lt vsT (dfsCube sT)]) ?_ (by v0m)
-      dsimp only [dfsUpInnerBody]
-      refine v0AndL _ _ ?_
-      refine v0_dfsUpDecomp_elim sT pT vsT modeT (.var s0₁) (.var c₁) (.var p0₁) (.var nm₁) (.var anc₁)
-        anc₁ fun _ _ => ?_
-      exact v0WL (v0_dfsUpGuard_contra spec sT pT vsT (.var s0₁)) (by v0m)
-    · -- Both `v₁` and `v₂` active!
-      refine v0WL (Γ := [dfsUpInnerBody spec W_walk kT uT v₂ sT pT vsT modeT
+    · exact v0WL (dfsUpAt_guard_contra_in spec W_walk kT uT v₁ sT pT vsT modeT
+        (.var s0₁) (.var c₁) (.var p0₁) (.var nm₁) (.var anc₁) anc₁) (by v0m)
+    · refine v0WL (Γ := [dfsUpInnerBody spec W_walk kT uT v₂ sT pT vsT modeT
             (.var s0₂) (.var c₂) (.var p0₂) (.var nm₂) (.var anc₂),
           dfsUpInnerBody spec W_walk kT uT v₁ sT pT vsT modeT
             (.var s0₁) (.var c₁) (.var p0₁) (.var nm₁) (.var anc₁),
@@ -1880,7 +1767,6 @@ def v0_dfsUpAt_fun (spec : BFVSpec) (W_walk : Nat)
           (.var s0₂) (.var c₂) (.var p0₂) (.var nm₂) (.var anc₂)) (by v0m) ?_
       refine v0AndL _ _ (v0SwapL _ _ (v0AndL _ _ (v0SwapL _ _
         (v0AndL _ _ (v0SwapL _ _ (v0AndL _ _ ?_))))))
-      -- Extract `s0₁ + p0₁ < Q` from `dfsUpDecompForm` + `sT < Q`
       refine v0WL (Γ := [dfsUpDecompForm sT pT vsT modeT
             (.var s0₁) (.var c₁) (.var p0₁) (.var nm₁) (.var anc₁),
           .eq (.var s0₁) (.var s0₂), .eq (.var c₁) (.var c₂), .eq (.var p0₁) (.var p0₂),
@@ -1897,47 +1783,22 @@ def v0_dfsUpAt_fun (spec : BFVSpec) (W_walk : Nat)
         (v0Arith3 (.lt (.var p0₁) (.var s0₁)) (.eq sT (.mul (.var s0₁) (numConst 8)))
           (.lt sT (walkQ spec)) (.lt (.add (.var s0₁) (.var p0₁)) (walkQ spec))
           rfl rfl rfl rfl
-          (fun ρ L h1 h2 h3 => by
-            dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 h3 ⊢
-            rw [evalLen_numConst] at h2; omega)
-          (by v0m) (by v0m) (by v0m) (by v0m)) ?_
-      -- Rewrite `dfsUpStepCase ... v₂ ... ₂` to `₁`!
-      let A5 : List SigmaB0Form :=
-        [.eq (.var s0₁) (.var s0₂), .eq (.var c₁) (.var c₂), .eq (.var p0₁) (.var p0₂),
-         .eq (.var nm₁) (.var nm₂), .eq (.var anc₁) (.var anc₂)]
-      have hA5 : ∀ γ ∈ A5, γ.isArithAtom = true := fun γ hγ => by
-        simp only [A5, List.mem_cons, List.not_mem_nil, or_false] at hγ
-        rcases hγ with rfl | rfl | rfl | rfl | rfl <;> rfl
+          (sat_s0_add_p0_lt_q (.var p0₁) (.var s0₁) sT (walkQ spec))
+          (by v0in) (by v0in) (by v0in) mh) ?_
       have hStep2Rew : V0ExtProof
-          (A5 ++ [dfsUpStepCase spec W_walk kT uT v₂ sT pT
-            (.var s0₂) (.var c₂) (.var p0₂) (.var nm₂) (.var anc₂)])
+          ([.eq (.var s0₁) (.var s0₂), .eq (.var c₁) (.var c₂), .eq (.var p0₁) (.var p0₂),
+            .eq (.var nm₁) (.var nm₂), .eq (.var anc₁) (.var anc₂)] ++
+            [dfsUpStepCase spec W_walk kT uT v₂ sT pT
+              (.var s0₂) (.var c₂) (.var p0₂) (.var nm₂) (.var anc₂)])
           [dfsUpStepCase spec W_walk kT uT v₂ sT pT
-            (.var s0₁) (.var c₁) (.var p0₁) (.var nm₁) (.var anc₁)] := by
-        have hDummy : SameArithShapeEnv A5 NumTerm.var NumTerm.var
-            (dfsUpStepCase spec W_walk kT uT v₂ sT pT
-              (.var s0₂) (.var c₂) (.var p0₂) (.var nm₂) (.var anc₂))
-            (dfsUpStepCase spec W_walk kT uT v₂ sT pT
-              (.var s0₁) (.var c₁) (.var p0₁) (.var nm₁) (.var anc₁)) :=
-          (sameArithShapeEnv_dfsUpInnerBody (vst₁ := vsT) (vst₂ := vsT) (md₁ := modeT) (md₂ := modeT)
-            spec W_walk
-            (fun _ _ _ _ _ => rfl) (fun _ _ _ => rfl) (fun _ _ _ => rfl) (fun _ _ _ => rfl)
-            (fun _ _ _ => rfl) (fun _ _ _ => rfl) (fun _ _ _ => rfl) (fun _ _ _ => rfl)
-            (fun _ _ hsat => (of_decide_eq_true (hsat _ (.head _))).symm)
-            (fun _ _ hsat => (of_decide_eq_true (hsat _ (.tail _ (.head _)))).symm)
-            (fun _ _ hsat => (of_decide_eq_true (hsat _ (.tail _ (.tail _ (.head _))))).symm)
-            (fun _ _ hsat =>
-              (of_decide_eq_true (hsat _ (.tail _ (.tail _ (.tail _ (.head _)))))).symm)
-            (fun _ _ hsat =>
-              (of_decide_eq_true (hsat _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))).symm)).2
-        exact (v0ShapeEqCond A5 hA5 _ _ hDummy).1
+            (.var s0₁) (.var c₁) (.var p0₁) (.var nm₁) (.var anc₁)] :=
+        (v0ShapeEqCond _ (mem_eq5_isArith _ _ _ _ _ _ _ _ _ _) _ _
+          (dfsUpAt_step2_rew_shape spec W_walk kT uT v₂ sT pT
+            (.var s0₁) (.var c₁) (.var p0₁) (.var nm₁) (.var anc₁)
+            (.var s0₂) (.var c₂) (.var p0₂) (.var nm₂) (.var anc₂))).1
       refine v0CutW (dfsUpStepCase spec W_walk kT uT v₂ sT pT
           (.var s0₁) (.var c₁) (.var p0₁) (.var nm₁) (.var anc₁))
         hStep2Rew (by v0m) ?_
-      -- Now both `dfsUpStepCase`s are at `(s0₁, c₁, p0₁, nm₁, anc₁)`!
-      let eqV (t : NumTerm) : V0ExtProof [.eq v₁ t, .eq v₂ t] [.eq v₁ v₂] :=
-        v0Arith2 (.eq v₁ t) (.eq v₂ t) (.eq v₁ v₂) rfl rfl rfl
-          (fun _ _ h1 h2 => by dsimp only [satArithAtomP] at h1 h2 ⊢; omega)
-          (by v0m) (by v0m) (by v0m)
       refine v0WL (Γ := [dfsUpStepCase spec W_walk kT uT v₁ sT pT
             (.var s0₁) (.var c₁) (.var p0₁) (.var nm₁) (.var anc₁),
           dfsUpStepCase spec W_walk kT uT v₂ sT pT
@@ -1954,26 +1815,23 @@ def v0_dfsUpAt_fun (spec : BFVSpec) (W_walk : Nat)
                 (.add (.mul (.var nm₁) (dfsCube (.var s0₁))) (.var anc₁)) .zero)]) ?_ (by v0m)
           dsimp only [dfsUpStepCase]
           refine .orL _ _ (v0AndL _ _ ?_) (v0AndL _ _ ?_)
-          · refine v0SwapL _ _ (.orL _ _ (v0AndL _ _ (v0WL (eqV _) (by v0m))) (v0AndL _ _ ?_))
-            exact v0ArithBot2 (.lt (.var nm₁) (numConst 512)) (.le (numConst 512) (.var nm₁))
-              rfl rfl (fun _ _ h1 h2 => by dsimp only [satArithAtomP] at h1 h2; omega)
-              (by v0m) (by v0m)
-          · exact v0ArithBot2 (.lt (.var c₁) (numConst 6)) (.le (numConst 6) (.var c₁))
-              rfl rfl (fun _ _ h1 h2 => by dsimp only [satArithAtomP] at h1 h2; omega)
-              (by v0m) (by v0m)
+          · refine v0SwapL _ _ (.orL _ _ (v0AndL _ _ ?_) (v0AndL _ _ ?_))
+            · exact v0EqTransR v₁ v₂ _
+                m5 m1 mh
+            · exact v0BotLtLe (.var nm₁) (numConst 512)
+                m4 mh
+          · exact v0BotLtLe (.var c₁) (numConst 6) m2 mh
         · refine v0WL (Γ := [dfsUpStepCase spec W_walk kT uT v₂ sT pT
                 (.var s0₁) (.var c₁) (.var p0₁) (.var nm₁) (.var anc₁),
               .lt (.var c₁) (numConst 6), .le (numConst 512) (.var nm₁),
               .eq v₁ uT]) ?_ (by v0m)
           dsimp only [dfsUpStepCase]
           refine .orL _ _ (v0AndL _ _ ?_) (v0AndL _ _ ?_)
-          · refine v0SwapL _ _ (.orL _ _ (v0AndL _ _ ?_) (v0AndL _ _ (v0WL (eqV _) (by v0m))))
-            exact v0ArithBot2 (.lt (.var nm₁) (numConst 512)) (.le (numConst 512) (.var nm₁))
-              rfl rfl (fun _ _ h1 h2 => by dsimp only [satArithAtomP] at h1 h2; omega)
-              (by v0m) (by v0m)
-          · exact v0ArithBot2 (.lt (.var c₁) (numConst 6)) (.le (numConst 6) (.var c₁))
-              rfl rfl (fun _ _ h1 h2 => by dsimp only [satArithAtomP] at h1 h2; omega)
-              (by v0m) (by v0m)
+          · refine v0SwapL _ _ (.orL _ _ (v0AndL _ _ ?_) (v0AndL _ _ ?_))
+            · exact v0BotLtLe (.var nm₁) (numConst 512) mh m4
+            · exact v0EqTransR v₁ v₂ uT
+                m5 m1 mh
+          · exact v0BotLtLe (.var c₁) (numConst 6) m2 mh
       · refine v0WL (Γ := [dfsUpStepCase spec W_walk kT uT v₂ sT pT
               (.var s0₁) (.var c₁) (.var p0₁) (.var nm₁) (.var anc₁),
             .le (numConst 6) (.var c₁),
@@ -1982,9 +1840,7 @@ def v0_dfsUpAt_fun (spec : BFVSpec) (W_walk : Nat)
             .lt kT (walkM spec), .lt (.add (.var s0₁) (.var p0₁)) (walkQ spec)]) ?_ (by v0m)
         dsimp only [dfsUpStepCase]
         refine .orL _ _ (v0AndL _ _ ?_) (v0AndL _ _ ?_)
-        · exact v0ArithBot2 (.lt (.var c₁) (numConst 6)) (.le (numConst 6) (.var c₁))
-            rfl rfl (fun _ _ h1 h2 => by dsimp only [satArithAtomP] at h1 h2; omega)
-            (by v0m) (by v0m)
+        · exact v0BotLtLe (.var c₁) (numConst 6) mh m2
         · exact v0WL (v0_dfsPopGateAt_fun spec W_walk kT v₁ v₂
             (.var s0₁) (.var p0₁) (.var anc₁) (.var nm₁)) (by v0m)
 
@@ -2015,49 +1871,58 @@ theorem dfsInitPack_hasStrVar (spec : BFVSpec) (Z : Nat) (hZ : spec.hasStrVar Z 
   have hQ3 : (dfsQ3 spec).hasStrVar Z = false := (dfsTerms_hasStrVar spec Z hZ).1
   dsimp only [dfsInitPack, dfsPack, NumTerm.hasStrVar]
   simp [hQ, hQ3, numConst_hasStrVar]
+private theorem sat_init_vPos_q (spec : BFVSpec) (ρ L : Nat → Nat)
+    (h1 : satArithAtomP ρ L (.lt .zero (dfsV spec))) :
+    satArithAtomP ρ L (.lt .one (walkQ spec)) := by
+  dsimp only [satArithAtomP, dfsV, dfsQ3, walkQ, NumTerm.evalLen] at h1 ⊢
+  rw [evalLen_numConst] at h1 ⊢
+  rcases Nat.eq_zero_or_pos (spec.aTerm.evalLen ρ L) with ha0 | hap
+  · rw [ha0] at h1; simp at h1
+  · have : 1 ≤ spec.aTerm.evalLen ρ L * (spec.aTerm.evalLen ρ L * spec.aTerm.evalLen ρ L) :=
+      Nat.mul_le_mul hap (Nat.mul_le_mul hap hap)
+    omega
+private theorem sat_lt_one_zero (t : NumTerm) (ρ L : Nat → Nat)
+    (h1 : satArithAtomP ρ L (.lt .one t)) :
+    satArithAtomP ρ L (.lt .zero t) := by
+  dsimp only [satArithAtomP, NumTerm.evalLen] at h1 ⊢
+  omega
+private theorem sat_lt_one_q3 (spec : BFVSpec) (ρ L : Nat → Nat)
+    (h1 : satArithAtomP ρ L (.lt .one (walkQ spec))) :
+    satArithAtomP ρ L (.lt .zero (dfsQ3 spec)) := by
+  dsimp only [satArithAtomP, dfsQ3, NumTerm.evalLen] at h1 ⊢
+  exact Nat.mul_pos (by omega) (Nat.mul_pos (by omega) (by omega))
+private theorem sat_aPos_vPos (spec : BFVSpec) (ρ L : Nat → Nat)
+    (h1 : satArithAtomP ρ L (.lt .zero spec.aTerm)) :
+    satArithAtomP ρ L (.lt .zero (dfsV spec)) := by
+  dsimp only [satArithAtomP, dfsV, dfsQ3, walkQ, NumTerm.evalLen] at h1 ⊢
+  simp only [evalLen_numConst]
+  have hq : 0 < 16 * (spec.aTerm.evalLen ρ L * (spec.aTerm.evalLen ρ L * spec.aTerm.evalLen ρ L)) :=
+    Nat.mul_pos (by omega) (Nat.mul_pos h1 (Nat.mul_pos h1 h1))
+  exact Nat.mul_pos (Nat.mul_pos (Nat.mul_pos hq hq) (Nat.mul_pos hq (Nat.mul_pos hq hq))) (by omega)
 
 /-- `V⁰` bound `dfsInitPack spec < dfsV spec` from `0 < dfsV spec`. -/
 def v0_dfsInitPack_lt_of_vPos (spec : BFVSpec) :
     V0ExtProof [.lt .zero (dfsV spec)] [.lt (dfsInitPack spec) (dfsV spec)] := by
   refine v0Cut1 (.lt .one (walkQ spec))
     (v0Arith1 (.lt .zero (dfsV spec)) (.lt .one (walkQ spec)) rfl rfl
-      (fun ρ L h1 => by
-        dsimp only [satArithAtomP, dfsV, dfsQ3, walkQ, NumTerm.evalLen] at h1 ⊢
-        rw [evalLen_numConst] at h1 ⊢
-        rcases Nat.eq_zero_or_pos (spec.aTerm.evalLen ρ L) with ha0 | hap
-        · rw [ha0] at h1; simp at h1
-        · have : 1 ≤ spec.aTerm.evalLen ρ L * (spec.aTerm.evalLen ρ L * spec.aTerm.evalLen ρ L) :=
-            Nat.mul_le_mul hap (Nat.mul_le_mul hap hap)
-          omega)
-      (by v0m) (by v0m)) ?_
+      (sat_init_vPos_q spec) mh mh) ?_
   refine v0Cut1 (.lt .zero (walkQ spec))
     (v0Arith1 (.lt .one (walkQ spec)) (.lt .zero (walkQ spec)) rfl rfl
-      (fun _ _ h1 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 ⊢; omega)
-      (by v0m) (by v0m)) ?_
+      (sat_lt_one_zero (walkQ spec)) mh mh) ?_
   refine v0Cut1 (.lt .zero (dfsQ3 spec))
     (v0Arith1 (.lt .one (walkQ spec)) (.lt .zero (dfsQ3 spec)) rfl rfl
-      (fun ρ L h1 => by
-        dsimp only [satArithAtomP, dfsQ3, NumTerm.evalLen] at h1 ⊢
-        exact Nat.mul_pos (by omega) (Nat.mul_pos (by omega) (by omega)))
-      (by v0m) (by v0m)) ?_
+      (sat_lt_one_q3 spec) m1 mh) ?_
   refine v0Cut1 (.lt .zero (numConst 3))
-    (v0WL (v0ArithTrue (.lt .zero (numConst 3)) rfl fun _ _ => by simp [satArithAtom]) v0MemNil) ?_
-  exact v0WL (v0_dfsPack_lt spec .one .zero .zero .zero) (by v0m)
+    (v0WL (v0ArithTrue (.lt .zero (numConst 3)) rfl fun _ _ => rfl) v0MemNil) ?_
+  exact v0WL (v0_dfsPack_lt spec .one .zero .zero .zero) (mc3 m3 m2 m1 (v0MemSing mh))
 
 /-- `V⁰` bound `dfsInitPack spec < dfsV spec` from `0 < a`. -/
 def v0_dfsInitPack_lt_of_aPos (spec : BFVSpec) :
     V0ExtProof [.lt .zero spec.aTerm] [.lt (dfsInitPack spec) (dfsV spec)] :=
   v0Cut1 (.lt .zero (dfsV spec))
     (v0Arith1 (.lt .zero spec.aTerm) (.lt .zero (dfsV spec)) rfl rfl
-      (fun ρ L h1 => by
-        dsimp only [satArithAtomP, dfsV, dfsQ3, walkQ, NumTerm.evalLen] at h1 ⊢
-        simp only [evalLen_numConst]
-        have hq : 0 < 16 * (spec.aTerm.evalLen ρ L * (spec.aTerm.evalLen ρ L * spec.aTerm.evalLen ρ L)) :=
-          Nat.mul_pos (by omega) (Nat.mul_pos h1 (Nat.mul_pos h1 h1))
-        exact Nat.mul_pos (Nat.mul_pos (Nat.mul_pos hq hq) (Nat.mul_pos hq (Nat.mul_pos hq hq)))
-          (by omega))
-      (by v0m) (by v0m))
-    (v0WL (v0_dfsInitPack_lt_of_vPos spec) (by v0m))
+      (sat_aPos_vPos spec) mh mh)
+    (v0WL (v0_dfsInitPack_lt_of_vPos spec) (v0MemSing mh))
 
 /-- Base variable index above both `bfvBMax spec` and `(multiRunForm (walkJobSpec spec) W_walk).maxVar`. -/
 def dfsJobBase (spec : BFVSpec) (W_walk : Nat) : Nat :=
@@ -2092,10 +1957,12 @@ theorem sameArithShapeEnv_dfsStepInnerCase {C : List SigmaB0Form} {sub₁ sub₂
   have hDT := dfsTerms_maxVar_le spec
   have hQ : ∀ ρ L, satArithList C ρ L →
       evalSub sub₁ ρ L (walkQ spec) = evalSub sub₂ ρ L (walkQ spec) :=
-    fun ρ L hC => evalSub_congr_maxVar sub₁ sub₂ ρ L (walkQ spec) fun y hy => hSpec y (by omega) ρ L hC
+    fun ρ L hC => evalSub_congr_maxVar sub₁ sub₂ ρ L (walkQ spec) fun y hy =>
+      hSpec y (Nat.le_trans hy hT.2.1) ρ L hC
   have hQ3 : ∀ ρ L, satArithList C ρ L →
       evalSub sub₁ ρ L (dfsQ3 spec) = evalSub sub₂ ρ L (dfsQ3 spec) :=
-    fun ρ L hC => evalSub_congr_maxVar sub₁ sub₂ ρ L (dfsQ3 spec) fun y hy => hSpec y (by omega) ρ L hC
+    fun ρ L hC => evalSub_congr_maxVar sub₁ sub₂ ρ L (dfsQ3 spec) fun y hy =>
+      hSpec y (Nat.le_trans hy hDT.1) ρ L hC
   refine ⟨fun ρ L hC => by
       have c3_1 : evalSub sub₁ ρ L (numConst 3) = 3 := evalLen_numConst 3 _ L
       have c3_2 : evalSub sub₂ ρ L (numConst 3) = 3 := evalLen_numConst 3 _ L
@@ -2109,23 +1976,32 @@ theorem sameArithShapeEnv_dfsStepInnerCase {C : List SigmaB0Form} {sub₁ sub₂
             evalSub sub₂ ρ L (numConst 3)) + evalSub sub₂ ρ L md₂
       rw [c3_1, c3_2, hu ρ L hC, hs ρ L hC, hp ρ L hC, hvs ρ L hC, hmd ρ L hC, hQ ρ L hC, hQ3 ρ L hC],
     ⟨⟨fun ρ L hC => by
-        show evalSub sub₁ ρ L md₁ = 0 ↔ evalSub sub₂ ρ L md₂ = 0; rw [hmd ρ L hC],
+        show evalSub sub₁ ρ L md₁ = 0 ↔ evalSub sub₂ ρ L md₂ = 0
+        rw [hmd ρ L hC],
       sameArithShapeEnv_dfsDownAt spec W_walk hSpec hk hu hv hs hp hvs⟩,
      ⟨⟨fun ρ L hC => by
-        show 0 < evalSub sub₁ ρ L md₁ ↔ 0 < evalSub sub₂ ρ L md₂; rw [hmd ρ L hC],
+        show 0 < evalSub sub₁ ρ L md₁ ↔ 0 < evalSub sub₂ ρ L md₂
+        rw [hmd ρ L hC],
        ⟨fun ρ L hC => by
-          show 1 < evalSub sub₁ ρ L st₁ ↔ 1 < evalSub sub₂ ρ L st₂; rw [hs ρ L hC],
+          show 1 < evalSub sub₁ ρ L st₁ ↔ 1 < evalSub sub₂ ρ L st₂
+          rw [hs ρ L hC],
         sameArithShapeEnv_dfsUpAt spec W_walk hSpec hk hu hv hs hp hvs hmd⟩⟩,
       ⟨fun ρ L hC => by
-        show 0 < evalSub sub₁ ρ L md₁ ↔ 0 < evalSub sub₂ ρ L md₂; rw [hmd ρ L hC],
+        show 0 < evalSub sub₁ ρ L md₁ ↔ 0 < evalSub sub₂ ρ L md₂
+        rw [hmd ρ L hC],
        ⟨fun ρ L hC => by
-          show evalSub sub₁ ρ L st₁ ≤ 1 ↔ evalSub sub₂ ρ L st₂ ≤ 1; rw [hs ρ L hC],
+          show evalSub sub₁ ρ L st₁ ≤ 1 ↔ evalSub sub₂ ρ L st₂ ≤ 1
+          rw [hs ρ L hC],
         fun ρ L hC => by
           show evalSub sub₁ ρ L v₁ = evalSub sub₁ ρ L u₁ ↔ evalSub sub₂ ρ L v₂ = evalSub sub₂ ρ L u₂
           rw [hv ρ L hC, hu ρ L hC]⟩⟩⟩⟩⟩
-
 private def dfsStepBase (spec : BFVSpec) (kT uT vT : NumTerm) : Nat :=
   max (bfvBMax spec) (max kT.maxVar (max uT.maxVar vT.maxVar))
+private theorem dfsStepBase_props (spec : BFVSpec) (kT uT vT : NumTerm) :
+    let b := dfsStepBase spec kT uT vT
+    bfvBMax spec ≤ b ∧ kT.maxVar ≤ b ∧ uT.maxVar ≤ b ∧ vT.maxVar ≤ b := by
+  dsimp only [dfsStepBase]
+  refine ⟨?_, ?_, ?_, ?_⟩ <;> omega
 
 /-- Active `DFS` step body under `multiRunForm (walkJobSpec spec) W_walk`: unpacks
 `(s, p, vs, mode)` from `uT` via two `dfsBEx2` layers and dispatches `dfsStepInnerCase`. -/
@@ -2154,6 +2030,56 @@ theorem dfsStepActive_hasStrVar (spec : BFVSpec) (W_walk Z : Nat) (kT uT vT : Nu
       rw [dfsDownAt_hasStrVar spec W_walk Z kT uT vT _ _ _ hZ hne hk hu hv rfl rfl rfl,
           dfsUpAt_hasStrVar spec W_walk Z kT uT vT _ _ _ _ hZ hne hk hu hv rfl rfl rfl rfl]
       simp [hQ, hQ3, hu, hv, numConst_hasStrVar]]]
+private theorem dfsStepActive_inner_cong {C : List SigmaB0Form} {s₁ s₂ : Nat → NumTerm}
+    (spec : BFVSpec) (W_walk b : Nat) {kT uT vT sT pT vs₁ md₁ vs₂ md₂ : NumTerm}
+    (hb : bfvBMax spec ≤ b ∧ kT.maxVar ≤ b ∧ uT.maxVar ≤ b ∧ vT.maxVar ≤ b ∧
+      sT.maxVar ≤ b ∧ pT.maxVar ≤ b)
+    (hsE : ∀ z ≤ b, ∀ ρ L, satArithList C ρ L → (s₁ z).evalLen ρ L = (s₂ z).evalLen ρ L)
+    (hvs : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L vs₁ = evalSub s₂ ρ L vs₂)
+    (hmd : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L md₁ = evalSub s₂ ρ L md₂) :
+    SameArithShapeEnv C s₁ s₂
+      (dfsStepInnerCase spec W_walk kT uT vT sT pT vs₁ md₁)
+      (dfsStepInnerCase spec W_walk kT uT vT sT pT vs₂ md₂) :=
+  let eqB (t : NumTerm) (ht : t.maxVar ≤ b) (ρ L : Nat → Nat) (hC : satArithList C ρ L) :=
+    evalSub_congr_maxVar s₁ s₂ ρ L t fun z hz => hsE z (Nat.le_trans hz ht) ρ L hC
+  sameArithShapeEnv_dfsStepInnerCase spec W_walk
+    (fun y hy => hsE y (Nat.le_trans hy hb.1))
+    (eqB kT hb.2.1) (eqB uT hb.2.2.1) (eqB vT hb.2.2.2.1)
+    (eqB sT hb.2.2.2.2.1) (eqB pT hb.2.2.2.2.2) hvs hmd
+private theorem dfsStepActive_l2_shape {C : List SigmaB0Form} {s₁ s₂ : Nat → NumTerm}
+    (spec : BFVSpec) (W_walk b0₁ b0₂ : Nat) {k₁ u₁ v₁ st₁ pt₁ k₂ u₂ v₂ st₂ pt₂ : NumTerm}
+    (hb1 : bfvBMax spec ≤ b0₁ ∧ k₁.maxVar ≤ b0₁ ∧ u₁.maxVar ≤ b0₁ ∧ v₁.maxVar ≤ b0₁)
+    (hb2 : bfvBMax spec ≤ b0₂ ∧ k₂.maxVar ≤ b0₂ ∧ u₂.maxVar ≤ b0₂ ∧ v₂.maxVar ≤ b0₂)
+    (hSpec : ∀ y ≤ bfvBMax spec, ∀ ρ L, satArithList C ρ L →
+      (s₁ y).evalLen ρ L = (s₂ y).evalLen ρ L)
+    (hk : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L k₁ = evalSub s₂ ρ L k₂)
+    (hu : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L u₁ = evalSub s₂ ρ L u₂)
+    (hv : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L v₁ = evalSub s₂ ρ L v₂)
+    (hs : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L st₁ = evalSub s₂ ρ L st₂)
+    (hp : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L pt₁ = evalSub s₂ ρ L pt₂) :
+    SameArithShapeEnv C s₁ s₂
+      (dfsBEx2 (max b0₁ (max st₁.maxVar pt₁.maxVar)) (dfsQ3 spec) (numConst 3) fun vs mode =>
+        dfsStepInnerCase spec W_walk k₁ u₁ v₁ st₁ pt₁ vs mode)
+      (dfsBEx2 (max b0₂ (max st₂.maxVar pt₂.maxVar)) (dfsQ3 spec) (numConst 3) fun vs mode =>
+        dfsStepInnerCase spec W_walk k₂ u₂ v₂ st₂ pt₂ vs mode) := by
+  have hDT := dfsTerms_maxVar_le spec
+  let bx1 := max b0₁ (max st₁.maxVar pt₁.maxVar)
+  let bx2 := max b0₂ (max st₂.maxVar pt₂.maxVar)
+  refine sameArithShapeEnv_dfsBEx2
+    (fun ρ L hC => evalSub_congr_maxVar s₁ s₂ ρ L (dfsQ3 spec) fun z hz =>
+      hSpec z (Nat.le_trans hz hDT.1) ρ L hC)
+    (fun _ L _ => (evalLen_numConst 3 _ L).trans (evalLen_numConst 3 _ L).symm)
+    fun {sb₁ sb₂ vs₁ md₁ vs₂ md₂} hsb1 hsb2 hvs hmd => ?_
+  have r1 t ht ρ L := evalSub_congr_env hsb1 t ht ρ L
+  have r2 t ht ρ L := evalSub_congr_env hsb2 t ht ρ L
+  exact sameArithShapeEnv_dfsStepInnerCase spec W_walk
+    (cgSpec hsb1 hsb2 (le_max2L hb1.1) (le_max2L hb2.1) hSpec)
+    (cgEnv r1 r2 (le_max2L hb1.2.1) (le_max2L hb2.2.1) hk)
+    (cgEnv r1 r2 (le_max2L hb1.2.2.1) (le_max2L hb2.2.2.1) hu)
+    (cgEnv r1 r2 (le_max2L hb1.2.2.2) (le_max2L hb2.2.2.2) hv)
+    (cgEnv r1 r2 (le_max2R mL0) (le_max2R mL0) hs)
+    (cgEnv r1 r2 (le_max2R mR0) (le_max2R mR0) hp)
+    hvs hmd
 
 /-- `SameArithShapeEnv` congruence for `dfsStepActive`. -/
 theorem sameArithShapeEnv_dfsStepActive {C : List SigmaB0Form} {sub₁ sub₂ : Nat → NumTerm}
@@ -2168,51 +2094,31 @@ theorem sameArithShapeEnv_dfsStepActive {C : List SigmaB0Form} {sub₁ sub₂ : 
       (dfsStepActive spec W_walk k₁ u₁ v₁)
       (dfsStepActive spec W_walk k₂ u₂ v₂) := by
   have hT := walkTerms_maxVar_le spec
-  have hDT := dfsTerms_maxVar_le spec
   let b1 := dfsStepBase spec k₁ u₁ v₁
   let b2 := dfsStepBase spec k₂ u₂ v₂
-  have hb1P : bfvBMax spec ≤ b1 ∧ k₁.maxVar ≤ b1 ∧ u₁.maxVar ≤ b1 ∧ v₁.maxVar ≤ b1 := by
-    dsimp only [b1, dfsStepBase]; refine ⟨?_, ?_, ?_, ?_⟩ <;> omega
-  have hb2P : bfvBMax spec ≤ b2 ∧ k₂.maxVar ≤ b2 ∧ u₂.maxVar ≤ b2 ∧ v₂.maxVar ≤ b2 := by
-    dsimp only [b2, dfsStepBase]; refine ⟨?_, ?_, ?_, ?_⟩ <;> omega
+  have hb1P := dfsStepBase_props spec k₁ u₁ v₁
+  have hb2P := dfsStepBase_props spec k₂ u₂ v₂
   have hQ : ∀ ρ L, satArithList C ρ L →
       evalSub sub₁ ρ L (walkQ spec) = evalSub sub₂ ρ L (walkQ spec) :=
-    fun ρ L hC => evalSub_congr_maxVar sub₁ sub₂ ρ L (walkQ spec) fun y hy => hSpec y (by omega) ρ L hC
+    fun ρ L hC => evalSub_congr_maxVar sub₁ sub₂ ρ L (walkQ spec) fun y hy =>
+      hSpec y (Nat.le_trans hy hT.2.1) ρ L hC
   dsimp only [dfsStepActive]
   refine sameArithShapeEnv_dfsBEx2 hQ hQ fun {sa₁ sa₂ s₁ p₁ s₂ p₂} hsa1 hsa2 hs hp => ?_
-  refine sameArithShapeEnv_dfsBEx2
-    (fun ρ L hC => by
-      rw [evalSub_congr_maxVar sa₁ sub₁ ρ L (dfsQ3 spec) fun z hz => by rw [hsa1 z (by omega)],
-          evalSub_congr_maxVar sa₂ sub₂ ρ L (dfsQ3 spec) fun z hz => by rw [hsa2 z (by omega)]]
-      exact evalSub_congr_maxVar sub₁ sub₂ ρ L (dfsQ3 spec) fun y hy => hSpec y (by omega) ρ L hC)
-    (fun _ L _ => (evalLen_numConst 3 _ L).trans (evalLen_numConst 3 _ L).symm)
-    fun {sb₁ sb₂ vs₁ md₁ vs₂ md₂} hsb1 hsb2 hvs hmd => ?_
   have r1 (t : NumTerm) (ht : t.maxVar ≤ b1) (ρ L : Nat → Nat) :
-      evalSub sb₁ ρ L t = evalSub sub₁ ρ L t :=
-    evalSub_congr_maxVar sb₁ sub₁ ρ L t fun z hz => by
-      rw [hsb1 z (Nat.le_trans (Nat.le_trans hz ht) (Nat.le_max_left _ _)),
-          hsa1 z (Nat.le_trans hz ht)]
+      evalSub sa₁ ρ L t = evalSub sub₁ ρ L t :=
+    evalSub_congr_env hsa1 t ht ρ L
   have r2 (t : NumTerm) (ht : t.maxVar ≤ b2) (ρ L : Nat → Nat) :
-      evalSub sb₂ ρ L t = evalSub sub₂ ρ L t :=
-    evalSub_congr_maxVar sb₂ sub₂ ρ L t fun z hz => by
-      rw [hsb2 z (Nat.le_trans (Nat.le_trans hz ht) (Nat.le_max_left _ _)),
-          hsa2 z (Nat.le_trans hz ht)]
-  exact sameArithShapeEnv_dfsStepInnerCase spec W_walk
+      evalSub sa₂ ρ L t = evalSub sub₂ ρ L t :=
+    evalSub_congr_env hsa2 t ht ρ L
+  exact dfsStepActive_l2_shape spec W_walk b1 b2 hb1P hb2P
     (fun y hy ρ L hC => by
-      rw [hsb1 y (by omega), hsa1 y (by omega), hsb2 y (by omega), hsa2 y (by omega)]
+      rw [congrArg (fun u => u.evalLen ρ L) (hsa1 y (Nat.le_trans hy hb1P.1)),
+          congrArg (fun u => u.evalLen ρ L) (hsa2 y (Nat.le_trans hy hb2P.1))]
       exact hSpec y hy ρ L hC)
     (fun ρ L hC => by rw [r1 k₁ hb1P.2.1, r2 k₂ hb2P.2.1]; exact hk ρ L hC)
     (fun ρ L hC => by rw [r1 u₁ hb1P.2.2.1, r2 u₂ hb2P.2.2.1]; exact hu ρ L hC)
     (fun ρ L hC => by rw [r1 v₁ hb1P.2.2.2, r2 v₂ hb2P.2.2.2]; exact hv ρ L hC)
-    (fun ρ L hC => by
-      rw [evalSub_congr_maxVar sb₁ sa₁ ρ L s₁ fun z hz => by rw [hsb1 z (by omega)],
-          evalSub_congr_maxVar sb₂ sa₂ ρ L s₂ fun z hz => by rw [hsb2 z (by omega)]]
-      exact hs ρ L hC)
-    (fun ρ L hC => by
-      rw [evalSub_congr_maxVar sb₁ sa₁ ρ L p₁ fun z hz => by rw [hsb1 z (by omega)],
-          evalSub_congr_maxVar sb₂ sa₂ ρ L p₂ fun z hz => by rw [hsb2 z (by omega)]]
-      exact hp ρ L hC)
-    hvs hmd
+    hs hp
 
 /-- Introduces `dfsStepActive` from component bounds and `dfsStepInnerCase`. -/
 def v0_dfsStepActive_intro (spec : BFVSpec) (W_walk : Nat)
@@ -2222,9 +2128,7 @@ def v0_dfsStepActive_intro (spec : BFVSpec) (W_walk : Nat)
       dfsStepInnerCase spec W_walk kT uT vT sT pT vsT modeT]
       [dfsStepActive spec W_walk kT uT vT] := by
   let b0 := dfsStepBase spec kT uT vT
-  have hbP : bfvBMax spec ≤ b0 ∧ kT.maxVar ≤ b0 ∧ uT.maxVar ≤ b0 ∧ vT.maxVar ≤ b0 := by
-    dsimp only [b0, dfsStepBase]; refine ⟨?_, ?_, ?_, ?_⟩ <;> omega
-  have hDT := dfsTerms_maxVar_le spec
+  have hbP := dfsStepBase_props spec kT uT vT
   dsimp only [dfsStepActive]
   let b1 := max b0 (max sT.maxVar pT.maxVar)
   have hL2 : V0ExtProof
@@ -2234,15 +2138,10 @@ def v0_dfsStepActive_intro (spec : BFVSpec) (W_walk : Nat)
         dfsStepInnerCase spec W_walk kT uT vT sT pT vs mode] :=
     v0_dfsBEx2_intro b1 (dfsQ3 spec) (numConst 3) vsT modeT
       (fun vs mode => dfsStepInnerCase spec W_walk kT uT vT sT pT vs mode)
-      fun {C s₁ s₂ vs₁ md₁ vs₂ md₂} hsE hvs hmd => by
-        have eqB (t : NumTerm) (ht : t.maxVar ≤ b1) (ρ L : Nat → Nat)
-            (hC : satArithList C ρ L) : evalSub s₁ ρ L t = evalSub s₂ ρ L t :=
-          evalSub_congr_maxVar s₁ s₂ ρ L t fun z hz => hsE z (Nat.le_trans hz ht) ρ L hC
-        exact sameArithShapeEnv_dfsStepInnerCase spec W_walk
-          (fun y hy => hsE y (by omega))
-          (eqB kT (by omega)) (eqB uT (by omega)) (eqB vT (by omega))
-          (eqB sT (by omega)) (eqB pT (by omega)) hvs hmd
-  refine v0CutW _ hL2 (by v0m) ?_
+      fun hsE hvs hmd => dfsStepActive_inner_cong spec W_walk b1
+        ⟨le_max2L hbP.1, le_max2L hbP.2.1, le_max2L hbP.2.2.1, le_max2L hbP.2.2.2,
+         le_max2R (Nat.le_max_left _ _), le_max2R (Nat.le_max_right _ _)⟩ hsE hvs hmd
+  refine v0CutW _ hL2 (mc2 m2 m3 (v0MemSing m4)) ?_
   have hL1 : V0ExtProof
       [.lt sT (walkQ spec), .lt pT (walkQ spec),
        dfsBEx2 b1 (dfsQ3 spec) (numConst 3) fun vs mode =>
@@ -2254,31 +2153,13 @@ def v0_dfsStepActive_intro (spec : BFVSpec) (W_walk : Nat)
       (fun s p =>
         dfsBEx2 (max b0 (max s.maxVar p.maxVar)) (dfsQ3 spec) (numConst 3) fun vs mode =>
           dfsStepInnerCase spec W_walk kT uT vT s p vs mode)
-      fun {C sa₁ sa₂ s₁ p₁ s₂ p₂} hsE hs hp => by
-        refine sameArithShapeEnv_dfsBEx2
-          (fun ρ L hC => evalSub_congr_maxVar sa₁ sa₂ ρ L (dfsQ3 spec) fun z hz =>
-            hsE z (by omega) ρ L hC)
-          (fun _ L _ => (evalLen_numConst 3 _ L).trans (evalLen_numConst 3 _ L).symm)
-          fun {sb₁ sb₂ vs₁ md₁ vs₂ md₂} hsb1 hsb2 hvs hmd => ?_
-        have eqB (t : NumTerm) (ht : t.maxVar ≤ b0) (ρ L : Nat → Nat)
-            (hC : satArithList C ρ L) : evalSub sb₁ ρ L t = evalSub sb₂ ρ L t := by
-          rw [evalSub_congr_maxVar sb₁ sa₁ ρ L t fun z hz => by rw [hsb1 z (by omega)],
-              evalSub_congr_maxVar sb₂ sa₂ ρ L t fun z hz => by rw [hsb2 z (by omega)]]
-          exact evalSub_congr_maxVar sa₁ sa₂ ρ L t fun z hz => hsE z (Nat.le_trans hz ht) ρ L hC
-        exact sameArithShapeEnv_dfsStepInnerCase spec W_walk
-          (fun y hy ρ L hC => by
-            rw [hsb1 y (by omega), hsb2 y (by omega)]; exact hsE y (by omega) ρ L hC)
-          (eqB kT hbP.2.1) (eqB uT hbP.2.2.1) (eqB vT hbP.2.2.2)
-          (fun ρ L hC => by
-            rw [evalSub_congr_maxVar sb₁ sa₁ ρ L s₁ fun z hz => by rw [hsb1 z (by omega)],
-                evalSub_congr_maxVar sb₂ sa₂ ρ L s₂ fun z hz => by rw [hsb2 z (by omega)]]
-            exact hs ρ L hC)
-          (fun ρ L hC => by
-            rw [evalSub_congr_maxVar sb₁ sa₁ ρ L p₁ fun z hz => by rw [hsb1 z (by omega)],
-                evalSub_congr_maxVar sb₂ sa₂ ρ L p₂ fun z hz => by rw [hsb2 z (by omega)]]
-            exact hp ρ L hC)
-          hvs hmd
-  exact v0WL hL1 (by v0m)
+      fun {C sa₁ sa₂ _ _ _ _} hsE hs hp =>
+        let eqB (t : NumTerm) (ht : t.maxVar ≤ b0) (ρ L : Nat → Nat) (hC : satArithList C ρ L) :=
+          evalSub_congr_maxVar sa₁ sa₂ ρ L t fun z hz => hsE z (Nat.le_trans hz ht) ρ L hC
+        dfsStepActive_l2_shape spec W_walk b0 b0 hbP hbP
+          (fun y hy => hsE y (Nat.le_trans hy hbP.1))
+          (eqB kT hbP.2.1) (eqB uT hbP.2.2.1) (eqB vT hbP.2.2.2) hs hp
+  exact v0WL hL1 (mc2 m1 m2 (v0MemSing mh))
 
 /-- Eliminates `dfsStepActive` into fresh `(s, p, vs, mode)` above `bound` and `bfvBMax`. -/
 def v0_dfsStepActive_elim {Γ Δ : List SigmaB0Form} (spec : BFVSpec) (W_walk : Nat)
@@ -2290,56 +2171,51 @@ def v0_dfsStepActive_elim {Γ Δ : List SigmaB0Form} (spec : BFVSpec) (W_walk : 
         dfsStepInnerCase spec W_walk kT uT vT (.var s) (.var p) (.var vs) (.var mode) :: Γ) Δ) :
     V0ExtProof (dfsStepActive spec W_walk kT uT vT :: Γ) Δ := by
   let b0 := dfsStepBase spec kT uT vT
-  have hbP : bfvBMax spec ≤ b0 ∧ kT.maxVar ≤ b0 ∧ uT.maxVar ≤ b0 ∧ vT.maxVar ≤ b0 := by
-    dsimp only [b0, dfsStepBase]; refine ⟨?_, ?_, ?_, ?_⟩ <;> omega
-  have hDT := dfsTerms_maxVar_le spec
+  have hbP := dfsStepBase_props spec kT uT vT
   dsimp only [dfsStepActive]
   refine v0_dfsBEx2_elim b0 (walkQ spec) (walkQ spec)
     (fun s p =>
       dfsBEx2 (max b0 (max s.maxVar p.maxVar)) (dfsQ3 spec) (numConst 3) fun vs mode =>
         dfsStepInnerCase spec W_walk kT uT vT s p vs mode)
     bound
-    (fun {C sa₁ sa₂ s₁ p₁ s₂ p₂} hsE hs hp => by
-      refine sameArithShapeEnv_dfsBEx2
-        (fun ρ L hC => evalSub_congr_maxVar sa₁ sa₂ ρ L (dfsQ3 spec) fun z hz =>
-          hsE z (by omega) ρ L hC)
-        (fun _ L _ => (evalLen_numConst 3 _ L).trans (evalLen_numConst 3 _ L).symm)
-        fun {sb₁ sb₂ vs₁ md₁ vs₂ md₂} hsb1 hsb2 hvs hmd => ?_
-      have eqB (t : NumTerm) (ht : t.maxVar ≤ b0) (ρ L : Nat → Nat)
-          (hC : satArithList C ρ L) : evalSub sb₁ ρ L t = evalSub sb₂ ρ L t := by
-        rw [evalSub_congr_maxVar sb₁ sa₁ ρ L t fun z hz => by rw [hsb1 z (by omega)],
-            evalSub_congr_maxVar sb₂ sa₂ ρ L t fun z hz => by rw [hsb2 z (by omega)]]
-        exact evalSub_congr_maxVar sa₁ sa₂ ρ L t fun z hz => hsE z (Nat.le_trans hz ht) ρ L hC
-      exact sameArithShapeEnv_dfsStepInnerCase spec W_walk
-        (fun y hy ρ L hC => by
-          rw [hsb1 y (by omega), hsb2 y (by omega)]; exact hsE y (by omega) ρ L hC)
-        (eqB kT hbP.2.1) (eqB uT hbP.2.2.1) (eqB vT hbP.2.2.2)
-        (fun ρ L hC => by
-          rw [evalSub_congr_maxVar sb₁ sa₁ ρ L s₁ fun z hz => by rw [hsb1 z (by omega)],
-              evalSub_congr_maxVar sb₂ sa₂ ρ L s₂ fun z hz => by rw [hsb2 z (by omega)]]
-          exact hs ρ L hC)
-        (fun ρ L hC => by
-          rw [evalSub_congr_maxVar sb₁ sa₁ ρ L p₁ fun z hz => by rw [hsb1 z (by omega)],
-              evalSub_congr_maxVar sb₂ sa₂ ρ L p₂ fun z hz => by rw [hsb2 z (by omega)]]
-          exact hp ρ L hC)
-        hvs hmd)
+    (fun {C sa₁ sa₂ _ _ _ _} hsE hs hp =>
+      let eqB (t : NumTerm) (ht : t.maxVar ≤ b0) (ρ L : Nat → Nat) (hC : satArithList C ρ L) :=
+        evalSub_congr_maxVar sa₁ sa₂ ρ L t fun z hz => hsE z (Nat.le_trans hz ht) ρ L hC
+      dfsStepActive_l2_shape spec W_walk b0 b0 hbP hbP
+        (fun y hy => hsE y (Nat.le_trans hy hbP.1))
+        (eqB kT hbP.2.1) (eqB uT hbP.2.2.1) (eqB vT hbP.2.2.2) hs hp)
     fun s p hsB hs hp => v0Pull2 ?_
   let b1 := max b0 (max (NumTerm.var s).maxVar (NumTerm.var p).maxVar)
   refine v0_dfsBEx2_elim b1 (dfsQ3 spec) (numConst 3)
     (fun vs mode => dfsStepInnerCase spec W_walk kT uT vT (.var s) (.var p) vs mode)
     p
-    (fun {C sb₁ sb₂ vs₁ md₁ vs₂ md₂} hsE hvs hmd => by
-      have eqB (t : NumTerm) (ht : t.maxVar ≤ b1) (ρ L : Nat → Nat)
-          (hC : satArithList C ρ L) : evalSub sb₁ ρ L t = evalSub sb₂ ρ L t :=
-        evalSub_congr_maxVar sb₁ sb₂ ρ L t fun z hz => hsE z (Nat.le_trans hz ht) ρ L hC
-      exact sameArithShapeEnv_dfsStepInnerCase spec W_walk
-        (fun y hy => hsE y (by omega))
-        (eqB kT (by omega)) (eqB uT (by omega)) (eqB vT (by omega))
-        (eqB (.var s) (by dsimp only [b1, NumTerm.maxVar]; omega))
-        (eqB (.var p) (by dsimp only [b1, NumTerm.maxVar]; omega))
-        hvs hmd)
+    (fun hsE hvs hmd => dfsStepActive_inner_cong spec W_walk b1
+      ⟨le_max2L hbP.1, le_max2L hbP.2.1, le_max2L hbP.2.2.1, le_max2L hbP.2.2.2,
+       le_max2R (Nat.le_max_left _ _), le_max2R (Nat.le_max_right _ _)⟩ hsE hvs hmd)
     fun vs mode _ hvs hmode => ?_
-  exact v0WL (h s p vs mode (by omega) hs hp hvs hmode) (by v0m)
+  have hs' : bfvBMax spec < s := Nat.lt_of_le_of_lt hbP.1 hsB
+  exact v0WL (h s p vs mode hs' hs hp hvs hmode) (v0MemCons m3 (mc4 m4 mh m1 m2 fun _ hx => .tail _ (mt4 hx)))
+private theorem sat_lt_zero_to_le_one (t : NumTerm) (ρ L : Nat → Nat)
+    (h1 : satArithAtomP ρ L (.lt .zero t)) :
+    satArithAtomP ρ L (.le .one t) := by
+  dsimp only [satArithAtomP, NumTerm.evalLen] at h1 ⊢
+  omega
+private def dfsStepActive_emit {Γ Γ' Δ : List SigmaB0Form} (spec : BFVSpec) (W_walk : Nat)
+    (kT uT sT pT vsT modeT : NumTerm) (bound v : Nat) (hv : bound < v)
+    (hSub : ∀ φ ∈ Γ, φ ∈ Γ')
+    (hs : .lt sT (walkQ spec) ∈ Γ') (hp : .lt pT (walkQ spec) ∈ Γ')
+    (hvs : .lt vsT (dfsQ3 spec) ∈ Γ') (hm : .lt modeT (numConst 3) ∈ Γ')
+    (hvLt : .lt (.var v) (dfsV spec) ∈ Γ')
+    (hInner : V0ExtProof Γ' [dfsStepInnerCase spec W_walk kT uT (.var v) sT pT vsT modeT])
+    (h : ∀ v : Nat, bound < v →
+      V0ExtProof (.lt (.var v) (dfsV spec) ::
+        dfsStepActive spec W_walk kT uT (.var v) :: Γ) Δ) :
+    V0ExtProof Γ' Δ := by
+  refine v0Cut1 (dfsStepInnerCase spec W_walk kT uT (.var v) sT pT vsT modeT) hInner ?_
+  refine v0CutW (dfsStepActive spec W_walk kT uT (.var v))
+    (v0_dfsStepActive_intro spec W_walk kT uT (.var v) sT pT vsT modeT)
+    (mc4 (mt1 hs) (mt1 hp) (mt1 hvs) (mt1 hm) (v0MemSing mh)) ?_
+  exact v0WL (h v hv) (mc2 (mt2 hvLt) mh fun _ hx => .tail _ (mt1 (hSub _ hx)))
 
 /-- Totality of `dfsStepActive` under `multiRunForm (walkJobSpec spec) W_walk`, `kT < M`, `uT < V_dfs`. -/
 def v0_dfsStepActive_tot {Γ Δ : List SigmaB0Form} (spec : BFVSpec) (W_walk : Nat)
@@ -2357,86 +2233,93 @@ def v0_dfsStepActive_tot {Γ Δ : List SigmaB0Form} (spec : BFVSpec) (W_walk : N
   have hSub0 : ∀ φ ∈ Γ, φ ∈ (.lt (.var s) (walkQ spec) :: .lt (.var p) (walkQ spec) ::
       .lt (.var vs) (dfsQ3 spec) :: .lt (.var mode) (numConst 3) ::
       .eq uT (dfsPack spec (.var s) (.var p) (.var vs) (.var mode)) :: Γ) :=
-    fun _ hx => .tail _ (.tail _ (.tail _ (.tail _ (.tail _ hx))))
-  refine v0ArithOr (.eq (.var mode) .zero) (.lt .zero (.var mode)) rfl rfl
-    (fun ρ L => by
-      simp only [satArithAtom, NumTerm.evalLen]
-      exact (Nat.eq_zero_or_pos (ρ mode)).imp decide_eq_true decide_eq_true) ?_ ?_
-  · -- `mode = 0`: `v0_dfsDownAt_tot`
-    refine v0_dfsDownAt_tot spec W_walk kT uT (.var s) (.var p) (.var vs)
-      (max bound mode + 1)
-      (.tail _ (hSub0 _ hRun)) (.tail _ (hSub0 _ hkLt)) (.tail _ (hSub0 _ huLt))
-      (by v0m) (by v0m) (by v0m)
+    fun _ hx => .tail _ (mt4 hx)
+  have hbL : bound < mode := Nat.lt_of_le_of_lt (Nat.le_max_left _ _)
+    (Nat.lt_trans (Nat.lt_succ_self _) (Nat.lt_trans hs (Nat.lt_trans hp (Nat.lt_trans hvs hmode))))
+  refine v0OrEqZeroPos (.var mode) ?_ ?_
+  · refine v0_dfsDownAt_tot spec W_walk kT uT (.var s) (.var p) (.var vs)
+      (max bound mode + 1) (mt1 (hSub0 _ hRun)) (mt1 (hSub0 _ hkLt)) (mt1 (hSub0 _ huLt))
+      m1 m2 m3
       fun v hv => ?_
-    refine v0Cut1 (dfsStepInnerCase spec W_walk kT uT (.var v) (.var s) (.var p) (.var vs) (.var mode))
+    exact dfsStepActive_emit spec W_walk kT uT (.var s) (.var p) (.var vs) (.var mode) bound v
+      (Nat.lt_of_le_of_lt (Nat.le_max_left _ _) (Nat.lt_trans (Nat.lt_succ_self _) hv))
+      (fun _ hx => .tail _ (mt2 (hSub0 _ hx))) m3 m4 m5 m6 mh
       (.andR _ _
-        (v0W (.ax (.eq uT (dfsPack spec (.var s) (.var p) (.var vs) (.var mode)))) (by v0m) (by v0m))
+        (v0Ax (.eq uT (dfsPack spec (.var s) (.var p) (.var vs) (.var mode))) m7 mh)
         (.orR₁ _ _ (.andR _ _
-          (v0W (.ax (.eq (.var mode) .zero)) (by v0m) (by v0m))
-          (v0W (.ax (dfsDownAt spec W_walk kT uT (.var v) (.var s) (.var p) (.var vs))) (by v0m) (by v0m))))) ?_
-    refine v0CutW (dfsStepActive spec W_walk kT uT (.var v))
-      (v0_dfsStepActive_intro spec W_walk kT uT (.var v) (.var s) (.var p) (.var vs) (.var mode))
-      (by v0m) ?_
-    exact v0WL (h v (by omega))
-      (v0MemCons (.tail _ (.tail _ (.head _)))
-        (v0MemCons (.head _)
-          fun φ hφ => .tail _ (.tail _ (.tail _ (.tail _ (.tail _ (hSub0 φ hφ)))))))
-  · -- `0 < mode`: split on `1 < s` vs `s ≤ 1`
-    refine v0ArithOr (.lt .one (.var s)) (.le (.var s) .one) rfl rfl
-      (fun ρ L => by
-        simp only [satArithAtom, NumTerm.evalLen]
-        exact (Nat.lt_or_ge 1 (ρ s)).imp decide_eq_true decide_eq_true) ?_ ?_
-    · -- `0 < mode ∧ 1 < s`: `v0_dfsUpAt_tot`
-      refine v0Cut1 (.le .one (.var mode))
+          (v0Ax (.eq (.var mode) .zero) m2 mh)
+          (v0Ax (dfsDownAt spec W_walk kT uT (.var v) (.var s) (.var p) (.var vs))
+            m1 mh))))
+      h
+  · refine v0OrLtLe .one (.var s) ?_ ?_
+    · refine v0Cut1 (.le .one (.var mode))
         (v0Arith1 (.lt .zero (.var mode)) (.le .one (.var mode)) rfl rfl
-          (fun _ _ h1 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 ⊢; omega)
-          (by v0m) (by v0m)) ?_
+          (sat_lt_zero_to_le_one (.var mode)) m1 mh) ?_
       refine v0_dfsUpAt_tot spec W_walk kT uT (.var s) (.var p) (.var vs) (.var mode)
-        (max bound mode + 1)
-        (.tail _ (.tail _ (.tail _ (hSub0 _ hRun))))
-        (.tail _ (.tail _ (.tail _ (hSub0 _ hkLt))))
-        (.tail _ (.tail _ (.tail _ (hSub0 _ huLt))))
-        (by v0m) (.head _) (by v0m)
+        (max bound mode + 1) (mt2 (mt1 (hSub0 _ hRun))) (mt2 (mt1 (hSub0 _ hkLt))) (mt2 (mt1 (hSub0 _ huLt))) m3
+        mh m6
         fun v hv => ?_
-      refine v0Cut1 (dfsStepInnerCase spec W_walk kT uT (.var v) (.var s) (.var p) (.var vs) (.var mode))
+      exact dfsStepActive_emit spec W_walk kT uT (.var s) (.var p) (.var vs) (.var mode) bound v
+        (Nat.lt_of_le_of_lt (Nat.le_max_left _ _) (Nat.lt_trans (Nat.lt_succ_self _) hv))
+        (fun _ hx => .tail _ (mt4 (hSub0 _ hx))) m5 m6 m7 m8 mh
         (.andR _ _
-          (v0W (.ax (.eq uT (dfsPack spec (.var s) (.var p) (.var vs) (.var mode)))) (by v0m) (by v0m))
+          (v0Ax (.eq uT (dfsPack spec (.var s) (.var p) (.var vs) (.var mode))) (mt8 m1) mh)
           (.orR₂ _ _ (.orR₁ _ _ (.andR _ _
-            (v0W (.ax (.lt .zero (.var mode))) (by v0m) (by v0m))
+            (v0Ax (.lt .zero (.var mode)) m4 mh)
             (.andR _ _
-              (v0W (.ax (.lt .one (.var s))) (by v0m) (by v0m))
-              (v0W (.ax (dfsUpAt spec W_walk kT uT (.var v) (.var s) (.var p) (.var vs) (.var mode)))
-                (by v0m) (by v0m))))))) ?_
-      refine v0CutW (dfsStepActive spec W_walk kT uT (.var v))
-        (v0_dfsStepActive_intro spec W_walk kT uT (.var v) (.var s) (.var p) (.var vs) (.var mode))
-        (by v0m) ?_
-      exact v0WL (h v (by omega))
-        (v0MemCons (.tail _ (.tail _ (.head _)))
-          (v0MemCons (.head _)
-            fun φ hφ => .tail _ (.tail _ (.tail _ (.tail _ (.tail _
-              (.tail _ (.tail _ (hSub0 φ hφ)))))))))
-    · -- `0 < mode ∧ s ≤ 1`: halted root self-loop `v := uT`
-      refine v0LetTerm uT (max bound mode + 1) fun v hv => ?_
-      refine v0Cut1 (.lt (.var v) (dfsV spec))
-        (v0Arith2 (.eq (.var v) uT) (.lt uT (dfsV spec)) (.lt (.var v) (dfsV spec))
-          rfl rfl rfl (fun _ _ h1 h2 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega)
-          (.head _) (.tail _ (.tail _ (.tail _ (hSub0 _ huLt)))) (by v0m)) ?_
-      refine v0Cut1 (dfsStepInnerCase spec W_walk kT uT (.var v) (.var s) (.var p) (.var vs) (.var mode))
+              (v0Ax (.lt .one (.var s)) m3 mh)
+              (v0Ax (dfsUpAt spec W_walk kT uT (.var v) (.var s) (.var p) (.var vs) (.var mode))
+                m1 mh))))))
+        h
+    · refine v0LetTerm uT (max bound mode + 1) fun v hv => ?_
+      refine v0EqLtCut (.var v) uT (dfsV spec) mh (mt2 (mt1 (hSub0 _ huLt))) ?_
+      exact dfsStepActive_emit spec W_walk kT uT (.var s) (.var p) (.var vs) (.var mode) bound v
+        (Nat.lt_of_le_of_lt (Nat.le_max_left _ _) (Nat.lt_trans (Nat.lt_succ_self _) hv))
+        (fun _ hx => .tail _ (mt2 (mt1 (hSub0 _ hx)))) m4 m5 m6 m7 mh
         (.andR _ _
-          (v0W (.ax (.eq uT (dfsPack spec (.var s) (.var p) (.var vs) (.var mode)))) (by v0m) (by v0m))
+          (v0Ax (.eq uT (dfsPack spec (.var s) (.var p) (.var vs) (.var mode))) m8 mh)
           (.orR₂ _ _ (.orR₂ _ _ (.andR _ _
-            (v0W (.ax (.lt .zero (.var mode))) (by v0m) (by v0m))
+            (v0Ax (.lt .zero (.var mode)) m3 mh)
             (.andR _ _
-              (v0W (.ax (.le (.var s) .one)) (by v0m) (by v0m))
-              (v0W (.ax (.eq (.var v) uT)) (by v0m) (by v0m))))))) ?_
-      refine v0CutW (dfsStepActive spec W_walk kT uT (.var v))
-        (v0_dfsStepActive_intro spec W_walk kT uT (.var v) (.var s) (.var p) (.var vs) (.var mode))
-        (by v0m) ?_
-      exact v0WL (h v (by omega))
-        (v0MemCons (.tail _ (.tail _ (.head _)))
-          (v0MemCons (.head _)
-            fun φ hφ => .tail _ (.tail _ (.tail _ (.tail _ (.tail _
-              (.tail _ (hSub0 φ hφ))))))))
+              (v0Ax (.le (.var s) .one) m2 mh)
+              (v0Ax (.eq (.var v) uT) m1 mh))))))
+        h
+private theorem dfsStepActive_disp_rew_shape (spec : BFVSpec) (W_walk : Nat)
+    (kT uT v₂ : NumTerm) (s₁ p₁ vs₁ m₁ s₂ p₂ vs₂ m₂ : Nat) :
+    SameArithShapeEnv
+      [.eq (.var s₁) (.var s₂), .eq (.var p₁) (.var p₂),
+       .eq (.var vs₁) (.var vs₂), .eq (.var m₁) (.var m₂)]
+      NumTerm.var NumTerm.var
+      (.or (.and (.eq (.var m₂) .zero) (dfsDownAt spec W_walk kT uT v₂ (.var s₂) (.var p₂) (.var vs₂)))
+        (.or (.and (.lt .zero (.var m₂))
+              (.and (.lt .one (.var s₂))
+                (dfsUpAt spec W_walk kT uT v₂ (.var s₂) (.var p₂) (.var vs₂) (.var m₂))))
+             (.and (.lt .zero (.var m₂)) (.and (.le (.var s₂) .one) (.eq v₂ uT)))))
+      (.or (.and (.eq (.var m₁) .zero) (dfsDownAt spec W_walk kT uT v₂ (.var s₁) (.var p₁) (.var vs₁)))
+        (.or (.and (.lt .zero (.var m₁))
+              (.and (.lt .one (.var s₁))
+                (dfsUpAt spec W_walk kT uT v₂ (.var s₁) (.var p₁) (.var vs₁) (.var m₁))))
+             (.and (.lt .zero (.var m₁)) (.and (.le (.var s₁) .one) (.eq v₂ uT))))) :=
+  (sameArithShapeEnv_dfsStepInnerCase (u₁ := uT) (u₂ := uT) spec W_walk specEq subEq subEq subEq
+    (fun _ _ hsat => (of_decide_eq_true (hsat _ mh)).symm)
+    (fun _ _ hsat => (of_decide_eq_true (hsat _ m1)).symm)
+    (fun _ _ hsat => (of_decide_eq_true (hsat _ m2)).symm)
+    (fun _ _ hsat => (of_decide_eq_true (hsat _ m3)).symm)).2
+private theorem mem_eq4_isArith (a₁ a₂ b₁ b₂ c₁ c₂ d₁ d₂ : NumTerm) :
+    ∀ γ ∈ ([.eq a₁ a₂, .eq b₁ b₂, .eq c₁ c₂, .eq d₁ d₂] : List SigmaB0Form),
+      γ.isArithAtom = true := by
+  intro γ hγ
+  rcases List.mem_cons.mp hγ with rfl | h1
+  · rfl
+  · rcases List.mem_cons.mp h1 with rfl | h2
+    · rfl
+    · rcases List.mem_cons.mp h2 with rfl | h3
+      · rfl
+      · rcases List.mem_singleton.mp h3 with rfl
+        rfl
+private theorem sat_eq_trans_l (a b c : NumTerm) (ρ L : Nat → Nat)
+    (h1 : satArithAtomP ρ L (.eq c a)) (h2 : satArithAtomP ρ L (.eq c b)) :
+    satArithAtomP ρ L (.eq a b) := h1.symm.trans h2
 
 /-- Functionality of `dfsStepActive` under `multiRunForm (walkJobSpec spec) W_walk` and `kT < M`. -/
 def v0_dfsStepActive_fun (spec : BFVSpec) (W_walk : Nat) (kT uT v₁ v₂ : NumTerm) :
@@ -2445,7 +2328,7 @@ def v0_dfsStepActive_fun (spec : BFVSpec) (W_walk : Nat) (kT uT v₁ v₂ : NumT
       [.eq v₁ v₂] := by
   refine v0WL (Γ := [dfsStepActive spec W_walk kT uT v₁, dfsStepActive spec W_walk kT uT v₂,
       multiRunForm (walkJobSpec spec) W_walk, .lt kT (walkM spec)]) ?_ (by v0m)
-  refine v0_dfsStepActive_elim spec W_walk kT uT v₁ 0 fun s₁ p₁ vs₁ m₁ _ _ _ _ hmode1 => ?_
+  refine v0_dfsStepActive_elim spec W_walk kT uT v₁ 0 fun s₁ p₁ vs₁ m₁ _ _ _ _ _ => ?_
   refine v0WL (Γ := [dfsStepActive spec W_walk kT uT v₂,
       .lt (.var s₁) (walkQ spec), .lt (.var p₁) (walkQ spec),
       .lt (.var vs₁) (dfsQ3 spec), .lt (.var m₁) (numConst 3),
@@ -2485,35 +2368,27 @@ def v0_dfsStepActive_fun (spec : BFVSpec) (W_walk : Nat) (kT uT v₁ v₂ : NumT
       (.eq uT (dfsPack spec (.var s₂) (.var p₂) (.var vs₂) (.var m₂)))
       (.eq (dfsPack spec (.var s₁) (.var p₁) (.var vs₁) (.var m₁))
         (dfsPack spec (.var s₂) (.var p₂) (.var vs₂) (.var m₂)))
-      rfl rfl rfl (fun _ _ h1 h2 => by dsimp only [satArithAtomP] at h1 h2 ⊢; omega)
-      (by v0m) (by v0m) (by v0m)) ?_
+      rfl rfl rfl
+      (sat_eq_trans_l (dfsPack spec (.var s₁) (.var p₁) (.var vs₁) (.var m₁))
+        (dfsPack spec (.var s₂) (.var p₂) (.var vs₂) (.var m₂)) uT)
+      mh m2 mh) ?_
   refine v0CutW (.and (.eq (.var s₁) (.var s₂))
       (.and (.eq (.var p₁) (.var p₂)) (.and (.eq (.var vs₁) (.var vs₂)) (.eq (.var m₁) (.var m₂)))))
     (v0_dfsPack_inj spec (.var s₁) (.var p₁) (.var vs₁) (.var m₁)
       (.var s₂) (.var p₂) (.var vs₂) (.var m₂)) (by v0m) ?_
   refine v0AndL _ _ (v0SwapL _ _ (v0AndL _ _ (v0SwapL _ _ (v0AndL _ _ ?_))))
-  -- Rewrite `dfsStepInnerCase ... v₂ ... ₂` to `₁`!
-  let A4 : List SigmaB0Form :=
-    [.eq (.var s₁) (.var s₂), .eq (.var p₁) (.var p₂), .eq (.var vs₁) (.var vs₂), .eq (.var m₁) (.var m₂)]
-  have hA4 : ∀ γ ∈ A4, γ.isArithAtom = true := fun γ hγ => by
-    simp only [A4, List.mem_cons, List.not_mem_nil, or_false] at hγ
-    rcases hγ with rfl | rfl | rfl | rfl <;> rfl
   let cDisp (vT : NumTerm) (s p vs m : Nat) : SigmaB0Form :=
     .or (.and (.eq (.var m) .zero) (dfsDownAt spec W_walk kT uT vT (.var s) (.var p) (.var vs)))
       (.or (.and (.lt .zero (.var m))
             (.and (.lt .one (.var s))
               (dfsUpAt spec W_walk kT uT vT (.var s) (.var p) (.var vs) (.var m))))
            (.and (.lt .zero (.var m)) (.and (.le (.var s) .one) (.eq vT uT))))
-  have hDispRew : V0ExtProof (A4 ++ [cDisp v₂ s₂ p₂ vs₂ m₂]) [cDisp v₂ s₁ p₁ vs₁ m₁] := by
-    have hSh : SameArithShapeEnv A4 NumTerm.var NumTerm.var
-        (cDisp v₂ s₂ p₂ vs₂ m₂) (cDisp v₂ s₁ p₁ vs₁ m₁) :=
-      (sameArithShapeEnv_dfsStepInnerCase (u₁ := uT) (u₂ := uT) spec W_walk
-        (fun _ _ _ _ _ => rfl) (fun _ _ _ => rfl) (fun _ _ _ => rfl) (fun _ _ _ => rfl)
-        (fun _ _ hsat => (of_decide_eq_true (hsat _ (.head _))).symm)
-        (fun _ _ hsat => (of_decide_eq_true (hsat _ (.tail _ (.head _)))).symm)
-        (fun _ _ hsat => (of_decide_eq_true (hsat _ (.tail _ (.tail _ (.head _))))).symm)
-        (fun _ _ hsat => (of_decide_eq_true (hsat _ (.tail _ (.tail _ (.tail _ (.head _)))))).symm)).2
-    exact (v0ShapeEqCond A4 hA4 _ _ hSh).1
+  have hDispRew : V0ExtProof
+      ([.eq (.var s₁) (.var s₂), .eq (.var p₁) (.var p₂),
+        .eq (.var vs₁) (.var vs₂), .eq (.var m₁) (.var m₂)] ++ [cDisp v₂ s₂ p₂ vs₂ m₂])
+      [cDisp v₂ s₁ p₁ vs₁ m₁] :=
+    (v0ShapeEqCond _ (mem_eq4_isArith _ _ _ _ _ _ _ _) _ _
+      (dfsStepActive_disp_rew_shape spec W_walk kT uT v₂ s₁ p₁ vs₁ m₁ s₂ p₂ vs₂ m₂)).1
   refine v0CutW (cDisp v₂ s₁ p₁ vs₁ m₁) hDispRew (by v0m) ?_
   refine v0WL (Γ := [cDisp v₁ s₁ p₁ vs₁ m₁, cDisp v₂ s₁ p₁ vs₁ m₁,
       .lt (.var s₁) (walkQ spec),
@@ -2522,21 +2397,15 @@ def v0_dfsStepActive_fun (spec : BFVSpec) (W_walk : Nat) (kT uT v₁ v₂ : NumT
   refine .orL _ _ (v0AndL _ _ ?_)
     (.orL _ _ (v0AndL _ _ (v0SwapL _ _ (v0AndL _ _ ?_)))
               (v0AndL _ _ (v0SwapL _ _ (v0AndL _ _ ?_))))
-  · -- `m₁ = 0`
-    refine v0WL (Γ := [cDisp v₂ s₁ p₁ vs₁ m₁, .eq (.var m₁) .zero,
+  · refine v0WL (Γ := [cDisp v₂ s₁ p₁ vs₁ m₁, .eq (.var m₁) .zero,
         dfsDownAt spec W_walk kT uT v₁ (.var s₁) (.var p₁) (.var vs₁),
         multiRunForm (walkJobSpec spec) W_walk, .lt kT (walkM spec)]) ?_ (by v0m)
     dsimp only [cDisp]
     refine .orL _ _ (v0AndL _ _ ?_) (.orL _ _ (v0AndL _ _ ?_) (v0AndL _ _ ?_))
     · exact v0WL (v0_dfsDownAt_fun spec W_walk kT uT v₁ v₂ (.var s₁) (.var p₁) (.var vs₁)) (by v0m)
-    · exact v0ArithBot2 (.eq (.var m₁) .zero) (.lt .zero (.var m₁)) rfl rfl
-        (fun _ _ h1 h2 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2; omega)
-        (by v0m) (by v0m)
-    · exact v0ArithBot2 (.eq (.var m₁) .zero) (.lt .zero (.var m₁)) rfl rfl
-        (fun _ _ h1 h2 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2; omega)
-        (by v0m) (by v0m)
-  · -- `0 < m₁ ∧ 1 < s₁`
-    refine v0WL (Γ := [cDisp v₂ s₁ p₁ vs₁ m₁, .lt .zero (.var m₁), .lt .one (.var s₁),
+    · exact v0BotEqZeroPos (.var m₁) m2 mh
+    · exact v0BotEqZeroPos (.var m₁) m2 mh
+  · refine v0WL (Γ := [cDisp v₂ s₁ p₁ vs₁ m₁, .lt .zero (.var m₁), .lt .one (.var s₁),
         dfsUpAt spec W_walk kT uT v₁ (.var s₁) (.var p₁) (.var vs₁) (.var m₁),
         .lt (.var s₁) (walkQ spec),
         multiRunForm (walkJobSpec spec) W_walk, .lt kT (walkM spec)]) ?_ (by v0m)
@@ -2544,30 +2413,19 @@ def v0_dfsStepActive_fun (spec : BFVSpec) (W_walk : Nat) (kT uT v₁ v₂ : NumT
     refine .orL _ _ (v0AndL _ _ ?_)
       (.orL _ _ (v0AndL _ _ (v0SwapL _ _ (v0AndL _ _ ?_)))
                 (v0AndL _ _ (v0SwapL _ _ (v0AndL _ _ ?_))))
-    · exact v0ArithBot2 (.eq (.var m₁) .zero) (.lt .zero (.var m₁)) rfl rfl
-        (fun _ _ h1 h2 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2; omega)
-        (by v0m) (by v0m)
+    · exact v0BotEqZeroPos (.var m₁) mh m2
     · exact v0WL (v0_dfsUpAt_fun spec W_walk kT uT v₁ v₂ (.var s₁) (.var p₁) (.var vs₁) (.var m₁))
         (by v0m)
-    · exact v0ArithBot2 (.lt .one (.var s₁)) (.le (.var s₁) .one) rfl rfl
-        (fun _ _ h1 h2 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2; omega)
-        (by v0m) (by v0m)
-  · -- `0 < m₁ ∧ s₁ ≤ 1`
-    refine v0WL (Γ := [cDisp v₂ s₁ p₁ vs₁ m₁, .lt .zero (.var m₁), .le (.var s₁) .one,
+    · exact v0BotLtLe .one (.var s₁) m4 mh
+  · refine v0WL (Γ := [cDisp v₂ s₁ p₁ vs₁ m₁, .lt .zero (.var m₁), .le (.var s₁) .one,
         .eq v₁ uT]) ?_ (by v0m)
     dsimp only [cDisp]
     refine .orL _ _ (v0AndL _ _ ?_)
       (.orL _ _ (v0AndL _ _ (v0SwapL _ _ (v0AndL _ _ ?_)))
                 (v0AndL _ _ (v0SwapL _ _ (v0AndL _ _ ?_))))
-    · exact v0ArithBot2 (.eq (.var m₁) .zero) (.lt .zero (.var m₁)) rfl rfl
-        (fun _ _ h1 h2 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2; omega)
-        (by v0m) (by v0m)
-    · exact v0ArithBot2 (.lt .one (.var s₁)) (.le (.var s₁) .one) rfl rfl
-        (fun _ _ h1 h2 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2; omega)
-        (by v0m) (by v0m)
-    · exact v0Arith2 (.eq v₁ uT) (.eq v₂ uT) (.eq v₁ v₂) rfl rfl rfl
-        (fun _ _ h1 h2 => by dsimp only [satArithAtomP] at h1 h2 ⊢; omega)
-        (by v0m) (by v0m) (by v0m)
+    · exact v0BotEqZeroPos (.var m₁) mh m2
+    · exact v0BotLtLe .one (.var s₁) mh m4
+    · exact v0EqTransR v₁ v₂ uT m5 m1 mh
 
 /-- Unconditionally total and functional `DFS` step body `dfsStepBody spec W_walk kT uT vT`:
 executes `dfsStepActive` when `multiRunForm (walkJobSpec spec) W_walk` holds, and self-loops
@@ -2674,7 +2532,10 @@ theorem dfsJobSpec_hasStrVar (spec : BFVSpec) (W_walk Z : Nat)
     hZ hne rfl rfl rfl
   dsimp only [dfsJobSpec, VLJobSpec.hasStrVar, SigmaB0Form.hasStrVar, NumTerm.hasStrVar]
   simp [hM, hDT.2.1, hDT.2.2, hInit, hStep]
-
+private theorem dfs_var_ne_of_lt (spec : BFVSpec) (W_walk : Nat) {m v : Nat}
+    (h1 : m ≤ (dfsJobSpec spec W_walk).maxNumVar)
+    (h2 : (dfsJobSpec spec W_walk).maxNumVar < v) : v ≠ m :=
+  Nat.ne_of_gt (Nat.lt_of_le_of_lt h1 h2)
 private theorem dfsInit_subK_shape (spec : BFVSpec) (W_walk k : Nat)
     (hk : (dfsJobSpec spec W_walk).maxNumVar < k) (su : NumTerm) :
     let job := dfsJobSpec spec W_walk
@@ -2707,7 +2568,6 @@ private theorem dfsInit_subK_shape (spec : BFVSpec) (W_walk k : Nat)
         evalSub (updateEnv NumTerm.var job.uVar su) ρ L (dfsInitPack spec)
     rw [hR, updateEnv_ne _ _ (by omega)]
   exact sameArithShapeEnv_trans (sameArithShapeEnv_symm' _ _ _ _ h1) h2
-
 private theorem dfsInitAt_shape (spec : BFVSpec) (W_walk k u : Nat)
     (hk : (dfsJobSpec spec W_walk).maxNumVar < k)
     (_hu : (dfsJobSpec spec W_walk).maxNumVar < u) :
@@ -2732,8 +2592,27 @@ private theorem dfsInitAt_shape (spec : BFVSpec) (W_walk k u : Nat)
         evalSub (updateEnv (updateEnv NumTerm.var job.kVar (.var k)) job.uVar (.var u)) ρ L
           (dfsInitPack spec) ↔
       ρ u = evalSub NumTerm.var ρ L (dfsInitPack spec)
-    rw [hR, updateEnv_same]; rfl
+    rw [hR, updateEnv_same]
+    rfl
   exact sameArithShapeEnv_trans (sameArithShapeEnv_symm' _ _ _ _ h1) h2
+private theorem dfsInit_tot_shape (spec : BFVSpec) (W_walk k : Nat)
+    (hk : (dfsJobSpec spec W_walk).maxNumVar < k) :
+    let job := dfsJobSpec spec W_walk
+    SameArithShapeEnv [] (updateEnv NumTerm.var job.uVar (dfsInitPack spec)) NumTerm.var
+      (job.init.substNum job.kVar (.var k))
+      (.eq (dfsInitPack spec) (dfsInitPack spec)) := by
+  let job := dfsJobSpec spec W_walk
+  have hb := dfsJobBase_add3_le_dfsJobMax spec W_walk
+  have hInitM := dfsInitPack_maxVar_le spec
+  have hbL : bfvBMax spec ≤ dfsJobBase spec W_walk := Nat.le_max_left _ _
+  have huv : job.uVar = dfsJobBase spec W_walk + 2 := rfl
+  refine sameArithShapeEnv_trans (dfsInit_subK_shape spec W_walk k hk (dfsInitPack spec))
+    fun ρ L _ => ?_
+  have hR := evalSub_upd_fresh job.uVar (t := dfsInitPack spec) (by omega) (dfsInitPack spec) ρ L
+  show (updateEnv NumTerm.var job.uVar (dfsInitPack spec) job.uVar).evalLen ρ L =
+      evalSub (updateEnv NumTerm.var job.uVar (dfsInitPack spec)) ρ L (dfsInitPack spec) ↔
+    (dfsInitPack spec).evalLen ρ L = (dfsInitPack spec).evalLen ρ L
+  rw [hR, updateEnv_same]
 
 /-- Totality of `(dfsJobSpec spec W_walk).init` in `V⁰`. -/
 def v0_dfsInit_tot (spec : BFVSpec) (W_walk k : Nat)
@@ -2742,26 +2621,13 @@ def v0_dfsInit_tot (spec : BFVSpec) (W_walk k : Nat)
     V0ExtProof [.lt (.var k) job.kTerm, .lt .zero job.vTerm]
       [.bEx job.uVar job.vTerm (job.init.substNum job.kVar (.var k))] := by
   let job := dfsJobSpec spec W_walk
-  have hb := dfsJobBase_add3_le_dfsJobMax spec W_walk
-  have hInitM := dfsInitPack_maxVar_le spec
-  have hbL : bfvBMax spec ≤ dfsJobBase spec W_walk := Nat.le_max_left _ _
-  have huv : job.uVar = dfsJobBase spec W_walk + 2 := rfl
   refine v0CutW (.lt (dfsInitPack spec) job.vTerm)
-    (v0_dfsInitPack_lt_of_vPos spec) (by v0m) ?_
+    (v0_dfsInitPack_lt_of_vPos spec) (v0MemSing m1) ?_
   exact v0BExWit job.uVar job.vTerm (dfsInitPack spec)
-    (job.init.substNum job.kVar (.var k))
-    (.eq (dfsInitPack spec) (dfsInitPack spec))
-    (sameArithShapeEnv_trans (dfsInit_subK_shape spec W_walk k hk (dfsInitPack spec))
-      (fun ρ L _ => by
-        have hR := evalSub_upd_fresh job.uVar (t := dfsInitPack spec) (by omega)
-          (dfsInitPack spec) ρ L
-        show (updateEnv NumTerm.var job.uVar (dfsInitPack spec) job.uVar).evalLen ρ L =
-            evalSub (updateEnv NumTerm.var job.uVar (dfsInitPack spec)) ρ L (dfsInitPack spec) ↔
-          (dfsInitPack spec).evalLen ρ L = (dfsInitPack spec).evalLen ρ L
-        rw [hR, updateEnv_same]))
-    (v0W (.ax (.lt (dfsInitPack spec) job.vTerm)) (by v0m) (by v0m))
-    (v0WL (v0ArithTrue (.eq (dfsInitPack spec) (dfsInitPack spec)) rfl
-      fun _ _ => by simp [satArithAtom]) v0MemNil)
+    (job.init.substNum job.kVar (.var k)) (.eq (dfsInitPack spec) (dfsInitPack spec))
+    (dfsInit_tot_shape spec W_walk k hk)
+    (v0Ax (.lt (dfsInitPack spec) job.vTerm) mh mh)
+    (v0WL (v0EqRefl (dfsInitPack spec)) v0MemNil)
 
 /-- Functionality of `(dfsJobSpec spec W_walk).init` in `V⁰`. -/
 def v0_dfsInit_fun (spec : BFVSpec) (W_walk k u₁ u₂ : Nat)
@@ -2771,15 +2637,13 @@ def v0_dfsInit_fun (spec : BFVSpec) (W_walk k u₁ u₂ : Nat)
     let job := dfsJobSpec spec W_walk
     V0ExtProof [.lt (.var k) job.kTerm, .lt (.var u₁) job.vTerm, .lt (.var u₂) job.vTerm,
       job.initAt k u₁, job.initAt k u₂] [.eq (.var u₁) (.var u₂)] := by
+  let job := dfsJobSpec spec W_walk
   refine v0CutW (.eq (.var u₁) (dfsInitPack spec))
-    (v0ShapeEq _ _ (dfsInitAt_shape spec W_walk k u₁ hk hu1)).1 (by v0m) ?_
+    (v0ShapeEq _ _ (dfsInitAt_shape spec W_walk k u₁ hk hu1)).1 (v0MemSing m3) ?_
   refine v0CutW (.eq (.var u₂) (dfsInitPack spec))
-    (v0ShapeEq _ _ (dfsInitAt_shape spec W_walk k u₂ hk hu2)).1 (by v0m) ?_
-  exact v0Arith2 (.eq (.var u₁) (dfsInitPack spec)) (.eq (.var u₂) (dfsInitPack spec))
-    (.eq (.var u₁) (.var u₂)) rfl rfl rfl
-    (fun _ _ h1 h2 => by dsimp only [satArithAtomP] at h1 h2 ⊢; omega)
-    (by v0m) (by v0m) (by v0m)
-
+    (v0ShapeEq _ _ (dfsInitAt_shape spec W_walk k u₂ hk hu2)).1 (v0MemSing m5) ?_
+  exact v0EqTransR (.var u₁) (.var u₂) (dfsInitPack spec)
+    m1 mh mh
 private theorem dfsStep_subKU_shape (spec : BFVSpec) (W_walk k u : Nat)
     (hk : (dfsJobSpec spec W_walk).maxNumVar < k)
     (hu : (dfsJobSpec spec W_walk).maxNumVar < u) (sv : NumTerm) :
@@ -2825,6 +2689,33 @@ private theorem dfsStep_subKU_shape (spec : BFVSpec) (W_walk k u : Nat)
         rw [updateEnv_ne _ _ (by omega), updateEnv_ne _ _ (by omega), updateEnv_same])
   exact sameArithShapeEnv_trans (sameArithShapeEnv_symm' _ _ _ _ h1)
     (sameArithShapeEnv_trans (sameArithShapeEnv_symm' _ _ _ _ h2) h3)
+private theorem dfsStep_v_shape (spec : BFVSpec) (W_walk k u v : Nat)
+    (hk : (dfsJobSpec spec W_walk).maxNumVar < k)
+    (hu : (dfsJobSpec spec W_walk).maxNumVar < u) :
+    let job := dfsJobSpec spec W_walk
+    SameArithShapeEnv [] (updateEnv NumTerm.var job.vVar (.var v)) NumTerm.var
+      ((job.step.substNum job.kVar (.var k)).substNum job.uVar (.var u))
+      (dfsStepBody spec W_walk (.var k) (.var u) (.var v)) := by
+  let job := dfsJobSpec spec W_walk
+  have hb := dfsJobBase_add3_le_dfsJobMax spec W_walk
+  have hvv : job.vVar = dfsJobBase spec W_walk + 3 := rfl
+  refine sameArithShapeEnv_trans (dfsStep_subKU_shape spec W_walk k u hk hu (.var v))
+    (sameArithShapeEnv_dfsStepBody spec W_walk
+      (fun y hy _ _ _ => by
+        show (updateEnv NumTerm.var job.vVar (.var v) y).evalLen _ _ = _
+        rw [updateEnv_ne _ _ (by omega)])
+      (fun _ _ _ => by
+        show (updateEnv NumTerm.var job.vVar (.var v) k).evalLen _ _ = _
+        rw [updateEnv_ne _ _ (by omega)]
+        rfl)
+      (fun _ _ _ => by
+        show (updateEnv NumTerm.var job.vVar (.var v) u).evalLen _ _ = _
+        rw [updateEnv_ne _ _ (by omega)]
+        rfl)
+      (fun _ _ _ => by
+        show (updateEnv NumTerm.var job.vVar (.var v) job.vVar).evalLen _ _ = _
+        rw [updateEnv_same]
+        rfl))
 
 /-- Bidirectional `V⁰` bridge between `(dfsJobSpec spec W_walk).stepAt k u v` and
 `dfsStepBody spec W_walk (.var k) (.var u) (.var v)`. -/
@@ -2835,27 +2726,12 @@ def v0_dfsStepAt_bridge (spec : BFVSpec) (W_walk k u v : Nat)
     V0ExtProof [(dfsJobSpec spec W_walk).stepAt k u v]
       [dfsStepBody spec W_walk (.var k) (.var u) (.var v)] ×
     V0ExtProof [dfsStepBody spec W_walk (.var k) (.var u) (.var v)]
-      [(dfsJobSpec spec W_walk).stepAt k u v] := by
+      [(dfsJobSpec spec W_walk).stepAt k u v] :=
   let job := dfsJobSpec spec W_walk
-  have hb := dfsJobBase_add3_le_dfsJobMax spec W_walk
-  have hvv : job.vVar = dfsJobBase spec W_walk + 3 := rfl
-  exact v0SubstShape job.vVar (.var v)
+  v0SubstShape job.vVar (.var v)
     ((job.step.substNum job.kVar (.var k)).substNum job.uVar (.var u))
     (dfsStepBody spec W_walk (.var k) (.var u) (.var v))
-    (sameArithShapeEnv_trans (dfsStep_subKU_shape spec W_walk k u hk hu (.var v))
-      (sameArithShapeEnv_dfsStepBody spec W_walk
-        (fun y hy _ _ _ => by
-          show (updateEnv NumTerm.var job.vVar (.var v) y).evalLen _ _ = _
-          rw [updateEnv_ne _ _ (by omega)])
-        (fun _ _ _ => by
-          show (updateEnv NumTerm.var job.vVar (.var v) k).evalLen _ _ = _
-          rw [updateEnv_ne _ _ (by omega)]; rfl)
-        (fun _ _ _ => by
-          show (updateEnv NumTerm.var job.vVar (.var v) u).evalLen _ _ = _
-          rw [updateEnv_ne _ _ (by omega)]; rfl)
-        (fun _ _ _ => by
-          show (updateEnv NumTerm.var job.vVar (.var v) job.vVar).evalLen _ _ = _
-          rw [updateEnv_same]; rfl)))
+    (dfsStep_v_shape spec W_walk k u v hk hu)
 
 /-- Totality of `(dfsJobSpec spec W_walk).step` in `V⁰`. -/
 def v0_dfsStep_tot (spec : BFVSpec) (W_walk k u : Nat)
@@ -2865,8 +2741,6 @@ def v0_dfsStep_tot (spec : BFVSpec) (W_walk k u : Nat)
     V0ExtProof [.lt (.var k) job.kTerm, .lt (.var u) job.vTerm]
       [.bEx job.vVar job.vTerm ((job.step.substNum job.kVar (.var k)).substNum job.uVar (.var u))] := by
   let job := dfsJobSpec spec W_walk
-  have hb := dfsJobBase_add3_le_dfsJobMax spec W_walk
-  have hvv : job.vVar = dfsJobBase spec W_walk + 3 := rfl
   have witV : ∀ {Γ : List SigmaB0Form} (v : Nat),
       V0ExtProof Γ [.lt (.var v) job.vTerm] →
       V0ExtProof Γ [dfsStepBody spec W_walk (.var k) (.var u) (.var v)] →
@@ -2876,34 +2750,18 @@ def v0_dfsStep_tot (spec : BFVSpec) (W_walk k u : Nat)
       v0BExWit job.vVar job.vTerm (.var v)
         ((job.step.substNum job.kVar (.var k)).substNum job.uVar (.var u))
         (dfsStepBody spec W_walk (.var k) (.var u) (.var v))
-        (sameArithShapeEnv_trans (dfsStep_subKU_shape spec W_walk k u hk hu (.var v))
-          (sameArithShapeEnv_dfsStepBody spec W_walk
-            (fun y hy _ _ _ => by
-              show (updateEnv NumTerm.var job.vVar (.var v) y).evalLen _ _ = _
-              rw [updateEnv_ne _ _ (by omega)])
-            (fun _ _ _ => by
-              show (updateEnv NumTerm.var job.vVar (.var v) k).evalLen _ _ = _
-              rw [updateEnv_ne _ _ (by omega)]; rfl)
-            (fun _ _ _ => by
-              show (updateEnv NumTerm.var job.vVar (.var v) u).evalLen _ _ = _
-              rw [updateEnv_ne _ _ (by omega)]; rfl)
-            (fun _ _ _ => by
-              show (updateEnv NumTerm.var job.vVar (.var v) job.vVar).evalLen _ _ = _
-              rw [updateEnv_same]; rfl)))
-        hvLt hvBody
+        (dfsStep_v_shape spec W_walk k u v hk hu) hvLt hvBody
   refine v0LEM (multiRunForm (walkJobSpec spec) W_walk) ?_ ?_
   · refine v0_dfsStepActive_tot spec W_walk (.var k) (.var u) (max k u + 1)
-      (.head _) (.tail _ (.head _)) (.tail _ (.tail _ (.head _))) fun v _ => ?_
-    exact witV v
-      (v0W (.ax (.lt (.var v) job.vTerm)) (by v0m) (by v0m))
+      mh m1 m2 fun v _ => ?_
+    exact witV v (v0Ax (.lt (.var v) job.vTerm) mh mh)
       (.orR₂ _ _ (.andR _ _
-        (v0W (.ax (multiRunForm (walkJobSpec spec) W_walk)) (by v0m) (by v0m))
-        (v0W (.ax (dfsStepActive spec W_walk (.var k) (.var u) (.var v))) (by v0m) (by v0m))))
-  · exact witV u
-      (v0W (.ax (.lt (.var u) job.vTerm)) (by v0m) (by v0m))
+        (v0Ax (multiRunForm (walkJobSpec spec) W_walk) m2 mh)
+        (v0Ax (dfsStepActive spec W_walk (.var k) (.var u) (.var v)) m1 mh)))
+  · exact witV u (v0Ax (.lt (.var u) job.vTerm) m2 mh)
       (.orR₁ _ _ (.andR _ _
-        (v0W (.ax (.neg (multiRunForm (walkJobSpec spec) W_walk))) (by v0m) (by v0m))
-        (v0WL (v0ArithTrue (.eq (.var u) (.var u)) rfl fun _ _ => by simp [satArithAtom]) v0MemNil)))
+        (v0Ax (.neg (multiRunForm (walkJobSpec spec) W_walk)) mh mh)
+        (v0WL (v0EqRefl (.var u)) v0MemNil)))
 
 /-- Functionality of `(dfsJobSpec spec W_walk).step` in `V⁰`. -/
 def v0_dfsStep_fun (spec : BFVSpec) (W_walk k u v₁ v₂ : Nat)
@@ -2917,39 +2775,28 @@ def v0_dfsStep_fun (spec : BFVSpec) (W_walk k u v₁ v₂ : Nat)
       job.stepAt k u v₁, job.stepAt k u v₂]
       [.eq (.var v₁) (.var v₂)] := by
   let job := dfsJobSpec spec W_walk
-  refine v0WL (Γ := [job.stepAt k u v₁, job.stepAt k u v₂, .lt (.var k) job.kTerm]) ?_
-    (v0MemCons (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))
-      (v0MemCons (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))
-        (v0MemCons (.head _) v0MemNil)))
+  refine v0WL (Γ := [job.stepAt k u v₁, job.stepAt k u v₂, .lt (.var k) job.kTerm]) ?_ (mc2 m4 m5 (v0MemSing mh))
   refine v0Cut1 (dfsStepBody spec W_walk (.var k) (.var u) (.var v₁))
-    (v0WL (v0_dfsStepAt_bridge spec W_walk k u v₁ hk hu hv1).1
-      (v0MemCons (.head _) v0MemNil)) ?_
+    (v0WL (v0_dfsStepAt_bridge spec W_walk k u v₁ hk hu hv1).1 (v0MemSing mh)) ?_
   refine v0WL (Γ := [job.stepAt k u v₂, dfsStepBody spec W_walk (.var k) (.var u) (.var v₁),
-      .lt (.var k) (walkM spec)]) ?_
-    (v0MemCons (.tail _ (.tail _ (.head _)))
-      (v0MemCons (.head _)
-        (v0MemCons (.tail _ (.tail _ (.tail _ (.head _)))) v0MemNil)))
+      .lt (.var k) (walkM spec)]) ?_ (mc2 m2 mh (v0MemSing m3))
   refine v0Cut1 (dfsStepBody spec W_walk (.var k) (.var u) (.var v₂))
-    (v0WL (v0_dfsStepAt_bridge spec W_walk k u v₂ hk hu hv2).1
-      (v0MemCons (.head _) v0MemNil)) ?_
+    (v0WL (v0_dfsStepAt_bridge spec W_walk k u v₂ hk hu hv2).1 (v0MemSing mh)) ?_
   refine v0WL (Γ := [dfsStepBody spec W_walk (.var k) (.var u) (.var v₁),
       dfsStepBody spec W_walk (.var k) (.var u) (.var v₂),
-      .lt (.var k) (walkM spec)]) ?_
-    (v0MemCons (.tail _ (.tail _ (.head _)))
-      (v0MemCons (.head _)
-        (v0MemCons (.tail _ (.tail _ (.tail _ (.head _)))) v0MemNil)))
+      .lt (.var k) (walkM spec)]) ?_ (mc2 m2 mh (v0MemSing m3))
   dsimp only [dfsStepBody]
   refine .orL _ _ (v0AndL _ _ ?_) (v0AndL _ _ ?_)
   · refine v0Pull2 (.orL _ _ (v0AndL _ _ ?_) (v0AndL _ _ ?_))
-    · exact v0Arith2 (.eq (.var v₁) (.var u)) (.eq (.var v₂) (.var u)) (.eq (.var v₁) (.var v₂))
-        rfl rfl rfl (fun _ _ h1 h2 => by dsimp only [satArithAtomP] at h1 h2 ⊢; omega)
-        (by v0m) (by v0m) (by v0m)
+    · exact v0EqTransR (.var v₁) (.var v₂) (.var u)
+        m3 m1 mh
     · exact v0W (.negL (multiRunForm (walkJobSpec spec) W_walk)
-        (.ax (multiRunForm (walkJobSpec spec) W_walk))) (by v0m) v0MemNil
+        (.ax (multiRunForm (walkJobSpec spec) W_walk))) (v0MemCons m2 (v0MemSing mh)) v0MemNil
   · refine v0Pull2 (.orL _ _ (v0AndL _ _ ?_) (v0AndL _ _ ?_))
     · exact v0W (.negL (multiRunForm (walkJobSpec spec) W_walk)
-        (.ax (multiRunForm (walkJobSpec spec) W_walk))) (by v0m) v0MemNil
-    · exact v0WL (v0_dfsStepActive_fun spec W_walk (.var k) (.var u) (.var v₁) (.var v₂)) (by v0m)
+        (.ax (multiRunForm (walkJobSpec spec) W_walk))) (v0MemCons mh (v0MemSing m2)) v0MemNil
+    · exact v0WL (v0_dfsStepActive_fun spec W_walk (.var k) (.var u) (.var v₁) (.var v₂)) (mc3 mh m4 m3 (v0MemSing
+      m1))
 
 /-- **`VL` Multi-Job Iterative `BFV` Tree-Walk `DFS` Executor (`vl_bfv_dfs`):**
 In `VL`, for any `BFVSpec`, `W_walk`, and fresh string variable `W_dfs ≠ W_walk`, there exists the
@@ -2963,26 +2810,39 @@ def vl_bfv_dfs (spec : BFVSpec) (W_walk W_dfs : Nat)
   vl_multi_run (dfsJobSpec spec W_walk) W_dfs (dfsJobSpec_hasStrVar spec W_walk W_dfs hW hne)
     (v0_dfsInit_tot spec W_walk) (v0_dfsInit_fun spec W_walk)
     (v0_dfsStep_tot spec W_walk) (v0_dfsStep_fun spec W_walk) L Γ Δ
-
+private theorem dfsCell_congr_shape (spec : BFVSpec) (W_walk W_dfs : Nat)
+    (k₁ t₁ u₁ k₂ t₂ u₂ : NumTerm) :
+    SameArithShapeEnv [.eq k₁ k₂, .eq t₁ t₂, .eq u₁ u₂] NumTerm.var NumTerm.var
+      (.mem ((dfsJobSpec spec W_walk).cellIdx k₁ t₁ u₁) W_dfs)
+      (.mem ((dfsJobSpec spec W_walk).cellIdx k₂ t₂ u₂) W_dfs) :=
+  ⟨rfl, fun ρ L hsat => by
+    have hk : k₁.evalLen ρ L = k₂.evalLen ρ L := of_decide_eq_true (hsat _ mh)
+    have ht : t₁.evalLen ρ L = t₂.evalLen ρ L := of_decide_eq_true (hsat _ m1)
+    have hu : u₁.evalLen ρ L = u₂.evalLen ρ L :=
+      of_decide_eq_true (hsat _ m2)
+    dsimp only [dfsJobSpec, VLJobSpec.cellIdx, evalSub, NumTerm.evalLen]
+    rw [hk, ht, hu]⟩
+private theorem mem_eq3_isArith (a₁ a₂ b₁ b₂ c₁ c₂ : NumTerm) :
+    ∀ γ ∈ ([.eq a₁ a₂, .eq b₁ b₂, .eq c₁ c₂] : List SigmaB0Form),
+      γ.isArithAtom = true := by
+  intro γ hγ
+  rcases List.mem_cons.mp hγ with rfl | h1
+  · rfl
+  · rcases List.mem_cons.mp h1 with rfl | h2
+    · rfl
+    · rcases List.mem_singleton.mp h2 with rfl
+      rfl
 private def v0_dfsCell_congr (spec : BFVSpec) (W_walk W_dfs : Nat)
     (k₁ t₁ u₁ k₂ t₂ u₂ : NumTerm) :
     V0ExtProof [.eq k₁ k₂, .eq t₁ t₂, .eq u₁ u₂,
       .mem ((dfsJobSpec spec W_walk).cellIdx k₁ t₁ u₁) W_dfs]
-      [.mem ((dfsJobSpec spec W_walk).cellIdx k₂ t₂ u₂) W_dfs] := by
-  let A : List SigmaB0Form := [.eq k₁ k₂, .eq t₁ t₂, .eq u₁ u₂]
-  have hA : ∀ γ ∈ A, γ.isArithAtom = true := fun γ hγ => by
-    simp only [A, List.mem_cons, List.not_mem_nil, or_false] at hγ
-    rcases hγ with rfl | rfl | rfl <;> rfl
-  exact (v0ShapeEqCond A hA
+      [.mem ((dfsJobSpec spec W_walk).cellIdx k₂ t₂ u₂) W_dfs] :=
+  (v0ShapeEqCond [.eq k₁ k₂, .eq t₁ t₂, .eq u₁ u₂] (mem_eq3_isArith _ _ _ _ _ _)
     (.mem ((dfsJobSpec spec W_walk).cellIdx k₁ t₁ u₁) W_dfs)
     (.mem ((dfsJobSpec spec W_walk).cellIdx k₂ t₂ u₂) W_dfs)
-    ⟨rfl, fun ρ L hsat => by
-    have hk : k₁.evalLen ρ L = k₂.evalLen ρ L := of_decide_eq_true (hsat _ (.head _))
-    have ht : t₁.evalLen ρ L = t₂.evalLen ρ L := of_decide_eq_true (hsat _ (.tail _ (.head _)))
-    have hu : u₁.evalLen ρ L = u₂.evalLen ρ L :=
-      of_decide_eq_true (hsat _ (.tail _ (.tail _ (.head _))))
-    dsimp only [dfsJobSpec, VLJobSpec.cellIdx, evalSub, NumTerm.evalLen]
-    rw [hk, ht, hu]⟩).1
+    (dfsCell_congr_shape spec W_walk W_dfs k₁ t₁ u₁ k₂ t₂ u₂)).1
+private theorem lt_succ_of_add2_lt {m k : Nat} (h : m + 2 < k) : m + 1 < k :=
+  Nat.lt_trans (Nat.lt_succ_self _) h
 
 /-- Base-step membership: every `DFS` job `kT < M` starts at `dfsInitPack spec` at `t = 0` when `0 < a`. -/
 def v0_dfs_init_mem (spec : BFVSpec) (W_walk W_dfs : Nat) (kT : NumTerm) :
@@ -2991,31 +2851,40 @@ def v0_dfs_init_mem (spec : BFVSpec) (W_walk W_dfs : Nat) (kT : NumTerm) :
       [.mem ((dfsJobSpec spec W_walk).cellIdx kT .zero (dfsInitPack spec)) W_dfs] := by
   let job := dfsJobSpec spec W_walk
   refine v0CutW (.lt (dfsInitPack spec) (dfsV spec))
-    (v0_dfsInitPack_lt_of_aPos spec) (by v0m) ?_
+    (v0_dfsInitPack_lt_of_aPos spec) (v0MemSing m2) ?_
   refine v0LetTerm kT (job.maxNumVar + 2) fun k hk => ?_
   refine v0LetTerm (dfsInitPack spec) k fun u hu => ?_
-  refine v0Cut1 (.lt (.var k) job.kTerm)
-    (v0Arith2 (.eq (.var k) kT) (.lt kT (walkM spec)) (.lt (.var k) job.kTerm)
-      rfl rfl rfl (fun _ _ h1 h2 => by dsimp only [satArithAtomP, job, dfsJobSpec] at h1 h2 ⊢; omega)
-      (by v0m) (by v0m) (by v0m)) ?_
-  refine v0Cut1 (.lt (.var u) job.vTerm)
-    (v0Arith2 (.eq (.var u) (dfsInitPack spec)) (.lt (dfsInitPack spec) (dfsV spec))
-      (.lt (.var u) job.vTerm) rfl rfl rfl
-      (fun _ _ h1 h2 => by dsimp only [satArithAtomP, job, dfsJobSpec] at h1 h2 ⊢; omega)
-      (by v0m) (by v0m) (by v0m)) ?_
-  have hkM : job.maxNumVar + 1 < k := by omega
-  have huM : job.maxNumVar + 1 < u := by omega
+  refine v0EqLtCut (.var k) kT job.kTerm m1
+    m4 ?_
+  refine v0EqLtCut (.var u) (dfsInitPack spec) job.vTerm m1
+    m3 ?_
+  have hkM : job.maxNumVar + 1 < k := lt_succ_of_add2_lt hk
+  have huM : job.maxNumVar + 1 < u := Nat.lt_trans hkM hu
+  have hk0 : job.maxNumVar < k := Nat.lt_trans (Nat.lt_succ_self _) hkM
+  have hu0 : job.maxNumVar < u := Nat.lt_trans (Nat.lt_succ_self _) huM
   refine v0CutW (job.initAt k u)
-    (v0ShapeEq _ _ (dfsInitAt_shape spec W_walk k u
-      (by dsimp only [job] at hk; omega) (by dsimp only [job] at hk; omega))).2 (by v0m) ?_
+    (v0ShapeEq _ _ (dfsInitAt_shape spec W_walk k u hk0 hu0)).2 (v0MemSing m2) ?_
   refine v0Cut1 (.mem (job.cellIdx (.var k) .zero (.var u)) W_dfs)
     (v0IffMPR (.mem (job.cellIdx (.var k) .zero (.var u)) W_dfs) (job.initAt k u)
-      (v0WL (v0_multiRun_base job W_dfs k u hkM huM) (by v0m))
-      (v0W (.ax (job.initAt k u)) (by v0m) (by v0m))) ?_
-  refine v0Cut1 (.eq .zero .zero)
-    (v0WL (v0ArithTrue (.eq .zero .zero) rfl fun _ _ => by simp [satArithAtom]) v0MemNil) ?_
+      (v0WL (v0_multiRun_base job W_dfs k u hkM huM) (mc2 m6 m2 (v0MemSing m1)))
+      (v0Ax (job.initAt k u) mh mh)) ?_
+  refine v0Cut1 (.eq .zero .zero) (v0WL (v0EqRefl .zero) v0MemNil) ?_
   exact v0WL (v0_dfsCell_congr spec W_walk W_dfs (.var k) .zero (.var u) kT .zero (dfsInitPack spec))
-    (by v0m)
+    (mc3 m6 mh m5 (v0MemSing m1))
+private theorem dfsStepActive_act_rew_shape (spec : BFVSpec) (W_walk : Nat)
+    (k₁ u₁ v₁ k₂ u₂ v₂ : NumTerm) :
+    SameArithShapeEnv [.eq k₁ k₂, .eq u₁ u₂, .eq v₁ v₂] NumTerm.var NumTerm.var
+      (dfsStepActive spec W_walk k₂ u₂ v₂)
+      (dfsStepActive spec W_walk k₁ u₁ v₁) :=
+  sameArithShapeEnv_dfsStepActive spec W_walk specEq
+    (fun _ _ hsat => (of_decide_eq_true (hsat _ mh)).symm)
+    (fun _ _ hsat => (of_decide_eq_true (hsat _ m1)).symm)
+    (fun _ _ hsat => (of_decide_eq_true (hsat _ m2)).symm)
+private theorem sat_eq_add_one (t₁ t₂ : NumTerm) (ρ L : Nat → Nat)
+    (h1 : satArithAtomP ρ L (.eq t₁ t₂)) :
+    satArithAtomP ρ L (.eq (.add t₁ .one) (.add t₂ .one)) := by
+  dsimp only [satArithAtomP, NumTerm.evalLen] at h1 ⊢
+  omega
 
 /-- Forward `DFS` step: `W_dfs[kT, tT, uT]` and `dfsStepActive spec W_walk kT uT vT` yield
 `W_dfs[kT, tT + 1, vT]`. -/
@@ -3031,64 +2900,54 @@ def v0_dfs_step_fwd (spec : BFVSpec) (W_walk W_dfs : Nat) (kT tT uT vT : NumTerm
   refine v0LetTerm tT k fun t ht => ?_
   refine v0LetTerm uT t fun u hu => ?_
   refine v0LetTerm vT u fun v hv => ?_
-  let A : List SigmaB0Form := [.eq (.var k) kT, .eq (.var u) uT, .eq (.var v) vT]
-  have hA : ∀ γ ∈ A, γ.isArithAtom = true := fun γ hγ => by
-    simp only [A, List.mem_cons, List.not_mem_nil, or_false] at hγ
-    rcases hγ with rfl | rfl | rfl <;> rfl
-  have hActRew : V0ExtProof (A ++ [dfsStepActive spec W_walk kT uT vT])
+  have hActRew : V0ExtProof
+      ([.eq (.var k) kT, .eq (.var u) uT, .eq (.var v) vT] ++ [dfsStepActive spec W_walk kT uT vT])
       [dfsStepActive spec W_walk (.var k) (.var u) (.var v)] :=
-    (v0ShapeEqCond A hA _ _
-      (sameArithShapeEnv_dfsStepActive spec W_walk
-        (fun _ _ _ _ _ => rfl)
-        (fun _ _ hsat => (of_decide_eq_true (hsat _ (.head _))).symm)
-        (fun _ _ hsat => (of_decide_eq_true (hsat _ (.tail _ (.head _)))).symm)
-        (fun _ _ hsat => (of_decide_eq_true (hsat _ (.tail _ (.tail _ (.head _))))).symm))).1
-  refine v0CutW (dfsStepActive spec W_walk (.var k) (.var u) (.var v)) hActRew (by v0m) ?_
+    (v0ShapeEqCond _ (mem_eq3_isArith _ _ _ _ _ _) _ _
+      (dfsStepActive_act_rew_shape spec W_walk (.var k) (.var u) (.var v) kT uT vT)).1
+  refine v0CutW (dfsStepActive spec W_walk (.var k) (.var u) (.var v)) hActRew (mc3 m3 m1 mh (v0MemSing (by
+    v0in))) ?_
   refine v0Cut1 (dfsStepBody spec W_walk (.var k) (.var u) (.var v))
     (.orR₂ _ _ (.andR _ _
-      (v0W (.ax (multiRunForm (walkJobSpec spec) W_walk)) (by v0m) (by v0m))
-      (v0W (.ax (dfsStepActive spec W_walk (.var k) (.var u) (.var v))) (by v0m) (by v0m)))) ?_
+      (v0Ax (multiRunForm (walkJobSpec spec) W_walk) (by v0in) mh)
+      (v0Ax (dfsStepActive spec W_walk (.var k) (.var u) (.var v)) mh mh))) ?_
+  have hkM : job.maxNumVar + 1 < k := lt_succ_of_add2_lt hk
+  have htM : job.maxNumVar + 1 < t := Nat.lt_trans hkM ht
+  have huM : job.maxNumVar + 1 < u := Nat.lt_trans htM hu
+  have hvM : job.maxNumVar + 1 < v := Nat.lt_trans huM hv
   refine v0CutW (job.stepAt k u v)
     (v0_dfsStepAt_bridge spec W_walk k u v
-      (by dsimp only [job] at hk; omega)
-      (by dsimp only [job] at hk; omega)
-      (by dsimp only [job] at hk; omega)).2 (by v0m) ?_
-  refine v0Cut1 (.eq kT (.var k))
-    (v0Arith1 (.eq (.var k) kT) (.eq kT (.var k)) rfl rfl
-      (fun _ _ h1 => by dsimp only [satArithAtomP] at h1 ⊢; omega) (by v0m) (by v0m)) ?_
-  refine v0Cut1 (.eq tT (.var t))
-    (v0Arith1 (.eq (.var t) tT) (.eq tT (.var t)) rfl rfl
-      (fun _ _ h1 => by dsimp only [satArithAtomP] at h1 ⊢; omega) (by v0m) (by v0m)) ?_
-  refine v0Cut1 (.eq uT (.var u))
-    (v0Arith1 (.eq (.var u) uT) (.eq uT (.var u)) rfl rfl
-      (fun _ _ h1 => by dsimp only [satArithAtomP] at h1 ⊢; omega) (by v0m) (by v0m)) ?_
+      (Nat.lt_trans (Nat.lt_succ_self _) hkM)
+      (Nat.lt_trans (Nat.lt_succ_self _) huM)
+      (Nat.lt_trans (Nat.lt_succ_self _) hvM)).2 (v0MemSing mh) ?_
+  refine v0EqSymmCut (.var k) kT (by v0in) ?_
+  refine v0EqSymmCut (.var t) tT (by v0in) ?_
+  refine v0EqSymmCut (.var u) uT (by v0in) ?_
   refine v0CutW (.mem (job.cellIdx (.var k) (.var t) (.var u)) W_dfs)
-    (v0_dfsCell_congr spec W_walk W_dfs kT tT uT (.var k) (.var t) (.var u)) (by v0m) ?_
-  refine v0Cut1 (.lt (.var k) job.kTerm)
-    (v0Arith2 (.eq (.var k) kT) (.lt kT (walkM spec)) (.lt (.var k) job.kTerm)
-      rfl rfl rfl (fun _ _ h1 h2 => by dsimp only [satArithAtomP, job, dfsJobSpec] at h1 h2 ⊢; omega)
-      (by v0m) (by v0m) (by v0m)) ?_
-  refine v0Cut1 (.lt (.var t) job.sTerm)
-    (v0Arith2 (.eq (.var t) tT) (.lt tT (dfsS spec)) (.lt (.var t) job.sTerm)
-      rfl rfl rfl (fun _ _ h1 h2 => by dsimp only [satArithAtomP, job, dfsJobSpec] at h1 h2 ⊢; omega)
-      (by v0m) (by v0m) (by v0m)) ?_
-  refine v0Cut1 (.lt (.var u) job.vTerm)
-    (v0Arith2 (.eq (.var u) uT) (.lt uT (dfsV spec)) (.lt (.var u) job.vTerm)
-      rfl rfl rfl (fun _ _ h1 h2 => by dsimp only [satArithAtomP, job, dfsJobSpec] at h1 h2 ⊢; omega)
-      (by v0m) (by v0m) (by v0m)) ?_
-  refine v0Cut1 (.lt (.var v) job.vTerm)
-    (v0Arith2 (.eq (.var v) vT) (.lt vT (dfsV spec)) (.lt (.var v) job.vTerm)
-      rfl rfl rfl (fun _ _ h1 h2 => by dsimp only [satArithAtomP, job, dfsJobSpec] at h1 h2 ⊢; omega)
-      (by v0m) (by v0m) (by v0m)) ?_
+    (v0_dfsCell_congr spec W_walk W_dfs kT tT uT (.var k) (.var t) (.var u)) (mc3 m2 m1 mh (v0MemSing (by v0in))) ?_
+  refine v0EqLtCut (.var k) kT job.kTerm (by v0in) (by v0in) ?_
+  refine v0EqLtCut (.var t) tT job.sTerm (by v0in) (by v0in) ?_
+  refine v0EqLtCut (.var u) uT job.vTerm (by v0in) (by v0in) ?_
+  refine v0EqLtCut (.var v) vT job.vTerm (by v0in) (by v0in) ?_
   refine v0CutW (.mem (job.cellIdx (.var k) (.add (.var t) .one) (.var v)) W_dfs)
-    (v0_multiRun_step_bwd_y job W_dfs k t u v (by omega) (by omega) (by omega) (by omega))
-    (by v0m) ?_
+    (v0_multiRun_step_bwd_y job W_dfs k t u v hkM htM huM hvM) (mc2 (by v0in) m3 (mc4 m2 m1 mh m4 (v0MemSing (by
+      v0in)))) ?_
   refine v0Cut1 (.eq (.add (.var t) .one) (.add tT .one))
     (v0Arith1 (.eq (.var t) tT) (.eq (.add (.var t) .one) (.add tT .one)) rfl rfl
-      (fun _ _ h1 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 ⊢; omega)
-      (by v0m) (by v0m)) ?_
+      (sat_eq_add_one (.var t) tT) (by v0in) mh) ?_
   exact v0WL (v0_dfsCell_congr spec W_walk W_dfs
-    (.var k) (.add (.var t) .one) (.var v) kT (.add tT .one) vT) (by v0m)
+    (.var k) (.add (.var t) .one) (.var v) kT (.add tT .one) vT) (mc3 (by v0in) mh (by v0in) (v0MemSing m1))
+private theorem sat_lt_to_le_add_one (t₁ t₂ : NumTerm) (ρ L : Nat → Nat)
+    (h1 : satArithAtomP ρ L (.lt t₁ t₂)) :
+    satArithAtomP ρ L (.le (.add t₁ .one) t₂) := by
+  dsimp only [satArithAtomP, NumTerm.evalLen] at h1 ⊢
+  omega
+private theorem dfsStepActive_v_rew_shape (spec : BFVSpec) (W_walk : Nat) (kT uT v₁ v₂ : NumTerm) :
+    SameArithShapeEnv [.eq v₁ v₂] NumTerm.var NumTerm.var
+      (dfsStepActive spec W_walk kT uT v₂)
+      (dfsStepActive spec W_walk kT uT v₁) :=
+  sameArithShapeEnv_dfsStepActive spec W_walk specEq subEq subEq
+    (fun _ _ hsat => (of_decide_eq_true (hsat _ mh)).symm)
 
 /-- Inverse `DFS` step: `W_dfs[kT, tT, uT]` and `W_dfs[kT, tT + 1, vT]` imply
 `dfsStepActive spec W_walk kT uT vT`. -/
@@ -3101,46 +2960,36 @@ def v0_dfs_step_inv (spec : BFVSpec) (W_walk W_dfs : Nat) (kT tT uT vT : NumTerm
       [dfsStepActive spec W_walk kT uT vT] := by
   let job := dfsJobSpec spec W_walk
   refine v0_dfsStepActive_tot spec W_walk kT uT 0
-    (.head _) (.tail _ (.tail _ (.head _))) (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))
+    mh m2 m4
     fun v' _ => ?_
   refine v0CutW (.mem (job.cellIdx kT (.add tT .one) (.var v')) W_dfs)
     (v0_dfs_step_fwd spec W_walk W_dfs kT tT uT (.var v')) (by v0m) ?_
   refine v0LetTerm kT (max (job.maxNumVar + 2) v' + 1) fun k hk => ?_
-  refine v0Cut1 (.eq kT (.var k))
-    (v0Arith1 (.eq (.var k) kT) (.eq kT (.var k)) rfl rfl
-      (fun _ _ h1 => by dsimp only [satArithAtomP] at h1 ⊢; omega) (by v0m) (by v0m)) ?_
-  refine v0Cut1 (.eq (.add tT .one) (.add tT .one))
-    (v0WL (v0ArithTrue (.eq (.add tT .one) (.add tT .one)) rfl
-      fun _ _ => by simp [satArithAtom]) v0MemNil) ?_
-  refine v0Cut1 (.eq vT vT)
-    (v0WL (v0ArithTrue (.eq vT vT) rfl fun _ _ => by simp [satArithAtom]) v0MemNil) ?_
-  refine v0Cut1 (.eq (.var v') (.var v'))
-    (v0WL (v0ArithTrue (.eq (.var v') (.var v')) rfl fun _ _ => by simp [satArithAtom]) v0MemNil) ?_
+  refine v0EqSymmCut (.var k) kT mh ?_
+  refine v0Cut1 (.eq (.add tT .one) (.add tT .one)) (v0WL (v0EqRefl (.add tT .one)) v0MemNil) ?_
+  refine v0Cut1 (.eq vT vT) (v0WL (v0EqRefl vT) v0MemNil) ?_
+  refine v0Cut1 (.eq (.var v') (.var v')) (v0WL (v0EqRefl (.var v')) v0MemNil) ?_
   refine v0CutW (.mem (job.cellIdx (.var k) (.add tT .one) vT) W_dfs)
-    (v0_dfsCell_congr spec W_walk W_dfs kT (.add tT .one) vT (.var k) (.add tT .one) vT) (by v0m) ?_
+    (v0_dfsCell_congr spec W_walk W_dfs kT (.add tT .one) vT (.var k) (.add tT .one) vT) (mc3 m3 m2 m1 (v0MemSing
+      (by v0in))) ?_
   refine v0CutW (.mem (job.cellIdx (.var k) (.add tT .one) (.var v')) W_dfs)
     (v0_dfsCell_congr spec W_walk W_dfs kT (.add tT .one) (.var v') (.var k) (.add tT .one) (.var v'))
-    (by v0m) ?_
-  refine v0Cut1 (.lt (.var k) job.kTerm)
-    (v0Arith2 (.eq (.var k) kT) (.lt kT (walkM spec)) (.lt (.var k) job.kTerm)
-      rfl rfl rfl (fun _ _ h1 h2 => by dsimp only [satArithAtomP, job, dfsJobSpec] at h1 h2 ⊢; omega)
-      (by v0m) (by v0m) (by v0m)) ?_
+    (mc3 m4 m3 m1 (v0MemSing (by v0in))) ?_
+  refine v0EqLtCut (.var k) kT job.kTerm (by v0in) (by v0in) ?_
   refine v0Cut1 (.le (.add tT .one) job.sTerm)
     (v0Arith1 (.lt tT (dfsS spec)) (.le (.add tT .one) job.sTerm) rfl rfl
-      (fun _ _ h1 => by dsimp only [satArithAtomP, job, dfsJobSpec, NumTerm.evalLen] at h1 ⊢; omega)
-      (by v0m) (by v0m)) ?_
+      (sat_lt_to_le_add_one tT job.sTerm) (by v0in) mh) ?_
+  have hkM : job.maxNumVar + 1 < k :=
+    lt_succ_of_add2_lt (Nat.lt_of_le_of_lt (Nat.le_max_left _ _) (Nat.lt_trans (Nat.lt_succ_self _) hk))
   refine v0CutW (.eq vT (.var v'))
-    (v0_multiRun_unique job W_dfs k
-      (v0_dfsInit_fun spec W_walk) (v0_dfsStep_fun spec W_walk) (by omega)
-      (.add tT .one) vT (.var v')) (by v0m) ?_
-  let Av : List SigmaB0Form := [.eq vT (.var v')]
-  have hAv : ∀ γ ∈ Av, γ.isArithAtom = true := fun γ hγ => by
-    rcases List.mem_singleton.mp hγ with rfl; rfl
-  exact v0WL ((v0ShapeEqCond Av hAv _ _
-    (sameArithShapeEnv_dfsStepActive spec W_walk
-      (fun _ _ _ _ _ => rfl) (fun _ _ _ => rfl) (fun _ _ _ => rfl)
-      (fun _ _ hsat => (of_decide_eq_true (hsat _ (.head _))).symm))).1) (by v0m)
-
+    (v0_multiRun_unique job W_dfs k (v0_dfsInit_fun spec W_walk) (v0_dfsStep_fun spec W_walk)
+      hkM (.add tT .one) vT (.var v')) (mc2 (by v0in) m1 (mc4 mh (by v0in) (by v0in) m3 (v0MemSing m2))) ?_
+  exact v0WL ((v0ShapeEqCond [.eq vT (.var v')] (fun _ hφ => List.mem_singleton.mp hφ ▸ rfl) _ _
+    (dfsStepActive_v_rew_shape spec W_walk kT uT vT (.var v'))).1) (v0MemCons mh (v0MemSing (by v0in)))
+private theorem dfsPersist_B_props (spec : BFVSpec) (kT t₁ uT : NumTerm) :
+    let B := max (bfvBMax spec) (max kT.maxVar (max t₁.maxVar uT.maxVar))
+    bfvBMax spec ≤ B ∧ kT.maxVar ≤ B ∧ t₁.maxVar ≤ B ∧ uT.maxVar ≤ B := by
+  refine ⟨?_, ?_, ?_, ?_⟩ <;> omega
 private def dfsPersistPred (spec : BFVSpec) (W_walk W_dfs : Nat)
     (kT t₁ uT : NumTerm) : TermPredForm :=
   let B := max (bfvBMax spec) (max kT.maxVar (max t₁.maxVar uT.maxVar))
@@ -3150,26 +2999,27 @@ private def dfsPersistPred (spec : BFVSpec) (W_walk W_dfs : Nat)
         (.mem ((dfsJobSpec spec W_walk).cellIdx kT τ uT) W_dfs)
     pred_maxVar := fun τ => by
       have hDT := dfsTerms_maxVar_le spec
+      have hb := dfsPersist_B_props spec kT t₁ uT
       dsimp only [dfsJobSpec, VLJobSpec.cellIdx, SigmaB0Form.imp, SigmaB0Form.maxVar, NumTerm.maxVar]
-      have : bfvBMax spec ≤ B ∧ kT.maxVar ≤ B ∧ t₁.maxVar ≤ B ∧ uT.maxVar ≤ B := by
-        dsimp only [B]; refine ⟨?_, ?_, ?_, ?_⟩ <;> omega
       omega
     pred_shape := fun C s₁ s₂ τ₁ τ₂ hf hτ => by
       have hDT := dfsTerms_maxVar_le spec
-      have hb : bfvBMax spec ≤ B ∧ kT.maxVar ≤ B ∧ t₁.maxVar ≤ B ∧ uT.maxVar ≤ B := by
-        dsimp only [B]; refine ⟨?_, ?_, ?_, ?_⟩ <;> omega
-      have hS : ∀ ρ L, satArithList C ρ L →
-          evalSub s₁ ρ L (dfsS spec) = evalSub s₂ ρ L (dfsS spec) :=
-        fun ρ L hC => evalSub_congr_maxVar s₁ s₂ ρ L (dfsS spec) fun y hy => hf y (by omega) ρ L hC
-      have hV : ∀ ρ L, satArithList C ρ L →
-          evalSub s₁ ρ L (dfsV spec) = evalSub s₂ ρ L (dfsV spec) :=
-        fun ρ L hC => evalSub_congr_maxVar s₁ s₂ ρ L (dfsV spec) fun y hy => hf y (by omega) ρ L hC
+      have hb := dfsPersist_B_props spec kT t₁ uT
+      have hS : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L (dfsS spec) = evalSub s₂ ρ L (dfsS spec) :=
+        fun ρ L hC => evalSub_congr_maxVar s₁ s₂ ρ L (dfsS spec) fun y hy =>
+          hf y (Nat.le_trans hy (Nat.le_trans hDT.2.1 (Nat.le_succ_of_le hb.1))) ρ L hC
+      have hV : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L (dfsV spec) = evalSub s₂ ρ L (dfsV spec) :=
+        fun ρ L hC => evalSub_congr_maxVar s₁ s₂ ρ L (dfsV spec) fun y hy =>
+          hf y (Nat.le_trans hy (Nat.le_trans hDT.2.2 (Nat.le_succ_of_le hb.1))) ρ L hC
       have hk : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L kT = evalSub s₂ ρ L kT :=
-        fun ρ L hC => evalSub_congr_maxVar s₁ s₂ ρ L kT fun y hy => hf y (by omega) ρ L hC
+        fun ρ L hC => evalSub_congr_maxVar s₁ s₂ ρ L kT fun y hy =>
+          hf y (Nat.le_trans hy (Nat.le_succ_of_le hb.2.1)) ρ L hC
       have ht1 : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L t₁ = evalSub s₂ ρ L t₁ :=
-        fun ρ L hC => evalSub_congr_maxVar s₁ s₂ ρ L t₁ fun y hy => hf y (by omega) ρ L hC
+        fun ρ L hC => evalSub_congr_maxVar s₁ s₂ ρ L t₁ fun y hy =>
+          hf y (Nat.le_trans hy (Nat.le_succ_of_le hb.2.2.1)) ρ L hC
       have hu : ∀ ρ L, satArithList C ρ L → evalSub s₁ ρ L uT = evalSub s₂ ρ L uT :=
-        fun ρ L hC => evalSub_congr_maxVar s₁ s₂ ρ L uT fun y hy => hf y (by omega) ρ L hC
+        fun ρ L hC => evalSub_congr_maxVar s₁ s₂ ρ L uT fun y hy =>
+          hf y (Nat.le_trans hy (Nat.le_succ_of_le hb.2.2.2)) ρ L hC
       exact ⟨⟨fun ρ L hC => by
           show evalSub s₁ ρ L t₁ ≤ evalSub s₁ ρ L τ₁ ↔ evalSub s₂ ρ L t₁ ≤ evalSub s₂ ρ L τ₂
           rw [ht1 ρ L hC, hτ ρ L hC],
@@ -3184,7 +3034,27 @@ private def dfsPersistPred (spec : BFVSpec) (W_walk W_dfs : Nat)
             ((evalSub s₂ ρ L kT * (evalSub s₂ ρ L (dfsS spec) + 1)) + evalSub s₂ ρ L τ₂) *
               evalSub s₂ ρ L (dfsV spec) + evalSub s₂ ρ L uT
           rw [hk ρ L hC, hS ρ L hC, hτ ρ L hC, hV ρ L hC, hu ρ L hC]⟩⟩ }
-
+private theorem sat_le_zero_eq_zero (t : NumTerm) (ρ L : Nat → Nat)
+    (h1 : satArithAtomP ρ L (.le t .zero)) :
+    satArithAtomP ρ L (.eq t .zero) := by
+  dsimp only [satArithAtomP, NumTerm.evalLen] at h1 ⊢
+  omega
+private theorem sat_eq_add_one_of_lt_le (z : Nat) (t₁ : NumTerm) (ρ L : Nat → Nat)
+    (h1 : satArithAtomP ρ L (.lt (.var z) t₁))
+    (h2 : satArithAtomP ρ L (.le t₁ (.add (.var z) .one))) :
+    satArithAtomP ρ L (.eq t₁ (.add (.var z) .one)) := by
+  dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢
+  omega
+private theorem sat_le_add1_le (a b : NumTerm) (ρ L : Nat → Nat)
+    (h1 : satArithAtomP ρ L (.le (.add a .one) b)) :
+    satArithAtomP ρ L (.le a b) := by
+  dsimp only [satArithAtomP, NumTerm.evalLen] at h1 ⊢
+  omega
+private theorem sat_le_add1_lt (a b : NumTerm) (ρ L : Nat → Nat)
+    (h1 : satArithAtomP ρ L (.le (.add a .one) b)) :
+    satArithAtomP ρ L (.lt a b) := by
+  dsimp only [satArithAtomP, NumTerm.evalLen] at h1 ⊢
+  omega
 private def v0_dfs_fixedPoint_persist (spec : BFVSpec) (W_walk W_dfs : Nat)
     (kT t₁ t₂ uT : NumTerm) :
     V0ExtProof [multiRunForm (walkJobSpec spec) W_walk,
@@ -3207,42 +3077,30 @@ private def v0_dfs_fixedPoint_persist (spec : BFVSpec) (W_walk W_dfs : Nat)
         dsimp only [Pr, dfsPersistPred]
         refine v0ImpR _ _ (v0AndL _ _ ?_)
         refine v0Cut1 (.eq t₁ .zero)
-          (v0Arith1 (.le t₁ .zero) (.eq t₁ .zero) rfl rfl
-            (fun _ _ h1 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 ⊢; omega)
-            (by v0m) (by v0m)) ?_
-        refine v0Cut1 (.eq kT kT)
-          (v0WL (v0ArithTrue (.eq kT kT) rfl fun _ _ => by simp [satArithAtom]) v0MemNil) ?_
-        refine v0Cut1 (.eq uT uT)
-          (v0WL (v0ArithTrue (.eq uT uT) rfl fun _ _ => by simp [satArithAtom]) v0MemNil) ?_
-        exact v0WL (v0_dfsCell_congr spec W_walk W_dfs kT t₁ uT kT .zero uT) (by v0m))
+          (v0Arith1 (.le t₁ .zero) (.eq t₁ .zero) rfl rfl (sat_le_zero_eq_zero t₁)
+            mh mh) ?_
+        refine v0Cut1 (.eq kT kT) (v0WL (v0EqRefl kT) v0MemNil) ?_
+        refine v0Cut1 (.eq uT uT) (v0WL (v0EqRefl uT) v0MemNil) ?_
+        exact v0WL (v0_dfsCell_congr spec W_walk W_dfs kT t₁ uT kT .zero uT) (mc3 m1 m2 mh (v0MemSing (by v0in))))
       (fun z _ => by
         dsimp only [Pr, dfsPersistPred]
         refine v0ImpR _ _ (v0AndL _ _ ?_)
-        refine v0ArithOr (.lt (.var z) t₁) (.le t₁ (.var z)) rfl rfl
-          (fun ρ L => by
-            simp only [satArithAtom, NumTerm.evalLen]
-            exact (Nat.lt_or_ge (ρ z) (t₁.evalLen ρ L)).imp decide_eq_true decide_eq_true) ?_ ?_
-        · -- `z < t₁` and `t₁ ≤ z + 1` -> `t₁ = z + 1`
-          refine v0Cut1 (.eq t₁ (.add (.var z) .one))
+        refine v0OrLtLe (.var z) t₁ ?_ ?_
+        · refine v0Cut1 (.eq t₁ (.add (.var z) .one))
             (v0Arith2 (.lt (.var z) t₁) (.le t₁ (.add (.var z) .one))
-              (.eq t₁ (.add (.var z) .one)) rfl rfl rfl
-              (fun _ _ h1 h2 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 h2 ⊢; omega)
-              (by v0m) (by v0m) (by v0m)) ?_
-          refine v0Cut1 (.eq kT kT)
-            (v0WL (v0ArithTrue (.eq kT kT) rfl fun _ _ => by simp [satArithAtom]) v0MemNil) ?_
-          refine v0Cut1 (.eq uT uT)
-            (v0WL (v0ArithTrue (.eq uT uT) rfl fun _ _ => by simp [satArithAtom]) v0MemNil) ?_
+              (.eq t₁ (.add (.var z) .one)) rfl rfl rfl (sat_eq_add_one_of_lt_le z t₁)
+              mh m1 mh) ?_
+          refine v0Cut1 (.eq kT kT) (v0WL (v0EqRefl kT) v0MemNil) ?_
+          refine v0Cut1 (.eq uT uT) (v0WL (v0EqRefl uT) v0MemNil) ?_
           exact v0WL (v0_dfsCell_congr spec W_walk W_dfs kT t₁ uT kT (.add (.var z) .one) uT)
-            (by v0m)
-        · -- `t₁ ≤ z` and `z + 1 ≤ S_dfs` -> `z ≤ S_dfs` and `z < S_dfs`
-          refine v0Cut1 (.le (.var z) (dfsS spec))
+            (mc3 m1 m2 mh (v0MemSing (by v0in)))
+        · refine v0Cut1 (.le (.var z) (dfsS spec))
             (v0Arith1 (.le (.add (.var z) .one) (dfsS spec)) (.le (.var z) (dfsS spec)) rfl rfl
-              (fun _ _ h1 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 ⊢; omega)
-              (by v0m) (by v0m)) ?_
+              (sat_le_add1_le (.var z) (dfsS spec)) m2 mh) ?_
           refine v0Cut1 (.lt (.var z) (dfsS spec))
             (v0Arith1 (.le (.add (.var z) .one) (dfsS spec)) (.lt (.var z) (dfsS spec)) rfl rfl
-              (fun _ _ h1 => by dsimp only [satArithAtomP, NumTerm.evalLen] at h1 ⊢; omega)
-              (by v0m) (by v0m)) ?_
+              (sat_le_add1_lt (.var z) (dfsS spec)) m3
+              mh) ?_
           refine v0WL (Γ := [.imp (.and (.le t₁ (.var z)) (.le (.var z) (dfsS spec)))
                 (.mem ((dfsJobSpec spec W_walk).cellIdx kT (.var z) uT) W_dfs),
               .le t₁ (.var z), .le (.var z) (dfsS spec), .lt (.var z) (dfsS spec),
@@ -3251,15 +3109,15 @@ private def v0_dfs_fixedPoint_persist (spec : BFVSpec) (W_walk W_dfs : Nat)
               .lt kT (walkM spec), .lt uT (dfsV spec),
               dfsStepActive spec W_walk kT uT uT]) ?_ (by v0m)
           refine v0ImpL _ _
-            (.andR _ _ (v0W (.ax (.le t₁ (.var z))) (by v0m) (by v0m))
-              (v0W (.ax (.le (.var z) (dfsS spec))) (by v0m) (by v0m))) ?_
-          exact v0WL (v0_dfs_step_fwd spec W_walk W_dfs kT (.var z) uT uT) (by v0m))
-  refine v0CutW (Pr.pred t₂) hind (by v0m) ?_
+            (.andR _ _ (v0Ax (.le t₁ (.var z)) mh mh)
+              (v0Ax (.le (.var z) (dfsS spec)) m1 mh)) ?_
+          exact v0WL (v0_dfs_step_fwd spec W_walk W_dfs kT (.var z) uT uT)
+            (mc3 (by v0in) (by v0in) (by v0in) (mc4 (by v0in) (by v0in) (by v0in) mh (v0MemSing (by v0in)))))
+  refine v0CutW (Pr.pred t₂) hind (v0MemCons mh (mc4 m1 m2 m3 m4 (v0MemSing m5))) ?_
   dsimp only [Pr, dfsPersistPred]
   exact v0ImpL _ _
-    (.andR _ _ (v0W (.ax (.le t₁ t₂)) (by v0m) (by v0m))
-      (v0W (.ax (.le t₂ (dfsS spec))) (by v0m) (by v0m)))
-    (v0W (.ax (.mem ((dfsJobSpec spec W_walk).cellIdx kT t₂ uT) W_dfs)) (by v0m) (by v0m))
+    (.andR _ _ (v0Ax (.le t₁ t₂) (by v0in) mh) (v0Ax (.le t₂ (dfsS spec)) (by v0in) mh))
+    (v0Ax (.mem ((dfsJobSpec spec W_walk).cellIdx kT t₂ uT) W_dfs) mh mh)
 
 /-- Root-halted persistence: once `DFS` job `kT < M` reaches a halted root state
 `dfsPack spec sT pT vsT modeT` (`sT ≤ 1`, `0 < modeT < 3`) at step `t₁`, it stays in that exact
@@ -3275,17 +3133,17 @@ def v0_dfs_halted_persist (spec : BFVSpec) (W_walk W_dfs : Nat)
       .mem ((dfsJobSpec spec W_walk).cellIdx kT t₁ (dfsPack spec sT pT vsT modeT)) W_dfs]
       [.mem ((dfsJobSpec spec W_walk).cellIdx kT t₂ (dfsPack spec sT pT vsT modeT)) W_dfs] := by
   let uH := dfsPack spec sT pT vsT modeT
-  refine v0CutW (.lt uH (dfsV spec)) (v0_dfsPack_lt spec sT pT vsT modeT) (by v0m) ?_
+  refine v0CutW (.lt uH (dfsV spec)) (v0_dfsPack_lt spec sT pT vsT modeT)
+    (mc3 (by v0in) (by v0in) (by v0in) (v0MemSing (by v0in))) ?_
   refine v0Cut1 (dfsStepInnerCase spec W_walk kT uH uH sT pT vsT modeT)
-    (.andR _ _
-      (v0WL (v0ArithTrue (.eq uH uH) rfl fun _ _ => by simp [satArithAtom]) v0MemNil)
+    (.andR _ _ (v0WL (v0EqRefl uH) v0MemNil)
       (.orR₂ _ _ (.orR₂ _ _ (.andR _ _
-        (v0W (.ax (.lt .zero modeT)) (by v0m) (by v0m))
-        (.andR _ _
-          (v0W (.ax (.le sT .one)) (by v0m) (by v0m))
-          (v0WL (v0ArithTrue (.eq uH uH) rfl fun _ _ => by simp [satArithAtom]) v0MemNil)))))) ?_
+        (v0Ax (.lt .zero modeT) (by v0in) mh)
+        (.andR _ _ (v0Ax (.le sT .one) (by v0in) mh) (v0WL (v0EqRefl uH) v0MemNil)))))) ?_
   refine v0CutW (dfsStepActive spec W_walk kT uH uH)
-    (v0_dfsStepActive_intro spec W_walk kT uH uH sT pT vsT modeT) (by v0m) ?_
-  exact v0WL (v0_dfs_fixedPoint_persist spec W_walk W_dfs kT t₁ t₂ uH) (by v0m)
+    (v0_dfsStepActive_intro spec W_walk kT uH uH sT pT vsT modeT)
+    (mc4 (by v0in) (by v0in) (by v0in) (by v0in) (v0MemSing mh)) ?_
+  exact v0WL (v0_dfs_fixedPoint_persist spec W_walk W_dfs kT t₁ t₂ uH)
+    (mc3 (by v0in) (by v0in) (by v0in) (mc4 m2 mh (by v0in) (by v0in) (v0MemSing (by v0in))))
 
 end PNP.VLVNLSecondOrder
